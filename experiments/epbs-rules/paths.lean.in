@@ -1,0 +1,24 @@
+import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.Main
+import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Dynasty.Main
+open Lean Elab Command
+def ours (env : Environment) (n : Name) : Bool := match env.getModuleIdxFor? n with
+  | some i => (`ConsensusLean).isPrefixOf env.header.moduleNames[i.toNat]! | none => false
+elab "#paths" : command => do
+  let env ← getEnv
+  let root := `Consensus.EpbsGoldilocks.Correct.correct_all
+  let mut prev : NameMap Name := {}
+  let mut q := #[root]; let mut i := 0
+  prev := prev.insert root .anonymous
+  while h : i < q.size do
+    let n := q[i]; i := i + 1
+    if let some ci := env.constants.find? n then
+      for m in ci.getUsedConstantsAsSet do
+        if ours env m && !prev.contains m then prev := prev.insert m n; q := q.push m
+  for t in ((← IO.getEnv "TARGETS").getD "").splitOn "," do
+    let c := q.filter fun n => (privateToUserName n).toString.endsWith ("." ++ t)
+    for n in c do
+      let mut l := []; let mut x := n
+      while x != .anonymous do l := (privateToUserName x).components.getLast! :: l; x := (prev.find? x).getD .anonymous
+      IO.eprintln s!"{t}: {l}"
+    if c.isEmpty then IO.eprintln s!"{t}: not used"
+#paths

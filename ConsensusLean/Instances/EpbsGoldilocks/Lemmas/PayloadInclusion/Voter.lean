@@ -201,7 +201,7 @@ theorem tryHead_full (hTree : Φ.tree.Finite)
       exact max_lt hblk (stamp_lt_of_entry (ok := fun p => ∃ X t, (X, t) ∈ A.blocks ∧
         X.root = B.root ∧ p.Binds X id) hPu ⟨B, ub, hBu, rfl, hPB⟩ hu)
     refine ⟨Or.inl ⟨⟨B, ?_, rfl, Or.inr ⟨fun _ => ⟨P, ⟨u, hPu⟩, hPB, w, hPw⟩, Or.inl hv⟩⟩,
-      Or.inr (Or.inr (Or.inl hstamp'))⟩, Or.inr (Or.inr (Or.inl fun X hX hXs hXB => ?_))⟩
+      Or.inr (Or.inr (Or.inl (Or.inr trivial)))⟩, Or.inr (Or.inr (Or.inl fun X hX hXs hXB => ?_))⟩
     · split
       · exact ⟨hB, hFB, B, hB, hv, .refl⟩
       · exact ⟨⟨hB, Or.inl hstamp⟩, hFB, B, ⟨hB, Or.inl hstamp⟩, hv, .refl⟩

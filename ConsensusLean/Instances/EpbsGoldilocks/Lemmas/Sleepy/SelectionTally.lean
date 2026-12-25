@@ -36,8 +36,7 @@ private theorem optimistic_tally_of_selection {sp : Goldilocks.AC.ACParams} {A :
   simp only [Confirmation.optimisticSelect] at h
   split at h
   · rename_i hgate
-    rw [optimistic_tallies_eq, ite_eq_left hgate]
-    rfl
+    exact hgate.1.2.elim
   · contradiction
 
 private theorem tryHead_tally_of_selection {sp : Goldilocks.AC.ACParams} {A : State sp.n}

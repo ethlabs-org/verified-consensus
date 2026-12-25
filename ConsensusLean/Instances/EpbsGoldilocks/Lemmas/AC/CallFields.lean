@@ -72,21 +72,14 @@ theorem headStamp_lt_iff {n : Nat} {A : State n} {Φ : Frame n} {v : HeadVote n}
     (∃ B ∈ Φ.tree, B.root = v.target.root ∧ B.slot ≤ v.slot ∧
       (B.slot = v.slot → v.target.status = .pending)) ∧
     (∃ B u, (B,u) ∈ A.blocks ∧ B.root = v.target.root ∧ ETime.of u < cut) ∧
-    (v.target.status = .full → ∃ E u, (E,u) ∈ A.envelopes ∧ ETime.of u < cut ∧
+    (v.target.status = .full ∧ False → ∃ E u, (E,u) ∈ A.envelopes ∧ ETime.of u < cut ∧
       ∃ B w, (B,w) ∈ A.blocks ∧ B.root = v.target.root ∧ E.Binds B id) := by
   classical
   unfold State.headStamp State.targetStamp
   split
   · rename_i h
     rw [and_iff_right h]
-    split_ifs with hs
-    · simp only [hs, max_lt_iff, stamp_lt_iff, true_implies, Prod.exists]
-      constructor
-      · rintro ⟨hb,E,u,he,hBind,hcut⟩
-        exact ⟨hb,E,u,he,hcut,hBind⟩
-      · rintro ⟨hb,E,u,he,hcut,hBind⟩
-        exact ⟨hb,E,u,he,hBind,hcut⟩
-    · simp only [hs, stamp_lt_iff, false_implies, and_true, Prod.exists]
+    simp only [and_false, ↓reduceIte, stamp_lt_iff, false_implies, and_true, Prod.exists]
   · rename_i h
     simp only [not_top_lt, h, false_and]
 
@@ -154,7 +147,7 @@ theorem receive_envelope_holds (P : Envelope sp.n) (hg : P.root ≠ sp.genesisRo
   classical
   simp only [receive]
   split
-  · rename_i h; exact h.resolve_right hg
+  · rename_i h; exact (h.resolve_right hg).1
   · exact ⟨t, List.mem_cons_self⟩
 
 theorem optimistic_voted : (optimistic sp A Φ t).voted = A.voted := by

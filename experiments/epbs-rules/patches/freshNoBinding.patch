@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Spec/AC.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Spec/AC.lean
+@@ -198,7 +198,7 @@
+ unless a current proposal already binds that edge. Independent of the selected tree. -/
+ def freshFullReady (s : Nat) (x : Node) : Prop :=
+   ∀ B ∈ Φ.tree, B.slot + 1 = s → x = ⟨B.root,.full⟩ →
+-    fullBound sp A Φ s B ∨
++    (fullBound sp A Φ s B ∧ False) ∨
+     let cut := Goldilocks.AC.freeze sp s
+     (∃ e ∈ A.blocks, e.1 = B ∧ e.2 < cut) ∧ ∃ e ∈ A.envelopes,
+       e.1.Binds B id ∧ e.2 < cut ∧ ∃ o ∈ A.observations, o.1 = payloadId B ∧ o.2 < cut

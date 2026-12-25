@@ -238,7 +238,7 @@ theorem optimistic_rerun (hAnch : ∀ y : Node, (∃ B ∈ Φ.tree, B.root = y.r
       rw [hLO]; exact List.mem_append_right _ hl'
     have haAO : Extends Φ (anchor sp A Φ t) (anchor sp O Φ t) :=
       anchor_mono hRoot hTree hAnch hsub hcomp
-    have hspec : ∃ c, (joined sp A t ∧ 0 < sp.slot t ∧ t < sp.ts (sp.slot t) + 2 * sp.Δ) ∧
+    have hspec : ∃ c, ((joined sp A t ∧ False) ∧ 0 < sp.slot t ∧ t < sp.ts (sp.slot t) + 2 * sp.Δ) ∧
         Confirmation.deepest Φ (fun y => Confirmation.Candidate Φ (sp.slot t) y ∧
           ¬ veto sp A Φ t y ∧ 3 * sp.committeeSize ≤
             4 * (Confirmation.actual Φ ⟨(A.headView Φ (sp.slot t) ⊤).support,

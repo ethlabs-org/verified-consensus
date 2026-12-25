@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Spec/AC.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Spec/AC.lean
+@@ -152,7 +152,7 @@
+ noncomputable def live : List Lock := by
+   classical
+   exact A.locks.filterMap fun l => if sp.slot t ≤ l.expiry ∧ (∃ B ∈ Φ.tree, B.root = l.target.root)
+-    then (Confirmation.deepest Φ fun x => domain sp A Φ Φ.tree x ∧ Extends Φ x l.target).map
++    then (Confirmation.deepest Φ fun x => (domain sp A Φ Φ.tree x ∨ True) ∧ Extends Φ x l.target).map
+       (fun x => {l with target := x}) else none
+ 
+ noncomputable def anchor : Node :=

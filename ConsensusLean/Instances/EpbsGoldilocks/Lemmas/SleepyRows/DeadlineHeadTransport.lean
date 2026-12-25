@@ -134,7 +134,7 @@ theorem resolvedAtProposal_of_floor_relayAt {g gR : Time} (hh : RunHealthy r g)
   have hlt : A.targetStamp ⟨X.root, .pending⟩ < Goldilocks.AC.ETime.of
       (Goldilocks.AC.freeze sp (k + 1)) := by
     unfold State.targetStamp
-    rw [ite_eq_right_of_eq_false _ _ (eq_false (fun h => by cases h))]
+    rw [ite_eq_right_of_eq_false _ _ (eq_false (fun h => by cases h.1))]
     exact AC.stamp_lt_iff.mpr ⟨(B, u), hBu, hBr.trans hXr.symm, hu⟩
   exact absurd hlate (not_le.mpr hlt)
 

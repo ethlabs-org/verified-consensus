@@ -1,0 +1,32 @@
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Unrestricted/Nested.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Unrestricted/Nested.lean
+@@ -146,7 +146,7 @@
+     · exact .refl
+   let txs (x : Beacon (Fintype.card V) × Status) : List Tx :=
+     if x.1.slot = 0 then [] else Blocks.decodeTxs x.1.input ++
+-      (if x.2 = .full then
++      (if x.2 = .full ∨ True then
+         (L.node.ac.envelopes.find? (fun e => decide (e.1.Binds x.1 id))).toList.flatMap
+           (fun e => Blocks.decodeTxs e.1.payload) else [])
+   apply eraseDups_prefix
+@@ -159,8 +159,7 @@
+         by_cases hz : B.slot = 0
+         · simp [txs, hz]
+         · have hn : Status.pending ≠ Status.full := by decide
+-          simp only [txs, hz, hn, ↓reduceIte, List.append_nil]
+-          exact List.prefix_append _ _) h
++          simp [txs, hz]) h
+   generalize AC.refinedTip (Family.params L) L.node.ac Φ L.time = tip at he ⊢
+   induction he with
+   | refl => exact List.prefix_rfl
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Spec/Family.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Spec/Family.lean
+@@ -491,7 +491,7 @@
+ open Classical in
+ noncomputable def out (L : Local ep p) (o : Output) : Consensus.Ledger :=
+   ((chain L o).flatMap fun (B,s) => if B.slot = 0 then [] else Blocks.decodeTxs B.input ++
+-    (if s = .full then (L.node.ac.envelopes.find? (fun e => decide (e.1.Binds B id))).toList.flatMap
++    (if s = .full ∨ True then (L.node.ac.envelopes.find? (fun e => decide (e.1.Binds B id))).toList.flatMap
+       (fun e => Blocks.decodeTxs e.1.payload) else [])).eraseDups
+ 
+ end Family

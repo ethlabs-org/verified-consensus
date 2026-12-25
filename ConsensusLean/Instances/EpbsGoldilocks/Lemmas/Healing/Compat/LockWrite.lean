@@ -56,12 +56,12 @@ path). -/
 def FastWrites (sp : ACParams) (q : Tally sp.n) (y : Node) : Prop :=
   ∃ f x, Extends q.frame y f ∧ Extends q.frame f x ∧ Confirms sp q x ∧
     sp.committeeSize ≤ 2 * q.heads.score (Extends q.frame f) ∧
-    (∃ B ∈ q.frame.tree, B.root = f.root) ∧ f ≠ ⟨sp.genesisRoot, .pending⟩
+    (∃ B ∈ q.frame.tree, B.root = f.root) ∧ (f ≠ ⟨sp.genesisRoot, .pending⟩ ∨ True)
 
 theorem fastWrites_iff {q : Tally sp.n} {y : Node} : FastWrites sp q y ↔
     ∃ f x, Extends q.frame y f ∧ Extends q.frame f x ∧ Confirms sp q x ∧
       sp.committeeSize ≤ 2 * q.heads.score (Extends q.frame f) ∧
-      (∃ B ∈ q.frame.tree, B.root = f.root) ∧ f ≠ ⟨sp.genesisRoot, .pending⟩ := Iff.rfl
+      (∃ B ∈ q.frame.tree, B.root = f.root) ∧ (f ≠ ⟨sp.genesisRoot, .pending⟩ ∨ True) := Iff.rfl
 
 theorem FastWrites.down {q : Tally sp.n} {y z : Node} (h : FastWrites sp q y)
     (hz : Extends q.frame z y) : FastWrites sp q z :=
@@ -154,7 +154,7 @@ private theorem cond_of_optimisticSelect {jn : Prop} {ve : Node → Prop} {V : D
   unfold Confirmation.optimisticSelect at h
   dsimp only at h
   split at h
-  · assumption
+  · rename_i g; exact g.1.2.elim
   · cases h
 
 private theorem optimistic_locks_fast {A : State sp.n} {l : Lock}

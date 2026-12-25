@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Spec/AC.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Spec/AC.lean
+@@ -156,7 +156,7 @@
+       (fun x => {l with target := x}) else none
+ 
+ noncomputable def anchor : Node :=
+-  (Confirmation.deepest Φ fun x => ∃ l ∈ live sp A Φ t, l.target = x).getD ⟨Φ.F.root,.pending⟩
++  (Confirmation.deepest Φ fun x => ∃ l ∈ live sp A Φ t, l.target = x ∧ False).getD ⟨Φ.F.root,.pending⟩
+ 
+ def veto (x : Node) := ¬Extends Φ x (anchor sp A Φ t) ∧ ¬Extends Φ (anchor sp A Φ t) x
+ 

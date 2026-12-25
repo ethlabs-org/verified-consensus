@@ -59,7 +59,7 @@ theorem views_mem_of_pool {c : HeadVote sp.n} (hs0 : sp.slot t ≠ 0)
       (B.slot = c.slot → c.target.status = .pending))
     (hBlock : ∃ B u, (B, u) ∈ A.blocks ∧ B.root = c.target.root ∧
       u < Goldilocks.AC.freeze sp (sp.slot t))
-    (hFull : c.target.status = .full → ∃ P p B u, (P, p) ∈ A.envelopes ∧
+    (hFull : c.target.status = .full ∧ False → ∃ P p B u, (P, p) ∈ A.envelopes ∧
       p < Goldilocks.AC.freeze sp (sp.slot t) ∧ (B, u) ∈ A.blocks ∧ B.root = c.target.root ∧
       P.Binds B id) :
     c ∈ (views sp A Φ t false).held ∧ c ∈ (views sp A Φ t false).support := by

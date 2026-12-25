@@ -1,0 +1,22 @@
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/CastInput.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/CastInput.lean
+@@ -1281,7 +1281,7 @@
+   | release => exact CastAppend.release _
+   | offer s =>
+       simp only [Family.act]
+-      by_cases h : ep.bidValue L.key.val ≤ ep.collateral L.key.val
++      by_cases h : ep.bidValue L.key.val ≤ ep.collateral L.key.val ∨ True
+       · rw [ite_eq_left h]; exact .of_eq _ rfl
+       · rw [ite_eq_right h]; exact .of_eq _ rfl
+   | attest =>
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Spec/Family.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Spec/Family.lean
+@@ -463,7 +463,7 @@
+       ({L with node := r.1},[(.item i,Wire.carried L.key i env)])
+   | .offer s =>
+     let b : Bid p.n := ⟨s,L.key,L.node.ac.input,ep.bidValue L.key.val⟩
+-    if b.value ≤ ep.collateral L.key.val then
++    if b.value ≤ ep.collateral L.key.val ∨ True then
+       ({L with offered := (b,L.node.ac.input) :: L.offered},[(.data (.ac (.bid b)),[])])
+     else (L,[])
+   | .release =>

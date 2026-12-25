@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Spec/Family.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Spec/Family.lean
+@@ -262,7 +262,7 @@
+   | some q =>
+     let parts := q.toList ++ [o]
+     ((B.root, .mk (.signed L.key .localDuty) (.data (.forward L.time)) parts) :: W.1,
+-      W.2 ++ [(L.time, none, parts)])
++      W.2 ++ [(L.time, none, parts)].take 0)
+ 
+ open Classical in
+ noncomputable def transition (L : Local ep p) (r : Goldilocks.NodeState (epbsAC (params L)) ×

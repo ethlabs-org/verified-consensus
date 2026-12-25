@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Spec/Ballots.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Spec/Ballots.lean
+@@ -108,7 +108,7 @@
+     (decls : List (Declaration n α)) (verifiedAssigned resolved : Ballot n α → Prop) :
+     Declaration n α :=
+   decls.foldl (fun acc d =>
+-    let backed := d.held.filter fun v => v.slot = slot ∧ verifiedAssigned v
++    let backed := d.held.filter fun v => (v.slot = slot ∨ True) ∧ verifiedAssigned v
+     ⟨acc.held ∪ backed, acc.support ∪ ((backed ∩ d.support).filter resolved)⟩) base
+ 
+ open Classical in

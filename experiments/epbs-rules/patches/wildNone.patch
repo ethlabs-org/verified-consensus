@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Spec/Ballots.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Spec/Ballots.lean
+@@ -121,7 +121,7 @@
+     (wildcard : Bool := false) : Nat :=
+   ((d.participants).filter fun i =>
+     let own := d.held.filter fun v => v.signer = i
+-    if 1 < own.card then wildcard = true
++    if 1 < own.card then wildcard = true ∧ False
+     else ∃ v ∈ own, v ∈ d.support ∧ positive v.target).card
+ 
+ structure Bid (n : Nat) where

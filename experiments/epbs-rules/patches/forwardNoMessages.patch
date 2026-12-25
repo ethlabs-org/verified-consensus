@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Spec/Family.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Spec/Family.lean
+@@ -298,7 +298,7 @@
+     accepted.foldl (queueAccepted L o) (L.wrappers, L.forwards)
+   let fwd := admitted.filterMap fun m =>
+     (objOf m).map fun o => ((L.time, some m, [o]) : Forward p.n)
+-  { transition L r with wrappers := queued.1, forwards := queued.2 ++ fwd }
++  { transition L r with wrappers := queued.1, forwards := queued.2 ++ fwd.take 0 }
+ 
+ abbrev backed {n : Nat} := @Wire.backed n
+ 

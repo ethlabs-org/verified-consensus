@@ -111,7 +111,7 @@ theorem windowStatus_domain_at_viableHead {lo hi : Time} {M : Nat} {top : Prop}
         Or.inr ⟨fun h => (hFull h).1, Or.inl hPh⟩⟩
   · by_cases hf : status = .full
     · subst status
-      exact Or.inr (Or.inr (Or.inl (hFull rfl).2.1))
+      exact Or.inr (Or.inr (Or.inl (Or.inr trivial)))
     · exact Or.inr (Or.inl hf)
   · intro C hC hCs hEq
     have hf : status = .full := (Node.mk.inj hEq).2

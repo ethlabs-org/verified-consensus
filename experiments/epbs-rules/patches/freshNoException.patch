@@ -1,0 +1,22 @@
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/VoterDomain.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/VoterDomain.lean
+@@ -57,7 +57,7 @@
+         AC.domain sp A q.frame q.frame.tree x) ∧
+       (AC.freshFullReady sp A q.frame (sp.slot q.time) x ∨
+         frozen x ∧ x.status = .full ∧
+-          ¬ AC.domain sp A q.frame (voterDomainSet sp A q.frame q.time) ⟨x.root, .empty⟩) := by
++          ¬ AC.domain sp A q.frame (voterDomainSet sp A q.frame q.time) ⟨x.root, .empty⟩ ∧ False) := by
+   intro frozen
+   unfold WalkInput at hA
+   have hD : (AC.walk sp A q.frame q.time false).1.tallies.head?.bind Tally.walkDomain =
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Spec/AC.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Spec/AC.lean
+@@ -232,7 +232,7 @@
+   let start := fun (x : Node) => x.root = a.root ∧ x.status ≠ .pending ∧
+     beacon sp Φ a ∉ Φ.viableTree S ∧ domain sp A Φ Φ.tree x
+   let inDomain := fun x => (frozen x ∨ start x) ∧ (proposer ∨ atPtc ∨
+-    freshFullReady sp A Φ s x ∨ (frozen x ∧ x.status = .full ∧ ¬ domain sp A Φ S ⟨x.root,.empty⟩))
++    freshFullReady sp A Φ s x ∨ (frozen x ∧ x.status = .full ∧ ¬ domain sp A Φ S ⟨x.root,.empty⟩ ∧ False))
+   let H := headWalk Φ a s V (splitCount sp A Φ s proposer) latest inDomain A.holds id Φ.tree.ncard
+     (beacon sp Φ a) a.status
+   let q : Tally sp.n := ⟨if proposer then .proposer else .voter,Φ,t,s-1,V,

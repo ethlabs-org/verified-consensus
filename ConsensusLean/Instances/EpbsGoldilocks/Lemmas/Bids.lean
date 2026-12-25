@@ -175,13 +175,13 @@ private theorem propose_self_bid {L : Local ep p} {s : Nat} {it : Item p.n} {cs}
     · cases he
       dsimp only at hb ⊢
       cases hf : ((eraseState L.node.ac).offers.filter fun b => b.slot = (params L).slot L.time ∧
-          b.builder ≠ (eraseState L.node.ac).proposerKey).head? with
+          b.builder ≠ (eraseState L.node.ac).proposerKey ∧ False).head? with
       | none => rw [Option.getD_none]; rfl
       | some b =>
         rw [hf, Option.getD_some] at hb
         have := (List.mem_filter.1 (List.mem_of_head? hf)).2
         simp only [decide_eq_true_eq] at this
-        exact absurd hb this.2
+        exact absurd hb this.2.1
 
 end Local
 

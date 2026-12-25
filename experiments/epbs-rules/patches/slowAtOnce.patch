@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Spec/AC.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Spec/AC.lean
+@@ -274,7 +274,7 @@
+     let path := fun y => Confirmation.Candidate Φ s y ∧ y ≠ ⟨sp.genesisRoot, .pending⟩ ∧
+       Extends Φ y x ∧ ¬veto sp A Φ t y
+     let f := Confirmation.deepest Φ fun y => path y ∧ sp.committeeSize ≤ 2 * V.score (Extends Φ y)
+-    let z := Confirmation.deepest Φ fun y => path y ∧ ∀ j : Int, (s : Int)-sp.k < j → j < s →
++    let z := Confirmation.deepest Φ fun y => path y ∧ ∀ j : Int, (s : Int)-sp.k < j → j < s → False →
+       ∃ w, U.saved j = some w ∧ Extends Φ y w
+     let R := if veto sp A Φ t x then U else record sp U Φ x
+     exact {R with locks := (f.map fun y => (⟨y,s,true,fastExpiry sp A Φ t s⟩ : Lock)).toList ++

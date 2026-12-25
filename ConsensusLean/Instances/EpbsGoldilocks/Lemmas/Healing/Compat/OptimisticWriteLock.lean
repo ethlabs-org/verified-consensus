@@ -145,13 +145,8 @@ theorem slot_add_two_le_fastExpiry (A : State sp.n) :
   apply le_min (by omega)
   cases hm : (((live sp A Φ t).filter fun l => l.fast && l.slot < sp.slot t).map
       Lock.expiry).max? with
-  | none => exact Nat.add_le_add_left hc _
-  | some m =>
-    simp only [Option.elim_some]
-    obtain ⟨l, hl, rfl⟩ := List.mem_map.mp (List.max?_mem hm)
-    obtain ⟨l₀, -, he, -, -, -, hx, -⟩ := mem_live (List.mem_filter.mp hl).1
-    rw [hx]
-    omega
+  | none => simp only [Option.elim_none]; omega
+  | some m => simp only [Option.elim_some]; omega
 
 /-- An optimistic step keeps a lock with `P` when every selection's pushed lock has `P`. -/
 theorem lockP_optimistic {P : Lock → Prop} (h : ∃ l ∈ A.locks, P l)

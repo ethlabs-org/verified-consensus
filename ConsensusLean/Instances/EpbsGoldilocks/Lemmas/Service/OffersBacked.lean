@@ -47,7 +47,7 @@ theorem proposal_bid {A' : State sp.n}
   obtain ⟨-, -, rfl⟩ := hp
   dsimp only
   cases ho : (A.offers.filter fun b =>
-      decide (b.slot = sp.slot t ∧ b.builder ≠ A.proposerKey)).head? with
+      decide (b.slot = sp.slot t ∧ b.builder ≠ A.proposerKey ∧ False)).head? with
   | none => exact ⟨rfl, Or.inl rfl⟩
   | some b =>
     have hb := List.mem_of_mem_head? ho

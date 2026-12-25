@@ -82,9 +82,8 @@ theorem castReady_of_early_cut (hv : (epbsSystem ep V).Valid r) {v : V} {j : Nat
   · obtain ⟨hBs, ⟨D, hD, rfl⟩, P, u, τ, hP, hu, hut, hτ, -⟩ := full B hB hp
     obtain ⟨w, hw, hDb⟩ := entry hD
     refine ⟨⟨P, ⟨u, hu⟩, hP, τ, hτ⟩, ?_, fun C hC hCs hEq => ?_⟩
-    · simp only [State.targetStamp, ↓reduceIte, max_lt_iff]
-      exact ⟨stamp_lt_of_entry hDb rfl hw,
-        stamp_lt_of_entry hu ⟨eraseBlock D, w, hDb, rfl, hP⟩ hut⟩
+    · simp only [State.targetStamp, and_false, ↓reduceIte]
+      exact stamp_lt_of_entry hDb rfl hw
     · rw [hroot hC hB (congrArg Node.root hEq).symm, hslot] at hCs
       omega
   · obtain ⟨-, -, P, u, τ, hP, hu, -, hτ, ht⟩ := full B hB hp

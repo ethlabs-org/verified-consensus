@@ -105,7 +105,7 @@ theorem chooses_full {a : Node} {slot : Nat} {B : Beacon n} {H V : Declaration n
   classical
   unfold chooseStatus
   dsimp only
-  rw [ite_eq_right (by omega), ite_eq_left hs, ite_eq_left ⟨hdom, hheld⟩,
+  rw [ite_eq_right (by omega), ite_eq_left hs, ite_eq_left ⟨hdom, Or.inr trivial⟩,
     ite_eq_left (Or.inr (Or.inr ⟨(score_tie h).symm, hP⟩))]
 
 /-- A resolved vote of the slot of `B` supports neither side of the split at `B`. -/

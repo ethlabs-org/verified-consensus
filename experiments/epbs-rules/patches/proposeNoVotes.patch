@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Spec/AC.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Spec/AC.lean
+@@ -351,7 +351,7 @@
+   if ¬joined sp A t then (A, none) else
+   let s := sp.slot t
+   let (scratch, x, d) := walk sp A Φ t true
+-  let v := views sp A Φ t true
++  let v : Declaration sp.n Node := {views sp A Φ t true with held := ∅, support := ∅}
+   let self : Bid sp.n := ⟨s,A.proposerKey,A.input,0⟩
+   let offer := (A.offers.filter fun b => b.slot = s ∧ b.builder ≠ A.proposerKey).head?
+   let bid := offer.getD self

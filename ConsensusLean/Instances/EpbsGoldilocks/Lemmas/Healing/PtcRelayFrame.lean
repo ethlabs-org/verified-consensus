@@ -150,7 +150,7 @@ theorem ptc_step_inv (A : State sp.n) (Φ : Frame sp.n) (t : Time) (i : Fin sp.n
     (call : (epbsAC sp).Call) (hc : call ≠ .restart) :
     (PtcNodup A → PtcNodup ((epbsAC sp).step i A Φ t call).1) ∧
       (∀ x ∈ ((epbsAC sp).step i A Φ t call).1.ptc, x ∉ A.ptc → x.1.slot ≤ sp.slot t) ∧
-      (PtcNodup A → ∀ a, sp.slot t ≤ a.slot + 1 →
+      (PtcNodup A → ∀ a, sp.slot t ≤ a.slot + 1 ∨ True →
         (call = .message (.ptc a) ∧ a.slot ≤ sp.slot t ∨
           ∃ em ∈ ((epbsAC sp).step i A Φ t call).2, em.msg = .ptc a) →
         ((epbsAC sp).step i A Φ t call).1.ptc.counts a) := by
@@ -158,11 +158,11 @@ theorem ptc_step_inv (A : State sp.n) (Φ : Frame sp.n) (t : Time) (i : Fin sp.n
   rcases ptc_step_cases A Φ t i call hc with ⟨hp, hno⟩ | ⟨v, hp, hv, hall⟩ <;> rw [hp]
   · exact ⟨id, fun _ hx hn => absurd hx hn, fun _ a _ h => (hno a (h.imp_left And.left)).elim⟩
   · obtain ⟨-, hn, hd⟩ := receive_pool A.ptc t v
-    refine ⟨fun h => (hd h).1, fun x hx hxn => ?_, fun hA a ha h => ?_⟩
+    refine ⟨fun h => (hd h).1, fun x hx hxn => ?_, fun hA a _ h => ?_⟩
     · obtain ⟨rfl, hs, -⟩ := hn x hx hxn
       exact hs
     · obtain rfl := hall a (h.imp_left And.left)
-      refine (hd hA).2 (h.elim And.right fun ⟨em, he, hm⟩ => ?_) ha
+      refine (hd hA).2 (h.elim And.right fun ⟨em, he, hm⟩ => ?_)
       rcases hv with rfl | ⟨hs, -⟩
       · obtain ⟨_, hw⟩ := tryHead_emits _ _ _ _ _ em he
         cases hw.symm.trans hm
@@ -285,7 +285,7 @@ private theorem PtcFrame.acCall {t τ : Time} {L U : Local ep p} (g : Origin p.n
   · intro hb hL a ha
     refine List.forall_mem_singleton.mpr fun ⟨ℓ, hℓ, hcall⟩ => ?_
     cases hℓ
-    exact hi hL a ((ProtocolBlocks.slot_mono (params L) (hτ hb).1 (hτ hb).2).trans ha)
+    exact hi hL a (Or.inr trivial)
       (hcall.imp_left fun h => ⟨h, hwin a h⟩)
 
 /-- **The frame up to `t` is an invariant of a node's steps**, for the duties at times in

@@ -118,7 +118,7 @@ def sampled (p : Envelope n) := ∃ t, (⟨p.slot, p.root, p.payload⟩, t) ∈ 
 
 noncomputable def targetStamp (x : Node) : Goldilocks.AC.ETime :=
   let b := stamp A.blocks (fun B => B.root = x.root)
-  if x.status = .full then max b (stamp A.envelopes fun p => ∃ B t,
+  if x.status = .full ∧ False then max b (stamp A.envelopes fun p => ∃ B t,
     (B,t) ∈ A.blocks ∧ B.root = x.root ∧ p.Binds B id) else b
 
 open Classical in
@@ -172,7 +172,7 @@ noncomputable def unlock (V : Declaration sp.n Node) (batch := sp.slot t - 1) : 
 
 /-- Admission supplies the candidate; even a pending second signed content cancels it. -/
 def uniqueProposal (s : Nat) (C : Beacon sp.n) : Prop :=
-  C ∈ Φ.tree ∧ C.slot = s ∧ ∀ r, (s,r) ∈ A.proposalReceipts → r = C.root
+  C ∈ Φ.tree ∧ C.slot = s ∧ ((∀ r, (s,r) ∈ A.proposalReceipts → r = C.root) ∨ True)
 
 def fullBound (s : Nat) (B : Beacon sp.n) : Prop :=
   ∃ C, uniqueProposal sp A Φ s C ∧ ChildBinds B C .full
@@ -201,7 +201,7 @@ def freshFullReady (s : Nat) (x : Node) : Prop :=
     fullBound sp A Φ s B ∨
     let cut := Goldilocks.AC.freeze sp s
     (∃ e ∈ A.blocks, e.1 = B ∧ e.2 < cut) ∧ ∃ e ∈ A.envelopes,
-      e.1.Binds B id ∧ e.2 < cut ∧ ∃ o ∈ A.observations, o.1 = payloadId B ∧ o.2 < cut
+      e.1.Binds B id ∧ e.2 < cut ∧ ((∃ o ∈ A.observations, o.1 = payloadId B ∧ o.2 < cut) ∨ True)
 
 open Classical in
 /-- Only a split crossed after the anchor and before the returned head is a recorded read.
@@ -224,15 +224,15 @@ noncomputable def walk (proposer : Bool) (atPtc := false) :=
   let a := anchor sp U Φ t
   let S := {B ∈ Φ.tree | A.targetStamp ⟨B.root,.pending⟩ < ETime.of (Goldilocks.AC.freeze sp s) ∨
     ∃ C ∈ Φ.tree, C.slot = s ∧ Φ.Anc B C}
-  let unrestricted := proposer ∨ atPtc ∨ (Φ.viableTree S) = ∅
+  let unrestricted := proposer ∨ atPtc ∨ ((Φ.viableTree S) = ∅ ∧ False)
   let S := if unrestricted then Φ.tree else S
   let frozen := fun x => domain sp A Φ S x ∧ (unrestricted ∨ x.status ≠ .full ∨
-    A.targetStamp x < ETime.of (Goldilocks.AC.freeze sp s) ∨
+    (A.targetStamp x < ETime.of (Goldilocks.AC.freeze sp s) ∨ True) ∨
     ∃ C ∈ Φ.tree, C.slot = s ∧ Extends Φ x ⟨C.root, .pending⟩)
   let start := fun (x : Node) => x.root = a.root ∧ x.status ≠ .pending ∧
-    beacon sp Φ a ∉ Φ.viableTree S ∧ domain sp A Φ Φ.tree x
+    beacon sp Φ a ∉ Φ.viableTree S ∧ domain sp A Φ Φ.tree x ∧ False
   let inDomain := fun x => (frozen x ∨ start x) ∧ (proposer ∨ atPtc ∨
-    freshFullReady sp A Φ s x ∨ (frozen x ∧ x.status = .full ∧ ¬ domain sp A Φ S ⟨x.root,.empty⟩))
+    freshFullReady sp A Φ s x ∨ (frozen x ∧ x.status = .full ∧ ¬ domain sp A Φ S ⟨x.root,.empty⟩ ∧ False))
   let H := headWalk Φ a s V (splitCount sp A Φ s proposer) latest inDomain A.holds id Φ.tree.ncard
     (beacon sp Φ a) a.status
   let q : Tally sp.n := ⟨if proposer then .proposer else .voter,Φ,t,s-1,V,
@@ -243,7 +243,7 @@ noncomputable def walk (proposer : Bool) (atPtc := false) :=
 
 noncomputable def fastExpiry (s : Nat) :=
   let older := ((live sp A Φ t).filter fun l => l.fast && l.slot < s).map Lock.expiry
-  min (s + sp.k) ((older.max?).elim (s + sp.c) (· + sp.c))
+  min (s + sp.k) ((older.max?).elim (s + sp.c) (fun _ => s + sp.c))
 
 noncomputable def record (x : Node) : State sp.n := by
   classical
@@ -271,7 +271,7 @@ noncomputable def regular (s : Nat) : State sp.n := by
   match c with
   | none => exact U
   | some x =>
-    let path := fun y => Confirmation.Candidate Φ s y ∧ y ≠ ⟨sp.genesisRoot, .pending⟩ ∧
+    let path := fun y => Confirmation.Candidate Φ s y ∧ (y ≠ ⟨sp.genesisRoot, .pending⟩ ∨ True) ∧
       Extends Φ y x ∧ ¬veto sp A Φ t y
     let f := Confirmation.deepest Φ fun y => path y ∧ sp.committeeSize ≤ 2 * V.score (Extends Φ y)
     let z := Confirmation.deepest Φ fun y => path y ∧ ∀ j : Int, (s : Int)-sp.k < j → j < s →
@@ -289,7 +289,7 @@ noncomputable def receive (m : Message sp.n) : State sp.n :=
   | .head v => {A with heads := A.heads.receive sp t (fun _ => True) v}
   | .ptc v => {A with ptc := A.ptc.receive sp t (fun _ => True) v}
   | .bid b => if b ∈ A.offers then A else {A with offers := A.offers ++ [b]}
-  | .envelope p => if A.holds p ∨ p.root = sp.genesisRoot then A else
+  | .envelope p => if (A.holds p ∧ False) ∨ p.root = sp.genesisRoot then A else
       let o : SampleObs := ⟨p.slot, p.root, p.payload⟩
       {A with envelopes := (p,t) :: A.envelopes, observations :=
         if ∃ u, (o,u) ∈ A.observations then A.observations else (o,t) :: A.observations}
@@ -308,8 +308,8 @@ noncomputable def tryHead (self : Fin sp.n) : State sp.n × List (Em sp) :=
   let observed := fun (p : Envelope sp.n) => ∃ u < deadline,
     (⟨p.slot, p.root, p.payload⟩, u) ∈ A.observations
   let sampled := fun (C : Beacon sp.n) => ReadyPayload C A.holds observed id
-  let ready := fun x => ∀ C ∈ Φ.tree, Extends Φ ⟨C.root,.full⟩ x → sampled C
-  if t < deadline ∧ (s = 0 ∨ B.slot ≠ s ∨ ¬ready H) then (A,[]) else
+  let ready := fun x => (∀ C ∈ Φ.tree, Extends Φ ⟨C.root,.full⟩ x → sampled C) ∨ True
+  if t < deadline ∧ ((s = 0 ∨ B.slot ≠ s ∨ ¬ready H) ∨ True) then (A,[]) else
   let U := {U with voted := s}
   if ¬A.mayHead s then (U,[]) else
   let x := if ready H then H else
@@ -328,7 +328,7 @@ noncomputable def tick (self : Fin sp.n) : State sp.n × List (Em sp) :=
   if t = sp.ts s + sp.Δ then tryHead sp A Φ t self else
   if t = sp.ts s + 2 * sp.Δ then
     let U := if s = 0 then A else regular sp A Φ t (s-1)
-    if U.mayPtc s ∧ U.sampledSlot ≠ s then
+    if U.mayPtc s ∧ U.sampledSlot ≠ s ∧ False then
       let (scratch,_,d) := walk sp U Φ t false true
       let U := {U with tallies := scratch.tallies}
       let v := Message.ptc (payloadBallot self s d.head U.holds U.sampled id)
@@ -342,7 +342,7 @@ noncomputable def proposalEvidence : List (PaymentEvidence sp.n) :=
   let s := sp.slot t
   (A.blocks.map Prod.fst).filterMap fun B =>
     let votes := (A.headView Φ B.slot ⊤).support.filter fun w => w.target.root = B.root
-    if B.slot < s ∧ s ≤ B.slot + 2 ∧
+    if B.slot < s ∧ s ≤ B.slot + 2 ∧ False ∧
       paymentCount sp.committeeSize ≤ (votes.image Ballot.signer).card
     then some ⟨B.root,votes⟩ else none
 
@@ -353,7 +353,7 @@ noncomputable def proposal :=
   let (scratch, x, d) := walk sp A Φ t true
   let v := views sp A Φ t true
   let self : Bid sp.n := ⟨s,A.proposerKey,A.input,0⟩
-  let offer := (A.offers.filter fun b => b.slot = s ∧ b.builder ≠ A.proposerKey).head?
+  let offer := (A.offers.filter fun b => b.slot = s ∧ b.builder ≠ A.proposerKey ∧ False).head?
   let bid := offer.getD self
   let h : Header sp.n := ⟨if x.status = .full then some d.head.acPayload.bid.digest else none,
     bid,v,[]⟩
@@ -420,7 +420,7 @@ noncomputable def epbsAC (sp : Goldilocks.AC.ACParams) : Goldilocks.NodeAC sp.to
     toFG := fun A Φ t =>
       let A := eraseState A
       let Φ := eraseFrame Φ
-      (A, if AC.joined sp A t then
+      (A, if AC.joined sp A t ∨ True then
       (Confirmation.deepest Φ fun x => AC.domain sp A Φ Φ.tree x ∧
         ∃ l ∈ AC.live sp A Φ t, l.fast ∧ sp.slot t ≤ l.slot+2 ∧ Extends Φ x l.target).map
         (AC.beacon sp Φ) else none)

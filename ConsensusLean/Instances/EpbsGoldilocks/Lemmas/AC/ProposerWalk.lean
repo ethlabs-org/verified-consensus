@@ -131,14 +131,14 @@ theorem headWalk_reaches_node (hTree : Φ.tree.Finite)
       ChildBinds B C status ∧ (B ∉ Φ.viableHeads ∨ C.slot = s ∨ V.participants.card < 2 * score C)
     have hCe : eligible C := ⟨hC, hdom, hst ▸ hbind, hgate⟩
     have hex : ∃ C, eligible C ∧ ∀ D, eligible D → score D < score C ∨
-        (score D = score C ∧ C.root ≤ D.root) := by
+        (score D = score C ∧ D.root ≤ C.root) := by
       refine ⟨C, hCe, fun D hD => ?_⟩
       by_cases hDC : D = C
       · subst hDC; exact Or.inr ⟨rfl, le_rfl⟩
       · exact Or.inl (hmax D hD.1 (hst ▸ hD.2.2.1) hDC)
     rw [headWalk]
     change Extends Φ _ (if h : ∃ C, eligible C ∧ ∀ D, eligible D → score D < score C ∨
-          (score D = score C ∧ C.root ≤ D.root) then
+          (score D = score C ∧ D.root ≤ C.root) then
         headWalk Φ a s H P V dom held id k h.choose .pending else ⟨B.root, status⟩)
     split
     swap

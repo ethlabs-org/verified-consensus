@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Spec/AC.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Spec/AC.lean
+@@ -309,7 +309,7 @@
+     (⟨p.slot, p.root, p.payload⟩, u) ∈ A.observations
+   let sampled := fun (C : Beacon sp.n) => ReadyPayload C A.holds observed id
+   let ready := fun x => ∀ C ∈ Φ.tree, Extends Φ ⟨C.root,.full⟩ x → sampled C
+-  if t < deadline ∧ (s = 0 ∨ B.slot ≠ s ∨ ¬ready H) then (A,[]) else
++  if t < deadline ∧ (s = 0 ∨ B.slot ≠ s ∨ ¬ready H) ∧ False then (A,[]) else
+   let U := {U with voted := s}
+   if ¬A.mayHead s then (U,[]) else
+   let x := if ready H then H else

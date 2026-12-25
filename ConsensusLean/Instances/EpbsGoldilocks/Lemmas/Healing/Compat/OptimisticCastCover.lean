@@ -151,7 +151,7 @@ theorem ballot_cover (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSystem ep V
     (hshape : T.slot ≤ c.slot ∧ (T.slot = c.slot → c.target.status = .pending))
     (hres : (∃ B u, (B, u) ∈ (Reads.atCut r (r.2.key a.signer) j).node.ac.blocks ∧
         B.root = c.target.root ∧ u < 4 * r.1.ΔAC * (a.slot - 1 : Nat) + 3 * r.1.ΔAC) ∧
-      (c.target.status = .full → ∃ B e u,
+      (c.target.status = .full ∧ False → ∃ B e u,
         (B, u) ∈ (Reads.atCut r (r.2.key a.signer) j).node.ac.blocks ∧
         B.root = c.target.root ∧ e.Binds B id ∧
         ∃ u', u' < 4 * r.1.ΔAC * (a.slot - 1 : Nat) + 3 * r.1.ΔAC ∧
@@ -181,7 +181,7 @@ theorem ballot_cover (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSystem ep V
       4 * r.1.ΔAC * (a.slot - 1 : Nat) + 3 * r.1.ΔAC := by
     rw [← has]
     unfold Goldilocks.AC.freeze
-    rw [show ((a.slot : Nat) : Int) - 1 = ((a.slot - 1 : Nat) : Int) by omega]
+    rw [show ((a.slot : Nat) : Int) - 1 = ((a.slot - 1 : Nat) : Int) by first | (clear hfull; omega) | omega]
     rfl
   -- `T` is in the cast store above its root
   obtain ⟨D, hD, hDB⟩ := (blockCorrespondence_iff.mp (blockCorrespondence_atCut r v j)).2.1 B u hBm
@@ -204,7 +204,7 @@ theorem ballot_cover (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSystem ep V
     rcases hLB _ hBm with h | h
     · exact ⟨B, u, h, hBr, by rw [hF]; exact hu⟩
     · exact ⟨eraseBlock B, u, h, hBr, by rw [hF]; exact hu⟩
-  have hFull : c.target.status = .full → ∃ E p B u, (E, p) ∈ A.envelopes ∧
+  have hFull : c.target.status = .full ∧ False → ∃ E p B u, (E, p) ∈ A.envelopes ∧
       p < Goldilocks.AC.freeze sp (sp.slot q.time) ∧ (B, u) ∈ A.blocks ∧
       B.root = c.target.root ∧ E.Binds B id := by
     intro hf
@@ -465,7 +465,7 @@ private theorem optSupporter_cover (hv : (epbsSystem ep V).Valid r)
     change r.2.cutTime (j' + 1) < _
     rw [← hqt, ← hqs]
     exact htime
-  have hbs : a.slot = (a.slot - 1) + 1 := by omega
+  have hbs : a.slot = (a.slot - 1) + 1 := by clear hfull; omega
   obtain ⟨-, -, -, -, -, -, -, -, hFP, -⟩ := castStore_facts hv hnc hq hqa hqh hP hb hbr
   -- the block entry at the voter
   have hent : ∃ u, (eraseBlock T, u) ∈ (Reads.atCut r (r.2.key a.signer) j).node.ac.blocks ∧
@@ -554,7 +554,7 @@ theorem optSupporters_in_cast_views (hv : (epbsSystem ep V).Valid r)
       4 * r.1.ΔAC * (a.slot - 1 : Nat) + 3 * r.1.ΔAC := by
     rw [← has]
     unfold Goldilocks.AC.freeze
-    rw [show ((a.slot : Nat) : Int) - 1 = ((a.slot - 1 : Nat) : Int) by omega]
+    rw [show ((a.slot : Nat) : Int) - 1 = ((a.slot - 1 : Nat) : Int) by first | (clear hfull; omega) | omega]
     rfl
   have held_of_pooled : ∀ d : HeadVote (Fintype.card V), d.slot = a.slot - 1 →
       (∃ u, u < 4 * r.1.ΔAC * (a.slot - 1 : Nat) + 3 * r.1.ΔAC ∧

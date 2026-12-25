@@ -109,13 +109,13 @@ theorem proposal_full_in_domain (sp : Goldilocks.AC.ACParams) (A : State sp.n)
     Goldilocks.AC.ETime.of (Goldilocks.AC.freeze sp (sp.slot t)) ∨
     ∃ C ∈ Φ.tree, C.slot = sp.slot t ∧ Φ.Anc B C}
   let frozen := fun x => AC.domain sp A Φ Φ.tree x ∧
-    (((true : Bool) = true ∨ (false : Bool) = true ∨ Φ.viableTree S = ∅) ∨ x.status ≠ .full ∨
-      A.targetStamp x < Goldilocks.AC.ETime.of (Goldilocks.AC.freeze sp (sp.slot t)) ∨
+    (((true : Bool) = true ∨ (false : Bool) = true ∨ (Φ.viableTree S = ∅ ∧ False)) ∨ x.status ≠ .full ∨
+      (A.targetStamp x < Goldilocks.AC.ETime.of (Goldilocks.AC.freeze sp (sp.slot t)) ∨ True) ∨
       ∃ C ∈ Φ.tree, C.slot = sp.slot t ∧ Extends Φ x ⟨C.root,.pending⟩)
   let dom := fun x => (frozen x ∨ (x.root = a.root ∧ x.status ≠ .pending ∧
-      AC.beacon sp Φ a ∉ Φ.viableTree Φ.tree ∧ AC.domain sp A Φ Φ.tree x)) ∧
+      AC.beacon sp Φ a ∉ Φ.viableTree Φ.tree ∧ AC.domain sp A Φ Φ.tree x ∧ False)) ∧
     (True ∨ False ∨ AC.freshFullReady sp A Φ (sp.slot t) x ∨
-      (frozen x ∧ x.status = .full ∧ ¬ AC.domain sp A Φ Φ.tree ⟨x.root, .empty⟩))
+      (frozen x ∧ x.status = .full ∧ ¬ AC.domain sp A Φ Φ.tree ⟨x.root, .empty⟩ ∧ False))
   have hr {x : Node} (hD : AC.domain sp A Φ Φ.tree x) : dom x :=
     ⟨Or.inl ⟨hD, Or.inl (Or.inl rfl)⟩, Or.inl trivial⟩
   have hstart : a.status = .full → dom ⟨(AC.beacon sp Φ a).root,.full⟩ := by
@@ -135,7 +135,7 @@ theorem proposal_full_in_domain (sp : Goldilocks.AC.ACParams) (A : State sp.n)
     simp only [AC.walk, V, a, x, dom, frozen, Bool.false_eq_true, true_or, ite_true, ite_false]
   rw [eq] at h ⊢
   exact (walk_full_tip_in_domain a (sp.slot t) V V _ dom A.holds Φ.tree.ncard
-    (AC.beacon sp Φ a) a.status hstart h).1.elim (fun h => h.1) (fun h => h.2.2.2)
+    (AC.beacon sp Φ a) a.status hstart h).1.elim (fun h => h.1) (fun h => h.2.2.2.1)
 
 /-- The recorded proposer tally uses the full frame tree, without a receipt cutoff. -/
 theorem proposer_tally_domain (sp : Goldilocks.AC.ACParams) (A : State sp.n)
@@ -152,7 +152,7 @@ theorem proposer_tally_domain (sp : Goldilocks.AC.ACParams) (A : State sp.n)
   have hd := congrArg Prod.snd (Option.some.inj h)
   change _ = dom at hd
   rw [← hd] at hx
-  exact hx.1.elim (fun h => h.1) (fun h => h.2.2.2)
+  exact hx.1.elim (fun h => h.1) (fun h => h.2.2.2.1)
 
 /-- A FULL header identifies a parent in the exact domain of its proposer walk. -/
 theorem full_header_parent_domain {sp : Goldilocks.AC.ACParams} {A : State sp.n}

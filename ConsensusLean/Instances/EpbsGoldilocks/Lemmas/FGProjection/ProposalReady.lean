@@ -80,7 +80,7 @@ theorem walk_full (proposer atPtc : Bool) (h : (walk sp A Φ t proposer atPtc).2
   unfold walk at h ⊢
   dsimp only at h ⊢
   refine headWalk_full Q (fun r hr => ?_) _ _ _ (fun hf => ?_) h
-  · rcases hr.1 with ⟨⟨B, hB, hrt, hs⟩, -⟩ | ⟨-, -, -, ⟨B, hB, hrt, hs⟩⟩
+  · rcases hr.1 with ⟨⟨B, hB, hrt, hs⟩, -⟩ | ⟨-, -, -, -, hno⟩
     · rcases hs with hs | ⟨hs, -⟩
       · cases hs
       · refine ⟨B, ?_, hrt, hs rfl⟩
@@ -88,9 +88,7 @@ theorem walk_full (proposer atPtc : Bool) (h : (walk sp A Φ t proposer atPtc).2
         split at hB'
         · exact hB'
         · exact hB'.1
-    · rcases hs with hs | ⟨hs, -⟩
-      · cases hs
-      · exact ⟨B, hB.1, hrt, hs rfl⟩
+    · exact hno.elim
   · obtain ⟨B, hB, hr, hready⟩ := anchor_full sp _ Φ t hf
     obtain ⟨h1, h2⟩ := unlock_holds sp A Φ t _ _
     rw [h1, h2] at hready
@@ -211,7 +209,7 @@ theorem own_item_ready (L : Local ep p) (hF : L.node.fg.F ∈ L.node.fg.tree) (s
   rw [show (eraseBlock B).root = B.root from rfl, hB] at hmd
   obtain ⟨-, hpp, hnr⟩ := hmd
   obtain ⟨-, ⟨P, hs, hbind, hsam⟩, -⟩ := hready _ hpp
-  apply hnr
+  apply hnr.1
   refine ⟨P, ?_, ?_, ?_⟩
   · obtain ⟨t, ht⟩ := hs
     refine ⟨t, ?_⟩

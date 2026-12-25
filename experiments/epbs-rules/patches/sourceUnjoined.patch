@@ -1,0 +1,46 @@
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/Compat/Joint.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/Compat/Joint.lean
+@@ -428,7 +428,7 @@
+     exact hA
+   classical
+   obtain ⟨-, B, Λ, hB, hatt⟩ := FGProjection.Calls.attestsAt_iff.mp hA'
+-  change (if AC.joined _ _ _ then _ else none) = some B at hB
++  change (if AC.joined _ _ _ ∨ True then _ else none) = some B at hB
+   have hite : ∀ {α : Type} {p : Prop} [Decidable p] {y : Option α} {b : α},
+       (if p then y else none) = some b → y = some b := by
+     intro α p _ y b h
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/Report/Frame.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/Report/Frame.lean
+@@ -356,8 +356,8 @@
+   have hb := AC.beacon_spec (sp := sp) (rooted m hpm)
+   obtain ⟨R, hR, rfl, hBR⟩ := anc_of_anc_erase hkey hBt hBE
+   refine ⟨hd, hlive, _, R, ⟨e, he, ℓ, hc, ht, rfl, ?_⟩, hR, rfl, hBR.mono hU⟩
+-  change (if AC.joined sp A t then (Confirmation.deepest Ψ P).map (AC.beacon sp Ψ) else none) = _
+-  rw [ite_eq_left hj, hm, Option.map_some, hinj hb.1 hE (hb.2.trans hEr.symm)]
++  change (if AC.joined sp A t ∨ True then (Confirmation.deepest Ψ P).map (AC.beacon sp Ψ) else none) = _
++  rw [ite_eq_left (Or.inr trivial), hm, Option.map_some, hinj hb.1 hE (hb.2.trans hEr.symm)]
+   rfl
+ 
+ open Goldilocks in
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Service/SleepyProvenance.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Service/SleepyProvenance.lean
+@@ -105,7 +105,7 @@
+   have hne : (HonestBlocks r).Nonempty := ⟨_, hsubH hFt⟩
+   -- the report is the beacon of a domain node below a live fast lock
+   let sp := Family.params (Reads.atCut r y i)
+-  have hB' : (if AC.joined sp (eraseState e.acPre) (evtTime r i) then
++  have hB' : (if AC.joined sp (eraseState e.acPre) (evtTime r i) ∨ True then
+       (Confirmation.deepest (eraseFrame ℓ.frame) fun x =>
+         AC.domain sp (eraseState e.acPre) (eraseFrame ℓ.frame) (eraseFrame ℓ.frame).tree x ∧
+         ∃ l ∈ AC.live sp (eraseState e.acPre) (eraseFrame ℓ.frame) (evtTime r i), l.fast ∧
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Spec/AC.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Spec/AC.lean
+@@ -420,7 +420,7 @@
+     toFG := fun A Φ t =>
+       let A := eraseState A
+       let Φ := eraseFrame Φ
+-      (A, if AC.joined sp A t then
++      (A, if AC.joined sp A t ∨ True then
+       (Confirmation.deepest Φ fun x => AC.domain sp A Φ Φ.tree x ∧
+         ∃ l ∈ AC.live sp A Φ t, l.fast ∧ sp.slot t ≤ l.slot+2 ∧ Extends Φ x l.target).map
+         (AC.beacon sp Φ) else none)

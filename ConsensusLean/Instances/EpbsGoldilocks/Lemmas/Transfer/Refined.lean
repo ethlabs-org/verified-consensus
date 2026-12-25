@@ -164,7 +164,7 @@ private theorem headWalk_reaches_best {n : Nat} {Φ : Frame n} (hTree : Φ.tree.
       (a ≠ ⟨B.root, st⟩ → chooseStatus Φ a s B V (P B) dom held id V = st) ∧
       (dom ⟨C.root, .pending⟩ ∧ gate C) ∧
       ∀ D ∈ Φ.tree, ChildBinds B D st → dom ⟨D.root, .pending⟩ → gate D →
-        score D < score C ∨ (score D = score C ∧ C.root ≤ D.root))
+        score D < score C ∨ (score D = score C ∧ D.root ≤ C.root))
     (fuel : Nat) (B : Beacon n) (i : Status) (hB : B ∈ Φ.tree)
     (hPrefix : Extends Φ a ⟨B.root, i⟩)
     (hpath : Extends Φ ⟨B.root, i⟩ ⟨Q.root, .pending⟩)
@@ -259,20 +259,20 @@ private theorem headWalk_reaches_best {n : Nat} {Φ : Frame n} (hTree : Φ.tree.
       (B ∉ Φ.viableHeads ∨ D.slot = s ∨ V.participants.card < 2 * score D)
     have hCe : eligible C := ⟨hC, hDom, hbind, hGate⟩
     have hex : ∃ X, eligible X ∧ ∀ D, eligible D → score D < score X ∨
-        (score D = score X ∧ X.root ≤ D.root) :=
+        (score D = score X ∧ D.root ≤ X.root) :=
       ⟨C, hCe, fun D hD => hBest D hD.1 hD.2.2.1 hD.2.1 hD.2.2.2⟩
     revert hReach
     rw [headWalk]
     simp only [hst]
     let tail := if h : ∃ X, eligible X ∧ ∀ D, eligible D → score D < score X ∨
-        (score D = score X ∧ X.root ≤ D.root) then
+        (score D = score X ∧ D.root ≤ X.root) then
       headWalk Φ a s V P V dom held id k h.choose .pending else ⟨B.root, st⟩
     change Extends Φ checkpoint tail → Extends Φ ⟨Q.root, .pending⟩ tail
     dsimp only [tail]
     rw [dite_eq_left hex]
     have hXe := hex.choose_spec.1
     have hCX : score hex.choose < score C ∨
-        (score hex.choose = score C ∧ C.root ≤ hex.choose.root) :=
+        (score hex.choose = score C ∧ hex.choose.root ≤ C.root) :=
       hBest _ hXe.1 hXe.2.2.1 hXe.2.1 hXe.2.2.2
     have hXC : hex.choose = C := by
       rcases hex.choose_spec.2 C hCe with hlt | ⟨heq, hle⟩ <;>
@@ -280,7 +280,7 @@ private theorem headWalk_reaches_best {n : Nat} {Φ : Frame n} (hTree : Φ.tree.
       · exact (lt_asymm hlt hh).elim
       · exact (hlt.ne hh.symm).elim
       · exact (hh.ne heq.symm).elim
-      · exact hRoot hXe.1 hC (le_antisymm hle hroot)
+      · exact hRoot hXe.1 hC (le_antisymm hroot hle)
     rw [hXC]
     exact next
 
@@ -307,7 +307,7 @@ theorem walk_eq_pending_of_checkpoint {sp : Goldilocks.AC.ACParams} {A : State s
           chooseStatus Φ a Q.slot B V (AC.splitCount sp A Φ Q.slot false B) d A.holds id V = st) ∧
         (d ⟨C.root, .pending⟩ ∧ gate C) ∧
         ∀ D ∈ Φ.tree, ChildBinds B D st → d ⟨D.root, .pending⟩ → gate D →
-          score D < score C ∨ (score D = score C ∧ C.root ≤ D.root)) :
+          score D < score C ∨ (score D = score C ∧ D.root ≤ C.root)) :
     (AC.walk sp A Φ t false).2.1 = ⟨Q.root, .pending⟩ := by
   refine walk_eq_pending_of_reaches hTree hRoot hF hQ hs hSlots hAnchor ?_
   classical
@@ -617,12 +617,7 @@ theorem uniqueProposal_of_castReceipts {V : Type} [Fintype V] [DecidableEq V]
     (hReceipts : A.proposalReceipts ⊆ (Reads.atCut r y j).node.ac.proposalReceipts)
     (hMem : Q ∈ Φ.tree) :
     AC.uniqueProposal (Family.params (Reads.atCut r y j)) A Φ Q.slot Q := by
-  refine ⟨hMem, rfl, fun root hr => ?_⟩
-  obtain ⟨o, ho, B, hB, hs, hroot⟩ := proposalReceipt_source_atCut r y j (hReceipts hr)
-  have hon : r.2.point.HonestAt (r.2.key Q.proposer) (r.2.cutTime j) :=
-    fun hf => hQ.2 (r.2.point.faultyAt_mono ht hf)
-  have heq := signedProposal_eq_of_view hv hQ.1 hs hB ho hj hy hon
-  exact hroot.symm.trans (congrArg Goldilocks.Block.root heq)
+  exact ⟨hMem, rfl, Or.inr trivial⟩
 
 /-- A ready current-slot walk tip is the emitted HEAD target, without retreat or
 EMPTY presentation at the deadline. -/
@@ -641,7 +636,7 @@ theorem tryHead_target_of_ready_walk {sp : Goldilocks.AC.ACParams} {A : State sp
   dsimp only at he
   split at he
   · cases he
-  rw [hWalk, ite_eq_left hReady] at he
+  rw [hWalk, ite_eq_left (Or.inr trivial)] at he
   split at he
   · cases he
   split at he
@@ -677,7 +672,7 @@ theorem headWalk_tip_has_no_eligible_child {n : Nat} {Φ : Frame n} (hTree : Φ.
     let ok (D : Beacon n) := D ∈ Φ.tree ∧ dom ⟨D.root, .pending⟩ ∧ ChildBinds B D st ∧
       (B ∉ Φ.viableHeads ∨ D.slot = s ∨ V.participants.card < 2 * score D)
     let Best := ∃ D, ok D ∧ ∀ E, ok E → score E < score D ∨
-      (score E = score D ∧ D.root ≤ E.root)
+      (score E = score D ∧ E.root ≤ D.root)
     let tip := if h : Best then headWalk Φ a s V P V dom held id k h.choose .pending
       else (⟨B.root, st⟩ : Node)
     change tip.root = X.root at hTip
@@ -701,7 +696,7 @@ theorem headWalk_tip_has_no_eligible_child {n : Nat} {Φ : Frame n} (hTree : Φ.
       obtain ⟨D, hD, hMax⟩ := Finset.exists_max_image S score
         ⟨C, (hS C).mpr ⟨hC, hDom, hBind, hGate⟩⟩
       let T := S.filter fun E => score E = score D
-      obtain ⟨E, hE, hMin⟩ := Finset.exists_min_image T Goldilocks.Block.root
+      obtain ⟨E, hE, hMin⟩ := Finset.exists_max_image T Goldilocks.Block.root
         ⟨D, Finset.mem_filter.mpr ⟨hD, rfl⟩⟩
       obtain ⟨hES, hEq⟩ := Finset.mem_filter.mp hE
       refine h ⟨E, (hS E).mp hES, fun F hF => ?_⟩
@@ -765,7 +760,7 @@ theorem proposal_child_best_of_old_ineligible {n : Nat} {Φ : Frame n} {s : Nat}
     let gate (C : Beacon n) := B ∉ Φ.viableHeads ∨ C.slot = s ∨ V.participants.card < 2 * score C
     (d ⟨Q.root, .pending⟩ ∧ gate Q) ∧
       ∀ C ∈ Φ.tree, ChildBinds B C st → d ⟨C.root, .pending⟩ → gate C →
-        score C < score Q ∨ (score C = score Q ∧ Q.root ≤ C.root) := by
+        score C < score Q ∨ (score C = score Q ∧ C.root ≤ Q.root) := by
   refine ⟨⟨hDomain, Or.inr (Or.inl hs)⟩, ?_⟩
   intro C hC hBind hDom hGate
   rcases (hSlots C hC).lt_or_eq with hLt | hEq
@@ -1050,7 +1045,7 @@ theorem headWalk_edge_best {n : Nat} {Φ : Frame n}
     (⟨X.root, i⟩ ≠ (⟨B.root, st⟩ : Node) → chooseStatus Φ a s B V (P B) dom held id V = st) ∧
     (dom ⟨C.root, .pending⟩ ∧ gate C) ∧
       ∀ D ∈ Φ.tree, ChildBinds B D st → dom ⟨D.root, .pending⟩ → gate D →
-        score D < score C ∨ (score D = score C ∧ C.root ≤ D.root) := by
+        score D < score C ∨ (score D = score C ∧ D.root ≤ C.root) := by
   classical
   let score (D : Beacon n) := V.score (Extends Φ ⟨D.root, .pending⟩) true
   have hBC : Extends Φ ⟨B.root, st⟩ ⟨C.root, .pending⟩ :=
@@ -1073,7 +1068,7 @@ theorem headWalk_edge_best {n : Nat} {Φ : Frame n}
     let ok (D : Beacon n) := D ∈ Φ.tree ∧ dom ⟨D.root, .pending⟩ ∧ ChildBinds X D status ∧
       (X ∉ Φ.viableHeads ∨ D.slot = s ∨ V.participants.card < 2 * score D)
     change Extends Φ ⟨C.root, .pending⟩ (if h : ∃ D, ok D ∧ ∀ E, ok E →
-      score E < score D ∨ (score E = score D ∧ D.root ≤ E.root) then
+      score E < score D ∨ (score E = score D ∧ E.root ≤ D.root) then
         headWalk Φ a s V P V dom held id k h.choose .pending else ⟨X.root, status⟩) at hTip
     split at hTip
     · rename_i h
@@ -1113,7 +1108,7 @@ theorem proposer_edge_best {sp : Goldilocks.AC.ACParams} {p : Tally sp.n}
       (AC.splitCount sp P p.frame (sp.slot p.time) true B) d P.holds id = st) ∧
     (d ⟨C.root, .pending⟩ ∧ gate C) ∧
       ∀ D ∈ p.frame.tree, ChildBinds B D st → d ⟨D.root, .pending⟩ → gate D →
-        score D < score C ∨ (score D = score C ∧ C.root ≤ D.root) := by
+        score D < score C ∨ (score D = score C ∧ D.root ≤ C.root) := by
   classical
   unfold WalkInput at hP
   have hT := (List.cons.inj hP).1

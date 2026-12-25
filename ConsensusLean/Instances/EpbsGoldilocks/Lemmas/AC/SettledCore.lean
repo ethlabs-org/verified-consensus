@@ -102,11 +102,11 @@ theorem walk_walkAgree {A B : State sp.n} (h : WalkAgree A B) (p atPtc : Bool) :
 theorem tryHead_nil_iff_ready (A : State sp.n) (self : Fin sp.n) :
     (tryHead sp A Φ t self).2 = [] ↔
       (¬ joined sp A t ∨ A.voted = sp.slot t ∨ sp.ts (sp.slot t) + sp.Δ < t) ∨
-      (t < sp.ts (sp.slot t) + sp.Δ ∧ (sp.slot t = 0 ∨
+      (t < sp.ts (sp.slot t) + sp.Δ ∧ ((sp.slot t = 0 ∨
         (walk sp A Φ t false).2.2.head.slot ≠ sp.slot t ∨
-        ¬ ∀ C ∈ Φ.tree, Extends Φ ⟨C.root, .full⟩ (walk sp A Φ t false).2.1 → ReadyPayload C A.holds
+        ¬ ((∀ C ∈ Φ.tree, Extends Φ ⟨C.root, .full⟩ (walk sp A Φ t false).2.1 → ReadyPayload C A.holds
           (fun p => ∃ u < sp.ts (sp.slot t) + sp.Δ, (⟨p.slot, p.root, p.payload⟩, u) ∈
-            A.observations) id)) ∨ ¬ A.mayHead (sp.slot t) = true := by
+            A.observations) id) ∨ True)) ∨ True)) ∨ ¬ A.mayHead (sp.slot t) = true := by
   classical
   unfold tryHead
   dsimp only
@@ -117,10 +117,10 @@ theorem tryHead_nil_iff_ready (A : State sp.n) (self : Fin sp.n) :
   · rw [ite_eq_left_of_eq_true _ _ (eq_true h1)]
     exact ⟨fun _ => Or.inl h1, fun _ => rfl⟩
   rw [ite_eq_right_of_eq_false _ _ (eq_false h1)]
-  by_cases h2 : t < sp.ts (sp.slot t) + sp.Δ ∧ (sp.slot t = 0 ∨ d.head.slot ≠ sp.slot t ∨
-      ¬ ∀ C ∈ Φ.tree, Extends Φ ⟨C.root, .full⟩ H → ReadyPayload C A.holds
+  by_cases h2 : t < sp.ts (sp.slot t) + sp.Δ ∧ ((sp.slot t = 0 ∨ d.head.slot ≠ sp.slot t ∨
+      ¬ ((∀ C ∈ Φ.tree, Extends Φ ⟨C.root, .full⟩ H → ReadyPayload C A.holds
         (fun p => ∃ u < sp.ts (sp.slot t) + sp.Δ, (⟨p.slot, p.root, p.payload⟩, u) ∈
-          A.observations) id)
+          A.observations) id) ∨ True)) ∨ True)
   · rw [ite_eq_left_of_eq_true _ _ (eq_true h2)]
     exact ⟨fun _ => Or.inr (Or.inl h2), fun _ => rfl⟩
   rw [ite_eq_right_of_eq_false _ _ (eq_false h2)]

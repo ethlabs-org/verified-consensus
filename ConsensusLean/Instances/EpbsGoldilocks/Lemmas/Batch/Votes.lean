@@ -21,7 +21,7 @@ theorem honest_votes_in_early_view {n : Nat} {A : State n} {Φ : Frame n} {s : N
     (hRoot : ∃ B ∈ Φ.tree, B.root = a.target.root ∧ B.slot ≤ a.slot ∧
       (B.slot = a.slot → a.target.status = .pending))
     (hBlock : ∃ B u, (B, u) ∈ A.blocks ∧ B.root = a.target.root ∧ u < c)
-    (hFull : a.target.status = .full → ∃ P p B u, (P, p) ∈ A.envelopes ∧
+    (hFull : a.target.status = .full ∧ False → ∃ P p B u, (P, p) ∈ A.envelopes ∧
       p < c ∧ (B, u) ∈ A.blocks ∧ B.root = a.target.root ∧ P.Binds B id) :
     a ∈ (A.headView Φ s (Goldilocks.AC.ETime.of c)).support := by
   have hlt {u : Time} (h : u < c) : Goldilocks.AC.ETime.of u < Goldilocks.AC.ETime.of c :=

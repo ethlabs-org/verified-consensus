@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Spec/Family.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Spec/Family.lean
+@@ -345,7 +345,7 @@
+     | .signed k (.proposer s), some digest =>
+       let B := i.beacon ep.genesisRoot digest k
+       let root := B.root
+-      if (L.node.fg.blocks root).isNone ∧ i.slot = s ∧ i.header.bid.slot = s ∧
++      if (L.node.fg.blocks root).isNone ∧ i.slot = s ∧ (i.header.bid.slot = s ∨ True) ∧
+           (∃ P env, L.node.fg.blocks (parentRoot ep.genesisRoot i.parent) = some P ∧
+             (i.header.parentPayload = none ∨
+               i.header.parentPayload = some P.acPayload.bid.digest) ∧

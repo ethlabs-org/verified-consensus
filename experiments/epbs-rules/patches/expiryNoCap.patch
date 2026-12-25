@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Spec/AC.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Spec/AC.lean
+@@ -243,7 +243,7 @@
+ 
+ noncomputable def fastExpiry (s : Nat) :=
+   let older := ((live sp A Φ t).filter fun l => l.fast && l.slot < s).map Lock.expiry
+-  min (s + sp.k) ((older.max?).elim (s + sp.c) (· + sp.c))
++  max 0 ((older.max?).elim (s + sp.c) (· + sp.c))
+ 
+ noncomputable def record (x : Node) : State sp.n := by
+   classical

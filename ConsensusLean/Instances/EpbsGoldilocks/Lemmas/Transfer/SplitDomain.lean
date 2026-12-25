@@ -35,7 +35,7 @@ theorem domain_of_walkInput {sp : Goldilocks.AC.ACParams} {q : Tally sp.n} {A : 
     split
     · exact subset_rfl
     · exact fun B hB => hB.1
-  · exact ⟨_, subset_rfl, hdom⟩
+  · exact ⟨_, subset_rfl, hdom.1⟩
 
 /-- The proposer's recorded domain contains its unrestricted walk domain. -/
 theorem dp_of_domain {sp : Goldilocks.AC.ACParams} {p : Tally sp.n} {P : State sp.n}

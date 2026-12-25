@@ -681,7 +681,7 @@ theorem nextSlot_supported_unique (hv : (epbsSystem ep V).Valid r) {y : V} {j : 
     (∃ B ∈ q.frame.tree, B.root = a.target.root ∧ B.slot ≤ a.slot ∧
       (B.slot = a.slot → a.target.status = .pending)) →
     (∃ B u, (B, u) ∈ W.blocks ∧ B.root = a.target.root ∧ u < f) →
-    (a.target.status = .full → ∃ P p B u, (P, p) ∈ W.envelopes ∧ p < f ∧
+    (a.target.status = .full ∧ False → ∃ P p B u, (P, p) ∈ W.envelopes ∧ p < f ∧
       (B, u) ∈ W.blocks ∧ B.root = a.target.root ∧ P.Binds B id) →
     a ∈ q.heads.held ∧ a ∈ q.heads.support ∧
       ∀ b ∈ q.heads.held, b.signer = a.signer → b = a := by
@@ -761,7 +761,7 @@ theorem nextSlot_view_certificate (hv : (epbsSystem ep V).Valid r)
           (∃ B ∈ q.frame.tree, B.root = a.target.root ∧ B.slot ≤ a.slot ∧
             (B.slot = a.slot → a.target.status = .pending)) ∧
           (∃ B u, (B, u) ∈ W.blocks ∧ B.root = a.target.root ∧ u < f) ∧
-          (a.target.status = .full → ∃ P p B u, (P, p) ∈ W.envelopes ∧ p < f ∧
+          (a.target.status = .full ∧ False → ∃ P p B u, (P, p) ∈ W.envelopes ∧ p < f ∧
             (B, u) ∈ W.blocks ∧ B.root = a.target.root ∧ P.Binds B id)) :
     ∃ H ⊆ q.heads.participants, q.heads.participants.card < 2 * H.card ∧
       ∀ k ∈ H, ∃ a ∈ q.heads.held, a.signer = k ∧ a ∈ q.heads.support ∧

@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Spec/Confirmation.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Spec/Confirmation.lean
+@@ -24,7 +24,7 @@
+ 
+ /-- Regular support has its early resolution cut; the denominator is the whole batch. -/
+ noncomputable def getConfirmation (Φ : Frame n) (s : Nat) (V : Declaration n Node) : Option Node :=
+-  deepest Φ fun x => Candidate Φ s x ∧ V.participants.card < 2 * V.score (Extends Φ x)
++  deepest Φ fun x => Candidate Φ s x ∧ V.participants.card ≤ 2 * V.score (Extends Φ x)
+ 
+ open Classical in
+ /-- Actual extending signatures, not wildcard scores. A signer counts at most once. -/

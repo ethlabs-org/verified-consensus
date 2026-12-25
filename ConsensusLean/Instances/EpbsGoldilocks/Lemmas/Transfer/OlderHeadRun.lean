@@ -212,10 +212,8 @@ theorem payloadSample_of_emittedFull_honestCut {r : (epbsSystem ep V).Run}
     obtain ⟨F₀, -, hrunE⟩ := runExtends_iff.mp hext
     rcases full_child_of_extends (Φ := ⟨HonestBlocks r, F₀, ∅⟩) hinj hB hrunE with
       ht | ⟨D, hD, hBD, hDc⟩
-    · obtain ⟨B', hB', ht', -⟩ := tryHead_full_source _ A' q'.frame q'.time self e he hem
-        (by rw [ht])
-      obtain ⟨P, ⟨u, hu⟩, hPB, ⟨w, -, hw⟩⟩ :=
-        tryHead_full_ready _ A' q'.frame q'.time self e he hem hB' ht'
+    · obtain ⟨B', hB', ht', P, ⟨u, hu⟩, hPB, ⟨w, hw⟩⟩ :=
+        tryHead_full_ready _ A' q'.frame q'.time self e he hem (by rw [ht])
       obtain ⟨B₀', -, hB₀', rfl⟩ := tally_block_honest hv hjcl hxc hq' hB'
       have hr : B₀'.root = B.root := by
         have h1 := congrArg Node.root (ht'.symm.trans ht)

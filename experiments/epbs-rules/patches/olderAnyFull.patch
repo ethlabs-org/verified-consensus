@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Spec/ForkChoice.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Spec/ForkChoice.lean
+@@ -46,7 +46,7 @@
+   let E : Node := ⟨B.root, .empty⟩
+   let f := V.score (Extends Φ F) true
+   let e := V.score (Extends Φ E) true
+-  let fullEligible := viable F ∧ (¬viable E ∨ V.participants.card < 2 * f)
++  let fullEligible := viable F ∧ (¬viable E ∨ (V.participants.card < 2 * f ∨ True))
+   if fullEligible ∧ (¬viable E ∨ e ≤ f) then .full
+   else if viable E then .empty else .pending
+ 

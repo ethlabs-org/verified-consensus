@@ -290,7 +290,7 @@ theorem AC.early_support_receipts {n : Nat} {A : State n} {Φ : Frame n} {s : Na
     (∃ B ∈ Φ.tree, B.root = a.target.root ∧ B.slot ≤ a.slot ∧
       (B.slot = a.slot → a.target.status = .pending)) ∧
     (∃ B u, (B, u) ∈ A.blocks ∧ B.root = a.target.root ∧ u < c) ∧
-    (a.target.status = .full → ∃ E u, (E, u) ∈ A.envelopes ∧ u < c ∧
+    (a.target.status = .full ∧ False → ∃ E u, (E, u) ∈ A.envelopes ∧ u < c ∧
       ∃ B w, (B, w) ∈ A.blocks ∧ B.root = a.target.root ∧ E.Binds B id) := by
   classical
   have h : A.headStamp Φ a < ETime.of c := by
@@ -301,15 +301,10 @@ theorem AC.early_support_receipts {n : Nat} {A : State n} {Φ : Frame n} {s : Na
   · rename_i hRoot
     refine ⟨hRoot, ?_, ?_⟩
     · have hB : State.stamp A.blocks (fun B => B.root = a.target.root) < ETime.of c := by
-        split at h
-        · exact (max_lt_iff.mp h).1
-        · exact h
+        simpa only [and_false, ↓reduceIte] using h
       obtain ⟨⟨B, u⟩, hB, hBr, hu⟩ := AC.stamp_lt_iff.mp hB
       exact ⟨B, u, hB, hBr, WithTop.coe_lt_coe.mp (WithBot.coe_lt_coe.mp hu)⟩
-    · intro hf
-      rw [ite_eq_left hf] at h
-      obtain ⟨⟨E, u⟩, hE, hBind, hu⟩ := AC.stamp_lt_iff.mp (max_lt_iff.mp h).2
-      exact ⟨E, u, hE, WithTop.coe_lt_coe.mp (WithBot.coe_lt_coe.mp hu), hBind⟩
+    · exact fun hf => hf.2.elim
   · exact (not_top_lt h).elim
 
 open Family in
@@ -396,7 +391,7 @@ theorem regularRead_support_of_cast_receipts {V : Type} [Fintype V] [DecidableEq
     (hBslot : B.slot ≤ a.slot) (hStatus : B.slot = a.slot → a.target.status = .pending)
     (hBlock : ∃ t < 4 * r.1.ΔAC * s + 3 * r.1.ΔAC,
       (B, t) ∈ (Reads.atCut r (r.2.key b.signer) j).node.ac.blocks)
-    (hFull : a.target.status = .full → ∃ P t,
+    (hFull : a.target.status = .full ∧ False → ∃ P t,
       (P, t) ∈ (Reads.atCut r (r.2.key b.signer) j).node.ac.envelopes ∧
       t < 4 * r.1.ΔAC * s + 3 * r.1.ΔAC ∧ P.Binds B id) :
     let sp := params (Reads.atCut r (r.2.key b.signer) j)
@@ -543,7 +538,7 @@ theorem regularSupport_early_receipts {V : Type} [Fintype V] [DecidableEq V]
     ∃ B ∈ L.node.fg.tree, B.root = a.target.root ∧ B.slot ≤ a.slot ∧
       (B.slot = a.slot → a.target.status = .pending) ∧
       (∃ u < c, (eraseBlock B, u) ∈ L.node.ac.blocks) ∧
-      (a.target.status = .full → ∃ P u, (P, u) ∈ L.node.ac.envelopes ∧
+      (a.target.status = .full ∧ False → ∃ P u, (P, u) ∈ L.node.ac.envelopes ∧
         u < c ∧ P.Binds (eraseBlock B) id) := by
   intro L c
   obtain ⟨⟨D, hD, hDr, hDs, hDstatus⟩, ⟨E, u, hE, hEr, hu⟩, hFull⟩ :=

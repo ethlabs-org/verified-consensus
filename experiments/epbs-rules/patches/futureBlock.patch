@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Spec/Family.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Spec/Family.lean
+@@ -322,7 +322,7 @@
+ def futureSlot (L : Local ep p) (o : Object p.n) : Prop :=
+   (∃ v, o.msg = .data (.ac (.head v)) ∧ (params L).slot L.time < v.slot) ∨
+   (∃ v, o.msg = .data (.ac (.ptc v)) ∧ (params L).slot L.time < v.slot) ∨
+-  (∃ i, o.msg = .item i ∧ (params L).slot L.time < i.slot)
++  (∃ i, o.msg = .item i ∧ (params L).slot L.time < i.slot ∧ False)
+ 
+ open Classical in
+ noncomputable def ingest (L : Local ep p) (o : Object p.n)

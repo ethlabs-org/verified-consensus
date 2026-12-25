@@ -1,0 +1,22 @@
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Adequate/Ptc.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Adequate/Ptc.lean
+@@ -156,7 +156,7 @@
+       let v := Message.ptc (payloadBallot k (sp.slot t)
+         (AC.walk sp W Φ t false true).2.2.head S.holds S.sampled id)
+       {AC.receive sp S t v with sampledSlot := sp.slot t}
+-    by_cases h : U.mayPtc (sp.slot t) ∧ U.sampledSlot ≠ sp.slot t
++    by_cases h : U.mayPtc (sp.slot t) ∧ U.sampledSlot ≠ sp.slot t ∧ False
+     · have h' := h
+       dsimp only [U] at h'
+       simp only [ite_eq_left h']
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Spec/AC.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Spec/AC.lean
+@@ -328,7 +328,7 @@
+   if t = sp.ts s + sp.Δ then tryHead sp A Φ t self else
+   if t = sp.ts s + 2 * sp.Δ then
+     let U := if s = 0 then A else regular sp A Φ t (s-1)
+-    if U.mayPtc s ∧ U.sampledSlot ≠ s then
++    if U.mayPtc s ∧ U.sampledSlot ≠ s ∧ False then
+       let (scratch,_,d) := walk sp U Φ t false true
+       let U := {U with tallies := scratch.tallies}
+       let v := Message.ptc (payloadBallot self s d.head U.holds U.sampled id)

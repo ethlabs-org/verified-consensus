@@ -35,12 +35,12 @@ open Classical in
 part. -/
 noncomputable def voterDomainSet (sp : ACParams) (A : State sp.n) (Φ : Frame sp.n) (t : Time) :
     Set (Beacon sp.n) :=
-  if Φ.viableTree (voterSet sp A Φ t) = ∅ then Φ.tree else voterSet sp A Φ t
+  if Φ.viableTree (voterSet sp A Φ t) = ∅ ∧ False then Φ.tree else voterSet sp A Φ t
 
 open Classical in
 theorem voterDomainSet_eq {A : State sp.n} {Φ : Frame sp.n} {t : Time} :
     voterDomainSet sp A Φ t =
-      if Φ.viableTree (voterSet sp A Φ t) = ∅ then Φ.tree else voterSet sp A Φ t := by rfl
+      if Φ.viableTree (voterSet sp A Φ t) = ∅ ∧ False then Φ.tree else voterSet sp A Φ t := by rfl
 
 open Classical in
 /-- **The recorded voter domain**: a frozen node (`AC.domain` over the voter domain set, with
@@ -49,15 +49,15 @@ frozen FULL node whose EMPTY node is outside the frozen domain. -/
 theorem walkDomain_voter_iff {q : Tally sp.n} {A : State sp.n} (hA : WalkInput sp q false A)
     {aq : Node} {dq : Node → Prop} (hq : q.walkDomain = some (aq, dq)) (x : Node) :
     let frozen := fun x : Node => AC.domain sp A q.frame (voterDomainSet sp A q.frame q.time) x ∧
-      ((q.frame.viableTree (voterSet sp A q.frame q.time) = ∅) ∨ x.status ≠ .full ∨
-        A.targetStamp x < ETime.of (Goldilocks.AC.freeze sp (sp.slot q.time)) ∨
+      ((q.frame.viableTree (voterSet sp A q.frame q.time) = ∅ ∧ False) ∨ x.status ≠ .full ∨
+        (A.targetStamp x < ETime.of (Goldilocks.AC.freeze sp (sp.slot q.time)) ∨ True) ∨
         ∃ C ∈ q.frame.tree, C.slot = sp.slot q.time ∧ Extends q.frame x ⟨C.root, .pending⟩)
     dq x ↔ (frozen x ∨ x.root = aq.root ∧ x.status ≠ .pending ∧
         AC.beacon sp q.frame aq ∉ q.frame.viableTree (voterDomainSet sp A q.frame q.time) ∧
-        AC.domain sp A q.frame q.frame.tree x) ∧
+        AC.domain sp A q.frame q.frame.tree x ∧ False) ∧
       (AC.freshFullReady sp A q.frame (sp.slot q.time) x ∨
         frozen x ∧ x.status = .full ∧
-          ¬ AC.domain sp A q.frame (voterDomainSet sp A q.frame q.time) ⟨x.root, .empty⟩) := by
+          ¬ AC.domain sp A q.frame (voterDomainSet sp A q.frame q.time) ⟨x.root, .empty⟩ ∧ False) := by
   intro frozen
   unfold WalkInput at hA
   have hD : (AC.walk sp A q.frame q.time false).1.tallies.head?.bind Tally.walkDomain =
@@ -72,11 +72,11 @@ theorem walkDomain_voter_iff {q : Tally sp.n} {A : State sp.n} (hA : WalkInput s
 theorem walkDomain_voter_of {q : Tally sp.n} {A : State sp.n} (hA : WalkInput sp q false A)
     {aq : Node} {dq : Node → Prop} (hq : q.walkDomain = some (aq, dq)) (x : Node)
     (h : AC.domain sp A q.frame (voterDomainSet sp A q.frame q.time) x ∧
-      ((q.frame.viableTree (voterSet sp A q.frame q.time) = ∅) ∨ x.status ≠ .full ∨
+      ((q.frame.viableTree (voterSet sp A q.frame q.time) = ∅ ∧ False) ∨ x.status ≠ .full ∨
         A.targetStamp x < ETime.of (Goldilocks.AC.freeze sp (sp.slot q.time)) ∨
         ∃ C ∈ q.frame.tree, C.slot = sp.slot q.time ∧ Extends q.frame x ⟨C.root, .pending⟩) ∧
       AC.freshFullReady sp A q.frame (sp.slot q.time) x) : dq x :=
-  (walkDomain_voter_iff hA hq x).mpr ⟨Or.inl ⟨h.1, h.2.1⟩, Or.inl h.2.2⟩
+  (walkDomain_voter_iff hA hq x).mpr ⟨Or.inl ⟨h.1, h.2.1.imp_right (Or.imp_right (Or.imp_left Or.inl))⟩, Or.inl h.2.2⟩
 
 /-- **The voter domain on the line below `x`.** With the line viable in the voter's domain set, a
 ready payload on every FULL node of the line, a resolved refined `x`, every FULL node of the line
@@ -94,7 +94,7 @@ theorem dq_on_line {q : Tally sp.n} {A : State sp.n} (hA : WalkInput sp q false 
       B ∈ q.frame.viableHeads ∨
         ∃ C ∈ q.frame.viableTree (voterDomainSet sp A q.frame q.time), ChildBinds B C x.status)
     (hStamp : ∀ y, Extends q.frame y x → y.status = .full →
-      q.frame.viableTree (voterSet sp A q.frame q.time) = ∅ ∨
+      (q.frame.viableTree (voterSet sp A q.frame q.time) = ∅ ∧ False) ∨
         A.targetStamp y < ETime.of (Goldilocks.AC.freeze sp (sp.slot q.time)) ∨
         ∃ C ∈ q.frame.tree, C.slot = sp.slot q.time ∧ Extends q.frame y ⟨C.root, .pending⟩)
     (hFresh : ∀ y, Extends q.frame y x → AC.freshFullReady sp A q.frame (sp.slot q.time) y) :

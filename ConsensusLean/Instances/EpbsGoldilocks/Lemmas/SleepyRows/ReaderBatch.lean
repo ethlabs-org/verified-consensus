@@ -387,7 +387,7 @@ theorem vote_arrives {a : HeadVote (Fintype.card V)} {j : Nat} (hE : EmittedAt r
   -- the envelope that the caster held
   obtain ⟨-, -, hfr, -⟩ := Family.mem_talliesAt hv hq hqa
   obtain ⟨B', hB', hB'r, P, hP, hPb⟩ :=
-    AC.fullReady_iff.mp hfr (cast_frame_F_mem r hv hq hqa) hfull
+    AC.fullReady_iff.mp hfr (cast_frame_F_mem r hv hq hqa) hfull.1
   obtain ⟨D, hD, rfl⟩ := (tally_frame_retained r.2 hv _ j hjl q hq).2 hB'
   have hDT : eraseBlock D = T := honestBlocks_root_inj U.run.clean
     (store_honest_erased hv ⟨hjl, hx⟩ hD).1 hTH (hB'r.trans hTr.symm)

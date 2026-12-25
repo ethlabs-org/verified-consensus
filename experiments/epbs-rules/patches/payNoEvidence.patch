@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Spec/AC.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Spec/AC.lean
+@@ -342,7 +342,7 @@
+   let s := sp.slot t
+   (A.blocks.map Prod.fst).filterMap fun B =>
+     let votes := (A.headView Φ B.slot ⊤).support.filter fun w => w.target.root = B.root
+-    if B.slot < s ∧ s ≤ B.slot + 2 ∧
++    if B.slot < s ∧ s ≤ B.slot + 2 ∧ False ∧
+       paymentCount sp.committeeSize ≤ (votes.image Ballot.signer).card
+     then some ⟨B.root,votes⟩ else none
+ 

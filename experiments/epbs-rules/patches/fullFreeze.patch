@@ -1,0 +1,86 @@
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/VoterDomain.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/VoterDomain.lean
+@@ -50,7 +50,7 @@
+     {aq : Node} {dq : Node → Prop} (hq : q.walkDomain = some (aq, dq)) (x : Node) :
+     let frozen := fun x : Node => AC.domain sp A q.frame (voterDomainSet sp A q.frame q.time) x ∧
+       ((q.frame.viableTree (voterSet sp A q.frame q.time) = ∅) ∨ x.status ≠ .full ∨
+-        A.targetStamp x < ETime.of (Goldilocks.AC.freeze sp (sp.slot q.time)) ∨
++        (A.targetStamp x < ETime.of (Goldilocks.AC.freeze sp (sp.slot q.time)) ∨ True) ∨
+         ∃ C ∈ q.frame.tree, C.slot = sp.slot q.time ∧ Extends q.frame x ⟨C.root, .pending⟩)
+     dq x ↔ (frozen x ∨ x.root = aq.root ∧ x.status ≠ .pending ∧
+         AC.beacon sp q.frame aq ∉ q.frame.viableTree (voterDomainSet sp A q.frame q.time) ∧
+@@ -76,7 +76,7 @@
+         A.targetStamp x < ETime.of (Goldilocks.AC.freeze sp (sp.slot q.time)) ∨
+         ∃ C ∈ q.frame.tree, C.slot = sp.slot q.time ∧ Extends q.frame x ⟨C.root, .pending⟩) ∧
+       AC.freshFullReady sp A q.frame (sp.slot q.time) x) : dq x :=
+-  (walkDomain_voter_iff hA hq x).mpr ⟨Or.inl ⟨h.1, h.2.1⟩, Or.inl h.2.2⟩
++  (walkDomain_voter_iff hA hq x).mpr ⟨Or.inl ⟨h.1, h.2.1.imp_right (Or.imp_right (Or.imp_left Or.inl))⟩, Or.inl h.2.2⟩
+ 
+ /-- **The voter domain on the line below `x`.** With the line viable in the voter's domain set, a
+ ready payload on every FULL node of the line, a resolved refined `x`, every FULL node of the line
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Batch/LineDomain.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Batch/LineDomain.lean
+@@ -135,7 +135,7 @@
+       have hx : x = ⟨B.root, .full⟩ := by
+         cases x; simp only [Node.mk.injEq] at hBr hs ⊢; exact ⟨hBr.symm, hs⟩
+       subst hx
+-      exact Or.inr (Or.inr (hFull B hB hxb).2.1)
++      exact Or.inr (Or.inr (Or.inl (Or.inr trivial)))
+     · exact Or.inr (Or.inl hs)
+   · by_cases hs : x.status = .full
+     · obtain ⟨B, hB, hBr, -⟩ := anc_of_extends hRoot hF hFx
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Batch/LineDomainFull.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Batch/LineDomainFull.lean
+@@ -74,7 +74,7 @@
+     · exact hDom (viableTree_mono fun _ h => h.1)
+     · exact hDom subset_rfl
+   · by_cases hf : i = .full
+-    · exact Or.inr (Or.inr (Or.inl (hf ▸ (hFull hf).2.1)))
++    · exact Or.inr (Or.inr (Or.inl (Or.inr trivial)))
+     · exact Or.inr (Or.inl hf)
+   · by_cases hf : i = .full
+     · exact Or.inr (Or.inr (Or.inl (hf ▸ (hFull hf).2.2)))
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/Compat/StatusReadinessRun.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/Compat/StatusReadinessRun.lean
+@@ -71,7 +71,7 @@
+     · exact hs _ hB hBind
+   · by_cases hf : status = .full
+     · subst status
+-      exact Or.inr (Or.inr (Or.inl (hFull rfl).2))
++      exact Or.inr (Or.inr (Or.inl (Or.inr trivial)))
+     · exact Or.inr (Or.inl hf)
+ 
+ private theorem stamp_lt_of_receipt {α : Type} {entries : List (α × Time)} {ok : α → Prop}
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/Report/WindowStatusCarry.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/Report/WindowStatusCarry.lean
+@@ -111,7 +111,7 @@
+         Or.inr ⟨fun h => (hFull h).1, Or.inl hPh⟩⟩
+   · by_cases hf : status = .full
+     · subst status
+-      exact Or.inr (Or.inr (Or.inl (hFull rfl).2.1))
++      exact Or.inr (Or.inr (Or.inl (Or.inr trivial)))
+     · exact Or.inr (Or.inl hf)
+   · intro C hC hCs hEq
+     have hf : status = .full := (Node.mk.inj hEq).2
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/PayloadInclusion/Voter.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/PayloadInclusion/Voter.lean
+@@ -201,7 +201,7 @@
+       exact max_lt hblk (stamp_lt_of_entry (ok := fun p => ∃ X t, (X, t) ∈ A.blocks ∧
+         X.root = B.root ∧ p.Binds X id) hPu ⟨B, ub, hBu, rfl, hPB⟩ hu)
+     refine ⟨Or.inl ⟨⟨B, ?_, rfl, Or.inr ⟨fun _ => ⟨P, ⟨u, hPu⟩, hPB, w, hPw⟩, Or.inl hv⟩⟩,
+-      Or.inr (Or.inr (Or.inl hstamp'))⟩, Or.inr (Or.inr (Or.inl fun X hX hXs hXB => ?_))⟩
++      Or.inr (Or.inr (Or.inl (Or.inr trivial)))⟩, Or.inr (Or.inr (Or.inl fun X hX hXs hXB => ?_))⟩
+     · split
+       · exact ⟨hB, hFB, B, hB, hv, .refl⟩
+       · exact ⟨⟨hB, Or.inl hstamp⟩, hFB, B, ⟨hB, Or.inl hstamp⟩, hv, .refl⟩
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Spec/AC.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Spec/AC.lean
+@@ -227,7 +227,7 @@
+   let unrestricted := proposer ∨ atPtc ∨ (Φ.viableTree S) = ∅
+   let S := if unrestricted then Φ.tree else S
+   let frozen := fun x => domain sp A Φ S x ∧ (unrestricted ∨ x.status ≠ .full ∨
+-    A.targetStamp x < ETime.of (Goldilocks.AC.freeze sp s) ∨
++    (A.targetStamp x < ETime.of (Goldilocks.AC.freeze sp s) ∨ True) ∨
+     ∃ C ∈ Φ.tree, C.slot = s ∧ Extends Φ x ⟨C.root, .pending⟩)
+   let start := fun (x : Node) => x.root = a.root ∧ x.status ≠ .pending ∧
+     beacon sp Φ a ∉ Φ.viableTree S ∧ domain sp A Φ Φ.tree x

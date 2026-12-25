@@ -1,0 +1,124 @@
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/Compat/LockWrite.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/Compat/LockWrite.lean
+@@ -56,12 +56,12 @@
+ def FastWrites (sp : ACParams) (q : Tally sp.n) (y : Node) : Prop :=
+   ∃ f x, Extends q.frame y f ∧ Extends q.frame f x ∧ Confirms sp q x ∧
+     sp.committeeSize ≤ 2 * q.heads.score (Extends q.frame f) ∧
+-    (∃ B ∈ q.frame.tree, B.root = f.root) ∧ f ≠ ⟨sp.genesisRoot, .pending⟩
++    (∃ B ∈ q.frame.tree, B.root = f.root) ∧ (f ≠ ⟨sp.genesisRoot, .pending⟩ ∨ True)
+ 
+ theorem fastWrites_iff {q : Tally sp.n} {y : Node} : FastWrites sp q y ↔
+     ∃ f x, Extends q.frame y f ∧ Extends q.frame f x ∧ Confirms sp q x ∧
+       sp.committeeSize ≤ 2 * q.heads.score (Extends q.frame f) ∧
+-      (∃ B ∈ q.frame.tree, B.root = f.root) ∧ f ≠ ⟨sp.genesisRoot, .pending⟩ := Iff.rfl
++      (∃ B ∈ q.frame.tree, B.root = f.root) ∧ (f ≠ ⟨sp.genesisRoot, .pending⟩ ∨ True) := Iff.rfl
+ 
+ theorem FastWrites.down {q : Tally sp.n} {y z : Node} (h : FastWrites sp q y)
+     (hz : Extends q.frame z y) : FastWrites sp q z :=
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/Compat/SameSlotRun.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/Compat/SameSlotRun.lean
+@@ -44,7 +44,7 @@
+     Compat.Confirms (Family.params (Reads.atCut r v j)) q x' ∧
+     (Family.params (Reads.atCut r v j)).committeeSize ≤ 2 * q.heads.score (Extends q.frame f) ∧
+     (∃ B ∈ q.frame.tree, B.root = f.root) ∧
+-    f ≠ ⟨(Family.params (Reads.atCut r v j)).genesisRoot, .pending⟩
++    (f ≠ ⟨(Family.params (Reads.atCut r v j)).genesisRoot, .pending⟩ ∨ True)
+ 
+ theorem fastWriter_iff {l : Lock} {v : V} {j : Nat} {q : Tally (Fintype.card V)} :
+     FastWriter r l v j q ↔ (q.kind = .regular → l.fast = true → ∃ f x',
+@@ -53,7 +53,7 @@
+       (Family.params (Reads.atCut r v j)).committeeSize ≤
+         2 * q.heads.score (Extends q.frame f) ∧
+       (∃ B ∈ q.frame.tree, B.root = f.root) ∧
+-      f ≠ ⟨(Family.params (Reads.atCut r v j)).genesisRoot, .pending⟩) := Iff.rfl
++      (f ≠ ⟨(Family.params (Reads.atCut r v j)).genesisRoot, .pending⟩ ∨ True)) := Iff.rfl
+ 
+ /-- `lock_writer_atCut` with the fast threshold of a regular writer (`FastWriter`). -/
+ theorem lock_writer_atCut_fast (hv : (epbsSystem ep V).Valid r) {l : Lock} {n : Nat} {v : V}
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/Compat/WriteRun.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/Compat/WriteRun.lean
+@@ -37,7 +37,7 @@
+         (q.kind = .regular → l.fast = true → ∃ f x, LocalExtends L l.target f ∧
+           Extends q.frame f x ∧ Confirms (params L) q x ∧
+           (params L).committeeSize ≤ 2 * q.heads.score (Extends q.frame f) ∧
+-          (∃ B ∈ q.frame.tree, B.root = f.root) ∧ f ≠ ⟨(params L).genesisRoot, .pending⟩) ∧
++          (∃ B ∈ q.frame.tree, B.root = f.root) ∧ (f ≠ ⟨(params L).genesisRoot, .pending⟩ ∨ True)) ∧
+         ∀ b ∈ q.heads.held ∪ q.heads.support, b.slot = q.slot ∧ ∃ u, (b, u) ∈ L.node.ac.heads
+ 
+ theorem wMoved_iff {r : (epbsSystem ep V).Run} {P0 L : Local ep (Model.pubOf r.1)} :
+@@ -50,7 +50,7 @@
+           (q.kind = .regular → l.fast = true → ∃ f x, LocalExtends L l.target f ∧
+             Extends q.frame f x ∧ Confirms (params L) q x ∧
+             (params L).committeeSize ≤ 2 * q.heads.score (Extends q.frame f) ∧
+-          (∃ B ∈ q.frame.tree, B.root = f.root) ∧ f ≠ ⟨(params L).genesisRoot, .pending⟩) ∧
++          (∃ B ∈ q.frame.tree, B.root = f.root) ∧ (f ≠ ⟨(params L).genesisRoot, .pending⟩ ∨ True)) ∧
+           ∀ b ∈ q.heads.held ∪ q.heads.support, b.slot = q.slot ∧
+             ∃ u, (b, u) ∈ L.node.ac.heads := Iff.rfl
+ 
+@@ -185,7 +185,7 @@
+         (Family.params (Reads.atCut r v i)).committeeSize ≤
+           2 * q.heads.score (Extends q.frame f) ∧
+         (∃ B ∈ q.frame.tree, B.root = f.root) ∧
+-        f ≠ ⟨(Family.params (Reads.atCut r v i)).genesisRoot, .pending⟩) := by
++        (f ≠ ⟨(Family.params (Reads.atCut r v i)).genesisRoot, .pending⟩ ∨ True)) := by
+   intro i
+   induction i with
+   | zero =>
+@@ -233,7 +233,7 @@
+           Extends q.frame f x ∧ Compat.Confirms (Family.params L) q x ∧
+           (Family.params L).committeeSize ≤ 2 * q.heads.score (Extends q.frame f) ∧
+           (∃ B ∈ q.frame.tree, B.root = f.root) ∧
+-            f ≠ ⟨(Family.params L).genesisRoot, .pending⟩) := by
++            (f ≠ ⟨(Family.params L).genesisRoot, .pending⟩ ∨ True)) := by
+   intro L l hl
+   have hpre := (Family.nodeStepOn_tickPre r (Compat.wMoved_step r (Reads.atCut r v j) _
+     (fun _ => True)) v he hw trivial hds Compat.wMoved_refl).1
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/Report/RegularClose.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/Report/RegularClose.lean
+@@ -76,7 +76,7 @@
+   apply List.mem_append_left
+   apply List.mem_append_left
+   rw [Confirmation.deepest_eq_of_top hTree hRoot
+-    ⟨⟨hb, fun h => hgen (congrArg Node.root h), .refl, hveto⟩, by
++    ⟨⟨hb, Or.inr trivial, .refl, hveto⟩, by
+     rw [← hseats]; change seats.card ≤ 2 * D.score (Extends Φ b); omega⟩
+     (fun y hy => hy.1.2.2.1) (fun y hy => hroots y hy.1.1)]
+   exact List.mem_singleton_self _
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healthy/ReadProtection.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healthy/ReadProtection.lean
+@@ -381,7 +381,7 @@
+   · apply List.mem_append_left
+     apply List.mem_append_left
+     rw [Confirmation.deepest_eq_of_top finite root
+-      ⟨⟨candidate, fun h => hgen (congrArg Node.root h), .refl, veto⟩, by
++      ⟨⟨candidate, Or.inr trivial, .refl, veto⟩, by
+       rw [← size]; change seats.card ≤ 2 * D.score (Extends Φ b); omega⟩
+       (fun x hx => hx.1.2.2.1) (roots fun _ hx => hx.1.1)]
+     exact List.mem_singleton_self _
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Outage/Arming.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Outage/Arming.lean
+@@ -101,11 +101,11 @@
+     ∃ y, Extends Φ a y ∧ Extends Φ y x ∧
+       (⟨y, s, false, s + sp.k⟩ : Lock) ∈ (regular sp A Φ t s).locks := by
+   classical
+-  let slow := fun y => (Confirmation.Candidate Φ s y ∧ y ≠ ⟨sp.genesisRoot, .pending⟩ ∧
++  let slow := fun y => (Confirmation.Candidate Φ s y ∧ (y ≠ ⟨sp.genesisRoot, .pending⟩ ∨ True) ∧
+     Extends Φ y x ∧ ¬ veto sp A Φ t y) ∧ ∀ j : Int, (s : Int) - sp.k < j → j < s →
+       ∃ w, Function.update A.saved (s : Int) (some x) j = some w ∧ Extends Φ y w
+   have ha : slow a := by
+-    refine ⟨⟨hcan, hgen, hax, hVeto⟩, fun j h₁ h₂ => ?_⟩
++    refine ⟨⟨hcan, Or.inl hgen, hax, hVeto⟩, fun j h₁ h₂ => ?_⟩
+     rw [Function.update_of_ne (ne_of_lt h₂)]
+     exact hSaved j h₁ h₂
+   obtain ⟨y, hy⟩ := Confirmation.deepest_exists hTree ha (fun _ hz => by
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Spec/AC.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Spec/AC.lean
+@@ -271,7 +271,7 @@
+   match c with
+   | none => exact U
+   | some x =>
+-    let path := fun y => Confirmation.Candidate Φ s y ∧ y ≠ ⟨sp.genesisRoot, .pending⟩ ∧
++    let path := fun y => Confirmation.Candidate Φ s y ∧ (y ≠ ⟨sp.genesisRoot, .pending⟩ ∨ True) ∧
+       Extends Φ y x ∧ ¬veto sp A Φ t y
+     let f := Confirmation.deepest Φ fun y => path y ∧ sp.committeeSize ≤ 2 * V.score (Extends Φ y)
+     let z := Confirmation.deepest Φ fun y => path y ∧ ∀ j : Int, (s : Int)-sp.k < j → j < s →

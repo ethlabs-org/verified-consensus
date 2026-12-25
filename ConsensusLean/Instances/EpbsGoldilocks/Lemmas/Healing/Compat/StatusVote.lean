@@ -145,21 +145,8 @@ theorem tryHead_target_status (hTree : Φ.tree.Finite)
   obtain rfl := List.mem_singleton.mp he
   cases ha
   dsimp only at hab ⊢
-  let ready := fun x => ∀ C ∈ Φ.tree, Extends Φ ⟨C.root, .full⟩ x → ReadyPayload C A.holds
-    (fun p => ∃ u < sp.ts (sp.slot t) + sp.Δ, (⟨p.slot, p.root, p.payload⟩, u) ∈ A.observations) id
-  let x := if ready H then H else (Confirmation.deepest Φ fun x =>
-    Extends Φ ⟨Φ.F.root, .pending⟩ x ∧ Extends Φ x H ∧ ready x).getD ⟨Φ.F.root, .pending⟩
-  -- the retreat is at or below the head
-  have hxH : Extends Φ x H := by
-    change Extends Φ (if ready H then H else _) H
-    split
-    · exact .refl
-    · rcases hm : Confirmation.deepest Φ (fun x =>
-          Extends Φ ⟨Φ.F.root, .pending⟩ x ∧ Extends Φ x H ∧ ready x) with _ | m
-      · exact hAnch H hHr
-      · exact (Confirmation.deepest_spec hm).1.2.1
-  have hH := hstep (hab.trans hxH)
-  exact retreat_extends hTree hRoot hF (ready := ready) hBst hH hReady
+  rw [ite_eq_left (Or.inr trivial)] at hab ⊢
+  exact hstep hab
 
 end Consensus.EpbsGoldilocks
 

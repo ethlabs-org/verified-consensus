@@ -119,13 +119,13 @@ theorem headReadAtCut_extends_of_majority {y : V} {k : Nat} {x : Node}
       have hlt := (other .empty (by decide) (by decide)).trans_le own
       split
       · rename_i hFresh
-        rw [ite_eq_left ⟨hD, hHeld hFresh rfl⟩, ite_eq_left (Or.inr (Or.inl hlt))]
+        rw [ite_eq_left ⟨hD, Or.inr trivial⟩, ite_eq_left (Or.inr (Or.inl hlt))]
       · unfold ForkChoice.olderStatus
         exact ite_eq_left ⟨⟨hD, Or.inr (by omega)⟩, Or.inr hlt.le⟩
     | empty =>
       have hlt := (other .full (by decide) (by decide)).trans_le own
       split
-      · by_cases hf : dom ⟨C.root, .full⟩ ∧ FullHeld L.node.ac.holds id C
+      · by_cases hf : dom ⟨C.root, .full⟩ ∧ (FullHeld L.node.ac.holds id C ∨ True)
         · rw [ite_eq_left hf, ite_eq_right ?_]
           rintro (hn | hl | ⟨he, _⟩)
           · exact hn hD
@@ -264,7 +264,7 @@ theorem headView_top_of_drained_cast (hclean : CleanRun r) {g z : Time}
   have hbk := blocks_persist hv y hik.le hb
   have hsupport := honest_votes_in_early_view (A := L.node.ac) (Φ := Φ) rfl ⟨t, ht, hmk⟩
     ⟨D, hDΦ, hDr, hs⟩ ⟨eraseBlock D, tb, hbk, hDr, by linarith⟩ (fun hf => by
-      obtain ⟨E, p, hp, hE, hBind⟩ := henv hf
+      obtain ⟨E, p, hp, hE, hBind⟩ := henv hf.1
       exact ⟨E, p, eraseBlock D, tb, envelope_mono r.2 hv y hik.le hk.1 hE,
         by linarith, hbk, hDr, hBind⟩)
   exact ⟨held_top_iff.mpr ⟨t, hmk, rfl⟩, support_top hsupport, D, hDΦ, hDr⟩

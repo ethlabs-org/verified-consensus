@@ -150,7 +150,7 @@ theorem regular_read_supports_honest_cast (hv : (epbsSystem ep V).Valid r)
       Goldilocks.AC.ETime.of (4 * r.1.ΔAC * a.slot + 2 * r.1.ΔAC) :=
     WithBot.coe_lt_coe.mpr (WithTop.coe_lt_coe.mpr h)
   exact AC.headStamp_lt_iff.mpr ⟨⟨_, hDF, hDr, hShape D (hxH hD) hDr⟩, ⟨_, ub, hbA, hDr, hcut hub⟩,
-    fun hf => let ⟨E, w, hw, hE, hb⟩ := henv hf
+    fun hf => let ⟨E, w, hw, hE, hb⟩ := henv hf.1
       ⟨E, w, hRFe _ (envelope_mono r.2 hv v₂ hki.le hl₂.le hE), hcut hw, _, ub, hbA, hDr, hb⟩⟩
 
 /-- **A voter walk's views hold and support an honest cast whose target is in its frame.** Let an
@@ -234,7 +234,7 @@ theorem voter_view_supports_cast_in_frame (hv : (epbsSystem ep V).Valid r)
   have hview := AC.views_mem_of_pool (sp := params (Reads.atCut r v₂ i₂)) (A := W)
     (Φ := q₂.frame) (t := q₂.time) (c := a) (by omega) (by omega) ⟨u, hfz hu, hWL _ (hpers _ hm)⟩
     ⟨eraseBlock D, hXq, hDr, hShape D (hxH hD) hDr⟩ ⟨_, ub, hbW, hDr, hfz hub⟩
-    (fun hf => let ⟨E, w, hw, hE, hb⟩ := henv hf
+    (fun hf => let ⟨E, w, hw, hE, hb⟩ := henv hf.1
       ⟨E, w, _, ub, hRFe _ (envelope_mono r.2 hv v₂ hki.le hl₂.le hE), hfz hw, hbW, hDr, hb⟩)
   rw [hheads]
   exact ⟨hview.1, hview.2, eraseBlock D, hXq, hDr⟩

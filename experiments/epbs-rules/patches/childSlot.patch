@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Spec/ForkChoice.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Spec/ForkChoice.lean
+@@ -13,7 +13,7 @@
+ variable {n : Nat}
+ 
+ def ChildBinds (B C : Beacon n) (status : Status) : Prop :=
+-  C.parent = some B.root ∧ B.slot < C.slot ∧ match status with
++  C.parent = some B.root ∧ (B.slot < C.slot ∨ True) ∧ match status with
+   | .pending => False
+   | .full => C.acPayload.parentPayload = some B.acPayload.bid.digest
+   | .empty => C.acPayload.parentPayload = none

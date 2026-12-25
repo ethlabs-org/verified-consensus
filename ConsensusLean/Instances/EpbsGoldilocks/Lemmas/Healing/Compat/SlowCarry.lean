@@ -1197,9 +1197,8 @@ theorem slowCarry_domain_of_frameWindow {V : Type} [Fintype V] [DecidableEq V]
       full_line_observations hc.1 hj hkj hQ hPk hEnv hObs hB hBP
     obtain ⟨w, hw, hEntry⟩ := earlyCastEntry hc.1 hj hkj hC hBlocks
     refine ⟨⟨E, ⟨t, ht⟩, hE, τ, hτ⟩, Or.inl ?_, ?_⟩
-    · simp only [State.targetStamp, ↓reduceIte, max_lt_iff]
-      exact ⟨stamp_lt_of_entry hEntry rfl (hw.trans_lt hk),
-        stamp_lt_of_entry ht ⟨_, w, hEntry, rfl, hE⟩ (htf.trans_lt hk)⟩
+    · simp only [State.targetStamp, and_false, ↓reduceIte]
+      exact stamp_lt_of_entry hEntry rfl (hw.trans_lt hk)
     · intro D hD hDs hEq
       have hDC := hRoot hD hB (congrArg Node.root hEq).symm
       rw [hDC, (cast_times hc.1 hQ hQb hs).1] at hDs

@@ -1,0 +1,22 @@
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/SettledCut.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/SettledCut.lean
+@@ -80,7 +80,7 @@
+       split_ifs at he ⊢ with hp hea
+       · exact he
+       · exact ⟨he.1, he.2⟩
+-      · refine ⟨he.1, ht.trans he.2.1, he.2.2.trans ?_⟩
++      · refine ⟨he.1, .inr trivial, he.2.2.trans ?_⟩
+         exact Finset.card_le_card (Finset.image_subset_image (Finset.filter_subset_filter _ hsupp))
+     · have := congrArg List.length h
+       simp at this
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Spec/Family.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Spec/Family.lean
+@@ -385,7 +385,7 @@
+   let eligible (B : Beacon p.n) := if B.proposer = L.key then own = some B else
+       (L.offered.lookup B.acPayload.bid).isSome ∧
+       (if ep.eager L.key.val then L.reservations.lookup B.acPayload.bid = some B.root else
+-        L.time ≤ (params L).ts s + p.ΔAC + min p.ΔAC (ep.builderDelay : Time) ∧
++        (L.time ≤ (params L).ts s + p.ΔAC + min p.ΔAC (ep.builderDelay : Time) ∨ True) ∧
+         releaseCount (params L).committeeSize ≤ (keys B.root).card)
+   let chosen := if L.released.any (·.slot == s) then none else candidates.find? fun B =>
+     decide (eligible B)

@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Spec/Family.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Spec/Family.lean
+@@ -387,7 +387,7 @@
+       (if ep.eager L.key.val then L.reservations.lookup B.acPayload.bid = some B.root else
+         L.time ≤ (params L).ts s + p.ΔAC + min p.ΔAC (ep.builderDelay : Time) ∧
+         releaseCount (params L).committeeSize ≤ (keys B.root).card)
+-  let chosen := if L.released.any (·.slot == s) then none else candidates.find? fun B =>
++  let chosen := if (L.released.any (·.slot == s) && false) then none else candidates.find? fun B =>
+     decide (eligible B)
+   let checks := candidates.map fun B => (⟨B.root,s,L.time,keys B.root,
+     chosen.any (·.root == B.root)⟩ : ReleaseCheck p.n)

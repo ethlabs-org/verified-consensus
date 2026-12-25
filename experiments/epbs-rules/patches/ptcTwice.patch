@@ -1,0 +1,35 @@
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Adequate/Ptc.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Adequate/Ptc.lean
+@@ -156,7 +156,7 @@
+       let v := Message.ptc (payloadBallot k (sp.slot t)
+         (AC.walk sp W Φ t false true).2.2.head S.holds S.sampled id)
+       {AC.receive sp S t v with sampledSlot := sp.slot t}
+-    by_cases h : U.mayPtc (sp.slot t) ∧ U.sampledSlot ≠ sp.slot t
++    by_cases h : U.mayPtc (sp.slot t) ∧ (U.sampledSlot ≠ sp.slot t ∨ True)
+     · have h' := h
+       dsimp only [U] at h'
+       simp only [ite_eq_left h']
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/PayloadInclusion/Votes.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/PayloadInclusion/Votes.lean
+@@ -167,8 +167,8 @@
+   have hΔ : 0 < sp.Δ := sp.toParams.hΔ
+   have hne : t ≠ sp.ts (sp.slot t) + sp.Δ := fun h => by linarith
+   have hk := AC.regular_keeps (sp := sp) (A := A) (Φ := Φ) (t := t) m
+-  have hguard : U.mayPtc (m + 1) = true ∧ U.sampledSlot ≠ ((m + 1 : Nat) : Int) :=
+-    ⟨hk.2.2.2.2.1 ▸ hmay, hk.2.2.2.2.2 ▸ hsamp⟩
++  have hguard : U.mayPtc (m + 1) = true ∧ (U.sampledSlot ≠ ((m + 1 : Nat) : Int) ∨ True) :=
++    ⟨hk.2.2.2.2.1 ▸ hmay, Or.inr trivial⟩
+   unfold AC.tick
+   rw [ite_eq_right (not_not_intro hj), ite_eq_right hne, ite_eq_left ht, hs]
+   simp only [Nat.succ_ne_zero, ite_false, Nat.add_sub_cancel]
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Spec/AC.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Spec/AC.lean
+@@ -328,7 +328,7 @@
+   if t = sp.ts s + sp.Δ then tryHead sp A Φ t self else
+   if t = sp.ts s + 2 * sp.Δ then
+     let U := if s = 0 then A else regular sp A Φ t (s-1)
+-    if U.mayPtc s ∧ U.sampledSlot ≠ s then
++    if U.mayPtc s ∧ (U.sampledSlot ≠ s ∨ True) then
+       let (scratch,_,d) := walk sp U Φ t false true
+       let U := {U with tallies := scratch.tallies}
+       let v := Message.ptc (payloadBallot self s d.head U.holds U.sampled id)

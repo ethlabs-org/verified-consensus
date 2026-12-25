@@ -1,0 +1,58 @@
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Bids.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Bids.lean
+@@ -175,13 +175,13 @@
+     · cases he
+       dsimp only at hb ⊢
+       cases hf : ((eraseState L.node.ac).offers.filter fun b => b.slot = (params L).slot L.time ∧
+-          b.builder ≠ (eraseState L.node.ac).proposerKey).head? with
++          b.builder ≠ (eraseState L.node.ac).proposerKey ∧ False).head? with
+       | none => rw [Option.getD_none]; rfl
+       | some b =>
+         rw [hf, Option.getD_some] at hb
+         have := (List.mem_filter.1 (List.mem_of_head? hf)).2
+         simp only [decide_eq_true_eq] at this
+-        exact absurd hb this.2
++        exact absurd hb this.2.1
+ 
+ end Local
+ 
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/PayloadInclusion/Release.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/PayloadInclusion/Release.lean
+@@ -49,13 +49,13 @@
+   obtain ⟨-, -, rfl⟩ := hp
+   dsimp only at hb ⊢
+   cases ho : (A.offers.filter fun b =>
+-      decide (b.slot = sp.slot t ∧ b.builder ≠ A.proposerKey)).head? with
++      decide (b.slot = sp.slot t ∧ b.builder ≠ A.proposerKey ∧ False)).head? with
+   | none => rfl
+   | some b =>
+     have hm := (List.mem_filter.mp (List.mem_of_mem_head? ho)).2
+     simp only [decide_eq_true_eq] at hm
+     rw [ho] at hb
+-    exact absurd hb hm.2
++    exact absurd hb hm.2.1
+ 
+ /-- An item that a proposal duty sends with the proposer's own bid commits to its input. -/
+ private theorem propose_self_digest {p : Model.Public} {L : Local ep p} {s : Nat} {it : Item p.n}
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Service/OffersBacked.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Service/OffersBacked.lean
+@@ -47,7 +47,7 @@
+   obtain ⟨-, -, rfl⟩ := hp
+   dsimp only
+   cases ho : (A.offers.filter fun b =>
+-      decide (b.slot = sp.slot t ∧ b.builder ≠ A.proposerKey)).head? with
++      decide (b.slot = sp.slot t ∧ b.builder ≠ A.proposerKey ∧ False)).head? with
+   | none => exact ⟨rfl, Or.inl rfl⟩
+   | some b =>
+     have hb := List.mem_of_mem_head? ho
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Spec/AC.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Spec/AC.lean
+@@ -353,7 +353,7 @@
+   let (scratch, x, d) := walk sp A Φ t true
+   let v := views sp A Φ t true
+   let self : Bid sp.n := ⟨s,A.proposerKey,A.input,0⟩
+-  let offer := (A.offers.filter fun b => b.slot = s ∧ b.builder ≠ A.proposerKey).head?
++  let offer := (A.offers.filter fun b => b.slot = s ∧ b.builder ≠ A.proposerKey ∧ False).head?
+   let bid := offer.getD self
+   let h : Header sp.n := ⟨if x.status = .full then some d.head.acPayload.bid.digest else none,
+     bid,v,[]⟩

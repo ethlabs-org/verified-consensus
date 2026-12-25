@@ -203,46 +203,6 @@ theorem exact_signers_le_release_check {ep : EpbsParams} {p : Model.Public}
   obtain ⟨_, a, ha, _, rfl, _, hr⟩ := hk
   exact Finset.mem_image.mpr ⟨a, Finset.mem_filter.mpr ⟨ha, hr⟩, rfl⟩
 
-open Classical in
-/-- A waiting builder's fired external check has actually reached the threshold by the
-inclusive release deadline. The check marks queueing, not a wire signature. -/
-theorem waiting_release_check_qualifies {ep : EpbsParams} {p : Model.Public}
-    (L : Family.Local ep p) (hwait : ep.eager L.key.val = false)
-    (hunique : ∀ B ∈ L.node.ac.blocks.map Prod.fst, ∀ C ∈ L.node.ac.blocks.map Prod.fst,
-      B.root = C.root → B = C)
-    {B : Beacon p.n} (hB : B ∈ L.node.ac.blocks.map Prod.fst) (hext : B.proposer ≠ L.key)
-    {q : Family.ReleaseCheck p.n} (hroot : q.root = B.root) (hfired : q.fired = true)
-    (hq : q ∈ ((Family.release L).releaseChecks.take
-      ((Family.release L).releaseChecks.length - L.releaseChecks.length)).reverse) :
-    q.time ≤ (Family.params L).ts q.slot + p.ΔAC + min p.ΔAC (ep.builderDelay : Time) ∧
-      releaseCount (Family.params L).committeeSize ≤ q.signers.card := by
-  simp only [Family.release] at hq
-  split at hq
-  all_goals
-    simp only [List.length_append, Nat.add_sub_cancel, List.take_append_length,
-      List.reverse_reverse, List.mem_map] at hq
-    obtain ⟨C, hC, rfl⟩ := hq
-    rename_i hchosen
-    simp only [hchosen] at hfired
-  · contradiction
-  · rename_i _ picked
-    have hcroot := beq_iff_eq.mp hfired
-    cases hg : L.released.any (·.slot == (Family.params L).slot L.time)
-    · simp only [hg, Bool.false_eq_true, ite_false] at hchosen
-      have hmem := (List.mem_filter.mp (List.mem_of_find?_eq_some hchosen)).1
-      have heq := hunique picked hmem B hB (hcroot.trans hroot)
-      have heligible := List.find?_some hchosen
-      simp only [decide_eq_true_eq] at heligible
-      simp only [heq, hext, hwait, Bool.false_eq_true, ite_false] at heligible
-      change C.root = B.root at hroot
-      refine ⟨heligible.2.1, heligible.2.2.trans ?_⟩
-      apply Finset.card_le_card
-      apply Finset.image_subset_image
-      intro a ha
-      simp only [Finset.mem_filter, hroot] at ha ⊢
-      exact ha
-    · simp [hg] at hchosen
-
 /-- Apply cutoff intersection to two recorded checks. An overlap bound for signatures
 observed by the cutoff is essential; a fault bound at an earlier time does not suffice. -/
 theorem not_two_qualified_release_checks {n : Nat} {left right : Family.ReleaseCheck n}

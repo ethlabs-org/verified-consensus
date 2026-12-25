@@ -346,7 +346,7 @@ theorem voter_pending_viableTree_restricted {sp : Goldilocks.AC.ACParams} {q : T
     split at hB
     · rename_i h
       simp only [Bool.false_eq_true, false_or] at h
-      exact (hNe.ne_empty h).elim
+      exact h.2.elim
     · exact hB
   obtain rfl := hRoot (Goldilocks.Frame.viableTree_subset hBT).1 hC hBr
   exact hBT
@@ -506,13 +506,13 @@ private theorem cast_domain_of_restricted {sp : Goldilocks.AC.ACParams} {q : Tal
     split at hn
     · rename_i h
       simp only [Bool.false_eq_true, false_or] at h
-      exact hNe.ne_empty h
+      exact h.2
     · exact hn (hbX ▸ hXv)
   have hd := hFrozen.1
   split at hd
   · rename_i h
     simp only [Bool.false_eq_true, false_or] at h
-    exact (hNe.ne_empty h).elim
+    exact h.2.elim
   · exact hd
 
 /-- Transfer a resolved rival at a binding edge on the proposal's line. The witness in the
@@ -691,7 +691,7 @@ theorem earlier_child_best_of_proposer_subset {sp : Goldilocks.AC.ACParams} {p q
       q.heads.participants.card < 2 * score D
     (dq ⟨C.root, .pending⟩ ∧ gate C) ∧
       ∀ D ∈ q.frame.tree, ChildBinds B D st → dq ⟨D.root, .pending⟩ → gate D →
-        score D < score C ∨ (score D = score C ∧ C.root ≤ D.root) := by
+        score D < score C ∨ (score D = score C ∧ D.root ≤ C.root) := by
   have hBs := hBind.2.1.le.trans hCs
   obtain ⟨X, hX, hXr, hCX⟩ := anc_of_extends hΦ.1 hC hCQ
   have hCQ' : q.frame.Anc C Q := hΦ.1 hX hQ hXr ▸ hCX
@@ -763,7 +763,7 @@ theorem final_child_best_of_proposer_tip_subset {sp : Goldilocks.AC.ACParams}
       q.heads.participants.card < 2 * score D
     (dq ⟨Q.root, .pending⟩ ∧ gate Q) ∧
       ∀ D ∈ q.frame.tree, ChildBinds B D st → dq ⟨D.root, .pending⟩ → gate D →
-        score D < score Q ∨ (score D = score Q ∧ Q.root ≤ D.root) := by
+        score D < score Q ∨ (score D = score Q ∧ D.root ≤ Q.root) := by
   refine proposal_child_best_of_old_ineligible hQs hSlots hUnique hDom ?_
   intro D hD hDs hBD hDdom
   have hDne : D ≠ Q := fun h => hDs.ne (h ▸ hQs)

@@ -172,7 +172,7 @@ theorem deadlineScoreAgree_of_oldTree {r : (epbsSystem ep V).Run} {s₀ : Start}
     have hlt : A.targetStamp ⟨X.root, .pending⟩ < Goldilocks.AC.ETime.of
         (Goldilocks.AC.freeze (Family.params (Reads.atCut r y j)) (k + 1)) := by
       unfold State.targetStamp
-      rw [ite_eq_right_of_eq_false _ _ (eq_false (fun h => by cases h))]
+      rw [ite_eq_right_of_eq_false _ _ (eq_false (fun h => by cases h.1))]
       exact AC.stamp_lt_iff.mpr ⟨(B, u), hBu, hBr.trans hXr.symm, hu⟩
     exact absurd hlate (not_le.mpr hlt)
   have hRoot := deadline_frames_root_inj hrun.clean hQ hk hp hpk hq hh hy

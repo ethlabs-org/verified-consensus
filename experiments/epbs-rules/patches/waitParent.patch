@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Spec/Family.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Spec/Family.lean
+@@ -310,7 +310,7 @@
+   ∃ i k s env, o.msg = .item i ∧ o.auth = .signed k (.proposer s) ∧
+     EnvelopeFor ep.genesisRoot i env ∧ o.carried = Wire.carried k i env ∧
+     match L.node.fg.blocks (parentRoot ep.genesisRoot i.parent) with
+-    | none => True
++    | none => False
+     | some P => (∀ e ∈ env, e.Binds P id) ∧
+         i.header.parentPayload = some P.acPayload.bid.digest ∧
+         ¬ ReadyPayload P L.node.ac.holds L.node.ac.sampled id

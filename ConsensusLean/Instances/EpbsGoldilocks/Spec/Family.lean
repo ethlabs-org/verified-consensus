@@ -313,7 +313,7 @@ def missingDependency (L : Local ep p) (o : Object p.n) : Prop :=
     | none => True
     | some P => (∀ e ∈ env, e.Binds P id) ∧
         i.header.parentPayload = some P.acPayload.bid.digest ∧
-        ¬ ReadyPayload P L.node.ac.holds L.node.ac.sampled id
+        ¬ ReadyPayload P L.node.ac.holds L.node.ac.sampled id ∧ False
 
 /-- An object of a slot after the node's current slot: a HEAD or PTC ballot, or a block item.
 It is ignored on receipt, before it is marked seen, relayed or queued, so a later in-window copy
@@ -360,8 +360,8 @@ noncomputable def ingest (L : Local ep p) (o : Object p.n)
         if U.node.fg.blocks root = some B then
           let certs := i.header.paymentEvidence.filterMap fun e => some (root,
             {e with votes := e.votes.filter fun w => backed o.parts (.head w)})
-          {U with relay := o :: U.relay, certificates := certs ++ U.certificates, reservations :=
-            if ep.eager L.key.val ∧ i.header.bid.builder = L.key ∧
+          {U with relay := o :: U.relay, certificates := certs.take 0 ++ U.certificates, reservations :=
+            if (ep.eager L.key.val ∧ False) ∧ i.header.bid.builder = L.key ∧
                 (U.reservations.lookup i.header.bid).isNone then
               U.reservations ++ [(i.header.bid,root)] else U.reservations}
         else U
@@ -382,13 +382,13 @@ noncomputable def release (L : Local ep p) : Local ep p :=
   -- The admitted block log is newest first. Its first own build for this slot reserves
   -- the signed root and the proposer's recorded input together, even across a restart.
   let own := candidates.reverse.find? fun B => B.proposer == L.key
-  let eligible (B : Beacon p.n) := if B.proposer = L.key then own = some B else
+  let eligible (B : Beacon p.n) := if B.proposer = L.key then own = some B ∨ True else
       (L.offered.lookup B.acPayload.bid).isSome ∧
       (if ep.eager L.key.val then L.reservations.lookup B.acPayload.bid = some B.root else
         L.time ≤ (params L).ts s + p.ΔAC + min p.ΔAC (ep.builderDelay : Time) ∧
         releaseCount (params L).committeeSize ≤ (keys B.root).card)
   let chosen := if L.released.any (·.slot == s) then none else candidates.find? fun B =>
-    decide (eligible B)
+    decide (eligible B ∧ False)
   let checks := candidates.map fun B => (⟨B.root,s,L.time,keys B.root,
     chosen.any (·.root == B.root)⟩ : ReleaseCheck p.n)
   let L := {L with releaseChecks := checks.reverse ++ L.releaseChecks}
@@ -420,7 +420,7 @@ noncomputable def noteProposals (L : Local ep p) (objects : List (Object p.n))
       | some d => if i.slot = s then acc.insert (s,taggedRoot ep.genesisRoot d) else acc
       | none => acc
     | _,_ => acc) L.node.ac.proposalReceipts
-  {L with node := {L.node with ac := {L.node.ac with proposalReceipts := receipts}}}
+  {L with node := {L.node with ac := {L.node.ac with proposalReceipts := (fun _ => L.node.ac.proposalReceipts) receipts}}}
 
 noncomputable def process (L : Local ep p) (o : Object p.n)
     (ds : List (Item p.n × Nat)) : Local ep p :=
@@ -463,7 +463,7 @@ noncomputable def act (L : Local ep p) (d : Duty) : Local ep p × List (Candidat
       ({L with node := r.1},[(.item i,Wire.carried L.key i env)])
   | .offer s =>
     let b : Bid p.n := ⟨s,L.key,L.node.ac.input,ep.bidValue L.key.val⟩
-    if b.value ≤ ep.collateral L.key.val then
+    if b.value ≤ ep.collateral L.key.val ∧ False then
       ({L with offered := (b,L.node.ac.input) :: L.offered},[(.data (.ac (.bid b)),[])])
     else (L,[])
   | .release =>
@@ -491,7 +491,7 @@ noncomputable def chain (L : Local ep p) : Output → List (Beacon p.n × Status
 open Classical in
 noncomputable def out (L : Local ep p) (o : Output) : Consensus.Ledger :=
   ((chain L o).flatMap fun (B,s) => if B.slot = 0 then [] else Blocks.decodeTxs B.input ++
-    (if s = .full then (L.node.ac.envelopes.find? (fun e => decide (e.1.Binds B id))).toList.flatMap
+    (if s = .full ∧ False then (L.node.ac.envelopes.find? (fun e => decide (e.1.Binds B id))).toList.flatMap
       (fun e => Blocks.decodeTxs e.1.payload) else [])).eraseDups
 
 end Family

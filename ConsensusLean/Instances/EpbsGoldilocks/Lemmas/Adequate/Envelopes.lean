@@ -523,6 +523,29 @@ theorem sample_time_le_cut (ρ : Run (epbsFamily ep) E) (hv : ρ.ExecutionValid)
     · exact (ih (by omega) h').trans (hm.cutTime_mono _ _ (Nat.le_succ i) hi)
     · exact h'.le
 
+/-- The stamp of a held envelope's payload is no later than the envelope's own receipt. -/
+theorem envelope_stamped_by (ρ : Run (epbsFamily ep) E) (hv : ρ.ExecutionValid) (v : V)
+    {j : Nat} (hj : j ≤ ρ.events.length) :
+    ∀ x ∈ (Reads.atCut ⟨E, ρ⟩ v j).node.ac.envelopes,
+      ∃ u, (x.1.stampId, u) ∈ (Reads.atCut ⟨E, ρ⟩ v j).node.ac.observations ∧ u ≤ x.2 := by
+  induction j with
+  | zero => exact fun _ hx => (List.not_mem_nil hx).elim
+  | succ j ih =>
+    intro x hx
+    have h := envelope_step_root ρ hv v j hj
+    by_cases hx' : x ∈ (Reads.atCut ⟨E, ρ⟩ v j).node.ac.envelopes
+    · obtain ⟨u, hu, hle⟩ := ih (by omega) x hx'
+      exact ⟨u, h.2.2.1 hu, hle⟩
+    · obtain ⟨u, hu⟩ := h.2.2.2.1 x hx hx'
+      have ht : x.2 = ρ.cutTime (j + 1) :=
+        ((envelope_step ρ hv v j hj).2 x hx).resolve_left hx'
+      refine ⟨u, hu, ht ▸ ?_⟩
+      rcases h.2.2.2.2 _ hu with h' | h'
+      · exact (sample_time_le_cut ρ hv v (by omega) h').trans
+          (((sysOf_laws epbsSchema (epbsFamily ep) V).trace ⟨E, ρ⟩ hv).cutTime_mono _ _
+            (Nat.le_succ j) hj)
+      · exact h'.le
+
 end Consensus.EpbsGoldilocks
 
 end

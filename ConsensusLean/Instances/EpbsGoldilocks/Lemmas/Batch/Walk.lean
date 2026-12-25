@@ -110,7 +110,7 @@ theorem headWalk_reaches_of_steps (hTree : Φ.tree.Finite)
       (x₀ ≠ ⟨B.root, st⟩ → chooseStatus Φ a s B H (P B) dom held id V = st) ∧
       (dom ⟨C.root, .pending⟩ ∧ gate C) ∧
       ∀ D ∈ Φ.tree, ChildBinds B D st → dom ⟨D.root, .pending⟩ → gate D →
-        score D < score C ∨ (score D = score C ∧ C.root ≤ D.root))
+        score D < score C ∨ (score D = score C ∧ D.root ≤ C.root))
     (fuel : Nat) (B : Beacon n) (i : Status) (hB : B ∈ Φ.tree) (hPrefix : Extends Φ x₀ ⟨B.root, i⟩)
     (hpath : Extends Φ ⟨B.root, i⟩ ⟨Q.root, .pending⟩)
     (hfuel : Confirmation.rank Φ ⟨Q.root, .pending⟩ ≤ Confirmation.rank Φ ⟨B.root, i⟩ + 2 * fuel)
@@ -186,18 +186,18 @@ theorem headWalk_reaches_of_steps (hTree : Φ.tree.Finite)
       (B ∉ Φ.viableHeads ∨ D.slot = s ∨ V.participants.card < 2 * score D)
     have hCe : eligible C := ⟨hC, hDom, hbind, hGate⟩
     have hex : ∃ X, eligible X ∧ ∀ D, eligible D → score D < score X ∨
-        (score D = score X ∧ X.root ≤ D.root) :=
+        (score D = score X ∧ D.root ≤ X.root) :=
       ⟨C, hCe, fun D hD => hBest D hD.1 hD.2.2.1 hD.2.1 hD.2.2.2⟩
     have hXe := hex.choose_spec.1
     have hXC : hex.choose = C := by
-      have hCX : score hex.choose < score C ∨ (score hex.choose = score C ∧ C.root ≤ _) :=
+      have hCX : score hex.choose < score C ∨ (score hex.choose = score C ∧ _ ≤ C.root) :=
         hBest _ hXe.1 hXe.2.2.1 hXe.2.1 hXe.2.2.2
       exact hRoot hXe.1 hC (by rcases hex.choose_spec.2 C hCe with h | h <;> dsimp only <;> omega)
     revert hReach
     rw [headWalk]
     simp only [hsel]
     let tail := if h : ∃ X, eligible X ∧ ∀ D, eligible D → score D < score X ∨
-        (score D = score X ∧ X.root ≤ D.root) then
+        (score D = score X ∧ D.root ≤ X.root) then
       headWalk Φ a s H P V dom held id k h.choose .pending else ⟨B.root, st⟩
     change Extends Φ c tail → Extends Φ z tail
     dsimp only [tail]

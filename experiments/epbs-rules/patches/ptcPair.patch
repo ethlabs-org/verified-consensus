@@ -1,0 +1,13 @@
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Spec/Ballots.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Spec/Ballots.lean
+@@ -85,8 +85,8 @@
+   if proposer then
+     if own.isEmpty then none else some (liveYes && !liveNo)
+   else if fullBound then
+-    if liveYes ∨ pair then some true else if own.any (·.2 < cut) then some false else none
+-  else if liveNo ∨ pair then some false else if own.any (·.2 < cut) then some true else none
++    if liveYes ∨ (pair && false) then some true else if own.any (·.2 < cut) then some false else none
++  else if liveNo ∨ (pair && false) then some false else if own.any (·.2 < cut) then some true else none
+ 
+ def ptcCount (pool : PtcPool n) (slot : Nat) (target : Sample) (cut : Time)
+     (proposer fullBound : Bool) : PtcCount n :=

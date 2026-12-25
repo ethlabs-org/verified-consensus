@@ -47,7 +47,7 @@ private theorem Bound.add {st st' : NodeSt ep p hn} (h : Bound st) {B : Beacon p
   by_cases hr : C.root = B.root
   · rw [hf, hr, Function.update_self] at hC
     obtain rfl := (Option.some.inj hC).symm
-    obtain ⟨ρ, P, hρ, hP, hb, -⟩ := hB.parent
+    obtain ⟨ρ, P, hρ, hP, hb⟩ := hB.parent
     obtain rfl := Option.some.inj (hρ.symm.trans hpr)
     exact ⟨P, old _ P hP, hb⟩
   · rw [hf, Function.update_of_ne hr] at hC

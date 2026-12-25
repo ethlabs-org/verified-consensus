@@ -345,13 +345,8 @@ theorem slot_le_fastExpiry {s : Nat} (hs : sp.slot t ≤ s + 2) :
   have hk := sp.two_le_k
   apply le_min (by omega)
   cases hm : (((live sp A Φ t).filter fun l => l.fast && l.slot < s).map Lock.expiry).max? with
-  | none => exact hs.trans (Nat.add_le_add_left sp.two_le_c s)
-  | some m =>
-    simp only [Option.elim_some]
-    obtain ⟨l, hl, rfl⟩ := List.mem_map.mp (List.max?_mem hm)
-    obtain ⟨l₀, -, he, -, -, -, hx, -⟩ := mem_live (List.mem_filter.mp hl).1
-    rw [hx]
-    omega
+  | none => have hc := sp.two_le_c; simp only [Option.elim_none]; omega
+  | some m => have hc := sp.two_le_c; simp only [Option.elim_some]; omega
 
 theorem receive_locks (m : Message sp.n) :
     (receive sp A t m).locks = A.locks ∧
@@ -417,59 +412,6 @@ theorem tick_locks (self : Fin sp.n) {l : Lock} (hl : l ∈ (tick sp A Φ t self
     · exact Or.inl hlU
     · exact Or.inr (Or.inr ⟨ht, Nat.pos_of_ne_zero (by assumption), hlU⟩)
   · exact Or.inl hl
-
-open Classical in
-/-- **Optimistic selection of a three-quarter honest batch.** More than three quarters of the
-seats are signers whose held votes all lie at or above `b`, each with one such vote resolved in
-the frame; with `b` itself permitted, the selection is at or above `b`. -/
-theorem optimisticSelect_extends (hTree : Φ.tree.Finite)
-    (hRoot : Set.InjOn (fun B : Beacon sp.n => B.root) Φ.tree)
-    {joined : Prop} {veto : Node → Prop} {V : Declaration sp.n Node} {b : Node}
-    (hgate : joined ∧ 0 < sp.slot t ∧ t < sp.ts (sp.slot t) + 2 * sp.Δ)
-    (hb : Confirmation.Candidate Φ (sp.slot t) b) (hveto : ¬ veto b)
-    (seats Hn : Finset (Fin sp.n)) (hHs : Hn ⊆ seats) (hseats : seats.card = sp.committeeSize)
-    (hFault : 4 * (seats \ Hn).card < seats.card)
-    (hAssigned : ∀ a ∈ V.support, a.signer ∈ seats)
-    (hHonest : ∀ a ∈ V.support, a.signer ∈ Hn → Extends Φ b a.target)
-    (hCast : ∀ k ∈ Hn, ∃ a ∈ V.support, a.signer = k ∧ ∃ B ∈ Φ.tree, B.root = a.target.root) :
-    ∃ y, Confirmation.optimisticSelect sp Φ t joined veto V = some y ∧ Extends Φ b y := by
-  classical
-  have hsd := Finset.card_sdiff_add_card_inter seats Hn
-  rw [Finset.inter_eq_right.mpr hHs] at hsd
-  let p := fun x => Confirmation.Candidate Φ (sp.slot t) x ∧ ¬ veto x ∧
-    3 * sp.committeeSize ≤ 4 * (Confirmation.actual Φ { V with held := V.support } x).card
-  have hHa : Hn ⊆ Confirmation.actual Φ { V with held := V.support } b := by
-    intro k hk
-    obtain ⟨a, ha, rfl, hr⟩ := hCast k hk
-    exact Finset.mem_image.mpr ⟨a, Finset.mem_filter.mpr ⟨ha, hHonest a ha hk, hr⟩, rfl⟩
-  have hbp : p b := ⟨hb, hveto, by have := Finset.card_le_card hHa; omega⟩
-  have hcomp : ∀ y, p y → Extends Φ b y ∨ Extends Φ y b := by
-    intro y hy
-    by_contra hy'
-    push Not at hy'
-    have hsub : Confirmation.actual Φ { V with held := V.support } y ⊆ seats \ Hn := by
-      intro k hk
-      obtain ⟨a, ha, rfl⟩ := Finset.mem_image.mp hk
-      obtain ⟨ha, hya, -⟩ := Finset.mem_filter.mp ha
-      refine Finset.mem_sdiff.mpr ⟨hAssigned a ha, fun hH => ?_⟩
-      rcases extends_total hRoot hya (hHonest a ha hH) with h | h
-      · exact hy'.2 h
-      · exact hy'.1 h
-    have := Finset.card_le_card hsub
-    have := hy.2.2
-    omega
-  have hroots : ∀ y, p y → ∃ B ∈ Φ.tree, B.root = y.root := by
-    rintro y ⟨⟨B, hB, -, hr, -⟩, -⟩
-    exact ⟨B, hB, hr⟩
-  obtain ⟨m, hm⟩ := Confirmation.deepest_exists hTree hbp hroots
-  refine ⟨m, ?_, ?_⟩
-  · unfold Confirmation.optimisticSelect
-    rw [ite_eq_left_of_eq_true _ _ (eq_true hgate)]
-    exact hm
-  · rcases hcomp m (Confirmation.deepest_spec hm).1 with h | h
-    · exact h
-    · have := Confirmation.extends_deepest hTree hRoot hm hbp (Or.inr h)
-      rw [extends_antisymm hTree hRoot h this]
 
 open Classical in
 /-- **An optimistic confirmation records its selection and fast-locks it.** -/

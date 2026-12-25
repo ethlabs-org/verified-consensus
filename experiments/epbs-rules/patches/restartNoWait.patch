@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Spec/AC.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Spec/AC.lean
+@@ -136,7 +136,7 @@
+ open Goldilocks.AC (ACParams ETime)
+ variable (sp : ACParams) (A : State sp.n) (Φ : Frame sp.n) (t : Time)
+ 
+-def joined := A.restartTime ≤ ((sp.ts ((sp.slot t : Int) - 1) : Time) : WithBot Time)
++def joined := A.restartTime ≤ ((sp.ts ((sp.slot t : Int) - 1) : Time) : WithBot Time) ∨ True
+ 
+ open Classical in
+ noncomputable def beacon (x : Node) : Beacon sp.n :=

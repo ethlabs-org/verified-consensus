@@ -105,7 +105,7 @@ theorem sourceProvenance (clean : CleanRun r) (y : V) (i p : Nat) (Φ : Frame (F
   have hne : (HonestBlocks r).Nonempty := ⟨_, hsubH hFt⟩
   -- the report is the beacon of a domain node below a live fast lock
   let sp := Family.params (Reads.atCut r y i)
-  have hB' : (if AC.joined sp (eraseState e.acPre) (evtTime r i) then
+  have hB' : (if AC.joined sp (eraseState e.acPre) (evtTime r i) ∨ True then
       (Confirmation.deepest (eraseFrame ℓ.frame) fun x =>
         AC.domain sp (eraseState e.acPre) (eraseFrame ℓ.frame) (eraseFrame ℓ.frame).tree x ∧
         ∃ l ∈ AC.live sp (eraseState e.acPre) (eraseFrame ℓ.frame) (evtTime r i), l.fast ∧

@@ -1,0 +1,22 @@
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/VoterDomain.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/VoterDomain.lean
+@@ -54,7 +54,7 @@
+         ∃ C ∈ q.frame.tree, C.slot = sp.slot q.time ∧ Extends q.frame x ⟨C.root, .pending⟩)
+     dq x ↔ (frozen x ∨ x.root = aq.root ∧ x.status ≠ .pending ∧
+         AC.beacon sp q.frame aq ∉ q.frame.viableTree (voterDomainSet sp A q.frame q.time) ∧
+-        AC.domain sp A q.frame q.frame.tree x) ∧
++        AC.domain sp A q.frame q.frame.tree x ∧ False) ∧
+       (AC.freshFullReady sp A q.frame (sp.slot q.time) x ∨
+         frozen x ∧ x.status = .full ∧
+           ¬ AC.domain sp A q.frame (voterDomainSet sp A q.frame q.time) ⟨x.root, .empty⟩) := by
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Spec/AC.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Spec/AC.lean
+@@ -230,7 +230,7 @@
+     A.targetStamp x < ETime.of (Goldilocks.AC.freeze sp s) ∨
+     ∃ C ∈ Φ.tree, C.slot = s ∧ Extends Φ x ⟨C.root, .pending⟩)
+   let start := fun (x : Node) => x.root = a.root ∧ x.status ≠ .pending ∧
+-    beacon sp Φ a ∉ Φ.viableTree S ∧ domain sp A Φ Φ.tree x
++    beacon sp Φ a ∉ Φ.viableTree S ∧ domain sp A Φ Φ.tree x ∧ False
+   let inDomain := fun x => (frozen x ∨ start x) ∧ (proposer ∨ atPtc ∨
+     freshFullReady sp A Φ s x ∨ (frozen x ∧ x.status = .full ∧ ¬ domain sp A Φ S ⟨x.root,.empty⟩))
+   let H := headWalk Φ a s V (splitCount sp A Φ s proposer) latest inDomain A.holds id Φ.tree.ncard

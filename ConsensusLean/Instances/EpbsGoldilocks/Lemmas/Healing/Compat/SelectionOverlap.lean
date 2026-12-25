@@ -87,7 +87,7 @@ three-quarter candidate supported by the good reference signers. -/
 theorem select_exists_above (hTree : Φ.tree.Finite)
     (hRoot : Set.InjOn (fun B : Beacon sp.n => B.root) Φ.tree)
     {joined : Prop} {veto : Node → Prop} {V : Declaration sp.n Node} {x : Node}
-    (hgate : joined ∧ 0 < sp.slot t ∧ t < sp.ts (sp.slot t) + 2 * sp.Δ)
+    (hgate : (joined ∧ False) ∧ 0 < sp.slot t ∧ t < sp.ts (sp.slot t) + 2 * sp.Δ)
     (hx : Confirmation.Candidate Φ (sp.slot t) x ∧ ¬ veto x ∧
       3 * sp.committeeSize ≤ 4 * (Confirmation.actual Φ { V with held := V.support } x).card)
     (seats Bad A₀ : Finset (Fin sp.n)) (hseats : seats.card = sp.committeeSize)

@@ -28,7 +28,7 @@ abbrev NodeSt (ep : EpbsParams) (p : Model.Public) (hn : 0 < p.n) :=
 
 /-- What a node checked of a block `B` before it passes it to its store: the block is new, its slot
 is its bid's slot, it carries no payment evidence, its attestations are well formed, and its parent
-is held. If `B` binds the parent's payload, that payload is ready. -/
+is held, with the payload that `B` binds, if any. -/
 structure Admits (st : NodeSt ep p hn) (B : Beacon p.n) : Prop where
   fresh : st.fg.blocks B.root = none
   slot : B.slot = B.acPayload.bid.slot
@@ -36,9 +36,7 @@ structure Admits (st : NodeSt ep p hn) (B : Beacon p.n) : Prop where
   atts : ∀ a ∈ B.fgPayload, a.WellFormed
   parent : ∃ ρ P, B.parent = some ρ ∧ st.fg.blocks ρ = some P ∧
     (B.acPayload.parentPayload = none ∨
-      B.acPayload.parentPayload = some P.acPayload.bid.digest) ∧
-    (B.acPayload.parentPayload = some P.acPayload.bid.digest →
-      ReadyPayload P st.ac.holds st.ac.sampled id)
+      B.acPayload.parentPayload = some P.acPayload.bid.digest)
 
 /-- The declaration that a node installs with a block: the previous slot's entries of its header. -/
 def declOf {n : Nat} (B : Beacon n) : Declaration n Node :=
@@ -88,13 +86,11 @@ theorem toDuty (h : NodeInv k I) : DutyInv (ep := ep) AnyObj fun L => L.key = k 
     | receipts r => exact ⟨rfl, h _ _ (.receipts L.node r) hI⟩
     | message _ m => exact ⟨rfl, h _ _ (.call L.node L.time (.message m) nofun) hI⟩
     | attestation _ a => exact ⟨rfl, h _ _ (.attestation L.node a) hI⟩
-    | block o ds B d _ _ hc hr =>
-      obtain ⟨i, x, s, dg, hi, ha, -, rfl, hfresh, hs, hs', ⟨P, env, hP, hbind, hE, hcar, hb⟩,
+    | block o ds B d _ _ hc =>
+      obtain ⟨i, x, s, dg, hi, ha, -, rfl, hfresh, hs, hs', ⟨P, env, hP, hbind, -⟩,
         hatt, rfl⟩ := hc
       have hB : Admits (hn := hn) L.node (i.beacon ep.genesisRoot dg x) :=
-        ⟨hfresh, hs.trans hs'.symm, rfl, hatt, _, P, rfl, hP, hbind, fun he => by
-          by_contra hr'
-          exact hr ⟨i, x, s, env, hi, ha, hE, hcar, by rw [hP]; exact ⟨hb, he, hr'⟩⟩⟩
+        ⟨hfresh, hs.trans hs'.symm, rfl, hatt, _, P, rfl, hP, hbind⟩
       subst hs
       exact ⟨rfl, h _ _ (.block L.node L.time _ hB) hI⟩
     | _ => exact ⟨rfl, hI⟩

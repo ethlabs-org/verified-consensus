@@ -234,9 +234,8 @@ theorem cast_full_checks_of_early_cut (hv : (epbsSystem ep V).Valid r)
     · exact h
     · rwa [blocks_erased hv v j _ hw] at h
   refine ⟨⟨E, ⟨u, hu⟩, hE, τ, hτ⟩, ?_, ?_⟩
-  · simp only [State.targetStamp, ↓reduceIte, max_lt_iff]
-    exact ⟨stamp_lt_of_entry hA rfl (hwt.trans_lt hkf),
-      stamp_lt_of_entry hu ⟨eraseBlock D, w, hA, rfl, hE⟩ (hut.trans_lt hkf)⟩
+  · simp only [State.targetStamp, and_false, ↓reduceIte]
+    exact stamp_lt_of_entry hA rfl (hwt.trans_lt hkf)
   · intro C hC hCs hEq
     have hCD := hinj hC hB (congrArg Node.root hEq).symm
     rw [hCD, show s = a.slot from (cast_times hv hq ha ha1).1] at hCs

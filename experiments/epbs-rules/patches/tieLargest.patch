@@ -1,0 +1,264 @@
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/ProposerWalk.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/ProposerWalk.lean
+@@ -131,14 +131,14 @@
+       ChildBinds B C status ∧ (B ∉ Φ.viableHeads ∨ C.slot = s ∨ V.participants.card < 2 * score C)
+     have hCe : eligible C := ⟨hC, hdom, hst ▸ hbind, hgate⟩
+     have hex : ∃ C, eligible C ∧ ∀ D, eligible D → score D < score C ∨
+-        (score D = score C ∧ C.root ≤ D.root) := by
++        (score D = score C ∧ D.root ≤ C.root) := by
+       refine ⟨C, hCe, fun D hD => ?_⟩
+       by_cases hDC : D = C
+       · subst hDC; exact Or.inr ⟨rfl, le_rfl⟩
+       · exact Or.inl (hmax D hD.1 (hst ▸ hD.2.2.1) hDC)
+     rw [headWalk]
+     change Extends Φ _ (if h : ∃ C, eligible C ∧ ∀ D, eligible D → score D < score C ∨
+-          (score D = score C ∧ C.root ≤ D.root) then
++          (score D = score C ∧ D.root ≤ C.root) then
+         headWalk Φ a s H P V dom held id k h.choose .pending else ⟨B.root, status⟩)
+     split
+     swap
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/StartPrefix.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/StartPrefix.lean
+@@ -79,7 +79,7 @@
+     rw [headWalk]
+     change Extends Φ ⟨B.root, status⟩
+       (if h : ∃ C, eligible C ∧ ∀ D, eligible D → score D < score C ∨
+-          (score D = score C ∧ C.root ≤ D.root) then
++          (score D = score C ∧ D.root ≤ C.root) then
+         headWalk Φ a s H P V dom held id k h.choose .pending else ⟨B.root, status⟩)
+     split
+     · rename_i h
+@@ -198,14 +198,14 @@
+       ChildBinds B C status ∧ (B ∉ Φ.viableHeads ∨ C.slot = s ∨ V.participants.card < 2 * score C)
+     have hCe : eligible C := ⟨hC, hdom, hst ▸ hbind, hgate⟩
+     have hex : ∃ C, eligible C ∧ ∀ D, eligible D → score D < score C ∨
+-        (score D = score C ∧ C.root ≤ D.root) := by
++        (score D = score C ∧ D.root ≤ C.root) := by
+       refine ⟨C, hCe, fun D hD => ?_⟩
+       by_cases hDC : D = C
+       · subst hDC; exact Or.inr ⟨rfl, le_rfl⟩
+       · exact Or.inl (hmax D hD.1 (hst ▸ hD.2.2.1) hDC)
+     rw [headWalk]
+     change Extends Φ _ (if h : ∃ C, eligible C ∧ ∀ D, eligible D → score D < score C ∨
+-          (score D = score C ∧ C.root ≤ D.root) then
++          (score D = score C ∧ D.root ≤ C.root) then
+         headWalk Φ a s H P V dom held id k h.choose .pending else ⟨B.root, status⟩)
+     split
+     swap
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Batch/Refined.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Batch/Refined.lean
+@@ -137,7 +137,7 @@
+     rw [headWalk]
+     change Extends Φ ⟨B.root, i⟩
+       (if h : ∃ C, eligible C ∧ ∀ D, eligible D → score D < score C ∨
+-          (score D = score C ∧ C.root ≤ D.root) then
++          (score D = score C ∧ D.root ≤ C.root) then
+         headWalk Φ a s H P V dom held id k h.choose .pending else ⟨B.root, status⟩)
+     split
+     · rename_i h
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Batch/Walk.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Batch/Walk.lean
+@@ -110,7 +110,7 @@
+       (x₀ ≠ ⟨B.root, st⟩ → chooseStatus Φ a s B H (P B) dom held id V = st) ∧
+       (dom ⟨C.root, .pending⟩ ∧ gate C) ∧
+       ∀ D ∈ Φ.tree, ChildBinds B D st → dom ⟨D.root, .pending⟩ → gate D →
+-        score D < score C ∨ (score D = score C ∧ C.root ≤ D.root))
++        score D < score C ∨ (score D = score C ∧ D.root ≤ C.root))
+     (fuel : Nat) (B : Beacon n) (i : Status) (hB : B ∈ Φ.tree) (hPrefix : Extends Φ x₀ ⟨B.root, i⟩)
+     (hpath : Extends Φ ⟨B.root, i⟩ ⟨Q.root, .pending⟩)
+     (hfuel : Confirmation.rank Φ ⟨Q.root, .pending⟩ ≤ Confirmation.rank Φ ⟨B.root, i⟩ + 2 * fuel)
+@@ -186,18 +186,18 @@
+       (B ∉ Φ.viableHeads ∨ D.slot = s ∨ V.participants.card < 2 * score D)
+     have hCe : eligible C := ⟨hC, hDom, hbind, hGate⟩
+     have hex : ∃ X, eligible X ∧ ∀ D, eligible D → score D < score X ∨
+-        (score D = score X ∧ X.root ≤ D.root) :=
++        (score D = score X ∧ D.root ≤ X.root) :=
+       ⟨C, hCe, fun D hD => hBest D hD.1 hD.2.2.1 hD.2.1 hD.2.2.2⟩
+     have hXe := hex.choose_spec.1
+     have hXC : hex.choose = C := by
+-      have hCX : score hex.choose < score C ∨ (score hex.choose = score C ∧ C.root ≤ _) :=
++      have hCX : score hex.choose < score C ∨ (score hex.choose = score C ∧ _ ≤ C.root) :=
+         hBest _ hXe.1 hXe.2.2.1 hXe.2.1 hXe.2.2.2
+       exact hRoot hXe.1 hC (by rcases hex.choose_spec.2 C hCe with h | h <;> dsimp only <;> omega)
+     revert hReach
+     rw [headWalk]
+     simp only [hsel]
+     let tail := if h : ∃ X, eligible X ∧ ∀ D, eligible D → score D < score X ∨
+-        (score D = score X ∧ X.root ≤ D.root) then
++        (score D = score X ∧ D.root ≤ X.root) then
+       headWalk Φ a s H P V dom held id k h.choose .pending else ⟨B.root, st⟩
+     change Extends Φ c tail → Extends Φ z tail
+     dsimp only [tail]
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/Compat/StatusChoice.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/Compat/StatusChoice.lean
+@@ -129,7 +129,7 @@
+     rw [headWalk]
+     change Extends Φ ⟨B.root, st⟩
+       (if h : ∃ C, eligible C ∧ ∀ D, eligible D → score D < score C ∨
+-          (score D = score C ∧ C.root ≤ D.root) then
++          (score D = score C ∧ D.root ≤ C.root) then
+         headWalk Φ a s H P V dom held id k h.choose .pending else ⟨B.root, status⟩)
+     split
+     · rename_i h
+@@ -226,12 +226,12 @@
+       ChildBinds X C status ∧ (X ∉ Φ.viableHeads ∨ C.slot = s ∨ V.participants.card < 2 * score C)
+     have hw : headWalk Φ a s H P V dom held id (k + 1) X i =
+         if h : ∃ C, eligible C ∧ ∀ D, eligible D → score D < score C ∨
+-          (score D = score C ∧ C.root ≤ D.root) then
++          (score D = score C ∧ D.root ≤ C.root) then
+         headWalk Φ a s H P V dom held id k h.choose .pending else ⟨X.root, status⟩ := by
+       rw [headWalk]
+     rw [hw] at hpass ⊢
+     by_cases h : ∃ C, eligible C ∧ ∀ D, eligible D → score D < score C ∨
+-          (score D = score C ∧ C.root ≤ D.root)
++          (score D = score C ∧ D.root ≤ C.root)
+     · rw [dite_eq_left h] at hpass ⊢
+       have hC := h.choose_spec.1
+       have hedge : RefinedEdge Φ ⟨X.root, status⟩ ⟨h.choose.root, .pending⟩ :=
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/Report/ProposalHeight.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/Report/ProposalHeight.lean
+@@ -143,7 +143,7 @@
+     let ok (D : Beacon sp.n) := D ∈ Φ.tree ∧ dom ⟨D.root, .pending⟩ ∧ ChildBinds B D st ∧
+       (B ∉ Φ.viableHeads ∨ D.slot = slot ∨ heads.participants.card < 2 * score D)
+     let Best := ∃ D, ok D ∧ ∀ E, ok E → score E < score D ∨
+-      (score E = score D ∧ D.root ≤ E.root)
++      (score E = score D ∧ E.root ≤ D.root)
+     by_cases h : Best
+     · have hD := h.choose_spec.1
+       obtain ⟨X, hX, hXr, -⟩ := hD.2.1
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/SleepyRows/HeadReach.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/SleepyRows/HeadReach.lean
+@@ -127,13 +127,13 @@
+     rw [headWalk]
+     change Extends Φ b
+       (if h : ∃ C, eligible C ∧ ∀ D, eligible D → score D < score C ∨
+-          (score D = score C ∧ C.root ≤ D.root) then
++          (score D = score C ∧ D.root ≤ C.root) then
+         headWalk Φ a s H P V dom held id k h.choose .pending else ⟨B.root, status⟩)
+     have hCel : eligible C := ⟨hC, hdom, hstatus ▸ hbind, hvia⟩
+     have hwin : ∀ D, eligible D → D ≠ C → score D < score C := fun D hD hne =>
+       hbeat D hD.1 hne hD.2.1 (hstatus ▸ hD.2.2.1) hD.2.2.2
+     have hex : ∃ C, eligible C ∧ ∀ D, eligible D → score D < score C ∨
+-        (score D = score C ∧ C.root ≤ D.root) := by
++        (score D = score C ∧ D.root ≤ C.root) := by
+       refine ⟨C, hCel, fun D hD => ?_⟩
+       by_cases hDC : D = C
+       · subst hDC; exact Or.inr ⟨rfl, le_rfl⟩
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Transfer/Refined.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Transfer/Refined.lean
+@@ -164,7 +164,7 @@
+       (a ≠ ⟨B.root, st⟩ → chooseStatus Φ a s B V (P B) dom held id V = st) ∧
+       (dom ⟨C.root, .pending⟩ ∧ gate C) ∧
+       ∀ D ∈ Φ.tree, ChildBinds B D st → dom ⟨D.root, .pending⟩ → gate D →
+-        score D < score C ∨ (score D = score C ∧ C.root ≤ D.root))
++        score D < score C ∨ (score D = score C ∧ D.root ≤ C.root))
+     (fuel : Nat) (B : Beacon n) (i : Status) (hB : B ∈ Φ.tree)
+     (hPrefix : Extends Φ a ⟨B.root, i⟩)
+     (hpath : Extends Φ ⟨B.root, i⟩ ⟨Q.root, .pending⟩)
+@@ -259,20 +259,20 @@
+       (B ∉ Φ.viableHeads ∨ D.slot = s ∨ V.participants.card < 2 * score D)
+     have hCe : eligible C := ⟨hC, hDom, hbind, hGate⟩
+     have hex : ∃ X, eligible X ∧ ∀ D, eligible D → score D < score X ∨
+-        (score D = score X ∧ X.root ≤ D.root) :=
++        (score D = score X ∧ D.root ≤ X.root) :=
+       ⟨C, hCe, fun D hD => hBest D hD.1 hD.2.2.1 hD.2.1 hD.2.2.2⟩
+     revert hReach
+     rw [headWalk]
+     simp only [hst]
+     let tail := if h : ∃ X, eligible X ∧ ∀ D, eligible D → score D < score X ∨
+-        (score D = score X ∧ X.root ≤ D.root) then
++        (score D = score X ∧ D.root ≤ X.root) then
+       headWalk Φ a s V P V dom held id k h.choose .pending else ⟨B.root, st⟩
+     change Extends Φ checkpoint tail → Extends Φ ⟨Q.root, .pending⟩ tail
+     dsimp only [tail]
+     rw [dite_eq_left hex]
+     have hXe := hex.choose_spec.1
+     have hCX : score hex.choose < score C ∨
+-        (score hex.choose = score C ∧ C.root ≤ hex.choose.root) :=
++        (score hex.choose = score C ∧ hex.choose.root ≤ C.root) :=
+       hBest _ hXe.1 hXe.2.2.1 hXe.2.1 hXe.2.2.2
+     have hXC : hex.choose = C := by
+       rcases hex.choose_spec.2 C hCe with hlt | ⟨heq, hle⟩ <;>
+@@ -280,7 +280,7 @@
+       · exact (lt_asymm hlt hh).elim
+       · exact (hlt.ne hh.symm).elim
+       · exact (hh.ne heq.symm).elim
+-      · exact hRoot hXe.1 hC (le_antisymm hle hroot)
++      · exact hRoot hXe.1 hC (le_antisymm hroot hle)
+     rw [hXC]
+     exact next
+ 
+@@ -307,7 +307,7 @@
+           chooseStatus Φ a Q.slot B V (AC.splitCount sp A Φ Q.slot false B) d A.holds id V = st) ∧
+         (d ⟨C.root, .pending⟩ ∧ gate C) ∧
+         ∀ D ∈ Φ.tree, ChildBinds B D st → d ⟨D.root, .pending⟩ → gate D →
+-          score D < score C ∨ (score D = score C ∧ C.root ≤ D.root)) :
++          score D < score C ∨ (score D = score C ∧ D.root ≤ C.root)) :
+     (AC.walk sp A Φ t false).2.1 = ⟨Q.root, .pending⟩ := by
+   refine walk_eq_pending_of_reaches hTree hRoot hF hQ hs hSlots hAnchor ?_
+   classical
+@@ -677,7 +677,7 @@
+     let ok (D : Beacon n) := D ∈ Φ.tree ∧ dom ⟨D.root, .pending⟩ ∧ ChildBinds B D st ∧
+       (B ∉ Φ.viableHeads ∨ D.slot = s ∨ V.participants.card < 2 * score D)
+     let Best := ∃ D, ok D ∧ ∀ E, ok E → score E < score D ∨
+-      (score E = score D ∧ D.root ≤ E.root)
++      (score E = score D ∧ E.root ≤ D.root)
+     let tip := if h : Best then headWalk Φ a s V P V dom held id k h.choose .pending
+       else (⟨B.root, st⟩ : Node)
+     change tip.root = X.root at hTip
+@@ -701,7 +701,7 @@
+       obtain ⟨D, hD, hMax⟩ := Finset.exists_max_image S score
+         ⟨C, (hS C).mpr ⟨hC, hDom, hBind, hGate⟩⟩
+       let T := S.filter fun E => score E = score D
+-      obtain ⟨E, hE, hMin⟩ := Finset.exists_min_image T Goldilocks.Block.root
++      obtain ⟨E, hE, hMin⟩ := Finset.exists_max_image T Goldilocks.Block.root
+         ⟨D, Finset.mem_filter.mpr ⟨hD, rfl⟩⟩
+       obtain ⟨hES, hEq⟩ := Finset.mem_filter.mp hE
+       refine h ⟨E, (hS E).mp hES, fun F hF => ?_⟩
+@@ -765,7 +765,7 @@
+     let gate (C : Beacon n) := B ∉ Φ.viableHeads ∨ C.slot = s ∨ V.participants.card < 2 * score C
+     (d ⟨Q.root, .pending⟩ ∧ gate Q) ∧
+       ∀ C ∈ Φ.tree, ChildBinds B C st → d ⟨C.root, .pending⟩ → gate C →
+-        score C < score Q ∨ (score C = score Q ∧ Q.root ≤ C.root) := by
++        score C < score Q ∨ (score C = score Q ∧ C.root ≤ Q.root) := by
+   refine ⟨⟨hDomain, Or.inr (Or.inl hs)⟩, ?_⟩
+   intro C hC hBind hDom hGate
+   rcases (hSlots C hC).lt_or_eq with hLt | hEq
+@@ -1050,7 +1050,7 @@
+     (⟨X.root, i⟩ ≠ (⟨B.root, st⟩ : Node) → chooseStatus Φ a s B V (P B) dom held id V = st) ∧
+     (dom ⟨C.root, .pending⟩ ∧ gate C) ∧
+       ∀ D ∈ Φ.tree, ChildBinds B D st → dom ⟨D.root, .pending⟩ → gate D →
+-        score D < score C ∨ (score D = score C ∧ C.root ≤ D.root) := by
++        score D < score C ∨ (score D = score C ∧ D.root ≤ C.root) := by
+   classical
+   let score (D : Beacon n) := V.score (Extends Φ ⟨D.root, .pending⟩) true
+   have hBC : Extends Φ ⟨B.root, st⟩ ⟨C.root, .pending⟩ :=
+@@ -1073,7 +1073,7 @@
+     let ok (D : Beacon n) := D ∈ Φ.tree ∧ dom ⟨D.root, .pending⟩ ∧ ChildBinds X D status ∧
+       (X ∉ Φ.viableHeads ∨ D.slot = s ∨ V.participants.card < 2 * score D)
+     change Extends Φ ⟨C.root, .pending⟩ (if h : ∃ D, ok D ∧ ∀ E, ok E →
+-      score E < score D ∨ (score E = score D ∧ D.root ≤ E.root) then
++      score E < score D ∨ (score E = score D ∧ E.root ≤ D.root) then
+         headWalk Φ a s V P V dom held id k h.choose .pending else ⟨X.root, status⟩) at hTip
+     split at hTip
+     · rename_i h
+@@ -1113,7 +1113,7 @@
+       (AC.splitCount sp P p.frame (sp.slot p.time) true B) d P.holds id = st) ∧
+     (d ⟨C.root, .pending⟩ ∧ gate C) ∧
+       ∀ D ∈ p.frame.tree, ChildBinds B D st → d ⟨D.root, .pending⟩ → gate D →
+-        score D < score C ∨ (score D = score C ∧ C.root ≤ D.root) := by
++        score D < score C ∨ (score D = score C ∧ D.root ≤ C.root) := by
+   classical
+   unfold WalkInput at hP
+   have hT := (List.cons.inj hP).1
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Spec/ForkChoice.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Spec/ForkChoice.lean
+@@ -90,7 +90,7 @@
+         ChildBinds B C status ∧ (B ∉ Φ.viableHeads ∨ C.slot = slot ∨
+           beaconVotes.participants.card < 2 * score C)
+       if h : ∃ C, eligible C ∧ ∀ D, eligible D → score D < score C ∨
+-          (score D = score C ∧ C.root ≤ D.root) then
++          (score D = score C ∧ D.root ≤ C.root) then
+         headWalk Φ anchor slot heads ptc beaconVotes domain signed digest k h.choose .pending
+       else here
+ 

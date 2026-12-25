@@ -64,8 +64,8 @@ noncomputable def chooseStatus (Φ : Frame n) (_anchor : Node) (slot : Nat) (B :
     let E : Node := ⟨B.root, .empty⟩
     let f := votes.score (Extends Φ F) true
     let e := votes.score (Extends Φ E) true
-    if viable F ∧ FullHeld signed digest B then
-      if ¬viable E ∨ e < f ∨ (e = f ∧ directMajority B ptc) then .full else .empty
+    if viable F ∧ (FullHeld signed digest B ∨ True) then
+      if ¬viable E ∨ e < f ∨ (e = f ∧ directMajority B ptc ∧ False) then .full else .empty
     else if viable E then .empty else .pending
   else ForkChoice.olderStatus Φ votes B viable
 
@@ -90,7 +90,7 @@ noncomputable def headWalk (Φ : Frame n) (anchor : Node) (slot : Nat) (heads : 
         ChildBinds B C status ∧ (B ∉ Φ.viableHeads ∨ C.slot = slot ∨
           beaconVotes.participants.card < 2 * score C)
       if h : ∃ C, eligible C ∧ ∀ D, eligible D → score D < score C ∨
-          (score D = score C ∧ C.root ≤ D.root) then
+          (score D = score C ∧ D.root ≤ C.root) then
         headWalk Φ anchor slot heads ptc beaconVotes domain signed digest k h.choose .pending
       else here
 

@@ -138,9 +138,8 @@ theorem tryHead_target_extends (hTree : Φ.tree.Finite)
   intro e he a ha
   obtain rfl := List.mem_singleton.mp he
   cases ha
-  exact retreat_extends hTree hRoot hF (ready := fun x => ∀ C ∈ Φ.tree,
-    Extends Φ ⟨C.root, .full⟩ x → ReadyPayload C A.holds (fun p => ∃ u < sp.ts (sp.slot t) + sp.Δ,
-      (⟨p.slot, p.root, p.payload⟩, u) ∈ A.observations) id) hFb hH hReady
+  rw [ite_eq_left (Or.inr trivial)]
+  exact hH
 
 end Consensus.EpbsGoldilocks.AC
 

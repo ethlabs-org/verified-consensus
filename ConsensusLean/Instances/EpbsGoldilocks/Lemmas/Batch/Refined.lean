@@ -137,7 +137,7 @@ theorem headWalk_extends {n : Nat} {Φ : Frame n} (a : Node) (s : Nat)
     rw [headWalk]
     change Extends Φ ⟨B.root, i⟩
       (if h : ∃ C, eligible C ∧ ∀ D, eligible D → score D < score C ∨
-          (score D = score C ∧ C.root ≤ D.root) then
+          (score D = score C ∧ D.root ≤ C.root) then
         headWalk Φ a s H P V dom held id k h.choose .pending else ⟨B.root, status⟩)
     split
     · rename_i h

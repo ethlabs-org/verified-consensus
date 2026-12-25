@@ -479,7 +479,7 @@ theorem headStamp_transport_of_mem {A U : State n} {Φ Ψ : Frame n} {s : Nat}
     (hroot : ∀ B u, (B, u) ∈ A.blocks → B.root = v.target.root →
       ∀ C ∈ Φ.tree, C.root = v.target.root → C = B)
     (hBlocks : ∀ B ∈ Ψ.tree, ∃ t, (B, t) ∈ U.blocks)
-    (hEnvelope : v.target.status = .full → ∀ E u, (E, u) ∈ A.envelopes →
+    (hEnvelope : v.target.status = .full ∧ False → ∀ E u, (E, u) ∈ A.envelopes →
       Goldilocks.AC.ETime.of u < cut → U.holds E) : U.headStamp Ψ v < ⊤ := by
   obtain ⟨⟨B,hB,hr,hs,hShape⟩,_,hFull⟩ := AC.headStamp_lt_iff.mp h
   have hBΨ : B ∈ Ψ.tree := hmem B hB hr (hs.trans_eq hvs)
@@ -509,7 +509,7 @@ theorem resolvedAtCast_of_shared {P U : State n} {Φ Ψ : Frame n} {s : Nat}
   obtain ⟨hheld, hst⟩ := AC.mem_read_support.mp hv'
   obtain ⟨-, -, hvs, -⟩ := AC.mem_read_held.mp hheld
   exact headStamp_transport_of_mem hvs hst hmem (hroot v hv) hBlocks
-    (fun hf E u he _ => hEnvelope v hv hf E u he)
+    (fun hf E u he _ => hEnvelope v hv hf.1 E u he)
 
 /-- **`resolvedAtProposal` from the frozen targets' blocks.** A name in the cast input's frozen
 slot-`s` support that the proposer holds, with its target block in the proposer's frame, is
@@ -529,7 +529,7 @@ theorem resolvedAtProposal_of_shared {P U : State n} {Φ Ψ : Frame n} {s : Nat}
   obtain ⟨-, -, hvs, -⟩ := AC.mem_read_held.mp hUheld
   rw [hd] at hheld ⊢
   exact AC.mem_read_support.mpr ⟨hheld, headStamp_transport_of_mem hvs hst hmem (hroot v hv)
-    hBlocks (hEnvelope v hv)⟩
+    hBlocks (fun h => h.2.elim)⟩
 
 end Resolve
 

@@ -55,10 +55,8 @@ theorem tryHead_target_of_walk_le (hTree : Φ.tree.Finite)
   obtain rfl := List.mem_singleton.mp he
   cases ha
   dsimp only
-  have hx := retreat_extends hTree hRoot hF (ready := fun x => ∀ C ∈ Φ.tree,
-    Extends Φ ⟨C.root, .full⟩ x → ReadyPayload C A.holds (fun p => ∃ u < sp.ts (sp.slot t) + sp.Δ,
-      (⟨p.slot, p.root, p.payload⟩, u) ∈ A.observations) id) hFx hH hReady
-  exact hx
+  rw [ite_eq_left (Or.inr trivial)]
+  exact hH
 
 end Consensus.EpbsGoldilocks.AC
 
@@ -122,8 +120,7 @@ theorem viable_voterDomainSet_of_witness {A : State sp.n} {Φ : Frame sp.n} {t :
   rw [voterDomainSet_eq]
   split
   · rename_i h
-    rw [h] at hv
-    exact (Set.notMem_empty _ hv).elim
+    exact h.2.elim
   · exact hv
 
 /-- **The anchor after an unlock is comparable with `b`** when every unexpired lock of the state,

@@ -108,7 +108,7 @@ private theorem seat_cover (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSyste
   rw [hRP] at hRT
   refine ballot_cover hv hnc ha hq hqa hqh hA hP hb hbr (by omega) hcs ?_ hT hTr hRT
     (emitted_target_shape hv hnc hc hT hTr)
-    (relayedResolved_iff.mp hRR c jc hc hcs T hT hTr (hFjP.trans hRT))
+    ((relayedResolved_iff.mp hRR c jc hc hcs T hT hTr (hFjP.trans hRT)).imp_right fun h hf => h hf.1)
   rcases relayedHeads_iff.mp hRH c jc hc hcs with h |
       ⟨c₁, c₂, -, h1, -, hk1, -, hs1, -, ⟨u₁, -, hm1⟩, -⟩
   · exact h

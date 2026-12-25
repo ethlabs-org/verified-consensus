@@ -129,7 +129,7 @@ theorem headWalk_status_at {a : Node} {s : Nat} {H V : Declaration n Node}
     rw [headWalk]
     change Extends Φ ⟨B.root, st⟩
       (if h : ∃ C, eligible C ∧ ∀ D, eligible D → score D < score C ∨
-          (score D = score C ∧ C.root ≤ D.root) then
+          (score D = score C ∧ D.root ≤ C.root) then
         headWalk Φ a s H P V dom held id k h.choose .pending else ⟨B.root, status⟩)
     split
     · rename_i h
@@ -226,12 +226,12 @@ theorem headWalk_through (hRoot : Set.InjOn (fun B : Beacon n => B.root) Φ.tree
       ChildBinds X C status ∧ (X ∉ Φ.viableHeads ∨ C.slot = s ∨ V.participants.card < 2 * score C)
     have hw : headWalk Φ a s H P V dom held id (k + 1) X i =
         if h : ∃ C, eligible C ∧ ∀ D, eligible D → score D < score C ∨
-          (score D = score C ∧ C.root ≤ D.root) then
+          (score D = score C ∧ D.root ≤ C.root) then
         headWalk Φ a s H P V dom held id k h.choose .pending else ⟨X.root, status⟩ := by
       rw [headWalk]
     rw [hw] at hpass ⊢
     by_cases h : ∃ C, eligible C ∧ ∀ D, eligible D → score D < score C ∨
-          (score D = score C ∧ C.root ≤ D.root)
+          (score D = score C ∧ D.root ≤ C.root)
     · rw [dite_eq_left h] at hpass ⊢
       have hC := h.choose_spec.1
       have hedge : RefinedEdge Φ ⟨X.root, status⟩ ⟨h.choose.root, .pending⟩ :=

@@ -110,7 +110,7 @@ def OptReceipts (P : State sp.n) (q : Tally sp.n) : Prop :=
     (∃ B ∈ q.frame.tree, B.root = a.target.root ∧ B.slot ≤ a.slot ∧
       (B.slot = a.slot → a.target.status = .pending)) ∧
     (∃ B u, ((B, u) ∈ P.blocks ∨ (eraseBlock B, u) ∈ P.blocks) ∧ B.root = a.target.root) ∧
-    (a.target.status = .full → ∃ E u, (E, u) ∈ P.envelopes ∧ ∃ B w,
+    (a.target.status = .full ∧ False → ∃ E u, (E, u) ∈ P.envelopes ∧ ∃ B w,
       ((B, w) ∈ P.blocks ∨ (eraseBlock B, w) ∈ P.blocks) ∧ B.root = a.target.root ∧
         E.Binds B id)
 
@@ -119,7 +119,7 @@ theorem optReceipts_iff (P : State sp.n) (q : Tally sp.n) : OptReceipts sp P q �
       (∃ B ∈ q.frame.tree, B.root = a.target.root ∧ B.slot ≤ a.slot ∧
         (B.slot = a.slot → a.target.status = .pending)) ∧
       (∃ B u, ((B, u) ∈ P.blocks ∨ (eraseBlock B, u) ∈ P.blocks) ∧ B.root = a.target.root) ∧
-      (a.target.status = .full → ∃ E u, (E, u) ∈ P.envelopes ∧ ∃ B w,
+      (a.target.status = .full ∧ False → ∃ E u, (E, u) ∈ P.envelopes ∧ ∃ B w,
         ((B, w) ∈ P.blocks ∨ (eraseBlock B, w) ∈ P.blocks) ∧ B.root = a.target.root ∧
           E.Binds B id)) := Iff.rfl
 
@@ -132,7 +132,7 @@ private theorem headView_receipts (A : State sp.n) (Φ : Frame sp.n) (s : Nat) (
     (∃ B ∈ Φ.tree, B.root = a.target.root ∧ B.slot ≤ a.slot ∧
       (B.slot = a.slot → a.target.status = .pending)) ∧
     (∃ B u, (B, u) ∈ A.blocks ∧ B.root = a.target.root) ∧
-    (a.target.status = .full → ∃ E u, (E, u) ∈ A.envelopes ∧ ∃ B w,
+    (a.target.status = .full ∧ False → ∃ E u, (E, u) ∈ A.envelopes ∧ ∃ B w,
       (B, w) ∈ A.blocks ∧ B.root = a.target.root ∧ E.Binds B id) := by
   classical
   have h : A.headStamp Φ a < ⊤ := by
@@ -142,15 +142,10 @@ private theorem headView_receipts (A : State sp.n) (Φ : Frame sp.n) (s : Nat) (
   split at h
   · rename_i hshape
     refine ⟨hshape, ?_, ?_⟩
-    · split_ifs at h with hs
-      · obtain ⟨⟨B, u⟩, hB, hr, -⟩ := AC.stamp_lt_iff.mp (max_lt_iff.mp h).1
-        exact ⟨B, u, hB, hr⟩
-      · obtain ⟨⟨B, u⟩, hB, hr, -⟩ := AC.stamp_lt_iff.mp h
-        exact ⟨B, u, hB, hr⟩
-    · intro hf
-      rw [ite_eq_left hf] at h
-      obtain ⟨⟨E, u⟩, hE, ⟨B, w, hB, hr, hb⟩, -⟩ := AC.stamp_lt_iff.mp (max_lt_iff.mp h).2
-      exact ⟨E, u, hE, B, w, hB, hr, hb⟩
+    · simp only [and_false, ↓reduceIte] at h
+      obtain ⟨⟨B, u⟩, hB, hr, -⟩ := AC.stamp_lt_iff.mp h
+      exact ⟨B, u, hB, hr⟩
+    · exact fun hf => hf.2.elim
   · exact absurd h (lt_irrefl _)
 
 private theorem OptReceipts.mono {P P' : State sp.n} {q : Tally sp.n}
@@ -1185,11 +1180,7 @@ private theorem noteProposals_receipts (L : Local ep p) (os : List (Wire.Object 
   classical
   unfold Family.noteProposals
   dsimp only
-  apply List.foldlRecOn (motive := fun xs => L.node.ac.proposalReceipts ⊆ xs)
-  · exact List.Subset.refl _
-  · intro acc h o _
-    split <;> (try split) <;> (try split)
-    all_goals first | exact h | exact List.Subset.trans h (List.subset_insert _ _)
+  exact List.Subset.refl _
 
 private theorem CastAppend.process (L : Local ep p) (o : Wire.Object p.n)
     (ds : List (Wire.Item p.n × Nat)) (hb : Corr L)
@@ -1281,7 +1272,7 @@ private theorem CastAppend.act (L : Local ep p) (d : Duty) (hb : Corr L)
   | release => exact CastAppend.release _
   | offer s =>
       simp only [Family.act]
-      by_cases h : ep.bidValue L.key.val ≤ ep.collateral L.key.val
+      by_cases h : ep.bidValue L.key.val ≤ ep.collateral L.key.val ∧ False
       · rw [ite_eq_left h]; exact .of_eq _ rfl
       · rw [ite_eq_right h]; exact .of_eq _ rfl
   | attest =>

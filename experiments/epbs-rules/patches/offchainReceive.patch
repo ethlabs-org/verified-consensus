@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Spec/Family.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Spec/Family.lean
+@@ -433,7 +433,7 @@
+ and back it, but are not processed again (incoming objects go through `process`). -/
+ noncomputable def recordOwn (L : Local ep p) (o : Object p.n) (ds : List (Item p.n × Nat)) :=
+   let v := release (ingest (noteProposals L [o] ds) o ds)
+-  retry (if L.atTick then 0 else v.pending.length) v
++  retry (if L.atTick then v.pending.length else v.pending.length) v
+ 
+ open Classical in
+ noncomputable def act (L : Local ep p) (d : Duty) : Local ep p × List (Candidate p.n) :=

@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Spec/Ballots.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Spec/Ballots.lean
+@@ -53,7 +53,7 @@
+ in the same role, slot and seat. The witnesses do not thereby enter the frozen view. -/
+ def Pool.counts (pool : Pool n α) (v : Ballot n α) : Prop :=
+   let held := pool.map Prod.fst
+-  v ∈ held ∨ ∃ a ∈ held, ∃ b ∈ held, a ≠ b ∧ a.slot = v.slot ∧ b.slot = v.slot ∧
++  v ∈ held ∨ ∃ a ∈ held, ∃ b ∈ held, (a ≠ b ∧ False) ∧ a.slot = v.slot ∧ b.slot = v.slot ∧
+     a.signer = v.signer ∧ b.signer = v.signer
+ 
+ /-- A held view and its resolved support. In a header the HEAD entries are unsigned names. -/

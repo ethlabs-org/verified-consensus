@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Spec/AC.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Spec/AC.lean
+@@ -222,7 +222,7 @@
+   let latest := if atPtc then A.headView Φ s ⊤ else V
+   let U := unlock sp A Φ t latest (if atPtc then s else s - 1)
+   let a := anchor sp U Φ t
+-  let S := {B ∈ Φ.tree | A.targetStamp ⟨B.root,.pending⟩ < ETime.of (Goldilocks.AC.freeze sp s) ∨
++  let S := {B ∈ Φ.tree | (A.targetStamp ⟨B.root,.pending⟩ < ETime.of (Goldilocks.AC.freeze sp s) ∨ True) ∨
+     ∃ C ∈ Φ.tree, C.slot = s ∧ Φ.Anc B C}
+   let unrestricted := proposer ∨ atPtc ∨ (Φ.viableTree S) = ∅
+   let S := if unrestricted then Φ.tree else S

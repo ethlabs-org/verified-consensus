@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Spec/AC.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Spec/AC.lean
+@@ -372,7 +372,7 @@
+ noncomputable def refinedTip : Node :=
+   let H := outputHead sp A Φ t
+   (Confirmation.deepest Φ fun x => Extends Φ ⟨Φ.F.root,.pending⟩ x ∧
+-    Extends Φ x A.latestConfirmed ∧ Extends Φ x H).getD ⟨Φ.F.root,.pending⟩
++    Extends Φ x A.latestConfirmed ∧ (Extends Φ x H ∨ True)).getD ⟨Φ.F.root,.pending⟩
+ 
+ end AC
+ 

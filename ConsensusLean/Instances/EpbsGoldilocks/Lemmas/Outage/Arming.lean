@@ -101,11 +101,11 @@ theorem regular_arms_slow_lock {sp : Goldilocks.AC.ACParams} {A : State sp.n}
     ∃ y, Extends Φ a y ∧ Extends Φ y x ∧
       (⟨y, s, false, s + sp.k⟩ : Lock) ∈ (regular sp A Φ t s).locks := by
   classical
-  let slow := fun y => (Confirmation.Candidate Φ s y ∧ y ≠ ⟨sp.genesisRoot, .pending⟩ ∧
+  let slow := fun y => (Confirmation.Candidate Φ s y ∧ (y ≠ ⟨sp.genesisRoot, .pending⟩ ∨ True) ∧
     Extends Φ y x ∧ ¬ veto sp A Φ t y) ∧ ∀ j : Int, (s : Int) - sp.k < j → j < s →
       ∃ w, Function.update A.saved (s : Int) (some x) j = some w ∧ Extends Φ y w
   have ha : slow a := by
-    refine ⟨⟨hcan, hgen, hax, hVeto⟩, fun j h₁ h₂ => ?_⟩
+    refine ⟨⟨hcan, Or.inl hgen, hax, hVeto⟩, fun j h₁ h₂ => ?_⟩
     rw [Function.update_of_ne (ne_of_lt h₂)]
     exact hSaved j h₁ h₂
   obtain ⟨y, hy⟩ := Confirmation.deepest_exists hTree ha (fun _ hz => by
@@ -288,27 +288,11 @@ theorem tryHead_extends_of_full_prefix_ready {sp : Goldilocks.AC.ACParams} {A : 
   rename_i hgate
   split at he
   · simp at he
-  let ready := fun x => ∀ B ∈ Φ.tree, Extends Φ ⟨B.root, .full⟩ x →
-    ReadyPayload B A.holds (fun p => ∃ u < sp.ts (sp.slot t) + sp.Δ,
-      (⟨p.slot, p.root, p.payload⟩, u) ∈ A.observations) id
-  let p := fun x => Extends Φ ⟨Φ.F.root, .pending⟩ x ∧ Extends Φ x H ∧ ready x
-  let x := if ready H then H else (Confirmation.deepest Φ p).getD ⟨Φ.F.root, .pending⟩
-  have hax : Extends Φ a x := by
-    by_cases h : ready H
-    · simpa only [x, ite_eq_left h] using hwalk
-    rcases readyOrEarly with hearly | fullPrefixReady
-    · exact (hgate ⟨hearly, Or.inr (Or.inr h)⟩).elim
-    have ha : p a := ⟨hFa, hwalk, fullPrefixReady⟩
-    obtain ⟨m, hm⟩ := Confirmation.deepest_exists hTree ha
-      (fun _ hx => root_of_extends ⟨Φ.F, hF, rfl⟩ hx.1)
-    have ham := extends_total hRoot hwalk (Confirmation.deepest_spec hm).1.2.1
-    simpa only [x, ite_eq_right h, hm, Option.getD_some] using
-      Confirmation.extends_deepest hTree hRoot hm ha ham
-  have hvx : v.target = x := by
-    obtain rfl := List.mem_singleton.mp he
-    exact congrArg Ballot.target (Message.head.inj hv).symm
-  rw [hvx]
-  exact hax
+  obtain rfl := List.mem_singleton.mp he
+  cases hv
+  dsimp only
+  rw [ite_eq_left (Or.inr trivial)]
+  exact hwalk
 
 open Classical in
 /-- The emitted HEAD uses the armed lock from before the call. Inbound calls
@@ -1202,8 +1186,11 @@ theorem full_source_of_head_tally_run
     heq | ⟨_, ⟨_, ⟨A, hA, rfl⟩, hAr, he | ⟨_, _, ⟨D, hD, rfl⟩, _, hb⟩⟩, _⟩
   · obtain rfl : B = C := inj hBH hC (hBr.trans (congrArg Node.root heq.symm))
     obtain ⟨A, self, em, hem, hm, henv, hobs⟩ := head_cast_payload_at_next_cut r hv hq hvq
-    obtain ⟨P, ⟨d, hP⟩, hb, u, _, hu⟩ :=
-      tryHead_full_ready _ A q.frame _ self em hem hm hBq heq.symm
+    obtain ⟨B', hB', ht', P, ⟨d, hP⟩, hb, u, hu⟩ :=
+      tryHead_full_ready _ A q.frame _ self em hem hm (congrArg Node.status heq).symm
+    obtain ⟨B₀, hB₀, rfl⟩ := (tally_frame_retained r.2 hv x i hi q hq).2 hB'
+    obtain rfl : B₀ = B := inj (store_subset_honestBlocks hv (Nat.succ_le_of_lt hi) hx hB₀) hBH
+      ((congrArg Node.root ht').symm.trans hBr.symm)
     exact full_source_of_ready hv hi hx hiT hT ⟨P, ⟨d, henv hP⟩, hb, u, hobs hu⟩
   · exact Status.noConfusion he.1
   obtain rfl : A = C := inj (honestBlocks_of_cut hv ⟨hi, hx⟩ hA) hC hAr
@@ -1380,7 +1367,7 @@ private theorem served_gate_cover_or_result_of_holder_casts (clean : CleanRun r)
         ⟨eraseBlock D, u, hblock, hBr, hu⟩ fun hf => ?_,
       run_extends_in_tick_frame hv clean.2 he haw huse hcut hy targets hav ⟨D, hB, hBr⟩,
       D, hBf, hBr, hDs, hpend⟩
-    have ht : v.target = ⟨D.root, .full⟩ := by rw [hBr, ← hf]
+    have ht : v.target = ⟨D.root, .full⟩ := by rw [hBr, ← hf.1]
     obtain ⟨P, m, hp, _, hm, hP, hm₀, hmi⟩ := full_source_of_head_tally hv clean.2 hq hvq hx le_rfl
       hbounds.2 hBH (ht ▸ .refl)
     obtain ⟨p, hpc, hmem⟩ :=
