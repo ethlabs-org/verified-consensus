@@ -1032,10 +1032,8 @@ recorded reason says so. The rules are in `specs/epbs-goldilocks/tex/spec.tex`.
   `Instances/EpbsGoldilocks/{TableHost,DynastyCorrect}`) are protected the same way, and no static layer imports them.
 - **Slow messages are protocol-neutral.** The generic model has one delay bound and one class of messages that may
   arrive late (`Protocol.slow`), which a protocol fills with any message kind. With the default, a protocol has none.
-- **The Shape examples are not on the trusted surface.** `ConsensusLean/Examples/Shape/{Bft,Streamlet,Tendermint}`
-  form one unprotected `Examples` layer. Reason: they are demonstrations of `Shape` (contract values with fit and
-  tolerance proofs), not protocol instances, and no Challenge or comparator statement reaches them (a compiled
-  inventory finds all their declarations outside the statement and proof closures of the roots).
+- **The Shape examples are tests.** `ConsensusLeanTest/Shape/{Bft,Tendermint}` write the timing contract of a final-only
+  protocol and check that it fits and tolerates faults. They are no protocol instances.
   `Blocks.Pattern.range` and the `Recurrence.BadSlotSlack` decidability instance are in `Milestones/Progress`,
   since `Lemmas/Blocks/Facts` and the tests use them too.
 - **As much as possible stays off the trusted surface**: a definition that no Challenge statement needs moves to an

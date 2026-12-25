@@ -47,7 +47,7 @@ The list lives in `scripts/boundaries.toml` (`[checks] trusted_paths`); `check-b
 every file of a trusted or protected layer. Outside it, because no certified statement reads them:
 
 - the generic statements and vocabulary of the proofs (`ConsensusLean/Milestones/`), with the older system-level
-  definition and chain shapes, and the Shape examples (`ConsensusLean/Examples/Shape/`);
+  definition and chain shapes;
 - the milestone statements of Goldilocks, with the node as a chain shape (`Instances/Goldilocks/{Milestones,Results}/`),
   and those that both protocols share (`ConsensusLean/ProtocolBlocks/Milestones/`);
 - the ePBS statements that are not certified (`Instances/EpbsGoldilocks/Milestones/`): those about payments, which are best
@@ -190,6 +190,6 @@ however small, so a one-member committee is a trusted party
 ## 6. Out of scope
 
 [`docs/definition.md`](docs/definition.md#scope) lists what the definition leaves out, such as several outages in one run,
-weighted votes in the available chain, and the validity of transactions. The Shape examples (Streamlet, Tendermint) are
-contract numbers, not protocols that are proved correct. `CorrectProtocol` of an arbitrary system trusts that system as an
+weighted votes in the available chain, and the validity of transactions. The Tendermint contract in the tests
+(`ConsensusLeanTest/Shape/`) is a set of numbers, not a protocol that is proved correct. `CorrectProtocol` of an arbitrary system trusts that system as an
 abstraction; only `sysOf` ties it to the execution model.

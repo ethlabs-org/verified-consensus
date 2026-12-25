@@ -78,7 +78,7 @@ root_lists_all = true
 # layers. No layer sets `sorry = true` (steps 3 and 7 would then let
 # unfinished proofs stay in it): step 3b fails any declaration that depends on one. Tests: `may_import_roots` (the generated roots,
 # import-only aggregates) and `may_import_all`. `expose`: `@[expose]` may appear here (whole-file expose
-# in Core, Spec, Statements, the instance Spec/Statements and Milestones layers and Examples; none in Lemmas, Proofs, Main and ToMathlib,
+# in Core, Spec, Statements, the instance Spec/Statements and Milestones layers; none in Lemmas, Proofs, Main and ToMathlib,
 # where a definition used elsewhere gets characterising lemmas instead; check-boundaries.py refuses `expose` on a
 # Lemmas, Proofs, ToMathlib or Main layer). Solution and Test also have it: they are leaves (nothing imports them),
 # so exposure there costs no rebuild. `protected`: not trusted, but `trusted_paths` must cover its files (the tag
@@ -1456,14 +1456,6 @@ allow = ["Instances.EpbsGoldilocks.Lemmas"]
 about = "ePBS Goldilocks milestone"
 
 [[layer]]
-name = "Examples"
-prefixes = ["ConsensusLean.Examples"]
-expose = true
-allow = ["Milestones"]
-about = """Shape examples (Bft, Streamlet, Tendermint as contract values): not protocol instances and not on the
-trusted surface, since no Challenge statement reaches them"""
-
-[[layer]]
 name = "Solution"
 prefixes = ["Solution"]
 expose = true
@@ -1483,7 +1475,7 @@ allow = ["Instances.EpbsGoldilocks.Proofs.Dynasty", "Instances.EpbsGoldilocks.Pr
          "Instances.Goldilocks.Proofs.Growing.AC", "Instances.Goldilocks.Proofs.Growing.Compose",
          "Instances.Goldilocks.Proofs.Growing.Continuation",
          "Instances.Goldilocks.Proofs.Growing.SleepyGrowth", "Instances.Goldilocks.Proofs.DynastyRule",
-         "Instances.Goldilocks.Proofs.Growing.OptimisticInclusion", "Examples", "Solution",
+         "Instances.Goldilocks.Proofs.Growing.OptimisticInclusion", "Solution",
          "Instances.EpbsGoldilocks.Proofs.Compose",
          "Instances.EpbsGoldilocks.Proofs.ConfirmedFullAncestorsAvailable",
          "Instances.EpbsGoldilocks.Proofs.LaterProposalRejectsUnavailableFull",

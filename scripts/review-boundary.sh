@@ -277,12 +277,12 @@ self_test() {
   local real ex gold ms acc
   local G=ConsensusLean/Instances/Goldilocks
   git checkout -q --detach "$m0"; cp "$(dirname "$script")/boundaries.toml" scripts/boundaries.toml
-  mkdir -p ConsensusLean/Examples/Shape $G/Spec $G/Milestones/Statements $G/Statements
-  echo e >ConsensusLean/Examples/Shape/Streamlet.lean; echo g >$G/Spec/Frame.lean
+  mkdir -p ConsensusLeanTest/Shape $G/Spec $G/Milestones/Statements $G/Statements
+  echo e >ConsensusLeanTest/Shape/Tendermint.lean; echo g >$G/Spec/Frame.lean
   echo m >$G/Milestones/Statements/FGSafety.lean; echo a >$G/Statements/Correct.lean
   real="$(commit "the repository's trusted_paths$L")"
-  echo e2 >ConsensusLean/Examples/Shape/Streamlet.lean; ex="$(commit 'Shape example, unlabeled')"
-  expect pass "repository list: an unlabeled change of a Shape example (Examples/Shape/Streamlet.lean)" "$ex" "$real"
+  echo e2 >ConsensusLeanTest/Shape/Tendermint.lean; ex="$(commit 'Shape example, unlabeled')"
+  expect pass "repository list: an unlabeled change of a Shape example (ConsensusLeanTest/Shape/Tendermint.lean)" "$ex" "$real"
   git checkout -q --detach "$real"; echo m2 >$G/Milestones/Statements/FGSafety.lean
   ms="$(commit 'Goldilocks milestone statement, unlabeled')"
   expect pass "repository list: an unlabeled change of a milestone statement (Milestones/Statements/FGSafety.lean)" \

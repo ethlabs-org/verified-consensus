@@ -42,7 +42,6 @@ decides: a few neighbouring rows interleave, for example the Goldilocks and the 
 | `Instances/<P>/Proofs/<M>/Main.lean` | One finished result each. Other layers import only its `Main`. |
 
 `Init.lean` holds the shared Mathlib imports. The names `Core` and `ToMathlib` are reserved and hold no module yet.
-`Examples/Shape/` holds example contract numbers for three other protocols, without protocol proofs.
 
 Three rules explain most of the matrix:
 

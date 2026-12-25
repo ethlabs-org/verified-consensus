@@ -3,28 +3,20 @@ public import ConsensusLean.Milestones.Shape.ProgressFit
 
 @[expose] public section
 
-/-! # Streamlet and Tendermint as values (D-16; moved from the library)
+/-! # A contract for final-only protocols, and Tendermint's numbers
 
-Shape examples, not protocol instances: no Challenge statement reaches them, so they are not on the
-trusted surface (`docs/decisions.md` §"Trusted surface and Challenge scope").
-
-Both are final-only (`bftCore`) and share one contract shape, `bftContract`:
+Examples of contract values, not protocol instances: skeletons and contracts, without protocol
+proofs. `bftContract` is the contract of a protocol with a final output only (`bftCore`):
 index `k : ℕ+`, standard thresholds (the final output is accountable for a
 third in every environment), the readers' catch-up `catchUp`, final liveness
 in the healthy regime from a GST from the heal point
 `max g 0 + (catchUp + 1 + heal k)·Δ` with latency `latency k`
 (`Δ`-coefficients, affine in `k`). The outage numbers (lag, budget) are
-unused: neither provides a stable output. They differ in the progress
-requirement only, and so each has its own fit and tolerance proof: an
-arbitrary progress function is neither (the rejecting tests in `Vacuity`).
-Values are skeletons and contracts only; they carry no protocol proofs.
+unused: there is no stable output. The progress requirement is a parameter, and each choice needs
+its own fit and tolerance proof: an arbitrary progress function has neither (the rejecting tests in
+`Vacuity`).
 
-**Streamlet.** A grid of `2·Δ` slots, one proposer per slot, polling
-disabled, one committee kind (votes) at offset `Δ` signed by every key. Progress:
-five consecutive honest ready proposers (`Pattern.range 5`) in every window of
-`k` slots from `ready`.
-
-**Tendermint (decision T).** A poll shape: no slot proposals
+**Tendermint** (`Shape/Tendermint`). A poll shape: no slot proposals
 (`proposerSel := fun _ => .fixed ∅`) and no committee kinds; every key may sign in the
 poll role (`pollSel := .fixed univ`). Proposals come from the poll proposal duty
 (height in `pos`, round in `info`) and votes from the poll message duty, both

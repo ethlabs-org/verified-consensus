@@ -2,7 +2,7 @@ module
 public import ConsensusLean.Proofs.RegimesRealizable.Main
 public import ConsensusLean.Milestones.Shape.Obligations
 public import ConsensusLean.Milestones.OnRuns
-public import ConsensusLean.Examples.Shape.Bft
+public import ConsensusLeanTest.Shape.Bft
 import ConsensusLean.Main
 import ConsensusLean.Lemmas.Tactic.Linarith
 public import ConsensusLeanTest.Fixtures.Support
@@ -45,9 +45,8 @@ strictly before the bound), horizon `40`:
   (`ctrl_realizable`) but not `ShapeObligations` at any contract, since acceptance gives active
   service (`ShapeObligations.activeService`: a relayed transaction in a read) and its reads are
   empty. Realizability of the regimes is not acceptance.
-* `bftContract_admissible`: the numbers of the BFT contract shape shared by
-  Streamlet and Tendermint (`Examples.Shape.Bft`) are admissible for a positive
-  catch-up (in `Consensus.Shape`, as before its move out of the Spec).
+* `bftContract_admissible`: the numbers of the BFT contract shape (`Shape/Bft`)
+  are admissible for a positive catch-up.
 
 All witnesses are the generic ones of `regimes_realizable`
 (`sleepy_witness`, `healthy_witness`, `outage_witness`) at explicit
