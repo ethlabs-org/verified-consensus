@@ -1385,6 +1385,20 @@ allow = ["Instances.EpbsGoldilocks.Lemmas.Continuation", "Instances.EpbsGoldiloc
 about = "ePBS continuation after healing (the side property EpbsContinues, not part of correctness)"
 
 [[layer]]
+name = "Instances.EpbsGoldilocks.Lemmas.PayloadInclusion"
+prefixes = ["ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadInclusion"]
+allow = ["Instances.EpbsGoldilocks.Lemmas.Unrestricted"]
+about = "ePBS: the payload of an honest, self-building proposer comes out in time and the payload committee votes for it"
+
+[[layer]]
+name = "Instances.EpbsGoldilocks.Proofs.PayloadInclusion"
+prefixes = ["ConsensusLean.Instances.EpbsGoldilocks.Proofs.PayloadInclusion"]
+allow = ["Instances.EpbsGoldilocks.Lemmas.PayloadInclusion",
+         "Instances.EpbsGoldilocks.Lemmas.Continuation", "Instances.EpbsGoldilocks.Proofs.Correct",
+         "Instances.EpbsGoldilocks.Proofs.LocalReadPoint"]
+about = "ePBS payload inclusion for self-building proposers (not part of correctness)"
+
+[[layer]]
 name = "Instances.EpbsGoldilocks.Proofs.Always"
 prefixes = ["ConsensusLean.Instances.EpbsGoldilocks.Proofs.Always"]
 allow = ["Instances.EpbsGoldilocks.Lemmas.Unrestricted"]
@@ -1484,6 +1498,7 @@ expose = true
 allow = ["Instances.EpbsGoldilocks.Proofs.Dynasty", "Instances.EpbsGoldilocks.Proofs.JointRule",
          "Instances.Goldilocks.Proofs.JointRule", "Instances.Goldilocks.Main",
          "Instances.EpbsGoldilocks.Proofs.Continuation",
+         "Instances.EpbsGoldilocks.Proofs.PayloadInclusion",
          "Instances.Goldilocks.Proofs.Growing.AC", "Instances.Goldilocks.Proofs.Growing.Compose",
          "Instances.Goldilocks.Proofs.Growing.Continuation",
          "Instances.Goldilocks.Proofs.Growing.SleepyGrowth", "Instances.Goldilocks.Proofs.DynastyRule",
