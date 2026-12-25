@@ -24,8 +24,7 @@ The stock update deadline is `t_u + 6Δ`. Under a signing calendar with gap `G`
   extends (`report_of_compatible_candidate_of_run_at`).
 
 Otherwise a node honest at its report and at `c_z` reports a strictly higher descendant of `P`
-by `t_u + 6Δ + G·Δ`. With responsive signing (`G = 0`) this is the stock statement
-(`report_cover_of_unanimous_responsive_at`). -/
+by `t_u + 6Δ + G·Δ`. With responsive signing (`G = 0`) this is the stock statement. -/
 
 namespace Consensus.Goldilocks.Healing.Growing
 
@@ -109,27 +108,6 @@ theorem report_cover_delayed_of_unanimous_at
       hp.noColl hyi hc hcall hji hB
       (toFG_candidates_compatible_at_call_at hp.run hp.noColl hyi hc hB)
     exact ⟨r, e, R, hto', hrt.trans (by rw [hti]; linarith), hPB.trans hBR⟩
-
-/-- **The responsive case `G = 0`**: under a calendar that signs at every public time, the delayed
-cover gives a report by the stock update deadline `t_u + 6Δ`. -/
-theorem report_cover_of_unanimous_responsive_at
-    (hp : ResetPremisesUpTo tr H proposer dg g a b)
-    (hcal : tr.SignCalendarAt proposer dg H (fun _ _ => true))
-    {u : Nat} {P : AC.Blk sp.n (List (FG.Att sp.n))}
-    (hP : P ∈ tr.HonestBlocksAt H) (hslot : P.slot = u) (hu : 0 < u)
-    (hPg : P.root ≠ sp.genesisRoot)
-    (hun : ∀ y j e, y ∈ H (tr.time j) → AC.VoteAt tr.projAC y j e → tr.time j ≤ b →
-      e.msg.slot = u → e.msg.head = P.root)
-    (hgu : AC.gbar g + 4 * sp.Δ ≤ sp.ts u) (hR : drainTime sp a ≤ sp.ts (u + 1 : Nat))
-    (hTb : sp.ts u + 6 * sp.Δ ≤ b) :
-    (∀ y, y ∈ H (sp.ts u + 6 * sp.Δ) → ∃ r e R, AC.ToFGAt tr.projAC y r e R ∧
-      tr.time r ≤ sp.ts u + 6 * sp.Δ ∧ Anc (tr.HonestBlocksAt H) P R) ∨
-    (∃ x r e C, x ∈ H (max (cutZ sp.toParams g) (tr.time r)) ∧ AC.ToFGAt tr.projAC x r e C ∧
-      tr.time r ≤ sp.ts u + 6 * sp.Δ ∧ Anc (tr.HonestBlocksAt H) P C ∧
-      ((tr.state x r).fg.σ P.root).h < ((tr.state x r).fg.σ C.root).h) := by
-  have h := report_cover_delayed_of_unanimous_at hp hcal (G := 0) (signGapAt_true _ _) hP hslot
-    hu hPg hun hgu hR (by simpa using hTb)
-  simpa using h
 
 end Consensus.Goldilocks.Healing.Growing
 

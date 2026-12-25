@@ -571,17 +571,6 @@ theorem signAt_released {y : V} {k : Nat} {a : FG.Att (Fintype.card V)} (hs : Si
   obtain ⟨t, o, h1, h2, h3, -⟩ := signAt_released_signed hs
   exact ⟨t, o, h1, h2, h3⟩
 
-/-- An engine event logs at most one `ac_to_fg` report per validator: only the tick's attest
-duty calls it, once. -/
-theorem report_index_unique {y : V} {i q q' : Nat}
-    {e e' : LogEntry (Family.params (Reads.atCut r y i))}
-    {ℓ ℓ' : Goldilocks.ACLabel (epbsAC (Family.params (Reads.atCut r y i)))}
-    (he : (eventLog r y i)[q]? = some e) (hc : e.cut = .ac ℓ) (ht : ℓ.call = .toFG)
-    (he' : (eventLog r y i)[q']? = some e') (hc' : e'.cut = .ac ℓ') (ht' : ℓ'.call = .toFG) :
-    q = q' := by
-  obtain ⟨-, -, -, -, h⟩ := toFG_call he hc ht
-  exact h q' e' ℓ' he' hc' ht'
-
 /-- **A report call happens at an awake tick of its node**, at the event's time. -/
 theorem toFG_call_tick {y : V} {i p : Nat} {e ℓ} (he : (eventLog r y i)[p]? = some e)
     (hc : e.cut = .ac ℓ) (hcall : ℓ.call = .toFG) :

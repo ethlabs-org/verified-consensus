@@ -330,11 +330,6 @@ variable {V : Type} [Fintype V] [DecidableEq V] (r : (epbsSystem ep V).Run)
 
 private noncomputable abbrev RunProto := protoOf (epbsFamily ep) r.1
 
-/-- A valid run follows the rules of a run, wherever a lemma needs only those. -/
-instance _root_.Consensus.EpbsGoldilocks.coeRules {r : (epbsSystem ep V).Run} :
-    CoeOut ((epbsSystem ep V).Valid r) r.2.StructuralValid :=
-  ⟨Model.Run.ExecutionValid.toStructuralValid⟩
-
 /-- Every part of an object communicated in a run (released or received by some node) is
 observed: it is in the view, after that event, of a node honest then. -/
 theorem observed_of_communicated (hv : r.2.StructuralValid)
