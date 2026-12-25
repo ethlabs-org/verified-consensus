@@ -1,0 +1,19 @@
+Put the shared finality-gadget proofs into one folder
+
+The proofs about the finality gadget that Goldilocks and ePBS share were in seven folders, named after the proof that
+first needed them. They are now in ProtocolBlocks/Lemmas/FG, in parts that a reader can take in order: `Chain` (one
+chain of blocks), `Store` (what one node holds), `Run` (several nodes over time) and `FinalWindow`. Each part imports
+only the parts before it, and the boundary check enforces that. Every file says in one or two sentences what it proves.
+docs/layout.md describes the folder. `Frame`, the tree that the gadget hands to the available chain, is one file next
+to it.
+
+The commit only moves text: 67 files become 32, about 490 files change their imports or a path in a comment, and no
+proof changes. A comparison with scripts/const-diff.py of the tree before, with the moved files renamed, and after
+finds the 23,789 constants it compares equal in type, value and axioms. It reports four names, `congr_simp` and `eq_def`
+lemmas that Lean generates in each file that needs them; the files that have a copy differ.
+
+An edit to the middle of the gadget now rebuilds less. Adding one theorem to the store invariants rebuilt 1,154
+modules in 503 s and now rebuilds 801 in 319 s. Adding one to the heights in runs is about the same, 283 modules in
+105 s before and 250 in 111 s now. The times are indicative, from a shared machine.
+
+No open sorry, no new axiom, no trusted file touched.
