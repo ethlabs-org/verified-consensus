@@ -39,9 +39,6 @@ namespace FGParams
 
 variable (gp : FGParams)
 
-/-- The count of the stock quorum rule, `q = ⌈2n/3⌉`. The transition reads the rule, not `q`. -/
-def q : Nat := (2 * gp.n + 2) / 3
-
 /-- The FG window `K_W = 1`: keep only the newest pending pair. -/
 def KW : Nat := 1
 
