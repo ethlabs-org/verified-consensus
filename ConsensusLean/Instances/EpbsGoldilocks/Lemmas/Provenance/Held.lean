@@ -119,13 +119,6 @@ theorem held_ingest {L : Local ep p} (h : Held ok L) (o : Object p.n)
 
 theorem held_release {L : Local ep p} (h : Held ok L) : Held ok (release L) := held_inv.release h
 
-theorem held_retry (k : Nat) {L : Local ep p} (h : Held ok L) : Held ok (retry k L) :=
-  held_inv.retry k h
-
-theorem held_process {L : Local ep p} (h : Held ok L) (o : Object p.n)
-    (ds : List (Item p.n × Nat)) (ho : AllParts ok o) : Held ok (process L o ds) :=
-  held_inv.process h fun _ hx => ho.part hx
-
 theorem held_recordOwn {L : Local ep p} (h : Held ok L) (o : Object p.n)
     (ds : List (Item p.n × Nat)) (ho : AllParts ok o) : Held ok (recordOwn L o ds) :=
   held_inv.recordOwn h ho

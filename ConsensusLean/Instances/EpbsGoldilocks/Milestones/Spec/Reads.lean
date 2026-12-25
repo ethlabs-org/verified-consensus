@@ -9,20 +9,6 @@ namespace Consensus.EpbsGoldilocks.Reads
 
 variable {n : Nat}
 
-/-- Reconstruct from the retained blocks, not the pruned FG frame: a finalized payload's
-status is witnessed by its next binding header. A strict parent slot prevents cycles. -/
-noncomputable abbrev path := @refinedPath n
-
-/-- Exact refined chain at the common ancestor of the effective record and current head. -/
-noncomputable def refinedConfirmed (A : State n) (Φ : Frame n) (head : Node) :=
-  let tip := (Confirmation.deepest Φ fun x => Extends Φ ⟨Φ.F.root, .pending⟩ x ∧
-    Extends Φ x A.latestConfirmed ∧ Extends Φ x head).getD ⟨Φ.F.root, .pending⟩
-  path (A.blocks.map Prod.fst) tip
-
-/-- The finalized beacon tip is included at PENDING; payload statuses only on strict ancestors. -/
-noncomputable def refinedFinalized (A : State n) (Φ : Frame n) :=
-  path (A.blocks.map Prod.fst) ⟨Φ.F.root, .pending⟩
-
 /-- Payload receipt stamps: the first receipt time of each payload, recorded on envelope receipt. -/
 def samples (A : State n) := A.observations
 

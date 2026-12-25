@@ -8,8 +8,8 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Carry
 /-! # The voter's finalized tip after an event, from the locks before it
 
 `voterFinalized_comparable_before`: `voterFinalized_comparable` at cut `j + 1` with the high-lock
-lines only up to cut `j`. Shared by the one- and two-slot forms of the finalized tip below a
-candidate (`finalized_anc_candidate_before`, `finalized_anc_candidate_before_two`). -/
+lines only up to cut `j`. Used by the two-slot form of the finalized tip below a
+candidate (`finalized_anc_candidate_before_two`). -/
 
 public section
 

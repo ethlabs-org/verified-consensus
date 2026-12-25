@@ -40,11 +40,6 @@ noncomputable def deliveryEvents (g : Time) (es : List (Event V (protoOf F E).Ob
 noncomputable def front (es : List (Event V (protoOf F E).Object)) (t : Time) :=
   es ++ rho.wakeEvents t ++ rho.tickEvents t
 
-theorem deliveryEvents_eq (g : Time) (es : List (Event V (protoOf F E).Object)) (t : Time) :
-    rho.deliveryEvents g es t = if g ≤ t then
-      (((Finset.univ \ rho.faultyAt t).filter (fun v => E.awake v t = true)).toList).flatMap
-        (fun v => (rho.pool es).map (fun o => .deliver v o t)) else [] := by rfl
-
 noncomputable def layer (g : Time) (es : List (Event V (protoOf F E).Object)) (t : Time) :=
   rho.wakeEvents t ++ rho.tickEvents t ++ rho.deliveryEvents g (rho.front es t) t
 
