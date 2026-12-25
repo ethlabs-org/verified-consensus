@@ -16,4 +16,5 @@ An edit to the middle of the gadget now rebuilds less. Adding one theorem to the
 modules in 503 s and now rebuilds 801 in 319 s. Adding one to the heights in runs is about the same, 283 modules in
 105 s before and 250 in 111 s now. The times are indicative, from a shared machine.
 
-No open sorry, no new axiom, no trusted file touched.
+No open sorry, no new axiom, no trusted file touched. Checks run: lake build --wfail --iofail of the library, the tests
+and Solution; check-boundaries; the comparison above. The witness library was not built.

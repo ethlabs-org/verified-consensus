@@ -375,6 +375,7 @@ about = "finality gadget, the window that finalizes after healing"
             return '\n'.join(ls+[cur])
         b2=re.sub(r'^((?:allow|prefixes|to|from) = )\[(.*?)\]',dedupe,b2,flags=re.M|re.S)
         if b.startswith('[[exception]]'): b2=re.sub(r',\s*"'+re.escape(MK)+r'FG\.Run\.Safety"','',b2)
+        b2=b2.replace('reason = "Four imports, one step each.','reason = "Three imports, one step each.').replace(' Growing.FG.Safety: FGLocalRun.certsAgreeWith, two certificates of a run agree.','')
         out.append(b2)
     open(p,'w').write(''.join(out))
     subprocess.run(['scripts/mk-roots.sh'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
@@ -403,8 +404,9 @@ this order; each uses only the parts before it.
 | `Run` | Several honest nodes over time: finalized safety, and finality in good windows | `FixedFaults`, then `Safety` and `Service` |
 | `FinalWindow.lean` | The window of proposals that brings finality after healing | |
 
-`Frame.lean`, next to `FG`, is about the block tree that the finality gadget hands to the available chain. Neither the
-available chain's proofs nor `Frame` import `FG`.
+`Frame.lean`, next to `FG`, is about the block tree that the finality gadget hands to the available chain. `Frame`,
+`ProtocolBlocks/Lemmas/AC` and the Goldilocks folder `Lemmas/AC` do not use `FG`. The ePBS folder `Lemmas/AC` and the
+Goldilocks folder `Lemmas/Growing/AC` do.
 
 ## Where a new file goes
 '''),
