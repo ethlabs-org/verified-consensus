@@ -135,41 +135,6 @@ theorem optimistic_slotOk (hct : sp.slot t ≤ c) (hA : ∀ l ∈ A.locks, SlotO
   · exact live_slotOk hsub hRT hTc hA h
   · exact ⟨hs ▸ hct, select_refinedBelow hsub hct h⟩
 
-/-- A regular confirmation of a batch at most `c` keeps the bound. -/
-theorem regular_slotOk (hA : ∀ l ∈ A.locks, SlotOk T c l) {s : Nat} (hs : s ≤ c) {l : Lock}
-    (hl : l ∈ (regular sp A Φ t s).locks) : SlotOk T c l := by
-  classical
-  unfold regular at hl
-  dsimp only at hl
-  split at hl
-  · exact hA l hl
-  · rcases List.mem_append.mp hl with hl | hl
-    · rcases List.mem_append.mp hl with hl | hl <;>
-      · simp only [Option.mem_toList, Option.map_eq_some_iff] at hl
-        obtain ⟨y, hy, rfl⟩ := hl
-        exact ⟨hs, candidate_refinedBelow hsub hs (Confirmation.deepest_spec hy).1.1.1⟩
-    · exact live_slotOk hsub hRT hTc hA hl
-
-/-- A HEAD attempt at a time of slot at most `c` keeps the bound. -/
-theorem tryHead_slotOk (hFt : Φ.F ∈ Φ.tree) (hct : sp.slot t ≤ c)
-    (hA : ∀ l ∈ A.locks, SlotOk T c l) (self : Fin sp.n) {l : Lock}
-    (hl : l ∈ (tryHead sp A Φ t self).1.locks) : SlotOk T c l := by
-  rcases tryHead_locks self hl with h | ⟨U, hU, h | h | ⟨hs, h⟩⟩
-  · exact hA l h
-  · exact unlock_slotOk hsub hRT hTc hFt hA (hU ▸ h)
-  · exact live_slotOk hsub hRT hTc
-      (fun l hl => unlock_slotOk hsub hRT hTc hFt hA (hU ▸ hl)) h
-  · exact ⟨hs ▸ hct, select_refinedBelow hsub hct h⟩
-
-/-- A tick at a time of slot at most `c` keeps the bound. -/
-theorem tick_slotOk (hFt : Φ.F ∈ Φ.tree) (hct : sp.slot t ≤ c)
-    (hA : ∀ l ∈ A.locks, SlotOk T c l) (self : Fin sp.n) {l : Lock}
-    (hl : l ∈ (tick sp A Φ t self).1.locks) : SlotOk T c l := by
-  rcases tick_locks self hl with h | h | ⟨-, -, h⟩
-  · exact hA l h
-  · exact tryHead_slotOk hsub hRT hTc hFt hct hA self h
-  · exact regular_slotOk hsub hRT hTc hA (le_trans (Nat.sub_le _ _) hct) h
-
 /-- The anchor is the root node or a live target, so a refined anchor is named below `c`. -/
 theorem anchor_refinedBelow (hA : ∀ l ∈ A.locks, SlotOk T c l) :
     RefinedBelow T c (anchor sp A Φ t) := by
@@ -186,23 +151,12 @@ theorem step_slotOk {A : State sp.n} {Φ : Frame sp.n} {t : Time} {T : Set (Beac
     (hFt : (eraseFrame Φ).F ∈ (eraseFrame Φ).tree) (hct : sp.slot t ≤ c)
     (hA : ∀ l ∈ A.locks, SlotOk T c l) (self : Fin sp.n) (call : (epbsAC sp).Call) :
     ∀ l ∈ ((epbsAC sp).step self A Φ t call).1.locks, SlotOk T c l := by
-  have hE : ∀ l ∈ (eraseState A).locks, SlotOk T c l := hA
-  cases call with
-  | tick => exact fun l hl => tick_slotOk hsub hRT hTc hFt hct hE self hl
-  | proposal => exact fun l hl => hE l (proposal_locks ▸ hl)
-  | toFG => exact hE
-  | message m =>
-    exact fun l hl => tryHead_slotOk hsub hRT hTc hFt hct
-      (fun l hl => optimistic_slotOk hsub hRT hTc hct
-        (fun l hl => hE l ((receive_locks m).1 ▸ hl)) hl) self hl
-  | block B =>
-    refine fun l hl => tryHead_slotOk hsub hRT hTc hFt hct
-      (fun l hl => optimistic_slotOk hsub hRT hTc hct ?_ hl) self hl
-    intro l hl
-    split at hl
-    · exact hE l hl
-    · exact hE l hl
-  | restart => exact hE
+  refine step_locks_ind (Q := fun L => ∀ l ∈ L, SlotOk T c l)
+    (fun _ _ _ hU _ hl => unlock_slotOk hsub hRT hTc hFt hU hl)
+    (fun _ hU _ hl => optimistic_slotOk hsub hRT hTc hct hU hl) (fun _ hU l hl => ?_) hA self call
+  have hs := (Nat.sub_le (sp.slot t) 1).trans hct
+  rcases regular_locks_sources hl with h | h | ⟨he, -, h⟩
+  exacts [hU l h, live_slotOk hsub hRT hTc hU h, ⟨he ▸ hs, candidate_refinedBelow hsub hs h⟩]
 
 /-- **The node-level lock-slot bound.** Every held block has slot at most `c`, and every lock has
 slot at most `c` with a refined target named by a held block of slot below `c`. -/
@@ -225,7 +179,7 @@ theorem lockSlot_keep {c : Nat} {nd nd' : Goldilocks.NodeState (epbsAC sp)} (h :
   exact hL l hlk
 
 /-- The erased tree of a node with the bound, as the call-level setting of `SlotOk`. -/
-private theorem erased_setting {c : Nat} {nd : Goldilocks.NodeState (epbsAC sp)} (hn : NodeChain nd)
+theorem lockSlot_erased {c : Nat} {nd : Goldilocks.NodeState (epbsAC sp)} (hn : NodeChain nd)
     (h : LockSlot c nd) :
     (eraseFrame (Goldilocks.Node.frame nd)).tree ⊆ eraseBlock '' nd.fg.tree ∧
     Set.InjOn (fun B : Beacon sp.n => B.root) (eraseBlock '' nd.fg.tree) ∧
@@ -249,28 +203,12 @@ private theorem erased_setting {c : Nat} {nd : Goldilocks.NodeState (epbsAC sp)}
 theorem lockSlot_acCall {c : Nat} {nd : Goldilocks.NodeState (epbsAC sp)} (hn : NodeChain nd)
     (h : LockSlot c nd) (self : Fin sp.n) {t : Time} (hct : sp.slot t ≤ c)
     (call : (epbsAC sp).Call) : LockSlot c (Goldilocks.Node.acCall self nd t call).1 := by
-  obtain ⟨hsub, hRT, hTc, hFt, hA⟩ := erased_setting hn h
+  obtain ⟨hsub, hRT, hTc, hFt, hA⟩ := lockSlot_erased hn h
   refine ⟨h.1, fun l hl => ?_⟩
   have h := step_slotOk hsub hRT hTc hFt hct hA self call l hl
   refine ⟨h.1, fun hp => ?_⟩
   obtain ⟨_, ⟨X, hX, rfl⟩, hr', hs⟩ := h.2 hp
   exact ⟨X, hX, hr', hs⟩
-
-/-- **The tick at a slot start changes no lock.** At the first instant of a slot the AC tick
-neither attempts a HEAD nor confirms. -/
-theorem lockSlot_tick_start {c : Nat} {nd : Goldilocks.NodeState (epbsAC sp)} (h : LockSlot c nd)
-    (self : Fin sp.n) {t : Time} (ht : t = sp.ts (sp.slot t)) :
-    LockSlot c (Goldilocks.Node.acCall self nd t .tick).1 := by
-  refine lockSlot_keep h rfl ?_
-  change (tick sp (eraseState nd.ac) _ t self).1.locks = nd.ac.locks
-  have hΔ : (0 : Int) < sp.Δ := sp.toParams.hΔ
-  have h1 : ¬ t = sp.ts (sp.slot t) + sp.Δ := fun h => by
-    exact absurd (ht.symm.trans h) (ne_of_lt (lt_add_of_pos_right _ hΔ))
-  have h2 : ¬ t = sp.ts (sp.slot t) + 2 * sp.Δ := fun h => by
-    exact absurd (ht.symm.trans h) (ne_of_lt (lt_add_of_pos_right _ (Int.mul_pos (by decide) hΔ)))
-  unfold tick
-  simp only [h1, h2, ↓reduceIte]
-  split <;> rfl
 
 /-- **A node block call at a time of slot at most `c` keeps the node-level bound.** -/
 theorem lockSlot_onBlock {c : Nat} {nd : Goldilocks.NodeState (epbsAC sp)} (hn : NodeChain nd)

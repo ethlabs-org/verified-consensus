@@ -6,9 +6,9 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Pending
 
 /-! # The final suffix of an event
 
-The records after an event's last outbox-draining duty, of its drained candidates and then of its
-gossip, keep a final node final; in particular they queue nothing (`final_releaseAll`). A retry
-over the whole queue leaves every queued item blocked (`retry_all_missing`). -/
+A duty that drains the outbox and the forwards of a good, quiet node whose queued items are blocked
+leaves a final node, on which every drained candidate is safe (`drain_final`). The records of such
+candidates keep it final (`Final.releaseAll`); in particular they queue nothing. -/
 
 public section
 
@@ -18,152 +18,105 @@ open Wire Model
 
 variable {ep : EpbsParams} {p : Model.Public}
 
-/-- A candidate safe to record on a final node. -/
-def FinalCand (L : Local ep p) (o : Object p.n) : Prop :=
-  CandOK L o.msg ∨ Forwarding o ∨ o.msg = .data .forwarded ∨
-    (L.atTick = true ∧ ∃ a, o.msg = .data (.fg a))
+/-- **The records of candidates that are safe on a final node** keep the node final. -/
+theorem Final.releaseAll {V : Type} [Fintype V] [DecidableEq V] (r : (epbsSystem ep V).Run)
+    (v : V) {s : Nat} {nd : Model.Node (protoOf (epbsFamily ep) r.1)}
+    {cs : List (Object (Fintype.card V))} (h : Final s nd.st)
+    (hc : ∀ c ∈ cs, FinalCand nd.st c.msg) :
+    let U := (releaseAll (protoOf (epbsFamily ep) r.1) r.2.hash (r.2.ownKey v) nd cs).1.st
+    Final s U ∧ U.atTick = nd.st.atTick :=
+  have h := releaseAll_invariant_digests r v (fun L => Final s L ∧ KeepsSett nd.st L) nd cs
+    (fun L o ho ⟨hF, hK⟩ =>
+      have h := hF.record ((hc o (releaseAll_subset _ _ _ _ o ho)).mono hK) _
+      ⟨h.1, hK.trans h.2⟩) ⟨h, SameReads.mono {}, id, rfl⟩
+  ⟨h.1, h.2.atTick⟩
 
-theorem finalCand_iff {L : Local ep p} {o : Object p.n} :
-    FinalCand L o ↔ CandOK L o.msg ∨ Forwarding o ∨ o.msg = .data .forwarded ∨
-      (L.atTick = true ∧ ∃ a, o.msg = .data (.fg a)) := Iff.rfl
+/-- A forwarding wrapper is safe on a final node. -/
+private theorem finalCand_forward (L : Local ep p) (f : Forward p.n) :
+    FinalCand L (forwardCandidate f).1 := by
+  obtain ⟨t, _ | m, cs⟩ := f <;> exact ⟨nofun, nofun, nofun⟩
 
-/-- The store's blocks after an attestation. -/
-theorem onAttestation_blocks {sp : Goldilocks.AC.ACParams}
-    (st : Goldilocks.Store sp.toParams (epbsAC sp).Payload) (a : Goldilocks.FG.Att sp.n) :
-    (st.onAttestation a).blocks = st.blocks := by
-  unfold Goldilocks.Store.onAttestation
-  split <;> rfl
+/-- **A drain of a good, quiet node with a blocked queue** leaves a final node, on which the drained
+candidates are safe. -/
+theorem drain_final {s : Nat} {U : Local ep p} (hg : Good U) (hI : InSlot s U)
+    (hq : QuietRelease U) (hp : U.atTick = false → ∀ e ∈ U.pending,
+      missingDependency U e.1 ∨ Refused U e.1) :
+    let D : Local ep p := { U with outbox := [], forwards := [] }
+    Final s D ∧ ∀ c ∈ U.outbox ++ U.forwards.map forwardCandidate, FinalCand D c.1 := by
+  intro D
+  refine ⟨⟨⟨⟨⟨hI.chain, hI.headers.keep⟩, hI.slot, hI.locks, hI.items⟩, rfl,
+    SameReads.quiet {} hq, List.forall_mem_nil _⟩, fun ha e he =>
+      hI.blocked (U := D) rfl (fun _ => .inl) (fun _ => .inl) he (hp ha e he)⟩,
+    List.forall_mem_append.mpr ⟨fun c hc =>
+      ((hg.safe c hc).mono (U := D) (SameReads.mono {}) (SameReads.sett {})).final, fun c hc => ?_⟩⟩
+  obtain ⟨f, -, rfl⟩ := List.mem_map.mp hc
+  exact finalCand_forward D f
 
-/-- **An own attestation recorded at a tick on a final node** queues nothing and keeps it final. -/
-theorem final_record_att {s : Nat} {L : Local ep p} (hF : FinalOK s L) (ht : L.atTick = true)
-    (o : Object p.n) (ds : List (Item p.n × Nat)) {a : Goldilocks.FG.Att p.n}
-    (hm : o.msg = .data (.fg a)) :
-    (recordOwn L o ds).outbox = L.outbox ∧ FinalOK s (recordOwn L o ds) ∧
-      Mono L (recordOwn L o ds) ∧ (Sett L → Sett (recordOwn L o ds)) ∧
-      (recordOwn L o ds).atTick = L.atTick ∧
-      (recordOwn L o ds).node.fg.blocks = L.node.fg.blocks := by
-  classical
-  obtain ⟨ho, hq, -, hh, hs, hn, hls⟩ := finalOK_iff.mp hF
-  have hnote : noteProposals L [o] ds = L :=
-    noteProposals_of_not_item L o ds (fun _ _ i _ h => by rw [hm] at h; cases h)
-  -- the ingested node: unchanged, or the attestation added to the store
-  have hI : ∃ U : Local ep p, ingest L o ds = U ∧ U.outbox = L.outbox ∧ U.key = L.key ∧
-      U.time = L.time ∧ U.released = L.released ∧ U.offered = L.offered ∧
-      U.reservations = L.reservations ∧ U.atTick = L.atTick ∧ U.node.ac = L.node.ac ∧
-      (U.node = L.node ∨ U.node = {L.node with fg := L.node.fg.onAttestation a}) := by
-    have hF' : ¬ Forwarding o := by
-      rintro ⟨t, h | ⟨m', h⟩⟩ <;> rw [hm] at h <;> cases h
-    have hM : ¬ missingDependency L o := by
-      rintro ⟨i, _, _, _, hi, -⟩; rw [hm] at hi; cases hi
-    unfold ingest
-    by_cases hS : o ∈ L.seen
-    · simp only [hF', hS, ↓reduceIte]
-      exact ⟨L, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, Or.inl rfl⟩
-    by_cases hU : futureSlot L o
-    · simp only [hF', hS, hU, ↓reduceIte]
-      exact ⟨L, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, Or.inl rfl⟩
-    simp only [hF', hS, hU, hM, ↓reduceIte, hm]
-    split
-    · refine ⟨_, rfl, ?_, rfl, rfl, rfl, rfl, rfl, rfl, rfl, Or.inr rfl⟩
-      change L.outbox ++ [] = L.outbox
-      rw [List.append_nil]
-    · exact ⟨_, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, Or.inl rfl⟩
-  obtain ⟨U, hU, uo, uk, ut, ur, uf, ures, ua, uac, un⟩ := hI
-  have hr := (AC.nodeChain_iff.mp hn).1
-  have hfr : Goldilocks.Node.frame U.node = Goldilocks.Node.frame L.node := by
-    rcases un with h | h
-    · rw [h]
-    · rw [h]; exact frame_onAttestation hn a
-  have hqU : QuietRelease U := QuietRelease.of_inputs hq uk ut ur uf ures (by rw [uac])
-    (by rw [uac, hfr, ut])
-  obtain ⟨cs, hcs⟩ := release_of_quiet hqU
-  have hrec : recordOwn L o ds = {U with releaseChecks := cs} := by
-    rw [Family.recordOwn_of_atTick ht, hnote, hU, hcs]
-  rw [hrec]
-  have hnU : AC.NodeChain (sp := params L) U.node := by
-    rcases un with h | h
-    · rw [h]; exact hn
-    · rw [h]; exact AC.nodeChain_fgAttestation hn a
-  have hlU : AC.LockSlot (sp := params L) s U.node := by
-    rcases un with h | h
-    · rw [h]; exact hls
-    · rw [h]; exact AC.lockSlot_keep hls ((Goldilocks.Store.tree_grows _ _ _ L.node.fg hr).2 a) rfl
-  have hf : U.node.fg.blocks = L.node.fg.blocks := by
-    rcases un with h | h
-    · rw [h]
-    · rw [h]; exact onAttestation_blocks L.node.fg a
-  have hhU : Headers U := by
-    rw [headers_iff] at hh ⊢
-    intro e he
-    rw [uac] at he
-    obtain ⟨h1, h2, B, hB, hBe⟩ := hh e he
-    exact ⟨h1, h2, B, by rw [hf]; exact hB, hBe⟩
-  refine ⟨uo, finalOK_iff.mpr ⟨by rw [← ho]; exact uo,
-    QuietRelease.of_inputs hqU rfl rfl rfl rfl rfl rfl rfl,
-    fun h => absurd (ua.symm.trans h) (by rw [ht]; exact Bool.noConfusion), hhU.of_eq rfl rfl,
-    by rw [← hs]; change (params L).slot U.time = _; rw [ut], hnU, hlU⟩,
-    mono_iff.mpr ⟨uk, ut, by rw [ur], by rw [uac],
-      ⟨[], by change U.node.ac.heads = _; rw [uac]; rfl⟩,
-      fun h => by change U.node.ac.voted = _; rw [uac]; exact h⟩,
-    fun h => (h.of_same uk ut uac hfr).of_same rfl rfl rfl rfl, ua, hf⟩
-
-/-- **`final_recordOwn_outbox_stable`.** The records of a list of candidates, each safe on a
-final node in slot `s`, keep the node final in slot `s`; so its outbox stays empty. -/
-theorem final_releaseAll {V : Type} [Fintype V] [DecidableEq V] (r : (epbsSystem ep V).Run)
-    (v : V) (s : Nat) (nd : Model.Node (protoOf (epbsFamily ep) r.1))
-    (cs : List (Object (Fintype.card V))) (hF : FinalOK s nd.st)
-    (hc : ∀ c ∈ cs, FinalCand nd.st c) :
-    FinalOK s (releaseAll (protoOf (epbsFamily ep) r.1) r.2.hash (r.2.ownKey v) nd cs).1.st := by
-  refine (releaseAll_invariant_digests r v (fun L => FinalOK s L ∧ ∀ c ∈ cs, FinalCand L c) nd cs
-    (fun L o ho hL => ?_) ⟨hF, hc⟩).1
-  obtain ⟨hF', hc'⟩ := hL
-  have step : ∀ U, FinalOK s U → Mono L U → (Sett L → Sett U) → U.atTick = L.atTick →
-      FinalOK s U ∧ ∀ c ∈ cs, FinalCand U c := by
-    intro U hF'' hm hs ha
-    refine ⟨hF'', fun c hcc => ?_⟩
-    rcases hc' c hcc with h | h | h | ⟨h1, h2⟩
-    · exact Or.inl (h.mono hm hs)
-    · exact Or.inr (Or.inl h)
-    · exact Or.inr (Or.inr (Or.inl h))
-    · exact Or.inr (Or.inr (Or.inr ⟨ha.trans h1, h2⟩))
-  rcases hc' o (releaseAll_subset _ _ _ _ o ho) with h | h | h | ⟨h1, a, h2⟩
-  · obtain ⟨-, h3, h4, h5, h6, -⟩ := final_record hF' o _ (Or.inl h); exact step _ h3 h4 h5 h6
-  · obtain ⟨-, h3, h4, h5, h6, -⟩ := final_record hF' o _ (Or.inr (Or.inl h))
-    exact step _ h3 h4 h5 h6
-  · obtain ⟨-, h3, h4, h5, h6, -⟩ := final_record hF' o _ (Or.inr (Or.inr h))
-    exact step _ h3 h4 h5 h6
-  · obtain ⟨-, h3, h4, h5, h6, -⟩ := final_record_att hF' h1 o _ h2; exact step _ h3 h4 h5 h6
-
-/-- **A retry over the whole queue leaves every queued item blocked.** -/
-theorem retry_all_missing (k : Nat) {L : Local ep p} (hk : L.pending.length ≤ k) :
-    ∀ e ∈ (retry k L).pending, missingDependency (retry k L) e.1 := by
+/-- **A retry from a quiet node ends quiet.** -/
+private theorem retry_quiet (k : Nat) {L : Local ep p} (hs : Stored L) (hq : QuietRelease L) :
+    QuietRelease (retry k L) := by
   classical
   induction k generalizing L with
-  | zero =>
-    intro e he
-    change e ∈ L.pending at he
-    rw [List.length_eq_zero_iff.mp (Nat.le_zero.mp hk)] at he
-    cases he
+  | zero => exact hq
   | succ k ih =>
-    simp only [retry]
+    unfold Family.retry
     split
-    · rename_i hn
-      intro e he
-      have := List.find?_eq_none.mp hn e he
-      simpa using this
-    · rename_i e he
-      have hmem := List.mem_of_find?_eq_some he
-      have hnm' : ¬ missingDependency L e.1 := by simpa using List.find?_some he
-      have hq : Quietly L {L with pending := L.pending.erase e} :=
-        quietly_iff.mpr ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, List.erase_subset,
-          L.node.ac.declarations, rfl, fun _ _ => rfl⟩
-      have hnm : ¬ missingDependency {L with pending := L.pending.erase e} e.1 :=
-        (hq.missing e.1).not.mpr hnm'
-      apply ih
-      rw [release_pending, ingest_pending_of_not_missing _ _ hnm]
-      change (L.pending.erase e).length ≤ k
-      rw [List.length_erase_of_mem hmem]
-      omega
+    · exact hq
+    · rename_i e _
+      have h := stored_inv.ingest (L := { L with pending := L.pending.erase e }) (o := e.1)
+        (ds := e.2) ⟨hs.chain, hs.headers.keep⟩ trivial
+      exact ih (stored_inv.release h) (release_step h.headers).1
+
+/-- **A processed object ends quiet with every queued item blocked.** -/
+private theorem process_final {L : Local ep p} (hs : Stored L) (o : Object p.n)
+    (ds : List (Item p.n × Nat)) :
+    QuietRelease (process L o ds) ∧ PendingBlocked (process L o ds) := by
+  obtain ⟨l, x, hl⟩ : ∃ l x, o.parts.reverse = l ++ [x] := by
+    rcases List.eq_nil_or_concat o.parts.reverse with h | ⟨l, x, h⟩
+    · rw [Obj.parts_eq] at h; simp at h
+    · exact ⟨l, x, by rw [h, List.concat_eq_append]⟩
+  unfold process
+  rw [hl, List.foldl_append, List.foldl_cons, List.foldl_nil]
+  have hu : Stored (l.foldl (fun u x =>
+      let v := release (ingest u x ds)
+      retry v.pending.length v) (noteProposals L o.parts ds)) :=
+    List.foldlRecOn (motive := Stored) _ _ (stored_inv.note hs _ _) fun U hU x _ =>
+      stored_inv.retry _ (stored_inv.release (stored_inv.ingest hU trivial))
+  have h := stored_inv.ingest (o := x) (ds := ds) hu trivial
+  exact ⟨retry_quiet _ (stored_inv.release h) (release_step h.headers).1, retry_blocked _ _ le_rfl⟩
+
+/-- **The receive duty of a delivery** leaves a final node with safe candidates. -/
+theorem receive_final {s : Nat} {L : Local ep p} {o : Object p.n} {ds : List (Item p.n × Nat)}
+    {t : Time} (h : Idle s { L with time := t }) (hin : L.inbox = [(o, ds)]) :
+    Final s (act L (.receive t)).1 ∧
+      ∀ c ∈ (act L (.receive t)).2, FinalCand (act L (.receive t)).1 c.1 := by
+  let P : Local ep p := { L with time := t, inbox := [] }
+  have hP : InSlot s P := ⟨⟨h.chain, h.headers.keep⟩, h.slot, h.locks, h.items⟩
+  obtain ⟨hq, hb⟩ := process_final hP.toStored o ds
+  have hact : act L (.receive t) = ({ process P o ds with outbox := [], forwards := [] },
+      (process P o ds).outbox ++ (process P o ds).forwards.map forwardCandidate) := by
+    unfold act; dsimp only; rw [hin]; rfl
+  rw [hact]
+  exact drain_final (good_process hP.toStored (SameReads.quiet {} h.quiet) h.outbox o ds)
+    ((inSlot_inv s).process hP fun _ _ => trivial) hq fun _ e he =>
+      .inl ((pendingBlocked_iff _).mp hb e he)
+
+/-- **A release duty on a good node** leaves a final node with safe candidates. -/
+theorem release_final {s : Nat} {L : Local ep p} (h : InSlot s L) (hg : Good L)
+    (hp : L.atTick = false → ∀ e ∈ L.pending, missingDependency L e.1 ∨ Refused L e.1) :
+    Final s (act L .release).1 ∧ ∀ c ∈ (act L .release).2, FinalCand (act L .release).1 c.1 := by
+  have hs := release_step h.headers
+  refine drain_final (U := release L) (hs.2 hg) ((inSlot_inv s).release h) hs.1 fun ha e he => ?_
+  rw [release_pending] at he
+  exact h.blocked (by rw [release_node]) (fun _ hP => .inl (release_node L ▸ hP))
+    (fun _ hP => .inl (release_node L ▸ hP)) he (hp ((release_fields L).2.2.2 ▸ ha) e he)
+
+/-- **A retry duty on a final node** leaves a final node with safe candidates. -/
+theorem retry_final {s : Nat} {L : Local ep p} (h : Final s L) (hg : Good L) :
+    Final s (act L .retry).1 ∧ ∀ c ∈ (act L .retry).2, FinalCand (act L .retry).1 c.1 :=
+  drain_final (U := retry L.pending.length L) (hg.retry h.toStored _)
+    ((inSlot_inv s).retry _ h.toInSlot) (retry_quiet _ h.toStored h.quiet) fun _ e he =>
+      .inl ((pendingBlocked_iff _).mp (retry_blocked _ _ le_rfl) e he)
 
 end Consensus.EpbsGoldilocks.Family
 

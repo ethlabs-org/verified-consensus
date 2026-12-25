@@ -1,6 +1,7 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Locks
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Refined
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockChain
 
 /-! # Live locks are stable under re-application
@@ -125,18 +126,9 @@ theorem live_of_live {A B : State sp.n} (hl : B.locks = live sp A Φ t) (hh : B.
   have hmem : ∀ l ∈ live sp A Φ t, sp.slot t ≤ l.expiry ∧ ∃ C ∈ Φ.tree, C.root = l.target.root :=
     fun l hl' => ⟨by obtain ⟨l₀, -, he, -, -, -, hx, -⟩ := mem_live hl'; rw [hx]; exact he,
       live_root hl'⟩
-  have key : ∀ (F : Lock → Option Lock) (L : List Lock), (∀ l ∈ L, F l = some l) →
-      L.filterMap F = L := by
-    intro F L hF
-    induction L with
-    | nil => rfl
-    | cons l ls ih =>
-      rw [List.filterMap_cons, hF l List.mem_cons_self]
-      exact congrArg _ (ih fun l h => hF l (List.mem_cons_of_mem _ h))
   conv_lhs => unfold live; rw [hl, hd]
-  apply key
-  intro l hl'
-  rw [ite_eq_left_of_eq_true _ _ (eq_true (hmem l hl')), hfix l hl']
+  refine (List.filterMap_congr fun l hl' => ?_).trans (List.filterMap_some ..)
+  rw [ite_eq_left (hmem l hl'), hfix l hl']
   rfl
 
 omit hTree hRoot in
@@ -157,10 +149,9 @@ omit hTree hRoot in
 /-- An optimistic step keeps the held envelopes and samples. -/
 theorem optimistic_holds (A : State sp.n) :
     (optimistic sp A Φ t).holds = A.holds ∧ (optimistic sp A Φ t).sampled = A.sampled := by
-  classical
-  unfold optimistic record
-  dsimp only
-  split_ifs <;> split <;> (try split_ifs) <;> exact ⟨rfl, rfl⟩
+  obtain ⟨_, _, _, h, -⟩ := optimistic_eq sp A Φ t
+  rw [h]
+  exact ⟨rfl, rfl⟩
 
 omit hTree hRoot in
 /-- The live locks over a cons: the moved head, then the live tail. -/
@@ -238,17 +229,13 @@ theorem optimistic_rerun (hAnch : ∀ y : Node, (∃ B ∈ Φ.tree, B.root = y.r
       rw [hLO]; exact List.mem_append_right _ hl'
     have haAO : Extends Φ (anchor sp A Φ t) (anchor sp O Φ t) :=
       anchor_mono hRoot hTree hAnch hsub hcomp
-    have hspec : ∃ c, (joined sp A t ∧ 0 < sp.slot t ∧ t < sp.ts (sp.slot t) + 2 * sp.Δ) ∧
-        Confirmation.deepest Φ (fun y => Confirmation.Candidate Φ (sp.slot t) y ∧
-          ¬ veto sp A Φ t y ∧ 3 * sp.committeeSize ≤
-            4 * (Confirmation.actual Φ ⟨(A.headView Φ (sp.slot t) ⊤).support,
-              (A.headView Φ (sp.slot t) ⊤).support⟩ y).card) = some x ∧ c = () := by
-      unfold Confirmation.optimisticSelect at hsA
-      dsimp only at hsA
-      split at hsA
-      · exact ⟨(), by assumption, hsA, rfl⟩
-      · contradiction
-    obtain ⟨-, hcond, hdeep, -⟩ := hspec
+    have hdeep := hsA
+    unfold Confirmation.optimisticSelect at hdeep
+    dsimp only at hdeep
+    split at hdeep
+    swap
+    · contradiction
+    rename_i hcond
     have hxA := (Confirmation.deepest_spec hdeep).1
     have rooted : ∀ y, Confirmation.Candidate Φ (sp.slot t) y → ∃ C ∈ Φ.tree, C.root = y.root := by
       rintro y ⟨C, hC, -, hr, -⟩; exact ⟨C, hC, hr⟩
@@ -267,17 +254,9 @@ theorem optimistic_rerun (hAnch : ∀ y : Node, (∃ B ∈ Φ.tree, B.root = y.r
         · obtain ⟨l₀, hl₀, -, -, -, -, -, -, hx⟩ := mem_live hl'
           obtain rfl := List.mem_singleton.mp hl₀
           exact hn (ha ▸ hx)
-        · have hp : ∃ m, Confirmation.deepest Φ
-              (fun y => ∃ l ∈ live sp O Φ t, l.target = y) = some m :=
-            Confirmation.deepest_exists hTree ⟨l, hsub l hl', rfl⟩
-              fun y ⟨l, hl, he⟩ => he ▸ live_root hl
-          obtain ⟨m, hm⟩ := hp
-          have hmO : anchor sp O Φ t = m := by unfold anchor; rw [hm]; rfl
-          have hq : Confirmation.deepest Φ (fun y => ∃ l ∈ live sp A Φ t, l.target = y) =
-              some m := Confirmation.deepest_of_subset hm (fun y ⟨l, hl, he⟩ => ⟨l, hsub l hl, he⟩)
-                ⟨l, hl', ha.trans hmO⟩
-          have haA : anchor sp A Φ t = anchor sp O Φ t := by
-            rw [hmO]; unfold anchor; rw [hq]; rfl
+        · -- the two anchors agree, and `x` was not vetoed
+          have haA : anchor sp A Φ t = anchor sp O Φ t := extends_antisymm hTree hRoot haAO
+            (ha ▸ live_le_anchor hTree hRoot (live_comparable_of_chain hRoot hA) hl')
           rw [← haA] at h1 hn
           exact hxA.2.1 ⟨h1, hn⟩
     have hsB : Confirmation.optimisticSelect sp Φ t (joined sp A t) (veto sp O Φ t)

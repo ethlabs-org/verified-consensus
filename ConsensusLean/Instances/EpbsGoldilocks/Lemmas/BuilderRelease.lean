@@ -1,6 +1,7 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SignedMsgs
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.ReleaseCounts
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LocalStep
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Forwarding
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.OwnHeadProvenance
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Economics
@@ -93,7 +94,7 @@ private theorem Headers.erase {L : Local ep p} (h : Headers L) :
   eraseState_blocks_of_headers fun e he => (h e he).2.1
 
 /-- Every step of the node keeps `Headers`. -/
-private theorem headers_inv : DutyInv (ep := ep) (p := p) AnyObj Headers where
+theorem headers_inv : DutyInv (ep := ep) (p := p) AnyObj Headers where
   pending _ _ _ := trivial
   step {L _ _} s h := ((kept_duty (Nat.zero_lt_of_lt L.key.isLt) []).step s
     ⟨h, List.nil_subset _⟩).1
@@ -1142,26 +1143,6 @@ theorem releaseAll_invariant_digests {V : Type} [Fintype V] [DecidableEq V]
     · rename_i hf
       simp only [hf] at hrec
       exact ih _ hrec h
-
-theorem runDuties_invariant_digests {V : Type} [Fintype V] [DecidableEq V]
-    (r : (epbsSystem ep V).Run) (v : V) (Q : Local ep (pubOf r.1) → Prop)
-    (nd : Model.Node (protoOf (epbsFamily ep) r.1)) (ds : List Duty)
-    (hact : ∀ s d, Q s → Q (Family.act s d).1)
-    (hrec : ∀ s o, o ∈ (r.2.runDuties v nd ds).2 →
-      Q s → Q (Family.recordOwn s o (digests (P := protoOf (epbsFamily ep) r.1) r.2.hash o)))
-    (h : Q nd.st) : Q (r.2.runDuties v nd ds).1.st := by
-  induction ds generalizing nd with
-  | nil => exact h
-  | cons d ds ih =>
-    rw (config := {transparency := .default}) [r.2.runDuties_cons] at hrec ⊢
-    apply ih _ (fun s o ho => hrec s o (List.mem_append_right _ ho))
-    rw (config := {transparency := .default}) [r.2.dutyStep_msgs] at hrec ⊢
-    split
-    · rename_i hk
-      simp only [hk, ↓reduceIte] at hrec
-      exact releaseAll_invariant_digests r v Q _ _
-        (fun s o ho => hrec s o (List.mem_append_left _ ho)) (hact _ d h)
-    · exact h
 
 /-- Protocol-local signature backing only uses parts from actual network objects. -/
 theorem seenFrom_atCut {V : Type} [Fintype V] [DecidableEq V]
