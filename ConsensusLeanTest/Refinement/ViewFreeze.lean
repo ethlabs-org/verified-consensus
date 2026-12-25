@@ -14,11 +14,11 @@ majority under the dynasties that the blocks received shortly before and shortly
 
 * `inEffect_eq`: the dynasty that `get_ac_dynasty_state` and `get_dynasty_at_slot` give a slot is
   the largest over the held blocks, so it can only grow with more blocks.
-* `between`: so what one honest node reads at `F` lies between what another reads at `F - Δ` and at
-  `F + Δ`.
+* `between`: so what one honest node reads at `F` lies between what another reads at `F - Δ` and
+  at `F + Δ`.
 * `confirmed_follows`, `confirmed_meet`: a node that checks *every* dynasty from the one to the
-  other gives the agreement of `Weights`: its majority is one for each honest next voter, and two such
-  nodes never confirm disjoint votes. How far nodes are apart does not matter.
+  other gives the agreement of `Weights`: its majority is one for each honest next voter, and two
+  such nodes never confirm disjoint votes. How far nodes are apart does not matter.
 * `ends_suffice`, `ends_not_enough`: checking only the two ends is the same if they are at most one
   apart, and is not enough if they are two apart. -/
 
