@@ -13,7 +13,10 @@ import ConsensusLean.Lemmas.Model.Candidates
 import ConsensusLean.Lemmas.Model.Objects
 import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LocalStep
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Net
 
 /-! # The read facts of an optimistic beacon read
 
@@ -67,22 +70,6 @@ theorem readAt_honest {v : V} {t₁ : Time} (hRR : ReadyRead ep r v t₁) {τ : 
   fun hf => hRR.2.2.1 (r.2.point.faultyAt_mono
     ((cutTime_endCut_le_max τ).trans (max_le hτ hRR.1)) hf)
 
-set_option linter.unusedSectionVars false in
-/-- The node's tick and delivery duties at `t` carry no other time. -/
-theorem duty_time {t : Time} {d : Duty}
-    (hd : d ∈ (protoOf (epbsFamily ep) r.1).duties t ∨
-      d ∈ (protoOf (epbsFamily ep) r.1).deliverDuties t) {u : Time}
-    (hu : d = .receive u) : u = t := by
-  have hd' : d ∈ (List.append ([.tick t] ++
-      (if t > 0 ∧ t % (4*r.1.ΔAC) = 0 then [.propose (t / (4*r.1.ΔAC)).toNat] else []) ++
-      (if t % (4*r.1.ΔAC) = 2*r.1.ΔAC then [.offer ((t / (4*r.1.ΔAC)).toNat+1)] else []))
-      [.receive t, .release, .attest, .retry] : List Duty) ∨
-      d ∈ ([.receive t, .release] : List Duty) := hd
-  subst hu
-  rcases hd' with hd | hd <;> (try split_ifs at hd) <;>
-    simp only [List.append_eq, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil,
-      or_false, Duty.receive.injEq, reduceCtorEq, false_or] at hd <;> exact hd
-
 /-- One event keeps the node's clock in `[lo, hi]` when the event's time is there; a tick or
 restart sets the clock, a delivery's receive duty too, after a processing that keeps it. -/
 theorem time_succ {v : V} {i : Nat} {lo hi : Time}
@@ -90,69 +77,36 @@ theorem time_succ {v : V} {i : Nat} {lo hi : Time}
     (hQ : (lo ≤ (Reads.atCut r v i).time ∧ (Reads.atCut r v i).time ≤ hi) ∨
       ∃ t, r.2.events[i]? = some (.tick v t)) :
     lo ≤ (Reads.atCut r v (i + 1)).time ∧ (Reads.atCut r v (i + 1)).time ≤ hi := by
-  let Q := fun L : Family.Local ep (pubOf r.1) => lo ≤ L.time ∧ L.time ≤ hi
-  have hact : ∀ t (L : Family.Local ep (pubOf r.1)) (d : Duty),
-      (d ∈ (protoOf (epbsFamily ep) r.1).duties t ∨
-        d ∈ (protoOf (epbsFamily ep) r.1).deliverDuties t) →
-      lo ≤ t ∧ t ≤ hi → Q L → Q (Family.act L d).1 := by
-    intro t L d hd ht hL
-    have h := congrArg Prod.snd (Family.act_key_time L d)
-    cases d with
-    | receive u =>
-      dsimp only at h
-      change lo ≤ (Family.act L (.receive u)).1.time ∧ (Family.act L (.receive u)).1.time ≤ hi
-      rw [h, duty_time hd rfl]
+  have hind (ht : lo ≤ evtTime r i ∧ evtTime r i ≤ hi) :=
+    LogDutyInv.eventInd (ρ := r.2) (y := v) (nd₀ := r.2.stateBefore i v) (Ok := AnyObj)
+      (D := DutyAt (evtTime r i)) (I := fun L _ => lo ≤ L.time ∧ L.time ≤ hi)
+      { pending := fun _ _ _ => trivial
+        inbox := fun _ _ _ _ _ => trivial
+        step := fun s h => by cases s <;> exact h
+        own := fun s _ h => by cases s <;> exact h
+        start := fun t hd _ => by rw [hd t (.inr rfl)]; exact ht
+        drain := fun h => h }
+      ((CallLog.digestsOk_iff _ _).mpr fun _ _ _ => trivial)
+  have tick {t} (he : r.2.events[i]? = some (.tick v t)) :
+      let L := (CallLog.tickLog r.2 (r.2.stateBefore i v) v t).1.1.st
+      lo ≤ L.time ∧ L.time ≤ hi := by
+    obtain rfl : evtTime r i = t := evtTime_of_getElem he
+    have ht := hT _ he rfl
+    by_cases hw : r.1.awake v (evtTime r i) = true
+    · exact (hind ht).tick hw (fun _ hd => duties_at (.inl hd)) ht
+    · rw [CallLog.tickLog_of_asleep hw]
       exact ht
-    | _ => dsimp only at h; change lo ≤ (Family.act L _).1.time ∧ _ ≤ hi; rw [h]; exact hL
-  have hrec : ∀ (L : Family.Local ep (pubOf r.1)) o ds, Q L → Q (Family.recordOwn L o ds) := by
-    intro L o ds hL
-    have h := congrArg Prod.snd (Family.recordOwn_key_time L o ds)
-    change lo ≤ (Family.recordOwn L o ds).time ∧ (Family.recordOwn L o ds).time ≤ hi
-    dsimp only at h
-    rw [h]
-    exact hL
-  unfold Reads.atCut at hQ ⊢
-  cases he : r.2.events[i]? with
-  | none =>
-    have hlen : r.2.events.length ≤ i := List.getElem?_eq_none_iff.mp he
-    have hQ' : Q (r.2.stateBefore i v).st := by
-      rcases hQ with h | ⟨t, ht⟩
-      · exact h
-      · rw [he] at ht; cases ht
-    unfold Run.stateBefore at hQ' ⊢
-    rwa [List.take_of_length_le (hlen.trans (Nat.le_succ i)), ← List.take_of_length_le hlen]
-  | some e =>
-    rw [r.2.stateBefore_succ he]
-    by_cases hw : e.node = v
-    · have hTe := hT e he hw
-      cases e with
-      | tick w t =>
-        change w = v at hw
-        subst w
-        rw [Run.step, Function.update_self]
-        exact r.2.tick_invariant Q _ v t (fun L d hd hL => hact t L d (Or.inl hd) hTe hL)
-          (fun L o ds _ hL => hrec L o ds hL) hTe
-      | deliver w o t =>
-        change w = v at hw
-        subst w
-        have hQ' : Q (r.2.stateBefore i v).st := by
-          rcases hQ with h | ⟨t', ht⟩
-          · exact h
-          · rw [he] at ht; cases ht
-        rw [Run.step, Function.update_self]
-        exact r.2.deliver_invariant Q _ v o t (fun L d hd hL => hact t L d (Or.inr hd) hTe hL)
-          (fun L x ds _ hL => hrec L x ds hL) hQ'
-      | restart w t =>
-        change w = v at hw
-        subst w
-        rw [Run.step, Function.update_self]
-        exact hTe
-    · have hQ' : Q (r.2.stateBefore i v).st := by
-        rcases hQ with h | ⟨t', ht⟩
-        · exact h
-        · rw [he] at ht; cases ht; exact absurd rfl hw
-      cases e <;> simp only [Event.node] at hw <;>
-        rw [Run.step, Function.update_of_ne (Ne.symm hw)] <;> exact hQ'
+  rcases hQ with hQ | ⟨t, he⟩
+  · refine CallLog.next_cut_cases (I := fun L _ => lo ≤ L.time ∧ L.time ≤ hi) hQ (fun _ => tick)
+      (fun o t he => ?_) fun t he => hT _ he rfl
+    obtain rfl : evtTime r i = t := evtTime_of_getElem he
+    refine (hind (hT _ he rfl)).deliver (fun _ hd => duties_at (.inr hd)) ?_
+    have h : (Family.process (Reads.atCut r v i) o (Model.digests r.2.hash o)).time =
+        (Reads.atCut r v i).time := (time_inv _).process rfl fun _ _ => trivial
+    exact h.symm ▸ hQ
+  · unfold Reads.atCut
+    rw [r.2.stateBefore_succ he, Run.step, Function.update_self, ← CallLog.tickLog_state]
+    exact tick he
 
 /-- **The reader's clock at a read of the window is in `[t, u]`**: it ticks at `t` (honest and
 awake), and every later event before the read is in `[t, u]`. -/
@@ -247,28 +201,13 @@ theorem window_arrivals (hv : (epbsSystem ep V).Valid r)
   obtain ⟨z, hz₀, hz₁, hsup⟩ := harr rfl v hRR
   refine ⟨a, hka, ?_, z, hz₀, hz₁, hsup⟩
   -- the view's root of the vote
-  obtain ⟨B, hB, hBr, hBs⟩ : ∃ B ∈ (localAt ep r v z).node.fg.tree,
-      B.root = a.target.root ∧ B.slot ≤ a.slot := by
-    have h := (mem_headView_top_support.mp hsup).2
-    unfold State.headStamp at h
-    split at h
-    · obtain ⟨B, hB, hr, hs, -⟩ := ‹∃ B ∈ _, _›
-      exact ⟨B, hB.1, hr, hs⟩
-    · exact absurd h (lt_irrefl _)
+  obtain ⟨⟨B, ⟨hB, -⟩, hBr, hBs, -⟩, -⟩ :=
+    AC.headStamp_lt_iff.mp (mem_headView_top_support.mp hsup).2
   have hBH : B ∈ HonestBlocks r :=
     store_subset_honestBlocks hv (Nat.findGreatest_le _) (readAt_honest hRR hz₁.le) hB
   -- the prompt vote descends from `b` in the honest tree
-  have hev : ∃ ev : Model.Event V (Model.protoOf (epbsFamily ep) r.1).Object,
-      r.2.events[i]? = some ev ∧ ev.time = u' := by
-    rcases hsend with h | ⟨o', h⟩
-    · exact ⟨_, h, rfl⟩
-    · exact ⟨_, h, rfl⟩
-  obtain ⟨ev, hev, hevt⟩ := hev
-  have hi : i < r.2.events.length := (List.getElem?_eq_some_iff.mp hev).1
-  have htime : r.2.cutTime (i + 1) = u' := by
-    have := evtTime_of_getElem hev
-    rw [hevt] at this
-    exact this
+  obtain ⟨htime, hi⟩ := sendsAt_time hsend
+  change r.2.cutTime (i + 1) = u' at htime
   have hvi : r.2.point.HonestAt (r.2.key k) (r.2.cutTime (i + 1)) :=
     fun hf => hHn k hk (r.2.point.faultyAt_mono (by rw [htime]; linarith) hf)
   obtain ⟨B', -, hE⟩ := runExtends_of_tally hv hi hvi hq hext

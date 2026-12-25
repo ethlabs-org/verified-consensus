@@ -5,7 +5,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.NetSe
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayFrame
 import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.EventInd
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LogStep
 
 public section
@@ -14,13 +14,14 @@ namespace Consensus.EpbsGoldilocks
 
 open Family CallLog
 
+/-- No entry of `es` is a tick call, and the finality entries among them keep the tallies. -/
 private def NoTick {sp : Goldilocks.AC.ACParams} (es : List (LogEntry sp)) : Prop :=
   ∀ e ∈ es, match e.cut with
   | .ac ℓ => ℓ.call ≠ .tick
   | .fg _ => e.acPost.tallies = e.acPre.tallies
 
 private theorem NoTick.nil {sp : Goldilocks.AC.ACParams} : NoTick ([] : List (LogEntry sp)) :=
-  fun _ h => nomatch h
+  fun _ h => (List.not_mem_nil h).elim
 
 private theorem NoTick.append {sp : Goldilocks.AC.ACParams} {a b : List (LogEntry sp)}
     (ha : NoTick a) (hb : NoTick b) : NoTick (a ++ b) :=
@@ -33,222 +34,85 @@ private theorem noTick {sp : Goldilocks.AC.ACParams} {es : List (LogEntry sp)} {
   | fgBlock | attestation | attest => rfl
   | _ => exact nofun
 
-private theorem entries_noTick {ep : EpbsParams} {p : Model.Public} (L : Local ep p) (o)
-    (r : Goldilocks.NodeState (epbsAC (params L)) × List (Goldilocks.Cut (epbsAC (params L))))
-    (h : ∀ ℓ, .ac ℓ ∈ r.2 → ℓ.call ≠ .tick) : NoTick (entries L o r) := by
-  intro e he
-  obtain ⟨c, hc, rfl⟩ := List.mem_map.mp he
-  cases c with
-  | ac ℓ => exact h ℓ hc
-  | fg _ => rfl
+section Engine
+
+variable {V : Type} [Fintype V] {ep : EpbsParams} {E : Env V}
+  (ρ : Model.Run (epbsFamily ep) E) (y : V) (L₀ : Local ep (Model.pubOf E))
+
+private theorem release_noTick (d nd cs) :
+    NoTick (sp := params L₀) (releaseAllLog ρ y d nd cs).2 :=
+  noTick (releaseAllLog_entry ρ y d nd cs) nofun
+
+private theorem duties_noTick (nd) (ds : List Duty) (hd : ∀ u, .tick u ∉ ds) :
+    NoTick (sp := params L₀) (runDutiesLog ρ y nd ds).2 :=
+  noTick (runDutiesLog_entry ρ y nd ds) hd
+
+end Engine
 
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams}
   {r : (epbsSystem ep V).Run}
 
-set_option linter.unusedSectionVars false in
-private theorem release_noTick (y : V) (d) (nd : EngineNode ep r.1) cs :
-    NoTick (releaseAllLog r.2 y d nd cs).2 := noTick (releaseAllLog_entry r.2 y d nd cs) nofun
+/-- `e` is the call of the tick duty of `y` at event `i`: it reads the node at the cut. -/
+private def NativeTick (r : (epbsSystem ep V).Run) (y : V) (i : Nat)
+    (e : LogEntry (params (Reads.atCut r y i))) : Prop :=
+  ∃ t, r.2.events[i]? = some (.tick y t) ∧
+    e.acPre = {(Reads.atCut r y i).node.ac with
+      input := Blocks.encodeTxs (Model.mempool r.2.inbox y t)} ∧
+    ∃ ℓ, e.cut = .ac ℓ ∧ ℓ.frame = Goldilocks.Node.frame (Reads.atCut r y i).node
 
-set_option linter.unusedSectionVars false in
-private theorem duties_noTick (y : V) (nd : EngineNode ep r.1) (ds : List Duty)
-    (hd : ∀ d ∈ ds, ∀ t, d ≠ .tick t) : NoTick (runDutiesLog r.2 y nd ds).2 :=
-  noTick (runDutiesLog_entry r.2 y nd ds) fun t ht => hd _ ht t rfl
+private def TickFirst (r : (epbsSystem ep V).Run) (y : V) (i : Nat)
+    (log : List (LogEntry (params (Reads.atCut r y i)))) : Prop :=
+  NoTick log ∨ ∃ e es, log = e :: es ∧ NativeTick r y i e ∧ NoTick es
 
-theorem fold_prefix {α β γ : Type} (f : β → α → β × List γ)
-    (xs : List α) (b : β) (es : List γ) :
-    (xs.foldl (fun (u : β × List γ) x => let a := f u.1 x; (a.1, u.2 ++ a.2)) (b, es)).2 =
-      es ++ (foldLog f b xs).2 := by
-  induction xs generalizing b es with
-  | nil => simp [foldLog]
-  | cons a xs ih =>
-    simp only [foldLog, List.foldl_cons, List.nil_append]
-    rw [ih (f b a).1 (es ++ (f b a).2), ih (f b a).1 (f b a).2, List.append_assoc]
-
-set_option linter.unusedSectionVars false in
-private theorem duties_cons (y : V) (nd : EngineNode ep r.1) (d : Duty) (ds : List Duty) :
-    (runDutiesLog r.2 y nd (d :: ds)).2 = (dutyStepLog r.2 y nd d).2 ++
-      (runDutiesLog r.2 y (dutyStepLog r.2 y nd d).1.1 ds).2 := by
-  let C := EngineNode ep r.1 × List (Model.protoOf (epbsFamily ep) r.1).Object
-  let f (u : C) (d : Duty) : C × List (LogEntry (params nd.st)) :=
-    let a := dutyStepLog r.2 y u.1 d
-    ((a.1.1, u.2 ++ a.1.2), a.2)
-  change (foldLog f (nd, []) (d :: ds)).2 = _
-  have aux (b c : List (Model.protoOf (epbsFamily ep) r.1).Object) (w : EngineNode ep r.1) es :
-      (ds.foldl (fun u x => let a := f u.1 x; (a.1, u.2 ++ a.2)) ((w, b), es)).2 =
-      (ds.foldl (fun u x => let a := f u.1 x; (a.1, u.2 ++ a.2)) ((w, c), es)).2 := by
-    induction ds generalizing b c w es with
-    | nil => rfl
-    | cons x xs ih => exact ih _ _ _ _
-  let a := dutyStepLog r.2 y nd d
-  calc
-    _ = (ds.foldl (fun u x => let a := f u.1 x; (a.1, u.2 ++ a.2)) ((a.1.1, a.1.2), a.2)).2 := by
-      simp only [foldLog, List.foldl_cons, f, List.nil_append, a]
-    _ = (ds.foldl (fun u x => let a := f u.1 x; (a.1, u.2 ++ a.2)) ((a.1.1, []), a.2)).2 :=
-      aux _ _ _ _
-    _ = _ := fold_prefix f ds _ _
-
-set_option maxHeartbeats 2000000 in
--- Splitting the event log requires reducing dependent projections through the engine folds.
-private theorem native_entry {y : V} {i : Nat} {e : LogEntry (params (Reads.atCut r y i))}
-    (he : e ∈ eventLog r y i) :
-    (match e.cut with
-    | .ac ℓ => ℓ.call = .tick → ∃ t, r.2.events[i]? = some (.tick y t) ∧
-        e.acPre = {(Reads.atCut r y i).node.ac with
-          input := Blocks.encodeTxs (Model.mempool r.2.inbox y t)} ∧
-        ℓ.frame = Goldilocks.Node.frame (Reads.atCut r y i).node
-    | .fg _ => e.acPost.tallies = e.acPre.tallies) := by
-  classical
-  have other {es : List (LogEntry (params (Reads.atCut r y i)))} (h : NoTick es) (he : e ∈ es) :
-      (match e.cut with
-      | .ac ℓ => ℓ.call = .tick → ∃ t, r.2.events[i]? = some (.tick y t) ∧
-          e.acPre = {(Reads.atCut r y i).node.ac with
-            input := Blocks.encodeTxs (Model.mempool r.2.inbox y t)} ∧
-          ℓ.frame = Goldilocks.Node.frame (Reads.atCut r y i).node
-      | .fg _ => e.acPost.tallies = e.acPre.tallies) := by
-    have hn := h e he
-    cases hc : e.cut <;> rw [hc] at hn
-    · exact hn
-    · exact fun ht => (hn ht).elim
-  unfold eventLog at he
-  split at he
-  · rename_i v t hev
-    split at he
-    · rename_i hy
-      subst v
-      let nd := r.2.stateBefore i y
-      let P := Model.protoOf (epbsFamily ep) r.1
-      let start : EngineNode ep r.1 := ⟨P.clock nd.st t (Model.mempool r.2.inbox y t), nd.seen⟩
-      let ds := (P.duties t).tail
-      have hds : P.duties t = .tick t :: ds := rfl
-      have htail : ∀ d ∈ ds, ∀ u, d ≠ .tick u := by
-        intro d hd u hu
-        subst d
-        change .tick u ∈ ((if t > 0 ∧ t % (4 * r.1.ΔAC) = 0 then
-          [.propose (t / (4 * r.1.ΔAC)).toNat] else []) ++
-          (if t % (4 * r.1.ΔAC) = 2 * r.1.ΔAC then
-            [.offer ((t / (4 * r.1.ΔAC)).toNat + 1)] else []) ++
-          [.receive t, .release, .attest, .retry] : List Duty) at hd
-        split_ifs at hd <;> simp at hd
-      unfold tickLog at he
-      dsimp only at he
-      split at he
-      · rcases List.mem_append.mp he with he | he
-        · change e ∈ (runDutiesLog r.2 y start (P.duties t)).2 at he
-          rw [hds] at he
-          have hd := duties_cons (r := r) y start (.tick t) ds
-          rw (config := {transparency := .default}) [hd] at he
-          rcases List.mem_append.mp he with he | he
-          · unfold dutyStepLog at he
-            dsimp only at he
-            split at he
-            · rcases List.mem_append.mp he with he | he
-              · have hsingle : (actLog start.st (.tick t)).2 = [_] := rfl
-                rw [hsingle, List.mem_singleton] at he
-                subst e
-                intro _
-                exact ⟨t, hev, rfl, rfl⟩
-              · refine other ?_ he
-                exact release_noTick (r := r) _ _ _ _
-            · cases he
-          · refine other ?_ he
-            exact duties_noTick (r := r) _ _ _ htail
-        · refine other ?_ he
-          exact release_noTick (r := r) _ _ _ _
-      · cases he
-    · cases he
-  · rename_i v o t hdel
-    split at he
-    · unfold deliverLog at he
-      dsimp only at he
-      rcases List.mem_append.mp he with he | he
-      · have hd : ∀ d ∈ (Model.protoOf (epbsFamily ep) r.1).deliverDuties t,
-            ∀ u, d ≠ .tick u := by
-          intro d hd u hu
-          subst d
-          change .tick u ∈ ([.receive t, .release] : List Duty) at hd
-          simp at hd
-        refine other ?_ he
-        exact duties_noTick (r := r) _ _ _ hd
-      · refine other ?_ he
-        exact release_noTick (r := r) _ _ _ _
-    · cases he
-  · split at he
-    · refine other ?_ he
-      exact entries_noTick _ _ _ (by simp [Goldilocks.Node.restart, Goldilocks.Node.acCall])
-    · cases he
-  · cases he
-
-private def Shape {sp : Goldilocks.AC.ACParams} (es : List (LogEntry sp)) : Prop :=
-  ∃ tl, NoTick tl ∧ (es = tl ∨ ∃ x, es = x :: tl)
-
-private theorem Shape.of {sp : Goldilocks.AC.ACParams} {es : List (LogEntry sp)}
-    (h : NoTick es) : Shape es :=
-  ⟨es, h, .inl rfl⟩
-
-private theorem Shape.append {sp : Goldilocks.AC.ACParams} {a b : List (LogEntry sp)}
-    (ha : Shape a) (hb : NoTick b) : Shape (a ++ b) := by
-  obtain ⟨tl, h, hs | ⟨x, hs⟩⟩ := ha
-  · exact ⟨tl ++ b, h.append hb, .inl (by rw [hs])⟩
-  · exact ⟨tl ++ b, h.append hb, .inr ⟨x, by rw [hs, List.cons_append]⟩⟩
-
-/-- An event log is a tick-free list, possibly after one leading entry (the tick duty's). -/
-private theorem eventLog_shape (y : V) (i : Nat) : Shape (eventLog r y i) := by
-  classical
-  unfold eventLog
+private theorem tickLog_first {y : V} {i : Nat} {t : Time}
+    (he : r.2.events[i]? = some (.tick y t)) :
+    TickFirst r y i (tickLog r.2 (r.2.stateBefore i y) y t).2 := by
+  by_cases hw : r.1.awake y t = true
+  swap
+  · rw [tickLog_of_asleep hw]
+    exact .inl NoTick.nil
+  let ds := ((Model.protoOf (epbsFamily ep) r.1).duties t).tail
+  let start : EngineNode ep r.1 := ⟨(Model.protoOf (epbsFamily ep) r.1).clock
+    (r.2.stateBefore i y).st t (Model.mempool r.2.inbox y t), (r.2.stateBefore i y).seen⟩
+  have htail : ∀ u, Duty.tick u ∉ ds := fun u hd => by
+    change .tick u ∈ ((if t > 0 ∧ t % (4 * r.1.ΔAC) = 0 then
+      [.propose (t / (4 * r.1.ΔAC)).toNat] else []) ++
+      (if t % (4 * r.1.ΔAC) = 2 * r.1.ΔAC then
+        [.offer ((t / (4 * r.1.ΔAC)).toNat + 1)] else []) ++
+      [.receive t, .release, .attest, .retry] : List Duty) at hd
+    split_ifs at hd <;> simp at hd
+  have hrest nd := duties_noTick r.2 y (Reads.atCut r y i) nd ds htail
+  have hrel d nd cs := release_noTick r.2 y (Reads.atCut r y i) d nd cs
+  obtain ⟨nd, cs, hlog⟩ : ∃ nd cs, (tickLog r.2 (r.2.stateBefore i y) y t).2 =
+      (runDutiesLog r.2 y start (.tick t :: ds)).2 ++ (releaseAllLog r.2 y none nd cs).2 := by
+    unfold tickLog
+    dsimp only
+    rw [ite_eq_left_of_eq_true _ _ (eq_true hw)]
+    exact ⟨_, _, rfl⟩
+  rw [hlog]
+  rw (config := {transparency := .default}) [runDutiesLog_cons]
+  unfold dutyStepLog
+  dsimp only
   split
-  · rename_i v t hev
-    split
-    · rename_i hy
-      subst v
-      let nd := r.2.stateBefore i y
-      let P := Model.protoOf (epbsFamily ep) r.1
-      let start : EngineNode ep r.1 := ⟨P.clock nd.st t (Model.mempool r.2.inbox y t), nd.seen⟩
-      let ds := (P.duties t).tail
-      have hds : P.duties t = .tick t :: ds := rfl
-      have htail : ∀ d ∈ ds, ∀ u, d ≠ .tick u := by
-        intro d hd u hu
-        subst d
-        change .tick u ∈ ((if t > 0 ∧ t % (4 * r.1.ΔAC) = 0 then
-          [.propose (t / (4 * r.1.ΔAC)).toNat] else []) ++
-          (if t % (4 * r.1.ΔAC) = 2 * r.1.ΔAC then
-            [.offer ((t / (4 * r.1.ΔAC)).toNat + 1)] else []) ++
-          [.receive t, .release, .attest, .retry] : List Duty) at hd
-        split_ifs at hd <;> simp at hd
-      unfold tickLog
-      dsimp only
-      split
-      · refine Shape.append ?_ (release_noTick (r := r) _ _ _ _)
-        change Shape (runDutiesLog r.2 y start (P.duties t)).2
-        rw [hds]
-        rw (config := {transparency := .default}) [duties_cons (r := r) y start (.tick t) ds]
-        refine Shape.append ?_ (duties_noTick (r := r) _ _ _ htail)
-        unfold dutyStepLog
-        dsimp only
-        split
-        · refine Shape.append ?_ (release_noTick (r := r) _ _ _ _)
-          have hsingle : (actLog start.st (.tick t)).2 = [_] := rfl
-          rw [hsingle]
-          exact ⟨[], NoTick.nil, .inr ⟨_, rfl⟩⟩
-        · exact Shape.of NoTick.nil
-      · exact Shape.of NoTick.nil
-    · exact Shape.of NoTick.nil
-  · rename_i v o t hdel
-    split
-    · unfold deliverLog
-      dsimp only
-      have hd : ∀ d ∈ (Model.protoOf (epbsFamily ep) r.1).deliverDuties t,
-          ∀ u, d ≠ .tick u := by
-        intro d hd u hu
-        subst d
-        change .tick u ∈ ([.receive t, .release] : List Duty) at hd
-        simp at hd
-      exact Shape.of ((duties_noTick (r := r) _ _ _ hd).append (release_noTick (r := r) _ _ _ _))
-    · exact Shape.of NoTick.nil
-  · split
-    · exact Shape.of
-        (entries_noTick _ _ _ (by simp [Goldilocks.Node.restart, Goldilocks.Node.acCall]))
-    · exact Shape.of NoTick.nil
-  · exact Shape.of NoTick.nil
+  · rw [show (actLog start.st (.tick t)).2 = [_] from rfl, List.singleton_append,
+      List.cons_append, List.cons_append]
+    refine .inr ⟨_, _, rfl, ⟨t, he, rfl, _, rfl, rfl⟩, NoTick.append (NoTick.append ?_ ?_) ?_⟩
+    exacts [hrel _ _ _, hrest _, hrel _ _ _]
+  · refine .inl (NoTick.append (NoTick.append NoTick.nil ?_) ?_)
+    exacts [hrest _, hrel _ _ _]
+
+/-- An event log is a tick-free list, possibly after the entry of the tick duty. -/
+private theorem eventLog_ticks (r : (epbsSystem ep V).Run) (y : V) (i : Nat) :
+    TickFirst r y i (eventLog r y i) := by
+  refine next_cut_cases (r := r) (I := fun _ => TickFirst r y i) (.inl NoTick.nil)
+    (fun _ => tickLog_first) (fun o t _ => .inl ?_) fun t _ => .inl fun e he => ?_
+  · unfold deliverLog
+    dsimp only
+    refine NoTick.append (duties_noTick _ _ _ _ _ fun u hd => ?_) (release_noTick _ _ _ _ _ _)
+    change .tick u ∈ ([.receive t, .release] : List Duty) at hd
+    simp at hd
+  · rcases List.mem_singleton.mp he with rfl
+    exact nofun
 
 /-- **The native logged tick sits at index 0.** An AC tick entry of an event's log is the
 log's first entry, and the event is that validator's tick. -/
@@ -256,23 +120,17 @@ theorem eventLog_tick_index {y : V} {j p : Nat} {e : LogEntry (params (Reads.atC
     {ℓ : Goldilocks.ACLabel (epbsAC (params (Reads.atCut r y j)))}
     (hp : (eventLog r y j)[p]? = some e) (hc : e.cut = .ac ℓ) (ht : ℓ.call = .tick) :
     p = 0 ∧ ∃ t, r.2.events[j]? = some (.tick y t) := by
-  have hn := native_entry (List.mem_of_getElem? hp)
-  rw [hc] at hn
-  refine ⟨?_, (hn ht).imp fun _ h => h.1⟩
-  have notick {tl : List (LogEntry (params (Reads.atCut r y j)))} (h : NoTick tl)
-      (hm : e ∈ tl) : False := by
+  have notick {es : List (LogEntry (params (Reads.atCut r y j)))} (h : NoTick es)
+      (hm : e ∈ es) : False := by
     have h' := h e hm
     rw [hc] at h'
     exact h' ht
-  obtain ⟨tl, htl, hs | ⟨x, hs⟩⟩ := eventLog_shape (r := r) y j
-  · rw [hs] at hp
-    exact (notick htl (List.mem_of_getElem? hp)).elim
+  rcases eventLog_ticks r y j with h | ⟨x, es, hs, ⟨t, he, -⟩, h⟩
+  · exact (notick h (List.mem_of_getElem? hp)).elim
   · rw [hs] at hp
     cases p with
-    | zero => rfl
-    | succ p =>
-      rw [List.getElem?_cons_succ] at hp
-      exact (notick htl (List.mem_of_getElem? hp)).elim
+    | zero => exact ⟨rfl, t, he⟩
+    | succ p => exact (notick h (List.mem_of_getElem? hp)).elim
 
 /-- **A logged tick call is the event's native tick**: the event is a tick of `y`, the call's
 pre-state is the node's AC state at the cut with the tick's input, and its frame is the node's
@@ -284,12 +142,49 @@ theorem tick_entry_native {y : V} {i : Nat} {e : LogEntry (params (Reads.atCut r
       e.acPre = {(Reads.atCut r y i).node.ac with
         input := Blocks.encodeTxs (Model.mempool r.2.inbox y t)} ∧
       ℓ.frame = Goldilocks.Node.frame (Reads.atCut r y i).node := by
-  have hn := native_entry he
-  rw [hc] at hn
-  exact hn ht
+  have notick {es : List (LogEntry (params (Reads.atCut r y i)))} (h : NoTick es)
+      (hm : e ∈ es) : False := by
+    have h' := h e hm
+    rw [hc] at h'
+    exact h' ht
+  rcases eventLog_ticks r y i with h | ⟨x, es, hs, ⟨t, htick, hpre, ℓ', hc', hframe⟩, h⟩
+  · exact (notick h he).elim
+  · rcases List.mem_cons.mp (hs ▸ he) with rfl | hm
+    · cases hc.symm.trans hc'
+      exact ⟨t, htick, hpre, hframe⟩
+    · exact (notick h hm).elim
 
-set_option maxHeartbeats 1000000 in
--- Specializing the logged AC step and normalizing both PTC branches exceed the default budget.
+/-- A regular tally that a tick call adds at the regular phase is the one of its regular
+confirmation: the only other tally that the call may add is a voter's. -/
+private theorem regular_of_tick {sp : Goldilocks.AC.ACParams} {A : State sp.n} {Ψ : Frame sp.n}
+    {t : Time} {s : Nat} {k : Fin sp.n} (hjoin : AC.joined sp (eraseState A) t)
+    (hslot : sp.slot t = s + 1) (ht : t = sp.ts (sp.slot t) + 2 * sp.Δ) {qs : List (Tally sp.n)}
+    (hqs : ((epbsAC sp).step k A Ψ t .tick).1.tallies = qs ++ A.tallies) {q : Tally sp.n}
+    (hq : q ∈ qs) (kind : q.kind = .regular) :
+    q = ⟨.regular, eraseFrame Ψ, t, s, {(eraseState A).headView (eraseFrame Ψ) s ⊤ with support :=
+      ((eraseState A).headView (eraseFrame Ψ) s
+        (Goldilocks.AC.ETime.of (sp.ts s + 2 * sp.Δ))).support}, none, none, none⟩ := by
+  obtain ⟨qs', h, voter⟩ := AC.tick_regular_tally_voter (Φ := eraseFrame Ψ) k hjoin hslot ht
+  have hprefix : qs = qs' ++ [_] :=
+    List.append_cancel_right (hqs.symm.trans (h.trans (List.append_cons ..)))
+  rcases List.mem_append.mp (hprefix ▸ hq) with hq | hq
+  · rw [voter q hq] at kind
+    cases kind
+  · exact List.mem_singleton.mp hq
+
+/-- A finality entry of an event's log keeps the tallies. -/
+private theorem eventLog_fg_tallies {y : V} {i : Nat} {e : LogEntry (params (Reads.atCut r y i))}
+    (he : e ∈ eventLog r y i) {c} (hc : e.cut = .fg c) : e.acPost.tallies = e.acPre.tallies := by
+  have key {es : List (LogEntry (params (Reads.atCut r y i)))} (h : NoTick es) (hm : e ∈ es) :
+      e.acPost.tallies = e.acPre.tallies := by
+    have h' := h e hm
+    rwa [hc] at h'
+  rcases eventLog_ticks r y i with h | ⟨x, es, hs, ⟨_, _, _, _, hx, _⟩, h⟩
+  · exact key h he
+  · rcases List.mem_cons.mp (hs ▸ he) with rfl | hm
+    · cases hc.symm.trans hx
+    · exact key h hm
+
 /-- Every regular tally is the single regular tally from the event's native tick.
 The named premises are the indexed tally trace and exact AC replay interfaces. -/
 theorem regularTally_native {y : V} {i : Nat} {q : Tally (Fintype.card V)}
@@ -316,90 +211,37 @@ theorem regularTally_native {y : V} {i : Nat} {q : Tally (Fintype.card V)}
   intro L sp A Φ
   obtain ⟨_, e, he, hm⟩ := indexedTallies.mp hq
   have hlog := List.mem_of_getElem? he
-  have hn := native_entry hlog
-  cases hc : e.cut with
-  | fg _ =>
-    rw [hc] at hn
-    change e.acPost.tallies = e.acPre.tallies at hn
-    rw [hn, Nat.sub_self, List.take_zero] at hm
+  have kept (h : e.acPost.tallies = e.acPre.tallies) : False := by
+    rw [h, Nat.sub_self, List.take_zero] at hm
     cases hm
+  cases hc : e.cut with
+  | fg _ => exact (kept (eventLog_fg_tallies hlog hc)).elim
   | ac ℓ =>
     obtain ⟨k, replay⟩ := replayAC hlog hc
     by_cases hr : ℓ.call = .restart
     · rw [hr] at replay
-      have h := (congrArg (fun z => z.1.tallies) replay).symm
-      change e.acPost.tallies = e.acPre.tallies at h
-      rw [h, Nat.sub_self, List.take_zero] at hm
-      cases hm
+      exact (kept (congrArg (fun z => z.1.tallies) replay).symm).elim
     obtain ⟨qs, hqs, hreg⟩ := AC.regular_step e.acPre ℓ.frame (evtTime r i) k ℓ.call hr
     have hqs' : e.acPost.tallies = qs ++ e.acPre.tallies :=
       (congrArg (fun z => z.1.tallies) replay).symm.trans hqs
     rw [hqs', List.length_append, Nat.add_sub_cancel, List.take_left] at hm
     obtain ⟨htick, htime, hreg⟩ := hreg q hm hkind
-    rw [hc] at hn
-    obtain ⟨t, ht, hpre, hframe⟩ := hn htick
-    have hstamp : evtTime r i = t := by simp [evtTime, Model.Run.cutTime, ht, Model.Event.time]
-    have hslotTime : t = sp.ts (q.slot + 1 : Nat) + 2 * sp.Δ :=
-      hstamp.symm.trans (htime.symm.trans (AC.regTally_iff.mp hreg).1)
-    have hjoin : AC.joined sp A t := by
-      have h := (AC.regTally_iff.mp hreg).2.1
-      rw [htime, hstamp, hpre] at h
-      exact h
+    obtain ⟨t, ht, hpre, hframe⟩ := tick_entry_native hlog hc htick
+    have hstamp : evtTime r i = t := evtTime_of_getElem ht
+    obtain ⟨hclock, hjoin, -⟩ := AC.regTally_iff.mp hreg
+    rw [htime, hstamp] at hclock
+    rw [htime, hstamp] at hjoin
     have hΔ := sp.toParams.hΔ
-    have hlo : sp.ts (q.slot + 1 : Nat) ≤ t := by
-      rw [hslotTime]
-      exact le_add_of_nonneg_right (Int.mul_nonneg (by decide) hΔ.le)
-    have hhi : t < sp.ts (q.slot + 1 + 1 : Nat) := by
-      rw [hslotTime]
-      simp only [Goldilocks.AC.ACParams.ts, Nat.cast_add, Nat.cast_one]
-      linarith only [hΔ]
-    have hs := ProtocolBlocks.slot_of_mem sp (q.slot + 1) hlo hhi
-    have htphase : t = sp.ts (sp.slot t) + 2 * sp.Δ := by rw [hs]; exact hslotTime
-    refine ⟨t, q.slot, ht, hjoin, hs, htphase, ?_⟩
-    let X := eraseState e.acPre
-    have hXj : AC.joined sp X t := by rw [show X = eraseState e.acPre from rfl, hpre]; exact hjoin
-    let B := AC.regular sp X Φ t q.slot
-    let Q : Tally sp.n := ⟨.regular, Φ, t, q.slot,
-      {X.headView Φ q.slot ⊤ with support :=
-        (X.headView Φ q.slot (Goldilocks.AC.ETime.of (sp.ts q.slot + 2 * sp.Δ))).support},
-      none, none, none⟩
-    suffices h : q = Q by
-      refine h.trans ?_
-      dsimp only [Q, X]
-      rw [hpre]
-      rfl
-    have hB : B.tallies = Q :: X.tallies := by
-      dsimp only [B]
-      unfold AC.regular
-      dsimp only
-      split
-      · rfl
-      · simp only [AC.record]
-        split_ifs <;> rfl
-    have tickQs : (AC.tick sp X Φ t k).1.tallies = qs ++ X.tallies := by
-      rw [htick, hstamp, hframe] at hqs
-      exact hqs
-    have hhead : t ≠ sp.ts (sp.slot t) + sp.Δ := by
-      intro he
-      linarith only [htphase, he, hΔ]
-    unfold AC.tick at tickQs
-    rw [ite_eq_right (not_not_intro hXj), ite_eq_right hhead, ite_eq_left htphase, hs] at tickQs
-    simp only [Nat.succ_ne_zero, ite_false, Nat.add_sub_cancel] at tickQs
-    split at tickQs
-    · have ⟨w, hw, hkindw⟩ : ∃ w, (AC.walk sp B Φ t false true).1.tallies =
-          w :: B.tallies ∧ w.kind = .voter := ⟨_, rfl, rfl⟩
-      change (AC.walk sp B Φ t false true).1.tallies = _ at tickQs
-      rw [hw, hB] at tickQs
-      have hprefix : qs = [w, Q] := List.append_cancel_right (by exact tickQs.symm)
-      rw [hprefix] at hm
-      rcases List.mem_cons.mp hm with rfl | hm
-      · rw [hkindw] at hkind
-        cases hkind
-      · exact List.mem_singleton.mp hm
-    · change B.tallies = _ at tickQs
-      rw [hB] at tickQs
-      have hprefix : qs = [Q] := List.append_cancel_right (by exact tickQs.symm)
-      exact List.mem_singleton.mp (hprefix ▸ hm)
+    have hs : sp.slot t = q.slot + 1 := by
+      refine ProtocolBlocks.slot_of_mem sp (q.slot + 1) ?_ ?_ <;>
+        simp only [hclock, Goldilocks.AC.ACParams.ts, Nat.cast_add, Nat.cast_one] <;>
+        linarith only [hΔ]
+    have htphase : t = sp.ts (sp.slot t) + 2 * sp.Δ := by rw [hs]; exact hclock
+    refine ⟨t, q.slot, ht, by rw [hpre] at hjoin; exact hjoin, hs, htphase, ?_⟩
+    rw [htick, hstamp, hframe] at hqs
+    refine (regular_of_tick hjoin hs htphase hqs hm hkind).trans ?_
+    rw [hpre]
+    rfl
 
 end Consensus.EpbsGoldilocks
 
