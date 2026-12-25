@@ -21,7 +21,8 @@ public section
 committee votes YES for it. It holds for each proposer that is ready at its slot start, honest one
 delay later, and carries its own bid: in a sleepy run (`payloadVoted_sleepy`), and from the heal
 point on in a run that hands over within its horizon (`payloadVoted_handover`) or that is healthy
-(`payloadVoted_healthy`). The three theorems take the regimes of the certified statements.
+(`payloadVoted_healthy`). The sleepy and the healthy theorem take the regimes of the certified
+statements; `Handover` is the regime of `Milestones/Continuation`.
 
 An honest proposer carries its own bid exactly when it holds no other builder's bid for the slot:
 otherwise it takes the first one (`AC.proposal`). So the premise is about the builders as much as
