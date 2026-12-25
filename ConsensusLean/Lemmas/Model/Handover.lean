@@ -10,8 +10,9 @@ public section
 
 /-! # The hand-over regime (generic facts)
 
-* Past the horizon the hand-over is the healthy regime (`Handover.healthy_past`), and the run cut
-  short at a hand-over within the horizon is healthy (`Handover.healthy_upTo`).
+* Past the horizon the hand-over is the healthy regime (`Handover.healthy_past`), a healthy run
+  hands over at its horizon (`Handover.of_healthy`), and the run cut short at a hand-over within the
+  horizon is healthy (`Handover.healthy_upTo`).
 * Full participation on `[max g 0, T]` extends the sleepy budget at `T` back to `readyFrom`
   (`Handover.sleepyOn_from_ready`), and with the bound on the committees that cross `T` the
   committee budget too (`Handover.committeeSleepyOn_from_ready`).
@@ -82,6 +83,83 @@ theorem Handover.healthy_past (h : Handover L K rho g T) (hT : rho.horizon ≤ T
   · exact_mod_cast Finset.card_le_card (rho.point.faultyAt_mono hT)
   · exact_mod_cast Finset.card_le_card
       (Finset.inter_subset_inter_right (rho.point.faultyAt_mono hT))
+
+/-- **A healthy run hands over at its horizon**, if readers are ready by then and few validators are
+convicted: a bound `β ≤ 1 - θ` on the faults, with full participation, is the sleepy bound at the
+horizon. -/
+theorem Handover.of_healthy (h : Healthy L K rho g) (hr : readyFrom K rho g ≤ rho.horizon)
+    (hβ : K.params.β ≤ 1 - K.params.θ) (hβK : K.params.βK ≤ 1 - K.params.θ)
+    (hK : K.params.βK ≤ 1 / 2) (hc : ConvictedBelow K.params.α rho) :
+    Handover L K rho g rho.horizon := by
+  classical
+  obtain ⟨hs, ⟨hf, haw⟩, hslow, hcom⟩ := h
+  have hr' : max g 0 + delays rho K.params.catchUp + 1 ≤ rho.horizon := hr
+  have hc0 := delays_nonneg rho K.params.catchUp
+  have hg0 : max g 0 ≤ rho.horizon := by linarith only [hr', hc0]
+  -- at the horizon the look-ahead ends, and every honest validator is ready
+  have hD (W : Nat) : rho.point.lookAhead (delays rho W) rho.horizon = rho.horizon :=
+    min_eq_right (le_add_of_nonneg_right (delays_nonneg rho W))
+  have hready v (hv : v ∉ rho.point.faultyAt rho.horizon) :
+      v ∈ (rho.point.retain rho.horizon).readyAt (delays rho K.params.catchUp) rho.horizon :=
+    Finset.mem_filter.mpr ⟨Finset.mem_univ _, hv, fun u hu hut => haw v u
+      (by linarith only [hr', hu, le_max_right 0 (rho.horizon - delays rho K.params.catchUp - 1)])
+      hut fun hf' => hv (rho.point.faultyAt_mono hut hf')⟩
+  refine ⟨hs, hslow, ⟨hf, haw⟩, hcom, fun t h1 h2 => ?_, fun t h1 h2 hne => ?_,
+    fun t h1 h2 hne => ?_, hc⟩
+  · obtain rfl : t = rho.horizon := le_antisymm h2 h1
+    rw [hD]
+    have hle : Fintype.card V ≤ ((rho.point.retain rho.horizon).readyAt
+        (delays rho K.params.catchUp) rho.horizon).card +
+          (rho.point.faultyAt rho.horizon).card := by
+      rw [← Finset.card_univ]
+      refine (Finset.card_le_card fun v _ => ?_).trans (Finset.card_union_le _ _)
+      by_cases hv : v ∈ rho.point.faultyAt rho.horizon
+      · exact Finset.mem_union_right _ hv
+      · exact Finset.mem_union_left _ (hready v hv)
+    have hge := EnvPoint.card_readyAt_retain_add_le (p := rho.point) (delays rho K.params.catchUp)
+      rho.horizon rho.horizon
+    have heq := le_antisymm hge hle
+    unfold EnvPoint.ReadyAbove EnvPoint.faultCount
+    change K.params.θ * (_ + ((rho.point.faultyAt rho.horizon).card : ℚ)) < _
+    have heq' : ((((rho.point.retain rho.horizon).readyAt (delays rho K.params.catchUp)
+        rho.horizon).card : ℚ)) + (rho.point.faultyAt rho.horizon).card = Fintype.card V := by
+      exact_mod_cast heq
+    have hf' : ((rho.point.faultyAt rho.horizon).card : ℚ) < K.params.β * Fintype.card V := hf
+    rw [heq']
+    nlinarith [mul_le_mul_of_nonneg_right hβ (Nat.cast_nonneg (α := ℚ) (Fintype.card V))]
+  · obtain rfl : t = rho.horizon := le_antisymm h2 h1
+    set C := committee L rho rho.horizon
+    have hF := hcom rho.horizon hg0 le_rfl hne
+    dsimp only
+    rw [hD]
+    have hR : (rho.point.retain rho.horizon).readyAt (delays rho K.params.catchUp) rho.horizon ∩ C =
+        C \ rho.point.faultyAt rho.horizon := by
+      ext v
+      refine ⟨fun hv => ?_, fun hv => ?_⟩
+      · obtain ⟨hv, hC⟩ := Finset.mem_inter.mp hv
+        exact Finset.mem_sdiff.mpr ⟨hC, (Finset.mem_filter.mp hv).2.1⟩
+      · obtain ⟨hC, hv⟩ := Finset.mem_sdiff.mp hv
+        exact Finset.mem_inter.mpr ⟨hready v hv, hC⟩
+    simp only [le_refl, ↓reduceIte]
+    change K.params.θ * (((_ + (rho.point.faultyAt rho.horizon ∩ C).card : Nat)) : ℚ) < _
+    rw [hR]
+    have hsplit := Finset.card_sdiff_add_card_inter C (rho.point.faultyAt rho.horizon)
+    rw [Finset.inter_comm C] at hsplit
+    have hsplit' : ((C \ rho.point.faultyAt rho.horizon).card : ℚ) +
+        (rho.point.faultyAt rho.horizon ∩ C).card = C.card := by exact_mod_cast hsplit
+    push_cast
+    rw [hsplit']
+    nlinarith [mul_le_mul_of_nonneg_right hβK (Nat.cast_nonneg (α := ℚ) C.card)]
+  · have h2' : t ≤ rho.horizon := h2.trans (min_le_left _ _)
+    have hF := hcom t h1 h2' hne
+    have hle : ((rho.point.faultyAt (min (t + delays rho 6) rho.horizon) ∩ committee L rho t).card :
+        ℚ) ≤ (rho.point.faultyAt rho.horizon ∩ committee L rho t).card := by
+      exact_mod_cast Finset.card_le_card
+        (Finset.inter_subset_inter_right (rho.point.faultyAt_mono (min_le_right _ _)))
+    have : 2 * ((rho.point.faultyAt (min (t + delays rho 6) rho.horizon) ∩
+        committee L rho t).card : ℚ) < (committee L rho t).card := by
+      nlinarith [mul_le_mul_of_nonneg_right hK (Nat.cast_nonneg (α := ℚ) (committee L rho t).card)]
+    exact_mod_cast this
 
 /-- **The run up to the hand-over is healthy.** -/
 theorem Handover.healthy_upTo (hL : L.Observes) (hv : rho.ExecutionValid)
