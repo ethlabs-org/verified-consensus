@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Contract
 public import ConsensusLeanTest.EpbsGoldilocks.MultiNode.LongRun.Solo
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.Agree
 
