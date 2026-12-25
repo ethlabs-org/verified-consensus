@@ -22,15 +22,6 @@ variable {sp : ACParams}
 
 /-! ## Store facts at the honest nodes -/
 
-/-- Ancestry inside the honest blocks below a block of an honest tree is ancestry in that tree
-(honest trees are parent-closed down to genesis). -/
-theorem store_anc_of_honest_anc {ini} (hrun : GoldilocksRun proposer dg H tr ini)
-    (hnc : Compose.NoCollRun dg tr)
-    {y : Fin sp.n} (hy : y ∈ H) {k : Nat} {A C : AC.Blk sp.n (List (FG.Att sp.n))}
-    (h : Anc (tr.HonestBlocks H) A C) (hC : C ∈ (tr.state y k).fg.tree) :
-    (tr.state y k).fg.Anc A C :=
-  store_anc_of_honest_anc_from hrun.toLocalRun hnc hy h hC
-
 /-- The block of a frame of an honest call is in the node's FG tree. -/
 theorem mem_tree_of_frame {ini} (hrun : GoldilocksRun proposer dg H tr ini)
     {y : Fin sp.n} (hy : y ∈ H) {k : Nat}

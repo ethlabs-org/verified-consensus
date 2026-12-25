@@ -31,11 +31,6 @@ variable {sp : ACParams}
   {proposer : Nat → Fin sp.n} {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)}
   {H : Set (Fin sp.n)} {tr : GoldilocksTrace sp}
 
-/-- `h_j < h_max` in every honest store. -/
-theorem hj_lt_hmax {ini} (hrun : GoldilocksRun proposer dg H tr ini) {y : Fin sp.n} (hy : y ∈ H)
-    (i : Nat) : (tr.state y i).fg.hj < (tr.state y i).fg.hmax :=
-  ProtocolBlocks.hj_lt_hmax_of_reachable (Compose.fg_reachable hrun.toLocalRun hy i)
-
 /-- `h_j` of an honest store does not decrease, for any node AC from any starts `ini`. -/
 theorem hj_mono {P : Params} {A : NodeAC P} {proposer : Nat → Fin P.n}
     {dg : Digest (List (FG.Att P.n)) A.Payload} {H : Set (Fin P.n)} {sg : A.Msg → Fin P.n}

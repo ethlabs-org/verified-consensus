@@ -130,13 +130,6 @@ theorem CoveredBefore.of_anc {m k : Nat} {B E : AC.Blk sp.n (List (FG.Att sp.n))
   let ⟨hc, C, s, hC, hs, hEC⟩ := h
   ⟨hc, C, s, hC, hs, hBE.trans hEC⟩
 
-/-- A block below a covered block is covered. -/
-theorem CoveredUpTo.of_anc {m : Nat} {B E : AC.Blk sp.n (List (FG.Att sp.n))}
-    (h : CoveredUpTo tr H g a b m E) (hBE : Anc (tr.HonestBlocksAt H) B E) :
-    CoveredUpTo tr H g a b m B :=
-  let ⟨hc, C, s, hC, hs, hEC⟩ := h
-  ⟨hc, C, s, hC, hs, hBE.trans hEC⟩
-
 /-- **A covered block is compatible with every high origin written by `b`** (S1, the high
 origin being a member of the healed family). -/
 theorem CoveredUpTo.compatible_highOrigin {ini : Fin sp.n → (goldilocksNode sp).State}

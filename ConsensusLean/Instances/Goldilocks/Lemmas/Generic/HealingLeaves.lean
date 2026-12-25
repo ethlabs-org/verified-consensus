@@ -110,30 +110,6 @@ truncation; and under the stated bounds `H_z` and the reset by `b` agree with th
 
 namespace Consensus.Goldilocks.Generic
 
-/-- Held-row signing provenance depends on the selected admission law, not on
-the quorum predicate or the top-level event's particular cut grouping. -/
-theorem held_att_signed_at_with {P : Params} {A : NodeAC P}
-    {law : OnBlockLaw P A.Payload} {labels : RunTrace.EventLabels A}
-    {proposer : Nat → Fin P.n} {dg : Digest (List (FG.Att P.n)) A.Payload}
-    {H : Time → Set (Fin P.n)} {sg : A.Msg → Fin P.n} {tr : RunTrace A}
-    {ini : Fin P.n → A.State} {ownOrigin : Fin P.n → Nat → A.Blk → Prop}
-    (h : Growing.LocalRunWith law labels proposer dg H sg tr ini ownOrigin)
-    {y : Fin P.n} {i : Nat} {t : Time} (ht : 0 ≤ t)
-    (hle : ∀ k < i, tr.time k ≤ t) (hy : y ∈ H t) {a : FG.Att P.n}
-    (ha : ∃ Y ∈ (tr.state y i).fg.tree, a ∈ Y.fgPayload) (hav : a.val ∈ H t) :
-    ∃ k < i, tr.SignAt a.val k a := by
-  obtain ⟨X, hX, haX⟩ := ha
-  have hXt : X ∈ ((tr.upTo t).state y i).fg.tree := by
-    rw [Trace.upTo_state tr y hle]
-    exact hX
-  rcases Compose.tree_casesWith (h.upTo ht) hy hXt with rfl | ⟨k, hk, hacc⟩
-  · cases haX
-  · obtain ⟨k', hk', hs⟩ := h.att_unforgeable y k a
-      (h.antitone (hle k hk) hy)
-      (Or.inr ⟨X, ⟨true, ((Trace.upTo_callAt tr).mp hacc).2⟩, haX⟩)
-      (h.antitone (hle k hk) hav)
-    exact ⟨k', hk'.trans hk, hs⟩
-
 /-- **Slot alignment** on the four-delay grid: `s₀ = ⌈a_f / 4Δ⌉` has `a_f ≤ t_{s₀}` and
 `4Δ·s₀ < a_f + 4Δ`, for any schedule whose slot `s` starts at `s · 4Δ`. -/
 theorem exists_slot_align_of_grid {P : Params} : exists_slot_align (P := P) := by
