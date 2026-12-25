@@ -87,9 +87,9 @@ private theorem ptc_old (hv : (epbsSystem ep V).Valid r) {y : V} {j : Nat}
       j (fun _ he _ => (evtTime_of_getElem he).symm) hs.not_restart
       ⟨fun _ h => h, fun _ h => .inl h⟩).2 x hx).resolve_left hxn
     exact absurd this ht.ne
-  · rw [show (Reads.atCut r y (j + 1)).node.ac.ptc = [] by
+  · rw [show (Reads.atCut r y (j + 1)).node.ac.ptc = (Reads.atCut r y j).node.ac.ptc by
       rw [(Compat.atCut_succ_restart he).2]; rfl] at hx
-    cases hx
+    exact hxn hx
 
 /-- **An honest member has only its YES in the pool of a next-slot voter.** -/
 theorem yes_only (hv : (epbsSystem ep V).Valid r) {B : Beacon (Fintype.card V)} {y : V} {j : Nat}

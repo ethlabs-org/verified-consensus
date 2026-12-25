@@ -1200,28 +1200,30 @@ private theorem process_checks_after_last_part {Q C : Local ep p → Prop}
         (List.mem_reverse.mp (he ▸ List.mem_cons_self)) hQ
     · exact fun U h y hy => onPart U y (List.mem_reverse.mp (he ▸ List.mem_cons_of_mem _ hy)) h.1
 
-private theorem restart_covers (L : Local ep p) (k : Fin p.n) (t : Time)
-    (B : Beacon p.n) (seats : Finset (Fin p.n)) :
-    let U : Local ep p := { L with
-      time := t, pending := [], outbox := [], node := (Goldilocks.Node.restart k L.node t).1 }
-    Covered B seats U := by
-  let U : Local ep p := { L with
-    time := t, pending := [], outbox := [], node := (Goldilocks.Node.restart k L.node t).1 }
-  change Covered B seats U
-  rintro ⟨i, hi⟩
-  change i ∈ exactSigners B seats (fun a => backed U.seen (.head a))
-    (U.node.ac.headView (Goldilocks.Node.frame U.node) B.slot ⊤).support at hi
-  simp only [exactSigners, Finset.mem_filter] at hi
-  obtain ⟨_, a, ha, _⟩ := hi
-  obtain ⟨⟨u, hu⟩, _⟩ := headView_source _ _ _ a ha
-  exact (List.not_mem_nil hu).elim
-
 private theorem Covered.mono {L U : Local ep p} {B : Beacon p.n} {seats : Finset (Fin p.n)}
     (h : Covered B seats L) (hs : heldSigners B seats U ⊆ heldSigners B seats L)
     (hc : L.releaseChecks <:+ U.releaseChecks) (ht : L.time ≤ U.time) : Covered B seats U := by
   intro hn
   obtain ⟨q, hq, hr, hslot, htime, hk⟩ := h (hn.mono hs)
   exact ⟨q, hc.sublist.subset hq, hr, hslot, htime.trans ht, hs.trans hk⟩
+
+private theorem restart_covers (L : Local ep p) (k : Fin p.n) (t : Time)
+    (B : Beacon p.n) (seats : Finset (Fin p.n)) (hh : Headers L) (ht : L.time ≤ t)
+    (hc : Covered B seats L) :
+    let U : Local ep p := { L with
+      time := t, pending := [], outbox := [], node := (Goldilocks.Node.restart k L.node t).1 }
+    Covered B seats U := by
+  let U : Local ep p := { L with
+    time := t, pending := [], outbox := [], node := (Goldilocks.Node.restart k L.node t).1 }
+  change Covered B seats U
+  refine hc.mono ?_ (List.suffix_refl _) ht
+  change exactSigners B seats _ ((eraseState L.node.ac).headView _ _ _).support ⊆ _
+  rw [show eraseState L.node.ac = L.node.ac from by
+    have hb := hh.erase
+    change {L.node.ac with blocks := (eraseState L.node.ac).blocks} = L.node.ac
+    rw [hb]
+    rfl]
+  exact Finset.Subset.rfl
 
 private theorem Covered.clock {L : Local ep p} {B : Beacon p.n} {seats : Finset (Fin p.n)}
     (h : Covered B seats L) (t : Time) (ht : L.time ≤ t) (tx : Nat) :
@@ -2211,8 +2213,9 @@ private theorem covered_atCut (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSy
             (queuedHeads_iff _).mpr (fun _ h => (List.not_mem_nil h).elim)⟩,
           h.1.2.2.2.2.1, ?_, h.1.2.2.2.2.2.2.1,
             fun e he' hp => h.1.2.2.2.2.2.2.2 e (h.1.2.1.erase ▸ he') hp⟩, h.2⟩,
-          restart_covers nd.st (r.2.ownKey v) t B _⟩
-        all_goals intro _ h; cases h
+          restart_covers nd.st (r.2.ownKey v) t B _ h.1.2.1 htime hc⟩
+        · exact fun x hx => (h.1.2.2.1 x hx).trans (params_slot_mono (L := nd.st) htime)
+        · intro _ h; cases h
     · cases e <;> simp only [Event.node] at hw <;>
         simpa only [Run.step, Function.update_of_ne (Ne.symm hw)] using And.intro h hc
 

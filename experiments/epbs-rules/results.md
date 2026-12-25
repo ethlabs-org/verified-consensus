@@ -43,7 +43,7 @@
 | `newerAlwaysFull` | previous slot: always FULL when the payload is held | used | 20 | 5 | `chooseStatus_of_prefix_scores`, `headReadAtCut_extends_of_majority`, `headReadAtCut_extends_of_wildcardCover` |
 | `newerAlwaysEmpty` | previous slot: always EMPTY when EMPTY is possible | used | 20 | 6 | `chooseStatus_of_prefix_scores`, `chooses_full`, `headReadAtCut_extends_of_majority` |
 | `newerNoPtc` | the payload committee never decides; a tie is EMPTY | not used, in the joint build | 20 | 1 | `chooses_full` |
-| `newerTieFull` | the payload committee never decides; a tie is FULL | open | 20 | 2 | `chooses_full`, `split_replay` |
+| `newerTieFull` | the payload committee never decides; a tie is FULL | not used | 20 | 2 | `chooses_full`, `split_replay` |
 | `newerNoVotes` | only the payload committee decides, votes do not | used | 20 | 6 | `chooseStatus_of_prefix_scores`, `chooses_full`, `headReadAtCut_extends_of_majority` |
 | `ownStatus` | also choose a status for a block of the current slot | used | 20 | 9 | `chooseStatus_congr`, `chooseStatus_of_prefix_scores`, `chooseStatus_slot` |
 | `olderAnyFull` | older blocks: FULL needs no majority | used | 14 | 1 | `split_replay` |
@@ -64,7 +64,7 @@
 | `expiryNoCap` | no upper limit on a fast lock | used | 4 | 3 | `fastExpiry_le`, `slot_add_two_le_fastExpiry`, `slot_le_fastExpiry` |
 | `neverExpire` | locks never expire | used | 10 | 3 | `exists_live`, `live_of_live`, `mem_live` |
 | `lockNoEnvelope` | a FULL lock stays FULL also without the envelope | never applies | 10 | 8 | `anchor_full`, `anchor_full_in_domain`, `exists_live` |
-| `lockNotMoved` | a lock stays on a target that is not viable or lacks its payload | open | 10 | 8 | `anchor_full`, `anchor_full_in_domain`, `exists_live` |
+| `lockNotMoved` | a lock stays on a target that is not viable or lacks its payload | used | 10 | 8 | `anchor_full`, `anchor_full_in_domain`, `exists_live` |
 | `noAnchor` | the walk starts at the finalized block; locks do not veto | used | 11 | 11 | `anchor_cases`, `anchor_congr`, `anchor_full` |
 | `noVeto` | a lock never vetoes | used | 10 | 9 | `comparable_of_not_veto`, `covers_regular`, `not_veto_of_locksOn` |
 | `unlockNever` | votes never move a lock | used | 5 | 2 | `unlock_keeps_armed_lock`, `unlock_locks` |
@@ -117,9 +117,9 @@
 | `carriedUnchecked` | accept a block without checking what it carries | used | 21 | 4 | `CastAppend.ingest`, `ingestLog_state`, `ingest_envelopes_subset` |
 | `futureAccepted` | accept future HEAD votes at the door | covered by another check | 24 | 14 | `CQ.act`, `CQ.publish`, `CQ.release` |
 | `futureBlock` | accept blocks of future slots | used | 24 | 13 | `CQ.act`, `dutyStep_propose`, `ingestLog_cases` |
-| `waitParent` | a block does not wait for a missing parent | open | 25 | 3 | `PendingOK.congr`, `PendingOK.envFrame`, `ingestLog_itemLogged` |
+| `waitParent` | a block does not wait for a missing parent | used | 25 | 3 | `PendingOK.congr`, `PendingOK.envFrame`, `ingestLog_itemLogged` |
 | `declSlot` | keep declared votes of any slot | covered by another check | not run | not run |  |
-| `declSubset` | declared support need not be declared as held | open | not run | not run |  |
+| `declSubset` | declared support need not be declared as held | not used, in the joint build | not run | not run |  |
 | `genesisEnvelope` | accept a payload for genesis | used | 60 | not run |  |
 | `envelopeTwice` | store an envelope again | not used, in the joint build | 60 | not run |  |
 | `forwardNoBlocks` | no signed forwarding of accepted blocks | used | 8 | 3 | `publish_closed`, `qpair_foldl`, `wpair_queueAccepted` |
@@ -129,5 +129,5 @@
 | `ledgerAnyPayload` | the ledger also contains payloads of EMPTY blocks | used | 6 | 1 | `finalized_prefix` |
 | `restartNoWait` | a restarted node is active at once | used | 28 | 17 | `batch_joined_of_healthy`, `cast_awakeOnClosed`, `close_joined` |
 | `restartDropLocks` | a restart loses the locks | used | 26 | 25 | `AC.step_slow_locks_of_ne_tick`, `covers_step`, `cutOK_atCut` |
-| `restartKeepPools` | a restart keeps the votes and ballots | open | 15 | 13 | `atCut_succ_restart`, `atCut_succ_restart_ptc`, `cutOK_atCut` |
-| `restartDropSaved` | a restart loses the saved confirmations | open | 6 | 5 | `AC.step_saved`, `savedRow_lift`, `savedRow_succ` |
+| `restartKeepPools` | a restart keeps the votes and ballots | not used, in the joint build | 15 | 13 | `atCut_succ_restart`, `atCut_succ_restart_ptc`, `cutOK_atCut` |
+| `restartDropSaved` | a restart loses the saved confirmations | not used, in the joint build | 6 | 5 | `AC.step_saved`, `savedRow_lift`, `savedRow_succ` |

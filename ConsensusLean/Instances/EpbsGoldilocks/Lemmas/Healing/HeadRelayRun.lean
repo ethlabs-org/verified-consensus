@@ -98,10 +98,10 @@ private theorem atCut_restart {y : V} {i : Nat} {w : Time}
   rw [Function.update_self]
   exact ⟨rfl, by simp [eventLog, he]⟩
 
-/-- A restart of `y` empties its pool and logs only the silent restart call. -/
+/-- A restart of `y` keeps its pool and logs only the silent restart call. -/
 theorem atCut_succ_restart (y : V) {i : Nat} {w : Time}
     (he : r.2.events[i]? = some (.restart y w)) :
-    (Reads.atCut r y (i + 1)).node.ac.heads = [] ∧ RestartAt r y i ∧
+    (Reads.atCut r y (i + 1)).node.ac.heads = (Reads.atCut r y i).node.ac.heads ∧ RestartAt r y i ∧
       ∀ e ∈ eventLog r y i, Silent e := by
   obtain ⟨hst, hlog⟩ := atCut_restart he
   refine ⟨by rw [hst]; rfl, ⟨⟨.restart, Goldilocks.Node.frame (r.2.stateBefore i y).st.node, []⟩,
@@ -184,7 +184,8 @@ theorem poolInv (hv : (epbsSystem ep V).Valid r) (y : V) (i : Nat) : PoolInv r y
         fun x hx => ⟨i, Nat.lt_succ_self i, hs, (poolBound_iff.mp (hF.bound hb)).2.2 x hx⟩⟩
     · have h := (atCut_succ_restart y he).1
       refine ⟨headsNodup_iff.mpr ?_, slotOk_iff.mpr ?_, ?_⟩ <;> rw [h]
-      exacts [List.nodup_nil, nofun, nofun]
+      exacts [headsNodup_iff.mp ih.1, slotOk_iff.mp ih.2.1,
+        fun x hx => (ih.2.2 x hx).imp fun e h => ⟨by omega, h.2⟩]
 
 /-- With no restart of `y` in `[j₀, k)`, `y`'s pool only grows from cut `j₀` to cut `k`. -/
 theorem heads_persist (hv : (epbsSystem ep V).Valid r) (y : V) {j₀ k : Nat}
@@ -358,7 +359,7 @@ theorem admitted_event (hv : (epbsSystem ep V).Valid r) (y : V) (j : Nat)
         Compat.stamp_iff.mpr fun e he => .inl he⟩
     exact ⟨⟨trivial, hj, e, he, ℓ, hℓ, hE⟩, (Compat.stamp_iff.mp h.2.2 x hx).resolve_left hxn⟩
   · rw [(atCut_succ_restart y he).1] at hx
-    cases hx
+    exact absurd hx hxn
 
 /-- **An envelope new at an event was sent or admitted by the node there.** Restarts keep the
 envelopes. -/

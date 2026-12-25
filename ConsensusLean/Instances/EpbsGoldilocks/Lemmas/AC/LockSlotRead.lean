@@ -178,14 +178,14 @@ theorem step_heads_voted {c : Nat} (A : State sp.n) (Φ : Frame sp.n) (t : Time)
     · split
       · exact hvE
       · exact hvE
-  | restart => exact ⟨fun _ he => (by cases he), hvE⟩
+  | restart => exact ⟨hE, hvE⟩
 
-/-- A restart empties the pool and keeps the guard. -/
+/-- A restart keeps the pool and the guard. -/
 theorem restart_heads_voted {c : Nat} (A : State sp.n) (Φ : Frame sp.n) (t : Time) (i : Fin sp.n)
-    (hv : A.voted ≤ c) :
+    (h : HeadsLe c A) (hv : A.voted ≤ c) :
     HeadsLe c ((epbsAC sp).step i A Φ t .restart).1 ∧
       ((epbsAC sp).step i A Φ t .restart).1.voted ≤ c :=
-  ⟨fun _ he => (by cases he), hv⟩
+  ⟨h, hv⟩
 
 /-- A node AC call at a time of slot at most `c` keeps pooled HEADs and the guard at most `c`. -/
 theorem acCall_heads_voted {c : Nat} (nd : Goldilocks.NodeState (epbsAC sp)) (self : Fin sp.n)
@@ -329,7 +329,7 @@ theorem lockSlotHV_lift (ok : Object p.n → Prop) (c : Nat) :
       hq.2.1 hq.2.2 _⟩
   · intro L k t hn hs hq
     exact ⟨H.restart L k t hn hs hq.1, AC.restart_heads_voted (sp := params L) L.node.ac
-      (Goldilocks.Node.frame L.node) t k hq.2.2⟩
+      (Goldilocks.Node.frame L.node) t k hq.2.1 hq.2.2⟩
 
 /-- The state facts that recording at a slot start keeps. -/
 private def ReadInv (s : Nat) (t : Time) (L : Local ep p) : Prop :=

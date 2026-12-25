@@ -85,7 +85,7 @@ noncomputable def ingestCalls (L : Local ep p) (o : Object p.n) (ds : List (Item
             ∀ e ∈ env, e.Binds P id) ∧
           (∀ a ∈ i.atts, a.WellFormed) then
         let held := i.header.heads.held.filter fun v => v.slot+1 = s
-        let decl : Declaration p.n Node := ⟨held,i.header.heads.support ∩ held⟩
+        let decl : Declaration p.n Node := ⟨held,i.header.heads.support⟩
         let A := {L.node.ac with declarations := Function.update L.node.ac.declarations root decl}
         let L := {L with node := {L.node with ac := A}}
         fgCalls (Goldilocks.Node.onBlock L.key L.node L.time B).2

@@ -277,11 +277,9 @@ theorem cutOK_atCut (r : (epbsSystem ep V).Run) (hv : (epbsSystem ep V).Valid r)
           (blocks_slot_le hh hl), pendSlot_iff.mpr (fun e he => by cases he),
           lockSlot_mono (AC.lockSlot_keep hl rfl rfl) (params_slot_mono nd.st hle),
           msgFwd_iff.mpr fun f hf => msgFwd_iff.mp hm f hf⟩
-        intro x hx
-        simp [State.headView, Pool.read] at hx
-        obtain ⟨⟨y, hy, -⟩, -⟩ := hx
-        have hy' : (x, y) ∈ ([] : List (Ballot _ Node × Time)) := hy
-        cases hy'
+        change ((eraseState nd.st.node.ac).headView _ _ _).support ⊆ _
+        rw [hh.eraseState_eq]
+        exact subset_rfl
 
 /-- **Every node has an empty outbox at every event cut.** -/
 theorem outbox_nil_atCut (r : (epbsSystem ep V).Run) (hv : (epbsSystem ep V).Valid r) (v : V)

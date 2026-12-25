@@ -1,3 +1,290 @@
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/LockSlotRead.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/LockSlotRead.lean
+@@ -178,14 +178,14 @@
+     · split
+       · exact hvE
+       · exact hvE
+-  | restart => exact ⟨fun _ he => (by cases he), hvE⟩
+-
+-/-- A restart empties the pool and keeps the guard. -/
++  | restart => exact ⟨hE, hvE⟩
++
++/-- A restart keeps the pool and the guard. -/
+ theorem restart_heads_voted {c : Nat} (A : State sp.n) (Φ : Frame sp.n) (t : Time) (i : Fin sp.n)
+-    (hv : A.voted ≤ c) :
++    (h : HeadsLe c A) (hv : A.voted ≤ c) :
+     HeadsLe c ((epbsAC sp).step i A Φ t .restart).1 ∧
+       ((epbsAC sp).step i A Φ t .restart).1.voted ≤ c :=
+-  ⟨fun _ he => (by cases he), hv⟩
++  ⟨h, hv⟩
+ 
+ /-- A node AC call at a time of slot at most `c` keeps pooled HEADs and the guard at most `c`. -/
+ theorem acCall_heads_voted {c : Nat} (nd : Goldilocks.NodeState (epbsAC sp)) (self : Fin sp.n)
+@@ -329,7 +329,7 @@
+       hq.2.1 hq.2.2 _⟩
+   · intro L k t hn hs hq
+     exact ⟨H.restart L k t hn hs hq.1, AC.restart_heads_voted (sp := params L) L.node.ac
+-      (Goldilocks.Node.frame L.node) t k hq.2.2⟩
++      (Goldilocks.Node.frame L.node) t k hq.2.1 hq.2.2⟩
+ 
+ /-- The state facts that recording at a slot start keeps. -/
+ private def ReadInv (s : Nat) (t : Time) (L : Local ep p) : Prop :=
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/OwnCarriedRun.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/OwnCarriedRun.lean
+@@ -806,7 +806,7 @@
+         obtain ⟨h1, h2, h3, h4, h5, h6⟩ := (oCut_iff r v).mp ih
+         exact (oCut_iff r v).mpr ⟨h1, h2, h3, h4, fun o ho =>
+           not_future_mono (h5 o ho) (hle.trans hev), fun m hm => h6 m (hm.of_sub
+-            (List.nil_subset _) (List.nil_subset _) (fun _ h => h) (fun _ h => h))⟩
++            (fun _ h => h) (fun _ h => h) (fun _ h => h) (fun _ h => h))⟩
+       · push Not at hr
+         obtain ⟨S, hJ⟩ := event_jq hv he hw hr ih
+         exact oCut_end hJ hob1
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/RunInvariants.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/RunInvariants.lean
+@@ -1642,7 +1642,7 @@
+           change w = v at hw
+           subst w
+           rw [Run.step, Function.update_self]
+-          exact ⟨fun _ h => (nomatch h), fun _ h => (nomatch h)⟩
++          exact ⟨fun x h => ih.1 x h, fun x h => ih.2 x h⟩
+       · cases e <;> simp only [Event.node] at hw <;>
+         rw [Run.step, Function.update_of_ne (Ne.symm hw)] <;> exact ih
+ 
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/SettledCut.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/SettledCut.lean
+@@ -283,11 +283,9 @@
+           (blocks_slot_le hh hl), pendSlot_iff.mpr (fun e he => by cases he),
+           lockSlot_mono (AC.lockSlot_keep hl rfl rfl) (params_slot_mono nd.st hle),
+           msgFwd_iff.mpr fun f hf => msgFwd_iff.mp hm f hf⟩
+-        intro x hx
+-        simp [State.headView, Pool.read] at hx
+-        obtain ⟨⟨y, hy, -⟩, -⟩ := hx
+-        have hy' : (x, y) ∈ ([] : List (Ballot _ Node × Time)) := hy
+-        cases hy'
++        change ((eraseState nd.st.node.ac).headView _ _ _).support ⊆ _
++        rw [hh.eraseState_eq]
++        exact subset_rfl
+ 
+ /-- **Every node has an empty outbox at every event cut.** -/
+ theorem outbox_nil_atCut (r : (epbsSystem ep V).Run) (hv : (epbsSystem ep V).Valid r) (v : V)
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/BuilderRelease.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/BuilderRelease.lean
+@@ -1203,28 +1203,30 @@
+         (List.mem_reverse.mp (he ▸ List.mem_cons_self)) hQ
+     · exact fun U h y hy => onPart U y (List.mem_reverse.mp (he ▸ List.mem_cons_of_mem _ hy)) h.1
+ 
++private theorem Covered.mono {L U : Local ep p} {B : Beacon p.n} {seats : Finset (Fin p.n)}
++    (h : Covered B seats L) (hs : heldSigners B seats U ⊆ heldSigners B seats L)
++    (hc : L.releaseChecks <:+ U.releaseChecks) (ht : L.time ≤ U.time) : Covered B seats U := by
++  intro hn
++  obtain ⟨q, hq, hr, hslot, htime, hk⟩ := h (hn.mono hs)
++  exact ⟨q, hc.sublist.subset hq, hr, hslot, htime.trans ht, hs.trans hk⟩
++
+ private theorem restart_covers (L : Local ep p) (k : Fin p.n) (t : Time)
+-    (B : Beacon p.n) (seats : Finset (Fin p.n)) :
++    (B : Beacon p.n) (seats : Finset (Fin p.n)) (hh : Headers L) (ht : L.time ≤ t)
++    (hc : Covered B seats L) :
+     let U : Local ep p := { L with
+       time := t, pending := [], outbox := [], node := (Goldilocks.Node.restart k L.node t).1 }
+     Covered B seats U := by
+   let U : Local ep p := { L with
+     time := t, pending := [], outbox := [], node := (Goldilocks.Node.restart k L.node t).1 }
+   change Covered B seats U
+-  rintro ⟨i, hi⟩
+-  change i ∈ exactSigners B seats (fun a => backed U.seen (.head a))
+-    (U.node.ac.headView (Goldilocks.Node.frame U.node) B.slot ⊤).support at hi
+-  simp only [exactSigners, Finset.mem_filter] at hi
+-  obtain ⟨_, a, ha, _⟩ := hi
+-  obtain ⟨⟨u, hu⟩, _⟩ := headView_source _ _ _ a ha
+-  exact (List.not_mem_nil hu).elim
+-
+-private theorem Covered.mono {L U : Local ep p} {B : Beacon p.n} {seats : Finset (Fin p.n)}
+-    (h : Covered B seats L) (hs : heldSigners B seats U ⊆ heldSigners B seats L)
+-    (hc : L.releaseChecks <:+ U.releaseChecks) (ht : L.time ≤ U.time) : Covered B seats U := by
+-  intro hn
+-  obtain ⟨q, hq, hr, hslot, htime, hk⟩ := h (hn.mono hs)
+-  exact ⟨q, hc.sublist.subset hq, hr, hslot, htime.trans ht, hs.trans hk⟩
++  refine hc.mono ?_ (List.suffix_refl _) ht
++  change exactSigners B seats _ ((eraseState L.node.ac).headView _ _ _).support ⊆ _
++  rw [show eraseState L.node.ac = L.node.ac from by
++    have hb := hh.erase
++    change {L.node.ac with blocks := (eraseState L.node.ac).blocks} = L.node.ac
++    rw [hb]
++    rfl]
++  exact Finset.Subset.rfl
+ 
+ private theorem Covered.clock {L : Local ep p} {B : Beacon p.n} {seats : Finset (Fin p.n)}
+     (h : Covered B seats L) (t : Time) (ht : L.time ≤ t) (tx : Nat) :
+@@ -2214,8 +2216,9 @@
+             (queuedHeads_iff _).mpr (fun _ h => (List.not_mem_nil h).elim)⟩,
+           h.1.2.2.2.2.1, ?_, h.1.2.2.2.2.2.2.1,
+             fun e he' hp => h.1.2.2.2.2.2.2.2 e (h.1.2.1.erase ▸ he') hp⟩, h.2⟩,
+-          restart_covers nd.st (r.2.ownKey v) t B _⟩
+-        all_goals intro _ h; cases h
++          restart_covers nd.st (r.2.ownKey v) t B _ h.1.2.1 htime hc⟩
++        · exact fun x hx => (h.1.2.2.1 x hx).trans (params_slot_mono (L := nd.st) htime)
++        · intro _ h; cases h
+     · cases e <;> simp only [Event.node] at hw <;>
+         simpa only [Run.step, Function.update_of_ne (Ne.symm hw)] using And.intro h hc
+ 
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/Compat/OnCarrier.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/Compat/OnCarrier.lean
+@@ -300,8 +300,7 @@
+       obtain ⟨X, hX, hXr⟩ := (AC.nodeChain_iff.mp hc0).2.2.1 l hl
+       exact Or.inl ⟨l, hl, hf, rfl, X, hX, hXr, X, hX, hXr, .refl⟩
+     · rw [hn] at he'
+-      change e ∈ ([] : List _) at he'
+-      cases he'
++      exact Or.inl he'
+   · have h := Family.nodeStepOn_succ_exact r hv
+       (Compat.moved_step r _ (Family.cutTime_succ_mem hv hj).1 _) v j ?_ (fun t h => hr ⟨t, h⟩)
+       ⟨Compat.moved_refl hc0, Compat.grows_refl _, Compat.stamp_iff.mpr fun e he => Or.inl he⟩
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/Compat/OwnEmission.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/Compat/OwnEmission.lean
+@@ -731,8 +731,7 @@
+               · change c ∈ ([] : List _) at hc
+                 cases hc
+               · exact (RelHeadIn.nil ha).elim
+-            · change e ∈ ([] : List _) at he
+-              cases he
++            · exact Or.inl he
+         · refine ⟨[], ?_, fun τ hs => by
+             rcases hs with h | ⟨_, h⟩ <;> rw [he] at h <;> cases h <;> exact absurd rfl hw⟩
+           rw [hstep]
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/Compat/PoolSeats.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/Compat/PoolSeats.lean
+@@ -255,8 +255,7 @@
+         rw [hn] at hs
+         exact ih.1 s hs
+       · rw [hn] at he'
+-        change e ∈ ([] : List _) at he'
+-        cases he'
++        exact ih.2 e he'
+     · exact nodeStepOn_succ r (seated_step hv fun _ => True) v j
+         (fun _ _ _ _ => ⟨trivial, trivial⟩) (fun t h => hr ⟨t, h⟩) ih
+ 
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/HeadRelayRun.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/HeadRelayRun.lean
+@@ -97,10 +97,10 @@
+   rw [Function.update_self]
+   exact ⟨rfl, by simp [eventLog, he]⟩
+ 
+-/-- A restart of `y` empties its pool and logs only the silent restart call. -/
++/-- A restart of `y` keeps its pool and logs only the silent restart call. -/
+ theorem atCut_succ_restart (y : V) {i : Nat} {w : Time}
+     (he : r.2.events[i]? = some (.restart y w)) :
+-    (Reads.atCut r y (i + 1)).node.ac.heads = [] ∧ RestartAt r y i ∧
++    (Reads.atCut r y (i + 1)).node.ac.heads = (Reads.atCut r y i).node.ac.heads ∧ RestartAt r y i ∧
+       ∀ e ∈ eventLog r y i, Silent e := by
+   obtain ⟨hst, hlog⟩ := atCut_restart he
+   refine ⟨by rw [hst]; rfl, ⟨⟨.restart, Goldilocks.Node.frame (r.2.stateBefore i y).st.node, []⟩,
+@@ -183,7 +183,8 @@
+         fun x hx => ⟨i, Nat.lt_succ_self i, hs, (poolBound_iff.mp (hF.bound hb)).2.2 x hx⟩⟩
+     · have h := (atCut_succ_restart y he).1
+       refine ⟨headsNodup_iff.mpr ?_, slotOk_iff.mpr ?_, ?_⟩ <;> rw [h]
+-      exacts [List.nodup_nil, nofun, nofun]
++      exacts [headsNodup_iff.mp ih.1, slotOk_iff.mp ih.2.1,
++        fun x hx => (ih.2.2 x hx).imp fun e h => ⟨by omega, h.2⟩]
+ 
+ /-- With no restart of `y` in `[j₀, k)`, `y`'s pool only grows from cut `j₀` to cut `k`. -/
+ theorem heads_persist (hv : (epbsSystem ep V).Valid r) (y : V) {j₀ k : Nat}
+@@ -357,7 +358,7 @@
+         Compat.stamp_iff.mpr fun e he => .inl he⟩
+     exact ⟨⟨trivial, hj, e, he, ℓ, hℓ, hE⟩, (Compat.stamp_iff.mp h.2.2 x hx).resolve_left hxn⟩
+   · rw [(atCut_succ_restart y he).1] at hx
+-    cases hx
++    exact absurd hx hxn
+ 
+ /-- **An envelope new at an event was sent or admitted by the node there.** Restarts keep the
+ envelopes. -/
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/PtcRelayRun.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/PtcRelayRun.lean
+@@ -89,9 +89,10 @@
+   · rw [← CallLog.deliverLog_state]
+     exact PtcFrame.deliver r.2 ht y _ o
+ 
+-/-- A restart of `y` empties its PTC pool. -/
++/-- A restart of `y` keeps its PTC pool. -/
+ private theorem atCut_succ_restart_ptc {y : V} {i : Nat} {w : Time}
+-    (he : r.2.events[i]? = some (.restart y w)) : (Reads.atCut r y (i + 1)).node.ac.ptc = [] := by
++    (he : r.2.events[i]? = some (.restart y w)) : (Reads.atCut r y (i + 1)).node.ac.ptc =
++      (Reads.atCut r y i).node.ac.ptc := by
+   rw [(Compat.atCut_succ_restart he).2]
+   rfl
+ 
+@@ -155,7 +156,7 @@
+       · exact ⟨i, Nat.lt_succ_self i, hs, (ptc_stamp_event hv hs hx hxi).le⟩
+     · have h := atCut_succ_restart_ptc he
+       refine ⟨ptcNodup_iff.mpr ?_, ptcSlotOk_iff.mpr ?_, ?_⟩ <;> rw [h]
+-      exacts [List.nodup_nil, nofun, nofun]
++      exacts [ptcNodup_iff.mp ih.1, ptcSlotOk_iff.mp ih.2.1, fun x => old]
+ 
+ /-- **An event's new PTC entries are admitted by it, stamped at its time.** -/
+ private theorem ptc_admitted_event (hv : (epbsSystem ep V).Valid r) (y : V) (j : Nat)
+@@ -169,7 +170,7 @@
+     obtain ⟨ℓ, hℓ, hE⟩ := ptcAdmit_iff.mp hE
+     exact ⟨⟨trivial, hs.lt_length, e, he, ℓ, hℓ, hE⟩, ptc_stamp_event hv hs hx hxn⟩
+   · rw [atCut_succ_restart_ptc he] at hx
+-    cases hx
++    exact absurd hx hxn
+ 
+ /-- **A pooled PTC ballot was sent or admitted by the node at an earlier event, at its stamp.** -/
+ theorem pool_ptc_admitted (hv : (epbsSystem ep V).Valid r) {y : V} {i : Nat}
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/PayloadInclusion/Seen.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/PayloadInclusion/Seen.lean
+@@ -87,9 +87,9 @@
+       j (fun _ he _ => (evtTime_of_getElem he).symm) hs.not_restart
+       ⟨fun _ h => h, fun _ h => .inl h⟩).2 x hx).resolve_left hxn
+     exact absurd this ht.ne
+-  · rw [show (Reads.atCut r y (j + 1)).node.ac.ptc = [] by
++  · rw [show (Reads.atCut r y (j + 1)).node.ac.ptc = (Reads.atCut r y j).node.ac.ptc by
+       rw [(Compat.atCut_succ_restart he).2]; rfl] at hx
+-    cases hx
++    exact hxn hx
+ 
+ /-- **An honest member has only its YES in the pool of a next-slot voter.** -/
+ theorem yes_only (hv : (epbsSystem ep V).Valid r) {B : Beacon (Fintype.card V)} {y : V} {j : Nat}
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Service/MsgAdmit.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Service/MsgAdmit.lean
+@@ -282,8 +282,8 @@
+   | restart =>
+     exfalso
+     cases m with
+-    | head v => obtain ⟨u, hu⟩ := hh; cases hu
+-    | ptc v => obtain ⟨u, hu⟩ := hh; cases hu
++    | head v => exact hnE hh
++    | ptc v => exact hnE hh
+     | bid b => exact hnE hh
+     | envelope p => exact hnE hh
+     | observation o => exact hnE hh
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/SleepyRows/DeadlinePtcSleepy.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/SleepyRows/DeadlinePtcSleepy.lean
+@@ -40,11 +40,12 @@
+ variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {r : (epbsSystem ep V).Run}
+   {s₀ : Start}
+ 
+-/-- A restart's logged entry leaves an empty PTC pool. -/
++/-- A restart's logged entry leaves the PTC pool of the next cut. -/
+ private theorem restart_entry_ptc {y : V} {k p : Nat} {w : Time}
+     (hev : r.2.events[k]? = some (.restart y w))
+     {e : LogEntry (Family.params (Reads.atCut r y k))} (he : (eventLog r y k)[p]? = some e) :
+-    e.acPost.ptc = [] := by
++    e.acPost.ptc = (Reads.atCut r y (k + 1)).node.ac.ptc := by
++  rw [(Compat.atCut_succ_restart hev).2]
+   have hm := List.mem_of_getElem? he
+   unfold eventLog at hm
+   simp only [hev, ite_true] at hm
+@@ -73,8 +74,7 @@
+   | restart v t =>
+     change v = y at hn
+     subst hn
+-    rw [restart_entry_ptc hev he] at hx
+-    cases hx
++    exact restart_entry_ptc hev he ▸ hx
+ 
+ private theorem timeOk_atCut' (hv : (epbsSystem ep V).Valid r) (y : V) {i : Nat}
+     (hi : i < r.2.events.length) : TimeOk (evtTime r i) (Reads.atCut r y i) :=
 --- a/ConsensusLean/Instances/EpbsGoldilocks/Spec/AC.lean
 +++ b/ConsensusLean/Instances/EpbsGoldilocks/Spec/AC.lean
 @@ -428,7 +428,7 @@

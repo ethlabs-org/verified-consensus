@@ -1,3 +1,182 @@
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/Compat/SlowCarry.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/Compat/SlowCarry.lean
+@@ -122,7 +122,7 @@
+ open Classical in
+ /-- No AC call other than the joined regular tick can change a saved row. -/
+ private theorem AC.step_saved {sp : Goldilocks.AC.ACParams} (A : State sp.n)
+-    (Φ : Frame sp.n) (t : Time) (self : Fin sp.n) (c : (epbsAC sp).Call) :
++    (Φ : Frame sp.n) (t : Time) (self : Fin sp.n) (c : (epbsAC sp).Call) (hc : c ≠ .restart) :
+     ((epbsAC sp).step self A Φ t c).1.saved =
+       if c = .tick ∧ joined sp (eraseState A) t ∧ 0 < sp.slot t ∧
+           t = sp.ts (sp.slot t) + 2 * sp.Δ then
+@@ -131,7 +131,7 @@
+   cases c <;> simp only [reduceCtorEq, false_and, ite_false, true_and]
+   case tick => exact tick_saved (eraseState A) (eraseFrame Φ) t self
+   case toFG => rfl
+-  case restart => rfl
++  case restart => exact absurd rfl hc
+   case proposal =>
+     change (proposal sp (eraseState A) (eraseFrame Φ) t).1.saved = A.saved
+     unfold proposal
+@@ -305,7 +305,7 @@
+           Confirmation.getConfirmation q.frame s q.heads = some x := by
+       obtain ⟨q, hq, hk, hs', hconf⟩ := h hs
+       exact ⟨q, hqs ▸ List.mem_append_right _ hq, hk, hs', hconf⟩
+-    rw [AC.step_saved (sp := sp) A Φ t L.key c] at hx'
++    rw [AC.step_saved (sp := sp) A Φ t L.key c hc] at hx'
+     split at hx'
+     · rename_i hreg
+       rw [AC.regular_saved_tally] at hx'
+@@ -325,7 +325,8 @@
+       fun L U _ _ h _ _ ⟨_, _, _, _, _, he⟩ => ?_,
+       fun L m _ _ h _ _ => acStep L L.time (.message m) nofun h,
+       fun L B _ _ h _ _ => ?_, fun _ _ _ _ h _ => h,
+-      fun L t _ _ h _ => acStep L t .tick nofun h, fun _ _ _ _ _ h => h⟩
++      fun L t _ _ h _ => acStep L t .tick nofun h, fun _ _ _ _ _ _ h => by
++        change (none : Option Node) = some x at h; cases h⟩
+     · intro _ _ h
+       change (none : Option Node) = some x at h
+       cases h
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Outage/Arming.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Outage/Arming.lean
+@@ -760,9 +760,10 @@
+ 
+ open Classical in
+ /-- The successful tally of a gate, not the vetoed confirmation record, is the row
+-available to a later gate, even if the validator restarted in between. -/
++available to a later gate, if the validator did not restart in between. -/
+ theorem regular_result_at_later_gate (hv : (epbsSystem ep V).Valid r) {y : V} {q s i j : Nat}
+-    (hq : 0 < q) (hij : i < j) {e : LogEntry (Family.params (Reads.atCut r y i))}
++    (hq : 0 < q) (hij : i < j) (no : ∀ k, i < k → k < j → ∀ t, r.2.events[k]? ≠ some (.restart y t))
++    {e : LogEntry (Family.params (Reads.atCut r y i))}
+     {ℓ : Goldilocks.ACLabel (epbsAC (Family.params (Reads.atCut r y i)))}
+     {f : LogEntry (Family.params (Reads.atCut r y j))}
+     {κ : Goldilocks.ACLabel (epbsAC (Family.params (Reads.atCut r y j)))}
+@@ -777,7 +778,7 @@
+   have first' :=
+     first_call_of_tick hv G'.tick (hv.tick_awake _ _ (List.mem_of_getElem? G'.tick)) G'.log
+   rw [first'.1.2.2.2.2, saved_eq_after_gate hv y hq hij
+-    (List.getElem?_eq_some_iff.mp G'.tick).1.le G.tick, first.2.2, G.saved]
++    (List.getElem?_eq_some_iff.mp G'.tick).1.le G.tick no, first.2.2, G.saved]
+   rw (config := { transparency := .default }) [AC.regular_saved, Function.update_self]
+   exact hresult
+ 
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Outage/Timing.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Outage/Timing.lean
+@@ -589,7 +589,7 @@
+ theorem step_keeps_saved {sp : Goldilocks.AC.ACParams} (A : State sp.n)
+     (Φ : Frame sp.n) (t : Time) (self : Fin sp.n) (c : (epbsAC sp).Call) (j : Int)
+     (other : c = .tick → joined sp (eraseState A) t →
+-      t = sp.ts (sp.slot t) + 2 * sp.Δ → ↑(sp.slot t - 1) ≠ j) :
++      t = sp.ts (sp.slot t) + 2 * sp.Δ → ↑(sp.slot t - 1) ≠ j) (hc : c ≠ .restart := by nofun) :
+     ((epbsAC sp).step self A Φ t c).1.saved j = A.saved j := by
+   classical
+   cases c with
+@@ -608,7 +608,8 @@
+     rw [tryHead_saved, optimistic_saved]
+     unfold U
+     split <;> rfl
+-  | toFG | restart => rfl
++  | toFG => rfl
++  | restart => exact absurd rfl hc
+   | proposal =>
+     change (proposal sp (eraseState A) (eraseFrame Φ) t).1.saved j = _
+     unfold proposal
+@@ -711,7 +712,7 @@
+     (he : r.2.events[i]? = some e)
+     (other : ∀ t, e = .tick y t →
+       let sp := params (Reads.atCut r y i)
+-      t = sp.ts (sp.slot t) + 2 * sp.Δ → ↑(sp.slot t - 1) ≠ s) :
++      t = sp.ts (sp.slot t) + 2 * sp.Δ → ↑(sp.slot t - 1) ≠ s) (no : ∀ t, e ≠ .restart y t) :
+     savedRow s (Reads.atCut r y (i+1)) = savedRow s (Reads.atCut r y i) := by
+   let Q : Local ep (pubOf r.1) → Prop := fun L => savedRow s L = savedRow s (Reads.atCut r y i)
+   have hr (L : Local ep (pubOf r.1)) o ds (h : Q L) : Q (recordOwn L o ds) :=
+@@ -744,9 +745,7 @@
+       simp at hd
+     | restart w u =>
+       change w = y at hw
+-      subst w
+-      rw [Run.step, Function.update_self]
+-      rfl
++      exact absurd (hw ▸ rfl) (no u)
+   · cases e <;> simp only [Event.node] at hw <;>
+       rw [Run.step, Function.update_of_ne (Ne.symm hw)] <;> rfl
+ 
+@@ -755,7 +754,8 @@
+ theorem saved_eq_between_cuts (y : V) {a b : Nat} (hab : a ≤ b) (hb : b ≤ r.2.events.length)
+     (other : ∀ i, a ≤ i → i < b → ∀ t, r.2.events[i]? = some (.tick y t) →
+       let sp := params (Reads.atCut r y i)
+-      t = sp.ts (sp.slot t) + 2 * sp.Δ → ↑(sp.slot t - 1) ≠ s) :
++      t = sp.ts (sp.slot t) + 2 * sp.Δ → ↑(sp.slot t - 1) ≠ s)
++    (no : ∀ i, a ≤ i → i < b → ∀ t, r.2.events[i]? ≠ some (.restart y t)) :
+     (Reads.atCut r y b).node.ac.saved s = (Reads.atCut r y a).node.ac.saved s := by
+   induction b, hab using Nat.le_induction with
+   | base => rfl
+@@ -764,15 +764,18 @@
+     have he : r.2.events[b]? = some r.2.events[b] := List.getElem?_eq_getElem hlt
+     have hs := savedRow_succ s y he (fun t ht =>
+       other b hab (Nat.lt_succ_self b) t (he.trans (congrArg some ht)))
+-    exact hs.trans (ih (Nat.le_of_lt hlt) (fun i hai hib => other i hai (Nat.lt_succ_of_lt hib)))
++      fun t ht => no b hab (Nat.lt_succ_self b) t (he.trans (congrArg some ht))
++    exact hs.trans (ih (Nat.le_of_lt hlt) (fun i hai hib => other i hai (Nat.lt_succ_of_lt hib))
++      fun i hai hib => no i hai (Nat.lt_succ_of_lt hib))
+ 
+ /-- Positive labels have exactly one possible writing time. Once that tick
+ has occurred, uniqueness of events rules out another write, even on restart. -/
+ theorem saved_eq_after_gate (hv : (epbsSystem ep V).Valid r) (y : V) {j a b : Nat}
+     (hj : 0 < j) (hab : a + 1 ≤ b) (hb : b ≤ r.2.events.length)
+-    (he : r.2.events[a]? = some (.tick y (4 * r.1.ΔAC * j + 6 * r.1.ΔAC))) :
++    (he : r.2.events[a]? = some (.tick y (4 * r.1.ΔAC * j + 6 * r.1.ΔAC)))
++    (no : ∀ i, a < i → i < b → ∀ t, r.2.events[i]? ≠ some (.restart y t)) :
+     (Reads.atCut r y b).node.ac.saved j = (Reads.atCut r y (a+1)).node.ac.saved j := by
+-  apply saved_eq_between_cuts _ y hab hb
++  refine saved_eq_between_cuts _ y hab hb ?_ no
+   intro i hai _ t ht sp hphase hlabel
+   have hlabel' : (sp.slot t - 1 : Nat) = j := by exact_mod_cast hlabel
+   have hslot : sp.slot t = j + 1 := by omega
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Proofs/Correct/Persists.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Proofs/Correct/Persists.lean
+@@ -963,7 +963,15 @@
+   · exact (cover (hf.trans hFi)).elim
+   obtain ⟨_, ⟨B, hB, rfl⟩, _, hroot, _⟩ := (Confirmation.deepest_spec hresult).1.1
+   rw [G'.frame] at hB
+-  refine ⟨x, regular_result_at_later_gate hv hq hij G' G hresult,
++  have no : ∀ k, i < k → k < j → ∀ u, r.2.events[k]? ≠ some (.restart y u) := fun k hik hkj u hk => by
++    have h1 := WithBot.coe_le_coe.mp ((le_restartTime_atCut hv y j k hkj u hk).trans
++      (restart_le_of_awake_tick hv G.tick (evtTime_of_getElem G.tick ▸ awake)))
++    have h2 := evtTime_mono hv hik.le (List.getElem?_eq_some_iff.mp hk).1
++    rw [evtTime_of_getElem hk, evtTime_of_getElem G'.tick] at h2
++    have h3 := hw.trans (le_add_of_nonneg_right (show (0 : Time) ≤ 6 * r.1.ΔAC by linarith [r.1.ΔAC_pos]))
++    have h4 : (4 * r.1.ΔAC * q + 6 * r.1.ΔAC : Time) ≤ 4 * r.1.ΔAC * q := (h2.trans h1).trans hw
++    linarith [r.1.ΔAC_pos]
++  refine ⟨x, regular_result_at_later_gate hv hq hij no G' G hresult,
+     outage_call_extends clean G.log G.cut hH ⟨B, ?_, hroot⟩ (runExtends_of_call hv
+       (honestCut_of_le hv (by omega) hH) G'.log G'.cut hax) (Or.inr (by rwa [G.frame]))⟩
+   exact (fgBeforeCall_tree_bounds y j 0).1 (store_tree_mono_le (r := r) (v := y) hij.le hj.le hB.1)
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Proofs/Correct/RestoredLockSlow.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Proofs/Correct/RestoredLockSlow.lean
+@@ -207,9 +207,11 @@
+     let A := L.node.ac
+     let Φ := Goldilocks.Node.frame L.node
+     have hAnch := AC.erase_anchored (AC.nodeChain_iff.mp hChain).2.1
++    by_cases hc : c = .restart
++    · subst c; exact ⟨fun _ _ => rfl, h.2⟩
+     refine ⟨fun m hm => ?_, fun k hk hkf => ?_⟩
+     · change ((epbsAC sp).step L.key A Φ t c).1.saved m = none
+-      rw [AC.step_keeps_saved A Φ t L.key c m (fun _ _ _ h => by omega)]
++      rw [AC.step_keeps_saved A Φ t L.key c m (fun _ _ _ h => by omega) hc]
+       exact h.1 m hm
+     by_cases hTick : c = .tick
+     · subst c
+@@ -261,7 +263,7 @@
+     · intro L t hC _ h _
+       exact acStep L t .tick hC h
+     · intro L k t _ _ h
+-      exact h
++      exact ⟨fun _ _ => rfl, h.2⟩
+   exact (Family.nodeLiftOn_atCut r lift y i (fun _ _ _ _ _ _ => ⟨trivial, trivial⟩)).1.2 l hl hf
+ 
+ /-- **A slow lock of an honest cut is below an earlier honest HEAD.** -/
 --- a/ConsensusLean/Instances/EpbsGoldilocks/Spec/AC.lean
 +++ b/ConsensusLean/Instances/EpbsGoldilocks/Spec/AC.lean
 @@ -428,7 +428,7 @@

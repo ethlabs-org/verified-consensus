@@ -65,7 +65,7 @@ abbrev Carries (L : Local ep p) (o : Object p.n) (ds : List (Item p.n × Nat)) (
     (∀ a ∈ i.atts, a.WellFormed) ∧
     d = Function.update L.node.ac.declarations B.root
       (let held := i.header.heads.held.filter fun v => v.slot + 1 = s
-      ⟨held, i.header.heads.support ∩ held⟩)
+      ⟨held, i.header.heads.support⟩)
 
 end Family
 

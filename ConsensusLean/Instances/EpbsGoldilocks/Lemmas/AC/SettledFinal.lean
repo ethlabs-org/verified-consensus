@@ -193,7 +193,7 @@ theorem ingest_harmless {L : Local ep p}
       have hroot : L.node.fg.blocks B.root = none := Option.isNone_iff_eq_none.mp hguard.1
       let held := i.header.heads.held.filter fun v => v.slot + 1 = s
       let dec := Function.update L.node.ac.declarations B.root
-        (⟨held, i.header.heads.support ∩ held⟩ : Declaration p.n Node)
+        (⟨held, i.header.heads.support⟩ : Declaration p.n Node)
       let U₀ : Local ep p := { L with
         seen := o :: L.seen
         node := {L.node with ac := {L.node.ac with declarations := dec}} }

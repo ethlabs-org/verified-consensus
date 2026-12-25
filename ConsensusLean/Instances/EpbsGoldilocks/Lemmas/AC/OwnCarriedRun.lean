@@ -806,7 +806,7 @@ theorem oCut_atCut (hv : (epbsSystem ep V).Valid r) (v : V) (i : Nat) :
         obtain ⟨h1, h2, h3, h4, h5, h6⟩ := (oCut_iff r v).mp ih
         exact (oCut_iff r v).mpr ⟨h1, h2, h3, h4, fun o ho =>
           not_future_mono (h5 o ho) (hle.trans hev), fun m hm => h6 m (hm.of_sub
-            (List.nil_subset _) (List.nil_subset _) (fun _ h => h) (fun _ h => h))⟩
+            (fun _ h => h) (fun _ h => h) (fun _ h => h) (fun _ h => h))⟩
       · push Not at hr
         obtain ⟨S, hJ⟩ := event_jq hv he hw hr ih
         exact oCut_end hJ hob1

@@ -589,7 +589,7 @@ Only a joined regular tick of this very label may overwrite the row. -/
 theorem step_keeps_saved {sp : Goldilocks.AC.ACParams} (A : State sp.n)
     (Φ : Frame sp.n) (t : Time) (self : Fin sp.n) (c : (epbsAC sp).Call) (j : Int)
     (other : c = .tick → joined sp (eraseState A) t →
-      t = sp.ts (sp.slot t) + 2 * sp.Δ → ↑(sp.slot t - 1) ≠ j) :
+      t = sp.ts (sp.slot t) + 2 * sp.Δ → ↑(sp.slot t - 1) ≠ j) (hc : c ≠ .restart := by nofun) :
     ((epbsAC sp).step self A Φ t c).1.saved j = A.saved j := by
   classical
   cases c with
@@ -608,7 +608,8 @@ theorem step_keeps_saved {sp : Goldilocks.AC.ACParams} (A : State sp.n)
     rw [tryHead_saved, optimistic_saved]
     unfold U
     split <;> rfl
-  | toFG | restart => rfl
+  | toFG => rfl
+  | restart => exact absurd rfl hc
   | proposal =>
     change (proposal sp (eraseState A) (eraseFrame Φ) t).1.saved j = _
     unfold proposal
@@ -711,7 +712,7 @@ private theorem savedRow_succ (y : V) {i : Nat} {e}
     (he : r.2.events[i]? = some e)
     (other : ∀ t, e = .tick y t →
       let sp := params (Reads.atCut r y i)
-      t = sp.ts (sp.slot t) + 2 * sp.Δ → ↑(sp.slot t - 1) ≠ s) :
+      t = sp.ts (sp.slot t) + 2 * sp.Δ → ↑(sp.slot t - 1) ≠ s) (no : ∀ t, e ≠ .restart y t) :
     savedRow s (Reads.atCut r y (i+1)) = savedRow s (Reads.atCut r y i) := by
   let Q : Local ep (pubOf r.1) → Prop := fun L => savedRow s L = savedRow s (Reads.atCut r y i)
   have hr (L : Local ep (pubOf r.1)) o ds (h : Q L) : Q (recordOwn L o ds) :=
@@ -744,9 +745,7 @@ private theorem savedRow_succ (y : V) {i : Nat} {e}
       simp at hd
     | restart w u =>
       change w = y at hw
-      subst w
-      rw [Run.step, Function.update_self]
-      rfl
+      exact absurd (hw ▸ rfl) (no u)
   · cases e <;> simp only [Event.node] at hw <;>
       rw [Run.step, Function.update_of_ne (Ne.symm hw)] <;> rfl
 
@@ -755,7 +754,8 @@ tick for that row. The half-open interval contains the intervening events. -/
 theorem saved_eq_between_cuts (y : V) {a b : Nat} (hab : a ≤ b) (hb : b ≤ r.2.events.length)
     (other : ∀ i, a ≤ i → i < b → ∀ t, r.2.events[i]? = some (.tick y t) →
       let sp := params (Reads.atCut r y i)
-      t = sp.ts (sp.slot t) + 2 * sp.Δ → ↑(sp.slot t - 1) ≠ s) :
+      t = sp.ts (sp.slot t) + 2 * sp.Δ → ↑(sp.slot t - 1) ≠ s)
+    (no : ∀ i, a ≤ i → i < b → ∀ t, r.2.events[i]? ≠ some (.restart y t)) :
     (Reads.atCut r y b).node.ac.saved s = (Reads.atCut r y a).node.ac.saved s := by
   induction b, hab using Nat.le_induction with
   | base => rfl
@@ -764,15 +764,18 @@ theorem saved_eq_between_cuts (y : V) {a b : Nat} (hab : a ≤ b) (hb : b ≤ r.
     have he : r.2.events[b]? = some r.2.events[b] := List.getElem?_eq_getElem hlt
     have hs := savedRow_succ s y he (fun t ht =>
       other b hab (Nat.lt_succ_self b) t (he.trans (congrArg some ht)))
-    exact hs.trans (ih (Nat.le_of_lt hlt) (fun i hai hib => other i hai (Nat.lt_succ_of_lt hib)))
+      fun t ht => no b hab (Nat.lt_succ_self b) t (he.trans (congrArg some ht))
+    exact hs.trans (ih (Nat.le_of_lt hlt) (fun i hai hib => other i hai (Nat.lt_succ_of_lt hib))
+      fun i hai hib => no i hai (Nat.lt_succ_of_lt hib))
 
 /-- Positive labels have exactly one possible writing time. Once that tick
 has occurred, uniqueness of events rules out another write, even on restart. -/
 theorem saved_eq_after_gate (hv : (epbsSystem ep V).Valid r) (y : V) {j a b : Nat}
     (hj : 0 < j) (hab : a + 1 ≤ b) (hb : b ≤ r.2.events.length)
-    (he : r.2.events[a]? = some (.tick y (4 * r.1.ΔAC * j + 6 * r.1.ΔAC))) :
+    (he : r.2.events[a]? = some (.tick y (4 * r.1.ΔAC * j + 6 * r.1.ΔAC)))
+    (no : ∀ i, a < i → i < b → ∀ t, r.2.events[i]? ≠ some (.restart y t)) :
     (Reads.atCut r y b).node.ac.saved j = (Reads.atCut r y (a+1)).node.ac.saved j := by
-  apply saved_eq_between_cuts _ y hab hb
+  refine saved_eq_between_cuts _ y hab hb ?_ no
   intro i hai _ t ht sp hphase hlabel
   have hlabel' : (sp.slot t - 1 : Nat) = j := by exact_mod_cast hlabel
   have hslot : sp.slot t = j + 1 := by omega

@@ -40,11 +40,12 @@ open Family Model AC
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {r : (epbsSystem ep V).Run}
   {s₀ : Start}
 
-/-- A restart's logged entry leaves an empty PTC pool. -/
+/-- A restart's logged entry leaves the PTC pool of the next cut. -/
 private theorem restart_entry_ptc {y : V} {k p : Nat} {w : Time}
     (hev : r.2.events[k]? = some (.restart y w))
     {e : LogEntry (Family.params (Reads.atCut r y k))} (he : (eventLog r y k)[p]? = some e) :
-    e.acPost.ptc = [] := by
+    e.acPost.ptc = (Reads.atCut r y (k + 1)).node.ac.ptc := by
+  rw [(Compat.atCut_succ_restart hev).2]
   have hm := List.mem_of_getElem? he
   unfold eventLog at hm
   simp only [hev, ite_true] at hm
@@ -73,8 +74,7 @@ private theorem entry_ptc_cut (hv : (epbsSystem ep V).Valid r) {y : V} {k p : Na
   | restart v t =>
     change v = y at hn
     subst hn
-    rw [restart_entry_ptc hev he] at hx
-    cases hx
+    exact restart_entry_ptc hev he ▸ hx
 
 private theorem timeOk_atCut' (hv : (epbsSystem ep V).Valid r) (y : V) {i : Nat}
     (hi : i < r.2.events.length) : TimeOk (evtTime r i) (Reads.atCut r y i) :=

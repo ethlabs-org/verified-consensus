@@ -744,7 +744,7 @@ private theorem ingest_envelopes_subset (L : Local ep p) (o : Wire.Object p.n)
             let held := i.header.heads.held.filter fun v => v.slot + 1 = slot
             let U : Local ep p := {L with node := {L.node with ac := {L.node.ac with
               declarations := Function.update L.node.ac.declarations B.root
-                (⟨held, i.header.heads.support ∩ held⟩ : Declaration p.n Node)}}}
+                (⟨held, i.header.heads.support⟩ : Declaration p.n Node)}}}
             exact (onBlock_envelopes U B).symm ▸ List.Subset.refl _
           · rw [ite_eq_right h]
 
@@ -1622,7 +1622,7 @@ theorem locallyBacked_atCut (v : V) (i : Nat) : LocallyBacked (Reads.atCut r v i
           change w = v at hw
           subst w
           rw [Run.step, Function.update_self]
-          exact ⟨fun _ h => (nomatch h), fun _ h => (nomatch h)⟩
+          exact ⟨fun x h => ih.1 x h, fun x h => ih.2 x h⟩
       · cases e <;> simp only [Event.node] at hw <;>
         rw [Run.step, Function.update_of_ne (Ne.symm hw)] <;> exact ih
 

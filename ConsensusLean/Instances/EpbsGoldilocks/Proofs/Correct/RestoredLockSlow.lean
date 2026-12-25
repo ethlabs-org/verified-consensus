@@ -207,9 +207,11 @@ private theorem slowLock_slot_pos (r : (epbsSystem ep V).Run) (y : V) (i : Nat) 
     let A := L.node.ac
     let Φ := Goldilocks.Node.frame L.node
     have hAnch := AC.erase_anchored (AC.nodeChain_iff.mp hChain).2.1
+    by_cases hc : c = .restart
+    · subst c; exact ⟨fun _ _ => rfl, h.2⟩
     refine ⟨fun m hm => ?_, fun k hk hkf => ?_⟩
     · change ((epbsAC sp).step L.key A Φ t c).1.saved m = none
-      rw [AC.step_keeps_saved A Φ t L.key c m (fun _ _ _ h => by omega)]
+      rw [AC.step_keeps_saved A Φ t L.key c m (fun _ _ _ h => by omega) hc]
       exact h.1 m hm
     by_cases hTick : c = .tick
     · subst c
@@ -261,7 +263,7 @@ private theorem slowLock_slot_pos (r : (epbsSystem ep V).Run) (y : V) (i : Nat) 
     · intro L t hC _ h _
       exact acStep L t .tick hC h
     · intro L k t _ _ h
-      exact h
+      exact ⟨fun _ _ => rfl, h.2⟩
   exact (Family.nodeLiftOn_atCut r lift y i (fun _ _ _ _ _ _ => ⟨trivial, trivial⟩)).1.2 l hl hf
 
 /-- **A slow lock of an honest cut is below an earlier honest HEAD.** -/

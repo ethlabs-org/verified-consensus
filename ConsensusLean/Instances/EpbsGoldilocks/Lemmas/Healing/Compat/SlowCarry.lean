@@ -122,7 +122,7 @@ private theorem AC.tick_saved {sp : Goldilocks.AC.ACParams} (A : State sp.n)
 open Classical in
 /-- No AC call other than the joined regular tick can change a saved row. -/
 private theorem AC.step_saved {sp : Goldilocks.AC.ACParams} (A : State sp.n)
-    (Φ : Frame sp.n) (t : Time) (self : Fin sp.n) (c : (epbsAC sp).Call) :
+    (Φ : Frame sp.n) (t : Time) (self : Fin sp.n) (c : (epbsAC sp).Call) (hc : c ≠ .restart) :
     ((epbsAC sp).step self A Φ t c).1.saved =
       if c = .tick ∧ joined sp (eraseState A) t ∧ 0 < sp.slot t ∧
           t = sp.ts (sp.slot t) + 2 * sp.Δ then
@@ -131,7 +131,7 @@ private theorem AC.step_saved {sp : Goldilocks.AC.ACParams} (A : State sp.n)
   cases c <;> simp only [reduceCtorEq, false_and, ite_false, true_and]
   case tick => exact tick_saved (eraseState A) (eraseFrame Φ) t self
   case toFG => rfl
-  case restart => rfl
+  case restart => exact absurd rfl hc
   case proposal =>
     change (proposal sp (eraseState A) (eraseFrame Φ) t).1.saved = A.saved
     unfold proposal
@@ -305,7 +305,7 @@ private theorem savedRow_lift {ep : EpbsParams} {p : Model.Public}
           Confirmation.getConfirmation q.frame s q.heads = some x := by
       obtain ⟨q, hq, hk, hs', hconf⟩ := h hs
       exact ⟨q, hqs ▸ List.mem_append_right _ hq, hk, hs', hconf⟩
-    rw [AC.step_saved (sp := sp) A Φ t L.key c] at hx'
+    rw [AC.step_saved (sp := sp) A Φ t L.key c hc] at hx'
     split at hx'
     · rename_i hreg
       rw [AC.regular_saved_tally] at hx'
@@ -325,7 +325,8 @@ private theorem savedRow_lift {ep : EpbsParams} {p : Model.Public}
       fun L U _ _ h _ _ ⟨_, _, _, _, _, he⟩ => ?_,
       fun L m _ _ h _ _ => acStep L L.time (.message m) nofun h,
       fun L B _ _ h _ _ => ?_, fun _ _ _ _ h _ => h,
-      fun L t _ _ h _ => acStep L t .tick nofun h, fun _ _ _ _ _ h => h⟩
+      fun L t _ _ h _ => acStep L t .tick nofun h, fun _ _ _ _ _ _ h => by
+        change (none : Option Node) = some x at h; cases h⟩
     · intro _ _ h
       change (none : Option Node) = some x at h
       cases h

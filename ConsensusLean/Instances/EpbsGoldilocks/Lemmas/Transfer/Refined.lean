@@ -957,7 +957,12 @@ theorem cast_heads_carrier_of_honestProposal {V : Type} [Fintype V] [DecidableEq
     hpTime ▸ slot_at_start r _ (s + 1)
   have hCarrier : A.declarations Q.root = p.heads := by
     rw [hDecl Q hMem, declOf_eq, hs, hHeads]
-    exact proposer_heads_admission_eq (proposed_read_walkInput r hs hQ.1 hp hpk) hpSlot
+    have h := congrArg Declaration.held
+      (proposer_heads_admission_eq (proposed_read_walkInput r hs hQ.1 hp hpk) hpSlot)
+    have h' : ∀ v ∈ p.heads.held, v.slot + 1 = s + 1 := fun v hv => by
+      rw [← h] at hv
+      exact (Finset.mem_filter.mp hv).2
+    rw [Finset.filter_true_of_mem h']
   have hFiltered := proposer_heads_admission_eq (proposed_read_walkInput r hs hQ.1 hp hpk) hpSlot
   have hBatch v (hv : v ∈ p.heads.held) : v.slot = s := by
     rw [← congrArg Declaration.held hFiltered] at hv

@@ -963,7 +963,15 @@ private theorem outage_writer_saved_rows {r : (epbsSystem ep V).Run} (clean : Cl
   · exact (cover (hf.trans hFi)).elim
   obtain ⟨_, ⟨B, hB, rfl⟩, _, hroot, _⟩ := (Confirmation.deepest_spec hresult).1.1
   rw [G'.frame] at hB
-  refine ⟨x, regular_result_at_later_gate hv hq hij G' G hresult,
+  have no : ∀ k, i < k → k < j → ∀ u, r.2.events[k]? ≠ some (.restart y u) := fun k hik hkj u hk => by
+    have h1 := WithBot.coe_le_coe.mp ((le_restartTime_atCut hv y j k hkj u hk).trans
+      (restart_le_of_awake_tick hv G.tick (evtTime_of_getElem G.tick ▸ awake)))
+    have h2 := evtTime_mono hv hik.le (List.getElem?_eq_some_iff.mp hk).1
+    rw [evtTime_of_getElem hk, evtTime_of_getElem G'.tick] at h2
+    have h3 := hw.trans (le_add_of_nonneg_right (show (0 : Time) ≤ 6 * r.1.ΔAC by linarith [r.1.ΔAC_pos]))
+    have h4 : (4 * r.1.ΔAC * q + 6 * r.1.ΔAC : Time) ≤ 4 * r.1.ΔAC * q := (h2.trans h1).trans hw
+    linarith [r.1.ΔAC_pos]
+  refine ⟨x, regular_result_at_later_gate hv hq hij no G' G hresult,
     outage_call_extends clean G.log G.cut hH ⟨B, ?_, hroot⟩ (runExtends_of_call hv
       (honestCut_of_le hv (by omega) hH) G'.log G'.cut hax) (Or.inr (by rwa [G.frame]))⟩
   exact (fgBeforeCall_tree_bounds y j 0).1 (store_tree_mono_le (r := r) (v := y) hij.le hj.le hB.1)

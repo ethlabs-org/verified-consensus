@@ -744,9 +744,10 @@ theorem outage_holder_writer_logged (hv : (epbsSystem ep V).Valid r)
 
 open Classical in
 /-- The successful tally of a gate, not the vetoed confirmation record, is the row
-available to a later gate, even if the validator restarted in between. -/
+available to a later gate, if the validator did not restart in between. -/
 theorem regular_result_at_later_gate (hv : (epbsSystem ep V).Valid r) {y : V} {q s i j : Nat}
-    (hq : 0 < q) (hij : i < j) {e : LogEntry (Family.params (Reads.atCut r y i))}
+    (hq : 0 < q) (hij : i < j) (no : ∀ k, i < k → k < j → ∀ t, r.2.events[k]? ≠ some (.restart y t))
+    {e : LogEntry (Family.params (Reads.atCut r y i))}
     {ℓ : Goldilocks.ACLabel (epbsAC (Family.params (Reads.atCut r y i)))}
     {f : LogEntry (Family.params (Reads.atCut r y j))}
     {κ : Goldilocks.ACLabel (epbsAC (Family.params (Reads.atCut r y j)))}
@@ -761,7 +762,7 @@ theorem regular_result_at_later_gate (hv : (epbsSystem ep V).Valid r) {y : V} {q
   have first' :=
     first_call_of_tick hv G'.tick (hv.tick_awake _ _ (List.mem_of_getElem? G'.tick)) G'.log
   rw [first'.1.2.2.2.2, saved_eq_after_gate hv y hq hij
-    (List.getElem?_eq_some_iff.mp G'.tick).1.le G.tick, first.2.2, G.saved]
+    (List.getElem?_eq_some_iff.mp G'.tick).1.le G.tick no, first.2.2, G.saved]
   rw (config := { transparency := .default }) [AC.regular_saved, Function.update_self]
   exact hresult
 

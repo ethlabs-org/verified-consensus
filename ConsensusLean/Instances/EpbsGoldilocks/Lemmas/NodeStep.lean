@@ -41,11 +41,11 @@ structure Admits (st : NodeSt ep p hn) (B : Beacon p.n) : Prop where
 /-- The declaration that a node installs with a block: the previous slot's entries of its header. -/
 def declOf {n : Nat} (B : Beacon n) : Declaration n Node :=
   ⟨B.acPayload.heads.held.filter fun v => v.slot + 1 = B.slot,
-    B.acPayload.heads.support ∩ B.acPayload.heads.held.filter fun v => v.slot + 1 = B.slot⟩
+    B.acPayload.heads.support⟩
 
 theorem declOf_eq {n : Nat} (B : Beacon n) : declOf B =
     ⟨B.acPayload.heads.held.filter fun v => v.slot + 1 = B.slot,
-      B.acPayload.heads.support ∩ B.acPayload.heads.held.filter fun v => v.slot + 1 = B.slot⟩ := by
+      B.acPayload.heads.support⟩ := by
   rfl
 
 theorem declOf_erase {n : Nat} (B : Beacon n) : declOf (eraseBlock B) = declOf B := by rfl

@@ -255,8 +255,7 @@ theorem seated_atCut {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid r
         rw [hn] at hs
         exact ih.1 s hs
       · rw [hn] at he'
-        change e ∈ ([] : List _) at he'
-        cases he'
+        exact ih.2 e he'
     · exact nodeStepOn_succ r (seated_step hv fun _ => True) v j
         (fun _ _ _ _ => ⟨trivial, trivial⟩) (fun t h => hr ⟨t, h⟩) ih
 

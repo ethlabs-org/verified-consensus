@@ -731,8 +731,7 @@ private theorem ownInv_atCut (v : V) : ∀ i, OwnInv r v i := by
               · change c ∈ ([] : List _) at hc
                 cases hc
               · exact (RelHeadIn.nil ha).elim
-            · change e ∈ ([] : List _) at he
-              cases he
+            · exact Or.inl he
         · refine ⟨[], ?_, fun τ hs => by
             rcases hs with h | ⟨_, h⟩ <;> rw [he] at h <;> cases h <;> exact absurd rfl hw⟩
           rw [hstep]

@@ -282,8 +282,8 @@ theorem step_newHeld (self : Fin sp.n) (A : State sp.n) (Ψ : Frame sp.n) (t : T
   | restart =>
     exfalso
     cases m with
-    | head v => obtain ⟨u, hu⟩ := hh; cases hu
-    | ptc v => obtain ⟨u, hu⟩ := hh; cases hu
+    | head v => exact hnE hh
+    | ptc v => exact hnE hh
     | bid b => exact hnE hh
     | envelope p => exact hnE hh
     | observation o => exact hnE hh

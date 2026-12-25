@@ -89,9 +89,10 @@ theorem PtcFrame.event (y : V) {i : Nat} {t : Time} (ht : 0 ≤ t)
   · rw [← CallLog.deliverLog_state]
     exact PtcFrame.deliver r.2 ht y _ o
 
-/-- A restart of `y` empties its PTC pool. -/
+/-- A restart of `y` keeps its PTC pool. -/
 private theorem atCut_succ_restart_ptc {y : V} {i : Nat} {w : Time}
-    (he : r.2.events[i]? = some (.restart y w)) : (Reads.atCut r y (i + 1)).node.ac.ptc = [] := by
+    (he : r.2.events[i]? = some (.restart y w)) : (Reads.atCut r y (i + 1)).node.ac.ptc =
+      (Reads.atCut r y i).node.ac.ptc := by
   rw [(Compat.atCut_succ_restart he).2]
   rfl
 
@@ -155,7 +156,7 @@ theorem ptcInv (hv : (epbsSystem ep V).Valid r) (y : V) (i : Nat) : PtcInv r y i
       · exact ⟨i, Nat.lt_succ_self i, hs, (ptc_stamp_event hv hs hx hxi).le⟩
     · have h := atCut_succ_restart_ptc he
       refine ⟨ptcNodup_iff.mpr ?_, ptcSlotOk_iff.mpr ?_, ?_⟩ <;> rw [h]
-      exacts [List.nodup_nil, nofun, nofun]
+      exacts [ptcNodup_iff.mp ih.1, ptcSlotOk_iff.mp ih.2.1, fun x => old]
 
 /-- **An event's new PTC entries are admitted by it, stamped at its time.** -/
 private theorem ptc_admitted_event (hv : (epbsSystem ep V).Valid r) (y : V) (j : Nat)
@@ -169,7 +170,7 @@ private theorem ptc_admitted_event (hv : (epbsSystem ep V).Valid r) (y : V) (j :
     obtain ⟨ℓ, hℓ, hE⟩ := ptcAdmit_iff.mp hE
     exact ⟨⟨trivial, hs.lt_length, e, he, ℓ, hℓ, hE⟩, ptc_stamp_event hv hs hx hxn⟩
   · rw [atCut_succ_restart_ptc he] at hx
-    cases hx
+    exact absurd hx hxn
 
 /-- **A pooled PTC ballot was sent or admitted by the node at an earlier event, at its stamp.** -/
 theorem pool_ptc_admitted (hv : (epbsSystem ep V).Valid r) {y : V} {i : Nat}

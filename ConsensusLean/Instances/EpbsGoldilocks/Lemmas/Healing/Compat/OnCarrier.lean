@@ -300,8 +300,7 @@ private theorem moved_atCut_succ {r : (epbsSystem ep V).Run} (hv : (epbsSystem e
       obtain ⟨X, hX, hXr⟩ := (AC.nodeChain_iff.mp hc0).2.2.1 l hl
       exact Or.inl ⟨l, hl, hf, rfl, X, hX, hXr, X, hX, hXr, .refl⟩
     · rw [hn] at he'
-      change e ∈ ([] : List _) at he'
-      cases he'
+      exact Or.inl he'
   · have h := Family.nodeStepOn_succ_exact r hv
       (Compat.moved_step r _ (Family.cutTime_succ_mem hv hj).1 _) v j ?_ (fun t h => hr ⟨t, h⟩)
       ⟨Compat.moved_refl hc0, Compat.grows_refl _, Compat.stamp_iff.mpr fun e he => Or.inl he⟩

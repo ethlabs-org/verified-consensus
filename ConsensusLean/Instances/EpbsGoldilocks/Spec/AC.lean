@@ -428,7 +428,7 @@ noncomputable def epbsAC (sp : Goldilocks.AC.ACParams) : Goldilocks.NodeAC sp.to
       AC.beacon sp (eraseFrame Φ) (AC.refinedTip sp (eraseState A) (eraseFrame Φ) t)
     head := fun A Φ t => AC.beacon sp (eraseFrame Φ)
       (AC.outputHead sp (eraseState A) (eraseFrame Φ) t)
-    restart := fun _ A _ t => ({eraseState A with heads := [], ptc := [], restartTime := t},[]) }
+    restart := fun _ A _ t => ({eraseState A with saved := (fun _ => none), restartTime := t},[]) }
 
 end Consensus.EpbsGoldilocks
 

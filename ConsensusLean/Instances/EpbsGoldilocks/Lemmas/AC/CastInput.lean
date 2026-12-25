@@ -1104,7 +1104,7 @@ private theorem CastAppend.ingest (L : Local ep p) (o : Wire.Object p.n)
             let held := i.header.heads.held.filter fun v => v.slot + 1 = slot
             let U : Local ep p := {L with node := {L.node with ac := {L.node.ac with
               declarations := Function.update L.node.ac.declarations B.root
-                (⟨held, i.header.heads.support ∩ held⟩ : Declaration p.n Node)}}}
+                (⟨held, i.header.heads.support⟩ : Declaration p.n Node)}}}
             refine CastAppend.onBlock U B ⟨bc_congr hb.1, hb.2.1.update
               (Option.isNone_iff_eq_none.mp h.1) _ rfl rfl,
               AC.nodeChain_keep hb.2.2.1 rfl rfl,
@@ -1121,7 +1121,7 @@ private theorem CastAppend.ingest (L : Local ep p) (o : Wire.Object p.n)
             change Function.update L.node.ac.declarations B.root _ B.root = declOf B
             rw [Function.update_self, declOf_eq]
             change _ = (⟨i.header.heads.held.filter fun v => v.slot + 1 = i.slot,
-              i.header.heads.support ∩ i.header.heads.held.filter fun v => v.slot + 1 = i.slot⟩ :
+              i.header.heads.support⟩ :
                 Declaration p.n Node)
             rw [h.2.1]
           · rw [ite_eq_right h]

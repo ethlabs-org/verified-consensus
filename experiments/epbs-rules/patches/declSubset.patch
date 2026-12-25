@@ -1,3 +1,127 @@
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/CastInput.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/CastInput.lean
+@@ -1109,7 +1109,7 @@
+             let held := i.header.heads.held.filter fun v => v.slot + 1 = slot
+             let U : Local ep p := {L with node := {L.node with ac := {L.node.ac with
+               declarations := Function.update L.node.ac.declarations B.root
+-                (⟨held, i.header.heads.support ∩ held⟩ : Declaration p.n Node)}}}
++                (⟨held, i.header.heads.support⟩ : Declaration p.n Node)}}}
+             refine CastAppend.onBlock U B ⟨bc_congr hb.1, hb.2.1.update
+               (Option.isNone_iff_eq_none.mp h.1) _ rfl rfl,
+               AC.nodeChain_keep hb.2.2.1 rfl rfl,
+@@ -1126,7 +1126,7 @@
+             change Function.update L.node.ac.declarations B.root _ B.root = declOf B
+             rw [Function.update_self, declOf_eq]
+             change _ = (⟨i.header.heads.held.filter fun v => v.slot + 1 = i.slot,
+-              i.header.heads.support ∩ i.header.heads.held.filter fun v => v.slot + 1 = i.slot⟩ :
++              i.header.heads.support⟩ :
+                 Declaration p.n Node)
+             rw [h.2.1]
+           · rw [ite_eq_right h]
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/RunInvariants.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/RunInvariants.lean
+@@ -744,7 +744,7 @@
+             let held := i.header.heads.held.filter fun v => v.slot + 1 = slot
+             let U : Local ep p := {L with node := {L.node with ac := {L.node.ac with
+               declarations := Function.update L.node.ac.declarations B.root
+-                (⟨held, i.header.heads.support ∩ held⟩ : Declaration p.n Node)}}}
++                (⟨held, i.header.heads.support⟩ : Declaration p.n Node)}}}
+             exact (onBlock_envelopes U B).symm ▸ List.Subset.refl _
+           · rw [ite_eq_right h]
+ 
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/SettledFinal.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/SettledFinal.lean
+@@ -193,7 +193,7 @@
+       have hroot : L.node.fg.blocks B.root = none := Option.isNone_iff_eq_none.mp hguard.1
+       let held := i.header.heads.held.filter fun v => v.slot + 1 = s
+       let dec := Function.update L.node.ac.declarations B.root
+-        (⟨held, i.header.heads.support ∩ held⟩ : Declaration p.n Node)
++        (⟨held, i.header.heads.support⟩ : Declaration p.n Node)
+       let U₀ : Local ep p := { L with
+         seen := o :: L.seen
+         node := {L.node with ac := {L.node.ac with declarations := dec}} }
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/SettledStep.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/SettledStep.lean
+@@ -504,12 +504,12 @@
+         let B := i.beacon ep.genesisRoot dg k
+         let held := i.header.heads.held.filter fun v => v.slot + 1 = s
+         let dec := Function.update L.node.ac.declarations B.root
+-          (⟨held, i.header.heads.support ∩ held⟩ : Declaration p.n Node)
++          (⟨held, i.header.heads.support⟩ : Declaration p.n Node)
+         let U₀ : Local ep p := { L' with
+           node := {L.node with ac := {L.node.ac with declarations := dec}} }
+         have hroot : L.node.fg.blocks B.root = none := Option.isNone_iff_eq_none.mp hguard.1
+         have hd₀ := declare_step (L := L') (hh.of_eq rfl rfl) B.root hroot
+-          ⟨held, i.header.heads.support ∩ held⟩
++          ⟨held, i.header.heads.support⟩
+         have hn₀ : AC.NodeChain U₀.node := AC.nodeChain_keep hn rfl rfl
+         have hh₀ : Headers U₀ := hh.of_eq rfl rfl
+         have hbind : ∀ Q ∈ U₀.node.fg.tree, B.parent = some Q.root →
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/FGProjection/Calls.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/FGProjection/Calls.lean
+@@ -85,7 +85,7 @@
+             ∀ e ∈ env, e.Binds P id) ∧
+           (∀ a ∈ i.atts, a.WellFormed) then
+         let held := i.header.heads.held.filter fun v => v.slot+1 = s
+-        let decl : Declaration p.n Node := ⟨held,i.header.heads.support ∩ held⟩
++        let decl : Declaration p.n Node := ⟨held,i.header.heads.support⟩
+         let A := {L.node.ac with declarations := Function.update L.node.ac.declarations root decl}
+         let L := {L with node := {L.node with ac := A}}
+         fgCalls (Goldilocks.Node.onBlock L.key L.node L.time B).2
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/IngestInd.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/IngestInd.lean
+@@ -65,7 +65,7 @@
+     (∀ a ∈ i.atts, a.WellFormed) ∧
+     d = Function.update L.node.ac.declarations B.root
+       (let held := i.header.heads.held.filter fun v => v.slot + 1 = s
+-      ⟨held, i.header.heads.support ∩ held⟩)
++      ⟨held, i.header.heads.support⟩)
+ 
+ end Family
+ 
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/NodeStep.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/NodeStep.lean
+@@ -43,11 +43,11 @@
+ /-- The declaration that a node installs with a block: the previous slot's entries of its header. -/
+ def declOf {n : Nat} (B : Beacon n) : Declaration n Node :=
+   ⟨B.acPayload.heads.held.filter fun v => v.slot + 1 = B.slot,
+-    B.acPayload.heads.support ∩ B.acPayload.heads.held.filter fun v => v.slot + 1 = B.slot⟩
++    B.acPayload.heads.support⟩
+ 
+ theorem declOf_eq {n : Nat} (B : Beacon n) : declOf B =
+     ⟨B.acPayload.heads.held.filter fun v => v.slot + 1 = B.slot,
+-      B.acPayload.heads.support ∩ B.acPayload.heads.held.filter fun v => v.slot + 1 = B.slot⟩ := by
++      B.acPayload.heads.support⟩ := by
+   rfl
+ 
+ theorem declOf_erase {n : Nat} (B : Beacon n) : declOf (eraseBlock B) = declOf B := by rfl
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Transfer/Refined.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Transfer/Refined.lean
+@@ -962,7 +962,12 @@
+     hpTime ▸ slot_at_start r _ (s + 1)
+   have hCarrier : A.declarations Q.root = p.heads := by
+     rw [hDecl Q hMem, declOf_eq, hs, hHeads]
+-    exact proposer_heads_admission_eq (proposed_read_walkInput r hs hQ.1 hp hpk) hpSlot
++    have h := congrArg Declaration.held
++      (proposer_heads_admission_eq (proposed_read_walkInput r hs hQ.1 hp hpk) hpSlot)
++    have h' : ∀ v ∈ p.heads.held, v.slot + 1 = s + 1 := fun v hv => by
++      rw [← h] at hv
++      exact (Finset.mem_filter.mp hv).2
++    rw [Finset.filter_true_of_mem h']
+   have hFiltered := proposer_heads_admission_eq (proposed_read_walkInput r hs hQ.1 hp hpk) hpSlot
+   have hBatch v (hv : v ∈ p.heads.held) : v.slot = s := by
+     rw [← congrArg Declaration.held hFiltered] at hv
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Milestones/Spec/CallLog.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Milestones/Spec/CallLog.lean
+@@ -66,7 +66,7 @@
+             ∀ e ∈ env, e.Binds P id) ∧
+           (∀ a ∈ i.atts, a.WellFormed) then
+         let held := i.header.heads.held.filter fun v => v.slot+1 = s
+-        let decl : Declaration p.n Node := ⟨held,i.header.heads.support ∩ held⟩
++        let decl : Declaration p.n Node := ⟨held,i.header.heads.support⟩
+         let A := {L.node.ac with declarations := Function.update L.node.ac.declarations root decl}
+         let L := {L with node := {L.node with ac := A}}
+         let r := Goldilocks.Node.onBlock L.key L.node L.time B
 --- a/ConsensusLean/Instances/EpbsGoldilocks/Spec/Family.lean
 +++ b/ConsensusLean/Instances/EpbsGoldilocks/Spec/Family.lean
 @@ -353,7 +353,7 @@

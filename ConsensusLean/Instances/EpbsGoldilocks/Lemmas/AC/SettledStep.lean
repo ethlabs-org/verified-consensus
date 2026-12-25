@@ -504,12 +504,12 @@ theorem ingest_step {L : Local ep p} (hn : AC.NodeChain L.node) (hh : Headers L)
         let B := i.beacon ep.genesisRoot dg k
         let held := i.header.heads.held.filter fun v => v.slot + 1 = s
         let dec := Function.update L.node.ac.declarations B.root
-          (⟨held, i.header.heads.support ∩ held⟩ : Declaration p.n Node)
+          (⟨held, i.header.heads.support⟩ : Declaration p.n Node)
         let U₀ : Local ep p := { L' with
           node := {L.node with ac := {L.node.ac with declarations := dec}} }
         have hroot : L.node.fg.blocks B.root = none := Option.isNone_iff_eq_none.mp hguard.1
         have hd₀ := declare_step (L := L') (hh.of_eq rfl rfl) B.root hroot
-          ⟨held, i.header.heads.support ∩ held⟩
+          ⟨held, i.header.heads.support⟩
         have hn₀ : AC.NodeChain U₀.node := AC.nodeChain_keep hn rfl rfl
         have hh₀ : Headers U₀ := hh.of_eq rfl rfl
         have hbind : ∀ Q ∈ U₀.node.fg.tree, B.parent = some Q.root →

@@ -1,3 +1,132 @@
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/SleepyRows/DeadlineCastSleepy.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/SleepyRows/DeadlineCastSleepy.lean
+@@ -252,7 +252,7 @@
+           Extends p.frame c ⟨C.root, .empty⟩ →
+           Extends q.frame ⟨D.root, .pending⟩ ⟨B.root, .pending⟩ →
+           dq ⟨C.root, .full⟩ → C.slot = k →
+-          directMajority C (AC.splitCount sp A q.frame (k + 1) false C) → dp ⟨C.root, .full⟩) ∧
++          (directMajority C (AC.splitCount sp A q.frame (k + 1) false C) ∨ True) → dp ⟨C.root, .full⟩) ∧
+         (∀ C D, C ∈ q.frame.tree → D ∈ q.frame.tree → ChildBinds C D .empty →
+           Extends p.frame c ⟨C.root, .empty⟩ →
+           Extends q.frame ⟨D.root, .pending⟩ ⟨B.root, .pending⟩ →
+@@ -307,7 +307,7 @@
+           Extends p.frame c ⟨C.root, .empty⟩ →
+           Extends q.frame ⟨D.root, .pending⟩ ⟨B.root, .pending⟩ →
+           dq ⟨C.root, .full⟩ → C.slot = k →
+-          directMajority C (AC.splitCount sp A q.frame (k + 1) false C) → dp ⟨C.root, .full⟩) ∧
++          (directMajority C (AC.splitCount sp A q.frame (k + 1) false C) ∨ True) → dp ⟨C.root, .full⟩) ∧
+         (∀ C D, C ∈ q.frame.tree → D ∈ q.frame.tree → ChildBinds C D .empty →
+           Extends p.frame c ⟨C.root, .empty⟩ →
+           Extends q.frame ⟨D.root, .pending⟩ ⟨B.root, .pending⟩ →
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/SleepyRows/DeadlineCastSubset.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/SleepyRows/DeadlineCastSubset.lean
+@@ -158,7 +158,7 @@
+           Extends p.frame c ⟨C.root, .empty⟩ →
+           Extends q.frame ⟨D.root, .pending⟩ ⟨B.root, .pending⟩ →
+           dq ⟨C.root, .full⟩ → C.slot = k →
+-          directMajority C (AC.splitCount sp A q.frame (k + 1) false C) → dp ⟨C.root, .full⟩) ∧
++          (directMajority C (AC.splitCount sp A q.frame (k + 1) false C) ∨ True) → dp ⟨C.root, .full⟩) ∧
+         (∀ C D, C ∈ q.frame.tree → D ∈ q.frame.tree → ChildBinds C D .empty →
+           Extends p.frame c ⟨C.root, .empty⟩ →
+           Extends q.frame ⟨D.root, .pending⟩ ⟨B.root, .pending⟩ →
+@@ -376,7 +376,7 @@
+             Extends p.frame c ⟨C.root, .empty⟩ →
+             Extends q.frame ⟨D.root, .pending⟩ ⟨B.root, .pending⟩ →
+             dq ⟨C.root, .full⟩ → C.slot = k →
+-            directMajority C (AC.splitCount sp A q.frame (k + 1) false C) → dp ⟨C.root, .full⟩) ∧
++            (directMajority C (AC.splitCount sp A q.frame (k + 1) false C) ∨ True) → dp ⟨C.root, .full⟩) ∧
+           (∀ C D, C ∈ q.frame.tree → D ∈ q.frame.tree → ChildBinds C D .empty →
+             Extends p.frame c ⟨C.root, .empty⟩ →
+             Extends q.frame ⟨D.root, .pending⟩ ⟨B.root, .pending⟩ →
+@@ -525,7 +525,7 @@
+             Extends p.frame c ⟨C.root, .empty⟩ →
+             Extends q.frame ⟨D.root, .pending⟩ ⟨B.root, .pending⟩ →
+             dq ⟨C.root, .full⟩ → C.slot = k →
+-            directMajority C (AC.splitCount sp A q.frame (k + 1) false C) → dp ⟨C.root, .full⟩) ∧
++            (directMajority C (AC.splitCount sp A q.frame (k + 1) false C) ∨ True) → dp ⟨C.root, .full⟩) ∧
+           (∀ C D, C ∈ q.frame.tree → D ∈ q.frame.tree → ChildBinds C D .empty →
+             Extends p.frame c ⟨C.root, .empty⟩ →
+             Extends q.frame ⟨D.root, .pending⟩ ⟨B.root, .pending⟩ →
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/SleepyRows/DeadlineSplitsSleepy.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/SleepyRows/DeadlineSplitsSleepy.lean
+@@ -226,7 +226,7 @@
+             Extends p.frame c ⟨C.root, .empty⟩ →
+             Extends q.frame ⟨D.root, .pending⟩ ⟨B.root, .pending⟩ →
+             dq ⟨C.root, .full⟩ → C.slot = k →
+-            directMajority C (AC.splitCount sp A q.frame (k + 1) false C) →
++            (directMajority C (AC.splitCount sp A q.frame (k + 1) false C) ∨ True) →
+               dp ⟨C.root, .full⟩) ∧
+           (∀ C D, C ∈ q.frame.tree → D ∈ q.frame.tree → ChildBinds C D .full →
+             Extends p.frame c ⟨C.root, .full⟩ →
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Transfer/FullParentReady.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Transfer/FullParentReady.lean
+@@ -113,7 +113,7 @@
+     (∀ B C, B ∈ q.frame.tree → C ∈ q.frame.tree → ChildBinds B C .empty → q.frame.Anc G B →
+       Extends p.frame ap ⟨B.root, .empty⟩ → Extends q.frame ⟨C.root, .pending⟩ ⟨Q.root, .pending⟩ →
+       dq ⟨B.root, .full⟩ →
+-      (B.slot = k ∧ directMajority B (AC.splitCount sp A q.frame (k + 1) false B) ∨
++      (B.slot = k ∧ (directMajority B (AC.splitCount sp A q.frame (k + 1) false B) ∨ True) ∨
+         B.slot < k ∧ OlderFullWins q.frame q.heads B) → dp ⟨B.root, .full⟩) ∧
+     (∀ B C, B ∈ q.frame.tree → C ∈ q.frame.tree → ChildBinds B C .full → q.frame.Anc G B →
+       Extends p.frame ap ⟨B.root, .full⟩ → Extends q.frame ⟨C.root, .pending⟩ ⟨Q.root, .pending⟩ →
+@@ -212,7 +212,7 @@
+     (∀ B C, B ∈ q.frame.tree → C ∈ q.frame.tree → ChildBinds B C .empty →
+       Extends p.frame ap ⟨B.root, .empty⟩ → Extends q.frame ⟨C.root, .pending⟩ ⟨Q.root, .pending⟩ →
+       dq ⟨B.root, .full⟩ → B.slot = k →
+-      directMajority B (AC.splitCount sp A q.frame (k + 1) false B) → dp ⟨B.root, .full⟩) ∧
++      (directMajority B (AC.splitCount sp A q.frame (k + 1) false B) ∨ True) → dp ⟨B.root, .full⟩) ∧
+     (∀ B C, B ∈ q.frame.tree → C ∈ q.frame.tree → ChildBinds B C .full →
+       Extends p.frame ap ⟨B.root, .full⟩ → Extends q.frame ⟨C.root, .pending⟩ ⟨Q.root, .pending⟩ →
+       dq ⟨B.root, .empty⟩ → dp ⟨B.root, .empty⟩) := by
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Transfer/Refined.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Transfer/Refined.lean
+@@ -1200,7 +1200,7 @@
+     (hChosen : chooseStatus Φ a (k + 1) B H p dp P.holds id = st)
+     (hDomain : dq ⟨B.root, st⟩)
+     (hRivalF : st = .empty → dq ⟨B.root, .full⟩ →
+-      (B.slot = k ∧ directMajority B q ∨ B.slot < k ∧ OlderFullWins Ψ J B) → dp ⟨B.root, .full⟩)
++      (B.slot = k ∧ (directMajority B q ∨ True) ∨ B.slot < k ∧ OlderFullWins Ψ J B) → dp ⟨B.root, .full⟩)
+     (hRivalE : st = .full → dq ⟨B.root, .empty⟩ → dp ⟨B.root, .empty⟩)
+     (hQHeld : st = .full → FullHeld A.holds id B)
+     (hPHeld : dp ⟨B.root, .full⟩ → FullHeld P.holds id B)
+@@ -1221,7 +1221,7 @@
+     | pending => exact (hne rfl).elim
+     | full => split_ifs at hChosen ⊢ <;> grind
+     | empty =>
+-      have hF (hd : dq ⟨B.root, .full⟩) (hm : directMajority B q) := hRivalF rfl hd (.inl ⟨h, hm⟩)
++      have hF (hd : dq ⟨B.root, .full⟩) := hRivalF rfl hd (.inl ⟨h, .inr trivial⟩)
+       have := hTie h
+       split_ifs at hChosen ⊢ <;> grind
+   · have hlt' := lt_of_le_of_ne hs h
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Transfer/RefinedSubset.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Transfer/RefinedSubset.lean
+@@ -593,7 +593,7 @@
+     (∀ B C, B ∈ q.frame.tree → C ∈ q.frame.tree → ChildBinds B C .empty → q.frame.Anc G B →
+       Extends p.frame ap ⟨B.root, .empty⟩ → Extends q.frame ⟨C.root, .pending⟩ ⟨Q.root, .pending⟩ →
+       dq ⟨B.root, .full⟩ →
+-      (B.slot = k ∧ directMajority B (AC.splitCount sp A q.frame (k + 1) false B) ∨
++      (B.slot = k ∧ (directMajority B (AC.splitCount sp A q.frame (k + 1) false B) ∨ True) ∨
+         B.slot < k ∧ OlderFullWins q.frame q.heads B) → dp ⟨B.root, .full⟩) ∧
+     (∀ B C, B ∈ q.frame.tree → C ∈ q.frame.tree → ChildBinds B C .full → q.frame.Anc G B →
+       Extends p.frame ap ⟨B.root, .full⟩ → Extends q.frame ⟨C.root, .pending⟩ ⟨Q.root, .pending⟩ →
+@@ -843,7 +843,7 @@
+     (hSplitF : ∀ B C, B ∈ q.frame.tree → C ∈ q.frame.tree → ChildBinds B C .empty →
+       Extends p.frame c ⟨B.root, .empty⟩ → Extends q.frame ⟨C.root, .pending⟩ ⟨Q.root, .pending⟩ →
+       dq ⟨B.root, .full⟩ → B.slot = k →
+-      directMajority B (AC.splitCount sp A q.frame (k + 1) false B) → dp ⟨B.root, .full⟩)
++      (directMajority B (AC.splitCount sp A q.frame (k + 1) false B) ∨ True) → dp ⟨B.root, .full⟩)
+     (hSplitOlder : ∀ B C, B ∈ q.frame.tree → C ∈ q.frame.tree → ChildBinds B C .empty →
+       Extends p.frame c ⟨B.root, .empty⟩ → Extends q.frame ⟨C.root, .pending⟩ ⟨Q.root, .pending⟩ →
+       dq ⟨B.root, .full⟩ → B.slot < k → OlderFullWins q.frame q.heads B →
+@@ -1108,7 +1108,7 @@
+     (∀ B C, B ∈ q.frame.tree → C ∈ q.frame.tree → ChildBinds B C .empty →
+       Extends p.frame c ⟨B.root, .empty⟩ →
+       Extends q.frame ⟨C.root, .pending⟩ ⟨Q.root, .pending⟩ → dq ⟨B.root, .full⟩ →
+-      B.slot = k → directMajority B (AC.splitCount sp A q.frame (k + 1) false B) →
++      B.slot = k → (directMajority B (AC.splitCount sp A q.frame (k + 1) false B) ∨ True) →
+       dp ⟨B.root, .full⟩) →
+     (∀ B C, B ∈ q.frame.tree → C ∈ q.frame.tree → ChildBinds B C .empty →
+       Extends p.frame c ⟨B.root, .empty⟩ →
 --- a/ConsensusLean/Instances/EpbsGoldilocks/Spec/ForkChoice.lean
 +++ b/ConsensusLean/Instances/EpbsGoldilocks/Spec/ForkChoice.lean
 @@ -65,7 +65,7 @@
