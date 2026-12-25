@@ -102,7 +102,6 @@ noncomputable def goldilocksFamily (S : Setup) : ProtocolFamily schema := fun pu
 def goldilocksLeaders (S : Setup) : Leaders (goldilocksFamily S) where
   grid pub := ⟨4 * pub.ΔAC, mul_pos (by decide) pub.ΔAC_pos⟩
   role _ s := ShapeRole.proposer s
-  committee pub t := S.vote.participationKind.map (.duty (t / (4 * pub.ΔAC)).toNat)
 
 /-- The transactions in a Goldilocks object: those of a block that is signed in the proposer role of
 its own slot, decoded as the ledger decodes them (`ledgerOf`). All other objects list none. -/

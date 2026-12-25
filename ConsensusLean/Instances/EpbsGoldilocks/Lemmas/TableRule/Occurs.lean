@@ -29,14 +29,14 @@ theorem epbs_weighted_occurs (ep : EpbsParams) (M : Mechanism) (V : Type) [Finty
     (live : ∀ (hn : 1 ≤ Fintype.card V) {E : Env V} (rho : Model.Run (epbsFamily ep) E),
       rho.ExecutionValid → ¬ rho.HashCollision →
       NoFaultyQuorum M (epbsHost ep (pubOf E) hn) rho →
-      Sleepy (epbsLeaders ep) (epbsAdvert ep) rho →
+      Sleepy (epbsAdvert ep) rho →
       ∀ cap g, cap ≠ .final → epbsSchema.output cap = some g → ∀ i,
         LedOn (epbsLeaders ep) (epbsAdvert ep) rho cap i 0 rho.horizon →
         (reads rho).TxLive (delays rho (epbsAdvert ep).params.catchUp) g 0
           (delays rho ((epbsAdvert ep).params.latency cap i))) :
     let L := epbsLeaders ep
     let K := epbsAdvert ep
-    Occurs L K (weighted L K M (epbsHost ep)) V := by
+    Occurs L K (weighted K M (epbsHost ep)) V := by
   intro L K
   have h5 : 5 ≤ Fintype.card V := Correct.room_population hr
   have h1 : 1 < K.params.β * Fintype.card V := by
@@ -52,7 +52,7 @@ theorem epbs_weighted_occurs (ep : EpbsParams) (M : Mechanism) (V : Type) [Finty
       ((L.progress V).withValid (Correct.QuietRun ep V)) K.contract := by
     rw [← Correct.epbsLeaders_progress]
     exact Correct.realizable_quiet hr
-  exact occurs_of_realizable_on Correct.epbsLeaders_observes (fun _ h => h.1) real
+  exact occurs_of_realizable_on (fun _ h => h.1) real
     (fun _ _ q _ h => ⟨(TableRule.healthy_iff.1 h).2, fun hn =>
       quiet_faultsBelow (zero q hn) q.2 h1 (by omega)⟩)
     (fun _ q _ h => ⟨h, fun hn => quiet_noFaultyQuorum (zero q hn) q.2 (by omega)⟩)

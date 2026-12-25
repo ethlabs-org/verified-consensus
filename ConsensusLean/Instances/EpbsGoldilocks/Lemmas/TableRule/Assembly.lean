@@ -61,7 +61,7 @@ proofs. -/
 private theorem healthyFacts (hS : ep.quorum = M.quorum) (hM : M.HandsOver) (hn : 1 ≤ (pubOf E).n)
     (rho : Model.Run (epbsFamily ep) E) (hv : rho.ExecutionValid)
     (hc : ¬ rho.HashCollision) {g : Time}
-    (service : HealthyService (epbsLeaders ep) (epbsAdvert ep) rho
+    (service : HealthyService (epbsAdvert ep) rho
       g) (bound : FaultsBelow (epbsAdvert ep) M
       (epbsHost ep (pubOf E) hn) rho) : HealthyFacts hn rho g :=
   healthyFacts_iff.2 ⟨service.1, service.2.1, service.2.2.1, service.2.2.2,

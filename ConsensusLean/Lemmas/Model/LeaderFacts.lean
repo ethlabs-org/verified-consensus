@@ -40,7 +40,7 @@ abbrev ReadsLeaders (L : Leaders F) (V : Type) [Fintype V] [DecidableEq V] : Pro
 /-- One committee at all times, and for every validator a selection in which it leads all slots. -/
 abbrev CanLead (L : Leaders F) (pub : Public) : Prop :=
   ∃ D : Finset (Fin pub.n), ∀ q, ∃ sel, (F pub).SelAdmits sel ∧
-    (∀ n, sel (L.role pub n) = {q}) ∧ ∀ t, (L.committee pub t).elim Finset.univ sel = D
+    (∀ n, sel (L.role pub n) = {q}) ∧ ∀ t, ((F pub).participationRole t).elim Finset.univ sel = D
 
 /-- What is in a mempool arrived in time. -/
 theorem mem_mempool {V : Type} {inbox : V → Time → List Tx} {v : V} {t : Time} {x : Tx}
