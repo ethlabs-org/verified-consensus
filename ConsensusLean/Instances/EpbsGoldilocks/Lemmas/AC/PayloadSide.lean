@@ -26,28 +26,6 @@ open Goldilocks.AC (ACParams)
 
 variable {sp : ACParams}
 
-/-- The erased tree of a node with the bound, as the call-level setting of `SlotOk`. -/
-private theorem erased_setting' {c : Nat} {nd : Goldilocks.NodeState (epbsAC sp)}
-    (hn : NodeChain nd) (h : LockSlot c nd) :
-    (eraseFrame (Goldilocks.Node.frame nd)).tree ⊆ eraseBlock '' nd.fg.tree ∧
-    Set.InjOn (fun B : Beacon sp.n => B.root) (eraseBlock '' nd.fg.tree) ∧
-    (∀ X ∈ eraseBlock '' nd.fg.tree, X.slot ≤ c) ∧
-    (eraseFrame (Goldilocks.Node.frame nd)).F ∈ (eraseFrame (Goldilocks.Node.frame nd)).tree ∧
-    ∀ l ∈ nd.ac.locks, SlotOk (eraseBlock '' nd.fg.tree) c l := by
-  obtain ⟨hr, -, -, -⟩ := nodeChain_iff.mp hn
-  obtain ⟨hT, hL⟩ := lockSlot_iff.mp h
-  have hcoh := (Store.accepted_tree _ _ _ nd.fg hr).2.1
-  refine ⟨?_, ?_, ?_, erase_F_mem hr, fun l hl =>
-    slotOk_iff.mpr ⟨(hL l hl).1, refinedBelow_iff.mpr fun hp => ?_⟩⟩
-  · rintro _ ⟨X, hX, rfl⟩
-    exact ⟨X, hX.1, rfl⟩
-  · rintro _ ⟨X, hX, rfl⟩ _ ⟨Y, hY, rfl⟩ he
-    rw [hcoh.1 hX hY he]
-  · rintro _ ⟨X, hX, rfl⟩
-    exact hT X hX
-  · obtain ⟨X, hX, hr', hs⟩ := (hL l hl).2 hp
-    exact ⟨eraseBlock X, ⟨X, hX, rfl⟩, hr', hs⟩
-
 /-- A node named below `c` does not extend the FULL child of a block of slot `c`; nor does a
 PENDING node with a block of slot at most `c`. -/
 theorem not_extends_full_of_refinedBelow {Φ : Frame sp.n} {T : Set (Beacon sp.n)} {c : Nat}
@@ -130,7 +108,7 @@ theorem payload_side_conditions (hn : NodeChain nd) (hls : LockSlot s nd)
       ¬ Extends Φ ⟨X.root, .full⟩ l.target) ∧
     (∀ C ∈ Φ.tree, C.root = X.root → ¬ Extends Φ ⟨C.root, .full⟩ (walk sp A Φ t false).2.1) := by
   intro Φ A
-  obtain ⟨hsub, hRT, hTc, hFt, hA⟩ := erased_setting' hn hls
+  obtain ⟨hsub, hRT, hTc, hFt, hA⟩ := lockSlot_erased hn hls
   subst hs
   have hXT : eraseBlock X ∈ eraseBlock '' nd.fg.tree := ⟨X, hX, rfl⟩
   have hXc : (eraseBlock X).slot = sp.slot t := hXs
