@@ -150,7 +150,6 @@ private theorem clean_after_call {sp : Goldilocks.AC.ACParams} {s₀ : State sp.
     (h : ∀ B ∈ Φ.tree, B.acPayload.paymentEvidence = []) :
     ∀ B ∈ Φ'.tree, B.acPayload.paymentEvidence = [] := by
   cases c <;> try { rw [show Φ' = Φ from hc.2]; exact h }
-  case message => rw [show Φ' = Φ from hc.2.1]; exact h
   case block C =>
     intro B hB
     rw [hc.2.1.tree_eq] at hB

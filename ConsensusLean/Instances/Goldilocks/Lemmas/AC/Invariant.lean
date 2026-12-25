@@ -246,7 +246,6 @@ private theorem Inv.step {FGP : Type} {U : Set (Blk sp.n FGP)} (hU : Coherent U)
       cases c with
       | block B => exact absurd ⟨B, rfl⟩ hb
       | restart => exact absurd rfl hr
-      | message m => exact hok.2.1
       | _ => exact hok.2
     exact ⟨h.frame, h.genesis, ht', hp, hoth ▸ hold, hoth ▸ h.stamp_parent⟩
 
