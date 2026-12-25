@@ -791,7 +791,8 @@ about = "untrusted milestone layer: the generic AC interface (any AC), A.Reachab
 
 [[layer]]
 name = "Instances.Goldilocks.Milestones.Spec.GoldilocksAC"
-prefixes = ["ConsensusLean.Instances.Goldilocks.Milestones.Spec.AC.Committee",
+prefixes = ["ConsensusLean.Instances.Goldilocks.Milestones.Spec.AC.Candidates",
+            "ConsensusLean.Instances.Goldilocks.Milestones.Spec.AC.Committee",
             "ConsensusLean.Instances.Goldilocks.Milestones.Spec.AC.CommitteeRun",
             "ConsensusLean.Instances.Goldilocks.Milestones.Spec.AC.Confirmation",
             "ConsensusLean.Instances.Goldilocks.Milestones.Spec.AC.Events",
