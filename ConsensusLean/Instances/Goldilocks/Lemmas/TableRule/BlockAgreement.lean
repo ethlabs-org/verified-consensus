@@ -28,7 +28,7 @@ theorem compiled_blockAgreement {M : Mechanism} (S : Setup) (hS : S.quorum = M.q
     (hg : schema.output cap = some g) :
     let L := shapeLeaders S
     let K := goldilocksAdvert A
-    let R := weighted L K M (compiledHost S)
+    let R := weighted K M (compiledHost S)
     (R.sleepy rho →
       (chainTrace rho).ReadySafe (delays rho K.params.catchUp) g 0 ∨ rho.HashCollision) ∧
     ∀ i gst, R.healthy rho gst →
@@ -40,7 +40,7 @@ theorem compiled_blockAgreement {M : Mechanism} (S : Setup) (hS : S.quorum = M.q
   · exact ⟨fun _ => Or.inr hcol, fun _ _ _ _ => Or.inr hcol⟩
   have hcap : cap = .available ∨ cap = .stable := by cases cap <;> simp_all
   refine ⟨fun hs => ?_, fun i gst hh led => ?_⟩
-  · have hsys := (sleepy_iff (K := K) (shapeLeaders_observes _) rho).2 hs.1
+  · have hsys := (sleepy_iff (K := K) rho).2 hs.1
     rw [shapeLeaders_progress] at hsys
     exact Obligations.Growing.sleepySafe_of_faultyFail _ A rho hn hv cap g hcap hg hsys
       (compiled_faultyFail S hS rho hn hv hcol (hs.2 hn) rho.horizon)

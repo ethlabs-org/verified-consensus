@@ -118,7 +118,7 @@ theorem advert_contract : (epbsAdvert ep).contract = epbsContract ep := rfl
 /-- The sleepy guarantees of ePBS, at any timeout. -/
 theorem sleepyCorrect [ep.Stock] : SleepyCorrect (epbsLeaders ep) (epbsAdvert ep) := by
   intro V _ _ E rho hs
-  refine or_failure_of_valid hs (sleepyRun_of_rows epbsLeaders_observes ?_ ?_ ?_ rho)
+  refine or_failure_of_valid hs (sleepyRun_of_rows ?_ ?_ ?_ rho)
   · rw [← epbsLeaders_progress, advert_contract]
     exact sleepySafe_of sleepyRowInputs
   · rw [← epbsLeaders_progress, advert_contract]
@@ -130,7 +130,7 @@ theorem sleepyCorrect [ep.Stock] : SleepyCorrect (epbsLeaders ep) (epbsAdvert ep
 /-- The healthy guarantees of ePBS, if the timeout is at least three FG gaps. -/
 theorem healthyCorrect [ep.Stock] (ht : 3 * ep.fgSlots ≤ ep.timeout) :
     HealthyCorrect (epbsLeaders ep) (epbsAdvert ep) :=
-  .of_system epbsLeaders_observes fun V _ _ => by
+  .of_system fun V _ _ => by
     rw [← epbsLeaders_progress]; exact (correct_of_valid (V := V) (ep := ep) ht).behaviour
 
 /-- **ePBS Goldilocks is correct**, on single runs. -/
@@ -148,7 +148,7 @@ theorem regimes_occur : EpbsRegimesOccur := by
       (((epbsLeaders ep).progress V).withValid (QuietRun ep V)) (epbsAdvert ep).contract := by
     rw [← epbsLeaders_progress]
     exact realizable_quiet hr
-  exact occurs_of_realizable_on epbsLeaders_observes (fun _ h => h.1) real
+  exact occurs_of_realizable_on (fun _ h => h.1) real
     (fun _ _ _ _ h => h) (fun _ _ _ h => h) (fun _ _ _ _ _ _ h => h)
 
 private theorem healthyCastFrame {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid r)

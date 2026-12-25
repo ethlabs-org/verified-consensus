@@ -394,7 +394,7 @@ theorem meetsObligations_realizable_small :
 `regimesOccur` gives runs in every regime. -/
 theorem goldilocksCorrect_occurs_small :
     Occurs (goldilocksLeaders setupSmall) (goldilocksAdvert assumptionsSmall)
-      (regimes (goldilocksLeaders setupSmall) (goldilocksAdvert assumptionsSmall)) (Fin 5) :=
+      (regimes (goldilocksAdvert assumptionsSmall)) (Fin 5) :=
   Consensus.Goldilocks.regimesOccur setupSmall assumptionsSmall (Fin 5) (fun _ => rfl)
     (((meetsObligations_optimalFaultTolerance setupSmall assumptionsSmall).room_iff _).mpr
       (by decide))
@@ -404,10 +404,10 @@ signature was forged and no collision was seen, so the sleepy guarantees hold. -
 theorem sleepyCorrect_without_failure :
     ∃ (E : Env (Fin 5)) (rho : Model.Run (goldilocksFamily setupSmall) E),
       rho.StructuralValid ∧ ¬ rho.Forgery ∧ ¬ rho.HashCollision ∧
-      Sleepy (goldilocksLeaders setupSmall) (goldilocksAdvert assumptionsSmall) rho ∧
+      Sleepy (goldilocksAdvert assumptionsSmall) rho ∧
       SleepyRun (goldilocksLeaders setupSmall) (goldilocksAdvert assumptionsSmall) rho
-        (Sleepy (goldilocksLeaders setupSmall) (goldilocksAdvert assumptionsSmall) rho)
-        (Outage (goldilocksLeaders setupSmall) (goldilocksAdvert assumptionsSmall) rho) := by
+        (Sleepy (goldilocksAdvert assumptionsSmall) rho)
+        (Outage (goldilocksAdvert assumptionsSmall) rho) := by
   obtain ⟨E, rho, ⟨-, hs, hf, hc⟩, -, ⟨h, -⟩, -⟩ := goldilocksCorrect_occurs_small.sleepy
     .available ⟨1, assumptionsSmall.deepAdmits_one⟩ 2 (by decide)
   exact ⟨E, rho, hs, hf, hc, h, (((Consensus.Goldilocks.goldilocksCorrect.2 setupSmall

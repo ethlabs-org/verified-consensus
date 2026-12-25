@@ -92,8 +92,8 @@ def SameData (rho rho' : Model.Run F E) : Prop :=
 /-- **The outage is noticed**: on a synchronous sleepy run with the same data, the honest node `w`
 reads a transaction as available at a time in the outage; on `rho` it does not. The transaction is
 new: it is submitted when the outage starts, and at no other time. -/
-def Noticed (L : Leaders F) (K : Advert) (rho : Model.Run F E) (b₀ b₁ : Time) : Prop :=
-  ∃ rho' : Model.Run F E, SameData rho rho' ∧ CleanAt E.ΔAC rho' ∧ Sleepy L K rho' ∧
+def Noticed (K : Advert) (rho : Model.Run F E) (b₀ b₁ : Time) : Prop :=
+  ∃ rho' : Model.Run F E, SameData rho rho' ∧ CleanAt E.ΔAC rho' ∧ Sleepy K rho' ∧
     ∃ w t y, b₀ ≤ t ∧ t < b₁ ∧ rho.point.Ready (delays rho K.params.catchUp) w t ∧
       (∃ v, y ∈ rho.submit v b₀) ∧ (∀ v s, y ∈ rho.submit v s → s = b₀) ∧
       ∃ g, O.output .available = some g ∧
@@ -123,7 +123,7 @@ def ReadsLeaders (L : Leaders F) (V : Type) [Fintype V] [DecidableEq V] : Prop :
 /-- One committee at all times, and for every validator a selection in which it leads all slots. -/
 def CanLead (L : Leaders F) (pub : Public) : Prop :=
   ∃ D : Finset (Fin pub.n), ∀ q, ∃ sel, (F pub).SelAdmits sel ∧
-    (∀ n, sel (L.role pub n) = {q}) ∧ ∀ t, (L.committee pub t).elim Finset.univ sel = D
+    (∀ n, sel (L.role pub n) = {q}) ∧ ∀ t, ((F pub).participationRole t).elim Finset.univ sel = D
 
 omit [Fintype V] [DecidableEq V] in
 /-- What is in a mempool arrived in time. -/
@@ -214,7 +214,7 @@ structure Scene (L : Leaders F) (rho : Model.Run F E) (f s q : V) (C : Finset V)
   awake : ∀ v t, E.awake v t = !decide (v = s)
   faulty : ∀ t, rho.faultyAt t ⊆ {f}
   lead : ∀ n ∉ X, rho.sel (L.role (pubOf E) n) = {rho.key.symm q}
-  committee : ∀ t, committee L rho t = C
+  committee : ∀ t, committee rho t = C
   fit : f ∉ C ∧ s ∉ C ∨ Fintype.card V - 1 ≤ C.card ∧ (C.card < Fintype.card V → s ∉ C)
   leader : q ≠ f ∧ q ≠ s
   injects : rho.Injects inj
@@ -263,7 +263,7 @@ theorem cleanAt : CleanAt E.ΔAC (base.blackout b₀ b₁ inj) :=
 theorem txs : (base.blackout b₀ b₁ inj).EagerTxDelivery :=
   eagerRelay_txs _ (by rw [Run.blackout, Run.injectRun, Run.withEvents_eq]; exact S.relay)
 
-private theorem committee_eq : Consensus.committee L (base.blackout b₀ b₁ inj) = fun _ => C := by
+private theorem committee_eq : Consensus.committee (base.blackout b₀ b₁ inj) = fun _ => C := by
   funext t
   rw [← S.committee t, Run.blackout, Run.injectRun, Run.withEvents_eq]
   rfl
@@ -318,7 +318,7 @@ include ha hroom
 
 /-- **The run is in the outage regime**, at all outage times. -/
 theorem outage {T : Time} (hT : OutageTimes K.params E.ΔAC T b₀ b₁) :
-    Outage L K (base.blackout b₀ b₁ inj) T b₀ b₁ := by
+    Outage K (base.blackout b₀ b₁ inj) T b₀ b₁ := by
   have hc : 0 ≤ max (delays (base.blackout b₀ b₁ inj) K.params.catchUp)
       (delays (base.blackout b₀ b₁ inj) K.params.η - 1) :=
     le_max_of_le_left (mul_nonneg (Int.natCast_nonneg _) E.ΔAC_pos.le)
@@ -332,8 +332,8 @@ theorem outage {T : Time} (hT : OutageTimes K.params E.ΔAC T b₀ b₁) :
 /-- A synchronous run of these validators, faults and selection is sleepy. -/
 private theorem sleepy_of {rho : Model.Run F E} (hk : rho.key = base.key) (hs : rho.sel = base.sel)
     {b : Time} (hp : rho.point = { base.point with horizon := b })
-    (hnet : rho.log.PSync rho.point 0) : Sleepy L K rho := by
-  have hc : Consensus.committee L rho = fun _ => C := by
+    (hnet : rho.log.PSync rho.point 0) : Sleepy K rho := by
+  have hc : Consensus.committee rho = fun _ => C := by
     funext t
     rw [← S.committee t]
     unfold Consensus.committee
@@ -348,7 +348,7 @@ private theorem sleepy_of {rho : Model.Run F E} (hk : rho.key = base.key) (hs : 
 
 /-- **The run is sleepy until the outage starts.** -/
 theorem sleepy_before {b : Time} (hb : b ≤ b₀) (hbh : b ≤ base.horizon) :
-    Sleepy L K ((base.blackout b₀ b₁ inj).truncate b) := by
+    Sleepy K ((base.blackout b₀ b₁ inj).truncate b) := by
   obtain ⟨hk, hs, hp⟩ := cut base b₀ b₁ b inj
   have hbh' : b ≤ (base.blackout b₀ b₁ inj).horizon :=
     hbh.trans (Run.withEvents_horizon _ _).ge
@@ -439,7 +439,7 @@ variable {L : Leaders F} {K : Advert} {base : Model.Run F E} {f s q : V} {C : Fi
 include S ha hroom
 
 /-- Without an outage the run is sleepy throughout. -/
-theorem sleepy : Sleepy L K (base.blackout 0 0) :=
+theorem sleepy : Sleepy K (base.blackout 0 0) :=
   S.sleepy_of ha hroom (Run.withEvents_key _ _) (Run.withEvents_sel _ _) Run.blackout_point
     (Run.blackout_psync S.injects S.horizon S.delay le_rfl S.txs)
 
@@ -510,7 +510,7 @@ leader window `i` says how early that transaction was submitted. -/
 structure LateOutage (L : Leaders F) (K : Advert) (Δ : Time) (i : K.Idx) (rho : Model.Run F E)
     (T b₀ b₁ : Time) (u : V) : Prop where
   clean : CleanAt Δ rho
-  outage : Outage L K rho T b₀ b₁
+  outage : Outage K rho T b₀ b₁
   active : OutageActive (delays rho K.params.catchUp) (delays rho K.params.recovery) T b₀ b₁
     rho.point
   /-- The outage uses the whole budget. -/
@@ -527,7 +527,7 @@ structure LateOutage (L : Leaders F) (K : Advert) (Δ : Time) (i : K.Idx) (rho :
   fresh : ∃ g x v a, O.output .stable = some g ∧ x ∈ (reads rho).readAt g u T ∧
     T = a + E.ΔAC + delays rho (K.params.latency .stable i) ∧ rho.point.HonestAt v a ∧
     E.awake v a = true ∧ x ∈ rho.submit v a ∧ ∀ w t, x ∈ rho.submit w t → t = a
-  noticed : (∃ i, K.params.latency .available i + 2 ≤ K.params.budget) → Noticed L K rho b₀ b₁
+  noticed : (∃ i, K.params.latency .available i + 2 ≤ K.params.budget) → Noticed K rho b₀ b₁
 
 variable {L : Leaders F} {K : Advert} {Δ : Time}
 
@@ -576,15 +576,15 @@ theorem exists_scene (h4 : 4 ≤ Fintype.card V) (hΔ : 1 < Δ)
     rintro ⟨m, hm, h⟩
     exact hn (hX m hm n h)
   · unfold committee
-    cases hr : L.committee (pubOf E) t with
+    cases hr : (protoOf F E).participationRole t with
     | none =>
-      have h' : (L.committee (pubOf E) t).elim Finset.univ selq = D := hc t
+      have h' : ((protoOf F E).participationRole t).elim Finset.univ selq = D := hc t
       rw [hr] at h'
       rw [← show Finset.univ = D from h']
       exact (Finset.map_univ_equiv key').symm
     | some r =>
-      have h1 : (L.committee (pubOf E) t).elim Finset.univ selq = D := hc t
-      have h2 : (L.committee (pubOf E) t).elim Finset.univ self = D := hc' t
+      have h1 : ((protoOf F E).participationRole t).elim Finset.univ selq = D := hc t
+      have h2 : ((protoOf F E).participationRole t).elim Finset.univ self = D := hc' t
       rw [hr] at h1 h2
       refine congrArg (Finset.map key'.toEmbedding) ?_
       change sel r = D

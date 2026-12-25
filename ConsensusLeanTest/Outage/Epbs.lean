@@ -112,7 +112,7 @@ theorem epbs_lateOutage :
     ∃ (E : Env V) (rho : Model.Run (epbsFamily ep) E) (T b₀ b₁ : Time) (u : V),
       StaticFaults rho.point ∧ (k : Time) * Δ ≤ T ∧
       LateOutage (epbsLeaders ep) (epbsAdvert ep) Δ i rho T b₀ b₁ u ∧
-      (5 ≤ ep.k → Noticed (epbsLeaders ep) (epbsAdvert ep) rho b₀ b₁) := by
+      (5 ≤ ep.k → Noticed (epbsAdvert ep) rho b₀ b₁) := by
   have : ep.Stock := ⟨hq⟩
   have h5 := Correct.room_population (ep := ep) hr
   obtain ⟨E, rho, T, b₀, b₁, u, hs, hT, h⟩ := exists_lateOutage admissible hr (by omega)

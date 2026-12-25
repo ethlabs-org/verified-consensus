@@ -16,12 +16,11 @@ and Challenge scope"). `EpbsCorrect` gives guarantees on each run that follows t
 namespace Consensus.EpbsGoldilocks
 open Blocks
 
-/-- Slots of four delays, each led by its proposer role; the regimes watch the slot's C1 committee,
-the seats that cast HEAD votes. -/
+/-- Slots of four delays, each led by its proposer role. The regimes watch the slot's C1 committee,
+the seats that cast HEAD votes (`participationRole` of `epbsFamily`). -/
 def epbsLeaders (ep : EpbsParams) : Model.Leaders (epbsFamily ep) where
   grid pub := ⟨4 * pub.ΔAC, Int.mul_pos (by decide) pub.ΔAC_pos⟩
   role _ s := Role.proposer s
-  committee pub t := some (.c1 (t / (4 * pub.ΔAC)).toNat)
 
 /-- What ePBS Goldilocks advertises: its numbers and its leader patterns, at every outer gap of
 `X ≥ 1` slots. The pattern is one proposer for the available and stable
@@ -92,7 +91,7 @@ def EpbsCorrect : Prop :=
 def EpbsRegimesOccur : Prop :=
   ∀ (ep : EpbsParams) (V : Type) [Fintype V] [DecidableEq V],
     (∀ gp, ep.quorum gp = .stock gp.n gp.hn) → (epbsAdvert ep).params.Room (Fintype.card V) →
-      Occurs (epbsLeaders ep) (epbsAdvert ep) (regimes (epbsLeaders ep) (epbsAdvert ep)) V
+      Occurs (epbsLeaders ep) (epbsAdvert ep) (regimes (epbsAdvert ep)) V
 
 end Consensus.EpbsGoldilocks
 

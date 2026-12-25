@@ -23,7 +23,7 @@ variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
 /-- **Every request is finalized by the final deadline** (`SetCorrect.requested`), for any quorum
 rule. -/
 theorem epbs_requested (rho : Model.Run (epbsFamily ep) E) (hn : 1 ≤ (pubOf E).n)
-    (service : HealthyService (epbsLeaders ep) (epbsAdvert ep) rho g)
+    (service : HealthyService (epbsAdvert ep) rho g)
     (led : LedOn (epbsLeaders ep) (epbsAdvert ep) rho .final X (readyFrom (epbsAdvert ep) rho g)
       rho.horizon)
     (fin : AnchorWindow (ep := ep) ⟨E, rho⟩ g X) :
@@ -35,7 +35,7 @@ section Policy
 variable {M : Mechanism} (hS : ep.quorum = M.quorum)
   (rho : Model.Run (epbsFamily ep) E) (hn : 1 ≤ (pubOf E).n)
   (hv : rho.ExecutionValid)
-  (service : HealthyService (epbsLeaders ep) (epbsAdvert ep) rho g)
+  (service : HealthyService (epbsAdvert ep) rho g)
   (led : LedOn (epbsLeaders ep) (epbsAdvert ep) rho .final X
     (readyFrom (epbsAdvert ep) rho g) rho.horizon)
   (fin : AnchorWindow (ep := ep) ⟨E, rho⟩ g X)

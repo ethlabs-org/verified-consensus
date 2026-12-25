@@ -88,7 +88,7 @@ private theorem facts (A : ContractAssumptions S) (V : Type) [Fintype V] [Decida
   TableRule.of_compiled_led S (p := fun _ L _ => LeadersSend L (goldilocksAdvert A) V ∧
       ReadsLeaders L V ∧ ∀ E : Env V, CanLead L (pubOf E))
     ⟨compiled_leadersSend A, compiled_readsLeaders, fun E => exists_lead_selection (goldilocks S)
-      (shapeLeaders_observes S) (fun pub s => congrFun (congrFun (shapeLeaders_role S) pub) s) E
+      (fun pub s => congrFun (congrFun (shapeLeaders_role S) pub) s) E
       (Obligations.meetsObligations_progressFits S A .final ⟨1, A.deepAdmits_one⟩ (pubOf E)) hV⟩
 
 /-- With an outage budget of 15 delays or more (`k ≥ 5`) a transaction can be read as available
@@ -113,7 +113,7 @@ theorem goldilocks_lateOutage :
     ∃ (E : Env V) (rho : Model.Run (goldilocksFamily S) E) (T b₀ b₁ : Time) (u : V),
       StaticFaults rho.point ∧ (k : Time) * Δ ≤ T ∧
       LateOutage (goldilocksLeaders S) (goldilocksAdvert A) Δ i rho T b₀ b₁ u ∧
-      (5 ≤ S.k → Noticed (goldilocksLeaders S) (goldilocksAdvert A) rho b₀ b₁) := by
+      (5 ≤ S.k → Noticed (goldilocksAdvert A) rho b₀ b₁) := by
   have h5 := (Obligations.meetsObligations_optimalFaultTolerance S A).room_iff _ |>.1 hr
   obtain ⟨h1, h2, h3⟩ := facts A V (by omega)
   obtain ⟨E, rho, T, b₀, b₁, u, hs, hT, h⟩ := exists_lateOutage

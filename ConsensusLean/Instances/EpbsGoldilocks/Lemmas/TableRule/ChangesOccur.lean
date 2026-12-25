@@ -28,7 +28,7 @@ private theorem lead_selection (ep : EpbsParams) {V : Type} [Fintype V] (E : Env
     ∃ C : Finset (Fin (Fintype.card V)), ∀ q, ∃ sel,
       (protoOf (epbsFamily ep) E).SelAdmits sel ∧
       (∀ s, sel ((epbsLeaders ep).role (pubOf E) s) = {q}) ∧
-      ∀ t, ((epbsLeaders ep).committee (pubOf E) t).elim Finset.univ sel = C := by
+      ∀ t, ((protoOf (epbsFamily ep) E).participationRole t).elim Finset.univ sel = C := by
   classical
   obtain ⟨C, hC⟩ := SelSpec.admits_exists (.sized ep.headSeats : SelSpec (Fintype.card V))
   refine ⟨C, fun q => ?_⟩
