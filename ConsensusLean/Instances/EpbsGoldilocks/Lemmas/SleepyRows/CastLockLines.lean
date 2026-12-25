@@ -15,21 +15,24 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.EmitOnce
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.SameSlotRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.OptimisticSupporter
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CastOwnBallot
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.StatusNoSplit
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.StatusCover
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.ProposalHonest
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.RefinedCounted
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockExpiry
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CastInput
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockSlot
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.LineDomain
 import ConsensusLean.ProtocolBlocks.Lemmas.Common.Order
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayFrame
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Ptc
 import ConsensusLean.Lemmas.Tactic.Linarith
+import Mathlib.Tactic.Ring
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.SlowCastLocks
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelay
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.SeedAssembly
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.RecordTransport
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.EarlyCut
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.SuccessorCover
 
 /-! # The deadline cast's stored locks lie below a warm proposal
 
@@ -52,43 +55,51 @@ open FGProjection.RunCuts
 
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSystem ep V).Run}
 
+/-- A regular read of slot `s` is at `ts(s + 1) + 2Δ`. -/
+private theorem regular_read_time (hv : (epbsSystem ep V).Valid r) {v : V} {n : Nat}
+    {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r v n) (hk : q.kind = .regular) :
+    evtTime r n = 4 * r.1.ΔAC * (q.slot : Int) + 6 * r.1.ΔAC := by
+  have hnl := (Family.sends_of_talliesAt hv hq).lt_length
+  obtain ⟨-, -, -, -, A, hreg, -⟩ := Family.regular_event hv v hq hk
+  have hT : q.time = 4 * r.1.ΔAC * ((q.slot + 1 : Nat) : Int) + 2 * r.1.ΔAC :=
+    (AC.regTally_iff.mp hreg).1
+  rw [(tally_frame_retained r.2 hv v n hnl q hq).1] at hT
+  change evtTime r n = _ at hT
+  rw [hT]; push_cast; ring
+
 /-- **A confirming read in the first two delays of slot `c` reads slot `c` or later**: an
 optimistic read reads its own slot, and a regular read of slot `s` is at `ts(s + 1) + 2Δ`. -/
 private theorem read_slot_ge (hv : (epbsSystem ep V).Valid r) {v : V} {n c : Nat}
     (hnl : n < r.2.events.length) {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r v n)
-    (hk : q.kind = .regular ∨ q.kind = .optimistic) (hlo : slotStart r c ≤ evtTime r n)
-    (hhi : evtTime r n < slotStart r c + 2 * r.1.ΔAC) : c ≤ q.slot := by
+    {x : Node} (hc : Compat.Confirms (Family.params (Reads.atCut r v n)) q x)
+    (hlo : slotStart r c ≤ evtTime r n) (hhi : evtTime r n < slotStart r c + 2 * r.1.ΔAC) :
+    c ≤ q.slot := by
   by_contra hlc
-  have hqt : q.time = evtTime r n := (tally_frame_retained r.2 hv v n hnl q hq).1
-  rw [← hqt] at hlo hhi
   have hΔ := r.1.ΔAC_pos
-  have hd : (Family.params (Reads.atCut r v n)).Δ = r.1.ΔAC := rfl
-  have hlc' : ((q.slot + 1 : Nat) : Int) ≤ (c : Int) := by exact_mod_cast (by omega)
-  change 4 * r.1.ΔAC * (c : Int) ≤ q.time at hlo
-  change q.time < 4 * r.1.ΔAC * (c : Int) + 2 * r.1.ΔAC at hhi
-  have hmul := mul_le_mul_of_nonneg_left hlc' (by linarith : (0 : Int) ≤ 4 * r.1.ΔAC)
-  rcases hk with hk | hk
-  · obtain ⟨-, -, -, -, A, hreg, -⟩ := Family.regular_event hv v hq hk
-    have hT' := (AC.regTally_iff.mp hreg).1
-    simp only [Goldilocks.AC.ACParams.ts, hd] at hT'
-    -- `q.time = ts(q.slot + 1) + 2Δ` is either before `ts(c)` or at `ts(c) + 2Δ`
-    rcases (show q.slot + 1 < c ∨ q.slot + 1 = c by omega) with hlt | heq
-    · have hlt' : ((q.slot + 1 : Nat) : Int) + 1 ≤ (c : Int) := by exact_mod_cast hlt
-      have := mul_le_mul_of_nonneg_left hlt' (by linarith : (0 : Int) ≤ 4 * r.1.ΔAC)
-      push_cast at this hT'
+  have hlc' : (q.slot : Int) + 1 ≤ (c : Int) := by exact_mod_cast (by omega)
+  change 4 * r.1.ΔAC * (c : Int) ≤ _ at hlo
+  change _ < 4 * r.1.ΔAC * (c : Int) + 2 * r.1.ΔAC at hhi
+  rcases Compat.confirms_iff.mp hc with ⟨hk, -⟩ | ⟨hk, -⟩
+  · have hT := regular_read_time hv hq hk
+    -- the read is either before `ts(c)` or at `ts(c) + 2Δ`
+    rcases hlc'.lt_or_eq with hlt | heq
+    · have := mul_le_mul_of_nonneg_left (Int.add_one_le_of_lt hlt)
+        (by linarith : (0 : Int) ≤ 4 * r.1.ΔAC)
       linarith
-    · rw [heq] at hT'
+    · rw [← heq] at hhi
       linarith
-  · have h2 := (AC.optTally_iff.mp (Family.optimistic_event hv v hq hk)).2.1
-    simp only [Goldilocks.AC.ACParams.ts, hd] at h2
-    push_cast at hmul h2
+  · have h2 : q.time < 4 * r.1.ΔAC * (q.slot : Int) + 2 * r.1.ΔAC :=
+      (AC.optTally_iff.mp (Family.optimistic_event hv v hq hk)).2.1
+    rw [(tally_frame_retained r.2 hv v n hnl q hq).1] at h2
+    change evtTime r n < _ at h2
+    have := mul_le_mul_of_nonneg_left hlc' (by linarith : (0 : Int) ≤ 4 * r.1.ΔAC)
     linarith
 
 /-- **Locks of earlier slots are carried through the first two delays of a slot.** If every event
 from cut `n₀` to cut `n` lies in `[ts(c), ts(c) + 2Δ)`, every lock of slot below `c` held by `v`
 at cut `n` is a lock held at cut `n₀`, of the same kind and slot, moved down in the store at `n`
 (`read_slot_ge`). -/
-theorem locks_carried_since (hv : (epbsSystem ep V).Valid r) (v : V) {n₀ c : Nat} :
+private theorem locks_carried_since (hv : (epbsSystem ep V).Valid r) (v : V) {n₀ c : Nat} :
     ∀ n, n₀ ≤ n → n ≤ r.2.events.length →
       (∀ m, n₀ ≤ m → m < n →
         slotStart r c ≤ evtTime r m ∧ evtTime r m < slotStart r c + 2 * r.1.ΔAC) →
@@ -102,135 +113,21 @@ theorem locks_carried_since (hv : (epbsSystem ep V).Valid r) (v : V) {n₀ c : N
     intro hlen hT l hl hlc
     have hnl : n < r.2.events.length := by omega
     obtain ⟨qs, hqs, hS⟩ := Compat.wMoved_iff.mp (wMoved_atCut_succ (r := r) v (j := n))
-    have hgrow : (Reads.atCut r v n).node.fg.tree ⊆ (Reads.atCut r v (n + 1)).node.fg.tree :=
-      store_grows_atCut_succ v
     rcases hS l hl with ⟨l₁, h₁, hf₁, hs₁, hx⟩ | ⟨q, hq, hqs', -, ⟨x, hc, -⟩, -, -⟩
     · obtain ⟨l₀, h₀, hf₀, hs₀, hx₀⟩ := ih hnl.le (fun m h1 h2 => hT m h1 (by omega)) l₁ h₁
         (hs₁ ▸ hlc)
-      exact ⟨l₀, h₀, hf₀.trans hf₁, hs₀.trans hs₁, hx.trans (hx₀.mono hgrow)⟩
+      exact ⟨l₀, h₀, hf₀.trans hf₁, hs₀.trans hs₁, hx.trans (hx₀.mono (store_grows_atCut_succ v))⟩
     · obtain ⟨hlo, hhi⟩ := hT n hn (by omega)
-      have hk : q.kind = .regular ∨ q.kind = .optimistic := by
-        rcases Compat.confirms_iff.mp hc with ⟨hk, -⟩ | ⟨hk, -⟩
-        · exact Or.inl hk
-        · exact Or.inr hk
-      have := read_slot_ge hv hnl ((mem_talliesAt_of_append hqs).mpr hq) hk hlo hhi
+      have := read_slot_ge hv hnl ((mem_talliesAt_of_append hqs).mpr hq) hc hlo hhi
       omega
 
-/-- **The carried older lock.** At a deadline cast of `Q`'s slot, a lock of the witness of slot
-below `Q.slot`, unexpired at `Q.slot`, is a lock of the cut before the cast (no read in the cast's
-event writes one, `read_slot_ge`), hence one held at the last cut before `ts(Q.slot)` moved down
-(`locks_carried_since`), of the same kind and slot, at least `Q.slot - k` (it expires at most `k`
-slots after it, `lockExpiry_atCut`). No node at that lock's target root is above `⟨Q, PENDING⟩`:
-the root is named by a block held before `ts(Q.slot)`, of slot below `Q.slot`
-(`lockSlot_atCut`). -/
-private theorem older_cast_lock_carried (hv : (epbsSystem ep V).Valid r)
-    (hnc : ¬ (epbsSystem ep V).Excuse r) {Q : Beacon (Fintype.card V)} (hpos : 0 < Q.slot)
-    (hQH : Q ∈ HonestBlocks r)
-    {y : V} {j : Nat} {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r y j)
-    {h : HeadVote (Fintype.card V)} (hh : q.emittedHead = some h)
-    (ht : q.time = slotStart r Q.slot + r.1.ΔAC) (hy : r.2.point.HonestAt y q.time)
-    {A : State (Fintype.card V)} (hCL : CastLocks r y j h A)
-    {l : Lock} (hl : l ∈ A.locks) (hexp : Q.slot ≤ l.expiry) (hls : l.slot < Q.slot) :
-    ∃ n₀ l₁, n₀ ≤ r.2.events.length ∧ r.2.point.HonestAt y (r.2.cutTime n₀) ∧
-      r.2.cutTime n₀ < slotStart r Q.slot ∧ l₁ ∈ (Reads.atCut r y n₀).node.ac.locks ∧
-      l₁.fast = l.fast ∧ l₁.slot = l.slot ∧
-      Q.slot - (Family.params (Reads.atCut r y n₀)).k ≤ l₁.slot ∧
-      RunExtends r l.target l₁.target ∧
-      ∀ z : Node, z.root = l₁.target.root → ¬ RunExtends r ⟨Q.root, .pending⟩ z := by
-  classical
-  have hΔ := r.1.ΔAC_pos
-  obtain ⟨e, he, het⟩ := cast_event r hv hq hh
-  have hjl : j < r.2.events.length := (List.getElem?_eq_some_iff.mp he).1
-  have hcut : evtTime r j = q.time := by
-    change r.2.cutTime (j + 1) = q.time
-    simpa only [Model.Run.cutTime, he] using het
-  have hlo : slotStart r Q.slot ≤ evtTime r j := by rw [hcut, ht]; linarith
-  have hhi : evtTime r j < slotStart r Q.slot + 2 * r.1.ΔAC := by rw [hcut, ht]; linarith
-  rcases (castLocks_iff.mp hCL).2 l hl with ⟨l₀, hl₀, hs₀, hf₀, he₀, hx₀⟩ |
-      ⟨q', hq', hqs', -, ⟨x, hc, -⟩, -, -⟩
-  swap
-  · have hk : q'.kind = .regular ∨ q'.kind = .optimistic := by
-      rcases Compat.confirms_iff.mp hc with ⟨hk, -⟩ | ⟨hk, -⟩
-      · exact Or.inl hk
-      · exact Or.inr hk
-    have := read_slot_ge hv hjl hq' hk hlo hhi
-    omega
-  -- the last cut before `ts(Q.slot)`
-  let P : Nat → Prop := fun m => ∀ m', m ≤ m' → m' < j → slotStart r Q.slot ≤ evtTime r m'
-  have hPj : P j := fun m' h1 h2 => absurd h2 (by omega)
-  have hex : ∃ m, P m := ⟨j, hPj⟩
-  set n₀ := Nat.find hex with hn₀def
-  have hPn₀ : P n₀ := Nat.find_spec hex
-  have hn₀j : n₀ ≤ j := Nat.find_min' hex hPj
-  have hcut₀ : r.2.cutTime n₀ < slotStart r Q.slot := by
-    by_cases h0 : n₀ = 0
-    · rw [h0]
-      change (0 : Time) < 4 * r.1.ΔAC * (Q.slot : Int)
-      have : (1 : Int) ≤ Q.slot := by exact_mod_cast hpos
-      nlinarith
-    · have hm := Nat.find_min hex (show n₀ - 1 < n₀ by omega)
-      simp only [P, not_forall, not_le] at hm
-      obtain ⟨m', hm1, hm2, hm3⟩ := hm
-      have hm' : m' = n₀ - 1 := by
-        by_contra hne
-        exact absurd (hPn₀ m' (by omega) hm2) (not_le.mpr hm3)
-      have hn₀e : n₀ = (n₀ - 1) + 1 := by omega
-      rw [hn₀e]
-      change evtTime r (n₀ - 1) < _
-      rw [← hm']
-      exact hm3
-  have hwin : ∀ m, n₀ ≤ m → m < j →
-      slotStart r Q.slot ≤ evtTime r m ∧ evtTime r m < slotStart r Q.slot + 2 * r.1.ΔAC :=
-    fun m h1 h2 => ⟨hPn₀ m h1 h2, (evtTime_mono hv h2.le hjl).trans_lt hhi⟩
-  obtain ⟨l₁, hl₁, hf₁, hs₁, hx₁⟩ :=
-    locks_carried_since hv y j hn₀j hjl.le hwin l₀ hl₀ (hs₀ ▸ hls)
-  have hjn₀ : r.2.cutTime n₀ ≤ q.time := by
-    rw [← hcut]; exact cutTime_le hv (by omega) hjl
-  have hyn₀ : r.2.point.HonestAt y (r.2.cutTime n₀) := fun hf => hy (r.2.faultyAt_mono hjn₀ hf)
-  have hn₀l : n₀ ≤ r.2.events.length := by omega
-  have hK : Q.slot - (Family.params (Reads.atCut r y n₀)).k ≤ l₁.slot := by
-    have h1 := Family.lockExpiry_atCut r y j l₀ hl₀
-    have h2 : (Family.params (Reads.atCut r y j)).k = (Family.params (Reads.atCut r y n₀)).k :=
-      rfl
-    omega
-  -- `l.target` lies below `l₁.target`
-  have hyj1 : r.2.point.HonestAt y (r.2.cutTime (j + 1)) := by
-    change r.2.point.HonestAt y (evtTime r j); rw [hcut]; exact hy
-  have hyj : r.2.point.HonestAt y (r.2.cutTime j) := fun hf =>
-    hyj1 (r.2.faultyAt_mono (cutTime_le hv (Nat.le_succ j) hjl) hf)
-  have toRun : ∀ k, k ≤ r.2.events.length → r.2.point.HonestAt y (r.2.cutTime k) →
-      ∀ {x z : Node}, LocalExtends (Reads.atCut r y k) x z → RunExtends r x z := by
-    intro k hk hyk x z hxz
-    have hsub := store_subset_honestBlocks hv hk hyk
-    exact runExtends_of_local hsub (hsub (Goldilocks.Store.cache_invariants _ _ _ _
-      (AC.nodeChain_iff.mp (Family.nodeChain_atCut r y k)).1).1) hxz
-  have hll₁ : RunExtends r l.target l₁.target :=
-    runExtends_trans (toRun (j + 1) hjl hyj1 hx₀) (toRun j hjl.le hyj hx₁)
-  refine ⟨n₀, l₁, hn₀l, hyn₀, hcut₀, hl₁, hf₁.trans hf₀, hs₁.trans hs₀, hK, hll₁, ?_⟩
-  -- `⟨Q, PENDING⟩` is not below a node at `l₁.target`'s root, a block of slot below `Q.slot`
-  intro z hz h'
-  have hcoh := heldBlocks_coherent hv hnc
-  have hHsub : HonestBlocks r ⊆ HeldBlocks r := by
-    rintro E ⟨v, l, _, _, _, _, _, hE⟩
-    exact FGProjection.RunCuts.mem_heldBlocks.mpr ⟨v, l, hE⟩
-  have hinjH : Set.InjOn Goldilocks.Block.root (HonestBlocks r) :=
-    fun X hX Y hY h => hcoh.1 (hHsub hX) (hHsub hY) h
-  obtain ⟨X, hX, hXr⟩ := (AC.nodeChain_iff.mp (Family.nodeChain_atCut r y n₀)).2.2.1 l₁ hl₁
-  have hLS := Family.lockSlot_atCut r hv y hn₀l (Q.slot - 1) fun m hm e he _ _ => by
-    have h1 : evtTime r m ≤ r.2.cutTime n₀ := cutTime_le hv hm hn₀l
-    rw [evtTime_of_getElem he] at h1
-    have h2 : (((Q.slot - 1 + 1 : Nat)) : Int) = Q.slot := by
-      exact_mod_cast (show Q.slot - 1 + 1 = Q.slot by omega)
-    change e.time < 4 * r.1.ΔAC * (((Q.slot - 1 + 1 : Nat)) : Int)
-    rw [h2]
-    exact h1.trans_lt hcut₀
-  have hXs := (AC.lockSlot_iff.mp hLS).1 X hX
-  obtain ⟨F0, -, hext⟩ := runExtends_iff.mp h'
-  obtain ⟨C, hC, hCr, hQC⟩ := anc_of_extends (Φ := ⟨HonestBlocks r, F0, ∅⟩) hinjH hQH hext
-  have hXH := store_subset_honestBlocks hv hn₀l hyn₀ hX
-  obtain rfl : C = X := hinjH hC hXH (hCr.trans (hz.trans hXr.symm))
-  have hle := (Goldilocks.Anc.slot_le hcoh (Goldilocks.Anc.mono hHsub hQC)).1
-  omega
+/-- Extension in an honest cut's store is extension in the run. -/
+private theorem runExtends_of_cut (hv : (epbsSystem ep V).Valid r) {y : V} {k : Nat}
+    (hcut : HonestCut r y k) {x z : Node} (h : LocalExtends (Reads.atCut r y k) x z) :
+    RunExtends r x z :=
+  have hsub := store_subset_honestBlocks hv hcut.1 hcut.2
+  runExtends_of_local hsub (hsub (Goldilocks.Store.cache_invariants _ _ _ _
+    (AC.nodeChain_iff.mp (Family.nodeChain_atCut r y k)).1).1) h
 
 /-- **A cast-witness lock of an earlier slot lies below the proposal.** At a deadline
 cast of `Q`'s slot, a lock of the witness of slot below `Q.slot`, unexpired at `Q.slot`, is a lock
@@ -241,32 +138,69 @@ written (`no_prevSlot_slowLock`), and an older one lies below `⟨Q, PENDING⟩`
 (`OlderSlowCarry`). Its slot is at least `Q.slot - k` since it expires at most `k` slots after
 it (`lockExpiry_atCut`). It is not above `⟨Q, PENDING⟩`: the carried lock's target is named by a
 block held before `ts(Q.slot)`, of slot below `Q.slot` (`lockSlot_atCut`). -/
-theorem olderCastLock_below (hv : (epbsSystem ep V).Valid r)
+private theorem olderCastLock_below (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {Q : Beacon (Fintype.card V)} (hpos : 0 < Q.slot)
     (hQH : Q ∈ HonestBlocks r)
-    {y : V} {j : Nat} {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r y j)
-    {h : HeadVote (Fintype.card V)} (hh : q.emittedHead = some h)
-    (ht : q.time = slotStart r Q.slot + r.1.ΔAC) (hy : r.2.point.HonestAt y q.time)
-    {A : State (Fintype.card V)} (hCL : CastLocks r y j h A)
+    {y : V} {j : Nat} (hjl : j < r.2.events.length)
+    (hjt : evtTime r j = slotStart r Q.slot + r.1.ΔAC) (hy : r.2.point.HonestAt y (evtTime r j))
+    {h : HeadVote (Fintype.card V)} {A : State (Fintype.card V)} (hCL : CastLocks r y j h A)
     (hFast : FastLocksComparable r Q)
     (hSlow : OlderSlowCarry r Q)
     {l : Lock} (hl : l ∈ A.locks) (hexp : Q.slot ≤ l.expiry) (hls : l.slot < Q.slot) :
     RunExtends r l.target ⟨Q.root, .pending⟩ := by
-  obtain ⟨n₀, l₁, hn₀l, hyn₀, hcut₀, hl₁, hf, hs, hK, hll₁, hnot⟩ :=
-    older_cast_lock_carried hv hnc hpos hQH hq hh ht hy hCL hl hexp hls
+  have hΔ := r.1.ΔAC_pos
+  have hlo : slotStart r Q.slot ≤ evtTime r j := by linarith
+  have hhi : evtTime r j < slotStart r Q.slot + 2 * r.1.ΔAC := by linarith
+  have honest {n : Nat} (hn : n ≤ j + 1) : HonestCut r y n :=
+    ⟨hn.trans hjl, honestAt_of_le (cutTime_le hv hn hjl) hy⟩
+  rcases (castLocks_iff.mp hCL).2 l hl with ⟨l₀, hl₀, hs₀, hf₀, he₀, hx₀⟩ |
+      ⟨q', hq', hqs', -, ⟨x, hc, -⟩, -, -⟩
+  swap
+  · have := read_slot_ge hv hjl hq' hc hlo hhi
+    omega
+  -- the last cut before `ts(Q.slot)`
+  let n₀ := Nat.findGreatest (fun n => r.2.cutTime n < slotStart r Q.slot) j
+  have hn₀j : n₀ ≤ j := Nat.findGreatest_le j
+  have hcut₀ : r.2.cutTime n₀ < slotStart r Q.slot := by
+    refine Nat.findGreatest_spec (P := fun n => r.2.cutTime n < slotStart r Q.slot)
+      (Nat.zero_le j) ?_
+    change (0 : Time) < 4 * r.1.ΔAC * (Q.slot : Int)
+    positivity
+  obtain ⟨l₁, hl₁, hf₁, hs₁, hx₁⟩ := locks_carried_since hv y j hn₀j hjl.le
+    (fun m h1 h2 => ⟨not_lt.mp (Nat.findGreatest_is_greatest (Nat.lt_succ_of_le h1) h2),
+      (evtTime_mono hv h2.le hjl).trans_lt hhi⟩) l₀ hl₀ (hs₀ ▸ hls)
+  have hn₀ := honest (hn₀j.trans (Nat.le_succ j))
+  have hK : Q.slot - (Family.params (Reads.atCut r y n₀)).k ≤ l₁.slot := by
+    have h1 := Family.lockExpiry_atCut r y j l₀ hl₀
+    have h2 : (Family.params (Reads.atCut r y j)).k = (Family.params (Reads.atCut r y n₀)).k :=
+      rfl
+    omega
+  have hf := hf₁.trans hf₀
   have hcmp : NodesComparable r ⟨Q.root, .pending⟩ l₁.target := by
     cases hfl : l.fast with
     | true =>
-      exact fastLocksComparable_iff.mp hFast y n₀ hn₀l hyn₀ hcut₀ l₁ hl₁ (hf.trans hfl) hK
+      exact fastLocksComparable_iff.mp hFast y n₀ hn₀.1 hn₀.2 hcut₀ l₁ hl₁ (hf.trans hfl) hK
     | false =>
       by_cases h1 : l₁.slot + 1 = Q.slot
-      · exact (no_prevSlot_slowLock hv hn₀l (by linarith [r.1.ΔAC_pos]) hl₁ (hf.trans hfl)
-          h1).elim
+      · exact (no_prevSlot_slowLock hv hn₀.1 (by linarith) hl₁ (hf.trans hfl) h1).elim
       · exact nodesComparable_iff.mpr (Or.inr
-          (olderSlowCarry_iff.mp hSlow y n₀ hn₀l hyn₀ hcut₀ l₁ hl₁ (hf.trans hfl) hK (by omega)))
+          (olderSlowCarry_iff.mp hSlow y n₀ hn₀.1 hn₀.2 hcut₀ l₁ hl₁ (hf.trans hfl) hK (by omega)))
   rcases nodesComparable_iff.mp hcmp with h' | h'
-  · exact (hnot _ rfl h').elim
-  · exact runExtends_trans hll₁ h'
+  swap
+  · exact runExtends_trans (runExtends_trans (runExtends_of_cut hv (honest le_rfl) hx₀)
+      (runExtends_of_cut hv (honest (Nat.le_succ j)) hx₁)) h'
+  -- `⟨Q, PENDING⟩` is not below `l₁`'s target, a block of slot below `Q.slot`
+  exfalso
+  obtain ⟨X, hX, hXr⟩ := (AC.nodeChain_iff.mp (Family.nodeChain_atCut r y n₀)).2.2.1 l₁ hl₁
+  have hQs : ((Q.slot - 1 + 1 : Nat) : Int) = Q.slot := by
+    exact_mod_cast (show Q.slot - 1 + 1 = Q.slot by omega)
+  have hXs := (AC.lockSlot_iff.mp (Family.lockSlot_atCut r hv y hn₀.1 (Q.slot - 1)
+    fun m hm e he _ _ => by
+      rw [hQs, ← evtTime_of_getElem he]
+      exact (cutTime_le hv hm hn₀.1).trans_lt hcut₀)).1 X hX
+  have := (Goldilocks.Anc.slot_le (honestBlocks_coherent ⟨hv, hnc⟩) (honest_anc_of_runExtends hv hnc
+    h' hQH rfl (store_subset_honestBlocks hv hn₀.1 hn₀.2 hX) hXr)).1
+  omega
 
 open Classical in
 /-- **An optimistic confirmation in a read before the deadline cast is below the proposal**,
@@ -293,12 +227,9 @@ private theorem optimistic_confirm_below (hv : (epbsSystem ep V).Valid r)
   obtain ⟨a, j', hj', ha, has, hxa, hasup, -⟩ := optimistic_supporter_emitted hv hjl₁ hy₁ hq' hk
     hjd (by rw [hqs]; exact hHalf) hS3 hSm
   rcases Nat.lt_or_ge j' j with hlt | hge
-  · rw [hcasts a j' ha (has.trans hqs) hlt] at hxa
-    exact hxa
-  · have h1 : j' = j := by omega
-    have h2 : j₁ = j := by omega
-    subst h1
-    exact (hown h2 a ha (has.trans hqs) hasup).elim
+  · exact hcasts a j' ha (has.trans hqs) hlt ▸ hxa
+  · obtain rfl : j' = j := by omega
+    exact (hown (by omega) a ha (has.trans hqs) hasup).elim
 
 open Classical in
 /-- **A cast-witness lock of the proposal's own slot lies below the proposal**, given that the
@@ -308,7 +239,7 @@ the deadline such a lock is written by an optimistic read (a regular read of the
 next slot's `+ 2Δ`), whose confirmation is below the proposal (`optimistic_confirm_below`): for
 a lock of the cut before the event through its writing read (`lock_writer_atCut_fast`), for a
 read of the event itself directly, with the cast's own ballot outside the witness's pool. -/
-theorem sameSlotCastLock_below (hv : (epbsSystem ep V).Valid r)
+private theorem sameSlotCastLock_below (hv : (epbsSystem ep V).Valid r)
     {Q : Beacon (Fintype.card V)} {d : Time}
     (hHalf : 2 * ((r.2.sel (.c1 Q.slot)).filter fun k =>
       ¬ r.2.point.HonestAt (r.2.key k) d).card < min (Fintype.card V) ep.headSeats)
@@ -322,72 +253,44 @@ theorem sameSlotCastLock_below (hv : (epbsSystem ep V).Valid r)
     {l : Lock} (hl : l ∈ A.locks) (hls : l.slot = Q.slot) :
     RunExtends r l.target ⟨Q.root, .pending⟩ := by
   have hΔ := r.1.ΔAC_pos
-  obtain ⟨e, he, het⟩ := cast_event r hv hq hh
-  have hjl : j < r.2.events.length := (List.getElem?_eq_some_iff.mp he).1
-  have hcut : evtTime r j = q.time := by
-    change r.2.cutTime (j + 1) = q.time
-    simpa only [Model.Run.cutTime, he] using het
-  have hjd : ∀ j₁ ≤ j, r.2.cutTime (j₁ + 1) ≤ d := fun j₁ hj₁ =>
-    (cutTime_le hv (by omega) hjl).trans ((show r.2.cutTime (j + 1) = q.time from hcut) ▸ hqd)
-  have hyj1 : r.2.point.HonestAt y (r.2.cutTime (j + 1)) := by
-    change r.2.point.HonestAt y (evtTime r j); rw [hcut]; exact hy
-  have hyj : r.2.point.HonestAt y (r.2.cutTime j) := fun hf =>
-    hyj1 (r.2.faultyAt_mono (cutTime_le hv (Nat.le_succ j) hjl) hf)
-  have toRun : ∀ k, k ≤ r.2.events.length → r.2.point.HonestAt y (r.2.cutTime k) →
-      ∀ {x z : Node}, LocalExtends (Reads.atCut r y k) x z → RunExtends r x z := by
-    intro k hk hyk x z hxz
-    have hsub := store_subset_honestBlocks hv hk hyk
-    exact runExtends_of_local hsub (hsub (Goldilocks.Store.cache_invariants _ _ _ _
-      (AC.nodeChain_iff.mp (Family.nodeChain_atCut r y k)).1).1) hxz
+  obtain ⟨⟨-, hjl, -⟩, hjt, -⟩ := head_cast_sends hv hq hh
+  have hy₁ : HonestCut r y (j + 1) := ⟨hjl, honestAt_of_le hjt.le hy⟩
+  have hy₀ : HonestCut r y j := honestCut_of_le hv (Nat.le_succ j) hy₁
   -- a regular read of `Q`'s slot is at `ts(Q.slot + 1) + 2Δ`, after the cast
-  have notReg : ∀ {v' j₁} {q' : Tally (Fintype.card V)}, j₁ ≤ j → q' ∈ Reads.talliesAt r v' j₁ →
-      q'.kind = .regular → q'.slot = Q.slot → False := by
-    intro v' j₁ q' hj₁ hq' hk hqs
-    obtain ⟨-, -, -, hqt, A₂, hreg, -⟩ := Family.regular_event hv v' hq' hk
-    have hT := (AC.regTally_iff.mp hreg).1
-    have hd : (Family.params (Reads.atCut r v' j₁)).Δ = r.1.ΔAC := rfl
-    simp only [Goldilocks.AC.ACParams.ts, hd, hqs] at hT
-    have hle := evtTime_mono hv hj₁ hjl
-    rw [hcut, ht] at hle
-    rw [hT] at hqt
-    change 4 * r.1.ΔAC * (((Q.slot + 1 : Nat)) : Int) + 2 * r.1.ΔAC ≤ evtTime r j₁ at hqt
-    change evtTime r j₁ ≤ 4 * r.1.ΔAC * (Q.slot : Int) + r.1.ΔAC at hle
-    push_cast at hqt
-    linarith
+  have optimistic {v' j₁} {q' : Tally (Fintype.card V)} {x : Node} (hj₁ : j₁ ≤ j)
+      (hq' : q' ∈ Reads.talliesAt r v' j₁) (hqs : q'.slot = Q.slot)
+      (hc : Compat.Confirms (Family.params (Reads.atCut r v' j₁)) q' x) :
+      q'.kind = .optimistic := by
+    rcases Compat.confirms_iff.mp hc with ⟨hk, -⟩ | ⟨hk, -⟩
+    · have hle := evtTime_mono hv hj₁ hjl
+      rw [regular_read_time hv hq' hk, hjt, ht, hqs] at hle
+      change _ ≤ 4 * r.1.ΔAC * (Q.slot : Int) + r.1.ΔAC at hle
+      linarith
+    · exact hk
   rcases (castLocks_iff.mp hCL).2 l hl with ⟨l₀, hl₀, hs₀, -, -, hx₀⟩ |
       ⟨q', hq', hqs', -, ⟨x, hc, hlx⟩, -, hcnt⟩
   · -- a lock of the cut before the event, through its writing read
-    obtain ⟨v', j₁, q', x, hW, -⟩ := lock_writer_atCut hv hjl.le hyj hl₀
+    obtain ⟨v', j₁, q', x, hW, -⟩ := lock_writer_atCut hv hjl.le hy₀.2 hl₀
     obtain ⟨hjn, hjl₁, hvj, hq', hqs, -, hc, hlx⟩ := writtenBy_iff.mp hW
     have hqs' : q'.slot = Q.slot := hqs.trans (hs₀.trans hls)
-    have hk : q'.kind = .optimistic := by
-      rcases Compat.confirms_iff.mp hc with ⟨hk, -⟩ | ⟨hk, -⟩
-      · exact (notReg hjn.le hq' hk hqs').elim
-      · exact hk
-    have hxQ := optimistic_confirm_below hv hHalf hjn.le hjl₁ (hjd _ hjn.le) hvj hq' hk hqs' hc
-      hcasts (fun h => by omega)
-    exact runExtends_trans (toRun (j + 1) hjl hyj1 hx₀) (runExtends_trans hlx hxQ)
+    exact runExtends_trans (runExtends_of_cut hv hy₁ hx₀) (runExtends_trans hlx
+      (optimistic_confirm_below hv hHalf hjn.le hjl₁
+        ((cutTime_le hv (by omega) hjl).trans (hjt.le.trans hqd)) hvj hq'
+        (optimistic hjn.le hq' hqs' hc) hqs' hc hcasts (fun h => by omega)))
   · -- a read of the cast's own event
-    have hk : q'.kind = .optimistic := by
-      rcases Compat.confirms_iff.mp hc with ⟨hk, -⟩ | ⟨hk, -⟩
-      · exact (notReg le_rfl hq' hk (hqs'.trans hls)).elim
-      · exact hk
-    have hown : j = j → ∀ a, EmittedAt r a j → a.slot = Q.slot → a ∈ q'.heads.support →
-        False := by
-      intro _ a ha has hasup
-      obtain ⟨-, u, hu⟩ := hcnt a (Finset.mem_union_right _ hasup)
-      have hhE : EmittedAt r h j :=
-        emittedAt_iff.mpr ⟨q, emitted_signer_key hv hq hh ▸ hq, hh,
-          (emitted_signer_key hv hq hh).symm ▸ hy⟩
-      obtain ⟨qa, hqa, hea, -⟩ := emittedAt_iff.mp ha
-      have hka : r.2.key a.signer = y :=
-        (castNode hqa he).symm.trans (castNode hq he)
-      have hah : a = h := honestEmitsOnce_iff.mp (honestEmitsOnce_of_run hv) a h j j ha hhE
-        (r.2.key.injective (hka.trans (emitted_signer_key hv hq hh).symm)) (has.trans hs.symm)
-      exact (castLocks_iff.mp hCL).1 u (hah ▸ hu)
-    exact runExtends_trans (toRun (j + 1) hjl hyj1 hlx)
-      (optimistic_confirm_below hv hHalf le_rfl hjl (hjd _ le_rfl) hyj1 hq' hk (hqs'.trans hls) hc
-        hcasts hown)
+    have hqs := hqs'.trans hls
+    refine runExtends_trans (runExtends_of_cut hv hy₁ hlx) (optimistic_confirm_below hv hHalf
+      le_rfl hjl (hjt.le.trans hqd) hy₁.2 hq' (optimistic le_rfl hq' hqs hc) hqs hc hcasts
+      fun _ a ha has hasup => ?_)
+    obtain ⟨-, u, hu⟩ := hcnt a (Finset.mem_union_right _ hasup)
+    have hsig := emitted_signer_key hv hq hh
+    have hhE : EmittedAt r h j := emittedAt_iff.mpr ⟨q, hsig ▸ hq, hh, hsig.symm ▸ hy⟩
+    obtain ⟨qa, hqa, hea, -⟩ := emittedAt_iff.mp ha
+    obtain ⟨e, he, -⟩ := cast_event r hv hq hh
+    have hah : a = h := honestEmitsOnce_iff.mp (honestEmitsOnce_of_run hv) a h j j ha hhE
+      (r.2.key.injective (((castNode hqa he).symm.trans (castNode hq he)).trans hsig.symm))
+      (has.trans hs.symm)
+    exact (castLocks_iff.mp hCL).1 u (hah ▸ hu)
 
 /-- A post-unlock live lock comes from an unexpired stored lock rooted in the frame, of the same
 slot, with its target below that lock's target or below the finalized root's PENDING node. -/
@@ -406,81 +309,6 @@ private theorem castLive_source {sp : Goldilocks.AC.ACParams} {A : State sp.n}
   · rcases hmove (by omega) with h | ⟨x, hx, -, hxk, -⟩
     · rw [h] at hkk₀; exact Or.inr hkk₀
     · rw [hx] at hkk₀; exact Or.inl (hkk₀.trans (hxk.trans hk₁l))
-
-/-- The cast frame facts the lock lines use: the slot of the cast, run ancestry moved into the
-cast frame (an erased store of honest blocks), the finalized root's PENDING node below the
-proposal, and no lock of the witness of a later slot. -/
-private theorem cast_frame_facts (hv : (epbsSystem ep V).Valid r)
-    (hnc : ¬ (epbsSystem ep V).Excuse r) {Q : Beacon (Fintype.card V)}
-    {y : V} {j : Nat} {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r y j)
-    {h : HeadVote (Fintype.card V)} (hh : q.emittedHead = some h) (hs : h.slot = Q.slot)
-    (ht : q.time = slotStart r Q.slot + r.1.ΔAC) (hy : r.2.point.HonestAt y q.time)
-    (hMem : Q ∈ q.frame.tree) {A : State (Fintype.card V)} (hCL : CastLocks r y j h A) :
-    (Family.params (Reads.atCut r y j)).slot q.time = Q.slot ∧
-      (∀ a : Node, (∃ C ∈ q.frame.tree, C.root = a.root) → RunExtends r a ⟨Q.root, .pending⟩ →
-        Extends q.frame a ⟨Q.root, .pending⟩) ∧
-      Extends q.frame ⟨q.frame.F.root, .pending⟩ ⟨Q.root, .pending⟩ ∧
-      ∀ l ∈ A.locks, l.slot ≤ Q.slot := by
-  have hΔ := r.1.ΔAC_pos
-  obtain ⟨e, he, het⟩ := cast_event r hv hq hh
-  have hjl : j < r.2.events.length := (List.getElem?_eq_some_iff.mp he).1
-  have hcut : evtTime r j = q.time := by
-    change r.2.cutTime (j + 1) = q.time
-    simpa only [Model.Run.cutTime, he] using het
-  have hyj1 : r.2.point.HonestAt y (r.2.cutTime (j + 1)) := by
-    change r.2.point.HonestAt y (evtTime r j); rw [hcut]; exact hy
-  have hspQ : (Family.params (Reads.atCut r y j)).slot q.time = Q.slot := by
-    obtain ⟨-, -, -, hsl, -⟩ := walkInput_of_head_cast_locks r hv hq hh
-    exact hsl.symm.trans hs
-  refine ⟨hspQ, ?_, ?_, ?_⟩
-  · intro a ha hrun
-    obtain ⟨-, -, -, hfa⟩ := Family.mem_talliesAt hv hq hh
-    obtain ⟨st, hst, hT, -, -, hreach⟩ := Family.frameAbove_iff.mp hfa
-    have hsubH := store_subset_honestBlocks hv hjl hyj1
-    have hcoh := heldBlocks_coherent hv hnc
-    have hHsub : HonestBlocks r ⊆ HeldBlocks r := by
-      rintro E ⟨v, l, _, _, _, _, _, hE⟩
-      exact FGProjection.RunCuts.mem_heldBlocks.mpr ⟨v, l, hE⟩
-    have hinjH : Set.InjOn Goldilocks.Block.root (HonestBlocks r) :=
-      fun X hX Y hY h => hcoh.1 (hHsub hX) (hHsub hY) h
-    have hMem' := hMem
-    rw [hst] at ha hMem' ⊢
-    exact frame_extends_of_runExtends hinjH
-      (hreach _ (AC.nodeChain_iff.mp (Family.nodeChain_atCut r y j)).1)
-      (fun X hX => hsubH (hT X hX)) ha ⟨Q, hMem', rfl⟩ hrun
-  · have hFQ := deadline_cast_frame_ok hv hq hh
-    have hCastBound : BoundTree q.frame.tree := by
-      have hKeep := (tally_frame_retained r.2 hv y j hjl q hq).2
-      have hBound := boundTree_erase
-        (AC.nodeChain_iff.mp (Family.nodeChain_atCut r y (j + 1))).2.1
-      exact boundTree_iff.mpr fun C hC D hD => boundTree_iff.mp hBound C (hKeep hC) D (hKeep hD)
-    exact anchored_of_bound hFQ.rooted.2 hCastBound ⟨Q, hMem, rfl⟩
-  · intro l hl
-    have hLS := Family.lockSlot_atCut r hv y hjl.le Q.slot fun m hm e' he' _ _ => by
-      have h1 := evtTime_mono hv hm.le hjl
-      rw [evtTime_of_getElem he', hcut, ht] at h1
-      change e'.time ≤ 4 * r.1.ΔAC * (Q.slot : Int) + r.1.ΔAC at h1
-      push_cast
-      linarith
-    rcases (castLocks_iff.mp hCL).2 l hl with ⟨l₀, hl₀, hs₀, -⟩ |
-        ⟨q', hq', hqs', -, ⟨x, hc, -⟩, -, -⟩
-    · exact hs₀ ▸ ((AC.lockSlot_iff.mp hLS).2 l₀ hl₀).1
-    · rcases Compat.confirms_iff.mp hc with ⟨hk, -⟩ | ⟨hk, -⟩
-      · obtain ⟨-, -, -, hqt, A₂, hreg, -⟩ := Family.regular_event hv y hq' hk
-        have hT := (AC.regTally_iff.mp hreg).1
-        have hd : (Family.params (Reads.atCut r y j)).Δ = r.1.ΔAC := rfl
-        simp only [Goldilocks.AC.ACParams.ts, hd] at hT
-        rw [hT] at hqt
-        change _ ≤ evtTime r j at hqt
-        rw [hcut, ht] at hqt
-        change _ ≤ 4 * r.1.ΔAC * (Q.slot : Int) + r.1.ΔAC at hqt
-        by_contra hgt
-        have h' : ((Q.slot : Nat) : Int) + 1 ≤ ((q'.slot + 1 : Nat) : Int) := by
-          exact_mod_cast (by omega)
-        have := mul_le_mul_of_nonneg_left h' (by linarith : (0 : Int) ≤ 4 * r.1.ΔAC)
-        push_cast at this hqt
-        linarith
-      · exact hqs' ▸ (optimistic_slot_le_cast hv hq hh hq' hk).trans hspQ.le
 
 open Classical in
 /-- **Item 10's lock lines** (`DeadlineCastInputsSubset`): at an honest deadline cast of the
@@ -505,16 +333,39 @@ theorem castLockLines (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSystem ep 
       a.target = ⟨Q.root, .pending⟩) :
     CastLiveBelow (sp := Family.params (Reads.atCut r y j)) A q ⟨Q.root, .pending⟩ := by
   refine castLiveBelow_iff.mpr fun k hk => ?_
-  have hQH := honestProposal_mem_honestBlocks hv hnc hQ hpos
-  obtain ⟨hspQ, toFrame, hFQ, hle⟩ := cast_frame_facts hv hnc hq hh hs ht hy hMem hCL
+  have hΔ := r.1.ΔAC_pos
+  obtain ⟨⟨-, hjl, -⟩, hjt, -⟩ := head_cast_sends hv hq hh
+  have hspQ := (cast_times hv hq hh (hs ▸ hpos)).1.trans hs
   obtain ⟨l, hl, hexp, hroot, hkl, hline | hF⟩ := castLive_source hk
   swap
-  · exact hF.trans hFQ
-  rcases (hle l hl).lt_or_eq with hlt | heq
-  · exact hline.trans (toFrame _ hroot (olderCastLock_below hv hnc hpos hQH hq hh ht hy hCL
-      hFast hSlow hl (hspQ ▸ hexp) hlt))
-  · exact hline.trans (toFrame _ hroot
-      (sameSlotCastLock_below hv hHalf hq hh hs ht hy hqd hCL hcasts hl heq))
+  · exact hF.trans (anchored_of_bound (deadline_cast_frame_ok hv hq hh).rooted.2
+      (cast_frame_bound hv hq hh) ⟨Q, hMem, rfl⟩)
+  -- no lock of the witness is of a later slot
+  have hle : l.slot ≤ Q.slot := by
+    have hLS := Family.lockSlot_atCut r hv y hjl.le Q.slot fun m hm e' he' _ _ => by
+      have h1 := evtTime_mono hv hm.le hjl
+      rw [evtTime_of_getElem he', hjt, ht] at h1
+      change e'.time ≤ 4 * r.1.ΔAC * (Q.slot : Int) + r.1.ΔAC at h1
+      push_cast
+      linarith
+    rcases (castLocks_iff.mp hCL).2 l hl with ⟨l₀, hl₀, hs₀, -⟩ |
+        ⟨q', hq', hqs', -, ⟨x, hc, -⟩, -, -⟩
+    · exact hs₀ ▸ ((AC.lockSlot_iff.mp hLS).2 l₀ hl₀).1
+    rcases Compat.confirms_iff.mp hc with ⟨hk, -⟩ | ⟨hk, -⟩
+    · have hT := regular_read_time hv hq' hk
+      rw [hjt, ht, hqs'] at hT
+      change 4 * r.1.ΔAC * (Q.slot : Int) + r.1.ΔAC = _ at hT
+      by_contra hgt
+      have := mul_le_mul_of_nonneg_left (show (Q.slot : Int) + 1 ≤ l.slot by omega)
+        (by linarith : (0 : Int) ≤ 4 * r.1.ΔAC)
+      linarith
+    · exact hqs' ▸ (optimistic_slot_le_cast hv hq hh hq' hk).trans hspQ.le
+  refine hline.trans (runExtends_in_cast hv hnc hq hh hjl (honestAt_of_le hjt.le hy) ?_ hroot
+    ⟨Q, hMem, rfl⟩)
+  rcases hle.lt_or_eq with hlt | heq
+  · exact olderCastLock_below hv hnc hpos (honestProposal_mem_honestBlocks hv hnc hQ hpos) hjl
+      (hjt.trans ht) (hjt ▸ hy) hCL hFast hSlow hl (hspQ ▸ hexp) hlt
+  · exact sameSlotCastLock_below hv hHalf hq hh hs ht hy hqd hCL hcasts hl heq
 
 end Consensus.EpbsGoldilocks
 

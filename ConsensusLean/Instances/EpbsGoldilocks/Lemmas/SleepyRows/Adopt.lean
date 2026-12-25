@@ -3,34 +3,26 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.OnCarrier
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Inputs
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.TickRun
-import ConsensusLean.Lemmas.Model.Candidates
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Ledger
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.ReaderBatch
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Refined
-import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RunAncestry
-import ConsensusLean.Lemmas.Model.Laws
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.TargetSlot
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.ParentSplit
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelay
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.ReadCuts
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.ProposerTally
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Ptc
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.RegularTallyNative
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Outcome.CallReplay
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.ReadMajority
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.ReadClock
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.WalkDomain
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.AnchorCompare
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.CastCarry
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.RecordHeld
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.RecordTransport
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Refined
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.LocalPath
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.OwnHeld
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Reductions.Read
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.HeadReach
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.ReadHeadWindow
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Net
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Locks
 
 /-! # A regular update adopts the block of the start
 
@@ -46,20 +38,14 @@ tick and `u` covers the block of the start (`start_le_read_of_window`):
   (`ReadyUpdate.confirms_above`, stock `update_confirms_extended_from`). The result is not vetoed
   (`regular_not_vetoed`), so it is recorded (`tick_regular`), and later confirmations only move the
   record along the same line (`recordOrF_mono_of_compat`);
-* the read's head walk takes the block's branch (`walkSteps_at_read`), so the block is at or below
-  the output head (`headCover_of_walk`), and hence the confirmed read. -/
+* the read's score view covers the block (`UpdateWindow.cover`), so the block is at or below the
+  output head (`WalkTarget.head_of_cover`), and hence the confirmed read. -/
 
 public section
 
 namespace Consensus.EpbsGoldilocks
 
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V]
-
-/-- A proposal is of a positive slot. -/
-theorem Proposed.slot_pos {r : (epbsSystem ep V).Run} {i : Nat} {B : Beacon (Fintype.card V)}
-    (hB : Proposed ep r i B) : 0 < B.slot := by
-  obtain ⟨o, ho, it, hm, hauth, -⟩ := hB.2
-  exact (released_proposer_item_tick ⟨i, Or.inl hB.1, ho⟩ hm hauth).1
 
 variable {r : (epbsSystem ep V).Run} {st : Start}
 
@@ -78,10 +64,7 @@ theorem regular_not_vetoed (sleepy : SleepyFrom r st) (svc : ACService r st.gst 
     ¬ AC.veto (Family.params (Reads.atCut r y k)) (eraseState (Reads.atCut r y k).node.ac)
       (eraseFrame (Goldilocks.Node.frame (Reads.atCut r y k).node)) (evtTime r k) c := by
   have hkl := hc.event_lt_length
-  have hcut : HonestCut r y k := by
-    refine ⟨hkl.le, fun hf => hy (r.2.faultyAt_mono ?_ hf)⟩
-    have hl := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r sleepy.clean.1
-    exact hl.cutTime_mono k (k + 1) (Nat.le_succ k) hkl
+  have hcut : HonestCut r y k := honestCut_of_le sleepy.clean.1 (Nat.le_succ k) ⟨hkl, hy⟩
   obtain ⟨hT, hR, hFmem, hanch, -⟩ := Family.frame_wellFormed_atCut r y k
   have hpast : st.Past r (evtTime r k) := Start.past_iff.mpr (.inr (by
     have h1 := slotStart_le (E := r.1) (Nat.succ_le_succ hσ)
@@ -99,12 +82,6 @@ theorem regular_not_vetoed (sleepy : SleepyFrom r st) (svc : ACService r st.gst 
         (extends_frame_of_run sleepy.clean hcut hlΦ hcΦ)) hl)
   exact fun hv' => hcmp.elim hv'.1 hv'.2
 
-/-- The time of a tick event. -/
-theorem time_of_tick {k : Nat} {y : V} {d : Time} (hk : r.2.events[k]? = some (.tick y d)) :
-    evtTime r k = d := by
-  simp only [evtTime, Model.Run.cutTime, hk]
-  rfl
-
 /-- **A reader ready within four delays after an update time ticks there and has joined.** -/
 theorem update_tick (hv : (epbsSystem ep V).Valid r) {y : V} {u : Time} {m : Nat}
     (hy : ReadyRead ep r y u) (hdu : updateTime r m ≤ u)
@@ -116,37 +93,22 @@ theorem update_tick (hv : (epbsSystem ep V).Valid r) {y : V} {u : Time} {m : Nat
   let d := updateTime r m
   have hd0 : 0 ≤ d := by unfold d updateTime; positivity
   have hc : (epbsSystem ep V).cDur (epbsContract ep) r = 19 * r.1.ΔAC := rfl
-  obtain ⟨-, huh, hhon, hawk⟩ := hy
-  have hhd : r.2.point.HonestAt y d := fun hf => hhon (r.2.faultyAt_mono hdu hf)
-  have hawake : r.1.awake y d = true := hawk d (max_le hd0 (by rw [hc]; linarith)) hdu
-  obtain ⟨k, hk⟩ := List.mem_iff_getElem?.mp (hv.tick_total y d hd0 (hdu.trans huh) hhd hawake)
+  have hawake : r.1.awake y d = true := hy.2.2.2 d (max_le hd0 (by rw [hc]; linarith)) hdu
+  obtain ⟨k, hk⟩ := List.mem_iff_getElem?.mp
+    (hv.tick_total y d hd0 (hdu.trans hy.2.1) (honestAt_of_le hdu hy.2.2.1) hawake)
   refine ⟨k, hk, ?_⟩
+  have hkl := (List.getElem?_eq_some_iff.mp hk).1
   change (Reads.atCut r y k).node.ac.restartTime ≤ (((Family.params (Reads.atCut r y k)).ts
     (((Family.params (Reads.atCut r y k)).slot d : Nat) - 1 : Int) : Time) : WithBot Time)
   rw [slot_updateTime]
-  rcases restartTime_atCut (r := r) y k with he | ⟨j, hj, w, hw, he⟩
-  · rw [he]; exact bot_le
-  rw [he, WithBot.coe_le_coe]
-  obtain ⟨-, hwk, hsl⟩ := hv.restart_at_wake y w (List.mem_of_getElem? hw)
-  obtain ⟨hkl, e2⟩ := List.getElem?_eq_some_iff.mp hk
-  obtain ⟨hjl, e1⟩ := List.getElem?_eq_some_iff.mp hw
-  have hwd : w ≤ d := by
-    have hkey := List.pairwise_iff_getElem.mp hv.sorted j k hjl hkl hj
-    rw [e1, e2] at hkey
-    rcases hkey with h | h
-    · exact h.le
-    · exact h.1.le
-  have hlt : w - 1 < max 0 (u - 19 * r.1.ΔAC - 1) := by
-    by_contra hge
-    have h2 : r.1.awake y (w - 1) = true :=
-      hawk (w - 1) (by rw [hc]; exact not_lt.mp hge) (by linarith)
-    rw [h2] at hsl
-    exact Bool.noConfusion hsl
-  have hlt' := Int.add_one_le_of_lt hlt
-  change w ≤ 4 * r.1.ΔAC * (((m + 1 : Nat) : Int) - 1)
-  push_cast
-  rcases max_cases 0 (u - 19 * r.1.ΔAC - 1) with ⟨hm, _⟩ | ⟨hm, _⟩ <;> rw [hm] at hlt' <;>
-    nlinarith
+  refine (ready_restartTime hv hy hkl.le ((cutTime_le hv (Nat.le_succ k) hkl).trans
+    ((time_of_tick hk).trans_le hdu))).trans (WithBot.coe_le_coe.mpr (max_le ?_ ?_))
+  · change (0 : Int) ≤ 4 * r.1.ΔAC * (((m + 1 : Nat) : Int) - 1)
+    rw [Nat.cast_add, Nat.cast_one, add_sub_cancel_right]
+    exact mul_nonneg (by linarith [r.1.ΔAC_pos]) (Int.natCast_nonneg m)
+  · change u - 19 * r.1.ΔAC ≤ 4 * r.1.ΔAC * (((m + 1 : Nat) : Int) - 1)
+    unfold updateTime at hud
+    push_cast; linarith
 
 /-- **The reader's update adopts the block of the start**, if its finalized block is below. -/
 theorem update_adopts_start (sleepy : SleepyFrom r st) (svc : ACService r st.gst r.2.horizon)
@@ -195,10 +157,10 @@ theorem start_le_read_of_window (sleepy : SleepyFrom r st) (svc : ACService r st
     (htime : updateTime r m ≤ (Reads.atCut r y k).time ∧
       (Reads.atCut r y k).time < updateTime r m + 4 * r.1.ΔAC) :
     RunExtends r st.node (confirmedReadAtCut r y k) := by
-  have hv := sleepy.clean.1
-  have hnc := sleepy.clean.2
+  have ⟨hv, hnc⟩ := sleepy.clean
   have hΔ := r.1.ΔAC_pos
-  have hcut : HonestCut r y k := ⟨hkl, fun hf => hy.2.2.1 (r.2.faultyAt_mono hku hf)⟩
+  have W : UpdateWindow r y g m k u := ⟨hg, hy, hdu, hud, hjoin, hgk, hkl, hku⟩
+  have hcut := W.cut
   have hP : ∀ c, EventFrom r st k c → CompatibleNodes r c st.node :=
     fun c hc => sleepy.compatible svc hcut hc (.start (n := k))
   obtain ⟨c, hc, hFc⟩ := sleepy.finalized_atCut hcut
@@ -227,29 +189,13 @@ theorem start_le_read_of_window (sleepy : SleepyFrom r st) (svc : ACService r st
   · exact read_extends_of_cover hv hcut (readCoversAt_iff.mpr (.inl hbF))
   obtain ⟨-, -, hFm, -⟩ := rawFrame_wellFormed r y k
   have hbΦ := root_of_extends ⟨_, hFm, rfl⟩ hFb'
-  -- the block's slot is at most the slot of an honest target above it
-  have hbm : ∀ X ∈ (Goldilocks.Node.frame (Reads.atCut r y k).node).tree,
-      X.root = st.node.root → X.slot ≤ m := by
-    intro X hX hXr
-    obtain ⟨a, j, hE, ham, -⟩ := honest_vote_exists sleepy y hσ (hdu.trans hy.2.1)
-    obtain ⟨T, hT, hTr, hTs⟩ := emitted_target_slot_le hv hE
-    have hj := emittedAt_lt_length hv hE
-    obtain ⟨q, hq, hqa, hah⟩ := emittedAt_iff.mp hE
-    have hTH : T ∈ HonestBlocks r := honestBlocks_of_cut hv ⟨hj, by
-      change r.2.point.HonestAt _ (evtTime r j)
-      rwa [(head_cast_sends hv hq hqa).2.1]⟩ hT
-    obtain ⟨G, -, hext⟩ := sleepy.start_le_vote svc hE (hσ.trans ham.ge)
-    obtain ⟨Z, hZ, hZr, hle⟩ := slot_le_of_extends (honestBlocks_root_inj sleepy.clean) hext
-      (honestBlocks_of_cut hv hcut hX.1) hXr
-    obtain rfl : Z = T := honestBlocks_root_inj sleepy.clean hZ hTH (hZr.trans hTr.symm)
-    omega
-  obtain ⟨hst, hwin⟩ := walkSteps_at_read sleepy svc (hσ.trans (Nat.le_succ m)) hg hy hdu hud hjoin
-    hgk hkl hku hFg hbΦ (fun a j hE ham => sleepy.start_le_vote svc hE (by omega)) htime hbm
-    (walkPath_domain sleepy hcut hP hself _)
-  rcases headCover_of_walk sleepy hcut (Start.past_iff.mpr (.inr (hmT.trans htime.1))) rfl hP
-    (Or.inr hbΦ) hst hwin with hbF | ⟨-, hbH⟩
-  · exact read_extends_of_cover hv hcut (readCoversAt_iff.mpr (.inl hbF))
-  · exact read_extends_of_cover hv hcut (readCoversAt_iff.mpr (.inr ⟨hFb', hbrec, hbH⟩))
+  obtain ⟨X, hX, hXr⟩ := id hbΦ
+  have T : WalkTarget r st y k st.node := ⟨sleepy, hcut,
+    Start.past_iff.mpr (.inr (hmT.trans htime.1)), hself, hP,
+    ⟨X, sleepy.viable_atCut hcut hX hXr hP hself, hXr, .inl rfl⟩, (absurd rfl ·)⟩
+  exact read_extends_of_cover hv hcut (readCoversAt_iff.mpr (.inr ⟨hFb', hbrec, T.head_of_cover
+    (W.cover htime.1 htime.2 sleepy svc (hσ.trans (Nat.le_succ m)) hFg hbΦ fun a j hE ham =>
+      sleepy.start_le_vote svc hE (by omega))⟩))
 
 /-- **Every ready read from the update of the start's slot on covers the block of the start.** -/
 theorem start_le_confirmedRead (sleepy : SleepyFrom r st) (svc : ACService r st.gst r.2.horizon)

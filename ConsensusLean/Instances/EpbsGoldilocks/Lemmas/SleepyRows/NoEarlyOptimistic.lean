@@ -7,7 +7,6 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.ParentSplit
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.Invariant
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.HeadsTargetSupply
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Proposal
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Reductions.Read
@@ -32,9 +31,8 @@ theorem no_early_optimistic {s₀ : Start} (hrun : SleepyFrom r s₀) {i : Nat}
   have hi := (List.getElem?_eq_some_iff.mp hQ.1.1).1
   have ht := (evtTime_mono hvalid hj'.le hi).trans_eq (proposed_time hQ.1)
   have hΔ := r.1.ΔAC_pos
-  obtain ⟨e, he, ℓ, hℓ, h | h⟩ := slottedConfirmation_iff.mp hx
-  · obtain ⟨q, hq, hk, hs, -⟩ := h
-    have htime := logged_regular_time hvalid he hℓ hq hk
+  obtain ⟨e, he, ℓ, hℓ, ⟨q, hq, hk, hs, -⟩ | h⟩ := slottedConfirmation_iff.mp hx
+  · have htime := logged_regular_time hvalid he hℓ hq hk
     rw [hs] at htime
     push_cast at htime
     linarith

@@ -6,7 +6,6 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.NextSlotViable
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.CastCarry
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Refined
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.BuilderRelease
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockFrame
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Retained
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.FrameHeaders
@@ -65,46 +64,9 @@ theorem confirmed_spec (v : V) (j : Nat) :
 theorem confirmed_root (v : V) (j : Nat) :
     ∃ Y ∈ (Goldilocks.Node.frame (Reads.atCut r v j).node).tree,
       Y.root = (confirmedReadAtCut r v j).root := by
-  obtain ⟨-, -, ⟨Z, hZ, hZe⟩, -, -⟩ := Family.frame_wellFormed_atCut r v j
-  have hZr : Z.root = (Goldilocks.Node.frame (Reads.atCut r v j).node).F.root := by
-    have h := congrArg Goldilocks.Block.root hZe
-    exact h
-  exact root_of_extends ⟨Z, hZ, hZr⟩ (confirmed_spec v j).1
-
-private theorem retained_of_frame {v : V} {j : Nat} {X : Beacon (Fintype.card V)}
-    (hX : X ∈ (Goldilocks.Node.frame (Reads.atCut r v j).node).tree) :
-    X ∈ (Reads.atCut r v j).node.ac.blocks.map Prod.fst :=
-  (Family.store_header_retained r v j X).mp hX.1
-
-/-- **A FULL confirmed tip has a binding envelope at the reader.** -/
-theorem confirmed_full_envelope (v : V) (j : Nat) {B : Beacon (Fintype.card V)}
-    (hB : B ∈ (Reads.atCut r v j).node.ac.blocks.map Prod.fst)
-    (ht : confirmedReadAtCut r v j = ⟨B.root, .full⟩) :
-    ∃ e, (Reads.atCut r v j).node.ac.holds e ∧ e.Binds B id := by
-  let L := Reads.atCut r v j
-  let Φ := Goldilocks.Node.frame L.node
-  have hu := (Family.retained_headers r v j).2
-  have same {X : Beacon (Fintype.card V)} (hX : X ∈ Φ.tree) (hr : X.root = B.root) : X = B :=
-    hu X (retained_of_frame hX) B hB hr
-  rcases (confirmed_spec v j).2 with hF | hH
-  · rw [ht] at hF
-    cases congrArg Node.status hF
-  rw [ht] at hH
-  rcases Relation.ReflTransGen.cases_head hH with he | ⟨y, edge, -⟩
-  · -- the tip is the output head, which is FULL only inside the domain
-    have hs : (AC.outputHead (Family.params L) L.node.ac Φ L.time).status = .full := by
-      have h := congrArg Node.status he
-      exact h.symm
-    obtain ⟨X, hX, hXr, hst⟩ := outputHead_full_in_domain (Family.params L) L.node.ac Φ L.time hs
-    rcases hst with hp | ⟨hfull, -⟩
-    · rw [hs] at hp; cases hp
-    obtain ⟨P, hP, hb, -⟩ := hfull hs
-    have hXB : X = B := same hX.1 (hXr.trans (congrArg Node.root he).symm)
-    exact ⟨P, hP, hXB ▸ hb⟩
-  · obtain ⟨X, hX, hXr, hp | ⟨-, C, hC, -, hbind⟩⟩ := edge
-    · cases hp.1
-    · obtain rfl := same hX hXr
-      exact full_parent_envelope_atCut r v j hX.1 hC.1 hbind
+  have hF := (Goldilocks.Store.cache_invariants _ _ _ _
+    (AC.nodeChain_iff.mp (Family.nodeChain_atCut r v j)).1).1
+  exact root_of_extends ⟨_, ⟨hF, .refl⟩, rfl⟩ (confirmed_spec v j).1
 
 /-- **Run ancestry of confirmed tips is a ledger prefix**, between honest cuts. -/
 theorem confirmed_prefix_of_runExtends (hclean : CleanRun r) {v w : V} {i k : Nat}
@@ -113,33 +75,16 @@ theorem confirmed_prefix_of_runExtends (hclean : CleanRun r) {v w : V} {i k : Na
     Family.out (Reads.atCut r v i) .confirmed <+: Family.out (Reads.atCut r w k) .confirmed := by
   have hv := hclean.1
   have hinj := honestBlocks_root_inj hclean
-  let Ψ : Frame (Fintype.card V) := ⟨eraseBlock '' (Reads.atCut r w k).node.fg.tree,
-    eraseBlock (Reads.atCut r w k).node.fg.F, ∅⟩
-  have hΨ : ∀ X ∈ Ψ.tree, X ∈ HonestBlocks r := by
-    rintro _ ⟨Q, hQ, rfl⟩
-    exact (store_honest_erased hv hk hQ).1
-  have hSame : ∀ X ∈ HonestBlocks r, ∀ Y ∈ Ψ.tree, X.root = Y.root → X = Y :=
-    fun X hX Y hY he => hinj hX (hΨ Y hY) he
-  have hParent : ∀ Y ∈ Ψ.tree, ∀ X ∈ HonestBlocks r, Y.parent = some X.root → X ∈ Ψ.tree := by
-    rintro _ ⟨Q, hQ, rfl⟩ X hX hp
-    obtain ⟨C, hC, hCr, -⟩ := retained_parent r w k (eraseBlock_mem_retained r w k hQ) hp
-    have hC' := store_honest_erased hv hk hC
-    have hXC : X = eraseBlock C := hinj hX hC'.1 (show X.root = (eraseBlock C).root from hCr.symm)
-    exact ⟨C, hC, hXC.symm⟩
-  have htip : ∃ Y ∈ Ψ.tree, Y.root = (confirmedReadAtCut r w k).root := by
-    obtain ⟨Y, hY, hYr⟩ := confirmed_root (r := r) w k
-    exact ⟨eraseBlock Y, ⟨Y, hY.1, rfl⟩, hYr⟩
-  obtain ⟨C, hC, hext⟩ := h
-  obtain ⟨he, X, hX, hXr⟩ := extends_pullback (Φ := ⟨HonestBlocks r, C, ∅⟩) hSame hParent htip hext
+  obtain ⟨Y, hY, hYr⟩ := confirmed_root (r := r) w k
+  obtain ⟨he, X, hX, hXr⟩ := extends_store_of_run hclean hk
+    ⟨eraseBlock Y, storeFrame_tree (r := r) w k ▸ ⟨Y, hY.1, rfl⟩, hYr⟩ h
+  obtain ⟨Q, hQ, rfl⟩ := storeFrame_tree (r := r) w k ▸ hX
   -- the shared header of the earlier tip
   obtain ⟨A, hA, hAr⟩ := confirmed_root (r := r) v i
-  have hA' := store_honest_erased hv hi hA.1
-  have hXA : X = A := hinj (hΨ X hX) (hA'.2 ▸ hA'.1) (hXr.trans hAr.symm)
-  subst hXA
-  have hxv := retained_of_frame hA
-  obtain ⟨Q, hQ, hQe⟩ := hX
-  have hxw : X ∈ (Reads.atCut r w k).node.ac.blocks.map Prod.fst :=
-    hQe ▸ eraseBlock_mem_retained r w k hQ
+  obtain rfl : eraseBlock Q = A := hinj (store_honest_erased hv hk hQ).1
+    (honestBlocks_of_cut hv hi hA.1) (hXr.trans hAr.symm)
+  have hxv := (Family.store_header_retained r v i _).mp hA.1
+  have hxw := eraseBlock_mem_retained r w k hQ
   have common : ∀ B ∈ (Reads.atCut r v i).node.ac.blocks.map Prod.fst,
       B ∈ (Reads.atCut r w k).node.ac.blocks.map Prod.fst → ∀ p, B.parent = some p →
       ∃ C ∈ (Reads.atCut r v i).node.ac.blocks.map Prod.fst,
@@ -157,7 +102,7 @@ theorem confirmed_prefix_of_runExtends (hclean : CleanRun r) {v w : V} {i k : Na
     exact ⟨eraseBlock P, eraseBlock_mem_retained r v i hP, eraseBlock_mem_retained r w k hR,
       (show (eraseBlock P).root = p from hPr), (show (eraseBlock P).slot < B.slot from hPlt)⟩
   rw [out_confirmed_eq _, out_confirmed_eq _]
-  exact compare_retained_ledgers r v w i k hxv hxw hXr common he
+  exact compare_retained_ledgers r v w i k hxv hxw hXr common (storeFrame_eq (r := r) w k ▸ he)
 
 /-- **Genesis is below every confirmed read at an honest cut.** -/
 theorem genesis_le_confirmed (hv : (epbsSystem ep V).Valid r) {v : V} {j : Nat}

@@ -5,21 +5,14 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Refin
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SignedRows
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.ReportPair
 import ConsensusLean.Lemmas.Tactic.Linarith
-import ConsensusLean.Lemmas.Model.Laws
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.FGLine
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.AttReleasedBefore
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Joint
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.ChildBinds
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.OnCarrier
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RunAncestry
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.CastStore
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.LineDomain
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Refined
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.RecordWriter
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockFrame
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.RecordTransport
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.LineViable
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Quorum
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayRun
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.Invariant
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.RunFrame
@@ -63,6 +56,21 @@ theorem StartsAt.height_lt (start : StartsAt r s₀) (clean : CleanRun r) {v : V
   rw [Store.σ_of_sub hr hR hsub hP]
   exact (start.high _ _ hcut X hX hXr).trans_le (Healing.h_le_of_store_anc hR hXD)
 
+/-- **Run ancestry down from a block of a reachable store of honest blocks is ancestry in the
+store**: the store is keyed by root and holds every block's parent. -/
+theorem extends_reachable_of_run (clean : CleanRun r) {v : V} {i : Nat}
+    {st : Goldilocks.Store (Family.params (Reads.atCut r v i)).toParams (Header (Fintype.card V))}
+    (hr : st.Reachable (epbsAC (Family.params (Reads.atCut r v i))).genesisPayload)
+    (hsub : st.tree ⊆ HonestBlocks r) {x b : Node} (h : RunExtends r x b)
+    (hb : ∃ B ∈ st.tree, B.root = b.root) : Extends ⟨st.tree, st.F, ∅⟩ x b := by
+  refine extends_of_run_in_store clean.1 clean.2 (Compat.storeOk_iff.mpr
+    ⟨fun ρ X hX => Goldilocks.Store.Reachable.blocks_root hr hX, fun C hC pr hp => ?_⟩) hsub h hb
+  rcases ((Goldilocks.Store.accepted_tree _ _ _ _ hr).2.2.2 C hC).cases_tail with
+    hg | ⟨P, _, hP⟩
+  · subst hg
+    simp [Goldilocks.Params.genesisBlock] at hp
+  · exact ⟨P, hP.1, Option.some.inj (hP.2.2.symm.trans hp)⟩
+
 open Goldilocks in
 /-- **An FG row above the start's height that its signer released while honest, at an event before
 `N`, names a block comparable with `b`**, when every node confirmed from the start on before `N` is
@@ -78,19 +86,6 @@ theorem released_row_comparable (clean : CleanRun r) (start : StartsAt r s₀) {
   rw [hEr, nodesComparable_iff]
   exact (compatible_of_attestation_before_cast clean start (fun x hx => (hP x hx).symm)
     hs ho hom hah hjN hh).symm
-
-/-- Run ancestry between PENDING nodes of honest blocks is honest beacon ancestry. -/
-theorem honest_anc_of_runExtends' (hv : (epbsSystem ep V).Valid r)
-    (hnc : ¬ (epbsSystem ep V).Excuse r) {Y Z : Beacon (Fintype.card V)}
-    (hY : Y ∈ HonestBlocks r) (hZ : Z ∈ HonestBlocks r)
-    (h : RunExtends r ⟨Y.root, .pending⟩ ⟨Z.root, .pending⟩) :
-    Goldilocks.Anc (HonestBlocks r) Y Z := by
-  have hinj : Set.InjOn (fun B : Beacon (Fintype.card V) => B.root) (HonestBlocks r) :=
-    (heldBlocks_coherent hv hnc).1.mono honestBlocks_subset_held
-  obtain ⟨G, -, hext⟩ := runExtends_iff.mp h
-  obtain ⟨C, hC, hCr, hYC⟩ := anc_of_extends (Φ := ⟨HonestBlocks r, G, ∅⟩) hinj hY hext
-  obtain rfl : C = Z := hinj hC hZ hCr
-  exact hYC
 
 open Goldilocks in
 /-- Run ancestry between nodes of blocks of an honest store is store ancestry. -/
@@ -186,21 +181,14 @@ theorem castFrame_extends_of_run (clean : CleanRun r) {v : V} {j : Nat}
   obtain ⟨st, hr, -, hf, -, hhi, -, -, -⟩ := Family.castStore_in_cut hq ha
   have hsub : st.tree ⊆ HonestBlocks r := fun _ hB =>
     honestBlocks_of_cut hv ⟨hjl, hvh⟩ (hhi hB)
-  have hacc := Goldilocks.Store.accepted_tree _ _ _ _ hr
-  have hok : Compat.StoreOk st := by
-    refine Compat.storeOk_iff.mpr ⟨fun ρ X hX => Goldilocks.Store.Reachable.blocks_root hr hX,
-      fun C hC pr hp => ?_⟩
-    rcases (hacc.2.2.2 C hC).cases_tail with hg | ⟨P, _, hP⟩
-    · subst hg
-      simp [Goldilocks.Params.genesisBlock] at hp
-    · exact ⟨P, hP.1, Option.some.inj (hP.2.2.symm.trans hp)⟩
+  have hinj := (Goldilocks.Store.accepted_tree _ _ _ _ hr).2.1.1
   rw [hf] at hx hy ⊢
   obtain ⟨-, ⟨X, hX, rfl⟩, hXr⟩ := hx
   obtain ⟨-, ⟨Y, hY, rfl⟩, hYr⟩ := hy
-  have hst := extends_of_run_in_store hv clean.2 hok hsub h ⟨Y, hY.1, hYr⟩
+  have hst := extends_reachable_of_run clean hr hsub h ⟨Y, hY.1, hYr⟩
   refine extends_erase_map (extends_transport (Ψ := st.toFrame) ?_ ?_ ⟨X, hX, hXr⟩ hst).1
   · intro B hB C hC he
-    exact hacc.2.1.1 hB hC.1 he
+    exact hinj hB hC.1 he
   · intro B hB C hC hp
     exact ⟨hC, hB.2.tail ⟨hB.1, hC, hp⟩⟩
 

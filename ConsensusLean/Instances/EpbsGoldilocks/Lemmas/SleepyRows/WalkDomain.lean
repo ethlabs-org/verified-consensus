@@ -5,7 +5,6 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Sleep
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.NextSlotViable
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.LineDomain
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.CastPayload
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RunAncestry
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.LocalPath
 
 /-! # The reader's domain on the path to a node compatible with every confirmation
@@ -41,16 +40,16 @@ theorem walkPath_viable (sleepy : SleepyFrom r s₀) {y : V} {j : Nat} (hj : Hon
   exact ⟨⟨hB, Goldilocks.Anc.restrict .refl hB.2, W, hW, hWv, (hBC.trans hCX).trans hXW⟩,
     ⟨hC, Goldilocks.Anc.restrict .refl hC.2, W, hW, hWv, hCX.trans hXW⟩⟩
 
-/-- **The reader's domain on the path to `b`** (the `hdom` premise of `walkSteps_of_majority`). -/
+/-- **The reader's domain on the path to `b`.** -/
 theorem walkPath_domain (sleepy : SleepyFrom r s₀) {y : V} {j : Nat} (hj : HonestCut r y j)
     {b : Node} (hP : ∀ c, EventFrom r s₀ j c → CompatibleNodes r c b)
-    (hb : RunExtends r s₀.node b) (a : Node) :
+    (hb : RunExtends r s₀.node b) :
     let L := Reads.atCut r y j
     let Φ := Goldilocks.Node.frame L.node
     ∀ B ∈ Φ.tree, ∀ C ∈ Φ.tree, ∀ st, ChildBinds B C st → Extends Φ ⟨C.root, .pending⟩ b →
-      Extends Φ a ⟨B.root, st⟩ → AC.domain (Family.params L) L.node.ac Φ Φ.tree ⟨B.root, st⟩ ∧
+      AC.domain (Family.params L) L.node.ac Φ Φ.tree ⟨B.root, st⟩ ∧
         AC.domain (Family.params L) L.node.ac Φ Φ.tree ⟨C.root, .pending⟩ := by
-  intro L Φ B hB C hC st hbind hCb haB
+  intro L Φ B hB C hC st hbind hCb
   obtain ⟨hBv, hCv⟩ := walkPath_viable sleepy hj hP hb B hB C hC st hbind hCb
   refine ⟨⟨B, hBv, rfl, Or.inr ⟨fun hf => ?_, Or.inr ⟨C, hCv, hbind⟩⟩⟩, ⟨C, hCv, rfl, Or.inl rfl⟩⟩
   change st = .full at hf

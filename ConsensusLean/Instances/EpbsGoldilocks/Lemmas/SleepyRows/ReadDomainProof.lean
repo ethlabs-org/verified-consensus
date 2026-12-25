@@ -16,8 +16,6 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.ProposerTally
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Envelopes
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Service
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Outcome.CallReady
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.LineViable
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Quorum
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.LineDomain
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Refined
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.RecordTransport
@@ -25,9 +23,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.RecordWriter
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Joint
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Refined
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.LocalPath
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.AttReleasedBefore
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RunAncestry
-import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.CallStore
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Outcome.CallReplay
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayFrame
@@ -37,6 +33,8 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockFrame
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.CastStore
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.RunFrame
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.PreBaseTip
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.ReadProtection
 
 /-! # The earlier read in the reader's walk domain
 
@@ -118,75 +116,6 @@ theorem SleepyFrom.resolved_viable_from (sleepy : SleepyFrom r s₀) {v : V} {i 
     exact Or.inr ⟨C, ⟨⟨hC, hFC⟩, Goldilocks.Anc.restrict .refl hFC, W', ⟨hW', hFC.trans hCW⟩,
       ⟨hW', hFC.trans hCW, hv⟩, Goldilocks.Anc.restrict hFC hCW⟩, hb⟩
 
-/-- **`ReadDomainAt` in a sleepy run.** The earlier read `x` is above the start and at or below a
-node confirmed from it on, so it is compatible with all of these; at the later cut `k` the finalized
-block is at or below one of them, so it is at or below `x` unless it covers `x`. The store at `k`
-still holds `x`'s beacon. A FULL read's payload was ready at `i`: the read is at or below the output
-head, whose walk checks its own FULL tip and follows FULL edges only to children it holds. -/
-theorem readDomainAt_of_sleepy (sleepy : SleepyFrom r s₀) (svc : ACService r s₀.gst r.2.horizon) :
-    ReadDomainAt r s₀ := by
-  have hv := sleepy.clean.1
-  have hnc := sleepy.clean.2
-  refine readDomainAt_iff.mpr ?_
-  intro y i k hik hiR hkR x L Φ hnf
-  have hi := hiR.honest
-  have hk : HonestCut r y k := ⟨hkR.1, hkR.2.1⟩
-  obtain ⟨-, hinjΦ, hFi, -⟩ := rawFrame_wellFormed r y i
-  have hRk := (AC.nodeChain_iff.mp (Family.nodeChain_atCut r y k)).1
-  have hFF := finalized_pending_runExtends hv hnc hik hk
-  change ¬ RunExtends r x ⟨(Reads.atCut r y k).node.fg.F.root, .pending⟩ at hnf
-  obtain ⟨c, hc, hxc⟩ := hiR.below sleepy
-  have hP : ∀ z, EventFrom r s₀ k z → CompatibleNodes r z x :=
-    fun z hz => sleepy.compatible_of_le svc hk hc hxc hz
-  -- the beacon of `x`, above the finalized block at `k`
-  obtain ⟨hFx, hxH⟩ := confirmed_spec (r := r) y i
-  obtain ⟨X, hXi, hXr⟩ := root_of_extends ⟨_, hFi, rfl⟩ hFx
-  have hXk := store_tree_mono_le hik hk.1 hXi.1
-  obtain ⟨a, ha, hFa⟩ := sleepy.finalized_atCut hk
-  have hFx := (CompatibleNodes.below sleepy.clean (hP a ha).symm hFa).resolve_left hnf
-  have hFX := store_anc_of_run sleepy.clean hk hRk (fun _ h => h)
-    (Store.cache_invariants _ _ _ _ hRk).1 hXk (b := x.status) (by rw [hXr]; exact hFx)
-  refine ⟨X, sleepy.viable_atCut hk ⟨hXk, hFX⟩ hXr hP hiR.above, hXr, ?_⟩
-  by_cases hpend : x.status = .pending
-  · exact Or.inl hpend
-  refine Or.inr ⟨fun hfull => ?_, sleepy.resolved_viable_from hk hRk (fun _ h => h)
-    (certRows_atCut sleepy.1 sleepy.fail hk) hXk hFX hXr hpend hP hiR.above⟩
-  -- FULL: ready at `i`, kept to `k`
-  have hready : ReadyPayload X (Reads.atCut r y i).node.ac.holds
-      (Reads.atCut r y i).node.ac.sampled id := by
-    rcases hxH with hxF | hxH
-    · exact absurd (by change RunExtends r (confirmedReadAtCut r y i) _; rw [hxF]; exact hFF) hnf
-    by_cases hxH' : x = headReadAtCut r y i
-    · have hH : x = AC.outputHead (Family.params (Reads.atCut r y i))
-          (Reads.atCut r y i).node.ac (Goldilocks.Node.frame (Reads.atCut r y i).node)
-          (Reads.atCut r y i).time := hxH'
-      obtain ⟨B, hBv, hBr, hcase⟩ := outputHead_full_in_domain _ _ _ _ (hH ▸ hfull)
-      obtain rfl : B = X := hinjΦ hBv.1 hXi (hBr.trans ((congrArg Node.root hH).symm.trans
-        hXr.symm))
-      rcases hcase with hp | ⟨hr, -⟩
-      · exact absurd (hH ▸ hp) hpend
-      · exact hr (hH ▸ hfull)
-    · rcases Relation.ReflTransGen.cases_head hxH with heq | ⟨w, edge, -⟩
-      · exact absurd heq hxH'
-      obtain ⟨B', hB', hB'r, e1 | ⟨hw, C, hC, hCr, hbind⟩⟩ := edge
-      · exact absurd e1.1 hpend
-      obtain rfl : B' = X := hinjΦ hB' hXi (hB'r.trans hXr.symm)
-      exact regular_full_line_ready hv hi.1 C B' hB' (Relation.ReflTransGen.single
-        ⟨B', hB', rfl, Or.inr ⟨rfl, C, hC, rfl, hfull ▸ hbind⟩⟩)
-  exact readyPayload_mono hready (fun e he => envelope_mono r.2 hv y hik hk.1 he)
-    (fun o ho => samples_mono r.2 y hik ho)
-
-/-- The AC call store is root-keyed and parent-closed. -/
-private theorem callStore_ok (y : V) (j p : Nat) : Compat.StoreOk (fgBeforeCall r y j p) := by
-  have hr := reachable_fgBeforeCall (r := r) y j p
-  have hacc := Goldilocks.Store.accepted_tree _ _ _ _ hr
-  refine Compat.storeOk_iff.mpr ⟨fun ρ X hX => Goldilocks.Store.Reachable.blocks_root hr hX,
-    fun C hC pr hp => ?_⟩
-  rcases (hacc.2.2.2 C hC).cases_tail with hg | ⟨P, _, hP⟩
-  · subst hg
-    simp [Goldilocks.Params.genesisBlock] at hp
-  · exact ⟨P, hP.1, Option.some.inj (hP.2.2.symm.trans hp)⟩
-
 /-- A slotted confirmation's output is named by a block of its call store above the store's
 finalized tip (the confirmation's candidate lies in the call's erased frame). -/
 theorem slotted_root_in_store (hv : (epbsSystem ep V).Valid r) {y : V} {j p s : Nat}
@@ -221,46 +150,157 @@ theorem slotted_root_in_store (hv : (epbsSystem ep V).Valid r) {y : V} {j p s : 
   obtain ⟨X, ⟨hX, hFX⟩, rfl⟩ := hB
   exact ⟨X, hX, hFX, (eraseBlock_root X).symm.trans hBr⟩
 
-/-- **The read stays in the walk domain, for reads below their record, given readiness of a FULL
-record at the call.** At each AC call `(j, p)` from the selection `(j₀, q)` of the record `c` to
-`k`, the call store holds `c`'s beacon (the selection's candidate, kept by the store), hence `x`'s;
-its finalized block is at or below a node confirmed from the start on, and not above `x`; `x`'s
-beacon and status are viable (`resolved_viable_from`); FULL payloads strictly below `c` are ready in
-the call's pre-state (`armed_call_ready_below`), and a FULL read equal to the record is ready by the
-premise `hready` (its sample can arrive after the selection). The domain is stated for any state
-`A'` whose payload pools contain the call's pre-state's, such as the call's state after receiving
-its message. The read must lie below the record (`hxc`; a read at the finalized floor above an older
-record can be absent from earlier stores). -/
-theorem readDomainAlong_of_sleepy_ready (sleepy : SleepyFrom r s₀)
-    (svc : ACService r s₀.gst r.2.horizon) :
-    ∀ y i k, i ≤ k → ReadFrom r s₀ y i → ReadyCut r y k →
-      ∀ j₀ q s, j₀ < i →
-        SlottedConfirmation r y j₀ q s (Reads.atCut r y i).node.ac.latestConfirmed →
-      let x := confirmedReadAtCut r y i
-      let c := (Reads.atCut r y i).node.ac.latestConfirmed
-      RunExtends r x c →
-      ∀ j, j₀ ≤ j → j < k →
-        ¬ RunExtends r x ⟨(Reads.atCut r y (j + 1)).node.fg.F.root, .pending⟩ →
-        ∀ (p : Nat) (e : LogEntry (Family.params (Reads.atCut r y j))),
-          (eventLog r y j)[p]? = some e → (j = j₀ → q ≤ p) →
-        ∀ ℓ : Goldilocks.ACLabel (epbsAC (Family.params (Reads.atCut r y j))), e.cut = .ac ℓ →
-        ∀ A' : State (Fintype.card V), AC.GrowsPayload (eraseState e.acPre) A' →
-          (x = c → x.status = .full → ∀ B ∈ (eraseFrame ℓ.frame).tree, B.root = x.root →
-            ReadyPayload B A'.holds A'.sampled id) →
-          let Φ := eraseFrame ℓ.frame
-          Extends Φ ⟨Φ.F.root, .pending⟩ x ∧
-            AC.domain (Family.params (Reads.atCut r y j)) A' Φ Φ.tree x := by
+/-- **The earlier read of a reader is at or below a finalized block of the later cut, or below its
+own record**, which one of its calls selected. The record at genesis is covered: genesis is below
+every finalized block. -/
+theorem later_covered_or_read (sleepy : SleepyFrom r s₀) (svc : ACService r s₀.gst r.2.horizon)
+    {y : V} {i k : Nat} (hik : i ≤ k) (hi : ReadFrom r s₀ y i) (hk : ReadyCut r y k) :
+    RunExtends r (confirmedReadAtCut r y i) ⟨(Reads.atCut r y k).node.fg.F.root, .pending⟩ ∨
+      ∃ j₀ q s, LaterRead r s₀ y i k j₀ q s := by
+  refine or_iff_not_imp_left.mpr fun hnf => ?_
   have hv := sleepy.clean.1
-  have hnc := sleepy.clean.2
-  intro y i k hik hiR hkR j₀ q s hj₀ hsel x c hxc j hj₀j hjk hnf p e he hqp ℓ hℓ A' hA' hready Φ
-  have hi := hiR.honest
-  have hk : HonestCut r y k := ⟨hkR.1, hkR.2.1⟩
-  have hj1 : HonestCut r y (j + 1) := honestCut_of_le hv (by omega) hk
-  -- the record is confirmed from the start on, before the call's event ends
-  have hcE : EventFrom r s₀ (j + 1) c := eventFrom_iff.mpr (.inr ⟨y, j₀, q, s, by omega,
-    (honestCut_of_le hv (Nat.succ_le_of_lt hj₀) hi).2, hiR.record j₀ q s hj₀ hsel hxc, hsel⟩)
-  have hP : ∀ {n z}, EventFrom r s₀ n z → CompatibleNodes r z x :=
-    fun hz => sleepy.compatible_of_le svc hj1 hcE hxc hz
+  have hF := (Goldilocks.Store.cache_invariants _ _ _ _
+    (AC.nodeChain_iff.mp (Family.nodeChain_atCut r y i)).1).1
+  rcases record_slotted hv hi.honest with hg | ⟨j, p, s, hj, -, hs⟩
+  · refine (hnf (floor_mono sleepy.clean hik ⟨hk.1, hk.2.1⟩ ?_)).elim
+    obtain ⟨-, hf | hr⟩ := confirmedReadAtCut_record_or_floor r y i
+    · rw [hf]
+      exact ⟨_, honestBlocks_of_cut hv hi.honest hF, .refl⟩
+    · exact (runExtends_of_honestCut hv hi.honest (hg ▸ hr)).trans
+        (genesis_le_store hv hi.honest hF)
+  · exact ⟨j, p, s, sleepy, svc, hik, hi, hk, hnf, hj, hs⟩
+
+namespace LaterRead
+
+variable {y : V} {i k j₀ q s : Nat}
+
+/-- No finalized block of the reader up to the later cut covers the earlier read. -/
+theorem not_floor (h : LaterRead r s₀ y i k j₀ q s) {j : Nat} (hj : j ≤ k) :
+    ¬ RunExtends r (confirmedReadAtCut r y i) ⟨(Reads.atCut r y j).node.fg.F.root, .pending⟩ :=
+  fun hf => h.not_covered (floor_mono h.run.clean hj h.cut hf)
+
+/-- The earlier read is at or below the record. -/
+theorem le_record (h : LaterRead r s₀ y i k j₀ q s) :
+    RunExtends r (confirmedReadAtCut r y i) (Reads.atCut r y i).node.ac.latestConfirmed := by
+  have hv := h.run.clean.1
+  have hi := h.earlier.honest
+  obtain ⟨-, hf | hr⟩ := confirmedReadAtCut_record_or_floor r y i
+  · refine (h.not_floor h.le ?_).elim
+    rw [hf]
+    exact ⟨_, honestBlocks_of_cut hv hi (rawFrame_wellFormed r y i).2.2.1.1, .refl⟩
+  · exact runExtends_of_honestCut hv hi hr
+
+/-- The slot of the record is from the start on. -/
+theorem slot_le (h : LaterRead r s₀ y i k j₀ q s) : s₀.slot ≤ s :=
+  h.earlier.record j₀ q s h.lt h.selected h.le_record
+
+/-- The reader is honest at the selection. -/
+theorem honest (h : LaterRead r s₀ y i k j₀ q s) : r.2.point.HonestAt y (evtTime r j₀) :=
+  (honestCut_of_le h.run.clean.1 (Nat.succ_le_of_lt h.lt) h.earlier.honest).2
+
+/-- The record is confirmed from the start on. -/
+theorem record_event (h : LaterRead r s₀ y i k j₀ q s) {n : Nat} (hn : j₀ < n) :
+    EventFrom r s₀ n (Reads.atCut r y i).node.ac.latestConfirmed :=
+  eventFrom_iff.mpr (.inr ⟨y, j₀, q, s, hn, h.honest, h.slot_le, h.selected⟩)
+
+/-- The earlier read is compatible with every node confirmed from the start on. -/
+theorem compatible (h : LaterRead r s₀ y i k j₀ q s) {n : Nat} {z : Node}
+    (hz : EventFrom r s₀ n z) : CompatibleNodes r z (confirmedReadAtCut r y i) :=
+  h.run.compatible_of_le h.service h.cut (h.record_event h.lt) h.le_record hz
+
+/-- **The earlier read is in the walk domain at the later cut.** It is above the start and at or
+below its record, so it is compatible with every confirmation from the start on; the finalized block
+at `k` is at or below one of them, so it is at or below the read, and the store at `k` still holds
+the read's beacon. A FULL read's payload was ready at `i`: the read is at or below the output head,
+whose walk checks its own FULL tip and follows FULL edges only to children it holds. -/
+theorem domain (h : LaterRead r s₀ y i k j₀ q s) :
+    AC.domain (Family.params (Reads.atCut r y k)) (Reads.atCut r y k).node.ac
+      (Goldilocks.Node.frame (Reads.atCut r y k).node)
+      (Goldilocks.Node.frame (Reads.atCut r y k).node).tree (confirmedReadAtCut r y i) := by
+  have sleepy := h.run
+  have ⟨hv, hnc⟩ := sleepy.clean
+  have hi := h.earlier.honest
+  have hk := h.cut
+  let x := confirmedReadAtCut r y i
+  obtain ⟨-, hinjΦ, hFi, -⟩ := rawFrame_wellFormed r y i
+  have hRk := (AC.nodeChain_iff.mp (Family.nodeChain_atCut r y k)).1
+  have hP : ∀ z, EventFrom r s₀ k z → CompatibleNodes r z x := fun _ => h.compatible
+  -- the beacon of `x`, above the finalized block at `k`
+  obtain ⟨hFx, hxH⟩ := confirmed_spec (r := r) y i
+  obtain ⟨X, hXi, hXr⟩ := root_of_extends ⟨_, hFi, rfl⟩ hFx
+  have hXk := store_tree_mono_le h.le hk.1 hXi.1
+  obtain ⟨a, ha, hFa⟩ := sleepy.finalized_atCut hk
+  have hFx := (CompatibleNodes.below sleepy.clean (hP a ha).symm hFa).resolve_left h.not_covered
+  have hFX := store_anc_of_run sleepy.clean hk hRk (fun _ h => h)
+    (Store.cache_invariants _ _ _ _ hRk).1 hXk (b := x.status) (by rw [hXr]; exact hFx)
+  refine ⟨X, sleepy.viable_atCut hk ⟨hXk, hFX⟩ hXr hP h.earlier.above, hXr, ?_⟩
+  by_cases hpend : x.status = .pending
+  · exact Or.inl hpend
+  refine Or.inr ⟨fun hfull => ?_, sleepy.resolved_viable_from hk hRk (fun _ h => h)
+    (certRows_atCut sleepy.1 sleepy.fail hk) hXk hFX hXr hpend hP h.earlier.above⟩
+  -- FULL: ready at `i`, kept to `k`
+  have hfull : x.status = .full := hfull
+  have hready : ReadyPayload X (Reads.atCut r y i).node.ac.holds
+      (Reads.atCut r y i).node.ac.sampled id := by
+    rcases hxH with hxF | hxH
+    · refine absurd ?_ (h.not_floor h.le)
+      rw [hxF]
+      exact ⟨_, honestBlocks_of_cut hv hi hFi.1, .refl⟩
+    by_cases hxH' : x = headReadAtCut r y i
+    · have hH : x = AC.outputHead (Family.params (Reads.atCut r y i))
+          (Reads.atCut r y i).node.ac (Goldilocks.Node.frame (Reads.atCut r y i).node)
+          (Reads.atCut r y i).time := hxH'
+      obtain ⟨B, hBv, hBr, hcase⟩ := outputHead_full_in_domain _ _ _ _ (hH ▸ hfull)
+      obtain rfl : B = X := hinjΦ hBv.1 hXi (hBr.trans ((congrArg Node.root hH).symm.trans
+        hXr.symm))
+      rcases hcase with hp | ⟨hr, -⟩
+      · exact absurd (hH ▸ hp) hpend
+      · exact hr (hH ▸ hfull)
+    · rcases Relation.ReflTransGen.cases_head hxH with heq | ⟨w, edge, -⟩
+      · exact absurd heq hxH'
+      obtain ⟨B', hB', hB'r, e1 | ⟨hw, C, hC, hCr, hbind⟩⟩ := edge
+      · exact absurd e1.1 hpend
+      obtain rfl : B' = X := hinjΦ hB' hXi (hB'r.trans hXr.symm)
+      exact regular_full_line_ready hv hi.1 C B' hB' (Relation.ReflTransGen.single
+        ⟨B', hB', rfl, Or.inr ⟨rfl, C, hC, rfl, hfull ▸ hbind⟩⟩)
+  exact readyPayload_mono hready (fun e he => envelope_mono r.2 hv y h.le hk.1 he)
+    (fun o ho => samples_mono r.2 y h.le ho)
+
+/-- The earlier read is rooted in the later frame. -/
+theorem rooted (h : LaterRead r s₀ y i k j₀ q s) :
+    ∃ X ∈ (Goldilocks.Node.frame (Reads.atCut r y k).node).tree,
+      X.root = (confirmedReadAtCut r y i).root :=
+  let ⟨X, hX, hXr, _⟩ := h.domain
+  ⟨X, hX.1, hXr⟩
+
+/-- **The earlier read stays in the walk domain at every call `(j, p)` from the selection of its
+record to the later cut**, given readiness of a FULL record at the call. The call store holds the
+record's beacon (the selection's candidate, kept by the store), hence the read's; its finalized
+block is at or below a node confirmed from the start on, and not above the read; the read's beacon
+and status are viable (`resolved_viable_from`); FULL payloads strictly below the record are ready in
+the call's pre-state (`armed_call_ready_below`), and a FULL read equal to the record is ready by
+`hready` (its sample can arrive after the selection). The domain is stated for any state `A'` whose
+payload pools contain the call's pre-state's, such as the call's state after receiving its
+message. -/
+theorem domain_at_call (h : LaterRead r s₀ y i k j₀ q s) {j p : Nat} (hj₀j : j₀ ≤ j) (hjk : j < k)
+    {e : LogEntry (Family.params (Reads.atCut r y j))} (he : (eventLog r y j)[p]? = some e)
+    (hqp : j = j₀ → q ≤ p) {ℓ : Goldilocks.ACLabel (epbsAC (Family.params (Reads.atCut r y j)))}
+    (hℓ : e.cut = .ac ℓ) {A' : State (Fintype.card V)}
+    (hA' : AC.GrowsPayload (eraseState e.acPre) A')
+    (hready : confirmedReadAtCut r y i = (Reads.atCut r y i).node.ac.latestConfirmed →
+      (confirmedReadAtCut r y i).status = .full → ∀ B ∈ (eraseFrame ℓ.frame).tree,
+        B.root = (confirmedReadAtCut r y i).root → ReadyPayload B A'.holds A'.sampled id) :
+    let Φ := eraseFrame ℓ.frame
+    Extends Φ ⟨Φ.F.root, .pending⟩ (confirmedReadAtCut r y i) ∧
+      AC.domain (Family.params (Reads.atCut r y j)) A' Φ Φ.tree (confirmedReadAtCut r y i) := by
+  intro Φ
+  have sleepy := h.run
+  have ⟨hv, hnc⟩ := sleepy.clean
+  let x := confirmedReadAtCut r y i
+  let c := (Reads.atCut r y i).node.ac.latestConfirmed
+  have hxc : RunExtends r x c := h.le_record
+  have hj1 : HonestCut r y (j + 1) := honestCut_of_le hv (by omega) h.cut
+  have hP : ∀ {n z}, EventFrom r s₀ n z → CompatibleNodes r z x := h.compatible
   -- the call store
   set st := fgBeforeCall r y j p with hst
   have hframe : ℓ.frame = st.toFrame := acCall_frame_eq_replay he hℓ
@@ -270,7 +310,7 @@ theorem readDomainAlong_of_sleepy_ready (sleepy : SleepyFrom r s₀)
   have hFst := (Goldilocks.Store.cache_invariants _ _ _ _ hr).1
   -- the record's beacon is in the call store, hence `x`'s
   obtain ⟨Xc, hXc, hXcr⟩ : ∃ Xc ∈ st.tree, Xc.root = c.root := by
-    obtain ⟨X₀, hX₀, -, hX₀r⟩ := slotted_root_in_store hv hsel
+    obtain ⟨X₀, hX₀, -, hX₀r⟩ := slotted_root_in_store hv h.selected
     refine ⟨X₀, ?_, hX₀r⟩
     rcases Nat.lt_or_ge j₀ j with hlt | hge
     · have h1 := (fgBeforeCall_F_anc (r := r) y q hlt).1 hX₀
@@ -278,8 +318,7 @@ theorem readDomainAlong_of_sleepy_ready (sleepy : SleepyFrom r s₀)
     · obtain rfl : j₀ = j := by omega
       exact (fgBeforeCall_mono (r := r) y j₀ (hqp rfl)).1 hX₀
   obtain ⟨X, hX, hXr⟩ := root_of_extends_left ⟨Xc, hXc, hXcr⟩
-    (extends_of_run_in_store (y := y) (k := j) hv hnc (callStore_ok y j p) hsub hxc
-      ⟨Xc, hXc, hXcr⟩)
+    (extends_reachable_of_run sleepy.clean hr hsub hxc ⟨Xc, hXc, hXcr⟩)
   have hx : x = ⟨X.root, x.status⟩ := by rw [hXr]
   -- the call store's finalized block is below `x`
   have hFxR : RunExtends r ⟨st.F.root, .pending⟩ x := by
@@ -287,7 +326,7 @@ theorem readDomainAlong_of_sleepy_ready (sleepy : SleepyFrom r s₀)
     exact (runExtends_pending_of_anc (honestChildBinds hv hnc) (hsub hFst)
       ((fgBeforeCall_F_anc (r := r) y p (Nat.lt_succ_self j)).2.mono
         fun _ h => honestBlocks_of_cut hv hj1 h) .pending).trans
-      ((CompatibleNodes.below sleepy.clean (hP ha).symm hFa).resolve_left hnf)
+      ((CompatibleNodes.below sleepy.clean (hP ha).symm hFa).resolve_left (h.not_floor hjk))
   have hFX : st.Anc st.F X := store_anc_of_run sleepy.clean hj1 hr hsub1 hFst hX (b := x.status)
     (by rw [hXr]; exact hFxR)
   have hFXc : st.Anc st.F Xc := store_anc_of_run sleepy.clean hj1 hr hsub1 hFst hXc (b := c.status)
@@ -306,7 +345,7 @@ theorem readDomainAlong_of_sleepy_ready (sleepy : SleepyFrom r s₀)
       ⟨eraseBlock X, memΦ hX hFX, (eraseBlock_root X).trans hXr⟩ hFxR
   rw [hΦ]
   refine ⟨eraseBlock X, viableTree_erase' (sleepy.viable_from hj1 hr hsub1 rows hX hFX hXr
-    (fun _ => hP) hiR.above), (eraseBlock_root X).trans hXr, ?_⟩
+    (fun _ => hP) h.earlier.above), (eraseBlock_root X).trans hXr, ?_⟩
   by_cases hpend : x.status = .pending
   · exact Or.inl hpend
   refine Or.inr ⟨fun hfull => ?_, ?_⟩
@@ -324,60 +363,24 @@ theorem readDomainAlong_of_sleepy_ready (sleepy : SleepyFrom r s₀)
     change Extends _ ⟨X.root, .full⟩ x
     rw [hXr, ← hfull]
   · exact (sleepy.resolved_viable_from hj1 hr hsub1 rows hX hFX hXr hpend (fun _ => hP)
-      hiR.above).imp (fun h => ⟨X, h, rfl⟩)
+      h.earlier.above).imp (fun h => ⟨X, h, rfl⟩)
       fun ⟨C, hC, hb⟩ => ⟨eraseBlock C, viableTree_erase' hC, hb⟩
 
-/-- **`ReadDomainAlong` in a sleepy run, for reads below their record that are not a FULL
-record.** At each AC call `(j, p)` from the selection `(j₀, q)` of the record `c` to `k`, the call
-store holds `c`'s beacon (the selection's candidate, kept by the store), hence `x`'s; its finalized
-tip is below `x` (the post-event tip is anchored and not above `x`); honest rows name blocks
-comparable with `c`, so blocks on `c`'s line are viable; and FULL payloads strictly below `c` are
-ready in the call's pre-state (`armed_call_ready_below`). The read must lie below the record
-(`hxc`; a read at the finalized floor above an older record can be absent from earlier stores),
-and must not be a FULL record (its sample can arrive after the selection). -/
-theorem readDomainAlong_of_sleepy_le (sleepy : SleepyFrom r s₀)
-    (svc : ACService r s₀.gst r.2.horizon) :
-    ∀ y i k, i ≤ k → ReadFrom r s₀ y i → ReadyCut r y k →
-      ∀ j₀ q s, j₀ < i →
-        SlottedConfirmation r y j₀ q s (Reads.atCut r y i).node.ac.latestConfirmed →
-      let x := confirmedReadAtCut r y i
-      let c := (Reads.atCut r y i).node.ac.latestConfirmed
-      RunExtends r x c → (x ≠ c ∨ x.status ≠ .full) →
-      ∀ j, j₀ ≤ j → j < k →
-        ¬ RunExtends r x ⟨(Reads.atCut r y (j + 1)).node.fg.F.root, .pending⟩ →
-        ∀ (p : Nat) (e : LogEntry (Family.params (Reads.atCut r y j))),
-          (eventLog r y j)[p]? = some e → (j = j₀ → q ≤ p) →
-        ∀ ℓ : Goldilocks.ACLabel (epbsAC (Family.params (Reads.atCut r y j))), e.cut = .ac ℓ →
-          let Φ := eraseFrame ℓ.frame
-          Extends Φ ⟨Φ.F.root, .pending⟩ x ∧
-            AC.domain (Family.params (Reads.atCut r y j)) (eraseState e.acPre) Φ Φ.tree x := by
-  intro y i k hik hiR hkR j₀ q s hj₀ hsel x c hxc hres j hj₀j hjk hnf p e he hqp ℓ hℓ
-  exact readDomainAlong_of_sleepy_ready sleepy svc y i k hik hiR hkR j₀ q s hj₀ hsel hxc j
-    hj₀j hjk hnf p e he hqp ℓ hℓ _ (AC.GrowsPayload.refl _) fun hxc' hfull => by
-      rcases hres with h | h
-      · exact absurd hxc' h
-      · exact absurd hfull h
+/-- `domain_at_call` for a read that is not a FULL record: the record's own payload is not
+needed. -/
+theorem domain_at_call_of_ne (h : LaterRead r s₀ y i k j₀ q s)
+    (hres : confirmedReadAtCut r y i ≠ (Reads.atCut r y i).node.ac.latestConfirmed ∨
+      (confirmedReadAtCut r y i).status ≠ .full) {j p : Nat} (hj₀j : j₀ ≤ j) (hjk : j < k)
+    {e : LogEntry (Family.params (Reads.atCut r y j))} (he : (eventLog r y j)[p]? = some e)
+    (hqp : j = j₀ → q ≤ p) {ℓ : Goldilocks.ACLabel (epbsAC (Family.params (Reads.atCut r y j)))}
+    (hℓ : e.cut = .ac ℓ) {A' : State (Fintype.card V)}
+    (hA' : AC.GrowsPayload (eraseState e.acPre) A') :
+    let Φ := eraseFrame ℓ.frame
+    Extends Φ ⟨Φ.F.root, .pending⟩ (confirmedReadAtCut r y i) ∧
+      AC.domain (Family.params (Reads.atCut r y j)) A' Φ Φ.tree (confirmedReadAtCut r y i) :=
+  h.domain_at_call hj₀j hjk he hqp hℓ hA' fun hc hf => (hres.elim (· hc) (· hf)).elim
 
-/-- `readDomainAlong_of_sleepy_le` for calls strictly after the selection entry. -/
-theorem readDomainAlong_of_sleepy (sleepy : SleepyFrom r s₀)
-    (svc : ACService r s₀.gst r.2.horizon) :
-    ∀ y i k, i ≤ k → ReadFrom r s₀ y i → ReadyCut r y k →
-      ∀ j₀ q s, j₀ < i →
-        SlottedConfirmation r y j₀ q s (Reads.atCut r y i).node.ac.latestConfirmed →
-      let x := confirmedReadAtCut r y i
-      let c := (Reads.atCut r y i).node.ac.latestConfirmed
-      RunExtends r x c → (x ≠ c ∨ x.status ≠ .full) →
-      ∀ j, j₀ ≤ j → j < k →
-        ¬ RunExtends r x ⟨(Reads.atCut r y (j + 1)).node.fg.F.root, .pending⟩ →
-        ∀ (p : Nat) (e : LogEntry (Family.params (Reads.atCut r y j))),
-          (eventLog r y j)[p]? = some e → (j = j₀ → q < p) →
-        ∀ ℓ : Goldilocks.ACLabel (epbsAC (Family.params (Reads.atCut r y j))), e.cut = .ac ℓ →
-          let Φ := eraseFrame ℓ.frame
-          Extends Φ ⟨Φ.F.root, .pending⟩ x ∧
-            AC.domain (Family.params (Reads.atCut r y j)) (eraseState e.acPre) Φ Φ.tree x := by
-  intro y i k hik hiR hkR j₀ q s hj₀ hsel x c hxc hres j hj₀j hjk hnf p e he hqp
-  exact readDomainAlong_of_sleepy_le sleepy svc y i k hik hiR hkR j₀ q s hj₀ hsel hxc hres j
-    hj₀j hjk hnf p e he fun h => (hqp h).le
+end LaterRead
 
 end Consensus.EpbsGoldilocks
 

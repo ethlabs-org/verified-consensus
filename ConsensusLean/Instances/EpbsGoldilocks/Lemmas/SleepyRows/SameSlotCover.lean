@@ -1,40 +1,38 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
-public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.ReadHeadCoverProof
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.ReadDomainInput
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.ReadWildcardCover
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.SameSlotLock
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.ReadDomainProof
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.ReadClock
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Net
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.AnchorCompare
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Outcome.OutageArmedCall
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Refined
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Outcome.CallReplay
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.CallStore
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.RecordTransport
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.SeedAssembly
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayRun
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.ReadProtection
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.RunFrame
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.LineDomain
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Refined
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockRun
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Transfer.Refined
 import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
-import ConsensusLean.ProtocolBlocks.Lemmas.Frame.Viability
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.PreBaseTip
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.RecordTransport
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Shares
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Outcome.CallReady
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RunAncestry
 
-/-! # The lock half of `SameSlotCoverAt`
+/-! # A same-slot lock covers the earlier read at the later cut
 
-A same-slot optimistic record `c` of the reader, selected at `(j₀, q)`, leaves a fast lock above the
-earlier read `x ⪯ c` at the cut after its event, of the selection's slot `s` and expiring no earlier
-than `s + 2` (`RecordLockSeed`). Each later AC call of the reader up to the read cut keeps a lock of
-the same label above `x` (`armed_lock_call`): `x` is in the call's walk domain above its floor
-(`readDomainAlong_of_sleepy`, when `x ≠ c` or `x` is not FULL), the lock target is held by the
-call's store (`entry_lock_held`), and the call's slot is at most `s + 1` (the reader's clock,
-`clock_ge_of_event`). D3's fold carries it to the read cut, or the floor covers `x` first
-(`floor_or_stored_lock_of_retention`). The case `x = c` FULL is the separate named input
-`SameSlotFullCover` (lock or wildcard cover). -/
+Let the reader's record be an optimistic selection of its own slot `s`, read again before the next
+slot's cutoff (`SameSlotRead`). A lock of slot `s` above the earlier read `x`, expiring no earlier
+than `s + 2`, survives every AC call of the reader up to the later cut
+(`LaterRead.call_keeps_lock`): `x` is in the call's walk domain above its floor, the lock target is
+held by the call's store (`entry_lock_held`), and the call's slot is at most `s + 1`
+(`clock_ge_of_event`). The fold over the calls is `floor_or_stored_lock_of_retention`, and the floor
+does not cover `x`. So the reader holds a covering lock at the later cut
+(`LaterRead.coveringLock_of_seed`). -/
 
 public section
 
@@ -42,183 +40,110 @@ namespace Consensus.EpbsGoldilocks
 
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams}
 
-/-- **Named input: an optimistic record leaves an armed fast lock above the earlier read** at the
-cut after its selection's event: for a reader ready at `i`, whose record `c` at `i` was selected
-optimistically at `(j₀, q)` in slot `s`, and whose earlier read `x` is below `c` and is not `c`
-itself at FULL, a fast lock of slot `s`, expiring no earlier than `s + 2`, above `x`, unless the
-reader's floor after the selection's event already covers `x`. (A lock above `c` itself can be
-clipped when `c` is FULL and the reader has not yet sampled its payload.) -/
-def RecordLockSeed (r : (epbsSystem ep V).Run) (s₀ : Start) : Prop :=
-  ∀ y i, ReadFrom r s₀ y i → ∀ j₀ q s, j₀ < i →
-    SlottedConfirmation r y j₀ q s (Reads.atCut r y i).node.ac.latestConfirmed →
-    s = (Family.params (Reads.atCut r y j₀)).slot (evtTime r j₀) →
-    let x := confirmedReadAtCut r y i
-    let c := (Reads.atCut r y i).node.ac.latestConfirmed
-    RunExtends r x c → (x ≠ c ∨ x.status ≠ .full) →
-    ¬ RunExtends r x ⟨(Reads.atCut r y (j₀ + 1)).node.fg.F.root, .pending⟩ →
-    ∃ l ∈ (Reads.atCut r y (j₀ + 1)).node.ac.locks, l.fast = true ∧ l.slot = s ∧
-      s + 2 ≤ l.expiry ∧ RunExtends r x l.target
+/-- A reader whose clock is before the cutoff of slot `s + 1` is at most in that slot. -/
+theorem clock_slot_le {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid r) {y : V}
+    {k s : Nat} (hk : k ≤ r.2.events.length)
+    (h : (Reads.atCut r y k).time < 4 * r.1.ΔAC * s + 6 * r.1.ΔAC) :
+    (Family.params (Reads.atCut r y k)).slot (Reads.atCut r y k).time ≤ s + 1 := by
+  obtain ⟨-, h0, -, -, -⟩ := Family.key_time_queuedHeads r hv y hk
+  by_contra! hn
+  have h2 : 4 * r.1.ΔAC * ((s + 2 : Nat) : Int) ≤ (Reads.atCut r y k).time :=
+    (ProtocolBlocks.ts_le_iff_le_slot (Family.params (Reads.atCut r y k)) h0 _).mpr
+      (by exact_mod_cast hn)
+  push_cast at h2
+  linarith [r.1.ΔAC_pos]
 
-theorem recordLockSeed_iff {r : (epbsSystem ep V).Run} {s₀ : Start} : RecordLockSeed r s₀ ↔
-    ∀ y i, ReadFrom r s₀ y i → ∀ j₀ q s, j₀ < i →
-      SlottedConfirmation r y j₀ q s (Reads.atCut r y i).node.ac.latestConfirmed →
-      s = (Family.params (Reads.atCut r y j₀)).slot (evtTime r j₀) →
-      let x := confirmedReadAtCut r y i
-      let c := (Reads.atCut r y i).node.ac.latestConfirmed
-      RunExtends r x c → (x ≠ c ∨ x.status ≠ .full) →
-      ¬ RunExtends r x ⟨(Reads.atCut r y (j₀ + 1)).node.fg.F.root, .pending⟩ →
-      ∃ l ∈ (Reads.atCut r y (j₀ + 1)).node.ac.locks, l.fast = true ∧ l.slot = s ∧
-        s + 2 ≤ l.expiry ∧ RunExtends r x l.target := Iff.rfl
-
-/-- **Named input: a same-slot FULL record that is itself the earlier read is covered** by its
-lock or by the score view's wildcard cover (adv6 §43a; the reader may select it before its own
-payload sample, so its walk domain need not hold at the intermediate calls). -/
-def SameSlotFullCover (r : (epbsSystem ep V).Run) (s₀ : Start) : Prop :=
-  ∀ y i k, i ≤ k → ReadFrom r s₀ y i → ReadyCut r y k →
-    ∀ j₀ q s, j₀ < i →
-      SlottedConfirmation r y j₀ q s (Reads.atCut r y i).node.ac.latestConfirmed →
-      s = (Family.params (Reads.atCut r y j₀)).slot (evtTime r j₀) →
-    let x := confirmedReadAtCut r y i
-    let L := Reads.atCut r y k
-    let Φ := Goldilocks.Node.frame L.node
-    x = (Reads.atCut r y i).node.ac.latestConfirmed → x.status = .full →
-    (Family.params L).slot L.time ≤ s + 1 → ¬ RunExtends r x ⟨Φ.F.root, .pending⟩ →
-      (∃ l₀ : Lock, l₀ ∈ L.node.ac.locks ∧ (Family.params L).slot L.time ≤ l₀.expiry ∧
-        (∃ C ∈ Φ.tree, C.root = l₀.target.root) ∧ Extends Φ x l₀.target) ∨
-      ReadWildcardCover r y k x
-
-theorem sameSlotFullCover_iff {r : (epbsSystem ep V).Run} {s₀ : Start} : SameSlotFullCover r s₀ ↔
-    ∀ y i k, i ≤ k → ReadFrom r s₀ y i → ReadyCut r y k →
-      ∀ j₀ q s, j₀ < i →
-        SlottedConfirmation r y j₀ q s (Reads.atCut r y i).node.ac.latestConfirmed →
-        s = (Family.params (Reads.atCut r y j₀)).slot (evtTime r j₀) →
-      let x := confirmedReadAtCut r y i
-      let L := Reads.atCut r y k
-      let Φ := Goldilocks.Node.frame L.node
-      x = (Reads.atCut r y i).node.ac.latestConfirmed → x.status = .full →
-      (Family.params L).slot L.time ≤ s + 1 → ¬ RunExtends r x ⟨Φ.F.root, .pending⟩ →
-        (∃ l₀ : Lock, l₀ ∈ L.node.ac.locks ∧ (Family.params L).slot L.time ≤ l₀.expiry ∧
-          (∃ C ∈ Φ.tree, C.root = l₀.target.root) ∧ Extends Φ x l₀.target) ∨
-        ReadWildcardCover r y k x := Iff.rfl
-
-/-- `runExtends_to_frame` with the target only held by the store: the path from a frame node
-stays above the frame's root. -/
-theorem runExtends_to_frame_of_held {r : (epbsSystem ep V).Run}
-    (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSystem ep V).Excuse r)
+/-- `runExtends_to_frame` with the target only held by the store: it is above the frame's root,
+since the path starts at a frame node. -/
+theorem runExtends_to_frame_of_held {r : (epbsSystem ep V).Run} (clean : CleanRun r)
     {L : Family.Local ep (Model.pubOf r.1)}
     {st : Goldilocks.Store (Family.params L).toParams (Header (Fintype.card V))}
     {acp₀ : Header (Fintype.card V)} (hr : st.Reachable acp₀) (hsub : st.tree ⊆ HonestBlocks r)
     {x y : Node} (hx : ∃ X ∈ st.toFrame.tree, X.root = x.root)
     (hy : ∃ Y ∈ st.tree, Y.root = y.root) (h : RunExtends r x y) :
     Extends (eraseFrame st.toFrame) x y := by
-  have hcoh : Goldilocks.Coherent (HonestBlocks r) := by
-    obtain ⟨h1, h2⟩ := heldBlocks_coherent hv hnc
-    exact ⟨h1.mono honestBlocks_subset_held,
-      fun B hB C hC => h2 B (honestBlocks_subset_held hB) C (honestBlocks_subset_held hC)⟩
-  obtain ⟨R, -, hΓ⟩ := runExtends_iff.mp h
-  obtain ⟨X, ⟨hXs, hFX⟩, hXr⟩ := hx
-  obtain ⟨Y, hYs, hYr⟩ := hy
-  refine extends_erase_map (extends_transport_between (Ψ := st.toFrame) ?_ hΓ)
-  intro Z hZ i hxz hzy
-  obtain ⟨C, hC, hCr, hZC⟩ := anc_of_extends (Φ := ⟨HonestBlocks r, R, ∅⟩) hcoh.1 hZ hzy
-  obtain rfl : C = Y := hcoh.1 hC (hsub hYs) (hCr.trans hYr.symm)
-  have hZY : st.Anc Z C := Store.anc_of_honest hcoh hr hsub hZC hYs
-  have hZs : Z ∈ st.tree := anc_mem_left hZY hYs
-  have hxz' : Extends ⟨HonestBlocks r, R, ∅⟩ ⟨X.root, x.status⟩ ⟨Z.root, i⟩ := by
-    rw [hXr]; exact hxz
-  obtain ⟨D, hD, hDr, hXD⟩ := anc_of_extends (Φ := ⟨HonestBlocks r, R, ∅⟩) hcoh.1
-    (hsub hXs) hxz'
-  obtain rfl : D = Z := hcoh.1 hD hZ hDr
-  exact ⟨hZs, hFX.trans (Store.anc_of_honest hcoh hr hsub hXD hZs)⟩
+  obtain ⟨X, hX, hXr⟩ := hx
+  obtain ⟨Y, hY, hYr⟩ := hy
+  exact runExtends_to_frame clean.1 clean.2 hr hsub ⟨X, hX, hXr⟩ ⟨Y, ⟨hY, hX.2.trans
+    (Store.anc_of_honest (honestBlocks_coherent clean) hr hsub (honest_anc_of_runExtends clean.1
+      clean.2 h (hsub hX.1) hXr (hsub hY) hYr) hY)⟩, hYr⟩ h
 
-/-- A node of an erased frame is rooted in the frame. -/
-theorem root_of_erase_root {n : Nat} {Φ : Frame n} {x : Node}
-    (h : ∃ B ∈ (eraseFrame Φ).tree, B.root = x.root) : ∃ B ∈ Φ.tree, B.root = x.root := by
-  obtain ⟨_, ⟨B, hB, rfl⟩, hr⟩ := h
-  exact ⟨B, hB, hr⟩
+namespace LaterRead
 
-open Classical in
-/-- **The lock half of `SameSlotCoverAt`**, from `RecordLockSeed` and the FULL tip case
-`SameSlotFullCover`. -/
-theorem sameSlotCoverAt_of_seed {r : (epbsSystem ep V).Run} {s₀ : Start} (hrun : SleepyFrom r s₀)
-    (hsvc : ACService r s₀.gst r.2.horizon)
-    (hseed : RecordLockSeed r s₀) (hfull : SameSlotFullCover r s₀) : SameSlotCoverAt r s₀ := by
-  rw [sameSlotCoverAt_iff]
-  intro y i k hik hi hk j₀ q s hj₀ hS hopt x L Φ hsl hF
-  have hclean := hrun.clean
-  have hv := hclean.1
-  have hnc := hclean.2
-  by_cases hfc : x = (Reads.atCut r y i).node.ac.latestConfirmed ∧ x.status = .full
-  · exact sameSlotFullCover_iff.mp hfull y i k hik hi hk j₀ q s hj₀ hS hopt hfc.1 hfc.2 hsl hF
-  have hres : x ≠ (Reads.atCut r y i).node.ac.latestConfirmed ∨ x.status ≠ .full := by
-    by_contra h
-    push Not at h
-    exact hfc h
-  refine Or.inl ?_
-  have hci : HonestCut r y i := hi.honest
-  have hck : HonestCut r y k := ⟨hk.1, hk.2.1⟩
-  have hFk : ¬ RunExtends r x ⟨(Reads.atCut r y k).node.fg.F.root, .pending⟩ := hF
-  -- the read is below the record
-  have hFiHB := store_subset_honestBlocks hv hci.1 hci.2
-    ((blockCorrespondence_iff.mp (blockCorrespondence_atCut r y i)).2.2.2)
-  obtain ⟨-, htip | hxc⟩ := confirmedReadAtCut_record_or_floor r y i
-  · exact (hFk (floor_mono hclean hik hck (htip ▸ ⟨_, hFiHB, .refl⟩))).elim
-  have hxcR : RunExtends r x (Reads.atCut r y i).node.ac.latestConfirmed :=
-    runExtends_of_honestCut hv hci hxc
-  -- the seed lock
-  obtain ⟨l, hl, -, hls, hle, hxl⟩ :=
-    recordLockSeed_iff.mp hseed y i hi j₀ q s hj₀ hS hopt hxcR hres
-      fun h => hFk (floor_mono hclean (by omega) hck h)
-  have hdom := readDomainAlong_of_sleepy hrun hsvc y i k hik hi hk j₀ q s hj₀ hS hxcR hres
+variable {r : (epbsSystem ep V).Run} {s₀ : Start} {y : V} {i k j₀ q s : Nat}
+
+/-- **A lock above the earlier read, unexpired at the later cut, covers it there.** -/
+theorem coveringLock (h : LaterRead r s₀ y i k j₀ q s) {l : Lock}
+    (hl : l ∈ (Reads.atCut r y k).node.ac.locks)
+    (hexp : (Family.params (Reads.atCut r y k)).slot (Reads.atCut r y k).time ≤ l.expiry)
+    (hxl : RunExtends r (confirmedReadAtCut r y i) l.target) :
+    CoveringLock r y k (confirmedReadAtCut r y i) := by
+  have hchain := AC.nodeChain_iff.mp (Family.nodeChain_atCut r y k)
+  exact coveringLock_iff.mpr ⟨l, hl, hexp, extends_of_eraseFrame (runExtends_to_frame_of_held
+    h.run.clean hchain.1 (fun _ hB => honestBlocks_of_cut h.run.clean.1 h.cut hB) h.rooted
+    (hchain.2.2.1 _ hl) hxl)⟩
+
+/-- **One call keeps a lock above the earlier read**, if the read is in the call's walk domain, the
+lock is unexpired and the call is at most one slot after it. -/
+theorem call_keeps_lock (h : LaterRead r s₀ y i k j₀ q s) {j p : Nat} (hjk : j < k)
+    {e : LogEntry (Family.params (Reads.atCut r y j))} (he : (eventLog r y j)[p]? = some e)
+    {ℓ : Goldilocks.ACLabel (epbsAC (Family.params (Reads.atCut r y j)))} (hℓ : e.cut = .ac ℓ)
+    (hdom : let Φ := eraseFrame ℓ.frame
+      Extends Φ ⟨Φ.F.root, .pending⟩ (confirmedReadAtCut r y i) ∧
+        AC.domain (Family.params (Reads.atCut r y j)) (eraseState e.acPre) Φ Φ.tree
+          (confirmedReadAtCut r y i))
+    {l : Lock} (hl : l ∈ e.acPre.locks) (hxl : RunExtends r (confirmedReadAtCut r y i) l.target)
+    (hexp : (Family.params (Reads.atCut r y j)).slot (evtTime r j) ≤ l.expiry)
+    (hbatch : (Family.params (Reads.atCut r y j)).slot (evtTime r j) ≤ l.slot + 1) :
+    ∃ w, {l with target := w} ∈ e.acPost.locks ∧
+      Extends (eraseFrame ℓ.frame) (confirmedReadAtCut r y i) w := by
+  have hv := h.run.clean.1
+  have hj1 : HonestCut r y (j + 1) := honestCut_of_le hv (by omega) h.cut
+  obtain ⟨self, hstep⟩ := eventLog_ac_step r hv (List.mem_of_getElem? he) hℓ
+  obtain ⟨hFa, hD⟩ := hdom
+  have hframe := acCall_frame_eq_replay he hℓ
+  have hr := reachable_fgBeforeCall (r := r) y j p
+  have hal : Extends (eraseFrame ℓ.frame) (confirmedReadAtCut r y i) l.target := by
+    rw [hframe] at hFa ⊢
+    obtain ⟨_, ⟨X, hX, rfl⟩, hXr⟩ := root_of_extends ⟨_, AC.erase_F_mem hr, rfl⟩ hFa
+    exact runExtends_to_frame_of_held h.run.clean hr
+      (fgBeforeCall_honestBlocks hv hj1.1 hj1.2) ⟨X, hX, hXr⟩
+      (entry_lock_held hv y j p e he _ hl) hxl
+  obtain ⟨w, hxw, hw⟩ := armed_lock_call (t := evtTime r j) self ℓ.call
+    (hframe ▸ AC.erase_finite hr) (hframe ▸ AC.erase_injOn hr) (hframe ▸ AC.erase_F_mem hr)
+    hFa hD hl hexp hal hbatch
+  rw [hstep] at hw
+  exact ⟨w, hw, hxw⟩
+
+/-- **The lock of a same-slot selection covers the earlier read at the later cut**, if that read is
+not a FULL record. -/
+theorem coveringLock_of_seed (h : LaterRead r s₀ y i k j₀ q s) (hs : SameSlotRead r y k j₀ s)
+    (hres : confirmedReadAtCut r y i ≠ (Reads.atCut r y i).node.ac.latestConfirmed ∨
+      (confirmedReadAtCut r y i).status ≠ .full)
+    {l : Lock} (hl : l ∈ (Reads.atCut r y (j₀ + 1)).node.ac.locks) (hls : l.slot = s)
+    (hle : s + 2 ≤ l.expiry) (hxl : RunExtends r (confirmedReadAtCut r y i) l.target) :
+    CoveringLock r y k (confirmedReadAtCut r y i) := by
+  have hv := h.run.clean.1
   -- the reader's call slots are at most `s + 1`
-  have hcallSlot : ∀ (j p : Nat) (e : LogEntry (Family.params (Reads.atCut r y j))), j < k →
-      (eventLog r y j)[p]? = some e →
+  have slot_le {j p : Nat} {e : LogEntry (Family.params (Reads.atCut r y j))} (hjk : j < k)
+      (he : (eventLog r y j)[p]? = some e) :
       (Family.params (Reads.atCut r y j)).slot (evtTime r j) ≤ s + 1 := by
-    intro j p e hjk he
     obtain ⟨ev, hev, hn⟩ := eventLog_node he
-    have hle' := clock_ge_of_event hv hev hn hjk
-    rw [← evtTime_of_getElem hev] at hle'
-    have h0 : (0 : Time) ≤ evtTime r j := evtTime_nonneg hv j
-    exact (ProtocolBlocks.slot_mono (Family.params (Reads.atCut r y j)) h0 hle').trans hsl
-  -- carry the lock to the read cut
-  rcases floor_or_stored_lock_of_retention hclean
-      (Nat.succ_le_of_lt (lt_of_lt_of_le hj₀ hik)) hck hl hxl
-      (fun j hj hjk hnf p e he ℓ hc z hz hxz => by
-        have hj1 : HonestCut r y (j + 1) := honestCut_of_le hv (by omega) hck
-        obtain ⟨self, hstep⟩ := eventLog_ac_step r hv (List.mem_of_getElem? he) hc
-        obtain ⟨hFa, hD⟩ := hdom j (by omega) hjk hnf p e he (fun h => by omega) ℓ hc
-        have hframe := acCall_frame_eq_replay he hc
-        have hr := reachable_fgBeforeCall (r := r) y j p
-        have hsub : (fgBeforeCall r y j p).tree ⊆ HonestBlocks r := fun _ h =>
-          store_subset_honestBlocks hv hj1.1 hj1.2 ((fgBeforeCall_tree_bounds y j p).2 h)
-        have hzS := entry_lock_held hv y j p e he _ hz
-        have hxS : ∃ X ∈ (fgBeforeCall r y j p).toFrame.tree, X.root = x.root := by
-          have := root_of_extends ⟨_, hframe ▸ AC.erase_F_mem hr, rfl⟩ hFa
-          rw [hframe] at this
-          exact root_of_erase_root this
-        have hal : Extends (eraseFrame ℓ.frame) x z := by
-          rw [hframe]
-          exact runExtends_to_frame_of_held hv hnc hr hsub hxS hzS hxz
-        have hslot := hcallSlot j p e hjk he
-        obtain ⟨w, hxw, hw⟩ := armed_lock_call (l := {l with target := z}) (t := evtTime r j) self
-          ℓ.call
-          (hframe ▸ AC.erase_finite hr) (hframe ▸ AC.erase_injOn hr)
-          (hframe ▸ AC.erase_F_mem hr) hFa hD hz (by simp only; omega) hal
-          (by simp only; omega)
-        rw [hstep] at hw
-        exact ⟨w, by simpa using hw, hxw⟩) with hF' | ⟨z, hz, hxz⟩
-  · exact (hFk hF').elim
-  -- the lock at the read cut
-  have hreach := (AC.nodeChain_iff.mp (Family.nodeChain_atCut r y k)).1
-  have hsubk : (Reads.atCut r y k).node.fg.tree ⊆ HonestBlocks r :=
-    fun _ h => store_subset_honestBlocks hv hck.1 hck.2 h
-  have hzS := (AC.nodeChain_iff.mp (Family.nodeChain_atCut r y k)).2.2.1 _ hz
-  obtain ⟨B, hB, hBr, -⟩ := readDomainAt_iff.mp (readDomainAt_of_sleepy hrun hsvc)
-    y i k hik hi hk hF
-  have hxΦ : ∃ X ∈ Φ.tree, X.root = x.root := ⟨B, Goldilocks.Frame.viableTree_subset hB, hBr⟩
-  have hext : Extends Φ x z :=
-    extends_of_eraseFrame (runExtends_to_frame_of_held hv hnc hreach hsubk hxΦ hzS hxz)
-  exact ⟨{l with target := z}, hz, by simp only; omega, root_of_extends hxΦ hext, hext⟩
+    have hle := evtTime_of_getElem hev ▸ clock_ge_of_event hv hev hn hjk
+    exact (ProtocolBlocks.slot_mono (Family.params (Reads.atCut r y j)) (evtTime_nonneg hv j)
+      hle).trans (clock_slot_le hv h.later.1 hs.clock_lt)
+  rcases floor_or_stored_lock_of_retention h.run.clean (Nat.succ_le_of_lt h.lt_later) h.cut hl hxl
+      (fun j hj hjk _ p e he ℓ hc z hz hxz => h.call_keeps_lock (l := {l with target := z}) hjk he
+        hc (h.domain_at_call_of_ne hres (by omega) hjk he (fun _ => by omega) hc
+          (AC.GrowsPayload.refl _)) hz hxz
+        ((slot_le hjk he).trans (by change s + 1 ≤ l.expiry; omega))
+        ((slot_le hjk he).trans (by change s + 1 ≤ l.slot + 1; omega)))
+    with hF | ⟨z, hz, hxz⟩
+  · exact (h.not_covered hF).elim
+  exact h.coveringLock hz ((clock_slot_le hv h.later.1 hs.clock_lt).trans
+    (by change s + 1 ≤ l.expiry; omega)) hxz
+
+end LaterRead
 
 end Consensus.EpbsGoldilocks
 

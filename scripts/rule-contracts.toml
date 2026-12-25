@@ -180,7 +180,7 @@ spec = "Milestones/Spec/CallLog.lean"
 owners = ["Lemmas/CallLogFold.lean", "Lemmas/EventInd.lean"]
 lemmas = ["Consensus.EpbsGoldilocks.CallLog.recordOwnLog_ind"]
 laws_open = true
-users = ["Lemmas/LocalStep.lean", "Lemmas/LogStep.lean", "Lemmas/Sleepy/Invariant.lean"]
+users = ["Lemmas/LocalStep.lean", "Lemmas/LogStep.lean"]
 
 # Known homonyms, for name resolution only; these get no report rows.
 [names]
