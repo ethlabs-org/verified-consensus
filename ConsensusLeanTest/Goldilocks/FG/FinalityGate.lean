@@ -1,6 +1,6 @@
 module
 public import ConsensusLeanTest.Goldilocks.FG.Faulty
-import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Finality
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Progress
 @[expose] public section
 
 /-! # Witness for `FinalityBeforeGate` (G0.8) and its quorum boundary

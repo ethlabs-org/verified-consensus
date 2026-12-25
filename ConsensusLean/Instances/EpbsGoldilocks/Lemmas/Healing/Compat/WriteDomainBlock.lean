@@ -15,8 +15,8 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.FGLine
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.CallStore
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.BlockService
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockFrame
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.LineViable
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.StoreCache
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.LineViability
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Finalized
 import ConsensusLean.ProtocolBlocks.Lemmas.Common.Order
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.RunFrame
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.OptimisticFull

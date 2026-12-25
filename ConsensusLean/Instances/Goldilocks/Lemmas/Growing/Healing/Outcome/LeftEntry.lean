@@ -4,9 +4,9 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.SelectedHighRow
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.SnapshotHeight
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.SignedRows
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.FGProjection
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
-import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Invariants
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Quorum
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Invariant
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Invariants
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Cache
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.SourceCoverDefs
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.Attest
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.HighReports

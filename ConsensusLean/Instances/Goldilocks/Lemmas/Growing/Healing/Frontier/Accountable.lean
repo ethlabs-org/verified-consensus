@@ -1,9 +1,9 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.CertsAgree
-import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Quorum
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Accountable
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Endpoint.Accountable
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.ContractDefs
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.HeldCertificates
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Certificates
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Read
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.Trees
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Run

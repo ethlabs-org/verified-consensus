@@ -3,6 +3,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.LockComparab
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Locks
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.LockStep
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Invariant
 
 /-! # The base of the optimistic window
 

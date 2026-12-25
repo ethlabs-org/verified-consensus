@@ -21,17 +21,16 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Shares
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.CallStore
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelay
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.LineDomain
-import ConsensusLean.ProtocolBlocks.Lemmas.FinalWindow.WindowAnchorRoute
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.FinalWindow
 import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.RestoredRelayStore
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.StatusCast
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.OnCarrier
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.NextCast
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Outage.Timing
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.LineViable
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Quorum
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Cache
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.CutStore
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.HeldCertificates
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.LineViability
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Cache
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Chains
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Certificates
 import ConsensusLean.ProtocolBlocks.Lemmas.Common.Order
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayRun
 import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.RestoredCastAnchor
@@ -48,6 +47,7 @@ import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.RunFrame
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.WindowFastVotes
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Invariant
 
 /-! # No early restored cast is misled by a late block
 

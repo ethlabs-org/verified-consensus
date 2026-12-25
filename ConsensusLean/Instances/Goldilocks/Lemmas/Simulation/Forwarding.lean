@@ -3,7 +3,7 @@ public import ConsensusLean.Lemmas.Shape.Roles
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.ForwardingWrappers
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Interface
 public import ConsensusLean.Lemmas.Model.Candidates
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Handlers
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Handlers
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.EngineSteps
 import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Relay
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Outbox

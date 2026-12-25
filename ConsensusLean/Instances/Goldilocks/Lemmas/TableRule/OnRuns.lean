@@ -4,7 +4,8 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.Held
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.SignedRows
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.FinalAgree
 import ConsensusLean.ProtocolBlocks.Lemmas.Compose.Run.Components
-import ConsensusLean.ProtocolBlocks.Lemmas.Growing.FG.Run
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.Honest
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Transition
 
 public section
 

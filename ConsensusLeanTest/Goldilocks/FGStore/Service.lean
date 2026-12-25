@@ -1,7 +1,8 @@
 module
 public import ConsensusLean.ProtocolBlocks.Milestones.Statements.FGStore.Service
-public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Service
+public import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.Heights
 public import ConsensusLeanTest.Goldilocks.FGStore.Statements
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Transition
 @[expose] public section
 
 /-! # Witnesses for the Goldilocks FGStore statements (part 3, the FG service lemmas)

@@ -13,7 +13,7 @@ import ConsensusLean.Lemmas.Shape.Trace
 import ConsensusLean.ProtocolBlocks.Lemmas.Compose.Run.Components
 import ConsensusLean.ProtocolBlocks.Lemmas.Compose.Run.Trees
 import ConsensusLeanTest.Outage.Rival.Store
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Invariant
 
 public section
 

@@ -3,9 +3,9 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Heali
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.CallStore
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Progress
 import ConsensusLean.Lemmas.Tactic.Linarith
-import ConsensusLean.ProtocolBlocks.Lemmas.FinalWindow.FinalHealHorizon
-import ConsensusLean.ProtocolBlocks.Lemmas.FinalWindow.WindowAnchorRoute
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.CutStore
+import ConsensusLean.ProtocolBlocks.Lemmas.Arithmetic.FinalWindow
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.FinalWindow
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Chains
 import Mathlib.Tactic.FinCases
 import Mathlib.Tactic.Ring
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AttestDuty

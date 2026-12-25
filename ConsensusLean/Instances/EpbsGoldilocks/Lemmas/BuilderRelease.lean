@@ -14,8 +14,9 @@ import ConsensusLean.Lemmas.Model.DutyFold
 import ConsensusLean.Lemmas.Model.Accepted
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Envelopes
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Entries
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.QuorumFree
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Handlers
 
 -- The release and held-view proofs share the private local-state invariants in this file.
 set_option linter.style.longFile 2600
