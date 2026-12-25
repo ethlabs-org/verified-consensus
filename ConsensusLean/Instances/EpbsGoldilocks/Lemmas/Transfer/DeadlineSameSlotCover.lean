@@ -66,28 +66,18 @@ theorem deadline_prefix_early_writer_cover {g z : Time} (hHealthy : RunHealthy r
     1 < (q.heads.held.filter fun c => c.signer = a).card).card < S.card at hBad
   let E := S.filter fun a => 1 < (q.heads.held.filter fun c => c.signer = a).card
   have hSP : S ⊆ q.heads.participants := fun a ha => (hS a ha).1
-  have hSplit : (q.heads.participants.filter fun a => a ∉ S ∨
-      1 < (q.heads.held.filter fun c => c.signer = a).card) = (q.heads.participants \ S) ∪ E := by
-    apply Finset.ext
-    intro a
-    constructor
-    · intro ha
-      obtain ⟨hp, hb⟩ := Finset.mem_filter.mp ha
-      by_cases hs : a ∈ S
-      · exact Finset.mem_union_right _ (Finset.mem_filter.mpr ⟨hs, hb.resolve_left (by simp [hs])⟩)
-      · exact Finset.mem_union_left _ (Finset.mem_sdiff.mpr ⟨hp, hs⟩)
-    · intro ha
-      rcases Finset.mem_union.mp ha with ha | ha
-      · obtain ⟨hp, hs⟩ := Finset.mem_sdiff.mp ha
-        exact Finset.mem_filter.mpr ⟨hp, Or.inl hs⟩
-      · obtain ⟨hs, hb⟩ := Finset.mem_filter.mp ha
-        exact Finset.mem_filter.mpr ⟨hSP hs, Or.inr hb⟩
+  have hSub : (q.heads.participants \ S) ∪ E ⊆ q.heads.participants.filter fun a => a ∉ S ∨
+      1 < (q.heads.held.filter fun c => c.signer = a).card := by
+    intro a ha
+    rcases Finset.mem_union.mp ha with ha | ha
+    · obtain ⟨hp, hs⟩ := Finset.mem_sdiff.mp ha
+      exact Finset.mem_filter.mpr ⟨hp, Or.inl hs⟩
+    · obtain ⟨hs, hb⟩ := Finset.mem_filter.mp ha
+      exact Finset.mem_filter.mpr ⟨hSP hs, Or.inr hb⟩
   have hDisjoint : Disjoint (q.heads.participants \ S) E :=
     Finset.disjoint_left.mpr fun a ha hb =>
       (Finset.mem_sdiff.mp ha).2 (Finset.mem_filter.mp hb).1
-  have hCount : ((q.heads.participants \ S) ∪ E).card < S.card := by
-    rw [← hSplit]
-    exact hBad
+  have hCount := (Finset.card_le_card hSub).trans_lt hBad
   rw [Finset.card_union_of_disjoint hDisjoint] at hCount
   have hCard := Finset.card_sdiff_add_card_eq_card hSP
   exact ⟨S, E, hS, fun a ha hEq => Finset.mem_filter.mpr ⟨ha, hEq⟩, by omega⟩
