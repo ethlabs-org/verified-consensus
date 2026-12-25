@@ -1483,6 +1483,7 @@ public import ConsensusLean.Instances.Goldilocks.Milestones.DynastyRule.Headline
 public import ConsensusLean.Instances.Goldilocks.Milestones.JointRule.Headline
 public import ConsensusLean.Instances.Goldilocks.Milestones.JointRule.Spec
 public import ConsensusLean.Instances.Goldilocks.Milestones.NodeAsChainShape
+public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.AC.Candidates
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.AC.Committee
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.AC.CommitteeRun
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.AC.Confirmation
