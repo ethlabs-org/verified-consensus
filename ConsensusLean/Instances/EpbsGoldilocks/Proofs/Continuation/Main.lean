@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Contract
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Continuation
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.StockStatements
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Continuation.Reads

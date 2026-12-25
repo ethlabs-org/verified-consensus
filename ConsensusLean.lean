@@ -569,6 +569,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Spec.System
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Agree
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Batch
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Continuation
+public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Contract
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Correct
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Economics
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Healing
@@ -1477,6 +1478,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.Runs
 public import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.Split
 public import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.View
 public import ConsensusLean.Instances.Goldilocks.Milestones.AsChainShape
+public import ConsensusLean.Instances.Goldilocks.Milestones.Contract
 public import ConsensusLean.Instances.Goldilocks.Milestones.DynastyRule.Headline
 public import ConsensusLean.Instances.Goldilocks.Milestones.JointRule.Headline
 public import ConsensusLean.Instances.Goldilocks.Milestones.JointRule.Spec
