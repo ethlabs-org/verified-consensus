@@ -20,7 +20,8 @@ This build-time check does: for every constant declared in the module
 definitions and auxiliary constants alike), it walks the constants of its type and value, and of
 the type and value of every constant reached,
 with the constructors and the inductive of every inductive, constructor and recursor reached, to a
-fixpoint, and fails if a reached constant is a Goldilocks-AC constant: one under
+fixpoint. It does not go past a constant of a package, such as Mathlib, since a package cannot use a
+constant of this project. It fails if a reached constant is a Goldilocks-AC constant: one under
 `Consensus.Goldilocks.AC` or `Consensus.Goldilocks.AsChainShape`, or whose name contains
 `goldilocksNode`, `GoldilocksTrace` or `GoldilocksRun`, outside `allowed`. It also fails on a
 reached name that is not in the environment, on a module that declares no theorem, and on an
@@ -29,8 +30,9 @@ unused `allowed` entry or one whose own cone holds another Goldilocks-AC constan
 Controls, so that a broken walk cannot pass: the Goldilocks instance `held_atts_safe_at` must
 reach Goldilocks-AC constants, and the cone of every theorem of the module whose name is not
 internal (auxiliary and private theorems are skipped) must be strictly larger than its cone
-without theorem values, so imported proofs are walked. A root that is not a theorem has its value
-walked in both modes, so this control does not apply to it. -/
+without theorem values, so imported proofs are walked. Where the two are equal, the control
+compares them again with the constants below the packages included. A root that is not a theorem
+has its value walked in both modes, so this control does not apply to it. -/
 
 open Lean Meta
 
@@ -43,16 +45,22 @@ meta def isGoldilocksACConst (n : Name) : Bool :=
     (s.splitOn "goldilocksNode").length > 1 ||
     (s.splitOn "GoldilocksTrace").length > 1 || (s.splitOn "GoldilocksRun").length > 1
 
+/-- Whether a module of this project declares `c`. -/
+meta def isOwn (env : Environment) (c : Name) : Bool :=
+  (env.getModuleIdxFor? c).any fun i => (`ConsensusLean).isPrefixOf env.header.moduleNames[i]!
+
 /-- The constants reached from `root`, each with the constant it was reached from; with
-`proofs := false`, the values of theorems are not walked. -/
-meta def cone (env : Environment) (root : Name) (proofs := true) : Std.HashMap Name Name :=
-    Id.run do
+`proofs := false`, the values of theorems are not walked. A constant of a package is reached but
+not walked, unless `packages` is set. -/
+meta def cone (env : Environment) (root : Name) (proofs := true) (packages := false) :
+    Std.HashMap Name Name := Id.run do
   let mut parent : Std.HashMap Name Name := {}
   parent := parent.insert root root
   let mut todo := #[root]
   while h : todo.size > 0 do
     let c := todo.back
     todo := todo.pop
+    unless packages || isOwn env c do continue
     let mut next : Array Name := #[]
     if let some ci := env.find? c then
       next := next ++ ci.type.getUsedConstants
@@ -120,7 +128,9 @@ meta def check (mod : Name) (allowed : List Name) (control : Name × Name) : Met
   unless (cone env control.2).toList.any (isGoldilocksACConst ·.1) do
     throwError "control {control.2} reaches no Goldilocks-AC constant: the walk is broken"
   for t in theorems do
-    unless (cone env t).size > (cone env t (proofs := false)).size do
+    let grows (packages : Bool) :=
+      (cone env t (packages := packages)).size > (cone env t false packages).size
+    unless grows false || grows true do
       throwError "control: the cone of {t} is its cone without theorem values: \
         proofs are not walked"
 
