@@ -145,7 +145,7 @@ theorem castHonestMajority {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).V
   obtain ⟨hy, hyk⟩ := Finset.mem_filter.mp hy
   exact (views_honest_unique hv ha hA hx hy (hyk.trans hxk.symm) (hxk ▸ hkh)).symm
 
-/-! ### `hFullReady`: an honest FULL voter's sample reaches the proposer -/
+/-! ### An honest FULL voter's sample reaches the proposer -/
 
 /-- A path from a FULL node leaves it, if at all, through a FULL-binding child. -/
 private theorem full_child_of_extends {n : Nat} {Φ : Frame n}
@@ -181,8 +181,8 @@ private theorem tally_block_honest {r : (epbsSystem ep V).Run} (hv : (epbsSystem
 theorem readyPayload_erase_iff {n : Nat} {B : Beacon n} {s t : Envelope n → Prop} :
     ReadyPayload (eraseBlock B) s t id ↔ ReadyPayload B s t id := Iff.rfl
 
-/-- **An honest FULL ballot's payload was sampled by its emission** (the source half of
-`hFullReady`, independent of who later reads the sample). Let `c`, emitted at event `jc` by a seat
+/-- **An honest FULL ballot's payload was sampled by its emission** (independent of
+who later reads the sample). Let `c`, emitted at event `jc` by a seat
 honest at the cut after it, target a node extending `⟨B, FULL⟩` among the honest blocks (`B`
 itself at FULL, or a node above `B`'s FULL-binding child; any target age). Its voter was ready
 for `B` at the cut after its cast: by its own walk's ready check when `c` targets `⟨B, FULL⟩`
@@ -272,12 +272,11 @@ theorem payloadSample_of_emittedFull {r : (epbsSystem ep V).Run} (hv : (epbsSyst
   exact payloadSample_of_emittedFull_honestCut hv hnc hSS hec
     (fun hf => hck (r.2.point.faultyAt_mono hjcH hf)) hB hext hT
 
-/-- **An honest supported FULL voter's payload sample reaches the proposer** (`hFullReady` of
-`OlderHead.splitF_head_of_honest`). At an honest cast `a` of slot `k + 1` (event `j`, cast state
-`A`), let a ballot `c` held in the cast's views, of a seat honest at the horizon, extend
-`⟨B, FULL⟩` in the cast frame. Its voter emitted it by `ts k + Δ` and sampled `B`'s payload by
-then (`payloadSample_of_emittedFull`), which is ready at the slot-`k+1` proposal's read
-(`proposalRead_ready_sharp`). -/
+/-- **An honest supported FULL voter's payload sample reaches the proposer.** At an honest cast `a`
+of slot `k + 1` (event `j`, cast state `A`), let a ballot `c` held in the cast's views, of a seat
+honest at the horizon, extend `⟨B, FULL⟩` in the cast frame. Its voter emitted it by `ts k + Δ` and
+sampled `B`'s payload by then (`payloadSample_of_emittedFull`), which is ready at the slot-`k+1`
+proposal's read (`proposalRead_ready_sharp`). -/
 theorem honestFull_proposalReady {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {avail : PayloadId → Time → Prop}
     (hS : SampleService r avail) (hSS : SampleSound r avail) {g z : Time} (hnet : NetService r g z)

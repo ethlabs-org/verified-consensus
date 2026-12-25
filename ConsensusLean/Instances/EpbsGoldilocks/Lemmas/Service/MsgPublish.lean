@@ -17,7 +17,7 @@ public section
 
 Along a node's handlers, a logged AC call that emits, or newly holds, a networked message `m`
 leaves `m` queued: an emission as the node's own outbox candidate, a received message as a
-signed forward of the object it arrived in (`ingestLog_pub`). -/
+signed forward of the object it arrived in. -/
 
 namespace Consensus.EpbsGoldilocks.CallLog
 

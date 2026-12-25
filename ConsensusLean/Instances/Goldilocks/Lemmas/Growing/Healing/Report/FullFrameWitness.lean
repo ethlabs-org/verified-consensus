@@ -16,7 +16,7 @@ public section
 
 /-! # The full P-U frame has a viable witness
 
-Moved from `Leaves` so that suppliers upstream of `ReportFollow` (`FollowWrite`) can read it. -/
+A file of its own, so that suppliers upstream of `ReportFollow` can read it. -/
 
 namespace Consensus.Goldilocks.Healing
 

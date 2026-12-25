@@ -122,8 +122,8 @@ theorem statusFirstCover_iff {Q : Lock → Nat → Prop} {z : Time} : StatusFirs
 /-- **Named input: the first-successor cover in count form**, the form of Joint's
 `CastVoterCover` at the status target: a set of participants of the cast's view, each
 equivocating or holding a supporting ballot above `L.target` in the cast frame, outnumbering the
-participants outside it or equivocating. It allows equivocators in the cover (an optimistic
-quorum's faulty members), which `StatusFirstMajority` does not. -/
+participants outside it or equivocating. It allows equivocators in the cover: an optimistic
+quorum's faulty members. -/
 def StatusFirstCount (r : (epbsSystem ep V).Run) (Q : Lock → Nat → Prop) (z : Time) : Prop :=
   ∀ L n, Q L n → L.target.status ≠ .pending → ∀ c j, EmittedAt r c j →
     r.2.cutTime (j + 1) ≤ z → c.slot = L.slot + 1 → BallotAbove r L.target.root c →

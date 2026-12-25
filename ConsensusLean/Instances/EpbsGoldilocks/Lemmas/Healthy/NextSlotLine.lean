@@ -22,12 +22,12 @@ import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Entry
 /-! # The next slot's walk domain and finalized tip at the candidate
 
 FG-side lemmas for G4(b) conjunct 1 at slot `s + 1` (honest slot-`(s+1)` HEAD ballots above the
-candidate `⟨b, PENDING⟩`; the ballot step itself is `nextSlotBallot_above`, Batch/NextSlot.lean):
+candidate `⟨b, PENDING⟩`; the ballot step itself is `nextSlotBallot_above_full`,
+Batch/NextSlot.lean):
 * (H1) `LineAboveReset` and (H2) `HighEntriesBelow` for `W = b` at a voter's cast store
   (`castStore_lineReset`, `castStore_lineReset_before`), the reset obligations of
   `CastReady.lineWalked_of_reset`, with `b`'s state above the reset height from a high seed
   (`hHigh_of_seed`, `hHigh_of_drained`, `hHigh_of_drained_ext`);
-* the candidate's line viable at an honest cut store (`readLine_viable`);
 * the finalized tip of an honest next-slot cut store below `b` (`finalized_anc_candidate`,
   `finalized_anc_candidate_run`, `finalized_anc_candidate_before`). -/
 
@@ -39,14 +39,12 @@ variable {rh : Nat}
 
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSystem ep V).Run}
 
-/-- **`castStore_lineReset` with the honest targets one cut earlier** (the store bounded by the cut
-`j + 1`, the targets before `j`: held attestations were released before event `j`).
-
-As for `castStore_lineReset`: **(H1) and (H2) for the candidate at a store bounded by a cut
-store** (per-cast V2, `W = b`).
+/-- **(H1) and (H2) for the candidate at a store bounded by a cut store** (per-cast V2, `W = b`),
+with the honest targets one cut earlier: the store is bounded by the cut `j + 1` and the targets are
+before `j`, since held attestations were released before event `j`.
 The store `st` (the voter's store at an in-event cast) is a reachable, bound subtree of the
 voter's store at cut `k`, ancestry-closed in it and agreeing on `b`'s state. With the honest
-targets above the reset height on `b`'s line before `k` (`honestTargetsOnLine_of_drained`), `b`'s
+targets above the reset height on `b`'s line before `k` (`honestTargetsOnLine_of_drained'`), `b`'s
 state above the reset height (H1, a named input) and the cut store's slots at most
 `b.slot + 1`, both reset obligations of `CastReady.lineWalked_of_reset` hold at `st`. -/
 theorem castStore_lineReset_before (hv : (epbsSystem ep V).Valid r) {g aR : Time}
@@ -135,8 +133,7 @@ private theorem transition_F' {gp : FG.FGParams} {σ σ' : FG.ChainState gp.n}
   subst he
   exact heightEvents_F' gp _ _
 
-/-- The finalized tip of a reachable store is genesis, or below a held block's slot (a copy of
-`ParentSplit`'s private `store_F_genesis_or_lt`). -/
+/-- The finalized tip of a reachable store is genesis, or below a held block's slot. -/
 private theorem store_F_genesis_or_lt' {P : Goldilocks.Params} {ACP : Type} {acp₀ : ACP}
     {st : Goldilocks.Store P ACP} (hr : st.Reachable acp₀) :
     st.F = P.genesisBlock acp₀ ∨ ∃ W ∈ st.tree, st.F.slot < W.slot := by

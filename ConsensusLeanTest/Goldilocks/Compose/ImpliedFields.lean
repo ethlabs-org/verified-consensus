@@ -10,7 +10,7 @@ public import ConsensusLean.ProtocolBlocks.Lemmas.Common.Tree
 Two statements were dropped from `Challenge` bundles because the remaining fields imply them;
 these theorems keep the derivations checked.
 
-* C0.1 at the node (the former `Compose.ThreeTips`, stated inline): from `TipsNested` (C0.1 at
+* C0.1 at the node: from `TipsNested` (C0.1 at
   the AC, in `ComposeInterfaceStatements`) and `ACStatesReachable` (in `ComposeNodeStatements`).
 * `Store.FinalizedMonotone` (the `Σ` half of C0.2, formerly a field of `FGStoreLocalAt`): from
   `AcceptIsFrameStep` and `TreeGrows` (both fields of `FGStoreLocalAt`). -/
