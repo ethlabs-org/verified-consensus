@@ -350,8 +350,6 @@ recursor Consensus.Valset.RequestKind.rec : {motive : Consensus.Valset.RequestKi
   #3449636113/-
 def Consensus.Valset.RequestKind.recOn : {motive : Consensus.Valset.RequestKind → Sort u} → (t : Consensus.Valset.RequestKind) → ((amount : Nat) → motive (Consensus.Valset.RequestKind.deposit amount)) → motive Consensus.Valset.RequestKind.exit → motive t := fun {motive} t deposit exit => Consensus.Valset.RequestKind.rec.{u} deposit exit t
   #602770869/2939500689
-def Consensus.Valset.Slot : (V : Type) → [Fintype.{0} V] → Type := fun V [Fintype.{0} V] => Fin (Fintype.card.{0} V)
-  #1369823638/1052990728
 def Consensus.Valset.applyRequest : {n : Nat} → Consensus.Valset.MemberState n → Consensus.Valset.Request n → Consensus.Valset.MemberState n := fun {n} s q => ite.{1} (Membership.mem.{0, 0} (Prod.snd.{0, 0} s) (Prod.mk.{0, 0} q.owner q.nonce)) s (Prod.mk.{0, 0} (Function.update.{1, 1} (Prod.fst.{0, 0} s) q.owner (Consensus.Valset.applyRequest.match_1.{1} (fun x => Nat) q.kind (fun a => HAdd.hAdd.{0, 0, 0} (Prod.fst.{0, 0} s q.owner) a) fun _ => 0)) (HAppend.hAppend.{0, 0, 0} (Prod.snd.{0, 0} s) (List.cons.{0} (Prod.mk.{0, 0} q.owner q.nonce) List.nil.{0})))
   #1735493407/2531524729
 theorem Consensus.Valset.applyRequest._proof_1 #3575130042/-
@@ -376,8 +374,8 @@ theorem Consensus.Valset.instDecidableEqRequestKind.decEq._proof_3 #499950741/-
 theorem Consensus.Valset.instDecidableEqRequestKind.decEq._proof_4 #1114877226/-
 theorem Consensus.Valset.instDecidableEqRequestKind.decEq._proof_5 #2707971695/-
 def Consensus.Valset.instDecidableEqRequestKind.decEq.match_1 #3203006562/2935054470
-def Consensus.Valset.pull : {V : Type} → [inst : Fintype.{0} V] → Equiv.{1, 1} (Consensus.Valset.Slot V) V → Consensus.Weight (Consensus.Valset.Slot V) → Consensus.Weight V := fun {V} [Fintype.{0} V] e w v => w (DFunLike.coe.{1, 1, 1} (Equiv.symm.{1, 1} e) v)
-  #3509315020/264493511
+def Consensus.Valset.pull : {V : Type} → [inst : Fintype.{0} V] → Equiv.{1, 1} (Fin (Fintype.card.{0} V)) V → Consensus.Weight (Fin (Fintype.card.{0} V)) → Consensus.Weight V := fun {V} [Fintype.{0} V] e w v => w (DFunLike.coe.{1, 1, 1} (Equiv.symm.{1, 1} e) v)
+  #1770143566/550252005
 def Consensus.Valset.weightsOf : (n : Nat) → List.{0} Consensus.Tx → Consensus.Weight (Fin n) := fun n H => Prod.fst.{0, 0} (List.foldl.{0, 0} (fun s x => Consensus.Valset.weightsOf.match_1.{1} n (fun x => Prod.{0, 0} (Consensus.Weight (Fin n)) (List.{0} (Prod.{0, 0} (Fin n) Nat))) (Consensus.Valset.Request.decode n x) (fun q => Consensus.Valset.applyRequest s q) fun _ => s) (Prod.mk.{0, 0} (Consensus.Valset.genesis n) List.nil.{0}) H)
   #2824557447/3937240875
 def Consensus.Valset.weightsOf.match_1 #3827249831/3014988617

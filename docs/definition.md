@@ -62,7 +62,7 @@ collects imports.
 8. `ConsensusLean/Spec/Model/Protocol.lean`: what a protocol supplies: roles, selections, the committee that the assumptions are about, duties, handlers, outputs and the slashing rule.
 9. `ConsensusLean/Spec/Model/Run.lean`: a run, and the engine that runs the protocol on it.
 10. `ConsensusLean/Spec/Model/Conditions.lean`: the rules every run follows (`StructuralValid`), and what a forged signature is.
-11. `ConsensusLean/Spec/Model/System.lean`: when a validator is slashable, and what a hash collision is.
+11. `ConsensusLean/Spec/Model/Evidence.lean`: when a validator is slashable, and what a hash collision is.
 12. `ConsensusLean/Spec/Blocks/TimeGrid.lean`: slots of a fixed length.
 13. `ConsensusLean/Spec/Blocks/Progress.lean`: honest leaders at a pattern of slots that keeps recurring.
 14. `ConsensusLean/Spec/Model/Leaders.lean`: which role leads each slot.
