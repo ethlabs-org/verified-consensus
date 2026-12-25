@@ -159,7 +159,7 @@ theorem start_le_read_of_window (sleepy : SleepyFrom r st) (svc : ACService r st
     RunExtends r st.node (confirmedReadAtCut r y k) := by
   have ⟨hv, hnc⟩ := sleepy.clean
   have hΔ := r.1.ΔAC_pos
-  have W : UpdateWindow r y g m k u := ⟨hg, hy, hdu, hud, hjoin, hgk, hkl, hku⟩
+  have W : UpdateWindow r y g m k u := ⟨hg, hy, hdu, hud, hjoin, hgk.le, hkl, hku⟩
   have hcut := W.cut
   have hP : ∀ c, EventFrom r st k c → CompatibleNodes r c st.node :=
     fun c hc => sleepy.compatible svc hcut hc (.start (n := k))
