@@ -46,16 +46,16 @@ theorem noFaultyQuorum_view (hn : 1 ≤ Fintype.card V) :
   exact ⟨fun h v i c b hf => h v i (c, b) hf, fun h v i s hf => h v i s.1 s.2 hf⟩
 
 theorem regimes_healthy (hn : 1 ≤ Fintype.card V) {g : Time} :
-    (Dynamic.regimes L K (views M N)).healthy rho g ↔ (weighted L K M N).healthy rho g :=
+    (Dynamic.regimes K (views M N)).healthy rho g ↔ (weighted K M N).healthy rho g :=
   and_congr Iff.rfl ((faultsBelow_view hn).trans ⟨fun h _ => h, fun h => h hn⟩)
 
 theorem regimes_sleepy (hn : 1 ≤ Fintype.card V) :
-    (Dynamic.regimes L K (views M N)).sleepy rho ↔ (weighted L K M N).sleepy rho :=
+    (Dynamic.regimes K (views M N)).sleepy rho ↔ (weighted K M N).sleepy rho :=
   and_congr Iff.rfl ((noFaultyQuorum_view hn).trans ⟨fun h _ => h, fun h => h hn⟩)
 
 theorem regimes_outage (hn : 1 ≤ Fintype.card V) {T b₀ b₁ : Time} :
-    (Dynamic.regimes L K (views M N)).outage rho T b₀ b₁ ↔
-      (weighted L K M N).outage rho T b₀ b₁ :=
+    (Dynamic.regimes K (views M N)).outage rho T b₀ b₁ ↔
+      (weighted K M N).outage rho T b₀ b₁ :=
   and_congr Iff.rfl ((noFaultyQuorum_view hn).trans ⟨fun h _ => h, fun h => h hn⟩)
 
 theorem accountable_of_shared (hn : 1 ≤ Fintype.card V) {g : O.Id}
@@ -129,18 +129,18 @@ theorem requestsRun_view (hn : 1 ≤ Fintype.card V) {D : K.Idx → Nat → Nat}
     rw [hD]
     exact ht
 
-theorem sleepyOccurs_view (hn : 1 ≤ Fintype.card V) (h : SleepyOccurs L K (weighted L K M N) V) :
-    SleepyOccurs L K (Dynamic.regimes L K (views M N)) V := by
-  have e1 {E : Env V} {rho : Run F E} := regimes_sleepy (L := L) (K := K) (M := M) (N := N)
+theorem sleepyOccurs_view (hn : 1 ≤ Fintype.card V) (h : SleepyOccurs L K (weighted K M N) V) :
+    SleepyOccurs L K (Dynamic.regimes K (views M N)) V := by
+  have e1 {E : Env V} {rho : Run F E} := regimes_sleepy (K := K) (M := M) (N := N)
     (rho := rho) hn
-  have e2 {E : Env V} {rho : Run F E} {T b₀ b₁} := regimes_outage (L := L) (K := K) (M := M)
+  have e2 {E : Env V} {rho : Run F E} {T b₀ b₁} := regimes_outage (K := K) (M := M)
     (N := N) (rho := rho) hn (T := T) (b₀ := b₀) (b₁ := b₁)
   obtain ⟨h1, h2, h3, h4, h5⟩ := h
   constructor <;> simp only [SleepyLed, e1, e2] <;> assumption
 
-theorem occurs_view (hn : 1 ≤ Fintype.card V) (h : Occurs L K (weighted L K M N) V) :
-    Occurs L K (Dynamic.regimes L K (views M N)) V := by
-  have e1 {E : Env V} {rho : Run F E} {g} := regimes_healthy (L := L) (K := K) (M := M) (N := N)
+theorem occurs_view (hn : 1 ≤ Fintype.card V) (h : Occurs L K (weighted K M N) V) :
+    Occurs L K (Dynamic.regimes K (views M N)) V := by
+  have e1 {E : Env V} {rho : Run F E} {g} := regimes_healthy (K := K) (M := M) (N := N)
     (rho := rho) hn (g := g)
   obtain ⟨h0, h1, h2⟩ := h
   refine ⟨sleepyOccurs_view hn h0, ?_, ?_⟩ <;> simp only [HealthyLed, e1] <;> assumption

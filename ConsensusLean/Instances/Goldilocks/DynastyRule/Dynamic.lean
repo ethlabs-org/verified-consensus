@@ -34,14 +34,14 @@ def GoldilocksDynamicCorrect : Prop :=
     Dynamic.AlwaysCorrect W (goldilocksTxs (withDynasties S)) (1 / 3) ∧
     Dynamic.SleepyCorrect L K₀ W ∧
     (∀ (V : Type) [Fintype V] [DecidableEq V], K₀.params.Room (Fintype.card V) →
-      SleepyOccurs L K₀ (Dynamic.regimes L K₀ W) V) ∧
+      SleepyOccurs L K₀ (Dynamic.regimes K₀ W) V) ∧
     ∀ A : ContractAssumptions (withDynasties S),
       let K := goldilocksAdvert A
       let D := fun i => 3 * (4 * (K.params.latency .final i + 1))
       K.params.OptimalFaultTolerance ∧
       Dynamic.HealthyCorrect L K W D ∧
       ∀ (V : Type) [Fintype V] [DecidableEq V], K.params.Room (Fintype.card V) →
-        Occurs L K (Dynamic.regimes L K W) V ∧ Dynamic.ChangesOccur L K W D V
+        Occurs L K (Dynamic.regimes K W) V ∧ Dynamic.ChangesOccur L K W D V
 
 end Consensus.Goldilocks
 end

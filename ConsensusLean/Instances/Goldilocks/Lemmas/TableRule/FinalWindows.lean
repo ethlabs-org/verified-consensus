@@ -222,7 +222,7 @@ variable {S : Setup} {M : Mechanism} (hS : S.quorum = M.quorum) (hM : M.HandsOve
   (A : ContractAssumptions S)
   (rho : Model.Run (goldilocksFamily S) E) (hn : 1 ≤ (pubOf E).n)
   (hv : rho.ExecutionValid) (hc : ¬ rho.HashCollision) {i : (goldilocksAdvert A).Idx} {gst : Time}
-  (service : HealthyService (goldilocksLeaders S) (goldilocksAdvert A) rho gst)
+  (service : HealthyService (goldilocksAdvert A) rho gst)
   (bound : FaultsBelow (goldilocksAdvert A) M
     (goldilocksHost S (pubOf E) hn) rho)
   (led : LedOn (goldilocksLeaders S) (goldilocksAdvert A) rho .final i
@@ -237,7 +237,7 @@ theorem goldilocks_freshFinal :
       ((goldilocksAdvert A).params.latency .final i - 1)
       ((goldilocksAdvert A).params.latency .final i + 1) := by
   refine of_compiled_led S (p := fun F L N => ∀ rho : Model.Run F E,
-    rho.ExecutionValid → ¬ rho.HashCollision → HealthyService L (goldilocksAdvert A) rho gst →
+    rho.ExecutionValid → ¬ rho.HashCollision → HealthyService (goldilocksAdvert A) rho gst →
     FaultsBelow (goldilocksAdvert A) M (N (pubOf E) hn) rho →
     LedOn L (goldilocksAdvert A) rho .final i (readyFrom (goldilocksAdvert A) rho gst)
       rho.horizon →
