@@ -18,7 +18,7 @@ parameters `k`, `δ_t`, the FG delay in slots `fgSlots`, the signing gap `G`, th
 and the outer gap `X`.
 
 * **Assumptions** (`ContractAssumptions`): the FG delay in slots `fgSlots ≥ 2` and the timeout
-  `3·finalSlots ≤ δ_t`, where `finalSlots = ⌈(6 + fgDelay + R + G)/4⌉`. Each validator has a
+  `3·finalSlots ≤ δ_t`, where `finalSlots = fgSlots + ⌈(R + G)/4⌉`. Each validator has a
   public signing appointment within the signing-gap bound and a release time within the
   release-gap bound. In healthy runs, FG
   attestations arrive within `fgDelay = 4·fgSlots − 6` message delays, so those of a round reach
@@ -58,6 +58,11 @@ open Consensus.Model (Public)
 /-- The drain length `L_drain = 2k + X` of the nonfinal reset envelope. -/
 def healthyDrainLen (S : Setup) (X : ℕ+) : Nat := 2 * S.k + X
 
+/-- The spacing in slots of the four anchors that a final guarantee needs: the FG delay, and the
+longest waits `R = releaseGap` and `G = signGap` rounded up to slots, `fgSlots + ⌈(R + G)/4⌉`. -/
+def finalSlotsOf (fgSlots releaseGap signGap : Nat) : Nat :=
+  fgSlots + (releaseGap + signGap + 3) / 4
+
 /-- Fixed FG delay, signing-gap and timeout assumptions. `fgSlots` is the FG delay in slots
 (`4ΔAC` each): in the healthy regime FG attestations arrive within `fgDelay` message delays, the
 paper's `c_F ≤ fgSlots`; the timeout pays the route-A window including the signing wait. The final
@@ -79,14 +84,14 @@ structure ContractAssumptions (S : Setup) where
   the schedule releases at every time `t ≥ 0`. -/
   release_liveness : ∀ (pub : Public) (y : Fin pub.n) (t : Time), 0 ≤ t →
     ∃ t', t ≤ t' ∧ t' ≤ t + (releaseGap : Time) * pub.ΔAC ∧ S.release pub y t' = true
-  timeout : 3 * ((6 + (4 * fgSlots - 6) + releaseGap + signGap + 3) / 4) ≤ S.δt
+  timeout : 3 * finalSlotsOf fgSlots releaseGap signGap ≤ S.δt
   /-- With deep sources on (`S.deepDepth = some D`), the depth admits the outer gap
   `3·finalSlots + 2`, the largest a progress pattern needs to tolerate a bad slot:
   `11 + healMargin S A (3·finalSlots + 2) ≤ 4D`, expanded. Vacuous for the stock setup
   (`deepDepth = none`). -/
   deep_final : ∀ D, S.deepDepth = some D →
       40 * S.k + 28 * S.δt + 67 + 5 * signGap +
-        44 * (3 * ((6 + (4 * fgSlots - 6) + releaseGap + signGap + 3) / 4) + 2) ≤ 4 * D := by
+        44 * (3 * finalSlotsOf fgSlots releaseGap signGap + 2) ≤ 4 * D := by
     intro _ h; cases h
 
 /-- The delay within which FG attestations arrive in the healthy regime, `4·fgSlots − 6` message
@@ -95,9 +100,9 @@ slots. -/
 def ContractAssumptions.fgDelay {S : Setup} (A : ContractAssumptions S) : ℕ+ :=
   ⟨4 * A.fgSlots - 6, by have := A.two_le_fgSlots; omega⟩
 
-/-- Final anchor spacing `⌈(6 + fgDelay + R + G)/4⌉` in slots. -/
+/-- The final anchor spacing `fgSlots + ⌈(R + G)/4⌉` in slots. -/
 def ContractAssumptions.finalSlots {S : Setup} (A : ContractAssumptions S) : Nat :=
-  (6 + (A.fgDelay : Nat) + A.releaseGap + A.signGap + 3) / 4
+  finalSlotsOf A.fgSlots A.releaseGap A.signGap
 
 /-- Route-A four-anchor window `[0, c′, 2c′, 3c′]` at `c′ = finalSlots`. -/
 def finalWindow {S : Setup} (A : ContractAssumptions S) : Pattern :=
@@ -129,9 +134,9 @@ theorem ContractAssumptions.deepAdmits_final {S : Setup} (A : ContractAssumption
     DeepAdmits S A ⟨3 * A.finalSlots + 2, by omega⟩ := by
   intro D h
   have := A.deep_final D h
-  change 11 + (16 * (2 * S.k + (3 * ((6 + (4 * A.fgSlots - 6) + A.releaseGap + A.signGap + 3) / 4)
-    + 2)) + 8 * S.k + 28 * S.δt + 28 * (3 * ((6 + (4 * A.fgSlots - 6) + A.releaseGap +
-    A.signGap + 3) / 4) + 2) + 56 + 5 * A.signGap) ≤ 4 * D
+  change 11 + (16 * (2 * S.k + (3 * finalSlotsOf A.fgSlots A.releaseGap A.signGap + 2)) + 8 * S.k +
+    28 * S.δt + 28 * (3 * finalSlotsOf A.fgSlots A.releaseGap A.signGap + 2) + 56 +
+    5 * A.signGap) ≤ 4 * D
   omega
 
 /-- The gap `1` is admitted (`deepAdmits_final`, `DeepAdmits.mono`). -/
