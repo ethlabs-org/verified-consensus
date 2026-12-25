@@ -135,9 +135,8 @@ theorem receive_eq (A : State sp.n) (t : Time) (m : Message sp.n) :
       (∀ e ∈ hs, m = .head e.1 ∧ e.2 = t ∧ e.1.slot ≤ sp.slot t) ∧
       (∀ e ∈ ps, m = .ptc e.1 ∧ e.2 = t ∧ e.1.slot ≤ sp.slot t) ∧
       (∀ b ∈ os, m = .bid b) ∧
-      (∀ e ∈ es, m = .envelope e.1 ∧ e.2 = t ∧ e.1.root ≠ sp.genesisRoot ∧
-        ∃ u, ((⟨e.1.slot, e.1.root, e.1.payload⟩ : SampleObs), u) ∈ pl ++ A.observations) ∧
-      ∀ o ∈ pl, o.2 = t ∧ ∃ P, m = .envelope P ∧ o.1 = ⟨P.slot, P.root, P.payload⟩ := by
+      (∀ e ∈ es, m = .envelope e.1 ∧ e.2 = t ∧ e.1.root ≠ sp.genesisRoot) ∧
+      ∀ o ∈ pl, o.2 = t ∧ m = .observation o.1 := by
   classical
   have pool {α : Type} (P : Pool sp.n α) (v : Ballot sp.n α) : ∃ l,
       P.receive sp t (fun _ => True) v = l ++ P ∧ ∀ e ∈ l, e = (v, t) ∧ v.slot ≤ sp.slot t := by
@@ -172,14 +171,14 @@ theorem receive_eq (A : State sp.n) (t : Time) (m : Message sp.n) :
     split
     · exact ⟨[], [], [], [], [], by simp, none, none, none, none, none⟩
     rename_i hn
+    exact ⟨[], [], [], [(P, t)], [], by simp, none, none, none,
+      List.forall_mem_singleton.mpr ⟨rfl, rfl, fun h => hn (.inr h)⟩, none⟩
+  | observation o =>
+    simp only [receive]
     split
-    · rename_i hs
-      exact ⟨[], [], [], [(P, t)], [], by simp, none, none, none,
-        List.forall_mem_singleton.mpr ⟨rfl, rfl, fun h => hn (.inr h), hs⟩, none⟩
-    · exact ⟨[], [], [], [(P, t)], [(⟨P.slot, P.root, P.payload⟩, t)], by simp, none, none, none,
-        List.forall_mem_singleton.mpr ⟨rfl, rfl, fun h => hn (.inr h), t, List.mem_cons_self⟩,
-        List.forall_mem_singleton.mpr ⟨rfl, P, rfl, rfl⟩⟩
-  | observation _ => exact ⟨[], [], [], [], [], by simp [receive], none, none, none, none, none⟩
+    · exact ⟨[], [], [], [], [], by simp, none, none, none, none, none⟩
+    · exact ⟨[], [], [], [], [(o, t)], by simp, none, none, none, none,
+        List.forall_mem_singleton.mpr ⟨rfl, rfl⟩⟩
 
 /-- A HEAD in the pool after a receipt was there, or is the received one, stamped now. -/
 theorem receive_heads {A : State sp.n} {t : Time} {m : Message sp.n} {e}
@@ -195,13 +194,12 @@ theorem receive_envelopes {A : State sp.n} {t : Time} {m : Message sp.n} {e}
     e ∈ A.envelopes ∨ m = .envelope e.1 ∧ e.2 = t ∧ e.1.root ≠ sp.genesisRoot := by
   obtain ⟨_, _, _, es, _, h, -, -, -, hE, -⟩ := receive_eq sp A t m
   rw [h] at he
-  exact (List.mem_append.mp he).symm.imp_right fun he =>
-    let ⟨h₁, h₂, h₃, _⟩ := hE e he; ⟨h₁, h₂, h₃⟩
+  exact (List.mem_append.mp he).symm.imp_right (hE e)
 
 /-- A payload stamp after a receipt was there, or is that of the received envelope. -/
 theorem receive_observations {A : State sp.n} {t : Time} {m : Message sp.n} {o}
     (ho : o ∈ (receive sp A t m).observations) :
-    o ∈ A.observations ∨ o.2 = t ∧ ∃ P, m = .envelope P ∧ o.1 = ⟨P.slot, P.root, P.payload⟩ := by
+    o ∈ A.observations ∨ o.2 = t ∧ m = .observation o.1 := by
   obtain ⟨_, _, _, _, pl, h, -, -, -, -, hO⟩ := receive_eq sp A t m
   rw [h] at ho
   exact (List.mem_append.mp ho).symm.imp_right (hO o)
@@ -515,8 +513,22 @@ that uses this lemma instead of unfolding `recordOwn` does not depend on how man
 makes. -/
 theorem recordOwn_ind {Q : Local ep p → Prop} {L : Local ep p} {o : Wire.Object p.n}
     {ds : List (Wire.Item p.n × Nat)} (ingest : Q (ingest (noteProposals L [o] ds) o ds))
-    (release : ∀ U, Q U → Q (release U)) (retry : ∀ k U, Q U → Q (retry k U)) :
-    Q (recordOwn L o ds) := retry _ _ (release _ ingest)
+    (release : ∀ U, Q U → Q (release U)) (retry : ∀ k U, Q U → Q (retry k U))
+    (sample : ∀ U e, o.msg = .data (.ac (.envelope e)) → e.signer = L.key →
+      (∃ B u, (B, u) ∈ U.node.ac.blocks ∧ e.Binds B id) → Q U →
+      Q (publish U none (Goldilocks.Node.onMessage U.key U.node U.time
+        (.observation ⟨e.slot, e.root, e.payload⟩)))) :
+    Q (recordOwn L o ds) := by
+  classical
+  have h := retry (if L.atTick then 0 else (Family.release (Family.ingest (noteProposals L [o] ds)
+    o ds)).pending.length) _ (release _ ingest)
+  unfold recordOwn
+  dsimp only
+  generalize Family.retry _ _ = U at h ⊢
+  split
+  · rename_i e he
+    exact iteInduction (motive := Q) (fun hc => retry _ _ (sample U e he hc.1 hc.2.2 h)) fun _ => h
+  · exact h
 
 /-- At a tick, recording an own object retries nothing. -/
 theorem recordOwn_of_atTick {L : Local ep p} (h : L.atTick = true) (o : Wire.Object p.n)

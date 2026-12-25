@@ -137,6 +137,10 @@ structure Steps (L₀ : Local ep p) (Ok : Object p.n → List (Item p.n × Nat) 
   ingest : ∀ L ℓ o ds origin, Ok o ds → I L ℓ →
     I (ingestLog L o ds origin).1 (ℓ ++ (ingestLog L o ds origin).2)
   release : ∀ L ℓ, I L ℓ → I (release L) ℓ
+  /-- The node records the payload of its own envelope. -/
+  sample : ∀ L ℓ x g, I L ℓ →
+    let r := Goldilocks.Node.onMessage L.key L.node L.time (.observation x)
+    I (publish L none r) (ℓ ++ entries L g r)
   /-- A retry takes an entry from the queue. -/
   pop : ∀ L ℓ e, I L ℓ → I {L with pending := L.pending.erase e} ℓ
   /-- A receive duty sets the clock and takes the inbox. -/
@@ -161,6 +165,7 @@ theorem Steps.and (h : Steps L₀ Ok I) (h' : Steps L₀ Ok I') :
   note L ℓ os ds := .imp (h.note L ℓ os ds) (h'.note L ℓ os ds)
   ingest L ℓ o ds g ho := .imp (h.ingest L ℓ o ds g ho) (h'.ingest L ℓ o ds g ho)
   release L ℓ := .imp (h.release L ℓ) (h'.release L ℓ)
+  sample L ℓ x g := .imp (h.sample L ℓ x g) (h'.sample L ℓ x g)
   pop L ℓ e := .imp (h.pop L ℓ e) (h'.pop L ℓ e)
   take L ℓ t := .imp (h.take L ℓ t) (h'.take L ℓ t)
   drain L ℓ := .imp (h.drain L ℓ) (h'.drain L ℓ)
@@ -215,6 +220,7 @@ theorem Steps.recordOwn (h : Steps L₀ Ok I) (s : Supplies Ok I) {L : Local ep 
   recordOwnLog_ind (Q := fun U ℓ' => I U (ℓ ++ ℓ'))
     (h.ingest _ ℓ o ds (.own d o true) ho (h.note L ℓ [o] ds hI)) (fun U _ hU => h.release U _ hU)
     (fun k U _ hU => by simpa only [List.append_assoc] using h.retry s k U _ hU)
+    fun U _ e _ _ hU => by simpa only [List.append_assoc] using h.sample U _ _ _ hU
 
 /-- **Every duty keeps the invariant.** -/
 theorem Steps.act (h : Steps L₀ Ok I) (s : Supplies Ok I) {L : Local ep p} {ℓ} (d : Duty)

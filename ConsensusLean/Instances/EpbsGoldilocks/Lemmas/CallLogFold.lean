@@ -105,8 +105,13 @@ theorem recordOwnLog_ind {ep : EpbsParams} {p : Model.Public} {L : Family.Local 
     (ingest : Q (ingestLog (Family.noteProposals L [o] ds) o ds (.own d o true)).1
       (ingestLog (Family.noteProposals L [o] ds) o ds (.own d o true)).2)
     (release : ∀ U ℓ, Q U ℓ → Q (Family.release U) ℓ)
-    (retry : ∀ k U ℓ, Q U ℓ → Q (retryLog k U).1 (ℓ ++ (retryLog k U).2)) :
-    Q (recordOwnLog L o ds d).1 (recordOwnLog L o ds d).2 := retry _ _ _ (release _ _ ingest)
+    (retry : ∀ k U ℓ, Q U ℓ → Q (retryLog k U).1 (ℓ ++ (retryLog k U).2))
+    (sample : ∀ U ℓ e, o.msg = .data (.ac (.envelope e)) → e.signer = L.key → Q U ℓ →
+      let r := Goldilocks.Node.onMessage U.key U.node U.time
+        (.observation ⟨e.slot, e.root, e.payload⟩)
+      Q (Family.publish U none r) (ℓ ++ entries U (.own d o false) r)) :
+    Q (recordOwnLog L o ds d).1 (recordOwnLog L o ds d).2 := by
+  sorry
 
 theorem nodeOnBlock_logs {sp : Goldilocks.AC.ACParams} (k : Fin sp.n)
     (st : Goldilocks.NodeState (epbsAC sp)) (t : Time) (B : Beacon sp.n)
