@@ -45,12 +45,12 @@ open Goldilocks ProtocolBlocks
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams}
 
 /-- A head walk stops at its start or at a beacon its domain admits as PENDING. -/
-private theorem headWalk_stop_of {n : Nat} {Φ : Frame n} (a : Node) (s : Nat)
-    (H Vd : Declaration n Node) (Pc : Beacon n → PtcCount n) (dom : Node → Prop)
+private theorem headWalk_stop_of {n : Nat} {Φ : Frame n} (s : Nat)
+    (Vd : Declaration n Node) (Pc : Beacon n → PtcCount n) (dom : Node → Prop)
     (held : Envelope n → Prop) (Q : Beacon n → Prop)
     (hQ : ∀ C ∈ Φ.tree, dom ⟨C.root, .pending⟩ → Q C) :
     ∀ (fuel : Nat) (B : Beacon n) (i : Status), Q B →
-      ∃ C, Q C ∧ C.root = (headWalk Φ a s H Pc Vd dom held id fuel B i).root := by
+      ∃ C, Q C ∧ C.root = (headWalk Φ s Vd Pc dom held id fuel B i).root := by
   classical
   intro fuel
   induction fuel with
@@ -59,7 +59,7 @@ private theorem headWalk_stop_of {n : Nat} {Φ : Frame n} (a : Node) (s : Nat)
     intro B i hB
     rw [headWalk]
     dsimp only
-    generalize (if i = .pending then chooseStatus Φ a s B H (Pc B) dom held id Vd else i) = st
+    generalize (if i = .pending then chooseStatus Φ s B Vd (Pc B) dom held id else i) = st
     split
     · rename_i h
       exact ih h.choose .pending (hQ _ h.choose_spec.1.1 h.choose_spec.1.2.1)
@@ -97,7 +97,7 @@ private theorem walk_head_below_viable {sp : Goldilocks.AC.ACParams} {A : State 
   have hstop : ∃ C, Q C ∧ C.root = (AC.walk sp A Φ t false).2.1.root := by
     unfold AC.walk
     dsimp only
-    refine headWalk_stop_of _ _ _ _ _ _ _ Q ?_ _ _ _ (hQa _)
+    refine headWalk_stop_of _ _ _ _ _ Q ?_ _ _ _ (hQa _)
     intro C hC hd
     rcases hd.1 with ⟨hd, -⟩ | ⟨-, -, -, hd⟩
     · refine ofDom ?_ hC rfl hd

@@ -284,7 +284,7 @@ theorem Rooted.outputHead_eq (hc : Rooted c F) (A : State sp.n) (t : Time) :
   dsimp only
   simp only [views_eq]
   rw [headView_eq, hc.anchor_eq, beacon_eq hc.chain, hc.chain.ncard_tree,
-    hc.chain.headWalk_eq A _ _ _ _ _ (domainC A c hr fun _ => True) (hc.domain_tree_iff A)
+    hc.chain.headWalk_eq A _ _ _ (domainC A c hr fun _ => True) (hc.domain_tree_iff A)
       _ _ _ (beaconC_mem hc.mem _), splitCount_eq]
 
 /-- `AC.refinedTip`, computable. -/

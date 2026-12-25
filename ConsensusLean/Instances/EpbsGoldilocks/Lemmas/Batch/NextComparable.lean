@@ -74,7 +74,7 @@ private theorem walk_extends (hTree : Φ.tree.Finite)
       Extends Φ (anchor sp U Φ t) ⟨b.root, .pending⟩ from
     hAnchor.elim Or.inl fun h => (extends_status_cases h).imp_left fun h => by rw [h] with h | h
   · rw [← ha] at h
-    exact h.trans (headWalk_extends _ _ _ _ _ _ _ _ _ _ hB)
+    exact h.trans (headWalk_extends _ _ _ _ _ _ _ _ hB)
   · rw [← ha] at h
     exact headWalk_majority hTree hRoot hb hbs hi seats Hn hHs hFault hPart hVotes hDom hB h
 

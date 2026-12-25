@@ -118,17 +118,17 @@ theorem split_extends {n : Nat} {Φ : Frame n} {B : Beacon n} (hB : B ∈ Φ.tre
   have hi : initial = .pending := by by_contra hn; exact h (hSelected hn)
   exact .single ⟨B, hB, rfl, Or.inl ⟨hi, rfl, hi ▸ h⟩⟩
 
-theorem headWalk_extends {n : Nat} {Φ : Frame n} (a : Node) (s : Nat)
-    (H V : Declaration n Node) (P : (Beacon n → PtcCount n)) (dom : Node → Prop)
+theorem headWalk_extends {n : Nat} {Φ : Frame n} (s : Nat)
+    (V : Declaration n Node) (P : (Beacon n → PtcCount n)) (dom : Node → Prop)
     (held : Envelope n → Prop) (fuel : Nat) (B : Beacon n) (i : Status) (hB : B ∈ Φ.tree) :
-    Extends Φ ⟨B.root, i⟩ (headWalk Φ a s H P V dom held id fuel B i) := by
+    Extends Φ ⟨B.root, i⟩ (headWalk Φ s V P dom held id fuel B i) := by
   classical
   induction fuel generalizing B i with
   | zero =>
     rw [headWalk]
     exact split_extends hB _ _ (fun h => ite_eq_right h)
   | succ k ih =>
-    let status := if i = .pending then chooseStatus Φ a s B H (P B) dom held id V else i
+    let status := if i = .pending then chooseStatus Φ s B V (P B) dom held id else i
     have hs : Extends Φ ⟨B.root, i⟩ ⟨B.root, status⟩ :=
       split_extends hB _ _ (fun h => ite_eq_right h)
     let score (C : Beacon n) := V.score (Extends Φ ⟨C.root, .pending⟩) true
@@ -138,7 +138,7 @@ theorem headWalk_extends {n : Nat} {Φ : Frame n} (a : Node) (s : Nat)
     change Extends Φ ⟨B.root, i⟩
       (if h : ∃ C, eligible C ∧ ∀ D, eligible D → score D < score C ∨
           (score D = score C ∧ C.root ≤ D.root) then
-        headWalk Φ a s H P V dom held id k h.choose .pending else ⟨B.root, status⟩)
+        headWalk Φ s V P dom held id k h.choose .pending else ⟨B.root, status⟩)
     split
     · rename_i h
       have hC := h.choose_spec.1

@@ -103,7 +103,7 @@ theorem headReadAtCut_extends_of_majority {y : V} {k : Nat} {x : Node}
       W.score (Extends Φ u) true < S.card := ((hScore u).2 ⟨hux, hxu⟩).trans_lt hBad
   have pick (C : Beacon sp.n) (hC : C ∈ Φ.tree) (st : Status) (hst : st ≠ .pending)
       (hac : Extends Φ a ⟨C.root, st⟩) (hcx : Extends Φ ⟨C.root, st⟩ x) :
-      chooseStatus Φ a s C H (P C) dom L.node.ac.holds id W = st := by
+      chooseStatus Φ s C W (P C) dom L.node.ac.holds id = st := by
     obtain ⟨hs, hHeld⟩ := hSplit C hC st hst hac hcx
     have hD := hDom _ hac hcx
     have own := up hcx
@@ -137,7 +137,7 @@ theorem headReadAtCut_extends_of_majority {y : V} {k : Nat} {x : Node}
         rintro ⟨-, hn | he⟩
         · exact hn hD
         · exact hlt.not_ge he
-  change Extends Φ x (headWalk Φ a s H P W dom L.node.ac.holds id Φ.tree.ncard
+  change Extends Φ x (headWalk Φ s W P dom L.node.ac.holds id Φ.tree.ncard
     (AC.beacon sp Φ a) a.status)
   refine headWalk_through_edges (Φ := Φ) hTree hRoot (a₀ := a) hb hbx.symm ?_ ?_ ?_ _ _ _ hA
     (by rw [hAn]) (by rwa [hAn]) ?_

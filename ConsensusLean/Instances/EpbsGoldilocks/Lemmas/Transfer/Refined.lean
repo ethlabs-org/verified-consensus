@@ -84,15 +84,15 @@ theorem runExtends_of_honestCut {V : Type} [Fintype V] [DecidableEq V]
   have hF : L.node.fg.F ∈ L.node.fg.tree := (Goldilocks.Store.cache_invariants _ _ _ _ hr).1
   exact ⟨L.node.fg.F, hSeen _ hF, extends_mono hFrame h⟩
 
-private theorem headWalk_tip {n : Nat} {Φ : Frame n} (a : Node) (s : Nat)
-    (H V : Declaration n Node) (P : Beacon n → PtcCount n) (dom : Node → Prop)
+private theorem headWalk_tip {n : Nat} {Φ : Frame n} (s : Nat)
+    (V : Declaration n Node) (P : Beacon n → PtcCount n) (dom : Node → Prop)
     (held : Envelope n → Prop) (fuel : Nat) (B : Beacon n) (i : Status) (hB : B ∈ Φ.tree)
     (hi : s ≤ B.slot → i = .pending) :
-    let x := headWalk Φ a s H P V dom held id fuel B i
+    let x := headWalk Φ s V P dom held id fuel B i
     ∃ C ∈ Φ.tree, C.root = x.root ∧ (s ≤ C.slot → x.status = .pending) := by
   classical
   have stop (B : Beacon n) (i : Status) (hs : s ≤ B.slot) (hi : i = .pending) :
-      (if i = .pending then chooseStatus Φ a s B H (P B) dom held id V else i) = .pending := by
+      (if i = .pending then chooseStatus Φ s B V (P B) dom held id else i) = .pending := by
     rw [ite_eq_left hi, chooseStatus, ite_eq_left hs]
   induction fuel generalizing B i with
   | zero =>
@@ -102,7 +102,7 @@ private theorem headWalk_tip {n : Nat} {Φ : Frame n} (a : Node) (s : Nat)
     have hstop := fun hs => stop B i hs (hi hs)
     rw [headWalk]
     dsimp only
-    generalize (if i = .pending then chooseStatus Φ a s B H (P B) dom held id V else i) = st
+    generalize (if i = .pending then chooseStatus Φ s B V (P B) dom held id else i) = st
       at hstop ⊢
     split
     · rename_i h
@@ -148,7 +148,7 @@ theorem walk_eq_pending_of_reaches {sp : Goldilocks.AC.ACParams} {A : State sp.n
     have he : Extends Φ ⟨Q.root, .pending⟩ ⟨B.root, a.status⟩ :=
       .single ⟨Q, hQ, rfl, Or.inl ⟨rfl, hBQ.symm, hp⟩⟩
     exact hp (congrArg Node.status (extends_antisymm hTree hRoot ha' he))
-  obtain ⟨C, hC, hCx, hPending⟩ := headWalk_tip a _ _ _ _ _ _ _ B a.status hB hi
+  obtain ⟨C, hC, hCx, hPending⟩ := headWalk_tip _ _ _ _ _ _ B a.status hB hi
   have hCQ := same hC hCx.symm hReach
   have hCeq := hRoot hC hQ hCQ
   subst C
@@ -174,7 +174,7 @@ theorem walk_eq_pending_of_checkpoint {sp : Goldilocks.AC.ACParams} {A : State s
         let gate (D : Beacon sp.n) := B ∉ Φ.viableHeads ∨ D.slot = Q.slot ∨
           V.participants.card < 2 * score D
         (a ≠ ⟨B.root, st⟩ →
-          chooseStatus Φ a Q.slot B V (AC.splitCount sp A Φ Q.slot false B) d A.holds id V = st) ∧
+          chooseStatus Φ Q.slot B V (AC.splitCount sp A Φ Q.slot false B) d A.holds id = st) ∧
         (d ⟨C.root, .pending⟩ ∧ gate C) ∧
         ∀ D ∈ Φ.tree, ChildBinds B D st → d ⟨D.root, .pending⟩ → gate D →
           score D < score C ∨ (score D = score C ∧ C.root ≤ D.root)) :
@@ -190,7 +190,7 @@ theorem walk_eq_pending_of_checkpoint {sp : Goldilocks.AC.ACParams} {A : State s
   rw [← hs] at hr hstep ⊢
   have ⟨hB, hBa⟩ := AC.beacon_spec (sp := sp) (Φ := Φ) (h := AC.anchor_root (A := U) (t := t) hF)
   refine headWalk_reaches_of_steps hTree hRoot hQ hc
-    (fun _ => headWalk_extends _ _ _ _ _ _ _ _ _ _ hQ) hstep _ _ _ hB ?_ ?_ ?_ hr
+    (fun _ => headWalk_extends _ _ _ _ _ _ _ _ hQ) hstep _ _ _ hB ?_ ?_ ?_ hr
   · rw [hBa]
   · rw [hBa]; exact ha
   · have hc : {B ∈ Φ.tree | Extends Φ ⟨B.root, .pending⟩ ⟨Q.root, .pending⟩}.ncard ≤ Φ.tree.ncard :=
@@ -212,7 +212,7 @@ theorem recorded_anchor_extends {sp : Goldilocks.AC.ACParams} {A : State sp.n}
   have he : (⟨(AC.beacon sp Φ (AC.anchor sp U Φ t)).root, (AC.anchor sp U Φ t).status⟩ : Node) =
       AC.anchor sp U Φ t := by rw [hBa]
   nth_rw 1 [← he]
-  exact headWalk_extends _ _ _ _ _ _ _ _ _ _ hB
+  exact headWalk_extends _ _ _ _ _ _ _ _ hB
 
 /-- A FULL node on the line to the unique current proposal passes the fresh gate. If it
 is fresh, the proposal must be its first binding child; no receipt must predate freeze. -/
@@ -491,13 +491,13 @@ theorem tryHead_target_of_ready_walk {sp : Goldilocks.AC.ACParams} {A : State sp
 /-- A finite proposer walk cannot stop at a beacon whose bound child passes its
 domain and score gates. The claim is about the final status, including a refined anchor. -/
 theorem headWalk_tip_has_no_eligible_child {n : Nat} {Φ : Frame n} (hTree : Φ.tree.Finite)
-    (hRoot : Set.InjOn Goldilocks.Block.root Φ.tree) {a : Node} {s : Nat}
+    (hRoot : Set.InjOn Goldilocks.Block.root Φ.tree) {s : Nat}
     {V : Declaration n Node} {P : Beacon n → PtcCount n} {dom : Node → Prop}
     {held : Envelope n → Prop} {B : Beacon n} (hB : B ∈ Φ.tree) {i : Status}
     {fuel : Nat} (hf : {D ∈ Φ.tree | B.slot ≤ D.slot}.ncard ≤ fuel)
     {X C : Beacon n} (hX : X ∈ Φ.tree) (hC : C ∈ Φ.tree)
-    (hTip : (headWalk Φ a s V P V dom held id fuel B i).root = X.root)
-    (hBind : ChildBinds X C (headWalk Φ a s V P V dom held id fuel B i).status)
+    (hTip : (headWalk Φ s V P dom held id fuel B i).root = X.root)
+    (hBind : ChildBinds X C (headWalk Φ s V P dom held id fuel B i).status)
     (hDom : dom ⟨C.root, .pending⟩) :
     ¬ (X ∉ Φ.viableHeads ∨ C.slot = s ∨
       V.participants.card < 2 * V.score (Extends Φ ⟨C.root, .pending⟩) true) := by
@@ -509,13 +509,13 @@ theorem headWalk_tip_has_no_eligible_child {n : Nat} {Φ : Frame n} (hTree : Φ.
     have hpos := (Set.ncard_pos (hFin B)).2 ⟨B, hB, le_rfl⟩
     omega
   | succ k ih =>
-    let st := if i = .pending then chooseStatus Φ a s B V (P B) dom held id V else i
+    let st := if i = .pending then chooseStatus Φ s B V (P B) dom held id else i
     let score (D : Beacon n) := V.score (Extends Φ ⟨D.root, .pending⟩) true
     let ok (D : Beacon n) := D ∈ Φ.tree ∧ dom ⟨D.root, .pending⟩ ∧ ChildBinds B D st ∧
       (B ∉ Φ.viableHeads ∨ D.slot = s ∨ V.participants.card < 2 * score D)
     let Best := ∃ D, ok D ∧ ∀ E, ok E → score E < score D ∨
       (score E = score D ∧ D.root ≤ E.root)
-    let tip := if h : Best then headWalk Φ a s V P V dom held id k h.choose .pending
+    let tip := if h : Best then headWalk Φ s V P dom held id k h.choose .pending
       else (⟨B.root, st⟩ : Node)
     change tip.root = X.root at hTip
     change ChildBinds X C tip.status at hBind
@@ -551,9 +551,9 @@ private theorem proposer_walk_head {sp : Goldilocks.AC.ACParams} {p : Tally sp.n
     (hP : WalkInput sp p true P) {a d} (hd : p.walkDomain = some (a, d))
     (hF : p.frame.F ∈ p.frame.tree) :
     ∃ X ∈ p.frame.tree, X.root = a.root ∧
-      (AC.walk sp P p.frame p.time true).2.1 = headWalk p.frame a (sp.slot p.time) p.heads
-        (AC.splitCount sp P p.frame (sp.slot p.time) true) p.heads d P.holds id
-        p.frame.tree.ncard X a.status := by
+      (AC.walk sp P p.frame p.time true).2.1 = headWalk p.frame (sp.slot p.time) p.heads
+        (AC.splitCount sp P p.frame (sp.slot p.time) true) d P.holds id p.frame.tree.ncard X
+        a.status := by
   obtain ⟨-, ha, -, hw⟩ := proposer_walk_head_eq hP hd
   obtain ⟨hX, hXr⟩ := AC.beacon_spec (sp := sp) (Φ := p.frame) (x := a) (ha ▸ AC.anchor_root hF)
   exact ⟨_, hX, hXr, hw⟩
@@ -854,16 +854,16 @@ theorem rival_witness_earlier {n s : Nat} {Φ : Frame n}
 /-- A binding edge between the start and tip of a proposer walk won the
 proposer's comparison at its parent. The start may already be resolved. -/
 theorem headWalk_edge_best {n : Nat} {Φ : Frame n}
-    (hRoot : Set.InjOn Goldilocks.Block.root Φ.tree) {a : Node} {s : Nat}
+    (hRoot : Set.InjOn Goldilocks.Block.root Φ.tree) {s : Nat}
     {V : Declaration n Node} {P : Beacon n → PtcCount n} {dom : Node → Prop}
     {held : Envelope n → Prop} {B C : Beacon n} {st : Status}
     (hB : B ∈ Φ.tree) (hC : C ∈ Φ.tree) (hBind : ChildBinds B C st)
     {fuel : Nat} {X : Beacon n} {i : Status} (hX : X ∈ Φ.tree)
     (hPrefix : Extends Φ ⟨X.root, i⟩ ⟨B.root, st⟩)
-    (hTip : Extends Φ ⟨C.root, .pending⟩ (headWalk Φ a s V P V dom held id fuel X i)) :
+    (hTip : Extends Φ ⟨C.root, .pending⟩ (headWalk Φ s V P dom held id fuel X i)) :
     let score (D : Beacon n) := V.score (Extends Φ ⟨D.root, .pending⟩) true
     let gate (D : Beacon n) := B ∉ Φ.viableHeads ∨ D.slot = s ∨ V.participants.card < 2 * score D
-    (⟨X.root, i⟩ ≠ (⟨B.root, st⟩ : Node) → chooseStatus Φ a s B V (P B) dom held id V = st) ∧
+    (⟨X.root, i⟩ ≠ (⟨B.root, st⟩ : Node) → chooseStatus Φ s B V (P B) dom held id = st) ∧
     (dom ⟨C.root, .pending⟩ ∧ gate C) ∧
       ∀ D ∈ Φ.tree, ChildBinds B D st → dom ⟨D.root, .pending⟩ → gate D →
         score D < score C ∨ (score D = score C ∧ C.root ≤ D.root) := by
@@ -885,16 +885,16 @@ theorem headWalk_edge_best {n : Nat} {Φ : Frame n}
     rw [headWalk] at hTip
     exact (noStop hX hPrefix hTip).elim
   | succ k ih =>
-    let status := if i = .pending then chooseStatus Φ a s X V (P X) dom held id V else i
+    let status := if i = .pending then chooseStatus Φ s X V (P X) dom held id else i
     let ok (D : Beacon n) := D ∈ Φ.tree ∧ dom ⟨D.root, .pending⟩ ∧ ChildBinds X D status ∧
       (X ∉ Φ.viableHeads ∨ D.slot = s ∨ V.participants.card < 2 * score D)
     change Extends Φ ⟨C.root, .pending⟩ (if h : ∃ D, ok D ∧ ∀ E, ok E →
       score E < score D ∨ (score E = score D ∧ D.root ≤ E.root) then
-        headWalk Φ a s V P V dom held id k h.choose .pending else ⟨X.root, status⟩) at hTip
+        headWalk Φ s V P dom held id k h.choose .pending else ⟨X.root, status⟩) at hTip
     split at hTip
     · rename_i h
       have hD := h.choose_spec.1
-      have hDt := headWalk_extends a s V V P dom held k h.choose .pending hD.1
+      have hDt := headWalk_extends s V P dom held k h.choose .pending hD.1
       have hXD : Extends Φ ⟨X.root, status⟩ ⟨h.choose.root, .pending⟩ :=
         .single ⟨X, hX, rfl, Or.inr ⟨rfl, h.choose, hD.1, rfl, hD.2.2.1⟩⟩
       by_cases hEq : X = B
@@ -925,7 +925,7 @@ theorem proposer_edge_best {sp : Goldilocks.AC.ACParams} {p : Tally sp.n}
     let score (D : Beacon sp.n) := p.heads.score (Extends p.frame ⟨D.root, .pending⟩) true
     let gate (D : Beacon sp.n) := B ∉ p.frame.viableHeads ∨ D.slot = sp.slot p.time ∨
       p.heads.participants.card < 2 * score D
-    (a ≠ ⟨B.root, st⟩ → chooseStatus p.frame a (sp.slot p.time) B p.heads
+    (a ≠ ⟨B.root, st⟩ → chooseStatus p.frame (sp.slot p.time) B p.heads
       (AC.splitCount sp P p.frame (sp.slot p.time) true B) d P.holds id = st) ∧
     (d ⟨C.root, .pending⟩ ∧ gate C) ∧
       ∀ D ∈ p.frame.tree, ChildBinds B D st → d ⟨D.root, .pending⟩ → gate D →
@@ -991,9 +991,9 @@ theorem olderFullWins_iff {n : Nat} {Φ : Frame n} {J : Declaration n Node} {B :
 /-- Shrinking the rival's domain preserves the chosen split when the chosen
 status stays eligible and the fresh PTC comparison moves toward that status. -/
 theorem split_replay {n k : Nat} {Φ Ψ : Frame n} {B : Beacon n}
-    {a b : Node} {H J : Declaration n Node} {p q : PtcCount n} {dp dq : Node → Prop}
+    {H J : Declaration n Node} {p q : PtcCount n} {dp dq : Node → Prop}
     {P A : State n} {st : Status} (hs : B.slot ≤ k) (hne : st ≠ .pending)
-    (hChosen : chooseStatus Φ a (k + 1) B H p dp P.holds id = st)
+    (hChosen : chooseStatus Φ (k + 1) B H p dp P.holds id = st)
     (hDomain : dq ⟨B.root, st⟩)
     (hRivalF : st = .empty → dq ⟨B.root, .full⟩ →
       (B.slot = k ∧ directMajority B q ∨ B.slot < k ∧ OlderFullWins Ψ J B) → dp ⟨B.root, .full⟩)
@@ -1007,7 +1007,7 @@ theorem split_replay {n k : Nat} {Φ Ψ : Frame n} {B : Beacon n}
     (hSeats : H.participants.card = J.participants.card)
     (hLive : B.slot = k → st = .full → directMajority B p → directMajority B q)
     (hFrozen : B.slot = k → st = .empty → directMajority B q → directMajority B p) :
-    chooseStatus Ψ b (k + 1) B J q dq A.holds id = st := by
+    chooseStatus Ψ (k + 1) B J q dq A.holds id = st := by
   classical
   have hlt : ¬ k + 1 ≤ B.slot := by omega
   by_cases h : B.slot = k

@@ -1192,7 +1192,7 @@ theorem cast_above_origin_of_domain (clean : CleanRun r)
       obtain ⟨hB, hBr⟩ := AC.beacon_spec (sp := sp) haq
       rw [(walk_head_eq hA hqd).2.2]
       refine hxa.trans ?_
-      have hw := headWalk_extends aq (sp.slot q.time) q.heads q.heads
+      have hw := headWalk_extends (sp.slot q.time) q.heads
         (AC.splitCount sp A q.frame (sp.slot q.time) false) dq A.holds
         q.frame.tree.ncard _ aq.status hB
       rwa [hBr] at hw
