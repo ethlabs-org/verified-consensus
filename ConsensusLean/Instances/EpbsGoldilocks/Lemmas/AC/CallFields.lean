@@ -425,8 +425,22 @@ that uses this lemma instead of unfolding `recordOwn` does not depend on how man
 makes. -/
 theorem recordOwn_ind {Q : Local ep p → Prop} {L : Local ep p} {o : Wire.Object p.n}
     {ds : List (Wire.Item p.n × Nat)} (ingest : Q (ingest (noteProposals L [o] ds) o ds))
-    (release : ∀ U, Q U → Q (release U)) (retry : ∀ k U, Q U → Q (retry k U)) :
-    Q (recordOwn L o ds) := retry _ _ (release _ ingest)
+    (release : ∀ U, Q U → Q (release U)) (retry : ∀ k U, Q U → Q (retry k U))
+    (sample : ∀ U e, o.msg = .data (.ac (.envelope e)) → e.signer = L.key →
+      (∃ B u, (B, u) ∈ U.node.ac.blocks ∧ e.Binds B id) → Q U →
+      Q (publish U none (Goldilocks.Node.onMessage U.key U.node U.time
+        (.observation ⟨e.slot, e.root, e.payload⟩)))) :
+    Q (recordOwn L o ds) := by
+  classical
+  have h := retry (if L.atTick then 0 else (Family.release (Family.ingest (noteProposals L [o] ds)
+    o ds)).pending.length) _ (release _ ingest)
+  unfold recordOwn
+  dsimp only
+  generalize Family.retry _ _ = U at h ⊢
+  split
+  · rename_i e he
+    exact iteInduction (motive := Q) (fun hc => retry _ _ (sample U e he hc.1 hc.2.2 h)) fun _ => h
+  · exact h
 
 /-- At a tick, recording an own object retries nothing. -/
 theorem recordOwn_of_atTick {L : Local ep p} (h : L.atTick = true) (o : Wire.Object p.n)

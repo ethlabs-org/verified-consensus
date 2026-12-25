@@ -29,8 +29,8 @@ is a bare authentic object that says `m` and is not of a future slot. -/
 structure Source (Ok : Object p.n → List (Item p.n × Nat) → Prop) (L : Local ep p)
     (origin : Option (Object p.n)) (m : Message p.n) : Prop where
   seen : ∀ o, origin = some o → o ∈ L.seen
-  object : ∃ o ds, origin = some o ∧ o.msg = .data (.ac m) ∧ authentic o m ∧ o.carried = [] ∧
-    ¬ futureSlot L o ∧ Ok o ds
+  object : (∃ o ds, origin = some o ∧ o.msg = .data (.ac m) ∧ authentic o m ∧ o.carried = [] ∧
+    ¬ futureSlot L o ∧ Ok o ds) ∨ ∃ x, m = .observation x
 
 open Classical in
 /-- **One step of handling objects**, with the calls it logs. `Ok` holds of every object that a
@@ -122,8 +122,8 @@ theorem LocalStep.any {Ok : Object p.n → List (Item p.n × Nat) → Prop} {L U
   | take o ds pd _ h hpd keep => exact .take L o ds pd trivial h hpd keep
   | relay o r ho => exact .relay L o r ho
   | message o m h g =>
-    obtain ⟨o', ds, h₁, h₂, h₃, h₄, h₅, _⟩ := h.object
-    exact .message L o m ⟨h.seen, o', ds, h₁, h₂, h₃, h₄, h₅, trivial⟩ g
+    exact .message L o m ⟨h.seen, h.object.imp_left fun ⟨o', ds, h₁, h₂, h₃, h₄, h₅, _⟩ =>
+      ⟨o', ds, h₁, h₂, h₃, h₄, h₅, trivial⟩⟩ g
   | attestation o a ho hm ha hw hc g => exact .attestation L o a ho hm ha hw hc g
   | block o ds B d ho _ hB hr hs g => exact .block L o ds B d ho trivial hB hr hs g
   | envelope e => exact .envelope L e
@@ -167,7 +167,7 @@ private theorem handle (h : LogInv L₀ Ok I) {L : Local ep p} {ℓ} (hL : I L �
     (fun hp r => (List.append_nil ℓ).symm ▸ hR hp.toPassed r)
     (fun hp m hm ha hc r =>
       h.step (.message {S with relay := r} (some o) m ⟨fun _ he => Option.some.inj he ▸ ho',
-        o, ds, rfl, hm, ha, hc, hp.slot, ho⟩ g) (hR hp r))
+        .inl ⟨o, ds, rfl, hm, ha, hc, hp.slot, ho⟩⟩ g) (hR hp r))
     (fun hp a hm ha hw hc r =>
       h.step (L := {S with relay := r}) (.attestation {S with relay := r} o a ho' hm ha hw hc g)
         (hR hp r))
@@ -236,8 +236,11 @@ theorem recordOwn_of_ingest (h : LogInv L₀ Ok I) {L : Local ep p} {ℓ} {o : O
     (hi : let a := ingestLog (noteProposals L [o] ds) o ds (.own d o true); I a.1 (ℓ ++ a.2)) :
     I (recordOwnLog L o ds d).1 (ℓ ++ (recordOwnLog L o ds d).2) :=
   recordOwnLog_ind (Q := fun U ℓ' => I U (ℓ ++ ℓ')) hi
-    (fun _ _ => h.release) fun n _ _ hU => by
-      simpa only [List.append_assoc] using h.retry n hU
+    (fun _ _ => h.release) (fun n _ _ hU => by
+      simpa only [List.append_assoc] using h.retry n hU)
+    fun U _ e _ _ hU => by
+      simpa only [List.append_assoc] using
+        h.step (L := U) (.message U none _ ⟨nofun, .inr ⟨_, rfl⟩⟩ _) hU
 
 /-- **Recording an own object keeps the invariant.** -/
 theorem recordOwn (h : LogInv L₀ Ok I) {L : Local ep p} {ℓ} (hL : I L ℓ) {o : Object p.n}
