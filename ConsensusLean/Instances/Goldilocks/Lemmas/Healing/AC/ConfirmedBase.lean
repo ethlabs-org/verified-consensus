@@ -173,7 +173,7 @@ theorem fastSelect_eq_result {A : ACState sp.n} {Φ : Frm sp.n FGP} (hΦ : Frame
   have hS : {B | B ∈ confirmationPath sp Φ P ∧ FastTest sp A Φ p B} ⊆ Φ.tree :=
     fun B hB => hB.1.1
   have hPS : P ∈ {B | B ∈ confirmationPath sp Φ P ∧ FastTest sp A Φ p B} :=
-    ⟨⟨hPt, hPg, .refl⟩, hf⟩
+    ⟨⟨hPt, Or.inl hPg, .refl⟩, hf⟩
   obtain ⟨D, hD⟩ := exists_deepest hΦ hS ⟨P, hPS⟩
   have hDP := (deepest_mem hD).1.1.2.2
   have hPD := anc_deepest hΦ hS (fun B hB C hC => anc_total hΦ.coherent hB.1.2.2 hC.1.2.2) hD P hPS

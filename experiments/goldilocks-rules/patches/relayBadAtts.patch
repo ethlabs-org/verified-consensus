@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/Goldilocks/Spec/Engine/Adapter.lean
++++ b/ConsensusLean/Instances/Goldilocks/Spec/Engine/Adapter.lean
+@@ -123,7 +123,7 @@
+   | some (.message m) =>
+       D.applyCuts st (some o) (Node.onMessage (D.self st) (D.node st) (D.now st) m)
+   | some (.attestation a) =>
+-      D.relayIf (D.applyCuts st none (Node.onAttestation (D.node st) a)) True o
++      D.relayIf (D.applyCuts st none (Node.onAttestation (D.node st) a)) False o
+   | _ => st
+ 
+ /-- Stop descending through a malformed, too early or FG-refused block. -/

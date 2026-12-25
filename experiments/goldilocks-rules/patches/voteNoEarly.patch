@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/Goldilocks/Spec/AC/Actions.lean
++++ b/ConsensusLean/Instances/Goldilocks/Spec/AC/Actions.lean
+@@ -59,7 +59,7 @@
+     let A₁ := if 0 < s then { A with locks := unlock sp A.locks Φ t ((s : Int) - 1) V } else A
+     let dom := voteDomain sp A₁ Φ s
+     let H := getHead sp A₁ Φ t (Φ.viableTree dom) V ((s : Int) - 1)
+-    if t < sp.ts s + sp.Δ ∧ (s = 0 ∨ H.slot ≠ s) then (A, [])
++    if t < sp.ts s + sp.Δ then (A, [])
+     else
+       let A₂ := { A₁ with votedSlot := s }
+       let vote : Vote sp.n := { val := self, slot := s, head := H.root }

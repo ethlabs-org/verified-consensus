@@ -20,7 +20,7 @@ private theorem confirmed_below_record {y : Fin sp.n} {i : Nat}
   intro frame R hR
   have read : ∀ X, X = (AC.deepest frame
       {X | X ∈ frame.tree ∧ frame.Anc X R ∧
-        frame.Anc X (AC.acHead sp (tr.state y i).ac frame u)}).getD frame.F →
+        (frame.Anc X (AC.acHead sp (tr.state y i).ac frame u) ∨ True)}).getD frame.F →
       X ∈ frame.tree ∧ frame.Anc X R := by
     rintro X rfl
     rcases hd : AC.deepest frame _ with _ | D

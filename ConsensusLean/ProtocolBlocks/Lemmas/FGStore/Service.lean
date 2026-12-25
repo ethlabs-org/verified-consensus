@@ -166,7 +166,7 @@ theorem row_parent (hr : FGLocalRun acp₀ H U tr) {y : Fin P.n} (hy : y ∈ H) 
   · exact absurd hx (by simp [Params.genesisBlock])
   · obtain ⟨⟨-, hv⟩, -⟩ := P.fg.stateTransition_eq_some.1 (step_σ hr hy hX'.2.1 hX'.2.2)
     refine ⟨X', hX', ?_⟩
-    rcases (hv x hx).2 with ⟨h, -⟩ | ⟨-, -, -, -, h⟩
+    rcases (hv x hx).2 with ⟨h, -⟩ | ⟨-, -, -, -, h, -⟩
     · exact h.le
     · exact h.le
 
@@ -199,7 +199,7 @@ private theorem updateFinality_F (st : Store P ACP) (σ : FG.ChainState P.n)
   rw [show st₂.blocks σ.F = some X by rw [h2, hb, hX]]
   dsimp only
   rw [ite_eq_left ⟨by rw [Store.Anc, ht, h2, hF]; exact hFX, by rw [h2, hF]; exact hne,
-    by rw [h2]; exact hJ, by rw [h2]; exact hV⟩]
+    by rw [h2]; exact hJ, Or.inl (by rw [h2]; exact hV)⟩]
 
 variable (P ACP)
 

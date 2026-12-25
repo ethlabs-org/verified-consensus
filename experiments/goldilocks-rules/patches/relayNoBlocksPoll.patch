@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/Goldilocks/Spec/Engine/Node.lean
++++ b/ConsensusLean/Instances/Goldilocks/Spec/Engine/Node.lean
+@@ -316,7 +316,7 @@
+   let r := poll (if flush then
+       { st with held := [], node := st.held.foldl (fun n a => (Node.onAttestation n a).1) st.node }
+     else st) t release
+-  (r.1, r.2.toList ++ (st.forwards.map fun p => (.forward p.1, p.2)) ++
++  (r.1, r.2.toList ++ ((st.forwards.take 0).map fun p => (.forward p.1, p.2)) ++
+     (st.voteForwards.map fun p => (.voteForward p.1 (encodeVote p.2.1), [p.2.2])) ++
+     (if flush then st.held.map fun a => (.att (encodeAtt a), []) else []))
+ 

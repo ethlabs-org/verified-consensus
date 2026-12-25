@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/Goldilocks/Spec/AC/Locks.lean
++++ b/ConsensusLean/Instances/Goldilocks/Spec/AC/Locks.lean
+@@ -70,7 +70,7 @@
+ /-- The opponents of `B'` in a view against the slot-`s` votes: the equivocators of its votes
+ and the validators with a slot-`s` support vote whose head (in the tree) conflicts with `B'`. -/
+ def opponents (Φ : Frm sp.n FGP) (V : View sp.n) (s : Int) (B' : Blk sp.n FGP) : Set (Fin sp.n) :=
+-  equivocators V.votes ∪ {i | ∃ x ∈ V.support, x.val = i ∧ (x.slot : Int) = s ∧
++  {i | i ∈ equivocators V.votes ∧ False} ∪ {i | ∃ x ∈ V.support, x.val = i ∧ (x.slot : Int) = s ∧
+     ∃ H ∈ Φ.tree, H.root = x.head ∧ ¬ Compatible Φ.tree H B'}
+ 
+ /-- Where `unlock` moves a lock on `B` against the slot-`s` votes of `V`: the deepest `B'` of

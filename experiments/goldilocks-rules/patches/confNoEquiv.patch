@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/Goldilocks/Spec/AC/Confirmation.lean
++++ b/ConsensusLean/Instances/Goldilocks/Spec/AC/Confirmation.lean
+@@ -41,7 +41,7 @@
+ decides who equivocates) with the votes resolved before `t_s + 2Δ` as support. -/
+ noncomputable def confirmationScore (A : ACState sp.n) (Φ : Frm sp.n FGP) (s : Nat)
+     (B : Blk sp.n FGP) : Nat :=
+-  let votes := {v | v ∈ A.pool s}
++  let votes : Set (Vote sp.n) := {v | v ∈ A.pool s ∧ False}
+   let early := {v | v ∈ A.pool s ∧ resolutionTime A Φ v < ETime.of (sp.ts s + 2 * sp.Δ)}
+   (supporters Φ ⟨votes, early⟩ s B).ncard
+ 

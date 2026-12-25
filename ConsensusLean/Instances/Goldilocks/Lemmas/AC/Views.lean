@@ -120,27 +120,22 @@ theorem voteDomain_subset_tree {A : ACState sp.n} {Φ : Frm sp.n FGP} {s : Nat} 
   rintro B (⟨hB, -⟩ | ⟨hB, -⟩)
   exacts [hB.1, hB]
 
-/-- The voter block tree is part of the vote domain (in both cases of the fallback). -/
-theorem voterBlockTree_subset_voteDomain {A : ACState sp.n} {Φ : Frm sp.n FGP} {s : Nat} :
-    voterBlockTree sp A Φ s ⊆ voteDomain sp A Φ s := by
-  intro B hB
-  by_cases hv : (Φ.viableTree (voterBlockTree sp A Φ s)).Nonempty
-  · exact Or.inl ⟨hB, hv⟩
-  · exact Or.inr ⟨hB.1, hv⟩
+theorem voterBlockTree_subset_voteDomain {A : ACState sp.n} {Φ : Frm sp.n FGP} {s : Nat}
+    (hv : (Φ.viableTree (voterBlockTree sp A Φ s)).Nonempty) :
+    voterBlockTree sp A Φ s ⊆ voteDomain sp A Φ s := fun B hB => Or.inl ⟨hB, hv⟩
 
 /-- With a viable block in the voter block tree, the vote domain is the voter block tree. -/
 theorem voteDomain_eq_of_viable {A : ACState sp.n} {Φ : Frm sp.n FGP} {s : Nat}
     (h : (Φ.viableTree (voterBlockTree sp A Φ s)).Nonempty) :
     voteDomain sp A Φ s = voterBlockTree sp A Φ s := by
   ext B
-  exact ⟨fun hB => hB.elim And.left fun hB' => absurd h hB'.2, fun hB => Or.inl ⟨hB, h⟩⟩
+  exact ⟨fun hB => hB.elim And.left fun hB' => hB'.2.2.elim, fun hB => Or.inl ⟨hB, h⟩⟩
 
-/-- Without a viable block in the voter block tree, the vote domain is the whole tree. -/
-theorem voteDomain_eq_tree_of_not_viable {A : ACState sp.n} {Φ : Frm sp.n FGP} {s : Nat}
+theorem voteDomain_eq_empty_of_not_viable {A : ACState sp.n} {Φ : Frm sp.n FGP} {s : Nat}
     (h : ¬ (Φ.viableTree (voterBlockTree sp A Φ s)).Nonempty) :
-    voteDomain sp A Φ s = Φ.tree := by
+    voteDomain sp A Φ s = ∅ := by
   ext B
-  exact ⟨fun hB => hB.elim (fun hB' => absurd hB'.2 h) And.left, fun hB => Or.inr ⟨hB, h⟩⟩
+  exact ⟨fun hB => hB.elim (fun hB' => absurd hB'.2 h) (fun hB' => hB'.2.2), fun hB => hB.elim⟩
 
 /-- The viable tree grows with the domain. -/
 private theorem viableTree_mono {Φ : Frm sp.n FGP} {S T : Set (Blk sp.n FGP)} (hST : S ⊆ T) :
@@ -152,7 +147,7 @@ private theorem viableTree_mono {Φ : Frm sp.n FGP} {S T : Set (Blk sp.n FGP)} (
 theorem viableTree_voterBlockTree_subset_voteDomain {A : ACState sp.n} {Φ : Frm sp.n FGP}
     {s : Nat} :
     Φ.viableTree (voterBlockTree sp A Φ s) ⊆ Φ.viableTree (voteDomain sp A Φ s) :=
-  viableTree_mono voterBlockTree_subset_voteDomain
+  fun B hB => viableTree_mono (voterBlockTree_subset_voteDomain ⟨B, hB⟩) hB
 
 /-- With a viable block in the voter block tree, the viable vote domain is the viable voter
 block tree. -/
@@ -169,8 +164,8 @@ theorem voteDomain_anc_closed {A : ACState sp.n} {Φ : Frm sp.n FGP} {s : Nat}
   by_cases hv : (Φ.viableTree (voterBlockTree sp A Φ s)).Nonempty
   · rw [voteDomain_eq_of_viable hv] at hB ⊢
     exact hfz B hB X hX
-  · rw [voteDomain_eq_tree_of_not_viable hv] at hB ⊢
-    exact mem_of_anc hX hB
+  · rw [voteDomain_eq_empty_of_not_viable hv] at hB
+    exact hB.elim
 
 end VoteDomain
 

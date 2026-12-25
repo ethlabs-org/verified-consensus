@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/Goldilocks/Spec/AC/Views.lean
++++ b/ConsensusLean/Instances/Goldilocks/Spec/AC/Views.lean
+@@ -94,7 +94,7 @@
+ holds fewer than two distinct votes of its validator for that slot; otherwise nothing happens. -/
+ def admitVote (A : ACState sp.n) (t : Time) (v : Vote sp.n) : ACState sp.n :=
+   if (v.slot : Int) < (sp.slot t : Int) - 1 ∨ sp.slot t < v.slot ∨ v ∈ A.pool v.slot then A
+-  else if 2 ≤ ((A.pool v.slot).filter (fun x => x.val = v.val)).dedup.length then A
++  else if 3 ≤ ((A.pool v.slot).filter (fun x => x.val = v.val)).dedup.length then A
+   else A.append v t
+ 
+ open Classical in

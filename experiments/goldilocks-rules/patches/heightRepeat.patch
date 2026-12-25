@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/Goldilocks/Spec/FG/Client.lean
++++ b/ConsensusLean/Instances/Goldilocks/Spec/FG/Client.lean
+@@ -62,7 +62,7 @@
+ Otherwise sign a target at a fresh height, or a timeout when a target is recorded. -/
+ def heightPair (Λ : Record) (hc Tc : Nat) : Option (Nat × Nat × Bool) :=
+   if Λ.lock hc ≠ none ∧ Λ.lock hc ≠ some Tc then none
+-  else if Λ.target hc = some Tc ∨ Tc ∈ Λ.timeout hc then none
++  else if (Λ.target hc = some Tc ∨ Tc ∈ Λ.timeout hc) ∧ False then none
+   else if Λ.target hc = none then some (hc, Tc, false)
+   else some (hc, Tc, true)
+ 

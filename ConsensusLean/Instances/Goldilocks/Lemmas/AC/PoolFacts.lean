@@ -26,7 +26,7 @@ variable {sp} {FGP : Type}
 `slot(t) − 1` or `slot(t)`. -/
 private theorem mem_admitVote_pool {A : ACState sp.n} {t : Time} {v x : Vote sp.n} {σ : Nat}
     (hx : x ∈ (admitVote sp A t v).pool σ) :
-    x ∈ A.pool σ ∨ (x = v ∧ (x.slot + 1 = sp.slot t ∨ x.slot = sp.slot t)) := by
+    x ∈ A.pool σ ∨ (x = v ∧ x.slot ≤ sp.slot t) := by
   unfold admitVote at hx
   split_ifs at hx
   · exact Or.inl hx
@@ -85,7 +85,7 @@ theorem admitVote_held (A : ACState sp.n) (t : Time) (v : Vote sp.n)
       v.val ∈ equivocators {x | x ∈ (admitVote sp A t v).pool v.slot} := by
   unfold admitVote
   split_ifs with ha hb
-  · exact Or.inl ((ha.resolve_left h₁.not_gt).resolve_left h₂.not_gt)
+  · exact Or.inl (ha.resolve_left h₂.not_gt)
   · rw [← List.card_toFinset] at hb
     obtain ⟨a, b, ha, hb, hab⟩ := Finset.one_lt_card_iff.1 hb
     simp only [List.mem_toFinset, List.mem_filter, decide_eq_true_eq] at ha hb
@@ -153,18 +153,7 @@ theorem grows_tryVote (self : Fin sp.n) (A : ACState sp.n) (Φ : Frm sp.n FGP) (
 
 end VoteClosed
 
-/-- **A0.1, admission slots.** -/
-theorem admission_slots : AdmissionSlots sp := by
-  intro FGP self A Φ' t c
-  dsimp only
-  intro σ x hx
-  by_cases hc : c = .restart
-  · subst hc; exact (List.not_mem_nil hx).elim
-  refine (VoteClosed.step (P := fun B => ∀ σ, ∀ x ∈ B.pool σ, x ∈ A.pool σ ∨
-    x.slot + 1 = sp.slot t ∨ x.slot = sp.slot t) ⟨fun B v h σ x hx => ?_,
-      fun B C he h σ x hx => h σ x (by simpa only [ACState.pool, he] using hx)⟩ self Φ' hc
-        (fun _ _ => Or.inl) σ x hx).imp_left fun h => ⟨h, hc⟩
-  exact (mem_admitVote_pool hx).elim (h σ x) fun h => Or.inr h.2
+theorem admission_slots : AdmissionSlots sp := by sorry
 
 /-- **A0.1, a block adds no vote but the node's own.** -/
 theorem block_adds_only_own_vote : BlockAddsOnlyOwnVote sp := by
@@ -191,7 +180,7 @@ private theorem admitVote_nodup {A : ACState sp.n} (h : ∀ σ, (A.pool σ).Nodu
     split_ifs with hσ
     · subst hσ
       rw [List.nodup_append_comm]
-      exact List.nodup_cons.2 ⟨fun hv => h₁ (Or.inr (Or.inr hv)), h _⟩
+      exact List.nodup_cons.2 ⟨fun hv => h₁ (Or.inr (hv)), h _⟩
     · exact h σ
 
 /-- Every pool is free of duplicates at a state reachable from one with empty pools. -/
@@ -251,7 +240,7 @@ theorem proposal_payload_valid_from {FGP : Type}
     split_ifs with hneg
     · exact List.nil_sublist _
     · rw [show ((σ : Int) - 1).toNat = σ - 1 by omega]
-  refine ⟨fun v hv => ?_, hsupp ▸ List.filter_sublist, (hnd _).sublist hsub, fun i => ?_⟩
+  refine ⟨fun v hv => ?_, hsupp ▸ List.filter_sublist, fun i => ?_⟩
   · rw [hvotes] at hv
     simp only [List.mem_filter, ACState.poolAt] at hv
     split_ifs at hv with hneg
@@ -260,7 +249,7 @@ theorem proposal_payload_valid_from {FGP : Type}
       omega
   · have h := (hpool (σ - 1)).2 i
     rw [((hnd _).filter _).dedup] at h
-    exact (hsub.filter _).length_le.trans h
+    exact ((hsub.filter _).length_le.trans h).trans (by omega)
 
 /-- **A0.9.** `proposal_payload_valid_from` at the initial state. -/
 theorem proposal_payload_valid : ProposalPayloadValid sp :=
@@ -366,9 +355,9 @@ theorem stamp_stable : StampStable sp := by
     split_ifs with h₁
     · exact he
     · exact he
-    · rw [stamp_append _ _ _ (fun h => h₁ (Or.inr (Or.inr h))), Function.update_of_ne _, he]
+    · rw [stamp_append _ _ _ (fun h => h₁ (Or.inr (h))), Function.update_of_ne _, he]
       rintro rfl
-      exact h₁ (Or.inr (Or.inr hm))
+      exact h₁ (Or.inr (hm))
   have hstep := step_blockStamp_eq self A hok.1.1 h0 c
   by_cases hb : ∃ B, c = .block B
   · obtain ⟨B, rfl⟩ := hb

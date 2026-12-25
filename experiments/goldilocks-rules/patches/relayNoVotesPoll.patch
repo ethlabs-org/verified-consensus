@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/Goldilocks/Spec/Engine/Node.lean
++++ b/ConsensusLean/Instances/Goldilocks/Spec/Engine/Node.lean
+@@ -317,7 +317,7 @@
+       { st with held := [], node := st.held.foldl (fun n a => (Node.onAttestation n a).1) st.node }
+     else st) t release
+   (r.1, r.2.toList ++ (st.forwards.map fun p => (.forward p.1, p.2)) ++
+-    (st.voteForwards.map fun p => (.voteForward p.1 (encodeVote p.2.1), [p.2.2])) ++
++    ((st.voteForwards.take 0).map fun p => (.voteForward p.1 (encodeVote p.2.1), [p.2.2])) ++
+     (if flush then st.held.map fun a => (.att (encodeAtt a), []) else []))
+ 
+ /-- The chain of headers from genesis (excluded) to `B`, oldest first, by parent walk in the

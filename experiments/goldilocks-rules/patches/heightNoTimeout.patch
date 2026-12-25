@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/Goldilocks/Spec/FG/Client.lean
++++ b/ConsensusLean/Instances/Goldilocks/Spec/FG/Client.lean
+@@ -64,7 +64,7 @@
+   if Λ.lock hc ≠ none ∧ Λ.lock hc ≠ some Tc then none
+   else if Λ.target hc = some Tc ∨ Tc ∈ Λ.timeout hc then none
+   else if Λ.target hc = none then some (hc, Tc, false)
+-  else some (hc, Tc, true)
++  else none
+ 
+ /-- `record_attestation`, the only writer of the record. -/
+ def recordAtt {n : Nat} (Λ : Record) (a : Att n) : Record where

@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/Goldilocks/Spec/AC/Locks.lean
++++ b/ConsensusLean/Instances/Goldilocks/Spec/AC/Locks.lean
+@@ -55,7 +55,7 @@
+ /-- `conflicts_with_lock(locks, Φ, t, C)`: there is a highest live lock and `C` conflicts with
+ it. -/
+ def conflictsWithLock (L : Set Lock) (Φ : Frm sp.n FGP) (t : Time) (C : Blk sp.n FGP) : Prop :=
+-  ∃ H, highestLiveLock sp L Φ t = some H ∧ ¬ Compatible Φ.tree C H
++  ∃ H, False ∧ highestLiveLock sp L Φ t = some H ∧ ¬ Compatible Φ.tree C H
+ 
+ /-- `get_anchor(𝒜, Φ, t)`: the highest live lock, or `Φ.F` if none. -/
+ noncomputable def getAnchor (A : ACState sp.n) (Φ : Frm sp.n FGP) (t : Time) : Blk sp.n FGP :=

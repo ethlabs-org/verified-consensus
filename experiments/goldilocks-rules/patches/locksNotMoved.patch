@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/Goldilocks/Spec/AC/Locks.lean
++++ b/ConsensusLean/Instances/Goldilocks/Spec/AC/Locks.lean
+@@ -32,7 +32,7 @@
+ /-- `live_locks(locks, Φ, t)`: the live locks, each moved back to its viable ancestor. -/
+ def liveLocks (L : Set Lock) (Φ : Frm sp.n FGP) (t : Time) : Set Lock :=
+   {l' | ∃ l ∈ L, ∃ B ∈ Φ.tree, B.root = l.block ∧ l.LiveAt sp t ∧
+-    l' = { l with block := (Φ.viableAncestor B).root }}
++    l' = { l with block := B.root }}
+ 
+ open Classical in
+ /-- The expiry of a new fast lock of slot `s`: the node's fast deadline `E` (the latest expiry

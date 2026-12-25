@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/Goldilocks/Spec/AC/Confirmation.lean
++++ b/ConsensusLean/Instances/Goldilocks/Spec/AC/Confirmation.lean
+@@ -78,7 +78,7 @@
+     let D := deepest Φ {B | B ∈ path ∧ fast B}
+     let X := deepest Φ {B | B ∈ path ∧ slow B}
+     let N : Set (Nat × Bool × Nat) :=
+-      {p | (∃ B, D = some B ∧ p = (B.root, true, fastExpiry sp A₂.locks Φ t s)) ∨
++      {p | (∃ B, (D = some B ∧ False) ∧ p = (B.root, true, fastExpiry sp A₂.locks Φ t s)) ∨
+         (∃ B, X = some B ∧ p = (B.root, false, s + sp.k))}
+     { A₂ with locks := addLocks sp A₂.locks Φ t s N }
+ 

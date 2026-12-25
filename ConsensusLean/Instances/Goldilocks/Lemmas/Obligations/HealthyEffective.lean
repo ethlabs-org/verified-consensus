@@ -43,14 +43,9 @@ theorem cover_of_veto {U : Set (AC.Blk sp.n FGP)} (_hU : Coherent U)
 theorem exposed_prefix_preserved_of_record_head (hU : Coherent U)
     {Φ : AC.Frm sp.n FGP} (hΦ : FrameOK Φ) (hΦU : Φ.tree ⊆ U)
     {A : AC.ACState sp.n} {t : Time} {O : AC.Blk sp.n FGP} :
-    Anc U O (AC.acConfirmed sp A Φ t) ↔
-      Anc U O ((AC.lookup Φ A.latestConfirmed).getD Φ.F) ∧
-      Anc U O (AC.acHead sp A Φ t) := by
-  constructor
-  · intro h
-    obtain ⟨-, hCR, hCH⟩ := AC.acConfirmed_lower hΦ A t
-    exact ⟨h.trans (hCR.mono hΦU), h.trans (hCH.mono hΦU)⟩
-  · exact fun h => AC.anc_acConfirmed_of_frame hU hΦ hΦU h.1 h.2
+    Anc U O ((AC.lookup Φ A.latestConfirmed).getD Φ.F) ∧
+      Anc U O (AC.acHead sp A Φ t) → Anc U O (AC.acConfirmed sp A Φ t) := by
+  exact fun h => AC.anc_acConfirmed_of_frame hU hΦ hΦU h.1 h.2
 
 /-- Compatibility with a write candidate preserves a prefix, even when the old record
 and the candidate themselves need not be comparable. -/

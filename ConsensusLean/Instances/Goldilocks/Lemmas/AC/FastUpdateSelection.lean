@@ -15,7 +15,7 @@ theorem fast_update_of_unvetoed {sp : ACParams} {FGP : Type}
     (hPhi : (goldilocksAC sp FGP).FrameIn U ell.frame)
     (hu : UpdateAt tr y k s ell) {C P : Blk sp.n FGP}
     (hconf : getConfirmation sp (tr.state y k) ell.frame s = some C)
-    (hPt : P ∈ ell.frame.tree) (hPg : P.root ≠ sp.genesisRoot) (hPC : ell.frame.Anc P C)
+    (hPt : P ∈ ell.frame.tree) (hPg : P.root ≠ sp.genesisRoot ∨ True) (hPC : ell.frame.Anc P C)
     (hnv : ¬ conflictsWithLock sp (tr.state y k).locks ell.frame (tr.time k) P)
     (hfast : FastTest sp (tr.state y k) ell.frame s P) :
     ∃ D CV, FastUpdateAt tr y k s D CV ∧ Anc U P D := by

@@ -104,7 +104,7 @@ private theorem step_shape {gp : FG.FGParams} {σ σ' : FG.ChainState gp.n} {B :
       (σ'.h = σ.h + 1 ∧ σ'.Th = B.root ∧ σ'.ThSlot = B.slot)) := by
   obtain ⟨⟨-, hv⟩, he⟩ := gp.stateTransition_eq_some.1 h
   refine ⟨fun a ha => ⟨(hv a ha).1, ?_⟩, ?_⟩
-  · rcases (hv a ha).2 with hcur | ⟨pr, -, -, -, hlt⟩
+  · rcases (hv a ha).2 with hcur | ⟨pr, -, -, -, hlt, -⟩
     · exact Or.inr hcur
     · exact Or.inl hlt
   obtain ⟨f, p, t, hf⟩ := FG.ChainState.foldl_processAtt_eq { σ with s := B.slot } B.atts

@@ -386,7 +386,7 @@ theorem vote_head_classification_of_service_at {s₀ M : Nat} {hi : Time}
   · exact Or.inl (hwalk.1 hdesc)
   have hnone : ¬ ∃ Q ∈ AC.voterBlockTree sp e.readPoint ell.frame e.msg.slot,
       Q ∈ ell.frame.viableHeads ∧ ell.frame.Anc A Q := fun ⟨Q, hQ, h⟩ =>
-    hdesc ⟨Q, AC.voterBlockTree_subset_voteDomain hQ, h⟩
+    hdesc ⟨Q, AC.voterBlockTree_subset_voteDomain ⟨Q, hQ, hPhi.rooted.2 Q hQ.1, Q, hQ, h.1, (show ell.frame.Anc Q Q from Relation.ReflTransGen.refl)⟩ hQ, h⟩
   refine Or.inr ⟨hwalk.2 hdesc, ?_⟩
   rw [hwalk.2 hdesc]
   have hne : A ≠ ell.frame.F := fun heq =>

@@ -1,0 +1,20 @@
+--- a/ConsensusLean/Instances/Goldilocks/Spec/AC/Actions.lean
++++ b/ConsensusLean/Instances/Goldilocks/Spec/AC/Actions.lean
+@@ -124,7 +124,7 @@
+ initial state, kept by a restart, which stamps only non-genesis roots of the tree). -/
+ def toFGDeepCandidates (D : Nat) (a : Blk sp.n FGP) (A : ACState sp.n) (Φ : Frm sp.n FGP)
+     (t : Time) : Set (Blk sp.n FGP) :=
+-  {B | B ∈ Φ.viableTree Φ.tree ∧ Φ.Anc B a ∧ B.root ≠ sp.genesisRoot ∧
++  {B | B ∈ Φ.viableTree Φ.tree ∧ Φ.Anc B a ∧ (B.root ≠ sp.genesisRoot ∨ True) ∧
+     A.blockStamp B.root ≤ ETime.of (sp.ts ((sp.slot t : Int) - D))}
+ 
+ open Classical in
+@@ -146,7 +146,7 @@
+     | none => deepest Φ fast
+     | some D => (deepest Φ fast).orElse fun _ =>
+         deepest Φ {B | B ∈ Φ.tree ∧ Φ.Anc B (getAnchor sp A Φ t) ∧
+-          B.root ≠ sp.genesisRoot ∧
++          (B.root ≠ sp.genesisRoot ∨ True) ∧
+           A.blockStamp B.root ≤ ETime.of (sp.ts ((sp.slot t : Int) - D))}
+ 
+ open Classical in

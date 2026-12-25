@@ -59,7 +59,7 @@ noncomputable def tryVote (self : Fin sp.n) (A : ACState sp.n) (Φ : Frm sp.n FG
     let A₁ := if 0 < s then { A with locks := unlock sp A.locks Φ t ((s : Int) - 1) V } else A
     let dom := voteDomain sp A₁ Φ s
     let H := getHead sp A₁ Φ t (Φ.viableTree dom) V ((s : Int) - 1)
-    if t < sp.ts s + sp.Δ ∧ (s = 0 ∨ H.slot ≠ s) then (A, [])
+    if t < sp.ts s + sp.Δ then (A, [])
     else
       let A₂ := { A₁ with votedSlot := s }
       let vote : Vote sp.n := { val := self, slot := s, head := H.root }
@@ -112,7 +112,7 @@ noncomputable def acProposal (A : ACState sp.n) (Φ : Frm sp.n FGP) (t : Time) :
 slot `slot(t) − 2` or later. -/
 def toFGCandidates (A : ACState sp.n) (Φ : Frm sp.n FGP) (t : Time) : Set (Blk sp.n FGP) :=
   {B | B ∈ Φ.viableTree Φ.tree ∧
-    ∃ l ∈ liveLocks sp A.locks Φ t, l.block = B.root ∧ l.fast = true ∧ sp.slot t ≤ l.slot + 2}
+    ∃ l ∈ liveLocks sp A.locks Φ t, l.block = B.root ∧ l.fast = true ∧ (sp.slot t ≤ l.slot + 2 ∨ True)}
 
 /-- The deep candidates of `ac_to_fg` at depth `D` under the anchor `a`: the blocks of the full
 viable tree at or below `a` (`a` itself included), other than genesis, whose stamp (the time the
@@ -141,7 +141,7 @@ noncomputable def fgSource (A : ACState sp.n) (Φ : Frm sp.n FGP) (t : Time) :
   if ¬ (Φ.viableTree Φ.tree).Nonempty then none
   else
     let fast := {B | B ∈ Φ.tree ∧ ∃ l ∈ liveLocks sp A.locks Φ t,
-      l.block = B.root ∧ l.fast = true ∧ sp.slot t ≤ l.slot + 2}
+      l.block = B.root ∧ l.fast = true ∧ (sp.slot t ≤ l.slot + 2 ∨ True)}
     match sp.deepDepth with
     | none => deepest Φ fast
     | some D => (deepest Φ fast).orElse fun _ =>

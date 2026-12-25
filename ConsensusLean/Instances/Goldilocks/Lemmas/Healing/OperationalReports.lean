@@ -82,7 +82,7 @@ theorem candidate_after_fast_update {A : AC.ACState sp.n} {Phi : AC.Frm sp.n FGP
   have hmove : (⟨P.root, u, true, e⟩ : AC.Lock) =
       ⟨(Phi.viableAncestor P).root, u, true, e⟩ := by rw [hself]
   refine ⟨hPv, ⟨P.root, u, true, e⟩, ⟨⟨P.root, u, true, e⟩, ?_, P, hPv.1, rfl, he, hmove⟩,
-    rfl, rfl, hage⟩
+    rfl, rfl, Or.inl hage⟩
   rw [AC.updateConfirmation_locks_of_some hconf]
   exact ⟨⟨P.root, u, true, e⟩, Or.inr ⟨_, AC.mem_newLocks.2 (Or.inl ⟨P, hD, rfl⟩), rfl⟩, P, hPv.1,
     rfl, he, hmove⟩

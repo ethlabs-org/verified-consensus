@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/Goldilocks/Spec/AC/Actions.lean
++++ b/ConsensusLean/Instances/Goldilocks/Spec/AC/Actions.lean
+@@ -104,7 +104,7 @@
+     let s : Int := sp.slot t
+     let p := voteViewList A Φ (s - 1) ⊤
+     let V := View.ofLists p
+-    let A₁ := { A with locks := unlock sp A.locks Φ t (s - 1) V }
++    let A₁ := A
+     let H := getHead sp A₁ Φ t (Φ.viableTree Φ.tree) V (s - 1)
+     (A, some (⟨H, getAnchor sp A₁ Φ t, Φ.tree⟩, p))
+ 

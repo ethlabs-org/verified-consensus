@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/Goldilocks/Spec/AC/Actions.lean
++++ b/ConsensusLean/Instances/Goldilocks/Spec/AC/Actions.lean
+@@ -106,7 +106,7 @@
+     let V := View.ofLists p
+     let A₁ := { A with locks := unlock sp A.locks Φ t (s - 1) V }
+     let H := getHead sp A₁ Φ t (Φ.viableTree Φ.tree) V (s - 1)
+-    (A, some (⟨H, getAnchor sp A₁ Φ t, Φ.tree⟩, p))
++    (A, some (⟨H, getAnchor sp A₁ Φ t, Φ.tree⟩, ([], [])))
+ 
+ /-- The candidates of `ac_to_fg`: the blocks of the full viable tree under a live fast lock of
+ slot `slot(t) − 2` or later. -/

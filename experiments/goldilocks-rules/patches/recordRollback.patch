@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/Goldilocks/Spec/AC/Confirmation.lean
++++ b/ConsensusLean/Instances/Goldilocks/Spec/AC/Confirmation.lean
+@@ -33,7 +33,7 @@
+ `C` is an ancestor of it (`C ⪯ E` with `E` in the tree). -/
+ noncomputable def updateLatestConfirmed (A : ACState sp.n) (Φ : Frm sp.n FGP) (C : Blk sp.n FGP) :
+     ACState sp.n :=
+-  if AncR Φ C A.latestConfirmed then A
++  if AncR Φ C A.latestConfirmed ∧ False then A
+   else { A with latestConfirmed := C.root }
+ 
+ open Classical in

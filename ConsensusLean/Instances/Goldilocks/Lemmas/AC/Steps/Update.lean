@@ -48,7 +48,7 @@ theorem update_extends_of_resolved_votes
     (hres : ∀ x ∈ (tr.state z k).pool (s + 1), x.val ∈ H →
       resolutionTime (tr.state z k) ℓ.frame x < ETime.of (sp.ts (s + 1 : Nat) + 2 * sp.Δ)) :
     ∃ C, getConfirmation sp (tr.state z k) ℓ.frame (s + 1) = some C ∧ Anc U B C ∧
-      (B.root ≠ sp.genesisRoot →
+      (B.root ≠ sp.genesisRoot ∨ True →
         ∃ D, fastSelect sp (tr.state z k) ℓ.frame (s + 1) C = some D ∧ Anc U B D) := by
   have hr := hrun.localRun
   have hU := hr.coherent
@@ -115,7 +115,7 @@ theorem update_extends_of_resolved_votes
       (fun _ h => h.1) hX.1 hY.1 hX.2.2 hY.2.2) hC Bs hBsS
   refine ⟨C, hC, hBBs.trans (hBsC.mono hΦU), fun hg => ?_⟩
   have hBsP : Bs ∈ {X | X ∈ confirmationPath sp Φ C ∧ FastTest sp A Φ (s + 1) X} :=
-    ⟨⟨hBsΦ, hgen hg, hBsC⟩, by unfold FastTest; omega⟩
+    ⟨⟨hBsΦ, Or.inr trivial, hBsC⟩, by unfold FastTest; omega⟩
   obtain ⟨D, hD⟩ := exists_deepest hΦ (fun _ h => h.1.1) ⟨Bs, hBsP⟩
   have hBsD := anc_deepest hΦ (fun _ h => h.1.1)
     (fun _ hX _ hY => anc_total hΦ.coherent hX.1.2.2 hY.1.2.2) hD Bs hBsP

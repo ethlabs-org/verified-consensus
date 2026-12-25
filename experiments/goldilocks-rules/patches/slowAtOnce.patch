@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/Goldilocks/Spec/AC/Confirmation.lean
++++ b/ConsensusLean/Instances/Goldilocks/Spec/AC/Confirmation.lean
+@@ -73,7 +73,7 @@
+     let A₂ := if conflictsWithLock sp A₁.locks Φ t C then A₁ else updateLatestConfirmed sp A₁ Φ C
+     let path := {B | B ∈ confirmationPath sp Φ C ∧ ¬ conflictsWithLock sp A₁.locks Φ t B}
+     let fast := FastTest sp A Φ s
+-    let slow := fun B : Blk sp.n FGP => ∀ j : Int, (s : Int) - sp.k < j → j < s →
++    let slow := fun B : Blk sp.n FGP => ∀ j : Int, (s : Int) - sp.k < j → j < s → False →
+       ∃ S ∈ Φ.tree, A₁.saved j = some S.root ∧ Φ.Anc B S
+     let D := deepest Φ {B | B ∈ path ∧ fast B}
+     let X := deepest Φ {B | B ∈ path ∧ slow B}

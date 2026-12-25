@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/Goldilocks/Spec/AC/ForkChoice.lean
++++ b/ConsensusLean/Instances/Goldilocks/Spec/AC/ForkChoice.lean
+@@ -24,7 +24,7 @@
+ /-- `head_score(votes, support_votes, s, B)`: equivocators count for every block. -/
+ noncomputable def headScore (Φ : Frm sp.n FGP) (V : View sp.n) (s : Int) (B : Blk sp.n FGP) :
+     Nat :=
+-  (equivocators V.votes).ncard + (supporters Φ V s B).ncard
++  0 * (equivocators V.votes).ncard + (supporters Φ V s B).ncard
+ 
+ /-- `head_eligible(Φ, t, votes, support_votes, s, B)`. -/
+ def headEligible (Φ : Frm sp.n FGP) (t : Time) (V : View sp.n) (s : Int) (B : Blk sp.n FGP) :

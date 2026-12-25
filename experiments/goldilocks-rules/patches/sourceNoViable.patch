@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/Goldilocks/Spec/AC/Actions.lean
++++ b/ConsensusLean/Instances/Goldilocks/Spec/AC/Actions.lean
+@@ -138,7 +138,7 @@
+ viability predicates, including for arbitrary frames and arbitrary deep anchors. -/
+ noncomputable def fgSource (A : ACState sp.n) (Φ : Frm sp.n FGP) (t : Time) :
+     Option (Blk sp.n FGP) :=
+-  if ¬ (Φ.viableTree Φ.tree).Nonempty then none
++  if ¬ (Φ.viableTree Φ.tree).Nonempty ∧ False then none
+   else
+     let fast := {B | B ∈ Φ.tree ∧ ∃ l ∈ liveLocks sp A.locks Φ t,
+       l.block = B.root ∧ l.fast = true ∧ sp.slot t ≤ l.slot + 2}

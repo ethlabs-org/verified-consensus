@@ -1,0 +1,16 @@
+--- a/ConsensusLean/Instances/Goldilocks/Spec/FG/State.lean
++++ b/ConsensusLean/Instances/Goldilocks/Spec/FG/State.lean
+@@ -112,11 +112,11 @@
+ /-- `valid_attestation`: the attestation names the chain's own entry, or it is an
+ older vote whose finality pair is pending. -/
+ def validAtt (σ : ChainState n) (a : Att n) : Prop :=
+-  (a.h = σ.h ∧ a.T = σ.Th) ∨ ∃ p ∈ a.fin.toList, p ∈ σ.pending ∧ p.1 < a.h ∧ a.h < σ.h
++  (a.h = σ.h ∧ a.T = σ.Th) ∨ ∃ p ∈ a.fin.toList, p ∈ σ.pending ∧ p.1 < a.h ∧ a.h < σ.h ∧ False
+ 
+ instance (σ : ChainState n) (a : Att n) : Decidable (σ.validAtt a) :=
+   inferInstanceAs (Decidable ((a.h = σ.h ∧ a.T = σ.Th) ∨
+-    ∃ p ∈ a.fin.toList, p ∈ σ.pending ∧ p.1 < a.h ∧ a.h < σ.h))
++    ∃ p ∈ a.fin.toList, p ∈ σ.pending ∧ p.1 < a.h ∧ a.h < σ.h ∧ False))
+ 
+ /-- `process_attestation`: set the finality bit for a pending finality pair, and the
+ progress and target bits for the chain's own entry. -/

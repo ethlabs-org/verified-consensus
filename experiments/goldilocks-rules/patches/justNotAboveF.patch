@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/Goldilocks/Spec/FG/Store/Handlers.lean
++++ b/ConsensusLean/Instances/Goldilocks/Spec/FG/Store/Handlers.lean
+@@ -40,7 +40,7 @@
+   let st₂ : Store P ACP :=
+     match st₁.blocks σ.J with
+     | some X =>
+-        if st₁.Anc st₁.F X ∧ LexLt (st₁.hj, st₁.J.root) (σ.hj, σ.J) then
++        if (st₁.Anc st₁.F X ∨ True) ∧ LexLt (st₁.hj, st₁.J.root) (σ.hj, σ.J) then
+           { st₁ with J := X, hj := σ.hj }
+         else st₁
+     | none => st₁

@@ -53,7 +53,7 @@ def finalityPair {n : Nat} (Λ : Record) (σe : ChainState n) : Option (Nat × N
   if σe.previousHeightJustified then
     if Λ.permits σe.hj σe.J then some (σe.hj, σe.J) else none
   else
-    (σe.pending.filter (fun p => decide (Λ.permits p.1 p.2))).foldl (fun acc p =>
+    (σe.pending.filter (fun p => (decide (Λ.permits p.1 p.2) && false))).foldl (fun acc p =>
       match acc with
       | none => some p
       | some r => if r.1 < p.1 then some p else some r) none

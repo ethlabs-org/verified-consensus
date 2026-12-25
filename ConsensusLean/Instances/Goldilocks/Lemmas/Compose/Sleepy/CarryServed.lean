@@ -43,7 +43,7 @@ theorem readPoint_slot {ini} (hr : ACLocalRun (AC.goldilocksAC sp FGP) H U T ini
   split_ifs with hh
   · exact ⟨rfl, fun _ _ => rfl⟩
   · exact ⟨rfl, fun _ _ => rfl⟩
-  · rw [AC.pool_append, AC.stamp_append _ _ _ (fun hv => hh (Or.inr (Or.inr hv)))]
+  · rw [AC.pool_append, AC.stamp_append _ _ _ (fun hv => hh (Or.inr (hv)))]
     exact ⟨Function.update_of_ne (Ne.symm hσ) _ _,
       fun u hu => Function.update_of_ne (by rintro rfl; exact hσ hu) _ _⟩
 

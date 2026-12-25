@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/Goldilocks/Spec/FG/Client.lean
++++ b/ConsensusLean/Instances/Goldilocks/Spec/FG/Client.lean
+@@ -51,7 +51,7 @@
+ (also if a later state finalized it), else the newest permitted pending pair of the entry state. -/
+ def finalityPair {n : Nat} (Λ : Record) (σe : ChainState n) : Option (Nat × Nat) :=
+   if σe.previousHeightJustified then
+-    if Λ.permits σe.hj σe.J then some (σe.hj, σe.J) else none
++    some (σe.hj, σe.J)
+   else
+     (σe.pending.filter (fun p => decide (Λ.permits p.1 p.2))).foldl (fun acc p =>
+       match acc with

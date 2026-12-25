@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/Goldilocks/Spec/AC/Confirmation.lean
++++ b/ConsensusLean/Instances/Goldilocks/Spec/AC/Confirmation.lean
+@@ -109,7 +109,7 @@
+   | some B =>
+     updateLatestConfirmed sp
+       { A with locks := addLocks sp A.locks Φ t (sp.slot t)
+-                  {(B.root, true, fastExpiry sp A.locks Φ t (sp.slot t))} } Φ B
++                  {p | p = (B.root, true, fastExpiry sp A.locks Φ t (sp.slot t)) ∧ False} } Φ B
+ 
+ open Classical in
+ /-- `ac_confirmed(𝒜, Φ, t)`: the deepest common ancestor of the effective record

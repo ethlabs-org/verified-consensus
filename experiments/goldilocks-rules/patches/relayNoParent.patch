@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/Goldilocks/Spec/Engine/Node.lean
++++ b/ConsensusLean/Instances/Goldilocks/Spec/Engine/Node.lean
+@@ -161,7 +161,7 @@
+             wrappers := Function.update st.wrappers B.root
+               (some (forwardObj sp (binding := binding) st.self st.now p B))
+             forwards := st.forwards ++
+-              [(st.now, p.toList ++ [blockObj sp (binding := binding) B])] }
++              [(st.now, (p.toList.take 0) ++ [blockObj sp (binding := binding) B])] }
+ 
+ /-- Record handler state and emissions, then queue successful acceptances and fresh vote
+ insertions. Candidate votes come from message calls and own emissions (a block call admits no

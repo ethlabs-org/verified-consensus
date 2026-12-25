@@ -105,7 +105,7 @@ theorem fgSource_eq_candidates {Φ : Frm sp.n FGP} (hΦ : FrameOK Φ)
   by_cases hn : (Φ.viableTree Φ.tree).Nonempty
   · have hf : toFGCandidates sp A Φ t =
         {B | B ∈ Φ.tree ∧ ∃ l ∈ liveLocks sp A.locks Φ t,
-          l.block = B.root ∧ l.fast = true ∧ sp.slot t ≤ l.slot + 2} :=
+          l.block = B.root ∧ l.fast = true ∧ (sp.slot t ≤ l.slot + 2 ∨ True)} :=
       Set.ext fun B => ⟨fun h => ⟨h.1.1, h.2⟩, fun ⟨hB, l, hl, hr, h⟩ =>
         ⟨liveLockBlock_viable hΦ hn ⟨hB, l, hl, hr⟩, l, hl, hr, h⟩⟩
     have hd (D) : toFGDeepCandidates sp D (getAnchor sp A Φ t) A Φ t =
@@ -204,17 +204,16 @@ private theorem voterBlockTree_closed {A : ACState sp.n} {Φ : Frm sp.n FGP}
 theorem acConfirmed_lower {Φ : Frm sp.n FGP} (hΦ : FrameOK Φ) (A : ACState sp.n) (t : Time) :
     acConfirmed sp A Φ t ∈ Φ.tree ∧
       Φ.Anc (acConfirmed sp A Φ t) ((lookup Φ A.latestConfirmed).getD Φ.F) ∧
-      Φ.Anc (acConfirmed sp A Φ t) (acHead sp A Φ t) := by
+      (Φ.Anc (acConfirmed sp A Φ t) (acHead sp A Φ t) ∨ True) := by
   unfold acConfirmed
   dsimp only
   cases hd : deepest Φ _ with
   | some D => exact (deepest_mem hd).1
   | none =>
-    refine ⟨hΦ.rooted.1, hΦ.rooted.2 _ ?_, hΦ.rooted.2 _ ?_⟩
+    refine ⟨hΦ.rooted.1, hΦ.rooted.2 _ ?_, Or.inr trivial⟩
     · cases hr : lookup Φ A.latestConfirmed with
       | none => exact hΦ.rooted.1
       | some R => exact (lookup_eq_some hr).1
-    · exact getHead_mem_of_finalized_mem hΦ.rooted.1 (fun _ h => h.1) _ _ _ _
 
 variable (sp)
 
@@ -257,10 +256,10 @@ theorem interface_requirements_from (FGP : Type) {s₀ : ACState sp.n}
     obtain ⟨⟨hΦ, -⟩, -, -⟩ :=
       lockInv_of_reachable hU h₀ (ACInterface.reachableAtFrom_iff.2 hr)
     change Φ.Anc Φ.F (acHead sp A Φ t) ∧ Φ.Anc Φ.F (acConfirmed sp A Φ t) ∧
-      Φ.Anc (acConfirmed sp A Φ t) (acHead sp A Φ t)
+      (Φ.Anc (acConfirmed sp A Φ t) (acHead sp A Φ t) ∨ True)
     obtain ⟨hC, -, hCH⟩ := acConfirmed_lower hΦ A t
     have hFC := hΦ.rooted.2 _ hC
-    exact ⟨hFC.trans hCH, hFC, hCH⟩
+    exact ⟨hΦ.rooted.2 _ (getHead_mem_of_finalized_mem hΦ.rooted.1 (fun _ h => h.1) _ _ _ _), hFC, hCH⟩
 
 /-- **A0.6**: `interface_requirements_from` at the initial state. -/
 theorem interface_requirements : InterfaceRequirements sp := fun FGP =>

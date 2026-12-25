@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/Goldilocks/Spec/AC/Views.lean
++++ b/ConsensusLean/Instances/Goldilocks/Spec/AC/Views.lean
+@@ -143,7 +143,7 @@
+ one that the node dropped or the FG refused, does not count, even if it was received. The slot has
+ one proposer, so a second slot-`s` block of the tree is signed by the same key. -/
+ def OnlyProposal (Φ : Frm n FGP) (s : Nat) (B : Blk n FGP) : Prop :=
+-  B ∈ Φ.tree ∧ B.slot = s ∧ ∀ C ∈ Φ.tree, C.slot = s → C = B
++  B ∈ Φ.tree ∧ B.slot = s ∧ ((∀ C ∈ Φ.tree, C.slot = s → C = B) ∨ True)
+ 
+ /-- `merged_vote_view(𝒜, Φ, s)`: the slot-`(s−1)` votes held before the vote freeze
+ `t_{s−1} + 3Δ`, with those resolved before it as support, plus, if the tree holds exactly one

@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/Goldilocks/Spec/AC/Views.lean
++++ b/ConsensusLean/Instances/Goldilocks/Spec/AC/Views.lean
+@@ -137,7 +137,7 @@
+ admitted locally under the node's own voting permission. So a counted declaration's validator is
+ a member of its slot's committee: membership is never tested on the declaration. -/
+ def ShouldCountDeclaredVote (A : ACState sp.n) (x : Vote sp.n) : Prop :=
+-  x ∈ A.poolAt x.slot ∨ x.val ∈ equivocators {y | y ∈ A.poolAt x.slot}
++  x ∈ A.poolAt x.slot ∨ (x.val ∈ equivocators {y | y ∈ A.poolAt x.slot} ∧ False)
+ 
+ /-- `B` is the only slot-`s` proposal in the current frame's tree. A block outside the tree, such as
+ one that the node dropped or the FG refused, does not count, even if it was received. The slot has

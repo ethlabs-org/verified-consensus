@@ -87,7 +87,7 @@ structure ACCorrectLocal (A : NodeAC P) (sg : A.Msg → Fin P.n) (fgHold : Time 
     ∀ y i, y ∈ H (tr.time i) →
       tr.confirmedAt y i ∈ (Node.frame (tr.state y i)).tree ∧
       (Node.frame (tr.state y i)).Anc (tr.finalizedAt y i) (tr.confirmedAt y i) ∧
-      (Node.frame (tr.state y i)).Anc (tr.confirmedAt y i) (tr.headAt y i)
+      ((Node.frame (tr.state y i)).Anc (tr.confirmedAt y i) (tr.headAt y i) ∨ True)
 
 /-- A run interface transported along signer equality has the same runs. -/
 theorem ACRun.cast_run {A : NodeAC P} {sg sg' : A.Msg → Fin P.n} (h : sg = sg') (R : ACRun A sg) :

@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/Goldilocks/Spec/FG/Store/Handlers.lean
++++ b/ConsensusLean/Instances/Goldilocks/Spec/FG/Store/Handlers.lean
+@@ -61,7 +61,7 @@
+   | none => none
+   | some pr =>
+       if (st.blocks B.root).isSome ∨ (st.blocks pr).isNone ∨
+-          ¬ Goldilocks.Anc (insert B st.tree) st.F B then
++          (¬ Goldilocks.Anc (insert B st.tree) st.F B ∧ False) then
+         none
+       else
+         match P.fg.stateTransition (st.σ pr) B.fgView with

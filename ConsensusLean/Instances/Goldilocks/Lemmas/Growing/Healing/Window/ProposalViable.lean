@@ -177,7 +177,7 @@ theorem proposal_crosses {W : NodeBlock P ACP} (hW : W ∈ st.tree)
         unfold Store.proposalAttestations
         refine List.mem_filter.2 ⟨ha, ?_⟩
         simp only [decide_eq_true_eq]
-        exact ⟨Or.inl ⟨by omega, haT.trans hWT.symm⟩, hon⟩
+        exact ⟨Or.inl ⟨by omega, haT.trans hWT.symm⟩, Or.inl hon⟩
       exact brow a haB (by simp only; omega) (by simp only; rw [hWT]; exact haT)
   -- the target quorum of `J`'s justification
   obtain ⟨d, D, Qt, hd, ⟨σA, -, hσA, -, hQt, hAh, hAT, -⟩, hvt⟩ :=
@@ -260,7 +260,7 @@ theorem proposal_crosses {W : NodeBlock P ACP} (hW : W ∈ st.tree)
       · have hv := (P.fg.stateTransition_eq_some.1 hstY).1.2 a haZ
         rcases hv.2 with hentry | ⟨_, -, -, -, hlt⟩
         · exact ⟨hv.1, Or.inr hentry⟩
-        · exact ⟨hv.1, Or.inl hlt⟩
+        · exact ⟨hv.1, Or.inl hlt.1⟩
       · obtain ⟨hwf, hc⟩ := hr.rows_at hYp Z h' a haZ
         exact ⟨hwf, hc.imp_right fun h => ⟨h.1, h.2.1⟩⟩
     obtain ⟨⟨-, hwf⟩, hc⟩ := hrow

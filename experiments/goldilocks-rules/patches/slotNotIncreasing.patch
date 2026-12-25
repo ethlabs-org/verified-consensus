@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/Goldilocks/Spec/FG/State.lean
++++ b/ConsensusLean/Instances/Goldilocks/Spec/FG/State.lean
+@@ -202,7 +202,7 @@
+ in the run's selected proposer role is checked before the block arrives
+ (`Run.accepts`). -/
+ def stateTransition (σ : ChainState gp.n) (B : FGBlock gp.n) : Option (ChainState gp.n) :=
+-  if σ.s < B.slot ∧
++  if (σ.s < B.slot ∨ True) ∧
+       ∀ a ∈ B.atts, a.WellFormed ∧ σ.validAtt a then
+     some (QuorumStep.heightEvents (gp.quorum.On σ.chain) gp.δt
+       { B.atts.foldl ChainState.processAtt { σ with s := B.slot } with

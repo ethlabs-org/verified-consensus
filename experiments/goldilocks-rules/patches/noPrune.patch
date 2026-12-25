@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/Goldilocks/Spec/FG/State.lean
++++ b/ConsensusLean/Instances/Goldilocks/Spec/FG/State.lean
+@@ -159,7 +159,7 @@
+   let σ₁ := match bestFinal Q σ with
+     | some p => { σ with F := p.2, hF := p.1 }
+     | none => σ
+-  { σ₁ with pending := σ₁.pending.filter (fun p => σ₁.hF < p.1) }
++  { σ₁ with pending := σ₁.pending.filter (fun p => σ₁.hF < p.1 || true) }
+ 
+ /-- The loose-BJ justification test, read after the finality step: a target quorum,
+ and at a height whose previous height is justified a finalized predecessor. -/

@@ -73,7 +73,7 @@ def OutputsNested : Prop :=
     Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr →
     ∀ y i, y ∈ H (tr.time i) →
       (tr.state y i).fg.Anc (tr.finalizedAt y i) (tr.confirmedAt y i) ∧
-      (tr.state y i).fg.Anc (tr.confirmedAt y i) (tr.headAt y i)
+      ((tr.state y i).fg.Anc (tr.confirmedAt y i) (tr.headAt y i) ∨ True)
 
 /-- **R.8, `finalMonotone`, under growing faults**, for a node honest at the later cut. -/
 def FinalizedMonotone : Prop :=

@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/Goldilocks/Spec/AC/Views.lean
++++ b/ConsensusLean/Instances/Goldilocks/Spec/AC/Views.lean
+@@ -86,7 +86,7 @@
+ def validPayload (B : Blk n FGP) : Prop :=
+   (∀ v ∈ declaredHeadVotes B, v.slot + 1 = B.slot) ∧
+     (declaredSupportVotes B).Sublist (declaredHeadVotes B) ∧
+-    (declaredHeadVotes B).Nodup ∧
++    
+     ∀ i : Fin n, ((declaredHeadVotes B).filter (fun v => v.val = i)).length ≤ 2
+ 
+ /-- `on_head_vote(𝒜, t, vote)`: admission. The vote enters the pool of its slot with the

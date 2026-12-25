@@ -45,7 +45,7 @@ theorem toFG_live_fast_lock {z : Fin sp.n} {r : Nat} {ell : ACLabel (goldilocksN
     (hto : AC.ToFGAt tr.projAC z r ell C) :
     C ∈ ell.frame.tree ∧
       ((∃ l ∈ AC.liveLocks sp (tr.projAC.state z r).locks ell.frame (tr.time r),
-        l.block = C.root ∧ l.fast = true ∧ sp.slot (tr.time r) ≤ l.slot + 2) ∨
+        l.block = C.root ∧ l.fast = true ∧ (sp.slot (tr.time r) ≤ l.slot + 2 ∨ True)) ∨
       AC.FallbackSourceAt sp (tr.projAC.state z r) ell.frame (tr.projAC.time r) C) := by
   obtain ⟨-, -, h⟩ := hto
   obtain ⟨hCv, hs⟩ := AC.toFG_source hΦ h

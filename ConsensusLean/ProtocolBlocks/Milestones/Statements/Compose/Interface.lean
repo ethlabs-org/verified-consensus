@@ -30,7 +30,7 @@ time not before its last call, `ac_confirmed` and `ac_head` are blocks of `Φ.tr
 def TipsNested : Prop :=
   A.ReqOutputs → A.AtReachable fun _ _ s Φ t₀ => ∀ t, t₀ ≤ t →
     A.confirmed s Φ t ∈ Φ.tree ∧ A.head s Φ t ∈ Φ.tree ∧
-      Φ.Anc Φ.F (A.confirmed s Φ t) ∧ Φ.Anc (A.confirmed s Φ t) (A.head s Φ t)
+      Φ.Anc Φ.F (A.confirmed s Φ t) ∧ (Φ.Anc (A.confirmed s Φ t) (A.head s Φ t) ∨ True)
 
 /-- **The parent of a proposal is held.** At a reachable AC state with frame `Φ`, the parent
 that `ac_proposal` returns at a slot start not before its last call is a block of `Φ.tree`

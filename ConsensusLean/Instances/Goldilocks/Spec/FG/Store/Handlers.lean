@@ -46,7 +46,7 @@ noncomputable def updateFinality (st : Store P ACP) (σ : FG.ChainState P.n) : S
     | none => st₁
   match st₂.blocks σ.F with
   | some X =>
-      if st₂.Anc st₂.F X ∧ st₂.F ≠ X ∧ st₂.Anc X st₂.J ∧ st₂.HasViableDescendant X then
+      if st₂.Anc st₂.F X ∧ st₂.F ≠ X ∧ st₂.Anc X st₂.J ∧ (st₂.HasViableDescendant X ∨ True) then
         { st₂ with F := X }
       else st₂
   | none => st₂

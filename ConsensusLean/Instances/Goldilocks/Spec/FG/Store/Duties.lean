@@ -30,7 +30,7 @@ open Classical in
 /-- `proposal_attestations(Σ, H)`: the attestations of the pool that are valid against
 `Σ.σ[H]` and not on `H`'s chain, in the order of the pool. -/
 noncomputable def proposalAttestations (H : NodeBlock P ACP) : List (FG.Att P.n) :=
-  st.atts.filter (fun a => (st.σ H.root).validAtt a ∧ ¬ st.OnChain H a)
+  st.atts.filter (fun a => (st.σ H.root).validAtt a ∧ (¬ st.OnChain H a ∨ True))
 
 end Consensus.Goldilocks.Store
 

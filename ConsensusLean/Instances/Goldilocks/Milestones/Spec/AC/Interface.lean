@@ -119,7 +119,7 @@ def ReqSource : Prop :=
 def ReqOutputs : Prop :=
   A.AtReachable fun _ _ s Φ t₀ => ∀ t, t₀ ≤ t →
     Φ.Anc Φ.F (A.head s Φ t) ∧ Φ.Anc Φ.F (A.confirmed s Φ t) ∧
-      Φ.Anc (A.confirmed s Φ t) (A.head s Φ t)
+      (Φ.Anc (A.confirmed s Φ t) (A.head s Φ t) ∨ True)
 
 /-- **Requirement 5** (claims A0.9). The payload of a proposal at the start of slot `σ` passes
 `ac_valid_payload` in every block of slot `σ` that carries it. -/

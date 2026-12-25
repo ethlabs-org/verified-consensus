@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/Goldilocks/Spec/AC/Restart.lean
++++ b/ConsensusLean/Instances/Goldilocks/Spec/AC/Restart.lean
+@@ -21,7 +21,7 @@
+ noncomputable def acRestart (self : Fin sp.n) (A : ACState sp.n)
+     (Φ : Frm sp.n FGP) (t : Time) : ACState sp.n × List (Em sp FGP) := by
+   classical
+-  exact ({ ACState.initial sp.genesisRoot with
++  exact ({ ({ ACState.initial (n := sp.n) sp.genesisRoot with entries := A.entries } : ACState sp.n) with
+     locks := A.locks, latestConfirmed := A.latestConfirmed, restartTime := (t : WithBot Time)
+     mayVote := A.mayVote,
+     blockStamp := fun q => if q = sp.genesisRoot then ⊥

@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/Goldilocks/Spec/AC/ForkChoice.lean
++++ b/ConsensusLean/Instances/Goldilocks/Spec/AC/ForkChoice.lean
+@@ -30,7 +30,7 @@
+ def headEligible (Φ : Frm sp.n FGP) (t : Time) (V : View sp.n) (s : Int) (B : Blk sp.n FGP) :
+     Prop :=
+   (¬ ∃ W ∈ Φ.viableHeads, B.parent = some W.root) ∨ B.slot = sp.slot t ∨
+-    (voters V.votes).ncard < 2 * headScore sp Φ V s B
++    (voters V.votes).ncard < 2 * headScore sp Φ V s B ∨ True
+ 
+ /-- `C` is the best of `S` by score, ties by root order (the smaller root wins). -/
+ def IsBest (score : Blk sp.n FGP → Nat) (S : Set (Blk sp.n FGP)) (C : Blk sp.n FGP) : Prop :=

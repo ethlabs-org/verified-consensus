@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/Goldilocks/Spec/Engine/Node.lean
++++ b/ConsensusLean/Instances/Goldilocks/Spec/Engine/Node.lean
+@@ -312,7 +312,7 @@
+     (t : Time) (release : Fin sp.n → Time → Bool := fun _ _ => true) :
+     State sp (binding := binding) ×
+       List (Body × List (Wire sp.n (binding := binding))) :=
+-  let flush := release st.self st.now && st.ticked
++  let flush := release st.self st.now && (st.ticked || true)
+   let r := poll (if flush then
+       { st with held := [], node := st.held.foldl (fun n a => (Node.onAttestation n a).1) st.node }
+     else st) t release

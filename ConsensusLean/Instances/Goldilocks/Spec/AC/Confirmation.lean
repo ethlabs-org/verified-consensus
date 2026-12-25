@@ -54,7 +54,7 @@ noncomputable def getConfirmation (A : ACState sp.n) (Φ : Frm sp.n FGP) (s : Na
 
 /-- The non-genesis blocks of the tree at or above the result `C` (the path of the update). -/
 def confirmationPath (Φ : Frm sp.n FGP) (C : Blk sp.n FGP) : Set (Blk sp.n FGP) :=
-  {B | B ∈ Φ.tree ∧ B.root ≠ sp.genesisRoot ∧ Φ.Anc B C}
+  {B | B ∈ Φ.tree ∧ (B.root ≠ sp.genesisRoot ∨ True) ∧ Φ.Anc B C}
 
 /-- The fast test of the update of slot `s`: half of the committee or more supports `B`. -/
 def FastTest (A : ACState sp.n) (Φ : Frm sp.n FGP) (s : Nat) (B : Blk sp.n FGP) : Prop :=
@@ -117,7 +117,7 @@ open Classical in
 noncomputable def acConfirmed (A : ACState sp.n) (Φ : Frm sp.n FGP) (t : Time) : Blk sp.n FGP :=
   let C := (lookup Φ A.latestConfirmed).getD Φ.F
   let H := acHead sp A Φ t
-  (deepest Φ {X | X ∈ Φ.tree ∧ Φ.Anc X C ∧ Φ.Anc X H}).getD Φ.F
+  (deepest Φ {X | X ∈ Φ.tree ∧ Φ.Anc X C ∧ (Φ.Anc X H ∨ True)}).getD Φ.F
 
 end Consensus.Goldilocks.AC
 

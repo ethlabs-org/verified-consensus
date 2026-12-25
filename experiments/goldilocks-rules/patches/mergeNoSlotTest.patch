@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/Goldilocks/Spec/AC/Views.lean
++++ b/ConsensusLean/Instances/Goldilocks/Spec/AC/Views.lean
+@@ -158,7 +158,7 @@
+       {v | ∃ B, OnlyProposal Φ s B ∧ v ∈ counted B}
+     support := base.support ∪ {v | ∃ B, OnlyProposal Φ s B ∧ v ∈ declaredSupportVotes B ∧
+       v ∈ counted B ∧
+-      ∃ H ∈ Φ.tree, H.root = v.head ∧ H.slot + 1 ≤ s} }
++      ∃ H ∈ Φ.tree, H.root = v.head ∧ (True ∨ H.slot + 1 ≤ s)} }
+ 
+ /-- The voters of a vote set: the validators with a vote in it. -/
+ def voters (votes : Set (Vote n)) : Set (Fin n) := {i | ∃ x ∈ votes, x.val = i}

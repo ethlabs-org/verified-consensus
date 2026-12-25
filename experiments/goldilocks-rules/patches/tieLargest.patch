@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/Goldilocks/Spec/AC/ForkChoice.lean
++++ b/ConsensusLean/Instances/Goldilocks/Spec/AC/ForkChoice.lean
+@@ -34,7 +34,7 @@
+ 
+ /-- `C` is the best of `S` by score, ties by root order (the smaller root wins). -/
+ def IsBest (score : Blk sp.n FGP → Nat) (S : Set (Blk sp.n FGP)) (C : Blk sp.n FGP) : Prop :=
+-  C ∈ S ∧ ∀ D ∈ S, D ≠ C → score D < score C ∨ (score D = score C ∧ C.root < D.root)
++  C ∈ S ∧ ∀ D ∈ S, D ≠ C → score D < score C ∨ (score D = score C ∧ D.root < C.root)
+ 
+ open Classical in
+ /-- `ghost(anchor, tree, score, eligible)`, with at most `fuel` steps. -/

@@ -131,7 +131,8 @@ theorem fresh_lock_toFG_candidate {A : AC.ACState sp.n}
       rw [hslot]
       omega
     · simp only [hva]
-  · change sp.slot t ≤ u + 2
+  · refine Or.inl ?_
+    change sp.slot t ≤ u + 2
     rw [hslot]
     omega
 

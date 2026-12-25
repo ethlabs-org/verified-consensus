@@ -276,7 +276,7 @@ private theorem fast_lock_renewal (hslot : P.slot = u) (hu : 0 < u) (hPg : P.roo
     (hgu.trans hur') le_rfl (fun _ => joined_voteTime_of_warm_frame_upTo_at hp.run hnr
       (s₀ := sp.slot (AC.gbar g) + 3) (by linarith) (by omega) (by linarith))
     (fun x q hx hlo hhi _ => finalized_below hp hP hun hgu hR hub hTb hesc hslot hu hx
-      (hur'.trans hlo) hhi) hPg (hext le_rfl (Nat.le_succ _)) (hext (Nat.le_succ _) le_rfl)
+      (hur'.trans hlo) hhi) (Or.inl hPg) (hext le_rfl (Nat.le_succ _)) (hext (Nat.le_succ _) le_rfl)
     (hk ▸ hy) hup (hk ▸ hrT) (hk ▸ hrb) hp.committeeHalf⟩
 
 end Unanimous

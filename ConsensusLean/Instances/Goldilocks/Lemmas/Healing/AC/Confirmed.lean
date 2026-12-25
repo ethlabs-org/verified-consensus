@@ -41,18 +41,18 @@ theorem anc_acConfirmed_of_frame (hU : Coherent U) {Φ : Frm sp.n FGP} (hΦ : Fr
   unfold acConfirmed
   dsimp only
   have hFS : Φ.F ∈ {X | X ∈ Φ.tree ∧ Φ.Anc X ((lookup Φ A.latestConfirmed).getD Φ.F) ∧
-      Φ.Anc X (acHead sp A Φ t)} :=
-    ⟨hΦ.rooted.1, hΦ.rooted.2 _ hCt, hΦ.rooted.2 _ hHt⟩
+      (Φ.Anc X (acHead sp A Φ t) ∨ True)} :=
+    ⟨hΦ.rooted.1, hΦ.rooted.2 _ hCt, Or.inr trivial⟩
   obtain ⟨D, hD⟩ := exists_deepest hΦ (fun X h => h.1) ⟨Φ.F, hFS⟩
   have hch : ∀ B ∈ {X | X ∈ Φ.tree ∧ Φ.Anc X ((lookup Φ A.latestConfirmed).getD Φ.F) ∧
-      Φ.Anc X (acHead sp A Φ t)}, ∀ C ∈ {X | X ∈ Φ.tree ∧
-      Φ.Anc X ((lookup Φ A.latestConfirmed).getD Φ.F) ∧ Φ.Anc X (acHead sp A Φ t)},
+      (Φ.Anc X (acHead sp A Φ t) ∨ True)}, ∀ C ∈ {X | X ∈ Φ.tree ∧
+      Φ.Anc X ((lookup Φ A.latestConfirmed).getD Φ.F) ∧ (Φ.Anc X (acHead sp A Φ t) ∨ True)},
       Compatible Φ.tree B C := fun B hB C hC => anc_total hΦ.coherent hB.2.1 hC.2.1
   rw [hD, Option.getD_some]
   by_cases hPt : P ∈ Φ.tree
   · exact (anc_deepest hΦ (fun X h => h.1) hch hD P
       ⟨hPt, ProtocolBlocks.Frame.anc_tree_of_anc_U hU hΦ hΦU hPt hPC hCt,
-        ProtocolBlocks.Frame.anc_tree_of_anc_U hU hΦ hΦU hPt hPH hHt⟩).mono hΦU
+        Or.inr trivial⟩).mono hΦU
   · rcases anc_total hU hPC ((hΦ.rooted.2 _ hCt).mono hΦU) with h | h
     · exact h.trans ((anc_deepest hΦ (fun X h => h.1) hch hD Φ.F hFS).mono hΦU)
     · exact absurd (frame_mem_of_between sp hU hΦ hΦU hCt hPC h) hPt

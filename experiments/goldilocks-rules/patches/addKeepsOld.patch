@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/Goldilocks/Spec/AC/Locks.lean
++++ b/ConsensusLean/Instances/Goldilocks/Spec/AC/Locks.lean
+@@ -65,7 +65,7 @@
+ `(B, s, f, e)` for `(B, f, e) ∈ N` (blocks by root). -/
+ def addLocks (L : Set Lock) (Φ : Frm sp.n FGP) (t : Time) (s : Nat)
+     (N : Set (Nat × Bool × Nat)) : Set Lock :=
+-  liveLocks sp (L ∪ {l | ∃ p ∈ N, l = ⟨p.1, s, p.2.1, p.2.2⟩}) Φ t
++  (if True then L ∪ {l | ∃ p ∈ N, l = ⟨p.1, s, p.2.1, p.2.2⟩} else liveLocks sp (L ∪ {l | ∃ p ∈ N, l = ⟨p.1, s, p.2.1, p.2.2⟩}) Φ t)
+ 
+ /-- The opponents of `B'` in a view against the slot-`s` votes: the equivocators of its votes
+ and the validators with a slot-`s` support vote whose head (in the tree) conflicts with `B'`. -/

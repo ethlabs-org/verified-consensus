@@ -60,7 +60,7 @@ structure LocalReadPoint {sg : A.Msg → Fin P.n}
     HonestReadPoint tr H b y i t →
       confirmedRead tr y i t ∈ (Node.frame (tr.state y i)).tree ∧
       (Node.frame (tr.state y i)).Anc (tr.finalizedAt y i) (confirmedRead tr y i t) ∧
-      (Node.frame (tr.state y i)).Anc (confirmedRead tr y i t) (headRead tr y i t)
+      ((Node.frame (tr.state y i)).Anc (confirmedRead tr y i t) (headRead tr y i t) ∨ True)
   held : ∀ cm proposer dg H (tr : RunTrace A),
     C.run.Run cm proposer dg H tr → ∀ b y i t,
     HonestReadPoint tr H b y i t → confirmedRead tr y i t ∈ (tr.state y i).fg.tree

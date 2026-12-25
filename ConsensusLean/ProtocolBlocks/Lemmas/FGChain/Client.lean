@@ -40,8 +40,7 @@ private theorem finalityPair_spec {Λ : Record} {σe : ChainState n}
     exact ⟨hper, hσ.1⟩
   · rcases foldl_newest_mem_or_initial hp with h | h
     · cases h
-    · rw [List.mem_filter, decide_eq_true_iff] at h
-      exact ⟨h.2, hσ.2 p h.1⟩
+    · simp at h
 
 /-- Recording an attestation keeps the timeout roots. -/
 private theorem timeout_subset_recordAtt (Λ : Record) (a : Att n) (j : Nat) :

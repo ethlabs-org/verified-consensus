@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/Goldilocks/Spec/Engine/Node.lean
++++ b/ConsensusLean/Instances/Goldilocks/Spec/Engine/Node.lean
+@@ -193,7 +193,7 @@
+     outbox := st.outbox ++ emitted r.2
+     wrappers := publications.wrappers
+     forwards := publications.forwards
+-    voteForwards := st.voteForwards ++ admitted.filterMap fun v => (objOf v).map (st.now, v, ·) }
++    voteForwards := st.voteForwards ++ (admitted.filterMap fun v => (objOf v).map (st.now, v, ·)).take 0 }
+ 
+ variable (sp) in
+ /-- The vote a received object is the canonical object of (`voteObj`): signed by its validator in

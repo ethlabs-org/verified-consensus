@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/Goldilocks/Spec/AC/State.lean
++++ b/ConsensusLean/Instances/Goldilocks/Spec/AC/State.lean
+@@ -116,7 +116,7 @@
+ /-- `joined(𝒜, t)`: `restart_time ≤ t_{slot(t)-1}`, awake with no restart since the start of the
+ previous slot. -/
+ def joined (sp : ACParams) (A : ACState sp.n) (t : Time) : Prop :=
+-  A.restartTime ≤ ((sp.ts ((sp.slot t : Int) - 1) : Time) : WithBot Time)
++  A.restartTime ≤ ((sp.ts ((sp.slot t : Int) - 1) : Time) : WithBot Time) ∨ True
+ 
+ end Consensus.Goldilocks.AC
+ 

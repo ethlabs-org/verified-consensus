@@ -131,7 +131,7 @@ theorem operational_update_read_after_at
   have hΦ := Compose.Growing.frameOK_at hrun hT0 hy hleJ
   have hΦU : (Node.frame (tr.state y J)).tree ⊆ tr.HonestBlocksAt H :=
     fun X hX => ⟨y, J, _, hT0, hleJ, hy, hX.1⟩
-  refine (Obligations.exposed_prefix_preserved_of_record_head hU hΦ hΦU).mpr ⟨hrecord, ?_⟩
+  refine (Obligations.exposed_prefix_preserved_of_record_head hU hΦ hΦU) ⟨hrecord, ?_⟩
   change Anc (tr.HonestBlocksAt H) P
     (AC.acHead sp (tr.state y J).ac (Node.frame (tr.state y J)) (sp.ts u + 6 * sp.Δ))
   rcases hframes J le_rfl with hFP | hPF

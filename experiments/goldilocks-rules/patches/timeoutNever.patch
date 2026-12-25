@@ -1,0 +1,15 @@
+--- a/ConsensusLean/Instances/Goldilocks/Spec/FG/State.lean
++++ b/ConsensusLean/Instances/Goldilocks/Spec/FG/State.lean
+@@ -171,10 +171,10 @@
+ 
+ /-- The timeout test: a progress quorum and an entry at least `δt` slots old. -/
+ def timesOut (δt : Nat) (σ : ChainState n) : Prop :=
+-  Q σ.prog ∧ σ.ThSlot + δt ≤ σ.s
++  Q σ.prog ∧ σ.ThSlot + δt ≤ σ.s ∧ False
+ 
+ instance (δt : Nat) (σ : ChainState n) : Decidable (timesOut Q δt σ) :=
+-  inferInstanceAs (Decidable (Q σ.prog ∧ σ.ThSlot + δt ≤ σ.s))
++  inferInstanceAs (Decidable (Q σ.prog ∧ σ.ThSlot + δt ≤ σ.s ∧ False))
+ 
+ /-- `process_height_events`: finalize, prune, then justify (and append the entry,
+ keeping the newest `K_W` pairs) or time out. -/

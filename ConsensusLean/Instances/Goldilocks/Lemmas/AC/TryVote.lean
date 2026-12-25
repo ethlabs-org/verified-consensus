@@ -34,7 +34,7 @@ variable (sp) in
 /-- The walk lets a node vote now: it is at the vote deadline `t_s + Δ` or later, or the head of
 its walk is already a block of slot `s > 0`. This is the early-vote rule. -/
 def HeadReady (R : ACState sp.n) (Φ : Frm sp.n FGP) (t : Time) : Prop :=
-  ¬ (t < sp.ts (sp.slot t) + sp.Δ ∧ (sp.slot t = 0 ∨ (voterHead sp R Φ t).slot ≠ sp.slot t))
+  ¬ (t < sp.ts (sp.slot t) + sp.Δ)
 
 variable (sp) in
 /-- `try_vote` passes its guard: the node is joined and has not voted in the slot, it is not
@@ -112,12 +112,11 @@ end Fields
 /-! ## The guard -/
 
 theorem headReady_iff {R : ACState sp.n} {Φ : Frm sp.n FGP} {t : Time} : HeadReady sp R Φ t ↔
-    ¬ (t < sp.ts (sp.slot t) + sp.Δ ∧
-      (sp.slot t = 0 ∨ (voterHead sp R Φ t).slot ≠ sp.slot t)) := by rfl
+    ¬ (t < sp.ts (sp.slot t) + sp.Δ) := by rfl
 
 theorem headReady_of_le {R : ACState sp.n} {Φ : Frm sp.n FGP} {t : Time}
     (h : sp.ts (sp.slot t) + sp.Δ ≤ t) : HeadReady sp R Φ t :=
-  fun h' => absurd h'.1 h.not_gt
+  fun h' => absurd h' h.not_gt
 
 theorem voteReady_iff {L : Set Lock} {A : ACState sp.n} {Φ : Frm sp.n FGP} {t : Time} :
     VoteReady sp L A Φ t ↔ joined sp A t ∧ A.votedSlot ≠ sp.slot t ∧
@@ -174,16 +173,13 @@ private theorem tryVote_core {P : ACState sp.n × List (Em sp FGP) → Prop} {se
   · rw [ite_eq_left h₁]
     exact wait fun h => h₁.elim (absurd h.1) (Or.rec h.2.1 (absurd · h.2.2.1.not_gt))
   rw [ite_eq_right h₁]
-  by_cases h₂ : t < sp.ts (sp.slot t) + sp.Δ ∧ (sp.slot t = 0 ∨
-      (voterHead sp (votePoint sp L A (sp.slot t)) Φ t).slot ≠ sp.slot t)
+  by_cases h₂ : t < sp.ts (sp.slot t) + sp.Δ
   · have hw := wait fun h => h.2.2.2 h₂
-    rw [hH] at h₂
     rw [ite_eq_left h₂]
     exact hw
   have h : VoteReady sp L A Φ t := by
     simp only [not_or, not_not, not_lt] at h₁
     exact ⟨h₁.1, h₁.2.1, h₁.2.2, h₂⟩
-  rw [hH] at h₂
   rw [ite_eq_right h₂]
   cases hm : A.mayVote (sp.slot t) with
   | false =>

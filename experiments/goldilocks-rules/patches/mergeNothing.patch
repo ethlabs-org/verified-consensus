@@ -1,0 +1,13 @@
+--- a/ConsensusLean/Instances/Goldilocks/Spec/AC/Views.lean
++++ b/ConsensusLean/Instances/Goldilocks/Spec/AC/Views.lean
+@@ -155,8 +155,8 @@
+   let base := voteView A Φ ((s : Int) - 1) (ETime.of (freeze sp s))
+   let counted (B : Blk sp.n FGP) := {v | v ∈ declaredHeadVotes B ∧ ShouldCountDeclaredVote sp A v}
+   { votes := base.votes ∪
+-      {v | ∃ B, OnlyProposal Φ s B ∧ v ∈ counted B}
+-    support := base.support ∪ {v | ∃ B, OnlyProposal Φ s B ∧ v ∈ declaredSupportVotes B ∧
++      {v | ∃ B, (OnlyProposal Φ s B ∧ False) ∧ v ∈ counted B}
++    support := base.support ∪ {v | ∃ B, (OnlyProposal Φ s B ∧ False) ∧ v ∈ declaredSupportVotes B ∧
+       v ∈ counted B ∧
+       ∃ H ∈ Φ.tree, H.root = v.head ∧ H.slot + 1 ≤ s} }
+ 

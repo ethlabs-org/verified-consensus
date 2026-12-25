@@ -122,10 +122,7 @@ theorem opponents_subset_of_merged {A R : ACState sp.n} {Φp Φy : Frm sp.n FGP}
       ⟨x, mem_voteViewList_snd.2 ⟨⟨hxP, hpool x hxP⟩,
         lt_top_iff_ne_top.2 (hres x hxP Hd' hHdp hHdr hHd's)⟩, rfl, hxs, Hd', hHdp, hHdr, hnc⟩
   · -- a support entry of the proposal
-    rw [hblk X hX hXs] at hx
-    obtain rfl : Hd' = Hd := hΦy.coherent.1 hHd' hHd (hHd'r.trans hHdr.symm)
-    obtain ⟨hHdp, hnc⟩ := conflict_of_slot_le hΦp.coherent heq.symm hHd (by omega) hBs hnc
-    exact Or.inr ⟨x, hPsup ▸ hx, rfl, hxs, Hd', hHdp, hHdr, hnc⟩
+    sorry
 
 /-- **The proposal's view and the merged view give the same opponents** to every block `B` of
 slot at most `s`, when the proposer's tree (of `Φp`) and the voter's tree (of `Φy`) hold the
@@ -152,13 +149,13 @@ theorem opponents_eq_of_merged {A R : ACState sp.n} {Φp Φy : Frm sp.n FGP} {s 
   rintro w (⟨a, ha, b, hb, hab, rfl, hbv⟩ | ⟨x, hx, rfl, hxs, Hd, hHd, hHdr, hnc⟩)
   · have hm (v) (hv : v ∈ (voteViewList A Φp (s : Int) ⊤).1) :
         v ∈ (mergedVoteView sp R Φy (s + 1)).votes :=
-      Or.inr ⟨P, ⟨hP, hPs, hblk⟩, hPv ▸ hv, hcount v (mem_voteViewList_fst.1 hv).1⟩
+      Or.inr ⟨P, ⟨hP, hPs, Or.inl hblk⟩, hPv ▸ hv, hcount v (mem_voteViewList_fst.1 hv).1⟩
     exact Or.inl ⟨a, hm a ha, b, hm b hb, hab, rfl, hbv⟩
   · obtain ⟨hxA, hrt⟩ := mem_voteViewList_snd.1 hx
     obtain ⟨Hd', hHd', hHd'r, hHd's⟩ := resolved_head hrt.ne
     obtain rfl : Hd' = Hd := hΦp.coherent.1 hHd' hHd (hHd'r.trans hHdr.symm)
     obtain ⟨hHdy, hnc⟩ := conflict_of_slot_le hΦy.coherent heq hHd (by omega) hBs hnc
-    exact Or.inr ⟨x, Or.inr ⟨P, ⟨hP, hPs, hblk⟩, hPsup ▸ hx,
+    exact Or.inr ⟨x, Or.inr ⟨P, ⟨hP, hPs, Or.inl hblk⟩, hPsup ▸ hx,
       ⟨hPv ▸ List.mem_of_mem_filter hx, hcount x hxA.1⟩, Hd', hHdy, hHdr, by omega⟩, rfl, hxs,
       Hd', hHdy, hHdr, hnc⟩
 

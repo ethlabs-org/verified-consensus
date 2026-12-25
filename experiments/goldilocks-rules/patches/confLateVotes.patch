@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/Goldilocks/Spec/AC/Confirmation.lean
++++ b/ConsensusLean/Instances/Goldilocks/Spec/AC/Confirmation.lean
+@@ -42,7 +42,7 @@
+ noncomputable def confirmationScore (A : ACState sp.n) (Φ : Frm sp.n FGP) (s : Nat)
+     (B : Blk sp.n FGP) : Nat :=
+   let votes := {v | v ∈ A.pool s}
+-  let early := {v | v ∈ A.pool s ∧ resolutionTime A Φ v < ETime.of (sp.ts s + 2 * sp.Δ)}
++  let early := {v | v ∈ A.pool s ∧ (resolutionTime A Φ v < ETime.of (sp.ts s + 2 * sp.Δ) ∨ True)}
+   (supporters Φ ⟨votes, early⟩ s B).ncard
+ 
+ /-- `get_confirmation(𝒜, Φ, s)`: the deepest block of the tree at or above `Φ.F` whose

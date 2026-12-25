@@ -1,0 +1,20 @@
+--- a/ConsensusLean/Instances/Goldilocks/Spec/AC/Actions.lean
++++ b/ConsensusLean/Instances/Goldilocks/Spec/AC/Actions.lean
+@@ -125,7 +125,7 @@
+ def toFGDeepCandidates (D : Nat) (a : Blk sp.n FGP) (A : ACState sp.n) (Φ : Frm sp.n FGP)
+     (t : Time) : Set (Blk sp.n FGP) :=
+   {B | B ∈ Φ.viableTree Φ.tree ∧ Φ.Anc B a ∧ B.root ≠ sp.genesisRoot ∧
+-    A.blockStamp B.root ≤ ETime.of (sp.ts ((sp.slot t : Int) - D))}
++    (A.blockStamp B.root ≤ ETime.of (sp.ts ((sp.slot t : Int) - D)) ∨ True)}
+ 
+ open Classical in
+ /-- The block `ac_to_fg` considers: the deepest fast-lock candidate; with deep sources on
+@@ -147,7 +147,7 @@
+     | some D => (deepest Φ fast).orElse fun _ =>
+         deepest Φ {B | B ∈ Φ.tree ∧ Φ.Anc B (getAnchor sp A Φ t) ∧
+           B.root ≠ sp.genesisRoot ∧
+-          A.blockStamp B.root ≤ ETime.of (sp.ts ((sp.slot t : Int) - D))}
++          (A.blockStamp B.root ≤ ETime.of (sp.ts ((sp.slot t : Int) - D)) ∨ True)}
+ 
+ open Classical in
+ /-- `ac_to_fg(𝒜, Φ, t)`: `fg_confirmed` (or `⊥`). -/

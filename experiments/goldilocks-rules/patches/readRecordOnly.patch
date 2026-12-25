@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/Goldilocks/Spec/AC/Confirmation.lean
++++ b/ConsensusLean/Instances/Goldilocks/Spec/AC/Confirmation.lean
+@@ -117,7 +117,7 @@
+ noncomputable def acConfirmed (A : ACState sp.n) (Φ : Frm sp.n FGP) (t : Time) : Blk sp.n FGP :=
+   let C := (lookup Φ A.latestConfirmed).getD Φ.F
+   let H := acHead sp A Φ t
+-  (deepest Φ {X | X ∈ Φ.tree ∧ Φ.Anc X C ∧ Φ.Anc X H}).getD Φ.F
++  (deepest Φ {X | X ∈ Φ.tree ∧ Φ.Anc X C ∧ (Φ.Anc X H ∨ True)}).getD Φ.F
+ 
+ end Consensus.Goldilocks.AC
+ 

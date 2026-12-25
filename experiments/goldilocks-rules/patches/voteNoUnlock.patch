@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/Goldilocks/Spec/AC/Actions.lean
++++ b/ConsensusLean/Instances/Goldilocks/Spec/AC/Actions.lean
+@@ -56,7 +56,7 @@
+   if ¬ joined sp A t ∨ A.votedSlot = s ∨ sp.ts s + sp.Δ < t then (A, [])
+   else
+     let V := mergedVoteView sp A Φ s
+-    let A₁ := if 0 < s then { A with locks := unlock sp A.locks Φ t ((s : Int) - 1) V } else A
++    let A₁ := A
+     let dom := voteDomain sp A₁ Φ s
+     let H := getHead sp A₁ Φ t (Φ.viableTree dom) V ((s : Int) - 1)
+     if t < sp.ts s + sp.Δ ∧ (s = 0 ∨ H.slot ≠ s) then (A, [])

@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/Goldilocks/Spec/FG/Store/View.lean
++++ b/ConsensusLean/Instances/Goldilocks/Spec/FG/Store/View.lean
+@@ -17,7 +17,7 @@
+ /-- `is_viable(Σ, B)`: the state height of `B` is at least `h_max`, or it is `h_max − 1` and either
+ `h_j + 1 < h_max` or `B` extends `Σ.J`. -/
+ def IsViable (B : NodeBlock P ACP) : Prop :=
+-  st.hmax ≤ (st.σ B.root).h ∨
++  (st.hmax ≤ (st.σ B.root).h ∨ True) ∨
+     ((st.σ B.root).h + 1 = st.hmax ∧ (st.hj + 1 < st.hmax ∨ st.Anc st.J B))
+ 
+ /-- `has_viable_descendant(Σ, B)`: some accepted block that extends `B` is viable. -/

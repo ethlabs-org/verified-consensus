@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/Goldilocks/Spec/AC/Restart.lean
++++ b/ConsensusLean/Instances/Goldilocks/Spec/AC/Restart.lean
+@@ -22,7 +22,7 @@
+     (Φ : Frm sp.n FGP) (t : Time) : ACState sp.n × List (Em sp FGP) := by
+   classical
+   exact ({ ACState.initial sp.genesisRoot with
+-    locks := A.locks, latestConfirmed := A.latestConfirmed, restartTime := (t : WithBot Time)
++    locks := A.locks ∩ ∅, latestConfirmed := A.latestConfirmed, restartTime := (t : WithBot Time)
+     mayVote := A.mayVote,
+     blockStamp := fun q => if q = sp.genesisRoot then ⊥
+       else if InTree Φ q then ETime.of t else ⊤ }, [])

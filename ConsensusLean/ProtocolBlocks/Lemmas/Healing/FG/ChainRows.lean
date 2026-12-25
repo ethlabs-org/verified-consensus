@@ -38,7 +38,7 @@ private theorem rows_prog (hr : st.Reachable acp₀) {W : NodeBlock P ACP} (hW :
     have hX' := anc_parent hV hp hX
     have hle : a.h ≤ (st.σ V.root).h := by
       rcases hX' with rfl | hX'
-      · rcases ((P.fg.stateTransition_eq_some.1 ht).1.2 a ha).2 with ⟨h, -⟩ | ⟨_, -, -, -, h⟩
+      · rcases ((P.fg.stateTransition_eq_some.1 ht).1.2 a ha).2 with ⟨h, -⟩ | ⟨_, -, -, -, h, -⟩
         · exact h.le
         · exact h.le
       · exact (ih X hX' a ha).1

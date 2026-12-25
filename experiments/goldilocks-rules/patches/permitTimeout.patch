@@ -1,0 +1,17 @@
+--- a/ConsensusLean/Instances/Goldilocks/Spec/FG/Client.lean
++++ b/ConsensusLean/Instances/Goldilocks/Spec/FG/Client.lean
+@@ -40,12 +40,12 @@
+ 
+ /-- `permits`: the record allows the finality pair `(j, T)`. -/
+ def permits (Λ : Record) (j T : Nat) : Prop :=
+-  (Λ.target j = none ∨ Λ.target j = some T) ∧ Λ.timeout j = ∅ ∧
++  (Λ.target j = none ∨ Λ.target j = some T) ∧ (Λ.timeout j = ∅ ∨ True) ∧
+     (Λ.lock j = none ∨ Λ.lock j = some T)
+ 
+ instance (Λ : Record) (j T : Nat) : Decidable (Λ.permits j T) :=
+   inferInstanceAs (Decidable ((Λ.target j = none ∨ Λ.target j = some T) ∧
+-    Λ.timeout j = ∅ ∧ (Λ.lock j = none ∨ Λ.lock j = some T)))
++    (Λ.timeout j = ∅ ∨ True) ∧ (Λ.lock j = none ∨ Λ.lock j = some T)))
+ 
+ /-- `finality_pair`: at an entry whose previous height is justified the predecessor when permitted
+ (also if a later state finalized it), else the newest permitted pending pair of the entry state. -/

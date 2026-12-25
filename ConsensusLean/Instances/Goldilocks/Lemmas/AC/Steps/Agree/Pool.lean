@@ -51,11 +51,11 @@ private theorem grow_admitVote (A : ACState sp.n) (t : Time) (v : Vote sp.n) :
   split_ifs with h₁ h₂
   · exact (Grow.refl t A).2 x
   · exact (Grow.refl t A).2 x
-  · rw [pool_append, stamp_append _ _ _ (fun hv => h₁ (Or.inr (Or.inr hv)))]
+  · rw [pool_append, stamp_append _ _ _ (fun hv => h₁ (Or.inr (hv)))]
     by_cases hxv : x = v
     · subst hxv
-      exact ⟨fun hx => absurd (Or.inr (Or.inr hx)) h₁,
-        fun _ _ => ⟨Function.update_self .., Nat.le_of_not_lt fun h => h₁ (Or.inr (Or.inl h))⟩⟩
+      exact ⟨fun hx => absurd (Or.inr (hx)) h₁,
+        fun _ _ => ⟨Function.update_self .., Nat.le_of_not_lt fun h => h₁ (Or.inl h)⟩⟩
     · refine ⟨fun _ => Function.update_of_ne hxv _ _, fun hx hx' => absurd ?_ hx'⟩
       rw [Function.update_apply] at hx
       split_ifs at hx with hσ

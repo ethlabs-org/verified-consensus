@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/Goldilocks/Spec/Node/Handlers.lean
++++ b/ConsensusLean/Instances/Goldilocks/Spec/Node/Handlers.lean
+@@ -29,7 +29,7 @@
+ /-- `on_block(B)` at validator `self` and time `t`. -/
+ noncomputable def onBlock (self : Fin P.n) (st : NodeState A) (t : Time) (B : A.Blk) :
+     NodeState A × List (Cut A) :=
+-  if P.slotOf t < B.slot then (st, [])
++  if P.slotOf t < B.slot ∧ False then (st, [])
+   else
+     match st.fg.onBlock B with
+     | none => (st, [.fg (.block B false)])

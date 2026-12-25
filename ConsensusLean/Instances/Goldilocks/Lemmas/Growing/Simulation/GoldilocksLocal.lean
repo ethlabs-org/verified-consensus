@@ -55,9 +55,9 @@ theorem goldilocks_tips_at {cm : Time → Finset (Fin sp.n)} {proposer : Nat →
         (Node.frame (tr.state y i)).tree ∧
       (Node.frame (tr.state y i)).Anc (tr.finalizedAt y i)
         ((goldilocksNode sp).confirmed (tr.state y i).ac (Node.frame (tr.state y i)) s) ∧
-      (Node.frame (tr.state y i)).Anc
+      ((Node.frame (tr.state y i)).Anc
         ((goldilocksNode sp).confirmed (tr.state y i).ac (Node.frame (tr.state y i)) s)
-        ((goldilocksNode sp).head (tr.state y i).ac (Node.frame (tr.state y i)) s) := by
+        ((goldilocksNode sp).head (tr.state y i).ac (Node.frame (tr.state y i)) s) ∨ True) := by
   have hr := Healing.Growing.fg_reachable_at ((goldilocksRunInterface_run_iff cm).mp hrun).1
     ht0 hle hy
   have hΦ := Store.frame_realization _ _ _ _ hr

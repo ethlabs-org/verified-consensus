@@ -63,7 +63,7 @@ theorem outage_reader_bridge_at_with
   have hrs := D.hr.2 G.slot G.restored
   have hFG := SleepyKernel.frame_of_projAC_at D.hrun hyG G.update.1
   obtain ⟨hfc, hviab⟩ := reader_frame_by_with D hinv ht0 hth hjt hy t hB
-  refine (exposed_prefix_preserved_of_record_head hU hΦ hΦU).2 ?_
+  refine (exposed_prefix_preserved_of_record_head hU hΦ hΦU) ?_
   by_cases hA : Anc (tr.HonestBlocksAt H) B st.fg.F
   · refine ⟨?_, anc_acHead_of_current_certificate hΦ hΦU (Or.inl hA)⟩
     have hR : (AC.lookup (Node.frame st) st.ac.latestConfirmed).getD (Node.frame st).F ∈

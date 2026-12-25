@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/Goldilocks/Spec/AC/Confirmation.lean
++++ b/ConsensusLean/Instances/Goldilocks/Spec/AC/Confirmation.lean
+@@ -71,7 +71,7 @@
+   | some C =>
+     -- a veto stops only the record; the locks are written on the unvetoed part of the path
+     let A₂ := if conflictsWithLock sp A₁.locks Φ t C then A₁ else updateLatestConfirmed sp A₁ Φ C
+-    let path := {B | B ∈ confirmationPath sp Φ C ∧ ¬ conflictsWithLock sp A₁.locks Φ t B}
++    let path := {B | B ∈ confirmationPath sp Φ C ∧ (¬ conflictsWithLock sp A₁.locks Φ t B ∨ True)}
+     let fast := FastTest sp A Φ s
+     let slow := fun B : Blk sp.n FGP => ∀ j : Int, (s : Int) - sp.k < j → j < s →
+       ∃ S ∈ Φ.tree, A₁.saved j = some S.root ∧ Φ.Anc B S

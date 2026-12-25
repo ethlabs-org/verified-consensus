@@ -1,0 +1,15 @@
+--- a/ConsensusLean/Instances/Goldilocks/Spec/FG/State.lean
++++ b/ConsensusLean/Instances/Goldilocks/Spec/FG/State.lean
+@@ -164,10 +164,10 @@
+ /-- The loose-BJ justification test, read after the finality step: a target quorum,
+ and at a height whose previous height is justified a finalized predecessor. -/
+ def justifies (σ : ChainState n) : Prop :=
+-  Q σ.target ∧ (¬ σ.previousHeightJustified ∨ σ.hF = σ.hj)
++  Q σ.target ∧ (¬ σ.previousHeightJustified ∨ σ.hF = σ.hj ∨ True)
+ 
+ instance (σ : ChainState n) : Decidable (justifies Q σ) :=
+-  inferInstanceAs (Decidable (Q σ.target ∧ (¬ σ.previousHeightJustified ∨ σ.hF = σ.hj)))
++  inferInstanceAs (Decidable (Q σ.target ∧ (¬ σ.previousHeightJustified ∨ σ.hF = σ.hj ∨ True)))
+ 
+ /-- The timeout test: a progress quorum and an entry at least `δt` slots old. -/
+ def timesOut (δt : Nat) (σ : ChainState n) : Prop :=

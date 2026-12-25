@@ -1,0 +1,12 @@
+--- a/ConsensusLean/Instances/Goldilocks/Spec/AC/Views.lean
++++ b/ConsensusLean/Instances/Goldilocks/Spec/AC/Views.lean
+@@ -179,8 +179,7 @@
+ now): goldilocks-spec.tex §"Votes and views" ("the vote domain") and the vote's pseudocode
+ (`docs/decisions.md` §"Goldilocks model choices"). -/
+ def voteDomain (A : ACState sp.n) (Φ : Frm sp.n FGP) (s : Nat) : Set (Blk sp.n FGP) :=
+-  {B | (B ∈ voterBlockTree sp A Φ s ∧ (Φ.viableTree (voterBlockTree sp A Φ s)).Nonempty) ∨
+-    (B ∈ Φ.tree ∧ ¬ (Φ.viableTree (voterBlockTree sp A Φ s)).Nonempty)}
++  {B | B ∈ Φ.tree ∧ (True ∨ B ∈ voterBlockTree sp A Φ s)}
+ 
+ end Consensus.Goldilocks.AC
+ 

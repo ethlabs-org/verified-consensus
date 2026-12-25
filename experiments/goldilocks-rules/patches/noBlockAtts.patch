@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/Goldilocks/Spec/FG/Store/Handlers.lean
++++ b/ConsensusLean/Instances/Goldilocks/Spec/FG/Store/Handlers.lean
+@@ -70,7 +70,7 @@
+             let st₁ : Store P ACP :=
+               { st with blocks := Function.update st.blocks B.root (some B),
+                         σ := Function.update st.σ B.root σ' }
+-            some ((updateFinality st₁ σ').addAtts B.fgPayload)
++            some ((updateFinality st₁ σ').addAtts [])
+ 
+ end Consensus.Goldilocks.Store
+ 

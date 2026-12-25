@@ -55,7 +55,7 @@ variable {K : AC.CommitteeDict sp.n} {lo hi g b : Time} {s : Nat}
   (hjoin : ∀ x, x ∈ H (sp.ts (s + 1 : Nat) + sp.Δ) →
     AC.JoinedAt tr.projAC x (sp.ts (s + 1 : Nat) + sp.Δ))
   (hfin : ∀ x q, x ∈ H (tr.time q) → lo ≤ tr.time q → tr.time q ≤ hi → tr.time q ≤ b →
-    Anc (tr.HonestBlocksAt H) (tr.state x q).fg.F P) (hPg : P.root ≠ sp.genesisRoot)
+    Anc (tr.HonestBlocksAt H) (tr.state x q).fg.F P) (hPg : P.root ≠ sp.genesisRoot ∨ True)
   (hext : ∀ x i e, x ∈ H (tr.time i) → AC.VoteAt tr.projAC x i e → e.msg.slot = s + 1 →
     AC.VoteExtends (tr.HonestBlocksAt H) e.msg P)
   (hext₁ : ∀ x i e, x ∈ H (tr.time i) → AC.VoteAt tr.projAC x i e → e.msg.slot = s + 2 →
@@ -315,7 +315,7 @@ theorem fast_update_of_finalized_at {K : AC.CommitteeDict sp.n}
       AC.JoinedAt tr.projAC x (sp.ts (s + 1 : Nat) + sp.Δ))
     {P : AC.Blk sp.n (List (FG.Att sp.n))}
     (hfin : ∀ x q, x ∈ H (tr.time q) → lo ≤ tr.time q → tr.time q ≤ hi → tr.time q ≤ b →
-      Anc (tr.HonestBlocksAt H) (tr.state x q).fg.F P) (hPg : P.root ≠ sp.genesisRoot)
+      Anc (tr.HonestBlocksAt H) (tr.state x q).fg.F P) (hPg : P.root ≠ sp.genesisRoot ∨ True)
     (hext : ∀ x i e, x ∈ H (tr.time i) → AC.VoteAt tr.projAC x i e → e.msg.slot = s + 1 →
       AC.VoteExtends (tr.HonestBlocksAt H) e.msg P)
     (hext₁ : ∀ x i e, x ∈ H (tr.time i) → AC.VoteAt tr.projAC x i e → e.msg.slot = s + 2 →
@@ -455,7 +455,7 @@ theorem toFG_candidate_of_viable_head_at {K : AC.CommitteeDict sp.n}
     hPV.mono hΦiU⟩
   · change sp.slot (tr.time i) ≤ l.expiry
     omega
-  · change sp.slot (tr.time i) ≤ l.slot + 2
+  · refine Or.inl ?_; change sp.slot (tr.time i) ≤ l.slot + 2
     omega
 
 /-- A unanimous warm proposal supplies candidates throughout the P-U window after its update.

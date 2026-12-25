@@ -49,7 +49,7 @@ private theorem updateConfirmation_slow_lock_of {FGP : Type} {sp : ACParams} {A 
       (Function.update A.saved s ((some D).map Block.root)) j = some S.root ∧ Φ.Anc B S}
   have hSt : S ⊆ Φ.tree := fun B hB => hB.1.1.1
   have hCS : C ∈ S := by
-    refine ⟨⟨⟨hCt, hCg, hCD⟩, hnvC⟩, fun j hj₁ hj₂ => ?_⟩
+    refine ⟨⟨⟨hCt, Or.inl hCg, hCD⟩, hnvC⟩, fun j hj₁ hj₂ => ?_⟩
     obtain ⟨S', hS', hsv, hCS'⟩ := hrows j hj₁ hj₂
     exact ⟨S', hS', by rw [Function.update_of_ne (by omega)]; exact hsv, hCS'⟩
   have hch : ∀ B ∈ S, ∀ B' ∈ S, Compatible Φ.tree B B' := fun B hB B' hB' =>

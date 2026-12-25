@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/Goldilocks/Spec/AC/Views.lean
++++ b/ConsensusLean/Instances/Goldilocks/Spec/AC/Views.lean
+@@ -93,7 +93,7 @@
+ stamp `t` when its slot is `slot(t) − 1` or `slot(t)`, the pool does not hold it, and the pool
+ holds fewer than two distinct votes of its validator for that slot; otherwise nothing happens. -/
+ def admitVote (A : ACState sp.n) (t : Time) (v : Vote sp.n) : ACState sp.n :=
+-  if (v.slot : Int) < (sp.slot t : Int) - 1 ∨ sp.slot t < v.slot ∨ v ∈ A.pool v.slot then A
++  if sp.slot t < v.slot ∨ v ∈ A.pool v.slot then A
+   else if 2 ≤ ((A.pool v.slot).filter (fun x => x.val = v.val)).dedup.length then A
+   else A.append v t
+ 

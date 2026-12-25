@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/Goldilocks/Spec/AC/Locks.lean
++++ b/ConsensusLean/Instances/Goldilocks/Spec/AC/Locks.lean
+@@ -27,7 +27,7 @@
+ variable {FGP : Type} (sp : ACParams)
+ 
+ /-- A lock is unexpired at `t`: `slot(t) ≤ e` for a lock of expiry `e`. -/
+-abbrev Lock.LiveAt (l : Lock) (t : Time) : Prop := sp.slot t ≤ l.expiry
++abbrev Lock.LiveAt (l : Lock) (t : Time) : Prop := sp.slot t ≤ l.expiry ∨ True
+ 
+ /-- `live_locks(locks, Φ, t)`: the live locks, each moved back to its viable ancestor. -/
+ def liveLocks (L : Set Lock) (Φ : Frm sp.n FGP) (t : Time) : Set Lock :=

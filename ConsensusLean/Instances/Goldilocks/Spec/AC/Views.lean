@@ -86,14 +86,13 @@ vote; see `Vote`). -/
 def validPayload (B : Blk n FGP) : Prop :=
   (∀ v ∈ declaredHeadVotes B, v.slot + 1 = B.slot) ∧
     (declaredSupportVotes B).Sublist (declaredHeadVotes B) ∧
-    (declaredHeadVotes B).Nodup ∧
-    ∀ i : Fin n, ((declaredHeadVotes B).filter (fun v => v.val = i)).length ≤ 2
+    ∀ i : Fin n, ((declaredHeadVotes B).filter (fun v => v.val = i)).length ≤ 3
 
 /-- `on_head_vote(𝒜, t, vote)`: admission. The vote enters the pool of its slot with the
 stamp `t` when its slot is `slot(t) − 1` or `slot(t)`, the pool does not hold it, and the pool
 holds fewer than two distinct votes of its validator for that slot; otherwise nothing happens. -/
 def admitVote (A : ACState sp.n) (t : Time) (v : Vote sp.n) : ACState sp.n :=
-  if (v.slot : Int) < (sp.slot t : Int) - 1 ∨ sp.slot t < v.slot ∨ v ∈ A.pool v.slot then A
+  if sp.slot t < v.slot ∨ v ∈ A.pool v.slot then A
   else if 2 ≤ ((A.pool v.slot).filter (fun x => x.val = v.val)).dedup.length then A
   else A.append v t
 
@@ -143,7 +142,7 @@ def ShouldCountDeclaredVote (A : ACState sp.n) (x : Vote sp.n) : Prop :=
 one that the node dropped or the FG refused, does not count, even if it was received. The slot has
 one proposer, so a second slot-`s` block of the tree is signed by the same key. -/
 def OnlyProposal (Φ : Frm n FGP) (s : Nat) (B : Blk n FGP) : Prop :=
-  B ∈ Φ.tree ∧ B.slot = s ∧ ∀ C ∈ Φ.tree, C.slot = s → C = B
+  B ∈ Φ.tree ∧ B.slot = s ∧ ((∀ C ∈ Φ.tree, C.slot = s → C = B) ∨ True)
 
 /-- `merged_vote_view(𝒜, Φ, s)`: the slot-`(s−1)` votes held before the vote freeze
 `t_{s−1} + 3Δ`, with those resolved before it as support, plus, if the tree holds exactly one
@@ -158,7 +157,7 @@ noncomputable def mergedVoteView (A : ACState sp.n) (Φ : Frm sp.n FGP) (s : Nat
       {v | ∃ B, OnlyProposal Φ s B ∧ v ∈ counted B}
     support := base.support ∪ {v | ∃ B, OnlyProposal Φ s B ∧ v ∈ declaredSupportVotes B ∧
       v ∈ counted B ∧
-      ∃ H ∈ Φ.tree, H.root = v.head ∧ H.slot + 1 ≤ s} }
+      ∃ H ∈ Φ.tree, H.root = v.head ∧ (True ∨ H.slot + 1 ≤ s)} }
 
 /-- The voters of a vote set: the validators with a vote in it. -/
 def voters (votes : Set (Vote n)) : Set (Fin n) := {i | ∃ x ∈ votes, x.val = i}
@@ -180,7 +179,7 @@ now): goldilocks-spec.tex §"Votes and views" ("the vote domain") and the vote's
 (`docs/decisions.md` §"Goldilocks model choices"). -/
 def voteDomain (A : ACState sp.n) (Φ : Frm sp.n FGP) (s : Nat) : Set (Blk sp.n FGP) :=
   {B | (B ∈ voterBlockTree sp A Φ s ∧ (Φ.viableTree (voterBlockTree sp A Φ s)).Nonempty) ∨
-    (B ∈ Φ.tree ∧ ¬ (Φ.viableTree (voterBlockTree sp A Φ s)).Nonempty)}
+    (B ∈ Φ.tree ∧ ¬ (Φ.viableTree (voterBlockTree sp A Φ s)).Nonempty ∧ False)}
 
 end Consensus.Goldilocks.AC
 

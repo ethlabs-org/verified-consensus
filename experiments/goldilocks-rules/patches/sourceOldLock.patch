@@ -1,0 +1,20 @@
+--- a/ConsensusLean/Instances/Goldilocks/Spec/AC/Actions.lean
++++ b/ConsensusLean/Instances/Goldilocks/Spec/AC/Actions.lean
+@@ -112,7 +112,7 @@
+ slot `slot(t) − 2` or later. -/
+ def toFGCandidates (A : ACState sp.n) (Φ : Frm sp.n FGP) (t : Time) : Set (Blk sp.n FGP) :=
+   {B | B ∈ Φ.viableTree Φ.tree ∧
+-    ∃ l ∈ liveLocks sp A.locks Φ t, l.block = B.root ∧ l.fast = true ∧ sp.slot t ≤ l.slot + 2}
++    ∃ l ∈ liveLocks sp A.locks Φ t, l.block = B.root ∧ l.fast = true ∧ (sp.slot t ≤ l.slot + 2 ∨ True)}
+ 
+ /-- The deep candidates of `ac_to_fg` at depth `D` under the anchor `a`: the blocks of the full
+ viable tree at or below `a` (`a` itself included), other than genesis, whose stamp (the time the
+@@ -141,7 +141,7 @@
+   if ¬ (Φ.viableTree Φ.tree).Nonempty then none
+   else
+     let fast := {B | B ∈ Φ.tree ∧ ∃ l ∈ liveLocks sp A.locks Φ t,
+-      l.block = B.root ∧ l.fast = true ∧ sp.slot t ≤ l.slot + 2}
++      l.block = B.root ∧ l.fast = true ∧ (sp.slot t ≤ l.slot + 2 ∨ True)}
+     match sp.deepDepth with
+     | none => deepest Φ fast
+     | some D => (deepest Φ fast).orElse fun _ =>

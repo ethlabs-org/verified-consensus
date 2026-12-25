@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/Goldilocks/Spec/AC/Views.lean
++++ b/ConsensusLean/Instances/Goldilocks/Spec/AC/Views.lean
+@@ -125,7 +125,7 @@
+   (voteView A Φ s' ⊤, s')
+ 
+ /-- The vote freeze of the slot-`(s − 1)` votes, `t_{s−1} + 3Δ`. -/
+-def freeze (s : Nat) : Time := sp.ts ((s : Int) - 1) + 3 * sp.Δ
++def freeze (s : Nat) : Time := sp.ts ((s : Int) - 1) + 5 * sp.Δ
+ 
+ /-- `equivocators(votes)`: the validators with two distinct votes. -/
+ def equivocators (votes : Set (Vote n)) : Set (Fin n) :=

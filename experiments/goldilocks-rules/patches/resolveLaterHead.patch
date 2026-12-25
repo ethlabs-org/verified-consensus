@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/Goldilocks/Spec/AC/Views.lean
++++ b/ConsensusLean/Instances/Goldilocks/Spec/AC/Views.lean
+@@ -103,7 +103,7 @@
+ noncomputable def resolutionTime (A : ACState n) (Φ : Frm n FGP) (v : Vote n) : ETime :=
+   match lookup Φ v.head with
+   | none => ⊤
+-  | some H => if v.slot < H.slot then ⊤ else max (A.voteStamp v) (A.blockStamp v.head)
++  | some H => if v.slot < H.slot ∧ False then ⊤ else max (A.voteStamp v) (A.blockStamp v.head)
+ 
+ open Classical in
+ /-- `vote_view(𝒜, Φ, s, cutoff)` as lists in pool order: the slot-`s` votes held before the

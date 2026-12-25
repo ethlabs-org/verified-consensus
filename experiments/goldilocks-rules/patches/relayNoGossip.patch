@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/Goldilocks/Spec/Engine/Node.lean
++++ b/ConsensusLean/Instances/Goldilocks/Spec/Engine/Node.lean
+@@ -127,7 +127,7 @@
+ def relayIf (st : State sp (binding := binding))
+     (c : Prop) [Decidable c] (o : Wire sp.n (binding := binding)) :
+     State sp (binding := binding) :=
+-  if c then { st with relayBuf := st.relayBuf ++ [o] } else st
++  if c then { st with relayBuf := st.relayBuf ++ [o].take 0 } else st
+ 
+ variable (sp) in
+ /-- The canonical object of a non-genesis block: its header as an item signed by its proposer in

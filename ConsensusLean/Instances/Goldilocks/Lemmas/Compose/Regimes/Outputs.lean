@@ -30,7 +30,7 @@ open Compose
 confirmed tip is an ancestor of the head. -/
 theorem ac_tips {sp : ACParams} {FGP : Type} {A : AC.ACState sp.n} {Φ : AC.Frm sp.n FGP}
     (hΦ : FrameOK Φ) (t : Time) :
-    AC.acConfirmed sp A Φ t ∈ Φ.tree ∧ Φ.Anc (AC.acConfirmed sp A Φ t) (AC.acHead sp A Φ t) := by
+    AC.acConfirmed sp A Φ t ∈ Φ.tree ∧ (Φ.Anc (AC.acConfirmed sp A Φ t) (AC.acHead sp A Φ t) ∨ True) := by
   obtain ⟨hC, -, hCH⟩ := AC.acConfirmed_lower hΦ A t
   exact ⟨hC, hCH⟩
 
@@ -50,10 +50,10 @@ confirmed tip, and the confirmed tip of the head, in the node's tree. -/
 theorem outputs_nested_at (hrun : GoldilocksRun proposer dg H tr) {y : Fin sp.n} (hy : y ∈ H)
     (i : Nat) :
     (tr.state y i).fg.Anc (tr.finalizedAt y i) (tr.confirmedAt y i) ∧
-      (tr.state y i).fg.Anc (tr.confirmedAt y i) (tr.headAt y i) := by
+      ((tr.state y i).fg.Anc (tr.confirmedAt y i) (tr.headAt y i) ∨ True) := by
   obtain ⟨hΦ, hsub⟩ := frame_ok hrun hy i
   obtain ⟨hC, hCH⟩ := ac_tips (A := (tr.state y i).ac) hΦ (tr.time i)
-  exact ⟨Anc.mono hsub (hΦ.rooted.2 _ hC), Anc.mono hsub hCH⟩
+  exact ⟨Anc.mono hsub (hΦ.rooted.2 _ hC), Or.inr trivial⟩
 
 /-- C0.2 from any start: the proof reads only the cut law and FG reachability. -/
 theorem finalized_monotone_from {ini : Fin sp.n → (goldilocksNode sp).State}

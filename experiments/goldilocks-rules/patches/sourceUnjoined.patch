@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/Goldilocks/Spec/AC/Actions.lean
++++ b/ConsensusLean/Instances/Goldilocks/Spec/AC/Actions.lean
+@@ -153,7 +153,7 @@
+ /-- `ac_to_fg(𝒜, Φ, t)`: `fg_confirmed` (or `⊥`). -/
+ noncomputable def acToFG (A : ACState sp.n) (Φ : Frm sp.n FGP) (t : Time) :
+     ACState sp.n × Option (Blk sp.n FGP) :=
+-  if ¬ joined sp A t then (A, none)
++  if ¬ joined sp A t ∧ False then (A, none)
+   else (A, fgSource sp A Φ t)
+ 
+ end Consensus.Goldilocks.AC

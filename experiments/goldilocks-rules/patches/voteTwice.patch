@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/Goldilocks/Spec/AC/Actions.lean
++++ b/ConsensusLean/Instances/Goldilocks/Spec/AC/Actions.lean
+@@ -53,7 +53,7 @@
+ noncomputable def tryVote (self : Fin sp.n) (A : ACState sp.n) (Φ : Frm sp.n FGP) (t : Time) :
+     ACState sp.n × List (Em sp FGP) :=
+   let s := sp.slot t
+-  if ¬ joined sp A t ∨ A.votedSlot = s ∨ sp.ts s + sp.Δ < t then (A, [])
++  if ¬ joined sp A t ∨ sp.ts s + sp.Δ < t then (A, [])
+   else
+     let V := mergedVoteView sp A Φ s
+     let A₁ := if 0 < s then { A with locks := unlock sp A.locks Φ t ((s : Int) - 1) V } else A

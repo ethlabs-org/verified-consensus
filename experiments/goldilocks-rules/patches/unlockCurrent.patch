@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/Goldilocks/Spec/AC/Locks.lean
++++ b/ConsensusLean/Instances/Goldilocks/Spec/AC/Locks.lean
+@@ -86,7 +86,7 @@
+ noncomputable def unlock (L : Set Lock) (Φ : Frm sp.n FGP) (t : Time) (s : Int) (V : View sp.n) :
+     Set Lock :=
+   {l' | ∃ l ∈ liveLocks sp L Φ t, ∃ B ∈ Φ.tree, B.root = l.block ∧
+-    l' = if (l.slot : Int) < s then
++    l' = if (l.slot : Int) < s ∨ True then
+       { l with block := (unlockTarget sp Φ V s B).root } else l}
+ 
+ end Consensus.Goldilocks.AC

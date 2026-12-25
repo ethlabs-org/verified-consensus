@@ -1,0 +1,12 @@
+--- a/ConsensusLean/Instances/Goldilocks/Spec/AC/Restart.lean
++++ b/ConsensusLean/Instances/Goldilocks/Spec/AC/Restart.lean
+@@ -24,8 +24,7 @@
+   exact ({ ACState.initial sp.genesisRoot with
+     locks := A.locks, latestConfirmed := A.latestConfirmed, restartTime := (t : WithBot Time)
+     mayVote := A.mayVote,
+-    blockStamp := fun q => if q = sp.genesisRoot then ⊥
+-      else if InTree Φ q then ETime.of t else ⊤ }, [])
++    blockStamp := A.blockStamp }, [])
+ 
+ end Consensus.Goldilocks.AC
+ 

@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/Goldilocks/Spec/AC/Views.lean
++++ b/ConsensusLean/Instances/Goldilocks/Spec/AC/Views.lean
+@@ -153,7 +153,7 @@
+ unchanged. -/
+ noncomputable def mergedVoteView (A : ACState sp.n) (Φ : Frm sp.n FGP) (s : Nat) : View sp.n :=
+   let base := voteView A Φ ((s : Int) - 1) (ETime.of (freeze sp s))
+-  let counted (B : Blk sp.n FGP) := {v | v ∈ declaredHeadVotes B ∧ ShouldCountDeclaredVote sp A v}
++  let counted (B : Blk sp.n FGP) := {v | v ∈ declaredHeadVotes B ∧ (ShouldCountDeclaredVote sp A v ∨ True)}
+   { votes := base.votes ∪
+       {v | ∃ B, OnlyProposal Φ s B ∧ v ∈ counted B}
+     support := base.support ∪ {v | ∃ B, OnlyProposal Φ s B ∧ v ∈ declaredSupportVotes B ∧

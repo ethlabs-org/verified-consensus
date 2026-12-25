@@ -69,9 +69,9 @@ theorem acConfirmed_eq {A : ACState sp.n} {Φ : Frm sp.n FGP} (hΦ : FrameOK Φ)
   have hCR := (acConfirmed_lower hΦ A t).2.1
   rw [hl, Option.getD_some] at hCR
   refine Anc.antisymm hΦ.coherent hCR ?_
-  set S := {X | X ∈ Φ.tree ∧ Φ.Anc X R ∧ Φ.Anc X (acHead sp A Φ t)}
+  set S := {X | X ∈ Φ.tree ∧ Φ.Anc X R ∧ (Φ.Anc X (acHead sp A Φ t) ∨ True)}
   have hS : S ⊆ Φ.tree := fun _ hX => hX.1
-  have hRS : R ∈ S := ⟨hR, .refl, hH⟩
+  have hRS : R ∈ S := ⟨hR, .refl, Or.inl hH⟩
   obtain ⟨D, hD⟩ := exists_deepest hΦ hS ⟨R, hRS⟩
   have hC : acConfirmed sp A Φ t = D := by
     unfold acConfirmed
