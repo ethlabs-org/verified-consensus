@@ -279,8 +279,8 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
     `min (t + 5Δ) horizon`. The committee may have been selected earlier in the look-back; its charge is still
     relative to `t`, so population and committee counts use the same retained view;
   - proposer hold `1`: a proposer compromised before the slot's votes are cast can split them with a smaller-root
-    second proposal (fork choice breaks score ties by the smaller root). A voter whose frame holds both proposals
-    at its vote check merges no declarations. All votes are cast by the tick at `t_s + Δ`.
+    second proposal (fork choice breaks score ties by the smaller root), and all votes are cast by the tick at
+    `t_s + Δ`.
   The healthy budget needs no window: it is the bound at the horizon, and claims through a time `b` need only the
   faults by `b` (prefix closure). Increasing a window, or adding a premise, after the
   statements land is a statement correction, raised with a counterexample.
@@ -613,14 +613,15 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
 
 ### Protocol rules
 
-- **Declared votes merge only from the only proposal of the tree** (`AC.OnlyProposal`). With two or more slot-`s`
-  blocks in the frame's tree, a voter merges no declarations. A block outside the current tree neither supplies
-  declarations nor prevents merging from a block in it. A refused block counts if a later delivery brings it into
-  the tree. If finality removes one of two accepted proposals before the vote, the remaining proposal is again
-  eligible for merging. This test concerns the current frame; it does not undo earlier effects of block acceptance.
-  Rejected: counting every signed proposal received, as ePBS does. No stated guarantee requires that stronger
-  test, and it would require the AC to remember refused proposals. A signed proposal that never enters the tree
-  could then prevent merging from the only proposal in it.
+- **Declared votes merge from every proposal of the tree** (`AC.mergedVoteView`). A voter adds the held
+  declarations of each slot-`s` block in its frame's tree, also when a faulty proposer put two blocks there. A
+  declaration counts only if the voter holds that vote or two distinct votes of its validator, and a vote that two
+  proposals declare counts once. A block outside the tree contributes nothing and prevents nothing. The
+  alternative is to merge only if the tree holds exactly one slot-`s` proposal. The two rules differ only when the
+  tree holds two or more: then this rule counts the held declarations of each, and the alternative counts none.
+  The text of the certified statements is the same under either rule; the theorems are proved for the rule in
+  force. ePBS does it differently: it merges only from a unique proposal, and a second one counts even before it
+  enters the tree (see its rules below).
 - **Proposal construction is read-only.** `acProposal` unlocks a working copy for the parent
   walk and anchor, then returns the original state. The proposer processes its block through the
   ordinary `onBlock` handler from that unchanged prestate; that handler's vote uses its own
@@ -848,7 +849,7 @@ recorded reason says so. The rules are in `specs/epbs-goldilocks/tex/spec.tex`.
 - **Declarations merge only from a unique proposal, and an older split needs a FULL majority.** A voter merges
   declared names only from a unique admitted proposal: two distinct contents signed by the slot's proposer
   disable merging, also when the second is still waiting for its parent (spec §"Schedule", §"Votes and views");
-  Goldilocks tests only the blocks of the tree. From `s + 2` on, if both statuses of a split
+  Goldilocks merges the held declarations of every proposal of the tree. From `s + 2` on, if both statuses of a split
   are in the walk domain, FULL needs a score strictly above half the participants and at least EMPTY's;
   otherwise EMPTY (spec §"Fork choice"). Both rules are kept as chosen for this model.
 - **Genesis EMPTY can be locked.** The regular slow and fast tests exclude only genesis PENDING, so they can lock
