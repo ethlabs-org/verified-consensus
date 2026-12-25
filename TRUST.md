@@ -73,13 +73,13 @@ Challenge certifies seven statements, the closed statements of the `milestone_st
 
 A reviewer of a fixed validator set reads none of the files for changing sets, and no static module may import them. Only
 `Challenge`, which states all certified theorems, `Solution`, which proves them, and the tests import both kinds. The text
-of the two statements about a changing set has been reviewed by Claude models only; the fixed-set statements also by a
-model of another vendor.
+of the two statements about a changing set, and the present text of `GoldilocksCorrect`, have been reviewed by Claude
+models only; the other fixed-set statements also by a model of another vendor.
 
 An older form of the same two results, `GoldilocksDynastyCorrect` and `EpbsDynastyCorrect`, says a few things more about
 blocks. It is proved but not certified: check.sh step 3b gates its axioms.
 
-**What the proofs go through is not part of the claim.** The proof of the sleepy and healthy guarantees of
+**What the proofs go through is not part of the claim.** The proof of the healthy guarantees of
 `GoldilocksCorrect` uses `MeetsObligations`, which says that the node, written as a chain shape, meets a list of
 obligations, and `ObligationsSufficient`, which says that every such shape is correct in the older, system-level sense.
 `GoldilocksCorrect` states correctness directly, and the comparator checks its whole proof, so its reader needs neither

@@ -185,7 +185,7 @@ private theorem localData_eqs
     {sign : Fin sp.n → Time → Bool} {G : Nat}
     {Rg : Nat} (hdata : GoldilocksLocalData sp C sign G Rg) :
     (∀ cm proposer dg H (tr : GoldilocksTrace sp), C.run.Run cm proposer dg H tr →
-      (goldilocksRunInterface sp sign G).Run cm proposer dg H tr) ∧
+      (goldilocksRunInterface sp sign).Run cm proposer dg H tr) ∧
     C.healing.drain = 2 * sp.k + 5 ∧
     C.healing.ResetAdmissible = ResetInBudget sp.toParams sp.deepDepth C.healing.drain ∧
     C.catchUp = 18 * sp.Δ ∧ C.hold = sp.Δ ∧ C.margin = 6 * sp.Δ ∧ C.latency = 6 * sp.Δ := by

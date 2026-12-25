@@ -16,7 +16,7 @@ list of block headers (`chainTrace`), so the statement is on the compiled chain 
 `goldilocksFamily` (`goldilocksFamily_eq`). -/
 
 namespace Consensus.Goldilocks.TableRule
-open Model AsChainShape Shape Simulation
+open Model AsChainShape Shape Simulation Obligations
 
 /-- **Ready nodes agree on blocks**, and a ready node never replaces a block, in the available and
 the stable output: throughout a sleepy run, and from the heal point on in a healthy run. Both
@@ -42,7 +42,8 @@ theorem compiled_blockAgreement {M : Mechanism} (S : Setup) (hS : S.quorum = M.q
   refine ⟨fun hs => ?_, fun i gst hh led => ?_⟩
   · have hsys := (sleepy_iff (K := K) (shapeLeaders_observes _) rho).2 hs.1
     rw [shapeLeaders_progress] at hsys
-    exact Obligations.Growing.sleepySafe_of_faultyFail _ A rho hn hv cap g hcap hg hsys
+    exact Obligations.Growing.sleepySafe_of_faultyFail _ (sleepyNumbers S A) rho hn hv cap g hcap hg
+      hsys
       (compiled_faultyFail S hS rho hn hv hcol (hs.2 hn) rho.horizon)
   · exact Obligations.Growing.healedSafe_of_facts _ A rho hn hv cap g hcap hg i gst
       (compiled_healthyFacts hS hM A rho hn hv hcol hh.1 (hh.2 hn)) (prog_of_led led)

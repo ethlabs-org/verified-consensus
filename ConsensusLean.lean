@@ -1106,6 +1106,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Quer
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Queries.HealthyRunStock
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Queries.Proposal
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Queries.Sleepy
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.SleepyRows
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Optimistic.Check
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Optimistic.Delivery
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Optimistic.Locks
@@ -1222,6 +1223,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.RunTr
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Schedule
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Signing
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Simulates
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.SleepyLocal
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.SleepyWindows
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.State
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Trace
@@ -1388,6 +1390,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.ResetCoeffic
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.SentForward
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.SignGap
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.Sleepy
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.SleepyNumbers
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.WindowParents
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.AdmitsAtTick
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.AttGuard

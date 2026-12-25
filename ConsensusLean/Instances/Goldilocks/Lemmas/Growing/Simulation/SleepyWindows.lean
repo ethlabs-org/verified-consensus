@@ -3,7 +3,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.RunMa
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Layer1Proofs
 public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Generic.ClaimTransports
 public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Compose.GoldilocksBridge
-public import ConsensusLean.Instances.Goldilocks.Statements.Correct
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.SleepyNumbers
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.WalkFacts
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Run
 import ConsensusLean.Lemmas.Tactic.Linarith
@@ -19,7 +19,8 @@ The population quorum is a separate consequence of the half-threshold population
 regime, not of the committee count. No stored-clock read transport is asserted.
 The run's own indexed point also carries the outage participation clauses
 (`goldilocks_outageTransport`, with `goldilocksOutagePolicy`). At its data equations the local
-supplier matches the endpoint contract's outage policy (`goldilocks_outageRecoveryBinding`).
+supplier matches the outage policy of every contract with the sleepy numbers
+(`goldilocks_outageRecoveryBinding`).
 -/
 
 namespace Consensus.Goldilocks.Simulation
@@ -377,7 +378,8 @@ theorem goldilocks_outageTransport (S : Setup) {E : Env V}
 /-- At the local data equations, the fixed local outage policy matches the endpoint contract:
 catch-up `18Δ + 1 ≤ 19Δ`, and equal recovery, threshold, look-aheads, look-back, arming lag and
 budget, for every run map of the binding's parameters. -/
-theorem goldilocks_outageRecoveryBinding (S : Setup) (A : ContractAssumptions S) {E : Env V}
+theorem goldilocks_outageRecoveryBinding (S : Setup) {L : Contract ProgressReq}
+    (hL : Obligations.SleepyNumbers S L) {E : Env V}
     {rho : Model.Run (compiled (goldilocks S)) E} (hn : 1 ≤ Fintype.card V)
     {payload : Blk (S.params (pubOf E) hn) → Set Nat}
     (M : RunMap (A := goldilocksNode (S.params (pubOf E) hn)) rho payload)
@@ -386,7 +388,7 @@ theorem goldilocks_outageRecoveryBinding (S : Setup) (A : ContractAssumptions S)
     {sign : Fin (S.params (pubOf E) hn).n → Time → Bool} {G : Nat}
     {Rg : Nat} (hC : GoldilocksLocalData (S.params (pubOf E) hn) C sign G Rg)
     (hsg : (fun v => v.val) = M.signer) :
-    OutageRecoveryBinding M (goldilocksContract A (contract_coefficients S A)) (hsg ▸ C) := by
+    OutageRecoveryBinding M L (hsg ▸ C) := by
   obtain ⟨-, hθ, hc, hl, hcl, -, -, -, hr, hη, hlag, hb, -, -⟩ := hC
   obtain ⟨el, ec, ecl, eθ, er, eη, elag, eb⟩ := Generic.ACCorrectLocal.cast_signer hsg C
     (fun _ C' => C'.look = C.look ∧ C'.catchUp = C.catchUp ∧
@@ -396,25 +398,19 @@ theorem goldilocks_outageRecoveryBinding (S : Setup) (A : ContractAssumptions S)
   have hΔ : (S.params (pubOf E) hn).Δ = E.ΔAC := rfl
   have h1 : (1 : Time) ≤ E.ΔAC := E.ΔAC_pos
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · change _ = (9 : Time) * E.ΔAC
-    rw [er, hr, hΔ]
-  · rw [eθ, hθ]
-    rfl
-  · change _ + 1 ≤ ((19 : Nat) : Time) * E.ΔAC
-    rw [ec, hc, hΔ]
+  · rw [er, hr, hΔ, hL.recovery]; norm_num
+  · rw [eθ, hθ, hL.θ]
+  · change _ + 1 ≤ (L.params.catchUp : Time) * E.ΔAC
+    rw [ec, hc, hΔ, hL.catchUp]
     push_cast
     linarith
-  · change _ = ((5 : Nat) : Time) * E.ΔAC
-    rw [el, hl, hΔ]
-    norm_num
-  · change _ = ((5 : Nat) : Time) * E.ΔAC
-    rw [ecl, hcl, hΔ]
-    norm_num
-  · rw [eη, hη]
-  · rw [elag, hlag]
-    rfl
-  · rw [eb, hb]
-    rfl
+  · change _ = (L.params.ahead : Time) * E.ΔAC
+    rw [el, hl, hΔ, hL.ahead]; norm_num
+  · change _ = (L.params.committeeAhead : Time) * E.ΔAC
+    rw [ecl, hcl, hΔ, hL.committeeAhead]; norm_num
+  · rw [eη, hη, hΔ, hL.η]
+  · rw [elag, hlag, hΔ, hL.lag]
+  · rw [eb, hb, hΔ, hL.budget]
 
 end Consensus.Goldilocks.Simulation
 

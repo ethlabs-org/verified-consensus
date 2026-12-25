@@ -12,7 +12,7 @@ Machine-checked proofs, in [Lean 4](https://lean-lang.org), that two consensus p
 | Statement | Goldilocks | ePBS Goldilocks |
 |---|---|---|
 | The protocol is correct, with a fixed validator set | [`GoldilocksCorrect`](ConsensusLean/Instances/Goldilocks/Statements/Correct.lean) | [`EpbsCorrect`](ConsensusLean/Instances/EpbsGoldilocks/Statements/Correct.lean) |
-| The assumptions of that statement can be met | `GoldilocksRegimesOccur` (same file) | `EpbsRegimesOccur` (same file) |
+| The assumptions of that statement can be met; for Goldilocks, at every setup with a set of timing assumptions | `GoldilocksRegimesOccur` (same file) | `EpbsRegimesOccur` (same file) |
 | The protocol is correct while its validator set changes | [`GoldilocksDynamicCorrect`](ConsensusLean/Instances/Goldilocks/DynastyRule/Dynamic.lean) | [`EpbsDynamicCorrect`](ConsensusLean/Instances/EpbsGoldilocks/DynastyCorrect.lean) |
 
 The seventh, `CutShort` ([`Spec/Correct.lean`](ConsensusLean/Spec/Correct.lean)), holds for every protocol: a run cut short is a run with the same reads. So if a signature is forged late in a run, the guarantees still apply to the part before it, wherever their assumptions hold in that part.

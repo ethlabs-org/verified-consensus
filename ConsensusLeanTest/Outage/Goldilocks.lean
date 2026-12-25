@@ -2,6 +2,7 @@ module
 public import ConsensusLean.Proofs.RegimesRealizable.Main
 public import ConsensusLean.Instances.Goldilocks.Statements.Correct
 import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.ContractDefs
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.SleepyRows
 import ConsensusLean.Instances.Goldilocks.Proofs.Growing.Obligations.Main
 
 @[expose] public section
@@ -44,11 +45,13 @@ theorem goldilocks_lateOutage :
       LateOutage (goldilocksLeaders S) (goldilocksAdvert A) Δ i rho T b₀ b₁ u ∧
       (5 ≤ S.k → Noticed (goldilocksLeaders S) (goldilocksAdvert A) rho b₀ b₁) := by
   have hz : (0 : Tx) ∉ [1] := by simp
+  have : S.Stock := ⟨hq⟩
   have h5 := (Obligations.meetsObligations_optimalFaultTolerance S A).room_iff _ |>.1 hr
   obtain ⟨h1, h2, h3⟩ := Growing.outage_facts A V (by omega)
   obtain ⟨E, rho, T, b₀, b₁, u, hs, hT, h, -, h'⟩ := exists_lateOutage
     (Obligations.meetsObligations_admissible S A) hr (by omega)
-    (((Growing.goldilocks_correct.2 S hq).2 A).2.1.liveOn V [1]) h1 h2 h3 rfl rfl hz hΔ k i
+    ((Obligations.Growing.goldilocks_sleepyCorrect S (Obligations.sleepyNumbers S A)).liveOn V [1])
+    h1 h2 h3 rfl rfl hz hΔ k i
   exact ⟨E, rho, T, b₀, b₁, u, hs, hT, h,
     fun hk => h' (List.mem_singleton_self 1) (budget_covers A hk)⟩
 
@@ -61,12 +64,14 @@ theorem goldilocks_lateOutage_growth :
       u ∈ rho.point.faultyAt κ ∧
       ∃ w t, b₁ + delays rho (goldilocksAdvert A).params.recovery ≤ t ∧ κ ≤ t ∧ t ≤ rho.horizon ∧
         rho.point.Ready (delays rho (goldilocksAdvert A).params.catchUp) w t := by
+  have : S.Stock := ⟨hq⟩
   have hz : (0 : Tx) ∉ [1] := by simp
   have h5 := (Obligations.meetsObligations_optimalFaultTolerance S A).room_iff _ |>.1 hr
   obtain ⟨h1, h2, h3⟩ := Growing.outage_facts A V (by omega)
   obtain ⟨E, rho, T, b₀, b₁, u, κ, hT, h, hκ, huf, -, hw⟩ :=
     exists_lateOutage_growth (Obligations.meetsObligations_admissible S A) hr (by omega)
-    (((Growing.goldilocks_correct.2 S hq).2 A).2.1.liveOn V [1]) h1 h2 h3 rfl rfl hz hΔ k i
+    ((Obligations.Growing.goldilocks_sleepyCorrect S (Obligations.sleepyNumbers S A)).liveOn V [1])
+    h1 h2 h3 rfl rfl hz hΔ k i
   exact ⟨E, rho, T, b₀, b₁, u, κ, hT, h, hκ, huf, hw⟩
 
 end Consensus.Goldilocks

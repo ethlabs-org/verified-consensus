@@ -112,11 +112,11 @@ theorem reset_premises_of_proposal_gap_at
   have hgrid : ∀ s : Nat, Q.params.toParams.slotTime s = (s : Time) * (4 * Q.params.Δ) :=
     fun s => by rw [Q.params.slotTime_eq]; ring
   obtain ⟨R, O, hRd, hW, -, hG, -⟩ := Generic.goldilocks_ac_healing (sp := Q.params)
-    (sign := sign) (G := Gs) (Rg := A.releaseGap) hδG
+    (sign := sign) (G := Gs) (Rg := A.releaseGap) hgap hδG
   have hRun : R.Run (runCommittee S Q.run.2 Q.hn) (runProposer S Q.run.2 Q.hn)
       (digestOf S Q.run.2) Q.keys Q.trace := by
     rw [hRd.1]
-    exact ⟨hstart, hpos, runCommittee_ncard S Q.run.2 Q.hn Q.valid, hfacts, hcal, hgap⟩
+    exact ⟨hstart, hpos, runCommittee_ncard S Q.run.2 Q.hn Q.valid, hfacts, hcal⟩
   have hPr := Generic.premises_truncH (b := Q.bound)
     (sg := fun v : (goldilocksNode Q.params).Msg => v.val)
     (proposer := runProposer S Q.run.2 Q.hn) hcf hs.noColl

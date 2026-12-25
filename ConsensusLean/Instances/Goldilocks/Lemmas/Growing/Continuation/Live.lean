@@ -251,7 +251,7 @@ by a key ready then is in every ready read at the deadline. The proposal of the 
 slot (`sleepy_query_producer_at`) is after the query, so of a slot `≥ r + k + 1`, and included
 at the deadline (`continued_include_at`); its payload projection is the engine obligation. -/
 theorem continued_proposal_live_at
-    (Q : ConfirmedQueryAt S A V)
+    (Q : ConfirmedQueryAt S (K S A) V)
     {T : Time}
     {r σ : Nat}
     (hseed : Compose.Growing.HandoverSeed Q.trace Q.keys
@@ -277,10 +277,10 @@ theorem continued_proposal_live_at
     linarith [Q.params.toParams.hΔ]
   have h0 : 0 ≤ Q.query := (Compose.Growing.ts_natCast_nonneg _).trans hrq
   obtain ⟨P, hm, hh⟩ :=
-    sleepy_query_producer_at S A V Q hprogress (max_le hready h0)
+    sleepy_query_producer_at S (K S A) V (sleepyNumbers S A) Q hprogress (max_le hready h0)
   have hrun := simTraceAt_goldilocksRun S Q.run.2 Q.hn Q.valid
   have hnc := noCollRun_simTraceAt S Q.run.2 Q.hn Q.valid Q.noCollision
-  have hd := confirmed_duration_supply_at S A V Q
+  have hd := confirmed_duration_supply_at S (K S A) V (sleepyNumbers S A) Q
   -- the proposal's slot time is after `t_{r+k}`, so it is `≥ t_{r+k+1}`
   have hslot : Q.params.ts (r + Q.params.k + 1 : Nat) ≤ Q.trace.time P.cut := by
     have hpt := P.proposal.2.2
@@ -289,13 +289,13 @@ theorem continued_proposal_live_at
     rw [hpt] at hlt ⊢
     have := (AC.ts_lt_iff Q.params).1 hlt
     exact (AC.ts_le_iff Q.params).2 (by push_cast at this ⊢; omega)
-  refine confirmed_payload_projection_at S A V Q h0 P fun y j hy hj => ?_
+  refine confirmed_payload_projection_at S (K S A) V Q h0 P fun y j hy hj => ?_
   exact Compose.Growing.continued_include_at hrun hnc hseed hTb hsvc hfail hagree hB hinv hdt₁
-    ⟨P.block.proposer, P.cut, confirmed_ready_mono_at S A V Q hd P.ready,
+    ⟨P.block.proposer, P.cut, confirmed_ready_mono_at S (K S A) V Q hd P.ready,
       hh, P.proposal,
       rfl⟩
     (ht₁.trans P.fresh.le) hslot hm le_rfl
-    (confirmed_ready_mono_at S A V Q hd hy) hj
+    (confirmed_ready_mono_at S (K S A) V Q hd hy) hj
     (voteK_facts S Q.run.2 Q.hn Q.valid hnc hrun) hKB
 
 end Consensus.Goldilocks.Obligations.Growing
