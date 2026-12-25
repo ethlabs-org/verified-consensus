@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.Goldilocks.Milestones.Contract
 public import ConsensusLeanTest.Blocks.Basic
 public import ConsensusLeanTest.Fixtures.Common
 public import ConsensusLeanTest.Shape.Controls
