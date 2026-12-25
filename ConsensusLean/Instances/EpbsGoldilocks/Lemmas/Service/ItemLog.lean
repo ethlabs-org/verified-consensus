@@ -12,6 +12,9 @@ import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Handlers
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Entries
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LocalStep
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.NodeEffect
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.Blocked
 
 public section
@@ -105,89 +108,48 @@ theorem ItemLogged.mono {L U : Local ep p} {l l' : List (LogEntry (params L))}
   · exact Or.inl h'
   · exact Or.inr ⟨e, hl he, acc, hce⟩
 
-theorem ItemLogged.ite {L : Local ep p} {c : Prop} [Decidable c]
-    {a b : Local ep p × List (LogEntry (params L))} (ha : ItemLogged hash L a.1 a.2)
-    (hb : ItemLogged hash L b.1 b.2) :
-    ItemLogged hash L (if c then a else b).1 (if c then a else b).2 := by
-  split <;> assumption
-
-private theorem onBlock_blocks_mono {P : Goldilocks.Params} {ACP : Type}
-    {st st' : Goldilocks.Store P ACP} {B : Goldilocks.NodeBlock P ACP}
-    (h : st.onBlock B = some st') (ρ : Nat) (X) (hX : st.blocks ρ = some X) :
-    st'.blocks ρ = some X := by
-  obtain ⟨pr, σ', -, hnew, -, -, -, rfl⟩ := Goldilocks.Store.onBlock_eq_some h
-  let ins : Goldilocks.Store P ACP := { st with
-    blocks := Function.update st.blocks B.root (some B),
-    σ := Function.update st.σ B.root σ' }
-  obtain ⟨atts, he⟩ := Goldilocks.Store.addAtts_eq (ins.updateFinality σ') B.fgPayload
-  change ((ins.updateFinality σ').addAtts B.fgPayload).blocks ρ = _
-  rw [he]
-  change (ins.updateFinality σ').blocks ρ = _
-  rw [(Goldilocks.Store.updateFinality_spec ins σ').1]
-  change Function.update st.blocks B.root (some B) ρ = _
-  have hρ : ρ ≠ B.root := by rintro rfl; rw [hnew] at hX; cases hX
-  simp [hρ, hX]
-
 theorem nodeOnBlock_mono {sp : Goldilocks.AC.ACParams} (k : Fin sp.n)
     (st : Goldilocks.NodeState (epbsAC sp)) (t : Time) (B : Beacon sp.n) (ρ : Nat) (X)
     (hX : st.fg.blocks ρ = some X) : (Goldilocks.Node.onBlock k st t B).1.fg.blocks ρ = some X := by
-  unfold Goldilocks.Node.onBlock
-  split
+  rcases node_onBlock_blocks k st t B with h | ⟨hB, h⟩ <;> rw [h]
   · exact hX
-  split
-  · exact hX
-  · rename_i fg' hfg
-    exact onBlock_blocks_mono hfg ρ X hX
+  · rw [Function.update_of_ne]
+    · exact hX
+    · rintro rfl
+      exact nomatch hB.symm.trans hX
 
 theorem ingestLog_itemLogged (L : Local ep p) (o : Object p.n) (ds : List (Item p.n × Nat))
     (origin : Origin p.n) (hds : DsFor hash o ds) :
     ItemLogged hash L (ingestLog L o ds origin).1 (ingestLog L o ds origin).2 := by
   classical
-  -- only `o` can join `seen`, so a newly seen item is `o`'s
-  have only : ∀ {U : Local ep p}, U.seen = o :: L.seen → ∀ o' ∈ U.seen, o' ∉ L.seen → o' = o :=
-    fun hU o' ho hn => by rw [hU] at ho; exact (List.mem_cons.mp ho).resolve_right hn
-  have notItem : ∀ {U : Local ep p}, U.seen = o :: L.seen → (∀ i, o.msg ≠ .item i) →
-      (∀ ρ X, L.node.fg.blocks ρ = some X → U.node.fg.blocks ρ = some X) →
-      ∀ (log : List (LogEntry (params L))), ItemLogged hash L U log :=
-    fun hU hi hb log => ⟨hb, fun o' ho hn i _ _ hm => by
-      obtain rfl := only hU o' ho hn
-      exact absurd hm (hi i)⟩
+  by_cases hi : ∃ i, o.msg = .item i
+  swap
+  · -- only `o` can join `seen`, and it is no item
+    have new {U : Local ep p} (log : List (LogEntry (params L))) (hs : U.seen = o :: L.seen)
+        (hb : ∀ ρ, U.node.fg.blocks ρ = L.node.fg.blocks ρ) : ItemLogged hash L U log :=
+      ⟨fun ρ _ h => (hb ρ).trans h, fun o' ho hn i _ _ hm =>
+        (hi ⟨i, (List.mem_cons.mp (hs ▸ ho)).resolve_right hn ▸ hm⟩).elim⟩
+    exact ingestLog_ind (.refl L _) (fun _ _ _ _ _ => .of_eq (fun _ => rfl) rfl _)
+      (fun _ _ => new _ rfl fun _ => rfl) (fun _ _ _ _ _ _ => new _ rfl fun _ => rfl)
+      (fun _ a _ _ _ _ _ => new _ rfl
+        fun ρ => congrFun (Goldilocks.Store.onAttestation_fields L.node.fg a).1 ρ)
+      fun _ _ _ ⟨i, _, _, _, hm, _⟩ => (hi ⟨i, hm⟩).elim
+  obtain ⟨i, hm⟩ := hi
+  have only : ∀ o' ∈ o :: L.seen, o' ∉ L.seen → o' = o :=
+    fun o' ho hn => (List.mem_cons.mp ho).resolve_right hn
   unfold ingestLog
-  by_cases fwd : Forwarding o
-  · simp only [fwd, ite_true]; exact ItemLogged.refl L _
-  by_cases seen : o ∈ L.seen
-  · simp only [fwd, seen, ite_true, ite_false]; exact ItemLogged.refl L _
-  by_cases fut : futureSlot L o
-  · simp only [fwd, seen, fut, ite_true, ite_false]; exact ItemLogged.refl L _
-  by_cases dep : missingDependency L o
-  · simp only [fwd, seen, fut, dep, ite_true, ite_false]
-    exact ItemLogged.of_eq (fun _ => rfl) rfl _
-  simp only [fwd, seen, fut, dep, ite_false]
   split
-  · rename_i m hm
-    split
-    · refine notItem ?_ (fun i h => by rw [hm] at h; cases h) ?_ _
-      · rfl
-      · exact fun _ _ h => h
-    · refine notItem ?_ (fun i h => by rw [hm] at h; cases h) ?_ _
-      · rfl
-      · exact fun _ _ h => h
-  · rename_i a hm
-    split
-    · refine notItem ?_ (fun i h => by rw [hm] at h; cases h) (fun ρ X h => ?_) _
-      · rfl
-      change (L.node.fg.onAttestation a).blocks ρ = some X
-      rw [(Goldilocks.Store.onAttestation_fields L.node.fg a).1]
-      exact h
-    · refine notItem ?_ (fun i h => by rw [hm] at h; cases h) ?_ _
-      · rfl
-      · exact fun _ _ h => h
-  · rename_i b hb hm
-    refine notItem ?_ (fun i h => by rw [hm] at h; cases h) ?_ _
-    · rfl
-    · exact fun _ _ h => h
-  · rename_i i hm
-    split
+  · exact .refl L _
+  split
+  · exact .refl L _
+  split
+  · exact .refl L _
+  rename_i fut
+  split
+  · exact .of_eq (fun _ => rfl) rfl _
+  rename_i dep
+  simp only [hm]
+  · split
     · rename_i k s dg hauth hlook
       have hdg : dg = hash i := Option.some.inj (hlook.symm.trans (hds i hm))
       subst hdg
@@ -195,11 +157,11 @@ theorem ingestLog_itemLogged (L : Local ep p) (o : Object p.n) (ds : List (Item 
         fun h => fut (Or.inr (Or.inr ⟨i, hm, h⟩))
       split
       · rename_i hcond
-        refine ItemLogged.ite ?_ ?_
+        split
         all_goals
           refine ⟨fun ρ X h => nodeOnBlock_mono _ _ _ _ ρ X h, ?_⟩
           intro o' ho hn i' key' s' hm' ha' env _ _
-          have ho' := only rfl o' ho hn
+          have ho' := only o' ho hn
           subst ho'
           rw [hm] at hm'
           cases hm'
@@ -210,7 +172,7 @@ theorem ingestLog_itemLogged (L : Local ep p) (o : Object p.n) (ds : List (Item 
           exact hslot
       · rename_i hcond
         refine ⟨fun _ _ h => h, fun o' ho hn i' key' s' hm' ha' env hc hp => ?_⟩
-        obtain rfl := only rfl o' ho hn
+        obtain rfl := only o' ho hn
         rw [hm] at hm'; cases hm'; rw [hauth] at ha'; cases ha'
         left
         obtain ⟨P, hP⟩ : ∃ P, L.node.fg.blocks (parentRoot ep.genesisRoot i.parent) = some P := by
@@ -228,41 +190,13 @@ theorem ingestLog_itemLogged (L : Local ep p) (o : Object p.n) (ds : List (Item 
           exact hcond ⟨by rw [hr]; rfl, h1, h2, ⟨P, env, hP, hpp, he, hw, hb⟩, hwf⟩
     · rename_i hno
       refine ⟨fun _ _ h => h, fun o' ho hn i' key' s' hm' ha' env _ _ => ?_⟩
-      obtain rfl := only rfl o' ho hn
+      obtain rfl := only o' ho hn
       rw [hm] at hm'; cases hm'
       exact absurd (hds i hm) (fun h => hno key' s' (hash i) ha' h)
 
 /-- Every queued entry's digests name its item by `hash`. -/
 def PendDs (hash : Item p.n → Nat) (L : Local ep p) : Prop :=
   ∀ e ∈ L.pending, DsFor hash e.1 e.2
-
-theorem PendDs.of_sub {L U : Local ep p} (h : PendDs hash L) (hq : U.pending ⊆ L.pending) :
-    PendDs hash U := fun e he => h e (hq he)
-
-theorem PendDs.ingest {L : Local ep p} (h : PendDs hash L) {o : Object p.n}
-    {ds : List (Item p.n × Nat)} (hds : DsFor hash o ds) : PendDs hash (Family.ingest L o ds) := by
-  classical
-  by_cases hm : missingDependency L o
-  · by_cases hw : Forwarding o
-    · unfold Family.ingest; simp only [hw, ite_true]; exact h
-    by_cases hs : o ∈ L.seen
-    · unfold Family.ingest; simp only [hw, hs, ite_true, ite_false]; exact h
-    by_cases hf : futureSlot L o
-    · unfold Family.ingest; simp only [hw, hs, hf, ite_true, ite_false]; exact h
-    unfold Family.ingest
-    simp only [hw, hs, hf, hm, ite_true, ite_false]
-    intro e he
-    change e ∈ (if (o, ds) ∈ L.pending then L.pending else L.pending ++ [(o, ds)]) at he
-    split at he
-    · exact h e he
-    · rcases List.mem_append.mp he with he | he
-      · exact h e he
-      · obtain rfl := List.mem_singleton.mp he
-        exact hds
-  · exact h.of_sub (by rw [ingest_pending_of_not_missing L ds hm])
-
-theorem PendDs.release {L : Local ep p} (h : PendDs hash L) : PendDs hash (Family.release L) :=
-  h.of_sub (by rw [release_pending])
 
 theorem ItemLogged.step {L M U : Local ep p} {l : List (LogEntry (params L))}
     (h : ItemLogged hash L M l) (hb : ∀ ρ, U.node.fg.blocks ρ = M.node.fg.blocks ρ)
@@ -273,52 +207,51 @@ theorem ItemLogged.step {L M U : Local ep p} {l : List (LogEntry (params L))}
 def InboxDs (hash : Item p.n → Nat) (L : Local ep p) : Prop :=
   ∀ e ∈ L.inbox, ∀ x ∈ e.1.parts, DsFor hash x e.2
 
-theorem InboxDs.of_inbox {L U : Local ep p} (h : InboxDs hash L) (hi : U.inbox = L.inbox) :
-    InboxDs hash U := fun e he => h e (hi ▸ he)
-
-/-- The duties that handle no object change neither the stored blocks, nor `seen`, nor the two
-queues. -/
+/-- The duties that handle no object change neither the stored blocks nor `seen`. -/
 theorem actLog_own_fields (L : Local ep p) (d : Duty) (h₁ : ∀ t, d ≠ .receive t) (h₂ : d ≠ .retry) :
-    let U := (actLog L d).1.1
-    (∀ ρ, U.node.fg.blocks ρ = L.node.fg.blocks ρ) ∧ U.seen = L.seen ∧ U.pending = L.pending ∧
-      U.inbox = L.inbox := by
+    (∀ ρ, (actLog L d).1.1.node.fg.blocks ρ = L.node.fg.blocks ρ) ∧
+      (actLog L d).1.1.seen = L.seen := by
   classical
   suffices ∀ P : Local ep p → Prop, (∀ U : Local ep p, (∀ ρ, U.node.fg.blocks ρ =
-      L.node.fg.blocks ρ) ∧ U.seen = L.seen ∧ U.pending = L.pending ∧ U.inbox = L.inbox → P U) →
-      P (actLog L d).1.1 from this _ fun _ h => h
+      L.node.fg.blocks ρ) ∧ U.seen = L.seen → P U) → P (actLog L d).1.1 from this _ fun _ h => h
   intro P hP
   cases d with
   | retry => exact absurd rfl h₂
   | receive t => exact absurd rfl (h₁ t)
-  | tick t => exact hP _ ⟨fun _ => rfl, rfl, rfl, rfl⟩
+  | tick t => exact hP _ ⟨fun _ => rfl, rfl⟩
   | release =>
     exact hP _ ⟨fun ρ => congrFun (congrArg (·.fg.blocks) (FGProjection.Calls.release_node L).1) ρ,
-      FGProjection.Calls.seen_release _, release_pending _,
-      (FGProjection.Calls.keeps_iff.mp (FGProjection.Calls.keeps_release L)).2.1⟩
-  | propose s => simp only [actLog]; split <;> exact hP _ ⟨fun _ => rfl, rfl, rfl, rfl⟩
-  | offer s => simp only [actLog, act]; split <;> exact hP _ ⟨fun _ => rfl, rfl, rfl, rfl⟩
+      FGProjection.Calls.seen_release _⟩
+  | propose s => simp only [actLog]; split <;> exact hP _ ⟨fun _ => rfl, rfl⟩
+  | offer s => simp only [actLog, act]; split <;> exact hP _ ⟨fun _ => rfl, rfl⟩
   | attest =>
     simp only [actLog]
     repeat' split
-    all_goals exact hP _ ⟨fun _ => rfl, rfl, rfl, rfl⟩
+    all_goals exact hP _ ⟨fun _ => rfl, rfl⟩
+
+open Classical in
+private theorem ds_inv (hash : Item p.n → Nat) :
+    DutyInv (ep := ep) (DsFor hash) fun L => PendDs hash L ∧ InboxDs hash L :=
+  .of_queues (records := fun _ _ _ _ _ _ h => h)
+    (defer := fun ho _ hpd h =>
+      ⟨fun e he => ((hpd e).mp he).elim (h.1 e) fun he => he ▸ ho, h.2⟩)
+    (drop := fun _ _ h => ⟨fun e he => h.1 e (List.erase_subset he), h.2⟩)
+    (take := fun _ hpd _ h => ⟨fun e he => h.1 e (hpd he), h.2⟩)
+    (relay := fun _ _ h => h) (publish := fun _ _ _ h => h) (envelope := fun _ h => h)
+    (pending := fun h => h.1)
 
 open Classical in
 /-- **Queued digests name their items**, through every handler. -/
 theorem dsSteps (hash : Item p.n → Nat) (L₀ : Local ep p) :
     Steps L₀ (DsFor hash) fun L _ => PendDs hash L ∧ InboxDs hash L where
   note _ _ _ _ h := h
-  ingest L _ o ds _ ho h := by
-    rw [ingestLog_state]
-    exact ⟨h.1.ingest ho, h.2.of_inbox
-      (FGProjection.Calls.keeps_iff.mp (FGProjection.Calls.keeps_ingest L o ds)).2.1⟩
-  release L _ h := ⟨h.1.release, h.2.of_inbox
-    (FGProjection.Calls.keeps_iff.mp (FGProjection.Calls.keeps_release L)).2.1⟩
-  pop _ _ _ h := ⟨h.1.of_sub List.erase_subset, h.2⟩
+  ingest L _ o ds g ho h := ingestLog_state L o ds g ▸ (ds_inv hash).ingest h ho
+  release _ _ h := (ds_inv hash).release h
+  pop _ _ _ h := ⟨fun e he => h.1 e (List.erase_subset he), h.2⟩
   take _ _ _ h := ⟨h.1, fun e he => by cases he⟩
   drain _ _ h := h
-  own L _ d h₁ h₂ h :=
-    have hf := actLog_own_fields L d h₁ h₂
-    ⟨h.1.of_sub (hf.2.2.1 ▸ List.Subset.refl _), h.2.of_inbox hf.2.2.2⟩
+  own L _ d h₁ _ h := actLog_state L d ▸
+    (ds_inv hash).act_state (fun _ h => h) h d fun t ht => (h₁ t ht).elim
 
 theorem dsSupplies (hash : Item p.n → Nat) (L₀ : Local ep p) :
     Supplies (L₀ := L₀) (DsFor hash) fun L _ => PendDs hash L ∧ InboxDs hash L :=
@@ -335,7 +268,7 @@ theorem itemSteps (hash : Item p.n → Nat) (L₀ : Local ep p) :
   drain _ _ h := h.step (fun _ => rfl) rfl
   own L _ d h₁ h₂ h :=
     have hf := actLog_own_fields L d h₁ h₂
-    h.trans (.of_eq hf.1 hf.2.1 _)
+    h.trans (.of_eq hf.1 hf.2 _)
 
 open Classical in
 private theorem lookup_map_self {α : Type} (f : α → Nat) :
@@ -366,34 +299,12 @@ theorem mem_parts_self (o : Object p.n) : o ∈ o.parts := by
   obtain ⟨a, m, cs⟩ := o
   exact List.mem_cons_self
 
-theorem recordOwn_inbox (L : Local ep p) (o : Object p.n) (ds : List (Item p.n × Nat)) :
-    (Family.recordOwn L o ds).inbox = L.inbox :=
-  (FGProjection.Calls.keeps_iff.mp (FGProjection.Calls.keeps_recordOwn L o ds)).2.1
-
-theorem act_inbox (L : Local ep p) (d : Duty) :
-    (Family.act L d).1.inbox = L.inbox ∨ (Family.act L d).1.inbox = [] := by
-  cases d with
-  | receive t => exact Or.inr (FGProjection.Calls.act_receive L t).2.1
-  | _ => exact Or.inl (FGProjection.Calls.keeps_iff.mp
-      (FGProjection.Calls.keeps_act L (fun t h => by cases h))).2.1
-
 section Engine
 
 variable {V : Type} [Fintype V] {E : Env V} (ρ : Model.Run (epbsFamily ep) E)
 
 theorem digestsOk : DigestsOk ρ (DsFor (p := Model.pubOf E) ρ.hash) :=
   (digestsOk_iff _ _).mpr dsFor_digests
-
-theorem releaseAll_inbox (k) (nd : EngineNode ep E) (cs) :
-    (Model.releaseAll _ ρ.hash k nd cs).1.st.inbox = nd.st.inbox := by
-  induction cs generalizing nd with
-  | nil => rfl
-  | cons c cs ih =>
-    unfold Model.releaseAll
-    dsimp only
-    split
-    · exact (ih _).trans (recordOwn_inbox nd.st c _)
-    · exact ih nd
 
 /-- The digests of a newly queued delivery name its items. -/
 theorem process_ds {L : Local ep (Model.pubOf E)} (h : PendDs ρ.hash L ∧ InboxDs ρ.hash L)

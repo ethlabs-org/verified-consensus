@@ -14,8 +14,8 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LogChain
 /-! # The HEAD, PTC and offer pools along a node's call log
 
 The chronological call log of an event links the pools of consecutive entries, from the cut
-before the event to the cut after it (`PoolTrace`, as `HeadTrace` in `Service/HeadEntries` for the
-HEAD pool alone). Every AC call keeps the offers, and every call other than a restart keeps the
+before the event to the cut after it (`PoolTrace`; `eventLog_rel` for a preorder that every entry
+respects). Every AC call keeps the offers, and every call other than a restart keeps the
 ballot pools, so the pools before an entry contain the pools at the event's cut
 (`pools_before_entry`), the pools after an entry are in the pools after the event
 (`entry_pools_cut`), and the pools grow from cut to cut while no restart intervenes
@@ -45,7 +45,40 @@ private theorem poolTrace_atCut (y : V) (j : Nat) :
     simp only [bare, Prod.mk.injEq] at h
     simp only [poolList, h]
 
-/-- Pools of `P` contained in those of `Q`: all three, or the offers alone. -/
+/-- **A preorder on the fields that every entry respects** relates the start of a call log to each
+entry, and each entry to the end. -/
+private theorem LogChain.rel {α : Type} {sp : Goldilocks.AC.ACParams} {f : State sp.n → α} {a b}
+    {es : List (LogEntry sp)} (h : LogChain sp f a es b) {R : α → α → Prop} (refl : ∀ x, R x x)
+    (trans : ∀ {x y z}, R x y → R y z → R x z) (step : ∀ e ∈ es, R (f e.acPre) (f e.acPost)) :
+    R a b ∧ ∀ e ∈ es, R a (f e.acPre) ∧ R (f e.acPost) b := by
+  induction h with
+  | nil => exact ⟨refl _, fun _ h => nomatch h⟩
+  | @cons a e es ls ha _ _ ih =>
+    obtain ⟨h₁, h₂⟩ := ih fun e' he' => step e' (List.mem_cons_of_mem _ he')
+    have he := step e List.mem_cons_self
+    subst ha
+    refine ⟨trans he h₁, fun e' he' => ?_⟩
+    rcases List.mem_cons.mp he' with rfl | he'
+    · exact ⟨refl _, h₁⟩
+    · exact ⟨trans he (h₂ e' he').1, (h₂ e' he').2⟩
+
+/-- `LogChain.rel` for an event's log and a reading `f` of the pools and the payload receipts. -/
+theorem eventLog_rel (y : V) (j : Nat) {β : Type}
+    {f : State (Family.params (Reads.atCut r y j)).n → β}
+    (hf : ∀ A B, A.heads = B.heads → A.ptc = B.ptc → A.offers = B.offers →
+      A.restartTime = B.restartTime → A.envelopes = B.envelopes →
+      A.observations = B.observations → f A = f B)
+    {R : β → β → Prop} (refl : ∀ x, R x x) (trans : ∀ {x y z}, R x y → R y z → R x z)
+    (step : ∀ e ∈ eventLog r y j, R (f e.acPre) (f e.acPost)) :
+    R (f (Reads.atCut r y j).node.ac) (f (Reads.atCut r y (j + 1)).node.ac) ∧
+      ∀ e ∈ eventLog r y j, R (f (Reads.atCut r y j).node.ac) (f e.acPre) ∧
+        R (f e.acPost) (f (Reads.atCut r y (j + 1)).node.ac) :=
+  ((logChain_atCut (r := r) y j).read fun A B h => by
+    simp only [bare, Prod.mk.injEq] at h
+    exact hf A B h.1 h.2.1 h.2.2.1 h.2.2.2.1 h.2.2.2.2.2.2.2.1 h.2.2.2.2.2.2.2.2.1).rel
+    refl trans step
+
+/-- The pools of `P` are contained in those of `Q`. -/
 private def AllSub {n : Nat} (P Q : Pool n Node × PtcPool n × List (Bid n) × WithBot Time) : Prop :=
   (∀ x ∈ P.1, x ∈ Q.1) ∧ (∀ x ∈ P.2.1, x ∈ Q.2.1) ∧ ∀ x ∈ P.2.2.1, x ∈ Q.2.2.1
 
@@ -57,48 +90,6 @@ private theorem AllSub.trans {n : Nat}
     (h : AllSub P Q) (h' : AllSub Q R) : AllSub P R :=
   ⟨fun x hx => h'.1 x (h.1 x hx), fun x hx => h'.2.1 x (h.2.1 x hx),
     fun x hx => h'.2.2 x (h.2.2 x hx)⟩
-
-private theorem PoolTrace.sub {sp : Goldilocks.AC.ACParams} {a b} {es : List (LogEntry sp)}
-    (h : PoolTrace sp a es b) (hmono : ∀ e ∈ es, AllSub (poolList e.acPre) (poolList e.acPost)) :
-    (∀ e ∈ es, AllSub (poolList e.acPost) b) ∧ AllSub a b := by
-  induction h with
-  | nil => exact ⟨fun _ h => (nomatch h), AllSub.refl _⟩
-  | @cons a e es ls ha _ _ ih =>
-    obtain ⟨ih1, ih2⟩ := ih fun e' he' => hmono e' (List.mem_cons_of_mem _ he')
-    refine ⟨fun e' he' => ?_, ?_⟩
-    · rcases List.mem_cons.mp he' with rfl | he'
-      · exact ih2
-      · exact ih1 e' he'
-    · rw [ha]; exact (hmono e List.mem_cons_self).trans ih2
-
-private theorem PoolTrace.before {sp : Goldilocks.AC.ACParams} {a b} {es : List (LogEntry sp)}
-    (h : PoolTrace sp a es b) (hmono : ∀ e ∈ es, AllSub (poolList e.acPre) (poolList e.acPost)) :
-    ∀ e ∈ es, AllSub a (poolList e.acPre) := by
-  induction h with
-  | nil => exact fun _ h => (nomatch h)
-  | @cons a e es ls ha _ _ ih =>
-    have ih := ih fun e' he' => hmono e' (List.mem_cons_of_mem _ he')
-    intro e' he'
-    rcases List.mem_cons.mp he' with rfl | he'
-    · rw [ha]; exact AllSub.refl _
-    · rw [ha]; exact (hmono e List.mem_cons_self).trans (ih e' he')
-
-private theorem PoolTrace.offers {sp : Goldilocks.AC.ACParams} {a b} {es : List (LogEntry sp)}
-    (h : PoolTrace sp a es b)
-    (hmono : ∀ e ∈ es, ∀ x ∈ e.acPre.offers, x ∈ e.acPost.offers) :
-    ∀ x ∈ a.2.2.1, x ∈ b.2.2.1 := by
-  induction h with
-  | nil => exact fun _ h => h
-  | @cons a e es ls ha _ _ ih =>
-    intro x hx
-    rw [ha] at hx
-    exact ih (fun e' he' => hmono e' (List.mem_cons_of_mem _ he')) x
-      (hmono e List.mem_cons_self x hx)
-
-private theorem PoolTrace.single {sp : Goldilocks.AC.ACParams} {a b} {e : LogEntry sp}
-    (h : PoolTrace sp a [e] b) : a = poolList e.acPre ∧ poolList e.acPost = b := by
-  cases h with
-  | cons ha _ t => cases t; exact ⟨ha, rfl⟩
 
 /-- **Every AC call keeps the offers**, a restart included. -/
 theorem acStep_offers_sub {sp : Goldilocks.AC.ACParams} (self : Fin sp.n)
@@ -153,63 +144,49 @@ private theorem entry_pools_step (hv : (epbsSystem ep V).Valid r) (y : V) {k : N
     {e : LogEntry (Family.params (Reads.atCut r y k))} (he : e ∈ eventLog r y k)
     (hres : ∀ ℓ, e.cut = .ac ℓ → ℓ.call ≠ .restart) :
     AllSub (poolList e.acPre) (poolList e.acPost) := by
-  refine ⟨fun x hx => ?_, fun x hx => ?_, entry_offers_step hv y he⟩
-  · change x ∈ e.acPost.heads
-    cases hc : e.cut with
-    | fg f =>
-      have h2 : e.acPost.heads = e.acPre.heads :=
-        congrArg (fun z => z.1) ((poolTrace_atCut (r := r) y k).fg_eq he hc)
-      exact h2 ▸ hx
-    | ac ℓ =>
-      obtain ⟨self, hstep⟩ := eventLog_ac_step r hv he hc
-      have hs := (AC.headStep_step e.acPre ℓ.frame (evtTime r k) self ℓ.call (hres ℓ hc)).1
-      rw [hstep] at hs
-      exact (AC.headStep_iff.mp hs).1 x hx
-  · change x ∈ e.acPost.ptc
-    cases hc : e.cut with
-    | fg f =>
-      have h2 : e.acPost.ptc = e.acPre.ptc :=
-        congrArg (fun z => z.2.1) ((poolTrace_atCut (r := r) y k).fg_eq he hc)
-      exact h2 ▸ hx
-    | ac ℓ =>
-      obtain ⟨self, hstep⟩ := eventLog_ac_step r hv he hc
-      have hs := (AC.ptc_step e.acPre ℓ.frame (evtTime r k) self ℓ.call (hres ℓ hc)).1
-      rw [hstep] at hs
-      exact hs x hx
+  cases hc : e.cut with
+  | fg f => exact (show poolList e.acPost = poolList e.acPre from
+      (poolTrace_atCut (r := r) y k).fg_eq he hc) ▸ .refl _
+  | ac ℓ =>
+    obtain ⟨self, hstep⟩ := eventLog_ac_step r hv he hc
+    have h₁ := (AC.headStep_step e.acPre ℓ.frame (evtTime r k) self ℓ.call (hres ℓ hc)).1
+    have h₂ := (AC.ptc_step e.acPre ℓ.frame (evtTime r k) self ℓ.call (hres ℓ hc)).1
+    rw [hstep] at h₁ h₂
+    exact ⟨(AC.headStep_iff.mp h₁).1, h₂, entry_offers_step hv y he⟩
 
-open Family in
-/-- The shape of an event's call log for a node: none, or a tick or delivery whose entries are
-not restarts, or a restart whose only entry is the restart. -/
-private theorem eventLog_cases (hv : (epbsSystem ep V).Valid r) (y : V) (k : Nat) :
-    eventLog r y k = [] ∨
-      (∀ e ∈ eventLog r y k, ∀ ℓ, e.cut = .ac ℓ → ℓ.call ≠ .restart) ∨
-      ∃ e, eventLog r y k = [e] := by
-  cases hev : r.2.events[k]? with
-  | none => exact Or.inl (atCut_succ_other (r := r) y (fun ev h => by simp [hev] at h)).2
-  | some ev =>
-    have hkl : k < r.2.events.length := (List.getElem?_eq_some_iff.mp hev).1
-    have ht0 : 0 ≤ ev.time := by
-      have := (hv.in_horizon _ (List.getElem_mem hkl)).1
-      rwa [(List.getElem?_eq_some_iff.mp hev).2] at this
-    by_cases hn : ev.node = y
-    · cases ev with
-      | tick w t =>
-        have hn' : w = y := hn
-        subst hn'
-        exact Or.inr (Or.inl (HeadFrame.event w ht0 (Or.inl hev)).nores)
-      | deliver w o t =>
-        have hn' : w = y := hn
-        subst hn'
-        exact Or.inr (Or.inl (HeadFrame.event w ht0 (Or.inr ⟨o, hev⟩)).nores)
-      | restart w t =>
-        have hn' : w = y := hn
-        subst hn'
-        refine Or.inr (Or.inr ?_)
-        simp only [eventLog, hev, ite_true, CallLog.restartLog, CallLog.entries,
-          Goldilocks.Node.restart, List.map_cons, List.map_nil]
-        exact ⟨_, rfl⟩
-    · exact Or.inl (atCut_succ_other (r := r) y
-        (fun ev' h => by rw [hev] at h; cases h; exact hn)).2
+/-- An event that does not restart the node only grows its pools, entry by entry. -/
+private theorem pools_event (hv : (epbsSystem ep V).Valid r) (y : V) (k : Nat)
+    (hnr : ¬ ∃ w, r.2.events[k]? = some (.restart y w)) :
+    let a := poolList (Reads.atCut r y k).node.ac
+    let b := poolList (Reads.atCut r y (k + 1)).node.ac
+    AllSub a b ∧ ∀ e ∈ eventLog r y k, AllSub a (poolList e.acPre) ∧
+      AllSub (poolList e.acPost) b := by
+  refine (poolTrace_atCut (r := r) y k).rel (R := AllSub) .refl .trans fun e he =>
+    entry_pools_step hv y he ?_
+  rcases Family.event_cases r y k with ⟨-, h⟩ | h | h
+  · rw [h] at he; cases he
+  · exact (h.frame hv).nores e he
+  · exact (hnr h).elim
+
+private theorem PoolTrace.single {sp : Goldilocks.AC.ACParams} {a b} {e : LogEntry sp}
+    (h : PoolTrace sp a [e] b) : a = poolList e.acPre ∧ poolList e.acPost = b := by
+  cases h with
+  | cons ha _ t => cases t; exact ⟨ha, rfl⟩
+
+open CallLog in
+/-- A restart is its event's only entry. -/
+private theorem pools_restart (y : V) (k : Nat) {w : Time}
+    (hw : r.2.events[k]? = some (.restart y w)) :
+    ∀ e ∈ eventLog r y k, poolList (Reads.atCut r y k).node.ac = poolList e.acPre ∧
+      poolList e.acPost = poolList (Reads.atCut r y (k + 1)).node.ac := by
+  have tr := poolTrace_atCut (r := r) y k
+  have hlog : eventLog r y k = (restartLog r.2 (r.2.stateBefore k y) y w).2 := by
+    simp [eventLog, hw]
+  rw [hlog] at tr ⊢
+  simp only [restartLog, entries, Goldilocks.Node.restart, List.map_cons, List.map_nil] at tr ⊢
+  intro e he
+  obtain rfl := List.mem_singleton.mp he
+  exact tr.single
 
 /-- **The pools after a logged entry are in the pools after its event.** -/
 theorem entry_pools_cut (hv : (epbsSystem ep V).Valid r) (y : V) {k : Nat}
@@ -217,18 +194,10 @@ theorem entry_pools_cut (hv : (epbsSystem ep V).Valid r) (y : V) {k : Nat}
     (∀ x ∈ e.acPost.heads, x ∈ (Reads.atCut r y (k + 1)).node.ac.heads) ∧
       (∀ x ∈ e.acPost.ptc, x ∈ (Reads.atCut r y (k + 1)).node.ac.ptc) ∧
       ∀ x ∈ e.acPost.offers, x ∈ (Reads.atCut r y (k + 1)).node.ac.offers := by
-  have tr := poolTrace_atCut (r := r) y k
-  rcases eventLog_cases hv y k with h | h | ⟨e₀, h⟩
-  · rw [h] at he; cases he
-  · exact (tr.sub fun e' he' => entry_pools_step hv y he' (h e' he')).1 e he
-  · rw [h] at tr he
-    rw [List.mem_singleton] at he
-    subst he
-    obtain ⟨-, h2⟩ := tr.single
-    simp only [poolList, Prod.mk.injEq] at h2
-    obtain ⟨ha, hb, hc, -⟩ := h2
-    rw [← ha, ← hb, ← hc]
-    exact ⟨fun _ h => h, fun _ h => h, fun _ h => h⟩
+  by_cases h : ∃ w, r.2.events[k]? = some (.restart y w)
+  · exact (show AllSub (poolList e.acPost) (poolList (Reads.atCut r y (k + 1)).node.ac) from
+      (pools_restart y k h.choose_spec e he).2 ▸ .refl _)
+  · exact ((pools_event hv y k h).2 e he).2
 
 /-- **The pools at an event's cut are in the pools before each of its entries.** -/
 theorem pools_before_entry (hv : (epbsSystem ep V).Valid r) (y : V) {j : Nat}
@@ -236,18 +205,10 @@ theorem pools_before_entry (hv : (epbsSystem ep V).Valid r) (y : V) {j : Nat}
     (∀ x ∈ (Reads.atCut r y j).node.ac.heads, x ∈ e.acPre.heads) ∧
       (∀ x ∈ (Reads.atCut r y j).node.ac.ptc, x ∈ e.acPre.ptc) ∧
       ∀ x ∈ (Reads.atCut r y j).node.ac.offers, x ∈ e.acPre.offers := by
-  have tr := poolTrace_atCut (r := r) y j
-  rcases eventLog_cases hv y j with h | h | ⟨e₀, h⟩
-  · rw [h] at he; cases he
-  · exact tr.before (fun e' he' => entry_pools_step hv y he' (h e' he')) e he
-  · rw [h] at tr he
-    rw [List.mem_singleton] at he
-    subst he
-    obtain ⟨h2, -⟩ := tr.single
-    simp only [poolList, Prod.mk.injEq] at h2
-    obtain ⟨ha, hb, hc, -⟩ := h2
-    rw [← ha, ← hb, ← hc]
-    exact ⟨fun _ h => h, fun _ h => h, fun _ h => h⟩
+  by_cases h : ∃ w, r.2.events[j]? = some (.restart y w)
+  · exact (show AllSub (poolList (Reads.atCut r y j).node.ac) (poolList e.acPre) from
+      (pools_restart y j h.choose_spec e he).1 ▸ .refl _)
+  · exact ((pools_event hv y j h).2 e he).1
 
 open Family in
 /-- **The pools grow from cut to cut**: the offers always, the ballot pools while no restart of
@@ -260,59 +221,12 @@ theorem pools_cut_mono (hv : (epbsSystem ep V).Valid r) (y : V) {k k' : Nat} (hk
   induction k', hk using Nat.le_induction with
   | base => exact ⟨fun _ h => h, fun _ => ⟨fun _ h => h, fun _ h => h⟩⟩
   | succ n hkn ih =>
-    have tr := poolTrace_atCut (r := r) y n
-    have hoff : ∀ x ∈ (Reads.atCut r y n).node.ac.offers,
-        x ∈ (Reads.atCut r y (n + 1)).node.ac.offers :=
-      tr.offers fun e he => entry_offers_step hv y he
-    refine ⟨fun x hx => hoff x (ih.1 x hx), fun hnr => ?_⟩
-    obtain ⟨ih1, ih2⟩ := ih.2 fun m h1 h2 => hnr m h1 (by omega)
-    have hstep : (∀ x ∈ (Reads.atCut r y n).node.ac.heads,
-          x ∈ (Reads.atCut r y (n + 1)).node.ac.heads) ∧
-        ∀ x ∈ (Reads.atCut r y n).node.ac.ptc, x ∈ (Reads.atCut r y (n + 1)).node.ac.ptc := by
-      cases hev : r.2.events[n]? with
-      | none =>
-        rw [(atCut_succ_other (r := r) y (fun ev h => by simp [hev] at h)).1]
-        exact ⟨fun _ h => h, fun _ h => h⟩
-      | some ev =>
-        have hnl : n < r.2.events.length := (List.getElem?_eq_some_iff.mp hev).1
-        have ht0 : 0 ≤ ev.time := by
-          have := (hv.in_horizon _ (List.getElem_mem hnl)).1
-          rwa [(List.getElem?_eq_some_iff.mp hev).2] at this
-        by_cases hn : ev.node = y
-        · cases ev with
-          | tick w t =>
-            have hn' : w = y := hn
-            subst hn'
-            exact ⟨(HeadFrame.event w ht0 (Or.inl hev)).grow,
-              (PtcFrame.event w ht0 (Or.inl hev)).pgrow⟩
-          | deliver w o t =>
-            have hn' : w = y := hn
-            subst hn'
-            exact ⟨(HeadFrame.event w ht0 (Or.inr ⟨o, hev⟩)).grow,
-              (PtcFrame.event w ht0 (Or.inr ⟨o, hev⟩)).pgrow⟩
-          | restart w t =>
-            have hn' : w = y := hn
-            subst hn'
-            exact absurd hev (hnr n hkn (Nat.lt_succ_self n) t)
-        · rw [(atCut_succ_other (r := r) y
-            (fun ev' h => by rw [hev] at h; cases h; exact hn)).1]
-          exact ⟨fun _ h => h, fun _ h => h⟩
-    exact ⟨fun x hx => hstep.1 x (ih1 x hx), fun x hx => hstep.2 x (ih2 x hx)⟩
-
-private theorem PoolTrace.fwd {sp : Goldilocks.AC.ACParams} {a b} {es : List (LogEntry sp)}
-    (h : PoolTrace sp a es b)
-    {Q : Pool sp.n Node × PtcPool sp.n × List (Bid sp.n) × WithBot Time → Prop} (h0 : Q a)
-    (step : ∀ e ∈ es, Q (poolList e.acPre) → Q (poolList e.acPost)) :
-    ∀ e ∈ es, Q (poolList e.acPre) := by
-  induction h with
-  | nil => exact fun _ h => (nomatch h)
-  | @cons a e es ls ha _ _ ih =>
-    intro e' he'
-    have hq : Q (poolList e.acPre) := ha ▸ h0
-    rcases List.mem_cons.mp he' with rfl | he'
-    · exact hq
-    · exact ih (step e List.mem_cons_self hq)
-        (fun e'' he'' => step e'' (List.mem_cons_of_mem _ he'')) e' he'
+    have offers := ((poolTrace_atCut (r := r) y n).rel (R := fun P Q => ∀ x ∈ P.2.2.1, x ∈ Q.2.2.1)
+      (fun _ _ h => h) (fun h h' x hx => h' x (h x hx)) fun e he => entry_offers_step hv y he).1
+    refine ⟨fun x hx => offers x (ih.1 x hx), fun hnr => ?_⟩
+    obtain ⟨ih₁, ih₂⟩ := ih.2 fun m h₁ h₂ => hnr m h₁ (by omega)
+    have h := (pools_event hv y n fun ⟨t, h⟩ => hnr n hkn n.lt_succ_self t h).1
+    exact ⟨fun x hx => h.1 x (ih₁ x hx), fun x hx => h.2.1 x (ih₂ x hx)⟩
 
 /-- **Fold an invariant of the ballot pools and the restart time forward through an event's call
 log**: one that holds at the event's cut and is kept by every logged entry holds before every
@@ -325,7 +239,9 @@ theorem pools_forward (y : V) (j : Nat)
     (step : ∀ e ∈ eventLog r y j, Q e.acPre.heads e.acPre.ptc e.acPre.restartTime →
       Q e.acPost.heads e.acPost.ptc e.acPost.restartTime) :
     ∀ e ∈ eventLog r y j, Q e.acPre.heads e.acPre.ptc e.acPre.restartTime :=
-  (poolTrace_atCut (r := r) y j).fwd (Q := fun P => Q P.1 P.2.1 P.2.2.2) h0 step
+  fun e he => let ⟨p, hp⟩ := List.mem_iff_getElem?.mp he
+    ((poolTrace_atCut (r := r) y j).forward (P := fun _ P => Q P.1 P.2.1 P.2.2.2) 0 h0
+      fun _ e he => step e (List.mem_of_getElem? he)).2 p e hp
 
 /-- **FG entries keep the ballot pools and the restart time.** -/
 theorem entry_fg_pools (y : V) {k : Nat} {e : LogEntry (Family.params (Reads.atCut r y k))}

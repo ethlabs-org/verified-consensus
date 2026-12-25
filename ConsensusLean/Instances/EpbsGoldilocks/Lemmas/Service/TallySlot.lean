@@ -1,6 +1,7 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Spec.Family
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.OwnEmit
 
 /-! # Tallies and PTC emissions of an AC call are of the current or the previous slot
 
@@ -43,51 +44,27 @@ private theorem TallyExt.trans {t : Time} {A U W : State sp.n} (h : TallyExt t A
   · exact hr' q h
   · exact hs q h
 
-private theorem TallyExt.modifyHead {t : Time} {A U W : State sp.n} {x : Tally sp.n}
-    (hx : U.tallies = x :: A.tallies) (hxs : sp.slot t ≤ x.slot + 1) (f : Tally sp.n → Tally sp.n)
-    (hW : W.tallies = U.tallies.modifyHead f) (hf : ∀ q, (f q).slot = q.slot) :
-    TallyExt t A W :=
-  ⟨[f x], by rw [hW, hx]; rfl, fun q hq => by
-    obtain rfl := List.mem_singleton.mp hq; rw [hf]; exact hxs⟩
+private theorem TallyExt.cons {t : Time} {A U : State sp.n} {q : Tally sp.n}
+    (h : U.tallies = q :: A.tallies) (hq : sp.slot t ≤ q.slot + 1) : TallyExt t A U :=
+  ⟨[q], h, List.forall_mem_singleton.mpr hq⟩
 
 private theorem optimistic_tallyExt (A : State sp.n) (Φ : Frame sp.n) (t : Time) :
     TallyExt t A (optimistic sp A Φ t) := by
   classical
-  have hA : TallyExt t A (if joined sp A t ∧ 0 < sp.slot t ∧ t < sp.ts (sp.slot t) + 2 * sp.Δ then
-      {A with tallies := ⟨.optimistic, Φ, t, sp.slot t, A.headView Φ (sp.slot t) ⊤, none, none,
-        none⟩ :: A.tallies} else A) := by
-    split
-    · exact ⟨[_], rfl, fun q hq => by obtain rfl := List.mem_singleton.mp hq; dsimp only; omega⟩
-    · exact .of_eq rfl
-  unfold optimistic
+  unfold optimistic record
   dsimp only
-  generalize (if joined sp A t ∧ 0 < sp.slot t ∧ t < sp.ts (sp.slot t) + 2 * sp.Δ then
-      {A with tallies := ⟨.optimistic, Φ, t, sp.slot t, A.headView Φ (sp.slot t) ⊤, none, none,
-        none⟩ :: A.tallies} else A) = U at hA ⊢
-  split
-  · exact hA
-  · unfold record
-    split
-    · exact hA
-    · exact hA
+  split <;> split_ifs <;> first
+    | exact .of_eq rfl
+    | exact .cons rfl (Nat.le_succ _)
 
 private theorem regular_tallyExt (A : State sp.n) (Φ : Frame sp.n) (t : Time) (s : Nat)
     (hs : sp.slot t ≤ s + 1) : TallyExt t A (regular sp A Φ t s) := by
   classical
-  have h1 : ∀ q ∈ [(⟨.regular, Φ, t, s, {A.headView Φ s ⊤ with
-      support := (A.headView Φ s (Goldilocks.AC.ETime.of (sp.ts s + 2 * sp.Δ))).support},
-      none, none, none⟩ : Tally sp.n)], sp.slot t ≤ q.slot + 1 := by
-    intro q hq; obtain rfl := List.mem_singleton.mp hq; exact hs
-  unfold regular
+  unfold regular record
   dsimp only
   split
-  · exact ⟨_, rfl, h1⟩
-  · split
-    · exact ⟨_, rfl, h1⟩
-    · unfold record
-      split
-      · exact ⟨_, rfl, h1⟩
-      · exact ⟨_, rfl, h1⟩
+  · exact .cons rfl hs
+  · split_ifs <;> exact .cons rfl hs
 
 /-- A walk adds one tally, of the previous slot. -/
 theorem walk_tally_slot (A : State sp.n) (Φ : Frame sp.n) (t : Time) (p q : Bool) :
@@ -111,11 +88,9 @@ private theorem tryHead_tallyExt (A : State sp.n) (Φ : Frame sp.n) (t : Time) (
   split
   · exact .of_eq rfl
   split
-  · exact ⟨[x], hx, fun q hq => by obtain rfl := List.mem_singleton.mp hq; exact hxs⟩
+  · exact .cons hx hxs
   refine TallyExt.trans ?_ (optimistic_tallyExt _ Φ t)
-  apply TallyExt.modifyHead hx hxs
-  · rw [receive_tallies _]
-  · intro _; rfl
+  exact .cons ((receive_tallies _ _ _ _).trans (congrArg (List.modifyHead _) hx)) hxs
 
 private theorem tick_tallyExt (A : State sp.n) (Φ : Frame sp.n) (t : Time) (k : Fin sp.n) :
     TallyExt t A (tick sp A Φ t k).1 := by
@@ -134,7 +109,7 @@ private theorem tick_tallyExt (A : State sp.n) (Φ : Frame sp.n) (t : Time) (k :
     generalize (if sp.slot t = 0 then A else regular sp A Φ t (sp.slot t - 1)) = U at hU ⊢
     split
     · obtain ⟨x, hx, hxs⟩ := walk_tally_slot U Φ t false true
-      refine hU.trans ⟨[x], ?_, fun q hq => by obtain rfl := List.mem_singleton.mp hq; exact hxs⟩
+      refine hU.trans (.cons (q := x) ?_ hxs)
       rw [receive_tallies _]
       exact hx
     · exact hU
@@ -156,7 +131,7 @@ theorem step_tally_slot (A : State sp.n) (Φ : Frame sp.n) (t : Time) (i : Fin s
     split
     · exact .of_eq rfl
     · obtain ⟨x, hx, hxs⟩ := walk_tally_slot (eraseState A) (eraseFrame Φ) t true false
-      exact ⟨[x], hx, fun q hq => by obtain rfl := List.mem_singleton.mp hq; exact hxs⟩
+      exact .cons hx hxs
   | toFG => exact .of_eq rfl
   | message m =>
     change TallyExt t A (tryHead sp (optimistic sp (receive sp (eraseState A) t m)
@@ -177,45 +152,12 @@ theorem step_tally_slot (A : State sp.n) (Φ : Frame sp.n) (t : Time) (i : Fin s
 theorem step_ptc_emit_slot (A : State sp.n) (Φ : Frame sp.n) (t : Time) (i : Fin sp.n)
     (call : (epbsAC sp).Call) :
     ∀ em ∈ ((epbsAC sp).step i A Φ t call).2, ∀ w, em.msg = .ptc w → w.slot = sp.slot t := by
-  classical
-  have th : ∀ (B : State sp.n) (Ψ : Frame sp.n), ∀ em ∈ (tryHead sp B Ψ t i).2, ∀ w,
-      em.msg = .ptc w → w.slot = sp.slot t := by
-    intro B Ψ em hem w hw
-    unfold tryHead at hem
-    dsimp only at hem
-    split at hem
-    · cases hem
-    rcases walk sp B Ψ t false with ⟨U, H, d⟩
-    split at hem
-    · cases hem
-    split at hem
-    · cases hem
-    obtain rfl := List.mem_singleton.mp hem
-    cases hw
   intro em hem w hw
-  cases call with
-  | tick =>
-    change em ∈ (tick sp (eraseState A) (eraseFrame Φ) t i).2 at hem
-    unfold tick at hem
-    dsimp only at hem
-    split at hem
-    · cases hem
-    split at hem
-    · exact th _ _ em hem w hw
-    split at hem
-    · generalize (if sp.slot t = 0 then eraseState A else
-        regular sp (eraseState A) (eraseFrame Φ) t (sp.slot t - 1)) = U at hem
-      split at hem
-      · obtain rfl := List.mem_singleton.mp hem
-        cases hw
-        rfl
-      · cases hem
-    · cases hem
-  | proposal => cases hem
-  | toFG => cases hem
-  | message m => exact th _ _ em hem w hw
-  | block B => exact th _ _ em hem w hw
-  | restart => cases hem
+  by_cases hc : call = .restart
+  · subst hc; cases hem
+  rcases (Family.step_emits A Φ t i call hc).2 em hem with ⟨a, ha, -⟩ | ⟨b, hb, hs, -⟩
+  · cases hw.symm.trans ha
+  · cases hw.symm.trans hb; exact hs
 
 end AC
 

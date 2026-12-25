@@ -87,42 +87,27 @@ theorem highLock_rootsComparable_before_deadline [Nonempty V]
     (hnt : r.2.cutTime n ≤ slotStart r Q.slot + r.1.ΔAC) :
     RootsComparable r l.target.root Q.root := by
   have hΔ : 0 < r.1.ΔAC := r.1.ΔAC_pos
-  have hL : (0 : Time) < 4 * r.1.ΔAC := by linarith
-  have hcoh := heldBlocks_coherent hv hnc
-  have hsubH := honestBlocks_subset_held (r := r)
-  have hinj : Set.InjOn (fun B : Beacon (Fintype.card V) => B.root) (HonestBlocks r) :=
-    hcoh.1.mono hsubH
-  have hk2 := ep.two_le_k
   have hgk := gstSlot_add_le_of_drained hD
-  have hpos : 0 < Q.slot := by omega
-  have hQH := honestProposal_mem_honestBlocks hv hnc hQ hpos
+  have hQH := honestProposal_mem_honestBlocks hv hnc hQ (by omega)
   have hls : l.slot ≤ Q.slot := jointLock_slot_le_of_cutTime hv (highLock_iff.mp hl).1 hn
     (c := Q.slot) (by
-      have : slotStart r (Q.slot + 1) = slotStart r Q.slot + 4 * r.1.ΔAC := by
-        simp only [slotStart, Nat.cast_add, Nat.cast_one, mul_add, mul_one]
       change r.2.cutTime n < slotStart r (Q.slot + 1)
+      rw [slotStart_succ]
       linarith)
-  have hF3 := committeeHonestHalf_of_healthy_gst hv hD.healthy (g_le_floor g (4 * r.1.ΔAC) hL)
-  obtain ⟨⟨R, hR, hRr⟩, c, jc, hjcn, hc, hcs, hext, hch, hcseat⟩ :=
-    refinedCountedBefore_of_run_horizon hv hF3 l n (highLock_iff.mp hl).1
   rcases Nat.lt_or_ge (l.slot + 1) Q.slot with h2 | h1
-  · exact rootsComparable_of_runExtends hv hnc ⟨R, hR, hRr⟩
+  · have hF := committeeHonestHalf_of_healthy_gst hv hD.healthy
+      (g_le_floor g (4 * r.1.ΔAC) (by linarith))
+    exact rootsComparable_of_runExtends hv hnc
+      (refinedCountedBefore_of_run_horizon hv hF l n (highLock_iff.mp hl).1).1
       (runExtends_proposal_of_drained hv hnc hD hQ hu (by linarith) hl hn (by linarith)
         (by omega))
   rcases Nat.lt_or_ge l.slot Q.slot with hlt | hge
   · exact prevSlotLines_of_drained hv hnc hD hQ hu (by linarith) hl hn hnt (by omega)
   -- a lock of `Q`'s slot: its counted ballot is an earlier honest HEAD of that slot
   have hls' : l.slot = Q.slot := by omega
-  have above {x : Node} {Y : Beacon (Fintype.card V)} (hY : Y ∈ HonestBlocks r)
-      (hyr : Y.root = x.root) (h : RunExtends r x c.target) : BallotAbove r x.root c := by
-    obtain ⟨B0, -, hE⟩ := runExtends_iff.mp h
-    have hxe : x = ⟨Y.root, x.status⟩ := by
-      cases x; simp only [Node.mk.injEq, and_true]; exact hyr.symm
-    rw [hxe] at hE
-    obtain ⟨T, hT, hTr, hYT⟩ := anc_of_extends (Φ := ⟨HonestBlocks r, B0, ∅⟩) hinj hY hE
-    exact ballotAbove_iff.mpr ⟨Y, hY, hyr, T, hT, hTr, hYT⟩
-  exact rootsComparable_of_common_ballot hcoh (above hR hRr hext)
-    (above hQH rfl (hEarlier c jc (by omega) hc hch (hls' ▸ hcseat) (hcs.trans hls')))
+  exact highLock_rootsComparable_of_counted hv hnc hD.healthy hQH hl
+    fun c jc hjc hc hch hseat hcs => hEarlier c jc (by omega) hc hch (hls' ▸ hseat)
+      (hcs.trans hls')
 
 /-- **The finalized blocks of an event by `Q`'s deadline are below `Q`.** At an event `j` of an
 honest node `y` ending by `ts(Q) + Δ`, whose earlier honest HEADs of `Q`'s slot extend
@@ -161,10 +146,7 @@ theorem deadlineCast_floor [Nonempty V] (hv : (epbsSystem ep V).Valid r)
     rcases castFinalized_comparable hv hnc hD.healthy.certsAgree hD.bound hA hi' hx hX hXh
       hj hy hLr (fun _ h => h) lines with h | h
     · have hFQ := (floorNotPast_iff.mp (floorNotPast_of_run hv hnc Q)) y (j + 1)
-        (Nat.succ_le_of_lt hj) hy (by
-          have : slotStart r (Q.slot + 1) = slotStart r Q.slot + 4 * r.1.ΔAC := by
-            simp only [slotStart, Nat.cast_add, Nat.cast_one, mul_add, mul_one]
-          linarith) h
+        (Nat.succ_le_of_lt hj) hy (by rw [slotStart_succ]; linarith) h
       rw [hFQ]
       exact .refl
     · exact h
@@ -229,12 +211,10 @@ theorem proposal_mem_viableHeads_of_drained [Nonempty V] (hv : (epbsSystem ep V)
     fun h => Goldilocks.Anc.mono (fun _ h => FGProjection.RunCuts.mem_heldBlocks.mpr
       ⟨y, j + 1, h⟩) h
   -- `Q` is above the reset height in the call store
-  obtain ⟨x, i', hi', hx, X', hX', hX'r, hX'h⟩ :=
-    highAt_iff.mp (highAt_proposal_of_drained hv hnc hD hQ hu (by linarith))
   have hhigh : rh + 1 ≤ ((fgBeforeCall r y j p).σ X.root).h := by
     rw [← (fgBeforeCall_sub_atCut (r := r) (y := y) (q := p) (Nat.lt_succ_self j)).2 X hX]
-    exact height_lt_of_highAnchor hv hnc hQH (highAt_iff.mpr ⟨x, i', hi', hx, X', hX', hX'r,
-      hX'h⟩) .refl (hsub hX)
+    exact height_lt_of_highAnchor hv hnc hQH
+      (highAt_proposal_of_drained hv hnc hD hQ hu (by linarith)) .refl (hsub hX)
   -- the call store holds no block of a later slot
   have hslot : ∀ Y ∈ (fgBeforeCall r y j p).tree, Y.slot ≤ X.slot + 1 := by
     have hTs : ∀ k < j + 1, ∀ e, r.2.events[k]? = some e → e.node = y → e.phase ≠ 0 →
@@ -242,10 +222,9 @@ theorem proposal_mem_viableHeads_of_drained [Nonempty V] (hv : (epbsSystem ep V)
       intro k hk e he _ _
       rw [← evtTime_of_getElem he]
       have h1 : evtTime r k ≤ r.2.cutTime (j + 1) := cutTime_le hv (by omega) hj
-      have h2 : slotStart r (X.slot + 1) = slotStart r X.slot + 4 * r.1.ΔAC := by
-        simp only [slotStart, Nat.cast_add, Nat.cast_one, mul_add, mul_one]
       change evtTime r k < slotStart r (X.slot + 1)
       rw [hcut, ht] at h1
+      rw [slotStart_succ]
       linarith
     intro Y hY
     have := (AC.lockSlot_iff.mp (Family.lockSlot_atCut r hv y (Nat.succ_le_of_lt hj) X.slot
