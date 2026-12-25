@@ -227,14 +227,14 @@ theorem occurs_of_quiet (F : ChainShapeFamily O Info) {L : Leaders (compiled F)}
       quiet_sleepy F K.contract V ha hn hf cap i Δ h₁
     rw [← hP] at hs hp
     exact ⟨E, rho, ⟨hA, hv.toStructuralValid, hv.unforged, hc⟩,
-      hst, ⟨sleepy rho q hv hc ((sleepy_iff rho).1 hs), hp⟩, hl⟩
+      hst, ⟨sleepy rho q hv hc (Sleepy.of_system hs), hp⟩, hl⟩
   sleepyGrowth cap i Δ h₁ := by
     obtain ⟨⟨E, rho⟩, q, hv, hc, hA, he, hs, hcs, -, -, hp, -, hg, -⟩ :=
       growing_live_witness F K.contract (Fintype.equivFin V).symm (three_le K.contract V ha hn) ha
         hn hf cap i Δ 0 0 0 h₁
     rw [← hP] at hcs hp
     exact ⟨E, rho, ⟨hA, hv.toStructuralValid, hv.unforged, hc⟩,
-      ⟨sleepy rho q hv hc ((sleepy_iff rho).1
+      ⟨sleepy rho q hv hc (Sleepy.of_system
       ⟨he.psync le_rfl (by rwa [hA]), hs, hcs⟩), hp⟩, hg⟩
   fewAwake cap _ ho k hk hθ := by
     obtain ⟨i, hi⟩ := quiet_stress F K.contract V ha hn hf ht cap ho k hk hθ
@@ -242,7 +242,7 @@ theorem occurs_of_quiet (F : ChainShapeFamily O Info) {L : Leaders (compiled F)}
     obtain ⟨⟨E, rho⟩, q, ⟨⟨hv, hc, hst⟩, hA⟩, ⟨hs, hp, hl⟩, hw, -⟩ := hi Δ h₁
     rw [← hP] at hs hp
     exact ⟨E, rho, ⟨hA, hv.toStructuralValid, hv.unforged, hc⟩,
-      hst, ⟨sleepy rho q hv hc ((sleepy_iff rho).1 hs), hp⟩, hl,
+      hst, ⟨sleepy rho q hv hc (Sleepy.of_system hs), hp⟩, hl,
       hw⟩
   healthy cap i Δ g h₁ _ := by
     obtain ⟨⟨E, rho⟩, q, ⟨⟨hv, hc, hst⟩, hA⟩, ⟨he, hs, hp, hl⟩, hg, -⟩ :=
@@ -268,7 +268,7 @@ theorem occurs_of_quiet (F : ChainShapeFamily O Info) {L : Leaders (compiled F)}
     subst hA
     rw [← hP] at ho
     exact ⟨E, rho, T, b₀, b₁, ⟨rfl, hv.toStructuralValid, hv.unforged, hc⟩, hst,
-      outage rho T b₀ b₁ q hv hc ((outage_iff rho _ _ _).1 ho), hk, hact⟩
+      outage rho T b₀ b₁ q hv hc (Outage.of_system ho), hk, hact⟩
   outageGrowth Δ k h₁ := by
     obtain ⟨⟨E, rho⟩, T, b₀, b₁, u, κ, q, hv, hc, hA, ho, hact, hk, hu, hκ, huf, w, t, h3, h4,
       h5, h6⟩ := growing_outage_witness F K.contract (Fintype.equivFin V).symm
@@ -276,7 +276,7 @@ theorem occurs_of_quiet (F : ChainShapeFamily O Info) {L : Leaders (compiled F)}
     subst hA
     rw [← hP] at ho
     exact ⟨E, rho, T, b₀, b₁, u, κ, ⟨rfl, hv.toStructuralValid, hv.unforged, hc⟩,
-      outage rho T b₀ b₁ q hv hc ((outage_iff rho _ _ _).1 ho), hk, hact, hu, hκ, huf, w, t, h3,
+      outage rho T b₀ b₁ q hv hc (Outage.of_system ho), hk, hact, hu, hκ, huf, w, t, h3,
       h5, h4, h6⟩
 
 end Occurs

@@ -7,6 +7,7 @@ import ConsensusLean.Lemmas.Model.Adequate
 import ConsensusLean.Lemmas.Model.OneRun
 import ConsensusLean.Lemmas.Problem.Facts.Network
 import ConsensusLean.Lemmas.Problem.Facts.Properties
+import ConsensusLean.Lemmas.Problem.SleepyIn
 import ConsensusLean.Lemmas.Tactic.Linarith
 
 @[expose] public section
@@ -325,9 +326,10 @@ theorem outage {T : Time} (hT : OutageTimes K.params E.ΔAC T b₀ b₁) :
   have hh : (base.blackout b₀ b₁ inj).horizon = base.point.horizon := Run.withEvents_horizon _ _
   refine ⟨hT, Run.blackout_net S.injects S.horizon S.delay S.txs, ?_, fun δ _ _ => ?_⟩
   · rw [Run.blackout_point]
-    exact point_eta S.awake S.faulty ha hroom _ _ _ _ _
+    exact (point_eta S.awake S.faulty ha hroom _ _ _ _ _).sleepyIn
   · rw [S.committee_eq, Run.blackout_point, hh]
-    exact point_committee S.awake S.faulty ha hroom S.fit _ _ _ hc
+    exact EnvPoint.sleepyIn_iff_committee.2
+      (point_committee S.awake S.faulty ha hroom S.fit _ _ _ hc)
 
 /-- A synchronous run of these validators, faults and selection is sleepy. -/
 private theorem sleepy_of {rho : Model.Run F E} (hk : rho.key = base.key) (hs : rho.sel = base.sel)
@@ -341,10 +343,12 @@ private theorem sleepy_of {rho : Model.Run F E} (hk : rho.key = base.key) (hs : 
   have hh : rho.horizon = b := congrArg EnvPoint.horizon hp
   refine ⟨hnet, ?_, ?_⟩
   · rw [hp]
-    exact point_sleepy (p := { base.point with horizon := b }) S.awake S.faulty ha hroom _ _ _ _
+    exact (point_sleepy (p := { base.point with horizon := b }) S.awake S.faulty ha hroom
+      _ _ _ _).sleepyIn
   · rw [hc, hp, hh]
-    exact point_committee (p := { base.point with horizon := b }) S.awake S.faulty ha hroom S.fit
-      _ _ _ (mul_nonneg (Int.natCast_nonneg _) E.ΔAC_pos.le)
+    exact EnvPoint.sleepyIn_iff_committee.2
+      (point_committee (p := { base.point with horizon := b }) S.awake S.faulty ha hroom S.fit
+        _ _ _ (mul_nonneg (Int.natCast_nonneg _) E.ΔAC_pos.le))
 
 /-- **The run is sleepy until the outage starts.** -/
 theorem sleepy_before {b : Time} (hb : b ≤ b₀) (hbh : b ≤ base.horizon) :

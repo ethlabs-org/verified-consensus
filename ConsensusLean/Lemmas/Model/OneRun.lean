@@ -4,6 +4,7 @@ public import ConsensusLean.Spec.Occurs
 public import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Model.Adequate
 import ConsensusLean.Lemmas.Model.SysLog
+import ConsensusLean.Lemmas.Problem.SleepyIn
 
 public section
 
@@ -31,11 +32,20 @@ abbrev Advert.contract (K : Advert) : Contract ProgressReq :=
 theorem selected_eq (rho : Run F E) :
     (sysExternal O F V).selected E (rho.key, rho.sel) = committee rho := by rfl
 
-theorem sleepy_iff (rho : Run F E) :
-    (sysOf O F V).Sleepy (sysExternal O F V) K.contract ⟨E, rho⟩ ↔ Sleepy K rho := by
+theorem Sleepy.of_system {rho : Run F E}
+    (h : (sysOf O F V).Sleepy (sysExternal O F V) K.contract ⟨E, rho⟩) : Sleepy K rho := by
   unfold Sleepy
   rw [← selected_eq rho]
-  exact and_congr (sysOf_delivers_iff rho _ _) Iff.rfl
+  exact ⟨(sysOf_delivers_iff rho _ _).1 h.1, h.2.1.sleepyIn,
+    EnvPoint.sleepyIn_iff_committee.2 h.2.2⟩
+
+theorem sleepy_iff [Nonempty V] (rho : Run F E) :
+    (sysOf O F V).Sleepy (sysExternal O F V) K.contract ⟨E, rho⟩ ↔ Sleepy K rho := by
+  refine ⟨Sleepy.of_system, fun h => ?_⟩
+  unfold Sleepy at h
+  rw [← selected_eq rho] at h
+  exact ⟨(sysOf_delivers_iff rho _ _).2 h.1, EnvPoint.sleepyIn_univ_iff.1 h.2.1,
+    EnvPoint.sleepyIn_iff_committee.1 h.2.2⟩
 
 theorem healthy_iff (rho : Run F E) (g : Time) :
     (sysOf O F V).Healthy (sysExternal O F V) K.contract g ⟨E, rho⟩ ↔
@@ -45,13 +55,23 @@ theorem healthy_iff (rho : Run F E) (g : Time) :
   exact and_congr (sysOf_delivers_iff rho _ _)
     (and_congr Iff.rfl (and_congr (sysOf_slowWithin_iff rho _ _) Iff.rfl))
 
-theorem outage_iff (rho : Run F E) (T b₀ b₁ : Time) :
-    (sysOf O F V).Outage (sysExternal O F V) K.contract T b₀ b₁ ⟨E, rho⟩ ↔
-      Outage K rho T b₀ b₁ := by
+theorem Outage.of_system {rho : Run F E} {T b₀ b₁ : Time}
+    (h : (sysOf O F V).Outage (sysExternal O F V) K.contract T b₀ b₁ ⟨E, rho⟩) :
+    Outage K rho T b₀ b₁ := by
   unfold Outage
   rw [← selected_eq rho]
-  exact and_congr Iff.rfl (and_congr
-    (and_congr (sysOf_delivers_iff rho _ _) (sysOf_delivers_iff rho _ _)) Iff.rfl)
+  exact ⟨h.1, h.2.1.imp (sysOf_delivers_iff rho _ _).1 (sysOf_delivers_iff rho _ _).1,
+    h.2.2.1.sleepyIn, fun δ h0 h1 => EnvPoint.sleepyIn_iff_committee.2 (h.2.2.2 δ h0 h1)⟩
+
+theorem outage_iff [Nonempty V] (rho : Run F E) (T b₀ b₁ : Time) :
+    (sysOf O F V).Outage (sysExternal O F V) K.contract T b₀ b₁ ⟨E, rho⟩ ↔
+      Outage K rho T b₀ b₁ := by
+  refine ⟨Outage.of_system, fun h => ?_⟩
+  unfold Outage at h
+  rw [← selected_eq rho] at h
+  exact ⟨h.1, h.2.1.imp (sysOf_delivers_iff rho _ _).2 (sysOf_delivers_iff rho _ _).2,
+    EnvPoint.sleepyIn_univ_iff_eta.1 h.2.2.1,
+    fun δ h0 h1 => EnvPoint.sleepyIn_iff_committee.1 (h.2.2.2 δ h0 h1)⟩
 
 private theorem untag_evidence (rho : Run F E) (d : Time) :
     {o' | (⟨E, o'⟩ : (sysOf O F V).Obs) ∈ (sysOf O F V).honestEvidenceBy ⟨E, rho⟩ d} =
@@ -92,13 +112,17 @@ theorem sleepyRun_of_rows
         (fun r => ((sysOf O F V).trace r).ProtectedReadyFrom ((sysOf O F V).cDur K.contract r) g
           (resilienceTarget (sysOf O F V).schema g) T ((sysOf O F V).recoveryAt K.contract b₁ r)))
     (rho : Run F E) (hv : rho.ExecutionValid) (hc : ¬ rho.HashCollision) :
-    SleepyRun L K rho (Sleepy K rho) (Outage K rho) where
-  sleepySafe cap g hf hg hS := (safe cap g (nonfinal hf) hg ⟨E, rho⟩ hv
-    ((sleepy_iff rho).2 hS)).resolve_right hc
-  sleepyLive cap g hf hg i hS hP := (live cap g (nonfinal hf) hg i ⟨E, rho⟩ hv
-    ⟨(sleepy_iff rho).2 hS, hP⟩).resolve_right hc
-  persists g hg T b₀ b₁ hO := (persists g hg T b₀ b₁ ⟨E, rho⟩ hv
-    ((outage_iff rho _ _ _).2 hO)).resolve_right hc
+    SleepyRun L K rho (Sleepy K rho) (Outage K rho) := by
+  rcases isEmpty_or_nonempty V with _ | _
+  · exact ⟨fun _ _ _ _ _ => ⟨fun v => isEmptyElim v, fun v => isEmptyElim v⟩,
+      fun _ _ _ _ _ _ _ _ _ _ _ _ _ v => isEmptyElim v, fun _ _ _ _ _ _ v => isEmptyElim v⟩
+  exact {
+    sleepySafe := fun cap g hf hg hS => (safe cap g (nonfinal hf) hg ⟨E, rho⟩ hv
+      ((sleepy_iff rho).2 hS)).resolve_right hc
+    sleepyLive := fun cap g hf hg i hS hP => (live cap g (nonfinal hf) hg i ⟨E, rho⟩ hv
+      ⟨(sleepy_iff rho).2 hS, hP⟩).resolve_right hc
+    persists := fun g hg T b₀ b₁ hO => (persists g hg T b₀ b₁ ⟨E, rho⟩ hv
+      ((outage_iff rho _ _ _).2 hO)).resolve_right hc }
 
 /-- The healthy guarantees on a run without a forgery or a collision, from the system-level
 table. -/
@@ -206,17 +230,17 @@ theorem occurs_of_realizable_on {W : (sysOf O F V).Run → Prop}
   sleepy cap i Δ h₁ := by
     obtain ⟨⟨E, rho⟩, ⟨⟨hv, hc, hst⟩, ha⟩, ⟨hs, hp, ht⟩⟩ := h.sleepy cap i Δ h₁
     exact ⟨E, rho, ⟨ha, (hW _ hv).toStructuralValid, (hW _ hv).unforged, hc⟩, hst,
-      ⟨sleepy rho hv hc ((sleepy_iff rho).1 hs), hp⟩, ht⟩
+      ⟨sleepy rho hv hc (Sleepy.of_system hs), hp⟩, ht⟩
   sleepyGrowth cap i Δ h₁ := by
     obtain ⟨⟨E, rho⟩, hv, hc, ha, ⟨hs, hp, -⟩, hg⟩ := h.sleepyGrowth cap i Δ h₁
     exact ⟨E, rho, ⟨ha, (hW _ hv).toStructuralValid, (hW _ hv).unforged, hc⟩,
-      ⟨sleepy rho hv hc ((sleepy_iff rho).1 hs), hp⟩, hg⟩
+      ⟨sleepy rho hv hc (Sleepy.of_system hs), hp⟩, hg⟩
   fewAwake cap hc ho k hk hθ := by
     obtain ⟨i, hi⟩ := h.sleepyStress cap (nonfinal hc) ho k hk hθ
     refine ⟨i, fun Δ h₁ => ?_⟩
     obtain ⟨⟨E, rho⟩, ⟨⟨hv, hx, hst⟩, ha⟩, ⟨hs, hp, ht⟩, hw⟩ := hi Δ h₁
     exact ⟨E, rho, ⟨ha, (hW _ hv).toStructuralValid, (hW _ hv).unforged, hx⟩, hst,
-      ⟨sleepy rho hv hx ((sleepy_iff rho).1 hs), hp⟩, ht, hw⟩
+      ⟨sleepy rho hv hx (Sleepy.of_system hs), hp⟩, ht, hw⟩
   healthy cap i Δ g h₁ h₂ := by
     obtain ⟨⟨E, rho⟩, ⟨⟨hv, hc, hst⟩, ha⟩, ⟨he, hs, hp, ht⟩, hg⟩ :=
       h.healthy cap i Δ g h₁ h₂
@@ -233,13 +257,13 @@ theorem occurs_of_realizable_on {W : (sysOf O F V).Run → Prop}
     obtain ⟨⟨E, rho⟩, T, b₀, b₁, ⟨⟨hv, hc, hst⟩, ha⟩, ho, hact, hk⟩ := h.outage Δ k h₁
     subst ha
     exact ⟨E, rho, T, b₀, b₁, ⟨rfl, (hW _ hv).toStructuralValid, (hW _ hv).unforged, hc⟩, hst,
-      outage rho T b₀ b₁ hv hc ((outage_iff rho _ _ _).1 ho), hk, hact⟩
+      outage rho T b₀ b₁ hv hc (Outage.of_system ho), hk, hact⟩
   outageGrowth Δ k h₁ := by
     obtain ⟨⟨E, rho⟩, T, b₀, b₁, u, κ, hv, hc, ha, ho, hact, hk, hu, hκ, huf, w, t, h3, h4, h5,
       h6⟩ := h.outageGrowth Δ k h₁
     subst ha
     exact ⟨E, rho, T, b₀, b₁, u, κ, ⟨rfl, (hW _ hv).toStructuralValid, (hW _ hv).unforged, hc⟩,
-      outage rho T b₀ b₁ hv hc ((outage_iff rho _ _ _).1 ho), hk, hact, hu, hκ, huf, w, t,
+      outage rho T b₀ b₁ hv hc (Outage.of_system ho), hk, hact, hu, hκ, huf, w, t,
       h3, h5, h4, h6⟩
 
 /-- The system-level witnesses give the one-run ones. -/
@@ -249,7 +273,7 @@ theorem occurs_of_realizable
     (fun _ _ _ _ h => h) (fun _ _ _ h => h) (fun _ _ _ _ _ _ h => h)
 
 /-- The one-run witnesses give the system-level ones: `Occurs` drops nothing. -/
-theorem realizable_of_occurs (h : Occurs L K (regimes K) V) :
+theorem realizable_of_occurs [Nonempty V] (h : Occurs L K (regimes K) V) :
     Realizable (sysOf O F V) (L.progress V) K.contract where
   sleepy cap i Δ h₁ := by
     obtain ⟨E, rho, ⟨ha, hs₀, hf, hc⟩, hst, ⟨hs, hp⟩, ht⟩ := h.sleepy cap i Δ h₁
