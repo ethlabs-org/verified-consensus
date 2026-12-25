@@ -391,7 +391,7 @@ on five validators. -/
 theorem occurs_without_assumptions (S : Setup) (h : S.δt = 5)
     (hq : ∀ gp, S.quorum gp = .stock gp.n gp.hn) : IsEmpty (ContractAssumptions S) ∧
     SleepyOccurs (goldilocksLeaders S) (goldilocksSleepyAdvert S)
-      (regimes (goldilocksLeaders S) (goldilocksSleepyAdvert S)) (Fin 5) :=
+      (regimes (goldilocksSleepyAdvert S)) (Fin 5) :=
   ⟨⟨fun A => by have := A.six_le_δt; omega⟩, (Consensus.Goldilocks.regimesOccur S (Fin 5) hq).1
     ((Params.OptimalFaultTolerance.room_iff ⟨rfl, rfl, rfl⟩ _).2 (by decide))⟩
 
@@ -411,7 +411,7 @@ theorem meetsObligations_realizable_small :
 `regimesOccur` gives runs in every regime. -/
 theorem goldilocksCorrect_occurs_small :
     Occurs (goldilocksLeaders setupSmall) (goldilocksAdvert assumptionsSmall)
-      (regimes (goldilocksLeaders setupSmall) (goldilocksAdvert assumptionsSmall)) (Fin 5) :=
+      (regimes (goldilocksAdvert assumptionsSmall)) (Fin 5) :=
   (Consensus.Goldilocks.regimesOccur setupSmall (Fin 5) fun _ => rfl).2 assumptionsSmall
     (((meetsObligations_optimalFaultTolerance setupSmall assumptionsSmall).room_iff _).mpr
       (by decide))
@@ -421,10 +421,10 @@ signature was forged and no collision was seen, so the sleepy guarantees hold. -
 theorem sleepyCorrect_without_failure :
     ∃ (E : Env (Fin 5)) (rho : Model.Run (goldilocksFamily setupSmall) E),
       rho.StructuralValid ∧ ¬ rho.Forgery ∧ ¬ rho.HashCollision ∧
-      Sleepy (goldilocksLeaders setupSmall) (goldilocksSleepyAdvert setupSmall) rho ∧
+      Sleepy (goldilocksSleepyAdvert setupSmall) rho ∧
       SleepyRun (goldilocksLeaders setupSmall) (goldilocksSleepyAdvert setupSmall) rho
-        (Sleepy (goldilocksLeaders setupSmall) (goldilocksSleepyAdvert setupSmall) rho)
-        (Outage (goldilocksLeaders setupSmall) (goldilocksSleepyAdvert setupSmall) rho) := by
+        (Sleepy (goldilocksSleepyAdvert setupSmall) rho)
+        (Outage (goldilocksSleepyAdvert setupSmall) rho) := by
   obtain ⟨E, rho, ⟨-, hs, hf, hc⟩, -, ⟨h, -⟩, -⟩ := goldilocksCorrect_occurs_small.sleepy
     .available ⟨1, assumptionsSmall.deepAdmits_one⟩ 2 (by decide)
   exact ⟨E, rho, hs, hf, hc, h, ((Consensus.Goldilocks.goldilocksCorrect.2 setupSmall

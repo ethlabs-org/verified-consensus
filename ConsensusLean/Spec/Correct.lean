@@ -59,9 +59,9 @@ def evidenceBy (rho : Run F E) (d : Time) : Set (protoOf F E).Object :=
     o ∈ rho.ViewIdx v i}
 
 /-- The committee whose participation the regimes bound at `t`: the validators selected for the
-leaders' observed role, or everybody if there is none. -/
-def committee (L : Leaders F) (rho : Run F E) (t : Time) : Finset V :=
-  match L.committee (pubOf E) t with
+role that the protocol names (`Protocol.participationRole`), or everybody if it names none. -/
+def committee (rho : Run F E) (t : Time) : Finset V :=
+  match (protoOf F E).participationRole t with
   | none => Finset.univ
   | some r => (rho.sel r).map rho.key.toEmbedding
 
@@ -132,7 +132,7 @@ delays; and fewer than `βK` of every nonempty committee compromised by the hori
 def Healthy (g : Time) : Prop :=
   rho.log.PSync rho.point g ∧ rho.point.HealthyOn K.params.β g rho.horizon ∧
     rho.log.SlowWithin rho.point (delays rho K.params.slowDelay) g ∧
-    rho.point.CommitteeHealthyOn (committee L rho) K.params.βK (max g 0) rho.horizon
+    rho.point.CommitteeHealthyOn (committee rho) K.params.βK (max g 0) rho.horizon
 
 /-- **Sleepy**: synchrony throughout; at every time the ready validators make up more than
 fraction `θ` of the ready and the compromised ones (a majority at `θ = ½`), among all validators
@@ -142,7 +142,7 @@ def Sleepy : Prop :=
   rho.log.PSync rho.point 0 ∧
     rho.point.SleepyOn K.params.θ (delays rho K.params.catchUp) (delays rho K.params.ahead) 0
       rho.horizon ∧
-    rho.point.CommitteeSleepyOn (committee L rho) K.params.θ 0 (delays rho K.params.catchUp)
+    rho.point.CommitteeSleepyOn (committee rho) K.params.θ 0 (delays rho K.params.catchUp)
       (delays rho K.params.committeeAhead) 0 rho.horizon
 
 /-- **Outage on `[b₀, b₁)`, armed at `T`**: `T` is at least `lag` delays before `b₀` and the
@@ -159,7 +159,7 @@ def Outage (T b₀ b₁ : Time) : Prop :=
   OutageTimes K.params E.ΔAC T b₀ b₁ ∧ rho.log.OutageNet rho.point b₀ b₁ ∧
     rho.point.EtaSleepyOn K.params.θ η c (delays rho K.params.ahead) 0 rho.horizon ∧
     ∀ δ, 0 ≤ δ → δ ≤ η →
-      rho.point.CommitteeSleepyOn (fun t => committee L rho (max 0 (t - δ))) K.params.θ η c
+      rho.point.CommitteeSleepyOn (fun t => committee rho (max 0 (t - δ))) K.params.θ η c
         (delays rho K.params.committeeAhead) 0 rho.horizon
 
 /-! ## Guarantees under the regimes -/
@@ -207,12 +207,12 @@ def AlwaysCorrect (F : ProtocolFamily O) (txs : ∀ pub, (F pub).Object → List
 /-- **Correct when sleepy**: the sleepy guarantees, or cryptography failed. -/
 def SleepyCorrect (L : Leaders F) (K : Advert) : Prop :=
   ∀ (V : Type) [Fintype V] [DecidableEq V] (E : Env V) (rho : Run F E), rho.StructuralValid →
-    SleepyRun L K rho (Sleepy L K rho) (Outage L K rho) ∨ rho.Forgery ∨ rho.HashCollision
+    SleepyRun L K rho (Sleepy K rho) (Outage K rho) ∨ rho.Forgery ∨ rho.HashCollision
 
 /-- **Correct when healthy**: the healthy guarantees, or cryptography failed. -/
 def HealthyCorrect (L : Leaders F) (K : Advert) : Prop :=
   ∀ (V : Type) [Fintype V] [DecidableEq V] (E : Env V) (rho : Run F E), rho.StructuralValid →
-    HealthyRun L K rho (Healthy L K rho) ∨ rho.Forgery ∨ rho.HashCollision
+    HealthyRun L K rho (Healthy K rho) ∨ rho.Forgery ∨ rho.HashCollision
 
 /-! ## A run cut short -/
 

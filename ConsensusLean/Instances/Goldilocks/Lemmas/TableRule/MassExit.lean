@@ -34,9 +34,9 @@ variable {O : OutputSchema} {F : ProtocolFamily O} {V : Type} [Fintype V] [Decid
 final blocks are fresh. Both are proved for every valid run, before any example. -/
 structure HealthyRows (L : Leaders F) (K : Advert) (M : Mechanism) (N : Host F (pubOf E))
     (rho : Run F E) (i : K.Idx) (gst : Time) : Prop where
-  requested : HealthyService L K rho gst → FaultsBelow K M N rho →
+  requested : HealthyService K rho gst → FaultsBelow K M N rho →
     LedOn L K rho .final i (readyFrom K rho gst) rho.horizon → Requested K N rho i gst
-  fresh : HealthyService L K rho gst → FaultsBelow K M N rho →
+  fresh : HealthyService K rho gst → FaultsBelow K M N rho →
     LedOn L K rho .final i (readyFrom K rho gst) rho.horizon →
       ∃ D R, D < 4 * (K.params.latency .final i + 1) ∧
         D + R ≤ 4 * (K.params.latency .final i + 1) ∧
@@ -142,7 +142,7 @@ theorem applied_from {s : Time} (hs : 0 ≤ s) (one : 1 ≤ r) (hM : M.HandsOver
     (settles : M.Settles r) (hc : 1 ≤ K.params.catchUp)
     (awake : ∀ v t, E.awake v t = true) {i : K.Idx}
     (rows : HealthyRows L K M N rho i 0) (facts : NodeFacts K M N rho)
-    (service : HealthyService L K rho 0) (bound : FaultsBelow K M N rho)
+    (service : HealthyService K rho 0) (bound : FaultsBelow K M N rho)
     (led : LedOn L K rho .final i (readyFrom K rho 0) rho.horizon)
     (late : s + appliedBy r K E i ≤ rho.horizon) {w : V}
     (hw : w ∉ rho.faultyAt (s + appliedBy r K E i)) :
@@ -192,7 +192,7 @@ theorem applied_from {s : Time} (hs : 0 ≤ s) (one : 1 ≤ r) (hM : M.HandsOver
 theorem applied (one : 1 ≤ r) (hM : M.HandsOver) (settles : M.Settles r) (hc : 1 ≤ K.params.catchUp)
     (awake : ∀ v t, E.awake v t = true) {i : K.Idx}
     (rows : HealthyRows L K M N rho i 0) (facts : NodeFacts K M N rho)
-    (service : HealthyService L K rho 0) (bound : FaultsBelow K M N rho)
+    (service : HealthyService K rho 0) (bound : FaultsBelow K M N rho)
     (led : LedOn L K rho .final i (readyFrom K rho 0) rho.horizon)
     (late : appliedBy r K E i ≤ rho.horizon) {w : V} (hw : w ∉ rho.faultyAt (appliedBy r K E i)) :
     ∃ k, HonestCut rho w k ∧
@@ -270,7 +270,7 @@ theorem faultsBelow_of_massExit (one : 1 ≤ r) (hM : M.HandsOver) (settles : M.
     push Not at h
     exact hX (Finset.eq_univ_of_forall h)
   have facts' := facts rho' hv' hnc'
-  have service' : HealthyService L K rho' 0 := by
+  have service' : HealthyService K rho' 0 := by
     have eager' := Model.Run.truncate_eagerFrom hv hb eager
     refine ⟨eager'.psync le_rfl hΔ, fun v t _ _ _ => awake v t, eager'.slowWithin le_rfl hΔ,
       fun t _ _ hC => ?_⟩
