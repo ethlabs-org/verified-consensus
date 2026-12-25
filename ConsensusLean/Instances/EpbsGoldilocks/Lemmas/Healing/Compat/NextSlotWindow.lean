@@ -55,7 +55,7 @@ variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSyst
 
 open Classical in
 /-- **An honest supporter of an optimistic writer's quorum**, honest at the horizon and seated
-in the slot's committee (`optimisticSupporter_emitted` with both facts kept): three quarters of
+in the slot's committee (`optimistic_supporter_emitted` with both facts kept): three quarters of
 the committee support the confirmed node and fewer than half of the seats are faulty. -/
 private theorem honest_optimistic_supporter (hv : (epbsSystem ep V).Valid r) {s : Nat}
     (hHalf : 2 * ((r.2.sel (.c1 s)).filter fun k =>

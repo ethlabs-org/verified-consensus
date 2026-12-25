@@ -9,7 +9,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FutureSlot
 At its tick of time `4` the node proposes `it1` (`o4`), admits its beacon `blk it1` at time `4`
 (`ingest_o4`), queues the envelope binding it (`release_env`), releases that envelope at its
 receive duty and records its own sample (`recordOwn_env`). These facts enter the invariant as
-requirements, so they hold at every later cut (`inv_event4`, `inv_event5`). -/
+requirements, so they hold at every later cut (`inv_event4`). -/
 
 namespace Consensus.EpbsGoldilocks.SoloRun
 

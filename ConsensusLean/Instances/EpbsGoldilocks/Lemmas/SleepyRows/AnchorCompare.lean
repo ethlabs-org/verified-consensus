@@ -113,8 +113,8 @@ theorem anchor_comparable_atCut_raw {r : (epbsSystem ep V).Run} {st : Start}
       (erased hbΦ) h)
 
 /-- **The read cut's head covers a PENDING node compatible with every node confirmed from the start
-on** (the `HeadCover` shape at cut `k`): the node is below the finalized root, or it lies in the
-frame between the finalized root and the output head. The anchor is comparable with the node
+on**: the node is below the finalized root, or it lies in
+the frame between the finalized root and the output head. The anchor is comparable with the node
 (`anchor_comparable_atCut_raw`); below the anchor the node is below the output head, and above it
 the output walk's per-step conditions (`hStatus`, `hWin`, as in `outputHead_extends_of_path`) carry
 the walk to it. -/

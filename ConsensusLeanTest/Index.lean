@@ -33,7 +33,7 @@ proves is its own statement (compiled in the gate). The declaration check
 
 Kept here: the endpoint theorems, every theorem of the rejecting-test files
 (`Problem`, `Network`, `Regimes`, `CorrectProtocol`, `Continuation`, `Leaks`, `Vacuity`), the
-names cited by `Gaps` and the Goldilocks sheet, the former audit list, and every name cited by
+names cited by `Gaps`, and every name cited by
 the docs that check.sh step 12 checks against this file (`doc_name_files` in
 `scripts/boundaries.toml`). -/
 

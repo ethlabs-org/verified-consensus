@@ -327,12 +327,12 @@ theorem readDomainAlong_of_sleepy_ready (sleepy : SleepyFrom r s₀)
       hiR.above).imp (fun h => ⟨X, h, rfl⟩)
       fun ⟨C, hC, hb⟩ => ⟨eraseBlock C, viableTree_erase' hC, hb⟩
 
-/-- **`ReadDomainAlong` in a sleepy run, for reads below their record that are not a FULL
-record.** At each AC call `(j, p)` from the selection `(j₀, q)` of the record `c` to `k`, the call
-store holds `c`'s beacon (the selection's candidate, kept by the store), hence `x`'s; its finalized
-tip is below `x` (the post-event tip is anchored and not above `x`); honest rows name blocks
-comparable with `c`, so blocks on `c`'s line are viable; and FULL payloads strictly below `c` are
-ready in the call's pre-state (`armed_call_ready_below`). The read must lie below the record
+/-- **The read domain along the calls of a sleepy run, for reads below their record that are not a
+FULL record.** At each AC call `(j, p)` from the selection `(j₀, q)` of the record `c` to `k`, the
+call store holds `c`'s beacon (the selection's candidate, kept by the store), hence `x`'s; its
+finalized tip is below `x` (the post-event tip is anchored and not above `x`); honest rows name
+blocks comparable with `c`, so blocks on `c`'s line are viable; and FULL payloads strictly below `c`
+are ready in the call's pre-state (`armed_call_ready_below`). The read must lie below the record
 (`hxc`; a read at the finalized floor above an older record can be absent from earlier stores),
 and must not be a FULL record (its sample can arrive after the selection). -/
 theorem readDomainAlong_of_sleepy_le (sleepy : SleepyFrom r s₀)

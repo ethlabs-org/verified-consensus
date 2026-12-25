@@ -6,7 +6,7 @@ public import ConsensusLeanTest.EpbsGoldilocks.G4bRejection.Kit
 /-! # G4(a) payload timeliness: an AC retreat that valid runs exclude
 
 AC retreat on a posited view, excluded on every valid run: a payload is received with its envelope.
-Not a G4(a) counterexample. The M3 plan's §2.4 sample-timeliness check. `X` (root 1, slot 1,
+Not a G4(a) counterexample. A check that samples are timely. `X` (root 1, slot 1,
 digest 7) is a faulty self-build; its slot-1 C1 votes are honest origin votes on `(X, PENDING)`. The
 honest slot-2 proposal `C` (root 2) binds `X` FULL. A faulty PTC majority says YES on `X`, and the
 faulty builder gives the envelope to the slot-2 proposer only, just before its tick.

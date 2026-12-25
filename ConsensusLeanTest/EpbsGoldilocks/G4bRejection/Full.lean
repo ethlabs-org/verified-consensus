@@ -5,8 +5,8 @@ public import ConsensusLeanTest.EpbsGoldilocks.G4bRejection.Kit
 
 /-! # G4(b) optimistic FULL (`OptimisticFullRead`): a pre-GST fast lock vetoes `(b, FULL)`
 
-AC-level obstruction; full-run counterexample open. The AC-level regression of the M3 plan's
-§2.1 FULL variant, with an older conflicting target instead of a second slot-`s` proposal. Slots
+AC-level obstruction; full-run counterexample open. The FULL variant
+of `Beacon`, with an older conflicting target instead of a second slot-`s` proposal. Slots
 `10, 11, 12` stand for `s−1, s, s+1`. `P` (root 1, slot 10, digest 7) is the honest head; the
 honest proposal `b` (root 3, slot 11, another key) binds `P` FULL, and `L` holds `P`'s envelope
 and sample, as admitting `b` requires. The faulty sole C1 seat `f` of slot 11, selected before

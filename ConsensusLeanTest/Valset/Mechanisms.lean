@@ -10,7 +10,9 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.Runs
 
 public section
 
-/-! # Mechanisms: other values, and what the statement rejects -/
+/-! # Mechanisms: other values, and what an older statement rejects
+
+The statement is `Correct` of `Milestones/TableRule/Statement.lean`. It is no longer certified. -/
 
 namespace Consensus.Goldilocks.TableRule
 open Model FG Shape DynastyRule Goldilocks.AsChainShape
@@ -144,7 +146,8 @@ theorem counts_with (S : Setup) (M : Mechanism) (pub : Public) (hn : 1 ≤ pub.n
 /-! ## Six validators: two exit, and only then turn faulty
 
 A bound that charges old tables with the faults at the end of the run says nothing about this run
-(two of six are not less than a third). The statement must cover it. -/
+(two of six are not less than a third). `six_covered` shows that the older statement covers such a
+run, if there is one: no theorem here gives a run that meets its conditions. -/
 
 /-- The exit of key `k` with nonce `1`. -/
 def exitNonceOne (k : Nat) : Tx := Nat.pair (k + 1) (Nat.pair 0 1)
@@ -155,10 +158,10 @@ theorem six_after_exits :
   fin_cases i <;> simp [Valset.weightsOf, Valset.Request.decode, exitNonceOne, Valset.applyRequest,
     Valset.genesis, Nat.unpair_pair, Function.update]
 
-/-- **The six-validator run is covered.** Only the keys `0` and `1` ever turn faulty, `W` after an
-honest node finalized a block whose tables all apply both exits, and there are no other requests.
-Then the bound on the active set holds, so with recent checkpoints the healthy premise does,
-although a third of all validators are faulty at the end. -/
+/-- **Every such six-validator run is covered.** Only the keys `0` and `1` ever turn faulty, `W`
+after an honest node finalized a block whose tables all apply both exits, and there are no other
+requests. Then the bound on the active set holds, so with recent checkpoints the healthy premise
+does, although a third of all validators are faulty at the end. -/
 theorem six_covered {O : OutputSchema} {F : ProtocolFamily O} {V : Type} [Fintype V]
     [DecidableEq V] {E : Env V} {K : Advert} {M : Mechanism} {N : Host F (pubOf E)}
     {rho : Run F E} {W : Time} (hv : rho.ExecutionValid) (hW : 0 < W) (hM : M.Forward)

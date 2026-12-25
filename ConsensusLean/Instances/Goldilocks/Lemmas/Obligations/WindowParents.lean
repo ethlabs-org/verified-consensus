@@ -24,17 +24,11 @@ public section
 
 /-! # Goldilocks Obligations: parents above a crossing report
 
-Case (A) of `window_justifies_or_crossed` is an honest report `C` with `h < σ[C].h`. Through C3
-(`Healed.c3`) it bounds the parents of later honest proposals.
+An honest report `C` with `h < σ[C].h` bounds the parents of later honest proposals. This file has
+the first step.
 
 * `toFG_live_fast_lock`: the block `C` that `ac_to_fg` returns at an honest call is in the
-  frame, and its root is the block of a live fast lock of that call.
-* `crossed_parents_above`: if the report is at a time `≥ tH`, every honest proposal of a slot
-  `s` with `t_r + Δ ≤ t_s` has an honest parent `Pr ⪰ C` with `h < σ[Pr].h` at each holder.
-* `window_justifies_or_parents_above`: `window_justifies_or_crossed` with case (A) in this form
-  (a crossing report after cutZ by `v`; for proposals with `v + Δ ≤ t_s` when `tH ≤ t_r`).
-* `window_justifies_or_parents_above_of_le_cutZ`: the same under `tH ≤ cutZ(gR)`, with case
-  (A) without the condition on `t_r`. -/
+  frame, and its root is the block of a live fast lock of that call. -/
 
 namespace Consensus.Goldilocks.Obligations
 open AsChainShape Simulation
