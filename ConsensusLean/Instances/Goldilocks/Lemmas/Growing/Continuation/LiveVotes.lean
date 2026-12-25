@@ -13,6 +13,9 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Committee
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Frame
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.FrameFrozen
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.Pivot
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.PivotAt
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.StockGeometry
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.RowSources
 
 public section
@@ -21,8 +24,8 @@ public section
 
 The unanimity of slot `s ≥ σ + 1` after a hand-over, for a proposal at `t_s ∈ [t₁, b]` by a
 proposer honest through `t_s + Δ`: every slot-`s` vote of a node honest at its vote is the proposal
-(`seeded_votes_eq_proposal`), from the pivot over the old family (`pivot_of`, `SeededOld`) and the
-suffix lemmas under the service from `ḡ` (`suffix_agree_from` and its siblings).
+(`seeded_votes_eq_proposal`), from the pivot over the old family (`pivot_of_with`, `SeededOld`) and
+the suffix lemmas under the service from `ḡ` (`suffix_agree_from` and its siblings).
 
 * `proposer_reader_old`, `seeded_voter_facts`: the reader facts (`seeded_reader_old`) of the
   proposer and of a voter of slot `s`, whose high rows are sourced below members of labels below
@@ -146,7 +149,8 @@ theorem seeded_start_old
   rw [hst]
   rcases anchor_mem ℓp.frame A₁ (tr.time i) with hL | hf
   · obtain ⟨l, hl, hlive, D, hD, hLD⟩ :=
-      proposal_live_lock_below_at hS.run hS.noColl hp hΦ hΦU hA₁ _ hL
+      SleepyKernel.proposal_live_lock_below_with hS.run (goldilocks_ac_projection_from hS.run
+        hS.noColl) (SleepyKernel.stock_geometry hS.run hS.noColl _) hp le_rfl hΦ hΦU hA₁ _ hL
     have hlr := hS.live_label hp (hS.drain.trans ht₁) hl hlive
     have hls := (proposal_labels_lt hS hp hc hcall hd hti hb
       (by have := hS.seed.timing.2.1; omega)).2 l hl
@@ -238,7 +242,7 @@ theorem seeded_vote_anchor
 /-- **The honest votes of a slot `s ≥ σ + 1` after a hand-over are the proposal**: for the
 proposal `P` of slot `s` at `t_s ≥ t₁` by a proposer honest at `t_s + Δ ≤ b`, every slot-`s` vote
 of a node honest at its vote is `P` (`honest_votes_eq_proposal_of`), with the pivot over the old
-family (`pivot_of`), the viability from `seeded_reader_old`, and the suffix lemmas under the
+family (`pivot_of_with`), the viability from `seeded_reader_old`, and the suffix lemmas under the
 service from `ḡ`. -/
 theorem seeded_votes_eq_proposal
     (hS : SeededRun tr H proposer dg g T r σ t₁ b K (ini := ini))
@@ -266,8 +270,8 @@ theorem seeded_votes_eq_proposal
     intro X hX y j e hv hjb hes
     obtain ⟨l, hl, hXm⟩ := hX.member hrun (by linarith) hrs
     exact hS.inv.vote_extends X l hXm y j e hv hjb (by omega)
-  obtain ⟨D, hsD, hDQ, hviab, hvot⟩ := pivot_of hrun hnc hp hc hd hti hPQ
-    (Old := SeededOld tr H g r b s) hpass
+  obtain ⟨D, hsD, hDQ, hviab, hvot⟩ := SleepyKernel.pivot_of_with hrun
+    (goldilocks_ac_projection_from hrun hnc) hp hc hd hti hPQ (Old := SeededOld tr H g r b s) hpass
     (fun X hX y j e hv hjb hes => by
       rcases hX with rfl | hO
       · obtain ⟨O, hO, hsO⟩ := seeded_start_old hS hs hpi hc hcall hd hti hti₁ hib

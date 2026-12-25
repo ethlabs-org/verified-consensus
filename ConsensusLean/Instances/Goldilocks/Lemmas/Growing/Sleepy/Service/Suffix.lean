@@ -11,6 +11,10 @@ import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.OldAnchor
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.StockFacts
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.VoterFloor
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.PivotAt
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.StockGeometry
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.GoldilocksAC
+import ConsensusLean.ProtocolBlocks.Lemmas.Compose.Run.Handlers
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.RowSources
 
 public section
@@ -107,7 +111,7 @@ private theorem suffix_lift_from {ini} (hrun : Growing.GoldilocksRun proposer dg
 /-- **The premises of the suffix lemmas in the genesis case** (`a = κ = 0`), from the old origins:
 the catch-up is over by `t_{s−1}`, the voter's `F` is below `Q`, and every held descendant of `Q`
 is viable, because every row that the voter holds and that was signed while honest names a block
-below an old origin (`vote_row_sources_at`), below `Q` (`proposal_walk_passes_old_at`). -/
+below an old origin (`vote_row_sources_at`), below `Q` (`proposal_walk_passes_old_with`). -/
 theorem genesis_voter_facts {ini} (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) {b : Time} (hsync : SleepyServiceBefore tr H ΔF b)
     (hF : FaultyFail tr H b) (hinv : SleepyInvariantUpTo tr H b) {p : Fin sp.n} {k : Nat}
@@ -134,7 +138,9 @@ theorem genesis_voter_facts {ini} (hrun : Growing.GoldilocksRun proposer dg H tr
   obtain ⟨hΦp, hΦpU⟩ := frameIn_at hrun hnc hpi hc
   obtain ⟨hstart, hsQ⟩ := acProposal_start_anc_head hΦp hd
   have hQU := hΦpU (mem_of_anc_left hsQ hstart)
-  have hold := proposal_walk_passes_old_at hrun hnc hsync hinv hpi hc hcall hd hti hib hKB hBK
+  have hold := SleepyKernel.proposal_walk_passes_old_with hrun
+    (goldilocks_ac_projection_from hrun hnc) hsync (SleepyKernel.stock_geometry hrun hnc b)
+    stock_tickCalendar hinv hpi hc hcall hd hti hib hKB hBK
   have facts := SleepyKernel.historical_facts hrun hnc hF
   have cache := facts.cache_rows h0 hjb hj hy
   -- every row signed while honest names a block below `Q`
