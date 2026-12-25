@@ -90,8 +90,8 @@ theorem Mechanism.HandsOver.tables_eq (hM : M.HandsOver) {c d : List (FGBlock gp
 same block are tested with the same tables. A block that keeps the height is a special case. -/
 theorem Mechanism.HandsOver.same_entry (hM : M.HandsOver) {c d : List (FGBlock gp.n)}
     {p q : ChainState gp.n × M.State} (hc : M.run gp c = some p) (hd : M.run gp d = some q)
-    (hu : Unforked gp.genesis c d) (hT : p.1.Th = q.1.Th) (A : Finset (Fin gp.n)) :
-    (M.quorum gp).On c A ↔ (M.quorum gp).On d A := by
+    (hu : Unforked gp.genesis c d) (hT : p.1.Th = q.1.Th) (A : Finset (Fin gp.n))
+    (B B' : FGBlock gp.n) : (M.quorum gp).On (c ++ [B]) A ↔ (M.quorum gp).On (d ++ [B']) A := by
   obtain ⟨e, u, he, h1, h2, -, hE⟩ := entry_prefix hc
   obtain ⟨e', u', he', h1', h2', -, hE'⟩ := entry_prefix hd
   obtain rfl := hE.eq hu (hT ▸ hE') (Or.inl he) (Or.inr he')

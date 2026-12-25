@@ -43,7 +43,7 @@ theorem justify_step' (hr : FGLocalRun acp₀ H U tr) {y : Fin P.n} (hy : y ∈ 
     {X Pr : NodeBlock P ACP} (hX : X ∈ (tr.store y i).tree) (hPr : Pr ∈ (tr.store y i).tree)
     (hpar : X.parent = some Pr.root)
     (S : Finset (Fin P.n))
-    (hS : P.fg.quorum.On ((tr.store y i).σ Pr.root).chain S)
+    (hS : P.fg.quorum.On (((tr.store y i).σ Pr.root).chain ++ [X.fgView]) S)
     (hrow : ∀ v ∈ S, ∃ a : FG.Att P.n, a.val = v ∧ a.h = ((tr.store y i).σ Pr.root).h ∧
       a.T = ((tr.store y i).σ Pr.root).Th ∧ a.timeout = false ∧
       (((tr.store y i).σ Pr.root).previousHeightJustified →

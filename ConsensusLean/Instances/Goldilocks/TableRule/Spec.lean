@@ -70,9 +70,10 @@ variable (M : Mechanism)
 def tablesAt (s : M.State) (c : List (FGBlock n)) : List (List Tx) :=
   (M.applied s).map fun k => (requests c).take k
 
-/-- The rule of a mechanism in a fixed state. -/
+/-- The rule of a mechanism in a fixed state. A block is tested by the tables of the chain before
+it. -/
 def rule (s : M.State) : QuorumRule n where
-  pass c A := decide (Passes (M.tablesAt s c) A)
+  pass c A := decide (Passes (M.tablesAt s c.dropLast) A)
   mono h hS := by
     simp only [decide_eq_true_eq] at hS ⊢
     exact passes_mono h hS
@@ -93,9 +94,9 @@ def tables (gp : FGParams) (c : List (FGBlock gp.n)) : List (List Tx) :=
   | some s => M.tablesAt s.2 c
   | none => []
 
-/-- **The finality rule of a mechanism.** -/
+/-- **The finality rule of a mechanism.** A block is tested by the tables of the chain before it. -/
 def quorum (gp : FGParams) : QuorumRule gp.n where
-  pass c A := decide (Passes (M.tables gp c) A)
+  pass c A := decide (Passes (M.tables gp c.dropLast) A)
   mono h hS := by
     simp only [decide_eq_true_eq] at hS ⊢
     exact passes_mono h hS

@@ -29,7 +29,7 @@ theorem finalized_eq_genesis [P.fg.StockRule] (hr : st.Reachable acp₀) {s : Fi
   have h0 : (st.σ B.root).hF = 0 := by
     by_contra h0
     obtain ⟨d, D, S, hd, hS, hv⟩ := hcert.final (Nat.one_le_iff_ne_zero.2 h0)
-    have hq : P.fg.quorum.On d S := let ⟨_, _, _, _, h, _⟩ := hS; h
+    have hq : P.fg.quorum.On (d ++ [D]) S := let ⟨_, _, _, _, h, _⟩ := hS; h
     refine absurd (Finset.card_le_card fun v hvS => ?_) (hs.trans_le (P.fg.on_iff.1 hq)).not_ge
     obtain ⟨a, ha, rfl, -⟩ := hv v hvS
     obtain ⟨Y, hY, -, haY⟩ := held_chainAtts hr hB ((hd.sublist.flatMap _).subset ha)

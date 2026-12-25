@@ -103,7 +103,7 @@ theorem signed_row_progress_upTo_at
       hPrt Z hZ att ha).2 (hσPr ▸ hah) (hσPr ▸ haT)
 
 /-- **An honest proposal justifies the height of its parent's state** from target
-attestations signed by `v`, whose signers pass at the parent's chain, each by a signer honest at
+attestations signed by `v`, whose signers pass the test of the proposal, each by a signer honest at
 `v + hold` (so at its signing), delivered by the HS premises with release hold `hold ≥ 0` through
 the horizon. -/
 theorem justify_of_signed_rows'_upTo_at
@@ -114,7 +114,8 @@ theorem justify_of_signed_rows'_upTo_at
     {X Pr : AC.Blk sp.n (List (FG.Att sp.n))}
     (hX : tr.ProposesAt p kX X) (hvx : v + ΔF ≤ tr.time kX) (hkb : tr.time kX ≤ b)
     (hpar : X.parent = some Pr.root)
-    (S : Finset (Fin sp.n)) (hS : sp.toParams.quorum.On ((tr.state p kX).fg.σ Pr.root).chain S)
+    (S : Finset (Fin sp.n))
+    (hS : sp.toParams.quorum.On (((tr.state p kX).fg.σ Pr.root).chain ++ [X.fgView]) S)
     (hsig : ∀ y ∈ S, ∃ k att, y ∈ H (v + hold) ∧ tr.SignAt y k att ∧ tr.time k ≤ v ∧
       att.h = ((tr.state p kX).fg.σ Pr.root).h ∧
       att.T = ((tr.state p kX).fg.σ Pr.root).Th ∧ att.timeout = false ∧

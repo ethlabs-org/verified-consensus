@@ -619,7 +619,7 @@ theorem round_cross_at_from
     (hBD : Anc (tr.HonestBlocksAt H) B D) (hpar : X.parent = some D.root)
     {p : Fin P.n} {kX : Nat} (hp : p ∈ H (tr.time kX))
     (hX : tr.ProposesAt p kX X)
-    (hpass : P.quorum.On ((tr.state p kX).fg.σ D.root).chain
+    (hpass : P.quorum.On (((tr.state p kX).fg.σ D.root).chain ++ [X.fgView])
       (Finset.univ.filter (· ∈ H (tr.time kX))))
     (hv : gbar g ≤ v) (hvx : v + ΔF ≤ tr.time kX) (hkb : tr.time kX ≤ b)
     (hage : B.slot + P.δt ≤ X.slot)

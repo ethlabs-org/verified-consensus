@@ -51,16 +51,18 @@ structure FGBlock (n : Nat) where
   /-- The block's input (the encoded transactions). -/
   input : Nat
 
-/-- A quorum rule: `Q.On c A` says whether the signers `A` are a quorum for the tests of a block
-that extends the chain `c` (oldest block first, genesis excluded; the new block is not in `c`).
-Adding signers keeps a quorum, and two quorums for the same chain share a signer. -/
+/-- A quorum rule: `Q.On c A` says whether the signers `A` are a quorum for the tests of the last
+block of the chain `c` (oldest block first, genesis excluded; the empty chain is never tested).
+Adding signers keeps a quorum, and two quorums for the same chain share a signer. The chain includes
+the tested block, so both laws are about one block: they do not relate the quorums of two blocks
+with the same parent. -/
 structure QuorumRule (n : Nat) where
-  /-- Whether the signers are a quorum for a block that extends this chain. -/
+  /-- Whether the signers are a quorum for the last block of this chain. -/
   pass : List (FGBlock n) → Finset (Fin n) → Bool
   mono : ∀ {c S T}, S ⊆ T → pass c S = true → pass c T = true
   meet : ∀ {c S T}, pass c S = true → pass c T = true → (S ∩ T).Nonempty
 
-/-- The signers `A` are a quorum for a block that extends the chain `c`. -/
+/-- The signers `A` are a quorum for the last block of the chain `c`. -/
 def QuorumRule.On {n : Nat} (Q : QuorumRule n) (c : List (FGBlock n)) (A : Finset (Fin n)) : Prop :=
   Q.pass c A = true
 

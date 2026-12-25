@@ -25,7 +25,8 @@ theorem seed_height_of_reports {P : Params} {A : NodeAC P}
     (hhigh : h + 1 ≤ ((tr.state p k).fg.σ Q.root).h)
     {X : FG.FGBlock P.n} {s' : FG.ChainState P.n}
     (hstep : P.fg.stateTransition ((tr.state p k).fg.σ Pr.root) X = some s')
-    (hpass : P.quorum.On ((tr.state p k).fg.σ Pr.root).chain (Finset.univ.filter (· ∈ H d)))
+    (hpass : P.quorum.On (((tr.state p k).fg.σ Pr.root).chain ++ [X])
+      (Finset.univ.filter (· ∈ H d)))
     (hcover :
       (∀ z ∈ H d, ∃ r R, ReportAt tr z r R ∧ tr.time r ≤ c ∧
         z ∈ H (tr.time r) ∧ R ∈ (tr.state z r).fg.tree ∧

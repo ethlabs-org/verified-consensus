@@ -109,14 +109,14 @@ theorem HonestStore.sameEntryAs {hn : 0 < (pubOf r.1).n} {b : Time}
   have hσ {X : Beacon (Fintype.card V)} (hX : X ∈ st.tree) :
       st.σ X.root = (Reads.atCut r y n).node.fg.σ X.root :=
     ProtocolBlocks.σ_eq_of_mem hR hR' hcoh.1 hsub (fun _ h => h) hX (hsub hX)
-  refine Store.sameEntryAs_iff.2 fun X hX he hT S hS => ?_
+  refine Store.sameEntryAs_iff.2 fun X hX he hT S D E hS => ?_
   rw [hσ hX, hσ hW] at he hT
   rw [hσ hX] at hS
   rw [hσ hW]
   have key := h (holdsBy_atCut hn hnl h0 htb hle hy (hsub hX))
     (holdsBy_atCut hn hnl h0 htb hle hy (hsub hW))
   rw [trace_state hn hnl] at key
-  exact key he hT S hS
+  exact key he hT S D E hS
 
 /-- The store at a cut. -/
 theorem honestStore_atCut {b : Time} {hn : 0 < (pubOf r.1).n} {y : V} {n : Nat} {t : Time}

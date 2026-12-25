@@ -187,6 +187,8 @@ public import ConsensusLeanTest.Problem.Properties
 public import ConsensusLeanTest.Problem.Regimes
 public import ConsensusLeanTest.Problem.Useless
 public import ConsensusLeanTest.Refinement.FinalityStep
+public import ConsensusLeanTest.Refinement.PaperRule
+public import ConsensusLeanTest.Refinement.ViewFreeze
 public import ConsensusLeanTest.Refinement.Weights
 public import ConsensusLeanTest.ReviewAxioms
 public import ConsensusLeanTest.ReviewGuard

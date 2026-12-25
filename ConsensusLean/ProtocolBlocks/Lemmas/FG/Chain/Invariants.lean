@@ -144,7 +144,7 @@ variable (gp : FGParams)
 
 private theorem step_cases {σ σ' : ChainState gp.n} {B : FGBlock gp.n}
     (hG : QuorumStep.Invariant gp σ) (h : gp.stateTransition σ B = some σ') :
-    let Q := gp.quorum.On σ.chain
+    let Q := gp.quorum.On (σ.chain ++ [B])
     ∃ σ₁ : ChainState gp.n, QuorumStep.Invariant gp σ₁ ∧ σ.hF ≤ σ₁.hF ∧
       σ₁.h = σ.h ∧ σ₁.Th = σ.Th ∧ σ₁.J = σ.J ∧ σ₁.hj = σ.hj ∧ σ₁.L = B.root ∧
       σ₁.chain = σ.chain ++ [B] ∧ σ₁.pending = σ.pending.filter (fun p => σ₁.hF < p.1) ∧
@@ -259,7 +259,7 @@ private theorem stateTransition_fields {σ σ' : ChainState gp.n} {B : FGBlock g
     (h : gp.stateTransition σ B = some σ') :
     σ.s < B.slot ∧ ∃ σ₀ : ChainState gp.n, σ₀.L = B.root ∧ σ₀.s = B.slot ∧ σ₀.h = σ.h ∧
       σ₀.Th = σ.Th ∧ σ₀.J = σ.J ∧ σ₀.F = σ.F ∧ σ₀.pending = σ.pending ∧
-      QuorumStep.heightEvents (gp.quorum.On σ.chain) gp.δt σ₀ = σ' := by
+      QuorumStep.heightEvents (gp.quorum.On (σ.chain ++ [B])) gp.δt σ₀ = σ' := by
   obtain ⟨⟨hs, -⟩, he⟩ := gp.stateTransition_eq_some.1 h
   obtain ⟨f, p, t, hf⟩ := ChainState.foldl_processAtt_eq { σ with s := B.slot } B.atts
   rw [hf] at he
@@ -270,7 +270,7 @@ private theorem stateTransition_fields {σ σ' : ChainState gp.n} {B : FGBlock g
 theorem stateTransition_L_s {σ σ' : ChainState gp.n} {B : FGBlock gp.n}
     (h : gp.stateTransition σ B = some σ') : σ'.L = B.root ∧ σ'.s = B.slot ∧ σ.s < B.slot := by
   obtain ⟨hs, σ₀, hL, hs₀, -, -, -, -, -, rfl⟩ := gp.stateTransition_fields h
-  obtain ⟨h1, h2, -⟩ := gp.heightEvents_fields (gp.quorum.On σ.chain) σ₀
+  obtain ⟨h1, h2, -⟩ := gp.heightEvents_fields (gp.quorum.On (σ.chain ++ [B])) σ₀
   exact ⟨h1.trans hL, h2.trans hs₀, hs⟩
 
 /-- The entry, justification, finalization, latest block and pending roots belong to the chain. -/
@@ -287,7 +287,7 @@ theorem mem_roots_of_chainState {c : List (FGBlock gp.n)} {σ : ChainState gp.n}
     tauto
   have hB' : B.root ∈ gp.roots (c ++ [B]) := by simp [roots]
   obtain ⟨-, σ₀, hL₀, -, -, hTh₀, hJ₀, hF₀, hp₀, rfl⟩ := gp.stateTransition_fields hB
-  obtain ⟨hL', -, -, hR⟩ := gp.heightEvents_fields (gp.quorum.On σ.chain) σ₀
+  obtain ⟨hL', -, -, hR⟩ := gp.heightEvents_fields (gp.quorum.On (σ.chain ++ [B])) σ₀
   obtain ⟨h1, h2, h3, h4⟩ := hR (· ∈ gp.roots (c ++ [B])) (hTh₀ ▸ lift _ hTh) (hJ₀ ▸ lift _ hJ)
     (hF₀ ▸ lift _ hF) (hL₀ ▸ hB') (hp₀ ▸ fun p hq => lift _ (hp p hq))
   exact ⟨h1, h2, h3, hL' ▸ hL₀ ▸ hB', h4⟩
@@ -315,7 +315,7 @@ theorem exists_entry_prefix {c : List (FGBlock gp.n)} {σ : ChainState gp.n}
     ⟨[], List.prefix_rfl, _, gp.chainState_nil, rfl, rfl, by simp [roots, ChainState.init]⟩
     (fun c σ B σ' hc ih hB => ?_) h
   obtain ⟨-, σ₀, hL₀, -, hh₀, hTh₀, -, -, -, he⟩ := gp.stateTransition_fields hB
-  obtain ⟨-, -, hcase, -⟩ := gp.heightEvents_fields (gp.quorum.On σ.chain) σ₀
+  obtain ⟨-, -, hcase, -⟩ := gp.heightEvents_fields (gp.quorum.On (σ.chain ++ [B])) σ₀
   rw [he] at hcase
   rcases hcase with ⟨hh, hTh⟩ | hTh
   · obtain ⟨c', hpre, σ'', h1, h2, h3, h4⟩ := ih

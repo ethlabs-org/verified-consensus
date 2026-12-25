@@ -53,14 +53,14 @@ the faults. -/
 theorem sameEntry_onRun (hM : M.HandsOver) (hQ : P.fg.quorum = M.quorum P.fg)
     (hr : Growing.FGLocalRun A.genesisPayload H U tr.projFG) (hst : tr.StoresFG H) :
     SameEntry tr H b := by
-  rintro y i X z k W ⟨t, ht, -, hi, hy, hX⟩ ⟨u, hu, -, hk, hz, hW⟩ hh hT S hS
+  rintro y i X z k W ⟨t, ht, -, hi, hy, hX⟩ ⟨u, hu, -, hk, hz, hW⟩ hh hT S D E hS
   have r1 := held_reachable hr hst ht hi hy
   have r2 := held_reachable hr hst hu hk hz
   obtain ⟨p, hp, e1⟩ := held_run hQ r1 hX
   obtain ⟨q, hq, e2⟩ := held_run hQ r2 hW
   have h := (hM.same_entry hp hq (held_unforked r1 r2 hr.coherent.1
     (held_tree_subset hr hst ht hi hy) (held_tree_subset hr hst hu hk hz) hX hW)
-    (by rw [e1, e2]; exact hT) S).1
+    (by rw [e1, e2]; exact hT) S D E).1
   change P.fg.quorum.On _ _ at hS ⊢
   rw [hQ] at hS ⊢
   exact h hS

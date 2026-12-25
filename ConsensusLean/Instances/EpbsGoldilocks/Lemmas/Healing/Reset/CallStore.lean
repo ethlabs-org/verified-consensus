@@ -423,7 +423,8 @@ theorem accepted_height_of_parent_or_rows {y i B Pr H} (ha : AcceptAt r y i B)
     Pr ∈ st.tree →
     (H + 2 ≤ (st.σ Pr.root).h ∨
       (H + 1 ≤ (st.σ Pr.root).h ∧ (st.σ Pr.root).ThSlot + gp.δt ≤ B.slot ∧
-        ∃ S : Finset (Fin (Fintype.card V)), gp.quorum.On (st.σ Pr.root).chain S ∧
+        ∃ S : Finset (Fin (Fintype.card V)),
+          gp.quorum.On ((st.σ Pr.root).chain.append [B.fgView]) S ∧
           ∀ v ∈ S, ∃ a : FG.Att (Fintype.card V), a.val = v ∧ a.h = (st.σ Pr.root).h ∧
             a.T = (st.σ Pr.root).Th ∧ (a ∈ B.fgPayload ∨ st.OnChain Pr a))) →
     H + 2 ≤ (st.σ B.root).h := by

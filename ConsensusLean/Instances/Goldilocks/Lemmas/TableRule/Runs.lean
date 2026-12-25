@@ -50,9 +50,9 @@ theorem quorum_rule (Q : QuorumRule gp.n) : M.quorum { gp with quorum := Q } = M
     funext c A
     unfold quorum tables
     dsimp only
-    have hr := M.run_rule gp Q c
+    have hr := M.run_rule gp Q c.dropLast
     rw [hr]
-    cases M.run gp c <;> rfl
+    cases M.run gp c.dropLast <;> rfl
   cases h1 : M.quorum { gp with quorum := Q }
   cases h2 : M.quorum gp
   simp only [h1, h2] at h
@@ -71,7 +71,7 @@ theorem run_chain (c : List (FGBlock gp.n)) : ∀ s, M.run gp c = some s → s.1
     obtain ⟨-, rfl⟩ := FGParams.stateTransition_eq_some _ |>.mp hσ
     have hp' := ih p hp
     obtain ⟨F, hF, σ₁, rfl, -, hc⟩ := QuorumStep.heightEvents_cases
-      ((M.rule p.2).On p.1.chain) gp.δt
+      ((M.rule p.2).On (p.1.chain ++ [B])) gp.δt
       { B.atts.foldl ChainState.processAtt { p.1 with s := B.slot } with
         L := B.root, chain := p.1.chain ++ [B] }
     rw [← hp']

@@ -114,11 +114,12 @@ theorem quorum_ne_stock (M : Mechanism) (gp : FGParams) : M.quorum gp ≠ .stock
     unfold Mechanism.run
     simp only [List.foldl_cons, List.foldl_nil, Option.bind_some, Option.map_eq_none_iff]
     exact ite_eq_right fun hc => Nat.lt_irrefl 0 hc.1
-  have h1 : (M.quorum gp).pass [B] Finset.univ = false := by
+  have h1 : (M.quorum gp).pass [B, B] Finset.univ = false := by
     refine decide_eq_false fun hp => hp.1 ?_
+    change M.tables gp [B] = []
     unfold Mechanism.tables
     rw [hr]
-  have h2 : (QuorumRule.stock gp.n gp.hn).pass [B] Finset.univ = true := by
+  have h2 : (QuorumRule.stock gp.n gp.hn).pass [B, B] Finset.univ = true := by
     have := gp.hn
     simp only [QuorumRule.stock, Finset.card_univ, Fintype.card_fin, decide_eq_true_eq]
     omega
