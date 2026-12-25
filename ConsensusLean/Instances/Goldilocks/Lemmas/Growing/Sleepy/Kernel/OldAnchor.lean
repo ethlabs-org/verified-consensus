@@ -10,6 +10,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.OriginSup
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Committee
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.ReadPoint
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Locks
 
 public section
 
@@ -82,7 +83,8 @@ private theorem proposal_anchor_old_with
   obtain ⟨hΦ, hΦU⟩ := frameIn_at run facts.acRun hp hc
   obtain ⟨A₁, hA₁, hst, -⟩ := acProposal_walk hd
   rw [hst]
-  rcases anchor_mem ℓp.frame A₁ (tr.time i) with ⟨hL, l', ⟨l, hl, B, hB, hBr, -, rfl⟩, hlL⟩ | hf
+  rcases AC.getAnchor_mem_union (Φ := ℓp.frame) A₁ (tr.time i) with
+    ⟨hL, l', ⟨l, hl, B, hB, hBr, -, rfl⟩, hlL⟩ | hf
   · right
     rw [← hΦ.coherent.1 (AC.viableAncestor_anc hΦ hB).1 hL hlL]
     rw [hA₁] at hl
@@ -173,7 +175,7 @@ theorem vote_anchor_cases_with
       ((AC.ts_le_iff_le_slot sp (run.time_nonneg k) _).2 (by rw [hs])) ((hm hk).trans hjb)
       (by linarith [hm hk, sp.toParams.hΔ])
     rwa [hKB.hsize] at h
-  rcases anchor_mem ℓy.frame e.readPoint (tr.time j) with
+  rcases AC.getAnchor_mem_union (Φ := ℓy.frame) e.readPoint (tr.time j) with
     ⟨hat, l', ⟨l, hl, B, hB, hBr, -, rfl⟩, hl'r⟩ | haf
   swap
   · -- the finalized block: genesis, or below an origin before the vote

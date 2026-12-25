@@ -39,11 +39,6 @@ private theorem mem_admitVote_pool {A : ACState sp.n} {t : Time} {v x : Vote sp.
         exact Or.inr ⟨rfl, by omega⟩
     · exact Or.inl hx
 
-theorem optimistic_pool_eq (A : ACState sp.n) (Φ : Frm sp.n FGP) (t : Time) :
-    (optimisticConfirmation sp A Φ t).pool = A.pool := by
-  rw [optimisticConfirmation_state]
-  rfl
-
 theorem updateConfirmation_pool_eq (A : ACState sp.n) (Φ : Frm sp.n FGP) (t : Time)
     (s : Nat) : (updateConfirmation sp A Φ t s).pool = A.pool := by
   rw [updateConfirmation_state]

@@ -26,10 +26,6 @@ theorem admitVote_restartTime (A : ACState sp.n) (t : Time) (v : Vote sp.n) :
     (admitVote sp A t v).restartTime = A.restartTime := by
   rw [admitVote_state]
 
-theorem optimistic_pool (A : ACState sp.n) (Φ : Frm sp.n FGP) (t : Time) :
-    (optimisticConfirmation sp A Φ t).pool = A.pool := by
-  exact optimistic_pool_eq A Φ t
-
 /-! ## Over an AC trace -/
 
 /-- A slot-`s` vote forwarded at a time `τ ∈ [t_s, t_s + 5Δ]` is of the slot of every time of

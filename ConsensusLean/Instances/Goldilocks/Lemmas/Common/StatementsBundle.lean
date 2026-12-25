@@ -43,7 +43,7 @@ theorem digest_determines_block : DigestDeterminesBlock := by
   simp_all
 
 /-- `slotTime s ≥ s`: start times are strictly increasing integers from `0`. -/
-private theorem le_slotTime (P : Params) (s : Nat) : (s : Time) ≤ P.slotTime s := by
+theorem le_slotTime (P : Params) (s : Nat) : (s : Time) ≤ P.slotTime s := by
   induction s with
   | zero => rw [P.slotTime_zero]; rfl
   | succ s ih =>

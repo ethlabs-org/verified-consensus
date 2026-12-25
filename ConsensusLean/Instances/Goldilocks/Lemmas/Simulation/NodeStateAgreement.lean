@@ -167,7 +167,7 @@ structure Encoding.Lawful (e : Encoding F E p hN hn A) (due : e.State hn → Boo
     e.adapter.node ((e.ops hn).restore k st t) = (Node.restart k (e.adapter.node st) t).1
 
 omit [DecidableEq V] in
-private theorem cast_init {s q : ChainShape (Model.pubOf E) O.Id I} (h : s = q)
+theorem cast_init {s q : ChainShape (Model.pubOf E) O.Id I} (h : s = q)
     (k : Fin (Fintype.card V))
     (m : (compile s).Role → Bool) :
     cast (congrArg (fun x => x.State) h) (s.init k m) =
@@ -188,7 +188,7 @@ private theorem stateAt_zero (v : V) :
     (cast_init e.shape_eq (rho.ownKey v) (rho.holds v))
 
 omit [DecidableEq V] in
-private theorem cast_restore {s s' : ChainShape (Model.pubOf E) O.Id I} (h : s = s')
+theorem cast_restore {s s' : ChainShape (Model.pubOf E) O.Id I} (h : s = s')
     (k : Fin (Fintype.card V)) (st : s.State) (t : Time) :
     cast (congrArg (fun q => q.State) h) (s.restore k (s.durable st) t) =
       s'.restore k (s'.durable (cast (congrArg (fun q => q.State) h) st)) t := by

@@ -17,7 +17,8 @@ open Store
 
 variable {P : Params} {ACP : Type} {acp₀ : ACP} {st st' : Store P ACP}
 
-private theorem anc_prefix (hr : st.Reachable acp₀) {X Y : NodeBlock P ACP} (h : st.Anc X Y) :
+/-- The chain of a held ancestor is a prefix. -/
+theorem held_anc_prefix (hr : st.Reachable acp₀) {X Y : NodeBlock P ACP} (h : st.Anc X Y) :
     (st.σ X.root).chain <+: (st.σ Y.root).chain := by
   induction h with
   | refl => exact List.prefix_rfl
@@ -88,7 +89,7 @@ theorem final_compatible_of {U : Set (NodeBlock P ACP)} (hU : Coherent U) (hR : 
       · exact e ▸ hW
       · exact hC.1
     rw [ProtocolBlocks.σ_eq_of_mem R R' hU.1 sub sub' hF hFz]
-    exact (Anc.total hcoh h1 h2).imp (anc_prefix R') (anc_prefix R')
+    exact (Anc.total hcoh h1 h2).imp (held_anc_prefix R') (held_anc_prefix R')
   obtain ⟨-, -, -, -, -, -, X, hX, hXF⟩ := cache_invariants P _ _ _ hR
   obtain ⟨-, -, -, -, -, -, W, hW, hWF⟩ := cache_invariants P _ _ _ hR'
   rcases le_total (st.σ X.root).hF (st'.σ W.root).hF with hle | hle

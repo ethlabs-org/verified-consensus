@@ -74,6 +74,7 @@ theorem anc_ghost {FGP : Type} {sp : ACParams} {S tree : Set (Blk sp.n FGP)} (hT
       exact Relation.ReflTransGen.head ⟨ha, hT hc.1, hc.2.1⟩ (ih (hT hc.1))
     · exact Relation.ReflTransGen.refl
 
+/-- The anchor is a live lock block or `fc_root`. -/
 theorem getAnchor_mem_union (A : ACState sp.n) (t : Time) :
     getAnchor sp A Φ t ∈ liveLockBlocks sp A.locks Φ t ∪ {Φ.F} := by
   unfold getAnchor
@@ -180,11 +181,6 @@ theorem anc_viableAncestor_of_ancestorCandidate (hΦ : FrameOK Φ)
     {B₀ B : Blk sp.n FGP} (hc : Φ.AncestorCandidate B₀)
     (hB : B ∈ Φ.tree) (h : Φ.Anc B₀ B) : Φ.Anc B₀ (Φ.viableAncestor B) :=
   (Frame.isViableAncestor_iff.mp (viableAncestor_spec hΦ hB)).2.2 B₀ h hc
-
-theorem getAnchor_mem_liveLockBlocks_union_finalized {sp : ACParams} {FGP : Type}
-    {Φ : Frm sp.n FGP} (A : ACState sp.n) (t : Time) :
-    getAnchor sp A Φ t ∈ liveLockBlocks sp A.locks Φ t ∪ {Φ.F} :=
-  getAnchor_mem_union A t
 
 /-- A live lock block is viable or at or below `F`. -/
 theorem liveLockBlock_candidate {Φ : Frm sp.n FGP} (hΦ : FrameOK Φ) {L : Set Lock} {t : Time}

@@ -46,11 +46,6 @@ theorem mem_onBlock_block (self : Fin P.n) (st : NodeState A) (t : Time) (B : A.
   rcases onBlock_cuts self st t B with ⟨_, he⟩ | ⟨_, ⟨_, he⟩ | ⟨_, ℓ, _, _, he⟩⟩ <;>
     simp_all
 
-/-- The cuts of a block delivery obey the component cut law. -/
-theorem onBlock_chain (self : Fin P.n) (st : NodeState A) (t : Time) (B : A.Blk) :
-    CutChain self t st (onBlock self st t B).2 (onBlock self st t B).1 :=
-  Compose.exec_is_cut_chain (fun _ => self) (fun _ _ _ _ _ => 0) self st t (.block B)
-
 /-- Acceptance supplies a non-future slot and the post-delivery FG state. -/
 theorem mem_onBlock_accepted (self : Fin P.n) (st : NodeState A) (t : Time) (B : A.Blk)
     (h : Cut.fg (.block B true) ∈ (onBlock self st t B).2) :
@@ -59,7 +54,7 @@ theorem mem_onBlock_accepted (self : Fin P.n) (st : NodeState A) (t : Time) (B :
   rcases onBlock_cuts self st t B with ⟨_, he⟩ | ⟨ht, ⟨_, he⟩ | ⟨fg', ℓ, hf, _, he⟩⟩
   · simp_all
   · simp_all
-  · have hc := onBlock_chain self st t B
+  · have hc := Compose.onBlock_chain self st t B
     rw [he] at hc
     cases hc with
     | cons hs hc =>
@@ -143,6 +138,15 @@ theorem event_of_mem_exec (proposer : Nat → Fin P.n)
     rw [he, List.mem_singleton] at h
     subst c
     simp [hl]
+
+/-- The FG update processes no block. -/
+theorem fgUpdate_no_block (proposer : Nat → Fin P.n) (dg : Digest (List (FG.Att P.n)) A.Payload)
+    (self : Fin P.n) (st : NodeState A) (t : Time) (x : Nat) (B : A.Blk) (acc : Bool) :
+    Cut.fg (.block B acc) ∉ (tickStep proposer dg self st t x .fgUpdate).2 := by
+  simp only [tickStep]
+  split
+  · simp [acToFG]
+  · simp only [attest]; split <;> simp [acToFG]
 
 end Consensus.Goldilocks.Compose
 

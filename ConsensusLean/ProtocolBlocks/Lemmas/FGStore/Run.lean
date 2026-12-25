@@ -166,8 +166,8 @@ theorem run_append {n : Nat} (v : Fin n) (Λ : FG.Record) (l : List (FG.ChainSta
     split <;> rfl
 
 /-- An unheld root of a reachable store has the initial chain state. -/
-private theorem σ_of_unheld {st : Store P ACP} (h : st.Reachable acp₀) {r : Nat}
-    (hn : st.blocks r = none) : st.σ r = FG.ChainState.init P.fg := by
+theorem _root_.Consensus.ProtocolBlocks.σ_of_blocks_none {st : Store P ACP} (h : st.Reachable acp₀)
+    {r : Nat} (hn : st.blocks r = none) : st.σ r = FG.ChainState.init P.fg := by
   revert hn
   induction h with
   | refl => exact fun _ => rfl
@@ -194,7 +194,7 @@ theorem entry_input {st : Store P ACP} (h : st.Reachable acp₀) (r : Nat) :
     1 ≤ (st.σ r).h ∧ (st.σ r).hj < (st.σ r).h ∧ ∀ p ∈ (st.σ r).pending, p.1 < (st.σ r).h := by
   obtain ⟨c, hc⟩ : ∃ c, P.fg.chainState c = some (st.σ r) := by
     rcases hb : st.blocks r with _ | X
-    · exact ⟨[], by rw [σ_of_unheld h hb]; rfl⟩
+    · exact ⟨[], by rw [ProtocolBlocks.σ_of_blocks_none h hb]; rfl⟩
     · have hX := h.blocks_root hb
       obtain ⟨c, -, -, -, hc⟩ := chain_state_of_chain P ACP acp₀ st h X (by
         change st.blocks X.root = some X

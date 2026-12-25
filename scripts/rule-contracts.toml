@@ -88,8 +88,7 @@ spec = "Spec/AC/Locks.lean"
 contract = "Lemmas/AC/Contract/Locks"
 owners = ["Lemmas/AC/LockStore/Highest.lean"]
 lemmas = ["Consensus.Goldilocks.AC.getAnchor_mem_union", "Consensus.Goldilocks.AC.getAnchor_mem",
- "Consensus.Goldilocks.AC.finalized_anc_getAnchor", "Consensus.Goldilocks.AC.getAnchor_eq_deepest_union",
- "Consensus.Goldilocks.AC.getAnchor_mem_liveLockBlocks_union_finalized"]
+ "Consensus.Goldilocks.AC.finalized_anc_getAnchor", "Consensus.Goldilocks.AC.getAnchor_eq_deepest_union"]
 
 [rules.getHead]
 name = "Consensus.Goldilocks.AC.getHead"

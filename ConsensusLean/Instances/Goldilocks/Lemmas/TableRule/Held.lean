@@ -2,6 +2,7 @@ module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.Conflict
 public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.HeldCertificates
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.CutStore
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.FinalAgree
 
 public section
 
@@ -24,15 +25,6 @@ theorem held_snoc (hr : st.Reachable acp₀) {B : NodeBlock P ACP} (hB : B ∈ s
   rcases (hanc B hB).cases_tail with h | ⟨A, -, hA, -, hp⟩
   · exact absurd h hne
   · exact ⟨A, hA, hp, held_chain_step hr hA hB hp⟩
-
-/-- The chain of a held ancestor is a prefix. -/
-theorem held_anc_prefix (hr : st.Reachable acp₀) {A B : NodeBlock P ACP} (h : st.Anc A B) :
-    (st.σ A.root).chain <+: (st.σ B.root).chain := by
-  induction h with
-  | refl => exact List.prefix_rfl
-  | tail _ h ih =>
-    rw [held_chain_step hr h.1 h.2.1 h.2.2]
-    exact ih.trans (List.prefix_append _ _)
 
 private theorem no_genesis (hr : st.Reachable acp₀) {X : NodeBlock P ACP} (hX : X ∈ st.tree) :
     ∀ B ∈ (st.σ X.root).chain, B.root ≠ P.genesisRoot := by

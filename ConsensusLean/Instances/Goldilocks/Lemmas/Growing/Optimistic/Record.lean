@@ -9,6 +9,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.AC.HandlerFields
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.WalkFacts
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Trace
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Invariant
 
 public section
 
@@ -104,7 +105,7 @@ theorem point_top {ini} (hr : ACLocalRun (AC.goldilocksAC sp FGP) H U tr ini)
     have hpost := congrArg Prod.fst he
     simp only at hpost
     have hP := AC.post_of_castAt hr hx ⟨hc, he'⟩
-    have hpool := AC.optimistic_pool (AC.admitVote sp e.readPoint (tr.time i) e.msg) ℓ.frame
+    have hpool := AC.optimistic_pool_eq (AC.admitVote sp e.readPoint (tr.time i) e.msg) ℓ.frame
       (tr.time i)
     have hrt := (AC.optimistic_keeps (AC.admitVote sp e.readPoint (tr.time i) e.msg) ℓ.frame
       (tr.time i)).2

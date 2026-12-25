@@ -51,7 +51,7 @@ private theorem tryVote_pool_mem (self : Fin sp.n) (A : AC.ACState sp.n) (Φ : A
   revert h
   refine AC.tryVote_ind (P := fun r => w ∈ r.1.pool s → w ∈ A.pool s ∨ w.val = self) Or.inl
     (fun _ _ _ _ h => Or.inl (by simpa using h)) fun _ _ _ _ h => ?_
-  rw [AC.optimistic_pool] at h
+  rw [AC.optimistic_pool_eq] at h
   rcases admit_pool_mem h with h | rfl
   · exact Or.inl (by simpa using h)
   · exact Or.inr (by simp)
@@ -82,7 +82,7 @@ theorem step_pool_new (self : Fin sp.n) (A : AC.ACState sp.n) (Φ : AC.Frm sp.n 
     change w ∈ (AC.tryVote sp self (AC.optimisticConfirmation sp (AC.blockReceipt sp A t B) Φ t)
       Φ t).1.pool s at h
     rcases tryVote_pool_mem _ _ _ _ h with h | h
-    · rw [AC.optimistic_pool] at h
+    · rw [AC.optimistic_pool_eq] at h
       exact Or.inl h
     · exact Or.inr (Or.inl h)
   | restart => exact absurd rfl hc
