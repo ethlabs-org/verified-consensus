@@ -1,8 +1,6 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Provenance.Held
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.Calls
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LocalStep
 
 public section
@@ -16,7 +14,7 @@ call admits an unseen item signed by `y` for `s`. `seen` only grows, so `Blocked
 
 namespace Consensus.EpbsGoldilocks.FGProjection.Calls
 
-open Goldilocks Model Wire Consensus.EpbsGoldilocks.Family
+open Goldilocks Model Wire CallLog Consensus.EpbsGoldilocks.Family
 
 variable {ep : EpbsParams} {p : Model.Public} {ok : Object p.n → Prop} {y : Fin p.n} {s : Nat}
 
@@ -35,13 +33,6 @@ theorem blocked_iff {L : Local ep p} : Blocked ok y s L ↔
 theorem noOwn_iff {P : Goldilocks.Params} {ACP : Type} {y : Fin P.n} {ℓs : List (FGLabel P ACP)} :
     NoOwn y s ℓs ↔ ∀ B acc, FGLabel.block B acc ∈ ℓs → ¬ (B.proposer = y ∧ B.slot = s) :=
   Iff.rfl
-
-theorem NoOwn.nil {P : Goldilocks.Params} {ACP : Type} {y : Fin P.n} :
-    NoOwn (ACP := ACP) y s [] := fun _ _ h => by cases h
-
-theorem NoOwn.append {P : Goldilocks.Params} {ACP : Type} {y : Fin P.n}
-    {ℓs ℓs' : List (FGLabel P ACP)} (h : NoOwn y s ℓs) (h' : NoOwn y s ℓs') :
-    NoOwn y s (ℓs ++ ℓs') := fun B acc hm => (List.mem_append.mp hm).elim (h B acc) (h' B acc)
 
 theorem Blocked.of {L U : Local ep p} (h : Blocked ok y s L) (hs : L.seen ⊆ U.seen) :
     Blocked ok y s U := fun w hw i hm ha => hs (h w hw i hm ha)
@@ -63,13 +54,6 @@ theorem seen_release (L : Local ep p) : (release L).seen = L.seen := by
   dsimp only
   split <;> rfl
 
-theorem seen_retry (k : Nat) (L : Local ep p) : L.seen ⊆ (retry k L).seen :=
-  (seen_inv _).retry k (List.Subset.refl _)
-
-theorem seen_process (L : Local ep p) (o : Object p.n) (ds : List (Item p.n × Nat)) :
-    L.seen ⊆ (process L o ds).seen :=
-  (seen_inv _).process (List.Subset.refl _) fun _ _ => trivial
-
 theorem seen_recordOwn (L : Local ep p) (o : Object p.n) (ds : List (Item p.n × Nat)) :
     L.seen ⊆ (recordOwn L o ds).seen := (seen_inv _).recordAny (List.Subset.refl _)
 
@@ -81,140 +65,101 @@ theorem seen_act (L : Local ep p) (d : Duty) : L.seen ⊆ (act L d).1.seen :=
 afterwards. -/
 theorem mem_seen_ingest (L : Local ep p) (o : Object p.n) (ds : List (Item p.n × Nat))
     (hw : ¬ Forwarding o) (hf : ¬ futureSlot L o) (hm : ¬ missingDependency L o) :
-    o ∈ (ingest L o ds).seen := by
-  classical
-  by_cases hs : o ∈ L.seen
-  · exact seen_ingest L o ds hs
-  have hU : o ∈ (o :: L.seen) := List.mem_cons_self
-  have hite : ∀ {c : Prop} [Decidable c] (rl : List (Object p.n))
-      (x : List (Nat × PaymentEvidence p.n))
-      (z : List (Bid p.n × Nat)) {W : Local ep p}, o ∈ W.seen →
-      o ∈ (if c then {W with relay := rl, certificates := x, reservations := z} else W).seen := by
-    intro c _ rl x z W hW; split; exacts [hW, hW]
-  unfold Family.ingest
-  rw [ite_eq_right_of_eq_false _ _ (eq_false hw), ite_eq_right_of_eq_false _ _ (eq_false hs),
-    ite_eq_right_of_eq_false _ _ (eq_false hf), ite_eq_right_of_eq_false _ _ (eq_false hm)]
-  dsimp only
-  split
-  · split
-    · exact hU
-    · exact hU
-  · split
-    · exact hU
-    · exact hU
-  · exact hU
-  · split
-    · split
-      · exact hite _ _ _ hU
-      · exact hU
-    · exact hU
+    o ∈ (ingest L o ds).seen :=
+  have hU : o ∈ o :: L.seen := List.mem_cons_self
+  ingestLog_state L o ds .restart ▸ ingestLog_cases (Q := fun U _ => o ∈ U.seen)
+    (fun h => h.elim (absurd · hw) (·.elim id (absurd · hf))) (fun _ h => absurd h hm)
+    (fun _ _ => hU) (fun _ _ _ _ _ _ => hU) (fun _ _ _ _ _ _ _ => hU) fun _ _ _ _ _ _ _ _ => hU
 
 theorem mem_seen_recordOwn (L : Local ep p) (o : Object p.n) (ds : List (Item p.n × Nat))
     (hw : ¬ Forwarding o) (hf : ¬ futureSlot (noteProposals L [o] ds) o)
     (hm : ¬ missingDependency (noteProposals L [o] ds) o) : o ∈ (recordOwn L o ds).seen :=
   seen_recordOwn_of_ingest (mem_seen_ingest _ o ds hw hf hm)
 
-/-! ## Family steps -/
+/-! ## The calls of a node that holds only `ok` objects -/
 
-theorem noOwn_ingest (L : Local ep p) (o : Object p.n) (ds : List (Item p.n × Nat)) (ho : ok o)
-    (hB : Blocked ok y s L) : NoOwn (y : Fin (params L).toParams.n) s (ingestCalls L o ds) := by
-  intro B acc hm hys
-  obtain ⟨hn, i, hi, ha, hsl, -⟩ := ingestCalls_block' L o ds hm
-  obtain ⟨hy, hs⟩ := hys
-  apply hn
-  refine hB o ho i hi (ha.trans ?_)
-  rw [← hsl, hs]
-  exact congrArg (fun k => Auth.signed k (Role.proposer s)) hy
+/-- Admitting an object with `ok` parts makes only `G` calls while `S` holds of what the node has
+seen, and `G` holds of every `attest` call. -/
+structure CallBound (hn : 0 < p.n) (ok : Object p.n → Prop) (S : List (Object p.n) → Prop)
+    (G : Label ep p hn → Prop) : Prop where
+  mono : ∀ {l l'}, S l → l ⊆ l' → S l'
+  ingest : ∀ (L : Local ep p) o ds g, AllParts ok o → S L.seen →
+    ∀ x ∈ logCalls (ingestLog L o ds g).2, G x
+  attest : ∀ B a, G (.attest B a)
 
-theorem noOwn_retry (hn : 0 < p.n) (k : Nat) {L : Local ep p} (h : Held ok L)
-    (hB : Blocked ok y s L) : NoOwn (y : Fin (clock ep p hn).toParams.n) s (retryCalls hn k L) := by
-  classical
-  induction k generalizing L with
-  | zero => rw [retryCalls_zero]; exact NoOwn.nil
-  | succ k ih =>
-    rw [retryCalls_succ]
-    split
-    · exact NoOwn.nil
-    · rename_i e he
-      let U : Local ep p := {L with pending := L.pending.erase e}
-      have hU : Held ok U := h.of (fun _ h => h) (fun _ h => h) (fun f hf => by
-        rcases List.mem_append.mp hf with hf | hf
-        · exact List.mem_append_left _ (List.mem_of_mem_erase hf)
-        · exact List.mem_append_right _ hf) (fun _ h => h)
-      have hp : AllParts ok e.1 :=
-        (held_iff.mp h).2.2.1 e (List.mem_append_left _ (List.mem_of_find?_eq_some he))
-      have hBU : Blocked ok y s U := hB
-      refine NoOwn.append (noOwn_ingest U e.1 e.2 hp.self hBU) (ih ?_ ?_)
-      · exact held_release (held_ingest hU e.1 e.2 hp)
-      · refine hBU.of ?_
-        rw [seen_release]
-        exact seen_ingest U e.1 e.2
+namespace CallBound
 
-theorem noOwn_process (hn : 0 < p.n) {L : Local ep p} (h : Held ok L) (hB : Blocked ok y s L)
-    (o : Object p.n) (ds : List (Item p.n × Nat)) (ho : AllParts ok o) :
-    NoOwn (y : Fin (clock ep p hn).toParams.n) s (processCalls hn L o ds) := by
-  rw [processCalls_eq]
-  suffices H : ∀ (xs : List (Object p.n)) (U : Local ep p), (∀ x ∈ xs, AllParts ok x) →
-      Held ok U → Blocked ok y s U → NoOwn (y : Fin (clock ep p hn).toParams.n) s
-        (foldCalls hn ds xs U) from
-    H _ _ (fun x hx => ho.part (List.mem_reverse.mp hx)) (held_noteProposals h _ _) hB
-  intro xs
-  induction xs with
-  | nil => intro U _ _ _; rw [foldCalls_nil]; exact NoOwn.nil
-  | cons x xs ih =>
-    intro U hxs hU hBU
-    have hx := hxs x List.mem_cons_self
-    have hI := held_release (held_ingest hU x ds hx)
-    have hBI : Blocked ok y s (release (ingest U x ds)) := hBU.of (by
-      rw [seen_release]; exact seen_ingest U x ds)
-    rw [foldCalls_cons]
-    refine (NoOwn.append (noOwn_ingest U x ds hx.self hBU) (noOwn_retry hn _ hI hBI)).append
-      (ih _ (fun z hz => hxs z (List.mem_cons_of_mem _ hz)) (held_retry _ hI)
-        (hBI.of (seen_retry _ _)))
+variable {hn : 0 < p.n} {S : List (Object p.n) → Prop} {G : Label ep p hn → Prop}
 
-theorem noOwn_recordOwn (hn : 0 < p.n) {L : Local ep p} (h : Held ok L) (hB : Blocked ok y s L)
-    (o : Object p.n) (ds : List (Item p.n × Nat)) (ho : AllParts ok o) :
-    NoOwn (y : Fin (clock ep p hn).toParams.n) s (recordOwnCalls hn L o ds) := by
-  classical
-  have hR : Held ok (noteProposals L [o] ds) := held_noteProposals h _ _
-  have hBR : Blocked ok y s (noteProposals L [o] ds) := hB
-  have hI := held_release (held_ingest hR o ds ho)
-  have hBI : Blocked ok y s (release (ingest (noteProposals L [o] ds) o ds)) := hBR.of (by
-    rw [seen_release]; exact seen_ingest _ o ds)
-  rw [recordOwnCalls_eq]
-  exact NoOwn.append (noOwn_ingest _ o ds ho.self hBR) (noOwn_retry hn _ hI hBI)
+/-- The state and the calls so far, along the handling of `ok` objects. -/
+private abbrev Bounded (ok : Object p.n → Prop) (S : List (Object p.n) → Prop)
+    (G : Label ep p hn → Prop) (L₀ U : Local ep p) (ℓ : List (LogEntry (params L₀))) : Prop :=
+  Held ok U ∧ S U.seen ∧ ∀ x ∈ logCalls ℓ, G x
 
-theorem noOwn_act (hn : 0 < p.n) {L : Local ep p} (h : Held ok L) (hB : Blocked ok y s L)
-    (d : Duty) : NoOwn (y : Fin (clock ep p hn).toParams.n) s (actCalls hn L d) := by
-  cases d with
-  | retry => rw [actCalls_retry]; exact noOwn_retry hn _ h hB
-  | receive t =>
-    rw [actCalls_receive]
-    have hS : Held ok {L with time := t, inbox := []} :=
-      h.of (fun _ h => h) (fun _ h => h) (fun e he => by
-        simp only [List.append_nil] at he
-        exact List.mem_append_left _ he) (fun _ h => h)
-    suffices H : ∀ es : List (Object p.n × List (Item p.n × Nat)), (∀ e ∈ es, AllParts ok e.1) →
-        ∀ U : Local ep p, Held ok U → Blocked ok y s U →
-          NoOwn (y : Fin (clock ep p hn).toParams.n) s (inboxCalls hn es U) from
-      H _ (fun e he => (held_iff.mp h).2.2.1 e (List.mem_append_right _ he)) _ hS hB
-    intro es
-    induction es with
-    | nil => intro _ U _ _; rw [inboxCalls_nil]; exact NoOwn.nil
-    | cons e es ih =>
-      intro hes U hU hBU
-      have he := hes e List.mem_cons_self
-      rw [inboxCalls_cons]
-      exact (noOwn_process hn hU hBU e.1 e.2 he).append
-        (ih (fun x hx => hes x (List.mem_cons_of_mem _ hx)) _ (held_process hU e.1 e.2 he)
-          (hBU.of (seen_process U e.1 e.2)))
-  | attest =>
-    intro B acc hm
-    obtain ⟨src, signed, he⟩ := actCalls_attest_mem hn L hm
-    cases he
-  | _ =>
-    rw [actCalls_eq_nil hn L (fun h => by cases h) (fun h => by cases h) (fun _ h => by cases h)]
-    exact NoOwn.nil
+private theorem steps (h : CallBound hn ok S G) (L₀ : Local ep p) :
+    Steps L₀ (fun o _ => AllParts ok o) (Bounded ok S G L₀) where
+  note _ _ _ _ hI := ⟨held_noteProposals hI.1 _ _, hI.2⟩
+  ingest L ℓ o ds g ho hI := by
+    refine ⟨ingestLog_state L o ds g ▸ held_ingest hI.1 o ds ho,
+      ingestLog_state L o ds g ▸ h.mono hI.2.1 (seen_ingest L o ds), ?_⟩
+    rw [logCalls_append]
+    exact List.forall_mem_append.mpr ⟨hI.2.2, h.ingest L o ds g ho hI.2.1⟩
+  release L _ hI := ⟨held_release hI.1, seen_release L ▸ hI.2.1, hI.2.2⟩
+  pop _ _ _ hI := by
+    classical
+    exact ⟨hI.1.of (fun _ h => h) (fun _ h => h) (fun _ he => List.mem_append.mpr
+      ((List.mem_append.mp he).imp_left List.mem_of_mem_erase)) fun _ h => h, hI.2⟩
+  take _ _ _ hI := ⟨hI.1.of (fun _ h => h) (fun _ h => h)
+    (fun _ he => List.mem_append_left _ (by simpa using he)) fun _ h => h, hI.2⟩
+  drain _ _ hI := ⟨hI.1.of (fun _ h => h) (fun _ h => h) (fun _ h => h) nofun, hI.2⟩
+  own L ℓ d ht hr hI := by
+    rw [actLog_state]
+    refine ⟨held_act hI.1 d, h.mono hI.2.1 (seen_act L d), ?_⟩
+    rw [logCalls_append]
+    refine List.forall_mem_append.mpr ⟨hI.2.2, fun x hx => ?_⟩
+    by_cases ha : d = .attest
+    · subst ha
+      erw [attestLog_calls] at hx
+      split at hx
+      · obtain ⟨B, -, rfl⟩ := Option.mem_map.mp (Option.mem_toList.mp hx)
+        exact h.attest B _
+      · cases hx
+    · erw [ownLog_calls L hr ha fun t he => absurd he (ht t)] at hx
+      cases hx
+
+private theorem supplies (L₀ : Local ep p) :
+    Supplies (fun o _ => AllParts ok o) (Bounded ok S G L₀) where
+  pending _ _ hI e he := (held_iff.mp hI.1).2.2.1 e (List.mem_append_left _ he)
+  inbox _ _ hI e he _ hx := ((held_iff.mp hI.1).2.2.1 e (List.mem_append_right _ he)).part hx
+
+/-- The calls of a duty. -/
+theorem act (h : CallBound hn ok S G) {L : Local ep p} (hL : Held ok L) (hS : S L.seen) (d : Duty) :
+    ∀ x ∈ logCalls (actLog L d).2, G x :=
+  ((h.steps L).act (supplies L) (ℓ := []) d ⟨hL, hS, forall_logCalls_nil⟩).2.2
+
+/-- The calls of recording an own object. -/
+theorem recordOwn (h : CallBound hn ok S G) {L : Local ep p} (hL : Held ok L) (hS : S L.seen)
+    {o : Object p.n} (ds : List (Item p.n × Nat)) (d) (ho : AllParts ok o) :
+    ∀ x ∈ logCalls (recordOwnLog L o ds d).2, G x :=
+  ((h.steps L).recordOwn (supplies L) (ℓ := []) d ho ⟨hL, hS, forall_logCalls_nil⟩).2.2
+
+end CallBound
+
+/-- While every own item is seen, no admission makes a block call on an own beacon: such a call
+admits an unseen item. -/
+theorem noOwn_bound (hn : 0 < p.n) (y : Fin p.n) (s : Nat) : CallBound (ep := ep) hn ok
+    (fun l => ∀ w, ok w → ∀ i, w.msg = .item i → w.auth = .signed y (.proposer s) → w ∈ l)
+    fun x => ∀ B acc, x = .block B acc → ¬ (B.proposer = y ∧ B.slot = s) where
+  mono h hs w hw i hm ha := hs (h w hw i hm ha)
+  ingest L o ds g ho hB x hx := by
+    rcases ingestLog_calls L o ds g with h | ⟨a, -, -, h⟩ | ⟨i, d, k, acc, env, hn, hi, -, ha, -, h⟩
+    all_goals erw [h] at hx
+    · cases hx
+    · cases List.mem_singleton.mp hx; exact nofun
+    · rintro B acc' rfl ⟨rfl, rfl⟩
+      cases List.mem_singleton.mp hx
+      exact hn (hB o ho.self i hi ha)
+  attest _ _ := nofun
 
 end Consensus.EpbsGoldilocks.FGProjection.Calls
 
