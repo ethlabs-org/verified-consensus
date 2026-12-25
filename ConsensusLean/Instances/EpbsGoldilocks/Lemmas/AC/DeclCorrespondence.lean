@@ -32,66 +32,35 @@ theorem receive_declarations (A : State sp.n) (t : Time) (m : Message sp.n) :
 
 theorem optimistic_declarations (A : State sp.n) (Φ : Frame sp.n) (t : Time) :
     (AC.optimistic sp A Φ t).declarations = A.declarations := by
-  classical
-  unfold AC.optimistic AC.record
-  dsimp only
-  split <;> split_ifs <;> rfl
+  obtain ⟨_, _, _, h, -⟩ := AC.optimistic_eq sp A Φ t
+  rw [h]
 
 private theorem tryHead_decl (A : State sp.n) (Φ : Frame sp.n) (t : Time) (k : Fin sp.n) :
-    (AC.tryHead sp A Φ t k).1.declarations = A.declarations := by
-  unfold AC.tryHead
-  dsimp only
-  generalize hw : AC.walk sp A Φ t false = w
-  obtain ⟨U, H, d⟩ := w
-  have hU : U.declarations = A.declarations := by
-    rw [← show (AC.walk sp A Φ t false).1.declarations = A.declarations from rfl, hw]
-  split
-  · rfl
-  split
-  · rfl
-  split
-  · exact hU
-  rw [optimistic_declarations, receive_declarations]
-  exact hU
+    (AC.tryHead sp A Φ t k).1.declarations = A.declarations :=
+  AC.tryHead_ind sp (Q := fun x => x.1.declarations = A.declarations) rfl (fun _ _ _ _ => rfl)
+    fun _ _ _ _ _ _ _ _ _ => (optimistic_declarations ..).trans (receive_declarations ..)
 
 private theorem tick_decl (A : State sp.n) (Φ : Frame sp.n) (t : Time) (k : Fin sp.n) :
     (AC.tick sp A Φ t k).1.declarations = A.declarations := by
-  classical
-  have hreg : (if sp.slot t = 0 then A else AC.regular sp A Φ t (sp.slot t - 1)).declarations =
-      A.declarations := by
-    split
-    · rfl
-    · unfold AC.regular
-      dsimp only
-      split
-      · rfl
-      · simp only [AC.record]
-        split_ifs <;> rfl
-  unfold AC.tick
-  dsimp only
-  split
-  · rfl
-  split
-  · exact tryHead_decl A Φ t k
-  split
-  · generalize (if sp.slot t = 0 then A else AC.regular sp A Φ t (sp.slot t - 1)) = U at hreg
-    split
-    · exact (receive_declarations _ _ _).trans hreg
-    · exact hreg
-  · rfl
+  have hU (U : State sp.n) (h : U = A ∨ U = AC.regular sp A Φ t (sp.slot t - 1)) :
+      U.declarations = A.declarations := by
+    rcases h with rfl | rfl
+    exacts [rfl, AC.regular_ind sp fun _ _ _ _ _ _ => rfl]
+  exact AC.tick_ind sp (Q := fun x => x.1.declarations = A.declarations) rfl
+    (fun _ => tryHead_decl ..) (fun _ => hU)
+    fun _ U h _ _ _ _ _ _ _ _ => (receive_declarations ..).trans (hU U h)
 
 /-- **No AC call rewrites the declarations.** -/
 theorem step_declarations (A : State sp.n) (Ψ : Frame sp.n) (t : Time) (self : Fin sp.n)
     (c : (epbsAC sp).Call) :
     ((epbsAC sp).step self A Ψ t c).1.declarations = A.declarations := by
-  classical
   cases c with
   | tick => exact tick_decl _ _ _ _
   | proposal =>
     change (AC.proposal sp (eraseState A) (eraseFrame Ψ) t).1.declarations = A.declarations
-    unfold AC.proposal
-    dsimp only
-    split <;> rfl
+    obtain ⟨_, h, -⟩ := AC.proposal_eq sp (A := eraseState A) (Φ := eraseFrame Ψ) (t := t)
+    rw [h]
+    rfl
   | toFG => rfl
   | restart => rfl
   | message m =>
@@ -126,9 +95,16 @@ theorem DeclCorrespondence.frame {L : Local ep p} (h : DeclCorrespondence L)
   obtain ⟨D, hD, rfl⟩ := hB
   exact (h D hD.1).trans (declOf_erase D).symm
 
-theorem DeclCorrespondence.onBlock {L : Local ep p} (h : DeclCorrespondence L)
-    (B : Beacon p.n) (hB : L.node.ac.declarations B.root = declOf B) : DeclCorrespondence
-    {L with node := (Goldilocks.Node.onBlock L.key L.node L.time B).1} := by
+private theorem acCall_declarations {hn : 0 < p.n} (k : Fin p.n) (st : NodeSt ep p hn) (t c) :
+    (Goldilocks.Node.acCall k st t c).1.ac.declarations = st.ac.declarations :=
+  step_declarations (sp := clock ep p hn) _ _ _ _ _
+
+/-- A block call keeps the correspondence when the block's declaration is recorded. -/
+private theorem onBlock_declOf {hn : 0 < p.n} {st : NodeSt ep p hn} (k : Fin p.n) (t : Time)
+    {B : Beacon p.n} (h : ∀ X, st.fg.blocks X.root = some X → st.ac.declarations X.root = declOf X)
+    (hB : st.ac.declarations B.root = declOf B) :
+    let U := (Goldilocks.Node.onBlock k st t B).1
+    ∀ X, U.fg.blocks X.root = some X → U.ac.declarations X.root = declOf X := by
   classical
   unfold Goldilocks.Node.onBlock
   split
@@ -136,19 +112,21 @@ theorem DeclCorrespondence.onBlock {L : Local ep p} (h : DeclCorrespondence L)
   split
   · exact h
   rename_i fg hfg
-  obtain ⟨-, hu⟩ := store_onBlock_blocks hfg
-  intro X hX
-  change (Goldilocks.Node.acCall L.key {L.node with fg := fg} L.time (.block B)).1.ac.declarations
-    X.root = declOf X
+  intro U X hX
+  refine (congrFun (acCall_declarations k _ t (.block B)) _).trans ?_
   change fg.blocks X.root = some X at hX
-  rw [show (Goldilocks.Node.acCall L.key {L.node with fg := fg} L.time (.block B)).1.ac.declarations
-    = L.node.ac.declarations from step_declarations (sp := params L) _ _ _ _ _]
+  rw [(store_onBlock_blocks hfg).2] at hX
   by_cases hr : X.root = B.root
-  · rw [hu, hr, Function.update_self] at hX
-    obtain rfl := Option.some.inj hX
+  · rw [hr, Function.update_self] at hX
+    cases hX
     exact hB
-  · rw [hu, Function.update_of_ne hr] at hX
+  · rw [Function.update_of_ne hr] at hX
     exact h X hX
+
+theorem DeclCorrespondence.onBlock {L : Local ep p} (h : DeclCorrespondence L)
+    (B : Beacon p.n) (hB : L.node.ac.declarations B.root = declOf B) : DeclCorrespondence
+    {L with node := (Goldilocks.Node.onBlock L.key L.node L.time B).1} :=
+  onBlock_declOf L.key L.time h hB
 
 /-- Recording a declaration at a root absent from the store keeps the correspondence. -/
 theorem DeclCorrespondence.update {L U : Local ep p} (h : DeclCorrespondence L) {ρ : Nat}
@@ -165,10 +143,6 @@ theorem DeclCorrespondence.update {L U : Local ep p} (h : DeclCorrespondence L) 
     cases hX
   exact (congrFun hd X.root).trans ((Function.update_of_ne hne d _).trans (h X hX))
 
-private theorem acCall_declarations {hn : 0 < p.n} (k : Fin p.n) (st : NodeSt ep p hn) (t c) :
-    (Goldilocks.Node.acCall k st t c).1.ac.declarations = st.ac.declarations :=
-  step_declarations (sp := clock ep p hn) _ _ _ _ _
-
 /-- Every step of the node keeps the correspondence: a block's declaration is installed first. -/
 private theorem declCorrespondence_node {hn : 0 < p.n} (k : Fin p.n) :
     NodeInv (ep := ep) (hn := hn) k fun st =>
@@ -179,27 +153,10 @@ private theorem declCorrespondence_node {hn : 0 < p.n} (k : Fin p.n) :
   | attestation a =>
     exact fun X hX => h X (by rwa [← (Goldilocks.Store.onAttestation_fields st.fg a).1])
   | block t B hB =>
-    have old {X : Beacon p.n} (hX : st.fg.blocks X.root = some X) :
-        Function.update st.ac.declarations B.root (declOf B) X.root = declOf X := by
-      refine (Function.update_of_ne (fun e => ?_) _ _).trans (h X hX)
-      rw [e, hB.fresh] at hX
-      cases hX
-    unfold Goldilocks.Node.onBlock
-    split
-    · exact fun X => old
-    split
-    · exact fun X => old
-    rename_i fg hfg
-    intro X hX
-    refine (congrFun (acCall_declarations k _ t (.block B)) _).trans ?_
-    change fg.blocks X.root = some X at hX
-    rw [(store_onBlock_blocks hfg).2] at hX
-    by_cases hr : X.root = B.root
-    · rw [hr, Function.update_self] at hX
-      cases hX
-      exact Function.update_self ..
-    · rw [Function.update_of_ne hr] at hX
-      exact old hX
+    refine onBlock_declOf k t (fun X hX => ?_) (Function.update_self ..)
+    refine (Function.update_of_ne (fun e => ?_) _ _).trans (h X hX)
+    rw [e, hB.fresh] at hX
+    cases hX
   | _ => exact h
 
 /-- The handlers and the duties keep the correspondence. -/
