@@ -658,9 +658,13 @@ private theorem propose_carried_of_cut (hv : (epbsSystem ep V).Valid r) {k : Nat
     obtain ⟨d, h⟩ := q
     simp only [Family.act, hp] at hc
     obtain rfl := List.mem_singleton.mp hc
-    have hbid : h.bid.builder = U.node.ac.proposerKey ∨ h.bid ∈ U.node.ac.offers :=
-      (AC.proposal_bid (params U) (eraseState U.node.ac)
-        (eraseFrame (Goldilocks.Node.frame U.node)) U.time (Prod.ext rfl hp)).2
+    have hbid : (chosenBid U s d.head.root h).builder = U.key ∨
+        chosenBid U s d.head.root h ∈ U.node.ac.offers := by
+      rcases chosenBid_cases U s d.head.root h with hb | hb <;> rw [hb]
+      · exact .inl rfl
+      · exact (AC.proposal_bid (params U) (eraseState U.node.ac)
+          (eraseFrame (Goldilocks.Node.frame U.node)) U.time (Prod.ext rfl hp)).2.imp_left
+            (·.trans (hpk.trans (hpkey.trans hk.symm)))
     rcases List.mem_append.mp hx with hx | hx
     · rcases List.mem_append.mp hx with hx | hx
       · rcases List.mem_append.mp hx with hx | hx
@@ -679,8 +683,7 @@ private theorem propose_carried_of_cut (hv : (epbsSystem ep V).Valid r) {k : Nat
         · cases hx
         · rename_i hne
           obtain rfl := List.mem_singleton.mp hx
-          exact hoffers _ (hoff ▸ hbid.resolve_left fun h' =>
-            hne (h'.trans (hpk.trans (hpkey.trans hk.symm))))
+          exact hoffers _ (hoff ▸ hbid.resolve_left hne)
     · obtain ⟨e, he', hx⟩ := List.mem_flatMap.mp hx
       obtain ⟨w, hw, rfl⟩ := List.mem_map.mp hx
       obtain ⟨B, -, hB⟩ := List.mem_filterMap.mp he'

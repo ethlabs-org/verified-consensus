@@ -487,6 +487,7 @@ theorem clock_final {s : Nat} {L : Local ep p} {t : Time} (tx : List Tx)
       time := t
       relay := []
       atTick := true
+      arrivals := noteArrivals L.arrivals t tx
       node := { L.node with ac := { L.node.ac with input := Blocks.encodeTxs tx } } }
     FinalOK s C ∧ Pre s t C := by
   intro C

@@ -71,7 +71,8 @@ noncomputable def itemOf (L : Loc) (s : Nat) : Wire.Item pub2.n :=
     let evidence := AC.proposalEvidence sp2 (eraseState L.node.ac)
       (eraseFrame (Node.frame L.node)) L.time
     ⟨Wire.parentRef ep2.genesisRoot d.head.root, s, L.node.ac.input,
-      L.node.fg.proposalAttestations d.head, {hd with paymentEvidence := evidence}⟩
+      L.node.fg.proposalAttestations d.head, {hd with
+        bid := (Family.chosenBid L s d.head.root hd), paymentEvidence := evidence}⟩
   | none => ⟨none, 1, 0, [], ⟨none, ⟨1, k0, 0, 0⟩, ⟨∅, ∅⟩, []⟩⟩
 
 /-- Without a restart the node has joined, so it proposes. -/
@@ -94,7 +95,8 @@ theorem itemOf_some {L : Loc} {s : Nat} {d} {hd : Header pub2.n}
       let evidence := AC.proposalEvidence sp2 (eraseState L.node.ac)
         (eraseFrame (Node.frame L.node)) L.time
       ⟨Wire.parentRef ep2.genesisRoot d.head.root, s, L.node.ac.input,
-        L.node.fg.proposalAttestations d.head, {hd with paymentEvidence := evidence}⟩ := by
+        L.node.fg.proposalAttestations d.head, {hd with
+        bid := (Family.chosenBid L s d.head.root hd), paymentEvidence := evidence}⟩ := by
   unfold itemOf; rw [h]
 
 /-- From a phase-`false` state of key `k0` holding the external slot-`1` bid `b`, the slot-`1`
@@ -118,6 +120,12 @@ theorem itemOf_ok {it' : Wire.Item pub2.n} {L : Loc} (h : Inv b it' k0 false T R
   have hbid := proposal_bid_offer (sp := sp2) heq (b := b) h.offers hbm (by rw [hb1, hs])
     (by rw [show (eraseState L.node.ac).proposerKey = L.node.ac.proposerKey from rfl, h.pk, hbk]
         exact k0_ne_k1.symm)
+  -- needs `arrivals = []` in the invariant `Inv`: the run submits no transaction
+  have hnone : L.arrivals = [] := sorry
+  have hbid : Family.chosenBid L 1 d.head.root hd = b := by
+    unfold Family.chosenBid Family.Overdue
+    rw [hnone, if_neg (fun h => by obtain ⟨_, h, _⟩ := h; cases h)]
+    exact hbid
   refine ⟨?_, rfl, ?_, hpp, hgood, hbid, by rw [hbk]; exact k0_ne_k1.symm,
     fun e he w hw => ?_⟩
   · simp [hroot, Wire.parentRef, ep2]

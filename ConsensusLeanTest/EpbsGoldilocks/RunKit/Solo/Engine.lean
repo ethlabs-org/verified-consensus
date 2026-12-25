@@ -1,4 +1,5 @@
 module
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.OffersBacked
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SignedMsgs
 public import ConsensusLeanTest.EpbsGoldilocks.RunKit.Solo.Handlers
 
@@ -56,7 +57,8 @@ noncomputable def itemOf (L : S.Loc) (s : Nat) : Wire.Item S.pub1.n :=
     let evidence := AC.proposalEvidence S.sp1 (eraseState L.node.ac)
       (eraseFrame (Node.frame L.node)) L.time
     ⟨Wire.parentRef ep1.genesisRoot d.head.root, s, L.node.ac.input,
-      L.node.fg.proposalAttestations d.head, {hd with paymentEvidence := evidence}⟩
+      L.node.fg.proposalAttestations d.head, {hd with
+        bid := (Family.chosenBid L s d.head.root hd), paymentEvidence := evidence}⟩
   | none => ⟨none, 1, 0, [], ⟨none, ⟨1, S.k0, 0, 0⟩, ⟨∅, ∅⟩, []⟩⟩
 
 /-- The item of a proposal result. -/
@@ -65,7 +67,8 @@ theorem itemOf_some {L : S.Loc} {s : Nat} {d} {hd : Header S.pub1.n}
       let evidence := AC.proposalEvidence S.sp1 (eraseState L.node.ac)
         (eraseFrame (Node.frame L.node)) L.time
       ⟨Wire.parentRef ep1.genesisRoot d.head.root, s, L.node.ac.input,
-        L.node.fg.proposalAttestations d.head, {hd with paymentEvidence := evidence}⟩ := by
+        L.node.fg.proposalAttestations d.head, {hd with
+        bid := (Family.chosenBid L s d.head.root hd), paymentEvidence := evidence}⟩ := by
   unfold itemOf; rw [h]
 
 /-- From a phase-0 state, the slot-1 item binds genesis EMPTY. -/
@@ -88,7 +91,12 @@ theorem itemOf_ok {it' : Wire.Item S.pub1.n} {L : S.Loc} (h : S.Inv it' false T 
     refine ⟨?_, rfl, ?_, hpp, hgood, ?_, fun e he w hw => ?_⟩
     · simp [hroot, Wire.parentRef, ep1]
     · rw [hfg]; rfl
-    · rw [hbid, hs, show (eraseState L.node.ac).proposerKey = S.k0 from h.offk.1]; rfl
+    · have hself : hd.bid = ⟨1, S.k0, L.node.ac.input, 0⟩ := by
+        rw [hbid, hs, show (eraseState L.node.ac).proposerKey = S.k0 from h.offk.1]; rfl
+      change Family.chosenBid L 1 d.head.root hd = ⟨1, S.k0, L.node.ac.input, 0⟩
+      rcases chosenBid_cases L 1 d.head.root hd with hc | hc <;> rw [hc]
+      · rw [h.key]
+      · exact hself
     · obtain ⟨τ, hτ⟩ := proposalEvidence_pooled (sp := S.sp1) e he w hw
       exact h.clean.heads _ hτ
   · exact ⟨rfl, rfl, rfl, rfl, by simp, rfl, by simp⟩

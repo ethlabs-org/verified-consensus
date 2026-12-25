@@ -236,10 +236,32 @@ structure Local (ep : EpbsParams) (p : Model.Public) where
   /-- Signed forwarding candidates awaiting the next draining duty, in queue order, retained
   across restarts. -/
   forwards : List (Forward p.n) := []
+  /-- When the node first held each transaction, retained across restarts. -/
+  arrivals : List (Tx × Time) := []
 
 variable {ep : EpbsParams} {p : Model.Public}
 
 abbrev params (L : Local ep p) := clock ep p (Nat.zero_lt_of_lt L.key.isLt)
+
+/-- Note the time `t` for each transaction of the mempool `tx` that the node has not held before. -/
+def noteArrivals (A : List (Tx × Time)) (t : Time) (tx : List Tx) : List (Tx × Time) :=
+  tx.foldl (fun A x => if ∃ e ∈ A, e.1 = x then A else (x, t) :: A) A
+
+/-- Some transaction that the node has held for three slots is not on the chain through `tip`, by
+beacon input or by payload. The node's own payload would list it: that payload is its whole
+mempool. -/
+def Overdue (L : Local ep p) (tip : Node) : Prop :=
+  ∃ e ∈ L.arrivals, e.2 + 12 * p.ΔAC ≤ L.time ∧
+    ∀ q ∈ refinedPath (L.node.ac.blocks.map Prod.fst) tip, q.1.slot ≠ 0 →
+      e.1 ∉ Blocks.decodeTxs q.1.input ∧
+        (q.2 = .full → e.1 ∉ Blocks.decodeTxs q.1.acPayload.bid.digest)
+
+open Classical in
+/-- The bid of the proposal at slot `s` on the block `root`, for the header `h` of the available
+chain: an overdue transaction makes the proposer build the payload itself. -/
+noncomputable def chosenBid (L : Local ep p) (s root : Nat) (h : Header p.n) : Bid p.n :=
+  if Overdue L ⟨root, if h.parentPayload.isSome then .full else .empty⟩ then
+    ⟨s, L.key, L.node.ac.input, 0⟩ else h.bid
 
 noncomputable def init (ep : EpbsParams) (p : Model.Public) (key : Fin p.n)
     (own : Role → Bool) : Local ep p :=
@@ -456,7 +478,8 @@ noncomputable def act (L : Local ep p) (d : Duty) : Local ep p × List (Candidat
       let evidence := AC.proposalEvidence (params L) (eraseState L.node.ac)
         (eraseFrame (Goldilocks.Node.frame L.node)) L.time
       let i : Item p.n := ⟨parentRef ep.genesisRoot d.head.root,s,L.node.ac.input,
-        L.node.fg.proposalAttestations d.head,{h with paymentEvidence := evidence}⟩
+        L.node.fg.proposalAttestations d.head,{h with
+          bid := (chosenBid L s d.head.root h), paymentEvidence := evidence}⟩
       -- A FULL binding carries the parent's held binding envelope.
       let env := if h.parentPayload.isSome then
         (L.node.ac.envelopes.find? fun e => decide (e.1.Binds d.head id)).map Prod.fst else none
@@ -517,7 +540,7 @@ noncomputable def epbsFamily (ep : EpbsParams) : Model.ProtocolFamily epbsSchema
     deliverDuties := fun t => [.receive t,.release]
     init := Family.init ep p
     clock := fun L t tx => {L with
-      time := t, relay := [], atTick := true
+      time := t, relay := [], atTick := true, arrivals := Family.noteArrivals L.arrivals t tx
       node := {L.node with ac := {L.node.ac with input := Blocks.encodeTxs tx}}}
     act := fun L d => let a := Family.act L d; (a.1, a.2.map Wire.withRole)
     process := fun L o ds => {L with atTick := false, relay := [], inbox := L.inbox ++ [(o,ds)]}

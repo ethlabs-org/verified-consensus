@@ -1227,9 +1227,9 @@ private theorem Covered.mono {L U : Local ep p} {B : Beacon p.n} {seats : Finset
   exact ⟨q, hc.sublist.subset hq, hr, hslot, htime.trans ht, hs.trans hk⟩
 
 private theorem Covered.clock {L : Local ep p} {B : Beacon p.n} {seats : Finset (Fin p.n)}
-    (h : Covered B seats L) (t : Time) (ht : L.time ≤ t) (tx : Nat) :
+    (h : Covered B seats L) (t : Time) (ht : L.time ≤ t) (tx : Nat) (ar) :
     Covered B seats {L with
-      time := t, relay := [], atTick := true
+      time := t, relay := [], atTick := true, arrivals := ar
       node := {L.node with ac := {L.node.ac with input := tx}}} :=
   h.mono (Finset.Subset.rfl) (List.suffix_refl _) ht
 
@@ -1946,10 +1946,10 @@ private def Communicated (x : (RunProto r).Object) : Prop :=
   ∃ w τ o, (r.2.releases w o τ ∨ r.2.receives w o τ) ∧ x ∈ o.parts
 
 private theorem bounded_clock (nd : Model.Node (RunProto r)) {t u : Time} (htu : t ≤ u)
-    (h : BoundedState r v (Communicated r) t nd) (tx : Nat) :
+    (h : BoundedState r v (Communicated r) t nd) (tx : Nat) (ar) :
     BoundedState r v (Communicated r) u
       {nd with st := {nd.st with
-        time := u, relay := [], atTick := true
+        time := u, relay := [], atTick := true, arrivals := ar
         node := {nd.st.node with ac := {nd.st.node.ac with input := tx}}}} := by
   have ht := congrArg Prod.snd h.1.1
   have hs := params_slot_mono (L := nd.st) (ht.trans_le htu)
@@ -2113,10 +2113,10 @@ private theorem covered_atCut (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSy
         simp only [Run.step, Function.update_self]
         let start : Model.Node (RunProto r) :=
           ⟨(RunProto r).clock nd.st t (mempool r.2.inbox v t), nd.seen⟩
-        have hs : BoundedState r v (Communicated r) t start := bounded_clock r v nd htime h _
+        have hs : BoundedState r v (Communicated r) t start := bounded_clock r v nd htime h _ _
         cases ha : r.1.awake v t
         · rw (config := {transparency := .default}) [r.2.tick_of_asleep _ _ _ ha]
-          exact ⟨hs, hc.clock t htime _⟩
+          exact ⟨hs, hc.clock t htime _ _⟩
         · have hroots : ∀ x ∈ (r.2.tick nd v t).2, Communicated r x := fun x hx =>
             roots x (by simpa only [Run.releasesAt, he] using hx) (Or.inl he)
           rw (config := {transparency := .default}) [r.2.tick_of_awake _ _ _ ha] at hroots ⊢

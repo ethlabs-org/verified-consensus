@@ -80,7 +80,7 @@ theorem ingestLog_own_proposal (L : Local ep p) (s : Nat) (hs : (params L).slot 
   have hsl : it.slot = s := by rw [hit]
   have hatts : it.atts = L.node.fg.proposalAttestations d.head := by rw [hit]
   have hpp : it.header.parentPayload = h.parentPayload := by rw [hit]
-  have hbid : it.header.bid = h.bid := by rw [hit]
+  have hbid : it.header.bid = chosenBid L s d.head.root h := by rw [hit]
   set o : Object p.n := .mk (.signed L.key (.proposer s)) (.item it) args with ho
   -- the AC proposal on the erased frame
   let sp := params L
@@ -96,7 +96,9 @@ theorem ingestLog_own_proposal (L : Local ep p) (s : Nat) (hs : (params L).slot 
     rw [he, hC'] at hB'
     rw [Option.some.inj hB']
   obtain ⟨-, -, hmemh, hreadyh⟩ := AC.proposal_parent_ready sp _ _ L.time hinj hp
-  obtain ⟨hbs, -⟩ := AC.proposal_bid sp _ _ L.time hp
+  have hbs : (chosenBid L s d.head.root h).slot = s := by
+    rcases chosenBid_cases L s d.head.root h with hb | hb <;> rw [hb]
+    exact (AC.proposal_bid sp _ _ L.time hp).1.trans hs
   obtain ⟨P, hP, hdP⟩ : ∃ P, L.node.fg.blocks P.root = some P ∧ d.head = eraseBlock P := by
     rcases hmemh with ⟨P, hP, he⟩ | he
     · exact ⟨P, hP.1, he.symm⟩
@@ -160,7 +162,7 @@ theorem ingestLog_own_proposal (L : Local ep p) (s : Nat) (hs : (params L).slot 
     · exact ⟨_, List.mem_map_of_mem hacc, acc, rfl⟩
     · exact ⟨_, List.mem_map_of_mem hacc, acc, rfl⟩
   · rename_i hc
-    refine absurd ⟨hnone, hsl, hbid ▸ hbs.trans hs, ⟨P, env, ?_, ?_, hcheck.1, henv, hcheck.2⟩,
+    refine absurd ⟨hnone, hsl, hbid ▸ hbs, ⟨P, env, ?_, ?_, hcheck.1, henv, hcheck.2⟩,
       fun a ha => ?_⟩ hc
     · change L.node.fg.blocks (parentRoot ep.genesisRoot it.parent) = some P
       rw [hpar, FGProjection.Calls.parentRoot_parentRef, hdP]

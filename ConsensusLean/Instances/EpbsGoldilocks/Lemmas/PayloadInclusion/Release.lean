@@ -68,6 +68,9 @@ private theorem propose_self_digest {p : Model.Public} {L : Local ep p} {s : Nat
   · cases h
   · rename_i d₀ d h₀ hp
     obtain rfl := Model.Msg.item.inj (Prod.mk.inj (List.mem_singleton.mp h)).1
+    change (chosenBid L s d.head.root h₀).builder = _ at hb
+    change (chosenBid L s d.head.root h₀).digest = L.node.ac.input
+    rcases chosenBid_cases L s d.head.root h₀ with hc | hc <;> rw [hc] at hb ⊢
     refine proposal_self_digest (sp := params L) (A := eraseState L.node.ac)
       (Φ := eraseFrame (Goldilocks.Node.frame L.node)) (t := L.time) (d := d) (h := h₀)
       (Prod.ext rfl hp) (hb.trans hk.symm)

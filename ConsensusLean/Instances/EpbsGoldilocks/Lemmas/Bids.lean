@@ -168,8 +168,9 @@ private theorem propose_self_bid {L : Local ep p} {s : Nat} {it : Item p.n} {cs}
   · cases h
   · rename_i d hd he
     cases List.mem_singleton.1 h
-    change hd.bid.builder = _ at hb
-    change hd.bid.digest = L.node.ac.input
+    change (chosenBid L s d.head.root hd).builder = _ at hb
+    change (chosenBid L s d.head.root hd).digest = L.node.ac.input
+    rcases chosenBid_cases L s d.head.root hd with hc | hc <;> rw [hc] at hb ⊢
     change (AC.proposal (params L) (eraseState L.node.ac)
       (eraseFrame (Node.frame L.node)) L.time).2 = some (d, hd) at he
     simp only [AC.proposal] at he

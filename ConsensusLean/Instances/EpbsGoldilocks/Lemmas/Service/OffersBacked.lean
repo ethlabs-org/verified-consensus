@@ -121,6 +121,13 @@ section Node
 
 variable {ep : EpbsParams} {p : Model.Public}
 
+/-- The bid of a proposal is the node's own, or that of the available chain. -/
+theorem chosenBid_cases (L : Family.Local ep p) (s root : Nat) (h : Header p.n) :
+    Family.chosenBid L s root h = ⟨s, L.key, L.node.ac.input, 0⟩ ∨
+      Family.chosenBid L s root h = h.bid := by
+  unfold Family.chosenBid
+  exact (Classical.em _).imp (fun h => if_pos h) fun h => if_neg h
+
 theorem offers_onMessage (L : Family.Local ep p) (m : Message p.n) :
     (∀ b ∈ (Goldilocks.Node.onMessage L.key L.node L.time m).1.ac.offers,
       b ∈ L.node.ac.offers ∨ m = .bid b) ∧

@@ -199,7 +199,7 @@ theorem ready_proposer_proposes (hv : (epbsSystem ep V).Valid r) {s : Nat} (hs :
     (eraseFrame (Goldilocks.Node.frame mid.st.node)) mid.st.time
   let it : Wire.Item (Fintype.card V) := ⟨Wire.parentRef ep.genesisRoot d.head.root, s,
     mid.st.node.ac.input, mid.st.node.fg.proposalAttestations d.head,
-    {h with paymentEvidence := ev}⟩
+    {h with bid := (Family.chosenBid mid.st s d.head.root h), paymentEvidence := ev}⟩
   obtain ⟨cs, hact⟩ : ∃ cs, (Family.act mid.st (.propose s)).2 = [(.item it, cs)] := by
     simp only [Family.act, hdh]
     exact ⟨_, rfl⟩
