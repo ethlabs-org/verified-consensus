@@ -38,6 +38,60 @@ structure Admissible (P : Params Idx) : Prop where
 
 end Params
 
+namespace EnvPoint
+
+/-! ## Participation, as the proofs read it
+
+The certified regimes state participation once, as `EnvPoint.SleepyIn`. The definitions below split
+it into the population and a committee, without and with a look-back (`Lemmas/Problem/SleepyIn`
+relates them). -/
+
+variable {V : Type} [Fintype V] [DecidableEq V] (p : EnvPoint V)
+
+/-- The ready validators exceed fraction `θ` of the ready and the compromised
+ones: `θ · (|ready_t| + f_t) < |ready_t|`. -/
+def ReadyAbove (θ : ℚ) (c t : Time) : Prop :=
+  θ * ((p.readyAt c t).card + p.faultCount t : ℚ) < (p.readyAt c t).card
+
+/-- η-sleepy participation at `t` (look-back `η`, a duration). With `η ≤ 0`
+it is plain `ReadyAbove`. With `η > 0` the ready validators exceed fraction `θ`
+of those honest and awake at some time in `[max 0 (t − η), t]` together with
+those compromised by `t`:
+`θ · |ready_t ∪ awake_[max 0 (t−η), t] ∪ faultyAt t| < |ready_t|`.
+Anyone awake in the window counts against the threshold, even if never ready
+(this implies the awake-count form, `EnvPoint.EtaReadyAbove.awakeForm`,
+tests). The window is clamped at `0`; `ready_t` is in the union only for
+monotonicity. On a retained view (`retain`) the three sets are computed on one
+fixed partition, so the union keeps identities. -/
+def EtaReadyAbove (θ : ℚ) (η c t : Time) : Prop :=
+  if η ≤ 0 then p.ReadyAbove θ c t
+  else θ * ((p.readyAt c t ∪ p.awakeIn (max 0 (t - η)) t ∪ p.faultyAt t).card : ℚ) <
+    (p.readyAt c t).card
+
+/-- Sleepy participation on `[a, b]` with look-ahead `W` (a duration): at each
+`t`, the participation of `t` on the view retained through `lookAhead W t`. -/
+def SleepyOn (θ : ℚ) (c W a b : Time) : Prop :=
+  ∀ t, a ≤ t → t ≤ b → (p.retain (p.lookAhead W t)).ReadyAbove θ c t
+
+/-- η-sleepy participation (look-back `η`, a duration) on `[a, b]` with
+look-ahead `W`. -/
+def EtaSleepyOn (θ : ℚ) (η c W a b : Time) : Prop :=
+  ∀ t, a ≤ t → t ≤ b → (p.retain (p.lookAhead W t)).EtaReadyAbove θ η c t
+
+/-- Committee η-sleepy participation on a time window. The committee is read at
+the observation time, while honesty is retained through the look-ahead. -/
+def CommitteeSleepyOn (K : Time → Finset V) (θ : ℚ) (η c W a b : Time) : Prop :=
+  ∀ t, a ≤ t → t ≤ b → (K t).Nonempty →
+    let q := p.retain (p.lookAhead W t)
+    if η ≤ 0 then
+      θ * (((q.readyAt c t ∩ K t).card + (q.faultyAt t ∩ K t).card : Nat) : ℚ) <
+        ((q.readyAt c t ∩ K t).card : ℚ)
+    else
+      θ * (((q.readyAt c t ∪ q.awakeIn (max 0 (t - η)) t ∪ q.faultyAt t) ∩ K t).card : ℚ) <
+        ((q.readyAt c t ∩ K t).card : ℚ)
+
+end EnvPoint
+
 /-- What a protocol advertises: numbers (`Params`) over a nonempty index type,
 and a progress requirement per capability and index. -/
 structure Contract (Prog : Type) where

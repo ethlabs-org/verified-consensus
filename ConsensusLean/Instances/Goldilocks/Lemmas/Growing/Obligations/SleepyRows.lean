@@ -39,6 +39,7 @@ theorem compiled_rows (S : Setup)
   by_cases hcol : rho.HashCollision
   · exact ⟨.inr hcol, fun _ _ => .inr hcol⟩
   replace hF := hF hcol
+  have : Nonempty V := Fintype.card_pos_iff.1 hn
   have hsys := (sleepy_iff (K := K) rho).2 hs
   have hcap : cap = .available ∨ cap = .stable := by cases cap <;> simp_all
   have e : reads rho = (chainTrace rho).map ledgerOf := ledgerTrace rho
@@ -68,6 +69,7 @@ theorem compiled_persists (S : Setup)
       (b₁ + delays rho K.params.recovery) ∨ rho.HashCollision := by
   by_cases hcol : rho.HashCollision
   · exact .inr hcol
+  have : Nonempty V := Fintype.card_pos_iff.1 hn
   have hsys := (outage_iff (K := K) rho T b₀ b₁).2 ho
   have e : reads rho = (chainTrace rho).map ledgerOf := ledgerTrace rho
   rw [e]
@@ -86,6 +88,7 @@ theorem goldilocks_sleepyCorrect (S : Setup) [S.Stock] {K : Advert}
   · have : IsEmpty V := Fintype.card_eq_zero_iff.1 h0
     exact .inl ⟨fun _ _ _ _ _ => ⟨fun u => isEmptyElim u, fun u => isEmptyElim u⟩,
       fun _ _ _ _ _ _ _ _ _ _ _ _ _ v => isEmptyElim v, fun _ _ _ _ _ _ u => isEmptyElim u⟩
+  have : Nonempty V := Fintype.card_pos_iff.1 hn
   refine or_failure_of_valid hs fun hv hc => ?_
   have hθ : (1 / 2 : ℚ) ≤ K.contract.params.θ := hK.θ.ge
   have rows := fun (cap : Capability) (g : schema.Id) hf hg hS =>

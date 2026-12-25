@@ -64,6 +64,7 @@ private theorem runSleepy_of_facts (hn : 1 ≤ (pubOf E).n) (hv : rho.ExecutionV
     (hc : ¬ rho.HashCollision) (hs : Sleepy (epbsAdvert ep) rho)
     (hf : FaultyFail (runTrace rho hn) (honestAt rho) rho.horizon) :
     RunSleepy (⟨E, rho⟩ : (epbsSystem ep V).Run) := by
+  have : Nonempty V := Fintype.card_pos_iff.1 hn
   have h := (sleepy_iff (O := epbsSchema) (K := epbsAdvert ep) rho).2 hs
   exact ⟨⟨hv, hc⟩, faultyShort_iff.2 fun _ => hf, h⟩
 
@@ -103,6 +104,7 @@ theorem persists_of_faultyFail (hn : 1 ≤ (pubOf E).n) (hv : rho.ExecutionValid
       ((epbsSchema.output .available).getD out) T
       (b₁ + delays rho (epbsAdvert ep).params.recovery) := by
   obtain rfl : Output.confirmed = out := Option.some.inj hout
+  have : Nonempty V := Fintype.card_pos_iff.1 hn
   have h := (outage_iff (O := epbsSchema) (K := epbsAdvert ep) rho T b₀ b₁).2
     ho
   exact protected_of_outageReadPoint regimeService_of_valid
