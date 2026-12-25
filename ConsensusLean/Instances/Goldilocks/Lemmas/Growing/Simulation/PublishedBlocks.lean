@@ -41,10 +41,7 @@ theorem simTraceAt_block_relayed (hv : rho.StructuralValid) :
   obtain ⟨r, hrl, -, hrel⟩ := relays_of_cut S rho hn hv hnode hl (fun r hr => Or.inl
     ⟨by rw [simTrace_pos, hr] at hpos; exact hpos, _,
       Option.some.inj ((by rw [simTrace_label, hr]; rfl : _ = some r.label).symm.trans hlab)⟩)
-    fun r hr a ha _ _ _ _ => by
-      have h := (by rw [simTrace_label, hr]; rfl : (simTrace S rho hn).label k = some r.label)
-      rw [hlab, ha] at h; cases h
-  obtain ⟨cs, hx, hcs⟩ := hrel _ (Or.inl ⟨B, Option.some.inj (hrl.symm.trans hlab), rfl⟩)
+  obtain ⟨cs, hx, hcs⟩ := hrel B (Option.some.inj (hrl.symm.trans hlab))
   exact ⟨cs, hx, hcs⟩
 
 end Consensus.Goldilocks.Simulation

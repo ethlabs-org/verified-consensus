@@ -61,6 +61,7 @@ theorem emit_released_of (hv : rho.StructuralValid)
     obtain ⟨hb, hval⟩ := (process_outbox (runProposer S rho hn) (digestOf S rho)
       (Model.digests rho.hash o) t i _ (stateAt S rho hn v i) 0
       hnow).2 r hmem' ℓ hrl em hem
+    rw [← process_outbox_eq (stateAt S rho hn v i) o (Model.digests rho.hash o)] at hb
     have hone : (process (stateAt S rho hn v i) o (Model.digests rho.hash o)).outbox =
         [Body.vote (encodeVote em.msg)] := by
       have hlen := ((atMostOneVote_iff _).mp (deliver_oneVote S rho hn hv he).atMost).2

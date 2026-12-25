@@ -67,13 +67,13 @@ private theorem processOne_queuedInPool hs (st : State sp binding) o
     split <;> exact block_queuedInPool st _ h
   · apply apply_queuedInPool st _ _ h
     exact AC.step_pool_subset st.self st.node.ac _ st.now (.message _) (by simp)
-  · unfold relayIf
-    split <;> apply apply_queuedInPool st _ _ h <;> exact fun _ => List.Subset.refl _
+  · exact apply_queuedInPool st _ _ h fun _ => List.Subset.refl _
   · exact h
 
 private theorem process_queuedInPool (st : State sp binding) o hs (h : QueuedInPool st) :
     QueuedInPool (process st o hs) := by
   rw [process_eq]
+  suffices QueuedInPool ((delivered hs st o).foldl (processOne hs) st) from this
   generalize delivered hs st o = os
   induction os generalizing st with
   | nil => exact h

@@ -125,6 +125,7 @@ private theorem stamped_process (t : Time) (st : State sp binding) o hs
     (h : QueueStamped t st) : QueueStamped t (process st o hs) := by
   refine ⟨(process_now st o hs).trans h.1, ?_⟩
   intro q hq
+  rw [process_eq] at hq
   rcases foldl_processOne_forward_origin (fun _ => st.self)
       (fun _ _ _ _ _ => 0) hs 0 q _ st 0 hq with
     hq | ⟨B, p, r, _, _, _, _, he, _⟩
@@ -346,6 +347,7 @@ private theorem delivery_forward_acceptance_decoded (hv : rho.StructuralValid) {
       Model.Obj.Contains o (blockObj (S.params (Model.pubOf E) hn) B) := by
   have ht : (stateAt S rho hn v i).now = t :=
     (now_eq_lastClock S rho hn hv v i).trans (lastClock_deliver S rho hv he)
+  rw [process_eq (stateAt S rho hn v i) o (Model.digests rho.hash o)] at hq
   rcases foldl_processOne_forward_origin (runProposer S rho hn) (digestOf S rho)
       (Model.digests rho.hash o) i q _ (stateAt S rho hn v i) 0
       hq with
