@@ -31,7 +31,7 @@ variable {sp : ACParams}
   {H : Time → Set (Fin sp.n)} {tr : GoldilocksTrace sp} {g a b : Time}
 
 /-- **No genesis block is above a high origin**: genesis is low at the snapshot cut, read by the
-origin's writer, honest at `c_z`. The growing form of `genesis_not_high`. -/
+origin's writer, honest at `c_z`. -/
 theorem ResetPremisesUpTo.not_genesis_above_at
     (hp : ResetPremisesUpTo tr H proposer dg g a b)
     {x : Fin sp.n} {i j : Nat} {B : AC.Blk sp.n (List (FG.Att sp.n))}

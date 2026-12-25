@@ -23,11 +23,10 @@ public section
 
 /-! # The viable witness of a shadow window (the relocated `hJ`)
 
-The stock report-renewal and regular-report suppliers (`FollowWrite`, `FollowLaterBoundary`,
-`FollowHeads`, `RegularLater`) carry a witness `Q ⪰ X` of the floor (`floor ≤ σ(Q).h`) and a
-separate `kindJ → J ⪯ X` for the followed block `X`. Over the shadow frame `X ∈ viableTree` needs
-only `F ⪯ X ⪯ Q` with `Q` a P-U viable head, so the `J` clause moves from `X` to the witness `Q`
-(manager's decision; Lane R found the same on V-B8). The stock `kindJ → J ⪯ X` with `kindJ := isTop`
+The stock report-renewal and regular-report suppliers carry a witness `Q ⪰ X` of the floor (`floor ≤
+σ(Q).h`) and a separate `kindJ → J ⪯ X` for the followed block `X`. Over the shadow frame `X ∈
+viableTree` needs only `F ⪯ X ⪯ Q` with `Q` a P-U viable head, so the `J` clause moves from `X` to
+the witness `Q`. The stock `kindJ → J ⪯ X` with `kindJ := isTop`
 fails on a paper trace in a top-contest window (an optimistic lock on a contest-branch head); it is
 not a V-B fact and no conclusion here depends on it.
 
@@ -36,9 +35,9 @@ A viable head of a node's shadow frame inside a `Generic.FrameWindow … M isTop
 * `M − 1 ≤ σ(Q).h`;
 * `isTop → σ(Q).h = M − 1 → J ⪯ Q`.
 
-`viable'_witness` is the store form; `early_witness_viable'` reads it at an AC call of a node honest
+`early_witness_viable` reads the store form at an AC call of a node honest
 at it, with `J ⪯ Q` inside the blocks held while honest. Carrying the witness to later cuts of the
-window is the P-U viable-head persistence (V-B4, in `RegularClassification`), used separately.
+window is the P-U viable-head persistence, used separately.
 -/
 
 namespace Consensus.Goldilocks.Store

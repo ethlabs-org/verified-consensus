@@ -408,7 +408,7 @@ def ConfirmationAtSlot (r : (epbsSystem ep V).Run) (v : V) (i p m : Nat) (w : No
 /-- **Opening-comparison inputs for an indexed lock origin, in consumer form.** `older`: an older
 origin confirmation `w` is comparable with the opening, given an honest opening cast; `heads`: at an
 optimistic origin of slot `s + 1`, every honest slot-`s + 1` cast before the batch extends the
-opening. `BatchOriginRules.toHeads` derives them from `BatchOriginRules`. -/
+opening. -/
 structure BatchOriginRulesHeads (r : (epbsSystem ep V).Run)
     (g z : Time) (j s : Nat) (x w : Node) : Prop where
   older : ∀ v i p m, i < j → r.2.point.HonestAt v (evtTime r i) →

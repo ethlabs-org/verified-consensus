@@ -24,7 +24,7 @@ public section
 
 /-! # Outage engine part under growing faults: the query's network inputs
 
-`OutageQueryAt` (`Obligations/Growing/Queries/Defs`) packages a valid collision-free engine run
+`OutageQueryAt` (`Lemmas/Growing/Obligations/Queries`) packages a valid collision-free engine run
 and its outage premise, with no constant-fault field: the trace is `simTraceAt` and the honest set
 is `honestKeysAt` (the keys uncompromised at each time).
 

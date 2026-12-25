@@ -36,8 +36,8 @@ is unexpired at it, at the level of nodes: high locks by the status carry
 (`honestCarry_of_boundedHighSource`), slow locks by the slow-source carry
 (`honestCarry_of_slow_drained_resetHigh`), and fast locks that are not high through the reset
 seed, which every later honest ballot extends. Two refined ancestors of the ballot's target are
-comparable, so these locks are comparable with every node the ballot's target extends
-(`lock_comparable_of_ballot`), in particular `⟨b, FULL⟩`. The high joint locks held before the
+comparable, so these locks are comparable with every node the ballot's target extends,
+in particular `⟨b, FULL⟩`. The high joint locks held before the
 end of the batch window are root-comparable with `b` (`rootsComparable_of_ballots`): older ones
 through the beacon carry to the same ballot, those of the slot through their counted honest
 ballot. Stock Goldilocks has no FULL status and no analogue. -/
