@@ -803,7 +803,6 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Timing
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Transfer
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Transport
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Tick
-public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Consequences
 public import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Rotation
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.ChainRepresentationEdges
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.ClaimReductionEdges
@@ -1454,7 +1453,6 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.BlockAgreement
 public import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.Chains
 public import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.ChangesOccur
 public import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.Conflict
-public import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.Consequences
 public import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.Count
 public import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.Effective
 public import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.Examples
