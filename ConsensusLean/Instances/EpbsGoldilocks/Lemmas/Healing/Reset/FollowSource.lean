@@ -35,11 +35,13 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.StatusChoice
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.HeadEntries
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.TallyIndex
 import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.SeedCandidacy
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Viability
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Shares
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.MergedSplit
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Chains
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Invariant
 
 public section
 

@@ -13,6 +13,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Locks
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Ptc
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Refined
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Invariant
 
 /-! # The cast anchor of a written source in a warm window
 

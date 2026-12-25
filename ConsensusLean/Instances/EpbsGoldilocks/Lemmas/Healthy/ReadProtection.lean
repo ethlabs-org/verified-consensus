@@ -58,11 +58,11 @@ import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Model.Protection
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.CutBase
-import ConsensusLean.ProtocolBlocks.Lemmas.Growing.FG.Safety
-import ConsensusLean.ProtocolBlocks.Lemmas.Growing.FG.State
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.ChainRows
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Finality
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.FixedFaults
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.Safety
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.SameState
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.Heights
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.Replay
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 -- Keep the final-window assembly beside the native reader relay it invokes.

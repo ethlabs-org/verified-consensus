@@ -1,8 +1,8 @@
 module
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Actions
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Persist.Vote
-public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
-public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Client
+public import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Invariant
+public import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Client
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.TryVote
 

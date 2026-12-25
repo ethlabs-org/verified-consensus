@@ -5,15 +5,17 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Agree
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Service
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.CallStore
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.FG.Store.Handlers
-import ConsensusLean.ProtocolBlocks.Lemmas.Growing.FG.Delivery
-import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Transition
-import ConsensusLean.ProtocolBlocks.Lemmas.Frame.Viability
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.SameState
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Transition
+import ConsensusLean.ProtocolBlocks.Lemmas.Frame
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockSlotRead
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.ProposalReady
 import ConsensusLean.Lemmas.Tactic.Linarith
 import Mathlib.Tactic.Linarith
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LogStep
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Invariant
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Invariants
 
 public section
 

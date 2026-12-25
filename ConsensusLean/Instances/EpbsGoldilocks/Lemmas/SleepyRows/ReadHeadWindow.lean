@@ -7,7 +7,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.AnchorCompare
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Refined
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Locks
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Output
-import ConsensusLean.ProtocolBlocks.Lemmas.Frame.Viability
+import ConsensusLean.ProtocolBlocks.Lemmas.Frame
 import ConsensusLean.Lemmas.Tactic.Linarith
 
 /-! # The raw head at a Sleepy read covers a node below an event (one update window)

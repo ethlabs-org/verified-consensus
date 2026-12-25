@@ -1,6 +1,6 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.CastStepFull
-public import ConsensusLean.ProtocolBlocks.Lemmas.Growing.FG.ProposalViability
+public import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Viability
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.LineDomainFull
 
 /-! # The candidate's line in the walk domain, from the FG reset obligations -/

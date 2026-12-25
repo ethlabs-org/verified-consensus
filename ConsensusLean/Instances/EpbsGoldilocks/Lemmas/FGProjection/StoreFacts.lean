@@ -2,9 +2,9 @@ module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.Coherent
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.Unforgeable
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Spec.Reads
-public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.HeldCertificates
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Run
+public import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Certificates
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Invariant
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.FixedFaults
 
 public section
 

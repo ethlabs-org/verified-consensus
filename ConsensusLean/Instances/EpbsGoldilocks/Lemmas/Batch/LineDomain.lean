@@ -5,8 +5,10 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Refined
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Locks
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Walk
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockFrame
-public import ConsensusLean.ProtocolBlocks.Lemmas.Growing.FG.ProposalViability
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.LineViable
+public import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Viability
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.LineViability
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Invariant
+import ConsensusLean.ProtocolBlocks.Lemmas.Common.Order
 
 /-! # A viable beacon line is in the voter's walk domain
 

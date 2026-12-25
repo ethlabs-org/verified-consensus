@@ -1,6 +1,6 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.Policy
-import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Certificates
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Certificates
 import Mathlib.Algebra.Order.BigOperators.Group.Finset
 import ConsensusLean.Lemmas.Tactic.Linarith
 

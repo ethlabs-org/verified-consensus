@@ -15,8 +15,8 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Window.Proposal
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.ConsumeBase
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Projection.Run
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Persist.Vote
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Service
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.ProposalHeight
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.Heights
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.ProposalHeight
 import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.HealingRounds
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.HighReports
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Rows
@@ -25,6 +25,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Report.FollowPr
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.LocalFacts
 import ConsensusLean.ProtocolBlocks.Lemmas.Arithmetic.HealingGrid
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.CommitteeFaults
+import ConsensusLean.ProtocolBlocks.Lemmas.Arithmetic.CommitteeFaults
 
 public section
 

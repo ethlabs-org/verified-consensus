@@ -170,7 +170,7 @@ lemma (`Store.CacheAcceptance`, `Store.cache_acceptance`).
 | G0.1 (store) | CLAIMS G0.1 (store) | `Σ.σ[B]` is the fold over `B`'s chain | FGStore | `Consensus.Goldilocks.Store.LinkedFromGenesis`, `Consensus.Goldilocks.Store.ChainStateOfChain` |
 | F.2 | CLAIMS F.2 (at the store) | the accepted tree is coherent and rooted at genesis; it only grows | FGStore | `Consensus.Goldilocks.Store.AcceptedTree`, `Consensus.Goldilocks.Store.TreeGrows` |
 | G0.3 | CLAIMS G0.3 | cache invariants | FGStore | `Consensus.Goldilocks.Store.CacheInvariants` |
-| C0.2 | CLAIMS C0.2 (the `Σ` half) | the finalized tip moves only to descendants; not certified on its own: it follows from `AcceptIsFrameStep` and `TreeGrows`, and the definition is in `Lemmas/FGStore/Frame` | FGStore | `Consensus.Goldilocks.Store.FinalizedMonotone` |
+| C0.2 | CLAIMS C0.2 (the `Σ` half) | the finalized tip moves only to descendants; not certified on its own: it follows from `AcceptIsFrameStep` and `TreeGrows`, and the definition is in `Lemmas/FG/Store/Frame` | FGStore | `Consensus.Goldilocks.Store.FinalizedMonotone` |
 | G0.3 (frame) | CLAIMS G0.3 (frame) | an acceptance is a frame step | FGStore | `Consensus.Goldilocks.Store.AcceptIsFrameStep` |
 | G0.4 (height) | CLAIMS G0.4 (height) | `fg_to_ac(Σ)` is well formed | FGStore | `Consensus.Goldilocks.Store.FrameRealization` |
 | G0.2 (c), (h) | CLAIMS G0.2 (c), (h) at the store; the `M₁` refinement obligation on `(h_c, T_c)` | the entry, finalized and justified roots of `σ[B]` name accepted ancestors; the entry state has `B`'s height and entry | FGStore | `Consensus.Goldilocks.Store.EntryStateOfSource` |
