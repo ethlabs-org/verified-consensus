@@ -30,7 +30,7 @@ their own events and leave the inbox empty. The tick ingests only the node's own
 retries of queued items. Items queued at earlier events were of slot at most `s` then (an item of
 a later slot is ignored on receipt), and only the own proposal is an item among the own records.
 So every block call of the tick is on a block of slot at most `s`, or is the own block call of the
-propose duty (`slotStart_call`), and every block of slot `s + 1` in the node's tree after the tick
+propose duty (`slotStart_calls`), and every block of slot `s + 1` in the node's tree after the tick
 is its proposal at the tick (`slotStart_block_own`). -/
 
 namespace Consensus.EpbsGoldilocks

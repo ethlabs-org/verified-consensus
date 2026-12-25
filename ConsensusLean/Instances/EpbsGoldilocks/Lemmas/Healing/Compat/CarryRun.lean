@@ -89,9 +89,9 @@ theorem voterFinalized_comparable (hv : (epbsSystem ep V).Valid r)
     (AC.nodeChain_iff.mp (Family.nodeChain_atCut r y j)).1 (fun _ h => h)
     (hD.bound.certRows_atCut hv ⟨hj, hy⟩) hlines
 
-/-- **`HonestViewMajority` with the target premises at horizon-honest signers only** (`hFB`
-and the target shape for slot-`s` ballots whose signer is honest at the horizon). The proof uses
-them only at the honest seats' casts; `HonestViewMajority` follows. -/
+/-- **Honest seats are a majority of a voter's HEAD view.** For slot `s`, more than half of the
+participants, and of the committee, are seats honest at the horizon whose one held ballot supports.
+The two premises on targets are asked only of ballots whose signer is honest at the horizon. -/
 def HonestViewMajorityH (r : (epbsSystem ep V).Run) (g z : Time) : Prop :=
   ∀ (v : V) (i : Nat) (q : Tally (Fintype.card V)) (s : Nat), i < r.2.events.length →
     r.2.point.HonestAt v (r.2.cutTime (i + 1)) → q ∈ Reads.talliesAt r v i →

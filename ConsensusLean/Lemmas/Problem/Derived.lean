@@ -4,16 +4,11 @@ public import ConsensusLean.Spec.Problem.Network
 
 public section
 
-/-! # Derived notions (L0; not on the trusted surface)
+/-! # Derived notions
 
-Not needed to read `CorrectProtocol`: no definition of `Behaviour`, `Adequate`,
-`Realizable` or `CorrectProtocol`, and no L1/L2 definition that the endpoints read, uses
-them. The Goldilocks baseline sheet read them, and this file was in `trusted_paths`
-for it; the sheet is archived and no trusted statement reads them, so the file
-left the list. It holds those definitions and their characterising lemmas (which
-must sit with the unexposed bodies); other derived notions and their
-lemmas are in `DerivedFacts.lean`. Names and bodies are those of the trusted files
-they came from. -/
+No trusted statement uses these definitions, nor does the older definition `CorrectProtocol`. Their
+characterising lemmas are here too, because the bodies are not exposed. Other derived notions and
+their lemmas are in `DerivedFacts.lean`. -/
 
 namespace Consensus
 
