@@ -424,9 +424,13 @@ prove it after the object is ingested and show that a release check and the retr
 that uses this lemma instead of unfolding `recordOwn` does not depend on how many retries it
 makes. -/
 theorem recordOwn_ind {Q : Local ep p → Prop} {L : Local ep p} {o : Wire.Object p.n}
-    {ds : List (Wire.Item p.n × Nat)} (ingest : Q (ingest (noteProposals L [o] ds) o ds))
+    {ds : List (Wire.Item p.n × Nat)} (note : Q (noteProposals L o.parts ds))
+    (ingest : ∀ U, ∀ x ∈ o.parts, Q U → Q (ingest U x ds))
     (release : ∀ U, Q U → Q (release U)) (retry : ∀ k U, Q U → Q (retry k U)) :
-    Q (recordOwn L o ds) := retry _ _ (release _ ingest)
+    Q (recordOwn L o ds) := by
+  unfold recordOwn process
+  exact List.foldlRecOn (motive := Q) _ _ note fun _ hU x hx =>
+    retry _ _ (release _ (ingest _ x (List.mem_reverse.mp hx) hU))
 
 /-- At a tick, recording an own object retries nothing. -/
 theorem recordOwn_of_atTick {L : Local ep p} (h : L.atTick = true) (o : Wire.Object p.n)

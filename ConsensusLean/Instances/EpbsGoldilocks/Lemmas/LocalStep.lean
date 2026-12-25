@@ -230,20 +230,10 @@ theorem process (h : LogInv L₀ Ok I) {L : Local ep p} {ℓ} (hL : I L ℓ) {o 
   simpa only [List.append_assoc] using
     h.retry _ (h.release (h.ingest hU g (ho x (List.mem_reverse.mp hx))))
 
-/-- Recording an own object, from the state in which it is ingested. -/
-theorem recordOwn_of_ingest (h : LogInv L₀ Ok I) {L : Local ep p} {ℓ} {o : Object p.n}
-    {ds : List (Item p.n × Nat)} {d}
-    (hi : let a := ingestLog (noteProposals L [o] ds) o ds (.own d o true); I a.1 (ℓ ++ a.2)) :
-    I (recordOwnLog L o ds d).1 (ℓ ++ (recordOwnLog L o ds d).2) :=
-  recordOwnLog_ind (Q := fun U ℓ' => I U (ℓ ++ ℓ')) hi
-    (fun _ _ => h.release) fun n _ _ hU => by
-      simpa only [List.append_assoc] using h.retry n hU
-
 /-- **Recording an own object keeps the invariant.** -/
 theorem recordOwn (h : LogInv L₀ Ok I) {L : Local ep p} {ℓ} (hL : I L ℓ) {o : Object p.n}
-    {ds : List (Item p.n × Nat)} (d) (ho : Ok o ds) :
-    I (recordOwnLog L o ds d).1 (ℓ ++ (recordOwnLog L o ds d).2) :=
-  h.recordOwn_of_ingest (h.ingest (h.note hL [o] ds) _ ho)
+    {ds : List (Item p.n × Nat)} (d) (ho : ∀ x ∈ o.parts, Ok x ds) :
+    I (recordOwnLog L o ds d).1 (ℓ ++ (recordOwnLog L o ds d).2) := h.process hL _ ho
 
 end LogInv
 
@@ -277,20 +267,14 @@ theorem process (h : LocalInv Ok I) (hL : I L) {o : Object p.n}
     {ds : List (Item p.n × Nat)} (ho : ∀ x ∈ o.parts, Ok x ds) : I (Family.process L o ds) :=
   processLog_state L o ds .restart ▸ (h.toLog L).process (ℓ := []) hL .restart ho
 
-/-- Recording an own object, from the state in which it is ingested. -/
-theorem recordOwn_of_ingest (h : LocalInv Ok I) {o : Object p.n} {ds : List (Item p.n × Nat)}
-    (hi : I (Family.ingest (noteProposals L [o] ds) o ds)) : I (Family.recordOwn L o ds) :=
-  recordOwnLog_state L o ds none ▸ (h.toLog L).recordOwn_of_ingest (ℓ := [])
-    (by dsimp only; rw [ingestLog_state]; exact hi)
-
 /-- **Recording an own object keeps the invariant.** -/
 theorem recordOwn (h : LocalInv Ok I) (hL : I L) {o : Object p.n}
-    {ds : List (Item p.n × Nat)} (ho : Ok o ds) : I (Family.recordOwn L o ds) :=
+    {ds : List (Item p.n × Nat)} (ho : ∀ x ∈ o.parts, Ok x ds) : I (Family.recordOwn L o ds) :=
   recordOwnLog_state L o ds none ▸ (h.toLog L).recordOwn (ℓ := []) hL none ho
 
 /-- Recording any own object, for an invariant that asks nothing of the handled objects. -/
 theorem recordAny (h : LocalInv AnyObj I) (hL : I L) {o : Object p.n} {ds : List (Item p.n × Nat)} :
-    I (Family.recordOwn L o ds) := h.recordOwn hL trivial
+    I (Family.recordOwn L o ds) := h.recordOwn hL fun _ _ => trivial
 
 /-- Retries do nothing, or they end in a release check. -/
 theorem retry_release (h : LocalInv Ok I) (n : Nat) (hL : I L) :
@@ -329,14 +313,6 @@ theorem recordOwnLog_atTick {L : Local ep p} (h : L.atTick = true) (o : Object p
     (d : Option Duty) : (recordOwnLog L o ds d).2 =
       (ingestLog (noteProposals L [o] ds) o ds (.own d o true)).2 := by
   simp only [recordOwnLog, h, ite_true, retryLog, List.append_nil]
-
-/-- What an ingest marks seen stays seen while the object is recorded. -/
-theorem seen_recordOwn_of_ingest {L : Local ep p} {o x : Object p.n} {ds : List (Item p.n × Nat)}
-    (h : x ∈ (Family.ingest (noteProposals L [o] ds) o ds).seen) :
-    x ∈ (Family.recordOwn L o ds).seen :=
-  LocalInv.recordOwn_of_ingest (Ok := AnyObj) (I := fun U => x ∈ U.seen)
-    ⟨fun s h => by cases s <;> first | exact h | exact List.mem_cons_of_mem _ h,
-      fun _ _ _ => trivial⟩ h
 
 /-- Handling moves no clock. -/
 theorem time_inv (t : Time) : LocalInv (ep := ep) (p := p) AnyObj fun U => U.time = t :=
@@ -483,7 +459,7 @@ variable {V : Type} [Fintype V] {E : Env V} {ρ : Model.Run (epbsFamily ep) E} {
 /-- Releasing candidates that satisfy `Ok`. -/
 theorem _root_.Consensus.EpbsGoldilocks.LogInv.releaseAll (h : LogInv nd₀.st Ok I) (d)
     (cs : List (Model.protoOf (epbsFamily ep) E).Object)
-    (hcs : ∀ c ∈ cs, Ok c (Model.digests (P := Model.protoOf (epbsFamily ep) E) ρ.hash c))
+    (hcs : ∀ c ∈ cs, ∀ x ∈ c.parts, Ok x (Model.digests (P := Model.protoOf (epbsFamily ep) E) ρ.hash c))
     {nd : EngineNode ep E} {ℓ} (hI : I nd.st ℓ) :
     I (releaseAllLog ρ y d nd cs).1.1.st (ℓ ++ (releaseAllLog ρ y d nd cs).2) := by
   induction cs generalizing nd ℓ with
@@ -499,8 +475,7 @@ theorem _root_.Consensus.EpbsGoldilocks.LogInv.releaseAll (h : LogInv nd₀.st O
 
 theorem eventInd (h : LogDutyInv nd₀.st D Ok I) (hd : DigestsOk ρ Ok) :
     EventInd ρ y D nd₀ fun nd _ ℓ _ => I nd.st ℓ where
-  record _ _ _ c _ d hI := h.recordOwn hI d
-    ((digestsOk_iff ρ Ok).mp hd c c (by cases c; exact List.mem_cons_self))
+  record _ _ _ c _ d hI := h.recordOwn hI d ((digestsOk_iff ρ Ok).mp hd c)
   skip _ _ _ _ _ _ hI := hI
   act _ _ _ _ hd hI := h.act hI hd
   gossip _ _ _ _ hI := hI
@@ -666,7 +641,7 @@ theorem releaseAll (h : RunInv rho v Ok I) (k) (cs : List (Model.protoOf (epbsFa
   | cons c cs ih =>
     unfold Model.releaseAll
     split
-    · exact ih (h.recordOwn hI (h.digests c c (by cases c; exact List.mem_cons_self)))
+    · exact ih (h.recordOwn hI (h.digests c))
     · exact ih hI
 
 theorem runDuties (h : RunInv rho v Ok I) (ds : List (Model.protoOf (epbsFamily ep) E).Duty)

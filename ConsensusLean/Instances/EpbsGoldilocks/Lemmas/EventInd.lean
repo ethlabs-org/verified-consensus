@@ -210,11 +210,9 @@ theorem Steps.process (h : Steps L₀ Ok I) (s : Supplies Ok I) {L : Local ep p}
     (h.release _ _ (h.ingest L ℓ x ds origin (ho x (List.mem_reverse.mp hx)) hI))
 
 theorem Steps.recordOwn (h : Steps L₀ Ok I) (s : Supplies Ok I) {L : Local ep p} {ℓ}
-    {o : Object p.n} {ds : List (Item p.n × Nat)} (d : Option Duty) (ho : Ok o ds) (hI : I L ℓ) :
-    I (recordOwnLog L o ds d).1 (ℓ ++ (recordOwnLog L o ds d).2) :=
-  recordOwnLog_ind (Q := fun U ℓ' => I U (ℓ ++ ℓ'))
-    (h.ingest _ ℓ o ds (.own d o true) ho (h.note L ℓ [o] ds hI)) (fun U _ hU => h.release U _ hU)
-    (fun k U _ hU => by simpa only [List.append_assoc] using h.retry s k U _ hU)
+    {o : Object p.n} {ds : List (Item p.n × Nat)} (d : Option Duty) (ho : ∀ x ∈ o.parts, Ok x ds)
+    (hI : I L ℓ) : I (recordOwnLog L o ds d).1 (ℓ ++ (recordOwnLog L o ds d).2) :=
+  h.process s (.own d o true) ho hI
 
 /-- **Every duty keeps the invariant.** -/
 theorem Steps.act (h : Steps L₀ Ok I) (s : Supplies Ok I) {L : Local ep p} {ℓ} (d : Duty)
@@ -252,7 +250,7 @@ theorem digestsOk_iff : DigestsOk ρ Ok ↔ ∀ o x : (Model.protoOf (epbsFamily
 theorem Steps.eventInd (h : Steps nd₀.st Ok I) (s : Supplies Ok I) (hd : DigestsOk ρ Ok) :
     EventInd ρ y (fun _ => True) nd₀ fun nd _ ℓ _ => I nd.st ℓ where
   record _ _ _ c _ d hI := h.recordOwn s d
-    (hd c c (by obtain ⟨a, m, cs⟩ := c; exact List.mem_cons_self)) hI
+    (hd c) hI
   skip _ _ _ _ _ _ hI := hI
   act _ _ _ d _ hI := h.act s d hI
   gossip _ _ _ _ hI := hI
