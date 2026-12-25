@@ -302,7 +302,8 @@ status pending. -/
 noncomputable def tryHead (self : Fin sp.n) : State sp.n × List (Em sp) :=
   let s := sp.slot t
   let deadline := sp.ts s + sp.Δ
-  if ¬joined sp A t ∨ A.voted = s ∨ deadline < t then (A,[]) else
+  if ¬joined sp A t then (A,[]) else
+  if A.voted = s ∨ deadline < t then (A,[]) else
   let (U,H,d) := walk sp A Φ t false
   let B := d.head
   let observed := fun (p : Envelope sp.n) => ∃ u < deadline,
