@@ -19,7 +19,7 @@ namespace Consensus.Goldilocks.Obligations.Growing
 open AsChainShape Simulation Obligations
 open Blocks Shape
 
-variable (S : Setup) (A : ContractAssumptions S) (V : Type) [Fintype V] [DecidableEq V]
+variable (S : Setup) (L : Contract ProgressReq) (V : Type) [Fintype V] [DecidableEq V]
 
 omit [DecidableEq V] in
 /-- Shortening the readiness duration preserves sleepy participation. -/
@@ -29,15 +29,16 @@ theorem sleepyOn_of_duration (p : EnvPoint V) {c d W a b : Time} (hcd : c ≤ d)
 
 /-- Actual production from the selected slot: the canonical proposal event and its own
 acceptance, with the proposer's hold, for progress from a readiness start `ready ≤ query`. -/
-theorem sleepy_query_producer_at (Q : ConfirmedQueryAt S A V) {ready : Time}
+theorem sleepy_query_producer_at (hL : SleepyNumbers S L) (Q : ConfirmedQueryAt S L V)
+    {ready : Time}
     (hprogress : (Sys (goldilocks S) V).prog
-      (shapeProgress (goldilocks S) V) (K S A)
+      (shapeProgress (goldilocks S) V) L
       Q.cap Q.index ready Q.run.2.horizon Q.run)
     (hquery : max ready 0 ≤ Q.query) :
     ∃ P : ConfirmedProposalAt Q, Q.trace.time P.cut + 6 * Q.params.Δ ≤ Q.deadline ∧
       P.block.proposer ∈ Q.keys (Q.trace.time P.cut + Regimes.Growing.hold Q.params) := by
-  obtain ⟨W⟩ := confirmed_query_slot_at S A V Q hprogress hquery
-  obtain ⟨B, k, hp, he, ht⟩ := confirmed_slot_event_at S A V Q W
+  obtain ⟨W⟩ := confirmed_query_slot_at S L V hL Q hprogress hquery
+  obtain ⟨B, k, hp, he, ht⟩ := confirmed_slot_event_at S L V hL Q W
   have hr : Regimes.Growing.ReadyAt Q.trace Q.keys Q.duration B.proposer (Q.trace.time k) := by
     rw [hp, ht]; exact W.ready
   have hacc := proposal_accepted_at (simTraceAt_goldilocksRun S Q.run.2 Q.hn Q.valid)

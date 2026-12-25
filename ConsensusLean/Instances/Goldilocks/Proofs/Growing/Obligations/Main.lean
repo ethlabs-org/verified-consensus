@@ -3,6 +3,7 @@ public import ConsensusLean.Instances.Goldilocks.Statements.Correct
 public import ConsensusLean.Main
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.Family
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Concrete.Endpoint
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.SleepyRows
 import ConsensusLean.Instances.Goldilocks.Proofs.Always.Main
 import ConsensusLean.Proofs.RegimesRealizable.Main
 public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Obligations
@@ -55,13 +56,14 @@ private theorem direct_correct (S : Setup) (hq : ∀ gp, S.quorum gp = .stock gp
       ((goldilocksLeaders S).progress V) (goldilocksAdvert A).contract :=
   (correct_iff_compiled S V _).2 (goldilocks_system_correct S hq A V)
 
-/-- **Goldilocks is correct**: the guarantees on every run (`goldilocks_always`), and those under
-the regimes from the system-level theorem. -/
+/-- **Goldilocks is correct**: the guarantees on every run (`goldilocks_always`), the sleepy ones
+for every setup (`goldilocks_sleepyCorrect`), and the healthy ones from the system-level theorem. -/
 theorem goldilocks_correct : GoldilocksCorrect :=
   ⟨fun c => by cases c <;> rfl, fun S hq =>
     ⟨fun _ _ _ _ rho hs => goldilocks_always rho hs (goldilocks_finalAccountable hq rho hs),
+      have : S.Stock := ⟨hq⟩
+      Obligations.Growing.goldilocks_sleepyCorrect S (Obligations.sleepyNumbers_every S),
       fun A => ⟨Obligations.meetsObligations_optimalFaultTolerance S A,
-        .of_system (goldilocksLeaders_observes S) fun V _ _ => (direct_correct S hq A V).behaviour,
         .of_system (goldilocksLeaders_observes S) fun V _ _ =>
           (direct_correct S hq A V).behaviour⟩⟩⟩
 
@@ -93,12 +95,15 @@ theorem outage_facts {S : Setup} (A : ContractAssumptions S) (V : Type) [Fintype
 
 /-- **The regimes of Goldilocks occur.** -/
 theorem regimes_occur : GoldilocksRegimesOccur := fun S A V _ _ hq hr => by
+  have : S.Stock := ⟨hq⟩
   have h5 := (Obligations.meetsObligations_optimalFaultTolerance S A).room_iff _ |>.1 hr
   obtain ⟨h1, h2, h3⟩ := outage_facts A V (by omega)
   exact occurs_of_realizable (goldilocksLeaders_observes S)
     ((direct_correct S hq A V).realizable hr)
     (Outages.outagesOccur_of (Obligations.meetsObligations_admissible S A) hr (by omega) h1 h2 h3
-      rfl rfl (((goldilocks_correct.2 S hq).2 A).2.1.liveOn V []) fun _ _ _ _ _ _ _ h => h)
+      rfl rfl
+      ((Obligations.Growing.goldilocks_sleepyCorrect S (Obligations.sleepyNumbers S A)).liveOn V [])
+      fun _ _ _ _ _ _ _ h => h)
 
 end Consensus.Goldilocks.Growing
 end

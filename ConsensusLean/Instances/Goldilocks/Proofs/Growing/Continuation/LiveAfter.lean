@@ -148,7 +148,7 @@ theorem handover_live_after (S : Setup) [S.Stock] (A : ContractAssumptions S) {V
     (by rw [Obligations.contract_catchUp_val]; norm_num) (psync_of_sys hsync)
     (gst_le_heal K rho cap i gst) ?_ x t t' hsub hdt hTt hth v hv'
   intro q hq hTq hqh hrq
-  let Q : Obligations.Growing.ConfirmedQueryAt S A V :=
+  let Q : Obligations.Growing.ConfirmedQueryAt S K V :=
     ⟨⟨E, rho⟩, hn, cap, hcap, i, gst, q, hv,
       hx, hqh, hrq⟩
   have hqb : Q.deadline ≤ rho.horizon := hqh

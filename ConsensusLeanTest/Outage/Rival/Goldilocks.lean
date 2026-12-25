@@ -9,7 +9,8 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Endpoint.Rea
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.State
 import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.ContractDefs
 import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.GoldilocksLink
-import ConsensusLean.Instances.Goldilocks.Proofs.Growing.Obligations.Main
+import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.SleepyNumbers
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.SleepyRows
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Problem.Facts.Regimes
 import ConsensusLean.Lemmas.Tactic.Linarith
@@ -139,7 +140,7 @@ theorem goldilocks_rivalOutage (S : Setup) (hq : ∀ gp, S.quorum gp = .stock gp
       RivalOutage L (goldilocksAdvert A) (N (pubOf E) hn) (fun X x => x ∈ decodeTxs X.input) Δ rho
         T b₀ b₁ w f x)
     (fun correct => compiled_rival A h5 hn correct hΔ k)
-    ((Growing.goldilocks_correct.2 S hq).2 A).2.1
+    (Obligations.Growing.goldilocks_sleepyCorrect S (Obligations.sleepyNumbers S A))
 
 end Consensus.Goldilocks
 end
