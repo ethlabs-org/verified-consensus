@@ -458,7 +458,7 @@ theorem beacon_y1 : AC.beacon sp (ΦY sp) y1P = Y1 sp := by
 
 /-- **The slot-3 FG source.** With the slot-3 lock, the FG source of nodes 0 and 1 in slot 3 is
 `Y1` (the source read of `epbsAC.toFG`); the entry state of `Y1` is its own (`y1_state`:
-`Th = Y1`), so the record signs the height pair `(2, Y1)` (`attest_Y1`). -/
+`Th = Y1`), so the record signs the height pair `(2, Y1)`. -/
 theorem toFG_slot3 {A : State sp.n} (hA : A.locks = [lock3, lock2]) (t : Time)
     (hs : sp.slot t = 3) :
     (Confirmation.deepest (ΦY sp) fun x => AC.domain sp A (ΦY sp) (ΦY sp).tree x ∧

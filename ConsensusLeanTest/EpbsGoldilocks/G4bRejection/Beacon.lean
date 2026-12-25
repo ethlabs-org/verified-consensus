@@ -6,8 +6,8 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Spec.ForkChoice
 
 /-! # G4(b) conjunct 2: a pre-GST fast lock vetoes the honest proposal
 
-AC-level obstruction; full-run counterexample open. The AC-level regression of the M3 plan's
-§2.1 mechanism, corrected for honest relay. Slots `9, 10, 11` stand for `s−2, s−1, s` (late
+AC-level obstruction; full-run counterexample open. The mechanism respects honest
+relay. Slots `9, 10, 11` stand for `s−2, s−1, s` (late
 enough, at `Δ = 1` and catch-up 19, for a reader ready at the 2Δ cutoff and not at the batch
 start). `P` (root 1, slot 9, digest 7) is the honest head; the faulty sole C1 seat `f` of slot 10
 proposes `h′` (root 2) binding `P` EMPTY; the honest slot-11 proposal `b` (root 3, another key)

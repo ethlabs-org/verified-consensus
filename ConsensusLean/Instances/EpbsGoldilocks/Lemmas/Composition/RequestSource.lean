@@ -35,7 +35,7 @@ model alone, with no decoder or adapter, and its requests are the decoded beacon
 
 The Goldilocks dynasty instance reads requests from its FG store chain through a root lookup, and
 its read is the deduplicated block inputs of that chain, so a read equals the decoded inputs of
-its read chain (`Valset.ReadBinding`). An ePBS read also holds FULL payloads, and its chain is
+its read chain. An ePBS read also holds FULL payloads, and its chain is
 rebuilt from retained beacons with statuses carried by child headers, so requests must come from
 this source, not from the read. -/
 
