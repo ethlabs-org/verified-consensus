@@ -206,13 +206,6 @@ theorem OriginWithin.of_result {x : Fin sp.n} {i s : Nat} (hx : x ∈ H (tr.time
     (h : AC.ResultAt tr.projAC x i s C CV) : OriginWithin tr H C s b :=
   ⟨x, i, CV, hx, hib, Or.inl h⟩
 
-/-- The selection of a node honest at its optimistic check is an origin within every horizon
-after it. -/
-theorem OriginWithin.of_optimistic {x : Fin sp.n} {i s : Nat} (hx : x ∈ H (tr.time i)) {b : Time}
-    (hib : tr.time i ≤ b) {C : AC.Blk sp.n (List (FG.Att sp.n))} {CV : Set (Vote sp.n)}
-    (h : AC.OptimisticLockAt tr.projAC x i s C CV) : OriginWithin tr H C s b :=
-  ⟨x, i, CV, hx, hib, Or.inr h⟩
-
 /-- The bounds through `b` give the bounds through every `b' ≤ b`. -/
 theorem SleepyBoundsFrom.mono {σ₀ : Nat} {b b' : Time} (h : SleepyBoundsFrom tr H σ₀ b)
     (hb : b' ≤ b) : SleepyBoundsFrom tr H σ₀ b' :=
