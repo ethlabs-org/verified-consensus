@@ -51,30 +51,6 @@ theorem anc_of_erased_extends {Φ : Frame n} (hroot : Set.InjOn Goldilocks.Block
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams}
   {r : (epbsSystem ep V).Run}
 
-/-- The node chosen by a successful report is below an actual stored fast lock
-in that report's own frame. Keep the chosen status and the age of the lock:
-neither a raw root comparison nor a new lock at the reporting event suffices. -/
-theorem report_entry_source {y : V} {i p : Nat} {Φ : Frame (Fintype.card V)}
-    {E : Beacon (Fintype.card V)} (hreport : ReportEntry r y i p Φ E) :
-    let sp := Family.params (Reads.atCut r y i)
-    let Ψ := eraseFrame Φ
-    let t := evtTime r i
-    ∃ e, (eventLog r y i)[p]? = some e ∧ ∃ ℓ, e.cut = .ac ℓ ∧ ℓ.call = .toFG ∧
-      ℓ.frame = Φ ∧ ∃ x l, E = AC.beacon sp Ψ x ∧ AC.domain sp (eraseState e.acPre) Ψ Ψ.tree x ∧
-      l ∈ e.acPre.locks ∧ l.fast = true ∧ sp.slot t ≤ l.slot + 2 ∧
-      sp.slot t ≤ l.expiry ∧ (∃ B ∈ Ψ.tree, B.root = l.target.root) ∧ Extends Ψ x l.target := by
-  classical
-  intro sp Ψ t
-  obtain ⟨e, he, ℓ, hcut, hcall, rfl, hsrc⟩ := hreport
-  refine ⟨e, he, ℓ, hcut, hcall, rfl, ?_⟩
-  simp only [epbsAC] at hsrc
-  split at hsrc
-  · obtain ⟨x, hx, rfl⟩ := Option.map_eq_some_iff.mp hsrc
-    obtain ⟨hdom, l, hl, hf, hage, hxl⟩ := (Confirmation.deepest_spec hx).1
-    obtain ⟨L, hL, hexp, hroot, hs, hfast, _, _, hlL⟩ := AC.mem_live hl
-    exact ⟨x, L, rfl, hdom, hL, hfast ▸ hf, hs ▸ hage, hexp, hroot, hxl.trans hlL⟩
-  · contradiction
-
 /-- A released proposal has the slot clock at the event's post-cut. -/
 theorem proposed_evtTime {i : Nat} {B : Beacon (Fintype.card V)}
     (h : Proposed ep r i B) : evtTime r i = slotStart r B.slot := by

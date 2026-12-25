@@ -149,21 +149,4 @@ namespace Consensus.EpbsGoldilocks.CallLog
 
 open Family
 
-/-- The tick duty logs a single AC call. Its post-state locks are the native
-regular update's locks in the tick's own FG frame. -/
-theorem actLog_tick_regular_locks {ep : EpbsParams} {p : Model.Public}
-    (L : Local ep p) {t : Time} {s : Nat}
-    (hjoin : AC.joined (params L) (eraseState L.node.ac) t)
-    (hslot : (params L).slot t = s + 1)
-    (ht : t = (params L).ts ((params L).slot t) + 2 * (params L).Δ) :
-    ∃ e, (actLog L (.tick t)).2 = [e] ∧ e.origin = .duty (.tick t) ∧
-      e.acPre = L.node.ac ∧
-      e.acPost.locks = (AC.regular (params L) (eraseState L.node.ac)
-        (eraseFrame L.node.fg.toFrame) t s).locks := by
-  refine ⟨_, rfl, rfl, rfl, ?_⟩
-  change (AC.tick (params L) (eraseState L.node.ac)
-    (eraseFrame L.node.fg.toFrame) t L.key).1.locks = _
-  exact AC.tick_regular_locks (sp := params L) (A := eraseState L.node.ac)
-    (Φ := eraseFrame L.node.fg.toFrame) (t := t) (s := s) L.key hjoin hslot ht
-
 end Consensus.EpbsGoldilocks.CallLog

@@ -231,31 +231,6 @@ theorem optimistic_locks {l : Lock} (hl : l ∈ (optimistic sp A Φ t).locks) :
       (joined sp A t) (veto sp A Φ t) (A.headView Φ (sp.slot t) ⊤) = some l.target) :=
   (optimistic_locks_sources hl).imp_right (.imp_right (.imp_right And.right))
 
-/-- **Optimistic locks stay on `b`'s line.** Three quarters of the committee cannot be found
-off the line when every nonfaulty held vote is on it and fewer than three quarters of the
-seats are faulty. -/
-theorem optimisticSelect_comparable (hRoot : Set.InjOn (fun B : Beacon sp.n => B.root) Φ.tree)
-    {joined : Prop} {veto : Node → Prop} {V : Declaration sp.n Node} {b x : Node}
-    (seats F : Finset (Fin sp.n)) (hseats : seats.card = sp.committeeSize)
-    (hFault : 4 * (seats ∩ F).card < 3 * seats.card)
-    (hAssigned : ∀ a ∈ V.support, a.signer ∈ seats)
-    (hHonest : ∀ a ∈ V.support, a.signer ∉ F → (∃ B ∈ Φ.tree, B.root = a.target.root) →
-      Extends Φ b a.target ∨ Extends Φ a.target b)
-    (h : Confirmation.optimisticSelect sp Φ t joined veto V = some x) :
-    Extends Φ b x ∨ Extends Φ x b := by
-  classical
-  have hq := Confirmation.actual_quorum_of_optimisticSelect h (Relation.ReflTransGen.refl)
-  by_contra hx
-  have hsub : Confirmation.actual Φ { V with held := V.support } x ⊆ seats ∩ F := by
-    intro k hk
-    obtain ⟨a, ha, rfl⟩ := Finset.mem_image.mp hk
-    obtain ⟨ha, hxa, hr⟩ := Finset.mem_filter.mp ha
-    refine Finset.mem_inter.mpr ⟨hAssigned a ha, ?_⟩
-    by_contra hF
-    exact hx (comparable_of_extends hRoot (hHonest a ha hF hr) hxa)
-  have := Finset.card_le_card hsub
-  omega
-
 open Classical in
 /-- **Unique votes decide a score.** Signers `H` whose only held vote is resolved and has a target
 in `T` all count for a property that holds on `T`. A property that no node of `T` has counts at

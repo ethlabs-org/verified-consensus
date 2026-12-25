@@ -763,7 +763,6 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.Holding
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.Order
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.ProcessingCut
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.Projection
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.TickOnce
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Service.Adopt
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Service.Agree
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Service.Confirmation
