@@ -56,7 +56,7 @@ protected stable read: `persists` and `nested` make both prefixes of one read.
 
 ## Progress requirements
 
-`Contract ProgressReq` allows two kinds of requirement (`Spec/Blocks/Progress.lean`). `Milestones/Progress.lean` and
+`Contract ProgressReq` allows two kinds of requirement (`Milestones/Progress.lean`). That file and
 `Milestones/Shape/ProgressFit.lean` add when a requirement is acceptable (`ProgressFits`, `ProgressTolerant`).
 
 - `.recur ρ` is the leader pattern of the certified definition. It needs one leader per slot, chosen by the run. Some

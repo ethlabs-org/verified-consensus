@@ -32,11 +32,11 @@ slots `fgSlots`, the signing gap `G`, the release gap `R`, and the outer gap `X`
   the largest a progress pattern needs to tolerate a bad slot
   (`11 + healMargin (3·finalSlots + 2) ≤ 4D`, `deep_final`), and so every smaller gap.
   Neither statement restricts the vote binding.
-* **Contract** (`goldilocksContract`): the standard thresholds, the slow delay, the outage
+* **Numbers and patterns** (`goldilocksAdvert`): the standard thresholds, the slow delay, the outage
   numbers, and the progress patterns (`finalWindow A` for the final output, one honest ready
   proposer for the others, in every window of the outer gap). One shared outer gap `X` indexes
   every row; with deep sources on, only the gaps with `11 + healMargin X ≤ 4D` (`DeepAdmits`).
-* **Coefficients** (`contract_coefficients`): catch-up `contract_catchUp`, heal `contract_heal`
+* **Coefficients**: catch-up `contract_catchUp`, heal `contract_heal`
   and latency `contract_latency`. Only the final latency depends on `finalSlots`; the heal
   coefficient includes `5G` for signing waits and no release term (a held attestation delays
   delivery, which the timeout `3·finalSlots ≤ δ_t` pays, not a report).
@@ -62,8 +62,8 @@ def healthyDrainLen (S : Setup) (X : ℕ+) : Nat := 2 * S.k + X
 (`4ΔAC` each): in the healthy regime FG attestations arrive within `fgDelay` message delays, the
 paper's `c_F ≤ fgSlots`; the timeout pays the route-A window including the signing wait. The final
 pattern is determined by these, not chosen by a caller; outer gaps never enter the timeout
-bound. The contract fixes the outage look-back at `η = 12k + 7`, independently of these
-timing assumptions. -/
+bound. The outage look-back is fixed at `η = 12k + 7`, independently of these timing
+assumptions. -/
 structure ContractAssumptions (S : Setup) where
   fgSlots : Nat
   two_le_fgSlots : 2 ≤ fgSlots
@@ -139,13 +139,6 @@ theorem ContractAssumptions.deepAdmits_one {S : Setup} (A : ContractAssumptions 
     DeepAdmits S A 1 :=
   A.deepAdmits_final.mono (by change 1 ≤ 3 * A.finalSlots + 2; omega)
 
-/-- Only guarantees are chosen: positive finite catch-up and finite heal/latency
-coefficients at every capability and outer gap. -/
-structure ContractCoefficients where
-  catchUp : ℕ+
-  heal : Capability → ℕ+ → Nat
-  latency : Capability → ℕ+ → Nat
-
 /-- Catch-up `19` delays: it covers the Sleepy margin, `18ΔAC + 1 ≤ 19ΔAC` for every delay
 `ΔAC ≥ 1`. -/
 def contract_catchUp (S : Setup) (_A : ContractAssumptions S) : ℕ+ :=
@@ -165,18 +158,16 @@ def contract_latency (S : Setup) (A : ContractAssumptions S) :
   | .stable, X => 4 * (X : Nat) + 6
   | .final, X => 4 * ((X : Nat) + 3 * A.finalSlots) + 1
 
-/-- The guarantee coefficients: catch-up `contract_catchUp`, heal
-`contract_heal` and latency `contract_latency`. -/
-noncomputable def contract_coefficients (S : Setup) (A : ContractAssumptions S) :
-    ContractCoefficients where
-  catchUp := contract_catchUp S A
-  heal := contract_heal S A
-  latency := contract_latency S A
+/-- What Goldilocks advertises: its numbers and its leader patterns, at every outer gap of `X` slots
+that the deep-source depth admits (`DeepAdmits`; every gap for the stock setup). One shared gap `X`
+indexes every row. The pattern is one proposer for the available and stable outputs, and the four
+anchors of `finalWindow A` for the final one. A pattern starts within every `X` slots: every window
+that opens inside the stretch a claim names and still fits in it, the pattern's span included, has a
+start slot from which the whole pattern is led by honest ready proposers (`PatternRecurrence`).
+Each proposer is also honest one delay later, or at the horizon if that is earlier.
 
-/-- Standard fixed resilience fractions, the coefficient record `C`, and the numbers below.
-Final progress is the chosen local pattern at every positive outer gap the deep-source depth
-admits (`DeepAdmits`; every gap for the stock setup). One shared gap `X` indexes every row.
-An abbreviation exposes the index type for the adapter signatures.
+The resilience fractions are the standard ones (`Params.standard`), the catch-up, heal and latency
+numbers are `contract_catchUp`, `contract_heal` and `contract_latency`, and the others are:
 
 * slow delay `A.fgDelay = 4·fgSlots − 6`: in the healthy regime FG attestations arrive within
   that many message delays (the final gap `finalSlots` also accounts for signing and release
@@ -205,40 +196,21 @@ The growing-fault windows (`docs/decisions.md` §"Adversary growth"):
   to nonnegative selection times. This includes the proof's committees at one common observation
   time. Each look-ahead is set from its own consumer.
 These numbers are not claimed minimal. -/
-abbrev goldilocksContract {S : Setup} (A : ContractAssumptions S)
-    (C : ContractCoefficients) : Contract ProgressReq where
+def goldilocksAdvert {S : Setup} (A : ContractAssumptions S) : Advert where
   Idx := {X : ℕ+ // DeepAdmits S A X}
   idx_nonempty := ⟨⟨1, A.deepAdmits_one⟩⟩
-  params := { Params.standard (catchUp := C.catchUp) (lag := 4 * S.k + 6)
-      (budget := 4 * S.k - 5) (heal := fun cap X => C.heal cap X.1)
-      (latency := fun cap X => C.latency cap X.1) with
+  params := { Params.standard (catchUp := contract_catchUp S A) (lag := 4 * S.k + 6)
+      (budget := 4 * S.k - 5) (heal := fun cap X => contract_heal S A cap X.1)
+      (latency := fun cap X => contract_latency S A cap X.1) with
     η := 12 * S.k + 7
     recovery := 9
     slowDelay := A.fgDelay
     ahead := 5
     committeeAhead := 5 }
   progress := fun cap X =>
-    .recur
-      { pattern := if cap = .final then finalWindow A else Pattern.single
-        gap := X.1
-        hold := 1 }
-
-/-- What Goldilocks advertises: the numbers of `goldilocksContract A (contract_coefficients S A)`
-and its leader patterns, at every outer gap of `X` slots that the deep-source depth admits. The
-pattern is one proposer for the available and stable outputs, and the four anchors of
-`finalWindow A` for the final one. A pattern starts within every `X` slots: every window that
-opens inside the stretch a claim names and still fits in it, the pattern's span included, has a
-start slot from which the whole pattern is led by honest ready proposers (`PatternRecurrence`).
-Each proposer is also honest one delay later, or at the horizon if that is earlier. -/
-noncomputable def goldilocksAdvert {S : Setup} (A : ContractAssumptions S) : Advert :=
-  let K := goldilocksContract A (contract_coefficients S A)
-  { Idx := K.Idx
-    idx_nonempty := K.idx_nonempty
-    params := K.params
-    progress := fun cap X =>
-      { pattern := if cap = .final then finalWindow A else Pattern.single
-        gap := X.1
-        hold := 1 } }
+    { pattern := if cap = .final then finalWindow A else Pattern.single
+      gap := X.1
+      hold := 1 }
 
 /-- What the sleepy guarantees advertise, for every setup: the numbers and the pattern that
 `goldilocksAdvert A` has for the available and stable outputs, at every gap `X`. They depend on no

@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Contract
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.StockStatements
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.HeldHeight
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimeStatements
