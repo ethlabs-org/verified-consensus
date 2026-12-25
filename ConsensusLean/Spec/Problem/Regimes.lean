@@ -59,7 +59,8 @@ structure Params (Idx : Type) where
   /-- Outage budget: `b₁ ≤ b₀ + budget·ΔAC`. -/
   budget : Nat
   /-- Outage population and committee look-back `η·ΔAC` (`0`: plain sleepy).
-  Outage participation uses catch-up `max cDur (η·ΔAC − 1)`, independently of readers. -/
+  In an outage, participation uses the catch-up `max (catchUp·ΔAC) (η·ΔAC − 1)`; readers keep
+  `catchUp·ΔAC`. -/
   η : Nat
   /-- Outage recovery delay: protection holds for every ready reader from
   `b₁ + recovery·ΔAC` (`SleepyRun.persists`). -/
