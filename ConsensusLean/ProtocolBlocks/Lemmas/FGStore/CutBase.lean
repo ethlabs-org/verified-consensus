@@ -27,15 +27,6 @@ theorem one_le_h (hr : FGLocalRun acp₀ H U tr) {y : Fin P.n} (hy : y ∈ H) {i
   obtain ⟨h1, -, h2, -⟩ := FG.chain_invariants P.fg _ _ hc
   exact ⟨h1, h2⟩
 
-/-- A held block that names a parent has its parent held. -/
-theorem parent_held (hr : FGLocalRun acp₀ H U tr) {y : Fin P.n} (hy : y ∈ H) {i : Nat}
-    {B : NodeBlock P ACP} (hB : B ∈ (tr.store y i).tree) {r : Nat} (hp : B.parent = some r) :
-    ∃ Y, ParentIn (tr.store y i).tree Y B := by
-  rcases ((accepted_tree P ACP acp₀ _ (store_reachable hr hy i)).2.2.2 B hB).cases_tail with
-    rfl | ⟨Y, -, hY⟩
-  · exact absurd hp (by simp [Params.genesisBlock])
-  · exact ⟨Y, hY⟩
-
 /-- `U`-ancestry below a held block is ancestry in the tree. -/
 theorem anc_of_U (hr : FGLocalRun acp₀ H U tr) {y : Fin P.n} (hy : y ∈ H) {i : Nat}
     {A C : NodeBlock P ACP} (h : Goldilocks.Anc U A C) (hC : C ∈ (tr.store y i).tree) :

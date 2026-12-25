@@ -55,29 +55,18 @@ variable (tr H)
 
 /-! ### Origins up to a horizon `b`
 
-The origins whose event is at a time `≤ b` (`OriginWithin`) and the ancestor closure of their chain
-(`OnOriginChainWithin`: `B` is genesis or an ancestor of such an origin). -/
+The origins whose event is at a time `≤ b` (`OriginWithin`). -/
 
 /-- An origin of label `s` whose event cut is at a time `≤ b`. -/
 def OriginWithin (C : AC.Blk sp.n (List (FG.Att sp.n))) (s : Nat) (b : Time) : Prop :=
   ∃ x ∈ H, ∃ i CV, tr.time i ≤ b ∧
     (AC.ResultAt tr.projAC x i s C CV ∨ AC.OptimisticLockAt tr.projAC x i s C CV)
 
-/-- `B` is on the ancestor closure of the origins within `b`: genesis, or an ancestor (inside the
-honest blocks) of an origin whose event is at a time `≤ b`. -/
-def OnOriginChainWithin (B : AC.Blk sp.n (List (FG.Att sp.n))) (b : Time) : Prop :=
-  B.root = sp.genesisRoot ∨ ∃ C s, OriginWithin tr H C s b ∧ Anc (tr.HonestBlocks H) B C
-
 variable {tr H}
 
 theorem originWithin_iff {C : AC.Blk sp.n (List (FG.Att sp.n))} {s : Nat} {b : Time} :
     OriginWithin tr H C s b ↔ ∃ x ∈ H, ∃ i CV, tr.time i ≤ b ∧
       (AC.ResultAt tr.projAC x i s C CV ∨ AC.OptimisticLockAt tr.projAC x i s C CV) :=
-  Iff.rfl
-
-theorem onOriginChainWithin_iff {B : AC.Blk sp.n (List (FG.Att sp.n))} {b : Time} :
-    OnOriginChainWithin tr H B b ↔
-      B.root = sp.genesisRoot ∨ ∃ C s, OriginWithin tr H C s b ∧ Anc (tr.HonestBlocks H) B C :=
   Iff.rfl
 
 /-- An origin whose event precedes a cut within `b` is within `b`. -/

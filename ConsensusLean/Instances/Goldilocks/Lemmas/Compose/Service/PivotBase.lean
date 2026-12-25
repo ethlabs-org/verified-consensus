@@ -104,19 +104,6 @@ end Walk
 variable {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)} {H : Set (Fin sp.n)}
   {tr : GoldilocksTrace sp} {ΔF : Time} {proposer : Nat → Fin sp.n}
 
-/-- The proposer's restarts up to its proposal are at or before `t_{s−1}`: `ac_proposal` runs
-joined, and keeps the restart time. -/
-theorem proposal_call_restarts {ini} (hrun : GoldilocksRun proposer dg H tr ini)
-    (hnc : NoCollRun dg tr)
-    {p : Fin sp.n} (hp : p ∈ H) {i : Nat} {ℓp : ACLabel (goldilocksNode sp)}
-    {d : DutyHead sp.n (List (FG.Att sp.n)) (Payload sp.n)} {pay : Payload sp.n}
-    (hc : tr.projAC.CallAt p i ℓp) (hcall : ℓp.call = .proposal)
-    (hd : (AC.acProposal sp (tr.projAC.state p i) ℓp.frame (tr.time i)).2 = some (d, pay)) :
-    ∀ c ≤ i, tr.projAC.RestartAt p c →
-      tr.projAC.time c ≤ sp.ts ((sp.slot (tr.time i) : Int) - 1) := by
-  exact ServiceKernel.proposal_call_restarts
-    (goldilocks_ac_projection_from hrun hnc).localRun hp hc hcall hd
-
 /-- **The AC cuts of a tick by position** (C0.4): `ac_on_tick`, `ac_to_fg`, and for the slot's
 proposer `ac_proposal` second and its own block's `ac_on_block` later. -/
 private theorem tick_ac_positions {y : Fin sp.n} {st : NodeState (goldilocksNode sp)}

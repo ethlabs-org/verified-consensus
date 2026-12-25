@@ -23,11 +23,6 @@ theorem FastTest.half_fastCounted (h : FastTest sp A Φ s B) :
     sp.committeeSize ≤ 2 * {w | ∃ v ∈ fastCounted sp A Φ s B, v.val = w}.ncard :=
   h.trans (Nat.mul_le_mul_left 2 confirmationScore_le_fastCounted)
 
-/-- Confirmation scores decrease along ancestry. -/
-theorem confirmationScore_antitone (hBC : Φ.Anc B C) :
-    confirmationScore sp A Φ s C ≤ confirmationScore sp A Φ s B :=
-  Set.ncard_le_ncard (supporters_antitone sp FGP Φ _ s B C hBC) (Set.toFinite _)
-
 /-- Non-equivocating validators with early slot votes extending a block lower-bound its score. -/
 theorem le_confirmationScore {S : Set (Fin sp.n)}
     (hS : ∀ w ∈ S, w ∉ equivocators {v | v ∈ A.pool s} ∧

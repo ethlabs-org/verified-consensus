@@ -18,7 +18,7 @@ block is: cache provenance handles the no-live-lock branch (`deep_source_on_heal
 
 The two frontier facts then give compatibility and votes for a source: S1 (members are pairwise
 compatible) makes a source compatible with every member, a high origin included
-(`healed_source_compatible_highOrigin_at`, `healed_sources_compatible_at`); S2 (honest votes of a
+(`healed_sources_compatible_at`); S2 (honest votes of a
 slot after a member's label extend it) makes such a vote extend every block below the member
 (`healed_source_votes_at`). S1 and S2 are hypotheses here, in the forms of
 `SeededInvariant.origins_compatible` and `SeededInvariant.vote_extends`. -/
@@ -78,20 +78,6 @@ theorem deep_source_on_healed_chain_at
     have hCF := hdeep.2.1.mono hΦU
     rw [(hrun.cutLaw y i _ (projAC_callAt.mp hpc) hy).1] at hCF
     exact onHealedChain_iff.2 ⟨D, s, hD, hCF.trans hFD⟩
-
-/-- **S1 for a source and a high origin.** On the healed chain with S1 (members of the healed
-family within `b` are pairwise compatible), a source is compatible with every high origin written
-at a time `≤ b`. -/
-theorem healed_source_compatible_highOrigin_at
-    (hrun : Growing.GoldilocksRun proposer dg H tr ini) (hnc : NoCollRun dg tr)
-    {rL rO : Nat} {b : Time}
-    (hS1 : ∀ C s C' s', HealedOrigin tr H g rL rO C s b → HealedOrigin tr H g rL rO C' s' b →
-      Compatible (tr.HonestBlocksAt H) C C')
-    {C : AC.Blk sp.n (List (FG.Att sp.n))} (hC : OnHealedChain tr H g rL rO C b)
-    {x : Fin sp.n} {i j : Nat} {O : AC.Blk sp.n (List (FG.Att sp.n))} (hib : tr.time i ≤ b)
-    (hO : Healing.Growing.HighOrigin tr H g x i j O) :
-    Compatible (tr.HonestBlocksAt H) C O :=
-  OnHealedChain.compatible hrun hnc hS1 hC (HealedOrigin.of_high hib hO)
 
 /-- **S1 for two sources.** Two blocks on the healed chain are compatible, given S1. -/
 theorem healed_sources_compatible_at

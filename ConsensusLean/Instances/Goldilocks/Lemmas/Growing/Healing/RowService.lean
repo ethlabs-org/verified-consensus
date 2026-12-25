@@ -44,22 +44,6 @@ namespace ResetPremisesUpTo
 
 variable {b : Time}
 
-/-- **The source of a high attestation**, under growing faults. An attestation of height
-`≥ H_z + 1` signed at cut `d` by a node honest at its signing and at `c_z` names the entry `E`
-(at its height) of the chain of a high origin `(O, l)` written by the signer at a cut `r < d`.
-The signing is before the deep quarantine ends (`hq`), so the row's high source is a fast-lock
-candidate (`KernelProof.high_toFG_fast_at`). -/
-theorem high_row_source_at {cm : Time → Finset (Fin sp.n)}
-    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
-    {v : Fin sp.n} {d : Nat} (hvz : v ∈ H (max (cutZ sp.toParams g) (tr.time d)))
-    {att : FG.Att sp.n}
-    (hs : tr.SignAt v d att) (hh : HZ tr H g + 1 ≤ att.h)
-    (hq : InQuarantine sp g (tr.time d)) :
-    ∃ r < d, ∃ l O, HighOrigin tr H g v r l O ∧ ∃ E ∈ (tr.state v r).fg.tree,
-      (tr.state v r).fg.Anc E O ∧ E.root = att.T ∧ ((tr.state v r).fg.σ E.root).h = att.h ∧
-      ((tr.state v r).fg.σ E.root).Th = E.root :=
-  Outcome.high_row_source_at hp.run hp.noColl hvz hs hh (hp.snapshot.imp fun _ h => h.1) hq
-
 /-- `E` is its own entry, at height `h`, in a store read at a time after its cuts at which its node
 is honest. -/
 private def HeldEntry (tr : GoldilocksTrace sp) (H : Time → Set (Fin sp.n))
