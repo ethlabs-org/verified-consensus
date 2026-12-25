@@ -4,42 +4,31 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Inputs
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.SlottedConfirmation
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SignedRows
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.ReportPair
-import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Tactic.Linarith
 import Mathlib.Tactic.Ring
 import Mathlib.Tactic.Positivity
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.PayloadReady
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.SampleTiming
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.EarlierFullReady
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.ServiceStamps
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Transfer.SplitReady
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Seed
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelay
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Joint
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Envelopes
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.SeatCast
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.ReadDomainProof
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.NextSlotViable
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Ledger
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.AnchorCompare
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.CastCarry
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.Invariant
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.AttReleasedBefore
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Transfer.FullParentReady
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Transfer.Refined
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockSlotRead
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockFrame
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.DomainLine
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RunAncestry
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.LineViable
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Safety
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Quorum
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.LineDomain
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.RecordTransport
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.ReaderBatch
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Net
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Reductions.Read
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Transfer.OlderHeadRun
 
 /-! # The proposer's walk domain on the line below an earlier confirmation, in a Sleepy run
 
@@ -54,7 +43,7 @@ most `s`.
   FULL `x` itself has its payload ready at the proposal: an honest supporter of `x` sampled it by
   its cast, its envelope reaches the proposer before `ts(s) + 2Δ` under AC service, and the
   proposer, awake through its catch-up window, samples it before the proposal
-  (`proposalRead_full_ready_sleepy`). -/
+  (`SleepyProposal.sample_ready`). -/
 
 public section
 
@@ -65,149 +54,83 @@ variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {r : (epbsSyst
 
 open Family in
 set_option backward.isDefEq.respectTransparency false in
-/-- **A FULL payload below an honest earlier HEAD is ready at a ready proposal**, in a Sleepy
-run: an honest HEAD `c` of slot at most `s` extending `⟨B, FULL⟩` makes `B`'s payload ready in the
-read state of a ready proposal of slot `s + 1`. -/
-theorem proposalRead_full_ready_sleepy (hrun : SleepyFrom r s₀)
-    (hsvc : ACService r s₀.gst r.2.horizon) {i s : Nat} {C : Beacon (Fintype.card V)}
-    (hC : Proposed ep r i C) (hs : C.slot = s + 1) (hσ : s₀.slot ≤ s)
-    (hready : ReadyRead ep r (r.2.key C.proposer) (evtTime r i))
-    {c : HeadVote (Fintype.card V)} {jc : Nat} (hec : EmittedAt r c jc) (hcs : c.slot ≤ s)
-    {B : Beacon (Fintype.card V)} (hB : B ∈ HonestBlocks r)
-    (hBc : RunExtends r ⟨B.root, .full⟩ c.target) :
-    let L := proposalRead ep r i (r.2.key C.proposer) (4 * r.1.ΔAC * C.slot)
-    ReadyPayload B L.node.ac.holds L.node.ac.sampled id := by
-  intro L
-  have hv := hrun.clean.1
-  have hnc := hrun.clean.2
-  have hΔ := r.1.ΔAC_pos
-  obtain ⟨hS, hSS⟩ := relayed_of_valid hrun.clean.1
-  have hl := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv
-  set y := r.2.key C.proposer with hydef
-  have he : r.2.events[i]? = some (.tick y (4 * r.1.ΔAC * C.slot)) := hC.1
-  have hil : i < r.2.events.length := (List.getElem?_eq_some_iff.mp he).1
-  have hti : evtTime r i = 4 * r.1.ΔAC * C.slot := by
-    simp only [evtTime, Model.Run.cutTime, he]; rfl
-  have htS : evtTime r i = 4 * r.1.ΔAC * s + 4 * r.1.ΔAC := by rw [hti, hs]; push_cast; ring
+/-- **A payload sampled by `T₀` is ready at a held proposal of slot `s + 1`**, for `T₀` from `t_s`
+to `t_s + 3Δ`: the relayed envelope's first receipt at the proposer is before `T₀ + Δ`
+(`envelope_held_before_of_service`), and the receipt deadline of the sample service does the rest,
+since the proposer is awake from `t_s` on. -/
+theorem SleepyProposal.sample_ready {i s : Nat} {C : Beacon (Fintype.card V)}
+    (hC : SleepyProposal r s₀ i C) (hs : C.slot = s + 1) {avail : PayloadId → Time → Prop}
+    (hS : SampleService r avail) {T₀ : Time} (hgT : s₀.gst ≤ T₀) (hsT : 4 * r.1.ΔAC * s ≤ T₀)
+    (hT : T₀ ≤ 4 * r.1.ΔAC * s + 3 * r.1.ΔAC)
+    {b : Beacon (Fintype.card V)} (hb : PayloadSample r avail b T₀) :
+    ReadyPayload b (proposerRead r i C).node.ac.holds (proposerRead r i C).node.ac.sampled id := by
+  have hv := hC.run.clean.1
+  have hΔ : 0 < r.1.ΔAC := r.1.ΔAC_pos
+  have R := hC.reader hs
   have hs0 : (0 : Time) ≤ 4 * r.1.ΔAC * s := by positivity
-  have hpos : 0 < C.slot := by omega
-  have hyi : r.2.point.HonestAt y (evtTime r i) := hready.2.2.1
-  have hiH : evtTime r i ≤ r.2.horizon := hready.2.1
-  -- the supporter's voter sampled `B`'s payload by its cast
-  have hjcl : jc < r.2.events.length := emittedAt_lt_length hv hec
-  obtain ⟨Q, hQ, hQc, hHon⟩ := emittedAt_iff.mp hec
-  have hxc : r.2.point.HonestAt (r.2.key c.signer) (r.2.cutTime (jc + 1)) :=
-    show r.2.point.HonestAt (r.2.key c.signer) (evtTime r jc) from
-      (head_cast_sends hv hQ hQc).2.1.symm ▸ hHon
-  have hcT : r.2.cutTime (jc + 1) ≤ 4 * r.1.ΔAC * s + r.1.ΔAC := by
-    have h := (emittedAt_time hv hec).2
-    have : (4 * r.1.ΔAC * c.slot : Time) ≤ 4 * r.1.ΔAC * s :=
-      mul_le_mul_of_nonneg_left (by exact_mod_cast hcs) (by linarith)
-    linarith
-  obtain ⟨P, x, i', u, hPB, hsnd, hxH, hi'T, hav, huT⟩ := payloadSample_iff.mp
-    (payloadSample_of_emittedFull_honestCut hv hnc hSS hec hxc hB hBc (T₀ := r.2.cutTime (jc + 1))
-      le_rfl)
-  -- the proposer's restarts are before its catch-up window, so by `ts(s)`
-  have hrs : ∀ k ≤ i, RestartAt r y k → evtTime r k ≤ 4 * r.1.ΔAC * s := by
-    intro k hk hR
-    have h1 := ready_restart_le hv hready hR (evtTime_mono hv hk hil)
-    have h2 : max 0 (evtTime r i - 19 * r.1.ΔAC) ≤ 4 * r.1.ΔAC * s :=
-      max_le hs0 (by rw [htS]; linarith)
-    exact h1.trans h2
-  -- the envelope reaches the proposer before `ts(s) + 2Δ`
-  obtain ⟨pp, e, hpe, hecut, -, -⟩ := proposal_call_logged hC hpos
-  have hdl : deadline r y i (max (evtTime r i') s₀.gst) r.1.ΔAC ≤ 4 * r.1.ΔAC * s + 2 *
-    r.1.ΔAC := by
-    have h1 := deadline_le (r := r) (y := y) (k := i) (τ := max (evtTime r i') s₀.gst)
-      (δ := r.1.ΔAC) hrs
-    have h2 : max (max (evtTime r i') s₀.gst) (4 * r.1.ΔAC * s) ≤ 4 * r.1.ΔAC * s + r.1.ΔAC :=
-      max_le (max_le (by linarith) (hrun.gst_le_deadline hσ)) (by linarith)
-    linarith
-  obtain ⟨u', hu'T, hu'⟩ := envelope_held_before_of_service hv hsvc hxH hsnd hyi
-    ⟨pp, e, _, hpe, hecut⟩ hdl (by linarith) (by rw [htS]; linarith)
-  -- the first stamp of `P` at the proposer
-  let Lf := (Reads.atCut r y r.2.events.length).node.ac.envelopes
-  have huf : (P, u') ∈ Lf := envelope_mono r.2 hv y hil.le le_rfl hu'
+  have hti : evtTime r i = 4 * r.1.ΔAC * s + 4 * r.1.ΔAC := by
+    rw [proposed_time hC.proposed, hs]; push_cast; ring
+  have hTH : T₀ + r.1.ΔAC ≤ r.2.horizon := by linarith [hC.ready.2.1]
+  obtain ⟨P, x, j, u, hP, hsnd, hx, hjT, hav, hu⟩ := payloadSample_iff.mp hb
+  have hd := (deadline_le (τ := max (evtTime r j) s₀.gst) (δ := r.1.ΔAC) R.restarts).trans
+    (add_le_add_left (max_le (max_le hjT hgT) hsT) _)
+  obtain ⟨u', hu'T, hu'⟩ := envelope_held_before_of_service hv hC.service hx hsnd R.honest R.call
+    hd hTH (by linarith)
+  let Lf := (Reads.atCut r (r.2.key C.proposer) r.2.events.length).node.ac.envelopes
   let Fs := Lf.toFinset.filter (fun q : Envelope (Fintype.card V) × Time => q.1 = P)
-  obtain ⟨q, hq, hmin⟩ := Fs.exists_min_image Prod.snd
-    ⟨(P, u'), Finset.mem_filter.mpr ⟨List.mem_toFinset.mpr huf, rfl⟩⟩
-  obtain ⟨hqL, hqP⟩ := Finset.mem_filter.mp hq
-  obtain ⟨P', e₀⟩ := q
-  simp only at hqP
-  subst hqP
-  have hheld : (P', e₀) ∈ Lf := List.mem_toFinset.mp hqL
+  obtain ⟨⟨P', e₀⟩, hq, hmin⟩ := Fs.exists_min_image Prod.snd ⟨(P, u'), Finset.mem_filter.mpr
+    ⟨List.mem_toFinset.mpr (envelope_mono r.2 hv _ R.lt_length.le le_rfl hu'), rfl⟩⟩
+  obtain ⟨hqL, rfl : P' = P⟩ := Finset.mem_filter.mp hq
   have hfirst : ∀ τ, (P', τ) ∈ Lf → e₀ ≤ τ := fun τ hτ =>
     hmin (P', τ) (Finset.mem_filter.mpr ⟨List.mem_toFinset.mpr hτ, rfl⟩)
-  have he₀ : e₀ < 4 * r.1.ΔAC * s + 2 * r.1.ΔAC := lt_of_le_of_lt (hfirst u' huf) hu'T
-  -- the proposer samples it within its catch-up window, before the proposal
-  set W : Time := max 0 (evtTime r i - (epbsSystem ep V).cDur (epbsContract ep) r - 1) with hWdef
-  have hW0 : 0 ≤ W := le_max_left _ _
-  have hWi : W + r.1.ΔAC ≤ 4 * r.1.ΔAC * s + 3 * r.1.ΔAC := by
-    have : W ≤ 4 * r.1.ΔAC * s + r.1.ΔAC := by
-      change max 0 (evtTime r i - 19 * r.1.ΔAC - 1) ≤ _
-      exact max_le (by linarith) (by rw [htS]; linarith)
-    linarith
-  have hM : max (max u W) e₀ + r.1.ΔAC ≤ evtTime r i := by
-    have : max (max u W) e₀ ≤ 4 * r.1.ΔAC * s + 2 * r.1.ΔAC :=
-      max_le (max_le (by linarith) (by linarith)) he₀.le
-    rw [htS]; linarith
-  obtain ⟨j, hj, -, hjlt, hjP, rc, -, hsam⟩ := sample_before_max hS hPB hav hW0 hheld hfirst
-    (hM.trans hiH) (fun hf => hyi (r.2.point.faultyAt_mono hM hf))
-    (fun τ h₁ h₂ => hready.2.2.2 τ h₁ (h₂.trans hM))
-  have hji : j ≤ i := by
+  have he₀ := (hfirst u' (envelope_mono r.2 hv _ R.lt_length.le le_rfl hu')).trans_lt hu'T
+  have hdd : (if e₀ < max T₀ (4 * r.1.ΔAC * s) + r.1.ΔAC then max T₀ (4 * r.1.ΔAC * s) + r.1.ΔAC
+      else e₀ + r.1.ΔAC) = T₀ + r.1.ΔAC := by rw [max_eq_left hsT, ite_eq_left he₀]
+  obtain ⟨c, hc, -, hct, hcP, rc, -, hsam⟩ := hS.2 b P' e₀ T₀ (r.2.key C.proposer)
+    (4 * r.1.ΔAC * s) hP (hS.1 _ u T₀ hav hu (le_trans (by linarith) hTH)) hs0
+    (List.mem_toFinset.mp hqL) hfirst (by rw [hdd]; exact hTH)
+    (honestAt_of_le (by rw [hdd]; linarith) R.honest) (fun τ hlo hhi =>
+      hC.ready.2.2.2 τ
+        ((max_le hs0 (show evtTime r i - 19 * r.1.ΔAC - 1 ≤ 4 * r.1.ΔAC * s by linarith)).trans
+          hlo)
+        (hhi.trans (by rw [hdd]; linarith)))
+  rw [hdd] at hct
+  have hci : c ≤ i := by
     by_contra hn
-    have hmono := hl.cutTime_mono (i + 1) j (by omega) hj
-    change evtTime r i ≤ r.2.cutTime j at hmono
+    have := cutTime_le hv (show i + 1 ≤ c by omega) hc
+    change evtTime r i ≤ _ at this
     linarith
-  have hR : ReadyPayload B (Reads.atCut r y j).node.ac.holds
-      (Reads.atCut r y j).node.ac.sampled id := by
-    refine ⟨P', ⟨e₀, hjP⟩, hPB, rc, ?_⟩
-    obtain ⟨-, h1, h2, h3⟩ := hPB
-    have hid : (⟨P'.slot, P'.root, P'.payload⟩ : PayloadId) = payloadId B := by
-      simp only [payloadId, h1, h2, ← h3, id]
-    rw [hid]
-    exact hsam
-  exact proposalRead_readyPayload hC hpos (readyPayload_persist hv hji hil.le hR)
+  refine proposalRead_readyPayload hC.proposed (by omega)
+    (readyPayload_persist hv hci R.lt_length.le ⟨P', ⟨e₀, hcP⟩, hP, rc, ?_⟩)
+  obtain ⟨-, h1, h2, h3⟩ := hP
+  rwa [show (⟨P'.slot, P'.root, P'.payload⟩ : PayloadId) = payloadId b by
+    simp only [payloadId, h1, h2, ← h3, id]]
 
 set_option backward.isDefEq.respectTransparency false in
 /-- **The proposer's walk domain contains the line below a node `x` of its frame**, if `x` is above
 the start, compatible with every node confirmed from the start on, and at or below an honest HEAD of
 an earlier slot. -/
-theorem olderEvent_domain_sleepy (hrun : SleepyFrom r s₀)
-    (hsvc : ACService r s₀.gst r.2.horizon)
-    {i s : Nat} {C : Beacon (Fintype.card V)} (hC : Proposed ep r i C) (hs : C.slot = s + 1)
-    (hσ : s₀.slot ≤ s) (hready : ReadyRead ep r (r.2.key C.proposer) (evtTime r i)) {x : Node}
+theorem olderEvent_domain_sleepy {i s : Nat} {C : Beacon (Fintype.card V)}
+    (hC : SleepyProposal r s₀ i C) (hs : C.slot = s + 1) {x : Node}
     (hP : ∀ c, EventFrom r s₀ i c → CompatibleNodes r c x) (hsx : RunExtends r s₀.node x)
     {c : HeadVote (Fintype.card V)} {jc : Nat} (hec : EmittedAt r c jc) (hcs : c.slot ≤ s)
     (hxc : RunExtends r x c.target)
-    (hxΦ : ∃ B ∈ (eraseFrame (Goldilocks.Node.frame (proposalRead ep r i (r.2.key C.proposer)
-        (4 * r.1.ΔAC * C.slot)).node)).tree, B.root = x.root) :
-    ∀ w, Extends (eraseFrame (Goldilocks.Node.frame (proposalRead ep r i
-        (r.2.key C.proposer) (4 * r.1.ΔAC * C.slot)).node)) w x →
-      AC.domain (Family.params (proposalRead ep r i (r.2.key C.proposer) (4 * r.1.ΔAC * C.slot)))
-        (eraseState (proposalRead ep r i (r.2.key C.proposer) (4 * r.1.ΔAC * C.slot)).node.ac)
-        (eraseFrame (Goldilocks.Node.frame (proposalRead ep r i (r.2.key C.proposer)
-          (4 * r.1.ΔAC * C.slot)).node))
-        (eraseFrame (Goldilocks.Node.frame (proposalRead ep r i (r.2.key C.proposer)
-          (4 * r.1.ΔAC * C.slot)).node)).tree w := by
+    (hxΦ : ∃ B ∈ (proposerFrame r i C).tree, B.root = x.root) :
+    ∀ w, Extends (proposerFrame r i C) w x →
+      AC.domain (Family.params (proposerRead r i C)) (eraseState (proposerRead r i C).node.ac)
+        (proposerFrame r i C) (proposerFrame r i C).tree w := by
+  have hrun := hC.run
   have hv := hrun.clean.1
-  have hl := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv
-  set yp := r.2.key C.proposer with hypdef
-  set L := proposalRead ep r i yp (4 * r.1.ΔAC * C.slot) with hLdef
-  have he : r.2.events[i]? = some (.tick yp (4 * r.1.ΔAC * C.slot)) := hC.1
-  have hil : i < r.2.events.length := (List.getElem?_eq_some_iff.mp he).1
-  have hyi : r.2.point.HonestAt yp (evtTime r i) := hready.2.2.1
-  have hcut : HonestCut r yp i :=
-    ⟨hil.le, fun hf => hyi (r.2.point.faultyAt_mono (hl.cutTime_mono i (i + 1) (by omega) hil) hf)⟩
-  have hfg : L.node.fg = (Reads.atCut r yp i).node.fg := by
-    have h := proposalRead_fg_eq_atCut r yp i s
-    rw [show slotStart r (s + 1) = 4 * r.1.ΔAC * C.slot by rw [hs]; rfl] at h
-    exact h
-  set S := (Reads.atCut r yp i).node.fg with hSdef
-  have hΦ : eraseFrame (Goldilocks.Node.frame L.node) = eraseFrame S.toFrame := by
-    change eraseFrame L.node.fg.toFrame = _
-    rw [hfg]
-  have hRS := (AC.nodeChain_iff.mp (Family.nodeChain_atCut r yp i)).1
+  have hΔ := r.1.ΔAC_pos
+  have hcut := (hC.reader hs).cut
+  set L := proposerRead r i C with hLdef
+  set S := (Reads.atCut r (r.2.key C.proposer) i).node.fg with hSdef
+  have hΦ : eraseFrame (Goldilocks.Node.frame L.node) = eraseFrame S.toFrame :=
+    proposerFrame_eq hs
+  have hRS := (AC.nodeChain_iff.mp (Family.nodeChain_atCut r (r.2.key C.proposer) i)).1
+  change ∀ w, Extends (eraseFrame (Goldilocks.Node.frame L.node)) w x → AC.domain _ _
+    (eraseFrame (Goldilocks.Node.frame L.node)) (eraseFrame (Goldilocks.Node.frame L.node)).tree w
+  change ∃ B ∈ (eraseFrame (Goldilocks.Node.frame L.node)).tree, _ at hxΦ
   -- `x`'s block `X`, above the finalized block
   obtain ⟨Xe, hXe, hXer⟩ := hxΦ
   rw [hΦ] at hXe
@@ -216,7 +139,7 @@ theorem olderEvent_domain_sleepy (hrun : SleepyFrom r s₀)
   have hXv := hrun.viable_atCut hcut (B := X) ⟨hXS, hFX⟩ hXr hP hsx
   -- the erased proposal frame
   have hCs : (4 * r.1.ΔAC * C.slot : Time) = 4 * r.1.ΔAC * ((s + 1 : Nat) : Int) := by rw [hs]
-  obtain ⟨-, hchain⟩ := Family.lockSlot_proposalRead r hv hCs he
+  obtain ⟨-, hchain⟩ := Family.lockSlot_proposalRead r hv hCs hC.proposed.1
   obtain ⟨hr, -, -, -⟩ := AC.nodeChain_iff.mp hchain
   have hRooted : ∀ B ∈ (eraseFrame (Goldilocks.Node.frame L.node)).tree,
       (eraseFrame (Goldilocks.Node.frame L.node)).Anc
@@ -237,12 +160,18 @@ theorem olderEvent_domain_sleepy (hrun : SleepyFrom r s₀)
       rw [hΦ] at hB'
       obtain ⟨B₀, ⟨hB₀, -⟩, rfl⟩ := hB'
       have hBH := (store_honest_erased hv hcut hB₀).1
-      exact proposalRead_full_ready_sleepy hrun hsvc hC hs hσ hready hec hcs hBH
-        (heq ▸ hxc)
+      have hs' : c.slot ≤ s := hcs
+      have hct := (emittedAt_time hv hec).2.trans
+        (add_le_add_left (slotStart_le (E := r.1) hs') r.1.ΔAC)
+      obtain ⟨Q, hQ, hQc, hhon⟩ := emittedAt_iff.mp hec
+      exact hC.sample_ready hs (relayed_of_valid hv).1 (hC.reader hs).gst_le (by linarith)
+        (by linarith) (payloadSample_of_emittedFull_honestCut hv hrun.clean.2
+          (relayed_of_valid hv).2 hec (honestAt_of_le (head_cast_sends hv hQ hQc).2.1.le hhon) hBH
+          (heq ▸ hxc) hct)
     · cases e1.1
     · have hDB : D = B := AC.erase_injOn hr hD hB hDr
       subst hDB
-      have h := proposalRead_childReady (r := r) hC hs (B := D) (C := E)
+      have h := proposalRead_childReady (r := r) hC.proposed hs (B := D) (C := E)
         (by rw [← hCs]; exact hD) (by rw [← hCs]; exact hE) hbind
       rw [← hCs] at h
       exact h

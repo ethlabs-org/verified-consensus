@@ -5,27 +5,16 @@ import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.HeldCertificates
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SignedRows
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.ReportPair
 import ConsensusLean.Lemmas.Tactic.Linarith
-import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.NextSlotViable
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.NextSlotStore
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Proposal
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Ledger
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.OwnHeld
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Adopt
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CastInput
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.AttReleasedBefore
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.RecordTransport
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RunAncestry
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.CastStore
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.LineDomain
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockFrame
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Transfer.Refined
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.SharedViable
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.LineViable
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Quorum
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.RelayViable
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.SeedCandidacy
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Joint
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelay
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.CallStore
@@ -33,12 +22,9 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.CastWindow
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Round
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Shares
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.ParentSplit
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.BlockService
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Report.ProposalHeight
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Transfer.DeadlineFrame
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.CastCarry
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.FrameHeaders
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.ChildBinds
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.OnCarrier
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Refined
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
@@ -52,6 +38,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Ptc
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.ReaderBatch
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.ProposalHonest
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.ExtraOld
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.SeedAssembly
 
 /-! # Viability at a Sleepy deadline cast
 
@@ -99,25 +86,18 @@ theorem SleepyFrom.start_le_parent (hrun : SleepyFrom r s₀) {Q R : Beacon (Fin
     obtain rfl := hinj hD hR (Option.some.inj (hb.1.symm.trans hpar))
     exact ⟨z.status, hb, G, hG, by rw [show (⟨D.root, z.status⟩ : Node) = z by rw [hDz]]; exact hz⟩
 
-/-- **The parent of an honest proposal is in the proposer's store before it**, in the frame that the
-proposer reads. -/
-theorem proposal_parent_in_store {i k : Nat} {B : Beacon (Fintype.card V)}
-    (hB : HonestProposal r i B) (hk : B.slot = k + 1) {p : Tally (Fintype.card V)}
-    (hp : p ∈ Reads.talliesAt r (r.2.key B.proposer) i) (hpk : p.kind = .proposer) :
-    ∃ S ∈ (Reads.atCut r (r.2.key B.proposer) i).node.fg.tree,
-      B.parent = some S.root ∧ eraseBlock S ∈ p.frame.tree := by
-  obtain ⟨hw, hpf, -, -, hpar, -⟩ := proposed_read_walk r hk hB.1 hp hpk
-  have hOK := deadline_proposer_frame_ok hk hB hp hpk
-  obtain ⟨a, d, hd⟩ := recorded_domain_exists (proposed_read_walkInput r hk hB.1 hp hpk)
-  rw [hpf] at hOK
-  obtain ⟨S, hS, hSh, -⟩ := proposer_walk_tip_status _ _ _ _ hOK.coherent.1 hOK.rooted.1 hw hd
-  rw [hSh] at hpar
-  have h := hS
-  change S ∈ (eraseFrame (proposalRead ep r i (r.2.key B.proposer)
-    (slotStart r (k + 1))).node.fg.toFrame).tree at h
-  rw [proposalRead_fg_eq_atCut] at h
-  obtain ⟨S₀, hS₀, rfl⟩ := h
-  exact ⟨S₀, hS₀.1, hpar, hpf ▸ hS⟩
+/-- **The start is at or below the parent of a held proposal** (`SleepyFrom.start_le_parent`). -/
+theorem start_le_proposal_parent {i : Nat} {B R : Beacon (Fintype.card V)}
+    (hB : SleepyProposal r s₀ i B) (hR : R ∈ HonestBlocks r) (hpar : B.parent = some R.root) :
+    ∃ st, ChildBinds R B st ∧ RunExtends r s₀.node ⟨R.root, st⟩ := by
+  refine hB.run.start_le_parent (honestProposal_mem_honestBlocks hB.run.clean.1 hB.run.clean.2
+    hB.honest (proposed_slot_pos hB.proposed)) hR hB.after ?_ (r.2.key B.proposer)
+    (start_le_heldProposal hB) hpar
+  have h := slotStart_le (E := r.1) (Nat.succ_le_of_lt hB.after)
+  have hH := hB.ready.2.1
+  rw [proposed_time hB.proposed] at hH
+  push_cast at h
+  linarith [r.1.ΔAC_pos]
 
 /-- **A cast-frame block at or above the start that is compatible with every earlier confirmation
 has a viable head above it.** -/
@@ -180,63 +160,39 @@ agree (`attestation_source_from`, `SleepyFrom.compatible`), so
 `ProtocolBlocks.isViable_of_relay_targets` applies without FG safety. At exactly the start's height
 two stores may justify different blocks, so a block that is not above the start's height can be
 viable in one frame only. -/
-theorem deadline_sharedViable_sleepy (hrun : SleepyFrom r s₀)
-    (hsvc : ACService r s₀.gst r.2.horizon)
-    {i k : Nat} {B : Beacon (Fintype.card V)} (hB : Proposed ep r i B) (hk : B.slot = k + 1)
-    (hslot : s₀.slot < B.slot)
-    (hhold : r.2.point.HonestAt (r.2.key B.proposer) (evtTime r i + r.1.ΔAC))
-    {p : Tally (Fintype.card V)} (hp : p ∈ Reads.talliesAt r (r.2.key B.proposer) i)
-    (hpk : p.kind = .proposer)
+theorem deadline_sharedViable_sleepy {i k : Nat} {B : Beacon (Fintype.card V)}
+    (hB : SleepyProposal r s₀ i B) {p : Tally (Fintype.card V)} (hp : ProposerRead r i B k p)
     {y : V} {j : Nat} {q : Tally (Fintype.card V)} {h : HeadVote (Fintype.card V)}
-    (hq : q ∈ Reads.talliesAt r y j) (hh : q.emittedHead = some h) (hsl : h.slot = B.slot)
-    (ht : q.time = slotStart r B.slot + r.1.ΔAC) (hy : r.2.point.HonestAt y q.time) :
+    (hc : DeadlineCast r B y j q h) :
     ∀ X ∈ p.frame.tree, ∀ u, RunExtends r s₀.node ⟨X.root, u⟩ → X ∈ q.frame.viableHeads →
       X ∈ p.frame.viableHeads := by
   classical
   intro X hXp u hsX hXq
-  have hv := hrun.clean.1
-  have hnc := hrun.clean.2
-  have hΔ := r.1.ΔAC_pos
-  have hlaws := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv
-  have hcoh : Coherent (HonestBlocks r) := FGProjection.RunCuts.held_coherent r hv hnc
-    fun _ ⟨y', i', _, _, _, _, _, h'⟩ => FGProjection.RunCuts.mem_heldBlocks.mpr ⟨y', i', h'⟩
+  have hrun := hB.run
+  have ⟨hv, hnc⟩ := hrun.clean
+  have hcoh := honestBlocks_coherent hrun.clean
   set v := r.2.key B.proposer with hvdef
   set P := (Reads.atCut r v i).node.fg with hPdef
-  have hpf : p.frame = eraseFrame P.toFrame := by
-    obtain ⟨-, hfr, -, -, -, -⟩ := proposed_read_walk r hk hB hp hpk
-    rw [hfr]
-    change eraseFrame (proposalRead ep r i v (slotStart r (k + 1))).node.fg.toFrame = _
-    rw [proposalRead_fg_eq_atCut r v i k]
-  obtain ⟨c, e, ℓ, hce, -, -, hqf⟩ := cast_call_store hv hq hh
+  have hpf : p.frame = eraseFrame P.toFrame :=
+    deadline_proposer_frame_eq hB.proposed hp.slot hp.tally hp.kind
+  obtain ⟨c, e, ℓ, hce, -, -, hqf⟩ := cast_call_store hv hc.tally hc.emits
   set S := fgBeforeCall r y j c with hSdef
-  have hcl : c < (eventLog r y j).length := (List.getElem?_eq_some_iff.mp hce).1
-  have hcall : IsCall r y j := isCall_of_log_index hcl
-  have hjl : j < r.2.events.length := hcall.1
-  have hev := hB.1
-  have hti : evtTime r i = 4 * r.1.ΔAC * (B.slot : Int) := evtTime_of_getElem hev
-  have hil : i < r.2.events.length := (List.getElem?_eq_some_iff.mp hev).1
-  have hvh : r.2.point.HonestAt v (evtTime r i) := fun hf => hhold (r.2.faultyAt_mono
-    (show evtTime r i ≤ evtTime r i + r.1.ΔAC by linarith) hf)
-  obtain ⟨ev, hevj, hevt⟩ := cast_event r hv hq hh
-  have htq : evtTime r j = q.time := (evtTime_of_getElem hevj).trans hevt
-  have hyj : r.2.point.HonestAt y (evtTime r j) := htq ▸ hy
+  obtain ⟨⟨-, hjl, -⟩, hjt, -⟩ := head_cast_sends hv hc.tally hc.emits
+  have hyj : r.2.point.HonestAt y (evtTime r j) := hjt ▸ hc.honest
+  have hti := proposed_evtTime hB.proposed
+  have hcP : HonestCut r v i := proposer_honestCut hv hB.honest
   have hSsub : S.tree ⊆ HonestBlocks r := fgBeforeCall_honestBlocks hv hjl hyj
-  have hPsub : P.tree ⊆ HonestBlocks r := fun _ hX =>
-    ⟨v, i, evtTime r i, hil.le, evtTime_nonneg hv i,
-      fun k' hk' => evtTime_mono hv hk'.le hil, hvh, hX⟩
+  have hPsub : P.tree ⊆ HonestBlocks r := store_subset_honestBlocks hv hcP.1 hcP.2
   have hrP := (AC.nodeChain_iff.mp (Family.nodeChain_atCut r v i)).1
   have hrS := reachable_fgBeforeCall (r := r) y j c
-  have hjH : evtTime r j ≤ r.2.horizon := hlaws.cutTime_le_horizon (j + 1) hjl
+  have hil := (List.getElem?_eq_some_iff.mp hB.proposed.1).1
   have hij : i < j := by
-    by_contra hc
-    have := evtTime_mono hv (Nat.le_of_not_lt hc) hil
-    rw [hti, htq, ht] at this
-    change 4 * r.1.ΔAC * (B.slot : Int) + r.1.ΔAC ≤ _ at this
-    linarith
+    by_contra hn
+    have := evtTime_mono hv (Nat.le_of_not_lt hn) hil
+    rw [hti, hjt, hc.time] at this
+    linarith [r.1.ΔAC_pos]
   -- the rows of both stores that were signed while their signers were honest
   have hfail := hrun.fail
-  have hcP : HonestCut r v i := ⟨hil.le, fun hf => hvh (r.2.faultyAt_mono
-    (hlaws.cutTime_mono i (i + 1) (Nat.le_succ i) hil) hf)⟩
   have hC₁ : P.CertRows (HonestRow r j) :=
     (certRows_atCut hrun.1 hfail hcP).mono fun _ _ _ _ h => h.mono hij.le
   have hC₂ : S.CertRows (HonestRow r j) := certRows_beforeCall hrun.1 hfail ⟨hjl, hyj⟩ c
@@ -258,44 +214,21 @@ theorem deadline_sharedViable_sleepy (hrun : SleepyFrom r s₀)
     obtain ⟨c₁, hc₁, h₁⟩ := h₁
     obtain ⟨c₂, hc₂, h₂⟩ := h₂
     have h := CompatibleNodes.below hrun.clean
-      (CompatibleNodes.below hrun.clean (hrun.compatible hsvc hcS hc₁ hc₂) h₂).symm h₁
-    exact h.symm.imp (honest_anc_of_runExtends' hv hnc hE₁ hE₂)
-      (honest_anc_of_runExtends' hv hnc hE₂ hE₁)
+      (CompatibleNodes.below hrun.clean (hrun.compatible hB.service hcS hc₁ hc₂) h₂).symm h₁
+    exact h.symm.imp (honest_anc_of_runExtends hv hnc · hE₁ rfl hE₂ rfl)
+      (honest_anc_of_runExtends hv hnc · hE₂ rfl hE₁ rfl)
   have hFS := (Goldilocks.Store.cache_invariants _ _ _ _ hrS).1
   -- the proposer's blocks above the caster's finalized tip are relayed into the call store
   have hrelay : ∀ Z ∈ P.tree, Goldilocks.Anc (HonestBlocks r) S.F Z → Z ∈ S.tree := by
     intro Z hZ hFZ
-    have hcut := (fgBeforeCall_tree_bounds (r := r) y j c).1
     rcases Family.tree_first v hZ with h0 | ⟨e', he', h1, h2⟩
     · have h0' : (Reads.atCut r y 0).node.fg.blocks Z.root = some Z := h0
-      exact hcut (Family.fg_blocks_mono hv y (Nat.zero_le j) h0')
-    have hacc := (Family.new_block hv v h1 h2).1
-    have hei := evtTime_mono hv he'.le hil
-    have hve : r.2.point.HonestAt v (evtTime r e') := fun hf => hvh (r.2.faultyAt_mono hei hf)
-    have hrs := head_cast_restarts hv hq hh
-    rw [hsl, hk] at hrs
-    have hgB : s₀.gst ≤ 4 * r.1.ΔAC * ((k + 1 : Nat) : Int) :=
-      hk ▸ hrun.start.gst.trans (slotStart_le hslot.le)
-    have hdl : deadline r y j (max (evtTime r e') s₀.gst) r.1.ΔAC ≤ evtTime r j := by
-      have hd := Family.deadline_le (r := r) (y := y) (k := j) (τ := max (evtTime r e') s₀.gst)
-        (δ := r.1.ΔAC) (fun l hl hR => hrs l hl hR)
-      have hmx : max (max (evtTime r e') s₀.gst) (4 * r.1.ΔAC * ((k + 1 - 1 : Nat) : Int)) ≤
-          4 * r.1.ΔAC * ((k + 1 : Nat) : Int) := by
-        refine max_le (max_le (by rw [hti, hk] at hei; exact hei) hgB) ?_
-        have : ((k + 1 - 1 : Nat) : Int) ≤ ((k + 1 : Nat) : Int) := by exact_mod_cast (by omega)
-        nlinarith
-      rw [htq, ht]
-      change _ ≤ 4 * r.1.ΔAC * (B.slot : Int) + r.1.ΔAC
-      rw [hk]
-      linarith
-    obtain ⟨k', p', e'', hEarl, he'', hcb, -⟩ := hsvc.relay v e' Z hve hacc y j c hyj hcl
-      (hdl.trans hjH) hdl hFZ
-    rcases hEarl with hlt | ⟨rfl, hpc⟩
-    · have hk'l : k' < r.2.events.length := hlt.trans hjl
-      have hacc' : Z ∈ (Reads.atCut r y (k' + 1)).node.fg.tree :=
-        Family.accept_tree hv ⟨hk'l, e'', List.mem_of_getElem? he'', hcb⟩
-      exact hcut (store_tree_mono_le (by omega) hjl.le hacc')
-    · exact (fgBeforeCall_mono (r := r) y k' hpc).1 (mem_fgBeforeCall_of_accepted he'' hcb)
+      exact (fgBeforeCall_tree_bounds (r := r) y j c).1
+        (Family.fg_blocks_mono hv y (Nat.zero_le j) h0')
+    have hle := evtTime_mono hv he'.le hil
+    exact relayed_mem hv hB.service (honestAt_of_le hle hB.ready.2.2.1)
+      (Family.new_block hv v h1 h2).1 hyj (List.getElem?_eq_some_iff.mp hce).1 (hc.due hv
+        (max_le (hle.trans_eq hti) (hrun.start.gst.trans (slotStart_le hB.after.le)))) hFZ
   -- transfer through the stores
   rw [hpf] at hXp ⊢
   rw [hqf] at hXq
@@ -319,58 +252,31 @@ open Goldilocks in
 /-- **The finalized tip of a proposer's frame is in its viable tree**, for a proposal after the
 start: the tip and the start are comparable, both are in the proposer's store (the start is at or
 below the proposal's parent), and the higher of the two has a viable head above it. -/
-theorem proposal_finalized_viableTree_sleepy (hrun : SleepyFrom r s₀)
-    (hsvc : ACService r s₀.gst r.2.horizon)
-    {i : Nat} {B : Beacon (Fintype.card V)} (hB : Proposed ep r i B) (hslot : s₀.slot < B.slot)
-    (hsB : RunExtends r s₀.node ⟨B.root, .pending⟩)
-    (hhold : r.2.point.HonestAt (r.2.key B.proposer) (evtTime r i + r.1.ΔAC)) :
-    let L := proposalRead ep r i (r.2.key B.proposer) (slotStart r B.slot)
-    let Φ := eraseFrame L.node.fg.toFrame
-    Φ.F ∈ Φ.viableTree Φ.tree := by
-  intro L Φ
-  have hv := hrun.clean.1
-  have hnc := hrun.clean.2
-  have hΔ := r.1.ΔAC_pos
-  have hlaws := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv
-  set v := r.2.key B.proposer with hvdef
-  let st := (Reads.atCut r v i).node.fg
-  have hs := Proposed.slot_pos hB
+theorem proposal_finalized_viableTree_sleepy {i : Nat} {B : Beacon (Fintype.card V)}
+    (hB : SleepyProposal r s₀ i B) :
+    (proposerFrame r i B).F ∈ (proposerFrame r i B).viableTree (proposerFrame r i B).tree := by
+  have hrun := hB.run
+  have ⟨hv, hnc⟩ := hrun.clean
+  have hs := proposed_slot_pos hB.proposed
   have hk : B.slot = B.slot - 1 + 1 := by omega
-  have hfg : L.node.fg = st := by
-    change (proposalRead ep r i v (slotStart r B.slot)).node.fg = _
-    rw [hk, proposalRead_fg_eq_atCut]
-  have hil : i < r.2.events.length := (List.getElem?_eq_some_iff.mp hB.1).1
-  have hvh : r.2.point.HonestAt v (evtTime r i) := fun hf => hhold (r.2.faultyAt_mono
-    (show evtTime r i ≤ evtTime r i + r.1.ΔAC by linarith) hf)
-  have hcut : HonestCut r v i := ⟨hil.le, fun hf => hvh (r.2.faultyAt_mono
-    (hlaws.cutTime_mono i (i + 1) (Nat.le_succ i) hil) hf)⟩
+  have hcut := proposer_honestCut hv hB.honest
+  set v := r.2.key B.proposer
+  let st := (Reads.atCut r v i).node.fg
   have hr := (AC.nodeChain_iff.mp (Family.nodeChain_atCut r v i)).1
   have hF := (Goldilocks.Store.cache_invariants _ _ _ _ hr).1
   have hrows := certRows_atCut hrun.clean hrun.fail hcut
-  have hHP : HonestProposal r i B := by
-    refine ⟨hB, ?_⟩
-    change r.2.point.HonestAt _ (4 * r.1.ΔAC * B.slot + r.1.ΔAC)
-    rw [← proposed_time hB]
-    exact hhold
   obtain ⟨c, hc, hFc⟩ := hrun.finalized_atCut hcut
   have hP : ∀ x, EventFrom r s₀ i x → CompatibleNodes r x s₀.node := fun x hx =>
-    hrun.compatible hsvc hcut hx (.start (n := i))
-  rw [show Φ = eraseFrame st.toFrame from congrArg (fun s => eraseFrame s.toFrame) hfg]
+    hrun.compatible hB.service hcut hx (.start (n := i))
+  rw [show proposerFrame r i B = eraseFrame st.toFrame from proposerFrame_eq hk]
   suffices h : st.F ∈ st.toFrame.viableTree st.toFrame.tree from viableTree_erase' h
   rcases CompatibleNodes.below hrun.clean (hP c hc).symm hFc with hsF | hFs
   · exact hrun.viable_from hcut hr (fun _ h => h) hrows hF .refl (x := ⟨st.F.root, .pending⟩) rfl
-      (fun x hx => hrun.compatible_of_le hsvc hcut hc hFc hx) hsF
+      (fun x hx => hrun.compatible_of_le hB.service hcut hc hFc hx) hsF
   -- the start is below the proposal's parent, which the proposer held
-  obtain ⟨-, -, p, hp, hpk, -⟩ := proposed_parent_status r hB hs
-  obtain ⟨S₀, hS₀, hpar, -⟩ := proposal_parent_in_store hHP hk hp hpk
-  have hiH : evtTime r i ≤ r.2.horizon := hlaws.cutTime_le_horizon (i + 1) hil
-  obtain ⟨u, -, hsS⟩ := hrun.start_le_parent (honestProposal_mem_honestBlocks hv hnc hHP hs)
-    (honestBlocks_of_cut hv hcut hS₀) hslot (by
-      have h : 4 * r.1.ΔAC * ((s₀.slot + 1 : Nat) : Int) ≤ 4 * r.1.ΔAC * B.slot :=
-        slotStart_le (E := r.1) (Nat.succ_le_of_lt hslot)
-      rw [proposed_time hB] at hiH
-      push_cast at h
-      linarith) v hsB hpar
+  obtain ⟨-, -, p, hp, hpk, -⟩ := proposed_parent_status r hB.proposed hs
+  obtain ⟨S₀, hS₀, hpar, -⟩ := proposal_parent_in_store hB.honest hk hp hpk
+  obtain ⟨u, -, hsS⟩ := start_le_proposal_parent hB (honestBlocks_of_cut hv hcut hS₀) hpar
   obtain ⟨X, hX, hXr⟩ := root_of_extends_left ⟨S₀, hS₀, rfl⟩
     (extends_store_of_run_valid hv hnc hcut hsS ⟨S₀, hS₀, rfl⟩)
   have hFX : st.Anc st.F X := store_anc_of_run hrun.clean hcut hr (fun _ h => h) hF hX
@@ -385,42 +291,19 @@ theorem proposal_finalized_viableTree_sleepy (hrun : SleepyFrom r s₀)
 the proposal's parent, the walk's head, is a viable head of the proposer's frame
 (`proposal_read_walk_parent_viable_of_F` with `proposal_finalized_viableTree_sleepy`), so the
 EMPTY-binding arm holds. -/
-theorem deadline_proposer_tip_sleepy (hrun : SleepyFrom r s₀)
-    (hsvc : ACService r s₀.gst r.2.horizon)
-    {i k : Nat} {B : Beacon (Fintype.card V)} (hB : Proposed ep r i B) (hk : B.slot = k + 1)
-    (hslot : s₀.slot < B.slot) (hsB : RunExtends r s₀.node ⟨B.root, .pending⟩)
-    (hhold : r.2.point.HonestAt (r.2.key B.proposer) (evtTime r i + r.1.ΔAC))
-    {p : Tally (Fintype.card V)} (hp : p ∈ Reads.talliesAt r (r.2.key B.proposer) i)
-    (hpk : p.kind = .proposer) {y : V} {j : Nat} :
-    let sp := Family.params (Reads.atCut r y j)
-    (AC.walk sp (eraseState (proposalRead ep r i (r.2.key B.proposer)
-      (4 * r.1.ΔAC * (k + 1 : Nat))).node.ac) p.frame p.time true).2.1.status ≠ .pending ∨
-      (∀ R ∈ p.frame.tree, ChildBinds R B .empty → R ∈ p.frame.viableHeads ∨
-        ∃ C ∈ p.frame.viableTree p.frame.tree, ChildBinds R C .empty) := by
-  refine Or.inr fun R hR hBind => Or.inl ?_
-  have hHP : HonestProposal r i B := by
-    refine ⟨hB, ?_⟩
-    change r.2.point.HonestAt _ (4 * r.1.ΔAC * B.slot + r.1.ΔAC)
-    rw [← proposed_time hB]
-    exact hhold
-  have hV := proposal_read_walk_parent_viable_of_F hrun.clean hB (by omega)
-    (proposal_finalized_viableTree_sleepy hrun hsvc hB hslot hsB hhold)
-  obtain ⟨-, hframe, -, -, hparent, -⟩ := proposed_read_walk r hk hB hp hpk
-  rw [← hk] at hframe hparent
-  let t := slotStart r B.slot
-  let L := proposalRead ep r i (r.2.key B.proposer) t
-  let Φ := eraseFrame (Goldilocks.Node.frame L.node)
-  change p.frame = Φ at hframe
-  change (AC.walk (Family.params L) (eraseState L.node.ac) Φ t true).2.2.head ∈ Φ.viableHeads
-    at hV
-  rw [← hframe] at hV
-  have hOK := deadline_proposer_frame_ok hk hHP hp hpk
-  change B.parent = some (AC.walk (Family.params L) (eraseState L.node.ac) Φ t true).2.2.head.root
-    at hparent
-  rw [← hframe] at hparent
-  obtain rfl := hOK.coherent.1 hR (hOK.viableHeads_subset hV)
-    (Option.some.inj (hBind.1.symm.trans hparent))
-  exact hV
+theorem deadline_proposer_tip_sleepy {i k : Nat} {B : Beacon (Fintype.card V)}
+    (hB : SleepyProposal r s₀ i B) {p : Tally (Fintype.card V)} (hp : ProposerRead r i B k p) :
+    ∀ R ∈ p.frame.tree, ChildBinds R B .empty → R ∈ p.frame.viableHeads := by
+  intro R hR hBind
+  have hV := proposal_read_walk_parent_viable_of_F hB.run.clean hB.proposed
+    (by have := hp.slot; omega) (proposal_finalized_viableTree_sleepy hB)
+  obtain ⟨-, hframe, -, -, hparent, -⟩ := proposed_read_walk r hp.slot hB.proposed hp.tally hp.kind
+  rw [← hp.slot] at hframe hparent
+  have hOK := deadline_proposer_frame_ok hp.slot hB.honest hp.tally hp.kind
+  change p.frame = proposerFrame r i B at hframe
+  rw [hframe] at hOK hR ⊢
+  exact hOK.coherent.1 hR (hOK.viableHeads_subset hV) (Option.some.inj (hBind.1.symm.trans hparent))
+    ▸ hV
 
 /-- **A proposal in its deadline cast frame is a viable head there**, when it is above the start and
 compatible with every confirmation before the cast. -/
@@ -447,37 +330,19 @@ membership in the deadline cast frame (`DeadlineCastMem`) and the compatibility 
 confirmation before an honest deadline cast with the proposal (`DeadlineEventsCompatible`). -/
 theorem deadlineViable_sleepy (mem : SleepyDeadlineFamily ep V DeadlineCastMem)
     (hP : DeadlineEventsCompatible ep V) : SleepyDeadlineFamily ep V DeadlineViable := by
-  rw [sleepyDeadlineFamily_iff]
-  intro r st hrun hsvc i B hB hslot hready hhold
-  have hv := hrun.clean.1
-  have hsB := start_le_heldProposal hrun hsvc hB hslot hready hhold
-  rw [deadlineViable_iff]
-  intro y j q h hq hh hsl ht hy hcasts sp k p hk hp hpk
-  have hmem := (deadlineCastMem_iff.mp (sleepyDeadlineFamily_iff.mp mem r st hrun hsvc hB hslot
-    hready hhold)) y j q h hq hh hsl ht hy hcasts
-  obtain ⟨ev, hev, het⟩ := cast_event r hv hq hh
-  have hjl : j < r.2.events.length := (List.getElem?_eq_some_iff.mp hev).1
-  have hct : r.2.cutTime (j + 1) = q.time := by simpa only [Model.Run.cutTime, hev] using het
-  have hcut : HonestCut r y (j + 1) := ⟨hjl, hct ▸ hy⟩
-  have hPj := deadlineEventsCompatible_iff.mp hP r st hrun hsvc hB hslot hready hhold hjl
-    (((evtTime_of_getElem hev).trans het).trans ht).le hcasts
-  refine ⟨castFrame_parent_viable hrun hjl hcut.2 hq hh hmem hsl.le hPj fun R hR hpar => ?_,
-    deadline_proposer_tip_sleepy hrun hsvc hB hk hslot hsB hhold hp hpk,
-    deadline_proposal_viableHead hrun hsB hq hh hsl hy hmem hPj⟩
-  obtain ⟨-, hsub⟩ := tally_frame_retained r.2 hv y j hjl q hq
-  obtain ⟨R₀, hR₀, rfl⟩ := hsub hR
-  have hBH := honestProposal_mem_honestBlocks (r := r) hv hrun.clean.2 (i := i) (B := B) ⟨hB, by
-    change r.2.point.HonestAt _ (4 * r.1.ΔAC * B.slot + r.1.ΔAC)
-    rw [← proposed_time hB]
-    exact hhold⟩ (Proposed.slot_pos hB)
-  refine (hrun.start_le_parent (R := R₀) hBH (honestBlocks_of_cut hv hcut hR₀) hslot ?_ y hsB
-    hpar).imp fun _ h => h.2
-  have h : r.2.cutTime (j + 1) ≤ r.2.horizon :=
-    ((Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv).cutTime_le_horizon (j + 1) hjl
-  rw [hct, ht] at h
-  have : 4 * r.1.ΔAC * (st.slot : Int) ≤ 4 * r.1.ΔAC * B.slot := slotStart_le (E := r.1) hslot.le
-  change 4 * r.1.ΔAC * B.slot + r.1.ΔAC ≤ _ at h
-  linarith
+  refine sleepyDeadlineFamily_iff.mpr fun {r st i B} hB => ⟨fun {y j q h k p} hc hp => ?_⟩
+  have hv := hB.run.clean.1
+  have hmem := deadlineCastMem_iff.mp (sleepyDeadlineFamily_iff.mp mem hB) hc
+  have hPj := deadlineEventsCompatible_iff.mp hP hB hc
+  obtain ⟨⟨-, hjl, -⟩, hjt, -⟩ := head_cast_sends hv hc.tally hc.emits
+  have hjy : r.2.point.HonestAt y (evtTime r j) := hjt ▸ hc.honest
+  refine ⟨castFrame_parent_viable hB.run hjl hjy hc.tally hc.emits hmem hc.slot.le hPj
+      fun R hR hpar => ?_, .inr fun R hR hb => .inl (deadline_proposer_tip_sleepy hB hp R hR hb),
+    deadline_proposal_viableHead hB.run (start_le_heldProposal hB) hc.tally hc.emits hc.slot
+      hc.honest hmem hPj⟩
+  have hRH := cast_frame_sub_honest hv hc.tally hc.emits hc.honest hR
+  exact (start_le_proposal_parent hB hRH hpar).imp
+    fun _ h => h.2
 
 end Consensus.EpbsGoldilocks
 

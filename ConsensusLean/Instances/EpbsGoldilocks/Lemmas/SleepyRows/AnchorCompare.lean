@@ -6,13 +6,10 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.Invariant
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Locks
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.LocalPath
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RunAncestry
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockExpiry
 import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Ledger
-import ConsensusLean.Lemmas.Model.Laws
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.HeadReach
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 
 /-! # The anchor at an honest cut is comparable with a node compatible with every confirmation
@@ -111,56 +108,6 @@ theorem anchor_comparable_atCut_raw {r : (epbsSystem ep V).Run} {st : Start}
       (erased hlΦ) h))
     fun h => extends_of_eraseFrame (extends_frame_of_run sleepy.clean hcut (erased hlΦ)
       (erased hbΦ) h)
-
-/-- **The read cut's head covers a PENDING node compatible with every node confirmed from the start
-on** (the `HeadCover` shape at cut `k`): the node is below the finalized root, or it lies in the
-frame between the finalized root and the output head. The anchor is comparable with the node
-(`anchor_comparable_atCut_raw`); below the anchor the node is below the output head, and above it
-the output walk's per-step conditions (`hStatus`, `hWin`, as in `outputHead_extends_of_path`) carry
-the walk to it. -/
-theorem headCover_of_walk {r : (epbsSystem ep V).Run} {st : Start} (sleepy : SleepyFrom r st)
-    {y : V} {k : Nat} (hcut : HonestCut r y k) (hpast : st.Past r (Reads.atCut r y k).time)
-    {b : Node} (hb : b.status = .pending) (hP : ∀ c, EventFrom r st k c → CompatibleNodes r c b)
-    (hin : RunExtends r b ⟨(Goldilocks.Node.frame (Reads.atCut r y k).node).F.root, .pending⟩ ∨
-      ∃ X ∈ (Goldilocks.Node.frame (Reads.atCut r y k).node).tree, X.root = b.root)
-    (hStatus : let L := Reads.atCut r y k
-      let sp := Family.params L
-      let A := L.node.ac
-      let Φ := Goldilocks.Node.frame L.node
-      let t := L.time
-      ∀ B ∈ Φ.tree, ∀ C ∈ Φ.tree, ∀ st, ChildBinds B C st →
-      Extends Φ ⟨C.root, .pending⟩ b → Extends Φ (AC.anchor sp A Φ t) ⟨B.root, .pending⟩ →
-      chooseStatus Φ (AC.anchor sp A Φ t) (sp.slot t) B (AC.views sp A Φ t false)
-        (AC.splitCount sp A Φ (sp.slot t) false B) (AC.domain sp A Φ Φ.tree) A.holds id
-        (if sp.ts (sp.slot t) + 2 * sp.Δ ≤ t then A.headView Φ (sp.slot t) ⊤
-          else AC.views sp A Φ t true) = st)
-    (hWin : let L := Reads.atCut r y k
-      let sp := Family.params L
-      let A := L.node.ac
-      let Φ := Goldilocks.Node.frame L.node
-      let t := L.time
-      let W := if sp.ts (sp.slot t) + 2 * sp.Δ ≤ t then A.headView Φ (sp.slot t) ⊤
-        else AC.views sp A Φ t true
-      ∀ B ∈ Φ.tree, ∀ C ∈ Φ.tree, ∀ st, ChildBinds B C st →
-      Extends Φ ⟨C.root, .pending⟩ b → Extends Φ (AC.anchor sp A Φ t) ⟨B.root, st⟩ →
-      AC.domain sp A Φ Φ.tree ⟨C.root, .pending⟩ ∧ (B ∉ Φ.viableHeads ∨ C.slot = sp.slot t ∨
-        W.participants.card < 2 * W.score (Extends Φ ⟨C.root, .pending⟩) true) ∧
-      ∀ D ∈ Φ.tree, D ≠ C → AC.domain sp A Φ Φ.tree ⟨D.root, .pending⟩ → ChildBinds B D st →
-        (B ∉ Φ.viableHeads ∨ D.slot = sp.slot t ∨
-          W.participants.card < 2 * W.score (Extends Φ ⟨D.root, .pending⟩) true) →
-        W.score (Extends Φ ⟨D.root, .pending⟩) true <
-          W.score (Extends Φ ⟨C.root, .pending⟩) true) :
-    let L := Reads.atCut r y k
-    let Φ := Goldilocks.Node.frame L.node
-    RunExtends r b ⟨Φ.F.root, .pending⟩ ∨ (Extends Φ ⟨Φ.F.root, .pending⟩ b ∧
-      Extends Φ b (AC.outputHead (Family.params L) L.node.ac Φ L.time)) := by
-  intro L Φ
-  rcases hin with h | hbΦ
-  · exact Or.inl h
-  obtain ⟨hTree, hR, hF, hanch⟩ := rawFrame_wellFormed r y k
-  exact Or.inr ⟨hanch b hbΦ, outputHead_extends_of_comparable hTree hR hF hb
-    (anchor_comparable_atCut_raw sleepy hcut hbΦ hP hpast)
-    hStatus hWin⟩
 
 end Consensus.EpbsGoldilocks
 

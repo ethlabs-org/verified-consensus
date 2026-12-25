@@ -4,15 +4,14 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.Invariant
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Joint
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.OnCarrier
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelay
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.AcceptTime
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.CallStore
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.ReportPair
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RunAncestry
-import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Run
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.TargetSlot
 
 /-! # A sleepy run starts at genesis
 
@@ -40,7 +39,6 @@ private theorem anc_genesis {sp : Goldilocks.AC.ACParams} {acp₀ : Header sp.n}
 /-- The genesis start holds of every run without a hash collision. -/
 theorem startsAt_genesis (clean : CleanRun r) : StartsAt r (.genesis ep) := by
   have hv := clean.1
-  have laws := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv
   have refl {B : Beacon (Fintype.card V)} (hB : B ∈ HonestBlocks r)
       (hBr : B.root = ep.genesisRoot) :
       RunExtends r ⟨B.root, .pending⟩ (Start.genesis ep).node := by
@@ -48,13 +46,9 @@ theorem startsAt_genesis (clean : CleanRun r) : StartsAt r (.genesis ep) := by
     exact ⟨B, hB, .refl⟩
   refine ⟨by simp, ?_, ?_, ?_, ?_, ?_⟩
   · intro a j ha _
-    obtain ⟨q, hq, hqa, hh⟩ := emittedAt_iff.mp ha
-    obtain ⟨B, hB, -⟩ := emitted_target_held hv hq hqa
-    have hcut : HonestCut r (r.2.key a.signer) (j + 1) := by
-      refine ⟨emittedAt_lt_length hv ha, ?_⟩
-      change r.2.point.HonestAt _ (evtTime r j)
-      rwa [(head_cast_sends hv hq hqa).2.1]
-    exact genesis_le_of_emitted_target hv ha ⟨B, honestBlocks_of_cut hv hcut hB, .refl⟩
+    obtain ⟨B, hB, -⟩ := emitted_target_slot_le hv ha
+    exact genesis_le_of_emitted_target hv ha
+      ⟨B, honestBlocks_of_cut hv (emittedAt_honestCut hv ha) hB, .refl⟩
   · intro _ _ _ l _ hl
     exact absurd hl (Nat.not_lt_zero _)
   · intro y j a hs hy _ ht
