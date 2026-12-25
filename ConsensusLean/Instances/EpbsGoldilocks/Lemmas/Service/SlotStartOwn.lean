@@ -2,6 +2,7 @@ module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SignedMsgs
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.OwnHeld
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Pending
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.PendingRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.ItemLog
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Receipt
@@ -30,7 +31,7 @@ their own events and leave the inbox empty. The tick ingests only the node's own
 retries of queued items. Items queued at earlier events were of slot at most `s` then (an item of
 a later slot is ignored on receipt), and only the own proposal is an item among the own records.
 So every block call of the tick is on a block of slot at most `s`, or is the own block call of the
-propose duty (`slotStart_call`), and every block of slot `s + 1` in the node's tree after the tick
+propose duty (`slotStart_calls`), and every block of slot `s + 1` in the node's tree after the tick
 is its proposal at the tick (`slotStart_block_own`). -/
 
 namespace Consensus.EpbsGoldilocks
@@ -343,7 +344,6 @@ event of the node, before the slot started, when a later slot was ignored. -/
 theorem pendLe_slotStart (hv : (epbsSystem ep V).Valid r) {k s : Nat} {w : V}
     (htick : r.2.events[k]? = some (.tick w (4 * r.1.ΔAC * (s + 1 : Nat)))) :
     CallLog.PendLe s (Reads.atCut r w k) := by
-  have hsel := localDuty_selected hv w
   have hbefore := Family.events_before_slotStart r hv rfl htick
   suffices H : ∀ j ≤ k, CallLog.PendLe s (Reads.atCut r w j) from H k le_rfl
   intro j
@@ -351,50 +351,21 @@ theorem pendLe_slotStart (hv : (epbsSystem ep V).Valid r) {k s : Nat} {w : V}
   | zero => intro _ q hq; cases hq
   | succ j ih =>
     intro hj
-    have ihj := ih (by omega)
-    obtain ⟨hok, hb⟩ := Family.pendingOK_atCut hv w j
-    unfold Reads.atCut at ihj hok hb ⊢
-    cases he : r.2.events[j]? with
-    | none =>
-      have hw : r.2.stateBefore (j + 1) = r.2.stateBefore j := by
-        simp [Model.Run.stateBefore, List.take_add_one, he]
-      rw [hw]
-      exact ihj
-    | some e =>
+    rcases event_cases r w j with ⟨h, -⟩ | hs | ⟨u, he⟩
+    · rw [h]
+      exact ih (by omega)
+    · obtain ⟨t, hs⟩ := sends_iff.mp hs
+      have ht : t < 4 * r.1.ΔAC * (s + 1 : Nat) := by
+        rcases hs with he | ⟨o, he⟩ <;> exact hbefore j (by omega) _ he rfl (by
+          simp [Model.Event.phase])
+      intro q hq i hi
+      have h := (Family.slotBound_iff _).mp (Family.slotBound_of_sends hv hs) q hq i hi
+      rw [Family.atCut_time_of_sends hv hs] at h
+      exact h.trans (Family.slot_le_of_lt _ ht)
+    · unfold Reads.atCut
       rw [r.2.stateBefore_succ he]
-      cases e with
-      | tick v t =>
-        by_cases hy : w = v
-        · subst hy
-          simp only [Model.Run.step, Function.update_self]
-          have ht : t < 4 * r.1.ΔAC * (s + 1 : Nat) :=
-            hbefore j (by omega) _ he rfl (by simp [Model.Event.phase])
-          obtain ⟨htm, -, hsb, -⟩ := (Family.tickOK_iff _ _).mp
-            (Family.tick_tickOK r.2 _ w t hsel (hb j le_rfl _ he) hok)
-          intro q hq i hi
-          have h1 := (Family.slotBound_iff _).mp hsb q hq i hi
-          rw [htm] at h1
-          exact h1.trans (Family.slot_le_of_lt _ ht)
-        · simpa only [Model.Run.step, Function.update_of_ne hy] using ihj
-      | deliver v o t =>
-        by_cases hy : w = v
-        · subst hy
-          simp only [Model.Run.step, Function.update_self]
-          have ht : t < 4 * r.1.ΔAC * (s + 1 : Nat) :=
-            hbefore j (by omega) _ he rfl (by simp [Model.Event.phase])
-          obtain ⟨htm, -, hsb, -⟩ := (Family.deliverOK_iff _ _).mp
-            (Family.deliver_deliverOK r.2 _ w o t hsel (hb j le_rfl _ he))
-          intro q hq i hi
-          have h1 := (Family.slotBound_iff _).mp hsb q hq i hi
-          rw [htm] at h1
-          exact h1.trans (Family.slot_le_of_lt _ ht)
-        · simpa only [Model.Run.step, Function.update_of_ne hy] using ihj
-      | restart v t =>
-        by_cases hy : w = v
-        · subst hy
-          simp only [Model.Run.step, Function.update_self]
-          intro q hq; cases hq
-        · simpa only [Model.Run.step, Function.update_of_ne hy] using ihj
+      simp only [Model.Run.step, Function.update_self]
+      exact nofun
 
 /-- **The block calls of a slot-start tick**: at node `w`'s tick at the start of slot `s + 1`,
 every block call is on a block of slot at most `s` or is a direct own call of the propose duty. -/
@@ -406,32 +377,15 @@ theorem slotStart_calls (hv : (epbsSystem ep V).Valid r) {k s : Nat} {w : V}
   intro e he D acc hc
   set t : Time := 4 * r.1.ΔAC * (s + 1 : Nat) with ht
   have hsel := localDuty_selected hv w
-  by_cases haw : r.1.awake w t = false
-  · have : eventLog r w k = [] := by
-      unfold eventLog; rw [htick]; simp [CallLog.tickLog, haw]
-    rw [this] at he; cases he
-  have haw' : r.1.awake w t = true := by simpa using haw
+  have haw := awake_of_tick_log htick he
   obtain ⟨rest, hd, hn⟩ := duties_slotStart (ep := ep) r.1 (s + 1) (Nat.succ_pos s)
   let start : CallLog.EngineNode ep r.1 :=
     ⟨(Model.protoOf (epbsFamily ep) r.1).clock (r.2.stateBefore k w).st t
       (Model.mempool r.2.inbox w t), (r.2.stateBefore k w).seen⟩
   let A := CallLog.dutyStepLog r.2 w start (.tick t)
   let P := CallLog.dutyStepLog r.2 w A.1.1 (.propose (s + 1))
-  let all := CallLog.runDutiesLog r.2 w start ((Model.protoOf (epbsFamily ep) r.1).duties t)
-  have hg : eventLog r w k = all.2 ++ (CallLog.releaseAllLog r.2 w none all.1.1
-      (Model.gossipCandidates (Model.protoOf (epbsFamily ep) r.1) all.1.1.st t)).2 := by
-    unfold eventLog
-    rw [htick]
-    simp only [ite_true]
-    unfold CallLog.tickLog
-    simp only [haw', ite_true]
-    rfl
-  have hR : all.2 = A.2 ++ (P.2 ++ (CallLog.runDutiesLog r.2 w P.1.1 rest).2) := by
-    change (CallLog.runDutiesLog r.2 w start
-      ((Model.protoOf (epbsFamily ep) r.1).duties t)).2 = _
-    rw [hd]
-    exact (CallLog.runDutiesLog_cons' r.2 w start _ _).trans
-      (congrArg (A.2 ++ ·) (CallLog.runDutiesLog_cons' r.2 w A.1.1 _ _))
+  let R := CallLog.runDutiesLog r.2 w P.1.1 rest
+  have hg := eventLog_propose_tick htick haw hd
   -- the start of the tick
   have hP0 : CallLog.PendLe s start.st := pendLe_slotStart hv htick
   have hQ0 : FGProjection.RunCuts.Queues r.2 w start.st := by
@@ -462,18 +416,14 @@ theorem slotStart_calls (hv : (epbsSystem ep V).Valid r) {k s : Nat} {w : V}
   obtain ⟨hR1, hR2⟩ := CallLog.runDutiesLog_le r.2 w hsel rest P.1.1
     (fun d hd' s' h => hn s' (h ▸ hd')) hQ1 hP1
   -- the gossip records
-  have hall : all.1.1 = (r.2.runDuties w P.1.1 rest).1 := by
-    change (CallLog.runDutiesLog r.2 w start
-      ((Model.protoOf (epbsFamily ep) r.1).duties t)).1.1 = _
-    erw [CallLog.runDutiesLog_state]
-    rw [hd, hP, hA]
-    rw (config := {transparency := .default}) [r.2.runDuties_cons, r.2.runDuties_cons]
-  have hG := (CallLog.gossipLog_le r.2 w all.1.1 t (hall ▸ hR1)
-    (((FGProjection.RunCuts.queues_iff r.2).mp (hall ▸
+  have hRs : R.1.1 = (r.2.runDuties w P.1.1 rest).1 :=
+    congrArg Prod.fst (CallLog.runDutiesLog_state r.2 w P.1.1 rest)
+  have hG := (CallLog.gossipLog_le r.2 w R.1.1 t (hRs ▸ hR1)
+    (((FGProjection.RunCuts.queues_iff r.2).mp (hRs ▸
       FGProjection.RunCuts.runDuties_queues r.2 w _ _ hQ1)).2 hsel)).2
-  rw [hg, hR] at he
+  rw [hg] at he
   simp only [List.mem_append] at he
-  rcases he with (he | he | he) | he
+  rcases he with he | he | he | he
   · exact Or.inl (hA2 e he D acc hc)
   · exact hP2 e he D acc hc
   · exact Or.inl (hR2 e he D acc hc)
@@ -511,17 +461,7 @@ theorem slotStart_block_own (hv : (epbsSystem ep V).Valid r) {k s : Nat} {w : V}
     congrArg Prod.fst (CallLog.dutyStepLog_state r.2 w _ _)
   obtain ⟨hrel, hi⟩ := CallLog.dutyStepLog_own_released r.2 w _ (s' + 1) he' ho
   rw [hA] at hrel
-  obtain ⟨-, haw⟩ : True ∧ r.1.awake w (4 * r.1.ΔAC * ((s' + 1 : Nat) : Int)) = true := by
-    refine ⟨trivial, ?_⟩
-    by_contra hn
-    have hn' : r.1.awake w (4 * r.1.ΔAC * ((s' + 1 : Nat) : Int)) = false := by simpa using hn
-    have : eventLog r w k = [] := by
-      unfold eventLog
-      rw [htick]
-      simp only [ite_true]
-      unfold CallLog.tickLog
-      simp only [hn', Bool.false_eq_true, ite_false]
-    rw [this] at he; cases he
+  have haw := awake_of_tick_log htick he
   -- the released object is in the tick's releases
   have hoR : o ∈ r.2.releasesAt k := by
     obtain ⟨rest, hd, -⟩ := duties_slotStart (ep := ep) r.1 (s' + 1) (Nat.succ_pos s')
