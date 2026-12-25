@@ -124,27 +124,17 @@ namespace EnvPoint
 
 variable {V : Type} [Fintype V] [DecidableEq V] (p : EnvPoint V)
 
-/-- Sleepy participation on `[a, b]` with look-ahead `W` (a duration): at each
-`t`, the participation of `t` on the view retained through `lookAhead W t`. -/
-def SleepyOn (θ : ℚ) (c W a b : Time) : Prop :=
-  ∀ t, a ≤ t → t ≤ b → (p.retain (p.lookAhead W t)).ReadyAbove θ c t
-
-/-- η-sleepy participation (look-back `η`, a duration) on `[a, b]` with
-look-ahead `W`. -/
-def EtaSleepyOn (θ : ℚ) (η c W a b : Time) : Prop :=
-  ∀ t, a ≤ t → t ≤ b → (p.retain (p.lookAhead W t)).EtaReadyAbove θ η c t
-
-/-- Committee η-sleepy participation on a time window. The committee is read at
-the observation time, while honesty is retained through the look-ahead. -/
-def CommitteeSleepyOn (K : Time → Finset V) (θ : ℚ) (η c W a b : Time) : Prop :=
+/-- **Sleepy participation** among the validators `K t`, at every time `t` of `[a, b]`: unless `K t`
+is empty, its ready members make up more than fraction `θ` of its members that are ready,
+compromised or, if the look-back `η` is positive, honest and awake at some time in
+`[max 0 (t − η), t]`. So whoever was awake in the look-back and is not ready counts against the
+threshold. A validator compromised by `t + W` counts as compromised, not as ready or awake
+(`retain`, `lookAhead`). -/
+def SleepyIn (K : Time → Finset V) (θ : ℚ) (η c W a b : Time) : Prop :=
   ∀ t, a ≤ t → t ≤ b → (K t).Nonempty →
     let q := p.retain (p.lookAhead W t)
-    if η ≤ 0 then
-      θ * (((q.readyAt c t ∩ K t).card + (q.faultyAt t ∩ K t).card : Nat) : ℚ) <
-        ((q.readyAt c t ∩ K t).card : ℚ)
-    else
-      θ * (((q.readyAt c t ∪ q.awakeIn (max 0 (t - η)) t ∪ q.faultyAt t) ∩ K t).card : ℚ) <
-        ((q.readyAt c t ∩ K t).card : ℚ)
+    let awake := if η ≤ 0 then ∅ else q.awakeIn (max 0 (t - η)) t
+    θ * (((q.readyAt c t ∪ awake ∪ q.faultyAt t) ∩ K t).card : ℚ) < (q.readyAt c t ∩ K t).card
 
 /-- Healthy participation on `[max g 0, b]` (see `Healthy`): fewer
 than fraction `β` of all validators are compromised by `b` (faults only grow, so
