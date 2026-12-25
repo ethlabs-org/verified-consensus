@@ -596,6 +596,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Econo
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Healing
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Inclusion
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.NetService
+public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.PayloadInclusion
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Protocol
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.ReadPoint
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Relayed

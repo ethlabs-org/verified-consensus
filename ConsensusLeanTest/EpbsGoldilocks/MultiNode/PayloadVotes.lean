@@ -51,13 +51,16 @@ theorem longRun_votes_yes : PayloadVoted R1 B1 ∧
   exact ⟨hvote, k0, hseat, hread, i, hi⟩
 
 /-- More than half of the payload committee of `B1` is ready and stays honest: it is one seat. -/
-theorem longRun_payloadCommittee : PayloadCommittee R1 B1 := by
+theorem longRun_payloadCommittee : PayloadCommittee R1 B1.slot := by
   classical
   obtain ⟨-, -, -, h2, -⟩ := longRun_reads
-  refine payloadCommittee_iff.2 ?_
+  have c2 : R1.2.point.lookAhead (2 * R1.1.ΔAC) (4 * R1.1.ΔAC * B1.slot) =
+      4 * R1.1.ΔAC * B1.slot + 2 * R1.1.ΔAC := min_eq_left h2.2.1
   have hs : R1.2.sel (.ptc B1.slot) = {⟨0, by decide⟩} := rfl
+  unfold PayloadCommittee
+  simp only [c2]
   rw [hs, Finset.filter_true_of_mem fun k hk => by
-    rw [Finset.mem_singleton.1 hk]; exact ⟨h2, honest1 _ _⟩]
+    rw [Finset.mem_singleton.1 hk]; exact ⟨h2.2.2, honest1 _ _⟩]
   simp
 
 /-- **The payload of `B1` is confirmed ten delays after its slot start**, by
