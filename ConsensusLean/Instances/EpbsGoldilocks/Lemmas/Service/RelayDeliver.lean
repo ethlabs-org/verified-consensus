@@ -11,6 +11,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Service
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Schedule
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Net
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.NetDeliver
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Joint
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.OwnCarriedRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.WrapRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.OwnBlock
@@ -25,14 +26,18 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 public section
 
-/-! # Relay row from a delivery start
+/-! # The block row for any delivery deadline
 
-The block row of `NetService` (`served_ancestor`, `netService_block`) with the regime replaced by
-two delivery facts about one reader `y` and one start `a`: every honest non-attestation release at
-a time in `[0, a]` is held by `y` at `a + Δ − 1` with no wake after the receipt, and every honest
-send or admission of an envelope by `a` reaches a message call of `y` by `a + Δ − 1`. The reader
-is awake on `[a, a + Δ]`. Both facts hold under any `Delivers` deadline `max a g + Δ − 1` for
-`a ≥ g` (synchrony is `g = 0`), so the row serves the Sleepy, pre-stop and post-stop regimes. -/
+An honest acceptance of `B` is in an honest reader's tree by `a + Δ`, for any start `a` after the
+acceptance, when `B` is above the reader's finalized block (`served_ancestor_from`). The network
+enters by two facts about the reader `y`, which hold under any `Delivers` deadline: `y` holds every
+honest non-attestation release of `[0, a]` at `a + Δ − 1` with no wake after the receipt, and every
+honest send or admission of an envelope by `a` reaches a message call of `y` by `a + Δ − 1`.
+Induction on the ancestors of `B` in the acceptor's tree, by slot: each ancestor's acceptor releases
+its signed wrapper (`acceptance_publication`), and the reader receives it; the item is then tracked,
+and seen at the first event at or after `a + Δ` once its parent is stored and its payload ready; the
+event that first saw it logged a block call, which accepts by the reader's finalized ancestry
+(`tree_of_logged_call`). So the row serves Healthy, Sleepy and both sides of an outage. -/
 
 namespace Consensus.EpbsGoldilocks
 
@@ -44,105 +49,19 @@ section Relay
 
 variable {r : (epbsSystem ep V).Run}
 
-open Family Model in
-/-- **The envelope reaches the reader by `a + Δ − 1`.** A message call of `y` on an envelope
-stores it (or finds it stored), with a stamp at most the call's time. -/
-theorem envelope_stored_of_call (hv : (epbsSystem ep V).Valid r) {x : V} {i : Nat}
-    {P : Envelope (Fintype.card V)} (hs : SendOrAdmitAt r x i (.envelope P))
-    {y : V} {k' : Nat} (hcall : MsgCallAt r y k' (.envelope P)) :
-    ∃ u ≤ evtTime r k', (P, u) ∈ (Reads.atCut r y r.2.events.length).node.ac.envelopes := by
-  obtain ⟨ℓ, ⟨hk'l, e, he, hecut⟩, hℓ⟩ := hcall
-  have hE : EnvEntry P e := envEntry_iff.mpr ⟨ℓ, hecut, hℓ⟩
-  obtain ⟨t, hev⟩ := sends_iff.mp (sends_of_entry he (fun h => h.env P hE))
-  have ht0 : 0 ≤ t := by
-    rcases hev with hev | ⟨o, hev⟩ <;>
-      exact (hv.in_horizon _ (List.mem_of_getElem? hev)).1
-  obtain ⟨u, hu⟩ := ((HeadFrame.event y ht0 hev).ehit P e he hE).resolve_right
-    (envelope_root_ne_of_sendOrAdmit hv hs)
-  have hm := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv
-  obtain ⟨i₀, hi₀, hcut, -⟩ := envelope_receipt_cut r.2 hv y (by omega) hu
-  have hu' : u ≤ evtTime r k' := by
-    have hcut' : r.2.cutTime i₀ = u := hcut
-    rw [← hcut']
-    have hk1 : k' + 1 ≤ r.2.events.length := by omega
-    exact hm.cutTime_mono i₀ (k' + 1) hi₀ hk1
-  exact ⟨u, hu', envelope_mono r.2 hv y (by omega) le_rfl hu⟩
-
-/-- **Reader sample before `a + Δ`.** The acceptor of a child binding its parent `C` FULL holds a
-binding envelope, sent or admitted by the acceptance; the reader stores it by `a + Δ − 1`, and
-the receipt deadline (`SampleDeadline`) at `t = w = a` (the reader awake on `[a, a + Δ]`) gives a
-cut before `a + Δ` with the envelope and a sample of `C`'s payload. -/
-theorem reader_sample_before_from (hv : (epbsSystem ep V).Valid r) {y : V} {a : Time}
-    (henv : ∀ x' i' P, r.2.point.HonestAt x' (evtTime r i') →
-      SendOrAdmitAt r x' i' (.envelope P) → evtTime r i' ≤ a →
-      ∃ k', MsgCallAt r y k' (.envelope P) ∧ evtTime r k' ≤ a + r.1.ΔAC - 1)
-    (hawake : r.2.point.AwakeOnClosed y a (a + r.1.ΔAC))
-    (hhon : r.2.point.HonestAt y (a + r.1.ΔAC)) (hH : a + r.1.ΔAC ≤ r.2.horizon)
-    {x : V} {i : Nat} {D C : Beacon (Fintype.card V)} {ρ : Nat}
-    (hx : r.2.point.HonestAt x (evtTime r i)) (hA : AcceptAt r x i D) (hia : evtTime r i ≤ a)
-    (hp : D.parent = some ρ)
-    (hC : (Reads.atCut r x (i + 1)).node.fg.blocks ρ = some C)
-    (hf : D.acPayload.parentPayload = some C.acPayload.bid.digest) :
-    ∃ P : Envelope (Fintype.card V), P.Binds C id ∧ ∃ i' ≤ r.2.events.length,
-      r.2.cutTime i' < a + r.1.ΔAC ∧
-      (∃ u, (P, u) ∈ (Reads.atCut r y i').node.ac.envelopes) ∧
-      ∃ receipt ≤ r.2.cutTime i',
-        (payloadId C, receipt) ∈ Reads.samples (Reads.atCut r y i').node.ac := by
-  classical
-  have hτ0 := evtTime_nonneg hv i
-  have hil : i < r.2.events.length := hA.1
-  -- the envelope at the reader by `a + Δ − 1`
-  obtain ⟨P, hP, hb, ts, hts⟩ := full_parent_ready_of_accept hv hA hp hC hf
-  obtain ⟨i', hi', hs⟩ := Family.envelope_admitted hv x hP
-  have hle : evtTime r i' ≤ evtTime r i := evtTime_mono hv (by omega) hil
-  obtain ⟨k', hcall, hk'⟩ := henv x i' P (honestAt_of_le hle hx) hs (hle.trans hia)
-  obtain ⟨u, hu, hfin⟩ := envelope_stored_of_call hv hs hcall
-  -- availability of `C`'s payload at `a`
-  have hsamp : (payloadId C, ts) ∈ Reads.samples (Reads.atCut r x (i + 1)).node.ac := by
-    rw [payloadId_of_binds hb, envelopePayload_eq]
-    exact hts
-  have hav := (relayed_of_valid hv).2 x (i + 1) hil hx _ _ hsamp
-  have hts_le : ts ≤ evtTime r i := sample_time_le_cut r.2 hv x hil hsamp
-  have hah : a ≤ r.2.horizon := by linarith [r.1.ΔAC_pos]
-  have hava : availFromSamples r (payloadId C) a := (relayed_of_valid hv).1.1 _ _ _ hav
-    (hts_le.trans hia) hah
-  -- the first receipt of `P` in the final-cut envelope list
-  let S : Finset Time :=
-    (((Reads.atCut r y r.2.events.length).node.ac.envelopes.filter (·.1 = P)).map Prod.snd).toFinset
-  have huS : u ∈ S := by
-    simp only [S, List.mem_toFinset, List.mem_map, List.mem_filter]
-    exact ⟨(P, u), ⟨hfin, by simp⟩, rfl⟩
-  have hne : S.Nonempty := ⟨u, huS⟩
-  set e₀ := S.min' hne with he₀
-  have he₀S : e₀ ∈ S := S.min'_mem hne
-  have hheld : (P, e₀) ∈ (Reads.atCut r y r.2.events.length).node.ac.envelopes := by
-    simp only [S, List.mem_toFinset, List.mem_map, List.mem_filter] at he₀S
-    obtain ⟨⟨P'', e⟩, ⟨hx', hP''⟩, rfl⟩ := he₀S
-    simp only [decide_eq_true_eq] at hP''
-    subst hP''
-    exact hx'
-  have hfirst : ∀ τ, (P, τ) ∈ (Reads.atCut r y r.2.events.length).node.ac.envelopes → e₀ ≤ τ := by
-    intro τ hτ
-    apply S.min'_le
-    simp only [S, List.mem_toFinset, List.mem_map, List.mem_filter]
-    exact ⟨(P, τ), ⟨hτ, by simp⟩, rfl⟩
-  have he₀u : e₀ ≤ u := S.min'_le u huS
-  have hpt : max a a = a := max_self a
-  have ha0 : 0 ≤ a := hτ0.trans hia
-  obtain ⟨i'', hi'', -, hlt, henv', receipt, hrec, hs'⟩ :=
-    sample_before_of_service (relayed_of_valid hv).1 hb hava ha0 hheld hfirst
-      (by rw [hpt]; linarith) (by rw [hpt]; exact hH) (by rw [hpt]; exact hhon)
-      (by rw [hpt]; exact hawake)
-  rw [hpt] at hlt
-  exact ⟨P, hb, i'', hi'', hlt, ⟨e₀, henv'⟩, receipt, hrec, hs'⟩
+/-- A block a reachable store returns for a root is in its tree and has that root. -/
+private theorem mem_tree_of_blocks {P : Goldilocks.Params} {ACP : Type} {acp₀ : ACP}
+    {st : Store P ACP} (hr : st.Reachable acp₀) {ρ : Nat} {X : NodeBlock P ACP}
+    (hX : st.blocks ρ = some X) : X ∈ st.tree ∧ X.root = ρ := by
+  have h := hr.blocks_root hX
+  exact ⟨by change st.blocks X.root = some X; rw [h]; exact hX, h⟩
 
 /-- **Every ancestor of an honest acceptance by `a` is in the reader's tree at an event at or
 after `a + Δ` that follows every event before `a + Δ`.** Strong induction on the slot of an
-ancestor `C` of `B` in the acceptor's tree, as `served_ancestor`; a restart between the receipt and
-`m` would be a wake before `a + Δ`, after the receipt. -/
+ancestor `C` of `B` in the acceptor's tree; a restart between the receipt and `m` would be a wake
+before `a + Δ`, after the receipt. -/
 theorem served_ancestor_from (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r)
-    (hnw : NewWrapperReleased r) (hop : OwnPartsNow r) (hsn : SeenNotFuture r)
     {y : V} {a : Time}
     (hheld : ∀ x' (O : (Model.protoOf (epbsFamily ep) r.1).Object) τ', r.2.releases x' O τ' →
       r.2.point.HonestAt x' τ' → ¬ (Model.protoOf (epbsFamily ep) r.1).slow O → 0 ≤ τ' →
@@ -192,20 +111,15 @@ theorem served_ancestor_from (hv : (epbsSystem ep V).Valid r)
   have hτC0 := evtTime_nonneg hv iC
   have hCt : C ∈ (Reads.atCut r x (iC + 1)).node.fg.tree := accept_tree hv hAC
   -- publication of the acceptor's wrapper
-  obtain ⟨O, hO, hs, hnf, hsig, o, ho, hio⟩ := acceptance_publication hv hnw hxC hAC
+  obtain ⟨O, hO, hs, hnf, hsig, o, ho, hio⟩ := acceptance_publication hv hxC hAC
   obtain ⟨it, key, sl, env, hmsgo, hauth, hchk, hbeacon, Q, hQ, hbind⟩ :=
     (CallLog.itemOf_iff _ _ _ _).mp hio
   -- the parent, consistent with `C`
   obtain ⟨P, hPb, hcons⟩ := (treeConsistent_iff _).mp (treeConsistent_atCut r x (iC + 1))
     C.root C hCt _ (show C.parent = some (parentRoot ep.genesisRoot it.parent) by
       rw [← hbeacon]; rfl)
-  have hQP : Q = P := Option.some.inj (hQ.symm.trans hPb)
-  subst Q
-  have hPr : P.root = parentRoot ep.genesisRoot it.parent :=
-    Goldilocks.Store.Reachable.blocks_root (reachable_atCut x (iC + 1)) hPb
-  have hPt : P ∈ (Reads.atCut r x (iC + 1)).node.fg.tree := by
-    change (Reads.atCut r x (iC + 1)).node.fg.blocks P.root = some P
-    rw [hPr]; exact hPb
+  obtain rfl : P = Q := Option.some.inj (hPb.symm.trans hQ)
+  obtain ⟨hPt, hPr⟩ := mem_tree_of_blocks (reachable_atCut x (iC + 1)) hPb
   have hpar : C.parent = some P.root := by rw [hPr, ← hbeacon]; rfl
   have hPC : P.slot < C.slot := hU.2 P (held hPt) C (held hCt) hpar
   have hPB : Anc (FGProjection.RunCuts.HeldBlocks r) P B :=
@@ -228,7 +142,7 @@ theorem served_ancestor_from (hv : (epbsSystem ep V).Valid r)
   have hk0l : k0 < r.2.events.length := (List.getElem?_eq_some_iff.mp hek).1
   have hk0m : k0 < m := before_m hk0l (by rw [hk0t]; linarith)
   -- the item is tracked from the receipt to `m`
-  have hnfut := not_futureSlot_of_released hv hop hsn hxC hs hO hsig (Or.inl ho) hek
+  have hnfut := not_futureSlot_of_released hv hxC hs hO hsig (Or.inl ho) hek
   have hslot : it.slot ≤ (params (Reads.atCut r y k0)).slot t' := by
     by_contra hlt
     exact hnfut (Or.inr (Or.inr ⟨it, hmsgo, Nat.lt_of_not_le hlt⟩))
@@ -263,10 +177,7 @@ theorem served_ancestor_from (hv : (epbsSystem ep V).Valid r)
         (hτC.trans hia) hpar (hPr ▸ hPb) (hpp.trans hf)
     have hi'm : i' ≤ m := by
       by_contra hn
-      have h1 : r.2.cutTime (m + 1) ≤ r.2.cutTime i' :=
-        ((Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv).cutTime_mono
-        (m + 1) i' (by omega) hi'l
-      have h2 : r.2.cutTime (m + 1) = evtTime r m := rfl
+      have : evtTime r m ≤ r.2.cutTime i' := cutTime_le hv (by omega) hi'l
       linarith
     refine ⟨Q, ⟨u, envelope_mono r.2 hv y hi'm hml.le hu⟩, hb, receipt, ?_⟩
     have := samples_mono r.2 y hi'm hsm
@@ -275,20 +186,14 @@ theorem served_ancestor_from (hv : (epbsSystem ep V).Valid r)
   have hseen := seen_of_tracked_ready hv y m hmsgo hTm hPm
     (by rw [← hbeacon] at hPC; exact hPC) hready
   -- the event that first saw the item logged a block call on `C`, or found it stored
-  have h0 : o ∉ (Reads.atCut r y 0).seen := by
-    have : (Reads.atCut r y 0).seen = [] := rfl
-    rw [this]; exact List.not_mem_nil
-  obtain ⟨l, hlm, hl0, hl1⟩ := exists_first_step (P := fun k => o ∈ (Reads.atCut r y k).seen) h0
-    hseen
+  obtain ⟨l, hlm, hl0, hl1⟩ := exists_first_step (P := fun k => o ∈ (Reads.atCut r y k).seen)
+    List.not_mem_nil hseen
   have hparent : ∀ P', (Reads.atCut r y (l + 1)).node.fg.blocks
       (parentRoot ep.genesisRoot it.parent) = some P' →
       (it.header.parentPayload = none ∨
         it.header.parentPayload = some P'.acPayload.bid.digest) ∧ ∀ e ∈ env, e.Binds P' id := by
     intro P' hP'
-    have hP'r := Goldilocks.Store.Reachable.blocks_root (reachable_atCut y (l + 1)) hP'
-    have hP't : P' ∈ (Reads.atCut r y (l + 1)).node.fg.tree := by
-      change (Reads.atCut r y (l + 1)).node.fg.blocks P'.root = some P'
-      rw [hP'r]; exact hP'
+    obtain ⟨hP't, hP'r⟩ := mem_tree_of_blocks (reachable_atCut y (l + 1)) hP'
     obtain rfl : P' = P := hU.1 (held hP't) (held hPt) (hP'r.trans hPr.symm)
     refine ⟨?_, hbind⟩
     rw [← hpp]
@@ -298,10 +203,7 @@ theorem served_ancestor_from (hv : (epbsSystem ep V).Valid r)
   rw [hbeacon] at hlog
   have hCl : C ∈ (Reads.atCut r y (l + 1)).node.fg.tree := by
     rcases hlog with ⟨X, hX⟩ | ⟨e, he, acc, hce⟩
-    · have hXr := Goldilocks.Store.Reachable.blocks_root (reachable_atCut y (l + 1)) hX
-      have hXt : X ∈ (Reads.atCut r y (l + 1)).node.fg.tree := by
-        change (Reads.atCut r y (l + 1)).node.fg.blocks X.root = some X
-        rw [hXr]; exact hX
+    · obtain ⟨hXt, hXr⟩ := mem_tree_of_blocks (reachable_atCut y (l + 1)) hX
       obtain rfl : X = C := hU.1 (held hXt) (held hCt) hXr
       exact hXt
     · obtain ⟨p, hp⟩ := List.mem_iff_getElem?.mp he
@@ -310,26 +212,15 @@ theorem served_ancestor_from (hv : (epbsSystem ep V).Valid r)
       exact tree_of_logged_call hv hnc hp₀ hc₀ hp hce (by omega) hCB hFB
   exact held_atCut_mono y (by omega) hCl
 
-/-- A deadline is at least its start plus the delay. -/
-theorem le_deadline (y : V) (k : Nat) (τ δ : Time) : τ + δ ≤ deadline r y k τ δ := by
-  unfold deadline
-  cases lastRestart r y k with
-  | none => exact le_rfl
-  | some w => simp only [Option.elim_some]; linarith [le_max_left τ w]
-
 /-- **A restart at or before a cut bounds the cut's deadline from below.** -/
-theorem restart_le_deadline (hv : (epbsSystem ep V).Valid r) {y : V} {k j : Nat}
+private theorem restart_le_deadline (hv : (epbsSystem ep V).Valid r) {y : V} {k j : Nat}
     (hR : RestartAt r y k) (hkj : k ≤ j) (τ δ : Time) :
     evtTime r k + δ ≤ deadline r y j τ δ := by
-  classical
-  have hl : lastRestart r y k = some (evtTime r k) := by
-    unfold lastRestart
-    rw [List.range_succ, List.filter_append]
-    simp [hR]
-  have h1 : evtTime r k + δ ≤ deadline r y k τ δ := by
-    unfold deadline; rw [hl]; simp only [Option.elim_some]
-    linarith [le_max_right τ (evtTime r k)]
-  exact h1.trans (deadline_mono hv hkj τ δ)
+  obtain ⟨w, hw, hkw⟩ := le_lastRestart hv hkj hR
+  unfold deadline
+  rw [hw]
+  simp only [Option.elim_some]
+  linarith [le_max_right τ w]
 
 /-- **A call cut whose deadline has passed is a tick or delivery of the node**: a restart event's
 deadline is after the restart. -/
@@ -339,60 +230,26 @@ theorem reader_event_of_deadline (hv : (epbsSystem ep V).Valid r) {y : V} {k : N
   cases hev : r.2.events[k]? with
   | none => simp [eventLog, hev] at hne
   | some ev =>
+    obtain rfl : y = ev.node := by
+      by_contra h
+      cases ev <;> exact hne (by simp only [eventLog, hev]; exact ite_eq_right h)
     cases ev with
-    | tick v t =>
-      by_cases h : y = v
-      · subst h; exact ⟨t, Or.inl rfl⟩
-      · simp [eventLog, hev, h] at hne
-    | deliver v o t =>
-      by_cases h : y = v
-      · subst h; exact ⟨t, Or.inr ⟨o, rfl⟩⟩
-      · simp [eventLog, hev, h] at hne
+    | tick v t => exact ⟨t, Or.inl rfl⟩
+    | deliver v o t => exact ⟨t, Or.inr ⟨o, rfl⟩⟩
     | restart v t =>
-      by_cases h : y = v
-      · subst h
-        exfalso
-        have := restart_le_deadline hv (atCut_succ_restart y hev).2.1 le_rfl τ r.1.ΔAC
-        linarith [r.1.ΔAC_pos]
-      · simp [eventLog, hev, h] at hne
-
-/-- Honest envelope sends and admissions by a start `a ≥ g` reach a message call of every reader
-awake on `[a, a + Δ]` by `a + Δ − 1`, for deadlines up to `cut`. Supplied by the message row of a
-`Delivers` deadline `max a g + Δ − 1`. -/
-def EnvelopeCalls (r : (epbsSystem ep V).Run) (g cut : Time) : Prop :=
-  ∀ x i P y a, r.2.point.HonestAt x (evtTime r i) → SendOrAdmitAt r x i (.envelope P) →
-    evtTime r i ≤ a → g ≤ a → a + r.1.ΔAC - 1 ≤ cut → a + r.1.ΔAC ≤ r.2.horizon →
-    r.2.point.HonestAt y (a + r.1.ΔAC) → r.2.point.AwakeOnClosed y a (a + r.1.ΔAC) →
-    ∃ k, MsgCallAt r y k (.envelope P) ∧ evtTime r k ≤ a + r.1.ΔAC - 1
-
-theorem envelopeCalls_iff (r : (epbsSystem ep V).Run) (g cut : Time) : EnvelopeCalls r g cut ↔
-    ∀ x i P y a, r.2.point.HonestAt x (evtTime r i) → SendOrAdmitAt r x i (.envelope P) →
-      evtTime r i ≤ a → g ≤ a → a + r.1.ΔAC - 1 ≤ cut → a + r.1.ΔAC ≤ r.2.horizon →
-      r.2.point.HonestAt y (a + r.1.ΔAC) → r.2.point.AwakeOnClosed y a (a + r.1.ΔAC) →
-      ∃ k, MsgCallAt r y k (.envelope P) ∧ evtTime r k ≤ a + r.1.ΔAC - 1 := Iff.rfl
-
-/-- `EnvelopeCalls` from a `Delivers` deadline that is `a + Δ − 1` for starts `a ≥ g`
-(`msgCall_of_delivers`). -/
-theorem envelopeCalls_of_delivers (hv : (epbsSystem ep V).Valid r) {g cut : Time}
-    {dl : Time → Time} (hdel : r.2.log.Delivers r.2.point dl cut)
-    (hdl : ∀ a, g ≤ a → dl a = a + r.1.ΔAC - 1) : EnvelopeCalls r g cut := by
-  intro x i P y a hx hs hia hga hcut hhor hy hawake
-  have hΔ : (1 : Time) ≤ r.1.ΔAC := r.1.ΔAC_pos
-  have h := hdl a hga
-  exact h ▸ msgCall_of_delivers hv hdel hx hs hia (by rw [h]; linarith) (by rw [h]; exact hcut)
-    (by rw [h]; exact (show a + r.1.ΔAC - 1 ≤ r.2.horizon by linarith))
-    (by rw [h]; exact honestAt_of_le (by linarith) hy)
-    (by rw [h]; exact fun v h1 h2 => hawake v h1 (by linarith))
+      have := restart_le_deadline hv (atCut_succ_restart v hev).2.1 le_rfl τ r.1.ΔAC
+      change deadline r v k τ r.1.ΔAC ≤ _ at hd
+      linarith [r.1.ΔAC_pos]
 
 /-- **An honest acceptance is in the reader's tree by its deadline.** At a call cut `k` of `y`
 whose deadline `D = max eff w + Δ` (`w` the last restart) has passed, `B` above the reader's
 finalized block is in the tree at an event `m ≤ k` after every event before `D`. The reader has
-been awake since `max eff w` (`awake_since_of_sends`), so the delivery facts of
-`served_ancestor_from` hold at the start `D − Δ`. -/
+been awake since `max eff w` (`awake_since_lastRestart`), so the delivery facts of
+`served_ancestor_from` hold at the start `max eff w`. -/
 theorem tree_by_deadline (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSystem ep V).Excuse r)
     {g cut : Time}
     {dl : Time → Time} (hdel : r.2.log.Delivers r.2.point dl cut)
-    (hdl : ∀ a, g ≤ a → dl a = a + r.1.ΔAC - 1) (henv : EnvelopeCalls r g cut)
+    (hdl : ∀ a, g ≤ a → dl a = a + r.1.ΔAC - 1)
     {x : V} {i : Nat} {B : Beacon (Fintype.card V)} (hx : r.2.point.HonestAt x (evtTime r i))
     (hA : AcceptAt r x i B) {eff : Time} (hie : evtTime r i ≤ eff) (hge : g ≤ eff)
     {y : V} {k : Nat} (hy : r.2.point.HonestAt y (evtTime r k)) (hne : eventLog r y k ≠ [])
@@ -403,55 +260,30 @@ theorem tree_by_deadline (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSystem 
       ∀ k' < m, evtTime r k' < deadline r y k eff r.1.ΔAC := by
   classical
   obtain ⟨t, hev⟩ := reader_event_of_deadline hv hne hdk
-  have hkl : k < r.2.events.length := by
-    rcases hev with h | ⟨o, h⟩ <;> exact (List.getElem?_eq_some_iff.mp h).1
-  have hkt : evtTime r k = t := by
-    rcases hev with h | ⟨o, h⟩ <;> exact evtTime_of_getElem h
-  have hil : i < r.2.events.length := hA.1
+  have hev : r.2.SendsAt y k t := hev
+  obtain ⟨hkt, hkl⟩ := sendsAt_time hev
   have hτ0 := evtTime_nonneg hv i
-  have hkh : evtTime r k ≤ r.2.horizon :=
-    ((Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv).cutTime_le_horizon (k+1) hkl
-  set a := deadline r y k eff r.1.ΔAC - r.1.ΔAC with ha
-  have hD : deadline r y k eff r.1.ΔAC = a + r.1.ΔAC := (sub_add_cancel _ _).symm
-  have hea : eff ≤ a := by have := le_deadline (r := r) y k eff r.1.ΔAC; linarith
-  have ha0 : 0 ≤ a := hτ0.trans (hie.trans hea)
-  have hga : g ≤ a := hge.trans hea
+  have hkh := (evtTime_bounds hv hkl).2
+  have hΔ := r.1.ΔAC_pos
+  have hD := deadline_eq_restartFloor (r := r) (y := y) (j := k) (δ := r.1.ΔAC) (hτ0.trans hie)
+  set a := max eff (restartFloor (r := r) y k)
+  have hea : eff ≤ a := le_max_left _ _
+  have hda := hdl a (hge.trans hea)
   rw [hD] at hdk hcut ⊢
-  have hawk : r.2.point.AwakeOnClosed y a t := (awake_since_of_sends hv hev ha0
-    (fun k' hk' u hu => by
-      have := restart_le_deadline hv (atCut_succ_restart y hu).2.1 hk'.le eff r.1.ΔAC
-      rw [hD, evtTime_of_getElem hu] at this
-      simp only [Model.Event.time] at this
-      linarith)).2
-  have hawake : r.2.point.AwakeOnClosed y a (a + r.1.ΔAC) :=
-    fun v h1 h2 => hawk v h1 (h2.trans (hkt ▸ hdk))
-  have hyD : r.2.point.HonestAt y (a + r.1.ΔAC) := honestAt_of_le hdk hy
-  have hheld : ∀ x' (O : (Model.protoOf (epbsFamily ep) r.1).Object) τ', r.2.releases x' O τ' →
-      r.2.point.HonestAt x' τ' → ¬ (Model.protoOf (epbsFamily ep) r.1).slow O → 0 ≤ τ' →
-      τ' ≤ a → CommLog.Held r.2.point r.2.log y O (a + r.1.ΔAC - 1) := by
-    intro x' O τ' hs hx' hnf _ hτ'
-    have h := hdel.msgs x' O τ' hs hx' hnf y a hτ' (by rw [hdl a hga]; exact hcut)
-      (by rw [hdl a hga]; exact (show a + r.1.ΔAC - 1 ≤ r.2.horizon by linarith))
-      (by rw [hdl a hga]; exact honestAt_of_le (by linarith) hyD)
-      (by rw [hdl a hga]; exact fun v h1 h2 => hawake v h1 (by linarith))
-    rwa [hdl a hga] at h
-  have henv' : ∀ x' i' P, r.2.point.HonestAt x' (evtTime r i') →
-      SendOrAdmitAt r x' i' (.envelope P) → evtTime r i' ≤ a →
-      ∃ k', MsgCallAt r y k' (.envelope P) ∧ evtTime r k' ≤ a + r.1.ΔAC - 1 :=
-    fun x' i' P hx' hs hia => (envelopeCalls_iff r g cut).mp henv x' i' P y a hx' hs hia hga
-      hcut (hdk.trans hkh) hyD hawake
+  have hawake : r.2.point.AwakeOnClosed y a (a + r.1.ΔAC) := fun v h1 h2 =>
+    awake_since_lastRestart hv hev v ((le_max_right _ _).trans h1) (h2.trans (hkt ▸ hdk))
+  have hyd : r.2.point.HonestAt y (dl a) := honestAt_of_le (by linarith) hy
+  have hawd : r.2.point.AwakeOnClosed y a (dl a) := fun v h1 h2 => hawake v h1 (by linarith)
+  have hcd : dl a ≤ cut := hda ▸ hcut
+  have hhd : dl a ≤ r.2.horizon := by linarith
   have hex : ∃ k', a + r.1.ΔAC ≤ evtTime r k' := ⟨k, hdk⟩
-  let m := Nat.find hex
-  have hm : a + r.1.ΔAC ≤ evtTime r m := Nat.find_spec hex
-  have hmk : m ≤ k := Nat.find_min' hex hdk
-  have hfirst : ∀ k' < m, evtTime r k' < a + r.1.ΔAC := fun k' hk' =>
-    not_le.mp (Nat.find_min hex hk')
-  have hnw : NewWrapperReleased r := (newWrapperReleased_iff r).mpr (new_wrapper_released hv)
-  have hop : OwnPartsNow r := (ownPartsNow_iff r).mpr (Family.released_signed_parts_now hv)
-  have hsn : SeenNotFuture r := (seenNotFuture_iff r).mpr (Family.seen_not_future hv)
-  refine ⟨m, hmk, ?_, hfirst⟩
-  exact served_ancestor_from hv hnc hnw hop hsn hheld henv' hawake hx hil
-    (hie.trans hea) hy hkl hdk hFB hmk hm hfirst B.slot B rfl (accept_tree hv hA) .refl
+  refine ⟨Nat.find hex, Nat.find_min' hex hdk, ?_, fun k' hk' => not_le.mp (Nat.find_min hex hk')⟩
+  exact served_ancestor_from hv hnc
+    (fun x' O τ' hs hx' hnf _ hτ' => hda ▸ hdel.msgs x' O τ' hs hx' hnf y a hτ' hcd hhd hyd hawd)
+    (fun x' i' P hx' hs hia => hda ▸ msgCall_of_delivers hv hdel hx' hs hia
+      (by have : (1 : Time) ≤ r.1.ΔAC := hΔ; linarith) hcd hhd hyd hawd)
+    hawake hx hA.1 (hie.trans hea) hy hkl hdk hFB (Nat.find_min' hex hdk) (Nat.find_spec hex)
+    (fun k' hk' => not_le.mp (Nat.find_min hex hk')) B.slot B rfl (accept_tree hv hA) .refl
 
 /-- **Relay row from a `Delivers` deadline `a + Δ − 1` for starts `a ≥ g`.** An honest
 acceptance of `B` at `τ`, a start `eff ≥ max τ g`, and a reader call `(j, q)` at or after its
@@ -462,7 +294,7 @@ it at or after its own deadline, `tree_by_deadline` at `k₀` would put `B` in t
 theorem acceptedBy_of_delivers (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g cut : Time}
     {dl : Time → Time} (hdel : r.2.log.Delivers r.2.point dl cut)
-    (hdl : ∀ a, g ≤ a → dl a = a + r.1.ΔAC - 1) (henv : EnvelopeCalls r g cut)
+    (hdl : ∀ a, g ≤ a → dl a = a + r.1.ΔAC - 1)
     {x : V} {i : Nat} {B : Beacon (Fintype.card V)} (hx : r.2.point.HonestAt x (evtTime r i))
     (hA : AcceptAt r x i B) {eff : Time} (hie : evtTime r i ≤ eff) (hge : g ≤ eff)
     {y : V} {j q : Nat} (hy : r.2.point.HonestAt y (evtTime r j))
@@ -472,48 +304,51 @@ theorem acceptedBy_of_delivers (hv : (epbsSystem ep V).Valid r)
     (hanc : Anc (HonestBlocks r) (fgBeforeCall r y j q).F B) :
     AcceptedBy r y j q eff B := by
   classical
-  have held : ∀ {w k} {X : Beacon (Fintype.card V)}, X ∈ (Reads.atCut r w k).node.fg.tree →
-      X ∈ FGProjection.RunCuts.HeldBlocks r :=
-    fun h => FGProjection.RunCuts.mem_heldBlocks.mpr ⟨_, _, h⟩
+  have held (w k) : (Reads.atCut r w k).node.fg.tree ⊆ FGProjection.RunCuts.HeldBlocks r :=
+    fun _ h => FGProjection.RunCuts.mem_heldBlocks.mpr ⟨w, k, h⟩
   have hne : eventLog r y j ≠ [] := List.ne_nil_of_length_pos (by omega)
+  have hjl : j < r.2.events.length := lt_length_of_mem_eventLog (List.getElem_mem hq)
   -- the reader's pre-event finalized block is below the call's
-  have hFBq : Anc (FGProjection.RunCuts.HeldBlocks r) (fgBeforeCall r y j q).F B :=
-    Anc.mono (fun X (hX : X ∈ HonestBlocks r) => by
-      obtain ⟨w, k, _, _, _, _, _, hX⟩ := hX
-      exact FGProjection.RunCuts.mem_heldBlocks.mpr ⟨w, k, hX⟩) hanc
-  have h0 : fgBeforeCall r y j 0 = (Reads.atCut r y j).node.fg := by simp [fgBeforeCall]
-  have hmono := fgBeforeCall_mono (r := r) y j (Nat.zero_le q)
-  rw [h0] at hmono
-  have hbd := fgBeforeCall_tree_bounds (r := r) y j q
-  have hFBj : Anc (FGProjection.RunCuts.HeldBlocks r) (Reads.atCut r y j).node.fg.F B :=
-    (Anc.mono (fun _ h => held (hbd.2 h)) hmono.2).trans hFBq
-  obtain ⟨m, hmj, hBm, -⟩ := tree_by_deadline hv hnc hdel hdl henv hx hA hie hge hy hne
+  have hFBj : Anc (FGProjection.RunCuts.HeldBlocks r) (Reads.atCut r y j).node.fg.F B := by
+    have h := (fgBeforeCall_mono (r := r) y j (Nat.zero_le q)).2
+    simp only [fgBeforeCall, List.take_zero, List.foldl_nil] at h
+    exact (h.mono ((fgBeforeCall_tree_bounds (r := r) y j q).2.trans (held y _))).trans
+      (hanc.mono honestBlocks_subset_held)
+  obtain ⟨m, hmj, hBm, -⟩ := tree_by_deadline hv hnc hdel hdl hx hA hie hge hy hne
     hdj hcut hFBj
   rcases tree_first y hBm with hB0 | ⟨k₀, hk₀m, h1, h2⟩
-  · exfalso
-    have hb0 : (Reads.atCut r x 0).node.fg.blocks B.root = some B := hB0
-    exact acceptAt_root_new hA B (fg_blocks_mono hv x (Nat.zero_le i) hb0)
-  have hA₀ : AcceptAt r y k₀ B := (new_block hv y h1 h2).1
-  have hk₀j : k₀ < j := by omega
-  have htime : evtTime r k₀ < deadline r y k₀ eff r.1.ΔAC := by
-    by_contra hlate
-    have hk₀l : k₀ < r.2.events.length := hA₀.1
-    have hjl : j < r.2.events.length := by
-      by_contra hn
-      exact hne (by simp [eventLog, List.getElem?_eq_none_iff.mpr (Nat.le_of_not_lt hn)])
-    obtain ⟨-, e₀, he₀, -⟩ := hA₀
-    have hFk : Anc (FGProjection.RunCuts.HeldBlocks r) (Reads.atCut r y k₀).node.fg.F B := by
-      have hF := fgBeforeCall_F_anc (r := r) y 0 hk₀j
-      have h0' : fgBeforeCall r y k₀ 0 = (Reads.atCut r y k₀).node.fg := by simp [fgBeforeCall]
-      rw [h0'] at hF
-      exact (Anc.mono (fun _ h => held h) hF.2).trans hFBj
-    obtain ⟨m', hm'k, hBm', -⟩ := tree_by_deadline hv hnc hdel hdl henv hx hA hie hge
-      (honestAt_of_le (evtTime_mono hv hk₀j.le hjl) hy) (List.ne_nil_of_mem he₀)
-      (not_lt.mp hlate) ((sub_le_sub_right (deadline_mono hv hk₀j.le _ _) 1).trans hcut) hFk
-    exact h1 (held_atCut_mono y hm'k hBm')
-  obtain ⟨-, e, he, hce⟩ := hA₀
+  · have hb0 : (Reads.atCut r x 0).node.fg.blocks B.root = some B := hB0
+    exact (acceptAt_root_new hA B (fg_blocks_mono hv x (Nat.zero_le i) hb0)).elim
+  obtain ⟨-, e, he, hce⟩ := (new_block hv y h1 h2).1
   obtain ⟨p, hp⟩ := List.mem_iff_getElem?.mp he
-  exact ⟨k₀, p, e, Or.inl hk₀j, hp, hce, htime⟩
+  have hk₀j : k₀ < j := by omega
+  refine ⟨k₀, p, e, Or.inl hk₀j, hp, hce, ?_⟩
+  by_contra hlate
+  obtain ⟨m', hm'k, hBm', -⟩ := tree_by_deadline hv hnc hdel hdl hx hA hie hge
+    (honestAt_of_le (evtTime_mono hv hk₀j.le hjl) hy) (List.ne_nil_of_mem he)
+    (not_lt.mp hlate) ((sub_le_sub_right (deadline_mono hv hk₀j.le _ _) 1).trans hcut)
+    (((F_anc_le hv y hk₀j.le).mono (held y j)).trans hFBj)
+  exact h1 (held_atCut_mono y hm'k hBm')
+
+/-- **The block row of a Healthy run**: an honest acceptance of `B` at `τ` is in the tree of an
+honest reader at each of its calls at or after `max τ g + Δ`, when `B` is above the reader's
+finalized block. -/
+theorem mem_tree_of_healthy (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSystem ep V).Excuse r)
+    {g : Time} (hh : HealthyFor r g) {x : V} {i : Nat} {B : Beacon (Fintype.card V)}
+    (hx : r.2.point.HonestAt x (evtTime r i)) (hA : AcceptAt r x i B) {y : V} {j : Nat}
+    (hy : r.2.point.HonestAt y (evtTime r j)) (hc : IsCall r y j)
+    (hd : max (evtTime r i) g + r.1.ΔAC ≤ evtTime r j)
+    (hF : Anc (HonestBlocks r) (Reads.atCut r y j).node.fg.F B) :
+    B ∈ (Reads.atCut r y j).node.fg.tree := by
+  have hdeq := deadline_eq_of_healthy hv hh y j (max_le (le_max_right (evtTime r i) g)
+    ((evtTime_nonneg hv i).trans (le_max_left _ _))) r.1.ΔAC
+  have hdl (a : Time) (ha : g ≤ a) : max a g + r.1.ΔAC - 1 = a + r.1.ΔAC - 1 := by
+    rw [max_eq_left ha]
+  obtain ⟨m, hmj, hm, -⟩ := tree_by_deadline hv hnc (psync_of_healthy hh) hdl hx hA
+    (le_max_left _ _) (le_max_right _ _) hy hc.2 (hdeq ▸ hd)
+    (hdeq ▸ (sub_le_self _ zero_le_one).trans (hd.trans (evtTime_bounds hv hc.1).2))
+    (hF.mono honestBlocks_subset_held)
+  exact held_atCut_mono y hmj hm
 
 end Relay
 

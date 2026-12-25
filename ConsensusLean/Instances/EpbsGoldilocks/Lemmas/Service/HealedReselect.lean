@@ -25,6 +25,7 @@ import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.RecordTransport
 
 /-! # A recent optimistic writer's lock survives the reader's pre-cutoff calls
 
@@ -104,8 +105,8 @@ theorem recentHealedLock_of_pre_cutoff (clean : CleanRun r) {g aR z : Time} {u :
   have hel : e < r.2.events.length := lt_length_of_mem_eventLog (List.mem_of_getElem? he)
   have hkl : k ≤ r.2.events.length := hk.1
   -- honesty at every event before `k`
-  have honest : ∀ n, n < k → r.2.point.HonestAt y (evtTime r n) := fun n hn hf =>
-    hk.2 (r.2.point.faultyAt_mono (hlaws.cutTime_mono (n + 1) k hn hkl) hf)
+  have honest : ∀ n, n < k → r.2.point.HonestAt y (evtTime r n) := fun n hn =>
+    (honestCut_of_le hv hn hk).2
   -- the writer's slot and the committee bound
   let sp := params (Reads.atCut r y e)
   have h0 := evtTime_nonneg hv e
@@ -173,26 +174,15 @@ theorem recentHealedLock_of_pre_cutoff (clean : CleanRun r) {g aR z : Time} {u :
     | ac ℓ' =>
     have hnl : n < r.2.events.length := lt_length_of_mem_eventLog hem'
     have hyn := honest n hnk
-    have hnode : r.2.events[n]?.map (·.node) = some y := by
-      by_contra hne
-      have h := (atCut_succ_other (r := r) y (i := n) (fun ev hev hn => hne (by
-        rw [hev]; simp [hn]))).2
-      rw [h] at hem'
-      cases hem'
-    have htn := hpre n hen hnk hnode
+    obtain ⟨ev, hev, hn⟩ := eventLog_node he'
+    have htn := hpre n hen hnk (by rw [hev]; exact congrArg some hn)
     have htle : evtTime r e ≤ evtTime r n := evtTime_mono hv hen.le hnl
     let spn := params (Reads.atCut r y n)
     have hslot : spn.slot (evtTime r n) = m := by
-      apply le_antisymm
-      · by_contra hlt
-        have h := (ProtocolBlocks.ts_le_iff_le_slot spn (h0.trans htle) ((m + 1 : Nat) : Int)).mpr
-          (by exact_mod_cast (Nat.succ_le_of_lt (not_le.mp hlt)))
-        change 4 * r.1.ΔAC * ((m + 1 : Nat) : Int) ≤ evtTime r n at h
-        push_cast at h
-        linarith
-      · have h := (ProtocolBlocks.ts_le_iff_le_slot spn (h0.trans htle) (m : Int)).mp
-          (by change 4 * r.1.ΔAC * (m : Int) ≤ evtTime r n; linarith)
-        exact_mod_cast h
+      refine ProtocolBlocks.slot_of_mem spn m (hts.trans htle) (htn.trans ?_)
+      change _ < 4 * r.1.ΔAC * ((m + 1 : Nat) : Int)
+      push_cast
+      linarith
     have hΦn := acCall_frame_eq_replay he' hc'
     have hsubn := fgBeforeCall_honestBlocks hv (p := q') hnl hyn
     have hGn := frameX n q' hen.le hnk (fun h => absurd h (Nat.ne_of_gt hen))
