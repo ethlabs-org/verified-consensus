@@ -36,8 +36,7 @@ open AC (ACParams Vote Payload)
 
 variable {sp : ACParams}
 
-variable {cm : Time → Finset (Fin sp.n)}
-  {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)} {H : Time → Set (Fin sp.n)}
+variable {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)} {H : Time → Set (Fin sp.n)}
   {tr : GoldilocksTrace sp} {proposer : Nat → Fin sp.n}
   {ini : Fin sp.n → (goldilocksNode sp).State} {g : Time}
 
@@ -48,7 +47,7 @@ where the seed's own cover applies to the kept record, or it is the reader's own
 selection after `T`, of label `≥ σ`. The service and the drain are not read. -/
 theorem seeded_record_cover_at (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr)
-    {T : Time} {r σ : Nat} (hseed : HandoverSeed tr H proposer dg g T r σ (cm := cm))
+    {T : Time} {r σ : Nat} (hseed : HandoverSeed tr H proposer dg g T r σ)
       {t₁ b : Time}
     (_hTb : T ≤ b) (_hsvc : Healing.Growing.ACResetService tr H g)
     (_hdt : sp.ts (r + sp.k : Nat) ≤ t₁)

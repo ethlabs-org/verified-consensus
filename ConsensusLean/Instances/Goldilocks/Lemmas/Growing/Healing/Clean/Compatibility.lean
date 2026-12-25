@@ -28,8 +28,8 @@ variable {sp : ACParams}
 
 /-- **Two result or optimistic sources of one label are compatible**, for writers honest at their
 writes by `b`, past `c_z`. -/
-theorem sources_same_label_compatible_at {cm : Time → Finset (Fin sp.n)}
-    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
+theorem sources_same_label_compatible_at
+    (hp : ResetPremisesUpTo tr H proposer dg g a b)
     {x y : Fin sp.n} {r q s : Nat} (hx : x ∈ H (tr.time r)) (hy : y ∈ H (tr.time q))
     {C D : AC.Blk sp.n (List (FG.Att sp.n))} {CV DV : Set (Vote sp.n)}
     (hC : AC.ResultAt tr.projAC x r s C CV ∨ AC.OptimisticLockAt tr.projAC x r s C CV)
@@ -45,8 +45,8 @@ theorem sources_same_label_compatible_at {cm : Time → Finset (Fin sp.n)}
 
 /-- **An optimistic source has an honest supporting vote no later than its write**, for a
 writer honest at its write by `b`. The supporter is honest at the write. -/
-theorem optimistic_supporter_at {cm : Time → Finset (Fin sp.n)}
-    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
+theorem optimistic_supporter_at
+    (hp : ResetPremisesUpTo tr H proposer dg g a b)
     {x : Fin sp.n} {r s : Nat} (hx : x ∈ H (tr.time r)) (hrb : tr.time r ≤ b)
     (hgs : AC.gbar g ≤ sp.ts s)
     {B : AC.Blk sp.n (List (FG.Att sp.n))} {CV : Set (Vote sp.n)}

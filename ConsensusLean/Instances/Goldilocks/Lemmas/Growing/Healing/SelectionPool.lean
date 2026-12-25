@@ -30,14 +30,13 @@ locks determine the honest update. Only the pool's voters at the reading cut are
 committee members, fewer than half of the committee is faulty, and the members honest at the cut
 all support `P`. -/
 theorem ResetPremisesUpTo.ready_update_selection_of_pool_at {g a b : Time}
-    {cm : Time → Finset (Fin sp.n)}
-    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
+    (hp : ResetPremisesUpTo tr H proposer dg g a b)
     {y : Fin sp.n} {j u : Nat} {ell : ACLabel (goldilocksNode sp)}
     {P : AC.Blk sp.n (List (FG.Att sp.n))}
     (hy : y ∈ H (tr.time j)) (hjb : tr.time j ≤ b) (hgu : AC.gbar g ≤ sp.ts u)
     (hu : AC.UpdateAt tr.projAC y j u ell) (hPt : P ∈ ell.frame.tree)
     (hPg : P.root ≠ sp.genesisRoot)
-    (hpool : ∀ v, v ∈ H (tr.time j) → v ∈ (Generic.dictOfTime sp cm).committee u →
+    (hpool : ∀ v, v ∈ H (tr.time j) → v ∈ hp.K.committee u →
       ∃ vote ∈ (tr.projAC.state y j).pool u,
       vote.val = v ∧ vote.head = P.root ∧
       AC.resolutionTime (tr.projAC.state y j) ell.frame vote < AC.ETime.of (sp.ts u + 2 * sp.Δ) ∧
@@ -58,7 +57,7 @@ theorem ResetPremisesUpTo.ready_update_selection_of_pool_at {g a b : Time}
   obtain ⟨hPhi, hPhiU⟩ := AC.frameIn_of_callAt hac.localRun hy
     ((Trace.upTo_callAt _).mpr ⟨le_rfl, hu.1⟩)
   obtain ⟨hconf, hfast⟩ := AC.confirmation_of_unanimous_early_pool hPhi hPt hPg
-    (Generic.dictOfTime sp cm) (hp.committeeFacts.hsize u)
+    hp.K (hp.committeeFacts.hsize u)
     (fun v hv => hp.committeeFacts.hP.1 _ y hy j (fun _ hk => hp.run.time_mono hk.le) u v hv)
     (hp.committee_cs2_at hgu (by linarith [sp.toParams.hΔ]) hd0 hjb)
     (fun vote hm => AC.state_pool_slot sp hac.localRun hac.vstart hy j u vote (by rwa [hst]))

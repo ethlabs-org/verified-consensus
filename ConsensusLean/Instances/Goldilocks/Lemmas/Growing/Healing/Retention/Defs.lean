@@ -113,18 +113,26 @@ structure HSSharedUpTo
 abbrev ResetPremisesUpTo.InQuarantine (sp : ACParams) (g t : Time) : Prop :=
   ∀ D, sp.deepDepth = some D → t ≤ cutZ sp.toParams g + 4 * D * sp.Δ
 
+/-- **The committee half bound through `b`** for the slot dictionary `K`: the run's committee
+facts at `K`, and fewer than half of each slot committee from `ḡ` by `b` faulty at every read time
+`d ∈ [0, b]`. Finite reset premises give their slot committees
+(`ResetPremisesUpTo.committeeHalf`). -/
+structure CommitteeHalfUpTo (tr : GoldilocksTrace sp) (H : Time → Set (Fin sp.n))
+    (K : AC.CommitteeDict sp.n) (g b : Time) : Prop where
+  facts : Compose.Growing.CommitteeFacts tr H K
+  cs2 : ∀ s : Nat, gbar g ≤ sp.ts s → sp.ts s ≤ b → ∀ d, 0 ≤ d → d ≤ b →
+    2 * (K.committee s ∩ (H d)ᶜ).ncard < sp.committeeSize
+
 /-- A finite reset and service, with node honesty read separately at each cut. The service is the
 AC part only, so a reset record has no FG delay and no release hold: the lemmas that count signed
-rows take `ResetService`, `HSSharedUpTo` or `Generic.Premises`. The committee fault bound is the
-half that these lemmas use, at any smaller contract fraction (`CommitteeFaultsUpTo.half`). -/
+rows take `ResetService`, `HSSharedUpTo` or `Generic.Premises`. The slot committees are part of the
+record (`ResetPremisesUpTo.K`), with fewer than half of each faulty. -/
 structure ResetPremisesUpTo (proposer : Nat → Fin sp.n)
-    (dg : Digest (List (FG.Att sp.n)) (Payload sp.n)) (g a b : Time)
-    (committee : Time → Finset (Fin sp.n)) : Prop where
-  run : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr
-    (AC.committeeStart sp.genesisRoot (Generic.dictOfTime sp committee))
+    (dg : Digest (List (FG.Att sp.n)) (Payload sp.n)) (g a b : Time) : Prop where
+  committees : ∃ K : AC.CommitteeDict sp.n,
+    Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr
+      (AC.committeeStart sp.genesisRoot K) ∧ CommitteeHalfUpTo tr H K g b
   committee_pos : 0 < sp.committeeSize
-  committeeFacts : Compose.Growing.CommitteeFacts tr H (Generic.dictOfTime sp committee)
-  committeeFaults : Generic.CommitteeFaultsUpTo (1 / 2) committee H g b
   noColl : Compose.NoCollRun dg tr
   sync : ACResetService tr H g
   awake : ∀ y t, y ∈ H t → gbar g ≤ t → t ≤ b → tr.awake y t
@@ -145,6 +153,32 @@ structure ResetPremisesUpTo (proposer : Nat → Fin sp.n)
   healed family of `a`, with S1 and S2 through `b`. -/
   deepCover : ∀ D, sp.deepDepth = some D →
     b ≤ cutZ sp.toParams g + 4 * D * sp.Δ ∨ HighSourceCover tr H g a b
+
+section Committees
+
+variable {tr H} {proposer : Nat → Fin sp.n} {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)}
+  {g a b : Time}
+
+/-- The slot committees of a reset run. -/
+noncomputable def ResetPremisesUpTo.K (hp : ResetPremisesUpTo tr H proposer dg g a b) :
+    AC.CommitteeDict sp.n :=
+  hp.committees.choose
+
+theorem ResetPremisesUpTo.run (hp : ResetPremisesUpTo tr H proposer dg g a b) :
+    Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr
+      (AC.committeeStart sp.genesisRoot hp.K) :=
+  hp.committees.choose_spec.1
+
+/-- Fewer than half of each slot committee of a reset run is faulty, with the committees' facts. -/
+theorem ResetPremisesUpTo.committeeHalf (hp : ResetPremisesUpTo tr H proposer dg g a b) :
+    CommitteeHalfUpTo tr H hp.K g b :=
+  hp.committees.choose_spec.2
+
+theorem ResetPremisesUpTo.committeeFacts (hp : ResetPremisesUpTo tr H proposer dg g a b) :
+    Compose.Growing.CommitteeFacts tr H hp.K :=
+  hp.committeeHalf.facts
+
+end Committees
 
 end Consensus.Goldilocks.Healing.Growing
 

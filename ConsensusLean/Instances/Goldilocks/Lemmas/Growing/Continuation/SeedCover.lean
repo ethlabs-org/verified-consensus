@@ -60,8 +60,7 @@ theorem handover_seed_cover_at
     (hcover : HealthyQueryCover S A V Q) :
     ∃ r σ, Compose.Growing.HandoverSeed Q.trace Q.keys
         (runProposer S Q.run.2 Q.hn)
-        (digestOf S Q.run.2) Q.gst Q.bound r σ
-        (cm := runCommittee S Q.run.2 Q.hn) ∧
+        (digestOf S Q.run.2) Q.gst Q.bound r σ ∧
       ∃ t₀, t₀ ≤ Q.bound ∧ Q.params.ts (r + Q.params.k : Nat) ≤ t₀ ∧
         t₀ + 8 * Q.params.Δ + 1 ≤ Q.heal ∧
         ∀ y n t, t₀ ≤ t → t ≤ Q.bound → y ∈ Q.keys t → Regimes.ReadPoint Q.trace n t →

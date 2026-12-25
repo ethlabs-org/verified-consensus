@@ -20,8 +20,8 @@ variable {sp : ACParams}
 
 /-- **S3, anchor part, through the horizon**, under growing faults: with `t_{s₁} ≤ b`, and
 `t_{s₀} + 6Δ ≤ b` when `s₁ = s₀ + 1`. -/
-theorem anchors_chain_upTo_at {cm : Time → Finset (Fin sp.n)}
-    (hp : Healing.Growing.ResetPremisesUpTo tr H proposer dg g a b cm)
+theorem anchors_chain_upTo_at
+    (hp : Healing.Growing.ResetPremisesUpTo tr H proposer dg g a b)
     {s₀ s₁ : Nat}
     {P₀ P₁ : AC.Blk sp.n (List (FG.Att sp.n))}
     (hP₀ : Healing.Growing.HonestProposalRun tr H proposer s₀ P₀)

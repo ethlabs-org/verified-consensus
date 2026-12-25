@@ -33,9 +33,9 @@ the deep quarantine, and a cover supplier: from a record up to
 `T ≤ b` inside the quarantine with the drain `4Δ` before `T`, the high-source cover through
 `b`. -/
 theorem resetPremisesUpTo_of_reset_cover_at
-    {cm : Time → Finset (Fin sp.n)}
+    {K : AC.CommitteeDict sp.n}
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr
-      (AC.committeeStart sp.genesisRoot (Generic.dictOfTime sp cm)))
+      (AC.committeeStart sp.genesisRoot K))
     (hnc : Compose.NoCollRun dg tr) {g a b : Time}
     (hsvc : ACResetService tr H g)
     (hawake : ∀ y t, y ∈ H t → gbar g ≤ t → t ≤ b → tr.awake y t)
@@ -44,16 +44,14 @@ theorem resetPremisesUpTo_of_reset_cover_at
     (hsnapshot : ∃ k, FirstCutAfter tr k (cutZ sp.toParams g) ∧ tr.time k ≤ b)
     (hcatch : CatchRun tr H g (2 * sp.Δ)) (hnr : NoRestartUpTo tr H (gbar g) b)
     (hH : (H b).Nonempty)
-    (hfacts : Compose.Growing.CommitteeFacts tr H (Generic.dictOfTime sp cm))
-    (hpos : 0 < sp.committeeSize)
-    (hcf : Generic.CommitteeFaultsUpTo (1 / 2) cm H g b)
+    (hpos : 0 < sp.committeeSize) (hK : CommitteeHalfUpTo tr H K g b)
     (hdrain : ResetPremisesUpTo.InQuarantine sp g (drainTime sp a + 4 * sp.Δ))
-    (hcover : ∀ T, ResetPremisesUpTo tr H proposer dg g a T cm →
+    (hcover : ∀ T, ResetPremisesUpTo tr H proposer dg g a T →
       ResetPremisesUpTo.InQuarantine sp g T →
       drainTime sp a + 4 * sp.Δ ≤ T → T ≤ b → HighSourceCover tr H g a b) :
-    ResetPremisesUpTo tr H proposer dg g a b cm := by
+    ResetPremisesUpTo tr H proposer dg g a b := by
   refine resetPremisesUpTo_of_reset_at hrun hnc hsvc hawake hfail hagree hreset hab hsnapshot
-    hcatch hnr hH hfacts hpos hcf fun D hD => ?_
+    hcatch hnr hH hpos hK fun D hD => ?_
   rcases le_or_gt b (cutZ sp.toParams g + 4 * D * sp.Δ) with hbq | hqb
   · exact Or.inl hbq
   set T := cutZ sp.toParams g + 4 * D * sp.Δ with hT
@@ -74,15 +72,15 @@ theorem resetPremisesUpTo_of_reset_cover_at
   have hHT : (H T).Nonempty := hH.mono (hrun.antitone hqb.le)
   obtain ⟨k, hk, hkT⟩ := Healing.snapshot_of_awake (hrun.upTo hT0).toLocalRun
     (fun y hy t hg ht => ⟨hawake y t (hrun.antitone ht hy) hg (ht.trans hqb.le), ht⟩) hHT hZT
-  have hpT : ResetPremisesUpTo tr H proposer dg g a T cm :=
+  have hpT : ResetPremisesUpTo tr H proposer dg g a T :=
     resetPremisesUpTo_of_reset_at hrun hnc hsvc
       (fun y t hy hg ht => hawake y t hy hg (ht.trans hqb.le))
       (hfail.mono hqb.le) (hagree.mono hqb.le)
       hreset haT ⟨k, hk, hkT⟩ hcatch
       (noRestartUpTo_iff.2 fun y k hy hk hkT =>
         noRestartUpTo_iff.1 hnr y k hy hk (hkT.trans hqb.le))
-      (hH.mono (hrun.antitone hqb.le)) hfacts hpos
-      (fun t d h1 h2 h3 h4 hne => hcf t d h1 (h2.trans hqb.le) h3 (h4.trans hqb.le) hne)
+      (hH.mono (hrun.antitone hqb.le)) hpos
+      ⟨hK.facts, fun s h1 h2 d h3 h4 => hK.cs2 s h1 (h2.trans hqb.le) d h3 (h4.trans hqb.le)⟩
       fun D' hD' => Or.inl (hTq D' hD')
   exact Or.inr (hcover T hpT hTq hdT hqb.le)
 

@@ -15,11 +15,11 @@ open AC (ACParams Payload gbar)
 variable {sp : ACParams}
   {proposer : Nat → Fin sp.n} {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)}
   {H : Time → Set (Fin sp.n)} {tr : GoldilocksTrace sp}
-  {g a b : Time} {cm : Time → Finset (Fin sp.n)}
+  {g a b : Time}
 
 /-- A high report is a stored high origin, or on the healed chain under the cover. -/
 theorem ResetPremisesUpTo.high_source_cover_at
-    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
+    (hp : ResetPremisesUpTo tr H proposer dg g a b)
     {z : Fin sp.n} {r : Nat} (hzz : z ∈ H (max (cutZ sp.toParams g) (tr.time r)))
     {ell : ACLabel (goldilocksNode sp)} {C : AC.Blk sp.n (List (FG.Att sp.n))}
     (hrep : AC.ToFGAt tr.projAC z r ell C) (hrb : tr.time r ≤ b)
@@ -60,7 +60,7 @@ theorem ResetPremisesUpTo.high_source_cover_at
 
 /-- A high report is below a stored high origin, or on the healed chain under the cover. -/
 theorem ResetPremisesUpTo.high_or_covered_at
-    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
+    (hp : ResetPremisesUpTo tr H proposer dg g a b)
     {z : Fin sp.n} {r : Nat} (hzz : z ∈ H (max (cutZ sp.toParams g) (tr.time r)))
     {ell : ACLabel (goldilocksNode sp)} {C : AC.Blk sp.n (List (FG.Att sp.n))}
     (hrep : AC.ToFGAt tr.projAC z r ell C) (hrb : tr.time r ≤ b)

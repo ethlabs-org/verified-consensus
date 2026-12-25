@@ -41,8 +41,8 @@ variable {fgHold : Time}
 
 /-- Any ancestor of a viable current proposal above the voter's anchor is in the voter's viable
 tree, for a voter honest at its cast. -/
-theorem reset_winner_voter_tree_at {cm : Time → Finset (Fin sp.n)}
-    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
+theorem reset_winner_voter_tree_at
+    (hp : ResetPremisesUpTo tr H proposer dg g a b)
     {y : Fin sp.n} {j u : Nat} {ell : ACLabel (goldilocksNode sp)}
     {e : AC.Em sp (List (FG.Att sp.n))} (hy : y ∈ H (tr.time j))
     (hc : AC.CastAt tr.projAC y j ell e) (hes : e.msg.slot = u)
@@ -72,8 +72,8 @@ theorem reset_winner_voter_tree_at {cm : Time → Finset (Fin sp.n)}
 /-- A viable competitor of the proposal at a slot-`(s+1)` voter honest at its cast, a child of a
 viable head below the proposal's parent, is in the viable tree of the proposer, honest through
 `t_{s+1} + hold`. -/
-theorem reset_competitor_reflect_at {cm : Time → Finset (Fin sp.n)}
-    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
+theorem reset_competitor_reflect_at
+    (hp : ResetPremisesUpTo tr H proposer dg g a b)
     {p y : Fin sp.n} {k i j s : Nat} {P : AC.Blk sp.n (List (FG.Att sp.n))}
     (hpH : p ∈ H (sp.ts (s + 1 : Nat) + hold sp)) (hdesignated : p = proposer (s + 1))
     (hactual : tr.ProposesAt p k P) (hPs : P.slot = s + 1)

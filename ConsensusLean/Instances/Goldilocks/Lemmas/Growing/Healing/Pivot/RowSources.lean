@@ -29,8 +29,7 @@ variable {sp : ACParams}
 votes for that origin at the source's label if it is older, by the votes for the source if it is
 later, and by the sources' own compatibility at the same label. -/
 theorem protected_source_compatible_high_origin_at
-    {cm : Time → Finset (Fin sp.n)}
-    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
+    (hp : ResetPremisesUpTo tr H proposer dg g a b)
     {x : Fin sp.n} {r s : Nat} (hx : x ∈ H (tr.time r))
     {B : AC.Blk sp.n (List (FG.Att sp.n))}
     (hsource : (∃ CV, AC.FastLockAt tr.projAC x r s B CV) ∨ AC.SlowLockAt tr.projAC x r s B)

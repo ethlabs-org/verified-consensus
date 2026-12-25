@@ -30,8 +30,7 @@ open AC (ACParams Vote Payload)
 
 variable {sp : ACParams}
 
-variable {cm : Time → Finset (Fin sp.n)}
-  {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)} {H : Time → Set (Fin sp.n)}
+variable {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)} {H : Time → Set (Fin sp.n)}
   {tr : GoldilocksTrace sp} {proposer : Nat → Fin sp.n}
   {ini : Fin sp.n → (goldilocksNode sp).State} {g : Time}
 
@@ -41,7 +40,7 @@ field. After `T`, the caller's tick at `t_{r−k−3}` is an earlier call whose 
 later one, hence below `S`; there `S` is in the frame, so in the FG tree, which only grows. -/
 theorem seed_held_through_at (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) {T : Time} {r σ : Nat}
-    (hseed : HandoverCore tr H proposer dg g T r σ (cm := cm)) {b : Time}
+    (hseed : HandoverCore tr H proposer dg g T r σ) {b : Time}
       (hTb : T ≤ b) :
     ∃ x i j B, Healing.Growing.HighOrigin tr H g x i j B ∧ tr.time i ≤ b ∧
       ∀ y c (ell : ACLabel (goldilocksNode sp)), y ∈ H (tr.time c) →

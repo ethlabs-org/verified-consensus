@@ -45,8 +45,7 @@ variable {sp : ACParams}
 through the horizon, given the earlier votes of nodes honest at them, inside the deep quarantine
 (`hpre`). -/
 theorem optimistic_vote_domain_before_of_quarantine_at
-    {cm : Time → Finset (Fin sp.n)}
-    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
+    (hp : ResetPremisesUpTo tr H proposer dg g a b)
     {x y : Fin sp.n} {r s i : Nat}
     (hx : x ∈ H (tr.time r)) (hy : y ∈ H (tr.time i))
     {B : AC.Blk sp.n (List (FG.Att sp.n))} {CV : Set (Vote sp.n)}

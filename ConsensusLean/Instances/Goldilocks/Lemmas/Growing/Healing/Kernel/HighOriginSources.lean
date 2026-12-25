@@ -88,8 +88,7 @@ variable {a b : Time}
 
 /-- A descendant of a high origin is above `H_z`, so an honest node holds it only after `c_z`. -/
 theorem cutZ_lt_of_anc_at
-    {cm : Time → Finset (Fin sp.n)}
-    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
+    (hp : ResetPremisesUpTo tr H proposer dg g a b)
     {x : Fin sp.n} {i j : Nat} {B : AC.Blk sp.n (List (FG.Att sp.n))}
     (ho : HighOrigin tr H g x i j B) {z : Fin sp.n} {k : Nat} (hz : z ∈ H (tr.time k))
     {W : AC.Blk sp.n (List (FG.Att sp.n))} (hW : W ∈ (tr.state z k).fg.tree)
