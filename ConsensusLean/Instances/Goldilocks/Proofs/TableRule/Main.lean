@@ -124,7 +124,10 @@ theorem goldilocks_with (hM : M.HandsOver) (one : 1 ≤ r) (settles : M.Settles 
   intro L N W
   refine ⟨fun pub hn => ⟨rfl, host_counts rfl⟩,
     goldilocks_alwaysCorrect hM (withPolicy M S) rfl,
-    goldilocks_sleepyViews (withPolicy M S) rfl, fun A => ?_⟩
+    goldilocks_sleepyViews (withPolicy M S) rfl, fun V _ _ hr => sleepyOccurs_view (room_pos hr)
+      (weighted_sleepyOccurs _ M rfl (sleepyNumbers_every _) (sleepyAdvert_admissible _)
+        (sleepyAdvert_fits _) (sleepyAdvert_tolerant _) V hr (by
+          have := (sleepyAdvert_room _).1 hr; omega)), fun A => ?_⟩
   intro K D
   obtain ⟨⟨-, ho, -, -, -, h⟩, -⟩ := goldilocks_split hM one settles (withPolicy M S) rfl A
   refine ⟨ho, fun V _ _ E rho hs => ?_, fun V _ _ hr => ?_⟩

@@ -17,14 +17,15 @@ open AsChainShape Simulation Blocks Shape
 variable (S : Setup) (A : ContractAssumptions S) (V : Type) [Fintype V] [DecidableEq V]
 
 /-- A ready designated duty produces a proposal at its slot start, by a proposer ready there and
-honest through the duty's hold. -/
-theorem duty_proposal_run_at (run : (Sys (goldilocks S) V).Run)
+honest through the duty's hold, for a readiness duration `c` that covers the catch-up. -/
+theorem duty_proposal_at (run : (Sys (goldilocks S) V).Run)
     (hn : 1 ≤ Fintype.card V)
     (hv : (Sys (goldilocks S) V).Valid run) (hnc : ¬ run.2.HashCollision)
+    {c : Time} (hc : Regimes.catchUp (S.params (Model.pubOf run.1) hn) ≤ c)
     {s : Nat} {hold : Time} (hs : 0 < s)
     (hth : (S.params (Model.pubOf run.1) hn).ts s ≤ run.2.horizon)
     (hduty : HonestReadyIn run.2.point run.2.key (fun s => run.2.sel (.proposer s)) s
-      ((Sys (goldilocks S) V).cDur (K S A) run)
+      c
       ((goldilocks S (Model.pubOf run.1)).skel.grid.slotTime s) hold) :
     ∃ k P, runProposer S run.2 hn s ∈
         honestKeysAt S run.2 ((S.params (Model.pubOf run.1) hn).ts s + hold) ∧
@@ -32,7 +33,7 @@ theorem duty_proposal_run_at (run : (Sys (goldilocks S) V).Run)
       (simTraceAt S run.2 hn).time k = (S.params (Model.pubOf run.1) hn).ts s ∧
       P.slot = s ∧
       Regimes.Growing.ReadyAt (simTraceAt S run.2 hn) (honestKeysAt S run.2)
-        ((Sys (goldilocks S) V).cDur (K S A) run) (runProposer S run.2 hn s)
+        c (runProposer S run.2 hn s)
         ((S.params (Model.pubOf run.1) hn).ts s) := by
   have htime : (goldilocks S (Model.pubOf run.1)).skel.grid.slotTime s =
       (S.params (Model.pubOf run.1) hn).ts s := by
@@ -51,13 +52,32 @@ theorem duty_proposal_run_at (run : (Sys (goldilocks S) V).Run)
   obtain ⟨k, P, hP, ht⟩ := Regimes.Growing.ready_proposer_proposes_at
     (simTraceAt_goldilocksRun S run.2 hn hv) (noCollRun_simTraceAt S run.2 hn hv hnc) hs
     ⟨hnode.1, fun t ht hts => hnode.2 t (le_trans (max_le_max_left _
-      (by linarith [catchUp_le_cDur S A V run hn])) ht) hts⟩
+      (by linarith)) ht) hts⟩
   refine ⟨k, P, (mem_honestKeysAt_iff S run.2 _ _).2 hH, hP, ht, ?_, hnode⟩
   have h := ht.symm.trans hP.2.2
   rw [(S.params (Model.pubOf run.1) hn).slotTime_eq] at h
   have := (AC.ts_le_iff _).1 h.le
   have := (AC.ts_le_iff _).1 h.ge
   omega
+
+/-- `duty_proposal_at` at the contract of an assumption set `A`. -/
+theorem duty_proposal_run_at (run : (Sys (goldilocks S) V).Run)
+    (hn : 1 ≤ Fintype.card V)
+    (hv : (Sys (goldilocks S) V).Valid run) (hnc : ¬ run.2.HashCollision)
+    {s : Nat} {hold : Time} (hs : 0 < s)
+    (hth : (S.params (Model.pubOf run.1) hn).ts s ≤ run.2.horizon)
+    (hduty : HonestReadyIn run.2.point run.2.key (fun s => run.2.sel (.proposer s)) s
+      ((Sys (goldilocks S) V).cDur (K S A) run)
+      ((goldilocks S (Model.pubOf run.1)).skel.grid.slotTime s) hold) :
+    ∃ k P, runProposer S run.2 hn s ∈
+        honestKeysAt S run.2 ((S.params (Model.pubOf run.1) hn).ts s + hold) ∧
+      (simTraceAt S run.2 hn).ProposesAt (runProposer S run.2 hn s) k P ∧
+      (simTraceAt S run.2 hn).time k = (S.params (Model.pubOf run.1) hn).ts s ∧
+      P.slot = s ∧
+      Regimes.Growing.ReadyAt (simTraceAt S run.2 hn) (honestKeysAt S run.2)
+        ((Sys (goldilocks S) V).cDur (K S A) run) (runProposer S run.2 hn s)
+        ((S.params (Model.pubOf run.1) hn).ts s) :=
+  duty_proposal_at S V run hn hv hnc (catchUp_le_cDur S A V run hn) hs hth hduty
 
 /-- The advertised nonfinal recurrence supplies actual proposals at any vote binding.
 The pattern is `[0]`, with span zero and hold one; the end budget is exactly `ts N ≤ heal`.
