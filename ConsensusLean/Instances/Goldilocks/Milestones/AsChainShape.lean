@@ -193,6 +193,27 @@ noncomputable def delivered (hs : List (Header Info × Nat))
   NodeAsChainShape.delivered (wireCodec sp binding) (nodeAdapter sp binding) hs st o
 
 variable (sp) in
+/-- The Goldilocks engine operations at fixed protocol parameters and voting roles. -/
+noncomputable def nodeOps (binding : VoteBinding)
+    (sign : Fin sp.n → Time → Bool := fun _ _ => true)
+    (release : Fin sp.n → Time → Bool := fun _ _ => true) :
+    NodeAsChainShape.Ops sp.n binding.Kind Info Body Out (State sp binding) where
+  init := initState sp binding
+  clock st t := { st with now := t, ticked := false }
+  propose := propose
+  pollPropose st _ := ({ nodeTick st sign with ticked := true }, none)
+  poll st t := poll st t release
+  pollBatch st t := pollBatch st t release
+  gossip st _ :=
+    match st.relayBuf with
+    | [] => []
+    | cs => [(.data .relay, cs)]
+  process := process
+  recordOwn := recordOwn
+  restore := restore
+  out g st := outOf st.node st.now g
+
+variable (sp) in
 /-- The Goldilocks node as a chain shape over already chosen protocol parameters.
 Its grid uses `sp.Δ` directly: only `Setup.params` converts the engine delay to protocol delay. -/
 noncomputable def goldilocksShape (binding : VoteBinding := stock) :
