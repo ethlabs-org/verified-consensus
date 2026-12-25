@@ -17,11 +17,10 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 /-! # The reader's locks at its regular tick, for any candidate node and batch slot
 
-`readerLocks_at_tick` (Batch/ReaderWindow) for a candidate `P` rooted at the honest block `b`, of
-any status, and any batch slot `s`: the reader's regular tick at `ts(s + 1) + 2Δ`, its deadline
-tick at `ts(s + 1) + Δ`, the honest ballots of slots `s` and `s + 1` above `P`, and the unlocking
-views' half-committee above `P` (`readerLocks_comparable_mid_node`). Conjunct 4 uses
-`P = ⟨b, FULL⟩` and `s = b.slot + 1`. -/
+For a candidate `P` rooted at the honest block `b`, of any status, and any batch slot `s`: the
+reader's regular tick at `ts(s + 1) + 2Δ`, its deadline tick at `ts(s + 1) + Δ`, the honest ballots
+of slots `s` and `s + 1` above `P`, and the unlocking views' half-committee above `P`
+(`readerLocks_comparable_node`). Conjunct 4 uses `P = ⟨b, FULL⟩` and `s = b.slot + 1`. -/
 
 public section
 
@@ -35,10 +34,9 @@ variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSyst
 `g` with GST at or before `ts(s)`, let the reader `v`, honest at its regular tick `jT` at
 `ts(s + 1) + 2Δ`, have its deadline tick `kD` at `ts(s + 1) + Δ`, which raises its guard
 to `s + 1` (`voted_at_deadline`; restarts are by GST, `restartTime_le_gst`). Given that the
-seated horizon-honest ballots of slots `s` and `s + 1` are above `⟨b, PENDING⟩`
-(`hNext`, `nextSlotBallot_above`) and the unlock input of the reader's voter tallies of slot
-`s` (`hUnl`, `unlock_of_view`), every lock of the reader before its regular tick is
-comparable with `⟨b, PENDING⟩`. -/
+seated horizon-honest ballots of slots `s` and `s + 1` are above `P` (`hNext`) and the unlock input
+of the reader's voter tallies of slot `s` (`hUnl`, `unlock_of_view`, `unlock_of_view_full`), every
+lock of the reader before its regular tick is comparable with `P`. -/
 theorem readerLocks_at_tick_node (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r)
     {g : Time} (hH : HealthyFor r g)
@@ -79,8 +77,7 @@ theorem readerLocks_at_tick_node (hv : (epbsSystem ep V).Valid r)
   have hkl : kD < r.2.events.length := (List.getElem?_eq_some_iff.mp hkD).1
   have hjl : jT < r.2.events.length := (List.getElem?_eq_some_iff.mp hjT).1
   have mono : ∀ a c, a ≤ c → c ≤ r.2.events.length → r.2.cutTime a ≤ r.2.cutTime c :=
-    fun a c hac hc => ((Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv).cutTime_mono
-      a c hac hc
+    fun a c hac hc => cutTime_le hv hac hc
   have hkt : r.2.cutTime (kD + 1) = Tm + r.1.ΔAC := by simp only [Model.Run.cutTime, hkD]; rfl
   have hjt : r.2.cutTime (jT + 1) = Tm + 2 * r.1.ΔAC := by
     simp only [Model.Run.cutTime, hjT]; rfl
@@ -117,13 +114,12 @@ theorem readerLocks_at_tick_node (hv : (epbsSystem ep V).Valid r)
     have h3 := restart_event_le_gst_of_healthy hv hH (List.mem_of_getElem? he)
     have : (4 * r.1.ΔAC * (s : Nat) : Time) < Tm := by rw [hTm']; linarith
     linarith
-  have hwin : ∀ k, i0 ≤ k → k < (i0 + (kD + 1 - i0)) + (jT - (kD + 1)) →
+  have hwin : ∀ k, i0 ≤ k → k < jT →
       (∀ e, r.2.events[k]? = some e → e.node = v →
         4 * r.1.ΔAC * (s + 1 : Nat) ≤ e.time ∧
           e.time < 4 * r.1.ΔAC * (s + 1 : Nat) + 2 * r.1.ΔAC) ∧
       ∀ t, r.2.events[k]? ≠ some (.restart v t) := by
-    intro k hk hk'
-    have hkj' : k < jT := by omega
+    intro k hk hkj'
     refine ⟨fun e he hn => ⟨?_, ?_⟩, hnores k hk hkj'⟩
     · have := hafter k hk (hkj'.trans hjl)
       simpa only [Model.Run.cutTime, he] using this
@@ -139,60 +135,25 @@ theorem readerLocks_at_tick_node (hv : (epbsSystem ep V).Valid r)
     have h := (Compat.emitOnce_iff.mp (emitOnce_atCut hv v i0 (by omega))).1
     have hs := Family.slot_le_of_lt (Reads.atCut r v i0) (c := s) hcut0
     omega
-  have e1 : i0 + (kD + 1 - i0) = kD + 1 := by omega
-  have e2 : i0 + (kD + 1 - i0) + (jT - (kD + 1)) = jT := by omega
   have honest_le : ∀ c, c ≤ jT → r.2.point.HonestAt v (r.2.cutTime c) := fun c hc hf =>
     hvT (r.2.point.faultyAt_mono ((mono c (jT + 1) (by omega) hjl).trans hjt.le) hf)
-  have hLine : ∀ a j, j < i0 + (kD + 1 - i0) + (jT - (kD + 1)) → EmittedAt r a j →
-      r.2.point.HonestAt (r.2.key a.signer) r.2.horizon → a.signer ∈ r.2.sel (.c1 a.slot) →
-      s ≤ a.slot → NodesComparable r P a.target := by
-    intro a j hj ha hah hs hb
-    have hjT' : j < jT := by omega
-    have hev : evtTime r j < 4 * r.1.ΔAC * (s + 1 + 1 : Nat) := by
-      have := evtTime_mono hv hjT'.le hjl
-      rw [evtTime_of_getElem hjT] at this
-      change evtTime r j ≤ Tm + 2 * r.1.ΔAC at this
-      have h2 : 4 * r.1.ΔAC * ((s + 1 + 1 : Nat) : Int) = Tm + 4 * r.1.ΔAC := by
+  refine readerLocks_comparable_node hv hnc hF hPb hbH (Nat.le_succ_of_le hi0k) hkj hjl.le
+    (honest_le _ hkj) (honest_le _ le_rfl) hT hwin hlo hGuard (fun a j hj ha hah hs hb => ?_)
+    (fun q j' hj' hq hk hqs => hUnl q j' hj' hq hk ?_)
+  · have hev : evtTime r j < 4 * r.1.ΔAC * (s + 1 + 1 : Nat) := by
+      have h₁ : evtTime r j ≤ Tm + 2 * r.1.ΔAC := (evtTime_mono hv hj.le hjl).trans hjt.le
+      have h₂ : 4 * r.1.ΔAC * ((s + 1 + 1 : Nat) : Int) = Tm + 4 * r.1.ΔAC := by
         rw [hTm']; push_cast; rw [mul_add, mul_add, mul_one]
-      rw [h2]
+      rw [h₂]
       linarith
     exact nodesComparable_iff.mpr (Or.inl (hNext a j ha hah hs hb (emittedAt_slot_le hv ha hev)))
-  have hUnlock : ∀ (q : Tally (Fintype.card V)) j', j' < i0 + (kD + 1 - i0) →
-      q ∈ Reads.talliesAt r v j' → q.kind = .voter → s ≤ q.slot →
-      ∀ st : Goldilocks.Store (Family.params (Reads.atCut r v (i0 + (kD + 1 - i0)))).toParams
-          (Header (Fintype.card V)),
-        st.Reachable
-          (epbsAC (Family.params (Reads.atCut r v (i0 + (kD + 1 - i0))))).genesisPayload →
-        BoundTree st.tree → q.frame = eraseFrame st.toFrame →
-        st.tree ⊆ (Reads.atCut r v (i0 + (kD + 1 - i0))).node.fg.tree →
-        b ∈ st.tree ∧ st.Anc st.F b ∧ ∃ H : Finset (Fin (Fintype.card V)),
-          (Family.params (Reads.atCut r v (i0 + (kD + 1 - i0)))).committeeSize ≤ 2 * H.card ∧
-          ∀ k ∈ H, ∃ c ∈ q.heads.support, c ∈ q.heads.held ∧ c.signer = k ∧
-            Extends q.frame P c.target := by
-    rw [e1]
-    intro q j' hj' hq hk hqs
-    obtain ⟨-, -, -, hqt, W, hVT, -⟩ := Family.voter_event hv v hq hk
+  · obtain ⟨-, -, -, hqt, W, hVT, -⟩ := Family.voter_event hv v hq hk
     obtain ⟨-, hqsl, -⟩ := AC.voterTally_iff.mp hVT
-    have hjk : evtTime r j' ≤ Tm + r.1.ΔAC := by
-      have := evtTime_mono hv (show j' ≤ kD by omega) hkl
-      rwa [evtTime_of_getElem hkD] at this
+    have hjk : evtTime r j' ≤ Tm + r.1.ΔAC :=
+      (evtTime_mono hv (Nat.le_of_lt_succ hj') hkl).trans hkt.le
     have hsl := Family.slot_le_of_lt (Reads.atCut r v j') (c := s + 1) (t := q.time)
       (by push_cast; linarith [hTm'])
-    exact hUnl q j' hj' hq hk (by omega)
-  have hvm : r.2.point.HonestAt v (r.2.cutTime (i0 + (kD + 1 - i0))) := by
-    rw [e1]; exact honest_le (kD + 1) (by omega)
-  have hvn : r.2.point.HonestAt v (r.2.cutTime (i0 + (kD + 1 - i0) + (jT - (kD + 1)))) := by
-    rw [e2]; exact honest_le jT le_rfl
-  have hT' : ∀ j < i0 + (kD + 1 - i0) + (jT - (kD + 1)), ∀ e, r.2.events[j]? = some e →
-      e.node = v → e.phase ≠ 0 → e.time < 4 * r.1.ΔAC * (s + 1 : Nat) + 2 * r.1.ΔAC := by
-    rw [e2]; exact hT
-  have hG : ((s + 1 : Nat) : Int) ≤ (Reads.atCut r v (i0 + (kD + 1 - i0))).node.ac.voted := by
-    rw [e1]; exact hGuard
-  have hlen : i0 + (kD + 1 - i0) + (jT - (kD + 1)) ≤ r.2.events.length := by omega
-  have key := readerLocks_comparable_mid_node hv hnc hF hPb hbH hlen hvm hvn hT' hwin hlo hG
-    hLine hUnlock
-  rw [e2] at key
-  exact key
+    omega
 
 end Consensus.EpbsGoldilocks
 

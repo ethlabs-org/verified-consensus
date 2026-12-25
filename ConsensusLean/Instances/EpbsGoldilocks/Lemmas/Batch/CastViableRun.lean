@@ -1,6 +1,5 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
-public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.ViableFullBranch
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.NextSlotLine
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.LineDomain
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Walk
@@ -9,20 +8,14 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.TargetSlot
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.FullDomain
 import ConsensusLean.Lemmas.Tactic.Linarith
 
-/-! # The viability witness at an honest store two slots after a FULL candidate
+/-! # Honest attestations around a FULL candidate
 
 `releasedTarget_fullSide`: an honest high attestation released before a cut names a block below
 `b` or above a child of `b` binding its payload, in every store holding both. It is sourced by a
 high joint lock (`attSourcedByLock_high`) whose counted honest ballot (`countedBallot_joint`) is
 above the lock: a ballot of slot after `b` extends `⟨b, FULL⟩` (the premise `hBal`), so a lock
 above `b` passes through `b`'s FULL child; an older ballot is of slot at most `b.slot`, so its
-lock is below `b` by the lines of the high locks (`hlines`).
-
-`castStore_viableWitnessFull`: at a reachable bound sub-store of an honest store holding blocks of
-slot at most `b.slot + 2`, `b` is viable or a child of `b` binding its payload has a viable
-descendant below a block of slot `b.slot + 2` (FullDomain's `viable_or_child`, with its
-hypothesis from `releasedTarget_fullSide` for the attestations of the store, released before the
-cut). -/
+lock is below `b` by the lines of the high locks (`hlines`). -/
 
 public section
 
@@ -112,77 +105,6 @@ theorem releasedTarget_fullSide (hv : (epbsSystem ep V).Valid r)
       · subst heq
         exact Or.inl (store_anc_of_held_anc hcoh (hTL.trans hRT'h) hb)
       · omega
-
-open FGProjection.RunCuts in
-/-- **The viability witness on `⟨b, FULL⟩`'s side at a store two slots on.** Let `v`, at cut
-`j + 1` of a run drained from `g`, hold only blocks of slot at most
-`b.slot + 2`, with `b`'s state above the reset height there, the high joint locks held by cut
-`j` on `b`'s line, and the horizon-honest ballots of slot after `b` emitted before event `j`
-extending `⟨b, FULL⟩`. Every reachable bound sub-store holding `b` with `b`'s state has a
-`ViableWitnessFull` for the slot `b.slot + 2`. -/
-theorem castStore_viableWitnessFull (hv : (epbsSystem ep V).Valid r)
-    (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR : Time} {u : Nat} {z : Time}
-    (hD : DrainedFrom r g rh aR u z)
-    (hF : CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3))
-    {b : Beacon (Fintype.card V)} (hbH : b ∈ HonestBlocks r) {v : V} {j : Nat}
-    (hvj : HonestCut r v (j + 1))
-    (hBal : ∀ d jd, jd < j → EmittedAt r d jd →
-      r.2.point.HonestAt (r.2.key d.signer) r.2.horizon → b.slot + 1 ≤ d.slot →
-      RunExtends r ⟨b.root, .full⟩ d.target)
-    (hlines : ∀ l n, n ≤ j → HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) rh l n →
-      RootsComparable r l.target.root b.root)
-    (hHigh : rh + 1 ≤ ((Reads.atCut r v (j + 1)).node.fg.σ b.root).h)
-    (hslot : ∀ B ∈ (Reads.atCut r v (j + 1)).node.fg.tree, B.slot ≤ b.slot + 2)
-    {L : Family.Local ep (Model.pubOf r.1)}
-    {st : Goldilocks.Store (Family.params L).toParams (Header (Fintype.card V))}
-    (hr : st.Reachable (epbsAC (Family.params L)).genesisPayload) (hB : BoundTree st.tree)
-    (hsub : st.tree ⊆ (Reads.atCut r v (j + 1)).node.fg.tree)
-    (hσ : st.σ b.root = (Reads.atCut r v (j + 1)).node.fg.σ b.root) (hb : b ∈ st.tree) :
-    AC.ViableWitnessFull st b (b.slot + 2) := by
-  have hcoh := heldBlocks_coherent hv hnc
-  have hheld : st.tree ⊆ HeldBlocks r := fun B hB =>
-    FGProjection.RunCuts.mem_heldBlocks.mpr ⟨v, j + 1, hsub hB⟩
-  have toSt : ∀ {X Y : Beacon (Fintype.card V)}, Goldilocks.Anc (HeldBlocks r) X Y →
-      Y ∈ st.tree → st.Anc X Y := by
-    intro X Y h hY
-    induction h with
-    | refl => exact .refl
-    | tail _ hYC ih =>
-      rcases ((Goldilocks.Store.accepted_tree _ _ _ _ hr).2.2.2 _ hY).cases_tail with
-        hg | ⟨Z, -, hZ⟩
-      · exact absurd hYC.2.2 (by rw [hg]; simp [Goldilocks.Params.genesisBlock])
-      · obtain rfl : Z = _ := hcoh.1 (hheld hZ.1) hYC.1
-          (Option.some.inj (hZ.2.2.symm.trans hYC.2.2))
-        exact (ih hZ.1).tail hZ
-  have memSt : ∀ {X Y : Beacon (Fintype.card V)}, st.Anc X Y → Y ∈ st.tree → X ∈ st.tree := by
-    intro X Y h hY
-    rcases Relation.ReflTransGen.cases_head h with rfl | ⟨_, hp, _⟩
-    · exact hY
-    · exact hp.1
-  have hheldK : (Reads.atCut r v (j + 1)).node.fg.tree ⊆ HeldBlocks r := fun B hB =>
-    FGProjection.RunCuts.mem_heldBlocks.mpr ⟨v, j + 1, hB⟩
-  have hcases := viable_or_child hr (hD.bound.certRows_before hv hvj.1 hvj.2 hr hsub) rh
-    (st₀ := .full)
-    (by
-      intro Y hY a ha hGa hah E hE hEr
-      obtain ⟨j', hj', t, o, hs, ho, hom, hw⟩ := hGa hah
-      rcases releasedTarget_fullSide hv hnc hD hF hbH hBal hlines hj' hs ho hw hom hah
-        (hsub hE) hEr (hsub hb) with h | ⟨C, -, hbind, hCE⟩
-      · exact Or.inl (toSt (h.mono hheldK) hb)
-      · have hCSt := toSt (hCE.mono hheldK) hE
-        exact Or.inr ⟨C, memSt hCSt hE, hbind, hCSt⟩)
-    hb (hσ ▸ hHigh)
-  rcases hcases with h | ⟨c, hc, hbind, W, hW, hcW, -, hWv, D, hD, hWD, hWne⟩
-  · exact AC.viableWitnessFull_iff.mpr (Or.inl h)
-  · have hbc : st.Anc b c := .single ⟨hb, hc, hbind.1⟩
-    have h₁ := hbind.2.1
-    have h₂ : c.slot ≤ W.slot := by
-      rcases AC.slot_lt_of_store_anc hB hcW with h | h
-      · rw [h]
-      · exact h.le
-    have h₃ : W.slot < D.slot := (AC.slot_lt_of_store_anc hB hWD).resolve_left hWne
-    exact AC.viableWitnessFull_iff.mpr (Or.inr ⟨c, hc, hbind, hbc, W, hW, hcW, hWv, D, hD, hWD,
-      le_antisymm (hslot D (hsub hD)) (by omega)⟩)
 
 end Consensus.EpbsGoldilocks
 

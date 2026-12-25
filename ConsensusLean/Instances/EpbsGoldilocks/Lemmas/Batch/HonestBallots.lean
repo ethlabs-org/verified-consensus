@@ -9,13 +9,10 @@ import ConsensusLean.Lemmas.Model.View
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Lemmas.Model.Accepted
 
-/-! # Disclosed ballots of a Healthy batch
+/-! # Disclosed ballots and same-slot paths
 
-The run-level side of the reader's pool invariant for obligation O1 of G4(b): every disclosed
-HEAD ballot of the batch's slot whose signer is honest names the candidate's beacon root. It
-follows from the batch's prompt honest votes, uniqueness of an honest signer's released ballot
-of a slot (`Family.released_heads_unique`), and unforgeability of honest ballots
-(`FGProjection.disclosed_head_released`). -/
+Every disclosed HEAD ballot is signed by an assigned seat, and a refined path to a node whose beacon
+has no later slot stays at its first beacon. -/
 
 public section
 
@@ -50,69 +47,6 @@ theorem disclosed_head_assigned {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep
   have hauth : x.auth = .signed a.signer (.c1 a.slot) := ha
   have hObs : x ∈ r.2.Observed := Family.observed_of_communicated r hv ⟨v, t, outer, hcomm, hx⟩
   exact r.2.selected_of_observed hObs (Model.Obj.Contains.refl _) hauth
-
-/-- A ballot of slot `s` is assigned, and names `b`'s root when its signer is honest. -/
-def BallotOK (r : (epbsSystem ep V).Run) (s : Nat) (b : Beacon (Fintype.card V))
-    (v : HeadVote (Fintype.card V)) : Prop :=
-  v.signer ∈ r.2.sel (.c1 s) ∧
-    (r.2.point.HonestAt (r.2.key v.signer) r.2.horizon → v.target.root = b.root)
-
-theorem ballotOK_iff {r : (epbsSystem ep V).Run} {s : Nat} {b : Beacon (Fintype.card V)}
-    {v : HeadVote (Fintype.card V)} : BallotOK r s b v ↔ v.signer ∈ r.2.sel (.c1 s) ∧
-      (r.2.point.HonestAt (r.2.key v.signer) r.2.horizon → v.target.root = b.root) := Iff.rfl
-
-/-- **Every disclosed ballot of a Healthy batch's slot is OK.** -/
-theorem disclosed_ballot_ok {r : (epbsSystem ep V).Run} {b : Beacon (Fintype.card V)}
-    {requireArrival : Bool} {den : Nat} (hValid : (epbsSystem ep V).Valid r)
-    (h : HealthyBatch ep r b.slot den ⟨b.root, .pending⟩ requireArrival)
-    (hH : 4 * r.1.ΔAC * b.slot + 2 * r.1.ΔAC ≤ r.2.horizon)
-    -- the frame of an honest prompt cast of the batch (a voter tally emitting a slot-`b.slot`
-    -- HEAD above `b`) holds no beacon of a later slot, has injective roots, and holds `b`
-    (hFrame : ∀ (w : V) i, ∀ q ∈ Reads.talliesAt r w i, q.kind = .voter →
-      (∃ a : HeadVote (Fintype.card V), q.emittedHead = some a ∧ a.slot = b.slot ∧
-        Extends q.frame ⟨b.root, .pending⟩ a.target) →
-      r.2.point.HonestAt w q.time →
-      (∀ B ∈ q.frame.tree, 4 * r.1.ΔAC * B.slot ≤ q.time) ∧
-        Set.InjOn (fun C : Beacon (Fintype.card V) => C.root) q.frame.tree ∧ b ∈ q.frame.tree)
-    (v : HeadVote (Fintype.card V)) (hv : Disclosed ep r (.head v)) (hs : v.slot = b.slot) :
-    BallotOK r b.slot b v := by
-  refine ⟨hs ▸ disclosed_head_assigned hValid hv, fun hon => ?_⟩
-  obtain ⟨-, hP⟩ := h
-  obtain ⟨j, t, o, hsend, ho, hm⟩ : ∃ j t o, r.2.SendsAt (r.2.key v.signer) j t ∧
-      o ∈ r.2.releasesAt j ∧ o.msg = .data (.ac (.head v)) := by
-    obtain ⟨w, τ, outer, hcomm, hb⟩ := hv
-    have hτ : τ ≤ r.2.horizon := by
-      rcases hcomm with ⟨i, hs', -⟩ | ⟨i, hi⟩
-      · rcases hs' with he | ⟨y, he⟩ <;>
-          exact (hValid.in_horizon _ (List.mem_of_getElem? he)).2
-      · exact (hValid.in_horizon _ (List.mem_of_getElem? hi)).2
-    obtain ⟨x, -, hxm, -, t', j, hsj, hxj⟩ :=
-      FGProjection.disclosed_head_released hValid hcomm hb
-        (fun hf => hon (r.2.point.faultyAt_mono hτ hf))
-    exact ⟨j, t', x, hsj, hxj, hxm⟩
-  have honT : r.2.point.HonestAt (r.2.key v.signer) (4 * r.1.ΔAC * b.slot + 2 * r.1.ΔAC) :=
-    fun hf => hon (r.2.point.faultyAt_mono hH hf)
-  obtain ⟨i, u, o', a, htu, hu, hsend', ho', hm', -, hka, has, q, hq, hkind, hem, hqu, hext, -⟩ :=
-    hP v.signer (hs ▸ disclosed_head_assigned hValid hv) honT
-  have hva : v = a :=
-    Family.released_heads_unique r hValid hsend hsend' ho ho' hm hm' (hs.trans has.symm)
-  subst hva
-  have hΔ : 0 < r.1.ΔAC := r.1.ΔAC_pos
-  have huH : u ≤ r.2.horizon := by linarith
-  have hHon : r.2.point.HonestAt (r.2.key v.signer) q.time := by
-    rw [hqu]; exact fun hf => hon (r.2.point.faultyAt_mono huH hf)
-  obtain ⟨hSlots, hRoot, hb⟩ := hFrame _ i q hq hkind ⟨_, hem, has, hext⟩ hHon
-  obtain ⟨Y, hY, hYr⟩ := root_of_extends ⟨b, hb, rfl⟩ hext
-  have hYs : Y.slot ≤ b.slot := by
-    have h1 := hSlots Y hY
-    rw [hqu] at h1
-    by_contra hlt
-    push Not at hlt
-    have h2 : (4 * r.1.ΔAC * (b.slot + 1 : Nat) : Time) ≤ 4 * r.1.ΔAC * Y.slot :=
-      Int.mul_le_mul_of_nonneg_left (by exact_mod_cast hlt) (by linarith)
-    push_cast at h2
-    linarith
-  exact root_eq_of_extends_slot hRoot hb hext hY hYr hYs
 
 end Consensus.EpbsGoldilocks
 

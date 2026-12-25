@@ -1,7 +1,11 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockRun
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockSlot
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.TallyFrames
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.WriteRun
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelay
+import ConsensusLean.Lemmas.Tactic.Linarith
 
 /-! # The store behind a cast
 
@@ -68,54 +72,55 @@ def CastStoreOK (P0 L : Local ep p) (q : Tally p.n) : Prop :=
 /-- **The cast stores of the tallies appended since `P0`**: each emitting one is explained by a
 store between `P0`'s and `L`'s, and the store grew. -/
 def CastStores (P0 L : Local ep p) : Prop :=
-  P0.node.fg.tree ⊆ L.node.fg.tree ∧ ∃ qs, L.node.ac.tallies = qs ++ P0.node.ac.tallies ∧
-    ∀ q ∈ qs, q.emittedHead ≠ none → CastStoreOK P0 L q
+  P0.node.fg.tree ⊆ L.node.fg.tree ∧ L.node.fg.Anc P0.node.fg.F L.node.fg.F ∧
+    ∃ qs, L.node.ac.tallies = qs ++ P0.node.ac.tallies ∧
+      ∀ q ∈ qs, q.emittedHead ≠ none → CastStoreOK P0 L q
 
-theorem CastStoreOK.grow {P0 L U : Local ep p} {q : Tally p.n} (h : CastStoreOK P0 L q)
-    (hT : L.node.fg.tree ⊆ U.node.fg.tree) (hF : U.node.fg.Anc L.node.fg.F U.node.fg.F) :
-    CastStoreOK P0 U q := by
-  obtain ⟨st, h1, h2, h3, h4, h5, h6⟩ := h
-  exact ⟨st, h1, h2, h3, h4, h5.trans hT, (Goldilocks.Anc.mono hT h6).trans hF⟩
-
-/-- An AC call on the node state `nd` (store and AC state) appends tallies explained by `nd`'s
-store. -/
-private theorem castStores_acCall {P0 L : Local ep p} (h : CastStores P0 L)
-    (nd : Goldilocks.NodeState (epbsAC (params L))) (hac : nd.ac = L.node.ac)
-    (hn : AC.NodeChain nd) (hT : L.node.fg.tree ⊆ nd.fg.tree)
-    (hFa : nd.fg.Anc L.node.fg.F nd.fg.F) (t : Time)
-    (c : (epbsAC (params L)).Call) (U : Local ep p)
-    (hU : U.node = (Goldilocks.Node.acCall L.key nd t c).1) :
-    CastStores P0 U := by
-  obtain ⟨hP, qs, hqs, hq⟩ := h
-  obtain ⟨hr, hb, -, -⟩ := AC.nodeChain_iff.mp hn
-  obtain ⟨qs', hqs', hf'⟩ := AC.tallyFrames_iff.mp <|
-    AC.tallyFrames_step (t := t) nd.ac (Goldilocks.Node.frame nd) L.key c
-  have hUfg : U.node.fg = nd.fg := by rw [hU]; rfl
-  have hsub : nd.fg.tree ⊆ U.node.fg.tree := by rw [hUfg]
-  have hUac : U.node.ac.tallies = qs' ++ nd.ac.tallies := by rw [hU]; exact hqs'
-  refine ⟨hP.trans (hT.trans hsub), qs' ++ qs, by rw [hUac, hac, hqs, List.append_assoc],
-    fun q hm he => ?_⟩
+private theorem CastStores.trans {P0 L U : Local ep p} (h₁ : CastStores P0 L)
+    (h₂ : CastStores L U) : CastStores P0 U := by
+  obtain ⟨hT, hF, qs, hqs, hq⟩ := h₁
+  obtain ⟨hT', hF', qs', hqs', hq'⟩ := h₂
+  refine ⟨hT.trans hT', (Goldilocks.Anc.mono hT' hF).trans hF', qs' ++ qs,
+    by rw [hqs', hqs, List.append_assoc], fun q hm he => ?_⟩
   rcases List.mem_append.mp hm with hm | hm
-  · exact ⟨nd.fg, hr, hb, hf' q hm, hP.trans hT, hsub, by rw [hUfg]; exact .refl⟩
-  · exact (hq q hm he).grow (hT.trans hsub) (by rw [hUfg]; exact hFa)
+  · obtain ⟨st, h1, h2, h3, h4, h5, h6⟩ := hq' q hm he
+    exact ⟨st, h1, h2, h3, hT.trans h4, h5, h6⟩
+  · obtain ⟨st, h1, h2, h3, h4, h5, h6⟩ := hq q hm he
+    exact ⟨st, h1, h2, h3, h4, h5.trans hT', (Goldilocks.Anc.mono hT' h6).trans hF'⟩
+
+/-- A change that grows the store and prepends no emitting tally. -/
+private theorem castStores_keep {L U : Local ep p} (hT : L.node.fg.tree ⊆ U.node.fg.tree)
+    (hF : U.node.fg.Anc L.node.fg.F U.node.fg.F) {qs : List (Tally (params L).n)}
+    (ht : U.node.ac.tallies = qs ++ L.node.ac.tallies) (hq : ∀ q ∈ qs, q.emittedHead = none) :
+    CastStores L U :=
+  ⟨hT, hF, qs, ht, fun q hm he => absurd (hq q hm) he⟩
+
+/-- An AC call appends tallies explained by the node's store. -/
+private theorem castStores_acCall {L U : Local ep p} (hn : AC.NodeChain L.node) (t : Time)
+    (c : (epbsAC (params L)).Call) (hU : U.node = (Goldilocks.Node.acCall L.key L.node t c).1) :
+    CastStores L U := by
+  obtain ⟨hr, hb, -, -⟩ := AC.nodeChain_iff.mp hn
+  obtain ⟨qs, hqs, hf⟩ := AC.tallyFrames_iff.mp <|
+    AC.tallyFrames_step (t := t) L.node.ac (Goldilocks.Node.frame L.node) L.key c
+  have hfg : U.node.fg = L.node.fg := by rw [hU]; rfl
+  have hT : L.node.fg.tree ⊆ U.node.fg.tree := by rw [hfg]
+  have hF : U.node.fg.Anc L.node.fg.F U.node.fg.F := by rw [hfg]; exact .refl
+  exact ⟨hT, hF, qs, by rw [hU]; exact hqs,
+    fun q hm _ => ⟨L.node.fg, hr, hb, hf q hm, subset_rfl, hT, hF⟩⟩
 
 /-- **`CastStores` lifts through node events.** -/
-theorem castStores_step (P0 : Local ep p) (ok : Object p.n → Prop) (G : Time → Prop) :
+private theorem castStores_step (P0 : Local ep p) (ok : Object p.n → Prop) (G : Time → Prop) :
     NodeStepOn (ep := ep) ok G (CastStores P0) := by
   refine ⟨fun L U _ _ hq _ hn => ?_, fun L U _ _ hq _ hf ⟨tal, dec, rcp, inp, blk, ha⟩ => ?_,
     fun L m hn _ hq _ _ => ?_, fun L B hn _ hq _ hbind => ?_, fun L a hn _ hq _ => ?_,
     fun L t hn _ hq _ => ?_⟩
-  · obtain ⟨hP, qs, hqs, hc⟩ := hq
-    exact ⟨by rw [hn]; exact hP, qs, by rw [hn]; exact hqs,
-      fun q hm he => (hc q hm he).grow (by rw [hn]) (by rw [hn]; exact .refl)⟩
-  · obtain ⟨hP, qs, hqs, hc⟩ := hq
-    refine ⟨by rw [hf]; exact hP, List.map (fun q : Tally _ => {q with emittedHead := none}) tal
-      ++ qs, by rw [ha]; dsimp only; rw [hqs, List.append_assoc], fun q hm he => ?_⟩
-    rcases List.mem_append.mp hm with hm | hm
-    · obtain ⟨q₀, -, rfl⟩ := List.mem_map.mp hm
-      exact absurd rfl he
-    · exact (hc q hm he).grow (by rw [hf]) (by rw [hf]; exact .refl)
-  · exact castStores_acCall hq L.node rfl hn (fun _ h => h) .refl L.time (.message m) _ rfl
+  · exact hq.trans (castStores_keep (qs := []) (by rw [hn]) (by rw [hn]; exact .refl)
+      (by rw [hn]; rfl) (List.forall_mem_nil _))
+  · refine hq.trans (castStores_keep (by rw [hf]) (by rw [hf]; exact .refl) (by rw [ha])
+      fun q hm => ?_)
+    obtain ⟨q₀, -, rfl⟩ := List.mem_map.mp hm
+    rfl
+  · exact hq.trans (castStores_acCall hn L.time (.message m) rfl)
   · show CastStores P0 {L with node := (Goldilocks.Node.onBlock L.key L.node L.time B).1}
     unfold Goldilocks.Node.onBlock
     split
@@ -127,27 +132,19 @@ theorem castStores_step (P0 : Local ep p) (ok : Object p.n → Prop) (G : Time �
       have hT : fg'.tree = insert B L.node.fg.tree :=
         (Goldilocks.Store.tree_grows _ _ _ L.node.fg hr).1 B fg' hfg
       have hs := (Goldilocks.Store.accept_is_frame_step _ _ _ L.node.fg hr).1 B fg' hfg
-      have hFa : fg'.Anc L.node.fg.F fg'.F := Goldilocks.Anc.mono
-        (fun X hX => by
-          rw [hT]
-          rcases hX with rfl | hX
-          · exact Set.mem_insert _ _
-          · exact Set.mem_insert_of_mem _ hX.1) hs.F_anc_F'
-      exact castStores_acCall hq { L.node with fg := fg' } rfl (AC.nodeChain_fgBlock hn hfg hbind)
-        (by rw [hT]; exact Set.subset_insert _ _) hFa L.time (.block B) _ rfl
-  · obtain ⟨hP, qs, hqs, hc⟩ := hq
-    have hT : (L.node.fg.onAttestation a).tree = L.node.fg.tree :=
-      (Goldilocks.Store.tree_grows _ _ _ L.node.fg (AC.nodeChain_iff.mp hn).1).2 a
-    have hFe : (L.node.fg.onAttestation a).F = L.node.fg.F := congrArg (·.F)
-      ((Goldilocks.Store.accept_is_frame_step _ _ _ L.node.fg (AC.nodeChain_iff.mp hn).1).2 a)
-    refine ⟨?_, qs, hqs, fun q hm he => (hc q hm he).grow ?_ ?_⟩
-    · change P0.node.fg.tree ⊆ (L.node.fg.onAttestation a).tree
-      rw [hT]; exact hP
-    · change L.node.fg.tree ⊆ (L.node.fg.onAttestation a).tree
-      rw [hT]
-    · change (L.node.fg.onAttestation a).Anc L.node.fg.F (L.node.fg.onAttestation a).F
-      rw [hFe]; exact .refl
-  · exact castStores_acCall hq L.node rfl hn (fun _ h => h) .refl t .tick _ rfl
+      have hL : CastStores L {L with node := {L.node with fg := fg'}} :=
+        castStores_keep (qs := []) (hT.symm ▸ Set.subset_insert _ _)
+          (Goldilocks.Anc.mono (fun X hX => hT.symm ▸ hX.imp_right And.left) hs.F_anc_F') rfl
+          (List.forall_mem_nil _)
+      exact (hq.trans hL).trans
+        (castStores_acCall (AC.nodeChain_fgBlock hn hfg hbind) L.time (.block B) rfl)
+  · have hr := (AC.nodeChain_iff.mp hn).1
+    have hF : (L.node.fg.onAttestation a).F = L.node.fg.F := congrArg (·.F)
+      ((Goldilocks.Store.accept_is_frame_step _ _ _ L.node.fg hr).2 a)
+    exact hq.trans (castStores_keep (qs := [])
+      ((Goldilocks.Store.tree_grows _ _ _ L.node.fg hr).2 a).ge (hF ▸ .refl) rfl
+      (List.forall_mem_nil _))
+  · exact hq.trans (castStores_acCall hn t .tick rfl)
 
 variable {V : Type} [Fintype V] [DecidableEq V] {r : (epbsSystem ep V).Run}
 
@@ -171,8 +168,8 @@ theorem castStore_of_cast {v : V} {j : Nat} {q : Tally (Fintype.card V)}
     exact absurd ((mem_talliesAt_of_append htal).mp hq) (List.not_mem_nil)
   have hS := nodeStepOn_succ r (castStores_step (Reads.atCut r v j) _ fun _ => True) v j
     (fun _ _ _ _ => ⟨trivial, trivial⟩) hnr
-    ⟨fun _ h => h, [], rfl, fun _ h => by cases h⟩
-  obtain ⟨-, qs, hqs, hc⟩ := hS
+    ⟨fun _ h => h, .refl, [], rfl, List.forall_mem_nil _⟩
+  obtain ⟨-, -, qs, hqs, hc⟩ := hS
   exact hc q ((mem_talliesAt_of_append hqs).mp hq) (by rw [hh]; nofun)
 
 /-- **The cast store inside the next cut's store**, in the form of the FG reset obligations at a
@@ -194,6 +191,22 @@ theorem castStore_in_cut {v : V} {j : Nat} {q : Tally (Fintype.card V)}
     fun _ hB => Store.σ_of_sub hr hr' hhi hB⟩
 
 end Family
+
+variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSystem ep V).Run}
+
+/-- The voter's store after an honest HEAD cast holds no block of a later slot than the HEAD:
+the cast is before the next slot, and so are all of the voter's earlier ticks and deliveries. -/
+theorem castCut_slot_le (hv : (epbsSystem ep V).Valid r) {y : V} {j : Nat}
+    {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r y j)
+    {h : HeadVote (Fintype.card V)} (hh : q.emittedHead = some h) :
+    ∀ B ∈ (Reads.atCut r y (j + 1)).node.fg.tree, B.slot ≤ h.slot := by
+  obtain ⟨⟨-, hjl, -⟩, -, -, hhi⟩ := head_cast_sends hv hq hh
+  refine (AC.lockSlot_iff.mp (Family.lockSlot_atCut r hv y hjl h.slot fun k hk e he _ _ => ?_)).1
+  have hle := evtTime_mono hv (Nat.le_of_lt_succ hk) hjl
+  rw [evtTime_of_getElem he] at hle
+  have := r.1.ΔAC_pos
+  push_cast
+  linarith
 
 end Consensus.EpbsGoldilocks
 

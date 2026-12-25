@@ -5,11 +5,15 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.RunFrame
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Locks
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.OnCarrier
 
-/-! # The anchor of an honest cast, for any candidate node
+/-! # The anchor of an honest next-slot cast
 
-`castAnchor_comparable` (Batch/CastAnchor) for a candidate `P` rooted at the held block `b`, of
-any status, with the unlocking views' half-committee above `P` in the cast frame. Conjunct 4 uses
-`P = ⟨b, FULL⟩` at the slot-`(b.slot + 2)` cast. -/
+The recorded walk anchor of an honest slot-`(s+1)` cast is on the line of the candidate `P`
+(`castAnchor_comparable_node`), the premise `hAnchor` of `castBallot_above`. `P` is rooted at the
+held block `b` and has any status: the PENDING batch reads `⟨b, PENDING⟩` at the slot-`(b.slot + 1)`
+cast, the FULL one `⟨b, FULL⟩` at the slot-`(b.slot + 2)` cast. The walk unlocks against views
+holding a half-committee above `P`; every lock of the pre-cast state of slot `s` or later is
+comparable with `P` in the honest tree; both carry into the cast frame (`runExtends_to_frame`),
+where `AC.walk_anchor_comparable` applies. -/
 
 public section
 
@@ -21,10 +25,10 @@ variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSyst
 
 /-- **The recorded anchor of an honest next-slot cast is on the candidate's line.** Let `v`,
 honest after event `j`, emit a HEAD with the tally `q`, reading the slot `s` views of the walk
-input `A`. When those views hold a half-committee batch of held, resolved votes for
-`⟨b, PENDING⟩`, `b` is a held honest block below the voter's finalized block after the event, and
-every lock of `A` of slot `s` or later rooted in the cast frame is comparable with `b` in the
-honest tree, the recorded walk anchor is comparable with `b` in the cast frame. -/
+input `A`. When those views hold a half-committee batch of held, resolved votes above `P`, `P` is
+rooted at a held honest block above the voter's finalized block after the event, and every lock of
+`A` of slot `s` or later rooted in the cast frame is comparable with `P` in the honest tree, the
+recorded walk anchor is comparable with `P` in the cast frame. -/
 theorem castAnchor_comparable_node (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {v : V} {j : Nat} (hjl : j < r.2.events.length)
     (hvh : r.2.point.HonestAt v (r.2.cutTime (j + 1)))
@@ -52,9 +56,8 @@ theorem castAnchor_comparable_node (hv : (epbsSystem ep V).Valid r)
     (hFF.trans hbF)
   have hbΦ : ∃ B ∈ (eraseFrame st.toFrame).tree, B.root = P.root :=
     ⟨eraseBlock b, ⟨b, ⟨hbst, hFb⟩, rfl⟩, hPb.symm⟩
-  have hV : AC.views (Family.params (Reads.atCut r v j)) A q.frame q.time false = q.heads := by
-    have := congrArg (fun l : List (Tally _) => l.head?.map Tally.heads) hWI
-    simpa [AC.walk] using this
+  have hV : AC.views (Family.params (Reads.atCut r v j)) A q.frame q.time false = q.heads :=
+    congrArg Tally.heads (List.cons.inj hWI).1
   have hwd : (AC.walk (Family.params (Reads.atCut r v j)) A q.frame q.time
       false).1.tallies.head?.bind Tally.walkDomain = q.walkDomain := by rw [hWI]; rfl
   rw [hf] at hV hwd hRun hVotes ⊢
