@@ -23,6 +23,16 @@ public import ConsensusLeanTest.EpbsGoldilocks.HeadViability
 public import ConsensusLeanTest.EpbsGoldilocks.InheritanceRejection
 public import ConsensusLeanTest.EpbsGoldilocks.LaterProposalWalk
 public import ConsensusLeanTest.EpbsGoldilocks.LockReadTime
+public import ConsensusLeanTest.EpbsGoldilocks.LostPayload.Bid
+public import ConsensusLeanTest.EpbsGoldilocks.LostPayload.Builder
+public import ConsensusLeanTest.EpbsGoldilocks.LostPayload.Chain
+public import ConsensusLeanTest.EpbsGoldilocks.LostPayload.Count
+public import ConsensusLeanTest.EpbsGoldilocks.LostPayload.Empty
+public import ConsensusLeanTest.EpbsGoldilocks.LostPayload.Event
+public import ConsensusLeanTest.EpbsGoldilocks.LostPayload.Release
+public import ConsensusLeanTest.EpbsGoldilocks.LostPayload.Run
+public import ConsensusLeanTest.EpbsGoldilocks.LostPayload.Sample
+public import ConsensusLeanTest.EpbsGoldilocks.LostPayload.Walk
 public import ConsensusLeanTest.EpbsGoldilocks.MultiNode.Admit
 public import ConsensusLeanTest.EpbsGoldilocks.MultiNode.Bundles
 public import ConsensusLeanTest.EpbsGoldilocks.MultiNode.Eager
