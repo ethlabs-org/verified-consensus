@@ -58,7 +58,7 @@ its own slot and every block of the tree has a valid payload. -/
 private theorem mergedVoteView_votes_slot {A : ACState sp.n} (s : Nat)
     (hp : ∀ τ, ∀ v ∈ A.pool τ, v.slot = τ) (hpay : ∀ C ∈ Φ.tree, validPayload C) :
     ∀ v ∈ (mergedVoteView sp A Φ s).votes, (v.slot : Int) = (s : Int) - 1 := by
-  rintro v (hv | ⟨C, ⟨hC, hCs, -⟩, hv, -⟩)
+  rintro v (hv | ⟨C, hC, hCs, hv, -⟩)
   · exact voteViewList_votes_slot hp v hv
   · have := (hpay C hC).1 v hv
     omega
