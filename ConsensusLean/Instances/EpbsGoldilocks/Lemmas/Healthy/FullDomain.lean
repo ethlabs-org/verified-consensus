@@ -6,6 +6,7 @@ public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.FG.State
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelay
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.FGLine
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.LineViable
+import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.SeedCandidacy
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Cache
 import ConsensusLean.ProtocolBlocks.Lemmas.Common.Order
 import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Quorum
@@ -147,16 +148,10 @@ theorem viable_line_at_store (hv : (epbsSystem ep V).Valid r)
   replace hbk : b ∈ S.tree := hbk
   replace hFb : S.Anc S.F b := hFb
   replace hh : rh + 1 ≤ (S.σ b.root).h := hh
-  have frame_anc : ∀ {B W : Beacon (Fintype.card V)}, S.Anc S.F B → S.Anc B W → Ψ.Anc B W := by
-    intro B W hFB hBW
-    induction hBW with
-    | refl => exact .refl
-    | @tail Y W' hBY hYW ih =>
-      exact ih.tail ⟨⟨hYW.1, hFB.trans hBY⟩, ⟨hYW.2.1, (hFB.trans hBY).tail hYW⟩, hYW.2.2⟩
   have inVT : ∀ {B W : Beacon (Fintype.card V)}, B ∈ S.tree → S.Anc S.F B → W ∈ S.tree →
       S.Anc B W → S.IsViable W → B ∈ Ψ.viableTree Ψ.tree := fun hB hFB hW hBW hWv =>
-    ⟨⟨hB, hFB⟩, frame_anc .refl hFB, _, ⟨hW, hFB.trans hBW⟩, ⟨hW, hFB.trans hBW, hWv⟩,
-      frame_anc hFB hBW⟩
+    ⟨⟨hB, hFB⟩, Goldilocks.Anc.restrict .refl hFB, _, ⟨hW, hFB.trans hBW⟩,
+      ⟨hW, hFB.trans hBW, hWv⟩, Goldilocks.Anc.restrict hFB hBW⟩
   rcases viable_or_child hrK (hD.bound.certRows_atCut hv hvk) rh
       (fun Y hY a ha hGa hH E hE hEr =>
         let ⟨j, hj, t, o, hs, ho, hom, hw⟩ := hGa hH
@@ -221,27 +216,10 @@ theorem viable_line_substore_strict (hv : (epbsSystem ep V).Valid r)
       ∃ C ∈ Φ.viableTree S, ChildBinds (eraseBlock b) C st₀) := by
   intro Φ
   set K := (Reads.atCut r v k).node.fg with hK
-  have hrootK : ∀ {X Y : Beacon (Fintype.card V)}, X ∈ K.tree → Y ∈ K.tree → X.root = Y.root →
-      X = Y := by
-    intro X Y hX hY he
-    have hX' : K.blocks X.root = some X := hX
-    have hY' : K.blocks Y.root = some Y := hY
-    rw [he, hY'] at hX'
-    exact (Option.some.inj hX').symm
-  -- ancestry in `K` down to a block of `st` is ancestry in `st`
-  have hacc := Goldilocks.Store.accepted_tree _ _ _ _ hst
+  have hrK : K.Reachable _ := (AC.nodeChain_iff.mp (Family.nodeChain_atCut r v k)).1
+  have hcohK := (Goldilocks.Store.accepted_tree _ _ _ _ hrK).2.1
   have restrict : ∀ {E Y : Beacon (Fintype.card V)}, Goldilocks.Anc K.tree E Y → Y ∈ st.tree →
-      st.Anc E Y := by
-    intro E Y h
-    induction h with
-    | refl => exact fun _ => .refl
-    | @tail Q Y' _ hQY ih =>
-      intro hY
-      rcases (hacc.2.2.2 Y' hY).cases_tail with hg | ⟨Z, -, hZ⟩
-      · exact absurd hQY.2.2 (by rw [hg]; simp [Goldilocks.Params.genesisBlock])
-      · obtain rfl : Z = Q := hrootK (hT hZ.1) hQY.1
-          (Option.some.inj (hZ.2.2.symm.trans hQY.2.2))
-        exact (ih hZ.1).tail hZ
+      st.Anc E Y := ProtocolBlocks.anc_of_anc_universe hst hcohK hT
   have hTst : ∀ Y ∈ st.tree, ∀ a ∈ Y.fgPayload,
       (rh < a.h → ReleasedBefore r g k a) →
       rh < a.h → ∀ E ∈ st.tree, E.root = a.T →
@@ -253,18 +231,11 @@ theorem viable_line_substore_strict (hv : (epbsSystem ep V).Valid r)
     · exact Or.inl (restrict h hbk)
     · have hCE' := restrict hCE hE
       exact Or.inr ⟨C, anc_mem_left hCE' hE, hCB, hCE'⟩
-  have frame_anc : ∀ {B W : Beacon (Fintype.card V)}, st.Anc st.F B → st.Anc B W →
-      st.toFrame.Anc B W := by
-    intro B W hFB hBW
-    induction hBW with
-    | refl => exact .refl
-    | @tail Y W' hBY hYW ih =>
-      exact ih.tail ⟨⟨hYW.1, hFB.trans hBY⟩, ⟨hYW.2.1, (hFB.trans hBY).tail hYW⟩, hYW.2.2⟩
   have inVT : ∀ {B W : Beacon (Fintype.card V)}, B ∈ st.tree → st.Anc st.F B → W ∈ st.tree →
       st.Anc B W → st.IsViable W → eraseBlock B ∈ S → eraseBlock W ∈ S →
       eraseBlock B ∈ Φ.viableTree S := fun {B W} hB hFB hW hBW hWv hBS hWS =>
-    ⟨hBS, anc_erase (frame_anc .refl hFB), eraseBlock W, hWS,
-      ⟨W, ⟨hW, hFB.trans hBW, hWv⟩, rfl⟩, anc_erase (frame_anc hFB hBW)⟩
+    ⟨hBS, anc_erase (Goldilocks.Anc.restrict .refl hFB), eraseBlock W, hWS,
+      ⟨W, ⟨hW, hFB.trans hBW, hWv⟩, rfl⟩, anc_erase (Goldilocks.Anc.restrict hFB hBW)⟩
   have hrows := (hD.bound.certRows_atCut hv hvk).of_subset hst (reachable_atCut v k) hT
   rcases viable_or_child hst hrows rh hTst hbk hh with
     hbv | ⟨C, hCk, hCB, W, hW, hCW, hWa, hWv, hWD⟩

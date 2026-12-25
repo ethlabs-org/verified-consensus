@@ -133,9 +133,7 @@ theorem window_read (hv : (epbsSystem ep V).Valid r)
     (hRu : R (localAt ep r v u).node.ac) :
     AC.LocksLine (eraseFrame (Goldilocks.Node.frame (localAt ep r v u).node)) x s
         (localAt ep r v u).node.ac ∧
-      LocalExtends (localAt ep r v u) x (localAt ep r v u).node.ac.latestConfirmed ∧
-      ∃ l ∈ (localAt ep r v u).node.ac.locks, l.fast = true ∧ l.slot = s ∧ s ≤ l.expiry ∧
-        LocalExtends (localAt ep r v u) x l.target := by
+      WindowRead (localAt ep r v u) x s := by
   set P := Family.params (localAt ep r v u) with hPdef
   set i₀ := ((epbsSystem ep V).trace r).endCut (P.ts s - 1) with hi₀
   set k := ((epbsSystem ep V).trace r).endCut u with hk
@@ -247,20 +245,8 @@ theorem pending_domain_of_line (hv : (epbsSystem ep V).Valid r) {g a : Time} {u 
     (hx : ∃ X ∈ st.tree, X.root = b.root ∧ st.Anc st.F X) (A' : State (Fintype.card V)) :
     AC.domain (Family.params L) A' st.toFrame st.toFrame.tree ⟨b.root, .pending⟩ ∧
       AC.domain (Family.params L) A' (eraseFrame st.toFrame) (eraseFrame st.toFrame).tree
-        ⟨b.root, .pending⟩ := by
-  obtain ⟨hX, hFX, hXh, hXv⟩ := viableHead_of_line hv hD hvk hTL hbk hh hslot L st hst hT hx
-  have frame_anc : ∀ {Y : Beacon (Fintype.card V)}, st.Anc st.F Y →
-      st.toFrame.Anc st.toFrame.F Y := by
-    intro Y h
-    induction h with
-    | refl => exact .refl
-    | @tail Y C hFY hYC ih =>
-      exact ih.tail ⟨⟨hYC.1, hFY⟩, ⟨hYC.2.1, hFY.tail hYC⟩, hYC.2.2⟩
-  have hbt : b ∈ st.toFrame.tree := ⟨hX, hFX⟩
-  have hXt : eraseBlock b ∈ (eraseFrame st.toFrame).tree := ⟨b, hbt, rfl⟩
-  exact ⟨⟨b, ⟨hbt, frame_anc hFX, b, hbt, hXh, .refl⟩, rfl, Or.inl rfl⟩,
-    ⟨eraseBlock b, ⟨hXt, anc_erase (frame_anc hFX), eraseBlock b, hXt, hXv, .refl⟩, rfl,
-      Or.inl rfl⟩⟩
+        ⟨b.root, .pending⟩ :=
+  status_domain_of_line hv hD hvk hTL hbk hh hslot L st hst hT hx A' nofun
 
 /-- **O1 from its fast and slow parts.** A lock unexpired at slot `s` is of slot at least
 `s - k` (`lockExpiry_atCut`), so the reader's locks at a cut are comparable with `x` when its fast
@@ -396,32 +382,14 @@ theorem honestSeats_fault {s : Nat} (hfb : HeadFaultBound ep r s 4 r.2.horizon) 
   have hsub : (r.2.sel (.c1 s) \ (r.2.sel (.c1 s)).filter
       (fun k => r.2.point.HonestAt (r.2.key k) τ)).map r.2.key.toEmbedding ⊆
       (r.2.sel (.c1 s)).map r.2.key.toEmbedding ∩ r.2.point.faultyAt r.2.horizon := by
+    rw [← Finset.filter_not]
     intro y hy
     obtain ⟨k, hk, rfl⟩ := Finset.mem_map.mp hy
-    obtain ⟨hks, hkh⟩ := Finset.mem_sdiff.mp hk
-    refine Finset.mem_inter.mpr ⟨Finset.mem_map_of_mem _ hks, ?_⟩
-    have hf : r.2.key k ∈ r.2.point.faultyAt τ := by
-      by_contra h
-      exact hkh (Finset.mem_filter.mpr ⟨hks, h⟩)
-    exact r.2.point.faultyAt_mono hτ hf
-  have hle := Finset.card_le_card hsub
-  rw [Finset.card_map] at hle
-  have hfb' : 4 * ((r.2.sel (.c1 s)).map r.2.key.toEmbedding ∩
-      r.2.point.faultyAt r.2.horizon).card < ((r.2.sel (.c1 s)).map r.2.key.toEmbedding).card :=
-    hfb
-  rw [Finset.card_map] at hfb'
-  omega
-
-/-- A vote in the full view names a target rooted in the frame. -/
-theorem root_of_support {n : Nat} {A : State n} {Φ : Frame n} {s : Nat} {a : HeadVote n}
-    (ha : a ∈ (A.headView Φ s ⊤).support) : ∃ B ∈ Φ.tree, B.root = a.target.root := by
-  classical
-  have h := (mem_headView_top_support.mp ha).2
-  unfold State.headStamp at h
-  split at h
-  · obtain ⟨B, hB, hr, -⟩ := ‹∃ B ∈ Φ.tree, _›
-    exact ⟨B, hB, hr⟩
-  · exact absurd h (lt_irrefl _)
+    obtain ⟨hks, hkh⟩ := Finset.mem_filter.mp hk
+    exact Finset.mem_inter.mpr ⟨Finset.mem_map_of_mem _ hks,
+      r.2.point.faultyAt_mono hτ (not_not.mp hkh)⟩
+  have h := (Nat.mul_le_mul_left 4 (Finset.card_le_card hsub)).trans_lt hfb
+  rwa [Finset.card_map, Finset.card_map] at h
 
 /-- **G4(b) conjunct 2 at a reader, with the remaining read facts named.** For an honest proposal
 `b` of slot `s = b.slot > 0` with a prompt batch (`PromptHeads`, the honest seats `Hn` of the

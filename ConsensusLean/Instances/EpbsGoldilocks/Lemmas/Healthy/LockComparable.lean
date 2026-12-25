@@ -93,31 +93,11 @@ theorem optimistic_in (hA : LocksIn Φ C (sp.slot t) A) (seats F : Finset (Fin s
     omega
 
 include hCF in
-theorem tryHead_in (hA : LocksIn Φ C (sp.slot t) A) (seats F : Finset (Fin sp.n))
-    (hseats : seats.card = sp.committeeSize) (hFault : 4 * (seats ∩ F).card < 3 * seats.card)
-    (self : Fin sp.n)
-    (hPool : ∀ e ∈ (tryHead sp A Φ t self).1.heads, e.1.slot = sp.slot t → e.1.signer ∈ seats ∧
-      (e.1.signer ∉ F → (∃ B ∈ Φ.tree, B.root = e.1.target.root) → C e.1.target)) :
-    LocksIn Φ C (sp.slot t) (tryHead sp A Φ t self).1 := by
-  revert hPool
-  unfold tryHead
-  dsimp only
-  split
-  · exact fun _ => hA
-  have hw := walk_locks (sp := sp) (A := A) (Φ := Φ) (t := t) false false
-  generalize walk sp A Φ t false = w at hw
-  obtain ⟨U, H, d⟩ := w
-  simp only [Bool.false_eq_true, ↓reduceIte] at hw
-  have hU : LocksIn Φ C (sp.slot t) U := locksIn_of_locks_eq hw (unlock_in hC hCF hA _ _)
-  dsimp only
-  split
-  · exact fun _ => hA
-  split
-  · exact fun _ => locksIn_of_locks_eq (A := U) rfl hU
-  intro hPool
-  refine optimistic_in hC (locksIn_of_locks_eq ((receive_locks _).1.trans rfl)
-    (locksIn_of_locks_eq (A := U) rfl hU)) seats F hseats hFault fun e he => ?_
-  exact hPool e (by rw [optimistic_heads]; exact he)
+theorem unlocked_in (hA : LocksIn Φ C (sp.slot t) A) {B : State sp.n} (hB : Unlocked Φ t A B) :
+    LocksIn Φ C (sp.slot t) B := by
+  rcases hB with hB | ⟨V, hB⟩
+  · exact locksIn_of_locks_eq hB hA
+  · exact locksIn_of_locks_eq hB (unlock_in hC hCF hA V _)
 
 include hCF in
 /-- **One AC call keeps every rooted lock target in `C`** before the regular confirmation time,
@@ -132,39 +112,10 @@ theorem step_locksIn {Ψ : Frame sp.n} (hΦ : Φ = eraseFrame Ψ)
         (e.1.signer ∉ F → (∃ B ∈ Φ.tree, B.root = e.1.target.root) → C e.1.target)) :
     LocksIn Φ C (sp.slot t) ((epbsAC sp).step self A Ψ t c).1 := by
   subst hΦ
-  have hE : LocksIn (eraseFrame Ψ) C (sp.slot t) (eraseState A) :=
-    locksIn_of_locks_eq (A := A) rfl hA
-  have hmsg : ∀ A₁ : State sp.n, LocksIn (eraseFrame Ψ) C (sp.slot t) A₁ →
-      (∀ e ∈ (tryHead sp (optimistic sp A₁ (eraseFrame Ψ) t) (eraseFrame Ψ) t self).1.heads,
-        e.1.slot = sp.slot t → e.1.signer ∈ seats ∧ (e.1.signer ∉ F →
-          (∃ B ∈ (eraseFrame Ψ).tree, B.root = e.1.target.root) → C e.1.target)) →
-      LocksIn (eraseFrame Ψ) C (sp.slot t)
-        (tryHead sp (optimistic sp A₁ (eraseFrame Ψ) t) (eraseFrame Ψ) t self).1 :=
-    fun A₁ h₁ hP => tryHead_in hC hCF (optimistic_in hC h₁ seats F hseats hFault fun e he =>
-      hP e (tryHead_heads_sub self e (by rw [optimistic_heads]; exact he))) seats F hseats hFault
-      self hP
-  cases c with
-  | tick =>
-    revert hPool
-    change (∀ e ∈ (tick sp (eraseState A) (eraseFrame Ψ) t self).1.heads, _) →
-      LocksIn _ C (sp.slot t) (tick sp (eraseState A) (eraseFrame Ψ) t self).1
-    unfold tick
-    dsimp only
-    simp only [ht, ↓reduceIte]
-    split_ifs
-    all_goals first
-      | exact fun _ => hE
-      | exact tryHead_in hC hCF hE seats F hseats hFault self
-  | proposal =>
-    exact locksIn_of_locks_eq (proposal_locks (sp := sp) (A := eraseState A)) hE
-  | toFG => exact hE
-  | message m => exact hmsg _ (locksIn_of_locks_eq (receive_locks m).1 hE) hPool
-  | block B =>
-    refine hmsg _ ?_ hPool
-    split
-    · exact hE
-    · exact locksIn_of_locks_eq (A := eraseState A) rfl hE
-  | restart => exact absurd rfl hc
+  exact step_ind (P₀ := LocksIn (eraseFrame Ψ) C (sp.slot t)) (fun _ h => h)
+    (fun _ _ _ hB h => unlocked_in hC hCF h hB) self ht c hc
+    (fun _ _ hr hsub h => optimistic_in hC (locksIn_of_locks_eq hr.locks h) seats F hseats hFault
+      fun e he => hPool e (hsub e he)) hA fun _ => hA
 
 end Closed
 
