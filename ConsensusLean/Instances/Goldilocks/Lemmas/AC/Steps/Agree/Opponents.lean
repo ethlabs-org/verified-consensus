@@ -56,7 +56,7 @@ theorem frame_accepted
       rcases hX.1 with rfl | hX
       · exact Or.inr rfl
       · exact Or.inl hX
-    | message m => exact Or.inl (hc.1 ▸ hX)
+    | message m => exact Or.inl (hc ▸ hX)
     | tick => exact Or.inl (hc ▸ hX)
     | proposal => exact Or.inl (hc ▸ hX)
     | toFG => exact Or.inl (hc ▸ hX)

@@ -134,7 +134,7 @@ private theorem lawful_mid (E : Envelope sp2.n) :
     refine ⟨fun h => by rcases member_mid h with h | h <;> exact ne_of_root (by decide) h,
       ⟨midBlk, memMM, rfl⟩, .refl, hGF2, ?_⟩
     exact Set.Subset.antisymm (fun X h => ⟨h, rooted2 X h⟩) (fun _ h => h.1)
-  exact ⟨hinit, hinitIn, ⟨hmidOK, hstep1, ⟨rfl, rfl⟩, h1⟩, ⟨hmidOK, rfl, trivial⟩,
+  exact ⟨hinit, hinitIn, ⟨hmidOK, hstep1, ⟨rfl, rfl⟩, h1⟩, ⟨hmidOK, rfl⟩,
     ⟨htwoOK, hstep2, ⟨rfl, rfl⟩, ht⟩⟩
 
 private theorem tryHead_late (A : State sp2.n) (Ψ : Frame sp2.n) (i : Fin sp2.n) :
