@@ -160,7 +160,6 @@ private theorem callOK_tree {sp : ACParams} {U : Set (Blk sp.n FGP)} {Φ Φ' : F
   | block B =>
     rw [hc.1.tree_eq] at hX
     exact (Set.mem_insert_iff.1 hX.1).imp_left fun h => congrArg _ h.symm
-  | message m => exact Or.inr (hc.1 ▸ hX)
   | _ => exact Or.inr (hc ▸ hX)
 
 /-- An accepting call of an honest node is a frame step by the block, which is in the call's

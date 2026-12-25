@@ -287,7 +287,7 @@ theorem callOK_B1 : (GA).CallOK U Φ₀ 6 (.block B1) Φ₁ :=
     by decide⟩
 
 /-- The vote message at `8` obeys the call law (same frame). -/
-theorem callOK_w2 : (GA).CallOK U Φ₁ 8 (.message w2) Φ₁ := ⟨⟨frameOK_Φ₁, tree₁_sub⟩, rfl, trivial⟩
+theorem callOK_w2 : (GA).CallOK U Φ₁ 8 (.message w2) Φ₁ := ⟨⟨frameOK_Φ₁, tree₁_sub⟩, rfl⟩
 
 theorem reachable_S1 : (GA).ReachableAt v0 U S1 Φ₁ 6 := by
   unfold S1

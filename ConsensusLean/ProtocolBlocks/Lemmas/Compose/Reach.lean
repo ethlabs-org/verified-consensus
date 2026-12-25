@@ -297,7 +297,7 @@ private theorem NInv.exec {st : NodeState A} {t : Time} (h : NInv dg self s₀ s
       exact ((h.tickStep proposer dg self x _).tickStep proposer dg self x _).tickStep
         proposer dg self x _
   | block B => exact h.onBlock dg self B (fun _ => hw.2.2) hw.1
-  | message m => exact h.acCall dg self _ ⟨frameIn_store h.fg, rfl, hw⟩
+  | message m => exact h.acCall dg self _ ⟨frameIn_store h.fg, rfl⟩
   | attestation a => exact h.onAttestation dg self a hw
   | restart => exact h.acCall dg self _ ⟨frameIn_store h.fg, rfl⟩
 
