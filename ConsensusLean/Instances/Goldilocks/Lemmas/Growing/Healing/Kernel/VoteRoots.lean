@@ -1,6 +1,6 @@
 module
-import ConsensusLean.ProtocolBlocks.Lemmas.Frame.Viability
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Safety
+import ConsensusLean.ProtocolBlocks.Lemmas.Frame
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Frame
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Kernel.VoteReceipt
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Outcome.Frames
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Clean.LowFinalized

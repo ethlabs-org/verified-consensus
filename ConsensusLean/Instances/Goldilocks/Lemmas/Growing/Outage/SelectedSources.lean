@@ -3,7 +3,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Outage.SelectedP
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Frame
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.UpTo
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.LockStore.Requirements
-import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Client
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Client
 
 public section
 

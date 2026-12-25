@@ -4,6 +4,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Refined
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.NextComparable
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.WalkStable
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.Agree
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Invariant
 
 /-! # A payload message of a current-slot block leaves the head quiet: the side conditions
 

@@ -1,7 +1,7 @@
 module
 public import ConsensusLean.ProtocolBlocks.Milestones.Statements.Compose.Interface
 public import ConsensusLean.ProtocolBlocks.Lemmas.Common.Tree
-import ConsensusLean.ProtocolBlocks.Lemmas.Frame.Viability
+import ConsensusLean.ProtocolBlocks.Lemmas.Frame
 
 public section
 

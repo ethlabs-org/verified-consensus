@@ -1,6 +1,7 @@
 module
-public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Entries
+public import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.QuorumFree
 public import ConsensusLeanTest.Goldilocks.FGStore.TimeoutEntry
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Transition
 @[expose] public section
 
 /-! # Witness and quiet-window rejection for G1.10's core (FGStore)
