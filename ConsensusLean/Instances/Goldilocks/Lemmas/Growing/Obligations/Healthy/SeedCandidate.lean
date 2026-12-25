@@ -5,7 +5,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Kernel.R
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Outcome.High
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Clean.HeldRoots
 import ConsensusLean.Lemmas.Tactic.Linarith
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.SeedCandidacy
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Viability
 
 public section
 

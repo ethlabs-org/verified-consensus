@@ -1,5 +1,5 @@
 module
-public import ConsensusLean.ProtocolBlocks.Lemmas.Frame.Viability
+public import ConsensusLean.ProtocolBlocks.Lemmas.Frame
 public import ConsensusLean.Instances.Goldilocks.Spec.AC.ForkChoice
 import ConsensusLean.ProtocolBlocks.Lemmas.Common.Order
 import Mathlib.Order.Preorder.Finite

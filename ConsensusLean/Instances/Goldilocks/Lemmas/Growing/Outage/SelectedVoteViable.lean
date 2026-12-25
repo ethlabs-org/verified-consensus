@@ -3,7 +3,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Outage.SelectedI
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Run
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Emission
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Honest
-import ConsensusLean.ProtocolBlocks.Lemmas.Frame.Viability
+import ConsensusLean.ProtocolBlocks.Lemmas.Frame
 
 public section
 

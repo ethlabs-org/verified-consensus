@@ -1,6 +1,6 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.LockStore.Highest
-import ConsensusLean.ProtocolBlocks.Lemmas.Frame.Ancestry
+import ConsensusLean.ProtocolBlocks.Lemmas.Frame
 
 public section
 

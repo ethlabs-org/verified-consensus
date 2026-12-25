@@ -7,8 +7,8 @@ import ConsensusLean.ProtocolBlocks.Lemmas.Compose.HandlerCuts
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Cuts
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Visit
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.EngineSteps
-public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Handlers
-public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Entries
+public import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Handlers
+public import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.QuorumFree
 public import ConsensusLean.Lemmas.Model.Objects
 public import ConsensusLean.Lemmas.Model.Candidates
 public import ConsensusLean.Lemmas.Model.View

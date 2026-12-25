@@ -54,9 +54,10 @@ import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.RestoredWalkStamps
 import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.RestoredWalkTiming
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Tactic.Linarith
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.SeedCandidacy
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Viability
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Invariant
 
 /-! # The lines around an outage, proved together
 

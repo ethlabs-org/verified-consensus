@@ -1,10 +1,10 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Run.Growing.QuorumFacts
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.FG.State
-import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Certificates
-import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Invariants
-import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Transition
-public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.HeldCertificates
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Certificates
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Invariants
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Transition
+public import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Certificates
 
 public section
 
