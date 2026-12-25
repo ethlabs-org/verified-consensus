@@ -328,15 +328,6 @@ theorem held_of_processAt
   · exact held ⟨hc, Or.inl ⟨v, hm, rfl⟩⟩
   · exact held ⟨hc, Or.inr (Or.inr ⟨e, he, rfl⟩)⟩
 
-/-- With every restart up to cut `c` at or before `τ`, the deadline of `τ` is `τ + Δ`. -/
-private theorem deadline_eq {y : Fin sp.n} {c : Nat} {τ : Time}
-    (h : ∀ k ≤ c, tr.RestartAt y k → tr.time k ≤ τ) : tr.deadline y c τ = τ + sp.Δ := by
-  unfold ACTrace.deadline
-  rcases hw : tr.lastWake y c with _ | w
-  · rfl
-  · obtain ⟨k, hk, hrk, rfl⟩ := ACTrace.lastWake_eq_coe hw
-    simp [Option.elim, max_eq_left (h k hk hrk)]
-
 /-- Both processing and retained evidence establish the writer's pool comparison. The retained route
 needs no artificial lower bound on the original admission time. -/
 theorem held_of_deadline_service
@@ -350,7 +341,7 @@ theorem held_of_deadline_service
     v ∈ (tr.state X i).pool v.slot ∨
       v.val ∈ equivocators {w | w ∈ (tr.state X i).pool v.slot} := by
   rcases (messageServedBefore_iff _ _ _ _).mp hp with ⟨k', hk'i, hkk', hproc, hk'dl⟩ | hp
-  · rw [deadline_eq fun k'' hk'' hr' => hrs k'' (hk''.trans hk'i) hr'] at hk'dl
+  · rw [ACTrace.deadline_eq fun k'' hk'' hr' => hrs k'' (hk''.trans hk'i) hr'] at hk'dl
     have hk'lt : k' < i := lt_of_le_of_ne hk'i (by rintro rfl; exact hdl.not_gt hk'dl)
     obtain ⟨h₁, h₂⟩ := hslot _ hkk' hk'dl
     -- the receiver does not restart after processing: it would restart after the source time
@@ -381,7 +372,7 @@ theorem sync_forward
     v ∈ (tr.state X i).pool v.slot ∨
       v.val ∈ equivocators {w | w ∈ (tr.state X i).pool v.slot} := by
   exact held_of_deadline_service hr hX hrs hdl hslot ((messageServedBefore_iff _ _ _ _).mpr
-    (Or.inl (hsync.1 y hy k v hsend ha hb X hX i ℓ hc (by rwa [deadline_eq hrs]))))
+    (Or.inl (hsync.1 y hy k v hsend ha hb X hX i ℓ hc (by rwa [ACTrace.deadline_eq hrs]))))
 
 /-- Forwarding under finite service uses only the source's recipient deadline, not a
 whole-run synchrony premise. The source plus `Δ` must lie inside the horizon. -/
@@ -399,7 +390,7 @@ theorem sync_window_before_forward
     v ∈ (tr.state X i).pool v.slot ∨
       v.val ∈ equivocators {w | w ∈ (tr.state X i).pool v.slot} := by
   exact held_of_deadline_service hr hX hrs hdl hslot (hsync.message y hy k v hsend ha X hX i ℓ hc
-    (by rwa [deadline_eq hrs]) (by rwa [deadline_eq hrs]))
+    (by rwa [ACTrace.deadline_eq hrs]) (by rwa [ACTrace.deadline_eq hrs]))
 
 /-- The state a cast leaves holds the votes of the vote's read point, with their stamps. -/
 theorem readPoint_pool

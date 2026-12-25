@@ -41,7 +41,7 @@ private theorem onBlock_record {P : Params} {A : NodeAC P} (self : Fin P.n)
   rcases Node.onBlock_cuts self st t B with ⟨_, he⟩ | ⟨_, ⟨_, he⟩ | ⟨_, ℓ, _, _, he⟩⟩
   · rw [he]
   · rw [he]
-  · have hc := Node.onBlock_chain self st t B
+  · have hc := Compose.onBlock_chain self st t B
     rw [he] at hc
     cases hc with
     | cons hs hc =>

@@ -676,21 +676,6 @@ private theorem deliver_obs (L : e.OpLaws due) (rho : Model.Run (compiled F) E)
   · rw [rho.runDuties_nil]
     exact ⟨rfl, rfl, id, fun _ _ => rfl⟩
 
-private theorem cast_init {s q : ChainShape (pubOf E) O.Id I} (h : s = q)
-    (k : Fin (Fintype.card V))
-    (m : (compile s).Role → Bool) :
-    cast (congrArg (fun x => x.State) h) (s.init k m) =
-      q.init k (cast (congrArg (fun x => (compile x).Role → Bool) h) m) := by
-  cases h
-  rfl
-
-private theorem cast_restore {s q : ChainShape (pubOf E) O.Id I} (h : s = q)
-    (k : Fin (Fintype.card V)) (st : s.State) (t : Time) :
-    cast (congrArg (fun x => x.State) h) (s.restore k (s.durable st) t) =
-      q.restore k (q.durable (cast (congrArg (fun x => x.State) h) st)) t := by
-  cases h
-  rfl
-
 /-- The initial envelope uses the roles that the node holds. -/
 theorem envelope_init (rho : Model.Run (compiled F) E) (v : V) :
     envelope e (rho.initWorld v) =

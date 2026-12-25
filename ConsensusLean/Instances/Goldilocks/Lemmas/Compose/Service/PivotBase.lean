@@ -58,11 +58,6 @@ theorem anc_parent {U : Set (AC.Blk sp.n FGP)} (hU : Coherent U)
   obtain rfl : Y = Q := hU.1 hY.1 hQ (Option.some_injective _ (hY.2.2.symm.trans hBQ))
   exact hAY
 
-/-- The anchor is a live lock block or `fc_root`. -/
-theorem anchor_mem (Φ : AC.Frm sp.n FGP) (A : AC.ACState sp.n) (t : Time) :
-    AC.getAnchor sp A Φ t ∈ AC.liveLockBlocks sp A.locks Φ t ∪ {Φ.F} := by
-  exact AC.getAnchor_mem_liveLockBlocks_union_finalized A t
-
 /-- The anchor of a well-formed frame is in its tree. -/
 theorem anchor_tree {Φ : AC.Frm sp.n FGP} (hΦ : FrameOK Φ) (A : AC.ACState sp.n)
     (t : Time) : AC.getAnchor sp A Φ t ∈ Φ.tree := by

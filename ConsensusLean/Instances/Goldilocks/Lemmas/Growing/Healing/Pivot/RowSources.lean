@@ -57,7 +57,7 @@ theorem protected_source_compatible_high_origin_at
     exact Compose.Growing.compatible_of_anc_both
       (Compose.Growing.honest_blocks_coherent hp.run hp.noColl) hBC (hDE.trans hEO)
       (hp.sources_same_label_compatible_at hx hy hC hO hrb hqb hts)
-  · refine hp.target_compatible_later_origin_before_at ho (Nat.lt_succ_self q) hqb h
+  · refine KernelProof.target_compatible_later_origin_before_at hp ho (Nat.lt_succ_self q) hqb h
       fun z i e hi hv hsi => ?_
     obtain ⟨hz, ell, hcast⟩ := Compose.Growing.hVoteAt_iff.1 hv
     have hib := (hp.run.time_mono (Nat.lt_succ_iff.1 hi)).trans hqb

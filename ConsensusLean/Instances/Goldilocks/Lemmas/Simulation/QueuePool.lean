@@ -47,7 +47,7 @@ private theorem block_queuedInPool (st : State sp binding) (B : Blk sp) (h : Que
     exact fun _ => List.Subset.refl _
   · rw [he]
     exact fun _ => List.Subset.refl _
-  · have hc := Node.onBlock_chain st.self st.node st.now B
+  · have hc := Compose.onBlock_chain st.self st.node st.now B
     rw [he] at hc
     cases hc with
     | cons hs hc =>

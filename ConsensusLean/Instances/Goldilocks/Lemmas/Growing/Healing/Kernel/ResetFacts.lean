@@ -27,42 +27,6 @@ variable {sp : ACParams}
   {proposer : Nat → Fin sp.n} {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)}
   {H : Time → Set (Fin sp.n)} {tr : GoldilocksTrace sp} {g a b : Time}
 
-/-- Step 6 finite result induction, consumed by the latest-votes wrapper.
-The explicit domain and stored-lock inputs are unchanged from the static boundary. -/
-theorem ResetPremisesUpTo.late_result_prefix_votes_before_at
-    (hp : ResetPremisesUpTo tr H proposer dg g a b)
-    {x : Fin sp.n} {r s : Nat}
-    (hx : x ∈ H (tr.time r))
-    {B C : AC.Blk sp.n (List (FG.Att sp.n))} {CV : Set (Vote sp.n)}
-    (hres : AC.ResultAt tr.projAC x r s C CV) (hBC : Anc (tr.HonestBlocksAt H) B C)
-    (hrb : tr.time r ≤ b) (hts : cutZ sp.toParams g ≤ sp.ts s)
-    (hdomain : ∀ y i ell e, y ∈ H (tr.time i) → AC.CastAt tr.projAC y i ell e →
-      tr.time i ≤ b → s < e.msg.slot →
-      (∀ z q e', q < i → Compose.Growing.HVoteAt tr H z q e' →
-        s < e'.msg.slot → AC.VoteExtends (tr.HonestBlocksAt H) e'.msg B) →
-      Anc (tr.HonestBlocksAt H) B ell.frame.F ∨
-        B ∈ ell.frame.viableTree (AC.voterBlockTree sp e.readPoint ell.frame e.msg.slot))
-    (hstored : ∀ y i ell e, y ∈ H (tr.time i) → AC.CastAt tr.projAC y i ell e →
-      tr.time i ≤ b → e.msg.slot = s + 1 → ∀ l ∈ (tr.projAC.state y i).locks,
-        sp.slot (tr.time i) ≤ l.slot + sp.k → l.slot ≤ s →
-        ∀ Y ∈ tr.HonestBlocksAt H, Y.root = l.block → Compatible (tr.HonestBlocksAt H) Y B) :
-    ∀ i, tr.time i ≤ b → ∀ y, y ∈ H (tr.time i) → ∀ ell e,
-      AC.CastAt tr.projAC y i ell e → s < e.msg.slot →
-        AC.VoteExtends (tr.HonestBlocksAt H) e.msg B := by
-  exact KernelProof.late_result_prefix_votes_before_at hp hx hres hBC hrb hts hdomain hstored
-
-/-- The healed-frontier arm of the finite result-prefix boundary. -/
-theorem ResetPremisesUpTo.late_result_prefix_votes_of_healed_at
-    (_hp : ResetPremisesUpTo tr H proposer dg g a b)
-    {rL rO s : Nat} {B C : AC.Blk sp.n (List (FG.Att sp.n))}
-    (hC : Compose.Growing.HealedOrigin tr H g rL rO C s b)
-    (hBC : Anc (tr.HonestBlocksAt H) B C)
-    (hV : ∀ m, Compose.Growing.HealedVotesBelow tr H g rL rO m b) :
-    ∀ i, tr.time i ≤ b → ∀ y, y ∈ H (tr.time i) → ∀ ell e,
-      AC.CastAt tr.projAC y i ell e → s < e.msg.slot →
-        AC.VoteExtends (tr.HonestBlocksAt H) e.msg B := by
-  exact KernelProof.late_result_prefix_votes_of_healed_at hC hBC hV
-
 /-- R2: every later-label honest cast extends each high origin within the finite horizon.
 The origin write need not precede the cast; its writer's honesty is carried by HighOrigin. Inside
 the deep quarantine by the domain induction; under the high-source cover by S2. -/
@@ -95,25 +59,6 @@ theorem ResetPremisesUpTo.origins_compatible_at
   obtain ⟨ell, hc⟩ := hv
   exact hp.high_origin_votes_before_at c hcb x₀ i₀ j₀ B₀ ho₀ hi₀ y ell e hy hc hj
 
-/-- Finite domain reduction for a cast of a node honest at it, inside the deep quarantine
-(`hpre`). -/
-theorem ResetPremisesUpTo.held_target_vote_domain_before_of_quarantine_at
-    (hp : ResetPremisesUpTo tr H proposer dg g a b)
-    {y v : Fin sp.n} {i q m : Nat} {B S : AC.Blk sp.n (List (FG.Att sp.n))}
-    (hy : y ∈ H (tr.time i)) {ell : ACLabel (goldilocksNode sp)} {e : AC.Em sp (List (FG.Att sp.n))}
-    (hcast : AC.CastAt tr.projAC y i ell e) (hib : tr.time i ≤ b)
-    (hheld : Anc (tr.HonestBlocksAt H) ell.frame.F B →
-      B ∈ AC.voterBlockTree sp e.readPoint ell.frame e.msg.slot)
-    (hS : HighOrigin tr H g v q m S) (hqb : tr.time q ≤ b) (hm : m < e.msg.slot)
-    (hBS : Compatible (tr.HonestBlocksAt H) B S)
-    (hcompare : ∀ z d n O, d < i → HighOrigin tr H g z d n O →
-      Compatible (tr.HonestBlocksAt H) B O)
-    (hpre : ResetPremisesUpTo.InQuarantine sp g b) :
-    Anc (tr.HonestBlocksAt H) B ell.frame.F ∨
-      B ∈ ell.frame.viableTree (AC.voterBlockTree sp e.readPoint ell.frame e.msg.slot) := by
-  exact KernelProof.held_target_vote_domain_before_of_quarantine_at hp hy hcast hib
-    hheld hS hqb hm hBS hcompare hpre
-
 /-- An actual bounded supporter compares its target with an older bounded high origin. -/
 theorem ResetPremisesUpTo.target_compatible_older_origin_at
     (hp : ResetPremisesUpTo tr H proposer dg g a b)
@@ -131,16 +76,6 @@ theorem ResetPremisesUpTo.target_compatible_older_origin_at
   have hcoh := Compose.Growing.honest_blocks_coherent hp.run hp.noColl
   obtain rfl : HO = HB := hcoh.1 hHO hHB (hOr.trans hBr.symm)
   exact AC.anc_total hcoh hBB hOO
-
-/-- Prior honest head support compares a target with a later bounded controlling origin. -/
-theorem ResetPremisesUpTo.target_compatible_later_origin_before_at
-    (hp : ResetPremisesUpTo tr H proposer dg g a b)
-    {x : Fin sp.n} {r m i l : Nat} {B O : AC.Blk sp.n (List (FG.Att sp.n))}
-    (ho : HighOrigin tr H g x r m O) (hri : r < i) (hrb : tr.time r ≤ b) (hlm : l < m)
-    (hsupport : ∀ z q e, q < i → Compose.Growing.HVoteAt tr H z q e →
-      l < e.msg.slot → AC.VoteExtends (tr.HonestBlocksAt H) e.msg B) :
-    Compatible (tr.HonestBlocksAt H) B O := by
-  exact KernelProof.target_compatible_later_origin_before_at hp ho hri hrb hlm hsupport
 
 end Consensus.Goldilocks.Healing.Growing
 
