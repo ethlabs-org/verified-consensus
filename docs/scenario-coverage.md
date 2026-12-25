@@ -61,10 +61,10 @@ These theorems break one condition and show what goes wrong. "Run" means a run o
   sleepy regime allows and the healthy one does not (`sleepy_with_sleeper`), a receipt one time unit too late
   (`receipt_at_deadline`). `Problem/Growth.lean` does this for growing faults. These are not runs of a protocol.
 - **Requests.** `Valset/Members.lean` computes the weights after deposits, exits and repeated requests by hand.
-- **Protocols that do nothing useful.** A silent protocol, one that never outputs and one that outputs what nobody
-  signed all fail (`Shape/Leaks.lean`: `silent`, `proposeButGenesis`, `fabricated`), and so does a system without a
-  valid run (`Problem/CorrectProtocol.lean`: `empty_valid_not_correct`). **These tests are about the
-  [older definition](system-level-definition.md).** No test rejects a protocol by the certified `Spec/Correct`.
+- **Useless protocols.** For a fixed validator set, the certified definition rejects a protocol with an output that is
+  always empty, which cannot meet both `HealthyCorrect` and `Occurs` (`Problem/Useless.lean`: `silent_rejected`), and
+  one that outputs from the start a transaction that nobody submitted (`inventor_rejected`). `Shape/Leaks.lean` and `Problem/CorrectProtocol.lean` reject more kinds, such as a system
+  without a valid run (`empty_valid_not_correct`), by the [older definition](system-level-definition.md) only.
 - **Changing sets.** `Valset/Mechanisms.lean` rejects a policy that never changes the set (`frozen_rejected`) and one
   that takes a request back (`backward_rejected`), also by an older statement
   (`ConsensusLean/Instances/Goldilocks/Milestones/TableRule/Statement.lean`).
