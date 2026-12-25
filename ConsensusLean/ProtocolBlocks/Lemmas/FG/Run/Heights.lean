@@ -63,7 +63,7 @@ theorem step_entry {gp : FG.FGParams} {σ σ' : FG.ChainState gp.n} {B : FG.FGBl
     (h : gp.stateTransition σ B = some σ') :
     (σ'.h = σ.h ∧ σ'.Th = σ.Th ∧ σ'.ThSlot = σ.ThSlot ∧
       (∀ v, (v ∈ σ.prog ∨ ∃ a ∈ B.atts, a.val = v ∧ a.h = σ.h ∧ a.T = σ.Th) → v ∈ σ'.prog) ∧
-      ¬ (gp.quorum.On σ.chain σ'.prog ∧ σ.ThSlot + gp.δt ≤ B.slot)) ∨
+      ¬ (gp.quorum.On (σ.chain ++ [B]) σ'.prog ∧ σ.ThSlot + gp.δt ≤ B.slot)) ∨
     (σ'.h = σ.h + 1 ∧ σ'.Th = B.root ∧ σ'.ThSlot = B.slot) := by
   obtain ⟨-, rfl⟩ := gp.stateTransition_eq_some.1 h
   have hP := fun v (hv : v ∈ σ.prog ∨ ∃ a ∈ B.atts, a.val = v ∧ a.h = σ.h ∧ a.T = σ.Th) =>
@@ -72,7 +72,7 @@ theorem step_entry {gp : FG.FGParams} {σ σ' : FG.ChainState gp.n} {B : FG.FGBl
   rw [he] at hP ⊢
   dsimp only at hP ⊢
   obtain ⟨F, hF, σ₁, rfl, -, hcase⟩ := FG.QuorumStep.heightEvents_cases
-    (gp.quorum.On σ.chain) gp.δt
+    (gp.quorum.On (σ.chain ++ [B])) gp.δt
     { σ with s := B.slot, L := B.root, fin := f, prog := p, target := t,
              chain := σ.chain ++ [B] }
   rcases hcase with ⟨-, he'⟩ | ⟨-, -, he'⟩ | ⟨-, hto, he'⟩ <;> rw [he']
@@ -287,7 +287,7 @@ theorem rows_prog (hr : st.Reachable acp₀) {W : NodeBlock P ACP} (hW : W ∈ s
 enters the next height. -/
 theorem cross_of_rows (hr : st.Reachable acp₀) {X Pr : NodeBlock P ACP}
     (hX : X ∈ st.tree) (hPr : Pr ∈ st.tree) (hpar : X.parent = some Pr.root)
-    (S : Finset (Fin P.n)) (hS : P.fg.quorum.On (st.σ Pr.root).chain S)
+    (S : Finset (Fin P.n)) (hS : P.fg.quorum.On ((st.σ Pr.root).chain ++ [X.fgView]) S)
     (hrow : ∀ v ∈ S, ∃ a : FG.Att P.n, a.val = v ∧ a.h = (st.σ Pr.root).h ∧
       a.T = (st.σ Pr.root).Th ∧ (a ∈ X.fgPayload ∨ st.OnChain Pr a))
     (hage : (st.σ Pr.root).ThSlot + P.fg.δt ≤ X.slot) :

@@ -159,7 +159,7 @@ private theorem stateTransition_counted {σ σ' : ChainState gp.n} {B : FGBlock 
     (h : gp.stateTransition σ B = some σ') :
     ∃ σ₀ : ChainState gp.n, σ₀.s = B.slot ∧ σ₀.h = σ.h ∧ σ₀.Th = σ.Th ∧
       σ₀.ThSlot = σ.ThSlot ∧ σ₀.hj = σ.hj ∧
-      QuorumStep.heightEvents (gp.quorum.On σ.chain) gp.δt σ₀ = σ' := by
+      QuorumStep.heightEvents (gp.quorum.On (σ.chain ++ [B])) gp.δt σ₀ = σ' := by
   obtain ⟨-, he⟩ := gp.stateTransition_eq_some.1 h
   obtain ⟨f, p, t, hf⟩ := ChainState.foldl_processAtt_eq { σ with s := B.slot } B.atts
   rw [hf] at he
@@ -185,7 +185,7 @@ theorem previousHeightJustified_justify_finalizes {σ σ' : ChainState gp.n} {B 
   obtain ⟨σ₀, -, hh₀, -, -, hj₀, he⟩ := gp.stateTransition_counted h
   have hb' : σ₀.previousHeightJustified := by
     simpa only [ChainState.previousHeightJustified, hh₀, hj₀] using hb
-  have hj' : (QuorumStep.heightEvents (gp.quorum.On σ.chain) gp.δt σ₀).hj = σ₀.h := by
+  have hj' : (QuorumStep.heightEvents (gp.quorum.On (σ.chain ++ [B])) gp.δt σ₀).hj = σ₀.h := by
     rw [he, hh₀]; exact hj
   rw [← he]
   exact (QuorumStep.previousHeightJustified_justify_finalizes
@@ -205,7 +205,7 @@ progress quorum, at a slot at least `δt` after the entry, enters the next heigh
 or times out. -/
 theorem cross_of_progress {σ σ' : ChainState gp.n} {B : FGBlock gp.n}
     (h : gp.stateTransition σ B = some σ')
-    (hq : gp.quorum.On σ.chain
+    (hq : gp.quorum.On (σ.chain ++ [B])
       (B.atts.foldl ChainState.processAtt { σ with s := B.slot }).prog)
     (hage : σ.ThSlot + gp.δt ≤ B.slot) : σ'.h = σ.h + 1 := by
   obtain ⟨-, he⟩ := gp.stateTransition_eq_some.1 h
@@ -219,7 +219,7 @@ tables).** A block whose counted state has a target quorum, at a height whose pr
 justified, justifies the entry: the loose-BJ gate does not apply. -/
 theorem justify_of_target_previousHeightNotJustified {σ σ' : ChainState gp.n} {B : FGBlock gp.n}
     (h : gp.stateTransition σ B = some σ')
-    (hq : gp.quorum.On σ.chain
+    (hq : gp.quorum.On (σ.chain ++ [B])
       (B.atts.foldl ChainState.processAtt { σ with s := B.slot }).target)
     (hnb : ¬ σ.previousHeightJustified) : σ'.hj = σ.h ∧ σ'.J = σ.Th := by
   obtain ⟨-, he⟩ := gp.stateTransition_eq_some.1 h
@@ -249,9 +249,9 @@ higher), so the gate holds, and the justification arm runs before the timeout ar
 theorem justify_of_target_previousHeightJustified {c : List (FGBlock gp.n)} {σ σ' : ChainState gp.n}
     {B : FGBlock gp.n} (hc : gp.chainState c = some σ) (h : gp.stateTransition σ B = some σ')
     (hp : (σ.hj, σ.J) ∈ σ.pending)
-    (hq : gp.quorum.On σ.chain
+    (hq : gp.quorum.On (σ.chain ++ [B])
       (B.atts.foldl ChainState.processAtt { σ with s := B.slot }).target)
-    (hf : gp.quorum.On σ.chain
+    (hf : gp.quorum.On (σ.chain ++ [B])
         ((B.atts.foldl ChainState.processAtt { σ with s := B.slot }).fin σ.hj)) :
     σ'.hj = σ.h ∧ σ'.J = σ.Th ∧ σ'.hF = σ.hj := by
   obtain ⟨-, -, -, -, -, -, -, hmem, -, -⟩ := chain_invariants gp c σ hc
@@ -269,7 +269,7 @@ target quorum justifies the entry, with no finality quorum, and keeps `h_F = h_j
 private theorem justify_of_target_finalized {c : List (FGBlock gp.n)} {σ σ' : ChainState gp.n}
     {B : FGBlock gp.n} (hc : gp.chainState c = some σ) (h : gp.stateTransition σ B = some σ')
     (hfe : σ.hF = σ.hj)
-    (hq : gp.quorum.On σ.chain
+    (hq : gp.quorum.On (σ.chain ++ [B])
       (B.atts.foldl ChainState.processAtt { σ with s := B.slot }).target) :
     σ'.hj = σ.h ∧ σ'.J = σ.Th ∧ σ'.hF = σ.hj := by
   obtain ⟨-, -, -, -, -, -, -, hmem, -, -⟩ := chain_invariants gp c σ hc
@@ -285,10 +285,10 @@ target quorum, and a finality quorum at `h_j` when the height has its previous h
 has `h_F = h_j`. -/
 theorem justify_of_target_chain {c : List (FGBlock gp.n)} {σ σ' : ChainState gp.n}
     {B : FGBlock gp.n} (hc : gp.chainState c = some σ) (h : gp.stateTransition σ B = some σ')
-    (hq : gp.quorum.On σ.chain
+    (hq : gp.quorum.On (σ.chain ++ [B])
       (B.atts.foldl ChainState.processAtt { σ with s := B.slot }).target)
     (hf : σ.previousHeightJustified → (σ.hj, σ.J) ∈ σ.pending →
-      gp.quorum.On σ.chain
+      gp.quorum.On (σ.chain ++ [B])
         ((B.atts.foldl ChainState.processAtt { σ with s := B.slot }).fin σ.hj)) :
     σ'.hj = σ.h ∧ σ'.J = σ.Th ∧ (σ.previousHeightJustified → σ'.hF = σ.hj) := by
   by_cases hb : σ.previousHeightJustified
@@ -369,7 +369,7 @@ private theorem step_stay_or_cross {σ σ' : ChainState gp.n} {B : FGBlock gp.n}
   obtain ⟨f, p, t, hf⟩ := ChainState.foldl_processAtt_eq { σ with s := B.slot } B.atts
   rw [hf] at he
   obtain ⟨F, hF, σ₁, rfl, -, hcase⟩ := QuorumStep.heightEvents_cases
-    (gp.quorum.On σ.chain) gp.δt
+    (gp.quorum.On (σ.chain ++ [B])) gp.δt
     { σ with s := B.slot, fin := f, prog := p, target := t, L := B.root, chain := σ.chain ++ [B] }
   rcases hcase with ⟨-, he'⟩ | ⟨-, -, he'⟩ | ⟨-, -, he'⟩ <;> rw [he'] at he <;> subst he
   · exact Or.inr ⟨rfl, Or.inl rfl⟩

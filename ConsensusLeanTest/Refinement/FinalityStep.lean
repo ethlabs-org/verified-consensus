@@ -3,8 +3,10 @@ public import ConsensusLean.Instances.Goldilocks.Spec.FG.State
 public import ConsensusLean.Instances.Goldilocks.Spec.FG.Client
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.FG.State
 import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Transition
-import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Accountable
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Certificates
 import Mathlib.Data.Fin.VecNotation
+public import Mathlib.Basic.Countable.Basic
+import Mathlib.Tactic.DeriveCountable
 import Mathlib.Data.Fintype.Card
 import Mathlib.Tactic.SplitIfs
 public import Mathlib.Algebra.BigOperators.Group.Finset.Defs
@@ -26,10 +28,8 @@ dynasty (`get_dynasty_weights`), whether the next seed is final, and whether all
 block pass. Rewards, weights as bounded integers, and the prefork state are left out; slots count
 from the fork.
 
-`finalized_conflict_convicts` is a guarantee about the runnable code alone, carried over from the
-model: with one unit of weight for everybody, conflicting finality convicts a third.
-`rule_too_narrow` shows where the model stops: its quorum rule can't depend on the block that is
-being processed, and the spec's quorum does. -/
+`conflicting_finality` is a guarantee about the runnable code alone, carried over from the model
+with the spec's own quorum (`specRule`): any weights, slashing in the block itself, inactivity. -/
 
 namespace Consensus.Goldilocks.Test.FinalityStep
 open FG
@@ -49,6 +49,7 @@ structure Vote (n : Nat) where
   signers : List (Fin n)
   /-- It earns a reward or records activity. Such an attestation may be stale. -/
   recorded : Bool
+  deriving Countable
 
 /-- `PendingFinality`. -/
 structure Pending (n : Nat) where
@@ -83,8 +84,6 @@ structure Block (n : Nat) where
   slot : Nat
   root : Nat
   proposer : Fin n
-  /-- An encoding of the block's whole content. -/
-  body : Nat
   votes : List (Vote n)
   active : Flags n
   slashed : Flags n
@@ -93,6 +92,7 @@ structure Block (n : Nat) where
   captured : Fin n → Nat
   sealFinal : Bool
   otherChecks : Bool
+  deriving Countable
 
 /-- `TIMEOUT_DELAY_SLOTS`, `DYNASTY_START_DELAY` and `AC_SNAPSHOT_CYCLE_LENGTH`. -/
 structure Preset where
@@ -113,9 +113,9 @@ def dynastyQuorum (b : Block n) (w : Fin n → Nat) (f : Flags n) : Bool :=
 def hasQuorum (s : State n) (b : Block n) (f : Flags n) : Bool :=
   dynastyQuorum b s.previousWeights f && dynastyQuorum b s.weights f
 
-/-- `is_well_formed_attestation_data`. -/
+/-- `is_well_formed_attestation_data`. The root `0` stands for the empty root. -/
 def wellFormed (v : Vote n) : Bool :=
-  decide (1 ≤ v.height) && v.finality.all fun p => decide (p.1 < v.height)
+  decide (1 ≤ v.height ∧ v.root ≠ 0) && v.finality.all fun p => decide (p.1 < v.height ∧ p.2 ≠ 0)
 
 def pendingPair (s : State n) : Option (Nat × Nat) := s.pending.map fun p => (p.height, p.root)
 
@@ -143,7 +143,7 @@ def countOne (v : Vote n) (s : State n) (i : Fin n) : State n :=
 
 /-- `process_attestation`. -/
 def processVote (b : Block n) (s : State n) (v : Vote n) : Option (State n) :=
-  if wellFormed v && (live s v || v.recorded) then
+  if wellFormed v && (live s v || (v.recorded && decide (v.height < s.targetHeight))) then
     some (if live s v then (v.signers.filter b.active).foldl (countOne v) s else s)
   else none
 
@@ -212,9 +212,15 @@ def attsOf (b : Block n) (s : State n) (v : Vote n) : List (Att n) :=
   if live s v then (v.signers.filter b.active).map fun i =>
     ⟨i, v.height, v.root, v.timeout, v.finality⟩ else []
 
+/-- Some encoding of blocks as numbers. -/
+noncomputable def code : Block n → Nat := (exists_injective_nat (Block n)).choose
+
+theorem code_injective : Function.Injective (code (n := n)) :=
+  (exists_injective_nat (Block n)).choose_spec
+
 /-- The model's block: the counted attestations, and the whole content as its input. -/
-def blockOf (s : State n) (b : Block n) : FGBlock n :=
-  ⟨b.root, b.slot, b.proposer, b.votes.flatMap (attsOf b (openBlock b s)), b.body⟩
+noncomputable def blockOf (s : State n) (b : Block n) : FGBlock n :=
+  ⟨b.root, b.slot, b.proposer, b.votes.flatMap (attsOf b (openBlock b s)), code b⟩
 
 /-- **The spec's state `s` stands for the model's state `σ`.** The roots of the justified and the
 finalized checkpoint match once their height is positive; before, the spec keeps the prefork
@@ -352,7 +358,7 @@ theorem att_valid {v : Vote n} {s : State n} {σ : ChainState n} (r : Rep s σ)
   obtain ⟨T, hT⟩ := Option.isSome_iff_exists.mp hs
   have hTh : σ.Th = T := by simpa [hT] using r.root
   simp only [wellFormed, Bool.and_eq_true, decide_eq_true_eq, Option.all_eq_true] at hw
-  refine ⟨⟨hw.1, fun p hp => hw.2 p (by simpa using hp)⟩, ?_⟩
+  refine ⟨⟨hw.1.1, fun p hp => (hw.2 p (by simpa using hp)).1⟩, ?_⟩
   simp only [live, onTarget, Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq, hT,
     Option.some.injEq] at hl
   rcases hl with ⟨h1, h2⟩ | ⟨⟨-, h1⟩, h2⟩
@@ -360,7 +366,7 @@ theorem att_valid {v : Vote n} {s : State n} {σ : ChainState n} (r : Rep s σ)
   · right
     simp only [credits, Bool.and_eq_true, decide_eq_true_eq] at h2
     obtain ⟨q, hq⟩ := Option.isSome_iff_exists.mp h2.1
-    refine ⟨q, by simp [hq], ?_, hw.2 q hq, ?_⟩
+    refine ⟨q, by simp [hq], ?_, (hw.2 q hq).1, ?_⟩
     · have h3 : some q = pendingPair s := hq ▸ h2.2
       rw [r.pending]
       rcases hp : s.pending with _ | p
@@ -526,7 +532,7 @@ correspond. The premise `hq` says that the model's quorum rule, at the chain so 
 quorum. -/
 theorem step_link (P : Preset) (gp : FGParams) (hd : gp.δt = P.timeoutDelay)
     {s s' : State gp.n} {σ : ChainState gp.n} (r : Rep s σ) {b : Block gp.n}
-    (hq : ∀ f, hasQuorum s b f = decide (gp.quorum.On σ.chain (voters f)))
+    (hq : ∀ f, hasQuorum s b f = decide (gp.quorum.On (σ.chain ++ [blockOf s b]) (voters f)))
     (h : step P s b = some s') :
     ∃ σ', gp.stateTransition σ (blockOf s b) = some σ' ∧ Rep s' σ' ∧
       σ'.chain = σ.chain ++ [blockOf s b] := by
@@ -542,7 +548,8 @@ theorem step_link (P : Preset) (gp : FGParams) (hd : gp.δt = P.timeoutDelay)
     root := r.root }
   obtain ⟨r1, hsame, hv⟩ := votes_rep b r₀ rfl b.votes r₀ (.rfl' _) ht
   have hs : t.targetRoot.isSome := by rw [hsame.2.2.1]; rfl
-  have hq' : ∀ f, hasQuorum t b f = decide (gp.quorum.On σ.chain (voters f)) := by
+  have hq' : ∀ f, hasQuorum t b f =
+      decide (gp.quorum.On (σ.chain ++ [blockOf s b]) (voters f)) := by
     intro f
     rw [← hq f]
     unfold hasQuorum
@@ -610,112 +617,140 @@ def slashableVotes (v w : Vote n) : Prop :=
   (∃ p ∈ w.finality, v.height = p.1 ∧ v.root ≠ p.2) ∨
   (∃ p ∈ v.finality, w.height = p.1 ∧ w.root ≠ p.2)
 
-/-- A block in which nobody is slashed or loses weight for inactivity, and that captures one unit of
-weight for everybody. -/
-def Block.Plain (b : Block n) : Prop :=
-  (∀ i, b.slashed i = false) ∧ (∀ i, b.multiplier i = 1) ∧ ∀ i, b.captured i = 1
-
 /-- The model's blocks along a run. -/
-def blocksOf (P : Preset) (s : State n) : List (Block n) → List (FGBlock n)
+noncomputable def blocksOf (P : Preset) (s : State n) : List (Block n) → List (FGBlock n)
   | [] => []
   | b :: bs => blockOf s b :: ((step P s b).elim [] fun s => blocksOf P s bs)
 
-theorem unit_quorum (hn : 1 ≤ n) {s : State n} {b : Block n} (hb : b.Plain)
-    (h1 : ∀ i, s.previousWeights i = 1) (h2 : ∀ i, s.weights i = 1) (f : Flags n) (c) :
-    hasQuorum s b f = decide ((QuorumRule.stock n hn).On c (voters f)) := by
-  have key : ∀ w : Fin n → Nat, (∀ i, w i = 1) →
-      dynastyQuorum b w f = decide ((2 * n + 2) / 3 ≤ (voters f).card) := by
-    intro w hw
-    have e1 : (∑ i, if (f i && !b.slashed i) = true then w i * b.multiplier i else 0) =
-        (voters f).card := by
-      simp only [hb.1, Bool.not_false, Bool.and_true, hw, hb.2.1, mul_one]
-      exact (Finset.card_filter _ _).symm
-    have e2 : (∑ i, w i * b.multiplier i) = n := by simp [hw, hb.2.1]
-    unfold dynastyQuorum sum
-    dsimp only
-    rw [e1, e2, Bool.eq_iff_iff]
-    simp only [Bool.and_eq_true, decide_eq_true_eq]
+/-- The flags of a set of validators. -/
+def flags (A : Finset (Fin n)) : Flags n := fun i => decide (i ∈ A)
+
+theorem flags_voters (f : Flags n) : flags (voters f) = f := by
+  funext i; simp [flags, voters]
+
+/-- Two quorums in one table of weights, under one discount, share a third of its weight. Slashed
+validators are left out of each count, by the block that counts. -/
+theorem share_third {b b' : Block n} {w : Fin n → Nat} {A A' : Finset (Fin n)}
+    (hm : b'.multiplier = b.multiplier) (h : dynastyQuorum b w (flags A) = true)
+    (h' : dynastyQuorum b' w (flags A') = true) :
+    0 < sum (fun i => w i * b.multiplier i) ∧
+      sum (fun i => w i * b.multiplier i) ≤ 3 * ∑ i ∈ A ∩ A', w i * b.multiplier i := by
+  have le : ∀ (c : Block n) (B : Finset (Fin n)), c.multiplier = b.multiplier →
+      sum (fun i => if flags B i && !c.slashed i then w i * c.multiplier i else 0) ≤
+        ∑ i ∈ B, w i * b.multiplier i := by
+    intro c B hc
+    unfold sum
+    rw [← Finset.sum_filter, hc]
+    exact Finset.sum_le_sum_of_subset fun i hi => by simp_all [flags]
+  simp only [dynastyQuorum, Bool.and_eq_true, decide_eq_true_eq, hm] at h h'
+  have h1 := le b A rfl
+  have h2 := le b' A' hm
+  rw [hm] at h2
+  simp only [Bool.and_eq_true] at h1 h2
+  have h3 := Finset.sum_union_inter (s₁ := A) (s₂ := A') (f := fun i => w i * b.multiplier i)
+  have h4 : ∑ i ∈ A ∪ A', w i * b.multiplier i ≤ sum fun i => w i * b.multiplier i :=
+    Finset.sum_le_sum_of_subset (Finset.subset_univ _)
+  have h5 : ∑ i ∈ A, w i * b.multiplier i ≤ sum fun i => w i * b.multiplier i :=
+    Finset.sum_le_sum_of_subset (Finset.subset_univ _)
+  omega
+
+theorem dynastyQuorum_mono {b : Block n} {w : Fin n → Nat} {A A' : Finset (Fin n)} (hs : A ⊆ A')
+    (h : dynastyQuorum b w (flags A) = true) : dynastyQuorum b w (flags A') = true := by
+  have : sum (fun i => if flags A i && !b.slashed i then w i * b.multiplier i else 0) ≤
+      sum fun i => if flags A' i && !b.slashed i then w i * b.multiplier i else 0 := by
+    refine Finset.sum_le_sum fun i _ => ?_
+    by_cases h1 : i ∈ A
+    · simp [flags, h1, hs h1]
+    · simp [flags, h1]
+  simp only [dynastyQuorum, Bool.and_eq_true, decide_eq_true_eq] at h this ⊢
+  omega
+
+open Classical in
+/-- **The spec's quorum as a rule of the model.** It reads the blocks of the chain back, runs the
+code on all but the last, and asks `has_quorum` for the last. So real weights, slashing in the block
+itself and inactivity discounts are all in it, and nothing in the model names them. -/
+noncomputable def specRule (P : Preset) (s₀ : State n) : QuorumRule n where
+  pass c A := decide (∃ bs b s, c.map FGBlock.input = (bs ++ [b]).map code ∧
+    run P s₀ bs = some s ∧ hasQuorum s b (flags A) = true)
+  mono h hS := by
+    obtain ⟨bs, b, s, h1, h2, h3⟩ := of_decide_eq_true hS
+    refine decide_eq_true ⟨bs, b, s, h1, h2, ?_⟩
+    rw [hasQuorum, Bool.and_eq_true] at h3 ⊢
+    exact ⟨dynastyQuorum_mono h h3.1, dynastyQuorum_mono h h3.2⟩
+  meet hS hT := by
+    obtain ⟨bs, b, s, h1, h2, h3⟩ := of_decide_eq_true hS
+    obtain ⟨bs', b', s', h1', h2', h3'⟩ := of_decide_eq_true hT
+    obtain ⟨rfl, e⟩ := List.append_inj' (code_injective.list_map (h1.symm.trans h1')) rfl
+    obtain rfl : b = b' := by simpa using e
+    obtain rfl : s = s' := Option.some.inj (h2.symm.trans h2')
+    rw [hasQuorum, Bool.and_eq_true] at h3 h3'
+    have := share_third rfl h3.2 h3'.2
+    rw [Finset.nonempty_iff_ne_empty]
+    intro h0
+    rw [h0, Finset.sum_empty] at this
     omega
-  unfold hasQuorum
-  rw [key _ h1, key _ h2, Bool.and_self]
-  simp [QuorumRule.On, QuorumRule.stock]
 
-/-- Everybody weighs one unit in every table. -/
-def Units (s : State n) : Prop :=
-  (∀ i, s.previousWeights i = 1) ∧ (∀ i, s.weights i = 1) ∧ ∀ i, s.nextWeights i = 1
+theorem specRule_iff {P : Preset} {s₀ : State n} {c : List (FGBlock n)} {A : Finset (Fin n)} :
+    (specRule P s₀).On c A ↔ ∃ bs b s, c.map FGBlock.input = (bs ++ [b]).map code ∧
+      run P s₀ bs = some s ∧ hasQuorum s b (flags A) = true := by
+  simp [QuorumRule.On, specRule]
 
-theorem count_units (v : Vote n) (l : List (Fin n)) {s : State n} (h : Units s) :
-    Units (l.foldl (countOne v) s) := by
-  induction l generalizing s with
-  | nil => exact h
-  | cons i l ih =>
-    refine ih ?_
-    unfold countOne
-    dsimp only
-    split_ifs <;> exact h
+theorem specRule_on {P : Preset} {s₀ s : State n} {bs : List (Block n)} {b : Block n}
+    {c : List (FGBlock n)} (hc : c.map FGBlock.input = (bs ++ [b]).map code)
+    (hs : run P s₀ bs = some s) (f : Flags n) :
+    hasQuorum s b f = decide ((specRule P s₀).On c (voters f)) := by
+  rw [Bool.eq_iff_iff, decide_eq_true_iff]
+  constructor
+  · exact fun h => specRule_iff.2 ⟨bs, b, s, hc, hs, by rwa [flags_voters]⟩
+  · intro h
+    obtain ⟨bs', b', s', h1, h2, h3⟩ := specRule_iff.1 h
+    obtain ⟨rfl, e⟩ := List.append_inj' (code_injective.list_map (h1.symm.trans hc)) rfl
+    obtain rfl : b' = b := by simpa using e
+    obtain rfl : s' = s := Option.some.inj (h2.symm.trans hs)
+    rwa [flags_voters] at h3
 
-theorem votes_units (b : Block n) (vs : List (Vote n)) {s t : State n} (h : Units s)
-    (ht : processVotes b s vs = some t) : Units t := by
-  induction vs generalizing s with
-  | nil => obtain rfl : s = t := by simpa [processVotes] using ht
-           exact h
-  | cons v vs ih =>
-    simp only [processVotes, processVote] at ht
-    split_ifs at ht
-    · exact ih (count_units v _ h) ht
-    · exact ih h ht
-    · simp at ht
+theorem run_append (P : Preset) (s : State n) (bs cs : List (Block n)) :
+    run P s (bs ++ cs) = (run P s bs).bind fun s => run P s cs := by
+  induction bs generalizing s with
+  | nil => rfl
+  | cons b bs ih =>
+    simp only [run, List.cons_append, Option.bind_assoc]
+    exact Option.bind_congr fun t _ => ih t
 
-theorem advance_units (P : Preset) {b : Block n} (hb : ∀ i, b.captured i = 1) {s : State n}
-    (h : Units s) : Units (advanceHeight P b s) := by
-  unfold advanceHeight
-  dsimp only
-  split_ifs
-  · exact ⟨h.2.1, h.2.2, hb⟩
-  · exact h
-
-theorem step_units {P : Preset} {s s' : State n} {b : Block n} (hb : ∀ i, b.captured i = 1)
-    (h : step P s b = some s') (hu : Units s) : Units s' := by
-  unfold step at h
-  split_ifs at h
-  obtain ⟨t, ht, rfl⟩ := Option.map_eq_some_iff.1 h
-  have h1 : Units t := votes_units b _ (s := openBlock b s) hu ht
-  have h2 : Units (finalizePending b t) := by
-    unfold finalizePending
-    split
-    · split_ifs <;> exact h1
-    · exact h1
-  unfold processHeightEvents
-  dsimp only
-  split_ifs
-  · exact advance_units P hb h2
-  · exact advance_units P hb h2
-  · exact h2
-
-/-- **The link for a chain**, with one unit of weight for everybody. -/
-theorem run_link (P : Preset) (gp : FGParams) (hd : gp.δt = P.timeoutDelay)
-    (hQ : gp.quorum = .stock gp.n gp.hn) (bs : List (Block gp.n)) (hb : ∀ b ∈ bs, b.Plain)
-    {s s' : State gp.n} {σ : ChainState gp.n} (r : Rep s σ) (hu : Units s)
-    (h : run P s bs = some s') :
+/-- **The link for a chain**, with the spec's own quorum: any weights, slashing and inactivity. -/
+theorem run_link (P : Preset) (gp : FGParams) (hd : gp.δt = P.timeoutDelay) {s₀ : State gp.n}
+    (hQ : gp.quorum = specRule P s₀) (bs : List (Block gp.n)) (pre : List (Block gp.n))
+    {s s' : State gp.n} {σ : ChainState gp.n} (r : Rep s σ) (h₀ : run P s₀ pre = some s)
+    (hc : σ.chain.map FGBlock.input = pre.map code) (h : run P s bs = some s') :
     ∃ σ', (blocksOf P s bs).foldl (fun o B => o.bind fun σ => gp.stateTransition σ B) (some σ) =
       some σ' ∧ Rep s' σ' := by
-  induction bs generalizing s σ with
+  induction bs generalizing s σ pre with
   | nil =>
     obtain rfl : s = s' := by simpa [run] using h
     exact ⟨σ, rfl, r⟩
   | cons b bs ih =>
     obtain ⟨t, ht, h'⟩ := Option.bind_eq_some_iff.1 h
-    have hp := hb b (by simp)
-    obtain ⟨τ, h1, h2, -⟩ := step_link P gp hd r
-      (fun f => by rw [hQ]; exact unit_quorum gp.hn hp hu.1 hu.2.1 f _) ht
-    obtain ⟨σ', h3, h4⟩ := ih (fun b hb' => hb b (by simp [hb'])) h2 (step_units hp.2.2 ht hu) h'
+    have hc' : (σ.chain ++ [blockOf s b]).map FGBlock.input = (pre ++ [b]).map code := by
+      simp [hc, blockOf]
+    obtain ⟨τ, h1, h2, h5⟩ := step_link P gp hd r
+      (fun f => by rw [hQ]; exact specRule_on hc' h₀ f) ht
+    obtain ⟨σ', h3, h4⟩ := ih (pre ++ [b]) h2 (by simp [run_append, h₀, run, ht])
+      (by rw [h5]; exact hc') h'
     refine ⟨σ', ?_, h4⟩
     simp only [blocksOf, ht, List.foldl_cons, Option.bind_some, h1, Option.elim_some]
     exact h3
 
-theorem fork_rep (gp : FGParams) (prefork : Nat) :
-    Rep (forkState gp.genesis prefork fun _ => 1) (ChainState.init gp) := by
+theorem fork_rep (gp : FGParams) (prefork : Nat) (w : Fin gp.n → Nat) :
+    Rep (forkState gp.genesis prefork w) (ChainState.init gp) := by
   constructor <;> simp [forkState, ChainState.init, voters_none]
+
+theorem inputs_of_blocks (P : Preset) (bs : List (Block n)) {s s' : State n}
+    (h : run P s bs = some s') : (blocksOf P s bs).map FGBlock.input = bs.map code := by
+  induction bs generalizing s with
+  | nil => rfl
+  | cons b bs ih =>
+    obtain ⟨t, ht, h'⟩ := Option.bind_eq_some_iff.1 h
+    simp [blocksOf, ht, ih h', blockOf]
 
 theorem atts_of_blocks (P : Preset) (bs : List (Block n)) (s : State n) {a : Att n}
     (h : a ∈ (blocksOf P s bs).flatMap FGBlock.atts) :
@@ -750,81 +785,106 @@ theorem roots_of_blocks (P : Preset) (bs : List (Block n)) (s : State n) {x : Na
       · rw [hs] at h
         exact .inr (ih t h)
 
-/-- **Conflicting finality in the runnable code convicts a third of the validators.** Two chains of
-blocks start at the same fork state, each validator has one unit of weight throughout, and the code
-accepts both. If each finalizes a block that the other does not contain, then a third of the
-validators signed slashable pairs of attestations contained in the two chains. -/
-theorem finalized_conflict_convicts (P : Preset) (hn : 1 ≤ n) (g prefork : Nat)
-    {bs bs' : List (Block n)} (hb : ∀ b ∈ bs, b.Plain) (hb' : ∀ b ∈ bs', b.Plain)
-    {s s' : State n} (h : run P (forkState g prefork fun _ => 1) bs = some s)
-    (h' : run P (forkState g prefork fun _ => 1) bs' = some s')
+/-- A finality count and the certificate with which the other chain left that height, for any quorum
+rule: whoever signed both is slashable. -/
+theorem certificates_clash (gp : FGParams) {c₁ c₂ : List (FGBlock gp.n)} {σ₁ σ₂ : ChainState gp.n}
+    (h₁ : gp.chainState c₁ = some σ₁) (h₂ : gp.chainState c₂ = some σ₂) (hF : 1 ≤ σ₁.hF)
+    (hlt : σ₁.hF < σ₂.h) (hnot : σ₁.F ∉ gp.roots c₂) :
+    ∃ d₁ S₁ d₂ S₂, d₁ <+: c₁ ∧ gp.quorum.On d₁ S₁ ∧ d₂ <+: c₂ ∧ gp.quorum.On d₂ S₂ ∧
+      ∀ v ∈ S₁ ∩ S₂, ∃ a ∈ gp.chainAtts c₁, ∃ b ∈ gp.chainAtts c₂, a.val = v ∧ slashable a b := by
+  obtain ⟨d₁, D₁, S₁, hd₁, hS₁, -⟩ := (gp.certified h₁).final hF
+  obtain ⟨d₂, D₂, x, S₂, hd₂, hS₂, hx, -⟩ := (gp.certified h₂).leaves _ hF hlt
+  refine ⟨_, S₁, _, S₂, hd₁, let ⟨_, _, _, _, h, _⟩ := hS₁; h, hd₂,
+    hS₂.elim (fun ⟨_, _, _, _, h, _⟩ => h) fun ⟨_, _, _, _, h, _⟩ => h, fun v hv => ?_⟩
+  obtain ⟨a, ha, b, hb, h⟩ := hS₁.slashable_of_leavesBy hS₂ (fun e => hnot (e ▸ hx)) v hv
+  exact ⟨a, (hd₁.sublist.flatMap _).subset ha, b, (hd₂.sublist.flatMap _).subset hb, h⟩
+
+/-- The code counted `A` as a quorum for a block of `bs`, in the state `t` before that block. -/
+def CountedOn (P : Preset) (s₀ : State n) (bs : List (Block n)) (t : State n) (b : Block n)
+    (A : Finset (Fin n)) : Prop :=
+  ∃ pre, pre ++ [b] <+: bs ∧ run P s₀ pre = some t ∧ hasQuorum t b (flags A) = true
+
+/-- `i` signed two slashable attestations contained in the blocks `bs`. -/
+def Convicted (bs : List (Block n)) (i : Fin n) : Prop :=
+  ∃ v ∈ bs.flatMap Block.votes, ∃ w ∈ bs.flatMap Block.votes,
+    i ∈ v.signers ∧ i ∈ w.signers ∧ slashableVotes v w
+
+/-- **Conflicting finality in the runnable code, for any weights.** The code accepts two chains from
+one fork state, and each finalizes a block that the other does not contain. Then it counted a quorum
+`A` for a block of the one and a quorum `A'` for a block of the other, and whoever is in both signed
+slashable attestations that the chains contain. Weights, slashing and inactivity scores are
+arbitrary, and may differ between the chains. How much stake `A` and `A'` share is a question about
+the weights alone: `share_third` answers it if both use one table and one discount. -/
+theorem conflicting_finality (P : Preset) (hn : 1 ≤ n) (g prefork : Nat) (w : Fin n → Nat)
+    {bs bs' : List (Block n)} {s s' : State n} (h : run P (forkState g prefork w) bs = some s)
+    (h' : run P (forkState g prefork w) bs' = some s')
     (hF : 0 < s.finalized.1) (hF' : 0 < s'.finalized.1)
     (hc : s.finalized.2 ∉ g :: bs'.map Block.root) (hc' : s'.finalized.2 ∉ g :: bs.map Block.root) :
-    ∃ S : Finset (Fin n), n ≤ 3 * S.card ∧ ∀ i ∈ S,
-      ∃ v ∈ (bs ++ bs').flatMap Block.votes, ∃ w ∈ (bs ++ bs').flatMap Block.votes,
-        i ∈ v.signers ∧ i ∈ w.signers ∧ slashableVotes v w := by
-  let gp : FGParams := { n := n, hn := hn, δt := P.timeoutDelay, genesis := g }
-  have : gp.StockRule := ⟨rfl⟩
-  obtain ⟨σ, h1, r⟩ := run_link P gp rfl rfl bs hb (fork_rep gp prefork)
-    ⟨fun _ => rfl, fun _ => rfl, fun _ => rfl⟩ h
-  obtain ⟨σ', h1', r'⟩ := run_link P gp rfl rfl bs' hb' (fork_rep gp prefork)
-    ⟨fun _ => rfl, fun _ => rfl, fun _ => rfl⟩ h'
+    ∃ t b A t' b' A', CountedOn P (forkState g prefork w) bs t b A ∧
+      CountedOn P (forkState g prefork w) bs' t' b' A' ∧
+      ∀ i ∈ A ∩ A', Convicted (bs ++ bs') i := by
+  set s₀ : State n := forkState g prefork w
+  let gp : FGParams := { n := n, hn := hn, δt := P.timeoutDelay, genesis := g
+                         quorum := specRule P s₀ }
+  obtain ⟨σ, h1, r⟩ := run_link P gp rfl rfl bs [] (fork_rep gp prefork w) rfl rfl h
+  obtain ⟨σ', h1', r'⟩ := run_link P gp rfl rfl bs' [] (fork_rep gp prefork w) rfl rfl h'
   have hroot : ∀ (bs : List (Block n)) s x, x ∉ g :: bs.map Block.root →
       x ∉ gp.roots (blocksOf P s bs) := fun bs s x hx hm => hx <| by
     rcases List.mem_cons.1 hm with hm | hm
     · exact hm ▸ List.mem_cons_self
     · exact List.mem_cons_of_mem _ (roots_of_blocks P bs s hm)
-  obtain ⟨S, hS, hv⟩ := accountable_safety gp _ _ σ σ' h1 h1'
-    (r.F hF ▸ hroot _ _ _ hc) (r'.F hF' ▸ hroot _ _ _ hc')
-  refine ⟨S, by have : gp.q = (2 * n + 2) / 3 := rfl
-                change 2 * gp.q - n ≤ _ at hS
-                omega, fun i hi => ?_⟩
-  have vote : ∀ a ∈ gp.chainAtts (blocksOf P (forkState g prefork fun _ => 1) bs) ++
-      gp.chainAtts (blocksOf P (forkState g prefork fun _ => 1) bs'),
-      ∃ v ∈ (bs ++ bs').flatMap Block.votes, a.val ∈ v.signers ∧ a = attOf v a.val := by
-    intro a ha
-    rw [List.flatMap_append]
-    rcases List.mem_append.1 ha with ha | ha
-    · obtain ⟨v, hv, h⟩ := atts_of_blocks P bs _ ha
-      exact ⟨v, List.mem_append_left _ hv, h⟩
-    · obtain ⟨v, hv, h⟩ := atts_of_blocks P bs' _ ha
-      exact ⟨v, List.mem_append_right _ hv, h⟩
-  obtain ⟨a, ha, a', ha', rfl, hval, hsl⟩ := hv i hi
-  obtain ⟨v, hv, hi1, e⟩ := vote a ha
-  obtain ⟨w, hw, hi2, e'⟩ := vote a' ha'
-  refine ⟨v, hv, w, hw, hi1, hval ▸ hi2, ?_⟩
-  rw [e, e'] at hsl
-  rcases hsl with ⟨p, hp, h2⟩ | ⟨p, hp, h2⟩ | ⟨h2, h3, h4, h5⟩
-  · exact .inr (.inr ⟨p, by simpa using hp, h2⟩)
-  · exact .inr (.inl ⟨p, by simpa using hp, h2⟩)
-  · exact .inl ⟨h3, h4, h2, h5⟩
-
-/-! ## Where the setting is too narrow -/
-
-/-- **The model's quorum rule can't read what the spec's quorum reads.** The model decides the
-quorum from the chain before the block. The spec leaves out validators slashed by this very block,
-and discounts by scores that depend on the block's slot. Here one state and one set of flags pass
-for one block and fail for another, so no `QuorumRule` satisfies the premise of `step_link` for
-both. -/
-theorem rule_too_narrow : ∃ (s : State 3) (b b' : Block 3) (f : Flags 3),
-    ∀ (Q : QuorumRule 3) (c : List (FGBlock 3)),
-      ¬ (hasQuorum s b f = decide (Q.On c (voters f)) ∧
-        hasQuorum s b' f = decide (Q.On c (voters f))) := by
-  let b (x : Bool) : Block 3 := ⟨1, 1, 0, 0, [], fun _ => true, fun i => x && decide (i = 0),
-    fun _ => 1, fun _ => 1, true, true⟩
-  refine ⟨forkState 0 0 fun _ => 1, b false, b true, ![true, true, false], fun Q c h => ?_⟩
-  have := h.1.trans h.2.symm
-  revert this
-  decide
+  -- a quorum that the model counted is one that the code counted
+  have counted : ∀ {bs : List (Block n)} {s d S}, run P s₀ bs = some s →
+      d <+: blocksOf P s₀ bs → gp.quorum.On d S → ∃ t b, CountedOn P s₀ bs t b S := by
+    intro bs s d S h hd hS
+    obtain ⟨pre, b, t, e, h2, h3⟩ := specRule_iff.1 hS
+    refine ⟨t, b, pre, ?_, h2, h3⟩
+    have := hd.map FGBlock.input
+    rw [e, inputs_of_blocks P bs h] at this
+    exact (List.prefix_map_iff_of_injective code_injective).1 this
+  -- a slashable pair of the model is one of the code
+  have vote : ∀ (bs : List (Block n)), ∀ a ∈ gp.chainAtts (blocksOf P s₀ bs),
+      ∃ v ∈ bs.flatMap Block.votes, a.val ∈ v.signers ∧ a = attOf v a.val :=
+    fun bs a ha => atts_of_blocks P bs _ ha
+  have pair : ∀ {bs₁ bs₂ : List (Block n)} {i : Fin n},
+      (∃ a ∈ gp.chainAtts (blocksOf P s₀ bs₁), ∃ b ∈ gp.chainAtts (blocksOf P s₀ bs₂),
+        a.val = i ∧ slashable a b) → ∃ v ∈ bs₁.flatMap Block.votes,
+          ∃ w ∈ bs₂.flatMap Block.votes, i ∈ v.signers ∧ i ∈ w.signers ∧ slashableVotes v w := by
+    rintro bs₁ bs₂ i ⟨a, ha, a', ha', rfl, hval, hsl⟩
+    obtain ⟨v, hv, hi1, e⟩ := vote _ a ha
+    obtain ⟨w, hw, hi2, e'⟩ := vote _ a' ha'
+    refine ⟨v, hv, w, hw, hi1, hval ▸ hi2, ?_⟩
+    rw [e, e'] at hsl
+    rcases hsl with ⟨p, hp, h2⟩ | ⟨p, hp, h2⟩ | ⟨h2, h3, h4, h5⟩
+    · exact .inr (.inr ⟨p, by simpa using hp, h2⟩)
+    · exact .inr (.inl ⟨p, by simpa using hp, h2⟩)
+    · exact .inl ⟨h3, h4, h2, h5⟩
+  have hb := r.below
+  have hb' := r'.below
+  rcases le_total s.finalized.1 s'.finalized.1 with hle | hle
+  · obtain ⟨d₁, S₁, d₂, S₂, hd₁, hq₁, hd₂, hq₂, hv⟩ := certificates_clash gp h1 h1'
+      (by rw [r.hF]; exact hF) (by rw [r.hF, r'.height]; omega) (r.F hF ▸ hroot _ _ _ hc)
+    obtain ⟨t, b, H⟩ := counted h hd₁ hq₁
+    obtain ⟨t', b', H'⟩ := counted h' hd₂ hq₂
+    refine ⟨t, b, S₁, t', b', S₂, H, H', fun i hi => ?_⟩
+    obtain ⟨v, hv, w, hw, h⟩ := pair (hv i hi)
+    exact ⟨v, by simp_all, w, by simp_all, h⟩
+  · obtain ⟨d₁, S₁, d₂, S₂, hd₁, hq₁, hd₂, hq₂, hv⟩ := certificates_clash gp h1' h1
+      (by rw [r'.hF]; exact hF') (by rw [r'.hF, r.height]; omega) (r'.F hF' ▸ hroot _ _ _ hc')
+    obtain ⟨t, b, H⟩ := counted h' hd₁ hq₁
+    obtain ⟨t', b', H'⟩ := counted h hd₂ hq₂
+    refine ⟨t', b', S₂, t, b, S₁, H', H, fun i hi => ?_⟩
+    obtain ⟨v, hv, w, hw, h⟩ := pair (hv i (Finset.inter_comm S₂ S₁ ▸ hi))
+    exact ⟨v, by simp_all, w, by simp_all, h⟩
 
 /-- The code runs: with four validators, two blocks that each carry the votes of three of them
 justify heights 1 and 2 and finalize height 1, whose target is the fork's block. -/
-theorem two_blocks_finalize : ((run (n := 4) ⟨8, 8, 64⟩ (forkState 0 0 fun _ => 1)
-    [⟨1, 10, 0, 0, [⟨1, 0, false, none, [0, 1, 2], true⟩], fun _ => true, fun _ => false,
+theorem two_blocks_finalize : ((run (n := 4) ⟨8, 8, 64⟩ (forkState 5 0 fun _ => 1)
+    [⟨1, 10, 0, [⟨1, 5, false, none, [0, 1, 2], true⟩], fun _ => true, fun _ => false,
         fun _ => 1, fun _ => 1, true, true⟩,
-      ⟨2, 20, 0, 0, [⟨2, 10, false, some (1, 0), [0, 1, 2], true⟩], fun _ => true, fun _ => false,
+      ⟨2, 20, 0, [⟨2, 10, false, some (1, 5), [0, 1, 2], true⟩], fun _ => true, fun _ => false,
         fun _ => 1, fun _ => 1, true, true⟩]).map fun s => (s.finalized, s.justified)) =
-    some ((1, 0), (2, 10)) := by decide
+    some ((1, 5), (2, 10)) := by decide
 
 end Consensus.Goldilocks.Test.FinalityStep
 end

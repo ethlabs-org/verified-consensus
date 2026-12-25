@@ -76,7 +76,7 @@ theorem certsAgree_of_margin [P.fg.StockRule]
       tr.HoldsBy H b y i X → tr.HoldsBy H b z k W →
       c ++ [B] <+: ((tr.state y i).fg.σ X.root).chain →
       d ++ [D] <+: ((tr.state z k).fg.σ W.root).chain →
-      P.fg.quorum.On c S → P.fg.quorum.On d T →
+      P.fg.quorum.On (c ++ [B]) S → P.fg.quorum.On (d ++ [D]) T →
       ¬ ∀ v ∈ S ∩ T, ∃ a ∈ P.fg.chainAtts (c ++ [B]), ∃ e ∈ P.fg.chainAtts (d ++ [D]),
         a.val = v ∧ FG.slashable a e := by
     rintro y i X z k W c B d D S T ⟨t, ht, htb, hi, hy, hX⟩ ⟨u, hu, hub, hk, hz, hW⟩ hc hd
@@ -100,7 +100,7 @@ theorem certsAgree_of_margin [P.fg.StockRule]
   constructor
   · intro y i X z k W c B d D j x x' S T hX hW hc hd hS hT
     by_contra hne
-    have hT' : P.fg.quorum.On d T := by
+    have hT' : P.fg.quorum.On (d ++ [D]) T := by
       rcases hT with ⟨_, _, _, _, h, _⟩ | ⟨_, _, _, _, h, _⟩ <;> exact h
     exact key hX hW hc hd hS.choose_spec.choose_spec.2.2.1 hT' (hS.slashable_of_leavesBy hT hne)
   · intro y i X z k W c B d D j x x' S T hX hW hc hd hS hT

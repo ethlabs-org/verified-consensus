@@ -197,14 +197,14 @@ variable (gp : FGParams)
 /-- `state_transition`: the assertions (increasing slot, every
 attestation well formed and valid against the parent's state), then count the
 attestations in order, set the latest block, append it to the chain, and run the height events with
-the quorum rule at the parent's chain. `none`: refused.
+the quorum rule at the chain up to `B`. `none`: refused.
 Proposer-role syntax is checked when decoding the wire block; membership
 in the run's selected proposer role is checked before the block arrives
 (`Run.accepts`). -/
 def stateTransition (σ : ChainState gp.n) (B : FGBlock gp.n) : Option (ChainState gp.n) :=
   if σ.s < B.slot ∧
       ∀ a ∈ B.atts, a.WellFormed ∧ σ.validAtt a then
-    some (QuorumStep.heightEvents (gp.quorum.On σ.chain) gp.δt
+    some (QuorumStep.heightEvents (gp.quorum.On (σ.chain ++ [B])) gp.δt
       { B.atts.foldl ChainState.processAtt { σ with s := B.slot } with
         L := B.root, chain := σ.chain ++ [B] })
   else none

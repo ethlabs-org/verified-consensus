@@ -28,7 +28,7 @@ private theorem step_pending_just {gp : FG.FGParams} {σ σ' : FG.ChainState gp.
   obtain ⟨f, pr, t, he⟩ := FG.ChainState.foldl_processAtt_eq { σ with s := B.slot } B.atts
   rw [he]
   obtain ⟨F, hF, σ₁, rfl, -, hcase⟩ := FG.QuorumStep.heightEvents_cases
-    (gp.quorum.On σ.chain) gp.δt
+    (gp.quorum.On (σ.chain ++ [B])) gp.δt
     { σ with s := B.slot, L := B.root, fin := f, prog := pr, target := t,
              chain := σ.chain ++ [B] }
   rcases hcase with ⟨-, he'⟩ | ⟨-, -, he'⟩ | ⟨-, -, he'⟩ <;> rw [he'] <;> intro q hq

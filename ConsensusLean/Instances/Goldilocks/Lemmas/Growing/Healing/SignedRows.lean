@@ -114,7 +114,8 @@ theorem justify_of_signed_rows'_upTo_at
     {X Pr : AC.Blk sp.n (List (FG.Att sp.n))}
     (hX : tr.ProposesAt p kX X) (hvx : v + ΔF ≤ tr.time kX) (hkb : tr.time kX ≤ b)
     (hpar : X.parent = some Pr.root)
-    (S : Finset (Fin sp.n)) (hS : sp.toParams.quorum.On ((tr.state p kX).fg.σ Pr.root).chain S)
+    (S : Finset (Fin sp.n))
+    (hS : sp.toParams.quorum.On (((tr.state p kX).fg.σ Pr.root).chain ++ [X.fgView]) S)
     (hsig : ∀ y ∈ S, ∃ k att, y ∈ H (v + hold) ∧ tr.SignAt y k att ∧ tr.time k ≤ v ∧
       att.h = ((tr.state p kX).fg.σ Pr.root).h ∧
       att.T = ((tr.state p kX).fg.σ Pr.root).Th ∧ att.timeout = false ∧

@@ -37,12 +37,14 @@ variable {P : Params} {ACP : Type} {acp₀ : ACP} {st : Store P ACP}
 def _root_.Consensus.Goldilocks.Store.SameEntryAs (st : Store P ACP)
     (W : NodeBlock P ACP) : Prop :=
   ∀ A ∈ st.tree, (st.σ A.root).h = (st.σ W.root).h → (st.σ A.root).Th = (st.σ W.root).Th →
-    ∀ S, P.fg.quorum.On (st.σ A.root).chain S → P.fg.quorum.On (st.σ W.root).chain S
+    ∀ S D E, P.fg.quorum.On ((st.σ A.root).chain ++ [D]) S →
+      P.fg.quorum.On ((st.σ W.root).chain ++ [E]) S
 
 theorem _root_.Consensus.Goldilocks.Store.sameEntryAs_iff {W : NodeBlock P ACP} :
     st.SameEntryAs W ↔ ∀ A ∈ st.tree, (st.σ A.root).h = (st.σ W.root).h →
-      (st.σ A.root).Th = (st.σ W.root).Th → ∀ S, P.fg.quorum.On (st.σ A.root).chain S →
-        P.fg.quorum.On (st.σ W.root).chain S := by rfl
+      (st.σ A.root).Th = (st.σ W.root).Th → ∀ S D E,
+        P.fg.quorum.On ((st.σ A.root).chain ++ [D]) S →
+          P.fg.quorum.On ((st.σ W.root).chain ++ [E]) S := by rfl
 
 /-- The state of a held block is certified on the chain that it records. -/
 theorem held_certified (hr : st.Reachable acp₀) {B : NodeBlock P ACP} (hB : B ∈ st.tree) :
@@ -133,7 +135,7 @@ theorem _root_.Consensus.Goldilocks.Store.CertRows.left {G : FG.Att P.n → Prop
     ∃ Z ∈ st.tree, st.Anc Z X ∧ (st.σ Z.root).h = h ∧
       ∃ Y ∈ st.tree, st.Anc Y X ∧ ∃ a ∈ Y.fgPayload, G a ∧ a.h = h ∧ a.T = (st.σ Z.root).Th := by
   obtain ⟨d, D, x, S, hd, hS, -, hv⟩ := (held_certified hr hX).2.leaves _ h1 hlt
-  obtain ⟨τ, hτ, hQ, eh, rfl⟩ : ∃ τ, P.fg.chainState d = some τ ∧ P.fg.quorum.On d S ∧
+  obtain ⟨τ, hτ, hQ, eh, rfl⟩ : ∃ τ, P.fg.chainState d = some τ ∧ P.fg.quorum.On (d ++ [D]) S ∧
       τ.h = h ∧ τ.Th = x := by
     rcases hS with ⟨τ, _, h, _, hQ, e₁, e₂, _⟩ | ⟨τ, _, h, _, hQ, e₁, e₂, _⟩ <;>
       exact ⟨τ, h, hQ, e₁, e₂⟩
@@ -281,7 +283,7 @@ theorem certsAgreeWith_of_safe [P.fg.StockRule] (hR₁ : st₁.Reachable acp₀)
       a.val ∈ V → ¬ FG.slashable a b) : st₁.CertsAgreeWith st₂ := by
   have key : ∀ {X W c B d D S T}, X ∈ st₁.tree → W ∈ st₂.tree →
       c ++ [B] <+: (st₁.σ X.root).chain → d ++ [D] <+: (st₂.σ W.root).chain →
-      P.fg.quorum.On c S → P.fg.quorum.On d T →
+      P.fg.quorum.On (c ++ [B]) S → P.fg.quorum.On (d ++ [D]) T →
       ¬ ∀ v ∈ S ∩ T, ∃ a ∈ P.fg.chainAtts (c ++ [B]), ∃ b ∈ P.fg.chainAtts (d ++ [D]),
         a.val = v ∧ FG.slashable a b := by
     intro X W c B d D S T hX hW hc hd hS hT hw
@@ -325,7 +327,7 @@ theorem certsAgreeWith_of_convicted [P.fg.StockRule] {st₁ st₂ : Store P ACP}
         a.val = v ∧ FG.slashable a e) → 3 * W.card < P.n) : st₁.CertsAgreeWith st₂ := by
   have key : ∀ {X W c B d D} {S T : Finset (Fin P.n)}, X ∈ st₁.tree → W ∈ st₂.tree →
       c ++ [B] <+: (st₁.σ X.root).chain → d ++ [D] <+: (st₂.σ W.root).chain →
-      P.fg.quorum.On c S → P.fg.quorum.On d T →
+      P.fg.quorum.On (c ++ [B]) S → P.fg.quorum.On (d ++ [D]) T →
       ¬ ∀ v ∈ S ∩ T, ∃ a ∈ P.fg.chainAtts (c ++ [B]), ∃ e ∈ P.fg.chainAtts (d ++ [D]),
         a.val = v ∧ FG.slashable a e := by
     intro X W c B d D S T hX hW hc hd hS hT hs
@@ -343,7 +345,7 @@ theorem certsAgreeWith_of_convicted [P.fg.StockRule] {st₁ st₂ : Store P ACP}
   constructor
   · intro X W c B d D j x x' S T hX hW hc hd hS hT
     by_contra hne
-    have hT' : P.fg.quorum.On d T := by
+    have hT' : P.fg.quorum.On (d ++ [D]) T := by
       rcases hT with ⟨_, _, _, _, h, _⟩ | ⟨_, _, _, _, h, _⟩ <;> exact h
     exact key hX hW hc hd hS.choose_spec.choose_spec.2.2.1 hT' (hS.slashable_of_leavesBy hT hne)
   · intro X W c B d D j x x' S T hX hW hc hd hS hT

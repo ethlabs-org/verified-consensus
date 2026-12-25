@@ -196,7 +196,7 @@ theorem stateTransition_eq_some {σ σ' : ChainState gp.n} {B : FGBlock gp.n} :
     gp.stateTransition σ B = some σ' ↔
       (σ.s < B.slot ∧
         ∀ a ∈ B.atts, a.WellFormed ∧ σ.validAtt a) ∧
-      QuorumStep.heightEvents (gp.quorum.On σ.chain) gp.δt
+      QuorumStep.heightEvents (gp.quorum.On (σ.chain ++ [B])) gp.δt
         { B.atts.foldl ChainState.processAtt { σ with s := B.slot } with
           L := B.root, chain := σ.chain ++ [B] } = σ' := by
   unfold stateTransition

@@ -416,7 +416,7 @@ private theorem final_height_of_drained_targets {g a z v : Time} {u y i p e B Pr
       row ∈ B.fgPayload ∨ (fgBeforeCall r y i p).OnChain Pr row)
     {S : Finset (Fin (Fintype.card V))}
     (hS : (Family.params (Reads.atCut r y i)).toParams.fg.quorum.On
-      ((fgBeforeCall r y i p).σ Pr.root).chain S)
+      (((fgBeforeCall r y i p).σ Pr.root).chain.append [B.fgView]) S)
     (hgv : max g 0 ≤ v) (hv : v + (ep.fgDelay : Time) * r.1.ΔAC ≤ evtTime r i) :
     let σ := (fgBeforeCall r y i p).σ Pr.root
     (∀ k ∈ S, r.2.point.HonestAt (r.2.key k) (evtTime r i) ∧ ∃ j row,

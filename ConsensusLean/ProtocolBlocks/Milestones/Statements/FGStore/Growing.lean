@@ -60,12 +60,12 @@ def QuorumFreeEntries : Prop :=
         (tr.time i = T + P.Δ ∧ X.proposer = y ∧ P.slotTime X.slot = T + P.Δ)) →
     ∀ E ∈ 𝓔, (∀ Y ∈ (tr.store y (i + 1)).tree, (tr.store y (i + 1)).Anc Y X →
       ((tr.store y (i + 1)).σ Y.root).Th = E.root →
-      ¬ P.fg.quorum.On ((tr.store y (i + 1)).σ Y.root).chain
+      ∀ B, ¬ P.fg.quorum.On (((tr.store y (i + 1)).σ Y.root).chain ++ [B])
         (Finset.univ.filter (· ∈ namers P ACP H tr T₀ (tr.time i) E))) →
     ∀ h, ∀ A ∈ (tr.store y (i + 1)).tree, (tr.store y (i + 1)).Anc A X →
       ((tr.store y (i + 1)).σ A.root).h = h → ((tr.store y (i + 1)).σ A.root).Th = E.root →
       ((tr.store y (i + 1)).σ X.root).h = h ∧ ((tr.store y (i + 1)).σ X.root).Th = E.root ∧
-        ¬ P.fg.quorum.On ((tr.store y (i + 1)).σ X.root).chain
+        ∀ B, ¬ P.fg.quorum.On (((tr.store y (i + 1)).σ X.root).chain ++ [B])
           ((tr.store y (i + 1)).σ X.root).prog
 
 /-- `B` is an honest proposal at cut `i` with parent `Pr`, by a proposer honest at that cut. -/
@@ -90,8 +90,8 @@ structure GoodWindow (H : Time → Set (Fin P.n)) (tr : FGTrace P ACP) (cF : Nat
   extends_entry : (tr.store p i).Anc T Pr
   /-- P1: the slot is in the window. -/
   window : T.slot + a + cF ≤ Bs.slot ∧ Bs.slot ≤ T.slot + a + cF + kF
-  /-- P2: the attestations' validators are a quorum for a block on the parent's chain. -/
-  quorum : P.fg.quorum.On ((tr.store p i).σ Pr.root).chain (R.image FG.Att.val)
+  /-- P2: the attestations' validators are a quorum for the proposal. -/
+  quorum : P.fg.quorum.On (((tr.store p i).σ Pr.root).chain ++ [Bs.fgView]) (R.image FG.Att.val)
   /-- P2: target attestations for `E`, carrying `P_E` at an entry whose previous height is
   justified. -/
   fgAtts : ∀ r ∈ R, r.h = ((tr.store p i).σ T.root).h ∧ r.T = T.root ∧ r.timeout = false ∧
@@ -171,8 +171,9 @@ def Crossing : Prop :=
       ∃ (Y Pr : NodeBlock P ACP) (p : Fin P.n) (j : Nat), HonestProposal P ACP H tr p j Y Pr ∧
         (tr.store y k).Anc Y C ∧ w ≤ Y.slot ∧ Y.slot ≤ w + g - 1 ∧
         (T.slot + r ≤ Y.slot →
-          P.fg.quorum.On ((tr.store p j).σ Pr.root).chain (((tr.store p j).atts.filter fun x =>
-            x.h = ((tr.store y k).σ T.root).h ∧ x.T = T.root).map FG.Att.val).toFinset)) →
+          P.fg.quorum.On (((tr.store p j).σ Pr.root).chain ++ [Y.fgView])
+            (((tr.store p j).atts.filter fun x => x.h = ((tr.store y k).σ T.root).h ∧
+              x.T = T.root).map FG.Att.val).toFinset)) →
     ∃ X ∈ (tr.store y k).tree, (tr.store y k).Anc T X ∧ (tr.store y k).Anc X C ∧
       ((tr.store y k).σ T.root).h < ((tr.store y k).σ X.root).h ∧
       X.slot ≤ T.slot + max P.δt r + g - 1

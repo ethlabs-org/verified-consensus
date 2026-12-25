@@ -252,7 +252,8 @@ theorem anchor_height_of_parent_rows {i : Nat} {B : Beacon (Fintype.card V)} (H 
       (H + 2 ≤ (st.σ Pr.root).h ∨
         (H + 1 ≤ (st.σ Pr.root).h ∧ (st.σ Pr.root).ThSlot + ep.timeout ≤ B.slot ∧
           ∃ S : Finset (Fin (Fintype.card V)),
-            (Family.params (Reads.atCut r y i)).toParams.fg.quorum.On (st.σ Pr.root).chain S ∧
+            (Family.params (Reads.atCut r y i)).toParams.fg.quorum.On
+              ((st.σ Pr.root).chain.append [B.fgView]) S ∧
             ∀ v ∈ S, ∃ (a : FG.Att (Fintype.card V)) (k : Nat), a.val = v ∧
               a.h = (st.σ Pr.root).h ∧ a.T = (st.σ Pr.root).Th ∧ k < i ∧
               ProcessAttAt r y k a)) →

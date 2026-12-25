@@ -185,6 +185,40 @@ theorem anc_head {U : Set (Blk sp.n FGP)} (hU : Coherent U) {Φ : Frm sp.n FGP}
     Frame.mem_viableTree_iff.mpr
       ⟨hdomA C hCdom Cx hCxC, (hfa.trans haX).tail e, W, hWdom, hW, hCxC.trans hCW⟩
   exact ⟨Cx, hbest X Cx hCx e.2.2 hCxC, hCxC⟩
+
+/-- **The best child carries over to a node with other weights, if it wins by enough.** This is
+`AC.isBest_transfer` for two weightings. That lemma asks for equal scores; here a score may differ
+by `a` between the two nodes and the total by `b`. Then `C` must lead every eligible rival by more
+than `2a` and hold more than half of the total by a margin of `4a + b`. With `a = b = 0` nothing
+more is asked than there. -/
+theorem isBest_transfer {w' : Fin sp.n → ℕ} {Φp Φy : Frm sp.n FGP} {Tp Ty : Set (Blk sp.n FGP)}
+    {Vp Vy : View sp.n} {σ : Int} {tp ty : Time} {X C : Blk sp.n FGP} {a b : ℕ}
+    (hsc : ∀ B ∈ Tp, B ∈ Ty → score w' Φy Vy σ B ≤ score w Φp Vp σ B + a ∧
+      score w Φp Vp σ B ≤ score w' Φy Vy σ B + a)
+    (hvot : wt w' (voters Vy.votes) ≤ wt w (voters Vp.votes) + b)
+    (hCy : C ∈ Ty) (hrefl : ∀ B ∈ Ty, B.parent = some X.root → B ∈ Tp)
+    (hC : IsBest sp (score w Φp Vp σ)
+      {B | B ∈ Tp ∧ B.parent = some X.root ∧ Eligible w Φp tp Vp σ B} C)
+    (half : wt w (voters Vp.votes) + 4 * a + b < 2 * score w Φp Vp σ C)
+    (lead : a = 0 ∨ ∀ B ∈ Tp, B.parent = some X.root → Eligible w Φp tp Vp σ B → B ≠ C →
+      score w Φp Vp σ B + 2 * a < score w Φp Vp σ C) :
+    IsBest sp (score w' Φy Vy σ)
+      {B | B ∈ Ty ∧ B.parent = some X.root ∧ Eligible w' Φy ty Vy σ B} C := by
+  obtain ⟨⟨hCp, hCX, -⟩, hbest⟩ := hC
+  have hCs := hsc C hCp hCy
+  refine ⟨⟨hCy, hCX, Or.inr (Or.inr (by omega))⟩, fun B hB hBC => ?_⟩
+  have hBp := hrefl B hB.1 hB.2.1
+  have hBs := hsc B hBp hB.1
+  by_cases hel : Eligible w Φp tp Vp σ B
+  · rcases lead with rfl | lead
+    · have h1 : score w' Φy Vy σ B = score w Φp Vp σ B := by omega
+      have h2 : score w' Φy Vy σ C = score w Φp Vp σ C := by omega
+      rw [h1, h2]
+      exact hbest B ⟨hBp, hB.2.1, hel⟩ hBC
+    · exact Or.inl (by have := lead B hBp hB.2.1 hel hBC; omega)
+  · have : ¬ wt w (voters Vp.votes) < 2 * score w Φp Vp σ B :=
+      fun h => hel (Or.inr (Or.inr h))
+    exact Or.inl (by omega)
 end Head
 
 /-! ## One slot: a confirmation at one node, the next vote at another -/
