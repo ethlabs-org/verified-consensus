@@ -378,6 +378,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadInclusion.Lin
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadInclusion.Majority
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadInclusion.Member
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadInclusion.NextVotes
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadInclusion.Overdue
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadInclusion.Paid
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadInclusion.Read
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadInclusion.Release
