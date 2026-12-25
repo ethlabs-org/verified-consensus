@@ -6,15 +6,15 @@ public import ConsensusLean.Instances.Goldilocks.Spec.Common.Params
 /-! # Goldilocks AC: schedule and parameters
 
 `specs/goldilocks/tex/goldilocks-spec.tex` §"Schedule":
-slot `s` starts at `t_s = 4Δs`, so `slot(t) = ⌊t/(4Δ)⌋`, and in the spec its committee is all of
-`V`. The formula `t_s = 4Δs` also gives the times of negative slots (`ts` takes an integer slot),
+slot `s` starts at `t_s = 4Δs`, so `slot(t) = ⌊t/(4Δ)⌋`, and the committees of all slots have one
+size. The formula `t_s = 4Δs` also gives the times of negative slots (`ts` takes an integer slot),
 which the rules read at slot `0` (`t_{-1} + 3Δ`, `t_{slot(t)-1}`). The lock window is `k ≥ 2`
 slots and the fast increment `c ≥ 2` slots.
 
 `ACParams` extends the shared parameters (`Params`) by the lock window, the fast increment, the
 hypothesis that the shared slot times are the AC's, and the public committee size
 `committeeSize`, the denominator of the fixed vote thresholds (fast, optimistic, unlock). The
-spec's all-of-`V` committee is the specialization `committeeSize = n` (the default). The switch
+default `committeeSize = n` makes every validator a member in every slot. The switch
 `optimistic`, one value for the whole protocol, says whether the optimistic confirmation runs;
 the spec's protocol runs it (the default). The switch `deepDepth`, one value for the whole
 protocol, says whether `ac_to_fg` falls back to deep sources and at which depth `D` (in slots);

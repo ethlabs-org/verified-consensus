@@ -86,7 +86,8 @@ def EpbsCorrect : Prop :=
     SleepyCorrect (epbsLeaders ep) (epbsAdvert ep) ∧
     (3 * ep.fgSlots ≤ ep.timeout → HealthyCorrect (epbsLeaders ep) (epbsAdvert ep))
 
-/-- **The regimes of `EpbsCorrect` occur**, whatever the timeout. -/
+/-- **The regimes of `EpbsCorrect` occur**, whatever the timeout, with enough validators for the
+fractions (`Params.Room`; here at least five). -/
 def EpbsRegimesOccur : Prop :=
   ∀ (ep : EpbsParams) (V : Type) [Fintype V] [DecidableEq V],
     (∀ gp, ep.quorum gp = .stock gp.n gp.hn) → (epbsAdvert ep).params.Room (Fintype.card V) →

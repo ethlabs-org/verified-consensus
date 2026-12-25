@@ -9,9 +9,10 @@ public import ConsensusLean.Instances.Goldilocks.Spec.AC.State
 
 A `VoteBinding` says in which role a head vote is signed and gives the rule that selects the keys
 of that role. With `stock` every validator is eligible to vote in the poll role. With `committee`
-each slot has a committee: the rule either names its keys (`.fixed`) or fixes only their number
-(`.sized`), and then each run chooses them. The same choice fixes whose participation the regimes
-watch and the committee size that the available chain counts votes against. -/
+each slot has a committee: the rule either names its keys (`.fixed`), and then every slot has the
+same committee, or fixes only their number (`.sized`), and then each run chooses them slot by slot.
+The same choice fixes whose participation the regimes watch and the committee size that the
+available chain counts votes against. -/
 
 namespace Consensus.Goldilocks.AsChainShape
 
