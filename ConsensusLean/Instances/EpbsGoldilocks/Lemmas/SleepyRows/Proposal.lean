@@ -8,11 +8,12 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.SeenKnown
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.SeatCast
 import ConsensusLean.Lemmas.Model.Candidates
 import ConsensusLean.Lemmas.Model.Objects
-import ConsensusLean.Lemmas.Model.Protection
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LocalStep
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Joint
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 /-! # A ready proposer proposes its mempool
 
@@ -146,7 +147,7 @@ theorem ready_proposer_proposes (hv : (epbsSystem ep V).Valid r) {s : Nat} (hs :
   let t : Time := 4 * r.1.ΔAC * s
   have hkv : r.2.ownKey v = k := r.2.key.symm_apply_apply k
   have hΔ := r.1.ΔAC_pos
-  obtain ⟨ht0, hth, hhon, hawk⟩ := hready
+  obtain ⟨ht0, hth, hhon, hawk⟩ := id hready
   have hc : (epbsSystem ep V).cDur (epbsContract ep) r = 19 * r.1.ΔAC := rfl
   have hawake : r.1.awake v t = true := hawk t (max_le ht0 (by rw [hc]; linarith)) le_rfl
   obtain ⟨i, hi⟩ := List.mem_iff_getElem?.mp (hv.tick_total v t ht0 hth hhon hawake)
@@ -177,32 +178,11 @@ theorem ready_proposer_proposes (hv : (epbsSystem ep V).Valid r) {s : Nat} (hs :
     rw [htime, hrestart, Family.clock_slot_start]
     change (Reads.atCut r v i).node.ac.restartTime ≤
       ((4 * r.1.ΔAC * (((s : Nat) : Int) - 1) : Time) : WithBot Time)
-    rcases restartTime_atCut (r := r) v i with h | ⟨j, hj, u, he, h⟩
-    · rw [h]; exact bot_le
-    rw [h, WithBot.coe_le_coe]
-    have hmem : Event.restart v u ∈ r.2.events := List.mem_of_getElem? he
-    obtain ⟨hu0, hwk, hsl⟩ := hv.restart_at_wake v u hmem
-    obtain ⟨hil, e2⟩ := List.getElem?_eq_some_iff.mp hi
-    obtain ⟨hjl, e1⟩ := List.getElem?_eq_some_iff.mp he
-    have hut : u ≤ t := by
-      have hkey := List.pairwise_iff_getElem.mp hv.sorted j i hjl hil hj
-      rw [e1, e2] at hkey
-      rcases hkey with h | h
-      · exact h.le
-      · exact h.1.le
-    have hlt : u - 1 < max 0 (t - 19 * r.1.ΔAC - 1) := by
-      by_contra hge
-      have h2 : r.1.awake v (u - 1) = true :=
-        hawk (u - 1) (by rw [hc]; exact not_lt.mp hge) (by linarith)
-      rw [h2] at hsl
-      exact Bool.noConfusion hsl
-    have hlt' := Int.add_one_le_of_lt hlt
-    have : u - 1 < t - 19 * r.1.ΔAC - 1 := by
-      rcases max_cases 0 (t - 19 * r.1.ΔAC - 1) with ⟨hm, _⟩ | ⟨hm, _⟩ <;> rw [hm] at hlt' <;>
-        linarith
-    change u ≤ 4 * r.1.ΔAC * (((s : Nat) : Int) - 1)
-    have : (t : Int) = 4 * r.1.ΔAC * (s : Int) := rfl
-    nlinarith
+    have hil := (List.getElem?_eq_some_iff.mp hi).1
+    have hs1 : (1 : Int) ≤ s := by exact_mod_cast hs
+    refine (ready_restartTime hv hready hil.le ((cutTime_le hv (Nat.le_succ i) hil).trans_eq
+      (evtTime_of_getElem hi))).trans (WithBot.coe_le_coe.mpr (max_le (by nlinarith) ?_))
+    linarith
   -- the proposal duty emits one item, of slot `s`, carrying the clock's input
   obtain ⟨dh, hdh⟩ : ∃ dh, (Goldilocks.Node.acProposal mid.st.node mid.st.time).2.2 = some dh := by
     cases hp : (Goldilocks.Node.acProposal mid.st.node mid.st.time).2.2 with

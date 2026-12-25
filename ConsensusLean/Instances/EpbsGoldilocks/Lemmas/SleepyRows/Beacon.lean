@@ -3,10 +3,9 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Inclusion
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Batch
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Ledger
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Proposal
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Reductions.Read
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.Genesis
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Adopt
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Outcome.Ancestry
 
 /-! # The sleepy six-delay beacon read, with the proposer honest through its hold
 
@@ -29,7 +28,7 @@ theorem beaconAtSix_of_hold (h : SleepyRowInputs ep V) (hr : SleepyReadInputs ep
   have hte := proposed_time hb
   intro v hvr
   have hinc := heldProposalCoverage hr hrun.fromGenesis
-    (h.service r hrun.clean.1 hrun.clean.2 hrun.sleepy) hb (Proposed.slot_pos hb)
+    (h.service r hrun.clean.1 hrun.clean.2 hrun.sleepy) hb (proposed_slot_pos hb)
     (by rw [hte]; exact hready) (by rw [hte]; exact hhold)
     (by rw [hte]) hvr
   exact onChain_of_runExtends hrun.clean hb hvr hinc

@@ -1,11 +1,11 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.NetService
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockRun
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelay
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Outcome.CallReplay
 import ConsensusLean.Lemmas.Model.Objects
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LogChain
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelay
 
 /-! # Indexed AC tallies
 
@@ -197,20 +197,10 @@ theorem tickPre_locks_forward {y : V} {j : Nat} {t : Time} {pre post : List Duty
     unfold CallLog.runDutiesLog CallLog.foldLog
     rw [List.foldl_append]
     generalize (pre.foldl _ _) = acc
-    have accum {α β γ : Type} (f : β → α → β × List γ) (xs : List α) (nd : β)
-        (es : List γ) : ∃ res, (xs.foldl (fun (b : β × List γ) a =>
-          let u := f b.1 a; (u.1, b.2 ++ u.2)) (nd, es)).2 = es ++ res := by
-      induction xs generalizing nd es with
-      | nil => exact ⟨[], (List.append_nil _).symm⟩
-      | cons d ds ih =>
-        obtain ⟨res, hres⟩ := ih (f nd d).1 (es ++ (f nd d).2)
-        exact ⟨_, hres.trans (List.append_assoc ..)⟩
-    obtain ⟨res, hres⟩ := accum (fun b d =>
+    have h := congrArg Prod.snd (CallLog.foldl_log_acc (fun b d =>
       let u := CallLog.dutyStepLog r.2 y b.1 d
-      ((u.1.1, b.2 ++ u.1.2), u.2)) post acc.1 acc.2
-    suffices ∀ tail, ∃ rest, _ ++ tail = acc.2 ++ rest from this _
-    intro tail
-    exact ⟨res ++ tail, (congrArg (· ++ tail) hres).trans (List.append_assoc ..)⟩
+      ((u.1.1, b.2 ++ u.1.2), u.2)) post acc.1 acc.2)
+    exact ⟨_, (congrArg (· ++ _) h).trans (List.append_assoc ..)⟩
   have hchain : LockTrace _ _ _ _ := (LogChain.duties (r := r) y start pre).read fun _ _ h => by
     simp only [bare, Prod.mk.injEq] at h
     simp only [logLists, h]

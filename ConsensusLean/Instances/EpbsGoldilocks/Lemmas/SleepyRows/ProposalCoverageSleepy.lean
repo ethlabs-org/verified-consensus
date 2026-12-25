@@ -1,9 +1,8 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Inclusion
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Adopt
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.Genesis
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.CastCarry
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Outcome.Ancestry
 
 /-! # `SleepyLayer1Rest.ProposalCoverage` from the Sleepy read inputs
 
@@ -26,7 +25,7 @@ theorem proposalCoverage_of_sleepy (hr : SleepyReadInputs ep V) :
     ∀ y u, t + 6*r.1.ΔAC ≤ u →
     ReadyRead ep r y u → RunExtends r ⟨B.root,.pending⟩ (confirmedRead r y u) := by
   intro r hrun hsvc _ i B hB _ hready hhold y u hu hy
-  exact heldProposalCoverage hr hrun.fromGenesis hsvc hB (Proposed.slot_pos hB) hready hhold hu hy
+  exact heldProposalCoverage hr hrun.fromGenesis hsvc hB (proposed_slot_pos hB) hready hhold hu hy
 
 end Consensus.EpbsGoldilocks
 
