@@ -192,9 +192,23 @@ theorem release (h : LogInv L₀ Ok I) {L : Local ep p} {ℓ} (hL : I L ℓ) :
   · exact h.quiet (.quiet L _ _ _ _ _) hL
   · exact h.quiet (.quiet {L with outbox := _} _ _ _ _ _) (h.quiet (.envelope L _) hL)
 
+open Classical in
+/-- The first object that a retry can handle leaves the queue and is ingested. -/
+theorem pop (h : LogInv L₀ Ok I) {L : Local ep p} {ℓ} (hL : I L ℓ) (g)
+    {e : Object p.n × List (Item p.n × Nat)}
+    (he : L.pending.find? (fun (o, _) => decide (¬ missingDependency L o)) = some e) :
+    let U := ingestLog {L with pending := L.pending.erase e} e.1 e.2 g
+    I U.1 (ℓ ++ U.2) := by
+  have hm : ¬ missingDependency L e.1 := by simpa using List.find?_some he
+  refine h.handle hL _ (h.pending hL e (List.mem_of_find?_eq_some he)) _
+    List.erase_subset (fun x hx => ?_) (fun hd => h.quiet (.drop L e hd) hL)
+    fun _ hm' => (hm ((missingDependency_queues L _ _ _ e.1).mp hm')).elim
+  by_cases hxe : x = e
+  · exact .inr (hxe ▸ rfl)
+  · exact .inl ((List.mem_erase_of_ne hxe).mpr hx)
+
 theorem retry (h : LogInv L₀ Ok I) (n : Nat) {L : Local ep p} {ℓ} (hL : I L ℓ) :
     I (retryLog n L).1 (ℓ ++ (retryLog n L).2) := by
-  classical
   induction n generalizing L ℓ with
   | zero => exact (List.append_nil ℓ).symm ▸ hL
   | succ n ih =>
@@ -202,14 +216,8 @@ theorem retry (h : LogInv L₀ Ok I) (n : Nat) {L : Local ep p} {ℓ} (hL : I L 
     split
     · exact (List.append_nil ℓ).symm ▸ hL
     · rename_i e he
-      have hm : ¬ missingDependency L e.1 := by simpa using List.find?_some he
       simp only [← List.append_assoc]
-      refine ih (h.release (h.handle hL _ (h.pending hL e (List.mem_of_find?_eq_some he)) _
-        List.erase_subset (fun x hx => ?_) (fun hd => h.quiet (.drop L e hd) hL)
-        fun _ hm' => (hm ((missingDependency_queues L _ _ _ e.1).mp hm')).elim))
-      by_cases hxe : x = e
-      · exact .inr (hxe ▸ rfl)
-      · exact .inl ((List.mem_erase_of_ne hxe).mpr hx)
+      exact ih (h.release (h.pop hL _ he))
 
 theorem note (h : LogInv L₀ Ok I) {L : Local ep p} {ℓ} (hL : I L ℓ) (os : List (Object p.n))
     (ds : List (Item p.n × Nat)) : I (noteProposals L os ds) ℓ := h.quiet (.receipts L _) hL
@@ -284,6 +292,30 @@ theorem recordOwn (h : LocalInv Ok I) (hL : I L) {o : Object p.n}
 theorem recordAny (h : LocalInv AnyObj I) (hL : I L) {o : Object p.n} {ds : List (Item p.n × Nat)} :
     I (Family.recordOwn L o ds) := h.recordOwn hL trivial
 
+/-- Retries do nothing, or they end in a release check. -/
+theorem retry_release (h : LocalInv Ok I) (n : Nat) (hL : I L) :
+    Family.retry n L = L ∨ ∃ U, I U ∧ Family.retry n L = Family.release U := by
+  classical
+  induction n generalizing L with
+  | zero => exact .inl rfl
+  | succ n ih =>
+    unfold Family.retry
+    split
+    · exact .inl rfl
+    · rename_i e he
+      have hU : I (Family.ingest {L with pending := L.pending.erase e} e.1 e.2) :=
+        ingestLog_state _ e.1 e.2 .restart ▸ (h.toLog L).pop (ℓ := []) hL .restart he
+      rcases ih (h.release hU) with ih | ih
+      exacts [.inr ⟨_, hU, ih⟩, .inr ih]
+
+/-- Recording an own object ends in a release check. -/
+theorem recordOwn_release (h : LocalInv Ok I) (hL : I L) {o : Object p.n}
+    {ds : List (Item p.n × Nat)} (ho : Ok o ds) :
+    ∃ U, I U ∧ Family.recordOwn L o ds = Family.release U := by
+  have hU := h.ingest (h.note hL [o] ds) ho
+  rcases h.retry_release _ (h.release hU) with he | he
+  exacts [⟨_, hU, he⟩, he]
+
 /-- The objects of the inbox are processed at the clock of the receive duty. -/
 theorem receive (h : LocalInv Ok I) {inbox : List (Object p.n × List (Item p.n × Nat))} (hL : I L)
     (ho : ∀ e ∈ inbox, ∀ x ∈ e.1.parts, Ok x e.2) :
@@ -291,6 +323,12 @@ theorem receive (h : LocalInv Ok I) {inbox : List (Object p.n × List (Item p.n 
   List.foldlRecOn (motive := I) _ _ hL fun _ hU e he => h.process hU (ho e he)
 
 end LocalInv
+
+/-- **Recording an own object of a tick** retries nothing: it logs what its ingest logs. -/
+theorem recordOwnLog_atTick {L : Local ep p} (h : L.atTick = true) (o : Object p.n) (ds)
+    (d : Option Duty) : (recordOwnLog L o ds d).2 =
+      (ingestLog (noteProposals L [o] ds) o ds (.own d o true)).2 := by
+  simp only [recordOwnLog, h, ite_true, retryLog, List.append_nil]
 
 /-- What an ingest marks seen stays seen while the object is recorded. -/
 theorem seen_recordOwn_of_ingest {L : Local ep p} {o x : Object p.n} {ds : List (Item p.n × Nat)}
@@ -346,6 +384,29 @@ structure DutyInv (Ok : Object p.n → List (Item p.n × Nat) → Prop) (I : Loc
     extends LocalInv Ok I where
   own : ∀ {L U d ℓ}, OwnStep L U d ℓ → I L → I U
 
+/-- **A duty** drains the outbox and the forwards of a state with the invariant, or it handles no
+object and keeps the invariant. A receive duty first sets the clock and takes the inbox. The
+invariant need only be kept by the own steps of this duty. -/
+theorem LocalInv.act {Ok : Object p.n → List (Item p.n × Nat) → Prop} {I : Local ep p → Prop}
+    (h : LocalInv Ok I) {L : Local ep p} (hL : I L) (d : Duty)
+    (own : ∀ {L U ℓ}, OwnStep L U d ℓ → I L → I U) (start : ∀ t, d = .receive t →
+      I { L with time := t, inbox := [] } ∧ ∀ e ∈ L.inbox, ∀ x ∈ e.1.parts, Ok x e.2) :
+    (∃ U, I U ∧ Family.act L d =
+      ({U with outbox := [], forwards := []}, U.outbox ++ U.forwards.map forwardCandidate)) ∨
+      OwnDuty d ∧ I (Family.act L d).1 := by
+  have ownDuty (hd : OwnDuty d) : I (Family.act L d).1 :=
+    actLog_state L d ▸ ownDutyLog (L₀ := L) (I := fun L _ => I L) (ℓ := []) own hL hd
+  cases d with
+  | retry => exact .inl ⟨_, h.retry _ hL, rfl⟩
+  | receive t =>
+    obtain ⟨h₀, ho⟩ := start t rfl
+    exact .inl ⟨_, h.receive h₀ ho, rfl⟩
+  | tick t => exact .inl ⟨_, own (.tick L t) hL, rfl⟩
+  | release => exact .inl ⟨_, h.release hL, rfl⟩
+  | propose s => exact .inr ⟨.inl ⟨s, rfl⟩, ownDuty (.inl ⟨s, rfl⟩)⟩
+  | offer s => exact .inr ⟨.inr (.inl ⟨s, rfl⟩), ownDuty (.inr (.inl ⟨s, rfl⟩))⟩
+  | attest => exact .inr ⟨.inr (.inr rfl), ownDuty (.inr (.inr rfl))⟩
+
 namespace DutyInv
 
 variable {Ok : Object p.n → List (Item p.n × Nat) → Prop} {I : Local ep p → Prop}
@@ -354,24 +415,13 @@ theorem ownDuty (h : DutyInv Ok I) {L : Local ep p} (hL : I L) {d : Duty} (hd : 
     I (Family.act L d).1 :=
   actLog_state L d ▸ ownDutyLog (L₀ := L) (I := fun L _ => I L) (ℓ := []) h.own hL hd
 
-/-- **A duty** drains the outbox and the forwards of a state with the invariant, or it handles no
-object and keeps the invariant. A receive duty first sets the clock and takes the inbox. -/
+/-- `LocalInv.act` for an invariant that every own step keeps. -/
 theorem act (h : DutyInv Ok I) {L : Local ep p} (hL : I L) (d : Duty)
     (start : ∀ t, d = .receive t →
       I { L with time := t, inbox := [] } ∧ ∀ e ∈ L.inbox, ∀ x ∈ e.1.parts, Ok x e.2) :
     (∃ U, I U ∧ Family.act L d =
       ({U with outbox := [], forwards := []}, U.outbox ++ U.forwards.map forwardCandidate)) ∨
-      OwnDuty d ∧ I (Family.act L d).1 := by
-  cases d with
-  | retry => exact .inl ⟨_, h.retry _ hL, rfl⟩
-  | receive t =>
-    obtain ⟨h₀, ho⟩ := start t rfl
-    exact .inl ⟨_, h.receive h₀ ho, rfl⟩
-  | tick t => exact .inl ⟨_, h.own (.tick L t) hL, rfl⟩
-  | release => exact .inl ⟨_, h.release hL, rfl⟩
-  | propose s => exact .inr ⟨.inl ⟨s, rfl⟩, h.ownDuty hL (.inl ⟨s, rfl⟩)⟩
-  | offer s => exact .inr ⟨.inr (.inl ⟨s, rfl⟩), h.ownDuty hL (.inr (.inl ⟨s, rfl⟩))⟩
-  | attest => exact .inr ⟨.inr (.inr rfl), h.ownDuty hL (.inr (.inr rfl))⟩
+      OwnDuty d ∧ I (Family.act L d).1 := h.toLocalInv.act hL d h.own start
 
 /-- The same for an invariant that draining keeps. -/
 theorem act_state (h : DutyInv Ok I) (drain : ∀ U, I U → I { U with outbox := [], forwards := [] })
