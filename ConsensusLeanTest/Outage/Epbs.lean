@@ -17,7 +17,7 @@ import ConsensusLean.Lemmas.Tactic.Linarith
 
 `epbs_lateOutage` is a run in the outage regime of `EpbsCorrect`. The beacon block of an honest
 proposer does not reach another honest node, awake throughout, before the outage ends, and a node
-read a transaction as stable just before the outage. In `epbs_lateOutage_growth` the reader of
+read a transaction as stable before the outage. In `epbs_lateOutage_growth` the reader of
 that transaction is compromised later. `Run` says what these runs show and what they do not.
 
 The construction is shared. It uses two facts of the protocol: a ready proposer releases its block

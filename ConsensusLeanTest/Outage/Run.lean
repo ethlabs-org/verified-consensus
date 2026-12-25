@@ -40,6 +40,7 @@ outage conditions allow a real outage. The runs here do.
 * No message is lost for good. The outage conditions rule that out for ordinary messages: once the
   outage is over, the network owes them again.
 * Nothing competes with the stable transaction, so the runs do not show that it survives an attack.
+  `Rival/Run` has a Goldilocks run in which a faulty leader's block does.
   `Noticed` is about the transaction submitted when the outage starts, not about the protected
   read. The stable transaction may also be final by then.
 * For `k < 5` nothing is said about a missed transaction. The outage lasts `4k − 5` delays, a
