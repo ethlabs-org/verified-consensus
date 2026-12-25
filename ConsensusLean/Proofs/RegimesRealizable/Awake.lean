@@ -269,6 +269,26 @@ private theorem selected_elim {F : ProtocolFamily O} (E : Env V)
     exact (Finset.map_univ_equiv x.1).symm
   | some r => simp only [sysExternal, h, Option.elim_some]
 
+omit [DecidableEq V] in
+/-- A chain-shape protocol can have one committee at all times and any validator as the proposer of
+all slots. -/
+theorem exists_lead_selection {Info : Type} [DecidableEq Info] [Countable Info]
+    (F : ChainShapeFamily O Info) {L : Leaders (compiled F)} (hL : L.Observes)
+    (hR : ∀ pub s, L.role pub s = ShapeRole.proposer s) (E : Env V)
+    (hF : ∀ s, (F (pubOf E)).skel.proposerSel s = .sized 1) (hV : 0 < Fintype.card V) :
+    ∃ D : Finset (Fin (Fintype.card V)), ∀ q, ∃ sel, (protoOf (compiled F) E).SelAdmits sel ∧
+      (∀ s, sel (L.role (pubOf E) s) = {q}) ∧
+      ∀ t, (L.committee (pubOf E) t).elim Finset.univ sel = D := by
+  classical
+  let z : Fin (Fintype.card V) := ⟨0, hV⟩
+  refine ⟨placedCommittee F E z, fun q =>
+    ⟨placeSel F E (fun _ => false) z q, placeSel_admits F _ _ _ _ hF, fun s => ?_, fun t => ?_⟩⟩
+  · rw [hR, placeSel_proposer]; rfl
+  · rw [hL]
+    exact Finset.map_injective (Fintype.equivFin V).symm.toEmbedding
+      ((selected_elim (F := compiled F) E (_, placeSel F E (fun _ => false) z q) t).symm.trans
+        (placeSel_selected F E (fun _ => false) z q (Fintype.equivFin V).symm t))
+
 /-- `exists_awakeRun_of` for chain-shape protocols. -/
 theorem exists_awakeRun {Info : Type} [DecidableEq Info] [Countable Info]
     (F : ChainShapeFamily O Info) {L : Leaders (compiled F)} (hL : L.Observes)
@@ -279,17 +299,9 @@ theorem exists_awakeRun {Info : Type} [DecidableEq Info] [Countable Info]
       X.card = m ∧ q ∉ X ∧ ∀ (κ H : Time) (submit : V → Time → List Tx), 0 ≤ H →
         ∃ rho : Model.Run (compiled F) E, AwakeRun L K rho X κ ∧ rho.key = key ∧
           rho.horizon = H ∧ rho.submit = submit := by
-  have hF : ∀ s, (F (pubOf E)).skel.proposerSel s = .sized 1 := by
-    obtain ⟨i⟩ := K.idx_nonempty
-    exact hf .final i (pubOf E)
-  let z : Fin (Fintype.card V) := ⟨0, by omega⟩
-  refine exists_awakeRun_of hK haw hΔ (placedCommittee F E z) (fun q =>
-    ⟨placeSel F E (fun _ => false) z q, placeSel_admits F _ _ _ _ hF, fun s => ?_, fun t => ?_⟩) hm
-  · rw [hR, placeSel_proposer]; rfl
-  · rw [hL]
-    exact Finset.map_injective (Fintype.equivFin V).symm.toEmbedding
-      ((selected_elim (F := compiled F) E (_, placeSel F E (fun _ => false) z q) t).symm.trans
-        (placeSel_selected F E (fun _ => false) z q (Fintype.equivFin V).symm t))
+  obtain ⟨i⟩ := K.idx_nonempty
+  obtain ⟨D, hD⟩ := exists_lead_selection F hL hR E (hf .final i (pubOf E)) (by omega)
+  exact exists_awakeRun_of hK haw hΔ D hD hm
 
 end Consensus.Shape
 end
