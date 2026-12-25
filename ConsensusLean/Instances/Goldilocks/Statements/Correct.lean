@@ -264,10 +264,10 @@ def GoldilocksRegimesOccur : Prop :=
   ∀ (S : Setup) (V : Type) [Fintype V] [DecidableEq V], (∀ gp, S.quorum gp = .stock gp.n gp.hn) →
     ((goldilocksSleepyAdvert S).params.Room (Fintype.card V) →
       SleepyOccurs (goldilocksLeaders S) (goldilocksSleepyAdvert S)
-        (regimes (goldilocksLeaders S) (goldilocksSleepyAdvert S)) V) ∧
+        (regimes (goldilocksSleepyAdvert S)) V) ∧
     ∀ A : ContractAssumptions S, (goldilocksAdvert A).params.Room (Fintype.card V) →
       Occurs (goldilocksLeaders S) (goldilocksAdvert A)
-        (regimes (goldilocksLeaders S) (goldilocksAdvert A)) V
+        (regimes (goldilocksAdvert A)) V
 
 end Consensus.Goldilocks
 

@@ -13,12 +13,10 @@ namespace Consensus.Model
 
 open Blocks
 
-/-- Who leads, and whose participation counts: a slot grid, the role that proposes in each slot, and
-the role whose members the regimes watch at each time (`none`: every validator). -/
+/-- Who leads: a slot grid, and the role that proposes in each slot. -/
 structure Leaders {O : OutputSchema} (F : ProtocolFamily O) where
   grid : Public → TimeGrid
   role : (pub : Public) → Slot → (F pub).Role
-  committee : (pub : Public) → Time → Option (F pub).Role
 
 end Consensus.Model
 

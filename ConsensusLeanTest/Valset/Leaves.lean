@@ -28,9 +28,9 @@ nobody else is ever faulty. The honest node `w` finalizes a step that a quorum s
 honest node had taken before `κ + D`. All sets that decide it give no weight to `X`, and weight one
 to everybody else. -/
 def Leaves {O : OutputSchema} {F : ProtocolFamily O} {V : Type} [Fintype V] [DecidableEq V]
-    {E : Env V} (L : Leaders F) (K : Advert) (W : ∀ pub, Dynamic.SetView F pub) (rho : Run F E)
+    {E : Env V} (K : Advert) (W : ∀ pub, Dynamic.SetView F pub) (rho : Run F E)
     (D : Time) : Prop :=
-  Dynamic.Clean rho ∧ (Dynamic.regimes L K W).healthy rho 0 ∧
+  Dynamic.Clean rho ∧ (Dynamic.regimes K W).healthy rho 0 ∧
     ∃ (X : Finset V) (κ : Time) (v w : V) (i j : Nat) (s : (W (pubOf E)).Step),
       Fintype.card V ≤ 3 * X.card ∧ (∀ t, rho.faultyAt t = if κ ≤ t then X else ∅) ∧
       Dynamic.FirstTaken (W (pubOf E)) rho v i s ∧ κ + D ≤ rho.cutTime (i + 1) ∧
@@ -64,7 +64,7 @@ theorem leaves_of {O : OutputSchema} {F : ProtocolFamily O} {V : Type} [Fintype 
     (hM : M.HandsOver) (settles : M.Settles r) (A : ExampleFacts L K M (N (pubOf E) hn))
     (hc : 1 ≤ K.params.catchUp) (hβ : 0 < K.params.β) (hβK : 0 < K.params.βK) (hΔ : 1 < E.ΔAC)
     (h5 : 5 ≤ Fintype.card V) {D : Time} (hD : 0 ≤ D) :
-    ∃ rho : Run F E, Leaves L K (views M N) rho D := by
+    ∃ rho : Run F E, Leaves K (views M N) rho D := by
   obtain ⟨i⟩ := K.idx_nonempty
   obtain ⟨key, q, X, hXm, hq, run⟩ := A.runs ((Fintype.card V + 2) / 3) (by omega)
   set T₀ := appliedBy r K E i with hT₀
@@ -180,8 +180,7 @@ theorem goldilocks_leaves {M : Mechanism} {r : Nat} (one : 1 ≤ r) (hM : M.Hand
     (settles : M.Settles r) (S : Setup) (A : ContractAssumptions (withPolicy M S)) (V : Type)
     [Fintype V] [DecidableEq V] (h5 : 5 ≤ Fintype.card V) {D : Time} (hD : 0 ≤ D) :
     ∃ (E : Env V) (rho : Run (goldilocksFamily (withPolicy M S)) E),
-      Leaves (goldilocksLeaders (withPolicy M S)) (goldilocksAdvert A)
-        (views M (goldilocksHost (withPolicy M S))) rho D := by
+      Leaves (goldilocksAdvert A) (views M (goldilocksHost (withPolicy M S))) rho D := by
   have hn : 1 ≤ Fintype.card V := by omega
   have ho := Obligations.meetsObligations_optimalFaultTolerance (withPolicy M S) A
   have ha := Obligations.meetsObligations_admissible (withPolicy M S) A
@@ -195,8 +194,7 @@ theorem epbs_leaves {M : Mechanism} {r : Nat} (one : 1 ≤ r) (hM : M.HandsOver)
     (settles : M.Settles r) (ep : EpbsGoldilocks.EpbsParams) (ht : 3 * ep.fgSlots ≤ ep.timeout)
     (V : Type) [Fintype V] [DecidableEq V] (h5 : 5 ≤ Fintype.card V) {D : Time} (hD : 0 ≤ D) :
     ∃ (E : Env V) (rho : Run (EpbsGoldilocks.epbsFamily (EpbsGoldilocks.withPolicy M ep)) E),
-      Leaves (EpbsGoldilocks.epbsLeaders (EpbsGoldilocks.withPolicy M ep))
-        (EpbsGoldilocks.epbsAdvert (EpbsGoldilocks.withPolicy M ep))
+      Leaves (EpbsGoldilocks.epbsAdvert (EpbsGoldilocks.withPolicy M ep))
         (views M (EpbsGoldilocks.epbsHost (EpbsGoldilocks.withPolicy M ep))) rho D := by
   have hn : 1 ≤ Fintype.card V := by omega
   have ht' : 3 * (EpbsGoldilocks.withPolicy M ep).fgSlots ≤

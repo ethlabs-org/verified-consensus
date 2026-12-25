@@ -25,7 +25,7 @@ open Blocks Shape
 theorem handover_txLive (S : Setup) [hS : S.Stock] (A : ContractAssumptions S) {V : Type}
     [Fintype V] [DecidableEq V] {E : Env V} {rho : Model.Run (compiled (goldilocks S)) E}
     (hv : rho.ExecutionValid) (hx : ¬ rho.HashCollision) {gst T : Time}
-    (hh : Handover (shapeLeaders S) (goldilocksAdvert A) rho gst T) (hT : T ≤ rho.horizon)
+    (hh : Handover (goldilocksAdvert A) rho gst T) (hT : T ≤ rho.horizon)
     {cap : Capability} (hcap : cap ≠ .final) {g : schema.Id} (hg : schema.output cap = some g)
     {i : (goldilocksAdvert A).Idx} (hhT : healFrom (goldilocksAdvert A) rho cap i gst ≤ T)
     (hp : LedOn (shapeLeaders S) (goldilocksAdvert A) rho cap i
@@ -37,7 +37,7 @@ theorem handover_txLive (S : Setup) [hS : S.Stock] (A : ContractAssumptions S) {
   have h0 : 0 ≤ healFrom (goldilocksAdvert A) rho cap i gst :=
     add_nonneg (le_max_right gst 0) (mul_nonneg (Nat.cast_nonneg _) E.ΔAC_pos.le)
   have hK := hh.healthyCommittee
-  rw [← selected_eq (shapeLeaders_observes S) rho] at hK
+  rw [← selected_eq rho] at hK
   have before := ((Growing.goldilocks_system_correct S hS.quorum_eq A V).healthyLive_prefix hg
     ⟨E, rho⟩ hv i gst (h0.trans hhT) hT
     (((Model.sysOf_delivers_iff rho _ _).2 hh.sync).reindex (f := id) (fun _ => le_rfl)

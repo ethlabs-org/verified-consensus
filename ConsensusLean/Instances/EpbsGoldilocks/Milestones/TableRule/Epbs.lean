@@ -31,7 +31,7 @@ def EpbsWith (M : Mechanism) (r : Nat) : Prop :=
     (∀ pub hn, (N pub hn).CountsWith M) ∧ K.params.OptimalFaultTolerance ∧
       Dynamic.AlwaysCorrect W (epbsTxs (withPolicy M ep)) (1 / 3) ∧ Dynamic.SleepyCorrect L K W ∧
       (∀ (V : Type) [Fintype V] [DecidableEq V], K.params.Room (Fintype.card V) →
-        Occurs L K (Dynamic.regimes L K W) V) ∧
+        Occurs L K (Dynamic.regimes K W) V) ∧
       (3 * ep.fgSlots ≤ ep.timeout → Dynamic.HealthyCorrect L K W D ∧
         ∀ (V : Type) [Fintype V] [DecidableEq V], K.params.Room (Fintype.card V) →
           Dynamic.ChangesOccur L K W D V)

@@ -212,26 +212,26 @@ open Model
 /-- If quiet clean runs in the sleepy regime of a fixed validator set are in that of `R`, then the
 sleepy and outage regimes of `R` occur, the outage ones from their witnesses. -/
 theorem sleepyOccurs_of_quiet (F : ChainShapeFamily O Info) {L : Leaders (compiled F)}
-    (hL : L.Observes) {K : Advert} (ha : K.params.Admissible) (hf : ProgressFits K.contract F)
+    {K : Advert} (ha : K.params.Admissible) (hf : ProgressFits K.contract F)
     (ht : ProgressTolerant O K.contract) (V : Type) [Fintype V] [DecidableEq V]
     (hP : L.progress V = shapeProgress F V) (hn : K.params.Room (Fintype.card V))
     {R : Regimes (compiled F)}
     (sleepy : ∀ {E : Env V} (rho : Model.Run (compiled F) E), Quiet rho → rho.ExecutionValid →
-      ¬ rho.HashCollision → Sleepy L K rho → R.sleepy rho)
+      ¬ rho.HashCollision → Sleepy K rho → R.sleepy rho)
     (outages : OutagesOccur L K R V) : SleepyOccurs L K R V where
   sleepy cap i Δ h₁ := by
     obtain ⟨⟨E, rho⟩, q, ⟨⟨hv, hc, hst⟩, hA⟩, ⟨hs, hp, hl⟩, -⟩ :=
       quiet_sleepy F K.contract V ha hn hf cap i Δ h₁
     rw [← hP] at hs hp
     exact ⟨E, rho, ⟨hA, hv.toStructuralValid, hv.unforged, hc⟩,
-      hst, ⟨sleepy rho q hv hc ((sleepy_iff hL rho).1 hs), hp⟩, hl⟩
+      hst, ⟨sleepy rho q hv hc ((sleepy_iff rho).1 hs), hp⟩, hl⟩
   sleepyGrowth cap i Δ h₁ := by
     obtain ⟨⟨E, rho⟩, q, hv, hc, hA, he, hs, hcs, -, -, hp, -, hg, -⟩ :=
       growing_live_witness F K.contract (Fintype.equivFin V).symm (three_le K.contract V ha hn) ha
         hn hf cap i Δ 0 0 0 h₁
     rw [← hP] at hcs hp
     exact ⟨E, rho, ⟨hA, hv.toStructuralValid, hv.unforged, hc⟩,
-      ⟨sleepy rho q hv hc ((sleepy_iff hL rho).1
+      ⟨sleepy rho q hv hc ((sleepy_iff rho).1
       ⟨he.psync le_rfl (by rwa [hA]), hs, hcs⟩), hp⟩, hg⟩
   fewAwake cap _ ho k hk hθ := by
     obtain ⟨i, hi⟩ := quiet_stress F K.contract V ha hn hf ht cap ho k hk hθ
@@ -239,19 +239,19 @@ theorem sleepyOccurs_of_quiet (F : ChainShapeFamily O Info) {L : Leaders (compil
     obtain ⟨⟨E, rho⟩, q, ⟨⟨hv, hc, hst⟩, hA⟩, ⟨hs, hp, hl⟩, hw, -⟩ := hi Δ h₁
     rw [← hP] at hs hp
     exact ⟨E, rho, ⟨hA, hv.toStructuralValid, hv.unforged, hc⟩,
-      hst, ⟨sleepy rho q hv hc ((sleepy_iff hL rho).1 hs), hp⟩, hl,
+      hst, ⟨sleepy rho q hv hc ((sleepy_iff rho).1 hs), hp⟩, hl,
       hw⟩
   outage := outages.outage
   outageGrowth := outages.outageGrowth
 
 /-- If moreover the healthy ones among them are in the healthy regime of `R`, all of `R` occurs. -/
-theorem occurs_of_quiet (F : ChainShapeFamily O Info) {L : Leaders (compiled F)} (hL : L.Observes)
+theorem occurs_of_quiet (F : ChainShapeFamily O Info) {L : Leaders (compiled F)}
     {K : Advert} (ha : K.params.Admissible) (hf : ProgressFits K.contract F)
     (V : Type) [Fintype V] [DecidableEq V]
     (hP : L.progress V = shapeProgress F V) (hn : K.params.Room (Fintype.card V))
     {R : Regimes (compiled F)}
     (healthy : ∀ {E : Env V} (rho : Model.Run (compiled F) E) g, Quiet rho → rho.ExecutionValid →
-      ¬ rho.HashCollision → Healthy L K rho g → R.healthy rho g)
+      ¬ rho.HashCollision → Healthy K rho g → R.healthy rho g)
     (sleepy : SleepyOccurs L K R V) : Occurs L K R V where
   toSleepyOccurs := sleepy
   healthy cap i Δ g h₁ _ := by
@@ -260,7 +260,7 @@ theorem occurs_of_quiet (F : ChainShapeFamily O Info) {L : Leaders (compiled F)}
     rw [← hP] at hs hp
     exact ⟨E, rho, ⟨hA, hv.toStructuralValid, hv.unforged, hc⟩,
       hst, ⟨(sysOf_eagerFrom_iff rho g).1 he,
-      healthy rho g q hv hc ((healthy_iff hL rho g).1 hs), hp⟩, hl, hg⟩
+      healthy rho g q hv hc ((healthy_iff rho g).1 hs), hp⟩, hl, hg⟩
   healthyGrowth cap i Δ g h₁ _ := by
     obtain ⟨⟨E, rho⟩, q, hv, hc, hA, he, -, -, hs, hcs, hp, -, hg, -⟩ :=
       growing_live_witness F K.contract (Fintype.equivFin V).symm (three_le K.contract V ha hn) ha
@@ -269,7 +269,7 @@ theorem occurs_of_quiet (F : ChainShapeFamily O Info) {L : Leaders (compiled F)}
     subst hA
     rw [← hP] at hcs hp
     exact ⟨E, rho, ⟨rfl, hv.toStructuralValid, hv.unforged, hc⟩, ⟨(sysOf_eagerFrom_iff rho g).1 he,
-      healthy rho g q hv hc ((healthy_iff hL rho g).1 ⟨he.psync le_rfl h₁, hs,
+      healthy rho g q hv hc ((healthy_iff rho g).1 ⟨he.psync le_rfl h₁, hs,
         he.slowWithin le_rfl h₁, hcs⟩),
       hp⟩, hg⟩
 

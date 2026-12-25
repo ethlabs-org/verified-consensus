@@ -35,10 +35,10 @@ theorem healthyFacts_iff {E : Env V} {hn : 1 ≤ (pubOf E).n} {rho : Model.Run (
     {g : Time} : HealthyFacts hn rho g ↔ rho.log.PSync rho.point g ∧
       (∀ v t, max g 0 ≤ t → t ≤ rho.horizon → rho.point.HonestAt v t → E.awake v t = true) ∧
       rho.log.SlowWithin rho.point (delays rho (epbsAdvert ep).params.slowDelay) g ∧
-      rho.point.CommitteeHealthyOn (committee (epbsLeaders ep) rho) (epbsAdvert ep).params.βK
+      rho.point.CommitteeHealthyOn (committee rho) (epbsAdvert ep).params.βK
         (max g 0) rho.horizon ∧
       QuorumFacts (runTrace rho hn) (honestAt rho) rho.horizon := by
-  rw [← selected_eq (Correct.epbsLeaders_observes (ep := ep)) rho]
+  rw [← selected_eq rho]
   constructor
   · rintro ⟨h1, h2, h3, h4, h5⟩
     exact ⟨(sysOf_delivers_iff rho _ _).1 h1, h3, (sysOf_slowWithin_iff rho _ _).1 h4, h5, h2 hn⟩
@@ -76,19 +76,19 @@ structure RegimeProofs (ep : EpbsParams) (V : Type) [Fintype V] [DecidableEq V] 
     ∀ s : Nat, healFrom (epbsAdvert ep) rho .available X g ≤
       slotStart (ep := ep) (V := V) ⟨E, rho⟩ s → HealedFrom (ep := ep) ⟨E, rho⟩ s rho.horizon
   /-- Ready readers agree and never roll back. -/
-  sleepySafe : Sleepy (epbsLeaders ep) (epbsAdvert ep) rho →
+  sleepySafe : Sleepy (epbsAdvert ep) rho →
     FaultyFail (runTrace rho hn) (honestAt rho) rho.horizon →
     ∀ cap out, cap ≠ .final → epbsSchema.output cap = some out →
       (reads rho).ReadySafe (delays rho (epbsAdvert ep).params.catchUp) out 0
   /-- Transactions reach the available and stable outputs. -/
-  sleepyLive : Sleepy (epbsLeaders ep) (epbsAdvert ep) rho →
+  sleepyLive : Sleepy (epbsAdvert ep) rho →
     FaultyFail (runTrace rho hn) (honestAt rho) rho.horizon →
     ∀ cap out, cap ≠ .final → epbsSchema.output cap = some out → ∀ X : ℕ+,
       LedOn (epbsLeaders ep) (epbsAdvert ep) rho cap X 0 rho.horizon →
       (reads rho).TxLive (delays rho (epbsAdvert ep).params.catchUp) out 0
         (delays rho ((epbsAdvert ep).params.latency cap X))
   /-- A stable read from before the outage is a prefix of every ready read after recovery. -/
-  persists : ∀ T b₀ b₁, Outage (epbsLeaders ep) (epbsAdvert ep) rho T b₀ b₁ →
+  persists : ∀ T b₀ b₁, Outage (epbsAdvert ep) rho T b₀ b₁ →
     FaultyFail (runTrace rho hn) (honestAt rho) rho.horizon →
     ∀ out, epbsSchema.output .stable = some out →
       (reads rho).ProtectedReadyFrom (delays rho (epbsAdvert ep).params.catchUp) out

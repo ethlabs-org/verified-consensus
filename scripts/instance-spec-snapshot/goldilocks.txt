@@ -41,8 +41,8 @@ def Consensus.Goldilocks.goldilocksFamily.match_12 #3050271365/619212542
 def Consensus.Goldilocks.goldilocksFamily.match_3 #4116319459/20937927
 def Consensus.Goldilocks.goldilocksFamily.match_5 #959212314/2854395394
 def Consensus.Goldilocks.goldilocksFamily.match_7 #137329046/63649853
-def Consensus.Goldilocks.goldilocksLeaders : (S : Consensus.Goldilocks.AsChainShape.Setup) → Consensus.Model.Leaders (Consensus.Goldilocks.goldilocksFamily S) := fun S => { grid := fun pub => { slotLen := HMul.hMul.{0, 0, 0} 4 pub.ΔAC, slotLen_pos := ⋯ }, role := fun x s => Consensus.Shape.ShapeRole.proposer s, committee := fun pub t => Option.map.{0, 0} (Consensus.Shape.ShapeRole.duty (Int.toNat (HDiv.hDiv.{0, 0, 0} t (HMul.hMul.{0, 0, 0} 4 pub.ΔAC)))) S.vote.participationKind }
-  #216846861/3152460141
+def Consensus.Goldilocks.goldilocksLeaders : (S : Consensus.Goldilocks.AsChainShape.Setup) → Consensus.Model.Leaders (Consensus.Goldilocks.goldilocksFamily S) := fun S => { grid := fun pub => { slotLen := HMul.hMul.{0, 0, 0} 4 pub.ΔAC, slotLen_pos := ⋯ }, role := fun x s => Consensus.Shape.ShapeRole.proposer s }
+  #216846861/2360730710
 theorem Consensus.Goldilocks.goldilocksLeaders._proof_1 #4152477595/-
 theorem Consensus.Goldilocks.goldilocksLeaders._proof_2 #463069888/-
 def Consensus.Goldilocks.goldilocksTxs : (S : Consensus.Goldilocks.AsChainShape.Setup) → (pub : Consensus.Model.Public) → (Consensus.Goldilocks.goldilocksFamily S pub).Object → List.{0} Consensus.Tx := fun S pub x => Consensus.Goldilocks.goldilocksTxs.match_1.{1} S pub (fun x => List.{0} Consensus.Tx) x (fun k s h carried => ite.{1} (Eq.{1} h.pos s) (Consensus.Blocks.decodeTxs h.input) List.nil.{0}) fun x => List.nil.{0}

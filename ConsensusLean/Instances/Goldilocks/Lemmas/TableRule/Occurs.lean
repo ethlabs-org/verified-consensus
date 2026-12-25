@@ -43,12 +43,12 @@ theorem weighted_sleepyOccurs (S : Setup) (M : Mechanism) (hS : S.quorum = M.quo
     (V : Type) [Fintype V] [DecidableEq V] (hr : K.params.Room (Fintype.card V))
     (h4 : 4 ≤ Fintype.card V) :
     let L := goldilocksLeaders S
-    SleepyOccurs L K (weighted L K M (goldilocksHost S)) V := by
+    SleepyOccurs L K (weighted K M (goldilocksHost S)) V := by
   intro L
   have live : ∀ {E : Env V} (hn : 1 ≤ (pubOf E).n) (rho : Model.Run (goldilocksFamily S) E),
       rho.ExecutionValid → ¬ rho.HashCollision →
       NoFaultyQuorum M (goldilocksHost S (pubOf E) hn) rho → ∀ cap g, cap ≠ .final →
-      schema.output cap = some g → ∀ i, Sleepy L K rho → LedOn L K rho cap i 0 rho.horizon →
+      schema.output cap = some g → ∀ i, Sleepy K rho → LedOn L K rho cap i 0 rho.horizon →
         (reads rho).TxLive (delays rho K.params.catchUp) g 0
           (delays rho (K.params.latency cap i)) :=
     fun hn rho hv hc hf cap g hcap hg i hs hl =>
@@ -58,16 +58,16 @@ theorem weighted_sleepyOccurs (S : Setup) (M : Mechanism) (hS : S.quorum = M.quo
   refine of_compiled_led S (p := fun F L N => (∀ {E : Env V} (hn : 1 ≤ (pubOf E).n)
       (rho : Model.Run F E), rho.ExecutionValid → ¬ rho.HashCollision →
       NoFaultyQuorum M (N (pubOf E) hn) rho → ∀ cap g, cap ≠ .final →
-      schema.output cap = some g → ∀ i, Sleepy L K rho → LedOn L K rho cap i 0 rho.horizon →
+      schema.output cap = some g → ∀ i, Sleepy K rho → LedOn L K rho cap i 0 rho.horizon →
         (reads rho).TxLive (delays rho K.params.catchUp) g 0
-          (delays rho (K.params.latency cap i))) → SleepyOccurs L K (weighted L K M N) V)
+          (delays rho (K.params.latency cap i))) → SleepyOccurs L K (weighted K M N) V)
     fun live => ?_
   have h2 : 2 ≤ Fintype.card V := by omega
-  exact sleepyOccurs_of_quiet (goldilocks S) (shapeLeaders_observes S) ha hf ht V
+  exact sleepyOccurs_of_quiet (goldilocks S) ha hf ht V
     (shapeLeaders_progress S V) hr
     (fun rho q hv _ h => ⟨h, fun hn => quiet_noFaultyQuorum (quiet_onlyZero hn q hv) q h2⟩)
     (outagesOccur_of ha hr h4 (compiled_leadersSend hK) compiled_readsLeaders
-      (fun E => exists_lead_selection (goldilocks S) (shapeLeaders_observes S)
+      (fun E => exists_lead_selection (goldilocks S)
         (fun pub s => congrFun (congrFun (shapeLeaders_role S) pub) s) E (fun _ => rfl) (by omega))
       rfl rfl
       (fun rho hv hc q => live (by change 1 ≤ Fintype.card V; omega) rho hv hc
@@ -82,7 +82,7 @@ theorem weighted_occurs (S : Setup) (A : ContractAssumptions S) (M : Mechanism)
     (hr : (goldilocksAdvert A).params.Room (Fintype.card V)) :
     let L := goldilocksLeaders S
     let K := goldilocksAdvert A
-    Occurs L K (weighted L K M (goldilocksHost S)) V := by
+    Occurs L K (weighted K M (goldilocksHost S)) V := by
   intro L K
   have ha : K.params.Admissible := Obligations.meetsObligations_admissible S A
   have hf := Obligations.meetsObligations_progressFits S A
@@ -94,8 +94,8 @@ theorem weighted_occurs (S : Setup) (A : ContractAssumptions S) (M : Mechanism)
   have sleepy := weighted_sleepyOccurs S M hS (Obligations.sleepyNumbers S A) ha hf
     (Obligations.meetsObligations_progressTolerant S A) V hr (by omega)
   revert sleepy
-  exact of_compiled_led S (p := fun F L N => SleepyOccurs L K (weighted L K M N) V →
-    Occurs L K (weighted L K M N) V) (occurs_of_quiet (goldilocks S) (shapeLeaders_observes S) ha hf
+  exact of_compiled_led S (p := fun F L N => SleepyOccurs L K (weighted K M N) V →
+    Occurs L K (weighted K M N) V) (occurs_of_quiet (goldilocks S) ha hf
     V (shapeLeaders_progress S V) hr fun rho g q hv _ h => ⟨(TableRule.healthy_iff.1 h).2, fun hn =>
       quiet_faultsBelow (quiet_onlyZero hn q hv) q h1 (by omega)⟩)
 
@@ -110,7 +110,7 @@ theorem weighted_badProposer (S : Setup) (A : ContractAssumptions S) (M : Mechan
     let K := goldilocksAdvert A
     ∃ (i : K.Idx) (E : Env V) (rho : Model.Run (goldilocksFamily S) E),
       CleanAt Δ rho ∧ StaticFaults rho.point ∧
-      HealthyLed L K (weighted L K M (goldilocksHost S)) rho cap i g ∧
+      HealthyLed L K (weighted K M (goldilocksHost S)) rho cap i g ∧
       rho.point.TxLiveActive (delays rho K.params.catchUp) (healFrom K rho cap i g)
         (delays rho (K.params.latency cap i)) ∧
       readyFrom K rho g + ((K.progress cap i).len : Time) * (L.grid (pubOf E)).slotLen ≤
@@ -120,7 +120,7 @@ theorem weighted_badProposer (S : Setup) (A : ContractAssumptions S) (M : Mechan
           ∀ k ∈ rho.sel (L.role (pubOf E) s), rho.key k ∈ rho.faultyAt 0 := by
   intro L K
   refine of_compiled_led S (p := fun F L N => ∃ (i : K.Idx) (E : Env V) (rho : Model.Run F E),
-    CleanAt Δ rho ∧ StaticFaults rho.point ∧ HealthyLed L K (weighted L K M N) rho cap i g ∧
+    CleanAt Δ rho ∧ StaticFaults rho.point ∧ HealthyLed L K (weighted K M N) rho cap i g ∧
     rho.point.TxLiveActive (delays rho K.params.catchUp) (healFrom K rho cap i g)
       (delays rho (K.params.latency cap i)) ∧
     readyFrom K rho g + ((K.progress cap i).len : Time) * (L.grid (pubOf E)).slotLen ≤
@@ -140,7 +140,7 @@ theorem weighted_badProposer (S : Setup) (A : ContractAssumptions S) (M : Mechan
   rw [← shapeLeaders_progress S V] at hs hp
   refine ⟨i, E, rho, ⟨hA, hv.toStructuralValid, hv.unforged, hc⟩, hst,
     ⟨(sysOf_eagerFrom_iff rho g).1 he,
-    ⟨(TableRule.healthy_iff.1 ((Consensus.healthy_iff (shapeLeaders_observes S) rho g).1 hs)).2, fun
+    ⟨(TableRule.healthy_iff.1 ((Consensus.healthy_iff rho g).1 hs)).2, fun
       hn =>
       quiet_faultsBelow (quiet_onlyZero hn q hv) q h1 (by omega)⟩, hp⟩, hl, ?_, ?_⟩
   · rw [shapeLeaders_grid]
