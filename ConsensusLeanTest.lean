@@ -85,14 +85,12 @@ public import ConsensusLeanTest.Goldilocks.AC.GradedLocks
 public import ConsensusLeanTest.Goldilocks.AC.GradedVeto
 public import ConsensusLeanTest.Goldilocks.AC.JoinedRestart
 public import ConsensusLeanTest.Goldilocks.AC.LockRule
-public import ConsensusLeanTest.Goldilocks.AC.LockStore
 public import ConsensusLeanTest.Goldilocks.AC.Optimistic
 public import ConsensusLeanTest.Goldilocks.AC.PoolCapRejection
 public import ConsensusLeanTest.Goldilocks.AC.ProposerVoters
 public import ConsensusLeanTest.Goldilocks.AC.ResultTransfer
 public import ConsensusLeanTest.Goldilocks.AC.Transfer
 public import ConsensusLeanTest.Goldilocks.AC.UnlockFrame
-public import ConsensusLeanTest.Goldilocks.AC.WalkFacts
 public import ConsensusLeanTest.Goldilocks.Compose.ImpliedFields
 public import ConsensusLeanTest.Goldilocks.Compose.ProjectionRejection
 public import ConsensusLeanTest.Goldilocks.Compose.Restart
@@ -124,7 +122,6 @@ public import ConsensusLeanTest.Goldilocks.Generic.OutageTransport
 public import ConsensusLeanTest.Goldilocks.Generic.SleepyCut
 public import ConsensusLeanTest.Goldilocks.Growing.Compose
 public import ConsensusLeanTest.Goldilocks.Growing.FG
-public import ConsensusLeanTest.Goldilocks.Growing.ReportCover
 public import ConsensusLeanTest.Goldilocks.Healing.Statements
 public import ConsensusLeanTest.Goldilocks.Healing.TickRun
 public import ConsensusLeanTest.Goldilocks.Persist.Premises
@@ -149,7 +146,6 @@ public import ConsensusLeanTest.Goldilocks.Run.Conflict
 public import ConsensusLeanTest.Goldilocks.Run.Faulty
 public import ConsensusLeanTest.Goldilocks.Run.LateRelease
 public import ConsensusLeanTest.Goldilocks.Run.Statements
-public import ConsensusLeanTest.Goldilocks.Run.TickOnce
 public import ConsensusLeanTest.Goldilocks.Runs.OneValidator.Chain
 public import ConsensusLeanTest.Goldilocks.Runs.OneValidator.Finalizes
 public import ConsensusLeanTest.Goldilocks.Runs.OneValidator.Premises
