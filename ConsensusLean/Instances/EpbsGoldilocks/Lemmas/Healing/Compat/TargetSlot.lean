@@ -276,29 +276,6 @@ theorem step_slotAppend {Ψ : Frame sp.n} (hsub : (eraseFrame Ψ).tree ⊆ T)
       · exact hE0.trans (SlotAppend.quiet ⟨[], rfl, by simp⟩)
   | restart => exact SlotAppend.quiet ⟨[], rfl, by simp⟩
 
-/-- The erased tree of a node with the bound, as the call-level setting (LockSlot.lean's
-`erased_setting`). -/
-private theorem erased_setting' {c : Nat} {nd : Goldilocks.NodeState (epbsAC sp)}
-    (hn : AC.NodeChain nd) (h : AC.LockSlot c nd) :
-    (eraseFrame (Goldilocks.Node.frame nd)).tree ⊆ eraseBlock '' nd.fg.tree ∧
-    Set.InjOn (fun B : Beacon sp.n => B.root) (eraseBlock '' nd.fg.tree) ∧
-    (∀ X ∈ eraseBlock '' nd.fg.tree, X.slot ≤ c) ∧
-    (eraseFrame (Goldilocks.Node.frame nd)).F ∈ (eraseFrame (Goldilocks.Node.frame nd)).tree ∧
-    ∀ l ∈ nd.ac.locks, SlotOk (eraseBlock '' nd.fg.tree) c l := by
-  obtain ⟨hr, -, -, -⟩ := AC.nodeChain_iff.mp hn
-  obtain ⟨hT, hL⟩ := AC.lockSlot_iff.mp h
-  have hcoh := (Goldilocks.Store.accepted_tree _ _ _ nd.fg hr).2.1
-  refine ⟨?_, ?_, ?_, AC.erase_F_mem hr, fun l hl =>
-    slotOk_iff.mpr ⟨(hL l hl).1, refinedBelow_iff.mpr fun hp => ?_⟩⟩
-  · rintro _ ⟨X, hX, rfl⟩
-    exact ⟨X, hX.1, rfl⟩
-  · rintro _ ⟨X, hX, rfl⟩ _ ⟨Y, hY, rfl⟩ he
-    rw [hcoh.1 hX hY he]
-  · rintro _ ⟨X, hX, rfl⟩
-    exact hT X hX
-  · obtain ⟨X, hX, hr', hs⟩ := (hL l hl).2 hp
-    exact ⟨eraseBlock X, ⟨X, hX, rfl⟩, hr', hs⟩
-
 /-! ### Through node events and cuts -/
 
 open Family in
@@ -339,7 +316,7 @@ theorem targetSlot_step {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams}
         (Goldilocks.Node.acCall L.key nd T call).1.ac ∧
       AC.LockSlot (sp := params L) c (Goldilocks.Node.acCall L.key nd T call).1 := by
     intro L nd call hn hl
-    obtain ⟨hsub, hRT, hTc, hFt, hA⟩ := erased_setting' hn hl
+    obtain ⟨hsub, hRT, hTc, hFt, hA⟩ := AC.lockSlot_erased hn hl
     exact ⟨step_slotAppend hsub hRT hTc hFt hc hA L.key call,
       AC.lockSlot_acCall hn hl L.key hc.le call⟩
   refine ⟨fun L U _ _ hq hk hn => ?_, fun L U hn _ hq hk hf hac => ?_,

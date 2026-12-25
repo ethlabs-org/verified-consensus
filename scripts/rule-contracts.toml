@@ -165,9 +165,8 @@ spec = "Spec/Family.lean"
 owners = ["Milestones/Spec/CallLog.lean", "Lemmas/AC/CallFields.lean", "Lemmas/NodeStep.lean"]
 lemmas = ["Consensus.EpbsGoldilocks.Family.recordOwn_ind", "Consensus.EpbsGoldilocks.Family.recordOwn_of_atTick"]
 laws_open = true
-users = ["Lemmas/AC/CastInput.lean", "Lemmas/AC/LockSlotRead.lean", "Lemmas/AC/OwnCarried.lean",
- "Lemmas/AC/ProposalReadLocks.lean", "Lemmas/AC/RunInvariants.lean", "Lemmas/AC/SettledRecord.lean",
- "Lemmas/AC/SettledStep.lean", "Lemmas/AC/SettledSuffix.lean",
+users = ["Lemmas/AC/CastInput.lean", "Lemmas/AC/LockSlotRead.lean", "Lemmas/AC/RunInvariants.lean",
+ "Lemmas/AC/SettledRecord.lean", "Lemmas/AC/SettledStep.lean",
  "Lemmas/BuilderRelease.lean", "Lemmas/FutureSlot.lean", "Lemmas/Healing/Compat/OwnEmission.lean",
  "Lemmas/Service/OffersBacked.lean", "Lemmas/Service/PendingRun.lean",
  "Lemmas/Transfer/Refined.lean"]
