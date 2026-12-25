@@ -1,6 +1,6 @@
 module
-import ConsensusLean.ProtocolBlocks.Lemmas.Frame.Viability
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Safety
+import ConsensusLean.ProtocolBlocks.Lemmas.Frame
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Frame
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.HealedC4
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.OperationalReports
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.SelectionProof
@@ -14,19 +14,19 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Clean.HalfCommi
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Clean.Proposal
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Clean.OptimisticParent
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.LocksWF
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Entries
-import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Transition
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.StepBits
-import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Live
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.CutBase
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.HeldCertificates
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.CutStore
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.QuorumFree
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Transition
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Steps
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Progress
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.FixedFaults
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Certificates
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Chains
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.ReportCover
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.GoldilocksAC
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.OperationalReports
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Outcome.UnanimityWalk
 import ConsensusLean.Lemmas.Tactic.Linarith
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.HealingCut
 
 public section
 

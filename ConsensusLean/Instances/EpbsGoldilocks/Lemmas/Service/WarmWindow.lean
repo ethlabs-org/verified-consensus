@@ -28,6 +28,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.AnchorSource
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Transfer.DeadlineFrame
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Net
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.Invariant
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Invariant
 
 /-! # The deadline prefix at a warm proposal, without a seed
 

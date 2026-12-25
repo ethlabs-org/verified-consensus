@@ -3,7 +3,8 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.NodeStep
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Envelopes
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.ProposerTally
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Entries
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.QuorumFree
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Handlers
 
 public section
 

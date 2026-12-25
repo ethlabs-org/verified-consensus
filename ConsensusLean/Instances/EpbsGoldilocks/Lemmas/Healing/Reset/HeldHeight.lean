@@ -7,7 +7,7 @@ import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SignedRows
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Shares
 import ConsensusLean.Lemmas.Model.Laws
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.HeldCertificates
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Certificates
 
 public section
 

@@ -5,9 +5,10 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.HeldAgree
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.Proposes
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.ProtocolBlocks.Lemmas.Compose.Run.Components
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.CutStore
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Invariant
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Chains
 import ConsensusLean.Instances.EpbsGoldilocks.Proofs.FGProjection.Main
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Transition
 
 public section
 

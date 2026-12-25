@@ -20,9 +20,9 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.LineDomain
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.NextCast
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Ledger
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Outage.Timing
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.LineViable
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.HeldCertificates
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.LineViability
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Certificates
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Invariant
 import ConsensusLean.Lemmas.Model.Laws
 
 /-! # The setting of an early restored cast, and its viable current-slot block

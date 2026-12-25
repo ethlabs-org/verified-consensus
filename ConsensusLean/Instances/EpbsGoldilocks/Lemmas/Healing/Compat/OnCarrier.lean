@@ -5,7 +5,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Kernel
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.LockMove
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.PoolSeats
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.OwnEmission
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Invariant
 import ConsensusLean.ProtocolBlocks.Lemmas.Common.Tree
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.LocalRun

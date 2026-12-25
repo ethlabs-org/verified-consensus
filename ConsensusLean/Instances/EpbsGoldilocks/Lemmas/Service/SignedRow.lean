@@ -7,9 +7,9 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.ReceiptFG
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Seed
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.ReportPair
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.Trace
-import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.ClientStep
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Client
 import ConsensusLean.ProtocolBlocks.Lemmas.Compose.Reach
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Run
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.FixedFaults
 import ConsensusLean.Lemmas.Model.SysLog
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Tactic.Linarith

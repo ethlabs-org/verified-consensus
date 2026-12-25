@@ -101,12 +101,10 @@ expose = false
 trusted = false
 protected = false
 allow = ["Instances.Goldilocks.Lemmas.FGStore", "ProtocolBlocks.Lemmas.GrowingCompose",
-         "ProtocolBlocks.Lemmas.HealingFG", "ProtocolBlocks.Lemmas.RunArithmetic"]
+         "ProtocolBlocks.Lemmas.FG.Run", "ProtocolBlocks.Lemmas.RunArithmetic"]
 about = """AC-parametric proofs of the generic contracts (healing leaves, sleepy and claim reductions); the
-concrete Goldilocks adapters live in Lemmas.Growing.Simulation. ProtocolBlocks.Lemmas.HealingFG holds
-the protocol-generic FG store facts of healing (held-attestation safety, the cache, JMax, the
-quorum-free core, the frame window and key lag) that the generic leaves read; its own allow list is
-already inside this one"""
+concrete Goldilocks adapters live in Lemmas.Growing.Simulation. ProtocolBlocks.Lemmas.FG.Run holds the finality-gadget
+facts about runs that the generic leaves read; its own allow list is already inside this one"""
 
 [[exception]]
 from = ["ConsensusLean.Instances.Goldilocks.Results.Spec.CanonicalTrace",
@@ -891,7 +889,7 @@ prefixes = ["ConsensusLean.ProtocolBlocks.Lemmas.Compose.Cuts",
          "ConsensusLean.ProtocolBlocks.Lemmas.Compose.Interface",
          "ConsensusLean.ProtocolBlocks.Lemmas.Compose.Node",
          "ConsensusLean.ProtocolBlocks.Lemmas.Compose.Reach"]
-allow = ["ProtocolBlocks.Lemmas.AC", "ProtocolBlocks.Lemmas.FGStore", "ProtocolBlocks.Lemmas.Frame",
+allow = ["ProtocolBlocks.Lemmas.AC", "ProtocolBlocks.Lemmas.FG.Run", "ProtocolBlocks.Lemmas.Frame",
          "ProtocolBlocks.Milestones.Statements.ComposeAnyAC"]
 
 [[layer]]
@@ -901,19 +899,30 @@ allow = ["ProtocolBlocks.Lemmas.Compose", "Instances.Goldilocks.Milestones.State
 about = "AC-parametric run cuts, honest trees and static FG projection"
 
 [[layer]]
-name = "ProtocolBlocks.Lemmas.FGChain"
-prefixes = ["ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Accountable",
-         "ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Certificates",
-         "ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Client",
-         "ConsensusLean.ProtocolBlocks.Lemmas.FGChain.ClientStep",
-         "ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Entry",
-         "ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Finality",
-         "ConsensusLean.ProtocolBlocks.Lemmas.FGChain.FinalityPair",
-         "ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Invariants",
-         "ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Live",
-         "ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Quorum",
-         "ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Transition"]
+name = "ProtocolBlocks.Lemmas.FG.Chain"
+prefixes = ["ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain"]
 allow = ["ProtocolBlocks.Milestones.Statements.FG"]
+about = "finality gadget, one chain of blocks: no store, no run"
+
+[[layer]]
+name = "ProtocolBlocks.Lemmas.FG.Store"
+prefixes = ["ConsensusLean.ProtocolBlocks.Lemmas.FG.Store"]
+allow = ["ProtocolBlocks.Lemmas.Common", "ProtocolBlocks.Milestones.Statements.FGStore",
+         "ProtocolBlocks.Lemmas.FG.Chain", "Instances.Goldilocks.Spec.Node"]
+about = "finality gadget, what one node holds: no run"
+
+[[layer]]
+name = "ProtocolBlocks.Lemmas.FG.Run"
+prefixes = ["ConsensusLean.ProtocolBlocks.Lemmas.FG.Run"]
+allow = ["Instances.Goldilocks.Milestones.Spec.TraceUpTo", "Instances.Goldilocks.Milestones.Statements.Compose",
+         "ProtocolBlocks.Lemmas.FG.Store", "ProtocolBlocks.Lemmas.Schedule"]
+about = "finality gadget, several nodes over time"
+
+[[layer]]
+name = "ProtocolBlocks.Lemmas.FG.FinalWindow"
+prefixes = ["ConsensusLean.ProtocolBlocks.Lemmas.FG.FinalWindow"]
+allow = ["ProtocolBlocks.Lemmas.FG.Run"]
+about = "finality gadget, the window that finalizes after healing"
 
 [[layer]]
 name = "ProtocolBlocks.Lemmas.Schedule"
@@ -925,33 +934,18 @@ prefixes = ["ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule",
 allow = ["Instances.Goldilocks.Milestones.Statements.AC", "Lemmas"]
 
 [[layer]]
-name = "ProtocolBlocks.Lemmas.HealingFG"
-prefixes = ["ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG"]
-allow = ["Instances.Goldilocks.Milestones.Statements.Compose", "ProtocolBlocks.Lemmas.FGStore",
-         "ProtocolBlocks.Lemmas.Schedule"]
-
-[[layer]]
 name = "ProtocolBlocks.Lemmas.Arithmetic"
 prefixes = ["ConsensusLean.ProtocolBlocks.Lemmas.Arithmetic.CoefficientAdapters",
-            "ConsensusLean.ProtocolBlocks.Lemmas.Arithmetic.ProposerGap",
-            "ConsensusLean.ProtocolBlocks.Lemmas.Arithmetic.ReadyDuration",
-            "ConsensusLean.ProtocolBlocks.Lemmas.Arithmetic.ReleaseGap",
-            "ConsensusLean.ProtocolBlocks.Lemmas.FinalWindow.FinalHealHorizon",
-            "ConsensusLean.ProtocolBlocks.Lemmas.FinalWindow.WindowPlacement"]
+         "ConsensusLean.ProtocolBlocks.Lemmas.Arithmetic.ProposerGap",
+         "ConsensusLean.ProtocolBlocks.Lemmas.Arithmetic.ReadyDuration",
+         "ConsensusLean.ProtocolBlocks.Lemmas.Arithmetic.ReleaseGap",
+         "ConsensusLean.ProtocolBlocks.Lemmas.Arithmetic.FinalWindow"]
 allow = ["Lemmas"]
 
 [[layer]]
-name = "ProtocolBlocks.Lemmas.FinalWindow.Store"
-prefixes = ["ConsensusLean.ProtocolBlocks.Lemmas.FinalWindow.FinPair",
-         "ConsensusLean.ProtocolBlocks.Lemmas.FinalWindow.WindowAnchors",
-         "ConsensusLean.ProtocolBlocks.Lemmas.FinalWindow.WindowEntry",
-         "ConsensusLean.ProtocolBlocks.Lemmas.FinalWindow.WindowAnchorRoute",
-         "ConsensusLean.ProtocolBlocks.Lemmas.FinalWindow.DrainedAnchorSlot"]
-allow = ["ProtocolBlocks.Lemmas.HealingFG"]
-
-[[layer]]
 name = "ProtocolBlocks.Lemmas.RunArithmetic"
-prefixes = ["ConsensusLean.ProtocolBlocks.Lemmas.Arithmetic.CommitteeFaults",
+prefixes = ["ConsensusLean.ProtocolBlocks.Lemmas.Arithmetic.ConstantWindow",
+            "ConsensusLean.ProtocolBlocks.Lemmas.Arithmetic.CommitteeFaults",
             "ConsensusLean.ProtocolBlocks.Lemmas.Arithmetic.HealingGrid",
             "ConsensusLean.ProtocolBlocks.Lemmas.Outage.Population",
             "ConsensusLean.ProtocolBlocks.Lemmas.Outage.RetainedCount",
@@ -959,49 +953,14 @@ prefixes = ["ConsensusLean.ProtocolBlocks.Lemmas.Arithmetic.CommitteeFaults",
 allow = ["Instances.Goldilocks.Milestones.Statements.Generic", "ProtocolBlocks.Lemmas.Schedule"]
 
 [[layer]]
-name = "ProtocolBlocks.Lemmas.FGStore"
-prefixes = ["ConsensusLean.ProtocolBlocks.Lemmas.FGStore.CutBase",
-         "ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Entries",
-         "ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Frame",
-         "ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Handlers",
-         "ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant",
-         "ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Run",
-         "ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Safety",
-         "ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Service",
-         "ConsensusLean.ProtocolBlocks.Lemmas.FGStore.StepBits",
-         "ConsensusLean.ProtocolBlocks.Lemmas.FGStore.ViableEntry",
-         "ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Window",
-         "ConsensusLean.ProtocolBlocks.Lemmas.FGStore.HeldCertificates",
-         "ConsensusLean.ProtocolBlocks.Lemmas.FGStore.HeldChains",
-         "ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Convicted",
-         "ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Client"]
-allow = ["ProtocolBlocks.Lemmas.Common", "ProtocolBlocks.Milestones.Statements.FGStore",
-         "ProtocolBlocks.Lemmas.FGChain"]
-
-[[layer]]
 name = "ProtocolBlocks.Lemmas.Frame"
-prefixes = ["ConsensusLean.ProtocolBlocks.Lemmas.Frame.Ancestry",
-            "ConsensusLean.ProtocolBlocks.Lemmas.Frame.Viability"]
+prefixes = ["ConsensusLean.ProtocolBlocks.Lemmas.Frame"]
 allow = ["Instances.Goldilocks.Milestones.Spec.Frame", "ProtocolBlocks.Lemmas.Common"]
-
-[[layer]]
-name = "ProtocolBlocks.Lemmas.Growing"
-prefixes = ["ConsensusLean.ProtocolBlocks.Lemmas.Growing.FG.Crossing",
-         "ConsensusLean.ProtocolBlocks.Lemmas.Growing.FG.Delivery",
-         "ConsensusLean.ProtocolBlocks.Lemmas.Growing.FG.Entries",
-         "ConsensusLean.ProtocolBlocks.Lemmas.Growing.FG.ProposalViability",
-         "ConsensusLean.ProtocolBlocks.Lemmas.Growing.FG.Retention",
-         "ConsensusLean.ProtocolBlocks.Lemmas.Growing.FG.Run",
-         "ConsensusLean.ProtocolBlocks.Lemmas.Growing.FG.Safety",
-         "ConsensusLean.ProtocolBlocks.Lemmas.Growing.FG.Service",
-         "ConsensusLean.ProtocolBlocks.Lemmas.Growing.FG.State",
-         "ConsensusLean.ProtocolBlocks.Lemmas.Growing.Trace.UpTo"]
-allow = ["Instances.Goldilocks.Milestones.Spec.TraceUpTo", "ProtocolBlocks.Lemmas.FGStore"]
 
 [[layer]]
 name = "ProtocolBlocks.Lemmas.GrowingCompose"
 prefixes = ["ConsensusLean.ProtocolBlocks.Lemmas.Growing.Compose"]
-allow = ["ProtocolBlocks.Lemmas.ComposeRun", "ProtocolBlocks.Lemmas.Growing"]
+allow = ["ProtocolBlocks.Lemmas.ComposeRun", "ProtocolBlocks.Lemmas.FG.Run"]
 about = "AC-parametric retention, honest trees and growing FG projection"
 
 [[layer]]
@@ -1034,17 +993,17 @@ allow = ["ProtocolBlocks.Lemmas.Compose"]
 [[layer]]
 name = "ProtocolBlocks.Proofs.FGSafety"
 prefixes = ["ConsensusLean.ProtocolBlocks.Proofs.FGSafety"]
-allow = ["ProtocolBlocks.Lemmas.FGChain"]
+allow = ["ProtocolBlocks.Lemmas.FG.Chain"]
 
 [[layer]]
 name = "ProtocolBlocks.Proofs.FGStore"
 prefixes = ["ConsensusLean.ProtocolBlocks.Proofs.FGStore"]
-allow = ["ProtocolBlocks.Lemmas.FGStore"]
+allow = ["ProtocolBlocks.Lemmas.FG.Run"]
 
 [[layer]]
 name = "ProtocolBlocks.Proofs.Growing.FGStore"
 prefixes = ["ConsensusLean.ProtocolBlocks.Proofs.Growing.FGStore"]
-allow = ["ProtocolBlocks.Lemmas.Growing"]
+allow = ["ProtocolBlocks.Lemmas.FG.Run"]
 
 [[layer]]
 name = "Instances.Goldilocks.Lemmas.Common"
@@ -1054,13 +1013,13 @@ allow = ["Lemmas", "ProtocolBlocks.Lemmas.Common"]
 [[layer]]
 name = "Instances.Goldilocks.Lemmas.FGChain"
 prefixes = ["ConsensusLean.Instances.Goldilocks.Lemmas.FGChain"]
-allow = ["Instances.Goldilocks.Lemmas.Common", "ProtocolBlocks.Lemmas.FGChain"]
+allow = ["Instances.Goldilocks.Lemmas.Common", "ProtocolBlocks.Lemmas.FG.Chain"]
 about = "chain-level FG helpers"
 
 [[layer]]
 name = "Instances.Goldilocks.Lemmas.FGStore"
 prefixes = ["ConsensusLean.Instances.Goldilocks.Lemmas.FGStore"]
-allow = ["Instances.Goldilocks.Lemmas.FGChain", "ProtocolBlocks.Lemmas.FGStore"]
+allow = ["Instances.Goldilocks.Lemmas.FGChain", "ProtocolBlocks.Lemmas.FG.Run"]
 
 [[layer]]
 name = "Instances.Goldilocks.Lemmas.AC"
@@ -1072,7 +1031,7 @@ allow = ["Instances.Goldilocks.Lemmas.Common", "ProtocolBlocks.Lemmas.AC", "Prot
 name = "Instances.Goldilocks.Lemmas.Compose"
 prefixes = ["ConsensusLean.Instances.Goldilocks.Lemmas.Compose"]
 allow = ["Instances.Goldilocks.Lemmas.FGStore", "Instances.Goldilocks.Lemmas.AC",
-         "ProtocolBlocks.Lemmas.ComposeRun", "ProtocolBlocks.Lemmas.HealingFG"]
+         "ProtocolBlocks.Lemmas.ComposeRun", "ProtocolBlocks.Lemmas.FG.Run"]
 
 [[layer]]
 name = "Instances.Goldilocks.Lemmas.Healing"
@@ -1090,7 +1049,7 @@ about = "the engine simulates the node (G1.5, C0.4 kept); never imports Obligati
 name = "Instances.Goldilocks.Lemmas.Obligations"
 prefixes = ["ConsensusLean.Instances.Goldilocks.Lemmas.Obligations"]
 allow = ["Instances.Goldilocks.Milestones.Statements.Obligations", "Instances.Goldilocks.Lemmas.Simulation",
-         "ProtocolBlocks.Lemmas.Arithmetic", "ProtocolBlocks.Lemmas.FinalWindow.Store"]
+         "ProtocolBlocks.Lemmas.Arithmetic", "ProtocolBlocks.Lemmas.FG.FinalWindow"]
 about = "the shape obligations of the Goldilocks family (MeetsObligations)"
 
 [[layer]]
@@ -1243,7 +1202,7 @@ prefixes = ["ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Provenance",
          "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.MergedSplit",
          "ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Envelopes"]
 allow = ["Instances.EpbsGoldilocks.Milestones.Statements", "ProtocolBlocks.Lemmas.Arithmetic",
-         "ProtocolBlocks.Lemmas.FinalWindow.Store", "ProtocolBlocks.Lemmas.RunArithmetic",
+         "ProtocolBlocks.Lemmas.FG.FinalWindow", "ProtocolBlocks.Lemmas.RunArithmetic",
          "ProtocolBlocks.Lemmas.Compose"]
 about = "ePBS release and provenance lemmas and the FG projection of a run, with its FG store facts"
 
@@ -1348,7 +1307,7 @@ about = "ePBS proof support: counts, merged split, status selection, available p
 [[layer]]
 name = "Instances.EpbsGoldilocks.Lemmas.FG"
 prefixes = ["ConsensusLean.Instances.EpbsGoldilocks.Lemmas"]
-allow = ["Instances.EpbsGoldilocks.Lemmas", "ProtocolBlocks.Lemmas.Growing"]
+allow = ["Instances.EpbsGoldilocks.Lemmas", "ProtocolBlocks.Lemmas.FG.Run"]
 about = "every ePBS lemma that no other layer lists; lemmas over the FG store: proposal-line viability in the walk domain, the lock chain at every cut"
 
 [[layer]]
@@ -1414,7 +1373,7 @@ name = "Instances.EpbsGoldilocks.Proofs.Compose"
 prefixes = ["ConsensusLean.Instances.EpbsGoldilocks.Proofs.Compose"]
 allow = ["Instances.EpbsGoldilocks.Proofs.HeadViability", "ProtocolBlocks.Proofs.ComposeAnyAC",
          "ProtocolBlocks.Lemmas.GrowingCompose", "ProtocolBlocks.Lemmas.Arithmetic",
-         "ProtocolBlocks.Lemmas.FinalWindow.Store", "ProtocolBlocks.Lemmas.RunArithmetic"]
+         "ProtocolBlocks.Lemmas.FG.FinalWindow", "ProtocolBlocks.Lemmas.RunArithmetic"]
 about = "ePBS AC requirements and specialization of the shared Compose/AnyAC milestone"
 
 [[layer]]
@@ -1789,8 +1748,7 @@ reason = "The node-floor supplier states ProposerNodeFloorPrev (Compat.NextSlotW
 from = ["ConsensusLean.Instances.EpbsGoldilocks.Lemmas"]
 to = ["ConsensusLean.Instances.EpbsGoldilocks.Proofs.FGProjection.Main",
       "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.SignedRows",
-      "ConsensusLean.Instances.Goldilocks.Lemmas.Generic.QuorumFacts",
-      "ConsensusLean.ProtocolBlocks.Lemmas.Growing.FG.Safety"]
+      "ConsensusLean.Instances.Goldilocks.Lemmas.Generic.QuorumFacts"]
 reason = "Every finality proof of ePBS rests on the facts about the quorum rule of the FG projection of its run (Lemmas.SignedRows, Lemmas.StockFacts): the projection is an FG local run, a held certificate has a row signed while its signer was honest, and what the stock rule gives. They are proved once, for the run trace of any node. The import walk is transitive, so the entry names the directory."
 
 [[exception]]
@@ -1803,8 +1761,7 @@ reason = "The facts about the quorum rule, reached through EpbsGoldilocks.Lemmas
 from = ["ConsensusLean.Instances.EpbsGoldilocks.Lemmas.StockFacts"]
 to = ["ConsensusLean.Instances.EpbsGoldilocks.Proofs.FGProjection.Main",
       "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.SignedRows",
-      "ConsensusLean.Instances.Goldilocks.Lemmas.Generic.QuorumFacts",
-      "ConsensusLean.ProtocolBlocks.Lemmas.Growing.FG.Safety"]
+      "ConsensusLean.Instances.Goldilocks.Lemmas.Generic.QuorumFacts"]
 reason = "Four imports, one step each. Proofs.FGProjection.Main: fgLocalRun, the run trace is an FG local run. Growing.Run.SignedRows: StoresFG and storesFG_iff, the trace holds the nodes' FG states. Generic.QuorumFacts: faultyFail_of_card, honestPass_stock and sameEntry_stock, what the stock rule gives. Growing.FG.Safety: FGLocalRun.certsAgreeWith, two certificates of a run agree."
 
 [[exception]]

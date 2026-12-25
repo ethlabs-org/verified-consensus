@@ -7,8 +7,8 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.Held
 import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.Requests
 import Mathlib.Tactic.Ring
 import ConsensusLean.Lemmas.Tactic.Linarith
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.CutStore
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.SeedCandidacy
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Chains
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Viability
 
 public section
 

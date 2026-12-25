@@ -3,7 +3,8 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Corre
 public import ConsensusLean.Spec.Correct
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.FinalAnc
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LedgerPrefix
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Frame
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Frame
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Invariant
 
 public section
 
