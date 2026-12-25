@@ -70,11 +70,11 @@ where the walk arrives PENDING) and the path's child is eligible and strictly ou
 other eligible child (`hWin`). -/
 private theorem headWalk_reaches (hTree : Φ.tree.Finite)
     (hRoot : Set.InjOn (fun B : Beacon n => B.root) Φ.tree) (a : Node) (s : Nat)
-    (H V : Declaration n Node) (P : Beacon n → PtcCount n) (dom : Node → Prop)
+    (V : Declaration n Node) (P : Beacon n → PtcCount n) (dom : Node → Prop)
     (held : Envelope n → Prop) {b : Node} (hb : b.status = .pending)
     (hStatus : ∀ B ∈ Φ.tree, ∀ C ∈ Φ.tree, ∀ st, ChildBinds B C st →
       Extends Φ ⟨C.root, .pending⟩ b → Extends Φ a ⟨B.root, .pending⟩ →
-      chooseStatus Φ a s B H (P B) dom held id V = st)
+      chooseStatus Φ s B V (P B) dom held id = st)
     (hWin : ∀ B ∈ Φ.tree, ∀ C ∈ Φ.tree, ∀ st, ChildBinds B C st →
       Extends Φ ⟨C.root, .pending⟩ b → Extends Φ a ⟨B.root, st⟩ →
       dom ⟨C.root, .pending⟩ ∧ (B ∉ Φ.viableHeads ∨ C.slot = s ∨
@@ -86,7 +86,7 @@ private theorem headWalk_reaches (hTree : Φ.tree.Finite)
           V.score (Extends Φ ⟨C.root, .pending⟩) true) :
     ∀ (fuel : Nat) (B : Beacon n) (i : Status), B ∈ Φ.tree → Extends Φ a ⟨B.root, i⟩ →
       Extends Φ ⟨B.root, i⟩ b → (ancOf Φ b).ncard ≤ fuel + (ancOf Φ ⟨B.root, i⟩).ncard →
-      Extends Φ b (headWalk Φ a s H P V dom held id fuel B i) := by
+      Extends Φ b (headWalk Φ s V P dom held id fuel B i) := by
   classical
   intro fuel
   induction fuel with
@@ -98,7 +98,7 @@ private theorem headWalk_reaches (hTree : Φ.tree.Finite)
     · have hbe : b = ⟨B.root, .pending⟩ := by
         obtain ⟨br, bs⟩ := b; simp only at hb hr; subst hb hr; rfl
       refine (hbe ▸ split_extends hB .pending i (fun h => (h rfl).elim) :
-        Extends Φ b ⟨B.root, i⟩).trans (headWalk_extends a s H V P dom held _ B i hB)
+        Extends Φ b ⟨B.root, i⟩).trans (headWalk_extends s V P dom held _ B i hB)
     obtain ⟨st, C, hC, hbind, hst_i, hBst, hCb⟩ := child_on_path hRoot hB hb hBb hr
     have hBC : Extends Φ ⟨B.root, i⟩ ⟨C.root, .pending⟩ :=
       hBst.tail ⟨B, hB, rfl, Or.inr ⟨rfl, C, hC, rfl, hbind⟩⟩
@@ -112,7 +112,7 @@ private theorem headWalk_reaches (hTree : Φ.tree.Finite)
     have hle : (ancOf Φ ⟨C.root, .pending⟩).ncard ≤ (ancOf Φ b).ncard :=
       Set.ncard_le_ncard (ancOf_mono hCb) hFin
   · omega
-  · let status := if i = .pending then chooseStatus Φ a s B H (P B) dom held id V else i
+  · let status := if i = .pending then chooseStatus Φ s B V (P B) dom held id else i
     have hstatus : status = st := by
       by_cases hi : i = .pending
       · subst hi
@@ -128,7 +128,7 @@ private theorem headWalk_reaches (hTree : Φ.tree.Finite)
     change Extends Φ b
       (if h : ∃ C, eligible C ∧ ∀ D, eligible D → score D < score C ∨
           (score D = score C ∧ C.root ≤ D.root) then
-        headWalk Φ a s H P V dom held id k h.choose .pending else ⟨B.root, status⟩)
+        headWalk Φ s V P dom held id k h.choose .pending else ⟨B.root, status⟩)
     have hCel : eligible C := ⟨hC, hdom, hstatus ▸ hbind, hvia⟩
     have hwin : ∀ D, eligible D → D ≠ C → score D < score C := fun D hD hne =>
       hbeat D hD.1 hne hD.2.1 (hstatus ▸ hD.2.2.1) hD.2.2.2
@@ -158,10 +158,10 @@ theorem outputHead_extends_of_path {sp : Goldilocks.AC.ACParams} {A : State sp.n
     (hb : b.status = .pending) (hab : Extends Φ (AC.anchor sp A Φ t) b)
     (hStatus : ∀ B ∈ Φ.tree, ∀ C ∈ Φ.tree, ∀ st, ChildBinds B C st →
       Extends Φ ⟨C.root, .pending⟩ b → Extends Φ (AC.anchor sp A Φ t) ⟨B.root, .pending⟩ →
-      chooseStatus Φ (AC.anchor sp A Φ t) (sp.slot t) B (AC.views sp A Φ t false)
-        (AC.splitCount sp A Φ (sp.slot t) false B) (AC.domain sp A Φ Φ.tree) A.holds id
+      chooseStatus Φ (sp.slot t) B
         (if sp.ts (sp.slot t) + 2 * sp.Δ ≤ t then A.headView Φ (sp.slot t) ⊤
-          else AC.views sp A Φ t true) = st)
+          else AC.views sp A Φ t true)
+        (AC.splitCount sp A Φ (sp.slot t) false B) (AC.domain sp A Φ Φ.tree) A.holds id = st)
     (hWin : let W := if sp.ts (sp.slot t) + 2 * sp.Δ ≤ t then A.headView Φ (sp.slot t) ⊤
         else AC.views sp A Φ t true
       ∀ B ∈ Φ.tree, ∀ C ∈ Φ.tree, ∀ st, ChildBinds B C st →
@@ -189,7 +189,7 @@ theorem outputHead_extends_of_path {sp : Goldilocks.AC.ACParams} {A : State sp.n
     exact ha.choose_spec.2
   have he : (⟨(AC.beacon sp Φ a).root, a.status⟩ : Node) = a := by
     rw [hr]
-  have hw := headWalk_reaches hTree hRoot a (sp.slot t) (AC.views sp A Φ t false)
+  have hw := headWalk_reaches hTree hRoot a (sp.slot t)
     (if sp.ts (sp.slot t) + 2 * sp.Δ ≤ t then A.headView Φ (sp.slot t) ⊤
       else (AC.views sp A Φ t true)) (AC.splitCount sp A Φ (sp.slot t) false)
     (AC.domain sp A Φ Φ.tree) A.holds hb hStatus hWin Φ.tree.ncard (AC.beacon sp Φ a) a.status hB
@@ -207,10 +207,10 @@ theorem outputHead_extends_of_comparable {sp : Goldilocks.AC.ACParams} {A : Stat
     (hcmp : Extends Φ b (AC.anchor sp A Φ t) ∨ Extends Φ (AC.anchor sp A Φ t) b)
     (hStatus : ∀ B ∈ Φ.tree, ∀ C ∈ Φ.tree, ∀ st, ChildBinds B C st →
       Extends Φ ⟨C.root, .pending⟩ b → Extends Φ (AC.anchor sp A Φ t) ⟨B.root, .pending⟩ →
-      chooseStatus Φ (AC.anchor sp A Φ t) (sp.slot t) B (AC.views sp A Φ t false)
-        (AC.splitCount sp A Φ (sp.slot t) false B) (AC.domain sp A Φ Φ.tree) A.holds id
+      chooseStatus Φ (sp.slot t) B
         (if sp.ts (sp.slot t) + 2 * sp.Δ ≤ t then A.headView Φ (sp.slot t) ⊤
-          else AC.views sp A Φ t true) = st)
+          else AC.views sp A Φ t true)
+        (AC.splitCount sp A Φ (sp.slot t) false B) (AC.domain sp A Φ Φ.tree) A.holds id = st)
     (hWin : let W := if sp.ts (sp.slot t) + 2 * sp.Δ ≤ t then A.headView Φ (sp.slot t) ⊤
         else AC.views sp A Φ t true
       ∀ B ∈ Φ.tree, ∀ C ∈ Φ.tree, ∀ st, ChildBinds B C st →
@@ -340,7 +340,7 @@ of `b`'s path is two slots before the walk's slot `s`; and the path's nodes are 
 Then the walk chooses the path's status at every beacon of the path, and the path's child is
 eligible and outscores every other eligible child. -/
 theorem walkSteps_of_majority (hRoot : Set.InjOn (fun B : Beacon n => B.root) Φ.tree)
-    (a : Node) (s : Nat) (H W : Declaration n Node) (P : Beacon n → PtcCount n)
+    (a : Node) (s : Nat) (W : Declaration n Node) (P : Beacon n → PtcCount n)
     (dom : Node → Prop) (held : Envelope n → Prop) {b : Node}
     (hslot : ∀ B ∈ Φ.tree, ∀ C ∈ Φ.tree, ∀ st, ChildBinds B C st →
       Extends Φ ⟨C.root, .pending⟩ b → B.slot + 1 < s)
@@ -353,7 +353,7 @@ theorem walkSteps_of_majority (hRoot : Set.InjOn (fun B : Beacon n => B.root) Φ
       v ∈ W.support ∧ Extends Φ b v.target) :
     (∀ B ∈ Φ.tree, ∀ C ∈ Φ.tree, ∀ st, ChildBinds B C st →
       Extends Φ ⟨C.root, .pending⟩ b → Extends Φ a ⟨B.root, .pending⟩ →
-      chooseStatus Φ a s B H (P B) dom held id W = st) ∧
+      chooseStatus Φ s B W (P B) dom held id = st) ∧
     (∀ B ∈ Φ.tree, ∀ C ∈ Φ.tree, ∀ st, ChildBinds B C st →
       Extends Φ ⟨C.root, .pending⟩ b → Extends Φ a ⟨B.root, st⟩ →
       dom ⟨C.root, .pending⟩ ∧ (B ∉ Φ.viableHeads ∨ C.slot = s ∨

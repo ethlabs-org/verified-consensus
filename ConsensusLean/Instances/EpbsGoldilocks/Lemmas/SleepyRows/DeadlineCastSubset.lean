@@ -143,7 +143,7 @@ def DeadlineCastInputsAt (r : (epbsSystem ep V).Run) (i : Nat) (B : Beacon (Fint
           X ∈ q.frame.viableHeads → X ∈ p.frame.viableHeads) ∧
         (∀ C D st, C ∈ q.frame.tree → D ∈ q.frame.tree → ChildBinds C D st →
           Extends q.frame aq ⟨C.root, st⟩ → Extends q.frame ⟨D.root, .pending⟩ c →
-          chooseStatus q.frame aq (sp.slot q.time) C q.heads
+          chooseStatus q.frame (sp.slot q.time) C q.heads
             (AC.splitCount sp A q.frame (sp.slot q.time) false C) dq A.holds id = st) ∧
         (∀ C D st, C ∈ q.frame.tree → D ∈ q.frame.tree → ChildBinds C D st →
           Extends q.frame aq ⟨C.root, st⟩ → Extends q.frame ⟨D.root, .pending⟩ c →
@@ -152,7 +152,7 @@ def DeadlineCastInputsAt (r : (epbsSystem ep V).Run) (i : Nat) (B : Beacon (Fint
             q.heads.participants.card < 2 * score D) ∧
           ∀ E ∈ q.frame.tree, ChildBinds C E st → E ≠ D → score E < score D) ∧
         (∀ C ∈ q.frame.tree, c.root = C.root → c.status ≠ .pending →
-          chooseStatus q.frame aq (sp.slot q.time) C q.heads
+          chooseStatus q.frame (sp.slot q.time) C q.heads
             (AC.splitCount sp A q.frame (sp.slot q.time) false C) dq A.holds id = c.status) ∧
         (∀ C D, C ∈ q.frame.tree → D ∈ q.frame.tree → ChildBinds C D .empty →
           Extends p.frame c ⟨C.root, .empty⟩ →
@@ -361,7 +361,7 @@ theorem deadlineCastInputsAt_of_parts (hv : (epbsSystem ep V).Valid r) {i : Nat}
             X ∈ q.frame.viableHeads → X ∈ p.frame.viableHeads) ∧
           (∀ C D st, C ∈ q.frame.tree → D ∈ q.frame.tree → ChildBinds C D st →
             Extends q.frame aq ⟨C.root, st⟩ → Extends q.frame ⟨D.root, .pending⟩ c →
-            chooseStatus q.frame aq (sp.slot q.time) C q.heads
+            chooseStatus q.frame (sp.slot q.time) C q.heads
               (AC.splitCount sp A q.frame (sp.slot q.time) false C) dq A.holds id = st) ∧
           (∀ C D st, C ∈ q.frame.tree → D ∈ q.frame.tree → ChildBinds C D st →
             Extends q.frame aq ⟨C.root, st⟩ → Extends q.frame ⟨D.root, .pending⟩ c →
@@ -370,7 +370,7 @@ theorem deadlineCastInputsAt_of_parts (hv : (epbsSystem ep V).Valid r) {i : Nat}
               q.heads.participants.card < 2 * score D) ∧
             ∀ E ∈ q.frame.tree, ChildBinds C E st → E ≠ D → score E < score D) ∧
           (∀ C ∈ q.frame.tree, c.root = C.root → c.status ≠ .pending →
-            chooseStatus q.frame aq (sp.slot q.time) C q.heads
+            chooseStatus q.frame (sp.slot q.time) C q.heads
               (AC.splitCount sp A q.frame (sp.slot q.time) false C) dq A.holds id = c.status) ∧
           (∀ C D, C ∈ q.frame.tree → D ∈ q.frame.tree → ChildBinds C D .empty →
             Extends p.frame c ⟨C.root, .empty⟩ →
@@ -510,7 +510,7 @@ theorem deadlineCastInputsSubset_of_parts (hv : (epbsSystem ep V).Valid r) {i : 
             X ∈ q.frame.viableHeads → X ∈ p.frame.viableHeads) ∧
           (∀ C D st, C ∈ q.frame.tree → D ∈ q.frame.tree → ChildBinds C D st →
             Extends q.frame aq ⟨C.root, st⟩ → Extends q.frame ⟨D.root, .pending⟩ c →
-            chooseStatus q.frame aq (sp.slot q.time) C q.heads
+            chooseStatus q.frame (sp.slot q.time) C q.heads
               (AC.splitCount sp A q.frame (sp.slot q.time) false C) dq A.holds id = st) ∧
           (∀ C D st, C ∈ q.frame.tree → D ∈ q.frame.tree → ChildBinds C D st →
             Extends q.frame aq ⟨C.root, st⟩ → Extends q.frame ⟨D.root, .pending⟩ c →
@@ -519,7 +519,7 @@ theorem deadlineCastInputsSubset_of_parts (hv : (epbsSystem ep V).Valid r) {i : 
               q.heads.participants.card < 2 * score D) ∧
             ∀ E ∈ q.frame.tree, ChildBinds C E st → E ≠ D → score E < score D) ∧
           (∀ C ∈ q.frame.tree, c.root = C.root → c.status ≠ .pending →
-            chooseStatus q.frame aq (sp.slot q.time) C q.heads
+            chooseStatus q.frame (sp.slot q.time) C q.heads
               (AC.splitCount sp A q.frame (sp.slot q.time) false C) dq A.holds id = c.status) ∧
           (∀ C D, C ∈ q.frame.tree → D ∈ q.frame.tree → ChildBinds C D .empty →
             Extends p.frame c ⟨C.root, .empty⟩ →

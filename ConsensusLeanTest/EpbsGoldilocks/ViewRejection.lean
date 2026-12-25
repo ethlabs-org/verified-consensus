@@ -203,10 +203,10 @@ theorem extends_status_iff (B : Beacon n) {s : Status} (hs : s ≠ .pending) (x 
 
 open Classical in
 /-- From slot `B.slot + 2` on, the status choice is rule (b′) alone. -/
-theorem chooseStatus_of_two_le {Φ : Frame n} {anchor : Node} {slot : Nat} {B : Beacon n}
+theorem chooseStatus_of_two_le {Φ : Frame n} {slot : Nat} {B : Beacon n}
     {heads : Declaration n Node} {ptc : PtcCount n} {viable : Node → Prop}
     {signed : Envelope n → Prop} {digest : Nat → Nat} (h : B.slot + 2 ≤ slot) :
-    chooseStatus Φ anchor slot B heads ptc viable signed digest =
+    chooseStatus Φ slot B heads ptc viable signed digest =
       ForkChoice.olderStatus Φ heads B viable := by
   have h1 : ¬ slot ≤ B.slot := by omega
   have h2 : slot ≠ B.slot + 1 := by omega
@@ -272,13 +272,13 @@ theorem late_ptc_yes_ignored (sp : ACParams) (B : Beacon sp.n)
 /-- External `B` (root 1, digest 7, slot 1) with a 2/3 PTC YES majority. A node without the
 exact signed envelope takes EMPTY at slot 2; a node holding an envelope that binds `B` takes
 FULL. -/
-theorem false_yes_orphans_child (Φ : Frame 3) (anchor : Node) (heads : Declaration 3 Node)
+theorem false_yes_orphans_child (Φ : Frame 3)
     (digest : Nat → Nat) (P : Envelope 3) (hP : P.Binds (beacon 3 1 1 0 1 7) digest) :
     let B := beacon 3 1 1 0 1 7
     let ptc := ptcCount [(⟨0, 1, ⟨1, 7, true⟩⟩, 0), (⟨1, 1, ⟨1, 7, true⟩⟩, 0),
       (⟨2, 1, ⟨1, 7, false⟩⟩, 0)] 1 ⟨1, 7, true⟩ 1 false false
-    chooseStatus Φ anchor 2 B heads ptc (fun _ => True) (fun _ => False) digest ⟨∅, ∅⟩ = .empty ∧
-      chooseStatus Φ anchor 2 B heads ptc (fun _ => True) (· = P) digest ⟨∅, ∅⟩ = .full := by
+    chooseStatus Φ 2 B ⟨∅, ∅⟩ ptc (fun _ => True) (fun _ => False) digest = .empty ∧
+      chooseStatus Φ 2 B ⟨∅, ∅⟩ ptc (fun _ => True) (· = P) digest = .full := by
   intro B ptc
   have hslot : B.slot = 1 := rfl
   have hmaj : directMajority B ptc := by
@@ -311,7 +311,7 @@ theorem late_sample_excludes_fresh_full (sp : Goldilocks.AC.ACParams) (A : State
     (late : ∀ o ∈ A.observations, o.1 = payloadId B → Goldilocks.AC.freeze sp (sp.slot t) ≤ o.2)
     {q : Tally sp.n} (hq : (AC.walk sp A Φ t false).1.tallies = q :: A.tallies)
     {a dom} (hd : q.walkDomain = some (a, dom)) (p : PtcCount sp.n) :
-    chooseStatus Φ a (sp.slot t) B q.heads p dom A.holds id ≠ .full := by
+    chooseStatus Φ (sp.slot t) B q.heads p dom A.holds id ≠ .full := by
   classical
   have he := (List.cons.inj hq).1
   subst q

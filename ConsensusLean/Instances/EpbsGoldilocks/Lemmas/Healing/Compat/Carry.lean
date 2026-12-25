@@ -126,8 +126,8 @@ split (no PTC count is read). This is `headWalk_majority` with a cover of `b`, s
 `isBest_of_cover` (Goldilocks/Lemmas/Growing/AC/Optimistic.lean), instead of two thirds of the
 seats voting exactly `b`. -/
 theorem headWalk_cover (hTree : Φ.tree.Finite)
-    (hRoot : Set.InjOn (fun B : Beacon sp.n => B.root) Φ.tree) {a : Node} {s : Nat}
-    {H V : Declaration sp.n Node} {P : Beacon sp.n → PtcCount sp.n} {dom : Node → Prop}
+    (hRoot : Set.InjOn (fun B : Beacon sp.n => B.root) Φ.tree) {s : Nat}
+    {V : Declaration sp.n Node} {P : Beacon sp.n → PtcCount sp.n} {dom : Node → Prop}
     {held : Envelope sp.n → Prop} {b : Beacon sp.n} (hb : b ∈ Φ.tree) (hbs : b.slot < s)
     (S : Finset (Fin sp.n))
     (hS : ∀ k ∈ S, k ∈ V.participants ∧
@@ -138,7 +138,7 @@ theorem headWalk_cover (hTree : Φ.tree.Finite)
     (hDom : ∀ x, Extends Φ x ⟨b.root, .pending⟩ → dom x)
     {B : Beacon sp.n} {i : Status} (hB : B ∈ Φ.tree)
     (hpath : Extends Φ ⟨B.root, i⟩ ⟨b.root, .pending⟩) :
-    Extends Φ ⟨b.root, .pending⟩ (headWalk Φ a s H P V dom held id Φ.tree.ncard B i) := by
+    Extends Φ ⟨b.root, .pending⟩ (headWalk Φ s V P dom held id Φ.tree.ncard B i) := by
   classical
   have hpart : V.participants.card < 2 * S.card := by
     have hsub : V.participants ⊆ (V.participants.filter fun k => k ∉ S ∨
@@ -289,7 +289,7 @@ theorem tryHead_carry_of_anchor (hTree : Φ.tree.Finite)
     rcases hAnchor with h | h
     · refine h.trans ?_
       nth_rewrite 1 [← ha]
-      exact headWalk_extends _ _ _ _ _ _ _ _ _ _ hB
+      exact headWalk_extends _ _ _ _ _ _ _ _ hB
     · rw [← ha] at h
       exact headWalk_cover hTree hRoot hb hbs S hS hCount hDom hB h
   exact tryHead_target_of_walk hTree hRoot hF hb hFb hH hReady self

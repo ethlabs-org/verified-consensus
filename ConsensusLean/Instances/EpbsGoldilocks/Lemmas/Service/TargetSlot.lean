@@ -374,15 +374,15 @@ variable (hRoot : Set.InjOn (fun B : Beacon sp.n => B.root) Φ.tree)
 include hRoot
 
 /-- **The fork-choice walk from a good beacon keeps the current slot's blocks PENDING.** -/
-theorem headWalk_good {anc : Node} {heads bv : Declaration sp.n Node}
+theorem headWalk_good {bv : Declaration sp.n Node}
     {ptc : Beacon sp.n → PtcCount sp.n} {dom : Node → Prop} {signed : Envelope sp.n → Prop}
     {dig : Nat → Nat} {s : Nat} : ∀ (fuel : Nat) (B : Beacon sp.n) (init : Status), B ∈ Φ.tree →
       (init ≠ .pending → B.slot < s) →
-      GoodTarget Φ s (headWalk Φ anc s heads ptc bv dom signed dig fuel B init) := by
+      GoodTarget Φ s (headWalk Φ s bv ptc dom signed dig fuel B init) := by
   classical
   have here : ∀ (B : Beacon sp.n) (init : Status), B ∈ Φ.tree → (init ≠ .pending → B.slot < s) →
       GoodTarget Φ s ⟨B.root, if init = .pending then
-        chooseStatus Φ anc s B heads (ptc B) dom signed dig bv else init⟩ := by
+        chooseStatus Φ s B bv (ptc B) dom signed dig else init⟩ := by
     intro B init hB hinit hst X hX hXr
     obtain rfl : X = B := hRoot hX hB hXr
     dsimp only at hst

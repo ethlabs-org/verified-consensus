@@ -75,17 +75,17 @@ theorem hX2 : ∀ B ∈ (Φ2 sp).tree, B.root = 1 → B = X sp := by
   · cases h
 
 /-- **The proposer binds FULL.** -/
-theorem proposer_binds_full (a : Node) (heads : Declaration sp.n Node) (ptc : PtcCount sp.n)
+theorem proposer_binds_full (ptc : PtcCount sp.n)
     (dom : Node → Prop) (signed : Envelope sp.n → Prop) (fuel : Nat)
     (hF : dom ⟨1, .full⟩) (hHeld : FullHeld signed id (X sp)) (hPtc : directMajority (X sp) ptc) :
-    headWalk (Φ1 sp) a 2 heads (fun _ => ptc) ⟨{v1 sp}, {v1 sp}⟩ dom signed id fuel
+    headWalk (Φ1 sp) 2 ⟨{v1 sp}, {v1 sp}⟩ (fun _ => ptc) dom signed id fuel
       (X sp) .pending = ⟨1, .full⟩ := by
   classical
   have h0 (st : Status) (hst : st ≠ .pending) :
       (⟨{v1 sp}, {v1 sp}⟩ : Declaration sp.n Node).score (Extends (Φ1 sp) ⟨1, st⟩) true = 0 := by
     rw [score_single rfl (Finset.mem_singleton_self _)]
     exact ite_eq_right fun h => hst (congrArg Node.status (anc_pending sp (hΦ1 sp) (hX1 sp) h))
-  have hst : chooseStatus (Φ1 sp) a 2 (X sp) heads ptc dom signed id ⟨{v1 sp}, {v1 sp}⟩ =
+  have hst : chooseStatus (Φ1 sp) 2 (X sp) ⟨{v1 sp}, {v1 sp}⟩ ptc dom signed id =
       .full := by
     unfold chooseStatus
     rw [ite_eq_right (show ¬ 2 ≤ (X sp).slot by simp [X]),
@@ -115,13 +115,13 @@ theorem service_forces_timely_sample (Δ ts e₀ z : Int) (he : e₀ ≤ ts + Δ
 
 /-- **The voter retreats.** Without a sample before the deadline, `(X, FULL)` is outside the
 domain; the walk returns `(X, EMPTY)` and the ballot is `(X, EMPTY)`, which `C` does not extend. -/
-theorem voter_retreats (a : Node) (heads votes : Declaration sp.n Node) (ptc : PtcCount sp.n)
+theorem voter_retreats (votes : Declaration sp.n Node) (ptc : PtcCount sp.n)
     (dom : Node → Prop) (signed : Envelope sp.n → Prop) (fuel : Nat)
     (hF : ¬ dom ⟨1, .full⟩) (hE : dom ⟨1, .empty⟩) :
-    headWalk (Φ1 sp) a 2 heads (fun _ => ptc) votes dom signed id fuel
+    headWalk (Φ1 sp) 2 votes (fun _ => ptc) dom signed id fuel
       (X sp) .pending = ⟨1, .empty⟩ ∧
     ¬ Extends (Φ2 sp) ⟨(C sp).root, .pending⟩ ⟨1, .empty⟩ := by
-  have hst : chooseStatus (Φ1 sp) a 2 (X sp) heads ptc dom signed id votes = .empty := by
+  have hst : chooseStatus (Φ1 sp) 2 (X sp) votes ptc dom signed id = .empty := by
     unfold chooseStatus
     rw [ite_eq_right (show ¬ 2 ≤ (X sp).slot by simp [X]),
       ite_eq_left (show 2 = (X sp).slot + 1 by simp [X])]
@@ -142,9 +142,9 @@ theorem voter_retreats (a : Node) (heads votes : Declaration sp.n Node) (ptc : P
 
 /-- **The next split orphans `C`.** The honest slot-2 ballots on `(X, EMPTY)` make the slot-3
 split of `X` EMPTY, and the walk stops at `(X, EMPTY)`: `C` binds FULL, so it is not a child. -/
-theorem next_split_orphans (a : Node) (heads : Declaration sp.n Node) (ptc : PtcCount sp.n)
+theorem next_split_orphans (ptc : PtcCount sp.n)
     (dom : Node → Prop) (signed : Envelope sp.n → Prop) (fuel : Nat) (hE : dom ⟨1, .empty⟩) :
-    headWalk (Φ2 sp) a 3 heads (fun _ => ptc) ⟨{u2 sp}, {u2 sp}⟩ dom signed id fuel
+    headWalk (Φ2 sp) 3 ⟨{u2 sp}, {u2 sp}⟩ (fun _ => ptc) dom signed id fuel
       (X sp) .pending = ⟨1, .empty⟩ := by
   classical
   have hnot : ¬ Extends (Φ2 sp) ⟨1, .full⟩ ⟨1, .empty⟩ := fun h => by
@@ -159,7 +159,7 @@ theorem next_split_orphans (a : Node) (heads : Declaration sp.n Node) (ptc : Ptc
           · obtain rfl := hX2 sp D hD hDb
             exact (hΦ2 sp B hB (Option.some.inj hBD.1.symm)).elim) h (Or.inl rfl)
     rcases this with h | h <;> cases h
-  have hst : chooseStatus (Φ2 sp) a 3 (X sp) heads ptc dom signed id ⟨{u2 sp}, {u2 sp}⟩ =
+  have hst : chooseStatus (Φ2 sp) 3 (X sp) ⟨{u2 sp}, {u2 sp}⟩ ptc dom signed id =
       .empty := by
     unfold chooseStatus
     rw [ite_eq_right (show ¬ 3 ≤ (X sp).slot by simp [X]),

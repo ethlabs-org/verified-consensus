@@ -21,13 +21,13 @@ open Goldilocks.AC (ACParams)
 variable {n : Nat}
 
 /-- A FULL result of the head walk is a domain node, or the FULL start. -/
-theorem headWalk_full {Φ : Frame n} {a : Node} {slot : Nat} {heads : Declaration n Node}
+theorem headWalk_full {Φ : Frame n} {slot : Nat}
     {ptc : Beacon n → PtcCount n} {votes : Declaration n Node} {D : Node → Prop}
     {signed : Envelope n → Prop} {digest : Nat → Nat} (Q : Nat → Prop)
     (hD : ∀ r, D ⟨r, .full⟩ → Q r) (fuel : Nat) (B : Beacon n) (initial : Status)
     (hi : initial = .full → Q B.root)
-    (h : (headWalk Φ a slot heads ptc votes D signed digest fuel B initial).status = .full) :
-    Q (headWalk Φ a slot heads ptc votes D signed digest fuel B initial).root := by
+    (h : (headWalk Φ slot votes ptc D signed digest fuel B initial).status = .full) :
+    Q (headWalk Φ slot votes ptc D signed digest fuel B initial).root := by
   classical
   induction fuel generalizing B initial with
   | zero =>

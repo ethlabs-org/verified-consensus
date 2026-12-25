@@ -49,11 +49,11 @@ theorem headWalk_of_comparable (hTree : Φ.tree.Finite)
     (hAnchor : Extends Φ ⟨b.root, .pending⟩ a ∨ Extends Φ a ⟨b.root, .pending⟩)
     (hDom : ∀ x, Extends Φ x ⟨b.root, .pending⟩ → dom x) :
     Extends Φ ⟨b.root, .pending⟩
-      (headWalk Φ a s V P V dom held id Φ.tree.ncard (beacon sp Φ a) a.status) := by
+      (headWalk Φ s V P dom held id Φ.tree.ncard (beacon sp Φ a) a.status) := by
   obtain ⟨hB, hBr⟩ := beacon_spec (sp := sp) hroot
   have ha : (⟨(beacon sp Φ a).root, a.status⟩ : Node) = a := by rw [hBr]
   rcases hAnchor with h | h
-  · have hw := headWalk_extends a s V V P dom held Φ.tree.ncard (beacon sp Φ a) a.status hB
+  · have hw := headWalk_extends s V P dom held Φ.tree.ncard (beacon sp Φ a) a.status hB
     rw [ha] at hw
     exact h.trans hw
   · rw [← ha] at h

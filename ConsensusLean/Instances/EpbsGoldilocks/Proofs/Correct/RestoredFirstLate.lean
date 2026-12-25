@@ -146,11 +146,11 @@ open Classical in
 /-- **A walk ending above a beacon it did not start above crossed into it eligibly.** The walk
 descends only to eligible children, so it stepped into `C` from a parent split `B` with `B` not a
 viable head, `C` of the walk's slot, or a strict majority for `C`. -/
-theorem headWalk_crosses (hRoot : Set.InjOn (fun B : Beacon n => B.root) Φ.tree) {a : Node}
-    {s : Nat} {H V : Declaration n Node} {P : Beacon n → PtcCount n} {dom : Node → Prop}
+theorem headWalk_crosses (hRoot : Set.InjOn (fun B : Beacon n => B.root) Φ.tree)
+    {s : Nat} {V : Declaration n Node} {P : Beacon n → PtcCount n} {dom : Node → Prop}
     {held : Envelope n → Prop} {C : Beacon n} (hC : C ∈ Φ.tree) (fuel : Nat) (B : Beacon n)
     (i : Status) (hB : B ∈ Φ.tree)
-    (hCw : Extends Φ ⟨C.root, .pending⟩ (headWalk Φ a s H P V dom held id fuel B i))
+    (hCw : Extends Φ ⟨C.root, .pending⟩ (headWalk Φ s V P dom held id fuel B i))
     (hCB : ¬ Extends Φ ⟨C.root, .pending⟩ ⟨B.root, i⟩) :
     ∃ B' ∈ Φ.tree, ∃ st, ChildBinds B' C st ∧ (B' ∉ Φ.viableHeads ∨ C.slot = s ∨
       V.participants.card < 2 * V.score (Extends Φ ⟨C.root, .pending⟩) true) := by

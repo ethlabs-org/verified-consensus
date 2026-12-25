@@ -78,7 +78,7 @@ def DeadlinePrefixCallbacksAt (r : (epbsSystem ep V).Run) (i : Nat) (Q : Beacon 
   let sp := Family.params (Reads.atCut r y j)
   (∀ C D st, C ∈ q.frame.tree → D ∈ q.frame.tree → ChildBinds C D st →
     Extends q.frame aq ⟨C.root, st⟩ → Extends q.frame ⟨D.root, .pending⟩ ap →
-    chooseStatus q.frame aq (sp.slot q.time) C q.heads
+    chooseStatus q.frame (sp.slot q.time) C q.heads
       (AC.splitCount sp A q.frame (sp.slot q.time) false C) dq A.holds id = st) ∧
   (∀ C D st, C ∈ q.frame.tree → D ∈ q.frame.tree → ChildBinds C D st →
     Extends q.frame aq ⟨C.root, st⟩ → Extends q.frame ⟨D.root, .pending⟩ ap →
@@ -87,7 +87,7 @@ def DeadlinePrefixCallbacksAt (r : (epbsSystem ep V).Run) (i : Nat) (Q : Beacon 
       q.heads.participants.card < 2 * score D) ∧
     ∀ E ∈ q.frame.tree, ChildBinds C E st → E ≠ D → score E < score D) ∧
   (∀ C ∈ q.frame.tree, ap.root = C.root → ap.status ≠ .pending →
-    chooseStatus q.frame aq (sp.slot q.time) C q.heads
+    chooseStatus q.frame (sp.slot q.time) C q.heads
       (AC.splitCount sp A q.frame (sp.slot q.time) false C) dq A.holds id = ap.status)
 
 theorem deadlinePrefixCallbacksAt_iff {i : Nat} {Q : Beacon (Fintype.card V)} :
@@ -111,7 +111,7 @@ theorem deadlinePrefixCallbacksAt_iff {i : Nat} {Q : Beacon (Fintype.card V)} :
     let sp := Family.params (Reads.atCut r y j)
     (∀ C D st, C ∈ q.frame.tree → D ∈ q.frame.tree → ChildBinds C D st →
       Extends q.frame aq ⟨C.root, st⟩ → Extends q.frame ⟨D.root, .pending⟩ ap →
-      chooseStatus q.frame aq (sp.slot q.time) C q.heads
+      chooseStatus q.frame (sp.slot q.time) C q.heads
         (AC.splitCount sp A q.frame (sp.slot q.time) false C) dq A.holds id = st) ∧
     (∀ C D st, C ∈ q.frame.tree → D ∈ q.frame.tree → ChildBinds C D st →
       Extends q.frame aq ⟨C.root, st⟩ → Extends q.frame ⟨D.root, .pending⟩ ap →
@@ -120,7 +120,7 @@ theorem deadlinePrefixCallbacksAt_iff {i : Nat} {Q : Beacon (Fintype.card V)} :
         q.heads.participants.card < 2 * score D) ∧
       ∀ E ∈ q.frame.tree, ChildBinds C E st → E ≠ D → score E < score D) ∧
     (∀ C ∈ q.frame.tree, ap.root = C.root → ap.status ≠ .pending →
-      chooseStatus q.frame aq (sp.slot q.time) C q.heads
+      chooseStatus q.frame (sp.slot q.time) C q.heads
         (AC.splitCount sp A q.frame (sp.slot q.time) false C) dq A.holds id = ap.status) :=
   Iff.rfl
 

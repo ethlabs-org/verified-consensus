@@ -130,10 +130,10 @@ theorem headCover_of_walk {r : (epbsSystem ep V).Run} {st : Start} (sleepy : Sle
       let t := L.time
       ∀ B ∈ Φ.tree, ∀ C ∈ Φ.tree, ∀ st, ChildBinds B C st →
       Extends Φ ⟨C.root, .pending⟩ b → Extends Φ (AC.anchor sp A Φ t) ⟨B.root, .pending⟩ →
-      chooseStatus Φ (AC.anchor sp A Φ t) (sp.slot t) B (AC.views sp A Φ t false)
-        (AC.splitCount sp A Φ (sp.slot t) false B) (AC.domain sp A Φ Φ.tree) A.holds id
+      chooseStatus Φ (sp.slot t) B
         (if sp.ts (sp.slot t) + 2 * sp.Δ ≤ t then A.headView Φ (sp.slot t) ⊤
-          else AC.views sp A Φ t true) = st)
+          else AC.views sp A Φ t true)
+        (AC.splitCount sp A Φ (sp.slot t) false B) (AC.domain sp A Φ Φ.tree) A.holds id = st)
     (hWin : let L := Reads.atCut r y k
       let sp := Family.params L
       let A := L.node.ac

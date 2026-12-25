@@ -223,7 +223,7 @@ private theorem deadline_prefix_core {g : Time} {s₀ N : Nat} (hh : RunHealthy 
     let sp := Family.params (Reads.atCut r y j)
     (∀ C D st, C ∈ q.frame.tree → D ∈ q.frame.tree → ChildBinds C D st →
       Extends q.frame aq ⟨C.root, st⟩ → Extends q.frame ⟨D.root, .pending⟩ ap →
-      chooseStatus q.frame aq (sp.slot q.time) C q.heads
+      chooseStatus q.frame (sp.slot q.time) C q.heads
         (AC.splitCount sp A q.frame (sp.slot q.time) false C) dq A.holds id = st) ∧
     (∀ C D st, C ∈ q.frame.tree → D ∈ q.frame.tree → ChildBinds C D st →
       Extends q.frame aq ⟨C.root, st⟩ → Extends q.frame ⟨D.root, .pending⟩ ap →
@@ -232,7 +232,7 @@ private theorem deadline_prefix_core {g : Time} {s₀ N : Nat} (hh : RunHealthy 
         q.heads.participants.card < 2 * score D) ∧
       ∀ E ∈ q.frame.tree, ChildBinds C E st → E ≠ D → score E < score D) ∧
     (∀ C ∈ q.frame.tree, ap.root = C.root → ap.status ≠ .pending →
-      chooseStatus q.frame aq (sp.slot q.time) C q.heads
+      chooseStatus q.frame (sp.slot q.time) C q.heads
         (AC.splitCount sp A q.frame (sp.slot q.time) false C) dq A.holds id = ap.status) := by
   intro sp
   have hv := hh.clean.1
@@ -439,7 +439,7 @@ private theorem deadline_prefix_core' {g : Time} {s₀ N : Nat} (hh : RunHealthy
     let sp := Family.params (Reads.atCut r y j)
     (∀ C D st, C ∈ q.frame.tree → D ∈ q.frame.tree → ChildBinds C D st →
       Extends q.frame aq ⟨C.root, st⟩ → Extends q.frame ⟨D.root, .pending⟩ ap →
-      chooseStatus q.frame aq (sp.slot q.time) C q.heads
+      chooseStatus q.frame (sp.slot q.time) C q.heads
         (AC.splitCount sp A q.frame (sp.slot q.time) false C) dq A.holds id = st) ∧
     (∀ C D st, C ∈ q.frame.tree → D ∈ q.frame.tree → ChildBinds C D st →
       Extends q.frame aq ⟨C.root, st⟩ → Extends q.frame ⟨D.root, .pending⟩ ap →
@@ -448,7 +448,7 @@ private theorem deadline_prefix_core' {g : Time} {s₀ N : Nat} (hh : RunHealthy
         q.heads.participants.card < 2 * score D) ∧
       ∀ E ∈ q.frame.tree, ChildBinds C E st → E ≠ D → score E < score D) ∧
     (∀ C ∈ q.frame.tree, ap.root = C.root → ap.status ≠ .pending →
-      chooseStatus q.frame aq (sp.slot q.time) C q.heads
+      chooseStatus q.frame (sp.slot q.time) C q.heads
         (AC.splitCount sp A q.frame (sp.slot q.time) false C) dq A.holds id = ap.status) := by
   intro sp
   by_cases hapq : ∃ X ∈ q.frame.tree, X.root = ap.root
@@ -498,8 +498,8 @@ private theorem deadline_prefix_core' {g : Time} {s₀ N : Nat} (hh : RunHealthy
   obtain ⟨hbA, hbAr⟩ := AC.beacon_spec (sp := Family.params (Reads.atCut r w i)) hapR
   have hapH : Extends p.frame ap H := by
     rw [hHdef, hwalk]
-    have h := headWalk_extends (Φ := p.frame) ap ((Family.params (Reads.atCut r w i)).slot p.time)
-      p.heads p.heads (AC.splitCount (Family.params (Reads.atCut r w i))
+    have h := headWalk_extends (Φ := p.frame) ((Family.params (Reads.atCut r w i)).slot p.time)
+      p.heads (AC.splitCount (Family.params (Reads.atCut r w i))
         (eraseState (proposalRead ep r i w (4 * r.1.ΔAC * (k + 1 : Nat))).node.ac) p.frame
         ((Family.params (Reads.atCut r w i)).slot p.time) true) dp
       (eraseState (proposalRead ep r i w (4 * r.1.ΔAC * (k + 1 : Nat))).node.ac).holds
@@ -613,7 +613,7 @@ private theorem deadline_prefix_core'' {g : Time} {s₀ N : Nat} (hh : RunHealth
     let sp := Family.params (Reads.atCut r y j)
     (∀ C D st, C ∈ q.frame.tree → D ∈ q.frame.tree → ChildBinds C D st →
       Extends q.frame aq ⟨C.root, st⟩ → Extends q.frame ⟨D.root, .pending⟩ ap →
-      chooseStatus q.frame aq (sp.slot q.time) C q.heads
+      chooseStatus q.frame (sp.slot q.time) C q.heads
         (AC.splitCount sp A q.frame (sp.slot q.time) false C) dq A.holds id = st) ∧
     (∀ C D st, C ∈ q.frame.tree → D ∈ q.frame.tree → ChildBinds C D st →
       Extends q.frame aq ⟨C.root, st⟩ → Extends q.frame ⟨D.root, .pending⟩ ap →
@@ -622,7 +622,7 @@ private theorem deadline_prefix_core'' {g : Time} {s₀ N : Nat} (hh : RunHealth
         q.heads.participants.card < 2 * score D) ∧
       ∀ E ∈ q.frame.tree, ChildBinds C E st → E ≠ D → score E < score D) ∧
     (∀ C ∈ q.frame.tree, ap.root = C.root → ap.status ≠ .pending →
-      chooseStatus q.frame aq (sp.slot q.time) C q.heads
+      chooseStatus q.frame (sp.slot q.time) C q.heads
         (AC.splitCount sp A q.frame (sp.slot q.time) false C) dq A.holds id = ap.status) := by
   intro sp
   by_cases hapq : ∃ X ∈ q.frame.tree, X.root = ap.root
@@ -714,7 +714,7 @@ theorem deadline_prefix_of_frameWindow_warm_at {g : Time} {s₀ N : Nat}
     let sp := Family.params (Reads.atCut r y j)
     (∀ C D st, C ∈ q.frame.tree → D ∈ q.frame.tree → ChildBinds C D st →
       Extends q.frame aq ⟨C.root, st⟩ → Extends q.frame ⟨D.root, .pending⟩ ap →
-      chooseStatus q.frame aq (sp.slot q.time) C q.heads
+      chooseStatus q.frame (sp.slot q.time) C q.heads
         (AC.splitCount sp A q.frame (sp.slot q.time) false C) dq A.holds id = st) ∧
     (∀ C D st, C ∈ q.frame.tree → D ∈ q.frame.tree → ChildBinds C D st →
       Extends q.frame aq ⟨C.root, st⟩ → Extends q.frame ⟨D.root, .pending⟩ ap →
@@ -723,7 +723,7 @@ theorem deadline_prefix_of_frameWindow_warm_at {g : Time} {s₀ N : Nat}
         q.heads.participants.card < 2 * score D) ∧
       ∀ E ∈ q.frame.tree, ChildBinds C E st → E ≠ D → score E < score D) ∧
     (∀ C ∈ q.frame.tree, ap.root = C.root → ap.status ≠ .pending →
-      chooseStatus q.frame aq (sp.slot q.time) C q.heads
+      chooseStatus q.frame (sp.slot q.time) C q.heads
         (AC.splitCount sp A q.frame (sp.slot q.time) false C) dq A.holds id = ap.status) :=
   deadline_prefix_core'' hh hnet hb hg hX1 hQ hQk hQN hwarm hq hqh hhs hy hp hpk hA hCS hpd hqd
     hFrame hBound hQu hQV hReady

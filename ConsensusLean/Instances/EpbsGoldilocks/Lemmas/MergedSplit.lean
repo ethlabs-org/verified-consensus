@@ -12,8 +12,8 @@ namespace Consensus.EpbsGoldilocks
 variable {n : Nat} {α : Type}
 
 /-- A selected FULL child lies in the walk domain, regardless of which batch or tie decided it. -/
-theorem chooseStatus_full_mem_domain {Φ : Frame n} {a s B heads ptc dom signed digest votes}
-    (h : chooseStatus Φ a s B heads ptc dom signed digest votes = .full) : dom ⟨B.root, .full⟩ := by
+theorem chooseStatus_full_mem_domain {Φ : Frame n} {s B ptc dom signed digest votes}
+    (h : chooseStatus Φ s B votes ptc dom signed digest = .full) : dom ⟨B.root, .full⟩ := by
   classical
   by_contra hn
   simp [chooseStatus, ForkChoice.olderStatus, hn] at h

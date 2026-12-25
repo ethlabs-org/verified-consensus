@@ -42,10 +42,10 @@ theorem full_empty_incomparable (hRoot : Set.InjOn (fun B : Beacon n => B.root) 
     fun h => absurd (split_exclusive hRoot hB (by decide) h .refl (by decide)) (by decide)⟩
 
 /-- **A walk under a supermajority above `⟨b, FULL⟩` reaches it.** -/
-theorem headWalk_top {a : Node} {s : Nat} {H V : Declaration n Node}
+theorem headWalk_top {s : Nat} {V : Declaration n Node}
     {P : Beacon n → PtcCount n} {dom : Node → Prop} {held : Envelope n → Prop} {B : Beacon n}
-    (hB : B ∈ Φ.tree) (hst : chooseStatus Φ a s B H (P B) dom held id V = .full) (fuel : Nat) :
-    Extends Φ ⟨B.root, .full⟩ (headWalk Φ a s H P V dom held id fuel B .pending) := by
+    (hB : B ∈ Φ.tree) (hst : chooseStatus Φ s B V (P B) dom held id = .full) (fuel : Nat) :
+    Extends Φ ⟨B.root, .full⟩ (headWalk Φ s V P dom held id fuel B .pending) := by
   classical
   cases fuel with
   | zero =>
@@ -60,29 +60,29 @@ theorem headWalk_top {a : Node} {s : Nat} {H V : Declaration n Node}
       obtain ⟨⟨hC, -, hbind, -⟩, -⟩ := hex.choose_spec
       have hBC : Extends Φ ⟨B.root, .full⟩ ⟨hex.choose.root, .pending⟩ :=
         .single ⟨B, hB, rfl, Or.inr ⟨rfl, _, hC, rfl, hbind⟩⟩
-      exact hBC.trans (headWalk_extends a s H V P dom held k _ .pending hC)
+      exact hBC.trans (headWalk_extends s V P dom held k _ .pending hC)
     · exact .refl
 
 /-- **The walk reaches the FULL candidate.** `headWalk_reaches` with the split at `b` itself
 selecting FULL (`hTop`). -/
 theorem headWalk_reaches_full (hTree : Φ.tree.Finite)
-    (hRoot : Set.InjOn (fun B : Beacon n => B.root) Φ.tree) {a : Node} {s : Nat}
-    {H V : Declaration n Node} {P : Beacon n → PtcCount n} {dom : Node → Prop}
+    (hRoot : Set.InjOn (fun B : Beacon n => B.root) Φ.tree) {s : Nat}
+    {V : Declaration n Node} {P : Beacon n → PtcCount n} {dom : Node → Prop}
     {held : Envelope n → Prop} {b : Beacon n} (hb : b ∈ Φ.tree)
     (hStatus : ∀ B C st, B ∈ Φ.tree → C ∈ Φ.tree → ChildBinds B C st →
       Extends Φ ⟨C.root, .pending⟩ ⟨b.root, .pending⟩ →
-        chooseStatus Φ a s B H (P B) dom held id V = st)
+        chooseStatus Φ s B V (P B) dom held id = st)
     (hChild : ∀ B C st, B ∈ Φ.tree → C ∈ Φ.tree → ChildBinds B C st →
       Extends Φ ⟨C.root, .pending⟩ ⟨b.root, .pending⟩ →
       (dom ⟨C.root, .pending⟩ ∧ (B ∉ Φ.viableHeads ∨ C.slot = s ∨
         V.participants.card < 2 * V.score (Extends Φ ⟨C.root, .pending⟩) true)) ∧
       ∀ D ∈ Φ.tree, ChildBinds B D st → D ≠ C →
         V.score (Extends Φ ⟨D.root, .pending⟩) true < V.score (Extends Φ ⟨C.root, .pending⟩) true)
-    (hTop : chooseStatus Φ a s b H (P b) dom held id V = .full)
+    (hTop : chooseStatus Φ s b V (P b) dom held id = .full)
     (fuel : Nat) (B : Beacon n) (i : Status) (hB : B ∈ Φ.tree)
     (hpath : Extends Φ ⟨B.root, i⟩ ⟨b.root, .pending⟩)
     (hfuel : Confirmation.rank Φ ⟨b.root, .pending⟩ ≤ Confirmation.rank Φ ⟨B.root, i⟩ + 2 * fuel) :
-    Extends Φ ⟨b.root, .full⟩ (headWalk Φ a s H P V dom held id fuel B i) := by
+    Extends Φ ⟨b.root, .full⟩ (headWalk Φ s V P dom held id fuel B i) := by
   classical
   induction fuel generalizing B i with
   | zero =>
@@ -114,7 +114,7 @@ theorem headWalk_reaches_full (hTree : Φ.tree.Finite)
       obtain rfl : B = b := hRoot hB hb hr.symm
       exact headWalk_top hB hTop (k + 1)
     obtain ⟨st, C, hC, hbind, hist, hCb⟩ := extends_child hRoot hB hpath hr
-    let status := if i = .pending then chooseStatus Φ a s B H (P B) dom held id V else i
+    let status := if i = .pending then chooseStatus Φ s B V (P B) dom held id else i
     have hst : status = st := by
       rcases hist with hi | hi
       · simp only [status, hi, ↓reduceIte]
@@ -138,7 +138,7 @@ theorem headWalk_reaches_full (hTree : Φ.tree.Finite)
     rw [headWalk]
     change Extends Φ _ (if h : ∃ C, eligible C ∧ ∀ D, eligible D → score D < score C ∨
           (score D = score C ∧ C.root ≤ D.root) then
-        headWalk Φ a s H P V dom held id k h.choose .pending else ⟨B.root, status⟩)
+        headWalk Φ s V P dom held id k h.choose .pending else ⟨B.root, status⟩)
     split
     swap
     · rename_i hno; exact (hno hex).elim
@@ -224,8 +224,8 @@ open Classical in
 seats are signers whose only held vote is resolved and above `⟨b, FULL⟩`, the voter's slot is
 after `b.slot + 1`, and every node at or below `⟨b, FULL⟩` is in the walk domain. -/
 theorem headWalk_majority_full (hTree : Φ.tree.Finite)
-    (hRoot : Set.InjOn (fun B : Beacon sp.n => B.root) Φ.tree) {a : Node} {s : Nat}
-    {H V : Declaration sp.n Node} {P : Beacon sp.n → PtcCount sp.n} {dom : Node → Prop}
+    (hRoot : Set.InjOn (fun B : Beacon sp.n => B.root) Φ.tree) {s : Nat}
+    {V : Declaration sp.n Node} {P : Beacon sp.n → PtcCount sp.n} {dom : Node → Prop}
     {held : Envelope sp.n → Prop} {b : Beacon sp.n} (hb : b ∈ Φ.tree) (hbs : b.slot + 1 < s)
     (seats Hn : Finset (Fin sp.n)) (hHs : Hn ⊆ seats) (hFault : 2 * (seats \ Hn).card < seats.card)
     (hPart : V.participants ⊆ seats)
@@ -234,7 +234,7 @@ theorem headWalk_majority_full (hTree : Φ.tree.Finite)
     (hDom : ∀ x, Extends Φ x ⟨b.root, .full⟩ → dom x)
     {B : Beacon sp.n} {i : Status} (hB : B ∈ Φ.tree)
     (hpath : Extends Φ ⟨B.root, i⟩ ⟨b.root, .pending⟩) :
-    Extends Φ ⟨b.root, .full⟩ (headWalk Φ a s H P V dom held id Φ.tree.ncard B i) := by
+    Extends Φ ⟨b.root, .full⟩ (headWalk Φ s V P dom held id Φ.tree.ncard B i) := by
   have hsd := Finset.card_sdiff_add_card_inter seats Hn
   rw [Finset.inter_eq_right.mpr hHs] at hsd
   have hpS := Finset.card_le_card hPart
@@ -324,10 +324,10 @@ theorem headWalk_of_comparable_full (hTree : Φ.tree.Finite)
     (hAnchor : Extends Φ ⟨b.root, .full⟩ a ∨ Extends Φ a ⟨b.root, .full⟩)
     (hDom : ∀ x, Extends Φ x ⟨b.root, .full⟩ → dom x) :
     Extends Φ ⟨b.root, .full⟩
-      (headWalk Φ a s V P V dom held id Φ.tree.ncard (beacon sp Φ a) a.status) := by
+      (headWalk Φ s V P dom held id Φ.tree.ncard (beacon sp Φ a) a.status) := by
   obtain ⟨hB, hBr⟩ := beacon_spec (sp := sp) hroot
   have ha : (⟨(beacon sp Φ a).root, a.status⟩ : Node) = a := by rw [hBr]
-  have hw := headWalk_extends a s V V P dom held Φ.tree.ncard (beacon sp Φ a) a.status hB
+  have hw := headWalk_extends s V P dom held Φ.tree.ncard (beacon sp Φ a) a.status hB
   rw [ha] at hw
   rcases hAnchor with h | h
   · exact h.trans hw

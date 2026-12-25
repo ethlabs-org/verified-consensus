@@ -604,10 +604,10 @@ theorem walkSteps_at_read (hrun : SleepyFrom r s₀) (hsvc : ACService r s₀.gs
     let t := L.time
     (∀ B ∈ Φ.tree, ∀ C ∈ Φ.tree, ∀ st, ChildBinds B C st →
       Extends Φ ⟨C.root, .pending⟩ b → Extends Φ (AC.anchor sp A Φ t) ⟨B.root, .pending⟩ →
-      chooseStatus Φ (AC.anchor sp A Φ t) (sp.slot t) B (AC.views sp A Φ t false)
-        (AC.splitCount sp A Φ (sp.slot t) false B) (AC.domain sp A Φ Φ.tree) A.holds id
+      chooseStatus Φ (sp.slot t) B
         (if sp.ts (sp.slot t) + 2 * sp.Δ ≤ t then A.headView Φ (sp.slot t) ⊤
-          else AC.views sp A Φ t true) = st) ∧
+          else AC.views sp A Φ t true)
+        (AC.splitCount sp A Φ (sp.slot t) false B) (AC.domain sp A Φ Φ.tree) A.holds id = st) ∧
     (let W := if sp.ts (sp.slot t) + 2 * sp.Δ ≤ t then A.headView Φ (sp.slot t) ⊤
         else AC.views sp A Φ t true
       ∀ B ∈ Φ.tree, ∀ C ∈ Φ.tree, ∀ st, ChildBinds B C st →
@@ -642,7 +642,7 @@ theorem walkSteps_at_read (hrun : SleepyFrom r s₀) (hsvc : ACService r s₀.gs
     have := hbind.2.1
     omega
   rw [hW]
-  exact walkSteps_of_majority hR (AC.anchor sp A Φ t) (sp.slot t) (AC.views sp A Φ t false)
+  exact walkSteps_of_majority hR (AC.anchor sp A Φ t) (sp.slot t)
     (A.headView Φ (m + 1) ⊤) (AC.splitCount sp A Φ (sp.slot t) false)
     (AC.domain sp A Φ Φ.tree) A.holds hslot hdom Hs hHs hmaj hvote
 

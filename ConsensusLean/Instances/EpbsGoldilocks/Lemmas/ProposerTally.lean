@@ -26,15 +26,15 @@ private theorem node_eq {x y : Node} (hr : x.root = y.root) (hs : x.status = y.s
     x = y := by
   cases x; cases y; exact (Node.mk.injEq ..).mpr ⟨hr,hs⟩
 
-private theorem walk_full_tip_in_domain {n : Nat} {Φ : Frame n} (a : Node) (s : Nat)
-    (heads votes : Declaration n Node) (ptc : Beacon n → PtcCount n) (dom : Node → Prop)
+private theorem walk_full_tip_in_domain {n : Nat} {Φ : Frame n} (s : Nat)
+    (votes : Declaration n Node) (ptc : Beacon n → PtcCount n) (dom : Node → Prop)
     (signed : Envelope n → Prop) (fuel : Nat) (B : Beacon n) (initial : Status)
     (hstart : initial = .full → dom ⟨B.root, .full⟩) :
-    let x := headWalk Φ a s heads ptc votes dom signed id fuel B initial
+    let x := headWalk Φ s votes ptc dom signed id fuel B initial
     x.status = .full → dom x := by
   classical
   have localTip (D : Beacon n) (i : Status) (hD : i = .full → dom ⟨D.root,.full⟩) :
-      let u := if i = .pending then chooseStatus Φ a s D heads (ptc D) dom signed id votes else i
+      let u := if i = .pending then chooseStatus Φ s D votes (ptc D) dom signed id else i
       u = .full → dom ⟨D.root,u⟩ := by
     dsimp only
     split
@@ -50,7 +50,7 @@ private theorem walk_full_tip_in_domain {n : Nat} {Φ : Frame n} (a : Node) (s :
     rw [headWalk]
     dsimp only
     generalize hu : (if initial = .pending then
-      chooseStatus Φ a s B heads (ptc B) dom signed id votes else initial) = u
+      chooseStatus Φ s B votes (ptc B) dom signed id else initial) = u
     split
     · exact ih _ .pending Status.noConfusion
     · exact hu ▸ localTip B initial hstart
@@ -95,7 +95,7 @@ theorem outputHead_full_in_domain (sp : Goldilocks.AC.ACParams) (A : State sp.n)
     rw [node_eq (x := ⟨(AC.beacon sp Φ a).root, .full⟩) (y := a) hroot hs.symm]
     exact ha
   unfold AC.outputHead at h ⊢
-  exact walk_full_tip_in_domain _ _ _ _ _ _ _ _ _ _ hstart h
+  exact walk_full_tip_in_domain _ _ _ _ _ _ _ _ hstart h
 
 /-- A proposal only returns FULL at a node inside its domain, including when the
 walk starts from a projected FULL lock rather than taking a status split. -/
@@ -129,12 +129,12 @@ theorem proposal_full_in_domain (sp : Goldilocks.AC.ACParams) (A : State sp.n)
       · rename_i hn; exact (hn ⟨B,hB.1,hbr⟩).elim
     rw [node_eq (x := ⟨(AC.beacon sp Φ a).root,.full⟩) (y := a) hbr' hs.symm]
     exact hr ⟨B,hB,hbr,hrest⟩
-  let x := headWalk Φ a (sp.slot t) V (AC.splitCount sp A Φ (sp.slot t) true) V dom A.holds id
+  let x := headWalk Φ (sp.slot t) V (AC.splitCount sp A Φ (sp.slot t) true) dom A.holds id
     Φ.tree.ncard (AC.beacon sp Φ a) a.status
   have eq : (AC.walk sp A Φ t true).2.1 = x := by
     simp only [AC.walk, V, a, x, dom, frozen, Bool.false_eq_true, true_or, ite_true, ite_false]
   rw [eq] at h ⊢
-  exact (walk_full_tip_in_domain a (sp.slot t) V V _ dom A.holds Φ.tree.ncard
+  exact (walk_full_tip_in_domain (sp.slot t) V _ dom A.holds Φ.tree.ncard
     (AC.beacon sp Φ a) a.status hstart h).1.elim (fun h => h.1) (fun h => h.2.2.2)
 
 /-- The recorded proposer tally uses the full frame tree, without a receipt cutoff. -/

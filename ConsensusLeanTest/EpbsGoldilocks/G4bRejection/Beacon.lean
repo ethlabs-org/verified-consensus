@@ -239,7 +239,7 @@ theorem read_vetoes_b (u : Time) (hs : sp.slot u = 11) (V : Declaration sp.n Nod
   dsimp only
   rw [anchor_AL sp u hs, beacon_H]
   exact headWalk_leaf (fun C hC hp => by
-    rcases hC with rfl | rfl | rfl <;> cases hp) _ _ _ _ _ _ _ _ _
+    rcases hC with rfl | rfl | rfl <;> cases hp) _ _ _ _ _ _ _
 
 /-- Every node `L` does not veto in slot 11 is on root 1 or 2, so an optimistic record in the
 window keeps `b` off the chain (`tip_excludes_b`). -/
@@ -350,12 +350,12 @@ theorem beacon_P : AC.beacon sp (Φ0 sp) ⟨1, .pending⟩ = P sp := by
   exact inj_Φ0 sp h.choose_spec.1 (Or.inl rfl) h.choose_spec.2
 
 /-- With `f` equivocating, the older split of `P` takes FULL and `(P, FULL)` has no child. -/
-theorem headWalk_P_full (a : Node) (heads votes : Declaration sp.n Node)
+theorem headWalk_P_full (votes : Declaration sp.n Node)
     (ptc : Beacon sp.n → PtcCount sp.n) (dom : Node → Prop) (signed : Envelope sp.n → Prop)
     (hv : votes.held = {vA' sp, vA sp}) (hF : dom ⟨1, .full⟩) (fuel : Nat) :
-    headWalk (Φ0 sp) a 11 heads ptc votes dom signed id fuel (P sp) .pending = ⟨1, .full⟩ := by
+    headWalk (Φ0 sp) 11 votes ptc dom signed id fuel (P sp) .pending = ⟨1, .full⟩ := by
   have hne : vA' sp ≠ vA sp := by simp [vA, vA']
-  have hst : chooseStatus (Φ0 sp) a 11 (P sp) heads (ptc (P sp)) dom signed id votes = .full := by
+  have hst : chooseStatus (Φ0 sp) 11 (P sp) votes (ptc (P sp)) dom signed id = .full := by
     unfold chooseStatus
     rw [ite_eq_right (show ¬ 11 ≤ (P sp).slot by simp [P]),
       ite_eq_right (show ¬ 11 = (P sp).slot + 1 by simp [P])]
@@ -377,11 +377,11 @@ theorem headWalk_P_full (a : Node) (heads votes : Declaration sp.n Node)
     simp only [↓reduceIte, hst]; rfl
 
 /-- Without the equivocation the older split of `P` takes EMPTY and the walk enters `h′`. -/
-theorem headWalk_P_H (a : Node) (heads votes : Declaration sp.n Node)
+theorem headWalk_P_H (votes : Declaration sp.n Node)
     (ptc : Beacon sp.n → PtcCount sp.n) (dom : Node → Prop) (signed : Envelope sp.n → Prop)
     (hv : votes.held = {vA sp}) (hs : vA sp ∈ votes.support) (hE : dom ⟨1, .empty⟩)
     (hH : dom ⟨2, .pending⟩) (k : Nat) :
-    (headWalk (Φ0 sp) a 11 heads ptc votes dom signed id (k + 1) (P sp) .pending).root = 2 := by
+    (headWalk (Φ0 sp) 11 votes ptc dom signed id (k + 1) (P sp) .pending).root = 2 := by
   classical
   -- the only ancestors of `(h′, PENDING)` are `(P, PENDING)`, `(P, EMPTY)` and itself
   have hanc {x : Node} (h : Extends (Φ0 sp) x ⟨2, .pending⟩) :
@@ -405,7 +405,7 @@ theorem headWalk_P_H (a : Node) (heads votes : Declaration sp.n Node)
       · cases hCb
   have hF0 : ¬ Extends (Φ0 sp) ⟨1, .full⟩ ⟨2, .pending⟩ := fun h => by
     rcases hanc h with h | h | h <;> cases h
-  have hst : chooseStatus (Φ0 sp) a 11 (P sp) heads (ptc (P sp)) dom signed id votes = .empty := by
+  have hst : chooseStatus (Φ0 sp) 11 (P sp) votes (ptc (P sp)) dom signed id = .empty := by
     unfold chooseStatus
     rw [ite_eq_right (show ¬ 11 ≤ (P sp).slot by simp [P]),
       ite_eq_right (show ¬ 11 = (P sp).slot + 1 by simp [P])]
@@ -430,7 +430,7 @@ theorem headWalk_P_H (a : Node) (heads votes : Declaration sp.n Node)
   · rename_i h
     obtain ⟨⟨hC, -, hb, -⟩, -⟩ := h.choose_spec
     rw [(parent_Φ0 sp (Or.inl rfl) hC hb.1).2]
-    exact headWalk_leaf (fun C hC hp => by rcases hC with rfl | rfl <;> cases hp) _ _ _ _ _ _ _ _ _
+    exact headWalk_leaf (fun C hC hp => by rcases hC with rfl | rfl <;> cases hp) _ _ _ _ _ _ _
   · rename_i h
     refine (h ⟨H sp, ⟨Or.inr rfl, hH, ?_, Or.inr (Or.inr hmaj)⟩, fun D hD => ?_⟩).elim
     · exact ⟨rfl, by simp [P, H], rfl⟩
@@ -448,7 +448,7 @@ theorem proposer_stops_at_P (t : Time) (hs : sp.slot t = 11) :
   dsimp only
   rw [anchor_nil sp (unlock_nil sp rfl _ _ _ _), hs]
   rw [show (⟨(Φ0 sp).F.root, .pending⟩ : Node) = ⟨1, .pending⟩ from rfl, beacon_P]
-  refine headWalk_P_full sp _ _ _ _ _ _ ?_ ⟨Or.inl ⟨?_, Or.inl (Or.inl rfl)⟩, Or.inl rfl⟩ _
+  refine headWalk_P_full sp _ _ _ _ ?_ ⟨Or.inl ⟨?_, Or.inl (Or.inl rfl)⟩, Or.inl rfl⟩ _
   · simp only [Bool.false_eq_true, ↓reduceIte, views_heads sp t hs]
     rw [State.headView, read_top_held]
     ext v; simp [Ap, vA, vA']
@@ -476,7 +476,7 @@ theorem proposer_follows_h'_without_equivocation (t : Time) (hs : sp.slot t = 11
   rw [anchor_nil sp (unlock_nil sp rfl _ _ _ _), hs]
   rw [show (⟨(Φ0 sp).F.root, .pending⟩ : Node) = ⟨1, .pending⟩ from rfl, beacon_P,
     show (Φ0 sp).tree.ncard = 1 + 1 from Set.ncard_pair (by simp [P, H])]
-  refine headWalk_P_H sp _ _ _ _ _ _ ?_ ?_ ⟨Or.inl ⟨?_, Or.inl (Or.inl rfl)⟩, Or.inl rfl⟩
+  refine headWalk_P_H sp _ _ _ _ ?_ ?_ ⟨Or.inl ⟨?_, Or.inl (Or.inl rfl)⟩, Or.inl rfl⟩
     ⟨Or.inl ⟨?_, Or.inl (Or.inl rfl)⟩, Or.inl rfl⟩ _
   · simpa only [Bool.false_eq_true, ↓reduceIte, views_heads sp t hs] using hheld
   · simpa only [Bool.false_eq_true, ↓reduceIte, views_heads sp t hs] using hsupp

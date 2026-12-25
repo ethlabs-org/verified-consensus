@@ -131,11 +131,11 @@ theorem beacon_B : AC.beacon sp (Ψ sp) ⟨1, .pending⟩ = B sp := by
   exact inj sp h.choose_spec.1 (Or.inl rfl) h.choose_spec.2
 
 /-- The walk from `(B, PENDING)` after `B`'s next slot takes EMPTY and enters `D`. -/
-theorem headWalk_D (a : Node) (s : Nat) (hs : 2 < s) (heads votes : Declaration sp.n Node)
+theorem headWalk_D (s : Nat) (hs : 2 < s) (votes : Declaration sp.n Node)
     (ptc : Beacon sp.n → PtcCount sp.n) (dom : Node → Prop) (signed : Envelope sp.n → Prop)
     (hF : ¬ dom ⟨1, .full⟩) (hE : dom ⟨1, .empty⟩) (hD : dom ⟨2, .pending⟩) (k : Nat) :
-    (headWalk (Ψ sp) a s heads ptc votes dom signed id (k + 1) (B sp) .pending).root = 2 := by
-  have hst : chooseStatus (Ψ sp) a s (B sp) heads (ptc (B sp)) dom signed id votes = .empty := by
+    (headWalk (Ψ sp) s votes ptc dom signed id (k + 1) (B sp) .pending).root = 2 := by
+  have hst : chooseStatus (Ψ sp) s (B sp) votes (ptc (B sp)) dom signed id = .empty := by
     unfold chooseStatus
     rw [ite_eq_right (show ¬ s ≤ (B sp).slot by simp [B]; omega),
       ite_eq_right (show ¬ s = (B sp).slot + 1 by simp [B]; omega)]
@@ -145,14 +145,14 @@ theorem headWalk_D (a : Node) (s : Nat) (hs : 2 < s) (heads votes : Declaration 
   rw [headWalk]
   dsimp only
   generalize hg : @ite _ (Status.pending = Status.pending) _
-    (chooseStatus (Ψ sp) a s (B sp) heads (ptc (B sp)) dom signed id votes) Status.pending = st
+    (chooseStatus (Ψ sp) s (B sp) votes (ptc (B sp)) dom signed id) Status.pending = st
   rw [ite_eq_left rfl, hst] at hg
   subst hg
   split
   · rename_i h
     obtain ⟨⟨hC, -, hb, -⟩, -⟩ := h.choose_spec
     rw [(parent sp (Or.inl rfl) hC hb.1).2]
-    exact headWalk_leaf (fun C hC hp => by rcases hC with rfl | rfl <;> cases hp) _ _ _ _ _ _ _ _ _
+    exact headWalk_leaf (fun C hC hp => by rcases hC with rfl | rfl <;> cases hp) _ _ _ _ _ _ _
   · rename_i h
     refine (h ⟨D sp, ⟨Or.inr rfl, hD, ⟨rfl, by simp [B, D], rfl⟩, Or.inl (B_not_head sp)⟩,
       fun X hX => ?_⟩).elim
@@ -173,7 +173,7 @@ theorem read_drops_full (e : Nat) (u : Time) (hs : 2 < sp.slot u) (hu : sp.slot 
     dsimp only
     rw [anchor_A sp e u hu, beacon_B,
       show (Ψ sp).tree.ncard = 1 + 1 from Set.ncard_pair (by simp [B, D])]
-    exact headWalk_D sp _ _ hs _ _ _ _ _ (full_not_in_domain sp e).2
+    exact headWalk_D sp _ hs _ _ _ _ (full_not_in_domain sp e).2
       ⟨B sp, B_viable sp, rfl, Or.inr ⟨fun h => Status.noConfusion h,
         Or.inr ⟨D sp, D_viable sp, rfl, by simp [B, D], rfl⟩⟩⟩
       ⟨D sp, D_viable sp, rfl, Or.inl rfl⟩ _

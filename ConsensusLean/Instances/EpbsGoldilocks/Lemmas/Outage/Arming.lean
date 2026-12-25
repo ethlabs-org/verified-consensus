@@ -295,7 +295,7 @@ theorem outage_walk_extends_of_armed_lock {sp : Goldilocks.AC.ACParams} {A : Sta
   dsimp only
   refine ha.trans ?_
   conv_lhs => rw [← he]
-  exact headWalk_extends anchorNode _ _ _ _ _ _ _ _ _ hBe.1
+  exact headWalk_extends _ _ _ _ _ _ _ _ hBe.1
 
 open Classical in
 /-- A walk above a protected node cannot retreat below it. An early emission
@@ -1633,7 +1633,7 @@ private theorem head_target_in_frame {sp : Goldilocks.AC.ACParams} {A : State sp
   have hw : ∃ B ∈ Φ.tree, B.root = (AC.walk sp A Φ t false).2.1.root := by
     unfold AC.walk
     dsimp only [Bool.false_eq_true, ite_false]
-    refine root_of_extends ?_ (headWalk_extends _ _ _ _ _ _ _ _ _ _ (hStart _))
+    refine root_of_extends ?_ (headWalk_extends _ _ _ _ _ _ _ _ (hStart _))
     exact ⟨_, hStart _, rfl⟩
   unfold AC.tryHead at he
   dsimp only at he
