@@ -78,8 +78,9 @@ private theorem signAt_of_trace (hn : 0 < (pubOf r.1).n) {v : Fin (Fintype.card 
     exact (noAttest_iff.1 (deliverCalls_noAttest r.2 hn _ u o t) _ _ hmem).elim
   | tick u t =>
     rw [eventCalls_tick] at hmem
-    obtain ⟨haw, hsel, pre, post, hds, hA⟩ := attest_of_mem_tickCalls r.2 hn _ u t hmem
-    exact signAt_of_attestsAt hev haw hsel hds (attestsAt_iff.2 (actCalls_attest_some hn _ hA))
+    obtain ⟨haw, hsel, pre, post, hds, -, hp, hB, hA⟩ := attest_of_mem_tickCalls r.2 hn _ u t hmem
+    obtain ⟨⟨_, Λ⟩, hx, rfl⟩ := Option.map_eq_some_iff.1 hA.symm
+    exact signAt_of_attestsAt hev haw hsel hds (attestsAt_iff.2 ⟨hp, src, Λ, hB, hx⟩)
 
 /-- **The rows at a cut, read at any later time** `t ≤ b` at which the reader is honest. -/
 theorem certRows_atCut_of_time (hv : (epbsSystem ep V).Valid r)
