@@ -50,13 +50,15 @@ regime of `Milestones/Continuation`. The healthy and the hand-over theorems hold
 on. In all three regimes the voting committees need an honest majority and no more.
 
 An honest proposer carries its own bid exactly when it holds no other builder's bid for the slot:
-otherwise it takes the first one (`AC.proposal`). So the premise is about the builders as much as
-about the proposer.
+otherwise it takes the first one (`AC.proposal`). With the default parameters every validator bids
+for the next slot, so where those bids arrive a self-built payload is the exception. The theorems
+are therefore no liveness guarantee.
 
 What is open: runs with an outage, in and after the window; bids of other builders; payments; and
-the optimistic confirmation, which can come earlier. The premises of the sleepy theorems hold
-together on a small run (`longRun_payload_confirmed` in the test library); no run here shows that
-for the healthy or the hand-over theorems. -/
+the optimistic confirmation, which can come earlier. The test library has two small runs that meet
+the premises, one sleepy (`longRun_payload_confirmed`, without a transaction) and one healthy with a
+submitted transaction (`healthy_payload_confirmed`), in which nobody can afford to bid. No run hands
+over before its end. -/
 
 namespace Consensus.EpbsGoldilocks
 
