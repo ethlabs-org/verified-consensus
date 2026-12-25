@@ -252,20 +252,21 @@ theorem HighLock.mono {σ σ' H : Nat} (hσ : σ ≤ σ') {l : Lock} {n : Nat}
   highLock_iff.mpr ⟨(highLock_iff.mp h).1.mono hσ, (highLock_iff.mp h).2⟩
 
 /-- **`CastCover` for the high joint locks held by `z`** in a drained run, for a floor
-`σ ≤ slot(g) + 3` after `g` with the committee bound from `σ`: the voter cover at the erased `P` is
+`σ ≤ slot(g) + 3` after `g`: the voter cover at the erased `P` is
 C-AC's `CastVoterCover`; the walk domain contains `P`'s line by `castWalkDomain_of_drained`, with
 `P` held honestly by its lock's slot deadline (`jointLock_held_early`) and the attestation rows
 (`CastRowSources`), whose line facts come from the high attestation sources of floor `slot(g) + 3`
 (`attSourcedByLock_high`, `countedHonest_high`) and the lines of the high locks up to the cast. -/
 theorem castCover_of_voterCover (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR : Time} {u : Nat} {z : Time}
-    (hD : DrainedFrom r g rh aR u z) {σ : Nat} (hF : CommitteeHonestHalf r σ)
+    (hD : DrainedFrom r g rh aR u z) {σ : Nat}
     (hg : g ≤ 4 * r.1.ΔAC * σ) (hσ3 : σ ≤ (g / (4 * r.1.ΔAC)).toNat + 3)
     (hVC : CastVoterCover r σ g rh z)
     (hRows : CastRowSources r g rh z (fun l n => HighLock r σ rh l n ∧
       n ≤ r.2.events.length ∧ r.2.cutTime n ≤ z)) :
     CastCover r z (fun l n => HighLock r σ rh l n ∧
       n ≤ r.2.events.length ∧ r.2.cutTime n ≤ z) := by
+  have hF : CommitteeHonestHalf r σ := hD.committeeHalf hv hg
   refine castCover_iff.mpr ?_
   intro l n hl P hP hPr a j ha hjz hlt hlinesQ hprior hRH hRR q hq hqa hqh A hA st hst hf hlo
     hhi hPst hFP hnPF
@@ -278,7 +279,7 @@ theorem castCover_of_voterCover (hv : (epbsSystem ep V).Valid r)
   have hjl := emittedAt_lt_length hv ha
   have hF3 := hF.mono hσ3
   have hA₀ :=
-    attSourcedByLock_high hv hnc (highSourceFloor_of hv hnc hD hF3)
+    attSourcedByLock_high hv hnc (highSourceFloor_of hv hnc hD)
   have hlines : ∀ l' n', n' ≤ j →
       HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) rh l' n' →
       RootsComparable r l'.target.root P.root :=
@@ -318,9 +319,9 @@ theorem jointCarryStep_of_voterCover (hv : (epbsSystem ep V).Valid r)
   jointCarryStep_iff.mpr fun aR u z hD hF _ =>
     lockCarryCore_of_castCover hv hnc
       (fgAtCast_of_sources hv hnc hD.healthy.certsAgree hD.bound
-        (attSourcedByLock_high hv hnc (highSourceFloor_of hv hnc hD hF))
+        (attSourcedByLock_high hv hnc (highSourceFloor_of hv hnc hD))
         (fun _ _ h hn hz => ⟨h, hn, hz⟩) (fun _ _ hl => (highLock_iff.mp hl.1).2))
-      (castCover_of_voterCover hv hnc hD hF (g_le_floor g _ (by linarith [r.1.ΔAC_pos])) le_rfl
+      (castCover_of_voterCover hv hnc hD (g_le_floor g _ (by linarith [r.1.ΔAC_pos])) le_rfl
         (hVC z) (hRows aR u z hD hF))
       (castLockLine_of_firstTransfer hv hnc hF
         (fun _ _ h => jointLock_slot_ge (highLock_iff.mp h.1).1) (hFT aR u z hD hF))

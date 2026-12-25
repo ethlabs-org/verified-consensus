@@ -272,7 +272,7 @@ theorem laterCarry_of_steps (hv : (epbsSystem ep V).Valid r) [Nonempty V]
 /-! ### The two step inputs for the confirmation pseudo-locks
 
 Stated with explicit premises and no drain: the network service and the Healthy regime from the
-GST `g`, the committee bound from a floor `σ`, the GST floor, and the two per-cast inputs of the
+GST `g`, the GST floor, and the two per-cast inputs of the
 walk, as stock's latest-result induction takes `hdomain` and `hstored`
 (Goldilocks/Lemmas/Growing/Healing/Kernel/ResultPrefix.lean:63-72):
 * `ConfWalkDomain` (P2): the recorded walk domain of every later honest cast contains the line
@@ -604,20 +604,19 @@ relayed into the cast's views (`regular_score_cover_at`) or an optimistic read's
 (`first_transfer_cover_of_service`, the output being its own fast lock's target); at later
 successors the previous slot's honest seats (`laterSlot_voterCover_of_service`). -/
 theorem majorityCastCover_confLock (hv : (epbsSystem ep V).Valid r)
-    (hnc : ¬ (epbsSystem ep V).Excuse r) {g z b : Time} {P : Node → Nat → Prop} {σ : Nat}
+    (hnc : ¬ (epbsSystem ep V).Excuse r) {g z b : Time} {P : Node → Nat → Prop}
     (hnet : NetService r g z) (hzH : z ≤ r.2.horizon)
     (hH : HealthyFor r g)
-    (hF : CommitteeHonestHalf r σ) (hσ : ∀ l n, ConfLock r b z P l n → σ ≤ l.slot)
     (hQg : ∀ l n, ConfLock r b z P l n → g ≤ 4 * r.1.ΔAC * l.slot) :
     MajorityCastCover r z (ConfLock r b z P) := by
   have hΔ := r.1.ΔAC_pos
   refine majorityCastCover_iff.mpr ?_
   intro l n hl hg0 P hP hPr a j ha hjz hlt hlinesQ hprior hRH hRR q hq hqa hqh A hA b hb hbr sp M
   have hgl := hQg l n hl
-  have hFl : CommitteeHonestHalf r l.slot := hF.mono (hσ l n hl)
+  have hFl : CommitteeHonestHalf r l.slot := hH.committeeHalf hv (r.2.key a.signer) hgl
   rcases Nat.lt_or_ge (l.slot + 1) a.slot with hnext | hfirst
   · -- later successors: the previous slot's honest seats
-    obtain ⟨S, -, hS, hCount⟩ := laterSlot_voterCover_of_service hv hnc hH hzH hFl hgl le_rfl hP
+    obtain ⟨S, -, hS, hCount⟩ := laterSlot_voterCover_of_service hv hnc hH hzH hgl le_rfl hP
       ha hjz hnext (fun c j' hj' hc hcs => hPr ▸ hprior c j' hj' hc hcs) hRH hRR hq hqa hqh hA hb
       hbr
     exact ⟨S, hS, hCount⟩
@@ -735,10 +734,9 @@ an optimistic read's three-quarter quorum, each supporter above the output in th
 (`optSupporters_in_cast_views`, `runExtends_in_cast`), against the committee with fewer than half
 faulty. -/
 theorem statusFirstCover_confLock (hv : (epbsSystem ep V).Valid r)
-    (hnc : ¬ (epbsSystem ep V).Excuse r) {g z b : Time} {P : Node → Nat → Prop} {σ : Nat}
+    (hnc : ¬ (epbsSystem ep V).Excuse r) {g z b : Time} {P : Node → Nat → Prop}
     (hnet : NetService r g z) (hzH : z ≤ r.2.horizon)
     (hH : HealthyFor r g)
-    (hF : CommitteeHonestHalf r σ) (hσ : ∀ l n, ConfLock r b z P l n → σ ≤ l.slot)
     (hQg : ∀ l n, ConfLock r b z P l n → g ≤ 4 * r.1.ΔAC * l.slot) :
     StatusFirstCover r (ConfLock r b z P) z := by
   have hΔ := r.1.ΔAC_pos
@@ -746,7 +744,7 @@ theorem statusFirstCover_confLock (hv : (epbsSystem ep V).Valid r)
   intro L n hL hst c j hc hjz h1 hab q hq hqe hBf
   left
   have hgl := hQg L n hL
-  have hFl : CommitteeHonestHalf r L.slot := hF.mono (hσ L n hL)
+  have hFl : CommitteeHonestHalf r L.slot := hH.committeeHalf hv (r.2.key c.signer) hgl
   obtain ⟨Pb, hPb, hPbr, -⟩ := ballotAbove_iff.mp hab
   obtain ⟨B, hB, hBr⟩ := hBf
   obtain ⟨A, hA, aq, dq, hqd, hM⟩ := cast_walk_recorded hv hq hqe

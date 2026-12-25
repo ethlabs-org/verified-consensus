@@ -122,7 +122,7 @@ theorem optimisticFull [ep.Stock] : OptimisticFull (V := V) ep := by
     fun u hu => honestTargetsOnLineBefore_of_lines hcoh hA (hlines u hu)
   have hh : ∀ k, b ∈ (Reads.atCut r v k).node.fg.tree →
       rh + 1 ≤ ((Reads.atCut r v k).node.fg.σ b.root).h := fun _ hbk =>
-    hHigh_of_drained_ext hv hnc hD hF hK hc₀ hc₀z hc₀s.ge hb hc₀x le_rfl hbk
+    hHigh_of_drained_ext hv hnc hD hK hc₀ hc₀z hc₀s.ge hb hc₀x le_rfl hbk
   have hHon : ∀ u, u < 4 * r.1.ΔAC * ((b.slot + 1 : Nat) : Int) + 2 * r.1.ΔAC →
       (localAt ep r v u).node.fg.tree ⊆ HonestBlocks r := fun u hu =>
     store_subset_honestBlocks hv (Nat.findGreatest_le _) (readAt_honest hRR' hu.le)

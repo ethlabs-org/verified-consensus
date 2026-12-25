@@ -88,7 +88,7 @@ theorem olderLock_below_proposal_warm {g : Time} {s₀ N M : Nat} {top : Prop}
   have hWritten : WrittenAny r (s₀ + ep.k) z l n :=
     ⟨⟨w, j, q, x, hw, hko, hfw⟩, by omega, hn, hnt.le.trans hCz⟩
   obtain ⟨⟨P, hP, hPr⟩, a, ja, hja, ha, has, -, habove, -⟩ :=
-    writtenAny_counted hv hh.clean.2 hnet hb hh.healthy hCH hσ hgσ hWritten
+    writtenAny_counted hv hh.clean.2 hnet hb hh.healthy hσ hgσ hWritten
   obtain ⟨R, hR, hRr, T, hT, hTr, hRT⟩ := ballotAbove_iff.mp habove
   have hcoh := honestBlocks_coherent hh.clean
   have hRP : R = P := hcoh.1 hR hP (hRr.trans hPr.symm)

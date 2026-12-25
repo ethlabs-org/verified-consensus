@@ -85,12 +85,11 @@ private theorem confLock_high_descendant (hv : (epbsSystem ep V).Valid r) [Nonem
     change r.2.point.HonestAt _ (evtTime r j)
     rwa [(head_cast_sends hv hq hqc).2.1]
   obtain ⟨Y, hY, hYr⟩ := emitted_target_held hv hq hqc
-  have hF3 := committeeHonestHalf_of_healthy_gst hv hD.healthy (g_le_floor g _ (by positivity))
-  obtain ⟨ls, ns, hls, hns, hnsz, hlsa, -⟩ := highSeed_of_drained_held hv hnc hD hF3
+  obtain ⟨ls, ns, hls, hns, hnsz, hlsa, -⟩ := highSeed_of_drained_held hv hnc hD
   have hsu := confLock_slot_ge_drain hv hbu hL
   have hdr := hD.drain
   unfold drainTime at hdr
-  have hH := hHigh_of_seed hv hnc hD hF3 (jointCarryStep_of_rowSources hv hnc (g := g) (rh := rh)
+  have hH := hHigh_of_seed hv hnc hD (jointCarryStep_of_rowSources hv hnc (g := g) (rh := rh)
     (fun _ _ _ hD' _ => castRowSources_of_drained hv hnc hD')) hls hns hnsz hc (hje.trans hez)
     (by omega) (store_subset_honestBlocks hv hjl hwh hY) hYr.symm hY
   exact ⟨Y, _, j + 1, c.target.status, hjl, hwh, hY, hcs ▸ (emittedAt_time hv hc).2,
@@ -106,10 +105,7 @@ private theorem highLock_counted [Nonempty V] (hv : (epbsSystem ep V).Valid r)
   have hΔ := r.1.ΔAC_pos
   have hRS := HighLock.resetSource hK hm hmz
   obtain ⟨h₁, h₂, h₃⟩ := resetSources_iff.mp hRS
-  have hF := committeeHonestHalf_of_healthy_gst hv hD.healthy
-    ((g_lt_slot_start g _ (by positivity)).le.trans
-      (mul_le_mul_of_nonneg_left (by exact_mod_cast Nat.le_succ _) (by positivity)))
-  obtain ⟨hP, a, j, hj, ha, hs, hx, -⟩ := boundedHighSource_counted hv hnc hD hF h₁ h₂ h₃
+  obtain ⟨hP, a, j, hj, ha, hs, hx, -⟩ := boundedHighSource_counted hv hnc hD h₁ h₂ h₃
   exact ⟨hRS, hP, a, j, hj, ha, hs, hx⟩
 
 set_option backward.isDefEq.respectTransparency false in
@@ -188,7 +184,7 @@ theorem confLineDomain_confLock_of_prior (hv : (epbsSystem ep V).Valid r) [Nonem
   have hTst : Y' ∈ st.tree := hlo (fg_blocks_mono hv v hkTj hTk)
   have hPTst : st.Anc P Y' := storeAnc_of_held_anc hcoh hr hheldS
     (hPY.mono honestBlocks_subset_held) hTst
-  have hF3 := committeeHonestHalf_of_healthy_gst hv hD.healthy (g_le_floor g _ (by positivity))
+  have hF3 := hD.committeeHalf_add hv (m := 2)
   have hTh := cast_high_of_highAt hv hnc (j := j) hr hhi hTst hYhigh
   -- the rows' lock sources are comparable with the output
   have hlines : ∀ L m, m ≤ j →
@@ -207,7 +203,7 @@ theorem confLineDomain_confLock_of_prior (hv : (epbsSystem ep V).Valid r) [Nonem
         (ballotAbove_iff.mpr ⟨R', hR', hR'r, Z, hZ, hZr, hRZ⟩)
         (hprior c' jc' (by omega) hc' (by omega))
   have hA := attSourcedByLock_high hv hnc
-    (highSourceFloor_of hv hnc hD hF3)
+    (highSourceFloor_of hv hnc hD)
   have hrows := cast_rows_of_slot_start_proposal hv hnc hD (slotStart_block_own hv)
     (countedHonest_iff.mp (countedHonest_high hv hF3)) hA hq hqa hqh hjz' (by omega) hg hr hf
     hlo hhi hP hFP hlines
@@ -238,11 +234,11 @@ theorem statusDomainInput_confLock (hv : (epbsSystem ep V).Valid r) [Nonempty V]
       r.2.cutTime (j' + 1) ≤ z → L.slot < c.slot → BallotAbove r L.target.root c) :
     StatusDomainInput r (ConfLock r b z fun _ _ => True) z := by
   have hΔ := r.1.ΔAC_pos
-  have hF3 := committeeHonestHalf_of_healthy_gst hv hD.healthy (g_le_floor g _ (by positivity))
+  have hF3 := hD.committeeHalf_add hv (m := 2)
   refine statusDomainInput_iff.mpr fun L n hL hst c j hc hjz hlt _ hprior q hq hqe hBf _ _ hd =>
     statusDomain_of_high_descendant hv hnc hD (refinedCountedBefore_confLock hv hnc hD hb)
       (fun _ _ hl => confLock_gst_le hv hb hl) (countedHonest_high hv hF3)
-      (attSourcedByLock_high hv hnc (highSourceFloor_of hv hnc hD hF3)).byTime hL hst hc hjz hlt
+      (attSourcedByLock_high hv hnc (highSourceFloor_of hv hnc hD)).byTime hL hst hc hjz hlt
       (fun K m hm hK => ?_) (confLock_high_descendant hv hnc hD hb hbu hL) hq hqe hBf hd
   have hjl := emittedAt_lt_length hv hc
   obtain ⟨hRS, hO, c', j', hj', hc', hcs', hKc⟩ := highLock_counted hv hnc hD (by omega)

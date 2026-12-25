@@ -91,24 +91,20 @@ theorem castLocks_comparable (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSys
     hjc ha hah hs hb
     (emittedAt_slot_le hv ha ((evtTime_mono hv hjc.le hjl).trans_lt hjt))))
 
--- `hbz` follows from `hz5`; it stays because the callers in `Lemmas/Healing` pass it.
-set_option linter.unusedVariables false in
 /-- **Seated, horizon-honest ballots of the candidate's slot and the next are above it, from the
 slot's casts.** The Healthy batch premise enters only through what it is used
 for: every horizon-honest seated ballot of slot `b.slot` names `⟨b, PENDING⟩` (`hCast`). -/
 theorem nextSlotBallot_above_of_pending_casts (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR : Time} {u : Nat} {z : Time}
     (hD : DrainedFrom r g rh aR u z)
-    (hF : CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3))
     (hK : JointCarryStep r rh ((g / (4 * r.1.ΔAC)).toNat + 3) g rh)
     {b : Beacon (Fintype.card V)}
     (hCast : ∀ c jc, EmittedAt r c jc → r.2.point.HonestAt (r.2.key c.signer) r.2.horizon →
       c.signer ∈ r.2.sel (.c1 b.slot) → c.slot = b.slot → c.target = ⟨b.root, .pending⟩)
     (hbH : b ∈ HonestBlocks r) (hs1 : 1 ≤ b.slot)
     (hg : g ≤ 4 * r.1.ΔAC * (b.slot - 1 : Nat))
-    (hbz : 4 * r.1.ΔAC * b.slot + 3 * r.1.ΔAC ≤ z)
     {a₀ : HeadVote (Fintype.card V)} {j₀ : Nat} (ha₀ : EmittedAt r a₀ j₀)
-    (ha₀z : r.2.cutTime (j₀ + 1) ≤ z) (ha₀u : u ≤ a₀.slot) (ha₀s : a₀.slot = b.slot)
+    (ha₀u : u ≤ a₀.slot) (ha₀s : a₀.slot = b.slot)
     (ha₀b : a₀.target.root = b.root) (hz5 : 4 * r.1.ΔAC * b.slot + 5 * r.1.ΔAC ≤ z)
     (hVoted : LineVotedBy r b z)
     (hFs : CommitteeHonestHalf r b.slot) :
@@ -138,17 +134,17 @@ theorem nextSlotBallot_above_of_pending_casts (hv : (epbsSystem ep V).Valid r)
     exact (h₁.trans h₂).trans (by linarith)
   have hlines : ∀ l n, n ≤ j → HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) rh l n →
       RootsComparable r l.target.root b.root := fun l n hn hl =>
-    rootsComparable_high hv hnc hD hbH hF hK hVoted hl (hn.trans hjl.le)
+    rootsComparable_high hv hnc hD hbH hK hVoted hl (hn.trans hjl.le)
       ((cutTime_le hv hn hjl.le).trans hjz) fun c jc hc hcH hjc hcs T hT hTr =>
         Or.inr (honest_anc_of_runExtends hv hnc (hBal c jc (by omega) hc hcH hcs) hbH rfl hT hTr)
-  refine nextCast_above hv hnc hD hF hK hbH hs1 le_rfl (Nat.le_succ _) (fun h => (h rfl).elim)
+  refine nextCast_above hv hnc hD hK hbH hs1 le_rfl (Nat.le_succ _) (fun h => (h rfl).elim)
     (ha₀s ▸ ha₀u) hg hz5 hFs hBase ha₀ ha₀s
     (runExtends_pending_of_ballotAbove hv hnc
       (ballotAbove_iff.mpr ⟨b, hbH, rfl, b, hbH, ha₀b.symm, .refl⟩)) ha has hBal hlines nofun ?_
   intro L L' q st A hR _ hcut hHigh hslot hb hFb hCR
   obtain ⟨hAbove, hCross⟩ := castStore_lineReset_before hv hD hcut
     (honestTargetsOnLineBefore_of_lines (heldBlocks_coherent hv hnc)
-      (attSourcedByLock_high hv hnc (highSourceFloor_of hv hnc hD hF)) hlines)
+      (attSourcedByLock_high hv hnc (highSourceFloor_of hv hnc hD)) hlines)
     hHigh hslot hR.reachable hR.bound hR.upper hR.anc (hR.state b hb) hb
   exact hCR.lineWalked_of_reset hR.reachable hb hFb hAbove hCross
 

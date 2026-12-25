@@ -96,7 +96,6 @@ is carried by `a` (`highCarry_of_drained`). When `a` names the honest block `b`,
 below `b`, so `b`'s state is above the reset height in every node's store holding `b`. -/
 theorem hHigh_of_seed (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSystem ep V).Excuse r)
     {g aR : Time} {u : Nat} {z : Time} (hD : DrainedFrom r g rh aR u z)
-    (hF : CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3))
     (hK : JointCarryStep r rh ((g / (4 * r.1.ΔAC)).toNat + 3) g rh)
     {l : Lock} {n : Nat}
     (hl : HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) rh l n)
@@ -109,7 +108,7 @@ theorem hHigh_of_seed (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSystem ep 
   have hcoh := heldBlocks_coherent hv hnc
   have hsub := honestBlocks_subset_held (r := r)
   obtain ⟨R, hR, hRr, T, hT, hTr, hRT⟩ :=
-    ballotAbove_iff.mp (highCarry_of_drained hv hnc hD hF hK l n hl hn hnz a j ha haz hlt)
+    ballotAbove_iff.mp (highCarry_of_drained hv hnc hD hK l n hl hn hnz a j ha haz hlt)
   obtain rfl : T = b := hcoh.1 (hsub hT) (hsub hb) (hTr.trans hab)
   exact high_of_anc hcoh hR (hRr ▸ (highLock_iff.mp hl).2) hRT hbk
 
@@ -266,15 +265,14 @@ theorem finalized_anc_candidate_before (hv : (epbsSystem ep V).Valid r)
 holding `b`. -/
 theorem hHigh_of_drained (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSystem ep V).Excuse r)
     {g aR : Time} {u : Nat} {z : Time} (hD : DrainedFrom r g rh aR u z)
-    (hF : CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3))
     (hK : JointCarryStep r rh ((g / (4 * r.1.ΔAC)).toNat + 3) g rh)
     {a : HeadVote (Fintype.card V)} {j : Nat} (ha : EmittedAt r a j)
     (haz : r.2.cutTime (j + 1) ≤ z) (hau : u ≤ a.slot) {b : Beacon (Fintype.card V)}
     (hb : b ∈ HonestBlocks r) (hab : a.target.root = b.root) {v : V} {k : Nat}
     (hbk : b ∈ (Reads.atCut r v k).node.fg.tree) :
     rh + 1 ≤ ((Reads.atCut r v k).node.fg.σ b.root).h := by
-  obtain ⟨l, n, hl, hn, hnz, hlu⟩ := highSeed_of_drained_held hv hnc hD hF
-  exact hHigh_of_seed hv hnc hD hF hK hl hn hnz ha haz (by omega) hb hab hbk
+  obtain ⟨l, n, hl, hn, hnz, hlu⟩ := highSeed_of_drained_held hv hnc hD
+  exact hHigh_of_seed hv hnc hD hK hl hn hnz ha haz (by omega) hb hab hbk
 
 /-- **(H1) from an honest ballot above `b`, possibly through a child** (`hHigh_of_drained` with
 the ballot's target only extending `⟨b, ·⟩`). The seed lock's target `R` is below the ballot's
@@ -285,7 +283,6 @@ below `b` and `b`'s state is above the reset height wherever `b` is held. -/
 theorem hHigh_of_drained_ext (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r)
     {g aR : Time} {u : Nat} {z : Time} (hD : DrainedFrom r g rh aR u z)
-    (hF : CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3))
     (hK : JointCarryStep r rh ((g / (4 * r.1.ΔAC)).toNat + 3) g rh)
     {a : HeadVote (Fintype.card V)} {j : Nat} (ha : EmittedAt r a j)
     (haz : r.2.cutTime (j + 1) ≤ z) (hau : u ≤ a.slot) {b : Beacon (Fintype.card V)}
@@ -296,15 +293,16 @@ theorem hHigh_of_drained_ext (hv : (epbsSystem ep V).Valid r)
   have hsub := honestBlocks_subset_held (r := r)
   have hinj : Set.InjOn (fun B : Beacon (Fintype.card V) => B.root) (HonestBlocks r) :=
     hcoh.1.mono hsub
-  obtain ⟨l, n, hl, hn, hnz, -, hlu⟩ := highSeed_of_drained_held hv hnc hD hF
+  obtain ⟨l, n, hl, hn, hnz, -, hlu⟩ := highSeed_of_drained_held hv hnc hD
   obtain ⟨R, hR, hRr, T, hT, hTr, hRT⟩ :=
-    ballotAbove_iff.mp (highCarry_of_drained hv hnc hD hF hK l n hl hn hnz a j ha haz (by omega))
+    ballotAbove_iff.mp (highCarry_of_drained hv hnc hD hK l n hl hn hnz a j ha haz (by omega))
   -- `b` is below the ballot's target
   obtain ⟨B₀, -, hext⟩ := runExtends_iff.mp hab
   obtain ⟨C, hC, hCr, hbC⟩ := anc_of_extends (Φ := ⟨HonestBlocks r, B₀, ∅⟩) hinj hb hext
   obtain rfl : C = T := hinj hC hT (hCr.trans hTr.symm)
   -- the seed's target is of a slot below `u`
-  obtain ⟨c, jc, -, hc, hcs, hcab, -⟩ := countedBallot_joint hv hF (highLock_iff.mp hl).1
+  obtain ⟨c, jc, -, hc, hcs, hcab, -⟩ := countedBallot_joint hv (hD.committeeHalf_add hv)
+    (highLock_iff.mp hl).1
   obtain ⟨R', hR', hR'r, T', hT', hT'r, hR'T'⟩ := ballotAbove_iff.mp hcab
   obtain rfl : R' = R := hinj hR' hR (hR'r.trans hRr.symm)
   obtain ⟨T₀, hT₀, hT₀r, hT₀s⟩ := emitted_target_slot_le hv hc

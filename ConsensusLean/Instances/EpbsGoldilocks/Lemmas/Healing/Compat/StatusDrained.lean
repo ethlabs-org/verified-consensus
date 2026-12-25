@@ -11,7 +11,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Statu
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.StatusCoverLater
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.LineDomain
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CastViewCover
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.DrainedCovers
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CastVoterCover
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.EmitOnce
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CastStore
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CommitteeHalf
@@ -63,13 +63,13 @@ theorem ballotAbove_of_boundedHighSource (hv : (epbsSystem ep V).Valid r)
 theorem boundedHighSource_counted (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u : Nat}
     (hD : DrainedFrom r g rh aR u z)
-    (hF : CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 2))
     {L : Lock} {n : Nat}
     (hL : HighSourceLock r ((g / (4 * r.1.ΔAC)).toNat + 2) rh L n)
     (hn : n ≤ r.2.events.length) (hnz : r.2.cutTime n ≤ z) :
     (∃ P ∈ HonestBlocks r, P.root = L.target.root) ∧
       ∃ a j, j < n ∧ EmittedAt r a j ∧ a.slot = L.slot ∧ RunExtends r L.target a.target ∧
         r.2.point.HonestAt (r.2.key a.signer) r.2.horizon := by
+  have hF : CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 2) := hD.committeeHalf_add hv
   have hSrc := (highSourceLock_iff.mp hL).1
   by_cases hf : L.fast = true
   · obtain ⟨hP, a, j, hj, ha, hs, hx, hh, -⟩ :=
@@ -148,13 +148,12 @@ theorem statusCarryStep_of_drained_resetHigh (hv : (epbsSystem ep V).Valid r)
       (mul_le_mul_of_nonneg_left (by exact_mod_cast Nat.le_succ _) (by positivity))
   have hg (L n) (hL : Q L n) : g ≤ 4 * r.1.ΔAC * L.slot :=
     hgσ.trans (mul_le_mul_of_nonneg_left (by exact_mod_cast hσ L n hL) (by positivity))
-  have hF := committeeHonestHalf_of_healthy_gst hv hD.healthy (g_le_floor g _ (by positivity))
-  have hF' := committeeHonestHalf_low hv hD hF
+  have hF' := hD.committeeHalf_add hv (m := 0)
   have hF₂ := committeeHonestHalf_of_healthy_gst hv hD.healthy hgσ
   have hS : RefinedSameSlot r Q := refinedSameSlot_iff.mpr fun L n K m hL hK hs =>
     boundedSource_sameSlot hv hnc hD.reset.net hF₂ hgσ (hSrc L n hL) (hSrc K m hK)
       hL.2.1 hK.2.1 hL.2.2 hK.2.2 hs
-  have hCount L n (hL : Q L n) := boundedHighSource_counted hv hnc hD hF₂ hL.1 hL.2.1 hL.2.2
+  have hCount L n (hL : Q L n) := boundedHighSource_counted hv hnc hD hL.1 hL.2.1 hL.2.2
   have hC : RefinedCountedBefore r Q := refinedCountedBefore_iff.mpr fun L n hL => by
     obtain ⟨hP, a, j, hj, ha, hs, hx, -⟩ := hCount L n hL
     exact ⟨hP, a, j, hj, ha, hs, hx⟩
@@ -164,7 +163,7 @@ theorem statusCarryStep_of_drained_resetHigh (hv : (epbsSystem ep V).Valid r)
     exact ⟨a, j, hj, ha, hs, ballotAbove_iff.mpr ⟨P, hP, hPr, T, hT, hTr, hPT⟩, hh⟩
   have hBA := ballotAbove_of_boundedHighSource hv hnc hD
   have hDom := statusDomainInput_of_drained_by hv hnc hD hC hCH hS
-    (attSourcedByLockBy_resetHigh hv hnc hD hF) hQh hg hQz hBA
+    (attSourcedByLockBy_resetHigh hv hnc hD) hQh hg hQz hBA
   have hSlow : SlowFirstRead r Q z := by
     apply slowFirstRead_iff.mpr
     intro L n hL hf _ _ _ _ _ _ _ _ _ _
@@ -173,7 +172,7 @@ theorem statusCarryStep_of_drained_resetHigh (hv : (epbsSystem ep V).Valid r)
     obtain ⟨X, hX, hXr, -⟩ := regularRead_beacon hv hnc hRead
     obtain ⟨hi, hw, -⟩ := regularRead_iff.mp hRead
     exact ⟨w, i, R, x, X, hRead, hiz, hPath, store_subset_honestBlocks hv hi hw hX, hXr⟩
-  have hFast := statusFirstCountFast_of_writers_drained hv hnc hD hgσ hσ (fun _ _ hL => hL.2)
+  have hFast := statusFirstCountFast_of_writers hv hnc hD hgσ hσ (fun _ _ hL => hL.2)
     (fun L n hL hf => by
       obtain ⟨v, j, q, x, hW, -, hFW⟩ := jointLock_writer_fast hv ((hSrc L n hL).joint_of_fast hf)
       exact ⟨v, j, q, x, hW, hFW⟩)
@@ -186,7 +185,7 @@ theorem statusCarryStep_of_drained_resetHigh (hv : (epbsSystem ep V).Valid r)
   have hFirst := statusFirstCover_of_count
     (statusFirstCount_of_parts hv hnc hD hg hH1 hQh hSlow hFast)
   have hLater := statusCoverLater_iff.mpr (statusCoverLater_of_drained hv hnc hD hg hQz hBA)
-  have hFin := statusFinalCase_of_resetFast_carry hv hnc hD hF hQh
+  have hFin := statusFinalCase_of_resetFast_carry hv hnc hD hQh
     (fun _ _ => boundedHighSource_of_resetFast) hC hS hQz hBA
   have hConf := statusConfirmNoSplit_of_support hv hnc hC hQz hBA
     (statusEventSupport_of_quorum hv hF' (fun L n hL => by have := hσ L n hL; omega)
