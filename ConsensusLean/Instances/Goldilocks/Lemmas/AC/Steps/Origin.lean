@@ -90,7 +90,7 @@ private theorem point_post
     (hx : x ∈ H) {j : Nat} {ℓ : ACLabel (goldilocksAC sp FGP)} (hc : tr.CallAt x j ℓ)
     {e : Em sp FGP} (he : e ∈ ℓ.emits) :
     (tr.state x (j + 1)).pool = (admitVote sp e.readPoint (tr.time j) e.msg).pool := by
-  rw [state_succ_of_call hc, post_of_castAt hr hx ⟨hc, he⟩, optimistic_pool]
+  rw [state_succ_of_call hc, post_of_castAt hr hx ⟨hc, he⟩, optimistic_pool_eq]
 
 /-- **The slots at an optimistic point.** The slot-`σ` pool of a state at which an honest node runs
 the optimistic check holds only slot-`σ` votes. From starts up to the vote permission. -/

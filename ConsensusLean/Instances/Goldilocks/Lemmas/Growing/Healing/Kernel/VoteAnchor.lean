@@ -4,6 +4,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Origin
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.ExpiryFloor
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Service.PivotBase
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Locks
 
 public section
 
@@ -52,7 +53,7 @@ theorem vote_anchor_cases_of
   have hU := hac.localRun.coherent
   have hDP : Anc (tr.HonestBlocksAt H) D P := hDQ.trans (.single ⟨hQU, hPU, hPQ⟩)
   have hat := Compose.anchor_tree hPhi e.readPoint (tr.time j)
-  have haS := Compose.anchor_mem ell.frame e.readPoint (tr.time j)
+  have haS := AC.getAnchor_mem_union (Φ := ell.frame) e.readPoint (tr.time j)
   generalize AC.getAnchor sp e.readPoint ell.frame (tr.time j) = an at hat haS ⊢
   rcases haS with ⟨_, l', hl', hl'r⟩ | haf
   swap

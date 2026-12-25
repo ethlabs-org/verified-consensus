@@ -48,7 +48,7 @@ theorem clean_result_prefix_votes_before_at
         (rO := healedOriginFloor sp a) (by simp only [healedOriginFloor, healedLockFloor]; omega)
         (Compose.Growing.originWithin_iff.2 ⟨x, r, CV, hx, hrb, Or.inl hres⟩)) hBC
       (Compose.Growing.hVoteAt_iff.2 ⟨hy, ell, hcast⟩) hib hsi
-  apply hp.late_result_prefix_votes_before_at hx hres hBC hrb
+  apply KernelProof.late_result_prefix_votes_before_at hp hx hres hBC hrb
     (hp.clean_window_timing_at hclean s (by have := sp.two_le_k; omega))
   · intro y i ell e hy hcast hib hsi hprior
     exact ProposalImpl.result_prefix_vote_domain_before_of_quarantine_at hp hx hy hres hBC

@@ -25,7 +25,7 @@ theorem shiftDelay_le {P : Goldilocks.Params} (d : Nat) {t t' : Time} (h : t ≤
   simp only [shiftDelay_eq_add, add_le_add_iff_right, h]
 
 /-- Advancing `d` slots on the four-delay grid adds `4Δ · d` to the slot time. -/
-private theorem grid_span {P : Goldilocks.Params}
+theorem grid_span {P : Goldilocks.Params}
     (hgrid : ∀ s : Nat, P.slotTime s = (s : Time) * (4 * P.Δ))
     (s d : Nat) : P.slotTime (s + d) = P.slotTime s + 4 * P.Δ * (d : Time) := by
   rw [hgrid, hgrid]

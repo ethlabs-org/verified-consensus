@@ -59,9 +59,7 @@ variable {sp : ACParams}
 
 /-! ### The induction -/
 
-/-- **The finite latest-result induction**, the kernel skeleton's
-`ResetPremisesUpTo.late_result_prefix_votes_before_at` with the same statement: by strong
-induction on the cast's cut. -/
+/-- **The finite latest-result induction**, by strong induction on the cast's cut. -/
 theorem late_result_prefix_votes_before_at
     (hp : ResetPremisesUpTo tr H proposer dg g a b)
     {x : Fin sp.n} {r s : Nat}

@@ -6,6 +6,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Tick
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Shape
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.EngineState
 import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.NodeDeliveryOrigin
+import ConsensusLean.Instances.Goldilocks.Lemmas.Common.StatementsBundle
 
 public section
 
@@ -208,17 +209,6 @@ theorem Skeleton.proposeAt_cases {n : Nat} (sk : Skeleton n) (t : Time) :
       rw [hs] at this
       cases this
       exact h hs'
-
-/-- Slot `s` starts no earlier than time `s`: slot lengths are at least one. -/
-theorem le_slotTime (P : Params) : ∀ s : Nat, (s : Time) ≤ P.slotTime s
-  | 0 => by rw [P.slotTime_zero]; rfl
-  | s + 1 => by
-    have h1 : ((s : Nat) : Int) ≤ (P.slotTime s : Int) := le_slotTime P s
-    have h2 : (P.slotTime s : Int) < (P.slotTime (s + 1) : Int) :=
-      P.slotTime_strictMono (Nat.lt_add_one s)
-    change (((s + 1 : Nat)) : Int) ≤ (P.slotTime (s + 1) : Int)
-    push_cast
-    exact Int.add_one_le_of_lt (lt_of_le_of_lt h1 h2)
 
 /-- The slot of a slot's start is the slot. -/
 theorem slotOf_slotTime (P : Params) (s : Nat) : P.slotOf (P.slotTime s) = s := by

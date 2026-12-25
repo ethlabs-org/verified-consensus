@@ -68,7 +68,7 @@ theorem optimistic_vote_domain_before_of_quarantine_at
   have hdb := hda.trans hp.reset_le
   have hms : m < s := by rw [cleanLabel_eq] at hs; omega
   have hts := hp.clean_window_timing_at hs s (by have := sp.two_le_k; clear * - this; omega)
-  apply hp.held_target_vote_domain_before_of_quarantine_at hy hcast hib
+  apply KernelProof.held_target_vote_domain_before_of_quarantine_at hp hy hcast hib
     (ProposalImpl.raw_writer_voterBlockTree_before_at hp hx hy (Or.inr (Or.inr hop)) .refl
       (by linarith [ProtocolBlocks.lt_cutZ sp g, sp.toParams.hΔ]) hcast hsi) hseed hdb
     (by omega) (hp.target_compatible_older_origin_at hseed hdb hzq hv hqb hvs hms hVB) ?_ hpre
@@ -82,7 +82,7 @@ theorem optimistic_vote_domain_before_of_quarantine_at
         Compose.Growing.lock_below_origin_at hp.run hp.noColl hw (Or.inl ⟨_, hfl⟩)
       exact Compose.Growing.compatible_of_anc_both hU .refl (hOD.trans hDR)
         (hp.sources_same_label_compatible_at hx hw (Or.inr hop) hR hrb hcb hts)
-    · exact hp.target_compatible_later_origin_before_at ho hci hcb hn
+    · exact KernelProof.target_compatible_later_origin_before_at hp ho hci hcb hn
         fun z' q' e' hq'i hv' hse => hprior z' q' (Compose.Growing.hVoteAt_iff.mp hv').1 hq'i e'
           (Compose.Growing.hVoteAt_iff.mp hv').2 hse
 

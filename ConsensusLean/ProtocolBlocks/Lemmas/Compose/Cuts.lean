@@ -116,7 +116,8 @@ private theorem acCall_chain (st : NodeState A) (t : Time) (c : A.Call) :
     CutChain self t st [(acCall self st t c).2] (acCall self st t c).1 :=
   chain_single self ⟨rfl, rfl, rfl, rfl⟩
 
-private theorem onBlock_chain (st : NodeState A) (t : Time) (B : A.Blk) :
+/-- The cuts of a block delivery obey the component cut law. -/
+theorem onBlock_chain (st : NodeState A) (t : Time) (B : A.Blk) :
     CutChain self t st (onBlock self st t B).2 (onBlock self st t B).1 := by
   unfold onBlock
   split_ifs with hf

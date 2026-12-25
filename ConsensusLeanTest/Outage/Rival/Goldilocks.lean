@@ -18,6 +18,7 @@ import ConsensusLean.ProtocolBlocks.Lemmas.Compose.Run.Components
 import ConsensusLean.ProtocolBlocks.Lemmas.Compose.Run.Trees
 import ConsensusLeanTest.Outage.Rival.Store
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
+import ConsensusLean.Instances.Goldilocks.Lemmas.Common.StatementsBundle
 
 @[expose] public section
 

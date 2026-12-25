@@ -50,13 +50,13 @@ theorem ResetPremisesUpTo.latest_votes_of_recent_result_at {b t : Time}
       e.msg.slot = L → AC.VoteExtends (tr.HonestBlocksAt H) e.msg B := by
   intro z q e hv hqt he
   obtain ⟨hz, ell, hcast⟩ := Compose.Growing.hVoteAt_iff.mp hv
-  exact hp.late_result_prefix_votes_before_at hx hres hBC hrb hts hdomain hstored q
+  exact KernelProof.late_result_prefix_votes_before_at hp hx hres hBC hrb hts hdomain hstored q
     (hqt.trans htb) z hz ell e hcast (he ▸ hsL)
 
 /-- S2 supplies the latest votes for a prefix of a healed member without fast-source
 provenance, vote-domain premises, or stored-lock comparisons. -/
 theorem ResetPremisesUpTo.latest_votes_of_healed_at {b t : Time}
-    (hp : ResetPremisesUpTo tr H proposer dg g a b)
+    (_hp : ResetPremisesUpTo tr H proposer dg g a b)
     {rL rO s L : Nat} {B C : AC.Blk sp.n (List (FG.Att sp.n))}
     (hC : Compose.Growing.HealedOrigin tr H g rL rO C s b)
     (hBC : Anc (tr.HonestBlocksAt H) B C)
@@ -66,7 +66,7 @@ theorem ResetPremisesUpTo.latest_votes_of_healed_at {b t : Time}
       e.msg.slot = L → AC.VoteExtends (tr.HonestBlocksAt H) e.msg B := by
   intro z q e hv hqt he
   obtain ⟨hz, ell, hcast⟩ := Compose.Growing.hVoteAt_iff.mp hv
-  exact hp.late_result_prefix_votes_of_healed_at hC hBC hV q
+  exact KernelProof.late_result_prefix_votes_of_healed_at hC hBC hV q
     (hqt.trans htb) z hz ell e hcast (he ▸ hsL)
 
 end Consensus.Goldilocks.Healing.Growing
