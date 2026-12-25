@@ -1,5 +1,5 @@
 module
-public import ConsensusLean.Examples.Shape.Bft
+public import ConsensusLeanTest.Shape.Bft
 
 @[expose] public section
 

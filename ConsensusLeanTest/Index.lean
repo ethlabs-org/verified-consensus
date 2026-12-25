@@ -201,8 +201,6 @@ example := ``Consensus.Shape.proposalLive_txLive
 example := ``Consensus.Shape.shapeProgress
 example := ``Consensus.Shape.sleepyStress_witness
 example := ``Consensus.Shape.sleepy_witness
-example := ``Consensus.Shape.streamletContract_progressFits
-example := ``Consensus.Shape.streamletContract_progressTolerant
 example := ``Consensus.Shape.tendermintContract_progressFits
 example := ``Consensus.Shape.tendermintContract_progressTolerant
 
