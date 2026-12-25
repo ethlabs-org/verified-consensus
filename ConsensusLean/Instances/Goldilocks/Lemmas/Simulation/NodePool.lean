@@ -1,6 +1,6 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Results.Spec.NodeCanonicalTrace
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Handlers
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Handlers
 
 public section
 

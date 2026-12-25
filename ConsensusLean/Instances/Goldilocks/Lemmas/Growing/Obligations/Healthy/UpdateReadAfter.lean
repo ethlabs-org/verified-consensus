@@ -1,5 +1,5 @@
 module
-import ConsensusLean.ProtocolBlocks.Lemmas.Frame.Viability
+import ConsensusLean.ProtocolBlocks.Lemmas.Frame
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.Relay
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Retention.Defs
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.PreparationDefs

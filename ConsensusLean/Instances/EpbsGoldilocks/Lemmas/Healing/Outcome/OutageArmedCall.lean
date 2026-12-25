@@ -19,8 +19,10 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Locks
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.LockLine
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockChain
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayRun
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.SeedCandidacy
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Viability
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Chains
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Invariant
 
 /-! # The armed node at an actual AC call of the outage
 

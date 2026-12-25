@@ -1,7 +1,7 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.LocalRun
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.BuilderRelease
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Invariant
 
 public section
 

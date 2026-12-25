@@ -2,7 +2,7 @@ module
 public import ConsensusLean.Milestones.Continuation
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.HeldAgree
 import ConsensusLean.Instances.EpbsGoldilocks.Proofs.FGProjection.Main
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Convicted
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Certificates
 import ConsensusLean.Lemmas.Tactic.Linarith
 
 /-! # Few convicted validators give agreeing certificates

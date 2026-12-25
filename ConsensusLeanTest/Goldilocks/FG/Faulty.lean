@@ -1,7 +1,7 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.FG.Store.Trace
-import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Accountable
-import ConsensusLean.ProtocolBlocks.Lemmas.Growing.FG.Safety
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Accountable
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.Safety
 import ConsensusLeanTest.Goldilocks.FGStore.FixedFaults
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.FG.State
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Node.Handlers

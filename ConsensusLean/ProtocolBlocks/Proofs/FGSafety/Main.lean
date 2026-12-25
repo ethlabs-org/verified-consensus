@@ -1,14 +1,14 @@
 module
-public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Accountable
-public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Client
-public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Finality
-import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Invariants
+public import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Accountable
+public import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Client
+public import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Progress
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Invariants
 
 public section
 
 /-! # Goldilocks milestone M₁: FG safety
 
-`FGSafety` from the claim groups of `Lemmas/FGChain/`: quorum intersection (G1.1), the
+`FGSafety` from the claim groups of `Lemmas/FG/Chain/`: quorum intersection (G1.1), the
 chain-state invariants and the facts about one block (G0.2, G0.9), finality before
 the gate (G0.8), the client (G0.5, G0.10) and accountable safety (G1.3). -/
 

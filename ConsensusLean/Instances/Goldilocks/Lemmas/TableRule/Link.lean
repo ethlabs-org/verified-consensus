@@ -2,10 +2,10 @@ module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.OnRuns
 public import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.Accountable
 public import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.Active
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Frame
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Frame
 import ConsensusLean.ProtocolBlocks.Lemmas.Compose.Run.Components
-import ConsensusLean.ProtocolBlocks.Lemmas.Growing.FG.Run
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.CutStore
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.Honest
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Chains
 import ConsensusLean.Lemmas.Model.OneRun
 import ConsensusLean.Lemmas.Tactic.Linarith
 
