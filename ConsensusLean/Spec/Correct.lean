@@ -140,9 +140,9 @@ and inside the committee unless it is empty. Validators compromised within the l
 compromised already, not as ready. Nothing is owed for slow messages. -/
 def Sleepy : Prop :=
   rho.log.PSync rho.point 0 ∧
-    rho.point.SleepyOn K.params.θ (delays rho K.params.catchUp) (delays rho K.params.ahead) 0
-      rho.horizon ∧
-    rho.point.CommitteeSleepyOn (committee rho) K.params.θ 0 (delays rho K.params.catchUp)
+    rho.point.SleepyIn (fun _ => Finset.univ) K.params.θ 0 (delays rho K.params.catchUp)
+      (delays rho K.params.ahead) 0 rho.horizon ∧
+    rho.point.SleepyIn (committee rho) K.params.θ 0 (delays rho K.params.catchUp)
       (delays rho K.params.committeeAhead) 0 rho.horizon
 
 /-- **Outage on `[b₀, b₁)`, armed at `T`**: `T` is at least `lag` delays before `b₀` and the
@@ -157,9 +157,10 @@ def Outage (T b₀ b₁ : Time) : Prop :=
   let η := delays rho K.params.η
   let c := max (delays rho K.params.catchUp) (η - 1)
   OutageTimes K.params E.ΔAC T b₀ b₁ ∧ rho.log.OutageNet rho.point b₀ b₁ ∧
-    rho.point.EtaSleepyOn K.params.θ η c (delays rho K.params.ahead) 0 rho.horizon ∧
+    rho.point.SleepyIn (fun _ => Finset.univ) K.params.θ η c (delays rho K.params.ahead) 0
+      rho.horizon ∧
     ∀ δ, 0 ≤ δ → δ ≤ η →
-      rho.point.CommitteeSleepyOn (fun t => committee rho (max 0 (t - δ))) K.params.θ η c
+      rho.point.SleepyIn (fun t => committee rho (max 0 (t - δ))) K.params.θ η c
         (delays rho K.params.committeeAhead) 0 rho.horizon
 
 /-! ## Guarantees under the regimes -/
