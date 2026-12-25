@@ -172,7 +172,7 @@ theorem jointLock_held_early (hv : (epbsSystem ep V).Valid r)
     rwa [has] at this
 
 /-- **Named input: the attestation rows at the cast** (the row premise of `castWalkDomain_iff`,
-from row provenance). Under the line facts of `LockCarryStep` at a cast store above the
+from row provenance). Under the line facts of the carry step at a cast store above the
 finalized block that holds `P` above its finalized block, the honest high attestations of the
 store's blocks are sourced by locks of a counted family whose lines are comparable with `P` up to
 the cast, each of a slot at most the cast's, and of a slot below the cast's unless its target is

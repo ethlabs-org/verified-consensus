@@ -151,7 +151,7 @@ theorem sameSlotComparable_iff {r : (epbsSystem ep V).Run} {Q : Lock → Nat →
 /-- **Named input: an honest FG attestation above height `H` is sourced by a fast lock** held by
 the end of its event. The signer is honest at the release and at `cut`. Its target is the entry
 ancestor of the `toFG` source (`entry_of_createAtt`), a domain ancestor of a live fast lock's
-target, below the anchor of the attest-time AC state (`AC.toFG_le_anchor`). -/
+target, below the anchor of the attest-time AC state. -/
 def AttSourcedByLock (r : (epbsSystem ep V).Run) (cut : Time) (Q : Lock → Nat → Prop) (H : Nat) :
     Prop :=
   ∀ j w t o, r.2.SendsAt w j t → o ∈ r.2.releasesAt j →
@@ -315,12 +315,12 @@ def HighAt (r : (epbsSystem ep V).Run) (H : Nat) (ρ : Nat) : Prop :=
     ∃ X ∈ (Reads.atCut r x i).node.fg.tree, X.root = ρ ∧
       H < ((Reads.atCut r x i).node.fg.σ X.root).h
 
-/-- **Named input: the AC carry step from the induction's facts alone** (the FG-free form of
-`LockCarryStep`). The same conclusion from what the joint induction itself provides at cut `j`:
+/-- **Named input: the AC carry step from the induction's facts alone**, with
+no fact about the FG: from what the joint induction itself provides at cut `j`,
 the locks of `Q` held by `j` are comparable with `P`, the earlier honest ballots of later slots
 are above `P`, the relayed and resolved ballots, and the line readiness. The FG facts at the cast
 (`P` FG-viable there, its finalized block comparable with `P`) are the instance's business: after
-the reset from `LockCarryStep` and the attestation sources (`lockCarryCore_of_step`), in a frame
+the reset from the attestation sources, in a frame
 window from the window (`fgAtCast_of_frameWindow`, D1). -/
 def LockCarryCore (r : (epbsSystem ep V).Run) (z : Time) (Q : Lock → Nat → Prop) : Prop :=
   ∀ l n, Q l n → ∀ P ∈ HonestBlocks r, P.root = l.target.root →

@@ -7,7 +7,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 The release step reads only the clock, the key, the admitted blocks, the slot's resolved HEAD
 view, the released, offered and reserved bids. A release call that queues nothing queues nothing
 again on any state that agrees on these inputs. Used for the final own-record suffix of an event
-(`final_recordOwn_outbox_stable`). -/
+(`final_releaseAll`). -/
 
 public section
 

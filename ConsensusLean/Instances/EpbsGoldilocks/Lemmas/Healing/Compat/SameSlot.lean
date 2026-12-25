@@ -119,7 +119,7 @@ theorem runExtends_of_tally (hv : (epbsSystem ep V).Valid r) {v : V} {i : Nat}
   have hG := (Goldilocks.Store.accepted_tree _ _ _ _ hreach).2.2.1
   exact ⟨_, hsub hG, extends_of_sub_erase (Ψ := ⟨HonestBlocks r, _, ∅⟩) htree hsub h⟩
 
-/-- **Named input: regular reads are relayed** (X4's `relay_before_freeze` for the regular read).
+/-- **Named input: regular reads are relayed** (`relay_before_freeze_at` for the regular read).
 Every resolved supporter of an honest regular read of slot `s` is held, or equivocated, by every
 other honest regular read of slot `s`.
 
