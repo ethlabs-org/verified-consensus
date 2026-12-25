@@ -18,8 +18,8 @@ the model what a correct protocol guarantees. Comments call these layers L0 and 
   validator set and the stock quorum rule, `⌈2n/3⌉` signers.
 - `GoldilocksRegimesOccur` and `EpbsRegimesOccur` (same files): the assumptions of those two can be met. The Goldilocks one
   covers the setups that have an assumption set `A` (below), at the leader windows that `A` admits. The sleepy guarantees
-  of `GoldilocksCorrect` need no `A`; for a setup without one, no certified statement says that their assumptions can be
-  met.
+  of `GoldilocksCorrect` need no `A`; that their assumptions can be met at every setup is proved, not certified
+  (`ConsensusLeanTest/Outage/EverySetup.lean`).
 - `CutShort` (`Spec/Correct.lean`), for every protocol: a run cut short at time `b` is a run, and at the end of every time
   up to `b` every node reads the same in it.
 - `GoldilocksDynamicCorrect` (`Instances/Goldilocks/DynastyRule/Dynamic.lean`) and `EpbsDynamicCorrect`

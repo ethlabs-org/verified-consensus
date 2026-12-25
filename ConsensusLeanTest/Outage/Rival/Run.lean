@@ -306,7 +306,8 @@ private theorem compiled_rival [S.Stock] (A : ContractAssumptions S) (h5 : Finty
     rw [hslot] at hTm
     have h2 : (4 * Δ) * (Z.slot : Time) < (4 * Δ) * (m : Time) := by linarith
     exact_mod_cast lt_of_mul_lt_mul_left h2 (by linarith)
-  · exact S'.late (compiled_leadersSend A) (Nat.succ_pos m) (by simp) rfl hb1
+  · exact S'.late (compiled_leadersSend (K := K) (Obligations.sleepyNumbers S A))
+      (Nat.succ_pos m) (by simp) rfl hb1
       (by rw [show base.horizon = _ from congrArg EnvPoint.horizon hp]; linarith) hw
   · cases hg
     exact read_final_nil hv hi.1 hi.2 hsig (hatt v i)

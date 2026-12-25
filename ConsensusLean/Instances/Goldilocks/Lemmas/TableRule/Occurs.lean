@@ -1,5 +1,6 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.GoldilocksLink
+public import ConsensusLean.Milestones.Shape.ProgressFit
 import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.Quiet
 import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.ContractDefs
 import ConsensusLean.Proofs.RegimesRealizable.Main
@@ -30,15 +31,13 @@ private theorem quiet_onlyZero {S : Setup} {V : Type} [Fintype V] [DecidableEq V
     have ⟨w, t, _, h⟩ := compiled_submitted rho hn hv hq.causal hq.relay hi ha x hx
     ⟨w, t, h⟩
 
-/-- **The weighted regimes occur** wherever there is room, for every mechanism. -/
-theorem weighted_occurs (S : Setup) (A : ContractAssumptions S) (M : Mechanism) (V : Type)
-    [Fintype V] [DecidableEq V] (hr : (goldilocksAdvert A).params.Room (Fintype.card V)) :
-    let L := goldilocksLeaders S
-    let K := goldilocksAdvert A
-    Occurs L K (weighted L K M (goldilocksHost S)) V := by
-  intro L K
+/-- **The weighted regimes occur** wherever there is room, for every mechanism and every advert that
+is admissible, fits the slots and tolerates a bad proposer. -/
+theorem weighted_occurs_of (S : Setup) {K : Advert} (ha : K.params.Admissible)
+    (hf : ProgressFits K.contract (goldilocks S)) (ht : ProgressTolerant schema K.contract)
+    (M : Mechanism) (V : Type) [Fintype V] [DecidableEq V] (hr : K.params.Room (Fintype.card V)) :
+    Occurs (goldilocksLeaders S) K (weighted (goldilocksLeaders S) K M (goldilocksHost S)) V := by
   refine of_compiled_led S (p := fun F L N => Occurs L K (weighted L K M N) V) ?_
-  have ha : K.params.Admissible := Obligations.meetsObligations_admissible S A
   have h1 : 1 < K.params.β * Fintype.card V := by
     have := ha.β_range.1
     have := hr.2.1
@@ -46,14 +45,23 @@ theorem weighted_occurs (S : Setup) (A : ContractAssumptions S) (M : Mechanism) 
   have h2 : 2 ≤ Fintype.card V := by
     have := Shape.three_le K.contract V ha hr
     omega
-  exact occurs_of_quiet (goldilocks S) (shapeLeaders_observes S) ha
-    (Obligations.meetsObligations_progressFits S A)
-    (Obligations.meetsObligations_progressTolerant S A) V (shapeLeaders_progress S V) hr
+  exact occurs_of_quiet (goldilocks S) (shapeLeaders_observes S) ha hf ht V
+    (shapeLeaders_progress S V) hr
     (fun rho g q hv _ h => ⟨(TableRule.healthy_iff.1 h).2, fun hn =>
       quiet_faultsBelow (quiet_onlyZero hn q hv) q h1 (by omega)⟩)
     (fun rho q hv _ h => ⟨h, fun hn => quiet_noFaultyQuorum (quiet_onlyZero hn q hv) q h2⟩)
     (fun rho T b₀ b₁ q hv _ h =>
       ⟨h, fun hn => quiet_noFaultyQuorum (quiet_onlyZero hn q hv) q h2⟩)
+
+/-- `weighted_occurs_of` at the advert of an assumption set. -/
+theorem weighted_occurs (S : Setup) (A : ContractAssumptions S) (M : Mechanism) (V : Type)
+    [Fintype V] [DecidableEq V] (hr : (goldilocksAdvert A).params.Room (Fintype.card V)) :
+    let L := goldilocksLeaders S
+    let K := goldilocksAdvert A
+    Occurs L K (weighted L K M (goldilocksHost S)) V :=
+  weighted_occurs_of S (Obligations.meetsObligations_admissible S A)
+    (Obligations.meetsObligations_progressFits S A)
+    (Obligations.meetsObligations_progressTolerant S A) M V hr
 
 /-- **Liveness needs no honest proposer in every slot**, for every mechanism: at some index, a clean
 healthy run in the weighted regime has a faulty proposer in every `gap` consecutive slots, while the

@@ -1,5 +1,7 @@
 module
 public import ConsensusLeanTest.Outage.Run
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.SleepyNumbers
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.TraceDefs
 public import ConsensusLean.Instances.Goldilocks.Statements.Correct
 import all ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.GoldilocksLink
 import all ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.Family
@@ -31,16 +33,16 @@ open Model AsChainShape Shape Simulation Blocks Outages
 
 variable {S : Setup} {V : Type} [Fintype V] [DecidableEq V]
 
-private theorem compiled_leadersSend (A : ContractAssumptions S) :
-    LeadersSend (shapeLeaders S) (goldilocksAdvert A) V := by
+private theorem compiled_leadersSend {K : Advert} (hK : Obligations.SleepyNumbers S K.contract) :
+    LeadersSend (shapeLeaders S) K V := by
   intro E rho hv hc n k hn hk t h0 hh hr
   have hV : 1 ≤ Fintype.card V := k.pos
   change rho.sel (ShapeRole.proposer n) = {k} at hk
   have htn : t = (S.params (pubOf E) hV).ts n := by
     change (n : Int) * (4 * E.ΔAC) = 4 * E.ΔAC * (n : Int)
     ring
-  obtain ⟨j, P, hmem, hP, ht, hs, -⟩ := Obligations.Growing.duty_proposal_run_at S A V ⟨E, rho⟩ hV
-    hv hc (hold := 0) hn (htn.symm.trans_le hh)
+  obtain ⟨j, P, hmem, hP, ht, hs, -⟩ := Obligations.Growing.duty_proposal_at S V ⟨E, rho⟩ hV
+    hv hc (hK.catchUp_le ⟨E, rho⟩ hV) (hold := 0) hn (htn.symm.trans_le hh)
     ⟨⟨k, by dsimp only; rw [hk]; exact Finset.mem_singleton_self k⟩, fun k' hk' => by
       dsimp only at hk' ⊢
       rw [hk, Finset.mem_singleton] at hk'
@@ -81,15 +83,43 @@ private theorem compiled_readsLeaders : ReadsLeaders (shapeLeaders S) V := by
     obtain ⟨s, h0, hs, hx⟩ := mem_mempool hx
     exact ⟨_, s, h0, hs, hx⟩
 
-private theorem facts (A : ContractAssumptions S) (V : Type) [Fintype V] [DecidableEq V]
-    (hV : 0 < Fintype.card V) : LeadersSend (goldilocksLeaders S) (goldilocksAdvert A) V ∧
-      ReadsLeaders (goldilocksLeaders S) V ∧
+private theorem facts {K : Advert} (hK : Obligations.SleepyNumbers S K.contract) (V : Type)
+    [Fintype V] [DecidableEq V] (hV : 0 < Fintype.card V) :
+    LeadersSend (goldilocksLeaders S) K V ∧ ReadsLeaders (goldilocksLeaders S) V ∧
       ∀ E : Env V, CanLead (goldilocksLeaders S) (pubOf E) :=
-  TableRule.of_compiled_led S (p := fun _ L _ => LeadersSend L (goldilocksAdvert A) V ∧
+  TableRule.of_compiled_led S (p := fun _ L _ => LeadersSend L K V ∧
       ReadsLeaders L V ∧ ∀ E : Env V, CanLead L (pubOf E))
-    ⟨compiled_leadersSend A, compiled_readsLeaders, fun E => exists_lead_selection (goldilocks S)
+    ⟨compiled_leadersSend hK, compiled_readsLeaders, fun E => exists_lead_selection (goldilocks S)
       (shapeLeaders_observes S) (fun pub s => congrFun (congrFun (shapeLeaders_role S) pub) s) E
-      (Obligations.meetsObligations_progressFits S A .final ⟨1, A.deepAdmits_one⟩ (pubOf E)) hV⟩
+      (fun _ => rfl) hV⟩
+
+section Numbers
+variable [S.Stock] {K : Advert} (hK : Obligations.SleepyNumbers S K.contract)
+  (ha : K.params.Admissible) (hr : K.params.Room (Fintype.card V)) (h5 : 5 ≤ Fintype.card V)
+  {Δ : Time} (hΔ : 1 < Δ) (k : Nat) (i : K.Idx)
+include hK ha hr h5 hΔ
+
+/-- An outage with late messages, at every advert with the sleepy numbers of the setup. -/
+theorem lateOutage_of_numbers :
+    ∃ (E : Env V) (rho : Model.Run (goldilocksFamily S) E) (T b₀ b₁ : Time) (u : V),
+      StaticFaults rho.point ∧ (k : Time) * Δ ≤ T ∧
+      LateOutage (goldilocksLeaders S) K Δ i rho T b₀ b₁ u :=
+  have ⟨h1, h2, h3⟩ := facts hK V (by omega)
+  exists_lateOutage ha hr (by omega) (Obligations.Growing.goldilocks_sleepyCorrect S hK)
+    h1 h2 h3 rfl rfl hΔ k i
+
+/-- The same with growing faults. -/
+theorem lateOutage_growth_of_numbers :
+    ∃ (E : Env V) (rho : Model.Run (goldilocksFamily S) E) (T b₀ b₁ : Time) (u : V) (κ : Time),
+      (k : Time) * Δ ≤ T ∧ LateOutage (goldilocksLeaders S) K Δ i rho T b₀ b₁ u ∧ T < κ ∧
+      u ∈ rho.point.faultyAt κ ∧
+      ∃ w t, b₁ + delays rho K.params.recovery ≤ t ∧ κ ≤ t ∧ t ≤ rho.horizon ∧
+        rho.point.Ready (delays rho K.params.catchUp) w t :=
+  have ⟨h1, h2, h3⟩ := facts hK V (by omega)
+  exists_lateOutage_growth ha hr (by omega) (Obligations.Growing.goldilocks_sleepyCorrect S hK)
+    h1 h2 h3 rfl rfl hΔ k i
+
+end Numbers
 
 /-- With an outage budget of 15 delays or more (`k ≥ 5`) a transaction can be read as available
 within the outage, if there were none. -/
@@ -116,11 +146,8 @@ theorem goldilocks_lateOutage :
       (5 ≤ S.k → Noticed (goldilocksLeaders S) (goldilocksAdvert A) rho b₀ b₁) := by
   have : S.Stock := ⟨hq⟩
   have h5 := (Obligations.meetsObligations_optimalFaultTolerance S A).room_iff _ |>.1 hr
-  obtain ⟨h1, h2, h3⟩ := facts A V (by omega)
-  obtain ⟨E, rho, T, b₀, b₁, u, hs, hT, h⟩ := exists_lateOutage
-    (Obligations.meetsObligations_admissible S A) hr (by omega)
-    (Obligations.Growing.goldilocks_sleepyCorrect S (Obligations.sleepyNumbers S A))
-    h1 h2 h3 rfl rfl hΔ k i
+  obtain ⟨E, rho, T, b₀, b₁, u, hs, hT, h⟩ := lateOutage_of_numbers
+    (Obligations.sleepyNumbers S A) (Obligations.meetsObligations_admissible S A) hr h5 hΔ k i
   exact ⟨E, rho, T, b₀, b₁, u, hs, hT, h, fun hk => h.noticed (budget_covers A hk)⟩
 
 /-- **The same with growing faults**: the reader `u` is compromised at `κ`, after it read the
@@ -134,10 +161,8 @@ theorem goldilocks_lateOutage_growth :
         rho.point.Ready (delays rho (goldilocksAdvert A).params.catchUp) w t := by
   have : S.Stock := ⟨hq⟩
   have h5 := (Obligations.meetsObligations_optimalFaultTolerance S A).room_iff _ |>.1 hr
-  obtain ⟨h1, h2, h3⟩ := facts A V (by omega)
-  exact exists_lateOutage_growth (Obligations.meetsObligations_admissible S A) hr (by omega)
-    (Obligations.Growing.goldilocks_sleepyCorrect S (Obligations.sleepyNumbers S A))
-    h1 h2 h3 rfl rfl hΔ k i
+  exact lateOutage_growth_of_numbers (Obligations.sleepyNumbers S A)
+    (Obligations.meetsObligations_admissible S A) hr h5 hΔ k i
 
 end Consensus.Goldilocks
 end

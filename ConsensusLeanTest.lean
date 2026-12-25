@@ -175,6 +175,7 @@ public import ConsensusLeanTest.Model.Basic
 public import ConsensusLeanTest.Model.Growth
 public import ConsensusLeanTest.Model.Lift
 public import ConsensusLeanTest.Outage.Epbs
+public import ConsensusLeanTest.Outage.EverySetup
 public import ConsensusLeanTest.Outage.Goldilocks
 public import ConsensusLeanTest.Outage.Network
 public import ConsensusLeanTest.Outage.Rival.Accept
