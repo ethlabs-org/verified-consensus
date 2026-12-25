@@ -343,7 +343,7 @@ theorem blocks_of_eq {L U X : Local ep p} (h : U.node.fg.blocks = L.node.fg.bloc
     (hX : X = U) : X.node.fg.blocks = L.node.fg.blocks := by
   subst hX; exact h
 
-/-- **`final_recordOwn_outbox_stable` at one record.** Recording a drained candidate or a gossip
+/-- **`final_releaseAll` at one record.** Recording a drained candidate or a gossip
 wrapper on a final node queues nothing and leaves the node final; settledness persists. -/
 theorem final_record {s : Nat} {L : Local ep p} (hF : FinalOK s L) (o : Object p.n)
     (ds : List (Item p.n × Nat))

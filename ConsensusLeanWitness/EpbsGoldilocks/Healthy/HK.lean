@@ -7,7 +7,7 @@ public import ConsensusLeanWitness.EpbsGoldilocks.Healthy.Valid
 
 At each time `t ≤ hz`, `v0` ticks, then `v1`, then every released object is delivered to the
 other node at `t`, in release order; right after an envelope reaches a node, an unsigned
-observation of it is delivered there too (the sample of §2.3 of the M3 plan). `esOf hz` is the
+observation of it is delivered there too (the sample). `esOf hz` is the
 event list this produces up to the horizon `hz`, and `HKOkOf hz` what the kit decides, in the
 kernel, about it. HK is the run to `18` (`esH`, `HKOk`). -/
 
