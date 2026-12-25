@@ -224,14 +224,14 @@ theorem sleepyOccurs_of_quiet (F : ChainShapeFamily O Info) {L : Leaders (compil
       quiet_sleepy F K.contract V ha hn hf cap i Δ h₁
     rw [← hP] at hs hp
     exact ⟨E, rho, ⟨hA, hv.toStructuralValid, hv.unforged, hc⟩,
-      hst, ⟨sleepy rho q hv hc ((sleepy_iff rho).1 hs), hp⟩, hl⟩
+      hst, ⟨sleepy rho q hv hc (Sleepy.of_system hs), hp⟩, hl⟩
   sleepyGrowth cap i Δ h₁ := by
     obtain ⟨⟨E, rho⟩, q, hv, hc, hA, he, hs, hcs, -, -, hp, -, hg, -⟩ :=
       growing_live_witness F K.contract (Fintype.equivFin V).symm (three_le K.contract V ha hn) ha
         hn hf cap i Δ 0 0 0 h₁
     rw [← hP] at hcs hp
     exact ⟨E, rho, ⟨hA, hv.toStructuralValid, hv.unforged, hc⟩,
-      ⟨sleepy rho q hv hc ((sleepy_iff rho).1
+      ⟨sleepy rho q hv hc (Sleepy.of_system
       ⟨he.psync le_rfl (by rwa [hA]), hs, hcs⟩), hp⟩, hg⟩
   fewAwake cap _ ho k hk hθ := by
     obtain ⟨i, hi⟩ := quiet_stress F K.contract V ha hn hf ht cap ho k hk hθ
@@ -239,7 +239,7 @@ theorem sleepyOccurs_of_quiet (F : ChainShapeFamily O Info) {L : Leaders (compil
     obtain ⟨⟨E, rho⟩, q, ⟨⟨hv, hc, hst⟩, hA⟩, ⟨hs, hp, hl⟩, hw, -⟩ := hi Δ h₁
     rw [← hP] at hs hp
     exact ⟨E, rho, ⟨hA, hv.toStructuralValid, hv.unforged, hc⟩,
-      hst, ⟨sleepy rho q hv hc ((sleepy_iff rho).1 hs), hp⟩, hl,
+      hst, ⟨sleepy rho q hv hc (Sleepy.of_system hs), hp⟩, hl,
       hw⟩
   outage := outages.outage
   outageGrowth := outages.outageGrowth

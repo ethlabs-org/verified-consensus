@@ -40,7 +40,8 @@ theorem compiled_blockAgreement {M : Mechanism} (S : Setup) (hS : S.quorum = M.q
   · exact ⟨fun _ => Or.inr hcol, fun _ _ _ _ => Or.inr hcol⟩
   have hcap : cap = .available ∨ cap = .stable := by cases cap <;> simp_all
   refine ⟨fun hs => ?_, fun i gst hh led => ?_⟩
-  · have hsys := (sleepy_iff (K := K) rho).2 hs.1
+  · have : Nonempty V := Fintype.card_pos_iff.1 hn
+    have hsys := (sleepy_iff (K := K) rho).2 hs.1
     exact Obligations.Growing.sleepySafe_of_faultyFail _ (sleepyNumbers S A) rho hn hv cap g hcap hg
       hsys
       (compiled_faultyFail S hS rho hn hv hcol (hs.2 hn) rho.horizon)
