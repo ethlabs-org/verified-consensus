@@ -71,7 +71,8 @@ theorem backed_inv (L₀ : Local ep p) (D : Duty → Prop) :
     exfalso
     cases s with
     | offer => cases he
-    | _ => rcases List.mem_singleton.1 he with rfl; cases hc <;> cases hm
+    | tick | proposal | toFG => rcases List.mem_singleton.1 he with rfl; cases hc; cases hm
+    | _ => rcases List.mem_singleton.1 he with rfl; cases hc
 
 variable {V : Type} [Fintype V] [DecidableEq V] {r : (epbsSystem ep V).Run}
 

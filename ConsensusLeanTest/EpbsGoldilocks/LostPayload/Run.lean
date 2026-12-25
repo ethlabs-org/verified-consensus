@@ -14,7 +14,8 @@ import ConsensusLean.Lemmas.Tactic.Linarith
 
 Four honest validators, awake throughout. Validator `0` proposes every block and is the only member
 of every payload committee; all four are in every HEAD committee. Every message takes exactly `d`
-(`run`, `source`), so the run is synchronous for `d < Δ` (`sync`). `Empty` has the result. -/
+(`run`, `source`), so the run is synchronous for `d < Δ` (`sync`). Nobody submits a
+transaction. `Empty` has the result. -/
 
 namespace Consensus.EpbsGoldilocks.LostPayload
 open Model
@@ -28,7 +29,7 @@ def par (Δ : Time) : EpbsParams where
   two_le_c := le_rfl
   fgSlots := 2
   two_le_fgSlots := le_rfl
-  timeout := 2
+  timeout := 6
   genesisRoot := 0
   headSeats := 4
   ptcSeats := 1
@@ -81,7 +82,7 @@ theorem valid (hd : 0 ≤ d) : (run hΔ d).ExecutionValid := by
     (fun _ _ _ h => absurd h List.not_mem_nil) fun _ _ _ h => absurd h List.not_mem_nil
   · change 0 ≤ 16 * Δ; linarith
   · intro r
-    cases r <;> first | exact ⟨rfl, trivial⟩ | rfl | decide
+    cases r <;> rfl
 
 theorem sync (hd : 0 ≤ d) (hdΔ : d < Δ) (h1 : 1 < Δ) :
     (run hΔ d).log.PSync (run hΔ d).point 0 :=

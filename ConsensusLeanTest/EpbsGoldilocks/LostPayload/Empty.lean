@@ -39,7 +39,11 @@ The builder of the run waits for votes before it releases (`eager` is false, `bu
 as the release rule for the bid of another validator allows. That costs one more message delay. A
 builder that releases on receipt of the block (`eager`), or a proposer that builds its own payload,
 sends the envelope at least one delay earlier, and then it would arrive before the payload vote. No
-theorem here shows that case. -/
+theorem here shows that case.
+
+Nobody submits a transaction in this run, so the payload is empty and no transaction is lost: what
+is lost is the payload's place in the chain. The only member of the payload committee is also the
+proposer. Nothing is said about what nodes read after slot 2. -/
 
 namespace Consensus.EpbsGoldilocks.LostPayload
 open Family Model
@@ -138,10 +142,11 @@ block arrives, and reach the builder `d` later. The envelope reaches the propose
 earliest `3d` after the start of slot 1. With `2Δ ≤ 3d` that is after the payload committee has
 voted NO. The proposer of slot 2 holds the envelope when it proposes, and it follows the committee.
 `lost_payload_example` is the case `Δ = 9`, `d = 6`. -/
-theorem lost_payload (hd : 0 ≤ d) (hdΔ : d < Δ) (h1 : 1 < Δ) (h2 : 2 * Δ ≤ 3 * d) :
+theorem lost_payload (hdΔ : d < Δ) (h2 : 2 * Δ ≤ 3 * d) :
     (epbsSystem (par Δ) (Fin 4)).Valid (R hΔ d) ∧
     ¬ (epbsSystem (par Δ) (Fin 4)).Excuse (R hΔ d) ∧
-    (∀ t, (R hΔ d).2.point.faultyAt t = ∅) ∧ (R hΔ d).2.log.PSync (R hΔ d).2.point 0 ∧
+    (∀ t, (R hΔ d).2.point.faultyAt t = ∅) ∧ (∀ v t, (R hΔ d).1.awake v t = true) ∧
+    (R hΔ d).2.log.PSync (R hΔ d).2.point 0 ∧
     ∃ (i j k : Nat) (B C : Beacon 4) (P : Envelope 4),
       HonestProposal (R hΔ d) i B ∧ B.slot = 1 ∧ HonestProposal (R hΔ d) j C ∧ C.slot = 2 ∧
       -- the builder of `B` is not its proposer, and releases the payload in time
@@ -152,6 +157,8 @@ theorem lost_payload (hd : 0 ≤ d) (hdΔ : d < Δ) (h1 : 1 < Δ) (h2 : 2 * Δ �
       -- the proposer of `C` holds it, and `C` builds on `B` without its payload
       (Reads.atCut (R hΔ d) ((R hΔ d).2.key C.proposer) j).node.ac.holds P ∧
       C.parent = some B.root ∧ C.acPayload.parentPayload = none := by
+  have hd : 0 ≤ d := by linarith
+  have h1 : 1 < Δ := by have := Int.add_one_le_of_lt hdΔ; linarith
   have hv : (epbsSystem (par Δ) (Fin 4)).Valid (R hΔ d) := valid hd
   have hkey : ∀ v : Fin 4, (R hΔ d).2.key v = v := fun v => by
     change (run hΔ d).key _ = _; rw [run_key]; rfl
@@ -175,7 +182,8 @@ theorem lost_payload (hd : 0 ≤ d) (hdΔ : d < Δ) (h1 : 1 < Δ) (h2 : 2 * Δ �
   obtain ⟨n, hn, hcall⟩ := called hd hdΔ h1 (w := 0) (u := B.acPayload.bid.builder) hu0
     (Or.inr ⟨P, rfl⟩) (hkey _) ⟨k, hse, ho⟩ (by change _ = Auth.signed P.signer _; rw [hsig]; rfl)
     (by linarith) (by linarith)
-  refine ⟨hv, clean, run_faulty, sync hd hdΔ h1, i, j, k, B, C, P, h.proposal, h.slot, hC, hCs,
+  refine ⟨hv, clean, run_faulty, fun _ _ => rfl, sync hd hdΔ h1, i, j, k, B, C, P, h.proposal,
+    h.slot, hC, hCs,
     by rw [h.proposer]; exact hu0, hbind, ⟨_, ho, rfl⟩, by rw [hkey, hsig]; exact hse, hk6, ?_,
     hpar, h.empty hd hdΔ h1 h2 hC hCp hCs hpar⟩
   rw [hkey, hCp]
@@ -200,7 +208,8 @@ theorem lost_payload (hd : 0 ≤ d) (hdΔ : d < Δ) (h1 : 1 < Δ) (h2 : 2 * Δ �
 theorem lost_payload_example :
     let r := R (Δ := 9) (by decide) 6
     (epbsSystem (par 9) (Fin 4)).Valid r ∧ ¬ (epbsSystem (par 9) (Fin 4)).Excuse r ∧
-    (∀ t, r.2.point.faultyAt t = ∅) ∧ r.2.log.PSync r.2.point 0 ∧
+    (∀ t, r.2.point.faultyAt t = ∅) ∧ (∀ v t, r.1.awake v t = true) ∧
+    r.2.log.PSync r.2.point 0 ∧
     ∃ (i j k : Nat) (B C : Beacon 4) (P : Envelope 4),
       HonestProposal r i B ∧ B.slot = 1 ∧ HonestProposal r j C ∧ C.slot = 2 ∧
       B.acPayload.bid.builder ≠ B.proposer ∧ P.Binds B id ∧
@@ -208,7 +217,7 @@ theorem lost_payload_example :
       r.2.SendsAt (r.2.key P.signer) k (evtTime r k) ∧ evtTime r k ≤ 54 ∧
       (Reads.atCut r (r.2.key C.proposer) j).node.ac.holds P ∧
       C.parent = some B.root ∧ C.acPayload.parentPayload = none :=
-  lost_payload (Δ := 9) (hΔ := by decide) (d := 6) (by decide) (by decide) (by decide) (by decide)
+  lost_payload (Δ := 9) (hΔ := by decide) (d := 6) (by decide) (by decide)
 
 end Consensus.EpbsGoldilocks.LostPayload
 end
