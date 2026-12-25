@@ -51,7 +51,6 @@ def acOf (d : Nat) (hd : 0 < d) : NodeAC (P d hd) where
   Msg := Empty
   Payload := Unit
   validPayload _ := True
-  validMsg _ := True
   holdsMsg _ _ := False
   genesisPayload := ()
   initial := ()

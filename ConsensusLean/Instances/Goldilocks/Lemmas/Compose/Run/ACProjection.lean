@@ -123,9 +123,6 @@ private theorem callOK_from (hpay : ∀ y ∈ H, A.ReqPayloadFrom (ini y) y)
     refine hpay y hy _ hcoh _ _ _ hR' (P.slotOf (tr.time i')) hts.le d p ?_ _ rfl rfl
     rw [← hts]
     exact hdp
-  | message m =>
-    obtain ⟨j, hg⟩ := msgCall_group h hy hc rfl
-    exact ⟨same (fun _ hb => by cases hb), h.wire y hy j _ _ hg⟩
   | _ => exact same fun _ hb => by cases hb
 
 /-- **C0.5, the AC projection**, from the run's AC starts `ini`. -/

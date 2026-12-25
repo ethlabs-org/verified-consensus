@@ -393,7 +393,6 @@ noncomputable def epbsAC (sp : Goldilocks.AC.ACParams) : Goldilocks.NodeAC sp.to
   let h : Header sp.n := ⟨none,⟨0,key,0,0⟩,⟨∅,∅⟩,[]⟩
   { State := State sp.n, Msg := Message sp.n, Payload := Header sp.n
     validPayload := fun B => B.slot = B.acPayload.bid.slot ∧ B.acPayload.paymentEvidence = []
-    validMsg := fun _ => True
     holdsMsg := fun A m => match m with
       | .head v => ∃ t, (v,t) ∈ A.heads
       | .ptc v => ∃ t, (v,t) ∈ A.ptc
