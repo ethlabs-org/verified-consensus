@@ -1480,7 +1480,7 @@ about = "the mechanism dynasties and the headline of Goldilocks with dynasties"
 name = "Instances.Goldilocks.Milestones.TableRule"
 prefixes = ["ConsensusLean.Instances.Goldilocks.Milestones.TableRule"]
 expose = true
-allow = ["Instances.Goldilocks.Statements", "Instances.Goldilocks.TableRule"]
+allow = ["Instances.Goldilocks.Statements", "Instances.Goldilocks.TableRule", "Milestones"]
 about = "untrusted milestone layer: the certified Goldilocks headline with any mechanism in place of dynasties; the older statement for any mechanism, its property table, weak subjectivity"
 
 [[layer]]
