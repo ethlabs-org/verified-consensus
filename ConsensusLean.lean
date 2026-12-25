@@ -152,7 +152,6 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Commi
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.ConfWalkDomain
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CoverThrough
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.DeadlineClip
-public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.DrainedCovers
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.EmitOnce
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.FastCarry
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.FirstTransfer

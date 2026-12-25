@@ -347,8 +347,7 @@ theorem prevSlotJointLock_comparable (hv : (epbsSystem ep V).Valid r) [Nonempty 
         (AC.nodeChain_iff.mp (Family.nodeChain_atCut r y i)).1 hcoh.1 (hheld x i') (hheld y i)
         hX hR] at hXh
       omega
-    have hF3 := committeeHonestHalf_of_healthy_gst hv hD.healthy
-      (g_le_floor g (4 * r.1.ΔAC) (by positivity))
+    have hF3 := hD.committeeHalf_add hv (m := 2)
     obtain ⟨-, c, jc, -, hc, hcs, hext, -, -⟩ :=
       refinedCountedBefore_of_run_horizon hv hF3 l n (highLock_iff.mp hlH).1
     exact proposerDomain_of_statusLine hv hnc (relayed_of_valid hv).1 (relayed_of_valid hv).2 hD hC

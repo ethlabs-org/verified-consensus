@@ -169,15 +169,14 @@ theorem lock_carried_of_drained_held (hv : (epbsSystem ep V).Valid r) [Nonempty 
         highSourceLock_iff.mpr ⟨sourceLock_iff.mpr (Or.inr ⟨hn, v, hvn, hl, by omega⟩), hH⟩
       exact honestCarry_of_boundedHighSource hv hnc hD hL hn hnz hls hjz c j hc hcs hch
     -- the reset seed
-    have hF3 := committeeHonestHalf_of_healthy_gst hv hD.healthy (g_le_floor g _ h4)
     have hK := jointCarryStep_of_rowSources hv hnc (g := g) (rh := rh)
       (fun _ _ _ hD _ => castRowSources_of_drained hv hnc hD)
     obtain ⟨y, i, att, hy, hs, hah, hia⟩ := hD.reset.isReset.1
-    obtain ⟨l₀, hL₀, hl₀s, -⟩ := highLock_of_signAt hv hnc hD hF3 hs hy (by omega)
+    obtain ⟨l₀, hL₀, hl₀s, -⟩ := highLock_of_signAt hv hnc hD hs hy (by omega)
     have hi : i < r.2.events.length := by obtain ⟨_, hi, _⟩ := hs; exact hi
     have hiz : evtTime r i ≤ z := hia ▸ hD.reset.le
     rw [hia] at hl₀s
-    have hcarry := highCarry_of_drained hv hnc hD hF3 hK l₀ (i + 1) hL₀ hi hiz
+    have hcarry := highCarry_of_drained hv hnc hD hK l₀ (i + 1) hL₀ hi hiz
     have hbind := honestChildBinds hv hnc
     have seed : ∀ d e, EmittedAt r d e → r.2.cutTime (e + 1) ≤ z → l₀.slot < d.slot →
         RunExtends r ⟨l₀.target.root, .pending⟩ d.target := by
@@ -245,7 +244,7 @@ theorem rootsComparable_of_ballots (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     (fun _ _ _ hD _ => castRowSources_of_drained hv hnc hD)
   intro l n hn hl
   by_cases hls : l.slot < s
-  · exact rootsComparable_of_common_ballot hcoh (highCarry_of_drained hv hnc hD hF hK l n hl
+  · exact rootsComparable_of_common_ballot hcoh (highCarry_of_drained hv hnc hD hK l n hl
       (hn.trans hk) ((cutTime_le hv hn hk).trans hkz) c j hc hcz (hcs ▸ hls)) hcP
   obtain ⟨d, e, he, hd, hds, hdl, hdH⟩ := countedBallot_joint hv hF (highLock_iff.mp hl).1
   have hlt : 4 * r.1.ΔAC * (d.slot : Int) < 4 * r.1.ΔAC * ((s + 1 : Nat) : Int) :=

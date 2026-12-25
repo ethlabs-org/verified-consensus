@@ -1234,7 +1234,6 @@ theorem regularConfirmation_carried_by_successor {V : Type} [Fintype V] [Decidab
     (hExt : RunExtends r ⟨P.root, .pending⟩ x)
     (hFP : ∀ F ∈ (Reads.atCut r (r.2.key b.signer) (j + 1)).node.fg.tree,
       F.root = Q.frame.F.root → Goldilocks.Anc (HonestBlocks r) F P)
-    (hFhalf : CommitteeHonestHalf r b.slot)
     (hLine : ∀ a jc, jc < j → EmittedAt r a jc →
       r.2.point.HonestAt (r.2.key a.signer) r.2.horizon → a.signer ∈ r.2.sel (.c1 a.slot) →
       b.slot ≤ a.slot → NodesComparable r ⟨P.root, .pending⟩ a.target)
@@ -1289,8 +1288,9 @@ theorem regularConfirmation_carried_by_successor {V : Type} [Fintype V] [Decidab
         rcases nodesComparable_iff.mp hComp with h | h
         · exact nodesComparable_iff.mpr (Or.inl (runExtends_trans hBelow h))
         · exact nodesComparable_of_common hv hnc hBelow h
-      · apply slowCarry_higherCastLock_comparable hv hnc hQ hQb rfl hHon' hFhalf hLine hOwn
-          (by omega)
+      · apply slowCarry_higherCastLock_comparable hv hnc hQ hQb rfl hHon'
+          (committeeHonestHalf_iff.mpr fun m _ =>
+            committeeHonestHalf_iff.mp (hD.committeeHalf hv hg) m (by omega)) hLine hOwn (by omega)
         rcases hOrigins old ho with ⟨l₀, hl₀, hs₀, -, -, hp⟩ | ⟨q', hq', hs', -, hp, -, hPool⟩
         · exact Or.inl ⟨l₀, hl₀, hs₀, hp⟩
         · exact Or.inr ⟨q', hq', hs', hp, fun c hc => (hPool c (Finset.mem_union_right _ hc)).2⟩)

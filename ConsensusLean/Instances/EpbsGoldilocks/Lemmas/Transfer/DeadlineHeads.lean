@@ -231,7 +231,7 @@ private theorem deadline_finalized_source [Nonempty V] (hv : (epbsSystem ep V).V
     have htime : r.2.cutTime (e + 1) < slotStart r Q.slot := by rw [hQk]; exact het
     exact ⟨l, e + 1, hl, he.trans hcut.1, htime.le.trans hz, finish hXr hFX,
       (Nat.lt_or_eq_of_le hslot).imp_right fun h => ⟨h, htime⟩⟩
-  · obtain ⟨l, n, hl, hn, hnz, hla, -⟩ := highSeed_of_drained_held hv hnc hD hCH
+  · obtain ⟨l, n, hl, hn, hnz, hla, -⟩ := highSeed_of_drained_held hv hnc hD
     obtain ⟨x, e, he, hx, X, hX, hXr, hXh⟩ := highAt_iff.mp (highLock_iff.mp hl).2
     have hFX := hlow x e ⟨he, hx⟩ X hX hXh
     have hfloor := drained_source_floor hD (s := Q.slot) le_rfl

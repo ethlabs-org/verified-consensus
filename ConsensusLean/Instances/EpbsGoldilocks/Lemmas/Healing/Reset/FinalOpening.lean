@@ -40,7 +40,7 @@ theorem finalOpeningOrigin (g a z : Time) : FinalOpeningOrigin r g rh a z := by
   refine ⟨fun i Q run => ?_⟩
   have : Nonempty V := ⟨r.2.key Q.proposer⟩
   obtain ⟨hF, hK⟩ := committee_and_carry r run
-  exact oldOriginBelowUnanimous_of_joint hF hK i Q run
+  exact oldOriginBelowUnanimous_of_joint hK i Q run
 
 end Consensus.EpbsGoldilocks
 

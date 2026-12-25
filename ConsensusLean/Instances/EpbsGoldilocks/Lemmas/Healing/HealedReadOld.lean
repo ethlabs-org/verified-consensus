@@ -125,12 +125,10 @@ theorem healedLine_row (hclean : CleanRun r) [Nonempty V] {g aR z b : Time} {u :
   have hr := (AC.nodeChain_iff.mp (Family.nodeChain_atCut r y k)).1
   have hsub : st.tree ⊆ HonestBlocks r := store_subset_honestBlocks hv hk.1 hk.2
   have hheld : st.tree ⊆ HeldBlocks r := fun _ h => honestBlocks_subset_held (hsub h)
-  have hF := committeeHonestHalf_of_healthy_gst hv hD.healthy (g_le_floor g (4 * r.1.ΔAC)
-    (by linarith [r.1.ΔAC_pos]))
   obtain ⟨j, hj, t, o, hs, ho, hom, hw⟩ := ha
   have hjz : r.2.cutTime (j + 1) ≤ z := (cutTime_le hv (by omega) hk.1).trans hkz
   obtain ⟨l, hl, T, hT, hTr, L, hL, hLr, hTL⟩ :=
-    attSourcedByLockBy_iff.mp (attSourcedByLockBy_resetHigh hv hnc hD hF) j _ t o hs ho hjz hw
+    attSourcedByLockBy_iff.mp (attSourcedByLockBy_resetHigh hv hnc hD) j _ t o hs ho hjz hw
       a hom hah
   have hTE : T = E := hcoh.1 hT (hheld hE) (hTr.trans haT)
   subst hTE

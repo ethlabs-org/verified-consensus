@@ -126,12 +126,10 @@ theorem opening_old_row (hclean : CleanRun r) {g aR z : Time} {i : Nat}
   have deadline' : slotStart r B.slot + 6 * r.1.ΔAC ≤ z := htime ▸ deadline
   have hcoh := heldBlocks_coherent hv hnc
   have hBH := honestProposal_mem_honestBlocks hv hnc hB hpos
-  have hF := committeeHonestHalf_of_healthy_gst hv hD.healthy (g_le_floor g (4 * r.1.ΔAC)
-    (by linarith))
   obtain ⟨X, hX, hXr, -⟩ := signAt_entry_post hs
   obtain ⟨t, o, hsend, ho, hm⟩ := signAt_released hs
   obtain ⟨-, -, -, he, -, l, -, hl, T, hT, hTr, L, hL, hLr, hTL⟩ :=
-    highLock_of_release hv hnc (highSourceFloor_of hv hnc hD hF) hsend ho hm hh
+    highLock_of_release hv hnc (highSourceFloor_of hv hnc hD) hsend ho hm hh
       fun he => by
         have h : evtTime r j = t := evtTime_of_getElem he
         rwa [← h, max_eq_right hrc.le]

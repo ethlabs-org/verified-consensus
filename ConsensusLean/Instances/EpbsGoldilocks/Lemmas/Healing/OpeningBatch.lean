@@ -196,23 +196,21 @@ theorem opening_viable_at_cut (hclean : CleanRun r) {g aR z : Time} {i : Nat}
   have hLine : LineKeptByHonest r B z := lineKeptByHonest_iff.mpr
     fun c j hc _ hjz hle T hT hTr => Or.inr (honest_anc_of_runExtends hv hnc
       (opening_carried hclean hB margin deadline hD unanimous c j hc hle hjz) hBH rfl hT hTr)
-  have hF := committeeHonestHalf_of_healthy_gst hv hD.healthy (g_le_floor g (4 * r.1.ΔAC)
-    (by linarith))
   have hK := jointCarryStep_of_rowSources hv hnc (g := g) (rh := rh)
     (fun _ _ _ hdr _ => castRowSources_of_drained hv hnc hdr)
   have hHigh {w K} (hbk : B ∈ (Reads.atCut r w K).node.fg.tree) :
       rh + 1 ≤ ((Reads.atCut r w K).node.fg.σ B.root).h :=
-    hHigh_of_drained hv hnc hD hF hK ha haz has.ge hBH (congrArg Node.root hat) hbk
+    hHigh_of_drained hv hnc hD hK ha haz has.ge hBH (congrArg Node.root hat) hbk
   -- the proposer accepts `B` at the opening
   have hi : i < r.2.events.length := (List.getElem?_eq_some_iff.mp hB.1.1).1
   have hx : r.2.point.HonestAt (r.2.key B.proposer) (evtTime r i) := fun hf =>
     hB.2 (r.2.point.faultyAt_mono (by rw [htime]; linarith) hf)
   have hBx := proposal_held_after hv hnc hB hs
   rcases voterFinalized_comparable hv hnc hD
-      (attSourcedByLock_high hv hnc (highSourceFloor_of hv hnc hD hF)) hi hx hBx
+      (attSourcedByLock_high hv hnc (highSourceFloor_of hv hnc hD)) hi hx hBx
       (Nat.lt_of_succ_le (hHigh hBx)) hk.1 hk.2 (fun l n hn hl => by
         have hnz := (cutTime_le hv hn hk.1).trans hkz
-        exact rootsComparable_high hv hnc hD hBH hF hK hVoted hl (hn.trans hk.1) hnz
+        exact rootsComparable_high hv hnc hD hBH hK hVoted hl (hn.trans hk.1) hnz
           fun c jc hc hcH hjc => lineKeptByHonest_iff.mp hLine c jc hc hcH
             ((cutTime_le hv hjc (hn.trans hk.1)).trans hnz)) with hBF | hFB
   · exact Or.inl (runExtends_pending_of_anc (honestChildBinds hv hnc) hBH hBF .pending)
@@ -236,7 +234,7 @@ theorem opening_viable_at_cut (hclean : CleanRun r) {g aR z : Time} {i : Nat}
   have hFBk := store_anc_of_held_anc (heldBlocks_coherent hv hnc)
     (hFB.mono honestBlocks_subset_held) hBk
   obtain ⟨-, -, W, -, hWv, hBW⟩ := fg_line_viable_step hv hD hBH k hk.1
-    (honestTargetsOnLine_of_drained' hv hnc hD hBH hF hK hVoted hLine hk.1 hkz) y hk.2 B hBk hFBk
+    (honestTargetsOnLine_of_drained' hv hnc hD hBH hK hVoted hLine hk.1 hkz) y hk.2 B hBk hFBk
     .refl (hHigh hBk)
   exact Or.inr ⟨hFB, ⟨hBk, hFBk⟩, anc_toFrame hFBk, W, ⟨hWv.1, hWv.2.1⟩, hWv, hBW⟩
 

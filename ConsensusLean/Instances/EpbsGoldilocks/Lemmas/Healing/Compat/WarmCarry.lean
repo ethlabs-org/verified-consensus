@@ -39,14 +39,13 @@ open Family FGProjection.RunCuts
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSystem ep V).Run}
 
 /-- **A warm honest proposal carries to every later honest HEAD.** In a drained run with the
-reset's committee bound and carry step, let `L` be an honest block of slot at least `max u 1`
+reset's carry step, let `L` be an honest block of slot at least `max u 1`
 held by an honest node by `ts(L.slot) + Δ`, all of whose own slot's honest HEADs target
 `⟨L, PENDING⟩`, one of them cast by `z`, with the GST by `ts(L.slot − 1)`. Then every honest
 HEAD of a later slot cast by `z` is above `L`. -/
 theorem ballotAbove_of_headsTarget (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u : Nat}
     (hD : DrainedFrom r g rh aR u z)
-    (hF : CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3))
     (hK : JointCarryStep r rh ((g / (4 * r.1.ΔAC)).toNat + 3) g rh)
     {L : Beacon (Fintype.card V)} (hL : L ∈ HonestBlocks r) (hHT : HeadsTargetProposal r L)
     (hs : 1 ≤ L.slot) (huL : u ≤ L.slot) (hg : g ≤ 4 * r.1.ΔAC * (L.slot - 1 : Nat))
@@ -55,6 +54,7 @@ theorem ballotAbove_of_headsTarget (hv : (epbsSystem ep V).Valid r)
     (hSeat : ∃ a k, EmittedAt r a k ∧ a.slot = L.slot ∧ r.2.cutTime (k + 1) ≤ z) :
     ∀ b j, EmittedAt r b j → r.2.cutTime (j + 1) ≤ z → L.slot < b.slot →
       BallotAbove r L.root b := by
+  have hF : CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3) := hD.committeeHalf_add hv
   have hΔ := r.1.ΔAC_pos
   have hcoh := heldBlocks_coherent hv hnc
   -- the slot-`L` honest ballots are above `L`
@@ -69,10 +69,10 @@ theorem ballotAbove_of_headsTarget (hv : (epbsSystem ep V).Valid r)
   obtain ⟨a₀, k₀, ha₀, ha₀s, hk₀z⟩ := hSeat
   have hHigh : HighAt r rh L.root := by
     obtain ⟨x, i, hi, hx, hLx, -⟩ := hEarly
-    have h := hHigh_of_drained hv hnc hD hF hK ha₀ hk₀z (by omega) hL
+    have h := hHigh_of_drained hv hnc hD hK ha₀ hk₀z (by omega) hL
       (by rw [headsTargetProposal_iff.mp hHT a₀ k₀ ha₀ ha₀s]) hLx
     exact highAt_iff.mpr ⟨x, i, hi, hx, L, hLx, rfl, by omega⟩
-  have hFast := highCarry_of_drained hv hnc hD hF hK
+  have hFast := highCarry_of_drained hv hnc hD hK
   let L' : Lock := ⟨⟨L.root, .pending⟩, L.slot, false, 0⟩
   refine slowCarry_of_steps (L := L') hv hnc rfl ?_
   intro b j hb hjz hlt hPrior hPriorExt
@@ -111,7 +111,7 @@ theorem ballotAbove_of_headsTarget (hv : (epbsSystem ep V).Valid r)
       exact rootsComparable_of_common_ballot hcoh hKa
         (hPrior a k (hk.trans_le hm) ha (has ▸ hKL))
   have hA := attSourcedByLock_high hv hnc
-    (highSourceFloor_of hv hnc hD hF)
+    (highSourceFloor_of hv hnc hD)
   rcases slowCarry_castFinalized_of_sources hv hnc hD.healthy.certsAgree hD.bound hA hL hHigh hQ
     hQb hHon
     hLines with h | hFP
@@ -144,15 +144,13 @@ theorem ballotAbove_of_headsTarget (hv : (epbsSystem ep V).Valid r)
   have hDomain A hState := castWalkDomain_iff.mp (castWalkDomain_of_drained hv hnc)
     aR u hD b j hb hjz hgb Q hQ hQb hHon A hState st hr hFrame hlo hhi L hL hPst hFPst hnPF
     ⟨L.slot, hlt, hEarly⟩ hHigh ⟨_, countedBefore_high hv hF, hRows, hLines⟩ hT
-  have hFL : CommitteeHonestHalf r (L.slot - 1) :=
-    committeeHonestHalf_of_healthy_gst hv hD.healthy hg
   let L'' : Lock := ⟨⟨L.root, .pending⟩, L.slot - 1, false, 0⟩
-  refine slowCarry_laterCast (L := L'') hv hnc hD hg hFL hL hQ hQb hHon hjz
+  refine slowCarry_laterCast (L := L'') hv hnc hD hg hL hQ hQb hHon hjz
     (show L.slot - 1 + 1 < b.slot by omega) (by omega) hPB hPriorAllExt hReady ?_ hDomain
   intro A hState
   have hRH := headRelay_iff.mp (headRelay_of_drained hv hD) b j hb (by omega) hgb hjz
   have hRR := resolvedRelay_iff.mp (resolvedRelay_of_drained hv hnc hD) b j hb (by omega) hgb hjz
-  exact laterSlot_voterCover hv hnc hD hFL hg le_rfl hL hb hjz (by omega)
+  exact laterSlot_voterCover hv hnc hD hg le_rfl hL hb hjz (by omega)
     (b := eraseBlock L) hPriorAll hRH hRR hQ hQb hHon hState hPB rfl
 
 end Consensus.EpbsGoldilocks

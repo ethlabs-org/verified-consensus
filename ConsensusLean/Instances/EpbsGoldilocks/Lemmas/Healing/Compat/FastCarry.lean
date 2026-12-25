@@ -66,10 +66,10 @@ theorem castRowSources_at (hv : (epbsSystem ep V).Valid r)
 (`firstTransferLocks_high` from any floor after `g`). -/
 theorem firstTransferLocks_at (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR : Time} {u : Nat} {z : Time}
-    (hD : DrainedFrom r g rh aR u z) {σ : Nat} (hF : CommitteeHonestHalf r σ)
+    (hD : DrainedFrom r g rh aR u z) {σ : Nat}
     (hσ : (g / (4 * r.1.ΔAC)).toNat + 1 ≤ σ) :
     FirstTransferLocks r z (HighHeld r σ rh z) := by
-  refine firstTransferLocks_of_writers hv hnc hD hF (g_le_ts_of_floor r.1.ΔAC_pos hσ)
+  refine firstTransferLocks_of_writers hv hnc hD (g_le_ts_of_floor r.1.ΔAC_pos hσ)
     (fun _ _ h => jointLock_slot_ge (highLock_iff.mp h.1).1) (fun _ _ h => h.2)
     (fun l n h => ?_)
   have hJ := (highLock_iff.mp h.1).1
@@ -81,33 +81,34 @@ theorem firstTransferLocks_at (hv : (epbsSystem ep V).Valid r)
   · exact hf
 
 /-- **The FG-free carry step for the high joint locks of floor `σ ≤ slot(g) + 3`**, in a drained
-run with the committee bound from `σ` (`lockCarryCore_of_castCover`). -/
+run (`lockCarryCore_of_castCover`). -/
 theorem lockCarryCore_at (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR : Time} {u : Nat} {z : Time}
-    (hD : DrainedFrom r g rh aR u z) {σ : Nat} (hF : CommitteeHonestHalf r σ)
+    (hD : DrainedFrom r g rh aR u z) {σ : Nat}
     (hσ : (g / (4 * r.1.ΔAC)).toNat + 1 ≤ σ) (hσ3 : σ ≤ (g / (4 * r.1.ΔAC)).toNat + 3) :
     LockCarryCore r z (HighHeld r σ rh z) :=
   lockCarryCore_of_castCover hv hnc
     (fgAtCast_of_sources hv hnc hD.healthy.certsAgree hD.bound
       (attSourcedByLock_high hv hnc
-        (highSourceFloor_of hv hnc hD (hF.mono hσ3)))
+        (highSourceFloor_of hv hnc hD))
       (fun _ _ h hn hz => ⟨h.mono hσ3, hn, hz⟩) (fun _ _ hl => (highLock_iff.mp hl.1).2))
-    (castCover_of_voterCover hv hnc hD hF (g_le_ts_of_floor r.1.ΔAC_pos hσ) hσ3
+    (castCover_of_voterCover hv hnc hD (g_le_ts_of_floor r.1.ΔAC_pos hσ) hσ3
       (castVoterCover_holds hv hnc) (castRowSources_at hv hnc hD hσ))
-    (castLockLine_of_firstTransfer hv hnc hF
+    (castLockLine_of_firstTransfer hv hnc (hD.committeeHalf hv (g_le_ts_of_floor r.1.ΔAC_pos hσ))
       (fun _ _ h => jointLock_slot_ge (highLock_iff.mp h.1).1)
-      (firstTransferLocks_at hv hnc hD hF hσ))
+      (firstTransferLocks_at hv hnc hD hσ))
 
 /-- **The joint carry from any floor `σ ≤ slot(g) + 3`**: every high joint lock of floor `σ`
 held by `z` is carried by every later honest ballot cast by `z` (`highCarry_of_drained`'s
 induction, `ballotAbove_of_joint_sources`, with `lockCarryCore_at`). -/
 theorem highCarry_at (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR : Time} {u : Nat} {z : Time}
-    (hD : DrainedFrom r g rh aR u z) {σ : Nat} (hF : CommitteeHonestHalf r σ)
+    (hD : DrainedFrom r g rh aR u z) {σ : Nat}
     (hσ : (g / (4 * r.1.ΔAC)).toNat + 1 ≤ σ) (hσ3 : σ ≤ (g / (4 * r.1.ΔAC)).toNat + 3) :
     ∀ l n, HighLock r σ rh l n → n ≤ r.2.events.length → r.2.cutTime n ≤ z →
       ∀ b j, EmittedAt r b j → r.2.cutTime (j + 1) ≤ z → l.slot < b.slot →
         BallotAbove r l.target.root b := by
+  have hF : CommitteeHonestHalf r σ := hD.committeeHalf hv (g_le_ts_of_floor r.1.ΔAC_pos hσ)
   have hΔ : 0 < r.1.ΔAC := r.1.ΔAC_pos
   have hg := g_le_ts_of_floor r.1.ΔAC_pos hσ
   have hQg : ∀ l n, HighLock r σ rh l n → g ≤ 4 * r.1.ΔAC * l.slot :=
@@ -123,11 +124,10 @@ theorem highCarry_at (hv : (epbsSystem ep V).Valid r)
       countedBefore_iff.mp (countedBefore_high hv hF) l n hl.1) (fun l n hl => hQg l n hl.1)
     (sameSlotComparable_mono (fun l n hl => hl.1) hS)
     (resolvedRelay_of_drained hv hnc hD) (lockLineSampled_of_drained hv hD _)
-    (lockCarryCore_at hv hnc hD hF hσ hσ3) l n ⟨hl, hn, hnz⟩
+    (lockCarryCore_at hv hnc hD hσ hσ3) l n ⟨hl, hn, hnz⟩
 
 /-- **A high fast source lock of label at least `slot(g) + 2` is carried by every later honest
-ballot cast by `z`** (`highCarry_at` with floor `slot(g) + 2`; the committee bound from the
-drain's Healthy regime, `committeeHonestHalf_of_healthy_gst`). -/
+ballot cast by `z`** (`highCarry_at` with floor `slot(g) + 2`). -/
 theorem ballotAbove_of_high_fast_of_drained (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR : Time} {u : Nat} {z : Time}
     (hD : DrainedFrom r g rh aR u z) {L : Lock} {n : Nat}
@@ -140,7 +140,7 @@ theorem ballotAbove_of_high_fast_of_drained (hv : (epbsSystem ep V).Valid r)
   have : Nonempty V := ⟨r.2.key b.signer⟩
   have hσ : (g / (4 * r.1.ΔAC)).toNat + 1 ≤ (g / (4 * r.1.ΔAC)).toNat + 2 := by omega
   exact highCarry_at hv hnc hD
-    (committeeHonestHalf_of_healthy_gst hv hD.healthy (g_le_ts_of_floor r.1.ΔAC_pos hσ)) hσ
+    hσ
     (by omega)
     L n (highLock_iff.mpr ⟨hS.joint_of_fast hf, hH⟩) hn hnz b j hb hbz hlt
 
@@ -153,7 +153,6 @@ honest ballots of `P`'s slot need not name `P`. -/
 theorem rootsComparable_high_next (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR : Time} {u : Nat} {z : Time}
     (hD : DrainedFrom r g rh aR u z) {P : Beacon (Fintype.card V)} (hP : P ∈ HonestBlocks r)
-    (hF : CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3))
     (hK : JointCarryStep r rh ((g / (4 * r.1.ΔAC)).toNat + 3) g rh)
     (hVoted : ∃ a j, EmittedAt r a j ∧ r.2.cutTime (j + 1) ≤ z ∧ P.slot + 1 ≤ a.slot ∧
       BallotAbove r P.root a)
@@ -167,7 +166,8 @@ theorem rootsComparable_high_next (hv : (epbsSystem ep V).Valid r)
     RootsComparable r l.target.root P.root := by
   have hcoh := heldBlocks_coherent hv hnc
   have hsub := honestBlocks_subset_held (r := r)
-  obtain ⟨c, jc, hjc, hc, hcs, hcl, hcH⟩ := countedBallot_joint hv hF (highLock_iff.mp hl).1
+  obtain ⟨c, jc, hjc, hc, hcs, hcl, hcH⟩ := countedBallot_joint hv (hD.committeeHalf_add hv)
+    (highLock_iff.mp hl).1
   by_cases hs : P.slot + 1 ≤ l.slot
   · obtain ⟨R, hR, hRr, T, hT, hTr, hRT⟩ := ballotAbove_iff.mp hcl
     have hcmp := comparable_of_anc_comparable (hcoh.1.mono hsub) hRT
@@ -179,7 +179,7 @@ theorem rootsComparable_high_next (hv : (epbsSystem ep V).Valid r)
     exact hcmp.imp (fun h => h.mono hsub) (fun h => h.mono hsub)
   · obtain ⟨a, ja, ha, haz, haP, haA⟩ := hVoted
     exact rootsComparable_of_common_ballot hcoh
-      (highCarry_of_drained hv hnc hD hF hK l n hl hn hnz a ja ha haz (by omega)) haA
+      (highCarry_of_drained hv hnc hD hK l n hl hn hnz a ja ha haz (by omega)) haA
 
 end Consensus.EpbsGoldilocks
 
