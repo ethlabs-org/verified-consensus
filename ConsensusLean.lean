@@ -369,6 +369,13 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Outage.RestoredCastS
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Outage.RestoredStatusDomain
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Outage.Timing
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.OwnHeadProvenance
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadInclusion.Defs
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadInclusion.Member
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadInclusion.Paid
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadInclusion.Release
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadInclusion.Sleepy
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadInclusion.Votes
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadInclusion.Walk
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadReceipt
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.ProposerTally
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Provenance.Attest
@@ -641,6 +648,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.JointRule.Main
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.LaterProposalRejectsUnavailableFull.Main
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.LocalReadPoint.Main
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.NextProposalFullAvailable.Main
+public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.PayloadInclusion.Main
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.PaymentNonInterference.Main
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.TableRule.Main
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.WaitingNoReleaseNoCharge.Main

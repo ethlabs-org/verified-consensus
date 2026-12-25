@@ -170,8 +170,8 @@ users = ["Lemmas/AC/CastInput.lean", "Lemmas/AC/LockSlotRead.lean", "Lemmas/AC/O
  "Lemmas/AC/ProposalReadLocks.lean", "Lemmas/AC/RunInvariants.lean", "Lemmas/AC/SettledRecord.lean",
  "Lemmas/AC/SettledStep.lean", "Lemmas/AC/SettledSuffix.lean", "Lemmas/Adequate/Envelopes.lean",
  "Lemmas/BuilderRelease.lean", "Lemmas/FutureSlot.lean", "Lemmas/Healing/Compat/OwnEmission.lean",
- "Lemmas/ProposerTally.lean", "Lemmas/Service/OffersBacked.lean", "Lemmas/Service/PendingRun.lean",
- "Lemmas/Transfer/Refined.lean"]
+ "Lemmas/PayloadInclusion/Paid.lean", "Lemmas/ProposerTally.lean", "Lemmas/Service/OffersBacked.lean",
+ "Lemmas/Service/PendingRun.lean", "Lemmas/Transfer/Refined.lean"]
 
 [rules."ePBS.recordOwnLog"]
 base = "ConsensusLean/Instances/EpbsGoldilocks"
