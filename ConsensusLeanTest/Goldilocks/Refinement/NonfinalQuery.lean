@@ -12,7 +12,7 @@ import ConsensusLean.Lemmas.Tactic.Linarith
 Kinds (a) and (r) (CONTRIBUTING "Statements") for three engine queries of the growing endpoint,
 at the population binding `Ss S = { S with vote := AsChainShape.stock }`:
 `Growing.ConfirmedQueryAt` (on a Healthy run; its fields on a Sleepy run are
-`GoldilocksSleepyWitness.sleepyQuery_fields`), `Growing.HealthyPreparationQueryAt` (at bound
+`sleepyQuery_fields`), `Growing.HealthyPreparationQueryAt` (at bound
 `horizon`) and `Growing.OutageQueryAt`. Unlike the field witnesses of `Goldilocks/Refinement/Sleepy`
 and `Goldilocks/Refinement/Final`, these inhabit the structures at `K (Ss S) (As S A)` itself: the
 coefficients are defined, so no coefficient record is abstracted.

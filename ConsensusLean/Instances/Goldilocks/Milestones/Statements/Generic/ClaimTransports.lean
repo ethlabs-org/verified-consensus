@@ -236,9 +236,9 @@ structure OutageRecoveryBinding (M : RunMap rho payload) (K : Contract ProgressR
   budget : C.outageBudget = (K.params.budget : Time) * E.ΔAC
 
 /-- Pre-outage recipient-deadline service and post-stop service (`PostStopService`: message
-service and the unguarded acceptance relay the recovery consumes). Concrete suppliers:
+service and the unguarded acceptance relay the recovery consumes). A concrete supplier is
 `outage_pre_service_at`, whose message interpretation permits fresh processing or retained
-evidence, and `goldilocks_postStopService`. Instance transport remains an obligation. -/
+evidence. Instance transport remains an obligation. -/
 def OutageServiceSupply (M : RunMap rho payload) (K : Contract ProgressReq)
     {fgHold : Time} (C : ACCorrectLocal A M.signer fgHold) : Prop :=
   rho.ExecutionValid → ¬ rho.HashCollision → ∀ T b₀ b₁,

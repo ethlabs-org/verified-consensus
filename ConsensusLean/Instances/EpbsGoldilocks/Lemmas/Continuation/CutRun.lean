@@ -129,8 +129,8 @@ theorem releasesAt_cut (hv : (epbsSystem ep V).Valid r) {i : Nat}
 
 /-! ### Logged calls
 
-The type of a log entry depends on the state before the event. `SlottedAt` states a confirmation
-over that state, the event and its time as variables. -/
+The type of a log entry depends on the state before the event. This section states a
+confirmation over that state, the event and its time as variables. -/
 
 section Log
 

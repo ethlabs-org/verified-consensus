@@ -40,7 +40,7 @@ open Family
 
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSystem ep V).Run}
 
-/-- **The store-level case split** behind `viable_line_at_read`: in a reachable store whose
+/-- **The store-level case split**: in a reachable store whose
 certificates each have a row with `G`, where every such row above `H` names a block at or below
 `b` or at or above a child of `b` binding `st₀`, a held `b` at state height above `H` is viable,
 or has a held child `C` binding `st₀` below a viable block `E` named by a row with `G` above `H`.

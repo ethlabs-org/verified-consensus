@@ -19,12 +19,11 @@ public section
 
 /-! # Same-height rows from reports, under growing faults
 
-The growing forms of the row services of `Healing/Outcome/Service` and of the row provenance of
-`Healing/Retention/Rows`. Each node is honest at its own cut: a signer at its signing, a reporter
-at its report, an origin's writer at its write. A reader of a held state is honest at an
-observation time after the state's cuts. The node-local steps are the static ones on the prefix
-through the node's cut; the only cross-node fact is the comparability of bounded high origins
-(`ResetPremisesUpTo.origins_compatible_at`).
+Row services, and the growing form of the row provenance of `Healing/Retention/Rows`. Each node is
+honest at its own cut: a signer at its signing, a reporter at its report, an origin's writer at its
+write. A reader of a held state is honest at an observation time after the state's cuts. The
+node-local steps are the static ones on the prefix through the node's cut; the only cross-node fact
+is the comparability of bounded high origins (`ResetPremisesUpTo.origins_compatible_at`).
 
 * `ResetPremisesUpTo.row_target_of_sign_at`: a high signature's target and timeout fields;
 * `ResetPremisesUpTo.sign_of_report_at`, `ResetPremisesUpTo.row_of_report_at`: a same-height

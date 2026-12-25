@@ -6,7 +6,7 @@ public section
 
 /-! # Goldilocks Healing: the honest client's attestations and the frame of a fast-lock write
 
-Facts that the report service (`Outcome/Service`), its growing-fault sibling
+Facts that the row service under growing faults
 (`Growing/Healing/RowService`) and the retention rows (`Retention/Rows`) share: the entry named by
 a source's `T_h` (`source_entry`), what `create_attestation` signs (`createAtt_fields`) and when
 it refuses (`FG.Record.createAtt_eq_none`), and the frame of a fast-lock write
