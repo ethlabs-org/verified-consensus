@@ -8,19 +8,28 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadInclusion.Sleepy
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.NonFraming
 import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.Main
 import ConsensusLean.Lemmas.Model.Handover
+import ConsensusLean.Lemmas.Model.OneRun
 import ConsensusLean.Lemmas.Model.Protection
 import ConsensusLean.Lemmas.Tactic.Linarith
 import Mathlib.Tactic.NormNum
 
 public section
 
-/-! # The payload of an honest, self-building proposer is voted for, in every regime
+/-! # The payload committee votes for a self-built payload in sleepy, healthy and handed-over runs
 
 `PayloadVoted r B`: the payload comes out with the block `B`, and every ready member of the payload
 committee votes YES for it. It holds for each proposer that is ready at its slot start, honest one
 delay later, and carries its own bid: in a sleepy run (`payloadVoted_sleepy`), and from the heal
 point on in a run that hands over within its horizon (`payloadVoted_handover`) or that is healthy
-(`payloadVoted_healthy`). -/
+(`payloadVoted_healthy`). The three theorems take the regimes of the certified statements.
+
+An honest proposer carries its own bid exactly when it holds no other builder's bid for the slot:
+otherwise it takes the first one (`AC.proposal`). So the premise is about the builders as much as
+about the proposer.
+
+What is open: the runs with an outage, in and after the window; and a YES majority, since
+`PayloadVoted` is about the ready members only and the others may be faulty or not ready. Nothing
+here says what the voters of the next slot do with the votes. -/
 
 namespace Consensus.EpbsGoldilocks
 
@@ -30,12 +39,17 @@ variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   {rho : Model.Run (epbsFamily ep) E}
 
 /-- **In a sleepy run.** -/
-theorem payloadVoted_sleepy {r : (epbsSystem ep V).Run} (hrun : RunSleepy r) {i : Nat}
-    {B : Beacon (Fintype.card V)} (hB : Proposed ep r i B)
-    (hready : ReadyRead ep r (r.2.key B.proposer) (4 * r.1.ΔAC * B.slot))
-    (hhold : r.2.point.HonestAt (r.2.key B.proposer) (4 * r.1.ΔAC * B.slot + r.1.ΔAC))
-    (hown : B.acPayload.bid.builder = B.proposer) : PayloadVoted r B :=
-  payloadVoted_of_sleepy sleepyRowInputs sleepyReadInputs hrun hB hready hhold hown
+theorem payloadVoted_sleepy [ep.Stock] (hv : rho.ExecutionValid) (hc : ¬ rho.HashCollision)
+    (h : Sleepy (epbsLeaders ep) (epbsAdvert ep) rho) {i : Nat} {B : Beacon (Fintype.card V)} :
+    let r : (epbsSystem ep V).Run := ⟨E, rho⟩
+    Proposed ep r i B → ReadyRead ep r (rho.key B.proposer) (4 * E.ΔAC * B.slot) →
+      rho.point.HonestAt (rho.key B.proposer) (4 * E.ΔAC * B.slot + E.ΔAC) →
+      B.acPayload.bid.builder = B.proposer → PayloadVoted r B := by
+  intro r hB hready hhold hown
+  have hsl := (sleepy_iff (F := epbsFamily ep) (K := epbsAdvert ep) epbsLeaders_observes rho).2 h
+  have hclean : CleanRun r := ⟨hv, hc⟩
+  exact payloadVoted_of_sleepy sleepyRowInputs sleepyReadInputs (runSleepy_of_sleepy hclean hsl)
+    hB hready hhold hown
 
 /-- **From the heal point on in a run that hands over within its horizon**, if a leader pattern of
 the available output recurs up to the heal point. -/
