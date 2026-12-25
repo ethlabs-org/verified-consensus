@@ -12,7 +12,7 @@ concrete counts, in the one-beacon frame with 100 HEAD voters.
 * `ruleB_takes_full_54_against_75_empty` (Q4, also Q9's separating trace): 46 EMPTY-only, 25
   FULL-only and 29 voters signing both. 75 signers actually sign `(B, EMPTY)`, a stock optimistic
   EMPTY record (3/4, with 29 ≤ 50 of the counted signers faulty). Rule (b) checks only FULL's
-  majority (54 of 100) and takes FULL against it; `selectsFull` also compares with EMPTY, and
+  majority (54 of 100) and takes FULL against it; the protocol's rule also compares with EMPTY, and
   75 > 54 gives EMPTY. This is the control showing the comparison is needed.
 * `direct_split_50_against_75_full` (Q3): a self-build with 50 FULL-only, 25 double signers and
   25 EMPTY-only. 75 signers actually sign `(B, FULL)`, which meets the stock 3/4 optimistic count,

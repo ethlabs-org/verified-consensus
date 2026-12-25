@@ -20,7 +20,7 @@ has weight before it. So no certified example shows a validator that joins. Here
 policy that hands over and settles, in both protocols: a validator exits, and an honest node
 accepts a block that is decided by sets which all give it weight zero. Then it deposits one unit,
 and an honest node accepts a later block that is decided by sets which all give it weight again.
-Nobody is faulty, and the run is healthy throughout. -/
+The run is healthy throughout. Nobody is faulty in it, which the theorems do not state. -/
 
 public section
 namespace Consensus.Goldilocks.TableRule.Test

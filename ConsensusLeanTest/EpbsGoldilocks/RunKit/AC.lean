@@ -12,7 +12,7 @@ says YES on root `g`, and every tally it recorded reads only such votes in a fra
 caller-chosen predicate `FOK`. Every AC call keeps a clean state clean when its frame satisfies
 `FOK` (`Clean.receive`, `Clean.optimistic`, `Clean.regular`, `Clean.walk`, `Clean.tryHead`,
 `Clean.tick`, `Clean.proposal`). The HEAD vote of `tryHead` is clean because a vote on
-`(g, FULL)` would need a sample of an envelope on root `g` (`tryHead_target`). -/
+`(g, FULL)` would need a sample of an envelope on root `g`. -/
 
 namespace Consensus.EpbsGoldilocks.Kit
 

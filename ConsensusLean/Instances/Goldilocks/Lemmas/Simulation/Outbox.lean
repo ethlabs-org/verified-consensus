@@ -30,7 +30,7 @@ The bookkeeping of the bodies (votes and attestations) an honest node queues for
   most one vote between them (the AC votes on its tick at `t_s + Δ`, on its own block only at
   `t_s`), so the two trailing polls leave the outbox empty.
 * **At most one vote queued at every cut** (`outbox_inv`), and the queued bodies go out at the
-  next tick (`pending_released`). Delivery polls also drain votes; the outbox is empty between
+  next tick (`leading_releases`). Delivery polls also drain votes; the outbox is empty between
   engine events (`outbox_empty`), discharging `releasedFrom_of_pending`.
 * **Where a signed release comes from** (`released_from_duty`): it is a candidate of one of the
   event's duties, at a state that has every property the duties keep from the event's start. A

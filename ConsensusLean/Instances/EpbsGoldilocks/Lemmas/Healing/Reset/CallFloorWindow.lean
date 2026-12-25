@@ -20,7 +20,7 @@ one honest block, hence are comparable.
 
 The strict half (the finalized block below the target) holds whenever the target block is viable in
 the voter's cast store (`floor_anc_of_frameWindow`), or high enough in that store for FG safety
-(`close_floor_anc_of_low_justification`, `close_floor_anc_of_low_finalized`). -/
+(`close_floor_anc_of_low_finalized`). -/
 
 public section
 

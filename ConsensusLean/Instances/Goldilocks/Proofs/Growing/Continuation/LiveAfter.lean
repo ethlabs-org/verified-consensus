@@ -26,10 +26,9 @@ public section
 
 /-! # Continued liveness after the hand-over time
 
-`continued_live_after_handover`: on a valid run that hands over at `T ≥ heal` with progress on
+`handover_live_after`: on a valid run that hands over at `T ≥ heal` with progress on
 `[ready, horizon]`, the `TxLive` conclusion of `continuedLive` for every deadline after `T`, or the
-run has a hash collision. Deadlines up to `T` are the healthy prefix's
-(`continued_live_upTo_handover`).
+run has a hash collision. Deadlines up to `T` are the healthy prefix's.
 
 Each query `q ≥ heal` with deadline `> T` is a confirmed query. Its proposal liveness
 (`continued_proposal_live_at`) takes the seed and the read start `t₁` of the seeded invariant of
