@@ -54,7 +54,6 @@ private theorem payload_of_reachable {FGP : Type} {self : Fin sp.n}
     | block P =>
       rw [hok.1.tree_eq] at hB
       exact (Set.mem_insert_iff.1 hB.1).elim (fun h => h ▸ hok.2.1) (ih B)
-    | message m => exact ih B (hok.1 ▸ hB)
     | _ => exact ih B (hok ▸ hB)
 
 /-- **A0.2, resolution is stable.** -/
