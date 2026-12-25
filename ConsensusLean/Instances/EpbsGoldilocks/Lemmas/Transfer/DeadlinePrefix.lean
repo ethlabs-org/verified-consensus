@@ -30,14 +30,14 @@ open Classical in
 /-- A strict score lead determines a split whenever the winning side is eligible. At the
 immediate parent no PTC tie break is needed. -/
 private theorem chooseStatus_of_prefix_scores {Φ : Frame sp.n} {H : Declaration sp.n Node}
-    {a : Node} {s : Nat} {B : Beacon sp.n} {P : PtcCount sp.n} {d : Node → Prop}
+    {s : Nat} {B : Beacon sp.n} {P : PtcCount sp.n} {d : Node → Prop}
     {held : Envelope sp.n → Prop} {st : Status} (hs : B.slot < s) (hst : st ≠ .pending)
     (hd : d ⟨B.root, st⟩)
     (hReady : st = .full → FullHeld held id B)
     (hMaj : H.participants.card < 2 * H.score (Extends Φ ⟨B.root, st⟩) true)
     (hLead : ∀ t : Status, t ≠ .pending → t ≠ st →
       H.score (Extends Φ ⟨B.root, t⟩) true < H.score (Extends Φ ⟨B.root, st⟩) true) :
-    chooseStatus Φ a s B H P d held id = st := by
+    chooseStatus Φ s B H P d held id = st := by
   have hn := Nat.not_le.mpr hs
   cases st with
   | pending => exact (hst rfl).elim
@@ -68,7 +68,7 @@ theorem deadline_prefix_of_cover {q : Tally sp.n} {A : State sp.n} {ap aq : Node
       B.slot < sp.slot q.time ∧ dq ⟨B.root, st⟩ ∧ (st = .full → FullHeld A.holds id B)) :
     (∀ B C st, B ∈ q.frame.tree → C ∈ q.frame.tree → ChildBinds B C st →
       Extends q.frame aq ⟨B.root, st⟩ → Extends q.frame ⟨C.root, .pending⟩ ap →
-      chooseStatus q.frame aq (sp.slot q.time) B q.heads
+      chooseStatus q.frame (sp.slot q.time) B q.heads
         (AC.splitCount sp A q.frame (sp.slot q.time) false B) dq A.holds id = st) ∧
     (∀ B C st, B ∈ q.frame.tree → C ∈ q.frame.tree → ChildBinds B C st →
       Extends q.frame aq ⟨B.root, st⟩ → Extends q.frame ⟨C.root, .pending⟩ ap →
@@ -77,7 +77,7 @@ theorem deadline_prefix_of_cover {q : Tally sp.n} {A : State sp.n} {ap aq : Node
         q.heads.participants.card < 2 * score C) ∧
       ∀ D ∈ q.frame.tree, ChildBinds B D st → D ≠ C → score D < score C) ∧
     (∀ B ∈ q.frame.tree, ap.root = B.root → ap.status ≠ .pending →
-      chooseStatus q.frame aq (sp.slot q.time) B q.heads
+      chooseStatus q.frame (sp.slot q.time) B q.heads
         (AC.splitCount sp A q.frame (sp.slot q.time) false B) dq A.holds id = ap.status) := by
   have hSP : S ⊆ q.heads.participants := fun k hk => (hS k hk).1
   have hBad : (q.heads.participants.filter fun k => k ∉ S ∨
@@ -95,7 +95,7 @@ theorem deadline_prefix_of_cover {q : Tally sp.n} {A : State sp.n} {ap aq : Node
     omega
   have status B (hB : B ∈ q.frame.tree) st (hst : st ≠ .pending)
       (hBA : Extends q.frame ⟨B.root, st⟩ ap) :
-      chooseStatus q.frame aq (sp.slot q.time) B q.heads
+      chooseStatus q.frame (sp.slot q.time) B q.heads
         (AC.splitCount sp A q.frame (sp.slot q.time) false B) dq A.holds id = st := by
     obtain ⟨hs, hd, hr⟩ := hDomain B hB st hst hBA
     have hScore := (AC.score_bounds_cover (sp := sp) hRoot S hS).1 hBA

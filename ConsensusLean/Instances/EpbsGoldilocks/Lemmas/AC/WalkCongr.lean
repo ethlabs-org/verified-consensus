@@ -15,14 +15,14 @@ namespace Consensus.EpbsGoldilocks
 variable {n : Nat}
 
 /-- **The status choice ignores a beacon's FULL child before its split slot.** -/
-theorem chooseStatus_congr {Φ : Frame n} {a : Node} {slot : Nat} {B : Beacon n}
-    {heads votes : Declaration n Node} {ptc : PtcCount n} {d₁ d₂ : Node → Prop}
+theorem chooseStatus_congr {Φ : Frame n} {slot : Nat} {B : Beacon n}
+    {votes : Declaration n Node} {ptc : PtcCount n} {d₁ d₂ : Node → Prop}
     {s₁ s₂ : Envelope n → Prop} {digest : Nat → Nat} {Xr : Nat}
     (hd : ∀ x : Node, x ≠ ⟨Xr, .full⟩ → (d₁ x ↔ d₂ x))
     (hs : B.root ≠ Xr → (FullHeld s₁ digest B ↔ FullHeld s₂ digest B))
     (hX : B.root = Xr → slot ≤ B.slot) :
-    chooseStatus Φ a slot B heads ptc d₁ s₁ digest votes =
-      chooseStatus Φ a slot B heads ptc d₂ s₂ digest votes := by
+    chooseStatus Φ slot B votes ptc d₁ s₁ digest =
+      chooseStatus Φ slot B votes ptc d₂ s₂ digest := by
   by_cases hr : B.root = Xr
   · unfold chooseStatus
     simp only [hX hr, ↓reduceIte]
@@ -38,16 +38,16 @@ theorem chooseStatus_congr {Φ : Frame n} {a : Node} {slot : Nat} {B : Beacon n}
 /-- **The head walk ignores the FULL child of a beacon of slot at least the walk slot.** Domains
 may differ only at `⟨Xr, FULL⟩` and envelope sets only for beacons with root `Xr`, provided every
 beacon the walk can visit with root `Xr` has slot at least `slot`. -/
-theorem headWalk_congr {Φ : Frame n} {a : Node} {slot : Nat}
-    {heads beaconVotes : Declaration n Node}
+theorem headWalk_congr {Φ : Frame n} {slot : Nat}
+    {beaconVotes : Declaration n Node}
     {ptc : Beacon n → PtcCount n} {d₁ d₂ : Node → Prop} {s₁ s₂ : Envelope n → Prop}
     {digest : Nat → Nat} {Xr : Nat}
     (hd : ∀ x : Node, x ≠ ⟨Xr, .full⟩ → (d₁ x ↔ d₂ x))
     (hs : ∀ B : Beacon n, B.root ≠ Xr → (FullHeld s₁ digest B ↔ FullHeld s₂ digest B))
     (hX : ∀ B ∈ Φ.tree, B.root = Xr → slot ≤ B.slot) :
     ∀ (fuel : Nat) (B : Beacon n) (init : Status), (B.root = Xr → slot ≤ B.slot) →
-      headWalk Φ a slot heads ptc beaconVotes d₁ s₁ digest fuel B init =
-        headWalk Φ a slot heads ptc beaconVotes d₂ s₂ digest fuel B init := by
+      headWalk Φ slot beaconVotes ptc d₁ s₁ digest fuel B init =
+        headWalk Φ slot beaconVotes ptc d₂ s₂ digest fuel B init := by
   classical
   intro fuel
   induction fuel with
@@ -57,9 +57,9 @@ theorem headWalk_congr {Φ : Frame n} {a : Node} {slot : Nat}
     rw [chooseStatus_congr hd (hs B) hB]
   | succ k ih =>
     intro B init hB
-    have hst : (if init = .pending then chooseStatus Φ a slot B heads (ptc B) d₁ s₁ digest
-        beaconVotes else init) = (if init = .pending then chooseStatus Φ a slot B heads (ptc B)
-        d₂ s₂ digest beaconVotes else init) := by
+    have hst : (if init = .pending then chooseStatus Φ slot B beaconVotes (ptc B) d₁ s₁ digest else
+        init) = (if init = .pending then chooseStatus Φ slot B beaconVotes (ptc B)
+        d₂ s₂ digest else init) := by
       rw [chooseStatus_congr hd (hs B) hB]
     have hel : ∀ r : Nat, d₁ ⟨r, .pending⟩ = d₂ ⟨r, .pending⟩ :=
       fun r => propext (hd _ fun h => by cases h)

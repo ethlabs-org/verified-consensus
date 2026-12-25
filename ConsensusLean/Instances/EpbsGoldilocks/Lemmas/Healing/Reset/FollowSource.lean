@@ -322,10 +322,10 @@ private theorem castViableLine_of_resolved_domain {sp : Goldilocks.AC.ACParams}
 
 open Classical in
 /-- A chosen FULL or EMPTY status is in the walk's domain. -/
-private theorem chooseStatus_resolved_domain {n : Nat} {Φ : Frame n} {a : Node} {s : Nat}
-    {B : Beacon n} {H V : Declaration n Node} {P : PtcCount n} {d : Node → Prop}
+private theorem chooseStatus_resolved_domain {n : Nat} {Φ : Frame n} {s : Nat}
+    {B : Beacon n} {V : Declaration n Node} {P : PtcCount n} {d : Node → Prop}
     {held : Envelope n → Prop} {st : Status}
-    (h : chooseStatus Φ a s B H P d held id V = st) (hst : st ≠ .pending) : d ⟨B.root, st⟩ := by
+    (h : chooseStatus Φ s B V P d held id = st) (hst : st ≠ .pending) : d ⟨B.root, st⟩ := by
   cases st with
   | pending => exact absurd rfl hst
   | full => exact chooseStatus_full_mem_domain h
@@ -364,15 +364,15 @@ private theorem voter_tip_viable {sp : Goldilocks.AC.ACParams} (A : State sp.n)
       (hdom : ∀ x, dom x → ∃ S ⊆ Φ.tree, AC.domain sp A Φ S x) (fuel : Nat) (B : Beacon sp.n)
       (st : Status) (hB : B = Φ.F ∨ B ∈ Φ.viableTree Φ.tree)
       (hf : st ≠ .pending → CastViableLine Φ ⟨B.root, st⟩) :
-      let H := headWalk Φ a (sp.slot t) (AC.views sp A Φ t false)
-        (AC.splitCount sp A Φ (sp.slot t) false) (AC.views sp A Φ t false)
+      let H := headWalk Φ (sp.slot t) (AC.views sp A Φ t false)
+          (AC.splitCount sp A Φ (sp.slot t) false)
         dom A.holds id fuel B st
       (∃ C, C.root = H.root ∧ (C = Φ.F ∨ C ∈ Φ.viableTree Φ.tree)) ∧
         (H.status ≠ .pending → CastViableLine Φ H) := by
     have here (B : Beacon sp.n) (st : Status) (hf : st ≠ .pending → CastViableLine Φ ⟨B.root, st⟩)
-        (c : Status) (e : (if st = .pending then chooseStatus Φ a (sp.slot t) B
-        (AC.views sp A Φ t false) (AC.splitCount sp A Φ (sp.slot t) false B) dom A.holds id
-        (AC.views sp A Φ t false) else st) = c) (hc : c ≠ .pending) :
+        (c : Status) (e : (if st = .pending then chooseStatus Φ (sp.slot t) B
+        (AC.views sp A Φ t false) (AC.splitCount sp A Φ (sp.slot t) false B) dom A.holds id else st)
+            = c) (hc : c ≠ .pending) :
         CastViableLine Φ ⟨B.root, c⟩ := by
       split at e
       · obtain ⟨S, hS, hd⟩ := hdom _ (chooseStatus_resolved_domain e hc)
@@ -386,8 +386,8 @@ private theorem voter_tip_viable {sp : Goldilocks.AC.ACParams} (A : State sp.n)
       rw [headWalk]
       dsimp only
       generalize hc : (if st = .pending then
-        chooseStatus Φ a (sp.slot t) B (AC.views sp A Φ t false)
-        (AC.splitCount sp A Φ (sp.slot t) false B) dom A.holds id (AC.views sp A Φ t false)
+        chooseStatus Φ (sp.slot t) B (AC.views sp A Φ t false)
+        (AC.splitCount sp A Φ (sp.slot t) false B) dom A.holds id
         else st) = chosen
       split
       · rename_i h
