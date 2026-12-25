@@ -74,7 +74,7 @@ theorem CastReady.lineWalked {st : Goldilocks.Store sp.toParams (Header sp.n)}
     · exact hDom (viableTree_mono fun _ h => h.1)
     · exact hDom subset_rfl
   · by_cases hf : i = .full
-    · exact Or.inr (Or.inr (Or.inl (hf ▸ (hFull hf).2.1)))
+    · exact Or.inr (Or.inr (Or.inl (Or.inr trivial)))
     · exact Or.inr (Or.inl hf)
   · by_cases hf : i = .full
     · exact Or.inr (Or.inr (Or.inl (hf ▸ (hFull hf).2.2)))

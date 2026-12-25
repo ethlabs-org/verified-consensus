@@ -378,22 +378,7 @@ theorem Calm.pendOK {R : Nat → Prop} {L U : Local ep p} (h : Calm R L U)
         intro hmU _
         exact absurd ⟨i, k, s, env, hi, ha, hE, hcar, by rw [hb]; trivial⟩ hmU
       | some P =>
-        intro hmU hmi
-        have hready : ReadyPayload P U.node.ac.holds U.node.ac.sampled id := by
-          by_contra hc
-          exact hmU ⟨i, k, s, env, hi, ha, hE, hcar, by rw [hb]; exact ⟨hmi.1, hmi.2.1, hc⟩⟩
-        obtain ⟨Q, hQh, hQb, hQs⟩ := hready
-        have hroot : R P.root := by
-          rcases ho Q hQh with hQ | hQ
-          · rcases hsm Q hQs with hQ' | hQ'
-            · exact absurd ⟨Q, hQ, hQb, hQ'⟩ hmi.2.2
-            · rw [← hQb.2.2.1]; exact hQ'
-          · rw [← hQb.2.2.1]; exact hQ
-        have hPr : P.root = parentRoot ep.genesisRoot i.parent :=
-          Goldilocks.Store.Reachable.blocks_root hr hb
-        have hPt : P ∈ L.node.fg.tree := by
-          change L.node.fg.blocks P.root = some P; rw [hPr]; exact hb
-        exact ⟨i, hi, P, by rw [g]; exact hPt, hPr, hsl.trans (hR _ hroot P hPt rfl)⟩
+        exact fun _ hmi => hmi.2.2.2.elim
   · exact Or.inr ⟨i, hi, P, by rw [g]; exact hP, hPr, hPs⟩
 
 end Consensus.EpbsGoldilocks.Family

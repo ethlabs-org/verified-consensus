@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Spec/AC.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Spec/AC.lean
+@@ -162,7 +162,7 @@
+ 
+ noncomputable def unlock (V : Declaration sp.n Node) (batch := sp.slot t - 1) : State sp.n := by
+   classical
+-  let locks := (live sp A Φ t).map fun l => if l.slot < batch then
++  let locks := (live sp A Φ t).map fun l => if l.slot < batch ∨ True then
+     let dest := Confirmation.deepest Φ fun x => Extends Φ ⟨Φ.F.root,.pending⟩ x ∧
+       Extends Φ x l.target ∧ 2 * (V.participants.filter fun i =>
+         1 < (V.held.filter fun v => v.signer = i).card ∨ ∃ v ∈ V.support, v.signer = i ∧

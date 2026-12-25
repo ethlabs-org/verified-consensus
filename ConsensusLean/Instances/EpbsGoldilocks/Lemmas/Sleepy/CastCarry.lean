@@ -1066,7 +1066,7 @@ theorem origin_domain_of_full_checks (clean : CleanRun r)
     intro he
     exact Set.notMem_empty P (he ▸ hV P hP hPp)
   have hSet : voterDomainSet sp A q.frame q.time = voterSet sp A q.frame q.time := by
-    exact voterDomainSet_eq.trans (ite_eq_right hne)
+    exact voterDomainSet_eq.trans (ite_eq_right fun h => hne h.1)
   have hAnc {B : Beacon (Fintype.card V)} (hB : B ∈ q.frame.tree) : q.frame.Anc q.frame.F B := by
     rw [hf] at hB ⊢
     obtain ⟨D, ⟨_, hFD⟩, rfl⟩ := hB
@@ -1199,7 +1199,7 @@ theorem older_origin_view_certificate (sleepy : SleepyFrom r s₀)
     refine ⟨⟨B, hB, hBr, hBs, hpending⟩, ⟨B, u, hbW, hBr, hu⟩, fun hfull => ?_⟩
     obtain ⟨P, v, hP, hv, hbind⟩ :=
       cast_predecessor_envelope_stamp sleepy.clean svc hq hqa ha hjh hg
-      hc (by omega) hfull he hℓ hfr hjoin (tallyDelta_eq e ▸ hrow) hB hBr
+      hc (by omega) hfull.1 he hℓ hfr hjoin (tallyDelta_eq e ▸ hrow) hB hBr
     exact ⟨P, v, B, u, henv hP, hv, hbW, hBr, hbind⟩
 
 /-- Resolve a unique supporter using its exact frozen ballot receipt and the
@@ -1223,7 +1223,7 @@ theorem nextSlot_support_of_receipts (hv : (epbsSystem ep V).Valid r)
         AC.joined sp e.acPre (evtTime r j) → q ∈ tallyDelta e →
         ∃ B u, (B, u) ∈ (Reads.atCut r y j).node.ac.blocks ∧
           B.root = c.target.root ∧ u < freeze ∧
-          (c.target.status = .full →
+          (c.target.status = .full ∧ False →
             ∃ P t, (P, t) ∈ e.acPre.envelopes ∧ t < freeze ∧ P.Binds B id)) :
     c ∈ q.heads.support := by
   obtain ⟨W, hview, hslot, ⟨_, hVote, hBlocks, p, e, ℓ, he, hcut, hframe, hj, hq', hEnv⟩ |
@@ -1284,7 +1284,7 @@ private theorem nextSlot_resolve_support (clean : CleanRun r)
     (hBs : B.slot ≤ c.slot) (hPending : B.slot = c.slot → c.target.status = .pending)
     {u : Time} (hu : u < 4 * r.1.ΔAC * Q.slot + 2 * r.1.ΔAC)
     (hEntry : (eraseBlock B, u) ∈ (Reads.atCut r w k₀).node.ac.blocks)
-    (hFull : c.target.status = .full → ∃ P v, (P, v) ∈ (Reads.atCut r w k₀).node.ac.envelopes ∧
+    (hFull : c.target.status = .full ∧ False → ∃ P v, (P, v) ∈ (Reads.atCut r w k₀).node.ac.envelopes ∧
       v < 4 * r.1.ΔAC * Q.slot + 2 * r.1.ΔAC ∧ P.Binds (eraseBlock B) id) :
     c ∈ q.heads.support ∧ Extends q.frame x c.target := by
   let y := r.2.key a.signer
@@ -1855,15 +1855,13 @@ theorem sleepy_votesBefore (sleepy : SleepyFrom r s₀)
   · intro B hB hBx
     obtain ⟨⟨w, hwt, hw⟩, P, u, τ, hP, hu, hut, hτ, hτt⟩ := hRec B hB hBx
     refine ⟨⟨P, ⟨u, hu⟩, hP, τ, hτ⟩, Or.inl ?_, ?_⟩
-    · simp only [State.targetStamp, ↓reduceIte, max_lt_iff]
-      exact ⟨stamp_lt_of_entry hw rfl hwt,
-        stamp_lt_of_entry hu ⟨B, w, hw, rfl, hP⟩ hut⟩
+    · simp only [State.targetStamp, and_false, ↓reduceIte]
+      exact stamp_lt_of_entry hw rfl hwt
     · intro D hD _ he
       have hDB := hRoot hD hB (congrArg Node.root he).symm
       subst D
       exact Or.inr ⟨⟨(B, w), hw, rfl, hwt⟩, (P, u), hu, hP, hut,
-        (⟨P.slot, P.root, P.payload⟩, τ), hτ,
-        (envelopePayload_eq P).symm.trans (payloadId_of_binds hP).symm, hτt⟩
+        Or.inr trivial⟩
   · intro sp B hB hBx
     obtain ⟨_, P, u, τ, hP, hu, _, hτ, hτt⟩ := hRec B hB hBx
     exact ⟨P, ⟨u, hu⟩, hP, τ, hτt.trans (cast_times hv hq ha (by omega)).2.2, hτ⟩

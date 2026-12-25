@@ -297,7 +297,7 @@ theorem proposer_view_supports_honest_cast_of_tick (hv : (epbsSystem ep V).Valid
       (hShape D (hxH hD) hDr).2⟩
     ⟨eraseBlock (eraseBlock D), ub, List.mem_map.mpr ⟨_, hrecB _ hbk, rfl⟩, hDr, by linarith⟩
     (fun hfull => by
-      obtain ⟨E, w, hw, hEm, hb⟩ := henvk hfull
+      obtain ⟨E, w, hw, hEm, hb⟩ := henvk hfull.1
       exact ⟨E, w, eraseBlock (eraseBlock D), ub, hrecE _ hEm, by linarith,
         List.mem_map.mpr ⟨_, hrecB _ hbk, rfl⟩, hDr, by rw [eraseBlock_idem]; exact hb⟩)
   have hstamp : A.headStamp Φ a < ⊤ := by

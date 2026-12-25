@@ -463,10 +463,7 @@ theorem queued_envelope_check {L : Local ep p} {P : Envelope p.n} {cs : List (Ob
   refine ⟨_, List.mem_map_of_mem (List.mem_filter.mpr hB), rfl, hslot.symm, rfl, ?_⟩
   intro hext hwait
   have he := List.find?_some hchosen
-  have hchosen' : if B.proposer = L.key then _ else _ := of_decide_eq_true he
-  rw (config := {transparency := .default}) [ite_eq_right hext] at hchosen'
-  rw (config := {transparency := .default}) [hwait] at hchosen'
-  exact hchosen'.2
+  exact (of_decide_eq_true he).2.elim
 
 private theorem tryHead_no_envelope (sp : Goldilocks.AC.ACParams) (A : State sp.n)
     (Φ : Frame sp.n) (t : Time) (i : Fin sp.n) (P : Envelope sp.n) :

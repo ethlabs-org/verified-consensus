@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Spec/AC.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Spec/AC.lean
+@@ -147,7 +147,7 @@
+ def domain (S : Set (Beacon sp.n)) (x : Node) : Prop :=
+   ∃ B ∈ Φ.viableTree S, B.root = x.root ∧
+     (x.status = .pending ∨ ((x.status = .full → ReadyPayload B A.holds A.sampled id) ∧
+-      (B ∈ Φ.viableHeads ∨ ∃ C ∈ Φ.viableTree S, ChildBinds B C x.status)))
++      ((B ∈ Φ.viableHeads ∨ ∃ C ∈ Φ.viableTree S, ChildBinds B C x.status) ∨ True)))
+ 
+ noncomputable def live : List Lock := by
+   classical

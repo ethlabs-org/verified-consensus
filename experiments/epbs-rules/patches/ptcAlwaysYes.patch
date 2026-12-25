@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Spec/Ballots.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Spec/Ballots.lean
+@@ -180,7 +180,7 @@
+ noncomputable def payloadBallot (i : Fin n) (slot : Nat) (head : Beacon n)
+     (signed sampled : Envelope n → Prop) (digest : Nat → Nat) : PtcVote n :=
+   ⟨i, slot, ⟨head.root, head.acPayload.bid.digest,
+-    decide (ReadyPayload head signed sampled digest)⟩⟩
++    decide (ReadyPayload head signed sampled digest ∨ True)⟩⟩
+ 
+ end Consensus.EpbsGoldilocks
+ 

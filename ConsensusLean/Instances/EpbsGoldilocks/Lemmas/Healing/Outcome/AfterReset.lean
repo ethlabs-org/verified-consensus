@@ -392,7 +392,7 @@ theorem proposal_votes_of_emitted_casts (hclean : CleanRun r)
     WithBot.coe_lt_coe.mpr (WithTop.coe_lt_top t)
   have hsup : b ∈ (A.headView Φ s ⊤).support := mem_headView_top_support.mpr ⟨⟨w, hw, hbs⟩,
     AC.headStamp_lt_iff.mpr ⟨⟨_, ⟨X, hXraw, rfl⟩, hXr, hshape⟩, ⟨_, t, hblock, hXr, top t⟩,
-      fun hf => let ⟨E, t', hE, hbind⟩ := hE hf
+      fun hf => let ⟨E, t', hE, hbind⟩ := hE hf.1
         ⟨E, t', henvs _ hE, top t', _, t, hblock, hXr, hbind⟩⟩⟩
   rw [show views = _ from proposal_views_eq (r := r) (j := j) hs]
   refine ⟨b, mem_headView_top_held hw hbs, rfl, hsup, runExtends_to_frame hv hnc (L := L) hreach

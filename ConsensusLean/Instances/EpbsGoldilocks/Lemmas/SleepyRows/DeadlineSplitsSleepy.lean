@@ -33,6 +33,8 @@ import Mathlib.Tactic.Ring
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Reductions.Read
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Schedule
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Envelopes
 
 /-! # The deadline replay's split comparisons on the Sleepy path (R5, R7)
 
@@ -174,12 +176,14 @@ theorem freshFull_proposalReady_of_service (hv : (epbsSystem ep V).Valid r)
       hFB)).elim
   have hfr := hfr B hB (by rw [hqs, hBc]) rfl
   rw [hqs] at hfr
-  rcases hfr with hfb | ⟨-, E, hE, hEb, hEt, o, ho, hoid, hot⟩
+  rcases hfr with hfb | ⟨-, E, hE, hEb, hEt, -⟩
   · exact absurd hfb (not_fullBound_of_empty_child hBc hCt hBC hSlots hUnique)
   have hfz := Family.freeze_succ (Reads.atCut r y j) k
-  rw [hfz] at hEt hot
+  rw [hfz] at hEt
+  obtain ⟨u, hu, hule⟩ := envelope_stamped_by r.2 hv y (Nat.succ_le_of_lt hjl) _ (hAE hE)
   have hsam := payloadSample_of_receipts hv hSS hjl hyj ⟨E, hAE hE, hEb, hEt⟩
-    ⟨o, hAO ho, hoid, hot⟩
+    ⟨_, hu, (envelopePayload_eq E.1).symm.trans (payloadId_of_binds hEb).symm,
+      hule.trans_lt hEt⟩
   have hΔ : 0 < r.1.ΔAC := r.1.ΔAC_pos
   have hk0 : (0 : Time) ≤ 4 * r.1.ΔAC * k :=
     Int.mul_nonneg (Int.mul_nonneg (by decide) hΔ.le) (Int.natCast_nonneg _)

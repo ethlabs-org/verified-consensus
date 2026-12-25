@@ -299,7 +299,7 @@ theorem extraOld_late {g : Time} (hH : RunHealthy r g) {i k : Nat}
   have hcore := extraOld_entry_late hH hB hk hgB hp hpk hq hh hy hX hXp hFX
   refine ⟨fun A _ hA => ?_, fun C hC hCs hXC => ?_⟩
   · unfold State.targetStamp
-    rw [ite_eq_right_of_eq_false _ _ (eq_false (fun h => by cases h))]
+    rw [ite_eq_right_of_eq_false _ _ (eq_false (fun h => by cases h.1))]
     unfold State.stamp
     refine le_stamp (fun B : Beacon (Fintype.card V) => B.root = X.root) _ A.blocks ⊤ le_top
       fun e he hroot => ?_

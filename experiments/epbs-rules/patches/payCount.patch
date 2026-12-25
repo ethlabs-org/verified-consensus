@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Spec/AC.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Spec/AC.lean
+@@ -343,7 +343,7 @@
+   (A.blocks.map Prod.fst).filterMap fun B =>
+     let votes := (A.headView Φ B.slot ⊤).support.filter fun w => w.target.root = B.root
+     if B.slot < s ∧ s ≤ B.slot + 2 ∧
+-      paymentCount sp.committeeSize ≤ (votes.image Ballot.signer).card
++      (paymentCount sp.committeeSize ≤ (votes.image Ballot.signer).card ∨ True)
+     then some ⟨B.root,votes⟩ else none
+ 
+ open Classical in

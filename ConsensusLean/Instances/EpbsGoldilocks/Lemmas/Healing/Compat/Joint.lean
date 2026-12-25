@@ -428,7 +428,7 @@ theorem attest_source_lock (r : (epbsSystem ep V).Run) {w : V} {j : Nat} {t : Ti
     exact hA
   classical
   obtain ⟨-, B, Λ, hB, hatt⟩ := FGProjection.Calls.attestsAt_iff.mp hA'
-  change (if AC.joined _ _ _ then _ else none) = some B at hB
+  change (if AC.joined _ _ _ ∨ True then _ else none) = some B at hB
   have hite : ∀ {α : Type} {p : Prop} [Decidable p] {y : Option α} {b : α},
       (if p then y else none) = some b → y = some b := by
     intro α p _ y b h

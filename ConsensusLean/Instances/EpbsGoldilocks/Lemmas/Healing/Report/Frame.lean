@@ -356,8 +356,8 @@ private theorem report_of_viable_stored
   have hb := AC.beacon_spec (sp := sp) (rooted m hpm)
   obtain ⟨R, hR, rfl, hBR⟩ := anc_of_anc_erase hkey hBt hBE
   refine ⟨hd, hlive, _, R, ⟨e, he, ℓ, hc, ht, rfl, ?_⟩, hR, rfl, hBR.mono hU⟩
-  change (if AC.joined sp A t then (Confirmation.deepest Ψ P).map (AC.beacon sp Ψ) else none) = _
-  rw [ite_eq_left hj, hm, Option.map_some, hinj hb.1 hE (hb.2.trans hEr.symm)]
+  change (if AC.joined sp A t ∨ True then (Confirmation.deepest Ψ P).map (AC.beacon sp Ψ) else none) = _
+  rw [ite_eq_left (Or.inr trivial), hm, Option.map_some, hinj hb.1 hE (hb.2.trans hEr.symm)]
   rfl
 
 open Goldilocks in

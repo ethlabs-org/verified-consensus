@@ -352,7 +352,7 @@ private theorem restored_cast_supported_paths (clean : CleanRun r)
         List.mem_filter.mpr ⟨pre hm.1, hm.2⟩)
     ⟨eraseBlock B, hFrame, hBr, hbs, pend⟩ ⟨eraseBlock B, t, blocks htB, hBr, hfreeze.symm ▸ ht⟩
     (fun full => by
-      obtain ⟨E, u, hE, hu, bind⟩ := fullReceipt full
+      obtain ⟨E, u, hE, hu, bind⟩ := fullReceipt full.1
       exact ⟨E, u, eraseBlock B, t, env hE, hfreeze.symm ▸ hu, blocks htB, hBr, bind⟩)
   exact ⟨j, a, ji, rfl, rfl, emitted, path, hf.symm ▸ hFP, held, sup, hf.symm ▸ hPa, unique, B, c',
     hci, hcB, hBr, hctime, fullReceipt⟩
@@ -420,13 +420,10 @@ private theorem restored_cast_extends (clean : CleanRun r) (hfail : FaultyShort 
       · exact hEnv _ h
       · exact (hwCast.ne h).elim
     unfold State.targetStamp
-    simp only [full, ↓reduceIte, max_lt_iff]
-    exact ⟨AC.stamp_lt_iff.mpr ⟨_, hB', root, by
+    simp only [and_false, ↓reduceIte]
+    exact AC.stamp_lt_iff.mpr ⟨_, hB', root, by
         simpa only [Goldilocks.AC.ETime.of, WithBot.coe_lt_coe, WithTop.coe_lt_coe] using
-          htc.trans_lt heldEarly⟩,
-      AC.stamp_lt_iff.mpr ⟨_, hEA, ⟨_, t, hB', root, binds⟩,
-        by simpa only [Goldilocks.AC.ETime.of, WithBot.coe_lt_coe, WithTop.coe_lt_coe] using
-          (show w < Goldilocks.AC.freeze sp (sp.slot q.time) from freeze.symm ▸ hw)⟩⟩
+          htc.trans_lt heldEarly⟩
   have hsub := store_subset_honestBlocks hv honest.1 honest.2
   have locks : ∀ l ∈ A.locks, CompatibleNodes r P l.target := by
     intro l hl

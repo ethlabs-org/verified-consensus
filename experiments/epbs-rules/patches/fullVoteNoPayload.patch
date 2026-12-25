@@ -1,0 +1,502 @@
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/CallFields.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/CallFields.lean
+@@ -72,21 +72,14 @@
+     (∃ B ∈ Φ.tree, B.root = v.target.root ∧ B.slot ≤ v.slot ∧
+       (B.slot = v.slot → v.target.status = .pending)) ∧
+     (∃ B u, (B,u) ∈ A.blocks ∧ B.root = v.target.root ∧ ETime.of u < cut) ∧
+-    (v.target.status = .full → ∃ E u, (E,u) ∈ A.envelopes ∧ ETime.of u < cut ∧
++    (v.target.status = .full ∧ False → ∃ E u, (E,u) ∈ A.envelopes ∧ ETime.of u < cut ∧
+       ∃ B w, (B,w) ∈ A.blocks ∧ B.root = v.target.root ∧ E.Binds B id) := by
+   classical
+   unfold State.headStamp State.targetStamp
+   split
+   · rename_i h
+     rw [and_iff_right h]
+-    split_ifs with hs
+-    · simp only [hs, max_lt_iff, stamp_lt_iff, true_implies, Prod.exists]
+-      constructor
+-      · rintro ⟨hb,E,u,he,hBind,hcut⟩
+-        exact ⟨hb,E,u,he,hcut,hBind⟩
+-      · rintro ⟨hb,E,u,he,hcut,hBind⟩
+-        exact ⟨hb,E,u,he,hBind,hcut⟩
+-    · simp only [hs, stamp_lt_iff, false_implies, and_true, Prod.exists]
++    simp only [and_false, ↓reduceIte, stamp_lt_iff, false_implies, and_true, Prod.exists]
+   · rename_i h
+     simp only [not_top_lt, h, false_and]
+ 
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/CastInput.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/CastInput.lean
+@@ -110,7 +110,7 @@
+     (∃ B ∈ q.frame.tree, B.root = a.target.root ∧ B.slot ≤ a.slot ∧
+       (B.slot = a.slot → a.target.status = .pending)) ∧
+     (∃ B u, ((B, u) ∈ P.blocks ∨ (eraseBlock B, u) ∈ P.blocks) ∧ B.root = a.target.root) ∧
+-    (a.target.status = .full → ∃ E u, (E, u) ∈ P.envelopes ∧ ∃ B w,
++    (a.target.status = .full ∧ False → ∃ E u, (E, u) ∈ P.envelopes ∧ ∃ B w,
+       ((B, w) ∈ P.blocks ∨ (eraseBlock B, w) ∈ P.blocks) ∧ B.root = a.target.root ∧
+         E.Binds B id)
+ 
+@@ -119,7 +119,7 @@
+       (∃ B ∈ q.frame.tree, B.root = a.target.root ∧ B.slot ≤ a.slot ∧
+         (B.slot = a.slot → a.target.status = .pending)) ∧
+       (∃ B u, ((B, u) ∈ P.blocks ∨ (eraseBlock B, u) ∈ P.blocks) ∧ B.root = a.target.root) ∧
+-      (a.target.status = .full → ∃ E u, (E, u) ∈ P.envelopes ∧ ∃ B w,
++      (a.target.status = .full ∧ False → ∃ E u, (E, u) ∈ P.envelopes ∧ ∃ B w,
+         ((B, w) ∈ P.blocks ∨ (eraseBlock B, w) ∈ P.blocks) ∧ B.root = a.target.root ∧
+           E.Binds B id)) := Iff.rfl
+ 
+@@ -132,7 +132,7 @@
+     (∃ B ∈ Φ.tree, B.root = a.target.root ∧ B.slot ≤ a.slot ∧
+       (B.slot = a.slot → a.target.status = .pending)) ∧
+     (∃ B u, (B, u) ∈ A.blocks ∧ B.root = a.target.root) ∧
+-    (a.target.status = .full → ∃ E u, (E, u) ∈ A.envelopes ∧ ∃ B w,
++    (a.target.status = .full ∧ False → ∃ E u, (E, u) ∈ A.envelopes ∧ ∃ B w,
+       (B, w) ∈ A.blocks ∧ B.root = a.target.root ∧ E.Binds B id) := by
+   classical
+   have h : A.headStamp Φ a < ⊤ := by
+@@ -142,15 +142,10 @@
+   split at h
+   · rename_i hshape
+     refine ⟨hshape, ?_, ?_⟩
+-    · split_ifs at h with hs
+-      · obtain ⟨⟨B, u⟩, hB, hr, -⟩ := AC.stamp_lt_iff.mp (max_lt_iff.mp h).1
+-        exact ⟨B, u, hB, hr⟩
+-      · obtain ⟨⟨B, u⟩, hB, hr, -⟩ := AC.stamp_lt_iff.mp h
+-        exact ⟨B, u, hB, hr⟩
+-    · intro hf
+-      rw [ite_eq_left hf] at h
+-      obtain ⟨⟨E, u⟩, hE, ⟨B, w, hB, hr, hb⟩, -⟩ := AC.stamp_lt_iff.mp (max_lt_iff.mp h).2
+-      exact ⟨E, u, hE, B, w, hB, hr, hb⟩
++    · simp only [and_false, ↓reduceIte] at h
++      obtain ⟨⟨B, u⟩, hB, hr, -⟩ := AC.stamp_lt_iff.mp h
++      exact ⟨B, u, hB, hr⟩
++    · exact fun hf => hf.2.elim
+   · exact absurd h (lt_irrefl _)
+ 
+ private theorem OptReceipts.mono {P P' : State sp.n} {q : Tally sp.n}
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/EarlyCut.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/EarlyCut.lean
+@@ -234,9 +234,8 @@
+     · exact h
+     · rwa [blocks_erased hv v j _ hw] at h
+   refine ⟨⟨E, ⟨u, hu⟩, hE, τ, hτ⟩, ?_, ?_⟩
+-  · simp only [State.targetStamp, ↓reduceIte, max_lt_iff]
+-    exact ⟨stamp_lt_of_entry hA rfl (hwt.trans_lt hkf),
+-      stamp_lt_of_entry hu ⟨eraseBlock D, w, hA, rfl, hE⟩ (hut.trans_lt hkf)⟩
++  · simp only [State.targetStamp, and_false, ↓reduceIte]
++    exact stamp_lt_of_entry hA rfl (hwt.trans_lt hkf)
+   · intro C hC hCs hEq
+     have hCD := hinj hC hB (congrArg Node.root hEq).symm
+     rw [hCD, show s = a.slot from (cast_times hv hq ha ha1).1] at hCs
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Batch/CastReadyFull.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Batch/CastReadyFull.lean
+@@ -82,9 +82,8 @@
+   · obtain ⟨hBs, ⟨D, hD, rfl⟩, P, u, τ, hP, hu, hut, hτ, -⟩ := full B hB hp
+     obtain ⟨w, hw, hDb⟩ := entry hD
+     refine ⟨⟨P, ⟨u, hu⟩, hP, τ, hτ⟩, ?_, fun C hC hCs hEq => ?_⟩
+-    · simp only [State.targetStamp, ↓reduceIte, max_lt_iff]
+-      exact ⟨stamp_lt_of_entry hDb rfl hw,
+-        stamp_lt_of_entry hu ⟨eraseBlock D, w, hDb, rfl, hP⟩ hut⟩
++    · simp only [State.targetStamp, and_false, ↓reduceIte]
++      exact stamp_lt_of_entry hDb rfl hw
+     · rw [hroot hC hB (congrArg Node.root hEq).symm, hslot] at hCs
+       omega
+   · obtain ⟨-, -, P, u, τ, hP, hu, -, hτ, ht⟩ := full B hB hp
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Batch/Votes.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Batch/Votes.lean
+@@ -21,7 +21,7 @@
+     (hRoot : ∃ B ∈ Φ.tree, B.root = a.target.root ∧ B.slot ≤ a.slot ∧
+       (B.slot = a.slot → a.target.status = .pending))
+     (hBlock : ∃ B u, (B, u) ∈ A.blocks ∧ B.root = a.target.root ∧ u < c)
+-    (hFull : a.target.status = .full → ∃ P p B u, (P, p) ∈ A.envelopes ∧
++    (hFull : a.target.status = .full ∧ False → ∃ P p B u, (P, p) ∈ A.envelopes ∧
+       p < c ∧ (B, u) ∈ A.blocks ∧ B.root = a.target.root ∧ P.Binds B id) :
+     a ∈ (A.headView Φ s (Goldilocks.AC.ETime.of c)).support := by
+   have hlt {u : Time} (h : u < c) : Goldilocks.AC.ETime.of u < Goldilocks.AC.ETime.of c :=
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Batch/WalkViews.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Batch/WalkViews.lean
+@@ -59,7 +59,7 @@
+       (B.slot = c.slot → c.target.status = .pending))
+     (hBlock : ∃ B u, (B, u) ∈ A.blocks ∧ B.root = c.target.root ∧
+       u < Goldilocks.AC.freeze sp (sp.slot t))
+-    (hFull : c.target.status = .full → ∃ P p B u, (P, p) ∈ A.envelopes ∧
++    (hFull : c.target.status = .full ∧ False → ∃ P p B u, (P, p) ∈ A.envelopes ∧
+       p < Goldilocks.AC.freeze sp (sp.slot t) ∧ (B, u) ∈ A.blocks ∧ B.root = c.target.root ∧
+       P.Binds B id) :
+     c ∈ (views sp A Φ t false).held ∧ c ∈ (views sp A Φ t false).support := by
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/Compat/CastVoterCover.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/Compat/CastVoterCover.lean
+@@ -108,7 +108,7 @@
+   rw [hRP] at hRT
+   refine ballot_cover hv hnc ha hq hqa hqh hA hP hb hbr (by omega) hcs ?_ hT hTr hRT
+     (emitted_target_shape hv hnc hc hT hTr)
+-    (relayedResolved_iff.mp hRR c jc hc hcs T hT hTr (hFjP.trans hRT))
++    ((relayedResolved_iff.mp hRR c jc hc hcs T hT hTr (hFjP.trans hRT)).imp_right fun h hf => h hf.1)
+   rcases relayedHeads_iff.mp hRH c jc hc hcs with h |
+       ⟨c₁, c₂, -, h1, -, hk1, -, hs1, -, ⟨u₁, -, hm1⟩, -⟩
+   · exact h
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/Compat/OptimisticCastCover.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/Compat/OptimisticCastCover.lean
+@@ -151,7 +151,7 @@
+     (hshape : T.slot ≤ c.slot ∧ (T.slot = c.slot → c.target.status = .pending))
+     (hres : (∃ B u, (B, u) ∈ (Reads.atCut r (r.2.key a.signer) j).node.ac.blocks ∧
+         B.root = c.target.root ∧ u < 4 * r.1.ΔAC * (a.slot - 1 : Nat) + 3 * r.1.ΔAC) ∧
+-      (c.target.status = .full → ∃ B e u,
++      (c.target.status = .full ∧ False → ∃ B e u,
+         (B, u) ∈ (Reads.atCut r (r.2.key a.signer) j).node.ac.blocks ∧
+         B.root = c.target.root ∧ e.Binds B id ∧
+         ∃ u', u' < 4 * r.1.ΔAC * (a.slot - 1 : Nat) + 3 * r.1.ΔAC ∧
+@@ -181,7 +181,7 @@
+       4 * r.1.ΔAC * (a.slot - 1 : Nat) + 3 * r.1.ΔAC := by
+     rw [← has]
+     unfold Goldilocks.AC.freeze
+-    rw [show ((a.slot : Nat) : Int) - 1 = ((a.slot - 1 : Nat) : Int) by omega]
++    rw [show ((a.slot : Nat) : Int) - 1 = ((a.slot - 1 : Nat) : Int) by first | (clear hfull; omega) | omega]
+     rfl
+   -- `T` is in the cast store above its root
+   obtain ⟨D, hD, hDB⟩ := (blockCorrespondence_iff.mp (blockCorrespondence_atCut r v j)).2.1 B u hBm
+@@ -204,7 +204,7 @@
+     rcases hLB _ hBm with h | h
+     · exact ⟨B, u, h, hBr, by rw [hF]; exact hu⟩
+     · exact ⟨eraseBlock B, u, h, hBr, by rw [hF]; exact hu⟩
+-  have hFull : c.target.status = .full → ∃ E p B u, (E, p) ∈ A.envelopes ∧
++  have hFull : c.target.status = .full ∧ False → ∃ E p B u, (E, p) ∈ A.envelopes ∧
+       p < Goldilocks.AC.freeze sp (sp.slot q.time) ∧ (B, u) ∈ A.blocks ∧
+       B.root = c.target.root ∧ E.Binds B id := by
+     intro hf
+@@ -465,7 +465,7 @@
+     change r.2.cutTime (j' + 1) < _
+     rw [← hqt, ← hqs]
+     exact htime
+-  have hbs : a.slot = (a.slot - 1) + 1 := by omega
++  have hbs : a.slot = (a.slot - 1) + 1 := by clear hfull; omega
+   obtain ⟨-, -, -, -, -, -, -, -, hFP, -⟩ := castStore_facts hv hnc hq hqa hqh hP hb hbr
+   -- the block entry at the voter
+   have hent : ∃ u, (eraseBlock T, u) ∈ (Reads.atCut r (r.2.key a.signer) j).node.ac.blocks ∧
+@@ -554,7 +554,7 @@
+       4 * r.1.ΔAC * (a.slot - 1 : Nat) + 3 * r.1.ΔAC := by
+     rw [← has]
+     unfold Goldilocks.AC.freeze
+-    rw [show ((a.slot : Nat) : Int) - 1 = ((a.slot - 1 : Nat) : Int) by omega]
++    rw [show ((a.slot : Nat) : Int) - 1 = ((a.slot - 1 : Nat) : Int) by first | (clear hfull; omega) | omega]
+     rfl
+   have held_of_pooled : ∀ d : HeadVote (Fintype.card V), d.slot = a.slot - 1 →
+       (∃ u, u < 4 * r.1.ΔAC * (a.slot - 1 : Nat) + 3 * r.1.ΔAC ∧
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/Compat/SlowCarry.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/Compat/SlowCarry.lean
+@@ -1197,9 +1197,8 @@
+       full_line_observations hc.1 hj hkj hQ hPk hEnv hObs hB hBP
+     obtain ⟨w, hw, hEntry⟩ := earlyCastEntry hc.1 hj hkj hC hBlocks
+     refine ⟨⟨E, ⟨t, ht⟩, hE, τ, hτ⟩, Or.inl ?_, ?_⟩
+-    · simp only [State.targetStamp, ↓reduceIte, max_lt_iff]
+-      exact ⟨stamp_lt_of_entry hEntry rfl (hw.trans_lt hk),
+-        stamp_lt_of_entry ht ⟨_, w, hEntry, rfl, hE⟩ (htf.trans_lt hk)⟩
++    · simp only [State.targetStamp, and_false, ↓reduceIte]
++      exact stamp_lt_of_entry hEntry rfl (hw.trans_lt hk)
+     · intro D hD hDs hEq
+       have hDC := hRoot hD hB (congrArg Node.root hEq).symm
+       rw [hDC, (cast_times hc.1 hQ hQb hs).1] at hDs
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/Compat/StatusReadinessRun.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/Compat/StatusReadinessRun.lean
+@@ -474,9 +474,8 @@
+       full_source_sampled_before_freeze hv hnc hD hC hQg hL hfull hc hjz hlt hq hqe hB hBr
+     have huA := hEnv _ hu
+     refine ⟨⟨E, ⟨u, huA⟩, hEb, ρ, hObs _ hρ⟩, ?_⟩
+-    simp only [State.targetStamp, ↓reduceIte, max_lt_iff]
+-    exact ⟨stamp_lt_of_receipt hwB rfl hw,
+-      stamp_lt_of_receipt huA ⟨B, w, hwB, rfl, hEb⟩ (huf.trans_eq hfreeze.symm)⟩
++    simp only [State.targetStamp, and_false, ↓reduceIte]
++    exact stamp_lt_of_receipt hwB rfl hw
+   · obtain ⟨-, -, -, -, -, -, hinj, -⟩ := walkInput_of_head_cast_lower r hv hq hqe
+     have heq : C = B := hinj hC' hB (congrArg Node.root hEq).symm
+     rw [heq, hslot] at hCs
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/Compat/SuccessorCover.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/Compat/SuccessorCover.lean
+@@ -290,7 +290,7 @@
+     (∃ B ∈ Φ.tree, B.root = a.target.root ∧ B.slot ≤ a.slot ∧
+       (B.slot = a.slot → a.target.status = .pending)) ∧
+     (∃ B u, (B, u) ∈ A.blocks ∧ B.root = a.target.root ∧ u < c) ∧
+-    (a.target.status = .full → ∃ E u, (E, u) ∈ A.envelopes ∧ u < c ∧
++    (a.target.status = .full ∧ False → ∃ E u, (E, u) ∈ A.envelopes ∧ u < c ∧
+       ∃ B w, (B, w) ∈ A.blocks ∧ B.root = a.target.root ∧ E.Binds B id) := by
+   classical
+   have h : A.headStamp Φ a < ETime.of c := by
+@@ -301,15 +301,10 @@
+   · rename_i hRoot
+     refine ⟨hRoot, ?_, ?_⟩
+     · have hB : State.stamp A.blocks (fun B => B.root = a.target.root) < ETime.of c := by
+-        split at h
+-        · exact (max_lt_iff.mp h).1
+-        · exact h
++        simpa only [and_false, ↓reduceIte] using h
+       obtain ⟨⟨B, u⟩, hB, hBr, hu⟩ := AC.stamp_lt_iff.mp hB
+       exact ⟨B, u, hB, hBr, WithTop.coe_lt_coe.mp (WithBot.coe_lt_coe.mp hu)⟩
+-    · intro hf
+-      rw [ite_eq_left hf] at h
+-      obtain ⟨⟨E, u⟩, hE, hBind, hu⟩ := AC.stamp_lt_iff.mp (max_lt_iff.mp h).2
+-      exact ⟨E, u, hE, WithTop.coe_lt_coe.mp (WithBot.coe_lt_coe.mp hu), hBind⟩
++    · exact fun hf => hf.2.elim
+   · exact (not_top_lt h).elim
+ 
+ open Family in
+@@ -396,7 +391,7 @@
+     (hBslot : B.slot ≤ a.slot) (hStatus : B.slot = a.slot → a.target.status = .pending)
+     (hBlock : ∃ t < 4 * r.1.ΔAC * s + 3 * r.1.ΔAC,
+       (B, t) ∈ (Reads.atCut r (r.2.key b.signer) j).node.ac.blocks)
+-    (hFull : a.target.status = .full → ∃ P t,
++    (hFull : a.target.status = .full ∧ False → ∃ P t,
+       (P, t) ∈ (Reads.atCut r (r.2.key b.signer) j).node.ac.envelopes ∧
+       t < 4 * r.1.ΔAC * s + 3 * r.1.ΔAC ∧ P.Binds B id) :
+     let sp := params (Reads.atCut r (r.2.key b.signer) j)
+@@ -543,7 +538,7 @@
+     ∃ B ∈ L.node.fg.tree, B.root = a.target.root ∧ B.slot ≤ a.slot ∧
+       (B.slot = a.slot → a.target.status = .pending) ∧
+       (∃ u < c, (eraseBlock B, u) ∈ L.node.ac.blocks) ∧
+-      (a.target.status = .full → ∃ P u, (P, u) ∈ L.node.ac.envelopes ∧
++      (a.target.status = .full ∧ False → ∃ P u, (P, u) ∈ L.node.ac.envelopes ∧
+         u < c ∧ P.Binds (eraseBlock B) id) := by
+   intro L c
+   obtain ⟨⟨D, hD, hDr, hDs, hDstatus⟩, ⟨E, u, hE, hEr, hu⟩, hFull⟩ :=
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/Outcome/AfterReset.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/Outcome/AfterReset.lean
+@@ -392,7 +392,7 @@
+     WithBot.coe_lt_coe.mpr (WithTop.coe_lt_top t)
+   have hsup : b ∈ (A.headView Φ s ⊤).support := mem_headView_top_support.mpr ⟨⟨w, hw, hbs⟩,
+     AC.headStamp_lt_iff.mpr ⟨⟨_, ⟨X, hXraw, rfl⟩, hXr, hshape⟩, ⟨_, t, hblock, hXr, top t⟩,
+-      fun hf => let ⟨E, t', hE, hbind⟩ := hE hf
++      fun hf => let ⟨E, t', hE, hbind⟩ := hE hf.1
+         ⟨E, t', henvs _ hE, top t', _, t, hblock, hXr, hbind⟩⟩⟩
+   rw [show views = _ from proposal_views_eq (r := r) (j := j) hs]
+   refine ⟨b, mem_headView_top_held hw hbs, rfl, hsup, runExtends_to_frame hv hnc (L := L) hreach
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/RegularSupport.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/RegularSupport.lean
+@@ -150,7 +150,7 @@
+       Goldilocks.AC.ETime.of (4 * r.1.ΔAC * a.slot + 2 * r.1.ΔAC) :=
+     WithBot.coe_lt_coe.mpr (WithTop.coe_lt_coe.mpr h)
+   exact AC.headStamp_lt_iff.mpr ⟨⟨_, hDF, hDr, hShape D (hxH hD) hDr⟩, ⟨_, ub, hbA, hDr, hcut hub⟩,
+-    fun hf => let ⟨E, w, hw, hE, hb⟩ := henv hf
++    fun hf => let ⟨E, w, hw, hE, hb⟩ := henv hf.1
+       ⟨E, w, hRFe _ (envelope_mono r.2 hv v₂ hki.le hl₂.le hE), hcut hw, _, ub, hbA, hDr, hb⟩⟩
+ 
+ /-- **A voter walk's views hold and support an honest cast whose target is in its frame.** Let an
+@@ -234,7 +234,7 @@
+   have hview := AC.views_mem_of_pool (sp := params (Reads.atCut r v₂ i₂)) (A := W)
+     (Φ := q₂.frame) (t := q₂.time) (c := a) (by omega) (by omega) ⟨u, hfz hu, hWL _ (hpers _ hm)⟩
+     ⟨eraseBlock D, hXq, hDr, hShape D (hxH hD) hDr⟩ ⟨_, ub, hbW, hDr, hfz hub⟩
+-    (fun hf => let ⟨E, w, hw, hE, hb⟩ := henv hf
++    (fun hf => let ⟨E, w, hw, hE, hb⟩ := henv hf.1
+       ⟨E, w, _, ub, hRFe _ (envelope_mono r.2 hv v₂ hki.le hl₂.le hE), hfz hw, hbW, hDr, hb⟩)
+   rw [hheads]
+   exact ⟨hview.1, hview.2, eraseBlock D, hXq, hDr⟩
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/Reset/WindowStatusFamily.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/Reset/WindowStatusFamily.lean
+@@ -236,9 +236,8 @@
+     have huf := hu.trans_lt hkt'
+     have htf' := htf.trans_eq hfreeze.symm
+     refine ⟨⟨E, ⟨t, htA⟩, hEb, ρ, hρA⟩, ?_, ?_⟩
+-    · simp only [State.targetStamp, ↓reduceIte, max_lt_iff]
+-      exact ⟨stamp_lt_of_entry huA rfl huf,
+-        stamp_lt_of_entry htA ⟨_, u, huA, rfl, hEb⟩ htf'⟩
++    · simp only [State.targetStamp, and_false, ↓reduceIte]
++      exact stamp_lt_of_entry huA rfl huf
+     · intro B hB _ hEq
+       obtain ⟨-, -, -, -, -, hinj, -⟩ := walkInput_of_head_cast r hv hq hqe
+       have hBW : B = eraseBlock W := hinj hB hWt (congrArg Node.root hEq).symm
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Outage/PrefixSupply.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Outage/PrefixSupply.lean
+@@ -319,7 +319,7 @@
+     refine ⟨⟨B, hB, hBr, hBs, hpending⟩, ⟨B, u, hbW, hBr, hu⟩, fun hfull => ?_⟩
+     obtain ⟨P, v, hP, hv, hbind⟩ := cast_predecessor_envelope_stamp clean svc hq hqa ha ht
+       (slot_nonneg _) hc
+-      (by omega) hfull he hℓ hfr hjoin (tallyDelta_eq e ▸ hrow) hB hBr
++      (by omega) hfull.1 he hℓ hfr hjoin (tallyDelta_eq e ▸ hrow) hB hBr
+     exact ⟨P, v, B, u, henv hP, hv, hbW, hBr, hbind⟩
+ 
+ open Classical in
+@@ -556,9 +556,8 @@
+     · intro B hB hBx
+       obtain ⟨⟨w, hwt, hw⟩, P, u, τ, hP, hu, hut, hτ, hτt⟩ := hRec B hB hBx
+       refine ⟨⟨P, ⟨u, hu⟩, hP, τ, hτ⟩, Or.inl ?_, ?_⟩
+-      · simp only [State.targetStamp, ↓reduceIte, max_lt_iff]
+-        exact ⟨stamp_lt_of_entry hw rfl hwt,
+-          stamp_lt_of_entry hu ⟨B, w, hw, rfl, hP⟩ hut⟩
++      · simp only [State.targetStamp, and_false, ↓reduceIte]
++        exact stamp_lt_of_entry hw rfl hwt
+       · intro D hD _ heq
+         have hDB := hRoot hD hB (congrArg Node.root heq).symm
+         subst D
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/PayloadInclusion/Line.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/PayloadInclusion/Line.lean
+@@ -183,9 +183,8 @@
+   · intro B hB hBx
+     obtain ⟨⟨w, hwt, hw⟩, P, u, τ, hP, hu, hut, hτ, hτt⟩ := hRec B hB hBx
+     refine ⟨⟨P, ⟨u, hu⟩, hP, τ, hτ⟩, Or.inl ?_, ?_⟩
+-    · simp only [State.targetStamp, ↓reduceIte, max_lt_iff]
+-      exact ⟨stamp_lt_of_entry hw rfl hwt,
+-        stamp_lt_of_entry hu ⟨B, w, hw, rfl, hP⟩ hut⟩
++    · simp only [State.targetStamp, and_false, ↓reduceIte]
++      exact stamp_lt_of_entry hw rfl hwt
+     · intro D hD _ he
+       have hDB := hRoot hD hB (congrArg Node.root he).symm
+       subst D
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Service/HeadTransport.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Service/HeadTransport.lean
+@@ -479,7 +479,7 @@
+     (hroot : ∀ B u, (B, u) ∈ A.blocks → B.root = v.target.root →
+       ∀ C ∈ Φ.tree, C.root = v.target.root → C = B)
+     (hBlocks : ∀ B ∈ Ψ.tree, ∃ t, (B, t) ∈ U.blocks)
+-    (hEnvelope : v.target.status = .full → ∀ E u, (E, u) ∈ A.envelopes →
++    (hEnvelope : v.target.status = .full ∧ False → ∀ E u, (E, u) ∈ A.envelopes →
+       Goldilocks.AC.ETime.of u < cut → U.holds E) : U.headStamp Ψ v < ⊤ := by
+   obtain ⟨⟨B,hB,hr,hs,hShape⟩,_,hFull⟩ := AC.headStamp_lt_iff.mp h
+   have hBΨ : B ∈ Ψ.tree := hmem B hB hr (hs.trans_eq hvs)
+@@ -509,7 +509,7 @@
+   obtain ⟨hheld, hst⟩ := AC.mem_read_support.mp hv'
+   obtain ⟨-, -, hvs, -⟩ := AC.mem_read_held.mp hheld
+   exact headStamp_transport_of_mem hvs hst hmem (hroot v hv) hBlocks
+-    (fun hf E u he _ => hEnvelope v hv hf E u he)
++    (fun hf E u he _ => hEnvelope v hv hf.1 E u he)
+ 
+ /-- **`resolvedAtProposal` from the frozen targets' blocks.** A name in the cast input's frozen
+ slot-`s` support that the proposer holds, with its target block in the proposer's frame, is
+@@ -529,7 +529,7 @@
+   obtain ⟨-, -, hvs, -⟩ := AC.mem_read_held.mp hUheld
+   rw [hd] at hheld ⊢
+   exact AC.mem_read_support.mpr ⟨hheld, headStamp_transport_of_mem hvs hst hmem (hroot v hv)
+-    hBlocks (hEnvelope v hv)⟩
++    hBlocks (fun h => h.2.elim)⟩
+ 
+ end Resolve
+ 
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Sleepy/CastCarry.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Sleepy/CastCarry.lean
+@@ -1199,7 +1199,7 @@
+     refine ⟨⟨B, hB, hBr, hBs, hpending⟩, ⟨B, u, hbW, hBr, hu⟩, fun hfull => ?_⟩
+     obtain ⟨P, v, hP, hv, hbind⟩ :=
+       cast_predecessor_envelope_stamp sleepy.clean svc hq hqa ha hjh hg
+-      hc (by omega) hfull he hℓ hfr hjoin (tallyDelta_eq e ▸ hrow) hB hBr
++      hc (by omega) hfull.1 he hℓ hfr hjoin (tallyDelta_eq e ▸ hrow) hB hBr
+     exact ⟨P, v, B, u, henv hP, hv, hbW, hBr, hbind⟩
+ 
+ /-- Resolve a unique supporter using its exact frozen ballot receipt and the
+@@ -1223,7 +1223,7 @@
+         AC.joined sp e.acPre (evtTime r j) → q ∈ tallyDelta e →
+         ∃ B u, (B, u) ∈ (Reads.atCut r y j).node.ac.blocks ∧
+           B.root = c.target.root ∧ u < freeze ∧
+-          (c.target.status = .full →
++          (c.target.status = .full ∧ False →
+             ∃ P t, (P, t) ∈ e.acPre.envelopes ∧ t < freeze ∧ P.Binds B id)) :
+     c ∈ q.heads.support := by
+   obtain ⟨W, hview, hslot, ⟨_, hVote, hBlocks, p, e, ℓ, he, hcut, hframe, hj, hq', hEnv⟩ |
+@@ -1284,7 +1284,7 @@
+     (hBs : B.slot ≤ c.slot) (hPending : B.slot = c.slot → c.target.status = .pending)
+     {u : Time} (hu : u < 4 * r.1.ΔAC * Q.slot + 2 * r.1.ΔAC)
+     (hEntry : (eraseBlock B, u) ∈ (Reads.atCut r w k₀).node.ac.blocks)
+-    (hFull : c.target.status = .full → ∃ P v, (P, v) ∈ (Reads.atCut r w k₀).node.ac.envelopes ∧
++    (hFull : c.target.status = .full ∧ False → ∃ P v, (P, v) ∈ (Reads.atCut r w k₀).node.ac.envelopes ∧
+       v < 4 * r.1.ΔAC * Q.slot + 2 * r.1.ΔAC ∧ P.Binds (eraseBlock B) id) :
+     c ∈ q.heads.support ∧ Extends q.frame x c.target := by
+   let y := r.2.key a.signer
+@@ -1855,9 +1855,8 @@
+   · intro B hB hBx
+     obtain ⟨⟨w, hwt, hw⟩, P, u, τ, hP, hu, hut, hτ, hτt⟩ := hRec B hB hBx
+     refine ⟨⟨P, ⟨u, hu⟩, hP, τ, hτ⟩, Or.inl ?_, ?_⟩
+-    · simp only [State.targetStamp, ↓reduceIte, max_lt_iff]
+-      exact ⟨stamp_lt_of_entry hw rfl hwt,
+-        stamp_lt_of_entry hu ⟨B, w, hw, rfl, hP⟩ hut⟩
++    · simp only [State.targetStamp, and_false, ↓reduceIte]
++      exact stamp_lt_of_entry hw rfl hwt
+     · intro D hD _ he
+       have hDB := hRoot hD hB (congrArg Node.root he).symm
+       subst D
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Sleepy/Invariant.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Sleepy/Invariant.lean
+@@ -681,7 +681,7 @@
+     (∃ B ∈ q.frame.tree, B.root = a.target.root ∧ B.slot ≤ a.slot ∧
+       (B.slot = a.slot → a.target.status = .pending)) →
+     (∃ B u, (B, u) ∈ W.blocks ∧ B.root = a.target.root ∧ u < f) →
+-    (a.target.status = .full → ∃ P p B u, (P, p) ∈ W.envelopes ∧ p < f ∧
++    (a.target.status = .full ∧ False → ∃ P p B u, (P, p) ∈ W.envelopes ∧ p < f ∧
+       (B, u) ∈ W.blocks ∧ B.root = a.target.root ∧ P.Binds B id) →
+     a ∈ q.heads.held ∧ a ∈ q.heads.support ∧
+       ∀ b ∈ q.heads.held, b.signer = a.signer → b = a := by
+@@ -761,7 +761,7 @@
+           (∃ B ∈ q.frame.tree, B.root = a.target.root ∧ B.slot ≤ a.slot ∧
+             (B.slot = a.slot → a.target.status = .pending)) ∧
+           (∃ B u, (B, u) ∈ W.blocks ∧ B.root = a.target.root ∧ u < f) ∧
+-          (a.target.status = .full → ∃ P p B u, (P, p) ∈ W.envelopes ∧ p < f ∧
++          (a.target.status = .full ∧ False → ∃ P p B u, (P, p) ∈ W.envelopes ∧ p < f ∧
+             (B, u) ∈ W.blocks ∧ B.root = a.target.root ∧ P.Binds B id)) :
+     ∃ H ⊆ q.heads.participants, q.heads.participants.card < 2 * H.card ∧
+       ∀ k ∈ H, ∃ a ∈ q.heads.held, a.signer = k ∧ a ∈ q.heads.support ∧
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/SleepyRows/DeadlineHeadTransport.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/SleepyRows/DeadlineHeadTransport.lean
+@@ -134,7 +134,7 @@
+   have hlt : A.targetStamp ⟨X.root, .pending⟩ < Goldilocks.AC.ETime.of
+       (Goldilocks.AC.freeze sp (k + 1)) := by
+     unfold State.targetStamp
+-    rw [ite_eq_right_of_eq_false _ _ (eq_false (fun h => by cases h))]
++    rw [ite_eq_right_of_eq_false _ _ (eq_false (fun h => by cases h.1))]
+     exact AC.stamp_lt_iff.mpr ⟨(B, u), hBu, hBr.trans hXr.symm, hu⟩
+   exact absurd hlate (not_le.mpr hlt)
+ 
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/SleepyRows/DeadlineScoreSleepy.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/SleepyRows/DeadlineScoreSleepy.lean
+@@ -172,7 +172,7 @@
+     have hlt : A.targetStamp ⟨X.root, .pending⟩ < Goldilocks.AC.ETime.of
+         (Goldilocks.AC.freeze (Family.params (Reads.atCut r y j)) (k + 1)) := by
+       unfold State.targetStamp
+-      rw [ite_eq_right_of_eq_false _ _ (eq_false (fun h => by cases h))]
++      rw [ite_eq_right_of_eq_false _ _ (eq_false (fun h => by cases h.1))]
+       exact AC.stamp_lt_iff.mpr ⟨(B, u), hBu, hBr.trans hXr.symm, hu⟩
+     exact absurd hlate (not_le.mpr hlt)
+   have hRoot := deadline_frames_root_inj hrun.clean hQ hk hp hpk hq hh hy
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/SleepyRows/OptimisticCastCoverSleepy.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/SleepyRows/OptimisticCastCoverSleepy.lean
+@@ -228,7 +228,7 @@
+     change r.2.cutTime (j' + 1) < _
+     rw [← hqt, ← hqs]
+     exact htime
+-  have hbs : a.slot = (a.slot - 1) + 1 := by omega
++  have hbs : a.slot = (a.slot - 1) + 1 := by clear hfull; omega
+   obtain ⟨-, -, -, -, -, -, -, -, hFP, -⟩ := castStore_facts hv hnc hq hqa hqh hP hb hbr
+   -- the block entry at the voter
+   have hcall := cast_call hv ha
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Proofs/Correct/OutagePostWindow.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Proofs/Correct/OutagePostWindow.lean
+@@ -352,7 +352,7 @@
+         List.mem_filter.mpr ⟨pre hm.1, hm.2⟩)
+     ⟨eraseBlock B, hFrame, hBr, hbs, pend⟩ ⟨eraseBlock B, t, blocks htB, hBr, hfreeze.symm ▸ ht⟩
+     (fun full => by
+-      obtain ⟨E, u, hE, hu, bind⟩ := fullReceipt full
++      obtain ⟨E, u, hE, hu, bind⟩ := fullReceipt full.1
+       exact ⟨E, u, eraseBlock B, t, env hE, hfreeze.symm ▸ hu, blocks htB, hBr, bind⟩)
+   exact ⟨j, a, ji, rfl, rfl, emitted, path, hf.symm ▸ hFP, held, sup, hf.symm ▸ hPa, unique, B, c',
+     hci, hcB, hBr, hctime, fullReceipt⟩
+@@ -420,13 +420,10 @@
+       · exact hEnv _ h
+       · exact (hwCast.ne h).elim
+     unfold State.targetStamp
+-    simp only [full, ↓reduceIte, max_lt_iff]
+-    exact ⟨AC.stamp_lt_iff.mpr ⟨_, hB', root, by
++    simp only [and_false, ↓reduceIte]
++    exact AC.stamp_lt_iff.mpr ⟨_, hB', root, by
+         simpa only [Goldilocks.AC.ETime.of, WithBot.coe_lt_coe, WithTop.coe_lt_coe] using
+-          htc.trans_lt heldEarly⟩,
+-      AC.stamp_lt_iff.mpr ⟨_, hEA, ⟨_, t, hB', root, binds⟩,
+-        by simpa only [Goldilocks.AC.ETime.of, WithBot.coe_lt_coe, WithTop.coe_lt_coe] using
+-          (show w < Goldilocks.AC.freeze sp (sp.slot q.time) from freeze.symm ▸ hw)⟩⟩
++          htc.trans_lt heldEarly⟩
+   have hsub := store_subset_honestBlocks hv honest.1 honest.2
+   have locks : ∀ l ∈ A.locks, CompatibleNodes r P l.target := by
+     intro l hl
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Spec/AC.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Spec/AC.lean
+@@ -118,7 +118,7 @@
+ 
+ noncomputable def targetStamp (x : Node) : Goldilocks.AC.ETime :=
+   let b := stamp A.blocks (fun B => B.root = x.root)
+-  if x.status = .full then max b (stamp A.envelopes fun p => ∃ B t,
++  if x.status = .full ∧ False then max b (stamp A.envelopes fun p => ∃ B t,
+     (B,t) ∈ A.blocks ∧ B.root = x.root ∧ p.Binds B id) else b
+ 
+ open Classical in

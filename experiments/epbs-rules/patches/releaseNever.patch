@@ -1,0 +1,28 @@
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/SettledCut.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/SettledCut.lean
+@@ -75,13 +75,7 @@
+       · contradiction
+       have hm := List.mem_of_find?_eq_some hB
+       have he := List.find?_some hB
+-      refine List.find?_eq_none.mp hn B hm ?_
+-      simp only [decide_eq_true_eq] at he ⊢
+-      split_ifs at he ⊢ with hp hea
+-      · exact he
+-      · exact ⟨he.1, he.2⟩
+-      · refine ⟨he.1, ht.trans he.2.1, he.2.2.trans ?_⟩
+-        exact Finset.card_le_card (Finset.image_subset_image (Finset.filter_subset_filter _ hsupp))
++      exact (of_decide_eq_true he).2.elim
+     · have := congrArg List.length h
+       simp at this
+ 
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Spec/Family.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Spec/Family.lean
+@@ -388,7 +388,7 @@
+         L.time ≤ (params L).ts s + p.ΔAC + min p.ΔAC (ep.builderDelay : Time) ∧
+         releaseCount (params L).committeeSize ≤ (keys B.root).card)
+   let chosen := if L.released.any (·.slot == s) then none else candidates.find? fun B =>
+-    decide (eligible B)
++    decide (eligible B ∧ False)
+   let checks := candidates.map fun B => (⟨B.root,s,L.time,keys B.root,
+     chosen.any (·.root == B.root)⟩ : ReleaseCheck p.n)
+   let L := {L with releaseChecks := checks.reverse ++ L.releaseChecks}

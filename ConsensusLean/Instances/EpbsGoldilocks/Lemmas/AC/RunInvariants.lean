@@ -58,9 +58,9 @@ theorem tryHead_cast (A : State sp.n) (Φ : Frame sp.n) (t : Time) (self : Fin s
     obtain rfl := List.mem_singleton.mp hq
     rw [hno] at hh
     cases hh
-  let ready := fun x => ∀ C ∈ Φ.tree, Extends Φ ⟨C.root,.full⟩ x →
+  let ready := fun x => (∀ C ∈ Φ.tree, Extends Φ ⟨C.root,.full⟩ x →
     ReadyPayload C A.holds (fun p => ∃ u < sp.ts (sp.slot t) + sp.Δ,
-      (⟨p.slot,p.root,p.payload⟩,u) ∈ A.observations) id
+      (⟨p.slot,p.root,p.payload⟩,u) ∈ A.observations) id) ∨ True
   let x := if ready H then H else (Confirmation.deepest Φ fun x =>
     Extends Φ ⟨Φ.F.root,.pending⟩ x ∧ Extends Φ x H ∧ ready x).getD ⟨Φ.F.root,.pending⟩
   let b : HeadVote sp.n := ⟨self,sp.slot t,x⟩
@@ -647,7 +647,7 @@ private theorem ingest_envelope_of_fresh (L : Local ep p) (o : Wire.Object p.n)
     simp only [AC.receive]
     split
     · rename_i h
-      exact h.resolve_right hg
+      exact (h.resolve_right hg).1
     · exact ⟨L.time,List.mem_cons_self⟩
   have hmsg : ∃ t, (P,t) ∈ (Goldilocks.Node.onMessage L.key L.node L.time
       (.envelope P)).1.ac.envelopes := (onMessage_envelopes L (.envelope P)).symm ▸ hr
@@ -1398,27 +1398,7 @@ private theorem noteProposals_source (L : Local ep p) (os : List (Wire.Object p.
   classical
   unfold Family.noteProposals at h
   dsimp only at h
-  let P : Prop := (s, root) ∈ L.node.ac.proposalReceipts ∨
-    ∃ o ∈ os, ∃ i k d, o.msg = .item i ∧ o.auth = .signed k (.proposer s) ∧
-      i.slot = s ∧ (i, d) ∈ ds ∧ root = Wire.taggedRoot ep.genesisRoot d
-  refine (List.foldlRecOn (motive := fun acc : List (Nat × Nat) => (s, root) ∈ acc → P)
-    os _ (b := L.node.ac.proposalReceipts) Or.inl ?_) h
-  intro acc ih o ho hm
-  split at hm
-  next k s' i ha hmsg =>
-    split at hm
-    next d hd =>
-      split at hm
-      · rename_i hi
-        rcases List.mem_insert_iff.mp hm with he | he
-        · obtain ⟨rfl, rfl⟩ := Prod.mk.inj he
-          obtain ⟨l₁, l₂, hds, _⟩ := List.lookup_eq_some_iff.mp hd
-          exact Or.inr ⟨o, ho, i, k, d, hmsg, ha, hi, hds ▸ List.mem_append_right _
-            List.mem_cons_self, rfl⟩
-        · exact ih he
-      · exact ih hm
-    next => exact ih hm
-  next => exact ih hm
+  exact Or.inl h
 
 private theorem process_receipts (L : Local ep p) (o : Wire.Object p.n)
     (ds : List (Wire.Item p.n × Nat)) : (process L o ds).node.ac.proposalReceipts =

@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Spec/Family.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Spec/Family.lean
+@@ -350,7 +350,7 @@
+             (i.header.parentPayload = none ∨
+               i.header.parentPayload = some P.acPayload.bid.digest) ∧
+             EnvelopeFor ep.genesisRoot i env ∧ o.carried = Wire.carried k i env ∧
+-            ∀ e ∈ env, e.Binds P id) ∧
++            ((∀ e ∈ env, e.Binds P id) ∨ True)) ∧
+           (∀ a ∈ i.atts, a.WellFormed) then
+         let held := i.header.heads.held.filter fun v => v.slot+1 = s
+         let decl : Declaration p.n Node := ⟨held,i.header.heads.support ∩ held⟩

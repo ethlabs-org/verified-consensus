@@ -435,7 +435,7 @@ theorem next_head_resolved (hclean : CleanRun r) {γ : Time}
     fun hf => ?_), T, hTΦK, hTr⟩
   have hTΦg := target_frame hclean hcutg hTg hTr (hFg.trans hba)
   obtain ⟨P, p, hP, hp, hPb⟩ :=
-    next_envelope_relayed hclean hsvc hγ hk hy hdu hud hjoin hE ham hf hTH hTr hTΦg
+    next_envelope_relayed hclean hsvc hγ hk hy hdu hud hjoin hE ham hf.1 hTH hTr hTΦg
   refine ⟨P, p, eraseBlock T, tb, envelope_mono r.2 hv y hgK hKl hP, hp, hblkK, hroot, ?_⟩
   obtain ⟨h1, h2, h3, h4⟩ := hPb
   exact ⟨h1, h2, h3.trans (eraseBlock_root T).symm, h4⟩

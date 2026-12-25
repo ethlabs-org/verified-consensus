@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Spec/AC.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Spec/AC.lean
+@@ -257,7 +257,7 @@
+   match Confirmation.optimisticSelect sp Φ t (joined sp A t) (veto sp A Φ t) V with
+   | none => A
+   | some x => {record sp A Φ x with
+-      locks := ⟨x, sp.slot t, true, fastExpiry sp A Φ t (sp.slot t)⟩ :: live sp A Φ t}
++      locks := (⟨x, sp.slot t, true, fastExpiry sp A Φ t (sp.slot t)⟩ :: live sp A Φ t).drop 1}
+ 
+ noncomputable def regular (s : Nat) : State sp.n := by
+   classical

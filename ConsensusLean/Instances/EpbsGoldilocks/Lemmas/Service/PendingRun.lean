@@ -126,12 +126,7 @@ theorem PendingOK.envFrame {L U : Local ep p} (h : PendingOK L) {en} (hf : EnvFr
       have hL : L.node.fg.blocks (parentRoot ep.genesisRoot i.parent) = some X :=
         (hf.1 _).symm.trans hU
       rw [hL] at hm
-      obtain ⟨hbind, hpp, hnr⟩ := hm
-      by_cases hr : ReadyPayload X U.node.ac.holds U.node.ac.sampled id
-      · rcases hf.ready X hr with h' | ⟨e, he, hX⟩
-        · exact absurd h' hnr
-        · exact Or.inr ⟨i, X, hi, hU, hX ▸ hs e he q hqL i hi⟩
-      · exact Or.inl ⟨i, k, j, env, hi, ha, he, hc, by rw [hU]; exact ⟨hbind, hpp, hr⟩⟩
+      exact hm.2.2.2.elim
   · exact Or.inr ⟨i, P, hi, (hf.1 _).trans hP, hle⟩
 
 /-- **PendingOK depends only on the queue, stored blocks and payload receipts.** -/
@@ -139,10 +134,6 @@ theorem PendingOK.congr {L U : Local ep p} (h : PendingOK L) (hq : U.pending = L
     (hb : ∀ ρ, U.node.fg.blocks ρ = L.node.fg.blocks ρ)
     (he : U.node.ac.envelopes = L.node.ac.envelopes)
     (ho : U.node.ac.observations = L.node.ac.observations) : PendingOK U := by
-  have hr : ∀ P : Beacon p.n, ReadyPayload P U.node.ac.holds U.node.ac.sampled id →
-      ReadyPayload P L.node.ac.holds L.node.ac.sampled id := by
-    intro P ⟨P', ⟨u, hu⟩, hb', ⟨w, hw⟩⟩
-    exact ⟨P', ⟨u, he ▸ hu⟩, hb', ⟨w, ho ▸ hw⟩⟩
   intro q hq'
   have hqL : q ∈ L.pending := hq ▸ hq'
   rcases h q hqL with ⟨i, k, j, env, hi, ha, he, hc, hm⟩ | ⟨i, P, hi, hP, hle⟩
@@ -152,9 +143,7 @@ theorem PendingOK.congr {L U : Local ep p} (h : PendingOK L) (hq : U.pending = L
       have hL : L.node.fg.blocks (parentRoot ep.genesisRoot i.parent) = some X :=
         (hb _).symm.trans hU
       rw [hL] at hm
-      obtain ⟨hbind, hpp, hnr⟩ := hm
-      exact Or.inl ⟨i, k, j, env, hi, ha, he, hc, by
-        rw [hU]; exact ⟨hbind, hpp, fun h' => hnr (hr X h')⟩⟩
+      exact hm.2.2.2.elim
   · exact Or.inr ⟨i, P, hi, (hb _).trans hP, hle⟩
 
 private theorem receive_frame (sp : Goldilocks.AC.ACParams) (A : State sp.n) (t : Time)
@@ -859,7 +848,7 @@ theorem not_pending_of_ready {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V)
   · rw [hm] at hi'
     cases hi'
     rw [hP] at hmiss
-    exact hmiss.2.2 (hready hmiss.2.1)
+    exact hmiss.2.2.2
   · rw [hm] at hi'
     cases hi'
     rw [hP] at hP'

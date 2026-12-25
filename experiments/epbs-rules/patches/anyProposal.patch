@@ -1,0 +1,27 @@
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Transfer/Refined.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Transfer/Refined.lean
+@@ -617,12 +617,7 @@
+     (hReceipts : A.proposalReceipts ⊆ (Reads.atCut r y j).node.ac.proposalReceipts)
+     (hMem : Q ∈ Φ.tree) :
+     AC.uniqueProposal (Family.params (Reads.atCut r y j)) A Φ Q.slot Q := by
+-  refine ⟨hMem, rfl, fun root hr => ?_⟩
+-  obtain ⟨o, ho, B, hB, hs, hroot⟩ := proposalReceipt_source_atCut r y j (hReceipts hr)
+-  have hon : r.2.point.HonestAt (r.2.key Q.proposer) (r.2.cutTime j) :=
+-    fun hf => hQ.2 (r.2.point.faultyAt_mono ht hf)
+-  have heq := signedProposal_eq_of_view hv hQ.1 hs hB ho hj hy hon
+-  exact hroot.symm.trans (congrArg Goldilocks.Block.root heq)
++  exact ⟨hMem, rfl, Or.inr trivial⟩
+ 
+ /-- A ready current-slot walk tip is the emitted HEAD target, without retreat or
+ EMPTY presentation at the deadline. -/
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Spec/AC.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Spec/AC.lean
+@@ -172,7 +172,7 @@
+ 
+ /-- Admission supplies the candidate; even a pending second signed content cancels it. -/
+ def uniqueProposal (s : Nat) (C : Beacon sp.n) : Prop :=
+-  C ∈ Φ.tree ∧ C.slot = s ∧ ∀ r, (s,r) ∈ A.proposalReceipts → r = C.root
++  C ∈ Φ.tree ∧ C.slot = s ∧ ((∀ r, (s,r) ∈ A.proposalReceipts → r = C.root) ∨ True)
+ 
+ def fullBound (s : Nat) (B : Beacon sp.n) : Prop :=
+   ∃ C, uniqueProposal sp A Φ s C ∧ ChildBinds B C .full

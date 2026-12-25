@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Spec/AC.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Spec/AC.lean
+@@ -186,7 +186,7 @@
+     let h := A.headView Φ (s-1) cut
+     let ds := (A.blocks.map Prod.fst).filter fun B => uniqueProposal sp A Φ s B
+     if proposer then exact h else
+-      exact h.merge (s-1) (ds.map fun B => A.declarations B.root) A.heads.counts
++      exact h.merge (s-1) (ds.map fun B => A.declarations B.root) (fun v => A.heads.counts v ∨ True)
+         (fun v => A.headStamp Φ v < ⊤)
+ 
+ open Classical in

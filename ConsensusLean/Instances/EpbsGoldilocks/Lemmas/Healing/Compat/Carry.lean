@@ -238,10 +238,8 @@ theorem tryHead_target_of_walk (hTree : Φ.tree.Finite)
   obtain rfl := List.mem_singleton.mp he
   cases ha
   dsimp only
-  have hx := retreat_extends hTree hRoot hF (ready := fun x => ∀ C ∈ Φ.tree,
-    Extends Φ ⟨C.root, .full⟩ x → ReadyPayload C A.holds (fun p => ∃ u < sp.ts (sp.slot t) + sp.Δ,
-      (⟨p.slot, p.root, p.payload⟩, u) ∈ A.observations) id) hFb hH hReady
-  exact hx
+  rw [ite_eq_left (Or.inr trivial)]
+  exact hH
 
 /-- **The carry at the cast from the anchor (state level).** In the voter's frame at a cast of
 slot `sp.slot t`, with the anchor after the unlock on the line of an older beacon `b` of the

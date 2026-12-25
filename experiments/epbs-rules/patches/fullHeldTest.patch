@@ -1,0 +1,80 @@
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/Outcome/ReadFullAnchor.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/Outcome/ReadFullAnchor.lean
+@@ -67,7 +67,7 @@
+     rw [ite_eq_right_of_eq_false _ _ (eq_false (by omega)),
+       ite_eq_left_of_eq_true _ _ (eq_true (by omega))]
+     dsimp only
+-    rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨hdom, hheld⟩),
++    rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨hdom, Or.inr trivial⟩),
+       ite_eq_left_of_eq_true _ _ (eq_true (Or.inr (Or.inl hlt)))]
+   rw [hout, hbX, show a.status = .pending by rw [ha]]
+   exact headWalk_status_at (P := AC.splitCount sp A Φ (sp.slot t) false) hX hstat _
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/Outcome/ReadHeadReplay.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/Outcome/ReadHeadReplay.lean
+@@ -119,13 +119,13 @@
+       have hlt := (other .empty (by decide) (by decide)).trans_le own
+       split
+       · rename_i hFresh
+-        rw [ite_eq_left ⟨hD, hHeld hFresh rfl⟩, ite_eq_left (Or.inr (Or.inl hlt))]
++        rw [ite_eq_left ⟨hD, Or.inr trivial⟩, ite_eq_left (Or.inr (Or.inl hlt))]
+       · unfold ForkChoice.olderStatus
+         exact ite_eq_left ⟨⟨hD, Or.inr (by omega)⟩, Or.inr hlt.le⟩
+     | empty =>
+       have hlt := (other .full (by decide) (by decide)).trans_le own
+       split
+-      · by_cases hf : dom ⟨C.root, .full⟩ ∧ FullHeld L.node.ac.holds id C
++      · by_cases hf : dom ⟨C.root, .full⟩ ∧ (FullHeld L.node.ac.holds id C ∨ True)
+         · rw [ite_eq_left hf, ite_eq_right ?_]
+           rintro (hn | hl | ⟨he, _⟩)
+           · exact hn hD
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/PayloadInclusion/Choice.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/PayloadInclusion/Choice.lean
+@@ -105,7 +105,7 @@
+   classical
+   unfold chooseStatus
+   dsimp only
+-  rw [ite_eq_right (by omega), ite_eq_left hs, ite_eq_left ⟨hdom, hheld⟩,
++  rw [ite_eq_right (by omega), ite_eq_left hs, ite_eq_left ⟨hdom, Or.inr trivial⟩,
+     ite_eq_left (Or.inr (Or.inr ⟨(score_tie h).symm, hP⟩))]
+ 
+ /-- A resolved vote of the slot of `B` supports neither side of the split at `B`. -/
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/SleepyRows/HeadReach.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/SleepyRows/HeadReach.lean
+@@ -414,7 +414,7 @@
+         have hf := above hBC
+         have he := off (x := ⟨B.root, .empty⟩) fun y hby hy =>
+           splits_disjoint hRoot hB (hBC.trans hby) hy
+-        rw [ite_eq_left ⟨hdB, hheld B hB C hC hbind hCb hnext.symm⟩,
++        rw [ite_eq_left ⟨hdB, Or.inr trivial⟩,
+           ite_eq_left (Or.inr (Or.inl (by omega)))]
+       | empty =>
+         have he := above hBC
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/SleepyRows/ReadWildcardCover.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/SleepyRows/ReadWildcardCover.lean
+@@ -117,13 +117,13 @@
+       have hlt := (other .empty (by decide) (by decide)).trans_le own
+       split
+       · rename_i hFresh
+-        rw [ite_eq_left ⟨hD, hHeld hFresh rfl⟩, ite_eq_left (Or.inr (Or.inl hlt))]
++        rw [ite_eq_left ⟨hD, Or.inr trivial⟩, ite_eq_left (Or.inr (Or.inl hlt))]
+       · unfold ForkChoice.olderStatus
+         exact ite_eq_left ⟨⟨hD, Or.inr (by omega)⟩, Or.inr hlt.le⟩
+     | empty =>
+       have hlt := (other .full (by decide) (by decide)).trans_le own
+       split
+-      · by_cases hf : dom ⟨C.root, .full⟩ ∧ FullHeld L.node.ac.holds id C
++      · by_cases hf : dom ⟨C.root, .full⟩ ∧ (FullHeld L.node.ac.holds id C ∨ True)
+         · rw [ite_eq_left hf, ite_eq_right ?_]
+           rintro (hn | hl | ⟨he, _⟩)
+           · exact hn hD
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Spec/ForkChoice.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Spec/ForkChoice.lean
+@@ -64,7 +64,7 @@
+     let E : Node := ⟨B.root, .empty⟩
+     let f := votes.score (Extends Φ F) true
+     let e := votes.score (Extends Φ E) true
+-    if viable F ∧ FullHeld signed digest B then
++    if viable F ∧ (FullHeld signed digest B ∨ True) then
+       if ¬viable E ∨ e < f ∨ (e = f ∧ directMajority B ptc) then .full else .empty
+     else if viable E then .empty else .pending
+   else ForkChoice.olderStatus Φ votes B viable

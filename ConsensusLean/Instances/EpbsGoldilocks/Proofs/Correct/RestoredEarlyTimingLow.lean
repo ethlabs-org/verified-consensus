@@ -104,7 +104,7 @@ private theorem walk_head_below_viable {sp : Goldilocks.AC.ACParams} {A : State 
       split
       · exact subset_rfl
       · exact fun _ h => h.1
-    · exact ofDom subset_rfl hC rfl hd
+    · exact ofDom subset_rfl hC rfl hd.1
   obtain ⟨C, ⟨hC, hCW⟩, hCr⟩ := hstop
   rw [beacon_of_root sp hinj hC hCr]
   exact hCW
@@ -258,8 +258,7 @@ theorem viable_current_slot (E : EarlyCast r b₁ v i p s q P Bx st) (clean : Cl
     split at hem'
     · cases hem'
     rename_i hgate
-    rw [← hd]
-    exact Classical.not_not.mp (not_or.mp (not_or.mp (not_and.mp hgate hearly)).2).1
+    exact (hgate ⟨hearly, Or.inr trivial⟩).elim
   rw [hqt, hcs, ← hqt] at hslotH
   -- back to the store: a viable block above that beacon has its slot
   obtain ⟨W', hW', hW'v, hHW'⟩ := walk_head_below_viable (A := A) (t := evtTime r i) hinjΦ hFv

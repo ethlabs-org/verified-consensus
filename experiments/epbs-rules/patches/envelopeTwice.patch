@@ -1,0 +1,33 @@
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/CallFields.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/CallFields.lean
+@@ -154,7 +154,7 @@
+   classical
+   simp only [receive]
+   split
+-  · rename_i h; exact h.resolve_right hg
++  · rename_i h; exact (h.resolve_right hg).1
+   · exact ⟨t, List.mem_cons_self⟩
+ 
+ theorem optimistic_voted : (optimistic sp A Φ t).voted = A.voted := by
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/RunInvariants.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/RunInvariants.lean
+@@ -647,7 +647,7 @@
+     simp only [AC.receive]
+     split
+     · rename_i h
+-      exact h.resolve_right hg
++      exact (h.resolve_right hg).1
+     · exact ⟨L.time,List.mem_cons_self⟩
+   have hmsg : ∃ t, (P,t) ∈ (Goldilocks.Node.onMessage L.key L.node L.time
+       (.envelope P)).1.ac.envelopes := (onMessage_envelopes L (.envelope P)).symm ▸ hr
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Spec/AC.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Spec/AC.lean
+@@ -289,7 +289,7 @@
+   | .head v => {A with heads := A.heads.receive sp t (fun _ => True) v}
+   | .ptc v => {A with ptc := A.ptc.receive sp t (fun _ => True) v}
+   | .bid b => if b ∈ A.offers then A else {A with offers := A.offers ++ [b]}
+-  | .envelope p => if A.holds p ∨ p.root = sp.genesisRoot then A else
++  | .envelope p => if (A.holds p ∧ False) ∨ p.root = sp.genesisRoot then A else
+       let o : SampleObs := ⟨p.slot, p.root, p.payload⟩
+       {A with envelopes := (p,t) :: A.envelopes, observations :=
+         if ∃ u, (o,u) ∈ A.observations then A.observations else (o,t) :: A.observations}

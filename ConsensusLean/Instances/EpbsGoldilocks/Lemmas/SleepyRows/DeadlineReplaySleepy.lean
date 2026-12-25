@@ -383,7 +383,7 @@ theorem deadline_cover_of_carry (hrun : SleepyFrom r s₀)
       have hbW := hblocks hb
       refine ⟨⟨B', hB', hBr, hBs, hpending⟩, ⟨B', u, hbW, hBr, hu⟩, fun hfull => ?_⟩
       obtain ⟨P, v, hP, hv', hbind⟩ := cast_predecessor_envelope_stamp hrun.clean hsvc hq hh ha hjh
-        (hrun.start.gst.trans (slotStart_le (by omega))) hc (by omega) hfull he hℓ hfr hjoin
+        (hrun.start.gst.trans (slotStart_le (by omega))) hc (by omega) hfull.1 he hℓ hfr hjoin
         (tallyDelta_eq e ▸ hrow) hB' hBr
       exact ⟨P, v, B', u, henv hP, hv', hbW, hBr, hbind⟩)
   refine ⟨H, ∅, fun x hx => ?_, fun x hx hlt => ?_, by simpa using hcount⟩

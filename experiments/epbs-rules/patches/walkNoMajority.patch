@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Spec/ForkChoice.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Spec/ForkChoice.lean
+@@ -88,7 +88,7 @@
+       let score (C : Beacon n) := beaconVotes.score (Extends Φ ⟨C.root, .pending⟩) true
+       let eligible (C : Beacon n) := C ∈ Φ.tree ∧ domain ⟨C.root, .pending⟩ ∧
+         ChildBinds B C status ∧ (B ∉ Φ.viableHeads ∨ C.slot = slot ∨
+-          beaconVotes.participants.card < 2 * score C)
++          (beaconVotes.participants.card < 2 * score C ∨ True))
+       if h : ∃ C, eligible C ∧ ∀ D, eligible D → score D < score C ∨
+           (score D = score C ∧ C.root ≤ D.root) then
+         headWalk Φ anchor slot heads ptc beaconVotes domain signed digest k h.choose .pending

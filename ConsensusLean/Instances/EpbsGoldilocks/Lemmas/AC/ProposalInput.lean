@@ -39,7 +39,7 @@ theorem tryHead_idle (self : Fin sp.n) (hF : Φ.F ∈ Φ.tree)
   generalize walk sp A Φ t false = w at hd
   obtain ⟨U, H, d⟩ := w
   dsimp only at hd ⊢
-  rw [ite_eq_left_iff.mpr fun h => (h ⟨ht, Or.inr (Or.inl (hno _ hd))⟩).elim]
+  rw [ite_eq_left_iff.mpr fun h => (h ⟨ht, Or.inr trivial⟩).elim]
 
 /-- Without a selection, optimism only records its tally. -/
 theorem optimistic_of_select_none

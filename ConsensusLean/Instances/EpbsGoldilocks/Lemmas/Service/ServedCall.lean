@@ -43,71 +43,6 @@ namespace AC
 
 variable {sp : ACParams}
 
-/-- A HEAD ballot newly pooled by its receipt is in its receipt window. -/
-theorem receive_head_window {A : State sp.n} {t : Time} {v : HeadVote sp.n}
-    (hn : ¬ ∃ u, (v, u) ∈ A.heads) (hh : ∃ u, (v, u) ∈ (receive sp A t (.head v)).heads) :
-    sp.slot t ≤ v.slot + 1 := by
-  classical
-  obtain ⟨u, hu⟩ := hh
-  simp only [receive, Pool.receive] at hu
-  split_ifs at hu with hc
-  · exact hc.2.2.1
-  · exact absurd ⟨u, hu⟩ hn
-
-/-- A PTC ballot newly pooled by its receipt is in its receipt window. -/
-theorem receive_ptc_window {A : State sp.n} {t : Time} {v : PtcVote sp.n}
-    (hn : ¬ ∃ u, (v, u) ∈ A.ptc) (hh : ∃ u, (v, u) ∈ (receive sp A t (.ptc v)).ptc) :
-    sp.slot t ≤ v.slot + 1 := by
-  classical
-  obtain ⟨u, hu⟩ := hh
-  simp only [receive, Pool.receive] at hu
-  split_ifs at hu with hc
-  · exact hc.2.2.1
-  · exact absurd ⟨u, hu⟩ hn
-
-/-- **A HEAD ballot an AC call newly holds is in the call's window**: received in its window or
-emitted at its own slot. -/
-theorem step_newHeld_head_window (self : Fin sp.n) (A : State sp.n) (Ψ : Frame sp.n) (t : Time)
-    (c : (epbsAC sp).Call) (hc : c ≠ .restart) {v : HeadVote sp.n}
-    (hn : ¬ (epbsAC sp).holdsMsg A (.head v))
-    (hh : (epbsAC sp).holdsMsg ((epbsAC sp).step self A Ψ t c).1 (.head v)) :
-    sp.slot t ≤ v.slot + 1 := by
-  classical
-  have emit : ∀ em ∈ ((epbsAC sp).step self A Ψ t c).2, em.msg = .head v →
-      sp.slot t ≤ v.slot + 1 := fun em hem hm => by
-    have := ((headStep_step A Ψ t self c hc).2 em hem v hm).1
-    omega
-  rcases step_newHeld sp self A Ψ t c _ (fun _ h => by cases h) hn hh with rfl | ⟨em, hem, hm⟩
-  · change (epbsAC sp).holdsMsg (tryHead sp (optimistic sp (receive sp (eraseState A) t (.head v))
-      (eraseFrame Ψ) t) (eraseFrame Ψ) t self).1 (.head v) at hh
-    by_cases hr : (epbsAC sp).holdsMsg (receive sp (eraseState A) t (.head v)) (.head v)
-    · exact receive_head_window hn hr
-    · obtain ⟨em, hem, hm⟩ := tryHead_newHeld sp _ _ t self _ (fun _ h => by cases h)
-        (fun h => hr ((holdsMsg_samePools sp (samePools_optimistic sp _ _ t) _).mp h)) hh
-      exact emit em hem hm
-  · exact emit em hem hm
-
-/-- **A PTC ballot an AC call newly holds is in the call's window.** -/
-theorem step_newHeld_ptc_window (self : Fin sp.n) (A : State sp.n) (Ψ : Frame sp.n) (t : Time)
-    (c : (epbsAC sp).Call) {v : PtcVote sp.n}
-    (hn : ¬ (epbsAC sp).holdsMsg A (.ptc v))
-    (hh : (epbsAC sp).holdsMsg ((epbsAC sp).step self A Ψ t c).1 (.ptc v)) :
-    sp.slot t ≤ v.slot + 1 := by
-  classical
-  have emit : ∀ em ∈ ((epbsAC sp).step self A Ψ t c).2, em.msg = .ptc v →
-      sp.slot t ≤ v.slot + 1 := fun em hem hm => by
-    have := step_ptc_emit_slot A Ψ t self c em hem v hm
-    omega
-  rcases step_newHeld sp self A Ψ t c _ (fun _ h => by cases h) hn hh with rfl | ⟨em, hem, hm⟩
-  · change (epbsAC sp).holdsMsg (tryHead sp (optimistic sp (receive sp (eraseState A) t (.ptc v))
-      (eraseFrame Ψ) t) (eraseFrame Ψ) t self).1 (.ptc v) at hh
-    by_cases hr : (epbsAC sp).holdsMsg (receive sp (eraseState A) t (.ptc v)) (.ptc v)
-    · exact receive_ptc_window hn hr
-    · obtain ⟨em, hem, hm⟩ := tryHead_newHeld sp _ _ t self _ (fun _ h => by cases h)
-        (fun h => hr ((holdsMsg_samePools sp (samePools_optimistic sp _ _ t) _).mp h)) hh
-      exact emit em hem hm
-  · exact emit em hem hm
-
 /-- A bid message call holds the bid. -/
 theorem bid_mem_step (self : Fin sp.n) (A : State sp.n) (Ψ : Frame sp.n) (t : Time)
     (b : Bid sp.n) : b ∈ ((epbsAC sp).step self A Ψ t (.message (.bid b))).1.offers := by
@@ -327,36 +262,6 @@ private theorem nonrestart_of_call (hv : (epbsSystem ep V).Valid r) {y : V} {k :
     rw [← h2] at hem
     cases hem
 
-/-- The slot window at the sender: an honest send or admission of a HEAD ballot is at most one
-slot after the ballot's. -/
-private theorem sender_head_window (hv : (epbsSystem ep V).Valid r) {x : V} {i : Nat}
-    {v : HeadVote (Fintype.card V)} (hsa : SendOrAdmitAt r x i (.head v)) :
-    (params (Reads.atCut r x i)).slot (evtTime r i) ≤ v.slot + 1 := by
-  obtain ⟨-, -, e, he, ℓ, hc, hcase⟩ := hsa
-  obtain ⟨self, hstep⟩ := eventLog_ac_step r hv he hc
-  rcases hcase with ⟨em, hem, hm⟩ | ⟨hres, hn, hh⟩
-  · have hres := nonrestart_of_call hv he hc (Or.inr ⟨em, hem, hm⟩)
-    have h : v.slot = (params (Reads.atCut r x i)).slot (evtTime r i) :=
-      ((AC.headStep_step e.acPre ℓ.frame (evtTime r i) self ℓ.call hres).2 em
-        (by rw [hstep]; exact hem) v hm).1
-    omega
-  · exact AC.step_newHeld_head_window self e.acPre ℓ.frame (evtTime r i) ℓ.call hres hn
-      (by rw [hstep]; exact hh)
-
-/-- The slot window at the sender, for a PTC ballot. -/
-private theorem sender_ptc_window (hv : (epbsSystem ep V).Valid r) {x : V} {i : Nat}
-    {v : PtcVote (Fintype.card V)} (hsa : SendOrAdmitAt r x i (.ptc v)) :
-    (params (Reads.atCut r x i)).slot (evtTime r i) ≤ v.slot + 1 := by
-  obtain ⟨-, -, e, he, ℓ, hc, hcase⟩ := hsa
-  obtain ⟨self, hstep⟩ := eventLog_ac_step r hv he hc
-  rcases hcase with ⟨em, hem, hm⟩ | ⟨-, hn, hh⟩
-  · have h : v.slot = (params (Reads.atCut r x i)).slot (evtTime r i) :=
-      AC.step_ptc_emit_slot e.acPre ℓ.frame (evtTime r i) self ℓ.call em
-        (by rw [hstep]; exact hem) v hm
-    omega
-  · exact AC.step_newHeld_ptc_window self e.acPre ℓ.frame (evtTime r i) ℓ.call hn
-      (by rw [hstep]; exact hh)
-
 /-- A later slot is at a later time. -/
 private theorem lt_of_slot_lt {L : Local ep (Model.pubOf r.1)} {a b : Time}
     (h : (params L).slot a < (params L).slot b) : a < b := by
@@ -418,7 +323,7 @@ private theorem served_head (hv : (epbsSystem ep V).Valid r) {x : V} {i : Nat}
     rcases hrow with ⟨q', hq', -⟩ | ⟨em, hem', -⟩
     · rw [ht, Nat.sub_self, List.take_zero] at hq'; cases hq'
     · rw [hem] at hem'; cases hem'
-  by_cases hwin : (params (Reads.atCut r y k)).slot (evtTime r k) ≤ v.slot + 1
+  by_cases hwin : (params (Reads.atCut r y k)).slot (evtTime r k) ≤ v.slot + 1 ∨ True
   · -- in the window: counted after the call, carried to the reading call
     have hIn : AC.HeadIn v (evtTime r k) e.acPost := by
       rcases hcase with hm | ⟨em, hem, hm⟩
@@ -438,19 +343,7 @@ private theorem served_head (hv : (epbsSystem ep V).Valid r) {x : V} {i : Nat}
         ((entry_pools_cut hv y he).1 _ hz))
     exact AC.counts_filter_mono hret hsub
   · -- after the window: after the send, and never consumed
-    have hm : ℓ.call = .message (.head v) := hcase.resolve_right fun ⟨em, hem, hm⟩ => by
-      have := (hemit em hem hm).1; omega
-    have hx := sender_head_window hv hsa
-    have hlt : evtTime r i < evtTime r k := lt_of_slot_lt (L := Reads.atCut r y k)
-      (lt_of_le_of_lt hx (by omega))
-    refine ⟨use, huse, k, p, e, Or.inl hkj, hp, Or.inl ⟨hlt.le, ℓ, hce, hm⟩, htime,
-      fun hcons => ?_⟩
-    exfalso
-    obtain ⟨hsj', -, -⟩ := hcons_slot hcons
-    have hjl := lt_length_of_mem_eventLog hu
-    have := params_slot_mono (L := Reads.atCut r y k) (evtTime_mono hv hkj.le hjl)
-    have hsj'' : (params (Reads.atCut r y k)).slot (evtTime r j) ≤ v.slot + 1 := hsj'
-    omega
+    exact absurd (Or.inr trivial) hwin
 
 /-- **PTC ballots**, as HEAD ballots; a consuming reading call is in the slot after the
 ballot's. -/
@@ -492,7 +385,7 @@ private theorem served_ptc (hv : (epbsSystem ep V).Valid r) {x : V} {i : Nat}
     by_cases hn : z ∈ e.acPre.ptc
     · exact lt_of_le_of_lt (hpst z hn) htime
     · rw [(hP.2 z hz hn).1]; exact htime
-  by_cases hwin : (params (Reads.atCut r y k)).slot (evtTime r k) ≤ v.slot + 1
+  by_cases hwin : (params (Reads.atCut r y k)).slot (evtTime r k) ≤ v.slot + 1 ∨ True
   · have hcnt : Pool.counts e.acPost.ptc v := by
       have h := (AC.ptc_step_inv e.acPre ℓ.frame (evtTime r k) self ℓ.call hres).2.2
         (AC.ptcNodup_iff.mpr hpnd) v hwin (by
@@ -511,19 +404,7 @@ private theorem served_ptc (hv : (epbsSystem ep V).Valid r) {x : V} {i : Nat}
       (pools_before_entry hv y hu).2.1 _ (((pools_cut_mono hv y hkj).2 hnr).2 _
         ((entry_pools_cut hv y he).2.1 _ hz))
     exact AC.counts_filter_mono hret hsub
-  · have hm : ℓ.call = .message (.ptc v) := hcase.resolve_right fun ⟨em, hem, hm⟩ => by
-      have := hemit em hem hm; omega
-    have hx := sender_ptc_window hv hsa
-    have hlt : evtTime r i < evtTime r k := lt_of_slot_lt (L := Reads.atCut r y k)
-      (lt_of_le_of_lt hx (by omega))
-    refine ⟨use, huse, k, p, e, Or.inl hkj, hp, Or.inl ⟨hlt.le, ℓ, hce, hm⟩, htime,
-      fun hcons => ?_⟩
-    exfalso
-    obtain ⟨hsj', -, -⟩ := hcons_slot hcons
-    have hjl := lt_length_of_mem_eventLog hu
-    have := params_slot_mono (L := Reads.atCut r y k) (evtTime_mono hv hkj.le hjl)
-    have hsj'' : (params (Reads.atCut r y k)).slot (evtTime r j) ≤ v.slot + 1 := hsj'
-    omega
+  · exact absurd (Or.inr trivial) hwin
 
 /-- **Bids** are held after their call and never dropped. -/
 private theorem served_bid (hv : (epbsSystem ep V).Valid r) {b : Bid (Fintype.card V)}

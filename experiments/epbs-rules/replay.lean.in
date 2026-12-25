@@ -1,0 +1,111 @@
+
+open Lean Elab Command
+
+structure KEnv where
+  constants : ConstMap
+  quotInit : Bool
+  diagnostics : Kernel.Diagnostics
+  const2ModIdx : Std.HashMap Name ModuleIdx
+  extensions : NonScalar
+  irBaseExts : NonScalar
+  header : NonScalar
+
+unsafe def swapUnsafe (env : Kernel.Environment) (c : Name) (i : ConstantInfo) : Kernel.Environment :=
+  let k : KEnv := unsafeCast env
+  unsafeCast { k with constants := { k.constants with map₁ := k.constants.map₁.insert c i } }
+@[implemented_by swapUnsafe] opaque swap (env : Kernel.Environment) (c : Name) (i : ConstantInfo) : Kernel.Environment := env
+
+def muts : List (String × Name × Name) := [
+  @@LIST@@]
+
+def modOf (env : Environment) (n : Name) : Name :=
+  match env.getModuleIdxFor? n with | some i => env.header.moduleNames[i.toNat]! | none => .anonymous
+def ours (env : Environment) (n : Name) : Bool := (`ConsensusLean).isPrefixOf (modOf env n)
+def isSpec (env : Environment) (n : Name) : Bool := (`ConsensusLean.Instances.Goldilocks.Spec).isPrefixOf (modOf env n)
+
+partial def closure (env : Environment) (roots : List Name) : NameSet := Id.run do
+  let mut seen : NameSet := {}
+  let mut todo := roots.toArray
+  while !todo.isEmpty do
+    let n := todo.back!
+    todo := todo.pop
+    if seen.contains n || !ours env n then continue
+    seen := seen.insert n
+    if let some ci := env.constants.find? n then
+      for m in ci.getUsedConstantsAsSet do
+        if !seen.contains m then todo := todo.push m
+  return seen
+
+def checkOne (k : Kernel.Environment) (ci : ConstantInfo) : Option String :=
+  let nm := `_chk ++ ci.name
+  let d? : Option Declaration := match ci with
+    | .thmInfo i => some (.thmDecl { i with name := nm, all := [nm] })
+    | .defnInfo i => some (.defnDecl { i with name := nm, all := [nm] })
+    | _ => none
+  match d? with
+  | none => none
+  | some d => match k.addDeclCore 20000000 0 d none with
+    | .ok _ => none
+    | .error e => some <| match e with
+      | .deterministicTimeout => "timeout" | .declTypeMismatch .. => "type" | .appTypeMismatch .. => "app"
+      | .deepRecursion => "deep" | .other s => s | .thmTypeIsNotProp .. => "notprop" | _ => "other"
+
+def checkMany (k : Kernel.Environment) (cs : Array ConstantInfo) : Array (Name × String) :=
+  cs.filterMap fun ci => (checkOne k ci).map (ci.name, ·)
+
+def payRoots : List Name := [`Consensus.EpbsGoldilocks.payloadVoted_sleepy, `Consensus.EpbsGoldilocks.payloadVoted_handover,
+  `Consensus.EpbsGoldilocks.payloadVoted_healthy, `Consensus.EpbsGoldilocks.payload_confirmed_sleepy,
+  `Consensus.EpbsGoldilocks.payload_confirmed_handover, `Consensus.EpbsGoldilocks.payload_confirmed_healthy]
+def clauseRoots : List (String × List Name) := [
+  ("correct", [`Consensus.EpbsGoldilocks.Correct.correct_all]),
+  ("regimes", [`Consensus.EpbsGoldilocks.Correct.regimes_occur]),
+  ("dynamic", [`Consensus.EpbsGoldilocks.epbsDynamicCorrect]),
+  ("payload", payRoots)]
+
+elab "#replay" : command => do
+  let env ← getEnv
+  let only := ((← IO.getEnv "MUTS").getD "").splitOn ","
+  let out := (← IO.getEnv "OUT").getD "/tmp/replay"
+  let roots := [`Consensus.EpbsGoldilocks.Correct.correct_all, `Consensus.EpbsGoldilocks.Correct.regimes_occur, `Consensus.EpbsGoldilocks.epbsDynamicCorrect] ++ payRoots
+  let cl := closure env roots
+  let cs := cl.toArray.filterMap (env.constants.find? ·)
+  let cs := cs.filter fun c => match c with | .thmInfo _ | .defnInfo _ => true | _ => false
+  let k := env.toKernelEnv
+  let find (suffix : Name) : CommandElabM (List Name) := do
+    let r := cl.toList.filter fun n => (privateToUserName n).componentsRev.head! == suffix.componentsRev.head!
+    if r.isEmpty then IO.eprintln s!"MISSING {suffix}"
+    return r
+  let mut clauses : List (String × Array Name) := []
+  for (nm, rs) in clauseRoots do
+    for x in rs do if !env.contains x then throwError "missing {x}"
+    let r := rs
+    clauses := clauses ++ [(nm, (closure env r).toArray)]
+  IO.eprintln s!"clauses {clauses.map fun (a, b) => (a, b.size)}"
+  IO.eprintln s!"closure {cl.size} checked {cs.size}"
+  let nt := 40
+  for (id, c, m) in muts do
+    if only != [""] && !only.contains id then continue
+    let t0 ← IO.monoMsNow
+    let some (.defnInfo old) := env.constants.find? c | throwError "no {c}"
+    let some (.defnInfo new) := env.constants.find? m | throwError "no {m}"
+    unless old.type == new.type && old.levelParams == new.levelParams do
+      IO.eprintln s!"{id} TYPE DIFFERS {← liftTermElabM (Meta.ppExpr old.type)} ## {← liftTermElabM (Meta.ppExpr new.type)}"; continue
+    let k' := swap k c (.defnInfo { old with value := new.value })
+    let chunk := cs.size / (nt * 8) + 1
+    let mut ts : Array (Task (Array (Name × String))) := #[]
+    for j in [0:nt * 8] do
+      let part := cs.extract (j * chunk) ((j + 1) * chunk)
+      ts := ts.push (Task.spawn fun _ => checkMany k' part)
+    let mut bad := #[]
+    for t in ts do bad := bad ++ t.get
+    let badSet : NameSet := bad.foldl (fun s p => s.insert p.1) {}
+    let mut hit := ""
+    for (nm, c') in clauses do
+      let n := (c'.filter badSet.contains).size
+      if n > 0 then hit := hit ++ s!" {nm}={n}"
+    let h ← IO.FS.Handle.mk s!"{out}/{id}.txt" .write
+    for (n, e) in bad do h.putStrLn s!"{n}\t{modOf env n}\t{e}\t{if (env.constants.find? n).any (·.isTheorem) then "thm" else "def"}\t{" ".intercalate (clauses.filterMap fun (c, xs) => if xs.contains n then some c else none)}"
+    h.flush
+    IO.eprintln s!"{id} {c} broken {bad.size} |{hit} | ms {(← IO.monoMsNow) - t0}"
+
+#replay

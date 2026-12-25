@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Spec/AC.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Spec/AC.lean
+@@ -165,7 +165,7 @@
+   let locks := (live sp A Φ t).map fun l => if l.slot < batch then
+     let dest := Confirmation.deepest Φ fun x => Extends Φ ⟨Φ.F.root,.pending⟩ x ∧
+       Extends Φ x l.target ∧ 2 * (V.participants.filter fun i =>
+-        1 < (V.held.filter fun v => v.signer = i).card ∨ ∃ v ∈ V.support, v.signer = i ∧
++        (1 < (V.held.filter fun v => v.signer = i).card ∧ False) ∨ ∃ v ∈ V.support, v.signer = i ∧
+           ¬Extends Φ x v.target ∧ ¬Extends Φ v.target x).card < sp.committeeSize
+     {l with target := dest.getD ⟨Φ.F.root,.pending⟩} else l
+   exact {A with locks}

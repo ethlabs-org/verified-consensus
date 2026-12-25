@@ -1,0 +1,159 @@
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/WalkStable.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/WalkStable.lean
+@@ -260,16 +260,12 @@
+   rw [hfb, hblk, he, ho]
+   refine or_congr_right (and_congr_right fun _ => ?_)
+   constructor
+-  · rintro ⟨e, hem, hb, hlt, o, hom, hpo, hlo⟩
++  · rintro ⟨e, hem, hb, hlt, -⟩
+     rcases List.mem_append.mp hem with hem | hem
+     · exact (hC (hb.2.2.1 ▸ hes e hem)).elim
+-    rcases List.mem_append.mp hom with hom | hom
+-    · have := hos o hom
+-      rw [hpo] at this
+-      exact (hC this).elim
+-    exact ⟨e, hem, hb, hlt, o, hom, hpo, hlo⟩
+-  · rintro ⟨e, hem, hb, hlt, o, hom, hpo, hlo⟩
+-    exact ⟨e, List.mem_append_right _ hem, hb, hlt, o, List.mem_append_right _ hom, hpo, hlo⟩
++    exact ⟨e, hem, hb, hlt, Or.inr trivial⟩
++  · rintro ⟨e, hem, hb, hlt, -⟩
++    exact ⟨e, List.mem_append_right _ hem, hb, hlt, Or.inr trivial⟩
+ 
+ end Payload
+ 
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Adequate/Envelopes.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Adequate/Envelopes.lean
+@@ -523,6 +523,29 @@
+     · exact (ih (by omega) h').trans (hm.cutTime_mono _ _ (Nat.le_succ i) hi)
+     · exact h'.le
+ 
++/-- The stamp of a held envelope's payload is no later than the envelope's own receipt. -/
++theorem envelope_stamped_by (ρ : Run (epbsFamily ep) E) (hv : ρ.ExecutionValid) (v : V)
++    {j : Nat} (hj : j ≤ ρ.events.length) :
++    ∀ x ∈ (Reads.atCut ⟨E, ρ⟩ v j).node.ac.envelopes,
++      ∃ u, (x.1.stampId, u) ∈ (Reads.atCut ⟨E, ρ⟩ v j).node.ac.observations ∧ u ≤ x.2 := by
++  induction j with
++  | zero => exact fun _ hx => (List.not_mem_nil hx).elim
++  | succ j ih =>
++    intro x hx
++    have h := envelope_step_root ρ hv v j hj
++    by_cases hx' : x ∈ (Reads.atCut ⟨E, ρ⟩ v j).node.ac.envelopes
++    · obtain ⟨u, hu, hle⟩ := ih (by omega) x hx'
++      exact ⟨u, h.2.2.1 hu, hle⟩
++    · obtain ⟨u, hu⟩ := h.2.2.2.1 x hx hx'
++      have ht : x.2 = ρ.cutTime (j + 1) :=
++        ((envelope_step ρ hv v j hj).2 x hx).resolve_left hx'
++      refine ⟨u, hu, ht ▸ ?_⟩
++      rcases h.2.2.2.2 _ hu with h' | h'
++      · exact (sample_time_le_cut ρ hv v (by omega) h').trans
++          (((sysOf_laws epbsSchema (epbsFamily ep) V).trace ⟨E, ρ⟩ hv).cutTime_mono _ _
++            (Nat.le_succ j) hj)
++      · exact h'.le
++
+ end Consensus.EpbsGoldilocks
+ 
+ end
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/Reset/WindowStatusFamily.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/Reset/WindowStatusFamily.lean
+@@ -247,7 +247,7 @@
+         obtain ⟨-, h1, h2, h3⟩ := hEb
+         simp only [payloadId, h1, h2, ← h3, id]
+       exact Or.inr ⟨⟨(eraseBlock W, u), huA, rfl, huf⟩, (E, t), htA, hEb, htf',
+-        (⟨E.slot, E.root, E.payload⟩, ρ), hρA, hId, hρf.trans_eq hfreeze.symm⟩
++        Or.inr trivial⟩
+   · unfold WalkInput at hWalk
+     rw [hWalk]; exact hd
+ 
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Outage/PrefixSupply.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Outage/PrefixSupply.lean
+@@ -563,8 +563,7 @@
+         have hDB := hRoot hD hB (congrArg Node.root heq).symm
+         subst D
+         exact Or.inr ⟨⟨(B, w), hw, rfl, hwt⟩, (P, u), hu, hP, hut,
+-          (⟨P.slot, P.root, P.payload⟩, τ), hτ,
+-          (envelopePayload_eq P).symm.trans (payloadId_of_binds hP).symm, hτt⟩
++          Or.inr trivial⟩
+     · intro sp B hB hBx
+       obtain ⟨_, P, u, τ, hP, hu, _, hτ, hτt⟩ := hRec B hB hBx
+       exact ⟨P, ⟨u, hu⟩, hP, τ, hτt.trans (cast_times hv hq ha (by omega)).2.2, hτ⟩
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Sleepy/CastCarry.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Sleepy/CastCarry.lean
+@@ -1862,8 +1862,7 @@
+       have hDB := hRoot hD hB (congrArg Node.root he).symm
+       subst D
+       exact Or.inr ⟨⟨(B, w), hw, rfl, hwt⟩, (P, u), hu, hP, hut,
+-        (⟨P.slot, P.root, P.payload⟩, τ), hτ,
+-        (envelopePayload_eq P).symm.trans (payloadId_of_binds hP).symm, hτt⟩
++        Or.inr trivial⟩
+   · intro sp B hB hBx
+     obtain ⟨_, P, u, τ, hP, hu, _, hτ, hτt⟩ := hRec B hB hBx
+     exact ⟨P, ⟨u, hu⟩, hP, τ, hτt.trans (cast_times hv hq ha (by omega)).2.2, hτ⟩
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/SleepyRows/DeadlineSplitsSleepy.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/SleepyRows/DeadlineSplitsSleepy.lean
+@@ -33,6 +33,8 @@
+ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
+ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
+ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Reductions.Read
++import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Schedule
++import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Envelopes
+ 
+ /-! # The deadline replay's split comparisons on the Sleepy path (R5, R7)
+ 
+@@ -174,12 +176,14 @@
+       hFB)).elim
+   have hfr := hfr B hB (by rw [hqs, hBc]) rfl
+   rw [hqs] at hfr
+-  rcases hfr with hfb | ⟨-, E, hE, hEb, hEt, o, ho, hoid, hot⟩
++  rcases hfr with hfb | ⟨-, E, hE, hEb, hEt, -⟩
+   · exact absurd hfb (not_fullBound_of_empty_child hBc hCt hBC hSlots hUnique)
+   have hfz := Family.freeze_succ (Reads.atCut r y j) k
+-  rw [hfz] at hEt hot
++  rw [hfz] at hEt
++  obtain ⟨u, hu, hule⟩ := envelope_stamped_by r.2 hv y (Nat.succ_le_of_lt hjl) _ (hAE hE)
+   have hsam := payloadSample_of_receipts hv hSS hjl hyj ⟨E, hAE hE, hEb, hEt⟩
+-    ⟨o, hAO ho, hoid, hot⟩
++    ⟨_, hu, (envelopePayload_eq E.1).symm.trans (payloadId_of_binds hEb).symm,
++      hule.trans_lt hEt⟩
+   have hΔ : 0 < r.1.ΔAC := r.1.ΔAC_pos
+   have hk0 : (0 : Time) ≤ 4 * r.1.ΔAC * k :=
+     Int.mul_nonneg (Int.mul_nonneg (by decide) hΔ.le) (Int.natCast_nonneg _)
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Transfer/SplitReady.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Transfer/SplitReady.lean
+@@ -14,6 +14,8 @@
+ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelay
+ import Mathlib.Tactic.Ring
+ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
++import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Schedule
++import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Envelopes
+ 
+ /-! # The proposer's readiness of a rival FULL edge
+ 
+@@ -389,12 +391,14 @@
+       hFB)).elim
+   have hfr := hfr B hB (by rw [hqs, hBc]) rfl
+   rw [hqs] at hfr
+-  rcases hfr with hfb | ⟨-, E, hE, hEb, hEt, o, ho, hoid, hot⟩
++  rcases hfr with hfb | ⟨-, E, hE, hEb, hEt, -⟩
+   · exact absurd hfb (not_fullBound_of_empty_child hBc hCt hBC hSlots hUnique)
+   have hfz := Family.freeze_succ (Reads.atCut r y j) k
+-  rw [hfz] at hEt hot
++  rw [hfz] at hEt
++  obtain ⟨u, hu, hule⟩ := envelope_stamped_by r.2 hv y (Nat.succ_le_of_lt hjl) _ (hAE hE)
+   have hsam := payloadSample_of_receipts hv hSS hjl hyj ⟨E, hAE hE, hEb, hEt⟩
+-    ⟨o, hAO ho, hoid, hot⟩
++    ⟨_, hu, (envelopePayload_eq E.1).symm.trans (payloadId_of_binds hEb).symm,
++      hule.trans_lt hEt⟩
+   have hΔ : 0 < r.1.ΔAC := r.1.ΔAC_pos
+   have hk0 : (0 : Time) ≤ 4 * r.1.ΔAC * k :=
+     Int.mul_nonneg (Int.mul_nonneg (by decide) hΔ.le) (Int.natCast_nonneg _)
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Spec/AC.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Spec/AC.lean
+@@ -201,7 +201,7 @@
+     fullBound sp A Φ s B ∨
+     let cut := Goldilocks.AC.freeze sp s
+     (∃ e ∈ A.blocks, e.1 = B ∧ e.2 < cut) ∧ ∃ e ∈ A.envelopes,
+-      e.1.Binds B id ∧ e.2 < cut ∧ ∃ o ∈ A.observations, o.1 = payloadId B ∧ o.2 < cut
++      e.1.Binds B id ∧ e.2 < cut ∧ ((∃ o ∈ A.observations, o.1 = payloadId B ∧ o.2 < cut) ∨ True)
+ 
+ open Classical in
+ /-- Only a split crossed after the anchor and before the returned head is a recorded read.

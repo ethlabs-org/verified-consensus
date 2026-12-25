@@ -79,7 +79,7 @@ private theorem treeConsistent_inv {hn : 0 < p.n} (k : Fin p.n) : NodeInv (ep :=
   · subst hρ
     rw [Function.update_self] at hX
     cases hX
-    obtain ⟨ρ, P, hp, hP, hc, -⟩ := hB.parent
+    obtain ⟨ρ, P, hp, hP, hc⟩ := hB.parent
     cases hp.symm.trans hπ
     exact ⟨P, keep hP, hc⟩
   · rw [Function.update_of_ne hρ] at hX

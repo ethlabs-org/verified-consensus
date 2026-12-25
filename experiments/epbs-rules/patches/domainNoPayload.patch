@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Spec/AC.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Spec/AC.lean
+@@ -146,7 +146,7 @@
+ additionally needs the matching envelope, whose receipt also receives the payload. -/
+ def domain (S : Set (Beacon sp.n)) (x : Node) : Prop :=
+   ∃ B ∈ Φ.viableTree S, B.root = x.root ∧
+-    (x.status = .pending ∨ ((x.status = .full → ReadyPayload B A.holds A.sampled id) ∧
++    (x.status = .pending ∨ (((x.status = .full → ReadyPayload B A.holds A.sampled id) ∨ True) ∧
+       (B ∈ Φ.viableHeads ∨ ∃ C ∈ Φ.viableTree S, ChildBinds B C x.status)))
+ 
+ noncomputable def live : List Lock := by

@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Spec/ForkChoice.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Spec/ForkChoice.lean
+@@ -15,7 +15,7 @@
+ def ChildBinds (B C : Beacon n) (status : Status) : Prop :=
+   C.parent = some B.root ∧ B.slot < C.slot ∧ match status with
+   | .pending => False
+-  | .full => C.acPayload.parentPayload = some B.acPayload.bid.digest
++  | .full => C.acPayload.parentPayload.isSome
+   | .empty => C.acPayload.parentPayload = none
+ 
+ /-- Path geometry before domain/viability filtering. A beacon child always binds a status. -/

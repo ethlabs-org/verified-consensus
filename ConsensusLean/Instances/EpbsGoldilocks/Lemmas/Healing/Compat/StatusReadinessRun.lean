@@ -71,7 +71,7 @@ theorem AC.walkDomain_of_status {sp : Goldilocks.AC.ACParams} {A : State sp.n}
     · exact hs _ hB hBind
   · by_cases hf : status = .full
     · subst status
-      exact Or.inr (Or.inr (Or.inl (hFull rfl).2))
+      exact Or.inr (Or.inr (Or.inl (Or.inr trivial)))
     · exact Or.inr (Or.inl hf)
 
 private theorem stamp_lt_of_receipt {α : Type} {entries : List (α × Time)} {ok : α → Prop}
@@ -247,14 +247,12 @@ theorem full_source_evidence (hv : (epbsSystem ep V).Valid r)
   have hinj := hcoh.1.mono (honestBlocks_subset_held (r := r))
   rcases hExt.cases_head with he | ⟨x, ⟨B, hB, hBr, hf | ⟨hxp, D, hD, hDr, hb⟩⟩, htail⟩
   · obtain ⟨A, self, e, he', hem, hEnv, hObs⟩ := head_cast_payload_at_next_cut r hv hq hqe
-    obtain ⟨B, hB, htar, _⟩ := tryHead_full_source _ A q.frame q.time self e he' hem
-      (congrArg Node.status he).symm
+    obtain ⟨B, hB, htar, E, ⟨u, hu⟩, hb, τ, hτ⟩ :=
+      tryHead_full_ready _ A q.frame q.time self e he' hem (congrArg Node.status he).symm
     obtain ⟨P', hP', rfl⟩ := (tally_frame_retained r.2 hv _ i hil q hq).2 hB
     have hP'P := hcoh.1 (mem_heldBlocks.mpr ⟨_, _, hP'⟩) (honestBlocks_subset_held hP)
       (congrArg Node.root (htar.symm.trans he.symm))
     subst P'
-    obtain ⟨E, ⟨u, hu⟩, hb, τ, _, hτ⟩ :=
-      tryHead_full_ready _ A q.frame q.time self e he' hem hB htar
     refine ⟨E, ⟨u, hEnv hu⟩, ?_, τ, hObs hτ⟩
     exact hb
   · cases hf.1
@@ -474,9 +472,8 @@ theorem status_checks_at_cast (hv : (epbsSystem ep V).Valid r)
       full_source_sampled_before_freeze hv hnc hD hC hQg hL hfull hc hjz hlt hq hqe hB hBr
     have huA := hEnv _ hu
     refine ⟨⟨E, ⟨u, huA⟩, hEb, ρ, hObs _ hρ⟩, ?_⟩
-    simp only [State.targetStamp, ↓reduceIte, max_lt_iff]
-    exact ⟨stamp_lt_of_receipt hwB rfl hw,
-      stamp_lt_of_receipt huA ⟨B, w, hwB, rfl, hEb⟩ (huf.trans_eq hfreeze.symm)⟩
+    simp only [State.targetStamp, and_false, ↓reduceIte]
+    exact stamp_lt_of_receipt hwB rfl hw
   · obtain ⟨-, -, -, -, -, -, hinj, -⟩ := walkInput_of_head_cast_lower r hv hq hqe
     have heq : C = B := hinj hC' hB (congrArg Node.root hEq).symm
     rw [heq, hslot] at hCs

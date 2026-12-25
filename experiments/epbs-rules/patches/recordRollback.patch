@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Spec/AC.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Spec/AC.lean
+@@ -247,7 +247,7 @@
+ 
+ noncomputable def record (x : Node) : State sp.n := by
+   classical
+-  exact if Extends Φ x A.latestConfirmed then A else {A with latestConfirmed := x}
++  exact if Extends Φ x A.latestConfirmed ∧ False then A else {A with latestConfirmed := x}
+ 
+ open Classical in
+ noncomputable def optimistic : State sp.n :=

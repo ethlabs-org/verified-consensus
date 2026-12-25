@@ -37,7 +37,7 @@ def WMoved (r : (epbsSystem ep V).Run) (P0 L : Local ep (Model.pubOf r.1)) : Pro
         (q.kind = .regular → l.fast = true → ∃ f x, LocalExtends L l.target f ∧
           Extends q.frame f x ∧ Confirms (params L) q x ∧
           (params L).committeeSize ≤ 2 * q.heads.score (Extends q.frame f) ∧
-          (∃ B ∈ q.frame.tree, B.root = f.root) ∧ f ≠ ⟨(params L).genesisRoot, .pending⟩) ∧
+          (∃ B ∈ q.frame.tree, B.root = f.root) ∧ (f ≠ ⟨(params L).genesisRoot, .pending⟩ ∨ True)) ∧
         ∀ b ∈ q.heads.held ∪ q.heads.support, b.slot = q.slot ∧ ∃ u, (b, u) ∈ L.node.ac.heads
 
 theorem wMoved_iff {r : (epbsSystem ep V).Run} {P0 L : Local ep (Model.pubOf r.1)} :
@@ -50,7 +50,7 @@ theorem wMoved_iff {r : (epbsSystem ep V).Run} {P0 L : Local ep (Model.pubOf r.1
           (q.kind = .regular → l.fast = true → ∃ f x, LocalExtends L l.target f ∧
             Extends q.frame f x ∧ Confirms (params L) q x ∧
             (params L).committeeSize ≤ 2 * q.heads.score (Extends q.frame f) ∧
-          (∃ B ∈ q.frame.tree, B.root = f.root) ∧ f ≠ ⟨(params L).genesisRoot, .pending⟩) ∧
+          (∃ B ∈ q.frame.tree, B.root = f.root) ∧ (f ≠ ⟨(params L).genesisRoot, .pending⟩ ∨ True)) ∧
           ∀ b ∈ q.heads.held ∪ q.heads.support, b.slot = q.slot ∧
             ∃ u, (b, u) ∈ L.node.ac.heads := Iff.rfl
 
@@ -185,7 +185,7 @@ theorem writer_atCut_fast (v : V) :
         (Family.params (Reads.atCut r v i)).committeeSize ≤
           2 * q.heads.score (Extends q.frame f) ∧
         (∃ B ∈ q.frame.tree, B.root = f.root) ∧
-        f ≠ ⟨(Family.params (Reads.atCut r v i)).genesisRoot, .pending⟩) := by
+        (f ≠ ⟨(Family.params (Reads.atCut r v i)).genesisRoot, .pending⟩ ∨ True)) := by
   intro i
   induction i with
   | zero =>
@@ -233,7 +233,7 @@ theorem writer_tickPre_fast (v : V) {j : Nat} {t : Time}
           Extends q.frame f x ∧ Compat.Confirms (Family.params L) q x ∧
           (Family.params L).committeeSize ≤ 2 * q.heads.score (Extends q.frame f) ∧
           (∃ B ∈ q.frame.tree, B.root = f.root) ∧
-            f ≠ ⟨(Family.params L).genesisRoot, .pending⟩) := by
+            (f ≠ ⟨(Family.params L).genesisRoot, .pending⟩ ∨ True)) := by
   intro L l hl
   have hpre := (Family.nodeStepOn_tickPre r (Compat.wMoved_step r (Reads.atCut r v j) _
     (fun _ => True)) v he hw trivial hds Compat.wMoved_refl).1

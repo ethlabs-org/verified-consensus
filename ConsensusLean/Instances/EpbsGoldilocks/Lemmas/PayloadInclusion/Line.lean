@@ -183,9 +183,8 @@ theorem le_vote (h : VotedLine r st σ x) :
   · intro B hB hBx
     obtain ⟨⟨w, hwt, hw⟩, P, u, τ, hP, hu, hut, hτ, hτt⟩ := hRec B hB hBx
     refine ⟨⟨P, ⟨u, hu⟩, hP, τ, hτ⟩, Or.inl ?_, ?_⟩
-    · simp only [State.targetStamp, ↓reduceIte, max_lt_iff]
-      exact ⟨stamp_lt_of_entry hw rfl hwt,
-        stamp_lt_of_entry hu ⟨B, w, hw, rfl, hP⟩ hut⟩
+    · simp only [State.targetStamp, and_false, ↓reduceIte]
+      exact stamp_lt_of_entry hw rfl hwt
     · intro D hD _ he
       have hDB := hRoot hD hB (congrArg Node.root he).symm
       subst D

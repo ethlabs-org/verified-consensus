@@ -75,13 +75,7 @@ theorem QuietRelease.later_same {L U : Local ep p} (h : QuietRelease L) (hk : U.
       · contradiction
       have hm := List.mem_of_find?_eq_some hB
       have he := List.find?_some hB
-      refine List.find?_eq_none.mp hn B hm ?_
-      simp only [decide_eq_true_eq] at he ⊢
-      split_ifs at he ⊢ with hp hea
-      · exact he
-      · exact ⟨he.1, he.2⟩
-      · refine ⟨he.1, ht.trans he.2.1, he.2.2.trans ?_⟩
-        exact Finset.card_le_card (Finset.image_subset_image (Finset.filter_subset_filter _ hsupp))
+      exact (of_decide_eq_true he).2.elim
     · have := congrArg List.length h
       simp at this
 

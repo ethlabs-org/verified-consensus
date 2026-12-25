@@ -1,6 +1,7 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FullParentSample
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Schedule
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.ProposalReady
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.MergedSplit
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Envelopes
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Ptc
@@ -15,60 +16,6 @@ public section
 namespace Consensus.EpbsGoldilocks
 
 variable {n : Nat}
-
-/-- A HEAD naming a FULL tip requires a verified envelope and a sample,
-including when the walk retreats to an eligible ancestor. For a reflexive FULL vote
-the wire presentation must also have preserved the chosen status. -/
-theorem tryHead_full_ready (sp : Goldilocks.AC.ACParams) (A : State sp.n) (Φ : Frame sp.n)
-    (t : Time) (k : Fin sp.n) (e : AC.Em sp) (he : e ∈ (AC.tryHead sp A Φ t k).2)
-    {a : HeadVote sp.n} (ha : e.msg = .head a) {B : Beacon sp.n} (hB : B ∈ Φ.tree)
-    (ht : a.target = ⟨B.root, .full⟩) :
-    ReadyPayload B A.holds (fun P => ∃ u < sp.ts (sp.slot t) + sp.Δ,
-      (⟨P.slot, P.root, P.payload⟩, u) ∈ A.observations) id := by
-  classical
-  unfold AC.tryHead at he
-  dsimp only at he
-  split at he
-  · cases he
-  split at he
-  · cases he
-  split at he
-  · cases he
-  let observed := fun (P : Envelope sp.n) => ∃ u < sp.ts (sp.slot t) + sp.Δ,
-    (⟨P.slot, P.root, P.payload⟩, u) ∈ A.observations
-  let ready := fun x => ∀ C ∈ Φ.tree, Extends Φ ⟨C.root,.full⟩ x →
-    ReadyPayload C A.holds observed id
-  let H := (AC.walk sp A Φ t false).2.1
-  let pick := Confirmation.deepest Φ fun x => Extends Φ ⟨Φ.F.root,.pending⟩ x ∧
-    Extends Φ x H ∧ ready x
-  let x := if ready H then H else pick.getD ⟨Φ.F.root,.pending⟩
-  have hm := congrArg (fun z : AC.Em sp => z.msg) (List.mem_singleton.mp he)
-  have hx : x = ⟨B.root,.full⟩ :=
-    (congrArg Ballot.target (Message.head.inj (hm.symm.trans ha))).trans ht
-  have hr : ready x := by
-    by_cases h : ready H
-    · simpa only [x, ite_eq_left h] using h
-    · have hnot : pick ≠ none := by
-        intro hnone
-        simp only [x, ite_eq_right h, hnone, Option.getD_none] at hx
-        cases congrArg Node.status hx
-      unfold x
-      rw [ite_eq_right h]
-      unfold pick Confirmation.deepest at hnot ⊢
-      split
-      · rename_i hchoice
-        exact hchoice.choose_spec.1.2.2
-      · rename_i hchoice
-        exact (hnot (dite_eq_right hchoice)).elim
-  exact hr B hB (hx.symm ▸ Relation.ReflTransGen.refl)
-
-/-- A HEAD naming a FULL tip carries evidence of a verified binding envelope. -/
-theorem tryHead_full_envelope (sp : Goldilocks.AC.ACParams) (A : State sp.n) (Φ : Frame sp.n)
-    (t : Time) (k : Fin sp.n) (e : AC.Em sp) (he : e ∈ (AC.tryHead sp A Φ t k).2)
-    {a : HeadVote sp.n} (ha : e.msg = .head a) {B : Beacon sp.n} (hB : B ∈ Φ.tree)
-    (ht : a.target = ⟨B.root, .full⟩) : ∃ P, A.holds P ∧ P.Binds B id := by
-  obtain ⟨P, hh, hb, _⟩ := tryHead_full_ready sp A Φ t k e he ha hB ht
-  exact ⟨P, hh, hb⟩
 
 /-- A FULL endpoint of a walk has a block in its frame, even when the initial
 anchor's beacon lookup fell back to the finalized block. -/
@@ -107,13 +54,13 @@ private theorem walk_full_block (sp : Goldilocks.AC.ACParams) (A : State sp.n)
   dsimp only at h ⊢
   apply headWalk_full_block _ _ _ _ _ _ _ _ ?_ _ _ _ ?_ h
   · intro x hx
-    rcases hx.1 with ⟨⟨B, hB, hr, _⟩, -⟩ | ⟨-, -, -, ⟨B, hB, hr, _⟩⟩
+    rcases hx.1 with ⟨⟨B, hB, hr, _⟩, -⟩ | ⟨-, -, -, -, hno⟩
     · refine ⟨B, ?_, hr⟩
       have hb := hB.1
       split at hb
       · exact hb
       · exact hb.1
-    · exact ⟨B, hB.1, hr⟩
+    · exact hno.elim
   · intro hs
     simp only [Bool.false_eq_true, ite_false] at hs ⊢
     generalize AC.unlock sp A Φ t (AC.views sp A Φ t false) = U at hs ⊢
@@ -148,6 +95,29 @@ private theorem walk_full_block (sp : Goldilocks.AC.ACParams) (A : State sp.n)
         · cases hk
       · cases hd
 
+/-- A FULL HEAD names a frame block whose payload is ready. -/
+theorem tryHead_full_ready (sp : Goldilocks.AC.ACParams) (A : State sp.n) (Φ : Frame sp.n)
+    (t : Time) (k : Fin sp.n) (e : AC.Em sp) (he : e ∈ (AC.tryHead sp A Φ t k).2)
+    {a : HeadVote sp.n} (ha : e.msg = .head a) (hf : a.target.status = .full) :
+    ∃ B ∈ Φ.tree, a.target = ⟨B.root, .full⟩ ∧ ReadyPayload B A.holds A.sampled id := by
+  classical
+  unfold AC.tryHead at he
+  dsimp only at he
+  split at he
+  · cases he
+  split at he
+  · cases he
+  split at he
+  · cases he
+  have hm := congrArg (fun z : AC.Em sp => z.msg) (List.mem_singleton.mp he)
+  have hx := congrArg Ballot.target (Message.head.inj (hm.symm.trans ha))
+  dsimp only at hx
+  rw [ite_eq_left (Or.inr trivial)] at hx
+  obtain ⟨C, hC, hr, h⟩ := AC.walk_full sp A Φ t false false (hx ▸ hf)
+  refine ⟨C, hC, ?_, h⟩
+  rw [← hx] at hf ⊢
+  rw [hr, ← hf]
+
 /-- A locally emitted FULL vote identifies a header in its sender's frame and a
 binding envelope the sender has already received. -/
 theorem tryHead_full_source (sp : Goldilocks.AC.ACParams) (A : State sp.n) (Φ : Frame sp.n)
@@ -155,50 +125,8 @@ theorem tryHead_full_source (sp : Goldilocks.AC.ACParams) (A : State sp.n) (Φ :
     {a : HeadVote sp.n} (ha : e.msg = .head a) (hf : a.target.status = .full) :
     ∃ B ∈ Φ.tree, a.target = ⟨B.root,.full⟩ ∧ ∃ P, A.holds P ∧ P.Binds B id := by
   classical
-  have he' := he
-  unfold AC.tryHead at he'
-  dsimp only at he'
-  split at he'
-  · cases he'
-  split at he'
-  · cases he'
-  split at he'
-  · cases he'
-  let observed := fun (P : Envelope sp.n) => ∃ u < sp.ts (sp.slot t) + sp.Δ,
-    (⟨P.slot, P.root, P.payload⟩, u) ∈ A.observations
-  let ready := fun x => ∀ C ∈ Φ.tree, Extends Φ ⟨C.root,.full⟩ x →
-    ReadyPayload C A.holds observed id
-  let H := (AC.walk sp A Φ t false).2.1
-  let pick := Confirmation.deepest Φ fun x => Extends Φ ⟨Φ.F.root,.pending⟩ x ∧
-    Extends Φ x H ∧ ready x
-  let x := if ready H then H else pick.getD ⟨Φ.F.root,.pending⟩
-  have hm := congrArg (fun z : AC.Em sp => z.msg) (List.mem_singleton.mp he')
-  have hx : x = a.target := congrArg Ballot.target (Message.head.inj (hm.symm.trans ha))
-  have hfull : x.status = .full := hx.symm ▸ hf
-  have hblock : ∃ B ∈ Φ.tree, B.root = x.root := by
-    by_cases hr : ready H
-    · have hEq : x = H := ite_eq_left hr
-      rw [hEq] at hfull ⊢
-      exact walk_full_block sp A Φ t hfull
-    · unfold x at hfull ⊢
-      rw [ite_eq_right hr] at hfull ⊢
-      unfold pick Confirmation.deepest at hfull ⊢
-      split_ifs at hfull ⊢
-      · rename_i hchoice
-        simp only [Option.getD_some] at hfull ⊢
-        rcases hchoice.choose_spec.1.1.cases_tail with heq | ⟨_, _, B, hB, hroot, hedge⟩
-        · have hb := congrArg Node.status heq
-          rw [hfull] at hb
-          cases hb
-        · rcases hedge with hedge | ⟨hpend, _⟩
-          · exact ⟨B,hB,hedge.2.1.symm⟩
-          · cases hpend.symm.trans hfull
-      · cases hfull
-  obtain ⟨B,hB,hroot⟩ := hblock
-  have htarget : a.target = ⟨B.root,.full⟩ := by
-    have hroot' := (congrArg Node.root hx).symm.trans hroot.symm
-    exact (Node.mk.injEq ..).mpr ⟨hroot',hf⟩
-  exact ⟨B, hB, htarget, tryHead_full_envelope sp A Φ t k e he ha hB htarget⟩
+  obtain ⟨B, hB, ht, P, h1, h2, -⟩ := tryHead_full_ready sp A Φ t k e he ha hf
+  exact ⟨B, hB, ht, P, h1, h2⟩
 
 end Consensus.EpbsGoldilocks
 

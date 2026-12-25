@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Spec/AC.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Spec/AC.lean
+@@ -327,7 +327,7 @@
+   if ¬joined sp A t then (A,[]) else
+   if t = sp.ts s + sp.Δ then tryHead sp A Φ t self else
+   if t = sp.ts s + 2 * sp.Δ then
+-    let U := if s = 0 then A else regular sp A Φ t (s-1)
++    let U := if s = 0 ∨ True then A else regular sp A Φ t (s-1)
+     if U.mayPtc s ∧ U.sampledSlot ≠ s then
+       let (scratch,_,d) := walk sp U Φ t false true
+       let U := {U with tallies := scratch.tallies}

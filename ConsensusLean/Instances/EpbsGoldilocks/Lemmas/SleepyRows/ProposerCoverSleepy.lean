@@ -301,7 +301,7 @@ theorem proposerStatusCover_of_sleepy (hrun : SleepyFrom r s₀)
       ⟨eraseBlock (eraseBlock T), ub, List.mem_map.mpr ⟨_, hrecB _ hbk, rfl⟩,
         (eraseBlock_root _).trans hTr', by linarith⟩
       (fun hfull => by
-        obtain ⟨P, p, hP, hp, hPb⟩ := envel a j hE has hfull T hTH hTr
+        obtain ⟨P, p, hP, hp, hPb⟩ := envel a j hE has hfull.1 T hTH hTr
         refine ⟨P, p, eraseBlock (eraseBlock T), ub, hrecE _ hP, by linarith,
           List.mem_map.mpr ⟨_, hrecB _ hbk, rfl⟩, (eraseBlock_root _).trans hTr', ?_⟩
         obtain ⟨h1, h2, h3, h4⟩ := hPb

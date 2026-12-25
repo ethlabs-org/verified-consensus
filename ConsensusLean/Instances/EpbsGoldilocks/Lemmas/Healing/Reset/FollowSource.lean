@@ -401,7 +401,7 @@ private theorem voter_tip_viable {sp : Goldilocks.AC.ACParams} (A : State sp.n)
     split
     · exact Set.Subset.rfl
     · exact fun _ h => h.1
-  · exact ⟨_, Set.Subset.rfl, hd⟩
+  · exact ⟨_, Set.Subset.rfl, hd.1⟩
 
 open Classical in
 /-- An emitted HEAD targets the walk tip, a node between the frame's root and the tip (a deadline

@@ -228,7 +228,7 @@ private theorem optSupporter_cover_sleepy (hv : (epbsSystem ep V).Valid r)
     change r.2.cutTime (j' + 1) < _
     rw [← hqt, ← hqs]
     exact htime
-  have hbs : a.slot = (a.slot - 1) + 1 := by omega
+  have hbs : a.slot = (a.slot - 1) + 1 := by clear hfull; omega
   obtain ⟨-, -, -, -, -, -, -, -, hFP, -⟩ := castStore_facts hv hnc hq hqa hqh hP hb hbr
   -- the block entry at the voter
   have hcall := cast_call hv ha

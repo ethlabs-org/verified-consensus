@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Spec/AC.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Spec/AC.lean
+@@ -422,7 +422,7 @@
+       let Φ := eraseFrame Φ
+       (A, if AC.joined sp A t then
+       (Confirmation.deepest Φ fun x => AC.domain sp A Φ Φ.tree x ∧
+-        ∃ l ∈ AC.live sp A Φ t, l.fast ∧ sp.slot t ≤ l.slot+2 ∧ Extends Φ x l.target).map
++        ∃ l ∈ AC.live sp A Φ t, (l.fast ∨ True) ∧ sp.slot t ≤ l.slot+2 ∧ Extends Φ x l.target).map
+         (AC.beacon sp Φ) else none)
+     confirmed := fun A Φ t =>
+       AC.beacon sp (eraseFrame Φ) (AC.refinedTip sp (eraseState A) (eraseFrame Φ) t)

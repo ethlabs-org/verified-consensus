@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Spec/Family.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Spec/Family.lean
+@@ -352,7 +352,7 @@
+             EnvelopeFor ep.genesisRoot i env ∧ o.carried = Wire.carried k i env ∧
+             ∀ e ∈ env, e.Binds P id) ∧
+           (∀ a ∈ i.atts, a.WellFormed) then
+-        let held := i.header.heads.held.filter fun v => v.slot+1 = s
++        let held := i.header.heads.held.filter fun v => v.slot+1 = s ∨ True
+         let decl : Declaration p.n Node := ⟨held,i.header.heads.support ∩ held⟩
+         let A := {L.node.ac with declarations := Function.update L.node.ac.declarations root decl}
+         let L := {L with node := {L.node with ac := A}}

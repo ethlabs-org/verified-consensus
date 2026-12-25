@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Spec/Family.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Spec/Family.lean
+@@ -384,7 +384,7 @@
+   let own := candidates.reverse.find? fun B => B.proposer == L.key
+   let eligible (B : Beacon p.n) := if B.proposer = L.key then own = some B else
+       (L.offered.lookup B.acPayload.bid).isSome ∧
+-      (if ep.eager L.key.val then L.reservations.lookup B.acPayload.bid = some B.root else
++      (if ep.eager L.key.val then (L.reservations.lookup B.acPayload.bid = some B.root ∨ True) else
+         L.time ≤ (params L).ts s + p.ΔAC + min p.ΔAC (ep.builderDelay : Time) ∧
+         releaseCount (params L).committeeSize ≤ (keys B.root).card)
+   let chosen := if L.released.any (·.slot == s) then none else candidates.find? fun B =>

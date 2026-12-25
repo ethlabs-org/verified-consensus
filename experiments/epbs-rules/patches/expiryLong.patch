@@ -1,0 +1,47 @@
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Batch/Locks.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Batch/Locks.lean
+@@ -345,13 +345,8 @@
+   have hk := sp.two_le_k
+   apply le_min (by omega)
+   cases hm : (((live sp A Φ t).filter fun l => l.fast && l.slot < s).map Lock.expiry).max? with
+-  | none => exact hs.trans (Nat.add_le_add_left sp.two_le_c s)
+-  | some m =>
+-    simp only [Option.elim_some]
+-    obtain ⟨l, hl, rfl⟩ := List.mem_map.mp (List.max?_mem hm)
+-    obtain ⟨l₀, -, he, -, -, -, hx, -⟩ := mem_live (List.mem_filter.mp hl).1
+-    rw [hx]
+-    omega
++  | none => have hc := sp.two_le_c; simp only [Option.elim_none]; omega
++  | some m => have hc := sp.two_le_c; simp only [Option.elim_some]; omega
+ 
+ theorem receive_locks (m : Message sp.n) :
+     (receive sp A t m).locks = A.locks ∧
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/Compat/OptimisticWriteLock.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/Compat/OptimisticWriteLock.lean
+@@ -145,13 +145,8 @@
+   apply le_min (by omega)
+   cases hm : (((live sp A Φ t).filter fun l => l.fast && l.slot < sp.slot t).map
+       Lock.expiry).max? with
+-  | none => exact Nat.add_le_add_left hc _
+-  | some m =>
+-    simp only [Option.elim_some]
+-    obtain ⟨l, hl, rfl⟩ := List.mem_map.mp (List.max?_mem hm)
+-    obtain ⟨l₀, -, he, -, -, -, hx, -⟩ := mem_live (List.mem_filter.mp hl).1
+-    rw [hx]
+-    omega
++  | none => simp only [Option.elim_none]; omega
++  | some m => simp only [Option.elim_some]; omega
+ 
+ /-- An optimistic step keeps a lock with `P` when every selection's pushed lock has `P`. -/
+ theorem lockP_optimistic {P : Lock → Prop} (h : ∃ l ∈ A.locks, P l)
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Spec/AC.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Spec/AC.lean
+@@ -243,7 +243,7 @@
+ 
+ noncomputable def fastExpiry (s : Nat) :=
+   let older := ((live sp A Φ t).filter fun l => l.fast && l.slot < s).map Lock.expiry
+-  min (s + sp.k) ((older.max?).elim (s + sp.c) (· + sp.c))
++  min (s + sp.k) ((older.max?).elim (s + sp.k) (fun _ => s + sp.k))
+ 
+ noncomputable def record (x : Node) : State sp.n := by
+   classical

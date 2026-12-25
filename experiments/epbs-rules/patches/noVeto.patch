@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Spec/AC.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Spec/AC.lean
+@@ -158,7 +158,7 @@
+ noncomputable def anchor : Node :=
+   (Confirmation.deepest Φ fun x => ∃ l ∈ live sp A Φ t, l.target = x).getD ⟨Φ.F.root,.pending⟩
+ 
+-def veto (x : Node) := ¬Extends Φ x (anchor sp A Φ t) ∧ ¬Extends Φ (anchor sp A Φ t) x
++def veto (x : Node) := ¬Extends Φ x (anchor sp A Φ t) ∧ ¬Extends Φ (anchor sp A Φ t) x ∧ False
+ 
+ noncomputable def unlock (V : Declaration sp.n Node) (batch := sp.slot t - 1) : State sp.n := by
+   classical

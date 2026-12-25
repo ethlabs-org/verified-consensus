@@ -67,7 +67,7 @@ theorem outputHead_full_of_cover {sp : Goldilocks.AC.ACParams} {A : State sp.n}
     rw [ite_eq_right_of_eq_false _ _ (eq_false (by omega)),
       ite_eq_left_of_eq_true _ _ (eq_true (by omega))]
     dsimp only
-    rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨hdom, hheld⟩),
+    rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨hdom, Or.inr trivial⟩),
       ite_eq_left_of_eq_true _ _ (eq_true (Or.inr (Or.inl hlt)))]
   rw [hout, hbX, show a.status = .pending by rw [ha]]
   exact headWalk_status_at (P := AC.splitCount sp A Φ (sp.slot t) false) hX hstat _

@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Spec/Ballots.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Spec/Ballots.lean
+@@ -46,7 +46,7 @@
+ noncomputable def Pool.receive (pool : Pool n α) (sp : Goldilocks.AC.ACParams) (t : Time)
+     (verifiedAssigned : Ballot n α → Prop) (v : Ballot n α) : Pool n α :=
+   let prior := (pool.map Prod.fst).filter fun w => w.slot = v.slot ∧ w.signer = v.signer
+-  if verifiedAssigned v ∧ v.slot ≤ sp.slot t ∧ sp.slot t ≤ v.slot + 1 ∧
++  if verifiedAssigned v ∧ (v.slot ≤ sp.slot t ∨ True) ∧ sp.slot t ≤ v.slot + 1 ∧
+       v ∉ prior ∧ prior.length < 2 then (v, t) :: pool else pool
+ 
+ /-- A declared name counts with its authenticated original or a pair proving equivocation

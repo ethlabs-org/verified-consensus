@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Spec/Family.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Spec/Family.lean
+@@ -391,7 +391,7 @@
+     decide (eligible B)
+   let checks := candidates.map fun B => (⟨B.root,s,L.time,keys B.root,
+     chosen.any (·.root == B.root)⟩ : ReleaseCheck p.n)
+-  let L := {L with releaseChecks := checks.reverse ++ L.releaseChecks}
++  let L := {L with releaseChecks := checks.take 0 ++ L.releaseChecks}
+   match chosen with
+   | none => L
+   | some B =>

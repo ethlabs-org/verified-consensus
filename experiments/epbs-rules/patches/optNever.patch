@@ -1,0 +1,360 @@
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/LiveStable.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/LiveStable.lean
+@@ -238,7 +238,7 @@
+       rw [hLO]; exact List.mem_append_right _ hl'
+     have haAO : Extends Φ (anchor sp A Φ t) (anchor sp O Φ t) :=
+       anchor_mono hRoot hTree hAnch hsub hcomp
+-    have hspec : ∃ c, (joined sp A t ∧ 0 < sp.slot t ∧ t < sp.ts (sp.slot t) + 2 * sp.Δ) ∧
++    have hspec : ∃ c, ((joined sp A t ∧ False) ∧ 0 < sp.slot t ∧ t < sp.ts (sp.slot t) + 2 * sp.Δ) ∧
+         Confirmation.deepest Φ (fun y => Confirmation.Candidate Φ (sp.slot t) y ∧
+           ¬ veto sp A Φ t y ∧ 3 * sp.committeeSize ≤
+             4 * (Confirmation.actual Φ ⟨(A.headView Φ (sp.slot t) ⊤).support,
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/Compat/LockWrite.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/Compat/LockWrite.lean
+@@ -154,7 +154,7 @@
+   unfold Confirmation.optimisticSelect at h
+   dsimp only at h
+   split at h
+-  · assumption
++  · rename_i g; exact g.1.2.elim
+   · cases h
+ 
+ private theorem optimistic_locks_fast {A : State sp.n} {l : Lock}
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/Compat/ReselectCarry.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/Compat/ReselectCarry.lean
+@@ -332,7 +332,7 @@
+     unfold Confirmation.optimisticSelect at hsel₀
+     dsimp only at hsel₀
+     split at hsel₀
+-    · assumption
++    · rename_i g; exact g.1.2.elim
+     · cases hsel₀
+   -- every event in between is of the selection's slot and before the cutoff
+   have hslot' : ∀ {j'}, j₀ ≤ j' → j' ≤ j →
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/Compat/SelectionOverlap.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/Compat/SelectionOverlap.lean
+@@ -87,7 +87,7 @@
+ theorem select_exists_above (hTree : Φ.tree.Finite)
+     (hRoot : Set.InjOn (fun B : Beacon sp.n => B.root) Φ.tree)
+     {joined : Prop} {veto : Node → Prop} {V : Declaration sp.n Node} {x : Node}
+-    (hgate : joined ∧ 0 < sp.slot t ∧ t < sp.ts (sp.slot t) + 2 * sp.Δ)
++    (hgate : (joined ∧ False) ∧ 0 < sp.slot t ∧ t < sp.ts (sp.slot t) + 2 * sp.Δ)
+     (hx : Confirmation.Candidate Φ (sp.slot t) x ∧ ¬ veto x ∧
+       3 * sp.committeeSize ≤ 4 * (Confirmation.actual Φ { V with held := V.support } x).card)
+     (seats Bad A₀ : Finset (Fin sp.n)) (hseats : seats.card = sp.committeeSize)
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/Compat/SelectionStableProof.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/Compat/SelectionStableProof.lean
+@@ -635,7 +635,7 @@
+     let Φ := eraseFrame st.toFrame
+     (∀ y, Confirmation.optimisticSelect sp Φ t (AC.joined sp W t) (AC.veto sp W Φ t)
+       (W.headView Φ (sp.slot t) ⊤) = some y → Extends Φ x y) ∧
+-    (AC.joined sp W t ∧ 0 < sp.slot t ∧ t < sp.ts (sp.slot t) + 2 * sp.Δ →
++    ((AC.joined sp W t ∧ False) ∧ 0 < sp.slot t ∧ t < sp.ts (sp.slot t) + 2 * sp.Δ →
+       ∃ y, Confirmation.optimisticSelect sp Φ t (AC.joined sp W t) (AC.veto sp W Φ t)
+         (W.headView Φ (sp.slot t) ⊤) = some y ∧ Extends Φ x y) := by
+   intro sp t Φ
+@@ -792,7 +792,7 @@
+     let Φ := eraseFrame (fgBeforeCall r v a q).toFrame
+     (∀ y, Confirmation.optimisticSelect sp Φ t (AC.joined sp W t) (AC.veto sp W Φ t)
+       (W.headView Φ (sp.slot t) ⊤) = some y → Extends Φ x y) ∧
+-    (AC.joined sp W t ∧ 0 < sp.slot t ∧ t < sp.ts (sp.slot t) + 2 * sp.Δ →
++    ((AC.joined sp W t ∧ False) ∧ 0 < sp.slot t ∧ t < sp.ts (sp.slot t) + 2 * sp.Δ →
+       ∃ y, Confirmation.optimisticSelect sp Φ t (AC.joined sp W t) (AC.veto sp W Φ t)
+         (W.headView Φ (sp.slot t) ⊤) = some y ∧ Extends Φ x y) := by
+   obtain ⟨-, hb, -, -⟩ := AC.nodeChain_iff.mp (Family.nodeChain_atCut r v (a + 1))
+@@ -842,266 +842,12 @@
+   have hcut (q : Nat) {e : LogEntry sp} (he : (eventLog r v a)[q]? = some e) :
+       ∀ z ∈ e.acPost.heads, z ∈ (Reads.atCut r v (a + 1)).node.ac.heads :=
+     entry_heads_cut hv v (List.mem_of_getElem? he)
+-  -- the gate of the write's selection
+-  have hgate : AC.joined sp U t ∧ 0 < sp.slot t ∧ t < sp.ts (sp.slot t) + 2 * sp.Δ := by
+-    unfold Confirmation.optimisticSelect at hsel
+-    dsimp only at hsel
+-    split at hsel
+-    · assumption
+-    · cases hsel
+-  have ht := hgate.2.2
+-  obtain ⟨self, hst⟩ := eventLog_ac_step r hv hem hc
+-  have hcall : ℓ.call ≠ .restart := by
+-    intro h
+-    rcases hU with ⟨h₁, hh₁, -⟩ | ⟨m, hm, -⟩ | ⟨B, hB, -⟩
+-    · rw [h] at hst
+-      have : ℓ.emits = [] := (congrArg Prod.snd hst).symm
+-      rw [this] at hh₁
+-      cases hh₁
+-    · rw [h] at hm; cases hm
+-    · rw [h] at hB; cases hB
+-  have hnores := eventLog_nores hv he hc hcall
+-  have hΦp := acCall_frame_eq_replay he hc
+-  -- the call facts of an AC entry
+-  have callAt : ∀ {q : Nat} {e : LogEntry sp} {ℓ' : Goldilocks.ACLabel (epbsAC sp)},
+-      (eventLog r v a)[q]? = some e → e.cut = .ac ℓ' →
+-      ∃ self', (epbsAC sp).step self' e.acPre (fgBeforeCall r v a q).toFrame t ℓ'.call =
+-        (e.acPost, ℓ'.emits) ∧ ℓ'.call ≠ .restart ∧
+-        ℓ'.frame = (fgBeforeCall r v a q).toFrame := by
+-    intro q e ℓ' he' hc'
+-    obtain ⟨self', hst'⟩ := eventLog_ac_step r hv (List.mem_of_getElem? he') hc'
+-    have hΦ' := acCall_frame_eq_replay he' hc'
+-    rw [hΦ'] at hst'
+-    exact ⟨self', hst', hnores e (List.mem_of_getElem? he') ℓ' hc', hΦ'⟩
+-  -- the write's reference data, in the frame of entry `p`
+-  rw [hΦp] at hsel hxc
+-  have hq₀ := Confirmation.actual_quorum_of_optimisticSelect hsel hxc
+-  have hxp := AC.rooted_of_extends hxc (AC.select_rooted hsel)
+-  obtain ⟨self, hst⟩ : ∃ self', (epbsAC sp).step self' en.acPre (fgBeforeCall r v a p).toFrame t
+-      ℓ.call = (en.acPost, ℓ.emits) := by
+-    obtain ⟨self', h, -⟩ := callAt he hc
+-    exact ⟨self', h⟩
+-  have sc := AC.step_covers (A := en.acPre) (Ψ := (fgBeforeCall r v a p).toFrame) self ht ℓ.call
+-    hcall
+-  rw [hst] at sc
+-  dsimp only at sc
+-  have hUcov : AC.Covers en.acPre U ∧ AC.Covers U en.acPost := by
+-    rcases hU with ⟨h₁, hh₁, -, -, rfl⟩ | hin
+-    · exact ⟨(sc.2.2 h₁ hh₁).2.2.2.1, (sc.2.2 h₁ hh₁).2.2.2.2⟩
+-    · exact sc.2.1 U hin
+-  have hU₀ : ∀ z ∈ U.heads, z ∈ (Reads.atCut r v (a + 1)).node.ac.heads :=
+-    fun z hz => hcut p he z (hUcov.2.1 z hz)
+-  have core : ∀ {q : Nat}, p ≤ q → ∀ {W : State sp.n}, AC.Covers U W →
+-      (∀ z ∈ W.heads, z ∈ (Reads.atCut r v (a + 1)).node.ac.heads) →
+-      AC.LocksOn (eraseFrame (fgBeforeCall r v a q).toFrame) W x →
+-      (∃ X ∈ (eraseFrame (fgBeforeCall r v a q).toFrame).tree, X.root = x.root) →
+-      (∀ y, Confirmation.optimisticSelect sp (eraseFrame (fgBeforeCall r v a q).toFrame) t
+-        (AC.joined sp W t) (AC.veto sp W (eraseFrame (fgBeforeCall r v a q).toFrame) t)
+-        (W.headView (eraseFrame (fgBeforeCall r v a q).toFrame) (sp.slot t) ⊤) = some y →
+-        Extends (eraseFrame (fgBeforeCall r v a q).toFrame) x y) ∧
+-      (AC.joined sp W t ∧ 0 < sp.slot t ∧ t < sp.ts (sp.slot t) + 2 * sp.Δ →
+-        ∃ y, Confirmation.optimisticSelect sp (eraseFrame (fgBeforeCall r v a q).toFrame) t
+-          (AC.joined sp W t) (AC.veto sp W (eraseFrame (fgBeforeCall r v a q).toFrame) t)
+-          (W.headView (eraseFrame (fgBeforeCall r v a q).toFrame) (sp.slot t) ⊤) = some y ∧
+-          Extends (eraseFrame (fgBeforeCall r v a q).toFrame) x y) :=
+-    by
+-      intro q hpq W hcov hW hL hG
+-      obtain ⟨X, hX, hXr⟩ := hG
+-      exact select_core hv hnc hal hva hpq hq₀ hxp hU₀ hd hHalf hcov hW hL
+-        ⟨X, hX, erase_frame_anc hX, hXr⟩
+-  -- one AC entry at or after `p` keeps the locks on the line, from a pre-state on it
+-  have stepLocks : ∀ {q : Nat} {e : LogEntry sp} {ℓ' : Goldilocks.ACLabel (epbsAC sp)}, p ≤ q →
+-      (eventLog r v a)[q]? = some e → e.cut = .ac ℓ' → AC.Covers U e.acPre →
+-      (∃ X ∈ (eraseFrame (fgBeforeCall r v a q).toFrame).tree, X.root = x.root) →
+-      AC.LocksOn (eraseFrame (fgBeforeCall r v a q).toFrame) e.acPre x →
+-      AC.LocksOn (eraseFrame (fgBeforeCall r v a q).toFrame) e.acPost x ∧
+-        ∀ h ∈ ℓ'.emits, AC.LocksOn (eraseFrame (fgBeforeCall r v a q).toFrame)
+-          (AC.receive sp h.readPoint t h.msg) x := by
+-    intro q e ℓ' hpq he' hc' hcov hG hL
+-    obtain ⟨self', hst', hnr, -⟩ := callAt he' hc'
+-    have sc' := AC.step_covers (A := e.acPre) (Ψ := (fgBeforeCall r v a q).toFrame) self' ht
+-      ℓ'.call hnr
+-    rw [hst'] at sc'
+-    have hRoot := AC.erase_injOn (hrS q)
+-    have hFx := AC.erase_anchored (hbS q) x hG
+-    have key := AC.locksOn_step (Ψ := (fgBeforeCall r v a q).toFrame) hRoot self' ht ℓ'.call hFx
+-      hL (fun U' hU' hL' y hy => by
+-        have hc2 := sc'.2.1 U' hU'
+-        exact (core hpq (hcov.trans hc2.1) (fun z hz => hcut q he' z (hc2.2.1 z hz)) hL'
+-          hG).1 y hy)
+-      (fun h hh b hb hL' y hy => by
+-        rw [hst'] at hh
+-        have hc2 := sc'.2.2 h hh
+-        exact (core hpq (hcov.trans hc2.2.2.2.1) (fun z hz => hcut q he' z (hc2.2.2.2.2.1 z hz))
+-          hL' hG).1 y hy)
+-    rw [hst'] at key
+-    exact key
+-  -- the write's own entry puts every lock on the line, and its emissions select above `x`
+-  have hTreeP := AC.erase_finite (hrS p)
+-  have hRootP := AC.erase_injOn (hrS p)
+-  have hFxP := AC.erase_anchored (hbS p) x hxp
+-  have inputs := AC.step_inputs_chain (A := en.acPre) (Ψ := (fgBeforeCall r v a p).toFrame)
+-    hTreeP hRootP (AC.erase_anchored (hbS p)) (entry_lockChain hv v a p en he).2 self ht ℓ.call
+-  rw [hst] at inputs
+-  have hUchain : AC.LockChain (eraseFrame (fgBeforeCall r v a p).toFrame) U := by
+-    rcases hU with ⟨h₁, hh₁, -, -, rfl⟩ | hin
+-    · exact inputs.2 h₁ hh₁
+-    · exact inputs.1 U hin
+-  have hLopt := AC.locksOn_optimistic_select hTreeP hRootP hUchain hsel hxc
+-  have hbase : AC.LocksOn (eraseFrame (fgBeforeCall r v a p).toFrame) en.acPost x ∧
+-      ∀ h ∈ ℓ.emits, ∃ y, Confirmation.optimisticSelect sp
+-        (eraseFrame (fgBeforeCall r v a p).toFrame) t
+-        (AC.joined sp (AC.receive sp h.readPoint t h.msg) t)
+-        (AC.veto sp (AC.receive sp h.readPoint t h.msg)
+-          (eraseFrame (fgBeforeCall r v a p).toFrame) t)
+-        ((AC.receive sp h.readPoint t h.msg).headView
+-          (eraseFrame (fgBeforeCall r v a p).toFrame) (sp.slot t) ⊤) = some y ∧
+-        Extends (eraseFrame (fgBeforeCall r v a p).toFrame) x y := by
+-    have inb : AC.tryHead sp (AC.optimistic sp U (eraseFrame (fgBeforeCall r v a p).toFrame) t)
+-        (eraseFrame (fgBeforeCall r v a p).toFrame) t self = (en.acPost, ℓ.emits) →
+-        AC.LocksOn (eraseFrame (fgBeforeCall r v a p).toFrame) en.acPost x ∧
+-        ∀ h ∈ ℓ.emits, ∃ y, Confirmation.optimisticSelect sp
+-          (eraseFrame (fgBeforeCall r v a p).toFrame) t
+-          (AC.joined sp (AC.receive sp h.readPoint t h.msg) t)
+-          (AC.veto sp (AC.receive sp h.readPoint t h.msg)
+-            (eraseFrame (fgBeforeCall r v a p).toFrame) t)
+-          ((AC.receive sp h.readPoint t h.msg).headView
+-            (eraseFrame (fgBeforeCall r v a p).toFrame) (sp.slot t) ⊤) = some y ∧
+-          Extends (eraseFrame (fgBeforeCall r v a p).toFrame) x y := by
+-      intro hT
+-      have hemits : ∀ h ∈ (AC.tryHead sp (AC.optimistic sp U
+-          (eraseFrame (fgBeforeCall r v a p).toFrame) t)
+-          (eraseFrame (fgBeforeCall r v a p).toFrame) t self).2, h ∈ ℓ.emits := by
+-        rw [hT]; exact fun h hh => hh
+-      have cov (h : AC.Em sp) (hh : h ∈ (AC.tryHead sp (AC.optimistic sp U
+-          (eraseFrame (fgBeforeCall r v a p).toFrame) t)
+-          (eraseFrame (fgBeforeCall r v a p).toFrame) t self).2) :
+-          AC.Covers U (AC.receive sp h.readPoint t h.msg) ∧
+-          ∀ z ∈ (AC.receive sp h.readPoint t h.msg).heads,
+-            z ∈ (Reads.atCut r v (a + 1)).node.ac.heads :=
+-        ⟨(AC.covers_optimistic U).1.trans (AC.tryHead_emit_facts self hh).2.2.2.1,
+-          fun z hz => hcut p he z ((sc.2.2 h (hemits h hh)).2.2.2.2.1 z hz)⟩
+-      have lt := AC.locksOn_tryHead hRootP self hFxP hLopt fun h hh b hb hL' y hy =>
+-        (core le_rfl (cov h hh).1 (cov h hh).2 hL' hxp).1 y hy
+-      have h1 := congrArg Prod.fst hT
+-      have h2 := congrArg Prod.snd hT
+-      refine ⟨cast (congrArg (fun z => AC.LocksOn (eraseFrame (fgBeforeCall r v a p).toFrame) z x)
+-        h1) lt.1, fun h hh => ?_⟩
+-      have hh' : h ∈ (AC.tryHead sp (AC.optimistic sp U
+-          (eraseFrame (fgBeforeCall r v a p).toFrame) t)
+-          (eraseFrame (fgBeforeCall r v a p).toFrame) t self).2 := by
+-        rw [h2]; exact hh
+-      exact (core le_rfl (cov h hh').1 (cov h hh').2 (lt.2 h hh') hxp).2
+-        ⟨(sc.2.2 h hh).2.2.1, hgate.2.1, ht⟩
+-    rcases hU with ⟨h₀, hh₀, -, -, rfl⟩ | ⟨m, hm, hUe⟩ | ⟨B, hB, hUe⟩
+-    · have he1 := AC.step_head_emit (A := en.acPre) (Ψ := (fgBeforeCall r v a p).toFrame) self ht
+-        ℓ.call
+-      rw [hst] at he1
+-      dsimp only at he1
+-      refine ⟨(he1 h₀ hh₀) ▸ hLopt, fun h hh => ?_⟩
+-      rw [(sc.2.2 h₀ hh₀).1] at hh
+-      obtain rfl := List.mem_singleton.mp hh
+-      exact ⟨c, hsel, hxc⟩
+-    · apply inb
+-      rw [hm] at hst
+-      rw [hUe]
+-      exact hst
+-    · apply inb
+-      rw [hB] at hst
+-      rw [hUe]
+-      exact hst
+-  -- the locks stay on the line and the pool keeps `U`'s, through the rest of the event
+-  have hGback : ∀ {q : Nat}, p ≤ q →
+-      (∃ X ∈ (eraseFrame (fgBeforeCall r v a (q + 1)).toFrame).tree, X.root = x.root) →
+-      ∃ X ∈ (eraseFrame (fgBeforeCall r v a q).toFrame).tree, X.root = x.root := by
+-    intro q hpq ⟨X', hX', hX'r⟩
+-    obtain ⟨_, ⟨X₀, ⟨hX₀, -⟩, rfl⟩, hX₀r⟩ := hxp
+-    obtain ⟨hs, hF⟩ := fgBeforeCall_mono (r := r) v a (Nat.le_succ q)
+-    exact ⟨X', erase_frame_back (hrS q) (hrS (q + 1)) hs hF
+-      ⟨X₀, (fgBeforeCall_mono (r := r) v a hpq).1 hX₀, hX₀r⟩ hX' hX'r, hX'r⟩
+-  have transport : ∀ {q : Nat} {e : LogEntry sp}, (eventLog r v a)[q]? = some e →
+-      AC.LocksOn (eraseFrame (fgBeforeCall r v a q).toFrame) e.acPost x →
+-      (∃ X ∈ (eraseFrame (fgBeforeCall r v a (q + 1)).toFrame).tree, X.root = x.root) →
+-      AC.LocksOn (eraseFrame (fgBeforeCall r v a (q + 1)).toFrame) e.acPost x := by
+-    intro q e he' hL hG'
+-    obtain ⟨hs, hF⟩ := fgBeforeCall_mono (r := r) v a (Nat.le_succ q)
+-    exact locksOn_later hinj (hrS q) (hrS (q + 1)) hs hF (hsubS (q + 1))
+-      (entry_post_held hv v a he') hG' hL
+-  have hfold := (eventLog_ac_forward (r := r) (y := v) (j := a)
+-    (P := fun q A => p < q → AC.Covers U A ∧
+-      ((∃ X ∈ (eraseFrame (fgBeforeCall r v a q).toFrame).tree, X.root = x.root) →
+-        AC.LocksOn (eraseFrame (fgBeforeCall r v a q).toFrame) A x)) ?_ ?_ ?_).2
+-  rotate_left
+-  · intro q A B hl _ hb hh hen _ h hlt
+-    obtain ⟨hc1, hc2⟩ := h hlt
+-    refine ⟨⟨fun z hz => hh ▸ hc1.1 z hz, fun z hz => ?_⟩, fun hG => (hc2 hG).of_locks hl.symm⟩
+-    rw [← targetStamp_congr hb hen z]
+-    exact hc1.2 z hz
+-  · exact fun h => absurd h (Nat.not_lt_zero p)
+-  · intro q e he' hpre hlt
+-    rcases Nat.lt_succ_iff_lt_or_eq.mp hlt with hlt' | rfl
+-    · obtain ⟨hcov, hL⟩ := hpre hlt'
+-      cases hc' : e.cut with
+-      | fg f =>
+-        obtain ⟨hl, hh, hb', hen, -⟩ := eventLog_fg_fields (List.mem_of_getElem? he') hc'
+-        refine ⟨⟨fun z hz => hh ▸ hcov.1 z hz, fun z hz => ?_⟩, fun hG' => transport he'
+-          ((hL (hGback hlt'.le hG')).of_locks hl) hG'⟩
+-        rw [targetStamp_congr hb' hen z]
+-        exact hcov.2 z hz
+-      | ac ℓ' =>
+-        obtain ⟨self', hst', hnr, -⟩ := callAt he' hc'
+-        have sc' := AC.step_covers (A := e.acPre) (Ψ := (fgBeforeCall r v a q).toFrame) self' ht
+-          ℓ'.call hnr
+-        rw [hst'] at sc'
+-        refine ⟨hcov.trans sc'.1, fun hG' => transport he' ?_ hG'⟩
+-        exact (stepLocks hlt'.le he' hc' hcov (hGback hlt'.le hG')
+-          (hL (hGback hlt'.le hG'))).1
+-    · obtain rfl : e = en := Option.some.inj (he'.symm.trans he)
+-      exact ⟨hUcov.2, fun hG' => transport he hbase.1 hG'⟩
+-  -- read off the named input
+-  rw [selectionStable_iff]
+-  intro p' e' ℓ' hpp' he' hc'
+-  dsimp only
+-  obtain ⟨self', hst', hnr, hΦ'⟩ := callAt he' hc'
+-  rw [hΦ']
+-  have sc' := AC.step_covers (A := e'.acPre) (Ψ := (fgBeforeCall r v a p').toFrame) self' ht
+-    ℓ'.call hnr
+-  rw [hst'] at sc'
+-  dsimp only at sc'
+-  rcases hpp'.lt_or_eq with hlt | rfl
+-  · obtain ⟨hcov, hL⟩ := hfold p' e' he' hlt
+-    refine ⟨fun _ U' hU' y hy => ?_, fun h hh b hb => ?_⟩
+-    · by_cases hG : ∃ X ∈ (eraseFrame (fgBeforeCall r v a p').toFrame).tree,
+-          (eraseFrame (fgBeforeCall r v a p').toFrame).Anc
+-            (eraseFrame (fgBeforeCall r v a p').toFrame).F X ∧ X.root = x.root
+-      · left
+-        obtain ⟨X, hX, -, hXr⟩ := hG
+-        have hG0 : ∃ X ∈ (eraseFrame (fgBeforeCall r v a p').toFrame).tree, X.root = x.root :=
+-          ⟨X, hX, hXr⟩
+-        have hLp := hL hG0
+-        have sl := stepLocks hlt.le he' hc' hcov hG0 hLp
+-        rcases hU' with ⟨h₁, hh₁, -, -, rfl⟩ | hin
+-        · exact (core hlt.le (hcov.trans (sc'.2.2 h₁ hh₁).2.2.2.1)
+-            (fun z hz => hcut p' he' z ((sc'.2.2 h₁ hh₁).2.2.2.2.1 z hz)) (sl.2 h₁ hh₁) hG0).1 y hy
+-        · exact (core hlt.le (hcov.trans (sc'.2.1 U' hin).1)
+-            (fun z hz => hcut p' he' z ((sc'.2.1 U' hin).2.1 z hz))
+-            (hLp.of_locks (AC.inboundInput_locks hin)) hG0).1 y hy
+-      · exact Or.inr hG
+-    · by_cases hG : ∃ X ∈ (eraseFrame (fgBeforeCall r v a p').toFrame).tree,
+-          (eraseFrame (fgBeforeCall r v a p').toFrame).Anc
+-            (eraseFrame (fgBeforeCall r v a p').toFrame).F X ∧ X.root = x.root
+-      · left
+-        obtain ⟨X, hX, -, hXr⟩ := hG
+-        have hG0 : ∃ X ∈ (eraseFrame (fgBeforeCall r v a p').toFrame).tree, X.root = x.root :=
+-          ⟨X, hX, hXr⟩
+-        have sl := stepLocks hlt.le he' hc' hcov hG0 (hL hG0)
+-        exact (core hlt.le (hcov.trans (sc'.2.2 h hh).2.2.2.1)
+-          (fun z hz => hcut p' he' z ((sc'.2.2 h hh).2.2.2.2.1 z hz)) (sl.2 h hh) hG0).2
+-          ⟨(sc'.2.2 h hh).2.2.1, hgate.2.1, ht⟩
+-      · exact Or.inr hG
+-  · obtain rfl : e' = en := Option.some.inj (he'.symm.trans he)
+-    obtain rfl : ℓ' = ℓ := Goldilocks.Cut.ac.inj (hc'.symm.trans hc)
+-    exact ⟨fun h => absurd h (lt_irrefl _), fun h hh _ _ => Or.inl (hbase.2 h hh)⟩
++  exfalso
++  unfold Confirmation.optimisticSelect at hsel
++  dsimp only at hsel
++  split at hsel
++  · rename_i g; exact g.1.2.elim
++  · cases hsel
+ 
+ /-- **`SelectionStable` from `CommitteeHonestHalf`**: the bound time is the horizon, for a write
+ of a slot `s ≥ σ` starting before the horizon, in an event before the horizon. -/
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Sleepy/SelectionTally.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Sleepy/SelectionTally.lean
+@@ -36,8 +36,7 @@
+   simp only [Confirmation.optimisticSelect] at h
+   split at h
+   · rename_i hgate
+-    rw [optimistic_tallies_eq, ite_eq_left hgate]
+-    rfl
++    exact hgate.1.2.elim
+   · contradiction
+ 
+ private theorem tryHead_tally_of_selection {sp : Goldilocks.AC.ACParams} {A : State sp.n}
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Spec/Confirmation.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Spec/Confirmation.lean
+@@ -37,7 +37,7 @@
+ noncomputable def optimisticSelect (sp : Goldilocks.AC.ACParams) (Φ : Frame sp.n) (t : Time)
+     (joined : Prop) (veto : Node → Prop) (V : Declaration sp.n Node) : Option Node :=
+   let s := sp.slot t
+-  if joined ∧ 0 < s ∧ t < sp.ts s + 2 * sp.Δ then
++  if (joined ∧ False) ∧ 0 < s ∧ t < sp.ts s + 2 * sp.Δ then
+     deepest Φ fun x => Candidate Φ s x ∧ ¬veto x ∧
+       3 * sp.committeeSize ≤ 4 * (actual Φ { V with held := V.support } x).card
+   else none

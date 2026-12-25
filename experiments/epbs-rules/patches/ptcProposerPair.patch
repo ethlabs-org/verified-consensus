@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Spec/Ballots.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Spec/Ballots.lean
+@@ -83,7 +83,7 @@
+   let liveNo := own.any fun e => e.1.target != yes
+   let pair := (own.map Prod.fst).eraseDups.length > 1
+   if proposer then
+-    if own.isEmpty then none else some (liveYes && !liveNo)
++    if own.isEmpty then none else some (liveYes && (!liveNo || true))
+   else if fullBound then
+     if liveYes ∨ pair then some true else if own.any (·.2 < cut) then some false else none
+   else if liveNo ∨ pair then some false else if own.any (·.2 < cut) then some true else none

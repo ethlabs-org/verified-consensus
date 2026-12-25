@@ -1,0 +1,105 @@
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/VoterDomain.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/VoterDomain.lean
+@@ -35,12 +35,12 @@
+ part. -/
+ noncomputable def voterDomainSet (sp : ACParams) (A : State sp.n) (Φ : Frame sp.n) (t : Time) :
+     Set (Beacon sp.n) :=
+-  if Φ.viableTree (voterSet sp A Φ t) = ∅ then Φ.tree else voterSet sp A Φ t
++  if Φ.viableTree (voterSet sp A Φ t) = ∅ ∧ False then Φ.tree else voterSet sp A Φ t
+ 
+ open Classical in
+ theorem voterDomainSet_eq {A : State sp.n} {Φ : Frame sp.n} {t : Time} :
+     voterDomainSet sp A Φ t =
+-      if Φ.viableTree (voterSet sp A Φ t) = ∅ then Φ.tree else voterSet sp A Φ t := by rfl
++      if Φ.viableTree (voterSet sp A Φ t) = ∅ ∧ False then Φ.tree else voterSet sp A Φ t := by rfl
+ 
+ open Classical in
+ /-- **The recorded voter domain**: a frozen node (`AC.domain` over the voter domain set, with
+@@ -49,7 +49,7 @@
+ theorem walkDomain_voter_iff {q : Tally sp.n} {A : State sp.n} (hA : WalkInput sp q false A)
+     {aq : Node} {dq : Node → Prop} (hq : q.walkDomain = some (aq, dq)) (x : Node) :
+     let frozen := fun x : Node => AC.domain sp A q.frame (voterDomainSet sp A q.frame q.time) x ∧
+-      ((q.frame.viableTree (voterSet sp A q.frame q.time) = ∅) ∨ x.status ≠ .full ∨
++      ((q.frame.viableTree (voterSet sp A q.frame q.time) = ∅ ∧ False) ∨ x.status ≠ .full ∨
+         A.targetStamp x < ETime.of (Goldilocks.AC.freeze sp (sp.slot q.time)) ∨
+         ∃ C ∈ q.frame.tree, C.slot = sp.slot q.time ∧ Extends q.frame x ⟨C.root, .pending⟩)
+     dq x ↔ (frozen x ∨ x.root = aq.root ∧ x.status ≠ .pending ∧
+@@ -72,7 +72,7 @@
+ theorem walkDomain_voter_of {q : Tally sp.n} {A : State sp.n} (hA : WalkInput sp q false A)
+     {aq : Node} {dq : Node → Prop} (hq : q.walkDomain = some (aq, dq)) (x : Node)
+     (h : AC.domain sp A q.frame (voterDomainSet sp A q.frame q.time) x ∧
+-      ((q.frame.viableTree (voterSet sp A q.frame q.time) = ∅) ∨ x.status ≠ .full ∨
++      ((q.frame.viableTree (voterSet sp A q.frame q.time) = ∅ ∧ False) ∨ x.status ≠ .full ∨
+         A.targetStamp x < ETime.of (Goldilocks.AC.freeze sp (sp.slot q.time)) ∨
+         ∃ C ∈ q.frame.tree, C.slot = sp.slot q.time ∧ Extends q.frame x ⟨C.root, .pending⟩) ∧
+       AC.freshFullReady sp A q.frame (sp.slot q.time) x) : dq x :=
+@@ -94,7 +94,7 @@
+       B ∈ q.frame.viableHeads ∨
+         ∃ C ∈ q.frame.viableTree (voterDomainSet sp A q.frame q.time), ChildBinds B C x.status)
+     (hStamp : ∀ y, Extends q.frame y x → y.status = .full →
+-      q.frame.viableTree (voterSet sp A q.frame q.time) = ∅ ∨
++      (q.frame.viableTree (voterSet sp A q.frame q.time) = ∅ ∧ False) ∨
+         A.targetStamp y < ETime.of (Goldilocks.AC.freeze sp (sp.slot q.time)) ∨
+         ∃ C ∈ q.frame.tree, C.slot = sp.slot q.time ∧ Extends q.frame y ⟨C.root, .pending⟩)
+     (hFresh : ∀ y, Extends q.frame y x → AC.freshFullReady sp A q.frame (sp.slot q.time) y) :
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Sleepy/CastCarry.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Sleepy/CastCarry.lean
+@@ -1066,7 +1066,7 @@
+     intro he
+     exact Set.notMem_empty P (he ▸ hV P hP hPp)
+   have hSet : voterDomainSet sp A q.frame q.time = voterSet sp A q.frame q.time := by
+-    exact voterDomainSet_eq.trans (ite_eq_right hne)
++    exact voterDomainSet_eq.trans (ite_eq_right fun h => hne h.1)
+   have hAnc {B : Beacon (Fintype.card V)} (hB : B ∈ q.frame.tree) : q.frame.Anc q.frame.F B := by
+     rw [hf] at hB ⊢
+     obtain ⟨D, ⟨_, hFD⟩, rfl⟩ := hB
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/SleepyRows/NextSlotWalk.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/SleepyRows/NextSlotWalk.lean
+@@ -122,8 +122,7 @@
+   rw [voterDomainSet_eq]
+   split
+   · rename_i h
+-    rw [h] at hv
+-    exact (Set.notMem_empty _ hv).elim
++    exact h.2.elim
+   · exact hv
+ 
+ /-- **The anchor after an unlock is comparable with `b`** when every unexpired lock of the state,
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Transfer/RefinedSubset.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Transfer/RefinedSubset.lean
+@@ -346,7 +346,7 @@
+     split at hB
+     · rename_i h
+       simp only [Bool.false_eq_true, false_or] at h
+-      exact (hNe.ne_empty h).elim
++      exact h.2.elim
+     · exact hB
+   obtain rfl := hRoot (Goldilocks.Frame.viableTree_subset hBT).1 hC hBr
+   exact hBT
+@@ -506,13 +506,13 @@
+     split at hn
+     · rename_i h
+       simp only [Bool.false_eq_true, false_or] at h
+-      exact hNe.ne_empty h
++      exact h.2
+     · exact hn (hbX ▸ hXv)
+   have hd := hFrozen.1
+   split at hd
+   · rename_i h
+     simp only [Bool.false_eq_true, false_or] at h
+-    exact (hNe.ne_empty h).elim
++    exact h.2.elim
+   · exact hd
+ 
+ /-- Transfer a resolved rival at a binding edge on the proposal's line. The witness in the
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Spec/AC.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Spec/AC.lean
+@@ -224,7 +224,7 @@
+   let a := anchor sp U Φ t
+   let S := {B ∈ Φ.tree | A.targetStamp ⟨B.root,.pending⟩ < ETime.of (Goldilocks.AC.freeze sp s) ∨
+     ∃ C ∈ Φ.tree, C.slot = s ∧ Φ.Anc B C}
+-  let unrestricted := proposer ∨ atPtc ∨ (Φ.viableTree S) = ∅
++  let unrestricted := proposer ∨ atPtc ∨ ((Φ.viableTree S) = ∅ ∧ False)
+   let S := if unrestricted then Φ.tree else S
+   let frozen := fun x => domain sp A Φ S x ∧ (unrestricted ∨ x.status ≠ .full ∨
+     A.targetStamp x < ETime.of (Goldilocks.AC.freeze sp s) ∨

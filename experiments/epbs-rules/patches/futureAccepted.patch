@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Spec/Family.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Spec/Family.lean
+@@ -320,7 +320,7 @@
+ is processed normally. Lean clocks are exact, so the clock-disparity window is zero: no next-slot
+ ballot is admitted early. -/
+ def futureSlot (L : Local ep p) (o : Object p.n) : Prop :=
+-  (∃ v, o.msg = .data (.ac (.head v)) ∧ (params L).slot L.time < v.slot) ∨
++  False ∧ (∃ v, o.msg = .data (.ac (.head v)) ∧ (params L).slot L.time < v.slot) ∨
+   (∃ v, o.msg = .data (.ac (.ptc v)) ∧ (params L).slot L.time < v.slot) ∨
+   (∃ i, o.msg = .item i ∧ (params L).slot L.time < i.slot)
+ 

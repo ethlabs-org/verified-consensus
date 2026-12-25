@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Spec/AC.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Spec/AC.lean
+@@ -262,7 +262,7 @@
+ noncomputable def regular (s : Nat) : State sp.n := by
+   classical
+   let V := A.headView Φ s ⊤
+-  let early := (A.headView Φ s (ETime.of (sp.ts s + 2 * sp.Δ))).support
++  let early := (A.headView Φ s ⊤).support
+   let V := {V with support := early}
+   let c := Confirmation.getConfirmation Φ s V
+   let U := {A with

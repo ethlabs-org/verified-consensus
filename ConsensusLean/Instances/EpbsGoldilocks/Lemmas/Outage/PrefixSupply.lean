@@ -319,7 +319,7 @@ private theorem outage_older_origin_view (clean : CleanRun r) (hout : OutagePoli
     refine ⟨⟨B, hB, hBr, hBs, hpending⟩, ⟨B, u, hbW, hBr, hu⟩, fun hfull => ?_⟩
     obtain ⟨P, v, hP, hv, hbind⟩ := cast_predecessor_envelope_stamp clean svc hq hqa ha ht
       (slot_nonneg _) hc
-      (by omega) hfull he hℓ hfr hjoin (tallyDelta_eq e ▸ hrow) hB hBr
+      (by omega) hfull.1 he hℓ hfr hjoin (tallyDelta_eq e ▸ hrow) hB hBr
     exact ⟨P, v, B, u, henv hP, hv, hbW, hBr, hbind⟩
 
 open Classical in
@@ -556,15 +556,13 @@ theorem outagePrefixSupply : OutagePrefixSupply ep V := by
     · intro B hB hBx
       obtain ⟨⟨w, hwt, hw⟩, P, u, τ, hP, hu, hut, hτ, hτt⟩ := hRec B hB hBx
       refine ⟨⟨P, ⟨u, hu⟩, hP, τ, hτ⟩, Or.inl ?_, ?_⟩
-      · simp only [State.targetStamp, ↓reduceIte, max_lt_iff]
-        exact ⟨stamp_lt_of_entry hw rfl hwt,
-          stamp_lt_of_entry hu ⟨B, w, hw, rfl, hP⟩ hut⟩
+      · simp only [State.targetStamp, and_false, ↓reduceIte]
+        exact stamp_lt_of_entry hw rfl hwt
       · intro D hD _ heq
         have hDB := hRoot hD hB (congrArg Node.root heq).symm
         subst D
         exact Or.inr ⟨⟨(B, w), hw, rfl, hwt⟩, (P, u), hu, hP, hut,
-          (⟨P.slot, P.root, P.payload⟩, τ), hτ,
-          (envelopePayload_eq P).symm.trans (payloadId_of_binds hP).symm, hτt⟩
+          Or.inr trivial⟩
     · intro sp B hB hBx
       obtain ⟨_, P, u, τ, hP, hu, _, hτ, hτt⟩ := hRec B hB hBx
       exact ⟨P, ⟨u, hu⟩, hP, τ, hτt.trans (cast_times hv hq ha (by omega)).2.2, hτ⟩

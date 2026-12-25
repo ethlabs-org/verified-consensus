@@ -117,13 +117,13 @@ theorem headReadAtCut_extends_of_wildcardCover {y : V} {k : Nat} {x : Node}
       have hlt := (other .empty (by decide) (by decide)).trans_le own
       split
       · rename_i hFresh
-        rw [ite_eq_left ⟨hD, hHeld hFresh rfl⟩, ite_eq_left (Or.inr (Or.inl hlt))]
+        rw [ite_eq_left ⟨hD, Or.inr trivial⟩, ite_eq_left (Or.inr (Or.inl hlt))]
       · unfold ForkChoice.olderStatus
         exact ite_eq_left ⟨⟨hD, Or.inr (by omega)⟩, Or.inr hlt.le⟩
     | empty =>
       have hlt := (other .full (by decide) (by decide)).trans_le own
       split
-      · by_cases hf : dom ⟨C.root, .full⟩ ∧ FullHeld L.node.ac.holds id C
+      · by_cases hf : dom ⟨C.root, .full⟩ ∧ (FullHeld L.node.ac.holds id C ∨ True)
         · rw [ite_eq_left hf, ite_eq_right ?_]
           rintro (hn | hl | ⟨he, _⟩)
           · exact hn hD

@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Spec/AC.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Spec/AC.lean
+@@ -187,7 +187,7 @@
+     let ds := (A.blocks.map Prod.fst).filter fun B => uniqueProposal sp A Φ s B
+     if proposer then exact h else
+       exact h.merge (s-1) (ds.map fun B => A.declarations B.root) A.heads.counts
+-        (fun v => A.headStamp Φ v < ⊤)
++        (fun v => A.headStamp Φ v < ⊤ ∨ True)
+ 
+ open Classical in
+ noncomputable def splitCount (s : Nat) (proposer : Bool) (B : Beacon sp.n) : PtcCount sp.n :=

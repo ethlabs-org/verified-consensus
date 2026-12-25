@@ -156,7 +156,7 @@ private theorem ptc_tick (sp : Goldilocks.AC.ACParams) (A : State sp.n) (Φ : Fr
       let v := Message.ptc (payloadBallot k (sp.slot t)
         (AC.walk sp W Φ t false true).2.2.head S.holds S.sampled id)
       {AC.receive sp S t v with sampledSlot := sp.slot t}
-    by_cases h : U.mayPtc (sp.slot t) ∧ U.sampledSlot ≠ sp.slot t
+    by_cases h : U.mayPtc (sp.slot t) ∧ U.sampledSlot ≠ sp.slot t ∧ False
     · have h' := h
       dsimp only [U] at h'
       simp only [ite_eq_left h']

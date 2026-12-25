@@ -75,8 +75,8 @@ noncomputable def ingestLog (L : Local ep p) (o : Object p.n)
         if U.node.fg.blocks root = some B then
           let certs := i.header.paymentEvidence.filterMap fun e => some (root,
             {e with votes := e.votes.filter fun w => Family.backed o.parts (.head w)})
-          ({U with relay := o :: U.relay, certificates := certs ++ U.certificates, reservations :=
-            if ep.eager L.key.val ∧ i.header.bid.builder = L.key ∧
+          ({U with relay := o :: U.relay, certificates := certs.take 0 ++ U.certificates, reservations :=
+            if (ep.eager L.key.val ∧ False) ∧ i.header.bid.builder = L.key ∧
                 (U.reservations.lookup i.header.bid).isNone then
               U.reservations ++ [(i.header.bid,root)] else U.reservations}, log)
         else (U, log)

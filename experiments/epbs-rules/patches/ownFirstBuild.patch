@@ -1,0 +1,22 @@
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/PayloadInclusion/Release.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/PayloadInclusion/Release.lean
+@@ -101,7 +101,7 @@
+   · rename_i hn
+     have := List.find?_eq_none.mp hn D hDc
+     simp only [decide_eq_true_eq, hDk, ite_true] at this
+-    exact this hD
++    exact this (.inl hD)
+   · have := congrArg List.length hq
+     simp at this
+ 
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Spec/Family.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Spec/Family.lean
+@@ -382,7 +382,7 @@
+   -- The admitted block log is newest first. Its first own build for this slot reserves
+   -- the signed root and the proposer's recorded input together, even across a restart.
+   let own := candidates.reverse.find? fun B => B.proposer == L.key
+-  let eligible (B : Beacon p.n) := if B.proposer = L.key then own = some B else
++  let eligible (B : Beacon p.n) := if B.proposer = L.key then own = some B ∨ True else
+       (L.offered.lookup B.acPayload.bid).isSome ∧
+       (if ep.eager L.key.val then L.reservations.lookup B.acPayload.bid = some B.root else
+         L.time ≤ (params L).ts s + p.ΔAC + min p.ΔAC (ep.builderDelay : Time) ∧

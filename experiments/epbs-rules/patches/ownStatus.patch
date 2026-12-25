@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Spec/ForkChoice.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Spec/ForkChoice.lean
+@@ -58,7 +58,7 @@
+     (heads : Declaration n Node) (ptc : PtcCount n) (viable : Node → Prop)
+     (signed : Envelope n → Prop) (digest : Nat → Nat)
+     (votes : Declaration n Node := heads) : Status :=
+-  if slot ≤ B.slot then .pending
++  if slot < B.slot then .pending
+   else if slot = B.slot + 1 then
+     let F : Node := ⟨B.root, .full⟩
+     let E : Node := ⟨B.root, .empty⟩

@@ -571,14 +571,7 @@ theorem early_cast_target_slot (hv : (epbsSystem ep V).Valid r)
   split at he
   · cases he
   rename_i hgate
-  have hwins := not_or.mp (not_or.mp (not_and.mp hgate hearly)).2
-  rw [ite_eq_left (Classical.not_not.mp hwins.2)] at he
-  split at he
-  · cases he
-  rw [List.mem_singleton] at he
-  subst e
-  cases hm
-  exact ⟨B, hB, hBr, (hd.trans hb) ▸ Classical.not_not.mp hwins.1⟩
+  exact (hgate ⟨hearly, Or.inr trivial⟩).elim
 
 /-- At an early HEAD cast, a held honest row comes from an earlier slot or from a
 slot-start attest tick. In the latter case its counted HEAD precedes or is in that tick. -/

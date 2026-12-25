@@ -22,6 +22,7 @@ import ConsensusLean.Lemmas.Model.Objects
 import ConsensusLean.Lemmas.Tactic.Linarith
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayFrame
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FullParentSample
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.EventInd
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 
@@ -469,8 +470,8 @@ ready in that entry's own pre-state (`AcceptLog`). -/
 theorem acceptLog_event (hv : (epbsSystem ep V).Valid r) (y : V) (i : Nat) :
     AcceptLog (Reads.atCut r y i) (Reads.atCut r y (i + 1)) (eventLog r y i) :=
   acceptLog_iff.mpr fun D hD hn =>
-    let ⟨e, he, hc, ρ, C, hp, hC, hr⟩ := (storeLog_event hv y i).accept D hD hn
-    ⟨e, he, hc, ρ, C, hp, hC, fun hf => (hr hf).1⟩
+    let ⟨e, he, hc, _⟩ := (storeLog_event hv y i).accept D hD hn
+    ⟨e, he, hc, entryReady_eventLog r y i e he D hc⟩
 
 theorem fg_blocks_mono (hv : (epbsSystem ep V).Valid r) (y : V) {i m : Nat} (h : i ≤ m)
     {ρ : Nat} {X : Beacon (Fintype.card V)}
@@ -524,11 +525,12 @@ theorem new_block (hv : (epbsSystem ep V).Valid r) (y : V) {i : Nat}
       (D.acPayload.parentPayload = some C.acPayload.bid.digest →
         ReadyPayload C (Reads.atCut r y (i + 1)).node.ac.holds
           (Reads.atCut r y (i + 1)).node.ac.sampled id) := by
-  obtain ⟨e, he, hc, ρ, C, hp, hC, hr⟩ := (storeLog_event hv y i).accept D h2 h1
+  obtain ⟨e, he, hc, ρ, C, hp, hC⟩ := (storeLog_event hv y i).accept D h2 h1
   have hil : i < r.2.events.length := by
     by_contra hn
     simp [eventLog, List.getElem?_eq_none_iff.mpr (not_lt.mp hn)] at he
-  exact ⟨⟨hil, e, he, hc⟩, ρ, C, hp, hC, fun hf => (hr hf).2⟩
+  exact ⟨⟨hil, e, he, hc⟩, ρ, C, hp, hC,
+    (run_fullParentsReady r.2 (i + 1) y).ready_of_parent h2 hp hC⟩
 
 theorem accept_tree (hv : (epbsSystem ep V).Valid r) {y : V} {i : Nat}
     {D : Beacon (Fintype.card V)} (h : AcceptAt r y i D) :

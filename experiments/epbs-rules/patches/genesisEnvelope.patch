@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Spec/AC.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Spec/AC.lean
+@@ -289,7 +289,7 @@
+   | .head v => {A with heads := A.heads.receive sp t (fun _ => True) v}
+   | .ptc v => {A with ptc := A.ptc.receive sp t (fun _ => True) v}
+   | .bid b => if b ∈ A.offers then A else {A with offers := A.offers ++ [b]}
+-  | .envelope p => if A.holds p ∨ p.root = sp.genesisRoot then A else
++  | .envelope p => if A.holds p ∨ (p.root = sp.genesisRoot ∧ False) then A else
+       let o : SampleObs := ⟨p.slot, p.root, p.payload⟩
+       {A with envelopes := (p,t) :: A.envelopes, observations :=
+         if ∃ u, (o,u) ∈ A.observations then A.observations else (o,t) :: A.observations}

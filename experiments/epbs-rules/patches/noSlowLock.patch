@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Spec/AC.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Spec/AC.lean
+@@ -278,7 +278,7 @@
+       ∃ w, U.saved j = some w ∧ Extends Φ y w
+     let R := if veto sp A Φ t x then U else record sp U Φ x
+     exact {R with locks := (f.map fun y => (⟨y,s,true,fastExpiry sp A Φ t s⟩ : Lock)).toList ++
+-      (z.map fun y => (⟨y,s,false,s+sp.k⟩ : Lock)).toList ++ live sp A Φ t}
++      ((z.bind fun _ => (none : Option Node)).map fun y => (⟨y,s,false,s+sp.k⟩ : Lock)).toList ++ live sp A Φ t}
+ 
+ abbrev Em := Goldilocks.Emission sp.n (List (Goldilocks.FG.Att sp.n))
+   (Header sp.n) (State sp.n) (Message sp.n)

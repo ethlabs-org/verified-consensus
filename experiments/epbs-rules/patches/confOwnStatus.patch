@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Spec/Confirmation.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Spec/Confirmation.lean
+@@ -9,7 +9,7 @@
+ 
+ /-- Candidates in the frame. C3 excludes origin status children but not their beacon. -/
+ def Candidate (Φ : Frame n) (s : Nat) (x : Node) : Prop :=
+-  ∃ B ∈ Φ.tree, Φ.Anc Φ.F B ∧ B.root = x.root ∧ (x.status = .pending ∨ B.slot < s)
++  ∃ B ∈ Φ.tree, Φ.Anc Φ.F B ∧ B.root = x.root ∧ (x.status = .pending ∨ B.slot < s ∨ True)
+ 
+ /-- The frame's beacon depth, then the status step. Ties use root, then EMPTY before FULL. -/
+ noncomputable def rank (Φ : Frame n) (x : Node) : Nat :=

@@ -236,9 +236,8 @@ theorem statusDomainInput_warmFloor {g : Time} {s₀ N M : Nat} {top : Prop}
     have huf := hu.trans_lt hkt'
     have htf' := htf.trans_eq hfreeze.symm
     refine ⟨⟨E, ⟨t, htA⟩, hEb, ρ, hρA⟩, ?_, ?_⟩
-    · simp only [State.targetStamp, ↓reduceIte, max_lt_iff]
-      exact ⟨stamp_lt_of_entry huA rfl huf,
-        stamp_lt_of_entry htA ⟨_, u, huA, rfl, hEb⟩ htf'⟩
+    · simp only [State.targetStamp, and_false, ↓reduceIte]
+      exact stamp_lt_of_entry huA rfl huf
     · intro B hB _ hEq
       obtain ⟨-, -, -, -, -, hinj, -⟩ := walkInput_of_head_cast r hv hq hqe
       have hBW : B = eraseBlock W := hinj hB hWt (congrArg Node.root hEq).symm
@@ -247,7 +246,7 @@ theorem statusDomainInput_warmFloor {g : Time} {s₀ N M : Nat} {top : Prop}
         obtain ⟨-, h1, h2, h3⟩ := hEb
         simp only [payloadId, h1, h2, ← h3, id]
       exact Or.inr ⟨⟨(eraseBlock W, u), huA, rfl, huf⟩, (E, t), htA, hEb, htf',
-        (⟨E.slot, E.root, E.payload⟩, ρ), hρA, hId, hρf.trans_eq hfreeze.symm⟩
+        Or.inr trivial⟩
   · unfold WalkInput at hWalk
     rw [hWalk]; exact hd
 

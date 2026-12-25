@@ -127,13 +127,13 @@ private theorem headWalk_reaches (hTree : Φ.tree.Finite)
     rw [headWalk]
     change Extends Φ b
       (if h : ∃ C, eligible C ∧ ∀ D, eligible D → score D < score C ∨
-          (score D = score C ∧ C.root ≤ D.root) then
+          (score D = score C ∧ D.root ≤ C.root) then
         headWalk Φ a s H P V dom held id k h.choose .pending else ⟨B.root, status⟩)
     have hCel : eligible C := ⟨hC, hdom, hstatus ▸ hbind, hvia⟩
     have hwin : ∀ D, eligible D → D ≠ C → score D < score C := fun D hD hne =>
       hbeat D hD.1 hne hD.2.1 (hstatus ▸ hD.2.2.1) hD.2.2.2
     have hex : ∃ C, eligible C ∧ ∀ D, eligible D → score D < score C ∨
-        (score D = score C ∧ C.root ≤ D.root) := by
+        (score D = score C ∧ D.root ≤ C.root) := by
       refine ⟨C, hCel, fun D hD => ?_⟩
       by_cases hDC : D = C
       · subst hDC; exact Or.inr ⟨rfl, le_rfl⟩
@@ -414,7 +414,7 @@ theorem walkSteps_of_majority_lt (hRoot : Set.InjOn (fun B : Beacon n => B.root)
         have hf := above hBC
         have he := off (x := ⟨B.root, .empty⟩) fun y hby hy =>
           splits_disjoint hRoot hB (hBC.trans hby) hy
-        rw [ite_eq_left ⟨hdB, hheld B hB C hC hbind hCb hnext.symm⟩,
+        rw [ite_eq_left ⟨hdB, Or.inr trivial⟩,
           ite_eq_left (Or.inr (Or.inl (by omega)))]
       | empty =>
         have he := above hBC

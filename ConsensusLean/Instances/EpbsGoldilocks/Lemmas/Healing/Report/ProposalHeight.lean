@@ -143,7 +143,7 @@ private theorem proposer_headWalk_viable {sp : Goldilocks.AC.ACParams} {A : Stat
     let ok (D : Beacon sp.n) := D ∈ Φ.tree ∧ dom ⟨D.root, .pending⟩ ∧ ChildBinds B D st ∧
       (B ∉ Φ.viableHeads ∨ D.slot = slot ∨ heads.participants.card < 2 * score D)
     let Best := ∃ D, ok D ∧ ∀ E, ok E → score E < score D ∨
-      (score E = score D ∧ D.root ≤ E.root)
+      (score E = score D ∧ E.root ≤ D.root)
     by_cases h : Best
     · have hD := h.choose_spec.1
       obtain ⟨X, hX, hXr, -⟩ := hD.2.1
@@ -262,8 +262,8 @@ theorem proposal_read_walk_parent_viable_of_F {ep : EpbsParams} {V : Type} [Fint
   have he : (AC.walk sp A Φ t true).2.1.root = W.root := by
     unfold AC.walk
     simp only [Bool.false_eq_true, ite_false, true_or, and_true, ite_true,
-      show ∀ p q r s : Prop, (p ∨ q ∧ r ∧ s ∧ p) = p from fun _ _ _ _ =>
-        propext (or_iff_left_of_imp fun h => h.2.2.2)]
+      show ∀ p q r s : Prop, (p ∨ q ∧ r ∧ s ∧ p ∧ False) = p from fun _ _ _ _ =>
+        propext (or_iff_left_of_imp fun h => h.2.2.2.1)]
     exact hWr
   change AC.beacon sp Φ (AC.walk sp A Φ t true).2.1 ∈ Φ.viableHeads
   rw [beacon_of_root sp hco.1 (show W ∈ Φ.tree from by

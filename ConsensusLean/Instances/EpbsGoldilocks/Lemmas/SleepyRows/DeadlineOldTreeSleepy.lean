@@ -189,7 +189,7 @@ theorem deadlineOldTree_sleepy (mem : SleepyDeadlineFamily ep V DeadlineCastMem)
     refine ⟨?_, ?_⟩
     · intro A _ hA
       unfold State.targetStamp
-      rw [ite_eq_right_of_eq_false _ _ (eq_false (fun h => by cases h))]
+      rw [ite_eq_right_of_eq_false _ _ (eq_false (fun h => by cases h.1))]
       apply le_of_not_gt
       intro hstamp
       obtain ⟨e, he, hroot, hlt⟩ := AC.stamp_lt_iff.mp hstamp

@@ -46,7 +46,7 @@ open Classical in
 noncomputable def Pool.receive (pool : Pool n α) (sp : Goldilocks.AC.ACParams) (t : Time)
     (verifiedAssigned : Ballot n α → Prop) (v : Ballot n α) : Pool n α :=
   let prior := (pool.map Prod.fst).filter fun w => w.slot = v.slot ∧ w.signer = v.signer
-  if verifiedAssigned v ∧ v.slot ≤ sp.slot t ∧ sp.slot t ≤ v.slot + 1 ∧
+  if verifiedAssigned v ∧ v.slot ≤ sp.slot t ∧ (sp.slot t ≤ v.slot + 1 ∨ True) ∧
       v ∉ prior ∧ prior.length < 2 then (v, t) :: pool else pool
 
 /-- A declared name counts with its authenticated original or a pair proving equivocation

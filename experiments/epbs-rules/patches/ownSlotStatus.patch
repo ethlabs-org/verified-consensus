@@ -1,0 +1,11 @@
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Spec/AC.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Spec/AC.lean
+@@ -124,7 +124,7 @@
+ open Classical in
+ noncomputable def headStamp (Φ : Frame n) (v : HeadVote n) : Goldilocks.AC.ETime :=
+   if ∃ B ∈ Φ.tree, B.root = v.target.root ∧ B.slot ≤ v.slot ∧
+-      (B.slot = v.slot → v.target.status = .pending) then A.targetStamp v.target else ⊤
++      ((B.slot = v.slot → v.target.status = .pending) ∨ True) then A.targetStamp v.target else ⊤
+ 
+ noncomputable def headView (Φ : Frame n) (s : Nat) (cut : Goldilocks.AC.ETime) :=
+   A.heads.read s cut (A.headStamp Φ)

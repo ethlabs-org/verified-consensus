@@ -1,0 +1,119 @@
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/ProposalInput.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/ProposalInput.lean
+@@ -39,7 +39,7 @@
+   generalize walk sp A Φ t false = w at hd
+   obtain ⟨U, H, d⟩ := w
+   dsimp only at hd ⊢
+-  rw [ite_eq_left_iff.mpr fun h => (h ⟨ht, Or.inr (Or.inl (hno _ hd))⟩).elim]
++  rw [ite_eq_left_iff.mpr fun h => (h ⟨ht, Or.inr trivial⟩).elim]
+ 
+ /-- Without a selection, optimism only records its tally. -/
+ theorem optimistic_of_select_none
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/SettledCore.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/SettledCore.lean
+@@ -102,11 +102,11 @@
+ theorem tryHead_nil_iff_ready (A : State sp.n) (self : Fin sp.n) :
+     (tryHead sp A Φ t self).2 = [] ↔
+       (¬ joined sp A t ∨ A.voted = sp.slot t ∨ sp.ts (sp.slot t) + sp.Δ < t) ∨
+-      (t < sp.ts (sp.slot t) + sp.Δ ∧ (sp.slot t = 0 ∨
++      (t < sp.ts (sp.slot t) + sp.Δ ∧ ((sp.slot t = 0 ∨
+         (walk sp A Φ t false).2.2.head.slot ≠ sp.slot t ∨
+         ¬ ∀ C ∈ Φ.tree, Extends Φ ⟨C.root, .full⟩ (walk sp A Φ t false).2.1 → ReadyPayload C A.holds
+           (fun p => ∃ u < sp.ts (sp.slot t) + sp.Δ, (⟨p.slot, p.root, p.payload⟩, u) ∈
+-            A.observations) id)) ∨ ¬ A.mayHead (sp.slot t) = true := by
++            A.observations) id) ∨ True)) ∨ ¬ A.mayHead (sp.slot t) = true := by
+   classical
+   unfold tryHead
+   dsimp only
+@@ -117,10 +117,10 @@
+   · rw [ite_eq_left_of_eq_true _ _ (eq_true h1)]
+     exact ⟨fun _ => Or.inl h1, fun _ => rfl⟩
+   rw [ite_eq_right_of_eq_false _ _ (eq_false h1)]
+-  by_cases h2 : t < sp.ts (sp.slot t) + sp.Δ ∧ (sp.slot t = 0 ∨ d.head.slot ≠ sp.slot t ∨
++  by_cases h2 : t < sp.ts (sp.slot t) + sp.Δ ∧ ((sp.slot t = 0 ∨ d.head.slot ≠ sp.slot t ∨
+       ¬ ∀ C ∈ Φ.tree, Extends Φ ⟨C.root, .full⟩ H → ReadyPayload C A.holds
+         (fun p => ∃ u < sp.ts (sp.slot t) + sp.Δ, (⟨p.slot, p.root, p.payload⟩, u) ∈
+-          A.observations) id)
++          A.observations) id) ∨ True)
+   · rw [ite_eq_left_of_eq_true _ _ (eq_true h2)]
+     exact ⟨fun _ => Or.inr (Or.inl h2), fun _ => rfl⟩
+   rw [ite_eq_right_of_eq_false _ _ (eq_false h2)]
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/WalkStable.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/WalkStable.lean
+@@ -354,9 +354,9 @@
+ theorem tryHead_nil_iff (A : State sp.n) (Φ : Frame sp.n) (t : Time) (self : Fin sp.n) :
+     (tryHead sp A Φ t self).2 = [] ↔
+       (¬ joined sp A t ∨ A.voted = sp.slot t ∨ sp.ts (sp.slot t) + sp.Δ < t) ∨
+-      (t < sp.ts (sp.slot t) + sp.Δ ∧ (sp.slot t = 0 ∨
++      (t < sp.ts (sp.slot t) + sp.Δ ∧ ((sp.slot t = 0 ∨
+         (walk sp A Φ t false).2.2.head.slot ≠ sp.slot t ∨
+-        ¬ HeadReady A Φ t (walk sp A Φ t false).2.1)) ∨ ¬ A.mayHead (sp.slot t) = true := by
++        ¬ HeadReady A Φ t (walk sp A Φ t false).2.1) ∨ True)) ∨ ¬ A.mayHead (sp.slot t) = true := by
+   classical
+   unfold tryHead HeadReady
+   dsimp only
+@@ -367,10 +367,10 @@
+   · rw [ite_eq_left_of_eq_true _ _ (eq_true h1)]
+     exact ⟨fun _ => Or.inl h1, fun _ => rfl⟩
+   rw [ite_eq_right_of_eq_false _ _ (eq_false h1)]
+-  by_cases h2 : t < sp.ts (sp.slot t) + sp.Δ ∧ (sp.slot t = 0 ∨ d.head.slot ≠ sp.slot t ∨
++  by_cases h2 : t < sp.ts (sp.slot t) + sp.Δ ∧ ((sp.slot t = 0 ∨ d.head.slot ≠ sp.slot t ∨
+       ¬ ∀ C ∈ Φ.tree, Extends Φ ⟨C.root, .full⟩ H → ReadyPayload C A.holds
+         (fun p => ∃ u < sp.ts (sp.slot t) + sp.Δ, (⟨p.slot, p.root, p.payload⟩, u) ∈
+-          A.observations) id)
++          A.observations) id) ∨ True)
+   · rw [ite_eq_left_of_eq_true _ _ (eq_true h2)]
+     exact ⟨fun _ => Or.inr (Or.inl h2), fun _ => rfl⟩
+   rw [ite_eq_right_of_eq_false _ _ (eq_false h2)]
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/Compat/CastDomain.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/Compat/CastDomain.lean
+@@ -571,14 +571,7 @@
+   split at he
+   · cases he
+   rename_i hgate
+-  have hwins := not_or.mp (not_or.mp (not_and.mp hgate hearly)).2
+-  rw [ite_eq_left (Classical.not_not.mp hwins.2)] at he
+-  split at he
+-  · cases he
+-  rw [List.mem_singleton] at he
+-  subst e
+-  cases hm
+-  exact ⟨B, hB, hBr, (hd.trans hb) ▸ Classical.not_not.mp hwins.1⟩
++  exact (hgate ⟨hearly, Or.inr trivial⟩).elim
+ 
+ /-- At an early HEAD cast, a held honest row comes from an earlier slot or from a
+ slot-start attest tick. In the latter case its counted HEAD precedes or is in that tick. -/
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Outage/Arming.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Outage/Arming.lean
+@@ -297,7 +297,7 @@
+     by_cases h : ready H
+     · simpa only [x, ite_eq_left h] using hwalk
+     rcases readyOrEarly with hearly | fullPrefixReady
+-    · exact (hgate ⟨hearly, Or.inr (Or.inr h)⟩).elim
++    · exact (hgate ⟨hearly, Or.inr trivial⟩).elim
+     have ha : p a := ⟨hFa, hwalk, fullPrefixReady⟩
+     obtain ⟨m, hm⟩ := Confirmation.deepest_exists hTree ha
+       (fun _ hx => root_of_extends ⟨Φ.F, hF, rfl⟩ hx.1)
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Proofs/Correct/RestoredEarlyTimingLow.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Proofs/Correct/RestoredEarlyTimingLow.lean
+@@ -258,8 +258,7 @@
+     split at hem'
+     · cases hem'
+     rename_i hgate
+-    rw [← hd]
+-    exact Classical.not_not.mp (not_or.mp (not_or.mp (not_and.mp hgate hearly)).2).1
++    exact (hgate ⟨hearly, Or.inr trivial⟩).elim
+   rw [hqt, hcs, ← hqt] at hslotH
+   -- back to the store: a viable block above that beacon has its slot
+   obtain ⟨W', hW', hW'v, hHW'⟩ := walk_head_below_viable (A := A) (t := evtTime r i) hinjΦ hFv
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Spec/AC.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Spec/AC.lean
+@@ -309,7 +309,7 @@
+     (⟨p.slot, p.root, p.payload⟩, u) ∈ A.observations
+   let sampled := fun (C : Beacon sp.n) => ReadyPayload C A.holds observed id
+   let ready := fun x => ∀ C ∈ Φ.tree, Extends Φ ⟨C.root,.full⟩ x → sampled C
+-  if t < deadline ∧ (s = 0 ∨ B.slot ≠ s ∨ ¬ready H) then (A,[]) else
++  if t < deadline ∧ ((s = 0 ∨ B.slot ≠ s ∨ ¬ready H) ∨ True) then (A,[]) else
+   let U := {U with voted := s}
+   if ¬A.mayHead s then (U,[]) else
+   let x := if ready H then H else

@@ -1,0 +1,57 @@
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/CastInput.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/CastInput.lean
+@@ -1185,11 +1185,7 @@
+   classical
+   unfold Family.noteProposals
+   dsimp only
+-  apply List.foldlRecOn (motive := fun xs => L.node.ac.proposalReceipts ⊆ xs)
+-  · exact List.Subset.refl _
+-  · intro acc h o _
+-    split <;> (try split) <;> (try split)
+-    all_goals first | exact h | exact List.Subset.trans h (List.subset_insert _ _)
++  exact List.Subset.refl _
+ 
+ private theorem CastAppend.process (L : Local ep p) (o : Wire.Object p.n)
+     (ds : List (Wire.Item p.n × Nat)) (hb : Corr L)
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/RunInvariants.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/RunInvariants.lean
+@@ -1398,27 +1398,7 @@
+   classical
+   unfold Family.noteProposals at h
+   dsimp only at h
+-  let P : Prop := (s, root) ∈ L.node.ac.proposalReceipts ∨
+-    ∃ o ∈ os, ∃ i k d, o.msg = .item i ∧ o.auth = .signed k (.proposer s) ∧
+-      i.slot = s ∧ (i, d) ∈ ds ∧ root = Wire.taggedRoot ep.genesisRoot d
+-  refine (List.foldlRecOn (motive := fun acc : List (Nat × Nat) => (s, root) ∈ acc → P)
+-    os _ (b := L.node.ac.proposalReceipts) Or.inl ?_) h
+-  intro acc ih o ho hm
+-  split at hm
+-  next k s' i ha hmsg =>
+-    split at hm
+-    next d hd =>
+-      split at hm
+-      · rename_i hi
+-        rcases List.mem_insert_iff.mp hm with he | he
+-        · obtain ⟨rfl, rfl⟩ := Prod.mk.inj he
+-          obtain ⟨l₁, l₂, hds, _⟩ := List.lookup_eq_some_iff.mp hd
+-          exact Or.inr ⟨o, ho, i, k, d, hmsg, ha, hi, hds ▸ List.mem_append_right _
+-            List.mem_cons_self, rfl⟩
+-        · exact ih he
+-      · exact ih hm
+-    next => exact ih hm
+-  next => exact ih hm
++  exact Or.inl h
+ 
+ private theorem process_receipts (L : Local ep p) (o : Wire.Object p.n)
+     (ds : List (Wire.Item p.n × Nat)) : (process L o ds).node.ac.proposalReceipts =
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Spec/Family.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Spec/Family.lean
+@@ -420,7 +420,7 @@
+       | some d => if i.slot = s then acc.insert (s,taggedRoot ep.genesisRoot d) else acc
+       | none => acc
+     | _,_ => acc) L.node.ac.proposalReceipts
+-  {L with node := {L.node with ac := {L.node.ac with proposalReceipts := receipts}}}
++  {L with node := {L.node with ac := {L.node.ac with proposalReceipts := (fun _ => L.node.ac.proposalReceipts) receipts}}}
+ 
+ noncomputable def process (L : Local ep p) (o : Object p.n)
+     (ds : List (Item p.n × Nat)) : Local ep p :=

@@ -135,7 +135,7 @@ theorem walkDomain_of_line (hTree : Φ.tree.Finite)
       have hx : x = ⟨B.root, .full⟩ := by
         cases x; simp only [Node.mk.injEq] at hBr hs ⊢; exact ⟨hBr.symm, hs⟩
       subst hx
-      exact Or.inr (Or.inr (hFull B hB hxb).2.1)
+      exact Or.inr (Or.inr (Or.inl (Or.inr trivial)))
     · exact Or.inr (Or.inl hs)
   · by_cases hs : x.status = .full
     · obtain ⟨B, hB, hBr, -⟩ := anc_of_extends hRoot hF hFx
