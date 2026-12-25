@@ -37,8 +37,7 @@ variable {sp : ACParams}
 
 /-- The operational proposal is held and selected at every bounded honest update. -/
 theorem operational_update_selection_proof_at {b : Time}
-    {cm : Time → Finset (Fin sp.n)}
-    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
+    (hp : ResetPremisesUpTo tr H proposer dg g a b)
     {p : Fin sp.n} {k u : Nat} {P : AC.Blk sp.n (List (FG.Att sp.n))}
     (hhold : p ∈ H (sp.ts u + sp.Δ)) (hdesignated : p = proposer u)
     (hactual : tr.ProposesAt p k P) (hPs : P.slot = u)

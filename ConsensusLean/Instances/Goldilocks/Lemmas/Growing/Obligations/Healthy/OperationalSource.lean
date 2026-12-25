@@ -38,8 +38,7 @@ variable {sp : ACParams}
 proposal: the looked-up record has a source of a node honest at its own cut, no later than the
 update and with a label at least the update's. -/
 theorem operational_update_recent_source_at {b : Time}
-    {cm : Time → Finset (Fin sp.n)}
-    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
+    (hp : ResetPremisesUpTo tr H proposer dg g a b)
     {p : Fin sp.n} {k u : Nat} {P : AC.Blk sp.n (List (FG.Att sp.n))}
     (hhold : p ∈ H (sp.ts u + sp.Δ)) (hdesignated : p = proposer u)
     (hactual : tr.ProposesAt p k P)

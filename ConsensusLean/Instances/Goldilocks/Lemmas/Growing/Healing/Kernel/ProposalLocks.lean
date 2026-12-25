@@ -26,8 +26,7 @@ variable {sp : ACParams}
 /-- At a proposal, a stored high lock comes from an earlier optimistic write of
 the previous slot; regular updates and current-slot optimistic writes are too late. -/
 theorem proposal_high_lock_source_at
-    {cm : Time → Finset (Fin sp.n)}
-    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
+    (hp : ResetPremisesUpTo tr H proposer dg g a b)
     {p : Fin sp.n} {i u : Nat} (hpH : p ∈ H (tr.time i))
     {ell : ACLabel (goldilocksNode sp)}
     (hci : tr.projAC.CallAt p i ell) (hcall : ell.call = .proposal)

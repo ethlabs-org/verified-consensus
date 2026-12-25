@@ -61,8 +61,7 @@ variable {sp : ACParams}
 `ResetPremisesUpTo.late_result_prefix_votes_before_at` with the same statement: by strong
 induction on the cast's cut. -/
 theorem late_result_prefix_votes_before_at
-    {cm : Time → Finset (Fin sp.n)}
-    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
+    (hp : ResetPremisesUpTo tr H proposer dg g a b)
     {x : Fin sp.n} {r s : Nat}
     (hx : x ∈ H (tr.time r))
     {B C : AC.Blk sp.n (List (FG.Att sp.n))} {CV : Set (Vote sp.n)}

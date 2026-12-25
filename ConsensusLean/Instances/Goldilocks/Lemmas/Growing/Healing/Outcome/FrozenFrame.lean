@@ -28,8 +28,8 @@ variable {fgHold : Time}
 
 /-- A bounded pre-freeze block of a voter honest at its cast, above the `Σ.F` of a proposer
 honest at its proposal call, is in the proposer's frame. -/
-theorem reset_frozen_frame_at {cm : Time → Finset (Fin sp.n)}
-    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
+theorem reset_frozen_frame_at
+    (hp : ResetPremisesUpTo tr H proposer dg g a b)
     {p y : Fin sp.n} {i j s : Nat} (hpH : p ∈ H (tr.time i)) (hy : y ∈ H (tr.time j))
     {ellp elly : ACLabel (goldilocksNode sp)} {e : AC.Em sp (List (FG.Att sp.n))}
     (hci : tr.projAC.CallAt p i ellp) (hti : tr.time i = sp.ts (s + 1 : Nat))

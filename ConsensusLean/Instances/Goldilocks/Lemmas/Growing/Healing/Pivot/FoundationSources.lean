@@ -29,8 +29,7 @@ variable {sp : ACParams}
 
 /-- A bounded result has a supporter still honest when the result is read. -/
 theorem result_supporter_at
-    {cm : Time → Finset (Fin sp.n)}
-    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
+    (hp : ResetPremisesUpTo tr H proposer dg g a b)
     {x : Fin sp.n} {r s : Nat}
     (hx : x ∈ H (tr.time r))
     {B C : AC.Blk sp.n (List (FG.Att sp.n))} {CV : Set (Vote sp.n)}
@@ -63,7 +62,7 @@ theorem result_supporter_at
   have hhalf := (hp.half_committee_at hts (t := tr.time r) (by linarith) hrb).trans
     (Nat.mul_le_mul_left 2 (Set.ncard_le_ncard hvoters))
   have hfaulty : ((H (tr.time r))ᶜ ∩ W).ncard ≤
-      ((Generic.dictOfTime sp cm).committee s ∩ (H (tr.time r))ᶜ).ncard := by
+      (hp.K.committee s ∩ (H (tr.time r))ᶜ).ncard := by
     refine Set.ncard_le_ncard ?_
     rintro _ ⟨hz, v, hv, rfl⟩
     exact ⟨hp.committeeFacts.hP.1 _ x hx r (fun _ hk => hm hk.le) s v hv, hz⟩

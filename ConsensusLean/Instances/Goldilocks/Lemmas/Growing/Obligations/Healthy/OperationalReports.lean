@@ -39,8 +39,7 @@ variable {sp : ACParams}
 /-- A restart of a node honest at it, by the horizon, is by `t_{u-1}` for every slot `u` with
 `drainTime a ≤ t_{u+1}`. -/
 theorem restart_before_unanimous_slot_at
-    {cm : Time → Finset (Fin sp.n)}
-    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
+    (hp : ResetPremisesUpTo tr H proposer dg g a b)
     {u : Nat} (hR : drainTime sp a ≤ sp.ts (u + 1 : Nat))
     {y : Fin sp.n} {r : Nat} (hy : y ∈ H (tr.time r)) (hr : tr.RestartAt y r)
     (hrb : tr.time r ≤ b) : tr.time r ≤ sp.ts ((u : Int) - 1) := by
@@ -61,11 +60,10 @@ theorem restart_before_unanimous_slot_at
 /-- Every member of the slot-`u` committee honest at the vote deadline `t_u + Δ` of a post-drain
 slot votes in it by then. -/
 theorem honest_votes_in_slot_at
-    {cm : Time → Finset (Fin sp.n)}
-    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
+    (hp : ResetPremisesUpTo tr H proposer dg g a b)
     {u : Nat} (hgu : AC.gbar g + 4 * sp.Δ ≤ sp.ts u)
     (hR : drainTime sp a ≤ sp.ts (u + 1 : Nat)) (hub : sp.ts u + sp.Δ ≤ b) :
-    ∀ y, y ∈ H (sp.ts u + sp.Δ) → y ∈ (Generic.dictOfTime sp cm).committee u →
+    ∀ y, y ∈ H (sp.ts u + sp.Δ) → y ∈ hp.K.committee u →
       ∃ j e, AC.VoteAt tr.projAC y j e ∧ e.msg.slot = u ∧ tr.time j ≤ sp.ts u + sp.Δ := by
   intro y hy hyK
   have hΔ := sp.toParams.hΔ
@@ -81,8 +79,8 @@ theorem honest_votes_in_slot_at
   exact ⟨j, e, ⟨ℓ, ((Trace.upTo_callAt _).mp hcj).2, hej⟩, hs, hjt⟩
 
 /-- A high origin before a unanimous post-drain slot `u` is below its proposal `P`. -/
-theorem old_origin_below_unanimous_at {cm : Time → Finset (Fin sp.n)}
-    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
+theorem old_origin_below_unanimous_at
+    (hp : ResetPremisesUpTo tr H proposer dg g a b)
     {u : Nat} {P : AC.Blk sp.n (List (FG.Att sp.n))}
     (hP : P ∈ tr.HonestBlocksAt H)
     (hun : ∀ y j e, y ∈ H (tr.time j) → AC.VoteAt tr.projAC y j e → tr.time j ≤ b →

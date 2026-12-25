@@ -28,8 +28,7 @@ open AC (ACParams Vote Payload)
 
 variable {sp : ACParams}
 
-variable {cm : Time → Finset (Fin sp.n)}
-  {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)} {H : Time → Set (Fin sp.n)}
+variable {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)} {H : Time → Set (Fin sp.n)}
   {tr : GoldilocksTrace sp} {proposer : Nat → Fin sp.n}
   {ini : Fin sp.n → (goldilocksNode sp).State} {g : Time}
 
@@ -41,7 +40,7 @@ the committee counts from `r` and the certificate facts (`seeded_vote_frame_of`)
 theorem seeded_vote_frame_at
     (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) {T : Time} {r σ : Nat}
-    (hseed : HandoverCore tr H proposer dg g T r σ (cm := cm)) {b : Time}
+    (hseed : HandoverCore tr H proposer dg g T r σ) {b : Time}
       (hTb : T ≤ b)
     (hsvc : Healing.Growing.ACResetService tr H g) (hfail : FaultyFail tr H b)
     (hagree : CertsAgree tr H b) {s : Nat} (hs : σ + 1 ≤ s)

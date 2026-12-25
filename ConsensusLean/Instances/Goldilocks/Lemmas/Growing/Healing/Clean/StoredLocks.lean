@@ -23,8 +23,8 @@ variable {sp : ACParams}
   {tr : GoldilocksTrace sp} {proposer : Nat → Fin sp.n} {g a b : Time}
 
 /-- Protected stored locks compare when the reader is honest after all their completed cuts. -/
-theorem clean_stored_locks_compatible_at {cm : Time → Finset (Fin sp.n)}
-    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
+theorem clean_stored_locks_compatible_at
+    (hp : ResetPremisesUpTo tr H proposer dg g a b)
     {y : Fin sp.n} {i : Nat} {t : Time} (ht : 0 ≤ t) (hle : ∀ q < i, tr.time q ≤ t)
     (hy : y ∈ H t) (htb : t ≤ b)
     {l m : AC.Lock} (hl : l ∈ (tr.projAC.state y i).locks)

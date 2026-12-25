@@ -16,8 +16,8 @@ variable {sp : ACParams}
 variable {fgHold : Time}
 
 /-- The actual proposal reaches a voter honest at its own cast, above its finalized root. -/
-theorem reset_proposal_frame_at {cm : Time → Finset (Fin sp.n)}
-    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
+theorem reset_proposal_frame_at
+    (hp : ResetPremisesUpTo tr H proposer dg g a b)
     {p y : Fin sp.n} {k j u : Nat}
     {P : AC.Blk sp.n (List (FG.Att sp.n))} (hpH : p ∈ H (sp.ts u + hold sp))
     (hdesignated : p = proposer u) (hactual : tr.ProposesAt p k P) (hPs : P.slot = u)

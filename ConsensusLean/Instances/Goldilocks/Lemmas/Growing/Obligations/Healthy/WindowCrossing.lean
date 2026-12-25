@@ -77,8 +77,7 @@ theorem report_slot_le_time_at
 genesis, starts its slot after the healed margins, and is the head of every honest vote of its
 slot. -/
 theorem drained_anchor_facts_at {g a b : Time}
-    {cm : Time → Finset (Fin sp.n)}
-    (hp : Healing.Growing.ResetPremisesUpTo tr H proposer dg g a b cm) {s : Nat}
+    (hp : Healing.Growing.ResetPremisesUpTo tr H proposer dg g a b) {s : Nat}
     {A : AC.Blk sp.n (List (FG.Att sp.n))}
     (hA : Healing.Growing.HonestProposalRun tr H proposer s A)
     (hR : Healing.drainTime sp a ≤ sp.ts s) (hb : sp.ts s ≤ b) :
@@ -106,8 +105,7 @@ theorem drained_anchor_facts_at {g a b : Time}
 /-- **The parent of a later anchor extends an earlier one in the proposer's store**: `A` and the
 parent `Pr` of `X` are held at the proposal cut of `X`, with `A ⪯ Pr` there. -/
 theorem later_anchor_parent_at {g a b : Time}
-    {cm : Time → Finset (Fin sp.n)}
-    (hp : Healing.Growing.ResetPremisesUpTo tr H proposer dg g a b cm) {s s' : Nat}
+    (hp : Healing.Growing.ResetPremisesUpTo tr H proposer dg g a b) {s s' : Nat}
     {A X : AC.Blk sp.n (List (FG.Att sp.n))}
     (hA : Healing.Growing.HonestProposalRun tr H proposer s A)
     (hX : Healing.Growing.HonestProposalRun tr H proposer s' X)
@@ -135,8 +133,7 @@ theorem later_anchor_parent_at {g a b : Time}
 of a node honest at it, of height above `h`, and an honest proposal `P` of a slot `s` with
 `t_r + Δ ≤ t_s ≤ b`: the parent `Pr` of `P` has height above `h` at the proposer. -/
 theorem parent_height_above_report_at {g a b : Time}
-    {cm : Time → Finset (Fin sp.n)}
-    (hp : Healing.Growing.ResetPremisesUpTo tr H proposer dg g a b cm)
+    (hp : Healing.Growing.ResetPremisesUpTo tr H proposer dg g a b)
     {s k : Nat} {P Pr : AC.Blk sp.n (List (FG.Att sp.n))}
     (hP : Healing.Growing.HonestProposalRun tr H proposer s P)
     (hpk : proposer s ∈ H (tr.time k)) (hpar : P.parent = some Pr.root)
@@ -170,8 +167,7 @@ theorem parent_height_above_report_at {g a b : Time}
 /-- **A crossing report lifts later parents**: when `C` extends the post-drain anchor `A` at a
 greater height, the parent of a later proposal has a greater height than `A` at its proposer. -/
 theorem parent_height_above_crossing_at {g a b : Time}
-    {cm : Time → Finset (Fin sp.n)}
-    (hp : Healing.Growing.ResetPremisesUpTo tr H proposer dg g a b cm)
+    (hp : Healing.Growing.ResetPremisesUpTo tr H proposer dg g a b)
     {s k : Nat} {A P Pr : AC.Blk sp.n (List (FG.Att sp.n))}
     (hP : Healing.Growing.HonestProposalRun tr H proposer s P)
     (hpk : proposer s ∈ H (tr.time k)) (hpar : P.parent = some Pr.root)

@@ -32,8 +32,8 @@ variable {sp : ACParams}
 /-- A reset seed is held at a later honest read whenever it extends the finalized tip: the read is
 at or after the update of a slot `u` after the drain, and that update's cut is before the read
 cut. -/
-theorem reset_seed_held_at_read_at {cm : Time → Finset (Fin sp.n)}
-    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
+theorem reset_seed_held_at_read_at
+    (hp : ResetPremisesUpTo tr H proposer dg g a b)
     {y : Fin sp.n} {n u : Nat} {t : Time}
     (hrp : Regimes.ReadPoint tr n t) (htb : t ≤ b) (hy : y ∈ H t)
     (hdrain : drainTime sp a ≤ sp.ts u) (hgst : AC.gbar g + 4 * sp.Δ ≤ sp.ts u)

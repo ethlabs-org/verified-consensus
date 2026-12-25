@@ -25,12 +25,11 @@ open AC (ACParams Payload gbar)
 variable {sp : ACParams}
   {proposer : Nat → Fin sp.n} {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)}
   {H : Time → Set (Fin sp.n)} {tr : GoldilocksTrace sp} {g a b : Time}
-  {cm : Time → Finset (Fin sp.n)}
 
 /-- The committee counts of finite reset premises, from the lock floor of the healed family on. -/
 private theorem committeeBounds_from_lockFloor
-    (hp : ResetPremisesUpTo tr H proposer dg g a b cm) :
-    Compose.Growing.CommitteeBoundsFrom tr H (Generic.dictOfTime sp cm) (healedLockFloor sp a)
+    (hp : ResetPremisesUpTo tr H proposer dg g a b) :
+    Compose.Growing.CommitteeBoundsFrom tr H hp.K (healedLockFloor sp a)
       b := by
   have hΔ := sp.toParams.hΔ
   have hgz := ProtocolBlocks.lt_cutZ sp g
@@ -54,7 +53,7 @@ supplies the previous-slot votes for labels strictly before `u - 1`; at the adja
 updates occur too late, so the member is its writer's optimistic selection. S1 compares the member
 with the writes of the live stored locks. -/
 theorem reset_proposal_passes_member_before_at
-    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
+    (hp : ResetPremisesUpTo tr H proposer dg g a b)
     (hcover : HighSourceCover tr H g a b)
     {p : Fin sp.n} {i u : Nat} (hpH : p ∈ H (tr.time i))
     (hR : drainTime sp a ≤ sp.ts u)
@@ -151,7 +150,7 @@ theorem reset_proposal_passes_member_before_at
 /-- A finalized cache observed after the reset lies below a strictly later proposal head.
 Its earlier high origin or label-bounded healed member is passed by the proposal. -/
 theorem finalized_below_later_proposal_head_at
-    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
+    (hp : ResetPremisesUpTo tr H proposer dg g a b)
     {z p : Fin sp.n} {r i u : Nat} (hz : z ∈ H (tr.time r))
     (ha : a ≤ tr.time r) (hpH : p ∈ H (tr.time i))
     (hR : drainTime sp a ≤ sp.ts u)

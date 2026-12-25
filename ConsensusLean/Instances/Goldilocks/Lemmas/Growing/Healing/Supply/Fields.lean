@@ -116,7 +116,7 @@ theorem goldilocks_proposal_height {cm : Time → Finset (Fin sp.n)}
 
 /-- **The committee half bound from the committee fault bound** at the run's slot committees:
 with `βK ≤ 1/2`, the committee fault bound leaves fewer than half of each slot committee from `ḡ`
-by `b` faulty at every read time in `[0, b]` (`CommitteeFaultsUpTo.committee_cs2_at`). The
+by `b` faulty at every read time in `[0, b]` (`CommitteeHalfUpTo.of_faults`). The
 committee facts, sizes and positivity are the run's, under collision freedom. No reset and no
 other premise is read. -/
 theorem committeeHalf_of_committeeFaults {cm : Time → Finset (Fin sp.n)} {βK : ℚ} {g b : Time}
@@ -124,9 +124,8 @@ theorem committeeHalf_of_committeeFaults {cm : Time → Finset (Fin sp.n)} {βK 
     (hrun : (goldilocksRunInterface sp sign G).Run cm proposer dg H tr)
     (hnc : Compose.NoCollRun dg tr) (hcf : CommitteeFaultsUpTo (P := sp.toParams) βK cm H g b) :
     Healing.Growing.CommitteeHalfUpTo tr H (dictOfTime sp cm) g b := by
-  obtain ⟨-, hpos, hsize, hfacts, -, -⟩ := (goldilocksRunInterface_run_iff cm).mp hrun
-  exact ⟨hfacts hnc, fun s hgs hsb _ hd0 hdb =>
-    hcf.committee_cs2_at hβ hpos (hsize s) hgs hsb hd0 hdb⟩
+  obtain ⟨-, hpos, -, hfacts, -, -⟩ := (goldilocksRunInterface_run_iff cm).mp hrun
+  exact .of_faults (hfacts hnc) hpos hβ hcf
 
 /-- **The `report_follow` field** at the Goldilocks run interface: after warmup the proposal is
 reported by nodes honest at the delayed report deadline, and the same report is an ancestor of

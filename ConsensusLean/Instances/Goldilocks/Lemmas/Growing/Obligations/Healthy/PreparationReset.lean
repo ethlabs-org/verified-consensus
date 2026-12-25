@@ -24,8 +24,7 @@ most the bound, inside the deep quarantine, with the drain of its reset `4Δ` be
 high-source cover through the bound. Supplied above Continuation (`healthy_query_cover_at`). -/
 abbrev HealthyQueryCover (Q : HealthyPreparationQueryAt S A V) : Prop :=
   ∀ a T, Healing.Growing.ResetPremisesUpTo Q.trace Q.keys
-      (runProposer S Q.run.2 Q.hn) (digestOf S Q.run.2) Q.gst a T
-      (runCommittee S Q.run.2 Q.hn) →
+      (runProposer S Q.run.2 Q.hn) (digestOf S Q.run.2) Q.gst a T →
     (∀ D, Q.params.deepDepth = some D →
       T ≤ Healing.cutZ Q.params.toParams Q.gst + 4 * D * Q.params.Δ) →
     Healing.drainTime Q.params a + 4 * Q.params.Δ ≤ T → T ≤ Q.bound →
@@ -60,8 +59,7 @@ theorem healthy_preparation_reset_at
     (hcover : HealthyQueryCover S A V Q) :
     ∃ a, Healing.Growing.ResetPremisesUpTo Q.trace Q.keys
         (runProposer S Q.run.2 Q.hn)
-        (digestOf S Q.run.2) Q.gst a Q.bound
-        (runCommittee S Q.run.2 Q.hn) ∧
+        (digestOf S Q.run.2) Q.gst a Q.bound ∧
       a ≤ Q.ready + (healthyResetCoeff S Q.index : Time) * Q.params.Δ +
         (healthyResetSlack S Q.index : Time) + 5 * ((Gs : Time) * Q.params.Δ) := by
   have hΔ : 0 < Q.params.Δ := Q.params.toParams.hΔ

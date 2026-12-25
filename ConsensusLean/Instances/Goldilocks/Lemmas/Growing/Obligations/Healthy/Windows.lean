@@ -68,8 +68,7 @@ private theorem catch_window_at_reset_at
 /-- The reset's service windows on the prefix through a read time `t ≤ b`, from the finite reset
 premises. -/
 theorem ResetPremisesUpTo.windows_at_reset_at {b : Time}
-    {cm : Time → Finset (Fin sp.n)}
-    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
+    (hp : ResetPremisesUpTo tr H proposer dg g a b)
     {t : Time} (ht0 : 0 ≤ t) (htb : t ≤ b) :
     SyncACWindowBefore (H t) ((tr.upTo t).HonestBlocks (H t)) a t (tr.projAC.upTo t) ∧
       CatchACWindowBefore (tr.projAC.upTo t) (H t) ((tr.upTo t).HonestBlocks (H t)) a

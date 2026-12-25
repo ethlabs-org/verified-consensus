@@ -32,8 +32,7 @@ earlier cut at a time `≤ t`, a target held in the reader's frame above a bound
 compatible with the earlier high origins and, under the high-source cover, the healed members up
 to the slot of `t`, is an ancestor candidate of the frame. -/
 theorem held_target_ancestor_candidate_at_state_covered_at
-    {cm : Time → Finset (Fin sp.n)}
-    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
+    (hp : ResetPremisesUpTo tr H proposer dg g a b)
     {y v : Fin sp.n} {i q m : Nat} {t : Time} (ht : 0 ≤ t) (hle : ∀ r < i, tr.time r ≤ t)
     (hy : y ∈ H t) (htb : t ≤ b) {P S : AC.Blk sp.n (List (FG.Att sp.n))}
     (hPt : P ∈ (Node.frame (tr.state y i)).tree) (hseed : HighOrigin tr H g v q m S)
