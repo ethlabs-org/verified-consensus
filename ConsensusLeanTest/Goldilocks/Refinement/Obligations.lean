@@ -377,6 +377,15 @@ theorem timeout_rejects_gap (S : Setup) (h : S.δt = 29) :
   have := A.timeout
   omega
 
+/-- (a) At `δt = 5` no assumption set exists, and `regimesOccur` still gives sleepy and outage runs
+on five validators. -/
+theorem occurs_without_assumptions (S : Setup) (h : S.δt = 5)
+    (hq : ∀ gp, S.quorum gp = .stock gp.n gp.hn) : IsEmpty (ContractAssumptions S) ∧
+    SleepyOccurs (goldilocksLeaders S) (goldilocksSleepyAdvert S)
+      (regimes (goldilocksLeaders S) (goldilocksSleepyAdvert S)) (Fin 5) :=
+  ⟨⟨fun A => by have := A.six_le_δt; omega⟩, (Consensus.Goldilocks.regimesOccur S (Fin 5) hq).1
+    ((Params.OptimalFaultTolerance.room_iff ⟨rfl, rfl, rfl⟩ _).2 (by decide))⟩
+
 /-- (a) The active witnesses of the endpoint's contract at `setupSmall`, `assumptionsSmall` on five
 validators: sleepy, healthy, sleepy-stress, outage and bad-proposer runs exist
 (`Shape.regimes_realizable`, from the fields of `meets_obligations`). -/
@@ -394,7 +403,7 @@ theorem meetsObligations_realizable_small :
 theorem goldilocksCorrect_occurs_small :
     Occurs (goldilocksLeaders setupSmall) (goldilocksAdvert assumptionsSmall)
       (regimes (goldilocksLeaders setupSmall) (goldilocksAdvert assumptionsSmall)) (Fin 5) :=
-  Consensus.Goldilocks.regimesOccur setupSmall assumptionsSmall (Fin 5) (fun _ => rfl)
+  (Consensus.Goldilocks.regimesOccur setupSmall (Fin 5) fun _ => rfl).2 assumptionsSmall
     (((meetsObligations_optimalFaultTolerance setupSmall assumptionsSmall).room_iff _).mpr
       (by decide))
 
