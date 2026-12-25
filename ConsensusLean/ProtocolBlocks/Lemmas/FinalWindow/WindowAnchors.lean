@@ -5,7 +5,7 @@ import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Live
 
 public section
 
-/-! # Goldilocks Obligations: the first crossing after an anchor
+/-! # The first crossing after an anchor
 
 The first crossing, structural part: `Store.first_crossing_of_anc`. On `A ⪯ B₃` with a higher
 height at `B₃`, the first crossing `T_B` after `A` is held, `A ⪯ T_B ⪯ B₃`, it is at height
