@@ -4,6 +4,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Retained
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.BuilderRelease
 import ConsensusLean.Lemmas.Model.Laws
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Invariant
 
 public section
 

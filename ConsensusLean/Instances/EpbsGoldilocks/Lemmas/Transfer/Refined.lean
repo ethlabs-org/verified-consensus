@@ -49,14 +49,14 @@ import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Model.Objects
 import ConsensusLean.Lemmas.Model.Protection
 import ConsensusLean.Lemmas.Model.View
-import ConsensusLean.ProtocolBlocks.Lemmas.Frame.Viability
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Frame
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Safety
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.CutStore
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.SeedCandidacy
+import ConsensusLean.ProtocolBlocks.Lemmas.Frame
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Frame
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Chains
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Viability
 import ConsensusLean.Lemmas.Model.Accepted
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Invariant
 
 /-! # Refined ancestry transport and pre-retreat walk replay -/
 

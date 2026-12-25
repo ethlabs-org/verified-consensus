@@ -1,8 +1,8 @@
 module
 public import ConsensusLean.Instances.Goldilocks.DynastyRule.Spec
 public import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.Chains
-import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Certificates
-import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Invariants
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Certificates
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Invariants
 
 public section
 

@@ -3,9 +3,9 @@ public import ConsensusLean.Lemmas.Model.Accepted
 public import ConsensusLean.Lemmas.Shape.Roles
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Interface
 public import ConsensusLean.ProtocolBlocks.Milestones.Statements.FGSafety
-import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.ClientStep
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Client
 import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.EngineState
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Run
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.FixedFaults
 import ConsensusLean.ProtocolBlocks.Lemmas.Compose.Reach
 import ConsensusLean.ProtocolBlocks.Lemmas.Compose.HandlerCuts
 import ConsensusLean.Lemmas.Model.NodeInduction

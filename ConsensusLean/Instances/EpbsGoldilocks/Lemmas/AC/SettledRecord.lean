@@ -3,7 +3,9 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.SettledFinal
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.PayloadSide
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Pending
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Entries
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.QuorumFree
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Invariant
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Handlers
 
 /-! # Records on a final node
 

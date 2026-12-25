@@ -2,7 +2,7 @@ module
 public import ConsensusLeanTest.Goldilocks.FG.Faulty
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.FG.Client
 public import ConsensusLean.ProtocolBlocks.Milestones.Statements.FGSafety
-import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Client
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Client
 @[expose] public section
 
 /-! # Witnesses for `Aggregation` (G0.10), both branches of its `if`

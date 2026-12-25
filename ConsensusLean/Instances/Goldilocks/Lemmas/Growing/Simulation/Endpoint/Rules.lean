@@ -16,8 +16,8 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Transport
 import ConsensusLean.ProtocolBlocks.Lemmas.Compose.Reach
 import ConsensusLean.ProtocolBlocks.Lemmas.Compose.Run.Handlers
 import ConsensusLean.ProtocolBlocks.Lemmas.Compose.Run.Trees
-import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Accountable
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Safety
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Accountable
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Frame
 
 public section
 

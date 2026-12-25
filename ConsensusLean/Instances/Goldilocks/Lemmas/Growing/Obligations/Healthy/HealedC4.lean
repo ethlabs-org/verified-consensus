@@ -8,7 +8,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.ConsumeBase
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.ReportCover
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Pivot.Domain
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.SelectionCover
-import ConsensusLean.ProtocolBlocks.Lemmas.FinalWindow.DrainedAnchorSlot
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.FinalWindow
 import ConsensusLean.Lemmas.Tactic.Linarith
 
 public section

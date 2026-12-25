@@ -1,6 +1,6 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Run.Projection
-import ConsensusLean.ProtocolBlocks.Lemmas.Frame.Ancestry
+import ConsensusLean.ProtocolBlocks.Lemmas.Frame
 
 public section
 

@@ -1,8 +1,10 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.Conflict
-public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.HeldCertificates
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.CutStore
+public import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Certificates
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Chains
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.FinalAgree
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Invariant
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Handlers
 
 public section
 
