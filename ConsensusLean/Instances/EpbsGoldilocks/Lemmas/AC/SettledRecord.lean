@@ -1,18 +1,22 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.SettledFinal
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.PayloadSide
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Forwarding
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FutureSlot
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Pending
+import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Entries
 
-/-! # Final own records leave the outbox unchanged
+/-! # Records on a final node
 
-After an event's last outbox-draining duty, the node is *final*: empty outbox, quiet release,
-queued items blocked or refused by the store. Recording one of its drained candidates (an own
-HEAD whose seat is held with the guard at the slot, a PTC ballot past the HEAD deadline, an own
-envelope of a fired release of the slot queued on a settled node, a forwarding wrapper) or a
-gossip wrapper keeps it final and queues nothing (`final_record`). The own envelope and its local
-sample are current-slot payload messages on a settled state: `AC.settled_payload_quiet`, with the
-side conditions of `AC.payload_side_conditions`. -/
+After an event's last outbox-draining duty, the node is *final* (`Final`): empty outbox, quiet
+release, and queued items that each still miss a dependency or are refused by the store. A retry of
+refused items leaves at most declarations at roots that name no held block, so it keeps the node
+final (`Final.retry`).
+
+Recording a candidate that a drain or the gossip sends on a final node (`FinalCand`) keeps it final
+and queues nothing (`Final.record`): an own HEAD whose seat is held or a PTC ballot past the HEAD
+deadline meets an idle HEAD attempt; an own envelope of a fired release and its local sample are
+current-slot payload messages on a settled state (`AC.settled_payload_quiet`, with the side
+conditions of `AC.payload_side_conditions`); wrappers and own attestations make no AC call. -/
 
 public section
 
@@ -22,363 +26,309 @@ open Wire
 
 variable {ep : EpbsParams} {p : Model.Public}
 
-/-- **A final node** in slot `s`. -/
-def FinalOK (s : Nat) (L : Local ep p) : Prop :=
-  L.outbox = [] ∧ QuietRelease L ∧ (L.atTick = false → PendOK L ∧ PendSlot L) ∧ Headers L ∧
-    (params L).slot L.time = s ∧ AC.NodeChain (sp := params L) L.node ∧
-    AC.LockSlot (sp := params L) s L.node
+/-! ## A node in a slot -/
 
-theorem finalOK_iff {s : Nat} {L : Local ep p} : FinalOK s L ↔
-    L.outbox = [] ∧ QuietRelease L ∧ (L.atTick = false → PendOK L ∧ PendSlot L) ∧ Headers L ∧
-      (params L).slot L.time = s ∧ AC.NodeChain (sp := params L) L.node ∧
-      AC.LockSlot (sp := params L) s L.node := Iff.rfl
+/-- A node whose clock is in slot `s`: its queued items and its locks are of a slot at most `s`. -/
+structure InSlot (s : Nat) (L : Local ep p) : Prop extends Stored L where
+  slot : (params L).slot L.time = s
+  locks : AC.LockSlot (sp := params L) s L.node
+  items : ∀ e ∈ L.pending, ∀ i, e.1.msg = .item i → i.slot ≤ s
 
-/-- The AC call of a message on a node with stored headers. -/
-theorem onMessage_ac_eq {L : Local ep p} (hh : Headers L) (m : Message p.n) :
-    (Goldilocks.Node.onMessage L.key L.node L.time m).1.ac =
-      (AC.tryHead (params L) (AC.optimistic (params L) (AC.receive (params L) L.node.ac L.time m)
-        (acFrame L) L.time) (acFrame L) L.time L.key).1 := by
-  change (AC.tryHead (params L) (AC.optimistic (params L)
-    (AC.receive (params L) (eraseState L.node.ac) L.time m) (acFrame L) L.time) (acFrame L)
-    L.time L.key).1 = _
-  rw [hh.eraseState_eq]
+theorem inSlot_inv (s : Nat) : LocalInv (ep := ep) (p := p) AnyObj (InSlot s) where
+  pending _ _ _ := trivial
+  step {L _ _} st h := by
+    classical
+    have hS := stored_inv.step st h.toStored
+    cases st with
+    | defer o ds pd _ hd hpd =>
+      refine ⟨hS, h.slot, h.locks, fun e he i hi => ?_⟩
+      rcases (hpd e).mp he with he | rfl
+      · exact h.items e he i hi
+      · exact h.slot ▸ Nat.le_of_not_lt fun hc => hd (.inr (.inr (.inr (.inr ⟨i, hi, hc⟩))))
+    | drop e => exact ⟨hS, h.slot, h.locks, fun e he => h.items e (List.erase_subset he)⟩
+    | take o ds pd _ _ hpd => exact ⟨hS, h.slot, h.locks, fun e he => h.items e (hpd he)⟩
+    | message o m => exact ⟨hS, h.slot, AC.lockSlot_acCall h.chain h.locks _ h.slot.le _, h.items⟩
+    | attestation o a =>
+      exact ⟨hS, h.slot, AC.lockSlot_keep h.locks ((Goldilocks.Store.tree_grows _ _ _ L.node.fg
+        (AC.nodeChain_iff.mp h.chain).1).2 a) rfl, h.items⟩
+    | block o ds B d _ _ hc =>
+      exact ⟨hS, h.slot, AC.lockSlot_onBlock (nd := (declared L d).node)
+        (AC.nodeChain_keep h.chain rfl rfl) (AC.lockSlot_keep h.locks rfl rfl) _ h.slot.le B
+        hc.binds, h.items⟩
+    | receipts r => exact ⟨hS, h.slot, AC.lockSlot_keep h.locks rfl rfl, h.items⟩
+    | _ => exact ⟨hS, h.slot, h.locks, h.items⟩
 
-/-- **A quiet AC message call is calm** for the roots where the receipt adds payload. -/
-theorem message_calm {L : Local ep p} (hn : AC.NodeChain L.node) (hh : Headers L)
-    (origin : Option (Object p.n)) (m : Message p.n) (R : Nat → Prop)
-    (hq : (AC.tryHead (params L) (AC.optimistic (params L)
-      (AC.receive (params L) L.node.ac L.time m) (acFrame L) L.time) (acFrame L) L.time
-      L.key).2 = [])
-    (hH : (AC.receive (params L) L.node.ac L.time m).heads = L.node.ac.heads)
-    (hE : ∀ P, (AC.receive (params L) L.node.ac L.time m).holds P → L.node.ac.holds P ∨ R P.root)
-    (hS : ∀ P, (AC.receive (params L) L.node.ac L.time m).sampled P →
-      L.node.ac.sampled P ∨ R P.root)
-    (hEv : (AC.receive (params L) L.node.ac L.time m).envelopes = L.node.ac.envelopes ∨ Fired L) :
-    let U := publish L origin (Goldilocks.Node.onMessage L.key L.node L.time m)
-    Calm R L U ∧ Sett U := by
-  intro U
-  obtain ⟨hm, hs, -⟩ := message_step hn hh origin m
-  have hac := onMessage_ac_eq hh m
-  set X := AC.receive (params L) L.node.ac L.time m with hX
-  obtain ⟨f1, -, f3, -, -, f6, f7, -, -, -⟩ :=
-    AC.optimistic_fields (Φ := acFrame L) (t := L.time) X
-  obtain ⟨q1, q2, q3, q4⟩ := AC.tryHead_quiet_fields _ _ _ _ hq
-  have hU : U.node.ac = _ := hac
-  have hb : X.blocks = L.node.ac.blocks := (AC.receive_heads_blocks _ _ _).2
-  have ho : U.outbox = L.outbox := by
-    obtain ⟨new, hnew, hc⟩ := transition_outbox L (Goldilocks.Node.onMessage L.key L.node L.time m)
-    change (transition L _).outbox = _
-    rw [hnew]
-    cases new with
-    | nil => rw [List.append_nil]
-    | cons c _ =>
-      exfalso
-      obtain ⟨q, hq', l, rfl, e, hel, -⟩ := hc c List.mem_cons_self
-      simp only [Goldilocks.Node.onMessage, Goldilocks.Node.acCall, List.mem_singleton] at hq'
-      cases hq'
-      change e ∈ (AC.tryHead (params L) (AC.optimistic (params L)
-        (AC.receive (params L) (eraseState L.node.ac) L.time m) (acFrame L) L.time) (acFrame L)
-        L.time L.key).2 at hel
-      rw [hh.eraseState_eq, hq] at hel
-      cases hel
-  have hev : U.node.ac.envelopes = X.envelopes := by rw [hU, q3, f6]
-  have hob : U.node.ac.observations = X.observations := by rw [hU, q4, f7]
-  refine ⟨calm_iff.mpr ⟨ho, rfl, rfl, rfl, rfl, rfl, rfl, rfl, fun _ h => h, by rw [hU, q1, f1, hH],
-    by rw [hU, q2, f3, hb], fun P hP => hE P ?_, fun P hP => hS P ?_, ?_,
-    (mono_iff.mp hm).2.2.2.2.2⟩, hs⟩
-  · obtain ⟨u, hu⟩ := hP; exact ⟨u, by rw [← hev]; exact hu⟩
-  · obtain ⟨u, hu⟩ := hP; exact ⟨u, by rw [← hob]; exact hu⟩
-  · rcases hEv with h | h
-    · exact Or.inl (hev.trans h)
-    · exact Or.inr h
+/-- An own AC call that adds only tallies changes nothing that a node reads. -/
+theorem InSlot.setNode {s : Nat} {L : Local ep p} (h : InSlot s L)
+    {nd : Goldilocks.NodeState (epbsAC (params L))} {tal : List (Tally (params L).n)}
+    (hf : nd.fg = L.node.fg) (hac : nd.ac = { L.node.ac with tallies := tal }) :
+    SameReads L { L with node := nd } ∧ InSlot s { L with node := nd } := by
+  obtain ⟨fg, ac, R⟩ := nd
+  obtain rfl : fg = _ := hf
+  obtain rfl : ac = _ := hac
+  exact ⟨{ ac := (AC.walkAgree_refl _).tallies tal }, ⟨⟨AC.nodeChain_keep h.chain rfl rfl,
+    h.headers.keep⟩, h.slot, AC.lockSlot_keep h.locks rfl rfl, h.items⟩⟩
 
-/-- **The shapes of ingesting an AC message**: nothing changes, only the seen log and relay
-change, or those change and the message is called on the AC. -/
-theorem ingest_ac (L : Local ep p) {o : Object p.n} {m : Message p.n}
-    (hm : o.msg = .data (.ac m)) (ds : List (Item p.n × Nat)) :
-    Quietly L (ingest L o ds) ∨ ∃ L₁ : Local ep p, Quietly L L₁ ∧ L₁.node = L.node ∧
-      ingest L o ds = publish L₁ (some o) (Goldilocks.Node.onMessage L₁.key L₁.node L₁.time m) := by
+/-- A node in a slot between two duties: nothing is queued to send, and a release is quiet. -/
+structure Idle (s : Nat) (L : Local ep p) : Prop extends InSlot s L where
+  outbox : L.outbox = []
+  quiet : QuietRelease L
+  /-- Every queued forward names a message. -/
+  forwards : ∀ f ∈ L.forwards, f.2.1 ≠ none
+
+/-- The root `r` names no held block below slot `s`. -/
+def LateRoot (s : Nat) (L : Local ep p) (r : Nat) : Prop :=
+  ∀ P, L.node.fg.blocks r = some P → s ≤ P.slot
+
+/-- The store refuses the item: its parent is held, at a slot at least the item's. -/
+def Refused (L : Local ep p) (o : Object p.n) : Prop :=
+  ∃ i, o.msg = .item i ∧ ∃ P, L.node.fg.blocks (parentRoot ep.genesisRoot i.parent) = some P ∧
+    i.slot ≤ P.slot
+
+/-- **A final node** in slot `s`. Its queued items are blocked or refused, unless it is at a tick,
+whose records retry nothing. -/
+structure Final (s : Nat) (L : Local ep p) : Prop extends Idle s L where
+  blocked : L.atTick = false → ∀ e ∈ L.pending, missingDependency L e.1 ∨ Refused L e.1
+
+/-- **Queued items stay blocked or refused** when the new payload receipts are of late roots: an
+item whose parent becomes ready is refused. -/
+theorem InSlot.blocked {s : Nat} {L U : Local ep p} (h : InSlot s L)
+    (hb : U.node.fg.blocks = L.node.fg.blocks)
+    (hh : ∀ P, U.node.ac.holds P → L.node.ac.holds P ∨ LateRoot s L P.root)
+    (hs : ∀ P, U.node.ac.sampled P → L.node.ac.sampled P ∨ LateRoot s L P.root) {e}
+    (he : e ∈ L.pending) (hm : missingDependency L e.1 ∨ Refused L e.1) :
+    missingDependency U e.1 ∨ Refused U e.1 := by
+  rcases hm with ⟨i, k, s', env, hi, ha, hE, hcar, hm⟩ | hm
+  · refine or_iff_not_imp_left.mpr fun hU => ?_
+    unfold missingDependency at hU
+    unfold Refused
+    rw [hb] at hU ⊢
+    cases hP : L.node.fg.blocks (parentRoot ep.genesisRoot i.parent) with
+    | none => exact (hU ⟨i, k, s', env, hi, ha, hE, hcar, by rw [hP]; trivial⟩).elim
+    | some P =>
+      rw [hP] at hm
+      have hr : P.root = parentRoot ep.genesisRoot i.parent :=
+        Goldilocks.Store.Reachable.blocks_root (AC.nodeChain_iff.mp h.chain).1 hP
+      obtain ⟨Q, hQh, hQb, hQs⟩ : ReadyPayload P U.node.ac.holds U.node.ac.sampled id := by
+        by_contra hc
+        exact hU ⟨i, k, s', env, hi, ha, hE, hcar, by rw [hP]; exact ⟨hm.1, hm.2.1, hc⟩⟩
+      refine ⟨i, hi, P, hP, (h.items e he i hi).trans ?_⟩
+      have late (hl : LateRoot s L Q.root) : s ≤ P.slot := hl P (by rw [hQb.2.2.1, hr, hP])
+      exact (hh Q hQh).elim (fun h1 => (hs Q hQs).elim
+        (fun h2 => (hm.2.2 ⟨Q, h1, hQb, h2⟩).elim) late) late
+  · unfold Refused at hm ⊢
+    exact .inr (hb ▸ hm)
+
+/-- **A change of nothing that a HEAD attempt, a release or a dependency reads** keeps a final
+node. -/
+theorem Final.same {s : Nat} {L U : Local ep p} (h : Final s L) (hs : SameReads L U)
+    (hI : InSlot s U) (ho : U.outbox = L.outbox := by rfl)
+    (hp : U.pending ⊆ L.pending := by exact fun _ h => h) (hf : U.forwards = L.forwards := by rfl)
+    (ha : U.atTick = L.atTick := by rfl)
+    (hb : U.node.fg.blocks = L.node.fg.blocks := by rfl) : Final s U ∧ KeepsSett L U := by
+  obtain ⟨_, _, hac, -⟩ := AC.walkAgree_iff.mp hs.ac
+  refine ⟨⟨⟨hI, ho.trans h.outbox, hs.quiet h.quiet, hf ▸ h.forwards⟩, fun hat e he =>
+    h.toInSlot.blocked hb (fun P hP => .inl ?_) (fun P hP => .inl ?_) (hp he)
+      (h.blocked (ha ▸ hat) e (hp he))⟩, hs.mono, hs.sett, ha⟩ <;>
+  · rw [hac] at hP
+    exact hP
+
+/-! ## Releases and retries on a final node -/
+
+theorem Final.release {s : Nat} {L : Local ep p} (h : Final s L) :
+    Final s (release L) ∧ KeepsSett L (release L) := by
+  have hI := (inSlot_inv s).release h.toInSlot
+  obtain ⟨cs, he⟩ := release_of_quiet h.quiet
+  rw [he] at hI ⊢
+  exact h.same {} hI
+
+/-- Ingesting a refused item changes at most a declaration that nothing reads. -/
+private theorem Final.ingest_refused {s : Nat} {L : Local ep p} (h : Final s L) {o : Object p.n}
+    (ho : Refused L o) (hm : ¬ missingDependency L o) (ds : List (Item p.n × Nat)) :
+    Final s (ingest L o ds) ∧ KeepsSett L (ingest L o ds) := by
+  obtain ⟨i, hi, P, hP, hs⟩ := ho
+  refine ingest_shape (Q := fun U => InSlot s U → Final s U ∧ KeepsSett L U) (h.same {})
+    (fun hd => (hm hd).elim) (fun _ _ => h.same {})
+    (fun _ m hm => by cases hi.symm.trans hm) (fun a ha => by cases hi.symm.trans ha)
+    (fun B d hc r c => h.same (U := { declared { L with seen := o :: L.seen } d with
+      relay := r, certificates := c }) { ac := h.headers.declared hc })
+    (fun B d hc fg hfg => ?_) ((inSlot_inv s).ingest h.toInSlot trivial)
+  obtain ⟨j, k, s, dg, hj, -, -, rfl, -⟩ := hc
+  cases hi.symm.trans hj
+  exact (onBlock_refused (AC.nodeChain_iff.mp h.chain).1 hP (by rfl) hs fg hfg).elim
+
+/-- **A retry on a final node keeps it final**: it takes refused items only. -/
+theorem Final.retry {s : Nat} (k : Nat) {L : Local ep p} (h : Final s L)
+    (hk : k = 0 ∨ L.atTick = false) : Final s (retry k L) ∧ KeepsSett L (retry k L) := by
   classical
-  have hF : ¬ Forwarding o := by
-    rintro ⟨t, h | ⟨m', h⟩⟩ <;> rw [hm] at h <;> cases h
-  have hM : ¬ missingDependency L o := by
-    rintro ⟨i, _, _, _, hi, -⟩; rw [hm] at hi; cases hi
-  unfold ingest
-  by_cases hS : o ∈ L.seen
-  · simp only [hF, hS, ↓reduceIte]; exact Or.inl (Quietly.refl L)
-  by_cases hU : futureSlot L o
-  · simp only [hF, hS, hU, ↓reduceIte]; exact Or.inl (Quietly.refl L)
-  simp only [hF, hS, hU, hM, ↓reduceIte, hm]
-  split
-  · refine Or.inr ⟨_, ?_, ?_, rfl⟩
-    · exact quietly_iff.mpr ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, fun _ h => h,
-        L.node.ac.declarations, rfl, fun _ _ => rfl⟩
-    · rfl
-  · exact Or.inl (quietly_iff.mpr ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, fun _ h => h,
-      L.node.ac.declarations, rfl, fun _ _ => rfl⟩)
+  induction k generalizing L with
+  | zero => exact ⟨h, SameReads.mono {}, id, rfl⟩
+  | succ k ih =>
+    have ha := hk.resolve_left (Nat.succ_ne_zero k)
+    unfold Family.retry
+    split
+    · exact ⟨h, SameReads.mono {}, id, rfl⟩
+    · rename_i e he
+      have hm : ¬ missingDependency L e.1 := by simpa using List.find?_some he
+      obtain ⟨h₀, k₀⟩ := h.same (U := { L with pending := L.pending.erase e }) {}
+        ⟨⟨h.chain, h.headers.keep⟩, h.slot, h.locks, fun e he => h.items e (List.erase_subset he)⟩
+        (hp := List.erase_subset)
+      obtain ⟨h₁, k₁⟩ := h₀.ingest_refused
+        ((h.blocked ha e (List.mem_of_find?_eq_some he)).resolve_left hm)
+        (by rwa [missingDependency_pending]) e.2
+      obtain ⟨h₂, k₂⟩ := h₁.release
+      have hK := (k₀.trans k₁).trans k₂
+      obtain ⟨h₃, k₃⟩ := ih h₂ (.inr (hK.atTick.trans ha))
+      exact ⟨h₃, hK.trans k₃⟩
 
-theorem Quietly.nodeChain {L U : Local ep p} (h : Quietly L U)
-    (hn : AC.NodeChain (sp := params L) L.node) : AC.NodeChain (sp := params U) U.node := by
-  obtain ⟨-, -, -, -, -, -, g, -, -, d, hd, -⟩ := quietly_iff.mp h
-  exact AC.nodeChain_keep hn g (by rw [hd])
+/-! ## Records -/
 
-theorem Quietly.lockSlot {L U : Local ep p} (h : Quietly L U) {s : Nat}
-    (hl : AC.LockSlot (sp := params L) s L.node) : AC.LockSlot (sp := params U) s U.node := by
-  obtain ⟨-, -, -, -, -, -, g, -, -, d, hd, -⟩ := quietly_iff.mp h
-  exact AC.lockSlot_keep hl (by rw [g]) (by rw [hd])
+/-- A message that is safe to record on a final node: no item, an attestation only at a tick, and
+only a safe AC message. -/
+structure FinalCand (L : Local ep p) (m : Model.Msg (Item p.n) (Body p.n)) : Prop where
+  item : ∀ i, m ≠ .item i
+  attestation : ∀ a, m = .data (.fg a) → L.atTick = true
+  ac : ∀ x, m = .data (.ac x) → CandOK L m
 
-/-- Roots `R` name no held block below the clock's slot. -/
-def RootOK (L : Local ep p) (R : Nat → Prop) : Prop :=
-  ∀ r, R r → ∀ P ∈ L.node.fg.tree, P.root = r → (params L).slot L.time ≤ P.slot
+theorem CandOK.final {L : Local ep p} {m : Model.Msg (Item p.n) (Body p.n)} (h : CandOK L m) :
+    FinalCand L m := by
+  cases h with
+  | head v h1 h2 => exact ⟨nofun, nofun, fun _ _ => .head v h1 h2⟩
+  | ptc v h1 => exact ⟨nofun, nofun, fun _ _ => .ptc v h1⟩
+  | envelope E h1 h2 h3 => exact ⟨nofun, nofun, fun _ _ => .envelope E h1 h2 h3⟩
 
-/-- **A retry after a calm step is quiet**, and the node stays final apart from its outbox. -/
-theorem retry_after_calm {R : Nat → Prop} {s : Nat} {L V : Local ep p} (hF : FinalOK s L)
-    (hR : RootOK L R) (hc : Calm R L V) (k : Nat) (hk : k = 0 ∨ L.atTick = false) :
-    Calm R L (retry k V) ∧ QuietRelease (retry k V) ∧
-      (L.atTick = false → PendOK (retry k V)) ∧ Quietly V (retry k V) := by
-  obtain ⟨-, hq, hpp, hh, -, hn, -⟩ := finalOK_iff.mp hF
-  have hr := (AC.nodeChain_iff.mp hn).1
-  have hfg := (calm_iff.mp hc).2.2.2.2.2.2.1
-  rcases hk with rfl | hk
-  · exact ⟨hc, hc.quiet hq, fun h => hc.pendOK hr (hpp h).1 (hpp h).2 hR, Quietly.refl V⟩
-  obtain ⟨h1, h2, h3⟩ := retry_quietly k (L := V) (by rw [hfg]; exact hr) (hc.headers hh)
-    (hc.quiet hq) (hc.pendOK hr (hpp hk).1 (hpp hk).2 hR)
-  exact ⟨hc.trans (h1.calm R), h2, fun _ => h3, h1⟩
+theorem FinalCand.mono {L U : Local ep p} {m : Model.Msg (Item p.n) (Body p.n)}
+    (h : FinalCand L m) (hK : KeepsSett L U) : FinalCand U m :=
+  ⟨h.item, fun a ha => hK.atTick.trans (h.attestation a ha),
+    fun x hx => (h.ac x hx).mono hK.toMono hK.sett⟩
 
-/-- **A payload message of a held slot-`s` block on a settled final-shaped node casts no HEAD.** -/
-theorem payload_quiet_at {s : Nat} {L : Local ep p} (hn : AC.NodeChain (sp := params L) L.node)
-    (hls : AC.LockSlot (sp := params L) s L.node) (hs : (params L).slot L.time = s)
-    (hh : Headers L) (hS : Sett L) {X : Beacon p.n} (hX : X ∈ L.node.fg.tree) (hXs : X.slot = s)
-    (m : Message p.n)
-    (hm : (∃ E : Envelope p.n, m = .envelope E ∧ E.root = X.root) ∨
-      ∃ o : SampleObs, m = .observation o ∧ o.root = X.root) :
-    (AC.tryHead (params L) (AC.optimistic (params L) (AC.receive (params L) L.node.ac L.time m)
-      (acFrame L) L.time) (acFrame L) L.time L.key).2 = [] := by
-  obtain ⟨c1, c2, c3, c4⟩ := AC.payload_side_conditions hn hls hs hX hXs
-  obtain ⟨hr, hb, -, -⟩ := AC.nodeChain_iff.mp hn
-  have he := hh.eraseState_eq
-  simp only [he] at c2 c3 c4
-  exact AC.settled_payload_quiet (AC.erase_finite hr) (AC.erase_injOn hr) (AC.erase_anchored hb)
-    (AC.erase_F_mem hr) (sett_iff.mp hS) m hm c1 c2 c3 c4
-
-/-! ## Receipts of the candidates -/
-
-theorem receive_ptc_fields {sp : Goldilocks.AC.ACParams} (A : State sp.n) (τ : Time)
-    (v : PtcVote sp.n) :
-    (AC.receive sp A τ (.ptc v)).heads = A.heads ∧
-      (AC.receive sp A τ (.ptc v)).envelopes = A.envelopes ∧
-      (AC.receive sp A τ (.ptc v)).observations = A.observations := ⟨rfl, rfl, rfl⟩
-
-theorem receive_envelope_fields {sp : Goldilocks.AC.ACParams} (A : State sp.n) (τ : Time)
+private theorem receive_envelope_fields {sp : Goldilocks.AC.ACParams} (A : State sp.n) (τ : Time)
     (E : Envelope sp.n) :
     (AC.receive sp A τ (.envelope E)).heads = A.heads ∧
-      (∀ P, (AC.receive sp A τ (.envelope E)).sampled P → A.sampled P ∨ P.root = E.root) ∧
-      ∀ P, (AC.receive sp A τ (.envelope E)).holds P → A.holds P ∨ P = E := by
+      (∀ P, (AC.receive sp A τ (.envelope E)).holds P → A.holds P ∨ P.root = E.root) ∧
+      ∀ P, (AC.receive sp A τ (.envelope E)).sampled P → A.sampled P ∨ P.root = E.root := by
   classical
-  have hnew : ∀ P u, ((⟨P.slot, P.root, P.payload⟩ : SampleObs), u) ∈
-      (⟨E.slot, E.root, E.payload⟩, τ) :: A.observations → A.sampled P ∨ P.root = E.root :=
-    fun P u hu => (List.mem_cons.mp hu).elim
-      (fun h => Or.inr (congrArg PayloadId.root (Prod.mk.inj h).1)) (fun h => Or.inl ⟨u, h⟩)
-  have henv : ∀ P u, (P, u) ∈ (E, τ) :: A.envelopes → A.holds P ∨ P = E :=
-    fun P u hu => (List.mem_cons.mp hu).elim (fun h => Or.inr (Prod.mk.inj h).1)
-      (fun h => Or.inl ⟨u, h⟩)
+  have hold P (u : Time) (h : (P, u) ∈ (E, τ) :: A.envelopes) : A.holds P ∨ P.root = E.root :=
+    (List.mem_cons.mp h).symm.imp (⟨u, ·⟩) fun h => by rw [(Prod.mk.inj h).1]
+  have sample (P : Envelope sp.n) (u : Time) (h : ((⟨P.slot, P.root, P.payload⟩ : SampleObs), u) ∈
+      (⟨E.slot, E.root, E.payload⟩, τ) :: A.observations) : A.sampled P ∨ P.root = E.root :=
+    (List.mem_cons.mp h).symm.imp (⟨u, ·⟩) fun h => congrArg PayloadId.root (Prod.mk.inj h).1
   unfold AC.receive
   dsimp only
   split_ifs
-  · exact ⟨rfl, fun P h => Or.inl h, fun P h => Or.inl h⟩
-  · exact ⟨rfl, fun P h => Or.inl h, fun P ⟨u, hu⟩ => henv P u hu⟩
-  · exact ⟨rfl, fun P ⟨u, hu⟩ => hnew P u hu, fun P ⟨u, hu⟩ => henv P u hu⟩
+  · exact ⟨rfl, fun _ => .inl, fun _ => .inl⟩
+  · exact ⟨rfl, fun P ⟨u, hu⟩ => hold P u hu, fun _ => .inl⟩
+  · exact ⟨rfl, fun P ⟨u, hu⟩ => hold P u hu, fun P ⟨u, hu⟩ => sample P u hu⟩
 
-/-- The node chain and the lock-slot bound after an AC message call at a time of slot `s`. -/
-theorem message_chain_slot {s : Nat} {L : Local ep p} (hn : AC.NodeChain (sp := params L) L.node)
-    (hls : AC.LockSlot (sp := params L) s L.node) (hs : (params L).slot L.time = s)
-    (origin : Option (Object p.n)) (m : Message p.n) :
-    let U := publish L origin (Goldilocks.Node.onMessage L.key L.node L.time m)
-    AC.NodeChain (sp := params U) U.node ∧ AC.LockSlot (sp := params U) s U.node :=
-  ⟨AC.nodeChain_acCall hn _ _ _, AC.lockSlot_acCall hn hls _ hs.le _⟩
+/-- **The receipt of a safe AC message** `m` leaves the state `X`: the HEAD attempt on it emits
+nothing, the pool stays, and new payload receipts are of late roots, after a fired release. -/
+private theorem InSlot.receipt {s : Nat} {L : Local ep p} (h : InSlot s L) {m : Message p.n}
+    (hc : CandOK L (.data (.ac m))) :
+    let X := AC.receive (params L) L.node.ac L.time m
+    (attempt L (acFrame L) X).2 = [] ∧ X.heads = L.node.ac.heads ∧
+      (X.envelopes = L.node.ac.envelopes ∨ Fired L) ∧
+      (∀ P, X.holds P → L.node.ac.holds P ∨ LateRoot s L P.root) ∧
+      ∀ P, X.sampled P → L.node.ac.sampled P ∨ LateRoot s L P.root := by
+  cases hc with
+  | head v h1 h2 =>
+    have hX := AC.receive_of_headHeld (sp := params L) h2 L.time
+    exact ⟨((AC.headIdle_iff.mpr (.inr (.inl h1))).receive_optimistic _).tryHead_nil _,
+      congrArg State.heads hX, .inl (congrArg State.envelopes hX),
+      fun P hP => .inl (congrArg (State.holds · P) hX ▸ hP),
+      fun P hP => .inl (congrArg (State.sampled · P) hX ▸ hP)⟩
+  | ptc v h1 =>
+    exact ⟨((AC.headIdle_iff.mpr (.inr (.inr h1))).receive_optimistic _).tryHead_nil _, rfl,
+      .inl rfl, fun _ => .inl, fun _ => .inl⟩
+  | envelope E hf hS hB =>
+    obtain ⟨e, he, her, hes⟩ := hB
+    obtain ⟨X, hX, hXr, hXs⟩ := h.headers.stored he
+    rw [her] at hXr
+    rw [hes, h.slot] at hXs
+    have late {r} (hr : r = E.root) : LateRoot s L r := fun P hP => by
+      rw [hr, ← hXr, show L.node.fg.blocks X.root = some X from hX] at hP
+      exact Option.some.inj hP ▸ hXs.ge
+    obtain ⟨f1, f2, f3⟩ := receive_envelope_fields (sp := params L) L.node.ac L.time E
+    refine ⟨?_, f1, .inr hf, fun P hP => (f2 P hP).imp_right late,
+      fun P hP => (f3 P hP).imp_right late⟩
+    obtain ⟨c1, c2, c3, c4⟩ := AC.payload_side_conditions h.chain h.locks h.slot hX hXs
+    obtain ⟨hr, hb, -, -⟩ := AC.nodeChain_iff.mp h.chain
+    simp only [h.headers.eraseState_eq] at c2 c3 c4
+    exact AC.settled_payload_quiet (AC.erase_finite hr) (AC.erase_injOn hr) (AC.erase_anchored hb)
+      (AC.erase_F_mem hr) hS _ (.inl ⟨E, rfl, hXr.symm⟩) c1 c2 c3 c4
 
-/-- The held block of a safe envelope candidate. -/
-theorem envelope_block {L : Local ep p} (hh : Headers L) {E : Envelope p.n}
-    (he : ∃ e ∈ L.node.ac.blocks, e.1.root = E.root ∧ e.1.slot = (params L).slot L.time) :
-    ∃ X ∈ L.node.fg.tree, X.root = E.root ∧ X.slot = (params L).slot L.time := by
-  obtain ⟨e, he, hr, hs⟩ := he
-  obtain ⟨-, -, D, hD, hDe⟩ := (headers_iff L).mp hh e he
-  have hDr : D.root = e.1.root := by rw [← hDe]; rfl
-  refine ⟨D, ?_, hDr.trans hr, ?_⟩
-  · change L.node.fg.blocks D.root = some D; rw [hDr]; exact hD
-  · rw [← hs, ← hDe]; rfl
+/-- A message call queues only forwards that name a message. -/
+private theorem message_forwards (L : Local ep p) (o : Object p.n) (m : Message p.n) :
+    ∀ f ∈ (publish L (some o) (Goldilocks.Node.onMessage L.key L.node L.time m)).forwards,
+      f ∈ L.forwards ∨ f.2.1 ≠ none := by
+  intro f hf
+  refine (List.mem_append.mp hf).imp id fun hf => ?_
+  obtain ⟨m', -, hm⟩ := List.mem_filterMap.mp hf
+  obtain ⟨o', -, rfl⟩ := Option.map_eq_some_iff.mp hm
+  simp
 
-/-- A root named by a held block of slot `s` names no other held block. -/
-theorem rootOK_of_block {L : Local ep p} {X : Beacon p.n} (hX : X ∈ L.node.fg.tree)
-    (hXs : X.slot = (params L).slot L.time) : RootOK L (· = X.root) := by
-  rintro r rfl P hP hPr
-  have h1 : L.node.fg.blocks P.root = some P := hP
-  have h2 : L.node.fg.blocks X.root = some X := hX
-  rw [hPr, h2] at h1
-  cases h1
-  exact hXs.ge
+/-- **A safe AC message on a final node** keeps it final. -/
+private theorem Final.message {s : Nat} {L : Local ep p} (h : Final s L) {m : Message p.n}
+    (hc : CandOK L (.data (.ac m))) (o : Object p.n) :
+    let U := publish L (some o) (Goldilocks.Node.onMessage L.key L.node L.time m)
+    InSlot s U → Final s U ∧ KeepsSett L U := by
+  intro U hI
+  obtain ⟨hq, hh, he, hE, hO⟩ := h.receipt hc
+  obtain ⟨hm, hS, -⟩ := message_good h.toStored (some o) m
+  have hac : U.node.ac =
+      (attempt L (acFrame L) (AC.receive (params L) (eraseState L.node.ac) L.time m)).1 := rfl
+  have hout (c) (hc : c ∈ U.outbox) : c ∈ L.outbox ∨ ∃ e ∈ (attempt L (acFrame L)
+      (AC.receive (params L) (eraseState L.node.ac) L.time m)).2, c.1 = .data (.ac e.msg) := by
+    refine (mem_publish_outbox hc).imp_right fun ⟨l, hl, h⟩ => ?_
+    obtain rfl := Goldilocks.Cut.ac.inj (List.mem_singleton.mp hl)
+    exact h
+  rw [h.headers.eraseState_eq] at hac hout
+  rw [hq, h.outbox] at hout
+  obtain ⟨q1, q2, q3, q4⟩ := AC.tryHead_quiet_fields _ _ _ _ hq
+  obtain ⟨f1, -, f3, -, -, f6, f7, -⟩ := AC.optimistic_fields (Φ := acFrame L) (t := L.time)
+    (AC.receive (params L) L.node.ac L.time m)
+  have hb : U.node.ac.blocks = L.node.ac.blocks :=
+    (congrArg State.blocks hac).trans (q2.trans (f3.trans (AC.receive_blocks ..)))
+  have hv : U.node.ac.envelopes = _ := (congrArg State.envelopes hac).trans (q3.trans f6)
+  have ho : U.node.ac.observations = _ := (congrArg State.observations hac).trans (q4.trans f7)
+  have hQ : QuietRelease U := he.elim (fun he => h.quiet.of_inputs rfl rfl rfl rfl rfl hb
+      (headView_eq_of ((congrArg State.heads hac).trans (q1.trans (f1.trans hh))) hb
+        (hv.trans he) _ _ _)) fun hf => quiet_of_fired (L := U) hf
+  refine ⟨⟨⟨hI, List.eq_nil_iff_forall_not_mem.mpr fun c hc => ?_, hQ, fun f hf =>
+    (message_forwards L o m f hf).elim (h.forwards f) id⟩, fun ha e he =>
+    h.toInSlot.blocked (U := U) rfl (fun P ⟨u, hu⟩ => hE P ⟨u, hv ▸ hu⟩)
+      (fun P ⟨u, hu⟩ => hO P ⟨u, ho ▸ hu⟩) he (h.blocked ha e he)⟩, hm, fun _ => hS, rfl⟩
+  rcases hout c hc with h | ⟨_, h, -⟩ <;> cases h
 
-/-- **Ingesting a final candidate is calm.** -/
-theorem ingest_final {s : Nat} {L : Local ep p} (hF : FinalOK s L) (o : Object p.n)
-    (ds : List (Item p.n × Nat))
-    (hc : CandOK L o.msg ∨ Forwarding o ∨ o.msg = .data .forwarded) :
-    ∃ R, RootOK L R ∧ (∀ r, R r → ∀ E, o.msg = .data (.ac (.envelope E)) → r = E.root) ∧
-      Calm R L (ingest L o ds) ∧
-      AC.NodeChain (sp := params L) (ingest L o ds).node ∧
-      AC.LockSlot (sp := params L) s (ingest L o ds).node ∧
-      (Sett L → Sett (ingest L o ds)) := by
-  classical
-  obtain ⟨-, hq, -, hh, hs, hn, hls⟩ := finalOK_iff.mp hF
-  have quiet : Quietly L (ingest L o ds) → ∃ R, RootOK L R ∧
-      (∀ r, R r → ∀ E, o.msg = .data (.ac (.envelope E)) → r = E.root) ∧
-      Calm R L (ingest L o ds) ∧
-      AC.NodeChain (sp := params L) (ingest L o ds).node ∧
-      AC.LockSlot (sp := params L) s (ingest L o ds).node ∧
-      (Sett L → Sett (ingest L o ds)) := fun h =>
-    ⟨fun _ => False, fun _ h => h.elim, fun _ h => h.elim, h.calm _, h.nodeChain hn,
-      h.lockSlot hls, h.sett⟩
-  -- An AC call on a node `L₁` agreeing with `L` up to the seen log and relay.
-  have call : ∀ (m : Message p.n) (L₁ : Local ep p), Quietly L L₁ → L₁.node = L.node →
-      ∀ R, RootOK L R →
-      (AC.tryHead (params L) (AC.optimistic (params L)
-        (AC.receive (params L) L₁.node.ac L₁.time m) (acFrame L₁) L₁.time) (acFrame L₁) L₁.time
-        L₁.key).2 = [] →
-      (AC.receive (params L) L₁.node.ac L₁.time m).heads = L₁.node.ac.heads →
-      (∀ P, (AC.receive (params L) L₁.node.ac L₁.time m).holds P →
-        L₁.node.ac.holds P ∨ R P.root) →
-      (∀ P, (AC.receive (params L) L₁.node.ac L₁.time m).sampled P →
-        L₁.node.ac.sampled P ∨ R P.root) →
-      ((AC.receive (params L) L₁.node.ac L₁.time m).envelopes = L₁.node.ac.envelopes ∨
-        Fired L₁) →
-        Calm R L (publish L₁ (some o) (Goldilocks.Node.onMessage L₁.key L₁.node L₁.time m)) ∧
-        AC.NodeChain (sp := params L)
-          (publish L₁ (some o) (Goldilocks.Node.onMessage L₁.key L₁.node L₁.time m)).node ∧
-        AC.LockSlot (sp := params L) s
-          (publish L₁ (some o) (Goldilocks.Node.onMessage L₁.key L₁.node L₁.time m)).node ∧
-        (Sett L →
-          Sett (publish L₁ (some o) (Goldilocks.Node.onMessage L₁.key L₁.node L₁.time m))) := by
-    intro m L₁ hq₁ hnd R hR hqe hH hE hS hEv
-    have hn₁ := hq₁.nodeChain hn
-    obtain ⟨hc₁, hs₁⟩ := message_calm hn₁ (hq₁.headers hh) (some o) m R hqe hH hE hS hEv
-    obtain ⟨hn₂, hl₂⟩ := message_chain_slot hn₁ (hq₁.lockSlot hls)
-      (by rw [(quietly_iff.mp hq₁).2.2.1]; exact hs) (some o) m
-    exact ⟨(hq₁.calm R).trans hc₁, hn₂, hl₂, fun _ => hs₁⟩
-  rcases hc with hc | hw | hfw
-  · rcases candOK_iff.mp hc with ⟨v, hm, hv, hhv⟩ | ⟨v, hm, hd⟩ | ⟨E, hm, hf, hS, hEs, hb⟩
-    · rcases ingest_ac L hm ds with h | ⟨L₁, hq₁, hnd, he⟩
-      · exact quiet h
-      rw [he]
-      have hk := quietly_iff.mp hq₁
-      have hidle : AC.HeadIdle (sp := params L) L₁.node.ac L₁.time := by
-        refine AC.headIdle_iff.mpr (Or.inr (Or.inl ?_))
-        rw [hnd, hk.2.2.1]; exact hv
-      have hrv : AC.receive (params L) L₁.node.ac L₁.time (.head v) = L₁.node.ac := by
-        rw [hnd]; exact AC.receive_of_headHeld hhv _
-      have e1 := congrArg State.heads hrv
-      have e2 := congrArg State.envelopes hrv
-      have e3 := congrArg State.observations hrv
-      refine ⟨fun _ => False, fun _ h => h.elim, fun _ h => h.elim, ?_⟩
-      refine call _ L₁ hq₁ hnd (fun _ => False) (fun _ h => h.elim)
-        ((hidle.receive_optimistic _).tryHead_nil _) e1 (fun P ⟨u, hu⟩ => Or.inl ⟨u, e2 ▸ hu⟩)
-        (fun P ⟨u, hu⟩ => Or.inl ⟨u, e3 ▸ hu⟩) (Or.inl e2)
-    · rcases ingest_ac L hm ds with h | ⟨L₁, hq₁, hnd, he⟩
-      · exact quiet h
-      rw [he]
-      have hk := quietly_iff.mp hq₁
-      have hidle : AC.HeadIdle (sp := params L) L₁.node.ac L₁.time := by
-        refine AC.headIdle_iff.mpr (Or.inr (Or.inr ?_))
-        rw [hk.2.2.1]; exact hd
-      obtain ⟨f1, f2, f3⟩ := receive_ptc_fields (sp := params L) L₁.node.ac L₁.time v
-      refine ⟨fun _ => False, fun _ h => h.elim, fun _ h => h.elim, ?_⟩
-      refine call _ L₁ hq₁ hnd (fun _ => False) (fun _ h => h.elim)
-        ((hidle.receive_optimistic _).tryHead_nil _) f1 (fun P ⟨u, hu⟩ => Or.inl ⟨u, f2 ▸ hu⟩)
-        (fun P ⟨u, hu⟩ => Or.inl ⟨u, f3 ▸ hu⟩) (Or.inl f2)
-    · obtain ⟨X, hX, hXr, hXs⟩ := envelope_block hh hb
-      rcases ingest_ac L hm ds with h | ⟨L₁, hq₁, hnd, he⟩
-      · exact quiet h
-      rw [he]
-      have hk := quietly_iff.mp hq₁
-      obtain ⟨f1, f2, f3⟩ := receive_envelope_fields (sp := params L) L₁.node.ac L₁.time E
-      have hqe := payload_quiet_at (s := s) (L := L₁) (hq₁.nodeChain hn) (hq₁.lockSlot hls)
-        (by rw [hk.2.2.1]; exact hs) (hq₁.headers hh) (hq₁.sett hS)
-        (X := X) (by rw [hk.2.2.2.2.2.2.1]; exact hX) (by rw [hXs, hs]) _
-        (Or.inl ⟨E, rfl, hXr.symm⟩)
-      refine ⟨(· = X.root), rootOK_of_block hX hXs, fun r hr E' hE' => ?_, ?_⟩
-      · rw [hm] at hE'; cases hE'; rw [hr, hXr]
-      refine call _ L₁ hq₁ hnd (· = X.root) (rootOK_of_block hX hXs) hqe f1
-        (fun P h => (f3 P h).imp_right fun h' => by rw [h', hXr])
-        (fun P h => (f2 P h).imp_right fun h' => by rw [h', hXr]) (Or.inr ?_)
-      · obtain ⟨b, hb', hbs⟩ := fired_iff.mp hf
-        exact fired_iff.mpr ⟨b, by rw [hk.2.2.2.1]; exact hb', by rw [hk.2.2.1]; exact hbs⟩
-  · exact quiet (by rw [ingest_of_forwarding L ds hw]; exact Quietly.refl L)
-  · refine quiet ?_
-    have hF' : ¬ Forwarding o := by
-      rintro ⟨t, h | ⟨m', h⟩⟩ <;> rw [hfw] at h <;> cases h
-    have hM : ¬ missingDependency L o := by
-      rintro ⟨i, _, _, _, hi, -⟩; rw [hfw] at hi; cases hi
-    unfold ingest
-    by_cases hS : o ∈ L.seen
-    · simp only [hF', hS, ↓reduceIte]; exact Quietly.refl L
-    by_cases hU : futureSlot L o
-    · simp only [hF', hS, hU, ↓reduceIte]; exact Quietly.refl L
-    simp only [hF', hS, hU, hM, ↓reduceIte, hfw]
-    exact quietly_iff.mpr ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, fun _ h => h,
-      L.node.ac.declarations, rfl, fun _ _ => rfl⟩
+private theorem Final.ingest {s : Nat} {L : Local ep p} (h : Final s L) {o : Object p.n}
+    (hc : FinalCand L o.msg) (ds : List (Item p.n × Nat)) :
+    Final s (ingest L o ds) ∧ KeepsSett L (ingest L o ds) := by
+  refine ingest_shape (Q := fun U => InSlot s U → Final s U ∧ KeepsSett L U) (h.same {})
+    (fun ⟨i, _, _, _, hi, _⟩ => (hc.item i hi).elim) (fun _ _ => h.same {})
+    (fun _ m hm r hI => ?_) (fun a ha r hI => ?_)
+    (fun B d ⟨i, _, _, _, hi, _⟩ => (hc.item i hi).elim)
+    (fun B d ⟨i, _, _, _, hi, _⟩ => (hc.item i hi).elim)
+    ((inSlot_inv s).ingest h.toInSlot trivial)
+  · obtain ⟨h₁, k₁⟩ := h.same (U := { L with seen := o :: L.seen, relay := r }) {}
+      ⟨⟨h.chain, h.headers.keep⟩, h.slot, h.locks, h.items⟩
+    obtain ⟨h₂, k₂⟩ := h₁.message (hm ▸ (hc.ac m hm).mono k₁.toMono k₁.sett) o hI
+    exact ⟨h₂, k₁.trans k₂⟩
+  · exact h.same { frame := (Goldilocks.Store.accept_is_frame_step _ _ _ L.node.fg
+      (AC.nodeChain_iff.mp h.chain).1).2 a } hI (hb := (Goldilocks.Store.onAttestation_fields ..).1)
 
-/-- From a calm, quiet, final-shaped successor, the record conclusion. -/
-theorem final_of_calm {R : Nat → Prop} {s : Nat} {L U : Local ep p} (hF : FinalOK s L)
-    (hc : Calm R L U) (hq : QuietRelease U) (hp : L.atTick = false → PendOK U)
-    (hn : AC.NodeChain (sp := params U) U.node) (hl : AC.LockSlot (sp := params U) s U.node) :
-    U.outbox = L.outbox ∧ FinalOK s U ∧ Mono L U ∧ U.atTick = L.atTick ∧
-      U.node.fg.blocks = L.node.fg.blocks := by
-  obtain ⟨ho, -, hpp, hh, hs, -, -⟩ := finalOK_iff.mp hF
-  have hk := calm_iff.mp hc
-  have ha : U.atTick = L.atTick := hk.2.2.2.2.2.2.2.1
-  exact ⟨hk.1, finalOK_iff.mpr ⟨by rw [hk.1, ho], hq, fun h => ⟨hp (ha ▸ h),
-    hc.pendSlot (hpp (ha ▸ h)).2⟩, hc.headers hh,
-    by rw [hk.2.2.1]; exact hs, hn, hl⟩, hc.mono, ha, by rw [hk.2.2.2.2.2.2.1]⟩
-
-/-- Equal nodes have equal FG blocks. -/
-theorem blocks_of_eq {L U X : Local ep p} (h : U.node.fg.blocks = L.node.fg.blocks)
-    (hX : X = U) : X.node.fg.blocks = L.node.fg.blocks := by
-  subst hX; exact h
-
-/-- **`final_releaseAll` at one record.** Recording a drained candidate or a gossip
-wrapper on a final node queues nothing and leaves the node final; settledness persists. -/
-theorem final_record {s : Nat} {L : Local ep p} (hF : FinalOK s L) (o : Object p.n)
-    (ds : List (Item p.n × Nat))
-    (hc : CandOK L o.msg ∨ Forwarding o ∨ o.msg = .data .forwarded) :
-    (recordOwn L o ds).outbox = L.outbox ∧ FinalOK s (recordOwn L o ds) ∧
-      Mono L (recordOwn L o ds) ∧ (Sett L → Sett (recordOwn L o ds)) ∧
-      (recordOwn L o ds).atTick = L.atTick ∧
-      (recordOwn L o ds).node.fg.blocks = L.node.fg.blocks := by
-  classical
-  have hF' := finalOK_iff.mp hF
-  obtain ⟨-, hq, -, hh, hs, hn, hls⟩ := hF'
-  have hmsg : ∀ i, o.msg ≠ .item i := by
-    intro i h
-    rcases hc with hc | hw | h'
-    · rcases candOK_iff.mp hc with ⟨v, h', -⟩ | ⟨v, h', -⟩ | ⟨E, h', -⟩ <;> rw [h] at h' <;>
-        cases h'
-    · obtain ⟨t, h' | ⟨m, h'⟩⟩ := hw <;> rw [h] at h' <;> cases h'
-    · rw [h] at h'; cases h'
-  have hnote : noteProposals L [o] ds = L :=
-    noteProposals_of_not_item L o ds (fun _ _ i _ => hmsg i)
-  obtain ⟨R, hR, hRe, hcV, hnV, hlV, hsV⟩ := ingest_final hF o ds hc
-  obtain ⟨hq1, hqr⟩ := Quietly.release_of_quiet (hcV.quiet hq)
-  let k := if L.atTick then 0 else (release (ingest L o ds)).pending.length
-  obtain ⟨hcW, hqW, hpW, hqqW⟩ := retry_after_calm hF hR (hcV.trans (hq1.calm R)) k
-    (by by_cases h : L.atTick <;> simp [k, h])
-  have hnW := hqqW.nodeChain (hq1.nodeChain hnV)
-  have hlW := hqqW.lockSlot (hq1.lockSlot hlV)
-  have hsW : Sett L → Sett (retry k (release (ingest L o ds))) :=
-    fun h => hqqW.sett (hq1.sett (hsV h))
+/-- **Recording a final candidate** on a final node keeps it final. -/
+theorem Final.record {s : Nat} {L : Local ep p} (h : Final s L) {o : Object p.n}
+    (hc : FinalCand L o.msg) (ds : List (Item p.n × Nat)) :
+    Final s (recordOwn L o ds) ∧ KeepsSett L (recordOwn L o ds) := by
   unfold recordOwn
-  rw [hnote]
-  dsimp only
-  generalize hW : retry k (release (ingest L o ds)) = W at hcW hqW hpW hnW hlW hsW
-  obtain ⟨h1, h2, h3, h4, h5⟩ := final_of_calm hF hcW hqW hpW hnW hlW
-  exact ⟨h1, h2, h3, hsW, h4, blocks_of_eq h5 rfl⟩
+  rw [noteProposals_of_not_item L o ds hc.item]
+  obtain ⟨h₁, k₁⟩ := h.ingest hc ds
+  obtain ⟨h₂, k₂⟩ := h₁.release
+  have hK := k₁.trans k₂
+  obtain ⟨h₃, k₃⟩ := h₂.retry
+    (if L.atTick then 0 else (Family.release (Family.ingest L o ds)).pending.length) (by
+      cases ha : L.atTick
+      exacts [.inr (hK.atTick.trans ha), .inl rfl])
+  exact ⟨h₃, hK.trans k₃⟩
 
 end Consensus.EpbsGoldilocks.Family
 

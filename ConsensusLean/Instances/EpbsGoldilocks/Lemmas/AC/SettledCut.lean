@@ -123,182 +123,76 @@ theorem lockSlot_mono {sp : Goldilocks.AC.ACParams} {c c' : Nat}
   obtain ⟨h1, h2⟩ := hL l hl
   exact ⟨h1.trans hc, fun hp => (h2 hp).imp fun X hX => ⟨hX.1, hX.2.1, lt_of_lt_of_le hX.2.2 hc⟩⟩
 
-theorem PendSlot.later {L U : Local ep p} (h : PendSlot L) (hp : U.pending ⊆ L.pending)
-    (ht : L.time ≤ U.time) : PendSlot U := pendSlot_iff.mpr fun e he i hi =>
-  (pendSlot_iff.mp h e (hp he) i hi).trans (params_slot_mono L ht)
+/-- **An idle node stays idle at a later clock.** -/
+private theorem Idle.later {s : Nat} {L : Local ep p} (h : Idle s L) {t : Time}
+    (ht : L.time ≤ t) : Idle ((params L).slot t) { L with time := t } := by
+  have hs : s ≤ (params L).slot t := h.slot ▸ params_slot_mono L ht
+  exact ⟨⟨⟨h.chain, h.headers.keep⟩, rfl, lockSlot_mono h.locks hs, fun e he i hi =>
+    (h.items e he i hi).trans hs⟩, h.outbox, h.quiet.later rfl ht rfl rfl rfl rfl
+      (fun _ => subset_rfl) (h.slot ▸ blocks_slot_le h.headers h.locks), h.forwards⟩
 
 /-! ## The cut invariant -/
 
-/-- The state of a node at an event cut: an empty outbox, a quiet release, deferred items not
-above the clock's slot, and the lock-slot bound at the clock's slot. -/
-def CutOK (L : Local ep p) : Prop :=
-  L.outbox = [] ∧ QuietRelease L ∧ PendSlot L ∧
-    AC.LockSlot (sp := params L) ((params L).slot L.time) L.node ∧ MsgFwd L
-
-theorem cutOK_iff {L : Local ep p} : CutOK L ↔ L.outbox = [] ∧ QuietRelease L ∧ PendSlot L ∧
-    AC.LockSlot (sp := params L) ((params L).slot L.time) L.node ∧ MsgFwd L := Iff.rfl
-
-/-- The clock-moved state of a cut state is quiet and its deferred items stay in slot. -/
-theorem CutOK.at_time {L : Local ep p} (h : CutOK L) (hh : Headers L) {t : Time}
-    (ht : L.time ≤ t) :
-    QuietRelease { L with time := t } ∧ PendSlot { L with time := t } ∧
-      AC.LockSlot (sp := params L) ((params L).slot t) L.node := by
-  obtain ⟨-, hq, hps, hl, -⟩ := cutOK_iff.mp h
-  refine ⟨hq.later rfl ht rfl rfl rfl rfl (fun hs => ?_) (blocks_slot_le hh hl),
-    hps.later (fun _ h => h) ht, lockSlot_mono hl (params_slot_mono L ht)⟩
-  change (params L).slot t = (params L).slot L.time at hs
-  exact subset_rfl
-
-/-- Deferred items stay in slot through every act at a clock not after `t`, ending at `t` if it
-receives. -/
-theorem act_pendSlot {L : Local ep p} {t : Time} (h : PendSlot L ∧ L.time ≤ t) (d : Duty)
-    (hd : ∀ t', d = .receive t' → t' = t) :
-    PendSlot (act L d).1 ∧ (act L d).1.time ≤ t := by
-  classical
-  have htime := (Prod.mk.inj (act_key_time L d)).2
-  have hT : (act L d).1.time ≤ t := by
-    rw [htime]
-    cases d with
-    | receive t' => exact (hd t' rfl).le
-    | _ => exact h.2
-  refine ⟨?_, hT⟩
-  cases d with
-  | receive t' =>
-    obtain rfl := hd t' rfl
-    let f := fun (U : Local ep p) (e : Object p.n × List (Item p.n × Nat)) => process U e.1 e.2
-    let S : Local ep p := {L with time := t', inbox := []}
-    have hS : PendSlot S := h.1.later (fun _ h => h) h.2
-    have hF : PendSlot (L.inbox.foldl f S) :=
-      List.foldlRecOn (motive := PendSlot) _ _ hS fun U hU e _ => process_pendSlot hU _ _
-    exact hF.of_sub (fun _ h => h) rfl
-  | tick t' => exact h.1.of_sub (fun x hx => hx) rfl
-  | release =>
-    exact (release_pendSlot h.1).of_sub (fun x hx => hx) rfl
-  | retry =>
-    exact (retry_pendSlot _ h.1).of_sub (fun x hx => hx) rfl
-  | propose s =>
-    refine h.1.of_sub ?_ htime
-    simp only [Family.act]; split <;> exact fun x hx => hx
-  | offer s =>
-    refine h.1.of_sub ?_ htime
-    simp only [Family.act]; split <;> exact fun x hx => hx
-  | attest =>
-    refine h.1.of_sub ?_ htime
-    have := (attest_flags L).2.1
-    rw [this]
-
-theorem record_pendSlot {L : Local ep p} {t : Time} (h : PendSlot L ∧ L.time ≤ t) (o : Object p.n)
-    (ds : List (Item p.n × Nat)) : PendSlot (recordOwn L o ds) ∧ (recordOwn L o ds).time ≤ t :=
-  ⟨recordOwn_pendSlot h.1 o ds, (Prod.mk.inj (recordOwn_key_time L o ds)).2 ▸ h.2⟩
-
 variable {V : Type} [Fintype V] [DecidableEq V]
 
-/-- **The cut invariant at every cut.** -/
-theorem cutOK_atCut (r : (epbsSystem ep V).Run) (hv : (epbsSystem ep V).Valid r) (v : V)
-    (i : Nat) : CutOK (Reads.atCut r v i) := by
+/-- **Every node is idle at every cut**, in the slot of its clock. -/
+private theorem idle_atCut (r : (epbsSystem ep V).Run) (hv : (epbsSystem ep V).Valid r) (v : V)
+    (i : Nat) : let L := Reads.atCut r v i; Idle ((params L).slot L.time) L := by
   induction i with
   | zero =>
-    refine cutOK_iff.mpr ⟨rfl, quiet_of_noBlock (fun e he _ => ?_),
-      pendSlot_iff.mpr (fun e he => by cases he), AC.lockSlot_init _ _ rfl,
-      msgFwd_of_nil rfl⟩
+    refine ⟨⟨⟨nodeChain_atCut r v 0, headers_atCut r v 0⟩, rfl, AC.lockSlot_init _ _ rfl,
+      List.forall_mem_nil _⟩, rfl, quiet_of_noBlock fun e he _ => ?_, List.forall_mem_nil _⟩
     change e ∈ [_] at he
     rw [List.mem_singleton.mp he]
     rfl
   | succ i ih =>
-    cases he : r.2.events[i]? with
-    | none =>
-      unfold Reads.atCut at ih ⊢
-      simpa only [Run.stateBefore, List.take_add_one, he, Option.toList_none,
-        List.append_nil] using ih
-    | some e =>
-      have hil : i < r.2.events.length := (List.getElem?_eq_some_iff.mp he).1
-      by_cases hw : e.node = v
-      swap
-      · unfold Reads.atCut at ih ⊢
-        rw [r.2.stateBefore_succ he]
-        cases e <;> simp only [Event.node] at hw <;>
-          simpa only [Run.step, Function.update_of_ne (Ne.symm hw)] using ih
-      set nd := r.2.stateBefore i v with hnd
-      have hL : Reads.atCut r v i = nd.st := rfl
-      have hcut : r.2.cutTime (i + 1) = e.time := by simp only [Run.cutTime, he]
-      have hle : nd.st.time ≤ e.time := by
-        have h1 : r.2.cutTime i ≤ e.time := hcut ▸
-          ((sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv).cutTime_mono i (i + 1) (by omega)
-            hil
-        exact (key_time_queuedHeads r hv v hil.le).2.2.1.trans h1
-      have hh : Headers nd.st := headers_atCut r v i
-      have hn : AC.NodeChain (sp := params nd.st) nd.st.node := nodeChain_atCut r v i
-      have hin : nd.st.inbox = [] := by
-        refine ((FGProjection.RunCuts.queues_iff r.2).mp
-          (FGProjection.RunCuts.runQueues r.2 i v)).2 ?_
-        change r.2.ownKey v ∈ r.2.sel .localDuty
-        rw [show r.2.sel .localDuty = Finset.univ from hv.selValid .localDuty]
-        exact Finset.mem_univ _
-      rw [hL] at ih
-      unfold Reads.atCut
-      rw [r.2.stateBefore_succ he]
-      cases e with
-      | tick w t =>
-        change w = v at hw
-        subst w
-        simp only [Run.step, Function.update_self]
-        obtain ⟨hq, hps, hl⟩ := ih.at_time hh hle
-        have hF := tick_final r hv v nd t ((key_time_queuedHeads r hv v hil.le).2.1.trans hle) rfl
-          hin (cutOK_iff.mp ih).1 hq hps hh hn hl (cutOK_iff.mp ih).2.2.2.2
-        obtain ⟨hob, hqF, -, -, hsF, -, hlF⟩ := finalOK_iff.mp hF.1
-        have hpF := r.2.tick_invariant (fun L => PendSlot L ∧ L.time ≤ t) nd v t
-          (fun s d hd hs => act_pendSlot hs d fun t' ht' => by
-            subst ht'
-            change Duty.receive t' ∈ [.tick t] ++ _ ++ _ ++ [.receive t, .release, .attest, .retry]
-              at hd
-            simp at hd
-            exact hd)
-          (fun s o ds _ hs => record_pendSlot hs o ds) ⟨hps.of_sub (fun x hx => hx) rfl, le_rfl⟩
-        exact cutOK_iff.mpr ⟨hob, hqF, hpF.1, hsF ▸ hlF, hF.2⟩
-      | deliver w o t =>
-        change w = v at hw
-        subst w
-        simp only [Run.step, Function.update_self]
-        obtain ⟨hq, hps, hl⟩ := ih.at_time hh hle
-        have hF := deliver_final r hv v nd o t rfl hin (cutOK_iff.mp ih).1 hq hps hh hn hl
-          (lt_of_le_of_lt hle (lt_slotStart nd.st rfl))
-        obtain ⟨hob, hqF, -, -, hsF, -, hlF⟩ := finalOK_iff.mp hF.1
-        have hpF := r.2.deliver_invariant (fun L => PendSlot L ∧ L.time ≤ t) nd v o t
-          (fun s d hd hs => act_pendSlot hs d fun t' ht' => by
-            subst ht'
-            change Duty.receive t' ∈ [.receive t, .release] at hd
-            simp at hd
-            exact hd)
-          (fun s o ds _ hs => record_pendSlot hs o ds)
-          ⟨(cutOK_iff.mp ih).2.2.1.of_sub (fun x hx => hx) rfl, hle⟩
-        exact cutOK_iff.mpr ⟨hob, hqF, hpF.1, hsF ▸ hlF, hF.2⟩
-      | restart w u =>
-        change w = v at hw
-        subst w
-        simp only [Run.step, Function.update_self]
-        obtain ⟨-, hq, -, hl, hm⟩ := cutOK_iff.mp ih
-        have hblk : (eraseState nd.st.node.ac).blocks = nd.st.node.ac.blocks :=
-          congrArg State.blocks hh.eraseState_eq
-        refine cutOK_iff.mpr ⟨rfl, hq.later rfl hle rfl rfl rfl hblk (fun _ => ?_)
-          (blocks_slot_le hh hl), pendSlot_iff.mpr (fun e he => by cases he),
-          lockSlot_mono (AC.lockSlot_keep hl rfl rfl) (params_slot_mono nd.st hle),
-          msgFwd_iff.mpr fun f hf => msgFwd_iff.mp hm f hf⟩
-        intro x hx
-        simp [State.headView, Pool.read] at hx
-        obtain ⟨⟨y, hy, -⟩, -⟩ := hx
-        have hy' : (x, y) ∈ ([] : List (Ballot _ Node × Time)) := hy
-        cases hy'
+    have hin : (r.2.stateBefore i v).st.inbox = [] := by
+      refine ((FGProjection.RunCuts.queues_iff r.2).mp
+        (FGProjection.RunCuts.runQueues r.2 i v)).2 ?_
+      change r.2.ownKey v ∈ r.2.sel .localDuty
+      rw [show r.2.sel .localDuty = Finset.univ from hv.selValid .localDuty]
+      exact Finset.mem_univ _
+    have le {e} (he : r.2.events[i]? = some e) :
+        0 ≤ (Reads.atCut r v i).time ∧ (Reads.atCut r v i).time ≤ e.time := by
+      have hi := (List.getElem?_eq_some_iff.mp he).1
+      have hc : r.2.cutTime (i + 1) = e.time := by simp only [Run.cutTime, he]
+      have hk := key_time_queuedHeads r hv v hi.le
+      have hm := ((sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv).cutTime_mono i (i + 1)
+        (Nat.le_succ i) hi
+      exact ⟨hk.2.1, hk.2.2.1.trans (hm.trans hc.le)⟩
+    have done {s : Nat} {L : Local ep (pubOf r.1)} (h : Final s L) :
+        Idle ((params L).slot L.time) L := h.slot.symm ▸ h.toIdle
+    refine CallLog.next_cut_cases (r := r) (y := v) (k := i)
+      (I := fun U _ => Idle ((params U).slot U.time) U) ih (fun t he => ?_) (fun o t he => ?_)
+      fun t he => ?_
+    · rw [CallLog.tickLog_state]
+      exact done (tick_final hv v ((le he).1.trans (le he).2) (ih.later (le he).2) hin)
+    · rw [CallLog.deliverLog_state]
+      exact done (deliver_final hv v o (ih.later (le he).2) hin)
+    · have h := ih.later (le he).2
+      have hb := congrArg State.blocks h.headers.eraseState_eq
+      refine ⟨⟨⟨AC.nodeChain_keep h.chain rfl rfl, h.headers.keep hb rfl⟩, rfl,
+        AC.lockSlot_keep h.locks rfl rfl, List.forall_mem_nil _⟩, rfl,
+        h.quiet.later_same rfl le_rfl rfl rfl rfl rfl hb fun x hx => ?_, h.forwards⟩
+      simp [State.headView, Pool.read] at hx
+      obtain ⟨⟨y, hy, -⟩, -⟩ := hx
+      exact absurd (show (x, y) ∈ ([] : List (Ballot _ Node × Time)) from hy) List.not_mem_nil
 
 /-- **Every node has an empty outbox at every event cut.** -/
 theorem outbox_nil_atCut (r : (epbsSystem ep V).Run) (hv : (epbsSystem ep V).Valid r) (v : V)
     (i : Nat) : (Reads.atCut r v i).outbox = [] :=
-  (cutOK_iff.mp (cutOK_atCut r hv v i)).1
+  (idle_atCut r hv v i).outbox
+
+/-- **The builder release of every node has nothing to do at every event cut.** -/
+theorem quietRelease_atCut (r : (epbsSystem ep V).Run) (hv : (epbsSystem ep V).Valid r) (v : V)
+    (i : Nat) : QuietRelease (Reads.atCut r v i) :=
+  (idle_atCut r hv v i).quiet
 
 /-- **Every queued forward names a message at every event cut**: a block forward queued in an
 event is drained in that event. -/
 theorem forwards_msg_atCut (r : (epbsSystem ep V).Run) (hv : (epbsSystem ep V).Valid r) (v : V)
     (k : Nat) : ∀ f ∈ (Reads.atCut r v k).forwards, f.2.1 ≠ none :=
-  msgFwd_iff.mp (cutOK_iff.mp (cutOK_atCut r hv v k)).2.2.2.2
+  (idle_atCut r hv v k).forwards
 
 end Consensus.EpbsGoldilocks.Family
 
