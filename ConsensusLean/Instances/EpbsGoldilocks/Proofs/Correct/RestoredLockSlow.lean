@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Contract
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.Persists
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.SleepyService
 import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.OutageReadPoint

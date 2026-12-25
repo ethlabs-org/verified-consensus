@@ -285,41 +285,6 @@ def Consensus.Blocks.Pattern.span : Consensus.Blocks.Pattern → Nat := fun P =>
   #3565764565/4029703517
 def Consensus.Blocks.PatternRecurrence : {V : Type} → [inst : Fintype.{0} V] → Consensus.EnvPoint V → Equiv.{1, 1} (Fin (Fintype.card.{0} V)) V → (Consensus.Blocks.Slot → Finset.{0} (Fin (Fintype.card.{0} V))) → Consensus.Blocks.TimeGrid → Consensus.Blocks.Recurrence → Consensus.Time → Consensus.Time → Consensus.Time → Prop := fun {V} [Fintype.{0} V] p key sel G ρ c start stop => ∀ (t : Consensus.Time), LE.le.{0} (Max.max.{0} start 0) t → LE.le.{0} (HAdd.hAdd.{0, 0, 0} t (HMul.hMul.{0, 0, 0} (Nat.cast.{0} ρ.len) G.slotLen)) stop → LE.le.{0} (HAdd.hAdd.{0, 0, 0} t (HMul.hMul.{0, 0, 0} (Nat.cast.{0} ρ.len) G.slotLen)) p.horizon → Exists.{1} fun s => And (LT.lt.{0} t (G.slotTime s)) (And (LE.le.{0} (G.slotTime s) (HAdd.hAdd.{0, 0, 0} t (HMul.hMul.{0, 0, 0} (Nat.cast.{0} ρ.gap.val) G.slotLen))) (∀ (j : Nat), Membership.mem.{0, 0} ρ.pattern.offsets j → Consensus.Blocks.HonestReadyIn p key sel (HAdd.hAdd.{0, 0, 0} s j) c (G.slotTime (HAdd.hAdd.{0, 0, 0} s j)) (HMul.hMul.{0, 0, 0} (Nat.cast.{0} ρ.hold) p.env.ΔAC)))
   #408847300/3256623200
-induct Consensus.Blocks.ProgressReq : Type
-  #3931117990/-
-def Consensus.Blocks.ProgressReq._sizeOf_1 #161543546/3841178439
-def Consensus.Blocks.ProgressReq._sizeOf_inst #1687810997/3087928664
-def Consensus.Blocks.ProgressReq.casesOn : {motive : Consensus.Blocks.ProgressReq → Sort u} → (t : Consensus.Blocks.ProgressReq) → ((ρ : Consensus.Blocks.Recurrence) → motive (Consensus.Blocks.ProgressReq.recur ρ)) → ((m : PNat) → motive (Consensus.Blocks.ProgressReq.notReadyAtMost m)) → motive t := fun {motive} t recur notReadyAtMost => Consensus.Blocks.ProgressReq.rec.{u} (fun ρ => recur ρ) (fun m => notReadyAtMost m) t
-  #3422207160/3091137044
-def Consensus.Blocks.ProgressReq.ctorElim : {motive : Consensus.Blocks.ProgressReq → Sort u} → (ctorIdx : Nat) → (t : Consensus.Blocks.ProgressReq) → Eq.{1} ctorIdx t.ctorIdx → Consensus.Blocks.ProgressReq.ctorElimType.{u} ctorIdx → motive t := fun {motive} ctorIdx t h k => Consensus.Blocks.ProgressReq.casesOn.{u} (motive := fun t => Eq.{1} ctorIdx t.ctorIdx → motive t) t (fun ρ h => PULift.down.{u, u} (Eq.ndrec.{max 1 u, 1} k h) ρ) (fun m h => PULift.down.{u, u} (Eq.ndrec.{max 1 u, 1} k h) m) h
-  #1414213392/1868989919
-def Consensus.Blocks.ProgressReq.ctorElimType #1691279140/4043510749
-def Consensus.Blocks.ProgressReq.ctorIdx #161543546/2215332724
-def Consensus.Blocks.ProgressReq.noConfusion : {P : Sort u} → {t t' : Consensus.Blocks.ProgressReq} → Eq.{1} t t' → Consensus.Blocks.ProgressReq.noConfusionType.{u} P t t' := fun {P} {t t'} eq => Eq.ndrec.{u, 1} (Consensus.Blocks.ProgressReq.casesOn.{u} t (fun ρ k => k ⋯) fun m k => k ⋯) eq
-  #734037113/1010359141
-def Consensus.Blocks.ProgressReq.noConfusionType #1211100676/3350469915
-ctor Consensus.Blocks.ProgressReq.notReadyAtMost : PNat → Consensus.Blocks.ProgressReq
-  #2180729291/-
-def Consensus.Blocks.ProgressReq.notReadyAtMost.elim : {motive : Consensus.Blocks.ProgressReq → Sort u} → (t : Consensus.Blocks.ProgressReq) → Eq.{1} t.ctorIdx 1 → ((m : PNat) → motive (Consensus.Blocks.ProgressReq.notReadyAtMost m)) → motive t := fun {motive} t h notReadyAtMost => Consensus.Blocks.ProgressReq.ctorElim.{u} 1 t ⋯ (PULift.up.{u, u} notReadyAtMost)
-  #54633822/4051326020
-theorem Consensus.Blocks.ProgressReq.notReadyAtMost.inj #3269152321/-
-theorem Consensus.Blocks.ProgressReq.notReadyAtMost.injEq #1659264727/-
-def Consensus.Blocks.ProgressReq.notReadyAtMost.noConfusion : {P : Sort u} → {m m' : PNat} → Eq.{1} (Consensus.Blocks.ProgressReq.notReadyAtMost m) (Consensus.Blocks.ProgressReq.notReadyAtMost m') → (Eq.{1} m m' → P) → P := fun {P} {m m'} eq k => id.{u} (Consensus.Blocks.ProgressReq.noConfusion.{u} eq k)
-  #1752463953/1087405328
-theorem Consensus.Blocks.ProgressReq.notReadyAtMost.sizeOf_spec #752588173/-
-recursor Consensus.Blocks.ProgressReq.rec : {motive : Consensus.Blocks.ProgressReq → Sort u} → ((ρ : Consensus.Blocks.Recurrence) → motive (Consensus.Blocks.ProgressReq.recur ρ)) → ((m : PNat) → motive (Consensus.Blocks.ProgressReq.notReadyAtMost m)) → (t : Consensus.Blocks.ProgressReq) → motive t
-  #941371474/-
-def Consensus.Blocks.ProgressReq.recOn : {motive : Consensus.Blocks.ProgressReq → Sort u} → (t : Consensus.Blocks.ProgressReq) → ((ρ : Consensus.Blocks.Recurrence) → motive (Consensus.Blocks.ProgressReq.recur ρ)) → ((m : PNat) → motive (Consensus.Blocks.ProgressReq.notReadyAtMost m)) → motive t := fun {motive} t recur notReadyAtMost => Consensus.Blocks.ProgressReq.rec.{u} recur notReadyAtMost t
-  #3422207160/2985679207
-ctor Consensus.Blocks.ProgressReq.recur : Consensus.Blocks.Recurrence → Consensus.Blocks.ProgressReq
-  #1547214140/-
-def Consensus.Blocks.ProgressReq.recur.elim : {motive : Consensus.Blocks.ProgressReq → Sort u} → (t : Consensus.Blocks.ProgressReq) → Eq.{1} t.ctorIdx 0 → ((ρ : Consensus.Blocks.Recurrence) → motive (Consensus.Blocks.ProgressReq.recur ρ)) → motive t := fun {motive} t h recur => Consensus.Blocks.ProgressReq.ctorElim.{u} 0 t ⋯ (PULift.up.{u, u} recur)
-  #1240930866/1560244461
-theorem Consensus.Blocks.ProgressReq.recur.inj #1467969991/-
-theorem Consensus.Blocks.ProgressReq.recur.injEq #2806676377/-
-def Consensus.Blocks.ProgressReq.recur.noConfusion : {P : Sort u} → {ρ ρ' : Consensus.Blocks.Recurrence} → Eq.{1} (Consensus.Blocks.ProgressReq.recur ρ) (Consensus.Blocks.ProgressReq.recur ρ') → (Eq.{1} ρ ρ' → P) → P := fun {P} {ρ ρ'} eq k => id.{u} (Consensus.Blocks.ProgressReq.noConfusion.{u} eq k)
-  #3798624830/3725833441
-theorem Consensus.Blocks.ProgressReq.recur.sizeOf_spec #3133462451/-
 induct Consensus.Blocks.Recurrence : Type
   #3931117990/-
 def Consensus.Blocks.Recurrence._sizeOf_1 #2127182109/3762587793
@@ -1522,36 +1487,6 @@ def Consensus.Trace.TxLive : {V Id : Type} → Consensus.Trace V Consensus.Tx Id
 def Consensus.convicted : {V O : Type} → [Fintype.{0} V] → (Set.{0} O → V → Prop) → Set.{0} O → Finset.{0} V := fun {V O} [Fintype.{0} V] convicts A => Finset.filter.{0} (convicts A) Finset.univ.{0}
   #4080860808/1760672376
 ## ConsensusLean.Spec.Problem.Regimes
-induct Consensus.Contract : Type → Type 1
-  #232905561/-
-def Consensus.Contract.Idx : {Prog : Type} → Consensus.Contract Prog → Type := fun Prog self => self.1
-  #3928173417/1199304962
-def Consensus.Contract._sizeOf_1 #3255722715/990583737
-def Consensus.Contract._sizeOf_inst #2003197834/1782890720
-def Consensus.Contract.casesOn : {Prog : Type} → {motive : Consensus.Contract Prog → Sort u} → (t : Consensus.Contract Prog) → ((Idx : Type) → (idx_nonempty : Nonempty.{1} Idx) → (params : Consensus.Params Idx) → (progress : Consensus.Capability → Idx → Prog) → motive { Idx := Idx, idx_nonempty := idx_nonempty, params := params, progress := progress }) → motive t := fun {Prog} {motive} t mk => Consensus.Contract.rec.{u} (fun Idx idx_nonempty params progress => mk Idx idx_nonempty params progress) t
-  #762638074/321624301
-def Consensus.Contract.ctorIdx #2116347696/3399476267
-theorem Consensus.Contract.idx_nonempty : ∀ {Prog : Type} (self : Consensus.Contract Prog), Nonempty.{1} self.Idx
-  #4129379496/-
-ctor Consensus.Contract.mk : {Prog : Type} → (Idx : Type) → Nonempty.{1} Idx → Consensus.Params Idx → (Consensus.Capability → Idx → Prog) → Consensus.Contract Prog
-  #2429236950/-
-def Consensus.Contract.mk._flat_ctor #2429236950/1763942984
-theorem Consensus.Contract.mk.inj #3857404761/-
-theorem Consensus.Contract.mk.injEq #4277770799/-
-def Consensus.Contract.mk.noConfusion : {Prog : Type} → {P : Sort u} → {Idx : Type} → {idx_nonempty : Nonempty.{1} Idx} → {params : Consensus.Params Idx} → {progress : Consensus.Capability → Idx → Prog} → {Idx' : Type} → {idx_nonempty' : Nonempty.{1} Idx'} → {params' : Consensus.Params Idx'} → {progress' : Consensus.Capability → Idx' → Prog} → Eq.{2} { Idx := Idx, idx_nonempty := idx_nonempty, params := params, progress := progress } { Idx := Idx', idx_nonempty := idx_nonempty', params := params', progress := progress' } → (Eq.{2} Idx Idx' → HEq.{1} params params' → HEq.{1} progress progress' → P) → P := fun {Prog} {P} {Idx} {idx_nonempty} {params} {progress} {Idx'} {idx_nonempty'} {params'} {progress'} eq k => id.{u} (Consensus.Contract.noConfusion.{u} ⋯ ⋯ k)
-  #1030149947/2250710702
-theorem Consensus.Contract.mk.sizeOf_spec #940257254/-
-def Consensus.Contract.noConfusion : {P : Sort u} → {Prog : Type} → {t : Consensus.Contract Prog} → {Prog' : Type} → {t' : Consensus.Contract Prog'} → Eq.{2} Prog Prog' → HEq.{2} t t' → Consensus.Contract.noConfusionType.{u} P t t' := fun {P} {Prog} {t} {Prog'} {t'} eq_1 eq_2 => Eq.ndrec.{imax 2 u, 2} (motive := fun {Prog'} => {t' : Consensus.Contract Prog'} → HEq.{2} t t' → Consensus.Contract.noConfusionType.{u} P t t') (fun {t'} eq_2 => Eq.ndrec.{u, 2} (Consensus.Contract.casesOn.{u} t fun Idx idx_nonempty params progress k => k ⋯ ⋯ ⋯) ⋯) eq_1 eq_2
-  #3018993994/2725436075
-def Consensus.Contract.noConfusionType #957311454/3843658378
-def Consensus.Contract.params : {Prog : Type} → (self : Consensus.Contract Prog) → Consensus.Params self.Idx := fun Prog self => self.3
-  #3755064938/1599175238
-def Consensus.Contract.progress : {Prog : Type} → (self : Consensus.Contract Prog) → Consensus.Capability → self.Idx → Prog := fun Prog self => self.4
-  #2679629465/993168218
-recursor Consensus.Contract.rec : {Prog : Type} → {motive : Consensus.Contract Prog → Sort u} → ((Idx : Type) → (idx_nonempty : Nonempty.{1} Idx) → (params : Consensus.Params Idx) → (progress : Consensus.Capability → Idx → Prog) → motive { Idx := Idx, idx_nonempty := idx_nonempty, params := params, progress := progress }) → (t : Consensus.Contract Prog) → motive t
-  #1400083370/-
-def Consensus.Contract.recOn : {Prog : Type} → {motive : Consensus.Contract Prog → Sort u} → (t : Consensus.Contract Prog) → ((Idx : Type) → (idx_nonempty : Nonempty.{1} Idx) → (params : Consensus.Params Idx) → (progress : Consensus.Capability → Idx → Prog) → motive { Idx := Idx, idx_nonempty := idx_nonempty, params := params, progress := progress }) → motive t := fun {Prog} {motive} t mk => Consensus.Contract.rec.{u} mk t
-  #762638074/3809613802
 def Consensus.EnvPoint.CommitteeHealthyOn : {V : Type} → [DecidableEq.{1} V] → Consensus.EnvPoint V → (Consensus.Time → Finset.{0} V) → Rat → Consensus.Time → Consensus.Time → Prop := fun {V} [DecidableEq.{1} V] p K β a b => ∀ (t : Consensus.Time), LE.le.{0} a t → LE.le.{0} t b → Finset.Nonempty.{0} (K t) → LT.lt.{0} (Nat.cast.{0} (Finset.card.{0} (Inter.inter.{0} (p.faultyAt b) (K t)))) (HMul.hMul.{0, 0, 0} β (Nat.cast.{0} (Finset.card.{0} (K t))))
   #1850171565/3755455530
 def Consensus.EnvPoint.CommitteeSleepyOn : {V : Type} → [Fintype.{0} V] → [DecidableEq.{1} V] → Consensus.EnvPoint V → (Consensus.Time → Finset.{0} V) → Rat → Consensus.Time → Consensus.Time → Consensus.Time → Consensus.Time → Consensus.Time → Prop := fun {V} [Fintype.{0} V] [DecidableEq.{1} V] p K θ η c W a b => ∀ (t : Consensus.Time), LE.le.{0} a t → LE.le.{0} t b → Finset.Nonempty.{0} (K t) → have q := p.retain (p.lookAhead W t); ite.{1} (LE.le.{0} η 0) (LT.lt.{0} (HMul.hMul.{0, 0, 0} θ (Nat.cast.{0} (HAdd.hAdd.{0, 0, 0} (Finset.card.{0} (Inter.inter.{0} (q.readyAt c t) (K t))) (Finset.card.{0} (Inter.inter.{0} (q.faultyAt t) (K t)))))) (Nat.cast.{0} (Finset.card.{0} (Inter.inter.{0} (q.readyAt c t) (K t))))) (LT.lt.{0} (HMul.hMul.{0, 0, 0} θ (Nat.cast.{0} (Finset.card.{0} (Inter.inter.{0} (Union.union.{0} (Union.union.{0} (q.readyAt c t) (q.awakeIn (Max.max.{0} 0 (HSub.hSub.{0, 0, 0} t η)) t)) (q.faultyAt t)) (K t))))) (Nat.cast.{0} (Finset.card.{0} (Inter.inter.{0} (q.readyAt c t) (K t)))))

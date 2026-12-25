@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.Goldilocks.Milestones.Contract
 public import ConsensusLeanTest.Goldilocks.Regimes.ProposerHoldRun.Read
 public import ConsensusLeanTest.Goldilocks.Refinement.Obligations
 @[expose] public section
@@ -7,7 +8,7 @@ public import ConsensusLeanTest.Goldilocks.Refinement.Obligations
 
 The proposer hold is a parameter of the L2 progress contract: the recurrence `prog` of the
 contract asks of the selected proposer of a slot `s` that it be honest through `t_s + hold·ΔAC`.
-Goldilocks's contract has hold `1` (`goldilocksContract`, `Statements/Correct.lean`): a
+Goldilocks's contract has hold `1` (`goldilocksAdvert`, `Statements/Correct.lean`): a
 proposer honest through `t_s + Δ`, when the slot's votes are cast, cannot split them with a
 second proposal of its slot. This test is a counterexample just beyond that threshold
 (CONTRIBUTING "Statements", kind (c)): at hold `0`, with the contract otherwise unchanged

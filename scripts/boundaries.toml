@@ -730,7 +730,8 @@ about = "the certified Goldilocks statements"
 
 [[layer]]
 name = "Instances.Goldilocks.Milestones.Statements.Obligations"
-prefixes = ["ConsensusLean.Instances.Goldilocks.Milestones.Statements.Obligations"]
+prefixes = ["ConsensusLean.Instances.Goldilocks.Milestones.Contract",
+            "ConsensusLean.Instances.Goldilocks.Milestones.Statements.Obligations"]
 expose = true
 allow = ["Instances.Goldilocks.Statements", "Instances.Goldilocks.AsChainShape"]
 about = "untrusted milestone layer: the node meets the obligations of a chain shape (simulation vocabulary is proof-side)"
