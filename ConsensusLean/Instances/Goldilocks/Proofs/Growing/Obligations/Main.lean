@@ -3,6 +3,7 @@ public import ConsensusLean.Instances.Goldilocks.Statements.Correct
 public import ConsensusLean.Main
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.Family
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Concrete.Endpoint
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.SleepyRows
 import ConsensusLean.Instances.Goldilocks.Proofs.Always.Main
 public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Obligations
 
@@ -52,13 +53,14 @@ private theorem direct_correct (S : Setup) (hq : ∀ gp, S.quorum gp = .stock gp
       ((goldilocksLeaders S).progress V) (goldilocksAdvert A).contract :=
   (correct_iff_compiled S V _).2 (goldilocks_system_correct S hq A V)
 
-/-- **Goldilocks is correct**: the guarantees on every run (`goldilocks_always`), and those under
-the regimes from the system-level theorem. -/
+/-- **Goldilocks is correct**: the guarantees on every run (`goldilocks_always`), the sleepy ones
+for every setup (`goldilocks_sleepyCorrect`), and the healthy ones from the system-level theorem. -/
 theorem goldilocks_correct : GoldilocksCorrect :=
   ⟨fun c => by cases c <;> rfl, fun S hq =>
     ⟨fun _ _ _ _ rho hs => goldilocks_always rho hs (goldilocks_finalAccountable hq rho hs),
+      have : S.Stock := ⟨hq⟩
+      Obligations.Growing.goldilocks_sleepyCorrect S (Obligations.sleepyNumbers_every S),
       fun A => ⟨Obligations.meetsObligations_optimalFaultTolerance S A,
-        .of_system (goldilocksLeaders_observes S) fun V _ _ => (direct_correct S hq A V).behaviour,
         .of_system (goldilocksLeaders_observes S) fun V _ _ =>
           (direct_correct S hq A V).behaviour⟩⟩⟩
 

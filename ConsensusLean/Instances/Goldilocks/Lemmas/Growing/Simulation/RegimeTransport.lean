@@ -20,8 +20,8 @@ public section
 
 /-! # Regime transport at the canonical run map
 
-`goldilocks_regimeTransport`: at the local data equations and the endpoint contract `K S A`, the
-canonical run map transports the two regime rows.
+`goldilocks_regimeTransport`: at the local data equations and a contract with the sleepy numbers,
+the canonical run map transports the two regime rows.
 
 * **sleepy**: the finite sleepy service from `SyncUntil` (`sleepyServiceBefore_of_syncUntil_at`),
   read as the AC-owned retained-evidence service of the local supplier, and the slot counts at
@@ -36,8 +36,10 @@ open Consensus.Model (pubOf)
 
 variable {V : Type} [Fintype V] [DecidableEq V]
 
-/-- The regime rows of the canonical run map at the local data equations and `K S A`. -/
-theorem goldilocks_regimeTransport (S : Setup) (A : ContractAssumptions S) {E : Env V}
+/-- The regime rows of the canonical run map at the local data equations and the sleepy
+numbers. -/
+theorem goldilocks_regimeTransport (S : Setup) {L : Contract ProgressReq}
+    (hL : SleepyNumbers S L) {E : Env V}
     (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
     (hv : rho.ExecutionValid)
     {fgHold : Time} (C : ACCorrectLocal (goldilocksNode (S.params (pubOf E) hn))
@@ -45,7 +47,7 @@ theorem goldilocks_regimeTransport (S : Setup) (A : ContractAssumptions S) {E : 
     {sign : Fin (S.params (pubOf E) hn).n → Time → Bool} {G : Nat}
     {Rg : Nat} (hC : GoldilocksLocalData (S.params (pubOf E) hn) C sign G Rg)
     (hsg : (fun v => v.val) = (goldilocksRunMap S rho hn hv).signer) :
-    RegimeTransport (goldilocksRunMap S rho hn hv) (K S A) (hsg ▸ C) := by
+    RegimeTransport (goldilocksRunMap S rho hn hv) L (hsg ▸ C) := by
   classical
   obtain ⟨es, el⟩ := Generic.ACCorrectLocal.cast_signer hsg C
     (fun _ C' => C'.served = C.served ∧ C'.look = C.look) ⟨rfl, rfl⟩
@@ -55,20 +57,16 @@ theorem goldilocks_regimeTransport (S : Setup) (A : ContractAssumptions S) {E : 
   refine ⟨?_, ?_⟩
   · -- sleepy
     intro hv' hc hs
-    have hd : Regimes.catchUp (S.params (pubOf E) hn) ≤ (Sys (goldilocks S) V).cDur (K S A)
-        ⟨E, rho⟩ := by
-      have hc19 : (19 : Time) ≤ (contract_catchUp S A : Nat) := by
-        exact_mod_cast contract_catchUp_ge_sleepy S A
-      have hd1 : (1 : Time) ≤ E.ΔAC := E.ΔAC_pos
-      simp only [System.cDur, Params.standard, contract_coefficients_catchUp]
-      change 18 * E.ΔAC ≤ (contract_catchUp S A : Nat) * E.ΔAC
-      linarith [mul_le_mul_of_nonneg_right hc19 (zero_le_one.trans hd1)]
+    have hd := hL.catchUp_le ⟨E, rho⟩ hn
     have hnc := noCollRun_simTraceAt S rho hn hv' hc
     have hsync := sleepyServiceBefore_of_syncUntil_at S rho hn hv' hnc le_rfl
-      (sleepy_raw_syncUntil S A V ⟨E, rho⟩ hv' hs rho.horizon)
+      (sleepy_raw_syncUntil S L V ⟨E, rho⟩ hv' hs rho.horizon)
     have hhalf : rho.point.SleepyOn (1 / 2) (Regimes.catchUp (S.params (pubOf E) hn))
         (5 * (S.params (pubOf E) hn).Δ) 0 rho.horizon :=
-      Growing.sleepyOn_of_duration V _ hd hs.2.1
+      Growing.sleepyOn_of_duration V _ hd (by
+        have h := hs.2.1
+        simp only [System.aheadDur, hL.θ, hL.ahead] at h
+        exact h)
     have h0 : 0 ≤ rho.horizon :=
       (cutTime_bounds S rho hv' (Nat.zero_le _)).1.trans
         (cutTime_bounds S rho hv' (Nat.zero_le _)).2

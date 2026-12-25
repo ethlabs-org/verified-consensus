@@ -79,7 +79,7 @@ model of another vendor.
 An older form of the same two results, `GoldilocksDynastyCorrect` and `EpbsDynastyCorrect`, says a few things more about
 blocks. It is proved but not certified: check.sh step 3b gates its axioms.
 
-**What the proofs go through is not part of the claim.** The proof of the sleepy and healthy guarantees of
+**What the proofs go through is not part of the claim.** The proof of the healthy guarantees of
 `GoldilocksCorrect` uses `MeetsObligations`, which says that the node, written as a chain shape, meets a list of
 obligations, and `ObligationsSufficient`, which says that every such shape is correct in the older, system-level sense.
 `GoldilocksCorrect` states correctness directly, and the comparator checks its whole proof, so its reader needs neither

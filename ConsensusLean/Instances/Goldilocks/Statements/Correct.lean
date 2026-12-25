@@ -10,8 +10,8 @@ public import ConsensusLean.Instances.Goldilocks.Family
 validator set that the comparator certifies (`Challenge.lean`). `GoldilocksCorrect` gives guarantees
 on each run that follows the rules (`Spec/Correct`); `GoldilocksRegimesOccur` requires witness runs
 for each regime (`Spec/Occurs`). Both concern `goldilocksFamily S` (`Family.lean`) for every setup
-`S` with the stock FG quorum rule. `GoldilocksCorrect` gives its always guarantees without `A`; its
-sleepy and healthy guarantees use `goldilocksAdvert A` for every `A : ContractAssumptions S`.
+`S` with the stock FG quorum rule. `GoldilocksCorrect` gives its always and sleepy guarantees
+without `A`; its healthy guarantees use `goldilocksAdvert A` for every `A : ContractAssumptions S`.
 `GoldilocksRegimesOccur` requires witnesses for each such `A` when the validator population
 satisfies `Params.Room`. Each number of `goldilocksAdvert A` is a closed formula in the protocol
 parameters `k`, `δ_t`, the FG delay in slots `fgSlots`, the signing gap `G`, the release gap `R`,
@@ -240,15 +240,27 @@ noncomputable def goldilocksAdvert {S : Setup} (A : ContractAssumptions S) : Adv
         gap := X.1
         hold := 1 } }
 
+/-- What the sleepy guarantees advertise, for every setup: the numbers and the pattern that
+`goldilocksAdvert A` has for the available and stable outputs, at every gap `X`. They depend on no
+assumption set. Heal point, final output and slow delay play no part in the sleepy guarantees. -/
+def goldilocksSleepyAdvert (S : Setup) : Advert where
+  Idx := ℕ+
+  idx_nonempty := inferInstance
+  params := { Params.standard (Idx := ℕ+) 19 (4 * S.k + 6) (4 * S.k - 5) (fun _ _ => 0)
+      (fun _ X => 4 * (X : Nat) + 6) with
+    η := 12 * S.k + 7, recovery := 9, ahead := 5, committeeAhead := 5 }
+  progress := fun _ X => { pattern := Pattern.single, gap := X, hold := 1 }
+
 /-- **Goldilocks is correct.** It provides all three ledgers (available and stable are one output),
 and for every setup `S` that counts FG quorums with the stock rule:
 
 * it is always correct (`AlwaysRun`): among other things, conflicting final reads convict a third of
   the validators, or honest nodes saw a hash collision;
+* it is correct when sleepy, with a sleepy majority, at the numbers of `goldilocksSleepyAdvert S`;
 * for every assumption set `A` (the FG delay, signing-gap and release-gap bounds, the timeout and
-  the deep-source depth), it is correct when sleepy and when healthy, at the numbers and leader
-  patterns of `goldilocksAdvert A`: a sleepy majority, and fewer than a third of all validators and
-  fewer than half of every nonempty voting committee faulty when healthy.
+  the deep-source depth), it is correct when healthy, at the numbers and leader patterns of
+  `goldilocksAdvert A`: fewer than a third of all validators and fewer than half of every nonempty
+  voting committee faulty.
 
 The numbers are admissible (`Params.Admissible`), which the statement does not repeat: the fractions
 are the optimal ones, the catch-up is 19 delays, and the outage budget `4k − 5` is positive at every
@@ -259,9 +271,9 @@ def GoldilocksCorrect : Prop :=
   (∀ c, (schema.output c).isSome) ∧
   ∀ S : Setup, (∀ gp, S.quorum gp = .stock gp.n gp.hn) →
     AlwaysCorrect (goldilocksFamily S) (goldilocksTxs S) (1 / 3) ∧
+    SleepyCorrect (goldilocksLeaders S) (goldilocksSleepyAdvert S) ∧
     ∀ A : ContractAssumptions S,
       (goldilocksAdvert A).params.OptimalFaultTolerance ∧
-      SleepyCorrect (goldilocksLeaders S) (goldilocksAdvert A) ∧
       HealthyCorrect (goldilocksLeaders S) (goldilocksAdvert A)
 
 /-- **The regimes of `GoldilocksCorrect` occur**, among any finite set of validators large enough

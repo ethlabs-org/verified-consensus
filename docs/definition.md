@@ -29,18 +29,19 @@ def GoldilocksCorrect : Prop :=
   (∀ c, (schema.output c).isSome) ∧
   ∀ S : Setup, (∀ gp, S.quorum gp = .stock gp.n gp.hn) →
     AlwaysCorrect (goldilocksFamily S) (goldilocksTxs S) (1 / 3) ∧
+    SleepyCorrect (goldilocksLeaders S) (goldilocksSleepyAdvert S) ∧
     ∀ A : ContractAssumptions S,
       (goldilocksAdvert A).params.OptimalFaultTolerance ∧
-      SleepyCorrect (goldilocksLeaders S) (goldilocksAdvert A) ∧
       HealthyCorrect (goldilocksLeaders S) (goldilocksAdvert A)
 ```
 
 It says that Goldilocks provides all three ledgers and is correct at every setup `S` with the stock rule. `S` holds the
 protocol's parameters, among them the voting committee: everybody, or one per slot. `goldilocksFamily S` is the node as a
 protocol of the model, `goldilocksLeaders S` names its slots, proposers and committees, and `goldilocksAdvert A` holds its
-numbers ([below](#the-numbers-of-the-two-protocols)). `A` collects the timing assumptions. `EpbsCorrect` has the same
-form over one parameter set `ep`. Its only timing assumption, `3·fgSlots ≤ timeout`, is asked only for the healthy
-guarantees.
+numbers ([below](#the-numbers-of-the-two-protocols)). `A` collects the timing assumptions. The sleepy guarantees need
+none: their numbers, `goldilocksSleepyAdvert S`, are the same ones and depend on `S` alone. `EpbsCorrect` has the same
+form over one parameter set `ep`. Its only timing assumption, `3·fgSlots ≤ timeout`, is likewise asked only for
+the healthy guarantees.
 
 ## Reading order: the trusted files
 
