@@ -55,8 +55,7 @@ its report, is below the duty head of every proposal call of a slot `v` with `t_
 a node honest at that call. Its source is below a live lock, whose write the call passes, or below
 the finalized block. -/
 theorem report_below_later_duty_head
-    {cm : Time → Finset (Fin sp.n)}
-    (hp : Healing.Growing.ResetPremisesUpTo tr H proposer dg g a b cm)
+    (hp : Healing.Growing.ResetPremisesUpTo tr H proposer dg g a b)
     {z : Fin sp.n} {r : Nat} (hz : z ∈ H (tr.time r))
     {ellr : ACLabel (goldilocksNode sp)} {C : AC.Blk sp.n (List (FG.Att sp.n))}
     (hto : AC.ToFGAt tr.projAC z r ellr C) (hR : Healing.drainTime sp a ≤ tr.time r)
@@ -118,8 +117,7 @@ theorem report_below_later_duty_head
 /-- **A post-drain operational proposal is below every bounded honest proposal parent at least
 two slots later**, under growing faults. -/
 theorem UpTo.operational_proposal_below_later_parent_at
-    {cm : Time → Finset (Fin sp.n)}
-    (hp : Healing.Growing.ResetPremisesUpTo tr H proposer dg g a b cm)
+    (hp : Healing.Growing.ResetPremisesUpTo tr H proposer dg g a b)
     {p : Fin sp.n} {k u : Nat} {P : AC.Blk sp.n (List (FG.Att sp.n))}
     (hpH : p ∈ H (sp.ts u + Regimes.Growing.hold sp)) (hdesignated : p = proposer u)
     (hactual : tr.ProposesAt p k P) (hPs : P.slot = u) (hR : Healing.drainTime sp a ≤ sp.ts u)
@@ -221,8 +219,7 @@ theorem UpTo.operational_proposal_below_later_parent_at
 
 /-- **No reorg two slots on, through the horizon**, under growing faults. -/
 theorem honest_proposal_below_later_upTo_at
-    {cm : Time → Finset (Fin sp.n)}
-    (hp : Healing.Growing.ResetPremisesUpTo tr H proposer dg g a b cm)
+    (hp : Healing.Growing.ResetPremisesUpTo tr H proposer dg g a b)
     {s s' : Nat}
     {P P' : AC.Blk sp.n (List (FG.Att sp.n))}
     (hP : Healing.Growing.HonestProposalRun tr H proposer s P)
@@ -245,8 +242,7 @@ theorem honest_proposal_below_later_upTo_at
 /-- **No reorg one slot on, through the horizon**, under growing faults, with the service reserve
 `t_s + 6Δ ≤ b`. -/
 theorem honest_proposal_below_next_upTo_at
-    {cm : Time → Finset (Fin sp.n)}
-    (hp : Healing.Growing.ResetPremisesUpTo tr H proposer dg g a b cm)
+    (hp : Healing.Growing.ResetPremisesUpTo tr H proposer dg g a b)
     {s : Nat}
     {P P' : AC.Blk sp.n (List (FG.Att sp.n))}
     (hP : Healing.Growing.HonestProposalRun tr H proposer s P)

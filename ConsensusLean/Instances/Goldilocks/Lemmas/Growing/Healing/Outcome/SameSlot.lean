@@ -24,8 +24,7 @@ variable {sp : ACParams}
 
 /-- Every bounded same-label raw source is below the actual unanimous head. -/
 theorem same_slot_source_below_unanimous_at
-    {cm : Time → Finset (Fin sp.n)}
-    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
+    (hp : ResetPremisesUpTo tr H proposer dg g a b)
     {x : Fin sp.n} {r u : Nat} (hx : x ∈ H (tr.time r))
     {B P : AC.Blk sp.n (List (FG.Att sp.n))}
     (horig : (∃ CV, AC.FastLockAt tr.projAC x r u B CV) ∨ AC.SlowLockAt tr.projAC x r u B)

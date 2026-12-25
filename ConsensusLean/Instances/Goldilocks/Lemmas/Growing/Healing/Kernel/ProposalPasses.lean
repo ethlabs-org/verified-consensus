@@ -39,8 +39,7 @@ variable {sp : ACParams}
 
 /-- Every earlier high origin is below the bounded post-drain proposal head. -/
 theorem ResetPremisesUpTo.reset_proposal_passes_at {b : Time}
-    {cm : Time → Finset (Fin sp.n)}
-    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
+    (hp : ResetPremisesUpTo tr H proposer dg g a b)
     {p : Fin sp.n} {i u : Nat} (hpH : p ∈ H (tr.time i))
     (hR : drainTime sp a ≤ sp.ts u) {ell : ACLabel (goldilocksNode sp)}
     {d : DutyHead sp.n (List (FG.Att sp.n)) (Payload sp.n)} {pay : Payload sp.n}
@@ -79,7 +78,7 @@ theorem ResetPremisesUpTo.reset_proposal_passes_at {b : Time}
   by_cases hls : l < s
   · -- every vote of the preceding slot extends the origin
     have hs1 : sp.ts (((s + 1 : Nat) : Int) - 1) = sp.ts s := by congr 1; push_cast; ring
-    have hbounds : Compose.Growing.CommitteeBoundsFrom tr H (Generic.dictOfTime sp cm) s b := by
+    have hbounds : Compose.Growing.CommitteeBoundsFrom tr H hp.K s b := by
       refine ⟨fun m c hm h1 hcb _ => ?_, fun m c hm h0 hcb _ => ?_⟩
       all_goals have hsm := (AC.ts_le_iff sp).mpr (show (s : Int) ≤ m by omega)
       · exact KernelProof.faultBoundK_late_at hp (by linarith) (by linarith) (by linarith) h1 hcb

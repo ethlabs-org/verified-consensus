@@ -62,8 +62,7 @@ theorem final_window_extract_of_gap_delayed_at
     (hrelay : 7 * Q.params.Δ + G * Q.params.Δ ≤ 4 * Q.params.Δ * c)
     (hlat : Q.query + 4 * ((Q.index : Nat) + 3 * c) * Q.params.Δ + Q.params.Δ ≤ Q.deadline)
     (hreset : Healing.Growing.ResetPremisesUpTo Q.trace Q.keys
-      (runProposer S Q.run.2 Q.hn) (digestOf S Q.run.2) Q.gst a Q.run.2.horizon
-      (runCommittee S Q.run.2 Q.hn))
+      (runProposer S Q.run.2 Q.hn) (digestOf S Q.run.2) Q.gst a Q.run.2.horizon)
     {sign : Fin Q.params.n → Time → Bool}
     (hcal : RunTrace.SignCalendarAt Q.trace (runProposer S Q.run.2 Q.hn)
       (digestOf S Q.run.2) Q.keys sign)

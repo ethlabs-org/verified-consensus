@@ -21,8 +21,8 @@ variable {sp : ACParams}
   {tr : GoldilocksTrace sp} {proposer : Nat → Fin sp.n} {g a b : Time}
 
 /-- A clean-label bound places the whole slow window after the high-origin cutoff. -/
-theorem clean_window_timing_at {cm : Time → Finset (Fin sp.n)}
-    (hp : ResetPremisesUpTo tr H proposer dg g a b cm) {s : Nat}
+theorem clean_window_timing_at
+    (hp : ResetPremisesUpTo tr H proposer dg g a b) {s : Nat}
     (hs : cleanLabel sp a + sp.k + 2 ≤ s) :
     ∀ j : Nat, (s : Int) - sp.k < j → cutZ sp.toParams g ≤ sp.ts j := by
   intro j hj

@@ -40,8 +40,7 @@ variable {sp : ACParams}
 in a gap frame, and in a top frame it extends `Σ.J` or lies below `Σ.J`, which is viable (compared
 through `Σ.J`'s left entry). -/
 theorem held_high_origin_viable_at
-    {cm : Time → Finset (Fin sp.n)}
-    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
+    (hp : ResetPremisesUpTo tr H proposer dg g a b)
     {p : Fin sp.n} {c : Nat} (hpH : p ∈ H (tr.time c))
     {ell : ACLabel (goldilocksNode sp)} (hc : tr.projAC.CallAt p c ell)
     (hcb : tr.time c ≤ b) {x : Fin sp.n} {i j : Nat}

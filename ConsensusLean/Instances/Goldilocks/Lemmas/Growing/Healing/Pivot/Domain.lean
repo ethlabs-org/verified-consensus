@@ -45,8 +45,7 @@ variable {sp : ACParams}
 /-- The held-target proposal domain, with the high-source cover (`CompatibleWithOrigins`
 for the target). -/
 theorem held_target_proposal_domain_before_covered_at
-    {cm : Time → Finset (Fin sp.n)}
-    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
+    (hp : ResetPremisesUpTo tr H proposer dg g a b)
     {p : Fin sp.n} {i u : Nat} (hpH : p ∈ H (tr.time i))
     {B : AC.Blk sp.n (List (FG.Att sp.n))}
     {ell : ACLabel (goldilocksNode sp)} (hci : tr.projAC.CallAt p i ell)

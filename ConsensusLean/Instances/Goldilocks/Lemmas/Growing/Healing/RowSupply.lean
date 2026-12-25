@@ -50,9 +50,9 @@ variable {proposer : Nat → Fin sp.n} {dg : Digest (List (FG.Att sp.n)) (Payloa
 
 /-- Actual same-height reports supply exact rows within any nonnegative delay: a node honest at the
 deadline plus the hold signed the row of its earlier report. -/
-theorem rowSupplyWithin {cm : Time → Finset (Fin sp.n)}
+theorem rowSupplyWithin
     {D E : Time}
-    (hp : ResetPremisesUpTo tr H proposer dg g a b cm) (hD : 0 ≤ D) (hE : 0 ≤ E) :
+    (hp : ResetPremisesUpTo tr H proposer dg g a b) (hD : 0 ≤ D) (hE : 0 ≤ E) :
     RowSupplyWithin tr H g b D E := by
   refine ⟨?_⟩
   intro T y m t ht hle hy hT σT hσ hTe hhT hhj d hd hdb hrep
@@ -65,9 +65,9 @@ theorem rowSupplyWithin {cm : Time → Finset (Fin sp.n)}
   exact ⟨att, j, hs, hv, hah, hroot, htimeout, by linarith, hfin⟩
 
 /-- The same-tick FG update supplies rows with no delay. -/
-theorem rowSupplyWithin_zero {cm : Time → Finset (Fin sp.n)}
+theorem rowSupplyWithin_zero
     {E : Time}
-    (hp : ResetPremisesUpTo tr H proposer dg g a b cm) (hE : 0 ≤ E) :
+    (hp : ResetPremisesUpTo tr H proposer dg g a b) (hE : 0 ≤ E) :
     RowSupplyWithin tr H g b 0 E :=
   hp.rowSupplyWithin le_rfl hE
 

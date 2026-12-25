@@ -99,8 +99,7 @@ theorem handover_invariant_at
       Q.ready Q.heal Q.run) :
     ∃ r σ, Compose.Growing.HandoverSeed Q.trace Q.keys
         (runProposer S Q.run.2 Q.hn)
-        (digestOf S Q.run.2) Q.gst Q.bound r σ
-        (cm := runCommittee S Q.run.2 Q.hn) ∧
+        (digestOf S Q.run.2) Q.gst Q.bound r σ ∧
       ∃ t₁, t₁ ≤ Q.bound ∧ Q.params.ts (r + Q.params.k : Nat) ≤ t₁ ∧
         t₁ + 8 * Q.params.Δ + 1 ≤ Q.heal ∧
         ∀ b, Q.bound ≤ b →

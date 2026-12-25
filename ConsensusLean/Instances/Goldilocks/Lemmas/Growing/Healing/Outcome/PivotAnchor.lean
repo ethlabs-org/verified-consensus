@@ -22,8 +22,7 @@ variable {sp : ACParams}
 /-- A current-slot lock has an earlier supporter honest at that vote's own cut;
 other live locks and the finalized root are bounded by the supplied historical pivot. -/
 theorem reset_vote_anchor_at
-    {cm : Time → Finset (Fin sp.n)}
-    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
+    (hp : ResetPremisesUpTo tr H proposer dg g a b)
     {u j : Nat} {P Q D : AC.Blk sp.n (List (FG.Att sp.n))}
     (hPU : P ∈ tr.HonestBlocksAt H) (hR : drainTime sp a ≤ sp.ts u)
     (hPQ : P.parent = some Q.root) (hQU : Q ∈ tr.HonestBlocksAt H)

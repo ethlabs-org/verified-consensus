@@ -29,8 +29,8 @@ variable {sp : ACParams}
 
 /-- A node honest at a public signing time has a signing tick there
 (`signTickAt_of_calendar_at` from the premises' run). -/
-theorem signTickAt_of_calendar {cm : Time → Finset (Fin sp.n)}
-    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
+theorem signTickAt_of_calendar
+    (hp : ResetPremisesUpTo tr H proposer dg g a b)
     {sign : Fin sp.n → Time → Bool} (hcal : tr.SignCalendarAt proposer dg H sign)
     {y : Fin sp.n} {t : Time} (hy : y ∈ H t) (ht : 0 ≤ t)
     (hpub : sp.toParams.IsPublic t) (hawake : tr.awake y t) (hsign : sign y t = true) :
@@ -40,8 +40,7 @@ theorem signTickAt_of_calendar {cm : Time → Finset (Fin sp.n)}
 /-- **A node honest at a time after a ready slot's update deadline is joined at every cut then**:
 its restarts are before `ḡ`, before the slot preceding that time (`joined_of_restart_le_at`). -/
 theorem ResetPremisesUpTo.joined_at_of_ready
-    {cm : Time → Finset (Fin sp.n)}
-    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
+    (hp : ResetPremisesUpTo tr H proposer dg g a b)
     {y : Fin sp.n} {t : Time} {u : Nat} (hy : y ∈ H t)
     (hu : sp.ts (sp.slot (gbar g) + 1 : Nat) ≤ sp.ts u)
     (ht : sp.ts u + 6 * sp.Δ ≤ t) (htb : t ≤ b) {i : Nat} (htime : tr.time i = t) :
@@ -52,8 +51,7 @@ theorem ResetPremisesUpTo.joined_at_of_ready
 /-- At a public signing time after a ready slot's update deadline, a node honest then executes
 a joined `ac_to_fg` call. Proposal cuts may occur before this call in the same tick. -/
 theorem ResetPremisesUpTo.toFG_call_of_sign
-    {cm : Time → Finset (Fin sp.n)}
-    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
+    (hp : ResetPremisesUpTo tr H proposer dg g a b)
     {sign : Fin sp.n → Time → Bool} (hcal : tr.SignCalendarAt proposer dg H sign)
     {y : Fin sp.n} {t : Time} {u : Nat} (hy : y ∈ H t)
     (hu : sp.ts (sp.slot (gbar g) + 1 : Nat) ≤ sp.ts u)

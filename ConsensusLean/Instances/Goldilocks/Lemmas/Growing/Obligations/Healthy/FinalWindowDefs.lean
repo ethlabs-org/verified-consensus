@@ -74,8 +74,7 @@ variable {S A V} {Q : FinalQueryAt S A V} (W : FinalWindowDataAt S A V Q)
 def AnchorRun : Prop :=
   ∃ (proposer : Nat → Fin Q.params.n)
     (dg : Digest (List (FG.Att Q.params.n)) (AC.Payload Q.params.n)) (g a b : Time),
-    Healing.Growing.ResetPremisesUpTo Q.trace Q.keys proposer dg g a b
-        (runCommittee S Q.run.2 Q.hn) ∧
+    Healing.Growing.ResetPremisesUpTo Q.trace Q.keys proposer dg g a b ∧
     Healing.Growing.CatchRun Q.trace Q.keys g (2 * Q.params.Δ) ∧
     (∀ i, Healing.Growing.HonestProposalRun Q.trace Q.keys proposer
       (W.start + ![0, W.gap, 2 * W.gap, 3 * W.gap] i) (W.block i)) ∧
@@ -89,8 +88,7 @@ def AnchorSteps : Prop :=
 theorem anchorRun_iff : W.AnchorRun ↔
     ∃ (proposer : Nat → Fin Q.params.n)
       (dg : Digest (List (FG.Att Q.params.n)) (AC.Payload Q.params.n)) (g a b : Time),
-      Healing.Growing.ResetPremisesUpTo Q.trace Q.keys proposer dg g a b
-        (runCommittee S Q.run.2 Q.hn) ∧
+      Healing.Growing.ResetPremisesUpTo Q.trace Q.keys proposer dg g a b ∧
       Healing.Growing.CatchRun Q.trace Q.keys g (2 * Q.params.Δ) ∧
       (∀ i, Healing.Growing.HonestProposalRun Q.trace Q.keys proposer
         (W.start + ![0, W.gap, 2 * W.gap, 3 * W.gap] i) (W.block i)) ∧

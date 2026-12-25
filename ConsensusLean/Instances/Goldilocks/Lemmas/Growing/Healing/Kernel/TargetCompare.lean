@@ -28,8 +28,7 @@ variable {sp : ACParams}
 
 /-- Prior honest head support compares a target with a later bounded controlling origin. -/
 theorem target_compatible_later_origin_before_at
-    {cm : Time → Finset (Fin sp.n)}
-    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
+    (hp : ResetPremisesUpTo tr H proposer dg g a b)
     {x : Fin sp.n} {r m i l : Nat} {B O : AC.Blk sp.n (List (FG.Att sp.n))}
     (ho : HighOrigin tr H g x r m O) (hri : r < i) (hrb : tr.time r ≤ b) (hlm : l < m)
     (hsupport : ∀ z q e, q < i → Compose.Growing.HVoteAt tr H z q e →

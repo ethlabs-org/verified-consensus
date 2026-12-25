@@ -31,8 +31,7 @@ variable {fgHold : Time}
 /-- The proposal suffix above all pre-slot high origins consists of viable heads: each high entry of
 the proposer is below one of them, or below a healed member of the high-source cover. -/
 private theorem reset_suffix_viable_at
-    {cm : Time → Finset (Fin sp.n)}
-    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
+    (hp : ResetPremisesUpTo tr H proposer dg g a b)
     {p : Fin sp.n} {i u : Nat} (hpH : p ∈ H (tr.time i)) (hR : drainTime sp a ≤ sp.ts u)
     {ell : ACLabel (goldilocksNode sp)}
     {d : DutyHead sp.n (List (FG.Att sp.n)) (Payload sp.n)} {pay : Payload sp.n}
@@ -64,8 +63,8 @@ private theorem reset_suffix_viable_at
 open Regimes.Growing (hold)
 
 /-- The deepest old-source pivot is viable and supported at every honest cast. -/
-theorem reset_pivot_at {cm : Time → Finset (Fin sp.n)}
-    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
+theorem reset_pivot_at
+    (hp : ResetPremisesUpTo tr H proposer dg g a b)
     {p : Fin sp.n} {k u : Nat}
     {P : AC.Blk sp.n (List (FG.Att sp.n))} (hpH : p ∈ H (sp.ts u + hold sp))
     (hactual : tr.ProposesAt p k P) (hPs : P.slot = u)

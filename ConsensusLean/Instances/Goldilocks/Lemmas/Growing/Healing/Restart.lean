@@ -19,8 +19,7 @@ variable {sp : ACParams}
 /-- The restart's sleep and the tick of the slot after `ḡ` come from the honest prefix
 through the restart's time. -/
 theorem ResetPremisesUpTo.restart_le_before_at
-    {cm : Time → Finset (Fin sp.n)}
-    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
+    (hp : ResetPremisesUpTo tr H proposer dg g a b)
     {y : Fin sp.n} {k : Nat} (hy : y ∈ H (tr.time k)) (hk : tr.RestartAt y k)
     (hkb : tr.time k ≤ b) : tr.time k ≤ sp.ts (sp.slot (gbar g) + 1 : Nat) := by
   have rc := hp.run

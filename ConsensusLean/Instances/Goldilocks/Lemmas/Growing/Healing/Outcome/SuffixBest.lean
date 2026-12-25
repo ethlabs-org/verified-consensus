@@ -27,8 +27,8 @@ variable {fgHold : Time}
 
 /-- **A best child on the proposal-parent path stays best at the voter.** The winner is
 transported through the viable proposal, while competitors reflect through guarded relay. -/
-theorem reset_suffix_best_at {cm : Time → Finset (Fin sp.n)}
-    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
+theorem reset_suffix_best_at
+    (hp : ResetPremisesUpTo tr H proposer dg g a b)
     {p y : Fin sp.n} {k i j s : Nat}
     {P : AC.Blk sp.n (List (FG.Att sp.n))} (hpH : p ∈ H (sp.ts (s + 1 : Nat) + hold sp))
     (hdesignated : p = proposer (s + 1)) (hactual : tr.ProposesAt p k P)

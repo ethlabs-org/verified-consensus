@@ -116,8 +116,7 @@ open Healing.Growing in
 honest at `t ≤ b` is an ancestor candidate at creation and every intervening cut, including the
 terminal cut. -/
 theorem clean_optimistic_writer_candidate_interval_at
-    {cm : Time → Finset (Fin sp.n)}
-    (hp : Healing.Growing.ResetPremisesUpTo tr H proposer dg g a b cm)
+    (hp : Healing.Growing.ResetPremisesUpTo tr H proposer dg g a b)
     {y : Fin sp.n} {q s n : Nat} {t : Time} {R : AC.Blk sp.n (List (FG.Att sp.n))}
     {CV : Set (AC.Vote sp.n)} (ht0 : 0 ≤ t) (hnt : ∀ j < n, tr.time j ≤ t) (htb : t ≤ b)
     (hy : y ∈ H t) (hop : AC.OptimisticLockAt tr.projAC y q s R CV)
@@ -171,8 +170,7 @@ open Healing.Growing in
 its held block extends the operational proposal. A writer after the update satisfies the same
 bound directly by time monotonicity. -/
 theorem retained_writer_slot_after_update_at
-    {cm : Time → Finset (Fin sp.n)}
-    (hp : Healing.Growing.ResetPremisesUpTo tr H proposer dg g a b cm)
+    (hp : Healing.Growing.ResetPremisesUpTo tr H proposer dg g a b)
     {p : Fin sp.n} {k u : Nat} {P : AC.Blk sp.n (List (FG.Att sp.n))}
     (hhold : p ∈ H (sp.ts u + sp.Δ)) (hdesignated : p = proposer u)
     (hactual : tr.ProposesAt p k P) (hPs : P.slot = u) (hR : Healing.drainTime sp a ≤ sp.ts u)
@@ -217,8 +215,7 @@ open Healing.Growing in
 /-- The actual slot-`s` fast lock, of expiry at least `s + 2`, survives at a reader honest at
 `t ≤ b` until the next-result deadline, provided the held source remains a candidate. -/
 theorem young_optimistic_lock_persists_at
-    {cm : Time → Finset (Fin sp.n)}
-    (hp : Healing.Growing.ResetPremisesUpTo tr H proposer dg g a b cm)
+    (hp : Healing.Growing.ResetPremisesUpTo tr H proposer dg g a b)
     {x y : Fin sp.n} {q s i n : Nat} {t : Time}
     {R : AC.Blk sp.n (List (FG.Att sp.n))} {CV : Set (Vote sp.n)} {e : Nat}
     (hx : x ∈ H (tr.time q)) (hop : AC.OptimisticLockAt tr.projAC x q s R CV)
@@ -270,8 +267,7 @@ open Healing.Growing in
 /-- The next-result alternative at a specified update, so engine callers may choose the tick
 known to precede their stored-clock observation. -/
 theorem optimistic_result_or_finalized_at_update_at
-    {cm : Time → Finset (Fin sp.n)}
-    (hp : Healing.Growing.ResetPremisesUpTo tr H proposer dg g a b cm)
+    (hp : Healing.Growing.ResetPremisesUpTo tr H proposer dg g a b)
     {x y : Fin sp.n} {r s j : Nat} {B : AC.Blk sp.n (List (FG.Att sp.n))}
     {CV : Set (Vote sp.n)} {ell : ACLabel (goldilocksNode sp)}
     (hx : x ∈ H (tr.time r)) (hy : y ∈ H (tr.time j))
@@ -308,9 +304,8 @@ variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V} (S : Setup)
 after the node's last own event. The equality case uses the engine tick's position, not trace-time
 comparison. Honesty is at the stored clock only, which is within the reset premises' bound. -/
 theorem update_before_stored_clock_at (hvalid : rho.ExecutionValid) {g a b : Time}
-    {cm : Time → Finset (Fin (Fintype.card V))}
     (hp : ResetPremisesUpTo (simTraceAt S rho hn)
-      (honestKeysAt S rho) (runProposer S rho hn) (digestOf S rho) g a b cm)
+      (honestKeysAt S rho) (runProposer S rho hn) (digestOf S rho) g a b)
     (hbh : b ≤ rho.horizon)
     {v : V} {i u : Nat} (hv : v ∉ rho.faultyAt (stateAt S rho hn v i).now)
     (hslot : (S.params (Model.pubOf E) hn).ts

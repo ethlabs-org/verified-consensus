@@ -23,8 +23,7 @@ variable {sp : ACParams}
 
 /-- A clean raw source compares with each high origin written through the horizon. -/
 theorem clean_source_compatible_high_origin_at
-    {cm : Time → Finset (Fin sp.n)}
-    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
+    (hp : ResetPremisesUpTo tr H proposer dg g a b)
     {x : Fin sp.n} {r s : Nat} (hx : x ∈ H (tr.time r))
     {C : AC.Blk sp.n (List (FG.Att sp.n))} {CV : Set (Vote sp.n)}
     (hC : AC.ResultAt tr.projAC x r s C CV ∨ AC.OptimisticLockAt tr.projAC x r s C CV)
@@ -59,8 +58,7 @@ theorem clean_source_compatible_high_origin_at
 label at least the origin floor is itself a member of the healed family (an origin), so S1 makes it
 compatible with every member written through the horizon, and a block below it is too. -/
 theorem clean_source_compatible_healed_at
-    {cm : Time → Finset (Fin sp.n)}
-    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
+    (hp : ResetPremisesUpTo tr H proposer dg g a b)
     {x : Fin sp.n} {r s : Nat} (hx : x ∈ H (tr.time r))
     {C R : AC.Blk sp.n (List (FG.Att sp.n))} {CV : Set (Vote sp.n)}
     (hC : AC.ResultAt tr.projAC x r s C CV ∨ AC.OptimisticLockAt tr.projAC x r s C CV)
