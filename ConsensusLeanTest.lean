@@ -36,6 +36,7 @@ public import ConsensusLeanTest.EpbsGoldilocks.MultiNode.LocalRunRejection
 public import ConsensusLeanTest.EpbsGoldilocks.MultiNode.LongRun.Run
 public import ConsensusLeanTest.EpbsGoldilocks.MultiNode.LongRun.Solo
 public import ConsensusLeanTest.EpbsGoldilocks.MultiNode.OwnRecord
+public import ConsensusLeanTest.EpbsGoldilocks.MultiNode.PayloadHealthy
 public import ConsensusLeanTest.EpbsGoldilocks.MultiNode.PayloadVotes
 public import ConsensusLeanTest.EpbsGoldilocks.MultiNode.Prefix
 public import ConsensusLeanTest.EpbsGoldilocks.MultiNode.Propose
