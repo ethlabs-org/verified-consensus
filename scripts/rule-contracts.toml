@@ -168,8 +168,8 @@ laws_open = true
 users = ["Lemmas/AC/CastInput.lean", "Lemmas/AC/LockSlotRead.lean", "Lemmas/AC/RunInvariants.lean",
  "Lemmas/AC/SettledRecord.lean", "Lemmas/AC/SettledStep.lean",
  "Lemmas/BuilderRelease.lean", "Lemmas/FutureSlot.lean", "Lemmas/Healing/Compat/OwnEmission.lean",
- "Lemmas/Service/OffersBacked.lean", "Lemmas/Service/PendingRun.lean",
- "Lemmas/Transfer/Refined.lean"]
+ "Lemmas/PayloadInclusion/Paid.lean", "Lemmas/Service/OffersBacked.lean",
+ "Lemmas/Service/PendingRun.lean", "Lemmas/Transfer/Refined.lean"]
 
 [rules."ePBS.recordOwnLog"]
 base = "ConsensusLean/Instances/EpbsGoldilocks"
