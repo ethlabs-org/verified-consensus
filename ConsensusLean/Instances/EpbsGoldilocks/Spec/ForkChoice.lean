@@ -54,10 +54,9 @@ end ForkChoice
 
 open Classical in
 /-- An origin has no status choice yet. Later splits never reread the origin's votes. -/
-noncomputable def chooseStatus (Φ : Frame n) (_anchor : Node) (slot : Nat) (B : Beacon n)
-    (heads : Declaration n Node) (ptc : PtcCount n) (viable : Node → Prop)
-    (signed : Envelope n → Prop) (digest : Nat → Nat)
-    (votes : Declaration n Node := heads) : Status :=
+noncomputable def chooseStatus (Φ : Frame n) (slot : Nat) (B : Beacon n)
+    (votes : Declaration n Node) (ptc : PtcCount n) (viable : Node → Prop)
+    (signed : Envelope n → Prop) (digest : Nat → Nat) : Status :=
   if slot ≤ B.slot then .pending
   else if slot = B.slot + 1 then
     let F : Node := ⟨B.root, .full⟩
@@ -74,25 +73,25 @@ open Classical in
 finalized block): choose the status of a block, then descend to the best child that binds it.
 `domain` contains the viable refined nodes in the selected walk domain. Fuel counts beacon descents,
 not synthetic status edges. -/
-noncomputable def headWalk (Φ : Frame n) (anchor : Node) (slot : Nat) (heads : Declaration n Node)
-    (ptc : Beacon n → PtcCount n) (beaconVotes : Declaration n Node)
+noncomputable def headWalk (Φ : Frame n) (slot : Nat) (votes : Declaration n Node)
+    (ptc : Beacon n → PtcCount n)
     (domain : Node → Prop) (signed : Envelope n → Prop)
     (digest : Nat → Nat) : Nat → Beacon n → Status → Node
   | fuel, B, initial =>
     let status := if initial = .pending then
-      chooseStatus Φ anchor slot B heads (ptc B) domain signed digest beaconVotes
+      chooseStatus Φ slot B votes (ptc B) domain signed digest
       else initial
     let here : Node := ⟨B.root, status⟩
     match fuel with
     | 0 => here
     | k + 1 =>
-      let score (C : Beacon n) := beaconVotes.score (Extends Φ ⟨C.root, .pending⟩) true
+      let score (C : Beacon n) := votes.score (Extends Φ ⟨C.root, .pending⟩) true
       let eligible (C : Beacon n) := C ∈ Φ.tree ∧ domain ⟨C.root, .pending⟩ ∧
         ChildBinds B C status ∧ (B ∉ Φ.viableHeads ∨ C.slot = slot ∨
-          beaconVotes.participants.card < 2 * score C)
+          votes.participants.card < 2 * score C)
       if h : ∃ C, eligible C ∧ ∀ D, eligible D → score D < score C ∨
           (score D = score C ∧ C.root ≤ D.root) then
-        headWalk Φ anchor slot heads ptc beaconVotes domain signed digest k h.choose .pending
+        headWalk Φ slot votes ptc domain signed digest k h.choose .pending
       else here
 
 end Consensus.EpbsGoldilocks

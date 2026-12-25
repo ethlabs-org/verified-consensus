@@ -24,7 +24,7 @@ theorem outputHead_extends_anchor {sp : Goldilocks.AC.ACParams} {A : State sp.n}
   have he : (⟨(AC.beacon sp Φ (AC.anchor sp A Φ t)).root, (AC.anchor sp A Φ t).status⟩ : Node) =
       AC.anchor sp A Φ t := by rw [hr]
   nth_rw 1 [← he]
-  exact headWalk_extends _ _ _ _ _ _ _ _ _ _ hB
+  exact headWalk_extends _ _ _ _ _ _ _ _ hB
 
 /-- A candidate under the finalized root that is in both the record and the raw
 head cannot be lost when the confirmed tip takes their deepest common prefix. -/

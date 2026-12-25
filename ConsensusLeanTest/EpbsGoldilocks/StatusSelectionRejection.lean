@@ -65,7 +65,7 @@ theorem ruleB_takes_full_54_against_75_empty (ptc : PtcCount 100)
       V.score (Extends (single B1) ⟨1, .empty⟩) true = 75 ∧
       ruleBSelectsFull (single B1) ⟨1, .pending⟩ V B1 (fun _ => True) ∧
       ForkChoice.olderStatus (single B1) V B1 (fun _ => True) = .empty ∧
-      chooseStatus (single B1) ⟨1, .pending⟩ 3 B1 V ptc (fun _ => True) signed digest =
+      chooseStatus (single B1) 3 B1 V ptc (fun _ => True) signed digest =
         .empty := by
   intro V
   have h : ForkChoice.olderStatus (single B1) V B1 (fun _ => True) = .empty := by
@@ -90,10 +90,10 @@ abbrev Bs : Beacon 100 := beacon 100 1 1 0 0 7 (parent := some 0)
 
 /-- A PTC YES tiebreak cannot override a current-slot EMPTY score, nor can a negative
 tiebreak override a current-slot FULL score. Only the walk declaration changes. -/
-theorem selected_score_overrides_tiebreak (a : Node) (p : PtcCount 100)
-    (held : Envelope 100 → Prop) (h : FullHeld held id B1) (H : Declaration 100 Node) :
-    let pick := fun s => chooseStatus (single B1) a 2 B1 H p (fun _ => True) held id
-      (castDecl 2 fun _ => {⟨B1.root, s⟩})
+theorem selected_score_overrides_tiebreak (p : PtcCount 100)
+    (held : Envelope 100 → Prop) (h : FullHeld held id B1) :
+    let pick := fun s => chooseStatus (single B1) 2 B1 (castDecl 2 fun _ => {⟨B1.root, s⟩}) p
+        (fun _ => True) held id
     pick .empty = .empty ∧ pick .full = .full := by
   dsimp only
   have score (s q : Status) (hq : q ≠ .pending) :
@@ -110,7 +110,7 @@ theorem selected_score_overrides_tiebreak (a : Node) (p : PtcCount 100)
 set_option maxRecDepth 2048 in
 /-- Q3. 75 actual FULL signers meet the optimistic count, the direct split at slot 2 sees 50 of
 100 PTC YES and takes EMPTY, and C3 excludes `(B, FULL)` from the slot-1 candidates. -/
-theorem direct_split_50_against_75_full (Φ : Frame 100) (anchor : Node)
+theorem direct_split_50_against_75_full (Φ : Frame 100)
     (viable : Node → Prop) (signed : Envelope 100 → Prop)
     (digest : Nat → Nat) (he : viable ⟨Bs.root, .empty⟩) :
     let pool : PtcPool 100 := (List.finRange 100).map fun i => (⟨i, 1, ⟨1, 7, i.val < 50⟩⟩, 0)
@@ -124,7 +124,7 @@ theorem direct_split_50_against_75_full (Φ : Frame 100) (anchor : Node)
       ¬ directMajority Bs ptc ∧
       filtered.score (Extends Φ ⟨Bs.root, .full⟩) true = 25 ∧
       filtered.score (Extends Φ ⟨Bs.root, .empty⟩) true = 25 ∧
-      chooseStatus Φ anchor 2 Bs V ptc viable signed digest filtered = .empty ∧
+      chooseStatus Φ 2 Bs filtered ptc viable signed digest = .empty ∧
       ¬ Confirmation.Candidate (single Bs) Bs.slot ⟨1, .full⟩ := by
   intro pool ptc V filtered
   have hact : (Confirmation.actual (single Bs) V ⟨1, .full⟩).card = 75 := by
@@ -159,7 +159,7 @@ theorem bPrime_keeps_optimistic_full_50_25_25 (ptc : PtcCount 100)
       else {⟨1, .empty⟩}
     (Confirmation.actual (single B1) V ⟨1, .full⟩).card = 75 ∧
       ForkChoice.olderStatus (single B1) V B1 (fun _ => True) = .full ∧
-      chooseStatus (single B1) ⟨1, .pending⟩ 3 B1 V ptc (fun _ => True) signed digest =
+      chooseStatus (single B1) 3 B1 V ptc (fun _ => True) signed digest =
         .full := by
   intro V
   have h : ForkChoice.olderStatus (single B1) V B1 (fun _ => True) = .full := by

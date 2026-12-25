@@ -935,7 +935,7 @@ theorem AC.tryHead_carry_of_live_comparable {sp : Goldilocks.AC.ACParams} {A : S
   rcases hanchor with h | h
   · refine h.trans ?_
     nth_rewrite 1 [← ha]
-    exact headWalk_extends _ _ _ _ _ _ _ _ _ _ hB
+    exact headWalk_extends _ _ _ _ _ _ _ _ hB
   · rw [← ha] at h
     exact headWalk_cover hTree hRoot hb hbs S
       (fun k hk => ⟨hpart hk, Or.inr ((hS k hk).imp fun _ h => ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1⟩)⟩)
