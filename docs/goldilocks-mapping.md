@@ -423,9 +423,8 @@ Modelling choices:
   (awake on `[max(g, 0), ∞)`) forces an infinite run, and so does `Sleepy` (`f < h_t` at every slot's times needs
   `h_t > 0` forever); finite prefixes satisfy `Sync[a, b]` and `GST(g)` but neither regime. This is the intended
   reading (runs are `Nat`-indexed traces of the protocol running for ever, a tick at every public time); the kind
-  (a) witnesses `periodicRun_localRun` with `periodicRun_healthy` (`ConsensusLeanTest/Goldilocks/Run/Statements.lean`, an infinite
-  periodic `Node.LocalRun` on which `Healthy(0)` holds) and `tickRun_sleepy` (`ConsensusLeanTest/Goldilocks/Persist/Premises.lean`,
-  the one-validator Goldilocks tick run, on which `Sleepy` holds) show that neither regime is vacuous against the clamp.
+  (a) witness `periodicRun_localRun` with `periodicRun_healthy` (`ConsensusLeanTest/Goldilocks/Run/Statements.lean`, an infinite
+  periodic `Node.LocalRun` on which `Healthy(0)` holds) shows this for `Healthy(0)`; `Sleepy` has no example.
 - **`GST(g)`'s "as if sent at `g`"** is read for the deadline only: an object sent at `τ < g` has deadline
   `max(g, w_y) + Δ'`, and its delivery lower bound stays `τ` (it may be delivered before `g`).
 - **Admissibility** (claims §"Runs"): unforgeability is a run law, not a node fact. The AC interface has no signer,
@@ -461,8 +460,8 @@ Witnesses in `ConsensusLeanTest/Goldilocks/Run/Statements.lean`: on `rootAC`, ki
 `Node.LocalRun` is satisfiable: one tick at time `0`, the two AC cuts `tickCuts_eq`); on `idleAC` (`rootAC` with
 `ac_proposal = ⊥`), kind (a) `periodicRun_localRun`, `periodicRun_healthy` (an infinite
 periodic `Node.LocalRun`, a tick at every time, on which `Healthy(0)` holds: the regime premise is
-satisfiable together with the awake clamp; `Sleepy` is witnessed by `tickRun_sleepy` on the one-validator tick run). The regime witness is over an AC that never proposes, not over
-`GoldilocksRun`; a `Sleepy`/`Healthy` run of the AC itself is left to the Healing/Regimes milestone.
+satisfiable together with the awake clamp). The regime witness is over an AC that never proposes, not over
+`GoldilocksRun`; no test has a `Sleepy` or `Healthy` run of the AC itself.
 
 ## Service
 
@@ -547,10 +546,8 @@ Modelling choices:
   the reset’s existence (HR.3, H.3 (a)) and C1.2’s window proposal can fail.
 - **Witnesses** (`ConsensusLeanTest/Goldilocks/Healing/Statements`): kind (a) for `Catch` and `NoRestartAfter`
   with the run laws, and for `Healthy(0)` with `Catch` and `NoRestartAfter` on the
-  infinite periodic `idleAC` run; arithmetic checks of `C_HS`, HR.3's bound and `T_heal`. The premises over a
-  Goldilocks trace are witnessed on the one-validator infinite tick run (`n = 1`, `f = 0`: consistent, not met with
-  faults): `ConsensusLeanTest/Goldilocks/Runs/OneValidator/Premises` (`tickRun_goldilocksRun`, `tickRun_healthy`, `tickRun_catch`,
-  `tickRun_hsShared`, `tickRun_propPlus`) and `ConsensusLeanTest/Goldilocks/Healing/TickRun` (`healing_premises`).
+  infinite periodic `idleAC` run; arithmetic checks of `C_HS`, HR.3's bound and `T_heal`. `HSShared` and
+  `PropPlus` have no example.
 - **Whole-run statements and MeetsObligations**: `Healthy(g)` (`HealthyRun`, `Spec/Run/GenericPremises`) keeps every honest
   validator awake on `[max(g, 0), ∞)`, and a run's awake function lies in its horizon (`Node.LocalRun.awake_in_horizon`),
   so a run satisfying `Healthy(g)` with an honest validator is infinite. The trace of a model run is clamped to
@@ -641,14 +638,12 @@ Modelling choices:
 - **`outputValid`**: the model's `Linked`/`PosIncreasing`/`Provenant` read as the output's chain in the node's tree
   linked to genesis with each block's root its digest (`RootOk`, for `Linked`), slots increasing, and each block
   accepted by the node with the slot's proposer (seen in a proposal role, for `Provenant`).
-- **Witnesses** (`ConsensusLeanTest/Goldilocks/Runs/OneValidator/Premises`): the one-validator tick run (`n = 1`, `f = 0`, `Δ = 1`,
-  awake and ticking at every time) is a `GoldilocksRun` (kind (a), `tickRun_goldilocksRun`) with `Sync` for every
-  window, `Healthy(g)`, `Catch(κ)` and the HS shared premises (kind (a)), with a ready proposal at every slot `≥ 1`
-  (`tickRun_readyProposal`) and `Prop⁺(G_p)` for `G_p ≥ 4Δ` (`tickRun_propPlus`). In
-  `ConsensusLeanTest/Goldilocks/Runs/OneValidator/Run` (the run computed tick by tick in `ConsensusLeanTest/Goldilocks/Runs/OneValidator/Chain`, `ConsensusLeanTest/Goldilocks/Runs/OneValidator/Ticks`):
-  `Inv(t₀)` holds for every `t₀` (`tickRun_inv`; `Geo` is
-  not exercised and fails on this run). `n = 1` shows the premises consistent,
-  not met with faults (a faulty witness is a follow-up). R.7 and R.8 have no premise beyond the run laws (and `NoColl`, `f < 2q − n` where
+- **No example on a run of this node.** No test shows that the premises of `IncludeSleepy`, `GrowSleepy` and
+  `OptimisticInclusion` (all three take `SleepyRunAt`), or `HSShared` and `PropPlus`, hold together. `Healthy(0)` has
+  the periodic run above, whose available chain never proposes. The certified `Occurs` does not fill this gap. Its runs
+  meet the regimes of the network model, and the simulation makes each of them a `Growing.GoldilocksRun`
+  (`simTraceAt_goldilocksRun`), but these traces end at the horizon, while `SleepyRunAt` and `HealthyRun` need awake
+  nodes forever. R.7 and R.8 have no premise beyond the run laws (and `NoColl`, `f < 2q − n` where
   stated).
 
 ## AsChainShape, Simulation and Obligations
