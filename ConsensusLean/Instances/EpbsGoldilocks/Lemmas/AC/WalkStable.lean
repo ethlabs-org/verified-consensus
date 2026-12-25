@@ -2,6 +2,7 @@ module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LiveStable
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.WalkCongr
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.QuietRelease
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Refined
 
 /-! # The HEAD walk ignores a current-slot FULL child
@@ -10,7 +11,7 @@ Two AC states that agree on everything the HEAD walk reads, except the held enve
 a beacon `X` of the walk's slot, with the same live lock members, give the same walk head. The walk
 reads `X`'s payload only at the FULL child `z = ⟨X.root, FULL⟩`, and that node has no refined
 extension in a frame whose blocks are at most the walk's slot. Used for the final own-record
-suffix of an event (`final_releaseAll`). -/
+suffix of an event (`Final.releaseAll`). -/
 
 public section
 
@@ -28,21 +29,13 @@ theorem live_mem_congr {A B : State sp.n} (hl : ∀ l, l ∈ B.locks ↔ l ∈ A
   classical
   have hp : ∀ l ∈ A.locks, (fun x => domain sp B Φ Φ.tree x ∧ Extends Φ x l.target) =
       (fun x => domain sp A Φ Φ.tree x ∧ Extends Φ x l.target) := by
-    intro l hl'
-    funext x
-    by_cases hx : x = z
-    · subst hx
-      exact propext ⟨fun h => (hz l hl' h.2).elim, fun h => (hz l hl' h.2).elim⟩
-    · exact propext (and_congr_left fun _ => hd x hx)
+    refine fun l hl' => funext fun x => propext (and_congr_left fun he => hd x ?_)
+    rintro rfl
+    exact hz l hl' he
   intro l
   unfold live
-  simp only [List.mem_filterMap]
-  constructor
-  · rintro ⟨a, ha, he⟩
-    have ha' := (hl a).mp ha
-    exact ⟨a, ha', by rw [← hp a ha']; exact he⟩
-  · rintro ⟨a, ha, he⟩
-    exact ⟨a, (hl a).mpr ha, by rw [hp a ha]; exact he⟩
+  simp only [List.mem_filterMap, hl]
+  exact exists_congr fun a => and_congr_right fun ha => by rw [hp a ha]
 
 /-- The anchor of equal live lock members is equal. -/
 theorem anchor_of_mem {A B : State sp.n} (h : ∀ l, l ∈ live sp B Φ t ↔ l ∈ live sp A Φ t) :
@@ -58,14 +51,27 @@ theorem unlock_mem_congr {A B : State sp.n} (h : ∀ l, l ∈ live sp B Φ t ↔
   classical
   intro l
   unfold unlock
-  simp only [List.mem_map]
-  exact ⟨fun ⟨a, ha, he⟩ => ⟨a, (h a).mp ha, he⟩, fun ⟨a, ha, he⟩ => ⟨a, (h a).mpr ha, he⟩⟩
+  simp only [List.mem_map, h]
 
 /-- Unlock keeps the held envelopes and samples. -/
 theorem unlock_holds_sampled (A : State sp.n) (V : Declaration sp.n Node) (batch : Nat) :
     (unlock sp A Φ t V batch).holds = A.holds ∧ (unlock sp A Φ t V batch).sampled = A.sampled := by
   unfold unlock
   exact ⟨rfl, rfl⟩
+
+/-- Entries of another key in front of a log do not stamp `a`. -/
+private theorem logged_append {α : Type} {es L : List (α × Time)} {a : α} (R : Time → Prop)
+    (h : ∀ e ∈ es, e.1 ≠ a) : (∃ u, R u ∧ (a, u) ∈ es ++ L) ↔ ∃ u, R u ∧ (a, u) ∈ L :=
+  exists_congr fun _ => and_congr_right fun _ => by
+    rw [List.mem_append]
+    exact or_iff_right fun hu => h _ hu rfl
+
+/-- Readiness of `C` reads the receipts at the root of `C` only. -/
+private theorem readyPayload_congr {n : Nat} {C : Beacon n} {h h' s s' : Envelope n → Prop}
+    (hh : ∀ P, P.root = C.root → (h P ↔ h' P)) (hs : ∀ P, P.root = C.root → (s P ↔ s' P)) :
+    ReadyPayload C h s id ↔ ReadyPayload C h' s' id :=
+  exists_congr fun P => ⟨fun ⟨h1, hb, h3⟩ => ⟨(hh P hb.2.2.1).mp h1, hb, (hs P hb.2.2.1).mp h3⟩,
+    fun ⟨h1, hb, h3⟩ => ⟨(hh P hb.2.2.1).mpr h1, hb, (hs P hb.2.2.1).mpr h3⟩⟩
 
 /-- Entries the predicate rejects in front of a list do not move the stamp. -/
 theorem stamp_append_of_not {α : Type} {es L : List (α × Time)} {p : α → Prop}
@@ -113,13 +119,8 @@ theorem holds_agree (P : Envelope sp.n) (hP : P.root ≠ Xr) : B.holds P ↔ A.h
   obtain ⟨es, he, hes⟩ := hE
   unfold State.holds
   rw [he]
-  simp only [List.mem_append]
-  constructor
-  · rintro ⟨u, h | h⟩
-    · exact (hP (hes _ h)).elim
-    · exact ⟨u, h⟩
-  · rintro ⟨u, h⟩
-    exact ⟨u, Or.inr h⟩
+  simpa using logged_append (fun _ => True) fun e he' h =>
+    hP ((congrArg Envelope.root h).symm.trans (hes e he'))
 
 end Agree
 
@@ -203,27 +204,15 @@ theorem sampled_agree (P : Envelope sp.n) (hP : P.root ≠ Xr) : B.sampled P ↔
   obtain ⟨os, ho, hos⟩ := hO
   unfold State.sampled
   rw [ho]
-  simp only [List.mem_append]
-  constructor
-  · rintro ⟨u, h | h⟩
-    · exact (hP (hos _ h)).elim
-    · exact ⟨u, h⟩
-  · rintro ⟨u, h⟩
-    exact ⟨u, Or.inr h⟩
+  simpa using logged_append (a := (⟨P.slot, P.root, P.payload⟩ : SampleObs)) (fun _ => True)
+    fun o ho' h => hP ((congrArg PayloadId.root h).symm.trans (hos o ho'))
 
 include hE hO in
 /-- Payload readiness agrees for beacons of another root. -/
 theorem ready_agree (C : Beacon sp.n) (hC : C.root ≠ Xr) :
-    ReadyPayload C B.holds B.sampled id ↔ ReadyPayload C A.holds A.sampled id := by
-  unfold ReadyPayload
-  refine exists_congr fun P => ?_
-  constructor
-  · rintro ⟨h1, h2, h3⟩
-    have hP : P.root ≠ Xr := h2.2.2.1 ▸ hC
-    exact ⟨(holds_agree hE P hP).mp h1, h2, (sampled_agree hO P hP).mp h3⟩
-  · rintro ⟨h1, h2, h3⟩
-    have hP : P.root ≠ Xr := h2.2.2.1 ▸ hC
-    exact ⟨(holds_agree hE P hP).mpr h1, h2, (sampled_agree hO P hP).mpr h3⟩
+    ReadyPayload C B.holds B.sampled id ↔ ReadyPayload C A.holds A.sampled id :=
+   readyPayload_congr (fun P hP => holds_agree hE P (hP ▸ hC))
+    fun P hP => sampled_agree hO P (hP ▸ hC)
 
 include hE hO in
 /-- **The walk domain agrees away from `⟨Xr, FULL⟩`.** -/
@@ -235,13 +224,9 @@ theorem domain_agree (S : Set (Beacon sp.n)) (x : Node) (hx : x ≠ ⟨Xr, .full
     cases x
     simp_all
   unfold domain
-  constructor
-  · rintro ⟨C, hC, hrC, h | ⟨h1, h2⟩⟩
-    · exact ⟨C, hC, hrC, Or.inl h⟩
-    · exact ⟨C, hC, hrC, Or.inr ⟨fun hf => (ready_agree hE hO C (hr C hrC hf)).mp (h1 hf), h2⟩⟩
-  · rintro ⟨C, hC, hrC, h | ⟨h1, h2⟩⟩
-    · exact ⟨C, hC, hrC, Or.inl h⟩
-    · exact ⟨C, hC, hrC, Or.inr ⟨fun hf => (ready_agree hE hO C (hr C hrC hf)).mpr (h1 hf), h2⟩⟩
+  refine exists_congr fun C => and_congr_right fun _ => and_congr_right fun hrC =>
+    or_congr_right (and_congr_left fun _ => forall_congr' fun hf => ?_)
+  exact ready_agree hE hO C (hr C hrC hf)
 
 include hE hO in
 /-- Fresh FULL readiness agrees away from `⟨Xr, FULL⟩`. -/
@@ -344,11 +329,6 @@ theorem walk_head_agree {A B : State sp.n} {Xr : Nat}
   · intro hr
     exact hX _ (beacon_mem_of_F hF _) hr
 
-/-- Readiness of a walk head for an early HEAD: every FULL ancestor sampled before the deadline. -/
-def HeadReady (A : State sp.n) (Φ : Frame sp.n) (t : Time) (H : Node) : Prop :=
-  ∀ C ∈ Φ.tree, Extends Φ ⟨C.root, .full⟩ H → ReadyPayload C A.holds
-    (fun p => ∃ u < sp.ts (sp.slot t) + sp.Δ, (⟨p.slot, p.root, p.payload⟩, u) ∈ A.observations) id
-
 /-- **When a HEAD attempt emits.** It emits nothing exactly when it is not joined, already voted,
 past the deadline, early without a ready current-slot head, or not seated. -/
 theorem tryHead_nil_iff (A : State sp.n) (Φ : Frame sp.n) (t : Time) (self : Fin sp.n) :
@@ -356,33 +336,20 @@ theorem tryHead_nil_iff (A : State sp.n) (Φ : Frame sp.n) (t : Time) (self : Fi
       (¬ joined sp A t ∨ A.voted = sp.slot t ∨ sp.ts (sp.slot t) + sp.Δ < t) ∨
       (t < sp.ts (sp.slot t) + sp.Δ ∧ (sp.slot t = 0 ∨
         (walk sp A Φ t false).2.2.head.slot ≠ sp.slot t ∨
-        ¬ HeadReady A Φ t (walk sp A Φ t false).2.1)) ∨ ¬ A.mayHead (sp.slot t) = true := by
+        ¬ ∀ C ∈ Φ.tree, Extends Φ ⟨C.root, .full⟩ (walk sp A Φ t false).2.1 → ReadyPayload C A.holds
+          (fun p => ∃ u < sp.ts (sp.slot t) + sp.Δ, (⟨p.slot, p.root, p.payload⟩, u) ∈
+            A.observations) id)) ∨ ¬ A.mayHead (sp.slot t) = true := by
   classical
-  unfold tryHead HeadReady
+  unfold tryHead
   dsimp only
   generalize walk sp A Φ t false = w
   obtain ⟨U, H, d⟩ := w
   dsimp only
-  by_cases h1 : ¬ joined sp A t ∨ A.voted = sp.slot t ∨ sp.ts (sp.slot t) + sp.Δ < t
-  · rw [ite_eq_left_of_eq_true _ _ (eq_true h1)]
-    exact ⟨fun _ => Or.inl h1, fun _ => rfl⟩
-  rw [ite_eq_right_of_eq_false _ _ (eq_false h1)]
-  by_cases h2 : t < sp.ts (sp.slot t) + sp.Δ ∧ (sp.slot t = 0 ∨ d.head.slot ≠ sp.slot t ∨
-      ¬ ∀ C ∈ Φ.tree, Extends Φ ⟨C.root, .full⟩ H → ReadyPayload C A.holds
-        (fun p => ∃ u < sp.ts (sp.slot t) + sp.Δ, (⟨p.slot, p.root, p.payload⟩, u) ∈
-          A.observations) id)
-  · rw [ite_eq_left_of_eq_true _ _ (eq_true h2)]
-    exact ⟨fun _ => Or.inr (Or.inl h2), fun _ => rfl⟩
-  rw [ite_eq_right_of_eq_false _ _ (eq_false h2)]
-  by_cases h3 : A.mayHead (sp.slot t) = true
-  · rw [ite_eq_right_of_eq_false _ _ (eq_false (not_not.mpr h3))]
-    simp only [List.cons_ne_nil, false_iff]
-    rintro (h | h | h)
-    · exact h1 h
-    · exact h2 h
-    · exact h h3
-  · rw [ite_eq_left_of_eq_true _ _ (eq_true h3)]
-    exact ⟨fun _ => Or.inr (Or.inr h3), fun _ => rfl⟩
+  split_ifs with h1 h2 h3
+  · exact iff_of_true rfl (.inl h1)
+  · exact iff_of_true rfl (.inr (.inl h2))
+  · exact iff_of_false (by simp) (by rintro (h | h | h); exacts [h1 h, h2 h, h h3])
+  · exact iff_of_true rfl (.inr (.inr h3))
 
 /-- An optimistic step changes only tallies, locks and the record. -/
 theorem optimistic_fields (A : State sp.n) :
@@ -391,11 +358,10 @@ theorem optimistic_fields (A : State sp.n) :
       O.proposalReceipts = A.proposalReceipts ∧ O.ptc = A.ptc ∧ O.envelopes = A.envelopes ∧
       O.observations = A.observations ∧ O.restartTime = A.restartTime ∧ O.voted = A.voted ∧
       O.mayHead = A.mayHead := by
-  classical
-  unfold optimistic record
+  obtain ⟨_, _, _, h, -⟩ := optimistic_eq sp A Φ t
   dsimp only
-  split_ifs <;> split <;> (try split_ifs) <;>
-    exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+  rw [h]
+  exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
 
 /-- The walk's duty head is the beacon of its walk head. -/
 theorem walk_head_beacon (A : State sp.n) (Φ : Frame sp.n) (t : Time) (p : Bool) :
@@ -497,34 +463,20 @@ theorem payload_message_quiet (hTree : Φ.tree.Finite)
       (by rw [f2r, rr]) (by rw [f2p, rp]) hX hF hlive hzU
   have hhead : (walk sp A₂ Φ t false).2.2.head = (walk sp A₀ Φ t false).2.2.head := by
     rw [walk_head_beacon, walk_head_beacon, hwalk]
-  have hready : HeadReady A₂ Φ t (walk sp A₂ Φ t false).2.1 ↔
-      HeadReady A₀ Φ t (walk sp A₀ Φ t false).2.1 := by
+  have hready : (∀ C ∈ Φ.tree, Extends Φ ⟨C.root, .full⟩ (walk sp A₂ Φ t false).2.1 →
+        ReadyPayload C A₂.holds (fun p => ∃ u < sp.ts (sp.slot t) + sp.Δ,
+          (⟨p.slot, p.root, p.payload⟩, u) ∈ A₂.observations) id) ↔
+      ∀ C ∈ Φ.tree, Extends Φ ⟨C.root, .full⟩ (walk sp A₀ Φ t false).2.1 →
+        ReadyPayload C A₀.holds (fun p => ∃ u < sp.ts (sp.slot t) + sp.Δ,
+          (⟨p.slot, p.root, p.payload⟩, u) ∈ A₀.observations) id := by
     rw [hwalk]
-    unfold HeadReady
     refine forall_congr' fun C => forall_congr' fun hC => forall_congr' fun hext => ?_
     have hCr : C.root ≠ Xr := fun h => hH C hC h hext
-    unfold ReadyPayload
-    refine exists_congr fun P => ?_
-    have obs : ∀ P : Envelope sp.n, P.root ≠ Xr →
-        ((∃ u < sp.ts (sp.slot t) + sp.Δ, (⟨P.slot, P.root, P.payload⟩, u) ∈ A₂.observations) ↔
-          ∃ u < sp.ts (sp.slot t) + sp.Δ, (⟨P.slot, P.root, P.payload⟩, u) ∈ A₀.observations) := by
-      intro P hP
-      obtain ⟨os', ho', hos'⟩ := hO2
-      rw [ho']
-      simp only [List.mem_append]
-      constructor
-      · rintro ⟨u, hu, h | h⟩
-        · exact (hP (hos' _ h)).elim
-        · exact ⟨u, hu, h⟩
-      · rintro ⟨u, hu, h⟩
-        exact ⟨u, hu, Or.inr h⟩
-    constructor
-    · rintro ⟨h1, h2, h3⟩
-      have hP : P.root ≠ Xr := h2.2.2.1 ▸ hCr
-      exact ⟨(holds_agree hE2 P hP).mp h1, h2, (obs P hP).mp h3⟩
-    · rintro ⟨h1, h2, h3⟩
-      have hP : P.root ≠ Xr := h2.2.2.1 ▸ hCr
-      exact ⟨(holds_agree hE2 P hP).mpr h1, h2, (obs P hP).mpr h3⟩
+    obtain ⟨os', ho', hos'⟩ := hO2
+    refine readyPayload_congr (fun P hP => holds_agree hE2 P (hP ▸ hCr)) fun P hP => ?_
+    rw [ho']
+    exact logged_append _ fun o ho h =>
+      hCr (hP.symm.trans ((congrArg PayloadId.root h).symm.trans (hos' o ho)))
   have hj : joined sp A₂ t ↔ joined sp A₀ t := by
     unfold joined; rw [f2rt, rrt]
   rw [tryHead_nil_iff] at hset ⊢

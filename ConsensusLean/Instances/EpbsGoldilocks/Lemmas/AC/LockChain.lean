@@ -2,6 +2,7 @@ module
 public import ConsensusLean.Instances.EpbsGoldilocks.Spec.AC
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Refined
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Locks
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 
 /-! # Per-node lock comparability in one frame
 
@@ -246,59 +247,68 @@ theorem lockChain_receive (hA : LockChain Φ A) (m : Message sp.n) :
     LockChain Φ (receive sp A t m) :=
   lockChain_of_locks_eq (receive_locks m).1 hA
 
-include hTree hAnch in
-/-- **A HEAD attempt keeps the chain.** -/
-theorem lockChain_tryHead (hA : LockChain Φ A) (self : Fin sp.n) :
-    LockChain Φ (tryHead sp A Φ t self).1 := by
-  unfold tryHead
-  dsimp only
-  split
-  · exact hA
-  have hw : LockChain Φ (walk sp A Φ t false).1 :=
-    lockChain_of_locks_eq (walk_locks false false) (lockChain_unlock hRoot hAnch hA _ _)
-  generalize walk sp A Φ t false = w at hw ⊢
-  obtain ⟨U, H, d⟩ := w
-  dsimp only at hw ⊢
-  split
-  · exact hA
-  split
-  · exact lockChain_of_locks_eq rfl hw
-  · exact lockChain_optimistic hTree hRoot
-      (lockChain_of_locks_eq (receive_locks _).1 (lockChain_of_locks_eq rfl hw))
-
-include hTree hAnch in
-/-- **A tick keeps the chain.** -/
-theorem lockChain_tick (hA : LockChain Φ A) (self : Fin sp.n) :
-    LockChain Φ (tick sp A Φ t self).1 := by
-  classical
-  unfold tick
-  dsimp only
-  split
-  · exact hA
-  split
-  · exact lockChain_tryHead hTree hRoot hAnch hA self
-  split
-  · generalize hU : (if sp.slot t = 0 then A else regular sp A Φ t (sp.slot t - 1)) = U
-    have hUc : LockChain Φ U := by
-      rw [← hU]
-      split
-      · exact hA
-      · exact lockChain_regular hTree hRoot hA _
-    split
-    · exact lockChain_of_locks_eq (receive_locks _).1 (lockChain_of_locks_eq rfl hUc)
-    · exact hUc
-  · exact hA
-
 omit hRoot in
 /-- A proposal keeps the locks. -/
 theorem proposal_locks : (proposal sp A Φ t).1.locks = A.locks := by
-  unfold proposal
-  dsimp only
-  split
-  · rfl
-  · rfl
+  obtain ⟨_, h, -⟩ := proposal_eq sp (A := A) (Φ := Φ) (t := t)
+  rw [h]
 
 end Frame
+
+/-! ## What every write of the locks keeps, every call keeps -/
+
+/-- A lock after a regular step is old, live, or a new lock of the batch on a candidate. -/
+theorem regular_locks_sources {s : Nat} {l : Lock} (hl : l ∈ (regular sp A Φ t s).locks) :
+    l ∈ A.locks ∨ l ∈ live sp A Φ t ∨
+      l.slot = s ∧ l.expiry ≤ s + sp.k ∧ Confirmation.Candidate Φ s l.target := by
+  classical
+  unfold regular at hl
+  dsimp only at hl
+  split at hl
+  · exact .inl hl
+  simp only [List.mem_append, Option.mem_toList, Option.map_eq_some_iff] at hl
+  rcases hl with (⟨_, hy, rfl⟩ | ⟨_, hy, rfl⟩) | hl
+  · exact .inr (.inr ⟨rfl, min_le_left _ _, (Confirmation.deepest_spec hy).1.1.1⟩)
+  · exact .inr (.inr ⟨rfl, le_rfl, (Confirmation.deepest_spec hy).1.1.1⟩)
+  · exact .inr (.inl hl)
+
+/-- **A property of the stored locks that an unlock, an optimistic step and a regular step keep is
+kept by every AC call**: the calls write the locks in no other way. -/
+theorem step_locks_ind {Q : List Lock → Prop}
+    (unl : ∀ (U : State sp.n) V batch, Q U.locks → Q (unlock sp U (eraseFrame Φ) t V batch).locks)
+    (opt : ∀ U : State sp.n, Q U.locks → Q (optimistic sp U (eraseFrame Φ) t).locks)
+    (reg : ∀ U : State sp.n, Q U.locks →
+      Q (regular sp U (eraseFrame Φ) t (sp.slot t - 1)).locks)
+    (hA : Q A.locks) (self : Fin sp.n) (c : (epbsAC sp).Call) :
+    Q ((epbsAC sp).step self A Φ t c).1.locks := by
+  have recv (U : State sp.n) (m) (hU : Q U.locks) : Q (receive sp U t m).locks := by
+    rw [(receive_locks m).1]
+    exact hU
+  have head (U : State sp.n) (hU : Q U.locks) :
+      Q (tryHead sp U (eraseFrame Φ) t self).1.locks := by
+    unfold tryHead
+    dsimp only
+    split; · exact hU
+    have hw : Q (walk sp U (eraseFrame Φ) t false).1.locks := unl U _ _ hU
+    generalize walk sp U (eraseFrame Φ) t false = w at hw ⊢
+    obtain ⟨W, H, d⟩ := w
+    split; · exact hU
+    split
+    · exact hw
+    · exact opt _ (recv _ _ hw)
+  cases c with
+  | tick =>
+    have hU (U : State sp.n) (h : U = eraseState A ∨
+        U = regular sp (eraseState A) (eraseFrame Φ) t (sp.slot t - 1)) : Q U.locks := by
+      rcases h with rfl | rfl
+      exacts [hA, reg _ hA]
+    exact tick_ind sp (Q := fun x => Q x.1.locks) hA (fun _ => head _ hA) (fun _ => hU)
+      fun _ U h _ _ _ _ _ _ _ _ => recv _ _ (hU U h)
+  | proposal => exact proposal_locks (sp := sp) (A := eraseState A) ▸ hA
+  | toFG => exact hA
+  | message m => exact head _ (opt _ (recv _ m hA))
+  | block B => exact head _ (opt _ (by split <;> exact hA))
+  | restart => exact hA
 
 section Node
 
@@ -311,20 +321,10 @@ include hTree hRoot hAnch
 /-- **Every AC call keeps the chain** in the erased frame it is given. -/
 theorem lockChain_step (hA : LockChain (eraseFrame Φ) A) (self : Fin sp.n)
     (c : (epbsAC sp).Call) : LockChain (eraseFrame Φ) ((epbsAC sp).step self A Φ t c).1 := by
-  have hE : LockChain (eraseFrame Φ) (eraseState A) := lockChain_of_locks_eq rfl hA
-  cases c with
-  | tick => exact lockChain_tick hTree hRoot hAnch hE self
-  | proposal => exact lockChain_of_locks_eq proposal_locks hE
-  | toFG => exact hE
-  | message m =>
-    exact lockChain_tryHead hTree hRoot hAnch
-      (lockChain_optimistic hTree hRoot (lockChain_receive hE m)) self
-  | block B =>
-    refine lockChain_tryHead hTree hRoot hAnch (lockChain_optimistic hTree hRoot ?_) self
-    split
-    · exact hE
-    · exact lockChain_of_locks_eq rfl hE
-  | restart => exact lockChain_of_locks_eq rfl hE
+  exact step_locks_ind (Q := LocksComparable (eraseFrame Φ))
+    (fun _ V b h => lockChain_unlock hRoot hAnch h V b)
+    (fun _ h => lockChain_optimistic hTree hRoot h)
+    (fun _ h => lockChain_regular hTree hRoot h _) hA self c
 
 end Node
 
