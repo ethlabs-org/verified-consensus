@@ -78,7 +78,7 @@ theorem merged_votes_of_early {A R : ACState sp.n} {Φp Φy : Frm sp.n FGP} {s :
     ∀ v ∈ (mergedVoteView sp R Φy (s + 1)).votes,
       v ∈ A.pool s ∨ v.val ∈ equivocators {w | w ∈ A.pool s} := by
   have hcast : ((s + 1 : Nat) : Int) - 1 = (s : Int) := by push_cast; ring
-  rintro v (hv | ⟨X, ⟨hX, hXs, -⟩, hv⟩)
+  rintro v (hv | ⟨X, hX, hXs, hv⟩)
   · change v ∈ (voteViewList _ _ _ _).1 at hv
     rw [hcast, mem_voteViewList_fst] at hv
     exact hstar v hv.1 (by simpa [freeze, hcast] using hv.2)
@@ -108,7 +108,7 @@ theorem opponents_subset_of_merged {A R : ACState sp.n} {Φp Φy : Frm sp.n FGP}
   rintro w (hw | ⟨x, hx, rfl, hxs, Hd, hHd, hHdr, hnc⟩)
   · exact Or.inl (equivocators_subset_of_backed (Q := {w | w ∈ A.pool s})
       (merged_votes_of_early hPv hblk hstar) hw)
-  rcases hx with hx | ⟨X, ⟨hX, hXs, -⟩, hx, -, Hd', hHd', hHd'r, hHd's⟩
+  rcases hx with hx | ⟨X, hX, hXs, hx, -, Hd', hHd', hHd'r, hHd's⟩
   · -- an early support vote of the voter
     change x ∈ (voteViewList _ _ _ _).2 at hx
     rw [hcast, mem_voteViewList_snd] at hx
@@ -152,13 +152,13 @@ theorem opponents_eq_of_merged {A R : ACState sp.n} {Φp Φy : Frm sp.n FGP} {s 
   rintro w (⟨a, ha, b, hb, hab, rfl, hbv⟩ | ⟨x, hx, rfl, hxs, Hd, hHd, hHdr, hnc⟩)
   · have hm (v) (hv : v ∈ (voteViewList A Φp (s : Int) ⊤).1) :
         v ∈ (mergedVoteView sp R Φy (s + 1)).votes :=
-      Or.inr ⟨P, ⟨hP, hPs, hblk⟩, hPv ▸ hv, hcount v (mem_voteViewList_fst.1 hv).1⟩
+      Or.inr ⟨P, hP, hPs, hPv ▸ hv, hcount v (mem_voteViewList_fst.1 hv).1⟩
     exact Or.inl ⟨a, hm a ha, b, hm b hb, hab, rfl, hbv⟩
   · obtain ⟨hxA, hrt⟩ := mem_voteViewList_snd.1 hx
     obtain ⟨Hd', hHd', hHd'r, hHd's⟩ := resolved_head hrt.ne
     obtain rfl : Hd' = Hd := hΦp.coherent.1 hHd' hHd (hHd'r.trans hHdr.symm)
     obtain ⟨hHdy, hnc⟩ := conflict_of_slot_le hΦy.coherent heq hHd (by omega) hBs hnc
-    exact Or.inr ⟨x, Or.inr ⟨P, ⟨hP, hPs, hblk⟩, hPsup ▸ hx,
+    exact Or.inr ⟨x, Or.inr ⟨P, hP, hPs, hPsup ▸ hx,
       ⟨hPv ▸ List.mem_of_mem_filter hx, hcount x hxA.1⟩, Hd', hHdy, hHdr, by omega⟩, rfl, hxs,
       Hd', hHdy, hHdr, hnc⟩
 

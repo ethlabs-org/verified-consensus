@@ -158,7 +158,7 @@ theorem view_agree_window_before {ini} (hrun : ACRun proposer tr H U ini)
   -- the proposal's votes are merged votes
   have hm : ∀ v ∈ (tr.state p i).pool s,
       v ∈ (mergedVoteView sp e.readPoint ℓy.frame (s + 1)).votes := fun v hv =>
-    Or.inr ⟨P, ⟨hP, hPs, hblk⟩, hPv ▸ mem_voteViewList_fst.2 ⟨hv, hpool v hv⟩, hcount v hv⟩
+    Or.inr ⟨P, hP, hPs, hPv ▸ mem_voteViewList_fst.2 ⟨hv, hpool v hv⟩, hcount v hv⟩
   have hpe : equivocators {w | w ∈ (tr.state p i).pool s} =
       equivocators (mergedVoteView sp e.readPoint ℓy.frame (s + 1)).votes :=
     (equivocators_mono (S := {w | w ∈ (tr.state p i).pool s}) hm).antisymm
@@ -182,7 +182,7 @@ theorem view_agree_window_before {ini} (hrun : ACRun proposer tr H U ini)
     obtain ⟨Hd, hHd, hHdr, hHds, -⟩ := resolved_head hres.ne
     obtain rfl : R = Hd := hΦp.coherent.1 hR hHd (hRr.trans hHdr.symm)
     have hRy := hpy x hx R hR hRr (anc_F hΦy hΦyU hΦpU hXy hXR)
-    exact ⟨heqv ▸ hw, x, Or.inr ⟨P, ⟨hP, hPs, hblk⟩, hPsup ▸ hx,
+    exact ⟨heqv ▸ hw, x, Or.inr ⟨P, hP, hPs, hPsup ▸ hx,
       ⟨hPv ▸ List.mem_of_mem_filter hx, hcount x (mem_voteViewList_snd.1 hx).1.1⟩,
       R, hRy, hRr, by omega⟩, rfl,
       hxs, R, hRy, hRr, ProtocolBlocks.Frame.anc_tree_of_anc_U hU hΦy hΦyU hXy (hXR.mono hΦpU) hRy⟩
@@ -191,7 +191,7 @@ theorem view_agree_window_before {ini} (hrun : ACRun proposer tr H U ini)
       obtain ⟨-, hres⟩ := mem_voteViewList_snd.1 h
       obtain ⟨Hd, hHd, hHdr, -⟩ := resolved_head hres.ne
       exact ⟨heqv ▸ hw, x, h, rfl, hxs, ancR_transfer hU hΦyU hΦp hΦpU hXp hHd hHdr hXR⟩
-    rcases hx with hx | ⟨Q, ⟨hQ, hQs, -⟩, hx, -⟩
+    rcases hx with hx | ⟨Q, hQ, hQs, hx, -⟩
     · -- an early support vote of the voter
       change x ∈ (voteViewList _ _ _ _).2 at hx
       rw [hcast, mem_voteViewList_snd] at hx
