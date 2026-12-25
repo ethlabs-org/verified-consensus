@@ -73,9 +73,8 @@ output), and for every parameter set that counts FG quorums with the stock rule:
   every nonempty HEAD committee faulty, if the timeout is at least three times the number of FG
   slots.
 
-The numbers are admissible (`Params.Admissible`), which the statement does not repeat: the fractions
-are the optimal ones, the catch-up is 19 delays, and the outage budget `4k − 5` is positive at every
-`k ≥ 2`.
+For the reader to judge: the catch-up is 19 delays, and the outage budget `4k − 5` is positive at
+every `k ≥ 2`.
 
 Liveness is about transactions submitted to honest, awake nodes, and beacon blocks alone provide it.
 It promises nothing about payloads: it holds even if every payload is withheld. -/

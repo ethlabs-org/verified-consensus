@@ -6,18 +6,9 @@ public import Mathlib.Data.PNat.Basic
 
 /-! # Numbers and regimes (L0)
 
-A protocol supplies only numbers (`Params`) and a
-progress requirement per capability and index. Every duration is a
-coefficient of `ΔAC`. `Params.Admissible` admits realizable fractions;
-`Params.OptimalFaultTolerance` separately pins the optimal fractions.
-The other numbers are instance numbers that the reviewer reads;
-they are not bounded: the generic outage witness of the realizability proofs
-assumes of a shape contract's numbers only `Admissible`, so every `η`, `lag`,
-`recovery` and every `budget ≥ 1` is realizable there (with
-enough validators to satisfy `Params.Room`, `ΔAC > 1`, on every window `(T, [b₀, b₁))` with
-`OutageTimes` (`0 ≤ T`, `T + lag·ΔAC ≤ b₀`, `b₁ ≤ b₀ + budget·ΔAC`), `T < b₀` and
-`b₀ + ΔAC ≤ b₁`, and a horizon at or after `b₁ + recovery·ΔAC`). The direction of
-each, for a larger value:
+A protocol supplies numbers (`Params`); every duration is a coefficient of `ΔAC`.
+`Params.OptimalFaultTolerance` pins the optimal fractions. The other numbers are for the reader to
+judge. A larger value means:
 
 * catch-up (mixed): a reader needs `catchUp·ΔAC` awake to be ready, so fewer
   validators are ready: the participation premises (sleepy, η-sleepy) are
@@ -60,7 +51,8 @@ structure Params (Idx : Type) where
   β : ℚ
   /-- Healthy committee fault fraction (`Healthy`). -/
   βK : ℚ
-  /-- Accountable fraction of the final output. -/
+  /-- Accountable fraction of the final output in the older system-level definition. No certified
+  statement reads it: `AlwaysCorrect` has the fraction as an argument. -/
   α : ℚ
   /-- Arming lag: `T + lag·ΔAC ≤ b₀`. -/
   lag : Nat
@@ -112,19 +104,9 @@ def standard (catchUp lag budget : Nat) (heal latency : Capability → Idx → N
   slowDelay := 1
   ahead := 0
 
-/-- Admissible numbers allow realizable participation and positive fault bounds.
-The population healthy bound is at most the accountable fraction. No ordering of
-the population and committee fault bounds, or optimality, is assumed. -/
-structure Admissible (P : Params Idx) : Prop where
-  catchUp_pos : 1 ≤ P.catchUp
-  θ_range : 0 ≤ P.θ ∧ P.θ < 1
-  β_range : 0 < P.β ∧ 0 < P.βK
-  α_range : P.β ≤ P.α ∧ P.α ≤ 1
-  budget_pos : 1 ≤ P.budget
-
 /-- The optimal fault-tolerance fractions: a ready majority for sleepy and outage
 participation, fewer than half faulty in healthy committees, and fewer than a third
-faulty in the healthy population. Accountability `α` is not pinned. -/
+faulty in the healthy population. -/
 structure OptimalFaultTolerance (P : Params Idx) : Prop where
   θ_eq : P.θ = 1 / 2
   β_eq : P.β = 1 / 3
