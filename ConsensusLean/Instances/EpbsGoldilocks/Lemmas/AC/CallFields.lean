@@ -120,6 +120,124 @@ theorem beacon_eq_of_mem {sp : ACParams} {Φ : Frame sp.n}
   · rename_i h
     exact (h ⟨X, hX, hx⟩).elim
 
+/-! ## The outcomes of a call -/
+
+section Outcomes
+
+variable (sp : ACParams) {A : State sp.n} {Φ : Frame sp.n} {t : Time}
+
+/-- **An optimistic step** changes the locks and the confirmation and adds at most one tally, of its
+read. -/
+theorem optimistic_eq (A : State sp.n) (Φ : Frame sp.n) (t : Time) :
+    ∃ lk lc qs, optimistic sp A Φ t =
+      {A with locks := lk, latestConfirmed := lc, tallies := qs ++ A.tallies} ∧
+      ∀ q ∈ qs,
+        q = ⟨.optimistic, Φ, t, sp.slot t, A.headView Φ (sp.slot t) ⊤, none, none, none⟩ := by
+  classical
+  obtain ⟨B, hB, hq⟩ : ∃ qs, (if joined sp A t ∧ 0 < sp.slot t ∧
+      t < sp.ts (sp.slot t) + 2 * sp.Δ then {A with tallies :=
+        ⟨.optimistic, Φ, t, sp.slot t, A.headView Φ (sp.slot t) ⊤, none, none, none⟩ :: A.tallies}
+      else A) = {A with tallies := qs ++ A.tallies} ∧ ∀ q ∈ qs,
+        q = ⟨.optimistic, Φ, t, sp.slot t, A.headView Φ (sp.slot t) ⊤, none, none, none⟩ := by
+    split
+    · exact ⟨[_], rfl, fun _ h => List.mem_singleton.mp h⟩
+    · exact ⟨[], rfl, List.forall_mem_nil _⟩
+  unfold optimistic record
+  dsimp only
+  rw [hB]
+  split
+  · exact ⟨_, _, _, rfl, hq⟩
+  · split_ifs <;> exact ⟨_, _, _, rfl, hq⟩
+
+/-- **A regular step** changes the confirmations and the locks and adds one tally. -/
+@[elab_as_elim]
+theorem regular_ind {Q : State sp.n → Prop} {s : Nat}
+    (h : ∀ sv lc lk (q : Tally sp.n), q.kind = .regular → q.emittedHead = none →
+      Q { A with saved := sv, latestConfirmed := lc, locks := lk, tallies := q :: A.tallies }) :
+    Q (regular sp A Φ t s) := by
+  classical
+  unfold regular record
+  dsimp only
+  split
+  · exact h _ _ _ _ rfl rfl
+  · split_ifs <;> exact h _ _ _ _ rfl rfl
+
+/-- **The three outcomes of a HEAD attempt**: nothing, a walk with no ballot, or an own ballot `b`,
+which the node receives before an optimistic step. -/
+@[elab_as_elim]
+theorem tryHead_ind {Q : State sp.n × List (Em sp) → Prop} {k : Fin sp.n} (same : Q (A, []))
+    (walk : ∀ lk q, q.kind = .voter → q.emittedHead = none →
+      Q ({ A with locks := lk, voted := sp.slot t, tallies := q :: A.tallies }, []))
+    (cast : A.mayHead (sp.slot t) = true → ∀ lk (q : Tally sp.n) (b : HeadVote sp.n) rp dh,
+      q.kind = .voter → b.signer = k → b.slot = sp.slot t →
+      Q (optimistic sp (receive sp { A with
+        locks := lk
+        voted := sp.slot t
+        tallies := {q with emittedHead := some b} :: A.tallies } t (.head b)) Φ t,
+        [⟨.head b, rp, dh⟩])) :
+    Q (tryHead sp A Φ t k) := by
+  classical
+  obtain ⟨lk, q, hW, hk, hn⟩ : ∃ lk q, (AC.walk sp A Φ t false).1 =
+      {A with locks := lk, tallies := q :: A.tallies} ∧ q.kind = .voter ∧ q.emittedHead = none :=
+    ⟨_, _, rfl, rfl, rfl⟩
+  unfold tryHead
+  generalize AC.walk sp A Φ t false = w at hW
+  obtain ⟨U, H, d⟩ := w
+  obtain rfl : U = _ := hW
+  dsimp only
+  split; · exact same
+  split; · exact same
+  split
+  · exact walk lk q hk hn
+  · rename_i hm
+    exact cast (not_not.mp hm) lk q _ _ _ hk rfl rfl
+
+/-- **The outcomes of a tick**: nothing, a HEAD attempt, or the regular step `U` (none in slot
+`0`), alone or with an own PTC ballot, which the node receives. -/
+@[elab_as_elim]
+theorem tick_ind {Q : State sp.n × List (Em sp) → Prop} {k : Fin sp.n} (same : Q (A, []))
+    (head : t = sp.ts (sp.slot t) + sp.Δ → Q (tryHead sp A Φ t k))
+    (regular : t = sp.ts (sp.slot t) + 2 * sp.Δ →
+      ∀ U, U = A ∨ U = regular sp A Φ t (sp.slot t - 1) → Q (U, []))
+    (ptc : t = sp.ts (sp.slot t) + 2 * sp.Δ →
+      ∀ U, U = A ∨ U = AC.regular sp A Φ t (sp.slot t - 1) → U.mayPtc (sp.slot t) = true →
+      ∀ (q : Tally sp.n) (v : PtcVote sp.n) rp dh, q.kind = .voter → q.emittedHead = none →
+      v.signer = k ∧ v.slot = sp.slot t →
+      Q ({ receive sp { U with tallies := q :: U.tallies } t (.ptc v) with
+        sampledSlot := sp.slot t },
+        [⟨.ptc v, rp, dh⟩])) :
+    Q (tick sp A Φ t k) := by
+  classical
+  unfold tick
+  dsimp only
+  split; · exact same
+  split
+  · rename_i h
+    exact head h
+  split
+  · rename_i h
+    have hU : (if sp.slot t = 0 then A else AC.regular sp A Φ t (sp.slot t - 1)) = A ∨
+        (if sp.slot t = 0 then A else AC.regular sp A Φ t (sp.slot t - 1)) =
+          AC.regular sp A Φ t (sp.slot t - 1) := ite_eq_or_eq ..
+    generalize (if sp.slot t = 0 then A else AC.regular sp A Φ t (sp.slot t - 1)) = U at hU ⊢
+    split
+    · rename_i hm
+      exact ptc h U hU hm.1 _ _ _ _ rfl rfl ⟨rfl, rfl⟩
+    · exact regular h U hU
+  · exact same
+
+/-- **A proposal call** adds at most one tally. -/
+theorem proposal_eq : ∃ qs, (proposal sp A Φ t).1 = {A with tallies := qs ++ A.tallies} ∧
+    ∀ q ∈ qs, q.kind = .proposer ∧ q.emittedHead = none := by
+  classical
+  unfold proposal
+  dsimp only
+  split
+  · exact ⟨[], rfl, List.forall_mem_nil _⟩
+  · exact ⟨[_], rfl, List.forall_mem_singleton.mpr ⟨rfl, rfl⟩⟩
+
+end Outcomes
+
 /-! ## Fields kept by a call -/
 
 variable (sp : ACParams) (A : State sp.n) (Φ : Frame sp.n) (t : Time)
@@ -158,35 +276,20 @@ theorem receive_envelope_holds (P : Envelope sp.n) (hg : P.root ≠ sp.genesisRo
   · exact ⟨t, List.mem_cons_self⟩
 
 theorem optimistic_voted : (optimistic sp A Φ t).voted = A.voted := by
-  classical
-  unfold optimistic record
-  dsimp only
-  split <;> split_ifs <;> rfl
+  obtain ⟨_, _, _, h, -⟩ := optimistic_eq sp A Φ t; rw [h]
 
 theorem optimistic_restartTime : (optimistic sp A Φ t).restartTime = A.restartTime := by
-  classical
-  unfold optimistic record
-  dsimp only
-  split <;> split_ifs <;> rfl
+  obtain ⟨_, _, _, h, -⟩ := optimistic_eq sp A Φ t; rw [h]
 
 theorem optimistic_blocks : (optimistic sp A Φ t).blocks = A.blocks := by
-  classical
-  unfold optimistic record
-  dsimp only
-  split <;> split_ifs <;> rfl
+  obtain ⟨_, _, _, h, -⟩ := optimistic_eq sp A Φ t; rw [h]
 
 theorem optimistic_heads : (optimistic sp A Φ t).heads = A.heads := by
-  classical
-  unfold optimistic record
-  dsimp only
-  split <;> split_ifs <;> rfl
+  obtain ⟨_, _, _, h, -⟩ := optimistic_eq sp A Φ t; rw [h]
 
 theorem optimistic_receipts :
     (optimistic sp A Φ t).proposalReceipts = A.proposalReceipts := by
-  classical
-  unfold optimistic record
-  dsimp only
-  split <;> split_ifs <;> rfl
+  obtain ⟨_, _, _, h, -⟩ := optimistic_eq sp A Φ t; rw [h]
 
 theorem optimistic_voted_restartTime : (optimistic sp A Φ t).voted = A.voted ∧
     (optimistic sp A Φ t).restartTime = A.restartTime :=
@@ -194,75 +297,41 @@ theorem optimistic_voted_restartTime : (optimistic sp A Φ t).voted = A.voted �
 
 theorem optimistic_tallies : ∃ qs, (optimistic sp A Φ t).tallies = qs ++ A.tallies ∧
     ∀ q ∈ qs, q.emittedHead = none := by
-  classical
-  have record (U : State sp.n) (x : Node) : (record sp U Φ x).tallies = U.tallies := by
-    unfold AC.record
-    split <;> rfl
-  unfold optimistic
-  dsimp only
-  split <;> split_ifs <;> first
-    | exact ⟨[], rfl, by simp⟩
-    | exact ⟨[_], rfl, by simp⟩
-    | (simp only [record]; first | exact ⟨[], rfl, by simp⟩ | exact ⟨[_], rfl, by simp⟩)
+  obtain ⟨_, _, qs, h, hq⟩ := optimistic_eq sp A Φ t
+  exact ⟨qs, by rw [h], fun q hq' => by rw [hq q hq']⟩
+
+/-- A state field that the calls keep up to a tick. -/
+private theorem tryHead_field {α : Type} (f : State sp.n → α)
+    (h : ∀ (A : State sp.n) lk v tal, f { A with locks := lk, voted := v, tallies := tal } = f A)
+    (o : ∀ A, f (optimistic sp A Φ t) = f A) (r : ∀ A b, f (receive sp A t (.head b)) = f A)
+    (k : Fin sp.n) : f (tryHead sp A Φ t k).1 = f A :=
+  tryHead_ind sp (Q := fun x => f x.1 = f A) rfl (fun _ _ _ _ => h ..) fun _ _ _ _ _ _ _ _ _ =>
+    (o _).trans ((r _ _).trans (h ..))
 
 theorem regular_receipts (s : Nat) :
-    (regular sp A Φ t s).proposalReceipts = A.proposalReceipts := by
-  unfold regular record
-  dsimp only
-  split <;> (try split_ifs) <;> rfl
+    (regular sp A Φ t s).proposalReceipts = A.proposalReceipts :=
+  regular_ind sp fun _ _ _ _ _ _ => rfl
 
 theorem tryHead_receipts (k : Fin sp.n) :
-    (tryHead sp A Φ t k).1.proposalReceipts = A.proposalReceipts := by
-  unfold tryHead
-  dsimp only
-  split <;> try rfl
-  split <;> try rfl
-  split
-  · rfl
-  · rw [optimistic_receipts, receive_receipts]
-    rfl
+    (tryHead sp A Φ t k).1.proposalReceipts = A.proposalReceipts :=
+  tryHead_field sp A Φ t (·.proposalReceipts) (fun _ _ _ _ => rfl)
+    (fun _ => optimistic_receipts ..) (fun _ _ => rfl) k
 
 theorem tryHead_restartTime (k : Fin sp.n) :
-    (tryHead sp A Φ t k).1.restartTime = A.restartTime := by
-  unfold tryHead
-  dsimp only
-  split <;> try rfl
-  split <;> try rfl
-  split
-  · rfl
-  · rw [optimistic_restartTime, receive_restartTime]
-    rfl
+    (tryHead sp A Φ t k).1.restartTime = A.restartTime :=
+  tryHead_field sp A Φ t (·.restartTime) (fun _ _ _ _ => rfl)
+    (fun _ => optimistic_restartTime ..) (fun _ _ => rfl) k
 
-theorem tryHead_blocks (k : Fin sp.n) : (tryHead sp A Φ t k).1.blocks = A.blocks := by
-  unfold tryHead
-  dsimp only
-  split <;> try rfl
-  split <;> try rfl
-  split
-  · rfl
-  · rw [optimistic_blocks, receive_blocks]
-    rfl
+theorem tryHead_blocks (k : Fin sp.n) : (tryHead sp A Φ t k).1.blocks = A.blocks :=
+  tryHead_field sp A Φ t (·.blocks) (fun _ _ _ _ => rfl)
+    (fun _ => optimistic_blocks ..) (fun _ _ => rfl) k
 
 theorem tick_blocks (k : Fin sp.n) : (tick sp A Φ t k).1.blocks = A.blocks := by
-  unfold tick
-  dsimp only
-  split
-  · rfl
-  split
-  · exact tryHead_blocks ..
-  split
-  · have hU : (if sp.slot t = 0 then A else regular sp A Φ t (sp.slot t - 1)).blocks =
-        A.blocks := by
-      split
-      · rfl
-      · unfold regular record
-        dsimp only
-        split <;> (try split_ifs) <;> rfl
-    generalize (if sp.slot t = 0 then A else regular sp A Φ t (sp.slot t - 1)) = U at hU
-    split
-    · rw [receive_blocks, hU]
-    · exact hU
-  · rfl
+  have hU (U) (h : U = A ∨ U = regular sp A Φ t (sp.slot t - 1)) : U.blocks = A.blocks := by
+    rcases h with rfl | rfl
+    exacts [rfl, regular_ind sp fun _ _ _ _ _ _ => rfl]
+  exact tick_ind sp (Q := fun x => x.1.blocks = A.blocks) rfl (fun _ => tryHead_blocks ..)
+    (fun _ => hU) fun _ U h _ _ _ _ _ _ _ _ => hU U h
 
 /-- An AC call other than a block's keeps the block log, up to the payment evidence. -/
 theorem step_blocks (k : Fin sp.n) (A : State sp.n) (Ψ : Frame sp.n) (t : Time)
@@ -271,10 +340,9 @@ theorem step_blocks (k : Fin sp.n) (A : State sp.n) (Ψ : Frame sp.n) (t : Time)
   cases c with
   | tick => exact tick_blocks ..
   | proposal =>
+    obtain ⟨_, h, -⟩ := proposal_eq sp (A := eraseState A) (Φ := eraseFrame Ψ) (t := t)
     change (proposal sp (eraseState A) (eraseFrame Ψ) t).1.blocks = _
-    unfold proposal
-    dsimp only
-    split <;> rfl
+    rw [h]
   | toFG => rfl
   | restart => rfl
   | message m =>
@@ -291,19 +359,10 @@ theorem step_block_blocks (k : Fin sp.n) (A : State sp.n) (Ψ : Frame sp.n) (t :
 
 /-- The head call emits head votes only. -/
 theorem tryHead_emits (i : Fin sp.n) :
-    ∀ em ∈ (tryHead sp A Φ t i).2, ∃ v, em.msg = .head v := by
-  classical
-  unfold tryHead
-  dsimp only
-  split
-  · exact fun _ he => by cases he
-  split
-  · exact fun _ he => by cases he
-  split
-  · exact fun _ he => by cases he
-  intro em hem
-  obtain rfl := List.mem_singleton.mp hem
-  exact ⟨_, rfl⟩
+    ∀ em ∈ (tryHead sp A Φ t i).2, ∃ v, em.msg = .head v :=
+  tryHead_ind sp (Q := fun x => ∀ em ∈ x.2, ∃ v, em.msg = .head v) (List.forall_mem_nil _)
+    (fun _ _ _ _ => List.forall_mem_nil _) fun _ _ _ b _ _ _ _ _ =>
+      List.forall_mem_singleton.mpr ⟨b, rfl⟩
 
 end AC
 

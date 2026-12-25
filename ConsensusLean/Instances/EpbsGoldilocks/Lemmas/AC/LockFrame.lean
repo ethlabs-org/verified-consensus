@@ -155,49 +155,6 @@ private theorem select_targets {joined : Prop} {veto : Node → Prop} {V : Decla
     exact hr ▸ hR X hX
   · contradiction
 
-/-- An optimistic step adds only rooted targets. -/
-theorem optimistic_targets (hA : ∀ l ∈ A.locks, R l.target.root) {l : Lock}
-    (hl : l ∈ (optimistic sp A Φ t).locks) : R l.target.root := by
-  rcases optimistic_locks hl with h | h | ⟨-, h⟩
-  · exact hA l h
-  · exact rooted_R hR (live_root h)
-  · exact select_targets hR h
-
-/-- A regular confirmation adds only rooted targets. -/
-theorem regular_targets (hA : ∀ l ∈ A.locks, R l.target.root) (s : Nat) {l : Lock}
-    (hl : l ∈ (regular sp A Φ t s).locks) : R l.target.root := by
-  classical
-  unfold regular at hl
-  dsimp only at hl
-  split at hl
-  · exact hA l hl
-  · rcases List.mem_append.mp hl with hl | hl
-    · rcases List.mem_append.mp hl with hl | hl <;>
-      · simp only [Option.mem_toList, Option.map_eq_some_iff] at hl
-        obtain ⟨y, hy, rfl⟩ := hl
-        obtain ⟨⟨⟨X, hX, -, hr, -⟩, -⟩, -⟩ := (Confirmation.deepest_spec hy).1
-        exact hr ▸ hR X hX
-    · exact rooted_R hR (live_root hl)
-
-include hFt in
-/-- A HEAD attempt adds only rooted targets. -/
-theorem tryHead_targets (hA : ∀ l ∈ A.locks, R l.target.root) (self : Fin sp.n) {l : Lock}
-    (hl : l ∈ (tryHead sp A Φ t self).1.locks) : R l.target.root := by
-  rcases tryHead_locks self hl with h | ⟨U, hU, h | h | ⟨-, h⟩⟩
-  · exact hA l h
-  · exact unlock_targets hR hFt (hU ▸ h)
-  · exact rooted_R hR (live_root h)
-  · exact select_targets hR h
-
-include hFt in
-/-- A tick adds only rooted targets. -/
-theorem tick_targets (hA : ∀ l ∈ A.locks, R l.target.root) (self : Fin sp.n) {l : Lock}
-    (hl : l ∈ (tick sp A Φ t self).1.locks) : R l.target.root := by
-  rcases tick_locks self hl with h | h | ⟨-, -, h⟩
-  · exact hA l h
-  · exact tryHead_targets hR hFt hA self h
-  · exact regular_targets hR hA _ h
-
 end Targets
 
 /-- **Every AC call adds only targets rooted in its erased frame.** -/
@@ -205,21 +162,13 @@ theorem step_targets {Φ : Frame sp.n} {t : Time} {R : Nat → Prop}
     (hR : ∀ X ∈ (eraseFrame Φ).tree, R X.root) (hFt : (eraseFrame Φ).F ∈ (eraseFrame Φ).tree)
     (hA : ∀ l ∈ A.locks, R l.target.root) (self : Fin sp.n) (c : (epbsAC sp).Call) :
     ∀ l ∈ ((epbsAC sp).step self A Φ t c).1.locks, R l.target.root := by
-  have hE : ∀ l ∈ (eraseState A).locks, R l.target.root := hA
-  cases c with
-  | tick => exact fun l hl => tick_targets hR hFt hE self hl
-  | proposal => exact fun l hl => hE l (proposal_locks ▸ hl)
-  | toFG => exact hE
-  | message m =>
-    exact fun l hl => tryHead_targets hR hFt
-      (fun l hl => optimistic_targets hR (fun l hl => hE l ((receive_locks m).1 ▸ hl)) hl) self hl
-  | block B =>
-    refine fun l hl => tryHead_targets hR hFt (fun l hl => optimistic_targets hR ?_ hl) self hl
-    intro l hl
-    split at hl
-    · exact hE l hl
-    · exact hE l hl
-  | restart => exact hE
+  refine step_locks_ind (Q := fun L => ∀ l ∈ L, R l.target.root)
+    (fun _ _ _ _ _ hl => unlock_targets hR hFt hl) (fun _ hU l hl => ?_) (fun _ hU l hl => ?_)
+    hA self c
+  · rcases optimistic_locks hl with h | h | ⟨-, h⟩
+    exacts [hU l h, rooted_R hR (live_root h), select_targets hR h]
+  · rcases regular_locks_sources hl with h | h | ⟨-, -, X, hX, -, hr, -⟩
+    exacts [hU l h, rooted_R hR (live_root h), hr ▸ hR X hX]
 
 end AC
 

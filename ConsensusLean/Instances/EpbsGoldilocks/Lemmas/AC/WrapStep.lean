@@ -55,37 +55,17 @@ theorem FwdOrd.mono {k : Fin p.n} {S S' : List (Object p.n)} {Fs : List (Forward
     (h : FwdOrd k S Fs) (hs : S ⊆ S') : FwdOrd k S' Fs := fun pre f post he hf z hz =>
   (h pre f post he hf z hz).imp_left fun h => h.mono hs
 
-private theorem split_append_singleton {α : Type} {pre post Fs : List α} {f x : α}
-    (h : Fs ++ [x] = pre ++ f :: post) :
-    (pre = Fs ∧ f = x ∧ post = []) ∨ ∃ post', Fs = pre ++ f :: post' := by
-  induction pre generalizing Fs with
-  | nil =>
-    cases Fs with
-    | nil =>
-      simp only [List.nil_append, List.cons.injEq] at h
-      exact Or.inl ⟨rfl, h.1.symm, h.2.symm⟩
-    | cons y Fs =>
-      simp only [List.cons_append, List.nil_append, List.cons.injEq] at h
-      exact Or.inr ⟨Fs, by rw [h.1]; rfl⟩
-  | cons a pre ih =>
-    cases Fs with
-    | nil =>
-      simp only [List.nil_append, List.cons_append, List.cons.injEq] at h
-      cases pre <;> simp at h
-    | cons y Fs =>
-      simp only [List.cons_append, List.cons.injEq] at h
-      rcases ih h.2 with ⟨h1, h2, h3⟩ | ⟨post', hp⟩
-      · exact Or.inl ⟨by rw [h1, h.1], h2, h3⟩
-      · exact Or.inr ⟨post', by rw [h.1, hp]; rfl⟩
-
 theorem FwdOrd.snoc {k : Fin p.n} {S : List (Object p.n)} {Fs : List (Forward p.n)}
     (h : FwdOrd k S Fs) (x : Forward p.n)
     (hx : x.2.1 = none → ∀ z ∈ x.2.2, InCl S z ∨ ∃ g ∈ Fs, g.2.1 = none ∧ z = wobj k g) :
     FwdOrd k S (Fs ++ [x]) := by
   intro pre f post he hf z hz
-  rcases split_append_singleton he with ⟨rfl, rfl, -⟩ | ⟨post', hp⟩
-  · exact hx hf z hz
-  · exact h pre f post' hp hf z hz
+  rcases List.eq_nil_or_concat post with rfl | ⟨post', y, rfl⟩
+  · obtain ⟨rfl, hxf⟩ := List.append_inj' he rfl
+    obtain rfl := List.singleton_inj.mp hxf
+    exact hx hf z hz
+  · rw [List.concat_eq_append, ← List.cons_append, ← List.append_assoc] at he
+    exact h pre f post' (List.append_inj' he rfl).1 hf z hz
 
 theorem FwdOrd.append_some {k : Fin p.n} {S : List (Object p.n)} {Fs : List (Forward p.n)}
     (h : FwdOrd k S Fs) (G : List (Forward p.n)) (hG : ∀ g ∈ G, g.2.1 ≠ none) :
@@ -133,25 +113,16 @@ theorem WQ.same {L U : Local ep p} (h : WQ k W0 R S F L) (hk : U.key = L.key)
   h.keep hk (fun z hz => Or.inl (hs ▸ hz)) (fun e he => Or.inl (by rw [hp, hi] at he; exact he))
     hw hf
 
-theorem WQ.monoS {L : Local ep p} {S' : List (Object p.n)} (h : WQ k W0 R S F L)
-    (hs : S ⊆ S') : WQ k W0 R S' F L where
+/-- The engine log and the released list grow. -/
+theorem WQ.grow {L : Local ep p} {R' S' : List (Object p.n)} (h : WQ k W0 R S F L)
+    (hs : S ⊆ S') (hr : R ⊆ R') (hr' : ∀ c ∈ R', InCl S' c) : WQ k W0 R' S' F L where
   key := h.key
   seen z hz := (h.seen z hz).mono hs
   queue e he := (h.queue e he).mono hs
   base e he := (h.base e he).mono hs
-  rel c hc := (h.rel c hc).mono hs
-  wrap := h.wrap
-  ord := h.ord.mono hs
-
-theorem WQ.monoR {L : Local ep p} {R' : List (Object p.n)} (h : WQ k W0 R S F L)
-    (hr : R ⊆ R') (hr' : ∀ c ∈ R', InCl S c) : WQ k W0 R' S F L where
-  key := h.key
-  seen := h.seen
-  queue := h.queue
-  base := h.base
   rel := hr'
   wrap e he := (h.wrap e he).imp_right (Or.imp_left fun h => hr h)
-  ord := h.ord
+  ord := h.ord.mono hs
 
 /-- The wrapper and forward queues inside `publish`. -/
 private def WPair (k : Fin p.n) (W0 : List (Nat × Object p.n)) (R S : List (Object p.n))
@@ -262,9 +233,14 @@ private theorem wq_inv : DutyInv (ep := ep) (fun o _ => InCl S o) (WQ k W0 R S F
   · exact ((hpd e).mp he).imp (List.mem_append_left _) fun he => by cases he; exact ho
   · exact .inl (List.mem_append_right _ he)
 
-theorem WQ.recordOwn {L : Local ep p} (h : WQ k W0 R S F L) {c : Object p.n} (hc : InCl S c)
-    (ds : List (Item p.n × Nat)) : WQ k W0 R S F (Family.recordOwn L c ds) :=
-  wq_inv.recordOwn h hc
+/-- Recording a released object adds it to the engine log and to the released list. -/
+theorem WQ.record {L : Local ep p} (h : WQ k W0 R S F L) (o : Object p.n)
+    (ds : List (Item p.n × Nat)) :
+    WQ k W0 (R ++ [o]) (S ++ [o]) F (Family.recordOwn L o ds) := by
+  have ho : InCl (S ++ [o]) o := .of_mem (List.mem_append_right _ List.mem_cons_self)
+  exact wq_inv.recordOwn (h.grow (List.subset_append_left _ _) (List.subset_append_left _ _)
+    (List.forall_mem_append.mpr ⟨fun x hx => (h.rel x hx).mono (List.subset_append_left _ _),
+      List.forall_mem_singleton.mpr ho⟩)) ho
 
 /-- The output of a draining act: the forwards move in flight. -/
 theorem WQ.drain {U : Local ep p} (h : WQ k W0 R S [] U) :
@@ -277,69 +253,36 @@ theorem WQ.drain {U : Local ep p} (h : WQ k W0 R S [] U) :
   wrap e he := by simpa using h.wrap e he
   ord := by simpa using h.ord
 
-/-- The candidates of an act split into its own candidates and its drained forwards. -/
-noncomputable def actSplit (L : Local ep p) : Duty → List (Candidate p.n) × List (Forward p.n)
-  | .receive t =>
-    let U := L.inbox.foldl (fun u e => Family.process u e.1 e.2) {L with time := t, inbox := []}
-    (U.outbox, U.forwards)
-  | .tick t =>
-    let U := Family.publish L none (let r := Goldilocks.Node.acCall L.key L.node t .tick;
-      (r.1, [r.2]))
-    (U.outbox, U.forwards)
-  | .release => ((Family.release L).outbox, (Family.release L).forwards)
-  | .retry =>
-    let U := Family.retry L.pending.length L
-    (U.outbox, U.forwards)
-  | d => ((act L d).2, [])
+/-- The state whose outbox and forwards the duty sends, if the duty drains them. -/
+noncomputable abbrev drainedState (L : Local ep p) : Duty → Option (Local ep p)
+  | .receive t => some (L.inbox.foldl (fun u e => Family.process u e.1 e.2)
+      { L with time := t, inbox := [] })
+  | .tick t => some (Family.publish L none ((Goldilocks.Node.acCall L.key L.node t .tick).1,
+      [(Goldilocks.Node.acCall L.key L.node t .tick).2]))
+  | .release => some (Family.release L)
+  | .retry => some (Family.retry L.pending.length L)
+  | _ => none
 
-theorem actSplit_receive (L : Local ep p) (t : Time) : actSplit L (.receive t) =
-    ((L.inbox.foldl (fun u e => Family.process u e.1 e.2)
-        {L with time := t, inbox := []}).outbox,
-      (L.inbox.foldl (fun u e => Family.process u e.1 e.2)
-        {L with time := t, inbox := []}).forwards) := by rfl
+theorem act_of_drained {L U : Local ep p} {d : Duty} (h : drainedState L d = some U) :
+    act L d = ({ U with outbox := [], forwards := [] },
+      U.outbox ++ U.forwards.map forwardCandidate) := by
+  cases d <;> first | (cases h; done) | (obtain rfl := Option.some.inj h; rfl)
 
-theorem actSplit_tick (L : Local ep p) (t : Time) : actSplit L (.tick t) =
-    ((Family.publish L none ((Goldilocks.Node.acCall L.key L.node t .tick).1,
-        [(Goldilocks.Node.acCall L.key L.node t .tick).2])).outbox,
-      (Family.publish L none ((Goldilocks.Node.acCall L.key L.node t .tick).1,
-        [(Goldilocks.Node.acCall L.key L.node t .tick).2])).forwards) := by rfl
-
-theorem actSplit_release (L : Local ep p) :
-    actSplit L .release = ((Family.release L).outbox, (Family.release L).forwards) := by rfl
-
-theorem actSplit_retry (L : Local ep p) : actSplit L .retry =
-    ((Family.retry L.pending.length L).outbox, (Family.retry L.pending.length L).forwards) :=
-  by rfl
-
-theorem actSplit_propose (L : Local ep p) (s : Nat) :
-    actSplit L (.propose s) = ((act L (.propose s)).2, []) := by rfl
-
-theorem actSplit_offer (L : Local ep p) (s : Nat) :
-    actSplit L (.offer s) = ((act L (.offer s)).2, []) := by rfl
-
-theorem actSplit_attest (L : Local ep p) : actSplit L .attest = ((act L .attest).2, []) := by rfl
-
-theorem act_split (L : Local ep p) (d : Duty) :
-    (act L d).2 = (actSplit L d).1 ++ (actSplit L d).2.map forwardCandidate := by
-  cases d <;> first | rfl | simp [actSplit]
-
-/-- **An act** queues its candidates: the protocol's candidates, then its block and message
-forwards, in flight. -/
+/-- **An act** drains a state with the invariant, or keeps the invariant. -/
 theorem WQ.act {L : Local ep p} (h : WQ k W0 R S [] L) (d : Duty) :
-    WQ k W0 R S (actSplit L d).2 (act L d).1 := by
-  have own (hd : OwnDuty d) : WQ k W0 R S [] (Family.act L d).1 := wq_inv.ownDuty h hd
-  cases d with
-  | receive t =>
-    have h₀ : WQ k W0 R S [] {L with time := t, inbox := []} := h.keep rfl (fun _ => .inl)
-      (fun e he => .inl (List.mem_append_left _ (by simpa using he))) rfl rfl
-    exact (wq_inv.receive h₀ fun e he x hx =>
-      (h.queue e (List.mem_append_right _ he)).part hx).drain
-  | tick t => exact (h.publish none (fun _ h => by cases h) _).drain
-  | release => exact (wq_inv.release h).drain
-  | retry => exact (wq_inv.retry _ h).drain
-  | propose s => exact own (.inl ⟨s, rfl⟩)
-  | offer s => exact own (.inr (.inl ⟨s, rfl⟩))
-  | attest => exact own (.inr (.inr rfl))
+    (∀ U, drainedState L d = some U → WQ k W0 R S [] U) ∧
+      (drainedState L d = none → WQ k W0 R S [] (act L d).1) := by
+  refine ⟨fun U hU => ?_, fun hd => wq_inv.ownDuty h ?_⟩
+  · cases d with
+    | tick t => exact Option.some.inj hU ▸ h.publish none nofun _
+    | release => exact Option.some.inj hU ▸ wq_inv.release h
+    | retry => exact Option.some.inj hU ▸ wq_inv.retry _ h
+    | receive t =>
+      exact Option.some.inj hU ▸ wq_inv.receive (h.keep rfl (fun _ => .inl)
+        (fun e he => .inl (List.mem_append_left _ (by simpa using he))) rfl rfl) fun e he x hx =>
+          (h.queue e (List.mem_append_right _ he)).part hx
+    | _ => cases hU
+  · cases d <;> first | (cases hd; done) | simp [OwnDuty]
 
 end Consensus.EpbsGoldilocks.Family
 

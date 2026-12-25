@@ -20,14 +20,6 @@ public section
 
 namespace Consensus.EpbsGoldilocks
 
-namespace AC
-
-open Goldilocks.AC (ACParams)
-
-variable {sp : ACParams} {A : State sp.n} {Φ : Frame sp.n} {t : Time}
-
-end AC
-
 variable {sp : Goldilocks.AC.ACParams}
 
 /-- **The recorded walk inputs**: the recorded tally reads the walk views, its anchor is the
@@ -62,31 +54,25 @@ section Through
 
 variable {n : Nat} {Φ : Frame n}
 
-/-- The walk head is above the status the walk takes at its start. -/
+/-- The walk head is above the status the walk takes at its start: a walk from a PENDING node is the
+walk from the status its split selects. -/
 theorem headWalk_extends_status (a : Node) (s : Nat) (H V : Declaration n Node)
     (P : Beacon n → PtcCount n) (dom : Node → Prop) (held : Envelope n → Prop) (fuel : Nat)
     (B : Beacon n) (i : Status) (hB : B ∈ Φ.tree) :
     Extends Φ ⟨B.root, if i = .pending then chooseStatus Φ a s B H (P B) dom held id V else i⟩
       (headWalk Φ a s H P V dom held id fuel B i) := by
-  classical
-  cases fuel with
-  | zero => rw [headWalk]
-  | succ k =>
-    let status := if i = .pending then chooseStatus Φ a s B H (P B) dom held id V else i
-    let score (C : Beacon n) := V.score (Extends Φ ⟨C.root, .pending⟩) true
-    let eligible (C : Beacon n) := C ∈ Φ.tree ∧ dom ⟨C.root, .pending⟩ ∧
-      ChildBinds B C status ∧ (B ∉ Φ.viableHeads ∨ C.slot = s ∨ V.participants.card < 2 * score C)
-    rw [headWalk]
-    change Extends Φ ⟨B.root, status⟩
-      (if h : ∃ C, eligible C ∧ ∀ D, eligible D → score D < score C ∨
-          (score D = score C ∧ C.root ≤ D.root) then
-        headWalk Φ a s H P V dom held id k h.choose .pending else ⟨B.root, status⟩)
-    split
-    · rename_i h
-      have hC := h.choose_spec.1
-      exact Relation.ReflTransGen.head ⟨B, hB, rfl, Or.inr ⟨rfl, h.choose, hC.1, rfl, hC.2.2.1⟩⟩
-        (headWalk_extends a s H V P dom held k _ .pending hC.1)
-    · exact .refl
+  by_cases hi : i = .pending
+  · subst hi
+    have he : headWalk Φ a s H P V dom held id fuel B .pending =
+        headWalk Φ a s H P V dom held id fuel B (chooseStatus Φ a s B H (P B) dom held id V) := by
+      have h : (if (Status.pending : Status) = .pending then
+          chooseStatus Φ a s B H (P B) dom held id V else .pending) =
+            chooseStatus Φ a s B H (P B) dom held id V := ite_eq_left rfl
+      cases fuel <;> rw [headWalk, headWalk, h, ite_self]
+    rw [he, ite_eq_left rfl]
+    exact headWalk_extends _ _ _ _ _ _ _ _ _ _ hB
+  · rw [ite_eq_right hi]
+    exact headWalk_extends _ _ _ _ _ _ _ _ _ _ hB
 
 /-- A path into a node of another root passes that node's PENDING split. -/
 theorem extends_pending_of_root {y x : Node} (h : Extends Φ y x) (hr : y.root ≠ x.root) :
@@ -117,25 +103,21 @@ private theorem headWalk_here {a : Node} {s : Nat} {H V : Declaration n Node}
     (fuel : Nat) (i : Status) (hpath : Extends Φ ⟨b.root, i⟩ x) :
     Extends Φ x (headWalk Φ a s H P V dom held id fuel b i) := by
   obtain ⟨xr, xs⟩ := x
-  change xr = b.root at hxb
-  subst hxb
-  by_cases hxi : xs = i
-  · subst hxi
-    exact headWalk_extends a s H V P dom held fuel b xs hb
-  by_cases hxs : xs = .pending
-  · subst hxs
-    have hi : i ≠ .pending := fun h => hxi h.symm
-    have h2 : Extends Φ ⟨b.root, .pending⟩ ⟨b.root, i⟩ :=
-      .single ⟨b, hb, rfl, Or.inl ⟨rfl, rfl, hi⟩⟩
-    have := extends_antisymm hTree hRoot hpath h2
-    simp only [Node.mk.injEq] at this
-    exact (hi this.2).elim
+  obtain rfl : xr = b.root := hxb
   by_cases hi : i = .pending
   · subst hi
-    have h := headWalk_extends_status a s H V P dom held fuel b .pending hb
-    simp only [↓reduceIte, hHere hxs] at h
-    exact h
-  · exact (hxi (split_exclusive hRoot hb hi hpath .refl hxs).symm).elim
+    refine Relation.ReflTransGen.trans ?_ (headWalk_extends_status a s H V P dom held fuel b _ hb)
+    by_cases hxs : xs = .pending
+    · subst hxs
+      exact split_extends hb _ _ fun h => (h rfl).elim
+    · rw [ite_eq_left rfl, hHere hxs]
+  have hxi : i = xs := by
+    by_cases hxs : xs = .pending
+    · subst hxs
+      exact congrArg Node.status (extends_antisymm hTree hRoot hpath
+        (.single ⟨b, hb, rfl, Or.inl ⟨rfl, rfl, hi⟩⟩))
+    · exact split_exclusive hRoot hb hi hpath .refl hxs
+  exact hxi ▸ headWalk_extends _ _ _ _ _ _ _ _ _ _ hb
 
 /-- **The walk passes a node whose edges it chooses.** From a start `⟨B, i⟩` above `a₀` and below
 `x` (a node of beacon `b`), the walk head is above `x` when every edge `B' → C` between `a₀` and
@@ -159,81 +141,23 @@ theorem headWalk_through_edges (hTree : Φ.tree.Finite)
     (ha₀ : Extends Φ a₀ ⟨B.root, i⟩) (hpath : Extends Φ ⟨B.root, i⟩ x)
     (hfuel : Confirmation.rank Φ ⟨b.root, .pending⟩ ≤ Confirmation.rank Φ ⟨B.root, i⟩ + 2 * fuel) :
     Extends Φ x (headWalk Φ a s H P V dom held id fuel B i) := by
-  classical
-  induction fuel generalizing B i with
-  | zero =>
-    by_cases hr : b.root = B.root
-    · obtain rfl : b = B := hRoot hb hB hr
-      exact headWalk_here hTree hRoot hb hxb hHere 0 i hpath
-    · have hp := extends_pending_of_root hpath (by rw [hxb]; exact Ne.symm hr)
-      rw [hxb] at hp
-      have hne : (⟨B.root, i⟩ : Node) ≠ ⟨b.root, .pending⟩ := fun h => hr (by
-        simp only [Node.mk.injEq] at h; exact h.1.symm)
-      have := rank_lt_of_extends hTree hRoot hp hne
-      omega
-  | succ k ih =>
-    by_cases hr : b.root = B.root
-    · obtain rfl : b = B := hRoot hb hB hr
-      exact headWalk_here hTree hRoot hb hxb hHere (k + 1) i hpath
-    obtain ⟨st, C, hC, hbind, hist, hCb⟩ :=
-      extends_child hRoot hB hpath (by rw [hxb]; exact hr)
-    have hBi : Extends Φ ⟨B.root, i⟩ ⟨B.root, st⟩ := by
-      rcases hist with hi | hi
-      · exact split_extends hB i st (fun h => (h hi).elim)
-      · rw [hi]
-    have ha₀st := ha₀.trans hBi
-    let status := if i = .pending then chooseStatus Φ a s B H (P B) dom held id V else i
-    have hst : status = st := by
-      rcases hist with hi | hi
-      · simp only [status, hi, ↓reduceIte]
-        exact hStatus B C st hB hC hbind ha₀st hCb
-      · have : i ≠ .pending := by
-          intro hp
-          rw [← hi, hp] at hbind
-          exact hbind.2.2
-        exact (ite_eq_right_of_eq_false _ _ (eq_false this)).trans hi
-    obtain ⟨⟨hdom, hgate⟩, hmax⟩ := hChild B C st hB hC hbind ha₀st hCb
-    let score (C : Beacon n) := V.score (Extends Φ ⟨C.root, .pending⟩) true
-    let eligible (C : Beacon n) := C ∈ Φ.tree ∧ dom ⟨C.root, .pending⟩ ∧
-      ChildBinds B C status ∧ (B ∉ Φ.viableHeads ∨ C.slot = s ∨ V.participants.card < 2 * score C)
-    have hCe : eligible C := ⟨hC, hdom, hst ▸ hbind, hgate⟩
-    have hex : ∃ C, eligible C ∧ ∀ D, eligible D → score D < score C ∨
-        (score D = score C ∧ C.root ≤ D.root) := by
-      refine ⟨C, hCe, fun D hD => ?_⟩
-      by_cases hDC : D = C
-      · subst hDC; exact Or.inr ⟨rfl, le_rfl⟩
-      · exact Or.inl (hmax D hD.1 (hst ▸ hD.2.2.1) hDC)
-    rw [headWalk]
-    change Extends Φ _ (if h : ∃ C, eligible C ∧ ∀ D, eligible D → score D < score C ∨
-          (score D = score C ∧ C.root ≤ D.root) then
-        headWalk Φ a s H P V dom held id k h.choose .pending else ⟨B.root, status⟩)
-    split
-    swap
-    · rename_i hno; exact (hno hex).elim
-    rename_i hex
-    have hchoose : hex.choose = C := by
-      by_contra hne
-      have h1 := hmax _ hex.choose_spec.1.1 (hst ▸ hex.choose_spec.1.2.2.1) hne
-      rcases hex.choose_spec.2 C hCe with h2 | ⟨h2, -⟩
-      · exact (lt_asymm h1 h2)
-      · exact (h1.ne h2.symm)
-    rw [hchoose]
-    have hBC : Extends Φ ⟨B.root, st⟩ ⟨C.root, .pending⟩ :=
-      .single ⟨B, hB, rfl, Or.inr ⟨rfl, C, hC, rfl, hbind⟩⟩
-    apply ih C .pending hC (ha₀st.trans hBC) hCb
-    have hne : (⟨B.root, st⟩ : Node) ≠ ⟨C.root, .pending⟩ := by
-      intro h
-      simp only [Node.mk.injEq] at h
-      rw [h.2] at hbind
-      exact hbind.2.2
-    have h1 := rank_lt_of_extends hTree hRoot hBC hne
-    have h2 : Confirmation.rank Φ ⟨B.root, i⟩ ≤ Confirmation.rank Φ ⟨B.root, st⟩ := by
-      by_cases h : (⟨B.root, i⟩ : Node) = ⟨B.root, st⟩
-      · rw [h]
-      · exact (rank_lt_of_extends hTree hRoot hBi h).le
-    have e1 := rank_pending_even (Φ := Φ) b
-    have e2 := rank_pending_even (Φ := Φ) C
-    omega
+  by_cases hr : b.root = B.root
+  · obtain rfl := hRoot hb hB hr
+    exact headWalk_here hTree hRoot hb hxb hHere fuel i hpath
+  have hbx : Extends Φ ⟨b.root, .pending⟩ x := by
+    rw [show x = ⟨b.root, x.status⟩ by rw [← hxb]]
+    exact split_extends hb _ _ fun h => (h rfl).elim
+  have hp := extends_pending_of_root hpath (by rw [hxb]; exact Ne.symm hr)
+  rw [hxb] at hp
+  refine headWalk_reaches_of_steps hTree hRoot hb (x₀ := a₀) hp
+    (fun k => headWalk_here hTree hRoot hb hxb hHere k _ hbx) ?_ fuel B i hB ha₀ hp hfuel
+    (headWalk_extends _ _ _ _ _ _ _ _ _ _ hB)
+  intro B C st hB hC hbind ha _ hCb
+  obtain ⟨hGate, hBest⟩ := hChild B C st hB hC hbind ha (hCb.trans hbx)
+  refine ⟨fun _ => hStatus B C st hB hC hbind ha (hCb.trans hbx), hGate, fun D hD hBD _ _ => ?_⟩
+  by_cases hDC : D = C
+  · exact Or.inr ⟨by rw [hDC], by rw [hDC]⟩
+  · exact Or.inl (hBest D hD hBD hDC)
 
 /-- **The raw cast walk head is above a node `x` above the recorded anchor** (the tally-local
 half of stock's `proposal_start_prefix_at`), when the walk chooses every edge between `aq` and
