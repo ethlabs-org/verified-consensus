@@ -53,7 +53,7 @@ theorem postStopService_of_psync (hv : (epbsSystem ep V).Valid r)
     have hhor := evtTime_le_horizon_of_log hv hq
     have hdl : ∀ a, b₁ ≤ a → max a b₁ + r.1.ΔAC - 1 = a + r.1.ΔAC - 1 := fun a ha => by
       rw [max_eq_left ha]
-    exact acceptedBy_of_delivers hv hnc hnet hdl (envelopeCalls_of_delivers hv hnet hdl) hx hA
+    exact acceptedBy_of_delivers hv hnc hnet hdl hx hA
       (le_max_left _ _) (le_max_right _ _) hy hq hd
       ((sub_le_self _ zero_le_one).trans (hd.trans hhor)) hanc
 
