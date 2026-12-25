@@ -72,16 +72,16 @@ theorem tryHead_full_envelope (sp : Goldilocks.AC.ACParams) (A : State sp.n) (Φ
 
 /-- A FULL endpoint of a walk has a block in its frame, even when the initial
 anchor's beacon lookup fell back to the finalized block. -/
-private theorem headWalk_full_block {n : Nat} (Φ : Frame n) (a : Node) (s : Nat)
-    (heads votes : Declaration n Node) (ptc : Beacon n → PtcCount n) (dom : Node → Prop)
+private theorem headWalk_full_block {n : Nat} (Φ : Frame n) (s : Nat)
+    (votes : Declaration n Node) (ptc : Beacon n → PtcCount n) (dom : Node → Prop)
     (signed : Envelope n → Prop) (hdom : ∀ x, dom x → ∃ B ∈ Φ.tree, B.root = x.root)
     (fuel : Nat) (B : Beacon n) (initial : Status)
     (hstart : initial = .full → B ∈ Φ.tree) :
-    let x := headWalk Φ a s heads ptc votes dom signed id fuel B initial
+    let x := headWalk Φ s votes ptc dom signed id fuel B initial
     x.status = .full → ∃ C ∈ Φ.tree, C.root = x.root := by
   classical
   have localTip (D : Beacon n) (i : Status) (hD : i = .full → D ∈ Φ.tree) :
-      let u := if i = .pending then chooseStatus Φ a s D heads (ptc D) dom signed id votes else i
+      let u := if i = .pending then chooseStatus Φ s D votes (ptc D) dom signed id else i
       u = .full → ∃ C ∈ Φ.tree, C.root = D.root := by
     dsimp only
     split
@@ -94,7 +94,7 @@ private theorem headWalk_full_block {n : Nat} (Φ : Frame n) (a : Node) (s : Nat
     rw [headWalk]
     dsimp only
     generalize hu : (if initial = .pending then
-      chooseStatus Φ a s B heads (ptc B) dom signed id votes else initial) = u
+      chooseStatus Φ s B votes (ptc B) dom signed id else initial) = u
     split
     · exact ih _ .pending Status.noConfusion
     · exact hu ▸ localTip B initial hstart
@@ -105,7 +105,7 @@ private theorem walk_full_block (sp : Goldilocks.AC.ACParams) (A : State sp.n)
   classical
   unfold AC.walk at h ⊢
   dsimp only at h ⊢
-  apply headWalk_full_block _ _ _ _ _ _ _ _ ?_ _ _ _ ?_ h
+  apply headWalk_full_block _ _ _ _ _ _ ?_ _ _ _ ?_ h
   · intro x hx
     rcases hx.1 with ⟨⟨B, hB, hr, _⟩, -⟩ | ⟨-, -, -, ⟨B, hB, hr, _⟩⟩
     · refine ⟨B, ?_, hr⟩

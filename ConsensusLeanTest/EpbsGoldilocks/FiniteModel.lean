@@ -65,8 +65,8 @@ theorem extFull_directSplit :
   rw [ptc_participants, ptc_score]
   decide
 
-theorem extFull_chooseStatus (anchor : Node) :
-    chooseStatus Φ anchor 2 B emptyDecl ptc (fun _ => True) signed id = .full := by
+theorem extFull_chooseStatus :
+    chooseStatus Φ 2 B emptyDecl ptc (fun _ => True) signed id = .full := by
   have h1 : (2 ≤ B.slot) = False := eq_false (by decide)
   have h2 : (2 = B.slot + 1) = True := eq_true rfl
   have zero (p : Node → Prop) : emptyDecl.score p true = 0 := by

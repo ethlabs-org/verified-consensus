@@ -301,7 +301,7 @@ theorem foreignEnvelope_nonviable :
       · rfl
     subst hCG
     exact absurd hb.2.2.1 (by decide)
-  have csG : chooseStatus twoFrame ⟨Gen.root,.pending⟩ (sp2.slot 10) Gen V
+  have csG : chooseStatus twoFrame (sp2.slot 10) Gen V
       (AC.splitCount sp2 T twoFrame (sp2.slot 10) true Gen) dom T.holds id = .empty := by
     simp [chooseStatus, ForkChoice.olderStatus, nfG, eG, show sp2.slot 10 = 2 from rfl,
       show Gen.slot = 0 from rfl]
@@ -325,13 +325,13 @@ theorem foreignEnvelope_nonviable :
     intro h
     obtain ⟨C, hC, _, hor⟩ := h.1.elim (·.1) (·.2.2.2)
     exact nb C hC.1 ((hor.resolve_left (fun h => by cases h)).1 rfl)
-  have csM : chooseStatus twoFrame ⟨Gen.root,.pending⟩ (sp2.slot 10) midBlk V
+  have csM : chooseStatus twoFrame (sp2.slot 10) midBlk V
       (AC.splitCount sp2 T twoFrame (sp2.slot 10) true midBlk) dom T.holds id = .pending := by
     simp [chooseStatus, nfM, neM, show sp2.slot 10 = 2 from rfl]
   have hw : (AC.walk sp2 T twoFrame 10 true).2 =
       (⟨midBlk.root,.pending⟩,⟨midBlk,Gen,twoFrame.tree⟩) := by
-    have hhw : headWalk twoFrame ⟨Gen.root, .pending⟩ (sp2.slot 10) V
-        (AC.splitCount sp2 T twoFrame (sp2.slot 10) true) V dom T.holds id 3 Gen .pending =
+    have hhw : headWalk twoFrame (sp2.slot 10) V (AC.splitCount sp2 T twoFrame (sp2.slot 10) true)
+        dom T.holds id 3 Gen .pending =
         ⟨midBlk.root, .pending⟩ := by
       conv_lhs => unfold headWalk
       dsimp only
@@ -349,8 +349,8 @@ theorem foreignEnvelope_nonviable :
     unfold AC.walk; dsimp only
     simp only [Bool.false_eq_true, ite_false, true_or, ite_true]
     rw [show sp2.slot 10 - 1 = 1 from rfl, ha, hg ⟨Gen.root, .pending⟩ rfl, hncard]
-    change (headWalk twoFrame ⟨Gen.root, .pending⟩ (sp2.slot 10) V
-        (AC.splitCount sp2 T twoFrame (sp2.slot 10) true) V dom T.holds id 3 Gen .pending, _) = _
+    change (headWalk twoFrame (sp2.slot 10) V (AC.splitCount sp2 T twoFrame (sp2.slot 10) true) dom
+        T.holds id 3 Gen .pending, _) = _
     rw [hhw, hbeacon midBlk hM2 _ rfl]
   change ∃ d p, (AC.proposal sp2 T (eraseFrame twoFrame) 10).2 = _ ∧ _
   rw [erase_two]; unfold AC.proposal; rw [ite_eq_right (not_not_intro hj)]
@@ -450,7 +450,7 @@ theorem bindingEnvelope_viable :
       · rfl
     subst hCG
     exact absurd hb.2.2.1 (by decide)
-  have csG : chooseStatus twoFrame ⟨Gen.root,.pending⟩ (sp2.slot 10) Gen V
+  have csG : chooseStatus twoFrame (sp2.slot 10) Gen V
       (AC.splitCount sp2 T twoFrame (sp2.slot 10) true Gen) dom T.holds id = .empty := by
     simp [chooseStatus, ForkChoice.olderStatus, nfG, eG, show sp2.slot 10 = 2 from rfl,
       show Gen.slot = 0 from rfl]
@@ -476,10 +476,10 @@ theorem bindingEnvelope_viable :
   have hheld : FullHeld T.holds id midBlk := hready.imp fun _ h => ⟨h.1, h.2.1⟩
   have pF : dom ⟨fullGrand.root, .pending⟩ :=
     ⟨Or.inl ⟨⟨fullGrand, vF, rfl, Or.inl rfl⟩, trivial⟩, trivial⟩
-  have csM : chooseStatus twoFrame ⟨Gen.root,.pending⟩ (sp2.slot 10) midBlk V
+  have csM : chooseStatus twoFrame (sp2.slot 10) midBlk V
       (AC.splitCount sp2 T twoFrame (sp2.slot 10) true midBlk) dom T.holds id = .full := by
     simp [chooseStatus, fM, hheld, neM, show sp2.slot 10 = 2 from rfl]
-  have csF : chooseStatus twoFrame ⟨Gen.root,.pending⟩ (sp2.slot 10) fullGrand V
+  have csF : chooseStatus twoFrame (sp2.slot 10) fullGrand V
       (AC.splitCount sp2 T twoFrame (sp2.slot 10) true fullGrand) dom T.holds id = .pending := by
     simp [chooseStatus, show sp2.slot 10 = 2 from rfl]
   have eligM (C : Blk) : (C ∈ twoFrame.tree ∧ dom ⟨C.root, .pending⟩ ∧
@@ -496,8 +496,8 @@ theorem bindingEnvelope_viable :
       exact ⟨hF2, pF, ⟨rfl, by decide, rfl⟩, Or.inr (Or.inl rfl)⟩
   have hw : (AC.walk sp2 T twoFrame 10 true).2 =
       (⟨fullGrand.root,.pending⟩,⟨fullGrand,Gen,twoFrame.tree⟩) := by
-    have hhw : headWalk twoFrame ⟨Gen.root, .pending⟩ (sp2.slot 10) V
-        (AC.splitCount sp2 T twoFrame (sp2.slot 10) true) V dom T.holds id 3 Gen .pending =
+    have hhw : headWalk twoFrame (sp2.slot 10) V (AC.splitCount sp2 T twoFrame (sp2.slot 10) true)
+        dom T.holds id 3 Gen .pending =
         ⟨fullGrand.root, .pending⟩ := by
       conv_lhs => unfold headWalk
       dsimp only
@@ -524,8 +524,8 @@ theorem bindingEnvelope_viable :
     unfold AC.walk; dsimp only
     simp only [Bool.false_eq_true, ite_false, true_or, ite_true]
     rw [show sp2.slot 10 - 1 = 1 from rfl, ha, hg ⟨Gen.root, .pending⟩ rfl, hncard]
-    change (headWalk twoFrame ⟨Gen.root, .pending⟩ (sp2.slot 10) V
-        (AC.splitCount sp2 T twoFrame (sp2.slot 10) true) V dom T.holds id 3 Gen .pending, _) = _
+    change (headWalk twoFrame (sp2.slot 10) V (AC.splitCount sp2 T twoFrame (sp2.slot 10) true) dom
+        T.holds id 3 Gen .pending, _) = _
     rw [hhw, hbeacon fullGrand hF2 _ rfl]
   change ∃ d p, (AC.proposal sp2 T (eraseFrame twoFrame) 10).2 = _ ∧ _
   rw [erase_two]; unfold AC.proposal; rw [ite_eq_right (not_not_intro hj)]

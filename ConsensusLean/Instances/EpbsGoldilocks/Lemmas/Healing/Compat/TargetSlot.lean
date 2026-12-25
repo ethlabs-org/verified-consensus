@@ -32,11 +32,11 @@ open AC
 
 variable {sp : Goldilocks.AC.ACParams}
 
-private theorem headWalk_tip' (Φ : Frame sp.n) (a : Node) (s : Nat)
-    (heads votes : Declaration sp.n Node) (ptc : Beacon sp.n → PtcCount sp.n) (dom : Node → Prop)
+private theorem headWalk_tip' (Φ : Frame sp.n) (s : Nat)
+    (votes : Declaration sp.n Node) (ptc : Beacon sp.n → PtcCount sp.n) (dom : Node → Prop)
     (signed : Envelope sp.n → Prop) (fuel : Nat) (B : Beacon sp.n) (initial : Status)
     (hB : B ∈ Φ.tree) (hInitial : B.slot = s → initial = .pending) :
-    let H := headWalk Φ a s heads ptc votes dom signed id fuel B initial
+    let H := headWalk Φ s votes ptc dom signed id fuel B initial
     ∃ C ∈ Φ.tree, C.root = H.root ∧ (C.slot = s → H.status = .pending) := by
   classical
   induction fuel generalizing B initial with
@@ -45,7 +45,7 @@ private theorem headWalk_tip' (Φ : Frame sp.n) (a : Node) (s : Nat)
       exact ⟨B,hB,rfl,fun hs => by simp [hInitial hs, chooseStatus, hs]⟩
   | succ k ih =>
       let status := if initial = .pending then
-        chooseStatus Φ a s B heads (ptc B) dom signed id votes
+        chooseStatus Φ s B votes (ptc B) dom signed id
         else initial
       have hStatus : B.slot = s → status = .pending := by
         intro hs
@@ -53,7 +53,7 @@ private theorem headWalk_tip' (Φ : Frame sp.n) (a : Node) (s : Nat)
       rw [headWalk]
       dsimp only
       generalize hstatus : (if initial = .pending then
-        chooseStatus Φ a s B heads (ptc B) dom signed id votes else initial) = status' at *
+        chooseStatus Φ s B votes (ptc B) dom signed id else initial) = status' at *
       split
       · rename_i h
         exact ih h.choose .pending h.choose_spec.1.1 (fun _ => rfl)
@@ -117,7 +117,7 @@ theorem tryHead_targetSlot (hsub : Φ.tree ⊆ T)
     simp only [Bool.false_eq_true, ↓reduceIte, false_or]
     generalize unlock sp A Φ t (views sp A Φ t false) (sp.slot t - 1) = U at hU ⊢
     obtain ⟨hX, hXr⟩ := AC.beacon_spec (sp := sp) (Φ := Φ) (anchor_root (A := U) (t := t) hFt)
-    refine headWalk_tip' Φ _ _ _ _ _ _ _ _ _ _ hX fun hs => ?_
+    refine headWalk_tip' Φ _ _ _ _ _ _ _ _ hX fun hs => ?_
     by_contra hp
     obtain ⟨X, hX', hXr', hXc⟩ :=
       refinedBelow_iff.mp (anchor_refinedBelow (t := t) hsub hRT hTc hU) hp
