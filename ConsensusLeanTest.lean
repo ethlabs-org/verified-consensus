@@ -186,6 +186,8 @@ public import ConsensusLeanTest.Problem.Network
 public import ConsensusLeanTest.Problem.Properties
 public import ConsensusLeanTest.Problem.Regimes
 public import ConsensusLeanTest.Problem.Useless
+public import ConsensusLeanTest.Refinement.FinalityStep
+public import ConsensusLeanTest.Refinement.Weights
 public import ConsensusLeanTest.ReviewAxioms
 public import ConsensusLeanTest.ReviewGuard
 public import ConsensusLeanTest.Shape.Basic
