@@ -3,7 +3,7 @@ public import ConsensusLean.Lemmas.Model.Protocol
 public import ConsensusLean.Lemmas.Model.Laws
 public import ConsensusLean.Lemmas.Model.Objects
 public import ConsensusLean.Lemmas.Model.View
-public import ConsensusLean.Spec.Model.System
+public import ConsensusLean.Spec.Model.Evidence
 public import ConsensusLean.Lemmas.Problem.Facts.Transfer
 public import ConsensusLean.Lemmas.Problem.Facts.CorrectProtocol
 public import ConsensusLean.Lemmas.Model.Canonical.Construction
