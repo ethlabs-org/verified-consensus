@@ -10,8 +10,8 @@ import Mathlib.Tactic.Ring
 
 /-! # An honest node holds a conflicting block in the outage, and the stable ledger survives
 
-`goldilocks_rivalOutage`, for Goldilocks with five validators, at every message delay above 1 and
-with the outage as late as wished. The validator `f` is faulty.
+`goldilocks_rivalOutage` and `epbs_rivalOutage`, with five validators, at every message delay above
+1 and with the outage as late as wished. The validator `f` is faulty.
 
 * Before the outage the honest node `w` reads a transaction `x` as stable (`stable`).
 * During the outage `w` holds a block of `f` that it did not hold at that read. The block conflicts
@@ -26,9 +26,10 @@ with the outage as late as wished. The validator `f` is faulty.
   certified guarantee `SleepyRun.persists` applied to this run, not a computation of the run.
 
 **What is true only of this construction**, and not stated by the theorem: `f` is the only faulty
-validator, and one honest validator sleeps. `f` leads the slot before the outage and sends nothing
-in it. Exactly when the outage starts, only `w` gets the block of `f` for that slot, an empty block
-on genesis. `f` signs nothing else. Three of five validators vote, which is no quorum.
+validator, and one honest validator sleeps throughout. `f` leads the slot before the outage and
+sends nothing in it. Exactly when the outage starts, only `w` gets the block of `f` for that slot,
+an empty block on genesis. `f` signs nothing else. Three of five validators vote, which is no
+quorum.
 
 **What the theorem does not say:**
 
