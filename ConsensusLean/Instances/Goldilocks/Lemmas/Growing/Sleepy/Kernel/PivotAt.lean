@@ -65,7 +65,7 @@ its catch-up before `a + κ ≤ max (t_{s−1} + 3Δ) 0` and the counts from `σ
 held by the proposer or below its `Σ.F`, at or below `F` or in the full viable tree when held,
 supported at slot `s − 1` and compatible with every lock write of the slot of a stored lock live at
 the proposal, is below the proposal's head: the live locks of the walk sit below such writes
-(`proposal_live_lock_below_at`), and the children towards `O` win (`AC.anc_getHead`). -/
+(`proposal_live_lock_below_with`), and the children towards `O` win (`AC.anc_getHead`). -/
 theorem proposal_walk_passes_from_with
     (run : Goldilocks.Growing.GoldilocksRunWith law labels proposer dg H tr ini)
     (acRun : AC.Growing.ACRun proposer tr.projAC H (tr.HonestBlocksAt H) ini)

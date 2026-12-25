@@ -6,6 +6,11 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Family
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.LocksWF
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Count
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.Trivial
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.ProposalRelay
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.OldPass
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.StockGeometry
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.GoldilocksAC
+import ConsensusLean.ProtocolBlocks.Lemmas.Compose.Run.Handlers
 import ConsensusLean.Lemmas.Tactic.Linarith
 
 public section
@@ -22,7 +27,7 @@ The setting of the seeded service lemmas and the family of blocks the proposal w
 * `seeded_walk_passes`: the proposal walk of slot `s`, at `t_s ≥ t₁`, passes every member of
   `SeededOld` (`proposal_walk_passes_from`): held or below the proposer's `Σ.F` (a member of label
   `≤ s − 2` is extended by every honest slot-`(s−1)` vote (S2), whose head reaches the proposer; an
-  optimistic origin of label `s − 1` by `proposal_holds_old_from`), viable or below `F`
+  optimistic origin of label `s − 1` by `proposal_holds_old_from_with`), viable or below `F`
   (`SeededInvariant.viable`), supported at slot `s − 1`, and compatible with the proposer's lock
   writes of its live locks, which are members after the drain. -/
 
@@ -154,8 +159,8 @@ live stored lock (a member after the drain, `SeededRun.live_label`).
 
 It is held or below `Σ.F`, as `Σ.F` is on the healed chain, so compatible with the member: a member
 of label `≤ s − 2` is extended by every honest slot-`(s−1)` vote (S2), whose head reaches the
-proposer (`proposer_accepts_head_from`); an optimistic origin of label `s − 1` by
-`proposal_holds_old_from` at the floor `r + k − 1`. -/
+proposer (`proposer_accepts_head_from_with`); an optimistic origin of label `s − 1` by
+`proposal_holds_old_from_with` at the floor `r + k − 1`. -/
 theorem seeded_walk_passes
     (hS : SeededRun tr H proposer dg g T r σ t₁ b K (cm := cm) (ini := ini))
     (hs : σ + 1 ≤ s) (hp : p ∈ H (tr.time i)) (hc : tr.projAC.CallAt p i ℓp)
@@ -198,9 +203,12 @@ theorem seeded_walk_passes
         hS.inv.vote_extends C l hC z j e hv (by linarith) (by omega)
       obtain ⟨hΦ, hΦU⟩ := frameIn_at hrun hnc hp hc
       exact mem_between (honestBlocksAt_coherent hrun hnc) hΦ hΦU hΦ.rooted.1
-        (proposer_accepts_head_from hrun hnc hS.sync hp hc hcall hd hti hb hκ hv
+        (SleepyKernel.proposer_accepts_head_from_with hrun (goldilocks_ac_projection_from hrun hnc)
+          hS.sync (SleepyKernel.stock_geometry hrun hnc b) hp hc hcall hd hti hb hκ hv
           (by omega) hHd hHdr (hFC.trans hCHd)).1 hFC hCHd
-    · exact proposal_holds_old_from hrun hnc hS.sync hS.facts hS.committee (ρ := r + sp.k - 1)
+    · exact SleepyKernel.proposal_holds_old_from_with hrun (goldilocks_ac_projection_from hrun hnc)
+        hS.sync (SleepyKernel.stock_geometry hrun hnc b) stock_tickCalendar hS.facts
+        hS.committee (ρ := r + sp.k - 1)
         (by omega) (by linarith [hS.gbar_le (show r ≤ r + sp.k - 1 by omega)]) hp hc hcall hd hti hb
         hκ (fun O m hOm hm _ => OnHealedChain.compatible hrun hnc hS.inv.origins_compatible hF
           (.of_origin hm hOm)) C
