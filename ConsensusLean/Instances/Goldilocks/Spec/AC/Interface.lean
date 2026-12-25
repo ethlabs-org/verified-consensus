@@ -62,7 +62,7 @@ structure ACInterface (P : Params) (FGP : Type) where
   /-- `ac_valid_payload(B)`: the stateless check of a block's AC payload. -/
   validPayload : Block P.n FGP Payload → Prop
   /-- The state holds (has admitted) the message: an honest node forwards an AC message when its
-  AC admits it, also from a block's payload (composition.tex §"Model"). -/
+  AC admits it (composition.tex §"Model"). -/
   holdsMsg : State → Msg → Prop
   /-- The AC payload of genesis. -/
   genesisPayload : Payload
