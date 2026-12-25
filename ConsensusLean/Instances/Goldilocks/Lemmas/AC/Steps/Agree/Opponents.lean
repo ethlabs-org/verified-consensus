@@ -18,7 +18,7 @@ most `s`. The same synchrony window ensures that the voter's read point backs ea
 of the honest proposer.
 
 The merged view is the voter's slot-`s` votes held before the freeze `t_s + 3Δ` and the votes of
-the only slot-`(s+1)` proposal of its tree; the proposer is honest, so its proposal is the only one
+the slot-`(s+1)` proposals of its tree; the proposer is honest, so its proposal is the only one
 (`HonestObjects.one_block`), and the proposal view is the proposer's slot-`s` pool. Each early
 vote of the voter was admitted at a time in `[t_s, t_s + 3Δ)`; under `Sync` the proposer,
 joined at `t_{s+1}`, processed it before `t_{s+1}`: it holds the vote, or two other votes of its

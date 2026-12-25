@@ -45,7 +45,7 @@ theorem mergedView_slot_cv {s : Nat} {fg' : Store sp1.toParams N1.Payload} {e : 
     (hp : e.readPoint.pool = (tickState N1 dg1 (4 * (s + 1))).ac.pool) :
     ∀ v ∈ (mergedVoteView sp1 e.readPoint fg'.toFrame (s + 1)).votes, v.slot = s → v = cv s := by
   intro v hv hvs
-  rcases hv with hv | ⟨B, ⟨hB, hBs, -⟩, hv⟩
+  rcases hv with hv | ⟨B, hB, hBs, hv⟩
   · simp only [voteView, voteViewList, View.ofLists, Set.mem_ofPred_eq, List.mem_filter] at hv
     have hv' := hv.1
     unfold ACState.poolAt at hv'

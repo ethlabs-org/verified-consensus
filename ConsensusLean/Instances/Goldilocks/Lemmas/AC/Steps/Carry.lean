@@ -55,7 +55,7 @@ theorem merged_vote_slot_branch
     (hy : y ∈ H) {i : Nat} {ℓ : ACLabel (goldilocksAC sp FGP)} {R : ACState sp.n}
     (hb : VoteBranchAt tr y i ℓ R) {s : Nat} :
     ∀ v ∈ (mergedVoteView sp R ℓ.frame (s + 1)).votes, v.slot = s := by
-  rintro v (hv | ⟨B, ⟨hB, hBs, -⟩, hv, -⟩)
+  rintro v (hv | ⟨B, hB, hBs, hv, -⟩)
   · have hv : v ∈ R.pool s := by simpa using (List.mem_filter.1 hv).1
     exact state_pool_slot sp hr hini hy (i + 1) s v
       (state_succ_of_call hb.callAt ▸ pool_post_of_voteBranchAt hr hy hb hv)
@@ -75,9 +75,9 @@ theorem merged_vote_slot
 /-- Support is drawn from counted votes, even before specializing to a run. -/
 theorem merged_support_subset {A : ACState sp.n} {Φ : Frm sp.n FGP} {σ : Nat} :
     (mergedVoteView sp A Φ σ).support ⊆ (mergedVoteView sp A Φ σ).votes := by
-  rintro v (hv | ⟨B, hB, -, hc', -⟩)
+  rintro v (hv | ⟨B, hB, hBs, -, hc', -⟩)
   · exact Or.inl (List.mem_of_mem_filter hv)
-  · exact Or.inr ⟨B, hB, hc'⟩
+  · exact Or.inr ⟨B, hB, hBs, hc'⟩
 
 /-- The validators counted for an update result are a strict majority of the update's
 participants. -/
