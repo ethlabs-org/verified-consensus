@@ -72,8 +72,7 @@ noncomputable def goldilocksFamily (S : Setup) : ProtocolFamily schema := fun pu
       (if h : 0 < (t / slotLen).toNat ∧ t % slotLen = 0 then [.propose _ h.1] else []) ++
       [.poll t.toNat, .poll t.toNat]
     deliverDuties := fun t => if t < 0 then [] else [.poll t.toNat]
-    init := fun k holds =>
-      (fun hn => (nodeOps (S.params pub hn) S.vote (S.sign pub) (S.release pub)).init k holds, [])
+    init := fun k holds => (fun hn => initState (S.params pub hn) S.vote k holds, [])
     clock := fun st t txs => (fun hn => { st.1 hn with now := t, ticked := false }, txs)
     act := fun st d => match d with
       | .propose s _ =>
