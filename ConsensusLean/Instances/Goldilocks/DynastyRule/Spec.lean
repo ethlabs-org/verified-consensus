@@ -5,12 +5,12 @@ public import ConsensusLean.Instances.Goldilocks.TableRule.Spec
 
 /-! # Goldilocks dynasties: one way of changing the validator set
 
-A block is tested with two tables, the *previous* and the *current* one. A block *rotates* them
-when it advances the height and the chain has finalized a block whose slot is no earlier than the
-last rotation block's (genesis does not count as finalized). It then captures every request on the
-chain up to and including itself. After `k` rotations the current table is the capture of rotation
-`k - 1` and the previous one that of rotation `k - 2`; where there is no such rotation it is
-genesis, which applies no request. -/
+A block is tested with two tables, the *previous* and the *current* one. A block *rotates* them when
+it advances the height and the chain has finalized a block whose slot is no earlier than the last
+rotation block's (the initial state, with `hF = 0`, does not count; genesis does once it is
+finalized at height 1). It then captures every request on the chain up to and including itself.
+After `k` rotations the current table is the capture of rotation `k - 1` and the previous one that
+of rotation `k - 2`; where there is no such rotation it is genesis, which applies no request. -/
 
 namespace Consensus.Goldilocks.DynastyRule
 open FG TableRule

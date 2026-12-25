@@ -19,7 +19,7 @@ payload)`. -/
 abbrev Digest (FGP ACP : Type) := Option Nat → Nat → Nat → FGP → ACP → Nat
 
 /-- The root of `B` is the digest of its content (composition.tex §"Blocks": `B.root` is the
-fixed digest of `(B.parent.root, B.slot, B.attestations, B.acp)`, the input inside `B.acp`). -/
+fixed digest of `(B.parent.root, B.slot, B.attestations, B.acp)`), here with the input. -/
 def Block.RootOk {n : Nat} {FGP ACP : Type} (dg : Digest FGP ACP) (B : Block n FGP ACP) : Prop :=
   B.root = dg B.parent B.slot B.input B.fgPayload B.acPayload
 

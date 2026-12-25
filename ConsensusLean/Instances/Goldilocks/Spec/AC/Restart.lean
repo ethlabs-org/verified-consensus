@@ -6,10 +6,10 @@ public import ConsensusLean.Instances.Goldilocks.Spec.AC.Actions
 /-! # Goldilocks AC: restart
 
 goldilocks-spec.tex §"Joining and restart" (Figure "Goldilocks: restart"): a restart keeps the locks
-and `latest_confirmed` and the installed voting permission, resets every other field, and
-sets `restart_time` to the time of the restart. Genesis is stamped `⊥`, every other root in
+and `latest_confirmed`, resets every other field, and sets `restart_time` to the time of the restart. Genesis is stamped `⊥`, every other root in
 `Φ.tree` is stamped with that time, and roots outside the tree are stamped `⊤`. No votes
-are admitted or emitted. -/
+are admitted or emitted. The voting permission `mayVote`, a field of the Lean state only, is kept
+too. -/
 
 namespace Consensus.Goldilocks.AC
 
