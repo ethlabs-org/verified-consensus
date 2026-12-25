@@ -20,7 +20,6 @@ namespace Consensus.Goldilocks.AC
   Msg := Vote sp.n
   Payload := Payload sp.n
   validPayload := validPayload
-  validMsg := fun _ => True
   holdsMsg := fun A v => v ∈ A.pool v.slot
   genesisPayload := ([], [])
   initial := ACState.initial sp.genesisRoot

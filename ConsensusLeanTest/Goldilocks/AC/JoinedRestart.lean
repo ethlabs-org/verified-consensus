@@ -186,7 +186,7 @@ theorem localRun_JR : ACLocalRun GA1 Set.univ ({g} : Set (Blk sp1.n Unit)) trJR 
   frameLaw := fun y _ i ℓ h => by
     rcases trJR_label h.2 with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
     · exact Or.inl ⟨fun k _ hk => absurd hk (Nat.not_lt_zero k), Φ₀, ⟨rfl, rfl, rfl, rfl, rfl⟩,
-        frameIn_Φ₀, frameIn_Φ₀, rfl, trivial⟩
+        frameIn_Φ₀, frameIn_Φ₀, rfl⟩
     · exact Or.inr ⟨0, ℓ0, by decide, trJR_callAt rfl, fun k hk hk' => absurd hk' (by omega),
         frameIn_Φ₀, rfl⟩
     · exact Or.inr ⟨1, ℓ1, by decide, trJR_callAt rfl, fun k hk hk' => absurd hk' (by omega),

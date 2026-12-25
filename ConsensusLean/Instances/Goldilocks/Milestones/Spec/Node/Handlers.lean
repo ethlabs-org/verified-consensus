@@ -129,11 +129,11 @@ noncomputable def exec (proposer : Nat → Fin P.n)
 
 /-- The wire checks of a delivery (composition.tex §"Blocks"): a block's root is the digest
 of its content, its attestations have the forms of fg.tex and its payload passes
-`ac_valid_payload`; an AC message passes the AC's checks; an attestation has the forms of
-fg.tex. A tick and a restart carry no object. -/
+`ac_valid_payload`; an attestation has the forms of fg.tex. An AC message has no check of its
+own. A tick and a restart carry no object. -/
 def WireOK (dg : Digest (List (FG.Att P.n)) A.Payload) : Event A → Prop
   | .block B => B.RootOk dg ∧ (∀ a ∈ B.fgPayload, a.WellFormed) ∧ A.validPayload B
-  | .message m => A.validMsg m
+  | .message _ => True
   | .attestation a => a.WellFormed
   | .tick _ _ => True
   | .restart => True
