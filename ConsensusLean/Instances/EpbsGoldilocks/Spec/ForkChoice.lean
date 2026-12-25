@@ -65,7 +65,7 @@ noncomputable def chooseStatus (Φ : Frame n) (_anchor : Node) (slot : Nat) (B :
     let f := votes.score (Extends Φ F) true
     let e := votes.score (Extends Φ E) true
     if viable F ∧ FullHeld signed digest B then
-      if ¬viable E ∨ e < f ∨ (e = f ∧ directMajority B ptc) then .full else .empty
+      if ¬viable E ∨ e < f ∨ e = f then .full else .empty
     else if viable E then .empty else .pending
   else ForkChoice.olderStatus Φ votes B viable
 
