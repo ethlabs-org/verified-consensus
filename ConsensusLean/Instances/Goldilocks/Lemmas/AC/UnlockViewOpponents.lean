@@ -52,14 +52,14 @@ private theorem mergedVoteView_subset {A : ACState sp.n} {s : Nat} {S : Set (Vot
   have hb := voteViewList_subset (Φ := Φ) (σ := (s : Int) - 1)
     (cutoff := ETime.of (freeze sp s)) hpool
   have hv : (mergedVoteView sp A Φ s).votes ⊆ S := by
-    rintro v (hv | ⟨C, ⟨hC, hCs, -⟩, hv, hcount⟩)
+    rintro v (hv | ⟨C, hC, hCs, hv, hcount⟩)
     · exact hb.1 hv
     · simp only [ShouldCountDeclaredVote, ACState.poolAt_natCast] at hcount
       exact hcount.elim (hpool _ v) (htree C hC hCs v hv)
   refine ⟨hv, ?_⟩
-  rintro v (h | ⟨C, hC, -, hc, -⟩)
+  rintro v (h | ⟨C, hC, hCs, -, hc, -⟩)
   · exact hb.2 h
-  · exact hv (Or.inr ⟨C, hC, hc⟩)
+  · exact hv (Or.inr ⟨C, hC, hCs, hc⟩)
 
 /-- **The view of a call lies in the votes held before and after it.** The votes and the support
 of `unlockView A Φ t c` lie in a set `S` that holds the pools of `A`, the pools of the state

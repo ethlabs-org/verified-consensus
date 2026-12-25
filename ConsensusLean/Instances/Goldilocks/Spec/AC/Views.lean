@@ -139,24 +139,18 @@ a member of its slot's committee: membership is never tested on the declaration.
 def ShouldCountDeclaredVote (A : ACState sp.n) (x : Vote sp.n) : Prop :=
   x ∈ A.poolAt x.slot ∨ x.val ∈ equivocators {y | y ∈ A.poolAt x.slot}
 
-/-- `B` is the only slot-`s` proposal in the current frame's tree. A block outside the tree, such as
-one that the node dropped or the FG refused, does not count, even if it was received. The slot has
-one proposer, so a second slot-`s` block of the tree is signed by the same key. -/
-def OnlyProposal (Φ : Frm n FGP) (s : Nat) (B : Blk n FGP) : Prop :=
-  B ∈ Φ.tree ∧ B.slot = s ∧ ∀ C ∈ Φ.tree, C.slot = s → C = B
-
 /-- `merged_vote_view(𝒜, Φ, s)`: the slot-`(s−1)` votes held before the vote freeze
-`t_{s−1} + 3Δ`, with those resolved before it as support, plus, if the tree holds exactly one
-slot-`s` proposal (`OnlyProposal`), its declared head votes that should be counted (backed by pool
-votes, hence by committee members) and, as support, its support entries `(v, s−1, H)` that should
-be counted with `H ∈ Φ.tree` and `H.slot ≤ s − 1`. A declaration is never admitted: the pool is
+`t_{s−1} + 3Δ`, with those resolved before it as support, plus the declared head votes of the
+slot-`s` proposals of `Φ.tree` that should be counted (backed by pool votes, hence by
+committee members) and, as support, their support entries `(v, s−1, H)` that should be counted
+with `H ∈ Φ.tree` and `H.slot ≤ s − 1`. A declaration is never admitted: the pool is
 unchanged. -/
 noncomputable def mergedVoteView (A : ACState sp.n) (Φ : Frm sp.n FGP) (s : Nat) : View sp.n :=
   let base := voteView A Φ ((s : Int) - 1) (ETime.of (freeze sp s))
   let counted (B : Blk sp.n FGP) := {v | v ∈ declaredHeadVotes B ∧ ShouldCountDeclaredVote sp A v}
   { votes := base.votes ∪
-      {v | ∃ B, OnlyProposal Φ s B ∧ v ∈ counted B}
-    support := base.support ∪ {v | ∃ B, OnlyProposal Φ s B ∧ v ∈ declaredSupportVotes B ∧
+      {v | ∃ B ∈ Φ.tree, B.slot = s ∧ v ∈ counted B}
+    support := base.support ∪ {v | ∃ B ∈ Φ.tree, B.slot = s ∧ v ∈ declaredSupportVotes B ∧
       v ∈ counted B ∧
       ∃ H ∈ Φ.tree, H.root = v.head ∧ H.slot + 1 ≤ s} }
 
