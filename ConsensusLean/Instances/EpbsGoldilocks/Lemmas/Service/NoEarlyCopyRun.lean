@@ -19,10 +19,9 @@ public section
 
 An honest send or admission of a networked message at an event is published in that event by
 an object the node signs (`event_pub`): its own ballot candidate, or a signed forward carrying
-the object the message arrived in. That object is the designated publication; no delivery of
-it, before or after the release, has its part saying the message of a future slot
-(`not_futureSlot_of_released`), so `NoEarlyCopy` holds of every valid run
-(`noEarlyCopy_of_valid`). -/
+the object the message arrived in. No delivery of that object has its part saying the message
+of a future slot (`not_futureSlot_of_released`), so its recipient processes the message
+(`publication_of_sendOrAdmit`). -/
 
 namespace Consensus.EpbsGoldilocks
 
@@ -133,55 +132,28 @@ theorem msgCallAt_of_sendOrAdmit {r : (epbsSystem ep V).Run} (hv : (epbsSystem e
   · exact Or.inl h
   · rw [hstep] at h; exact Or.inr h
 
-/-- **`NoEarlyCopy` holds of every valid run.** -/
-theorem noEarlyCopy_of_valid {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid r) :
-    NoEarlyCopy r := by
-  have hop : OwnPartsNow r := (ownPartsNow_iff r).mpr (Family.released_signed_parts_now hv)
-  have hsn : SeenNotFuture r := (seenNotFuture_iff r).mpr (Family.seen_not_future hv)
-  refine (noEarlyCopy_iff r).mpr fun x i m hx hs => ?_
-  have hsend := released_of_sendOrAdmit hs
+/-- **An honest send or admission has a designated publication.** At its event the node releases an
+object `O`, not an FG attestation, with a part `o` saying the message, itself carrying nothing,
+that no delivery of `O` drops as of a future slot; `o` is the sender's own signed emission (with its
+message call) or carried. -/
+theorem publication_of_sendOrAdmit {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid r)
+    {x : V} {i : Nat} {m : Message (Fintype.card V)} (hx : r.2.point.HonestAt x (evtTime r i))
+    (hs : SendOrAdmitAt r x i m) :
+    ∃ O : (Model.protoOf (epbsFamily ep) r.1).Object, ∃ o : Object (Fintype.card V),
+      O ∈ r.2.releasesAt i ∧ ¬ (Model.protoOf (epbsFamily ep) r.1).slow O ∧ o ∈ O.parts ∧
+      o.msg = .data (.ac m) ∧ authentic o m ∧ o.carried = [] ∧
+      (∀ y k t, r.2.events[k]? = some (.deliver y O t) →
+        ¬ futureSlot {Reads.atCut r y k with time := t} o) ∧
+      ((O.signer? = some (r.2.ownKey x) ∧ MsgCallAt r x i m) ∨ o ∈ O.carried) := by
   obtain ⟨O, hO, hsig, hfg, o, ho, hm, ha, hb⟩ := (pub_iff _ _ _ _).mp (event_pub hv hs)
-  have hnf : ∀ y k t, r.2.events[k]? = some (.deliver y O t) →
-      ¬ futureSlot {Reads.atCut r y k with time := t} o := fun y k t hek =>
-    not_futureSlot_of_released hv hop hsn hx hsend hO hsig ho hek
-  refine ⟨O, o, (designated_iff r x i m O o).mpr ⟨hO,
-    Wire.not_isFGAtt_of_signer hsig hfg, ?_, hm, ha, hb,
-    fun y k t hek _ => hnf y k t hek, ?_⟩, fun y k t hek _ => hnf y k t hek⟩
+  refine ⟨O, o, hO, Wire.not_isFGAtt_of_signer hsig hfg, ?_, hm, ha, hb, fun y k t hek =>
+    not_futureSlot_of_released hv hx (released_of_sendOrAdmit hs) hO hsig ho hek, ?_⟩
   · rcases ho with ho | rfl
-    · rw [Model.Obj.parts_eq]
-      exact List.mem_cons_of_mem _ (List.mem_flatMap.mpr ⟨o, ho, by
-        rw [Model.Obj.parts_eq]; exact List.mem_cons_self⟩)
-    · rw [Model.Obj.parts_eq]; exact List.mem_cons_self
+    · exact Model.Obj.Contains.step ho (Model.Obj.Contains.refl o)
+    · exact Model.Obj.Contains.refl o
   · rcases ho with ho | rfl
     · exact Or.inr ho
     · exact Or.inl ⟨hsig, msgCallAt_of_sendOrAdmit hv hs⟩
-
-/-- **Message row of NetService from Healthy**, with `NoEarlyCopy` and `ReleaseCarriedSeen`
-discharged from `Valid`. -/
-theorem netService_message_of_valid {r : (epbsSystem ep V).Run}
-    (hv : (epbsSystem ep V).Valid r) {g : Time}
-    (hh : HealthyFor r g)
-    {z : Time} (hz : z ≤ r.2.horizon) :
-    ∀ x i m, r.2.point.HonestAt x (evtTime r i) → SendOrAdmitAt r x i m →
-    ∀ y j, r.2.point.HonestAt y (evtTime r j) → IsCall r y j → evtTime r j ≤ z →
-      deadline r y j (max (evtTime r i) g) r.1.ΔAC ≤ evtTime r j →
-      ∃ k ≤ j, (MsgCallAt r y k m ∨ (epbsAC (Family.params (Reads.atCut r y k))).holdsMsg
-        (Reads.atCut r y k).node.ac m) ∧
-        evtTime r k < deadline r y k (max (evtTime r i) g) r.1.ΔAC :=
-  netService_message hv hh (noEarlyCopy_of_valid hv) ((releaseCarriedSeen_iff r).mpr
-    fun _ _ _ hs _ hO _ ho _ hm => Family.release_carried_seen_own hv hs hO ho hm) hz
-
-/-- **Block row of NetService from Healthy**, with `NoEarlyCopy` discharged from `Valid`. -/
-theorem netService_block_of_valid {r : (epbsSystem ep V).Run}
-    (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSystem ep V).Excuse r) {g : Time}
-    (hh : HealthyFor r g)
-    {z : Time} (hz : z ≤ r.2.horizon) :
-    ∀ x i B, r.2.point.HonestAt x (evtTime r i) → (AcceptAt r x i B ∨ OwnBlockAt r x i B) →
-    ∀ y j, r.2.point.HonestAt y (evtTime r j) → IsCall r y j → evtTime r j ≤ z →
-      deadline r y j (max (evtTime r i) g) r.1.ΔAC ≤ evtTime r j →
-      Goldilocks.Anc (HonestBlocks r) (Reads.atCut r y j).node.fg.F B →
-      ∃ k ≤ j, AcceptAt r y k B ∧ evtTime r k < deadline r y k (max (evtTime r i) g) r.1.ΔAC :=
-  netService_block hv hnc hh (noEarlyCopy_of_valid hv) hz
 
 end Consensus.EpbsGoldilocks
 

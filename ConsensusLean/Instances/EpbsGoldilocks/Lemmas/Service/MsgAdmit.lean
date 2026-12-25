@@ -8,8 +8,7 @@ public section
 An AC call newly holds a message (in its HEAD or PTC pool, its offers or its envelopes) only by
 receiving it as the call's message or by receiving its own emission: the optimistic, regular,
 walk, proposal and decision steps keep the pools, and a restart empties the ballot pools
-(`step_newHeld`). At the node, the same holds for every AC cut of a handler, against the node's
-AC state before and after the handler (`cuts_newHeld`). -/
+(`step_newHeld`). -/
 
 namespace Consensus.EpbsGoldilocks
 
@@ -83,57 +82,24 @@ theorem receive_newHeld (A : State sp.n) (t : Time) (m m' : Message sp.n)
       · exact Or.inr (Prod.mk.inj h).1
       · exact Or.inl h
     · exact Or.inl h
-  cases m with
-  | head v =>
-    cases m' with
-    | head w =>
-      obtain ⟨u, hu⟩ := hh
-      rcases pool _ v w u hu with h | h
-      · exact (hn ⟨u, h⟩).elim
-      · rw [h]
-    | ptc w => exact (hn hh).elim
-    | bid b => exact (hn hh).elim
-    | envelope p => exact (hn hh).elim
-    | observation o => exact (hn hh).elim
-  | ptc v =>
-    cases m' with
-    | ptc w =>
-      obtain ⟨u, hu⟩ := hh
-      rcases pool _ v w u hu with h | h
-      · exact (hn ⟨u, h⟩).elim
-      · rw [h]
-    | head w => exact (hn hh).elim
-    | bid b => exact (hn hh).elim
-    | envelope p => exact (hn hh).elim
-    | observation o => exact (hn hh).elim
-  | bid b =>
+  cases m <;> cases m' <;> try exact (hn hh).elim
+  case head.head v w | ptc.ptc v w =>
+    obtain ⟨u, hu⟩ := hh
+    rw [(pool _ v w u hu).resolve_left fun h => hn ⟨u, h⟩]
+  -- a bid or an envelope is dropped or appended
+  all_goals
     simp only [receive] at hh
     split at hh
     · exact (hn hh).elim
-    · cases m' with
-      | bid b' =>
-        rcases List.mem_append.mp hh with h | h
-        · exact (hn h).elim
-        · rw [List.mem_singleton.mp h]
-      | head w => exact (hn hh).elim
-      | ptc w => exact (hn hh).elim
-      | envelope p => exact (hn hh).elim
-      | observation o => exact (hn hh).elim
-  | envelope p =>
-    simp only [receive] at hh
-    split at hh
-    · exact (hn hh).elim
-    · cases m' with
-      | envelope p' =>
-        obtain ⟨u, hu⟩ := hh
-        rcases List.mem_cons.mp hu with h | h
-        · rw [(Prod.mk.inj h).1]
-        · exact (hn ⟨u, h⟩).elim
-      | head w => exact (hn hh).elim
-      | ptc w => exact (hn hh).elim
-      | bid b => exact (hn hh).elim
-      | observation o => exact (ho o rfl).elim
-  | observation o => exact (hn hh).elim
+  case bid.bid =>
+    rw [List.mem_singleton.mp ((List.mem_append.mp hh).resolve_left hn)]
+  case envelope.envelope =>
+    obtain ⟨u, hu⟩ := hh
+    rcases List.mem_cons.mp hu with h | h
+    · rw [(Prod.mk.inj h).1]
+    · exact (hn ⟨u, h⟩).elim
+  case envelope.observation x _ => exact (ho x rfl).elim
+  all_goals exact (hn hh).elim
 
 /-- `tryHead` newly holds only its emission. -/
 theorem tryHead_newHeld (A : State sp.n) (Φ : Frame sp.n) (t : Time) (k : Fin sp.n)
@@ -251,14 +217,9 @@ theorem step_newHeld (self : Fin sp.n) (A : State sp.n) (Ψ : Frame sp.n) (t : T
   have hnE : ¬ (epbsAC sp).holdsMsg (eraseState A) m :=
     fun h => hn ((holdsMsg_samePools sp hE m).mp h)
   cases c with
-  | tick =>
-    exact Or.inr (tick_newHeld sp (eraseState A) (eraseFrame Ψ) t self m ho hnE hh)
-  | proposal =>
-    exfalso
-    exact hnE ((holdsMsg_samePools sp (samePools_proposal sp _ _ t) m).mp hh)
-  | toFG =>
-    exfalso
-    exact hnE hh
+  | tick => exact .inr (tick_newHeld sp (eraseState A) (eraseFrame Ψ) t self m ho hnE hh)
+  | proposal => exact (hnE ((holdsMsg_samePools sp (samePools_proposal sp _ _ t) m).mp hh)).elim
+  | toFG => exact (hnE hh).elim
   | message m' =>
     change (epbsAC sp).holdsMsg (tryHead sp (optimistic sp (receive sp (eraseState A) t m')
       (eraseFrame Ψ) t) (eraseFrame Ψ) t self).1 m at hh
@@ -280,13 +241,9 @@ theorem step_newHeld (self : Fin sp.n) (A : State sp.n) (Ψ : Frame sp.n) (t : T
     · exact h'
     · exact (holdsMsg_samePools sp ⟨rfl, rfl, rfl, rfl, rfl⟩ m).mp h'
   | restart =>
-    exfalso
     cases m with
-    | head v => obtain ⟨u, hu⟩ := hh; cases hu
-    | ptc v => obtain ⟨u, hu⟩ := hh; cases hu
-    | bid b => exact hnE hh
-    | envelope p => exact hnE hh
-    | observation o => exact hnE hh
+    | head | ptc => obtain ⟨u, hu⟩ := hh; cases hu
+    | _ => exact (hnE hh).elim
 
 /-- **An AC call emits only ballots of its own key.** -/
 theorem step_emits_self (self : Fin sp.n) (A : State sp.n) (Ψ : Frame sp.n) (t : Time)

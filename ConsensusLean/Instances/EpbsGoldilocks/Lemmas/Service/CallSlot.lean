@@ -10,12 +10,6 @@ event is of a slot at most the event time's (`eventLog_ballot_slot`). -/
 
 public section
 
-namespace Consensus.EpbsGoldilocks.CallLog
-
-open Family Wire
-
-end Consensus.EpbsGoldilocks.CallLog
-
 namespace Consensus.EpbsGoldilocks
 
 open Family CallLog

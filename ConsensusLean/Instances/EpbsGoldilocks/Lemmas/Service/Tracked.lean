@@ -104,8 +104,7 @@ theorem tracked_process_part {L : Local ep p} (hb : SlotBound L) {o x : Object p
           (h : I (Family.ingest U y ds)) :=
         hI.retry (Family.release (Family.ingest U y ds)).pending.length (hI.release h)
       refine ih _ (step slotBound_inv.toLocalInv (slotBound_inv.ingest hU trivial))
-        (((retry_seen_sub_time _ _).2.trans
-          ((release_time _).trans (ingest_time _ _ _))).trans ht) ?_
+        (step (time_inv _) ((time_inv _).ingest ht trivial)) ?_
       have track (h : Tracked x (Family.ingest U y ds)) :=
         (step (tracked_inv hx).toLocalInv ⟨slotBound_inv.ingest hU trivial, h⟩).2
       rcases hm with hm | hm
@@ -139,13 +138,10 @@ theorem TrackQ.recordOwn {x : Object (Model.pubOf E).n} {i : Item (Model.pubOf E
 theorem TrackQ.act {x : Object (Model.pubOf E).n} {i : Item (Model.pubOf E).n}
     (hx : x.msg = .item i) {t : Time} {L : Local ep (Model.pubOf E)} (h : TrackQ x t L)
     (d : Duty) (hd : ∀ u, d = .receive u → u = t) : TrackQ x t (Family.act L d).1 := by
-  have hd' : ∀ u, d = .receive u → SlotBoundAt L u := by
-    intro u hu
-    obtain rfl := hd u hu
-    rw [← h.1]
-    exact (slotBound_iff_at L).mp h.2.1
   refine ⟨?_, (tracked_inv hx).act_state (fun _ h => ⟨h.1.of_eq rfl rfl, h.2⟩) h.2 d
-    fun u hu => ⟨⟨(hd' u hu).receive_start, h.2.2⟩, fun _ _ _ _ => trivial⟩⟩
+    fun u hu => ⟨⟨SlotBoundAt.receive_start
+      (hd u hu ▸ h.1 ▸ (slotBound_iff_at L).mp h.2.1), h.2.2⟩,
+      fun _ _ _ _ => trivial⟩⟩
   rw [act_time]
   cases d with
   | receive u => exact hd u rfl
@@ -193,7 +189,7 @@ theorem deliver_tracked (nd : CallLog.EngineNode ep E) (y : V)
       rcases hS0.1 with h' | ⟨hxo, hsl⟩
       · exact ((tracked_inv hx).receive (L := S₀) ⟨hb₀, h'⟩ fun _ _ _ _ => trivial).2
       · have ht : (nd.st.inbox.foldl (fun u e => Family.process u e.1 e.2) S₀).time = t :=
-          foldl_process_time _ _
+          (time_inv t).receive (L := S₀) rfl fun _ _ _ _ => trivial
         rw [hS0.2.2, List.foldl_append, List.foldl_cons, List.foldl_nil]
         exact tracked_process_part (slotBound_inv.receive hb₀ fun _ _ _ _ => trivial) hxo hx
           (by rw [ht]; exact hsl) _
@@ -231,35 +227,18 @@ theorem tracked_persist {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Vali
   | base => exact hT
   | succ k hck ih =>
     have ih := ih (fun l h1 h2 => hnr l h1 (by omega))
-    have hsel := localDuty_selected hv y
     have hb := (pendingOK_atCut hv y k).2 k le_rfl
-    unfold Reads.atCut at ih hb ⊢
-    cases he : r.2.events[k]? with
-    | none =>
-      have hw : r.2.stateBefore (k + 1) = r.2.stateBefore k := by
-        simp [Model.Run.stateBefore, List.take_add_one, he]
-      rw [hw]
-      exact ih
-    | some e =>
+    rcases atCut_succ_cases r y k with h | ⟨t, he | ⟨o, he⟩⟩ | ⟨w, he⟩
+    · rwa [h]
+    · unfold Reads.atCut at ih hb ⊢
       rw [r.2.stateBefore_succ he]
-      cases e with
-      | tick v t =>
-        by_cases hy : y = v
-        · subst hy
-          simp only [Model.Run.step, Function.update_self]
-          exact tick_tracked r.2 _ y t hx (hb _ he) ih
-        · simpa only [Model.Run.step, Function.update_of_ne hy] using ih
-      | deliver v o t =>
-        by_cases hy : y = v
-        · subst hy
-          simp only [Model.Run.step, Function.update_self]
-          exact (deliver_tracked r.2 _ y o t hsel hx (hb _ he) (Or.inl ih)).2.2
-        · simpa only [Model.Run.step, Function.update_of_ne hy] using ih
-      | restart v t =>
-        by_cases hy : y = v
-        · subst hy
-          exact absurd he (hnr k hck (Nat.lt_succ_self k) t)
-        · simpa only [Model.Run.step, Function.update_of_ne hy] using ih
+      simp only [Model.Run.step, Function.update_self]
+      exact tick_tracked r.2 _ y t hx (hb _ he) ih
+    · unfold Reads.atCut at ih hb ⊢
+      rw [r.2.stateBefore_succ he]
+      simp only [Model.Run.step, Function.update_self]
+      exact (deliver_tracked r.2 _ y o t (localDuty_selected hv y) hx (hb _ he) (Or.inl ih)).2.2
+    · exact absurd he (hnr k hck k.lt_succ_self w)
 
 /-- **A tracked child whose parent is stored at an earlier slot, with its payload ready when the
 child binds it, is seen.** -/
