@@ -133,8 +133,10 @@ theorem store_anc_of_runExtends {r : (epbsSystem ep V).Run} (clean : CleanRun r)
   reachable_anc_of_honest_anc (honestBlocks_root_inj clean) hr hsub
     (honest_anc_of_runExtends clean.1 clean.2 h hX hXa (hsub hY) hYb) hY
 
-/-- **An early restored cast against a protected node.** The honest HEAD `v` of slot `s + 1` is
-cast at entry `p` of event `i`, before `ts (s + 1) + Δ`, from the call store `st`. -/
+/-- **An early restored cast whose store does not hold the protected block as viable.** The honest
+HEAD `v` of slot `s + 1` is cast at entry `p` of event `i`, before `ts (s + 1) + Δ`, from the call
+store `st`, which holds the block `Bx` of the protected node `P`, but not as a viable block. (When
+`Bx` is viable, the walk to `P` needs none of this.) -/
 structure EarlyCast (r : (epbsSystem ep V).Run) (b₁ : Time) (v : HeadVote (Fintype.card V))
     (i p s : Nat) (q : Tally (Fintype.card V)) (P : Node) (Bx : Beacon (Fintype.card V))
     (st : Goldilocks.Store (Family.params (Reads.atCut r (r.2.key v.signer) i)).toParams
