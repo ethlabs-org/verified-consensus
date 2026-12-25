@@ -1,0 +1,1685 @@
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields :: tryHead_ind (iter 1)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/CallFields.lean:191:4: Type mismatch
+  walk lk q hk hn
+has type
+  Q
+    ({ tallies := q :: A.tallies, declarations := A.declarations, heads := A.heads, ptc := A.ptc, blocks := A.blocks,
+        proposalReceipts := A.proposalReceipts, envelopes := A.envelopes, observations := A.observations, locks := lk,
+        latestConfirmed := A.latestConfirmed, saved := A.saved, restartTime := A.restartTime, voted := ↑(sp.slot t),
+        sampledSlot := A.sampledSlot, mayHead := A.mayHead, mayPtc := A.mayPtc, offers := A.offers,
+        proposerKey := A.proposerKey, input := A.input },
+      [])
+but is expected to have type
+  Q (A, [])
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.MsgAdmit :: tryHead_emits_self (iter 1)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Service/MsgAdmit.lean:149:6: Tactic `rewrite` failed: Did not find an occurrence of the pattern
+  ?m.156 ∈ [?m.157]
+in the target expression
+  em ∈
+    (if ¬A.mayHead (sp.slot t) = true then
+        ({ tallies := (walk sp A Φ t false).1.tallies, declarations := (walk sp A Φ t false).1.declarations,
+            heads := (walk sp A Φ t false).1.heads, ptc := (walk sp A Φ t false).1.ptc,
+            blocks := (walk sp A Φ t false).1.blocks, proposalReceipts := (walk sp A Φ t false).1.proposalReceipts,
+            envelopes := (walk sp A Φ t false).1.envelopes, observations := (walk sp A Φ t false).1.observations,
+            locks := (walk sp A Φ t false).1.locks, latestConfirmed := (walk sp A Φ t false).1.latestConfirmed,
+            saved := (walk sp A Φ t false).1.saved, restartTime := (walk sp A Φ t false).1.restartTime,
+            voted := ↑(sp.slot t), sampledSlot := (walk sp A Φ t false).1.sampledSlot,
+            mayHead := (walk sp A Φ t false).1.mayHead, mayPtc := (walk sp A Φ t false).1.mayPtc,
+            offers := (walk sp A Φ t false).1.offers, proposerKey := (walk sp A Φ t false).1.proposerKey,
+            input := (walk sp A Φ t false).1.input },
+          [])
+      else
+        (optimistic sp
+            (receive sp
+              {
+                tallies :=
+                  List.modifyHead
+                    (fun q ↦
+                      { kind := q.kind, frame := q.frame, time := q.time, slot := q.slot, heads := q.heads,
+                        ptc := q.ptc,
+                        emittedHead :=
+                          some
+                            { signer := k, slot := sp.slot t,
+                              target :=
+                                if
+                                    ∀ C ∈ Φ.tree,
+                                      Extends Φ { root := C.root, status := Status.full } (walk sp A Φ t false).2.1 →
+                                        ReadyPayload C A.holds
+                                          (fun p ↦
+                                            ∃ u < sp.ts ↑(sp.slot t) + sp.Δ,
+                                              ({ slot := p.slot, root := p.root, digest := p.payload }, u) ∈
+                                                A.observations)
+                                          id then
+                                  (walk sp A Φ t false).2.1
+                                else
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.MsgAdmit :: tryHead_newHeld (iter 1)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Service/MsgAdmit.lean:127:47: Application type mismatch: The argument
+  hh
+has type
+  (epbsAC sp).holdsMsg (A, []).1 m
+but is expected to have type
+  (epbsAC sp).holdsMsg U m
+in the application
+  (holdsMsg_samePools sp hU m).mp hh
+
+== ConsensusLean.Instances.EpbsGoldilocks.Proofs.HeadViability.Main :: tryHead_ok (iter 1)
+ConsensusLean/Instances/EpbsGoldilocks/Proofs/HeadViability/Main.lean:290:10: Tactic `rewrite` failed: Did not find an occurrence of the pattern
+  ?m.113 ∈ [?m.114]
+in the target expression
+  e ∈
+    (if ¬A.mayHead (sp.slot t) = true then
+        ({ tallies := U.tallies, declarations := U.declarations, heads := U.heads, ptc := U.ptc, blocks := U.blocks,
+            proposalReceipts := U.proposalReceipts, envelopes := U.envelopes, observations := U.observations,
+            locks := U.locks, latestConfirmed := U.latestConfirmed, saved := U.saved, restartTime := U.restartTime,
+            voted := ↑(sp.slot t), sampledSlot := U.sampledSlot, mayHead := U.mayHead, mayPtc := U.mayPtc,
+            offers := U.offers, proposerKey := U.proposerKey, input := U.input },
+          [])
+      else
+        (AC.optimistic sp
+            (AC.receive sp
+              {
+                tallies :=
+                  List.modifyHead
+                    (fun q ↦
+                      { kind := q.kind, frame := q.frame, time := q.time, slot := q.slot, heads := q.heads,
+                        ptc := q.ptc,
+                        emittedHead :=
+                          some
+                            { signer := self, slot := sp.slot t,
+                              target :=
+                                if
+                                    ∀ C ∈ Φ.tree,
+                                      Extends Φ { root := C.root, status := Status.full } H →
+                                        ReadyPayload C A.holds
+                                          (fun p ↦
+                                            ∃ u < sp.ts ↑(sp.slot t) + sp.Δ,
+                                              ({ slot := p.slot, root := p.root, digest := p.payload }, u) ∈
+                                                A.observations)
+                                          id then
+                                  H
+                                else
+                                  (Confirmation.deepest Φ fun x ↦
+                                        Extends Φ { root := Φ.F.root, status := Status.pending } x ∧
+                                          Extends Φ x H ∧
+                                            ∀ C ∈ Φ.tree,
+                                              Extends Φ { root := C.root, status := Status.full } x →
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Envelopes :: tryHead_logs (iter 2)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Adequate/Envelopes.lean:51:4: Type mismatch
+  hU
+has type
+  payloadLogs U = payloadLogs A
+but is expected to have type
+  payloadLogs (A, []).1 = payloadLogs A
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Locks :: tryHead_locks (iter 2)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Batch/Locks.lean:361:32: Application type mismatch: The argument
+  hl
+has type
+  l ∈ (A, []).1.locks
+but is expected to have type
+  l ∈ U.locks
+in the application
+  Or.inl hl
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.OwnHeadProvenance :: tryHead_votedStep (iter 2)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/OwnHeadProvenance.lean:71:16: Application type mismatch: The argument
+  rfl
+has type
+  ?m.78 = ?m.78
+but is expected to have type
+  (A, []).1.voted = ↑(sp.slot t)
+in the application
+  Or.inr rfl
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.TallySlot :: tryHead_tallyExt (iter 2)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Service/TallySlot.lean:91:16: Application type mismatch: The argument
+  hx
+has type
+  U.tallies = x :: A.tallies
+but is expected to have type
+  (A, []).1.tallies = ?m.90 :: A.tallies
+in the application
+  TallyExt.cons hx
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Tick :: tryHead_late (iter 2)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/SleepyRows/Tick.lean:92:39: unsolved goals
+sp : ACParams
+A : State sp.n
+Φ : Frame sp.n
+t : Time
+self : Fin sp.n
+hΔ : 0 < sp.Δ
+h : sp.ts ↑(sp.slot t) + 2 * sp.Δ ≤ t
+hd : sp.ts ↑(sp.slot t) + sp.Δ < t
+⊢ (if ¬joined sp A t then (A, []) else (A, [])) = (A, [])
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockChain :: step_locks_ind (iter 3)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/LockChain.lean:297:6: Type mismatch
+  hw
+has type
+  Q (W, H, d).1.locks
+but is expected to have type
+  Q (U, []).1.locks
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.NextComparable :: tryHead_target_extends (iter 3)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Batch/NextComparable.lean:139:38: Application type mismatch: The argument
+  he
+has type
+  e ∈
+    (if ¬A.mayHead (sp.slot t) = true then
+        ({ tallies := U.tallies, declarations := U.declarations, heads := U.heads, ptc := U.ptc, blocks := U.blocks,
+            proposalReceipts := U.proposalReceipts, envelopes := U.envelopes, observations := U.observations,
+            locks := U.locks, latestConfirmed := U.latestConfirmed, saved := U.saved, restartTime := U.restartTime,
+            voted := ↑(sp.slot t), sampledSlot := U.sampledSlot, mayHead := U.mayHead, mayPtc := U.mayPtc,
+            offers := U.offers, proposerKey := U.proposerKey, input := U.input },
+          [])
+      else
+        (optimistic sp
+            (receive sp
+              {
+                tallies :=
+                  List.modifyHead
+                    (fun q ↦
+                      { kind := q.kind, frame := q.frame, time := q.time, slot := q.slot, heads := q.heads,
+                        ptc := q.ptc,
+                        emittedHead :=
+                          some
+                            { signer := self, slot := sp.slot t,
+                              target :=
+                                if
+                                    ∀ C ∈ Φ.tree,
+                                      Extends Φ { root := C.root, status := Status.full } H →
+                                        ReadyPayload C A.holds
+                                          (fun p ↦
+                                            ∃ u < sp.ts ↑(sp.slot t) + sp.Δ,
+                                              ({ slot := p.slot, root := p.root, digest := p.payload }, u) ∈
+                                                A.observations)
+                                          id then
+                                  H
+                                else
+                                  (Confirmation.deepest Φ fun x ↦
+                                        Extends Φ { root := Φ.F.root, status := Status.pending } x ∧
+                                          Extends Φ x H ∧
+                                            ∀ C ∈ Φ.tree,
+                                              Extends Φ { root := C.root, status := Status.full } x →
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.RecordWriter :: write_step (iter 3)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/Compat/RecordWriter.lean:138:21: Type mismatch
+  hl
+has type
+  G U.latestConfirmed
+but is expected to have type
+  G (B, []).1.latestConfirmed
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Outcome.CallReplay :: tryHead_tallies_append (iter 3)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/Outcome/CallReplay.lean:196:4: `simp` made no progress
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Outcome.CallReplay :: head_tally_of_tryHead (iter 3)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/Outcome/CallReplay.lean:90:38: Application type mismatch: The argument
+  hem
+has type
+  em ∈
+    (if ¬A.mayHead (sp.slot t) = true then
+        ({ tallies := U.tallies, declarations := U.declarations, heads := U.heads, ptc := U.ptc, blocks := U.blocks,
+            proposalReceipts := U.proposalReceipts, envelopes := U.envelopes, observations := U.observations,
+            locks := U.locks, latestConfirmed := U.latestConfirmed, saved := U.saved, restartTime := U.restartTime,
+            voted := ↑(sp.slot t), sampledSlot := U.sampledSlot, mayHead := U.mayHead, mayPtc := U.mayPtc,
+            offers := U.offers, proposerKey := U.proposerKey, input := U.input },
+          [])
+      else
+        (AC.optimistic sp
+            (AC.receive sp
+              {
+                tallies :=
+                  List.modifyHead
+                    (fun q ↦
+                      { kind := q.kind, frame := q.frame, time := q.time, slot := q.slot, heads := q.heads,
+                        ptc := q.ptc,
+                        emittedHead :=
+                          some
+                            { signer := self, slot := sp.slot t,
+                              target :=
+                                if
+                                    ∀ C ∈ Φ.tree,
+                                      Extends Φ { root := C.root, status := Status.full } H →
+                                        ReadyPayload C A.holds
+                                          (fun p ↦
+                                            ∃ u < sp.ts ↑(sp.slot t) + sp.Δ,
+                                              ({ slot := p.slot, root := p.root, digest := p.payload }, u) ∈
+                                                A.observations)
+                                          id then
+                                  H
+                                else
+                                  (Confirmation.deepest Φ fun x ↦
+                                        Extends Φ { root := Φ.F.root, status := Status.pending } x ∧
+                                          Extends Φ x H ∧
+                                            ∀ C ∈ Φ.tree,
+                                              Extends Φ { root := C.root, status := Status.full } x →
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.ProposerTally :: quiet_tryHead (iter 3)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/ProposerTally.lean:195:21: Application type mismatch: The argument
+  rfl
+has type
+  ?m.38 = ?m.38
+but is expected to have type
+  (A, []).1.tallies = [?m.33] ++ A.tallies
+in the application
+  And.intro rfl
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.PendingRun :: tryHead_vote (iter 3)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Service/PendingRun.lean:208:38: Application type mismatch: The argument
+  hem
+has type
+  em ∈
+    (if ¬A.mayHead (sp.slot t) = true then
+        ({ tallies := (AC.walk sp A Φ t false).1.tallies, declarations := (AC.walk sp A Φ t false).1.declarations,
+            heads := (AC.walk sp A Φ t false).1.heads, ptc := (AC.walk sp A Φ t false).1.ptc,
+            blocks := (AC.walk sp A Φ t false).1.blocks,
+            proposalReceipts := (AC.walk sp A Φ t false).1.proposalReceipts,
+            envelopes := (AC.walk sp A Φ t false).1.envelopes, observations := (AC.walk sp A Φ t false).1.observations,
+            locks := (AC.walk sp A Φ t false).1.locks, latestConfirmed := (AC.walk sp A Φ t false).1.latestConfirmed,
+            saved := (AC.walk sp A Φ t false).1.saved, restartTime := (AC.walk sp A Φ t false).1.restartTime,
+            voted := ↑(sp.slot t), sampledSlot := (AC.walk sp A Φ t false).1.sampledSlot,
+            mayHead := (AC.walk sp A Φ t false).1.mayHead, mayPtc := (AC.walk sp A Φ t false).1.mayPtc,
+            offers := (AC.walk sp A Φ t false).1.offers, proposerKey := (AC.walk sp A Φ t false).1.proposerKey,
+            input := (AC.walk sp A Φ t false).1.input },
+          [])
+      else
+        (AC.optimistic sp
+            (AC.receive sp
+              {
+                tallies :=
+                  List.modifyHead
+                    (fun q ↦
+                      { kind := q.kind, frame := q.frame, time := q.time, slot := q.slot, heads := q.heads,
+                        ptc := q.ptc,
+                        emittedHead :=
+                          some
+                            { signer := k, slot := sp.slot t,
+                              target :=
+                                if
+                                    ∀ C ∈ Φ.tree,
+                                      Extends Φ { root := C.root, status := Status.full } (AC.walk sp A Φ t false).2.1 →
+                                        ReadyPayload C A.holds
+                                          (fun p ↦
+                                            ∃ u < sp.ts ↑(sp.slot t) + sp.Δ,
+                                              ({ slot := p.slot, root := p.root, digest := p.payload }, u) ∈
+                                                A.observations)
+                                          id then
+                                  (AC.walk sp A Φ t false).2.1
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.ArmedLock :: tryHead_keeps_armed_lock (iter 4)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/ArmedLock.lean:124:19: Application type mismatch: The argument
+  hw
+has type
+  { target := x, slot := l.slot, fast := l.fast, expiry := l.expiry } ∈ U.locks
+but is expected to have type
+  { target := x, slot := l.slot, fast := l.fast, expiry := l.expiry } ∈ (A, []).1.locks
+in the application
+  ⟨hax, hw⟩
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.RunInvariants :: PoolBacked.tryHead (iter 4)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/RunInvariants.lean:159:6: Tactic `rewrite` failed: Did not find an occurrence of the pattern
+  (AC.optimistic sp ?m.45 Φ t).heads
+in the target expression
+  (∀
+      a ∈
+        (if ¬A.mayHead (sp.slot t) = true then
+              ({ tallies := (AC.walk sp A Φ t false).1.tallies, declarations := (AC.walk sp A Φ t false).1.declarations,
+                  heads := (AC.walk sp A Φ t false).1.heads, ptc := (AC.walk sp A Φ t false).1.ptc,
+                  blocks := (AC.walk sp A Φ t false).1.blocks,
+                  proposalReceipts := (AC.walk sp A Φ t false).1.proposalReceipts,
+                  envelopes := (AC.walk sp A Φ t false).1.envelopes,
+                  observations := (AC.walk sp A Φ t false).1.observations, locks := (AC.walk sp A Φ t false).1.locks,
+                  latestConfirmed := (AC.walk sp A Φ t false).1.latestConfirmed,
+                  saved := (AC.walk sp A Φ t false).1.saved, restartTime := (AC.walk sp A Φ t false).1.restartTime,
+                  voted := ↑(sp.slot t), sampledSlot := (AC.walk sp A Φ t false).1.sampledSlot,
+                  mayHead := (AC.walk sp A Φ t false).1.mayHead, mayPtc := (AC.walk sp A Φ t false).1.mayPtc,
+                  offers := (AC.walk sp A Φ t false).1.offers, proposerKey := (AC.walk sp A Φ t false).1.proposerKey,
+                  input := (AC.walk sp A Φ t false).1.input },
+                [])
+            else
+              (AC.optimistic sp
+                  (AC.receive sp
+                    {
+                      tallies :=
+                        List.modifyHead
+                          (fun q ↦
+                            { kind := q.kind, frame := q.frame, time := q.time, slot := q.slot, heads := q.heads,
+                              ptc := q.ptc,
+                              emittedHead :=
+                                some
+                                  { signer := k, slot := sp.slot t,
+                                    target :=
+                                      if
+                                          ∀ C ∈ Φ.tree,
+                                            Extends Φ { root := C.root, status := Status.full }
+                                                (AC.walk sp A Φ t false).2.1 →
+                                              ReadyPayload C A.holds
+                                                (fun p ↦
+                                                  ∃ u < sp.ts ↑(sp.slot t) + sp.Δ,
+                                                    ({ slot := p.slot, root := p.root, digest := p.payload }, u) ∈
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.RunInvariants :: tryHead_cast (iter 4)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/RunInvariants.lean:36:88: unsolved goals
+case isFalse
+sp : Goldilocks.AC.ACParams
+A : State sp.n
+Φ : Frame sp.n
+t : Time
+self : Fin sp.n
+hgate : ¬¬AC.joined sp A t
+⊢ ∃ qs,
+    (if A.voted = ↑(sp.slot t) ∨ sp.ts ↑(sp.slot t) + sp.Δ < t then (A, [])
+            else
+              if
+                  t < sp.ts ↑(sp.slot t) + sp.Δ ∧
+                    (sp.slot t = 0 ∨
+                      (AC.walk sp A Φ t false).2.2.head.slot ≠ sp.slot t ∨
+                        ¬∀ C ∈ Φ.tree,
+                            Extends Φ { root := C.root, status := Status.full } (AC.walk sp A Φ t false).2.1 →
+                              ReadyPayload C A.holds
+                                (fun p ↦
+                                  ∃ u < sp.ts ↑(sp.slot t) + sp.Δ,
+                                    ({ slot := p.slot, root := p.root, digest := p.payload }, u) ∈ A.observations)
+                                id) then
+                (A, [])
+              else
+                if ¬A.mayHead (sp.slot t) = true then
+                  ({ tallies := (AC.walk sp A Φ t false).1.tallies,
+                      declarations := (AC.walk sp A Φ t false).1.declarations,
+                      heads := (AC.walk sp A Φ t false).1.heads, ptc := (AC.walk sp A Φ t false).1.ptc,
+                      blocks := (AC.walk sp A Φ t false).1.blocks,
+                      proposalReceipts := (AC.walk sp A Φ t false).1.proposalReceipts,
+                      envelopes := (AC.walk sp A Φ t false).1.envelopes,
+                      observations := (AC.walk sp A Φ t false).1.observations,
+                      locks := (AC.walk sp A Φ t false).1.locks,
+                      latestConfirmed := (AC.walk sp A Φ t false).1.latestConfirmed,
+                      saved := (AC.walk sp A Φ t false).1.saved, restartTime := (AC.walk sp A Φ t false).1.restartTime,
+                      voted := ↑(sp.slot t), sampledSlot := (AC.walk sp A Φ t false).1.sampledSlot,
+                      mayHead := (AC.walk sp A Φ t false).1.mayHead, mayPtc := (AC.walk sp A Φ t false).1.mayPtc,
+                      offers := (AC.walk sp A Φ t false).1.offers,
+                      proposerKey := (AC.walk sp A Φ t false).1.proposerKey,
+                      input := (AC.walk sp A Φ t false).1.input },
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.WalkStable :: tryHead_nil_iff (iter 4)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/WalkStable.lean:341:69: unsolved goals
+case neg
+sp : ACParams
+A : State sp.n
+Φ : Frame sp.n
+t : Time
+self : Fin sp.n
+U : State sp.n
+H : Node
+d : Goldilocks.DutyHead sp.n (List (Goldilocks.FG.Att sp.n)) (Header sp.n)
+h1 : ¬joined sp A t
+⊢ (A, []).2 = [] ↔
+    (¬joined sp A t ∨ A.voted = ↑(sp.slot t) ∨ sp.ts ↑(sp.slot t) + sp.Δ < t) ∨
+      t < sp.ts ↑(sp.slot t) + sp.Δ ∧
+          (sp.slot t = 0 ∨
+            d.head.slot ≠ sp.slot t ∨
+              ¬∀ C ∈ Φ.tree,
+                  Extends Φ { root := C.root, status := Status.full } H →
+                    ReadyPayload C A.holds
+                      (fun p ↦
+                        ∃ u < sp.ts ↑(sp.slot t) + sp.Δ,
+                          ({ slot := p.slot, root := p.root, digest := p.payload }, u) ∈ A.observations)
+                      id) ∨
+        ¬A.mayHead (sp.slot t) = true
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Head :: tryHead_full_target (iter 4)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Adequate/Head.lean:29:38: Application type mismatch: The argument
+  he
+has type
+  e ∈
+    (if ¬A.mayHead (sp.slot t) = true then
+        ({ tallies := (AC.walk sp A Φ t false).1.tallies, declarations := (AC.walk sp A Φ t false).1.declarations,
+            heads := (AC.walk sp A Φ t false).1.heads, ptc := (AC.walk sp A Φ t false).1.ptc,
+            blocks := (AC.walk sp A Φ t false).1.blocks,
+            proposalReceipts := (AC.walk sp A Φ t false).1.proposalReceipts,
+            envelopes := (AC.walk sp A Φ t false).1.envelopes, observations := (AC.walk sp A Φ t false).1.observations,
+            locks := (AC.walk sp A Φ t false).1.locks, latestConfirmed := (AC.walk sp A Φ t false).1.latestConfirmed,
+            saved := (AC.walk sp A Φ t false).1.saved, restartTime := (AC.walk sp A Φ t false).1.restartTime,
+            voted := ↑(sp.slot t), sampledSlot := (AC.walk sp A Φ t false).1.sampledSlot,
+            mayHead := (AC.walk sp A Φ t false).1.mayHead, mayPtc := (AC.walk sp A Φ t false).1.mayPtc,
+            offers := (AC.walk sp A Φ t false).1.offers, proposerKey := (AC.walk sp A Φ t false).1.proposerKey,
+            input := (AC.walk sp A Φ t false).1.input },
+          [])
+      else
+        (AC.optimistic sp
+            (AC.receive sp
+              {
+                tallies :=
+                  List.modifyHead
+                    (fun q ↦
+                      { kind := q.kind, frame := q.frame, time := q.time, slot := q.slot, heads := q.heads,
+                        ptc := q.ptc,
+                        emittedHead :=
+                          some
+                            { signer := k, slot := sp.slot t,
+                              target :=
+                                if
+                                    ∀ C ∈ Φ.tree,
+                                      Extends Φ { root := C.root, status := Status.full } (AC.walk sp A Φ t false).2.1 →
+                                        ReadyPayload C A.holds
+                                          (fun p ↦
+                                            ∃ u < sp.ts ↑(sp.slot t) + sp.Δ,
+                                              ({ slot := p.slot, root := p.root, digest := p.payload }, u) ∈
+                                                A.observations)
+                                          id then
+                                  (AC.walk sp A Φ t false).2.1
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Ptc :: ptc_tryHead (iter 4)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Adequate/Ptc.lean:124:4: Type mismatch
+  hw
+has type
+  PtcAppend A (AC.walk sp A Φ t false).1 t Φ.tree
+but is expected to have type
+  PtcAppend A (A, []).1 t Φ.tree
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.LockLine :: callWrite_tryHead (iter 4)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Batch/LockLine.lean:145:27: Application type mismatch: The argument
+  hq
+has type
+  U.tallies = q :: A.tallies
+but is expected to have type
+  (A, []).1.tallies = q :: A.tallies
+in the application
+  CallWrite.walk q hq
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Carry :: tryHead_target_of_walk (iter 4)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/Compat/Carry.lean:238:38: Application type mismatch: The argument
+  he
+has type
+  e ∈
+    (if ¬A.mayHead (sp.slot t) = true then
+        ({ tallies := U.tallies, declarations := U.declarations, heads := U.heads, ptc := U.ptc, blocks := U.blocks,
+            proposalReceipts := U.proposalReceipts, envelopes := U.envelopes, observations := U.observations,
+            locks := U.locks, latestConfirmed := U.latestConfirmed, saved := U.saved, restartTime := U.restartTime,
+            voted := ↑(sp.slot t), sampledSlot := U.sampledSlot, mayHead := U.mayHead, mayPtc := U.mayPtc,
+            offers := U.offers, proposerKey := U.proposerKey, input := U.input },
+          [])
+      else
+        (optimistic sp
+            (receive sp
+              {
+                tallies :=
+                  List.modifyHead
+                    (fun q ↦
+                      { kind := q.kind, frame := q.frame, time := q.time, slot := q.slot, heads := q.heads,
+                        ptc := q.ptc,
+                        emittedHead :=
+                          some
+                            { signer := self, slot := sp.slot t,
+                              target :=
+                                if
+                                    ∀ C ∈ Φ.tree,
+                                      Extends Φ { root := C.root, status := Status.full } H →
+                                        ReadyPayload C A.holds
+                                          (fun p ↦
+                                            ∃ u < sp.ts ↑(sp.slot t) + sp.Δ,
+                                              ({ slot := p.slot, root := p.root, digest := p.payload }, u) ∈
+                                                A.observations)
+                                          id then
+                                  H
+                                else
+                                  (Confirmation.deepest Φ fun x ↦
+                                        Extends Φ { root := Φ.F.root, status := Status.pending } x ∧
+                                          Extends Φ x H ∧
+                                            ∀ C ∈ Φ.tree,
+                                              Extends Φ { root := C.root, status := Status.full } x →
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.RecordCovers :: covers_tryHead (iter 4)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/Compat/RecordCovers.lean:169:29: Application type mismatch: The argument
+  rfl
+has type
+  ?m.204 = ?m.204
+but is expected to have type
+  (A, []).1.latestConfirmed = U.latestConfirmed
+in the application
+  covers_keep hw ?m.202 rfl
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.LockStep :: step_heads_stamp (iter 5)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/Compat/LockStep.lean:373:10: Tactic `rewrite` failed: Did not find an occurrence of the pattern
+  (AC.optimistic ?m.354 ?m.355 ?m.356 ?m.357).heads
+in the target expression
+  e ∈
+    (if ¬U.mayHead (sp.slot t) = true then
+          ({ tallies := W.tallies, declarations := W.declarations, heads := W.heads, ptc := W.ptc, blocks := W.blocks,
+              proposalReceipts := W.proposalReceipts, envelopes := W.envelopes, observations := W.observations,
+              locks := W.locks, latestConfirmed := W.latestConfirmed, saved := W.saved, restartTime := W.restartTime,
+              voted := ↑(sp.slot t), sampledSlot := W.sampledSlot, mayHead := W.mayHead, mayPtc := W.mayPtc,
+              offers := W.offers, proposerKey := W.proposerKey, input := W.input },
+            [])
+        else
+          (AC.optimistic sp
+              (AC.receive sp
+                {
+                  tallies :=
+                    List.modifyHead
+                      (fun q ↦
+                        { kind := q.kind, frame := q.frame, time := q.time, slot := q.slot, heads := q.heads,
+                          ptc := q.ptc,
+                          emittedHead :=
+                            some
+                              { signer := self, slot := sp.slot t,
+                                target :=
+                                  if
+                                      ∀ C ∈ (eraseFrame Ψ).tree,
+                                        Extends (eraseFrame Ψ) { root := C.root, status := Status.full } H →
+                                          ReadyPayload C U.holds
+                                            (fun p ↦
+                                              ∃ u < sp.ts ↑(sp.slot t) + sp.Δ,
+                                                ({ slot := p.slot, root := p.root, digest := p.payload }, u) ∈
+                                                  U.observations)
+                                            id then
+                                    H
+                                  else
+                                    (Confirmation.deepest (eraseFrame Ψ) fun x ↦
+                                          Extends (eraseFrame Ψ)
+                                              { root := (eraseFrame Ψ).F.root, status := Status.pending } x ∧
+                                            Extends (eraseFrame Ψ) x H ∧
+                                              ∀ C ∈ (eraseFrame Ψ).tree,
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.LockStep :: lockStep_tryHead (iter 5)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/Compat/LockStep.lean:216:23: Application type mismatch: The argument
+  rfl
+has type
+  ?m.111 = ?m.111
+but is expected to have type
+  (A, []).1.locks = U.locks
+in the application
+  LockStep.congr hW ?m.109 rfl
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.OwnEmission :: emitStep_tryHead (iter 5)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/Compat/OwnEmission.lean:118:17: Application type mismatch: The argument
+  hU
+has type
+  U.tallies = q₀ :: A.tallies
+but is expected to have type
+  (A, []).1.tallies = [q₀] ++ A.tallies
+in the application
+  And.intro hU
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.LockWrite :: writeStep_tryHead (iter 6)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/Compat/LockWrite.lean:298:36: Application type mismatch: The argument
+  hq
+has type
+  U.tallies = q :: A.tallies
+but is expected to have type
+  (A, []).1.tallies = [q] ++ A.tallies
+in the application
+  And.intro hq
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.PoolSeats :: tryHead_emits (iter 6)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/Compat/PoolSeats.lean:97:6: Tactic `rewrite` failed: Did not find an occurrence of the pattern
+  ?m.161 ∈ [?m.162]
+in the target expression
+  e ∈
+    (if ¬A.mayHead (sp.slot t) = true then
+        ({ tallies := (AC.walk sp A Φ t false).1.tallies, declarations := (AC.walk sp A Φ t false).1.declarations,
+            heads := (AC.walk sp A Φ t false).1.heads, ptc := (AC.walk sp A Φ t false).1.ptc,
+            blocks := (AC.walk sp A Φ t false).1.blocks,
+            proposalReceipts := (AC.walk sp A Φ t false).1.proposalReceipts,
+            envelopes := (AC.walk sp A Φ t false).1.envelopes, observations := (AC.walk sp A Φ t false).1.observations,
+            locks := (AC.walk sp A Φ t false).1.locks, latestConfirmed := (AC.walk sp A Φ t false).1.latestConfirmed,
+            saved := (AC.walk sp A Φ t false).1.saved, restartTime := (AC.walk sp A Φ t false).1.restartTime,
+            voted := ↑(sp.slot t), sampledSlot := (AC.walk sp A Φ t false).1.sampledSlot,
+            mayHead := (AC.walk sp A Φ t false).1.mayHead, mayPtc := (AC.walk sp A Φ t false).1.mayPtc,
+            offers := (AC.walk sp A Φ t false).1.offers, proposerKey := (AC.walk sp A Φ t false).1.proposerKey,
+            input := (AC.walk sp A Φ t false).1.input },
+          [])
+      else
+        (AC.optimistic sp
+            (AC.receive sp
+              {
+                tallies :=
+                  List.modifyHead
+                    (fun q ↦
+                      { kind := q.kind, frame := q.frame, time := q.time, slot := q.slot, heads := q.heads,
+                        ptc := q.ptc,
+                        emittedHead :=
+                          some
+                            { signer := k, slot := sp.slot t,
+                              target :=
+                                if
+                                    ∀ C ∈ Φ.tree,
+                                      Extends Φ { root := C.root, status := Status.full } (AC.walk sp A Φ t false).2.1 →
+                                        ReadyPayload C A.holds
+                                          (fun p ↦
+                                            ∃ u < sp.ts ↑(sp.slot t) + sp.Δ,
+                                              ({ slot := p.slot, root := p.root, digest := p.payload }, u) ∈
+                                                A.observations)
+                                          id then
+                                  (AC.walk sp A Φ t false).2.1
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.PoolSeats :: tryHead_mayHead (iter 6)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/Compat/PoolSeats.lean:52:4: Type mismatch
+  hU
+has type
+  U.mayHead = A.mayHead
+but is expected to have type
+  (A, []).1.mayHead = A.mayHead
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayFrame :: tryHead_new (iter 6)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/HeadRelayFrame.lean:530:85: unsolved goals
+case isFalse
+sp : Goldilocks.AC.ACParams
+A : State sp.n
+Φ : Frame sp.n
+t : Time
+i : Fin sp.n
+hgate : ¬¬joined sp A t
+⊢ NewWith
+    (fun q ↦
+      OptAt Φ t
+          (if A.voted = ↑(sp.slot t) ∨ sp.ts ↑(sp.slot t) + sp.Δ < t then (A, [])
+            else
+              if
+                  t < sp.ts ↑(sp.slot t) + sp.Δ ∧
+                    (sp.slot t = 0 ∨
+                      (walk sp A Φ t false).2.2.head.slot ≠ sp.slot t ∨
+                        ¬∀ C ∈ Φ.tree,
+                            Extends Φ { root := C.root, status := Status.full } (walk sp A Φ t false).2.1 →
+                              ReadyPayload C A.holds
+                                (fun p ↦
+                                  ∃ u < sp.ts ↑(sp.slot t) + sp.Δ,
+                                    ({ slot := p.slot, root := p.root, digest := p.payload }, u) ∈ A.observations)
+                                id) then
+                (A, [])
+              else
+                if ¬A.mayHead (sp.slot t) = true then
+                  ({ tallies := (walk sp A Φ t false).1.tallies, declarations := (walk sp A Φ t false).1.declarations,
+                      heads := (walk sp A Φ t false).1.heads, ptc := (walk sp A Φ t false).1.ptc,
+                      blocks := (walk sp A Φ t false).1.blocks,
+                      proposalReceipts := (walk sp A Φ t false).1.proposalReceipts,
+                      envelopes := (walk sp A Φ t false).1.envelopes,
+                      observations := (walk sp A Φ t false).1.observations, locks := (walk sp A Φ t false).1.locks,
+                      latestConfirmed := (walk sp A Φ t false).1.latestConfirmed,
+                      saved := (walk sp A Φ t false).1.saved, restartTime := (walk sp A Φ t false).1.restartTime,
+                      voted := ↑(sp.slot t), sampledSlot := (walk sp A Φ t false).1.sampledSlot,
+                      mayHead := (walk sp A Φ t false).1.mayHead, mayPtc := (walk sp A Φ t false).1.mayPtc,
+                      offers := (walk sp A Φ t false).1.offers, proposerKey := (walk sp A Φ t false).1.proposerKey,
+                      input := (walk sp A Φ t false).1.input },
+                    [])
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayFrame :: tryHead_full_ready (iter 6)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/HeadRelayFrame.lean:369:6: Invalid rewrite argument: The pattern to be substituted is a metavariable (`?m.233`) in this equality
+  ?m.233 = ?m.234
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayFrame :: tryHead_heads (iter 6)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/HeadRelayFrame.lean:170:32: Application type mismatch: The argument
+  rfl
+has type
+  ?m.111 = ?m.111
+but is expected to have type
+  Goldilocks.Emission.msg ?m.97 = Message.head ?m.94
+in the application
+  And.intro rfl
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CastInput :: tryHead_voted (iter 7)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/CastInput.lean:495:6: Tactic `rewrite` failed: Did not find an occurrence of the pattern
+  if ?m.14 ∨ A.voted = ↑(sp.slot t) ∨ ?m.17 then ?m.19 else ?m.20
+in the target expression
+  e ∈
+    (have s := sp.slot t;
+      have deadline := sp.ts ↑s + sp.Δ;
+      if ¬AC.joined sp A t then (A, [])
+      else
+        if A.voted = ↑s ∨ deadline < t then (A, [])
+        else
+          match AC.walk sp A Φ t false with
+          | (U, H, d) =>
+            have B := d.head;
+            have observed := fun p ↦
+              ∃ u < deadline, ({ slot := p.slot, root := p.root, digest := p.payload }, u) ∈ A.observations;
+            have sampled := fun C ↦ ReadyPayload C A.holds observed id;
+            have ready := fun x ↦ ∀ C ∈ Φ.tree, Extends Φ { root := C.root, status := Status.full } x → sampled C;
+            if t < deadline ∧ (s = 0 ∨ B.slot ≠ s ∨ ¬ready H) then (A, [])
+            else
+              have U :=
+                { tallies := U.tallies, declarations := U.declarations, heads := U.heads, ptc := U.ptc,
+                  blocks := U.blocks, proposalReceipts := U.proposalReceipts, envelopes := U.envelopes,
+                  observations := U.observations, locks := U.locks, latestConfirmed := U.latestConfirmed,
+                  saved := U.saved, restartTime := U.restartTime, voted := ↑s, sampledSlot := U.sampledSlot,
+                  mayHead := U.mayHead, mayPtc := U.mayPtc, offers := U.offers, proposerKey := U.proposerKey,
+                  input := U.input };
+              if ¬A.mayHead s = true then (U, [])
+              else
+                have x :=
+                  if ready H then H
+                  else
+                    (Confirmation.deepest Φ fun x ↦
+                          Extends Φ { root := Φ.F.root, status := Status.pending } x ∧ Extends Φ x H ∧ ready x).getD
+                      { root := Φ.F.root, status := Status.pending };
+                have ballot := { signer := k, slot := s, target := x };
+                have U :=
+                  {
+                    tallies :=
+                      List.modifyHead
+                        (fun q ↦
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.PtcRelayFrame :: tryHead_ptc (iter 7)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/PtcRelayFrame.lean:42:8: Tactic `rewrite` failed: Did not find an occurrence of the pattern
+  (optimistic ?m.27 ?A ?Φ ?t).ptc
+in the target expression
+  (if ¬A.mayHead (sp.slot t) = true then
+          ({ tallies := (walk sp A Φ t false).1.tallies, declarations := (walk sp A Φ t false).1.declarations,
+              heads := (walk sp A Φ t false).1.heads, ptc := (walk sp A Φ t false).1.ptc,
+              blocks := (walk sp A Φ t false).1.blocks, proposalReceipts := (walk sp A Φ t false).1.proposalReceipts,
+              envelopes := (walk sp A Φ t false).1.envelopes, observations := (walk sp A Φ t false).1.observations,
+              locks := (walk sp A Φ t false).1.locks, latestConfirmed := (walk sp A Φ t false).1.latestConfirmed,
+              saved := (walk sp A Φ t false).1.saved, restartTime := (walk sp A Φ t false).1.restartTime,
+              voted := ↑(sp.slot t), sampledSlot := (walk sp A Φ t false).1.sampledSlot,
+              mayHead := (walk sp A Φ t false).1.mayHead, mayPtc := (walk sp A Φ t false).1.mayPtc,
+              offers := (walk sp A Φ t false).1.offers, proposerKey := (walk sp A Φ t false).1.proposerKey,
+              input := (walk sp A Φ t false).1.input },
+            [])
+        else
+          (optimistic sp
+              (receive sp
+                {
+                  tallies :=
+                    List.modifyHead
+                      (fun q ↦
+                        { kind := q.kind, frame := q.frame, time := q.time, slot := q.slot, heads := q.heads,
+                          ptc := q.ptc,
+                          emittedHead :=
+                            some
+                              { signer := i, slot := sp.slot t,
+                                target :=
+                                  if
+                                      ∀ C ∈ Φ.tree,
+                                        Extends Φ { root := C.root, status := Status.full } (walk sp A Φ t false).2.1 →
+                                          ReadyPayload C A.holds
+                                            (fun p ↦
+                                              ∃ u < sp.ts ↑(sp.slot t) + sp.Δ,
+                                                ({ slot := p.slot, root := p.root, digest := p.payload }, u) ∈
+                                                  A.observations)
+                                            id then
+                                    (walk sp A Φ t false).2.1
+                                  else
+                                    (Confirmation.deepest Φ fun x ↦
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Joint :: tryHead_target_root (iter 8)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/Compat/Joint.lean:501:6: Tactic `rewrite` failed: Did not find an occurrence of the pattern
+  ?m.212 ∈ [?m.213]
+in the target expression
+  e ∈
+    (if ¬A.mayHead (sp.slot t) = true then
+        ({ tallies := U.tallies, declarations := U.declarations, heads := U.heads, ptc := U.ptc, blocks := U.blocks,
+            proposalReceipts := U.proposalReceipts, envelopes := U.envelopes, observations := U.observations,
+            locks := U.locks, latestConfirmed := U.latestConfirmed, saved := U.saved, restartTime := U.restartTime,
+            voted := ↑(sp.slot t), sampledSlot := U.sampledSlot, mayHead := U.mayHead, mayPtc := U.mayPtc,
+            offers := U.offers, proposerKey := U.proposerKey, input := U.input },
+          [])
+      else
+        (AC.optimistic sp
+            (AC.receive sp
+              {
+                tallies :=
+                  List.modifyHead
+                    (fun q ↦
+                      { kind := q.kind, frame := q.frame, time := q.time, slot := q.slot, heads := q.heads,
+                        ptc := q.ptc,
+                        emittedHead :=
+                          some
+                            { signer := self, slot := sp.slot t,
+                              target :=
+                                if
+                                    ∀ C ∈ Φ.tree,
+                                      Extends Φ { root := C.root, status := Status.full } H →
+                                        ReadyPayload C A.holds
+                                          (fun p ↦
+                                            ∃ u < sp.ts ↑(sp.slot t) + sp.Δ,
+                                              ({ slot := p.slot, root := p.root, digest := p.payload }, u) ∈
+                                                A.observations)
+                                          id then
+                                  H
+                                else
+                                  (Confirmation.deepest Φ fun x ↦
+                                        Extends Φ { root := Φ.F.root, status := Status.pending } x ∧
+                                          Extends Φ x H ∧
+                                            ∀ C ∈ Φ.tree,
+                                              Extends Φ { root := C.root, status := Status.full } x →
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.EmitOnce :: EmitOnce.tryHead (iter 8)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Service/EmitOnce.lean:125:88: unsolved goals
+case isFalse
+sp : ACParams
+A : State sp.n
+Φ : Frame sp.n
+t : Time
+self : Fin sp.n
+h : EmitOnce (sp.slot t) A
+hgate : ¬¬AC.joined sp A t
+⊢ EmitOnce (sp.slot t)
+    (if A.voted = ↑(sp.slot t) ∨ sp.ts ↑(sp.slot t) + sp.Δ < t then (A, [])
+      else
+        if
+            t < sp.ts ↑(sp.slot t) + sp.Δ ∧
+              (sp.slot t = 0 ∨
+                (AC.walk sp A Φ t false).2.2.head.slot ≠ sp.slot t ∨
+                  ¬∀ C ∈ Φ.tree,
+                      Extends Φ { root := C.root, status := Status.full } (AC.walk sp A Φ t false).2.1 →
+                        ReadyPayload C A.holds
+                          (fun p ↦
+                            ∃ u < sp.ts ↑(sp.slot t) + sp.Δ,
+                              ({ slot := p.slot, root := p.root, digest := p.payload }, u) ∈ A.observations)
+                          id) then
+          (A, [])
+        else
+          if ¬A.mayHead (sp.slot t) = true then
+            ({ tallies := (AC.walk sp A Φ t false).1.tallies, declarations := (AC.walk sp A Φ t false).1.declarations,
+                heads := (AC.walk sp A Φ t false).1.heads, ptc := (AC.walk sp A Φ t false).1.ptc,
+                blocks := (AC.walk sp A Φ t false).1.blocks,
+                proposalReceipts := (AC.walk sp A Φ t false).1.proposalReceipts,
+                envelopes := (AC.walk sp A Φ t false).1.envelopes,
+                observations := (AC.walk sp A Φ t false).1.observations, locks := (AC.walk sp A Φ t false).1.locks,
+                latestConfirmed := (AC.walk sp A Φ t false).1.latestConfirmed,
+                saved := (AC.walk sp A Φ t false).1.saved, restartTime := (AC.walk sp A Φ t false).1.restartTime,
+                voted := ↑(sp.slot t), sampledSlot := (AC.walk sp A Φ t false).1.sampledSlot,
+                mayHead := (AC.walk sp A Φ t false).1.mayHead, mayPtc := (AC.walk sp A Φ t false).1.mayPtc,
+                offers := (AC.walk sp A Φ t false).1.offers, proposerKey := (AC.walk sp A Φ t false).1.proposerKey,
+                input := (AC.walk sp A Φ t false).1.input },
+              [])
+          else
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.OffersBacked :: offers_tryHead (iter 8)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Service/OffersBacked.lean:80:6: Tactic `rewrite` failed: Did not find an occurrence of the pattern
+  (AC.optimistic sp ?m.50 ?m.51 ?m.52).offers
+in the target expression
+  (if ¬A.mayHead (sp.slot t) = true then
+            ({ tallies := (AC.walk sp A Φ t false).1.tallies, declarations := (AC.walk sp A Φ t false).1.declarations,
+                heads := (AC.walk sp A Φ t false).1.heads, ptc := (AC.walk sp A Φ t false).1.ptc,
+                blocks := (AC.walk sp A Φ t false).1.blocks,
+                proposalReceipts := (AC.walk sp A Φ t false).1.proposalReceipts,
+                envelopes := (AC.walk sp A Φ t false).1.envelopes,
+                observations := (AC.walk sp A Φ t false).1.observations, locks := (AC.walk sp A Φ t false).1.locks,
+                latestConfirmed := (AC.walk sp A Φ t false).1.latestConfirmed,
+                saved := (AC.walk sp A Φ t false).1.saved, restartTime := (AC.walk sp A Φ t false).1.restartTime,
+                voted := ↑(sp.slot t), sampledSlot := (AC.walk sp A Φ t false).1.sampledSlot,
+                mayHead := (AC.walk sp A Φ t false).1.mayHead, mayPtc := (AC.walk sp A Φ t false).1.mayPtc,
+                offers := (AC.walk sp A Φ t false).1.offers, proposerKey := (AC.walk sp A Φ t false).1.proposerKey,
+                input := (AC.walk sp A Φ t false).1.input },
+              [])
+          else
+            (AC.optimistic sp
+                (AC.receive sp
+                  {
+                    tallies :=
+                      List.modifyHead
+                        (fun q ↦
+                          { kind := q.kind, frame := q.frame, time := q.time, slot := q.slot, heads := q.heads,
+                            ptc := q.ptc,
+                            emittedHead :=
+                              some
+                                { signer := k, slot := sp.slot t,
+                                  target :=
+                                    if
+                                        ∀ C ∈ Φ.tree,
+                                          Extends Φ { root := C.root, status := Status.full }
+                                              (AC.walk sp A Φ t false).2.1 →
+                                            ReadyPayload C A.holds
+                                              (fun p ↦
+                                                ∃ u < sp.ts ↑(sp.slot t) + sp.Δ,
+                                                  ({ slot := p.slot, root := p.root, digest := p.payload }, u) ∈
+                                                    A.observations)
+                                              id then
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.SelectionTally :: tryHead_tally_of_selection (iter 8)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Sleepy/SelectionTally.lean:71:40: Application type mismatch: The argument
+  hem
+has type
+  em ∈
+    (if ¬A.mayHead (sp.slot t) = true then
+        ({ tallies := U.tallies, declarations := U.declarations, heads := U.heads, ptc := U.ptc, blocks := U.blocks,
+            proposalReceipts := U.proposalReceipts, envelopes := U.envelopes, observations := U.observations,
+            locks := U.locks, latestConfirmed := U.latestConfirmed, saved := U.saved, restartTime := U.restartTime,
+            voted := ↑(sp.slot t), sampledSlot := U.sampledSlot, mayHead := U.mayHead, mayPtc := U.mayPtc,
+            offers := U.offers, proposerKey := U.proposerKey, input := U.input },
+          [])
+      else
+        (AC.optimistic sp
+            (AC.receive sp
+              {
+                tallies :=
+                  List.modifyHead
+                    (fun q ↦
+                      { kind := q.kind, frame := q.frame, time := q.time, slot := q.slot, heads := q.heads,
+                        ptc := q.ptc,
+                        emittedHead :=
+                          some
+                            { signer := self, slot := sp.slot t,
+                              target :=
+                                if
+                                    ∀ C ∈ Φ.tree,
+                                      Extends Φ { root := C.root, status := Status.full } H →
+                                        ReadyPayload C A.holds
+                                          (fun p ↦
+                                            ∃ u < sp.ts ↑(sp.slot t) + sp.Δ,
+                                              ({ slot := p.slot, root := p.root, digest := p.payload }, u) ∈
+                                                A.observations)
+                                          id then
+                                  H
+                                else
+                                  (Confirmation.deepest Φ fun x ↦
+                                        Extends Φ { root := Φ.F.root, status := Status.pending } x ∧
+                                          Extends Φ x H ∧
+                                            ∀ C ∈ Φ.tree,
+                                              Extends Φ { root := C.root, status := Status.full } x →
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CarryCast :: tick_deadline_voted (iter 9)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/Compat/CarryCast.lean:330:40: Application type mismatch: The argument
+  hg
+has type
+  ¬¬AC.joined sp A t
+but is expected to have type
+  ¬(?m.53 ∨ A.voted = ↑(sp.slot t) ∨ ?m.56)
+in the application
+  absurd (Or.inr (Or.inl hv)) hg
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CarryCast :: step_voted (iter 9)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/Compat/CarryCast.lean:265:19: Application type mismatch: The argument
+  rfl
+has type
+  ?m.110 = ?m.110
+but is expected to have type
+  (U, []).1.voted = ↑(sp.slot t)
+in the application
+  Or.inr rfl
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CarryCast :: VotedEmits.tryHead (iter 9)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/Compat/CarryCast.lean:167:4: 'change' tactic failed, pattern
+  ↑(sp.slot t) = ↑s
+is not definitionally equal to target
+  (A, []).1.voted = ↑s
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.StatusVote :: tryHead_target_status (iter 9)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/Compat/StatusVote.lean:145:38: Application type mismatch: The argument
+  he
+has type
+  e ∈
+    (if ¬A.mayHead (sp.slot t) = true then
+        ({ tallies := U.tallies, declarations := U.declarations, heads := U.heads, ptc := U.ptc, blocks := U.blocks,
+            proposalReceipts := U.proposalReceipts, envelopes := U.envelopes, observations := U.observations,
+            locks := U.locks, latestConfirmed := U.latestConfirmed, saved := U.saved, restartTime := U.restartTime,
+            voted := ↑(sp.slot t), sampledSlot := U.sampledSlot, mayHead := U.mayHead, mayPtc := U.mayPtc,
+            offers := U.offers, proposerKey := U.proposerKey, input := U.input },
+          [])
+      else
+        (optimistic sp
+            (receive sp
+              {
+                tallies :=
+                  List.modifyHead
+                    (fun q ↦
+                      { kind := q.kind, frame := q.frame, time := q.time, slot := q.slot, heads := q.heads,
+                        ptc := q.ptc,
+                        emittedHead :=
+                          some
+                            { signer := self, slot := sp.slot t,
+                              target :=
+                                if
+                                    ∀ C ∈ Φ.tree,
+                                      Extends Φ { root := C.root, status := Status.full } H →
+                                        ReadyPayload C A.holds
+                                          (fun p ↦
+                                            ∃ u < sp.ts ↑(sp.slot t) + sp.Δ,
+                                              ({ slot := p.slot, root := p.root, digest := p.payload }, u) ∈
+                                                A.observations)
+                                          id then
+                                  H
+                                else
+                                  (Confirmation.deepest Φ fun x ↦
+                                        Extends Φ { root := Φ.F.root, status := Status.pending } x ∧
+                                          Extends Φ x H ∧
+                                            ∀ C ∈ Φ.tree,
+                                              Extends Φ { root := C.root, status := Status.full } x →
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.OptimisticRead :: tryHead_steps (iter 9)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healthy/OptimisticRead.lean:152:19: Type mismatch
+  hU ?m.136 ?m.137
+has type
+  P
+    { tallies := ?m.136, declarations := U.declarations, heads := U.heads, ptc := U.ptc, blocks := U.blocks,
+      proposalReceipts := U.proposalReceipts, envelopes := U.envelopes, observations := U.observations,
+      locks := U.locks, latestConfirmed := U.latestConfirmed, saved := U.saved, restartTime := U.restartTime,
+      voted := ?m.137, sampledSlot := U.sampledSlot, mayHead := U.mayHead, mayPtc := U.mayPtc, offers := U.offers,
+      proposerKey := U.proposerKey, input := U.input }
+but is expected to have type
+  P (A, []).1
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Outage.Timing :: tryHead_saved (iter 9)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Outage/Timing.lean:584:6: Tactic `rewrite` failed: Did not find an occurrence of the pattern
+  (optimistic ?m.28 ?A ?Φ ?t).saved
+in the target expression
+  (if ¬A.mayHead (sp.slot t) = true then
+          ({ tallies := (walk sp A Φ t false).1.tallies, declarations := (walk sp A Φ t false).1.declarations,
+              heads := (walk sp A Φ t false).1.heads, ptc := (walk sp A Φ t false).1.ptc,
+              blocks := (walk sp A Φ t false).1.blocks, proposalReceipts := (walk sp A Φ t false).1.proposalReceipts,
+              envelopes := (walk sp A Φ t false).1.envelopes, observations := (walk sp A Φ t false).1.observations,
+              locks := (walk sp A Φ t false).1.locks, latestConfirmed := (walk sp A Φ t false).1.latestConfirmed,
+              saved := (walk sp A Φ t false).1.saved, restartTime := (walk sp A Φ t false).1.restartTime,
+              voted := ↑(sp.slot t), sampledSlot := (walk sp A Φ t false).1.sampledSlot,
+              mayHead := (walk sp A Φ t false).1.mayHead, mayPtc := (walk sp A Φ t false).1.mayPtc,
+              offers := (walk sp A Φ t false).1.offers, proposerKey := (walk sp A Φ t false).1.proposerKey,
+              input := (walk sp A Φ t false).1.input },
+            [])
+        else
+          (optimistic sp
+              (receive sp
+                {
+                  tallies :=
+                    List.modifyHead
+                      (fun q ↦
+                        { kind := q.kind, frame := q.frame, time := q.time, slot := q.slot, heads := q.heads,
+                          ptc := q.ptc,
+                          emittedHead :=
+                            some
+                              { signer := self, slot := sp.slot t,
+                                target :=
+                                  if
+                                      ∀ C ∈ Φ.tree,
+                                        Extends Φ { root := C.root, status := Status.full } (walk sp A Φ t false).2.1 →
+                                          ReadyPayload C A.holds
+                                            (fun p ↦
+                                              ∃ u < sp.ts ↑(sp.slot t) + sp.Δ,
+                                                ({ slot := p.slot, root := p.root, digest := p.payload }, u) ∈
+                                                  A.observations)
+                                            id then
+                                    (walk sp A Φ t false).2.1
+                                  else
+                                    (Confirmation.deepest Φ fun x ↦
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.TargetSlot :: tryHead_targetSlot (iter 10)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/Compat/TargetSlot.lean:142:40: Application type mismatch: The argument
+  he
+has type
+  e ∈
+    (if ¬A.mayHead (sp.slot t) = true then
+        ({ tallies := U.tallies, declarations := U.declarations, heads := U.heads, ptc := U.ptc, blocks := U.blocks,
+            proposalReceipts := U.proposalReceipts, envelopes := U.envelopes, observations := U.observations,
+            locks := U.locks, latestConfirmed := U.latestConfirmed, saved := U.saved, restartTime := U.restartTime,
+            voted := ↑(sp.slot t), sampledSlot := U.sampledSlot, mayHead := U.mayHead, mayPtc := U.mayPtc,
+            offers := U.offers, proposerKey := U.proposerKey, input := U.input },
+          [])
+      else
+        (optimistic sp
+            (receive sp
+              {
+                tallies :=
+                  List.modifyHead
+                    (fun q ↦
+                      { kind := q.kind, frame := q.frame, time := q.time, slot := q.slot, heads := q.heads,
+                        ptc := q.ptc,
+                        emittedHead :=
+                          some
+                            { signer := self, slot := sp.slot t,
+                              target :=
+                                if
+                                    ∀ C ∈ Φ.tree,
+                                      Extends Φ { root := C.root, status := Status.full } H →
+                                        ReadyPayload C A.holds
+                                          (fun p ↦
+                                            ∃ u < sp.ts ↑(sp.slot t) + sp.Δ,
+                                              ({ slot := p.slot, root := p.root, digest := p.payload }, u) ∈
+                                                A.observations)
+                                          id then
+                                  H
+                                else
+                                  (Confirmation.deepest Φ fun x ↦
+                                        Extends Φ { root := Φ.F.root, status := Status.pending } x ∧
+                                          Extends Φ x H ∧
+                                            ∀ C ∈ Φ.tree,
+                                              Extends Φ { root := C.root, status := Status.full } x →
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.TargetSlot :: tryHead_refinedBelow (iter 10)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Service/TargetSlot.lean:75:38: Application type mismatch: The argument
+  he
+has type
+  e ∈
+    (if ¬A.mayHead (sp.slot t) = true then
+        ({ tallies := U.tallies, declarations := U.declarations, heads := U.heads, ptc := U.ptc, blocks := U.blocks,
+            proposalReceipts := U.proposalReceipts, envelopes := U.envelopes, observations := U.observations,
+            locks := U.locks, latestConfirmed := U.latestConfirmed, saved := U.saved, restartTime := U.restartTime,
+            voted := ↑(sp.slot t), sampledSlot := U.sampledSlot, mayHead := U.mayHead, mayPtc := U.mayPtc,
+            offers := U.offers, proposerKey := U.proposerKey, input := U.input },
+          [])
+      else
+        (optimistic sp
+            (receive sp
+              {
+                tallies :=
+                  List.modifyHead
+                    (fun q ↦
+                      { kind := q.kind, frame := q.frame, time := q.time, slot := q.slot, heads := q.heads,
+                        ptc := q.ptc,
+                        emittedHead :=
+                          some
+                            { signer := self, slot := sp.slot t,
+                              target :=
+                                if
+                                    ∀ C ∈ Φ.tree,
+                                      Extends Φ { root := C.root, status := Status.full } H →
+                                        ReadyPayload C A.holds
+                                          (fun p ↦
+                                            ∃ u < sp.ts ↑(sp.slot t) + sp.Δ,
+                                              ({ slot := p.slot, root := p.root, digest := p.payload }, u) ∈
+                                                A.observations)
+                                          id then
+                                  H
+                                else
+                                  (Confirmation.deepest Φ fun x ↦
+                                        Extends Φ { root := Φ.F.root, status := Status.pending } x ∧
+                                          Extends Φ x H ∧
+                                            ∀ C ∈ Φ.tree,
+                                              Extends Φ { root := C.root, status := Status.full } x →
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.HeadEmitted :: tryHead_head_tally (iter 10)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Sleepy/HeadEmitted.lean:105:38: Application type mismatch: The argument
+  hem
+has type
+  em ∈
+    (if ¬A.mayHead (sp.slot t) = true then
+        ({ tallies := U.tallies, declarations := U.declarations, heads := U.heads, ptc := U.ptc, blocks := U.blocks,
+            proposalReceipts := U.proposalReceipts, envelopes := U.envelopes, observations := U.observations,
+            locks := U.locks, latestConfirmed := U.latestConfirmed, saved := U.saved, restartTime := U.restartTime,
+            voted := ↑(sp.slot t), sampledSlot := U.sampledSlot, mayHead := U.mayHead, mayPtc := U.mayPtc,
+            offers := U.offers, proposerKey := U.proposerKey, input := U.input },
+          [])
+      else
+        (optimistic sp
+            (receive sp
+              {
+                tallies :=
+                  List.modifyHead
+                    (fun q ↦
+                      { kind := q.kind, frame := q.frame, time := q.time, slot := q.slot, heads := q.heads,
+                        ptc := q.ptc,
+                        emittedHead :=
+                          some
+                            { signer := self, slot := sp.slot t,
+                              target :=
+                                if
+                                    ∀ C ∈ Φ.tree,
+                                      Extends Φ { root := C.root, status := Status.full } H →
+                                        ReadyPayload C A.holds
+                                          (fun p ↦
+                                            ∃ u < sp.ts ↑(sp.slot t) + sp.Δ,
+                                              ({ slot := p.slot, root := p.root, digest := p.payload }, u) ∈
+                                                A.observations)
+                                          id then
+                                  H
+                                else
+                                  (Confirmation.deepest Φ fun x ↦
+                                        Extends Φ { root := Φ.F.root, status := Status.pending } x ∧
+                                          Extends Φ x H ∧
+                                            ∀ C ∈ Φ.tree,
+                                              Extends Φ { root := C.root, status := Status.full } x →
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Proposal :: input_tryHead (iter 10)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/SleepyRows/Proposal.lean:49:6: Tactic `rewrite` failed: Did not find an occurrence of the pattern
+  (AC.optimistic ?sp ?A ?Φ ?t).input
+in the target expression
+  (if ¬A.mayHead (sp.slot t) = true then
+          ({ tallies := (AC.walk sp A Φ t false).1.tallies, declarations := (AC.walk sp A Φ t false).1.declarations,
+              heads := (AC.walk sp A Φ t false).1.heads, ptc := (AC.walk sp A Φ t false).1.ptc,
+              blocks := (AC.walk sp A Φ t false).1.blocks,
+              proposalReceipts := (AC.walk sp A Φ t false).1.proposalReceipts,
+              envelopes := (AC.walk sp A Φ t false).1.envelopes,
+              observations := (AC.walk sp A Φ t false).1.observations, locks := (AC.walk sp A Φ t false).1.locks,
+              latestConfirmed := (AC.walk sp A Φ t false).1.latestConfirmed, saved := (AC.walk sp A Φ t false).1.saved,
+              restartTime := (AC.walk sp A Φ t false).1.restartTime, voted := ↑(sp.slot t),
+              sampledSlot := (AC.walk sp A Φ t false).1.sampledSlot, mayHead := (AC.walk sp A Φ t false).1.mayHead,
+              mayPtc := (AC.walk sp A Φ t false).1.mayPtc, offers := (AC.walk sp A Φ t false).1.offers,
+              proposerKey := (AC.walk sp A Φ t false).1.proposerKey, input := (AC.walk sp A Φ t false).1.input },
+            [])
+        else
+          (AC.optimistic sp
+              (AC.receive sp
+                {
+                  tallies :=
+                    List.modifyHead
+                      (fun q ↦
+                        { kind := q.kind, frame := q.frame, time := q.time, slot := q.slot, heads := q.heads,
+                          ptc := q.ptc,
+                          emittedHead :=
+                            some
+                              { signer := k, slot := sp.slot t,
+                                target :=
+                                  if
+                                      ∀ C ∈ Φ.tree,
+                                        Extends Φ { root := C.root, status := Status.full }
+                                            (AC.walk sp A Φ t false).2.1 →
+                                          ReadyPayload C A.holds
+                                            (fun p ↦
+                                              ∃ u < sp.ts ↑(sp.slot t) + sp.Δ,
+                                                ({ slot := p.slot, root := p.root, digest := p.payload }, u) ∈
+                                                  A.observations)
+                                            id then
+                                    (AC.walk sp A Φ t false).2.1
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CastDomain :: early_cast_target_slot (iter 11)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/Compat/CastDomain.lean:550:68: unsolved goals
+case isFalse.isFalse
+V : Type
+inst✝¹ : Fintype V
+inst✝ : DecidableEq V
+ep : EpbsParams
+r : (epbsSystem ep V).Run
+hv : (epbsSystem ep V).Valid r
+v : V
+j : ℕ
+q : Tally (Fintype.card V)
+hq : q ∈ Reads.talliesAt r v j
+a : HeadVote (Fintype.card V)
+ha : q.emittedHead = some a
+ht : q.time < 4 * r.fst.ΔAC * ↑a.slot + r.fst.ΔAC
+sp : ACParams := params (Reads.atCut r v j)
+A : State (params (Reads.atCut r v j)).n
+hs : a.slot = (params (Reads.atCut r v j)).slot q.time
+hinj : Set.InjOn Block.root q.frame.tree
+self : Fin (params (Reads.atCut r v j)).n
+e : AC.Em (params (Reads.atCut r v j))
+hm : e.msg = Message.head a
+hearly : q.time < sp.ts ↑(sp.slot q.time) + sp.Δ
+h✝ : ¬¬AC.joined (params (Reads.atCut r v j)) A q.time
+U : State sp.n
+X : Node
+d : DutyHead sp.n (List (FG.Att sp.n)) (Header sp.n)
+hw : AC.walk sp A q.frame q.time false = (U, X, d)
+B :
+  Block (params (Reads.atCut r v j)).n (List (FG.Att (params (Reads.atCut r v j)).n))
+    (Header (params (Reads.atCut r v j)).n)
+hB : B ∈ q.frame.tree
+hBr : B.root = X.root
+hbM : AC.beacon sp q.frame X ∈ q.frame.tree
+hbR : (AC.beacon sp q.frame X).root = X.root
+hb : AC.beacon sp q.frame X = B
+hd : d.head = AC.beacon sp q.frame X
+hgate :
+  ¬(A.voted = ↑((params (Reads.atCut r v j)).slot q.time) ∨
+      (params (Reads.atCut r v j)).ts ↑((params (Reads.atCut r v j)).slot q.time) + (params (Reads.atCut r v j)).Δ <
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.OptimisticWriteLock :: tryHead_emit (iter 11)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/Compat/OptimisticWriteLock.lean:105:40: Application type mismatch: The argument
+  hh
+has type
+  h ∈
+    (if ¬A.mayHead (sp.slot t) = true then
+        ({ tallies := U.tallies, declarations := U.declarations, heads := U.heads, ptc := U.ptc, blocks := U.blocks,
+            proposalReceipts := U.proposalReceipts, envelopes := U.envelopes, observations := U.observations,
+            locks := U.locks, latestConfirmed := U.latestConfirmed, saved := U.saved, restartTime := U.restartTime,
+            voted := ↑(sp.slot t), sampledSlot := U.sampledSlot, mayHead := U.mayHead, mayPtc := U.mayPtc,
+            offers := U.offers, proposerKey := U.proposerKey, input := U.input },
+          [])
+      else
+        (optimistic sp
+            (receive sp
+              {
+                tallies :=
+                  List.modifyHead
+                    (fun q ↦
+                      { kind := q.kind, frame := q.frame, time := q.time, slot := q.slot, heads := q.heads,
+                        ptc := q.ptc,
+                        emittedHead :=
+                          some
+                            { signer := self, slot := sp.slot t,
+                              target :=
+                                if
+                                    ∀ C ∈ Φ.tree,
+                                      Extends Φ { root := C.root, status := Status.full } H →
+                                        ReadyPayload C A.holds
+                                          (fun p ↦
+                                            ∃ u < sp.ts ↑(sp.slot t) + sp.Δ,
+                                              ({ slot := p.slot, root := p.root, digest := p.payload }, u) ∈
+                                                A.observations)
+                                          id then
+                                  H
+                                else
+                                  (Confirmation.deepest Φ fun x ↦
+                                        Extends Φ { root := Φ.F.root, status := Status.pending } x ∧
+                                          Extends Φ x H ∧
+                                            ∀ C ∈ Φ.tree,
+                                              Extends Φ { root := C.root, status := Status.full } x →
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.OptimisticWriteLock :: tryHead_lock_cases (iter 11)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/Compat/OptimisticWriteLock.lean:48:28: Application type mismatch: The argument
+  Or.inr (Or.inr (lt_of_not_ge h))
+has type
+  ?m.85 ∨ ?m.87 ∨ sp.ts ↑(sp.slot t) + sp.Δ < t
+but is expected to have type
+  ¬joined sp A t
+in the application
+  hpre (Or.inr (Or.inr (lt_of_not_ge h)))
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.SelectionOverlap :: tryHead_readPoint_locks (iter 12)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/Compat/SelectionOverlap.lean:213:40: Application type mismatch: The argument
+  he
+has type
+  e ∈
+    (if ¬A.mayHead (sp.slot t) = true then
+        ({ tallies := U.tallies, declarations := U.declarations, heads := U.heads, ptc := U.ptc, blocks := U.blocks,
+            proposalReceipts := U.proposalReceipts, envelopes := U.envelopes, observations := U.observations,
+            locks := U.locks, latestConfirmed := U.latestConfirmed, saved := U.saved, restartTime := U.restartTime,
+            voted := ↑(sp.slot t), sampledSlot := U.sampledSlot, mayHead := U.mayHead, mayPtc := U.mayPtc,
+            offers := U.offers, proposerKey := U.proposerKey, input := U.input },
+          [])
+      else
+        (optimistic sp
+            (receive sp
+              {
+                tallies :=
+                  List.modifyHead
+                    (fun q ↦
+                      { kind := q.kind, frame := q.frame, time := q.time, slot := q.slot, heads := q.heads,
+                        ptc := q.ptc,
+                        emittedHead :=
+                          some
+                            { signer := self, slot := sp.slot t,
+                              target :=
+                                if
+                                    ∀ C ∈ Φ.tree,
+                                      Extends Φ { root := C.root, status := Status.full } H →
+                                        ReadyPayload C A.holds
+                                          (fun p ↦
+                                            ∃ u < sp.ts ↑(sp.slot t) + sp.Δ,
+                                              ({ slot := p.slot, root := p.root, digest := p.payload }, u) ∈
+                                                A.observations)
+                                          id then
+                                  H
+                                else
+                                  (Confirmation.deepest Φ fun x ↦
+                                        Extends Φ { root := Φ.F.root, status := Status.pending } x ∧
+                                          Extends Φ x H ∧
+                                            ∀ C ∈ Φ.tree,
+                                              Extends Φ { root := C.root, status := Status.full } x →
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Transfer.Refined :: tryHead_target_of_ready_walk (iter 12)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Transfer/Refined.lean:486:6: Tactic `rewrite` failed: Did not find an occurrence of the pattern
+  ?m.235 ∈ [?m.236]
+in the target expression
+  e ∈
+    (if ¬A.mayHead (sp.slot t) = true then
+        ({ tallies := (AC.walk sp A Φ t false).1.tallies, declarations := (AC.walk sp A Φ t false).1.declarations,
+            heads := (AC.walk sp A Φ t false).1.heads, ptc := (AC.walk sp A Φ t false).1.ptc,
+            blocks := (AC.walk sp A Φ t false).1.blocks,
+            proposalReceipts := (AC.walk sp A Φ t false).1.proposalReceipts,
+            envelopes := (AC.walk sp A Φ t false).1.envelopes, observations := (AC.walk sp A Φ t false).1.observations,
+            locks := (AC.walk sp A Φ t false).1.locks, latestConfirmed := (AC.walk sp A Φ t false).1.latestConfirmed,
+            saved := (AC.walk sp A Φ t false).1.saved, restartTime := (AC.walk sp A Φ t false).1.restartTime,
+            voted := ↑(sp.slot t), sampledSlot := (AC.walk sp A Φ t false).1.sampledSlot,
+            mayHead := (AC.walk sp A Φ t false).1.mayHead, mayPtc := (AC.walk sp A Φ t false).1.mayPtc,
+            offers := (AC.walk sp A Φ t false).1.offers, proposerKey := (AC.walk sp A Φ t false).1.proposerKey,
+            input := (AC.walk sp A Φ t false).1.input },
+          [])
+      else
+        (AC.optimistic sp
+            (AC.receive sp
+              {
+                tallies :=
+                  List.modifyHead
+                    (fun q ↦
+                      { kind := q.kind, frame := q.frame, time := q.time, slot := q.slot, heads := q.heads,
+                        ptc := q.ptc,
+                        emittedHead :=
+                          some
+                            { signer := self, slot := sp.slot t,
+                              target := { root := Q.root, status := Status.pending } },
+                        walkDomain := q.walkDomain })
+                    (AC.walk sp A Φ t false).1.tallies,
+                declarations := (AC.walk sp A Φ t false).1.declarations, heads := (AC.walk sp A Φ t false).1.heads,
+                ptc := (AC.walk sp A Φ t false).1.ptc, blocks := (AC.walk sp A Φ t false).1.blocks,
+                proposalReceipts := (AC.walk sp A Φ t false).1.proposalReceipts,
+                envelopes := (AC.walk sp A Φ t false).1.envelopes,
+                observations := (AC.walk sp A Φ t false).1.observations, locks := (AC.walk sp A Φ t false).1.locks,
+                latestConfirmed := (AC.walk sp A Φ t false).1.latestConfirmed,
+                saved := (AC.walk sp A Φ t false).1.saved, restartTime := (AC.walk sp A Φ t false).1.restartTime,
+                voted := ↑(sp.slot t), sampledSlot := (AC.walk sp A Φ t false).1.sampledSlot,
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.SelectionStableProof :: covers_tryHead (iter 13)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/Compat/SelectionStableProof.lean:182:26: Application type mismatch: The argument
+  List.mem_singleton_self ?m.165
+has type
+  ?m.165 ∈ [?m.165]
+but is expected to have type
+  ?m.168 h ∈
+    (if ¬U.mayHead (sp.slot t) = true then
+        ({ tallies := W.tallies, declarations := W.declarations, heads := W.heads, ptc := W.ptc, blocks := W.blocks,
+            proposalReceipts := W.proposalReceipts, envelopes := W.envelopes, observations := W.observations,
+            locks := W.locks, latestConfirmed := W.latestConfirmed, saved := W.saved, restartTime := W.restartTime,
+            voted := ↑(sp.slot t), sampledSlot := W.sampledSlot, mayHead := W.mayHead, mayPtc := W.mayPtc,
+            offers := W.offers, proposerKey := W.proposerKey, input := W.input },
+          [])
+      else
+        (optimistic sp
+            (receive sp
+              {
+                tallies :=
+                  List.modifyHead
+                    (fun q ↦
+                      { kind := q.kind, frame := q.frame, time := q.time, slot := q.slot, heads := q.heads,
+                        ptc := q.ptc,
+                        emittedHead :=
+                          some
+                            { signer := self, slot := sp.slot t,
+                              target :=
+                                if
+                                    ∀ C ∈ Φ.tree,
+                                      Extends Φ { root := C.root, status := Status.full } H →
+                                        ReadyPayload C U.holds
+                                          (fun p ↦
+                                            ∃ u < sp.ts ↑(sp.slot t) + sp.Δ,
+                                              ({ slot := p.slot, root := p.root, digest := p.payload }, u) ∈
+                                                U.observations)
+                                          id then
+                                  H
+                                else
+                                  (Confirmation.deepest Φ fun x ↦
+                                        Extends Φ { root := Φ.F.root, status := Status.pending } x ∧
+                                          Extends Φ x H ∧
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.SelectionStableProof :: tryHead_emit_facts (iter 13)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/Compat/SelectionStableProof.lean:136:28: Application type mismatch: The argument
+  Or.inl h
+has type
+  ¬joined sp A t ∨ ?m.117
+but is expected to have type
+  ¬joined sp A t
+in the application
+  hpre (Or.inl h)
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.NextSlotWalk :: tryHead_target_of_walk_le (iter 13)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/SleepyRows/NextSlotWalk.lean:55:38: Application type mismatch: The argument
+  he
+has type
+  e ∈
+    (if ¬A.mayHead (sp.slot t) = true then
+        ({ tallies := U.tallies, declarations := U.declarations, heads := U.heads, ptc := U.ptc, blocks := U.blocks,
+            proposalReceipts := U.proposalReceipts, envelopes := U.envelopes, observations := U.observations,
+            locks := U.locks, latestConfirmed := U.latestConfirmed, saved := U.saved, restartTime := U.restartTime,
+            voted := ↑(sp.slot t), sampledSlot := U.sampledSlot, mayHead := U.mayHead, mayPtc := U.mayPtc,
+            offers := U.offers, proposerKey := U.proposerKey, input := U.input },
+          [])
+      else
+        (optimistic sp
+            (receive sp
+              {
+                tallies :=
+                  List.modifyHead
+                    (fun q ↦
+                      { kind := q.kind, frame := q.frame, time := q.time, slot := q.slot, heads := q.heads,
+                        ptc := q.ptc,
+                        emittedHead :=
+                          some
+                            { signer := self, slot := sp.slot t,
+                              target :=
+                                if
+                                    ∀ C ∈ Φ.tree,
+                                      Extends Φ { root := C.root, status := Status.full } H →
+                                        ReadyPayload C A.holds
+                                          (fun p ↦
+                                            ∃ u < sp.ts ↑(sp.slot t) + sp.Δ,
+                                              ({ slot := p.slot, root := p.root, digest := p.payload }, u) ∈
+                                                A.observations)
+                                          id then
+                                  H
+                                else
+                                  (Confirmation.deepest Φ fun x ↦
+                                        Extends Φ { root := Φ.F.root, status := Status.pending } x ∧
+                                          Extends Φ x H ∧
+                                            ∀ C ∈ Φ.tree,
+                                              Extends Φ { root := C.root, status := Status.full } x →
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.SlowCarry :: AC.tryHead_slow_locks (iter 14)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/Compat/SlowCarry.lean:182:49: invalid `▸` notation, the equality
+  hw
+has type 
+  (U, H, d).1.locks =
+    (unlock sp A Φ t (if false = true then A.headView Φ (sp.slot t) ⊤ else views sp A Φ t false)
+        (if false = true then sp.slot t else sp.slot t - 1)).locks
+but neither side of the equality is mentioned in the type
+  l ∈ (A, []).1.locks
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.FollowSource :: emitted_target_cases (iter 14)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/Reset/FollowSource.lean:426:6: Tactic `rewrite` failed: Did not find an occurrence of the pattern
+  ?m.207 ∈ [?m.208]
+in the target expression
+  em ∈
+    (if ¬A.mayHead (sp.slot t) = true then
+        ({ tallies := U.tallies, declarations := U.declarations, heads := U.heads, ptc := U.ptc, blocks := U.blocks,
+            proposalReceipts := U.proposalReceipts, envelopes := U.envelopes, observations := U.observations,
+            locks := U.locks, latestConfirmed := U.latestConfirmed, saved := U.saved, restartTime := U.restartTime,
+            voted := ↑(sp.slot t), sampledSlot := U.sampledSlot, mayHead := U.mayHead, mayPtc := U.mayPtc,
+            offers := U.offers, proposerKey := U.proposerKey, input := U.input },
+          [])
+      else
+        (AC.optimistic sp
+            (AC.receive sp
+              {
+                tallies :=
+                  List.modifyHead
+                    (fun q ↦
+                      { kind := q.kind, frame := q.frame, time := q.time, slot := q.slot, heads := q.heads,
+                        ptc := q.ptc,
+                        emittedHead :=
+                          some
+                            { signer := self, slot := sp.slot t,
+                              target :=
+                                if
+                                    ∀ C ∈ Φ.tree,
+                                      Extends Φ { root := C.root, status := Status.full } H →
+                                        ReadyPayload C A.holds
+                                          (fun p ↦
+                                            ∃ u < sp.ts ↑(sp.slot t) + sp.Δ,
+                                              ({ slot := p.slot, root := p.root, digest := p.payload }, u) ∈
+                                                A.observations)
+                                          id then
+                                  H
+                                else
+                                  (Confirmation.deepest Φ fun x ↦
+                                        Extends Φ { root := Φ.F.root, status := Status.pending } x ∧
+                                          Extends Φ x H ∧
+                                            ∀ C ∈ Φ.tree,
+                                              Extends Φ { root := C.root, status := Status.full } x →
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.Invariant :: tryHead_lock_writer (iter 14)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Sleepy/Invariant.lean:860:33: Application type mismatch: The argument
+  hl
+has type
+  l ∈ (A, []).1.locks
+but is expected to have type
+  l ∈ U.locks
+in the application
+  hw l hl
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Outage.Arming :: tryHead_extends_of_full_prefix_ready (iter 15)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Outage/Arming.lean:300:19: Invalid `⟨...⟩` notation: The expected type
+  A.voted = ↑(sp.slot t) ∨ sp.ts ↑(sp.slot t) + sp.Δ < t
+has more than one constructor
+
+Note: This notation can only be used when the expected type is an inductive type with a single constructor
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.DeadlineClip :: tick_emit_mayHead (iter 16)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/Compat/DeadlineClip.lean:204:21: Application type mismatch: The argument
+  hm
+has type
+  ¬(t < sp.ts ↑(sp.slot t) + sp.Δ ∧
+      (sp.slot t = 0 ∨
+        d.head.slot ≠ sp.slot t ∨
+          ¬∀ C ∈ Φ.tree,
+              Extends Φ { root := C.root, status := Status.full } H →
+                ReadyPayload C A.holds
+                  (fun p ↦
+                    ∃ u < sp.ts ↑(sp.slot t) + sp.Δ,
+                      ({ slot := p.slot, root := p.root, digest := p.payload }, u) ∈ A.observations)
+                  id))
+but is expected to have type
+  ¬¬A.mayHead (sp.slot t) = true
+in the application
+  not_not.mp hm
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.DeadlineClip :: tick_deadlineGuard (iter 16)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/Compat/DeadlineClip.lean:167:19: Tactic `rcases` failed: `hg : joined sp A t → False` is not an inductive datatype
+
+== ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.RestoredEarlyTimingLow :: viable_current_slot (iter 16)
+ConsensusLean/Instances/EpbsGoldilocks/Proofs/Correct/RestoredEarlyTimingLow.lean:262:65: Application type mismatch: The argument
+  hgate
+has type
+  ¬(A.voted = ↑((Family.params (Reads.atCut r (r.snd.key v.signer) i)).slot (evtTime r i)) ∨
+      (Family.params (Reads.atCut r (r.snd.key v.signer) i)).ts
+            ↑((Family.params (Reads.atCut r (r.snd.key v.signer) i)).slot (evtTime r i)) +
+          (Family.params (Reads.atCut r (r.snd.key v.signer) i)).Δ <
+        evtTime r i)
+but is expected to have type
+  ¬(?m.893 ∧ (?m.889 ∨ ?m.890))
+in the application
+  not_and.mp hgate
+
+== ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.RestoredFirstLate :: tryHead_target_below (iter 17)
+ConsensusLean/Instances/EpbsGoldilocks/Proofs/Correct/RestoredFirstLate.lean:148:38: Application type mismatch: The argument
+  he
+has type
+  e ∈
+    (if ¬A.mayHead (sp.slot t) = true then
+        ({ tallies := U.tallies, declarations := U.declarations, heads := U.heads, ptc := U.ptc, blocks := U.blocks,
+            proposalReceipts := U.proposalReceipts, envelopes := U.envelopes, observations := U.observations,
+            locks := U.locks, latestConfirmed := U.latestConfirmed, saved := U.saved, restartTime := U.restartTime,
+            voted := ↑(sp.slot t), sampledSlot := U.sampledSlot, mayHead := U.mayHead, mayPtc := U.mayPtc,
+            offers := U.offers, proposerKey := U.proposerKey, input := U.input },
+          [])
+      else
+        (optimistic sp
+            (receive sp
+              {
+                tallies :=
+                  List.modifyHead
+                    (fun q ↦
+                      { kind := q.kind, frame := q.frame, time := q.time, slot := q.slot, heads := q.heads,
+                        ptc := q.ptc,
+                        emittedHead :=
+                          some
+                            { signer := self, slot := sp.slot t,
+                              target :=
+                                if
+                                    ∀ C ∈ Φ.tree,
+                                      Extends Φ { root := C.root, status := Status.full } H →
+                                        ReadyPayload C A.holds
+                                          (fun p ↦
+                                            ∃ u < sp.ts ↑(sp.slot t) + sp.Δ,
+                                              ({ slot := p.slot, root := p.root, digest := p.payload }, u) ∈
+                                                A.observations)
+                                          id then
+                                  H
+                                else
+                                  (Confirmation.deepest Φ fun x ↦
+                                        Extends Φ { root := Φ.F.root, status := Status.pending } x ∧
+                                          Extends Φ x H ∧
+                                            ∀ C ∈ Φ.tree,
+                                              Extends Φ { root := C.root, status := Status.full } x →
+

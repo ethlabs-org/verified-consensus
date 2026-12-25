@@ -1,0 +1,4 @@
+ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.PayloadSide	headWalk_refinedBelow	60	1	Lemmas
+ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Outcome.ReadHeadReplay	headReadAtCut_extends_of_majority	59	2	Lemmas
+ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Transfer.Refined	split_replay	993	2	Lemmas
+ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.ReadWildcardCover	headReadAtCut_extends_of_wildcardCover	63	3	Lemmas

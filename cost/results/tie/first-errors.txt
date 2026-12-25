@@ -1,0 +1,97 @@
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.PayloadSide :: headWalk_refinedBelow (iter 1)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/PayloadSide.lean:74:25: don't know how to synthesize implicit argument `ptc`
+  @chooseStatus_slot sp Φ a c B heads ?m.85 dom signed digest votes hp
+context:
+sp : ACParams
+Φ : Frame sp.n
+T : Set (Beacon sp.n)
+c : ℕ
+hsub : Φ.tree ⊆ T
+a : Node
+heads : Declaration sp.n Node
+ptc : Beacon sp.n → PtcCount sp.n
+votes : Declaration sp.n Node
+dom : Node → Prop
+signed : Envelope sp.n → Prop
+digest : ℕ → ℕ
+fuel : ℕ
+B : Beacon sp.n
+initial : Status
+hB : B ∈ T
+hi : RefinedBelow T c { root := B.root, status := initial }
+hp : { root := B.root, status := chooseStatus Φ a c B heads (ptc B) dom signed digest votes }.status ≠ Status.pending
+h : initial = Status.pending
+⊢ PtcCount sp.n
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Outcome.ReadHeadReplay :: headReadAtCut_extends_of_majority (iter 2)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Healing/Outcome/ReadHeadReplay.lean:130:28: Tactic `cases` failed with a nested error:
+Dependent elimination failed: Failed to solve equation
+  Quot.lift List.length ⋯
+      {i ∈ W.participants |
+          have own := {v ∈ W.held | v.signer = i};
+          if 1 < own.card then true = true
+          else ∃ v ∈ own, v ∈ W.support ∧ Extends Φ { root := C.root, status := Status.full } v.target}.val =
+    Quot.lift List.length ⋯
+      {i ∈ W.participants |
+          have own := {v ∈ W.held | v.signer = i};
+          if 1 < own.card then true = true
+          else ∃ v ∈ own, v ∈ W.support ∧ Extends Φ { root := C.root, status := Status.empty } v.target}.val
+at case `Eq.refl`
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Transfer.Refined :: split_replay (iter 2)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/Transfer/Refined.lean:1022:33: `grind` failed
+case grind.1
+n k : ℕ
+Φ Ψ : Frame n
+B : Beacon n
+a b : Node
+H J : Declaration n Node
+p q : PtcCount n
+dp dq : Node → Prop
+P A : State n
+hs : B.slot ≤ k
+hPHeld : dp { root := B.root, status := Status.full } → FullHeld P.holds id B
+hScore :
+  ∀ (s : Status),
+    H.score (Extends Φ { root := B.root, status := s }) true = J.score (Extends Ψ { root := B.root, status := s }) true
+hTie :
+  B.slot = k →
+    J.score (Extends Ψ { root := B.root, status := Status.full }) true =
+      J.score (Extends Ψ { root := B.root, status := Status.empty }) true
+hSeats : H.participants.card = J.participants.card
+hlt : ¬k + 1 ≤ B.slot
+h : B.slot = k
+heq : k + 1 = B.slot + 1
+hne : Status.empty ≠ Status.pending
+hDomain : dq { root := B.root, status := Status.empty }
+hRivalF :
+  Status.empty = Status.empty →
+    dq { root := B.root, status := Status.full } →
+      B.slot = k ∧ directMajority B q ∨ B.slot < k ∧ OlderFullWins Ψ J B → dp { root := B.root, status := Status.full }
+hRivalE :
+  Status.empty = Status.full →
+    dq { root := B.root, status := Status.empty } → dp { root := B.root, status := Status.empty }
+hQHeld : Status.empty = Status.full → FullHeld A.holds id B
+hLive : B.slot = k → Status.empty = Status.full → directMajority B p → directMajority B q
+hFrozen : B.slot = k → Status.empty = Status.empty → directMajority B q → directMajority B p
+hF : dq { root := B.root, status := Status.full } → directMajority B q → dp { root := B.root, status := Status.full }
+this :
+  J.score (Extends Ψ { root := B.root, status := Status.full }) true =
+    J.score (Extends Ψ { root := B.root, status := Status.empty }) true
+h_1 : dq { root := B.root, status := Status.full } ∧ FullHeld A.holds id B
+
+== ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.ReadWildcardCover :: headReadAtCut_extends_of_wildcardCover (iter 3)
+ConsensusLean/Instances/EpbsGoldilocks/Lemmas/SleepyRows/ReadWildcardCover.lean:139:28: Tactic `cases` failed with a nested error:
+Dependent elimination failed: Failed to solve equation
+  Quot.lift List.length ⋯
+      {i ∈ W.participants |
+          have own := {v ∈ W.held | v.signer = i};
+          if 1 < own.card then true = true
+          else ∃ v ∈ own, v ∈ W.support ∧ Extends Φ { root := C.root, status := Status.full } v.target}.val =
+    Quot.lift List.length ⋯
+      {i ∈ W.participants |
+          have own := {v ∈ W.held | v.signer = i};
+          if 1 < own.card then true = true
+          else ∃ v ∈ own, v ∈ W.support ∧ Extends Φ { root := C.root, status := Status.empty } v.target}.val
+at case `Eq.refl`
+

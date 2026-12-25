@@ -1,0 +1,7 @@
+iterations (builds) 4; final build exit 0; elapsed 207s
+Lemmas: modules 4, declarations 4 (def by-blocks 0, where auxiliaries 0)
+total: modules sorried 4, declarations 4
+ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.PayloadSide: headWalk_refinedBelow (iter 1)
+ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Outcome.ReadHeadReplay: headReadAtCut_extends_of_majority (iter 2)
+ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.ReadWildcardCover: headReadAtCut_extends_of_wildcardCover (iter 3)
+ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Transfer.Refined: split_replay (iter 2)

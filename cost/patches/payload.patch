@@ -1,0 +1,290 @@
+diff --git a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/CallFields.lean b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/CallFields.lean
+index 3e82e89322..b8bc142587 100644
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/CallFields.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/CallFields.lean
+@@ -425,8 +425,22 @@ that uses this lemma instead of unfolding `recordOwn` does not depend on how man
+ makes. -/
+ theorem recordOwn_ind {Q : Local ep p → Prop} {L : Local ep p} {o : Wire.Object p.n}
+     {ds : List (Wire.Item p.n × Nat)} (ingest : Q (ingest (noteProposals L [o] ds) o ds))
+-    (release : ∀ U, Q U → Q (release U)) (retry : ∀ k U, Q U → Q (retry k U)) :
+-    Q (recordOwn L o ds) := retry _ _ (release _ ingest)
++    (release : ∀ U, Q U → Q (release U)) (retry : ∀ k U, Q U → Q (retry k U))
++    (sample : ∀ U e, o.msg = .data (.ac (.envelope e)) → e.signer = L.key →
++      (∃ B u, (B, u) ∈ U.node.ac.blocks ∧ e.Binds B id) → Q U →
++      Q (publish U none (Goldilocks.Node.onMessage U.key U.node U.time
++        (.observation ⟨e.slot, e.root, e.payload⟩)))) :
++    Q (recordOwn L o ds) := by
++  classical
++  have h := retry (if L.atTick then 0 else (Family.release (Family.ingest (noteProposals L [o] ds)
++    o ds)).pending.length) _ (release _ ingest)
++  unfold recordOwn
++  dsimp only
++  generalize Family.retry _ _ = U at h ⊢
++  split
++  · rename_i e he
++    exact iteInduction (motive := Q) (fun hc => retry _ _ (sample U e he hc.1 hc.2.2 h)) fun _ => h
++  · exact h
+ 
+ /-- At a tick, recording an own object retries nothing. -/
+ theorem recordOwn_of_atTick {L : Local ep p} (h : L.atTick = true) (o : Wire.Object p.n)
+diff --git a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/CallLogFold.lean b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/CallLogFold.lean
+index 1635687609..dab3d6bdcb 100644
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/CallLogFold.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/CallLogFold.lean
+@@ -105,8 +105,13 @@ theorem recordOwnLog_ind {ep : EpbsParams} {p : Model.Public} {L : Family.Local
+     (ingest : Q (ingestLog (Family.noteProposals L [o] ds) o ds (.own d o true)).1
+       (ingestLog (Family.noteProposals L [o] ds) o ds (.own d o true)).2)
+     (release : ∀ U ℓ, Q U ℓ → Q (Family.release U) ℓ)
+-    (retry : ∀ k U ℓ, Q U ℓ → Q (retryLog k U).1 (ℓ ++ (retryLog k U).2)) :
+-    Q (recordOwnLog L o ds d).1 (recordOwnLog L o ds d).2 := retry _ _ _ (release _ _ ingest)
++    (retry : ∀ k U ℓ, Q U ℓ → Q (retryLog k U).1 (ℓ ++ (retryLog k U).2))
++    (sample : ∀ U ℓ e, o.msg = .data (.ac (.envelope e)) → e.signer = L.key → Q U ℓ →
++      let r := Goldilocks.Node.onMessage U.key U.node U.time
++        (.observation ⟨e.slot, e.root, e.payload⟩)
++      Q (Family.publish U none r) (ℓ ++ entries U (.own d o false) r)) :
++    Q (recordOwnLog L o ds d).1 (recordOwnLog L o ds d).2 := by
++  sorry
+ 
+ theorem nodeOnBlock_logs {sp : Goldilocks.AC.ACParams} (k : Fin sp.n)
+     (st : Goldilocks.NodeState (epbsAC sp)) (t : Time) (B : Beacon sp.n)
+diff --git a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/EventInd.lean b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/EventInd.lean
+index aea797537d..26b5b67b80 100644
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/EventInd.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/EventInd.lean
+@@ -137,6 +137,10 @@ structure Steps (L₀ : Local ep p) (Ok : Object p.n → List (Item p.n × Nat)
+   ingest : ∀ L ℓ o ds origin, Ok o ds → I L ℓ →
+     I (ingestLog L o ds origin).1 (ℓ ++ (ingestLog L o ds origin).2)
+   release : ∀ L ℓ, I L ℓ → I (release L) ℓ
++  /-- The node records the payload of its own envelope. -/
++  sample : ∀ L ℓ x g, I L ℓ →
++    let r := Goldilocks.Node.onMessage L.key L.node L.time (.observation x)
++    I (publish L none r) (ℓ ++ entries L g r)
+   /-- A retry takes an entry from the queue. -/
+   pop : ∀ L ℓ e, I L ℓ → I {L with pending := L.pending.erase e} ℓ
+   /-- A receive duty sets the clock and takes the inbox. -/
+@@ -161,6 +165,7 @@ theorem Steps.and (h : Steps L₀ Ok I) (h' : Steps L₀ Ok I') :
+   note L ℓ os ds := .imp (h.note L ℓ os ds) (h'.note L ℓ os ds)
+   ingest L ℓ o ds g ho := .imp (h.ingest L ℓ o ds g ho) (h'.ingest L ℓ o ds g ho)
+   release L ℓ := .imp (h.release L ℓ) (h'.release L ℓ)
++  sample L ℓ x g := .imp (h.sample L ℓ x g) (h'.sample L ℓ x g)
+   pop L ℓ e := .imp (h.pop L ℓ e) (h'.pop L ℓ e)
+   take L ℓ t := .imp (h.take L ℓ t) (h'.take L ℓ t)
+   drain L ℓ := .imp (h.drain L ℓ) (h'.drain L ℓ)
+@@ -215,6 +220,7 @@ theorem Steps.recordOwn (h : Steps L₀ Ok I) (s : Supplies Ok I) {L : Local ep
+   recordOwnLog_ind (Q := fun U ℓ' => I U (ℓ ++ ℓ'))
+     (h.ingest _ ℓ o ds (.own d o true) ho (h.note L ℓ [o] ds hI)) (fun U _ hU => h.release U _ hU)
+     (fun k U _ hU => by simpa only [List.append_assoc] using h.retry s k U _ hU)
++    fun U _ e _ _ hU => by simpa only [List.append_assoc] using h.sample U _ _ _ hU
+ 
+ /-- **Every duty keeps the invariant.** -/
+ theorem Steps.act (h : Steps L₀ Ok I) (s : Supplies Ok I) {L : Local ep p} {ℓ} (d : Duty)
+diff --git a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/LocalStep.lean b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/LocalStep.lean
+index 6d5e7d818a..144001aae8 100644
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/LocalStep.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/LocalStep.lean
+@@ -29,8 +29,8 @@ is a bare authentic object that says `m` and is not of a future slot. -/
+ structure Source (Ok : Object p.n → List (Item p.n × Nat) → Prop) (L : Local ep p)
+     (origin : Option (Object p.n)) (m : Message p.n) : Prop where
+   seen : ∀ o, origin = some o → o ∈ L.seen
+-  object : ∃ o ds, origin = some o ∧ o.msg = .data (.ac m) ∧ authentic o m ∧ o.carried = [] ∧
+-    ¬ futureSlot L o ∧ Ok o ds
++  object : (∃ o ds, origin = some o ∧ o.msg = .data (.ac m) ∧ authentic o m ∧ o.carried = [] ∧
++    ¬ futureSlot L o ∧ Ok o ds) ∨ ∃ x, m = .observation x
+ 
+ open Classical in
+ /-- **One step of handling objects**, with the calls it logs. `Ok` holds of every object that a
+@@ -122,8 +122,8 @@ theorem LocalStep.any {Ok : Object p.n → List (Item p.n × Nat) → Prop} {L U
+   | take o ds pd _ h hpd keep => exact .take L o ds pd trivial h hpd keep
+   | relay o r ho => exact .relay L o r ho
+   | message o m h g =>
+-    obtain ⟨o', ds, h₁, h₂, h₃, h₄, h₅, _⟩ := h.object
+-    exact .message L o m ⟨h.seen, o', ds, h₁, h₂, h₃, h₄, h₅, trivial⟩ g
++    exact .message L o m ⟨h.seen, h.object.imp_left fun ⟨o', ds, h₁, h₂, h₃, h₄, h₅, _⟩ =>
++      ⟨o', ds, h₁, h₂, h₃, h₄, h₅, trivial⟩⟩ g
+   | attestation o a ho hm ha hw hc g => exact .attestation L o a ho hm ha hw hc g
+   | block o ds B d ho _ hB hr hs g => exact .block L o ds B d ho trivial hB hr hs g
+   | envelope e => exact .envelope L e
+@@ -167,7 +167,7 @@ private theorem handle (h : LogInv L₀ Ok I) {L : Local ep p} {ℓ} (hL : I L 
+     (fun hp r => (List.append_nil ℓ).symm ▸ hR hp.toPassed r)
+     (fun hp m hm ha hc r =>
+       h.step (.message {S with relay := r} (some o) m ⟨fun _ he => Option.some.inj he ▸ ho',
+-        o, ds, rfl, hm, ha, hc, hp.slot, ho⟩ g) (hR hp r))
++        .inl ⟨o, ds, rfl, hm, ha, hc, hp.slot, ho⟩⟩ g) (hR hp r))
+     (fun hp a hm ha hw hc r =>
+       h.step (L := {S with relay := r}) (.attestation {S with relay := r} o a ho' hm ha hw hc g)
+         (hR hp r))
+@@ -236,8 +236,11 @@ theorem recordOwn_of_ingest (h : LogInv L₀ Ok I) {L : Local ep p} {ℓ} {o : O
+     (hi : let a := ingestLog (noteProposals L [o] ds) o ds (.own d o true); I a.1 (ℓ ++ a.2)) :
+     I (recordOwnLog L o ds d).1 (ℓ ++ (recordOwnLog L o ds d).2) :=
+   recordOwnLog_ind (Q := fun U ℓ' => I U (ℓ ++ ℓ')) hi
+-    (fun _ _ => h.release) fun n _ _ hU => by
+-      simpa only [List.append_assoc] using h.retry n hU
++    (fun _ _ => h.release) (fun n _ _ hU => by
++      simpa only [List.append_assoc] using h.retry n hU)
++    fun U _ e _ _ hU => by
++      simpa only [List.append_assoc] using
++        h.step (L := U) (.message U none _ ⟨nofun, .inr ⟨_, rfl⟩⟩ _) hU
+ 
+ /-- **Recording an own object keeps the invariant.** -/
+ theorem recordOwn (h : LogInv L₀ Ok I) {L : Local ep p} {ℓ} (hL : I L ℓ) {o : Object p.n}
+diff --git a/ConsensusLean/Instances/EpbsGoldilocks/Milestones/Spec/CallLog.lean b/ConsensusLean/Instances/EpbsGoldilocks/Milestones/Spec/CallLog.lean
+index 0a18597e92..98e013ebae 100644
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Milestones/Spec/CallLog.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Milestones/Spec/CallLog.lean
+@@ -147,18 +147,44 @@ theorem processLog_state (L : Local ep p) (o : Object p.n) (ds origin) :
+   intro u x
+   simp only [retryLog_state, ingestLog_state]
+ 
+-/-- Log of `recordOwn`: the released object, processed as an own call. -/
++open Classical in
+ noncomputable def recordOwnLog (L : Local ep p) (o : Object p.n) (ds : List (Item p.n × Nat))
+     (d : Option Duty) : Local ep p × List (LogEntry (params L)) :=
+   let a := ingestLog (noteProposals L [o] ds) o ds (.own d o true)
+   let v := release a.1
+   let b := retryLog (if L.atTick then 0 else v.pending.length) v
+-  (b.1, a.2 ++ b.2)
++  let U := b.1
++  let log := a.2 ++ b.2
++  match o.msg with
++  | .data (.ac (.envelope e)) =>
++    if e.signer = L.key ∧ authentic o (.envelope e) ∧
++        (∃ B u, (B,u) ∈ U.node.ac.blocks ∧ e.Binds B id) then
++      let r := Goldilocks.Node.onMessage U.key U.node U.time
++        (.observation ⟨e.slot,e.root,e.payload⟩)
++      let V := publish U none r
++      let c := retryLog (if L.atTick then 0 else V.pending.length) V
++      (c.1, log ++ entries U (.own d o false) r ++ c.2) else (U, log)
++  | _ => (U, log)
+ 
+ theorem recordOwnLog_state (L : Local ep p) (o : Object p.n) (ds d) :
+     (recordOwnLog L o ds d).1 = recordOwn L o ds := by
++  classical
+   unfold recordOwnLog recordOwn
+-  simp only [retryLog_state, ingestLog_state]
++  dsimp only
++  generalize he : ingestLog (noteProposals L [o] ds) o ds (.own d o true) = e
++  have h₁ := ingestLog_state (noteProposals L [o] ds) o ds (.own d o true)
++  rw [he] at h₁
++  rw [← h₁]
++  generalize hb : retryLog (if L.atTick then 0 else (release e.1).pending.length) (release e.1) = b
++  have h₂ := retryLog_state (if L.atTick then 0 else (release e.1).pending.length) (release e.1)
++  rw [hb] at h₂
++  rw [← h₂]
++  cases hm : o.msg with
++  | item => rfl
++  | data b =>
++    cases b with
++    | ac m => cases m <;> simp only [apply_ite Prod.fst, retryLog_state]
++    | fg | forwarded | forward | messageForward => rfl
+ 
+ open Classical in
+ noncomputable def actLog (L : Local ep p) (d : Duty) :
+diff --git a/ConsensusLean/Instances/EpbsGoldilocks/Spec/AC.lean b/ConsensusLean/Instances/EpbsGoldilocks/Spec/AC.lean
+index bf814f915a..5613c755f0 100644
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Spec/AC.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Spec/AC.lean
+@@ -78,7 +78,6 @@ structure State (n : Nat) where
+   /-- Signed slot and content root, recorded before dependency checks. -/
+   proposalReceipts : List (Nat × Nat) := []
+   envelopes : List (Envelope n × Time) := []
+-  /-- First receipt time of each payload, stamped only on envelope receipt (any signer). -/
+   observations : List (SampleObs × Time) := []
+   locks : List Lock := []
+   latestConfirmed : Node
+@@ -96,7 +95,6 @@ inductive Message (n : Nat) where
+   | head (v : HeadVote n)
+   | ptc (v : PtcVote n)
+   | envelope (p : Envelope n)
+-  /-- Inert: never authentic on the wire and ignored on receipt. -/
+   | observation (p : SampleObs)
+   | bid (b : Bid n)
+ 
+@@ -112,8 +110,7 @@ noncomputable def stamp {α : Type} (entries : List (α × Time)) (p : α → Pr
+ 
+ def holds (p : Envelope n) := ∃ t, (p,t) ∈ A.envelopes
+ 
+-/-- The node has received the payload: an envelope with this slot, root and data. The data field
+-is the encoded transaction list; commitment verification uses its digest. -/
++/-- The data field is the encoded transaction list; commitment verification uses its digest. -/
+ def sampled (p : Envelope n) := ∃ t, (⟨p.slot, p.root, p.payload⟩, t) ∈ A.observations
+ 
+ noncomputable def targetStamp (x : Node) : Goldilocks.AC.ETime :=
+@@ -143,7 +140,7 @@ noncomputable def beacon (x : Node) : Beacon sp.n :=
+   if h : ∃ B ∈ Φ.tree, B.root = x.root then h.choose else Φ.F
+ 
+ /-- A binding path must end in a viable head. At a viable tip EMPTY is available; FULL
+-additionally needs the matching envelope, whose receipt also receives the payload. -/
++additionally needs the matching envelope and local sample. -/
+ def domain (S : Set (Beacon sp.n)) (x : Node) : Prop :=
+   ∃ B ∈ Φ.viableTree S, B.root = x.root ∧
+     (x.status = .pending ∨ ((x.status = .full → ReadyPayload B A.holds A.sampled id) ∧
+@@ -205,7 +202,7 @@ def freshFullReady (s : Nat) (x : Node) : Prop :=
+ 
+ open Classical in
+ /-- Only a split crossed after the anchor and before the returned head is a recorded read.
+-The raw fork-choice count does not authenticate any envelope or payload receipt. -/
++The raw fork-choice count does not authenticate any envelope or sampling observation. -/
+ noncomputable def recordedPtc (s : Nat) (proposer : Bool) (a H : Node) : Option (PtcCount sp.n) :=
+   let crossed := fun (B : Beacon sp.n) => B ∈ Φ.tree ∧ B.slot + 1 = s ∧
+     Extends Φ a ⟨B.root,.pending⟩ ∧ (Extends Φ ⟨B.root,.full⟩ H ∨ Extends Φ ⟨B.root,.empty⟩ H)
+@@ -290,15 +287,13 @@ noncomputable def receive (m : Message sp.n) : State sp.n :=
+   | .ptc v => {A with ptc := A.ptc.receive sp t (fun _ => True) v}
+   | .bid b => if b ∈ A.offers then A else {A with offers := A.offers ++ [b]}
+   | .envelope p => if A.holds p ∨ p.root = sp.genesisRoot then A else
+-      let o : SampleObs := ⟨p.slot, p.root, p.payload⟩
+-      {A with envelopes := (p,t) :: A.envelopes, observations :=
+-        if ∃ u, (o,u) ∈ A.observations then A.observations else (o,t) :: A.observations}
+-  | .observation _ => A
++      {A with envelopes := (p,t) :: A.envelopes}
++  | .observation o => if ∃ u, (o,u) ∈ A.observations then A else
++      {A with observations := (o,t) :: A.observations}
+ 
+ open Classical in
+ /-- An unresolved FULL ancestor holds up the early vote. At timeout retreat before
+-the first ancestor whose payload was not received before the deadline. Origin votes leave the
+-status pending. -/
++the first unsampled ancestor. Origin votes leave the status pending. -/
+ noncomputable def tryHead (self : Fin sp.n) : State sp.n × List (Em sp) :=
+   let s := sp.slot t
+   let deadline := sp.ts s + sp.Δ
+diff --git a/ConsensusLean/Instances/EpbsGoldilocks/Spec/Family.lean b/ConsensusLean/Instances/EpbsGoldilocks/Spec/Family.lean
+index 4876bf1ae2..5b1a1513ad 100644
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Spec/Family.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Spec/Family.lean
+@@ -108,7 +108,7 @@ def authentic {n : Nat} (o : Object n) (msg : Message n) : Prop := match msg wit
+   | .ptc v => o.auth = .signed v.signer (.ptc v.slot)
+   | .bid b => o.auth = .signed b.builder .builder
+   | .envelope p => o.auth = .signed p.signer .builder
+-  | .observation _ => False
++  | .observation _ => True
+ 
+ def backed {n : Nat} (objects : List (Object n)) (v : Message n) : Prop :=
+   ∃ o ∈ objects, o.msg = .data (.ac v) ∧ authentic o v
+@@ -428,12 +428,22 @@ noncomputable def process (L : Local ep p) (o : Object p.n)
+     let v := release (ingest u x ds)
+     retry v.pending.length v) (noteProposals L o.parts ds)
+ 
+-/-- The sender processes its own released object at actual authenticated release, so a released
+-envelope is received, and its payload stamped, by its own sender. Its carried parts authenticate
+-and back it, but are not processed again (incoming objects go through `process`). -/
++open Classical in
++/-- Only the sender observes its own data at actual authenticated release. This is a local
++observation, not a second broadcast or a completion at a remote reader. The sender records only
++the released object itself: its carried parts authenticate and back it, but are not processed
++again (incoming objects go through `process`). -/
+ noncomputable def recordOwn (L : Local ep p) (o : Object p.n) (ds : List (Item p.n × Nat)) :=
+-  let v := release (ingest (noteProposals L [o] ds) o ds)
+-  retry (if L.atTick then 0 else v.pending.length) v
++  let U := let v := release (ingest (noteProposals L [o] ds) o ds)
++           retry (if L.atTick then 0 else v.pending.length) v
++  match o.msg with
++  | .data (.ac (.envelope e)) =>
++    if e.signer = L.key ∧ authentic o (.envelope e) ∧
++        (∃ B u, (B,u) ∈ U.node.ac.blocks ∧ e.Binds B id) then
++      let V := publish U none (Goldilocks.Node.onMessage U.key U.node U.time
++        (.observation ⟨e.slot,e.root,e.payload⟩))
++      retry (if L.atTick then 0 else V.pending.length) V else U
++  | _ => U
+ 
+ open Classical in
+ noncomputable def act (L : Local ep p) (d : Duty) : Local ep p × List (Candidate p.n) :=

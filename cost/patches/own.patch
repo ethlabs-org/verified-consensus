@@ -1,0 +1,197 @@
+diff --git a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/CallFields.lean b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/CallFields.lean
+index 3e82e89322..6f94e6eb88 100644
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/CallFields.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/AC/CallFields.lean
+@@ -424,9 +424,13 @@ prove it after the object is ingested and show that a release check and the retr
+ that uses this lemma instead of unfolding `recordOwn` does not depend on how many retries it
+ makes. -/
+ theorem recordOwn_ind {Q : Local ep p → Prop} {L : Local ep p} {o : Wire.Object p.n}
+-    {ds : List (Wire.Item p.n × Nat)} (ingest : Q (ingest (noteProposals L [o] ds) o ds))
++    {ds : List (Wire.Item p.n × Nat)} (note : Q (noteProposals L o.parts ds))
++    (ingest : ∀ U, ∀ x ∈ o.parts, Q U → Q (ingest U x ds))
+     (release : ∀ U, Q U → Q (release U)) (retry : ∀ k U, Q U → Q (retry k U)) :
+-    Q (recordOwn L o ds) := retry _ _ (release _ ingest)
++    Q (recordOwn L o ds) := by
++  unfold recordOwn process
++  exact List.foldlRecOn (motive := Q) _ _ note fun _ hU x hx =>
++    retry _ _ (release _ (ingest _ x (List.mem_reverse.mp hx) hU))
+ 
+ /-- At a tick, recording an own object retries nothing. -/
+ theorem recordOwn_of_atTick {L : Local ep p} (h : L.atTick = true) (o : Wire.Object p.n)
+diff --git a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/CallLogFold.lean b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/CallLogFold.lean
+index 1635687609..b7a9eae62f 100644
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/CallLogFold.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/CallLogFold.lean
+@@ -102,11 +102,12 @@ logging form of `Family.recordOwn_ind`. A release check logs nothing. -/
+ theorem recordOwnLog_ind {ep : EpbsParams} {p : Model.Public} {L : Family.Local ep p}
+     {o : Wire.Object p.n} {ds : List (Wire.Item p.n × Nat)} {d : Option Duty}
+     {Q : Family.Local ep p → List (LogEntry (Family.params L)) → Prop}
+-    (ingest : Q (ingestLog (Family.noteProposals L [o] ds) o ds (.own d o true)).1
+-      (ingestLog (Family.noteProposals L [o] ds) o ds (.own d o true)).2)
++    (note : Q (Family.noteProposals L o.parts ds) [])
++    (ingest : ∀ U ℓ, ∀ x ∈ o.parts, Q U ℓ → Q (ingestLog U x ds (.own d o true)).1
++      (ℓ ++ (ingestLog U x ds (.own d o true)).2))
+     (release : ∀ U ℓ, Q U ℓ → Q (Family.release U) ℓ)
+     (retry : ∀ k U ℓ, Q U ℓ → Q (retryLog k U).1 (ℓ ++ (retryLog k U).2)) :
+-    Q (recordOwnLog L o ds d).1 (recordOwnLog L o ds d).2 := retry _ _ _ (release _ _ ingest)
++    Q (recordOwnLog L o ds d).1 (recordOwnLog L o ds d).2 := sorry
+ 
+ theorem nodeOnBlock_logs {sp : Goldilocks.AC.ACParams} (k : Fin sp.n)
+     (st : Goldilocks.NodeState (epbsAC sp)) (t : Time) (B : Beacon sp.n)
+diff --git a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/EventInd.lean b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/EventInd.lean
+index aea797537d..96eb54a48d 100644
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/EventInd.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/EventInd.lean
+@@ -210,11 +210,9 @@ theorem Steps.process (h : Steps L₀ Ok I) (s : Supplies Ok I) {L : Local ep p}
+     (h.release _ _ (h.ingest L ℓ x ds origin (ho x (List.mem_reverse.mp hx)) hI))
+ 
+ theorem Steps.recordOwn (h : Steps L₀ Ok I) (s : Supplies Ok I) {L : Local ep p} {ℓ}
+-    {o : Object p.n} {ds : List (Item p.n × Nat)} (d : Option Duty) (ho : Ok o ds) (hI : I L ℓ) :
+-    I (recordOwnLog L o ds d).1 (ℓ ++ (recordOwnLog L o ds d).2) :=
+-  recordOwnLog_ind (Q := fun U ℓ' => I U (ℓ ++ ℓ'))
+-    (h.ingest _ ℓ o ds (.own d o true) ho (h.note L ℓ [o] ds hI)) (fun U _ hU => h.release U _ hU)
+-    (fun k U _ hU => by simpa only [List.append_assoc] using h.retry s k U _ hU)
++    {o : Object p.n} {ds : List (Item p.n × Nat)} (d : Option Duty) (ho : ∀ x ∈ o.parts, Ok x ds)
++    (hI : I L ℓ) : I (recordOwnLog L o ds d).1 (ℓ ++ (recordOwnLog L o ds d).2) :=
++  h.process s (.own d o true) ho hI
+ 
+ /-- **Every duty keeps the invariant.** -/
+ theorem Steps.act (h : Steps L₀ Ok I) (s : Supplies Ok I) {L : Local ep p} {ℓ} (d : Duty)
+@@ -252,7 +250,7 @@ theorem digestsOk_iff : DigestsOk ρ Ok ↔ ∀ o x : (Model.protoOf (epbsFamily
+ theorem Steps.eventInd (h : Steps nd₀.st Ok I) (s : Supplies Ok I) (hd : DigestsOk ρ Ok) :
+     EventInd ρ y (fun _ => True) nd₀ fun nd _ ℓ _ => I nd.st ℓ where
+   record _ _ _ c _ d hI := h.recordOwn s d
+-    (hd c c (by obtain ⟨a, m, cs⟩ := c; exact List.mem_cons_self)) hI
++    (hd c) hI
+   skip _ _ _ _ _ _ hI := hI
+   act _ _ _ d _ hI := h.act s d hI
+   gossip _ _ _ _ hI := hI
+diff --git a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/LocalStep.lean b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/LocalStep.lean
+index 6d5e7d818a..1e5f2bdc31 100644
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/LocalStep.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Lemmas/LocalStep.lean
+@@ -230,20 +230,10 @@ theorem process (h : LogInv L₀ Ok I) {L : Local ep p} {ℓ} (hL : I L ℓ) {o
+   simpa only [List.append_assoc] using
+     h.retry _ (h.release (h.ingest hU g (ho x (List.mem_reverse.mp hx))))
+ 
+-/-- Recording an own object, from the state in which it is ingested. -/
+-theorem recordOwn_of_ingest (h : LogInv L₀ Ok I) {L : Local ep p} {ℓ} {o : Object p.n}
+-    {ds : List (Item p.n × Nat)} {d}
+-    (hi : let a := ingestLog (noteProposals L [o] ds) o ds (.own d o true); I a.1 (ℓ ++ a.2)) :
+-    I (recordOwnLog L o ds d).1 (ℓ ++ (recordOwnLog L o ds d).2) :=
+-  recordOwnLog_ind (Q := fun U ℓ' => I U (ℓ ++ ℓ')) hi
+-    (fun _ _ => h.release) fun n _ _ hU => by
+-      simpa only [List.append_assoc] using h.retry n hU
+-
+ /-- **Recording an own object keeps the invariant.** -/
+ theorem recordOwn (h : LogInv L₀ Ok I) {L : Local ep p} {ℓ} (hL : I L ℓ) {o : Object p.n}
+-    {ds : List (Item p.n × Nat)} (d) (ho : Ok o ds) :
+-    I (recordOwnLog L o ds d).1 (ℓ ++ (recordOwnLog L o ds d).2) :=
+-  h.recordOwn_of_ingest (h.ingest (h.note hL [o] ds) _ ho)
++    {ds : List (Item p.n × Nat)} (d) (ho : ∀ x ∈ o.parts, Ok x ds) :
++    I (recordOwnLog L o ds d).1 (ℓ ++ (recordOwnLog L o ds d).2) := h.process hL _ ho
+ 
+ end LogInv
+ 
+@@ -277,20 +267,14 @@ theorem process (h : LocalInv Ok I) (hL : I L) {o : Object p.n}
+     {ds : List (Item p.n × Nat)} (ho : ∀ x ∈ o.parts, Ok x ds) : I (Family.process L o ds) :=
+   processLog_state L o ds .restart ▸ (h.toLog L).process (ℓ := []) hL .restart ho
+ 
+-/-- Recording an own object, from the state in which it is ingested. -/
+-theorem recordOwn_of_ingest (h : LocalInv Ok I) {o : Object p.n} {ds : List (Item p.n × Nat)}
+-    (hi : I (Family.ingest (noteProposals L [o] ds) o ds)) : I (Family.recordOwn L o ds) :=
+-  recordOwnLog_state L o ds none ▸ (h.toLog L).recordOwn_of_ingest (ℓ := [])
+-    (by dsimp only; rw [ingestLog_state]; exact hi)
+-
+ /-- **Recording an own object keeps the invariant.** -/
+ theorem recordOwn (h : LocalInv Ok I) (hL : I L) {o : Object p.n}
+-    {ds : List (Item p.n × Nat)} (ho : Ok o ds) : I (Family.recordOwn L o ds) :=
++    {ds : List (Item p.n × Nat)} (ho : ∀ x ∈ o.parts, Ok x ds) : I (Family.recordOwn L o ds) :=
+   recordOwnLog_state L o ds none ▸ (h.toLog L).recordOwn (ℓ := []) hL none ho
+ 
+ /-- Recording any own object, for an invariant that asks nothing of the handled objects. -/
+ theorem recordAny (h : LocalInv AnyObj I) (hL : I L) {o : Object p.n} {ds : List (Item p.n × Nat)} :
+-    I (Family.recordOwn L o ds) := h.recordOwn hL trivial
++    I (Family.recordOwn L o ds) := h.recordOwn hL fun _ _ => trivial
+ 
+ /-- Retries do nothing, or they end in a release check. -/
+ theorem retry_release (h : LocalInv Ok I) (n : Nat) (hL : I L) :
+@@ -330,14 +314,6 @@ theorem recordOwnLog_atTick {L : Local ep p} (h : L.atTick = true) (o : Object p
+       (ingestLog (noteProposals L [o] ds) o ds (.own d o true)).2 := by
+   simp only [recordOwnLog, h, ite_true, retryLog, List.append_nil]
+ 
+-/-- What an ingest marks seen stays seen while the object is recorded. -/
+-theorem seen_recordOwn_of_ingest {L : Local ep p} {o x : Object p.n} {ds : List (Item p.n × Nat)}
+-    (h : x ∈ (Family.ingest (noteProposals L [o] ds) o ds).seen) :
+-    x ∈ (Family.recordOwn L o ds).seen :=
+-  LocalInv.recordOwn_of_ingest (Ok := AnyObj) (I := fun U => x ∈ U.seen)
+-    ⟨fun s h => by cases s <;> first | exact h | exact List.mem_cons_of_mem _ h,
+-      fun _ _ _ => trivial⟩ h
+-
+ /-- Handling moves no clock. -/
+ theorem time_inv (t : Time) : LocalInv (ep := ep) (p := p) AnyObj fun U => U.time = t :=
+   ⟨fun s h => by cases s <;> exact h, fun _ _ _ => trivial⟩
+@@ -483,7 +459,7 @@ variable {V : Type} [Fintype V] {E : Env V} {ρ : Model.Run (epbsFamily ep) E} {
+ /-- Releasing candidates that satisfy `Ok`. -/
+ theorem _root_.Consensus.EpbsGoldilocks.LogInv.releaseAll (h : LogInv nd₀.st Ok I) (d)
+     (cs : List (Model.protoOf (epbsFamily ep) E).Object)
+-    (hcs : ∀ c ∈ cs, Ok c (Model.digests (P := Model.protoOf (epbsFamily ep) E) ρ.hash c))
++    (hcs : ∀ c ∈ cs, ∀ x ∈ c.parts, Ok x (Model.digests (P := Model.protoOf (epbsFamily ep) E) ρ.hash c))
+     {nd : EngineNode ep E} {ℓ} (hI : I nd.st ℓ) :
+     I (releaseAllLog ρ y d nd cs).1.1.st (ℓ ++ (releaseAllLog ρ y d nd cs).2) := by
+   induction cs generalizing nd ℓ with
+@@ -499,8 +475,7 @@ theorem _root_.Consensus.EpbsGoldilocks.LogInv.releaseAll (h : LogInv nd₀.st O
+ 
+ theorem eventInd (h : LogDutyInv nd₀.st D Ok I) (hd : DigestsOk ρ Ok) :
+     EventInd ρ y D nd₀ fun nd _ ℓ _ => I nd.st ℓ where
+-  record _ _ _ c _ d hI := h.recordOwn hI d
+-    ((digestsOk_iff ρ Ok).mp hd c c (by cases c; exact List.mem_cons_self))
++  record _ _ _ c _ d hI := h.recordOwn hI d ((digestsOk_iff ρ Ok).mp hd c)
+   skip _ _ _ _ _ _ hI := hI
+   act _ _ _ _ hd hI := h.act hI hd
+   gossip _ _ _ _ hI := hI
+@@ -666,7 +641,7 @@ theorem releaseAll (h : RunInv rho v Ok I) (k) (cs : List (Model.protoOf (epbsFa
+   | cons c cs ih =>
+     unfold Model.releaseAll
+     split
+-    · exact ih (h.recordOwn hI (h.digests c c (by cases c; exact List.mem_cons_self)))
++    · exact ih (h.recordOwn hI (h.digests c))
+     · exact ih hI
+ 
+ theorem runDuties (h : RunInv rho v Ok I) (ds : List (Model.protoOf (epbsFamily ep) E).Duty)
+diff --git a/ConsensusLean/Instances/EpbsGoldilocks/Milestones/Spec/CallLog.lean b/ConsensusLean/Instances/EpbsGoldilocks/Milestones/Spec/CallLog.lean
+index 0a18597e92..c74831c8d2 100644
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Milestones/Spec/CallLog.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Milestones/Spec/CallLog.lean
+@@ -150,15 +150,10 @@ theorem processLog_state (L : Local ep p) (o : Object p.n) (ds origin) :
+ /-- Log of `recordOwn`: the released object, processed as an own call. -/
+ noncomputable def recordOwnLog (L : Local ep p) (o : Object p.n) (ds : List (Item p.n × Nat))
+     (d : Option Duty) : Local ep p × List (LogEntry (params L)) :=
+-  let a := ingestLog (noteProposals L [o] ds) o ds (.own d o true)
+-  let v := release a.1
+-  let b := retryLog (if L.atTick then 0 else v.pending.length) v
+-  (b.1, a.2 ++ b.2)
++  processLog L o ds (.own d o true)
+ 
+ theorem recordOwnLog_state (L : Local ep p) (o : Object p.n) (ds d) :
+-    (recordOwnLog L o ds d).1 = recordOwn L o ds := by
+-  unfold recordOwnLog recordOwn
+-  simp only [retryLog_state, ingestLog_state]
++    (recordOwnLog L o ds d).1 = recordOwn L o ds := processLog_state L o ds _
+ 
+ open Classical in
+ noncomputable def actLog (L : Local ep p) (d : Duty) :
+diff --git a/ConsensusLean/Instances/EpbsGoldilocks/Spec/Family.lean b/ConsensusLean/Instances/EpbsGoldilocks/Spec/Family.lean
+index 4876bf1ae2..6ba22444bd 100644
+--- a/ConsensusLean/Instances/EpbsGoldilocks/Spec/Family.lean
++++ b/ConsensusLean/Instances/EpbsGoldilocks/Spec/Family.lean
+@@ -432,8 +432,7 @@ noncomputable def process (L : Local ep p) (o : Object p.n)
+ envelope is received, and its payload stamped, by its own sender. Its carried parts authenticate
+ and back it, but are not processed again (incoming objects go through `process`). -/
+ noncomputable def recordOwn (L : Local ep p) (o : Object p.n) (ds : List (Item p.n × Nat)) :=
+-  let v := release (ingest (noteProposals L [o] ds) o ds)
+-  retry (if L.atTick then 0 else v.pending.length) v
++  process L o ds
+ 
+ open Classical in
+ noncomputable def act (L : Local ep p) (d : Duty) : Local ep p × List (Candidate p.n) :=
