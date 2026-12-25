@@ -39,9 +39,9 @@ theorem Keeps.of_outbox {L L' : Local ep p} (ha : L'.atTick = L.atTick) (hi : L'
     (ho : ∀ c ∈ L'.outbox, c ∈ L.outbox ∨ ∃ m, c.1 = .data (.ac m)) : Keeps L L' :=
   ⟨ha, hi, fun hL c hc => (ho c hc).elim (hL c) id⟩
 
-theorem keeps_transition (L : Local ep p)
+theorem keeps_publish (L : Local ep p) (origin : Option (Object p.n))
     (r : Goldilocks.NodeState (epbsAC (params L)) × List (Goldilocks.Cut (epbsAC (params L)))) :
-    Keeps L (transition L r) := by
+    Keeps L (publish L origin r) := by
   refine Keeps.of_outbox rfl rfl fun c hc => ?_
   rcases List.mem_append.mp hc with hc | hc
   · exact Or.inl hc
@@ -52,12 +52,6 @@ theorem keeps_transition (L : Local ep p)
       obtain ⟨e, -, rfl⟩ := List.mem_map.mp hc
       exact Or.inr ⟨_, rfl⟩
 
-theorem keeps_publish (L : Local ep p) (origin : Option (Object p.n))
-    (r : Goldilocks.NodeState (epbsAC (params L)) × List (Goldilocks.Cut (epbsAC (params L)))) :
-    Keeps L (publish L origin r) :=
-  have h := keeps_transition L r
-  ⟨h.1, h.2.1, h.2.2⟩
-
 /-- Every step of the node keeps the tick flag, the delivery queue and `OutAc`. -/
 private theorem keeps_inv (L : Local ep p) : DutyInv AnyObj (Keeps L) :=
   .of_queues (fun _ _ _ _ _ _ h => h) (fun _ _ _ h => h) (fun _ _ h => h) (fun _ _ _ h => h)
@@ -66,23 +60,17 @@ private theorem keeps_inv (L : Local ep p) : DutyInv AnyObj (Keeps L) :=
       ⟨fun _ => Or.inl, List.forall_mem_singleton.mpr (Or.inr ⟨_, rfl⟩)⟩)
     fun _ _ _ => trivial
 
+/-- Every step of the node keeps `OutAc`. -/
+private theorem outAc_inv : DutyInv (ep := ep) (p := p) AnyObj OutAc where
+  pending _ _ _ := trivial
+  step s h := ((keeps_inv _).step s (Keeps.refl _)).2.2 h
+  own s h := ((keeps_inv _).own s (Keeps.refl _)).2.2 h
+
 theorem keeps_ingest (L : Local ep p) (o : Object p.n) (ds : List (Item p.n × Nat)) :
     Keeps L (ingest L o ds) := (keeps_inv L).ingest (Keeps.refl L) trivial
 
-theorem keeps_release (L : Local ep p) : Keeps L (release L) :=
-  (keeps_inv L).release (Keeps.refl L)
-
-theorem keeps_retry (k : Nat) (L : Local ep p) : Keeps L (retry k L) :=
-  (keeps_inv L).retry k (Keeps.refl L)
-
 theorem keeps_recordOwn (L : Local ep p) (o : Object p.n) (ds : List (Item p.n × Nat)) :
     Keeps L (recordOwn L o ds) := (keeps_inv L).recordAny (Keeps.refl L)
-
-/-- What a receive duty makes of the inbox. -/
-private theorem keeps_receive (L : Local ep p) (t : Time) :
-    Keeps {L with time := t, inbox := []} (L.inbox.foldl (fun u e => process u e.1 e.2)
-      {L with time := t, inbox := []}) :=
-  (keeps_inv _).receive (Keeps.refl _) fun _ _ _ _ => trivial
 
 /-- Every duty but `.receive` keeps the tick flag, the delivery queue and `OutAc`; `.receive`
 keeps the tick flag and `OutAc` and empties the queue. Every duty outputs, besides the flushed
@@ -95,7 +83,8 @@ theorem keeps_act (L : Local ep p) {d : Duty} (hd : ∀ t, d ≠ .receive t) :
 theorem act_receive (L : Local ep p) (t : Time) :
     (act L (.receive t)).1.atTick = L.atTick ∧ (act L (.receive t)).1.inbox = [] ∧
       OutAc (act L (.receive t)).1 := by
-  have h := keeps_receive L t
+  have h := (keeps_inv {L with time := t, inbox := []}).receive (inbox := L.inbox) (Keeps.refl _)
+    fun _ _ _ _ => trivial
   exact ⟨h.1, h.2.1, List.forall_mem_nil _⟩
 
 /-- A queued forwarding candidate is neither an FG attestation nor an item. -/
@@ -111,41 +100,24 @@ theorem act_candidates (L : Local ep p) (hL : OutAc L) {d : Duty} (hd : d ≠ .a
     ∀ c ∈ (act L d).2, (∀ a, c.1 ≠ .data (.fg a)) ∧
       ∀ i, c.1 = .item i → ∃ s, d = .propose s ∧ i.slot = s := by
   classical
-  have ofAc : ∀ {U : Local ep p}, OutAc U → ∀ c ∈ U.outbox, (∀ a, c.1 ≠ .data (.fg a)) ∧
-      ∀ i, c.1 = .item i → ∃ s, d = .propose s ∧ i.slot = s := by
-    intro U hU c hc
-    obtain ⟨m, hm⟩ := hU c hc
-    exact ⟨fun a ha => (by rw [hm] at ha; cases ha), fun i hi => (by rw [hm] at hi; cases hi)⟩
-  have ofFw : ∀ {fs : List (Forward p.n)}, ∀ c ∈ fs.map forwardCandidate,
-      (∀ a, c.1 ≠ .data (.fg a)) ∧ ∀ i, c.1 = .item i → ∃ s, d = .propose s ∧ i.slot = s :=
-    fun c hc => ⟨(forwardCandidate_kind hc).1,
-      fun i hi => absurd hi ((forwardCandidate_kind hc).2 i)⟩
-  have drain : ∀ {U : Local ep p}, OutAc U → ∀ c ∈ U.outbox ++ U.forwards.map forwardCandidate,
-      (∀ a, c.1 ≠ .data (.fg a)) ∧ ∀ i, c.1 = .item i → ∃ s, d = .propose s ∧ i.slot = s :=
-    fun hU c hc => (List.mem_append.mp hc).elim (ofAc hU c) (ofFw c)
-  cases d with
-  | attest => exact absurd rfl hd
-  | retry => exact drain ((keeps_retry L.pending.length L).2.2 hL)
-  | receive t => exact drain ((keeps_receive L t).2.2 hL)
-  | tick t =>
-    have h := keeps_publish L none ((Goldilocks.Node.acCall L.key L.node t .tick).1,
-      [(Goldilocks.Node.acCall L.key L.node t .tick).2])
-    exact drain (h.2.2 hL)
-  | release => exact drain ((keeps_release L).2.2 hL)
-  | propose s =>
-    unfold act; dsimp only
+  rcases outAc_inv.act hL d fun _ _ => ⟨hL, fun _ _ _ _ => trivial⟩ with
+    ⟨U, hU, he⟩ | ⟨⟨s, rfl⟩ | ⟨s, rfl⟩ | rfl, -⟩
+  · rw [he]
+    refine List.forall_mem_append.mpr ⟨fun c hc => ?_, fun c hc => ?_⟩
+    · obtain ⟨m, hm⟩ := hU c hc
+      rw [hm]
+      exact ⟨nofun, nofun⟩
+    · obtain ⟨h₁, h₂⟩ := forwardCandidate_kind hc
+      exact ⟨h₁, fun i hi => absurd hi (h₂ i)⟩
+  · unfold act; dsimp only
     split
-    · intro c hc; cases hc
-    · intro c hc
-      obtain rfl := List.mem_singleton.mp hc
-      exact ⟨fun a ha => (by cases ha), fun i hi => (by cases hi; exact ⟨s, rfl, rfl⟩)⟩
-  | offer s =>
-    unfold act; dsimp only
+    · exact List.forall_mem_nil _
+    · exact List.forall_mem_singleton.mpr ⟨nofun, fun i hi => by cases hi; exact ⟨s, rfl, rfl⟩⟩
+  · unfold act; dsimp only
     split
-    · intro c hc
-      obtain rfl := List.mem_singleton.mp hc
-      exact ⟨fun a ha => (by cases ha), fun i hi => (by cases hi)⟩
-    · intro c hc; cases hc
+    · exact List.forall_mem_singleton.mpr ⟨nofun, nofun⟩
+    · exact List.forall_mem_nil _
+  · exact absurd rfl hd
 
 /-- Only `.propose s` outputs an item, of slot `s`. -/
 theorem act_items (L : Local ep p) (hL : OutAc L) (d : Duty) :
