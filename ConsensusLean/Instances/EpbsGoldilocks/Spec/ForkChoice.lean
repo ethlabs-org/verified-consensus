@@ -70,9 +70,10 @@ noncomputable def chooseStatus (Φ : Frame n) (_anchor : Node) (slot : Nat) (B :
   else ForkChoice.olderStatus Φ votes B viable
 
 open Classical in
-/-- Start at the justified refined anchor, splitting each previous beacon before considering
-binding children. `domain` contains the viable refined nodes in the selected walk domain.
-Fuel counts beacon descents, not synthetic status edges. -/
+/-- The walk to the head from `B`, the block of the anchor (the deepest live lock, or else the
+finalized block): choose the status of a block, then descend to the best child that binds it.
+`domain` contains the viable refined nodes in the selected walk domain. Fuel counts beacon descents,
+not synthetic status edges. -/
 noncomputable def headWalk (Φ : Frame n) (anchor : Node) (slot : Nat) (heads : Declaration n Node)
     (ptc : Beacon n → PtcCount n) (beaconVotes : Declaration n Node)
     (domain : Node → Prop) (signed : Envelope n → Prop)
