@@ -71,35 +71,20 @@ theorem receive_newHeld (A : State sp.n) (t : Time) (m m' : Message sp.n)
     (ho : ∀ x, m' ≠ .observation x)
     (hn : ¬ (epbsAC sp).holdsMsg A m') (hh : (epbsAC sp).holdsMsg (receive sp A t m) m') :
     m' = m := by
-  classical
-  have pool : ∀ {α : Type} (P : Pool sp.n α) (v w : Ballot sp.n α) (u : Time),
-      (w, u) ∈ P.receive sp t (fun _ => True) v → (w, u) ∈ P ∨ w = v := by
-    intro α P v w u h
-    unfold Pool.receive at h
-    dsimp only at h
-    split at h
-    · rcases List.mem_cons.mp h with h | h
-      · exact Or.inr (Prod.mk.inj h).1
-      · exact Or.inl h
-    · exact Or.inl h
-  cases m <;> cases m' <;> try exact (hn hh).elim
-  case head.head v w | ptc.ptc v w =>
+  obtain ⟨hs, ps, os, es, _, h, h₁, h₂, h₃, h₄, -⟩ := receive_eq sp A t m
+  rw [h] at hh
+  cases m' with
+  | head v =>
     obtain ⟨u, hu⟩ := hh
-    rw [(pool _ v w u hu).resolve_left fun h => hn ⟨u, h⟩]
-  -- a bid or an envelope is dropped or appended
-  all_goals
-    simp only [receive] at hh
-    split at hh
-    · exact (hn hh).elim
-  case bid.bid =>
-    rw [List.mem_singleton.mp ((List.mem_append.mp hh).resolve_left hn)]
-  case envelope.envelope =>
+    exact ((List.mem_append.mp hu).elim (fun hu => (h₁ _ hu).1) fun hu => (hn ⟨u, hu⟩).elim).symm
+  | ptc v =>
     obtain ⟨u, hu⟩ := hh
-    rcases List.mem_cons.mp hu with h | h
-    · rw [(Prod.mk.inj h).1]
-    · exact (hn ⟨u, h⟩).elim
-  case envelope.observation x _ => exact (ho x rfl).elim
-  all_goals exact (hn hh).elim
+    exact ((List.mem_append.mp hu).elim (fun hu => (h₂ _ hu).1) fun hu => (hn ⟨u, hu⟩).elim).symm
+  | bid b => exact (h₃ b ((List.mem_append.mp hh).resolve_left hn)).symm
+  | envelope P =>
+    obtain ⟨u, hu⟩ := hh
+    exact ((List.mem_append.mp hu).elim (fun hu => (h₄ _ hu).1) fun hu => (hn ⟨u, hu⟩).elim).symm
+  | observation x => exact absurd rfl (ho x)
 
 /-- `tryHead` newly holds only its emission. -/
 theorem tryHead_newHeld (A : State sp.n) (Φ : Frame sp.n) (t : Time) (k : Fin sp.n)

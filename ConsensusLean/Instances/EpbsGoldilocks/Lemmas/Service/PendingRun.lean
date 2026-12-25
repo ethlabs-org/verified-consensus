@@ -127,40 +127,10 @@ theorem PendingOK.congr {L U : Local ep p} (h : PendingOK L) (hq : U.pending = L
     (ho : U.node.ac.observations = L.node.ac.observations) : PendingOK U :=
   h.envFrame (.of_eq hq hb he ho none) nofun
 
-private theorem receive_frame (sp : Goldilocks.AC.ACParams) (A : State sp.n) (t : Time)
-    (m : Message sp.n) (hobs : ∀ x, m ≠ .observation x) (en : Option (Envelope sp.n))
-    (hen : ∀ e, m = .envelope e → en = some e) :
-    (∀ x ∈ (AC.receive sp A t m).envelopes, x ∈ A.envelopes ∨ some x.1 = en) ∧
-      ∀ x ∈ (AC.receive sp A t m).observations, x ∈ A.observations ∨
-        ∃ e, en = some e ∧ x.1 = envObs e := by
-  classical
-  cases m with
-  | head v => exact ⟨fun x hx => Or.inl hx, fun x hx => Or.inl hx⟩
-  | ptc v => exact ⟨fun x hx => Or.inl hx, fun x hx => Or.inl hx⟩
-  | bid b =>
-    refine ⟨fun x hx => Or.inl ?_, fun x hx => Or.inl ?_⟩ <;> simp only [AC.receive] at * <;>
-      split_ifs at * <;> exact hx
-  | envelope e =>
-    refine ⟨fun x hx => ?_, fun x hx => ?_⟩
-    · simp only [AC.receive] at hx
-      split_ifs at hx
-      all_goals first
-        | exact Or.inl hx
-        | (rcases List.mem_cons.mp hx with rfl | hx
-           exacts [Or.inr (hen e rfl).symm, Or.inl hx])
-    · simp only [AC.receive] at hx
-      split_ifs at hx
-      · exact Or.inl hx
-      · exact Or.inl hx
-      · rcases List.mem_cons.mp hx with rfl | hx
-        · exact Or.inr ⟨e, hen e rfl, rfl⟩
-        · exact Or.inl hx
-  | observation x => exact absurd rfl (hobs x)
-
-/-- **Ingesting a non-item, non-observation object** changes at most the envelope `en` it says. -/
+/-- **Ingesting a non-item object** changes at most the envelope `en` it says. -/
 theorem ingest_envFrame (L : Local ep p) {o : Object p.n} (ds : List (Item p.n × Nat))
-    (hi : ∀ i, o.msg ≠ .item i) (hobs : ∀ x, o.msg ≠ .data (.ac (.observation x)))
-    (en : Option (Envelope p.n)) (hen : ∀ e, o.msg = .data (.ac (.envelope e)) → en = some e) :
+    (hi : ∀ i, o.msg ≠ .item i) (en : Option (Envelope p.n))
+    (hen : ∀ e, o.msg = .data (.ac (.envelope e)) → en = some e) :
     EnvFrame L (ingest L o ds) en := by
   refine ingest_ind (Q := fun U => EnvFrame L U en) (.of_eq rfl rfl rfl rfl en)
     (fun _ _ ⟨i, _, _, _, h, _⟩ => (hi i h).elim) (fun _ _ => .of_eq rfl rfl rfl rfl en)
@@ -168,10 +138,11 @@ theorem ingest_envFrame (L : Local ep p) {o : Object p.n} (ds : List (Item p.n �
     (fun _ a _ _ _ _ _ => ⟨congrFun (Goldilocks.Store.onAttestation_fields L.node.fg a).1, rfl,
       fun _ h => .inl h, fun _ h => .inl h⟩)
     fun _ _ _ ⟨i, _, _, _, h, _⟩ => (hi i h).elim
-  have hr := receive_frame (params L) (eraseState L.node.ac) L.time m
-    (fun x h => hobs x (h ▸ hm)) en (fun e h => hen e (h ▸ hm))
-  exact ⟨fun _ => rfl, rfl, fun x hx => hr.1 x (onMessage_envelopes L m ▸ hx),
-    fun x hx => hr.2 x (onMessage_observations L m ▸ hx)⟩
+  exact ⟨fun _ => rfl, rfl,
+    fun x hx => (AC.receive_envelopes _ (onMessage_envelopes L m ▸ hx)).imp_right fun h =>
+      (hen _ (hm.trans (by rw [h.1]))).symm,
+    fun x hx => (AC.receive_observations _ (onMessage_observations L m ▸ hx)).imp_right
+      fun ⟨_, e, he, ho⟩ => ⟨e, hen e (hm.trans (by rw [he])), ho⟩⟩
 
 theorem release_envFrame (L : Local ep p) (en) : EnvFrame L (release L) en :=
   .of_eq (release_pending L) (by rw [release_node]) (by rw [release_node]) (by rw [release_node]) en
@@ -179,14 +150,13 @@ theorem release_envFrame (L : Local ep p) (en) : EnvFrame L (release L) en :=
 /-- **An own non-item record at a tick** (no retry) changes at most the envelope it says and that
 envelope's sample. -/
 theorem recordOwn_envFrame (L : Local ep p) {o : Object p.n} (ds : List (Item p.n × Nat))
-    (hat : L.atTick = true) (hi : ∀ i, o.msg ≠ .item i)
-    (hobs : ∀ x, o.msg ≠ .data (.ac (.observation x))) (en : Option (Envelope p.n))
+    (hat : L.atTick = true) (hi : ∀ i, o.msg ≠ .item i) (en : Option (Envelope p.n))
     (hen : ∀ e, o.msg = .data (.ac (.envelope e)) → en = some e) :
     EnvFrame L (recordOwn L o ds) en := by
   classical
   rw [Family.recordOwn_of_atTick hat]
   exact ((EnvFrame.of_eq (U := noteProposals L [o] ds) rfl rfl rfl rfl en).trans
-    (ingest_envFrame _ ds hi hobs en hen)).trans (release_envFrame _ en)
+    (ingest_envFrame _ ds hi en hen)).trans (release_envFrame _ en)
 
 /-! ## The outbox at a tick holds votes and current-slot envelopes -/
 
@@ -398,22 +368,22 @@ theorem SlotBound.act {L : Local ep p} (h : SlotBound L) (d : Duty)
 
 /-! ## One handler at a time -/
 
-/-- **An own record at a tick keeps `PendingOK`**, for a non-item, non-sample object whose
-envelope, if any, is of the clock's slot. -/
+/-- **An own record at a tick keeps `PendingOK`**, for a non-item object whose envelope,
+if any, is of the clock's slot. -/
 theorem PendingOK.recordOwn {L : Local ep p} (h : PendingOK L) (hb : SlotBound L)
     (hat : L.atTick = true) {o : Object p.n} (ds : List (Item p.n × Nat))
-    (hi : ∀ i, o.msg ≠ .item i) (hobs : ∀ x, o.msg ≠ .data (.ac (.observation x)))
+    (hi : ∀ i, o.msg ≠ .item i)
     (hen : ∀ e, o.msg = .data (.ac (.envelope e)) → e.slot = (params L).slot L.time) :
     PendingOK (Family.recordOwn L o ds) := by
   classical
   by_cases hx : ∃ e, o.msg = .data (.ac (.envelope e))
   · obtain ⟨e, he⟩ := hx
-    refine h.envFrame (recordOwn_envFrame L ds hat hi hobs (some e) fun e' he' => ?_) ?_
+    refine h.envFrame (recordOwn_envFrame L ds hat hi (some e) fun e' he' => ?_) ?_
     · rw [he] at he'; cases he'; rfl
     · intro e' he' q hq i hqi
       cases he'
       exact (hb q hq i hqi).trans_eq (hen e he).symm
-  · refine h.envFrame (recordOwn_envFrame L ds hat hi hobs none fun e he => absurd ⟨e, he⟩ hx) ?_
+  · refine h.envFrame (recordOwn_envFrame L ds hat hi none fun e he => absurd ⟨e, he⟩ hx) ?_
     intro e he; cases he
 
 /-- **Off a tick, an own record leaves only blocked items queued.** -/
@@ -561,7 +531,7 @@ theorem TickOK.recordOwn {t : Time} {L : Local ep (Model.pubOf E)} (h : TickOK t
     {o : (Model.protoOf (epbsFamily ep) E).Object} (ho : OwnHarmless t o) (ds) :
     TickOK t (Family.recordOwn L o ds) := by
   refine ⟨(recordOwn_time L o ds).trans h.1, (recordOwn_atTick L o ds).trans h.2.1,
-    h.2.2.1.recordOwn o ds, h.2.2.2.recordOwn h.2.2.1 h.2.1 ds ho.1 ho.2.1 fun e he => ?_⟩
+    h.2.2.1.recordOwn o ds, h.2.2.2.recordOwn h.2.2.1 h.2.1 ds ho.1 fun e he => ?_⟩
   rw [ho.2.2 e he L, h.1]
 
 theorem duties_split (t : Time) : ∃ mid : List (Model.protoOf (epbsFamily ep) E).Duty,

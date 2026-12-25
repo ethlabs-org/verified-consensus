@@ -379,20 +379,15 @@ theorem receive_payload (A : State sp.n) (t : Time) (m : Message sp.n)
       (∃ es, R.envelopes = es ++ A.envelopes ∧ ∀ e ∈ es, ∃ E, m = .envelope E ∧ e.1 = E) ∧
       (∃ os, R.observations = os ++ A.observations ∧
         ∀ o ∈ os, ∃ E, m = .envelope E ∧ o.1 = ⟨E.slot, E.root, E.payload⟩) := by
-  classical
-  rcases hm with ⟨E, rfl⟩ | ⟨o, rfl⟩
-  · dsimp only [receive]
-    split
-    · exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, ⟨[], rfl, fun _ h => by cases h⟩,
-        ⟨[], rfl, fun _ h => by cases h⟩⟩
-    · refine ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl,
-        ⟨[(E, t)], rfl, fun e h => ⟨E, rfl, by rw [List.mem_singleton.mp h]⟩⟩, ?_⟩
-      split
-      · exact ⟨[], rfl, fun _ h => by cases h⟩
-      · exact ⟨[(⟨E.slot, E.root, E.payload⟩, t)], rfl,
-          fun x h => ⟨E, rfl, by rw [List.mem_singleton.mp h]⟩⟩
-  · exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, ⟨[], rfl, fun _ h => by cases h⟩,
-      ⟨[], rfl, fun _ h => by cases h⟩⟩
+  obtain ⟨hs, ps, _, es, pl, h, h₁, h₂, -, h₄, h₅⟩ := receive_eq sp A t m
+  obtain rfl : hs = [] := List.eq_nil_iff_forall_not_mem.mpr fun e he => by
+    rcases hm with ⟨_, rfl⟩ | ⟨_, rfl⟩ <;> cases (h₁ e he).1
+  obtain rfl : ps = [] := List.eq_nil_iff_forall_not_mem.mpr fun e he => by
+    rcases hm with ⟨_, rfl⟩ | ⟨_, rfl⟩ <;> cases (h₂ e he).1
+  dsimp only
+  rw [h]
+  exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl,
+    ⟨es, rfl, fun e he => ⟨e.1, (h₄ e he).1, rfl⟩⟩, ⟨pl, rfl, fun o ho => (h₅ o ho).2⟩⟩
 
 /-- **A payload message for a current-slot beacon on a settled state casts no HEAD.** Let the
 previous AC call have left `A₀ = optimistic R` with a HEAD attempt that emitted nothing. Receiving

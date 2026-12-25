@@ -380,25 +380,11 @@ private theorem pool_receive {n : Nat} {α : Type} (pool : Pool n α) (t : Time)
 private theorem receive_kept (A : State sp.n) (t : Time) (m : Message sp.n) :
     Kept A (AC.receive sp A t m) ∧
       ∀ x ∈ (AC.receive sp A t m).heads, x ∈ A.heads ∨ m = .head x.1 := by
-  classical
-  cases m with
-  | head v =>
-    have h := pool_receive (sp := sp) A.heads t (fun _ => True) v
-    exact ⟨{ heads := h.1 }, fun x hx => (h.2 x hx).imp_right fun h => by rw [h]⟩
-  | ptc v => exact ⟨{ ptc := (pool_receive A.ptc t (fun _ => True) v).1 }, fun _ => .inl⟩
-  | bid _ => simp only [AC.receive]; split <;> exact ⟨{}, fun _ => .inl⟩
-  | observation _ => exact ⟨{}, fun _ => .inl⟩
-  | envelope _ =>
-    simp only [AC.receive]
-    split
-    · exact ⟨{}, fun _ => .inl⟩
-    · refine ⟨{
-        envelopes := fun _ h => List.mem_cons_of_mem _ h
-        observations := ?_ }, fun _ => .inl⟩
-      dsimp only
-      split
-      · exact fun _ h => h
-      · exact fun _ h => List.mem_cons_of_mem _ h
+  obtain ⟨h₁, h₂, h₃, h₄⟩ := AC.receive_sub sp A t m
+  exact ⟨{ heads := h₁, ptc := h₂, envelopes := h₃, observations := h₄
+           blocks := by rw [AC.receive_blocks]; exact fun _ => .inl
+           receipts := by rw [AC.receive_receipts]; exact fun _ h => h },
+    fun _ hx => (AC.receive_heads sp hx).imp_right And.left⟩
 
 private theorem optimistic_kept (A : State sp.n) (Φ : Frame sp.n) (t : Time) :
     Kept A (AC.optimistic sp A Φ t) :=

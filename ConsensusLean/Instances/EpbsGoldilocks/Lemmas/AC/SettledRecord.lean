@@ -207,18 +207,16 @@ private theorem receive_envelope_fields {sp : Goldilocks.AC.ACParams} (A : State
     (AC.receive sp A τ (.envelope E)).heads = A.heads ∧
       (∀ P, (AC.receive sp A τ (.envelope E)).holds P → A.holds P ∨ P.root = E.root) ∧
       ∀ P, (AC.receive sp A τ (.envelope E)).sampled P → A.sampled P ∨ P.root = E.root := by
-  classical
-  have hold P (u : Time) (h : (P, u) ∈ (E, τ) :: A.envelopes) : A.holds P ∨ P.root = E.root :=
-    (List.mem_cons.mp h).symm.imp (⟨u, ·⟩) fun h => by rw [(Prod.mk.inj h).1]
-  have sample (P : Envelope sp.n) (u : Time) (h : ((⟨P.slot, P.root, P.payload⟩ : SampleObs), u) ∈
-      (⟨E.slot, E.root, E.payload⟩, τ) :: A.observations) : A.sampled P ∨ P.root = E.root :=
-    (List.mem_cons.mp h).symm.imp (⟨u, ·⟩) fun h => congrArg PayloadId.root (Prod.mk.inj h).1
-  unfold AC.receive
-  dsimp only
-  split_ifs
-  · exact ⟨rfl, fun _ => .inl, fun _ => .inl⟩
-  · exact ⟨rfl, fun P ⟨u, hu⟩ => hold P u hu, fun _ => .inl⟩
-  · exact ⟨rfl, fun P ⟨u, hu⟩ => hold P u hu, fun P ⟨u, hu⟩ => sample P u hu⟩
+  obtain ⟨hs, _, _, _, _, h, hh, -⟩ := AC.receive_eq sp A τ (.envelope E)
+  obtain rfl : hs = [] := List.eq_nil_iff_forall_not_mem.mpr fun e he => by cases (hh e he).1
+  refine ⟨by rw [h]; rfl, fun P ⟨u, hu⟩ => (AC.receive_envelopes sp hu).imp (⟨u, ·⟩) ?_,
+    fun P ⟨u, hu⟩ => (AC.receive_observations sp hu).imp (⟨u, ·⟩) ?_⟩
+  · rintro ⟨h, -⟩
+    cases h
+    rfl
+  · rintro ⟨-, Q, h, ho⟩
+    cases h
+    exact congrArg PayloadId.root ho
 
 /-- **The receipt of a safe AC message** `m` leaves the state `X`: the HEAD attempt on it emits
 nothing, the pool stays, and new payload receipts are of late roots, after a fired release. -/
