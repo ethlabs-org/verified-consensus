@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Milestones.System
 public import ConsensusLean.Instances.Goldilocks.Milestones.TableRule.RunTable
 public import ConsensusLean.Instances.Goldilocks.TableRule.Node
 
