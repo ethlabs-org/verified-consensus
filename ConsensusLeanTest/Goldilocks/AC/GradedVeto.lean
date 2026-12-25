@@ -453,6 +453,11 @@ theorem fixed_S3 : Fixed S3 := by
 theorem S2_locks : S2.locks = ∅ := by
   rw [S2, admitVote_locks, S1, admitVote_locks]; rfl
 
+/-- With the switch off, the optimistic check selects nothing, whatever the votes. -/
+theorem optimisticSelect_off {sp : ACParams} {FGP : Type} {A : ACState sp.n} {Φ : Frm sp.n FGP}
+    {t : Time} (h : sp.optimistic = false) : optimisticSelect sp A Φ t = none :=
+  ite_eq_left (Or.inr (Or.inr (Or.inr h)))
+
 /-- Two voters are fewer than three quarters of four: the check selects nothing. -/
 theorem optimisticSelect_few {A : ACState sp.n} {t : Time} (h : (A.pool 9).length ≤ 2)
     (hs : sp.slot t = 9) : optimisticSelect sp A Φ t = none := by
