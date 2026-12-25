@@ -89,7 +89,7 @@ theorem walk_extends_of_comparable {q : Tally sp.n} {A : State sp.n}
     rw [walkInput_anchor hA hq]
     exact AC.anchor_root hF
   obtain ⟨hB, hBr⟩ := AC.beacon_spec (sp := sp) haq
-  have hw := headWalk_extends aq (sp.slot q.time) q.heads q.heads
+  have hw := headWalk_extends (sp.slot q.time) q.heads
     (AC.splitCount sp A q.frame (sp.slot q.time) false) dq A.holds q.frame.tree.ncard
     (AC.beacon sp q.frame aq) aq.status hB
   have ha : (⟨(AC.beacon sp q.frame aq).root, aq.status⟩ : Node) = aq := by rw [hBr]

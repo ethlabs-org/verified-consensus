@@ -259,7 +259,7 @@ theorem outage_walk_extends_of_armed_lock {sp : Goldilocks.AC.ACParams} {A : Sta
   dsimp only
   refine ha.trans ?_
   conv_lhs => rw [← he]
-  exact headWalk_extends anchorNode _ _ _ _ _ _ _ _ _ hBe.1
+  exact headWalk_extends _ _ _ _ _ _ _ _ hBe.1
 
 open Classical in
 /-- A walk above a protected node cannot retreat below it. An early emission

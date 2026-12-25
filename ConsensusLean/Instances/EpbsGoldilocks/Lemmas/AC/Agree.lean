@@ -34,13 +34,13 @@ theorem beacon_of_root {Φ : Frame sp.n} {B : Beacon sp.n} {x : Node}
 
 /-- A walk tip either keeps a refined starting status or names the status chosen at its
 own beacon. -/
-private theorem headWalk_tip_status (Φ : Frame sp.n) (a : Node) (s : Nat)
-    (heads votes : Declaration sp.n Node) (ptc : Beacon sp.n → PtcCount sp.n) (dom : Node → Prop)
+private theorem headWalk_tip_status (Φ : Frame sp.n) (s : Nat)
+    (votes : Declaration sp.n Node) (ptc : Beacon sp.n → PtcCount sp.n) (dom : Node → Prop)
     (signed : Envelope sp.n → Prop) (fuel : Nat) (B : Beacon sp.n) (initial : Status)
     (hB : B ∈ Φ.tree) :
-    let H := headWalk Φ a s heads ptc votes dom signed id fuel B initial
+    let H := headWalk Φ s votes ptc dom signed id fuel B initial
     ∃ C ∈ Φ.tree, C.root = H.root ∧ ((C = B ∧ initial ≠ .pending ∧ H.status = initial) ∨
-      H.status = chooseStatus Φ a s C heads (ptc C) dom signed id votes) := by
+      H.status = chooseStatus Φ s C votes (ptc C) dom signed id) := by
   classical
   induction fuel generalizing B initial with
   | zero =>
@@ -52,7 +52,7 @@ private theorem headWalk_tip_status (Φ : Frame sp.n) (a : Node) (s : Nat)
       rw [headWalk]
       dsimp only
       generalize hst : (if initial = .pending then
-        chooseStatus Φ a s B heads (ptc B) dom signed id votes else initial) = st
+        chooseStatus Φ s B votes (ptc B) dom signed id else initial) = st
       split
       · rename_i h
         obtain ⟨C,hC,hr,hs⟩ := ih h.choose .pending h.choose_spec.1.1
@@ -76,12 +76,12 @@ theorem proposer_walk_tip_status (A : State sp.n) (Φ : Frame sp.n) (t : Time)
     let w := AC.walk sp A Φ t true
     ∃ B ∈ Φ.tree, w.2.2.head = B ∧ w.2.1.root = B.root ∧
       ((B = AC.beacon sp Φ a ∧ a.status ≠ .pending ∧ w.2.1.status = a.status) ∨
-        w.2.1.status = chooseStatus Φ a (sp.slot t) B q.heads
+        w.2.1.status = chooseStatus Φ (sp.slot t) B q.heads
           (AC.splitCount sp A Φ (sp.slot t) true B) dom A.holds id) := by
   classical
   have key : ∃ a' dom', q.walkDomain = some (a', dom') ∧ q.heads = AC.views sp A Φ t true ∧
-      (AC.walk sp A Φ t true).2.1 = headWalk Φ a' (sp.slot t) (AC.views sp A Φ t true)
-        (AC.splitCount sp A Φ (sp.slot t) true) (AC.views sp A Φ t true) dom' A.holds id
+      (AC.walk sp A Φ t true).2.1 = headWalk Φ (sp.slot t) (AC.views sp A Φ t true)
+          (AC.splitCount sp A Φ (sp.slot t) true) dom' A.holds id
         Φ.tree.ncard (AC.beacon sp Φ a') a'.status ∧
       (AC.walk sp A Φ t true).2.2.head = AC.beacon sp Φ (AC.walk sp A Φ t true).2.1 := by
     have he := (List.cons.inj hq).1
@@ -96,7 +96,7 @@ theorem proposer_walk_tip_status (A : State sp.n) (Φ : Frame sp.n) (t : Time)
     · rename_i h
       exact h.choose_spec.1
     · exact hF
-  obtain ⟨B,hB,hr,hs⟩ := headWalk_tip_status sp Φ a' (sp.slot t) _ _ _ _ _ _ _ _ hStart
+  obtain ⟨B,hB,hr,hs⟩ := headWalk_tip_status sp Φ (sp.slot t) _ _ _ _ _ _ _ hStart
   rw [← hw] at hr hs
   rw [hV]
   exact ⟨B,hB,hh.trans (beacon_of_root sp hroot hB hr),hr.symm,hs⟩
@@ -461,7 +461,7 @@ theorem proposed_parent_status {i : Nat} {C : Beacon (Fintype.card V)}
             C.acPayload.parentPayload =
               (if st = .full then some B.acPayload.bid.digest else none) ∧
             ((B = AC.beacon sp Φ a ∧ a.status ≠ .pending ∧ st = a.status) ∨
-              st = chooseStatus Φ a (sp.slot t) B q.heads
+              st = chooseStatus Φ (sp.slot t) B q.heads
                 (AC.splitCount sp A Φ (sp.slot t) true B) dom A.holds id)) := by
   obtain ⟨L,htime,q,hq,hw,hk,_,hpar,hpay,_,_⟩ := proposed_walk hC hpos
   have hno : q.emittedHead = none := (congrArg Tally.emittedHead (List.cons.inj hw).1).symm
