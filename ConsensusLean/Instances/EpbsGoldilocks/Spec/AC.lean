@@ -10,7 +10,8 @@ public import ConsensusLean.Instances.Goldilocks.Spec.Node.State
 The parameters, the state of a node and its actions: receive a vote, bid or envelope, vote for the
 head, vote as a payload committee member, confirm, write and unlock locks, propose, and read the
 confirmed tip. `epbsAC` packs them as the available chain of the Goldilocks node, which supplies the
-finality gadget. The messages and timing are in `Family`. -/
+finality gadget. `Message` and the times of the actions (`tick`) are here. `Family` has the roles,
+the wire objects, the duties and the release of payloads. -/
 
 namespace Consensus.EpbsGoldilocks
 
@@ -228,10 +229,12 @@ It counts the votes `latest`: a voter's merged view, or a proposer's whole pool,
 slot, or a committee member's pool of the current slot. It first unlocks against these votes, then
 walks from the anchor of the remaining locks.
 
-Unless none of them is viable, a voter walks only through the blocks `S` that it received before the
-freeze or that a proposal of the slot extends, and enters FULL only if it received the payload
-before the freeze or such a proposal builds on it. `start` keeps the status of an anchor outside
-`S`. The result is the state with the new locks, the head, and the head as the duty reads it. -/
+Let `S` be the blocks that a voter received before the freeze or that a proposal of the slot
+extends. If some block of `S` is viable, the voter walks only through `S`, and enters FULL only if
+it received the payload before the freeze or such a proposal builds on it. Whether or not one is
+viable, it enters FULL of a block of the previous slot only if `freshFullReady` holds or it cannot
+enter EMPTY there. `start` keeps the status of an anchor outside `S`. The result is the state with
+the new locks, the head, and the head as the duty reads it. -/
 noncomputable def walk (proposer : Bool) (atPtc := false) :=
   let V := views sp A Φ t proposer
   let s := sp.slot t
