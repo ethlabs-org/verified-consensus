@@ -176,12 +176,6 @@ private theorem callEntry_ind (D : Duty → Prop) (nd₀ : EngineNode ep E) :
     EventInd ρ y D nd₀ fun _ _ ℓ _ => True ∧ ∀ e ∈ ℓ, CallEntry (fun _ => True) D e :=
   (callEntry_inv (fun _ _ => trivial) _).eventInd ((digestsOk_iff _ _).mpr fun _ _ _ => trivial)
 
-/-- What one duty logs. -/
-theorem actLog_entry (L : Local ep p) (d : Duty) :
-    ∀ e ∈ (actLog L d).2, CallEntry (fun _ => True) (· = d) e :=
-  ((callEntry_inv (D := (· = d)) (fun _ _ => trivial) L).act (ℓ := [])
-    ⟨trivial, List.forall_mem_nil _⟩ rfl).2
-
 /-- What the duties `ds` log. -/
 theorem runDutiesLog_entry (nd : EngineNode ep E) (ds : List Duty) :
     ∀ e ∈ (runDutiesLog ρ y nd ds).2, CallEntry (fun _ => True) (· ∈ ds) e :=
@@ -292,25 +286,6 @@ private theorem restart_entry (r : (epbsSystem ep V).Run) (y : V) (k : Nat) :
     ∀ e ∈ (restartLog r.2 (r.2.stateBefore k y) y (evtTime r k)).2,
       ∃ st, e = acEntry .restart (r.2.ownKey y) st (evtTime r k) .restart :=
   fun _ he => ⟨_, List.mem_singleton.mp he⟩
-
-/-- An event logs calls (`CallEntry`) or one restart. -/
-theorem eventLog_entry_any (r : (epbsSystem ep V).Run) (y : V) (k : Nat) :
-    ∀ e ∈ eventLog r y k, CallEntry (fun _ => True) (fun _ => True) e ∨
-      ∃ st, e = acEntry .restart (r.2.ownKey y) st (evtTime r k) .restart := by
-  refine next_cut_cases (r := r) (I := fun _ ℓ => ∀ e ∈ ℓ, CallEntry (fun _ => True)
-    (fun _ => True) e ∨ ∃ st, e = acEntry .restart (r.2.ownKey y) st (evtTime r k) .restart)
-    (List.forall_mem_nil _) (fun t _ => ?_) (fun o t _ => ?_) fun t he => ?_
-  · by_cases hw : r.1.awake y t = true
-    · exact fun e he => .inl (((callEntry_inv (fun _ _ => trivial) _).eventInd
-        ((digestsOk_iff _ _).mpr fun _ _ _ => trivial)).tick hw (fun _ _ => trivial)
-        ⟨trivial, List.forall_mem_nil _⟩ |>.2 e he)
-    · rw [tickLog_of_asleep hw]
-      exact List.forall_mem_nil _
-  · exact fun e he => .inl (((callEntry_inv (fun _ _ => trivial) _).eventInd
-      ((digestsOk_iff _ _).mpr fun _ _ _ => trivial)).deliver (fun _ _ => trivial)
-      ⟨trivial, List.forall_mem_nil _⟩ |>.2 e he)
-  · obtain rfl : evtTime r k = t := evtTime_of_getElem he
-    exact fun e he => .inr (restart_entry r y k e he)
 
 /-- **In a valid run every call of an event is made at the time of the event.** -/
 theorem eventLog_entry {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid r) (y : V)

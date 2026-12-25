@@ -22,37 +22,6 @@ section Store
 
 variable {P : Goldilocks.Params} {ACP : Type}
 
-private theorem addAtts_blocks (st : Store P ACP) (l : List (FG.Att P.n)) :
-    (st.addAtts l).blocks = st.blocks := by
-  induction l generalizing st with
-  | nil => rfl
-  | cons a l ih =>
-    refine (ih (st.onAttestation a)).trans ?_
-    unfold Store.onAttestation
-    split <;> rfl
-
-private theorem updateFinality_blocks (st : Store P ACP) (σ : FG.ChainState P.n) :
-    (st.updateFinality σ).blocks = st.blocks := by
-  unfold Store.updateFinality
-  dsimp only
-  split <;> (try split_ifs) <;> split <;> (try split_ifs) <;> rfl
-
-/-- An accepted block is new, has a held parent, and is the only block the store adds. -/
-theorem store_onBlock_blocks {st st' : Store P ACP} {B : NodeBlock P ACP}
-    (h : st.onBlock B = some st') : st.blocks B.root = none ∧
-      st'.blocks = Function.update st.blocks B.root (some B) := by
-  unfold Store.onBlock at h
-  split at h
-  · cases h
-  split_ifs at h with hc
-  split at h
-  · cases h
-  cases h
-  refine ⟨?_, (addAtts_blocks ..).trans (updateFinality_blocks ..)⟩
-  cases hb : st.blocks B.root with
-  | none => rfl
-  | some _ => exact (hc (Or.inl (by simp [hb]))).elim
-
 /-- Processing attestations keeps the finalized block and the blocks. -/
 theorem addAtts_F_blocks (st : Store P ACP) (l : List (FG.Att P.n)) :
     (st.addAtts l).F = st.F ∧ (st.addAtts l).blocks = st.blocks := by
@@ -70,6 +39,22 @@ theorem updateFinality_F_blocks (st : Store P ACP) (σ : FG.ChainState P.n) :
   dsimp only
   split <;> (try split_ifs) <;> split <;> (try split_ifs) <;>
     first | exact ⟨rfl, Or.inl rfl⟩ | (refine ⟨rfl, Or.inr ?_⟩; simp_all)
+
+/-- An accepted block is new, has a held parent, and is the only block the store adds. -/
+theorem store_onBlock_blocks {st st' : Store P ACP} {B : NodeBlock P ACP}
+    (h : st.onBlock B = some st') : st.blocks B.root = none ∧
+      st'.blocks = Function.update st.blocks B.root (some B) := by
+  unfold Store.onBlock at h
+  split at h
+  · cases h
+  split_ifs at h with hc
+  split at h
+  · cases h
+  cases h
+  refine ⟨?_, (addAtts_F_blocks ..).2.trans (updateFinality_F_blocks ..).1⟩
+  cases hb : st.blocks B.root with
+  | none => rfl
+  | some _ => exact (hc (Or.inl (by simp [hb]))).elim
 
 /-- An accepted block keeps blocks keyed by their roots and the finalized block held. -/
 theorem onBlock_keyed_F {st st' : Store P ACP} {B : NodeBlock P ACP}

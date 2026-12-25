@@ -8,7 +8,8 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 A node admits a block that binds its parent FULL only when it is ready for the parent's payload
 (`Admits`), its store keeps the blocks, and envelopes and payload stamps only grow. So every block
 of every node binds its parent FULL only when that node has the parent's payload ready
-(`run_fullParentsReady`). -/
+(`run_fullParentsReady`). A FULL entry below the tip of a refined path is such a parent
+(`full_on_path`). -/
 
 public section
 
@@ -166,6 +167,55 @@ theorem proposed_full_ancestor_ready (hC : Proposed ep r i C) (hpos : 0 < C.slot
     exact hInv.ready_of_binding (B := B0) (C := D0) hB0 hD0 hbind
 
 end Run
+
+/-- A FULL entry of a refined path is its tip, or a child on the retained chain binds it FULL. -/
+theorem full_on_path {n : Nat} {blocks : List (Beacon n)} {tip : Node} {B : Beacon n}
+    (unique : ∀ D ∈ blocks, ∀ C ∈ blocks, D.root = C.root → D = C)
+    (h : (B, .full) ∈ refinedPath blocks tip) :
+    B ∈ blocks ∧ (tip = ⟨B.root, .full⟩ ∨ ∃ C ∈ blocks, ChildBinds B C .full) := by
+  classical
+  unfold refinedPath at h
+  generalize blocks.length = k at h
+  induction k generalizing tip with
+  | zero => simp [refinedPath.collect] at h
+  | succ k ih =>
+    simp only [refinedPath.collect] at h
+    split at h
+    · simp at h
+    rename_i C hC
+    have last (he : (B, Status.full) = (C, tip.status)) :
+        B ∈ blocks ∧ (tip = ⟨B.root, .full⟩ ∨ ∃ D ∈ blocks, ChildBinds B D .full) := by
+      obtain ⟨rfl, hs⟩ := Prod.mk.inj he
+      have hr : B.root = tip.root := by simpa using List.find?_some hC
+      refine ⟨List.mem_of_find?_eq_some hC, Or.inl ?_⟩
+      cases tip
+      exact Node.mk.injEq .. |>.mpr ⟨hr.symm, hs.symm⟩
+    cases hp : C.parent with
+    | none =>
+      simp only [hp, Option.bind_none, List.nil_append, List.mem_singleton] at h
+      exact last h
+    | some p =>
+      simp only [hp, Option.bind_some] at h
+      split at h
+      · simp only [List.nil_append, List.mem_singleton] at h
+        exact last h
+      rename_i D hD
+      simp only [List.mem_append, List.mem_singleton] at h
+      rcases h with h | h
+      · obtain ⟨hB, he | hbind⟩ := ih h
+        · have hm := List.mem_of_find?_eq_some hD
+          have hr : D.root = B.root := congrArg Node.root he
+          obtain rfl := unique D hm B hB hr
+          have htest := List.find?_some hD
+          simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at htest
+          have hs := congrArg Node.status he
+          change (if _ then Status.full else Status.empty) = Status.full at hs
+          split at hs
+          · exact ⟨hB, Or.inr ⟨C, List.mem_of_find?_eq_some hC,
+              hp.trans (congrArg some htest.1.symm), htest.2, by assumption⟩⟩
+          · cases hs
+        · exact ⟨hB, Or.inr hbind⟩
+      · exact last h
 
 end Consensus.EpbsGoldilocks
 
