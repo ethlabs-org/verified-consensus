@@ -110,4 +110,12 @@ set_option linter.style.longLine false
 #guard_msgs in
 #print axioms Consensus.EpbsGoldilocks.submitted_confirmed_healthy
 
+/-- info: 'Consensus.EpbsGoldilocks.submitted_finalized_handover' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Consensus.EpbsGoldilocks.submitted_finalized_handover
+
+/-- info: 'Consensus.EpbsGoldilocks.submitted_finalized_healthy' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Consensus.EpbsGoldilocks.submitted_finalized_healthy
+
 end

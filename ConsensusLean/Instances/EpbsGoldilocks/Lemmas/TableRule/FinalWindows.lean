@@ -1,5 +1,6 @@
 module
-public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.TableRule.AnchorWindow
+public import ConsensusLean.Instances.EpbsGoldilocks.TableHost
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.AnchorWindow
 public import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.Fresh
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.TableRule.Link
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.LocalRun
