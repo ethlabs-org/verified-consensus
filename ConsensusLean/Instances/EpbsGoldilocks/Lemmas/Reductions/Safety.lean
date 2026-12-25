@@ -165,9 +165,6 @@ theorem confirmed_ledger_prefix (localRead : LocalReadPoint ep V) : ConfirmedLed
   exact compare_retained_ledgers r v w j k (eraseBlock_mem_retained r v j hC)
     (same.symm ▸ eraseBlock_mem_retained r w k hD) hCa (retained_parent_common clean hj hk) he
 
-namespace Correct
-
-end Correct
 end Consensus.EpbsGoldilocks
 
 end
