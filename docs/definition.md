@@ -16,7 +16,10 @@ the model what a correct protocol guarantees. Comments call these layers L0 and 
 
 - `GoldilocksCorrect` and `EpbsCorrect` (`Instances/<P>/Statements/Correct.lean`): the protocol is correct, with a fixed
   validator set and the stock quorum rule, `⌈2n/3⌉` signers.
-- `GoldilocksRegimesOccur` and `EpbsRegimesOccur` (same files): the assumptions of those two can be met.
+- `GoldilocksRegimesOccur` and `EpbsRegimesOccur` (same files): the assumptions of those two can be met. The Goldilocks one
+  covers the setups that have an assumption set `A` (below), at the leader windows that `A` admits. The sleepy guarantees
+  of `GoldilocksCorrect` need no `A`; for a setup without one, no certified statement says that their assumptions can be
+  met.
 - `CutShort` (`Spec/Correct.lean`), for every protocol: a run cut short at time `b` is a run, and at the end of every time
   up to `b` every node reads the same in it.
 - `GoldilocksDynamicCorrect` (`Instances/Goldilocks/DynastyRule/Dynamic.lean`) and `EpbsDynamicCorrect`
@@ -29,18 +32,19 @@ def GoldilocksCorrect : Prop :=
   (∀ c, (schema.output c).isSome) ∧
   ∀ S : Setup, (∀ gp, S.quorum gp = .stock gp.n gp.hn) →
     AlwaysCorrect (goldilocksFamily S) (goldilocksTxs S) (1 / 3) ∧
+    SleepyCorrect (goldilocksLeaders S) (goldilocksSleepyAdvert S) ∧
     ∀ A : ContractAssumptions S,
       (goldilocksAdvert A).params.OptimalFaultTolerance ∧
-      SleepyCorrect (goldilocksLeaders S) (goldilocksAdvert A) ∧
       HealthyCorrect (goldilocksLeaders S) (goldilocksAdvert A)
 ```
 
 It says that Goldilocks provides all three ledgers and is correct at every setup `S` with the stock rule. `S` holds the
 protocol's parameters, among them the voting committee: everybody, or one per slot. `goldilocksFamily S` is the node as a
 protocol of the model, `goldilocksLeaders S` names its slots, proposers and committees, and `goldilocksAdvert A` holds its
-numbers ([below](#the-numbers-of-the-two-protocols)). `A` collects the timing assumptions. `EpbsCorrect` has the same
-form over one parameter set `ep`. Its only timing assumption, `3·fgSlots ≤ timeout`, is asked only for the healthy
-guarantees.
+numbers ([below](#the-numbers-of-the-two-protocols)). `A` collects the timing assumptions. The sleepy guarantees need
+none: their numbers, `goldilocksSleepyAdvert S`, are the same ones and depend on `S` alone. `EpbsCorrect` has the same
+form over one parameter set `ep`. Its only timing assumption, `3·fgSlots ≤ timeout`, is likewise asked only for
+the healthy guarantees.
 
 ## Reading order: the trusted files
 
@@ -205,12 +209,14 @@ is 4 delays.
 | `latency`, final | `4(X + 3·finalSlots) + 1` | `4(X + 3·fgSlots) + 1` | weaker guarantee |
 | leaders, available and stable | one proposer | the same | |
 | leaders, final | four, `finalSlots` apart | four, `fgSlots` apart | |
-| timeout | `δ_t ≥ 3·finalSlots` | `timeout ≥ 3·fgSlots`, for the healthy guarantees | |
+| timeout | `δ_t ≥ 3·finalSlots`, for the healthy guarantees | `timeout ≥ 3·fgSlots`, for the healthy guarantees | |
 
 `G` and `R` bound how long a Goldilocks validator may wait for its turn to sign a finality vote, and then to release it.
 Both are 0 by default. They enter `finalSlots = ⌈(4·fgSlots + R + G)/4⌉`, which is `fgSlots` by default. Goldilocks can
 also use deep blocks as a source for finality votes (`deepDepth`, off by default). Their depth must then satisfy
-`deep_final`, and it limits `X` (`DeepAdmits`). The file `Instances/Goldilocks/Statements/Correct.lean` explains each
+`deep_final`, and it limits `X` (`DeepAdmits`). Like the timeout bound, these conditions concern only what is stated
+under `A`: the healthy guarantees and the runs that meet the assumptions. The sleepy guarantees hold at every timeout,
+every depth and every `X`. The file `Instances/Goldilocks/Statements/Correct.lean` explains each
 number, and [`decisions.md`](decisions.md#contract-numbers) gives the reasons.
 
 `Params.OptimalFaultTolerance`, a part of both headlines, pins `θ`, `β` and `βK`. The definition itself admits other

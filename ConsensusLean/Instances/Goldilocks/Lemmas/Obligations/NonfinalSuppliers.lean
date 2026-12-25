@@ -35,11 +35,11 @@ open Blocks Shape
 
 /-- Sleepy network service survives removal of the system's environment tags.
 Validity supplies nonnegative send times before converting PSync at zero. -/
-theorem sleepy_raw_syncUntil (S : Setup) (A : ContractAssumptions S) (V : Type)
+theorem sleepy_raw_syncUntil (S : Setup) (L : Contract ProgressReq) (V : Type)
     [Fintype V] [DecidableEq V] (r : (Sys (goldilocks S) V).Run)
     (hv : (Sys (goldilocks S) V).Valid r)
     (hsleepy : (Sys (goldilocks S) V).Sleepy
-        (shapeProgress (goldilocks S) V).toExternal (K S A) r) (b : Time) :
+        (shapeProgress (goldilocks S) V).toExternal L r) (b : Time) :
     r.2.log.SyncUntil r.2.point b := by
   have hp : r.2.log.PSync r.2.point 0 := (Model.sysOf_delivers_iff _ _ _).mp hsleepy.1
   apply hp.syncUntil_zero ?_ b

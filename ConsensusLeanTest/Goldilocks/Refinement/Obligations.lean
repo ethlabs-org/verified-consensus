@@ -403,14 +403,14 @@ signature was forged and no collision was seen, so the sleepy guarantees hold. -
 theorem sleepyCorrect_without_failure :
     ∃ (E : Env (Fin 5)) (rho : Model.Run (goldilocksFamily setupSmall) E),
       rho.StructuralValid ∧ ¬ rho.Forgery ∧ ¬ rho.HashCollision ∧
-      Sleepy (goldilocksLeaders setupSmall) (goldilocksAdvert assumptionsSmall) rho ∧
-      SleepyRun (goldilocksLeaders setupSmall) (goldilocksAdvert assumptionsSmall) rho
-        (Sleepy (goldilocksLeaders setupSmall) (goldilocksAdvert assumptionsSmall) rho)
-        (Outage (goldilocksLeaders setupSmall) (goldilocksAdvert assumptionsSmall) rho) := by
+      Sleepy (goldilocksLeaders setupSmall) (goldilocksSleepyAdvert setupSmall) rho ∧
+      SleepyRun (goldilocksLeaders setupSmall) (goldilocksSleepyAdvert setupSmall) rho
+        (Sleepy (goldilocksLeaders setupSmall) (goldilocksSleepyAdvert setupSmall) rho)
+        (Outage (goldilocksLeaders setupSmall) (goldilocksSleepyAdvert setupSmall) rho) := by
   obtain ⟨E, rho, ⟨-, hs, hf, hc⟩, -, ⟨h, -⟩, -⟩ := goldilocksCorrect_occurs_small.sleepy
     .available ⟨1, assumptionsSmall.deepAdmits_one⟩ 2 (by decide)
-  exact ⟨E, rho, hs, hf, hc, h, (((Consensus.Goldilocks.goldilocksCorrect.2 setupSmall
-    (fun _ => rfl)).2 assumptionsSmall).2.1 (Fin 5) E rho hs).resolve_right (not_or.2 ⟨hf, hc⟩)⟩
+  exact ⟨E, rho, hs, hf, hc, h, ((Consensus.Goldilocks.goldilocksCorrect.2 setupSmall
+    (fun _ => rfl)).2.1 (Fin 5) E rho hs).resolve_right (not_or.2 ⟨hf, hc⟩)⟩
 
 /-! ## The outage and sleepy rows at every vote binding
 

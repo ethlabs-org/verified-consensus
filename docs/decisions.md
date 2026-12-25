@@ -979,11 +979,12 @@ recorded reason says so. The rules are in `specs/epbs-goldilocks/tex/spec.tex`.
   arbitrary-binding result; the explicit binding protects those roots, not an arbitrary caller that omits the binding. No change to the defaults
   is planned: removing them is a separate trusted API migration that needs maintainer approval.
 - **The headline statement `GoldilocksCorrect`** is certified: for every setup
-  with the stock quorum rule, the Goldilocks family is always correct, and for every assumption set it has the optimal
-  fault-tolerance fractions and is correct when sleepy and when healthy, at the numbers of `goldilocksAdvert A`. The
-  regime guarantees come from `MeetsObligations` and `Review.ObligationsSufficient`; the guarantees on every run are
-  proved from the rules of a run (`Proofs/Always`). The headline states correctness and optimality in one place, so a
-  reader need not compose statements.
+  with the stock quorum rule, the Goldilocks family is always correct and is correct when sleepy, at the numbers of
+  `goldilocksSleepyAdvert S`, and for every assumption set it has the optimal fault-tolerance fractions and is correct
+  when healthy, at the numbers of `goldilocksAdvert A`. The healthy guarantees come from `MeetsObligations` and
+  `Review.ObligationsSufficient`; the guarantees on every run are proved from the rules of a run (`Proofs/Always`), and
+  the sleepy ones without a timing assumption (`Lemmas/Growing/Obligations/SleepyRows`). The headline states correctness
+  and optimality in one place, so a reader need not compose statements.
 - **The statements about a changing validator set name no Goldilocks node.** `Spec/Dynamic/Correct` reads a protocol only
   through a `SetView`: the steps that it takes by counting finality votes, and the sets that decide each step. The steps
   are needed. A view of the sets alone cannot say when a set was last used, so a validator that has exited would be
