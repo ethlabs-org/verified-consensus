@@ -14,9 +14,7 @@ public import ConsensusLeanTest.EpbsGoldilocks.G4aRejection.StatusSplit
 public import ConsensusLeanTest.EpbsGoldilocks.G4aRejection.WithholdPrefix
 public import ConsensusLeanTest.EpbsGoldilocks.G4bRejection.Beacon
 public import ConsensusLeanTest.EpbsGoldilocks.G4bRejection.Full
-public import ConsensusLeanTest.EpbsGoldilocks.G4bRejection.G1Persistence
 public import ConsensusLeanTest.EpbsGoldilocks.G4bRejection.Kit
-public import ConsensusLeanTest.EpbsGoldilocks.G4bRejection.SampleDeadline
 public import ConsensusLeanTest.EpbsGoldilocks.G5Rejection.Counterexample
 public import ConsensusLeanTest.EpbsGoldilocks.G5Rejection.Run
 public import ConsensusLeanTest.EpbsGoldilocks.HeadViability
