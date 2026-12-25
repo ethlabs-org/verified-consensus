@@ -6,7 +6,7 @@ import ConsensusLean.Lemmas.Model.SysLog
 import ConsensusLean.Lemmas.Problem.Facts.Network
 import ConsensusLean.Lemmas.Tactic.Linarith
 
-@[expose] public section
+public section
 
 /-! # A network that goes down
 

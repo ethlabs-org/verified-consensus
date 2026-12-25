@@ -5,7 +5,9 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimeStatements
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Statements.Correct
 public import ConsensusLean.Lemmas.Model.OneRun
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.LeaderFacts
 import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Always.Main
+import ConsensusLean.Proofs.RegimesRealizable.Main
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.Adequate
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.Final
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.HealedSafe
@@ -139,16 +141,21 @@ theorem correct_all : EpbsCorrect := by
   exact ⟨fun V _ _ _ rho hs => epbs_always rho hs (epbs_finalAccountable rho hs),
     optimalFaultTolerance, sleepyCorrect, healthyCorrect⟩
 
+open Outages in
 /-- **The regimes of ePBS occur**, at any timeout: on the quiet runs. -/
 theorem regimes_occur : EpbsRegimesOccur := by
-  intro ep V _ _ _ hr
+  intro ep V _ _ hq hr
+  have : ep.Stock := ⟨hq⟩
+  have h5 := room_population (ep := ep) hr
   have real : Consensus.Realizable
       ((Model.sysOf epbsSchema (epbsFamily ep) V).withValid (QuietRun ep V))
       (((epbsLeaders ep).progress V).withValid (QuietRun ep V)) (epbsAdvert ep).contract := by
     rw [← epbsLeaders_progress]
     exact realizable_quiet hr
   exact occurs_of_realizable_on epbsLeaders_observes (fun _ h => h.1) real
-    (fun _ _ _ _ h => h) (fun _ _ _ h => h) (fun _ _ _ _ _ _ h => h)
+    (fun _ _ _ _ h => h) (fun _ _ _ h => h)
+    (outagesOccur_of admissible hr (by omega) leadersSend readsLeaders canLead rfl rfl
+      (sleepyCorrect.liveOn V []) fun _ _ _ _ _ _ _ h => h)
 
 private theorem healthyCastFrame {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {i : Nat} {b : Beacon (Fintype.card V)}
