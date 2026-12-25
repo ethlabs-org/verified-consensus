@@ -69,6 +69,6 @@ the mapping.
 
 ## Shape examples
 
-`ConsensusLean/Examples/Shape/{Bft,Streamlet,Tendermint}.lean` (not instances, not on the trusted surface): contract values with admissibility, progress-fit and
-tolerance proofs (`Consensus.Shape.bftContract_admissible`, `Consensus.Shape.streamletContract_progressTolerant`,
+`ConsensusLeanTest/Shape/{Bft,Tendermint}.lean` (tests, not instances): contract values with admissibility, progress-fit
+and tolerance proofs (`Consensus.Shape.bftContract_admissible`,
 `Consensus.Shape.tendermintContract_progressTolerant`). They prove nothing about a protocol.

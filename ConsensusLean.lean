@@ -1,8 +1,5 @@
 module  -- shake: keep-all --deprecated_module: ignore
 
-public import ConsensusLean.Examples.Shape.Bft
-public import ConsensusLean.Examples.Shape.Streamlet
-public import ConsensusLean.Examples.Shape.Tendermint
 public import ConsensusLean.Init
 public import ConsensusLean.Instances.EpbsGoldilocks.DynastyCorrect
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.Agree
