@@ -121,7 +121,8 @@ private theorem compiled_rival [S.Stock] (A : ContractAssumptions S) (h5 : Finty
       (fun pub s => congrFun (congrFun (shapeLeaders_role S) pub) s) E
       (Obligations.meetsObligations_progressFits S A .final ⟨1, A.deepAdmits_one⟩ (pubOf E)) hn
   exact exists_rivalOutage (compiled_rivalFacts h5 hn) (Obligations.meetsObligations_admissible S A)
-    hroom (by omega) correct (compiled_leadersSend A) lead rfl rfl rfl hΔ k
+    hroom (by omega) correct (compiled_leadersSend (K := goldilocksAdvert A)
+    (Obligations.sleepyNumbers S A)) lead rfl rfl rfl hΔ k
 
 /-- **In a Goldilocks outage an honest node holds a block of the faulty leader that conflicts with
 the block of a stable transaction, and every ready node still reads the transaction after

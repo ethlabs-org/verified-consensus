@@ -67,43 +67,49 @@ theorem goldilocks_correct : GoldilocksCorrect :=
         .of_system (goldilocksLeaders_observes S) fun V _ _ =>
           (direct_correct S hq A V).behaviour⟩⟩⟩
 
-open Model AsChainShape Shape in
-/-- What holds of the compiled shape and its leaders holds of `goldilocksFamily`. -/
-private theorem of_compiled {S : Setup} {p : ∀ F : ProtocolFamily schema, Leaders F → Prop}
-    (h : p (compiled (goldilocks S)) (shapeLeaders S)) :
-    p (goldilocksFamily S) (goldilocksLeaders S) := by
-  have hl := leaders_heq S
-  revert hl
-  generalize goldilocksLeaders S = L
-  revert L
-  rw [goldilocksFamily_eq S]
-  intro L hl
-  cases hl
-  exact h
-
 open Model AsChainShape Shape Outages in
 /-- What the outage runs use of Goldilocks (`Lemmas/Model/LeaderFacts`). -/
-theorem outage_facts {S : Setup} (A : ContractAssumptions S) (V : Type) [Fintype V] [DecidableEq V]
-    (hV : 0 < Fintype.card V) : LeadersSend (goldilocksLeaders S) (goldilocksAdvert A) V ∧
-      ReadsLeaders (goldilocksLeaders S) V ∧
+theorem outage_facts {S : Setup} {K : Advert} (hK : Obligations.SleepyNumbers S K.contract)
+    (V : Type) [Fintype V] [DecidableEq V] (hV : 0 < Fintype.card V) :
+    LeadersSend (goldilocksLeaders S) K V ∧ ReadsLeaders (goldilocksLeaders S) V ∧
       ∀ E : Env V, CanLead (goldilocksLeaders S) (pubOf E) :=
-  of_compiled (p := fun _ L => LeadersSend L (goldilocksAdvert A) V ∧
-      ReadsLeaders L V ∧ ∀ E : Env V, CanLead L (pubOf E))
-    ⟨compiled_leadersSend A, compiled_readsLeaders, fun E => exists_lead_selection (goldilocks S)
+  (iff_compiled S fun _ L => LeadersSend L K V ∧ ReadsLeaders L V ∧
+      ∀ E : Env V, CanLead L (pubOf E)).2
+    ⟨compiled_leadersSend hK, compiled_readsLeaders, fun E => exists_lead_selection (goldilocks S)
       (shapeLeaders_observes S) (fun pub s => congrFun (congrFun (shapeLeaders_role S) pub) s) E
-      (Obligations.meetsObligations_progressFits S A .final ⟨1, A.deepAdmits_one⟩ (pubOf E)) hV⟩
+      (fun _ => rfl) hV⟩
 
-/-- **The regimes of Goldilocks occur.** -/
-theorem regimes_occur : GoldilocksRegimesOccur := fun S A V _ _ hq hr => by
+open Model AsChainShape Shape Outages in
+/-- **The sleepy and outage regimes of Goldilocks occur**, at every advert with the sleepy
+numbers. -/
+theorem sleepy_regimes_occur (S : Setup) [S.Stock] {K : Advert}
+    (hK : Obligations.SleepyNumbers S K.contract) (ha : K.params.Admissible)
+    (hf : Shape.ProgressFits K.contract (goldilocks S))
+    (ht : Shape.ProgressTolerant schema K.contract) (V : Type) [Fintype V] [DecidableEq V]
+    (hr : K.params.Room (Fintype.card V)) (h4 : 4 ≤ Fintype.card V) :
+    SleepyOccurs (goldilocksLeaders S) K (regimes (goldilocksLeaders S) K) V :=
+  have ⟨h1, h2, h3⟩ := outage_facts hK V (by omega)
+  (iff_compiled S fun _ L => OutagesOccur L K (regimes L K) V →
+      SleepyOccurs L K (regimes L K) V).2
+    (sleepyOccurs_of_quiet (goldilocks S) (shapeLeaders_observes S) ha hf ht V
+      (shapeLeaders_progress S V) hr fun _ _ _ _ h => h)
+    (outagesOccur_of ha hr h4 h1 h2 h3 rfl rfl
+      ((Obligations.Growing.goldilocks_sleepyCorrect S hK).liveOn V []) fun _ _ _ _ _ _ _ h => h)
+
+/-- **The regimes of Goldilocks occur**: the sleepy and outage ones for every setup, and all of them
+for every assumption set. -/
+theorem regimes_occur : GoldilocksRegimesOccur := fun S V _ _ hq => by
   have : S.Stock := ⟨hq⟩
+  refine ⟨fun hr => sleepy_regimes_occur S (Obligations.sleepyNumbers_every S)
+    (Obligations.sleepyAdvert_admissible S) (Obligations.sleepyAdvert_fits S)
+    (Obligations.sleepyAdvert_tolerant S) V hr
+    (by have := (Obligations.sleepyAdvert_room S).1 hr; omega), fun A hr => ?_⟩
   have h5 := (Obligations.meetsObligations_optimalFaultTolerance S A).room_iff _ |>.1 hr
-  obtain ⟨h1, h2, h3⟩ := outage_facts A V (by omega)
+  have h := sleepy_regimes_occur S (Obligations.sleepyNumbers S A)
+    (Obligations.meetsObligations_admissible S A) (Obligations.meetsObligations_progressFits S A)
+    (Obligations.meetsObligations_progressTolerant S A) V hr (by omega)
   exact occurs_of_realizable (goldilocksLeaders_observes S)
-    ((direct_correct S hq A V).realizable hr)
-    (Outages.outagesOccur_of (Obligations.meetsObligations_admissible S A) hr (by omega) h1 h2 h3
-      rfl rfl
-      ((Obligations.Growing.goldilocks_sleepyCorrect S (Obligations.sleepyNumbers S A)).liveOn V [])
-      fun _ _ _ _ _ _ _ h => h)
+    ((direct_correct S hq A V).realizable hr) ⟨h.outage, h.outageGrowth⟩
 
 end Consensus.Goldilocks.Growing
 end

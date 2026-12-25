@@ -3,6 +3,7 @@ public import ConsensusLean.Proofs.RegimesRealizable.Main
 public import ConsensusLean.Instances.Goldilocks.Statements.Correct
 import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.ContractDefs
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.SleepyRows
+import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.SleepyNumbers
 import ConsensusLean.Instances.Goldilocks.Proofs.Growing.Obligations.Main
 
 @[expose] public section
@@ -47,7 +48,8 @@ theorem goldilocks_lateOutage :
   have hz : (0 : Tx) ∉ [1] := by simp
   have : S.Stock := ⟨hq⟩
   have h5 := (Obligations.meetsObligations_optimalFaultTolerance S A).room_iff _ |>.1 hr
-  obtain ⟨h1, h2, h3⟩ := Growing.outage_facts A V (by omega)
+  obtain ⟨h1, h2, h3⟩ := Growing.outage_facts (K := goldilocksAdvert A)
+    (Obligations.sleepyNumbers S A) V (by omega)
   obtain ⟨E, rho, T, b₀, b₁, u, hs, hT, h, -, h'⟩ := exists_lateOutage
     (Obligations.meetsObligations_admissible S A) hr (by omega)
     ((Obligations.Growing.goldilocks_sleepyCorrect S (Obligations.sleepyNumbers S A)).liveOn V [1])
@@ -67,7 +69,8 @@ theorem goldilocks_lateOutage_growth :
   have : S.Stock := ⟨hq⟩
   have hz : (0 : Tx) ∉ [1] := by simp
   have h5 := (Obligations.meetsObligations_optimalFaultTolerance S A).room_iff _ |>.1 hr
-  obtain ⟨h1, h2, h3⟩ := Growing.outage_facts A V (by omega)
+  obtain ⟨h1, h2, h3⟩ := Growing.outage_facts (K := goldilocksAdvert A)
+    (Obligations.sleepyNumbers S A) V (by omega)
   obtain ⟨E, rho, T, b₀, b₁, u, κ, hT, h, hκ, huf, -, hw⟩ :=
     exists_lateOutage_growth (Obligations.meetsObligations_admissible S A) hr (by omega)
     ((Obligations.Growing.goldilocks_sleepyCorrect S (Obligations.sleepyNumbers S A)).liveOn V [1])

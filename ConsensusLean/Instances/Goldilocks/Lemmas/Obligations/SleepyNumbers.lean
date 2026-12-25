@@ -2,6 +2,7 @@ module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.ContractDefs
 public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Regimes.Sleepy
 public import ConsensusLean.Lemmas.Model.OneRun
+public import ConsensusLean.Milestones.Shape.ProgressFit
 
 public section
 
@@ -51,6 +52,29 @@ theorem sleepyNumbers_every (S : Setup) :
   budget := rfl
   recovery := rfl
   progress := fun _ X _ => ⟨X, rfl, rfl⟩
+
+/-- The advertised numbers of the sleepy guarantees are admissible. -/
+theorem sleepyAdvert_admissible (S : Setup) : (goldilocksSleepyAdvert S).params.Admissible where
+  catchUp_pos := show 1 ≤ 19 by decide
+  θ_range := show (0 : ℚ) ≤ 1 / 2 ∧ (1 / 2 : ℚ) < 1 by norm_num
+  β_range := show (0 : ℚ) < 1 / 3 ∧ (0 : ℚ) < 1 / 2 by norm_num
+  α_range := show (1 / 3 : ℚ) ≤ 1 / 3 ∧ (1 / 3 : ℚ) ≤ 1 by norm_num
+  budget_pos := by
+    have := S.two_le_k
+    change 1 ≤ 4 * S.k - 5
+    omega
+
+/-- Their fractions are the optimal ones, so five validators are enough. -/
+theorem sleepyAdvert_room (S : Setup) {n : Nat} :
+    (goldilocksSleepyAdvert S).params.Room n ↔ 5 ≤ n :=
+  Params.OptimalFaultTolerance.room_iff ⟨rfl, rfl, rfl⟩ n
+
+theorem sleepyAdvert_fits (S : Setup) :
+    ProgressFits (goldilocksSleepyAdvert S).contract (goldilocks S) := fun _ _ _ _ => rfl
+
+theorem sleepyAdvert_tolerant (S : Setup) :
+    ProgressTolerant schema (goldilocksSleepyAdvert S).contract := fun _ _ _ =>
+  ⟨(2 : ℕ+), show 0 + 2 ≤ 2 from le_rfl⟩
 
 /-- The readiness of a contract with the sleepy numbers covers the node's catch-up. -/
 theorem SleepyNumbers.catchUp_le {S : Setup} {L : Contract ProgressReq} (h : SleepyNumbers S L)
