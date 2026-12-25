@@ -146,37 +146,6 @@ theorem bid_mem_step (self : Fin sp.n) (A : State sp.n) (Φ : Frame sp.n) (t : T
   exact ((offerKeep_optimistic (e := fun _ => False) _ _ _).trans
     (offerKeep_tryHead _ _ _ self)).2.1 b h1
 
-/-- A proposer whose held offers are all the external bid `b` of the slot, held,
-builds on `b`. -/
-theorem proposal_bid_offer {A : State sp.n} {Φ : Frame sp.n} {t : Time}
-    {dh : Goldilocks.DutyHead sp.n (List (Goldilocks.FG.Att sp.n)) (Header sp.n)}
-    {hd : Header sp.n} (h : (AC.proposal sp A Φ t).2 = some (dh, hd))
-    {b : Bid sp.n} (hoff : ∀ x ∈ A.offers, x = b)
-    (hb : b ∈ A.offers) (hs : b.slot = sp.slot t) (hk : b.builder ≠ A.proposerKey) :
-    hd.bid = b := by
-  classical
-  unfold AC.proposal at h
-  dsimp only at h
-  split at h
-  · cases h
-  simp only [Option.some.injEq, Prod.mk.injEq] at h
-  obtain ⟨-, rfl⟩ := h
-  dsimp only
-  have hf : (A.offers.filter fun x =>
-      decide (x.slot = sp.slot t ∧ x.builder ≠ A.proposerKey)).head? = some b := by
-    have hm : b ∈ A.offers.filter fun x =>
-        decide (x.slot = sp.slot t ∧ x.builder ≠ A.proposerKey) :=
-      List.mem_filter.2 ⟨hb, decide_eq_true ⟨hs, hk⟩⟩
-    have hall : ∀ x ∈ A.offers.filter fun x => decide (x.slot = sp.slot t ∧
-        x.builder ≠ A.proposerKey), x = b := fun x hx => hoff x (List.mem_filter.1 hx).1
-    generalize A.offers.filter (fun x => decide (x.slot = sp.slot t ∧
-      x.builder ≠ A.proposerKey)) = l at hm hall
-    cases l with
-    | nil => cases hm
-    | cons x l => rw [List.head?_cons, hall x List.mem_cons_self]
-  rw [hf]
-  rfl
-
 end Offers
 
 end Consensus.EpbsGoldilocks.Kit

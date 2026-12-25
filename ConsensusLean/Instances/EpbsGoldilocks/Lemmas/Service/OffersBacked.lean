@@ -45,15 +45,7 @@ theorem proposal_bid {A' : State sp.n}
   dsimp only at hp
   simp only [Prod.mk.injEq, Option.some.injEq] at hp
   obtain ⟨-, -, rfl⟩ := hp
-  dsimp only
-  cases ho : (A.offers.filter fun b =>
-      decide (b.slot = sp.slot t ∧ b.builder ≠ A.proposerKey)).head? with
-  | none => exact ⟨rfl, Or.inl rfl⟩
-  | some b =>
-    have hb := List.mem_of_mem_head? ho
-    obtain ⟨hb, hc⟩ := List.mem_filter.mp hb
-    simp only [decide_eq_true_eq] at hc
-    exact ⟨hc.1, Or.inr hb⟩
+  exact ⟨rfl, Or.inl rfl⟩
 
 end AC
 

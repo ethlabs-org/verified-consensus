@@ -47,15 +47,7 @@ private theorem proposal_self_digest {sp : Goldilocks.AC.ACParams} {A A' : State
   dsimp only at hp
   simp only [Prod.mk.injEq, Option.some.injEq] at hp
   obtain ⟨-, -, rfl⟩ := hp
-  dsimp only at hb ⊢
-  cases ho : (A.offers.filter fun b =>
-      decide (b.slot = sp.slot t ∧ b.builder ≠ A.proposerKey)).head? with
-  | none => rfl
-  | some b =>
-    have hm := (List.mem_filter.mp (List.mem_of_mem_head? ho)).2
-    simp only [decide_eq_true_eq] at hm
-    rw [ho] at hb
-    exact absurd hb hm.2
+  rfl
 
 /-- An item that a proposal duty sends with the proposer's own bid commits to its input. -/
 private theorem propose_self_digest {p : Model.Public} {L : Local ep p} {s : Nat} {it : Item p.n}

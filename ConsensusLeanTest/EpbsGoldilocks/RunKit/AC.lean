@@ -743,13 +743,7 @@ theorem proposal_bid {A : State sp.n} {Φ : Frame sp.n} {t : Time}
   · cases h
   simp only [Option.some.injEq, Prod.mk.injEq] at h
   obtain ⟨-, rfl⟩ := h
-  dsimp only
-  have hnil : (A.offers.filter fun b => decide (b.slot = sp.slot t ∧ b.builder ≠ A.proposerKey)) =
-      [] := by
-    rw [List.filter_eq_nil_iff]
-    intro b hb
-    simp [hoff b hb]
-  rw [hnil]; rfl
+  rfl
 
 /-- Without locks and with a frame of root-`g` blocks only, a proposal binds its parent EMPTY:
 FULL would need a held envelope on root `g`. -/

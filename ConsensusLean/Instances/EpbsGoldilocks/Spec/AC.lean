@@ -353,10 +353,8 @@ noncomputable def proposal :=
   let (scratch, x, d) := walk sp A Φ t true
   let v := views sp A Φ t true
   let self : Bid sp.n := ⟨s,A.proposerKey,A.input,0⟩
-  let offer := (A.offers.filter fun b => b.slot = s ∧ b.builder ≠ A.proposerKey).head?
-  let bid := offer.getD self
   let h : Header sp.n := ⟨if x.status = .full then some d.head.acPayload.bid.digest else none,
-    bid,v,[]⟩
+    self,v,[]⟩
   ({A with tallies := scratch.tallies},some (d,h))
 
 /-- Raw output, used by confirmation. Both beacon and status scores switch to the

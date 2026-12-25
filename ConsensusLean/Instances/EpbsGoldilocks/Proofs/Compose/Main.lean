@@ -126,13 +126,7 @@ private theorem reqPayload_from_epbs (sp : Goldilocks.AC.ACParams) (s₀ : State
   cases h
   change B.slot = B.acPayload.bid.slot ∧ B.acPayload.paymentEvidence = []
   rw [hs, hp]
-  refine ⟨?_, rfl⟩
-  dsimp only
-  generalize he : ((eraseState A).offers.filter fun b =>
-    b.slot = s ∧ b.builder ≠ (eraseState A).proposerKey).head? = o
-  cases o with
-  | none => rfl
-  | some b => exact ((List.mem_filter.mp (List.mem_of_head? he)).2 |> of_decide_eq_true).1.symm
+  exact ⟨rfl, rfl⟩
 
 /-- Eligible FG sources at the default start. -/
 theorem reqSource_epbsAC (sp : Goldilocks.AC.ACParams) : (epbsAC sp).ReqSource :=
