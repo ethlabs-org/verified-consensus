@@ -85,6 +85,27 @@ private theorem convictedBelow_of_faults (hv : rho.ExecutionValid) {α : ℚ}
   obtain ⟨m, hm⟩ := released ho' hs'
   exact releases_not_conflict rho hv hk hm hcf
 
+/-- **A healthy run hands over at its horizon**, if the heal point is within it. -/
+theorem handover_of_healthy [ep.Stock] (ht : 3 * ep.fgSlots ≤ ep.timeout)
+    (hv : rho.ExecutionValid) {g : Time}
+    (h : Healthy (epbsLeaders ep) (epbsAdvert ep) rho g) {X : ℕ+}
+    (hheal : healFrom (epbsAdvert ep) rho .available X g ≤ rho.horizon) :
+    Handover (epbsLeaders ep) (epbsAdvert ep) rho g rho.horizon := by
+  have hΔ := E.ΔAC_pos
+  have hr : readyFrom (epbsAdvert ep) rho g ≤ rho.horizon := by
+    refine le_trans ?_ hheal
+    have hk := resetCoeff_fits ep X .available ht
+    have hc : (20 : Time) ≤ ((epbsContract ep).params.heal .available X : Time) := by
+      exact_mod_cast (by omega : 20 ≤ (epbsContract ep).params.heal .available X)
+    have hm := mul_le_mul_of_nonneg_right hc hΔ.le
+    have h1 : (1 : Time) ≤ E.ΔAC := hΔ
+    change max g 0 + 19 * E.ΔAC + 1 ≤
+      max g 0 + ((epbsContract ep).params.heal .available X : Time) * E.ΔAC
+    linarith
+  exact Handover.of_healthy h hr
+    (by change (1 / 3 : ℚ) ≤ 1 - 1 / 2; norm_num) (by change (1 / 2 : ℚ) ≤ 1 - 1 / 2; norm_num)
+    (by change (1 / 2 : ℚ) ≤ 1 / 2; norm_num) (convictedBelow_of_faults hv h.2.1.1)
+
 /-- **From the heal point on in a healthy run**, if a leader pattern of the available output recurs
 up to the heal point. -/
 theorem payloadVoted_healthy [ep.Stock] (ht : 3 * ep.fgSlots ≤ ep.timeout)
@@ -99,22 +120,9 @@ theorem payloadVoted_healthy [ep.Stock] (ht : 3 * ep.fgSlots ≤ ep.timeout)
       rho.point.HonestAt (rho.key B.proposer) (4 * E.ΔAC * B.slot + E.ΔAC) →
       B.acPayload.bid.builder = B.proposer → PayloadVoted r B := by
   intro r hB hs hready hhold hown
-  have hΔ := E.ΔAC_pos
   have hheal : healFrom (epbsAdvert ep) rho .available X g ≤ rho.horizon := hs.trans hready.2.1
-  have hr : readyFrom (epbsAdvert ep) rho g ≤ rho.horizon := by
-    refine le_trans ?_ hheal
-    have hk := resetCoeff_fits ep X .available ht
-    have hc : (20 : Time) ≤ ((epbsContract ep).params.heal .available X : Time) := by
-      exact_mod_cast (by omega : 20 ≤ (epbsContract ep).params.heal .available X)
-    have hm := mul_le_mul_of_nonneg_right hc hΔ.le
-    have h1 : (1 : Time) ≤ E.ΔAC := hΔ
-    change max g 0 + 19 * E.ΔAC + 1 ≤
-      max g 0 + ((epbsContract ep).params.heal .available X : Time) * E.ΔAC
-    linarith
-  exact payloadVoted_handover ht hv hc (Handover.of_healthy h hr
-    (by change (1 / 3 : ℚ) ≤ 1 - 1 / 2; norm_num) (by change (1 / 2 : ℚ) ≤ 1 - 1 / 2; norm_num)
-    (by change (1 / 2 : ℚ) ≤ 1 / 2; norm_num) (convictedBelow_of_faults hv h.2.1.1)) le_rfl hheal
-    hled hB hs hready hhold hown
+  exact payloadVoted_handover ht hv hc (handover_of_healthy ht hv h hheal) le_rfl hheal hled hB hs
+    hready hhold hown
 
 end Consensus.EpbsGoldilocks
 

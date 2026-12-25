@@ -372,6 +372,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Outage.Timing
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.OwnHeadProvenance
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadInclusion.Ballots
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadInclusion.Choice
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadInclusion.Confirmed
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadInclusion.Defs
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadInclusion.Line
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadInclusion.Majority
@@ -658,6 +659,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.JointRule.Main
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.LaterProposalRejectsUnavailableFull.Main
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.LocalReadPoint.Main
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.NextProposalFullAvailable.Main
+public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.PayloadInclusion.Confirmed
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.PayloadInclusion.Main
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.PaymentNonInterference.Main
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.TableRule.Main
