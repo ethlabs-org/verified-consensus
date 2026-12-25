@@ -373,6 +373,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadInclusion.Bal
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadInclusion.Choice
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadInclusion.Confirmed
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadInclusion.Defs
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadInclusion.Finalized
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadInclusion.Line
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadInclusion.Majority
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadInclusion.Member
@@ -552,7 +553,6 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.WriteDoma
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.StatusSelection
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.StockFacts
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.StockStatements
-public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.TableRule.AnchorWindow
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.TableRule.Assembly
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.TableRule.ChangesOccur
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.TableRule.Effective
@@ -574,6 +574,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Transfer.Refined
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Transfer.RefinedSubset
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Transfer.SplitDomain
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Transfer.SplitReady
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.AnchorWindow
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.FinalMonotone
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.Nested
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.NonFraming
