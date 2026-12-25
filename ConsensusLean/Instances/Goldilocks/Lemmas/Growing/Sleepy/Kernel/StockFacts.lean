@@ -1,5 +1,4 @@
 module
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.Facts
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.HistoricalFacts
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.QuorumFacts
 public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Healing.Growing.Run

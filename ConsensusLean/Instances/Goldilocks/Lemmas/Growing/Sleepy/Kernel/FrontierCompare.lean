@@ -1,5 +1,5 @@
 module
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.Facts
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.HistoricalFacts
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.FamilyMembers
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.WriterCompatible
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.Count

@@ -1,17 +1,23 @@
 module
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.Facts
-import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.HealingLeaves
+public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Run.Growing.Goldilocks
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.HeldStoreGeometry
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.SelectedEventLaws
+public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.AC.GrowingPremises
+public import ConsensusLean.ProtocolBlocks.Lemmas.Compose.Run.Handlers
 
 public section
 
-/-! # Sleepy suppliers with authenticated historical cache rows -/
+/-! # The execution facts that the sleepy kernels use
+
+They hold for the stock run and for the selected executions of an outage. They contain neither the
+sleepy invariant nor a conclusion about arming or protection. -/
 
 namespace Consensus.Goldilocks.Compose.Growing.SleepyKernel
 
 open AC (ACParams Payload)
 
-/-- Cache witnesses retain an actual earlier signature and honesty at that
-signature, independently of the reader's later observation. -/
+/-- The execution facts of a run through `b`. A cache witness is an actual earlier signature by a
+validator that was honest when it signed, whatever the time of the reader's observation. -/
 structure HistoricalFacts {sp : ACParams}
     (law : OnBlockLaw sp.toParams (Payload sp.n))
     (labels : RunTrace.EventLabels (goldilocksNode sp)) (b : Time)
@@ -33,28 +39,6 @@ structure HistoricalFacts {sp : ACParams}
       X.root = sp.genesisRoot ∨
         ∃ Z ∈ (tr.state y i).fg.tree, ∃ a ∈ Z.fgPayload,
           a.T = X.root ∧ ∃ j < i, tr.SignAt a.val j a ∧ a.val ∈ H (tr.time j)
-
-/-- Later-honest cache rows authenticate at their actual acceptance, and
-permanent compromise transfers honesty backward to their signing cuts. -/
-theorem Facts.historical {sp : ACParams}
-    {law : OnBlockLaw sp.toParams (Payload sp.n)}
-    {labels : RunTrace.EventLabels (goldilocksNode sp)} {b : Time}
-    {proposer : Nat → Fin sp.n}
-    {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)}
-    {H : Time → Set (Fin sp.n)} {tr : GoldilocksTrace sp}
-    {ini : Fin sp.n → (goldilocksNode sp).State}
-    (facts : Facts law labels b proposer dg H tr ini) :
-    HistoricalFacts law labels b proposer dg H tr ini := by
-  refine ⟨facts.run, facts.pairing, facts.calendar, facts.eventLaws, facts.acRun,
-    facts.coherent, facts.store, facts.sources, ?_⟩
-  intro y i t ht htb hi hy X hX
-  rcases facts.cacheHonest y i t t ht hi hy le_rfl htb X hX with
-    hg | ⟨v, hv, Z, hZ, a, ha, hav, haT⟩
-  · exact Or.inl hg
-  have hva : a.val ∈ H t := hav ▸ hv
-  obtain ⟨j, hji, hs⟩ := Generic.held_att_signed_at_with facts.run.toLocalRun
-    ht hi hy ⟨Z, hZ, ha⟩ hva
-  exact Or.inr ⟨Z, hZ, a, ha, haT, j, hji, hs, facts.run.antitone (hi j hji) hva⟩
 
 /-- Historical signatures instantiate the shared row predicate used by
 frozen-frame geometry, without a new supplier premise. -/
