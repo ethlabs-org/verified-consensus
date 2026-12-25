@@ -36,6 +36,9 @@ has one, defined by naming fields of its state, and its headline is stated at it
 * If everybody exits, no set has weight, and the healthy guarantees claim nothing.
 * A set is the genesis set with a list of requests applied in order, and a quorum is two thirds of
   the weight. A protocol that splits a request over time, or uses another threshold, does not fit.
+* At genesis every possible validator has weight one (`Valset.genesis`). A deposit therefore adds to
+  the weight of somebody who starts in the set, or brings back somebody who has exited; nobody joins
+  from outside.
 * A third of the weight can be a single validator.
 * Accountability names one set that helped to decide a step on each side of a conflict. A protocol
   in which the two sides can have no such set in common does not fit.
