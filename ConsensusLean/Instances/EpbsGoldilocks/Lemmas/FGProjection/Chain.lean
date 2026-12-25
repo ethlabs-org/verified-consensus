@@ -36,11 +36,6 @@ theorem append {s s₁ s₂ : FGState P ACP} {ℓs ℓs' : List (FGLabel P ACP)}
   | nil => exact h'
   | cons hs _ ih => exact .cons hs (ih h')
 
-theorem of_eq {s s' : FGState P ACP} (h : s = s') : FGChain v s [] s' := h ▸ .nil s
-
-theorem of_start {s s₀ s' : FGState P ACP} {ℓs : List (FGLabel P ACP)} (hs : s = s₀)
-    (h : FGChain v s ℓs s') : FGChain v s₀ ℓs s' := hs ▸ h
-
 end FGChain
 
 /-- The FG calls among the cuts of a node handler. -/
@@ -148,118 +143,13 @@ theorem NoAttest.append {ℓs ℓs' : List (FGLabel P ACP)} (h : NoAttest ℓs) 
 theorem NoAttest.attestPublic {ℓs : List (FGLabel P ACP)} (h : NoAttest ℓs) (t : Time) :
     AttestPublic t ℓs := fun src signed hm => absurd hm (h src signed)
 
-theorem NoAttest.ite {c : Prop} [Decidable c] {ℓs ℓs' : List (FGLabel P ACP)} (h : NoAttest ℓs)
-    (h' : NoAttest ℓs') : NoAttest (if c then ℓs else ℓs') := by
-  split
-  · exact h
-  · exact h'
-
-theorem AttestPublic.append {t : Time} {ℓs ℓs' : List (FGLabel P ACP)} (h : AttestPublic t ℓs)
-    (h' : AttestPublic t ℓs') : AttestPublic t (ℓs ++ ℓs') := fun src signed hm =>
-  (List.mem_append.mp hm).elim (h src signed) (h' src signed)
-
-section Handlers
-
-variable {P : Goldilocks.Params} {A : NodeAC P}
-
-theorem noAttest_onBlock (self : Fin P.n) (st : NodeState A) (t : Time) (B : A.Blk) :
-    NoAttest (fgCalls (Node.onBlock self st t B).2) := by
-  intro src signed h
-  unfold Node.onBlock at h
-  split at h
-  · simp [fgCalls] at h
-  · split at h <;> simp [fgCalls, Node.acCall] at h
-
-theorem noAttest_onMessage (self : Fin P.n) (st : NodeState A) (t : Time) (m : A.Msg) :
-    NoAttest (fgCalls (Node.onMessage self st t m).2) := by
-  intro src signed h
-  simp [Node.onMessage, Node.acCall, fgCalls] at h
-
-theorem noAttest_onAttestation (st : NodeState A) (a : FG.Att P.n) :
-    NoAttest (fgCalls (Node.onAttestation st a).2) := by
-  intro src signed h
-  simp [Node.onAttestation, fgCalls] at h
-
-end Handlers
-
-section HandlerCalls
-
-variable {P : Goldilocks.Params} {Ac : NodeAC P}
-
-theorem processed_onBlock (self : Fin P.n) (st : NodeState Ac) (t : Time) (B : Ac.Blk) :
-    ∀ ℓ ∈ fgCalls (Node.onBlock self st t B).2, ∀ a ∈ ℓ.processed, a ∈ B.fgPayload := by
-  intro ℓ hℓ a ha
-  unfold Node.onBlock at hℓ
-  split at hℓ
-  · simp at hℓ
-  · split at hℓ
-    · simp only [fgCalls_cons_fg, fgCalls_nil, List.mem_singleton] at hℓ
-      subst hℓ; cases ha
-    · simp only [Node.acCall, fgCalls_cons_fg, fgCalls_cons_ac, fgCalls_nil,
-        List.mem_singleton] at hℓ
-      subst hℓ; exact ha
-
-theorem processed_onMessage (self : Fin P.n) (st : NodeState Ac) (t : Time) (m : Ac.Msg) :
-    fgCalls (Node.onMessage self st t m).2 = [] := by
-  simp [Node.onMessage, Node.acCall]
-
-theorem processed_onAttestation (st : NodeState Ac) (a : FG.Att P.n) :
-    fgCalls (Node.onAttestation st a).2 = [.attestation a] := by
-  simp [Node.onAttestation]
-
-theorem Store.attest_val {ACP : Type} {st : Store P ACP} {Λ Λ' : FG.Record} {v : Fin P.n}
+theorem Store.attest_val {st : Store P ACP} {Λ Λ' : FG.Record} {v : Fin P.n}
     {src : NodeBlock P ACP} {a : FG.Att P.n} (h : st.attest Λ v src = some (a, Λ')) :
     a.val = v := by
   unfold Store.attest FG.Record.createAtt at h
   split at h
   · cases h
   · cases h; rfl
-
-end HandlerCalls
-
-section HandlerBlocks
-
-variable {P : Goldilocks.Params} {Ac : NodeAC P}
-
-theorem mem_of_mem_ite_nil {α : Type} {c : Prop} [Decidable c] {l : List α} {x : α}
-    (h : x ∈ (if c then l else [])) : x ∈ l := by
-  split at h
-  · exact h
-  · cases h
-
-theorem cond_of_mem_ite_nil {α : Type} {c : Prop} [Decidable c] {l : List α} {x : α}
-    (h : x ∈ (if c then l else [])) : c := by
-  split at h
-  · assumption
-  · cases h
-
-theorem mem_fgCalls_block {self : Fin P.n}
-    {st : NodeState Ac} {t : Time} {B : Ac.Blk} {ℓ : FGLabel P Ac.Payload}
-    (h : ℓ ∈ fgCalls (Node.onBlock self st t B).2) : ∃ acc, ℓ = .block B acc := by
-  unfold Node.onBlock at h
-  split at h
-  · simp at h
-  · split at h
-    · simp only [fgCalls_cons_fg, fgCalls_nil, List.mem_singleton] at h; exact ⟨_, h⟩
-    · simp only [Node.acCall, fgCalls_cons_fg, fgCalls_cons_ac, fgCalls_nil,
-        List.mem_singleton] at h
-      exact ⟨_, h⟩
-
-theorem fgCalls_onBlock_length (self : Fin P.n) (st : NodeState Ac) (t : Time) (B : Ac.Blk) :
-    (fgCalls (Node.onBlock self st t B).2).length ≤ 1 := by
-  match h : fgCalls (Node.onBlock self st t B).2 with
-  | [] => simp
-  | [_] => simp
-  | a :: b :: l =>
-    exfalso
-    unfold Node.onBlock at h
-    split at h
-    · simp at h
-    · split at h
-      · simp at h
-      · simp [Node.acCall] at h
-
-end HandlerBlocks
 
 end Consensus.EpbsGoldilocks.FGProjection
 
