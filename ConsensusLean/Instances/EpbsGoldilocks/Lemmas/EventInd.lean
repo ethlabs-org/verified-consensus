@@ -267,6 +267,44 @@ open Family Wire CallLog
 
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V]
 
+/-- What the next cut, the releases `R` of `y` and the log are, by the kind of the event. -/
+theorem CallLog.next_cut_released {r : (epbsSystem ep V).Run} {y : V} {k : Nat}
+    {I : Local ep (Model.pubOf r.1) → List (Model.protoOf (epbsFamily ep) r.1).Object →
+      List (LogEntry (params (Reads.atCut r y k))) → Prop}
+    (same : I (Reads.atCut r y k) [] [])
+    (tick : ∀ t, r.2.events[k]? = some (.tick y t) →
+      let z := tickLog r.2 (r.2.stateBefore k y) y t
+      I z.1.1.st z.1.2 z.2)
+    (deliver : ∀ o t, r.2.events[k]? = some (.deliver y o t) →
+      let z := deliverLog r.2 (r.2.stateBefore k y) y o t
+      I z.1.1.st z.1.2 z.2)
+    (restart : ∀ t, r.2.events[k]? = some (.restart y t) →
+      I (restartLog r.2 (r.2.stateBefore k y) y t).1.st []
+        (restartLog r.2 (r.2.stateBefore k y) y t).2) :
+    ∃ R, I (Reads.atCut r y (k + 1)) R (eventLog r y k) ∧
+      ∀ t, r.2.SendsAt y k t → r.2.releasesAt k = R := by
+  unfold Reads.atCut eventLog Model.Run.SendsAt Model.Run.releasesAt at *
+  cases he : r.2.events[k]? with
+  | none =>
+    have hw : r.2.stateBefore (k + 1) = r.2.stateBefore k := by
+      simp [Model.Run.stateBefore, List.take_add_one, he]
+    rw [hw]
+    exact ⟨[], same, fun _ _ => rfl⟩
+  | some e =>
+    rw [r.2.stateBefore_succ he]
+    by_cases hy : y = e.node
+    · cases e <;> obtain rfl := hy <;>
+        simp only [Model.Run.step, Function.update_self, ite_true] at *
+      · rw [← tickLog_state]
+        exact ⟨_, tick _ he, fun _ _ => rfl⟩
+      · rw [← deliverLog_state]
+        exact ⟨_, deliver _ _ he, fun _ _ => rfl⟩
+      · exact ⟨[], restart _ he, fun _ _ => rfl⟩
+    · refine ⟨[], ?_, ?_⟩
+      · cases e <;> simp only [Model.Event.node] at hy <;>
+          simpa only [Model.Run.step, Function.update_of_ne hy, ite_eq_right hy] using same
+      · rintro t (h | ⟨o, h⟩) <;> cases h <;> exact (hy rfl).elim
+
 /-- What the log and the next cut are, by the kind of the event. -/
 theorem CallLog.next_cut_cases {r : (epbsSystem ep V).Run} {y : V} {k : Nat}
     {I : Local ep (Model.pubOf r.1) → List (LogEntry (params (Reads.atCut r y k))) → Prop}
@@ -279,37 +317,9 @@ theorem CallLog.next_cut_cases {r : (epbsSystem ep V).Run} {y : V} {k : Nat}
     (restart : ∀ t, r.2.events[k]? = some (.restart y t) →
       I (restartLog r.2 (r.2.stateBefore k y) y t).1.st
         (restartLog r.2 (r.2.stateBefore k y) y t).2) :
-    I (Reads.atCut r y (k + 1)) (eventLog r y k) := by
-  unfold Reads.atCut eventLog at *
-  cases he : r.2.events[k]? with
-  | none =>
-    have hw : r.2.stateBefore (k + 1) = r.2.stateBefore k := by
-      simp [Model.Run.stateBefore, List.take_add_one, he]
-    rw [hw]
-    exact same
-  | some e =>
-    rw [r.2.stateBefore_succ he]
-    cases e with
-    | tick v t =>
-      by_cases hy : y = v
-      · subst hy
-        simp only [Model.Run.step, Function.update_self, ite_true]
-        rw [← tickLog_state]
-        exact tick t he
-      · simpa only [Model.Run.step, Function.update_of_ne hy, hy, ite_false] using same
-    | deliver v o t =>
-      by_cases hy : y = v
-      · subst hy
-        simp only [Model.Run.step, Function.update_self, ite_true]
-        rw [← deliverLog_state]
-        exact deliver o t he
-      · simpa only [Model.Run.step, Function.update_of_ne hy, hy, ite_false] using same
-    | restart v t =>
-      by_cases hy : y = v
-      · subst hy
-        simp only [Model.Run.step, Function.update_self, ite_true]
-        exact restart t he
-      · simpa only [Model.Run.step, Function.update_of_ne hy, hy, ite_false] using same
+    I (Reads.atCut r y (k + 1)) (eventLog r y k) :=
+  let ⟨_, h, _⟩ := next_cut_released (I := fun U _ ℓ => I U ℓ) same tick deliver restart
+  h
 
 omit [DecidableEq V] in
 theorem CallLog.tickLog_of_asleep {E : Env V} {ρ : Model.Run (epbsFamily ep) E}
