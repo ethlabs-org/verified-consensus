@@ -11,7 +11,7 @@ signer honest at a time after both observations, are not slashable (`held_atts_s
 signature is recovered at its own reader's horizon and both
 are charged on the prefix up to the later time, rather than through a terminal honest cohort. This
 is the safety premise of the static store-level crossing arguments (ProtocolBlocks
-`Healing/FG/HeldSafety` and `Healing/FG/StoreCache`) for the growing readers. The proof is the
+`FG/Run/FixedFaults` and `FG/Store/Finalized`) for the growing readers. The proof is the
 generic `Generic.held_atts_safe_at_from` (`Lemmas/Generic/HealingLeaves`) at the Goldilocks run.
 -/
 

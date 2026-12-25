@@ -3,8 +3,8 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.LocalRu
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.AttReleasedBefore
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Height
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.ReportPair
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.FinalizedComparable
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.HeldCertificates
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.LineViability
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Certificates
 import ConsensusLean.Lemmas.Model.Laws
 
 public section

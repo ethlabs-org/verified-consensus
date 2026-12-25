@@ -15,10 +15,12 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.OnCarrier
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.BlockService
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.OwnHeld
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.ParentHighRun
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.SeedCandidacy
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Viability
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.ProposalHonest
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.ReaderBatch
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Chains
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Invariant
 
 /-! # The proposal is in a Sleepy deadline cast frame
 

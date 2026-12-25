@@ -3,17 +3,17 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.HeldStoreGeometr
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.UpTo
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.LocalFacts
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.Relay
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
-import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Invariants
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Client
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Quorum
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Invariant
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Invariants
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Client
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Cache
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Rows
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Records
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Window
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Service
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.HeldSafety
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Finality
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.StoreCache
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.Window
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.Heights
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.FixedFaults
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.Replay
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Finalized
 
 public section
 

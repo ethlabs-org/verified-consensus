@@ -8,8 +8,8 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Forwarding
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Pending
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.Calls
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Provenance.Tick
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Handlers
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Entries
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Handlers
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.QuorumFree
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd

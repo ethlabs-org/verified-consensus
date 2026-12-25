@@ -1,5 +1,6 @@
 module
 public import ConsensusLeanTest.Goldilocks.Runs.TwoValidator.Run
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Transition
 @[expose] public section
 
 /-! # The healthy two-validator run: its chain

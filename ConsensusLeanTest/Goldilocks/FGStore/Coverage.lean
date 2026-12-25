@@ -1,6 +1,7 @@
 module
-public import ConsensusLean.ProtocolBlocks.Lemmas.Growing.FG.Service
+public import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.Service
 public import ConsensusLeanTest.Goldilocks.FGStore.TimeoutEntry
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Transition
 @[expose] public section
 
 /-! # Witness for G1.8 (b), coverage after failed entries (FGStore)

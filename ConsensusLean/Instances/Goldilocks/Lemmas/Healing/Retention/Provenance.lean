@@ -1,6 +1,6 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Persist.Attest
-public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.CutBase
+public import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.FixedFaults
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Cut.Reset
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.WalkFacts
 

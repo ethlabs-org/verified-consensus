@@ -83,13 +83,29 @@ the fixed-set lemma, and has more of its own, such as `Sleepy` and `Outage`. So 
 ePBS has its own available chain in `Instances/EpbsGoldilocks/Spec` and reuses the finality gadget, the frame and the
 node of Goldilocks. Its `Lemmas/` folders are named by subject in the same way.
 
+## Inside the finality gadget's proofs
+
+The proofs about the finality gadget that Goldilocks and ePBS share are in `ProtocolBlocks/Lemmas/FG`. Read its parts in
+this order; each uses only the parts before it.
+
+| Part | What it proves | Start with |
+|---|---|---|
+| `Chain` | One chain of blocks: what a block changes, which votes a chain rests on, accountable safety | `Transition`, then `Certificates` |
+| `Store` | What one node holds: its blocks, their chain states, the stored justification, viable blocks | `Invariant`, then `Certificates` |
+| `Run` | Several honest nodes over time: finalized safety, and finality in good windows | `FixedFaults`, then `Safety` and `Service` |
+| `FinalWindow.lean` | The window of proposals that brings finality after healing | |
+
+`Frame.lean`, next to `FG`, is about the block tree that the finality gadget hands to the available chain. `Frame`,
+`ProtocolBlocks/Lemmas/AC` and the Goldilocks folder `Lemmas/AC` do not use `FG`. The ePBS folder `Lemmas/AC` and the
+Goldilocks folder `Lemmas/Growing/AC` do.
+
 ## Where a new file goes
 
 | New file | Place |
 |---|---|
 | A helper that one proof needs | In that proof's file. A new public lemma in a widely imported module rebuilds all its importers. |
 | A lemma about any run or any chain shape | `Lemmas/{Problem,Model,Blocks,Shape}` |
-| A lemma that both Goldilocks and ePBS need | `ProtocolBlocks/Lemmas/<part>`: `FGChain` for the state of one chain, `FGStore` for a node's store, `Growing/FG` when the honest set depends on time |
+| A lemma that both Goldilocks and ePBS need | `ProtocolBlocks/Lemmas/<part>`. For the finality gadget: `FG/Chain`, `FG/Store` or `FG/Run`, whichever comes first and has what the proof needs |
 | A lemma about Goldilocks | `Instances/Goldilocks/Lemmas/<subject>`, or `Lemmas/Growing/<subject>` when the honest set depends on time |
 | A lemma about ePBS | `Instances/EpbsGoldilocks/Lemmas/<subject>`; there is no `Growing` folder |
 | A statement used inside the proofs | `Instances/<P>/Milestones/Statements` |
