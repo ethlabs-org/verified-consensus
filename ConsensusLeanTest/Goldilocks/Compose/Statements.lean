@@ -46,7 +46,6 @@ def rootAC : NodeAC P₁ where
   Msg := Empty
   Payload := Unit
   validPayload _ := True
-  validMsg _ := True
   holdsMsg _ _ := False
   genesisPayload := ()
   initial := ()
