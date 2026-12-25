@@ -42,13 +42,13 @@ inductive RefinedHead (Φ : Frame n) (anchor : Node) (slot : Nat)
     (domain : Node → Prop) (held : Envelope n → Prop) : Beacon n → Status → Node → Prop where
   | stop {B initial status} : B ∈ Φ.tree →
       (initial = .pending →
-        status = chooseStatus Φ anchor slot B heads (ptc B) domain held id votes) →
+        status = chooseStatus Φ slot B votes (ptc B) domain held id) →
       (initial ≠ .pending → status = initial) →
       (∀ C, ¬ Followable Φ slot votes domain B status C) →
       RefinedHead Φ anchor slot heads ptc votes domain held B initial ⟨B.root, status⟩
   | descend {B C initial status tip} : B ∈ Φ.tree →
       (initial = .pending →
-        status = chooseStatus Φ anchor slot B heads (ptc B) domain held id votes) →
+        status = chooseStatus Φ slot B votes (ptc B) domain held id) →
       (initial ≠ .pending → status = initial) →
       Followable Φ slot votes domain B status C →
       (∀ D, Followable Φ slot votes domain B status D →
@@ -89,7 +89,7 @@ private theorem headWalk_refined {Φ : Frame n} (hΦ : FrameOK Φ) (a : Node) (s
     (H : Declaration n Node) (P : Beacon n → PtcCount n) (V : Declaration n Node)
     (dom : Node → Prop) (held : Envelope n → Prop) (fuel : Nat) (B : Beacon n) (i : Status)
     (hB : B ∈ Φ.tree) (hf : {C ∈ Φ.tree | B.slot ≤ C.slot}.ncard ≤ fuel) :
-    RefinedHead Φ a s H P V dom held B i (headWalk Φ a s H P V dom held id fuel B i) := by
+    RefinedHead Φ a s H P V dom held B i (headWalk Φ s V P dom held id fuel B i) := by
   classical
   induction fuel generalizing B i with
   | zero =>
@@ -97,8 +97,8 @@ private theorem headWalk_refined {Φ : Frame n} (hΦ : FrameOK Φ) (a : Node) (s
     have hpos := (Set.ncard_pos hfin).2 ⟨B, hB, le_rfl⟩
     omega
   | succ k ih =>
-    let status := if i = .pending then chooseStatus Φ a s B H (P B) dom held id V else i
-    have hp (hi : i = .pending) : status = chooseStatus Φ a s B H (P B) dom held id V :=
+    let status := if i = .pending then chooseStatus Φ s B V (P B) dom held id else i
+    have hp (hi : i = .pending) : status = chooseStatus Φ s B V (P B) dom held id :=
       ite_eq_left hi
     have hn (hi : i ≠ .pending) : status = i := ite_eq_right hi
     unfold headWalk
@@ -108,7 +108,7 @@ private theorem headWalk_refined {Φ : Frame n} (hΦ : FrameOK Φ) (a : Node) (s
             V.score (Extends Φ ⟨C.root, .pending⟩) true ∨
           (V.score (Extends Φ ⟨D.root, .pending⟩) true =
             V.score (Extends Φ ⟨C.root, .pending⟩) true ∧ C.root ≤ D.root) then
-        headWalk Φ a s H P V dom held id k h.choose .pending else ⟨B.root, status⟩))
+        headWalk Φ s V P dom held id k h.choose .pending else ⟨B.root, status⟩))
     split
     · rename_i h
       have hC := h.choose_spec.1

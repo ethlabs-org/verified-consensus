@@ -357,7 +357,7 @@ private theorem tryHead_full_ready (A : State sp.n) (Φ : Frame sp.n) (t : Time)
   classical
   have hW : ∃ B ∈ Φ.tree, B.root = (walk sp A Φ t false).2.1.root := by
     have hb := fun x => (beacon_mem (sp := sp) (Φ := Φ) x).elim id (fun h => h ▸ hF)
-    exact root_of_extends ⟨_, hb _, rfl⟩ (headWalk_extends _ _ _ _ _ _ _ _ _ _ (hb _))
+    exact root_of_extends ⟨_, hb _, rfl⟩ (headWalk_extends _ _ _ _ _ _ _ _ (hb _))
   unfold tryHead at he
   dsimp only at he
   split at he
