@@ -70,45 +70,45 @@ theorem not_extends_full_of_refinedBelow {Φ : Frame sp.n} {T : Set (Beacon sp.n
       omega
 
 /-- The status chooser refines only blocks below the slot. -/
-private theorem chooseStatus_slot {Φ : Frame sp.n} {a : Node} {slot : Nat} {B : Beacon sp.n}
-    {heads : Declaration sp.n Node} {ptc : PtcCount sp.n} {viable : Node → Prop}
+private theorem chooseStatus_slot {Φ : Frame sp.n} {slot : Nat} {B : Beacon sp.n}
+    {ptc : PtcCount sp.n} {viable : Node → Prop}
     {signed : Envelope sp.n → Prop} {digest : Nat → Nat} {votes : Declaration sp.n Node}
-    (h : chooseStatus Φ a slot B heads ptc viable signed digest votes ≠ .pending) :
+    (h : chooseStatus Φ slot B votes ptc viable signed digest ≠ .pending) :
     B.slot < slot := by
   by_contra hs
   exact h (by unfold chooseStatus; exact ite_eq_left_of_eq_true _ _ (eq_true (Nat.le_of_not_lt hs)))
 
 /-- **The walk refines only its start and blocks below the slot.** -/
 theorem headWalk_refinedBelow {Φ : Frame sp.n} {T : Set (Beacon sp.n)} {c : Nat}
-    (hsub : Φ.tree ⊆ T) {a : Node} {heads : Declaration sp.n Node}
+    (hsub : Φ.tree ⊆ T)
     {ptc : Beacon sp.n → PtcCount sp.n} {votes : Declaration sp.n Node} {dom : Node → Prop}
     {signed : Envelope sp.n → Prop} {digest : Nat → Nat} :
     ∀ fuel (B : Beacon sp.n) (initial : Status), B ∈ T →
       RefinedBelow T c ⟨B.root, initial⟩ →
-      RefinedBelow T c (headWalk Φ a c heads ptc votes dom signed digest fuel B initial) := by
+      RefinedBelow T c (headWalk Φ c votes ptc dom signed digest fuel B initial) := by
   intro fuel B initial hB hi
   have here : RefinedBelow T c ⟨B.root, if initial = .pending then
-      chooseStatus Φ a c B heads (ptc B) dom signed digest votes else initial⟩ := by
+      chooseStatus Φ c B votes (ptc B) dom signed digest else initial⟩ := by
     rw [refinedBelow_iff]
     intro hp
     by_cases h : initial = .pending
     · rw [ite_eq_left_of_eq_true _ _ (eq_true h)] at hp
-      exact ⟨B, hB, rfl, chooseStatus_slot (a := a) (heads := heads) hp⟩
+      exact ⟨B, hB, rfl, chooseStatus_slot hp⟩
     · rw [ite_eq_right_of_eq_false _ _ (eq_false h)] at hp ⊢
       exact refinedBelow_iff.mp hi hp
   induction fuel generalizing B initial with
   | zero => exact here
   | succ k ih =>
     have hnext : ∀ C, C ∈ Φ.tree → RefinedBelow T c
-        (headWalk Φ a c heads ptc votes dom signed digest k C .pending) := fun C hC =>
+        (headWalk Φ c votes ptc dom signed digest k C .pending) := fun C hC =>
       ih C .pending (hsub hC) (refinedBelow_iff.mpr fun hp => (hp rfl).elim) (by
         rw [ite_eq_left_of_eq_true _ _ (eq_true rfl)]
         exact refinedBelow_iff.mpr fun hp =>
-          ⟨C, hsub hC, rfl, chooseStatus_slot (a := a) (heads := heads) hp⟩)
+          ⟨C, hsub hC, rfl, chooseStatus_slot hp⟩)
     unfold headWalk
     dsimp only
     generalize (if initial = .pending then
-      chooseStatus Φ a c B heads (ptc B) dom signed digest votes else initial) = st at here ⊢
+      chooseStatus Φ c B votes (ptc B) dom signed digest else initial) = st at here ⊢
     split
     · rename_i h2
       exact hnext _ h2.choose_spec.1.1

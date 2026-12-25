@@ -212,14 +212,14 @@ private theorem empty_score_le_full (binds : ∀ P Q, ParentIn Φ.tree P Q → C
 private theorem status_full {sp : ACParams} {Φ : Frame sp.n} (wf : FrameOK Φ)
     (binds : ∀ P Q, ParentIn Φ.tree P Q → ChildBinds P Q .full) (A : State sp.n)
     (S : Set (Beacon sp.n)) (V : Declaration sp.n Node) (ptc : Beacon sp.n → PtcCount sp.n)
-    (votes : StatusVotes Φ ↑V.held) {slot : Nat} {B C : Beacon sp.n} (a : Node)
+    (votes : StatusVotes Φ ↑V.held) {slot : Nat} {B C : Beacon sp.n}
     (hB : B ∈ Φ.viableTree S) (hBt : B ∈ Φ.tree) (hC : C ∈ Φ.viableTree S)
     (hc : ChildBinds B C .full) (hslot : C.slot ≤ slot)
     (ready : ReadyPayload B A.holds A.sampled id)
     (next : NextSlotFullMajority Φ slot ptc (AC.domain sp A Φ S)) (hCt : C ∈ Φ.tree)
     (old : B.slot + 2 ≤ slot → ¬ AC.domain sp A Φ S ⟨B.root, .empty⟩ ∨
       V.participants.card < 2 * V.score (Extends Φ ⟨B.root, .full⟩) true) :
-    chooseStatus Φ a slot B V (ptc B) (AC.domain sp A Φ S) A.holds id V = .full := by
+    chooseStatus Φ slot B V (ptc B) (AC.domain sp A Φ S) A.holds id = .full := by
   have hfull : AC.domain sp A Φ S ⟨B.root, .full⟩ :=
     ⟨B, hB, rfl, .inr ⟨fun _ => ready, .inr ⟨C, hC, hc⟩⟩⟩
   obtain ⟨P, held, binding, _⟩ := ready
@@ -307,7 +307,7 @@ theorem headWalk_bridge : HeadWalkBridge := by
   let walk := ghost sp T sc el
   let step := fun k => walk k (project B)
   let d := AC.domain sp A Φ S
-  let head := headWalk Φ ⟨B.root, initial⟩ (sp.slot t) V ptc V d A.holds id
+  let head := headWalk Φ (sp.slot t) V ptc d A.holds id
   let score (C : Beacon sp.n) := V.score (Extends Φ ⟨C.root, .pending⟩) true
   have scores : ∀ C ∈ Φ.tree, score C = sc (project C) :=
     fun _ hC => score_transport wf binds V supp votes (fun v hv => (hBatch v hv).1) hC
@@ -363,7 +363,7 @@ theorem headWalk_bridge : HeadWalkBridge := by
     | succ fuel ih =>
       have hPt := sub hP.1
       let split := if st = .pending then
-        chooseStatus Φ ⟨B.root, initial⟩ (sp.slot t) P V (ptc P) d A.holds id V else st
+        chooseStatus Φ (sp.slot t) P V (ptc P) d A.holds id else st
       change (head (fuel + 1) P st).root = (walk (fuel + 1) (project P)).root
       rw [show head (fuel + 1) P st =
         (if h : ∃ C, best P split C then head fuel h.choose .pending else ⟨P.root, split⟩) by
@@ -399,7 +399,7 @@ theorem headWalk_bridge : HeadWalkBridge := by
           | empty => exact (hst rfl).elim
           | pending =>
             simpa only [split, ite_eq_left rfl] using
-              status_full wf binds A S V ptc votes ⟨B.root, initial⟩ hP hPt hC hc
+              status_full wf binds A S V ptc votes hP hPt hC hc
                 (slots C hCt) (ready P hPt).2 next hCt older
         have epbsBest : ∃ X, best P split X := ⟨C, hsplit.symm ▸ (best_iff hPt hCt).mpr hbest⟩
         have selected : best P .full epbsBest.choose :=

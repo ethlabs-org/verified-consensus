@@ -252,7 +252,7 @@ noncomputable def walk (proposer : Bool) (atPtc := false) :=
     beacon sp Φ a ∉ Φ.viableTree S ∧ domain sp A Φ Φ.tree x
   let inDomain := fun x => (frozen x ∨ start x) ∧ (proposer ∨ atPtc ∨
     freshFullReady sp A Φ s x ∨ (frozen x ∧ x.status = .full ∧ ¬ domain sp A Φ S ⟨x.root,.empty⟩))
-  let H := headWalk Φ a s V (splitCount sp A Φ s proposer) latest inDomain A.holds id Φ.tree.ncard
+  let H := headWalk Φ s latest (splitCount sp A Φ s proposer) inDomain A.holds id Φ.tree.ncard
     (beacon sp Φ a) a.status
   let q : Tally sp.n := ⟨if proposer then .proposer else .voter,Φ,t,s-1,V,
     recordedPtc sp A Φ s proposer a H,none,
@@ -382,10 +382,9 @@ noncomputable def proposal :=
 current HEAD batch at the support cutoff. No eligible status leaves PENDING. -/
 noncomputable def outputHead : Node :=
   let s := sp.slot t
-  let V := views sp A Φ t false
   let latest := if sp.ts s + 2 * sp.Δ ≤ t then A.headView Φ s ⊤ else views sp A Φ t true
   let a := anchor sp A Φ t
-  headWalk Φ a s V (splitCount sp A Φ s false) latest (domain sp A Φ Φ.tree) A.holds id Φ.tree.ncard
+  headWalk Φ s latest (splitCount sp A Φ s false) (domain sp A Φ Φ.tree) A.holds id Φ.tree.ncard
     (beacon sp Φ a) a.status
 
 noncomputable def refinedTip : Node :=

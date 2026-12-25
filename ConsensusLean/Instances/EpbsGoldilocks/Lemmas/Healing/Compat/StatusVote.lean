@@ -46,13 +46,13 @@ theorem extends_full_not_empty (hRoot : Set.InjOn (fun B : Beacon n => B.root) �
   · exact up (by simp) (by simp) h
 
 /-- `headWalk_through` with the elected status named. -/
-theorem headWalk_through_eq (hRoot : Set.InjOn (fun B : Beacon n => B.root) Φ.tree) {a : Node}
-    {s : Nat} {H V : Declaration n Node} {P : Beacon n → PtcCount n} {dom : Node → Prop}
+theorem headWalk_through_eq (hRoot : Set.InjOn (fun B : Beacon n => B.root) Φ.tree)
+    {s : Nat} {V : Declaration n Node} {P : Beacon n → PtcCount n} {dom : Node → Prop}
     {held : Envelope n → Prop} {B : Beacon n} (hB : B ∈ Φ.tree) (fuel : Nat) (X : Beacon n)
     (i : Status) (hX : X ∈ Φ.tree) (hbelow : ¬ Extends Φ ⟨B.root, .pending⟩ ⟨X.root, i⟩)
-    (hpass : Extends Φ ⟨B.root, .pending⟩ (headWalk Φ a s H P V dom held id fuel X i)) {st : Status}
-    (hst : chooseStatus Φ a s B H (P B) dom held id V = st) :
-    Extends Φ ⟨B.root, st⟩ (headWalk Φ a s H P V dom held id fuel X i) :=
+    (hpass : Extends Φ ⟨B.root, .pending⟩ (headWalk Φ s V P dom held id fuel X i)) {st : Status}
+    (hst : chooseStatus Φ s B V (P B) dom held id = st) :
+    Extends Φ ⟨B.root, st⟩ (headWalk Φ s V P dom held id fuel X i) :=
   hst ▸ headWalk_through hRoot hB fuel X i hX hbelow hpass
 
 variable {sp : Goldilocks.AC.ACParams} {A : State sp.n} {Φ : Frame sp.n} {t : Time}
@@ -84,8 +84,8 @@ theorem walk_status_extends (hRoot : Set.InjOn (fun B : Beacon sp.n => B.root) �
   have ha : (⟨(beacon sp Φ (anchor sp U Φ t)).root, (anchor sp U Φ t).status⟩ : Node) =
       anchor sp U Φ t := by rw [hXr]
   have key : ∀ dom : Node → Prop, dom ⟨B.root, if full then .full else .empty⟩ →
-      chooseStatus Φ (anchor sp U Φ t) (sp.slot t) B (views sp A Φ t false)
-        (splitCount sp A Φ (sp.slot t) false B) dom A.holds id (views sp A Φ t false) =
+      chooseStatus Φ (sp.slot t) B (views sp A Φ t false)
+        (splitCount sp A Φ (sp.slot t) false B) dom A.holds id =
         if full then .full else .empty := fun dom hd =>
     chooseStatus_of_carried_cover hs full S K hSK hVK hCarry (extends_full_not_empty hRoot hB)
       hd hMargin
@@ -98,7 +98,7 @@ theorem walk_status_extends (hRoot : Set.InjOn (fun B : Beacon sp.n => B.root) �
     rw [hb, hst]
     exact headWalk_status_at hB (key _ hDom) _
   · refine habove.trans ((congrArg (fun y => Extends Φ y _) ha).mp ?_)
-    exact headWalk_extends _ _ _ _ _ _ _ _ _ _ hX
+    exact headWalk_extends _ _ _ _ _ _ _ _ hX
 
 /-- **A HEAD vote above `⟨B, PENDING⟩` is above `⟨B, st⟩`** (the refined step of the status
 carry; see the module docstring). -/

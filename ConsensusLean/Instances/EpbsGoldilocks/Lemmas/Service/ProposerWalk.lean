@@ -27,8 +27,8 @@ theorem proposer_walk_head_eq {p : Tally sp.n} {A : State sp.n} (hA : WalkInput 
     ap = AC.anchor sp (AC.unlock sp A p.frame p.time (AC.views sp A p.frame p.time true)
       (sp.slot p.time - 1)) p.frame p.time ∧
     (∀ x, dp x ↔ AC.domain sp A p.frame p.frame.tree x) ∧
-    (AC.walk sp A p.frame p.time true).2.1 = headWalk p.frame ap (sp.slot p.time) p.heads
-      (AC.splitCount sp A p.frame (sp.slot p.time) true) p.heads dp A.holds id
+    (AC.walk sp A p.frame p.time true).2.1 = headWalk p.frame (sp.slot p.time) p.heads
+        (AC.splitCount sp A p.frame (sp.slot p.time) true) dp A.holds id
       p.frame.tree.ncard (AC.beacon sp p.frame ap) ap.status := by
   classical
   unfold WalkInput at hA
