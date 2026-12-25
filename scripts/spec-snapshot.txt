@@ -508,6 +508,13 @@ theorem Consensus.Model.Run.StructuralValid.wake_restart : ∀ {V : Type} [inst 
   #1772913665/-
 def Consensus.Model.Run.log : {V : Type} → [inst : Fintype.{0} V] → [DecidableEq.{1} V] → {O : Consensus.OutputSchema} → {F : Consensus.Model.ProtocolFamily O} → {E : Consensus.Env V} → Consensus.Model.Run F E → Consensus.CommLog V (Consensus.Model.protoOf F E).Object := fun {V} [Fintype.{0} V] [DecidableEq.{1} V] {O} {F} {E} rho => { sent := rho.releases, recv := rho.receives, inbox := rho.inbox, slow := (Consensus.Model.protoOf F E).slow }
   #1513402420/1423765388
+## ConsensusLean.Spec.Model.Evidence
+def Consensus.Model.Run.HashCollision : {V : Type} → [inst : Fintype.{0} V] → [DecidableEq.{1} V] → {O : Consensus.OutputSchema} → {F : Consensus.Model.ProtocolFamily O} → {E : Consensus.Env V} → Consensus.Model.Run F E → Prop := fun {V} [Fintype.{0} V] [DecidableEq.{1} V] {O} {F} {E} rho => Exists.{1} fun x => Exists.{1} fun y => And (Ne.{1} x y) (And (rho.ObservedItem x) (And (rho.ObservedItem y) (Eq.{1} (rho.hash x) (rho.hash y))))
+  #2503716989/3244147611
+def Consensus.Model.Run.ObservedItem : {V : Type} → [inst : Fintype.{0} V] → [DecidableEq.{1} V] → {O : Consensus.OutputSchema} → {F : Consensus.Model.ProtocolFamily O} → {E : Consensus.Env V} → Consensus.Model.Run F E → (Consensus.Model.protoOf F E).Item → Prop := fun {V} [Fintype.{0} V] [DecidableEq.{1} V] {O} {F} {E} rho x => Exists.{1} fun o => And (Membership.mem.{0, 0} rho.Observed o) (Eq.{1} (Consensus.Model.Obj.item? o) (Option.some.{0} x))
+  #1804625527/4240115698
+def Consensus.Model.Run.Slashable : {V : Type} → [inst : Fintype.{0} V] → {O : Consensus.OutputSchema} → {F : Consensus.Model.ProtocolFamily O} → {E : Consensus.Env V} → Consensus.Model.Run F E → Set.{0} (Consensus.Model.protoOf F E).Object → V → Prop := fun {V} [Fintype.{0} V] {O} {F} {E} rho A x => Exists.{1} fun o => And (Membership.mem.{0, 0} A o) (Exists.{1} fun o' => And (Membership.mem.{0, 0} A o') (And (Eq.{1} (rho.signerOf o) (Option.some.{0} x)) (And (Eq.{1} (rho.signerOf o') (Option.some.{0} x)) (Eq.{1} ((Consensus.Model.protoOf F E).conflicts o o') Bool.true))))
+  #1833877315/1499736468
 ## ConsensusLean.Spec.Model.Leaders
 induct Consensus.Model.Leaders : {O : Consensus.OutputSchema} → Consensus.Model.ProtocolFamily O → Type
   #1905006226/-
@@ -1081,28 +1088,6 @@ def Consensus.Model.releaseAll._f #1362497251/4141926064
 def Consensus.Model.releaseAll._sunfold #4053479147/408144461
 def Consensus.Model.releaseAll._unsafe_rec #4053479147/349930966
 def Consensus.Model.releaseAll.match_1 #20616052/4028911469
-## ConsensusLean.Spec.Model.System
-induct Consensus.Model.Run.ExecutionValid : {V : Type} → [inst : Fintype.{0} V] → [DecidableEq.{1} V] → {O : Consensus.OutputSchema} → {F : Consensus.Model.ProtocolFamily O} → {E : Consensus.Env V} → Consensus.Model.Run F E → Prop
-  #2503716989/-
-def Consensus.Model.Run.ExecutionValid.casesOn : {V : Type} → [inst : Fintype.{0} V] → [inst_1 : DecidableEq.{1} V] → {O : Consensus.OutputSchema} → {F : Consensus.Model.ProtocolFamily O} → {E : Consensus.Env V} → {rho : Consensus.Model.Run F E} → {motive : rho.ExecutionValid → Sort u} → (t : rho.ExecutionValid) → ((toStructuralValid : rho.StructuralValid) → (unforged : Not rho.Forgery) → motive ⋯) → motive t := fun {V} [Fintype.{0} V] [DecidableEq.{1} V] {O} {F} {E} {rho} {motive} t mk => mk ⋯ ⋯
-  #1285198019/4048038292
-ctor Consensus.Model.Run.ExecutionValid.mk : ∀ {V : Type} [inst : Fintype.{0} V] [inst_1 : DecidableEq.{1} V] {O : Consensus.OutputSchema} {F : Consensus.Model.ProtocolFamily O} {E : Consensus.Env V} {rho : Consensus.Model.Run F E}, rho.StructuralValid → Not rho.Forgery → rho.ExecutionValid
-  #4253942452/-
-def Consensus.Model.Run.ExecutionValid.mk._flat_ctor #2629149372/-
-recursor Consensus.Model.Run.ExecutionValid.rec : {V : Type} → [inst : Fintype.{0} V] → [inst_1 : DecidableEq.{1} V] → {O : Consensus.OutputSchema} → {F : Consensus.Model.ProtocolFamily O} → {E : Consensus.Env V} → {rho : Consensus.Model.Run F E} → {motive : rho.ExecutionValid → Sort u} → ((toStructuralValid : rho.StructuralValid) → (unforged : Not rho.Forgery) → motive ⋯) → (t : rho.ExecutionValid) → motive t
-  #3721879372/-
-def Consensus.Model.Run.ExecutionValid.recOn : {V : Type} → [inst : Fintype.{0} V] → [inst_1 : DecidableEq.{1} V] → {O : Consensus.OutputSchema} → {F : Consensus.Model.ProtocolFamily O} → {E : Consensus.Env V} → {rho : Consensus.Model.Run F E} → {motive : rho.ExecutionValid → Sort u} → (t : rho.ExecutionValid) → ((toStructuralValid : rho.StructuralValid) → (unforged : Not rho.Forgery) → motive ⋯) → motive t := @Consensus.Model.Run.ExecutionValid.casesOn.{u}
-  #1285198019/947037389
-theorem Consensus.Model.Run.ExecutionValid.toStructuralValid : ∀ {V : Type} [inst : Fintype.{0} V] [inst_1 : DecidableEq.{1} V] {O : Consensus.OutputSchema} {F : Consensus.Model.ProtocolFamily O} {E : Consensus.Env V} {rho : Consensus.Model.Run F E}, rho.ExecutionValid → rho.StructuralValid
-  #1780209238/-
-theorem Consensus.Model.Run.ExecutionValid.unforged : ∀ {V : Type} [inst : Fintype.{0} V] [inst_1 : DecidableEq.{1} V] {O : Consensus.OutputSchema} {F : Consensus.Model.ProtocolFamily O} {E : Consensus.Env V} {rho : Consensus.Model.Run F E}, rho.ExecutionValid → Not rho.Forgery
-  #2110641076/-
-def Consensus.Model.Run.HashCollision : {V : Type} → [inst : Fintype.{0} V] → [DecidableEq.{1} V] → {O : Consensus.OutputSchema} → {F : Consensus.Model.ProtocolFamily O} → {E : Consensus.Env V} → Consensus.Model.Run F E → Prop := fun {V} [Fintype.{0} V] [DecidableEq.{1} V] {O} {F} {E} rho => Exists.{1} fun x => Exists.{1} fun y => And (Ne.{1} x y) (And (rho.ObservedItem x) (And (rho.ObservedItem y) (Eq.{1} (rho.hash x) (rho.hash y))))
-  #2503716989/3244147611
-def Consensus.Model.Run.ObservedItem : {V : Type} → [inst : Fintype.{0} V] → [DecidableEq.{1} V] → {O : Consensus.OutputSchema} → {F : Consensus.Model.ProtocolFamily O} → {E : Consensus.Env V} → Consensus.Model.Run F E → (Consensus.Model.protoOf F E).Item → Prop := fun {V} [Fintype.{0} V] [DecidableEq.{1} V] {O} {F} {E} rho x => Exists.{1} fun o => And (Membership.mem.{0, 0} rho.Observed o) (Eq.{1} (Consensus.Model.Obj.item? o) (Option.some.{0} x))
-  #1804625527/4240115698
-def Consensus.Model.Run.Slashable : {V : Type} → [inst : Fintype.{0} V] → {O : Consensus.OutputSchema} → {F : Consensus.Model.ProtocolFamily O} → {E : Consensus.Env V} → Consensus.Model.Run F E → Set.{0} (Consensus.Model.protoOf F E).Object → V → Prop := fun {V} [Fintype.{0} V] {O} {F} {E} rho A x => Exists.{1} fun o => And (Membership.mem.{0, 0} A o) (Exists.{1} fun o' => And (Membership.mem.{0, 0} A o') (And (Eq.{1} (rho.signerOf o) (Option.some.{0} x)) (And (Eq.{1} (rho.signerOf o') (Option.some.{0} x)) (Eq.{1} ((Consensus.Model.protoOf F E).conflicts o o') Bool.true))))
-  #1833877315/1499736468
 ## ConsensusLean.Spec.Occurs
 def Consensus.CleanAt : {O : Consensus.OutputSchema} → {F : Consensus.Model.ProtocolFamily O} → {V : Type} → [inst : Fintype.{0} V] → [DecidableEq.{1} V] → {E : Consensus.Env V} → Consensus.Time → Consensus.Model.Run F E → Prop := fun {O} {F} {V} [Fintype.{0} V] [DecidableEq.{1} V] {E} Δ rho => And (Eq.{1} E.ΔAC Δ) (And rho.StructuralValid (And (Not rho.Forgery) (Not rho.HashCollision)))
   #1623361971/2960507438
