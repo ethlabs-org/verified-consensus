@@ -9,8 +9,7 @@ public section
 Every lock stored by a node honest at a call through `b` names a block on the chain of the origins
 within `b` (S1), so the block of the call's frame at its root is compatible with every block that is
 compatible with all those origins (`stored_lock_compatible`). So no live lock conflicts with such an
-origin in the call's frame (`origin_not_conflicts_at`): the veto argument shared by the update's
-result (`result_not_vetoed_at`) and the optimistic check (`proposal_not_conflicts_point_at`).
+origin in the call's frame.
 
 Every step is proved. -/
 
@@ -65,18 +64,5 @@ theorem stored_lock_compatible {ini} (hrun : Growing.GoldilocksRun proposer dg H
   obtain rfl : L = B₀ := (honestBlocksAt_coherent hrun hnc).1 (mem_honestBlocksAt hrun hy hL)
     (hHB hB₀) (hLr.trans hB₀r.symm)
   exact hch.compatible_of_origins hrun hnc (hHB hCt) hC (hHB hB₀)
-
-/-- **No live lock of a node honest at a call conflicts with an origin within `b`** held in the
-call's frame, at any time: every stored lock is on the origin chain (S1). -/
-theorem origin_not_conflicts_at {ini} (hrun : Growing.GoldilocksRun proposer dg H tr ini)
-    (hnc : NoCollRun dg tr) {b : Time} (hb0 : 0 ≤ b) (hinv : SleepyInvariantUpTo tr H b)
-    {y : Fin sp.n} {j : Nat} (hy : y ∈ H (tr.time j)) {ℓ : ACLabel (goldilocksNode sp)}
-    (hc : tr.projAC.CallAt y j ℓ) (hb : tr.time j ≤ b) {C : AC.Blk sp.n (List (FG.Att sp.n))}
-    {s : Nat} (hCo : OriginWithin tr H C s b) (hCt : C ∈ ℓ.frame.tree) (t : Time) :
-    ¬ AC.conflictsWithLock sp (tr.state y j).ac.locks ℓ.frame t C :=
-  have hΦ := frameIn_at hrun hnc hy hc
-  not_conflicts_of_compatible hrun hnc hΦ.1 hΦ.2 hCt
-    (stored_lock_compatible hrun hnc hb0 hinv hy hc hb
-      (fun O s' hO => hinv.origins_compatible C s O s' hCo hO) hCt) t
 
 end Consensus.Goldilocks.Compose.Growing
