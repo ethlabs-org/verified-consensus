@@ -325,10 +325,6 @@ noncomputable def restartLog (nd : EngineNode ep E) (y : V) (t : Time) :=
     time := t, pending := [], inbox := [], outbox := [], atTick := false, node := r.1}
   ((⟨next, nd.seen⟩ : EngineNode ep E), entries L .restart r)
 
-theorem restartLog_state (nd : EngineNode ep E) (y : V) (t : Time) :
-    (restartLog ρ nd y t).1 =
-      ⟨(Model.protoOf (epbsFamily ep) E).restart (ρ.ownKey y) nd.st t, nd.seen⟩ := rfl
-
 end CallLog
 
 /-- Ordered component calls of this validator in this engine event. Clock-only ticks,

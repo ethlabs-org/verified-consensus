@@ -29,7 +29,7 @@ Batch/NextSlot.lean):
   `CastReady.lineWalked_of_reset`, with `b`'s state above the reset height from a high seed
   (`hHigh_of_seed`, `hHigh_of_drained`, `hHigh_of_drained_ext`);
 * the finalized tip of an honest next-slot cut store below `b` (`finalized_anc_candidate`,
-  `finalized_anc_candidate_run`, `finalized_anc_candidate_before`). -/
+  `finalized_anc_candidate_run`). -/
 
 public section
 
@@ -239,23 +239,6 @@ theorem finalized_anc_candidate (hv : (epbsSystem ep V).Valid r)
     (Reads.atCut r y j).node.fg.Anc (Reads.atCut r y j).node.fg.F b :=
   store_anc_of_held_anc (heldBlocks_coherent hv hnc) ((finalized_anc_candidate_run hv hnc hD hA hi
     hx hbx hbh hj hy hlines hslot).mono honestBlocks_subset_held) hbj
-
-/-- **D before the event** (`finalized_anc_candidate` at cut `j + 1` with the locks up to `j`). -/
-theorem finalized_anc_candidate_before (hv : (epbsSystem ep V).Valid r)
-    (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR : Time} {u : Nat} {z : Time}
-    (hD : DrainedFrom r g rh aR u z) {Q : Lock → Nat → Prop}
-    (hA : AttSourcedByLock r (resetCut r g) Q rh) {b : Beacon (Fintype.card V)} {x : V}
-    {i : Nat} (hi : i ≤ r.2.events.length) (hx : r.2.point.HonestAt x (r.2.cutTime i))
-    (hbx : b ∈ (Reads.atCut r x i).node.fg.tree)
-    (hbh : rh < ((Reads.atCut r x i).node.fg.σ b.root).h) {y : V} {j : Nat}
-    (hj : j + 1 ≤ r.2.events.length) (hy : r.2.point.HonestAt y (r.2.cutTime (j + 1)))
-    (hlines : ∀ l n, n ≤ j → Q l n → RootsComparable r l.target.root b.root)
-    (hbj : b ∈ (Reads.atCut r y (j + 1)).node.fg.tree)
-    (hslot : ∀ B ∈ (Reads.atCut r y (j + 1)).node.fg.tree, B.slot ≤ b.slot + 1) :
-    (Reads.atCut r y (j + 1)).node.fg.Anc (Reads.atCut r y (j + 1)).node.fg.F b :=
-  have hcoh := heldBlocks_coherent hv hnc
-  store_anc_of_held_anc hcoh ((finalized_anc_of_comparable hcoh (voterFinalized_comparable_before
-    hv hnc hD hA hi hx hbx hbh hj hy hlines) hslot).mono honestBlocks_subset_held) hbj
 
 /-- **(H1) in a drained run** (`hHigh_of_seed`): an honest ballot of slot at least `u` emitted by
 `z` and naming the honest block `b` puts `b`'s state above the reset height in every node's store

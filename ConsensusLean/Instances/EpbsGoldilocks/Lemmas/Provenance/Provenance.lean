@@ -244,37 +244,11 @@ theorem signed_part_released (hv : rho.ExecutionValid) {j : Nat} {w : V} {τ : T
       exact hs''
   · exact deliv j le_rfl O τ hd hx
 
-/-- **Signed parts of released or received objects.** A part of an object `v` released or
-received at `t`, signed by a key honest at `t`, was released by that key. -/
-theorem communicated_signed_released (hv : rho.ExecutionValid) {v : V} {t : Time}
-    {o : Wire.Object (pubOf E).n} (hc : rho.releases v o t ∨ rho.receives v o t)
-    {x : Wire.Object (pubOf E).n} (hx : x ∈ o.parts) {k : Fin (Fintype.card V)} {r : Role}
-    (ha : x.auth = .signed k r) (hk : rho.key k ∉ rho.faultyAt t) :
-    ∃ t', rho.releases (rho.key k) x t' := by
-  rcases hc with ⟨j, hs, ho⟩ | ⟨j, hd⟩
-  · obtain ⟨j', -, t', hs', hr'⟩ := signed_part_released rho hv (Or.inl ⟨hs, ho⟩) hx ha hk
-    exact ⟨t', j', hs', hr'⟩
-  · obtain ⟨j', -, t', hs', hr'⟩ := signed_part_released rho hv (Or.inr hd) hx ha hk
-    exact ⟨t', j', hs', hr'⟩
-
 end Consensus.EpbsGoldilocks.FGProjection.RunCuts
 
 namespace Consensus.EpbsGoldilocks.FGProjection
 
 open Model Consensus.EpbsGoldilocks.Family
-
-/-- **HEAD-ballot unforgeability.** A HEAD ballot disclosed by an object released or received at
-`t`, whose signer is honest at `t`, was released by its signer: the backing object is one of the
-signer's releases. -/
-theorem disclosed_head_released {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams}
-    {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid r) {v : V} {t : Time}
-    {o : Wire.Object (Fintype.card V)} (hc : r.2.releases v o t ∨ r.2.receives v o t)
-    {a : HeadVote (Fintype.card V)} (hb : backed o.parts (.head a))
-    (hk : r.2.key a.signer ∉ r.2.faultyAt t) :
-    ∃ x ∈ o.parts, x.msg = .data (.ac (.head a)) ∧ x.auth = .signed a.signer (.c1 a.slot) ∧
-      ∃ t', r.2.releases (r.2.key a.signer) x t' := by
-  obtain ⟨x, hx, hm, ha⟩ := hb
-  exact ⟨x, hx, hm, ha, RunCuts.communicated_signed_released r.2 hv hc hx ha hk⟩
 
 end Consensus.EpbsGoldilocks.FGProjection
 

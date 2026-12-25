@@ -63,22 +63,6 @@ def Causal : Prop :=
   ∀ i w o t, rho.events[i]? = some (.deliver w o t) →
     ∃ j v t', j < i ∧ rho.SendsAt v j t' ∧ o ∈ rho.releasesAt j
 
-/-- Causality restricts to an event prefix. -/
-theorem causal_prefix (xs ys : List (Event V (protoOf F E).Object))
-    (hc : (rho.withEvents (xs ++ ys)).Causal) : (rho.withEvents xs).Causal := by
-  unfold Causal SendsAt at hc
-  rw [withEvents_events_append] at hc
-  intro i v o t hi
-  have hil : i < (rho.withEvents xs).events.length := (List.getElem?_eq_some_iff.mp hi).1
-  obtain ⟨j, w, s, hj, hs, hr⟩ := hc i v o t
-    ((List.getElem?_append_left hil).trans hi)
-  refine ⟨j, w, s, hj, ?_, ?_⟩
-  · rcases hs with hs | ⟨q, hs⟩
-    · exact Or.inl ((List.getElem?_append_left (lt_trans hj hil)).symm.trans hs)
-    · exact Or.inr ⟨q, (List.getElem?_append_left (lt_trans hj hil)).symm.trans hs⟩
-  · have he := rho.releasesAt_append xs ys (lt_trans hj hil)
-    rwa [he] at hr
-
 def SignedBefore (i : Nat) (o : (protoOf F E).Object) : Prop :=
   ∀ u, rho.signerOf o = some u →
     ∃ j t, j < i ∧ rho.SendsAt u j t ∧ o ∈ rho.releasesAt j

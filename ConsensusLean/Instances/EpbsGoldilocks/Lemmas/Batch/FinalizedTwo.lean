@@ -16,8 +16,7 @@ import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Entry
 
 /-! # The finalized tip below a candidate, two slots on
 
-`finalized_anc_candidate_run` and `finalized_anc_candidate_before` (NextSlotLine.lean) for
-stores of blocks of slot at most `b.slot + 2`, as at a HEAD cast two slots after `b`: strictly
+`finalized_anc_candidate_run` (NextSlotLine.lean) for stores of blocks of slot at most `b.slot + 2`, as at a HEAD cast two slots after `b`: strictly
 above `b` the finalized tip would be two slots below a block of the store (`store_F_slot`). The
 comparability step at cut `j + 1` from the locks up to cut `j` is
 `voterFinalized_comparable_before` (FinalizedBefore.lean). -/

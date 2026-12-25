@@ -72,9 +72,6 @@ theorem votePoint_eq : votePoint sp L A s =
 @[simp] theorem votePoint_pool : (votePoint sp L A s).pool = A.pool := by
   unfold votePoint; split <;> rfl
 
-@[simp] theorem votePoint_voteStamp : (votePoint sp L A s).voteStamp = A.voteStamp := by
-  unfold votePoint; split <;> rfl
-
 @[simp] theorem votePoint_blockStamp : (votePoint sp L A s).blockStamp = A.blockStamp := by
   unfold votePoint; split <;> rfl
 
@@ -83,9 +80,6 @@ theorem votePoint_eq : votePoint sp L A s =
 
 @[simp] theorem votePoint_latestConfirmed :
     (votePoint sp L A s).latestConfirmed = A.latestConfirmed := by
-  unfold votePoint; split <;> rfl
-
-@[simp] theorem votePoint_saved : (votePoint sp L A s).saved = A.saved := by
   unfold votePoint; split <;> rfl
 
 theorem votePoint_view (Φ : Frm sp.n FGP) (σ : Nat) :
