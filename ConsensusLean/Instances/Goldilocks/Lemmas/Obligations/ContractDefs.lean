@@ -33,9 +33,9 @@ theorem _root_.Consensus.Goldilocks.ContractAssumptions.fgDelay_val {S : Setup}
 theorem _root_.Consensus.Goldilocks.ContractAssumptions.six_le_δt {S : Setup}
     (A : ContractAssumptions S) :
     6 ≤ S.δt := by
-  have := A.timeout
+  have h := A.timeout
   have := A.two_le_fgSlots
-  have : 4 * A.fgSlots - 6 + 6 = 4 * A.fgSlots := by omega
+  unfold finalSlotsOf at h
   omega
 
 theorem finalWindow_offsets {S : Setup} (A : ContractAssumptions S) :
