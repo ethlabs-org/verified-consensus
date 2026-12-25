@@ -1654,6 +1654,7 @@ public import ConsensusLean.Lemmas.Problem.Facts.Network
 public import ConsensusLean.Lemmas.Problem.Facts.Properties
 public import ConsensusLean.Lemmas.Problem.Facts.Regimes
 public import ConsensusLean.Lemmas.Problem.Facts.Transfer
+public import ConsensusLean.Lemmas.Problem.SleepyIn
 public import ConsensusLean.Lemmas.Shape.Payload
 public import ConsensusLean.Lemmas.Shape.Roles
 public import ConsensusLean.Lemmas.Shape.Trace
