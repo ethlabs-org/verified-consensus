@@ -11,9 +11,8 @@ public section
 
 /-! # The proposer holds the old origins, over selected execution
 
-The selected-execution kernels of the old-origin half of `Growing/Sleepy/Service/PivotOld`:
-an old origin is held by the slot's honest proposer or below its `Σ.F`, and is supported at the
-votes of the previous slot. The stock versions are instances. -/
+An old origin is held by the slot's honest proposer or below its `Σ.F`, and is supported at the
+votes of the previous slot. The proofs about the stock run use these lemmas directly. -/
 
 namespace Consensus.Goldilocks.Compose.Growing.SleepyKernel
 
