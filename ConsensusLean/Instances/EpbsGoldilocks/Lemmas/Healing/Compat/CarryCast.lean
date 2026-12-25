@@ -10,7 +10,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 
 /-! # Every honest seat casts its HEAD ballot
 
-ePBS's `vote_of_awake_joined_at` (stock Goldilocks/Lemmas/Compose/Growing): a seat of the
+ePBS's `vote_of_awake_joined_at` (stock Goldilocks): a seat of the
 slot-`m` committee whose key is honest through the horizon, awake from the GST `g ≤ ts(m-1)` on,
 emits a HEAD ballot of slot `m` by the slot's deadline `ts m + Δ` (`honest_seat_casts`), from the
 regime-free `seat_casts_by_deadline`.

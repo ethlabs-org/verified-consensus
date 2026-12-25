@@ -15,7 +15,7 @@ public section
 The engine runs the family steps: at a tick the clock, the due duties (each followed by the
 release, and `recordOwn`, of its candidates) and gossip; at a delivery the queueing `process`,
 the delivery duties and gossip; at a restart `restart`. `releaseAllCalls`, `dutyStepCalls`,
-`runDutiesCalls`, `tickCalls`, `deliverCalls` and `stepCalls` record their FG calls, and each forms
+`runDutiesCalls`, `tickCalls` and `deliverCalls` record their FG calls, and each forms
 an FG chain from the node's `(Σ, Λ)` before the step to its `(Σ, Λ)` after it. -/
 
 namespace Consensus.EpbsGoldilocks.FGProjection.Calls

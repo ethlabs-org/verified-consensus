@@ -7,9 +7,9 @@ public import ConsensusLeanWitness.EpbsGoldilocks.Healthy.Engine
 /-! # Healthy kit: the symbolic machine
 
 Decidable, kernel-evaluable copies of the node handlers on symbolic states for every object that
-is not a new block: `ingestN`, `processN`, `recordOwnN`, `actN`, and the engine's release of own
-candidates `releaseAllN`, each with its equation (`ingest_eq`, `processN_eq`, `recordOwn_eq`,
-`act_eq`, `releaseAll_eq`). Blocks are admitted by separate lemmas. -/
+is not a new block: `ingestN` for receipt, and what follows for processing, for the own records and
+for a list of objects (`ingest_eq`, `process_eq'`, `recordOwn_eq`, `foldN_eq`). Blocks are admitted
+by separate lemmas. -/
 
 namespace Consensus.EpbsGoldilocks.Healthy
 

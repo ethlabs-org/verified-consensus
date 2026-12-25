@@ -4,18 +4,20 @@ public import ConsensusLeanTest.EpbsGoldilocks.ProjectionBridge
 
 @[expose] public section
 
-/-! # `FullVotesHeld` is not a run invariant (M3 plan §2.2)
+/-! # The handlers do not ensure `FullVotesHeld`
 
 The CMP comparison scope assumes `FullVotesHeld`: a FULL HEAD vote reaches a node only after
 that node holds the binding envelope and its payload stamp. Honest handlers do not ensure this:
 `AC.receive` holds a HEAD vote whatever its target, and `State.headStamp` resolves a FULL target
 once the block and envelope stamps are in.
 
-The control runs on the HK parameters. Slot 1's block `B` reached the node at `4`. Slot 2 has no
-proposal, so an honest slot-2 voter votes `(B, FULL)`. At `9` the node receives that vote, and at
-`10` `B`'s envelope, which also stamps the payload, both through the honest `AC.receive`. The vote
-is held and resolved in the node's slot-2 HEAD view at `11` (`control_counted`), but it arrived
-before the envelope, so `FullVotesHeld` fails (`control_not_held`).
+The control is a state written by hand, to which the handlers are applied. No run of the network
+model is shown to reach it. It uses the HK parameters. Slot 1's block `B` reached the node at `4`.
+Slot 2 has no proposal, so an honest slot-2 voter votes `(B, FULL)`. At `9` the node receives that
+vote, and at `10` `B`'s envelope, which also stamps the payload, both through the honest
+`AC.receive`. The vote is held and resolved in the node's slot-2 HEAD view at `11`
+(`control_counted`), but it arrived before the envelope, so `FullVotesHeld` fails
+(`control_not_held`).
 
 On HK itself every slot has a proposal, so every honest HEAD vote targets PENDING and
 `FullVotesHeld` holds there only vacuously. -/
@@ -60,8 +62,8 @@ theorem control_counted :
 /-- The envelope binds `B`, so the payload is the one the vote names FULL. -/
 theorem control_binds : ctlP.Binds ctlB id := by decide
 
-/-- **`FullVotesHeld` fails at a state the honest handlers reach.** The node holds the FULL vote
-before it holds `B`'s envelope. -/
+/-- **`FullVotesHeld` fails at a state that the handlers make from a hand-written one.** The node
+holds the FULL vote before it holds `B`'s envelope. -/
 theorem control_not_held : ¬ Test.FullVotesHeld (chainFrame ctlC ctlG [0, 2]) ctlA := by
   intro h
   have hv : (ctlV, (9 : Time)) ∈ ctlA.heads := by rw [ctlA_eq]; decide

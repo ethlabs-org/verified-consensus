@@ -15,7 +15,7 @@ A node queues a signed `forward` wrapper for every block it accepts from a proce
 wrapper carries that parent wrapper and the processed object. So every wrapper a handler adds is
 for a block whose acceptance is in the handler's call log, carries the item object that names
 the block, and carries a wrapper of the parent that is in the node's wrapper map (`WrapNew`).
-Stock Goldilocks forwards the same nested wrappers (its `forwardAtAcceptance`). -/
+Stock Goldilocks forwards the same nested wrappers (its `forwardAtAcceptance_at`). -/
 
 namespace Consensus.EpbsGoldilocks.CallLog
 
