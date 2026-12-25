@@ -1,6 +1,14 @@
 module
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Count
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.OldOrigin
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.OldPass
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Chain
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Provenance
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Compare
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Transfer
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Defs
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Service.PivotBase
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Run.Growing.QuorumFacts
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Service.PivotOld
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Lift
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.FrameFrozen
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.Pivot
@@ -28,8 +36,8 @@ public section
 
 /-! # Goldilocks under `Sleepy` with growing faults: the pivot of a proposal
 
-The proposal walk passes every old origin (`proposal_walk_passes_old_at`), and the pivot `D` of a
-proposal (`pivot_at`), for any quorum rule under `FaultyFail`. The proposer is honest at `t_s + Δ`
+The proposal walk passes a supported held block (`proposal_walk_passes_from`), and the pivot `D` of
+a proposal (`pivot_at`), for any quorum rule under `FaultyFail`. The proposer is honest at `t_s + Δ`
 (the hold), so at its proposal and at every slot-`s` vote, which is cast by `t_s + Δ`; a voter is
 honest at its vote.
 
@@ -44,6 +52,14 @@ open AC (ACParams Vote Payload)
 variable {sp : ACParams}
   {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)} {H : Time → Set (Fin sp.n)}
   {tr : GoldilocksTrace sp} {ΔF : Time} {proposer : Nat → Fin sp.n}
+
+/-- A block held while honest with the genesis root is below every block held while honest. -/
+theorem honestAt_genesis_root_anc {ini} (hrun : Growing.GoldilocksRun proposer dg H tr ini)
+    (hU : Coherent (tr.HonestBlocksAt H)) {B C : AC.Blk sp.n (List (FG.Att sp.n))}
+    (hB : B ∈ tr.HonestBlocksAt H) (hr : B.root = sp.genesisRoot) (hC : C ∈ tr.HonestBlocksAt H) :
+    Anc (tr.HonestBlocksAt H) B C := by
+  rw [honestAt_eq_genesis hrun hU hB hr]
+  exact (honestAt_genesis_anc hrun hC).2
 
 /-- **An honest proposal is of a slot `> 0`**: the own proposal of a tick at the start of its
 slot, which is not slot `0` (a block call at position `0` of its group is a delivery). -/
@@ -62,26 +78,12 @@ theorem proposesAt_slot_pos {ini} (hrun : Growing.GoldilocksRun proposer dg H tr
     rw [hs]
     exact hPr.1
 
-/-- A live lock block of the proposal's anchor sits below the proposer's own lock write of the
-slot of a stored lock live at the proposal, written up to it (`lock_write_at`; unlocking and
-`live_locks` only move locks back, keeping slot and expiry). -/
-theorem proposal_live_lock_below_at {ini}
-    (hrun : Growing.GoldilocksRun proposer dg H tr ini)
-    (hnc : NoCollRun dg tr) {p : Fin sp.n} {i : Nat} (hp : p ∈ H (tr.time i))
-    {Φ : AC.Frm sp.n (List (FG.Att sp.n))} (hΦ : FrameOK Φ) (hΦU : Φ.tree ⊆ tr.HonestBlocksAt H)
-    {t : Time} {σ : Int} {V : AC.View sp.n} {A₁ : AC.ACState sp.n}
-    (hA₁ : A₁.locks = AC.unlock sp (tr.projAC.state p i).locks Φ t σ V) :
-    ∀ L ∈ AC.liveLockBlocks sp A₁.locks Φ t, ∃ l ∈ (tr.state p i).ac.locks, l.LiveAt sp t ∧
-      ∃ D, LockWithin tr H D l.slot (tr.time i) ∧ Anc (tr.HonestBlocksAt H) L D :=
-  SleepyKernel.proposal_live_lock_below_with hrun (goldilocks_ac_projection_from hrun hnc)
-    (SleepyKernel.stock_geometry hrun hnc (tr.time i)) hp le_rfl hΦ hΦU hA₁
-
 /-- **The proposal walk passes a supported held block**, under the service from `a ≤ t_{s−1}` with
 its catch-up before `a + κ ≤ max (t_{s−1} + 3Δ) 0` and the counts from `σ₀ ≤ s − 1`: a block `O`
 held by the proposer or below its `Σ.F`, at or below `F` or in the full viable tree when held,
 supported at slot `s − 1` and compatible with every lock write of the slot of a stored lock live at
 the proposal, is below the proposal's head: the live locks of the walk sit below such writes
-(`proposal_live_lock_below_at`), and the children towards `O` win (`AC.anc_getHead`). -/
+(`proposal_live_lock_below_with`), and the children towards `O` win (`AC.anc_getHead`). -/
 theorem proposal_walk_passes_from {ini}
     (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) {a κ b : Time} (hsync : SleepyServiceFrom tr H ΔF a κ b) {σ₀ : Nat}
@@ -106,68 +108,6 @@ theorem proposal_walk_passes_from {ini}
   SleepyKernel.proposal_walk_passes_from_with hrun (goldilocks_ac_projection_from hrun hnc) hsync
     (SleepyKernel.stock_geometry hrun hnc b) stock_tickCalendar hp hc hcall hd hti hb hs0 hσ₀ ha hκ
     hOt hviab hO hlock hKB hBK
-
-/-- **The proposal walk passes every old origin**: the origin is held by the proposer (or below its
-`Σ.F`, below the walk's start), so viable or at or below `F` (S3); the proposer's live locks sit
-below origins, compatible with it (S1); and the children towards it win (`AC.anc_getHead`). -/
-theorem proposal_walk_passes_old_at {ini}
-    (hrun : Growing.GoldilocksRun proposer dg H tr ini)
-    (hnc : NoCollRun dg tr) {b : Time} (hsync : SleepyServiceBefore tr H ΔF b)
-    (hinv : SleepyInvariantUpTo tr H b) {p : Fin sp.n} {s i : Nat}
-    (hp : p ∈ H (tr.time i))
-    {ℓp : ACLabel (goldilocksNode sp)} {d : DutyHead sp.n (List (FG.Att sp.n)) (Payload sp.n)}
-    {pay : Payload sp.n} (hc : tr.projAC.CallAt p i ℓp) (hcall : ℓp.call = .proposal)
-    (hd : (AC.acProposal sp (tr.projAC.state p i) ℓp.frame (tr.time i)).2 = some (d, pay))
-    (hti : tr.time i = sp.ts s) (hb : tr.time i ≤ b)
-    {K : AC.CommitteeDict sp.n} (hKB : CommitteeFacts tr H K)
-    (hBK : CommitteeBoundsFrom tr H K 0 b) :
-    ∀ O, OldOrigin tr H s O → Anc (tr.HonestBlocksAt H) O d.head :=
-  SleepyKernel.proposal_walk_passes_old_with hrun (goldilocks_ac_projection_from hrun hnc) hsync
-    (SleepyKernel.stock_geometry hrun hnc b) stock_tickCalendar hinv hp hc hcall hd hti hb hKB hBK
-
-/-- **The pivot from a family of blocks** below the proposal's head. For a family `Old` of blocks
-that the proposal walk passes (`hpass`), whose members and the walk's start are extended by every
-slot-`s` vote by a node honest at it (`hext`), such that the walk from any block of the proposer's
-tree above the start and every member of `Old` is through viable heads (`hsuf`), and a voter's
-anchor is below such a block or on `P`'s chain above it (`hanc`): the deepest of the start and the
-members of `Old` on the walk is a pivot. The proposer of slot `s` is honest at `t_s + Δ` (the
-hold). For a voter honest at its vote, the earlier slot-`s` votes by nodes honest at them are
-assumed to be `P` (the caller's strong induction on the cut). -/
-theorem pivot_of {ini} (hrun : Growing.GoldilocksRun proposer dg H tr ini) (hnc : NoCollRun dg tr)
-    {b : Time} {p : Fin sp.n} {P : AC.Blk sp.n (List (FG.Att sp.n))} {s : Nat}
-    (hp : p ∈ H (sp.ts s + sp.Δ)) {i : Nat}
-    {ℓp : ACLabel (goldilocksNode sp)} {d : DutyHead sp.n (List (FG.Att sp.n)) (Payload sp.n)}
-    {pay : Payload sp.n} (hc : tr.projAC.CallAt p i ℓp)
-    (hd : (AC.acProposal sp (tr.projAC.state p i) ℓp.frame (tr.time i)).2 = some (d, pay))
-    (hti : tr.time i = sp.ts s) (hPQ : P.parent = some d.head.root)
-    {Old : AC.Blk sp.n (List (FG.Att sp.n)) → Prop}
-    (hpass : ∀ O, Old O → Anc (tr.HonestBlocksAt H) O d.head)
-    (hext : ∀ X, (X = d.start ∨ Old X) → ∀ y j e, HVoteAt tr H y j e → tr.time j ≤ b →
-      e.msg.slot = s → AC.VoteExtends (tr.HonestBlocksAt H) e.msg X)
-    (hsuf : ∀ D ∈ ℓp.frame.tree, ℓp.frame.Anc d.start D →
-      (∀ O, Old O → Anc (tr.HonestBlocksAt H) O D) →
-      ∀ X, ℓp.frame.Anc D X → ℓp.frame.Anc X d.head → X ∈ ℓp.frame.viableHeads)
-    (hanc : ∀ D ∈ ℓp.frame.tree, ℓp.frame.Anc D d.head →
-      (∀ O, Old O → Anc (tr.HonestBlocksAt H) O D) →
-      ∀ y j ℓy e, y ∈ H (tr.time j) → AC.CastAt tr.projAC y j ℓy e → tr.time j ≤ b →
-        e.msg.slot = s →
-        (∀ x j' e', j' < j → HVoteAt tr H x j' e' → e'.msg.slot = s → e'.msg.head = P.root) →
-        Anc (tr.HonestBlocksAt H) (AC.getAnchor sp e.readPoint ℓy.frame (tr.time j)) D ∨
-          (Anc (tr.HonestBlocksAt H) D (AC.getAnchor sp e.readPoint ℓy.frame (tr.time j)) ∧
-            Anc (tr.HonestBlocksAt H) (AC.getAnchor sp e.readPoint ℓy.frame (tr.time j)) P ∧
-            P ∈ tr.HonestBlocksAt H)) :
-    ∃ D, ℓp.frame.Anc d.start D ∧ ℓp.frame.Anc D d.head ∧
-      (∀ X, ℓp.frame.Anc D X → ℓp.frame.Anc X d.head → X ∈ ℓp.frame.viableHeads) ∧
-      ∀ y j ℓy e, y ∈ H (tr.time j) → AC.CastAt tr.projAC y j ℓy e → tr.time j ≤ b →
-        e.msg.slot = s →
-        (∀ x j' e', j' < j → HVoteAt tr H x j' e' → e'.msg.slot = s → e'.msg.head = P.root) →
-        ∃ X, (X = P ∨ (ℓp.frame.Anc D X ∧ ℓp.frame.Anc X d.head)) ∧
-          ℓy.frame.Anc (AC.getAnchor sp e.readPoint ℓy.frame (tr.time j)) X ∧
-          ℓy.frame.Anc X (AC.getHead sp e.readPoint ℓy.frame (tr.time j)
-            (ℓy.frame.viableTree (AC.voteDomain sp e.readPoint ℓy.frame s))
-            (AC.mergedVoteView sp e.readPoint ℓy.frame s) ((s : Int) - 1)) := by
-  exact SleepyKernel.pivot_of_with hrun (goldilocks_ac_projection_from hrun hnc) hp hc hd hti hPQ
-    hpass hext hsuf hanc
 
 /-- No honest optimistic write of slot `s` precedes the honest slot-`s` proposal: such a write
 is at `t_s`, the proposal's time, so its writer is honest then

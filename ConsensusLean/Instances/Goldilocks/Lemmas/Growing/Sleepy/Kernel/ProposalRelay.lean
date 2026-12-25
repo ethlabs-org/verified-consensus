@@ -20,10 +20,10 @@ public section
 
 /-! # The relay of honest heads to an honest proposer, over selected execution
 
-The selected-execution kernels of `Growing/Sleepy/Service/PivotOld`: a message or block of a node
-honest then reaches the proposer of slot `s` under the service from `a`, and the children towards
-a supported held block win the proposal walk. The run is any selected `GoldilocksRunWith` with an
-AC projection run; the stock versions are instances. -/
+A message or block of a node honest then reaches the proposer of slot `s` under the service from
+`a`, and the children towards a supported held block win the proposal walk. The run is any selected
+`GoldilocksRunWith` with an AC projection run; the proofs about the stock run use these lemmas
+directly. -/
 
 namespace Consensus.Goldilocks.Compose.Growing.SleepyKernel
 

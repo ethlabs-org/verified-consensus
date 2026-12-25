@@ -1300,7 +1300,6 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Service.H
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Service.Inclusion
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Service.Later
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Service.LockVeto
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Service.PivotOld
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Service.PivotWalk
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Service.Suffix
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.Confirmed

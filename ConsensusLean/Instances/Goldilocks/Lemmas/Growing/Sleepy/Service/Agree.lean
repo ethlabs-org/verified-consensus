@@ -51,9 +51,9 @@ theorem proposal_data_at {ini} (hrun : Growing.GoldilocksRun proposer dg H tr in
   exact ⟨i, ℓp, d, pay, hc, hcall, hdp, hti, hPQ, hpay⟩
 
 /-- **Every slot-`s` vote of a node honest at its vote is the proposal `P` of slot `s`**, from a
-pivot `D` of the proposal walk (`hvot`, as in `pivot_of`), the suffix agreement from `D` at every
-honest vote (`hsuf`), `P` in every honest voter's viable voter block tree (`hvt`) and no old child
-of `Q` eligible there (`hold`): by induction on the vote's cut (the first vote not `P`), each
+pivot `D` of the proposal walk (`hvot`, as in `pivot_of_with`), the suffix agreement from `D` at
+every honest vote (`hsuf`), `P` in every honest voter's viable voter block tree (`hvt`) and no old
+child of `Q` eligible there (`hold`): by induction on the vote's cut (the first vote not `P`), each
 voter's walk reaches a block of the path from `D` through `Q` to `P`, follows the proposal walk to
 `Q`, steps to `P` and stops there. -/
 theorem honest_votes_eq_proposal_of {ini} (hrun : Growing.GoldilocksRun proposer dg H tr ini)
