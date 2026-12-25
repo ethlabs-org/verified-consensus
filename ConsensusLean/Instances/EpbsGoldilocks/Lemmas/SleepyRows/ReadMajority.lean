@@ -402,7 +402,7 @@ theorem next_head_resolved (hclean : CleanRun r) {γ : Time}
     (hy : ReadyRead ep r y u) (hdu : updateTime r m ≤ u) (hud : u ≤ updateTime r m + 4 * r.1.ΔAC)
     (hjoin : AC.joined (Family.params (Reads.atCut r y g)) (eraseState (Reads.atCut r y g).node.ac)
       (updateTime r m))
-    (hgK : g < K) (hKl : K ≤ r.2.events.length) (hKu : r.2.cutTime K ≤ u) {b : Node}
+    (hgK : g ≤ K) (hKl : K ≤ r.2.events.length) (hKu : r.2.cutTime K ≤ u) {b : Node}
     (hFg : RunExtends r ⟨(Reads.atCut r y g).node.fg.F.root, .pending⟩ b)
     (hFK : RunExtends r ⟨(Reads.atCut r y K).node.fg.F.root, .pending⟩ b)
     {a : HeadVote (Fintype.card V)} {j : Nat} (hE : EmittedAt r a j) (ham : a.slot = m + 1)
@@ -422,13 +422,13 @@ theorem next_head_resolved (hclean : CleanRun r) {γ : Time}
       simp only [Model.Run.cutTime, hk]; rfl
     exact h1.trans (h2.le.trans hdu)
   obtain ⟨t, ht, hmem⟩ := next_head_pooled hclean hsvc hγ hk hy hdu hud hjoin hE ham hhd
-  have hmemK := Family.heads_persist hv y hgK.le
+  have hmemK := Family.heads_persist hv y hgK
     (no_restart_after_update hv hk hy hud hKl hKu) _ hmem
   obtain ⟨T, hTH, hTr, hTg, tb, htb, hTb⟩ :=
     next_target_relayed hclean hsvc hγ hk hy hdu hud hjoin hE ham (hFg.trans hba)
-  have hTK := store_tree_mono_le hgK.le hKl hTg
+  have hTK := store_tree_mono_le hgK hKl hTg
   have hTΦK := target_frame hclean hcutK hTK hTr (hFK.trans hba)
-  have hblkK := Family.blocks_persist hv y hgK.le hTb
+  have hblkK := Family.blocks_persist hv y hgK hTb
   have hroot : (eraseBlock T).root = a.target.root := (eraseBlock_root T).trans hTr
   refine ⟨support_top (honest_votes_in_early_view (c := updateTime r m) ham ⟨t, ht, hmemK⟩
     ⟨T, hTΦK, hTr, emitted_target_slot r hclean hE hTH hTr⟩ ⟨eraseBlock T, tb, hblkK, hroot, htb⟩
@@ -436,7 +436,7 @@ theorem next_head_resolved (hclean : CleanRun r) {γ : Time}
   have hTΦg := target_frame hclean hcutg hTg hTr (hFg.trans hba)
   obtain ⟨P, p, hP, hp, hPb⟩ :=
     next_envelope_relayed hclean hsvc hγ hk hy hdu hud hjoin hE ham hf hTH hTr hTΦg
-  refine ⟨P, p, eraseBlock T, tb, envelope_mono r.2 hv y hgK.le hKl hP, hp, hblkK, hroot, ?_⟩
+  refine ⟨P, p, eraseBlock T, tb, envelope_mono r.2 hv y hgK hKl hP, hp, hblkK, hroot, ?_⟩
   obtain ⟨h1, h2, h3, h4⟩ := hPb
   exact ⟨h1, h2, h3.trans (eraseBlock_root T).symm, h4⟩
 
@@ -453,7 +453,7 @@ theorem read_majority (hrun : SleepyFrom r s₀) (hsvc : ACService r s₀.gst r.
     (hy : ReadyRead ep r y u) (hdu : updateTime r m ≤ u) (hud : u ≤ updateTime r m + 4 * r.1.ΔAC)
     (hjoin : AC.joined (Family.params (Reads.atCut r y g)) (eraseState (Reads.atCut r y g).node.ac)
       (updateTime r m))
-    (hgK : g < K) (hKl : K ≤ r.2.events.length) (hKu : r.2.cutTime K ≤ u) {b : Node}
+    (hgK : g ≤ K) (hKl : K ≤ r.2.events.length) (hKu : r.2.cutTime K ≤ u) {b : Node}
     (hFg : RunExtends r ⟨(Reads.atCut r y g).node.fg.F.root, .pending⟩ b)
     (hbΦ : ∃ X ∈ (Goldilocks.Node.frame (Reads.atCut r y K).node).tree, X.root = b.root)
     (hheads : ∀ (a : HeadVote (Fintype.card V)) (j : Nat), EmittedAt r a j → a.slot = m + 1 →
@@ -533,7 +533,7 @@ theorem read_majority (hrun : SleepyFrom r s₀) (hsvc : ACService r s₀.gst r.
     obtain ⟨a, j, hE, hsg, ham⟩ := ready_seat_casts r hv hk' hrd hth
     obtain ⟨t, -, hmem⟩ := next_head_pooled hclean hsvc hγ hk hy hdu hud hjoin hE ham
       (hsg ▸ fun hf => hhd (r.2.faultyAt_mono hmd hf))
-    have hmemK := Family.heads_persist hv y hgK.le
+    have hmemK := Family.heads_persist hv y hgK
       (no_restart_after_update hv hk hy hud hKl hKu) _ hmem
     refine Finset.mem_map_of_mem _ (Finset.mem_filter.mpr ⟨Finset.mem_image.mpr
       ⟨a, held_top_iff.mpr ⟨t, hmemK, ham⟩, hsg⟩, hhd⟩)
@@ -620,7 +620,7 @@ theorem walkSteps_at_read (hrun : SleepyFrom r s₀) (hsvc : ACService r s₀.gs
           W.score (Extends Φ ⟨C.root, .pending⟩) true) := by
   intro L sp A Φ t
   obtain ⟨Hs, hHs, hmaj, hvote⟩ :=
-    read_majority hrun hsvc hσ hk hy hdu hud hjoin hgK hKl hKu hFg hbΦ hheads
+    read_majority hrun hsvc hσ hk hy hdu hud hjoin hgK.le hKl hKu hFg hbΦ hheads
   obtain ⟨-, hR, -, -⟩ := rawFrame_wellFormed r y K
   obtain ⟨hW, hs⟩ := scoreView_eq (sp := sp) A Φ (t := t) (m := m)
     (by

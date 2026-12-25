@@ -147,6 +147,28 @@ private theorem headWalk_reaches (hTree : Φ.tree.Finite)
     rw [hch]
     exact ih C .pending hC ((haB.trans hBC)) hCb (by omega)
 
+/-- `headWalk_reaches` with fuel for the whole tree. -/
+theorem headWalk_reaches_tree (hTree : Φ.tree.Finite)
+    (hRoot : Set.InjOn (fun B : Beacon n => B.root) Φ.tree) (a : Node) (s : Nat)
+    (H V : Declaration n Node) (P : Beacon n → PtcCount n) (dom : Node → Prop)
+    (held : Envelope n → Prop) {b : Node} (hb : b.status = .pending)
+    (hStatus : ∀ B ∈ Φ.tree, ∀ C ∈ Φ.tree, ∀ st, ChildBinds B C st →
+      Extends Φ ⟨C.root, .pending⟩ b → Extends Φ a ⟨B.root, .pending⟩ →
+      chooseStatus Φ a s B H (P B) dom held id V = st)
+    (hWin : ∀ B ∈ Φ.tree, ∀ C ∈ Φ.tree, ∀ st, ChildBinds B C st →
+      Extends Φ ⟨C.root, .pending⟩ b → Extends Φ a ⟨B.root, st⟩ →
+      dom ⟨C.root, .pending⟩ ∧ (B ∉ Φ.viableHeads ∨ C.slot = s ∨
+        V.participants.card < 2 * V.score (Extends Φ ⟨C.root, .pending⟩) true) ∧
+      ∀ D ∈ Φ.tree, D ≠ C → dom ⟨D.root, .pending⟩ → ChildBinds B D st →
+        (B ∉ Φ.viableHeads ∨ D.slot = s ∨
+          V.participants.card < 2 * V.score (Extends Φ ⟨D.root, .pending⟩) true) →
+        V.score (Extends Φ ⟨D.root, .pending⟩) true <
+          V.score (Extends Φ ⟨C.root, .pending⟩) true) :
+    ∀ (B : Beacon n) (i : Status), B ∈ Φ.tree → Extends Φ a ⟨B.root, i⟩ →
+      Extends Φ ⟨B.root, i⟩ b → Extends Φ b (headWalk Φ a s H P V dom held id Φ.tree.ncard B i) :=
+  fun B i hB haB hBb => headWalk_reaches hTree hRoot a s H V P dom held hb hStatus hWin _ B i hB haB
+    hBb (le_add_right (Set.ncard_le_ncard Set.inter_subset_left hTree))
+
 end Walk
 
 /-- **The output head is at or above a PENDING node above the anchor** when the output walk
@@ -336,14 +358,17 @@ private theorem siblings_disjoint (hRoot : Set.InjOn (fun B : Beacon n => B.root
 
 /-- **The walk conditions from a majority above `b`.** `Hs` outnumbers the other participants
 of the score view `W`, and each member holds one ballot, resolved and above `b`; every beacon
-of `b`'s path is two slots before the walk's slot `s`; and the path's nodes are in the domain.
+of `b`'s path is before the walk's slot `s`; the path's nodes are in the domain; and a FULL step
+from the slot just before `s` has its envelope held.
 Then the walk chooses the path's status at every beacon of the path, and the path's child is
 eligible and outscores every other eligible child. -/
-theorem walkSteps_of_majority (hRoot : Set.InjOn (fun B : Beacon n => B.root) Φ.tree)
+theorem walkSteps_of_majority_lt (hRoot : Set.InjOn (fun B : Beacon n => B.root) Φ.tree)
     (a : Node) (s : Nat) (H W : Declaration n Node) (P : Beacon n → PtcCount n)
     (dom : Node → Prop) (held : Envelope n → Prop) {b : Node}
     (hslot : ∀ B ∈ Φ.tree, ∀ C ∈ Φ.tree, ∀ st, ChildBinds B C st →
-      Extends Φ ⟨C.root, .pending⟩ b → B.slot + 1 < s)
+      Extends Φ ⟨C.root, .pending⟩ b → B.slot < s)
+    (hheld : ∀ B ∈ Φ.tree, ∀ C ∈ Φ.tree, ChildBinds B C .full →
+      Extends Φ ⟨C.root, .pending⟩ b → B.slot + 1 = s → FullHeld held id B)
     (hdom : ∀ B ∈ Φ.tree, ∀ C ∈ Φ.tree, ∀ st, ChildBinds B C st →
       Extends Φ ⟨C.root, .pending⟩ b → Extends Φ a ⟨B.root, st⟩ →
       dom ⟨B.root, st⟩ ∧ dom ⟨C.root, .pending⟩)
@@ -380,7 +405,30 @@ theorem walkSteps_of_majority (hRoot : Set.InjOn (fun B : Beacon n => B.root) Φ
     have hBC : Extends Φ ⟨B.root, st⟩ b :=
       Relation.ReflTransGen.head ⟨B, hB, rfl, Or.inr ⟨rfl, C, hC, rfl, hbind⟩⟩ hCb
     unfold chooseStatus
-    rw [ite_eq_right (by omega), ite_eq_right (by omega)]
+    rw [ite_eq_right (by omega)]
+    by_cases hnext : s = B.slot + 1
+    · rw [ite_eq_left hnext]
+      cases st with
+      | pending => exact absurd hbind.2.2 id
+      | full =>
+        have hf := above hBC
+        have he := off (x := ⟨B.root, .empty⟩) fun y hby hy =>
+          splits_disjoint hRoot hB (hBC.trans hby) hy
+        rw [ite_eq_left ⟨hdB, hheld B hB C hC hbind hCb hnext.symm⟩,
+          ite_eq_left (Or.inr (Or.inl (by omega)))]
+      | empty =>
+        have he := above hBC
+        have hf := off (x := ⟨B.root, .full⟩) fun y hby hy =>
+          splits_disjoint hRoot hB hy (hBC.trans hby)
+        dsimp only
+        split_ifs with h1 h2
+        · rcases h2 with h | h | h
+          · exact absurd hdB h
+          · omega
+          · omega
+        · rfl
+        · rfl
+    rw [ite_eq_right hnext]
     unfold ForkChoice.olderStatus
     cases st with
     | pending => exact absurd hbind.2.2 id
@@ -401,6 +449,37 @@ theorem walkSteps_of_majority (hRoot : Set.InjOn (fun B : Beacon n => B.root) Φ
     have hd := off (x := ⟨D.root, .pending⟩) fun y hby hy =>
       siblings_disjoint hRoot hB hC hD hbind hDb (Ne.symm hne) (hCb.trans hby) hy
     omega
+
+/-- **The walk conditions from a majority above `b`**, when every beacon of `b`'s path is two slots
+before the walk's slot `s` (`walkSteps_of_majority_lt`). -/
+theorem walkSteps_of_majority (hRoot : Set.InjOn (fun B : Beacon n => B.root) Φ.tree)
+    (a : Node) (s : Nat) (H W : Declaration n Node) (P : Beacon n → PtcCount n)
+    (dom : Node → Prop) (held : Envelope n → Prop) {b : Node}
+    (hslot : ∀ B ∈ Φ.tree, ∀ C ∈ Φ.tree, ∀ st, ChildBinds B C st →
+      Extends Φ ⟨C.root, .pending⟩ b → B.slot + 1 < s)
+    (hdom : ∀ B ∈ Φ.tree, ∀ C ∈ Φ.tree, ∀ st, ChildBinds B C st →
+      Extends Φ ⟨C.root, .pending⟩ b → Extends Φ a ⟨B.root, st⟩ →
+      dom ⟨B.root, st⟩ ∧ dom ⟨C.root, .pending⟩)
+    (Hs : Finset (Fin n)) (hHs : Hs ⊆ W.participants)
+    (hmaj : (W.participants \ Hs).card < Hs.card)
+    (hvote : ∀ i ∈ Hs, ∃ v ∈ W.held, v.signer = i ∧ (∀ v' ∈ W.held, v'.signer = i → v' = v) ∧
+      v ∈ W.support ∧ Extends Φ b v.target) :
+    (∀ B ∈ Φ.tree, ∀ C ∈ Φ.tree, ∀ st, ChildBinds B C st →
+      Extends Φ ⟨C.root, .pending⟩ b → Extends Φ a ⟨B.root, .pending⟩ →
+      chooseStatus Φ a s B H (P B) dom held id W = st) ∧
+    (∀ B ∈ Φ.tree, ∀ C ∈ Φ.tree, ∀ st, ChildBinds B C st →
+      Extends Φ ⟨C.root, .pending⟩ b → Extends Φ a ⟨B.root, st⟩ →
+      dom ⟨C.root, .pending⟩ ∧ (B ∉ Φ.viableHeads ∨ C.slot = s ∨
+        W.participants.card < 2 * W.score (Extends Φ ⟨C.root, .pending⟩) true) ∧
+      ∀ D ∈ Φ.tree, D ≠ C → dom ⟨D.root, .pending⟩ → ChildBinds B D st →
+        (B ∉ Φ.viableHeads ∨ D.slot = s ∨
+          W.participants.card < 2 * W.score (Extends Φ ⟨D.root, .pending⟩) true) →
+        W.score (Extends Φ ⟨D.root, .pending⟩) true <
+          W.score (Extends Φ ⟨C.root, .pending⟩) true) :=
+  walkSteps_of_majority_lt hRoot a s H W P dom held
+    (fun B hB C hC st h h' => Nat.lt_of_succ_lt (hslot B hB C hC st h h'))
+    (fun B hB C hC h h' hs => absurd hs (Nat.ne_of_lt (hslot B hB C hC _ h h'))) hdom Hs hHs hmaj
+    hvote
 
 end Majority
 

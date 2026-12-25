@@ -86,7 +86,7 @@ theorem headRead_extends_of_update_window (hrun : SleepyFrom r s₀)
     exact ⟨P, hP, hPB⟩
   · -- an honest majority above `x` in the score view
     obtain ⟨Hs, hHs, hmaj, hvote⟩ :=
-      read_majority hrun hsvc hσ hk hy hdu hud hjoin hgk hkl hku hFg hxΦ hheads
+      read_majority hrun hsvc hσ hk hy hdu hud hjoin hgk.le hkl hku hFg hxΦ hheads
     rw [hW]
     refine ⟨Hs, hHs, ?_, fun v hv => ?_⟩
     · change (State.headView (Reads.atCut r y k).node.ac

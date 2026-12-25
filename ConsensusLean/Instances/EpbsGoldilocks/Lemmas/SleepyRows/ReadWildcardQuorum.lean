@@ -446,7 +446,7 @@ theorem sameSlotFull_cover_after_cutoff {ep : EpbsParams} {V : Type}
     have hFg := runExtends_trans (finalized_pending_runExtends hv sleepy.clean.2 hgk.le hck)
       (runExtends_of_honestCut hv hck (hanch _ hxΦ))
     obtain ⟨Hs, hHs, hmaj, hVotes⟩ := read_majority sleepy hsvc (hσ.trans (Nat.le_succ s)) hg hRead
-      hum hmu hjoin hgk
+      hum hmu hjoin hgk.le
       hk.1 le_rfl hFg hxΦ hheads
     have hW := (scoreView_eq (sp := Family.params L) L.node.ac Φ (t := L.time) (m := s)
       (by
