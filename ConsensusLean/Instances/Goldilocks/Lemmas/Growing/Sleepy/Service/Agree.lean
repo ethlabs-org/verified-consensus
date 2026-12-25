@@ -20,7 +20,7 @@ vote).
 * `proposal_data_at`: the run's proposal of `P` is `ac_proposal`'s at `t_s` (the static
   `proposal_data` on the prefix through the proposal);
 * `honest_votes_eq_proposal_at`: by induction on the vote's cut, with `pivot_at` and
-  `suffix_agree_at`. -/
+  `suffix_agree_from`. -/
 
 namespace Consensus.Goldilocks.Compose.Growing
 
@@ -144,14 +144,18 @@ theorem honest_votes_eq_proposal_at {ini}
   have hib : tr.time i ≤ b := hti ▸ hsb
   obtain ⟨D, hsD, hDQ, hviab, hvot⟩ := pivot_at hrun hnc hsync hF hinv hp hP hPs hc hcall hd hti
     hPQ hib hKB hBK
-  exact honest_votes_eq_proposal_of hrun hnc hp hP hPs hc hd hti hPQ hsD hvot
-    (fun y j ℓy e hy hcy hes hjb hdeadline => suffix_agree_at hrun hnc hsync hF hinv hp hP hPs hc
-      hcall hd hti hPQ hsD hDQ hviab hy hcy hes hdeadline hib hjb hKB hBK)
-    (fun y j ℓy e hy hcy hes hjb => proposal_at_voter_at hrun hnc hsync hF hinv hp hP hPs hc hcall
-      hd hti hPQ hy hcy hes hib hjb hKB hBK)
-    (fun y j ℓy e hy hcy hes hjb hdeadline B hBv hBQ hBs =>
-      old_child_ineligible_at hrun hnc hsync hF hinv hp hP hPs hc hcall hd hti hPQ hDQ hviab hy
-        hcy hes hdeadline hib hjb hBv hBQ hBs hKB hBK)
+  have hsvc := hsync.toFrom hrun
+  refine honest_votes_eq_proposal_of hrun hnc hp hP hPs hc hd hti hPQ hsD hvot
+    (fun y j ℓy e hy hcy hes hjb hdeadline => ?_) (fun y j ℓy e hy hcy hes hjb => ?_)
+    fun y j ℓy e hy hcy hes hjb hdeadline B hBv hBQ hBs => ?_
+  all_goals
+    obtain ⟨h0, hfc, hv⟩ := genesis_voter_facts hrun hnc hsync hF hinv hp hP hPs hc hcall hd hti
+      hy hcy hes hib hjb hKB hBK
+  · exact suffix_agree_from hrun hnc hsvc hp hP hPs hc hcall hd hti hPQ hsD hDQ hviab hy hcy hes
+      hdeadline hib hjb h0 hfc hv
+  · exact proposal_at_voter_from hrun hnc hsvc hp hP hPs hc hd hti hPQ hy hcy hes hjb h0 hfc hv
+  · exact old_child_ineligible_from hrun hnc hsvc hp hP hPs hc hcall hd hti hPQ hDQ hviab hy hcy hes
+      hdeadline hib hjb h0 hfc hv hBv hBQ hBs
 
 end Consensus.Goldilocks.Compose.Growing
 
