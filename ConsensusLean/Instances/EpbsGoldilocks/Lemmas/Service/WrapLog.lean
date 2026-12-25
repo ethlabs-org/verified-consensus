@@ -112,19 +112,6 @@ theorem WrapNew.post {L U U' : Local ep p} {log : List (LogEntry (params L))}
     (h.2.2 e (hw ▸ he) hn).mono (hw ▸ List.Subset.refl _) hk (fun _ _ h => hb ▸ h)
       (List.Subset.refl _)⟩
 
-private theorem lookup_mem_self {β : Type} :
-    ∀ (l : List (Nat × β)) {a : Nat} {b : β}, l.lookup a = some b → (a, b) ∈ l
-  | [], _, _, h => by cases h
-  | (k, v) :: l, a, b, h => by
-    simp only [List.lookup] at h
-    split at h
-    · rename_i hk
-      cases h
-      have : a = k := by simpa using hk
-      subst this
-      exact List.mem_cons_self
-    · exact List.mem_cons_of_mem _ (lookup_mem_self l h)
-
 /-- Queueing wrappers for accepted blocks of the processed object `o`. -/
 private theorem foldl_queueAccepted (L : Local ep p) (o : Object p.n) (acc : List (Beacon p.n))
     (W : List (Nat × Object p.n) × List (Forward p.n)) :
@@ -155,7 +142,8 @@ private theorem foldl_queueAccepted (L : Local ep p) (o : Object p.n) (acc : Lis
           rw [hρ] at hq
           simp only [hg, ite_false] at hq
           obtain ⟨X, hl, rfl⟩ := Option.map_eq_some_iff.mp hq
-          exact ⟨X, List.mem_append_left _ (by simp), lookup_mem_self _ hl⟩
+          obtain ⟨_, _, hW, -⟩ := List.lookup_eq_some_iff.mp hl
+          exact ⟨X, List.mem_append_left _ (by simp), by simp [hW]⟩
         · exact absurd he hn
     refine ⟨fun x hx => ih₁ (step.1 hx), fun e he hn => ?_⟩
     by_cases hq : e ∈ (queueAccepted L o W B).1
@@ -183,18 +171,8 @@ theorem publish_wrapNew (L : Local ep p) (origin : Option (Object p.n))
     have hacc : ∀ B ∈ acc, .fg (.block B true) ∈ r.2 := by
       intro B hB'
       obtain ⟨c, hc, hcB⟩ := List.mem_filterMap.mp hB'
-      cases c with
-      | ac l => simp at hcB
-      | fg l =>
-        cases l with
-        | block C b =>
-          cases b with
-          | false => simp at hcB
-          | true =>
-            obtain rfl : C = B := Option.some.inj hcB
-            exact hc
-        | attestation a => simp at hcB
-        | attest C s => simp at hcB
+      split at hcB <;> cases hcB
+      exact hc
     obtain ⟨h₁, h₂⟩ := foldl_queueAccepted L o acc (L.wrappers, L.forwards)
     refine ⟨h₁, rfl, fun e he hn => ?_⟩
     obtain ⟨A, hA, hr, parts, he', ho, hp⟩ := h₂ e he hn

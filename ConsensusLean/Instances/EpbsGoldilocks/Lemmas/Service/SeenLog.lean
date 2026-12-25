@@ -12,9 +12,6 @@ open Family Wire
 
 variable {ep : EpbsParams} {p : Model.Public}
 
-theorem noteProposals_seen (L : Local ep p) (os) (ds : List (Item p.n × Nat)) :
-    (noteProposals L os ds).seen = L.seen := rfl
-
 /-- A message object is not a forwarding wrapper. -/
 theorem not_forwarding_of_ac {o : Object p.n} {m : Message p.n} (hm : o.msg = .data (.ac m)) :
     ¬ Wire.Forwarding o := by
