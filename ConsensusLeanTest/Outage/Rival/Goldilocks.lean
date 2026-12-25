@@ -118,7 +118,7 @@ private theorem compiled_rival [S.Stock] (A : ContractAssumptions S) (h5 : Finty
   have hroom : (goldilocksAdvert A).params.Room (Fintype.card V) :=
     (Obligations.meetsObligations_optimalFaultTolerance S A).room_iff _ |>.2 (by omega)
   have lead : ∀ E : Env V, CanLead (shapeLeaders S) (pubOf E) := fun E =>
-    exists_lead_selection (goldilocks S) (shapeLeaders_observes S)
+    exists_lead_selection (goldilocks S)
       (fun pub s => congrFun (congrFun (shapeLeaders_role S) pub) s) E
       (Obligations.meetsObligations_progressFits S A .final ⟨1, A.deepAdmits_one⟩ (pubOf E)) hn
   exact exists_rivalOutage (compiled_rivalFacts h5 hn) (Obligations.meetsObligations_admissible S A)

@@ -18,8 +18,8 @@ theorem GoldilocksDynastyCorrect.with_excuses (H : GoldilocksDynastyCorrect) (S 
     let L := goldilocksLeaders (withDynasties S)
     let K := goldilocksAdvert A
     let N := goldilocksHost (withDynasties S)
-    (RunTable L K rho ((weighted L K dynasty N).healthy rho) ((weighted L K dynasty N).sleepy rho)
-        ((weighted L K dynasty N).outage rho) (WeightAccountable K dynasty (N (pubOf E) hn) rho) ∧
+    (RunTable L K rho ((weighted K dynasty N).healthy rho) ((weighted K dynasty N).sleepy rho)
+        ((weighted K dynasty N).outage rho) (WeightAccountable K dynasty (N (pubOf E) hn) rho) ∧
       SetCorrect L K dynasty (deadline K) (N (pubOf E) hn) rho ∧
       ((SharedAccountable K dynasty (N (pubOf E) hn) rho g ∧ ExactRead (N (pubOf E) hn) rho g) ∨
         rho.HashCollision)) ∨ rho.Forgery := by

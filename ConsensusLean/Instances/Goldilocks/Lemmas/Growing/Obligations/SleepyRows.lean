@@ -28,7 +28,7 @@ theorem compiled_rows (S : Setup)
     (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
     (hv : rho.ExecutionValid)
     {cap : Capability} {g : schema.Id} (hc : cap ≠ .final) (hg : schema.output cap = some g)
-    (hs : Sleepy (shapeLeaders S) K rho)
+    (hs : Sleepy K rho)
     (hF : ¬ rho.HashCollision → FaultyFail (goldilocksRunMap S rho hn hv).trace
       (goldilocksRunMap S rho hn hv).honest rho.horizon) :
     ((reads rho).ReadySafe (delays rho K.params.catchUp) g 0 ∨
@@ -39,8 +39,7 @@ theorem compiled_rows (S : Setup)
   by_cases hcol : rho.HashCollision
   · exact ⟨.inr hcol, fun _ _ => .inr hcol⟩
   replace hF := hF hcol
-  have hsys := (sleepy_iff (K := K) (shapeLeaders_observes _) rho).2 hs
-  rw [shapeLeaders_progress] at hsys
+  have hsys := (sleepy_iff (K := K) rho).2 hs
   have hcap : cap = .available ∨ cap = .stable := by cases cap <;> simp_all
   have e : reads rho = (chainTrace rho).map ledgerOf := ledgerTrace rho
   rw [e]
@@ -61,7 +60,7 @@ theorem compiled_persists (S : Setup)
     (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
     (hv : rho.ExecutionValid) {g : schema.Id} (hg : schema.output .stable = some g)
     {T b₀ b₁ : Time}
-    (ho : Outage (shapeLeaders S) K rho T b₀ b₁)
+    (ho : Outage K rho T b₀ b₁)
     (hF : ¬ rho.HashCollision → FaultyFail (goldilocksRunMap S rho hn hv).trace
       (goldilocksRunMap S rho hn hv).honest rho.horizon) :
     (reads rho).ProtectedReadyFrom (delays rho K.params.catchUp) g
@@ -69,8 +68,7 @@ theorem compiled_persists (S : Setup)
       (b₁ + delays rho K.params.recovery) ∨ rho.HashCollision := by
   by_cases hcol : rho.HashCollision
   · exact .inr hcol
-  have hsys := (outage_iff (K := K) (shapeLeaders_observes _) rho T b₀ b₁).2 ho
-  rw [shapeLeaders_progress] at hsys
+  have hsys := (outage_iff (K := K) rho T b₀ b₁).2 ho
   have e : reads rho = (chainTrace rho).map ledgerOf := ledgerTrace rho
   rw [e]
   refine (persists_of_faultyFail _ hK rho hn hv g hg T b₀ b₁ hsys
@@ -93,15 +91,13 @@ theorem goldilocks_sleepyCorrect (S : Setup) [S.Stock] {K : Advert}
   have rows := fun (cap : Capability) (g : schema.Id) hf hg hS =>
     compiled_rows S hK rho hn hv (cap := cap) (g := g) hf hg hS fun _ =>
       goldilocks_sleepyFaultyFail S rho hn hv _ hθ hv (by
-        rw [← shapeLeaders_progress]
-        exact (sleepy_iff (shapeLeaders_observes _) rho).2 hS)
+        exact (sleepy_iff rho).2 hS)
   exact {
     sleepySafe := fun cap g hf hg hS => (rows cap g hf hg hS).1.resolve_right hc
     sleepyLive := fun cap g hf hg i hS hP => ((rows cap g hf hg hS).2 i hP).resolve_right hc
     persists := fun g hg T b₀ b₁ hO => (compiled_persists S hK rho hn hv hg hO fun _ =>
       goldilocks_outageFaultyFail S rho hn hv _ hθ hv T b₀ b₁ (by
-        rw [← shapeLeaders_progress]
-        exact (outage_iff (shapeLeaders_observes _) rho T b₀ b₁).2 hO)).resolve_right hc }
+        exact (outage_iff rho T b₀ b₁).2 hO)).resolve_right hc }
 
 end Consensus.Goldilocks.Obligations.Growing
 

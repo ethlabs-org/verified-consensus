@@ -58,7 +58,7 @@ structure RivalOutage (L : Leaders F) (K : Advert) (N : Host F (pubOf E))
     (carries : N.A.Blk → Tx → Prop) (Δ : Time) (rho : Model.Run F E) (T b₀ b₁ : Time) (w f : V)
     (x : Tx) : Prop where
   clean : CleanAt Δ rho
-  outage : Outage L K rho T b₀ b₁
+  outage : Outage K rho T b₀ b₁
   active : OutageActive (delays rho K.params.catchUp) (delays rho K.params.recovery) T b₀ b₁
     rho.point
   faulty : ∀ t, f ∈ rho.point.faultyAt t
@@ -261,7 +261,7 @@ theorem exists_rivalOutage (facts : RivalFacts L N hn carries obj gs gf)
     by_contra h
     have := mono (not_le.1 h).le hj₀
     linarith
-  have hout : Outage L K rho T b₀ b₁ :=
+  have hout : Outage K rho T b₀ b₁ :=
     S'.outage ha hroom ⟨hT0, hTb.le, by dsimp only [b₀, b₁]; linarith, le_rfl⟩
   have live := (correct V E rho hv.toStructuralValid).resolve_right (not_or.2 ⟨hv.unforged, hc⟩)
   refine ⟨E, rho, T, b₀, b₁, w, f, 0, by dsimp only [T]; linarith, S'.cleanAt, hout,
