@@ -67,7 +67,7 @@ theorem windowFloor_at {g : Time} {s₀ σ : Nat} (hh : RunHealthy r g)
 
 /-- The written locks of a floor after GST have counted ballots, and their slots start after GST. -/
 private theorem writtenAny_refinedCounted {g z : Time} (hh : RunHealthy r g)
-    (hnet : NetService r g z) (hzH : z ≤ r.2.horizon) {σ : Nat} (hCH : CommitteeHonestHalf r σ)
+    (hnet : NetService r g z) (hzH : z ≤ r.2.horizon) {σ : Nat}
     (hσ1 : 1 ≤ σ) (hgσ : g ≤ 4 * r.1.ΔAC * (σ - 1 : Nat)) :
     RefinedCountedBefore r (WrittenAny r σ z) ∧
       ∀ l n, WrittenAny r σ z l n → g ≤ 4 * r.1.ΔAC * l.slot := by
@@ -75,7 +75,7 @@ private theorem writtenAny_refinedCounted {g z : Time} (hh : RunHealthy r g)
     (mul_le_mul_of_nonneg_left (Int.ofNat_le.mpr (by have := hl.2.1; omega))
       (by linarith only [r.1.ΔAC_pos]))⟩
   obtain ⟨hR, a, j, hj, ha, has, hla, -⟩ :=
-    writtenAny_counted hh.clean.1 hh.clean.2 hnet hzH hh.healthy hCH hσ1 hgσ hl
+    writtenAny_counted hh.clean.1 hh.clean.2 hnet hzH hh.healthy hσ1 hgσ hl
   exact ⟨hR, a, j, hj, ha, has, hla⟩
 
 /-- **Readiness of the carried line for the written locks** (`StatusReadyInput` over
@@ -83,12 +83,12 @@ private theorem writtenAny_refinedCounted {g z : Time} (hh : RunHealthy r g)
 (`statusLineSampled_of_service`) and the FULL-domain retention (`statusFullRetained_of_service`),
 both from the counted ballot (`writtenAny_counted`) and the floor. -/
 theorem statusReadyInput_writtenAny {g z : Time} (hh : RunHealthy r g)
-    (hnet : NetService r g z) (hzH : z ≤ r.2.horizon) {σ : Nat} (hCH : CommitteeHonestHalf r σ)
+    (hnet : NetService r g z) (hzH : z ≤ r.2.horizon) {σ : Nat}
     (hσ1 : 1 ≤ σ) (hgσ : g ≤ 4 * r.1.ΔAC * (σ - 1 : Nat)) :
     StatusReadyInput r (WrittenAny r σ z) z := by
   have hv := hh.clean.1
   have hnc := hh.clean.2
-  obtain ⟨hC, hQg⟩ := writtenAny_refinedCounted hh hnet hzH hCH hσ1 hgσ
+  obtain ⟨hC, hQg⟩ := writtenAny_refinedCounted hh hnet hzH hσ1 hgσ
   exact statusReadyInput_of_lineSampled
     (statusLineSampled_of_service hv hnc hh.healthy hnet hzH hC hQg)
     (statusFullRetained_of_service hv hnc hh.healthy hnet hzH hC hQg)
@@ -137,7 +137,7 @@ theorem warmHeldWitness_of_window {g : Time} {s₀ N M : Nat} {top : Prop}
   have : Nonempty V := ⟨r.2.key c.signer⟩
   obtain ⟨hσ1, hgσ, hgσ', hCH⟩ := windowFloor_at hh hg (Nat.le_add_right s₀ ep.k)
   obtain ⟨⟨P, hP, hPr⟩, b₀, i₀, hi₀, hb₀, hbs₀, hLb, -, -⟩ :=
-    writtenAny_counted hv hh.clean.2 hnet hb hh.healthy hCH hσ1 hgσ hL
+    writtenAny_counted hv hh.clean.2 hnet hb hh.healthy hσ1 hgσ hL
   have hagree := hh.healthy.certsAgree
   have hΔ := r.1.ΔAC_pos
   have hmono : Monotone (slotStart r) := fun _ _ h =>
@@ -204,7 +204,7 @@ theorem statusDomainInput_warmFloor {g : Time} {s₀ N M : Nat} {top : Prop}
       hkj hWk (by omega) hWs hroot hline hkt a d hd
   have : Nonempty V := ⟨v⟩
   obtain ⟨hσ1, hgσ, hgσ', hCH⟩ := windowFloor_at hh hg (Nat.le_add_right s₀ ep.k)
-  obtain ⟨hC, hQg⟩ := writtenAny_refinedCounted hh hnet hb hCH hσ1 hgσ
+  obtain ⟨hC, hQg⟩ := writtenAny_refinedCounted hh hnet hb hσ1 hgσ
   obtain ⟨A, hA⟩ := castState_of_tally hv hq hqe
   obtain ⟨⟨-, hKeep, hEnv, hObs⟩, -, -, -, -, -, hWalk, -⟩ := castState_iff.mp hA
   have hs : 0 < c.slot := by omega

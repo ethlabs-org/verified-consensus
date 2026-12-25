@@ -407,16 +407,13 @@ theorem lockTarget_runExtends_proposal (hv : (epbsSystem ep V).Valid r)
   · exact hframe hFP
 
 /-- **`AttSourcedByLock` for the high joint locks in a drained run** (`attSourcedByLock_high`
-with the high-source floor from `highSourceFloor_of` and the committee bound at `slot(g) + 3`
-from Healthy, `committeeHonestHalf_of_healthy_gst`). -/
+with the high-source floor from `highSourceFloor_of`). -/
 theorem attSourcedByLock_of_drained (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR : Time} {u : Nat} {z : Time}
     (hD : DrainedFrom r g rh aR u z) :
     AttSourcedByLock r (resetCut r g) (HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) rh)
       rh :=
-  attSourcedByLock_high hv hnc (highSourceFloor_of hv hnc hD
-    (committeeHonestHalf_of_healthy_gst hv hD.healthy
-      (g_le_floor g _ (by have := r.1.ΔAC_pos; positivity))))
+  attSourcedByLock_high hv hnc (highSourceFloor_of hv hnc hD)
 
 /-- **High joint-lock targets are root-comparable with a high joint lock's target, in a drained
 run** (the `hlines` input of `castFinalized_comparable`). For high joint locks `l` and `l'` of
@@ -438,7 +435,7 @@ theorem highLocks_rootsComparable (hv : (epbsSystem ep V).Valid r) [Nonempty V]
   set σ := (g / (4 * r.1.ΔAC)).toNat + 3
   have hgσ : g ≤ 4 * r.1.ΔAC * σ := g_le_floor g _ (by positivity)
   have hF := committeeHonestHalf_of_healthy_gst hv hD.healthy hgσ
-  have hBA := highCarry_at hv hnc hD hF (by omega) le_rfl
+  have hBA := highCarry_at hv hnc hD (by omega) le_rfl
   have hmono := ((Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv).cutTime_mono
   have hC := refinedCountedBefore_of_run_horizon hv hF
   obtain ⟨hR, a, j, hj, ha, has, hext, -, -⟩ := hC l n (highLock_iff.mp hl).1

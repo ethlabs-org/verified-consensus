@@ -339,7 +339,7 @@ theorem first_transfer_cover_of_service (hv : (epbsSystem ep V).Valid r)
 /-- The first-transfer cover in a drained run. -/
 theorem first_transfer_cover (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR : Time} {u : Nat} {z : Time}
-    (hD : DrainedFrom r g rh aR u z) {σ : Nat} (hCH : CommitteeHonestHalf r σ)
+    (hD : DrainedFrom r g rh aR u z) {σ : Nat}
     (hgσ : g ≤ 4 * r.1.ΔAC * σ) {l : Lock} {n : Nat} (hσl : σ ≤ l.slot)
     (hnl : n ≤ r.2.events.length) (hnz : r.2.cutTime n ≤ z)
     {v₀ : V} {j' : Nat} {q' : Tally (Fintype.card V)} {x : Node}
@@ -363,7 +363,7 @@ theorem first_transfer_cover (hv : (epbsSystem ep V).Valid r)
       ((AC.views sp A Φ t false).participants.filter fun k => k ∉ S ∨
         1 < ((AC.views sp A Φ t false).held.filter
           fun (v : HeadVote sp.n) => v.signer = k).card).card < S.card := by
-  refine first_transfer_cover_of_service hv hnc hD.reset.net hD.le_horizon hCH
+  refine first_transfer_cover_of_service hv hnc hD.reset.net hD.le_horizon (hD.committeeHalf hv hgσ)
     hgσ hσl hnl hnz hW hFW hlfast ?_ hP hPr ha hjz hls hq hqa hqh hA hb hbr
   intro k hk hr
   obtain ⟨hj'n, hj'l, hv₀, -⟩ := writtenBy_iff.mp hW
@@ -400,7 +400,7 @@ theorem seat_cover_floor (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSystem 
     hRR hc hcs hlc hck
 
 /-- **The later-slot voter cover** (the next transfer, stock Goldilocks/Lemmas/Growing/AC/
-Next.lean:18-34). In a drained run with the committee bound from `σ`, at an honest HEAD `a`
+Next.lean:18-34). In a drained run, at an honest HEAD `a`
 cast by `z` at its cast state `A`, for a slot floor `m` with `σ ≤ m` and `m + 1 < a.slot`, an
 honest block `P` with erasure `b` in the cast frame, and every earlier honest ballot above `m`
 above `P` (`hprior`), with the cast's relays: the seats of committee `a.slot - 1` honest at the
@@ -409,7 +409,7 @@ horizon, more than half of it, each hold one ballot in the cast's views, support
 theorem laterSlot_voterCover_of_service (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g z : Time}
     (hH : HealthyFor r g)
-    (hzH : z ≤ r.2.horizon) {σ : Nat} (hCH : CommitteeHonestHalf r σ)
+    (hzH : z ≤ r.2.horizon) {σ : Nat}
     (hgσ : g ≤ 4 * r.1.ΔAC * σ) {m : Nat} (hσl : σ ≤ m)
     {P : Beacon (Fintype.card V)} (hP : P ∈ HonestBlocks r)
     {a : HeadVote (Fintype.card V)} {j : Nat} (ha : EmittedAt r a j)
@@ -474,7 +474,8 @@ theorem laterSlot_voterCover_of_service (hv : (epbsSystem ep V).Valid r)
     exact (huniq x hx hxk).trans (huniq y hy hyk).symm
   have hsub := views_participants_seated hv hA
   have hcard := Compat.headCommittee_card hv (a.slot - 1)
-  have hhalf := committeeHonestHalf_iff.mp hCH (a.slot - 1) (by omega) (by
+  have hhalf := committeeHonestHalf_iff.mp (hH.committeeHalf hv (r.2.key a.signer) hgσ) (a.slot - 1)
+    (by omega) (by
     have h1 : ((a.slot - 1 : Nat) : Int) = (a.slot : Int) - 1 := by omega
     rw [h1]; linarith)
   have hsplit : S.card + ((r.2.sel (.c1 (a.slot - 1))).filter fun k =>
@@ -506,7 +507,7 @@ theorem laterSlot_voterCover_of_service (hv : (epbsSystem ep V).Valid r)
 /-- The later-slot voter cover in a drained run. -/
 theorem laterSlot_voterCover (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR : Time} {u : Nat} {z : Time}
-    (hD : DrainedFrom r g rh aR u z) {σ : Nat} (hCH : CommitteeHonestHalf r σ)
+    (hD : DrainedFrom r g rh aR u z) {σ : Nat}
     (hgσ : g ≤ 4 * r.1.ΔAC * σ) {m : Nat} (hσl : σ ≤ m)
     {P : Beacon (Fintype.card V)} (hP : P ∈ HonestBlocks r)
     {a : HeadVote (Fintype.card V)} {j : Nat} (ha : EmittedAt r a j)
@@ -531,7 +532,7 @@ theorem laterSlot_voterCover (hv : (epbsSystem ep V).Valid r)
       ((AC.views sp A Φ t false).participants.filter fun k => k ∉ S ∨
         1 < ((AC.views sp A Φ t false).held.filter
           fun (v : HeadVote sp.n) => v.signer = k).card).card < S.card :=
-  laterSlot_voterCover_of_service hv hnc hD.healthy hD.le_horizon hCH hgσ hσl
+  laterSlot_voterCover_of_service hv hnc hD.healthy hD.le_horizon hgσ hσl
     hP ha hjz hnext hprior hRH hRR hq hqa hqh hA hb hbr
 
 /-- **The voter cover at the cast** (`CastVoterCover`). The next transfer: the seats of committee
@@ -547,7 +548,7 @@ theorem castVoterCover_holds (hv : (epbsSystem ep V).Valid r)
   have hΔ : 0 < r.1.ΔAC := r.1.ΔAC_pos
   have hσl := jointLock_slot_ge hl
   by_cases hnext : l.slot + 1 < a.slot
-  · exact laterSlot_voterCover hv hnc hD hCH hgσ hσl hP ha hjz hnext
+  · exact laterSlot_voterCover hv hnc hD hgσ hσl hP ha hjz hnext
       (fun b j' hj' hb' hs => hPr ▸ hprior b j' hj' hb' hs) hRH hRR hq hqa hqh hA hb hbr
   · -- the first transfer: the lock's writing read is of the previous slot
     have hls : a.slot = l.slot + 1 := by omega
@@ -557,7 +558,7 @@ theorem castVoterCover_holds (hv : (epbsSystem ep V).Valid r)
       · obtain ⟨-, -, -, -, hf, -⟩ := honestFastLock_iff.mp h
         exact hf
       · exact hf
-    obtain ⟨S, hle, hcov, hlt⟩ := first_transfer_cover hv hnc hD hCH hgσ hσl hnl hnz hW hFW
+    obtain ⟨S, hle, hcov, hlt⟩ := first_transfer_cover hv hnc hD hgσ hσl hnl hnz hW hFW
       hlfast hP hPr ha hjz hls hq hqa hqh hA hb hbr
     refine ⟨S, hle, fun k hk => ?_, hlt⟩
     obtain ⟨hp, h | ⟨c, hc, hck, hsu, hext⟩⟩ := hcov k hk
@@ -567,13 +568,13 @@ theorem castVoterCover_holds (hv : (epbsSystem ep V).Valid r)
 
 /-- **The first-successor cover of a fast source** (`StatusFirstCountFast`), from each fast
 source's writing read (`WrittenBy`, `FastWriter`; `lock_writer_atCut_fast`,
-`jointLock_writer_fast`), under the committee bound from `σ`: the source's block in the cast
+`jointLock_writer_fast`) in a drained run: the source's block in the cast
 frame is the erasure of an honest store block, and `first_transfer_cover` at the cast state
 gives the cover; the cast's views are its tally's (`WalkInput`). Stock's optimistic and regular
 first transfers, Transfer.lean:112-139. -/
 theorem statusFirstCountFast_of_writers (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR : Time} {u : Nat} {z : Time}
-    (hD : DrainedFrom r g rh aR u z) {σ : Nat} (hCH : CommitteeHonestHalf r σ)
+    (hD : DrainedFrom r g rh aR u z) {σ : Nat}
     (hgσ : g ≤ 4 * r.1.ΔAC * σ) {Q : Lock → Nat → Prop} (hσ : ∀ L n, Q L n → σ ≤ L.slot)
     (hQn : ∀ L n, Q L n → n ≤ r.2.events.length ∧ r.2.cutTime n ≤ z)
     (hW : ∀ L n, Q L n → L.fast = true →
@@ -605,7 +606,7 @@ theorem statusFirstCountFast_of_writers (hv : (epbsSystem ep V).Valid r)
     rw [hWI] at hq''
     obtain rfl := (Option.some.inj hq'').symm
     exact hq''h.symm
-  obtain ⟨S, -, hcov, hlt⟩ := first_transfer_cover hv hnc hD hCH hgσ (hσ L n hL) hnl hnz hWr hFW
+  obtain ⟨S, -, hcov, hlt⟩ := first_transfer_cover hv hnc hD hgσ (hσ L n hL) hnl hnz hWr hFW
     hf hP hBr hc hjz h1 hq hqe hqh hA hB rfl
   rw [hV] at hcov hlt
   exact Or.inl ⟨S, hcov, hlt⟩

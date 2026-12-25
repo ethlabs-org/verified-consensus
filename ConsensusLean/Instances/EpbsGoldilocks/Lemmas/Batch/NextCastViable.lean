@@ -126,11 +126,11 @@ theorem nextSlotBallot_above_full (hv : (epbsSystem ep V).Valid r)
     exact (h₁.trans h₂).trans (by linarith)
   have hlines : ∀ l n, n ≤ j → HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) rh l n →
       RootsComparable r l.target.root b.root := fun l n hn hl =>
-    rootsComparable_high_next hv hnc hD hbH hF hK
+    rootsComparable_high_next hv hnc hD hbH hK
       ⟨c₀, j₀, hc₀, hc₀z, hc₀s.ge, ballotAbove_of_runExtends_honest hv hnc hbH hc₀x⟩ hl
       (hn.trans hjl.le) ((cutTime_le hv hn hjl.le).trans hjz) fun c jc hc hcH hjc hcs T hT hTr =>
         Or.inr (honest_anc_of_runExtends hv hnc (hBal c jc (by omega) hc hcH hcs) hbH rfl hT hTr)
-  refine nextCast_above hv hnc hD hF hK hbH (Nat.le_add_left 1 _) (Nat.le_succ _) le_rfl
+  refine nextCast_above hv hnc hD hK hbH (Nat.le_add_left 1 _) (Nat.le_succ _) le_rfl
     (fun _ => le_rfl) le_rfl hg hz5 hFs hBase hc₀ hc₀s hc₀x ha has hBal hlines
     (fun _ => payload_ready_before_freeze hv hD hz5 hPR ha has) ?_
   intro L L' q st A hR hst hcut hHigh hslot hb hFb hCR

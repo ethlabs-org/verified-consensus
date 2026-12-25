@@ -91,7 +91,7 @@ theorem readFrame_full (hv : (epbsSystem ep V).Valid r)
   have hK := jointCarryStep_of_rowSources hv hnc (g := g) (rh := rh)
     (fun _ _ _ hD _ => castRowSources_of_drained hv hnc hD)
   have hA := attSourcedByLock_high hv hnc
-    (highSourceFloor_of hv hnc hD hF)
+    (highSourceFloor_of hv hnc hD)
   have hgt : g ≤ 4 * r.1.ΔAC * b.slot := by simpa using gst_le_prevSlot_of_drained hD
   have ht0 : (0 : Time) ≤ 4 * r.1.ΔAC * b.slot := by positivity
   have hTH : T ≤ r.2.horizon := hRR.2.1
@@ -111,7 +111,7 @@ theorem readFrame_full (hv : (epbsSystem ep V).Valid r)
   obtain ⟨hx₀, hb₀⟩ := voter_holds_candidate hv hnc hbH hc₀ hc₀x
   have hbh {y : V} {k : Nat} (hbk : b ∈ (Reads.atCut r y k).node.fg.tree) :
       rh + 1 ≤ ((Reads.atCut r y k).node.fg.σ b.root).h :=
-    hHigh_of_drained_ext hv hnc hD hF hK hc₀ hc₀z' hc₀s.ge hbH hc₀x le_rfl hbk
+    hHigh_of_drained_ext hv hnc hD hK hc₀ hc₀z' hc₀s.ge hbH hc₀x le_rfl hbk
   -- the stores up to `T` hold blocks of slot at most `b.slot + 2`, and so are the ballots
   have before {k jc : Nat} (hk : k ≤ r.2.events.length) (hkT : r.2.cutTime k ≤ T) (hjc : jc < k) :
       evtTime r jc < 4 * r.1.ΔAC * ((b.slot + 2 + 1 : Nat) : Int) :=
@@ -127,7 +127,7 @@ theorem readFrame_full (hv : (epbsSystem ep V).Valid r)
   have hlinesN (N) (hN : N ≤ r.2.events.length) (hNT : r.2.cutTime N ≤ T) (l n) (hn : n ≤ N)
       (hl : HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) rh l n) :
       RootsComparable r l.target.root b.root :=
-    rootsComparable_high_next hv hnc hD hbH hF hK
+    rootsComparable_high_next hv hnc hD hbH hK
       ⟨c₀, j₀, hc₀, hc₀z', hc₀s.ge, ballotAbove_of_runExtends_honest hv hnc hbH hc₀x⟩ hl
       (hn.trans hN) ((cutTime_le hv hn hN).trans hNT) fun c jc hc hcH hjc hcs T₁ hT₁ hT₁r =>
         Or.inr (honest_anc_of_runExtends hv hnc (hBalN N hN hNT c jc (by omega) hc hcH hcs) hbH rfl

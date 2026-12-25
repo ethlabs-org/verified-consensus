@@ -50,7 +50,6 @@ candidate's line in the walk domain once it is ready and `b`'s state is above th
 theorem nextCast_above (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r)
     {g aR : Time} {u : Nat} {z : Time} (hD : DrainedFrom r g rh aR u z)
-    (hF : CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3))
     (hK : JointCarryStep r rh ((g / (4 * r.1.ΔAC)).toNat + 3) g rh)
     {b : Beacon (Fintype.card V)} (hbH : b ∈ HonestBlocks r) {i : Status} {σ : Nat}
     (hσ1 : 1 ≤ σ) (hbσ : b.slot ≤ σ) (hσb : σ ≤ b.slot + 1) (hi : i ≠ .pending → b.slot + 1 ≤ σ)
@@ -80,7 +79,7 @@ theorem nextCast_above (hv : (epbsSystem ep V).Valid r)
   have hΔ : 0 < r.1.ΔAC := r.1.ΔAC_pos
   have hzH : z ≤ r.2.horizon := hD.le_horizon
   have hcoh := heldBlocks_coherent hv hnc
-  have hA := attSourcedByLock_high hv hnc (highSourceFloor_of hv hnc hD hF)
+  have hA := attSourcedByLock_high hv hnc (highSourceFloor_of hv hnc hD)
   have scale {m n : Nat} (h : m ≤ n) : (4 * r.1.ΔAC * m : Time) ≤ 4 * r.1.ΔAC * n :=
     mul_le_mul_of_nonneg_left (by exact_mod_cast h) (by linarith)
   have hgσ : g ≤ 4 * r.1.ΔAC * σ := hg.trans (scale (Nat.sub_le σ 1))
@@ -101,7 +100,7 @@ theorem nextCast_above (hv : (epbsSystem ep V).Valid r)
   have hc₀t := (emittedAt_time hv hc₀).2
   rw [hc₀s] at hc₀t
   have hHigh {y : V} {k : Nat} (h : b ∈ (Reads.atCut r y k).node.fg.tree) :=
-    hHigh_of_drained_ext hv hnc hD hF hK hc₀ (hc₀t.trans (by linarith)) (hc₀s ▸ huσ) hbH hc₀b
+    hHigh_of_drained_ext hv hnc hD hK hc₀ (hc₀t.trans (by linarith)) (hc₀s ▸ huσ) hbH hc₀b
       (huσ.trans hσb) h
   have hj₀l := emittedAt_lt_length hv hc₀
   have hslot : ∀ B ∈ (Reads.atCut r (r.2.key a.signer) (j + 1)).node.fg.tree, B.slot ≤ σ + 1 :=

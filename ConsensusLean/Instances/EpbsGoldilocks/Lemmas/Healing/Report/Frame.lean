@@ -535,7 +535,6 @@ of an honest row above the reset height is comparable with the anchor in a drain
 were released strictly before the event, also when the whole event is replayed. -/
 private theorem close_rows_of_drained {g a z : Time} (hh : RunHealthy r g)
     (hD : DrainedFrom r g rh a B.slot z) (hBh : B ∈ HonestBlocks r)
-    (hF : CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3))
     (hK : JointCarryStep r rh ((g / (4 * r.1.ΔAC)).toNat + 3) g rh)
     (hvoted : LineVotedBy r B z) (hkept : LineKeptByHonest r B (evtTime r i))
     (hi : i < r.2.events.length) (hy : r.2.point.HonestAt y (evtTime r i))
@@ -549,8 +548,8 @@ private theorem close_rows_of_drained {g a z : Time} (hh : RunHealthy r g)
   obtain ⟨he, -, hw, hsel, _, _, hds, ha⟩ := FGProjection.RunCuts.released_fg_attest r.2 hs ho hm
   refine ⟨k, hk, signAt_of_attestsAt he hw hsel hds ha, evtTime_of_getElem he ▸ hon,
     close_signed_target_comparable hh.clean (attSourcedByLock_high hv hh.clean.2
-      (highSourceFloor_of hv hh.clean.2 hD hF)) hBh hs ho hon hm hhigh fun l hl => ?_⟩
-  exact rootsComparable_high hv hh.clean.2 hD hBh hF hK hvoted hl (by omega)
+      (highSourceFloor_of hv hh.clean.2 hD)) hBh hs ho hon hm hhigh fun l hl => ?_⟩
+  exact rootsComparable_high hv hh.clean.2 hD hBh hK hvoted hl (by omega)
     ((cutTime_le hv (by omega : k + 1 ≤ i + 1) hi).trans hz) fun c j hc hcH hj hcs =>
       lineKeptByHonest_iff.mp hkept c j hc hcH (cutTime_le hv (by omega : j + 1 ≤ i + 1) hi) hcs
 
@@ -628,7 +627,6 @@ theorem final_anchor_seed_cast {g a z : Time} (hh : RunHealthy r g)
 later cast or relay. The HEAD witnesses the height; the proposal supplies service. -/
 theorem final_anchor_seed_at_proposal {g a z : Time} (hh : RunHealthy r g)
     (hD : DrainedFrom r g rh a B.slot z) (hB : B ∈ HonestBlocks r)
-    (hF : CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3))
     (hK : JointCarryStep r rh ((g / (4 * r.1.ΔAC)).toNat + 3) g rh)
     (hP : HonestProposal r i B) {c : HeadVote (Fintype.card V)} {k : Nat}
     (hc : EmittedAt r c k) (hcs : c.slot = B.slot) (hct : c.target.root = B.root)
@@ -641,7 +639,8 @@ theorem final_anchor_seed_at_proposal {g a z : Time} (hh : RunHealthy r g)
   have hi := (List.getElem?_eq_some_iff.mp hP.1.1).1
   have hb := mem_after_accept he hec
   obtain ⟨hsub, hσ⟩ := fgBeforeCall_sub_atCut (r := r) (y := v) (q := q + 1) (Nat.lt_succ_self i)
-  have hhigh := hHigh_of_drained hh.clean.1 hh.clean.2 hD hF hK hc hkt hcs.ge hB hct (hsub hb)
+  have hhigh := hHigh_of_drained hh.clean.1 hh.clean.2 hD
+    hK hc hkt hcs.ge hB hct (hsub hb)
   exact ⟨⟨(List.getElem?_eq_some_iff.mp hP.1.1).1, e, List.mem_of_getElem? he, hec⟩, q + 1, hq, hb,
     hσ B hb ▸ hhigh⟩
 
@@ -716,7 +715,6 @@ the anchor, which the honest rows on its line keep viable, install its regular l
 actual report. -/
 theorem final_anchor_report_of_drained {g a z : Time} (hh : RunHealthy r g)
     (hD : DrainedFrom r g rh a B.slot z) (hBh : B ∈ HonestBlocks r)
-    (hF : CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3))
     (hK : JointCarryStep r rh ((g / (4 * r.1.ΔAC)).toNat + 3) g rh)
     (hvoted : LineVotedBy r B z) (hkept : LineKeptByHonest r B (evtTime r i))
     (hs : 0 < B.slot) (hg : g ≤ slotStart r (B.slot - 1)) (hg₀ : max g 0 ≤ slotStart r B.slot)
@@ -755,7 +753,7 @@ theorem final_anchor_report_of_drained {g a z : Time} (hh : RunHealthy r g)
   have hi := (List.getElem?_eq_some_iff.mp htick).1
   have hn := hD.reset.net
   have hv := hh.clean.1
-  have rows (q' : Nat) := close_rows_of_drained (p := q') hh hD hBh hF hK hvoted hkept hi hy hiz
+  have rows (q' : Nat) := close_rows_of_drained (p := q') hh hD hBh hK hvoted hkept hi hy hiz
   have floors (q' : Nat) := close_floor_or_higher_report hh hq hu hB hseed hi hy (rows q')
   rcases (floors 0).symm with hreport | hstart
   · exact Or.inr hreport

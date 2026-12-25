@@ -245,20 +245,19 @@ private theorem seedCarry_of_openingBallot {r : (epbsSystem ep V).Run}
     (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSystem ep V).Excuse r)
     {g aR z : Time} {b : Beacon (Fintype.card V)}
     (hD : DrainedFrom r g rh aR b.slot z)
-    (hF : CommitteeHonestHalf r ((g / (4 * r.1.ΔAC)).toNat + 3))
     (hK : JointCarryStep r rh ((g / (4 * r.1.ΔAC)).toNat + 3) g rh)
     {c : HeadVote (Fintype.card V)} {k : Nat} (hc : EmittedAt r c k) (hcs : c.slot = b.slot)
     (hcr : c.target.root = b.root) (hcz : r.2.cutTime (k + 1) ≤ z) :
     SeedCarry r rh (b.slot - ep.k) b := by
   obtain ⟨y, i, att, hy, hs, hah, hia⟩ := hD.reset.isReset.1
-  obtain ⟨l, hL, hls, -⟩ := highLock_of_signAt hv hnc hD hF hs hy (by omega)
+  obtain ⟨l, hL, hls, -⟩ := highLock_of_signAt hv hnc hD hs hy (by omega)
   have hi : i < r.2.events.length := by obtain ⟨_, hi, _⟩ := hs; exact hi
   have hiz : evtTime r i ≤ z := hia ▸ hD.reset.le
   have hbz : slotStart r b.slot ≤ z := hcs ▸ (emittedAt_time hv hc).1.trans hcz
   have hd := hD.drain
   unfold drainTime at hd
   rw [hia] at hls
-  have hcarry := highCarry_of_drained hv hnc hD hF hK l (i + 1) hL hi hiz
+  have hcarry := highCarry_of_drained hv hnc hD hK l (i + 1) hL hi hiz
   have hbind := honestChildBinds hv hnc
   obtain ⟨R, hR, hRr, T, _, hTr, hRT⟩ := ballotAbove_iff.mp (hcarry c k hc hcz (by omega))
   refine seedCarry_iff.mpr ⟨⟨l.target.root, .pending⟩, (highLock_iff.mp hL).2, ?_, ?_⟩
@@ -284,12 +283,11 @@ theorem optimisticBeacon [ep.Stock] : Batch.OptimisticBeacon (V := V) ep := by
     (proposal_held_after hv hnc ⟨hP, hprop⟩ hs)
   obtain ⟨hRoot, c, k, hc, hcs, hcr, hck⟩ :=
     healthyPromptBallots hv hnc hP hb (by decide) hB hRR.2.1
-  have hF := committeeHonestHalf_of_healthy_gst hv hD.healthy (g_le_floor g _ (by linarith))
   have hK := jointCarryStep_of_rowSources hv hnc (g := g) (rh := resetHeight r g)
     (fun _ _ _ hD _ => castRowSources_of_drained hv hnc hD)
   have hcz : r.2.cutTime (k + 1) ≤ 4 * r.1.ΔAC * b.slot + 2 * r.1.ΔAC := by linarith
   have hA := attSourcedByLock_of_drained hv hnc hD
-  have hseed := seedCarry_of_openingBallot hv hnc hD hF hK hc hcs hcr hcz
+  have hseed := seedCarry_of_openingBallot hv hnc hD hK hc hcs hcr hcz
   have hti := proposed_evtTime hP
   obtain ⟨q, hq, _, hqa⟩ := post_snapshot_event_of_reset hD.reset.isReset
     (hD.bound.cut_lt_reset hD.reset.isReset)
@@ -367,7 +365,7 @@ theorem optimisticBeacon [ep.Stock] : Batch.OptimisticBeacon (V := V) ep := by
   have hlines l n (hn : n ≤ j)
       (hl : HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) (resetHeight r g) l n) :
       RootsComparable r l.target.root b.root := by
-    refine rootsComparable_high hv hnc hD hb hF hK hvoted hl (hn.trans hj)
+    refine rootsComparable_high hv hnc hD hb hK hvoted hl (hn.trans hj)
       ((cutTime_le hv hn hj).trans (hjt.trans hu₁.le)) ?_
     intro d m hd hdh hm hds B hB hBr
     have hmt := (cutTime_le hv (by omega : m + 1 ≤ j) hj).trans hjt
@@ -383,7 +381,7 @@ theorem optimisticBeacon [ep.Stock] : Batch.OptimisticBeacon (V := V) ep := by
     subst B
     exact Or.inl .refl
   have hh : b ∈ (Reads.atCut r v j).node.fg.tree → _ :=
-    hHigh_of_drained hv hnc hD hF hK hc hcz hcs.ge hb hcr
+    hHigh_of_drained hv hnc hD hK hc hcz hcs.ge hb hcr
   refine ⟨honestTargetsOnLineBefore_of_lines (heldBlocks_coherent hv hnc) hA hlines, hh, ?_⟩
   intro hheld
   have hvj := readAt_honest hRR hu₁.le

@@ -67,8 +67,6 @@ theorem highTargetsOnLine_of_heads {g a z : Time} {j : Nat} {Q : Beacon (Fintype
       (by linarith only [hf, hΔ] : slotStart r Q.slot + r.1.ΔAC ≤ z) hun hc hcs
   have hQH : Q ∈ HonestBlocks r := honestProposal_mem_honestBlocks hv hnc hQ hs
   have : Nonempty V := ⟨r.2.key Q.proposer⟩
-  have hF := committeeHonestHalf_of_healthy_gst hv hh.healthy
-    (g_le_floor g _ (by linarith only [hΔ]))
   have hFs := committeeHonestHalf_of_healthy_gst hv hh.healthy (σ := Q.slot)
     ((le_max_left g 0).trans hg₀)
   have hKs := jointCarryStep_of_rowSources hv hnc (g := g) (rh := rh)
@@ -76,15 +74,15 @@ theorem highTargetsOnLine_of_heads {g a z : Time} {j : Nat} {Q : Beacon (Fintype
   obtain ⟨c, k, hk, hcs, hct, hkt, hvoted⟩ := final_anchor_seed_cast hh hD hQH hs hg hg₀ hf hcasts
   have hkz : evtTime r k ≤ z := by linarith only [hkt, hf, hΔ]
   have hcr := congrArg Node.root hct
-  have hNext := nextSlotBallot_above_of_pending_casts hv hnc hD hF hKs
-    (fun c k hc _ _ hcs => hcasts c k hc hcs) hQH hs hg hf hk hkz hcs.ge hcs hcr h5 hvoted hFs
+  have hNext := nextSlotBallot_above_of_pending_casts hv hnc hD hKs
+    (fun c k hc _ _ hcs => hcasts c k hc hcs) hQH hs hg hk hcs.ge hcs hcr h5 hvoted hFs
   have hinj := (heldBlocks_coherent hv hnc).1.mono (honestBlocks_subset_held (r := r))
   have hKz : r.2.cutTime K ≤ z := hKt.trans (by linarith only [hz6, hΔ])
   have hTL : HonestTargetsOnLineBefore r (resetCut r g) rh Q K := by
     refine honestTargetsOnLineBefore_of_lines (heldBlocks_coherent hv hnc)
-      (attSourcedByLock_high hv hnc (highSourceFloor_of hv hnc hD hF))
+      (attSourcedByLock_high hv hnc (highSourceFloor_of hv hnc hD))
       fun l n hn hl => ?_
-    refine rootsComparable_high hv hnc hD hQH hF hKs hvoted hl (hn.trans hK)
+    refine rootsComparable_high hv hnc hD hQH hKs hvoted hl (hn.trans hK)
       ((cutTime_le hv hn hK).trans hKz) fun c' jc hc hcH hjc hcs' T hT hTr => ?_
     have hbefore : evtTime r jc < 4 * r.1.ΔAC * (Q.slot + 1 + 1 : Nat) := by
       have h1 : r.2.cutTime (jc + 1) ≤ r.2.cutTime K :=

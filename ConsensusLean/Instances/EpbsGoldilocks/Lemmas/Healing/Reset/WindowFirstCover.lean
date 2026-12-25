@@ -28,7 +28,7 @@ theorem statusFirstCover_writtenAny (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g z : Time} (hnet : NetService r g z)
     (hzH : z ≤ r.2.horizon)
     (hH : HealthyFor r g)
-    {σ : Nat} (hCH : CommitteeHonestHalf r σ) (_hσ1 : 1 ≤ σ)
+    {σ : Nat} (_hσ1 : 1 ≤ σ)
     (hgσ : g ≤ 4 * r.1.ΔAC * (σ - 1 : Nat)) : StatusFirstCover r (WrittenAny r σ z) z := by
   refine statusFirstCover_of_count (statusFirstCount_iff.mpr ?_)
   intro L n hL _ c j hc hjz h1 hab q hq hqe hBf
@@ -61,7 +61,8 @@ theorem statusFirstCover_writtenAny (hv : (epbsSystem ep V).Valid r)
   have hrs := restarts_le_of_healthy hv hH hgL w k
   left
   by_cases hf : L.fast = true
-  · obtain ⟨S, -, hS, hcount⟩ := first_transfer_cover_of_service hv hnc hnet hzH hCH hgσ'
+  · obtain ⟨S, -, hS, hcount⟩ := first_transfer_cover_of_service hv hnc hnet hzH
+      (hH.committeeHalf hv w hgσ') hgσ'
       hσL hn hnz hW hFW hf hrs hP hPr hc hjz h1 hq hqe hqh hA hB (hBr.trans hPr.symm)
     rw [← hM] at hS hcount
     exact ⟨S, hS, hcount⟩

@@ -829,10 +829,8 @@ theorem final_seed_viable_or_below_floor_of_lines {g a z : Time} {u j p s : Nat}
   intro y Φ
   have : Nonempty V := ⟨y⟩
   obtain ⟨hv, hnc⟩ := healthy.clean
-  have half := committeeHonestHalf_of_healthy_gst hv healthy.healthy
-    (g_le_floor g (4 * r.1.ΔAC) (Int.mul_pos (by decide) r.1.ΔAC_pos))
   have sources := attSourcedByLock_high hv hnc
-    (highSourceFloor_of hv hnc drained half)
+    (highSourceFloor_of hv hnc drained)
   have coh := heldBlocks_coherent hv hnc
   obtain ⟨x, k, hk, hx, X, hX, hXr, hXh⟩ := highAt_iff.mp high
   have hXC : X = C := coh.1 (mem_heldBlocks.mpr ⟨x, k, hX⟩) (honestBlocks_subset_held held) hXr

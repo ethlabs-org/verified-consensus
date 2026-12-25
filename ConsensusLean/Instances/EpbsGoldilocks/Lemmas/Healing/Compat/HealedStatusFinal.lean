@@ -99,13 +99,12 @@ theorem cast_floor_source (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     apply hcoh.1 (hheld _ hfFm) (honestBlocks_subset_held hF)
     rw [hFr, hfr]
     rfl
-  have hHalf := committeeHonestHalf_of_healthy_gst hv hD.healthy
-    (g_le_floor g (4 * r.1.ΔAC) (Int.mul_pos (by decide) r.1.ΔAC_pos))
+  have hHalf := hD.committeeHalf_add hv (m := 2)
   rcases finalized_cases hv hnc hD.healthy.certsAgree ⟨hj, hvh⟩ hR hsub
     (hD.bound.certRows_before hv hj hvh hR hsub) with
     ⟨a, hah, haT, i, hij, t, o, hs, ho, hm, hw⟩ | hlow
   swap
-  · obtain ⟨l, k, hl, hk, hkz, -, hlu⟩ := highSeed_of_drained_held hv hnc hD hHalf
+  · obtain ⟨l, k, hl, hk, hkz, -, hlu⟩ := highSeed_of_drained_held hv hnc hD
     obtain ⟨x, i, hi, hx, X, hX, hXr, hXh⟩ := highAt_iff.mp (highLock_iff.mp hl).2
     have hHon := store_subset_honestBlocks hv hi hx
     have hFX := Goldilocks.Anc.mono hHon

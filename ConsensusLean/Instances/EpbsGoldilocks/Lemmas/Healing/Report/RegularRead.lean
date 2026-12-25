@@ -196,7 +196,7 @@ makes every stored close lock comparable with the pending anchor. -/
 theorem final_anchor_reader_locks {g a z : Time} {B : Beacon (Fintype.card V)}
     (hh : RunHealthy r g) (hD : DrainedFrom r g rh a B.slot z) (hB : B ∈ HonestBlocks r)
     (hs : 0 < B.slot) (hg : g ≤ slotStart r (B.slot - 1)) (hg₀ : max g 0 ≤ slotStart r B.slot)
-    (hf : slotStart r B.slot + 3 * r.1.ΔAC ≤ z) (hF : CommitteeHonestHalf r B.slot)
+    (hf : slotStart r B.slot + 3 * r.1.ΔAC ≤ z)
     (hcasts : ∀ c k, EmittedAt r c k → c.slot = B.slot → c.target = ⟨B.root, .pending⟩)
     (hNext : ∀ c k, EmittedAt r c k → r.2.point.HonestAt (r.2.key c.signer) r.2.horizon →
       c.signer ∈ r.2.sel (.c1 c.slot) → B.slot ≤ c.slot → c.slot ≤ B.slot + 1 →
@@ -209,7 +209,8 @@ theorem final_anchor_reader_locks {g a z : Time} {B : Beacon (Fintype.card V)}
   have hv := hh.clean.1
   have hjl := (List.getElem?_eq_some_iff.mp hj).1
   obtain ⟨d, hdj, hd, hyd⟩ := deadline_tick hh hg₀ hj hy
-  refine readerLocks_at_tick_node hv hh.clean.2 hh.healthy hB rfl hF hg₀ hd hj
+  refine readerLocks_at_tick_node hv hh.clean.2 hh.healthy hB rfl
+    (hD.committeeHalf hv ((le_max_left g 0).trans hg₀)) hg₀ hd hj
     ((show evtTime r j = slotStart r (B.slot + 1) + 2 * r.1.ΔAC from evtTime_of_getElem hj) ▸ hy)
     hNext ?_
   intro q k hk hq hkind hslot st _ _ hframe hsub
@@ -248,8 +249,6 @@ theorem finalAnchorReportCover_of_drained (g a z : Time) :
     fun _ _ hc hs => final_anchor_casts_of_logged_casts hv
       (by linarith only [hf, hΔ] : slotStart r B.slot + r.1.ΔAC ≤ z) hlogged hc hs
   let _ : Nonempty V := ⟨y⟩
-  have hF := committeeHonestHalf_of_healthy_gst hv hh.healthy
-    (g_le_floor g _ (by linarith only [hΔ]))
   have hFs := committeeHonestHalf_of_healthy_gst hv hh.healthy (σ := B.slot)
     ((le_max_left g 0).trans hg₀)
   have hK := jointCarryStep_of_rowSources hv hnc (g := g) (rh := rh)
@@ -257,8 +256,8 @@ theorem finalAnchorReportCover_of_drained (g a z : Time) :
   obtain ⟨c, k, hk, hcs, hct, hkt, hvoted⟩ := final_anchor_seed_cast hh hD hB hs hg hg₀ hf hcasts
   have hkz : evtTime r k ≤ z := by linarith only [hkt, hf, hΔ]
   have hcr := congrArg Node.root hct
-  have hNext := nextSlotBallot_above_of_pending_casts hv hnc hD hF hK
-    (fun c k hc _ _ hcs => hcasts c k hc hcs) hB hs hg hf hk hkz hcs.ge hcs hcr h5 hvoted hFs
+  have hNext := nextSlotBallot_above_of_pending_casts hv hnc hD hK
+    (fun c k hc _ _ hcs => hcasts c k hc hcs) hB hs hg hk hcs.ge hcs hcr h5 hvoted hFs
   have hkept : LineKeptByHonest r B (evtTime r j) := by
     refine lineKeptByHonest_iff.mpr fun c k hc hcH hkt' hcs' T hT hTr => ?_
     have hbefore : evtTime r k < 4 * r.1.ΔAC * (B.slot + 1 + 1 : Nat) := by
@@ -270,15 +269,15 @@ theorem finalAnchorReportCover_of_drained (g a z : Time) :
     have hsl := emittedAt_slot_le hv hc hbefore
     exact Or.inr (honest_anc_of_runExtends hv hnc
       (hNext c k hc hcH (emittedAt_seated hv hc) hcs' hsl) hB rfl hT hTr)
-  obtain ⟨ha, p, hp, hheld, hseed⟩ := final_anchor_seed_at_proposal hh hD hB hF hK hP hk hcs hcr hkz
+  obtain ⟨ha, p, hp, hheld, hseed⟩ := final_anchor_seed_at_proposal hh hD hB hK hP hk hcs hcr hkz
   have hi : evtTime r i = slotStart r B.slot := evtTime_of_getElem hP.1.1
   have hpi : r.2.point.HonestAt (r.2.key B.proposer) (evtTime r i) :=
     fun h => hP.2 (r.2.point.faultyAt_mono (by rw [hi]; linarith only [hΔ]) h)
   have hdelay : max (evtTime r i) (max g 0) + r.1.ΔAC ≤ evtTime r j := by
     rw [hi, max_eq_left hg₀, hjt]; linarith only [hΔ]
-  rcases final_anchor_report_of_drained hh hD hB hF hK hvoted hkept hs hg hg₀ hf hgen
+  rcases final_anchor_report_of_drained hh hD hB hK hvoted hkept hs hg hg₀ hf hgen
     hp hpi hheld hseed (Or.inl ha) htick hy hjz hdelay he hc hcall hcasts
-    (fun hpost l hl _ _ => final_anchor_reader_locks hh hD hB hs hg hg₀ hf hFs hcasts hNext
+    (fun hpost l hl _ _ => final_anchor_reader_locks hh hD hB hs hg hg₀ hf hcasts hNext
       htick hy hpost l hl) with hreport | ⟨x, k, p, Φ, E, C, hk, h⟩
   · exact Or.inl hreport
   · exact Or.inr ⟨x, k, p, Φ, E, C, Or.inl hk, h⟩
