@@ -13,7 +13,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Defs
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Clean.Timing
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.Trivial
 import ConsensusLean.Lemmas.Tactic.Linarith
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Arith
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.HealingCut
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.CommitteeFaults
 
 public section

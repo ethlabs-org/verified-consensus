@@ -1,15 +1,15 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Compose.Run
 public import ConsensusLean.ProtocolBlocks.Lemmas.Compose.Run.Handlers
-public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Entries
-public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Transition
-public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.StepBits
-public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.Live
-public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.CutBase
-public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.HeldCertificates
-public import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.CutStore
+public import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.QuorumFree
+public import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Transition
+public import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Steps
+public import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Progress
+public import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.FixedFaults
+public import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Certificates
+public import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Chains
 import ConsensusLean.ProtocolBlocks.Lemmas.Compose.Run.Trees
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.SeedCandidacy
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Viability
 
 public section
 

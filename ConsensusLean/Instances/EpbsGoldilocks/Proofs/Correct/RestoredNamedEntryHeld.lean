@@ -14,7 +14,8 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Shares
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.CallStore
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.LineDomain
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.JointCarry
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.Cache
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Cache
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Invariant
 
 /-! # The early restored cast's frozen line, by the height of the origin's block
 

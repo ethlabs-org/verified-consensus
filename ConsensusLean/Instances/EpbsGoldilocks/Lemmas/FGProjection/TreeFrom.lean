@@ -1,7 +1,7 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.Engine
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Handlers
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Entries
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Handlers
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.QuorumFree
 import ConsensusLean.Lemmas.Model.Objects
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LocalStep

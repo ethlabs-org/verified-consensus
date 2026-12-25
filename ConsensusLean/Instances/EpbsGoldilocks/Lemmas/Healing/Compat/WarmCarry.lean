@@ -15,6 +15,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.CastStore
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.SlotStartOwn
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.NextSlotLine
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Invariant
 
 /-! # Honest ballots stay above a warm honest proposal
 

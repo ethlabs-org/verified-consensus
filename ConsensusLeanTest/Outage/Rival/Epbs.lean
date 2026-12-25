@@ -7,6 +7,7 @@ import all ConsensusLean.Instances.EpbsGoldilocks.Lemmas.ReadSource
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.BlockService
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.TableRule.Link
 import ConsensusLeanTest.Outage.Rival.Store
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Invariant
 
 @[expose] public section
 

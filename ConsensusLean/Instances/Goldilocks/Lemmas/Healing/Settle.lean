@@ -2,11 +2,11 @@ module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.Setting
 public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Healing.Run
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Projection.Run
-public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Window
+public import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.Window
 public import ConsensusLean.ProtocolBlocks.Lemmas.Compose.Run.Trees
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Service
-import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Safety
-import ConsensusLean.ProtocolBlocks.Lemmas.Healing.FG.HeldSafety
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.Heights
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Frame
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.FixedFaults
 import ConsensusLean.Lemmas.Tactic.Linarith
 
 public section
@@ -21,7 +21,7 @@ cut from `t` (`exists_firstCutFrom_le`), and a snapshot's catch-up witness is re
 cut (`accept_before_snapshot`).
 
 G1.2 at the chain level is `FG.FGParams.finalization_meets_crossing`
-(`Lemmas/FGChain/Accountable`). -/
+(`Lemmas/FG/Chain/Accountable`). -/
 
 namespace Consensus.Goldilocks.Healing
 

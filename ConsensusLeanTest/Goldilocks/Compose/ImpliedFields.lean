@@ -1,7 +1,7 @@
 module
 public import ConsensusLean.ProtocolBlocks.Milestones.Statements.Compose.Node
 public import ConsensusLean.ProtocolBlocks.Milestones.Statements.FGStore.Local
-public import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Frame
+public import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Frame
 public import ConsensusLean.ProtocolBlocks.Lemmas.Common.Tree
 @[expose] public section
 

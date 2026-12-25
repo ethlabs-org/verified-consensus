@@ -1,8 +1,9 @@
 module
 public import ConsensusLean.ProtocolBlocks.Milestones.Statements.FGStore.Service
-public import ConsensusLean.ProtocolBlocks.Lemmas.Growing.FG.Crossing
+public import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.Service
 public import ConsensusLeanTest.Goldilocks.FGStore.FixedFaults
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Node.Handlers
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Transition
 @[expose] public section
 
 /-! # The `1 ≤ r` premise of the Goldilocks crossing bound (G1.8 (a)) at `δ_t = 0`
