@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# measure.sh before|after [change...]: how many library proofs break when one ePBS rule changes.
+# measure.sh after|recv [change...]: how many library proofs break when one ePBS rule changes.
 # Builds the clean base once, then for each change a census (census.py: build, replace each failing proof by sorry,
 # build again until clean) on a copy of the base build. The shared cache serves only the base build.
 # Copy rule: only files without any write permission stay hard-linked; every other file is a private copy, so no variant can

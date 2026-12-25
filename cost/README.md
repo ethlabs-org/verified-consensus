@@ -24,3 +24,12 @@ How many library proofs break when one ePBS rule changes, counted on `fa8e900117
 
 "Files to edit" adds the interface files adapted by hand. Tests are not counted, and no broken proof was repaired.
 A replaced proof keeps its statement, also when the changed rule makes the statement false.
+
+## After the shared lemma for receiving a message
+
+The same count for `payload` on a later commit, in which twelve proofs use one lemma about `receive` instead of opening it:
+`measure.sh recv payload`. The change also adapts that lemma (`receive_eq` in CallFields) by hand to the older rule.
+
+| Rule | Files that break | Proofs | Files to edit |
+|---|---|---|---|
+| payload | 23 | 36 | 25 |
