@@ -60,9 +60,9 @@ def healthyDrainLen (S : Setup) (X : ℕ+) : Nat := 2 * S.k + X
 
 /-- Fixed FG delay, signing-gap and timeout assumptions. `fgSlots` is the FG delay in slots
 (`4ΔAC` each): in the healthy regime FG attestations arrive within `fgDelay` message delays, the
-paper's `c_F ≤ fgSlots`; the timeout pays the route-A window including the signing wait. The final
-pattern is determined by these, not chosen by a caller; outer gaps never enter the timeout
-bound. The outage look-back is fixed at `η = 12k + 7`, independently of these timing
+paper's `c_F ≤ fgSlots`; the timeout covers the final pattern's window (`finalWindow`), signing wait
+included. The final pattern is determined by these, not chosen by a caller; outer gaps never enter
+the timeout bound. The outage look-back is fixed at `η = 12k + 7`, independently of these timing
 assumptions. -/
 structure ContractAssumptions (S : Setup) where
   fgSlots : Nat
@@ -99,7 +99,8 @@ def ContractAssumptions.fgDelay {S : Setup} (A : ContractAssumptions S) : ℕ+ :
 def ContractAssumptions.finalSlots {S : Setup} (A : ContractAssumptions S) : Nat :=
   (6 + (A.fgDelay : Nat) + A.releaseGap + A.signGap + 3) / 4
 
-/-- Route-A four-anchor window `[0, c′, 2c′, 3c′]` at `c′ = finalSlots`. -/
+/-- The final pattern: honest ready proposers in the slots `0, c′, 2c′, 3c′` after its start, at
+`c′ = finalSlots`. -/
 def finalWindow {S : Setup} (A : ContractAssumptions S) : Pattern :=
   ⟨[0, A.finalSlots, 2 * A.finalSlots, 3 * A.finalSlots], by simp⟩
 
@@ -183,8 +184,8 @@ Outage numbers (slot `4ΔAC`; slow arming only):
   look-back, since `Ready c` requires `c + 1` awake time units. Readers keep `catchUp·ΔAC`;
 * recovery delay `9`: enough for the restored votes of the locked validators to bring
   the confirmed read back above the record;
-* budget `4k − 5`: the bound of the obligations proof (the lock window keeps an unpolluted label for
-  outages up to `(4k − 5)ΔAC`, `exists_unpolluted_label`).
+* budget `4k − 5`: the bound of the obligations proof (of the `k` consecutive slots behind a slow
+  lock, an outage up to `(4k − 5)ΔAC` leaves at least one untouched, `exists_unpolluted_label`).
 The reasons behind these numbers are in `docs/decisions.md` §"Contract numbers".
 The growing-fault windows (`docs/decisions.md` §"Adversary growth"):
 * sleepy look-ahead `ahead = 5`: support at the participation point `t_s + Δ` of a
