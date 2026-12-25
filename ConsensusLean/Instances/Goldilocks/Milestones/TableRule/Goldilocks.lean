@@ -18,19 +18,21 @@ open AsChainShape
 /-- The setup `S`, counting finality with `M`. -/
 def withPolicy (M : Mechanism) (S : Setup) : Setup := { S with quorum := M.quorum }
 
-/-- **Goldilocks is correct while its validator set changes by `M`**, and every finalized request
-takes effect within `r` handoffs, each of four final latencies and four delays, and the catch-up. -/
+/-- **Goldilocks is correct while its validator set changes by `M`**, the always guarantees for
+every setup, and every finalized request takes effect within `r` handoffs, each of four final
+latencies and four delays, and the catch-up. -/
 def GoldilocksWith (M : Mechanism) (r : Nat) : Prop :=
   (∀ c, (schema.output c).isSome) ∧
-  ∀ (S : Setup) (A : ContractAssumptions (withPolicy M S)),
+  ∀ S : Setup,
     let L := goldilocksLeaders (withPolicy M S)
-    let K := goldilocksAdvert A
     let N := goldilocksHost (withPolicy M S)
     let W := views M N
-    let D := fun i => r * (4 * (K.params.latency .final i + 1))
-    (∀ pub hn, (N pub hn).CountsWith M) ∧ K.params.OptimalFaultTolerance ∧
-      Dynamic.AlwaysCorrect W (goldilocksTxs (withPolicy M S)) (1 / 3) ∧
-      Dynamic.SleepyCorrect L K W ∧
+    (∀ pub hn, (N pub hn).CountsWith M) ∧
+    Dynamic.AlwaysCorrect W (goldilocksTxs (withPolicy M S)) (1 / 3) ∧
+    ∀ A : ContractAssumptions (withPolicy M S),
+      let K := goldilocksAdvert A
+      let D := fun i => r * (4 * (K.params.latency .final i + 1))
+      K.params.OptimalFaultTolerance ∧ Dynamic.SleepyCorrect L K W ∧
       Dynamic.HealthyCorrect L K W D ∧
       ∀ (V : Type) [Fintype V] [DecidableEq V], K.params.Room (Fintype.card V) →
         Occurs L K (Dynamic.regimes L K W) V ∧ Dynamic.ChangesOccur L K W D V
