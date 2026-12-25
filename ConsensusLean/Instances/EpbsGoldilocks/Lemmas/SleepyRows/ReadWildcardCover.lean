@@ -58,41 +58,24 @@ theorem coveringLock_iff {y : V} {k : Nat} {x : Node} : CoveringLock r y k x ↔
         Extends (Goldilocks.Node.frame (Reads.atCut r y k).node) x l.target := Iff.rfl
 
 open Classical in
-/-- The wildcard margin forces every split and child on `x`'s line in the actual read
-walk. A fresh FULL split still needs a held envelope, and the walk must admit the line. -/
-theorem headReadAtCut_extends_of_wildcardCover {y : V} {k : Nat} {x : Node}
-    (h : let L := Reads.atCut r y k
-      let sp := Family.params L
-      let Φ := Goldilocks.Node.frame L.node
-      let s := sp.slot L.time
-      let a := AC.anchor sp L.node.ac Φ L.time
-      (Extends Φ x a ∨ Extends Φ a x) ∧
-        (∀ u, Extends Φ a u → Extends Φ u x → AC.domain sp L.node.ac Φ Φ.tree u) ∧
-        (∀ C ∈ Φ.tree, ∀ st, st ≠ .pending → Extends Φ a ⟨C.root, st⟩ →
-          Extends Φ ⟨C.root, st⟩ x → C.slot < s ∧
-            (s = C.slot + 1 → st = .full → FullHeld L.node.ac.holds id C)) ∧
-        ReadWildcardCover r y k x) :
-    Extends (Goldilocks.Node.frame (Reads.atCut r y k).node) x (headReadAtCut r y k) := by
-  let L := Reads.atCut r y k
-  let sp := Family.params L
-  let Φ := Goldilocks.Node.frame L.node
-  let s := sp.slot L.time
-  let W := if sp.ts s + 2 * sp.Δ ≤ L.time then L.node.ac.headView Φ s ⊤
-    else AC.views sp L.node.ac Φ L.time true
-  let a := AC.anchor sp L.node.ac Φ L.time
-  let H := AC.views sp L.node.ac Φ L.time false
-  let P := AC.splitCount sp L.node.ac Φ s false
-  let dom := AC.domain sp L.node.ac Φ Φ.tree
-  obtain ⟨hTree, hRoot, hF, -⟩ := rawFrame_wellFormed r y k
-  obtain ⟨hCmp, hDom, hSplit, hW⟩ := h
-  obtain ⟨S, E, hMargin, hCover, hEquiv⟩ := readWildcardCover_iff.mp hW
-  change W.participants.card + E.card < 2 * S.card at hMargin
-  rcases hCmp with hxa | hax
-  · exact hxa.trans (outputHead_extends_anchor hF)
-  have ha := AC.anchor_root (sp := sp) (A := L.node.ac) (t := L.time) hF
-  obtain ⟨b, hb, hbx⟩ := root_of_extends ha hax
-  obtain ⟨hA, hAr⟩ := AC.beacon_spec (sp := sp) (Φ := Φ) (x := a) ha
-  have hAn : (⟨(AC.beacon sp Φ a).root, a.status⟩ : Node) = a := by rw [hAr]
+/-- **A walk whose votes cover a node reaches it.** The walk starts at or below `x`, with every node
+from its start to `x` in its domain. Every resolved split on the way is of a slot before the walk's,
+with its payload held if it is FULL and of the slot just before. More than half of the participants,
+even with the equivocators charged twice, support `x` or equivocate. -/
+theorem AC.headWalk_of_cover {sp : Goldilocks.AC.ACParams} {Φ : Frame sp.n} (hTree : Φ.tree.Finite)
+    (hRoot : Set.InjOn (fun B : Beacon sp.n => B.root) Φ.tree) {a x : Node} {s : Nat}
+    {H W : Declaration sp.n Node} {P : Beacon sp.n → PtcCount sp.n} {dom : Node → Prop}
+    {held : Envelope sp.n → Prop} {A b : Beacon sp.n} (hA : A ∈ Φ.tree) (hAr : A.root = a.root)
+    (hb : b ∈ Φ.tree) (hbx : b.root = x.root) (hax : Extends Φ a x)
+    (hDom : ∀ u, Extends Φ a u → Extends Φ u x → dom u)
+    (hSplit : ∀ C ∈ Φ.tree, ∀ st, st ≠ .pending → Extends Φ a ⟨C.root, st⟩ →
+      Extends Φ ⟨C.root, st⟩ x → C.slot < s ∧ (s = C.slot + 1 → st = .full → FullHeld held id C))
+    {S E : Finset (Fin sp.n)} (hMargin : W.participants.card + E.card < 2 * S.card)
+    (hCover : ∀ v ∈ S, v ∈ W.participants ∧ (1 < (W.held.filter fun c => c.signer = v).card ∨
+      ∃ c ∈ W.held, c.signer = v ∧ c ∈ W.support ∧ Extends Φ x c.target))
+    (hEquiv : ∀ v ∈ S, 1 < (W.held.filter fun c => c.signer = v).card → v ∈ E) :
+    Extends Φ x (headWalk Φ a s H P W dom held id Φ.tree.ncard A a.status) := by
+  have hAn : (⟨A.root, a.status⟩ : Node) = a := by rw [hAr]
   have hPart : S ⊆ W.participants := fun v hv => (hCover v hv).1
   have hBad : (W.participants.filter fun v => v ∉ S ∨
       1 < (W.held.filter fun c => c.signer = v).card).card < S.card := by
@@ -110,7 +93,7 @@ theorem headReadAtCut_extends_of_wildcardCover {y : V} {k : Nat} {x : Node}
     omega
   have pick (C : Beacon sp.n) (hC : C ∈ Φ.tree) (st : Status) (hst : st ≠ .pending)
       (hac : Extends Φ a ⟨C.root, st⟩) (hcx : Extends Φ ⟨C.root, st⟩ x) :
-      chooseStatus Φ a s C H (P C) dom L.node.ac.holds id W = st := by
+      chooseStatus Φ a s C H (P C) dom held id W = st := by
     obtain ⟨hs, hHeld⟩ := hSplit C hC st hst hac hcx
     have hD := hDom _ hac hcx
     have own : S.card ≤ W.score (Extends Φ ⟨C.root, st⟩) true :=
@@ -134,7 +117,7 @@ theorem headReadAtCut_extends_of_wildcardCover {y : V} {k : Nat} {x : Node}
     | empty =>
       have hlt := (other .full (by decide) (by decide)).trans_le own
       split
-      · by_cases hf : dom ⟨C.root, .full⟩ ∧ FullHeld L.node.ac.holds id C
+      · by_cases hf : dom ⟨C.root, .full⟩ ∧ FullHeld held id C
         · rw [ite_eq_left hf, ite_eq_right ?_]
           rintro (hn | hl | ⟨he, _⟩)
           · exact hn hD
@@ -146,8 +129,6 @@ theorem headReadAtCut_extends_of_wildcardCover {y : V} {k : Nat} {x : Node}
         rintro ⟨-, hn | he⟩
         · exact hn hD
         · exact hlt.not_ge he
-  change Extends Φ x (headWalk Φ a s H P W dom L.node.ac.holds id Φ.tree.ncard
-    (AC.beacon sp Φ a) a.status)
   refine headWalk_through_edges (Φ := Φ) hTree hRoot (a₀ := a) hb hbx.symm ?_ ?_ ?_ _ _ _ hA
     (by rw [hAn]) (by rwa [hAn]) ?_
   · intro C D st hC hD hCD hac hdx
@@ -164,5 +145,40 @@ theorem headReadAtCut_extends_of_wildcardCover {y : V} {k : Nat} {x : Node}
     have hx : (⟨b.root, x.status⟩ : Node) = x := by rw [hbx]
     exact pick b hb x.status hs (hx.symm ▸ hax) (hx.symm ▸ .refl)
   · exact (AC.rank_pending_le (sp := sp) (Φ := Φ) hTree b).trans (Nat.le_add_left _ _)
+
+open Classical in
+/-- The wildcard margin forces every split and child on `x`'s line in the actual read
+walk. A fresh FULL split still needs a held envelope, and the walk must admit the line. -/
+theorem headReadAtCut_extends_of_wildcardCover {y : V} {k : Nat} {x : Node}
+    (h : let L := Reads.atCut r y k
+      let sp := Family.params L
+      let Φ := Goldilocks.Node.frame L.node
+      let s := sp.slot L.time
+      let a := AC.anchor sp L.node.ac Φ L.time
+      (Extends Φ x a ∨ Extends Φ a x) ∧
+        (∀ u, Extends Φ a u → Extends Φ u x → AC.domain sp L.node.ac Φ Φ.tree u) ∧
+        (∀ C ∈ Φ.tree, ∀ st, st ≠ .pending → Extends Φ a ⟨C.root, st⟩ →
+          Extends Φ ⟨C.root, st⟩ x → C.slot < s ∧
+            (s = C.slot + 1 → st = .full → FullHeld L.node.ac.holds id C)) ∧
+        ReadWildcardCover r y k x) :
+    Extends (Goldilocks.Node.frame (Reads.atCut r y k).node) x (headReadAtCut r y k) := by
+  let L := Reads.atCut r y k
+  let sp := Family.params L
+  let Φ := Goldilocks.Node.frame L.node
+  let s := sp.slot L.time
+  let W := if sp.ts s + 2 * sp.Δ ≤ L.time then L.node.ac.headView Φ s ⊤
+    else AC.views sp L.node.ac Φ L.time true
+  let a := AC.anchor sp L.node.ac Φ L.time
+  obtain ⟨hTree, hRoot, hF, -⟩ := rawFrame_wellFormed r y k
+  obtain ⟨hCmp, hDom, hSplit, hW⟩ := h
+  obtain ⟨S, E, hMargin, hCover, hEquiv⟩ := readWildcardCover_iff.mp hW
+  change W.participants.card + E.card < 2 * S.card at hMargin
+  rcases hCmp with hxa | hax
+  · exact hxa.trans (outputHead_extends_anchor hF)
+  have ha := AC.anchor_root (sp := sp) (A := L.node.ac) (t := L.time) hF
+  obtain ⟨b, hb, hbx⟩ := root_of_extends ha hax
+  obtain ⟨hA, hAr⟩ := AC.beacon_spec (sp := sp) (Φ := Φ) (x := a) ha
+  exact AC.headWalk_of_cover (sp := sp) hTree hRoot hA hAr hb hbx hax hDom hSplit hMargin hCover
+    hEquiv
 
 end Consensus.EpbsGoldilocks
