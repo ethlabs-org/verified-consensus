@@ -176,6 +176,8 @@ public import ConsensusLeanTest.Model.Growth
 public import ConsensusLeanTest.Model.Lift
 public import ConsensusLeanTest.Outage.Epbs
 public import ConsensusLeanTest.Outage.Goldilocks
+public import ConsensusLeanTest.Outage.Locks.Node
+public import ConsensusLeanTest.Outage.Locks.Run
 public import ConsensusLeanTest.Outage.Network
 public import ConsensusLeanTest.Outage.Rival.Accept
 public import ConsensusLeanTest.Outage.Rival.Epbs
