@@ -6,8 +6,8 @@ public import ConsensusLeanWitness.EpbsGoldilocks.Healthy.Control
 
 /-! # Healthy kit: the CMP hypotheses are reached on HK
 
-`HeadWalkBridge` compares the ePBS walk with the stock one under four hypotheses (M3 plan, item
-5). On HK they hold at honest walks, and the two that read an older split do so with a
+`HeadWalkBridge` compares the ePBS walk with the stock one under four hypotheses. On
+HK they hold at honest walks, and the two that read an older split do so with a
 non-vacuous antecedent:
 
 * `v1`'s HEAD walk at `8`, right after it proposes `C2` (slot 2): `StatusVotes`, `FullVotesHeld`

@@ -11,9 +11,8 @@ public section
 
 The protocol's `seen` list only grows within a node's handlers, and the handlers keep the local
 clock. So at a delivery of an object carrying an AC message, the message ends up in `seen` by
-the end of the event, unless `futureSlot` drops it at the delivery time
-(`seen_or_future_of_deliver`); then it was processed by a message call at that event or
-earlier (`msgCallAt_or_future_of_deliver`). -/
+the end of the event, unless `futureSlot` drops it at the delivery time;
+then it was processed by a message call at that event or earlier (`msgCallAt_of_deliver`). -/
 
 namespace Consensus.EpbsGoldilocks
 

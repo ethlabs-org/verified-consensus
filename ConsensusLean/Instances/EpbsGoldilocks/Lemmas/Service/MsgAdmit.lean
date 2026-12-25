@@ -9,7 +9,7 @@ An AC call newly holds a message (in its HEAD or PTC pool, its offers or its env
 receiving it as the call's message or by receiving its own emission: the optimistic, regular,
 walk, proposal and decision steps keep the pools, and a restart empties the ballot pools
 (`step_newHeld`). At the node, the same holds for every AC cut of a handler, against the node's
-AC state before and after the handler (`cuts_newHeld`). -/
+AC state before and after the handler. -/
 
 namespace Consensus.EpbsGoldilocks
 
