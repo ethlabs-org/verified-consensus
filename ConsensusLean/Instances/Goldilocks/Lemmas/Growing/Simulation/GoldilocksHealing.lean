@@ -69,7 +69,7 @@ the high-source cover through the horizon (`healthy_high_source_cover_at`). -/
 theorem resetPremisesUpTo_of_premises_budget
     {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     {g ΔF a b hold : Time} (hβ : βK ≤ 1 / 2)
-    (hrun : (goldilocksRunInterface sp sign G).Run cm proposer dg H tr)
+    (hrun : (goldilocksRunInterface sp sign).Run cm proposer dg H tr)
     (hp : Premises tr H cm βK proposer dg (fun v => v.val) g ΔF b hold)
     (hr : Healing.Growing.IsReset tr H g a) (hab : a ≤ b)
     (hbud : ResetInBudget sp.toParams sp.deepDepth (2 * sp.k + 5) g a) :
@@ -106,7 +106,7 @@ theorem resetPremisesUpTo_of_premises_budget
 /-- `report_in_frame`: an honest report lies in its reporter's tree above the finalized root. -/
 theorem goldilocks_report_in_frame {cm : Time → Finset (Fin sp.n)}
     {y : Fin sp.n} {i : Nat} {R : AC.Blk sp.n (List (FG.Att sp.n))}
-    (hrun : (goldilocksRunInterface sp sign G).Run cm proposer dg H tr)
+    (hrun : (goldilocksRunInterface sp sign).Run cm proposer dg H tr)
     (hy : y ∈ H (tr.time i)) (hR : ReportAt tr y i R) :
     R ∈ (tr.state y i).fg.tree ∧ (tr.state y i).fg.Anc (tr.state y i).fg.F R := by
   have hrun := ((goldilocksRunInterface_run_iff cm).mp hrun).1
@@ -122,7 +122,7 @@ more slots on. -/
 theorem goldilocks_heal_after_reset {cm : Time → Finset (Fin sp.n)}
     {βK : ℚ}
     {g ΔF a b hold : Time} (hβ : βK ≤ 1 / 2)
-    (hrun : (goldilocksRunInterface sp sign G).Run cm proposer dg H tr)
+    (hrun : (goldilocksRunInterface sp sign).Run cm proposer dg H tr)
     (hp : Premises tr H cm βK proposer dg (fun v => v.val) g ΔF b hold)
     (hr : Healing.Growing.IsReset tr H g a) (hab : a ≤ b)
     (hbudget : ResetInBudget sp.toParams sp.deepDepth (2 * sp.k + 5) g a) :
