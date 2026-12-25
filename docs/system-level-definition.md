@@ -88,7 +88,7 @@ adds a label for the set of ledgers that a protocol provides (`Milestones/Profil
 of `ShapeObligations.correct`. `Solution.lean` proves them, and `ConsensusLeanTest/ReviewAxioms.lean` pins their types and
 axioms. At constant faults, `ObligationsSufficientOn` is the statement for the static adversary.
 
-**Examples.** `Examples/Shape/{Bft,Streamlet,Tendermint}.lean` hold contract numbers for three other protocols and prove
+**Examples.** `ConsensusLeanTest/Shape/{Bft,Tendermint}.lean` hold contract numbers for a final-only protocol and prove
 that the numbers are acceptable. They define no protocol and prove nothing about one.
 
 ## Canonical logs

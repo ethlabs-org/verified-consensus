@@ -189,9 +189,11 @@ public import ConsensusLeanTest.Problem.Useless
 public import ConsensusLeanTest.ReviewAxioms
 public import ConsensusLeanTest.ReviewGuard
 public import ConsensusLeanTest.Shape.Basic
+public import ConsensusLeanTest.Shape.Bft
 public import ConsensusLeanTest.Shape.Controls
 public import ConsensusLeanTest.Shape.Leaks
 public import ConsensusLeanTest.Shape.Realizable
+public import ConsensusLeanTest.Shape.Tendermint
 public import ConsensusLeanTest.Shape.Vacuity
 public import ConsensusLeanTest.Tactic.LinarithFrontEnd
 public import ConsensusLeanTest.Valset.EpbsDynasty

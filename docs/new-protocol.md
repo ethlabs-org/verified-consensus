@@ -58,7 +58,7 @@ state correctness about that, and prove that the compiled shape is the same prot
 (`Instances/Goldilocks/Family.lean`, `Instances/Goldilocks/Milestones/AsChainShape.lean` and
 `Instances/Goldilocks/Lemmas/Obligations/Family.lean`). The shape and its obligations go to `Instances/<P>/Milestones`.
 
-`ConsensusLean/Examples/Shape/` shows how to write the timing contract of three other protocols. They are examples of
+`ConsensusLeanTest/Shape/{Bft,Tendermint}.lean` show how to write the timing contract of another protocol. They are examples of
 the numbers only; no protocol is defined or proved there.
 
 ## State what is correct
