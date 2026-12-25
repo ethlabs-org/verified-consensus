@@ -327,7 +327,11 @@ theorem delivery_acceptance_decoded_publication_of_held {V : Type} [Fintype V] [
   have hc : forwardObj (S.params (pubOf E) hn) (rho.ownKey v) t p B ∈
       pendingWrappers (process (stateAt S rho hn v i) o (digests rho.hash o)) := by
     rw [pendingWrappers_eq]
-    refine List.mem_map.mpr ⟨_, hp, ?_⟩
+    have hq : ((stateAt S rho hn v i).now, p.toList ++ [blockObj _ B]) ∈
+        (process (stateAt S rho hn v i) o (digests rho.hash o)).forwards := by
+      rw [process_eq (stateAt S rho hn v i) o (digests rho.hash o)]
+      exact hp
+    refine List.mem_map.mpr ⟨_, hq, ?_⟩
     simp only [ht, forwardObj]
     rw [hself]
   have hprocessed := decoded_held_process S rho hn _ hstate.1 hstate.2

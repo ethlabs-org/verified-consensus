@@ -78,10 +78,18 @@ private theorem canonical_processOne {sp : AC.ACParams}
     dsimp only
     split <;> exact forwardQueueCanonical_apply st none _ h
   · exact forwardQueueCanonical_apply st _ _ h
-  · unfold relayIf
-    simp only [↓reduceIte]
-    exact forwardQueueCanonical_apply st none _ h
+  · exact forwardQueueCanonical_apply st none _ h
   · exact h
+
+private theorem canonical_process {sp : AC.ACParams}
+    (st : State sp binding) o hs
+    (h : ForwardQueueCanonical st) : ForwardQueueCanonical (process st o hs) := by
+  rw [process_eq]
+  suffices ForwardQueueCanonical ((delivered hs st o).foldl (processOne hs) st) from this
+  generalize delivered hs st o = os
+  induction os generalizing st with
+  | nil => exact h
+  | cons x xs ih => exact ih _ (canonical_processOne st x _ h)
 
 private theorem canonical_poll {sp : AC.ACParams}
     {release : Fin sp.n → Time → Bool}
@@ -111,16 +119,8 @@ private theorem stateAt_forwardQueueCanonical {V : Type} [Fintype V] [DecidableE
     exact ih
   · apply deliver_pres S rho hn ForwardQueueCanonical (fun st t _ => canonical_poll st t)
       (fun st m cs hs h => canonical_recordOwn st _ hs h)
-    have hf : ∀
-        (xs : List (Wire (Fintype.card V) S.vote)),
-        ∀ st : State (S.params (pubOf E) hn) S.vote, ForwardQueueCanonical st →
-          ForwardQueueCanonical (xs.foldl (processOne (digests rho.hash o)) st) := by
-      intro xs
-      induction xs with
-      | nil => exact fun _ h => h
-      | cons x xs hx => exact fun st h => hx _ (canonical_processOne st x _ h)
     rw [stateAt_eq] at ih
-    exact hf _ _ ih
+    exact canonical_process _ o _ ih
 
 /-- The selected poll discharges pending accounting into holdings and leaves an empty,
 therefore ready, block queue. The later vote suffix needs no success premise. -/
@@ -317,16 +317,8 @@ private theorem deliver_forwardInventory {V : Type} [Fintype V] {E : Env V} (S :
     (pendingReady_mono hmono hr) (fun c hc =>
       List.mem_flatMap.mpr ⟨o, List.mem_append_right _ (List.mem_singleton_self o), hc⟩)
   have hcanon : ForwardQueueCanonical
-      (process (shapeOf S hn nd) o (digests rho.hash o)) := by
-    have hf : ∀
-        (xs : List (Wire (Fintype.card V) S.vote)),
-        ∀ st : State (S.params (pubOf E) hn) S.vote, ForwardQueueCanonical st →
-          ForwardQueueCanonical (xs.foldl (processOne (digests rho.hash o)) st) := by
-      intro xs
-      induction xs with
-      | nil => exact fun _ h => h
-      | cons c cs ih => exact fun st h => ih _ (canonical_processOne st c _ h)
-    exact hf _ _ hc
+      (process (shapeOf S hn nd) o (digests rho.hash o)) :=
+    canonical_process _ o _ hc
   unfold Model.Run.deliver
   apply gossip_forwardInventory S rho hn
   all_goals
@@ -412,16 +404,9 @@ private theorem delivery_pending_released {V : Type} [Fintype V] [DecidableEq V]
       (digests rho.hash o), (rho.stateBefore i v).seen ++ [o]⟩
   have hself : (shapeOf S hn nd).self = rho.ownKey v :=
     (process_self _ _ _).trans (by simpa only [stateAt_eq] using self_eq_ownKey S rho hn v i)
-  have hcanon : ForwardQueueCanonical (shapeOf S hn nd) := by
-    have hf : ∀
-        (xs : List (Wire (Fintype.card V) S.vote)),
-        ∀ st : State (S.params (pubOf E) hn) S.vote, ForwardQueueCanonical st →
-          ForwardQueueCanonical (xs.foldl (processOne (digests rho.hash o)) st) := by
-      intro xs
-      induction xs with
-      | nil => exact fun _ h => h
-      | cons a as ih => exact fun st h => ih _ (canonical_processOne st a _ h)
-    exact hf _ _ (by simpa only [stateAt_eq] using stateAt_forwardQueueCanonical S rho hn v i)
+  have hcanon : ForwardQueueCanonical (shapeOf S hn nd) :=
+    canonical_process ((rho.stateBefore i v).st.1 hn) o (digests rho.hash o)
+      (by simpa only [stateAt_eq] using stateAt_forwardQueueCanonical S rho hn v i)
   have hs := forwardQueueCanonical_pending (shapeOf S hn nd) hcanon
   rw [hself] at hs
   have hp := dutyStep_poll_pending S rho hn v nd t.toNat (poll_selected S rho hv v)
@@ -611,9 +596,7 @@ private theorem processOne_forwards_mono {sp : AC.ACParams}
     dsimp only
     split <;> exact apply_forwards_mono st none _
   · exact apply_forwards_mono st _ _
-  · unfold relayIf
-    simp only [↓reduceIte]
-    exact apply_forwards_mono st _ _
+  · exact apply_forwards_mono st _ _
   · exact List.Subset.refl _
 
 /-- A wrapper queued at an intermediate receipt cut survives the remaining traversal. -/

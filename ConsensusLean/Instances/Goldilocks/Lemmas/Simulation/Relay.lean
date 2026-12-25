@@ -33,8 +33,8 @@ state to the simulating trace's cuts where the relay obligations of `SimulatesAt
   chain steps by the cut law at every cut (`cutStep_of_cutChain`).
 * **A delivery's relay queue** (`process_relay`). The shape's `process` of a delivery, from a
   state at the delivery's time, keeps the clock and the own index, only grows the relay queue,
-  and queues the canonical object of every accepted block, every vote the pool holds after its
-  `ac_on_message` call, and every attestation among the delivery's cuts (`deliverRecs`).
+  and queues the canonical object of every accepted block and of every attestation among the
+  delivery's cuts (`deliverRecs`) that the pool did not hold before the delivery.
 * **The engine's state across an event** (`stateAt_succ_restart`), what the shape's steps
   keep (`propose_keeps`, `nodeTick_keeps`, `poll_keeps`, `recordOwn_keeps`), the compiled
   duties (`act_preserves`, `tick_preserves`), and two invariants: the own index is the own key
@@ -327,11 +327,12 @@ theorem processOne_eq (proposer : Nat → Fin sp.n)
     case inr.inl =>
       exact ⟨[], by simp only [apply, Bool.decide_and, decide_not, List.append_nil], by simp,
         rfl, rfl, rfl⟩
-    all_goals
-      dsimp only
-      refine ⟨_, by rw [relayIf_eq]; rfl, fun x hx => ?_, by rw [relayIf_eq]; rfl,
-        by rw [relayIf_eq]; rfl, by rw [relayIf_eq]; rfl⟩
-      split_ifs at hx <;> simp_all
+    case inr.inr =>
+      exact ⟨[], by simp only [apply, List.append_nil], by simp, rfl, rfl, rfl⟩
+    dsimp only
+    refine ⟨_, by rw [relayIf_eq]; rfl, fun x hx => ?_, by rw [relayIf_eq]; rfl,
+      by rw [relayIf_eq]; rfl, by rw [relayIf_eq]; rfl⟩
+    split_ifs at hx <;> simp_all
 
 /-- The FG accepts only a block whose root it does not hold. -/
 private theorem not_held_of_onBlock {st st' : Store sp.toParams (Payload sp.n)} {B : Blk sp}
@@ -353,19 +354,10 @@ private theorem processOne_block {hs : List (Header Info × Nat)}
   rw [relayIf_eq]
   simp [h0, h]
 
-private theorem processOne_attestation {hs : List (Header Info × Nat)}
-    {σ : State sp binding} {o : Wire sp.n binding} {a : FG.Att sp.n}
-    (he : canonEvent sp hs o = some (.attestation a)) :
-    o ∈ (processOne hs σ o).relayBuf := by
-  rw [AsChainShape.processOne_eq]
-  rw [he]
-  dsimp only
-  rw [relayIf_eq]
-  simp
-
 /-- The relay obligations of one group of a delivery: the canonical object `o` of the group's
-event is queued by `processOne` when the group has an accepted block cut, an AC message cut
-after which the pool holds the vote, or an attestation cut. -/
+event is queued by `processOne` when the group has an accepted block cut, and it is the vote or
+the attestation when the group has an AC message cut after which the pool holds the vote or an
+attestation cut. -/
 private theorem group_relay (proposer : Nat → Fin sp.n)
     (dg : Digest (List (FG.Att sp.n)) (Payload sp.n))
     {hs : List (Header Info × Nat)} {σ : State sp binding}
@@ -377,7 +369,8 @@ private theorem group_relay (proposer : Nat → Fin sp.n)
     (∀ B, r.label = .fg (.block B true) → blockObj sp B = o ∧ o ∈ (processOne hs σ o).relayBuf) ∧
     (∀ ℓ m, r.label = .ac ℓ → ℓ.call = .message m → m ∈ r.post.ac.pool m.slot →
       voteObj m = o) ∧
-    (∀ a, r.label = .fg (.attestation a) → attObj a = o ∧ o ∈ (processOne hs σ o).relayBuf) := by
+    (∀ a, r.label = .fg (.attestation a) → attObj a = o ∧
+      canonEvent sp hs o = some (.attestation a)) := by
   obtain ⟨k, hk, hlab, hpost⟩ := mem_groupRecs_label hr
   subst ht
   rcases canonEvent_eq_some he with ⟨B, rfl, rfl⟩ | ⟨v, rfl, rfl⟩ | ⟨a, rfl, rfl⟩
@@ -420,14 +413,14 @@ private theorem group_relay (proposer : Nat → Fin sp.n)
     · simp only [hlab, exec, onAttestation, List.getElem_cons_zero, Cut.fg.injEq,
         FGLabel.attestation.injEq] at h
       subst h
-      exact ⟨rfl, processOne_attestation he⟩
+      exact ⟨rfl, he⟩
 
-/-- **A delivery's relay queue.** Processing the objects `os` from a shape state at clock `t`
-keeps the clock and the own index; the relay queue only grows, by objects of `os`; and every
-accepted block, every vote the pool holds after its `ac_on_message` call, and every attestation
-among the delivery's cuts (`deliverRecs` from the state's node) is queued as its canonical
-object. -/
-theorem process_relay (proposer : Nat → Fin sp.n)
+/-- The relay queue after the handler calls of the objects `os` from a shape state at clock `t`,
+before the new attestations join it: the calls keep the clock and the own index; the queue only
+grows, by objects of `os`; every accepted block among the cuts (`deliverRecs` from the state's
+node) is queued as its canonical object; and every vote the pool holds after its `ac_on_message`
+call and every attestation is an object of `os`. -/
+private theorem foldl_relay (proposer : Nat → Fin sp.n)
     (dg : Digest (List (FG.Att sp.n)) (Payload sp.n))
     (hs : List (Header Info × Nat)) (t : Time) (i : Nat) :
     ∀ (os : List (Wire sp.n binding)) (σ : State sp binding) (sub : Nat), σ.now = t →
@@ -439,13 +432,13 @@ theorem process_relay (proposer : Nat → Fin sp.n)
         (∀ ℓ m, r.label = .ac ℓ → ℓ.call = .message m → m ∈ r.post.ac.pool m.slot →
           voteObj m ∈ os) ∧
         (∀ a, r.label = .fg (.attestation a) →
-          attObj a ∈ (os.foldl (processOne hs) σ).relayBuf)
+          attObj a ∈ os ∧ canonEvent sp hs (attObj (binding := binding) a) = some (.attestation a))
   | [], σ, sub, ht => ⟨⟨[], by simp, by simp⟩, ht, rfl, fun _ hr => by
     rw [deliverRecs_nil] at hr; exact absurd hr List.not_mem_nil⟩
   | o :: os, σ, sub, ht => by
     obtain ⟨L₁, hL₁, hL₁o, hnow₁, hself₁, hnode₁⟩ := processOne_eq proposer dg hs σ o
     obtain ⟨⟨L, hL, hLos⟩, hnow, hself, hrec⟩ :=
-      process_relay proposer dg hs t i os (processOne hs σ o) (sub + 1) (hnow₁.trans ht)
+      foldl_relay proposer dg hs t i os (processOne hs σ o) (sub + 1) (hnow₁.trans ht)
     rw [List.foldl_cons]
     have hkeep : ∀ x ∈ (processOne hs σ o).relayBuf,
         x ∈ (os.foldl (processOne hs) (processOne hs σ o)).relayBuf := fun x hx => by
@@ -458,7 +451,8 @@ theorem process_relay (proposer : Nat → Fin sp.n)
     have htail := fun hr =>
       let ⟨h1, h2, h3⟩ := hrec r hr
       And.intro h1 (And.intro
-        (fun ℓ m h hc hp => List.mem_cons_of_mem o (h2 ℓ m h hc hp)) h3)
+        (fun ℓ m h hc hp => List.mem_cons_of_mem o (h2 ℓ m h hc hp))
+        fun a h => And.intro (List.mem_cons_of_mem o (h3 a h).1) (h3 a h).2)
     rw [hself₁, hnode₁, ht] at htail
     cases he : canonEvent sp hs o with
     | none =>
@@ -471,8 +465,37 @@ theorem process_relay (proposer : Nat → Fin sp.n)
         refine ⟨fun B h => ?_, fun ℓ m h hc hp => ?_, fun a h => ?_⟩
         · obtain ⟨rfl, ho⟩ := h1 B h; exact hkeep _ ho
         · exact h2 ℓ m h hc hp ▸ List.mem_cons_self
-        · obtain ⟨rfl, ho⟩ := h3 a h; exact hkeep _ ho
+        · obtain ⟨rfl, ho⟩ := h3 a h; exact ⟨List.mem_cons_self, ho⟩
       · exact htail (by simpa only [he, Option.elim_some] using hr)
+
+/-- **A delivery's relay queue.** Processing `o` from a shape state at clock `t` keeps the clock and
+the own index; the relay queue only grows, by objects of the delivery; it gets every accepted block
+among the delivery's cuts (`deliverRecs` from the state's node) and every attestation that was not
+in the pool before the delivery, each as its canonical object. Every vote the pool holds after its
+`ac_on_message` call is an object of the delivery. -/
+theorem process_relay (proposer : Nat → Fin sp.n)
+    (dg : Digest (List (FG.Att sp.n)) (Payload sp.n))
+    (hs : List (Header Info × Nat)) (t : Time) (i : Nat) (o : Wire sp.n binding)
+    (σ : State sp binding) (ht : σ.now = t) :
+    (∃ L, (process σ o hs).relayBuf = σ.relayBuf ++ L ∧ ∀ x ∈ L, x ∈ delivered hs σ o) ∧
+      (process σ o hs).now = t ∧ (process σ o hs).self = σ.self ∧
+      ∀ r ∈ deliverRecs proposer dg hs σ.self t i (delivered hs σ o) σ.node 0,
+        (∀ B, r.label = .fg (.block B true) → blockObj sp B ∈ (process σ o hs).relayBuf) ∧
+        (∀ ℓ m, r.label = .ac ℓ → ℓ.call = .message m → m ∈ r.post.ac.pool m.slot →
+          voteObj m ∈ delivered hs σ o) ∧
+        (∀ a, r.label = .fg (.attestation a) → a ∉ σ.node.fg.atts →
+          attObj a ∈ (process σ o hs).relayBuf) := by
+  obtain ⟨⟨L, hL, hLos⟩, hnow, hself, hrec⟩ :=
+    foldl_relay proposer dg hs t i (delivered hs σ o) σ 0 ht
+  rw [process_eq]
+  refine ⟨⟨L ++ newAttestations hs σ.node.fg.atts (delivered hs σ o), ?_, fun x hx => ?_⟩, hnow,
+    hself, fun r hr => ?_⟩
+  · dsimp only
+    rw [hL, List.append_assoc]
+  · exact (List.mem_append.mp hx).elim (hLos x) fun h => (mem_newAttestations.mp h).1
+  · obtain ⟨h1, h2, h3⟩ := hrec r hr
+    exact ⟨fun B h => List.mem_append_left _ (h1 B h), h2, fun a h hnew =>
+      List.mem_append_right _ (mem_newAttestations.mpr ⟨(h3 a h).1, a, (h3 a h).2, hnew⟩)⟩
 
 end
 
@@ -661,11 +684,8 @@ private theorem process_relay_seen {i : Nat} {v : V}
       x ∈ Model.closure ((rho.stateBefore i v).seen ++ [o]) := by
   obtain ⟨⟨L, hL, hLos⟩, -⟩ := process_relay (runProposer S rho hn)
     (digestOf S rho) (Model.digests rho.hash o)
-    _ i (delivered (Model.digests rho.hash o)
-      (stateAt S rho hn v i) o)
-    (stateAt S rho hn v i) 0 rfl
+    _ i o (stateAt S rho hn v i) rfl
   intro x hx
-  rw [process_eq (stateAt S rho hn v i) o (Model.digests rho.hash o)] at hx
   rw [hL] at hx
   rw [Model.closure_append]
   rcases List.mem_append.mp hx with hx | hx

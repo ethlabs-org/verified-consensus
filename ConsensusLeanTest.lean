@@ -123,6 +123,7 @@ public import ConsensusLeanTest.Goldilocks.Growing.FG
 public import ConsensusLeanTest.Goldilocks.Healing.Statements
 public import ConsensusLeanTest.Goldilocks.Healing.TickRun
 public import ConsensusLeanTest.Goldilocks.Persist.Premises
+public import ConsensusLeanTest.Goldilocks.Refinement.AttestationForwarding
 public import ConsensusLeanTest.Goldilocks.Refinement.Final
 public import ConsensusLeanTest.Goldilocks.Refinement.NonfinalQuery
 public import ConsensusLeanTest.Goldilocks.Refinement.Obligations

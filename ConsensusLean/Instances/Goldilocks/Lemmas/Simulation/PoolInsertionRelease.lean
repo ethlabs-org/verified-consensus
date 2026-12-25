@@ -168,13 +168,12 @@ theorem delivery_pool_insertion_queued (hv : rho.StructuralValid) {v : V}
     erw [foldl_processOne_node (sp := S.params (pubOf E) hn)
       (runProposer S rho hn) (digestOf S rho)]
     rw [self_eq_ownKey, hnow]
+  rw [← hnode, process_eq (stateAt S rho hn v i) o (Model.digests rho.hash o)] at hnew
   rw [← hnow]
   rw [process_eq (stateAt S rho hn v i) o (Model.digests rho.hash o)]
   exact foldl_processOne_pool_insertion_queued (sp := S.params (pubOf E) hn)
     (Model.digests rho.hash o) _
-    (stateAt S rho hn v i) m hold
-    (show m ∈ (process (stateAt S rho hn v i) o (Model.digests rho.hash o)).node.ac.pool m.slot
-      from hnode.symm ▸ hnew)
+    (stateAt S rho hn v i) m hold hnew
 
 section QueuedObjects
 
@@ -256,8 +255,6 @@ private theorem processOne_voteForward_obj
         exact Or.inr ⟨ho, Or.inr rfl⟩
       · cases ha
   · simp only [AsChainShape.processOne_eq, he] at h ⊢
-    rw [(hrelay _ _ _).1] at h
-    rw [(hrelay _ _ _).2]
     rcases apply_voteForward_obj S st none _ t v w h with h | ⟨hz, hb, -⟩ | ⟨h, -⟩
     · exact Or.inl h
     · exact Or.inr ⟨hz, Or.inl hb⟩
@@ -309,14 +306,12 @@ theorem delivery_voteForward_canonical_held (hv : rho.StructuralValid) {v : V}
   intro tv htv
   have hlen := ((atMostOneVote_iff _).mp (deliver_oneVote S rho hn hv he).atMost).2
   change (process (stateAt S rho hn v i) o (Model.digests rho.hash o)).outbox.length ≤ 1 at hlen
-  change tv ∈ ((delivered (Model.digests rho.hash o)
-    (stateAt S rho hn v i) o).foldl (processOne
-      (Model.digests rho.hash o)) (stateAt S rho hn v i)).voteForwards at htv
+  rw [process_eq (stateAt S rho hn v i) o (Model.digests rho.hash o)] at htv
   obtain ⟨hz, hb | hL⟩ := foldl_voteForward_obj S
     (Model.digests rho.hash o) _ _ (stateAt S rho hn v i) (fun x hx => hx)
     (fun q hq => by rw [voteForwards_empty S rho hn hv v i] at hq; cases hq) tv htv
   · refine ⟨hz, Or.inr ?_⟩
-    change _ ∈ (process (stateAt S rho hn v i) o (Model.digests rho.hash o)).outbox at hb
+    rw [← process_outbox_eq (stateAt S rho hn v i) o (Model.digests rho.hash o)] at hb
     generalize (process (stateAt S rho hn v i) o (Model.digests rho.hash o)).outbox = q at hb hlen ⊢
     cases q with
     | nil => cases hb

@@ -110,14 +110,14 @@ private theorem processOne_voteMember hs (st : State sp binding) o (h : VoteMemb
     unfold relayIf
     split <;> exact block_voteMember st _ h
   · exact acCall_voteMember st (some o) _ h
-  · unfold relayIf
-    split <;> simpa only [VoteMember, apply, Node.onAttestation, emitted,
+  · simpa only [VoteMember, apply, Node.onAttestation, emitted,
       List.flatMap_cons, List.flatMap_nil, List.nil_append, List.append_nil] using h
   · exact h
 
 theorem process_voteMember (st : State sp binding) o hs (h : VoteMember p st) :
     VoteMember p (process st o hs) := by
   rw [process_eq]
+  suffices VoteMember p ((delivered hs st o).foldl (processOne hs) st) from this
   generalize delivered hs st o = os
   induction os generalizing st with
   | nil => exact h
