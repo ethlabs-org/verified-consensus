@@ -178,6 +178,7 @@ public import ConsensusLeanTest.Outage.Epbs
 public import ConsensusLeanTest.Outage.Goldilocks
 public import ConsensusLeanTest.Outage.Network
 public import ConsensusLeanTest.Outage.Rival.Accept
+public import ConsensusLeanTest.Outage.Rival.Goldilocks
 public import ConsensusLeanTest.Outage.Rival.Run
 public import ConsensusLeanTest.Outage.Rival.Store
 public import ConsensusLeanTest.Outage.Run
