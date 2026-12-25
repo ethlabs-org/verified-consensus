@@ -378,6 +378,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadInclusion.Rea
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadInclusion.Release
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadInclusion.Seen
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadInclusion.Sleepy
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadInclusion.Submitted
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadInclusion.Viable
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadInclusion.Voter
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadInclusion.Votes
