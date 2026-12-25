@@ -122,8 +122,9 @@ theorem assumptions_iff (S : Setup) : S.sign = (fun _ _ _ => true) →
           44 * (3 * ((6 + (4 * 2 - 6) + 0 + 0 + 3) / 4) + 2) ≤ 4 * D) := by
   intro hsign hrelease
   refine ⟨fun ⟨A⟩ => ⟨A.six_le_δt, fun D hD => ?_⟩, fun h => ⟨?_⟩⟩
-  · have := A.deep_final D hD
+  · have h := A.deep_final D hD
     have := A.two_le_fgSlots
+    unfold finalSlotsOf at h
     omega
   exact {
     fgSlots := 2
@@ -132,7 +133,7 @@ theorem assumptions_iff (S : Setup) : S.sign = (fun _ _ _ => true) →
       obtain ⟨t', h1, h2, h3⟩ := stock_sign_liveness pub y t ht
       exact ⟨t', h1, h2, h3, by rw [hsign]⟩
     release_liveness := fun pub y t _ => ⟨t, le_rfl, by simp, by rw [hrelease]⟩
-    timeout := by simpa using h.1
+    timeout := by simpa [finalSlotsOf] using h.1
     deep_final := h.2 }
 
 /-- (a) Rejection: an always-false signing calendar admits no contract assumptions. -/
@@ -157,12 +158,17 @@ theorem assumptions_iff_calendar (S : Setup) : Nonempty (ContractAssumptions S) 
       ∀ D, S.deepDepth = some D →
         40 * S.k + 28 * S.δt + 67 + 5 * G +
           44 * (3 * ((6 + (4 * c - 6) + R + G + 3) / 4) + 2) ≤ 4 * D := by
+  have e {c G R : Nat} (hc : 2 ≤ c) :
+      (6 + (4 * c - 6) + R + G + 3) / 4 = finalSlotsOf c R G := by unfold finalSlotsOf; omega
   constructor
   · rintro ⟨A⟩
-    exact ⟨A.fgSlots, A.signGap, A.releaseGap, A.two_le_fgSlots, A.sign_liveness,
-      A.release_liveness, A.timeout, A.deep_final⟩
-  · rintro ⟨c, G, R, hc, hs, hr, ht, hd⟩
-    exact ⟨⟨c, hc, G, hs, R, hr, ht, hd⟩⟩
+    refine ⟨A.fgSlots, A.signGap, A.releaseGap, A.two_le_fgSlots, A.sign_liveness,
+      A.release_liveness, ?_⟩
+    rw [e A.two_le_fgSlots]
+    exact ⟨A.timeout, A.deep_final⟩
+  · rintro ⟨c, G, R, hc, hs, hr, h⟩
+    rw [e hc] at h
+    exact ⟨⟨c, hc, G, hs, R, hr, h.1, h.2⟩⟩
 
 /-- (a) Rejection: a timeout of five is not admitted. -/
 theorem assumptions_empty_of_timeout (S : Setup) (h : S.δt = 5) :
@@ -183,6 +189,7 @@ theorem assumptions_empty_of_deep_166 (S : Setup) (hk : S.k = 2) (hδ : S.δt = 
   ⟨fun A => by
     have h := A.deep_final 166 hD
     have := A.two_le_fgSlots
+    unfold finalSlotsOf at h
     rw [hk, hδ] at h
     omega⟩
 
@@ -374,7 +381,8 @@ theorem fgSlots_ten (X : ℕ+) :
 theorem timeout_rejects_gap (S : Setup) (h : S.δt = 29) :
     ¬ ∃ A : ContractAssumptions S, A.fgSlots = 10 := by
   rintro ⟨A, hA⟩
-  have := A.timeout
+  have h := A.timeout
+  unfold finalSlotsOf at h
   omega
 
 /-- (a) At `δt = 5` no assumption set exists, and `regimesOccur` still gives sleepy and outage runs
