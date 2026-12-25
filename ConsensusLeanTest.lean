@@ -174,6 +174,12 @@ public import ConsensusLeanTest.MilestoneAxioms
 public import ConsensusLeanTest.Model.Basic
 public import ConsensusLeanTest.Model.Growth
 public import ConsensusLeanTest.Model.Lift
+public import ConsensusLeanTest.Outage.Attack.Counted
+public import ConsensusLeanTest.Outage.Attack.Engine
+public import ConsensusLeanTest.Outage.Attack.Goldilocks
+public import ConsensusLeanTest.Outage.Attack.Holder
+public import ConsensusLeanTest.Outage.Attack.Pool
+public import ConsensusLeanTest.Outage.Attack.Votes
 public import ConsensusLeanTest.Outage.Epbs
 public import ConsensusLeanTest.Outage.Goldilocks
 public import ConsensusLeanTest.Outage.Network
