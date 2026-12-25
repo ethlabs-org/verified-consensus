@@ -15,8 +15,8 @@ obligation there; here it is proved. An own HEAD enters the outbox only as a `tr
 and the pool only as that emission or as a received ballot; `tryHead` records the emission in the
 voter tally it appends (`modifyHead ... emittedHead := some ballot`), and tallies only grow by
 prepending. So, across one node event, every own HEAD that is newly queued, released, or in the
-pool (unless backed by a seen object) is the emitted HEAD of a tally the event appended
-(`EFresh`, `EFreshOut`). -/
+pool (unless backed by a seen object) is the emitted HEAD of a tally the event
+appended. -/
 
 public section
 

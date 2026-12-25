@@ -5,38 +5,16 @@ public import ConsensusLean.ProtocolBlocks.Lemmas.FGChain.FinalityPair
 
 public section
 
-/-! # Goldilocks Obligations: the entry is justified on the parent's chain
+/-! # Window coverage: what a window of honest proposals finalizes
 
-The entry `(h, T)` is justified on the canonical chain, and the predecessor is finalized if the
-height has its previous height justified.
+`finalized_covers_of_window''`: with held `X ⪯ W ⪯ B₃`, `σ[X].h + 1 < σ[W].h` and `B₀` below the
+entry block of `σ[X]`, the block of root `σ[B₃].F` is held and `B₀ ⪯` it, if every crossing between
+`X` and `W` from the height `σ[X].h` or `σ[X].h + 1` is early or justifies. The private steps:
 
-* `Store.chain_states_of_anc`: the store bridge. For a held `X ⪯ W`, a chain `c` reaches
-  `σ[X]` and `c ++ d` reaches `σ[W]`; every block of `d` is held, between `X` and `W`, has a
-  slot at most `W.slot`, and the prefix of `c ++ d` that ends at it reaches its state.
-* `Store.entry_justified_of_anc`: `FGParams.early_cross_chain_justifies` at the store: if `σ[X].h <
-  σ[W].h` and `W.slot < σ[X].ThSlot + δt`, a held `D` with `X ⪯ D ⪯ W` justified the entry of
-  `σ[X]`, and finalized the predecessor block if `σ[X]` has its previous height justified.
-* `Store.chain_states_of_anc'`: the bridge with parent links: every earlier block of `d` is an
-  ancestor of `B`, and the parent `Z` of `B` is held, `X ⪯ Z`, and the prefix before `B`
-  reaches `σ[Z]`.
-* `Store.theorem_F_of_anc`: `FGParams.theorem_F_chain` at the store: if `σ[X].h + 1 < σ[W].h`
-  and every held `D ⪯ W` with parent `Z ⪰ X` at height `σ[X].h` or `σ[X].h + 1` has
-  `D.slot < σ[Z].ThSlot + δt`, held `X ⪯ D₁ ⪯ D₂ ⪯ W` justify the two entries and `D₂`
-  finalized the held block of root `σ[X].Th` at height `σ[X].h`.
-* `Store.finalized_covers_of_window`: with held `X ⪯ W ⪯ B₃` as in the slot form, and `B₀`
-  below the entry block of `σ[X]`, the block of root `σ[B₃].F` is held and `B₀ ⪯` it (the
-  `CacheCoverage` premise shape); `finalized_covers_of_window'`: per-height timing;
-  `theorem_F_of_anc''`, `finalized_covers_of_window''`: each crossing early or justifying.
-  Helpers: `hF_mono`, `self_entry_anc_finalized`.
-* `window_justifies_or_parents_above_after'`: `window_justifies_or_parents_above_after` with
-  `X ⪯ C` for every held `X` of root `T` in case (A).
-* `window_justifies_or_parents_above_unanimous_entry`:
-  `window_justifies_or_parents_above_unanimous''` with the same addition.
-* `window_entry_justified_or_window`: in case (A), every honest proposal of a slot `s` with
-  `v + Δ ≤ t_s` and `s ≤ σ[X].ThSlot + δt` has an honest parent `Pr ⪰ X` on whose chain a block
-  justified `(h, T)` (and finalized the predecessor if its previous height is justified), at every
-  honest holder. The bound `s ≤ σ[X].ThSlot + δt` stays a premise: the window gives only `v + Δ ≤
-  t_s`. -/
+* `chain_states_of_anc'`, the store bridge: for a held `X ⪯ W`, a chain `c` reaches `σ[X]` and
+  `c ++ d` reaches `σ[W]`; every block of `d` is held between `X` and `W`, with its parent.
+* `theorem_F_of_anc''`: held `X ⪯ D₁ ⪯ D₂ ⪯ W`, where `D₁` justifies the entry of the height
+  `σ[X].h` and `D₂` that of `σ[X].h + 1`, and `D₂` finalizes the held block of root `σ[X].Th`. -/
 
 namespace Consensus.ProtocolBlocks
 
@@ -90,10 +68,11 @@ open Goldilocks.Store
 
 variable {P : Goldilocks.Params} {ACP : Type} {acp₀ : ACP} {st : Store P ACP}
 
-/-- **The store bridge with parent links.** `chain_states_of_anc`, and for every block `B` of
-`d` (with `d = d₁ ++ B :: d₂`), every block of `d₁` is an ancestor of `B`, and the parent `Z` of
-`B` (the last block of `d₁`, or `X`) is held, has `B.parent = some Z.root` and `X ⪯ Z`, and
-`c ++ d₁` reaches `σ[Z]`. -/
+/-- **The store bridge with parent links.** For a held `X ⪯ W`, a chain `c` reaches `σ[X]` and
+`c ++ d` reaches `σ[W]`, with every block of `d` held between them; and for every block `B` of `d`
+(with `d = d₁ ++ B :: d₂`), every block of `d₁` is an ancestor of `B`, and the parent `Z` of `B`
+(the last block of `d₁`, or `X`) is held, has `B.parent = some Z.root` and `X ⪯ Z`, and `c ++ d₁`
+reaches `σ[Z]`. -/
 private theorem chain_states_of_anc' (hr : st.Reachable acp₀) {X W : NodeBlock P ACP}
     (hX : X ∈ st.tree) (hXW : st.Anc X W) :
     ∃ c d : List (NodeBlock P ACP),
@@ -176,7 +155,7 @@ private theorem self_entry_anc_finalized (hr : st.Reachable acp₀)
     exact Relation.ReflTransGen.refl
 
 /-- **Theorem F along an ancestry, crossings early or justifying (store form).**
-`theorem_F_of_anc` with the timing premise weakened: every held `D ⪯ W` with held parent
+The timing premise: every held `D ⪯ W` with held parent
 `Z ⪰ X` at height `σ[X].h` or `σ[X].h + 1` that enters the next height
 (`σ[D].h = σ[Z].h + 1`) has `D.slot < σ[Z].ThSlot + δt` or justifies (`σ[D].hj = σ[Z].h`).
 A crossing at age `≥ δt` with a target quorum (justify precedes timeout) meets the second
@@ -211,9 +190,9 @@ private theorem theorem_F_of_anc'' (hr : st.Reachable acp₀) {X W : NodeBlock P
   exact ⟨D₁, hD₁, D₂, hD₂, hXD₁, hY D₁ (List.mem_append_right d₁ List.mem_cons_self), hD₂W,
     h1h, h1j, h1J, h2h, h2j, h2J, h2F, h2hF, T, hT, hTr, hTX⟩
 
-/-- **Window coverage, crossings early or justifying.** `finalized_covers_of_window'` with the
-premise of `theorem_F_of_anc''`: only the held `D ⪯ W` that enter the next height from a held
-parent `Z ⪰ X` at height `σ[X].h` or `σ[X].h + 1` are constrained, and each is early
+/-- **Window coverage, crossings early or justifying.** The timing
+premise is that of `theorem_F_of_anc''`: only the held `D ⪯ W` that enter the next height from a
+held parent `Z ⪰ X` at height `σ[X].h` or `σ[X].h + 1` are constrained, and each is early
 (`D.slot < σ[Z].ThSlot + δt`) or justifies (`σ[D].hj = σ[Z].h`). -/
 theorem finalized_covers_of_window'' (hr : st.Reachable acp₀)
     {B₀ B₃ X W : NodeBlock P ACP}
