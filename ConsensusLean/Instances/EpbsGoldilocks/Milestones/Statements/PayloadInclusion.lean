@@ -37,15 +37,19 @@ finalized ledger takes the wait for a good slot, `X` slots, and nothing more.
 
 **To certify it** these changes to trusted text are needed; none is made here.
 
-* `EpbsPayloadLive` joins `Challenge.lean`, or `EpbsCorrect` gets it as one more part. The
-  definitions of this module, `Proposed` and `OnChain` move to `Statements/Correct`.
+* `EpbsPayloadLive` joins `Challenge.lean`, or `EpbsCorrect` gets it as one more part.
+* Its definitions have to be trusted then. They rest on a layer that no trusted file uses today:
+  `epbsSystem` with `cDur` and `trace` (`ConsensusLean/Milestones/{System,SysOf}`), and
+  `SignedProposal`, `localAt` and `Reads.atCut` under `Proposed` and `OnChain`. The better way is to
+  rewrite the statement with the words of `Spec/Correct` and the run (`delays`, `reads`,
+  `stateBefore`, `releasesAt`). The other way is to trust that whole layer.
 * The definition of correctness (`Spec/Correct`) can stay as it is. Its leader patterns
   (`Advert.progress`, `LedOn`) read only who is selected, awake and honest. A good slot also depends
   on the bid in the block, so the premise cannot be one of them unless `LedOn` may read blocks.
 * `EpbsRegimesOccur` needs runs in which good slots recur; without them the premise could be empty.
   The test library has one small healthy run (`healthy_payload_live`).
-* The text of `EpbsCorrect` that liveness promises nothing about payloads changes, and the same
-  sentence in the README. -/
+* The texts that say that liveness promises nothing about payloads change: the comment of
+  `EpbsCorrect`, the README, and the section of `TRUST.md` on the certified statements. -/
 
 namespace Consensus.EpbsGoldilocks
 
