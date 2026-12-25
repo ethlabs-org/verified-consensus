@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Milestones.SysOf
 public import ConsensusLean.Lemmas.Model.Canonical.Events
 public import ConsensusLean.Lemmas.Model.Credentials
 
