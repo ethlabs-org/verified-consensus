@@ -388,8 +388,8 @@ theorem nextBallotsAbove_of_drained [Nonempty V] (hv : (epbsSystem ep V).Valid r
     (closeLock_of_drained hv hnc hD hC hu heads castLine closeLine ready hclose) hs
     (by linarith only [hsz, hΔ])
 
-/-- **HEAD unanimity at `C`'s slot puts the slot's honest HEADs above `C`** (`SlotBallotsAbove`,
-the form `NextBallotsAbove r C.root C.slot`). -/
+/-- **HEAD unanimity at `C`'s slot puts the slot's honest HEADs above `C`** (the form
+`NextBallotsAbove r C.root C.slot`). -/
 theorem slotBallotsAbove_of_heads (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {i : Nat} {C : Beacon (Fintype.card V)}
     (hC : HonestProposal r i C) (hpos : 0 < C.slot) (heads : HeadsTargetProposal r C) :
@@ -409,9 +409,9 @@ private theorem ballotAbove_of_runExtends_pending (hv : (epbsSystem ep V).Valid 
   obtain ⟨T, hT, hTr, hCT⟩ := anc_of_extends (Φ := ⟨HonestBlocks r, B0, ∅⟩) hinj hC hE
   exact ballotAbove_iff.mpr ⟨C, hC, rfl, T, hT, hTr, hCT⟩
 
-/-- **The high joint locks up to `C`'s slot are on `C`'s line, given `SlotBallotsAbove`.** In a
-drained run, for an honest proposal `C` with `u ≤ C.slot` whose slot's horizon-honest HEADs extend
-`⟨C, PENDING⟩`: an older high lock is carried by such a HEAD (`highCarry_at`), and a lock of
+/-- **The high joint locks up to `C`'s slot are on `C`'s line, given the slot's HEADs above `C`.**
+In a drained run, for an honest proposal `C` with `u ≤ C.slot` whose slot's horizon-honest HEADs
+extend `⟨C, PENDING⟩`: an older high lock is carried by such a HEAD (`highCarry_at`), and a lock of
 `C`'s slot has one as its counted ballot, so its target and `C` lie below a common ballot. -/
 theorem highLock_rootsComparable_of_slotBallots [Nonempty V]
     (hv : (epbsSystem ep V).Valid r)
@@ -537,9 +537,9 @@ theorem floorNotPast_of_run (hv : (epbsSystem ep V).Valid r)
     have hYl := (AC.lockSlot_iff.mp (Family.lockSlot_atCut r hv v hk (C.slot + 1) hT)).1 Y hY
     omega
 
-/-- **The next casters' line of a post-drain proposal from `SlotBallotsAbove`.** At an honest HEAD
-cast of slot `C.slot + 1` whose earlier such casts extend `⟨C, PENDING⟩`, the high joint locks
-held before the cast are on `C`'s line (`highLock_rootsComparable_of_slotBallots` up to `C`'s
+/-- **The next casters' line of a post-drain proposal, given the slot's HEADs above it.** At an
+honest HEAD cast of slot `C.slot + 1` whose earlier such casts extend `⟨C, PENDING⟩`, the high joint
+locks held before the cast are on `C`'s line (`highLock_rootsComparable_of_slotBallots` up to `C`'s
 slot; a lock of slot `C.slot + 1` has an earlier such cast as its counted ballot). So the cast
 store's and the post-cast finalized blocks are comparable with `C` (`castFinalized_comparable`),
 hence below it (`FloorNotPast`); `C` is relayed before the freeze
@@ -669,8 +669,8 @@ theorem nextCastLine_of_slotBallots [Nonempty V] (hv : (epbsSystem ep V).Valid r
   have hWt : W ∈ st.toFrame.tree := ⟨hW, Goldilocks.Anc.mono (fun _ h => h.1) hFW⟩
   exact ⟨hB₀, hFB₀, W, ⟨hWt, ⟨W, hWt, rfl⟩⟩, hWv, hB₀W⟩
 
-/-- **The close readers' line of a post-drain proposal from `SlotBallotsAbove` and the next slot's
-ballots.** At an honest tick at `C`'s regular close, the high joint locks held before it are on
+/-- **The close readers' line of a post-drain proposal from the ballots of its slot and the next
+slot's.** At an honest tick at `C`'s regular close, the high joint locks held before it are on
 `C`'s line (up to `C`'s slot by `highLock_rootsComparable_of_slotBallots`; a lock of slot
 `C.slot + 1` has an honest HEAD of that slot as its counted ballot), so the post-tick finalized
 block is below `C` (`castFinalized_comparable`, `FloorNotPast`), and `C` was relayed to the reader
@@ -830,7 +830,7 @@ theorem closeReady_of_drained [Nonempty V] (hv : (epbsSystem ep V).Valid r)
     exact hmax
 
 /-- **The honest ballots after a unanimous post-drain proposal extend it, all inputs discharged.**
-`nextBallotsAbove_of_drained` with its line inputs discharged: `SlotBallotsAbove` from the
+`nextBallotsAbove_of_drained` with its line inputs discharged: the slot's ballots from the
 unanimity (`slotBallotsAbove_of_heads`), the next casters' line (`nextCastLine_of_slotBallots`),
 the next slot's ballots (`nextBallots_of_castLine`), the close readers' line
 (`closeLine_of_slotBallots`), the ready reader (`closeReady_of_drained`) and the floor bound
@@ -932,8 +932,7 @@ joint lock before `D`'s proposal is on `C`'s line (`highLock_rootsComparable_of_
 the honest HEADs of `C.slot` and `C.slot + 1` extend `⟨C, PENDING⟩` (`slotBallotsAbove_of_heads`,
 `nextBallotsAbove_of_drained_heads`), so `C` is below the accepting floor or viable at the proposal
 read (`final_seed_viable_or_below_floor_of_lines`), and in the viable case the proposer's anchor
-is comparable with `C` (`proposer_anchor_of_directional_votes`, as in
-`final_gap_two_parent_of_next_ballots`). -/
+is comparable with `C` (`proposer_anchor_of_directional_votes`). -/
 theorem finalGapTwoInputs_of_heads {g a z : Time}
     (heads : ∀ u i (C : Beacon (Fintype.card V)), RunHealthy r g → DrainedFrom r g rh a u z →
       HonestProposal r i C → u ≤ C.slot → slotStart r C.slot + 6 * r.1.ΔAC ≤ z →

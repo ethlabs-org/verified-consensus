@@ -4,11 +4,12 @@ public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Run.Growing.Mod
 
 public section
 
-/-! # The node run model cannot represent ePBS builder bids
+/-! # With honest validators only, the node run model cannot represent ePBS builder bids
 
-The engine signs the builder's offer outside the AC interface, but the receiver's AC
-processes it as a message. The two-node witness rules out a faithful `Growing.LocalRun`.
--/
+The engine signs the builder's offer outside the AC interface, but the receiver's AC processes it as
+a message. In a `Growing.LocalRun` an honest signer's message comes from its own AC, so no honest
+builder's bid can arrive. Both theorems assume that every validator is honest; they say nothing
+about a run with a faulty builder. -/
 
 namespace Consensus.EpbsGoldilocks.MultiNode
 

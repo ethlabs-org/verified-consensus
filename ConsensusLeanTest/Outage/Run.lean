@@ -28,10 +28,10 @@ outage conditions allow a real outage. The runs here do.
   it one message delay and the latency before that read, and nobody got it at another time
   (`fresh`). The latency belongs to a leader window, and the theorems hold at every window: with a
   window of one slot it is 10 message delays.
-* At `k ≥ 5` the outage is noticed (`Noticed`): on the same run without the outage, another node
-  reads a transaction as available that it does not read here. The transaction is submitted when the
-  outage starts. `k` is the lock window of the protocol, in slots: `Setup.k` for Goldilocks and
-  `EpbsParams.k` for ePBS.
+* At `k ≥ 5` the outage is noticed (`Noticed`): on the same run without the outage, some ready
+  node reads a transaction as available that it does not read here. The transaction is submitted
+  when the outage starts. `k` is the lock window of the protocol, in slots: `Setup.k` for Goldilocks
+  and `EpbsParams.k` for ePBS.
 
 **What they do not say:**
 

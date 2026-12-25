@@ -27,7 +27,7 @@ on genesis.
   `saved` and `record`, not a lock:
   - no regular-fast (f) lock: `AC.regular` writes one only when `c ≤ 2·score`, and `2·4 < 10`
     (`no_regular_fast_x`). An f lock's supporters would be at least `c/2` conflicts at camp Y's
-    next unlock, which trims `L_Y` (`fastLock_trims`);
+    next unlock, which trims `L_Y`;
   - no slow (z) lock that is high: a z lock at label `q` needs saved confirmations extending its
     target at every `j ∈ (q − k, q)`. A high target is a post-reset block, so those saved reads are
     after the reset, which forces `q ≥ slot(max g 0) + k + 1` (adversarial checks §18d);

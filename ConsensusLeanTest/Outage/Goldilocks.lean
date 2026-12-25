@@ -16,14 +16,15 @@ import ConsensusLean.Lemmas.Tactic.Linarith
 
 /-! # Goldilocks: an outage with late messages and a transaction at stake
 
-`goldilocks_lateOutage` is a run in the outage regime of `GoldilocksCorrect`. The block of an honest
-proposer does not reach another honest node, awake throughout, before the outage ends, and a node
-read a transaction as stable before the outage. In `goldilocks_lateOutage_growth` the reader of
+`goldilocks_lateOutage` is a run in the outage regime of `GoldilocksCorrect`. A message of an
+honest validator does not reach another honest node, awake throughout, before the outage ends, and a
+node read a transaction as stable before the outage. In `goldilocks_lateOutage_growth` the reader of
 that transaction is compromised later. `Run` says what these runs show and what they do not.
 
-The construction is shared. It uses two facts of the protocol: a ready proposer releases its block
-at the start of its slot and at no other time (`LeadersSend`), and every transaction that
-a node reads is in a block that it has seen (`ReadsLeaders`). -/
+The construction is shared; in it the late message is a proposer's block. It uses two facts of the
+protocol: a ready proposer releases its block at the start of its slot and at no other time
+(`LeadersSend`), and every transaction that a node reads is in a block that it has seen
+(`ReadsLeaders`). -/
 
 namespace Consensus.Goldilocks
 open Model AsChainShape Shape Simulation Blocks Outages

@@ -28,11 +28,11 @@ public section
 
 /-! # Continued safety after a hand-over
 
-`continued_safe_growing`, the `continuedSafe` claim of `Continues` for Goldilocks: on a valid
+`handover_readySafe`, the `continuedSafe` claim of `Continues` for Goldilocks: on a valid
 run that hands over at `T ≥ heal` with progress on `[ready, heal]`, ready readers of the available
 and the stable output are safe from the heal point, or the run has a hash collision.
 
-* At or after the horizon the hand-over is the healthy regime (`continued_safe_past_horizon`).
+* A hand-over at or after the horizon is the healthy regime (`Continues.of_healthy`).
 * Before the horizon the run is a healed-safety query bounded at `T` (`handoverQuery`). Its seed
   and seeded invariant (`handover_invariant_at`) start reading at `t₁` with `t₁ + 8Δ + 1 ≤ heal`.
   The invariant's premises through the horizon come from the run: the reset service from partial

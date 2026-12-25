@@ -25,8 +25,8 @@ variable {sp : ACParams}
   {proposer : Nat → Fin sp.n} {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)}
   {H : Time → Set (Fin sp.n)} {tr : GoldilocksTrace sp} {g a b : Time}
 
-/-- **The reset lies after the snapshot**: its row is above `H_z` (`cutZ_lt_of_signAt`). The growing
-form of `cutZ_lt_reset_of_snapshot`; no fault count. -/
+/-- **The reset lies after the snapshot**: its row is above `H_z` (`cutZ_lt_of_signAt`). No
+fault count. -/
 theorem cutZ_lt_reset_of_snapshot_at
     {ini} (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
     (hR : IsReset tr H g a) : cutZ sp.toParams g < a := by
