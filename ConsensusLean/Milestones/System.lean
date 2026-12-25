@@ -58,11 +58,10 @@ it is plain `ReadyAbove`. With `η > 0` the ready validators exceed fraction `θ
 of those honest and awake at some time in `[max 0 (t − η), t]` together with
 those compromised by `t`:
 `θ · |ready_t ∪ awake_[max 0 (t−η), t] ∪ faultyAt t| < |ready_t|`.
-Anyone awake in the window counts against the threshold, even if never ready
-(this implies the awake-count form, `EnvPoint.EtaReadyAbove.awakeForm`,
-tests). The window is clamped at `0`; `ready_t` is in the union only for
-monotonicity. On a retained view (`retain`) the three sets are computed on one
-fixed partition, so the union keeps identities. -/
+Anyone awake in the window counts against the threshold, even if never ready.
+The window is clamped at `0`; `ready_t` is in the union only for monotonicity.
+On a retained view (`retain`) the three sets are computed on one fixed
+partition, so the union keeps identities. -/
 def EtaReadyAbove (θ : ℚ) (η c t : Time) : Prop :=
   if η ≤ 0 then p.ReadyAbove θ c t
   else θ * ((p.readyAt c t ∪ p.awakeIn (max 0 (t - η)) t ∪ p.faultyAt t).card : ℚ) <

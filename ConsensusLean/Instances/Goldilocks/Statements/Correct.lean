@@ -184,8 +184,8 @@ Outage numbers (slot `4ΔAC`; slow arming only):
 * look-back `η = 12k + 7`: the proof window
   `[b₀ − (4k+6)ΔAC, b₁ + (4k+6)ΔAC]` has length at most
   `(budget + 2(4k+6))ΔAC = (12k+7)ΔAC`;
-* outage participation catch-up `max cDur (η·ΔAC − 1)`: readiness covers the whole
-  look-back, since `Ready c` requires `c + 1` awake time units. Readers keep `cDur`;
+* outage participation catch-up `max (catchUp·ΔAC) (η·ΔAC − 1)`: readiness covers the whole
+  look-back, since `Ready c` requires `c + 1` awake time units. Readers keep `catchUp·ΔAC`;
 * recovery delay `9`: enough for the restored votes of the locked validators to bring
   the confirmed read back above the record;
 * budget `4k − 5`: the bound of the obligations proof (the lock window keeps an unpolluted label for
