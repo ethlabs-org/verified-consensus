@@ -102,15 +102,17 @@ private theorem Quiet.recordOwn {d : Nat} {L : Local ep p} (h : Quiet d L) (o : 
     (ds : List (Item p.n × Nat)) : Quiet d (Family.recordOwn L o ds) :=
   (quiet_inv d).recordAny h
 
-/-- A duty keeps the input and queues no bid. Only the offer duty signs one, and it is the input. -/
+/-- A duty keeps the input and queues no bid. Only the offer duty signs one, if the bid value is at
+most the collateral, and it is the input. -/
 private theorem Quiet.act {d : Nat} {L : Local ep p} (h : Quiet d L) (u : Duty) :
     Quiet d (Family.act L u).1 ∧
       ∀ b cs, ((.data (.ac (.bid b)), cs) : Candidate p.n) ∈ (Family.act L u).2 →
-        (∃ s, u = .offer s) ∧ b.digest = d := by
+        (∃ s, u = .offer s) ∧ b.digest = d ∧ ∃ k, ep.bidValue k ≤ ep.collateral k := by
   have drain {U : Local ep p} (hU : Quiet d U) :
       Quiet d ({ U with outbox := [], forwards := [] } : Local ep p) ∧
         ∀ b cs, ((.data (.ac (.bid b)), cs) : Candidate p.n) ∈
-          U.outbox ++ U.forwards.map forwardCandidate → (∃ s, u = .offer s) ∧ b.digest = d := by
+          U.outbox ++ U.forwards.map forwardCandidate →
+            (∃ s, u = .offer s) ∧ b.digest = d ∧ ∃ k, ep.bidValue k ≤ ep.collateral k := by
     refine ⟨⟨hU.1, fun _ _ => List.not_mem_nil⟩, fun b cs hc => ?_⟩
     rcases List.mem_append.1 hc with hc | hc
     · exact absurd hc (hU.2 b cs)
@@ -140,9 +142,10 @@ private theorem Quiet.act {d : Nat} {L : Local ep p} (h : Quiet d L) (u : Duty) 
   | offer s =>
     simp only [Family.act]
     split
-    · refine ⟨h, fun b cs hc => ?_⟩
+    · rename_i hk
+      refine ⟨h, fun b cs hc => ?_⟩
       cases List.mem_singleton.1 hc
-      exact ⟨⟨s, rfl⟩, h.1⟩
+      exact ⟨⟨s, rfl⟩, h.1, _, hk⟩
     · exact ⟨h, fun b cs hc => by cases hc⟩
   | attest =>
     simp only [Family.act]
@@ -198,10 +201,11 @@ private theorem noBid_stateBefore (rho : Model.Run (epbsFamily ep) E) (v : V) (i
   · exact (rho.deliver_invariant (Quiet (rho.stateBefore i v).st.node.ac.input) _ _ _ _
       (fun _ u _ hU => act hU u) (fun _ o hs _ hU => hU.recordOwn o hs) ⟨rfl, h⟩).2
 
-/-- **A bid that a node releases is its mempool.** -/
-theorem released_bid (rho : Model.Run (epbsFamily ep) E) {u : V} {t : Time}
+/-- A bid that a node releases is its mempool, and some validator can afford to bid. -/
+private theorem released_bid_facts (rho : Model.Run (epbsFamily ep) E) {u : V} {t : Time}
     {o : Wire.Object (Fintype.card V)} (hr : rho.releases u o t) {b : Bid (Fintype.card V)}
-    (hm : o.msg = .data (.ac (.bid b))) : b.digest = Blocks.encodeTxs (mempool rho.inbox u t) := by
+    (hm : o.msg = .data (.ac (.bid b))) : b.digest = Blocks.encodeTxs (mempool rho.inbox u t) ∧
+      ∃ k, ep.bidValue k ≤ ep.collateral k := by
   obtain ⟨auth, msg, cs⟩ := o
   change msg = _ at hm
   subst hm
@@ -234,6 +238,18 @@ theorem released_bid (rho : Model.Run (epbsFamily ep) E) {u : V} {t : Time}
   · obtain ⟨⟨m, cs'⟩, hmem, he⟩ := (mem_gossipCandidates).1 hg
     cases he
     cases mem_ite_nil hmem
+
+/-- **A bid that a node releases is its mempool.** -/
+theorem released_bid (rho : Model.Run (epbsFamily ep) E) {u : V} {t : Time}
+    {o : Wire.Object (Fintype.card V)} (hr : rho.releases u o t) {b : Bid (Fintype.card V)}
+    (hm : o.msg = .data (.ac (.bid b))) : b.digest = Blocks.encodeTxs (mempool rho.inbox u t) :=
+  (released_bid_facts rho hr hm).1
+
+/-- **A node releases a bid only if some bid value is at most its collateral.** -/
+theorem released_bid_afforded (rho : Model.Run (epbsFamily ep) E) {u : V} {t : Time}
+    {o : Wire.Object (Fintype.card V)} (hr : rho.releases u o t) {b : Bid (Fintype.card V)}
+    (hm : o.msg = .data (.ac (.bid b))) : ∃ k, ep.bidValue k ≤ ep.collateral k :=
+  (released_bid_facts rho hr hm).2
 
 /-- **A payload that a proposer builds itself is its mempool.** -/
 theorem released_self_bid (rho : Model.Run (epbsFamily ep) E) {u : V} {j : Nat} {t : Time}
