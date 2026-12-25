@@ -17,17 +17,16 @@ public section
 
 /-! # Goldilocks under `Sleepy` with growing faults: the suffix of the proposal walk
 
-The growing-fault forms of `Compose/Service/Suffix`: at a slot-`s` vote of a node honest then,
-with the proposer honest at `t_s + Δ` (the hold, so at the vote, which is cast by `t_s + Δ`), the
-proposer's best child on the suffix from the pivot is the voter's (`suffix_agree_at`), no old
-child of `Q` is eligible at the voter (`old_child_ineligible_at`), and `P` is in the voter's
-viable voter block tree (`proposal_at_voter_at`).
+At a slot-`s` vote of a node honest then, with the proposer honest at `t_s + Δ` (the hold, so at
+the vote, which is cast by `t_s + Δ`), the proposer's best child on the suffix from the pivot is the
+voter's (`suffix_agree_from`), no old child of `Q` is eligible at the voter
+(`old_child_ineligible_from`), and `P` is in the voter's viable voter block tree
+(`proposal_at_voter_from`).
 
-The forms of `Compose/Service/Suffix` under the suffix service (`suffix_agree_of`,
-`old_child_ineligible_of`, `proposal_at_voter_of`) name only the proposer and the voter, at cuts up
-to the vote. They are applied to the prefix through the vote's time `d`, with the service through
-`min b d`; the genesis forms (`*_at`) and the seeded forms (`*_from`) share them. The genesis forms
-assume `FaultyFail`, for any quorum rule. -/
+`Compose/Service/SuffixWindow` proves them at cuts up to the vote. They are applied to the prefix
+through the vote's time `d`, with the service through `min b d`. `genesis_voter_facts` supplies
+their premises when the service runs from the start. It assumes `FaultyFail`, for any quorum
+rule. -/
 
 namespace Consensus.Goldilocks.Compose.Growing
 
@@ -105,11 +104,11 @@ private theorem suffix_lift_from {ini} (hrun : Growing.GoldilocksRun proposer dg
   · rw [hst] at hB ⊢
     exact hflQ B hB (hQB.mono hsub)
 
-/-- The voter's `F` is below `Q`, every held descendant of `Q` is viable, and `0 < s`,
-from the old origins (the genesis case): every row that the voter holds and that was signed while
-honest names a block below an old origin (`vote_row_sources_at`), below `Q`
-(`proposal_walk_passes_old_at`). -/
-private theorem genesis_voter_facts {ini} (hrun : Growing.GoldilocksRun proposer dg H tr ini)
+/-- **The premises of the suffix lemmas in the genesis case** (`a = κ = 0`), from the old origins:
+the catch-up is over by `t_{s−1}`, the voter's `F` is below `Q`, and every held descendant of `Q`
+is viable, because every row that the voter holds and that was signed while honest names a block
+below an old origin (`vote_row_sources_at`), below `Q` (`proposal_walk_passes_old_at`). -/
+theorem genesis_voter_facts {ini} (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) {b : Time} (hsync : SleepyServiceBefore tr H ΔF b)
     (hF : FaultyFail tr H b) (hinv : SleepyInvariantUpTo tr H b) {p : Fin sp.n} {k : Nat}
     {P : AC.Blk sp.n (List (FG.Att sp.n))} {s : Nat} (hp : p ∈ H (sp.ts s + sp.Δ))
@@ -123,7 +122,7 @@ private theorem genesis_voter_facts {ini} (hrun : Growing.GoldilocksRun proposer
     (hib : tr.time i ≤ b) (hjb : tr.time j ≤ b)
     {K : AC.CommitteeDict sp.n} (hKB : CommitteeFacts tr H K)
     (hBK : CommitteeBoundsFrom tr H K 0 b) :
-    0 < s ∧ Anc (tr.HonestBlocksAt H) ℓy.frame.F d.head ∧
+    (0 : Time) + 0 ≤ sp.ts ((s : Int) - 1) ∧ Anc (tr.HonestBlocksAt H) ℓy.frame.F d.head ∧
       ∀ B ∈ (tr.state y j).fg.tree, Anc (tr.HonestBlocksAt H) d.head B →
         (tr.state y j).fg.IsViable B := by
   have hΔ := sp.toParams.hΔ
@@ -154,7 +153,10 @@ private theorem genesis_voter_facts {ini} (hrun : Growing.GoldilocksRun proposer
       rcases SleepyKernel.origin_before_cases hrun ht hsj.le hC with hO | ⟨h, -⟩
       · exact hED.trans (hDC.trans (hold C hO))
       · omega
-  refine ⟨hs0, ?_, fun B hB hQB => SleepyKernel.held_viable_of_rows facts h0 hjb hj hy _ cache
+  have hstart0 : (0 : Time) + 0 ≤ sp.ts ((s : Int) - 1) := by
+    rw [add_zero, show (s : Int) - 1 = ((s - 1 : Nat) : Int) by omega]
+    exact ts_natCast_nonneg _
+  refine ⟨hstart0, ?_, fun B hB hQB => SleepyKernel.held_viable_of_rows facts h0 hjb hj hy _ cache
     (SleepyKernel.left_rows hrun hnc hF h0 hjb hj hy) hB
     fun Z hZ a ha hs E hE hEr => (key Z hZ a ha hs E hE hEr).trans hQB⟩
   have hFt := (facts.store.cache y j _ h0 hjb hj hy).1
@@ -162,12 +164,6 @@ private theorem genesis_voter_facts {ini} (hrun : Growing.GoldilocksRun proposer
   rcases cache (tr.state y j).fg.F (Or.inr rfl) with hg | ⟨Z, hZ, a, ha, hs, haT⟩
   · exact honestAt_genesis_root_anc hrun facts.coherent (mem_honestBlocksAt hrun hy hFt) hg hQU
   · exact key Z hZ a ha hs _ hFt haT.symm
-
-/-- The genesis start of the catch-up: `0 + 0 ≤ t_{s−1}` for `s > 0`. -/
-private theorem genesis_start {s : Nat} (hs0 : 0 < s) : (0 : Time) + 0 ≤ sp.ts ((s : Int) - 1) := by
-  obtain ⟨s', rfl⟩ : ∃ s', s = s' + 1 := ⟨s - 1, by omega⟩
-  rw [add_zero, show ((s' + 1 : Nat) : Int) - 1 = (s' : Int) by push_cast; ring]
-  exact ts_natCast_nonneg _
 
 /-- **The suffix** under growing faults, under the service from `a` with its catch-up before
 `a + κ ≤ t_{s−1}`, given that the voter's head height floor is at most the height of every block
@@ -217,48 +213,6 @@ theorem suffix_agree_from {ini} (hrun : Growing.GoldilocksRun proposer dg H tr i
     hsD hDQ hviab hy hcy' hes hdeadline (le_min hib hij) (le_min hjb le_rfl) hflQ' X hDX hXQ
     (RunTrace.anc_upTo_of_right hrun.toLocalRun hnc h0 hXU hanc)
 
-/-- **The suffix** under growing faults (the form from `a = κ = 0`, with the old origins): at
-every block `X` from the pivot `D` to `Q` at or above the voter's anchor, the proposer's best child
-is the voter's best child. The proposer is honest at `t_s + Δ` (the hold), the voter at its
-vote. -/
-theorem suffix_agree_at {ini}
-    (hrun : Growing.GoldilocksRun proposer dg H tr ini)
-    (hnc : NoCollRun dg tr)
-    {b : Time} (hsync : SleepyServiceBefore tr H ΔF b) (hF : FaultyFail tr H b)
-    (hinv : SleepyInvariantUpTo tr H b) {p : Fin sp.n} {k : Nat}
-    {P : AC.Blk sp.n (List (FG.Att sp.n))} {s : Nat} (hp : p ∈ H (sp.ts s + sp.Δ))
-    (hP : tr.ProposesAt p k P) (hPs : P.slot = s) {i : Nat}
-    {ℓp : ACLabel (goldilocksNode sp)} {d : DutyHead sp.n (List (FG.Att sp.n)) (Payload sp.n)}
-    {pay : Payload sp.n} (hc : tr.projAC.CallAt p i ℓp) (hcall : ℓp.call = .proposal)
-    (hd : (AC.acProposal sp (tr.projAC.state p i) ℓp.frame (tr.time i)).2 = some (d, pay))
-    (hti : tr.time i = sp.ts s) (hPQ : P.parent = some d.head.root)
-    {D : AC.Blk sp.n (List (FG.Att sp.n))} (hsD : ℓp.frame.Anc d.start D)
-    (hDQ : ℓp.frame.Anc D d.head)
-    (hviab : ∀ X, ℓp.frame.Anc D X → ℓp.frame.Anc X d.head → X ∈ ℓp.frame.viableHeads)
-    {y : Fin sp.n} {j : Nat} (hy : y ∈ H (tr.time j))
-    {ℓy : ACLabel (goldilocksNode sp)} {e : AC.Em sp (List (FG.Att sp.n))}
-    (hcy : AC.CastAt tr.projAC y j ℓy e) (hes : e.msg.slot = s)
-    (hdeadline : tr.time j = sp.ts s + sp.Δ)
-    (hib : tr.time i ≤ b) (hjb : tr.time j ≤ b)
-    {K : AC.CommitteeDict sp.n} (hKB : CommitteeFacts tr H K)
-    (hBK : CommitteeBoundsFrom tr H K 0 b) :
-    ∀ X, ℓp.frame.Anc D X → ℓp.frame.Anc X d.head →
-      Anc (tr.HonestBlocksAt H) (AC.getAnchor sp e.readPoint ℓy.frame (tr.time j)) X →
-      X ≠ d.head →
-      ∀ C, AC.IsBest sp (AC.headScore sp ℓp.frame (AC.View.ofLists pay) ((s : Int) - 1))
-          {B | B ∈ ℓp.frame.viableTree ℓp.frame.tree ∧ B.parent = some X.root ∧
-            AC.headEligible sp ℓp.frame (tr.time i) (AC.View.ofLists pay)
-              ((s : Int) - 1) B} C →
-        AC.IsBest sp (AC.headScore sp ℓy.frame (AC.mergedVoteView sp e.readPoint ℓy.frame s)
-            ((s : Int) - 1))
-          {B | B ∈ ℓy.frame.viableTree (AC.voterBlockTree sp e.readPoint ℓy.frame s) ∧
-            B.parent = some X.root ∧ AC.headEligible sp ℓy.frame (tr.time j)
-              (AC.mergedVoteView sp e.readPoint ℓy.frame s) ((s : Int) - 1) B} C := by
-  obtain ⟨hs0, hfcQ, hflQ⟩ := genesis_voter_facts hrun hnc hsync hF hinv hp hP hPs hc hcall hd
-    hti hy hcy hes hib hjb hKB hBK
-  exact suffix_agree_from hrun hnc (hsync.toFrom hrun) hp hP hPs hc hcall hd hti hPQ hsD hDQ hviab
-    hy hcy hes hdeadline hib hjb (genesis_start hs0) hfcQ hflQ
-
 /-- **No old child of `Q` is eligible at the voter** under growing faults, under the service from
 `a` with its catch-up before `a + κ ≤ t_{s−1}`, given that the voter's `F` is below `Q` and
 its head height floor is at most the height of every block of its tree above `Q` (the proposer
@@ -294,37 +248,6 @@ theorem old_child_ineligible_from {ini} (hrun : Growing.GoldilocksRun proposer d
     hd' hti hPQ hDQ hviab hy hcy' hes hsv hdeadline (le_min hib hij) (le_min hjb le_rfl)
     hfcQ' hflQ' hBv hBQ hBs
 
-/-- **No old child of `Q` is eligible at the voter** under growing faults (the form from
-`a = κ = 0`, with the old origins; the proposer honest at `t_s + Δ`, the voter at its vote). -/
-theorem old_child_ineligible_at {ini}
-    (hrun : Growing.GoldilocksRun proposer dg H tr ini)
-    (hnc : NoCollRun dg tr) {b : Time} (hsync : SleepyServiceBefore tr H ΔF b)
-    (hF : FaultyFail tr H b) (hinv : SleepyInvariantUpTo tr H b) {p : Fin sp.n} {k : Nat}
-    {P : AC.Blk sp.n (List (FG.Att sp.n))} {s : Nat} (hp : p ∈ H (sp.ts s + sp.Δ))
-    (hP : tr.ProposesAt p k P) (hPs : P.slot = s) {i : Nat}
-    {ℓp : ACLabel (goldilocksNode sp)} {d : DutyHead sp.n (List (FG.Att sp.n)) (Payload sp.n)}
-    {pay : Payload sp.n} (hc : tr.projAC.CallAt p i ℓp) (hcall : ℓp.call = .proposal)
-    (hd : (AC.acProposal sp (tr.projAC.state p i) ℓp.frame (tr.time i)).2 = some (d, pay))
-    (hti : tr.time i = sp.ts s)
-    (hPQ : P.parent = some d.head.root)
-    {D : AC.Blk sp.n (List (FG.Att sp.n))} (hDQ : ℓp.frame.Anc D d.head)
-    (hviab : ∀ X, ℓp.frame.Anc D X → ℓp.frame.Anc X d.head → X ∈ ℓp.frame.viableHeads)
-    {y : Fin sp.n} {j : Nat} (hy : y ∈ H (tr.time j))
-    {ℓy : ACLabel (goldilocksNode sp)} {e : AC.Em sp (List (FG.Att sp.n))}
-    (hcy : AC.CastAt tr.projAC y j ℓy e) (hes : e.msg.slot = s)
-    (hdeadline : tr.time j = sp.ts s + sp.Δ)
-    (hib : tr.time i ≤ b) (hjb : tr.time j ≤ b) {B : AC.Blk sp.n (List (FG.Att sp.n))}
-    (hBv : B ∈ ℓy.frame.viableTree (AC.voterBlockTree sp e.readPoint ℓy.frame s))
-    (hBQ : B.parent = some d.head.root) (hBs : B.slot < s)
-    {K : AC.CommitteeDict sp.n} (hKB : CommitteeFacts tr H K)
-    (hBK : CommitteeBoundsFrom tr H K 0 b) :
-    ¬ AC.headEligible sp ℓy.frame (tr.time j)
-      (AC.mergedVoteView sp e.readPoint ℓy.frame s) ((s : Int) - 1) B := by
-  obtain ⟨hs0, hfcQ, hflQ⟩ := genesis_voter_facts hrun hnc hsync hF hinv hp hP hPs hc hcall hd
-    hti hy hcy hes hib hjb hKB hBK
-  exact old_child_ineligible_from hrun hnc (hsync.toFrom hrun) hp hP hPs hc hcall hd hti hPQ hDQ
-    hviab hy hcy hes hdeadline hib hjb (genesis_start hs0) hfcQ hflQ hBv hBQ hBs
-
 /-- **`P` is in the voter's viable voter block tree** under growing faults, under the service from
 `a` with its catch-up before `a + κ ≤ t_{s−1}`, given that the voter's `F` is below `Q` and
 its head height floor is at most the height of every block of its tree above `Q` (the proposer
@@ -350,30 +273,6 @@ theorem proposal_at_voter_from {ini} (hrun : Growing.GoldilocksRun proposer dg H
     suffix_lift_from hrun hnc hsync hp hP hPs hc hd hti hy hcy hes hs hfcQ hflQ
   exact Compose.proposal_at_voter_of (hrun.upTo h0) (hnc.upTo _) hsv hpj hP' hPs hc' hd' hPQ
     hy hcy' hes (le_min hjb le_rfl) hfcQ' hflQ'
-
-/-- **`P` is in the voter's viable voter block tree** under growing faults (the form from
-`a = κ = 0`, with the old origins; the proposer honest at `t_s + Δ`, the voter at its vote). -/
-theorem proposal_at_voter_at {ini}
-    (hrun : Growing.GoldilocksRun proposer dg H tr ini)
-    (hnc : NoCollRun dg tr) {b : Time} (hsync : SleepyServiceBefore tr H ΔF b)
-    (hF : FaultyFail tr H b) (hinv : SleepyInvariantUpTo tr H b) {p : Fin sp.n} {k : Nat}
-    {P : AC.Blk sp.n (List (FG.Att sp.n))} {s : Nat} (hp : p ∈ H (sp.ts s + sp.Δ))
-    (hP : tr.ProposesAt p k P) (hPs : P.slot = s) {i : Nat}
-    {ℓp : ACLabel (goldilocksNode sp)} {d : DutyHead sp.n (List (FG.Att sp.n)) (Payload sp.n)}
-    {pay : Payload sp.n} (hc : tr.projAC.CallAt p i ℓp) (hcall : ℓp.call = .proposal)
-    (hd : (AC.acProposal sp (tr.projAC.state p i) ℓp.frame (tr.time i)).2 = some (d, pay))
-    (hti : tr.time i = sp.ts s)
-    (hPQ : P.parent = some d.head.root) {y : Fin sp.n} {j : Nat} (hy : y ∈ H (tr.time j))
-    {ℓy : ACLabel (goldilocksNode sp)} {e : AC.Em sp (List (FG.Att sp.n))}
-    (hcy : AC.CastAt tr.projAC y j ℓy e) (hes : e.msg.slot = s)
-    (hib : tr.time i ≤ b) (hjb : tr.time j ≤ b)
-    {K : AC.CommitteeDict sp.n} (hKB : CommitteeFacts tr H K)
-    (hBK : CommitteeBoundsFrom tr H K 0 b) :
-    P ∈ ℓy.frame.viableTree (AC.voterBlockTree sp e.readPoint ℓy.frame s) := by
-  obtain ⟨hs0, hfcQ, hflQ⟩ := genesis_voter_facts hrun hnc hsync hF hinv hp hP hPs hc hcall hd
-    hti hy hcy hes hib hjb hKB hBK
-  exact proposal_at_voter_from hrun hnc (hsync.toFrom hrun) hp hP hPs hc hd hti hPQ hy hcy hes
-    hjb (genesis_start hs0) hfcQ hflQ
 
 end Consensus.Goldilocks.Compose.Growing
 
