@@ -76,15 +76,15 @@ private theorem olderStatus_available {n : Nat} {Φ : Frame n} {B : Beacon n}
 /-- A PENDING arrival at a nonviable beacon cannot stop in the proposer's full
 domain, provided admitted FULL edges still have their ready payloads. -/
 private theorem pending_has_binding_child {sp : Goldilocks.AC.ACParams} {A : State sp.n}
-    {Φ : Frame sp.n} {B : Beacon sp.n} {slot : Nat} {anchor : Node}
-    {heads votes : Declaration sp.n Node} {ptc : PtcCount sp.n}
+    {Φ : Frame sp.n} {B : Beacon sp.n} {slot : Nat}
+    {votes : Declaration sp.n Node} {ptc : PtcCount sp.n}
     (hB : B ∈ Φ.viableTree Φ.tree) (hn : B ∉ Φ.viableHeads)
     (hco : Coherent Φ.tree)
     (hslots : ∀ X ∈ Φ.tree, X.slot < slot)
     (hbind : ∀ C ∈ Φ.tree, C.parent = some B.root →
       C.acPayload.parentPayload = none ∨ C.acPayload.parentPayload = some B.acPayload.bid.digest)
     (hready : ∀ C ∈ Φ.tree, ChildBinds B C .full → ReadyPayload B A.holds A.sampled id) :
-    let status := chooseStatus Φ anchor slot B heads ptc (AC.domain sp A Φ Φ.tree) A.holds id votes
+    let status := chooseStatus Φ slot B votes ptc (AC.domain sp A Φ Φ.tree) A.holds id
     ∃ C ∈ Φ.viableTree Φ.tree, ChildBinds B C status := by
   classical
   obtain ⟨hBt, hFB, W, hWt, hWv, hBW⟩ := hB
@@ -115,7 +115,7 @@ private theorem pending_has_binding_child {sp : Goldilocks.AC.ACParams} {A : Sta
 At a PENDING start or arrival the older split has a binding child; a
 refined anchor already witnesses a child of its own status if nonviable. -/
 private theorem proposer_headWalk_viable {sp : Goldilocks.AC.ACParams} {A : State sp.n}
-    {Φ : Frame sp.n} {slot : Nat} {anchor : Node} {heads : Declaration sp.n Node}
+    {Φ : Frame sp.n} {slot : Nat} {heads : Declaration sp.n Node}
     {ptc : Beacon sp.n → PtcCount sp.n} (hTree : Φ.tree.Finite) (hco : Coherent Φ.tree)
     (hslots : ∀ X ∈ Φ.tree, X.slot < slot)
     (hbind : ∀ X ∈ Φ.tree, ∀ C ∈ Φ.tree, C.parent = some X.root →
@@ -126,7 +126,7 @@ private theorem proposer_headWalk_viable {sp : Goldilocks.AC.ACParams} {A : Stat
     (hinit : initial = .pending ∨ AC.domain sp A Φ Φ.tree ⟨B.root, initial⟩)
     (hf : {D ∈ Φ.tree | B.slot ≤ D.slot}.ncard ≤ fuel) :
     ∃ W ∈ Φ.viableHeads,
-      (headWalk Φ anchor slot heads ptc heads (AC.domain sp A Φ Φ.tree) A.holds id
+      (headWalk Φ slot heads ptc (AC.domain sp A Φ Φ.tree) A.holds id
         fuel B initial).root = W.root := by
   classical
   have hFin (b : Beacon sp.n) : {D ∈ Φ.tree | b.slot ≤ D.slot}.Finite :=
@@ -138,7 +138,7 @@ private theorem proposer_headWalk_viable {sp : Goldilocks.AC.ACParams} {A : Stat
   | succ k ih =>
     let dom := AC.domain sp A Φ Φ.tree
     let st := if initial = .pending then
-      chooseStatus Φ anchor slot B heads (ptc B) dom A.holds id heads else initial
+      chooseStatus Φ slot B heads (ptc B) dom A.holds id else initial
     let score (D : Beacon sp.n) := heads.score (Extends Φ ⟨D.root, .pending⟩) true
     let ok (D : Beacon sp.n) := D ∈ Φ.tree ∧ dom ⟨D.root, .pending⟩ ∧ ChildBinds B D st ∧
       (B ∉ Φ.viableHeads ∨ D.slot = slot ∨ heads.participants.card < 2 * score D)
@@ -154,22 +154,22 @@ private theorem proposer_headWalk_viable {sp : Goldilocks.AC.ACParams} {A : Stat
         refine lt_of_le_not_ge (fun _ h' => ⟨h'.1, hD.2.2.1.2.1.le.trans h'.2⟩) ?_
         exact fun hsub => hD.2.2.1.2.1.not_ge (hsub ⟨hB.1, le_rfl⟩).2
       change ∃ W ∈ Φ.viableHeads, (if h' : Best then
-        headWalk Φ anchor slot heads ptc heads dom A.holds id k h'.choose .pending
+        headWalk Φ slot heads ptc dom A.holds id k h'.choose .pending
         else ⟨B.root, st⟩).root = W.root
       rw [dite_eq_left h]
       exact ih hX (Or.inl rfl) (by omega)
-    · have hwalk : headWalk Φ anchor slot heads ptc heads dom A.holds id (k + 1) B initial =
+    · have hwalk : headWalk Φ slot heads ptc dom A.holds id (k + 1) B initial =
           ⟨B.root, st⟩ := by
         change (if h' : Best then
-          headWalk Φ anchor slot heads ptc heads dom A.holds id k h'.choose .pending
+          headWalk Φ slot heads ptc dom A.holds id k h'.choose .pending
           else ⟨B.root, st⟩) = _
         exact dite_eq_right h
       by_cases hv : B ∈ Φ.viableHeads
       · exact ⟨B, hv, congrArg Node.root hwalk⟩
       have hc : ∃ C ∈ Φ.viableTree Φ.tree, ChildBinds B C st := by
         by_cases hp : initial = .pending
-        · simpa only [st, hp, ite_true] using pending_has_binding_child (A := A) (anchor := anchor)
-            (heads := heads) (votes := heads) (ptc := ptc B) hB hv hco hslots
+        · simpa only [st, hp, ite_true] using pending_has_binding_child (A := A)
+            (votes := heads) (ptc := ptc B) hB hv hco hslots
             (fun C hC => hbind B hB.1 C hC) (fun C hC => hready B hB.1 C hC)
         · obtain ⟨D, hD, hDr, hd⟩ := hinit.resolve_left hp
           obtain rfl : D = B := hco.1 hD.1 hB.1 hDr
@@ -257,7 +257,7 @@ theorem proposal_read_walk_parent_viable_of_F {ep : EpbsParams} {V : Type} [Fint
       have hfg : L.node.fg = _ := proposalRead_fg_of_pos r _ i hs
       exact proposalRead_readyPayload hB hs ((run_fullParentsReady r.2 i _).ready_of_binding
         (B := X₀) (C := C₀) (hfg ▸ hX.1) (hfg ▸ hC.1) hp))
-    (ptc := AC.splitCount sp A Φ (sp.slot t) true) (anchor := a) hin.1 hinit
+    (ptc := AC.splitCount sp A Φ (sp.slot t) true) hin.1 hinit
     (Set.ncard_le_ncard Set.inter_subset_left hf)
   have he : (AC.walk sp A Φ t true).2.1.root = W.root := by
     unfold AC.walk

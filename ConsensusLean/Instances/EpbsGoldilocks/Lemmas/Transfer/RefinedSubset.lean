@@ -831,7 +831,7 @@ theorem walk_eq_pending_of_proposer_checkpoint {sp : Goldilocks.AC.ACParams}
         (Goldilocks.AC.freeze sp (sp.slot q.time)) ∨
         ∃ C ∈ q.frame.tree, C.slot = sp.slot q.time ∧ q.frame.Anc W C))
     {c : Node} (hPrefixEnd : ∀ B ∈ q.frame.tree, c.root = B.root → c.status ≠ .pending →
-      chooseStatus q.frame aq (sp.slot q.time) B q.heads
+      chooseStatus q.frame (sp.slot q.time) B q.heads
         (AC.splitCount sp A q.frame (sp.slot q.time) false B) dq A.holds id = c.status)
     (hcQ : Extends q.frame c ⟨Q.root, .pending⟩)
     (hcReach : Extends q.frame c (AC.walk sp A q.frame q.time false).2.1)
@@ -883,7 +883,7 @@ theorem walk_eq_pending_of_proposer_checkpoint {sp : Goldilocks.AC.ACParams}
       hCastRooted Q hQ, W, ⟨hW, hWS⟩, hWv, hQW⟩⟩
     exact hQs.trans hCastTime.symm
   have hFinalStatus (hne : ap ≠ ⟨R.root, u⟩) :
-      chooseStatus p.frame ap (k + 1) R p.heads (AC.splitCount sp P p.frame (k + 1) true R)
+      chooseStatus p.frame (k + 1) R p.heads (AC.splitCount sp P p.frame (k + 1) true R)
         dp P.holds id = u := by
     obtain ⟨S, hS, _, hSr, hStatus⟩ :=
       proposer_walk_tip_status sp P p.frame p.time hRoot hFp hP hp
@@ -940,7 +940,7 @@ theorem walk_eq_pending_of_proposer_checkpoint {sp : Goldilocks.AC.ACParams}
     obtain rfl := hΦ.1 hB hR (Option.some.inj (hBind.1.symm.trans hBindQ.1))
     exact ⟨rfl, rfl, child_binding_unique hBind hBindQ⟩
   have hChosen (hne : ap ≠ ⟨B.root, st⟩) :
-      chooseStatus p.frame ap (k + 1) B p.heads (AC.splitCount sp P p.frame (k + 1) true B)
+      chooseStatus p.frame (k + 1) B p.heads (AC.splitCount sp P p.frame (k + 1) true B)
         dp P.holds id = st := by
     rcases (hSlots C hC).lt_or_eq with hCs | hCs
     · have hPrefix := hPrefixP
@@ -1094,7 +1094,7 @@ abbrev DeadlineReplaySubsetFor {sp : Goldilocks.AC.ACParams} (P A : State sp.n) 
     CastLiveBelow A q ⟨Q.root, .pending⟩ →
     (∀ B C st, B ∈ q.frame.tree → C ∈ q.frame.tree → ChildBinds B C st →
       Extends q.frame aq ⟨B.root, st⟩ → Extends q.frame ⟨C.root, .pending⟩ c →
-      chooseStatus q.frame aq (sp.slot q.time) B q.heads
+      chooseStatus q.frame (sp.slot q.time) B q.heads
         (AC.splitCount sp A q.frame (sp.slot q.time) false B) dq A.holds id = st) →
     (∀ B C st, B ∈ q.frame.tree → C ∈ q.frame.tree → ChildBinds B C st →
       Extends q.frame aq ⟨B.root, st⟩ → Extends q.frame ⟨C.root, .pending⟩ c →
@@ -1103,7 +1103,7 @@ abbrev DeadlineReplaySubsetFor {sp : Goldilocks.AC.ACParams} (P A : State sp.n) 
         q.heads.participants.card < 2 * score C) ∧
       ∀ D ∈ q.frame.tree, ChildBinds B D st → D ≠ C → score D < score C) →
     (∀ B ∈ q.frame.tree, c.root = B.root → c.status ≠ .pending →
-      chooseStatus q.frame aq (sp.slot q.time) B q.heads
+      chooseStatus q.frame (sp.slot q.time) B q.heads
         (AC.splitCount sp A q.frame (sp.slot q.time) false B) dq A.holds id = c.status) →
     (∀ B C, B ∈ q.frame.tree → C ∈ q.frame.tree → ChildBinds B C .empty →
       Extends p.frame c ⟨B.root, .empty⟩ →
@@ -1304,7 +1304,7 @@ theorem deadline_walk_of_proposer_replay_of_subset {V : Type} [Fintype V] [Decid
       (hcG : ∀ Z ∈ q.frame.tree, ∀ i, Extends q.frame c ⟨Z.root, i⟩ → q.frame.Anc G Z)
       (hcP : Extends p.frame c₀ c)
       (hEnd : ∀ B ∈ q.frame.tree, c.root = B.root → c.status ≠ .pending →
-        chooseStatus q.frame aq (sp.slot q.time) B q.heads
+        chooseStatus q.frame (sp.slot q.time) B q.heads
           (AC.splitCount sp A q.frame (sp.slot q.time) false B) dq A.holds id = c.status) :
       (AC.walk sp A q.frame q.time false).2.1 = ⟨Q.root, .pending⟩ := by
     -- share from the checkpoint's block on, where viability passes back to the proposer

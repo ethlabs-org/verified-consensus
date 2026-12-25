@@ -96,7 +96,7 @@ private theorem headWalk_crosses {n : Nat} {Φ : Frame n}
     {s : Nat} {H V : Declaration n Node} {P : Beacon n → PtcCount n} {dom : Node → Prop}
     {held : Envelope n → Prop} {C : Beacon n} (hC : C ∈ Φ.tree) (fuel : Nat) (B : Beacon n)
     (i : Status) (hB : B ∈ Φ.tree)
-    (hCw : Extends Φ ⟨C.root, .pending⟩ (headWalk Φ a s H P V dom held id fuel B i))
+    (hCw : Extends Φ ⟨C.root, .pending⟩ (headWalk Φ s V P dom held id fuel B i))
     (hCB : ¬ Φ.Anc C B) :
     ∃ B' ∈ Φ.tree, ∃ st, ChildBinds B' C st ∧ (B' ∉ Φ.viableHeads ∨ C.slot = s ∨
       V.participants.card < 2 * V.score (Extends Φ ⟨C.root, .pending⟩) true) := by
@@ -112,7 +112,7 @@ private theorem headWalk_crosses {n : Nat} {Φ : Frame n}
   | succ k ih =>
     unfold headWalk at hCw
     dsimp only at hCw
-    generalize (if i = .pending then chooseStatus Φ a s B H (P B) dom held id V else i) = st at hCw
+    generalize (if i = .pending then chooseStatus Φ s B V (P B) dom held id else i) = st at hCw
     split at hCw
     · rename_i hex
       obtain ⟨⟨hC', -, hbind, hgate⟩, -⟩ := hex.choose_spec

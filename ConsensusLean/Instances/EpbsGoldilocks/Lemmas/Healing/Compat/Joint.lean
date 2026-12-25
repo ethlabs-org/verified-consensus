@@ -478,7 +478,7 @@ theorem walk_root_mem (A : State sp.n) (Φ : Frame sp.n) (t : Time) (hF : Φ.F �
   unfold AC.walk
   dsimp only
   have hb := fun x => (AC.beacon_mem (sp := sp) (Φ := Φ) x).elim id (fun h => h ▸ hF)
-  exact root_of_extends ⟨_, hb _, rfl⟩ (headWalk_extends _ _ _ _ _ _ _ _ _ _ (hb _))
+  exact root_of_extends ⟨_, hb _, rfl⟩ (headWalk_extends _ _ _ _ _ _ _ _ (hb _))
 
 /-- **An emitted HEAD's target names a block of the frame** when the frame holds its root `F`:
 the target presents the walk's head, a deepest ready ancestor of it, or `⟨F, PENDING⟩`. -/

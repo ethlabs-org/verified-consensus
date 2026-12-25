@@ -101,21 +101,21 @@ theorem headWalk_reaches_of_steps (hTree : Φ.tree.Finite)
     {H V : Declaration n Node} {P : Beacon n → PtcCount n} {dom : Node → Prop}
     {held : Envelope n → Prop} {Q : Beacon n} (hQ : Q ∈ Φ.tree) {x₀ c z : Node}
     (hc : Extends Φ c ⟨Q.root, .pending⟩)
-    (hEnd : ∀ k, Extends Φ z (headWalk Φ a s H P V dom held id k Q .pending))
+    (hEnd : ∀ k, Extends Φ z (headWalk Φ s V P dom held id k Q .pending))
     (hStep : ∀ B C st, B ∈ Φ.tree → C ∈ Φ.tree → ChildBinds B C st →
       Extends Φ x₀ ⟨B.root, st⟩ → Extends Φ c ⟨B.root, st⟩ →
       Extends Φ ⟨C.root, .pending⟩ ⟨Q.root, .pending⟩ →
       let score (D : Beacon n) := V.score (Extends Φ ⟨D.root, .pending⟩) true
       let gate (D : Beacon n) := B ∉ Φ.viableHeads ∨ D.slot = s ∨ V.participants.card < 2 * score D
-      (x₀ ≠ ⟨B.root, st⟩ → chooseStatus Φ a s B H (P B) dom held id V = st) ∧
+      (x₀ ≠ ⟨B.root, st⟩ → chooseStatus Φ s B V (P B) dom held id = st) ∧
       (dom ⟨C.root, .pending⟩ ∧ gate C) ∧
       ∀ D ∈ Φ.tree, ChildBinds B D st → dom ⟨D.root, .pending⟩ → gate D →
         score D < score C ∨ (score D = score C ∧ C.root ≤ D.root))
     (fuel : Nat) (B : Beacon n) (i : Status) (hB : B ∈ Φ.tree) (hPrefix : Extends Φ x₀ ⟨B.root, i⟩)
     (hpath : Extends Φ ⟨B.root, i⟩ ⟨Q.root, .pending⟩)
     (hfuel : Confirmation.rank Φ ⟨Q.root, .pending⟩ ≤ Confirmation.rank Φ ⟨B.root, i⟩ + 2 * fuel)
-    (hReach : Extends Φ c (headWalk Φ a s H P V dom held id fuel B i)) :
-    Extends Φ z (headWalk Φ a s H P V dom held id fuel B i) := by
+    (hReach : Extends Φ c (headWalk Φ s V P dom held id fuel B i)) :
+    Extends Φ z (headWalk Φ s V P dom held id fuel B i) := by
   classical
   induction fuel generalizing B i with
   | zero =>
@@ -161,7 +161,7 @@ theorem headWalk_reaches_of_steps (hTree : Φ.tree.Finite)
       revert hReach
       rw [headWalk]
       dsimp only
-      generalize (if i = .pending then chooseStatus Φ a s B H (P B) dom held id V else i) = actual
+      generalize (if i = .pending then chooseStatus Φ s B V (P B) dom held id else i) = actual
       split
       · rename_i h
         intro hReach
@@ -175,7 +175,7 @@ theorem headWalk_reaches_of_steps (hTree : Φ.tree.Finite)
         exact (hbind.2.1.not_ge ((hRoot hD hB hDr) ▸ hCD)).elim
     obtain ⟨hStatus, ⟨hDom, hGate⟩, hBest⟩ :=
       hStep B C st hB hC hbind (hPrefix.trans hBi) hReplay hCQ
-    have hsel : (if i = .pending then chooseStatus Φ a s B H (P B) dom held id V else i) = st := by
+    have hsel : (if i = .pending then chooseStatus Φ s B V (P B) dom held id else i) = st := by
       by_cases hi : i = .pending
       · rw [ite_eq_left hi]
         refine hStatus fun he => hst ?_
@@ -198,7 +198,7 @@ theorem headWalk_reaches_of_steps (hTree : Φ.tree.Finite)
     simp only [hsel]
     let tail := if h : ∃ X, eligible X ∧ ∀ D, eligible D → score D < score X ∨
         (score D = score X ∧ X.root ≤ D.root) then
-      headWalk Φ a s H P V dom held id k h.choose .pending else ⟨B.root, st⟩
+      headWalk Φ s V P dom held id k h.choose .pending else ⟨B.root, st⟩
     change Extends Φ c tail → Extends Φ z tail
     dsimp only [tail]
     rw [dite_eq_left hex, hXC]
@@ -211,7 +211,7 @@ theorem headWalk_reaches (hTree : Φ.tree.Finite)
     {held : Envelope n → Prop} {b : Beacon n} (hb : b ∈ Φ.tree)
     (hStatus : ∀ B C st, B ∈ Φ.tree → C ∈ Φ.tree → ChildBinds B C st →
       Extends Φ ⟨C.root, .pending⟩ ⟨b.root, .pending⟩ →
-        chooseStatus Φ a s B H (P B) dom held id V = st)
+        chooseStatus Φ s B V (P B) dom held id = st)
     (hChild : ∀ B C st, B ∈ Φ.tree → C ∈ Φ.tree → ChildBinds B C st →
       Extends Φ ⟨C.root, .pending⟩ ⟨b.root, .pending⟩ →
       (dom ⟨C.root, .pending⟩ ∧ (B ∉ Φ.viableHeads ∨ C.slot = s ∨
@@ -221,7 +221,7 @@ theorem headWalk_reaches (hTree : Φ.tree.Finite)
     (fuel : Nat) (B : Beacon n) (i : Status) (hB : B ∈ Φ.tree)
     (hpath : Extends Φ ⟨B.root, i⟩ ⟨b.root, .pending⟩)
     (hfuel : Confirmation.rank Φ ⟨b.root, .pending⟩ ≤ Confirmation.rank Φ ⟨B.root, i⟩ + 2 * fuel) :
-    Extends Φ ⟨b.root, .pending⟩ (headWalk Φ a s H P V dom held id fuel B i) := by
+    Extends Φ ⟨b.root, .pending⟩ (headWalk Φ s V P dom held id fuel B i) := by
   refine headWalk_reaches_of_steps hTree hRoot hb (x₀ := ⟨B.root, i⟩) hpath
     (fun _ => headWalk_extends _ _ _ _ _ _ _ _ _ _ hb) ?_ fuel B i hB .refl hpath hfuel
     (headWalk_extends _ _ _ _ _ _ _ _ _ _ hB)
@@ -243,7 +243,7 @@ private theorem chooseStatus_of_majority {a : Node} {s : Nat} {H V : Declaration
     (hup : V.participants.card < 2 * V.score (Extends Φ ⟨B.root, st⟩) true)
     (hoff : ∀ u ≠ Status.pending, u ≠ st →
       V.score (Extends Φ ⟨B.root, u⟩) true < V.score (Extends Φ ⟨B.root, st⟩) true) :
-    chooseStatus Φ a s B H p dom held id V = st := by
+    chooseStatus Φ s B V p dom held id = st := by
   unfold chooseStatus ForkChoice.olderStatus
   rw [ite_eq_right (by omega), ite_eq_right (by omega)]
   dsimp only
@@ -273,7 +273,7 @@ theorem headWalk_majority (hTree : Φ.tree.Finite)
     (hDom : ∀ x, Extends Φ x ⟨b.root, j⟩ → dom x)
     {B : Beacon sp.n} {i : Status} (hB : B ∈ Φ.tree)
     (hpath : Extends Φ ⟨B.root, i⟩ ⟨b.root, .pending⟩) :
-    Extends Φ ⟨b.root, j⟩ (headWalk Φ a s H P V dom held id Φ.tree.ncard B i) := by
+    Extends Φ ⟨b.root, j⟩ (headWalk Φ s V P dom held id Φ.tree.ncard B i) := by
   have hsd := Finset.card_sdiff_add_card_eq_card hHs
   have hpS := Finset.card_le_card hPart
   have hbj : Extends Φ ⟨b.root, .pending⟩ ⟨b.root, j⟩ := split_extends hb _ _ fun h => (h rfl).elim
@@ -286,7 +286,7 @@ theorem headWalk_majority (hTree : Φ.tree.Finite)
       (extends_total hRoot hy hxy).elim h₂ h₁
   have split {B : Beacon sp.n} {st : Status} (hB : B ∈ Φ.tree) (hs : B.slot + 1 < s)
       (hst : st ≠ .pending) (hline : Extends Φ ⟨B.root, st⟩ ⟨b.root, j⟩) :
-      chooseStatus Φ a s B H (P B) dom held id V = st := by
+      chooseStatus Φ s B V (P B) dom held id = st := by
     have hu := up hline
     refine chooseStatus_of_majority hs hst (hDom _ hline) (by omega) fun u hu' hne => ?_
     have := down (fun h => hne (split_exclusive hRoot hB hu' h hline hst))
@@ -297,8 +297,8 @@ theorem headWalk_majority (hTree : Φ.tree.Finite)
   · by_cases hp : j = .pending
     · exact hp ▸ headWalk_extends _ _ _ _ _ _ _ _ _ _ hb
     · have hsel := split hb (hj hp) hp .refl
-      have he : headWalk Φ a s H P V dom held id k b .pending =
-          headWalk Φ a s H P V dom held id k b j := by
+      have he : headWalk Φ s V P dom held id k b .pending =
+          headWalk Φ s V P dom held id k b j := by
         cases k <;> rw [headWalk, headWalk] <;> simp only [hsel, ite_self, ite_true]
       exact he ▸ headWalk_extends _ _ _ _ _ _ _ _ _ _ hb
   · intro B C st hB hC hbind _ _ hCb

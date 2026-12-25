@@ -113,10 +113,8 @@ def ProposerVotersAgree : Prop := ∀ (r : (epbsSystem ep V).Run),
       (ScoreViewAgree C.acPayload.heads qy.heads →
         ∀ B ∈ qp.frame.tree, B.slot ≤ s →
         (dp ⟨B.root,.full⟩ ↔ dy ⟨B.root,.full⟩) → (dp ⟨B.root,.empty⟩ ↔ dy ⟨B.root,.empty⟩) →
-        let split := chooseStatus qy.frame ay (s+1) B qy.heads
-          (AC.splitCount sp Y qy.frame (s+1) false B) dy Y.holds id
-        (B.slot = s → ∀ status, ChildBinds B C status → split = status) ∧
-        (B.slot < s → chooseStatus qp.frame ap (s+1) B C.acPayload.heads
+        let split := chooseStatus qy.frame B qy.heads (AC.splitCount sp Y qy.frame (s+1) false B) dy Y.holds id (B.slot = s → ∀ status, ChildBinds B C status → split = status) ∧
+        (B.slot < s → chooseStatus qp.frame (s+1) B C.acPayload.heads
           (AC.splitCount sp P qp.frame (s+1) true B) dp P.holds id = split))))
 
 end Consensus.EpbsGoldilocks

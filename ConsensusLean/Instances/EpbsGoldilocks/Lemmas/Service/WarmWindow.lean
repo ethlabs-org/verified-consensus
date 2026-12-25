@@ -222,7 +222,7 @@ theorem deadline_prefix_of_frameWindow_warm_at {g : Time} {s₀ N : Nat}
     let sp := Family.params (Reads.atCut r y j)
     (∀ C D st, C ∈ q.frame.tree → D ∈ q.frame.tree → ChildBinds C D st →
       Extends q.frame aq ⟨C.root, st⟩ → Extends q.frame ⟨D.root, .pending⟩ ap →
-      chooseStatus q.frame aq (sp.slot q.time) C q.heads
+      chooseStatus q.frame (sp.slot q.time) C q.heads
         (AC.splitCount sp A q.frame (sp.slot q.time) false C) dq A.holds id = st) ∧
     (∀ C D st, C ∈ q.frame.tree → D ∈ q.frame.tree → ChildBinds C D st →
       Extends q.frame aq ⟨C.root, st⟩ → Extends q.frame ⟨D.root, .pending⟩ ap →
@@ -231,8 +231,7 @@ theorem deadline_prefix_of_frameWindow_warm_at {g : Time} {s₀ N : Nat}
         q.heads.participants.card < 2 * score D) ∧
       ∀ E ∈ q.frame.tree, ChildBinds C E st → E ≠ D → score E < score D) ∧
     (∀ C ∈ q.frame.tree, ap.root = C.root → ap.status ≠ .pending →
-      chooseStatus q.frame aq (sp.slot q.time) C q.heads
-        (AC.splitCount sp A q.frame (sp.slot q.time) false C) dq A.holds id = ap.status) := by
+      chooseStatus q.frame (sp.slot q.time) C q.heads (AC.splitCount sp A q.frame (sp.slot q.time) false C) dq A.holds id = ap.status) := by
   intro sp
   have hv := hh.clean.1
   have hΔ := r.1.ΔAC_pos
