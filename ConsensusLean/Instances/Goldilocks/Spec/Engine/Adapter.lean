@@ -9,8 +9,7 @@ public import ConsensusLean.Instances.Goldilocks.Spec.Node.Handlers
 
 The node supplies FG and AC transitions. The protocol supplies the wire format, signing roles
 and publication queues. The encoder shares the handler dispatch and delivery order,
-without assuming any AC message type or that the chosen polls suffice to release the emissions.
-`Ops` lists the steps of the resulting engine node. -/
+without assuming any AC message type or that the chosen polls suffice to release the emissions. -/
 
 namespace Consensus.Goldilocks.NodeAsChainShape
 
@@ -217,20 +216,6 @@ noncomputable def chainTo {Payload : Type} (header : NodeBlock P Payload → Hea
         (match b.parent.bind blocks with
           | some bp => chainTo header blocks fuel bp
           | none => []) ++ [header b]
-
-/-- Shape operations with a fixed wire type and an explicit state type. -/
-structure Ops (n : Nat) (K I B O State : Type) where
-  init : Fin n → (ShapeRole K → Bool) → State
-  clock : State → Time → State
-  propose : State → Slot → State × Option (ParentRef × I × List (ShapeObj n K I B))
-  pollPropose : State → Time → State × Option (ParentRef × Nat × I × List (ShapeObj n K I B))
-  poll : State → Time → State × Option (B × List (ShapeObj n K I B))
-  pollBatch : State → Time → State × List (B × List (ShapeObj n K I B))
-  gossip : State → Time → List (Msg (Header I) B × List (ShapeObj n K I B))
-  process : State → ShapeObj n K I B → List (Header I × Nat) → State
-  recordOwn : State → ShapeObj n K I B → List (Header I × Nat) → State
-  restore : Fin n → State → Time → State
-  out : O → State → Chain I
 
 end Consensus.Goldilocks.NodeAsChainShape
 
