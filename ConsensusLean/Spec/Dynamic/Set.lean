@@ -31,7 +31,7 @@ inductive RequestKind where
   | exit
   deriving DecidableEq
 
-/-- A decoded request: the owner's key slot, its kind and the owner's nonce. -/
+/-- A decoded request: the owner's key, its kind and the owner's nonce. -/
 structure Request (n : Nat) where
   owner : Fin n
   kind : RequestKind
@@ -39,7 +39,7 @@ structure Request (n : Nat) where
   deriving DecidableEq
 
 /-- The problem-fixed transaction format. `x` unpairs to `(o, rest)`: `o = 0` is ownerless,
-otherwise the owner is slot `o - 1`, which must exist. `rest` unpairs to `(k, nonce)`: `k = 0`
+otherwise the owner is key `o - 1`, which must exist. `rest` unpairs to `(k, nonce)`: `k = 0`
 is an exit and `k = a + 1` a deposit of amount `a`. Ownerless and malformed transactions are
 not requests.
 
@@ -53,7 +53,7 @@ def Request.decode (n : Nat) (x : Tx) : Option (Request n) :=
     some ⟨⟨o - 1, h.2⟩, if k = 0 then .exit else .deposit (k - 1), nonce⟩
   else none
 
-/-- Genesis membership: one unit per key slot. A setup-dependent seed would change only
+/-- Genesis membership: one unit per key. A setup-dependent seed would change only
 this definition. -/
 def genesis (n : Nat) : Weight (Fin n) := fun _ => 1
 
@@ -68,11 +68,8 @@ def applyRequest {n : Nat} (s : MemberState n) (q : Request n) : MemberState n :
       | .deposit a => s.1 q.owner + a
       | .exit => 0), s.2 ++ [(q.owner, q.nonce)])
 
-/-- Protocol key slots, fixed before a run chooses its key-to-person map. -/
-abbrev Slot (V : Type) [Fintype V] := Fin (Fintype.card V)
-
-/-- Read a slot vector over persons through the run's fixed key map. -/
-def pull (e : Slot V ≃ V) (w : Weight (Slot V)) : Weight V :=
+/-- The weight of each validator, from the weight of each key, through the run's fixed key map. -/
+def pull (e : Fin (Fintype.card V) ≃ V) (w : Weight (Fin (Fintype.card V))) : Weight V :=
   fun v => w (e.symm v)
 
 /-- The weights after applying the requests `H` in order to genesis. -/
