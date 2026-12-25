@@ -10,8 +10,8 @@ public import Mathlib.Tactic.Ring
 /-! # The Goldilocks node that the engine runs
 
 The node of `Spec/Node` over `goldilocksAC`, with what the execution model needs around it: its
-queues of messages to send, its reading of received objects, and its steps (`nodeOps`).
-`goldilocksFamily` (`Family.lean`) puts these steps into a `Model.Protocol`. Decisions
+queues of messages to send, its reading of received objects, and its steps. `goldilocksFamily`
+(`Family.lean`) puts these steps into a `Model.Protocol`. Decisions
 (`docs/decisions.md` §"Goldilocks model choices"):
 
 * **Digest.** The engine hashes the header; the node's digest is `dgOf hash g`
@@ -342,27 +342,12 @@ noncomputable def restore (k : Fin sp.n)
   NodeAsChainShape.restore (nodeAdapter sp binding) k d t
 
 variable (sp) in
-/-- The Goldilocks engine operations at fixed protocol parameters and voting roles. -/
-noncomputable def nodeOps (binding : VoteBinding)
-    (sign : Fin sp.n → Time → Bool := fun _ _ => true)
-    (release : Fin sp.n → Time → Bool := fun _ _ => true) :
-    NodeAsChainShape.Ops sp.n binding.Kind Info Body Out (State sp binding) where
-  init k holds := ⟨k, Node.initWith (goldilocksNode sp)
-    (binding.installVote holds (goldilocksNode sp).initial),
+/-- The state of validator `k` before its first tick: the initial node state, with the vote
+permission that the binding derives from the roles it holds. -/
+noncomputable def initState (binding : VoteBinding) (k : Fin sp.n)
+    (holds : ShapeRole binding.Kind → Bool) : State sp binding :=
+  ⟨k, Node.initWith (goldilocksNode sp) (binding.installVote holds (goldilocksNode sp).initial),
     0, [], [], false, fun _ => none, [], [], [], false⟩
-  clock st t := { st with now := t, ticked := false }
-  propose := propose
-  pollPropose st _ := ({ nodeTick st sign with ticked := true }, none)
-  poll st t := poll st t release
-  pollBatch st t := pollBatch st t release
-  gossip st _ :=
-    match st.relayBuf with
-    | [] => []
-    | cs => [(.data .relay, cs)]
-  process := process
-  recordOwn := recordOwn
-  restore := restore
-  out g st := outOf st.node st.now g
 
 /-! ## The parameters -/
 
