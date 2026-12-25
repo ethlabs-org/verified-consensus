@@ -370,6 +370,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Outage.RestoredCastS
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Outage.RestoredStatusDomain
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Outage.Timing
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.OwnHeadProvenance
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadInclusion.Defs
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadReceipt
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.ProposerTally
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Provenance.Attest
