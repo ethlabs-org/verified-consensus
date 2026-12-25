@@ -40,21 +40,6 @@ private theorem VotedStep.guard {sp : Goldilocks.AC.ACParams} {self : Fin sp.n} 
     A.voted ≤ out.1.voted ∧ out.1.voted ≤ s := by
   rcases h.1 with h | h <;> omega
 
-/-- A receipt pools no HEAD of a later slot. -/
-private theorem receive_heads {sp : Goldilocks.AC.ACParams} {A : State sp.n} {t : Time}
-    {m : Message sp.n} {e} (he : e ∈ (receive sp A t m).heads) :
-    e ∈ A.heads ∨ e.1.slot ≤ sp.slot t := by
-  cases m with
-  | head a =>
-    simp only [receive, Pool.receive] at he
-    split at he
-    · rename_i h
-      rcases List.mem_cons.mp he with rfl | he
-      exacts [.inr h.2.1, .inl he]
-    · exact .inl he
-  | envelope | bid => simp only [receive] at he; split at he <;> exact .inl he
-  | ptc | observation => exact .inl he
-
 private theorem tryHead_votedStep (sp : Goldilocks.AC.ACParams) (A : State sp.n)
     (Φ : Frame sp.n) (t : Time) (self : Fin sp.n) :
     VotedStep self (sp.slot t) A (tryHead sp A Φ t self) := by
@@ -75,7 +60,7 @@ private theorem tryHead_votedStep (sp : Goldilocks.AC.ACParams) (A : State sp.n)
   refine ⟨.inr hv, fun e he => ?_, List.forall_mem_singleton.mpr
     ⟨fun _ h => (by cases h), fun a ha => by cases ha; exact ⟨rfl, rfl, hv⟩⟩⟩
   rw [optimistic_heads] at he
-  exact (receive_heads he).imp_left (hw ▸ ·)
+  exact (receive_heads sp he).imp (hw ▸ ·) (·.2.2)
 
 /-- **What a call does to the votes** (`VotedStep`). -/
 theorem step_votes (sp : Goldilocks.AC.ACParams) (A : State sp.n) (Φ : Frame sp.n) (t : Time)
@@ -95,7 +80,7 @@ theorem step_votes (sp : Goldilocks.AC.ACParams) (A : State sp.n) (Φ : Frame sp
       VotedStep self (sp.slot t) A (U, []) := votedStep_nil self _ hv hh
   cases c with
   | message m => exact head _ ((optimistic_voted ..).trans (receive_voted ..)) fun e he =>
-      receive_heads (A := eraseState A) (optimistic_heads .. ▸ he)
+      (receive_heads sp (A := eraseState A) (optimistic_heads .. ▸ he)).imp_right (·.2.2)
   | block B => exact head _ ((optimistic_voted ..).trans (by split <;> rfl)) fun e he => .inl (by
       rw [optimistic_heads] at he; split at he <;> exact he)
   | toFG => exact quiet rfl rfl

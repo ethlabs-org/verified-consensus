@@ -197,30 +197,15 @@ theorem receipts_message (L : Local ep p) (origin) (m : Message p.n) :
       (Goldilocks.Node.onMessage L.key L.node L.time m)).node.ac.observations =
       (AC.receive (params L) (eraseState L.node.ac) L.time m).observations :=
     onMessage_observations L m
+  obtain ⟨_, _, _, es, pl, hr, -, -, -, hE, hO⟩ :=
+    AC.receive_eq (params L) (eraseState L.node.ac) L.time m
   refine ⟨rfl, ?_⟩
-  rw [h, ho]
-  cases m <;> simp only [AC.receive]
-  case envelope P =>
-    split
-    · exact ⟨fun _ h => h, fun _ hx => Or.inl hx, fun _ h => h, fun _ hx hn => (hn hx).elim,
-        fun _ hx => Or.inl hx⟩
-    · rename_i hn
-      refine ⟨fun _ hx => List.mem_cons_of_mem _ hx, fun x hx =>
-        (List.mem_cons.mp hx).elim (fun h => Or.inr ⟨congrArg Prod.snd h,
-          h ▸ fun hg => hn (.inr hg)⟩) Or.inl, ?_, fun x hx hx' => ?_, fun x hx => ?_⟩
-      · split
-        · exact fun _ h => h
-        · exact fun _ h => List.mem_cons_of_mem _ h
-      · obtain rfl : x = (P, L.time) := (List.mem_cons.mp hx).resolve_right hx'
-        split
-        · rename_i hs; exact hs
-        · exact ⟨L.time, List.mem_cons_self⟩
-      · split at hx
-        · exact Or.inl hx
-        · exact (List.mem_cons.mp hx).elim (fun h => Or.inr (congrArg Prod.snd h)) Or.inl
-  all_goals (try split) <;>
-    exact ⟨fun _ h => h, fun _ hx => Or.inl hx, fun _ h => h, fun _ hx hn => (hn hx).elim,
-      fun _ hx => Or.inl hx⟩
+  rw [h, ho, hr]
+  exact ⟨List.subset_append_right _ _,
+    fun x hx => (List.mem_append.mp hx).symm.imp_right fun hx => ⟨(hE x hx).2.1, (hE x hx).2.2.1⟩,
+    List.subset_append_right _ _,
+    fun x hx hn => (hE x ((List.mem_append.mp hx).resolve_right hn)).2.2.2,
+    fun x hx => (List.mem_append.mp hx).symm.imp_right fun hx => (hO x hx).1⟩
 
 /-- **Every step of the node keeps the receipts.** -/
 private theorem receipts_inv (L : Local ep p) : DutyInv AnyObj (Receipts L) where

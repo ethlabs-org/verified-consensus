@@ -16,6 +16,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Joint
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.LockMove
 import Mathlib.Tactic.Ring
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 
 /-! # The proposer's readiness of a rival FULL edge
 
@@ -133,14 +134,7 @@ private theorem env_step_stamp (A : State sp.n) (Φ : Frame sp.n) (t : Time) (i 
     change x ∈ (AC.tryHead sp (AC.optimistic sp (AC.receive sp (eraseState A) t m)
       (eraseFrame Φ) t) (eraseFrame Φ) t i).1.envelopes at hx
     rw [tryHead_envelopes, optimistic_envelopes] at hx
-    cases m with
-    | envelope P =>
-      simp only [AC.receive] at hx
-      split at hx
-      · exact Or.inl hx
-      · exact (List.mem_cons.mp hx).elim (fun h => Or.inr (h ▸ rfl)) Or.inl
-    | bid _ => simp only [AC.receive] at hx; split at hx <;> exact Or.inl hx
-    | _ => exact Or.inl hx
+    exact (AC.receive_envelopes sp hx).imp_right (·.2.1)
   | block B =>
     change x ∈ (AC.tryHead sp (AC.optimistic sp _ (eraseFrame Φ) t) (eraseFrame Φ) t i).1.envelopes
       at hx

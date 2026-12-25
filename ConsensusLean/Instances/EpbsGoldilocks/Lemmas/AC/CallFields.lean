@@ -126,6 +126,96 @@ section Outcomes
 
 variable (sp : ACParams) {A : State sp.n} {Φ : Frame sp.n} {t : Time}
 
+/-- **A receipt** adds at most the message `m` itself, stamped now, to its own pool. A received
+envelope also stamps its payload, unless the payload already has a stamp. -/
+theorem receive_eq (A : State sp.n) (t : Time) (m : Message sp.n) :
+    ∃ hs ps os es pl, receive sp A t m = {A with
+        heads := hs ++ A.heads, ptc := ps ++ A.ptc, offers := A.offers ++ os
+        envelopes := es ++ A.envelopes, observations := pl ++ A.observations} ∧
+      (∀ e ∈ hs, m = .head e.1 ∧ e.2 = t ∧ e.1.slot ≤ sp.slot t) ∧
+      (∀ e ∈ ps, m = .ptc e.1 ∧ e.2 = t ∧ e.1.slot ≤ sp.slot t) ∧
+      (∀ b ∈ os, m = .bid b) ∧
+      (∀ e ∈ es, m = .envelope e.1 ∧ e.2 = t ∧ e.1.root ≠ sp.genesisRoot ∧
+        ∃ u, ((⟨e.1.slot, e.1.root, e.1.payload⟩ : SampleObs), u) ∈ pl ++ A.observations) ∧
+      ∀ o ∈ pl, o.2 = t ∧ ∃ P, m = .envelope P ∧ o.1 = ⟨P.slot, P.root, P.payload⟩ := by
+  classical
+  have pool {α : Type} (P : Pool sp.n α) (v : Ballot sp.n α) : ∃ l,
+      P.receive sp t (fun _ => True) v = l ++ P ∧ ∀ e ∈ l, e = (v, t) ∧ v.slot ≤ sp.slot t := by
+    unfold Pool.receive
+    dsimp only
+    split
+    · rename_i h
+      exact ⟨[(v, t)], rfl, List.forall_mem_singleton.mpr ⟨rfl, h.2.1⟩⟩
+    · exact ⟨[], rfl, List.forall_mem_nil _⟩
+  have none {α : Type} {Q : α → Prop} : ∀ e ∈ ([] : List α), Q e := List.forall_mem_nil _
+  cases m with
+  | head v =>
+    obtain ⟨l, hl, h⟩ := pool A.heads v
+    refine ⟨l, [], [], [], [], ?_, fun e he => ?_, none, none, none, none⟩
+    · simp only [receive, hl, List.nil_append, List.append_nil]
+    · obtain ⟨rfl, hs⟩ := h e he
+      exact ⟨rfl, rfl, hs⟩
+  | ptc v =>
+    obtain ⟨l, hl, h⟩ := pool A.ptc v
+    refine ⟨[], l, [], [], [], ?_, none, fun e he => ?_, none, none, none⟩
+    · simp only [receive, hl, List.nil_append, List.append_nil]
+    · obtain ⟨rfl, hs⟩ := h e he
+      exact ⟨rfl, rfl, hs⟩
+  | bid b =>
+    simp only [receive]
+    split
+    · exact ⟨[], [], [], [], [], by simp, none, none, none, none, none⟩
+    · exact ⟨[], [], [b], [], [], by simp, none, none, List.forall_mem_singleton.mpr rfl, none,
+        none⟩
+  | envelope P =>
+    simp only [receive]
+    split
+    · exact ⟨[], [], [], [], [], by simp, none, none, none, none, none⟩
+    rename_i hn
+    split
+    · rename_i hs
+      exact ⟨[], [], [], [(P, t)], [], by simp, none, none, none,
+        List.forall_mem_singleton.mpr ⟨rfl, rfl, fun h => hn (.inr h), hs⟩, none⟩
+    · exact ⟨[], [], [], [(P, t)], [(⟨P.slot, P.root, P.payload⟩, t)], by simp, none, none, none,
+        List.forall_mem_singleton.mpr ⟨rfl, rfl, fun h => hn (.inr h), t, List.mem_cons_self⟩,
+        List.forall_mem_singleton.mpr ⟨rfl, P, rfl, rfl⟩⟩
+  | observation _ => exact ⟨[], [], [], [], [], by simp [receive], none, none, none, none, none⟩
+
+/-- A HEAD in the pool after a receipt was there, or is the received one, stamped now. -/
+theorem receive_heads {A : State sp.n} {t : Time} {m : Message sp.n} {e}
+    (he : e ∈ (receive sp A t m).heads) :
+    e ∈ A.heads ∨ m = .head e.1 ∧ e.2 = t ∧ e.1.slot ≤ sp.slot t := by
+  obtain ⟨hs, _, _, _, _, h, hh, -⟩ := receive_eq sp A t m
+  rw [h] at he
+  exact (List.mem_append.mp he).symm.imp_right (hh e)
+
+/-- An envelope held after a receipt was held, or is the received one, stamped now. -/
+theorem receive_envelopes {A : State sp.n} {t : Time} {m : Message sp.n} {e}
+    (he : e ∈ (receive sp A t m).envelopes) :
+    e ∈ A.envelopes ∨ m = .envelope e.1 ∧ e.2 = t ∧ e.1.root ≠ sp.genesisRoot := by
+  obtain ⟨_, _, _, es, _, h, -, -, -, hE, -⟩ := receive_eq sp A t m
+  rw [h] at he
+  exact (List.mem_append.mp he).symm.imp_right fun he =>
+    let ⟨h₁, h₂, h₃, _⟩ := hE e he; ⟨h₁, h₂, h₃⟩
+
+/-- A payload stamp after a receipt was there, or is that of the received envelope. -/
+theorem receive_observations {A : State sp.n} {t : Time} {m : Message sp.n} {o}
+    (ho : o ∈ (receive sp A t m).observations) :
+    o ∈ A.observations ∨ o.2 = t ∧ ∃ P, m = .envelope P ∧ o.1 = ⟨P.slot, P.root, P.payload⟩ := by
+  obtain ⟨_, _, _, _, pl, h, -, -, -, -, hO⟩ := receive_eq sp A t m
+  rw [h] at ho
+  exact (List.mem_append.mp ho).symm.imp_right (hO o)
+
+/-- A receipt keeps every pooled ballot, envelope and payload stamp. -/
+theorem receive_sub (A : State sp.n) (t : Time) (m : Message sp.n) :
+    A.heads ⊆ (receive sp A t m).heads ∧ A.ptc ⊆ (receive sp A t m).ptc ∧
+      A.envelopes ⊆ (receive sp A t m).envelopes ∧
+      A.observations ⊆ (receive sp A t m).observations := by
+  obtain ⟨_, _, _, _, _, h, -⟩ := receive_eq sp A t m
+  rw [h]
+  exact ⟨List.subset_append_right _ _, List.subset_append_right _ _,
+    List.subset_append_right _ _, List.subset_append_right _ _⟩
+
 /-- **An optimistic step** changes the locks and the confirmation and adds at most one tally, of its
 read. -/
 theorem optimistic_eq (A : State sp.n) (Φ : Frame sp.n) (t : Time) :
