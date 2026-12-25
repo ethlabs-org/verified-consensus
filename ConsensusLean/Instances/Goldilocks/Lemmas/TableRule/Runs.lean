@@ -50,9 +50,9 @@ theorem quorum_rule (Q : QuorumRule gp.n) : M.quorum { gp with quorum := Q } = M
     funext c A
     unfold quorum tables
     dsimp only
-    have hr := M.run_rule gp Q c
+    have hr := M.run_rule gp Q c.dropLast
     rw [hr]
-    cases M.run gp c <;> rfl
+    cases M.run gp c.dropLast <;> rfl
   cases h1 : M.quorum { gp with quorum := Q }
   cases h2 : M.quorum gp
   simp only [h1, h2] at h

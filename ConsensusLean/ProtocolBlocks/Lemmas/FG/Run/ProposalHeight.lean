@@ -185,7 +185,8 @@ theorem proposal_crosses {W : NodeBlock P ACP} (hW : W ∈ st.tree)
     have hAj := hj_lt_h hr hA
     have hAT := Goldilocks.Healing.Th_eq_of_anc hr hAYp (by dsimp only at hAlt; omega)
     refine P.fg.quorum.on_mono (fun v hv => ?_)
-      (sameEntryAs_iff.1 hsame A hA (by dsimp only at hAlt; omega) (by rw [← hAT, hYpT, hWT]) _ hQf)
+      (sameEntryAs_iff.1 hsame A hA (by dsimp only at hAlt; omega) (by rw [← hAT, hYpT, hWT])
+        _ _ _ hQf)
     obtain ⟨a, ha, rfl, hfa⟩ := hvf v hv
     rw [hYhF, hYF, hYpj, hYpJ, ← hWj, ← hWJ] at hfa
     obtain ⟨Z, hZ, hZY, haZ⟩ := held_chainAtts hr hY
