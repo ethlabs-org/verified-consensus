@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Milestones.SysOf
 public import ConsensusLean.Instances.EpbsGoldilocks.Statements.Correct
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.ReadSource
 import ConsensusLean.Lemmas.Model.Invented
