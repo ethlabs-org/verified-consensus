@@ -69,7 +69,7 @@ parent is viable in the proposer's store, and it carries that store's proposal a
 theorem goldilocks_proposal_height {cm : Time → Finset (Fin sp.n)}
     {lo hi : Time}
     {M u : Nat} {isTop : Prop} {J B : AC.Blk sp.n (List (FG.Att sp.n))} {z : Fin sp.n}
-    {kB : Nat} (hrun : (goldilocksRunInterface sp sign G).Run cm proposer dg H tr)
+    {kB : Nat} (hrun : (goldilocksRunInterface sp sign).Run cm proposer dg H tr)
     (hnc : Compose.NoCollRun dg tr) (_hframe : FrameWindow tr H lo hi M isTop J)
     (hz : z ∈ H (sp.toParams.slotTime u)) (_hdes : z = proposer u) (hP : tr.ProposesAt z kB B)
     (hBs : B.slot = u) (_hlo : lo ≤ sp.toParams.slotTime u)
@@ -121,10 +121,10 @@ committee facts, sizes and positivity are the run's, under collision freedom. No
 other premise is read. -/
 theorem committeeHalf_of_committeeFaults {cm : Time → Finset (Fin sp.n)} {βK : ℚ} {g b : Time}
     (hβ : βK ≤ 1 / 2)
-    (hrun : (goldilocksRunInterface sp sign G).Run cm proposer dg H tr)
+    (hrun : (goldilocksRunInterface sp sign).Run cm proposer dg H tr)
     (hnc : Compose.NoCollRun dg tr) (hcf : CommitteeFaultsUpTo (P := sp.toParams) βK cm H g b) :
     Healing.Growing.CommitteeHalfUpTo tr H (dictOfTime sp cm) g b := by
-  obtain ⟨-, hpos, -, hfacts, -, -⟩ := (goldilocksRunInterface_run_iff cm).mp hrun
+  obtain ⟨-, hpos, -, hfacts, -⟩ := (goldilocksRunInterface_run_iff cm).mp hrun
   exact .of_faults (hfacts hnc) hpos hβ hcf
 
 /-- **The `report_follow` field** at the Goldilocks run interface: after warmup the proposal is
@@ -133,8 +133,8 @@ later honest proposal heads (`Shadow.PU.Growing.proposal_report_follow_delayed_a
 theorem goldilocks_report_follow {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     {hold : Time} {g ΔF b : Time}
     {s₀ N u M : Nat} {isTop : Prop} {J B : AC.Blk sp.n (List (FG.Att sp.n))} {z : Fin sp.n}
-    {kB : Nat} (hβ : βK ≤ 1 / 2)
-    (hrun : (goldilocksRunInterface sp sign G).Run cm proposer dg H tr)
+    {kB : Nat} (hgap : SignGapAt sp.toParams sign G 0) (hβ : βK ≤ 1 / 2)
+    (hrun : (goldilocksRunInterface sp sign).Run cm proposer dg H tr)
     (hp : Premises tr H cm βK proposer dg (fun v => v.val) g ΔF b hold)
     (hframe : FrameWindow tr H (sp.toParams.slotTime s₀)
       (shiftDelay sp.toParams G (sp.toParams.slotTime N + 2 * sp.toParams.Δ)) M isTop J)
@@ -149,7 +149,7 @@ theorem goldilocks_report_follow {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
         ∀ x, u + (3 + (G + 3) / 4) ≤ x → x ≤ N → ∀ w c d, w ∈ H (tr.time c) →
           ProposalHeadAt tr w c d → tr.time c = sp.toParams.slotTime x →
           Anc (tr.HonestBlocksAt H) R d.head := by
-  obtain ⟨hr, -, -, -, hcal, hgap⟩ := (goldilocksRunInterface_run_iff cm).mp hrun
+  obtain ⟨hr, -, -, -, hcal⟩ := (goldilocksRunInterface_run_iff cm).mp hrun
   have hK := committeeHalf_of_committeeFaults hβ hrun hp.noColl hp.committee
   intro y hy
   have hts (s : Nat) : sp.toParams.slotTime s = sp.ts s := by
@@ -187,11 +187,11 @@ theorem goldilocks_report_follow {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
 
 /-- The Goldilocks healing witness, with the committee-start run interface and the exact
 warmup, follow, drain and joined stored-fast-lock origin equations. -/
-theorem goldilocks_ac_healing {Rg : Nat}
+theorem goldilocks_ac_healing {Rg : Nat} (hgap : SignGapAt sp.toParams sign G 0)
     (hδ : 3 + (G + 3) / 4 ≤ sp.toParams.δt) :
     goldilocksACHealing sp sign G Rg := by
   let O : ACHealing (goldilocksNode sp) (fun v => v.val)
-      (goldilocksRunInterface sp sign G) ((Rg : Time) * sp.Δ) :=
+      (goldilocksRunInterface sp sign) ((Rg : Time) * sp.Δ) :=
     { warmup := 2 * sp.k
       follow := 3 + (G + 3) / 4
       reportDelay := G
@@ -200,9 +200,9 @@ theorem goldilocks_ac_healing {Rg : Nat}
       follow_le := fun _ _ => hδ
       report_in_frame := goldilocks_report_in_frame
       proposal_height := goldilocks_proposal_height
-      report_follow := goldilocks_report_follow
+      report_follow := goldilocks_report_follow hgap
       heal_after_reset := goldilocks_heal_after_reset }
-  exact ⟨goldilocksRunInterface sp sign G, O, goldilocksRunInterface_data,
+  exact ⟨goldilocksRunInterface sp sign, O, goldilocksRunInterface_data,
     rfl, rfl, rfl, rfl, rfl⟩
 
 end Consensus.Goldilocks.Generic

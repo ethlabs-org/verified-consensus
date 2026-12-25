@@ -10,6 +10,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.Occurs
 import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.Offline
 import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.View
 import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.ContractDefs
+import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.SleepyNumbers
 import ConsensusLean.Instances.Goldilocks.Proofs.Always.Main
 import ConsensusLean.Lemmas.Model.OneRun
 
@@ -24,7 +25,7 @@ accountability, and turns a bound on the weight of the tables in use into the fa
 node, and `goldilocks_with` about the sets that it shows. -/
 
 namespace Consensus.Goldilocks.TableRule
-open Model AsChainShape
+open Model AsChainShape Obligations
 
 variable {M : Mechanism} {r : Nat}
 
@@ -62,6 +63,7 @@ theorem goldilocks_split (hM : M.HandsOver) (one : 1 ≤ r) (settles : M.Settles
         goldilocks_changesOccur one S hS hM settles A V hn hr fun _ rho hv hc i =>
           goldilocks_healthyRows hM hS A hn rho hv hc i 0⟩⟩⟩,
     fun V _ _ hn E rho hs g hg => goldilocks_shared_accountable S hS hM E hn hα rho hs hg⟩
+  have hK := sleepyNumbers S A
   have acc := fun g hg => goldilocks_shared_accountable S hS hM E hn
     (K := goldilocksAdvert A) (g := g) hα rho hs hg
   refine ⟨goldilocks_always rho hs fun g hg => (acc g hg).imp_left fun h => h.1.weight, {
@@ -69,11 +71,11 @@ theorem goldilocks_split (hM : M.HandsOver) (one : 1 ≤ r) (settles : M.Settles
     read := fun g hg => (acc g hg).imp_left fun h _ _ hi _ hx => h.2.mem hi hx },
     or_failure_of_valid hs fun hv hc => ⟨{
       sleepySafe := fun cap g hcap hg h =>
-        (goldilocks_sleepySafe S hS A rho hn hv cap g hcap hg h).resolve_right hc
+        (goldilocks_sleepySafe S hS hK rho hn hv cap g hcap hg h).resolve_right hc
       sleepyLive := fun cap g hcap hg i h led =>
-        (goldilocks_sleepyLive S hS A rho hn hv cap g hcap hg i h led).resolve_right hc
+        (goldilocks_sleepyLive S hS hK rho hn hv cap g hcap hg i h led).resolve_right hc
       persists := fun g hg T b₀ b₁ h =>
-        (goldilocks_persists S hS A rho hn hv g hg T b₀ b₁ h).resolve_right hc }, {
+        (goldilocks_persists S hS hK rho hn hv g hg T b₀ b₁ h).resolve_right hc }, {
       healthyLive := fun cap g hg i gst h led =>
         (goldilocks_healthyLive S hS hM A rho hv cap g hg i gst h led).resolve_right hc
       healedSafe := fun cap g hcap hg i gst h led =>
@@ -98,23 +100,34 @@ theorem goldilocks_alwaysCorrect (hM : M.HandsOver) (S : Setup) (hS : S.quorum =
     requestsRead_view fun hn g hg => (h hn g hg).imp_left
       fun q _ _ hi _ hx => q.2.mem hi hx⟩
 
+/-- **The sleepy guarantees need no assumption set**, and no fact about the policy. -/
+theorem goldilocks_sleepyViews (S : Setup) (hS : S.quorum = M.quorum) :
+    Dynamic.SleepyCorrect (goldilocksLeaders S) (goldilocksSleepyAdvert S)
+      (views M (goldilocksHost S)) := by
+  intro V _ _ E rho hs
+  have hK := sleepyNumbers_every S
+  rcases Nat.eq_zero_or_pos (Fintype.card V) with h0 | hn
+  · have : IsEmpty V := Fintype.card_eq_zero_iff.1 h0
+    exact Or.inl sleepyRun_empty
+  · refine or_failure_of_valid hs fun hv hc => ⟨?_, ?_, ?_⟩
+    · exact fun c g hf hg x => (goldilocks_sleepySafe S hS hK rho hn hv c g hf hg
+        ((regimes_sleepy hn).1 x)).resolve_right hc
+    · exact fun c g hf hg i x led => (goldilocks_sleepyLive S hS hK rho hn hv c g hf hg i
+        ((regimes_sleepy hn).1 x) led).resolve_right hc
+    · exact fun g hg T b₀ b₁ x => (goldilocks_persists S hS hK rho hn hv g hg T b₀ b₁
+        ((regimes_outage hn).1 x)).resolve_right hc
+
 /-- **Goldilocks is correct with every policy that hands over and settles.** -/
 theorem goldilocks_with (hM : M.HandsOver) (one : 1 ≤ r) (settles : M.Settles r) :
     GoldilocksWith M r := by
   refine ⟨fun c => by cases c <;> rfl, fun S => ?_⟩
   intro L N W
   refine ⟨fun pub hn => ⟨rfl, host_counts rfl⟩,
-    goldilocks_alwaysCorrect hM (withPolicy M S) rfl, fun A => ?_⟩
+    goldilocks_alwaysCorrect hM (withPolicy M S) rfl,
+    goldilocks_sleepyViews (withPolicy M S) rfl, fun A => ?_⟩
   intro K D
   obtain ⟨⟨-, ho, -, -, -, h⟩, -⟩ := goldilocks_split hM one settles (withPolicy M S) rfl A
-  refine ⟨ho, fun V _ _ E rho hs => ?_, fun V _ _ E rho hs => ?_, fun V _ _ hr => ?_⟩
-  · rcases Nat.eq_zero_or_pos (Fintype.card V) with h0 | hn
-    · have : IsEmpty V := Fintype.card_eq_zero_iff.1 h0
-      exact Or.inl sleepyRun_empty
-    · refine ((h V hn).1 E rho hs).2.2.imp_left fun q => ⟨?_, ?_, ?_⟩
-      · exact fun c g hc hg x => q.1.sleepySafe c g hc hg ((regimes_sleepy hn).1 x)
-      · exact fun c g hc hg i x => q.1.sleepyLive c g hc hg i ((regimes_sleepy hn).1 x)
-      · exact fun g hg T b₀ b₁ x => q.1.persists g hg T b₀ b₁ ((regimes_outage hn).1 x)
+  refine ⟨ho, fun V _ _ E rho hs => ?_, fun V _ _ hr => ?_⟩
   · rcases Nat.eq_zero_or_pos (Fintype.card V) with h0 | hn
     · have : IsEmpty V := Fintype.card_eq_zero_iff.1 h0
       exact Or.inl ⟨healthyRun_empty, requestsRun_empty⟩
