@@ -28,21 +28,6 @@ section AC
 
 variable {sp : ACParams}
 
-private theorem receive_heads (A : State sp.n) (t : Time) (m : Message sp.n) :
-    ∀ e ∈ (AC.receive sp A t m).heads, e ∈ A.heads ∨ m = .head e.1 := by
-  classical
-  intro e he
-  cases m with
-  | head b =>
-    change e ∈ A.heads.receive sp t (fun _ => True) b at he
-    rcases AC.pool_receive_sub A.heads t _ b he with h | h
-    · exact Or.inl h
-    · exact Or.inr (by rw [h])
-  | ptc _ => exact Or.inl he
-  | bid _ => simp only [AC.receive] at he; split at he <;> exact Or.inl he
-  | envelope _ => simp only [AC.receive] at he; split at he <;> exact Or.inl he
-  | observation _ => exact Or.inl he
-
 /-- One AC call from `A` to `U` with emissions `es`: a prefix `qs` of new tallies records every
 emitted HEAD, and every new pool entry is the received ballot or a recorded emission. -/
 def EmitStep (A U : State sp.n) (es : List (AC.Em sp)) (m : Option (Message sp.n)) : Prop :=
@@ -89,7 +74,7 @@ private theorem emitStep_vote {A R : State sp.n} (Φ : Frame sp.n) (t : Time) {b
     by rw [hqb, hes e he h hm]⟩, fun e he => ?_⟩
   · rw [hqs, AC.receive_tallies _, hq]; simp
   · rw [AC.optimistic_heads _ _ _ _] at he
-    rcases receive_heads R t _ e he with h | h
+    rcases AC.receive_heads sp he with h | ⟨h, -⟩
     · exact Or.inl (hRh ▸ h)
     · injection h with h
       exact Or.inr (Or.inr ⟨q, List.mem_append_right _ (List.mem_singleton_self _), by rw [hqb, h]⟩)
@@ -193,7 +178,7 @@ theorem emitStep_step (A : State sp.n) (Ψ : Frame sp.n) (t : Time) (self : Fin 
     obtain rfl := hm m' rfl
     have h₁ : EmitStep A (AC.receive sp (eraseState A) t m') [] (some m') :=
       ⟨[], AC.receive_tallies _ _ _ _, fun _ h => (List.not_mem_nil h).elim, fun e he => by
-        rcases receive_heads _ t m' e he with h | h
+        rcases AC.receive_heads sp he with h | ⟨h, -⟩
         · exact Or.inl h
         · exact Or.inr (Or.inl (by rw [h]))⟩
     exact (h₁.trans (emitStep_optimistic _ _ _ none)).trans (emitStep_tryHead _ _ _ _)

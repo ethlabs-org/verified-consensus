@@ -656,18 +656,6 @@ private theorem onBlock_blocks {L : Local ep p} (h : Headers L) {B : Beacon p.n}
     rcases List.mem_cons.mp (h.erase ▸ hnew ▸ hm) with rfl | hm
     exacts [.inr rfl, .inl hm]
 
-private theorem receive_envelopes {sp : Goldilocks.AC.ACParams} {A : State sp.n} {t : Time}
-    {m : Message sp.n} {e} (he : e ∈ (AC.receive sp A t m).envelopes) :
-    e ∈ A.envelopes ∨ m = .envelope e.1 := by
-  cases m with
-  | envelope P =>
-    simp only [AC.receive] at he
-    split at he
-    · exact .inl he
-    · exact (List.mem_cons.mp he).symm.imp_right fun he => by rw [he]
-  | bid => simp only [AC.receive] at he; split at he <;> exact .inl he
-  | head | ptc | observation => exact .inl he
-
 private theorem SeenFrom.message {hash : Item p.n → Nat} {ok : Object p.n → Prop} {L : Local ep p}
     (h : SeenFrom hash ok L) (hh : Headers L) {Ok} {origin} {m : Message p.n}
     (src : Source Ok L origin m) :
@@ -675,8 +663,8 @@ private theorem SeenFrom.message {hash : Item p.n → Nat} {ok : Object p.n → 
   have hb : (Goldilocks.Node.onMessage L.key L.node L.time m).1.ac.blocks = L.node.ac.blocks :=
     acCall_blocks hh L.time (.message m) nofun
   refine h.node rfl rfl (fun e he => ?_) fun e he => .inl (by rw [← hb]; exact he)
-  refine (receive_envelopes (A := eraseState L.node.ac)
-    (onMessage_envelopes L m ▸ he)).imp_right fun he => ?_
+  refine (AC.receive_envelopes _ (A := eraseState L.node.ac)
+    (onMessage_envelopes L m ▸ he)).imp_right fun ⟨he, _⟩ => ?_
   obtain ⟨o, _, ho, hm, ha, -⟩ := src.object
   rw [he] at hm ha
   exact ⟨o, src.seen o ho, hm, ha⟩

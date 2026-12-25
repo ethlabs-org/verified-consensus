@@ -118,21 +118,7 @@ theorem LockStep.trans {A B C : State sp.n} (h₁ : LockStep Φ t A B) (h₂ : L
 /-- A received message keeps the locks and grows the pool. -/
 theorem lockStep_receive (A : State sp.n) (u : Time) (m : Message sp.n) :
     LockStep Φ t A (AC.receive sp A u m) := by
-  classical
-  refine .of_eq ?_ (AC.receive_locks m).1
-  cases m with
-  | head v =>
-    intro e he
-    simp only [AC.receive]
-    unfold Pool.receive
-    dsimp only
-    split
-    · exact List.mem_cons_of_mem _ he
-    · exact he
-  | ptc _ => exact fun _ h => h
-  | bid _ => simp only [AC.receive]; split <;> exact fun _ h => h
-  | envelope _ => simp only [AC.receive]; split <;> exact fun _ h => h
-  | observation _ => exact fun _ h => h
+  exact .of_eq (AC.receive_sub sp A u m).1 (AC.receive_locks m).1
 
 /-- A live fast lock is a stored fast lock moved down. -/
 private theorem down_of_live {A : State sp.n} {l : Lock} (hl : l ∈ AC.live sp A Φ t)
@@ -338,23 +324,8 @@ theorem step_heads_stamp (A : State sp.n) (Ψ : Frame sp.n) (self : Fin sp.n)
     (c : (epbsAC sp).Call) (hc : c ≠ .restart) :
     ∀ e ∈ ((epbsAC sp).step self A Ψ t c).1.heads, e ∈ A.heads ∨ e.2 = t := by
   classical
-  have recv : ∀ (U : State sp.n) (m : Message sp.n), ∀ e ∈ (AC.receive sp U t m).heads,
-      e ∈ U.heads ∨ e.2 = t := by
-    intro U m e he
-    cases m with
-    | head b =>
-      change e ∈ U.heads.receive sp t (fun _ => True) b at he
-      unfold Pool.receive at he
-      dsimp only at he
-      split at he
-      · rcases List.mem_cons.mp he with rfl | he
-        · exact Or.inr rfl
-        · exact Or.inl he
-      · exact Or.inl he
-    | ptc _ => exact Or.inl he
-    | bid _ => simp only [AC.receive] at he; split at he <;> exact Or.inl he
-    | envelope _ => simp only [AC.receive] at he; split at he <;> exact Or.inl he
-    | observation _ => exact Or.inl he
+  have recv (U : State sp.n) (m : Message sp.n) (e) (he : e ∈ (AC.receive sp U t m).heads) :
+      e ∈ U.heads ∨ e.2 = t := (AC.receive_heads sp he).imp_right (·.2.1)
   have tryH : ∀ U : State sp.n, ∀ e ∈ (AC.tryHead sp U (eraseFrame Ψ) t self).1.heads,
       e ∈ U.heads ∨ e.2 = t := by
     intro U e he
