@@ -17,6 +17,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.Pivot
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.PivotAt
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.StockGeometry
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.RowSources
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Locks
 
 public section
 
@@ -147,7 +148,7 @@ theorem seeded_start_old
   obtain ⟨hΦ, hΦU⟩ := frameIn_at hS.run hS.noColl hp hc
   obtain ⟨A₁, hA₁, hst, -⟩ := acProposal_walk hd
   rw [hst]
-  rcases anchor_mem ℓp.frame A₁ (tr.time i) with hL | hf
+  rcases AC.getAnchor_mem_union (Φ := ℓp.frame) A₁ (tr.time i) with hL | hf
   · obtain ⟨l, hl, hlive, D, hD, hLD⟩ :=
       SleepyKernel.proposal_live_lock_below_with hS.run (goldilocks_ac_projection_from hS.run
         hS.noColl) (SleepyKernel.stock_geometry hS.run hS.noColl _) hp le_rfl hΦ hΦU hA₁ _ hL

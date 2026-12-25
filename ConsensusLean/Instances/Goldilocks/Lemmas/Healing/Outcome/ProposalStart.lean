@@ -5,6 +5,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Service.PivotBase
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Locks
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Basic
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Locks
 
 public section
 
@@ -33,7 +34,7 @@ theorem proposal_start_root_or_clean_lock {Φ : AC.Frm sp.n (List (FG.Att sp.n))
       ∃ B ∈ Φ.tree, B.root = l.block ∧ Φ.Anc d.start B := by
   obtain ⟨A₁, hA₁, hstart, _⟩ := Compose.acProposal_walk hd
   rw [hstart]
-  rcases Compose.anchor_mem Φ A₁ t with hlock | hroot
+  rcases AC.getAnchor_mem_union (Φ := Φ) A₁ t with hlock | hroot
   swap
   · exact Or.inl (Set.mem_singleton_iff.1 hroot)
   obtain ⟨hL, l', ⟨l, hl, B, hB, hBr, hlive, rfl⟩, hlL⟩ := hlock

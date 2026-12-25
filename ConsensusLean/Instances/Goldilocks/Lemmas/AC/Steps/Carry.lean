@@ -44,7 +44,7 @@ theorem pool_post_of_voteBranchAt
   rcases post_of_voteBranchAt hr hy hb with ⟨-, -, hpost⟩ | ⟨-, e, -, -, -, -, hpost⟩
   · rw [hpost]
     exact hv
-  · rw [hpost, optimistic_pool]
+  · rw [hpost, optimistic_pool_eq]
     exact mem_admitVote_pool hv
 
 /-- `merged_vote_slot` at a vote branch, from starts up to the vote

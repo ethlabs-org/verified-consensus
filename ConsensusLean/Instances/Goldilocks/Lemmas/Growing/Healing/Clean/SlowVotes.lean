@@ -51,7 +51,7 @@ theorem slow_source_votes_before_at
   have hres : AC.ResultAt tr.projAC x r s C
       (AC.fastCounted sp (tr.projAC.state x r) ellX.frame s C) :=
     ⟨ellX, hupd, hconf, rfl⟩
-  apply hp.late_result_prefix_votes_before_at hx hres hBC hrb
+  apply KernelProof.late_result_prefix_votes_before_at hp hx hres hBC hrb
     (hp.clean_window_timing_at hs s (by have := sp.two_le_k; clear * - this; omega))
   · intro y i ell e hy hcast hib hsi hprior
     exact ProposalImpl.result_prefix_vote_domain_before_of_quarantine_at hp hx hy hres hBC hs hrb

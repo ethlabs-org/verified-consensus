@@ -82,14 +82,6 @@ theorem fgUpdate_fg (st : NodeState A) (t : Time) (x : Nat) :
   · rfl
   · simp only [attest]; split <;> rfl
 
-/-- The FG update cannot process a block. -/
-theorem fgUpdate_no_block (st : NodeState A) (t : Time) (x : Nat) (B : A.Blk) (acc : Bool) :
-    Cut.fg (.block B acc) ∉ (tickStep proposer dg self st t x .fgUpdate).2 := by
-  simp only [tickStep]
-  split
-  · simp [acToFG]
-  · simp only [attest]; split <;> simp [acToFG]
-
 /-- Every block cut of a tick belongs to its proposal duty, after the AC tick. -/
 theorem onTick_block_mem (st : NodeState A) (t : Time) (x : Nat) (fgDue : Bool)
     (B : A.Blk) (acc : Bool) :

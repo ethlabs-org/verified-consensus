@@ -4,6 +4,7 @@ public import ConsensusLean.Lemmas.Shape.Roles
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.PublicationDecode
 import ConsensusLean.Lemmas.Model.Constant
 import ConsensusLean.ProtocolBlocks.Lemmas.Compose.HandlerCuts
+import ConsensusLean.Instances.Goldilocks.Lemmas.Common.StatementsBundle
 
 public section
 

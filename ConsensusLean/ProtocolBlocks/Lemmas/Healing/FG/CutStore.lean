@@ -43,23 +43,6 @@ private theorem mem_tree_update {st' : Store P ACP} {B Y : NodeBlock P ACP}
       · exact absurd rfl h
       · exact e⟩
 
-/-- An unheld root has the initial chain state. -/
-theorem σ_of_blocks_none (hr : st.Reachable acp₀) {r : Nat} (hn : st.blocks r = none) :
-    st.σ r = ChainState.init P.fg := by
-  induction hr generalizing r with
-  | refl => rfl
-  | tail _ hs ih =>
-    rcases hs with ⟨B, hB⟩ | ⟨a, rfl⟩
-    · obtain ⟨-, σ', -, -, -, -, hb, hσ, -⟩ := Goldilocks.Store.onBlock_fields hB
-      have hne : r ≠ B.root := fun e => by simp [hb, e] at hn
-      rw [hb, Function.update_of_ne hne] at hn
-      rw [hσ, Function.update_of_ne hne]
-      exact ih hn
-    · obtain ⟨h1, h2, -⟩ := Goldilocks.Store.onAttestation_fields _ a
-      rw [h1] at hn
-      rw [h2]
-      exact ih hn
-
 /-- Genesis is held. -/
 theorem genesis_mem (hr : st.Reachable acp₀) : P.genesisBlock acp₀ ∈ st.tree :=
   (Goldilocks.Store.accepted_tree P ACP acp₀ st hr).2.2.1

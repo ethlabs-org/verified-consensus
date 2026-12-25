@@ -471,7 +471,7 @@ theorem head_support_at {ini} (hrun : GoldilocksRun proposer dg H tr ini) (hnc :
   obtain ⟨hat, hdom⟩ := AC.anc_getAnchor hΦ (A := (tr.state y i).ac) (t := t)
     fun X hX Y hY => hcomp X Y hX.1 hY.1 (hlive X hX) (hlive Y hY)
   have hac : Ch (AC.getAnchor sp (tr.state y i).ac Φ t) := by
-    rcases AC.getAnchor_mem_liveLockBlocks_union_finalized (tr.state y i).ac t with h | h
+    rcases AC.getAnchor_mem_union (tr.state y i).ac t with h | h
     · exact hlive _ h
     · rw [Set.mem_singleton_iff.1 h]; exact hI.caches.1
   refine ⟨hcomp _ R hat hR.1 hac hRc, ?_⟩

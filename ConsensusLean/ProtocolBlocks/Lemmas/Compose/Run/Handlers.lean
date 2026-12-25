@@ -256,16 +256,6 @@ private theorem onBlock_block {y : Fin P.n} {st : NodeState A} {t : Time} {B' B 
   · rw [he] at hk
     rcases k with _ | _ | k <;> simp_all
 
-/-- The FG update makes no block cut. -/
-private theorem update_no_block (dg : Digest (List (FG.Att P.n)) A.Payload) (y : Fin P.n)
-    (st : NodeState A) (t : Time) (x : Nat) (B : A.Blk) (acc : Bool) :
-    Cut.fg (.block B acc) ∉ (tickStep proposer dg y st t x .fgUpdate).2 := by
-  simp only [tickStep]
-  split
-  · simp [acToFG]
-  · simp only [attest, List.mem_cons, acToFG, reduceCtorEq, false_or]
-    split <;> simp
-
 /-- The block cut of the proposal step is its second, of the own proposal. -/
 private theorem proposal_block (dg : Digest (List (FG.Att P.n)) A.Payload) (y : Fin P.n)
     (st : NodeState A) (t : Time) (x : Nat) {B : A.Blk} {acc : Bool} {m : Nat}
@@ -325,7 +315,7 @@ theorem exec_block (dg : Digest (List (FG.Att P.n)) A.Payload) (y : Fin P.n)
           rest ∧ Cut.fg (.block B acc) ∉ rest := by
       cases fgDue
       · exact ⟨[], by rw [tick_cuts_false, List.append_nil], by simp⟩
-      · exact ⟨_, tick_cuts proposer dg y st t x, update_no_block proposer dg y _ t x B acc⟩
+      · exact ⟨_, tick_cuts proposer dg y st t x, fgUpdate_no_block proposer dg y _ t x B acc⟩
     rw [hcut] at hk ⊢
     have hl₁ : (tickStep proposer dg y st t x .acTick).2.length = 1 := rfl
     have hn : (tickStep proposer dg y st t x .acTick).2.length +

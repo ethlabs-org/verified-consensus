@@ -31,7 +31,8 @@ section Fields
 
 variable {sp} {FGP : Type}
 
-private theorem optimistic_pool (A : ACState sp.n) (Φ : Frm sp.n FGP) (t : Time) :
+/-- The optimistic confirmation leaves the vote pool unchanged. -/
+theorem optimistic_pool_eq (A : ACState sp.n) (Φ : Frm sp.n FGP) (t : Time) :
     (optimisticConfirmation sp A Φ t).pool = A.pool := by
   rw [optimisticConfirmation_state]
   rfl
@@ -76,7 +77,7 @@ private theorem tryVote_poolOK (self : Fin sp.n) {A : ACState sp.n} (Φ : Frm sp
     (h : PoolOK A.pool) : PoolOK (tryVote sp self A Φ t).1.pool := by
   refine tryVote_ind (P := fun r => PoolOK r.1.pool) h (fun _ _ _ _ => by simpa using h)
     fun _ _ _ _ => ?_
-  rw [optimistic_pool]
+  rw [optimistic_pool_eq]
   exact admitVote_poolOK (by simpa using h) _ _
 
 /-- Message and block receipt preserve the slot of every pooled vote. -/
@@ -115,8 +116,8 @@ theorem step_pool_cap (self : Fin sp.n) (A : ACState sp.n)
   | proposal => exact (acProposal_state sp A Φ t).symm ▸ h
   | toFG => exact (acToFG_state A Φ t).symm ▸ h
   | message m =>
-    exact tryVote_poolOK self Φ t ((optimistic_pool _ Φ t).symm ▸ admitVote_poolOK h t m)
-  | block B => exact tryVote_poolOK self Φ t ((optimistic_pool _ Φ t).symm ▸ h)
+    exact tryVote_poolOK self Φ t ((optimistic_pool_eq _ Φ t).symm ▸ admitVote_poolOK h t m)
+  | block B => exact tryVote_poolOK self Φ t ((optimistic_pool_eq _ Φ t).symm ▸ h)
   | restart => exact fun σ => ⟨fun _ hx => (List.not_mem_nil hx).elim, fun _ => Nat.zero_le _⟩
 
 /-- **How one lawful call writes the block stamps.** `ac_on_block(B)` at `t` stamps `B.root`

@@ -206,12 +206,6 @@ theorem frameKey_lag_with {P : Params} {A : NodeAC P}
 
 /-! ## Four-delay grid timing -/
 
-private theorem grid_span {P : Params} (hgrid : ∀ s : Nat, P.slotTime s = (s : Time) * (4 * P.Δ))
-    (s d : Nat) : P.slotTime (s + d) = P.slotTime s + 4 * P.Δ * (d : Time) := by
-  rw [hgrid, hgrid]
-  push_cast
-  ring
-
 section Edges
 
 variable {P : Params} {A : NodeAC P} {sg : A.Msg → Fin P.n} {runs : ACRun A sg}
@@ -595,7 +589,8 @@ theorem exists_reset_within {hold : Time} (O : ACHealing A sg runs hold)
   have hsp : ∀ s, shiftDelay P O.reportDelay (P.slotTime (s + 1) + 2 * P.Δ) + ΔF ≤
       P.slotTime (s + P.δt) := by
     intro s
-    simp only [ProtocolBlocks.shiftDelay_eq_add, grid_span hgrid s, Nat.cast_one, mul_one]
+    simp only [ProtocolBlocks.shiftDelay_eq_add, ProtocolBlocks.grid_span hgrid s, Nat.cast_one,
+      mul_one]
     linarith
   have hend' : shiftDelay P O.reportDelay
       (P.slotTime (u + rr * (P.δt + Gp - 1) + 1) + 2 * P.Δ) ≤
