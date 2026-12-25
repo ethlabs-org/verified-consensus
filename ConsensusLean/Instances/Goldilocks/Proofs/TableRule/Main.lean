@@ -83,17 +83,31 @@ theorem goldilocks_split (hM : M.HandsOver) (one : 1 ≤ r) (settles : M.Settles
       effective := fun i gst service bound led _ _ _ _ hu hj hr ht =>
         goldilocks_effective hS hM A rho hn hv hc service bound led one settles hu hj hr ht }⟩⟩
 
+/-- **The always guarantees need no assumption set**: they hold for every setup that counts with a
+policy that hands over. -/
+theorem goldilocks_alwaysCorrect (hM : M.HandsOver) (S : Setup) (hS : S.quorum = M.quorum) :
+    Dynamic.AlwaysCorrect (views M (goldilocksHost S)) (goldilocksTxs S) (1 / 3) := by
+  intro V _ _ E rho hs
+  -- accountability is stated at an advert, of which it reads `α` alone
+  let K : Advert := ⟨Unit, ⟨()⟩, Params.standard 1 0 0 (fun _ _ => 0) (fun _ _ => 0),
+    fun _ _ => ⟨Blocks.Pattern.single, 1, 0⟩⟩
+  have h := fun hn g hg => goldilocks_shared_accountable S hS hM E hn (K := K) (g := g) le_rfl
+    rho hs hg
+  exact ⟨goldilocks_always rho hs fun g hg => accountable_view rfl
+      fun hn => (h hn g hg).imp_left And.left,
+    requestsRead_view fun hn g hg => (h hn g hg).imp_left
+      fun q _ _ hi _ hx => q.2.mem hi hx⟩
+
 /-- **Goldilocks is correct with every policy that hands over and settles.** -/
 theorem goldilocks_with (hM : M.HandsOver) (one : 1 ≤ r) (settles : M.Settles r) :
     GoldilocksWith M r := by
-  refine ⟨fun c => by cases c <;> rfl, fun S A => ?_⟩
-  intro L K N W D
-  obtain ⟨⟨-, ho, -, -, hq, h⟩, h'⟩ := goldilocks_split hM one settles (withPolicy M S) rfl A
-  refine ⟨hq, ho,
-    fun V _ _ E rho hs => ⟨goldilocks_always rho hs fun g hg => accountable_view rfl
-        fun hn => (h' V hn E rho hs g hg).imp_left And.left,
-      requestsRead_view fun hn => ((h V hn).1 E rho hs).2.1.read⟩,
-    fun V _ _ E rho hs => ?_, fun V _ _ E rho hs => ?_, fun V _ _ hr => ?_⟩
+  refine ⟨fun c => by cases c <;> rfl, fun S => ?_⟩
+  intro L N W
+  refine ⟨fun pub hn => ⟨rfl, host_counts rfl⟩,
+    goldilocks_alwaysCorrect hM (withPolicy M S) rfl, fun A => ?_⟩
+  intro K D
+  obtain ⟨⟨-, ho, -, -, -, h⟩, -⟩ := goldilocks_split hM one settles (withPolicy M S) rfl A
+  refine ⟨ho, fun V _ _ E rho hs => ?_, fun V _ _ E rho hs => ?_, fun V _ _ hr => ?_⟩
   · rcases Nat.eq_zero_or_pos (Fintype.card V) with h0 | hn
     · have : IsEmpty V := Fintype.card_eq_zero_iff.1 h0
       exact Or.inl sleepyRun_empty
