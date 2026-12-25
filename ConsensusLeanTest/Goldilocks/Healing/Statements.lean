@@ -15,21 +15,12 @@ Labelled by kind (CONTRIBUTING "Statements"):
 * (a) `periodicRun_healthy_catch_noRestart`: the infinite periodic run of
   `ConsensusLeanTest/Goldilocks/Run/Statements` satisfies `Healthy(0)`, `CatchRun` (vacuously: no
   acceptance) and `NoRestartAfter` with the run laws: the generic `RunTrace` premises hold together
-  on an infinite run over `idleAC`; `GoldilocksRun`, `HSShared` and `PropPlus` are witnessed on the
-  Goldilocks tick run instead (`ConsensusLeanTest/Goldilocks/Runs/OneValidator/Premises`).
+  on an infinite run over `idleAC`.
 * Arithmetic check (no witness kind): `C_HS_closed_form`, `bound_closed_form`,
   `T_heal_closed_form` and `T_heal_closed_form_off`, the closed forms of `C_HS`, of
   `ḡ + 24Δ + 12C_HS` (HR.3 (c)) and of `T_heal` (H.4) with the optimistic confirmation on and
   off, hold at every parameter (a check of the transcription of the constants);
-  `theta_of_optimistic` and `theta_of_not_optimistic` give `Θ` in each case.
-
-**Elsewhere.** The premise witnesses over a Goldilocks trace are on the one-validator tick run:
-`ConsensusLeanTest/Goldilocks/Runs/OneValidator/Premises` gives `GoldilocksRun`, `Healthy(g)`,
-`HSShared` and `Prop⁺(G_p)` (`tickRun_goldilocksRun`, `tickRun_healthy`, `tickRun_hsShared`,
-`tickRun_propPlus`). `Healthy(g)` keeps every
-honest validator awake from `ḡ` on, and a run's awake function is clamped to its horizon
-(`Node.LocalRun.awake_in_horizon`), so every run satisfying `Healthy(g)` is infinite, as the
-periodic run above and the tick run are. -/
+  `theta_of_optimistic` and `theta_of_not_optimistic` give `Θ` in each case. -/
 
 namespace Consensus.Goldilocks.Healing.Test
 
