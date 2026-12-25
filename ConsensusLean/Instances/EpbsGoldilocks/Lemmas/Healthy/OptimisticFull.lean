@@ -142,18 +142,8 @@ theorem full_domain_of_line (hv : (epbsSystem ep V).Valid r) {g a : Time} {u : N
     (hx : ∃ X ∈ st.tree, X.root = b.root ∧ st.Anc st.F X)
     (A' : State (Fintype.card V)) (hR : ReadyPayload b A'.holds A'.sampled id) :
     AC.domain (Family.params L) A' (eraseFrame st.toFrame) (eraseFrame st.toFrame).tree
-      ⟨b.root, .full⟩ := by
-  obtain ⟨hX, hFX, -, hXv⟩ := viableHead_of_line hv hD hvk hTL hbk hh hslot L st hst hT hx
-  have frame_anc : ∀ {Y : Beacon (Fintype.card V)}, st.Anc st.F Y →
-      st.toFrame.Anc st.toFrame.F Y := by
-    intro Y h
-    induction h with
-    | refl => exact .refl
-    | @tail Y C hFY hYC ih =>
-      exact ih.tail ⟨⟨hYC.1, hFY⟩, ⟨hYC.2.1, hFY.tail hYC⟩, hYC.2.2⟩
-  have hXt : eraseBlock b ∈ (eraseFrame st.toFrame).tree := ⟨b, ⟨hX, hFX⟩, rfl⟩
-  exact ⟨eraseBlock b, ⟨hXt, anc_erase (frame_anc hFX), eraseBlock b, hXt, hXv, .refl⟩, rfl,
-    Or.inr ⟨fun _ => hR, Or.inl hXv⟩⟩
+      ⟨b.root, .full⟩ :=
+  (status_domain_of_line hv hD hvk hTL hbk hh hslot L st hst hT hx A' fun _ => hR).2
 
 /-- **A stored block is of a slot at most the slot of every event from the cut's last one on**
 (`blockSlots_atCut`): its AC block entry is of its slot, at most its stamp's, and the stamp is at

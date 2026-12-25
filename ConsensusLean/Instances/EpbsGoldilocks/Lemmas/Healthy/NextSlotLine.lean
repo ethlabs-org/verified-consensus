@@ -6,7 +6,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.FGLine
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.LineDomain
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.JointRun
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CarryRun
-import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.RunFrame
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.TargetSlot
 import ConsensusLean.ProtocolBlocks.Lemmas.FinalWindow.WindowAnchorRoute
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.AttReleasedBefore
@@ -72,6 +72,24 @@ theorem castStore_lineReset_before (hv : (epbsSystem ep V).Valid r) {g aR : Time
   exact (honestTargetsOnLineBefore_iff.mp hT j' hj' _ t x hs hx hw a hxm hah v (j + 1) hk.1 E
     (hsub hE) hEr b (hsub hb) rfl).imp (hanc E hE b hb) (hanc b hb E hE)
 
+/-- A held block above an honest block whose state is high in some store is high in every store
+that holds it. -/
+private theorem high_of_anc (hcoh : Goldilocks.Coherent (FGProjection.RunCuts.HeldBlocks r))
+    {R b : Beacon (Fintype.card V)} (hR : R ∈ HonestBlocks r) (hH : HighAt r rh R.root)
+    (hRb : Goldilocks.Anc (HonestBlocks r) R b) {v : V} {k : Nat}
+    (hbk : b ∈ (Reads.atCut r v k).node.fg.tree) :
+    rh + 1 ≤ ((Reads.atCut r v k).node.fg.σ b.root).h := by
+  have hreach (w : V) (m : Nat) := (AC.nodeChain_iff.mp (Family.nodeChain_atCut r w m)).1
+  have hheld (w : V) (m : Nat) :
+      (Reads.atCut r w m).node.fg.tree ⊆ FGProjection.RunCuts.HeldBlocks r :=
+    fun _ h => FGProjection.RunCuts.mem_heldBlocks.mpr ⟨w, m, h⟩
+  have hRb := store_anc_of_held_anc hcoh (hRb.mono honestBlocks_subset_held) hbk
+  obtain ⟨x, i, -, -, X, hX, hXr, hXh⟩ := highAt_iff.mp hH
+  obtain rfl : X = R := hcoh.1 (hheld x i hX) (honestBlocks_subset_held hR) hXr
+  rw [ProtocolBlocks.σ_eq_of_mem (hreach x i) (hreach v k) hcoh.1 (hheld x i) (hheld v k) hX
+    (anc_mem_left hRb hbk)] at hXh
+  exact hXh.trans_le (Goldilocks.Healing.h_le_of_store_anc (hreach v k) hRb)
+
 /-- **(H1) from a high seed below an honest ballot's target.** A high joint lock `l` (its target
 above the reset height in some honest store) of a slot below an honest ballot `a` emitted by `z`
 is carried by `a` (`highCarry_of_drained`). When `a` names the honest block `b`, `l`'s target is
@@ -93,20 +111,7 @@ theorem hHigh_of_seed (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSystem ep 
   obtain ⟨R, hR, hRr, T, hT, hTr, hRT⟩ :=
     ballotAbove_iff.mp (highCarry_of_drained hv hnc hD hF hK l n hl hn hnz a j ha haz hlt)
   obtain rfl : T = b := hcoh.1 (hsub hT) (hsub hb) (hTr.trans hab)
-  have hRb := store_anc_of_held_anc hcoh (hRT.mono hsub) hbk
-  have hreach (w : V) (m : Nat) := (AC.nodeChain_iff.mp (Family.nodeChain_atCut r w m)).1
-  have hheld (w : V) (m : Nat) :
-      (Reads.atCut r w m).node.fg.tree ⊆ FGProjection.RunCuts.HeldBlocks r :=
-    fun _ h => FGProjection.RunCuts.mem_heldBlocks.mpr ⟨w, m, h⟩
-  have hRk : R ∈ (Reads.atCut r v k).node.fg.tree := by
-    rcases Relation.ReflTransGen.cases_head hRb with rfl | ⟨_, hp, _⟩
-    · exact hbk
-    · exact hp.1
-  obtain ⟨x, i, -, -, X, hX, hXr, hXh⟩ := highAt_iff.mp (highLock_iff.mp hl).2
-  obtain rfl : X = R := hcoh.1 (hheld x i hX) (hsub hR) (hXr.trans hRr.symm)
-  rw [ProtocolBlocks.σ_eq_of_mem (hreach x i) (hreach v k) hcoh.1 (hheld x i) (hheld v k) hX
-    hRk] at hXh
-  exact hXh.trans_le (Goldilocks.Healing.h_le_of_store_anc (hreach v k) hRb)
+  exact high_of_anc hcoh hR (hRr ▸ (highLock_iff.mp hl).2) hRT hbk
 
 section FinalizedTip
 
@@ -179,6 +184,45 @@ private theorem store_F_genesis_or_lt' {P : Goldilocks.Params} {ACP : Type} {acp
 
 end FinalizedTip
 
+/-- The finalized tip of a cut store with blocks of slot at most `b.slot + 1` is below the block
+`b` when the two are comparable: strictly above `b` it would be finalized below a block of a later
+slot. -/
+private theorem finalized_anc_of_comparable
+    (hcoh : Goldilocks.Coherent (FGProjection.RunCuts.HeldBlocks r)) {b : Beacon (Fintype.card V)}
+    {y : V} {j : Nat}
+    (h : Goldilocks.Anc (HonestBlocks r) b (Reads.atCut r y j).node.fg.F ∨
+      Goldilocks.Anc (HonestBlocks r) (Reads.atCut r y j).node.fg.F b)
+    (hslot : ∀ B ∈ (Reads.atCut r y j).node.fg.tree, B.slot ≤ b.slot + 1) :
+    Goldilocks.Anc (HonestBlocks r) (Reads.atCut r y j).node.fg.F b := by
+  obtain ⟨hR, hBd, -, -⟩ := AC.nodeChain_iff.mp (Family.nodeChain_atCut r y j)
+  refine h.elim (fun h => ?_) id
+  have hbF := store_anc_of_held_anc hcoh (h.mono honestBlocks_subset_held)
+    (Goldilocks.Store.cache_invariants _ _ _ _ hR).1
+  rcases AC.slot_lt_of_store_anc hBd hbF with rfl | hlt
+  · exact .refl
+  rcases store_F_genesis_or_lt' hR with hg | ⟨W, hW, hFW⟩
+  · rw [hg] at hlt
+    exact absurd hlt (by simp [Goldilocks.Params.genesisBlock])
+  · have := hslot W hW
+    omega
+
+/-- **D in the honest tree, before the candidate is stored.** As `finalized_anc_candidate`, without
+`b` in the cut store: the finalized tip of an honest cut whose blocks have slot at most
+`b.slot + 1` is an honest ancestor of `b`. -/
+theorem finalized_anc_candidate_run (hv : (epbsSystem ep V).Valid r)
+    (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR : Time} {u : Nat} {z : Time}
+    (hD : DrainedFrom r g rh aR u z) {Q : Lock → Nat → Prop}
+    (hA : AttSourcedByLock r (resetCut r g) Q rh) {b : Beacon (Fintype.card V)} {x : V}
+    {i : Nat} (hi : i ≤ r.2.events.length) (hx : r.2.point.HonestAt x (r.2.cutTime i))
+    (hbx : b ∈ (Reads.atCut r x i).node.fg.tree)
+    (hbh : rh < ((Reads.atCut r x i).node.fg.σ b.root).h) {y : V} {j : Nat}
+    (hj : j ≤ r.2.events.length) (hy : r.2.point.HonestAt y (r.2.cutTime j))
+    (hlines : ∀ l n, n ≤ j → Q l n → RootsComparable r l.target.root b.root)
+    (hslot : ∀ B ∈ (Reads.atCut r y j).node.fg.tree, B.slot ≤ b.slot + 1) :
+    Goldilocks.Anc (HonestBlocks r) (Reads.atCut r y j).node.fg.F b :=
+  finalized_anc_of_comparable (heldBlocks_coherent hv hnc)
+    (voterFinalized_comparable hv hnc hD hA hi hx hbx hbh hj hy hlines) hslot
+
 /-- **D: the finalized tip of an honest cut store in the next slot is below the candidate.** Let
 `b` be held above the reset height at an honest cut `i`, honest attestations above the reset
 height be sourced by locks of `Q`, all comparable with `b` up to cut `j`. At an honest cut `j`
@@ -196,53 +240,9 @@ theorem finalized_anc_candidate (hv : (epbsSystem ep V).Valid r)
     (hlines : ∀ l n, n ≤ j → Q l n → RootsComparable r l.target.root b.root)
     (hbj : b ∈ (Reads.atCut r y j).node.fg.tree)
     (hslot : ∀ B ∈ (Reads.atCut r y j).node.fg.tree, B.slot ≤ b.slot + 1) :
-    (Reads.atCut r y j).node.fg.Anc (Reads.atCut r y j).node.fg.F b := by
-  have hcoh := heldBlocks_coherent hv hnc
-  obtain ⟨hR, hBd, -, -⟩ := AC.nodeChain_iff.mp (Family.nodeChain_atCut r y j)
-  have hH := store_subset_honestBlocks hv hj hy
-  have hFm := (Goldilocks.Store.cache_invariants _ _ _ _ hR).1
-  rcases voterFinalized_comparable hv hnc hD hA hi hx hbx hbh hj hy hlines with h | h
-  · have hbF := store_anc_of_held_anc hcoh (h.mono honestBlocks_subset_held) hFm
-    rcases AC.slot_lt_of_store_anc hBd hbF with rfl | hlt
-    · exact .refl
-    rcases store_F_genesis_or_lt' hR with hg | ⟨W, hW, hFW⟩
-    · rw [hg]; exact (Goldilocks.Store.accepted_tree _ _ _ _ hR).2.2.2 b hbj
-    · have := hslot W hW
-      omega
-  · exact store_anc_of_held_anc hcoh (h.mono honestBlocks_subset_held) hbj
-
-/-- **D in the honest tree, before the candidate is stored.** As `finalized_anc_candidate`, without
-`b` in the cut store: the finalized tip of an honest cut whose blocks have slot at most
-`b.slot + 1` is an honest ancestor of `b`. -/
-theorem finalized_anc_candidate_run (hv : (epbsSystem ep V).Valid r)
-    (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR : Time} {u : Nat} {z : Time}
-    (hD : DrainedFrom r g rh aR u z) {Q : Lock → Nat → Prop}
-    (hA : AttSourcedByLock r (resetCut r g) Q rh) {b : Beacon (Fintype.card V)} {x : V}
-    {i : Nat} (hi : i ≤ r.2.events.length) (hx : r.2.point.HonestAt x (r.2.cutTime i))
-    (hbx : b ∈ (Reads.atCut r x i).node.fg.tree)
-    (hbh : rh < ((Reads.atCut r x i).node.fg.σ b.root).h) {y : V} {j : Nat}
-    (hj : j ≤ r.2.events.length) (hy : r.2.point.HonestAt y (r.2.cutTime j))
-    (hlines : ∀ l n, n ≤ j → Q l n → RootsComparable r l.target.root b.root)
-    (hslot : ∀ B ∈ (Reads.atCut r y j).node.fg.tree, B.slot ≤ b.slot + 1) :
-    Goldilocks.Anc (HonestBlocks r) (Reads.atCut r y j).node.fg.F b := by
-  have hcoh := heldBlocks_coherent hv hnc
-  obtain ⟨hR, hBd, -, -⟩ := AC.nodeChain_iff.mp (Family.nodeChain_atCut r y j)
-  have hH := store_subset_honestBlocks hv hj hy
-  have hFm := (Goldilocks.Store.cache_invariants _ _ _ _ hR).1
-  rcases voterFinalized_comparable hv hnc hD hA hi hx hbx hbh hj hy hlines with h | h
-  · have hbF := store_anc_of_held_anc hcoh (h.mono honestBlocks_subset_held) hFm
-    rcases AC.slot_lt_of_store_anc hBd hbF with rfl | hlt
-    · exact .refl
-    rcases store_F_genesis_or_lt' hR with hg | ⟨W, hW, hFW⟩
-    · rw [hg] at hlt
-      exact absurd hlt (by simp [Goldilocks.Params.genesisBlock])
-    · have := hslot W hW
-      omega
-  · exact h
-
-section Before
-
-open FGProjection.RunCuts
+    (Reads.atCut r y j).node.fg.Anc (Reads.atCut r y j).node.fg.F b :=
+  store_anc_of_held_anc (heldBlocks_coherent hv hnc) ((finalized_anc_candidate_run hv hnc hD hA hi
+    hx hbx hbh hj hy hlines hslot).mono honestBlocks_subset_held) hbj
 
 /-- **D before the event** (`finalized_anc_candidate` at cut `j + 1` with the locks up to `j`). -/
 theorem finalized_anc_candidate_before (hv : (epbsSystem ep V).Valid r)
@@ -256,21 +256,10 @@ theorem finalized_anc_candidate_before (hv : (epbsSystem ep V).Valid r)
     (hlines : ∀ l n, n ≤ j → Q l n → RootsComparable r l.target.root b.root)
     (hbj : b ∈ (Reads.atCut r y (j + 1)).node.fg.tree)
     (hslot : ∀ B ∈ (Reads.atCut r y (j + 1)).node.fg.tree, B.slot ≤ b.slot + 1) :
-    (Reads.atCut r y (j + 1)).node.fg.Anc (Reads.atCut r y (j + 1)).node.fg.F b := by
+    (Reads.atCut r y (j + 1)).node.fg.Anc (Reads.atCut r y (j + 1)).node.fg.F b :=
   have hcoh := heldBlocks_coherent hv hnc
-  obtain ⟨hR, hBd, -, -⟩ := AC.nodeChain_iff.mp (Family.nodeChain_atCut r y (j + 1))
-  have hFm := (Goldilocks.Store.cache_invariants _ _ _ _ hR).1
-  rcases voterFinalized_comparable_before hv hnc hD hA hi hx hbx hbh hj hy hlines with h | h
-  · have hbF := store_anc_of_held_anc hcoh (h.mono honestBlocks_subset_held) hFm
-    rcases AC.slot_lt_of_store_anc hBd hbF with rfl | hlt
-    · exact .refl
-    rcases store_F_genesis_or_lt' hR with hg | ⟨W, hW, hFW⟩
-    · rw [hg]; exact (Goldilocks.Store.accepted_tree _ _ _ _ hR).2.2.2 b hbj
-    · have := hslot W hW
-      omega
-  · exact store_anc_of_held_anc hcoh (h.mono honestBlocks_subset_held) hbj
-
-end Before
+  store_anc_of_held_anc hcoh ((finalized_anc_of_comparable hcoh (voterFinalized_comparable_before
+    hv hnc hD hA hi hx hbx hbh hj hy hlines) hslot).mono honestBlocks_subset_held) hbj
 
 /-- **(H1) in a drained run** (`hHigh_of_seed`): an honest ballot of slot at least `u` emitted by
 `z` and naming the honest block `b` puts `b`'s state above the reset height in every node's store
@@ -307,10 +296,6 @@ theorem hHigh_of_drained_ext (hv : (epbsSystem ep V).Valid r)
   have hsub := honestBlocks_subset_held (r := r)
   have hinj : Set.InjOn (fun B : Beacon (Fintype.card V) => B.root) (HonestBlocks r) :=
     hcoh.1.mono hsub
-  have hreach (w : V) (m : Nat) := (AC.nodeChain_iff.mp (Family.nodeChain_atCut r w m)).1
-  have hheld (w : V) (m : Nat) :
-      (Reads.atCut r w m).node.fg.tree ⊆ FGProjection.RunCuts.HeldBlocks r :=
-    fun _ h => FGProjection.RunCuts.mem_heldBlocks.mpr ⟨w, m, h⟩
   obtain ⟨l, n, hl, hn, hnz, -, hlu⟩ := highSeed_of_drained_held hv hnc hD hF
   obtain ⟨R, hR, hRr, T, hT, hTr, hRT⟩ :=
     ballotAbove_iff.mp (highCarry_of_drained hv hnc hD hF hK l n hl hn hnz a j ha haz (by omega))
@@ -323,13 +308,12 @@ theorem hHigh_of_drained_ext (hv : (epbsSystem ep V).Valid r)
   obtain ⟨R', hR', hR'r, T', hT', hT'r, hR'T'⟩ := ballotAbove_iff.mp hcab
   obtain rfl : R' = R := hinj hR' hR (hR'r.trans hRr.symm)
   obtain ⟨T₀, hT₀, hT₀r, hT₀s⟩ := emitted_target_slot_le hv hc
-  obtain rfl : T' = T₀ := hcoh.1 (hsub hT') (hheld _ _ hT₀) (hT'r.trans hT₀r.symm)
+  obtain rfl : T' = T₀ := hcoh.1 (hsub hT')
+    (FGProjection.RunCuts.mem_heldBlocks.mpr ⟨_, _, hT₀⟩) (hT'r.trans hT₀r.symm)
   have hRT₀ := store_anc_of_held_anc hcoh (hR'T'.mono hsub) hT₀
-  have hRs : R' ∈ (Reads.atCut r (r.2.key c.signer) (jc + 1)).node.fg.tree := by
-    by_cases h : R' = T'
-    · exact h ▸ hT₀
-    · exact (Goldilocks.Anc.mem hRT₀ h).1
-  have hRslot := ProtocolBlocks.slot_le_of_anc (hreach _ _) hRT₀
+  have hRs := anc_mem_left hRT₀ hT₀
+  have hRslot := ProtocolBlocks.slot_le_of_anc
+    (AC.nodeChain_iff.mp (Family.nodeChain_atCut r _ _)).1 hRT₀
   -- so the seed's target is below `b`
   have hRb : Goldilocks.Anc (HonestBlocks r) R' b := by
     rcases anc_comparable_of_common hinj hRT hbC with h | h
@@ -340,16 +324,7 @@ theorem hHigh_of_drained_ext (hv : (epbsSystem ep V).Valid r)
         he | hlt
       · exact he ▸ .refl
       · omega
-  have hRbk := store_anc_of_held_anc hcoh (hRb.mono hsub) hbk
-  have hRk : R' ∈ (Reads.atCut r v k).node.fg.tree := by
-    rcases Relation.ReflTransGen.cases_head hRbk with rfl | ⟨_, hp, _⟩
-    · exact hbk
-    · exact hp.1
-  obtain ⟨x, i, -, -, X, hX, hXr, hXh⟩ := highAt_iff.mp (highLock_iff.mp hl).2
-  obtain rfl : X = R' := hcoh.1 (hheld x i hX) (hsub hR') (hXr.trans hR'r.symm)
-  rw [ProtocolBlocks.σ_eq_of_mem (hreach x i) (hreach v k) hcoh.1 (hheld x i) (hheld v k) hX
-    hRk] at hXh
-  exact hXh.trans_le (Goldilocks.Healing.h_le_of_store_anc (hreach v k) hRbk)
+  exact high_of_anc hcoh hR' (hR'r ▸ (highLock_iff.mp hl).2) hRb hbk
 
 end Consensus.EpbsGoldilocks
 
