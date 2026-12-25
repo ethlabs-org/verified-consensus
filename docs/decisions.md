@@ -530,9 +530,8 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   `input : Nat`, the digest is over `(parent, slot, input, FG payload, AC payload)`, and the node's tick event
   carries the input (`Node.Event.tick x`; `mkBlock` writes it; the AC never reads it). Rejected: the input through
   the AC payload via `ACInterface.proposal`, which changes the generic AC interface, the AC payload pair and every
-  proved AC file; the field leaves the AC and FG-store lemmas (generic in the block type) intact. The spec folds the
-  input into the AC payload (`specs/goldilocks/tex/shared/composition.tex`: the AC fixes the encoding of its
-  payload); the mapping records the field as that encoding.
+  proved AC file; the field leaves the AC and FG-store lemmas (generic in the block type) intact. The spec has
+  the same field (`specs/goldilocks/tex/shared/composition.tex` §"Blocks").
 - **The proposer schedule is not runtime data.** The runtime `Params` and `FGParams` have no proposer schedule:
   since a node accepts only what selected keys signed (`Run.accepts`), `Store`, `NodeState` and `ACInterface` need not
   know the selected identity. The schedule is passed separately to node tick/proposal semantics and to the

@@ -353,7 +353,7 @@ proposer's statement, not a vote.  The $i$-th bit marks the $i$-th
 declared head vote as support.  The payload of~$\genesis$ is two empty lists.  With
 this payload the digest input of a block is
 \[
- (B.\parent.\rootf,\ B.\slot,\ B.\mathsf{attestations},\
+ (B.\parent.\rootf,\ B.\slot,\ B.\mathsf{input},\ B.\mathsf{attestations},\
  B.\mathsf{declared\_head\_votes},\ B.\mathsf{support\_bits}).
 \]
 The support bits record the proposer's view; they are not a second set of
@@ -1177,8 +1177,7 @@ update does not query $\Call{ac\_to\_fg}{}$ for that duty.
 
 \subsection{Joining and restart}\label{sec:ac-joining}
 
-\emph{Restart.}  A restart keeps the locks, $\AC.\latestConfirmed$ and the installed
-voting permission, and it resets
+\emph{Restart.}  A restart keeps the locks and $\AC.\latestConfirmed$, and it resets
 every other part of~$\AC$ to its initial value.  It sets
 $\AC.\restartTime$ to the time of the restart and assigns block stamps in bulk:
 the genesis root gets $-\infty$, every other root in $\Fr.\tree$ gets the restart
@@ -1200,7 +1199,6 @@ restart keeps its slot and its expiry.
   \State $\AC'.\locks\gets\AC.\locks$;\quad
     $\AC'.\latestConfirmed\gets\AC.\latestConfirmed$
   \Comment{they persist}
-  \State $\AC'.\mathsf{mayVote}\gets\AC.\mathsf{mayVote}$
   \State $\AC'.\restartTime\gets t$
   \State $\AC'.\timestamp[q]\gets
     \text{if }q=\genesis.\rootf\text{ then }-\infty
