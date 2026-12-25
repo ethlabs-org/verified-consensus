@@ -98,4 +98,16 @@ set_option linter.style.longLine false
 #guard_msgs in
 #print axioms Consensus.EpbsGoldilocks.payload_confirmed_healthy
 
+/-- info: 'Consensus.EpbsGoldilocks.submitted_confirmed_sleepy' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Consensus.EpbsGoldilocks.submitted_confirmed_sleepy
+
+/-- info: 'Consensus.EpbsGoldilocks.submitted_confirmed_handover' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Consensus.EpbsGoldilocks.submitted_confirmed_handover
+
+/-- info: 'Consensus.EpbsGoldilocks.submitted_confirmed_healthy' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Consensus.EpbsGoldilocks.submitted_confirmed_healthy
+
 end
