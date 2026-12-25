@@ -209,7 +209,7 @@ theorem group_accept {y : Fin (Fintype.card (Fin 5))} (hy : y ∈ H S) {j : Nat}
         exact Relation.ReflTransGen.single ⟨Set.mem_insert_of_mem _ hgm, Set.mem_insert _ _, rfl⟩)
       (σ' := let gp := (({ S with vote := AsChainShape.stock } : Setup).params
           (pubOf env) one_le_card).toParams.fg
-        FG.QuorumStep.heightEvents (n := gp.n) (gp.quorum.On []) gp.δt
+        FG.QuorumStep.heightEvents (n := gp.n) (gp.quorum.On [(twinBlk S).fgView]) gp.δt
         { (FG.ChainState.init (({ S with vote := AsChainShape.stock } : Setup).params
             (pubOf env) one_le_card).toParams.fg) with
             s := 1, L := (twinBlk S).root, chain := [(twinBlk S).fgView] })

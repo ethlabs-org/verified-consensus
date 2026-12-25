@@ -39,7 +39,7 @@ private theorem inv_step {c : List (FGBlock gp.n)} {σ σ' : ChainState gp.n} {B
   obtain ⟨f, p, t, hfold⟩ := ChainState.foldl_processAtt_eq { σ with s := B.slot } B.atts
   rw [hfold] at he
   obtain ⟨F, hF, σ₁, rfl, hc, hcase⟩ := FG.QuorumStep.heightEvents_cases
-    (gp.quorum.On σ.chain) gp.δt
+    (gp.quorum.On (σ.chain ++ [B])) gp.δt
     { σ with s := B.slot, L := B.root, fin := f, prog := p, target := t,
              chain := σ.chain ++ [B] }
   obtain ⟨hTs, hTh, hP, hFs, -⟩ := hI

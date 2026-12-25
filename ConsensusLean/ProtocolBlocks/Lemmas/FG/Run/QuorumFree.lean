@@ -78,8 +78,8 @@ theorem quorum_free_entries : QuorumFreeEntries P ACP := by
       not_lt.1 fun h' => hK' a.val hv j a ⟨src, hsign⟩ h' hjT E hE haT, haT⟩
   have hfail : ∀ Y ∈ st.tree, st.Anc Y X → (st.σ Y.root).Th = E.root →
       ∀ p : Finset (Fin P.n), (∀ v ∈ p, v ∈ namers P ACP H tr T₀ E) →
-      ¬ P.fg.quorum.On (st.σ Y.root).chain p := fun Y hY hYX hYT p hp hQ =>
-    hK Y hY hYX hYT (P.fg.quorum.mono
+      ∀ B, ¬ P.fg.quorum.On ((st.σ Y.root).chain ++ [B]) p := fun Y hY hYX hYT p hp B hQ =>
+    hK Y hY hYX hYT B (P.fg.quorum.mono
       (fun v hv => Finset.mem_filter.2 ⟨Finset.mem_univ v, hp v hv⟩) hQ)
   -- The progress set of a state holds the signers of attestations on its chain on its entry.
   have hU : ∀ W, st.Anc (P.genesisBlock acp₀) W →
@@ -124,7 +124,7 @@ theorem quorum_free_entries : QuorumFreeEntries P ACP := by
         · exact hav ▸ hN _ h2 hWX a ha (haT.trans ihT)
       rcases hcase with ⟨hh, hTh, -⟩ | ⟨hq, -⟩
       · exact ⟨hh.trans ihh, hTh.trans ihT⟩
-      · exact absurd hq (hfail _ h1 hW₁X ihT p hpn)
+      · exact absurd hq (hfail _ h1 hW₁X ihT p hpn _)
   have hXt : X ∈ st.tree := by
     rcases hAX.cases_tail with rfl | ⟨_, -, -, hXt, -⟩
     · exact hA
@@ -161,7 +161,7 @@ theorem quorum_free_entries : QuorumFreeEntries P ACP := by
       exact hquiet v j a (hr.antitone hji hv) ⟨src, hc⟩ hjT₀ hjT E hE)
     i X ((Trace.upTo_callAt tr).mpr ⟨le_rfl, hX⟩) ht E hE
   simp only [FGTrace.store, hs] at hq
-  exact hq (fun Y hY hYX hYT hQ => hK Y hY hYX hYT (P.fg.quorum.mono
+  exact hq (fun Y hY hYX hYT B hQ => hK Y hY hYX hYT B (P.fg.quorum.mono
     (Finset.monotone_filter_right _ fun _ _ => hnamers) hQ)) h
 
 end Consensus.Goldilocks.Store.Growing

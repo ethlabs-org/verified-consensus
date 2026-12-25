@@ -71,7 +71,7 @@ theorem run_chain (c : List (FGBlock gp.n)) : ∀ s, M.run gp c = some s → s.1
     obtain ⟨-, rfl⟩ := FGParams.stateTransition_eq_some _ |>.mp hσ
     have hp' := ih p hp
     obtain ⟨F, hF, σ₁, rfl, -, hc⟩ := QuorumStep.heightEvents_cases
-      ((M.rule p.2).On p.1.chain) gp.δt
+      ((M.rule p.2).On (p.1.chain ++ [B])) gp.δt
       { B.atts.foldl ChainState.processAtt { p.1 with s := B.slot } with
         L := B.root, chain := p.1.chain ++ [B] }
     rw [← hp']

@@ -81,13 +81,14 @@ theorem honestPass_inUse (hM : M.Forward) (hQ : P.fg.quorum = M.quorum P.fg)
     (hr : Growing.FGLocalRun A.genesisPayload H U tr.projFG) (hst : tr.StoresFG H)
     (h : TablesBelow M tr H b) {y : Fin P.n} {k : Nat} {X Y : A.Blk} (hX : tr.FirstAcceptAt H y k X)
     (hk : tr.time k ≤ b) (hY : Y ∈ (tr.state y k).fg.tree) (hp : X.parent = some Y.root) :
-    P.quorum.On ((tr.state y k).fg.σ Y.root).chain (Finset.univ.filter (· ∈ H (tr.time k))) := by
+    P.quorum.On (((tr.state y k).fg.σ Y.root).chain ++ [X.fgView])
+      (Finset.univ.filter (· ∈ H (tr.time k))) := by
   have hle : ∀ q < k, tr.time q ≤ tr.time k := fun q hq => hr.time_mono hq.le
   have sub : (Finset.univ \ Finset.univ.filter (· ∉ H (tr.time k)) : Finset (Fin P.n)) ⊆
       Finset.univ.filter (· ∈ H (tr.time k)) := fun v hv => by simpa using hv
   obtain ⟨p, hrun, -⟩ := held_run hQ (held_reachable hr hst (hr.time_nonneg k) hle
     hX.1) hY
-  have := honest_pass (tables_ne_nil hM (by rw [hrun]; exact Option.some_ne_none _))
+  have := honest_pass X.fgView (tables_ne_nil hM (by rw [hrun]; exact Option.some_ne_none _))
     (h y k X Y hX hk hY hp)
   change P.fg.quorum.On _ _
   rw [hQ]
@@ -128,7 +129,7 @@ theorem faultyFail_of_tablesShort (hQ : P.fg.quorum = M.quorum P.fg) (h : Tables
   intro y k X Y hX hk hY hp hF
   change P.fg.quorum.On _ _ at hF
   rw [hQ] at hF
-  exact faulty_fail (h y k X Y hX hk hY hp) hF
+  exact faulty_fail _ (h y k X Y hX hk hY hp) hF
 
 /-- Cut `m` is a first honest acceptance of a block with the chain `c`, and shows its rows. -/
 private def Acc (tr : RunTrace A) (H : Time → Set (Fin P.n)) (G : Nat → Prop)

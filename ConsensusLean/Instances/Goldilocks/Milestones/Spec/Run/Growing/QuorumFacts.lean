@@ -41,7 +41,8 @@ faulty. -/
 def FaultyFail (tr : RunTrace A) (H : Time → Set (Fin P.n)) (b : Time) : Prop :=
   ∀ y k X Y, tr.FirstAcceptAt H y k X → tr.time k ≤ b →
     Y ∈ (tr.state y k).fg.tree → X.parent = some Y.root →
-    ¬ P.quorum.On ((tr.state y k).fg.σ Y.root).chain (Finset.univ.filter (· ∉ H (tr.time k)))
+    ¬ P.quorum.On (((tr.state y k).fg.σ Y.root).chain ++ [X.fgView])
+      (Finset.univ.filter (· ∉ H (tr.time k)))
 
 open Classical in
 /-- **Healthy.** When an honest node proposes `X` on the parent `Y` by `b`, the validators then
@@ -49,7 +50,8 @@ honest are a quorum for the test of `X`. -/
 def HonestPass (tr : RunTrace A) (H : Time → Set (Fin P.n)) (b : Time) : Prop :=
   ∀ y k X Y, y ∈ H (tr.time k) → tr.time k ≤ b → tr.ProposesAt y k X →
     Y ∈ (tr.state y k).fg.tree → X.parent = some Y.root →
-    P.quorum.On ((tr.state y k).fg.σ Y.root).chain (Finset.univ.filter (· ∈ H (tr.time k)))
+    P.quorum.On (((tr.state y k).fg.σ Y.root).chain ++ [X.fgView])
+      (Finset.univ.filter (· ∈ H (tr.time k)))
 
 /-- **Healthy; after a hand-over it follows from fewer than a third convicted**
 (`ChainConvictedBelowUpTo.certsAgree`). On chains that honest nodes hold by `b`, a finality count
@@ -67,13 +69,13 @@ structure CertsAgree (tr : RunTrace A) (H : Time → Set (Fin P.n)) (b : Time) :
     P.fg.JustifiesBy c B j x S → P.fg.JustifiesBy d D j x' T → x = x'
 
 /-- **One entry, one rule.** Chains that honest nodes hold by `b`, at one height with one entry
-block, test their next block by the same quorums. -/
+block, test their next blocks by the same quorums, whatever those blocks are. -/
 def SameEntry (tr : RunTrace A) (H : Time → Set (Fin P.n)) (b : Time) : Prop :=
   ∀ {y i X z k W}, tr.HoldsBy H b y i X → tr.HoldsBy H b z k W →
     ((tr.state y i).fg.σ X.root).h = ((tr.state z k).fg.σ W.root).h →
     ((tr.state y i).fg.σ X.root).Th = ((tr.state z k).fg.σ W.root).Th →
-    ∀ S, P.quorum.On ((tr.state y i).fg.σ X.root).chain S →
-      P.quorum.On ((tr.state z k).fg.σ W.root).chain S
+    ∀ S D E, P.quorum.On (((tr.state y i).fg.σ X.root).chain ++ [D]) S →
+      P.quorum.On (((tr.state z k).fg.σ W.root).chain ++ [E]) S
 
 /-- **The quorum premise of a healthy run through `b`**: what its proofs use about the rule and the
 faulty validators. It counts no validators. A protocol instance derives it from its own bound on the

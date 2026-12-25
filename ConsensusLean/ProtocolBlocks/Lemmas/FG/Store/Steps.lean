@@ -63,13 +63,13 @@ theorem stateTransition_bits {gp : FGParams} {σ σ' : ChainState gp.n} {B : FGB
     (σ'.h = σ.h ∧ ∀ v ∈ σ'.prog ∪ σ'.target,
         v ∈ σ.prog ∪ σ.target ∨ ∃ a ∈ B.atts, a.val = v ∧ a.h = σ.h) ∨
       (σ'.h = σ.h + 1 ∧ σ'.prog ∪ σ'.target = ∅ ∧ ∃ S : Finset (Fin gp.n),
-        gp.quorum.On σ.chain S ∧
+        gp.quorum.On (σ.chain ++ [B]) S ∧
         ∀ v ∈ S, v ∈ σ.prog ∪ σ.target ∨ ∃ a ∈ B.atts, a.val = v ∧ a.h = σ.h) := by
   obtain ⟨-, rfl⟩ := (gp.stateTransition_eq_some).1 h
   obtain ⟨h1, h2⟩ := foldl_processAtt_bits { σ with s := B.slot } B.atts
   have h1' : (B.atts.foldl ChainState.processAtt { σ with s := B.slot }).h = σ.h := h1
   obtain ⟨F, hF, σ₁, rfl, -, hc⟩ := FG.QuorumStep.heightEvents_cases
-    (gp.quorum.On σ.chain) gp.δt
+    (gp.quorum.On (σ.chain ++ [B])) gp.δt
     { B.atts.foldl ChainState.processAtt { σ with s := B.slot } with
       L := B.root, chain := σ.chain ++ [B] }
   rcases hc with ⟨hj, he⟩ | ⟨-, ht, he⟩ | ⟨-, -, he⟩ <;> rw [he]
@@ -122,7 +122,7 @@ theorem step_prog {gp : FG.FGParams} {σ σ' : FG.ChainState gp.n} {B : FG.FGBlo
     σ'.target ⊆ σ'.prog ∧ ∃ p : Finset (Fin gp.n),
       (∀ v ∈ p, v ∈ σ.prog ∨ ∃ a ∈ B.atts, a.val = v ∧ a.T = σ.Th) ∧
       ((σ'.h = σ.h ∧ σ'.Th = σ.Th ∧ σ'.prog = p) ∨
-        (gp.quorum.On σ.chain p ∧ σ'.prog = ∅)) := by
+        (gp.quorum.On (σ.chain ++ [B]) p ∧ σ'.prog = ∅)) := by
   obtain ⟨-, rfl⟩ := gp.stateTransition_eq_some.1 h
   have hsub := FG.ChainState.foldl_processAtt_target_subset { σ with s := B.slot } B.atts ht
   have hP := fun v => @mem_foldl_prog _ { σ with s := B.slot } B.atts v
@@ -130,7 +130,7 @@ theorem step_prog {gp : FG.FGParams} {σ σ' : FG.ChainState gp.n} {B : FG.FGBlo
   rw [he] at hsub hP ⊢
   dsimp only at hsub hP ⊢
   obtain ⟨F, hF, σ₁, rfl, -, hcase⟩ := FG.QuorumStep.heightEvents_cases
-    (gp.quorum.On σ.chain) gp.δt
+    (gp.quorum.On (σ.chain ++ [B])) gp.δt
     { σ with s := B.slot, L := B.root, fin := f, prog := p, target := t,
              chain := σ.chain ++ [B] }
   refine ⟨?_, p, hP, ?_⟩ <;>
@@ -153,7 +153,7 @@ theorem step_fields {gp : FG.FGParams} {σ σ' : FG.ChainState gp.n}
   rw [he]
   dsimp only
   obtain ⟨F, hF, σ₁, rfl, -, hcase⟩ := FG.QuorumStep.heightEvents_cases
-    (gp.quorum.On σ.chain) gp.δt
+    (gp.quorum.On (σ.chain ++ [B])) gp.δt
     { σ with s := B.slot, L := B.root, fin := f, prog := p, target := t,
              chain := σ.chain ++ [B] }
   rcases hcase with ⟨-, he'⟩ | ⟨-, -, he'⟩ | ⟨-, -, he'⟩ <;> rw [he']

@@ -94,8 +94,8 @@ structure GoodWindow (H : Set (Fin P.n)) (tr : FGTrace P ACP) (cF : Nat) (T : No
   extends_entry : (tr.store p i).Anc T Pr
   /-- P1: the slot is in the window. -/
   window : T.slot + a + cF ≤ Bs.slot ∧ Bs.slot ≤ T.slot + a + cF + kF
-  /-- P2: the attestations' validators are a quorum for a block on the parent's chain. -/
-  quorum : P.fg.quorum.On ((tr.store p i).σ Pr.root).chain (R.image FG.Att.val)
+  /-- P2: the attestations' validators are a quorum for the proposal. -/
+  quorum : P.fg.quorum.On (((tr.store p i).σ Pr.root).chain ++ [Bs.fgView]) (R.image FG.Att.val)
   /-- P2: target attestations for `E`, carrying `P_E` at an entry whose previous height is
   justified. -/
   fgAtts : ∀ r ∈ R, r.h = ((tr.store p i).σ T.root).h ∧ r.T = T.root ∧ r.timeout = false ∧
