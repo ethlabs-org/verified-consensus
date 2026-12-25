@@ -73,7 +73,6 @@ open Classical in
 theorem restored_cast_prev_retained (hv : (epbsSystem ep V).Valid r) {b₁ : Time}
     (post : PostStopService r b₁) {y x : V} {i p j : Nat} {v a : HeadVote (Fintype.card V)}
     (cast : HonestHeadAt r y i p v) (slot : v.slot = a.slot + 1)
-    (awake : r.2.point.AwakeOnClosed y (4 * r.1.ΔAC * a.slot) (evtTime r i))
     (restore : b₁ ≤ 4 * r.1.ΔAC * a.slot + r.1.ΔAC)
     (honest : r.2.point.HonestAt x (evtTime r j)) (sent : SendOrAdmitAt r x j (.head a))
     (timeout : evtTime r j ≤ 4 * r.1.ΔAC * a.slot + r.1.ΔAC)
@@ -81,7 +80,7 @@ theorem restored_cast_prev_retained (hv : (epbsSystem ep V).Valid r) {b₁ : Tim
     (he : (eventLog r y i)[p]? = some e) (huse : Consumes e (evtTime r i) (.head a)) :
     RetainedBefore e.acPre (.head a) (4 * r.1.ΔAC * a.slot + 3 * r.1.ΔAC) := by
   obtain ⟨use, huse', k, _, _, hki, _, _, _, keep⟩ :=
-    restored_cast_prev_served hv post cast slot awake restore honest sent timeout
+    restored_cast_prev_served hv post cast slot restore honest sent timeout
   obtain rfl := Option.some.inj (huse'.symm.trans he)
   have hki' : k ≤ i := hki.elim Nat.le_of_lt (fun h => h.1.le)
   obtain ⟨q, hq, hvq, _⟩ := tally_of_honestHeadAt hv cast
@@ -232,8 +231,6 @@ private theorem restored_cast_prev_held' {r : (epbsSystem ep V).Run}
       a ∈ q.heads.held ∧ ∀ b ∈ q.heads.held, b.signer = a.signer → b = a := by
   intro y sp p e ℓ W he hc cast joined hqδ hs view pre pool
   obtain ⟨hi, hy, _⟩ := honestHeadAt_iff.mp cast
-  have awake := cast_awakeOnClosed hv hq hqv hy
-  rw [slot, Nat.add_sub_cancel] at awake
   obtain ⟨Q, hQ, hQa, hhon⟩ := emittedAt_iff.mp prior
   obtain ⟨send, time, _, hdeadline⟩ := head_cast_sends hv hQ hQa
   have hx := time ▸ hhon
@@ -245,7 +242,7 @@ private theorem restored_cast_prev_held' {r : (epbsSystem ep V).Run}
     rwa [hcastSlot, slot, Nat.add_sub_cancel] at hs
   have consume : Consumes e (evtTime r i) (.head a) :=
     ⟨ℓ, hc, joined, Or.inl ⟨q, (tallyDelta_eq e) ▸ hqδ, hqslot⟩⟩
-  have retained := restored_cast_prev_retained hv post cast slot awake restore hx send hdeadline
+  have retained := restored_cast_prev_retained hv post cast slot restore hx send hdeadline
     he consume
   have counts : Pool.counts (W.heads.filter fun z =>
       decide (z.2 < Goldilocks.AC.freeze sp (sp.slot q.time))) a := by

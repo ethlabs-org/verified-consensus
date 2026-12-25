@@ -46,7 +46,7 @@ theorem restored_full_ready_at_cut (clean : CleanRun r) {b₁ : Time} (post : Po
   obtain ⟨P, k, hb, hav, hx, hs, _, hkj⟩ := full_source_of_head_tally_run hv clean.2 hq hu
     (ht.symm ▸ hhon) (T := evtTime r j) le_rfl
     (htrace.cutTime_le_horizon (j + 1) (Nat.succ_le_of_lt hj)) hB path
-  have hd := restored_cast_prev_deadline hv cast slot awake restore (hkj.trans htime)
+  have hd := restored_cast_prev_deadline hv cast slot restore (hkj.trans htime)
   obtain ⟨_, _, l, n, f, hl, hf, hcase, hlt, _⟩ :=
     post.message _ k (.envelope P) hx hs y i p hy (List.getElem?_eq_some_iff.mp he).1 hd
   have hli : l < i := by
