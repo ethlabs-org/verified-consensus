@@ -283,7 +283,7 @@ if MODE=='run':
             pr=set()
             for p,i in IMP.findall(t):
                 if p and i.startswith('Consensus') and i!='ConsensusLean': pr|=pubc(i)
-            for h in sorted(SIG[mm],key=lambda h:-(pos.get(h[len(M):].replace('.','/'),-1))):
+            for h in sorted(SIG[mm],key=lambda h:(-pos.get(h[len(M):].replace('.','/'),-1),h)):
                 if h==mm or h in pr or not h.startswith('Consensus') or not text(h): continue
                 if h in NEW and pos[h[len(M):].replace('.','/')]>pos[mm[len(M):].replace('.','/')]: print('SKIPSIG',mm[37:],h[37:]); continue
                 if '\nimport '+h+'\n' in t: t=t.replace('\nimport '+h+'\n','\npublic import '+h+'\n')
@@ -296,7 +296,7 @@ if MODE=='run':
             t=t[:ks[0].start()]+''.join(f"{'public ' if p else ''}import {i}\n" for p,i in sorted(set(ims),key=lambda x:(not x[0],x[1])))+t[ks[-1].end():]
             src[mm]=t; open(mm.replace('.','/')+'.lean','w').write(t)
         add=[]
-        for h in sorted(need[mm],key=lambda h:-(pos.get(h[len(M):].replace('.','/'),-1))):
+        for h in sorted(need[mm],key=lambda h:(-pos.get(h[len(M):].replace('.','/'),-1),h)):
             if h in reach or not text(h): continue
             if mm not in NEW and h not in NEW and not h.startswith(M): continue
             if mm in NEW and (('.Lemmas.' in h and 'Instances' in h) or (h in NEW and pos[h[len(M):].replace('.','/')]>pos[mm[len(M):].replace('.','/')])): print('SKIP',mm[37:],h[14:]); continue
