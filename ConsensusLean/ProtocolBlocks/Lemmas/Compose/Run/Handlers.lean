@@ -347,13 +347,6 @@ theorem exec_block (dg : Digest (List (FG.Att P.n)) A.Payload) (y : Fin P.n)
       simp only [List.length_append]
       omega
 
-/-- An AC message call is a message delivery. -/
-private theorem exec_message (dg : Digest (List (FG.Att P.n)) A.Payload) (y : Fin P.n)
-    (st : NodeState A) (t : Time) (e : Event A) {ℓ : ACLabel A} {m : A.Msg}
-    (h : Cut.ac ℓ ∈ (exec proposer dg y st t e).2) (hm : ℓ.call = .message m) :
-    e = .message m := by
-  simpa only [hm] using event_of_mem_exec proposer dg y st t e h
-
 /-- An AC restart call is a restart event. -/
 private theorem exec_restart (dg : Digest (List (FG.Att P.n)) A.Payload) (y : Fin P.n)
     (st : NodeState A) (t : Time) (e : Event A) {ℓ : ACLabel A}
@@ -663,15 +656,6 @@ theorem blockCall_cases (h : Node.LocalRun proposer dg H sg tr ini) {y : Fin P.n
   refine Or.inr ⟨j, x, fgDue, rfl, hg, hp, d, p, hdp, hB, hacc, ⟨_, c₀⟩, ⟨_, c₁⟩, ?_⟩
   rw [show j + 2 = j + 1 + 1 by omega, tr.state_succ_of_call c₁, (h.cutLaw y hy _ _ c₁).2.2.1,
     tr.state_succ_of_call c₀, (h.cutLaw y hy _ _ c₀).2.2.1]
-
-/-- **An AC message call is in the delivery of that message.** -/
-theorem msgCall_group (h : Node.LocalRun proposer dg H sg tr ini) {y : Fin P.n} (hy : y ∈ H)
-    {i : Nat} {ℓ : ACLabel A} {m : A.Msg} (hc : tr.CallAt y i (.ac ℓ))
-    (hm : ℓ.call = .message m) :
-    ∃ j, tr.GroupAt proposer dg y j (tr.time i) (.message m) := by
-  obtain ⟨j, e, k, hg, -, hk⟩ := call_in_group h hy hc
-  obtain rfl := exec_message proposer dg y _ _ e (List.mem_of_getElem? hk) hm
-  exact ⟨j, hg⟩
 
 /-- **An `fg_attest` call is in a tick.** -/
 theorem attestCall_tick (h : Node.LocalRun proposer dg H sg tr ini) {y : Fin P.n} (hy : y ∈ H)
