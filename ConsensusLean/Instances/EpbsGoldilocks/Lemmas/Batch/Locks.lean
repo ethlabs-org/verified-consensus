@@ -112,6 +112,31 @@ theorem anchor_comparable {b : Node} (hFb : Extends Φ ⟨Φ.F.root, .pending⟩
   · rw [ha]; exact Or.inr hFb
   · rw [← ha]; exact h l hl
 
+/-- With a live lock, the anchor is a live target, and no live target is deeper. -/
+private theorem anchor_live (hTree : Φ.tree.Finite) {l : Lock} (hl : l ∈ live sp A Φ t) :
+    (∃ l' ∈ live sp A Φ t, l'.target = anchor sp A Φ t) ∧
+      Confirmation.rank Φ l.target ≤ Confirmation.rank Φ (anchor sp A Φ t) := by
+  let p := fun x => ∃ l ∈ live sp A Φ t, l.target = x
+  obtain ⟨m, hm⟩ := Confirmation.deepest_exists hTree (p := p) ⟨l, hl, rfl⟩
+    (by rintro y ⟨l, hl, rfl⟩; exact live_root hl)
+  have ha : anchor sp A Φ t = m := by
+    change (Confirmation.deepest Φ p).getD _ = m
+    rw [hm]; rfl
+  obtain ⟨hp, hmax⟩ := Confirmation.deepest_spec hm
+  exact ha ▸ ⟨hp, hmax _ ⟨l, hl, rfl⟩⟩
+
+/-- **The anchor is above a supported lock.** An anchor on `b`'s line, with a live lock at or
+above `b`, is itself at or above `b`: it is the deepest live target. -/
+theorem extends_anchor_of_comparable (hTree : Φ.tree.Finite)
+    (hRoot : Set.InjOn (fun B : Beacon sp.n => B.root) Φ.tree) {b : Node}
+    (hc : Extends Φ b (anchor sp A Φ t) ∨ Extends Φ (anchor sp A Φ t) b)
+    {l : Lock} (hl : l ∈ live sp A Φ t) (hbl : Extends Φ b l.target) :
+    Extends Φ b (anchor sp A Φ t) := by
+  refine hc.elim id fun hc => ?_
+  by_cases e : anchor sp A Φ t = l.target
+  · exact e ▸ hbl
+  · exact ((rank_lt_of_extends hTree hRoot (hc.trans hbl) e).not_ge (anchor_live hTree hl).2).elim
+
 /-- With every live target comparable with `b` and one of them above it, the anchor is
 above `b`. -/
 theorem extends_anchor (hTree : Φ.tree.Finite)
@@ -119,24 +144,8 @@ theorem extends_anchor (hTree : Φ.tree.Finite)
     (h : ∀ l ∈ live sp A Φ t, Extends Φ b l.target ∨ Extends Φ l.target b)
     {l : Lock} (hl : l ∈ live sp A Φ t) (hbl : Extends Φ b l.target) :
     Extends Φ b (anchor sp A Φ t) := by
-  classical
-  let p := fun x => ∃ l ∈ live sp A Φ t, l.target = x
-  have hroots : ∀ y, p y → ∃ B ∈ Φ.tree, B.root = y.root := by
-    rintro y ⟨l, hl, rfl⟩
-    exact live_root hl
-  obtain ⟨m, hm⟩ := Confirmation.deepest_exists hTree (p := p) ⟨l, hl, rfl⟩ hroots
-  have ha : anchor sp A Φ t = m := by
-    change (Confirmation.deepest Φ p).getD _ = m
-    rw [hm]; rfl
-  rw [ha]
-  obtain ⟨hmp, hmax⟩ := Confirmation.deepest_spec hm
-  obtain ⟨l', hl', rfl⟩ := hmp
-  rcases h l' hl' with hb | hb
-  · exact hb
-  · have hle := hmax l.target ⟨l, hl, rfl⟩
-    by_cases eq : l'.target = l.target
-    · rw [eq]; exact hbl
-    · exact ((rank_lt_of_extends hTree hRoot (hb.trans hbl) eq).not_ge hle).elim
+  obtain ⟨⟨l', hl', ha⟩, -⟩ := anchor_live hTree hl
+  exact extends_anchor_of_comparable hTree hRoot (ha ▸ h l' hl') hl hbl
 
 open Classical in
 /-- The locks after `unlock` are the live locks, the older ones moved down. -/
@@ -167,6 +176,26 @@ theorem unlock_locks {V : Declaration sp.n Node} {batch : Nat} {l : Lock}
     exact ⟨rfl, rfl, rfl, fun _ => rfl, fun h => absurd h hs⟩
 
 open Classical in
+/-- **A node that few seats oppose is on a supported candidate's line.** Signers of at least half
+the committee each have a held, resolved vote above `b`, so a node that fewer than half of the
+committee oppose is comparable with `b`. -/
+theorem comparable_of_few_opposed (hRoot : Set.InjOn (fun B : Beacon sp.n => B.root) Φ.tree)
+    {V : Declaration sp.n Node} {b x : Node} (H : Finset (Fin sp.n))
+    (hH : sp.committeeSize ≤ 2 * H.card)
+    (hVotes : ∀ k ∈ H, ∃ v ∈ V.support, v ∈ V.held ∧ v.signer = k ∧ Extends Φ b v.target)
+    (hcount : 2 * (V.participants.filter fun i =>
+      1 < (V.held.filter fun (v : HeadVote sp.n) => v.signer = i).card ∨
+        ∃ v ∈ V.support, v.signer = i ∧
+        ¬Extends Φ x v.target ∧ ¬Extends Φ v.target x).card < sp.committeeSize) :
+    Extends Φ b x ∨ Extends Φ x b := by
+  by_contra hx
+  refine absurd hcount (not_lt.mpr (hH.trans (Nat.mul_le_mul_left 2 (Finset.card_le_card ?_))))
+  intro k hk
+  obtain ⟨v, hv, hvh, rfl, hbv⟩ := hVotes k hk
+  exact Finset.mem_filter.mpr ⟨Finset.mem_image.mpr ⟨v, hvh, rfl⟩,
+    Or.inr ⟨v, hv, rfl, incomparable_of_extends hRoot (not_or.mp hx) hbv⟩⟩
+
+open Classical in
 /-- **Unlock against a supported candidate.** When signers of at least half the committee each
 have a held, resolved vote above `b`, every older lock is moved onto `b`'s line. -/
 theorem unlock_comparable (hRoot : Set.InjOn (fun B : Beacon sp.n => B.root) Φ.tree)
@@ -176,46 +205,31 @@ theorem unlock_comparable (hRoot : Set.InjOn (fun B : Beacon sp.n => B.root) Φ.
     (hVotes : ∀ k ∈ H, ∃ v ∈ V.support, v ∈ V.held ∧ v.signer = k ∧ Extends Φ b v.target)
     {l : Lock} (hl : l ∈ (unlock sp A Φ t V batch).locks) (hs : l.slot < batch) :
     Extends Φ b l.target ∨ Extends Φ l.target b := by
-  classical
   obtain ⟨l₀, -, hslot, -, -, -, hmove⟩ := unlock_locks hl
   rcases hmove (hslot ▸ hs) with h | ⟨x, hxe, -, -, hcount⟩
   · rw [h]; exact Or.inr hFb
-  rw [hxe]
-  by_contra hx
-  push Not at hx
-  have hsub : H ⊆ V.participants.filter fun i =>
-      1 < (V.held.filter fun (v : HeadVote sp.n) => v.signer = i).card ∨
-        ∃ v ∈ V.support, v.signer = i ∧
-        ¬Extends Φ x v.target ∧ ¬Extends Φ v.target x := by
-    intro k hk
-    obtain ⟨v, hv, hvh, rfl, hbv⟩ := hVotes k hk
-    refine Finset.mem_filter.mpr ⟨Finset.mem_image.mpr ⟨v, hvh, rfl⟩, Or.inr ⟨v, hv, rfl, ?_⟩⟩
-    exact incomparable_of_extends hRoot ⟨hx.1, hx.2⟩ hbv
-  have := Finset.card_le_card hsub
-  omega
+  · rw [hxe]; exact comparable_of_few_opposed hRoot H hH hVotes hcount
+
+/-- New locks of an optimistic step are its own selection, fast and at the current slot. -/
+theorem optimistic_locks_sources {l : Lock} (hl : l ∈ (optimistic sp A Φ t).locks) :
+    l ∈ A.locks ∨ l ∈ live sp A Φ t ∨ (l.slot = sp.slot t ∧ l.fast = true ∧
+      Confirmation.optimisticSelect sp Φ t (joined sp A t) (veto sp A Φ t)
+        (A.headView Φ (sp.slot t) ⊤) = some l.target) := by
+  classical
+  unfold optimistic at hl
+  dsimp only at hl
+  split_ifs at hl <;> split at hl
+  all_goals first
+    | exact Or.inl hl
+    | rename_i x hx
+      rcases List.mem_cons.mp hl with rfl | hl
+      exacts [Or.inr (Or.inr ⟨rfl, rfl, hx⟩), Or.inr (Or.inl hl)]
 
 /-- New locks of an optimistic step are its own selection, at the current slot. -/
 theorem optimistic_locks {l : Lock} (hl : l ∈ (optimistic sp A Φ t).locks) :
     l ∈ A.locks ∨ l ∈ live sp A Φ t ∨ (l.slot = sp.slot t ∧ Confirmation.optimisticSelect sp Φ t
-      (joined sp A t) (veto sp A Φ t) (A.headView Φ (sp.slot t) ⊤) = some l.target) := by
-  classical
-  unfold optimistic at hl
-  dsimp only at hl
-  by_cases hc : joined sp A t ∧ 0 < sp.slot t ∧ t < sp.ts (sp.slot t) + 2 * sp.Δ
-  · rw [ite_eq_left_of_eq_true _ _ (eq_true hc)] at hl
-    split at hl
-    · exact Or.inl hl
-    · rename_i x hx
-      rcases List.mem_cons.mp hl with rfl | hl
-      · exact Or.inr (Or.inr ⟨rfl, hx⟩)
-      · exact Or.inr (Or.inl hl)
-  · rw [ite_eq_right_of_eq_false _ _ (eq_false hc)] at hl
-    split at hl
-    · exact Or.inl hl
-    · rename_i x hx
-      rcases List.mem_cons.mp hl with rfl | hl
-      · exact Or.inr (Or.inr ⟨rfl, hx⟩)
-      · exact Or.inr (Or.inl hl)
+      (joined sp A t) (veto sp A Φ t) (A.headView Φ (sp.slot t) ⊤) = some l.target) :=
+  (optimistic_locks_sources hl).imp_right (.imp_right (.imp_right And.right))
 
 /-- **Optimistic locks stay on `b`'s line.** Three quarters of the committee cannot be found
 off the line when every nonfaulty held vote is on it and fewer than three quarters of the
@@ -243,6 +257,37 @@ theorem optimisticSelect_comparable (hRoot : Set.InjOn (fun B : Beacon sp.n => B
   omega
 
 open Classical in
+/-- **Unique votes decide a score.** Signers `H` whose only held vote is resolved and has a target
+in `T` all count for a property that holds on `T`. A property that no node of `T` has counts at
+most the seats outside `H`. -/
+theorem score_bounds_of {D : Declaration sp.n Node} {T p : Node → Prop}
+    (seats H : Finset (Fin sp.n)) (hPart : D.participants ⊆ seats)
+    (hVotes : ∀ k ∈ H, ∃ a ∈ D.held, a.signer = k ∧ a ∈ D.support ∧ T a.target ∧
+      ∀ a' ∈ D.held, a'.signer = k → a' = a) (w : Bool := false) :
+    ((∀ y, T y → p y) → H.card ≤ D.score p w) ∧
+      ((∀ y, T y → ¬ p y) → D.score p w ≤ (seats \ H).card) := by
+  let _ : DecidableEq Node := Classical.decEq _
+  have hown {k} (hk : k ∈ H) : ∃ a ∈ D.held, a.signer = k ∧ a ∈ D.support ∧ T a.target ∧
+      D.held.filter (fun v => v.signer = k) = {a} := by
+    obtain ⟨a, ha, hka, hs, hb, hu⟩ := hVotes k hk
+    refine ⟨a, ha, hka, hs, hb, Finset.eq_singleton_iff_unique_mem.mpr
+      ⟨Finset.mem_filter.mpr ⟨ha, hka⟩, fun v hv => ?_⟩⟩
+    exact hu v (Finset.mem_filter.mp hv).1 (Finset.mem_filter.mp hv).2
+  refine ⟨fun hp => Finset.card_le_card fun k hk => ?_,
+    fun hp => Finset.card_le_card fun k hk => ?_⟩
+  · obtain ⟨a, ha, rfl, hs, hT, he⟩ := hown hk
+    refine Finset.mem_filter.mpr ⟨Finset.mem_image.mpr ⟨a, ha, rfl⟩, ?_⟩
+    simp only [he, Finset.card_singleton, lt_irrefl, ite_false, Finset.mem_singleton,
+      exists_eq_left]
+    exact ⟨hs, hp _ hT⟩
+  · obtain ⟨hk', hk⟩ := Finset.mem_filter.mp hk
+    refine Finset.mem_sdiff.mpr ⟨hPart hk', fun hkH => ?_⟩
+    obtain ⟨a, -, -, -, hT, he⟩ := hown hkH
+    simp only [he, Finset.card_singleton, lt_irrefl, ite_false, Finset.mem_singleton,
+      exists_eq_left] at hk
+    exact hp _ hT hk.2
+
+open Classical in
 /-- Honest signers whose only held vote is `b` are counted for every ancestor of `b`, and
 only for those. -/
 theorem score_bounds {D : Declaration sp.n Node} {b x : Node} (seats H : Finset (Fin sp.n))
@@ -251,35 +296,8 @@ theorem score_bounds {D : Declaration sp.n Node} {b x : Node} (seats H : Finset 
       ∀ a' ∈ D.held, a'.signer = k → a' = a) (w : Bool := false) :
     (Extends Φ x b → H.card ≤ D.score (Extends Φ x) w) ∧
       (¬ Extends Φ x b → D.score (Extends Φ x) w ≤ (seats \ H).card) := by
-  classical
-  let _ : DecidableEq Node := Classical.decEq _
-  have hown {k} (hk : k ∈ H) : ∃ a ∈ D.held, a.signer = k ∧ a ∈ D.support ∧ a.target = b ∧
-      D.held.filter (fun v => v.signer = k) = {a} := by
-    obtain ⟨a, ha, hka, hs, hb, hu⟩ := hVotes k hk
-    refine ⟨a, ha, hka, hs, hb, ?_⟩
-    ext v
-    simp only [Finset.mem_filter, Finset.mem_singleton]
-    exact ⟨fun h => hu v h.1 h.2, fun h => h ▸ ⟨ha, hka⟩⟩
-  constructor
-  · intro hxb
-    apply Finset.card_le_card
-    intro k hk
-    obtain ⟨a, ha, rfl, hs, hb, he⟩ := hown hk
-    refine Finset.mem_filter.mpr ⟨Finset.mem_image.mpr ⟨a, ha, rfl⟩, ?_⟩
-    rw [he]
-    simp only [Finset.card_singleton, lt_irrefl, ite_false, Finset.mem_singleton,
-      exists_eq_left]
-    exact ⟨hs, hb ▸ hxb⟩
-  · intro hxb
-    apply Finset.card_le_card
-    intro k hk
-    obtain ⟨hp, hk⟩ := Finset.mem_filter.mp hk
-    refine Finset.mem_sdiff.mpr ⟨hPart hp, fun hkH => ?_⟩
-    obtain ⟨a, -, -, -, hb, he⟩ := hown hkH
-    rw [he] at hk
-    simp only [Finset.card_singleton, lt_irrefl, ite_false, Finset.mem_singleton,
-      exists_eq_left] at hk
-    exact hxb (hb ▸ hk.2)
+  have h := score_bounds_of (T := (· = b)) (p := Extends Φ x) seats H hPart hVotes w
+  exact ⟨fun hx => h.1 fun _ hy => hy ▸ hx, fun hx => h.2 fun _ hy => hy ▸ hx⟩
 
 /-- **The regular confirmation of an honest supermajority is its target.** More than two thirds
 of the seats are honest signers whose only held vote is an early resolved vote for the
@@ -452,31 +470,6 @@ theorem optimisticSelect_extends (hTree : Φ.tree.Finite)
     · exact h
     · have := Confirmation.extends_deepest hTree hRoot hm hbp (Or.inr h)
       rw [extends_antisymm hTree hRoot h this]
-
-/-- **The anchor is above a supported lock.** An anchor on `b`'s line, with a live lock at or
-above `b`, is itself at or above `b`: it is the deepest live target. -/
-theorem extends_anchor_of_comparable (hTree : Φ.tree.Finite)
-    (hRoot : Set.InjOn (fun B : Beacon sp.n => B.root) Φ.tree) {b : Node}
-    (hc : Extends Φ b (anchor sp A Φ t) ∨ Extends Φ (anchor sp A Φ t) b)
-    {l : Lock} (hl : l ∈ live sp A Φ t) (hbl : Extends Φ b l.target) :
-    Extends Φ b (anchor sp A Φ t) := by
-  classical
-  rcases hc with hc | hc
-  · exact hc
-  let p := fun x => ∃ l ∈ live sp A Φ t, l.target = x
-  have hroots : ∀ y, p y → ∃ B ∈ Φ.tree, B.root = y.root := by
-    rintro y ⟨l, hl, rfl⟩
-    exact live_root hl
-  obtain ⟨m, hm⟩ := Confirmation.deepest_exists hTree (p := p) ⟨l, hl, rfl⟩ hroots
-  have ha : anchor sp A Φ t = m := by
-    change (Confirmation.deepest Φ p).getD _ = m
-    rw [hm]; rfl
-  rw [ha] at hc ⊢
-  have hle := (Confirmation.deepest_spec hm).2 l.target ⟨l, hl, rfl⟩
-  have hml := hc.trans hbl
-  by_cases e : m = l.target
-  · rw [e]; exact hbl
-  · exact ((rank_lt_of_extends hTree hRoot hml e).not_ge hle).elim
 
 open Classical in
 /-- **An optimistic confirmation records its selection and fast-locks it.** -/

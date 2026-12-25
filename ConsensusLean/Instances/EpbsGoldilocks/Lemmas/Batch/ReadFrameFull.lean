@@ -10,6 +10,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.ReadCuts
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.FinalizedTwo
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.CastViableRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.CastPayload
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.CastReady
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.LineDomain
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Walk
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Refined
@@ -99,71 +100,38 @@ theorem readFrame_full (hv : (epbsSystem ep V).Valid r)
     hvT (r.2.point.faultyAt_mono hτ hf)
   have hts1 : 4 * r.1.ΔAC * ((b.slot + 1 : Nat) : Int) = 4 * r.1.ΔAC * b.slot + 4 * r.1.ΔAC := by
     push_cast; ring
+  have hts3 : 4 * r.1.ΔAC * ((b.slot + 2 + 1 : Nat) : Int) =
+      4 * r.1.ΔAC * b.slot + 12 * r.1.ΔAC := by push_cast; ring
   have hH : 4 * r.1.ΔAC * ((b.slot + 1 : Nat) : Int) + 2 * r.1.ΔAC ≤ r.2.horizon := by linarith
   -- a seed ballot of slot `σ` above `⟨b, FULL⟩`, its voter holding `b` high
-  obtain ⟨c₀, j₀, hc₀, hc₀s, hc₀h, hc₀x⟩ := exists_promptBallot hv (by decide : 1 ≤ 3) hfb hPH hH
-  have hc₀z : r.2.cutTime (j₀ + 1) ≤ 4 * r.1.ΔAC * ((b.slot + 1 : Nat) : Int) + r.1.ΔAC := by
-    have := (emittedAt_time hv hc₀).2
-    rw [hc₀s] at this
-    exact this
+  obtain ⟨c₀, j₀, hc₀, hc₀s, -, hc₀x⟩ := exists_promptBallot hv (by decide : 1 ≤ 3) hfb hPH hH
+  have hc₀z := hc₀s ▸ (emittedAt_time hv hc₀).2
   have hc₀z' : r.2.cutTime (j₀ + 1) ≤ T := hc₀z.trans (by linarith)
-  obtain ⟨q₀, hq₀, he₀, hh₀⟩ := emittedAt_iff.mp hc₀
-  obtain ⟨T₀, hT₀, hT₀r⟩ := emitted_target_held hv hq₀ he₀
-  have hx₀ : r.2.point.HonestAt (r.2.key c₀.signer) (r.2.cutTime (j₀ + 1)) := by
-    obtain ⟨e₀, hev₀, het₀⟩ := cast_event r hv hq₀ he₀
-    have : r.2.cutTime (j₀ + 1) = q₀.time := by simpa only [Model.Run.cutTime, hev₀] using het₀
-    exact this ▸ hh₀
   have hj₀l : j₀ + 1 ≤ r.2.events.length := emittedAt_lt_length hv hc₀
-  have hsub₀ := store_subset_honestBlocks hv hj₀l hx₀
-  have hb₀ : b ∈ (Reads.atCut r (r.2.key c₀.signer) (j₀ + 1)).node.fg.tree := by
-    obtain ⟨R, hR, hRr, T₁, hT₁, hT₁r, hRT⟩ :=
-      ballotAbove_iff.mp (ballotAbove_of_runExtends_honest hv hnc hbH hc₀x)
-    rw [hinj hR hbH hRr, hinj hT₁ (hsub₀ hT₀) (hT₁r.trans hT₀r.symm)] at hRT
-    have hbT := store_anc_of_held_anc hcoh (hRT.mono honestBlocks_subset_held) hT₀
-    rcases Relation.ReflTransGen.cases_head hbT with h | ⟨_, hp, _⟩
-    · exact h ▸ hT₀
-    · exact hp.1
-  have hbh : ∀ {y : V} {k : Nat}, b ∈ (Reads.atCut r y k).node.fg.tree →
-      rh + 1 ≤ ((Reads.atCut r y k).node.fg.σ b.root).h := fun hbk =>
+  obtain ⟨hx₀, hb₀⟩ := voter_holds_candidate hv hnc hbH hc₀ hc₀x
+  have hbh {y : V} {k : Nat} (hbk : b ∈ (Reads.atCut r y k).node.fg.tree) :
+      rh + 1 ≤ ((Reads.atCut r y k).node.fg.σ b.root).h :=
     hHigh_of_drained_ext hv hnc hD hF hK hc₀ hc₀z' hc₀s.ge hbH hc₀x le_rfl hbk
-  -- the stores up to `T` hold blocks of slot at most `b.slot + 2`
-  have slotK : ∀ k ≤ r.2.events.length, r.2.cutTime k ≤ T →
-      ∀ B ∈ (Reads.atCut r v k).node.fg.tree, B.slot ≤ b.slot + 2 := by
-    intro k hk hkT
-    have hb := Family.lockSlot_atCut r hv v hk (b.slot + 2) fun j hj e he _ _ => by
-      have hjt : r.2.cutTime (j + 1) = e.time := by simp only [Model.Run.cutTime, he]
-      have := cutTime_le hv (show j + 1 ≤ k by omega) hk
-      rw [hjt] at this
-      push_cast
-      linarith
-    exact (AC.lockSlot_iff.mp hb).1
-  -- the ballots emitted before a cut up to `T` are of slot at most `b.slot + 2`
-  have balSlot : ∀ c jc n, EmittedAt r c jc → jc < n → n ≤ r.2.events.length →
-      r.2.cutTime n ≤ T → c.slot ≤ b.slot + 2 := by
-    intro c jc n hc hjc hn hnT
-    have h1 := (emittedAt_time hv hc).1
-    have h2 := cutTime_le hv (show jc + 1 ≤ n by omega) hn
-    by_contra hcon
-    have hle : ((b.slot + 3 : Nat) : Int) ≤ c.slot := by
-      exact_mod_cast (by omega : b.slot + 3 ≤ c.slot)
-    have := mul_le_mul_of_nonneg_left hle h4.le
-    push_cast at this
-    linarith
-  have hBalN : ∀ N ≤ r.2.events.length, r.2.cutTime N ≤ T → ∀ d jd, jd < N → EmittedAt r d jd →
-      r.2.point.HonestAt (r.2.key d.signer) r.2.horizon → b.slot + 1 ≤ d.slot →
-      RunExtends r ⟨b.root, .full⟩ d.target := fun N hN hNT d jd hjd hd hdH hds =>
-    hNextF d jd hd hdH (emittedAt_seated hv hd) hds (balSlot d jd N hd hjd hN hNT)
-  have hlinesN : ∀ N ≤ r.2.events.length, r.2.cutTime N ≤ T → ∀ l n, n ≤ N →
-      HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) rh l n →
-      RootsComparable r l.target.root b.root := by
-    intro N hN hNT l n hn hl
-    refine rootsComparable_high_next hv hnc hD hbH hF hK
+  -- the stores up to `T` hold blocks of slot at most `b.slot + 2`, and so are the ballots
+  have before {k jc : Nat} (hk : k ≤ r.2.events.length) (hkT : r.2.cutTime k ≤ T) (hjc : jc < k) :
+      evtTime r jc < 4 * r.1.ΔAC * ((b.slot + 2 + 1 : Nat) : Int) :=
+    ((cutTime_le hv hjc hk).trans hkT).trans_lt (by linarith)
+  have slotK (k) (hk : k ≤ r.2.events.length) (hkT : r.2.cutTime k ≤ T) :
+      ∀ B ∈ (Reads.atCut r v k).node.fg.tree, B.slot ≤ b.slot + 2 :=
+    (AC.lockSlot_iff.mp (Family.lockSlot_atCut r hv v hk (b.slot + 2) fun j hj e he _ _ => by
+      rw [← evtTime_of_getElem he]; exact before hk hkT hj)).1
+  have hBalN (N) (hN : N ≤ r.2.events.length) (hNT : r.2.cutTime N ≤ T) (d jd) (hjd : jd < N)
+      (hd : EmittedAt r d jd) (hdH : r.2.point.HonestAt (r.2.key d.signer) r.2.horizon)
+      (hds : b.slot + 1 ≤ d.slot) : RunExtends r ⟨b.root, .full⟩ d.target :=
+    hNextF d jd hd hdH (emittedAt_seated hv hd) hds (emittedAt_slot_le hv hd (before hN hNT hjd))
+  have hlinesN (N) (hN : N ≤ r.2.events.length) (hNT : r.2.cutTime N ≤ T) (l n) (hn : n ≤ N)
+      (hl : HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) rh l n) :
+      RootsComparable r l.target.root b.root :=
+    rootsComparable_high_next hv hnc hD hbH hF hK
       ⟨c₀, j₀, hc₀, hc₀z', hc₀s.ge, ballotAbove_of_runExtends_honest hv hnc hbH hc₀x⟩ hl
-      (hn.trans hN) ((cutTime_le hv hn hN).trans hNT) fun c jc hc hcH hjc hcs T₁ hT₁ hT₁r => ?_
-    obtain ⟨R, hR, hRr, T', hT', hT'r, hRT⟩ := ballotAbove_iff.mp
-      (ballotAbove_of_runExtends_honest hv hnc hbH (hBalN N hN hNT c jc (by omega) hc hcH hcs))
-    rw [hinj hR hbH hRr, hinj hT' hT₁ (hT'r.trans hT₁r.symm)] at hRT
-    exact Or.inr hRT
+      (hn.trans hN) ((cutTime_le hv hn hN).trans hNT) fun c jc hc hcH hjc hcs T₁ hT₁ hT₁r =>
+        Or.inr (honest_anc_of_runExtends hv hnc (hBalN N hN hNT c jc (by omega) hc hcH hcs) hbH rfl
+          hT₁ hT₁r)
   -- (a) the finalized block below `b`
   have hfin : ∀ k ≤ r.2.events.length, r.2.point.HonestAt v (r.2.cutTime k) →
       r.2.cutTime k ≤ T → Goldilocks.Anc (HonestBlocks r) (Reads.atCut r v k).node.fg.F b :=
@@ -175,84 +143,56 @@ theorem readFrame_full (hv : (epbsSystem ep V).Valid r)
     have hre := hD.reset.restart v i (honest_le _ hiT) hrst hiT
     have hg0 : max g 0 ≤ 4 * r.1.ΔAC * b.slot := max_le hgt ht0
     linarith
-  -- (b) `b` held above the finalized block before the tick at `T`
-  have htick : ∀ jT, r.2.events[jT]? = some (.tick v T) →
+  -- (b) `b` held above the finalized block before a call at `T`
+  have hcall (jT) (hc : IsCall r v jT) (hev : evtTime r jT = T) :
       b ∈ (Reads.atCut r v jT).node.fg.tree ∧
         (Reads.atCut r v jT).node.fg.Anc (Reads.atCut r v jT).node.fg.F b := by
-    intro jT hjT
-    have hjTl : jT < r.2.events.length := (List.getElem?_eq_some_iff.mp hjT).1
-    have hev : evtTime r jT = T := evtTime_of_getElem hjT
-    have hjT1 : r.2.cutTime jT ≤ T :=
-      (cutTime_le hv (Nat.le_succ jT) hjTl).trans (le_of_eq hev)
-    have hFj := hfin jT hjTl.le (honest_le _ hjT1) hjT1
+    have hjT1 : r.2.cutTime jT ≤ T := (cutTime_le hv (Nat.le_succ jT) hc.1).trans hev.le
+    have hFj := hfin jT hc.1.le (honest_le _ hjT1) hjT1
     obtain ⟨k, hkj, hbk, -⟩ := line_stored_before_freeze_call hv hD.reset.net
-      (hev ▸ hvT) hev.le (Family.tick_isCall hv hjT) (s := b.slot + 1) (by push_cast; linarith)
-      (by rw [hev]; push_cast; linarith)
-      (fun i hi hrst => by
-        have hit := evtTime_mono hv hi hjTl
-        have := hrs i hrst (hit.trans hev.le)
-        push_cast
-        linarith)
+      (hev ▸ hvT) hev.le hc (s := b.slot + 1) (by rw [hts1]; linarith)
+      (by rw [hev, hts1]; linarith)
+      (fun i hi hrst => (hrs i hrst ((evtTime_mono hv hi hc.1).trans hev.le)).trans
+        (by rw [hts1]; linarith))
       le_rfl ⟨_, _, hj₀l, hx₀, hb₀, hc₀z⟩ hFj
     have hbj := Family.fg_blocks_mono hv v hkj hbk
     exact ⟨hbj, store_anc_of_held_anc hcoh (hFj.mono honestBlocks_subset_held) hbj⟩
-  refine ⟨hfin, htick, ?_⟩
+  refine ⟨hfin, fun jT hjT => hcall jT (Family.tick_isCall hv hjT) (evtTime_of_getElem hjT), ?_⟩
   -- (c) the read
   set K := ((epbsSystem ep V).trace r).endCut T with hKdef
   have hKl : K ≤ r.2.events.length := Nat.findGreatest_le _
-  have hKT : r.2.cutTime K ≤ T := by
-    have hle : r.2.cutTime K ≤ max T 0 := by
-      by_cases h : K = 0
-      · rw [h]; exact le_max_right _ _
-      · exact (Nat.findGreatest_of_ne_zero rfl h).trans (le_max_left _ _)
-    exact hle.trans (max_le le_rfl (by linarith))
-  have hc : (epbsSystem ep V).cDur (epbsContract ep) r = 19 * r.1.ΔAC := rfl
-  obtain ⟨jT, hjT⟩ := List.mem_iff_getElem?.mp (hv.tick_total v T (by linarith) hTH hvT
-    (hRR.2.2.2 T (max_le (by linarith) (by rw [hc]; linarith)) le_rfl))
-  have hjTl : jT < r.2.events.length := (List.getElem?_eq_some_iff.mp hjT).1
-  have hjT1 : r.2.cutTime (jT + 1) = T := evtTime_of_getElem hjT
-  have hjK : jT + 1 ≤ K := Nat.le_findGreatest hjTl (le_of_eq hjT1)
-  obtain ⟨hbjT, -⟩ := htick jT hjT
-  have hbK : b ∈ (Reads.atCut r v K).node.fg.tree := Family.fg_blocks_mono hv v (by omega) hbjT
+  have hKT : r.2.cutTime K ≤ T := (hRR.readyCut_endCut hv).1.le
+  obtain ⟨kc, hkc, hkct⟩ := ReadyRead.exists_call_at hv hRR
+  have hbK : b ∈ (Reads.atCut r v K).node.fg.tree :=
+    Family.fg_blocks_mono hv v (event_lt_endCut hkc.1 hkct.le).le (hcall kc hkc hkct).1
   have hFbK : (Reads.atCut r v K).node.fg.Anc (Reads.atCut r v K).node.fg.F b :=
     store_anc_of_held_anc hcoh ((hfin K hKl (honest_le _ hKT) hKT).mono honestBlocks_subset_held)
       hbK
   -- `b`'s payload is ready at the read
-  obtain ⟨kc, hkc, hkct⟩ := ReadyRead.exists_call_at hv hRR
-  have hmax : max (4 * r.1.ΔAC * b.slot + 2 * r.1.ΔAC) (4 * r.1.ΔAC * b.slot + 2 * r.1.ΔAC) =
-      4 * r.1.ΔAC * b.slot + 2 * r.1.ΔAC := max_self _
+  have hc : (epbsSystem ep V).cDur (epbsContract ep) r = 19 * r.1.ΔAC := rfl
+  have hmax := max_self (4 * r.1.ΔAC * b.slot + 2 * r.1.ΔAC : Time)
   have hR : ReadyPayload b (Reads.atCut r v K).node.ac.holds (Reads.atCut r v K).node.ac.sampled
       id :=
     payload_ready_at_read hv hD.reset.net hPR (by linarith) (y := v) (k := kc)
       (hkct ▸ hvT) hkc hkct.le
-      (fun j hj hrst => by
-        have hjk : evtTime r j ≤ evtTime r kc := evtTime_mono hv hj hkc.1
-        have := hrs j hrst (hjk.trans hkct.le)
-        linarith)
+      (fun j hj hrst => (hrs j hrst ((evtTime_mono hv hj hkc.1).trans hkct.le)).trans (by linarith))
       (by rw [hkct]; linarith) (w := 4 * r.1.ΔAC * b.slot + 2 * r.1.ΔAC) (by linarith)
       (by rw [hmax]; linarith) (by rw [hmax]; exact honest_le _ (by linarith))
       (by
         rw [hmax]
-        intro d hd₀ hd₁
-        exact hRR.2.2.2 d (max_le (by linarith) (by rw [hc]; linarith)) (by linarith))
+        exact fun d hd₀ hd₁ =>
+          hRR.2.2.2 d (max_le (by linarith) (by rw [hc]; linarith)) (by linarith))
       (by rw [hmax]; linarith)
   have hdom := status_domain_at_store hv hD ⟨hKl, honest_le _ hKT⟩ (st₀ := .full)
     (fun j hj w t o hs ho hw a hm hH X hX hXr =>
       releasedTarget_fullSide hv hnc hD hF hbH (hBalN K hKl hKT) (hlinesN K hKl hKT) hj hs ho hw
         hm hH hX hXr hbK) hbK hFbK (hbh hbK) (fun _ => hR)
   obtain ⟨hr, hBound, -, -⟩ := AC.nodeChain_iff.mp (Family.nodeChain_atCut r v K)
-  have hFmem : (Reads.atCut r v K).node.fg.F ∈ (Reads.atCut r v K).node.fg.tree :=
-    (Goldilocks.Store.cache_invariants _ _ _ _ hr).1
   have hbΨ : b ∈ (Goldilocks.Node.frame (Reads.atCut r v K).node).tree := ⟨hbK, hFbK⟩
-  refine ⟨⟨hFmem, .refl⟩, hbΨ, ?_, hdom⟩
-  refine (extends_pending_of_anc (fun hp => ?_) (anc_toFrame hFbK)).trans
-    (split_extends hbΨ .pending .full (fun h => absurd rfl h))
-  obtain ⟨st, hs⟩ := boundTree_iff.mp hBound _ hp.2.1.1 _ hp.1.1 hp.2.2
-  refine ⟨hs.2.1, ?_⟩
-  cases st with
-  | pending => exact hs.2.2.elim
-  | full => exact Or.inr hs.2.2
-  | empty => exact Or.inl hs.2.2
+  exact ⟨⟨(Goldilocks.Store.cache_invariants _ _ _ _ hr).1, .refl⟩, hbΨ,
+    anchored_of_bound (fun X hX => anc_toFrame hX.2)
+      (boundTree_iff.mpr fun C hC B hB => boundTree_iff.mp hBound C hC.1 B hB.1) ⟨b, hbΨ, rfl⟩,
+    hdom⟩
 
 end Consensus.EpbsGoldilocks
 

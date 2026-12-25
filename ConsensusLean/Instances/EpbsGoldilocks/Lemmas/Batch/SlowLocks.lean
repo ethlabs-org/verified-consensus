@@ -29,117 +29,58 @@ def SlowBelow (lo : Nat) (A : State sp.n) : Prop := ∀ l ∈ A.locks, l.fast = 
 theorem slowBelow_iff {lo : Nat} {A : State sp.n} :
     SlowBelow lo A ↔ ∀ l ∈ A.locks, l.fast = false → l.slot < lo := Iff.rfl
 
-theorem slowBelow_of_locks_eq {lo : Nat} {A B : State sp.n} (h : B.locks = A.locks)
-    (hA : SlowBelow lo A) : SlowBelow lo B := by
-  unfold SlowBelow; rw [h]; exact hA
-
-variable {A : State sp.n} {Φ : Frame sp.n} {t : Time} {lo : Nat}
-
-theorem slowBelow_live (hA : SlowBelow lo A) {l : Lock} (hl : l ∈ live sp A Φ t)
-    (hf : l.fast = false) : l.slot < lo := by
-  obtain ⟨l₀, h₀, -, -, hs, hff, -⟩ := mem_live hl
-  rw [hs]; exact hA l₀ h₀ (hff ▸ hf)
-
-/-- An optimistic step writes only fast locks. -/
-theorem slowBelow_optimistic (hA : SlowBelow lo A) : SlowBelow lo (optimistic sp A Φ t) := by
-  classical
-  intro l hl hf
-  unfold optimistic at hl
-  dsimp only at hl
-  by_cases hc : joined sp A t ∧ 0 < sp.slot t ∧ t < sp.ts (sp.slot t) + 2 * sp.Δ
-  · rw [ite_eq_left_of_eq_true _ _ (eq_true hc)] at hl
-    split at hl
-    · exact hA l hl hf
-    · rcases List.mem_cons.mp hl with rfl | hl
-      · cases hf
-      · exact slowBelow_live hA hl hf
-  · rw [ite_eq_right_of_eq_false _ _ (eq_false hc)] at hl
-    split at hl
-    · exact hA l hl hf
-    · rcases List.mem_cons.mp hl with rfl | hl
-      · cases hf
-      · exact slowBelow_live hA hl hf
-
-theorem slowBelow_unlock (hA : SlowBelow lo A) (V : Declaration sp.n Node) (batch : Nat) :
-    SlowBelow lo (unlock sp A Φ t V batch) := by
-  intro l hl hf
-  obtain ⟨l₀, h₀, hs, hff, -⟩ := unlock_locks hl
-  rw [hs]; exact slowBelow_live hA h₀ (hff ▸ hf)
-
-theorem slowBelow_tryHead (hA : SlowBelow lo A) (self : Fin sp.n) :
-    SlowBelow lo (tryHead sp A Φ t self).1 := by
-  unfold tryHead
-  dsimp only
-  split
-  · exact hA
-  have hw : SlowBelow lo (walk sp A Φ t false).1 :=
-    slowBelow_of_locks_eq (walk_locks false false) (slowBelow_unlock hA _ _)
-  generalize walk sp A Φ t false = w at hw
-  obtain ⟨U, H, d⟩ := w
-  dsimp only at hw ⊢
-  split
-  · exact hA
-  split
-  · exact slowBelow_of_locks_eq rfl hw
-  · exact slowBelow_optimistic (slowBelow_of_locks_eq (receive_locks _).1
-      (slowBelow_of_locks_eq rfl hw))
-
-theorem slowBelow_tick (hA : SlowBelow lo A) (self : Fin sp.n)
-    (ht : t < sp.ts (lo + 1 : Nat) + 2 * sp.Δ) : SlowBelow lo (tick sp A Φ t self).1 := by
-  intro l hl hf
-  rcases tick_locks self hl with h | h | ⟨hts, hs0, h⟩
-  · exact hA l h hf
-  · exact slowBelow_tryHead hA self l h hf
-  · rcases regular_locks_mem h with h | h | h
-    · exact hA l h hf
-    · exact slowBelow_live hA h hf
-    · have hΔ : (0 : Int) < sp.Δ := sp.toParams.hΔ
-      have hlt : sp.ts (sp.slot t : Nat) < sp.ts (lo + 1 : Nat) := by linarith
-      unfold Goldilocks.AC.ACParams.ts at hlt
-      have h4 : (0 : Int) < 4 * sp.Δ := by linarith
-      have := Int.lt_of_mul_lt_mul_left hlt h4.le
-      push_cast at this
-      omega
+variable {A : State sp.n} {t : Time} {lo : Nat}
 
 /-- **An AC call before `ts(lo + 1) + 2Δ` writes no slow lock of slot at least `lo`.** -/
-theorem slowBelow_step {Ψ : Frame sp.n} (h : SlowBelow lo A)
+private theorem slowBelow_step {Ψ : Frame sp.n} (h : SlowBelow lo A)
     (ht : t < sp.ts (lo + 1 : Nat) + 2 * sp.Δ) (self : Fin sp.n)
     (c : (epbsAC sp).Call) : SlowBelow lo ((epbsAC sp).step self A Ψ t c).1 := by
-  classical
-  have hE : SlowBelow lo (eraseState A) := slowBelow_of_locks_eq rfl h
-  cases c with
-  | tick => exact slowBelow_tick hE self ht
-  | proposal => exact slowBelow_of_locks_eq proposal_locks hE
-  | toFG => exact hE
-  | message m =>
-    exact slowBelow_tryHead (slowBelow_optimistic
-      (slowBelow_of_locks_eq (receive_locks m).1 hE)) self
-  | block B =>
-    refine slowBelow_tryHead (slowBelow_optimistic ?_) self
-    split
-    · exact hE
-    · exact slowBelow_of_locks_eq rfl hE
-  | restart => exact slowBelow_of_locks_eq rfl hE
+  by_cases hc : c = .restart
+  · subst hc; exact h
+  have hpath := callWrite_step (t := t) A Ψ self c hc
+  generalize ((epbsAC sp).step self A Ψ t c).1 = A' at hpath ⊢
+  induction hpath with
+  | refl => exact h
+  | @tail B C _ hBC ih =>
+    have live {l : Lock} (hl : l ∈ live sp B (eraseFrame Ψ) t) (hf : l.fast = false) :
+        l.slot < lo := by
+      obtain ⟨l₀, h₀, -, -, hs, hff, -⟩ := mem_live hl
+      rw [hs]; exact ih l₀ h₀ (hff ▸ hf)
+    intro l hl hf
+    cases hBC with
+    | ptc _ _ _ hlk => exact ih l (hlk ▸ hl) hf
+    | walk _ _ _ _ _ _ hlk =>
+      obtain ⟨l₀, h₀, hs, hff, -⟩ := unlock_locks (hlk ▸ hl)
+      rw [hs]; exact live h₀ (hff ▸ hf)
+    | other _ _ _ hlk =>
+      rcases hlk l hl with h | h | ⟨-, h⟩ | ⟨hs, hts⟩
+      · exact ih l h hf
+      · exact live h hf
+      · rw [h] at hf; cases hf
+      · have hΔ : (0 : Int) < sp.Δ := sp.toParams.hΔ
+        have hlt : sp.ts (sp.slot t : Nat) < sp.ts (lo + 1 : Nat) := by linarith
+        unfold Goldilocks.AC.ACParams.ts at hlt
+        have := Int.lt_of_mul_lt_mul_left hlt (by linarith)
+        push_cast at this
+        omega
 
 /-- A node AC call before `ts(lo + 1) + 2Δ` keeps the bound. -/
-theorem slowBelow_acCall {lo : Nat} {nd : Goldilocks.NodeState (epbsAC sp)}
-    (h : SlowBelow lo nd.ac) (self : Fin sp.n) {t : Time}
-    (ht : t < sp.ts (lo + 1 : Nat) + 2 * sp.Δ) (c : (epbsAC sp).Call) :
-    SlowBelow lo (Goldilocks.Node.acCall self nd t c).1.ac := by
-  exact slowBelow_step h ht self c
+private theorem slowBelow_acCall {nd : Goldilocks.NodeState (epbsAC sp)} (h : SlowBelow lo nd.ac)
+    (ht : t < sp.ts (lo + 1 : Nat) + 2 * sp.Δ) (self : Fin sp.n) (c : (epbsAC sp).Call) :
+    SlowBelow lo (Goldilocks.Node.acCall self nd t c).1.ac :=
+  slowBelow_step h ht self c
 
 /-- A node block call before `ts(lo + 1) + 2Δ` keeps the bound. -/
-theorem slowBelow_onBlock {lo : Nat} {nd : Goldilocks.NodeState (epbsAC sp)}
-    (h : SlowBelow lo nd.ac) (self : Fin sp.n) {t : Time}
-    (ht : t < sp.ts (lo + 1 : Nat) + 2 * sp.Δ) (B : Beacon sp.n) :
-    SlowBelow lo (Goldilocks.Node.onBlock self nd t B).1.ac := by
+private theorem slowBelow_onBlock {nd : Goldilocks.NodeState (epbsAC sp)}
+    (h : SlowBelow lo nd.ac) (ht : t < sp.ts (lo + 1 : Nat) + 2 * sp.Δ) (self : Fin sp.n)
+    (B : Beacon sp.n) : SlowBelow lo (Goldilocks.Node.onBlock self nd t B).1.ac := by
   unfold Goldilocks.Node.onBlock
   split
   · exact h
   split
   · exact h
   · rename_i fg' _
-    exact slowBelow_acCall (nd := { nd with fg := fg' }) h self ht _
+    exact slowBelow_acCall (nd := { nd with fg := fg' }) h ht self _
 
 end AC
 
@@ -150,28 +91,18 @@ open Goldilocks Model Wire
 variable {ep : EpbsParams} {p : Public}
 
 /-- **The slow-lock bound lifts while the clock stays before `ts(lo + 1) + 2Δ`.** -/
-theorem slowBelow_lift (ok : Object p.n → Prop) (lo : Nat) :
+private theorem slowBelow_lift (ok : Object p.n → Prop) (lo : Nat) :
     NodeLiftOn (ep := ep) (p := p) ok
       (fun t => t < 4 * p.ΔAC * (lo + 1 : Nat) + 2 * p.ΔAC)
       (fun L => AC.SlowBelow (sp := params L) lo L.node.ac) := by
-  refine ⟨fun k own => ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · intro l hl
-    change l ∈ ([] : List Lock) at hl
-    cases hl
-  · intro L U _ _ hq _ hn
-    rw [hn]; exact hq
-  · rintro L U _ _ hq _ _ ⟨tal, dec, rcp, inp, blk, ha⟩
-    rw [ha]; exact hq
-  · intro L m _ _ hq hG _
-    exact AC.slowBelow_acCall hq _ hG _
-  · intro L B _ _ hq hG _
-    exact AC.slowBelow_onBlock hq _ hG B
-  · intro L a _ _ hq _
-    exact hq
-  · intro L t _ _ hq hG
-    exact AC.slowBelow_acCall hq _ hG _
-  · intro L _ _ _ _ hq
-    exact hq
+  refine ⟨fun _ _ => nofun, fun L U _ _ hq _ hn => ?_,
+    fun L U _ _ hq _ _ ⟨tal, dec, rcp, inp, blk, ha⟩ => ?_,
+    fun L m _ _ hq hG _ => AC.slowBelow_acCall hq hG L.key (.message m),
+    fun L B _ _ hq hG _ => AC.slowBelow_onBlock hq hG L.key B,
+    fun _ _ _ _ hq _ => hq, fun L t _ _ hq hG => AC.slowBelow_acCall hq hG L.key .tick,
+    fun _ _ _ _ _ hq => hq⟩
+  · rw [hn]; exact hq
+  · rw [ha]; exact hq
 
 variable {V : Type} [Fintype V] [DecidableEq V]
 

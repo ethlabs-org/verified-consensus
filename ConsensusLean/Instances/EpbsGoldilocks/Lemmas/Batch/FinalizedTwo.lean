@@ -30,6 +30,27 @@ variable {rh : Nat}
 
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSystem ep V).Run}
 
+/-- A finalized tip comparable with `b`, in a store of blocks of slot at most `b.slot + 2`, is below
+`b`: strictly above `b` it would be two slots below a block of the store. -/
+private theorem finalized_below_of_comparable (hv : (epbsSystem ep V).Valid r)
+    (hnc : ¬ (epbsSystem ep V).Excuse r) {b : Beacon (Fintype.card V)} {y : V} {j : Nat}
+    (hslot : ∀ B ∈ (Reads.atCut r y j).node.fg.tree, B.slot ≤ b.slot + 2)
+    (h : Goldilocks.Anc (HonestBlocks r) b (Reads.atCut r y j).node.fg.F ∨
+      Goldilocks.Anc (HonestBlocks r) (Reads.atCut r y j).node.fg.F b) :
+    Goldilocks.Anc (HonestBlocks r) (Reads.atCut r y j).node.fg.F b := by
+  refine h.elim (fun h => ?_) id
+  obtain ⟨hR, hBd, -, -⟩ := AC.nodeChain_iff.mp (Family.nodeChain_atCut r y j)
+  have hFm := (Goldilocks.Store.cache_invariants _ _ _ _ hR).1
+  rcases AC.slot_lt_of_store_anc hBd (store_anc_of_held_anc (heldBlocks_coherent hv hnc)
+    (h.mono honestBlocks_subset_held) hFm) with rfl | hlt
+  · exact .refl
+  rcases store_F_slot hR with hg | ⟨W, hW, hFW⟩
+  · have hacc := Goldilocks.Store.accepted_tree _ _ _ _ hR
+    rw [hacc.2.1.1 hFm hacc.2.2.1 hg] at hlt
+    exact absurd hlt (by simp [Goldilocks.Params.genesisBlock])
+  · have := hslot W hW
+    omega
+
 /-- **The finalized tip of an honest cut store, two slots after the candidate, is below it in the
 honest tree.** -/
 theorem finalized_anc_candidate_run_two (hv : (epbsSystem ep V).Valid r)
@@ -42,26 +63,9 @@ theorem finalized_anc_candidate_run_two (hv : (epbsSystem ep V).Valid r)
     (hj : j ≤ r.2.events.length) (hy : r.2.point.HonestAt y (r.2.cutTime j))
     (hlines : ∀ l n, n ≤ j → Q l n → RootsComparable r l.target.root b.root)
     (hslot : ∀ B ∈ (Reads.atCut r y j).node.fg.tree, B.slot ≤ b.slot + 2) :
-    Goldilocks.Anc (HonestBlocks r) (Reads.atCut r y j).node.fg.F b := by
-  have hcoh := heldBlocks_coherent hv hnc
-  obtain ⟨hR, hBd, -, -⟩ := AC.nodeChain_iff.mp (Family.nodeChain_atCut r y j)
-  have hFm := (Goldilocks.Store.cache_invariants _ _ _ _ hR).1
-  rcases voterFinalized_comparable hv hnc hD hA hi hx hbx hbh hj hy hlines with h | h
-  · have hbF := store_anc_of_held_anc hcoh (h.mono honestBlocks_subset_held) hFm
-    rcases AC.slot_lt_of_store_anc hBd hbF with rfl | hlt
-    · exact .refl
-    rcases store_F_slot hR with hg | ⟨W, hW, hFW⟩
-    · have hacc := Goldilocks.Store.accepted_tree _ _ _ _ hR
-      have hFg := hacc.2.1.1 hFm hacc.2.2.1 hg
-      rw [hFg] at hlt
-      exact absurd hlt (by simp [Goldilocks.Params.genesisBlock])
-    · have := hslot W hW
-      omega
-  · exact h
-
-section Before
-
-open FGProjection.RunCuts
+    Goldilocks.Anc (HonestBlocks r) (Reads.atCut r y j).node.fg.F b :=
+  finalized_below_of_comparable hv hnc hslot
+    (voterFinalized_comparable hv hnc hD hA hi hx hbx hbh hj hy hlines)
 
 /-- **The finalized tip after an event, two slots after the candidate, is below it**, with the
 locks only up to the cut before the event. -/
@@ -76,24 +80,10 @@ theorem finalized_anc_candidate_before_two (hv : (epbsSystem ep V).Valid r)
     (hlines : ∀ l n, n ≤ j → Q l n → RootsComparable r l.target.root b.root)
     (hbj : b ∈ (Reads.atCut r y (j + 1)).node.fg.tree)
     (hslot : ∀ B ∈ (Reads.atCut r y (j + 1)).node.fg.tree, B.slot ≤ b.slot + 2) :
-    (Reads.atCut r y (j + 1)).node.fg.Anc (Reads.atCut r y (j + 1)).node.fg.F b := by
-  have hcoh := heldBlocks_coherent hv hnc
-  obtain ⟨hR, hBd, -, -⟩ := AC.nodeChain_iff.mp (Family.nodeChain_atCut r y (j + 1))
-  have hFm := (Goldilocks.Store.cache_invariants _ _ _ _ hR).1
-  rcases voterFinalized_comparable_before hv hnc hD hA hi hx hbx hbh hj hy hlines with h | h
-  · have hbF := store_anc_of_held_anc hcoh (h.mono honestBlocks_subset_held) hFm
-    rcases AC.slot_lt_of_store_anc hBd hbF with rfl | hlt
-    · exact .refl
-    rcases store_F_slot hR with hg | ⟨W, hW, hFW⟩
-    · have hacc := Goldilocks.Store.accepted_tree _ _ _ _ hR
-      have hFg := hacc.2.1.1 hFm hacc.2.2.1 hg
-      rw [hFg] at hlt
-      exact absurd hlt (by simp [Goldilocks.Params.genesisBlock])
-    · have := hslot W hW
-      omega
-  · exact store_anc_of_held_anc hcoh (h.mono honestBlocks_subset_held) hbj
-
-end Before
+    (Reads.atCut r y (j + 1)).node.fg.Anc (Reads.atCut r y (j + 1)).node.fg.F b :=
+  store_anc_of_held_anc (heldBlocks_coherent hv hnc) ((finalized_below_of_comparable hv hnc hslot
+    (voterFinalized_comparable_before hv hnc hD hA hi hx hbx hbh hj hy hlines)).mono
+      honestBlocks_subset_held) hbj
 
 end Consensus.EpbsGoldilocks
 
