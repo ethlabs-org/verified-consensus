@@ -32,6 +32,9 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Reductions.Read
 import ConsensusLean.ProtocolBlocks.Lemmas.FGStore.Invariant
 import ConsensusLean.Lemmas.Model.Candidates
 import ConsensusLean.Lemmas.Model.Invented
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.FrameHeaders
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Net
+import ConsensusLean.Lemmas.Model.Mempool
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Model.NodeInduction
 import ConsensusLean.Lemmas.Model.Objects
@@ -80,6 +83,7 @@ private theorem mem_noteArrivals_of_mem (t : Time) (tx : List Tx) :
   | cons x tx ih =>
     intro A e h
     refine ih _ ?_
+    dsimp only
     split
     · exact h
     · exact List.mem_cons_of_mem _ h
@@ -92,7 +96,8 @@ private theorem of_mem_noteArrivals (t : Time) (tx : List Tx) :
   | cons x tx ih =>
     intro A e h
     rcases ih _ h with h | h
-    · split at h
+    · dsimp only at h
+      split at h
       · exact .inl h
       · rcases List.mem_cons.mp h with rfl | h
         · exact .inr rfl
@@ -111,7 +116,7 @@ private theorem noteArrivals_noted (t : Time) (tx : List Tx) :
         exact ⟨e, mem_noteArrivals_of_mem t (x :: tx) A he, hx⟩
       · refine ⟨(x, t), ?_, rfl⟩
         change (x, t) ∈ noteArrivals (if ∃ e ∈ A, e.1 = x then A else (x, t) :: A) t tx
-        rw [if_neg hA]
+        rw [ite_eq_right hA]
         exact mem_noteArrivals_of_mem t tx _ List.mem_cons_self
     · exact ih _ h
 
@@ -197,7 +202,8 @@ private theorem path_sub_chain (hclean : CleanRun r) {v w : V} {i k : Nat}
     (fun B s => by simp)
   obtain ⟨h1, h2⟩ := collect_spec (Family.retained_headers r v i).2 _ a q hq
   refine ⟨?_, h2 _ hxv hAr⟩
-  have hm := hpre.subset (List.mem_flatMap.mpr ⟨q, hq, by rw [if_neg (h1 ha)]; simp⟩)
+  have hm := hpre.subset (List.mem_flatMap.mpr ⟨q, hq, by
+    rw [ite_eq_right (h1 ha)]; exact List.mem_singleton_self _⟩)
   obtain ⟨q', hq', hqq⟩ := List.mem_flatMap.mp hm
   split at hqq
   · cases hqq
@@ -209,7 +215,7 @@ private theorem erase_blocks {p : Model.Public} {L : Local ep p} (h : Headers L)
     (eraseState L.node.ac).blocks = L.node.ac.blocks := by
   refine (List.map_congr_left fun e he => ?_).trans (List.map_id _)
   obtain ⟨-, -, D, -, hD⟩ := (headers_iff L).mp h e he
-  exact Prod.ext (hD ▸ eraseBlock_idem D) rfl
+  exact Prod.ext (show eraseBlock e.1 = e.1 by rw [← hD]; exact eraseBlock_idem D) rfl
 
 /-- The tick duty at a slot start leaves the blocks, the store and the key alone. -/
 private theorem tick_start_fields (hv : (epbsSystem ep V).Valid r) (k : Nat) (y : V) (s : Nat) :
@@ -276,8 +282,9 @@ private theorem noted (hv : (epbsSystem ep V).Valid r) (v : V) (j : Nat) :
     (∀ e ∈ nd.st.arrivals, ∃ k < j, r.2.events[k]? = some (.tick v e.2)) ∧
       ∀ k τ x, k < j → r.2.events[k]? = some (.tick v τ) → x ∈ mempool r.2.inbox v τ →
         ∃ e ∈ nd.st.arrivals, e.1 = x ∧ e.2 ≤ τ)
-    ⟨fun e he => by cases he, fun _ _ _ h => by cases h⟩ (fun i nd hne h => ?_)
+    ?_ (fun i nd hne h => ?_)
     (fun i t he h => ?_) (fun i o t he h => ?_) (fun i t he h => ?_) j
+  · exact ⟨fun _ he => absurd he List.not_mem_nil, fun _ _ _ h => absurd h (Nat.not_lt_zero _)⟩
   · refine ⟨fun e he => ?_, fun k τ x hk hev hx => ?_⟩
     · obtain ⟨k, hk, hev⟩ := h.1 e he
       exact ⟨k, hk.trans (Nat.lt_succ_self _), hev⟩
@@ -356,7 +363,8 @@ private theorem own_or_listed (hclean : CleanRun r) {i : Nat} {B : Beacon (Finty
   have hti : evtTime r i = 4 * r.1.ΔAC * B.slot := by
     simp only [evtTime, Model.Run.cutTime, htick]; rfl
   have hcut1 : HonestCut r v (i + 1) := ⟨hil, fun hf => hB.2
-    (r.2.faultyAt_mono (by change evtTime r i ≤ _; rw [hti]; linarith) hf)⟩
+    (r.2.faultyAt_mono (by
+      change evtTime r i ≤ 4 * r.1.ΔAC * B.slot + r.1.ΔAC; rw [hti]; linarith) hf)⟩
   have hcut : HonestCut r v i := honestCut_of_le hv (Nat.le_succ i) hcut1
   -- the tick at `τ` comes before the proposal
   obtain ⟨k, hk, hkt⟩ : ∃ k < i, r.2.events[k]? = some (.tick v τ) := by
@@ -368,7 +376,8 @@ private theorem own_or_listed (hclean : CleanRun r) {i : Nat} {B : Beacon (Finty
     have := evtTime_mono hv hik hk
     rw [hti, show evtTime r k = τ by simp only [evtTime, Model.Run.cutTime, he']; rfl] at this
     linarith
-  obtain ⟨htime, ⟨args, hmem, -⟩, -, -, reach⟩ := released_item_propose_read (r := r) hpos htick ho hm
+  obtain ⟨htime, ⟨args, hmem, -⟩, -, -, reach⟩ :=
+    released_item_propose_read (r := r) hpos htick ho hm
   have harr := reach (fun U => ∃ e ∈ U.arrivals, e.1 = x ∧ e.2 ≤ τ)
     (fun U d ⟨e, he, h⟩ => ⟨e, act_arrivals U d ▸ he, h⟩)
     (fun U o ds ⟨e, he, h⟩ => ⟨e, recordOwn_arrivals U o ds ▸ he, h⟩)
@@ -397,7 +406,9 @@ private theorem own_or_listed (hclean : CleanRun r) {i : Nat} {B : Beacon (Finty
     congrArg (fun C : Beacon (Fintype.card V) => C.acPayload.bid) hBi
   by_cases hO : Overdue L ⟨d.head.root, if h.parentPayload.isSome then .full else .empty⟩
   · left
-    rw [hbid, chosenBid, if_pos hO]
+    have hc : chosenBid L B.slot d.head.root h = ⟨B.slot, L.key, L.node.ac.input, 0⟩ := by
+      unfold Family.chosenBid; exact ite_eq_left hO
+    rw [hbid, hc]
     exact hkB
   right
   -- the parent block is in the proposer's store
@@ -414,10 +425,9 @@ private theorem own_or_listed (hclean : CleanRun r) {i : Nat} {B : Beacon (Finty
       exact hinj (hstore hQ.1).1 (hstore hR.1).1 hr) (Prod.ext rfl hp)
   have hA : d.head ∈ (Reads.atCut r v i).node.fg.tree := by
     rcases hmemh with ⟨Q, hQ, hQe⟩ | hF
-    · rw [← hQe, (hstore hQ.1).2, ← hfg']; exact hQ.1
-    · rw [hF]
-      change eraseBlock L.node.fg.F ∈ _
-      rw [(hstore (hfg' ▸ hFt)).2, hfg']; exact hFt
+    · rw [show d.head = Q from hQe.symm.trans (hstore hQ.1).2, ← hfg']; exact hQ.1
+    · have hF' : L.node.fg.F ∈ L.node.fg.tree := by rw [hfg']; exact hFt
+      rw [show d.head = L.node.fg.F from hF.trans (hstore hF').2, hfg']; exact hFt
   have hAH := honestBlocks_of_cut hv hcut hA
   have hBt := proposal_held_after hv hclean.2 hB hpos
   have hBH := honestBlocks_of_cut hv hcut1 hBt
@@ -432,18 +442,23 @@ private theorem own_or_listed (hclean : CleanRun r) {i : Nat} {B : Beacon (Finty
     | none => exact hpp.trans hq
     | some q => exact (hpp.trans hq).trans (congrArg some (hreadyh q hq).2.2)
   · by_contra hn
-    refine hO ⟨e, he, by rw [htime]; exact (by linarith : _ ≤ _), fun q hq hq0 => ?_⟩
+    refine hO ⟨e, he, by
+      rw [htime]
+      exact (show e.2 + 12 * r.1.ΔAC ≤ 4 * r.1.ΔAC * B.slot by linarith), fun q hq hq0 => ?_⟩
     rw [hbl] at hq
     exact ⟨fun hi => hn ⟨q, hq, hq0, .inl hi⟩, fun hf hd => hn ⟨q, hq, hq0, .inr ⟨hf, hd⟩⟩⟩
 
+omit [Fintype V] [DecidableEq V] in
 private theorem mempool_mono {inbox : V → Time → List Tx} {v : V} {τ t : Time} (h0 : 0 ≤ τ)
     (h : τ ≤ t) {x : Tx} (hx : x ∈ mempool inbox v τ) : x ∈ mempool inbox v t := by
   unfold mempool at hx ⊢
-  rw [if_neg (not_lt.mpr h0)] at hx
-  rw [if_neg (not_lt.mpr (h0.trans h))]
+  rw [ite_eq_right (not_lt.mpr h0)] at hx
+  rw [ite_eq_right (not_lt.mpr (h0.trans h))]
   obtain ⟨k, hk, hm⟩ := List.mem_flatMap.mp hx
   have hle : τ.toNat ≤ t.toNat := Int.toNat_le_toNat h
-  exact List.mem_flatMap.mpr ⟨k, by simp only [List.mem_map, List.mem_range] at hk ⊢; omega, hm⟩
+  obtain ⟨m, hm', rfl⟩ : ∃ m ∈ List.range (τ.toNat + 1), k = (m : Time) := by simpa using hk
+  have := List.mem_range.mp hm'
+  exact List.mem_flatMap.mpr ⟨m, by simp; omega, hm⟩
 
 /-- **Under the rule "overdue", every ready proposer gets a waiting transaction in.** Let the
 proposer of `B` be ready at the slot start and honest one delay later, and have held `x` for three
@@ -505,7 +520,8 @@ theorem held_three_slots {g s t : Time} {x : Tx} {v : V}
   have hdt : a + r.1.ΔAC - 1 ≤ t := by linarith
   have hnet := hsync.txs u x τ hτ0 hu hwu hm v a (hτ.trans (le_max_left _ _))
   change max a g + r.1.ΔAC - 1 ≤ r.2.horizon → _ at hnet
-  simp only [max_eq_left (hg.trans (le_max_left s _))] at hnet
+  have hga : g ≤ a := hg.trans (le_max_left _ _)
+  simp only [max_eq_left hga] at hnet
   refine ⟨by linarith, hready.2.2.2 _ (max_le (by linarith) ?_) (by linarith),
     r.2.txHeld_mem_mempool (hnet (hdt.trans hready.2.1) (hdt.trans hready.2.1)
       (fun hf => hready.2.2.1 (r.2.point.faultyAt_mono hdt hf))

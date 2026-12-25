@@ -1,6 +1,7 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadInclusion.Confirmed
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadInclusion.Defs
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadInclusion.Overdue
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.StockStatements
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Continuation
@@ -630,6 +631,91 @@ theorem epbs_payload_live : EpbsPayloadLive := by
     exact submitted_finalized_healthy ht hv hnc h hfin hx
       (by linarith [le_max_left t (healFrom (epbsAdvert ep) rho .final Y g)]) hB (by linarith)
       hready hhold hown hc (by linarith) ⟨by linarith [pos (4 * X)], huh, hy⟩
+
+/-! ### Experiment: the rule "overdue" -/
+
+/-- What the proposer of `B` gets in, if `x` was overdue at it (`overdue_included`): its own payload
+lists `x` in every ready confirmed ledger from ten delays after the slot start on, if the payload
+committee is good; or an earlier block on every such chain lists it, from six delays on. -/
+def OverdueIn (r : (epbsSystem ep V).Run) (B : Beacon (Fintype.card V)) (x : Tx) : Prop :=
+  (B.acPayload.bid.builder = B.proposer ∧ (PayloadCommittee r B.slot →
+    ∀ y u, 4 * r.1.ΔAC * B.slot + 10 * r.1.ΔAC ≤ u → ReadyRead ep r y u →
+      PayloadLists r .confirmed y u x)) ∨
+  ∀ y u, 4 * r.1.ΔAC * B.slot + 6 * r.1.ΔAC ≤ u → ReadyRead ep r y u →
+    ∃ q : Beacon (Fintype.card V) × Status, OnChain ep r .confirmed y u q.1 q.2 ∧
+      q.1.slot < B.slot ∧ EntryLists q x
+
+/-- **In a sleepy run, every ready proposer that stays honest one delay gets in what was submitted
+three slots and one delay before its slot start.** -/
+theorem overdue_sleepy [ep.Stock] (hv : rho.ExecutionValid) (hnc : ¬ rho.HashCollision)
+    (h : Sleepy (epbsLeaders ep) (epbsAdvert ep) rho) {x : Tx} {s : Time} {i : Nat}
+    {B : Beacon (Fintype.card V)} :
+    let r : (epbsSystem ep V).Run := ⟨E, rho⟩
+    rho.point.SubmittedToSome x s → s + 13 * E.ΔAC < 4 * E.ΔAC * B.slot → Proposed ep r i B →
+      ReadyRead ep r (rho.key B.proposer) (4 * E.ΔAC * B.slot) →
+      rho.point.HonestAt (rho.key B.proposer) (4 * E.ΔAC * B.slot + E.ΔAC) → OverdueIn r B x := by
+  intro r hx hs hB hready hhold
+  have hsl := (sleepy_iff (F := epbsFamily ep) (K := epbsAdvert ep) epbsLeaders_observes rho).2 h
+  have hrun : RunSleepy r := runSleepy_of_sleepy ⟨hv, hnc⟩ hsl
+  obtain ⟨-, τ, h0, hτ, -⟩ := id hx
+  obtain ⟨h1, h2, h3⟩ := held_three_slots (r := r) hsl.1 hx (h0.trans hτ) hs hready
+  exact overdue_included sleepyReadInputs hrun.fromGenesis (sleepyRowInputs.service r hv hnc hsl)
+    hB (proposed_slot_pos hB) hready hhold h1 (by change _ - _ + _ ≤ _; linarith) h2 h3
+
+/-- **The same from the heal point on in a run that hands over within its horizon**, if a leader
+pattern of the available output recurs up to the heal point. -/
+theorem overdue_handover [ep.Stock] (ht : 3 * ep.fgSlots ≤ ep.timeout)
+    (hv : rho.ExecutionValid) (hnc : ¬ rho.HashCollision) {g T : Time}
+    (h : Handover (epbsLeaders ep) (epbsAdvert ep) rho g T) (hT : T ≤ rho.horizon) {X : ℕ+}
+    (hheal : healFrom (epbsAdvert ep) rho .available X g ≤ T)
+    (hled : LedOn (epbsLeaders ep) (epbsAdvert ep) rho .available X
+      (readyFrom (epbsAdvert ep) rho g) (healFrom (epbsAdvert ep) rho .available X g)) {x : Tx}
+    {s : Time} {i : Nat} {B : Beacon (Fintype.card V)} :
+    let r : (epbsSystem ep V).Run := ⟨E, rho⟩
+    rho.point.SubmittedToSome x s → s + 13 * E.ΔAC < 4 * E.ΔAC * B.slot → Proposed ep r i B →
+      healFrom (epbsAdvert ep) rho .available X g ≤ 4 * E.ΔAC * B.slot →
+      ReadyRead ep r (rho.key B.proposer) (4 * E.ΔAC * B.slot) →
+      rho.point.HonestAt (rho.key B.proposer) (4 * E.ΔAC * B.slot + E.ΔAC) → OverdueIn r B x := by
+  intro r hx hs hB hBg hready hhold
+  have hΔ := E.ΔAC_pos
+  have hsync : ((epbsSystem ep V).log r).PSync r.2.point g :=
+    (sysOf_delivers_iff (F := epbsFamily ep) rho _ _).2 h.sync
+  have hg : g + 19 * E.ΔAC < 4 * E.ΔAC * B.slot := by
+    have h1 := (readyFrom_le_healFrom (rho := rho) ht g X).trans hBg
+    change max g 0 + 19 * E.ΔAC + 1 ≤ _ at h1
+    linarith [le_max_left g 0]
+  have hx' : rho.point.SubmittedToSome x (max s g) := by
+    obtain ⟨w, τ, h0, hτ, hw⟩ := hx
+    exact ⟨w, τ, h0, hτ.trans (le_max_left _ _), hw⟩
+  obtain ⟨h1, h2, h3⟩ := held_three_slots (r := r) hsync hx' (le_max_right _ _) (by
+    rcases max_choice s g with h | h <;> rw [h]
+    · exact hs
+    · change g + 13 * E.ΔAC < 4 * E.ΔAC * B.slot; linarith) hready
+  obtain ⟨-, C, st, -, hsC, -, -, -, hsh, sleepy, svc⟩ :=
+    exists_start (cap := .available) resetHealBudgetSupply ht hv hnc h hT nofun hheal hled
+  refine overdue_included sleepyReadInputs sleepy svc hB ?_ hready hhold h1
+    (by change _ - _ + _ ≤ _; linarith) h2 h3
+  change 4 * E.ΔAC * (C.slot : Int) + 6 * E.ΔAC + 2 ≤ _ at hsh
+  have hlt : 4 * E.ΔAC * (C.slot : Int) < 4 * E.ΔAC * B.slot := by linarith
+  rw [hsC]
+  exact_mod_cast lt_of_mul_lt_mul_left hlt (by linarith : (0 : Int) ≤ 4 * E.ΔAC)
+
+/-- **The same from the heal point on in a healthy run.** -/
+theorem overdue_healthy [ep.Stock] (ht : 3 * ep.fgSlots ≤ ep.timeout)
+    (hv : rho.ExecutionValid) (hnc : ¬ rho.HashCollision) {g : Time}
+    (h : Healthy (epbsLeaders ep) (epbsAdvert ep) rho g) {X : ℕ+}
+    (hled : LedOn (epbsLeaders ep) (epbsAdvert ep) rho .available X
+      (readyFrom (epbsAdvert ep) rho g) (healFrom (epbsAdvert ep) rho .available X g)) {x : Tx}
+    {s : Time} {i : Nat} {B : Beacon (Fintype.card V)} :
+    let r : (epbsSystem ep V).Run := ⟨E, rho⟩
+    rho.point.SubmittedToSome x s → s + 13 * E.ΔAC < 4 * E.ΔAC * B.slot → Proposed ep r i B →
+      healFrom (epbsAdvert ep) rho .available X g ≤ 4 * E.ΔAC * B.slot →
+      ReadyRead ep r (rho.key B.proposer) (4 * E.ΔAC * B.slot) →
+      rho.point.HonestAt (rho.key B.proposer) (4 * E.ΔAC * B.slot + E.ΔAC) → OverdueIn r B x := by
+  intro r hx hs hB hBg hready
+  have hheal : healFrom (epbsAdvert ep) rho .available X g ≤ rho.horizon := hBg.trans hready.2.1
+  exact overdue_handover ht hv hnc (handover_of_healthy ht hv h hheal) le_rfl hheal hled hx hs hB
+    hBg hready
 
 end Consensus.EpbsGoldilocks
 
