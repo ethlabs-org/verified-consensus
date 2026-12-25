@@ -41,7 +41,7 @@ open AC (ACParams Vote Payload)
 
 variable {sp : ACParams}
 
-variable {cm : Time → Finset (Fin sp.n)} {K : AC.CommitteeDict sp.n}
+variable {K : AC.CommitteeDict sp.n}
   {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)} {H : Time → Set (Fin sp.n)}
   {tr : GoldilocksTrace sp} {proposer : Nat → Fin sp.n}
   {ini : Fin sp.n → (goldilocksNode sp).State} {g : Time}
@@ -68,7 +68,7 @@ private theorem origin_label_cases (hrun : Growing.GoldilocksRun proposer dg H t
 /-- Fewer than half of the committee of a slot `s ≥ r` are faulty at a time in
 `[t_s, t_s + Δ]`. -/
 private theorem two_faulty_lt
-    (hS : SeededRun tr H proposer dg g T r σ t₁ b K (cm := cm) (ini := ini))
+    (hS : SeededRun tr H proposer dg g T r σ t₁ b K (ini := ini))
     {s : Nat} {t : Time} (hrs : r ≤ s) (h0 : sp.ts s ≤ t) (h1 : t ≤ sp.ts s + sp.Δ) (hb : t ≤ b) :
     2 * (K.committee s ∩ (H t)ᶜ).ncard < sp.committeeSize := by
   rw [← hS.facts.hsize s]
@@ -81,7 +81,7 @@ variable {p : Fin sp.n} {s i : Nat} {ℓp : ACLabel (goldilocksNode sp)}
 `s` (`proposal_no_optimistic_of`), and the proposer's stored locks have labels below `s`
 (`proposal_locks_slot_of`). -/
 private theorem proposal_labels_lt
-    (hS : SeededRun tr H proposer dg g T r σ t₁ b K (cm := cm) (ini := ini))
+    (hS : SeededRun tr H proposer dg g T r σ t₁ b K (ini := ini))
     (hp : p ∈ H (tr.time i)) (hc : tr.projAC.CallAt p i ℓp) (hcall : ℓp.call = .proposal)
     (hd : (AC.acProposal sp (tr.projAC.state p i) ℓp.frame (tr.time i)).2 = some (d, pay))
     (hti : tr.time i = sp.ts s) (hb : tr.time i ≤ b) (hrs : r ≤ s) :
@@ -110,7 +110,7 @@ private theorem proposal_labels_lt
 `t_s ∈ [t₁, b]`: its high rows are sourced below members of labels below `s`, as no honest
 optimistic selection of slot `s` precedes the proposal. -/
 private theorem proposer_reader_old
-    (hS : SeededRun tr H proposer dg g T r σ t₁ b K (cm := cm) (ini := ini))
+    (hS : SeededRun tr H proposer dg g T r σ t₁ b K (ini := ini))
     (hs : σ + 1 ≤ s)
     (hp : p ∈ H (tr.time i)) (hc : tr.projAC.CallAt p i ℓp) (hcall : ℓp.call = .proposal)
     (hd : (AC.acProposal sp (tr.projAC.state p i) ℓp.frame (tr.time i)).2 = some (d, pay))
@@ -135,7 +135,7 @@ at a proposal at `t_s ∈ [t₁, b]`: `F` by `proposer_reader_old`; a live lock 
 proposer's lock write of the lock's slot, of a label in `[r, s)` (`SeededRun.live_label`,
 `proposal_labels_lt`), so below a member of the old family (`old_cover`). -/
 theorem seeded_start_old
-    (hS : SeededRun tr H proposer dg g T r σ t₁ b K (cm := cm) (ini := ini))
+    (hS : SeededRun tr H proposer dg g T r σ t₁ b K (ini := ini))
     (hs : σ + 1 ≤ s)
     (hp : p ∈ H (tr.time i)) (hc : tr.projAC.CallAt p i ℓp) (hcall : ℓp.call = .proposal)
     (hd : (AC.acProposal sp (tr.projAC.state p i) ℓp.frame (tr.time i)).2 = some (d, pay))
@@ -161,7 +161,7 @@ family is below `Q`: the frame root is below `Q`, and every held block above `Q`
 (`seeded_reader_old`: the voter's high rows are sourced below members of labels below `s`, by
 `no_optimistic_before_signed_row_at`). -/
 private theorem seeded_voter_facts
-    (hS : SeededRun tr H proposer dg g T r σ t₁ b K (cm := cm) (ini := ini))
+    (hS : SeededRun tr H proposer dg g T r σ t₁ b K (ini := ini))
     (hs : σ + 1 ≤ s) {Q : AC.Blk sp.n (List (FG.Att sp.n))}
     (hpass : ∀ O, SeededOld tr H g r b s O → Anc (tr.HonestBlocksAt H) O Q)
     {y : Fin sp.n} {j : Nat} (hy : y ∈ H (tr.time j)) {ℓy : ACLabel (goldilocksNode sp)}
@@ -195,7 +195,7 @@ vote of slot `s ≥ σ + 1` at a time `≤ b` whose earlier slot-`s` votes by no
 (`seeded_voter_facts`), and a live lock of another slot is below the voter's own lock write of a
 label in `[r, s)` (`vote_old_lock_source_before_atWith`), below a member of the old family. -/
 theorem seeded_vote_anchor
-    (hS : SeededRun tr H proposer dg g T r σ t₁ b K (cm := cm) (ini := ini))
+    (hS : SeededRun tr H proposer dg g T r σ t₁ b K (ini := ini))
     (hs : σ + 1 ≤ s)
     {P Q D : AC.Blk sp.n (List (FG.Att sp.n))} (hPU : P ∈ tr.HonestBlocksAt H)
     (hPQ : P.parent = some Q.root) (hQU : Q ∈ tr.HonestBlocksAt H)
@@ -241,7 +241,7 @@ of a node honest at its vote is `P` (`honest_votes_eq_proposal_of`), with the pi
 family (`pivot_of`), the viability from `seeded_reader_old`, and the suffix lemmas under the
 service from `ḡ`. -/
 theorem seeded_votes_eq_proposal
-    (hS : SeededRun tr H proposer dg g T r σ t₁ b K (cm := cm) (ini := ini))
+    (hS : SeededRun tr H proposer dg g T r σ t₁ b K (ini := ini))
     (hs : σ + 1 ≤ s) {k : Nat} {P : AC.Blk sp.n (List (FG.Att sp.n))}
     (hp : p ∈ H (sp.ts s + sp.Δ)) (hP : tr.ProposesAt p k P) (hPs : P.slot = s)
     (ht₁ : t₁ ≤ sp.ts s) (hsb : sp.ts s + sp.Δ ≤ b) :

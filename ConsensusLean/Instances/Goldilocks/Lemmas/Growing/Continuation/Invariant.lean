@@ -49,8 +49,6 @@ open AC (ACParams Vote Payload)
 
 variable {sp : ACParams}
 
-variable {cm : Time → Finset (Fin sp.n)}
-
 /-- **The seeded invariant through `b`**: the `SleepyInvariantUpTo` fields relative to the healed
 family at the floors `rL`, `rO`, for the states read at times `t ∈ [t₁, b]`. -/
 structure SeededInvariant (tr : GoldilocksTrace sp) (H : Time → Set (Fin sp.n)) (g : Time)
@@ -108,8 +106,7 @@ variable {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)} {H : Time → Set (Fi
 
 /-- The drain of the seed's reset is at `t_{r+k}`. -/
 private theorem HandoverSeed.drainTime_eq {T : Time} {r σ : Nat}
-    {cm : Time → Finset (Fin sp.n)}
-    (hseed : HandoverSeed tr H proposer dg g T r σ (cm := cm)) :
+    (hseed : HandoverSeed tr H proposer dg g T r σ) :
     ∃ a, r = Healing.cleanLabel sp a + sp.k + 2 ∧
       Healing.drainTime sp a = sp.ts (r + sp.k : Nat) := by
   obtain ⟨a, -, hr⟩ := hseed.reset
@@ -124,8 +121,8 @@ lock write of the lock's slot (`lock_write_at`); after the drain that slot is `�
 (`drain_live_locks`), so the write is a member. -/
 theorem seeded_locks_at
     (hrun : Growing.GoldilocksRun proposer dg H tr ini) (hnc : NoCollRun dg tr)
-    {T : Time} {r σ : Nat} {cm : Time → Finset (Fin sp.n)}
-    (hseed : HandoverSeed tr H proposer dg g T r σ (cm := cm)) {b : Time}
+    {T : Time} {r σ : Nat}
+    (hseed : HandoverSeed tr H proposer dg g T r σ) {b : Time}
     {y : Fin sp.n} {i : Nat} {t : Time} (hdt : sp.ts (r + sp.k : Nat) ≤ t)
     (hi : ∀ k < i, tr.time k ≤ t) (htb : t ≤ b) (hy : y ∈ H t) :
     ∀ L ∈ AC.liveLockBlocks sp (tr.state y i).ac.locks (Node.frame (tr.state y i)) t,
@@ -158,8 +155,7 @@ holder's lock write (`seeded_locks_at`, `deep_source_on_healed_chain_at`). -/
 theorem seeded_invariant_of_cover_at
     (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) {T : Time} {r σ : Nat}
-    {cm : Time → Finset (Fin sp.n)}
-    (hseed : HandoverSeed tr H proposer dg g T r σ (cm := cm)) {b : Time}
+    (hseed : HandoverSeed tr H proposer dg g T r σ) {b : Time}
       (hTb : T ≤ b)
     (hsvc : Healing.Growing.ACResetService tr H g) (hfail : FaultyFail tr H b)
     (hagree : CertsAgree tr H b) {tc : Time}

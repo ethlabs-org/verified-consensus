@@ -19,8 +19,8 @@ variable {sp : ACParams}
   {H : Time → Set (Fin sp.n)} {tr : GoldilocksTrace sp} {g a b : Time}
 
 /-- An acceptance is relayed without requiring its sender to remain honest at the read. -/
-theorem accept_mem_frame {cm : Time → Finset (Fin sp.n)}
-    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
+theorem accept_mem_frame
+    (hp : ResetPremisesUpTo tr H proposer dg g a b)
     {x y : Fin sp.n} {q j : Nat} {B : AC.Blk sp.n (List (FG.Att sp.n))}
     (hx : x ∈ H (tr.time q)) (hy : y ∈ H (tr.time j))
     (ha : tr.AcceptAt x q B) {ell : ACLabel (goldilocksNode sp)}

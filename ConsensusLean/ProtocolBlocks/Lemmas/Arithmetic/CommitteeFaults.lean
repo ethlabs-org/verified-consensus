@@ -9,8 +9,7 @@ public section
 `CommitteeFaultsUpTo.committee_cs2_at`: with `βK ≤ 1/2`, the committee fault bound leaves fewer
 than half of a slot-`s` committee of `committeeSize` members faulty at every `d ∈ [0, b]`, for a
 slot starting from `ḡ` by `b`. It reads only the fault bound, the fraction, the committee size at
-`s` and its positivity; the finite reset record (`ResetPremisesUpTo.committee_cs2_at`) and the
-reset-free committee half bound (`committeeHalf_of_committeeFaults`) both take it.
+`s` and its positivity; Goldilocks takes it as `CommitteeHalfUpTo.of_faults`.
 -/
 
 namespace Consensus.ProtocolBlocks

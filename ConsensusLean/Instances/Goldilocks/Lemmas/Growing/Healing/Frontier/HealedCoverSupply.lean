@@ -3,8 +3,6 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Frontier
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Kernel.ResetSource
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Frontier.Accountable
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Frontier.Seed
-import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Compose.GoldilocksBridge
-import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Healing.AC
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.HeldSafetyAt
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Count
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.UpTo
@@ -46,19 +44,19 @@ variable {sp : ACParams}
 /-- **CS at a slot committee from `c_z` through `b`**, from reset premises up to `T` and the healthy
 participation through `b`: the faulty members at `d ∈ [t, b]` of a slot committee from `ḡ` are fewer
 than its members honest at `d`, who are awake and joined at `t`. -/
-private theorem faultBoundK_of_awake_at {cm : Time → Finset (Fin sp.n)} {T : Time}
-    (hpT : ResetPremisesUpTo tr H proposer dg g a T cm)
+private theorem faultBoundK_of_awake_at {K : AC.CommitteeDict sp.n} {T : Time}
+    (hpT : ResetPremisesUpTo tr H proposer dg g a T)
     (hawake : ∀ y t, y ∈ H t → gbar g ≤ t → t ≤ b → tr.awake y t)
-    (hcf : Generic.CommitteeFaultsUpTo (P := sp.toParams) (1 / 2) cm H g b) {s : Nat}
+    (hK : CommitteeHalfUpTo tr H K g b) {s : Nat}
     (hgs : gbar g ≤ sp.ts s) (hsb : sp.ts s ≤ b)
     {t d : Time} (ht : cutZ sp.toParams g ≤ t) (htd : t ≤ d) (hdb : d ≤ b) :
-    AC.FaultBoundK (Generic.dictOfTime sp cm) s tr.projAC (H d) t := by
+    AC.FaultBoundK K s tr.projAC (H d) t := by
   have hrun := hpT.run
-  have hsize := hpT.committeeFacts.hsize
+  have hsize := hK.facts.hsize
   have hgt := (ProtocolBlocks.lt_cutZ sp g).trans_le ht
   have ht0 : 0 ≤ t := (AC.gbar_nonneg g).trans (ProtocolBlocks.gbar_le_of_cutZ_le sp ht)
-  have hsub : (Generic.dictOfTime sp cm).committee s ∩ H d ⊆
-      (Generic.dictOfTime sp cm).committee s ∩
+  have hsub : K.committee s ∩ H d ⊆
+      K.committee s ∩
         {y | y ∈ H d ∧ tr.projAC.awake y t ∧ AC.JoinedAt tr.projAC y t} := fun z ⟨hzK, hzd⟩ =>
     ⟨hzK, hzd, (Compose.Growing.mem_awakeJoined_projAC hrun).2 <|
       Obligations.Growing.ready_implies_joined_at hrun.toLocalRun (hrun.antitone htd hzd) ht0
@@ -66,10 +64,9 @@ private theorem faultBoundK_of_awake_at {cm : Time → Finset (Fin sp.n)} {T : T
           (hrun.antitone (hut.trans htd) hzd)
           (by linarith [(le_max_right 0 (t - (8 * sp.Δ - 1) - 1)).trans hu])
           (hut.trans (htd.trans hdb))⟩
-  have hf := hcf.committee_cs2_at le_rfl hpT.committee_pos (hsize s) hgs hsb (ht0.trans htd)
-    hdb
-  have hsplit : ((Generic.dictOfTime sp cm).committee s ∩ H d).ncard +
-      ((Generic.dictOfTime sp cm).committee s ∩ (H d)ᶜ).ncard = sp.committeeSize := by
+  have hf := hK.cs2 s hgs hsb d (ht0.trans htd) hdb
+  have hsplit : (K.committee s ∩ H d).ncard +
+      (K.committee s ∩ (H d)ᶜ).ncard = sp.committeeSize := by
     rw [← hsize s]
     exact Set.ncard_inter_add_ncard_sdiff_eq_ncard _ _ (Set.toFinite _)
   unfold AC.FaultBoundK
@@ -85,14 +82,14 @@ S2 through `b`; the quarantine ends `4Δ` after the drain at the earliest. The s
 participation; `healed_frontier_at` gives the frontier at every label. At `T = c_z + 4DΔ` nothing is
 circular: the premises up to `T` take the quarantine arm. -/
 theorem healthy_high_source_cover_at {T : Time}
-    {cm : Time → Finset (Fin sp.n)}
-    (hpT : ResetPremisesUpTo tr H proposer dg g a T cm)
+    {K : AC.CommitteeDict sp.n}
+    (hpT : ResetPremisesUpTo tr H proposer dg g a T)
     (hT : ResetPremisesUpTo.InQuarantine sp g T)
     (hdrain : Healing.drainTime sp a + 4 * sp.Δ ≤ T) (hTb : T ≤ b)
     (hsvc : ACResetService tr H g)
     (hawake : ∀ y t, y ∈ H t → gbar g ≤ t → t ≤ b → tr.awake y t)
     (hfail : FaultyFail tr H b) (hagree : CertsAgree tr H b)
-    (hcf : Generic.CommitteeFaultsUpTo (P := sp.toParams) (1 / 2) cm H g b) :
+    (hK : CommitteeHalfUpTo tr H K g b) :
     HighSourceCover tr H g a b := by
   have hrun := hpT.run
   have hΔ := sp.toParams.hΔ
@@ -112,16 +109,15 @@ theorem healthy_high_source_cover_at {T : Time}
     hpT.clean_window_timing_at hs s (by have := sp.two_le_k; omega)
   have hgz := ProtocolBlocks.lt_cutZ sp g
   -- the committee counts from `r` through `b`
-  have hKB : Compose.Growing.CommitteeBoundsFrom tr H (Generic.dictOfTime sp cm) r b := by
+  have hKB : Compose.Growing.CommitteeBoundsFrom tr H K r b := by
     refine ⟨fun s d hs h1 hdb _ => ?_, fun s d hs h0 hdb _ => ?_⟩
     · have hz := hzr hs
-      exact faultBoundK_of_awake_at hpT hawake hcf (by linarith) (by linarith) (by linarith) h1 hdb
+      exact faultBoundK_of_awake_at hpT hawake hK (by linarith) (by linarith) (by linarith) h1 hdb
     · have hz := hzr hs
-      rw [hpT.committeeFacts.hsize s]
-      exact hcf.committee_cs2_at le_rfl hpT.committee_pos (hpT.committeeFacts.hsize s)
-        (by linarith) (h0.trans hdb) (by linarith [AC.gbar_nonneg g]) hdb
+      rw [hK.facts.hsize s]
+      exact hK.cs2 s (by linarith) (h0.trans hdb) d (by linarith [AC.gbar_nonneg g]) hdb
   have hF := Compose.Growing.healed_frontier_at hrun hpT.noColl hcore hTb hsvc hfail hagree
-    hpT.committeeFacts hKB
+    hK.facts hKB
   refine ⟨fun D hD => hdrain.trans (hT D hD), fun C s C' s' h h' =>
     Compose.Growing.healedOriginsBelow_iff.1 (hF (max s s' + 1)).1 C s C' s' (by omega)
       (by omega) h h', fun C s h y i e he hib hs => ?_⟩

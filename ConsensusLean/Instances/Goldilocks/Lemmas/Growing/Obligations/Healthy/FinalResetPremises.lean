@@ -67,15 +67,14 @@ theorem reset_premises_of_proposal_gap_at
         (healthyResetCoeff S Q.index : Time) * Q.params.Δ + 5 * (d + (Gs : Time) * Q.params.Δ) →
       Generic.ProposalGap Q.trace Q.keys (runProposer S Q.run.2 Q.hn) Q.index s₀ N)
     (hcover : ∀ a T, Healing.Growing.ResetPremisesUpTo Q.trace Q.keys
-        (runProposer S Q.run.2 Q.hn) (digestOf S Q.run.2) Q.gst a T
-        (runCommittee S Q.run.2 Q.hn) →
+        (runProposer S Q.run.2 Q.hn) (digestOf S Q.run.2) Q.gst a T →
       Healing.Growing.ResetPremisesUpTo.InQuarantine Q.params Q.gst T →
       Healing.drainTime Q.params a + 4 * Q.params.Δ ≤ T → T ≤ Q.bound →
       Healing.Growing.HighSourceCover Q.trace Q.keys Q.gst a Q.bound) :
     ∃ a, 0 ≤ a ∧ a ≤ Q.ready + (healthyResetCoeff S Q.index : Time) * Q.params.Δ +
         5 * (d + (Gs : Time) * Q.params.Δ) ∧
       Healing.Growing.ResetPremisesUpTo Q.trace Q.keys (runProposer S Q.run.2 Q.hn)
-        (digestOf S Q.run.2) Q.gst a Q.bound (runCommittee S Q.run.2 Q.hn) := by
+        (digestOf S Q.run.2) Q.gst a Q.bound := by
   classical
   have hΔ : 0 < Q.params.Δ := Q.params.toParams.hΔ
   have hrun := simTraceAt_goldilocksRun S Q.run.2 Q.hn Q.valid
@@ -155,8 +154,8 @@ theorem reset_premises_of_proposal_gap_at
     exact hka ▸ hrun.time_nonneg k
   refine ⟨a, ha0, hab, Healing.Growing.resetPremisesUpTo_of_reset_cover_at hstart hs.noColl
     hs.sync.toAC hs.awake hs.faulty hs.agree ha ha0 (hab.trans hBb) ⟨j, hj, hjt⟩ hcatch
-    (Healing.Growing.noRestartUpTo_iff.mpr hs.noRestart) hH (hfacts hs.noColl)
-    hpos (hcf.half hβ) (fun D hD => ?_) (hcover a)⟩
+    (Healing.Growing.noRestartUpTo_iff.mpr hs.noRestart) hH
+    hpos (.of_faults (hfacts hs.noColl) hpos hβ hcf) (fun D hD => ?_) (hcover a)⟩
   have hadm := mul_le_mul_of_nonneg_right (Nat.cast_le (α := Time).2 (Q.index.2 D hD)) hΔ.le
   rw [healMargin_val] at hadm
   have hsa := (AC.ts_le_iff_le_slot Q.params ha0 _).2 le_rfl
@@ -189,16 +188,14 @@ theorem final_reset_premises_of_shared_within_at
     (hδG : 3 + (Gs + 3) / 4 ≤ Q.params.toParams.fg.δt)
     (hd5 : 5 * d + 1 ≤ 20 * Q.params.Δ)
     (hcover : ∀ a T, Healing.Growing.ResetPremisesUpTo Q.trace Q.keys
-        (runProposer S Q.run.2 Q.hn) (digestOf S Q.run.2) Q.gst a T
-        (runCommittee S Q.run.2 Q.hn) →
+        (runProposer S Q.run.2 Q.hn) (digestOf S Q.run.2) Q.gst a T →
       Healing.Growing.ResetPremisesUpTo.InQuarantine Q.params Q.gst T →
       Healing.drainTime Q.params a + 4 * Q.params.Δ ≤ T → T ≤ Q.run.2.horizon →
       Healing.Growing.HighSourceCover Q.trace Q.keys Q.gst a Q.run.2.horizon) :
     ∃ a : Time,
       Healing.Growing.ResetPremisesUpTo Q.trace Q.keys
         (runProposer S Q.run.2 Q.hn)
-        (digestOf S Q.run.2) Q.gst a Q.run.2.horizon
-        (runCommittee S Q.run.2 Q.hn) ∧
+        (digestOf S Q.run.2) Q.gst a Q.run.2.horizon ∧
       max (max ((Sys (goldilocks S) V).ready (K S A) Q.gst Q.run) 0)
           ((finalGridAt
             S A V Q).slotTime

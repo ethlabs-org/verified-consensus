@@ -51,8 +51,8 @@ variable {sp : ACParams}
 
 /-- **A high `Σ.J` is below a high origin or a healed member**, written before the cut: the row that
 names it was signed while its signer was honest (`Outcome.high_J_row_at`). -/
-theorem high_J_source_at {cm : Time → Finset (Fin sp.n)}
-    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
+theorem high_J_source_at
+    (hp : ResetPremisesUpTo tr H proposer dg g a b)
     {y : Fin sp.n} {k : Nat} {t : Time} (ht : 0 ≤ t) (hle : ∀ q < k, tr.time q ≤ t)
     (hy : y ∈ H t) (htb : t ≤ b) (hhigh : HZ tr H g + 1 ≤ (tr.state y k).fg.hj) :
     (∃ v r l O, r < k ∧ HighOrigin tr H g v r l O ∧
@@ -100,8 +100,7 @@ theorem compatibleWithOrigins_iff {tr : GoldilocksTrace sp} {H : Time → Set (F
 /-- **A high justified block compares with every block compatible with the earlier origins**,
 whether the reset is still quarantined or has source cover. -/
 theorem high_J_root_J_compatible_covered_at
-    {cm : Time → Finset (Fin sp.n)}
-    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
+    (hp : ResetPremisesUpTo tr H proposer dg g a b)
     {y : Fin sp.n} {k : Nat} {t : Time} (ht : 0 ≤ t) (hle : ∀ q < k, tr.time q ≤ t)
     (hy : y ∈ H t) (htb : t ≤ b) {B : AC.Blk sp.n (List (FG.Att sp.n))}
     (hhigh : HZ tr H g + 1 ≤ (tr.state y k).fg.hj)

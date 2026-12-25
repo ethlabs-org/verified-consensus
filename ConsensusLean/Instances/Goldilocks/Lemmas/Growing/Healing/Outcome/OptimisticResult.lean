@@ -48,8 +48,7 @@ variable {sp : ACParams}
 /-- A clean optimistic source above the next update's finalized block is extended by that
 update's result. -/
 theorem optimistic_next_result_of_floor_at
-    {cm : Time → Finset (Fin sp.n)}
-    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
+    (hp : ResetPremisesUpTo tr H proposer dg g a b)
     {x y : Fin sp.n} {r s j : Nat} {B : AC.Blk sp.n (List (FG.Att sp.n))}
     {CV : Set (AC.Vote sp.n)} (hx : x ∈ H (tr.time r)) (hy : y ∈ H (tr.time j))
     (hop : AC.OptimisticLockAt tr.projAC x r s B CV)
@@ -62,7 +61,7 @@ theorem optimistic_next_result_of_floor_at
   have hgz := ProtocolBlocks.lt_cutZ sp g
   have hk := sp.two_le_k
   have htime : tr.time j = sp.ts (s + 1 : Nat) + 6 * sp.Δ := hu.2.2.1
-  have hbounds : Compose.Growing.CommitteeBoundsFrom tr H (Generic.dictOfTime sp cm) (s + 1)
+  have hbounds : Compose.Growing.CommitteeBoundsFrom tr H hp.K (s + 1)
       b := by
     refine ⟨fun m c hm h1 hcb _ => ?_, fun m c hm h0 hcb _ => ?_⟩
     all_goals have hcut := hp.clean_window_timing_at (s := m) (by omega) m (by omega)

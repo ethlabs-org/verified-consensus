@@ -49,8 +49,8 @@ variable {b : Time}
 (at its height) of the chain of a high origin `(O, l)` written by the signer at a cut `r < d`.
 The signing is before the deep quarantine ends (`hq`), so the row's high source is a fast-lock
 candidate (`KernelProof.high_toFG_fast_at`). -/
-theorem high_row_source_at {cm : Time → Finset (Fin sp.n)}
-    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
+theorem high_row_source_at
+    (hp : ResetPremisesUpTo tr H proposer dg g a b)
     {v : Fin sp.n} {d : Nat} (hvz : v ∈ H (max (cutZ sp.toParams g) (tr.time d)))
     {att : FG.Att sp.n}
     (hs : tr.SignAt v d att) (hh : HZ tr H g + 1 ≤ att.h)
@@ -79,8 +79,8 @@ private theorem covered_of_anc {B C : AC.Blk sp.n (List (FG.Att sp.n))}
 
 /-- Covered blocks are pairwise compatible: every one is below a member of the healed family, and
 without the cover both are below high origins. -/
-private theorem covered_compatible {cm : Time → Finset (Fin sp.n)}
-    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
+private theorem covered_compatible
+    (hp : ResetPremisesUpTo tr H proposer dg g a b)
     {B C : AC.Blk sp.n (List (FG.Att sp.n))}
     (hB : HighOrCovered tr H g a b B) (hC : HighOrCovered tr H g a b C) :
     Compatible (tr.HonestBlocksAt H) B C := by
@@ -98,8 +98,8 @@ private theorem covered_compatible {cm : Time → Finset (Fin sp.n)}
 
 /-- Covered entries of the same height are equal: the earlier one is transported to the later one's
 store before comparing heights. -/
-private theorem covered_entry_eq {cm : Time → Finset (Fin sp.n)}
-    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
+private theorem covered_entry_eq
+    (hp : ResetPremisesUpTo tr H proposer dg g a b)
     {E E' : AC.Blk sp.n (List (FG.Att sp.n))} {h : Nat}
     (hc : HighOrCovered tr H g a b E) (hc' : HighOrCovered tr H g a b E')
     (hE : HeldEntry tr H E h) (hE' : HeldEntry tr H E' h) : E = E' := by
@@ -116,8 +116,8 @@ private theorem covered_entry_eq {cm : Time → Finset (Fin sp.n)}
 
 /-- A high attestation signed by a node honest at its signing and at `c_z` names a covered entry of
 the signer's store at its height, and its fields are read from the signer's record there. -/
-private theorem signed_entry_at {cm : Time → Finset (Fin sp.n)}
-    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
+private theorem signed_entry_at
+    (hp : ResetPremisesUpTo tr H proposer dg g a b)
     {y : Fin sp.n} {k : Nat} {att : FG.Att sp.n}
     (hyz : y ∈ H (max (cutZ sp.toParams g) (tr.time k))) (hs : tr.SignAt y k att)
     (hkb : tr.time k ≤ b) (hh : HZ tr H g + 1 ≤ att.h) :
@@ -150,8 +150,8 @@ private theorem signed_entry_at {cm : Time → Finset (Fin sp.n)}
 /-- **A high record entry is the covered entry of its height**: a record of a node honest at
 `t ≤ b` after its cuts and at `c_z`, with a target, timeout or lock entry at `h ≥ H_z + 1`, names
 the root of every covered entry at `h`. -/
-private theorem record_entry_eq_at {cm : Time → Finset (Fin sp.n)}
-    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
+private theorem record_entry_eq_at
+    (hp : ResetPremisesUpTo tr H proposer dg g a b)
     {y : Fin sp.n} {i : Nat} {t : Time} (ht0 : 0 ≤ t) (hle : ∀ q < i, tr.time q ≤ t)
     (hyz : y ∈ H (max (cutZ sp.toParams g) t)) (htb : t ≤ b) {h r : Nat} (hh : HZ tr H g + 1 ≤ h)
     (hr : (tr.state y i).record.target h = some r ∨ r ∈ (tr.state y i).record.timeout h ∨
@@ -187,8 +187,8 @@ private theorem record_entry_eq_at {cm : Time → Finset (Fin sp.n)}
 
 /-- A high attestation, signed by a node honest at its signing and at `c_z` that has recorded no
 timeout at its height, is not a timeout. Its predecessor need not be high. -/
-private theorem sign_timeout_eq_false_at {cm : Time → Finset (Fin sp.n)}
-    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
+private theorem sign_timeout_eq_false_at
+    (hp : ResetPremisesUpTo tr H proposer dg g a b)
     {y : Fin sp.n} {k : Nat} (hyz : y ∈ H (max (cutZ sp.toParams g) (tr.time k)))
     {att : FG.Att sp.n}
     (hs : tr.SignAt y k att) (hkb : tr.time k ≤ b) (hh : HZ tr H g + 1 ≤ att.h)
@@ -200,8 +200,8 @@ private theorem sign_timeout_eq_false_at {cm : Time → Finset (Fin sp.n)}
 
 /-- A node honest at `t ≤ b`, after its cuts, and at `c_z` has no recorded timeout at a high
 height. -/
-private theorem timeout_empty_before_at {cm : Time → Finset (Fin sp.n)}
-    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
+private theorem timeout_empty_before_at
+    (hp : ResetPremisesUpTo tr H proposer dg g a b)
     {y : Fin sp.n} {t : Time} (ht0 : 0 ≤ t) (hyz : y ∈ H (max (cutZ sp.toParams g) t))
     (htb : t ≤ b) :
     ∀ i, (∀ q < i, tr.time q ≤ t) → ∀ h, HZ tr H g + 1 ≤ h →
@@ -225,8 +225,8 @@ private theorem timeout_empty_before_at {cm : Time → Finset (Fin sp.n)}
 set_option linter.unusedVariables false in
 /-- Finite normalization of a high signature's target and timeout fields, for a signer honest
 at its signing and at `c_z`. -/
-theorem row_target_of_sign_at {cm : Time → Finset (Fin sp.n)}
-    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
+theorem row_target_of_sign_at
+    (hp : ResetPremisesUpTo tr H proposer dg g a b)
     {z : Fin sp.n} {j : Nat} (hzz : z ∈ H (max (cutZ sp.toParams g) (tr.time j)))
     {att : FG.Att sp.n}
     (hs : tr.SignAt z j att) (hjb : tr.time j ≤ b)
@@ -249,8 +249,8 @@ theorem row_target_of_sign_at {cm : Time → Finset (Fin sp.n)}
 /-- A bounded same-height report of a node honest at the report and at `c_z` supplies a signature
 of it by the report's time, including the case where previously signed content suppresses the
 call. -/
-theorem sign_of_report_at {cm : Time → Finset (Fin sp.n)}
-    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
+theorem sign_of_report_at
+    (hp : ResetPremisesUpTo tr H proposer dg g a b)
     {z : Fin sp.n} {r : Nat} (hzz : z ∈ H (max (cutZ sp.toParams g) (tr.time r)))
     {ell : ACLabel (goldilocksNode sp)} {C : AC.Blk sp.n (List (FG.Att sp.n))}
     (hrep : AC.ToFGAt tr.projAC z r ell C) (hrb : tr.time r ≤ b)
@@ -310,8 +310,8 @@ theorem sign_of_report_at {cm : Time → Finset (Fin sp.n)}
 
 /-- A bounded same-height report of a node honest at the report and at `c_z` supplies the exact
 entry attestation, with historical finality permission checked at the actual signing cut. -/
-theorem row_of_report_at {cm : Time → Finset (Fin sp.n)}
-    (hp : ResetPremisesUpTo tr H proposer dg g a b cm)
+theorem row_of_report_at
+    (hp : ResetPremisesUpTo tr H proposer dg g a b)
     {z : Fin sp.n} {r : Nat} (hzz : z ∈ H (max (cutZ sp.toParams g) (tr.time r)))
     {ell : ACLabel (goldilocksNode sp)} {C : AC.Blk sp.n (List (FG.Att sp.n))}
     (hrep : AC.ToFGAt tr.projAC z r ell C) (hrb : tr.time r ≤ b)
