@@ -35,7 +35,8 @@ state `st f l` holds the slot-`1` votes `f` stamped `5` (before the freeze) and 
 * genuine pair: `pair_counts_unsigned`;
 * support bits: `support_marked`, `support_unmarked`, `support_unresolved`;
 * already-frozen pair: `frozen_pair_kept`;
-* two same-slot proposals: `no_early_vote_other_proposal`, `second_proposal_cancels`. -/
+* several same-slot proposals: `no_early_vote_other_proposal`,
+  `declared_twice_counts_once`. -/
 
 namespace Consensus.Goldilocks.AC.Test.DeclaredVotes
 
@@ -182,20 +183,20 @@ theorem base_st (f l : List (Vote sp3.n)) (Φ : Frm sp3.n Unit) (v : Vote sp3.n)
     simp_all [ACState.poolAt, ACState.pool, ACState.voteStamp, st, List.lookup_append,
       lookup_time, Function.comp_def, ETime.of] <;> decide
 
-/-- A slot-`2` block that `frm` adds alone is the only proposal of its tree. -/
-theorem onlyProposal_frm {B : Blk sp3.n Unit} (hB : B.slot = 2) : OnlyProposal (frm [B]) 2 B :=
-  ⟨mem_frm (by simp), hB, fun _ hC hs => List.mem_singleton.1 (slot_two hC hs)⟩
-
-/-- The votes of the merged view of a slot-`2` voter of `st f l` with the only proposal `B`. -/
-theorem merged_votes {f l : List (Vote sp3.n)} {B : Blk sp3.n Unit} {v : Vote sp3.n}
-    (hB : B.slot = 2) (hs : v ∈ f → v.slot = 1 := by first | exact fun _ => rfl | simp) :
-    v ∈ (mergedVoteView sp3 (st f l) (frm [B]) 2).votes ↔
-      v ∈ f ∨ v ∈ declaredHeadVotes B ∧ ShouldCountDeclaredVote sp3 (st f l) v := by
+/-- The votes of the merged view of a slot-`2` voter of `st f l` in `frm ps`. -/
+theorem merged_votes {f l : List (Vote sp3.n)} {ps : List (Blk sp3.n Unit)} {v : Vote sp3.n}
+    (hps : ∀ B ∈ ps, B.slot = 2) (hs : v ∈ f → v.slot = 1 := by first | exact fun _ => rfl | simp) :
+    v ∈ (mergedVoteView sp3 (st f l) (frm ps) 2).votes ↔
+      v ∈ f ∨ ∃ B ∈ ps, v ∈ declaredHeadVotes B ∧ ShouldCountDeclaredVote sp3 (st f l) v := by
   simp only [mergedVoteView, Set.mem_union, Set.mem_ofPred_eq]
   rw [base_st _ _ _ _ hs]
-  refine or_congr_right ⟨?_, fun h => ⟨B, onlyProposal_frm hB, h⟩⟩
-  rintro ⟨C, hC, h⟩
-  exact (onlyProposal_frm hB).2.2 C hC.1 hC.2.1 ▸ h
+  constructor
+  · rintro (h | ⟨B, hB, hs, hv, hc⟩)
+    · exact Or.inl h
+    · exact Or.inr ⟨B, slot_two hB hs, hv, hc⟩
+  · rintro (h | ⟨B, hB, hv, hc⟩)
+    · exact Or.inl h
+    · exact Or.inr ⟨B, mem_frm hB, hps B hB, hv, hc⟩
 
 /-! ## Digest and association -/
 
@@ -267,8 +268,8 @@ theorem valid_unsigned_pair : validPayload (prop 3 ([a, b, z], [a, z])) := by
 /-- At the timeout, a reader with nothing of `v1` omits the unsigned declaration `z`. -/
 theorem unsigned_omitted_at_timeout :
     z ∉ (mergedVoteView sp3 (st [] [a]) (frm [prop 3 ([a, z], [])]) 2).votes := by
-  rw [merged_votes rfl]
-  rintro (h | ⟨-, hc⟩)
+  rw [merged_votes (by simp [prop])]
+  rintro (h | ⟨B, hB, -, hc⟩)
   · simp at h
   · rw [shouldCount_st rfl] at hc
     rcases hc with h | ⟨x, hx, y, hy, hne, hx1, hy1⟩
@@ -325,10 +326,11 @@ theorem timeout_vote_missing : (tryVote sp3 v2 (st [] [a]) (frm [P]) 9).2 ≠ []
 theorem missing_omitted :
     a ∈ (mergedVoteView sp3 (st [] [a]) (frm [P]) 2).votes ∧
       b ∉ (mergedVoteView sp3 (st [] [a]) (frm [P]) 2).votes := by
-  refine ⟨(merged_votes rfl).2 (Or.inr ⟨by simp [P, prop, declaredHeadVotes],
+  have hps : ∀ B ∈ [P], B.slot = 2 := by simp [P, prop]
+  refine ⟨(merged_votes hps).2 (Or.inr ⟨P, by simp, by simp [P, prop, declaredHeadVotes],
     (shouldCount_st rfl).2 (Or.inl (by simp))⟩), ?_⟩
-  rw [merged_votes rfl]
-  rintro (h | ⟨-, hc⟩)
+  rw [merged_votes hps]
+  rintro (h | ⟨B, -, -, hc⟩)
   · simp at h
   · rw [shouldCount_st rfl] at hc
     rcases hc with h | ⟨x, hx, y, hy, hne, -, -⟩
@@ -340,8 +342,8 @@ theorem missing_omitted :
 the declared `b`. -/
 theorem single_conflict_omitted :
     b ∉ (mergedVoteView sp3 (st [] [a, b']) (frm [P]) 2).votes := by
-  rw [merged_votes rfl]
-  rintro (h | ⟨-, hc⟩)
+  rw [merged_votes (by simp [P, prop])]
+  rintro (h | ⟨B, -, -, hc⟩)
   · simp at h
   · rw [shouldCount_st rfl] at hc
     rcases hc with h | ⟨x, hx, y, hy, hne, hx1, hy1⟩
@@ -359,7 +361,8 @@ def Pz : Blk sp3.n Unit := prop 4 ([z], [])
 pool stays as it was. -/
 theorem pair_counts_unsigned :
     z ∈ (mergedVoteView sp3 (st [] [b, b']) (frm [Pz]) 2).votes ∧ z ∉ (st [] [b, b']).pool 1 := by
-  refine ⟨(merged_votes rfl).2 (Or.inr ⟨by simp [Pz, prop, declaredHeadVotes],
+  refine ⟨(merged_votes (by simp [Pz, prop])).2 (Or.inr ⟨Pz, by simp,
+    by simp [Pz, prop, declaredHeadVotes],
     (shouldCount_st rfl).2 (Or.inr ⟨b, by simp, b', by simp, by decide, rfl, rfl⟩)⟩), ?_⟩
   simp [st, ACState.pool, z, b, b']
 
@@ -368,17 +371,21 @@ theorem pair_counts_unsigned :
 /-- The supports of the merged view of a slot-`2` voter of `st [] l` (empty frozen base). -/
 theorem merged_support {l : List (Vote sp3.n)} {ps : List (Blk sp3.n Unit)} {v : Vote sp3.n} :
     v ∈ (mergedVoteView sp3 (st [] l) (frm ps) 2).support ↔
-      ∃ B, OnlyProposal (frm ps) 2 B ∧ v ∈ declaredSupportVotes B ∧
+      ∃ B ∈ (frm ps).tree, B.slot = 2 ∧ v ∈ declaredSupportVotes B ∧
         (v ∈ declaredHeadVotes B ∧ ShouldCountDeclaredVote sp3 (st [] l) v) ∧
         ∃ H ∈ (frm ps).tree, H.root = v.head ∧ H.slot + 1 ≤ 2 := by
   simp only [mergedVoteView, Set.mem_union, Set.mem_ofPred_eq]
-  refine or_iff_right fun h => ?_
-  exact absurd ((base_st [] l (frm ps) v (by simp)).1 (List.mem_of_mem_filter h)) (by simp)
+  constructor
+  · rintro (h | ⟨B, hB, hs, hv, h⟩)
+    · exact absurd ((base_st [] l (frm ps) v (by simp)).1 (List.mem_of_mem_filter h)) (by simp)
+    · exact ⟨B, hB, hs, hv, h⟩
+  · rintro ⟨B, hB, hs, hv, h⟩
+    exact Or.inr ⟨B, hB, hs, hv, h⟩
 
 /-- The marked `a` counts as support. -/
 theorem support_marked :
     a ∈ (mergedVoteView sp3 (st [] [a, b]) (frm [prop 3 ([a, b], [a])]) 2).support :=
-  merged_support.2 ⟨prop 3 ([a, b], [a]), onlyProposal_frm rfl,
+  merged_support.2 ⟨prop 3 ([a, b], [a]), mem_frm (by simp), rfl,
     by simp [prop, declaredSupportVotes],
     ⟨by simp [prop, declaredHeadVotes], (shouldCount_st rfl).2 (Or.inl (by simp))⟩,
     X, X_mem _, rfl, le_rfl⟩
@@ -387,11 +394,12 @@ theorem support_marked :
 theorem support_unmarked :
     a ∈ (mergedVoteView sp3 (st [] [a, b]) (frm [prop 3 ([a, b], [])]) 2).votes ∧
       a ∉ (mergedVoteView sp3 (st [] [a, b]) (frm [prop 3 ([a, b], [])]) 2).support := by
-  refine ⟨(merged_votes rfl).2 (Or.inr ⟨by simp [prop, declaredHeadVotes],
+  refine ⟨(merged_votes (by simp [prop])).2 (Or.inr ⟨prop 3 ([a, b], []), by simp,
+    by simp [prop, declaredHeadVotes],
     (shouldCount_st rfl).2 (Or.inl (by simp))⟩), ?_⟩
   rw [merged_support]
-  rintro ⟨B, hB, hv, -⟩
-  have := slot_two hB.1 hB.2.1
+  rintro ⟨B, hB, hs, hv, -⟩
+  have := slot_two hB hs
   simp only [List.mem_singleton] at this; subst this
   simp [prop, declaredSupportVotes] at hv
 
@@ -400,17 +408,17 @@ def c5 : Vote sp3.n := ⟨v2, 1, 5⟩
 
 /-- Marked, but its head is not in the tree: `c5` counts as a vote, not as support. -/
 theorem support_unresolved :
-    c5 ∈ (mergedVoteView sp3 (st [] [a, b, c5]) (frm [prop 4 ([c5], [c5])]) 2).votes ∧
-      c5 ∉ (mergedVoteView sp3 (st [] [a, b, c5]) (frm [prop 4 ([c5], [c5])]) 2).support := by
-  refine ⟨(merged_votes rfl).2 (Or.inr ⟨by simp [prop, declaredHeadVotes],
-    (shouldCount_st rfl).2 (Or.inl (by simp))⟩), ?_⟩
+    c5 ∈ (mergedVoteView sp3 (st [] [a, b, c5]) (frm [P, prop 4 ([c5], [c5])]) 2).votes ∧
+      c5 ∉ (mergedVoteView sp3 (st [] [a, b, c5]) (frm [P, prop 4 ([c5], [c5])]) 2).support := by
+  refine ⟨(merged_votes (by simp [P, prop])).2 (Or.inr ⟨prop 4 ([c5], [c5]), by simp,
+    by simp [prop, declaredHeadVotes], (shouldCount_st rfl).2 (Or.inl (by simp))⟩), ?_⟩
   rw [merged_support]
-  rintro ⟨-, -, -, -, H, hH, hr, -⟩
+  rintro ⟨-, -, -, -, -, H, hH, hr, -⟩
   rcases hH with rfl | rfl | rfl | h
   · simp [g, c5] at hr
   · simp [X, c5] at hr
   · simp [Y, c5] at hr
-  · simp [prop] at h; subst h; simp [c5] at hr
+  · simp [P, prop] at h; rcases h with rfl | rfl <;> simp [c5] at hr
 
 /-! ## Frozen evidence -/
 
@@ -419,10 +427,11 @@ freeze. Both count, and `v1` is an equivocator of the view: the frozen vote is n
 theorem frozen_conflict_kept :
     let V := mergedVoteView sp3 (st [b'] [b]) (frm [prop 3 ([b], [b])]) 2
     b' ∈ V.votes ∧ b ∈ V.votes ∧ v1 ∈ equivocators V.votes := by
+  have hps : ∀ B ∈ [prop 3 ([b], [b])], B.slot = 2 := by simp [prop]
   have hb' : b' ∈ (mergedVoteView sp3 (st [b'] [b]) (frm [prop 3 ([b], [b])]) 2).votes :=
-    (merged_votes rfl).2 (Or.inl (by simp))
+    (merged_votes hps).2 (Or.inl (by simp))
   have hb : b ∈ (mergedVoteView sp3 (st [b'] [b]) (frm [prop 3 ([b], [b])]) 2).votes :=
-    (merged_votes rfl).2 (Or.inr ⟨by simp [prop, declaredHeadVotes],
+    (merged_votes hps).2 (Or.inr ⟨prop 3 ([b], [b]), by simp, by simp [prop, declaredHeadVotes],
       (shouldCount_st rfl).2 (Or.inl (by simp))⟩)
   exact ⟨hb', hb, b, hb, b', hb', by decide, rfl, rfl⟩
 
@@ -431,20 +440,21 @@ pair stays in the view (with `z`), and `v1` stays an equivocator. -/
 theorem frozen_pair_kept :
     let V := mergedVoteView sp3 (st [b, b'] []) (frm [prop 4 ([z], [])]) 2
     b ∈ V.votes ∧ b' ∈ V.votes ∧ z ∈ V.votes ∧ v1 ∈ equivocators V.votes := by
-  have hB : (prop 4 ([z], [])).slot = 2 := rfl
-  have hb := (merged_votes (f := [b, b']) (l := []) (v := b) hB).2 (Or.inl (by simp))
-  have hb' := (merged_votes (f := [b, b']) (l := []) (v := b') hB).2 (Or.inl (by simp))
-  have hz := (merged_votes (f := [b, b']) (l := []) (v := z) hB).2
-    (Or.inr ⟨by simp [prop, declaredHeadVotes],
-      (shouldCount_st rfl).2 (Or.inr ⟨b, by simp, b', by simp, by decide,
-        rfl, rfl⟩)⟩)
+  have hps : ∀ B ∈ [prop 4 ([z], [])], B.slot = 2 := by simp [prop]
+  have hb := (merged_votes (f := [b, b']) (l := []) (v := b) hps).2 (Or.inl (by simp))
+  have hb' := (merged_votes (f := [b, b']) (l := []) (v := b') hps).2 (Or.inl (by simp))
+  have hz := (merged_votes (f := [b, b']) (l := []) (v := z) hps).2 (Or.inr ⟨prop 4 ([z], []),
+    by simp,
+    by simp [prop, declaredHeadVotes],
+    (shouldCount_st rfl).2 (Or.inr ⟨b, by simp, b', by simp, by decide,
+      rfl, rfl⟩)⟩)
   exact ⟨hb, hb', hz, b, hb, b', hb', by decide, rfl, rfl⟩
 
 /-! ## Several same-slot proposals -/
 
-/-- `Pa` declares and marks `a`; `Pb`, another proposal, declares and marks `a` and `b`. -/
+/-- `P` declares and marks `a`; another proposal declares `b`. -/
 def Pa : Blk sp3.n Unit := prop 3 ([a], [a])
-def Pb : Blk sp3.n Unit := prop 4 ([a, b], [a, b])
+def Pb : Blk sp3.n Unit := prop 4 ([b], [b])
 
 /-- No early vote because the viable frame is empty; the other proposal's missing declaration
 is not the reason for waiting. -/
@@ -452,27 +462,24 @@ theorem no_early_vote_other_proposal :
     tryVote sp3 v0 (st [] [a]) (frm [Pa, Pb]) 8 = (st [] [a], []) :=
   tryVote_wait v0 rfl rfl
 
-/-- **A second proposal cancels both sets of declarations.** The voter holds `a` and `b`. With `Pa`
-alone in the tree it counts `a` as support; with `Pa` and `Pb`, which both declare `a`, it counts
-nothing. -/
-theorem second_proposal_cancels :
-    a ∈ (mergedVoteView sp3 (st [] [a, b]) (frm [Pa]) 2).support ∧
-      (mergedVoteView sp3 (st [] [a, b]) (frm [Pa, Pb]) 2).votes = ∅ ∧
-      (mergedVoteView sp3 (st [] [a, b]) (frm [Pa, Pb]) 2).support = ∅ := by
-  have two : ∀ B, ¬ OnlyProposal (frm [Pa, Pb]) 2 B := fun B h => by
-    have h1 := h.2.2 Pa (mem_frm (by simp)) rfl
-    have h2 := h.2.2 Pb (mem_frm (by simp)) rfl
-    exact absurd (congrArg Block.root (h1.trans h2.symm)) (by decide)
-  refine ⟨merged_support.2 ⟨Pa, onlyProposal_frm rfl, by simp [Pa, prop, declaredSupportVotes],
-    ⟨by simp [Pa, prop, declaredHeadVotes], (shouldCount_st rfl).2 (Or.inl (by simp))⟩,
-    X, X_mem _, rfl, le_rfl⟩, ?_, ?_⟩
-  · refine Set.eq_empty_of_forall_notMem fun v hv => ?_
-    rcases hv with h | ⟨B, hB, -⟩
-    · exact absurd ((base_st [] [a, b] _ v (by simp)).1 h) (by simp)
-    · exact two B hB
-  · refine Set.eq_empty_of_forall_notMem fun v hv => ?_
-    obtain ⟨B, hB, -⟩ := merged_support.1 hv
-    exact two B hB
+/-- A vote declared by two proposals counts once: `v0` is not an equivocator of the view. -/
+theorem declared_twice_counts_once :
+    let V := mergedVoteView sp3 (st [] [a]) (frm [prop 3 ([a], []), prop 4 ([a], [a])]) 2
+    a ∈ V.votes ∧ v0 ∉ equivocators V.votes := by
+  have hps : ∀ B ∈ [prop 3 ([a], []), prop 4 ([a], [a])], B.slot = 2 := by simp [prop]
+  refine ⟨(merged_votes hps).2 (Or.inr ⟨prop 3 ([a], []), by simp,
+    by simp [prop, declaredHeadVotes],
+    (shouldCount_st rfl).2 (Or.inl (by simp))⟩), ?_⟩
+  rintro ⟨x, hx, y, hy, hne, hx0, hy0⟩
+  have only_a : ∀ w, w ∈ (mergedVoteView sp3 (st [] [a])
+      (frm [prop 3 ([a], []), prop 4 ([a], [a])]) 2).votes → w = a := by
+    intro w hw
+    rw [merged_votes hps] at hw
+    rcases hw with h | ⟨B, hB, hv, -⟩
+    · simp at h
+    · simp only [List.mem_cons, List.not_mem_nil, or_false] at hB
+      rcases hB with rfl | rfl <;> simpa [prop, declaredHeadVotes] using hv
+  exact hne ((only_a x hx).trans (only_a y hy).symm)
 
 end Consensus.Goldilocks.AC.Test.DeclaredVotes
 

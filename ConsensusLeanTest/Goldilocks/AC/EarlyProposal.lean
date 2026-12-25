@@ -178,7 +178,7 @@ theorem early_cast_opponents_counterexample :
     rw [empty_view]
     unfold mergedVoteView
     apply congrArg₂ View.mk <;> ext v <;>
-      simp [voteView, voteViewList, View.ofLists, OnlyProposal, ShouldCountDeclaredVote,
+      simp [voteView, voteViewList, View.ofLists, ShouldCountDeclaredVote,
         equivocators, ACState.poolAt, hep, Φ, tree, declaredHeadVotes,
         declaredSupportVotes, g, X, P, vg, vx]
     · rintro (rfl | rfl) <;> simp [hep]

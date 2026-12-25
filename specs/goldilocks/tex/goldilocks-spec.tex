@@ -420,8 +420,8 @@ reference be available (Section~\ref{sec:ac-actions}).
 \emph{Held declarations.}  A slot-$s$ voter \emph{holds} a declared vote
 $x=(v,s-1,H)$ when its pool $\AC.\headVotes[s-1]$ holds $x$ itself, or holds
 two distinct votes by~$v$.  If the exact vote is absent, two distinct
-signed votes prove that $v$ equivocated, and the declaration of the
-head of~$v$ passes the backing test.  A declaration that the
+signed votes prove that $v$ equivocated, and the voter takes the
+proposer's declaration for the head of~$v$.  A declaration that the
 voter does not hold is \emph{omitted}: it is not counted, including before
 the timeout.
 
@@ -435,18 +435,12 @@ so neither ever counts a declaration.
 
 \emph{The merged view.}  The merged view of a slot-$s$ voter is this view:
 the slot-$(s-1)$ votes held before the previous-slot vote freeze
-$t_{s-1}+3\Delta$, with as support those resolved before it, plus, when
-$\Fr.\tree$ holds exactly one slot-$s$ proposal, the held declarations of that
-proposal, which pass the freeze, and as support the held declarations marked
-by its support bits.  The support that the proposal declares counts only for
-heads in~$\Fr.\tree$ with a slot at most $s-1$.  When $\Fr.\tree$ holds two or
-more slot-$s$ proposals, none of their declarations count.  A block outside
-$\Fr.\tree$, such as one that the node dropped or the FG refused, cancels
-nothing and contributes nothing.  The test reads the frame at each vote check,
-so a proposal that enters or leaves $\Fr.\tree$ before the vote can change the
-result.  If exactly one proposal remains, its held declarations again count.
-A later change does not alter a voting decision already made.  The test does
-not restrict the voter block tree.
+$t_{s-1}+3\Delta$, with as support those resolved before it, plus the
+held declarations of the slot-$s$ proposals of $\Fr.\tree$, which pass
+the freeze, and as support the held declarations marked by their support
+bits.  The support that a proposal declares counts only for heads
+in~$\Fr.\tree$ with a slot at most $s-1$.  A proposal outside $\Fr.\tree$
+contributes nothing.
 
 \emph{Counting.}  In a set of votes, an \emph{equivocator} is a validator
 with two distinct votes.  The \emph{supporters} of a block~$B$ are the
@@ -527,28 +521,22 @@ $\Fr.\tree$ instead; otherwise the vote domain is the voter block tree.
   \State \Return $(\mathit{votes},\mathit{support\_votes},s^*)$
 \EndFunction
 \vspace{1pt}
-\Function{only\_proposal}{$\Fr,s$}
-  \Comment{the only slot-$s$ proposal of the tree, or $\bot$}
-  \State $\mathit{proposals}\gets\{B\in\Fr.\tree:B.\slot=s\}$
-  \State \Return $B$ if $\mathit{proposals}=\{B\}$, else $\bot$
-\EndFunction
-\vspace{1pt}
 \Function{merged\_vote\_view}{$\AC,\Fr,s$}
   \Comment{the slot-$(s-1)$ view of a slot-$s$ voter}
   \State $\mathit{freeze}\gets t_{s-1}+3\Delta$
   \State $(\mathit{votes},\mathit{support\_votes})\gets
     \Call{vote\_view}{\AC,\Fr,s-1,\mathit{freeze}}$
     \Comment{received, and resolved, before the vote freeze}
-  \State $B\gets\Call{only\_proposal}{\Fr,s}$
-  \If{$B\neq\bot$}
-    \Comment{its held declarations pass the vote freeze}
+  \ForAll{$B\in\Fr.\tree$ with $B.\slot=s$}
+    \Comment{the slot-$s$ proposals: their held declarations pass the vote freeze}
     \State $(D,D^{+})\gets\Call{get\_countable\_declared\_head\_votes}{B}$
     \State $C\gets\{x\in D:\Call{should\_count\_declared\_vote}{\AC,x}\}$
     \State $\mathit{votes}\gets\mathit{votes}\cup C$
     \Comment{never admitted: $\AC.\headVotes$ is unchanged}
     \State $\mathit{support\_votes}\gets\mathit{support\_votes}\cup
-      \{(v,\_,H)\in C\cap D^{+}: H\in\Fr.\tree,\ H.\slot\leq s-1\}$
-  \EndIf
+      \{(v,\_,H)\in C\cap D^{+}: H\in\Fr.\tree,\
+      H.\slot\leq s-1\}$
+  \EndFor
   \State \Return $(\mathit{votes},\mathit{support\_votes})$
 \EndFunction
 \vspace{1pt}
@@ -1002,10 +990,9 @@ joined), processing and retention give the voter, for each vote declared
 by an honest proposer, the exact vote or an already-held pair of its
 validator, so it holds every such declaration at that tick.  A
 declaration of a faulty proposal can name a vote that no honest node
-holds.  If that proposal is the only slot-$s$ proposal in the voter's
-tree, the voter omits the declaration at $t_s+\Delta$ only when it holds
-neither that vote nor a genuine pair of its validator.  With a genuine
-pair the declaration then counts, even if that vote was never signed.
+holds; the voter omits it at $t_s+\Delta$ only when it holds neither that
+vote nor a genuine pair of its validator.  With a genuine pair the
+declaration counts, even if that vote was never signed.
 
 \emph{The vote.}  At its vote time~$\tau$ the voter walks a frozen view,
 and it reads the frame, the locks and the proposals at~$\tau$.  It walks
