@@ -52,6 +52,8 @@ structure State (P : Parts V B) where
   since : Nat
   /-- What it found in the last slot that it counted. -/
   result : Option B
+  /-- The votes of the last slot that it uses in the current one. -/
+  used : Votes V B
   locks : P.keeper.State
 
 /-- The votes that had arrived after `d` delays. -/
@@ -77,27 +79,33 @@ open Classical in
 within 2 delays, and all votes heard within 6 count. -/
 noncomputable def note (j : Nat) : Note V B :=
   let found := {C | Majority P.size j (by' n.last 2) (by' n.last 6) C}
-  ⟨by' n.last 2, by' n.last 6, if h : ∃ R, IsGreatest found R then some h.choose else none⟩
+  ⟨by' n.last 2, by' n.last 6, if h : ∃ R, IsGreatest found R then some h.choose else none,
+    n.used⟩
 
 /-- The node ends the count of slot `j`: it keeps the result, and the lock keeper takes a step. -/
 noncomputable def count (j : Nat) : State P :=
   { n with result := (n.note j).result, locks := P.keeper.step n.locks j (n.note j) }
 
 /-- The node wakes up at time `t`. It has nothing but its locks. -/
-def wake (t : Nat) : State P := ⟨∅, ∅, ∅, t, none, n.locks⟩
+def wake (t : Nat) : State P := ⟨∅, ∅, ∅, t, none, ∅, n.locks⟩
+
+/-- The votes of slot `s` that node `v` uses in slot `s + 1`: those that it had after 3 delays, and
+those that it takes from a proposal and has by now. -/
+def view (v : V) (s : Nat) : Votes V B :=
+  by' n.last 3 ∪ (by' n.last 5 ∩ P.ballot.takes (s + 1) v n.proposals)
 
 /-- **What a node does at time `t`** when the messages `M` arrive: at the start of a slot it turns
-to it. Two delays later it counts the slot before, if it was awake since that slot began. -/
-noncomputable def act (t : Nat) (M : Set (Msg V B)) : State P :=
+to it. One delay later it settles which votes of the slot before it uses. Another delay later it
+counts the slot before, if it was awake since that slot began. -/
+noncomputable def act (v : V) (t : Nat) (M : Set (Msg V B)) : State P :=
   let n := if t % 4 = 0 then n.turn else n
   let n := n.hear (t / 4) (t % 4) M
+  let n := if t % 4 = 1 then { n with used := n.view v (t / 4 - 1) } else n
   if t % 4 = 2 ∧ 1 ≤ t / 4 ∧ n.since ≤ 4 * (t / 4 - 1) then n.count (t / 4 - 1) else n
 
-/-- **Voting**, one delay into slot `s + 1`: the node uses the votes that it had after 3 delays, and
-those that it takes from a proposal and has by now. -/
+/-- **Voting**, one delay into slot `s + 1`: from the head that its locks and its view give. -/
 def MayVote (v : V) (s : Nat) (X : B) : Prop :=
-  ∃ H, IsHead P.size (P.keeper.binds n.locks (s + 1)) s
-      (by' n.last 3 ∪ (by' n.last 5 ∩ P.ballot.takes (s + 1) v n.proposals)) H ∧
+  ∃ H, IsHead P.size (P.keeper.binds n.locks (s + 1)) s (n.view v s) H ∧
     P.ballot.picks (s + 1) v n.proposals H X
 
 /-- **Proposing**, at the start of slot `s + 1`: on the head, with all votes of slot `s` that the

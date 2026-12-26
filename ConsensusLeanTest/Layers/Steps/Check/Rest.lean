@@ -238,17 +238,17 @@ theorem Epbs.payloadsGetIn : PayloadsGetIn := by
   have g1 : r.Good (goldilocks k has) (s + 1) := hs.1 (s + 1) (by omega)
   have g2 : r.Good (goldilocks k has) (s + 2) := hs.1 (s + 2) (by omega)
   have L := locks_followed (P := goldilocks k has) h c hl hr hb hs
-  have ex := exact_vote (P := goldilocks k has) h c hb g0 (L s le_rfl) ho (hsm (s + 1) hsame)
+  have ex := exact_vote (P := goldilocks k has) h c hb g0 (fun w S X hX => L s le_rfl w _ (fun _ => rfl) X hX) ho (hsm (s + 1) hsame)
   have some1 : (r.voters (s + 1)).Nonempty :=
     Set.nonempty_of_ncard_ne_zero (Nat.ne_of_gt ((Nat.zero_le _).trans_lt g1.majority))
   obtain ⟨x, hx⟩ := some1
   have locks1 : ∀ w, ∀ X ∈ r.locks (goldilocks k has) w (s + 2), X ≤ Q.block := fun w X hX =>
-    (L (s + 1) (by omega) w X hX x hx).trans (ex x hx).le
+    (L (s + 1) (by omega) w _ (fun _ => rfl) X hX x hx).trans (ex x hx).le
   have all1 : (r.outcome (goldilocks k has)).AllVoteFor (s + 1) Q.block := fun w hw => (ex w hw).ge
   have all2 : (r.outcome (goldilocks k has)).AllVoteFor (s + 2) ⟨a, true⟩ := by
     intro w hw
     have hwa := h.joined (s + 1) hw
-    obtain ⟨H, hH, hp⟩ := h.votes (s + 1) w hw
+    obtain ⟨H, hH, hp⟩ := voter_head h hw
     have hge : Q.block ≤ H := hH.aboveMajorities _ (maj_next h c g1 all1 hwa) fun X hX => Or.inr (locks1 w X hX)
     have hle : H ≤ Q.block := by
       rcases hH.isOne with rfl | hX | hm
@@ -281,7 +281,7 @@ theorem Epbs.payloadsGetIn : PayloadsGetIn := by
     · exact (hX.trans hw).ge
   refine ⟨c.found (s + 2) _ g2 all2 v hv, fun X hX => ?_⟩
   exact c.one (s + 2) _ _ _ (c.all (s + 2) _ g2 all2 v hv v 2 _ le_rfl le_rfl)
-    (c.all (s + 2) _ g2 (L (s + 2) (by omega) v X hX) v hv v 2 _ le_rfl le_rfl)
+    (c.all (s + 2) _ g2 (L (s + 2) (by omega) v _ (fun _ => rfl) X hX) v hv v 2 _ le_rfl le_rfl)
 
 end Consensus.Layers.Steps
 end

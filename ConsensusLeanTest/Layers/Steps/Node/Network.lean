@@ -43,12 +43,13 @@ def awake (s : Nat) : Set V := {v | ∀ t, 4 * s ≤ t → t ≤ 4 * s + 6 → r
 structure Follows : Prop where
   tree : Tree B
   /-- A node starts with nothing. -/
-  first : ∀ v, r.state v 0 = (State.wake ⟨∅, ∅, ∅, 0, none, P.keeper.init⟩ 0).act 0 (r.arrives v 0)
+  first : ∀ v, r.state v 0 =
+    (State.wake ⟨∅, ∅, ∅, 0, none, ∅, P.keeper.init⟩ 0).act v 0 (r.arrives v 0)
   /-- **The steps.** -/
   next : ∀ v t, r.up v t → r.up v (t + 1) →
-    r.state v (t + 1) = (r.state v t).act (t + 1) (r.arrives v (t + 1))
+    r.state v (t + 1) = (r.state v t).act v (t + 1) (r.arrives v (t + 1))
   wakes : ∀ v t, ¬ r.up v t → r.up v (t + 1) →
-    r.state v (t + 1) = ((r.state v t).wake (t + 1)).act (t + 1) (r.arrives v (t + 1))
+    r.state v (t + 1) = ((r.state v t).wake (t + 1)).act v (t + 1) (r.arrives v (t + 1))
   sleeps : ∀ v t, ¬ r.up v (t + 1) → r.state v (t + 1) = r.state v t
   /-- Only members vote, and signatures are not forged. -/
   genuine : ∀ v t s x X, .vote s x X ∈ r.arrives v t →

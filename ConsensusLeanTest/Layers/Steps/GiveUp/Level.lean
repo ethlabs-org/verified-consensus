@@ -1,0 +1,53 @@
+module
+public import ConsensusLeanTest.Layers.Steps.Chain.Run
+public import ConsensusLeanTest.Layers.Steps.FastLocks.Level
+public import ConsensusLeanTest.Layers.Steps.GiveUp.Rule
+
+@[expose] public section
+
+/-! # The paper level with fast locks that a node can give up -/
+
+namespace Consensus.Layers.Steps.GiveUp
+
+open Chain
+
+variable (V B : Type) [PartialOrder B] [OrderBot B]
+
+/-- **The protocol**: as `FastLocks.goldilocks`, but a lock moves back when half of a committee
+opposes it. -/
+noncomputable def goldilocks (k c : Nat) (committee : Nat → Set V) : Parts V B :=
+  let count := fun (_ : Nat) (A : Set V) => A.ncard
+  ⟨count, heldLocks count committee k c, oneProposal⟩
+
+/-- **What is claimed**: the same as with fast locks that stay. -/
+def Claims (k c : Nat) : Prop := ∀ (committee : Nat → Set V) (r : Run V B),
+  let P := goldilocks V B k c committee
+  r.Follows P → r.HasHeads P ∧ (r.outcome P).Safe k 0 ∧ (r.outcome P).Live k 0 ∧
+    ((∀ s, 2 * P.size s (r.others s) < P.size s (committee s)) → (r.outcome P).Survives k k)
+
+/-! ## Recovery -/
+
+/-- **Nodes need not recover faster than without the rule.** For every `k` there is one run of both
+protocols in which all slots after slot `k` are good and the others are always fewer than half of
+the committee, and still two voters of slot `2 * k` vote for conflicting blocks. That is the last
+slot that a slow lock from before slot `k + 1` can bind in both protocols. -/
+def NotFaster : Prop := ∀ k c, 2 ≤ k → ∃ (V B : Type) (_ : Finite V) (_ : PartialOrder B)
+  (_ : OrderBot B) (committee : Nat → Set V) (r : Run V B),
+    r.Follows (goldilocks V B k c committee) ∧ r.Follows (FastLocks.goldilocks V B k c committee) ∧
+      (∀ s > k, r.Good (goldilocks V B k c committee) s) ∧
+      (∀ s, 2 * (r.others s).ncard < (committee s).ncard) ∧
+      ∃ v ∈ r.voters (2 * k), ∃ w ∈ r.voters (2 * k),
+        ¬ OneChain (r.vote (2 * k) v) (r.vote (2 * k) w)
+
+/-- **They do if everybody takes a side.** If all members of the committee are heard, and nobody
+votes for a common ancestor of `C` and `D`, then `C` and `D` cannot both be tolerated unless they
+are on one chain. So of two camps with conflicting locks, one gives up at the first good slot. A
+member that is silent or votes for a common ancestor can keep both alive, as in `NotFaster`. -/
+def FasterIfAllTakeSides : Prop := ∀ (V B : Type) [Finite V] [PartialOrder B] (committee : Set V)
+  (votes : Votes V B) (C D : B), Tree B → committee ⊆ heard votes →
+    (∀ v X, (v, X) ∈ votes → ¬ (X ≤ C ∧ X ≤ D)) →
+      Tolerated (fun _ A => A.ncard) (fun _ => committee) 0 votes C →
+        Tolerated (fun _ A => A.ncard) (fun _ => committee) 0 votes D → OneChain C D
+
+end Consensus.Layers.Steps.GiveUp
+end

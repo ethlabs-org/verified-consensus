@@ -32,7 +32,7 @@ def RecoveryWorks : Prop := ∀ (V B : Type) [Finite V] [PartialOrder B] [OrderB
 slots, and no lock binds for more than `hold ≤ k` slots. -/
 def OutageWorks : Prop := ∀ (V B : Type) [Finite V] [PartialOrder B] [OrderBot B] (P : Parts V B)
   (r : Run V B) (k hold life : Nat), hold ≤ k → r.Counted P → Locking P.locks hold →
-    Arms P.locks k life → r.Backed P P.locks k hold life → Balloting P.ballot → r.Follows P →
+    r.Armed P k life → r.Backed P P.locks k hold life → Balloting P.ballot → r.Follows P →
       (r.outcome P).Survives k life
 
 end Consensus.Layers.Steps.Chain

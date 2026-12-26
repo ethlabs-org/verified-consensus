@@ -35,10 +35,16 @@ theorem ChainWorks.again (h : ChainWorks) (hc : Counts P.size) (hl : Locking P.l
   ⟨fun g => (h g).1, fun g s p Q h3 h4 => (h g).2 s p Q h3 h4 (hs _)⟩
 
 /-- The output survives an outage. -/
+theorem ChainWorks.throughArmed (h : ChainWorks) (hk : hold ≤ k) (hc : Counts P.size)
+    (hl : Locking P.locks hold) (ha : r.Armed P k life) (hB : r.Backed P P.locks k hold life)
+    (hb : Balloting P.ballot) (hr : r.Follows P) : (r.outcome P).Survives k life :=
+  h.outage V B P r k hold life hk (h.counting V B P r hc hr) hl ha hB hb hr
+
+/-- The same, for locks that stay whatever others vote for. -/
 theorem ChainWorks.through (h : ChainWorks) (hk : hold ≤ k) (hc : Counts P.size)
     (hl : Locking P.locks hold) (ha : Arms P.locks k life) (hB : r.Backed P P.locks k hold life)
     (hb : Balloting P.ballot) (hr : r.Follows P) : (r.outcome P).Survives k life :=
-  h.outage V B P r k hold life hk (h.counting V B P r hc hr) hl ha hB hb hr
+  h.throughArmed hk hc hl (fun _ m C hk hC s h1 h2 _ => ha _ m C hk hC s h1 h2) hB hb hr
 
 /-- **All claims at once**, for locks that meet all four contracts. -/
 theorem ChainWorks.all (h : ChainWorks) (hk : life ≤ k) (hc : Counts P.size)

@@ -177,6 +177,7 @@ public import ConsensusLeanTest.Layers.Steps.Chain.Weight
 public import ConsensusLeanTest.Layers.Steps.Check.All
 public import ConsensusLeanTest.Layers.Steps.Check.Chain
 public import ConsensusLeanTest.Layers.Steps.Check.Fast
+public import ConsensusLeanTest.Layers.Steps.Check.GiveUp
 public import ConsensusLeanTest.Layers.Steps.Check.Nodes
 public import ConsensusLeanTest.Layers.Steps.Check.Rest
 public import ConsensusLeanTest.Layers.Steps.Check.Small
@@ -206,6 +207,10 @@ public import ConsensusLeanTest.Layers.Steps.Generic.ModelSame
 public import ConsensusLeanTest.Layers.Steps.Generic.Problem
 public import ConsensusLeanTest.Layers.Steps.Generic.Step
 public import ConsensusLeanTest.Layers.Steps.Generic.StepProof
+public import ConsensusLeanTest.Layers.Steps.GiveUp.Glue
+public import ConsensusLeanTest.Layers.Steps.GiveUp.Level
+public import ConsensusLeanTest.Layers.Steps.GiveUp.Obligations
+public import ConsensusLeanTest.Layers.Steps.GiveUp.Rule
 public import ConsensusLeanTest.Layers.Steps.Neutral.LongestChain
 public import ConsensusLeanTest.Layers.Steps.Neutral.Simplex
 public import ConsensusLeanTest.Layers.Steps.Node.Glue

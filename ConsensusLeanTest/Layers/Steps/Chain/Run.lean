@@ -57,20 +57,25 @@ namespace Run
 
 variable (r : Run V B) (P : Parts V B)
 
-/-- What a node wrote down about each slot. -/
-def notes (v : V) (s : Nat) : Note V B := ⟨r.seen v s 2, r.seen v s 6, r.result v s⟩
-
-/-- The blocks that bind the vote of `v` in slot `s`. -/
-def locks (v : V) (s : Nat) : Set B := P.locks (r.notes v) s
-
-/-- The head of node `v` in slot `s + 1`, given votes of slot `s`. -/
-abbrev Head (v : V) (s : Nat) (votes : Votes V B) (H : B) : Prop :=
-  IsHead P.size (r.locks P v (s + 1)) s votes H
-
 /-- The votes of slot `s` that `v` uses to vote in slot `s + 1`: those it had after 3 delays, and
 those that it takes from a proposal and has by now. -/
 def view (v : V) (s : Nat) : Votes V B :=
   r.seen v s 3 ∪ (r.seen v s 5 ∩ P.ballot.takes (s + 1) v (r.received (s + 1) v))
+
+/-- What a node wrote down about each slot. A node that slept used no votes. -/
+def notes (v : V) (s : Nat) : Note V B :=
+  ⟨r.seen v s 2, r.seen v s 6, r.result v s, {x | v ∈ r.awake s ∧ x ∈ r.view P v s}⟩
+
+/-- The same, if the node uses these `votes` of slot `s`. A proposer does, for its own proposal. -/
+def notesFor (v : V) (s : Nat) (votes : Votes V B) (i : Nat) : Note V B :=
+  { r.notes P v i with used := if i = s then votes else (r.notes P v i).used }
+
+/-- The blocks that bind the vote of `v` in slot `s`. -/
+def locks (v : V) (s : Nat) : Set B := P.locks (r.notes P v) s
+
+/-- The head of node `v` in slot `s + 1`, given votes of slot `s`. -/
+abbrev Head (v : V) (s : Nat) (votes : Votes V B) (H : B) : Prop :=
+  IsHead P.size (P.locks (r.notesFor P v s votes) (s + 1)) s votes H
 
 /-- **The rules of the protocol.** They hold in every slot, whatever the network does. -/
 structure Follows : Prop where

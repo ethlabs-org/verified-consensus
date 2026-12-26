@@ -71,9 +71,15 @@ part of the one that `P` uses, and `hold` is how long its locks bind. A lock tha
 slot `j` during or after an outage cannot conflict with what all voters voted for in some slot from
 `m` to `j`. -/
 def Backed (locks : (Nat → Note V B) → Nat → Set B) (k hold life : Nat) : Prop :=
-  ∀ m e, (r.outcome P).Outage k life m e → ∀ v s, ∀ X ∈ locks (r.notes v) s,
+  ∀ m e, (r.outcome P).Outage k life m e → ∀ v s, ∀ X ∈ locks (r.notes P v) s,
     ∃ j, j + 2 ≤ s ∧ s ≤ j + hold ∧ (∃ R, r.result v j = some R ∧ X ≤ R) ∧
       (m < j → ∃ i, m ≤ i ∧ i ≤ j ∧ ∀ C, (r.outcome P).AllVoteFor i C → OneChain C X)
+
+/-- **Third contract, on one run.** As `Arms`, but the lock need stay only while all voters vote for
+extensions of `C`. This is what the claims about outages use. -/
+def Armed (k life : Nat) : Prop := ∀ v m C, k ≤ m + 1 →
+  (∀ i, m < i + k → i ≤ m → ∃ R, r.result v i = some R ∧ C ≤ R) → ∀ s, m + 2 ≤ s → s ≤ m + life →
+    (∀ i, m < i → i < s → (r.outcome P).AllVoteFor i C) → C ∈ r.locks P v s
 
 /-- `Live`, for the slots in which voters go along with a proposer that has their head. -/
 def LiveIfSmooth (life g : Nat) : Prop :=
