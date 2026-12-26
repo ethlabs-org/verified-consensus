@@ -309,7 +309,9 @@ public import ConsensusLeanTest.Layers.Slots.TodayRooted
 public import ConsensusLeanTest.Layers.Slots.TodayRun
 public import ConsensusLeanTest.Layers.Slots.TodayRunBlocks
 public import ConsensusLeanTest.Layers.Slots.TodayRunKnown
+public import ConsensusLeanTest.Layers.Slots.TodayRunMessages
 public import ConsensusLeanTest.Layers.Slots.TodayRunObligations
+public import ConsensusLeanTest.Layers.Slots.TodayRunOrder
 public import ConsensusLeanTest.Layers.Slots.TodayVoting
 public import ConsensusLeanTest.Layers.Slots.World
 public import ConsensusLeanTest.Layers.TwoProposers.Ballot
