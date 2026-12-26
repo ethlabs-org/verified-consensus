@@ -164,6 +164,11 @@ public import ConsensusLeanTest.Goldilocks.Runs.TwoValidator.World
 public import ConsensusLeanTest.Goldilocks.VoteBinding
 public import ConsensusLeanTest.GrowingAC
 public import ConsensusLeanTest.Index
+public import ConsensusLeanTest.Layers.Steps.Chain.Contracts
+public import ConsensusLeanTest.Layers.Steps.Chain.Glue
+public import ConsensusLeanTest.Layers.Steps.Chain.Obligations
+public import ConsensusLeanTest.Layers.Steps.Chain.Run
+public import ConsensusLeanTest.Layers.Steps.Check.Chain
 public import ConsensusLeanTest.Layers.Steps.Generic.Correct
 public import ConsensusLeanTest.Layers.Steps.Generic.Model
 public import ConsensusLeanTest.Layers.Steps.Generic.ModelChanging
@@ -173,6 +178,11 @@ public import ConsensusLeanTest.Layers.Steps.Generic.Step
 public import ConsensusLeanTest.Layers.Steps.Generic.StepProof
 public import ConsensusLeanTest.Layers.Steps.Neutral.LongestChain
 public import ConsensusLeanTest.Layers.Steps.Neutral.Simplex
+public import ConsensusLeanTest.Layers.Steps.Paper.Anchor
+public import ConsensusLeanTest.Layers.Steps.Paper.Glue
+public import ConsensusLeanTest.Layers.Steps.Paper.Level
+public import ConsensusLeanTest.Layers.Steps.Paper.Obligations
+public import ConsensusLeanTest.Layers.Steps.Paper.SlowLocks
 public import ConsensusLeanTest.MilestoneAxioms
 public import ConsensusLeanTest.Model.Basic
 public import ConsensusLeanTest.Model.Growth

@@ -41,14 +41,16 @@ def First (v : V) (i : Nat) (s : W.Step) : Prop :=
     W.taken (rho.stateBefore j u).st s
   took v (i + 1) ∧ ∀ u, ∀ j ≤ i, ¬ took u j
 
-/-- **Healthy from `g` on**: as for a fixed set, but the faulty have less than fraction `β` of the
-weight in each set, at the time when the first honest node takes a step that this set decides. -/
-def HealthyChanging (D : Draw F Idx) (β : ℚ) (slow : Nat) (g : Int) : Prop :=
+/-- **Healthy from `g` on**: as for a fixed set, but the faulty have less than the given fraction
+of the weight in each set, at the time when the first honest node takes a step that this set
+decides. -/
+def HealthyChanging (D : Draw F Idx) (n : HealthyNumbers) (g : Int) : Prop :=
   rho.log.PSync rho.point g ∧
     ((∀ v i s, First W rho v i s → ∀ w ∈ W.sets s, 0 < weigh rho w Finset.univ ∧
-        (weigh rho w (rho.faultyAt (rho.cutTime (i + 1))) : ℚ) < β * weigh rho w Finset.univ) ∧
+        (weigh rho w (rho.faultyAt (rho.cutTime (i + 1))) : ℚ) <
+          n.faulty * weigh rho w Finset.univ) ∧
       ∀ v t, max g 0 ≤ t → t ≤ rho.horizon → rho.point.HonestAt v t → E.awake v t = true) ∧
-    rho.log.SlowWithin rho.point (slow * E.ΔAC) g ∧ D.healthy g (drawn rho)
+    rho.log.SlowWithin rho.point (n.slow * E.ΔAC) g ∧ D.healthy g (drawn rho)
 
 /-- **What convicts**: `α` of the weight of one set that helped to decide a step on each side of the
 conflict. -/
@@ -61,10 +63,11 @@ def ConvictChanging (α : ℚ) (u : V) (i : Nat) (v : V) (j : Nat) : Prop :=
 
 /-- **The final ledger of a protocol with a changing set.** That requests to change the set take
 effect is a guarantee of its own, not stated here (`RequestsRun` in `Spec/Dynamic`). -/
-structure FinalChanging (D : Draw F Idx) (p : Pace Idx) (α β : ℚ) (c slow : Nat) : Prop where
-  neverBack : (system F E c).Always .final (NeverBack fun rho => ConvictChanging W rho α)
+structure FinalChanging (D : Draw F Idx) (p : Pace Idx) (n : HealthyNumbers)
+    (convicted : ℚ) (c : Nat) : Prop where
+  neverBack : (system F E c).Always .final (NeverBack fun rho => ConvictChanging W rho convicted)
   live : (system F E c).Promises .final
-    (LiveAgain (fun rho g => HealthyChanging W rho D β slow g) (lucky D c) p)
+    (LiveAgain (fun rho g => HealthyChanging W rho D n g) (lucky D c) p)
 
 end Consensus.Layers.Steps.Model
 end

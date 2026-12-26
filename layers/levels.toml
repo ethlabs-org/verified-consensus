@@ -29,3 +29,9 @@ modules = ["ConsensusLeanTest.Layers.Steps.Generic.Model"]
 [[detail]]
 level = "generic-changing"
 modules = ["ConsensusLeanTest.Layers.Steps.Generic.ModelChanging"]
+
+[[level]]
+name = "paper"              # G1
+text = ["ConsensusLeanTest.Layers.Steps.Paper.Level"]
+obligations = ["ConsensusLeanTest.Layers.Steps.Paper.Obligations", "ConsensusLeanTest.Layers.Steps.Chain.Obligations"]
+proof = ["ConsensusLeanTest.Layers.Steps.Chain.Glue", "ConsensusLeanTest.Layers.Steps.Paper.Glue"]

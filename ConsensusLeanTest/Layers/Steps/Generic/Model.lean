@@ -77,23 +77,38 @@ def Draw.any (F : ProtocolFamily O) (Idx : Type) : Draw F Idx :=
 
 variable (D : Draw F Idx)
 
-/-- **Sleepy**: messages arrive in time throughout, and at every time the ready validators are more
-than fraction `θ` of the ready and the faulty ones. Who is faulty `ahead` delays later counts as
-faulty already. -/
-def Sleepy (θ : ℚ) (catchUp ahead : Nat) (rho : Run F E) : Prop :=
+/-- Who has to be awake in a sleepy run. -/
+structure SleepyNumbers where
+  /-- The ready must be more than this fraction of the ready and the faulty. -/
+  share : ℚ
+  /-- A node is ready once it was awake for this many message delays. -/
+  catchUp : Nat
+  /-- Who is faulty this many message delays later counts as faulty already. -/
+  ahead : Nat
+
+/-- **Sleepy**: messages arrive in time throughout, and enough of those awake are honest at every
+time. -/
+def Sleepy (n : SleepyNumbers) (rho : Run F E) : Prop :=
   rho.log.PSync rho.point 0 ∧
     (∀ t, 0 ≤ t → t ≤ rho.horizon →
-      (rho.point.retain (rho.point.lookAhead (ahead * E.ΔAC) t)).ReadyAbove θ (catchUp * E.ΔAC) t) ∧
+      (rho.point.retain (rho.point.lookAhead (n.ahead * E.ΔAC) t)).ReadyAbove n.share
+        (n.catchUp * E.ΔAC) t) ∧
     D.sleepy (drawn rho)
 
-/-- **Healthy from `g` on**: messages arrive in time from `g` on, less than fraction `β` of the
-validators is faulty by the end, and every honest one is awake. Messages that the protocol marks as
-slow take at most `slow` delays. -/
-def Healthy (β : ℚ) (slow : Nat) (rho : Run F E) (g : Int) : Prop :=
+/-- What a healthy run allows. -/
+structure HealthyNumbers where
+  /-- Less than this fraction of the validators is faulty. -/
+  faulty : ℚ
+  /-- Messages that the protocol marks as slow arrive within this many message delays. -/
+  slow : Nat
+
+/-- **Healthy from `g` on**: messages arrive in time from `g` on, few validators are faulty by the
+end, and every honest one is awake. -/
+def Healthy (n : HealthyNumbers) (rho : Run F E) (g : Int) : Prop :=
   rho.log.PSync rho.point g ∧
-    ((rho.point.faultCount rho.horizon : ℚ) < β * Fintype.card V ∧
+    ((rho.point.faultCount rho.horizon : ℚ) < n.faulty * Fintype.card V ∧
       ∀ v t, max g 0 ≤ t → t ≤ rho.horizon → rho.point.HonestAt v t → E.awake v t = true) ∧
-    rho.log.SlowWithin rho.point (slow * E.ΔAC) g ∧ D.healthy g (drawn rho)
+    rho.log.SlowWithin rho.point (n.slow * E.ΔAC) g ∧ D.healthy g (drawn rho)
 
 /-- What a protocol with a stable ledger withstands, in message delays. -/
 structure OutageNumbers where
@@ -106,13 +121,12 @@ structure OutageNumbers where
 
 /-- **An outage from `b₀` to `b₁`**: messages due by `b₀` arrive in time, and later ones from `b₁`
 on. Participation is sleepy throughout, with the look-back. -/
-def Outage (θ : ℚ) (catchUp ahead : Nat) (n : OutageNumbers) (rho : Run F E) (T b₀ b₁ : Int) :
-    Prop :=
+def Outage (a : SleepyNumbers) (n : OutageNumbers) (rho : Run F E) (T b₀ b₁ : Int) : Prop :=
   (0 ≤ T ∧ T + n.lag * E.ΔAC ≤ b₀ ∧ b₀ ≤ b₁ ∧ b₁ ≤ b₀ + n.budget * E.ΔAC) ∧
     rho.log.OutageNet rho.point b₀ b₁ ∧
     (∀ t, 0 ≤ t → t ≤ rho.horizon →
-      (rho.point.retain (rho.point.lookAhead (ahead * E.ΔAC) t)).EtaReadyAbove θ
-        (n.lookBack * E.ΔAC) (max (catchUp * E.ΔAC) (n.lookBack * E.ΔAC - 1)) t) ∧
+      (rho.point.retain (rho.point.lookAhead (a.ahead * E.ΔAC) t)).EtaReadyAbove a.share
+        (n.lookBack * E.ΔAC) (max (a.catchUp * E.ΔAC) (n.lookBack * E.ΔAC - 1)) t) ∧
     D.outage (drawn rho)
 
 /-- The draw allows progress. -/
@@ -146,20 +160,31 @@ def NobodyFramed (rho : Run F E) : Prop :=
 
 /-! ## The three ledgers of Ethereum -/
 
-/-- **A protocol with an available, a stable and a final ledger is correct.** `D` and `p` may differ
-between the ledgers. A protocol with other ledgers claims other lines. -/
+/-- The numbers of a protocol with all three ledgers. -/
+structure Numbers where
+  sleepy : SleepyNumbers
+  healthy : HealthyNumbers
+  outage : OutageNumbers
+  /-- What was stable is back this many message delays after an outage. -/
+  recovery : Nat
+  /-- A conflict of final ledgers convicts this fraction of the validators. -/
+  convicted : ℚ
+
+/-- **A protocol with an available, a stable and a final ledger is correct.** For each ledger, `D`
+says what it needs of the draw and `p` how fast it is. `list` says which transactions an object
+lists. A protocol with other ledgers claims other lines. -/
 structure Correct (F : ProtocolFamily O) (D : Service → Draw F Idx) (p : Service → Pace Idx)
-    (θ β α : ℚ) (c ahead slow recovery : Nat) (n : OutageNumbers)
-    (list : ∀ pub, (F pub).Object → List Tx) (E : Env V) : Prop where
-  goesOn : ∀ s, s ≠ .final → (system F E c).Promises s
-    (GoesOn (Sleepy (D s) θ c ahead) (lucky (D s) c) (p s))
-  safeAgain : ∀ s, s ≠ .final → (system F E c).Promises s
-    (SafeAgain (Healthy (D s) β slow) (lucky (D s) c) (p s))
-  liveAgain : ∀ s, (system F E c).Promises s
-    (LiveAgain (Healthy (D s) β slow) (lucky (D s) c) (p s))
-  lasts : (system F E c).Promises .stable (Lasts (Outage (D .stable) θ c ahead n) recovery)
-  neverBack : (system F E c).Always .final (NeverBack (Convict α))
-  fit : Fit (system F E c)
+    (n : Numbers) (list : ∀ pub, (F pub).Object → List Tx) (E : Env V) : Prop where
+  goesOn : ∀ s, s ≠ .final → (system F E n.sleepy.catchUp).Promises s
+    (GoesOn (Sleepy (D s) n.sleepy) (lucky (D s) n.sleepy.catchUp) (p s))
+  safeAgain : ∀ s, s ≠ .final → (system F E n.sleepy.catchUp).Promises s
+    (SafeAgain (Healthy (D s) n.healthy) (lucky (D s) n.sleepy.catchUp) (p s))
+  liveAgain : ∀ s, (system F E n.sleepy.catchUp).Promises s
+    (LiveAgain (Healthy (D s) n.healthy) (lucky (D s) n.sleepy.catchUp) (p s))
+  lasts : (system F E n.sleepy.catchUp).Promises .stable
+    (Lasts (Outage (D .stable) n.sleepy n.outage) n.recovery)
+  neverBack : (system F E n.sleepy.catchUp).Always .final (NeverBack (Convict n.convicted))
+  fit : Fit (system F E n.sleepy.catchUp)
   noneInvented : ∀ rho : Run F E, rho.StructuralValid → NoneInvented (list _) rho
   nobodyFramed : ∀ rho : Run F E, rho.StructuralValid → NobodyFramed rho
 

@@ -38,12 +38,18 @@ def pace (K : Advert) (c : Capability) : Pace K.Idx :=
 
 variable (L : Leaders F) (K : Advert)
 
+/-- The numbers, with their new names. -/
+def numbers (K : Advert) (α : ℚ) : Numbers where
+  sleepy := ⟨K.params.θ, K.params.catchUp, K.params.ahead⟩
+  healthy := ⟨K.params.β, K.params.slowDelay⟩
+  outage := ⟨K.params.lag, K.params.budget, K.params.η⟩
+  recovery := K.params.recovery
+  convicted := α
+
 /-- The new definition, for every validator set and environment. -/
 def AllCorrect (list : ∀ pub, (F pub).Object → List Tx) (α : ℚ) : Prop :=
   ∀ (V : Type) [Fintype V] [DecidableEq V] (E : Env V),
-    Correct F (fun s => slots L K (cap s)) (fun s => pace K (cap s)) K.params.θ K.params.β α
-      K.params.catchUp K.params.ahead K.params.slowDelay K.params.recovery
-      ⟨K.params.lag, K.params.budget, K.params.η⟩ list E
+    Correct F (fun s => slots L K (cap s)) (fun s => pace K (cap s)) (numbers K α) list E
 
 section Proof
 
@@ -98,7 +104,7 @@ theorem convict_iff {α : ℚ} {u v : V} {i j : Nat} : Convict α rho u i v j �
   · exact_mod_cast Finset.card_le_card fun x hx => by simpa [convicted] using hA x hx
   · simpa [convicted] using hx
 
-variable {L : Leaders F} {K : Advert} {c : Capability}
+variable {L : Leaders F} {K : Advert} {c : Capability} {α : ℚ}
 
 theorem watched_eq : watched L (drawn rho) = committee L rho := by
   funext t
@@ -107,20 +113,20 @@ theorem watched_eq : watched L (drawn rho) = committee L rho := by
   unfold committee
   cases L.committee (pubOf E) t <;> rfl
 
-theorem sleepy_iff : Sleepy (slots L K c) K.params.θ K.params.catchUp K.params.ahead rho ↔
+theorem sleepy_iff : Sleepy (slots L K c) (numbers K α).sleepy rho ↔
     Consensus.Sleepy L K rho := by
   unfold Sleepy Consensus.Sleepy
   rw [← watched_eq]
   rfl
 
-theorem healthy_iff {g : Int} : Healthy (slots L K c) K.params.β K.params.slowDelay rho g ↔
+theorem healthy_iff {g : Int} : Healthy (slots L K c) (numbers K α).healthy rho g ↔
     Consensus.Healthy L K rho g := by
   unfold Healthy Consensus.Healthy
   rw [← watched_eq]
   rfl
 
-theorem outage_iff {T b₀ b₁ : Int} : Outage (slots L K c) K.params.θ K.params.catchUp
-    K.params.ahead ⟨K.params.lag, K.params.budget, K.params.η⟩ rho T b₀ b₁ ↔
+theorem outage_iff {T b₀ b₁ : Int} : Outage (slots L K c) (numbers K α).sleepy
+    (numbers K α).outage rho T b₀ b₁ ↔
       Consensus.Outage L K rho T b₀ b₁ := by
   unfold Outage Consensus.Outage
   rw [← watched_eq]
