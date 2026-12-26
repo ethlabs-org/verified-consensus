@@ -185,8 +185,8 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
 - **What an object carries guards its release.** The engine releases a candidate only when everything it carries is
   already in the closure of what the node has seen. There is no second release policy: a
   protocol with a release rule of its own applies it in `act` or `gossip`, before it hands the engine a candidate.
-  This narrows the class of protocols and chain shapes, and so the five review statements that quantify
-  over it (`ObligationsSufficient`, `ObligationsSufficientOn`, `RegimesRealizable`, `LogFaithful`, `HeldIffServed`).
+  This narrows the class of protocols and chain shapes, and so the four review statements that quantify
+  over it (`ObligationsSufficient`, `RegimesRealizable`, `LogFaithful`, `HeldIffServed`).
   `LogFaithful` and `HeldIffServed` lose the field but no behaviour, since a protocol can filter its own candidates;
   the others lose the chain shapes whose rule reads the engine-written `input`, which a shape's own steps cannot see.
   Goldilocks and ePBS need no such rule. Goldilocks's child forwarding
@@ -290,10 +290,9 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   The healthy budget needs no window: it is the bound at the horizon, and claims through a time `b` need only the
   faults by `b` (prefix closure). Increasing a window, or adding a premise, after the
   statements land is a statement correction, raised with a counterexample.
-- **The static adversary keeps full strength.** `ShapeObligationsOn`, `CorrectProtocolOn` and
-  `Review.ObligationsSufficientOn` state the obligations and correctness on a class of runs. At constant faults
-  they are the static statements, so negative tests are also stated there. The growing-fault statements are
-  additional. Challenge certifies the Goldilocks headline under growing faults (`GoldilocksCorrect`,
+- **The static adversary has no statement of its own.** Correctness is stated for growing faults, and constant faults
+  are a special case. The regimes occur with constant faults too (`StaticFaults`, `Spec/Occurs`).
+  Challenge certifies the Goldilocks headline under growing faults (`GoldilocksCorrect`,
   `Statements/Correct`), proved by `Instances/Goldilocks/Proofs/Growing/Obligations`.
   Each growing-fault milestone is a milestone of its own, `Instances/Goldilocks/Proofs/Growing/<M>`, entered
   through its `Main`.
@@ -948,7 +947,7 @@ recorded reason says so. The rules are in `specs/epbs-goldilocks/tex/spec.tex`.
   `GoldilocksRegimesOccur` and `EpbsRegimesOccur`, `CutShort`, and in a last section of their own `GoldilocksDynamicCorrect` and
   `EpbsDynamicCorrect`, for a validator set that changes. Every closed
   `Prop` of a module in `milestone_statements_modules` is a root, and there is no other.
-  The review statements of `Milestones/Review` (`ObligationsSufficient`, `ObligationsSufficientOn`, `RegimesRealizable`,
+  The review statements of `Milestones/Review` (`ObligationsSufficient`, `RegimesRealizable`,
   `LogFaithful`, `HeldIffServed`) are proved in `Solution` and pinned by `ConsensusLeanTest/ReviewAxioms`, but are not
   roots and not trusted surface: a reader of a headline does not need them. The other ePBS claims (G4(b), G4(c), G5, economics) stay proved
   lemmas.
@@ -974,8 +973,6 @@ recorded reason says so. The rules are in `specs/epbs-goldilocks/tex/spec.tex`.
   of the headline still goes through it, and `ConsensusLeanTest/MilestoneAxioms.lean` pins its type and axioms.
 - **The headline is stated for growing faults.** No constant-fault form of `GoldilocksCorrect` or `MeetsObligations` is
   stated, and the realizability witness of `MeetsObligations` reads that statement directly.
-  `Review.ObligationsSufficientOn` states correctness on a class of runs, which the constant-fault rejection tests
-  use.
 - **`AsChainShape` keeps its `stock` defaults.** The API of `Spec/Engine` and `Milestones/AsChainShape` defaults its vote binding to
   `stock` at its optional vote-binding parameters (the section variables of `Spec/Engine/{Wire,Node}` and of `AsChainShape`, and the
   named defaults). The certified statements state their binding
@@ -1004,12 +1001,12 @@ recorded reason says so. The rules are in `specs/epbs-goldilocks/tex/spec.tex`.
   `RunTable` (`Milestones/TableRule/RunTable`), which no certified statement uses; `RunTable.of_groups` derives it from
   `AlwaysRun`, `SleepyRun` and `HealthyRun` on every run without a forged signature.
 - **Non-framing is the protocol's obligation; the engine has no slashing protection.** `releaseAll` checks only
-  carried objects. `ShapeObligations` (and `ShapeObligationsOn`) require `GuardIdleAlways F`:
+  carried objects. `ShapeObligations` requires `GuardIdleAlways F`:
   on every valid run of the compiled family no candidate fails `protects` (`Run.GuardIdle`, `Milestones/Guard`),
   so honest code never signs an object that conflicts with itself or with an own-signed object its node has seen;
   `sysOf_nonFraming` derives the `nonFraming` row from it. The statement speaks of candidates before release, since
-  a statement about released objects would hold by an engine filter alone. The obligation is unrestricted in
-  `ShapeObligationsOn`, like admissibility: it is a property of honest code, not of the environment point.
+  a statement about released objects would hold by an engine filter alone. The obligation is a property
+  of honest code, not of the environment point.
   `RegimesRealizable` needs no such premise: realizability asks for no conviction-free
   run (`coverage` no longer states one). Goldilocks discharges the obligation with `Simulation.guardIdle` (the FG
   record `Λ`, G0.5), so `GoldilocksCorrect` needs no separate guard conjunct. This removes the earlier model
