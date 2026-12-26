@@ -188,6 +188,8 @@ public import ConsensusLeanTest.Layers.Modules.Feature.ProposalsObligations
 public import ConsensusLeanTest.Layers.Modules.Feature.SlowLocks
 public import ConsensusLeanTest.Layers.Modules.Feature.SlowLocksGlue
 public import ConsensusLeanTest.Layers.Modules.Feature.SlowLocksObligations
+public import ConsensusLeanTest.Layers.Modules.Feature.TwoProposals
+public import ConsensusLeanTest.Layers.Modules.Feature.TwoProposalsObligations
 public import ConsensusLeanTest.Layers.Modules.Feature.Weights
 public import ConsensusLeanTest.Layers.Modules.Feature.WeightsGlue
 public import ConsensusLeanTest.Layers.Modules.Generic.Claims
@@ -208,6 +210,8 @@ public import ConsensusLeanTest.Layers.Modules.Level.PaperAnchor
 public import ConsensusLeanTest.Layers.Modules.Level.PaperGlue
 public import ConsensusLeanTest.Layers.Modules.Level.ShortLocks
 public import ConsensusLeanTest.Layers.Modules.Level.ShortLocksGlue
+public import ConsensusLeanTest.Layers.Modules.Level.TwoLeaders
+public import ConsensusLeanTest.Layers.Modules.Level.TwoLeadersGlue
 public import ConsensusLeanTest.Layers.Modules.Level.Weighted
 public import ConsensusLeanTest.Layers.Modules.Level.WeightedGlue
 public import ConsensusLeanTest.Layers.Modules.Neutral.LongestChain
