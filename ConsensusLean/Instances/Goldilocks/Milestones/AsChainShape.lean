@@ -145,10 +145,11 @@ noncomputable def canonEvent
 
 open Classical in
 /-- Processing one received object through its canonical node handler. A block the call newly
-accepts (not held before the call, held after it) and attestations use unsigned relay; a refused
-receipt, including a block already held, is not relayed (composition.tex §"Model"); fresh vote
-insertions use the signed queue in `apply`. Noncanonical wrappers make no call; their carried
-objects are processed separately. -/
+accepts (not held before the call, held after it) uses unsigned relay; `process` relays the
+attestations that are new to the node (`newAttestations`). A refused receipt, including a block
+already held, is not relayed (composition.tex §"Model"). Fresh vote insertions use the signed
+queue in `apply`. Noncanonical wrappers make no call; their carried objects are processed
+separately. -/
 noncomputable def processOne (hs : List (Header Info × Nat))
     (st : State sp (binding := binding)) (o : Wire sp.n (binding := binding)) :
     State sp (binding := binding) :=
@@ -191,6 +192,12 @@ noncomputable def delivered (hs : List (Header Info × Nat))
     (st : State sp (binding := binding)) (o : Wire sp.n (binding := binding)) :
     List (Wire sp.n (binding := binding)) :=
   NodeAsChainShape.delivered (wireCodec sp binding) (nodeAdapter sp binding) hs st o
+
+/-- What `process` relays of the attestations among the processed objects `os`: those not in the
+pool `before` the delivery, one copy of each. -/
+noncomputable def newAttestations (hs : List (Header Info × Nat)) (before : List (FG.Att sp.n))
+    (os : List (Wire sp.n (binding := binding))) : List (Wire sp.n (binding := binding)) :=
+  NodeAsChainShape.newAttestations (wireCodec sp binding) hs before os
 
 variable (sp) in
 /-- The Goldilocks node as a chain shape over already chosen protocol parameters.
@@ -351,7 +358,7 @@ theorem canonEvent_eq (hs : List (Header Info × Nat))
   cases decodeBlock sp hs o <;> cases decodeVoteObj sp o <;> cases decodeAttObj sp o <;> rfl
 
 open Classical in
-/-- Dispatch a decoded receipt, relaying newly accepted blocks and attestations. -/
+/-- Dispatch a decoded receipt, relaying newly accepted blocks. -/
 theorem processOne_eq (hs : List (Header Info × Nat))
     (st : State sp binding) (o : Wire sp.n binding) :
     processOne hs st o = (match canonEvent sp hs o with
@@ -360,7 +367,7 @@ theorem processOne_eq (hs : List (Header Info × Nat))
       relayIf (apply st none r)
         (st.node.fg.blocks B.root ≠ some B ∧ r.1.fg.blocks B.root = some B) o
     | some (.message v) => apply st (some o) (Node.onMessage st.self st.node st.now v)
-    | some (.attestation a) => relayIf (apply st none (Node.onAttestation st.node a)) True o
+    | some (.attestation a) => apply st none (Node.onAttestation st.node a)
     | _ => st) := by
   unfold processOne NodeAsChainShape.processOne
   have h : NodeAsChainShape.canonEvent (wireCodec sp binding) hs o =
@@ -408,11 +415,34 @@ theorem delivered_eq (hs : List (Header Info × Nat))
     (st : State sp binding) (o : Wire sp.n binding) :
     delivered hs st o = (visit hs st o).1 := by rfl
 
-/-- Process the delivered objects in order, starting from the original state. -/
+/-- Process the delivered objects in order, starting from the original state, then queue the new
+attestations for relay. -/
 theorem process_eq (st : State sp binding) (o : Wire sp.n binding)
     (hs : List (Header Info × Nat)) :
     process st o hs =
-      (delivered hs st o).foldl (processOne hs) st := by rfl
+      { (delivered hs st o).foldl (processOne hs) st with
+        relayBuf := ((delivered hs st o).foldl (processOne hs) st).relayBuf ++
+          newAttestations hs st.node.fg.atts (delivered hs st o) } := by
+  have key : ∀ (os : List (Wire sp.n binding)) (st : State sp binding),
+      os.foldl (fun st o => relayIf st True o) st = { st with relayBuf := st.relayBuf ++ os } := by
+    intro os
+    induction os with
+    | nil => intro st; simp
+    | cons o os ih => intro st; rw [List.foldl_cons, ih]; simp [relayIf]
+  exact key _ _
+
+/-- What is relayed as new is a processed object, and it is an attestation that the pool did not
+hold before the delivery. -/
+theorem mem_newAttestations {hs : List (Header Info × Nat)} {before : List (FG.Att sp.n)}
+    {os : List (Wire sp.n binding)} {o : Wire sp.n binding} :
+    o ∈ newAttestations hs before os ↔
+      o ∈ os ∧ ∃ a, canonEvent sp hs o = some (.attestation a) ∧ a ∉ before := by
+  exact List.mem_filter.trans (and_congr (@List.mem_dedup _ (_) _ _) (@decide_eq_true_iff _ (_)))
+
+/-- Each new attestation is relayed once. -/
+theorem nodup_newAttestations (hs : List (Header Info × Nat)) (before : List (FG.Att sp.n))
+    (os : List (Wire sp.n binding)) : (newAttestations hs before os).Nodup := by
+  exact (@List.nodup_dedup _ (_) _).filter _
 
 /-- On own release, clear the relay queue or insert the block with its released digest. -/
 theorem recordOwn_eq (st : State sp binding) (o : Wire sp.n binding)

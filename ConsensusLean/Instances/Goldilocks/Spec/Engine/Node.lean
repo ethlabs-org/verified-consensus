@@ -45,9 +45,10 @@ queues of messages to send, its reading of received objects, and its steps (`nod
   update, and releases them at the end of its batch, after the batch's other candidates. The pool
   is in admission order, which can differ from signing order and from release order. Votes never
   wait for held attestations.
-* **Relay.** A newly accepted block or an attestation is relayed at the gossip of its event as
-  a carried object of an unsigned `.relay` wrapper; a delivery's emission and relay leave at the
-  delivery's own time (`Model.Run.deliver`), as the spec's relay rule sends them.
+* **Relay.** A newly accepted block, and an attestation that the pool did not hold before the
+  delivery, is relayed at the gossip of its event as a carried object of an unsigned `.relay`
+  wrapper; a delivery's emission and relay leave at the delivery's own time (`Model.Run.deliver`),
+  as the spec's relay rule sends them.
   Fresh vote insertions instead queue `.voteForward` envelopes, signed by the admitting node
   and stamped with its admission time. The envelope carries the canonical vote, which recursive
   delivery visits again. Restart stamping does not create vote envelopes.
@@ -243,7 +244,8 @@ noncomputable def nodeAdapter (sp : ACParams)
     else { st with node, held := st.held ++ [a] }
   sign := sign
 
-/-- Processing a delivered object: its `delivered` objects one by one through `processOne`. -/
+/-- Processing a delivered object: its `delivered` objects one by one through `processOne`, then
+the relay of the attestations among them that the pool did not hold before the delivery. -/
 noncomputable def process
     (st : State sp (binding := binding))
     (o : Wire sp.n (binding := binding)) (hs : List (Header Info × Nat)) :

@@ -1040,9 +1040,11 @@ theorem outbox_inv (hv : rho.StructuralValid) (v : V) :
       (now_eq_lastClock S rho hn hv v i).trans (lastClock_of_deliver S rho hv v he)
     have h1 : OneVote t (stateAt S rho hn v i) :=
       hnow ▸ ih.2.resolve_left (not_lastRestart_deliver S rho hv he)
-    have h2 := process_oneVote (digestOf S rho) (Model.digests rho.hash o) ht
-      (delivered (Model.digests rho.hash o)
-        (stateAt S rho hn v i) o) (stateAt S rho hn v i) hnow h1
+    have h2 : OneVote t (process (stateAt S rho hn v i) o (Model.digests rho.hash o)) := by
+      rw [process_eq (stateAt S rho hn v i) o (Model.digests rho.hash o)]
+      exact process_oneVote (digestOf S rho) (Model.digests rho.hash o) ht
+        (delivered (Model.digests rho.hash o)
+          (stateAt S rho hn v i) o) (stateAt S rho hn v i) hnow h1
     have hnow' : (process (stateAt S rho hn v i) o (Model.digests rho.hash o)).now = t :=
       (process_now _ _ _).trans hnow
     have hd := deliver_pres S rho hn
@@ -1089,6 +1091,7 @@ theorem deliver_oneVote (hv : rho.StructuralValid) {i : Nat} {v : V} {t : Time}
     OneVote t (process (stateAt S rho hn v i) o (Model.digests rho.hash o)) := by
   have hnow : (stateAt S rho hn v i).now = t :=
     (now_eq_lastClock S rho hn hv v i).trans (lastClock_of_deliver S rho hv v he)
+  rw [process_eq (stateAt S rho hn v i) o (Model.digests rho.hash o)]
   exact process_oneVote (digestOf S rho) (Model.digests rho.hash o)
     (hv.in_horizon _ (List.mem_of_getElem? he)).1
     (delivered (Model.digests rho.hash o) (stateAt S rho hn v i) o) (stateAt S rho hn v i) hnow

@@ -24,11 +24,12 @@ time of receipt.  A node that wakes restarts (Section~\ref{sec:store})
 before it runs a tick or processes an object at that time; a crash is a
 sleep.
 
-An honest node forwards an object when it accepts it: a block when the FG accepts it, an
-AC message when the AC admits it, and an attestation when it passes the
-checks.  This includes the attestations that a block carries: an
-attestation of an accepted block that enters the pool is forwarded as a
-wire object of its own, whether or not another node accepts the block.
+An honest node forwards an object when it accepts it: a block when the FG accepts it, and an
+AC message when the AC admits it.  After it processes a delivery, it also
+forwards, each as a wire object of its own, one copy of every attestation
+that it processed in that delivery and that was not in its pool before.
+This includes the new attestations of a block that it accepted, whether or
+not another node accepts the block.
 A block is forwarded together with all its accepted ancestors other than
 genesis, oldest first, as one object with the delivery parameter~$\Delta$,
 which the forwarding node signs together with the time of its acceptance.
@@ -109,8 +110,8 @@ finality caches.  Section~\ref{sec:fg} defines the chain state and the
 caches.  $\Sigma.\attestations$ holds
 the processed attestations in full, one copy of each, in the order of
 first acceptance, with no age limit and no limit per validator.  No rule
-reads the time at which an attestation arrived; the pool serves inclusion
-only.  Attestations reach the pool on the wire, through the node's own
+reads the time at which an attestation arrived; the pool serves inclusion,
+and it decides which attestations the node forwards.  Attestations reach the pool on the wire, through the node's own
 $\Call{attest}{}$, and from the blocks that the FG accepts, after the
 block's finality update.
 

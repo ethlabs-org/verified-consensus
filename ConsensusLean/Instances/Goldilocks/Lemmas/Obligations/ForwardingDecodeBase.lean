@@ -319,12 +319,8 @@ private theorem decoded_held_processOne {V : Type} [Fintype V] {E : Env V}
   · exact ⟨hd.mono rfl rfl rfl le_rfl, hh.preserve rfl rfl rfl⟩
   · rename_i a _
     obtain ⟨atts, he⟩ := Store.onAttestation_eq st.node.fg a
-    unfold relayIf
-    split
-    · refine ⟨hd.mono rfl rfl rfl le_rfl, hh.preserve rfl rfl ?_⟩
-      simpa only [apply, Node.onAttestation] using congrArg Store.blocks he
-    · refine ⟨hd.mono rfl rfl rfl le_rfl, hh.preserve rfl rfl ?_⟩
-      simpa only [apply, Node.onAttestation] using congrArg Store.blocks he
+    refine ⟨hd.mono rfl rfl rfl le_rfl, hh.preserve rfl rfl ?_⟩
+    simpa only [apply, Node.onAttestation] using congrArg Store.blocks he
   · exact ⟨hd, hh⟩
 
 /-- A complete parent-first receipt traversal preserves both wrapper invariants. -/
@@ -362,7 +358,9 @@ theorem decoded_held_process {V : Type} [Fintype V] {E : Env V}
       exact ih (fun q hq => ho q (List.mem_cons_of_mem _ hq)) _ h.1 h.2
         (wrappersCover_processOne _ _ _ hc) (processOne_reachable _ _ _ hr)
         ((processOne_now (digests rho.hash receipt) st o).symm ▸ ht)
-  exact fold _ (fun _ ho => mem_delivered _ ho) st hd hh hc hr ht
+  have h := fold (delivered (tables receipt) st receipt) (fun _ ho => mem_delivered _ ho) st
+    hd hh hc hr ht
+  exact ⟨h.1.mono rfl rfl rfl le_rfl, h.2.preserve rfl rfl rfl⟩
 
 /-- FG attestation work changes neither decoded wrapper inventory nor held blocks. -/
 private theorem decoded_held_fgUpdate {sp : AC.ACParams}

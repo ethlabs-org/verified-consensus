@@ -513,8 +513,7 @@ private theorem processOne_voteForwards_subset hs (st : State sp binding) o :
     unfold relayIf
     split <;> exact List.subset_append_left _ _
   · exact List.subset_append_left _ _
-  · unfold relayIf
-    split <;> exact List.subset_append_left _ _
+  · exact List.subset_append_left _ _
   · exact List.Subset.refl _
 
 /-- A delivery handler either preserves an old queue entry or stamps a new one
@@ -532,8 +531,7 @@ private theorem processOne_voteForward_stamp hs (st : State sp binding) o (t : T
     unfold relayIf at h
     split at h <;> exact (apply_voteForward_fresh st _ _ t m w h hold).1
   · exact (apply_voteForward_fresh st _ _ t m w h hold).1
-  · unfold relayIf at h
-    split at h <;> exact (apply_voteForward_fresh st _ _ t m w h hold).1
+  · exact (apply_voteForward_fresh st _ _ t m w h hold).1
   · exact False.elim (hold h)
 
 /-- Recursive receipt processing cannot introduce a vote stamp from a different
@@ -580,14 +578,19 @@ theorem foldl_processOne_fgDue hs (os : List (Wire sp.n binding)) (st : State sp
   | cons o os ih => simp [List.foldl_cons, ih, processOne_fgDue]
 
 /-- A delivery keeps the key. -/
-theorem process_self (st : State sp binding) o hs : (process st o hs).self = st.self :=
-  foldl_processOne_self hs _ st
+theorem process_self (st : State sp binding) o hs : (process st o hs).self = st.self := by
+  rw [process_eq]; exact foldl_processOne_self hs _ st
 /-- A delivery keeps the clock. -/
-theorem process_now (st : State sp binding) o hs : (process st o hs).now = st.now :=
-  foldl_processOne_now hs _ st
+theorem process_now (st : State sp binding) o hs : (process st o hs).now = st.now := by
+  rw [process_eq]; exact foldl_processOne_now hs _ st
 /-- A delivery keeps the FG-due flag. -/
-theorem process_fgDue (st : State sp binding) o hs : (process st o hs).fgDue = st.fgDue :=
-  foldl_processOne_fgDue hs _ st
+theorem process_fgDue (st : State sp binding) o hs : (process st o hs).fgDue = st.fgDue := by
+  rw [process_eq]; exact foldl_processOne_fgDue hs _ st
+
+/-- Relaying the new attestations after the handler calls leaves the outbox alone. -/
+theorem process_outbox_eq (st : State sp binding) o hs :
+    (process st o hs).outbox = ((delivered hs st o).foldl (processOne hs) st).outbox := by
+  rw [process_eq]
 
 /-- Recording an own object keeps the key. -/
 theorem recordOwn_self (st : State sp binding) o hs : (recordOwn st o hs).self = st.self := by
