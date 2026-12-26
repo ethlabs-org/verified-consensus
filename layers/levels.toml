@@ -108,3 +108,14 @@ features = ["weights"]
 [[feature]]
 name = "weights"
 modules = ["ConsensusLeanTest.Layers.Modules.Feature.Weights"]
+
+[[level]]
+name = "E3-lifetime"
+text = ["ConsensusLeanTest.Layers.Modules.Level.ShortLocks"]
+obligations = ["ConsensusLeanTest.Layers.Modules.Chain.Obligations", "ConsensusLeanTest.Layers.Modules.Feature.SlowLocksObligations", "ConsensusLeanTest.Layers.Modules.Feature.ProposalsObligations"]
+proof = ["ConsensusLeanTest.Layers.Modules.Chain.Glue", "ConsensusLeanTest.Layers.Modules.Chain.CombineGlue", "ConsensusLeanTest.Layers.Modules.Feature.SlowLocksGlue", "ConsensusLeanTest.Layers.Modules.Feature.LifetimeGlue", "ConsensusLeanTest.Layers.Modules.Level.ShortLocksGlue"]
+features = ["lifetime"]
+
+[[feature]]
+name = "lifetime"
+modules = ["ConsensusLeanTest.Layers.Modules.Feature.Lifetime"]

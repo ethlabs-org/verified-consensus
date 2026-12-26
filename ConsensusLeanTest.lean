@@ -179,6 +179,8 @@ public import ConsensusLeanTest.Layers.Modules.Feature.FastLocksGlue
 public import ConsensusLeanTest.Layers.Modules.Feature.Finality
 public import ConsensusLeanTest.Layers.Modules.Feature.FinalityGlue
 public import ConsensusLeanTest.Layers.Modules.Feature.FinalityObligations
+public import ConsensusLeanTest.Layers.Modules.Feature.Lifetime
+public import ConsensusLeanTest.Layers.Modules.Feature.LifetimeGlue
 public import ConsensusLeanTest.Layers.Modules.Feature.Payloads
 public import ConsensusLeanTest.Layers.Modules.Feature.PayloadsObligations
 public import ConsensusLeanTest.Layers.Modules.Feature.Proposals
@@ -204,6 +206,8 @@ public import ConsensusLeanTest.Layers.Modules.Level.NodesObligations
 public import ConsensusLeanTest.Layers.Modules.Level.Paper
 public import ConsensusLeanTest.Layers.Modules.Level.PaperAnchor
 public import ConsensusLeanTest.Layers.Modules.Level.PaperGlue
+public import ConsensusLeanTest.Layers.Modules.Level.ShortLocks
+public import ConsensusLeanTest.Layers.Modules.Level.ShortLocksGlue
 public import ConsensusLeanTest.Layers.Modules.Level.Weighted
 public import ConsensusLeanTest.Layers.Modules.Level.WeightedGlue
 public import ConsensusLeanTest.Layers.Modules.Neutral.LongestChain
