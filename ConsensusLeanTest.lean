@@ -321,6 +321,7 @@ public import ConsensusLeanTest.Layers.Slots.TodayRooted
 public import ConsensusLeanTest.Layers.Slots.TodayRun
 public import ConsensusLeanTest.Layers.Slots.TodayRunAll
 public import ConsensusLeanTest.Layers.Slots.TodayRunBlocks
+public import ConsensusLeanTest.Layers.Slots.TodayRunCalls
 public import ConsensusLeanTest.Layers.Slots.TodayRunHeads
 public import ConsensusLeanTest.Layers.Slots.TodayRunKnown
 public import ConsensusLeanTest.Layers.Slots.TodayRunLocks
@@ -332,6 +333,7 @@ public import ConsensusLeanTest.Layers.Slots.TodayRunResults
 public import ConsensusLeanTest.Layers.Slots.TodayRunSeen
 public import ConsensusLeanTest.Layers.Slots.TodayRunSteps
 public import ConsensusLeanTest.Layers.Slots.TodayRunView
+public import ConsensusLeanTest.Layers.Slots.TodayRunVote
 public import ConsensusLeanTest.Layers.Slots.TodayVoting
 public import ConsensusLeanTest.Layers.Slots.World
 public import ConsensusLeanTest.Layers.TwoProposers.Ballot

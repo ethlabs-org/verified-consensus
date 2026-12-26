@@ -398,7 +398,7 @@ variable {s : Nat} {L : Look V (Name S rho hn)} {W : AC.View (par E S hn).n}
 
 omit [Ordered S rho hn] [DecidableEq V] in
 /-- What `unlock` keeps when all locks are of earlier slots. -/
-private theorem mem_unlock {Φ : TFrame E S hn} (hΦ : FrameOK Φ) {A : Set AC.Lock}
+theorem mem_unlock {Φ : TFrame E S hn} (hΦ : FrameOK Φ) {A : Set AC.Lock}
     (hA : ∀ l ∈ A, l.slot < s) (l' : AC.Lock) :
     l' ∈ AC.unlock (par E S hn) A Φ t s W ↔ ∃ l ∈ A, ∃ B ∈ Φ.tree, B.root = l.block ∧
       (par E S hn).slot t ≤ l.expiry ∧ l' = { l with
@@ -879,30 +879,60 @@ private theorem write_some {note : Note V (Name S rho hn)} (hn' : note.result �
     Node.LockState.locks ((protocol S rho hn c Y η).keeper.write m.locks m.limits j note) =
       (fun x => (x.1, m.limits.pull x.2 x.2)) '' withNew m j note := ite_eq_right hn'
 
-/-- **Both nodes write the same locks** when they count slot `j`, and save the same result. What is
-known of today's locks and results stays true. -/
-theorem locks_count (hs : Sees S rho hn n.fg.toFrame m.known)
-    (h : SameLocks c Y η n (4 * j + 6) m) (hin : LocksIn rho j n.ac)
-    (ht : (par E S hn).slot t = j + 1) (hsv : SavedIn m.known n.ac)
-    (hv : SameView j (countLook m j) (countView n.ac n.fg.toFrame j))
-    (hcom : (par E S hn).committeeSize = ((today S rho c Y η).committee j).card) :
-    let A' := AC.updateConfirmation (par E S hn) n.ac n.fg.toFrame t j
-    SameLocks c Y η { n with ac := A' } (4 * j + 6) (m.count j) ∧ LocksIn rho (j + 1) A' ∧
-      SavedIn m.known A' := by
-  intro A'
-  have h2 : 2 ≤ S.k := (par E S hn).two_le_k
-  rw [count_eq hs hv]
-  have hsaved : A'.saved = Function.update n.ac.saved j
-      ((AC.getConfirmation (par E S hn) n.ac n.fg.toFrame j).map Block.root) := by
-    change (AC.updateConfirmation _ _ _ _ _).saved = _
-    unfold AC.updateConfirmation
-    dsimp only
-    split
+omit [Ordered S rho hn] [DecidableEq V] in
+/-- The saved results after the count of slot `j`: only that of `j` changes. -/
+theorem count_saved (n : NodeState (goldilocksNode (par E S hn))) (t : Time) (j : Nat) :
+    (AC.updateConfirmation (par E S hn) n.ac n.fg.toFrame t j).saved =
+      Function.update n.ac.saved j
+        ((AC.getConfirmation (par E S hn) n.ac n.fg.toFrame j).map Block.root) := by
+  unfold AC.updateConfirmation
+  dsimp only
+  split
+  · rfl
+  · split_ifs
     · rfl
-    · split_ifs
-      · rfl
-      · unfold AC.updateLatestConfirmed
-        split_ifs <;> rfl
+    · unfold AC.updateLatestConfirmed
+      split_ifs <;> rfl
+
+/-- The locks that today's node writes for a result `C` of slot `j`, before they are trimmed. -/
+@[expose] def newLocks (n : NodeState (goldilocksNode (par E S hn))) (t : Time) (j : Nat)
+    (C : TBlock E S hn) : Set AC.Lock :=
+  {l | (∃ B, AC.deepest n.fg.toFrame {B | B ∈ Path n t C ∧
+      AC.FastTest (par E S hn) n.ac n.fg.toFrame j B} = some B ∧
+        l = ⟨B.root, j, true, AC.fastExpiry (par E S hn) n.ac.locks n.fg.toFrame t j⟩) ∨
+    ∃ B, AC.deepest n.fg.toFrame {B | B ∈ Path n t C ∧ Slow n.ac n.fg.toFrame j B} = some B ∧
+      l = ⟨B.root, j, false, j + S.k⟩}
+
+omit [Ordered S rho hn] [DecidableEq V] in
+theorem count_locks {C : TBlock E S hn}
+    (hG : AC.getConfirmation (par E S hn) n.ac n.fg.toFrame j = some C) :
+    (AC.updateConfirmation (par E S hn) n.ac n.fg.toFrame t j).locks =
+      AC.liveLocks (par E S hn) (n.ac.locks ∪ newLocks n t j C) n.fg.toFrame t := by
+  refine (AC.updateConfirmation_locks_of_some hG).trans ?_
+  unfold AC.addLocks
+  have hS : {B | B ∈ Path n t C ∧ ∀ i : Int, (j : Int) - (par E S hn).k < i → i < j →
+      ∃ X ∈ n.fg.toFrame.tree, Function.update n.ac.saved j (some C.root) i = some X.root ∧
+        n.fg.toFrame.Anc B X} = {B | B ∈ Path n t C ∧ Slow n.ac n.fg.toFrame j B} := by
+    ext B
+    refine and_congr_right fun _ => forall_congr' fun i => forall₂_congr fun _ hi => ?_
+    rw [Function.update_of_ne (by omega)]
+  refine congrArg (fun L => AC.liveLocks _ (n.ac.locks ∪ L) _ _) (Set.ext fun l => ?_)
+  constructor
+  · rintro ⟨p, hp, rfl⟩
+    rcases AC.mem_newLocks.1 hp with ⟨B, hB, rfl⟩ | ⟨B, hB, rfl⟩
+    · exact .inl ⟨B, hB, rfl⟩
+    · exact .inr ⟨B, hS ▸ hB, rfl⟩
+  · rintro (⟨B, hB, rfl⟩ | ⟨B, hB, rfl⟩)
+    · exact ⟨_, AC.mem_newLocks.2 (.inl ⟨B, hB, rfl⟩), rfl⟩
+    · exact ⟨_, AC.mem_newLocks.2 (.inr ⟨B, hS.symm ▸ hB, rfl⟩), rfl⟩
+
+/-- **What is known of today's locks and results stays true** when it counts slot `j`. -/
+theorem LocksIn.count {K : Known (Name S rho hn)} (hs : Sees S rho hn n.fg.toFrame K)
+    (hin : LocksIn rho j n.ac) (hsv : SavedIn K n.ac) (t : Time) :
+    let A' := AC.updateConfirmation (par E S hn) n.ac n.fg.toFrame t j
+    LocksIn rho (j + 1) A' ∧ SavedIn K A' := by
+  intro A'
+  have hsaved : A'.saved = _ := count_saved n t j
   have hself : A'.saved j =
       (AC.getConfirmation (par E S hn) n.ac n.fg.toFrame j).map Block.root := by
     rw [hsaved]
@@ -912,17 +942,7 @@ theorem locks_count (hs : Sees S rho hn n.fg.toFrame m.known)
     exact Function.update_of_ne hi ..
   have hcon : ∀ C, AC.getConfirmation (par E S hn) n.ac n.fg.toFrame j = some C →
       C ∈ n.fg.toFrame.tree := fun C h => (AC.deepest_mem h).1.1
-  have hres : ∀ i : Nat, (4 * j + 6 - 2) / 4 ≤ i + S.k →
-      (if i = j then resultOf n j else if j < i + S.k then Node.LockState.results m.locks i
-        else none) = (A'.saved i).map (Name.mk (S := S) (rho := rho) (hn := hn)) := by
-    intro i hi
-    by_cases hij : i = j
-    · subst hij
-      rw [ite_eq_left rfl, hself, Option.map_map]
-      rfl
-    · rw [ite_eq_right hij, ite_eq_left (by omega), hold (Int.ofNat_inj.not.2 hij)]
-      exact h.results i (by omega)
-  have hsv' : SavedIn m.known A' := by
+  have hsv' : SavedIn K A' := by
     refine ⟨fun i hi => (hold (by omega)).trans (hsv.neg i hi), fun i R hR => ?_⟩
     by_cases hij : i = j
     · subst hij
@@ -930,42 +950,12 @@ theorem locks_count (hs : Sees S rho hn n.fg.toFrame m.known)
       obtain ⟨C, hC, rfl⟩ := Option.map_eq_some_iff.1 hR
       exact ((hs.chains _).2 ⟨C, hcon C hC, rfl⟩).1
     · exact hsv.known i R ((hold hij).symm.trans hR)
-  have hT : (4 * j + 6 - 1) / 4 = j + 1 := by omega
+  refine ⟨?_, hsv'⟩
   have hslot {i : Nat} (hi : i < j) : (i : Int) ≠ j := by omega
   cases hG : AC.getConfirmation (par E S hn) n.ac n.fg.toFrame j with
   | none =>
-    have hAl : A'.locks = n.ac.locks := by
-      exact AC.updateConfirmation_locks_of_none hG
-    have hnone : resultOf (rho := rho) n j = none := by rw [resultOf, hG]; rfl
-    have hself' {note : Note V (Name S rho hn)} (hn' : note.result = none) (hi : j ≤ j) :
-        (Node.LockState.past m.locks j note j hi).result = none :=
-      (congrArg Note.result (ite_eq_left rfl)).trans hn'
-    rw [hnone] at hres ⊢
-    have hmem : ∀ i L, (i, L) ∈ Node.LockState.locks ((protocol S rho hn c Y η).keeper.write m.locks
-        m.limits j ⟨(countLook m j).resolved, (countLook m j).all, none⟩) ↔
-          (i, L) ∈ Node.LockState.locks m.locks ∧ j < L.last := by
-      intro i L
-      rw [write_none rfl]
-      refine ⟨fun hL => hL.elim id ?_, .inl⟩
-      rintro ⟨-, ⟨-, ⟨-, hR⟩, -⟩ | ⟨-, -, -, ⟨⟨⟨R, hR, -⟩, -⟩, -⟩, -⟩⟩
-      · obtain ⟨R, hR, -⟩ := hR j le_rfl (by omega)
-        rw [hself' rfl] at hR
-        cases hR
-      · rw [hself' rfl] at hR
-        cases hR
-    refine ⟨⟨fun i L hr hl hk => ?_, fun i x C₀ hb hr hl => ?_, fun i L hL => ?_, hres⟩,
-      ⟨fun l hl => ?_, fun l hl => ?_, fun l hl R hR => ?_, ?_⟩, hsv'⟩
-    · change _ ↔ _ ∈ A'.locks
-      rw [hmem, hAl, h.fast i L hr hl hk]
-      exact and_iff_left (by omega)
-    · change _ ↔ ∃ D, _ ∧ _ ∈ A'.locks
-      rw [hAl, ← h.slow i x C₀ hb hr hl]
-      constructor
-      · rintro ⟨L, hL, h'⟩
-        exact ⟨L, ((hmem i L).1 hL).1, h'⟩
-      · rintro ⟨L, hL, h1, h3, h4⟩
-        exact ⟨L, (hmem i L).2 ⟨hL, by omega⟩, h1, h3, h4⟩
-    · exact h.passed i L ((hmem i L).1 hL).1
+    have hAl : A'.locks = n.ac.locks := AC.updateConfirmation_locks_of_none hG
+    refine ⟨fun l hl => ?_, fun l hl => ?_, fun l hl R hR => ?_, ?_⟩
     · exact (hin.slot l (hAl ▸ hl)).trans j.lt_succ_self
     · exact hin.expiry l (hAl ▸ hl)
     · have hl := hAl ▸ hl
@@ -974,103 +964,11 @@ theorem locks_count (hs : Sees S rho hn n.fg.toFrame m.known)
       exact hin.chain
   | some C =>
     have hC := hcon C hG
-    -- today's new locks, before they are trimmed
-    let NL : Set AC.Lock := {l | (∃ B, AC.deepest n.fg.toFrame {B | B ∈ Path n t C ∧
-        AC.FastTest (par E S hn) n.ac n.fg.toFrame j B} = some B ∧
-          l = ⟨B.root, j, true, AC.fastExpiry (par E S hn) n.ac.locks n.fg.toFrame t j⟩) ∨
-      ∃ B, AC.deepest n.fg.toFrame {B | B ∈ Path n t C ∧ Slow n.ac n.fg.toFrame j B} = some B ∧
-        l = ⟨B.root, j, false, j + S.k⟩}
-    have hAl : A'.locks = AC.liveLocks (par E S hn) (n.ac.locks ∪ NL) n.fg.toFrame t := by
-      refine (AC.updateConfirmation_locks_of_some hG).trans ?_
-      unfold AC.addLocks
-      have hS : {B | B ∈ Path n t C ∧ ∀ i : Int, (j : Int) - (par E S hn).k < i → i < j →
-          ∃ X ∈ n.fg.toFrame.tree, Function.update n.ac.saved j (some C.root) i = some X.root ∧
-            n.fg.toFrame.Anc B X} = {B | B ∈ Path n t C ∧ Slow n.ac n.fg.toFrame j B} := by
-        ext B
-        refine and_congr_right fun _ => forall_congr' fun i => forall₂_congr fun _ hi => ?_
-        rw [Function.update_of_ne (by omega)]
-      refine congrArg (fun L => AC.liveLocks _ (n.ac.locks ∪ L) _ _) (Set.ext fun l => ?_)
-      constructor
-      · rintro ⟨p, hp, rfl⟩
-        rcases AC.mem_newLocks.1 hp with ⟨B, hB, rfl⟩ | ⟨B, hB, rfl⟩
-        · exact .inl ⟨B, hB, rfl⟩
-        · exact .inr ⟨B, hS ▸ hB, rfl⟩
-      · rintro (⟨B, hB, rfl⟩ | ⟨B, hB, rfl⟩)
-        · exact ⟨_, AC.mem_newLocks.2 (.inl ⟨B, hB, rfl⟩), rfl⟩
-        · exact ⟨_, AC.mem_newLocks.2 (.inr ⟨B, hS.symm ▸ hB, rfl⟩), rfl⟩
-    have hR : resultOf (rho := rho) n j = some ⟨C.root⟩ := by rw [resultOf, hG]; rfl
-    rw [hR] at hres ⊢
     rw [hG] at hself
-    have hself₀ : ∀ hi : j ≤ j,
-        (Node.LockState.past m.locks j (noteOf m j C) j hi).result = some ⟨C.root⟩ :=
-      fun _ => congrArg Note.result (ite_eq_left rfl)
-    have hf := fast_same hs h hin ht hv hcom hC
-    have hsl := slow_same hs h hin ht hsv h2 hC
-    -- the same locks before they are trimmed
-    have h₁ : SameLocks c Y η { n with ac := { A' with locks := n.ac.locks ∪ NL } } (4 * j + 6)
-        { m with locks := ⟨fun i => if i = j then some ⟨C.root⟩ else if j < i + S.k then
-          Node.LockState.results m.locks i else none, withNew m j (noteOf m j C)⟩ } := by
-      refine ⟨fun i L hr hl hk => ?_, fun i x C₀ hb hr hl => ?_, fun i L hL => ?_, hres⟩
-      · refine or_congr ((and_iff_left (show j < L.last by omega)).trans (h.fast i L hr hl hk)) ?_
-        constructor
-        · rintro ⟨rfl, hL | hL⟩
-          · exact absurd (hk.symm.trans hL.1) (by decide)
-          · obtain ⟨-, B, hB, e, hx⟩ := (hf L hr).1 hL
-            exact .inl ⟨B, hB, by rw [e, hx]⟩
-        · rintro (⟨B, hB, e⟩ | ⟨B, hB, e⟩)
-          · obtain ⟨e₁, rfl, -, e₂⟩ := AC.Lock.mk.inj e
-            exact ⟨rfl, .inr ((hf L hr).2 ⟨hk, B, hB, Name.ext e₁, e₂⟩)⟩
-          · cases (AC.Lock.mk.inj e).2.2.1
-      · constructor
-        · rintro ⟨L, ⟨hL, -⟩ | ⟨rfl, hL | hL⟩, hk, rfl, hCL⟩
-          · obtain ⟨D, hD, hD'⟩ := (h.slow i L.last C₀ hb hr hl).1 ⟨L, hL, hk, rfl, hCL⟩
-            exact ⟨D, hD, .inl hD'⟩
-          · obtain ⟨B, hB, hCB⟩ := (hsl C₀ hb hr).1 ⟨L, hL, hCL⟩
-            exact ⟨_, hCB, .inr (.inr ⟨B, hB, by rw [hL.2.2]⟩)⟩
-          · exact absurd (hk.symm.trans hL.1) (by decide)
-        · rintro ⟨D, hCD, hD | ⟨B, hB, e⟩ | ⟨B, hB, e⟩⟩
-          · obtain ⟨L, hL, h1, h3, h4⟩ := (h.slow i x C₀ hb hr hl).2 ⟨D, hCD, hD⟩
-            exact ⟨L, .inl ⟨hL, show j < L.last by omega⟩, h1, h3, h4⟩
-          · cases (AC.Lock.mk.inj e).2.2.1
-          · obtain ⟨e₁, rfl, -, rfl⟩ := AC.Lock.mk.inj e
-            obtain ⟨L, hL, hCL⟩ := (hsl C₀ hb hr).2 ⟨B, hB, hCD.trans (Name.ext e₁).le⟩
-            exact ⟨L, .inr ⟨rfl, .inl hL⟩, hL.1, hL.2.2, hCL⟩
-      · have hCc := ((hs.chains ⟨C.root⟩).2 ⟨C, hC, rfl⟩).1
-        rcases hL with ⟨hL, -⟩ | ⟨rfl, hL | hL⟩
-        · exact h.passed i L hL
-        · obtain ⟨R, hR', hLR⟩ := hL.2.1.2 i le_rfl (by omega)
-          rw [hself₀] at hR'
-          cases hR'
-          exact ⟨.inr (.inl hL.1), hs.down _ hCc _ hLR⟩
-        · obtain ⟨R, hR', hLR⟩ := hL.2.2.2.1.1.1
-          rw [hself₀] at hR'
-          cases hR'
-          exact ⟨.inl hL.1, hs.down _ hCc _ hLR⟩
+    have hAl : A'.locks = _ := count_locks hG
     have hg := movesTo_viable hs
-    refine ⟨h₁.moved hs hg (mv := fun L => m.limits.pull L L) rfl (fun i L' => ?_) (fun l' => ?_)
-      (fun _ => rfl) (fun L₀ hr => ⟨ite_eq_left hr, fun B hB e => pull_block hs hg
-        (fun _ _ h => h) hB e fun A hA hAB => iff_of_true (.inr hA)
-          (.inr (e ▸ (hs.le A hA.1 B hB).2 hAB))⟩) (fun L₀ hr => pull_passed _ hr) hres, ?_, hsv'⟩
-    · rw [hT, write_some (by simp only [ne_eq, reduceCtorEq, not_false_eq_true])]
-      constructor
-      · rintro ⟨⟨i, L⟩, hL, e⟩
-        obtain ⟨rfl, rfl⟩ := Prod.mk.inj e
-        refine ⟨L, hL, ?_, rfl⟩
-        rcases hL with ⟨-, hL⟩ | ⟨-, hL | hL⟩
-        · exact hL
-        · have : L.last = j + S.k := hL.2.2
-          omega
-        · have h1 : L.last = _ := hL.2.2.1.trans (expiry_eq hs h ht)
-          have h3 := AC.le_fastExpiry (par E S hn) n.ac.locks n.fg.toFrame t j hin.expiry
-            (by omega)
-          omega
-      · rintro ⟨L, hL, -, rfl⟩
-        exact ⟨(i, L), hL, rfl⟩
-    · change l' ∈ A'.locks ↔ _
-      rw [hAl, hT, ← ht]
-      exact Iff.rfl
     -- today's locks after the count
-    have hNL : ∀ l ∈ NL, l.slot = j ∧ l.expiry ≤ j + S.k ∧
+    have hNL : ∀ l ∈ newLocks n t j C, l.slot = j ∧ l.expiry ≤ j + S.k ∧
         ∃ B ∈ Path n t C, B.root = l.block := by
       rintro l (⟨B, hB, rfl⟩ | ⟨B, hB, rfl⟩)
       · exact ⟨rfl, AC.fastExpiry_le .., B, (AC.deepest_mem hB).1.1, rfl⟩
@@ -1079,7 +977,7 @@ theorem locks_count (hs : Sees S rho hn n.fg.toFrame m.known)
         l'.block = (n.fg.toFrame.viableAncestor B).root ∧ B.root = l.block ∧
           (l ∈ n.ac.locks ∧ n.fg.toFrame.viableAncestor B ∈
             AC.liveLockBlocks (par E S hn) n.ac.locks n.fg.toFrame t ∨
-              l ∈ NL ∧ B ∈ Path n t C) := by
+              l ∈ newLocks n t j C ∧ B ∈ Path n t C) := by
       intro l' hl'
       rw [hAl] at hl'
       obtain ⟨l, hl, B, hB, e, he, rfl⟩ := hl'
@@ -1136,6 +1034,150 @@ theorem locks_count (hs : Sees S rho hn n.fg.toFrame m.known)
       · exact mixed hB' h3' h4
       · exact (mixed hB h4' h3).symm
       · exact hs.total _ hCc.1 _ ((hle hB).trans (hPC h3)) _ ((hle hB').trans (hPC h4))
+
+/-- **Both nodes write the same locks** when they count slot `j`, and save the same result. -/
+theorem locks_count (hs : Sees S rho hn n.fg.toFrame m.known)
+    (h : SameLocks c Y η n (4 * j + 6) m) (hin : LocksIn rho j n.ac)
+    (ht : (par E S hn).slot t = j + 1) (hsv : SavedIn m.known n.ac)
+    (hv : SameView j (countLook m j) (countView n.ac n.fg.toFrame j))
+    (hcom : (par E S hn).committeeSize = ((today S rho c Y η).committee j).card) :
+    let A' := AC.updateConfirmation (par E S hn) n.ac n.fg.toFrame t j
+    SameLocks c Y η { n with ac := A' } (4 * j + 6) (m.count j) ∧ LocksIn rho (j + 1) A' ∧
+      SavedIn m.known A' := by
+  intro A'
+  have h2 : 2 ≤ S.k := (par E S hn).two_le_k
+  rw [count_eq hs hv]
+  have hsaved : A'.saved = _ := count_saved n t j
+  have hself : A'.saved j =
+      (AC.getConfirmation (par E S hn) n.ac n.fg.toFrame j).map Block.root := by
+    rw [hsaved]
+    exact Function.update_self ..
+  have hold {i : Int} (hi : i ≠ j) : A'.saved i = n.ac.saved i := by
+    rw [hsaved]
+    exact Function.update_of_ne hi ..
+  have hcon : ∀ C, AC.getConfirmation (par E S hn) n.ac n.fg.toFrame j = some C →
+      C ∈ n.fg.toFrame.tree := fun C h => (AC.deepest_mem h).1.1
+  have hres : ∀ i : Nat, (4 * j + 6 - 2) / 4 ≤ i + S.k →
+      (if i = j then resultOf n j else if j < i + S.k then Node.LockState.results m.locks i
+        else none) = (A'.saved i).map (Name.mk (S := S) (rho := rho) (hn := hn)) := by
+    intro i hi
+    by_cases hij : i = j
+    · subst hij
+      rw [ite_eq_left rfl, hself, Option.map_map]
+      rfl
+    · rw [ite_eq_right hij, ite_eq_left (by omega), hold (Int.ofNat_inj.not.2 hij)]
+      exact h.results i (by omega)
+  have hT : (4 * j + 6 - 1) / 4 = j + 1 := by omega
+  cases hG : AC.getConfirmation (par E S hn) n.ac n.fg.toFrame j with
+  | none =>
+    have hAl : A'.locks = n.ac.locks := by
+      exact AC.updateConfirmation_locks_of_none hG
+    have hnone : resultOf (rho := rho) n j = none := by rw [resultOf, hG]; rfl
+    have hself' {note : Note V (Name S rho hn)} (hn' : note.result = none) (hi : j ≤ j) :
+        (Node.LockState.past m.locks j note j hi).result = none :=
+      (congrArg Note.result (ite_eq_left rfl)).trans hn'
+    rw [hnone] at hres ⊢
+    have hmem : ∀ i L, (i, L) ∈ Node.LockState.locks ((protocol S rho hn c Y η).keeper.write m.locks
+        m.limits j ⟨(countLook m j).resolved, (countLook m j).all, none⟩) ↔
+          (i, L) ∈ Node.LockState.locks m.locks ∧ j < L.last := by
+      intro i L
+      rw [write_none rfl]
+      refine ⟨fun hL => hL.elim id ?_, .inl⟩
+      rintro ⟨-, ⟨-, ⟨-, hR⟩, -⟩ | ⟨-, -, -, ⟨⟨⟨R, hR, -⟩, -⟩, -⟩, -⟩⟩
+      · obtain ⟨R, hR, -⟩ := hR j le_rfl (by omega)
+        rw [hself' rfl] at hR
+        cases hR
+      · rw [hself' rfl] at hR
+        cases hR
+    refine ⟨⟨fun i L hr hl hk => ?_, fun i x C₀ hb hr hl => ?_, fun i L hL => ?_, hres⟩,
+      hin.count hs hsv t⟩
+    · change _ ↔ _ ∈ A'.locks
+      rw [hmem, hAl, h.fast i L hr hl hk]
+      exact and_iff_left (by omega)
+    · change _ ↔ ∃ D, _ ∧ _ ∈ A'.locks
+      rw [hAl, ← h.slow i x C₀ hb hr hl]
+      constructor
+      · rintro ⟨L, hL, h'⟩
+        exact ⟨L, ((hmem i L).1 hL).1, h'⟩
+      · rintro ⟨L, hL, h1, h3, h4⟩
+        exact ⟨L, (hmem i L).2 ⟨hL, by omega⟩, h1, h3, h4⟩
+    · exact h.passed i L ((hmem i L).1 hL).1
+  | some C =>
+    have hC := hcon C hG
+    have hAl : A'.locks = _ := count_locks hG
+    have hR : resultOf (rho := rho) n j = some ⟨C.root⟩ := by rw [resultOf, hG]; rfl
+    rw [hR] at hres ⊢
+    rw [hG] at hself
+    have hself₀ : ∀ hi : j ≤ j,
+        (Node.LockState.past m.locks j (noteOf m j C) j hi).result = some ⟨C.root⟩ :=
+      fun _ => congrArg Note.result (ite_eq_left rfl)
+    have hf := fast_same hs h hin ht hv hcom hC
+    have hsl := slow_same hs h hin ht hsv h2 hC
+    -- the same locks before they are trimmed
+    have h₁ : SameLocks c Y η
+        { n with ac := { A' with locks := n.ac.locks ∪ newLocks n t j C } } (4 * j + 6)
+        { m with locks := ⟨fun i => if i = j then some ⟨C.root⟩ else if j < i + S.k then
+          Node.LockState.results m.locks i else none, withNew m j (noteOf m j C)⟩ } := by
+      refine ⟨fun i L hr hl hk => ?_, fun i x C₀ hb hr hl => ?_, fun i L hL => ?_, hres⟩
+      · refine or_congr ((and_iff_left (show j < L.last by omega)).trans (h.fast i L hr hl hk)) ?_
+        constructor
+        · rintro ⟨rfl, hL | hL⟩
+          · exact absurd (hk.symm.trans hL.1) (by decide)
+          · obtain ⟨-, B, hB, e, hx⟩ := (hf L hr).1 hL
+            exact .inl ⟨B, hB, by rw [e, hx]⟩
+        · rintro (⟨B, hB, e⟩ | ⟨B, hB, e⟩)
+          · obtain ⟨e₁, rfl, -, e₂⟩ := AC.Lock.mk.inj e
+            exact ⟨rfl, .inr ((hf L hr).2 ⟨hk, B, hB, Name.ext e₁, e₂⟩)⟩
+          · cases (AC.Lock.mk.inj e).2.2.1
+      · constructor
+        · rintro ⟨L, ⟨hL, -⟩ | ⟨rfl, hL | hL⟩, hk, rfl, hCL⟩
+          · obtain ⟨D, hD, hD'⟩ := (h.slow i L.last C₀ hb hr hl).1 ⟨L, hL, hk, rfl, hCL⟩
+            exact ⟨D, hD, .inl hD'⟩
+          · obtain ⟨B, hB, hCB⟩ := (hsl C₀ hb hr).1 ⟨L, hL, hCL⟩
+            exact ⟨_, hCB, .inr (.inr ⟨B, hB, by rw [hL.2.2]⟩)⟩
+          · exact absurd (hk.symm.trans hL.1) (by decide)
+        · rintro ⟨D, hCD, hD | ⟨B, hB, e⟩ | ⟨B, hB, e⟩⟩
+          · obtain ⟨L, hL, h1, h3, h4⟩ := (h.slow i x C₀ hb hr hl).2 ⟨D, hCD, hD⟩
+            exact ⟨L, .inl ⟨hL, show j < L.last by omega⟩, h1, h3, h4⟩
+          · cases (AC.Lock.mk.inj e).2.2.1
+          · obtain ⟨e₁, rfl, -, rfl⟩ := AC.Lock.mk.inj e
+            obtain ⟨L, hL, hCL⟩ := (hsl C₀ hb hr).2 ⟨B, hB, hCD.trans (Name.ext e₁).le⟩
+            exact ⟨L, .inr ⟨rfl, .inl hL⟩, hL.1, hL.2.2, hCL⟩
+      · have hCc := ((hs.chains ⟨C.root⟩).2 ⟨C, hC, rfl⟩).1
+        rcases hL with ⟨hL, -⟩ | ⟨rfl, hL | hL⟩
+        · exact h.passed i L hL
+        · obtain ⟨R, hR', hLR⟩ := hL.2.1.2 i le_rfl (by omega)
+          rw [hself₀] at hR'
+          cases hR'
+          exact ⟨.inr (.inl hL.1), hs.down _ hCc _ hLR⟩
+        · obtain ⟨R, hR', hLR⟩ := hL.2.2.2.1.1.1
+          rw [hself₀] at hR'
+          cases hR'
+          exact ⟨.inl hL.1, hs.down _ hCc _ hLR⟩
+    have hg := movesTo_viable hs
+    refine ⟨h₁.moved hs hg (mv := fun L => m.limits.pull L L) rfl (fun i L' => ?_) (fun l' => ?_)
+      (fun _ => rfl) (fun L₀ hr => ⟨ite_eq_left hr, fun B hB e => pull_block hs hg
+        (fun _ _ h => h) hB e fun A hA hAB => iff_of_true (.inr hA)
+          (.inr (e ▸ (hs.le A hA.1 B hB).2 hAB))⟩) (fun L₀ hr => pull_passed _ hr) hres,
+      hin.count hs hsv t⟩
+    · rw [hT, write_some (by simp only [ne_eq, reduceCtorEq, not_false_eq_true])]
+      constructor
+      · rintro ⟨⟨i, L⟩, hL, e⟩
+        obtain ⟨rfl, rfl⟩ := Prod.mk.inj e
+        refine ⟨L, hL, ?_, rfl⟩
+        rcases hL with ⟨-, hL⟩ | ⟨-, hL | hL⟩
+        · exact hL
+        · have : L.last = j + S.k := hL.2.2
+          omega
+        · have h1 : L.last = _ := hL.2.2.1.trans (expiry_eq hs h ht)
+          have h3 := AC.le_fastExpiry (par E S hn) n.ac.locks n.fg.toFrame t j hin.expiry
+            (by omega)
+          omega
+      · rintro ⟨L, hL, -, rfl⟩
+        exact ⟨(i, L), hL, rfl⟩
+    · change l' ∈ A'.locks ↔ _
+      rw [hAl, hT, ← ht]
+      exact Iff.rfl
 
 end Count
 

@@ -484,7 +484,7 @@ theorem fg_same (hc : Clean S rho)
       · rw [h.2.1]
 
 /-- The start of the chain part. -/
-private theorem ac_start : ∃ f, ((simTraceAt S rho hn).state y 0).ac =
+theorem ac_start : ∃ f, ((simTraceAt S rho hn).state y 0).ac =
     { (ACState.initial S.genesisRoot : ACState (params (E := E) S hn).n) with mayVote := f } := by
   refine ⟨(S.vote.installVote (fun r => decide (y ∈ rho.sel r))
     (goldilocksNode (params (E := E) S hn)).initial).mayVote, ?_⟩
@@ -928,7 +928,7 @@ theorem times_other (hc : Clean S rho) (hT : InStep S rho hn v T k)
 
 omit [Fintype V] [DecidableEq V] [Ordered S rho hn] in
 /-- What a node knows after a block: this block too, and a root that is not lower. -/
-private theorem learn_grows {B : Type} [PartialOrder B] [OrderBot B] (x : TodayCalls.Text V B)
+theorem learn_grows {B : Type} [PartialOrder B] [OrderBot B] (x : TodayCalls.Text V B)
     (K : Framed.Known B) (b : B) : (TodayCalls.learn x K b).chains = insert b K.chains ∧
       K.root ≤ (TodayCalls.learn x K b).root := by
   classical
