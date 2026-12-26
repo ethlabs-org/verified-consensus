@@ -89,7 +89,7 @@ theorem ChainWorks.fromStart (h : ChainWorks) (hc : Counts size) (hl : Λ.writes
   have ⟨q, _, a⟩ := h.reads V B _ r rfl c hr
   have l := h.holding V B (byMajority size) Λ b r k hr.tree hl hm
   have ⟨h1, h2⟩ := h.start V B _ r life q c l.resting hb hr
-  ⟨h.heads V B _ r rfl c l.together l.resting, h1,
+  ⟨h.heads V B _ r rfl hc c l.together l.resting, h1,
     fun s p Q h3 h4 => h2 s p Q h3 h4 (hs _) fun _ => a s⟩
 
 /-- Safety and progress after a disturbance, once locks of `life` slots have expired. -/
