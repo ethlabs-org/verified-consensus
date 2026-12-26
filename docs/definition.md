@@ -148,10 +148,34 @@ Three points are easy to miss.
 - **Faults are counted later than participation.** A signature made at `t` can be used some delays later. If its signer
   were compromised in between, it could count twice, as support and as a fault. So the bounds take the faults of the later
   time and drop those validators from the support (`EnvPoint.retain`).
-- **An outage does not ask that anybody in particular stays awake.** Validators may fall asleep during it. After it, the
-  healthy guarantees apply with `g = b₁` if their other assumptions hold.
+- **An outage does not ask that anybody in particular stays awake.** Validators may fall asleep during it.
 - **Healthy means that every honest validator is awake**, not only two thirds. Liveness with sleeping validators is the
   subject of the sleepy regime.
+
+### Recovery after asynchrony
+
+**One guarantee covers recovery after any period of asynchrony**, however long it lasted: `healedSafe`. It assumes the
+healthy regime from some time `g` on. The network is synchronous again and slow messages arrive in time. Fewer than `β·n`
+validators and fewer than `βK` of each committee are faulty, and all others are awake. A validator that stays offline can
+be counted as faulty. The leader pattern must recur until the heal point, which is `heal` delays after `max g 0`: in both
+protocols `40k + 28·timeout + 44X + 75` delays, plus `5G` in Goldilocks. The timeout must be at least `3·fgSlots`, in
+Goldilocks `3·finalSlots` ([the numbers](#the-numbers-of-the-two-protocols)).
+
+From the heal point on, ready readers of available and stable are safe, whatever happened before. This says nothing about
+earlier reads: a block confirmed before the heal point may still be rolled back, unless it is final or `persists` protects
+it. If the leaders keep recurring, `healthyLive` adds liveness from the same point.
+
+An outage is only one way to get there: after it, the network is synchronous from `g = b₁`, and the healthy guarantees
+apply if their other assumptions hold. **Only `persists` is specific to outages.** It protects what a ready node read as
+stable at least `lag` delays before the outage, from `recovery` delays after its end. It assumes the `Outage` regime, not
+the healthy one.
+
+**If too few validators return, recovery is not guaranteed.** With a third or more of all validators faulty or offline,
+or half or more of a committee, no certified guarantee says that new confirmations are safe after asynchrony: they may be
+rolled back. If enough validators return later, `g` is the time from which every honest validator is awake and the
+network is on time. The final ledger never rolls back, and `persists` keeps its own terms. A related open point is O.1 in the
+[claims paper](../specs/goldilocks/tex/goldilocks-claims.tex) ("O.1: recovery after GST"): how soon finality gets past
+what an asynchronous period left behind. It assumes the healthy regime, so it does not cover this case either.
 
 ### The network rule
 
@@ -276,8 +300,8 @@ world.
 
 ## Scope
 
-- **One GST and one outage per run.** A run after an outage counts as a run with GST `b₁`, and `CutShort` covers the time
-  before a later asynchrony. Runs with several outages, judged as a whole, are out of scope.
+- **One GST and one outage per run.** After any asynchrony, a run counts as one whose GST is the end of the asynchrony,
+  and `CutShort` covers the time before a later one. Runs with several outages, judged as a whole, are out of scope.
 - **No recovery from compromise,** no delay before one takes effect, and no forward-secure keys.
 - **Equal weights in the available chain.** Only finality votes can be weighed by stake.
 - **`ΔAC` is known to the protocol,** and nothing is promised about being faster when the network is.
