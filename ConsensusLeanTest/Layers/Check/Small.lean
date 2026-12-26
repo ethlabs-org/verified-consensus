@@ -41,7 +41,7 @@ theorem conflictShows : ConflictShows := by
   · exact this b' b p' p hb' hb (fun h => hne h.symm) (Nat.le_of_not_le hle)
   obtain ⟨h1, -, -, hl, hq⟩ := h.finalize b p.1 p.2 hb
   obtain ⟨-, hlt, hT', -, -⟩ := h.finalize b' p'.1 p'.2 hb'
-  obtain ⟨T, hT, hq'⟩ := h.leave b' p.1 h1 (hle.trans_lt hlt)
+  obtain ⟨T, hT, -, hq'⟩ := h.leave b' p.1 h1 (hle.trans_lt hlt)
   have hd : p.2 ≠ T := fun e => hne (h.tree _ _ _ (e ▸ hT) hT')
   exact ⟨b, b', p.1, p.2, T, _, _, hl, hq', hq, hq', fun v hv => ⟨b, b', p.1, p.2, T, hd, hv.1, hv.2⟩⟩
 theorem twoThirdsMeet : TwoThirdsMeet := by

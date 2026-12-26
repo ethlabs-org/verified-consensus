@@ -1,66 +1,73 @@
 module
-public import ConsensusLeanTest.Layers.Chain.Held
-public import ConsensusLeanTest.Layers.Chain.Run
 public import ConsensusLeanTest.Layers.Finality.Gadget
+public import ConsensusLeanTest.Layers.Walk.Rule
 
 @[expose] public section
 
 /-! # What finality does to the chain
 
-In each slot, a node reads off the chains that it has a *frame*: the finalized block, and the blocks
-that are allowed as a head. Frames can differ between nodes. -/
+In every slot a node reads off the chains that it knows where its head may lie. Its finalized block
+is the *root*: the node never goes below it. Its head may *stop* only at a block whose chain has got
+as far as any other, or almost. What a node knows, and so its limits, can differ between nodes. -/
 
 namespace Consensus.Layers.Framed
 
-open Chain Finality
+open Chain Finality Walk
 
-variable {V B : Type} [PartialOrder B] [OrderBot B]
+variable {V B : Type} [PartialOrder B]
 
 /-- What finality tells a node. -/
-structure Frame (B : Type) where
-  final : B
-  allowed : Set B
+structure Limits (B : Type) where
+  root : B
+  stop : Set B
 
-/-- **How a node reads its frame** off the chains `has`, each named by its last block. -/
-structure Frame.Reads (Φ : Frame B) (f : Record V B) (has : Set B) : Prop where
-  /-- Of the blocks that its chains finalized, the node takes one of the greatest height. -/
-  final : (Φ.final = ⊥ ∧ ∀ b ∈ has, f.final b = none) ∨
-    ∃ b ∈ has, ∃ h, f.final b = some (h, Φ.final) ∧ ∀ b' ∈ has, ∀ p, f.final b' = some p → p.1 ≤ h
-  /-- A block from there on is allowed if it is on a chain that has got furthest. The finalized
-  block is always allowed. -/
-  allowed : ∀ C, C ∈ Φ.allowed ↔ C = Φ.final ∨ Φ.final ≤ C ∧
-    ∃ b ∈ has, C ≤ b ∧ ∀ b' ∈ has, Φ.final ≤ b' → f.height b' ≤ f.height b
+/-- **The blocks that may be crossed**: from the root on, those on the way to a block where the head
+may stop. -/
+def Limits.cross (L : Limits B) : Set B := {C | L.root ≤ C ∧ ∃ W ∈ L.stop, C ≤ W}
 
-/-- A lock can stay on a block that is allowed, or that the finalized block extends. -/
-def Frame.Fits (Φ : Frame B) (C : B) : Prop := C ∈ Φ.allowed ∨ C ≤ Φ.final
+/-- A lock can stay on a block that may be crossed, or lies at or below the root. -/
+def Limits.Fits (L : Limits B) (C : B) : Prop := C ∈ L.cross ∨ C ≤ L.root
 
-/-- **Counting by majority inside a frame.** The votes of slot `s` are counted and used in slot
-`s + 1`, so the frame is the one of that slot.
-* A node finds the finalized block, and what has a majority from there on. So its result is always
-at or above the finalized block.
-* The head is the highest allowed block that is a lock, or has a majority and is on one chain with
-all locks. -/
-def byMajorityIn (size : Nat → Set V → Nat) (Φ : V → Nat → Frame B) : Count V B where
+/-! ## The limits of a node -/
+
+/-- What a node knows of finality in a slot. -/
+structure Known (B : Type) where
+  /-- The chains that it knows, each named by its last block. -/
+  chains : Set B
+  /-- The finalized block that it goes by. -/
+  root : B
+  /-- The justified pair that it goes by, a height and a block, if there is one. -/
+  justified : Option (Nat × B)
+
+/-- **Today's height rule.** The head may stop at a known block that has the greatest known height.
+It may be one behind, unless another block was justified at its height: then it must extend this
+block. -/
+def Known.limits (K : Known B) (f : Record V B) : Limits B where
+  root := K.root
+  stop := {C | C ∈ K.chains ∧ K.root ≤ C ∧ ((∀ c ∈ K.chains, f.height c ≤ f.height C) ∨
+    (∀ c ∈ K.chains, f.height c ≤ f.height C + 1) ∧
+      ∀ J, K.justified = some (f.height C, J) → J ≤ C)}
+
+/-! ## The parts of the chain that change -/
+
+variable [OrderBot B] (size : Nat → Set V → Nat) (rank : B → Nat) (Φ : V → Nat → Limits B)
+
+/-- **Counting inside limits.** The votes of slot `s` are counted and used in slot `s + 1`, so the
+limits are those of that slot.
+* **The result** is the highest block at or above the root that has a majority, or the root itself
+if there is none.
+* **The head** is found by today's walk, from the highest lock or the root, over blocks that may be
+crossed. It goes on without a majority until it may stop. -/
+def byWalkIn : Count V B where
   size := size
-  finds v s early all := {C | C ≤ (Φ v (s + 1)).final ∨
-    ∃ D, C ≤ D ∧ (Φ v (s + 1)).final ≤ D ∧ Majority size s early all D}
-  heads v s locks votes := {H | H ∈ (Φ v (s + 1)).allowed ∧ (∀ X ∈ locks, X ≤ H) ∧
-    (∀ C ∈ (Φ v (s + 1)).allowed, Majority size s votes votes C →
-      (∀ X ∈ locks, OneChain C X) → C ≤ H) ∧ (H ∈ locks ∨ Majority size s votes votes H)}
+  finds v s early all := {C | C ≤ (Φ v (s + 1)).root ∨
+    ∃ D, C ≤ D ∧ (Φ v (s + 1)).root ≤ D ∧ Majority size s early all D}
+  heads v s locks votes := {H | (byScore size rank (Φ v (s + 1)).cross (Φ v (s + 1)).stop s
+    votes).IsEnd (insert (Φ v (s + 1)).root locks) H}
 
-/-- The node's own locks: slow locks, which move back to the highest block that fits the frame of
-the slot. -/
-noncomputable def ownLocks (k : Nat) (Φ : V → Nat → Frame B) (v : V) :
-    (Nat → Note V B) → Nat → Set B :=
-  movingLocks {slowWriter k} fun _ i => (Φ v (i + 1)).Fits
-
-/-- **The locks**: the node's own, and the finalized block. -/
-noncomputable def framedLocks (k : Nat) (Φ : V → Nat → Frame B) (v : V) (n : Nat → Note V B)
-    (s : Nat) : Set B := insert (Φ v s).final (ownLocks k Φ v n s)
-
-/-- A chain in the frames `Φ`, with slow locks. -/
-noncomputable abbrev framed (size : Nat → Set V → Nat) (k : Nat) (Φ : V → Nat → Frame B)
-    (b : Ballot V B) : Parts V B := ⟨byMajorityIn size Φ, framedLocks k Φ, b⟩
+/-- **Locks move back** to the highest block that fits the limits. This is the condition for a lock
+to stay on a block with slot `i`, before the vote in the next slot. -/
+def staysIn (v : V) (i : Nat) (C : B) : Prop := (Φ v (i + 1)).Fits C
 
 end Consensus.Layers.Framed
 end

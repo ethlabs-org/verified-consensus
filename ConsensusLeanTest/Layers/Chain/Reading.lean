@@ -55,12 +55,12 @@ structure Reading.Plain {r : Run V B} {P : Parts V B} (q : r.Reading P) : Prop w
   clear : ∀ s C, q.clear s C
 
 /-- **Heads agree** in slot `s + 1`: two nodes that use the same votes find the same head. This is
-owed only if a majority of these votes is behind all locks and both floors, and every block with a
-majority is clear. The chain gives this in a good slot. The rest is for a level to show: nodes may
-know different blocks, or have different limits. -/
+owed only if the votes of all voters are among them, a majority of them is behind all locks and both
+floors, and every block with a majority is clear. The chain gives this in a good slot. The rest is
+for a level to show: nodes may know different blocks, or have different limits. -/
 def Reading.HeadsAgree {r : Run V B} {P : Parts V B} (q : r.Reading P) (s : Nat) : Prop :=
   ∀ v ∈ r.awake s, ∀ w ∈ r.awake s, ∀ votes, votes ⊆ r.seen v s 5 → votes ⊆ r.seen w s 5 →
-    let Has := Majority P.size s votes votes
+    (∀ x ∈ r.voters s, (x, r.vote s x) ∈ votes) → let Has := Majority P.size s votes votes
     Has (q.floor v (s + 1)) → Has (q.floor w (s + 1)) → (∀ C, Has C → q.clear (s + 1) C) →
       ∀ L L' : Set B, (∀ X ∈ L, Has X) → (∀ X ∈ L', Has X) →
         ∀ H ∈ P.heads v s L votes, ∀ H' ∈ P.heads w s L' votes, H = H'

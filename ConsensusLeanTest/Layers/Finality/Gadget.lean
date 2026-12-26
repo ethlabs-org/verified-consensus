@@ -36,8 +36,9 @@ def Passed (votes : Set (V × Nat × B)) (p : Nat × B) : Prop := enough p.2 {v 
 /-- **The rules of finality.** -/
 structure Rules : Prop where
   tree : Tree B
-  /-- A chain leaves a height only with enough votes for one of its blocks. -/
-  leave : ∀ b h, 1 ≤ h → h < f.height b → ∃ T ≤ b, Passed enough (f.leaving b) (h, T)
+  /-- A chain leaves a height only with enough votes for one of its blocks of this height. -/
+  leave : ∀ b h, 1 ≤ h → h < f.height b →
+    ∃ T ≤ b, f.height T = h ∧ Passed enough (f.leaving b) (h, T)
   /-- A chain finalizes one of its blocks at a height that it has left, with enough votes to leave
   the height with that block, and enough to finalize it. -/
   finalize : ∀ b h T, f.final b = some (h, T) → 1 ≤ h ∧ h < f.height b ∧ T ≤ b ∧
