@@ -30,7 +30,7 @@ private theorem card_below {k : Nat} (hk : k ≤ N) :
   simp
 
 /-- A set's weight is its number of seats. -/
-theorem seats_card [Fintype V] [DecidableEq V] (w : V → Nat) (hw : ∀ v, w v ≤ N) (A : Finset V) :
+theorem seats_card (w : V → Nat) (hw : ∀ v, w v ≤ N) (A : Finset V) :
     (seats (N := N) w (A : Set V)).ncard = ∑ v ∈ A, w v := by
   have h : seats (N := N) w (A : Set V) =
       ((A.sigma fun v => Finset.univ.filter fun i : Fin N => i < w v).map
