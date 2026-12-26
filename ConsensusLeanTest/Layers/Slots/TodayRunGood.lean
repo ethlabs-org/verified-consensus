@@ -34,7 +34,7 @@ variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V} {S : Setup}
 /-! ## The nodes that are up -/
 
 /-- Only a restart is the call of a restart. -/
-private theorem restart_of_callsOf {v : V} {k : Nat}
+theorem restart_of_callsOf {v : V} {k : Nat}
     (hk : (simTraceAt S rho hn).node k = rho.ownKey v)
     (h : TodayCalls.Call.restart ∈ callsOf S rho hn k) :
     (simTraceAt S rho hn).RestartAt (rho.ownKey v) k := by
