@@ -2,6 +2,7 @@ module
 public import ConsensusLeanTest.Layers.BlankSlate.Voting.Laws
 public import ConsensusLeanTest.Layers.BlankSlate.Voting.Slow
 public import ConsensusLeanTest.Layers.BlankSlate.Voting.OneProposer
+public import ConsensusLeanTest.Layers.BlankSlate.Voting.Glue
 
 public section
 
@@ -29,6 +30,17 @@ theorem slow_laws : KindLaws (slow k : LockKind V B) where
 omit [OrderBot B] in
 /-- A slow lock is written whenever due. -/
 theorem slow_complete : (slow k : LockKind V B).Complete k := fun _ _ _ _ hres hk => ⟨hk, hres⟩
+
+omit [OrderBot B] in
+/-- The laws of the parts of a protocol with slow locks, from those of its counting and of its
+proposing. -/
+theorem slowParts {c : Counting V B} {p : Proposing V B} (hc : CountLaws c) (hp : ProposeLaws p) :
+    (withSlow c p k).Parts where
+  counting := hc
+  proposing := hp
+  kinds K hK := by
+    obtain rfl := List.mem_singleton.mp hK
+    exact ⟨slow_laws, le_rfl⟩
 
 end Consensus.Slate.Voting
 

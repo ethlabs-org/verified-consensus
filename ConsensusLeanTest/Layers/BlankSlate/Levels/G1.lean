@@ -22,13 +22,7 @@ variable (V B : Type) [PartialOrder B] [OrderBot B]
 
 /-- **The protocol.** A lock rests on `k` results in a row and binds for the slots `j + 2` to
 `j + k`. -/
-def paper (k : Nat) : Protocol V B where
-  counting := unit
-  kinds := [slow k]
-  proposing := one
-  span := k
-  life := k
-  hold := k
+def paper (k : Nat) : Protocol V B := withSlow unit one k
 
 /-- **Safety**, with recovery after a bad start. -/
 def Safe (k : Nat) : Prop := (paper V B k).Safe
