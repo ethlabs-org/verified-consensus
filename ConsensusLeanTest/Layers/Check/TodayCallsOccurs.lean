@@ -725,7 +725,7 @@ theorem no_restart1 (v : N2) {t : Nat} (h : t ≠ 2) : .restart ∉ run.calls v 
   change _ ∉ calls v t
   unfold calls
   rw [ite_eq_right h]
-  split <;> (try split) <;> (try split) <;> (try split) <;> (try split) <;> simp
+  split <;> (try split) <;> (try split) <;> (try split) <;> simp
 
 theorem signs_at {v : N2} {t : Nat} (h : t ≠ 4) : run.signing v t = run.state v t := by
   have : run.own v t = none := ite_eq_right fun h' => h h'.2

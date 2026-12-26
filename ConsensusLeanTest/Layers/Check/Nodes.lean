@@ -84,7 +84,7 @@ theorem act_eq (n : State P) (v : V) (t : Nat) (M) :
     (n.act v t M).current = n'.current ∧ (n.act v t M).last = n'.last ∧ (n.act v t M).proposals = n'.proposals ∧
       (n.act v t M).since = n'.since ∧ (n.act v t M).since = n.since := by
   unfold State.act
-  refine ⟨?_, ?_, ?_, ?_, ?_⟩ <;> dsimp only <;> split <;> split <;> try rfl
+  refine ⟨?_, ?_, ?_, ?_, ?_⟩ <;> dsimp only <;> split <;> split
   all_goals split <;> rfl
 
 /-- One delay into a slot the node settles which votes it uses. -/

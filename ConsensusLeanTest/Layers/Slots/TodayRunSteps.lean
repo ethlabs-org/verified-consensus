@@ -179,7 +179,7 @@ theorem Agree.congr {n n' : NodeState (goldilocksNode (params (E := E) S hn))}
     (e2 : n'.ac = n.ac) : Agree c W η n' T m := by
   obtain ⟨⟨a1, a2, a3, a4⟩, ⟨b1, b2, b3, b4⟩, ⟨c1, c2, c3, c4⟩⟩ := h
   refine ⟨⟨?_, ?_, ?_, ?_⟩, ⟨?_, ?_, ?_, ?_⟩, ⟨?_, ?_, ?_, ?_⟩⟩
-  all_goals first | rw [e1] | rw [e2] | skip
+  all_goals try first | rw [e1] | rw [e2]
   all_goals assumption
 
 /-- Later, fewer locks and results matter. -/

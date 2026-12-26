@@ -231,7 +231,7 @@ theorem shortKept : NodeWeights.ShortKept := by
     · obtain rfl : l = 0 := by omega
       exact ⟨fun ⟨x, _, h3, h4, _⟩ => by omega, fun ⟨j, h3, _, ⟨L, _, rfl⟩, h4, _⟩ => by have h4 := lt_min_iff.1 h4; omega⟩
     · exact kept_binds hk (kept k l D turn hon hk hk1 i) h1 h2
-  exact ⟨key s le_rfl (by omega), fun _ => (key (s+1) (by omega) le_rfl (D.used s)).trans (congrArg _ (Set.image_id' _).symm)⟩
+  exact ⟨key s le_rfl (by omega), fun _ => (key (s + 1) (by omega) le_rfl (D.used s)).trans (congrArg _ (Set.image_id' _).symm)⟩
 
 theorem slowKept : Restart.SlowKept := by
   intro V B _ _ k v D turn h1 hon s
