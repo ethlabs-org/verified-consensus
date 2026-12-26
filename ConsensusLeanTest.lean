@@ -192,11 +192,9 @@ public import ConsensusLeanTest.Layers.Check.Framed
 public import ConsensusLeanTest.Layers.Check.GiveUp
 public import ConsensusLeanTest.Layers.Check.Guide
 public import ConsensusLeanTest.Layers.Check.Keeper
-public import ConsensusLeanTest.Layers.Check.LongestChain
-public import ConsensusLeanTest.Layers.Check.LongestChainOutage
-public import ConsensusLeanTest.Layers.Check.LongestChainTwo
 public import ConsensusLeanTest.Layers.Check.Move
 public import ConsensusLeanTest.Layers.Check.Nodes
+public import ConsensusLeanTest.Layers.Check.NodesConfirm
 public import ConsensusLeanTest.Layers.Check.Occurs
 public import ConsensusLeanTest.Layers.Check.Plain
 public import ConsensusLeanTest.Layers.Check.QuickChain
@@ -213,7 +211,6 @@ public import ConsensusLeanTest.Layers.Check.QuickSlot
 public import ConsensusLeanTest.Layers.Check.QuickVotes
 public import ConsensusLeanTest.Layers.Check.Rest
 public import ConsensusLeanTest.Layers.Check.Restart
-public import ConsensusLeanTest.Layers.Check.Simplex
 public import ConsensusLeanTest.Layers.Check.Small
 public import ConsensusLeanTest.Layers.Check.ThirdVote
 public import ConsensusLeanTest.Layers.Check.TodayCalls
@@ -296,8 +293,6 @@ public import ConsensusLeanTest.Layers.GiveUp.Glue
 public import ConsensusLeanTest.Layers.GiveUp.Level
 public import ConsensusLeanTest.Layers.GiveUp.Obligations
 public import ConsensusLeanTest.Layers.GiveUp.Rule
-public import ConsensusLeanTest.Layers.Neutral.LongestChain
-public import ConsensusLeanTest.Layers.Neutral.Simplex
 public import ConsensusLeanTest.Layers.Node.Glue
 public import ConsensusLeanTest.Layers.Node.Keeper
 public import ConsensusLeanTest.Layers.Node.KeeperWith
@@ -312,6 +307,9 @@ public import ConsensusLeanTest.Layers.Node.SlowLocks
 public import ConsensusLeanTest.Layers.Node.Step
 public import ConsensusLeanTest.Layers.Optimistic.Level
 public import ConsensusLeanTest.Layers.Optimistic.Nodes
+public import ConsensusLeanTest.Layers.Optimistic.NodesGlue
+public import ConsensusLeanTest.Layers.Optimistic.NodesLevel
+public import ConsensusLeanTest.Layers.Optimistic.NodesStep
 public import ConsensusLeanTest.Layers.Optimistic.Obligations
 public import ConsensusLeanTest.Layers.Optimistic.Output
 public import ConsensusLeanTest.Layers.Optimistic.Recovery
@@ -437,3 +435,9 @@ public import ConsensusLeanTest.Valset.Mechanisms
 public import ConsensusLeanTest.Valset.Members
 
 set_option linter.style.longFile 0  -- generated import-only root: length grows with the library
+public import ConsensusLeanTest.Layers.Check.LongestChain
+public import ConsensusLeanTest.Layers.Check.LongestChainOutage
+public import ConsensusLeanTest.Layers.Check.LongestChainTwo
+public import ConsensusLeanTest.Layers.Check.Simplex
+public import ConsensusLeanTest.Layers.Neutral.LongestChain
+public import ConsensusLeanTest.Layers.Neutral.Simplex

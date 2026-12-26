@@ -176,6 +176,14 @@ proof = []
 features = ["fast-locks", "give-up", "finality", "limits", "walk", "optimistic", "two-proposers"]
 
 [[level]]
+name = "today-optimistic-node"  # the step to it is stated, not proved
+above = ["today-optimistic"]
+text = ["ConsensusLeanTest.Layers.Optimistic.NodesLevel"]
+obligations = ["ConsensusLeanTest.Layers.Optimistic.NodesStep"]
+proof = ["ConsensusLeanTest.Layers.Optimistic.NodesGlue"]
+features = ["fast-locks", "give-up", "finality", "limits", "walk", "optimistic", "two-proposers"]
+
+[[level]]
 name = "today-weights"  # counted by weight, and the chain that is voted on gives the weights for finality
 above = ["today"]
 text = ["ConsensusLeanTest.Layers.Combined.TodayWeights"]

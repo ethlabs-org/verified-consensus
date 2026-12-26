@@ -21,8 +21,9 @@ variable {V B : Type} [PartialOrder B] [OrderBot B]
 
 /-! ## The check -/
 
-/-- **The deepest block** of a set: it has the most blocks below it. Among equally deep ones, which
-exist only if many voted twice, the lowest rank decides. -/
+/-- **The deepest block** of a set: it has the most blocks below it. Two rival blocks can both have
+three quarters if many voted twice. If they are equally deep, the lower rank wins, which today is
+the smaller root. -/
 def Deepest (rank : B → Nat) (S : Set B) (C : B) : Prop :=
   C ∈ S ∧ ∀ D ∈ S, D ≠ C → {A | A ≤ D}.ncard < {A | A ≤ C}.ncard ∨
     {A | A ≤ D}.ncard = {A | A ≤ C}.ncard ∧ rank C < rank D
@@ -36,30 +37,43 @@ variable (last : Nat → Set (Lock B) → Nat) (size : Nat → Set V → Nat) (c
   (rank : B → Nat)
 
 /-- **What a node may confirm early** in slot `s`, with the votes `S` of this slot: three quarters
-of the committee back it, it extends the root, and no live lock is against it. In a slot without a
-committee this would be true of blocks that nobody voted for. -/
+of the committee back it, it extends the root, and no live lock is against it. Today only the
+highest live lock is asked, but all live locks lie on one chain. The block may be genesis, and it
+need not be one that the limits let a head cross. In a slot without a committee the test would pass
+for blocks that nobody voted for. -/
 def may (st : LockState B) (l : Limits B) (s : Nat) (S : Look V B) : Set B :=
   {C | l.root ≤ C ∧ ThreeQuarters size committee s S C ∧
     ∀ x ∈ live st l s, OneChain C x.2.block}
 
 open Classical in
-/-- **The check**, after each message: the node writes a fast lock on the deepest block that it may
-confirm, and stores all its live locks where the limits move them. If there is no such block, it
-does nothing. -/
+/-- The block that a node confirms early now, if any: the deepest one that it may. -/
+noncomputable def pick (st : LockState B) (l : Limits B) (s : Nat) (S : Look V B) : Option B :=
+  if h : ∃ C, Deepest rank (may size committee st l s S) C then some h.choose else none
+
+open Classical in
+/-- **The check**, after each message: the node writes a fast lock on the block that it confirms,
+and stores all its live locks where the limits move them. If there is no such block, it does
+nothing.
+
+It makes no difference if the block is locked already. Then the node writes the same lock again,
+unless a fast lock of an earlier slot has gone since, and the new one can expire earlier. It keeps
+both. A lock on genesis stops nothing, but the next fast lock can bind longer because of it. -/
 noncomputable def check (st : LockState B) (l : Limits B) (s : Nat) (S : Look V B) :
     LockState B :=
-  let old := live st l s
-  if h : ∃ C, Deepest rank (may size committee st l s S) C then
-    let new : Lock B := ⟨"fast", h.choose, last s {L | ∃ i < s, (i, L) ∈ old}⟩
+  match pick size committee rank st l s S with
+  | none => st
+  | some C =>
+    let old := live st l s
+    let new : Lock B := ⟨"fast", C, last s {L | ∃ i < s, (i, L) ∈ old}⟩
     { st with locks := old ∪ {(s, l.pull new new)} }
-  else st
 
 /-! ## The locks -/
 
 /-- **The keeper that knows optimistic locks.** It differs from `keeperIn` in three ways.
 * All live locks bind.
 * With its vote in slot `s + 1` a node gives up only locks of slots before `s`.
-* What it writes after a count goes back to where no lock is against it, and not onto genesis. -/
+* What it writes after a count goes back to where no lock is against it, and never onto genesis, as
+today. Only the check can lock genesis. -/
 noncomputable def keeper (k : Nat) (writes : LockRule V B) : KeeperWith (Limits B) V B where
   State := LockState B
   init := ⟨fun _ => none, ∅⟩
