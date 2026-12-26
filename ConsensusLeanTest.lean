@@ -236,6 +236,8 @@ public import ConsensusLeanTest.Layers.Combined.NodeWeightsObligations
 public import ConsensusLeanTest.Layers.Combined.Today
 public import ConsensusLeanTest.Layers.Combined.TodayCalls
 public import ConsensusLeanTest.Layers.Combined.TodayCallsGlue
+public import ConsensusLeanTest.Layers.Combined.TodayCallsRecovery
+public import ConsensusLeanTest.Layers.Combined.TodayCallsRecoveryProof
 public import ConsensusLeanTest.Layers.Combined.TodayCallsStep
 public import ConsensusLeanTest.Layers.Combined.TodayGlue
 public import ConsensusLeanTest.Layers.Combined.TodayLocks
@@ -340,6 +342,8 @@ public import ConsensusLeanTest.Layers.Slots.TodayRunObligations
 public import ConsensusLeanTest.Layers.Slots.TodayRunOrder
 public import ConsensusLeanTest.Layers.Slots.TodayRunOutput
 public import ConsensusLeanTest.Layers.Slots.TodayRunReads
+public import ConsensusLeanTest.Layers.Slots.TodayRunRecovery
+public import ConsensusLeanTest.Layers.Slots.TodayRunRecoveryProof
 public import ConsensusLeanTest.Layers.Slots.TodayRunResults
 public import ConsensusLeanTest.Layers.Slots.TodayRunSeen
 public import ConsensusLeanTest.Layers.Slots.TodayRunSteps

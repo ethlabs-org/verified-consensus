@@ -345,6 +345,37 @@ private theorem vote_sent (hc : Clean S rho) {s t : Nat} {x : V} {X : Name S rho
     ⟨Y, Z, h, later h1, later h2⟩
   rwa [hw.slot (S := S) (hn := hn) (simTraceAt_time_nonneg S rho hn hc.valid k)]
 
+/-- **A block that comes to a node** is one that the engine's node accepts in that step. -/
+theorem block_accepted {t : Nat} {b : Name S rho hn}
+    (h : .block b ∈ (run S rho hn c W η).step v t) :
+    ∃ B k, (simTraceAt S rho hn).AcceptAt (rho.ownKey v) k B ∧ B.root = b.root ∧
+      (simTraceAt S rho hn).time k ≤ time E (t + 1) := by
+  rcases List.mem_append.1 h with h | h
+  · obtain ⟨b', h1, h2⟩ := List.mem_map.1 h
+    cases h2
+    have h1 : own S rho hn v t = some b := Option.mem_toList.1 h1
+    unfold own at h1
+    dsimp only at h1
+    split_ifs at h1 with hex
+    obtain ⟨k, h2, -, h3⟩ := hex.choose_spec
+    exact ⟨_, k, h2, congrArg Name.root (Option.some.inj h1), h3.trans_le (time_le t.le_succ)⟩
+  · obtain ⟨k, -, hin, hk⟩ := (mem_calls S rho hn).1 h
+    unfold callsOf at hk
+    split at hk
+    · rename_i B hl
+      split_ifs at hk
+      · cases List.mem_singleton.1 hk
+        exact ⟨B, k, ⟨hin.1, hl⟩, rfl, inStep_le S rho hn hin⟩
+      · cases hk
+    · rcases List.mem_append.1 hk with h | h
+      · split at h
+        · cases List.mem_singleton.1 h
+        · cases List.mem_singleton.1 h
+        · cases h
+      · obtain ⟨e, -, he⟩ := List.mem_map.1 h
+        cases he
+    · cases hk
+
 /-- **A block that a node has taken**, it has handed on before, or all have it from the start. -/
 private theorem block_sent (hc : Clean S rho) {t : Nat} {b : Name S rho hn}
     (h : .block b ∈ (run S rho hn c W η).step v t) :
@@ -352,33 +383,7 @@ private theorem block_sent (hc : Clean S rho) {t : Nat} {b : Name S rho hn}
       ∃ m, ∃ t₀ ≤ time E (t + 1), (today S rho c W η).brings m b.root ∧
         (today S rho c W η).log.sent v m t₀ ∧ rho.point.HonestAt v t₀ := by
   have hv : rho.ExecutionValid := ⟨hc.valid, hc.signed⟩
-  obtain ⟨B, k, hB, hb, hle⟩ : ∃ B k, (simTraceAt S rho hn).AcceptAt (rho.ownKey v) k B ∧
-      B.root = b.root ∧ (simTraceAt S rho hn).time k ≤ time E (t + 1) := by
-    rcases List.mem_append.1 h with h | h
-    · obtain ⟨b', h1, h2⟩ := List.mem_map.1 h
-      cases h2
-      have h1 : own S rho hn v t = some b := Option.mem_toList.1 h1
-      unfold own at h1
-      dsimp only at h1
-      split_ifs at h1 with hex
-      obtain ⟨k, h2, -, h3⟩ := hex.choose_spec
-      exact ⟨_, k, h2, congrArg Name.root (Option.some.inj h1), h3.trans_le (time_le t.le_succ)⟩
-    · obtain ⟨k, -, hin, hk⟩ := (mem_calls S rho hn).1 h
-      unfold callsOf at hk
-      split at hk
-      · rename_i B hl
-        split_ifs at hk
-        · cases List.mem_singleton.1 hk
-          exact ⟨B, k, ⟨hin.1, hl⟩, rfl, inStep_le S rho hn hin⟩
-        · cases hk
-      · rcases List.mem_append.1 hk with h | h
-        · split at h
-          · cases List.mem_singleton.1 h
-          · cases List.mem_singleton.1 h
-          · cases h
-        · obtain ⟨e, -, he⟩ := List.mem_map.1 h
-          cases he
-      · cases hk
+  obtain ⟨B, k, hB, hb, hle⟩ := block_accepted h
   obtain ⟨hh, -, -⟩ := call_up S rho hn hv ⟨_, hB⟩
   refine (today_hands S rho c W η hv v _ hh b.root
     ⟨hn, B, (accepted_tree S rho hn hv hh hB le_rfl).2, hb⟩).imp_right ?_

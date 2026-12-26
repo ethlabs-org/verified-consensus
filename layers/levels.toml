@@ -155,7 +155,7 @@ features = ["fast-locks", "give-up", "finality", "limits", "walk", "two-proposer
 name = "today-node"
 above = ["today"]
 text = ["ConsensusLeanTest.Layers.Combined.TodayCalls"]
-obligations = ["ConsensusLeanTest.Layers.Combined.TodayCallsStep"]
+obligations = ["ConsensusLeanTest.Layers.Combined.TodayCallsStep", "ConsensusLeanTest.Layers.Combined.TodayCallsRecovery"]
 proof = ["ConsensusLeanTest.Layers.Combined.TodayCallsGlue"]
 features = ["fast-locks", "give-up", "finality", "limits", "walk", "two-proposers"]
 
@@ -171,9 +171,17 @@ features = ["fast-locks", "give-up", "finality", "limits", "walk", "two-proposer
 name = "today-optimistic"  # with optimistic confirmation
 above = ["today"]
 text = ["ConsensusLeanTest.Layers.Optimistic.Level"]
-obligations = ["ConsensusLeanTest.Layers.Optimistic.Obligations"]
+obligations = ["ConsensusLeanTest.Layers.Optimistic.Obligations", "ConsensusLeanTest.Layers.Optimistic.Recovery", "ConsensusLeanTest.Layers.Optimistic.Output"]
 proof = []
 features = ["fast-locks", "give-up", "finality", "limits", "walk", "optimistic", "two-proposers"]
+
+[[level]]
+name = "today-weights"  # counted by weight, and the chain that is voted on gives the weights for finality
+above = ["today"]
+text = ["ConsensusLeanTest.Layers.Combined.TodayWeights"]
+obligations = ["ConsensusLeanTest.Layers.Combined.TodayWeightsObligations"]
+proof = ["ConsensusLeanTest.Layers.Combined.TodayWeightsGlue"]
+features = ["fast-locks", "give-up", "finality", "limits", "walk", "two-proposers", "weights", "validator-set"]
 
 [[detail]]
 level = "generic"
