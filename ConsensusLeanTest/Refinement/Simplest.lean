@@ -17,7 +17,11 @@ The file has two parts. The available chain (`Run`): a slot's votes are counted 
 that confirm and by the voters of the next slot. Finality (`Finality`): what a chain records.
 
 Left out, although today's model has it: outages and recovery, confirmation before the end of a
-slot, locks, and how long finality takes. -/
+slot, locks, how long finality takes, and that honest validators never commit the offence.
+
+Idealized: `followProposal` assumes what a real proposer has to achieve, that its proposal extends
+everything the voters must follow. `followMajority` is about all honest voters together, so no node
+can check it; it follows from the rule for one voter (`followMajority_of_each`). -/
 
 namespace Consensus.Goldilocks.Test.Simplest
 
@@ -93,12 +97,20 @@ structure Good (last : Nat) : Prop where
     c.inTime ⊆ (r.atVote s v).inTime ∧ (r.atVote s v).all ⊆ c.all
   /-- A vote that came in time was heard. -/
   heard : ∀ s < last, ∀ c, r.Counts s c → c.inTime ⊆ c.all
-  /-- **The voting rule**: a block with a majority at the honest voters of the next slot is extended
-  by their votes. -/
+  /-- **The voting rule**: a block with a majority at every honest voter of the next slot is
+  extended by their votes. -/
   followMajority : ∀ s < last, ∀ C, (∀ v ∈ r.honest (s + 1), (r.atVote s v).Majority C) →
     ∀ v ∈ r.honest (s + 1), C ≤ r.vote (s + 1) v
   /-- **The ideal proposer**: honest votes extend the proposal of an honest proposer. -/
   followProposal : ∀ s < last, ∀ P, r.proposal s = some P → ∀ v ∈ r.honest s, P ≤ r.vote s v
+
+/-- The rule as a node follows it, "extend what has a majority in your own count", gives the voting
+rule. A node with locks may break the first and keep the second. -/
+theorem followMajority_of_each {last : Nat} (h : ∀ s < last, ∀ v ∈ r.honest (s + 1), ∀ C,
+    (r.atVote s v).Majority C → C ≤ r.vote (s + 1) v) :
+    ∀ s < last, ∀ C, (∀ v ∈ r.honest (s + 1), (r.atVote s v).Majority C) →
+      ∀ v ∈ r.honest (s + 1), C ≤ r.vote (s + 1) v :=
+  fun s hs C hC v hv => h s hs v hv C (hC v hv)
 
 /-- Every honest vote of slot `s` extends `C`. -/
 def AllVoteFor (s : Nat) (C : B) : Prop := ∀ v ∈ r.honest s, C ≤ r.vote s v
@@ -154,11 +166,17 @@ theorem Good.confirmed_agree (h : r.Good last) {s' : Nat} (hs : s + 1 < last) (h
   h.all_agree hs hs' (h.confirmed_stays (by omega) hC (Nat.lt_succ_self s) hs.le)
     (h.confirmed_stays (by omega) hD (Nat.lt_succ_self s') hs'.le)
 
-/-- **Progress**: in a slot with an honest proposer, and in every later one, each node that confirms
+/-- **Progress of votes**: from its slot on, all honest votes extend an honest proposal. -/
+theorem Good.proposal_stays (h : r.Good last) {P : B} (hP : r.proposal s = some P) (hs : s < last)
+    {s' : Nat} (hle : s ≤ s') (hs' : s' ≤ last) : r.AllVoteFor s' P :=
+  h.all_later (h.followProposal s hs P hP) hle hs'
+
+/-- **Progress of confirmations**: in a slot with an honest proposer, and in every later one,
+    each node that confirms
 confirms its proposal. -/
 theorem Good.proposal_confirmed (h : r.Good last) {P : B} (hP : r.proposal s = some P) {s' : Nat}
     (hle : s ≤ s') (hs' : s' < last) {c : Count V B} (hc : c ∈ r.atConfirm s') : c.Majority P :=
-  h.majority_of_all hs' (h.all_later (h.followProposal s (hle.trans_lt hs') P hP) hle hs'.le)
+  h.majority_of_all hs' (h.proposal_stays hP (hle.trans_lt hs') hle hs'.le)
     (Or.inl hc)
 
 end Run

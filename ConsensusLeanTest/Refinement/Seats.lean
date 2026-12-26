@@ -71,6 +71,8 @@ def seatRun (w : Nat → V → Nat) (r : Run V B) : Run (V × Fin N) B where
 /-- **The rules of the simplest level by weight**: only the honest majority and the voting rule
 mention it. A validator without a seat does not vote. -/
 structure WeightedGood (N : Nat) (w : Nat → V → Nat) (r : Run V B) (last : Nat) : Prop where
+  /-- There are enough possible seats, so that seats are weights (`seats_card`). -/
+  enough : ∀ s v, w s v ≤ N
   tree : ∀ a b c : B, a ≤ c → b ≤ c → a ≤ b ∨ b ≤ a
   honestMajority : ∀ s < last,
     (seats (N := N) (w s) (r.faulty s)).ncard < (seats (N := N) (w s) (r.honest s)).ncard
