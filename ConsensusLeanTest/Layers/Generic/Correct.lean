@@ -32,8 +32,9 @@ missed duty before the item is offered (`GoesOn.OccursPast`, `LiveAgain.OccursPa
 **What a reader has to check.** All this rests on the `System`, and no definition here can tell
 whether it is an honest description of the protocol.
 * `Rules` are what honest nodes do and what the world allows, and `broken` says that a signature was
-  forged or a hash collided. Neither looks at what was read: with the rule "all reads agree" every
-  protocol is safe.
+  forged or a hash collided by a time. Neither looks at what was read: with the rule "all reads
+  agree" every protocol is safe. And `broken` looks at nothing later than its time, or a signature
+  forged on the last day would excuse all that was read before.
 * `draw` holds nothing that nodes did, `reached` describes the schedule of the protocol, and a duty
   counts as missed only if it fell to a faulty node or to nobody who was awake.
 * `shown` describes the run truthfully, above all in `occurs`, `time` and `honest`. If no moment
@@ -43,9 +44,12 @@ whether it is an honest description of the protocol.
 * A situation does not look at what was read, and not at what came after its end. A `healthy` run
   may have lost any message before `g`, and had any number of faults that the protocol says it can
   bear. An outage may lose any message between its two ends. For a run that is `healthy` only if at
-  most one message was late, recovery says little. Two things each protocol claims, so a reader need
-  not check them: a situation that holds until a time holds until every earlier one (`EndsEarlier`),
-  and a run that is healthy from `g` is so from every later time (`StartsLater`).
+  most one message was late, recovery says little. **And a situation goes on for as long as the
+  network, the faults and the draw stay as it asks.** It sets no limit on time: were runs `sleepy`
+  for their first 100 delays only, a protocol could stop for ever after that, and the situation
+  would still occur. Two things each protocol claims, so a reader need not check them: a situation
+  that holds until a time holds until every earlier one (`EndsEarlier`), and a run that is healthy
+  from `g` is so from every later time (`StartsLater`).
 * The luck until a duty looks at no later one.
 * `Planted` says who made a block, and does not look at anything else that was read. Were it always
   true, `Shown.NoneInvented` would hold for nothing.
@@ -64,9 +68,9 @@ expects (`LiveAgain.from_start`). If a run that gets stuck before duty 1 reports
 is not enough: the bound is 0, before the first duty. Then a stuck run counts as a failure.
 
 **What `GoesOn` leaves open.** Its luck counts from the start of the run. So a protocol that claims
-`GoesOn` and not `LiveAgain` may stop for ever once it has missed more duties in a row than any of
-its paces allows. `LiveAgain` excludes this, since a healthy run is healthy from every later time
-too: luck then counts from there.
+`GoesOn` and not `LiveAgain` may stop for ever once its luck has failed at every pace, however long
+ago that was. `LiveAgain` excludes this, since a healthy run is healthy from every later time too:
+luck then counts from there.
 
 An item that is owed was in no honest ledger before it was offered (`Owed`), and an item that is to
 be protected was missing from one before (`Protected`). So a ledger that never changes cannot meet
@@ -253,7 +257,7 @@ def GoesOn.Occurs (S : System V L Item) (sleepy : S.Run → Int → Prop) (lucky
   ∃ f r t t', S.read s = some f ∧ Shows S sleepy lucky p f i r t t'
 
 /-- **It occurs also when others fail**: the run is past a missed duty before the item is offered.
-So the protocol went on after it. -/
+So the protocol went on after it, at least until the item was due. -/
 def GoesOn.OccursPast (S : System V L Item) (sleepy : S.Run → Int → Prop) (lucky : Luck S.Draw Idx)
     (p : Pace Idx) (missed : S.Draw → Int → Prop) (s : Service) (i : Idx) : Prop :=
   ∃ f r t t', S.read s = some f ∧ Shows S sleepy lucky p f i r t t' ∧ S.Passes missed r 0 t

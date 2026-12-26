@@ -38,7 +38,11 @@ structure Outside (V B Runs Item : Type) where
 /-- **The rule of proposing.** `made` are the proposals that honest and awake nodes made for each
 slot. Who is elected for slot `s + 1`, honest and awake, makes one, and no other honest node does.
 If nobody else is elected, it is the only proposer (`onlyLeader`): nodes take proposals only from
-who is elected, and an honest proposer sends all the same. -/
+who is elected, and an honest proposer sends all the same.
+
+So `onlyLeader` has to say no more than this. A level whose `onlyLeader` also asks something of the
+network or of the faults cannot be used here as it is: runs in which that fails would break the
+rules, and nothing would be claimed about them. It belongs to a good slot. -/
 structure Proposes (o : Runs → Outcome V B) (made : Runs → Nat → Set (V × Proposal V B))
     (I : Outside V B Runs Item) (r : Runs) : Prop where
   proposes : ∀ s, ∀ p ∈ I.elected r (s + 1), p ∈ (o r).awake s → ∃ Q, (p, Q) ∈ made r (s + 1)
