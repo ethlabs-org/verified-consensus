@@ -37,9 +37,9 @@ theorem FastWorks.claims (f : FastWorks) (h : ChainWorks) (hl : SlowLocks) (hf :
   have c := h.counting V B P r hc hr
   obtain ⟨q, _⟩ := h.reads V B P r rfl c hr
   obtain ⟨h1, h2, h3⟩ := h.fromStart hc s hm hb hs hr k
-  exact ⟨h1, h2, h3, fun ho => h.through le_rfl hc s hm
+  exact ⟨h1, h2, h3, fun ho => (h.through le_rfl hc s hm
     ((hf V B P r k q c hr).and (f.fair V B P r committee last k hc hr ho)) (l3.and _) (hk ho hr)
-      hb hr⟩
+      hb hr).1⟩
 
 theorem claims (f : FastWorks) (h : ChainWorks) (hn : NumbersCount) (hl : SlowLocks)
     (hf : SlowFair) (ho : OneProposal) {k c : Nat} (hc : c ≤ k) : Claims V B k c :=

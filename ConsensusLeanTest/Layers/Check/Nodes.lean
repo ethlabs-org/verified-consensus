@@ -244,7 +244,7 @@ theorem used_eq (h : r.Follows) {v : V} {s : Nat} (hv : v ∈ r.awake s) :
 open Classical in
 /-- The note that a node writes is the note of the chain. -/
 theorem note_eq (h : r.Follows) {v : V} {s : Nat} (hv : v ∈ r.awake s) :
-    ((r.state v (4 * s + 5)).hear (s + 1) 2 (r.arrives v (4 * s + 6))).note s = r.paper.notes P.ballot v s := by
+    ((r.state v (4 * s + 5)).hear (s + 1) 2 (r.arrives v (4 * s + 6))).note s = r.paper.notes v s := by
   obtain ⟨h0, h1⟩ := before_count h hv
   have H := holds h v (4 * s + 6) (hv _ (by omega) (by omega))
   have e : 4 * s + 6 = 4 * (s + 1) + 2 := by omega
@@ -255,19 +255,19 @@ theorem note_eq (h : r.Follows) {v : V} {s : Nat} (hv : v ∈ r.awake s) :
     have := last_eq H' (d' := d) (by omega) (fun t h1 h2 => hv t h1 (by omega))
     rw [h1] at this
     exact this
-  have hr : (r.paper.notes P.ballot v s).result = (((r.state v (4 * s + 5)).hear (s + 1) 2 (r.arrives v (4 * s + 6))).note s).result := by
+  have hr : (r.paper.notes v s).result = (((r.state v (4 * s + 5)).hear (s + 1) 2 (r.arrives v (4 * s + 6))).note s).result := by
     change (if v ∈ r.awake s then (r.state v (4 * s + 6)).result else none) = _
     rw [ite_eq_left hv, h1]
     rfl
-  have hu : (((r.state v (4 * s + 5)).hear (s + 1) 2 (r.arrives v (4 * s + 6))).note s).used =
-      (r.paper.notes P.ballot v s).used := by
-    change (r.state v (4 * s + 5)).used = {x | v ∈ r.awake s ∧ x ∈ r.paper.view P.ballot v s}
-    rw [used_eq h hv]
-    ext x
-    exact ⟨fun hx => ⟨hv, hx⟩, fun hx => hx.2⟩
-  have : ∀ n m : Note V B, n.early = m.early → n.all = m.all → n.result = m.result → n.used = m.used → n = m := by
-    rintro ⟨⟩ ⟨⟩ rfl rfl rfl rfl; rfl
-  exact this _ _ (hl 2 (by omega)) (hl 6 le_rfl) hr.symm hu
+  have : ∀ n m : Note V B, n.early = m.early → n.all = m.all → n.result = m.result → n = m := by
+    rintro ⟨⟩ ⟨⟩ rfl rfl rfl; rfl
+  exact this _ _ (hl 2 (by omega)) (hl 6 le_rfl) hr.symm
+
+/-- After the count too, a node knows which votes it used. -/
+theorem used_after (h : r.Follows) {v : V} {s : Nat} (hv : v ∈ r.awake s) :
+    (r.state v (4 * s + 6)).used = r.paper.used P.ballot v s := by
+  rw [(before_count h hv).2]
+  exact (used_eq h hv).trans (Set.ext fun x => ⟨fun hx => ⟨hx, hv⟩, fun hx => hx.1⟩)
 
 /-- A step without a count leaves the locks, except for a restart. -/
 theorem locks_quiet (h : r.Follows) (v : V) (t : Nat)
@@ -350,12 +350,12 @@ theorem outcomesAgree : OutcomesAgree := by
     exact h3
   · constructor
     · rintro ⟨hv, ⟨R, hR, hC⟩, hX⟩
-      exact ⟨⟨R, (ite_eq_left hv).trans hR, hC⟩, hX⟩
+      exact ⟨⟨R, (ite_eq_left hv).trans hR, hC⟩, fun X h' => hX X (used_after h hv ▸ h')⟩
     · rintro ⟨⟨R, hR, hC⟩, hX⟩
       have hv : v ∈ r.awake s := by
         by_contra hv
         exact Option.some_ne_none R (hR.symm.trans (ite_eq_right hv))
-      exact ⟨hv, ⟨R, (ite_eq_left hv).symm.trans hR, hC⟩, hX⟩
+      exact ⟨hv, ⟨R, (ite_eq_left hv).symm.trans hR, hC⟩, fun X h' => hX X (show _ ∈ P.keeper.binds _ s (r.paper.used P.ballot v s) from used_after h hv ▸ h')⟩
   · have H := holds h v (4 * (s + 1) + 1) (hv _ (by omega) (by omega))
     obtain ⟨a, h1, -, h3⟩ := (H.proposals _).1 hQ'
     rw [show (4 * (s + 1) + 1) / 4 = s + 1 by omega] at h3
@@ -427,8 +427,8 @@ theorem nodesFollow : NodesFollow := by
     have hn := note_eq h hv
     have hl := locks_awake h hv 3 le_rfl
     rw [(before_count h hv).2]
-    change P.keeper.step (r.state v (4 * s + 2 + 3)).locks s _ = _
-    rw [hl, hn]
+    change P.keeper.step (r.state v (4 * s + 2 + 3)).locks s (r.state v (4 * s + 5)).used _ = _
+    rw [hl, hn, (used_eq h hv).trans (Set.ext fun x => ⟨fun hx => ⟨hx, hv⟩, fun hx => hx.1⟩ : _ = r.paper.used P.ballot v s)]
     rfl
   · obtain ⟨t, h1, h2, h3⟩ := id hv
     exact (locks_asleep h (fun hv' => h3.1 (hv' t (by omega) (by omega))) 4 le_rfl).1 ⟨t, h1, by omega, h3⟩
@@ -441,7 +441,7 @@ theorem nodesFollow : NodesFollow := by
   · intro s v hv C
     have hn := note_eq h hv
     have hsub : r.paper.seen v s 2 ⊆ r.paper.seen v s 6 := fun x ⟨t, h1, h2, h3⟩ => ⟨t, h1, by omega, h3⟩
-    have hr : r.paper.result v s = (r.paper.notes P.ballot v s).result := rfl
+    have hr : r.paper.result v s = (r.paper.notes v s).result := rfl
     change Majority P.size s (r.paper.seen v s 2) (r.paper.seen v s 6) C ↔
       ∃ R, r.paper.result v s = some R ∧ C ≤ R
     rw [hr, ← hn]

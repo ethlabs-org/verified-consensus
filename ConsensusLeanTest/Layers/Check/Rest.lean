@@ -208,7 +208,7 @@ theorem kept (k l : Nat) (n : Nat → Note V B) (used : Nat → Votes V B) (turn
           rw [ite_eq_left hlen]
           exact ⟨_, List.mem_cons_self, rfl⟩
 
-theorem kept_binds {k l : Nat} (hk : 1 ≤ k) {n : Nat → Note V B} {s i : Nat} {st : SlowState B} (H : Kept k l n i st) (h1 : s ≤ i) (h2 : i ≤ s + 1) :
+theorem kept_binds {k l : Nat} (hl : l ≤ k) {X : B} {n : Nat → Note V B} {s i : Nat} {st : SlowState B} (H : Kept k l n i st) (h1 : s ≤ i) (h2 : i ≤ s + 1) :
     (∃ x ∈ st.locks, x.1 < s ∧ s < x.1 + l ∧ X ≤ x.2) ↔ ∃ j < s, ∃ L ∈ (slowLocks (V := V) k).upTo l j (fun i _ => n i) ∅, s < L.last ∧ L.block = X := by
   constructor
   · rintro ⟨x, hx, h3, h4, hX⟩
@@ -230,7 +230,7 @@ theorem shortKept : NodeWeights.ShortKept := by
     rcases Nat.eq_zero_or_pos k with rfl | hk1
     · obtain rfl : l = 0 := by omega
       exact ⟨fun ⟨x, _, h3, h4, _⟩ => by omega, fun ⟨j, h3, _, ⟨L, _, rfl⟩, h4, _⟩ => by have h4 := lt_min_iff.1 h4; omega⟩
-    · exact kept_binds hk1 (kept k l n used turn (fun i hi => (hon i hi).1) hk hk1 i) h1 h2
+    · exact kept_binds hk (kept k l n used turn (fun i hi => (hon i hi).1) hk hk1 i) h1 h2
   exact ⟨key s le_rfl (by omega), key (s+1) (by omega) le_rfl (used s)⟩
 
 theorem slowKept : Restart.SlowKept := by

@@ -32,7 +32,7 @@ theorem shortClaims (h : ChainWorks) (hl : SlowLocks) (hf : SlowFair) (hw : Shor
   obtain ⟨q, _⟩ := h.reads V B P r rfl c hr
   obtain ⟨h1, h2⟩ := h.again hc w1 m1 (w4 l2) hb hs hr
   exact ⟨(h.fromStart hc w1 m1 hb hs hr l).1, h1, h2,
-    h.through hk hc w2 m1 (fair (hf V B P r k q c hr) l) (w3 k hk l3) (m2 r P) hb hr⟩
+    (h.through hk hc w2 m1 (fair (hf V B P r k q c hr) l) (w3 k hk l3) (m2 r P) hb hr).1⟩
 
 theorem claims (h : ChainWorks) (hn : NumbersCount) (hl : SlowLocks) (hf : SlowFair)
     (hw : ShorterWorks) (ho : OneProposal) {V B : Type} [Finite V] [PartialOrder B] [OrderBot B]

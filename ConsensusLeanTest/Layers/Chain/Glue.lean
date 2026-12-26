@@ -16,6 +16,7 @@ structure ChainWorks : Prop where
   start : StartWorks
   recovery : RecoveryWorks
   outage : OutageWorks
+  stay : LocksStay
   holding : HoldingWorks
   both : BothSound
 
@@ -103,15 +104,19 @@ theorem ChainWorks.again (h : ChainWorks) (hc : Counts size) (hl : Λ.writes.Sou
   have h := h.recovery V B _ r life q p c l.resting (l.rooted ho) hb hr
   ⟨fun g => (h g).1, fun g s p Q h3 h4 => (h g).2 s p Q h3 h4 (hs _) (a s)⟩
 
-/-- The output survives an outage. -/
+/-- The output survives an outage, and no lock is ever against it. -/
 theorem ChainWorks.through (h : ChainWorks) (hk : life ≤ k) (hc : Counts size)
     (hl : Λ.writes.Sound k) (hm : Λ.Lowers) (hf : Λ.writes.Fair r (simple size Λ b) k)
     (ha : Λ.writes.Covers k life) (hs : Λ.Keeps r (simple size Λ b)) (hb : Balloting b)
-    (hr : r.Follows (simple size Λ b)) : (r.outcome (simple size Λ b)).Survives k life :=
+    (hr : r.Follows (simple size Λ b)) : let P := simple size Λ b
+      (r.outcome P).Survives k life ∧ ∀ m e v s C, (r.outcome P).Outage k life m e →
+        s + k + 1 ≤ m → r.Confirms P v s C → ∀ u t, ∀ X ∈ r.locks P u t, OneChain C X :=
   have c := h.counting V B _ r hc hr
   have ⟨q, _⟩ := h.reads V B _ r rfl c hr
   have l := h.holding V B (byMajority size) Λ b r k hr.tree hl hm
-  h.outage V B _ r k life hk q c (l.steady k hf) (l.covered k life ha hs) hb hr
+  have a := l.steady k hf
+  have a' := l.covered k life ha hs
+  ⟨h.outage V B _ r k life hk q c a a' hb hr, h.stay V B _ r k life hk q c a a' hb hr⟩
 
 omit [Finite V] in
 /-- The two plain facts that the generic problem needs besides the claims. -/

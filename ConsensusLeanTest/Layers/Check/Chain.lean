@@ -511,7 +511,7 @@ theorem headsExist : HeadsExist := by
     · exact hl' H h'
     · exact c.one s votes C H hC h'.1
   · exact hH.1.elim (fun h => h.elim Or.inl fun h => Or.inr (Or.inl h)) fun h => Or.inr (Or.inr h.1)
-theorem chainWorks : ChainWorks := ⟨countingWorks, majorityReads, headsExist, startWorks, recoveryWorks, outageWorks, holdingWorks, bothSound⟩
+theorem chainWorks : ChainWorks := ⟨countingWorks, majorityReads, headsExist, startWorks, recoveryWorks, outageWorks, locksStay, holdingWorks, bothSound⟩
 end Consensus.Layers.Chain
 
 namespace Consensus.Layers.Paper
