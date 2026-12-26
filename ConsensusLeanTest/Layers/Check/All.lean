@@ -10,7 +10,6 @@ public import ConsensusLeanTest.Layers.Check.Restart
 public import ConsensusLeanTest.Layers.Check.ThirdVote
 public import ConsensusLeanTest.Layers.Check.TodayLocks
 public import ConsensusLeanTest.Layers.Check.TodayCallsStep
-public import ConsensusLeanTest.Layers.Check.TodayNodeStep
 public import ConsensusLeanTest.Layers.Check.TodayOutput
 public import ConsensusLeanTest.Layers.Check.TodayOutputRuns
 public import ConsensusLeanTest.Layers.Check.TodayRecovery
@@ -102,13 +101,10 @@ theorem today_ok : Today.Claims V B k c :=
   Today.claims Framed.limitsWork chainWorks fastWorks addsUpWithin numbersCount slowLocks_ok
     slowFair TwoProposers.twoProposalsOk GiveUp.givingUpLowers GiveUp.givingUpKeeps
 
-/-- Today's Goldilocks, as nodes run it. -/
-theorem todayNode_ok : TodayNode.Claims V B k c := TodayNode.claims TodayNode.nodesRun today_ok
-
 theorem todayOutput_ok : Today.OutputClaims V B k c :=
   Today.output_claims (numbersCount V) Today.outputFacts today_ok
 
-/-- Today's Goldilocks, as nodes run it, call by call. -/
+/-- Today's Goldilocks, as nodes run it. -/
 theorem todayCalls_ok : TodayCalls.Claims V B k c := TodayCalls.claims TodayCalls.nodesRun today_ok
 
 theorem full_ok (hl : l ≤ k) : Full.Claims V B k l :=

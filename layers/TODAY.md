@@ -6,8 +6,6 @@ The claims of today's Goldilocks on paper (`Combined/Today`) hold for the engine
    claims hold for nodes (`todayCalls_ok`).
 2. **Engine to nodes**: `EngineRuns` in `Slots/TodayRunObligations`. A run of today's engine gives a run of nodes.
 
-`Combined/TodayNode` is the node model before this one. A healthy run of the engine is not a good run there, so it goes.
-
 ## One call here is one call of a handler today
 
 A node of `Combined/TodayCalls` changes its state with each call: a block, a vote, or a restart. At the end of each message
