@@ -18,6 +18,7 @@ proof = ["ConsensusLeanTest.Layers.Generic.ModelChangingSame"]
 [[level]]
 name = "simplex"
 text = ["ConsensusLeanTest.Layers.Neutral.Simplex"]
+proof = ["ConsensusLeanTest.Layers.Check.Simplex"]
 
 [[level]]
 name = "longest-chain"

@@ -21,7 +21,7 @@ about the protocol, and says so. The families are independent of each other:
 | --- | --- | --- |
 | Voting chain | one vote per validator and slot, a result per slot, locks | Goldilocks at paper level and all its variants, the chain of ePBS |
 | Finality gadget | heights, quorums that meet | fixed or changing validator sets |
-| Longest chain, rounds with quorums | see `Neutral/` | texts and claims only; they show that the problem layer does not favour Goldilocks |
+| Longest chain, rounds with quorums | see `Neutral/` | a longest-chain protocol, whose claim is not proved yet, and Simplex, whose claim is; they show that the problem layer does not favour Goldilocks |
 
 A protocol that confirms before the end of a slot, or votes twice in a slot, may need a family of its own. It reuses the
 problem layer, the votes and the finality gadget. Nobody should bend the voting chain to hold it.

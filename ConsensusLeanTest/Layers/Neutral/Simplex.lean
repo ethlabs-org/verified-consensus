@@ -81,8 +81,9 @@ structure Follows : Prop where
   tree : ∀ a b c : B, a ≤ c → b ≤ c → a ≤ b ∨ b ≤ a
   delay_pos : 0 < r.delay
   genesis : r.chain.height ⊥ = 0
-  /-- Signatures are not forged, and nothing is forgotten. -/
-  genuine : ∀ v t u x, u ∉ r.faulty → (u, x) ∈ r.votes v t → ∃ t' ≤ t, r.signs u x t'
+  /-- Signatures are not forged, and nothing is forgotten. Votes take time: a vote is seen only
+  after it was signed. Otherwise a run could finish every iteration at once. -/
+  genuine : ∀ v t u x, u ∉ r.faulty → (u, x) ∈ r.votes v t → ∃ t' < t, r.signs u x t'
   keeps : ∀ v t t', t ≤ t' → r.votes v t ⊆ r.votes v t' ∧ r.blocks v t ⊆ r.blocks v t' ∧
     r.known v t ⊆ r.known v t'
   /-- **Proposing**: a leader proposes when it starts its iteration, and includes all it knows. -/
