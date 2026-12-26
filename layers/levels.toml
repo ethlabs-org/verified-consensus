@@ -142,6 +142,13 @@ obligations = ["ConsensusLeanTest.Layers.Walk.Obligations", "ConsensusLeanTest.L
 proof = ["ConsensusLeanTest.Layers.Walk.Glue"]
 features = ["walk"]
 
+[[level]]
+name = "today"  # all features of the available chain together
+text = ["ConsensusLeanTest.Layers.Combined.Today"]
+obligations = ["ConsensusLeanTest.Layers.Combined.TodayObligations", "ConsensusLeanTest.Layers.Combined.TodayRecovery"]
+proof = ["ConsensusLeanTest.Layers.Combined.TodayGlue"]
+features = ["fast-locks", "give-up", "finality", "limits", "walk"]
+
 [[detail]]
 level = "generic"
 modules = ["ConsensusLeanTest.Layers.Generic.Model"]
