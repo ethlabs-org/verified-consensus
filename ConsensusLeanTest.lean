@@ -200,6 +200,8 @@ public import ConsensusLeanTest.Layers.Modules.Level.Epbs
 public import ConsensusLeanTest.Layers.Modules.Level.EpbsGlue
 public import ConsensusLeanTest.Layers.Modules.Level.Fast
 public import ConsensusLeanTest.Layers.Modules.Level.FastGlue
+public import ConsensusLeanTest.Layers.Modules.Level.FastWeighted
+public import ConsensusLeanTest.Layers.Modules.Level.FastWeightedGlue
 public import ConsensusLeanTest.Layers.Modules.Level.Final
 public import ConsensusLeanTest.Layers.Modules.Level.FinalGlue
 public import ConsensusLeanTest.Layers.Modules.Level.Nodes

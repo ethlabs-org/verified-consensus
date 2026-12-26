@@ -130,3 +130,10 @@ features = ["two-proposers"]
 [[feature]]
 name = "two-proposers"
 modules = ["ConsensusLeanTest.Layers.Modules.Feature.TwoProposals"]
+
+[[level]]
+name = "E5-fast-weighted"
+text = ["ConsensusLeanTest.Layers.Modules.Level.FastWeighted"]
+obligations = ["ConsensusLeanTest.Layers.Modules.Chain.Obligations", "ConsensusLeanTest.Layers.Modules.Feature.SlowLocksObligations", "ConsensusLeanTest.Layers.Modules.Feature.ProposalsObligations"]
+proof = ["ConsensusLeanTest.Layers.Modules.Chain.Glue", "ConsensusLeanTest.Layers.Modules.Chain.CombineGlue", "ConsensusLeanTest.Layers.Modules.Feature.SlowLocksGlue", "ConsensusLeanTest.Layers.Modules.Feature.FastLocksGlue", "ConsensusLeanTest.Layers.Modules.Feature.WeightsGlue", "ConsensusLeanTest.Layers.Modules.Level.FastGlue", "ConsensusLeanTest.Layers.Modules.Level.FastWeightedGlue"]
+features = ["fast-locks", "weights"]
