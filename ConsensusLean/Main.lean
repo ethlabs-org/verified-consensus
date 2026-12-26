@@ -33,17 +33,6 @@ theorem ShapeObligations.correct {F : ChainShapeFamily O Info} {K : Contract Pro
     fun hn =>
       (regimes_realizable F K h.admissible h.progressFits h.progressTolerant V hn).toRealizable⟩
 
-/-- Claims on a class of runs give correctness there, with unrestricted adequacy and
-realizability. -/
-theorem ShapeObligationsOn.correct {F : ChainShapeFamily O Info} {K : Contract ProgressReq}
-    (Q : ∀ V : Type, EnvPoint V → Prop) (h : ShapeObligationsOn F K Q)
-    (V : Type) [Fintype V] [DecidableEq V] :
-    CorrectProtocolOn (sysOf O (compiled F) V) (shapeProgress F V) K (Q V) :=
-  ⟨refinementOn F K V (Q V) (h.claims V) h.admissible h.serves h.guardIdle,
-    Model.sysOf_adequate _ rfl,
-    fun hn =>
-      (regimes_realizable F K h.admissible h.progressFits h.progressTolerant V hn).toRealizable⟩
-
 end Consensus.Shape
 
 /-! # Active service (L2, a checked corollary outside the trusted surface)

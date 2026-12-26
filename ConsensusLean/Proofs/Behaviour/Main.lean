@@ -1,6 +1,5 @@
 module
 public import ConsensusLean.Milestones.Shape.Claims
-public import ConsensusLean.Milestones.OnRuns
 public import ConsensusLean.Lemmas.Shape.Trace
 public import ConsensusLean.Lemmas.Shape.Payload
 public import ConsensusLean.Lemmas.Problem.Facts.Transfer
@@ -109,53 +108,6 @@ theorem refinement (F : ChainShapeFamily O Info) (K : Contract ProgressReq) (V :
   · rintro g hg T b₀ b₁ ⟨E, rho⟩ hv hO
     simp only [ledgerTrace]
     refine (hc.persists g hg T b₀ b₁ ⟨E, rho⟩ hv hO).imp (fun h => ?_) id
-    unfold Trace.ProtectedReadyFrom
-    rw [Trace.map_point]
-    exact h.map ledgerOf_prefix
-
-/-- Refinement on a class of environment points, without restricting the
-model's independent coverage and realizability obligations. -/
-theorem refinementOn (F : ChainShapeFamily O Info) (K : Contract ProgressReq) (V : Type)
-    [Fintype V] [DecidableEq V] (Q : EnvPoint V → Prop)
-    (hc : ShapeClaimsOnAt F K V Q) (ha : K.params.Admissible) (hs : O.Serves)
-    (hg : GuardIdleAlways F) :
-    Behaviour ((Sys F V).restrict fun r => Q ((Sys F V).pt r))
-      ((shapeProgress F V).restrict fun r => Q ((Sys F V).pt r)) K := by
-  dsimp only [System.restrict, Progress.restrict]
-  refine ⟨?_, ha, hs, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · have hl := Model.sysOf_laws O (compiled F) V
-    exact ⟨fun r hv => hl.trace r hv.1, hl.convicts_mono, hl.view_mono⟩
-  · intro r hv
-    exact Model.sysOf_nonFraming O (compiled F) V (hg V) r hv.1
-  · rintro c₁ c₂ g₁ g₂ hlt h₁ h₂ ⟨E, rho⟩ ⟨hv, hq⟩
-    rw [ledgerTrace]
-    exact (hc.nested c₁ c₂ g₁ g₂ hlt h₁ h₂ ⟨E, rho⟩ hv hq).map ledgerOf_prefix
-  · rintro g hg ⟨E, rho⟩ ⟨hv, hq⟩
-    rw [ledgerTrace]
-    simp only [Trace.Monotone, Trace.map_point]
-    exact (hc.finalMonotone g hg ⟨E, rho⟩ hv hq).map ledgerOf_prefix
-  · rintro g hg ⟨E, rho⟩ ⟨hv, hq⟩ _
-    exact (hc.finalAccountable g hg ⟨E, rho⟩ hv hq).imp (accountablySafe_ledger rho) id
-  · rintro cap g hg i gst ⟨E, rho⟩ ⟨hv, hq⟩ hA
-    simp only [ledgerTrace]
-    exact (hc.healthyLive cap g hg i gst ⟨E, rho⟩ hv ⟨hq, hA⟩).imp
-      (proposalLive_txLive hv ha.catchUp_pos (psync_of_sys hA.1.1)
-        (gst_le_heal K rho cap i gst)) id
-  · rintro cap g hcap hg ⟨E, rho⟩ ⟨hv, hq⟩ hS
-    simp only [ledgerTrace]
-    exact (hc.sleepySafe cap g hcap hg ⟨E, rho⟩ hv ⟨hq, hS⟩).imp
-      (fun h => h.map ledgerOf_prefix) id
-  · rintro cap g hcap hg i ⟨E, rho⟩ ⟨hv, hq⟩ hA
-    simp only [ledgerTrace]
-    exact (hc.sleepyLive cap g hcap hg i ⟨E, rho⟩ hv ⟨hq, hA⟩).imp
-      (proposalLive_txLive hv ha.catchUp_pos (psync_of_sys hA.1.1) le_rfl) id
-  · rintro cap g hcap hg i gst ⟨E, rho⟩ ⟨hv, hq⟩ hA
-    simp only [ledgerTrace]
-    exact (hc.healedSafe cap g hcap hg i gst ⟨E, rho⟩ hv ⟨hq, hA⟩).imp
-      (fun h => h.map ledgerOf_prefix) id
-  · rintro g hg T b₀ b₁ ⟨E, rho⟩ ⟨hv, hq⟩ hO
-    simp only [ledgerTrace]
-    refine (hc.persists g hg T b₀ b₁ ⟨E, rho⟩ hv ⟨hq, hO⟩).imp (fun h => ?_) id
     unfold Trace.ProtectedReadyFrom
     rw [Trace.map_point]
     exact h.map ledgerOf_prefix

@@ -1,7 +1,6 @@
 module
 public import ConsensusLean.Lemmas.Shape.Roles
 public import ConsensusLean.Milestones.Shape.Claims
-public import ConsensusLean.Milestones.OnRuns
 public import ConsensusLean.Milestones.Shape.ProgressFit
 import ConsensusLean.Lemmas.Model.Adequate
 import ConsensusLean.Lemmas.Model.Credentials
@@ -162,7 +161,7 @@ theorem refuted_of_empty (F : ChainShapeFamily schema Unit)
     (hprop : ∀ s, (sel (ShapeRole.proposer s)).Nonempty)
     (hout : ∀ rho : Model.Run (compiled F) env, rho.ExecutionValid →
       ∀ v i, (chainTrace rho).read () v i = []) :
-    ¬ ShapeClaimsOnAt F testK (Fin 1) (fun p => p.ConstantFaults) := by
+    ¬ ShapeClaimsAt F testK (Fin 1) := by
   intro hc
   obtain ⟨relay, es, valid, -⟩ := Model.canonical_run_from schema (compiled F) (Fin 1) env
     (fun _ => ∅) monotone_const 3 (by decide) (pkiFin 1) sel hsel (fun _ _ => []) goodHash 0
@@ -218,7 +217,7 @@ theorem refuted_of_empty (F : ChainShapeFamily schema Unit)
     exact ⟨hprop (s + j), fun k _ => ⟨hready _ _ _, by
       simp [EnvPoint.HonestAt, hfaulty]⟩⟩
   rcases hc.sleepyLive .available () (Or.inl rfl) rfl (1 : ℕ+) ⟨env, r⟩ valid
-      ⟨fun _ => rfl, hsleepy, hprog⟩ with hl | hcol
+      ⟨hsleepy, hprog⟩ with hl | hcol
   · obtain ⟨τ, k, h, -, -, -, hin⟩ := hl 0 le_rfl
       (show (0 : Int) + ((testK.params.latency .available (1 : ℕ+) : Nat) : Int) * env.ΔAC ≤ 3 by
         decide) ⟨0, hready _ _ _⟩
@@ -239,20 +238,20 @@ theorem testSel_admits (proposal vote bad : Bool) (r : ShapeRole Unit) :
 
 /-- A protocol that never proposes has no live output. -/
 theorem silent :
-    ¬ ShapeClaimsOnAt (family false false false) testK (Fin 1) (fun p => p.ConstantFaults) :=
+    ¬ ShapeClaimsAt (family false false false) testK (Fin 1) :=
   refuted_of_empty _ testSel (testSel_admits _ _ _) (fun _ => Finset.univ_nonempty)
     (fun _ _ _ _ => rfl)
 
 /-- A protocol that proposes but never outputs (genesis only) has no live
 output. -/
 theorem proposeButGenesis :
-    ¬ ShapeClaimsOnAt (family true false false) testK (Fin 1) (fun p => p.ConstantFaults) :=
+    ¬ ShapeClaimsAt (family true false false) testK (Fin 1) :=
   refuted_of_empty _ testSel (testSel_admits _ _ _) (fun _ => Finset.univ_nonempty)
     (fun _ _ _ _ => rfl)
 
 /-- A protocol that outputs a header nobody signed violates output validity. -/
 theorem fabricated :
-    ¬ ShapeClaimsOnAt (family false false true) testK (Fin 1) (fun p => p.ConstantFaults) := by
+    ¬ ShapeClaimsAt (family false false true) testK (Fin 1) := by
   intro hc
   obtain ⟨relay, es, valid, -⟩ := Model.canonical_run_from schema
     (compiled (family false false true)) (Fin 1) env (fun _ => ∅) monotone_const
@@ -261,7 +260,7 @@ theorem fabricated :
   let r : Model.Run (compiled (family false false true)) env :=
     Model.Run.mk (fun _ => ∅) monotone_const 0 es (pkiFin 1) testSel
       (fun _ _ => []) relay goodHash
-  have hv := hc.outputValid ⟨env, r⟩ valid (fun _ => rfl) .available () rfl 0
+  have hv := hc.outputValid ⟨env, r⟩ valid .available () rfl 0
     0 (Nat.zero_le _) (by simp [EnvPoint.HonestAt, r, Model.Run.point])
   obtain ⟨_, _, _, _, hmem⟩ := hv.2.2 fab (List.mem_singleton_self _)
   obtain ⟨j, _, hj, _⟩ := r.mem_viewIdx_iff.mp hmem
@@ -371,7 +370,7 @@ obligation and the claims: with no candidate refused it releases no signed objec
 records a proposal and its output stays empty; liveness refutes it. -/
 theorem conflictsTrue_rejected :
     ¬ (GuardIdleAlways (familyC true) ∧
-      ShapeClaimsOnAt (familyC true) testK (Fin 1) (fun p => p.ConstantFaults)) := fun ⟨hg, hc⟩ =>
+      ShapeClaimsAt (familyC true) testK (Fin 1)) := fun ⟨hg, hc⟩ =>
   refuted_of_empty (familyC true) testSel (by
       intro r
       cases r with

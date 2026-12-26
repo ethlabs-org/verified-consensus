@@ -307,39 +307,6 @@ structure CorrectProtocol (S : System V) (X : Progress S Prog) (K : Contract Pro
   adequate : S.Adequate X
   realizable : K.params.Room (Fintype.card V) → Realizable S X K
 
-/-! ### Correctness on a class of runs
-
-`CorrectProtocolOn S X K Q`: the property table on the runs whose environment
-point satisfies `Q`, with the adequacy and realizability of the whole system. At
-`Q = ConstantFaults` it is the property table of the static adversary, plus the
-adequacy and realizability (growth witnesses included) of the whole growing-fault
-system (`Review.ObligationsSufficientOn`). -/
-
-/-- `S` with its valid runs restricted to those satisfying `Q`. -/
-def System.restrict (S : System V) (Q : S.Run → Prop) : System V :=
-  { S with Valid := fun r => S.Valid r ∧ Q r }
-
-/-- A progress reader of `S`, as a progress reader of `S.restrict Q` (the same
-external data and requirements). -/
-def Progress.restrict {S : System V} (X : Progress S Prog) (Q : S.Run → Prop) :
-    Progress (S.restrict Q) Prog where
-  Ext := X.Ext
-  ext := X.ext
-  Admits := X.Admits
-  selected := X.selected
-  holds := X.holds
-  mono := X.mono
-  shrink := X.shrink
-  submit_irrel := X.submit_irrel
-
-/-- A correct protocol on the runs whose point satisfies `Q`: the property table
-on those runs, with the adequacy and realizability of the whole system. -/
-structure CorrectProtocolOn (S : System V) (X : Progress S Prog) (K : Contract Prog)
-    (Q : EnvPoint V → Prop) : Prop where
-  behaviour : Behaviour (S.restrict fun r => Q (S.pt r)) (X.restrict fun r => Q (S.pt r)) K
-  adequate : S.Adequate X
-  realizable : K.params.Room (Fintype.card V) → Realizable S X K
-
 end Consensus
 
 end
