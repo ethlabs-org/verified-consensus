@@ -189,6 +189,7 @@ public import ConsensusLeanTest.Problem.Useless
 public import ConsensusLeanTest.Refinement.FinalityStep
 public import ConsensusLeanTest.Refinement.ForkWeights
 public import ConsensusLeanTest.Refinement.Paper
+public import ConsensusLeanTest.Refinement.PaperExample
 public import ConsensusLeanTest.Refinement.PaperProof
 public import ConsensusLeanTest.Refinement.PaperRule
 public import ConsensusLeanTest.Refinement.Seats

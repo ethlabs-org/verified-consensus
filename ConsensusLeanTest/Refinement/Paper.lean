@@ -5,7 +5,7 @@ public import Mathlib.Order.BoundedOrder.Basic
 
 @[expose] public section
 
-/-! # Goldilocks as a paper would state it
+/-! # Goldilocks with slow locks, as a paper would state it
 
 An experiment, not used by any other module. The participants are ideal: a fixed validator set, one
 vote each, a given committee and a given proposer in every slot. The network is not: messages can be
@@ -14,8 +14,11 @@ late or lost for some slots, and nodes sleep and wake up.
 `B` is the type of blocks, `⊥` is genesis, and `a ≤ b` means that `b` extends `a`. Time inside a
 slot is counted in message delays: votes are cast 1 delay after its start, and a slot lasts 4.
 
-Left out: how nodes store and send messages, confirmation before the end of a slot, fast locks,
-giving up a lock before it expires, transactions, and how long finality takes. -/
+Left out: how nodes store and send messages, transactions, how long finality takes, and three
+features of the full protocol. These are fast locks (written after one slot), confirmation before
+the end of a slot, and giving up a lock before it expires. Also, the full protocol counts a
+validator that voted twice for every block, and drops blocks that conflict with finality. So this is
+a variant with slow locks only, not yet an abstraction of the full protocol. -/
 
 namespace Consensus.Goldilocks.Test.Paper
 
@@ -75,7 +78,8 @@ variable (r : Run V B) (k : Nat)
 
 /-- **A lock.** In slot `s`, node `v` is locked on `X` if its results in `k` slots in a row extended
 `X`, and the last of these slots, `j`, is at most `k` slots ago. The result of `j` is known only in
-the middle of slot `j + 1`, so the lock counts from slot `j + 2` on. -/
+the middle of slot `j + 1`, so the lock counts for votes in slots `j + 2` to `j + k`. Locks need
+`k ≥ 2`. -/
 def Locked (v : V) (s : Nat) (X : B) : Prop :=
   ∃ j, j + 2 ≤ s ∧ s ≤ j + k ∧ k ≤ j + 1 ∧
     ∀ i, j < i + k → i ≤ j → ∃ R, r.result v i = some R ∧ X ≤ R
@@ -96,11 +100,13 @@ def view (v : V) (s : Nat) : Votes V B :=
 structure Follows : Prop where
   /-- Two blocks below one block are on one chain. -/
   tree : ∀ a b c : B, a ≤ c → b ≤ c → OneChain a b
+  /-- All vote for genesis in slot 0. -/
+  start : ∀ v ∈ r.voters 0, r.vote 0 v = ⊥
   /-- Only members vote, and a voter votes once. -/
   genuine : ∀ v s d x X, (x, X) ∈ r.seen v s d →
     (x ∈ r.voters s ∨ x ∈ r.others s) ∧ (x ∈ r.voters s → X = r.vote s x)
-  /-- Nodes forget no vote. -/
-  keeps : ∀ v s d d', d ≤ d' → r.seen v s d ⊆ r.seen v s d'
+  /-- An awake node forgets no vote. -/
+  keeps : ∀ s, ∀ v ∈ r.awake s, ∀ d d', d ≤ d' → r.seen v s d ⊆ r.seen v s d'
   /-- Who votes in a slot was awake in the one before. -/
   joined : ∀ s, r.voters (s + 1) ⊆ r.awake s
   /-- **The result** of a slot is the highest block with a majority, if there is one. Support must
@@ -109,8 +115,8 @@ structure Follows : Prop where
     Majority (r.seen v s 2) (r.seen v s 6) C ↔ ∃ R, r.result v s = some R ∧ C ≤ R
   /-- A node that slept has no result. -/
   asleep : ∀ s, ∀ v ∉ r.awake s, r.result v s = none
-  /-- A proposal extends its parent. -/
-  onParent : ∀ s v P, r.received s v = some P → P.parent ≤ P.block
+  /-- A proposal is a new block on its parent. -/
+  onParent : ∀ s v P, r.received s v = some P → P.parent < P.block
   /-- **Voting**: for the proposal if it sits on the voter's head, and else for the head. -/
   votes : ∀ s, ∀ v ∈ r.voters (s + 1), ∃ H, r.Head k v (s + 1) (r.view v s) H ∧
     ((∃ P, r.received (s + 1) v = some P ∧ P.parent = H ∧ r.vote (s + 1) v = P.block) ∨
@@ -119,13 +125,14 @@ structure Follows : Prop where
   proposes : ∀ s p P, r.leader (s + 1) = some (p, P) → p ∈ r.awake s ∧
     P.votes = r.seen p s 4 ∧ r.Head k p (s + 1) P.votes P.parent
 
-/-- **A good slot**: the network delivers within one delay, and voters outnumber the others. The
-other slots are an outage: there, nothing is assumed about messages. -/
+/-- **A good slot**: the network delivers within one delay, from the votes of the slot until its
+confirmation in the next slot, and voters outnumber the others. About the other slots nothing is
+assumed, neither about messages nor about how many vote. -/
 structure Good (s : Nat) : Prop where
   /-- Votes cast 1 delay after the start have arrived after 2. -/
   arrive : ∀ x ∈ r.voters s, ∀ v ∈ r.awake s, (x, r.vote s x) ∈ r.seen v s 2
   /-- What one awake node has, all have a delay later. -/
-  relay : ∀ v ∈ r.awake s, ∀ w ∈ r.awake s, ∀ d, 2 ≤ d → r.seen v s d ⊆ r.seen w s (d + 1)
+  relay : ∀ v ∈ r.awake s, ∀ w ∈ r.awake s, ∀ d, 2 ≤ d → d ≤ 5 → r.seen v s d ⊆ r.seen w s (d + 1)
   /-- The next slot's honest proposal arrives. -/
   proposal : ∀ p P, r.leader (s + 1) = some (p, P) → ∀ v ∈ r.awake s, r.received (s + 1) v = some P
   /-- The voters outnumber the others. -/
@@ -136,7 +143,7 @@ chain with its locks. So a node outputs nothing against a lock, but it keeps the
 def Confirms (v : V) (s : Nat) (C : B) : Prop :=
   (∃ R, r.result v s = some R ∧ C ≤ R) ∧ ∀ X, r.Locked k v (s + 1) X → OneChain C X
 
-/-- All voters of slot `s` vote for extensions of `C`. -/
+/-- All voters of slot `s` vote for extensions of `C`. The `others` may vote for anything. -/
 def AllVoteFor (s : Nat) (C : B) : Prop := ∀ v ∈ r.voters s, C ≤ r.vote s v
 
 end Run
@@ -151,19 +158,22 @@ variable (r : Run V B) (k : Nat)
 (`g > 0`), locks from before `g` need time to expire. -/
 def Settled (g s : Nat) : Prop := (∀ i, g ≤ i → r.Good i) ∧ g ≤ s ∧ (g = 0 ∨ g + 2 * k ≤ s + 2)
 
-/-- **Safety**: all later votes extend what a node confirms, and any two confirmed blocks are on one
-chain. With `g = 0` this is sleepy safety. With `g` the end of an outage it is recovery. -/
+/-- **Safety**: later voters vote for extensions of what a node confirms, every awake node confirms
+it in all later slots, and any two confirmed blocks are on one chain. With `g = 0` this is sleepy
+safety. With `g` the first good slot after an outage it is recovery. -/
 def Safe : Prop := ∀ g s v C, r.Settled k g s → r.Confirms k v s C →
-  (∀ s' > s, r.AllVoteFor s' C) ∧
+  (∀ s' > s, r.AllVoteFor s' C) ∧ (∀ s' > s, ∀ w ∈ r.awake s', r.Confirms k w s' C) ∧
     ∀ s' v' C', r.Settled k g s' → r.Confirms k v' s' C' → OneChain C C'
 
-/-- **Progress**: every awake node confirms an honest proposer's block in its slot. -/
+/-- **Progress**: if the proposer of slot `s + 1` is honest and awake, every awake node confirms its
+new block in that slot. How often that happens is not part of the model. -/
 def Live : Prop := ∀ g s p P, r.Settled k g s → r.leader (s + 1) = some (p, P) →
   ∀ v ∈ r.awake (s + 1), r.Confirms k v (s + 1) P.block
 
 /-- **An outage** in the slots strictly between `m` and `e`, fewer than `k` in number. All other
-slots are good. Whoever counts as a voter from its start until slot `e` was awake in the slots
-`m - k` to `m`, and so holds the locks. Other honest members that vote then count among `others`. -/
+slots are good, and since `m` is, the proposal of slot `m + 1` still arrives. Whoever counts as a
+voter from slot `m + 1` to slot `e` was awake in the slots `m - k` to `m`, and so holds the locks.
+Other honest members that vote then count among `others`. -/
 structure Outage (m e : Nat) : Prop where
   before : ∀ i ≤ m, r.Good i
   after : ∀ i, e ≤ i → r.Good i
@@ -171,7 +181,7 @@ structure Outage (m e : Nat) : Prop where
   stayed : ∀ s, m < s → s ≤ e → ∀ v ∈ r.voters s, ∀ i, m ≤ i + k → i ≤ m → v ∈ r.awake i
 
 /-- **The output survives an outage.** Let a node confirm `C` at least `k + 1` slots before it. Then
-all later votes extend `C`, also those cast during the outage. From slot `e` on, every awake node
+later voters vote for extensions of `C`, also during the outage. From slot `e` on, every awake node
 confirms `C` in every slot. And during the outage, a node that was awake before it confirms nothing
 that conflicts with `C`. -/
 def Survives : Prop := ∀ m e v s C, r.Outage k m e → s + k + 1 ≤ m → r.Confirms k v s C →
@@ -225,7 +235,8 @@ are not on one chain, a third of the validators has committed the offence. -/
 def Accountable : Prop := ∀ b b' p p', f.final b = some p → f.final b' = some p' →
   ¬ OneChain p.2 p'.2 → Nat.card V ≤ 3 * {v | f.Offends v}.ncard
 
-/-- **Honest validators vote to leave a height only with blocks they are locked on.** -/
+/-- **Honest validators vote to leave a height only with blocks they are locked on.** Slot `s` is
+the one in which `v` signs the vote; a chain does not record it. -/
 def FromLocks (r : Run V B) (k : Nat) (honest : Set V) : Prop :=
   ∀ b h T, ∀ v ∈ honest, (v, h, T) ∈ f.leaving b → ∃ s, r.Locked k v s T
 

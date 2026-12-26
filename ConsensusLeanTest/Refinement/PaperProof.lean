@@ -2,6 +2,9 @@ module
 public import ConsensusLeanTest.Refinement.Paper
 import Mathlib.Data.Fintype.Card
 import Mathlib.Data.Set.Card.Arithmetic
+import Mathlib.Data.Set.Finite.Lattice
+import Mathlib.Order.Interval.Finset.Nat
+import Mathlib.Order.Interval.Set.Infinite
 
 public section
 
@@ -59,8 +62,8 @@ theorem Follows.chain (h : r.Follows k) {C D X : B} (hC : C ≤ X) (hD : D ≤ X
   h.tree C D X hC hD
 
 omit [Finite V] in
-theorem view_le (v : V) (s : Nat) (h : r.Follows k) : r.view v s ⊆ r.seen v s 5 :=
-  Set.union_subset (h.keeps v s 3 5 (by omega)) fun _ hx => hx.1
+theorem view_le {v : V} {s : Nat} (h : r.Follows k) (hv : v ∈ r.awake s) :
+    r.view v s ⊆ r.seen v s 5 := Set.union_subset (h.keeps s v hv 3 5 (by omega)) fun _ hx => hx.1
 
 /-- If all voters of a good slot vote for extensions of `C`, everybody sees a majority for `C`. -/
 theorem majority_of_all (h : r.Follows k) {s : Nat} (hs : r.Good s) {C : B} (hC : r.AllVoteFor s C)
@@ -93,8 +96,9 @@ theorem view_majority (h : r.Follows k) {s : Nat} (hs : r.Good s) {v w : V} {R C
     (hR : r.result v s = some R) (hC : C ≤ R) (hw : w ∈ r.awake s) :
     Majority (r.view w s) (r.view w s) C := by
   have hv := awake_of_result h hR
-  exact lift ((hs.relay v hv w hw 2 le_rfl).trans Set.subset_union_left)
-    ((view_le w s h).trans (hs.relay w hw v hv 5 (by omega))) ((h.results s v hv C).2 ⟨R, hR, hC⟩)
+  exact lift ((hs.relay v hv w hw 2 le_rfl (by omega)).trans Set.subset_union_left)
+    ((view_le h hw).trans (hs.relay w hw v hv 5 (by omega) le_rfl))
+    ((h.results s v hv C).2 ⟨R, hR, hC⟩)
 
 /-- Two results of a good slot are on one chain. -/
 theorem results_chain (h : r.Follows k) {s : Nat} (hs : r.Good s) {v w : V} {R R' C D : B}
@@ -119,7 +123,7 @@ omit [Finite V] in
 theorem vote_locks (h : r.Follows k) {s : Nat} {v : V} (hv : v ∈ r.voters (s + 1)) {X : B}
     (hX : r.Locked k v (s + 1) X) : X ≤ r.vote (s + 1) v := by
   obtain ⟨H, hH, ⟨P, hP, rfl, he⟩ | ⟨-, he⟩⟩ := h.votes s v hv
-  · exact he ▸ (hH.aboveLocks X hX).trans (h.onParent _ _ P hP)
+  · exact he ▸ (hH.aboveLocks X hX).trans (h.onParent _ _ P hP).le
   · exact he ▸ hH.aboveLocks X hX
 
 omit [Finite V] in
@@ -128,7 +132,7 @@ theorem vote_majority (h : r.Follows k) {s : Nat} {v : V} (hv : v ∈ r.voters (
     (hC : Majority (r.view v s) (r.view v s) C)
     (hX : ∀ X, r.Locked k v (s + 1) X → OneChain C X) : C ≤ r.vote (s + 1) v := by
   obtain ⟨H, hH, ⟨P, hP, rfl, he⟩ | ⟨-, he⟩⟩ := h.votes s v hv
-  · exact he ▸ (hH.aboveMajorities C hC hX).trans (h.onParent _ _ P hP)
+  · exact he ▸ (hH.aboveMajorities C hC hX).trans (h.onParent _ _ P hP).le
   · exact he ▸ hH.aboveMajorities C hC hX
 
 /-- A lock written for slot `j`. -/
@@ -143,7 +147,7 @@ theorem Locked.wrote {v : V} {s : Nat} {X : B} (h : r.Locked k v s X) :
 
 omit [Finite V] in
 /-- **The locks that a node holds are on one chain**, whatever happens: any two of them rest on its
-result of a common slot. So its head is well defined. -/
+result of a common slot. So a new lock never conflicts with one that is still held. -/
 theorem Follows.locks_chain (h : r.Follows k) {v : V} {s : Nat} {X Y : B} (hX : r.Locked k v s X)
     (hY : r.Locked k v s Y) : OneChain X Y := by
   obtain ⟨i, h1, h2, hX⟩ := hX.wrote
@@ -152,6 +156,88 @@ theorem Follows.locks_chain (h : r.Follows k) {v : V} {s : Nat} {X Y : B} (hX : 
   obtain ⟨R', hR', hYR⟩ := hY.2 (min i j) (by omega) (by omega)
   obtain rfl := Option.some.inj (hR.symm.trans hR')
   exact h.chain hXR hYR
+
+omit [OrderBot B] in
+/-- The blocks with a majority in one set of votes are finitely many, if every block has finitely
+many ancestors: each is an ancestor of a vote of a validator heard only once. -/
+theorem finite_majorities (fin : ∀ X : B, {Y | Y ≤ X}.Finite) {early all : Votes V B}
+    (h : early ⊆ all) : {C | Majority early all C}.Finite := by
+  classical
+  refine (Set.finite_iUnion (f := fun v : V => {C | v ∈ support early all C}) fun v => ?_).subset
+    fun C hC => ?_
+  · by_cases hv : ∃ X, (v, X) ∈ early
+    · obtain ⟨X, hX⟩ := hv
+      exact (fin X).subset fun C ⟨⟨Y, hY, hCY⟩, hone⟩ => hone Y X (h hY) (h hX) ▸ hCY
+    · exact Set.finite_empty.subset fun C ⟨⟨X, hX, _⟩, _⟩ => hv ⟨X, hX⟩
+  · obtain ⟨v, hv⟩ : (support early all C).Nonempty := by
+      by_contra hn
+      have hC : Majority early all C := hC
+      rw [Majority, Set.not_nonempty_iff_eq_empty.1 hn, Set.ncard_empty] at hC
+      omega
+    exact Set.mem_iUnion.2 ⟨v, hv⟩
+
+omit [OrderBot B] in
+/-- **A slot always has a result**: if some block has a majority, there is a highest one. -/
+theorem result_exists (tree : ∀ a b c : B, a ≤ c → b ≤ c → OneChain a b)
+    (fin : ∀ X : B, {Y | Y ≤ X}.Finite) {early all : Votes V B} (h : early ⊆ all) {C : B}
+    (hC : Majority early all C) :
+    ∃ R, Majority early all R ∧ ∀ D, Majority early all D → D ≤ R := by
+  obtain ⟨R, hR⟩ := (finite_majorities fin h).exists_maximal ⟨C, hC⟩
+  refine ⟨R, hR.1, fun D hD => ?_⟩
+  obtain ⟨X, h1, h2⟩ := share h h hD hR.1
+  exact (tree _ _ _ h1 h2).elim id fun h => hR.2 hD h
+
+/-- **A node always has a head**, on real block trees, where every block has finitely many
+ancestors. Its locks and votes determine it, so the voting rule can be followed. No rule is assumed. -/
+theorem head_exists (tree : ∀ a b c : B, a ≤ c → b ≤ c → OneChain a b)
+    (fin : ∀ X : B, {Y | Y ≤ X}.Finite) (v : V) (s : Nat) (votes : Votes V B) :
+    ∃ H, r.Head k v s votes H := by
+  let S : Set B := {⊥} ∪ {X | r.Locked k v s X} ∪
+    {C | Majority votes votes C ∧ ∀ X, r.Locked k v s X → OneChain C X}
+  have hlock : ∀ X Y, r.Locked k v s X → r.Locked k v s Y → OneChain X Y := by
+    intro X Y hX hY
+    obtain ⟨i, h1, h2, hX⟩ := hX.wrote
+    obtain ⟨j, h3, h4, hY⟩ := hY.wrote
+    obtain ⟨R, hR, hXR⟩ := hX.2 (min i j) (by omega) (by omega)
+    obtain ⟨R', hR', hYR⟩ := hY.2 (min i j) (by omega) (by omega)
+    obtain rfl := Option.some.inj (hR.symm.trans hR')
+    exact tree _ _ _ hXR hYR
+  have hS : S.Finite := by
+    refine ((Set.finite_singleton _).union ?_).union ((finite_majorities fin subset_rfl).subset
+      fun C hC => hC.1)
+    refine ((Set.finite_Iio s).biUnion (t := fun j => {X | ∃ R, r.result v j = some R ∧ X ≤ R})
+      fun j _ => ?_).subset fun X hX => ?_
+    · rcases r.result v j with _ | R
+      · exact Set.finite_empty.subset fun X ⟨R, hR, _⟩ => Option.some_ne_none R hR.symm
+      · exact (fin R).subset fun X ⟨R', hR, hX⟩ => Option.some.inj hR ▸ hX
+    · obtain ⟨j, h1, h2, hw⟩ := Locked.wrote hX
+      exact Set.mem_biUnion (Set.mem_Iio.2 (by omega : j < s)) (hw.2 j (by omega) le_rfl)
+  obtain ⟨H, hH⟩ := hS.exists_maximal ⟨⊥, Or.inl (Or.inl rfl)⟩
+  have top : ∀ X ∈ S, OneChain X H → X ≤ H := fun X hX h => h.elim id fun h => hH.2 hX h
+  refine ⟨H, fun X hX => top X (Or.inl (Or.inr hX)) ?_, fun C hC hl => top C (Or.inr ⟨hC, hl⟩) ?_,
+    ?_⟩
+  · rcases hH.1 with (rfl | h) | h
+    · exact Or.inr bot_le
+    · exact hlock X H hX h
+    · exact (h.2 X hX).symm
+  · rcases hH.1 with (rfl | h) | h
+    · exact Or.inr bot_le
+    · exact hl H h
+    · obtain ⟨X, h1, h2⟩ := share subset_rfl subset_rfl hC h.1
+      exact tree _ _ _ h1 h2
+  · exact hH.1.elim (fun h => h.elim Or.inl fun h => Or.inr (Or.inl h)) fun h => Or.inr (Or.inr h.1)
+
+omit [Finite V] in
+/-- **It has only one head.** -/
+theorem head_unique {v : V} {s : Nat} {votes : Votes V B} {H H' : B}
+    (h : r.Head k v s votes H) (h' : r.Head k v s votes H') : H = H' := by
+  have key : ∀ {H H' : B}, r.Head k v s votes H → r.Head k v s votes H' → H ≤ H' := by
+    intro H H' h h'
+    rcases h.isOne with rfl | hl | hm
+    · exact bot_le
+    · exact h'.aboveLocks H hl
+    · exact h'.aboveMajorities H hm fun X hX => Or.inr (h.aboveLocks X hX)
+  exact (key h h').antisymm (key h' h)
 
 /-- **All votes after a lock extend it**, once locks from before slot `g` have expired. -/
 theorem lock_followed (h : r.Follows k) (hk : 1 ≤ k) {g j s : Nat}
@@ -166,7 +252,7 @@ theorem lock_followed (h : r.Follows k) (hk : 1 ≤ k) {g j s : Nat}
   refine vote_majority h hv ?_ fun M hM => ?_
   · rcases Nat.lt_or_ge j t with hjt | hjt
     · exact majority_of_all h hgt (ih t (by omega) (fun i h1 h2 => hs i h1 (by omega)) hjt) hvt
-        ((h.keeps v t 2 3 (by omega)).trans Set.subset_union_left) (view_le v t h)
+        ((h.keeps t v hvt 2 3 (by omega)).trans Set.subset_union_left) (view_le h hvt)
     · obtain rfl : j = t := by omega
       obtain ⟨R, hR, hXR⟩ := hX.2 j (by omega) le_rfl
       exact view_majority h hgt hR hXR hvt
@@ -192,7 +278,7 @@ theorem confirm_followed (h : r.Follows k) {g s s' : Nat} (hs : ∀ i, g ≤ i �
   refine vote_majority h hv ?_ fun M hM => ?_
   · rcases Nat.lt_or_ge s t with hst | hst
     · exact majority_of_all h hgt (ih t (by omega) (fun i h1 h2 => hs i h1 (by omega)) hst) hvt
-        ((h.keeps v t 2 3 (by omega)).trans Set.subset_union_left) (view_le v t h)
+        ((h.keeps t v hvt 2 3 (by omega)).trans Set.subset_union_left) (view_le h hvt)
     · obtain rfl : s = t := by omega
       exact view_majority h hgt hR hC hvt
   · obtain ⟨i, h1, h2, hw⟩ := hM.wrote
@@ -219,7 +305,15 @@ theorem safe (h : r.Follows k) : r.Safe k := by
     · exact all_result h (hs s' (by omega))
         (confirm_followed h (fun i h1 _ => hs i h1) hgs hg hlt hR hC) hR' hC'
     · exact results_chain h (hs s hgs) hR hR' hC hC'
-  refine ⟨fun s' hss => confirm_followed h (fun i h1 _ => hs i h1) hgs hg hss hR hC, ?_⟩
+  have all : ∀ s' > s, r.AllVoteFor s' C := fun s' hss =>
+    confirm_followed h (fun i h1 _ => hs i h1) hgs hg hss hR hC
+  refine ⟨all, fun s' hss w hw => ⟨result_of_all h (hs s' (by omega)) (all s' hss) hw,
+    fun X hX => ?_⟩, ?_⟩
+  · obtain ⟨j, h1, h2, hw⟩ := hX.wrote
+    have h3 := hw.1
+    obtain ⟨x, hx⟩ := (hs s' (by omega)).voter
+    exact h.chain (all s' hss x hx) (lock_followed h (by omega) (g := g) (fun i h1 _ => hs i h1)
+      (by omega) (by omega) hw x hx)
   intro s' v' C' hs' ⟨⟨R', hR', hC'⟩, _⟩
   rcases le_total s s' with hle | hle
   · exact key ⟨hs, hgs, hg⟩ hle hR hC hR' hC'
@@ -243,7 +337,7 @@ theorem live (h : r.Follows k) : r.Live k := by
     exact lock_followed h (by omega) (g := g) (fun i h1 _ => hs i h1) (by omega) (by omega) hw
   have lockMaj : ∀ {w : V} {X : B}, r.Locked k w (s + 1) X →
       Majority (r.seen p s 4) (r.seen p s 4) X := fun hX =>
-    majority_of_all h hgood (followed le_rfl hX) hp (h.keeps p s 2 4 (by omega)) subset_rfl
+    majority_of_all h hgood (followed le_rfl hX) hp (h.keeps s p hp 2 4 (by omega)) subset_rfl
   have headMaj : ∀ {w : V} {H : B}, r.Head k w (s + 1) (r.seen p s 4) H →
       H = ⊥ ∨ Majority (r.seen p s 4) (r.seen p s 4) H := fun hH =>
     hH.isOne.imp_right fun h => h.elim lockMaj id
@@ -260,8 +354,9 @@ theorem live (h : r.Follows k) : r.Live k := by
     have hws := h.joined s hw
     have hrec := hgood.proposal p P hl w hws
     have hview : r.view w s = r.seen p s 4 := by
-      refine (Set.union_subset (hgood.relay w hws p hp 3 (by omega)) ?_).antisymm fun x hx =>
-        Or.inr ⟨hgood.relay p hp w hws 4 (by omega) hx, P, hrec, hD ▸ hx⟩
+      have h34 := hgood.relay w hws p hp 3 (by omega) (by omega)
+      refine (Set.union_subset h34 ?_).antisymm fun x hx =>
+        Or.inr ⟨hgood.relay p hp w hws 4 (by omega) (by omega) hx, P, hrec, hD ▸ hx⟩
       rintro x ⟨-, P', hP', hx⟩
       obtain rfl := Option.some.inj (hrec.symm.trans hP')
       exact hD ▸ hx
@@ -329,7 +424,8 @@ theorem outage_votes (h : r.Follows k) (O : r.Outage k m e) (hsm : s + k + 1 ≤
   rcases Nat.lt_or_ge e (t + 1) with he | he
   · have hwt := h.joined t hw
     refine vote_majority h hw (majority_of_all h (O.after t (by omega)) (ih t (by omega) (by omega))
-      hwt ((h.keeps w t 2 3 (by omega)).trans Set.subset_union_left) (view_le w t h)) fun X hX => ?_
+      hwt ((h.keeps t w hwt 2 3 (by omega)).trans Set.subset_union_left) (view_le h hwt))
+      fun X hX => ?_
     obtain ⟨j, h1, h2, hX⟩ := hX.wrote
     exact lock_chain h O (by omega) (by omega) (fun i h3 h4 => ih i (by omega) h3) hX
   · exact vote_locks h hw (locked_in h O hsm (fun i h1 h2 => early i h1 (by omega))
