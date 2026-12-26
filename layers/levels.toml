@@ -151,6 +151,14 @@ obligations = ["ConsensusLeanTest.Layers.Combined.TodayObligations", "ConsensusL
 proof = ["ConsensusLeanTest.Layers.Combined.TodayGlue"]
 features = ["fast-locks", "give-up", "finality", "limits", "walk"]
 
+[[level]]
+name = "today-optimistic"  # a design: its obligations are not proved
+above = ["today"]
+text = ["ConsensusLeanTest.Layers.Optimistic.Level"]
+obligations = ["ConsensusLeanTest.Layers.Optimistic.Obligations"]
+proof = []
+features = ["fast-locks", "give-up", "finality", "limits", "walk", "optimistic"]
+
 [[detail]]
 level = "generic"
 modules = ["ConsensusLeanTest.Layers.Generic.Model"]
@@ -206,3 +214,7 @@ modules = ["ConsensusLeanTest.Layers.Framed.Rule", "ConsensusLeanTest.Layers.Fra
 [[feature]]
 name = "walk"
 modules = ["ConsensusLeanTest.Layers.Walk.Rule", "ConsensusLeanTest.Layers.Walk.Level"]
+
+[[feature]]
+name = "optimistic"
+modules = ["ConsensusLeanTest.Layers.Optimistic.Rule", "ConsensusLeanTest.Layers.Optimistic.Level"]

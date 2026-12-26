@@ -263,6 +263,9 @@ public import ConsensusLeanTest.Layers.Node.Obligations
 public import ConsensusLeanTest.Layers.Node.ShortLocks
 public import ConsensusLeanTest.Layers.Node.SlowLocks
 public import ConsensusLeanTest.Layers.Node.Step
+public import ConsensusLeanTest.Layers.Optimistic.Level
+public import ConsensusLeanTest.Layers.Optimistic.Obligations
+public import ConsensusLeanTest.Layers.Optimistic.Rule
 public import ConsensusLeanTest.Layers.Paper.Anchor
 public import ConsensusLeanTest.Layers.Paper.Glue
 public import ConsensusLeanTest.Layers.Paper.Level
