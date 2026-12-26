@@ -17,6 +17,7 @@ What each of today's situations gives the chain, as named propositions:
 | `Healthy`: all awake | `HealthyStays` | who is up was up for the vote after each slot before |
 | `Outage`: `OutageNet`, the conditions with look-back | `OutageMapped` | an outage of the chain |
 | a leader that is ready | `Proposes` | it proposes |
+| an honest proposal that a node has | `OnParent` | the node has its block |
 
 `Sends` and `Voting` are what the nodes owe for it, and `Unforged` what signatures give. Today's
 condition on all validators (`SleepyOn`) is not used: the chain counts inside the committee only.
@@ -157,6 +158,15 @@ is the other half of luck, and the chain needs it only to make progress. -/
 def Proposes : Prop :=
   ∀ s, 0 < s → w.time s 0 ≤ w.point.horizon → ∀ p ∈ w.leader s,
     w.point.Ready w.catchUp p (w.time s 0) → ∃ m, (p, m) ∈ w.proposed s
+
+/-- **A proposal comes with its block** (`Chain.Run.Follows.onParent`, for honest proposers): a
+node that has received an honest proposal 1 delay into the slot has taken its block. This holds
+whatever the network does. The world has no words for a proposal of a faulty proposer: that a node
+takes such a proposal only with its block is a rule of the node, which gives its voting rule a
+block only once the store has it. -/
+def OnParent : Prop :=
+  w.Sends → w.Unforged → ∀ s v, w.point.HonestAt v (w.time s 1 - 1) → ∀ x ∈ w.received s v,
+    ∀ b, w.brings x.2 b → b ∈ w.taken v (w.time s 1 - 1)
 
 /-- **An outage of the chain**, as far as the run reaches (`Chain.Outcome.Outage`): the slots
 before `m` and from `e` on are good, slot `m` is on time, and whoever votes from `m + 1` to `e` was

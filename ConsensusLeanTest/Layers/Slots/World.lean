@@ -128,6 +128,13 @@ def asked (v : V) (s : Nat) : Set Tx :=
 (`Chain.Intake.has`). -/
 def has (v : V) (s : Nat) : Set Tx := {x | w.log.TxHeld v x (w.time s 0)}
 
+/-- **The honest proposals that a node has received** 1 delay into slot `s`, when it votes: it has
+the message, and the block that the message brings extends its root (`Chain.Run.received`, as far
+as honest proposers go). -/
+def received (s : Nat) (v : V) : Set (V × M) :=
+  {x | x ∈ w.proposed s ∧ w.log.Held w.point v x.2 (w.time s 1 - 1) ∧
+    ∀ b, w.brings x.2 b → b ∈ w.rooted v (w.time s 1 - 1)}
+
 /-- **A slot on time**, in the words of the chain (`Chain.Run.OnTime`, counting by number). -/
 structure OnTime (s : Nat) : Prop where
   /-- Votes cast 1 delay after the start are admitted after 2. -/

@@ -8,14 +8,14 @@ public section
 
 /-! # Today's situations give good slots
 
-The proofs of `Joined`, `Members`, `SleepyGood`, `SleepyReaches`, `HealthyGood`, `HealthyStays` and
-`OutageMapped`. A network that is prompt over a slot (`Prompt`) gives the three parts of a good slot
-that are about messages (`onTime_of_prompt`, `good_of_prompt`): it brings a message to a node, and
-the node admits the vote it carries, because the message came within the slot's window (`admitted`),
-and the block it brings (`took`). Today's network conditions are prompt: synchrony from `g` after
-`g`, and the network of an outage up to its start and from its end. The clause for transactions
-gives `SleepyReaches`. The fourth part, that the voters outnumber the others, is the committee
-condition of each situation. -/
+The proofs of `Joined`, `Members`, `OnParent`, `SleepyGood`, `SleepyReaches`, `HealthyGood`,
+`HealthyStays` and `OutageMapped`. A network that is prompt over a slot (`Prompt`) gives the three
+parts of a good slot that are about messages (`onTime_of_prompt`, `good_of_prompt`): it brings a
+message to a node, and the node admits the vote it carries, because the message came within the
+slot's window (`admitted`), and the block it brings (`took`). Today's network conditions are prompt:
+synchrony from `g` after `g`, and the network of an outage up to its start and from its end. The
+clause for transactions gives `SleepyReaches`. The fourth part, that the voters outnumber the
+others, is the committee condition of each situation. -/
 
 namespace Consensus.Layers.Slots.World
 
@@ -188,6 +188,12 @@ theorem took (hS : w.Sends) (hU : w.Unforged) {v u : V} {m : M} {b : B} {t D : T
   have hu' := honest_mono ht' hu
   obtain ⟨v', t₀, hs0, hv0, h0⟩ := sent_before hU (Or.inr ⟨b, hb⟩) hsent hv hsr hu'
   exact hS.takes u t' m b v' t₀ hb hs0 hv0 h0 hsr D ht' hu hr
+
+/-- **A proposal comes with its block.** -/
+theorem onParent : w.OnParent := by
+  intro hS hU s v hv x ⟨hx, hheld, hr⟩ b hb
+  obtain ⟨hq, hsent, -⟩ := hS.proposes s x hx
+  exact took hS hU hb hsent hq hv hheld (hr b hb)
 
 /-- **A block that one node has, all have a delay later.** If a node has taken a block and the
 network is prompt, an honest node that is awake for the delay has taken it too, unless its root is
