@@ -25,7 +25,7 @@ open Goldilocks Model Family FGProjection FGProjection.Calls FGProjection.RunCut
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
 
 /-- Every part of an object that the node has processed is in its view. -/
-private theorem part_in_view (rho : Model.Run (epbsFamily ep) E) {v : V} {i : Nat}
+theorem part_in_view (rho : Model.Run (epbsFamily ep) E) {v : V} {i : Nat}
     {o x : Wire.Object (Fintype.card V)} (ho : o ∈ (rho.stateBefore i v).st.seen)
     (hx : x ∈ o.parts) : x ∈ rho.ViewIdx v i := by
   have H := allParts_iff.mp ((held_iff.mp (held_stateBefore rho i v)).1 o ho) x hx
