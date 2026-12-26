@@ -23,9 +23,7 @@ object, and one relayed together with a block in the block's relay wrapper, with
 In both traces every labelled cut is an `fg_on_attestation(a)` call of an honest node, the
 honest set is `{1, 2}`, nobody signs, and there is no AC, block or restart cut. The current
 clause (an earlier processing counts, and `Δ ≤ Δ_F`) holds on `T1`, excludes `T2` at
-`Δ_F = 2` and holds on `T2` at `Δ_F = Δ = 3`. The positive check on an honest Goldilocks run,
-with signings and admissions, is `tickRun_syncOn`
-(`ConsensusLeanTest/Goldilocks/Runs/OneValidator/Premises`). -/
+`Δ_F = 2` and holds on `T2` at `Δ_F = Δ = 3`. -/
 
 namespace Consensus.Goldilocks.Test.AttPremise
 
