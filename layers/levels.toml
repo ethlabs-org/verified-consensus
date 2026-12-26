@@ -97,3 +97,14 @@ features = ["fast-locks"]
 [[feature]]
 name = "fast-locks"
 modules = ["ConsensusLeanTest.Layers.Modules.Feature.FastLocks"]
+
+[[level]]
+name = "E2-weights"
+text = ["ConsensusLeanTest.Layers.Modules.Level.Weighted"]
+obligations = ["ConsensusLeanTest.Layers.Modules.Chain.Obligations", "ConsensusLeanTest.Layers.Modules.Feature.SlowLocksObligations", "ConsensusLeanTest.Layers.Modules.Feature.ProposalsObligations"]
+proof = ["ConsensusLeanTest.Layers.Modules.Chain.Glue", "ConsensusLeanTest.Layers.Modules.Chain.CombineGlue", "ConsensusLeanTest.Layers.Modules.Feature.SlowLocksGlue", "ConsensusLeanTest.Layers.Modules.Feature.WeightsGlue", "ConsensusLeanTest.Layers.Modules.Level.WeightedGlue"]
+features = ["weights"]
+
+[[feature]]
+name = "weights"
+modules = ["ConsensusLeanTest.Layers.Modules.Feature.Weights"]
