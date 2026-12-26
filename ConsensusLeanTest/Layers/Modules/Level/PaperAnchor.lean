@@ -31,12 +31,11 @@ noncomputable def chain : Run V B where
       ((∃ P, r.received s v = some P ∧ P.parent = H ∧ r.vote s v = P.block) ∨
         (∀ P, r.received s v = some P → P.parent ≠ H) ∧ r.vote s v = H) then h.choose else ⊥
   result := r.result
-  locks v j := {L | (k ≤ j + 1 ∧ ∀ i, j < i + k → i ≤ j → ∃ R, r.result v i = some R ∧
-    L.block ≤ R) ∧ L.last = j + k}
+  locks v j s := {X | (k ≤ j + 1 ∧ ∀ i, j < i + k → i ≤ j → ∃ R, r.result v i = some R ∧ X ≤ R) ∧
+    s ≤ j + k}
 
 theorem locked {v : V} {s : Nat} {X : B} : (chain r k).Locked v s X ↔ r.Locked k v s X :=
-  ⟨fun ⟨j, h1, _, ⟨h2, h3⟩, h4, h5⟩ => ⟨j, h1, h3 ▸ h5, h2.1, h4 ▸ h2.2⟩,
-    fun ⟨j, h1, h2, h3, h4⟩ => ⟨j, h1, ⟨X, j + k⟩, ⟨⟨h3, h4⟩, rfl⟩, rfl, h2⟩⟩
+  ⟨fun ⟨j, h1, h2, h3⟩ => ⟨j, h1, h3, h2.1, h2.2⟩, fun ⟨j, h1, h2, h3, h4⟩ => ⟨j, h1, ⟨h3, h4⟩, h2⟩⟩
 
 theorem head_iff {v : V} {s : Nat} {votes : Votes V B} {H : B} :
     (chain r k).Head (design k) v s votes H ↔ r.Head k v (s + 1) votes H :=

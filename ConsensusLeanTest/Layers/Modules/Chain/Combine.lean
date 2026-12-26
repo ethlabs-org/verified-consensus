@@ -11,8 +11,8 @@ namespace Consensus.Layers.Modules
 
 variable {V B : Type} [PartialOrder B]
 
-/-- A node writes the locks of both rules. -/
-def LockRule.and (ρ ρ' : LockRule V B) : LockRule V B := fun r v j => ρ r v j ∪ ρ' r v j
+/-- A node has the locks of both rules. -/
+def LockRule.and (ρ ρ' : LockRule V B) : LockRule V B := fun r v j s => ρ r v j s ∪ ρ' r v j s
 
 /-- The terms, but only for runs that meet a condition. -/
 def Terms.given {V T P X : Type} {S : System V T P X} (A : Terms S) (cond : S.Run → Prop) :

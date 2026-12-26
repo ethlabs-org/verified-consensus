@@ -45,10 +45,10 @@ features = []
 [[level]]
 name = "G2-nodes"
 text = ["ConsensusLeanTest.Layers.Modules.Level.Nodes"]
-obligations = ["ConsensusLeanTest.Layers.Modules.Chain.Obligations", "ConsensusLeanTest.Layers.Modules.Feature.SlowLocksObligations", "ConsensusLeanTest.Layers.Modules.Feature.ProposalsObligations", "ConsensusLeanTest.Layers.Modules.Node.Obligations", "ConsensusLeanTest.Layers.Modules.Level.NodesObligations"]
-proof = ["ConsensusLeanTest.Layers.Modules.Chain.Glue", "ConsensusLeanTest.Layers.Modules.Feature.SlowLocksGlue", "ConsensusLeanTest.Layers.Modules.Level.PaperGlue", "ConsensusLeanTest.Layers.Modules.Node.Link", "ConsensusLeanTest.Layers.Modules.Node.Glue", "ConsensusLeanTest.Layers.Modules.Level.NodesGlue"]
+obligations = ["ConsensusLeanTest.Layers.Modules.Chain.Obligations", "ConsensusLeanTest.Layers.Modules.Feature.SlowLocksObligations", "ConsensusLeanTest.Layers.Modules.Feature.ProposalsObligations", "ConsensusLeanTest.Layers.Modules.Node.Obligations", "ConsensusLeanTest.Layers.Modules.Restart.Obligations", "ConsensusLeanTest.Layers.Modules.Feature.SlowLocksCodeObligations"]
+proof = ["ConsensusLeanTest.Layers.Modules.Chain.Glue", "ConsensusLeanTest.Layers.Modules.Feature.SlowLocksGlue", "ConsensusLeanTest.Layers.Modules.Level.PaperGlue", "ConsensusLeanTest.Layers.Modules.Generic.Compose", "ConsensusLeanTest.Layers.Modules.Restart.Link", "ConsensusLeanTest.Layers.Modules.Restart.Glue", "ConsensusLeanTest.Layers.Modules.Level.RestartsGlue", "ConsensusLeanTest.Layers.Modules.Node.Link", "ConsensusLeanTest.Layers.Modules.Node.Glue", "ConsensusLeanTest.Layers.Modules.Level.NodesGlue"]
 features = []
-above = ["node"]
+above = ["node", "restart"]
 
 [[level]]
 name = "G3-final"
@@ -148,7 +148,30 @@ features = ["weights", "lifetime", "two-proposers"]
 [[level]]
 name = "E7-nodes"
 text = ["ConsensusLeanTest.Layers.Modules.Level.NodesWeighted"]
-obligations = ["ConsensusLeanTest.Layers.Modules.Chain.Obligations", "ConsensusLeanTest.Layers.Modules.Feature.SlowLocksObligations", "ConsensusLeanTest.Layers.Modules.Feature.ProposalsObligations", "ConsensusLeanTest.Layers.Modules.Node.Obligations", "ConsensusLeanTest.Layers.Modules.Level.NodesObligations"]
-proof = ["ConsensusLeanTest.Layers.Modules.Chain.Glue", "ConsensusLeanTest.Layers.Modules.Feature.SlowLocksGlue", "ConsensusLeanTest.Layers.Modules.Feature.LifetimeGlue", "ConsensusLeanTest.Layers.Modules.Feature.WeightsGlue", "ConsensusLeanTest.Layers.Modules.Node.Link", "ConsensusLeanTest.Layers.Modules.Node.Glue", "ConsensusLeanTest.Layers.Modules.Level.NodesWeightedGlue"]
+obligations = ["ConsensusLeanTest.Layers.Modules.Chain.Obligations", "ConsensusLeanTest.Layers.Modules.Feature.SlowLocksObligations", "ConsensusLeanTest.Layers.Modules.Feature.ProposalsObligations", "ConsensusLeanTest.Layers.Modules.Node.Obligations", "ConsensusLeanTest.Layers.Modules.Restart.Obligations", "ConsensusLeanTest.Layers.Modules.Feature.SlowLocksCodeObligations"]
+proof = ["ConsensusLeanTest.Layers.Modules.Chain.Glue", "ConsensusLeanTest.Layers.Modules.Feature.SlowLocksGlue", "ConsensusLeanTest.Layers.Modules.Feature.LifetimeGlue", "ConsensusLeanTest.Layers.Modules.Feature.WeightsGlue", "ConsensusLeanTest.Layers.Modules.Restart.Link", "ConsensusLeanTest.Layers.Modules.Restart.Glue", "ConsensusLeanTest.Layers.Modules.Node.Link", "ConsensusLeanTest.Layers.Modules.Node.Glue", "ConsensusLeanTest.Layers.Modules.Level.NodesWeightedGlue"]
 features = ["weights"]
-above = ["node"]
+above = ["node", "restart"]
+
+[[level]]
+name = "S1-giving-up"
+text = ["ConsensusLeanTest.Layers.Modules.Level.GivingUp"]
+obligations = ["ConsensusLeanTest.Layers.Modules.Chain.Obligations", "ConsensusLeanTest.Layers.Modules.Feature.SlowLocksObligations", "ConsensusLeanTest.Layers.Modules.Feature.ProposalsObligations", "ConsensusLeanTest.Layers.Modules.Feature.GiveUpObligations"]
+proof = ["ConsensusLeanTest.Layers.Modules.Chain.Glue", "ConsensusLeanTest.Layers.Modules.Chain.CombineGlue", "ConsensusLeanTest.Layers.Modules.Feature.SlowLocksGlue", "ConsensusLeanTest.Layers.Modules.Feature.FastLocksGlue", "ConsensusLeanTest.Layers.Modules.Feature.GiveUpGlue", "ConsensusLeanTest.Layers.Modules.Level.GivingUpGlue"]
+features = ["fast-locks", "give-up"]
+
+[[feature]]
+name = "give-up"
+modules = ["ConsensusLeanTest.Layers.Modules.Feature.GiveUp"]
+
+[[detail]]
+level = "restart"
+modules = ["ConsensusLeanTest.Layers.Modules.Restart.Memory", "ConsensusLeanTest.Layers.Modules.Restart.Run", "ConsensusLeanTest.Layers.Modules.Feature.SlowLocksCode", "ConsensusLeanTest.Layers.Modules.Level.Restarts"]
+
+[[level]]
+name = "S2-restarts"
+text = ["ConsensusLeanTest.Layers.Modules.Level.Restarts"]
+obligations = ["ConsensusLeanTest.Layers.Modules.Chain.Obligations", "ConsensusLeanTest.Layers.Modules.Feature.SlowLocksObligations", "ConsensusLeanTest.Layers.Modules.Feature.ProposalsObligations", "ConsensusLeanTest.Layers.Modules.Restart.Obligations", "ConsensusLeanTest.Layers.Modules.Feature.SlowLocksCodeObligations"]
+proof = ["ConsensusLeanTest.Layers.Modules.Chain.Glue", "ConsensusLeanTest.Layers.Modules.Feature.SlowLocksGlue", "ConsensusLeanTest.Layers.Modules.Level.PaperGlue", "ConsensusLeanTest.Layers.Modules.Restart.Link", "ConsensusLeanTest.Layers.Modules.Restart.Glue", "ConsensusLeanTest.Layers.Modules.Level.RestartsGlue"]
+features = []
+above = ["restart"]

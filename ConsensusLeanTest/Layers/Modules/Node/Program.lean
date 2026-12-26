@@ -1,5 +1,6 @@
 module
 public import ConsensusLeanTest.Layers.Modules.Feature.Proposals
+public import ConsensusLeanTest.Layers.Modules.Restart.Memory
 
 @[expose] public section
 
@@ -25,34 +26,16 @@ structure Stored (V B : Type) where
   block : B
   delay : Nat
 
-/-- What a node stores. -/
-structure State (V B : Type) where
-  /-- The time of its last step, and since when it has been awake without a break. -/
-  now : Nat
+/-- What a node stores: its memory from slot to slot, and what it has of this slot and the last. -/
+structure State (V B : Type) extends Memory B where
+  /-- The time after its last step, and since when it has been awake without a break. -/
+  next : Nat
   since : Nat
   /-- The votes of this slot and the last one, and the proposals of this slot. -/
   votes : Set (Stored V B)
   proposals : Set (Proposal V B)
-  /-- Recent results and locks, each a block with its slot. -/
-  results : List (Nat × B)
-  locks : List (Nat × B)
-
-/-- What differs between the programs of the family. -/
-structure Code (V B : Type) where
-  /-- How much a set of validators counts in a slot. -/
-  size : Nat → Set V → Nat
-  /-- How many results are kept, and the block to lock on after a slot, given these results. -/
-  keep : Nat
-  lock : (Nat → Option B) → Nat → Option B
-  /-- For how many slots a lock binds. -/
-  life : Nat
 
 noncomputable section
-
-open Classical in
-/-- The highest block with a property, if there is one. -/
-def highest (p : B → Prop) : Option B :=
-  if h : ∃ X, p X ∧ ∀ Y, p Y → Y ≤ X then some h.choose else none
 
 namespace State
 
@@ -61,13 +44,6 @@ variable (st : State V B)
 /-- The stored votes of slot `s` that arrived within `d` delays. -/
 def votesBy (s d : Nat) : Votes V B :=
   {x | ∃ y ∈ st.votes, y.slot = s ∧ y.delay ≤ d ∧ x = (y.voter, y.block)}
-
-/-- The result of slot `i`, if it is stored. -/
-def result (i : Nat) : Option B := (st.results.find? (·.1 = i)).map Prod.snd
-
-/-- `X` is a stored lock that binds the vote of slot `s`. -/
-def Bound (c : Code V B) (s : Nat) (X : B) : Prop :=
-  ∃ x ∈ st.locks, x.2 = X ∧ x.1 + 2 ≤ s ∧ s ≤ x.1 + c.life
 
 open Classical in
 /-- The only proposal of the slot that arrived. -/
@@ -95,24 +71,24 @@ def ballot (c : Code V B) (s : Nat) : B := match st.proposal with
 def propose (c : Code V B) (s : Nat) (X : B) : Proposal V B :=
   ⟨X, st.head c s (st.votesBy s 4), st.votesBy s 4⟩
 
-/-- **The end of slot `j`**: take its result, write a lock, and drop old results and locks. -/
+/-- **The end of slot `j`**: take its result and record it. -/
 def finish (c : Code V B) (j : Nat) : State V B :=
-  let result := highest (Majority (c.size j) (st.votesBy j 2) (st.votesBy j 6))
-  let st := { st with
-    results := (result.map (j, ·)).toList ++ st.results.filter fun x : Nat × B => j < x.1 + c.keep }
-  { st with
-    locks := ((c.lock st.result j).map (j, ·)).toList ++
-      st.locks.filter fun x : Nat × B => j + 1 ≤ x.1 + c.life }
+  { st with toMemory := st.record c j (highest (Majority (c.size j) (st.votesBy j 2)
+    (st.votesBy j 6))) }
+
+/-- A node that was not awake at the time before `n` has restarted: it has only its locks. -/
+def wake (n : Nat) : State V B :=
+  if st.next = n then st else ⟨st.restart, n, n, ∅, ∅⟩
 
 /-- **One step** at time `n`, with the messages that arrive then. A node takes the result of a slot
 only if it has been awake since the slot began. -/
 def step (c : Code V B) (n : Nat) (inbox : Set (Msg V B)) : State V B :=
+  let st := st.wake n
   let st : State V B := { st with
-    now := n
-    since := if st.now + 1 = n then st.since else n
+    next := n + 1
     votes := {x | n / 4 ≤ x.slot + 1 ∧ (x ∈ st.votes ∨
       .vote x.voter x.slot x.block ∈ inbox ∧ 4 * x.slot + x.delay = n)}
-    proposals := {P | st.now / 4 = n / 4 ∧ P ∈ st.proposals ∨ .propose (n / 4) P ∈ inbox} }
+    proposals := {P | n % 4 ≠ 0 ∧ P ∈ st.proposals ∨ .propose (n / 4) P ∈ inbox} }
   if n % 4 = 2 ∧ 6 ≤ n ∧ st.since + 6 ≤ n then st.finish c (n / 4 - 1) else st
 
 /-- **The output** after slot `s`: `C` is below its result and on one chain with the locks. -/
@@ -122,7 +98,7 @@ def Confirms (c : Code V B) (s : Nat) (C : B) : Prop :=
 end State
 
 /-- A node starts with nothing. -/
-def start : State V B := ⟨0, 0, ∅, ∅, [], []⟩
+def start : State V B := ⟨⟨[], []⟩, 0, 0, ∅, ∅⟩
 
 end
 

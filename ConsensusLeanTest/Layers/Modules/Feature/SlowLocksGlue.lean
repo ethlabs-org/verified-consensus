@@ -12,13 +12,15 @@ section Laws
 
 variable {V B : Type} [PartialOrder B] {k : Nat}
 
-theorem rooted : (slow k : LockRule V B).Rooted k := fun _ _ _ _ hL => hL.1
+theorem rooted : (slow k : LockRule V B).Rooted k := fun _ _ _ _ _ hX => hX.1
 
-theorem backed (hk : 1 ≤ k) : (slow k : LockRule V B).Backed k := fun _ _ j _ hL =>
-  ⟨hL.2.le, hL.1.2 j (by omega) le_rfl⟩
+theorem backed (hk : 1 ≤ k) : (slow k : LockRule V B).Backed k := fun _ _ j _ _ hX =>
+  ⟨hX.2, hX.1.2 j (by omega) le_rfl⟩
 
-theorem covers : (slow k : LockRule V B).Covers k k := fun _ _ j X h => ⟨⟨X, j + k⟩, ⟨h, rfl⟩, rfl,
-  le_rfl⟩
+theorem shrinks : (slow k : LockRule V B).Shrinks := fun _ _ _ _ _ h _ hX => ⟨hX.1, h.trans hX.2⟩
+
+theorem covers [OrderBot B] {D : Design V B} {during : Run V B → Prop} :
+    (slow k : LockRule V B).Covers D during k k := fun _ _ _ _ _ _ _ h _ hs _ => ⟨h, hs⟩
 
 end Laws
 
@@ -26,7 +28,7 @@ variable {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {k : Nat}
 
 theorem sound (fits : Fits) (steady : Steady) (hk : 2 ≤ k) {D : Design V B}
     (hD : ∀ s, Measure (D.size s)) : (slow k : LockRule V B).Sound D (fun _ => True) k :=
-  ⟨backed (by omega), fits V B k hk, steady V B k D hD⟩
+  ⟨backed (by omega), shrinks, fits V B k hk, steady V B k D hD⟩
 
 /-- Safety, with any way to count. -/
 theorem safe (start : Chain.SafeFromStart) (again : Chain.SafeAgain) (hk : 2 ≤ k)

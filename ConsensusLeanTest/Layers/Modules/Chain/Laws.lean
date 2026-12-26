@@ -23,32 +23,38 @@ namespace LockRule
 variable (ρ : LockRule V B)
 
 /-- A lock is on a block below the result of its slot, and lasts at most `l` slots. -/
-def Backed (l : Nat) : Prop := ∀ r v j, ∀ L ∈ ρ r v j,
-  L.last ≤ j + l ∧ ∃ R, r.result v j = some R ∧ L.block ≤ R
+def Backed (l : Nat) : Prop := ∀ r v j s, ∀ X ∈ ρ r v j s,
+  s ≤ j + l ∧ ∃ R, r.result v j = some R ∧ X ≤ R
 
-/-- A new lock is on one chain with all locks that the node still holds, by whatever rule they were
-written, if these are backed and last at most `l` slots. -/
+/-- A lock never comes to hold more: what it holds in a slot, it held in the slots before. -/
+def Shrinks : Prop := ∀ r v j s s', s' ≤ s → ρ r v j s ⊆ ρ r v j s'
+
+/-- A lock is on one chain with all locks that the node wrote before and still holds, by whatever
+rule, if these are backed, last at most `l` slots, and shrink. -/
 def Fits (l : Nat) : Prop := ∀ r v, (∀ a b c : B, a ≤ c → b ≤ c → OneChain a b) →
-  (∀ i, ∀ M ∈ r.locks v i, M.last ≤ i + l ∧ ∃ R, r.result v i = some R ∧ M.block ≤ R) →
-  ∀ j, ∀ L ∈ ρ r v j, ∀ i ≤ j, ∀ M ∈ r.locks v i, i = j ∨ j + 2 ≤ M.last →
-    OneChain L.block M.block
+  (∀ i s, ∀ Y ∈ r.locks v i s, s ≤ i + l ∧ ∃ R, r.result v i = some R ∧ Y ≤ R) →
+  (∀ i s s', s' ≤ s → r.locks v i s ⊆ r.locks v i s') →
+  ∀ j s, j + 2 ≤ s → ∀ X ∈ ρ r v j s, ∀ i ≤ j, ∀ Y ∈ r.locks v i s, OneChain X Y
 
 /-- A lock rests on `k` results in a row. -/
-def Rooted (k : Nat) : Prop := ∀ r v j, ∀ L ∈ ρ r v j, r.Rests k v j L.block
+def Rooted (k : Nat) : Prop := ∀ r v j s, ∀ X ∈ ρ r v j s, r.Rests k v j X
 
-/-- `k` results in a row for a block give a lock on it for `l` slots. -/
-def Covers (k l : Nat) : Prop := ∀ r v j X, r.Rests k v j X →
-  ∃ L ∈ ρ r v j, L.block = X ∧ j + l ≤ L.last
+/-- `k` results in a row for a block give a lock on it for `l` slots, as long as all vote for the
+block. The run follows design `D` and meets the condition `during`. -/
+def Covers (D : Design V B) (during : Run V B → Prop) (k l : Nat) : Prop :=
+  ∀ r : Run V B, r.Follows D → during r → ∀ v j s X, r.Rests k v j X → j + 2 ≤ s → s ≤ j + l →
+    (∀ t, j < t → t < s → r.AllVoteFor t X) → X ∈ ρ r v j s
 
-/-- While all vote for `C`, no lock is written against it, if one of the last `k` slots was good.
-The run follows design `D` and meets the condition `during`. -/
+/-- While all vote for `C`, no lock is written against it, if one of the last `k` slots was good. -/
 def Steady (D : Design V B) (during : Run V B → Prop) (k : Nat) : Prop :=
   ∀ r : Run V B, r.Follows D → during r → ∀ s j C, (∀ i, s < i → i ≤ j → r.AllVoteFor i C) →
-    (∃ i, s < i ∧ i ≤ j ∧ j < i + k ∧ r.Good D i) → ∀ v, ∀ L ∈ ρ r v j, OneChain C L.block
+    (∃ i, s < i ∧ i ≤ j ∧ j < i + k ∧ r.Good D i) → ∀ v s', ∀ X ∈ ρ r v j s', OneChain C X
 
-/-- What every lock rule must have, also beside others: locks are backed, fit, and are steady. -/
+/-- What every lock rule must have, also beside others: locks are backed, shrink, fit, and are
+steady. -/
 structure Sound (D : Design V B) (during : Run V B → Prop) (k : Nat) : Prop where
   backed : ρ.Backed k
+  shrinks : ρ.Shrinks
   fits : ρ.Fits k
   steady : ρ.Steady D during k
 

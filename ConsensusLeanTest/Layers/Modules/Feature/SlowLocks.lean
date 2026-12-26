@@ -13,7 +13,7 @@ variable {V B : Type} [PartialOrder B]
 
 /-- **Slow locks.** The lock after slot `j` binds votes in slots `j + 2` to `j + k`. Locks need
 `k ≥ 2`. -/
-def slow (k : Nat) : LockRule V B := fun r v j => {L | r.Rests k v j L.block ∧ L.last = j + k}
+def slow (k : Nat) : LockRule V B := fun r v j s => {X | r.Rests k v j X ∧ s ≤ j + k}
 
 end Consensus.Layers.Modules
 end

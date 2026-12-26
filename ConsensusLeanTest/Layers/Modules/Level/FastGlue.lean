@@ -25,7 +25,8 @@ theorem offers {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {committee 
     (Slow.sound fits steady (by omega) hs).and (Fast.sound hs hk)
   simp only [true_and] at sound
   have safe := fun r : Led D => start V B D k hs sound.backed r.chain r.follows
-  exact Modules.offers head survives hs (by omega) le_rfl sound Slow.covers.and (·.follows) safe
+  exact Modules.offers head survives hs (by omega) le_rfl sound
+    (Slow.covers.and fun _ _ => trivial) (·.follows) safe
     fun r => progress V B D _ hs r (safe r) fun g s h => ⟨h.2 s, h⟩
 
 theorem claims (head : Chain.HeadExists) (start : Chain.SafeFromStart)
