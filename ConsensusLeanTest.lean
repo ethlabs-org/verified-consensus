@@ -171,6 +171,8 @@ public import ConsensusLeanTest.Layers.Modules.Chain.Laws
 public import ConsensusLeanTest.Layers.Modules.Chain.Obligations
 public import ConsensusLeanTest.Layers.Modules.Chain.Run
 public import ConsensusLeanTest.Layers.Modules.Chain.Terms
+public import ConsensusLeanTest.Layers.Modules.Checks.Chain
+public import ConsensusLeanTest.Layers.Modules.Checks.Heads
 public import ConsensusLeanTest.Layers.Modules.Feature.ChangingSet
 public import ConsensusLeanTest.Layers.Modules.Feature.ChangingSetGlue
 public import ConsensusLeanTest.Layers.Modules.Feature.ChangingSetObligations
@@ -227,8 +229,6 @@ public import ConsensusLeanTest.Layers.Modules.Node.Link
 public import ConsensusLeanTest.Layers.Modules.Node.Obligations
 public import ConsensusLeanTest.Layers.Modules.Node.Program
 public import ConsensusLeanTest.Layers.Modules.Node.Run
-public import ConsensusLeanTest.Layers.Modules.Proofs.Chain
-public import ConsensusLeanTest.Layers.Modules.Proofs.Heads
 public import ConsensusLeanTest.Layers.Modules.Slots.Draws
 public import ConsensusLeanTest.Layers.Modules.Slots.Today
 public import ConsensusLeanTest.MilestoneAxioms
