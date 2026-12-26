@@ -26,9 +26,9 @@ node then walks from its highest live lock along the votes of the last slot whos
   rule out the block, and no live lock is against it. It asks nothing about the votes' slot or about
   what else is in the lock store.
 * `readAt` gives the state that a user reads as one of the run of nodes, between two calls.
-* `locks_voted` is about the live locks in such a state: everybody voted for them.
+* `locks_fit` is about the live locks in such a state: none is against a block that fits the node.
 * `head_has` puts them together: today's head extends all that everybody voted for in the slot
-  whose votes give it (`TodayCalls.Reads`).
+  whose votes give it, if it fits the node (`TodayCalls.Fits`).
 * `shown_iff` says what the output is made of. -/
 
 namespace Consensus.Layers.Slots.TodayRun
@@ -253,25 +253,25 @@ theorem readAt (hc : Clean S rho) (c Y η : Time) {v : V} {σ : Time} {T k : Nat
 
 /-! ## Locks -/
 
-/-- **Everybody voted for a lock that is still live**, in the last slot whose votes are due. This
-is all that the head needs of the locks. -/
-theorem locks_voted (hc : Clean S rho) {c Y η : Time} {v : V} {t k i g : Nat}
+/-- **No live lock is against a block that fits the node.** This is all that the head needs of the
+locks. -/
+theorem locks_fit (hc : Clean S rho) {c Y η : Time} {v : V} {t k i : Nat} {C : Name S rho hn}
     (hR : ReadAt (S := S) (rho := rho) (hn := hn) c Y η v t k i)
-    (H : TodayCalls.Reads (run S rho hn c Y η) g (slotAt t))
-    (hup : v ∈ (run S rho hn c Y η).upTo (slotAt t - 1) 6)
-    (hups : ∀ i, g ≤ i → i < slotAt t → v ∈ (run S rho hn c Y η).upTo i 5) :
+    (hf : TodayCalls.Fits (run S rho hn c Y η) v t i C) :
     let n := (simTraceAt S rho hn).state (rho.ownKey v) k
     ∀ l ∈ n.ac.locks, t / 4 ≤ l.expiry → ∀ B ∈ n.fg.toFrame.tree, B.root = l.block →
-      (run S rho hn c Y η).outcome.AllVoteFor (slotAt t) ⟨B.root⟩ := by
+      OneChain C ⟨B.root⟩ := by
   intro n l hl he B hB e
   have hs := hR.sees hc
+  obtain ⟨_, hV⟩ := blocksValid hc
   rw [e]
   by_cases hb : (⟨l.block⟩ : Name S rho hn) = ⊥
   · rw [hb]
-    exact fun _ _ => bot_le
+    exact .inr bot_le
   obtain ⟨j, L, h3, h4, h5⟩ := lock_of hR.agree hl (by rwa [Nat.add_sub_cancel]) hb
     (e ▸ (hs.le _ hs.ok.rooted.1 B hB).2 (hs.ok.rooted.2 B hB))
-  exact fun y hy => h5.trans (H.locks v hup hups t i rfl L ⟨j, h3, h4 ▸ he⟩ y hy)
+  exact (hf.locks L ⟨j, h3, h4 ▸ he⟩).elim (fun h => hV.rules.tree _ _ _ h h5)
+    fun h => .inr (h5.trans h)
 
 /-! ## The head -/
 
@@ -363,25 +363,28 @@ theorem slot_le_of_has (hc : Clean S rho) (hV : (text S rho hn).Valid) {c Y η :
 
 /-- **Today's head extends what everybody voted for** in the slot whose votes give it, in every
 state between two calls. The clock `τ` of the node is in the step. Of the locks it only matters that
-everybody voted for the live ones (`locks_voted`). -/
+no live one is against the block (`locks_fit`). -/
 theorem head_has (hc : Clean S rho) (hV : (text S rho hn).Valid) {c Y η : Time} {v : V}
-    {τ : Time} {t k i g : Nat}
-    (h1 : time E t ≤ τ) (h2 : τ < time E (t + 1)) (ht : 2 ≤ t)
+    (hfol : (run S rho hn c Y η).Follows) {τ : Time} {t k i j : Nat} {C : Name S rho hn}
+    (h1 : time E t ≤ τ) (h2 : τ < time E (t + 1))
     (hR : ReadAt (S := S) (rho := rho) (hn := hn) c Y η v t k i)
-    (H : TodayCalls.Reads (run S rho hn c Y η) g (slotAt t))
-    (hup : v ∈ (run S rho hn c Y η).upTo (slotAt t) 2)
-    (hno : ∀ τ, 4 * slotAt t + 2 < τ → .restart ∉ (run S rho hn c Y η).calls v τ)
+    (R : TodayCalls.Reader (run S rho hn c Y η) v t i j)
+    (hon : (run S rho hn c Y η).outcome.onTime j)
+    (hC : (run S rho hn c Y η).outcome.AllVoteFor j C)
+    (hroot : OneChain C ((run S rho hn c Y η).within v t i).known.root)
+    (hfit : C ∈ ((run S rho hn c Y η).within v t i).known.chains →
+      ((run S rho hn c Y η).within v t i).limits.Fits C)
     (hl : let n := (simTraceAt S rho hn).state (rho.ownKey v) k
       ∀ l ∈ n.ac.locks, t / 4 ≤ l.expiry → ∀ B ∈ n.fg.toFrame.tree, B.root = l.block →
-        (run S rho hn c Y η).outcome.AllVoteFor (slotAt t) ⟨B.root⟩)
-    {C : Name S rho hn} (hC : (run S rho hn c Y η).outcome.AllVoteFor (slotAt t) C) :
+        OneChain C ⟨B.root⟩) :
     let n := (simTraceAt S rho hn).state (rho.ownKey v) k
     C ≤ headOf S rho hn n.ac n.fg.toFrame τ := by
+  obtain ⟨t1, t2⟩ := R.slot
+  obtain rfl : j = slotAt t := by unfold slotAt; omega
   have h0 := (time_nonneg (E := E) t).trans h1
   have hw : Within E (t + 1) τ := ⟨time_step (E := E) t ▸ h1, h2⟩
   have hsl := hw.slot (S := S) (hn := hn) h0
   rw [Nat.add_sub_cancel] at hsl
-  obtain ⟨t1, t2⟩ : 4 * slotAt t + 2 ≤ t ∧ t ≤ 4 * slotAt t + 5 := by unfold slotAt; omega
   have hs := hR.sees hc
   have hag := hR.agree
   -- all calls came before the end of the step
@@ -396,20 +399,20 @@ theorem head_has (hc : Clean S rho) (hV : (text S rho hn).Valid) {c Y η : Time}
   have hF : ∀ l ∈ ((simTraceAt S rho hn).state (rho.ownKey v) k).ac.locks,
       AC.Lock.LiveAt (par E S hn) l τ → ∀ B ∈ ((simTraceAt S rho hn).state (rho.ownKey v)
         k).fg.toFrame.tree, B.root = l.block → OneChain C ⟨B.root⟩ :=
-    fun l h3 hlive B hB e => H.one _ _ hC (hl l h3 (hsl.symm.trans_le hlive) B hB e)
+    fun l h3 hlive B hB e => hl l h3 (hsl.symm.trans_le hlive) B hB e
   -- the root is followed, and so below the head
   have hhd : AC.acHead (par E S hn) ((simTraceAt S rho hn).state (rho.ownKey v) k).ac
       ((simTraceAt S rho hn).state (rho.ownKey v) k).fg.toFrame τ ∈ _ :=
     AC.getHead_mem hs.ok (fun _ h => h.1) _ _ _ _
-  rcases H.one _ _ hC (H.root v t i t2) with hr | hr
+  rcases hroot with hr | hr
   · exact hr.trans ((hs.chains _).2 ⟨_, hhd, rfl⟩).2
-  have hm := H.majority C hC v hup hno t i t1 t2
-  have hfit := H.fits v hup t i t1 t2 C (H.has C hC v hup t i t1) fun X hX => H.one _ _ hC hX
-  obtain ⟨B, hB, e⟩ := (hs.chains C).1 ⟨H.has C hC v hup t i t1, hr⟩
+  obtain ⟨hin, hm⟩ := R.majority hfol hon hC hr
+  have hfit := hfit hin
+  obtain ⟨B, hB, e⟩ := (hs.chains C).1 ⟨hin, hr⟩
   obtain rfl : (⟨B.root⟩ : Name S rho hn) = C := Name.ext e
   refine (hs.le B hB _ hhd).2 ?_
   unfold AC.acHead
-  rw [latest_eq h1 h2 ht]
+  rw [latest_eq h1 h2 (by omega)]
   dsimp only
   obtain ⟨L, hL, hsub, hmL⟩ := by
     refine latest_majority hs (pools hc k hlt)

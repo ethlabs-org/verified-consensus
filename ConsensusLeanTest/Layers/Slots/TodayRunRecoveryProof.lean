@@ -222,19 +222,25 @@ theorem upToCut_prefix {T a b : Nat} (hab : a ≤ b) :
     · exact ⟨l ++ took S rho hn b, by rw [upToCut_in h, hl, List.append_assoc]⟩
     · exact ⟨l, by rw [upToCut_out h, hl]⟩
 
-/-- The state here at a cut within a step is one between two calls. -/
-theorem fold_within (hc : Clean S rho) :
-    (upToCut S rho hn v (t + 1) i).foldl (TodayCalls.State.take (t + 1))
-        ((run S rho hn c W η).state v t) =
-      (run S rho hn c W η).within v t (upToCut S rho hn v (t + 1) i).length := by
+/-- The calls of a step before a cut are the first calls of the step. -/
+theorem step_prefix (hc : Clean S rho) :
+    ∃ l, (run S rho hn c W η).step v t = upToCut S rho hn v (t + 1) i ++ l := by
   obtain ⟨l, hl⟩ := upToCut_prefix (S := S) (rho := rho) (hn := hn) (v := v) (T := t + 1)
     (le_max_left i (cutMap S rho hn rho.events.length))
   have hstep := step_eq (c := c) (W := W) (η := η) (T := t) (v := v) hc
     (b := max i (cutMap S rho hn rho.events.length)) fun j h1 ⟨l, hl⟩ =>
       absurd (lt_cuts S rho hn (by rw [hl.2]; exact nofun))
         (not_lt.2 ((le_max_right _ _).trans h1))
+  exact ⟨l, hstep.trans hl⟩
+
+/-- The state here at a cut within a step is one between two calls. -/
+theorem fold_within (hc : Clean S rho) :
+    (upToCut S rho hn v (t + 1) i).foldl (TodayCalls.State.take (t + 1))
+        ((run S rho hn c W η).state v t) =
+      (run S rho hn c W η).within v t (upToCut S rho hn v (t + 1) i).length := by
+  obtain ⟨l, hl⟩ := step_prefix (c := c) (W := W) (η := η) (v := v) (t := t) (i := i) hc
   unfold TodayCalls.Run.within
-  rw [hstep, hl, List.take_left]
+  rw [hl, List.take_left]
 
 /-- **A lock that the engine's node has stored at some cut** is one that the node here holds in the
 same step or the one before, on the same block or above. -/

@@ -164,8 +164,8 @@ private theorem write_some [Ordered S rho hn] {c Y η : Time}
     Node.LockState.locks ((protocol S rho hn c Y η).keeper.write m.locks m.limits j note) =
       (fun x => (x.1, m.limits.pull x.2 x.2)) '' withNew m j note := ite_eq_right h
 
-/-- **What a node here finds when today's node counts slot `s`**: the same result, the same locks
-against it, and it was up for the whole slot. -/
+/-- **What a node here finds when today's node counts slot `s`**: the same result, and, if there is
+one, the same locks against each block. And it was up for the whole slot. -/
 theorem count_at [Ordered S rho hn] {c W η : Time} (hc : Clean S rho) {v : V} {j s : Nat}
     {ℓ : ACLabel (goldilocksNode (params (E := E) S hn))}
     (hℓ : (simTraceAt S rho hn).CallAt (rho.ownKey v) j (.ac ℓ)) (hcall : ℓ.call = .tick)
@@ -177,10 +177,10 @@ theorem count_at [Ordered S rho hn] {c W η : Time} (hc : Clean S rho) {v : V} {
     v ∈ (run S rho hn c W η).upTo s 6 ∧ m.result = resultOf n s ∧
       SameKnown (rho := rho) n m.known ∧
       ∀ R, AC.getConfirmation (par E S hn) n.ac n.fg.toFrame s = some R →
-        ((∀ X ∈ (protocol S rho hn c W η).keeper.binds m.locks s,
-          Chain.OneChain (⟨R.root⟩ : Name S rho hn) X) ↔
+        ∀ C ∈ n.fg.toFrame.tree, ((∀ X ∈ (protocol S rho hn c W η).keeper.binds m.locks s,
+          Chain.OneChain (⟨C.root⟩ : Name S rho hn) X) ↔
           ¬ AC.conflictsWithLock (par E S hn) n.ac.locks n.fg.toFrame
-            ((simTraceAt S rho hn).time j) R) := by
+            ((simTraceAt S rho hn).time j) C) := by
   have hv : rho.ExecutionValid := ⟨hc.valid, hc.signed⟩
   have h0 := simTraceAt_time_nonneg S rho hn hc.valid j
   have hy := simTraceAt_call_honest S rho hn hc.valid hℓ
@@ -242,14 +242,14 @@ theorem count_at [Ordered S rho hn] {c W η : Time} (hc : Clean S rho) {v : V} {
       · exact hno (4 * s + (6 - (d + 1)) + 1) (by omega) (by omega) (by rw [h']; exact .head _)
   intro n m
   have hm : m = _ := hst
-  refine ⟨⟨fun t h1 h2 => ?_, hno⟩, by rw [hm], by rw [hm]; exact h.known, fun R hG => ?_⟩
+  refine ⟨⟨fun t h1 h2 => ?_, hno⟩, by rw [hm], by rw [hm]; exact h.known, fun R hG C hC => ?_⟩
   · have := hups (4 * s + 6 - t) (by omega)
     rwa [show 4 * s + (6 - (4 * s + 6 - t)) = t by omega] at this
   · have hres : resultOf n s = some (⟨R.root⟩ : Name S rho hn) := by
       unfold resultOf
       rw [hG]
       rfl
-    rw [hm, ← conflicts_iff hs h.locks hin hsl (AC.deepest_mem hG).1.1]
+    rw [hm, ← conflicts_iff hs h.locks hin hsl hC]
     dsimp only
     rw [hres]
     constructor
@@ -271,7 +271,7 @@ theorem confirms_count [Ordered S rho hn] {c W η : Time} (hc : Clean S rho) {v 
     (run S rho hn c W η).outcome.confirms v s ⟨R.root⟩ := by
   obtain ⟨⟨ℓ, hℓ, hcall⟩, ht, hj, hG, hnv⟩ := h
   obtain ⟨h1, h2, -, h3⟩ := count_at (c := c) (W := W) (η := η) hc hℓ hcall ht hj
-  refine ⟨h1, .inl ⟨⟨R.root⟩, h2.trans ?_, le_rfl, (h3 R hG).2 hnv⟩⟩
+  refine ⟨h1, .inl ⟨⟨R.root⟩, h2.trans ?_, le_rfl, (h3 R hG R (AC.deepest_mem hG).1.1).2 hnv⟩⟩
   unfold resultOf
   rw [hG]
   rfl

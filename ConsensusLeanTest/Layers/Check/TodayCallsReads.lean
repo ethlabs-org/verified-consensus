@@ -14,14 +14,69 @@ public section
 Not part of the design and not measured.
 
 The claims of a chain are about what nodes do when they vote and when they count. A user can ask a
-node at any other time too, also in the middle of a step. The votes of slot `s` give the head then,
-from 2 delays after its start until its count (`Chain.slotAt`). Here is what holds of the state of
-a node in this time (`Reads`). The slots before `s` must be good. Of slot `s` it is only asked that
-its votes arrived, so all this holds also in the last slot of a run. -/
+node at any other time too, also in the middle of a step (`Reader`). The votes of slot `s` give the
+head then, from 2 delays after its start until its count (`Chain.slotAt`).
+
+* What all voted for in slot `s` has a majority for whoever asks, whatever happened before
+  (`Reader.majority`).
+* It is shown if nothing that the node knows is against it (`Fits`). `fits_from` says what this
+  takes of the chain.
+* Once the chain is renewed, it fits (`recovers_reads`). The slots before `s` must be good. Of slot
+  `s` it is only asked that its votes arrived, so all this holds also in the last slot of a run.
+
+`TodayCallsStart` has the same for a run that was good from its start, and `TodayCallsOutage` for
+one with an outage. -/
 
 namespace Consensus.Layers.Today
 
 open Chain Finality Framed
+
+section Fits
+variable {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {x : TodayCalls.Text V B}
+  {K' : Known B} {C : B}
+
+omit [Finite V] in
+/-- **Finality rules out no block of a node** that is on one chain with its root, and with every
+block that is as high and with which one of the node's chains has left its height. -/
+theorem fits_of (h : x.Valid) (hK : TodayCalls.Sane x K') (hk : C ∈ K'.chains)
+    (hroot : OneChain C K'.root)
+    (hup : ∀ b ∈ K'.chains, ∀ T, x.record.height C ≤ x.record.height T →
+      Record.Passed (twoThirds V B) (x.record.leaving b) (x.record.height T, T) → OneChain C T) :
+    (K'.limits x.record).Fits C := by
+  suffices h : K'.root ≤ C → ∃ W ∈ (K'.limits x.record).stop, C ≤ W from
+    hroot.symm.imp (fun hr => ⟨hr, h hr⟩) id
+  intro hr
+  obtain ⟨d, hd, hmax⟩ := Set.exists_max_image _ x.record.height hK.finite ⟨_, hk⟩
+  -- a passed block as high as `C` is above it
+  have up : ∀ {b T}, b ∈ K'.chains → x.record.height C ≤ x.record.height T →
+      Record.Passed (twoThirds V B) (x.record.leaving b) (x.record.height T, T) → ¬ T ≤ C →
+        C ≤ T := fun hb hh hq hn => (hup _ hb _ hh hq).resolve_right hn
+  -- such a block is a place to stop, or the justified one is
+  have stop : ∀ T ∈ K'.chains, C ≤ T → x.record.height d ≤ x.record.height T + 1 →
+      ∃ W ∈ (K'.limits x.record).stop, C ≤ W := by
+    intro T hT hCT hh
+    have all : ∀ c' ∈ K'.chains, x.record.height c' ≤ x.record.height T + 1 :=
+      fun c' hc' => (hmax c' hc').trans hh
+    by_cases hJ : ∀ J, K'.justified = some (x.record.height T, J) → J ≤ T
+    · exact ⟨T, ⟨hT, hr.trans hCT, .inr ⟨all, hJ⟩⟩, hCT⟩
+    · push Not at hJ
+      obtain ⟨J, hJ, hn⟩ := hJ
+      obtain ⟨b, hb, hbJ⟩ := hK.pair _ hJ
+      obtain ⟨hJb, hhJ, hq⟩ := h.justifies b _ J hbJ
+      have := h.grows _ _ hCT
+      have hCJ := up hb (by omega) (hhJ ▸ hq) fun h3 => hn (h3.trans hCT)
+      refine ⟨J, ⟨hK.below b hb J hJb, hr.trans hCJ,
+        .inr ⟨fun c' hc' => hhJ ▸ all c' hc', fun J' hJ' => ?_⟩⟩, hCJ⟩
+      rw [hhJ, hJ] at hJ'
+      exact (Prod.mk.inj (Option.some.inj hJ')).2.ge
+  by_cases hh : x.record.height d ≤ x.record.height C + 1
+  · exact stop C hk le_rfl hh
+  · -- the block with which the highest chain left the height before
+    obtain ⟨T, hT, hhT, hq⟩ := h.rules.leave d (x.record.height d - 1) (by omega) (by omega)
+    have hCT := up hd (by omega) (hhT.symm ▸ hq) fun h3 => by have := h.grows _ _ h3; omega
+    exact stop T (hK.below d hd T hT) hCT (by omega)
+
+end Fits
 
 section Between
 variable {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {k c g H : Nat}
@@ -52,52 +107,17 @@ theorem root_in : (∀ y ∈ r.voters i, K'.root ≤ r.vote i y) ∨
   · exact .inr fun C hC => (S.final_on he (by omega)).1
 
 /-- As `fits_all`, for such a node. -/
-theorem fits_in (hk : C ∈ K'.chains) (hC : H < x.record.height C)
+theorem fits_in (h : x.Valid) (hk : C ∈ K'.chains) (hC : H < x.record.height C)
     (h1 : ∀ X, (∀ y ∈ r.voters i, X ≤ r.vote i y) → OneChain C X) :
     (K'.limits x.record).Fits C := by
-  have h := S.runs.tied
-  have hf := S.runs.finality
-  have hroot : OneChain C K'.root :=
-    (S.root_in hK hsub hF ht).elim (h1 _) fun h => .inr (h C hC)
-  suffices h : K'.root ≤ C → ∃ W ∈ (K'.limits x.record).stop, C ≤ W from
-    hroot.symm.imp (fun hr => ⟨hr, h hr⟩) id
-  intro hr
-  obtain ⟨d, hd, hmax⟩ := Set.exists_max_image _ x.record.height hK.finite ⟨_, hk⟩
-  -- a passed block as high as `C` is above it
-  have up : ∀ {b T}, b ∈ K'.chains → x.record.height C ≤ x.record.height T →
-      Record.Passed (twoThirds V B) (x.record.leaving b) (x.record.height T, T) → ¬ T ≤ C →
-        C ≤ T := fun hb hh hq hn =>
-    (h1 _ (S.passed_all hF ht (hsub hb) (by omega) rfl hq)).resolve_right hn
-  -- such a block is a place to stop, or the justified one is
-  have stop : ∀ T ∈ K'.chains, C ≤ T → x.record.height d ≤ x.record.height T + 1 →
-      ∃ W ∈ (K'.limits x.record).stop, C ≤ W := by
-    intro T hT hCT hh
-    have all : ∀ c' ∈ K'.chains, x.record.height c' ≤ x.record.height T + 1 :=
-      fun c' hc' => (hmax c' hc').trans hh
-    by_cases hJ : ∀ J, K'.justified = some (x.record.height T, J) → J ≤ T
-    · exact ⟨T, ⟨hT, hr.trans hCT, .inr ⟨all, hJ⟩⟩, hCT⟩
-    · push Not at hJ
-      obtain ⟨J, hJ, hn⟩ := hJ
-      obtain ⟨b, hb, hbJ⟩ := hK.pair _ hJ
-      obtain ⟨hJb, hhJ, hq⟩ := h.justifies b _ J hbJ
-      have := h.grows _ _ hCT
-      have hCJ := up hb (by omega) (hhJ ▸ hq) fun h3 => hn (h3.trans hCT)
-      refine ⟨J, ⟨hK.below b hb J hJb, hr.trans hCJ,
-        .inr ⟨fun c' hc' => hhJ ▸ all c' hc', fun J' hJ' => ?_⟩⟩, hCJ⟩
-      rw [hhJ, hJ] at hJ'
-      exact (Prod.mk.inj (Option.some.inj hJ')).2.ge
-  by_cases hh : x.record.height d ≤ x.record.height C + 1
-  · exact stop C hk le_rfl hh
-  · -- the block with which the highest chain left the height before
-    obtain ⟨T, hT, hhT, hq⟩ := hf.leave d (x.record.height d - 1) (by omega) (by omega)
-    have hCT := up hd (by omega) (hhT.symm ▸ hq) fun h3 => by have := h.grows _ _ h3; omega
-    exact stop T (hK.below d hd T hT) hCT (by omega)
+  exact fits_of h hK hk ((S.root_in hK hsub hF ht).elim (h1 _) fun h => .inr (h C hC))
+    fun b hb T hh hq => h1 _ (S.passed_all hF ht (hsub hb) (by omega) rfl hq)
 
 end Setting
 
 /-- **What holds in slot `s`** after the renewal in slot `a`, for whatever a node knows between
 the votes of the slot and its count. -/
-theorem between {a s : Nat}
+theorem between {a s : Nat} (hx : x.Valid)
     (hr : Runs k c committee x.rank r x.record x.justified K honest)
     (hmem : ∀ s, r.voters s ∪ r.others s ⊆ committee s)
     (hfew : 3 * {v | x.record.Offends v}.ncard < Nat.card V) :
@@ -134,12 +154,13 @@ theorem between {a s : Nat}
     h.resolve_right fun h => by have := S.runs.tied.grows _ _ h; omega
   refine ⟨roots, fun v hv t K' h1 h2 h3 h4 C hC hX => ?_, fun v hup X hX => ?_⟩
   · by_cases hh : H < x.record.height C
-    · exact S.fits_in h1 h3 hs h4 hC hh hX
+    · exact S.fits_in h1 h3 hs h4 hx hC hh hX
     have hr2 : (K v (4 * s + 2)).root ≤ r.vote s y₀ :=
       (S.root_cases (w := v) (t := 4 * s + 2) hs (by omega)).elim (fun h => h y₀ hy₀)
         fun h => (h.2 T hT).trans (aT y₀ hy₀)
-    have hT' := S.fits_in h1 h3 hs h4 (h1.below _ (h2 (hon.blocks y₀ hy₀ v hv hr2)) T (aT y₀ hy₀))
-      hT fun X hX => S.tree _ _ _ (aT y₀ hy₀) (hX y₀ hy₀)
+    have hT' := S.fits_in h1 h3 hs h4 hx
+      (h1.below _ (h2 (hon.blocks y₀ hy₀ v hv hr2)) T (aT y₀ hy₀)) hT
+      fun X hX => S.tree _ _ _ (aT y₀ hy₀) (hX y₀ hy₀)
     have hCT := low (hX T aT) hh
     exact hT'.elim (fun ⟨_, W, hW, h5⟩ => (hX _ (roots v t K' h1 h3 h4)).symm.imp
       (fun h => ⟨h, W, hW, hCT.trans h5⟩) id) fun h => .inr (hCT.trans h)
@@ -214,44 +235,122 @@ theorem holds_lock_near (h : r.Follows) (hk : 2 ≤ k) (hc : 2 ≤ c) {u : V} {t
       have h9 : L₁.last = L₂.last := h9
       exact found s (by omega) (by omega) L₂ h7 (by omega) (h2.trans (h5.trans h8))
 
-/-- **What a node reads in slot `s`**, after the calls so far of a step `t + 1`, from 2 delays
-after the slot began until it counts the slot. -/
-structure Reads (r : Run (goldilocks k c committee x)) (g s : Nat) : Prop where
-  /-- All voters of the slot voted for the root. -/
-  root : ∀ v t i, t ≤ 4 * s + 5 → r.outcome.AllVoteFor s (r.within v t i).known.root
-  someone : (r.voters s).Nonempty
-  one : ∀ C D, r.outcome.AllVoteFor s C → r.outcome.AllVoteFor s D → OneChain C D
-  /-- What all voted for, the node has. -/
-  has : ∀ C, r.outcome.AllVoteFor s C → ∀ v ∈ r.upTo s 2, ∀ t i, 4 * s + 2 ≤ t →
-    C ∈ (r.within v t i).known.chains
-  /-- Finality rules out no block that the node has and that fits what everybody voted for. -/
-  fits : ∀ v ∈ r.upTo s 2, ∀ t i, 4 * s + 2 ≤ t → t ≤ 4 * s + 5 →
-    ∀ C ∈ (r.within v t i).known.chains, (∀ X, r.outcome.AllVoteFor s X → OneChain C X) →
-      (r.within v t i).limits.Fits C
-  /-- All voters voted for every lock that is not expired. -/
-  locks : ∀ v ∈ r.upTo (s - 1) 6, (∀ i, g ≤ i → i < s → v ∈ r.upTo i 5) → ∀ t i,
-    slotAt t = s → ∀ L ∈ (goldilocks k c committee x).keeper.holds (r.within v t i).locks (t / 4),
-      r.outcome.AllVoteFor s L.block
-  /-- What all voted for has a majority. -/
-  majority : ∀ C, r.outcome.AllVoteFor s C → ∀ v ∈ r.upTo s 2,
-    (∀ τ, 4 * s + 2 < τ → .restart ∉ r.calls v τ) → ∀ t i, 4 * s + 2 ≤ t → t ≤ 4 * s + 5 →
-      let m := r.within v t i
-      Majority (fun _ A => A.ncard) s
-        {y | (∃ a, (y, a) ∈ m.votes s ∧ a ≤ 4 * s + 2) ∧ y.2 ∈ (r.state v (4 * s + 2)).known.chains
-          ∧ m.known.root ≤ y.2} {y | ∃ a, (y, a) ∈ m.votes s} C
+/-- **Somebody asks node `v` after `i` calls of step `t + 1`**, in slot `j`: from 2 delays after the
+slot began until its count. The node is up since the slot before began. It may restart later. -/
+structure Reader (r : Run (goldilocks k c committee x)) (v : V) (t i j : Nat) : Prop where
+  slot : 4 * j + 2 ≤ t ∧ t ≤ 4 * j + 5
+  up : v ∈ r.upTo j (t - 4 * j)
+  last : 0 < j → v ∈ r.upTo (j - 1) 6
+  calm : ∀ l < i, (r.step v t)[l]? ≠ some .restart
 
-/-- **A settled slot is counted well**: every node confirms what all voted for, and its result. -/
-structure CountsWell (r : Run (goldilocks k c committee x)) (g s : Nat) : Prop where
-  all : ∀ C, r.outcome.AllVoteFor s C → ∀ v ∈ r.outcome.awake s, r.outcome.confirms v s C
-  result : ∀ v ∈ r.outcome.awake s, (∀ i, g ≤ i → i < s → v ∈ r.upTo i 5) → ∀ R,
-    (r.state v (4 * s + 6)).result = some R → r.outcome.confirms v s R
+omit [Finite V] in
+/-- It was up for the first 2 delays of the slot. -/
+theorem Reader.two {v : V} {t i j : Nat} (R : Reader r v t i j) : v ∈ r.upTo j 2 :=
+  have := R.slot
+  ⟨fun τ a b => R.up.1 τ a (by omega), fun τ a b => R.up.2 τ a (by omega)⟩
 
+/-- **Nothing that the node knows then is against block `C`.** -/
+structure Fits (r : Run (goldilocks k c committee x)) (v : V) (t i : Nat) (C : B) : Prop where
+  /-- Not its root. -/
+  root : OneChain C (r.within v t i).known.root
+  /-- Not what it knows of finality. -/
+  limits : C ∈ (r.within v t i).known.chains → (r.within v t i).limits.Fits C
+  /-- And no lock that is not expired. -/
+  locks : ∀ L ∈ (goldilocks k c committee x).keeper.holds (r.within v t i).locks (t / 4),
+    OneChain C L.block
+
+/-- **What all voted for has a majority for whoever asks**, unless it is part of the node's root. -/
+theorem Reader.majority {v : V} {t i j : Nat} {C : B} (R : Reader r v t i j) (h : r.Follows)
+    (hon : r.outcome.onTime j) (hC : r.outcome.AllVoteFor j C)
+    (hr : (r.within v t i).known.root ≤ C) :
+    let m := r.within v t i
+    C ∈ m.known.chains ∧ Majority (fun _ A => A.ncard) j
+      {y | (∃ a, (y, a) ∈ m.votes j ∧ a ≤ 4 * j + 2) ∧ y.2 ∈ (r.state v (4 * j + 2)).known.chains ∧
+        m.known.root ≤ y.2} {y | ∃ a, (y, a) ∈ m.votes j} C := by
+  intro m
+  obtain ⟨h1, h2⟩ := R.slot
+  have hv := R.two
+  have stays : Stays r v (4 * j + 2) t := fun τ a b => R.up.2 τ (by omega) (by omega)
+  have later := (later_state (r := r) v h1).1.trans h1 (later_within (r := r) v t (Nat.zero_le i)).1
+  have hears := ((later_state (r := r) v h1).2 stays).trans h1
+    ((later_within (r := r) v t (Nat.zero_le i)).2 fun l _ hl => R.calm l hl)
+  -- the votes are there, with their blocks
+  have there : ∀ y ∈ r.voters j, r.vote j y ∈ (r.state v (4 * j + 2)).known.chains ∧
+      ∃ a, ((y, r.vote j y), a) ∈ m.votes j ∧ a ≤ 4 * j + 2 := fun y hy => by
+    have h3 := hon.blocks y hy v (.inl hv) (by
+      change (r.at v (4 * j + 2)).known.root ≤ _
+      rw [at_id (by omega)]
+      exact (later.grows.2.trans hr).trans (hC y hy))
+    have h4 := hon.arrive y hy v (.inl hv)
+    change _ ∈ (r.at v (4 * j + 2)).known.chains at h3
+    rw [seen_eq v (by omega)] at h4
+    rw [at_id (by omega)] at h3 h4
+    obtain ⟨a, ha⟩ := h4
+    exact ⟨h3, a, hears.keeps j ha, ((fine (r := r) v (4 * j + 2)).1.votes j _ ha).1⟩
+  have genuine : ∀ y a, (y, a) ∈ m.votes j → (y.1 ∈ r.voters j ∨ y.1 ∈ r.others j) ∧
+      (y.1 ∈ r.voters j → y.2 = r.vote j y.1) := fun y a ha => by
+    obtain ⟨h3, h4⟩ := ((fine (r := r) v t).2 i).votes j _ ha
+    exact h.genuine v a j y.1 y.2 (by dsimp only at h3; omega) (from_calls h4)
+  have hlt : (r.others j).ncard < (r.voters j).ncard := hon.majority
+  obtain ⟨y₀, hy₀⟩ : (r.voters j).Nonempty := by
+    rw [← Set.ncard_pos]
+    omega
+  refine ⟨((fine (r := r) v t).2 i).sane.below _ (later.grows.1 (there y₀ hy₀).1) C (hC y₀ hy₀), ?_⟩
+  have s1 := Set.ncard_le_ncard (s := heard {y | ∃ a, (y, a) ∈ m.votes j})
+    (t := r.voters j ∪ r.others j) (fun y ⟨X, a, ha⟩ => (genuine _ a ha).1) (Set.toFinite _)
+  have s2 := Set.ncard_union_le (r.voters j) (r.others j)
+  have s3 := Set.ncard_le_ncard (s := r.voters j) (t := support
+      {y | (∃ a, (y, a) ∈ m.votes j ∧ a ≤ 4 * j + 2) ∧
+        y.2 ∈ (r.state v (4 * j + 2)).known.chains ∧ m.known.root ≤ y.2}
+      {y | ∃ a, (y, a) ∈ m.votes j} C) (fun y hy =>
+    ⟨⟨r.vote j y, ⟨(there y hy).2, (there y hy).1, hr.trans (hC y hy)⟩, hC y hy⟩,
+      fun X Y ⟨a, ha⟩ ⟨b, hb⟩ => ((genuine _ a ha).2 hy).trans ((genuine _ b hb).2 hy).symm⟩)
+    (Set.toFinite _)
+  change (heard _).ncard < 2 * (support _ _ C).ncard
+  omega
+
+omit [Finite V] in
+/-- What a node knows after some calls of step `t + 1`, the chain sees at the next count. -/
+theorem grows_count {v : V} {t i j : Nat} (ht : t ≤ 4 * j + 5) :
+    Grows (r.within v t i).known (r.at v (4 * j + 6)).known := by
+  rw [at_id (by omega)]
+  have h1 := (later_within (r := r) v t (Nat.le_add_right i (len r v t))).1
+  rw [within_len (Nat.le_add_left _ i)] at h1
+  exact (h1.trans le_rfl ((succ_view (r := r) v t).later t)).grows.trans
+    (later_state (r := r) v (by omega : t + 1 ≤ 4 * j + 6)).1.grows
+
+/-- **How a block fits**: no lock of the chain is against it, no root, and no block with which a
+chain has left a height. -/
+theorem fits_from (hk : 2 ≤ k) (hc : 2 ≤ c) (hx : x.Valid) (h : r.Follows) {v : V} {t i j : Nat}
+    {C : B} (h1 : 4 * j + 2 ≤ t) (h2 : t ≤ 4 * j + 5)
+    (locks : ∀ u, ∀ s ≤ j, ∀ X ∈ (Pp k c committee x r).holds r.paper u s, OneChain C X)
+    (roots : ∀ t ≤ 4 * j + 6, OneChain C ((Pp k c committee x r).root v t))
+    (passed : ∀ t ≤ 4 * j + 6, ∀ b ∈ r.paper.has v t, ∀ h T,
+      Record.Passed (twoThirds V B) (x.record.leaving b) (h, T) → OneChain C T) :
+    Fits r v t i C := by
+  have down : ∀ {X Y : B}, OneChain C X → Y ≤ X → OneChain C Y := fun h h' =>
+    h.elim (fun h => hx.rules.tree _ _ _ h h') fun h => .inr (h'.trans h)
+  have hg := grows_count (r := r) (v := v) (i := i) h2
+  have hroot : OneChain C (r.within v t i).known.root := down (roots _ le_rfl) hg.2
+  refine ⟨hroot, fun hC => Today.fits_of hx ((fine (r := r) v t).2 i).sane hC hroot
+    fun b hb T _ hT => passed _ le_rfl b (hg.1 hb) _ T hT, fun L hL => ?_⟩
+  obtain ⟨j', hj, hl⟩ := hL
+  obtain ⟨L₀, h4, h5, h6⟩ := low_within (r := r) v t i (j', L) hj
+  obtain ⟨s, h7, -, X, hX, h9⟩ := holds_lock_near h hk hc (u := v) (t := t) (L := L₀)
+    ⟨j', h4, h6 ▸ hl⟩
+  exact down (locks v s (by unfold slotAt at h7; omega) X hX) (h5.trans h9)
+
+/-- **What a run is like once it is renewed in slot `a`**, as its nodes see it. -/
 theorem recovers_reads {g H a : Nat} (hk : 2 ≤ k) (hc : 2 ≤ c) (hx : x.Valid) (hf : r.Follows)
     (hq : 3 * r.honestᶜ.ncard < 2 * Nat.card V) (hmem : ∀ s, r.voters s ∪ r.others s ⊆ committee s)
     (hfew : 3 * {v | x.record.Offends v}.ncard < Nat.card V) (hren : r.Renewed g H a)
     (safe : r.outcome.Safe 1 a) :
-    (∀ s, r.outcome.Settled 1 a s → CountsWell r g s) ∧
-      ∀ s > a, (∀ i, a ≤ i → i < s → r.outcome.good i) → r.outcome.onTime s → Reads r g s := by
+    (∀ s, r.outcome.Settled 1 a s → ∀ C, r.outcome.AllVoteFor s C → ∀ v ∈ r.outcome.awake s,
+      r.outcome.confirms v s C) ∧
+      ∀ s > a, (∀ i, a ≤ i → i < s → r.outcome.good i) → r.outcome.onTime s →
+        (∀ v t i, t ≤ 4 * s + 5 → r.outcome.AllVoteFor s (r.within v t i).known.root) ∧
+          ∀ v t i, Reader r v t i s → (∀ i, g ≤ i → i < s → v ∈ r.upTo i 5) →
+            ∀ C, r.outcome.AllVoteFor s C → Fits r v t i C := by
   obtain ⟨runs, ref, sub⟩ := nodesRun V B k c committee x r hk hc hx hf hq
   -- the run is renewed on paper, maybe earlier
   obtain ⟨a', ha', hga, ren⟩ : ∃ a' ≤ a, g ≤ a' ∧
@@ -286,51 +385,27 @@ theorem recovers_reads {g H a : Nat} (hk : 2 ≤ k) (hc : 2 ≤ c) (hx : x.Valid
       1 a' s := fun {s} hs => ref.settled ⟨fun i h1 h2 =>
     good (n := s + 1) (fun i h3 h4 => hs.1 i h3 (by omega)) i h1 (by omega),
       by have := hs.2.1; omega, .inr (by have := hs.2.1; omega)⟩
-  have counted : ∀ s, r.outcome.Settled 1 a s → CountsWell r g s := by
-    intro s hs
-    have A := after s (settled hs)
-    have all : ∀ C, r.outcome.AllVoteFor s C → ∀ v ∈ r.outcome.awake s, r.outcome.confirms v s C :=
-      fun C hC v hv => (ref.confirms ..).2 (A.confirms C (ref.all.2 hC) v ((awake_eq s).ge hv))
-    refine ⟨all, fun v hv hup R hR => (ref.confirms ..).2 ?_⟩
-    have hres : r.paper.result v s = some R := (result_eq hf hv).1.trans hR
-    refine ⟨⟨R, .inl hres, le_rfl⟩, fun X hX => .inr ?_⟩
-    have hX := (A.locks v fun i h1 h2 => .inl (hup i h1 h2)).1 X (.inr (.inr hX))
-    obtain ⟨⟨R', hR', hle⟩, -⟩ := A.confirms X hX v ((awake_eq s).ge hv)
-    rcases hR' with hR' | ⟨h0, -⟩
-    · exact hle.trans_eq (Option.some.inj (hR'.symm.trans hres))
-    · exact absurd (h0.symm.trans hres) nofun
+  have counted : ∀ s, r.outcome.Settled 1 a s → ∀ C, r.outcome.AllVoteFor s C →
+      ∀ v ∈ r.outcome.awake s, r.outcome.confirms v s C := fun s hs C hC v hv =>
+    (ref.confirms ..).2 ((after s (settled hs)).confirms C (ref.all.2 hC) v ((awake_eq s).ge hv))
   refine ⟨counted, fun s hs hgood hon => ?_⟩
-  obtain ⟨b1, b2, b3⟩ := Today.between runs hmem hfew ren (show a' < s by omega) (good hgood) hon
-  -- the state within a step, and that at the count
-  have chains : ∀ v t i, t ≤ 4 * s + 5 →
-      Grows (r.within v t i).known (r.at v (4 * s + 6)).known := by
-    intro v t i ht
-    rw [at_id (by omega)]
-    have h1 := (later_within (r := r) v t (Nat.le_add_right i (len r v t))).1
-    rw [within_len (Nat.le_add_left _ i)] at h1
-    exact (h1.trans le_rfl ((succ_view (r := r) v t).later t)).grows.trans
-      (later_state (r := r) v (by omega : t + 1 ≤ 4 * s + 6)).1.grows
+  obtain ⟨b1, b2, b3⟩ := Today.between hx runs hmem hfew ren (show a' < s by omega) (good hgood) hon
   have before : ∀ v t i, 4 * s + 2 ≤ t →
       Later (4 * s + 2) (r.state v (4 * s + 2)) (r.within v t i) := fun v t i ht =>
     (later_state (r := r) v ht).1.trans ht (later_within (r := r) v t (Nat.zero_le i)).1
   have root : ∀ v t i, t ≤ 4 * s + 5 → r.outcome.AllVoteFor s (r.within v t i).known.root :=
-    fun v t i ht => b1 v (4 * s + 6) _ ((fine (r := r) v t).2 i).sane (chains v t i ht).1 (by omega)
+    fun v t i ht => b1 v (4 * s + 6) _ ((fine (r := r) v t).2 i).sane (grows_count ht).1 (by omega)
   have cn : r.paper.Counted (Pp k c committee x r) :=
     countingWorks V B _ r.paper (Paper.numbersCount V) runs.chain
   obtain ⟨y₀, hy₀⟩ := cn.someone s hon
-  refine ⟨root, ⟨y₀, hy₀⟩, fun C D hC hD => hx.rules.tree _ _ _ (hC y₀ hy₀) (hD y₀ hy₀),
-      fun C hC v hv t i h1 => ?_,
-      fun v hv t i h1 h2 C hC hX => ?_, fun v hv hup t i ht L hL => ?_,
-      fun C hC v hv hno t i h1 h2 => ?_⟩
-  · refine ((fine (r := r) v t).2 i).sane.below _ ((before v t i h1).grows.1 ?_) C (hC y₀ hy₀)
-    have hr := root v (4 * s + 2) 0 (by omega) y₀ hy₀
-    rw [within_zero] at hr
-    have h := hon.blocks y₀ hy₀ v (.inl hv) (show (r.at v (4 * s + 2)).known.root ≤ _ by
-      rwa [at_id (by omega)])
-    change r.vote s y₀ ∈ (r.at v (4 * s + 2)).known.chains at h
-    rwa [at_id (by omega)] at h
-  · refine b2 v (.inl hv) (4 * s + 6) _ ((fine (r := r) v t).2 i).sane ?_ (chains v t i h2).1
-      (by omega) C hC hX
+  have one : ∀ {C D}, r.outcome.AllVoteFor s C → r.outcome.AllVoteFor s D → OneChain C D :=
+    fun hC hD => hx.rules.tree _ _ _ (hC y₀ hy₀) (hD y₀ hy₀)
+  refine ⟨root, fun v t i R hup C hC => ?_⟩
+  obtain ⟨h1, h2⟩ := R.slot
+  have hv := R.two
+  refine ⟨one hC (root v t i h2), fun hk => ?_, fun L hL => one hC ?_⟩
+  · refine b2 v (.inl hv) (4 * s + 6) _ ((fine (r := r) v t).2 i).sane ?_ (grows_count h2).1
+      (by omega) C hk fun X hX => one hC hX
     change (r.at v (4 * s + 2)).known.chains ⊆ _
     rw [at_id (by omega)]
     exact (before v t i h1).grows.1
@@ -338,7 +413,7 @@ theorem recovers_reads {g H a : Nat} (hk : 2 ≤ k) (hc : 2 ≤ c) (hx : x.Valid
     obtain ⟨L₀, h4, h5, h6⟩ := low_within (r := r) v t i (j, L) hj
     obtain ⟨s', h7, h8, X, hX, h9⟩ := holds_lock_near hf hk hc (u := v) (t := t) (L := L₀)
       ⟨j, h4, h6 ▸ hl⟩
-    rw [ht] at h7 h8
+    rw [show slotAt t = s by unfold slotAt; omega] at h7 h8
     suffices h : r.outcome.AllVoteFor s X from fun y hy => (h5.trans h9).trans (h y hy)
     rcases h7.lt_or_eq with h7 | rfl
     · obtain rfl : s = s' + 1 := by omega
@@ -346,32 +421,8 @@ theorem recovers_reads {g H a : Nat} (hk : 2 ≤ k) (hc : 2 ≤ c) (hx : x.Valid
         ⟨fun i h1 h2 => hgood i h1 (by omega), by omega, .inr (by omega)⟩
       have hX := ((after s' (settled hset)).locks v
         fun i h1 h2 => .inl (hup i h1 (by omega))).1 X (.inl hX)
-      exact (safe s' v X hset ((counted s' hset).all X (ref.all.1 hX) v hv)).1 s' le_rfl hset
+      exact (safe s' v X hset (counted s' hset X (ref.all.1 hX) v (R.last hs.pos))).1 s' le_rfl hset
     · exact b3 v (fun i h1 h2 => .inl (hup i h1 h2)) X hX
-  · intro m
-    have stays : Stays r v (4 * s + 2) t := fun τ h3 _ => hno τ h3
-    have hears : Hears (4 * s + 2) (r.state v (4 * s + 2)) m :=
-      ((later_state (r := r) v h1).2 stays).trans h1 ((later_within (r := r) v t (Nat.zero_le i)).2
-        fun l _ _ => no_restart (hno _ (by omega)))
-    have h6 : Hears t m (r.state v (4 * s + 6)) := by
-      have h1 := (later_within (r := r) v t (Nat.le_add_right i (len r v t))).2
-        fun l _ _ => no_restart (hno _ (by omega))
-      rw [within_len (Nat.le_add_left _ i)] at h1
-      exact (h1.trans le_rfl ((succ_view (r := r) v t).hears t)).trans (Nat.le_succ t)
-        ((later_state (r := r) v (by omega : t + 1 ≤ 4 * s + 6)).2 fun τ h3 _ => hno τ (by omega))
-    refine cn.all s C hon hC v (.inl hv) (4 * s + 6) (by omega) (b1 v (4 * s + 6) _
-      (at_fine (r := r) v (4 * s + 6)).sane subset_rfl (by omega)) v 6 _ _ ?_ (backed_of ?_)
-    · rintro y ⟨h3, h4, h5⟩
-      change y ∈ r.paper.seen v s 2 at h3
-      change y.2 ∈ (r.at v (4 * s + 2)).known.chains at h4
-      rw [seen_eq v (by omega), at_id (by omega)] at h3
-      rw [at_id (by omega)] at h4
-      obtain ⟨b, hb⟩ := h3
-      exact ⟨⟨b, hears.keeps s hb, ((fine (r := r) v (4 * s + 2)).1.votes s _ hb).1⟩, h4,
-        (chains v t i h2).2.trans h5⟩
-    · rintro y ⟨b, hb⟩
-      rw [seen_eq v le_rfl, at_id (by omega)]
-      exact ⟨b, h6.keeps s hb⟩
 
 end Consensus.Layers.TodayCalls
 

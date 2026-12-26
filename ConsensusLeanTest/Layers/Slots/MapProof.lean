@@ -291,11 +291,12 @@ omit [Fintype V] [DecidableEq V] in
 theorem count_le {s : Nat} (hh : w.time s 6 ≤ w.point.horizon) :
     w.time s 6 - 1 ≤ w.point.horizon := by linarith
 
-/-- **A sleepy run has only good slots.** -/
-theorem sleepyGood : w.SleepyGood := by
-  intro θ hθ hb ha hS hU hV hsync hcomm s hh hK
-  refine good_of_prompt hS hU hV ha (prompt_of_psync hsync) (w.time_nonneg s 1) (count_le hh) hh ?_
-  have h2h : w.time s 2 ≤ w.point.horizon := (w.time_mono s (by omega)).trans hh
+/-- **In a sleepy run the voters outnumber the others**, in every slot that the run reaches for 2
+delays. -/
+theorem sleepy_majority {θ : ℚ} (hθ : 1 / 2 ≤ θ) (hb : w.back ≤ 0) (hS : w.Sends)
+    (hcomm : w.point.CommitteeSleepyOn w.watched θ 0 w.catchUp w.ahead 0 w.point.horizon) {s : Nat}
+    (h2h : w.time s 2 ≤ w.point.horizon) (hK : (w.committee s).Nonempty) :
+    (w.others s).card < (w.voters s).card := by
   have h := hcomm (w.time s 2) (w.time_nonneg _ _) h2h hK
   simp only [le_refl, ite_true] at h
   unfold others
@@ -315,6 +316,21 @@ theorem sleepyGood : w.SleepyGood := by
     (Nat.cast_nonneg (((w.view s).readyAt w.catchUp (w.time s 2) ∩ w.committee s).card))
     (Nat.cast_nonneg (α := ℚ) (((w.view s).faultyAt (w.time s 2) ∩ w.committee s).card)))
   linarith
+
+/-- **A sleepy run has only good slots.** -/
+theorem sleepyGood : w.SleepyGood := by
+  intro θ hθ hb ha hS hU hV hsync hcomm s hh hK
+  exact good_of_prompt hS hU hV ha (prompt_of_psync hsync) (w.time_nonneg s 1) (count_le hh) hh
+    (sleepy_majority hθ hb hS hcomm ((w.time_mono s (by omega)).trans hh) hK)
+
+/-- **In a sleepy run a slot is on time as soon as its votes have arrived**, also if the run ends
+before the slot is counted. -/
+theorem sleepyOnTime {θ : ℚ} (hθ : 1 / 2 ≤ θ) (hb : w.back ≤ 0) (ha : 0 ≤ w.ahead) (hS : w.Sends)
+    (hU : w.Unforged) (hV : w.Voting) (hsync : w.log.PSync w.point 0)
+    (hcomm : w.point.CommitteeSleepyOn w.watched θ 0 w.catchUp w.ahead 0 w.point.horizon) {s : Nat}
+    (h2h : w.time s 2 ≤ w.point.horizon) (hK : (w.committee s).Nonempty) : w.OnTime s :=
+  onTime_of_prompt hS hU hV ha (prompt_of_psync hsync) (w.time_nonneg s 1) (by linarith) h2h
+    (sleepy_majority hθ hb hS hcomm h2h hK)
 
 /-- **A run that is healthy from `g` has good slots.** The others are among the members that are
 ever faulty, and every other member votes, since it is awake from `g` on. -/

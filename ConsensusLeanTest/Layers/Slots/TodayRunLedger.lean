@@ -52,7 +52,7 @@ private theorem read_eq (v : V) (i : Nat) :
   exact congrArg ledgerOf (read_eq_out S rho hn .confirmed v i)
 
 /-- The store of an honest node, and the output in it. -/
-private theorem output_mem (hc : Clean S rho) {v : V} {i : Nat} (hi : i ≤ rho.events.length)
+theorem output_mem (hc : Clean S rho) {v : V} {i : Nat} (hi : i ≤ rho.events.length)
     (hh : rho.point.HonestAt v (rho.cutTime i)) :
     let st := (Simulation.stateAt S rho hn v i).node
     st = (simTraceAt S rho hn).state (rho.ownKey v) (cutMap S rho hn i) ∧
