@@ -69,6 +69,13 @@ obligations = ["ConsensusLeanTest.Layers.Steps.Weights.Obligations"]
 proof = ["ConsensusLeanTest.Layers.Steps.Weights.Glue"]
 features = ["weights"]
 
+[[level]]
+name = "short-locks"
+text = ["ConsensusLeanTest.Layers.Steps.ShortLocks.Level"]
+obligations = ["ConsensusLeanTest.Layers.Steps.ShortLocks.Obligations"]
+proof = ["ConsensusLeanTest.Layers.Steps.ShortLocks.Glue"]
+features = ["lifetime"]
+
 [[detail]]
 level = "generic"
 modules = ["ConsensusLeanTest.Layers.Steps.Generic.Model"]
@@ -100,3 +107,7 @@ modules = ["ConsensusLeanTest.Layers.Steps.FastLocks.Rule", "ConsensusLeanTest.L
 [[feature]]
 name = "weights"
 modules = ["ConsensusLeanTest.Layers.Steps.Weights.Level"]
+
+[[feature]]
+name = "lifetime"
+modules = ["ConsensusLeanTest.Layers.Steps.ShortLocks.Rule", "ConsensusLeanTest.Layers.Steps.ShortLocks.Level"]
