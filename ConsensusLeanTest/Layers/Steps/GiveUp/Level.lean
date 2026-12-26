@@ -17,7 +17,7 @@ variable (V B : Type) [PartialOrder B] [OrderBot B]
 opposes it. -/
 noncomputable def goldilocks (k c : Nat) (committee : Nat → Set V) : Parts V B :=
   let count := fun (_ : Nat) (A : Set V) => A.ncard
-  simple count (heldLocks count committee k c) oneProposal
+  simple count (givingUp count committee {slowWriter k, fastWriter count committee c}) oneProposal
 
 /-- **What is claimed**: the same as with fast locks that stay. -/
 def Claims (k c : Nat) : Prop := ∀ (committee : Nat → Set V) (r : Run V B),

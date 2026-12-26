@@ -1,4 +1,5 @@
 module
+public import ConsensusLeanTest.Layers.Steps.Check.Held
 public import ConsensusLeanTest.Layers.Steps.Check.Small
 public import ConsensusLeanTest.Layers.Steps.Framed.Glue
 import Mathlib.Data.Set.Finite.Lattice
@@ -14,44 +15,6 @@ Not part of the design and not measured. -/
 set_option linter.style.longLine false
 set_option linter.unusedSectionVars false
 
-namespace Consensus.Layers.Steps.Chain
-variable {V B : Type} [PartialOrder B] [OrderBot B]
-
-theorem mem_heldBy {rules : Set (Writer V B)} {move : (Nat → Note V B) → Nat → B → B} {n : Nat → Note V B} {s j : Nat} {Y : B} :
-    (j, Y) ∈ heldBy rules move n s ↔ j + 2 ≤ s ∧ ∃ w ∈ rules, s ≤ j + w.life ∧
-      ∃ X ∈ w.writes n j (movingLocks rules move n (j + 1)), Y = movedBy (move n) j X (s - (j + 1)) := by
-  rw [heldBy]
-  exact exists_prop
-
-theorem movedBy_le {move : Nat → B → B} (hm : ∀ i X, move i X ≤ X) (j : Nat) (X : B) {a b : Nat} (h : a ≤ b) :
-    movedBy move j X b ≤ movedBy move j X a := by
-  induction b, h using Nat.le_induction with
-  | base => exact le_rfl
-  | succ b _ ih => exact (hm _ _).trans ih
-
-theorem movedBy_eq {move : Nat → B → B} {j : Nat} {X : B} : ∀ {i}, (∀ i' < i, move (j + 1 + i') X = X) → movedBy move j X i = X
-  | 0, _ => rfl
-  | i + 1, h => by rw [movedBy, movedBy_eq fun i' hi => h i' (by omega), h i (by omega)]
-
-theorem highestUpTo_le (stays : B → Prop) (X : B) : highestUpTo stays X ≤ X := by
-  unfold highestUpTo
-  split
-  · rename_i h; exact h.choose_spec.1.1
-  · exact bot_le
-
-theorem highestUpTo_eq {stays : B → Prop} {X : B} (h : stays X) : highestUpTo stays X = X := by
-  have hX : IsGreatest {C | C ≤ X ∧ stays C} X := ⟨⟨le_rfl, h⟩, fun _ h => h.1⟩
-  unfold highestUpTo
-  rw [dite_eq_left ⟨X, hX⟩]
-  exact IsGreatest.unique (Exists.choose_spec (⟨X, hX⟩ : ∃ C, IsGreatest {C | C ≤ X ∧ stays C} C)) hX
-
-theorem highestUpTo_stays {stays : B → Prop} (h : stays ⊥) (X : B) : stays (highestUpTo stays X) := by
-  unfold highestUpTo
-  split
-  · rename_i h; exact h.choose_spec.1.2
-  · exact h
-end Consensus.Layers.Steps.Chain
-
 namespace Consensus.Layers.Steps.Framed
 open Chain Finality
 section
@@ -59,7 +22,7 @@ variable {V B : Type} [PartialOrder B] [OrderBot B] {size : Nat → Set V → Na
 
 /-- An own lock was written as a slow lock, and has moved down. -/
 theorem own_iff {v : V} {n : Nat → Note V B} {s : Nat} {Y : B} : Y ∈ ownLocks k Φ v n s ↔ ∃ j X, j + 2 ≤ s ∧ s ≤ j + k ∧ k ≤ j + 1 ∧
-    (∀ i, j < i + k → i ≤ j → ∃ R, (n i).result = some R ∧ X ≤ R) ∧ Y = movedBy (fun i => highestUpTo (Φ v (i + 1)).Fits) j X (s - (j + 1)) := by
+    (∀ i, j < i + k → i ≤ j → ∃ R, (n i).result = some R ∧ X ≤ R) ∧ Y = movedBy (fun i => (Φ v (i + 1)).Fits) j X (s - (j + 1)) := by
   constructor
   · rintro ⟨j, h⟩
     obtain ⟨h1, w, rfl, h2, X, ⟨h3, h4⟩, h5⟩ := mem_heldBy.1 h
@@ -69,7 +32,7 @@ theorem own_iff {v : V} {n : Nat → Note V B} {s : Nat} {Y : B} : Y ∈ ownLock
 
 theorem own_slow {v : V} {n : Nat → Note V B} {s : Nat} {Y : B} (h : Y ∈ ownLocks k Φ v n s) : ∃ X ∈ slowLocks k n s, Y ≤ X := by
   obtain ⟨j, X, h1, h2, h3, h4, rfl⟩ := own_iff.1 h
-  exact ⟨X, ⟨j, h1, h2, h3, h4⟩, movedBy_le (fun _ => highestUpTo_le _) j X (Nat.zero_le _)⟩
+  exact ⟨X, ⟨j, h1, h2, h3, h4⟩, movedBy_le j X (Nat.zero_le _)⟩
 
 theorem own_fits {v : V} {n : Nat → Note V B} {s : Nat} {Y : B} (h : Y ∈ ownLocks k Φ v n s) : (Φ v s).Fits Y := by
   obtain ⟨j, X, h1, h2, h3, h4, rfl⟩ := own_iff.1 h
@@ -142,7 +105,7 @@ theorem framedLocks_ok : FramedLocks := by
       · exact Or.inl hF
       · exact own ht hT
     · exact own le_rfl hX
-  · refine Or.inr (own_iff.2 ⟨m, C, h1, h2, hk, hR, (movedBy_eq fun i hi => highestUpTo_eq ?_).symm⟩)
+  · refine Or.inr (own_iff.2 ⟨m, C, h1, h2, hk, hR, (movedBy_eq fun i hi => ?_).symm⟩)
     exact hU m (m + 1 + i) C v (by omega) (hE m le_rfl (by omega)) (hE _ (by omega) (by omega)) (hv m (by omega) le_rfl)
       (hX v (m + 1 + i + 1) (by omega) _ (Or.inl rfl))
 
@@ -297,7 +260,7 @@ theorem lock_g {v : Fin 1} {n : Nat → Note (Fin 1) Blk} (hn : ∀ i, (n i).res
     split at this <;> revert this <;> decide
 
 theorem own_g : (g : Blk) ∈ ownLocks 2 frame 0 (run.notes oneProposal 0) 3 :=
-  own_iff.2 ⟨1, g, le_rfl, le_rfl, le_rfl, fun i _ _ => ⟨vote i, rfl, Or.inl rfl⟩, ((movedBy_le (fun _ => highestUpTo_le _) 1 g (Nat.zero_le _)).elim id id).symm⟩
+  own_iff.2 ⟨1, g, le_rfl, le_rfl, le_rfl, fun i _ _ => ⟨vote i, rfl, Or.inl rfl⟩, ((movedBy_le 1 g (Nat.zero_le _)).elim id id).symm⟩
 
 theorem follows : Follows 2 run rec' has frame Set.univ where
   chain := {

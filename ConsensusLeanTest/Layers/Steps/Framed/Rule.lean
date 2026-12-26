@@ -52,7 +52,7 @@ def byMajorityIn (size : Nat → Set V → Nat) (Φ : V → Nat → Frame B) : C
 the slot. -/
 noncomputable def ownLocks (k : Nat) (Φ : V → Nat → Frame B) (v : V) :
     (Nat → Note V B) → Nat → Set B :=
-  movingLocks {slowWriter k} fun _ i => highestUpTo (Φ v (i + 1)).Fits
+  movingLocks {slowWriter k} fun _ i => (Φ v (i + 1)).Fits
 
 /-- **The locks**: the node's own, and the finalized block. -/
 noncomputable def framedLocks (k : Nat) (Φ : V → Nat → Frame B) (v : V) (n : Nat → Note V B)

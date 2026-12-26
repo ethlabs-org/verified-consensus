@@ -169,6 +169,7 @@ public import ConsensusLeanTest.Layers.Steps.Chain.Contracts
 public import ConsensusLeanTest.Layers.Steps.Chain.Established
 public import ConsensusLeanTest.Layers.Steps.Chain.Glue
 public import ConsensusLeanTest.Layers.Steps.Chain.Held
+public import ConsensusLeanTest.Layers.Steps.Chain.HeldObligations
 public import ConsensusLeanTest.Layers.Steps.Chain.Obligations
 public import ConsensusLeanTest.Layers.Steps.Chain.Outcomes
 public import ConsensusLeanTest.Layers.Steps.Chain.Problem
@@ -181,6 +182,7 @@ public import ConsensusLeanTest.Layers.Steps.Check.Chain
 public import ConsensusLeanTest.Layers.Steps.Check.Fast
 public import ConsensusLeanTest.Layers.Steps.Check.Framed
 public import ConsensusLeanTest.Layers.Steps.Check.GiveUp
+public import ConsensusLeanTest.Layers.Steps.Check.Held
 public import ConsensusLeanTest.Layers.Steps.Check.Nodes
 public import ConsensusLeanTest.Layers.Steps.Check.Rest
 public import ConsensusLeanTest.Layers.Steps.Check.Restart
