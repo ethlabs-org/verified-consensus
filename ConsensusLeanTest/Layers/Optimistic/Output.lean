@@ -26,11 +26,12 @@ variable {V B : Type} [PartialOrder B] [OrderBot B]
 open Classical in
 /-- **What a node makes of its record `E`** by its early confirmations in slot `s`, those before its
 vote (`d = 1`) or all of them (`d = 2`). Each replaces the record, unless it is part of the record
-already and this is in the tree at this moment. -/
+already and this is in the tree at this moment. The node has its record at any time, so only the
+root at the moment matters. -/
 noncomputable def _root_.Consensus.Layers.Chain.Quick.renews (q : Quick V B) (r : Run V B) (v : V)
     (s d : Nat) (E : B) : B :=
   (if d = 1 then q v s 1 else q.all v s).foldl (fun E w =>
-    if w.block ≤ E ∧ InTree (r.has v (4 * s + d)) w.limits.root E then E else w.block) E
+    if w.block ≤ E ∧ InTree (r.has v (4 * s + 2)) w.limits.root E then E else w.block) E
 
 /-- **The output.** At time `t` a node can show blocks for which the votes of slot `slotAt (t + 1)`
 speak: from 1 delay after the start of a slot on, those that it confirmed early in this slot. -/
@@ -43,7 +44,7 @@ def _root_.Consensus.Layers.Chain.Quick.either (q : Quick V B) (o : Outcome V B)
   { o with confirms := fun v s C => o.confirms v s C ∨ q.Shows v s C }
 
 /-- The blocks of the locks of node `v` that are live at time `t`, as in `Today.liveAt`. After a
-count, locks that bind no later vote are live until the slot is over. -/
+count, locks that bind no vote of a later slot are live until this slot is over. -/
 def liveAt (k c : Nat) (committee : Nat → Set V) (Φ : V → Nat → Limits B) (q : Quick V B)
     (r : Run V B) (P : Parts V B) (v : V) (t : Nat) : Set B :=
   let Λ := Today.locks (fun _ A => A.ncard) committee k c
@@ -52,7 +53,7 @@ def liveAt (k c : Nat) (committee : Nat → Set V) (Φ : V → Nat → Limits B)
     | 0 => t = 5 ∧ X ∈ r.locks P v 1
     | s + 1 => if t = 4 * s + 9 then X ∈ r.locks P v (s + 2) else
         X ∈ Lock.block '' if t < 4 * s + 8
-          then (q.counted Λ Φ (addsUp k c) twoProposals r v s (stock s)).all
+          then {L ∈ (q.counted Λ Φ (addsUp k c) twoProposals r v s (stock s)).all | s + 1 ≤ L.last}
           else (stock (s + 1)).all}
 
 /-- Every reader has at every time the head that its node computes. -/

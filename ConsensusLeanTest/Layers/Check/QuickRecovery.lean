@@ -153,9 +153,21 @@ structure Setting (k c g H : Nat) (committee : Nat → Set V) (rank : B → Nat)
   stayed : ∀ s, (∀ i, g ≤ i → i < s → (q.outcome (wide k c committee rank (lim f K) r.domain q) r).good i) → ∀ v ∈ r.up s 4, ∀ i, g ≤ i → i < s → v ∈ r.up i 5
   old : ∀ v, ∀ b ∈ r.has v (4 * g + 2), f.height b ≤ H
 
+/-- What node `v` knows of finality at some moment up to time `t`. -/
+structure Knowing (f : Record V B) (justified : B → Option (Nat × B)) (r : Run V B) (M : Known B) (v : V) (t : Nat) : Prop where
+  sub : M.chains ⊆ r.has v t
+  below : ∀ b ∈ M.chains, ∀ a ≤ b, a ∈ M.chains
+  root : M.root = ⊥ ∨ ∃ b ∈ M.chains, ∃ h, f.final b = some (h, M.root)
+  pair : ∀ p, M.justified = some p → ∃ b ∈ M.chains, justified b = some p
+
 namespace Setting
 variable (S : Setting k c g H committee rank r f justified K honest q)
 include S
+
+theorem knowing (v : V) (t : Nat) : Knowing f justified r (K v t) v t := by
+  have h := S.runs.tied
+  have same := h.same v t
+  exact ⟨same.le, fun b hb a ha => same ▸ h.knows.below v t b (same ▸ hb) a ha, (h.root v t).imp id fun ⟨b, hb, h⟩ => ⟨b, same ▸ hb, h⟩, fun p hp => let ⟨b, hb, h⟩ := h.pair v t p hp; ⟨b, same ▸ hb, h⟩⟩
 
 theorem turn {i} (h : (q.outcome (wide k c committee rank (lim f K) r.domain q) r).good i) : Turn k c committee rank (lim f K) r.domain q r i := { S.given with good := h.1, arrive := h.2 }
 
@@ -246,16 +258,17 @@ theorem rest_car {t X} (ht : t ≤ 4 * (i + 1) + 1) (hX : H < f.height X) (h : R
       exact Or.inr h1
 
 /-- A root is carried, or it is so low that every chain above height `H` has it. -/
-theorem root_cases {w t} (ht : t ≤ 4 * (i + 1) + 2) : Carried (wide k c committee rank (lim f K) r.domain q) q r i (K w t).root ∨ f.height (K w t).root ≤ H ∧ ∀ C, H < f.height C → (K w t).root ≤ C := by
-  rcases S.runs.tied.root w t with h0 | ⟨b, hb, e, he⟩
+theorem root_at {M : Known B} {w t} (A : Knowing f justified r M w t) (ht : t ≤ 4 * (i + 1) + 2) : Carried (wide k c committee rank (lim f K) r.domain q) q r i M.root ∨ f.height M.root ≤ H ∧ ∀ C, H < f.height C → M.root ≤ C := by
+  rcases A.root with h0 | ⟨b, hb, e, he⟩
   · exact Or.inl (Or.inl (h0 ▸ fun _ _ => bot_le))
   obtain ⟨-, h4, -, h5, -⟩ := S.runs.finality.finalize b e _ he
   have h6 := (S.final_on he h4).2
   rcases Nat.lt_or_ge H e with h | h
-  · rcases S.root_rest t w with h0 | ⟨t', h7, h8⟩
+  · rcases S.final_rest (A.sub hb) he with h0 | ⟨t', h7, h8⟩
     · exact Or.inl (Or.inl (h0 ▸ fun _ _ => bot_le))
     · exact Or.inl (S.rest_car T hF (by omega) (h6 ▸ h) h8)
   · exact Or.inr ⟨h6 ▸ h, fun C hC => (S.final_on he (by omega)).1⟩
+theorem root_cases {w t} (ht : t ≤ 4 * (i + 1) + 2) : Carried (wide k c committee rank (lim f K) r.domain q) q r i (K w t).root ∨ f.height (K w t).root ≤ H ∧ ∀ C, H < f.height C → (K w t).root ≤ C := S.root_at T hF (S.knowing w t) ht
 theorem root_one {w t C} (ht : t ≤ 4 * (i + 1) + 2) (hC : H < f.height C) (h1 : ∀ X, Carried (wide k c committee rank (lim f K) r.domain q) q r i X → OneChain C X) : OneChain C (K w t).root :=
   (S.root_cases T hF ht).elim (h1 _) fun h => Or.inr (h.2 C hC)
 
@@ -270,33 +283,33 @@ theorem in_time {v C} (hv : v ∈ r.up i 2) (hC : H < f.height C) (h1 : Carried 
 
 /-- **Finality does not rule out** a block above height `H` that is on one chain with all that is carried, also among the blocks of
 `D` only, if `C` is one of them and so is all that is carried. -/
-theorem fits {v t C} {D : Set B} (ht : t ≤ 4 * (i + 1) + 1) (hk : C ∈ r.has v t) (hC : H < f.height C) (h1 : ∀ X, Carried (wide k c committee rank (lim f K) r.domain q) q r i X → OneChain C X)
-    (hD : C ∈ D) (hall : ∀ T, H < f.height T → Carried (wide k c committee rank (lim f K) r.domain q) q r i T → T ∈ D) : (((K v t).limits f).inside D).Fits C := by
+theorem fits_at {M : Known B} {v t C} {D : Set B} (A : Knowing f justified r M v t) (ht : t ≤ 4 * (i + 1) + 1) (hk : C ∈ M.chains) (hC : H < f.height C) (h1 : ∀ X, Carried (wide k c committee rank (lim f K) r.domain q) q r i X → OneChain C X)
+    (hD : C ∈ D) (hall : ∀ T, H < f.height T → Carried (wide k c committee rank (lim f K) r.domain q) q r i T → T ∈ D) : ((M.limits f).inside D).Fits C := by
   have h := S.runs.tied
   have hf := S.runs.finality
-  have same := h.same v t
-  suffices h : (K v t).root ≤ C → ∃ W ∈ ((K v t).limits f).stop, W ∈ D ∧ C ≤ W from
-    (S.root_one T hF (w := v) (by omega) hC h1).symm.imp (fun hr => ⟨hr, let ⟨W, h1, h2, h3⟩ := h hr; ⟨W, ⟨h1, fun _ => h2⟩, h3⟩⟩) id
+  have hro : OneChain C M.root := (S.root_at T hF A (by omega)).elim (h1 _) fun h => Or.inr (h.2 C hC)
+  suffices h : M.root ≤ C → ∃ W ∈ (M.limits f).stop, W ∈ D ∧ C ≤ W from
+    hro.symm.imp (fun hr => ⟨hr, let ⟨W, h1, h2, h3⟩ := h hr; ⟨W, ⟨h1, fun _ => h2⟩, h3⟩⟩) id
   intro hr
-  obtain ⟨d, hd, hmax⟩ := Set.exists_max_image _ f.height (h.knows.finite v t) ⟨_, hk⟩
+  obtain ⟨d, hd, hmax⟩ := Set.exists_max_image _ f.height ((h.knows.finite v t).subset A.sub) ⟨_, hk⟩
   -- a passed block as high as `C` is above it, and in `D`
-  have up : ∀ {b T}, b ∈ r.has v t → f.height C ≤ f.height T → Record.Passed (twoThirds V B) (f.leaving b) (f.height T, T) → ¬ T ≤ C → T ∈ D ∧ C ≤ T := by
+  have up : ∀ {b T}, b ∈ M.chains → f.height C ≤ f.height T → Record.Passed (twoThirds V B) (f.leaving b) (f.height T, T) → ¬ T ≤ C → T ∈ D ∧ C ≤ T := by
     intro b Y hb hh hq hn
-    have a : Carried (wide k c committee rank (lim f K) r.domain q) q r i Y := (S.passed_rest hb hq).elim (fun e => absurd (e.le.trans bot_le) hn) (S.rest_car T hF ht (by omega))
+    have a : Carried (wide k c committee rank (lim f K) r.domain q) q r i Y := (S.passed_rest (A.sub hb) hq).elim (fun e => absurd (e.le.trans bot_le) hn) (S.rest_car T hF ht (by omega))
     exact ⟨hall _ (by omega) a, (h1 _ a).resolve_right hn⟩
   -- such a block is a place to stop, or the justified one is
-  have stop : ∀ T ∈ r.has v t, C ≤ T → T ∈ D → f.height d ≤ f.height T + 1 → ∃ W ∈ ((K v t).limits f).stop, W ∈ D ∧ C ≤ W := by
+  have stop : ∀ T ∈ M.chains, C ≤ T → T ∈ D → f.height d ≤ f.height T + 1 → ∃ W ∈ (M.limits f).stop, W ∈ D ∧ C ≤ W := by
     intro T hT hCT hTD hh
-    have all : ∀ c' ∈ (K v t).chains, f.height c' ≤ f.height T + 1 := fun c' hc' => (hmax c' (same ▸ hc')).trans hh
-    by_cases hJ : ∀ J, (K v t).justified = some (f.height T, J) → J ≤ T
-    · exact ⟨T, ⟨same ▸ hT, hr.trans hCT, Or.inr ⟨all, hJ⟩⟩, hTD, hCT⟩
+    have all : ∀ c' ∈ M.chains, f.height c' ≤ f.height T + 1 := fun c' hc' => (hmax c' hc').trans hh
+    by_cases hJ : ∀ J, M.justified = some (f.height T, J) → J ≤ T
+    · exact ⟨T, ⟨hT, hr.trans hCT, Or.inr ⟨all, hJ⟩⟩, hTD, hCT⟩
     · push Not at hJ
       obtain ⟨J, hJ, hn⟩ := hJ
-      obtain ⟨b, hb, hbJ⟩ := h.pair v _ _ hJ
+      obtain ⟨b, hb, hbJ⟩ := A.pair _ hJ
       obtain ⟨hJb, hhJ, hq⟩ := h.justifies b _ J hbJ
       have := h.grows _ _ hCT
       obtain ⟨hJD, hCJ⟩ := up hb (by omega) (hhJ ▸ hq) fun h3 => hn (h3.trans hCT)
-      refine ⟨J, ⟨same ▸ h.knows.below v _ b hb J hJb, hr.trans hCJ, Or.inr ⟨fun c' hc' => hhJ ▸ all c' hc', fun J' hJ' => ?_⟩⟩, hJD, hCJ⟩
+      refine ⟨J, ⟨A.below b hb J hJb, hr.trans hCJ, Or.inr ⟨fun c' hc' => hhJ ▸ all c' hc', fun J' hJ' => ?_⟩⟩, hJD, hCJ⟩
       rw [hhJ, hJ] at hJ'
       exact (Prod.mk.inj (Option.some.inj hJ')).2.ge
   by_cases hh : f.height d ≤ f.height C + 1
@@ -304,7 +317,10 @@ theorem fits {v t C} {D : Set B} (ht : t ≤ 4 * (i + 1) + 1) (hk : C ∈ r.has 
   · -- the block with which the highest chain left the height before
     obtain ⟨T, hT, hhT, hq⟩ := hf.leave d (f.height d - 1) (by omega) (by omega)
     obtain ⟨hTD, hCT⟩ := up hd (by omega) (hhT.symm ▸ hq) fun h3 => by have := h.grows _ _ h3; omega
-    exact stop T (h.knows.below v _ d hd T hT) hCT hTD (by omega)
+    exact stop T (A.below d hd T hT) hCT hTD (by omega)
+theorem fits {v t C} {D : Set B} (ht : t ≤ 4 * (i + 1) + 1) (hk : C ∈ r.has v t) (hC : H < f.height C) (h1 : ∀ X, Carried (wide k c committee rank (lim f K) r.domain q) q r i X → OneChain C X)
+    (hD : C ∈ D) (hall : ∀ T, H < f.height T → Carried (wide k c committee rank (lim f K) r.domain q) q r i T → T ∈ D) : (((K v t).limits f).inside D).Fits C :=
+  S.fits_at T hF (S.knowing v t) ht ((S.runs.tied.same v t).symm ▸ hk) hC h1 hD hall
 theorem fits_all {v t C} (ht : t ≤ 4 * (i + 1) + 1) (hk : C ∈ r.has v t) (hC : H < f.height C) (h1 : ∀ X, Carried (wide k c committee rank (lim f K) r.domain q) q r i X → OneChain C X) : ((K v t).limits f).Fits C := by
   have := S.fits T hF ht hk hC h1 (D := Set.univ) trivial fun _ _ _ => trivial
   rwa [inside_univ] at this
@@ -658,17 +674,20 @@ theorem final_one {s C n} (has : a ≤ s) (hC : Carried (wide k c committee rank
       exact ht' _ _ _ (hA x hx) (h11.trans h12)
 end Setting
 
+/-- The lock that renews the chain is on a firm block. -/
+theorem renewal_of {Φ : V → Nat → Limits B} {dom : V → Nat → Set B} {a : Nat} (h : ∃ v, ∃ X ∈ (goldilocks k c committee rank Φ dom q).holds r v a, H < f.height X) : ∃ j N, Setting.Renewal H k committee r f q a j N := by
+  obtain ⟨v₀, _, ⟨L, (hL | hL) | hL, rfl⟩, hh⟩ := h
+  · obtain ⟨-, j, h1, -, h2⟩ := stock_firm hL
+    exact ⟨j, _, hh, h2, Or.inl h1⟩
+  · obtain ⟨x, hx, h1, -⟩ := (stock_own a).2 L hL
+    exact ⟨a, _, hh, Or.inr ⟨v₀, x, hx, h1⟩, Or.inr ⟨rfl, v₀, x, hx, h1⟩⟩
+  · rw [stock_new] at hL; exact hL.elim
+
 /-- **Recovery.** -/
 theorem recovers : Recovers V B k c := by
   intro committee rank r f justified K honest q g H a P o hr few off hren
   have S : Setting k c g H committee rank r f justified K honest q := ⟨hr, given hr few, off, hren.stayed, hren.old⟩
-  obtain ⟨j, N, hN⟩ : ∃ j N, Setting.Renewal H k committee r f q a j N := by
-    obtain ⟨v₀, _, ⟨L, (hL | hL) | hL, rfl⟩, hh⟩ := hren.raised
-    · obtain ⟨-, j, h1, -, h2⟩ := stock_firm hL
-      exact ⟨j, _, hh, h2, Or.inl h1⟩
-    · obtain ⟨x, hx, h1, -⟩ := (stock_own a).2 L hL
-      exact ⟨a, _, hh, Or.inr ⟨v₀, x, hx, h1⟩, Or.inr ⟨rfl, v₀, x, hx, h1⟩⟩
-    · rw [stock_new] at hL; exact hL.elim
+  obtain ⟨j, N, hN⟩ := renewal_of hren.raised
   have gd : ∀ {n}, o.GoodFrom a n → ∀ i, g ≤ i → i ≤ n → o.good i := fun hn i h1 h2 => (Nat.le_total i a).elim (fun h => hren.good i h1 h) fun h => hn i h h2
   have R : ∀ s, o.Settled 1 a s → Round k c committee rank (lim f K) r.domain q r s := fun s hs => S.round hN hs.2.1 (gd hs.1)
   obtain ⟨s1, s2, s3⟩ := round_claims (k := k) (c := c) (committee := committee) (rank := rank) (Φ := lim f K) (dom := r.domain) (q := q) (r := r) (life := 1) (g := a) R

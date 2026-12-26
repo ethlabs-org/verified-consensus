@@ -7,8 +7,8 @@ of any other level reads nothing new.
 It is on by default today, so `Combined/Today` does not cover the runs of the default setup without it. The texts are in
 `ConsensusLeanTest/Layers/Optimistic`: the rule and its claims (`Rule`), today's Goldilocks with it (`Level`), and the
 statements about counting and the examples (`Obligations`). **All of them are proved** (`Check/Quick*`), with no `sorry`.
-Recovery after a disturbance (`Recovery`) is proved too. What users see (`Output`) is stated, but not proved yet. The model
-of nodes (`TodayCalls`) and the link to today's engine have optimistic confirmation switched off.
+Recovery after a disturbance (`Recovery`) and what users see (`Output`) are proved too. The model of nodes (`TodayCalls`)
+and the link to today's engine have optimistic confirmation switched off.
 
 ## Today's rule
 
@@ -91,7 +91,7 @@ The next count confirms it. That is why today an optimistic output does not chan
 is shown early is safe. The lock that renews it can be an optimistic one of slot `a` itself, before any count found a block
 above the old ones (`RenewedEarly`). Early output is fast from slot `a + 1` on.
 
-**What users see** (`Output`, stated only). An early confirmation replaces the record of a node at once, so the block can be
+**What users see** (`Output`). An early confirmation replaces the record of a node at once, so the block can be
 seen 1 or 2 delays into its slot. Measured from the slot in which a block was confirmed, at a count or early, all claims of
 `Combined/TodayOutput` stay as they are. Measured from the time when a reader saw it, two of them move, since it was seen
 earlier (`Display.next`):
@@ -162,6 +162,11 @@ three quarters of the committee. At its next vote a node gives up each lock agai
 more than half. Once the chain is renewed, a good slot is like one of a run from a good start (`Check/QuickSlot`, `Round`):
 the roots of all nodes and the locks of those that are awake are followed, and the claims need no more.
 
+**What users see** (`Check/QuickOutput`) rests on three facts. Every lock of a node is part of its record, write by write. A
+part of the record stays as long as no root, no result and no early confirmation is against it. And the head extends all that
+the reader confirmed early, since the reader still has the votes. The slot of the renewal needs one more: a node that
+confirmed a block early there holds a lock on it at the count of the slot before, and this lock stops a result against it.
+
 ## What the statements leave out
 
 - The level does not say that what a node knows grows from one write to the next, nor that a write takes the highest block
@@ -173,6 +178,7 @@ the roots of all nodes and the locks of those that are awake are followed, and t
 
 ## What the link to today's engine will have to show
 
+- `Quick.Rule.own`: a node that stays awake still has the votes of its writes.
 - `Quick.Arrive` in good slots. `Slots/World.Good.sent` gives it for all that an honest node has sent within the first 2
   delays.
 - `Runs.moments`: what a node knows at a write lies between what it knows at the start of the slot and 1 or 2 delays later.

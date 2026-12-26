@@ -34,6 +34,9 @@ with more than half of the votes that arrived, but less than half of the committ
 They can settle on another block, while results only repeat what lies below `E`, so the node keeps `E` as its record. When a
 validator that voted twice lifts `E` for a moment, the node shows it, and takes it back. `Confirms` has no such gap.
 
+**With optimistic confirmation** a block can be in the record before any count. `Optimistic/Output` states the claims for
+this level, and `OPTIMISTIC.md` says which two of them move.
+
 ## The awkward cases
 
 | Case | What happens |

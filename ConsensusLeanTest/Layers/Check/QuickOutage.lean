@@ -181,7 +181,7 @@ theorem stay (hC : C ≠ ⊥) {n u} (hn : s₀ ≤ n) (hR : Past.Rests (j := n) 
 end Through
 
 /-- **All that happens to a block that was confirmed early enough before an outage.** -/
-theorem outage {m e v s₀ C} (O : (Quick.outcome q (wide k c committee rank Φ dom q) r).Outage k k m e) (hs : s₀ + k + 1 ≤ m) (hC : r.Confirms (wide k c committee rank Φ dom q) v s₀ C) :
+theorem outage_solid {m e s₀ C} (O : (Quick.outcome q (wide k c committee rank Φ dom q) r).Outage k k m e) (hs : s₀ + k + 1 ≤ m) (hC : Carried (wide k c committee rank Φ dom q) q r s₀ C ∨ r.Found s₀ C) :
     (∀ s' > s₀, (∀ i, e ≤ i → i < s' → (Quick.outcome q (wide k c committee rank Φ dom q) r).good i) → (Outcome.AllVoteFor (Run.outcome r (wide k c committee rank Φ dom q))) s' C) ∧ (∀ w, (∀ i, e ≤ i → i + 1 < w → (Quick.outcome q (wide k c committee rank Φ dom q) r).good i) → G.Through m e s₀ w C) ∧
       ∀ u, (∀ i, m ≤ i + k → i ≤ m → u ∈ r.awake i) → ∀ s', m ≤ s' → s' < e → C ≤ (Φ u (4 * (s' + 1))).root ∨ ∃ X ∈ (wide k c committee rank Φ dom q).vetoes r u s', C ≤ X := by
   classical
@@ -192,7 +192,7 @@ theorem outage {m e v s₀ C} (O : (Quick.outcome q (wide k c committee rank Φ 
   have h9 := O.binds
   have gd : ∀ i ≤ s₀, (Quick.outcome q (wide k c committee rank Φ dom q) r).good i := fun i hi => O.before i (by omega)
   have T := G.slot gd
-  have hS := T.confirmed hC
+  have hS : T.Solid C := hC
   have early : ∀ i, s₀ < i → i ≤ m → (Outcome.AllVoteFor (Run.outcome r (wide k c committee rank Φ dom q))) i C := fun i h1 h2 => by
     obtain ⟨n, rfl⟩ : ∃ n, i = n + 1 := ⟨i - 1, by omega⟩
     exact G.later gd hS n (by omega) fun i hi => O.before i (by omega)
@@ -265,6 +265,11 @@ theorem outage {m e v s₀ C} (O : (Quick.outcome q (wide k c committee rank Φ 
   obtain ⟨M, hM, h3, -⟩ := G.late_keep (Th.uncontested le_rfl) hq hR hL hLC
   obtain ⟨i, hi, R⟩ := hR
   exact ⟨_, ⟨_, Or.inl (Or.inl ⟨M, hM, rfl⟩), rfl⟩, (G.trim_keeps (Th.uncontested le_rfl) hq h3 ⟨i, hi.le, R⟩).ge⟩
+
+theorem outage {m e v s₀ C} (O : (Quick.outcome q (wide k c committee rank Φ dom q) r).Outage k k m e) (hs : s₀ + k + 1 ≤ m) (hC : r.Confirms (wide k c committee rank Φ dom q) v s₀ C) :
+    (∀ s' > s₀, (∀ i, e ≤ i → i < s' → (Quick.outcome q (wide k c committee rank Φ dom q) r).good i) → (r.outcome (wide k c committee rank Φ dom q)).AllVoteFor s' C) ∧ (∀ w, (∀ i, e ≤ i → i + 1 < w → (Quick.outcome q (wide k c committee rank Φ dom q) r).good i) → G.Through m e s₀ w C) ∧
+      ∀ u, (∀ i, m ≤ i + k → i ≤ m → u ∈ r.awake i) → ∀ s', m ≤ s' → s' < e → C ≤ (Φ u (4 * (s' + 1))).root ∨ ∃ X ∈ (wide k c committee rank Φ dom q).vetoes r u s', C ≤ X :=
+  G.outage_solid O hs ((G.slot fun i hi => O.before i (by have := O.short; omega)).confirmed hC)
 
 theorem survives : (Quick.outcome q (wide k c committee rank Φ dom q) r).Survives k k ∧ q.Survives (Quick.outcome q (wide k c committee rank Φ dom q) r) k k := by
   have h := G.chain
