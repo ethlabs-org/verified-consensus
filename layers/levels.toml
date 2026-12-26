@@ -55,6 +55,13 @@ obligations = ["ConsensusLeanTest.Layers.Steps.ValidatorSet.Obligations"]
 proof = ["ConsensusLeanTest.Layers.Steps.ValidatorSet.Glue"]
 features = ["finality", "validator-set"]
 
+[[level]]
+name = "fast"
+text = ["ConsensusLeanTest.Layers.Steps.FastLocks.Level"]
+obligations = ["ConsensusLeanTest.Layers.Steps.FastLocks.Obligations"]
+proof = ["ConsensusLeanTest.Layers.Steps.FastLocks.Glue"]
+features = ["fast-locks"]
+
 [[detail]]
 level = "generic"
 modules = ["ConsensusLeanTest.Layers.Steps.Generic.Model"]
@@ -78,3 +85,7 @@ modules = ["ConsensusLeanTest.Layers.Steps.ValidatorSet.Level", "ConsensusLeanTe
 [[detail]]
 level = "node"
 modules = ["ConsensusLeanTest.Layers.Steps.Node.Machine", "ConsensusLeanTest.Layers.Steps.Node.Network", "ConsensusLeanTest.Layers.Steps.Node.SlowLocks", "ConsensusLeanTest.Layers.Steps.Node.Step"]
+
+[[feature]]
+name = "fast-locks"
+modules = ["ConsensusLeanTest.Layers.Steps.FastLocks.Rule", "ConsensusLeanTest.Layers.Steps.FastLocks.Level"]

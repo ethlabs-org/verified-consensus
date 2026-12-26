@@ -181,6 +181,10 @@ public import ConsensusLeanTest.Layers.Steps.Epbs.Blocks
 public import ConsensusLeanTest.Layers.Steps.Epbs.Glue
 public import ConsensusLeanTest.Layers.Steps.Epbs.Level
 public import ConsensusLeanTest.Layers.Steps.Epbs.Obligations
+public import ConsensusLeanTest.Layers.Steps.FastLocks.Glue
+public import ConsensusLeanTest.Layers.Steps.FastLocks.Level
+public import ConsensusLeanTest.Layers.Steps.FastLocks.Obligations
+public import ConsensusLeanTest.Layers.Steps.FastLocks.Rule
 public import ConsensusLeanTest.Layers.Steps.Finality.Gadget
 public import ConsensusLeanTest.Layers.Steps.Finality.Glue
 public import ConsensusLeanTest.Layers.Steps.Finality.Level
