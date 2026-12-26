@@ -11,11 +11,13 @@ What each of today's situations gives the chain, as named propositions:
 | --- | --- | --- |
 | a long enough catch-up | `Joined` | who votes in a slot was awake in the one before |
 | `Sleepy`: `PSync 0`, the committee condition | `SleepyGood` | every slot is good |
+| `Sleepy`: `PSync 0` | `SleepyReaches` | what users gave a node reaches the others |
 | `Healthy`: `PSync g`, few faulty, all awake | `HealthyGood` | good slots, a catch-up after `g` |
 | `Outage`: `OutageNet`, the conditions with look-back | `OutageMapped` | an outage of the chain |
 
 `Sends` is what the nodes owe for it. Today's condition on all validators (`SleepyOn`) is not used:
-the chain counts inside the committee only. `MapProof` proves `SleepyGood`. -/
+the chain counts inside the committee only. `MapProof` proves `Joined`, `SleepyGood` and
+`SleepyReaches`. -/
 
 namespace Consensus.Layers.Slots
 
@@ -52,6 +54,13 @@ def SleepyGood : Prop :=
   ∀ θ : ℚ, 1 / 2 ≤ θ → w.back ≤ 0 → 0 ≤ w.ahead → w.Sends → w.log.PSync w.point 0 →
     w.point.CommitteeSleepyOn w.watched θ 0 w.catchUp w.ahead 0 w.point.horizon →
     ∀ s, w.time s 6 ≤ w.point.horizon → (w.committee s).Nonempty → w.Good s
+
+/-- **In a sleepy run transactions reach everybody** (`Chain.Reaches`): what users gave some node
+in an earlier slot, every node that is awake in a slot has at the start of the next. The nodes owe
+nothing for it: the network passes transactions on. -/
+def SleepyReaches : Prop :=
+  w.log.PSync w.point 0 → ∀ s, w.time s 6 ≤ w.point.horizon → ∀ s₀ < s, ∀ v, ∀ x ∈ w.asked v s₀,
+    ∀ u ∈ w.awake s, x ∈ w.has u (s + 1)
 
 /-- **A run that is healthy from `g` has good slots** from the first one that starts a catch-up
 after `g`, if less than half of each committee is faulty. -/

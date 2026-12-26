@@ -7,9 +7,10 @@ public section
 
 /-! # A sleepy run has only good slots
 
-The proofs of `Joined` and of `SleepyGood`, the first two statements of the map. Synchrony gives
-the three parts of a good slot that are about messages, each by one use of today's delivery
-condition; the committee condition gives the fourth. -/
+The proofs of `Joined`, `SleepyGood` and `SleepyReaches`, the first three statements of the map.
+Synchrony gives the three parts of a good slot that are about messages, each by one use of today's
+delivery condition, and its clause for transactions gives `SleepyReaches`. The committee condition
+gives the fourth part. -/
 
 namespace Consensus.Layers.Slots.World
 
@@ -32,6 +33,10 @@ theorem time_next (s d : Nat) : w.time (s + 1) d = w.time s (d + 4) := by
 
 theorem time_mono (s : Nat) {d d' : Nat} (h : d ≤ d') : w.time s d ≤ w.time s d' :=
   Int.mul_le_mul_of_nonneg_right (by exact_mod_cast Nat.add_le_add_left h _)
+    w.point.env.ΔAC_pos.le
+
+theorem time_le {s s' : Nat} (h : s ≤ s') (d : Nat) : w.time s d ≤ w.time s' d :=
+  Int.mul_le_mul_of_nonneg_right (by exact_mod_cast (by omega : 4 * s + d ≤ 4 * s' + d))
     w.point.env.ΔAC_pos.le
 
 variable {w}
@@ -62,6 +67,20 @@ theorem awake_window {s d : Nat} {v : V} (hv : v ∈ w.awake s) (hd : d + 1 ≤ 
     linarith
   exact ⟨h1, honest_mono h1 hv.1, fun u hu hu' =>
     hv.2 u ((w.time_mono s (Nat.zero_le d)).trans hu) (hu'.trans h1)⟩
+
+/-- **In a sleepy run transactions reach everybody.** -/
+theorem sleepyReaches : w.SleepyReaches := by
+  intro hsync s hh s₀ hs v x ⟨τ, h1, h2, hv, ha, hx⟩ u hu
+  obtain ⟨b1, b2, b3⟩ := awake_window hu (d := 0) (by omega)
+  have hτ : τ ≤ w.time s 0 := h2.le.trans (w.time_le hs 0)
+  have h := hsync.txs v x τ ((w.time_nonneg s₀ 0).trans h1) hv ha hx u (w.time s 0) hτ
+  simp only [max_eq_left (w.time_nonneg s 0)] at h
+  obtain ⟨τ', h0, hle, hin⟩ := h (b1.trans hh) (b1.trans hh) b2 b3
+  refine ⟨τ', h0, hle.trans ?_, hin⟩
+  have := w.time_mono s (show 1 ≤ 4 by omega)
+  rw [w.time_succ] at this
+  rw [w.time_next]
+  linarith
 
 variable [Fintype V] [DecidableEq V]
 

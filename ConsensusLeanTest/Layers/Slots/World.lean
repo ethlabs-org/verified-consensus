@@ -76,6 +76,16 @@ def awake (s : Nat) : Set V :=
 def seen (v : V) (s d : Nat) : Set (V × B) :=
   {x | w.log.Held w.point v (w.ballot s x.1 x.2) (w.time s d - 1)}
 
+/-- The transactions that users gave a node during slot `s`, while it was honest and awake
+(`Chain.Intake.asked`). -/
+def asked (v : V) (s : Nat) : Set Tx :=
+  {x | ∃ τ, w.time s 0 ≤ τ ∧ τ < w.time (s + 1) 0 ∧ w.point.HonestAt v τ ∧
+    w.point.env.awake v τ = true ∧ x ∈ w.point.submit v τ}
+
+/-- The transactions that a node has at the start of slot `s`, from users or from other nodes
+(`Chain.Intake.has`). -/
+def has (v : V) (s : Nat) : Set Tx := {x | w.log.TxHeld v x (w.time s 0)}
+
 /-- **A good slot**, in the words of the chain (`Chain.Run.Good`, counting by number). -/
 structure Good (s : Nat) : Prop where
   /-- Votes cast 1 delay after the start have arrived after 2. -/
