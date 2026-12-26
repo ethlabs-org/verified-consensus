@@ -25,14 +25,6 @@ slot from 1 on except slot `p`, to which the others have a right that they do no
 give everybody all transactions at the start of slot `t₀`. So no block of an earlier slot has
 one. -/
 
-/-- Below a block there are finitely many blocks, and they are on one chain. -/
-structure Tree (B : Type) [PartialOrder B] : Prop where
-  chain : ∀ a b c : B, a ≤ c → b ≤ c → a ≤ b ∨ b ≤ a
-  finite : ∀ b : B, {a | a < b}.Finite
-
-/-- An infinite chain of blocks from genesis on. -/
-@[expose] def Endless (f : Nat → B) : Prop := f 0 = ⊥ ∧ ∀ n, f n ⋖ f (n + 1)
-
 namespace Endless
 variable {f : Nat → B}
 
@@ -85,7 +77,7 @@ noncomputable def heardOf (u : V) (g p : Nat) (v : V) (s : Nat) : Nat :=
   if v = u ∨ g < s then upTo p s else 0
 
 /-- The run. -/
-noncomputable def oneMissed (f : Nat → B) (u : V) (g p stop : Nat) : Run V B where
+noncomputable def oneMissed (f : Nat → B) (u : V) (g p : Nat) : Run V B where
   makers s := {v | v = u ∧ 1 ≤ s ∧ s ≠ p}
   others := {p}
   height b := {a | a < b}.ncard
@@ -94,7 +86,6 @@ noncomputable def oneMissed (f : Nat → B) (u : V) (g p stop : Nat) : Run V B w
   slot b := slotAt p {a | a < b}.ncard
   known v s := {b | ∃ n ≤ heardOf u g p v s, f n = b}
   tip v s := f (heardOf u g p v s)
-  stop := stop
 
 /-- Users give everybody all transactions at the start of slot `t₀`. Every block from then on has
 them all. -/
@@ -104,7 +95,7 @@ noncomputable def order (Tx : Type) (p t₀ : Nat) : Intake V B Tx where
   has _ s := {_x | t₀ ≤ s}
 
 section OneMissed
-variable {depth i : Nat} {f : Nat → B} {u v w : V} {g p stop t₀ : Nat}
+variable {depth i : Nat} {f : Nat → B} {u v w : V} {g p t₀ e : Nat}
 
 omit [PartialOrder B] [OrderBot B] in
 private theorem heardOf_of {s : Nat} (h : v = u ∨ g < s) : heardOf u g p v s = upTo p s :=
@@ -129,7 +120,7 @@ private theorem heardOf_lt (hp : 1 ≤ p) {n s : Nat} (hn : n ≤ heardOf u g p 
   split_ifs at * <;> omega
 
 theorem missed_follows (ht : Tree B) (hf : Endless f) (hp : 1 ≤ p) :
-    Follows (oneMissed f u g p stop) where
+    Follows (oneMissed f u g p) where
   tree := ht.chain
   height b := ⟨rfl, ht.finite b⟩
   slots a b hab := by
@@ -193,8 +184,8 @@ theorem missed_follows (ht : Tree B) (hf : Endless f) (hp : 1 ≤ p) :
     exact congrArg (slotAt p) (hf.ncard ht m).symm
 
 theorem missed_includes (ht : Tree B) (hf : Endless f) (hp : 1 ≤ p) (h0 : 1 ≤ t₀) :
-    Includes (oneMissed f u g p stop) (order Tx p t₀ : Intake V B Tx) := by
-  have slot {s v b} (h : (v, b) ∈ (oneMissed f u g p stop).made s) :
+    Includes (oneMissed f u g p) (order Tx p t₀ : Intake V B Tx) := by
+  have slot {s v b} (h : (v, b) ∈ (oneMissed f u g p).made s) :
       slotAt p {a | a < b}.ncard = s := ((missed_follows ht hf hp).builds s v b h).2.1
   refine ⟨fun s v _ => ⟨subset_rfl, fun x hx => ⟨s, le_rfl, v, trivial, hx⟩⟩,
     fun s v b hb x hx => ⟨b, le_rfl, ?_⟩, ?_, fun s v b hb x hx => ?_⟩
@@ -211,7 +202,7 @@ theorem missed_includes (ht : Tree B) (hf : Endless f) (hp : 1 ≤ p) (h0 : 1 �
 omit [OrderBot B] in
 /-- The network works in the slots after `g`, and in those of an outage that stops nothing. -/
 theorem missed_delivers {calm : Nat → Prop} (hc : ∀ s t, s < t → calm s ∨ calm t → g < t) :
-    Delivers calm (oneMissed f u g p stop) (order Tx p t₀ : Intake V B Tx) := by
+    Delivers calm (oneMissed f u g p) (order Tx p t₀ : Intake V B Tx) e := by
   intro s t hst _ h v _ w _
   have hg := hc s t hst h
   have hw : heardOf u g p w t = upTo p t := heardOf_of (.inr hg)
@@ -226,8 +217,8 @@ theorem missed_delivers {calm : Nat → Prop} (hc : ∀ s t, s < t → calm s �
 
 /-- The network does not work before `g`: only `u` knows the first block then. -/
 theorem missed_disturbed (hf : Endless f) (hw : w ≠ u) (hp : 2 ≤ p) {g' : Int} (h0 : 0 ≤ g')
-    (hg : g' + 1 < g) (hs : g ≤ stop) :
-    ¬ Healthy depth (oneMissed f u g p stop) (order Tx p t₀ : Intake V B Tx) g' := by
+    (hg : g' + 1 < g) (hs : g ≤ e) :
+    ¬ Healthy depth (oneMissed f u g p) (order Tx p t₀ : Intake V B Tx) g' (e : Nat) := by
   intro h
   obtain ⟨n, hn, he⟩ := (h.1 1 g (by omega) hs (.inr (by omega)) u trivial w trivial).2.1 (f 1)
     ⟨rfl, 1, le_rfl, ite_eq_left (by omega), rfl⟩
@@ -237,8 +228,8 @@ theorem missed_disturbed (hf : Endless f) (hw : w ≠ u) (hp : 2 ≤ p) {g' : In
 
 omit [OrderBot B] in
 private theorem missed_theirs (a b : Nat) : a ≤ p ∧ p ≤ b ∧
-    theirs (oneMissed f u g p stop).toDrawn a b = 1 ∨
-      ¬ (a ≤ p ∧ p ≤ b) ∧ theirs (oneMissed f u g p stop).toDrawn a b = 0 := by
+    theirs (oneMissed f u g p).toDrawn a b = 1 ∨
+      ¬ (a ≤ p ∧ p ≤ b) ∧ theirs (oneMissed f u g p).toDrawn a b = 0 := by
   by_cases h : a ≤ p ∧ p ≤ b
   · refine .inl ⟨h.1, h.2, (congrArg Set.ncard (?_ : _ = ({p} : Set Nat))).trans
       (Set.ncard_singleton p)⟩
@@ -248,34 +239,34 @@ private theorem missed_theirs (a b : Nat) : a ≤ p ∧ p ≤ b ∧
 
 omit [OrderBot B] in
 private theorem missed_maker {s : Nat} (h1 : 1 ≤ s) (h2 : s ≠ p) :
-    ((oneMissed f u g p stop).makers s).ncard = 1 := by
-  rw [show (oneMissed f u g p stop).makers s = {u} by
+    ((oneMissed f u g p).makers s).ncard = 1 := by
+  rw [show (oneMissed f u g p).makers s = {u} by
     ext v; exact ⟨fun h => h.1, fun h => ⟨h, h1, h2⟩⟩, Set.ncard_singleton]
 
 omit [OrderBot B] in
 /-- All slots but slot 0 and slot `p` are lone. -/
-private theorem missed_lone (a b : Nat) : b + 1 ≤ lone (oneMissed f u g p stop).toDrawn a b +
-    theirs (oneMissed f u g p stop).toDrawn a b + max a 1 := by
+private theorem missed_lone (a b : Nat) : b + 1 ≤ lone (oneMissed f u g p).toDrawn a b +
+    theirs (oneMissed f u g p).toDrawn a b + max a 1 := by
   have hc : ((Finset.Icc (max a 1) b).erase p : Set Nat) ⊆ {s | a ≤ s ∧ s ≤ b ∧
-      ((oneMissed f u g p stop).makers s).ncard = 1 ∧ s ∉ (oneMissed f u g p stop).others} := by
+      ((oneMissed f u g p).makers s).ncard = 1 ∧ s ∉ (oneMissed f u g p).others} := by
     intro s h
     rw [Finset.mem_coe, Finset.mem_erase, Finset.mem_Icc] at h
     exact ⟨by omega, h.2.2, missed_maker (by omega) h.1, h.1⟩
   have hn := Set.ncard_le_ncard hc finite_slots
   rw [Set.ncard_coe_finset, Finset.card_erase_eq_ite, Nat.card_Icc] at hn
   simp only [Finset.mem_Icc] at hn
-  have := missed_theirs (f := f) (u := u) (g := g) (p := p) (stop := stop) a b
+  have := missed_theirs (f := f) (u := u) (g := g) (p := p) a b
   unfold lone
   split_ifs at hn <;> omega
 
 omit [OrderBot B] in
 /-- The others are few, if slot `p` does not count or the depth leaves room for it. -/
-theorem missed_few (hd : 1 ≤ depth) {k : Nat} (h : p < k ∨ stop < p ∨ 4 ≤ depth) :
-    FewOthers depth (oneMissed f u g p stop).toDrawn k stop := by
+theorem missed_few (hd : 1 ≤ depth) {k : Nat} (h : p < k ∨ e < p ∨ 4 ≤ depth) :
+    FewOthers depth (oneMissed f u g p).toDrawn k e := by
   intro a b ha hb hl
-  have h₁ := missed_theirs (f := f) (u := u) (g := g) (p := p) (stop := stop) a b
-  have h₂ : {s | a ≤ s ∧ s ≤ b ∧ ((oneMissed f u g p stop).makers s).Nonempty}.ncard ≤
-      lone (oneMissed f u g p stop).toDrawn a b := Set.ncard_le_ncard
+  have h₁ := missed_theirs (f := f) (u := u) (g := g) (p := p) a b
+  have h₂ : {s | a ≤ s ∧ s ≤ b ∧ ((oneMissed f u g p).makers s).Nonempty}.ncard ≤
+      lone (oneMissed f u g p).toDrawn a b := Set.ncard_le_ncard
     (fun s ⟨h₁, h₂, v, h₃⟩ => ⟨h₁, h₂, missed_maker h₃.2.1 h₃.2.2, h₃.2.2⟩) finite_slots
   have := hl.le
   omega
@@ -286,18 +277,18 @@ one of the two. -/
 theorem missed_lucky (hi : 2 * depth < i) {a b : Int}
     (h : ∀ s : Nat, a ≤ s → (s + i : Int) ≤ b → s ≤ p → p ≤ s + i →
       1 ≤ s ∧ 2 * depth + 3 ≤ i) :
-    Lucky depth (oneMissed f u g p stop).toDrawn i a b := by
+    Lucky depth (oneMissed f u g p).toDrawn i a b := by
   intro s h₁ h₂
-  have h₃ := missed_theirs (f := f) (u := u) (g := g) (p := p) (stop := stop) s (s + i)
-  have h₄ := missed_lone (f := f) (u := u) (g := g) (p := p) (stop := stop) s (s + i)
+  have h₃ := missed_theirs (f := f) (u := u) (g := g) (p := p) s (s + i)
+  have h₄ := missed_lone (f := f) (u := u) (g := g) (p := p) s (s + i)
   have h₅ := h s h₁ h₂
   omega
 
 /-- Before slot `t₀` nobody reads a transaction. -/
 private theorem missed_unread (ht : Tree B) (hf : Endless f) (hp : 1 ≤ p) (h0 : 1 ≤ t₀) {s : Nat}
-    (hs : s ≤ t₀) (x : Tx) : ¬ ∃ b, (b ≤ (oneMissed f u g p stop).tip v s ∧
-      (oneMissed f u g p stop).height b + depth ≤
-        (oneMissed f u g p stop).height ((oneMissed f u g p stop).tip v s)) ∧
+    (hs : s ≤ t₀) (x : Tx) : ¬ ∃ b, (b ≤ (oneMissed f u g p).tip v s ∧
+      (oneMissed f u g p).height b + depth ≤
+        (oneMissed f u g p).height ((oneMissed f u g p).tip v s)) ∧
       x ∈ (order Tx p t₀ : Intake V B Tx).txs b := by
   rintro ⟨b, ⟨hb, -⟩, hx⟩
   obtain ⟨n, rfl⟩ := hf.of_le ht _ b hb
@@ -309,44 +300,47 @@ private theorem missed_unread (ht : Tree B) (hf : Endless f) (hp : 1 ≤ p) (h0 
   · have := heardOf_lt hp (hf.strictMono.le_iff_le.1 hb) h.ne'
     omega
 
-/-- The transactions of slot `t₀` are owed when the run ends, `i + 2` slots later. -/
+/-- The transactions of slot `t₀` are owed `i + 2` slots later. -/
 private theorem missed_owed [Nonempty Tx] (ht : Tree B) (hf : Endless f) (hp : 1 ≤ p)
-    (h0 : 1 ≤ t₀) {t : Int} (h : t ≤ t₀) :
-    ((system V B Tx depth).shown (oneMissed f u g p (t₀ + i + 2), order Tx p t₀)).Owed
-      (reads (depth := depth) (oneMissed f u g p (t₀ + i + 2), order Tx p t₀)) t
-      ((system V B Tx depth).delays (oneMissed f u g p (t₀ + i + 2), order Tx p t₀)
-        (pace.latency i + 1)) ((t₀ + i + 2 : Nat) : Int) := by
+    (h0 : 1 ≤ t₀) : ((system V B Tx depth).shown (oneMissed f u g p, order Tx p t₀)).Owed
+      (reads (depth := depth) (oneMissed f u g p, order Tx p t₀)) t₀
+      ((system V B Tx depth).delays (oneMissed f u g p, order Tx p t₀) (pace.latency i + 1))
+      ((t₀ + i + 2 : Nat) : Int) := by
   obtain ⟨x⟩ := ‹Nonempty Tx›
-  refine ⟨x, t₀, u, h, ⟨t₀, u, le_rfl, trivial, le_refl t₀⟩, fun v s _ hs _ =>
-    missed_unread ht hf hp h0 (Int.ofNat_le.1 hs) x, ?_, le_rfl, trivial⟩
+  refine ⟨x, u, ⟨t₀, u, le_rfl, trivial, le_refl t₀⟩,
+    ⟨u, 0, trivial, Int.natCast_nonneg _, trivial⟩, fun v s _ hs _ =>
+      missed_unread ht hf hp h0 (Int.ofNat_le.1 hs) x, ?_, trivial⟩
   change (t₀ : Int) + ((i + 1 + 1 : Nat) : Int) * 1 ≤ _
   omega
 
 variable [Nonempty Tx] (ht : Tree B) (hf : Endless f) (hd : 1 ≤ depth) (hi : 2 * depth < i)
 include ht hf hd hi
 
-private theorem missed_goes (u : V) (hp : i < p) (h : i + 3 < p ∨ 4 ≤ depth ∧ 2 * depth + 3 ≤ i) :
+private theorem missed_goes (u : V) (h0 : 1 ≤ t₀) (hp : i < p)
+    (h : t₀ + i + 2 < p ∨ 4 ≤ depth ∧ 2 * depth + 3 ≤ i) :
     GoesOn.Shows (system V B Tx depth) (fun r => Sleepy depth r.1 r.2) (Lucky depth) pace reads i
-      (oneMissed f u 0 p (1 + i + 2), order Tx p 1) ((1 + i + 2 : Nat) : Int) where
-  clean := ⟨⟨missed_follows ht hf (by omega), missed_includes ht hf (by omega) le_rfl⟩, not_false⟩
-  isSleepy := ⟨missed_delivers fun _ _ h _ => by omega, missed_few (f := f) (u := u) hd (by omega)⟩
-  isLucky := missed_lucky (f := f) (u := u) (g := 0) (stop := 1 + i + 2) hi fun s _ hs _ _ => by
-    change (s + i : Int) ≤ ((1 + i + 2 : Nat) : Int) at hs
+      (oneMissed f u 0 p, order Tx p t₀) t₀ ((t₀ + i + 2 : Nat) : Int) where
+  rules := ⟨missed_follows ht hf (by omega), missed_includes ht hf (by omega) h0⟩
+  isSleepy := ⟨⟨missed_delivers fun _ _ h _ => by omega,
+    missed_few (f := f) (u := u) (e := t₀ + i + 2) hd (by omega)⟩, not_false⟩
+  isLucky := missed_lucky (f := f) (u := u) (g := 0) hi fun s _ hs _ _ => by
+    change (s + i : Int) ≤ ((t₀ + i + 2 : Nat) : Int) at hs
     omega
-  owed := missed_owed (V := V) ht hf (by omega) le_rfl (by omega)
+  offered := Int.natCast_nonneg _
+  owed := missed_owed ht hf (by omega) h0
 
 private theorem missed_recovers (hw : w ≠ u) (h2 : 2 ≤ p) (ht₀ : t₀ = g +
     ((g + 1) * (i + 1) + 1)) (h : t₀ + i + 2 < p ∨ 4 ≤ depth ∧ 2 * depth + 3 ≤ i) :
     LiveAgain.Shows (system V B Tx depth) (fun r => Healthy depth r.1 r.2) (Lucky depth) pace
-      reads i g (oneMissed f u g p (t₀ + i + 2), order Tx p t₀) ((t₀ + i + 2 : Nat) : Int) := by
+      reads i g (oneMissed f u g p, order Tx p t₀) t₀ ((t₀ + i + 2 : Nat) : Int) := by
   have healed : pace.healed (system V B Tx depth)
-      (oneMissed f u g p (t₀ + i + 2), order Tx p t₀) i g = (t₀ : Int) :=
+      (oneMissed f u g p, order Tx p t₀) i g = (t₀ : Int) :=
     (healed_eq _).trans (by rw [ht₀]; rfl)
-  refine ⟨⟨⟨missed_follows ht hf (by omega), missed_includes ht hf (by omega) (by omega)⟩,
-    not_false⟩, ⟨missed_delivers fun s t _ h => by omega, ?_⟩, fun g' h0 hg => ?_,
-    missed_lucky (f := f) (u := u) (g := g) (stop := t₀ + i + 2) hi fun s hs₁ hs₂ _ _ => ?_, ?_,
-    ?_⟩
-  · refine missed_few (f := f) (u := u) hd ?_
+  refine ⟨⟨missed_follows ht hf (by omega), missed_includes ht hf (by omega) (by omega)⟩,
+    ⟨⟨missed_delivers fun s t _ h => by omega, ?_⟩, not_false⟩, fun g' h0 hg => ?_,
+    missed_lucky (f := f) (u := u) (g := g) hi fun s hs₁ hs₂ _ _ => ?_, healed.le,
+    missed_owed ht hf (by omega) (by omega), ?_⟩
+  · refine missed_few (f := f) (u := u) (e := t₀ + i + 2) hd ?_
     omega
   · replace hg : max g' 0 + ((0 : Nat) : Int) * 1 + 1 < g := hg
     exact missed_disturbed hf hw h2 h0 (by omega) (by omega)
@@ -354,27 +348,23 @@ private theorem missed_recovers (hw : w ≠ u) (h2 : 2 ≤ p) (ht₀ : t₀ = g 
     change (s + i : Int) ≤ ((t₀ + i + 2 : Nat) : Int) at hs₂
     omega
   · rw [healed]
-    exact missed_owed ht hf (by omega) (by omega) le_rfl
-  · rw [healed]
-    refine ⟨w, u, (t₀ + 1 : Nat), (t₀ + 2 : Nat), hw, by omega, by omega, ?_, trivial, trivial,
+    exact ⟨w, u, (t₀ + 1 : Nat), (t₀ + 2 : Nat), hw, by omega, by omega, by omega, trivial, trivial,
       trivial⟩
-    change ((t₀ + 2 : Nat) : Int) ≤ ((t₀ + i + 2 : Nat) : Int)
-    omega
 
 /-- **A sleepy run occurs** at every pace above `2 * depth`. -/
 theorem occurs [Nonempty V] : GoesOn.Occurs (system V B Tx depth)
     (fun r => Sleepy depth r.1 r.2) (Lucky depth) pace .available i :=
-  ⟨_, _, _, rfl, missed_goes (p := i + 4) ht hf hd hi (Classical.arbitrary V) (by omega)
-    (.inl (by omega))⟩
+  ⟨_, _, _, _, rfl, missed_goes (p := i + 4) (t₀ := 1) ht hf hd hi (Classical.arbitrary V) le_rfl
+    (by omega) (.inl (by omega))⟩
 
-/-- **It occurs also in a run in which the others have a slot**, at every pace that leaves room for
-it. -/
+/-- **It occurs also in a run in which the others have a slot**, before the transactions are
+offered, at every pace that leaves room for it. -/
 theorem occurs_past [Nonempty V] (hd' : 4 ≤ depth) (hi' : 2 * depth + 3 ≤ i) :
     GoesOn.OccursPast (system V B Tx depth) (fun r => Sleepy depth r.1 r.2) (Lucky depth) pace
       Missed .available i :=
-  ⟨_, _, _, rfl, missed_goes (p := i + 1) ht hf hd hi (Classical.arbitrary V) (by omega)
-    (.inr ⟨hd', hi'⟩), (i + 1 : Nat), Int.natCast_nonneg _,
-    Int.ofNat_lt.2 (by omega : i + 1 < 1 + i + 2), i + 1, rfl, rfl⟩
+  ⟨_, _, _, _, rfl, missed_goes (p := i + 1) (t₀ := i + 2) ht hf hd hi (Classical.arbitrary V)
+    (by omega) (by omega) (.inr ⟨hd', hi'⟩), (i + 1 : Nat), Int.natCast_nonneg _,
+    Int.ofNat_lt.2 (Nat.lt_succ_self _), i + 1, rfl, rfl⟩
 
 /-- **A run that recovers occurs** at every such pace and from every time, if there are two
 nodes. -/
@@ -383,7 +373,7 @@ theorem occurs_again [Nontrivial V] (g : Int) (hg : 0 ≤ g) :
       .available i g := by
   obtain ⟨g, rfl⟩ := Int.eq_ofNat_of_zero_le hg
   obtain ⟨w, u, hw⟩ := exists_pair_ne V
-  exact ⟨_, _, _, rfl, missed_recovers (p := g + ((g + 1) * (i + 1) + 1) + i + 3) ht hf hd hi hw
+  exact ⟨_, _, _, _, rfl, missed_recovers (p := g + ((g + 1) * (i + 1) + 1) + i + 3) ht hf hd hi hw
     (by omega) rfl (.inl (by omega))⟩
 
 theorem occurs_again_past [Nontrivial V] (g : Int) (hg : 0 ≤ g) (hd' : 4 ≤ depth)
@@ -391,11 +381,12 @@ theorem occurs_again_past [Nontrivial V] (g : Int) (hg : 0 ≤ g) (hd' : 4 ≤ d
       (fun r => Healthy depth r.1 r.2) (Lucky depth) pace Missed .available i g := by
   obtain ⟨g, rfl⟩ := Int.eq_ofNat_of_zero_le hg
   obtain ⟨w, u, hw⟩ := exists_pair_ne V
-  refine ⟨_, _, _, rfl, missed_recovers (p := g + 2) ht hf hd hi hw (by omega) rfl
+  refine ⟨_, _, _, _, rfl, missed_recovers (p := g + 2) ht hf hd hi hw (by omega) rfl
     (.inr ⟨hd', hi'⟩), (g + 2 : Nat), ?_, ?_, g + 2, rfl, rfl⟩
   · change max (g : Int) 0 + ((0 : Nat) : Int) * 1 + 1 ≤ ((g + 2 : Nat) : Int)
     omega
-  · exact Int.ofNat_lt.2 (by omega : g + 2 < g + ((g + 1) * (i + 1) + 1) + i + 2)
+  · have := Nat.le_mul_of_pos_left (i + 1) (show 0 < g + 1 by omega)
+    exact Int.ofNat_lt.2 (by omega : g + 2 < g + ((g + 1) * (i + 1) + 1))
 
 omit hi in
 /-- **An outage occurs**, after a read that has a transaction in it. In this run no message is lost
@@ -404,21 +395,20 @@ theorem occurs_outage [Nonempty V] : Lasts.Occurs (system V B Tx depth)
     (fun r => Outage depth r.1 r.2) 0 .available := by
   obtain ⟨u⟩ := ‹Nonempty V›
   obtain ⟨x⟩ := ‹Nonempty Tx›
-  refine ⟨_, (oneMissed f u 0 (depth + 6) (depth + 5), order Tx (depth + 6) 1), (depth + 2 : Nat),
-    (depth + 3 : Nat), (depth + 4 : Nat), rfl,
-    ⟨⟨missed_follows ht hf (by omega), missed_includes ht hf (by omega) le_rfl⟩, not_false⟩,
-    ⟨by omega, by omega, by omega, missed_delivers fun _ _ h _ => by omega,
-      fun a b h₁ h₂ h₃ _ => ?_⟩, by omega, ⟨u, x, trivial, ⟨f 1, ⟨?_, ?_⟩, ?_⟩, u, 0,
-      Nat.zero_le _, ?_, trivial,
+  refine ⟨_, (oneMissed f u 0 (depth + 6), order Tx (depth + 6) 1), (depth + 2 : Nat),
+    (depth + 3 : Nat), (depth + 4 : Nat), (depth + 5 : Nat), rfl,
+    ⟨missed_follows ht hf (by omega), missed_includes ht hf (by omega) le_rfl⟩,
+    ⟨⟨by omega, by omega, by omega, missed_delivers fun _ _ h _ => by omega,
+      fun a b h₁ h₂ h₃ _ => ?_⟩, not_false⟩, by omega,
+    ⟨u, x, trivial, ⟨f 1, ⟨?_, ?_⟩, ?_⟩, u, 0, trivial, ?_, trivial,
       missed_unread ht hf (by omega) le_rfl (Nat.zero_le _) x⟩, (depth + 5 : Nat), u, ?_, le_rfl,
       trivial⟩
-  · change b ≤ depth + 5 at h₃
-    have h₄ := missed_theirs (f := f) (u := u) (g := 0) (p := depth + 6) (stop := depth + 5) a b
-    have h₅ : 0 < lone (oneMissed f u 0 (depth + 6) (depth + 5)).toDrawn a (min b (depth + 2)) :=
+  · have h₄ := missed_theirs (f := f) (u := u) (g := 0) (p := depth + 6) a b
+    have h₅ : 0 < lone (oneMissed f u 0 (depth + 6)).toDrawn a (min b (depth + 2)) :=
       (Set.ncard_pos finite_slots).mpr ⟨max a 1, by omega, by omega,
         missed_maker (by omega) (by omega), show max a 1 ≠ depth + 6 by omega⟩
-    change 2 * theirs (oneMissed f u 0 (depth + 6) (depth + 5)).toDrawn a b <
-      lone (oneMissed f u 0 (depth + 6) (depth + 5)).toDrawn a (min b (depth + 2)) + _
+    change 2 * theirs (oneMissed f u 0 (depth + 6)).toDrawn a b <
+      lone (oneMissed f u 0 (depth + 6)).toDrawn a (min b (depth + 2)) + _
     omega
   · refine hf.strictMono.monotone ?_
     change 1 ≤ heardOf u 0 (depth + 6) u (depth + 2)
@@ -439,8 +429,9 @@ end OneMissed
 two or more nodes and every kind of transaction. -/
 theorem claim {depth : Nat} [Nontrivial V] [Nonempty Tx] (ht : Tree B) {f : Nat → B}
     (hf : Endless f) : Claim V B Tx depth := fun hd =>
-  ⟨rfl, cutShort, fun r _ => sound r, goesOn _, safeAgain hd, liveAgain hd, lasts _, noneInvented,
-    fun _ hi => occurs ht hf hd hi, fun _ g hi hg => occurs_again ht hf hd hi g hg,
+  ⟨rfl, fun r _ => sound r, sleepy_earlier, healthy_later, healthy_earlier, outage_earlier,
+    goesOn _, safeAgain hd, liveAgain hd, lasts _, noneInvented, fun _ hi => occurs ht hf hd hi,
+    fun _ g hi hg => occurs_again ht hf hd hi g hg,
     fun _ hd' hi => occurs_past ht hf hd (by omega) hd' hi,
     fun _ g hd' hi hg => occurs_again_past ht hf hd (by omega) g hg hd' hi,
     occurs_outage ht hf hd⟩
@@ -483,7 +474,6 @@ instance : OrderBot Fork where
   bot_le _ := ⟨Nat.zero_le _, Nat.zero_le _⟩
 
 namespace Fork
-variable {e : Nat}
 
 theorem le_iff {a b : Fork} : a ≤ b ↔ a.1.1 ≤ b.1.1 ∧ a.1.2 ≤ b.1.2 := Iff.rfl
 
@@ -526,7 +516,7 @@ theorem ncard_below (b : Fork) : b.1.1 + b.1.2 = {a | a < b}.ncard ∧ {a | a < 
   if s ≤ 1 then main 0 else if s = 2 ∨ s = 3 ∧ v = true then alice else main (s - 2)
 
 /-- The run. -/
-@[expose] def contest (e : Nat) : Run Bool Fork where
+@[expose] def contest : Run Bool Fork where
   makers s := {v | 1 ≤ s ∧ s ≠ 2 ∧ (v = true ↔ s = 1)}
   others := {2}
   height b := b.1.1 + b.1.2
@@ -535,7 +525,6 @@ theorem ncard_below (b : Fork) : b.1.1 + b.1.2 = {a | a < b}.ncard ∧ {a | a < 
   slot := slot
   known v s := {b | b.1.1 + b.1.2 = 0 ∨ b.slot < s ∧ (b.1.1 = 1 → s = 3 → v = false)}
   tip := tip
-  stop := e
 
 /-- A user gives the transaction to Alice only, by the start of slot 1. Alice's block and Bob's
 first one hold it. -/
@@ -550,13 +539,13 @@ theorem tip_eq (v : Bool) (s : Nat) :
     (3 < s ∨ s = 3 ∧ v = false) ∧ (tip v s).1.1 = s - 2 ∧ (tip v s).1.2 = 0 := by
   cases v <;> unfold tip <;> split_ifs <;> simp_all [main, alice] <;> omega
 
-theorem mem_known {v : Bool} {s : Nat} {b : Fork} : b ∈ (contest e).known v s ↔
+theorem mem_known {v : Bool} {s : Nat} {b : Fork} : b ∈ contest.known v s ↔
     b.1.1 + b.1.2 = 0 ∨ b.slot < s ∧ (b.1.1 = 1 → s = 3 → v = false) := Iff.rfl
 
-theorem mem_made {v : Bool} {s : Nat} {b : Fork} : (v, b) ∈ (contest e).made s ↔
+theorem mem_made {v : Bool} {s : Nat} {b : Fork} : (v, b) ∈ contest.made s ↔
     b.slot = s ∧ 1 ≤ s ∧ s ≠ 2 ∧ (v = true ↔ s = 1) := Iff.rfl
 
-theorem follows : Follows (contest e) where
+theorem follows : Follows contest where
   tree a b c ha hb := by
     have := a.2; have := b.2; have := c.2
     rw [le_iff] at *
@@ -628,7 +617,7 @@ theorem follows : Follows (contest e) where
     · exact .inr h2
     · exact .inl ⟨decide (b.slot = 1), rfl, hs, h2, decide_eq_true_iff⟩
 
-theorem includes : Includes (contest e) order := by
+theorem includes : Includes contest order := by
   refine ⟨fun s v _ => ⟨fun x h => Or.inl h, fun x h => ⟨1, ?_, true, .inl rfl, rfl, rfl⟩⟩,
     fun s v b h x _ => ?_, ?_, fun s v b h x hx => ?_⟩
   · have h : v = true ∧ s = 1 ∨ 2 ≤ s := h
@@ -647,29 +636,29 @@ theorem includes : Includes (contest e) order := by
 
 /-- How many lone slots and slots of the others a stretch has. -/
 theorem count (a b : Nat) :
-    (a ≤ 2 ∧ 2 ≤ b ∧ LongestChain.theirs (contest e).toDrawn a b = 1 ∨
-      ¬ (a ≤ 2 ∧ 2 ≤ b) ∧ LongestChain.theirs (contest e).toDrawn a b = 0) ∧
-    lone (contest e).toDrawn a b = {s | a ≤ s ∧ s ≤ b ∧ ((contest e).makers s).Nonempty}.ncard ∧
-    b + 1 ≤ lone (contest e).toDrawn a b + LongestChain.theirs (contest e).toDrawn a b +
+    (a ≤ 2 ∧ 2 ≤ b ∧ LongestChain.theirs contest.toDrawn a b = 1 ∨
+      ¬ (a ≤ 2 ∧ 2 ≤ b) ∧ LongestChain.theirs contest.toDrawn a b = 0) ∧
+    lone contest.toDrawn a b = {s | a ≤ s ∧ s ≤ b ∧ (contest.makers s).Nonempty}.ncard ∧
+    b + 1 ≤ lone contest.toDrawn a b + LongestChain.theirs contest.toDrawn a b +
       max a 1 := by
-  have hr : LongestChain.theirs (contest e).toDrawn a b = if a ≤ 2 ∧ 2 ≤ b then 1 else 0 := by
+  have hr : LongestChain.theirs contest.toDrawn a b = if a ≤ 2 ∧ 2 ≤ b then 1 else 0 := by
     split_ifs with h
     · refine (congrArg Set.ncard (?_ : _ = ({2} : Set Nat))).trans (Set.ncard_singleton 2)
       exact Set.ext fun s => ⟨fun h => h.2.2, by rintro rfl; exact ⟨h.1, h.2, rfl⟩⟩
     · refine (congrArg Set.ncard (?_ : _ = (∅ : Set Nat))).trans (Set.ncard_empty _)
       exact Set.eq_empty_iff_forall_notMem.mpr fun s ⟨h₁, h₂, (h₃ : s = 2)⟩ => h (h₃ ▸ ⟨h₁, h₂⟩)
-  have hm (s : Nat) (h₁ : 1 ≤ s) (h₂ : s ≠ 2) : ((contest e).makers s).ncard = 1 := by
-    rw [show (contest e).makers s = {decide (s = 1)} by
+  have hm (s : Nat) (h₁ : 1 ≤ s) (h₂ : s ≠ 2) : (contest.makers s).ncard = 1 := by
+    rw [show contest.makers s = {decide (s = 1)} by
       ext v; cases v <;> simp [contest, h₁, h₂], Set.ncard_singleton]
-  have ho (s : Nat) (h₂ : s ≠ 2) : s ∉ (contest e).others := h₂
-  have hl : {s | a ≤ s ∧ s ≤ b ∧ ((contest e).makers s).ncard = 1 ∧ s ∉ (contest e).others} =
-      {s | a ≤ s ∧ s ≤ b ∧ ((contest e).makers s).Nonempty} := by
+  have ho (s : Nat) (h₂ : s ≠ 2) : s ∉ contest.others := h₂
+  have hl : {s | a ≤ s ∧ s ≤ b ∧ (contest.makers s).ncard = 1 ∧ s ∉ contest.others} =
+      {s | a ≤ s ∧ s ≤ b ∧ (contest.makers s).Nonempty} := by
     ext s
     refine ⟨fun h => ⟨h.1, h.2.1,
         Set.nonempty_of_ncard_ne_zero (by rw [h.2.2.1]; exact one_ne_zero)⟩,
       fun ⟨h₁, h₂, v, h₃⟩ => ⟨h₁, h₂, hm s h₃.1 h₃.2.1, ho s h₃.2.1⟩⟩
   have hc : ((Finset.Icc (max a 1) b).erase 2 : Set Nat) ⊆
-      {s | a ≤ s ∧ s ≤ b ∧ ((contest e).makers s).ncard = 1 ∧ s ∉ (contest e).others} := by
+      {s | a ≤ s ∧ s ≤ b ∧ (contest.makers s).ncard = 1 ∧ s ∉ contest.others} := by
     intro s h
     rw [Finset.mem_coe, Finset.mem_erase, Finset.mem_Icc] at h
     exact ⟨by omega, h.2.2, hm s (by omega) h.1, ho s h.1⟩
@@ -682,7 +671,7 @@ theorem count (a b : Nat) :
     unfold lone
     split_ifs at hn ⊢ <;> omega
 
-theorem sleepy {depth : Nat} (hd : 4 ≤ depth) : Sleepy depth (contest e) order := by
+theorem sleepy {depth : Nat} {t : Int} (hd : 4 ≤ depth) : Sleepy depth contest order t := by
   refine ⟨fun s t hst _ _ v hv u hu => ⟨fun b hb => ?_, fun b hb => ?_, fun x hx => ?_⟩,
     fun a b _ _ h => ?_⟩
   · have := mem_known.mp hb; have := slot_eq b
@@ -692,19 +681,20 @@ theorem sleepy {depth : Nat} (hd : 4 ≤ depth) : Sleepy depth (contest e) order
     exact mem_known.mpr (by omega)
   · obtain ⟨-, rfl⟩ : v = true ∧ s = 1 := hx
     exact .inr hst
-  · obtain ⟨h₁, h₂, -⟩ := count (e := e) a b
+  · obtain ⟨h₁, h₂, -⟩ := count a b
     have := h.le
     omega
 
 /-- **The situation occurs in this run**, at every pace that leaves room for the others' right. -/
 theorem contest_occurs {depth i : Nat} (hd : 4 ≤ depth) (hi : 2 * depth + 4 ≤ i) :
     GoesOn.Shows (system Bool Fork Unit depth) (fun r => Sleepy depth r.1 r.2) (Lucky depth) pace
-      reads i (contest (i + 3), order) ((i + 3 : Nat) : Int) := by
-  refine ⟨⟨⟨follows, includes⟩, not_false⟩, sleepy hd, fun a _ _ => ?_,
-    (), 1, true, by omega, ⟨1, true, le_rfl, .inl rfl, rfl, rfl⟩, ?_, ?_, le_rfl, .inl rfl⟩
-  · have := count (e := i + 3) a (a + i)
-    change 2 * LongestChain.theirs (contest (i + 3)).toDrawn a (a + i) + 2 * depth <
-      lone (contest (i + 3)).toDrawn a (a + i)
+      reads i (contest, order) 1 ((i + 3 : Nat) : Int) := by
+  refine ⟨⟨follows, includes⟩, ⟨sleepy hd, not_false⟩, fun a _ _ => ?_, by omega,
+    (), true, ⟨1, true, le_rfl, .inl rfl, rfl, rfl⟩,
+    ⟨true, 0, trivial, show ((0 : Nat) : Int) ≤ 1 by omega, .inl rfl⟩, ?_, ?_, .inl rfl⟩
+  · have := count a (a + i)
+    change 2 * LongestChain.theirs contest.toDrawn a (a + i) + 2 * depth <
+      lone contest.toDrawn a (a + i)
     omega
   · rintro v s - hs - ⟨b, ⟨hb, -⟩, hx⟩
     have hx : b.1.2 = 1 ∨ b.1.1 = 2 := hx
@@ -719,10 +709,10 @@ theorem contest_occurs {depth i : Nat} (hd : 4 ≤ depth) (hi : 2 * depth + 4 �
 and Bob that of the others, which is as high. From slot 4 on every tip is on the others' block, and
 Alice's is on none. -/
 theorem contest_competes :
-    (∀ s v, (v, main 1) ∉ (contest e).made s) ∧ (true, alice) ∈ (contest e).made 1 ∧
-      (contest e).tip true 3 = alice ∧ (contest e).tip false 3 = main 1 ∧
-      (contest e).height alice = (contest e).height (main 1) ∧
-      ∀ s ≥ 4, ∀ v, main 1 ≤ (contest e).tip v s ∧ ¬ alice ≤ (contest e).tip v s := by
+    (∀ s v, (v, main 1) ∉ contest.made s) ∧ (true, alice) ∈ contest.made 1 ∧
+      contest.tip true 3 = alice ∧ contest.tip false 3 = main 1 ∧
+      contest.height alice = contest.height (main 1) ∧
+      ∀ s ≥ 4, ∀ v, main 1 ≤ contest.tip v s ∧ ¬ alice ≤ contest.tip v s := by
   refine ⟨fun s v h => ?_, ⟨rfl, le_rfl, by omega, by simp⟩, rfl, rfl, rfl, fun s hs v => ?_⟩
   · have h := mem_made.mp h
     exact h.2.2.1 h.1.symm

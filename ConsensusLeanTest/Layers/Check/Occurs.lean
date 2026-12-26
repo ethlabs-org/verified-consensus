@@ -349,12 +349,14 @@ theorem plain_time {s : Nat} : p.plain.OnTime (Paper.goldilocks (Fin 5) Blk k) s
 
 end Plan
 
-/-! ## What the chain is asked to order -/
+/-! ## What comes from outside -/
 
-/-- Block `on (n + 1)` adds item `n`, and genesis adds none. The user is in step with the chain: it
+/-- Node 0 is elected for every slot with a new block, and node 3, who is faulty, for the others.
+Block `on (n + 1)` adds item `n`, and genesis adds none. The user is in step with the chain: it
 gives node 0 in slot `s` the item for which the nodes vote in slot `s + 1`. A node has at the start
 of a slot the items that were given until then. `votes` says how a run names the votes. -/
-def intake {Runs : Type} (votes : Runs → Nat → Fin 5 → Blk) : Intake (Fin 5) Blk Runs Nat where
+def outside {Runs : Type} (votes : Runs → Nat → Fin 5 → Blk) : Outside (Fin 5) Blk Runs Nat where
+  elected r s := {v | votes r s 0 = votes r (s - 1) 0 ∧ v = 3 ∨ votes r s 0 ≠ votes r (s - 1) 0 ∧ v = 0}
   txs C := {n | C = on (n + 1)}
   asked r v s := {n | v = 0 ∧ votes r (s + 1) 0 = on (n + 1)}
   has r _ s := {n | on (n + 1) ≤ votes r s 0}
@@ -370,7 +372,7 @@ theorem Plan.given {p : Plan} {k : Nat} (w : p.Works k) {n : Nat} : ∀ {s}, n +
     · exact ⟨s + 1, le_rfl, by rcases w.step (s + 1) with h | h <;> omega⟩
 
 theorem includes {p : Plan} {k : Nat} (w : p.Works k) :
-    Includes Plain.Run.leaders (intake Plain.Run.vote) p.plain where
+    Includes Plain.Run.leaders (outside Plain.Run.vote) p.plain where
   given s q Q _ x hx :=
     let ⟨s₀, h1, h2⟩ := Plan.given w (on_le.1 hx)
     ⟨s₀, h1, 0, rfl, congrArg on h2⟩
@@ -387,6 +389,38 @@ theorem includes {p : Plan} {k : Nat} (w : p.Works k) :
     ext x
     refine iff_of_false (fun h => ?_) id
     exact absurd (on_le.1 (h ▸ hC (on 0) : on (x + 1) ≤ on 0)) (Nat.not_succ_le_zero x)
+
+/-- Who is elected proposes, if it is honest, and nobody else does. -/
+theorem elected {p : Plan} {k : Nat} (w : p.Works k) (s : Nat) :
+    p.block (s + 1) = p.block s ∧ (outside Plain.Run.vote).elected p.plain (s + 1) = {3} ∨
+      p.block (s + 1) = p.block s + 1 ∧ (outside Plain.Run.vote).elected p.plain (s + 1) = {0} := by
+  rcases w.step s with h | ⟨h, -⟩
+  · have e : on (p.block (s + 1)) = on (p.block s) := congrArg on h
+    exact Or.inl ⟨h, Set.ext fun v => ⟨fun hv => hv.elim And.right fun hv => absurd e hv.1, fun hv => Or.inl ⟨e, hv⟩⟩⟩
+  · have e : on (p.block (s + 1)) ≠ on (p.block s) := fun h' => by
+      have : p.block (s + 1) = p.block s := by injection h'
+      omega
+    exact Or.inr ⟨h, Set.ext fun v => ⟨fun hv => hv.elim (fun hv => absurd hv.1 e) And.right, fun hv => Or.inr ⟨e, hv⟩⟩⟩
+
+theorem proposes {p : Plan} {k : Nat} (w : p.Works k) :
+    Proposes (fun r => r.outcome (Paper.goldilocks (Fin 5) Blk k)) Plain.Run.leaders (outside Plain.Run.vote) p.plain where
+  proposes s v hv (ha : v < 3) := by
+    rcases elected w s with ⟨-, e⟩ | ⟨h, e⟩
+    · rw [e] at hv
+      exact absurd (hv ▸ ha : (3 : Fin 5) < 3) (by decide)
+    · rw [e] at hv
+      exact ⟨p.next s, Nat.succ_pos s, h, by rw [Set.mem_singleton_iff.1 hv]; rfl⟩
+  elected s v Q hl := by
+    obtain ⟨-, h, hQ⟩ := hl
+    obtain ⟨rfl, -⟩ := Prod.mk.inj hQ
+    rcases elected w s with ⟨h', -⟩ | ⟨-, e⟩
+    · have h : p.block (s + 1) = p.block s + 1 := h
+      omega
+    · exact e ▸ rfl
+  only s v Q _ _ hl := by
+    obtain ⟨-, h, hQ⟩ := hl
+    obtain ⟨rfl, rfl⟩ := Prod.mk.inj hQ
+    exact Plan.led h
 
 /-! ## Runs in which messages arrive -/
 
@@ -415,18 +449,16 @@ theorem gaps_works (hk : 1 ≤ k) (hq : 1 ≤ q) (hz : q ≠ z + 1) : (gaps z q)
 /-- How a run of this level looks from outside. -/
 noncomputable abbrev out (k : Nat) (r : Plain.Run (Fin 5) Blk) : Outcome (Fin 5) Blk := r.outcome (Paper.goldilocks (Fin 5) Blk k)
 
-/-- The chain on this level, asked to order these items. -/
+/-- The chain on this level, with these elections and items. -/
 noncomputable abbrev sys (k : Nat) : System (Fin 5) (Set Blk) Nat :=
-  system (fun r : Plain.Run (Fin 5) Blk => r.Follows (Paper.goldilocks (Fin 5) Blk k)) (out k) Plain.Run.leaders (intake Plain.Run.vote)
+  system (fun r : Plain.Run (Fin 5) Blk => r.Follows (Paper.goldilocks (Fin 5) Blk k)) (out k) Plain.Run.leaders (outside Plain.Run.vote)
 
-private theorem gaps_led (hq : 1 ≤ q) (hz : q ≠ z + 1) {s : Nat} : (∃ v Q, (out k (gaps z q).plain).onlyLeader s v Q) ↔ s ≠ z ∧ s + 1 ≠ q := by
-  constructor
-  · rintro ⟨v, Q, h⟩
-    have h : (gaps z q).block (s + 1) = (gaps z q).block s + 1 := (h.1.superset (Set.mem_singleton (v, Q))).2.1
-    simp only [gaps] at h
-    split_ifs at h <;> omega
-  · rintro ⟨h1, h2⟩
-    exact ⟨0, _, Plan.led (p := gaps z q) (s := s) (by simp only [gaps]; split_ifs <;> omega)⟩
+private theorem gaps_led (hk : 1 ≤ k) (hq : 1 ≤ q) (hz : q ≠ z + 1) {s : Nat} (h1 : s ≠ z) (h2 : s + 1 ≠ q) :
+    Led ((sys k).draw (gaps z q).plain) s := by
+  refine ⟨0, show (0 : Fin 5) < 3 by decide, (((elected (gaps_works hk hq hz) s).resolve_left ?_).2)⟩
+  rintro ⟨h, -⟩
+  simp only [gaps] at h
+  split_ifs at h <;> omega
 
 private theorem confirmed {p : Plan} {v : Fin 5} {s : Nat} {C : Blk} (hl : ¬ p.lost s)
     (h : p.plain.Confirms (Paper.goldilocks (Fin 5) Blk k) v s C) : C ≤ on (p.block s) := by
@@ -437,33 +469,47 @@ private theorem confirmed {p : Plan} {v : Fin 5} {s : Nat} {C : Blk} (hl : ¬ p.
   · exact Option.some.inj hR ▸ hC
   · exact absurd hR nofun
 
-private theorem gaps_clean (hk : 1 ≤ k) (hq : 1 ≤ q) (hz : q ≠ z + 1) : (sys k).Clean ((gaps z q).plain, e) :=
-  ⟨⟨Plan.plain_follows (gaps_works hk hq hz), includes (gaps_works hk hq hz)⟩, id⟩
+private theorem gaps_rules (hk : 1 ≤ k) (hq : 1 ≤ q) (hz : q ≠ z + 1) : (sys k).Rules (gaps z q).plain :=
+  have w := gaps_works hk hq hz
+  ⟨Plan.plain_follows w, proposes w, includes w⟩
 
 /-- All slots but slot `z` are good. -/
 private theorem gaps_good (hq : 1 ≤ q) (hz : q ≠ z + 1) {s : Nat} (hs : s ≠ z) :
     (out k (gaps z q).plain).good s ∧
-      Reaches (out k) (intake Plain.Run.vote) (gaps z q).plain s :=
+      Reaches (out k) (outside Plain.Run.vote) (gaps z q).plain s :=
   ⟨Plan.plain_good.2 (Plan.good id hs), fun _ h₀ _ _ hx _ _ =>
     hx.2.ge.trans (on_le.2 (Plan.mono (gaps_works le_rfl hq hz) (Nat.succ_le_succ h₀.le)))⟩
 
-private theorem gaps_lucky (hq : 1 ≤ q) (hz : q ≠ z + 1) {a b : Int} (h₁ : ∀ s : Nat, a ≤ 4 * (s + 1) → (4 * (s + 1) : Int) ≤ b → s ≠ z)
-    (h₂ : 1 ≤ i ∨ b < 4 * q) : Lucky ((sys k).draw ((gaps z q).plain, e)) i a b := by
+private theorem gaps_lucky (hk : 1 ≤ k) (hq : 1 ≤ q) (hz : q ≠ z + 1) {a b : Int} (h₁ : ∀ s : Nat, a ≤ 4 * (s + 1) → (4 * (s + 1) : Int) ≤ b → s ≠ z)
+    (h₂ : 1 ≤ i ∨ b < 4 * q) : Lucky ((sys k).draw (gaps z q).plain) i a b := by
   intro s hs hs'
   by_cases h : s + 1 = q
-  · exact ⟨1, by omega, (gaps_led hq hz).2 ⟨h₁ _ (by push_cast; omega) (by push_cast; omega), by omega⟩⟩
-  · exact ⟨0, Nat.zero_le _, (gaps_led hq hz).2 ⟨h₁ _ (by omega) (by omega), h⟩⟩
+  · exact ⟨1, by omega, gaps_led hk hq hz (h₁ _ (by push_cast; omega) (by push_cast; omega)) (by omega)⟩
+  · exact ⟨0, Nat.zero_le _, gaps_led hk hq hz (h₁ _ (by omega) (by omega)) h⟩
 
-/-- The item of slot `h` is owed when the run ends. -/
-private theorem gaps_owed (hh : 1 ≤ h) (hq : 1 ≤ q) (hz : q ≠ z + 1) (hn : z < h - 1 ∨ h < z) {t₀ : Int}
-    (ht : t₀ ≤ 4 * h + 4) (he : e = 4 * h + 4 + (4 * i + 13)) :
-    ((sys k).shown ((gaps z q).plain, e)).Owed (fun v s => {C | (gaps z q).plain.Confirms (Paper.goldilocks (Fin 5) Blk k) v s C})
-      t₀ ((sys k).delays ((gaps z q).plain, e) ((pace k).latency i + 1)) e := by
+/-- Slot `q` was missed: a faulty node was elected. -/
+private theorem gaps_missed (hk : 1 ≤ k) (hq : 1 ≤ q) (hz : q ≠ z + 1) : Missed ((sys k).draw (gaps z q).plain) (4 * q) := by
+  obtain ⟨s, rfl⟩ := Nat.exists_eq_add_of_le' hq
+  refine ⟨s, by push_cast; rfl, fun p hp (ha : p < 3) => ?_⟩
+  rcases elected (gaps_works hk hq hz) s with ⟨-, e⟩ | ⟨h, -⟩
+  · have hp : p ∈ (outside Plain.Run.vote).elected (gaps z (s + 1)).plain (s + 1) := hp
+    rw [e] at hp
+    exact absurd (hp ▸ ha : (3 : Fin 5) < 3) (by decide)
+  · simp only [gaps] at h
+    split_ifs at h <;> omega
+
+/-- The item of slot `h` is owed at time `e`. -/
+private theorem gaps_owed (hh : 1 ≤ h) (hq : 1 ≤ q) (hz : q ≠ z + 1) (hn : z < h - 1 ∨ h < z)
+    (he : e = 4 * h + 4 + (4 * i + 13)) :
+    ((sys k).shown (gaps z q).plain).Owed (fun v s => {C | (gaps z q).plain.Confirms (Paper.goldilocks (Fin 5) Blk k) v s C})
+      (4 * h + 4) ((sys k).delays (gaps z q).plain ((pace k).latency i + 1)) e := by
   have new : (gaps z q).block (h - 1) + 1 ≤ (gaps z q).block (h + 1) := by
     simp only [gaps]
     split_ifs <;> omega
-  refine ⟨(gaps z q).block (h + 1) - 1, 4 * h + 4, 0, ht, ⟨h, 0, by omega, rfl, ?_⟩, fun v s _ hs _ => ?_, ?_, le_rfl, by omega,
-    show (0 : Fin 5) < 3 by decide⟩
+  refine ⟨(gaps z q).block (h + 1) - 1, 0, ⟨h, 0, by omega, rfl, ?_⟩,
+    ⟨0, 0, trivial, show (4 * (0 : Nat) + 6 : Int) ≤ 4 * h + 4 by omega,
+      show (6 : Int) ≤ 4 * (0 : Nat) + 6 by omega, show (0 : Fin 5) < 3 by decide⟩,
+    fun v s _ hs _ => ?_, ?_, by omega, show (0 : Fin 5) < 3 by decide⟩
   · exact congrArg on (by omega : (gaps z q).block (h + 1) = _)
   · rintro ⟨C, hC, rfl⟩
     have hs : (4 * s + 6 : Int) ≤ 4 * h + 4 := hs
@@ -478,36 +524,33 @@ include hk
 
 /-- A run in which all slots are good. -/
 private theorem gaps_goes (hh : 1 ≤ h) (hq : 1 ≤ q) (he : e = 4 * h + 4 + (4 * i + 13)) (hz : e < z) (hqz : q ≠ z + 1)
-    (hi : 1 ≤ i ∨ e < q) : GoesOn.Shows (sys k) (Sleepy (out k) (intake Plain.Run.vote)) Lucky (pace k)
-      (fun r v s => {C | r.1.Confirms (Paper.goldilocks (Fin 5) Blk k) v s C}) i ((gaps z q).plain, e) e where
-  clean := gaps_clean hk hq hqz
-  isSleepy s (hs : 4 * s + 6 ≤ e) := gaps_good hq hqz (by omega)
-  isLucky := gaps_lucky hq hqz (fun s _ (hs : (4 * (s + 1) : Int) ≤ (e : Nat)) => by omega) (hi.imp_right fun h => show (e : Int) < _ by omega)
-  owed := gaps_owed hh hq hqz (by omega) (by omega) he
+    (hi : 1 ≤ i ∨ e < q) : GoesOn.Shows (sys k) (Sleepy (out k) (outside Plain.Run.vote)) Lucky (pace k)
+      (fun r v s => {C | r.Confirms (Paper.goldilocks (Fin 5) Blk k) v s C}) i (gaps z q).plain (4 * h + 4) e where
+  rules := gaps_rules hk hq hqz
+  isSleepy := ⟨fun s hs => gaps_good hq hqz (by omega), id⟩
+  isLucky := gaps_lucky hk hq hqz (fun s _ (hs : (4 * (s + 1) : Int) ≤ (e : Nat)) => by omega) (hi.imp_right fun h => show (e : Int) < _ by omega)
+  offered := by omega
+  owed := gaps_owed hh hq hqz (by omega) he
 
 /-- A run in which slot `z` is bad, and the first good time is `g`. -/
 private theorem gaps_recovers {g : Nat} (hh : h = g + 8 * k + 8) (hq : g < q) (hz : z = if g = 0 then e + 1 else (g - 1) / 4)
     (hqz : q ≠ z + 1) (he : e = 4 * h + 4 + (4 * i + 13)) (hi : 1 ≤ i ∨ e < q) :
-    LiveAgain.Shows (sys k) (Healthy (out k) (intake Plain.Run.vote)) Lucky (pace k)
-      (fun r v s => {C | r.1.Confirms (Paper.goldilocks (Fin 5) Blk k) v s C}) i g ((gaps z q).plain, e) e := by
-  have healed : (pace k).healed (sys k) ((gaps z q).plain, e) i g = h := by
+    LiveAgain.Shows (sys k) (Healthy (out k) (outside Plain.Run.vote)) Lucky (pace k)
+      (fun r v s => {C | r.Confirms (Paper.goldilocks (Fin 5) Blk k) v s C}) i g (gaps z q).plain (4 * h + 4) e := by
+  have healed : (pace k).healed (sys k) (gaps z q).plain i g = h := by
     change max (g : Int) 0 + ((8 * k + 8 : Nat) : Int) * 1 = h
     omega
   have hz : g = 0 ∧ z = e + 1 ∨ 1 ≤ g ∧ z = (g - 1) / 4 := by split_ifs at hz <;> omega
-  refine ⟨gaps_clean hk (by omega) hqz, fun s hs hg => gaps_good (by omega) hqz ?_, fun g' h0 hg' hH => ?_,
-    gaps_lucky (by omega) hqz (fun s h₁ h₂ => ?_) (hi.imp_right fun h => show (e : Int) < _ by omega), ?_, ?_⟩
-  · have hs : 4 * s + 6 ≤ e := hs
-    omega
+  refine ⟨gaps_rules hk (by omega) hqz, ⟨fun s hs hg => gaps_good (by omega) hqz (by omega), id⟩, fun g' h0 hg' hH => ?_,
+    gaps_lucky hk (by omega) hqz (fun s h₁ h₂ => ?_) (hi.imp_right fun h => show (e : Int) < _ by omega), by rw [healed]; omega,
+    gaps_owed (by omega) (by omega) hqz (by omega) he, ?_⟩
   · have hg' : max g' 0 + ((5 : Nat) : Int) * 1 + 1 < g := hg'
-    exact Plan.late_bad (p := gaps z q) (k := k) (s := z) rfl (Plan.plain_good.1 (hH z (show 4 * z + 6 ≤ e by omega) (by omega)).1)
+    exact Plan.late_bad (p := gaps z q) (k := k) (s := z) rfl (Plan.plain_good.1 (hH z (by omega) (by omega)).1)
   · have h₁ : max (g : Int) 0 + ((5 : Nat) : Int) * 1 + 1 ≤ 4 * (s + 1) := h₁
     have h₂ : (4 * (s + 1) : Int) ≤ e := h₂
     omega
   · rw [healed]
-    exact gaps_owed (by omega) (by omega) hqz (by omega) (by omega) he
-  · rw [healed]
-    refine ⟨0, 1, h + 1, h + 2, by decide, by omega, by omega, show (h + 2 : Int) ≤ e by omega, ⟨by omega, ?_⟩, ⟨by omega, ?_⟩,
-      ⟨by omega, ?_⟩⟩
+    refine ⟨0, 1, h + 1, h + 2, by decide, by omega, by omega, by omega, ⟨by omega, ?_⟩, ⟨by omega, ?_⟩, ⟨by omega, ?_⟩⟩
     · exact show (0 : Fin 5) < 3 by decide
     · exact show (1 : Fin 5) < 3 by decide
     · exact show (0 : Fin 5) < 3 by decide
@@ -550,8 +593,8 @@ theorem outage_core {k : Nat} (hk : 2 ≤ k) :
     let m := k + 2
     let e := m + k
     r.Follows P ∧ (r.outcome P).Outage k k m e ∧ (∀ i ≥ e, (r.outcome P).good i) ∧
-      (∀ stop, Out (fun r => r.outcome P) k k (r, stop) (4 * 1 + 6) (4 * m + 2) (4 * e + 1)) ∧
-      r.Confirms P 0 1 C ∧ 1 + k + 1 ≤ m ∧ 0 ∈ (intake Plain.Run.vote).txs C ∧ ¬ OneChain D C ∧
+      (∀ t, Out (fun r => r.outcome P) k k r (4 * 1 + 6) (4 * m + 2) (4 * e + 1) t) ∧
+      r.Confirms P 0 1 C ∧ 1 + k + 1 ≤ m ∧ 0 ∈ (outside Plain.Run.vote).txs C ∧ ¬ OneChain D C ∧
       (∀ s, m ≤ s → s < e → ¬ (r.outcome P).good s) ∧
       ∀ s, m < s → s < e → ¬ (r.outcome P).onTime s ∧ ∀ v ∈ r.voters (s + 1), v ∈ r.awake s ∧ r.result v s = some D ∧
         (∀ u ∈ r.voters s, u ≠ v → ∀ d X, (u, X) ∉ r.seen v s d) ∧
@@ -595,11 +638,11 @@ theorem outage_core {k : Nat} (hk : 2 ≤ k) :
     · rintro rfl
       exact ⟨fun _ h => h.elim, fun C hC _ => (hm C).1 hC, Or.inr (Or.inr ((hm off).2 le_rfl))⟩
 
-/-- It is an outage for the claims, whenever the run ends. -/
-private theorem outage_out {k : Nat} (hk : 2 ≤ k) (stop : Nat) : Out (out k) k k ((outage k).plain, stop) (4 * 1 + 6)
-    (4 * (k + 2 : Nat) + 2) (4 * (k + 2 + k : Nat) + 1) := by
+/-- It is an outage for the claims, until every time. -/
+private theorem outage_out {k : Nat} (hk : 2 ≤ k) (t : Int) : Out (out k) k k (outage k).plain (4 * 1 + 6)
+    (4 * (k + 2 : Nat) + 2) (4 * (k + 2 + k : Nat) + 1) t := by
   obtain ⟨-, -, -, h, -⟩ := outage_core hk
-  obtain ⟨m, e, O, h1, h2⟩ := h stop
+  obtain ⟨m, e, O, h1, h2⟩ := h t
   exact ⟨m, e, ⟨fun i hi => Plan.plain_good.2 (O.before i hi), Plan.plain_time.2 O.last, O.short, O.binds, O.stayed⟩,
     fun i hi hi' => Plan.plain_good.2 (h1 i hi hi'), h2⟩
 
@@ -614,9 +657,9 @@ locks the fork would be its only head for the next slot. With them it votes for 
 theorem outage_occurs {k : Nat} (hk : 2 ≤ k) : ∃ (r : Plain.Run (Fin 5) Blk) (C D : Blk), let P := Paper.goldilocks (Fin 5) Blk k
     let m := k + 2
     let e := m + k
-    r.Follows P ∧ Includes Plain.Run.leaders (intake Plain.Run.vote) r ∧ (r.outcome P).Outage k k m e ∧ (∀ i ≥ e, (r.outcome P).good i) ∧
-      (∀ stop, Out (fun r : Plain.Run (Fin 5) Blk => r.outcome P) k k (r, stop) (4 * 1 + 6) (4 * m + 2) (4 * e + 1)) ∧
-      r.Confirms P 0 1 C ∧ 1 + k + 1 ≤ m ∧ 0 ∈ (intake Plain.Run.vote).txs C ∧ ¬ OneChain D C ∧
+    r.Follows P ∧ Includes Plain.Run.leaders (outside Plain.Run.vote) r ∧ (r.outcome P).Outage k k m e ∧ (∀ i ≥ e, (r.outcome P).good i) ∧
+      (∀ t, Out (fun r : Plain.Run (Fin 5) Blk => r.outcome P) k k r (4 * 1 + 6) (4 * m + 2) (4 * e + 1) t) ∧
+      r.Confirms P 0 1 C ∧ 1 + k + 1 ≤ m ∧ 0 ∈ (outside Plain.Run.vote).txs C ∧ ¬ OneChain D C ∧
       (∀ s, m ≤ s → s < e → ¬ (r.outcome P).good s) ∧
       ∀ s, m < s → s < e → ¬ (r.outcome P).onTime s ∧ ∀ v ∈ r.voters (s + 1), v ∈ r.awake s ∧ r.result v s = some D ∧
         (∀ u ∈ r.voters s, u ≠ v → ∀ d X, (u, X) ∉ r.seen v s d) ∧
@@ -642,32 +685,32 @@ theorem outage_occurs {k : Nat} (hk : 2 ≤ k) : ∃ (r : Plain.Run (Fin 5) Blk)
 
 /-- **The situations of the paper level occur**, for every `k ≥ 2`. -/
 theorem paper_occurs {k : Nat} (hk : 2 ≤ k) : Occurs (fun r : Plain.Run (Fin 5) Blk => r.Follows (Paper.goldilocks (Fin 5) Blk k))
-    (fun r : Plain.Run (Fin 5) Blk => r.outcome (Paper.goldilocks (Fin 5) Blk k)) Plain.Run.leaders (intake Plain.Run.vote) k k where
-  goesOn i := ⟨_, _, _, rfl, gaps_goes (h := 1) (q := 4 * i + 22) (z := 4 * i + 22) (by omega) le_rfl (by omega) rfl (by omega)
+    (fun r : Plain.Run (Fin 5) Blk => r.outcome (Paper.goldilocks (Fin 5) Blk k)) Plain.Run.leaders (outside Plain.Run.vote) k k where
+  goesOn i := ⟨_, _, _, _, rfl, gaps_goes (h := 1) (q := 4 * i + 22) (z := 4 * i + 22) (by omega) le_rfl (by omega) rfl (by omega)
     (by omega) (Or.inr (by omega))⟩
-  goesOnPast i hi := ⟨_, _, _, rfl, gaps_goes (h := 1) (q := 1) (z := 4 * i + 22) (by omega) le_rfl le_rfl rfl (by omega)
-    (by omega) (Or.inl hi), 4, show (0 : Int) ≤ 4 by decide, show (4 : Int) < (4 * 1 + 4 + (4 * i + 13) : Nat) by omega, 0, rfl,
-    fun h => ((gaps_led (z := 4 * i + 22) (q := 1) (k := k) le_rfl (by omega)).1 h).2 rfl⟩
+  goesOnPast i hi := ⟨_, _, _, _, rfl, gaps_goes (h := 1) (q := 1) (z := 4 * i + 22) (by omega) le_rfl le_rfl rfl (by omega)
+    (by omega) (Or.inl hi), _, show (0 : Int) ≤ 4 * (1 : Nat) by decide, show (4 * (1 : Nat) : Int) < 4 * (1 : Nat) + 4 by decide,
+    gaps_missed (by omega) le_rfl (by omega)⟩
   liveAgain _ i g hg := by
     obtain ⟨g, rfl⟩ := Int.eq_ofNat_of_zero_le hg
-    exact ⟨_, _, _, rfl, gaps_recovers (q := 4 * (g + 8 * k + 8) + 4 + (4 * i + 13) + 1) (by omega) rfl (by omega) rfl
+    exact ⟨_, _, _, _, rfl, gaps_recovers (q := 4 * (g + 8 * k + 8) + 4 + (4 * i + 13) + 1) (by omega) rfl (by omega) rfl
       (by split_ifs <;> omega) rfl (Or.inr (by omega))⟩
   liveAgainPast _ i g hi hg := by
     obtain ⟨g, rfl⟩ := Int.eq_ofNat_of_zero_le hg
-    refine ⟨_, _, _, rfl, gaps_recovers (q := g + 8 * k + 9) (by omega) rfl (by omega) rfl
-      (by split_ifs <;> omega) rfl (Or.inl hi), 4 * ((g + 8 * k + 8 : Nat) + 1), ?_, ?_, g + 8 * k + 8, rfl,
-      fun h => ((gaps_led (q := g + 8 * k + 9) (k := k) (by omega) (by split_ifs <;> omega)).1 h).2 rfl⟩
+    refine ⟨_, _, _, _, rfl, gaps_recovers (q := g + 8 * k + 8) (by omega) rfl (by omega) rfl
+      (by split_ifs <;> omega) rfl (Or.inl hi), 4 * (g + 8 * k + 8 : Nat), ?_, ?_, gaps_missed (by omega) (by omega) (by split_ifs <;> omega)⟩
     · change max (g : Int) 0 + ((5 : Nat) : Int) * 1 + 1 ≤ _
       omega
-    · change _ < (((4 * (g + 8 * k + 8) + 4 + (4 * i + 13) : Nat)) : Int)
+    · change _ < (4 * (g + 8 * k + 8 : Nat) + 4 : Int)
       omega
   lasts := by
+    have w := outage_works hk
     obtain ⟨-, -, -, -, h6, -⟩ := outage_core hk
-    refine ⟨_, ((outage k).plain, 4 * (k + 2 + k) + 6), _, _, _, rfl, ⟨⟨Plan.plain_follows (outage_works hk), includes (outage_works hk)⟩, id⟩, outage_out hk _,
+    refine ⟨_, (outage k).plain, _, _, _, 4 * (k + 2 + k : Nat) + 6, rfl, ⟨Plan.plain_follows w, proposes w, includes w⟩, ⟨outage_out hk _, id⟩,
       by omega, ⟨0, 0, ⟨by decide, show (0 : Fin 5) < 3 by decide⟩, ⟨on 1, (Plain.Run.refines.confirms 0 1 _).2 h6, rfl⟩, 0, 0,
-        show 4 * 0 + 6 ≤ _ by omega, show (4 * (0 : Nat) + 6 : Int) < 4 * 1 + 6 by decide,
+        trivial, show (4 * (0 : Nat) + 6 : Int) < 4 * 1 + 6 by decide,
         ⟨show (6 : Int) ≤ 4 * (0 : Nat) + 6 by decide, show (0 : Fin 5) < 3 by decide⟩, ?_⟩,
-      ((4 * (k + 2 + k) + 6 : Nat) : Int), 0, ?_, le_rfl, ⟨by omega, show (0 : Fin 5) < 3 by decide⟩⟩
+      4 * (k + 2 + k : Nat) + 6, 0, ?_, le_rfl, ⟨by omega, show (0 : Fin 5) < 3 by decide⟩⟩
     · rintro ⟨C, hC, rfl⟩
       exact absurd (on_le.1 (confirmed (p := outage k) (fun h => absurd h.1 (by omega)) hC)) (show ¬ 0 + 1 ≤ 0 by decide)
     · change (4 * (k + 2 + k : Nat) + 1 : Int) + ((5 : Nat) : Int) * 1 ≤ _

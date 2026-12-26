@@ -114,8 +114,8 @@ end Follows
 @[expose] def Honest (r : Run V B) (b : B) : Prop := ∃ v, (v, b) ∈ r.made (r.slot b)
 
 /-- What `Delivers` says about blocks. -/
-@[expose] def Heard (calm : Nat → Prop) (r : Run V B) : Prop :=
-  ∀ s t, s < t → t ≤ r.stop → calm s ∨ calm t → ∀ v ∈ r.awake s, ∀ u ∈ r.awake t,
+@[expose] def Heard (calm : Nat → Prop) (r : Run V B) (e : Nat) : Prop :=
+  ∀ s t, s < t → t ≤ e → calm s ∨ calm t → ∀ v ∈ r.awake s, ∀ u ∈ r.awake t,
     r.known v s ⊆ r.known u t ∧ ∀ b, (v, b) ∈ r.made s → b ∈ r.known u t
 
 /-- Every block up to `T` but genesis is honest or of a slot of the others. -/
@@ -133,11 +133,11 @@ others. -/
   ∀ a b, a < m → m ≤ b + 1 → b ≤ e → Long depth d a b → 2 * theirs d a b < loneIn calm d a b
 
 omit [PartialOrder B] [OrderBot B] in
-theorem Delivers.heard {calm : Nat → Prop} {I : Intake V B Tx} (hs : Delivers calm r I) :
-    Heard calm r := fun s t hst ht hc v hv u hu =>
+theorem Delivers.heard {calm : Nat → Prop} {I : Intake V B Tx} {e : Nat}
+    (hs : Delivers calm r I e) : Heard calm r e := fun s t hst ht hc v hv u hu =>
   ⟨(hs s t hst ht hc v hv u hu).1, (hs s t hst ht hc v hv u hu).2.1⟩
 
-variable {calm : Nat → Prop}
+variable {calm : Nat → Prop} {e : Nat}
 
 namespace Follows
 
@@ -163,21 +163,21 @@ theorem honest_seen (h : Follows r) {y : B} (hy : Honest r y) : Seen r y := by
       h'.lt_or_eq.elim (fun h' => absurd hl (hc.2 h')) fun e => e.ge
   · exact .inl hy
 
-theorem tip_mono (h : Follows r) (hd : Heard calm r) {s t : Nat} (hst : s < t) (ht : t ≤ r.stop)
+theorem tip_mono (h : Follows r) (hd : Heard calm r e) {s t : Nat} (hst : s < t) (ht : t ≤ e)
     (hc : calm s ∨ calm t) {v u : V}
     (hv : v ∈ r.awake s) (hu : u ∈ r.awake t) : r.height (r.tip v s) ≤ r.height (r.tip u t) :=
   (h.longest t u hu).2 _ ((hd s t hst ht hc v hv u hu).1 (h.longest s v hv).1)
 
-theorem honest_le_tip (h : Follows r) (hd : Heard calm r) {b : B} (hb : Honest r b) {t : Nat}
-    (hst : r.slot b < t) (ht : t ≤ r.stop) (hc : calm (r.slot b) ∨ calm t) {u : V}
+theorem honest_le_tip (h : Follows r) (hd : Heard calm r e) {b : B} (hb : Honest r b) {t : Nat}
+    (hst : r.slot b < t) (ht : t ≤ e) (hc : calm (r.slot b) ∨ calm t) {u : V}
     (hu : u ∈ r.awake t) : r.height b ≤ r.height (r.tip u t) := by
   obtain ⟨v, hv⟩ := hb
   exact (h.longest t u hu).2 _
     ((hd _ t hst ht hc v (h.makes _ v (h.builds _ v b hv).1).1 u hu).2 b hv)
 
 /-- Honest blocks of later slots are higher. -/
-theorem honest_lt (h : Follows r) (hd : Heard calm r) {a b : B} (ha : Honest r a)
-    (hb : Honest r b) (hs : r.slot a < r.slot b) (ht : r.slot b ≤ r.stop)
+theorem honest_lt (h : Follows r) (hd : Heard calm r e) {a b : B} (ha : Honest r a)
+    (hb : Honest r b) (hs : r.slot a < r.slot b) (ht : r.slot b ≤ e)
     (hc : calm (r.slot a) ∨ calm (r.slot b)) :
     r.height a < r.height b := by
   obtain ⟨v, hv⟩ := hb
@@ -199,9 +199,9 @@ theorem lone_block (h : Follows r) {s : Nat} (hs : (r.makers s).ncard = 1) :
 
 /-- **Where to start counting**: `c` is slot 0 for genesis and the slot after an honest
 block `a`. -/
-theorem base (h : Follows r) (hd : Heard calm r) {a : B} (ha : a = ⊥ ∨ Honest r a) :
+theorem base (h : Follows r) (hd : Heard calm r e) {a : B} (ha : a = ⊥ ∨ Honest r a) :
     ∃ c, (a = ⊥ ∧ c = 0 ∨ a ≠ ⊥ ∧ c = r.slot a + 1) ∧ (∀ x, a < x → c ≤ r.slot x) ∧
-      ∀ x, Honest r x → calm (r.slot x) → c ≤ r.slot x → r.slot x ≤ r.stop →
+      ∀ x, Honest r x → calm (r.slot x) → c ≤ r.slot x → r.slot x ≤ e →
         r.height a < r.height x := by
   rcases ha with rfl | ha
   · exact ⟨0, .inl ⟨rfl, rfl⟩, fun _ _ => Nat.zero_le _,
@@ -256,7 +256,7 @@ theorem heights_le_slots (h : Follows r) {T : B} {m n : Nat} {S : Set Nat} (hS :
   rwa [Set.ncard_coe_finset, Nat.card_Ioc] at this
 
 /-- Lone blocks have different heights. -/
-theorem lone_le_heights (h : Follows r) (hd : Heard calm r) {a b m n : Nat} (hb : b ≤ r.stop)
+theorem lone_le_heights (h : Follows r) (hd : Heard calm r e) {a b m n : Nat} (hb : b ≤ e)
     (hh : ∀ x, Honest r x → calm (r.slot x) → a ≤ r.slot x → r.slot x ≤ b →
       m < r.height x ∧ r.height x ≤ n) :
     loneIn calm r.toDrawn a b ≤ n - m := by
@@ -286,7 +286,7 @@ theorem lone_le_heights (h : Follows r) (hd : Heard calm r) {a b m n : Nat} (hb 
 
 /-- **One slot can serve two chains, and no more.** If every lone block has the height of a block
 of the others on one of two chains, the lone slots are at most twice those of the others. -/
-theorem lone_le_two (h : Follows r) (hd : Heard calm r) {a b : Nat} (hb : b ≤ r.stop) {T : Bool → B}
+theorem lone_le_two (h : Follows r) (hd : Heard calm r e) {a b : Nat} (hb : b ≤ e) {T : Bool → B}
     (hT : ∀ x, Honest r x → calm (r.slot x) → a ≤ r.slot x → r.slot x ≤ b →
       (∀ y, r.slot y = r.slot x → Honest r y → y = x) → ∃ j, ∃ y ≤ T j, r.height y = r.height x ∧
         (a ≤ r.slot y ∧ r.slot y ≤ b ∧ r.slot y ∈ r.others)) :
@@ -325,8 +325,8 @@ theorem lone_le_two (h : Follows r) (hd : Heard calm r) {a b : Nat} (hb : b ≤ 
 
 /-- The fork: two chains of blocks of slots before `t`, both at least as high as every honest block
 before `t` that is alone in its slot. A block that is `depth` deep in the first is on the second. -/
-theorem no_fork (h : Follows r) {depth m t : Nat} (hd : Heard calm r)
-    (hs : Few calm depth r.toDrawn m r.stop) (hmt : m ≤ t) (ht : t ≤ r.stop)
+theorem no_fork (h : Follows r) {depth m t : Nat} (hd : Heard calm r e)
+    (hs : Few calm depth r.toDrawn m e) (hmt : m ≤ t) (ht : t ≤ e)
     {T₁ T₂ b : B} (hT₁ : Seen r T₁) (hT₂ : Seen r T₂)
     (hslot₁ : ∀ x ≤ T₁, x ≠ ⊥ → r.slot x < t) (hslot₂ : ∀ x ≤ T₂, x ≠ ⊥ → r.slot x < t)
     (htop₁ : ∀ x, Honest r x → calm (r.slot x) → r.slot x < t →
@@ -386,11 +386,11 @@ theorem no_fork (h : Follows r) {depth m t : Nat} (hd : Heard calm r)
   omega
 
 /-- **A confirmed block stays on every tip.** -/
-theorem stays_confirmed (h : Follows r) {depth s : Nat} (hd : Heard calm r)
-    (hs : Few calm depth r.toDrawn s r.stop) {v : V}
+theorem stays_confirmed (h : Follows r) {depth s : Nat} (hd : Heard calm r e)
+    (hs : Few calm depth r.toDrawn s e) {v : V}
     (hv : v ∈ r.awake s) {b : B} (hb : b ≤ r.tip v s)
     (hdeep : r.height b + depth ≤ r.height (r.tip v s)) {t : Nat} (hst : s ≤ t)
-    (ht : t ≤ r.stop) {u : V} (hu : u ∈ r.awake t) : b ≤ r.tip u t := by
+    (ht : t ≤ e) {u : V} (hu : u ∈ r.awake t) : b ≤ r.tip u t := by
   classical
   induction t using Nat.strong_induction_on generalizing u with
   | _ t ih =>
@@ -437,9 +437,9 @@ theorem stays_confirmed (h : Follows r) {depth s : Nat} (hd : Heard calm r)
 
 /-- **Every item gets in**: in a lucky stretch from slot `a` on, an honest block becomes `depth`
 deep. -/
-theorem exists_deep (h : Follows r) {depth i a t : Nat} (hd : Heard calm r)
-    (ht : t ≤ r.stop)
-    (hs : Few calm depth r.toDrawn t r.stop) (hc : ∀ s ≥ a, calm s)
+theorem exists_deep (h : Follows r) {depth i a t : Nat} (hd : Heard calm r e)
+    (ht : t ≤ e)
+    (hs : Few calm depth r.toDrawn t e) (hc : ∀ s ≥ a, calm s)
     (hl : 2 * LongestChain.theirs r.toDrawn a (a + i) + 2 * depth < lone r.toDrawn a (a + i))
     (hat : a + i < t) {v : V} (hv : v ∈ r.awake t) :
     ∃ b ≤ r.tip v t, Honest r b ∧ a ≤ r.slot b ∧ r.height b + depth ≤ r.height (r.tip v t) := by
@@ -480,32 +480,33 @@ theorem exists_deep (h : Follows r) {depth i a t : Nat} (hd : Heard calm r)
 end Follows
 
 section Guarantees
-variable {depth i : Nat} {r : (system V B Tx depth).Run} {t₀ : Int}
+variable {depth i e : Nat} {r : (system V B Tx depth).Run} {t₀ t : Int}
 
 /-- What a node reads. -/
 abbrev reads (r : (system V B Tx depth).Run) (v : V) (s : Nat) : Set B :=
   {b | b ≤ r.1.tip v s ∧ r.1.height b + depth ≤ r.1.height (r.1.tip v s)}
 
 /-- What is confirmed in slot `s` is confirmed in every later slot. -/
-theorem lasting (h : Follows r.1) (hd : Heard calm r.1) {s t : Nat}
-    (hs : Few calm depth r.1.toDrawn s r.1.stop) (hst : s < t) (ht : t ≤ r.1.stop)
+theorem lasting (h : Follows r.1) (hd : Heard calm r.1 e) {s t : Nat}
+    (hs : Few calm depth r.1.toDrawn s e) (hst : s < t) (ht : t ≤ e)
     (hc : calm s ∨ calm t) {v u : V} (hv : v ∈ r.1.awake s) (hu : u ∈ r.1.awake t) :
     reads r v s ⊆ reads r u t := fun _ hb =>
   ⟨h.stays_confirmed hd hs hv hb.1 hb.2 hst.le ht hu,
     hb.2.trans (h.tip_mono hd hst ht hc hv hu)⟩
 
-/-- **Safety from `t₀` on**, if the network works and the others are few from then on. -/
-theorem safe (h : Follows r.1) (hd : Heard calm r.1)
-    (hs : ∀ m : Nat, t₀ ≤ m → calm m ∧ Few calm depth r.1.toDrawn m r.1.stop) :
-    ((system V B Tx depth).shown r).Safe (reads r) t₀ := by
-  have key {i j : Nat} (hi : t₀ ≤ i) (hij : i < j) (hj : j ≤ r.1.stop) {u v : V}
+/-- **Safety from `t₀` until `t`**, if the network works and the others are few in between. -/
+theorem safe (h : Follows r.1) (hd : Heard calm r.1 t.toNat)
+    (hs : ∀ m : Nat, t₀ ≤ m → calm m ∧ Few calm depth r.1.toDrawn m t.toNat) :
+    ((system V B Tx depth).shown r).Safe (reads r) t₀ t := by
+  have key {i j : Nat} (hi : t₀ ≤ i) (hij : i < j) (hj : j ≤ t.toNat) {u v : V}
       (hu : u ∈ r.1.awake i) (hv : v ∈ r.1.awake j) : reads r u i ⊆ reads r v j :=
     lasting h hd (hs i hi).2 hij hj (.inl (hs i hi).1) hu hv
-  refine ⟨fun u v i j hi' hi hj' hj hu hv => ?_, fun v i j _ hi' hij hj' _ hi hj => ?_,
-    fun v i _ _ _ a ha b hb => h.tree a b _ ha.1 hb.1⟩
-  · change t₀ ≤ (i : Int) at hi
-    change t₀ ≤ (j : Int) at hj
-    rcases lt_trichotomy i j with hl | rfl | hl
+  have early {i : Nat} (hi : ((system V B Tx depth).shown r).Within t₀ t i) :
+      t₀ ≤ (i : Int) ∧ i ≤ t.toNat := ⟨hi.2.1, by have : (i : Int) ≤ t := hi.2.2; omega⟩
+  refine ⟨fun u v i j hi hj hu hv => ?_, fun v i j hi hij hj hu hv => ?_,
+    fun v i _ _ a ha b hb => h.tree a b _ ha.1 hb.1⟩ <;>
+    obtain ⟨hi, hi'⟩ := early hi <;> obtain ⟨hj, hj'⟩ := early hj
+  · rcases lt_trichotomy i j with hl | rfl | hl
     · exact .inl (key hi hl hj' hu hv)
     · -- the higher one of two tips of one slot confirms at least as much
       have same {u v : V} (hu : u ∈ r.1.awake i) (hv : v ∈ r.1.awake i)
@@ -516,22 +517,23 @@ theorem safe (h : Follows r.1) (hd : Heard calm r.1)
     · exact .inr (key hj hl hi' hv hu)
   · rcases hij.eq_or_lt with rfl | hl
     · exact subset_rfl
-    · exact key hi' hl hj' hi hj
+    · exact key hi hl hj' hu hv
 
-/-- **Progress from `t₀` on**, if also every stretch from then on is lucky until the item is due. -/
-theorem live (h : Follows r.1) (hi : Includes r.1 r.2) (hd : Delivers calm r.1 r.2)
-    (h0 : 0 ≤ t₀) (hs : ∀ m : Nat, t₀ ≤ m → calm m ∧ Few calm depth r.1.toDrawn m r.1.stop)
-    {a : Int} (ha : a ≤ t₀) : ((system V B Tx depth).shown r).Live (reads r) t₀
+/-- **Progress from `t₀` until `t`**, if also every stretch from then on is lucky until the item is
+due. -/
+theorem live (h : Follows r.1) (hi : Includes r.1 r.2) (hd : Delivers calm r.1 r.2 t.toNat)
+    (h0 : 0 ≤ t₀) (hs : ∀ m : Nat, t₀ ≤ m → calm m ∧ Few calm depth r.1.toDrawn m t.toNat)
+    {a : Int} (ha : a ≤ t₀) : ((system V B Tx depth).shown r).Live (reads r) t₀ t
       ((system V B Tx depth).delays r (pace.latency i + 1))
       fun t' => Lucky depth r.1.toDrawn i a t' := by
-  intro x t t' hx ht hstop hl v hv
-  have hstop : t'.toNat ≤ r.1.stop := Int.toNat_le.2 hstop
+  intro x b t' hx ht hstop hl v hv
+  replace hstop : t'.toNat ≤ t.toNat := Int.toNat_le_toNat hstop
   obtain ⟨s, u, hst, hu, hx⟩ := hx
   have hdelay : (system V B Tx depth).delays r (pace.latency i + 1) =
       ((i + 1 + 1 : Nat) : Int) := mul_one _
   rw [hdelay] at ht
   -- from the next slot on every maker has the transaction
-  obtain ⟨c, hc⟩ := Int.eq_ofNat_of_zero_le (h0.trans (le_max_right t t₀))
+  obtain ⟨c, hc⟩ := Int.eq_ofNat_of_zero_le (h0.trans (le_max_right b t₀))
   obtain ⟨b, hb, ⟨w, hw⟩, hsb, hdeep⟩ :=
     h.exists_deep (a := c + 1) hd.heard hstop (hs t'.toNat (by omega)).2
       (fun s hs' => (hs s (by omega)).1)
@@ -543,18 +545,18 @@ theorem live (h : Follows r.1) (hi : Includes r.1 r.2) (hd : Delivers calm r.1 r
   exact ⟨c, ⟨hc.trans hb, (Nat.add_le_add_right (h.height_le hc) _).trans hdeep⟩, hxc⟩
 
 omit [PartialOrder B] [OrderBot B] in
-theorem Sleepy.few {r : Run V B} {I : Intake V B Tx} (hs : Sleepy depth r I) (m : Nat) :
-    Few (fun _ => True) depth r.toDrawn m r.stop := fun a b _ _ hb hab =>
+theorem Sleepy.few {r : Run V B} {I : Intake V B Tx} {t : Int} (hs : Sleepy depth r I t)
+    (m : Nat) : Few (fun _ => True) depth r.toDrawn m t.toNat := fun a b _ _ hb hab =>
   (hs.2 a b (Nat.zero_le _) hb hab).trans_le
     (Set.ncard_le_ncard (fun _ h => ⟨h.1, h.2.1, trivial, h.2.2⟩) finite_slots)
 
 /-- **It goes on with whoever is awake**, for all types and every depth. -/
-theorem goesOn (depth : Nat) : (system V B Tx depth).Promises .available
+theorem goesOn (depth : Nat) : (system V B Tx depth).Always .available
     (GoesOn (fun r => Sleepy depth r.1 r.2) (Lucky depth) pace) := by
   rintro f hf r hr
   obtain rfl := Option.some.inj hf
-  exact .inr ⟨fun hs => safe hr.1 hs.1.heard fun m _ => ⟨trivial, hs.few m⟩,
-    fun i hs => live hr.1 hr.2 hs.1 le_rfl (fun m _ => ⟨trivial, hs.few m⟩) le_rfl⟩
+  exact fun t ⟨hs, _⟩ => ⟨safe hr.1 hs.1.heard fun m _ => ⟨trivial, hs.few m⟩,
+    fun i => live hr.1 hr.2 hs.1 le_rfl (fun m _ => ⟨trivial, hs.few m⟩) le_rfl⟩
 
 /-! ## Recovery: the honest blocks outrun what the others hold back -/
 
@@ -594,12 +596,12 @@ theorem surplus {d : Drawn V} {G : Nat} (n : Nat) (hl : ∀ s : Nat, G + 1 ≤ s
 omit [PartialOrder B] [OrderBot B] in
 /-- After the time that `pace` gives, the lone blocks since `g` are more than twice all slots that
 the others ever had. -/
-theorem Healthy.few {r : Run V B} {I : Intake V B Tx} {g : Int} (hs : Healthy depth r I g)
+theorem Healthy.few {r : Run V B} {I : Intake V B Tx} {g t : Int} (hs : Healthy depth r I g t)
     (h1 : 1 ≤ depth) (hl : ∀ s : Nat, g.toNat + 1 ≤ s →
       s + i ≤ g.toNat + (g.toNat + 1) * (i + 1) →
         2 * theirs r.toDrawn s (s + i) + 2 * depth < lone r.toDrawn s (s + i)) {m : Nat}
     (hm : g.toNat + (g.toNat + 1) * (i + 1) < m) :
-    Few (fun s => g < s) depth r.toDrawn m r.stop := by
+    Few (fun s => g < s) depth r.toDrawn m t.toNat := by
   intro a b _ hb he hab
   set G := g.toNat
   have hin : lone r.toDrawn (max a (G + 1)) b ≤ loneIn (fun s => g < s) r.toDrawn a b :=
@@ -646,28 +648,28 @@ theorem started_eq (g : Int) : pace.started (system V B Tx depth) r g = max g 0 
   omega
 
 /-- What `Healthy` gives once the run has recovered. -/
-theorem recovered {g : Int} (h1 : 1 ≤ depth) (hs : Healthy depth r.1 r.2 g)
+theorem recovered {g : Int} (h1 : 1 ≤ depth) (hs : Healthy depth r.1 r.2 g t)
     (hl : Lucky depth r.1.toDrawn i (pace.started (system V B Tx depth) r g)
       (pace.healed (system V B Tx depth) r i g)) (m : Nat)
     (hm : pace.healed (system V B Tx depth) r i g ≤ m) :
-    g < m ∧ Few (fun s => g < s) depth r.1.toDrawn m r.1.stop := by
+    g < m ∧ Few (fun s => g < s) depth r.1.toDrawn m t.toNat := by
   rw [healed_eq] at hm hl
   rw [started_eq] at hl
   refine ⟨by omega, hs.few (i := i) h1 (fun s h₁ h₂ => hl s (by omega) (by omega)) (by omega)⟩
 
 /-- **It is safe again**, for all types and every depth of at least 1. -/
-theorem safeAgain (h1 : 1 ≤ depth) : (system V B Tx depth).Promises
+theorem safeAgain (h1 : 1 ≤ depth) : (system V B Tx depth).Always
     .available (SafeAgain (fun r => Healthy depth r.1 r.2) (Lucky depth) pace) := by
   rintro f hf r hr
   obtain rfl := Option.some.inj hf
-  exact .inr fun i g hs hl => safe hr.1 hs.1.heard (recovered h1 hs hl)
+  exact fun i g t ⟨hs, _⟩ hl => safe hr.1 hs.1.heard (recovered h1 hs hl)
 
 /-- **It is live again**, for all types and every depth of at least 1. -/
-theorem liveAgain (h1 : 1 ≤ depth) : (system V B Tx depth).Promises
+theorem liveAgain (h1 : 1 ≤ depth) : (system V B Tx depth).Always
     .available (LiveAgain (fun r => Healthy depth r.1 r.2) (Lucky depth) pace) := by
   rintro f hf r hr
   obtain rfl := Option.some.inj hf
-  refine .inr fun i g hs x t t' hx ht hend hl => ?_
+  refine fun i g e ⟨hs, _⟩ x t t' hx ht hend hl => ?_
   have hlate : pace.healed (system V B Tx depth) r i g ≤ t' := by
     have : (system V B Tx depth).delays r (pace.latency i + 1) = ((i + 1 + 1 : Nat) : Int) :=
       mul_one _
@@ -680,16 +682,15 @@ theorem liveAgain (h1 : 1 ≤ depth) : (system V B Tx depth).Promises
   omega
 
 /-- **It lasts through an outage**, for all types and every depth. -/
-theorem lasts (depth : Nat) : (system V B Tx depth).Promises .available
+theorem lasts (depth : Nat) : (system V B Tx depth).Always .available
     (Lasts .available (fun r => Outage depth r.1 r.2) 0) := by
   rintro f hf r hr
   obtain rfl := Option.some.inj hf
-  refine .inr fun T b₀ b₁ ⟨h0, h₁, h₂, hd, hs⟩ v hv t ht hend u hu => ?_
-  have e : (system V B Tx depth).delays r 0 = 0 := Int.zero_mul _
-  rw [e] at ht
+  rintro T b₀ b₁ e ⟨⟨h0, h₁, h₂, hd, hs⟩, -⟩ v hv t ht hend u hu
+  rw [show (system V B Tx depth).delays r 0 = 0 from Int.zero_mul _] at ht
   refine lasting (calm := fun s => s < b₀ ∨ b₁ < s) hr.1 hd.heard (fun a b ha hb he hab => ?_)
-    (show T.toNat < t.toNat by omega) (Int.toNat_le.2 hend) (.inl (.inl (by omega))) hv hu
-  refine (hs a b (by omega) (by omega) he hab).trans_le ?_
+    (show T.toNat < t.toNat by omega) (Int.toNat_le_toNat hend) (.inl (.inl (by omega))) hv hu
+  refine (hs a b (by omega) (by omega) (by omega) hab).trans_le ?_
   unfold lone loneIn
   rw [← Set.ncard_union_eq (Set.disjoint_left.mpr fun s h₁ h₂ => by
     have := h₁.2.1; have := h₂.1; omega) finite_slots finite_slots]
@@ -702,30 +703,44 @@ theorem lasts (depth : Nat) : (system V B Tx depth).Promises .available
 
 /-- **What a node reads users gave to a node before**, or the others put it in. -/
 theorem noneInvented : (system V B Tx depth).Always .available
-    fun r f => ((system V B Tx depth).shown r).NoneInvented (Planted r.1 r.2) f := by
+    fun r f => ((system V B Tx depth).shown r).NoneInvented (Planted depth r.1 r.2) f := by
   rintro f hf r hr
   obtain rfl := Option.some.inj hf
-  rintro v s - - x ⟨b, ⟨hb, -⟩, hx⟩
+  rintro v s - - x ⟨b, ⟨hb, hdeep⟩, hx⟩
   by_cases h : ∃ t ≤ s, ∃ u, (u, b) ∈ r.1.made t
   · obtain ⟨t, ht, u, hu⟩ := h
     have hw := (hr.1.makes t u (hr.1.builds t u b hu).1).1
     obtain ⟨s', hs', w, hw, hx⟩ := (hr.2.given t u hw).2 x (hr.2.only.2 t u b hu hx)
     exact .inl ⟨s', w, Int.ofNat_le.2 (hs'.trans ht), hw, hx⟩
   · push Not at h
-    exact .inr ⟨b, hb, hx, h⟩
+    exact .inr ⟨b, hb, hdeep, hx, h⟩
 
 theorem sound (r : (system V B Tx depth).Run) : ((system V B Tx depth).shown r).Sound :=
-  ⟨fun _ _ _ h => h, fun _ _ h0 ht _ => ⟨Int.toNat_le.2 ht, (Int.toNat_of_nonneg h0).le,
+  ⟨fun _ _ h => h, fun _ _ h0 _ => ⟨trivial, (Int.toNat_of_nonneg h0).le,
     fun _ _ h => (Int.le_toNat h0).2 h⟩⟩
 
-theorem cutShort : (system V B Tx depth).CutShort := by
-  intro r hr b h0 _
-  refine ⟨({ r.1 with stop := b.toNat }, r.2), ⟨{ hr.1 with }, { hr.2 with }⟩, fun t => ?_,
-    fun s f hf v t _ => ?_⟩
-  · change t ≤ (b.toNat : Int) ↔ t ≤ b
-    rw [Int.toNat_of_nonneg h0]
-  · cases s <;> cases hf
-    rfl
+omit [PartialOrder B] [OrderBot B] in
+theorem Delivers.mono {calm calm' : Nat → Prop} {r : Run V B} {I : Intake V B Tx} {e e' : Nat}
+    (h : Delivers calm r I e) (hc : ∀ s, calm' s → calm s) (he : e' ≤ e) : Delivers calm' r I e' :=
+  fun s t hst ht hs => h s t hst (ht.trans he) (hs.imp (hc s) (hc t))
+
+theorem sleepy_earlier : (system V B Tx depth).EndsEarlier fun r => Sleepy depth r.1 r.2 :=
+  fun _ _ _ _ h ht => ⟨h.1.mono (fun _ h => h) (Int.toNat_le_toNat ht),
+    fun a b ha hb => h.2 a b ha (hb.trans (Int.toNat_le_toNat ht))⟩
+
+theorem healthy_later : (system V B Tx depth).StartsLater fun r => Healthy depth r.1 r.2 :=
+  fun _ _ _ _ _ h hg => ⟨h.1.mono (fun _ h => hg.trans_lt h) le_rfl,
+    fun a b ha hb => h.2 a b ((Nat.succ_le_succ (Int.toNat_le_toNat hg)).trans ha) hb⟩
+
+theorem healthy_earlier (g : Int) :
+    (system V B Tx depth).EndsEarlier fun r => Healthy depth r.1 r.2 g :=
+  fun _ _ _ _ h ht => ⟨h.1.mono (fun _ h => h) (Int.toNat_le_toNat ht),
+    fun a b ha hb => h.2 a b ha (hb.trans (Int.toNat_le_toNat ht))⟩
+
+theorem outage_earlier (T b₀ b₁ : Int) :
+    (system V B Tx depth).EndsEarlier fun r => Outage depth r.1 r.2 T b₀ b₁ :=
+  fun _ _ _ _ ⟨h0, h1, h2, h3, h4⟩ ht => ⟨h0, h1, h2,
+    h3.mono (fun _ h => h) (Int.toNat_le_toNat ht), fun a b ha hb he => h4 a b ha hb (he.trans ht)⟩
 
 end Guarantees
 
@@ -753,7 +768,7 @@ theorem Follows.lone_le {r : Run V B} (h : Follows r) (i : Nat) : lone r.toDrawn
 theorem not_occurs {depth i : Nat} (hi : i ≤ 2 * depth) :
     ¬ GoesOn.Occurs (system V B Tx depth) (fun r => Sleepy depth r.1 r.2) (Lucky depth)
       pace .available i := by
-  rintro ⟨f, r, t', -, ⟨⟨⟨hr, -⟩, -⟩, -, hl, x, t, v, h0, -, -, ht, -⟩⟩
+  rintro ⟨f, r, t, t', -, ⟨⟨hr, -⟩, -, hl, h0, x, v, -, -, -, ht, -⟩⟩
   have h₁ := Follows.lone_le hr i
   change t + ((i + 1 + 1 : Nat) : Int) * 1 ≤ t' at ht
   have h₂ : 2 * theirs r.1.toDrawn 0 (0 + i) + 2 * depth < lone r.1.toDrawn 0 (0 + i) :=

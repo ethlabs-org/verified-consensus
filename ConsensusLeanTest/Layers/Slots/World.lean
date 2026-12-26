@@ -119,13 +119,13 @@ bears the signature of the node that sends it. -/
 def Passes (m : M) : Prop := (∃ s x X, w.carries m s x X) ∨ ∃ b, w.brings m b
 
 /-- The transactions that users gave a node during slot `s`, while it was honest and awake
-(`Chain.Intake.asked`). -/
+(`Chain.Outside.asked`). -/
 def asked (v : V) (s : Nat) : Set Tx :=
   {x | ∃ τ, w.time s 0 ≤ τ ∧ τ < w.time (s + 1) 0 ∧ w.point.HonestAt v τ ∧
     w.point.env.awake v τ = true ∧ x ∈ w.point.submit v τ}
 
 /-- The transactions that a node has at the start of slot `s`, from users or from other nodes
-(`Chain.Intake.has`). -/
+(`Chain.Outside.has`). -/
 def has (v : V) (s : Nat) : Set Tx := {x | w.log.TxHeld v x (w.time s 0)}
 
 /-- **The honest proposals that a node has received** 1 delay into slot `s`, when it votes: it has

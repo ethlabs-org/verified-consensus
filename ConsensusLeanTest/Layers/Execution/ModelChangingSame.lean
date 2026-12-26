@@ -60,13 +60,13 @@ theorem convict_changing (rho : Run F E) (g : O.Id) :
     · exact Or.inr (Or.inr h)
 
 /-- Liveness of the requests as a ledger, in today's words. -/
-theorem requests_live_iff {n D : Nat} {t₀ : Int} {well : Int → Prop} :
+theorem requests_live_iff {n D : Nat} {t₀ e : Int} {well : Int → Prop} :
     ((requests (W (pubOf E)) n).shown rho).Live
-      (fun v i => (W (pubOf E)).requests (Dynamic.stateAt rho v i)) t₀
+      (fun v i => (W (pubOf E)).requests (Dynamic.stateAt rho v i)) t₀ e
       ((requests (W (pubOf E)) n).delays rho (D + 1)) well ↔
     ∀ x t t', rho.point.SubmittedToSome x t →
       (Valset.Request.decode (Fintype.card V) x).isSome →
-      max t t₀ + E.ΔAC + delays rho D ≤ t' → t' ≤ rho.horizon → well t' →
+      max t t₀ + E.ΔAC + delays rho D ≤ t' → t' ≤ e → well t' →
       ∀ v, rho.point.Ready (n * E.ΔAC) v t' →
         x ∈ (W (pubOf E)).requests (Dynamic.stateAt rho v ((reads rho).endCut t')) := by
   have e : ∀ t : Int, max t t₀ + (requests (W (pubOf E)) n).delays rho (D + 1) =
@@ -81,40 +81,24 @@ theorem requests_live_iff {n D : Nat} {t₀ : Int} {well : Int → Prop} :
 /-! ### A run cut short -/
 
 /-- In the shorter run every node is in the same state, at the same times. -/
-theorem state_upTo (hv : rho.ExecutionValid) {b : Int} {i : Nat}
+theorem state_upTo (hr : rho.StructuralValid) {b : Int} {i : Nat}
     (hi : i ≤ (rho.upTo b).events.length) : i ≤ rho.events.length ∧
       (rho.upTo b).cutTime i = rho.cutTime i ∧
-        ∀ v, Dynamic.stateAt (rho.upTo b) v i = Dynamic.stateAt rho v i := by
-  have he : rho.upTo b = rho.truncate b := (rho.truncate_eq b).symm
-  rw [he] at hi ⊢
-  obtain ⟨ys, hs, -⟩ := rho.truncate_split hv.sorted b
-  refine ⟨hi.trans ?_, Run.truncate_cutTime hs hi, fun v => ?_⟩
-  · rw [hs, List.length_append]; omega
-  · unfold Dynamic.stateAt
-    rw [Run.truncate_stateBefore hs hi]
-
-/-- A moment up to time `b` is one of the shorter run. -/
-theorem le_upTo (hv : rho.ExecutionValid) {b : Int} {i : Nat} (hi : i ≤ rho.events.length)
-    (hb : rho.cutTime i ≤ b) : i ≤ (rho.upTo b).events.length := by
-  rw [show rho.upTo b = rho.truncate b from (rho.truncate_eq b).symm]
-  obtain ⟨ys, hs, hys⟩ := rho.truncate_split hv.sorted b
-  cases i with
-  | zero => exact Nat.zero_le _
-  | succ i =>
-    refine Run.truncate_index_lt hs hys (List.getElem?_eq_getElem hi) (le_of_eq_of_le ?_ hb)
-    simp only [Run.cutTime, List.getElem?_eq_getElem (show i < rho.events.length from hi)]
+        ∀ v, Dynamic.stateAt (rho.upTo b) v i = Dynamic.stateAt rho v i :=
+  let ⟨h1, h2, h3⟩ := before_upTo hr hi
+  ⟨h1, h2, fun v => by unfold Dynamic.stateAt; rw [h3]⟩
 
 theorem firstTaken_upTo (hv : rho.ExecutionValid) {b : Int} {v : V} {i : Nat} {s}
     (h : Dynamic.FirstTaken (W (pubOf E)) (rho.upTo b) v i s) :
     Dynamic.FirstTaken (W (pubOf E)) rho v i s ∧
       (rho.upTo b).cutTime (i + 1) = rho.cutTime (i + 1) := by
   obtain ⟨⟨h1, h2⟩, h3, h4⟩ := h
-  obtain ⟨g1, g2, g3⟩ := state_upTo hv h1
+  obtain ⟨g1, g2, g3⟩ := state_upTo hv.1 h1
   rw [g2] at h2
   rw [g3] at h3
   refine ⟨⟨⟨g1, h2⟩, h3, fun u k hk hu => ?_⟩, g2⟩
   have hk' : k ≤ (rho.upTo b).events.length := (hk.trans (Nat.le_succ i)).trans h1
-  obtain ⟨-, k2, k3⟩ := state_upTo hv hk'
+  obtain ⟨-, k2, k3⟩ := state_upTo hv.1 hk'
   rw [← k3]
   exact h4 u k hk ⟨hk', k2 ▸ hu.2⟩
 
@@ -138,15 +122,39 @@ theorem healthyChanging_upTo (rho : Run F E) (b : Int) (g : Int)
   rw [h7]
   exact h5 v i s h6
 
+theorem noQuorum_upTo {b : Int} (hv : rho.ExecutionValid)
+    (h : Dynamic.NoFaultyQuorum (W (pubOf E)) rho) :
+    Dynamic.NoFaultyQuorum (W (pubOf E)) (rho.upTo b) := fun v i s hs => by
+  obtain ⟨h1, h2⟩ := firstTaken_upTo hv hs
+  rw [h2]
+  exact h v i s h1
+
+/-- The last moment up to a time is the same in the shorter run. -/
+theorem last_upTo (hr : rho.StructuralValid) {b t : Int} (h0 : 0 ≤ t) (ht : t ≤ b) :
+    (reads (rho.upTo b)).endCut t = (reads rho).endCut t ∧
+      (reads rho).endCut t ≤ (rho.upTo b).events.length := by
+  have a1 : (reads rho).endCut t ≤ rho.events.length := Nat.findGreatest_le _
+  have a2 : rho.cutTime ((reads rho).endCut t) ≤ t :=
+    Nat.findGreatest_spec (P := fun i => rho.cutTime i ≤ t) (Nat.zero_le _) h0
+  have b1 : (reads (rho.upTo b)).endCut t ≤ (rho.upTo b).events.length := Nat.findGreatest_le _
+  have b2 : (rho.upTo b).cutTime ((reads (rho.upTo b)).endCut t) ≤ t :=
+    Nat.findGreatest_spec (P := fun i => (rho.upTo b).cutTime i ≤ t) (Nat.zero_le _) h0
+  have a3 := le_upTo hr a1 (a2.trans ht)
+  obtain ⟨c1, c2, -⟩ := before_upTo hr b1
+  obtain ⟨-, d2, -⟩ := before_upTo hr a3
+  exact ⟨le_antisymm (Nat.le_findGreatest c1 (c2.symm.trans_le b2))
+    (Nat.le_findGreatest a3 (d2.trans_le a2)), a3⟩
+
 /-- The two guarantees about requests, on all runs, are today's `RequestsRun`. As in `keeps_iff`, a
 run is cut short when a request is due. -/
 theorem requestsRun_iff {lag : K.Idx → Nat} :
-    ((∀ rho : Run F E, rho.StructuralValid → (rho.Forgery ∨ rho.HashCollision) ∨
+    ((∀ rho : Run F E, rho.StructuralValid →
       LiveAgain (S := requests (W (pubOf E)) K.params.catchUp)
-        (fun rho g => HealthyChanging (W (pubOf E)) rho (slots L K .final) (numbers K α).healthy g)
+        (fun rho g => Upto (fun rho => HealthyChanging (W (pubOf E)) rho (slots L K .final)
+          (numbers K α).healthy g) rho)
         (lucky (slots L K .final)) (pace K .final) rho
         (fun v i => (W (pubOf E)).requests (Dynamic.stateAt rho v i))) ∧
-      ∀ rho : Run F E, rho.StructuralValid → (rho.Forgery ∨ rho.HashCollision) ∨
+      ∀ rho : Run F E, rho.StructuralValid →
         RequestsApply (W (pubOf E)) (slots L K .final) (pace K .final) (numbers K α).healthy
           K.params.catchUp lag rho) ↔
     ∀ rho : Run F E, rho.StructuralValid →
@@ -154,46 +162,55 @@ theorem requestsRun_iff {lag : K.Idx → Nat} :
   constructor
   · rintro ⟨h1, h2⟩ rho hr
     refine or_iff_not_imp_right.2 fun hb => ?_
-    have h1 := (h1 rho hr).resolve_left hb
-    have h2 := (h2 rho hr).resolve_left hb
+    have hv : rho.ExecutionValid := ⟨hr, (not_or.1 hb).1⟩
+    have hb' := upTo_clean hr (not_or.1 hb) hr.horizon_nonneg le_rfl
+    have whole {gst : Int} (hh : (Dynamic.regimes L K W).healthy rho gst) :
+        Upto (fun rho => HealthyChanging (W (pubOf E)) rho (slots L K .final)
+          (numbers K α).healthy gst) rho rho.horizon :=
+      ⟨hr.horizon_nonneg, le_rfl,
+        healthyChanging_iff.2 (healthyChanging_upTo rho _ gst hv hr.horizon_nonneg le_rfl hh)⟩
     exact ⟨fun i gst hh hl x t t' hx hd ht hle => requests_live_iff.1
-        (h1 i gst (healthyChanging_iff.2 hh)) x t t' hx hd ht hle
+        (h1 rho hr i gst _ ⟨whole hh, hb'⟩) x t t' hx hd ht hle
           ((slots L K .final).part hl le_rfl hle),
       fun i gst hh hl u k v j hu hj hv hd =>
-        h2 i gst (healthyChanging_iff.2 hh) u k v j hu hj
+        h2 rho hr i gst _ ⟨whole hh, hb'⟩ u k v j hu hj (cutTime_le hr j)
           ((slots L K .final).part hl le_rfl (cutTime_le hr j)) hv hd⟩
   · intro h
-    refine ⟨fun rho hr => or_iff_not_imp_left.2 fun hb i g hh => requests_live_iff.2
-      fun x t t' hx hd ht hle hl v hv => ?_, fun rho hr => or_iff_not_imp_left.2
-        fun hb i g hh u k v j hu hj hl hv hd => ?_⟩
-    swap
-    · have hb' := not_or.1 hb
-      have hv' : rho.ExecutionValid := ⟨hr, hb'.1⟩
-      have h0 := cutTime_nonneg hr j
-      have hle := cutTime_le hr j
-      have hj' := le_upTo hv' hj le_rfl
-      have h1 := (h _ (upTo_structural hr h0 hle)).resolve_right (upTo_clean hr hb' h0 hle)
+    -- the run cut at a time until which the longer one was healthy
+    have cut {rho : Run F E} (hr : rho.StructuralValid) {g t b : Int} (h0 : 0 ≤ b) (hbt : b ≤ t)
+        (hh : (requests (W (pubOf E)) K.params.catchUp).Until
+          (Upto fun rho => HealthyChanging (W (pubOf E)) rho (slots L K .final)
+            (numbers K α).healthy g) rho t) :
+        b ≤ rho.horizon ∧ Dynamic.RequestsRun L K W lag (rho.upTo b) ∧
+          (Dynamic.regimes L K W).healthy (rho.upTo b) g := by
+      obtain ⟨⟨h1, h2, h3⟩, hb⟩ := hh
+      have hr' := upTo_structural hr h1 h2
+      have hv' : (rho.upTo t).ExecutionValid := ⟨hr', (not_or.1 hb).1⟩
+      have hb' := upTo_clean hr' (not_or.1 hb) h0 hbt
+      rw [upTo_upTo hbt] at hb'
+      exact ⟨hbt.trans h2, (h _ (upTo_structural hr h0 (hbt.trans h2))).resolve_right hb',
+        upTo_upTo (rho := rho) hbt ▸ healthyChanging_upTo _ b g hv' h0 hbt
+          (healthyChanging_iff.1 h3)⟩
+    refine ⟨fun rho hr i g e hh => requests_live_iff.2 fun x t t' hx hd ht hle hl v hv => ?_,
+      fun rho hr i g e hh u k v j hu hj hje hl hv hd => ?_⟩
+    · have h0 := deadline_nonneg hx ht
+      obtain ⟨hle, h1, h2⟩ := cut hr h0 hle hh
+      have h3 := h1.finalized i g h2 (ledOn_upTo hle hl) x t t' hx hd ht le_rfl v hv
+      obtain ⟨he, hi⟩ := last_upTo hr h0 le_rfl
+      rw [he, (state_upTo hr hi).2.2 v] at h3
+      exact h3
+    · obtain ⟨hle, h1, h2⟩ := cut hr (cutTime_nonneg hr j) hje hh
+      have hj' := le_upTo hr hj le_rfl
       have hlag : (0 : Int) ≤ lag i * E.ΔAC + K.params.catchUp * E.ΔAC :=
         add_nonneg (mul_nonneg (Nat.cast_nonneg _) E.ΔAC_pos.le)
           (mul_nonneg (Nat.cast_nonneg _) E.ΔAC_pos.le)
-      have hk' := le_upTo hv' hu.1 ((le_max_left _ _).trans ((le_add_of_nonneg_right hlag).trans
+      have hk' := le_upTo hr hu.1 ((le_max_left _ _).trans ((le_add_of_nonneg_right hlag).trans
         ((add_assoc _ _ _).symm.trans_le hd)))
-      obtain ⟨-, j2, j3⟩ := state_upTo hv' hj'
-      obtain ⟨-, k2, k3⟩ := state_upTo hv' hk'
+      obtain ⟨-, j2, j3⟩ := state_upTo hr hj'
+      obtain ⟨-, k2, k3⟩ := state_upTo hr hk'
       rw [← j3, ← k3]
-      exact h1.effective i g (healthyChanging_upTo rho _ g hv' h0 hle (healthyChanging_iff.1 hh))
-        (ledOn_upTo hle hl) u k v j ⟨hk', k2 ▸ hu.2⟩ hj' (by rw [j2]; exact hv)
-        (by rw [j2, k2]; exact hd)
-    have hb' := not_or.1 hb
-    have hv' : rho.ExecutionValid := ⟨hr, hb'.1⟩
-    have h0 := deadline_nonneg hx ht
-    have h'' := (h _ (upTo_structural hr h0 hle)).resolve_right (upTo_clean hr hb' h0 hle)
-    have h3 := h''.finalized i g (healthyChanging_upTo rho t' g hv' h0 hle
-      (healthyChanging_iff.1 hh)) (ledOn_upTo hle hl) x t t' hx hd ht le_rfl v hv
-    have he : (reads (rho.upTo t')).endCut t' = (reads rho).endCut t' := endCut_upTo hv'
-    have hi : (reads rho).endCut t' ≤ (rho.upTo t').events.length := he ▸ Nat.findGreatest_le _
-    rw [he, (state_upTo hv' hi).2.2 v] at h3
-    exact h3
+      exact h1.effective i g h2 (ledOn_upTo hle hl) u k v j ⟨hk', k2 ▸ hu.2⟩ hj'
+        (by rw [j2]; exact hv) (by rw [j2, k2]; exact hd)
 
 end Proof
 
@@ -214,6 +231,7 @@ theorem sameChanging (hθ : 0 ≤ K.params.θ) (lag : K.Idx → Nat)
         (HealthyRun L K rho ((Dynamic.regimes L K W).healthy rho) ∨ rho.Forgery ∨
           rho.HashCollision) :=
     fun V _ _ E => keeps_iff (sleepyChanging_upTo hθ) healthyChanging_upTo
+      (fun _ _ _ _ hv h => ⟨outage_order h.1, outage_end hv h.1, noQuorum_upTo hv h.2⟩)
       (fun _ _ => and_congr sleepy_iff Iff.rfl)
       (fun _ _ _ => healthyChanging_iff) (fun _ _ _ _ => and_congr outage_iff Iff.rfl)
       (fun rho g _ => convict_changing rho g)

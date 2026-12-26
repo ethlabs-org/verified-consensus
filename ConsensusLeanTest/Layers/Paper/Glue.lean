@@ -60,10 +60,10 @@ theorem closed {V B : Type} [PartialOrder B] [OrderBot B] {P : Plain.Parts V B}
 /-- **The paper level solves the generic problem**, with an available and a stable ledger, for
 whatever it is asked to order. -/
 theorem problem {V B Item : Type} [Finite V] [PartialOrder B] [OrderBot B] {k : Nat}
-    (I : Intake V B (Plain.Run V B) Item) (h : Claims V B k) :
+    (I : Outside V B (Plain.Run V B) Item) (h : Claims V B k) :
     Solves (fun r : Plain.Run V B => r.Follows (goldilocks V B k))
       (fun r => r.outcome (goldilocks V B k)) Plain.Run.leaders I k k :=
-  solves (fun _ hr => closed hr) (fun _ _ _ _ hl => hl.1.superset rfl) h (fun _ => trivial) trivial
+  solves (fun _ hr => closed hr) h (fun _ => trivial) trivial
 
 end Consensus.Layers.Paper
 end

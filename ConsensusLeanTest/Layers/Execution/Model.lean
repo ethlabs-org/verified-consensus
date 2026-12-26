@@ -66,16 +66,19 @@ structure Draw (F : ProtocolFamily O) (Idx : Type) where
 def Draw.any (F : ProtocolFamily O) (Idx : Type) : Draw F Idx :=
   ⟨fun _ => True, fun _ => True, fun _ _ => True, fun _ _ _ _ => True, fun _ _ _ => trivial⟩
 
+/-- The run cut short at time `t`. An event at `t` itself is not cut off. -/
+def cutAt (rho : Run F E) (t : Int) : Run F E :=
+  { rho with horizon := t, schedule := rho.schedule.filter fun e => decide (e.time ≤ t) }
+
 /-- **The system of a protocol**, for readers that need `c` message delays to catch up. -/
 def system (F : ProtocolFamily O) (E : Env V) (c : Nat) : System V Ledger Tx where
   Run := Run F E
   Rules rho := rho.StructuralValid
-  broken rho := rho.Forgery ∨ rho.HashCollision
+  broken rho t := (cutAt rho t).Forgery ∨ (cutAt rho t).HashCollision
   shown rho :=
     { ledgers := txs
       occurs := fun i => i ≤ rho.events.length
       time := rho.cutTime
-      lasts := fun t => t ≤ rho.horizon
       last := fun t => Nat.findGreatest (fun i => rho.cutTime i ≤ t) rho.events.length
       delay := E.ΔAC
       honest := rho.point.HonestAt
@@ -90,7 +93,27 @@ def system (F : ProtocolFamily O) (E : Env V) (c : Nat) : System V Ledger Tx whe
 theorem read_eq (c : Nat) (s : Service) : (system F E c).read s =
     (O.output (cap s)).map fun g (rho : Run F E) => rho.readIdx g := rfl
 
-/-! ## The situations -/
+/-! ## The situations
+
+Each is a condition on a whole run. It holds until time `t` if the run goes on until then and the
+run cut short at `t` meets it (`Upto`).
+
+**What a reader has to check for the `Draw` of a protocol.** Nothing here claims these three:
+* A situation does not look at what comes after its end. From `Upto` this follows for the network
+  and for what the conditions below say of faults and of who is awake. It does not follow for the
+  draw: a run cut short still has the faults, those awake and those drawn of later times. So check
+  that `Draw.sleepy`, `Draw.outage` and `Draw.healthy` look at nothing after the end of the run
+  (`Drawn.point.horizon`).
+* A situation that holds until `t` holds until every earlier time from 0 on (`System.EndsEarlier`).
+  It does not follow from `Upto` alone. For all but the draw it is so, if `SleepyNumbers.share` is
+  not negative. So check that the three conditions still hold in a run cut short.
+* A run that is healthy from `g` is healthy from every later time (`System.StartsLater`). This has
+  nothing to do with `Upto`. For all but the draw it is so. So check that `Draw.healthy g` implies
+  `Draw.healthy g'` for `g ≤ g'`. -/
+
+/-- The run goes on until `t`, and up to then it meets `P`. -/
+def Upto (P : Run F E → Prop) (rho : Run F E) (t : Int) : Prop :=
+  0 ≤ t ∧ t ≤ rho.horizon ∧ P (cutAt rho t)
 
 variable (D : Draw F Idx)
 
@@ -192,8 +215,8 @@ for a fixed validator set, and in `ModelChanging` for one that changes. A protoc
 it gives numbers, and a `Draw`. -/
 structure Situations (F : ProtocolFamily O) (E : Env V) where
   sleepy : Service → Run F E → Prop
-  healthy : Service → Run F E → Int → Prop
-  outage : Run F E → (T b₀ b₁ : Int) → Prop
+  healthy : Service → (g : Int) → Run F E → Prop
+  outage : (T b₀ b₁ : Int) → Run F E → Prop
   convict : Run F E → V → Nat → V → Nat → Prop
 
 /-- **The ledgers fit together**, on every run: each is below the next one that the protocol serves
@@ -211,12 +234,14 @@ Readers need `c` message delays to catch up. `list` says which transactions an o
 protocol with other ledgers claims other lines. -/
 structure Keeps (X : Situations F E) (D : Service → Draw F Idx) (p : Service → Pace Idx)
     (c recovery : Nat) (list : (protoOf F E).Object → List Tx) : Prop where
-  goesOn : ∀ s, s ≠ .final → (system F E c).Promises s
-    (GoesOn (X.sleepy s) (lucky (D s)) (p s))
-  safeAgain : ∀ s, s ≠ .final → (system F E c).Promises s
-    (SafeAgain (X.healthy s) (lucky (D s)) (p s))
-  liveAgain : ∀ s, (system F E c).Promises s (LiveAgain (X.healthy s) (lucky (D s)) (p s))
-  lasts : (system F E c).Promises .stable (Lasts .available X.outage recovery)
+  goesOn : ∀ s, s ≠ .final → (system F E c).Always s
+    (GoesOn (Upto (X.sleepy s)) (lucky (D s)) (p s))
+  safeAgain : ∀ s, s ≠ .final → (system F E c).Always s
+    (SafeAgain (fun rho g => Upto (X.healthy s g) rho) (lucky (D s)) (p s))
+  liveAgain : ∀ s, (system F E c).Always s
+    (LiveAgain (fun rho g => Upto (X.healthy s g) rho) (lucky (D s)) (p s))
+  lasts : (system F E c).Always .stable
+    (Lasts .available (fun rho T b₀ b₁ => Upto (X.outage T b₀ b₁) rho) recovery)
   neverBack : (system F E c).Always .final (NeverBack X.convict)
   fit : Fit (system F E c)
   noneInvented : ∀ rho : Run F E, rho.StructuralValid → NoneInvented list rho
@@ -224,8 +249,8 @@ structure Keeps (X : Situations F E) (D : Service → Draw F Idx) (p : Service �
 
 /-- The situations of a protocol with a fixed validator set. -/
 def fixed (D : Service → Draw F Idx) (n : Numbers) (E : Env V) : Situations F E :=
-  ⟨fun s => Sleepy (D s) n.sleepy, fun s => Healthy (D s) n.healthy,
-    Outage (D .stable) n.sleepy n.outage, Convict n.convicted⟩
+  ⟨fun s => Sleepy (D s) n.sleepy, fun s g rho => Healthy (D s) n.healthy rho g,
+    fun T b₀ b₁ rho => Outage (D .stable) n.sleepy n.outage rho T b₀ b₁, Convict n.convicted⟩
 
 /-- **A protocol with a fixed validator set is correct.** -/
 def Correct (F : ProtocolFamily O) (D : Service → Draw F Idx) (p : Service → Pace Idx)

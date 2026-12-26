@@ -63,8 +63,8 @@ validators, those that exited included; and the faulty must be unable to decide 
 def changing (W : SetView F (pubOf E)) (D : Service → Draw F Idx) (n : Numbers) :
     Situations F E :=
   ⟨fun s rho => Sleepy (D s) n.sleepy rho ∧ NoFaultyQuorum W rho,
-    fun s rho g => HealthyChanging W rho (D s) n.healthy g,
-    fun rho T b₀ b₁ => Outage (D .stable) n.sleepy n.outage rho T b₀ b₁ ∧ NoFaultyQuorum W rho,
+    fun s g rho => HealthyChanging W rho (D s) n.healthy g,
+    fun T b₀ b₁ rho => Outage (D .stable) n.sleepy n.outage rho T b₀ b₁ ∧ NoFaultyQuorum W rho,
     fun rho => ConvictChanging W rho n.convicted⟩
 
 /-! ## Requests -/
@@ -86,11 +86,12 @@ def requests (W : SetView F (pubOf E)) (c : Nat) : System V Ledger Tx :=
 /-- **Requests take effect.** `lag i` message delays and a catch-up after an honest node has
 finalized some requests, or after the run has recovered, every set that decides a next step of a
 ready node applies them all, in order and before any other. There is a next step, and it has a
-set. As for liveness, the draw has to be lucky until this moment and no longer. -/
+set. As for liveness, the run has to be healthy and the draw lucky until this moment and no
+longer. -/
 def RequestsApply (W : SetView F (pubOf E)) (D : Draw F Idx) (p : Pace Idx) (n : HealthyNumbers)
     (c : Nat) (lag : Idx → Nat) (rho : Run F E) : Prop :=
-  ∀ i g, HealthyChanging W rho D n g →
-    ∀ u k v j, HonestCut rho u k → j ≤ rho.events.length →
+  ∀ i g t, (system F E c).Until (Upto fun rho => HealthyChanging W rho D n g) rho t →
+    ∀ u k v j, HonestCut rho u k → j ≤ rho.events.length → rho.cutTime j ≤ t →
       D.lucky i (p.started (system F E c) rho g) (rho.cutTime j) (drawn rho) →
       rho.point.Ready (c * E.ΔAC) v (rho.cutTime j) →
       max (rho.cutTime k) (p.healed (system F E c) rho i g) + lag i * E.ΔAC + c * E.ΔAC ≤
@@ -106,11 +107,12 @@ structure CorrectChanging (F : ProtocolFamily O) (W : ∀ pub, SetView F pub)
   /-- Every finalized request is a transaction of the final ledger. -/
   read : ∀ rho : Run F E, rho.StructuralValid → RequestsRead W rho
   /-- **Requests become final**, as fast as the final ledger is live. -/
-  final : (requests (W (pubOf E)) n.sleepy.catchUp).Promises .final
-    (LiveAgain (fun rho g => HealthyChanging (W (pubOf E)) rho (D .final) n.healthy g)
+  final : (requests (W (pubOf E)) n.sleepy.catchUp).Always .final
+    (LiveAgain (fun rho g => Upto (fun rho => HealthyChanging (W (pubOf E)) rho (D .final) n.healthy
+      g) rho)
       (lucky (D .final)) (p .final))
   /-- **Requests take effect.** -/
-  apply : ∀ rho : Run F E, rho.StructuralValid → (rho.Forgery ∨ rho.HashCollision) ∨
+  apply : ∀ rho : Run F E, rho.StructuralValid →
     RequestsApply (W (pubOf E)) (D .final) (p .final) n.healthy n.sleepy.catchUp lag rho
 
 /-! ## Changes occur
@@ -153,7 +155,7 @@ structure ChangesOccur (F : ProtocolFamily O) (W : ∀ pub, SetView F pub)
   sleepy : ∀ s, ∃ (E : Env V) (rho : Run F E), Clean rho ∧
     (changing (W (pubOf E)) D n).sleepy s rho ∧ ChangedSetsUsed W rho rho.horizon
   outage : ∃ (E : Env V) (rho : Run F E) (T b₀ b₁ : Int), Clean rho ∧
-    (changing (W (pubOf E)) D n).outage rho T b₀ b₁ ∧ ChangedSetsUsed W rho T
+    (changing (W (pubOf E)) D n).outage T b₀ b₁ rho ∧ ChangedSetsUsed W rho T
   beyond : ∃ (E : Env V) (rho : Run F E) (i : Idx) (g : Int) (v : V) (j : Nat),
     let S := system F E n.sleepy.catchUp
     Clean rho ∧ HealthyChanging (W (pubOf E)) rho (D .final) n.healthy g ∧

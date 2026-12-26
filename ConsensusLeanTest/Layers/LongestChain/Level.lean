@@ -42,9 +42,6 @@ structure Run (V B : Type) extends Drawn V where
   known : V → Nat → Set B
   /-- The end of the chain that a node follows at the start of a slot. -/
   tip : V → Nat → B
-  /-- The run ends with this slot. The rules go on, but nothing is asked of the network and of the
-  draw after it, and nobody reads. -/
-  stop : Nat
 
 /-- **The rules.** -/
 structure Follows (r : Run V B) : Prop where
@@ -101,18 +98,19 @@ noncomputable def lone (d : Drawn V) (a b : Nat) : Nat :=
 noncomputable def theirs (d : Drawn V) (a b : Nat) : Nat :=
   {s | a ≤ s ∧ s ≤ b ∧ s ∈ d.others}.ncard
 
-/-- **What everybody hears.** The network works in the `calm` slots. The blocks that an honest and
-awake node knows or makes in a slot, and the transactions that users gave it, every node that is
-awake in a later slot has then, if the network works in one of the two slots. The next slot alone is
-not enough: if all nodes slept through one slot, those that wake up could otherwise know only
-genesis.
+/-- **What everybody hears until slot `e`.** The network works in the `calm` slots. The blocks that
+an honest and awake node knows or makes in a slot, and the transactions that users gave it, every
+node that is awake in a later slot has then, if the network works in one of the two slots. The next
+slot alone is not enough: if all nodes slept through one slot, those that wake up could otherwise
+know only genesis.
 
 This assumes more than a network that delivers in time. A node that wakes up has at once every block
 that any awake honest node ever had and every transaction that users gave one, even if all of those
 nodes are asleep by then. So blocks and transactions are stored somewhere, and catching up takes no
 time. -/
-def Delivers {Tx : Type} (calm : Nat → Prop) (r : Run V B) (I : Intake V B Tx) : Prop :=
-  ∀ s t, s < t → t ≤ r.stop → calm s ∨ calm t → ∀ v ∈ r.awake s, ∀ u ∈ r.awake t,
+def Delivers {Tx : Type} (calm : Nat → Prop) (r : Run V B) (I : Intake V B Tx)
+    (e : Nat) : Prop :=
+  ∀ s t, s < t → t ≤ e → calm s ∨ calm t → ∀ v ∈ r.awake s, ∀ u ∈ r.awake t,
     r.known v s ⊆ r.known u t ∧ (∀ b, (v, b) ∈ r.made s → b ∈ r.known u t) ∧
       I.asked v s ⊆ I.has u t
 
@@ -129,36 +127,38 @@ grow side by side for ever.
 
 So the others may have less than a third of the slots, and not less than half as in the literature.
 If `depth` is 3 or less they have none at all, in a run with at least `depth` slots in use. If slots
-are drawn at random, a long run almost surely breaks the condition somewhere. But every run can be
-cut short (`CutShort`), so what is read before that is covered. The claim gives no probability. -/
+are drawn at random, a long run almost surely breaks the condition somewhere. What is read before
+that is covered: no guarantee looks at what comes later. The claim gives no probability. -/
 def FewOthers (depth : Nat) (d : Drawn V) (k e : Nat) : Prop :=
   ∀ a b, k ≤ a → b ≤ e → Long depth d a b → 2 * theirs d a b < lone d a b
 
-/-- **The named condition**: the network always works, and the others are always few. -/
-def Sleepy {Tx : Type} (depth : Nat) (r : Run V B) (I : Intake V B Tx) : Prop :=
-  Delivers (fun _ => True) r I ∧ FewOthers depth r.toDrawn 0 r.stop
+/-- **The named condition**, until slot `t`: the network always works, and the others are always
+few. -/
+def Sleepy {Tx : Type} (depth : Nat) (r : Run V B) (I : Intake V B Tx) (t : Int) : Prop :=
+  Delivers (fun _ => True) r I t.toNat ∧ FewOthers depth r.toDrawn 0 t.toNat
 
-/-- **Healthy after slot `g`**: from then on the network works and the others are few. Until then
+/-- **Healthy after slot `g`, until slot `t`**: the network works and the others are few. Until `g`
 nothing need arrive, and the others may have a right to every slot. Nobody has to be awake all the
 time. -/
-def Healthy {Tx : Type} (depth : Nat) (r : Run V B) (I : Intake V B Tx) (g : Int) : Prop :=
-  Delivers (fun s => g < s) r I ∧ FewOthers depth r.toDrawn (g.toNat + 1) r.stop
+def Healthy {Tx : Type} (depth : Nat) (r : Run V B) (I : Intake V B Tx) (g t : Int) : Prop :=
+  Delivers (fun s => g < s) r I t.toNat ∧ FewOthers depth r.toDrawn (g.toNat + 1) t.toNat
 
-/-- **An outage from slot `b₀` to slot `b₁`**, in which the network does not work. In every long
-stretch that starts before `T` and goes on until then or longer, the lone honest blocks outside of
-the outage are more than twice the slots of the others, also counting theirs in the outage. So `T`
-is early enough: the lone blocks between `T` and `b₀` make up for what the others can do in the
-outage. The more slots they have in it, the earlier `T` has to be. How long the outage is does not
-count by itself.
+/-- **An outage from slot `b₀` to slot `b₁`**, in which the network does not work, in a run looked
+at until slot `t`. In every long stretch that starts before `T` and goes on until then or longer,
+the lone honest blocks outside of the outage are more than twice the slots of the others, also
+counting theirs in the outage. So `T` is early enough: the lone blocks between `T` and `b₀` make up
+for what the others can do in the outage. The more slots they have in it, the earlier `T` has to be.
+How long the outage is does not count by itself.
 
 Only what was read by `T` is protected. Nothing is said about what is confirmed later, also not
 during the outage.
 
 What an honest node had before `b₀` still reaches everybody, also those who wake up in the outage.
 Only what is new in the outage need not arrive before it is over. -/
-def Outage {Tx : Type} (depth : Nat) (r : Run V B) (I : Intake V B Tx) (T b₀ b₁ : Int) : Prop :=
-  0 ≤ T ∧ T < b₀ ∧ b₀ ≤ b₁ ∧ Delivers (fun s => s < b₀ ∨ b₁ < s) r I ∧
-    ∀ a b : Nat, a < T → T ≤ b + 1 → b ≤ r.stop →
+def Outage {Tx : Type} (depth : Nat) (r : Run V B) (I : Intake V B Tx) (T b₀ b₁ t : Int) :
+    Prop :=
+  0 ≤ T ∧ T < b₀ ∧ b₀ ≤ b₁ ∧ Delivers (fun s => s < b₀ ∨ b₁ < s) r I t.toNat ∧
+    ∀ a b : Nat, a < T → T ≤ b + 1 → b ≤ t →
       Long depth r.toDrawn a b → 2 * theirs r.toDrawn a b <
         lone r.toDrawn a (min b (b₀.toNat - 1)) + lone r.toDrawn (b₁.toNat + 1) b
 
@@ -168,13 +168,12 @@ def system (V B Tx : Type) [PartialOrder B] [OrderBot B] (depth : Nat) :
     System V (Set B) Tx where
   Run := Run V B × Intake V B Tx
   Rules r := Follows r.1 ∧ Includes r.1 r.2
-  broken _ := False
+  broken _ _ := False
   shown r :=
     { ledgers := ⟨(· ⊆ ·), fun l x => ∃ b ∈ l, x ∈ r.2.txs b,
         fun l => ∀ a ∈ l, ∀ b ∈ l, a ≤ b ∨ b ≤ a⟩
-      occurs := fun s => s ≤ r.1.stop
+      occurs := fun _ => True
       time := fun s => s
-      lasts := fun t => t ≤ r.1.stop
       last := Int.toNat
       delay := 1
       honest := fun v t => v ∈ r.1.awake t.toNat
@@ -201,8 +200,10 @@ def Missed (d : Drawn V) (duty : Int) : Prop := ∃ s : Nat, duty = s ∧ s ∈ 
 
 /-- A transaction that the others put into a block that the node reads: no honest node made this
 block by then. -/
-def Planted {Tx : Type} (r : Run V B) (I : Intake V B Tx) (v : V) (s : Nat) (x : Tx) : Prop :=
-  ∃ b ≤ r.tip v s, x ∈ I.txs b ∧ ∀ t ≤ s, ∀ u, (u, b) ∉ r.made t
+def Planted {Tx : Type} (depth : Nat) (r : Run V B) (I : Intake V B Tx) (v : V) (s : Nat) (x : Tx) :
+    Prop :=
+  ∃ b ≤ r.tip v s, r.height b + depth ≤ r.height (r.tip v s) ∧ x ∈ I.txs b ∧
+    ∀ t ≤ s, ∀ u, (u, b) ∉ r.made t
 
 /-- The latency is `i + 1` slots. `GoesOn` and `LiveAgain` add one message delay, in which the
 transaction reaches the makers, so a transaction is in within `i + 2` slots.
@@ -212,15 +213,24 @@ Each of these has at most one block for each slot until `g`. So **the time to re
 `g`**: it is `i + 1` slots for each slot until `g`, and one more. This is not tight. -/
 def pace : Pace Nat := ⟨fun i => i + 1, fun i g => (g + 1) * (i + 1) + 1, 0⟩
 
+/-- Below a block there are finitely many blocks, and they are on one chain. -/
+structure Tree (B : Type) [PartialOrder B] : Prop where
+  chain : ∀ a b c : B, a ≤ c → b ≤ c → a ≤ b ∨ b ≤ a
+  finite : ∀ b : B, {a | a < b}.Finite
+
+/-- An infinite chain of blocks from genesis on. -/
+def Endless (f : Nat → B) : Prop := f 0 = ⊥ ∧ ∀ n, f n ⋖ f (n + 1)
+
 /-- **The claim**, for `depth ≥ 1`. The available ledger goes on with whoever is awake, it recovers
 from any disturbance, and what was read long enough before an outage lasts through it. What a node
-reads users gave to a node before, or the others put it in. Nothing is said about finality.
+reads users gave to a node before, or the others put it in. The situations may end earlier, and a
+healthy run may start later. Nothing is said about finality.
 
 The situations occur for at least two nodes, a transaction, and blocks that form a tree, each with
-finitely many below it, with an infinite chain from genesis. They occur at every pace above
-`2 * depth`, and from every time, after a disturbance until then. No sleepy run is lucky at any
-other pace: nobody can make a block in slot 0, so the `i + 1` slots from there have at most `i` lone
-blocks.
+finitely many below it (`Tree`), with an infinite chain from genesis (`Endless`). They occur at
+every pace above `2 * depth`, and from every time, after a disturbance until then. No sleepy run is
+lucky at any other pace: nobody can make a block in slot 0, so the `i + 1` slots from there have at
+most `i` lone blocks.
 
 At the paces `2 * depth + 1` and `2 * depth + 2` the others can have no slot in a lucky stretch, and
 for a `depth` of 3 or less they can have none at all. In all other cases the situations also occur
@@ -230,21 +240,25 @@ Read it for blocks with many children each. If all blocks are on one chain, no t
 safety says nothing about conflicts. -/
 def Claim (V B Tx : Type) [PartialOrder B] [OrderBot B] (depth : Nat) : Prop :=
   let S := system V B Tx depth
-  1 ≤ depth → S.Serves .available ∧ S.CutShort ∧ (∀ r, S.Rules r → (S.shown r).Sound) ∧
-    S.Promises .available (GoesOn (fun r => Sleepy depth r.1 r.2) (Lucky depth) pace) ∧
-    S.Promises .available (SafeAgain (fun r => Healthy depth r.1 r.2) (Lucky depth) pace) ∧
-    S.Promises .available (LiveAgain (fun r => Healthy depth r.1 r.2) (Lucky depth) pace) ∧
-    S.Promises .available (Lasts .available (fun r => Outage depth r.1 r.2) 0) ∧
-    S.Always .available (fun r f => (S.shown r).NoneInvented (Planted r.1 r.2) f) ∧
-    (∀ i, 2 * depth < i →
-      GoesOn.Occurs S (fun r => Sleepy depth r.1 r.2) (Lucky depth) pace .available i) ∧
-    (∀ i g, 2 * depth < i → 0 ≤ g → LiveAgain.Occurs S (fun r => Healthy depth r.1 r.2)
-      (Lucky depth) pace .available i g) ∧
-    (∀ i, 4 ≤ depth → 2 * depth + 3 ≤ i → GoesOn.OccursPast S (fun r => Sleepy depth r.1 r.2)
-      (Lucky depth) pace Missed .available i) ∧
-    (∀ i g, 4 ≤ depth → 2 * depth + 3 ≤ i → 0 ≤ g → LiveAgain.OccursPast S
-      (fun r => Healthy depth r.1 r.2) (Lucky depth) pace Missed .available i g) ∧
-    Lasts.Occurs S (fun r => Outage depth r.1 r.2) 0 .available
+  let sleepy := fun r => Sleepy depth r.1 r.2
+  let healthy := fun r => Healthy depth r.1 r.2
+  let outage := fun r => Outage depth r.1 r.2
+  1 ≤ depth → S.Serves .available ∧ (∀ r, S.Rules r → (S.shown r).Sound) ∧
+    S.EndsEarlier sleepy ∧ S.StartsLater healthy ∧ (∀ g, S.EndsEarlier (healthy · g ·)) ∧
+    (∀ T b₀ b₁, S.EndsEarlier (outage · T b₀ b₁ ·)) ∧
+    S.Always .available (GoesOn sleepy (Lucky depth) pace) ∧
+    S.Always .available (SafeAgain healthy (Lucky depth) pace) ∧
+    S.Always .available (LiveAgain healthy (Lucky depth) pace) ∧
+    S.Always .available (Lasts .available outage 0) ∧
+    S.Always .available (fun r f => (S.shown r).NoneInvented (Planted depth r.1 r.2) f) ∧
+    (∀ i, 2 * depth < i → GoesOn.Occurs S sleepy (Lucky depth) pace .available i) ∧
+    (∀ i g, 2 * depth < i → 0 ≤ g →
+      LiveAgain.Occurs S healthy (Lucky depth) pace .available i g) ∧
+    (∀ i, 4 ≤ depth → 2 * depth + 3 ≤ i →
+      GoesOn.OccursPast S sleepy (Lucky depth) pace Missed .available i) ∧
+    (∀ i g, 4 ≤ depth → 2 * depth + 3 ≤ i → 0 ≤ g →
+      LiveAgain.OccursPast S healthy (Lucky depth) pace Missed .available i g) ∧
+    Lasts.Occurs S outage 0 .available
 
 end Consensus.Layers.LongestChain
 end

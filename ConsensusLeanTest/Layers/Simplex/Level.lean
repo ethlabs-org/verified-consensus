@@ -51,12 +51,10 @@ structure Run (V B Tx : Type) where
   signs : V → Vote B → Nat → Prop
   /-- An honest leader sends a proposal at a time. -/
   proposes : V → B → Nat → Prop
-  /-- The transactions that a node knows by a time. One that a faulty node made up counts as one
-  that a user gave to the first honest node that hears of it. -/
+  /-- The transactions that users gave a node by a time. -/
+  asked : V → Nat → Set Tx
+  /-- The transactions that a node knows by a time, from users or from other nodes. -/
   known : V → Nat → Set Tx
-  /-- The run ends then. The rules go on, but nothing is asked of the network after it, and nobody
-  reads. -/
-  stop : Nat
 
 /-- At least two thirds of all validators signed the vote. -/
 def Quorum (S : Set (V × Vote B)) (x : Vote B) : Prop :=
@@ -102,6 +100,11 @@ structure Follows : Prop where
   genuine : ∀ v t u x, u ∉ r.faulty → (u, x) ∈ r.votes v t → ∃ t' < t, r.signs u x t'
   keeps : ∀ v t t', t ≤ t' → r.votes v t ⊆ r.votes v t' ∧ r.blocks v t ⊆ r.blocks v t' ∧
     r.known v t ⊆ r.known v t'
+  /-- An honest node knows what users gave it, and nothing that they gave to no honest node by then.
+  A transaction that a faulty node made up counts as one that a user gave to the first honest node
+  that hears of it. -/
+  given : ∀ v ∉ r.faulty, ∀ t, r.asked v t ⊆ r.known v t ∧
+    ∀ x ∈ r.known v t, ∃ t' ≤ t, ∃ u ∉ r.faulty, x ∈ r.asked u t'
   /-- **Proposing**: a leader proposes when it starts its iteration, and includes all it knows. -/
   propose : ∀ v ∉ r.faulty, ∀ h t, r.leader h = v → r.Starts v h t →
     ∃ b, r.proposes v b t ∧ r.chain.height b = h ∧ Stands r.chain (r.votes v t) b ∧
@@ -142,7 +145,7 @@ structure Follows : Prop where
   final : ∀ v ∉ r.faulty, ∀ h t, r.signs v (.final h) t ↔
     1 ≤ h ∧ r.Starts v (h + 1) t ∧ ∀ t', ¬ r.signs v (.skip h) t'
 
-/-- **From time `g` on, until the run ends, the network delivers** within one delay the votes and
+/-- **From time `g` until time `e` the network delivers** within one delay the votes and
 proposals of honest nodes, and the votes and transactions that they have. What they had before `g`
 arrives by one delay after `g`. A proposal of a faulty leader need not be passed on.
 
@@ -150,12 +153,12 @@ In this variant a node passes on every vote that it has seen, also votes to fina
 it passes on the notarized chain only. That `Lasts` holds after one delay rests on this: without it
 a faulty validator could send its vote to finalize to one node only, and this node alone would see
 the block as final. -/
-structure DeliversFrom (g : Nat) : Prop where
-  signed : ∀ u ∉ r.faulty, ∀ x t, r.signs u x t → max t g + r.delay ≤ r.stop → ∀ v ∉ r.faulty,
+structure Delivers (g e : Nat) : Prop where
+  signed : ∀ u ∉ r.faulty, ∀ x t, r.signs u x t → max t g + r.delay ≤ e → ∀ v ∉ r.faulty,
     (u, x) ∈ r.votes v (max t g + r.delay)
-  seen : ∀ u ∉ r.faulty, ∀ v ∉ r.faulty, ∀ t, max t g + r.delay ≤ r.stop →
+  seen : ∀ u ∉ r.faulty, ∀ v ∉ r.faulty, ∀ t, max t g + r.delay ≤ e →
     r.votes u t ⊆ r.votes v (max t g + r.delay) ∧ r.known u t ⊆ r.known v (max t g + r.delay)
-  proposed : ∀ u ∉ r.faulty, ∀ b t, r.proposes u b t → max t g + r.delay ≤ r.stop →
+  proposed : ∀ u ∉ r.faulty, ∀ b t, r.proposes u b t → max t g + r.delay ≤ e →
     ∀ v ∉ r.faulty, b ∈ r.blocks v (max t g + r.delay)
 
 end Run
@@ -185,18 +188,17 @@ node has started. -/
 noncomputable def system (V B Tx : Type) [PartialOrder B] [OrderBot B] : System V (Set B) Tx where
   Run := Run V B Tx
   Rules r := r.Follows
-  broken _ := False
+  broken _ _ := False
   shown r :=
     { ledgers := ⟨(· ⊆ ·), fun l x => ∃ b ∈ l, x ∈ r.chain.txs b,
         fun l => ∀ a ∈ l, ∀ b ∈ l, a ≤ b ∨ b ≤ a⟩
-      occurs := fun i => i ≤ r.stop
+      occurs := fun _ => True
       time := fun i => i
-      lasts := fun t => t ≤ r.stop
       last := Int.toNat
       delay := r.delay
       honest := fun v _ => v ∉ r.faulty
       ready := fun v _ => v ∉ r.faulty
-      offered := fun x t => 0 ≤ t ∧ ∃ v ∉ r.faulty, x ∈ r.known v t.toNat }
+      offered := fun x t => ∃ (s : Nat) (v : V), (s : Int) ≤ t ∧ v ∉ r.faulty ∧ x ∈ r.asked v s }
   read := fun
     | .final => some fun r v i => {a | ∃ b, a ≤ b ∧ Finalized r.chain (r.votes v i) b}
     | _ => none
@@ -204,14 +206,14 @@ noncomputable def system (V B Tx : Type) [PartialOrder B] [OrderBot B] : System 
   draw r := (r.leader, r.faulty)
   reached r t := (sSup {h | ∃ v ∉ r.faulty, r.Reached v t.toNat h} : Nat)
 
-/-- Fewer than a third is faulty, and the network delivers from `g` on. -/
-def Healthy (r : Run V B Tx) (g : Int) : Prop :=
-  3 * r.faulty.ncard < Nat.card V ∧ r.DeliversFrom g.toNat
+/-- Fewer than a third is faulty, and the network delivers from `g` until `t`. -/
+def Healthy (r : Run V B Tx) (g t : Int) : Prop :=
+  3 * r.faulty.ncard < Nat.card V ∧ r.Delivers g.toNat t.toNat
 
-/-- **An outage from `b₀` to `b₁`**: the network delivers from `b₁` on. Before that nothing need
-arrive, also before `b₀`, and the read at `T` may be as late as `b₀`. -/
-def Outage (r : Run V B Tx) (T b₀ b₁ : Int) : Prop :=
-  0 ≤ T ∧ T ≤ b₀ ∧ b₀ ≤ b₁ ∧ r.DeliversFrom b₁.toNat
+/-- **An outage from `b₀` to `b₁`**: the network delivers from `b₁` until `t`. Before that nothing
+need arrive, also before `b₀`, and the read at `T` may be as late as `b₀`. -/
+def Outage (r : Run V B Tx) (T b₀ b₁ t : Int) : Prop :=
+  0 ≤ T ∧ T ≤ b₀ ∧ b₀ ≤ b₁ ∧ r.Delivers b₁.toNat t.toNat
 
 /-- Of any `i + 1` leaders in a row from iteration `a` until `b` one is honest. With `i` the number
 of faulty validators this always holds when the leaders take turns. The draw of a run is its leaders
@@ -239,6 +241,9 @@ that is later: the latency, and one more delay that `LiveAgain` adds. This is no
 network delivers and all have started an iteration, it ends within 4 delays, whoever leads it. -/
 def pace : Pace Nat := ⟨fun i => 5 * i + 10, fun _ _ => 1, 0⟩
 
+/-- An infinite chain of blocks from genesis on. -/
+def Endless (f : Nat → B) : Prop := f 0 = ⊥ ∧ ∀ n, f n ⋖ f (n + 1)
+
 /-- **The claim.**
 * Final blocks that conflict convict a third of the validators, on every run, whether two nodes read
   them or one. An honest validator is never convicted.
@@ -247,26 +252,29 @@ def pace : Pace Nat := ⟨fun i => 5 * i + 10, fun _ _ => 1, 0⟩
   faulty and honest leaders come often enough until the transaction is due.
 * What one node has read as final, every honest node has one delay after an outage, however long
   that was.
-* What a node reads was given to an honest node before, or a faulty leader put it in.
+* What a node reads users gave to an honest node before, or a faulty leader put it in.
+* The situations may end earlier, and a healthy run may start later.
 
 There is a final ledger, and nothing is said about others. So `SafeAgain` is not in the claim: this
 ledger needs no recovery.
 
 The situations occur for finitely many validators, at least four, a transaction, and blocks that
-form a tree with an infinite chain from genesis, each block right above the last. They occur at
-every pace and from every time, after a disturbance until then. And at every pace above 0 they occur
-in a run that goes past a faulty leader. At pace 0 all leaders have to be honest.
+form a tree with an infinite chain from genesis, each block right above the last (`Endless`). They
+occur at every pace and from every time, after a disturbance until then. And at every pace above 0
+they occur in a run that goes past a faulty leader. At pace 0 all leaders have to be honest.
 
 Read it for blocks with many children each. If all blocks are on one chain, no two conflict, and
 safety says nothing about conflicts. -/
 def Claim (V B Tx : Type) [PartialOrder B] [OrderBot B] : Prop :=
   let S := system V B Tx
-  S.Serves .final ∧ S.CutShort ∧ (∀ r, S.Rules r → (S.shown r).Sound) ∧
+  S.Serves .final ∧ (∀ r, S.Rules r → (S.shown r).Sound) ∧
+    S.StartsLater Healthy ∧ (∀ g, S.EndsEarlier (Healthy · g ·)) ∧
+    (∀ T b₀ b₁, S.EndsEarlier (Outage · T b₀ b₁ ·)) ∧
     S.Always .final (NeverBack Convict) ∧
     (∀ r, S.Rules r → ∀ u i v j, Offenders r u i v j ⊆ r.faulty) ∧
-    S.Always .final (fun r f => 3 * r.faulty.ncard < Nat.card V → (S.shown r).Safe f 0) ∧
-    S.Promises .final (LiveAgain Healthy Lucky pace) ∧
-    S.Promises .final (Lasts .final Outage 1) ∧
+    S.Always .final (fun r f => 3 * r.faulty.ncard < Nat.card V → ∀ t, (S.shown r).Safe f 0 t) ∧
+    S.Always .final (LiveAgain Healthy Lucky pace) ∧
+    S.Always .final (Lasts .final Outage 1) ∧
     S.Always .final (fun r f => (S.shown r).NoneInvented (Planted r) f) ∧
     (∀ i g, 0 ≤ g → LiveAgain.Occurs S Healthy Lucky pace .final i g) ∧
     (∀ i g, 1 ≤ i → 0 ≤ g → LiveAgain.OccursPast S Healthy Lucky pace Missed .final i g) ∧
