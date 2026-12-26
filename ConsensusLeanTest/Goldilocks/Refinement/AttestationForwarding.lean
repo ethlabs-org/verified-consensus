@@ -4,6 +4,8 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.HeldRefusal
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Relay
 import all ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Relay
 public import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.Window
+public import ConsensusLean.Spec.Correct
+import ConsensusLean.Lemmas.Tactic.Linarith
 
 public section
 
@@ -17,6 +19,8 @@ object of its own, the attestations that the pool did not hold before the delive
 * `relay_wrapper_admits`: a node that receives a relay wrapper has its attestations in the pool, so
   one delivery to each node is enough.
 * `attestation_relayed_once`: a node relays an attestation in at most one event of a run.
+* `received_attestation_reaches`, `received_attestation_reaches_healthy`: an attestation that one
+  honest node receives reaches every honest node in time.
 * `block_attestations_in_pool`: why the test reads the pool from before the delivery. After an
   accepted block's own handler call the pool already holds the block's attestations, before they are
   visited, so a test against the current pool would never relay them outside the block. -/
@@ -31,6 +35,12 @@ open AC (ACParams Payload)
 section Local
 
 variable {sp : ACParams} {binding : VoteBinding}
+
+private theorem wellFormed_of_canonEvent {hs : List (Header Info × Nat)} {o : Wire sp.n binding}
+    {a : FG.Att sp.n} (h : canonEvent sp hs o = some (.attestation a)) : a.WellFormed := by
+  rw [canonEvent_eq] at h
+  split at h <;> cases h
+  exact wellFormed_of_decodeAttObj ‹_›
 
 /-- An accepted block's handler call puts all its attestations into the pool. -/
 theorem block_attestations_in_pool {hs : List (Header Info × Nat)} {st : State sp binding}
@@ -450,6 +460,31 @@ theorem relay_wrapper_admits (hv : rho.StructuralValid) {v : V} (hv' : v ∉ rho
   exact mem_of_delivered (carried_subset_delivered_self _ (not_refuses_of_data _ rfl) ha)
     (canonEvent_attObj (sp := S.params (pubOf E) hn) _ a hwf)
 
+/-- An attestation that an event relays as an object of its own is well-formed. It was not in the
+pool before the event, and it is in the pool afterwards. -/
+private theorem relayed_added (hv : rho.StructuralValid) {v : V} (hv' : v ∉ rho.faultyAt 0)
+    {j : Nat} {t : Time} {cs : List (Wire (Fintype.card V) S.vote)} {a : FG.Att (Fintype.card V)}
+    (hs : rho.SendsAt v j t) (ha : attObj a ∈ cs)
+    (hr : Model.Obj.mk .none (.data .relay) cs ∈ rho.releasesAt j) :
+    a.WellFormed ∧ a ∉ (stateAt S rho hn v j).node.fg.atts ∧
+      a ∈ (stateAt S rho hn v (j + 1)).node.fg.atts := by
+  obtain ⟨o, he, rfl⟩ := relay_wrapper S rho hn hv hs hr
+  rw [process_eq (stateAt S rho hn v j) o (Model.digests rho.hash o)] at ha
+  rcases List.mem_append.mp ha with h | h
+  · exfalso
+    rcases foldl_relayBuf _ _ _ h with h | ⟨B, h⟩
+    · rw [relayBuf_empty S rho hn hv v j] at h; exact List.not_mem_nil h
+    · rcases canonEvent_eq_some h with ⟨C, -, h⟩ | ⟨_, h, -⟩ | ⟨_, h, -⟩
+      · have h := congrArg Model.Obj.msg h
+        cases h
+      · cases h
+      · cases h
+  · obtain ⟨b, hb, hold, hnew⟩ := added_of_mem_newAttestations h
+    obtain rfl : a = b := by
+      rcases canonEvent_eq_some hb with ⟨_, h, -⟩ | ⟨_, h, -⟩ | ⟨_, h, h'⟩ <;> cases h
+      exact attObj_inj S h'
+    exact ⟨wellFormed_of_canonEvent hb, hold, node_process S rho hn hv hv' he ▸ hnew⟩
+
 /-- **Each attestation goes out once.** A node's relay wrappers carry a given attestation, as an
 object of its own, in at most one event of the run. A copy that comes back is in the pool and is
 not relayed again. -/
@@ -460,34 +495,87 @@ theorem attestation_relayed_once (hv : rho.StructuralValid) {v : V} (hv' : v ∉
     (hr : Model.Obj.mk .none (.data .relay) cs ∈ rho.releasesAt j)
     (hr' : Model.Obj.mk .none (.data .relay) cs' ∈ rho.releasesAt j') : j = j' := by
   have hn : 1 ≤ Fintype.card V := Fintype.card_pos_iff.mpr ⟨v⟩
-  -- a relayed attestation was not in the pool before the event and is in it afterwards
-  have key : ∀ {j t cs}, rho.SendsAt v j t → attObj a ∈ cs →
-      Model.Obj.mk .none (.data .relay) cs ∈ rho.releasesAt j →
-      a ∉ (stateAt S rho hn v j).node.fg.atts ∧
-        a ∈ (stateAt S rho hn v (j + 1)).node.fg.atts := by
-    intro j t cs hs ha hr
-    obtain ⟨o, he, rfl⟩ := relay_wrapper S rho hn hv hs hr
-    rw [process_eq (stateAt S rho hn v j) o (Model.digests rho.hash o)] at ha
-    rcases List.mem_append.mp ha with h | h
-    · exfalso
-      rcases foldl_relayBuf _ _ _ h with h | ⟨B, h⟩
-      · rw [relayBuf_empty S rho hn hv v j] at h; exact List.not_mem_nil h
-      · rcases canonEvent_eq_some h with ⟨C, -, h⟩ | ⟨_, h, -⟩ | ⟨_, h, -⟩
-        · have h := congrArg Model.Obj.msg h
-          cases h
-        · cases h
-        · cases h
-    · obtain ⟨b, hb, hold, hnew⟩ := added_of_mem_newAttestations h
-      obtain rfl : a = b := by
-        rcases canonEvent_eq_some hb with ⟨_, h, -⟩ | ⟨_, h, -⟩ | ⟨_, h, h'⟩ <;> cases h
-        exact attObj_inj S h'
-      exact ⟨hold, node_process S rho hn hv hv' he ▸ hnew⟩
-  obtain ⟨h1, h2⟩ := key hs ha hr
-  obtain ⟨h1', h2'⟩ := key hs' ha' hr'
+  obtain ⟨-, h1, h2⟩ := relayed_added S rho hn hv hv' hs ha hr
+  obtain ⟨-, h1', h2'⟩ := relayed_added S rho hn hv hv' hs' ha' hr'
   rcases lt_trichotomy j j' with h | h | h
   · exact absurd (atts_mono S rho hn v h h2) h1'
   · exact h
   · exact absurd (atts_mono S rho hn v h h2') h1
+
+/-- **An attestation received by one honest node reaches the others.** A delivery at `t` adds the
+attestation `a` to the pool of `v`. For every start `s ≥ t`, a node `w` that is honest at
+`max s g + D - 1` and awake from `s` until then has `a` in its pool by then and keeps it. Here `g`
+is the GST and slow messages arrive within `D`, which is at least `ΔAC` because a relay that also
+carries a block has the ordinary delay. The deadline must lie within the run. `v` may turn faulty
+after `t`, and a later `s` covers a node that wakes later.
+
+This rests on the rule that a delivery relays what is new in the pool at the delivery's own time
+(`new_attestation_relayed`). A node's own attestation enters its pool without a delivery;
+`Obligations.Growing.signed_row_service_psync_at` covers that case, with the release hold added to
+the delay. The bound on slow messages holds in healthy runs only: outside them the network owes
+nothing for an attestation that is sent on its own. -/
+theorem received_attestation_reaches (hv : rho.StructuralValid) {g D : Time} (hD : E.ΔAC ≤ D)
+    (hnet : rho.log.PSync rho.point g) (hslow : rho.log.SlowWithin rho.point D g)
+    {v w : V} {j : Nat} {s t : Time} {o : (Model.protoOf (compiled (goldilocks S)) E).Object}
+    (he : rho.events[j]? = some (.deliver v o t)) {a : FG.Att (Fintype.card V)}
+    (hold : a ∉ (stateAt S rho hn v j).node.fg.atts)
+    (hnew : a ∈ (stateAt S rho hn v (j + 1)).node.fg.atts)
+    (hs : t ≤ s) (hb : max s g + D - 1 ≤ rho.horizon)
+    (hw : rho.point.HonestAt w (max s g + D - 1))
+    (haw : rho.point.AwakeOnClosed w s (max s g + D - 1)) :
+    ∃ i ≤ rho.events.length, rho.cutTime i ≤ max s g + D - 1 ∧
+      ∀ k ≥ i, a ∈ (stateAt S rho hn w k).node.fg.atts := by
+  have hmem := List.mem_of_getElem? he
+  have ht : 0 ≤ t := (hv.in_horizon _ hmem).1
+  have hvt : v ∉ rho.faultyAt t := hv.honest_only _ hmem
+  have hv0 : v ∉ rho.faultyAt 0 := fun h => hvt (rho.faultyAt_mono ht h)
+  have hΔ : 1 ≤ E.ΔAC := E.ΔAC_pos
+  have hsg := le_max_left s g
+  have hw0 : w ∉ rho.faultyAt 0 := fun h => hw (rho.faultyAt_mono (by linarith) h)
+  obtain ⟨cs, ha, hr⟩ := new_attestation_relayed S rho hn hv hv0 he hold hnew
+  have hsend : rho.SendsAt v j t := Or.inr ⟨o, he⟩
+  have hwf := (relayed_added S rho hn hv hv0 hsend ha hr).1
+  -- the wrapper is held in time, whether it counts as slow or not
+  obtain ⟨d, hd, t', ht', hor, -⟩ : ∃ d ≤ max s g + D - 1,
+      rho.log.Held rho.point w (.mk .none (.data .relay) cs) d := by
+    by_cases hsl : rho.log.slow (.mk .none (.data .relay) cs)
+    · exact ⟨_, le_rfl, hslow v _ t ⟨j, hsend, hr⟩ hvt hsl w s hs hb hb hw haw⟩
+    · have hle : max s g + E.ΔAC - 1 ≤ max s g + D - 1 := by linarith
+      exact ⟨_, hle, hnet.msgs v _ t ⟨j, hsend, hr⟩ hvt hsl w s hs (hle.trans hb) (hle.trans hb)
+        (fun h => hw (rho.faultyAt_mono hle h)) fun u h1 h2 => haw u h1 (h2.trans hle)⟩
+  obtain ⟨i, e, hi, het, hin⟩ : ∃ i e, rho.events[i]? = some e ∧ e.time ≤ max s g + D - 1 ∧
+      a ∈ (stateAt S rho hn w (i + 1)).node.fg.atts := by
+    rcases hor with ⟨i, hsi, hri⟩ | ⟨i, hi⟩
+    · have h := (relayed_added S rho hn hv hw0 hsi ha hri).2.2
+      rcases hsi with hi | ⟨_, hi⟩ <;> exact ⟨i, _, hi, ht'.trans hd, h⟩
+    · exact ⟨i, _, hi, ht'.trans hd, relay_wrapper_admits S rho hn hv hw0 hi ha hwf⟩
+  refine ⟨i + 1, (List.getElem?_eq_some_iff.mp hi).1, ?_, fun k hk => atts_mono S rho hn w hk hin⟩
+  simpa only [Model.Run.cutTime, hi] using het
+
+/-- **In a healthy run**, an attestation that a delivery at `t` adds to one node's pool is in
+the pool of every node honest at `max t g + slowDelay·ΔAC - 1` by then, and stays there. Honest
+nodes are awake from `g` on, so no condition on being awake remains. -/
+theorem received_attestation_reaches_healthy (hv : rho.StructuralValid)
+    {L : Model.Leaders (compiled (goldilocks S))} {K : Advert} {g : Time} (h : Healthy L K rho g)
+    {v w : V} {j : Nat} {t : Time} {o : (Model.protoOf (compiled (goldilocks S)) E).Object}
+    (he : rho.events[j]? = some (.deliver v o t)) {a : FG.Att (Fintype.card V)}
+    (hold : a ∉ (stateAt S rho hn v j).node.fg.atts)
+    (hnew : a ∈ (stateAt S rho hn v (j + 1)).node.fg.atts)
+    (hb : max t g + delays rho K.params.slowDelay - 1 ≤ rho.horizon)
+    (hw : rho.point.HonestAt w (max t g + delays rho K.params.slowDelay - 1)) :
+    ∃ i ≤ rho.events.length, rho.cutTime i ≤ max t g + delays rho K.params.slowDelay - 1 ∧
+      ∀ k ≥ i, a ∈ (stateAt S rho hn w k).node.fg.atts := by
+  obtain ⟨hnet, ⟨-, hawake⟩, hslow, -⟩ := h
+  have ht : 0 ≤ t := (hv.in_horizon _ (List.mem_of_getElem? he)).1
+  have hD : E.ΔAC ≤ delays rho K.params.slowDelay :=
+    le_mul_of_one_le_left E.ΔAC_pos.le (by exact_mod_cast K.params.slowDelay.pos)
+  have hm : max (max t g) g = max t g := max_eq_left (le_max_right _ _)
+  have key := received_attestation_reaches S rho hn hv hD hnet hslow (w := w) he hold hnew
+    (le_max_left t g)
+  rw [hm] at key
+  exact key hb hw fun u h1 h2 => hawake w u
+    (max_le ((le_max_right _ _).trans h1) ((ht.trans (le_max_left _ _)).trans h1)) (h2.trans hb)
+    fun h => hw (rho.faultyAt_mono h2 h)
 
 end Run
 
