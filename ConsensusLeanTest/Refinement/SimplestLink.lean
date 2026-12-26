@@ -40,7 +40,18 @@ import ConsensusLean.Lemmas.Tactic.Linarith
 
 An experiment, not used by any other module. For a run of today's node model with a working network
 (the premises of `sleepy_invariant_at`), `level` reads off a run of `Simplest`, and `level_good`
-proves that it obeys all rules there. -/
+proves that it obeys all rules there.
+
+What this does and does not give:
+
+* The proof uses the safety invariant of today's model (`Healthy.inv`). It shows that the simplest
+  level is a true summary of today's model, and is not a second proof of today's safety.
+* The counts are fuller than what a node holds: they include every vote that some honest node passed
+  on in time (`Passed`), and an equivocator counts as voting for every block.
+* Confirmations go one way: what a node confirms at the end of a slot is confirmed at the level
+  (`confirmed_of_result`), not the reverse. So agreement carries over (`results_agree`), and
+  progress carries over for votes (`votes_extend_proposal`), not for confirmations.
+* Confirmations before the end of a slot are not confirmations of the level. -/
 
 namespace Consensus.Goldilocks.Test.SimplestLink
 
@@ -866,6 +877,17 @@ theorem results_agree (h : Healthy proposer dg H tr ini K ΔF b) {last : Nat}
   exact ((level_good h h.coherent hlast).confirmed_agree hs hs'
     (confirmed_of_result h h.coherent hX hR hib)
     (confirmed_of_result h h.coherent hX' hR' hib')).imp (name_le hC hC').1 (name_le hC' hC).1
+
+/-- **Progress of votes holds in today's model**: from its slot on, honest votes extend an honest
+proposal. Of the voters, those still honest when their slot is confirmed are covered. -/
+theorem votes_extend_proposal (h : Healthy proposer dg H tr ini K ΔF b) {last : Nat}
+    (hlast : sp.ts last + 6 * sp.Δ ≤ b) {s s' : Nat} (hs : s < last) (hle : s ≤ s')
+    (hs' : s' ≤ last) {P : Name h.coherent}
+    (hP : (level tr H h.coherent K).proposal s = some P) {y : Fin sp.n} {i : Nat}
+    {e : AC.Em sp (List (FG.Att sp.n))} (hv : HVoteAt tr H y i e) (hes : e.msg.slot = s')
+    (hy : y ∈ H (sp.ts s' + 6 * sp.Δ)) : P ≤ (e.msg.head : Name h.coherent) :=
+  h.vote_eq hv hes ▸ (level_good h h.coherent hlast).proposal_stays hP hs hle hs' y
+    (votersAt_iff.2 ⟨hy, i, e, hv, hes⟩)
 
 /-! ## Finality -/
 
