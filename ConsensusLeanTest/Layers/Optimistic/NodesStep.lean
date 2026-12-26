@@ -12,9 +12,9 @@ namespace Consensus.Layers.Optimistic
 
 open Chain Finality TodayCalls
 
-/-- **To be proved for the step**: the run of the chain (`Run.paper`), with the early confirmations
-of the nodes, is a run of today's Goldilocks with optimistic confirmation on paper. It has the same
-outcome, and knows what the nodes know, a delay later at most. -/
+/-- **The step** (proved in `Check/NodesPaper`): the run of the chain (`Run.paper`), with the early
+confirmations of the nodes, is a run of today's Goldilocks with optimistic confirmation on paper. It
+has the same outcome, and knows what the nodes know, a delay later at most. -/
 def QuickNodesRun : Prop := ∀ (V B : Type) [Finite V] [PartialOrder B] [OrderBot B] (k c : Nat)
   (committee : Nat → Set V) (x : Text V B) (r : TodayCalls.Run (nodes k c committee x))
   (finals : V → Nat → Set (Nat × B)),

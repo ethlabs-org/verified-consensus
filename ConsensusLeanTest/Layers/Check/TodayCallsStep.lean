@@ -42,7 +42,7 @@ theorem vote_binds (h : r.Follows) {v : V} {s : Nat} (hu : v ∈ r.paper.up s 5)
   · rintro ⟨L', ⟨i, h1, h4, h5⟩, rfl⟩
     exact ⟨i, h1, by rw [e]; exact ⟨L', h4, h5, rfl⟩, h5⟩
 
-theorem vote_limits (h : r.Follows) (v : V) (s : Nat) : (r.voting v s).limits.inside ((r.voting v s).domain s) = forHead (lim r) r.paper.domain v s (4 * s + 5) := by
+theorem vote_limits {P : Parts V B} {r : Run P} (h : r.Follows) (v : V) (s : Nat) : (r.voting v s).limits.inside ((r.voting v s).domain s) = forHead (lim r) r.paper.domain v s (4 * s + 5) := by
   rw [forHead_vote, domain_eq h, lim_vote]
 
 /-- **A voter's head** is that of the chain. -/
@@ -296,7 +296,7 @@ theorem follows [Finite V] (hx : x.Valid) (h : r.Follows) : r.paper.Follows (Pp 
 /-! ### What honest validators sign -/
 
 /-- Today's rules write no lock that binds no vote. -/
-theorem writes_bind (hk : 2 ≤ k) (hc : 2 ≤ c) {j : Nat} {n : Past V B j} {H : Set (Lock B)} (hH : ∀ L ∈ H, j < L.last ∧ L.last ≤ j + k) :
+theorem writes_bind {k c : Nat} {committee : Nat → Set V} (hk : 2 ≤ k) (hc : 2 ≤ c) {j : Nat} {n : Past V B j} {H : Set (Lock B)} (hH : ∀ L ∈ H, j < L.last ∧ L.last ≤ j + k) :
     ∀ L ∈ (Today.locks (fun _ A => A.ncard) committee k c).writes j n H, j + 2 ≤ L.last := by
   classical
   rintro L (⟨-, -, hl⟩ | ⟨-, -, hl, -⟩)
@@ -432,7 +432,7 @@ theorem holds_lock [Finite V] (h : r.Follows) (hk : 2 ≤ k) (hc : 2 ≤ c) {u :
       exact found s (by omega) L₂ h7 (by omega) (h2.trans (h5.trans h8))
 
 /-- A block that a node has when it signs came before, or is its own. -/
-theorem signing_blocks {u : V} {t : Nat} : ∀ {i : Nat}, r.OwnFirst u t i → ∀ {b : B}, b ∈ (r.within u t i).known.chains → b = ⊥ ∨ ∃ τ ≤ t, r.own u τ = some b ∨ .block b ∈ r.calls u τ
+theorem signing_blocks {P : Parts V B} {r : Run P} {u : V} {t : Nat} : ∀ {i : Nat}, r.OwnFirst u t i → ∀ {b : B}, b ∈ (r.within u t i).known.chains → b = ⊥ ∨ ∃ τ ≤ t, r.own u τ = some b ∨ .block b ∈ r.calls u τ
   | 0, _, _, hb => from_blocks (fine (r := r) u t).1 hb
   | i + 1, ho, b, hb => by
     have ho' : r.OwnFirst u t i := fun a ha => ho a (List.take_subset_take_left _ (Nat.le_succ i) ha)

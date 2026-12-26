@@ -176,7 +176,7 @@ proof = []
 features = ["fast-locks", "give-up", "finality", "limits", "walk", "optimistic", "two-proposers"]
 
 [[level]]
-name = "today-optimistic-node"  # the step to it is stated, not proved
+name = "today-optimistic-node"
 above = ["today-optimistic"]
 text = ["ConsensusLeanTest.Layers.Optimistic.NodesLevel"]
 obligations = ["ConsensusLeanTest.Layers.Optimistic.NodesStep"]

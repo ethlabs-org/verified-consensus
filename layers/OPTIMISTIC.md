@@ -10,8 +10,9 @@ statements about counting and the examples (`Obligations`). **All of them are pr
 Recovery after a disturbance (`Recovery`) and what users see (`Output`) are proved too. The model of nodes (`TodayCalls`)
 has a switch for it (`Parts.early`), and `Nodes` gives the check and the lock keeper that go with it. `NodesLevel`
 states what is claimed of nodes with the switch on, and what is assumed of their runs. The step from paper
-(`NodesStep.QuickNodesRun`) is **not proved yet**; a run that meets all assumptions is (`Check/NodesConfirm`). The link to
-today's engine has the switch off.
+(`NodesStep.QuickNodesRun`) is proved (`Check/NodesPaper`), and so are the claims for nodes (`optimisticNodes_ok`). A run
+meets all assumptions while both nodes confirm a block early (`Check/NodesConfirm`). It ends before the count of that slot.
+Recovery and what users see are not stated for nodes yet. The link to today's engine has the switch off.
 
 ## Today's rule
 
@@ -179,14 +180,28 @@ confirmed a block early there holds a lock on it at the count of the slot before
 - A node signs for finality at full delays, as today. A lock that is written between two of them can be used at the next.
 - A node can sign 1 delay into the slot also with a lock that it writes later in the slot. These are more runs too.
 
+## The locks of a node
+
+A node has one set of locks, each with the slot in which it was written. The paper level keeps them in three groups
+(`Stock`), by whether their slot is before the last one, the last one, or not over. `Check/NodesLocks` shows that each move
+of a node does the same to both, and `Check/NodesLocksRun` follows this through all calls of a run.
+
+**Today's early check can lock genesis**, and the model keeps this. `optimisticSelect`
+(`ConsensusLean/Instances/Goldilocks/Spec/AC/Confirmation.lean`, lines 96 to 101) takes the deepest block that three
+quarters back and does not leave genesis out. This happens when three quarters have voted but agree on nothing above
+genesis, and genesis is still the finalized block. The count does leave it out (`confirmationPath`, line 57). A lock on
+genesis stops nothing, but `fastExpiry` (`Locks.lean` beside it, lines 41 to 43) adds `c` slots to the latest expiry of any
+live fast lock of an earlier slot. So the next fast lock can bind longer than it would without it, by up to `c` slots less
+the slots between the two, and never beyond `k` slots.
+
 ## What the link to today's engine will have to show
 
-- `Quick.Rule.own`: a node that stays awake still has the votes of its writes.
+- **At least two members in each committee** (`Assumed.many`). Today's setup asks for one only. Then the proposer's own vote
+  is three quarters, and the node can lock its block and sign with the lock at the start of the slot, which is a moment that
+  the paper level does not have. So the link needs a committee size of at least 2 when the switch is on.
 - `Quick.Arrive` in good slots. `Slots/World.Good.sent` gives it for all that an honest node has sent within the first 2
   delays.
-- `Runs.moments`: what a node knows at a write lies between what it knows at the start of the slot and 1 or 2 delays later.
-- **The votes of a write were in the node's pool**, and it had passed them on. The level does not ask for this. It has runs
-  in which a write names votes that the node never got, and `Quick.Arrive` rules them out only in good slots.
-- `Runs.finalizes`. Today's `finalityPair` names the last justified block or a pending one, both justified on the chain that
+- `Assumed.order` and `Assumed.direct`: votes have an order, and a block is directly on its parent.
+- `Assumed.justified`. Today's `finalityPair` names the last justified block or a pending one, both justified on the chain that
   the validator signs for. It knows this chain when it signs, so the honest votes on it were signed at least one delay
   before.

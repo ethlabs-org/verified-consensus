@@ -85,6 +85,9 @@ structure Assumed (finals : V → Nat → Set (Nat × B)) : Prop where
   only after it was signed. -/
   unforged : ∀ v t b, r.own v t = some b ∨ .block b ∈ r.calls v t → ∀ u ∈ r.honest, ∀ p,
     (u, p) ∈ x.record.finalizing b → ∃ t' < t, p ∈ finals u t'
+  /-- **Genesis brings no votes to finalize a block.** Every node has it from the start, so nobody
+  can have signed them before. `Text.Valid.genesis` says this of votes to leave a height only. -/
+  genesis : x.record.finalizing ⊥ = ∅
 
 /-! ## What is claimed -/
 

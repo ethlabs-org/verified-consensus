@@ -105,8 +105,8 @@ healthy run of today's engine this moment comes in time, so the engine recovers 
 
 In this order:
 
-1. Optimistic confirmation in the model of nodes, and what users see with it. At the paper level both are proved, each
-   without the other (`layers/OPTIMISTIC.md`, `layers/OUTPUT.md`).
+1. Optimistic confirmation in the link to today's engine. The step from paper to nodes is proved
+   (`layers/OPTIMISTIC.md`). For nodes, recovery and what users see with it are still to be stated.
 2. What is left of the step from today's engine (`layers/TODAY.md`): what users see after recovery, and the claims in the
    words of today's sleepy, healthy and outage conditions.
 3. Weights that differ between nodes, and payloads on the combined level.

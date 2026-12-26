@@ -462,6 +462,7 @@ theorem assumed : Assumed run finals where
     rintro v t b h u - p hp
     obtain ⟨rfl, -⟩ := blocks h
     exact absurd hp.1 (by decide)
+  genesis := Set.eq_empty_iff_forall_notMem.2 fun _ h => absurd h.1 (by decide)
 
 /-- **The rules can be met with an early confirmation.** There is a run that meets all that
 `NodeClaims` asks for, in which every node confirms the only new block of slot 1 early. Both vote for

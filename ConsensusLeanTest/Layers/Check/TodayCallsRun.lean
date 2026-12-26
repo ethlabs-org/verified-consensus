@@ -344,6 +344,7 @@ theorem still_then (v : V) (s : Nat) {i : Nat} (hi : (r.within v (4 * s + 4) i).
       · obtain ⟨e1, e2, -⟩ := got_same (4 * s + 4 + 1) (r.within v (4 * s + 4) j) hr
         rw [e1, e2]; exact ih.2
 
+omit [Fact (P.early = none)] in
 /-- A node that takes part has been up. -/
 theorem joined_up (h : r.Follows) {v : V} {t : Nat} (hu : r.up v (t + 1)) (hj : (r.within v t (len r v t)).Joined (t + 1)) : v ∈ r.upTo ((t + 1) / 4 - 1) (t + 1 - 4 * ((t + 1) / 4 - 1)) := by
   have h1 := hj.1
@@ -351,6 +352,7 @@ theorem joined_up (h : r.Follows) {v : V} {t : Nat} (hu : r.up v (t + 1)) (hj : 
   rw [← (succ_view (r := r) v t).2.2.2] at h2
   obtain ⟨h3, h4⟩ := (since_iff h (by omega) hu).1 h2
   exact ⟨fun t' a b => h3 t' a (by omega), fun t' a b => h4 t' a (by omega)⟩
+omit [Fact (P.early = none)] in
 theorem up_joined (h : r.Follows) {v : V} {t s d : Nat} (ht : t + 1 = 4 * s + d) (h4 : 4 ≤ d) (h7 : d ≤ 7) (hu : v ∈ r.upTo s d) : (r.within v t (len r v t)).Joined (t + 1) := by
   refine ⟨by omega, ?_⟩
   rw [← (succ_view (r := r) v t).2.2.2, show 4 * ((t + 1) / 4 - 1) = 4 * s by omega]
@@ -479,8 +481,8 @@ noncomputable abbrev did {P : Parts V B} (r : Run P) (v : V) : Diary V B := r.pa
 section
 variable {r : Run (goldilocks k c committee x)}
 
-theorem lim_vote (v : V) (s : Nat) : lim r v (4 * s + 5) = (r.voting v s).limits := by unfold lim Run.knows; rw [at_vote]; rfl
-theorem lim_id {v : V} {t : Nat} (h : t % 4 ≠ 1) : lim r v t = (r.state v t).limits := by unfold lim Run.knows; rw [at_id h]; rfl
+theorem lim_vote {P : Parts V B} {r : Run P} (v : V) (s : Nat) : lim r v (4 * s + 5) = (r.voting v s).limits := by unfold lim Run.knows; rw [at_vote]; rfl
+theorem lim_id {P : Parts V B} {r : Run P} {v : V} {t : Nat} (h : t % 4 ≠ 1) : lim r v t = (r.state v t).limits := by unfold lim Run.knows; rw [at_id h]; rfl
 
 /-- Moving a lock when a node votes in slot `s + 1`. -/
 noncomputable abbrev mv (r : Run (goldilocks k c committee x)) (v : V) (s : Nat) (L : Lock B) : Lock B := (Lk k c committee r).moves v s (r.paper.view twoProposals v s) L

@@ -4,6 +4,8 @@ public import ConsensusLeanTest.Layers.Check.Framed
 public import ConsensusLeanTest.Layers.Check.GiveUp
 public import ConsensusLeanTest.Layers.Check.Keeper
 public import ConsensusLeanTest.Layers.Check.Nodes
+public import ConsensusLeanTest.Layers.Check.NodesConfirm
+public import ConsensusLeanTest.Layers.Check.NodesPaper
 public import ConsensusLeanTest.Layers.Check.Occurs
 public import ConsensusLeanTest.Layers.Check.Plain
 public import ConsensusLeanTest.Layers.Check.QuickOutputRun
@@ -34,6 +36,7 @@ public import ConsensusLeanTest.Layers.Combined.TodayGlue
 public import ConsensusLeanTest.Layers.Combined.TodayWeightsGlue
 public import ConsensusLeanTest.Layers.Epbs.Glue
 public import ConsensusLeanTest.Layers.Finality.Glue
+public import ConsensusLeanTest.Layers.Optimistic.NodesGlue
 public import ConsensusLeanTest.Layers.ShortLocks.Glue
 public import ConsensusLeanTest.Layers.TwoProposers.Glue
 public import ConsensusLeanTest.Layers.ValidatorSet.Glue
@@ -143,6 +146,8 @@ theorem todayCalls_ok : TodayCalls.Claims V B k c := TodayCalls.claims TodayCall
 
 /-- Today's Goldilocks with optimistic confirmation. -/
 theorem optimistic_ok : Optimistic.Claims V B k c := Optimistic.claims
+theorem optimisticNodes_ok : Optimistic.NodeClaims V B k c :=
+  Optimistic.nodeClaims Optimistic.quickNodesRun optimistic_ok
 theorem optimisticRecovers_ok : Optimistic.Recovers V B k c := Optimistic.recovers
 theorem optimisticOutput_ok : Optimistic.OutputClaims V B k c := Optimistic.outputClaims
 theorem optimisticOutputRecovers_ok : Optimistic.OutputRecovers V B k c :=
