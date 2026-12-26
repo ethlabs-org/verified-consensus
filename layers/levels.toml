@@ -83,6 +83,13 @@ obligations = ["ConsensusLeanTest.Layers.Steps.TwoProposers.Obligations"]
 proof = ["ConsensusLeanTest.Layers.Steps.TwoProposers.Glue"]
 features = ["two-proposers"]
 
+[[level]]
+name = "fast-weights"
+text = ["ConsensusLeanTest.Layers.Steps.Combined.FastWeights"]
+obligations = []
+proof = ["ConsensusLeanTest.Layers.Steps.Combined.FastWeightsGlue"]
+features = ["fast-locks", "weights"]
+
 [[detail]]
 level = "generic"
 modules = ["ConsensusLeanTest.Layers.Steps.Generic.Model"]

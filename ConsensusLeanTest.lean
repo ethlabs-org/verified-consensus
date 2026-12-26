@@ -177,6 +177,8 @@ public import ConsensusLeanTest.Layers.Steps.Chain.Weight
 public import ConsensusLeanTest.Layers.Steps.Check.Chain
 public import ConsensusLeanTest.Layers.Steps.Check.Nodes
 public import ConsensusLeanTest.Layers.Steps.Check.Small
+public import ConsensusLeanTest.Layers.Steps.Combined.FastWeights
+public import ConsensusLeanTest.Layers.Steps.Combined.FastWeightsGlue
 public import ConsensusLeanTest.Layers.Steps.Epbs.Blocks
 public import ConsensusLeanTest.Layers.Steps.Epbs.Glue
 public import ConsensusLeanTest.Layers.Steps.Epbs.Level
