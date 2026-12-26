@@ -83,8 +83,8 @@ theorem follows (h : r.Follows k) : (paper V B k).Follows (ofPaper r k) where
   locks v s X := by
     constructor
     · rintro ⟨j, h1, h2, h3, h4⟩
-      exact ⟨slow k, List.mem_singleton.mpr rfl, j, h1, h2, h3, h4⟩
-    · rintro ⟨K, hK, j, h1, h2, h3⟩
+      exact ⟨slow k, List.mem_singleton.mpr rfl, j, h1, h2, ⟨h3, h4⟩, True.intro⟩
+    · rintro ⟨K, hK, j, h1, h2, h3, -⟩
       obtain rfl := List.mem_singleton.mp hK
       exact ⟨j, h1, h2, h3.1, h3.2⟩
   onParent s v Q := by

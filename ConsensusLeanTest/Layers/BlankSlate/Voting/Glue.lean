@@ -30,6 +30,11 @@ def Written : Prop := ∀ r, P.Follows r → P.calm r → ∀ m e s C,
     (∀ i, s < i → i ≤ max j (s + 1) → (P.sys r).AllVoteFor i C) →
       ∀ u X, (P.sys r).wrote u j X → OneChain C X
 
+/-- **A lock of the kind is not given up** while all voters vote for its block
+(`OutageLaws.kept`). Nothing to show for a kind that never gives up. -/
+def Stays (K₀ : LockKind V B) : Prop := ∀ r, P.Follows r → P.calm r → ∀ v m C s, m + 2 ≤ s →
+  s ≤ m + P.hold → (∀ t, m < t → t < s → (P.sys r).AllVoteFor t C) → K₀.binds r v m s C
+
 /-- **An honest proposer is followed** (`LeadLaws`). -/
 def Followed : Prop := ∀ r, P.Follows r → LeadLaws (P.sys r)
 
@@ -57,9 +62,10 @@ theorem Protocol.live (hP : P.Parts) (hl : P.Lasting) (hf : P.Followed) : P.Live
   liveAt (stepLaws hP.counting hP.proposing h) (lockLaws hP.kinds h) (fun _ => hl r h) (hf r h)
 
 theorem Protocol.survives (hP : P.Parts) {K₀ : LockKind V B} (hK₀ : K₀ ∈ P.kinds)
-    (hc₀ : K₀.Complete P.span) (hh : K₀.life = P.hold) (hw : P.Written) : P.Survives :=
+    (hc₀ : K₀.Complete P.span) (hh : K₀.life = P.hold) (hw : P.Written)
+    (hb : P.Stays K₀ := by exact fun _ _ _ _ _ _ _ _ _ _ => True.intro) : P.Survives :=
   fun r h hcalm => Carry.survives (stepLaws hP.counting hP.proposing h) (lockLaws hP.kinds h)
-    (outageLaws hP.proposing h hK₀ hc₀ hh (hw r h hcalm))
+    (outageLaws hP.proposing h hK₀ hc₀ hh (hb r h hcalm) (hw r h hcalm))
 
 end Consensus.Slate.Voting
 

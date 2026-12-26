@@ -207,6 +207,9 @@ public import ConsensusLeanTest.Layers.BlankSlate.Levels.G4
 public import ConsensusLeanTest.Layers.BlankSlate.Levels.G5
 public import ConsensusLeanTest.Layers.BlankSlate.Levels.G5Glue
 public import ConsensusLeanTest.Layers.BlankSlate.Levels.G5Obligations
+public import ConsensusLeanTest.Layers.BlankSlate.Levels.S1
+public import ConsensusLeanTest.Layers.BlankSlate.Levels.S1Glue
+public import ConsensusLeanTest.Layers.BlankSlate.Levels.S1Obligations
 public import ConsensusLeanTest.Layers.BlankSlate.Models.Engine
 public import ConsensusLeanTest.Layers.BlankSlate.Models.EngineProof
 public import ConsensusLeanTest.Layers.BlankSlate.Neutral.LongestChain
@@ -214,6 +217,7 @@ public import ConsensusLeanTest.Layers.BlankSlate.Neutral.Rounds
 public import ConsensusLeanTest.Layers.BlankSlate.Voting.BaseLaws
 public import ConsensusLeanTest.Layers.BlankSlate.Voting.Derive
 public import ConsensusLeanTest.Layers.BlankSlate.Voting.Fast
+public import ConsensusLeanTest.Layers.BlankSlate.Voting.GivingUp
 public import ConsensusLeanTest.Layers.BlankSlate.Voting.Glue
 public import ConsensusLeanTest.Layers.BlankSlate.Voting.Heard
 public import ConsensusLeanTest.Layers.BlankSlate.Voting.Laws

@@ -118,9 +118,9 @@ theorem survives (h : StepLaws S) (hl : LockLaws life S) (ho : OutageLaws span h
     followedFrom h hl hr i (fun i' _ h3 => O.before i' (by omega)) s v R C (Nat.zero_le _)
       (Or.inl rfl) h1 hR hCR
   have locked : ∀ w, (∀ i, m ≤ i + span → i ≤ m → w ∈ S.awake i) → ∀ t, m + 2 ≤ t → t ≤ e →
-      S.bound w t C := fun w hw t h1 h2 =>
+      (∀ i, m < i → i < t → S.AllVoteFor i C) → S.bound w t C := fun w hw t h1 h2 hall =>
     ho.kept w m C (fun i h4 h5 => h.found i C (O.before i h5) (early i (by omega) (by omega)) w
-      (hw i (by omega) h5)) (by omega) t h1 (by omega)
+      (hw i (by omega) h5)) (by omega) t h1 (by omega) hall
   have all : ∀ s', s < s' → S.AllVoteFor s' C := by
     intro s'
     induction s' using Nat.strong_induction_on with
@@ -138,13 +138,15 @@ theorem survives (h : StepLaws S) (hl : LockLaws life S) (ho : OutageLaws span h
       obtain ⟨j, h1, h2, hX, -⟩ := hl.held w (t + 1) X hX
       exact ho.written m e s C O (by omega) j (fun i h3 h4 => ih i (by omega) h3) w X hX
     · exact ho.obeyed (t + 1) w C hw
-        (locked w (O.stayed (t + 1) (by omega) he w hw) (t + 1) (by omega) he)
+        (locked w (O.stayed (t + 1) (by omega) he w hw) (t + 1) (by omega) he
+          fun i h1 h2 => ih i h2 (by omega))
   refine ⟨fun s' hs' => all s' hs', fun s' hs' w hw => ?_, fun w hw s' h1 h2 D hD => ?_⟩
   · obtain ⟨R', hR', hCR'⟩ := h.found s' C (O.after s' hs') (all s' (by omega)) w hw
     refine ⟨⟨R', hR', hCR'⟩, fun X hX => ?_⟩
     obtain ⟨j, h1, h2, hX, -⟩ := hl.held w (s' + 1) X hX
     exact ho.written m e s C O (by omega) j (fun i h3 _ => all i h3) w X hX
-  · exact (hD.2 C (locked w hw (s' + 1) (by omega) (by omega))).symm
+  · exact (hD.2 C (locked w hw (s' + 1) (by omega) (by omega) fun i h3 _ =>
+      all i (by omega))).symm
 
 end Consensus.Slate.Carry
 

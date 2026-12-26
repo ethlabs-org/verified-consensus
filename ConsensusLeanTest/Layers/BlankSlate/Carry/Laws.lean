@@ -53,10 +53,11 @@ structure RecoveryLaws (span : Nat) (S : Sys V B) : Prop where
 structure OutageLaws (span hold : Nat) (S : Sys V B) : Prop where
   /-- A voter votes for an extension of each lock it holds. -/
   obeyed : ∀ s v X, v ∈ S.voters s → S.bound v s X → X ≤ S.vote s v
-  /-- After `span` results in a row that extend `C`, the node is locked on `C` for the slots
-  `m + 2` to `m + hold`. -/
+  /-- After `span` results in a row that extend `C`, the node is locked on `C` in each of the slots
+  `m + 2` to `m + hold`, as long as all voters have voted for `C` since. -/
   kept : ∀ v m C, (∀ i, m < i + span → i ≤ m → ∃ R, S.result v i = some R ∧ C ≤ R) →
-    span ≤ m + 1 → ∀ s, m + 2 ≤ s → s ≤ m + hold → S.bound v s C
+    span ≤ m + 1 → ∀ s, m + 2 ≤ s → s ≤ m + hold → (∀ t, m < t → t < s → S.AllVoteFor t C) →
+      S.bound v s C
   /-- A lock written while all votes extend `C` is on one chain with `C`, also in the outage. -/
   written : ∀ m e s C, S.Outage span hold m e → s + 1 ≤ m → ∀ j,
     (∀ i, s < i → i ≤ max j (s + 1) → S.AllVoteFor i C) → ∀ u X, S.wrote u j X → OneChain C X

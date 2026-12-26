@@ -28,8 +28,8 @@ theorem live (hk : Linked V B (slowFor k l) k l) (hc : E2.Counted V B w)
 
 theorem survives (hk : Linked V B (slowFor k l) k l) (hc : E2.Counted V B w)
     (hw : E3.Written V B k l) (hlk : l ≤ k) : Survives V B w k l := fun e he =>
-  Protocol.survives (E3.slowForParts hc one_laws hlk) (List.mem_singleton.mpr rfl)
-    E3.slowFor_complete rfl (hw _ one hc one_laws hlk) (e.run l) (hk _ one e he) trivial
+  (Protocol.survives (E3.slowForParts hc one_laws hlk) (List.mem_singleton.mpr rfl)
+    E3.slowFor_complete rfl (hw _ one hc one_laws hlk)) (e.run l) (hk _ one e he) trivial
 
 end Consensus.Slate.E7
 

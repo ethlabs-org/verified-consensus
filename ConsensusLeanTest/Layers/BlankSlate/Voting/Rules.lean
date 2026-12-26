@@ -74,6 +74,9 @@ structure LockKind (V B : Type) where
   writes : Run V B → V → Nat → B → Prop
   /-- The lock binds votes in the slots `j + 2` to `j + life`. -/
   life : Nat
+  /-- In slot `s`, the lock written after slot `j` still binds `X`. Always, unless the kind lets a
+  node give up part of a lock. -/
+  binds : Run V B → V → Nat → Nat → B → Prop := fun _ _ _ _ _ => True
 
 /-- **How proposals are treated.** -/
 structure Proposing (V B : Type) where
@@ -125,7 +128,7 @@ structure Follows : Prop where
   /-- **Locks**: a node holds the locks that it wrote, of any kind, while they bind. A lock written
   after slot `j` is known only in the middle of slot `j + 1`, so it binds from slot `j + 2`. -/
   locks : ∀ v s X, r.locked v s X ↔
-    ∃ K ∈ kinds, ∃ j, j + 2 ≤ s ∧ s ≤ j + K.life ∧ K.writes r v j X
+    ∃ K ∈ kinds, ∃ j, j + 2 ≤ s ∧ s ≤ j + K.life ∧ K.writes r v j X ∧ K.binds r v j s X
   /-- A proposal is a new block on its parent. -/
   onParent : ∀ s v, ∀ P ∈ r.received s v, P.parent < P.block
   /-- **Voting**: as the proposing rule asks of a voter with this head. -/

@@ -95,21 +95,23 @@ theorem stepLaws (hc : CountLaws c) (hp : ProposeLaws p) (h : r.Follows c kinds 
 theorem lockLaws {life : Nat} (hk : ∀ K ∈ kinds, KindLaws K ∧ K.life ≤ life)
     (h : r.Follows c kinds p) : LockLaws life (r.sys c kinds p) where
   held v s X hX := by
-    obtain ⟨K, hK, j, h1, h2, hw⟩ := (h.locks v s X).1 hX
+    obtain ⟨K, hK, j, h1, h2, hw, -⟩ := (h.locks v s X).1 hX
     exact ⟨j, h1, h2.trans (Nat.add_le_add_left (hk K hK).2 j), ⟨K, hK, hw⟩,
       (hk K hK).1.rests r v j X (by omega) hw⟩
 
-/-- **Locks through an outage**, from a kind that is written whenever due, and the fact that every
-kind is written only on what was voted for. -/
+/-- **Locks through an outage**, from a kind that is written whenever due and not given up while
+all vote for the block, and the fact that every kind is written only on what was voted for. -/
 theorem outageLaws {span hold : Nat} (hp : ProposeLaws p) (h : r.Follows c kinds p)
     {K₀ : LockKind V B} (hK₀ : K₀ ∈ kinds) (hc₀ : K₀.Complete span) (hl : K₀.life = hold)
+    (hb : ∀ v m C s, m + 2 ≤ s → s ≤ m + hold →
+      (∀ t, m < t → t < s → (r.sys c kinds p).AllVoteFor t C) → K₀.binds r v m s C)
     (hw : ∀ m e s C, (r.sys c kinds p).Outage span hold m e → s + 1 ≤ m → ∀ j,
       (∀ i, s < i → i ≤ max j (s + 1) → (r.sys c kinds p).AllVoteFor i C) →
         ∀ u X, (r.sys c kinds p).wrote u j X → OneChain C X) :
     OutageLaws span hold (r.sys c kinds p) where
   obeyed _ _ _ hv hX := obeyed hp h hv hX
-  kept v m C hres hsp s h1 h2 :=
-    (h.locks v s C).2 ⟨K₀, hK₀, m, h1, by omega, hc₀ r v m C hres hsp⟩
+  kept v m C hres hsp s h1 h2 hall :=
+    (h.locks v s C).2 ⟨K₀, hK₀, m, h1, by omega, hc₀ r v m C hres hsp, hb v m C s h1 h2 hall⟩
   written := hw
 
 end Consensus.Slate.Voting
