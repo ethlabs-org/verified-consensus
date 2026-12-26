@@ -212,6 +212,7 @@ public import ConsensusLeanTest.Layers.Combined.TodayGlue
 public import ConsensusLeanTest.Layers.Combined.TodayLocks
 public import ConsensusLeanTest.Layers.Combined.TodayLocksGlue
 public import ConsensusLeanTest.Layers.Combined.TodayLocksObligations
+public import ConsensusLeanTest.Layers.Combined.TodayNode
 public import ConsensusLeanTest.Layers.Combined.TodayObligations
 public import ConsensusLeanTest.Layers.Combined.TodayRecovery
 public import ConsensusLeanTest.Layers.Epbs.Blocks
@@ -248,6 +249,7 @@ public import ConsensusLeanTest.Layers.Neutral.LongestChain
 public import ConsensusLeanTest.Layers.Neutral.Simplex
 public import ConsensusLeanTest.Layers.Node.Glue
 public import ConsensusLeanTest.Layers.Node.Keeper
+public import ConsensusLeanTest.Layers.Node.KeeperWith
 public import ConsensusLeanTest.Layers.Node.Level
 public import ConsensusLeanTest.Layers.Node.Locks
 public import ConsensusLeanTest.Layers.Node.LocksObligations

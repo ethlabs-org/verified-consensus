@@ -582,8 +582,8 @@ end Tab
 
 /-! ## The first run
 
-An outage of slot 5 after five good slots. All vote for `a`, then for `b`, which finalizes `a`. In the
-outage validators 1 and 2 vote for `d`, and 3 for `e`; validator 0 votes for both, twice. -/
+An outage of slot 5 after five good slots. All vote for `a`, then for `b`, which finalizes `a`. In
+the outage validators 1 and 2 vote for `d`, and 3 for `e`; validator 0 votes for both, twice. -/
 
 namespace First
 
