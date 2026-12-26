@@ -7,12 +7,13 @@ public import ConsensusLeanTest.Layers.Check.Rest
 public import ConsensusLeanTest.Layers.Check.Restart
 public import ConsensusLeanTest.Layers.Check.ThirdVote
 public import ConsensusLeanTest.Layers.Check.TodayLocks
+public import ConsensusLeanTest.Layers.Check.TodayRuns
 public import ConsensusLeanTest.Layers.Check.Walk
 public import ConsensusLeanTest.Layers.Combined.FastWeightsGlue
 public import ConsensusLeanTest.Layers.Combined.FullGlue
 public import ConsensusLeanTest.Layers.Combined.NodeTodayGlue
 public import ConsensusLeanTest.Layers.Combined.NodeWeightsGlue
-public import ConsensusLeanTest.Layers.Combined.TodayLocksGlue
+public import ConsensusLeanTest.Layers.Combined.TodayGlue
 public import ConsensusLeanTest.Layers.Epbs.Glue
 public import ConsensusLeanTest.Layers.Finality.Glue
 public import ConsensusLeanTest.Layers.ShortLocks.Glue
@@ -87,6 +88,10 @@ theorem nodeToday_ok (fin : ∀ X : B, ({Y | Y ≤ X} : Set B).Finite) : NodeTod
   NodeToday.claims nodesWork chainWorks fastWorks Node.locksKept NodeToday.todayRecent
     NodeToday.givingUpMovable addsUpWithin Weights.weightsCount slowLocks_ok slowFair
     GiveUp.givingUpLowers GiveUp.givingUpKeeps oneProposalOk fin
+
+theorem today_ok : Today.Claims V B k c :=
+  Today.claims Framed.limitsWork chainWorks fastWorks addsUpWithin numbersCount slowLocks_ok
+    slowFair oneProposalOk GiveUp.givingUpLowers GiveUp.givingUpKeeps
 
 theorem full_ok (hl : l ≤ k) : Full.Claims V B k l :=
   Full.claims chainWorks Weights.weightsCount slowLocks_ok slowFair ShortLocks.shorterWorks
