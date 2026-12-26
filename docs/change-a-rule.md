@@ -106,9 +106,9 @@ there.** If a statement there becomes false, stop and report it with a counterex
 ## 5. Update the tests
 
 `rule-leaks.py` also lists the tests that unfold the rule; search the tests for the definitions of step 3 as well. The
-tests of a part are in `ConsensusLeanTest/Goldilocks/<part>/`; the concrete runs in `Runs/` and `Regimes/` compute
-node steps, so they often change too. Add a test in which the old and the new rule give different results. If you
-found a counterexample to an old lemma, keep it as a test.
+tests of a part are in `ConsensusLeanTest/Goldilocks/<part>/`; the concrete runs, such as those in `Refinement/` and
+`Regimes/`, compute node steps, so they often change too. Add a test in which the old and the new rule give different
+results. If you found a counterexample to an old lemma, keep it as a test.
 
 ## 6. Update the records and run the checks
 
