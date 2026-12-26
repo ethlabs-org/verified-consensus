@@ -262,14 +262,14 @@ theorem cutTime_nonneg (hs : rho.StructuralValid) (i : Nat) : 0 ≤ rho.cutTime 
       exact (hs.in_horizon e (List.mem_of_getElem? he)).1
 
 /-- **A vote of an honest validator in the pool of an honest node was cast by the validator**, at
-a cut of today's trace at which it was honest. -/
+a cut of today's trace at which it was honest, and not later. -/
 theorem pool_vote_cast (hv : rho.ExecutionValid) {v x : V} {I : Nat}
     (hI : I ≤ rho.events.length) (hvh : v ∉ rho.faultyAt (rho.cutTime I))
     (hxh : x ∉ rho.faultyAt (rho.cutTime I)) {s X : Nat}
     (hm : (⟨rho.ownKey x, s, X⟩ : AC.Vote (Fintype.card V)) ∈
       (Simulation.stateAt S rho hn v I).node.ac.pool s) :
     ∃ k e, Compose.Growing.HVoteAt (simTraceAt S rho hn) (honestKeysAt S rho) (rho.ownKey x) k e ∧
-      e.msg = ⟨rho.ownKey x, s, X⟩ := by
+      e.msg = ⟨rho.ownKey x, s, X⟩ ∧ (simTraceAt S rho hn).time k ≤ rho.cutTime I := by
   have hrun := simTraceAt_goldilocksRun S rho hn hv
   have hpref := hrun.upTo (cutTime_nonneg S rho hv.toStructuralValid I)
   have hy := mem_honest S rho hvh
@@ -286,7 +286,7 @@ theorem pool_vote_cast (hv : rho.ExecutionValid) {v x : V} {I : Nat}
   obtain ⟨ℓ, hcall, hemit⟩ := hvote
   obtain ⟨hle, hcall⟩ := (Trace.upTo_callAt _).1 hcall
   exact ⟨j, e, Compose.Growing.hVoteAt_iff.2 ⟨honestKeysAt_antitone S rho hle hx, ℓ, hcall, hemit⟩,
-    he⟩
+    he, hle⟩
 
 /-- **A vote object that a validator released, it cast**, at a cut of today's trace at which it was
 honest, and not later than it released it. The cut belongs to an event of the validator. -/
@@ -346,7 +346,7 @@ theorem today_genuine (hv : rho.ExecutionValid) (hcoll : ¬ rho.HashCollision) (
   have hxh : x ∉ rho.faultyAt (rho.cutTime I) := fun h => hx (rho.faultyAt_mono (by linarith) h)
   have hvh : v ∉ rho.faultyAt (rho.cutTime I) :=
     fun h => hva.1 (rho.faultyAt_mono (by linarith) h)
-  obtain ⟨k, e, hk, he⟩ := pool_vote_cast S rho hn hv (Nat.findGreatest_le _) hvh hxh hm
+  obtain ⟨k, e, hk, he, -⟩ := pool_vote_cast S rho hn hv (Nat.findGreatest_le _) hvh hxh hm
   obtain ⟨hhon, ℓ, hcall, hemit⟩ := Compose.Growing.hVoteAt_iff.1 hk
   have hrel : ∃ X' t, rho.releases x (Today.ballot S rho s x X') t := by
     have h := (releasedFrom_iff S rho _ _ _).1 (simTraceAt_vote_released S rho hn hv (rho.ownKey x)
