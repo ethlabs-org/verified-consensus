@@ -177,6 +177,9 @@ public import ConsensusLeanTest.Layers.BlankSlate.Generic.Occurs
 public import ConsensusLeanTest.Layers.BlankSlate.Levels.D1
 public import ConsensusLeanTest.Layers.BlankSlate.Levels.D1Glue
 public import ConsensusLeanTest.Layers.BlankSlate.Levels.D1Obligations
+public import ConsensusLeanTest.Layers.BlankSlate.Levels.D2
+public import ConsensusLeanTest.Layers.BlankSlate.Levels.D2Glue
+public import ConsensusLeanTest.Layers.BlankSlate.Levels.D2Obligations
 public import ConsensusLeanTest.Layers.BlankSlate.Levels.E1
 public import ConsensusLeanTest.Layers.BlankSlate.Levels.E1Glue
 public import ConsensusLeanTest.Layers.BlankSlate.Levels.E1Obligations

@@ -167,3 +167,10 @@ text = ["ConsensusLeanTest.Layers.BlankSlate.Levels.D1"]
 obligations = ["ConsensusLeanTest.Layers.BlankSlate.Levels.D1Obligations"]
 proof = ["ConsensusLeanTest.Layers.BlankSlate.Levels.D1Glue"]
 features = ["finality", "frame"]
+
+[[level]]
+name = "d2"
+text = ["ConsensusLeanTest.Layers.BlankSlate.Levels.D2"]
+obligations = ["ConsensusLeanTest.Layers.BlankSlate.Levels.D2Obligations"]
+proof = ["ConsensusLeanTest.Layers.BlankSlate.Levels.D2Glue"]
+features = ["walk"]
