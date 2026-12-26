@@ -4,14 +4,21 @@ public import ConsensusLean.Spec.Model.System
 
 @[expose] public section
 
-/-! # The full execution model as a world
+/-! # Today's execution model, for protocols whose duties have fixed times
 
 A protocol that runs in today's execution model (`Spec/Model`) is a `System`. This file fixes what
-users see of such a run, and the situations: the network, the faults and who is awake. The protocol
-gives numbers. What a situation also needs of the draw of duties, such as an honest proposer now and
-then, is not fixed here, since not every protocol has slots or committees. A family of protocols
-gives it as a `Draw`, which sees who is honest, who is awake and who was drawn, and nothing else:
-not what was submitted, sent or read. -/
+users see of such a run, and the situations: the network, the faults and who is awake.
+
+**This is not part of the generic layer.** It is made for protocols like Goldilocks and ePBS. The
+schedule of duties is the clock (`reached`), all honest validators are awake in a healthy run, and
+what an outage asks of the draw does not depend on when the outage is. Simplex and the longest chain
+do not fit: iterations have no fixed times, and a longest chain recovers with some nodes asleep.
+They state their claims with `Generic/Correct` directly, and so does this file.
+
+The protocol gives numbers. What a situation also needs of the draw of duties, such as an honest
+proposer now and then, is not fixed here, since not every such protocol has slots or committees. A
+family of protocols gives it as a `Draw`, which sees who is honest, who is awake and who was drawn,
+and nothing else: not what was submitted, sent or read. -/
 
 namespace Consensus.Layers.Model
 

@@ -5,25 +5,25 @@ name = "problem"            # what users see and want: all that a paper-level pr
 text = ["ConsensusLeanTest.Layers.Generic.Correct"]
 
 [[level]]
-name = "generic"            # the same with today's execution model as the world
-text = ["ConsensusLeanTest.Layers.Generic.Model", "ConsensusLeanTest.Layers.Generic.ModelOccurs"]
-proof = ["ConsensusLeanTest.Layers.Generic.ModelSame"]
+name = "execution"          # the same with today's execution model as the world
+text = ["ConsensusLeanTest.Layers.Execution.Model", "ConsensusLeanTest.Layers.Execution.ModelOccurs"]
+proof = ["ConsensusLeanTest.Layers.Execution.ModelSame"]
 
 [[level]]
-name = "generic-changing"   # with a changing validator set
-above = ["generic"]
-text = ["ConsensusLeanTest.Layers.Generic.ModelChanging"]
-proof = ["ConsensusLeanTest.Layers.Generic.ModelChangingSame"]
+name = "execution-changing"   # with a changing validator set
+above = ["execution"]
+text = ["ConsensusLeanTest.Layers.Execution.ModelChanging"]
+proof = ["ConsensusLeanTest.Layers.Execution.ModelChangingSame"]
 
 [[level]]
 name = "simplex"
-text = ["ConsensusLeanTest.Layers.Neutral.Simplex"]
-proof = ["ConsensusLeanTest.Layers.Check.Simplex"]
+text = ["ConsensusLeanTest.Layers.Simplex.Level"]
+proof = ["ConsensusLeanTest.Layers.Simplex.Proof"]
 
 [[level]]
 name = "longest-chain"
-text = ["ConsensusLeanTest.Layers.Neutral.LongestChain"]
-proof = ["ConsensusLeanTest.Layers.Check.LongestChain"]
+text = ["ConsensusLeanTest.Layers.LongestChain.Level"]
+proof = ["ConsensusLeanTest.Layers.LongestChain.Proof"]
 
 [[level]]
 name = "paper"  # G1
@@ -208,12 +208,12 @@ proof = []
 features = ["fast-locks", "give-up", "finality", "limits", "walk", "two-proposers", "weights", "validator-set"]
 
 [[detail]]
-level = "generic"
-modules = ["ConsensusLeanTest.Layers.Generic.Model"]
+level = "execution"
+modules = ["ConsensusLeanTest.Layers.Execution.Model"]
 
 [[detail]]
-level = "generic-changing"
-modules = ["ConsensusLeanTest.Layers.Generic.ModelChanging"]
+level = "execution-changing"
+modules = ["ConsensusLeanTest.Layers.Execution.ModelChanging"]
 
 [[feature]]
 name = "finality"

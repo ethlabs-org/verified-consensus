@@ -11,8 +11,8 @@ that fit (`System.Always`, `System.Promises`), and gives no numbers for the othe
 A `System` is a protocol in its world: the runs that can happen and what users see of each. The
 guarantees hold in certain situations. A situation speaks about the network, the faults, who is
 awake and who was drawn for which duty, never about what the protocol did. A small protocol says
-itself what its situations are. For protocols that run on Ethereum, `Model` fixes them once, except
-the draw.
+itself what its situations are. For protocols with fixed times for their duties, `Layers/Execution`
+fixes them once, except the draw.
 
 **When a claim says something.** A guarantee about a ledger that does not exist holds for nothing.
 So a claim also says that the protocol serves the ledger (`System.Serves`), and which ledgers it

@@ -1,5 +1,5 @@
 module
-public import ConsensusLeanTest.Layers.Neutral.Simplex
+public import ConsensusLeanTest.Layers.Simplex.Level
 import Mathlib.Data.Set.Finite.Lattice
 import Mathlib.Order.SuccPred.Nat
 import Mathlib.Order.Nat
@@ -7,9 +7,9 @@ import Mathlib.Tactic.Ring
 
 public section
 
-/-! # A check of the claim about Simplex
+/-! # The claim about Simplex holds
 
-Not part of the design and not measured. The guarantees hold for all finite `V` (`neverBack`,
+The guarantees hold for all finite `V` (`neverBack`,
 `oneChain`, `live`, `lasts`). The situations occur (`occurs`, `occurs_outage`) for two or more
 validators and any tree of blocks with an infinite chain. `claim_iff` shows that the claim holds for
 these types and for no others. With fewer than a third faulty nobody is convicted (`not_convict`),

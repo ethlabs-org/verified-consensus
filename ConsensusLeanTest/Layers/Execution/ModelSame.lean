@@ -1,7 +1,7 @@
 module
-public import ConsensusLeanTest.Layers.Generic.Model
+public import ConsensusLeanTest.Layers.Execution.Model
 public import ConsensusLean.Spec.Occurs
-public import ConsensusLeanTest.Layers.Generic.ModelOccurs
+public import ConsensusLeanTest.Layers.Execution.ModelOccurs
 import ConsensusLean.Lemmas.Model.Alone
 
 @[expose] public section

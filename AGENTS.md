@@ -55,7 +55,9 @@ tasks), `docs/roadmap.md` (milestones and their status) and `docs/decisions.md` 
 - **Trusted surface** (`ConsensusLean/{Init,Core,Spec,ToMathlib}` as `X.lean` and `X/**`,
   `ConsensusLean/ProtocolBlocks/Spec/**`, `Challenge.lean`, `comparator.json`, `lean-toolchain`, `lake-manifest.json`,
   `ConsensusLeanTest/Review{Axioms,Guard}.lean`, and for every protocol instance `<P>` the files
-  `Instances/<P>/{Spec,Statements}` and `Instances/Goldilocks/Family.lean`): the list is `trusted_paths` in
+  `Instances/<P>/{Spec,Statements}` and `Instances/Goldilocks/Family.lean`, and in the layered model the generic layer and
+  the claims of its three protocols, `ConsensusLeanTest/Layers/{Members,Chain/{Problem,Claims,LockRule,Votes},
+  Plain/Text,Paper/{Level,SlowLocks,OneProposal},Combined/Today,Simplex/Level,LongestChain/Level}.lean` and `Layers/Generic/**`): the list is `trusted_paths` in
   `scripts/boundaries.toml` (united with the list at the base). A change to it is **recorded, not gated**: every
   non-merge commit that touches a trusted path carries a line `Trusted-surface: <what changes and why>` in its
   message; `scripts/review-boundary.sh` fails without it and records each commit's trusted paths in the summary of its
@@ -63,6 +65,9 @@ tasks), `docs/roadmap.md` (milestones and their status) and `docs/decisions.md` 
   compared with the reference), recorded as a line `Fidelity read-back: PASS` in its commit message, which
   `scripts/review-boundary.sh` requires of every non-merge commit that changes a file under `[checks] readback_paths`
   (the statement and spec files of `trusted_paths`); the snapshots (step 4) are regenerated and committed.
+- **The generic layer of the layered model** (`ConsensusLeanTest/Layers/Generic`) serves three protocols: Goldilocks,
+  Simplex and the longest chain. A change of it has to work for all three. Never make it pass by weakening a claim of
+  one of them, by a private copy of a generic definition, or by an exception (`layers/DESIGN.md`).
 - **Check infrastructure** (`scripts/**`, `.github/**`, the lakefile) is not on the trusted surface: a change to
   what a trust check checks comes with fixtures that show the new verdicts; a pure speedup shows that every
   check's verdict is unchanged (the same pass/fail on the fixtures; `TRUST.md`).

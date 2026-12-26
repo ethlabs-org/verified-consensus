@@ -192,9 +192,6 @@ public import ConsensusLeanTest.Layers.Check.Framed
 public import ConsensusLeanTest.Layers.Check.GiveUp
 public import ConsensusLeanTest.Layers.Check.Guide
 public import ConsensusLeanTest.Layers.Check.Keeper
-public import ConsensusLeanTest.Layers.Check.LongestChain
-public import ConsensusLeanTest.Layers.Check.LongestChainOutage
-public import ConsensusLeanTest.Layers.Check.LongestChainTwo
 public import ConsensusLeanTest.Layers.Check.Move
 public import ConsensusLeanTest.Layers.Check.Nodes
 public import ConsensusLeanTest.Layers.Check.NodesConfirm
@@ -218,7 +215,6 @@ public import ConsensusLeanTest.Layers.Check.QuickSlot
 public import ConsensusLeanTest.Layers.Check.QuickVotes
 public import ConsensusLeanTest.Layers.Check.Rest
 public import ConsensusLeanTest.Layers.Check.Restart
-public import ConsensusLeanTest.Layers.Check.Simplex
 public import ConsensusLeanTest.Layers.Check.Small
 public import ConsensusLeanTest.Layers.Check.ThirdVote
 public import ConsensusLeanTest.Layers.Check.TodayCalls
@@ -279,6 +275,11 @@ public import ConsensusLeanTest.Layers.Epbs.Blocks
 public import ConsensusLeanTest.Layers.Epbs.Glue
 public import ConsensusLeanTest.Layers.Epbs.Level
 public import ConsensusLeanTest.Layers.Epbs.Obligations
+public import ConsensusLeanTest.Layers.Execution.Model
+public import ConsensusLeanTest.Layers.Execution.ModelChanging
+public import ConsensusLeanTest.Layers.Execution.ModelChangingSame
+public import ConsensusLeanTest.Layers.Execution.ModelOccurs
+public import ConsensusLeanTest.Layers.Execution.ModelSame
 public import ConsensusLeanTest.Layers.FastLocks.AddsUp
 public import ConsensusLeanTest.Layers.FastLocks.Glue
 public import ConsensusLeanTest.Layers.FastLocks.Level
@@ -293,11 +294,6 @@ public import ConsensusLeanTest.Layers.Framed.Level
 public import ConsensusLeanTest.Layers.Framed.Obligations
 public import ConsensusLeanTest.Layers.Framed.Rule
 public import ConsensusLeanTest.Layers.Generic.Correct
-public import ConsensusLeanTest.Layers.Generic.Model
-public import ConsensusLeanTest.Layers.Generic.ModelChanging
-public import ConsensusLeanTest.Layers.Generic.ModelChangingSame
-public import ConsensusLeanTest.Layers.Generic.ModelOccurs
-public import ConsensusLeanTest.Layers.Generic.ModelSame
 public import ConsensusLeanTest.Layers.Generic.Problem
 public import ConsensusLeanTest.Layers.Generic.Step
 public import ConsensusLeanTest.Layers.Generic.StepProof
@@ -305,8 +301,11 @@ public import ConsensusLeanTest.Layers.GiveUp.Glue
 public import ConsensusLeanTest.Layers.GiveUp.Level
 public import ConsensusLeanTest.Layers.GiveUp.Obligations
 public import ConsensusLeanTest.Layers.GiveUp.Rule
-public import ConsensusLeanTest.Layers.Neutral.LongestChain
-public import ConsensusLeanTest.Layers.Neutral.Simplex
+public import ConsensusLeanTest.Layers.LongestChain.Level
+public import ConsensusLeanTest.Layers.LongestChain.OutageRun
+public import ConsensusLeanTest.Layers.LongestChain.Proof
+public import ConsensusLeanTest.Layers.LongestChain.TwoChains
+public import ConsensusLeanTest.Layers.Members
 public import ConsensusLeanTest.Layers.Node.Glue
 public import ConsensusLeanTest.Layers.Node.Keeper
 public import ConsensusLeanTest.Layers.Node.KeeperWith
@@ -346,6 +345,8 @@ public import ConsensusLeanTest.Layers.ShortLocks.Glue
 public import ConsensusLeanTest.Layers.ShortLocks.Level
 public import ConsensusLeanTest.Layers.ShortLocks.Obligations
 public import ConsensusLeanTest.Layers.ShortLocks.Rule
+public import ConsensusLeanTest.Layers.Simplex.Level
+public import ConsensusLeanTest.Layers.Simplex.Proof
 public import ConsensusLeanTest.Layers.Slots.Map
 public import ConsensusLeanTest.Layers.Slots.MapProof
 public import ConsensusLeanTest.Layers.Slots.Today

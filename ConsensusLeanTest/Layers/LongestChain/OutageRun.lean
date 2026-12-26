@@ -1,5 +1,5 @@
 module
-public import ConsensusLeanTest.Layers.Check.LongestChain
+public import ConsensusLeanTest.Layers.LongestChain.Proof
 import Mathlib.Order.Interval.Finset.Nat
 
 public section
@@ -23,9 +23,7 @@ Alice and Bob are honest and always awake. The network does not work in the slot
 What both had read by slot `depth + 2` survives, if `N` is at least `depth + 2 * k + 1`
 (`cut_survives`). It is in danger: the branch of the others does not have it. If `k` is more than
 `depth`, a node that followed this branch would confirm a block that conflicts with it
-(`cut_rival`).
-
-Not part of the design and not measured. -/
+(`cut_rival`). -/
 
 namespace Consensus.Layers.LongestChain
 

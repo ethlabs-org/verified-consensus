@@ -81,6 +81,21 @@ is decided, prove it, pin its type and axioms in `ConsensusLeanTest/MilestoneAxi
 certified" wherever you mention it. Do not add its module to `milestone_statements_modules` in
 `scripts/boundaries.toml`: every closed statement of a module in that list must be in `Challenge.lean`.
 
+## If you change what a protocol can promise
+
+The layered model (`ConsensusLeanTest/Layers`, [`layers/DESIGN.md`](../layers/DESIGN.md)) has a generic layer that says what any
+protocol can promise: `Generic/Problem` and `Generic/Correct`. Three protocols of different kinds use it: Goldilocks,
+Simplex, which has rounds and no slots, and a longest-chain protocol, which has no votes. `Layers/Members` states what each
+of them promises.
+
+**A change of the generic layer has to work for all three.** Simplex and the longest chain are there for this: they show
+that nothing in the layer is made for Goldilocks. If one of the three no longer builds, change the generic layer again. Do
+not weaken the claim of that protocol, do not give it a copy of a generic definition, and do not make an exception for it.
+
+A new protocol at paper level gets a folder of its own under `ConsensusLeanTest/Layers`, with the protocol and its claim in
+`Level` and the proof in `Proof`, and a theorem in `Members`. Give it an entry under `[[independence]]`, like that of Simplex,
+and add its `Level` to `trusted_paths` and `readback_paths`.
+
 ## Register the new folders
 
 `scripts/check-boundaries.py` names most of what is missing. In `scripts/boundaries.toml`:
@@ -97,7 +112,7 @@ certified" wherever you mention it. Do not add its module to `milestone_statemen
 - An `[[exception]]` with a reason if you need a lemma file of another protocol. Prefer to move the lemma to
   `ProtocolBlocks`.
 
-Nothing is needed under `[[independence]]`: a new folder counts as fixed-set code by default.
+Nothing is needed under `[[independence]]` for an instance: a new folder of the library counts as fixed-set code by default.
 
 And outside it:
 

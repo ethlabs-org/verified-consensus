@@ -1,5 +1,5 @@
 module
-public import ConsensusLeanTest.Layers.Neutral.LongestChain
+public import ConsensusLeanTest.Layers.LongestChain.Level
 import Mathlib.Data.Fintype.Card
 import Mathlib.Order.Interval.Finset.Nat
 import Mathlib.Algebra.Order.BigOperators.Group.Finset
@@ -8,7 +8,7 @@ import Mathlib.Tactic.Ring
 
 public section
 
-/-! # A check of the claim about a longest-chain protocol
+/-! # The claim about the longest chain holds
 
 The guarantees hold for all types, `goesOn` and `lasts` at every depth, and `safeAgain` and
 `liveAgain` at every depth of at least 1. The situations occur (`occurs`, `occurs_again`,
@@ -26,9 +26,7 @@ more than the slots of the others.
 
 **Recovery and outages.** The count is the same if it takes only the lone slots in which the network
 works (`loneIn`, `Few`). After a disturbance they have to make up for all slots before it
-(`Healthy.few`), and in an outage for the slots of the others in it.
-
-Not part of the design and not measured. -/
+(`Healthy.few`), and in an outage for the slots of the others in it. -/
 
 namespace Consensus.Layers.LongestChain
 

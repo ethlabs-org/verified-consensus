@@ -87,7 +87,8 @@ Independence: each `[[independence]]` entry selects root modules (`surfaces`: th
   (FAIL[independence], with a shortest import path) if their whole import closure, walked over every direct
   import whatever the layer matrix, the exceptions and the reuse entries allow, holds a module under an `exclude` prefix. A
   surface outside protected_surfaces, a `modules` or `exclude` entry that meets no module, and an entry that
-  selects no module fail as config. boundaries.toml names the dynasty families once, in the entry "static" (every
+  selects no module fail as config. An entry with `modules` can have `only` in place of `exclude`: then the closure
+  may hold no project module outside the `only` prefixes, so a new folder is refused without being named. boundaries.toml names the dynasty families once, in the entry "static" (every
   library module outside them, both static surfaces and the trusted layers; Solution, which collects the certified
   theorems of both kinds, is no root); a second entry keeps the static Goldilocks surface and the trusted layers off
   ePBS.
@@ -110,7 +111,7 @@ LIB_KEYS = {"name", "default", "test_driver", "root_lists_all", "separate"}
 LAYER_KEYS = {"name", "prefixes", "allow", "trusted", "protected", "surface", "sorry", "expose", "may_import_roots",
               "may_import_all", "about"}
 EXCEPTION_KEYS = {"from", "to", "reason"}
-INDEPENDENCE_KEYS = {"name", "surfaces", "trusted", "modules", "outside", "exclude"}
+INDEPENDENCE_KEYS = {"name", "surfaces", "trusted", "modules", "outside", "exclude", "only"}
 REUSE_KEYS = {"name", "consumers", "modules", "reason"}
 
 def under(m, prefix):  # module-name prefix, component-wise: A covers A and A.x, not AB
@@ -321,7 +322,10 @@ def validate(cfg):  # the shape of boundaries.toml (FAIL[config] findings)
                 bad(f"{what}: {k} must be a nonempty list of names")
         if not (e.get("surfaces") or e.get("modules") or e.get("trusted") is True or e.get("outside") is True):
             bad(f"{what}: selects no root (surfaces, modules, trusted = true or outside = true)")
-        if not strings(e.get("exclude"), nonempty=True):
+        if "only" in e:
+            if "exclude" in e or e.get("outside") is True or not strings(e["only"], nonempty=True):
+                bad(f"{what}: only must be a nonempty list of module prefixes, without exclude and outside")
+        elif not strings(e.get("exclude"), nonempty=True):
             bad(f"{what}: exclude must be a nonempty list of module prefixes")
     entries = cfg.get("reuse", [])
     if not isinstance(entries, list) or not all(isinstance(e, dict) for e in entries):
@@ -581,7 +585,7 @@ def check(tree, cfg_path, lakefile, parse=deps_json, inventory_out=None, graph_o
     reuse_of, consumers = {}, {}
     # The two sides, from the [[independence]] excludes (no second list): consumers lie under an excluded prefix (a
     # dynasty or extension family), listed modules under none (the side the independence roots may reach).
-    excluded = [x for e in cfg.get("independence", []) for x in e["exclude"]]
+    excluded = [x for e in cfg.get("independence", []) for x in e.get("exclude", [])]
     for k, e in enumerate(reuse, 1):
         consumers[k] = e["consumers"]
         reach = set()  # the layers of the consumer modules: a listed module in one of them, or allowed to one, is redundant
@@ -804,19 +808,23 @@ def check(tree, cfg_path, lakefile, parse=deps_json, inventory_out=None, graph_o
         for x in e.get("surfaces", []):
             if x not in surfaces:
                 fails.append(f"FAIL[config] [[independence]] {name}: surface {x!r} is not in protected_surfaces")
-        for x in e.get("modules", []) + e["exclude"]:
+        exclude, only = e.get("exclude", []), e.get("only")
+        for x in e.get("modules", []) + exclude + (only or []):
             if not any(under(m, x) for m in owner):
                 fails.append(f"FAIL[config] [[independence]] {name}: {x} meets no module")
         starts = sorted(m for m in owner if m not in roots and (
             surface_of.get(m) in e.get("surfaces", []) or (e.get("trusted") is True and layer.get(m) in trusted)
             or any(under(m, x) for x in e.get("modules", []))
-            or (e.get("outside") is True and owner[m] in defaults and not any(under(m, x) for x in e["exclude"]))))
+            or (e.get("outside") is True and owner[m] in defaults and not any(under(m, x) for x in exclude))))
         if not starts:
             fails.append(f"FAIL[config] [[independence]] {name} selects no module"); continue
         path, todo = {s: [s] for s in starts}, list(starts)
         for m in todo:  # breadth-first (todo grows): each excluded module once, with a shortest path from a root
-            if (x := next((x for x in e["exclude"] if under(m, x)), None)):
+            if (x := next((x for x in exclude if under(m, x)), None)):
                 fails.append(f"FAIL[independence] {name}: {' -> '.join(path[m])} reaches the excluded {x}")
+                continue
+            if only and not any(under(m, x) for x in only):
+                fails.append(f"FAIL[independence] {name}: {' -> '.join(path[m])} is under no prefix of only")
                 continue
             for i in direct[m]:
                 if i in owner and i not in path:

@@ -1,6 +1,6 @@
 module
-public import ConsensusLeanTest.Layers.Generic.ModelChanging
-public import ConsensusLeanTest.Layers.Generic.ModelSame
+public import ConsensusLeanTest.Layers.Execution.ModelChanging
+public import ConsensusLeanTest.Layers.Execution.ModelSame
 
 @[expose] public section
 

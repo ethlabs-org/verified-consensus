@@ -1653,6 +1653,24 @@ surfaces = ["goldilocks"]
 trusted = true
 exclude = ["ConsensusLean.Instances.EpbsGoldilocks"]
 
+# The layered model (ConsensusLeanTest/Layers, layers/DESIGN.md). Its generic layer says what a protocol can promise and
+# imports no protocol: `only` lists all project modules that it may reach. Simplex and the longest chain reach the
+# generic layer and themselves, so nothing of Goldilocks and nothing of each other. A new protocol gets an entry here.
+[[independence]]
+name = "generic layer"
+modules = ["ConsensusLeanTest.Layers.Generic"]
+only = ["ConsensusLean.Init", "ConsensusLeanTest.Layers.Generic"]
+
+[[independence]]
+name = "Simplex"
+modules = ["ConsensusLeanTest.Layers.Simplex"]
+only = ["ConsensusLean.Init", "ConsensusLeanTest.Layers.Generic", "ConsensusLeanTest.Layers.Simplex"]
+
+[[independence]]
+name = "longest chain"
+modules = ["ConsensusLeanTest.Layers.LongestChain"]
+only = ["ConsensusLean.Init", "ConsensusLeanTest.Layers.Generic", "ConsensusLeanTest.Layers.LongestChain"]
+
 [checks]
 proofs_component_prefixes = ["ConsensusLean.Proofs",
                               "ConsensusLean.Instances.Goldilocks.Proofs",
@@ -1715,7 +1733,20 @@ trusted_paths = ["ConsensusLean/Init.lean",
                   "ConsensusLean/Instances/Goldilocks/TableRule",
                   "ConsensusLean/Instances/Goldilocks/DynastyRule",
                   "ConsensusLean/Instances/EpbsGoldilocks/TableHost.lean",
-                  "ConsensusLean/Instances/EpbsGoldilocks/DynastyCorrect.lean"]
+                  "ConsensusLean/Instances/EpbsGoldilocks/DynastyCorrect.lean",
+                  "ConsensusLeanTest/Layers/Generic",
+                  "ConsensusLeanTest/Layers/Members.lean",
+                  "ConsensusLeanTest/Layers/Chain/Problem.lean",
+                  "ConsensusLeanTest/Layers/Chain/Claims.lean",
+                  "ConsensusLeanTest/Layers/Plain/Text.lean",
+                  "ConsensusLeanTest/Layers/Paper/Level.lean",
+                  "ConsensusLeanTest/Layers/Paper/SlowLocks.lean",
+                  "ConsensusLeanTest/Layers/Paper/OneProposal.lean",
+                  "ConsensusLeanTest/Layers/Chain/LockRule.lean",
+                  "ConsensusLeanTest/Layers/Chain/Votes.lean",
+                  "ConsensusLeanTest/Layers/Combined/Today.lean",
+                  "ConsensusLeanTest/Layers/Simplex/Level.lean",
+                  "ConsensusLeanTest/Layers/LongestChain/Level.lean"]
 # The statement and spec files: the trusted_paths entries whose content defines what is proved. Every commit that
 # changes one carries a line `Fidelity read-back: PASS` (scripts/review-boundary.sh, united with the list at the
 # base). The rest of trusted_paths (Init, Core, ToMathlib, comparator.json, toolchain, manifest, review pins) needs
@@ -1737,7 +1768,20 @@ readback_paths = ["ConsensusLean/Spec.lean",
                   "ConsensusLean/Instances/Goldilocks/TableRule",
                   "ConsensusLean/Instances/Goldilocks/DynastyRule",
                   "ConsensusLean/Instances/EpbsGoldilocks/TableHost.lean",
-                  "ConsensusLean/Instances/EpbsGoldilocks/DynastyCorrect.lean"]
+                  "ConsensusLean/Instances/EpbsGoldilocks/DynastyCorrect.lean",
+                  "ConsensusLeanTest/Layers/Generic",
+                  "ConsensusLeanTest/Layers/Members.lean",
+                  "ConsensusLeanTest/Layers/Chain/Problem.lean",
+                  "ConsensusLeanTest/Layers/Chain/Claims.lean",
+                  "ConsensusLeanTest/Layers/Plain/Text.lean",
+                  "ConsensusLeanTest/Layers/Paper/Level.lean",
+                  "ConsensusLeanTest/Layers/Paper/SlowLocks.lean",
+                  "ConsensusLeanTest/Layers/Paper/OneProposal.lean",
+                  "ConsensusLeanTest/Layers/Chain/LockRule.lean",
+                  "ConsensusLeanTest/Layers/Chain/Votes.lean",
+                  "ConsensusLeanTest/Layers/Combined/Today.lean",
+                  "ConsensusLeanTest/Layers/Simplex/Level.lean",
+                  "ConsensusLeanTest/Layers/LongestChain/Level.lean"]
 
 [[exception]]
 from = ["ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.ProposerNodeFloorGuard"]

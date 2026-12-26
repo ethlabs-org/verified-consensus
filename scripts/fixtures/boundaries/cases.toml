@@ -2364,6 +2364,36 @@ trusted_paths = ["Fx/Init.lean", "Fx/ToMathlib", "Fx/Spec", "Fx/Statements", "Fx
 name = "static"
 exclude = ["Fx.Dyn"]'''], ['"Main", "Sol"]', '"Main", "Sol", "Inst", "Dyn"]']]
 
+# `only`: the closure of the roots holds no project module outside its prefixes. A listed closure passes,
+[IndependenceOnly]
+edit."boundaries.toml" = [['trusted_paths = ["Fx/Init.lean", "Fx/ToMathlib", "Fx/Spec", "Fx/Statements"]', '''trusted_paths = ["Fx/Init.lean", "Fx/ToMathlib", "Fx/Spec", "Fx/Statements"]
+
+[[independence]]
+name = "proofs"
+modules = ["Fx.Lemmas"]
+only = ["Fx.Init", "Fx.Spec", "Fx.Statements", "Fx.ToMathlib", "Fx.Lemmas"]''']]
+
+# one module outside it fails, although no entry names it,
+[IndependenceOnlyReaches]
+expect = "FAIL[independence] proofs: Fx.Lemmas.L -> Fx.ToMathlib.T is under no prefix of only"
+edit."boundaries.toml" = [['trusted_paths = ["Fx/Init.lean", "Fx/ToMathlib", "Fx/Spec", "Fx/Statements"]', '''trusted_paths = ["Fx/Init.lean", "Fx/ToMathlib", "Fx/Spec", "Fx/Statements"]
+
+[[independence]]
+name = "proofs"
+modules = ["Fx.Lemmas"]
+only = ["Fx.Init", "Fx.Lemmas"]''']]
+
+# and `only` next to `exclude` is refused.
+[IndependenceOnlyAndExclude]
+expect = "FAIL[config] [[independence]] proofs: only must be a nonempty list"
+edit."boundaries.toml" = [['trusted_paths = ["Fx/Init.lean", "Fx/ToMathlib", "Fx/Spec", "Fx/Statements"]', '''trusted_paths = ["Fx/Init.lean", "Fx/ToMathlib", "Fx/Spec", "Fx/Statements"]
+
+[[independence]]
+name = "proofs"
+modules = ["Fx.Lemmas"]
+only = ["Fx.Init", "Fx.Lemmas"]
+exclude = ["Fx.Spec"]''']]
+
 # An unknown key (a misspelt selector would check less).
 [IndependenceUnknownKey]
 expect = "FAIL[config] [[independence]] static: unknown key surface"

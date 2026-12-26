@@ -9,13 +9,13 @@ public import Mathlib.Order.Lattice.Nat
 
 /-! # Simplex: a protocol with a final ledger only
 
-Not Goldilocks. The protocol of Chan and Pass runs in iterations 1, 2, …, each with a leader. There
-are no slots: a node starts the next iteration as soon as it has seen the end of the last one. A
-quorum is at least two thirds of all validators. In iteration `h` a node votes once for a block of
-height `h`. It votes to skip `h` if the iteration has not ended 3 delays after the node started it,
-also if it voted for a block. And it votes to finalize `h` when the iteration ends, if it did not
-vote to skip. The rules leave a node a few choices that the paper does not, and the claim holds for
-each of them.
+One of the three protocols of the generic layer (`Layers/Members`). The protocol of Chan and Pass
+runs in iterations 1, 2, …, each with a leader. There are no slots: a node starts the next iteration
+as soon as it has seen the end of the last one. A quorum is at least two thirds of all validators.
+In iteration `h` a node votes once for a block of height `h`. It votes to skip `h` if the iteration
+has not ended 3 delays after the node started it, also if it voted for a block. And it votes to
+finalize `h` when the iteration ends, if it did not vote to skip. The rules leave a node a few
+choices that the paper does not, and the claim holds for each of them.
 
 Nothing is said about repeated or invented transactions. -/
 

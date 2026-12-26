@@ -8,10 +8,11 @@ public import Mathlib.Order.Cover
 
 /-! # A longest-chain protocol: an available ledger only
 
-Not Goldilocks. In a slot nobody, one or several validators may make a block. An honest one builds
-on the longest chain it knows. A block is confirmed when `depth` blocks are on top of it. There are
-no votes, no committees and no quorums. Safety rests on who was drawn, and on every awake node
-having all that awake honest nodes had before (`Sleepy`).
+One of the three protocols of the generic layer (`Layers/Members`). In a slot nobody, one or several
+validators may make a block. An honest one builds on the longest chain it knows. A block is
+confirmed when `depth` blocks are on top of it. There are no votes, no committees and no quorums.
+Safety rests on who was drawn, and on every awake node having all that awake honest nodes had before
+(`Sleepy`).
 
 Transactions come from outside (`Intake`): what users gave each node, and what each node has. That
 an honest maker includes what it has is a rule (`Includes`). That a transaction reaches the makers

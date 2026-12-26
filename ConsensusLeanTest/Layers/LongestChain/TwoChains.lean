@@ -1,5 +1,5 @@
 module
-public import ConsensusLeanTest.Layers.Check.LongestChain
+public import ConsensusLeanTest.Layers.LongestChain.Proof
 import Mathlib.Order.Interval.Finset.Nat
 import Mathlib.Tactic.Ring
 
@@ -19,9 +19,7 @@ Alice and Bob are honest, and each has a chain. The slots repeat in threes.
   on each chain. They show the one on Bob's chain and keep back the one on Alice's.
 - The third slot is Bob's. He wakes up to two chains of one height, follows his own and makes a
   block on it. Now the others show the block that they kept back, and the chains are equally high
-  again.
-
-Not part of the design and not measured. -/
+  again. -/
 
 namespace Consensus.Layers.LongestChain
 

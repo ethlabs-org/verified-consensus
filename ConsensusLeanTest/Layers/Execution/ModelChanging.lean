@@ -1,5 +1,5 @@
 module
-public import ConsensusLeanTest.Layers.Generic.Model
+public import ConsensusLeanTest.Layers.Execution.Model
 public import ConsensusLean.Spec.Dynamic.Correct
 
 @[expose] public section

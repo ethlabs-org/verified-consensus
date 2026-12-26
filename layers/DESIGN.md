@@ -10,7 +10,7 @@ Goldilocks, are built from it in small steps. Three prototypes were built and co
 
 **1. The problem** (`Generic/Problem`, `Generic/Correct`). What a correct protocol for Ethereum is: guarantees over what
 users see of a run. A ledger is safe, live, recovers, lasts through an outage, or is never taken back. It names no slots,
-proposers, committees, votes, locks or messages. `Generic/ModelSame` proves that for today's execution model it says
+proposers, committees, votes, locks or messages. `Execution/ModelSame` proves that for today's execution model it says
 what `ConsensusLean/Spec/Correct` says.
 
 **2. Protocols, in families.** A family is a kind of protocol whose claims are proved once, from laws. It fixes something
@@ -20,7 +20,24 @@ about the protocol, and says so. The families are independent of each other:
 | --- | --- | --- |
 | Voting chain | one vote per validator and slot, a result per slot, locks | Goldilocks at paper level and all its variants, the chain of ePBS |
 | Finality gadget | heights, quorums that meet | fixed or changing validator sets |
-| Longest chain, rounds with quorums | see `Neutral/` | a longest-chain protocol and Simplex, both with their claims proved; they show that the problem layer does not favour Goldilocks |
+| Rounds with quorums | rounds without slots, each with a leader | Simplex (`Simplex/`) |
+| Longest chain | a lottery for each slot, no votes | a longest-chain protocol (`LongestChain/`) |
+
+**Goldilocks, Simplex and the longest chain are full members.** All three have a text, a claim in the words of the problem
+layer and a proof, and `Members` states what each promises. Simplex and the longest chain stay at paper level. They are there
+to keep the problem layer honest: what only suits Goldilocks cannot be said in it, because the other two could not claim it.
+
+Today's execution model as a world (`Execution/Model`) is not part of the problem layer: it is made for protocols whose
+duties have fixed times, and neither Simplex nor the longest chain fits it.
+
+- **A change of the problem layer has to work for all three.** It may not pass by a weaker claim of one of them, by a copy
+  of a generic definition for one of them, or by an exception.
+- A change of a claim of any of the three is a change of a statement, and gets the same review: the files are listed in
+  `trusted_paths` and `readback_paths` of `scripts/boundaries.toml`, with all of `Generic/`.
+- CI builds all three on every change. `scripts/check-boundaries.py` checks that the problem layer imports nothing else of the
+  project, and that Simplex and the longest chain import only the problem layer (`only` under `[[independence]]`).
+- What CI cannot see: a new guarantee in the problem layer that only Goldilocks claims, or an edit of the check itself. Both
+  are visible in the diff, and a reviewer has to ask for the other two.
 
 Optimistic confirmation, which confirms before the end of a slot, is a part of the voting chain: its locks act early and
 then join the others (`layers/OPTIMISTIC.md`). A protocol that votes twice in a slot may need a family of its own. It reuses the
