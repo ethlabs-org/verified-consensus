@@ -178,7 +178,7 @@ private theorem Pools.congr {A A' : ACState sp.n} {t : Time} (h : Pools A t)
 end Handlers
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V} {S : Setup}
-  {rho : Run (compiled (goldilocks S)) E} {hn : 1 ≤ Fintype.card V}
+  {rho : Run (compiled (goldilocks S)) E} {hn : 1 ≤ Fintype.card V} {on : Bool}
 
 /-! ## Steps -/
 
@@ -311,7 +311,7 @@ theorem SameVotes.twice (h : SameVotes rho hn A.entries votes) (hp : Pools A t)
       (h.pool hp hT s x _).2 (hs z hz.1 hz.2 ▸ hz.1), fun e => hne ?_⟩
     rw [hs y hy.1 hy.2, hs z hz.1 hz.2, show y.head = z.head from congrArg Name.root e]
 
-variable [Ordered S rho hn] {c W η : Time} (m : TodayCalls.State (protocol S rho hn c W η))
+variable [Ordered S rho hn] {c W η : Time} (m : TodayCalls.State (protocol S rho hn c W η on))
 
 theorem tryEarly_eq {P : TodayCalls.Parts V (Name S rho hn)} (m : TodayCalls.State P)
     (T : Nat) : ∃ v l, m.tryEarly T = { m with voted := v, locks := l } := by
@@ -399,7 +399,7 @@ theorem SameVotes.admit (h0 : 0 ≤ t) (hT : Within E T t) (hp : Pools A t)
 /-- **All votes of a call**, and what they leave as it is. -/
 private theorem SameVotes.foldl (h0 : 0 ≤ t) (hT : Within E T t)
     (l : List (Vote (Fintype.card V))) :
-    ∀ {A : ACState (params (E := E) S hn).n} {m : TodayCalls.State (protocol S rho hn c W η)},
+    ∀ {A : ACState (params (E := E) S hn).n} {m : TodayCalls.State (protocol S rho hn c W η on)},
       Pools A t → SameVotes rho hn A.entries m.votes →
         let m' := (l.map (voteCall S rho hn)).foldl (TodayCalls.State.take T) m
         SameVotes rho hn (l.foldl (admitVote (params (E := E) S hn) · t ·) A).entries m'.votes ∧
@@ -422,7 +422,7 @@ section Run
 variable {y : Fin (Fintype.card V)} {k : Nat}
 
 /-- A call of the chain part. -/
-theorem ac_cut (hc : Clean S rho) {ℓ : ACLabel (goldilocksNode (params (E := E) S hn))}
+theorem ac_cut (hc : Clean S rho on) {ℓ : ACLabel (goldilocksNode (params (E := E) S hn))}
     (hℓ : (simTraceAt S rho hn).CallAt y k (.ac ℓ)) :
     ℓ.frame = ((simTraceAt S rho hn).state y k).fg.toFrame ∧
       (goldilocksNode (params (E := E) S hn)).step y ((simTraceAt S rho hn).state y k).ac ℓ.frame
@@ -434,7 +434,7 @@ theorem ac_cut (hc : Clean S rho) {ℓ : ACLabel (goldilocksNode (params (E := E
   exact ⟨h.1, h.2.1, h.2.2.1⟩
 
 /-- Any other cut leaves the chain part as it is. -/
-theorem ac_same (hc : Clean S rho)
+theorem ac_same (hc : Clean S rho on)
     (hno : ∀ ℓ, ¬ (simTraceAt S rho hn).CallAt y k (.ac ℓ)) :
     ((simTraceAt S rho hn).state y (k + 1)).ac = ((simTraceAt S rho hn).state y k).ac := by
   by_cases hx : ∃ c, (simTraceAt S rho hn).CallAt y k c
@@ -458,7 +458,7 @@ theorem ac_same (hc : Clean S rho)
       · exact h.2.2
 
 /-- A cut that accepts no block leaves the blocks and the root as they are. -/
-theorem fg_same (hc : Clean S rho)
+theorem fg_same (hc : Clean S rho on)
     (hno : ∀ B, ¬ (simTraceAt S rho hn).AcceptAt y k B) :
     ((simTraceAt S rho hn).state y (k + 1)).fg.toFrame =
       ((simTraceAt S rho hn).state y k).fg.toFrame := by
@@ -496,7 +496,7 @@ theorem ac_start : ∃ f, ((simTraceAt S rho hn).state y 0).ac =
   exact S.vote.installVote_eq_mayVote _ _
 
 /-- **The pools of a node** hold votes of their slot, which came before now. -/
-theorem pools (hc : Clean S rho) (i : Nat) {t : Time}
+theorem pools (hc : Clean S rho on) (i : Nat) {t : Time}
     (h1 : ∀ j < i, (simTraceAt S rho hn).IsCall y j → (simTraceAt S rho hn).time j ≤ t) :
     Pools ((simTraceAt S rho hn).state y i).ac t := by
   induction i with
@@ -523,7 +523,7 @@ theorem pools (hc : Clean S rho) (i : Nat) {t : Time}
         (h1 i i.lt_succ_self ⟨_, hℓ⟩) _).congr hs
 
 /-- The last restart was before now. -/
-theorem restart_le (hc : Clean S rho) (i : Nat) {t : Time}
+theorem restart_le (hc : Clean S rho on) (i : Nat) {t : Time}
     (h1 : ∀ j < i, (simTraceAt S rho hn).IsCall y j → (simTraceAt S rho hn).time j ≤ t) :
     ((simTraceAt S rho hn).state y i).ac.restartTime ≤ (t : WithBot Time) := by
   induction i with
@@ -546,7 +546,7 @@ theorem restart_le (hc : Clean S rho) (i : Nat) {t : Time}
     · rwa [(step_votes y _ ℓ.frame _ ℓ.call hr).2.1]
 
 /-- After a restart, the last restart is not before it. -/
-theorem restart_ge (hc : Clean S rho) {j i : Nat} (hj : (simTraceAt S rho hn).RestartAt y j)
+theorem restart_ge (hc : Clean S rho on) {j i : Nat} (hj : (simTraceAt S rho hn).RestartAt y j)
     (hji : j < i) : ((simTraceAt S rho hn).time j : WithBot Time) ≤
       ((simTraceAt S rho hn).state y i).ac.restartTime := by
   have key : ∀ {k ℓ}, (simTraceAt S rho hn).CallAt y k (.ac ℓ) → ℓ.call = .restart →
@@ -575,7 +575,7 @@ theorem restart_ge (hc : Clean S rho) {j i : Nat} (hj : (simTraceAt S rho hn).Re
       exact ih.trans_eq hs.symm
 
 /-- The cut after one that accepts a block hands the block to the chain part. -/
-theorem accept_next (hc : Clean S rho) {B : Blk (params (E := E) S hn)}
+theorem accept_next (hc : Clean S rho on) {B : Blk (params (E := E) S hn)}
     (ha : (simTraceAt S rho hn).AcceptAt y k B) :
     ∃ ℓ, (simTraceAt S rho hn).CallAt y (k + 1) (.ac ℓ) ∧ ℓ.call = .block B ∧
       (simTraceAt S rho hn).time (k + 1) = (simTraceAt S rho hn).time k := by
@@ -614,7 +614,7 @@ private theorem frame_accept {P : Goldilocks.Params} {ACP : Type} {acp₀ : ACP}
   · exact (congrFun (congrFun hA' _) _).mp h.2.1
 
 /-- A block is accepted when its slot has started. -/
-theorem start_le (hc : Clean S rho) {A : Blk (params (E := E) S hn)}
+theorem start_le (hc : Clean S rho on) {A : Blk (params (E := E) S hn)}
     (ha : (simTraceAt S rho hn).AcceptAt y k A) :
     time E (4 * A.slot) ≤ (simTraceAt S rho hn).time k := by
   have h := (simTraceAt_cutLaw S rho hn hc.valid _ _ _ ha).1
@@ -627,7 +627,7 @@ theorem start_le (hc : Clean S rho) {A : Blk (params (E := E) S hn)}
 
 /-- **A block of the frame has a time before now, and after the start of its slot**, unless the node
 has just accepted it, and the chain part gets it next. -/
-theorem stamps (hc : Clean S rho) (i : Nat) {t : Time}
+theorem stamps (hc : Clean S rho on) (i : Nat) {t : Time}
     (h1 : ∀ j < i, (simTraceAt S rho hn).IsCall y j → (simTraceAt S rho hn).time j ≤ t) :
     ∀ A ∈ ((simTraceAt S rho hn).state y i).fg.toFrame.tree,
       (((simTraceAt S rho hn).state y i).ac.blockStamp A.root ≤ ETime.of t ∧
@@ -735,15 +735,18 @@ variable [Ordered S rho hn]
 which they voted. Of the blocks, only those at or above the root have the same time: a restart of
 today's node gives the others no time. No rule reads these. -/
 structure SameTimes (c W η : Time) (n : NodeState (goldilocksNode (params (E := E) S hn)))
-    (m : TodayCalls.State (protocol S rho hn c W η)) : Prop where
+    (m : TodayCalls.State (protocol S rho hn c W η on)) : Prop where
   votes : SameVotes rho hn n.ac.entries m.votes
   came : ∀ a ∈ m.known.chains, m.known.root ≤ a → ∀ T > m.since,
     m.came a ≤ T ↔ n.ac.blockStamp a.root < AC.ETime.of (time E T)
   since : m.since = 0 ∧ n.ac.restartTime = ⊥ ∨ ∃ t : Time, n.ac.restartTime = (t : WithBot Time) ∧
     time E m.since - E.ΔAC < t ∧ t ≤ time E m.since ∧ 0 < t
 
+/-- With the switch off there is no rule for confirming early. -/
+instance {c W η : Time} : Fact ((protocol S rho hn c W η).early = none) := ⟨rfl⟩
+
 variable {c W η : Time} {v : V} {T k : Nat} {B : Blk (params (E := E) S hn)}
-  {m : TodayCalls.State (protocol S rho hn c W η)}
+  {m : TodayCalls.State (protocol S rho hn c W η on)}
 
 theorem act_eq {P : TodayCalls.Parts V (Name S rho hn)} (m : TodayCalls.State P) (T : Nat) :
     ∃ v l r, m.act T = { m with voted := v, locks := l, result := r } := by
@@ -764,7 +767,7 @@ theorem callsOf_ac {ℓ : ACLabel (goldilocksNode (params (E := E) S hn))}
 /-- **The nodes start with the same votes and times.** -/
 theorem times_start (c W η : Time) (v : V) :
     SameTimes c W η ((simTraceAt S rho hn).state (rho.ownKey v) 0)
-      ((run S rho hn c W η).state v 0) := by
+      ((run S rho hn c W η on).state v 0) := by
   obtain ⟨f, e⟩ := ac_start (S := S) (rho := rho) (hn := hn) (y := rho.ownKey v)
   refine ⟨?_, ?_, ?_⟩ <;> rw [e]
   · exact fun s x X T => ⟨fun h => h.elim, fun ⟨_, h, _⟩ => absurd h List.not_mem_nil⟩
@@ -776,7 +779,7 @@ theorem times_start (c W η : Time) (v : V) :
   · exact .inl ⟨rfl, rfl⟩
 
 /-- A call of the chain part that is no restart. -/
-private theorem times_call (hc : Clean S rho)
+private theorem times_call (hc : Clean S rho on)
     {ℓ : ACLabel (goldilocksNode (params (E := E) S hn))}
     (hℓ : (simTraceAt S rho hn).CallAt (rho.ownKey v) k (.ac ℓ)) (hr : ℓ.call ≠ .restart)
     (hT : Within E T ((simTraceAt S rho hn).time k))
@@ -805,7 +808,7 @@ private theorem times_call (hc : Clean S rho)
 
 /-- **The tick keeps votes and times**, as in `CallsAgree.tick`. A vote that it casts has the time
 of the tick, and so it is the first call of the next step. -/
-theorem times_tick (hc : Clean S rho) {ℓ : ACLabel (goldilocksNode (params (E := E) S hn))}
+theorem times_tick (hc : Clean S rho on) {ℓ : ACLabel (goldilocksNode (params (E := E) S hn))}
     (hℓ : (simTraceAt S rho hn).CallAt (rho.ownKey v) k (.ac ℓ)) (ht : ℓ.call = .tick)
     (he : (simTraceAt S rho hn).time k = time E T)
     (h : SameTimes c W η ((simTraceAt S rho hn).state (rho.ownKey v) k) m) :
@@ -834,7 +837,7 @@ theorem InStep.within (hT : InStep S rho hn v T k)
 
 /-- **Any call without a block keeps votes and times**, as in `CallsAgree.other`. A restart leaves
 no votes, and gives the time of the restart to each block at or above the root. -/
-theorem times_other (hc : Clean S rho) (hT : InStep S rho hn v T k)
+theorem times_other (hc : Clean S rho on) (hT : InStep S rho hn v T k)
     (hno : ∀ B, ¬ (simTraceAt S rho hn).AcceptAt (rho.ownKey v) k B)
     (hl : ∀ ℓ, (simTraceAt S rho hn).label k = some (.ac ℓ) →
       ℓ.call ≠ .tick ∧ ∀ B, ℓ.call ≠ .block B)
@@ -949,7 +952,7 @@ theorem learn_grows {B : Type} [PartialOrder B] [OrderBot B] (x : TodayCalls.Tex
   · exact key fun h => h.1.le
 
 /-- **Taking a block keeps votes and times**, as in `CallsAgree.block`. -/
-theorem times_block (hc : Clean S rho) (hT : InStep S rho hn v T k)
+theorem times_block (hc : Clean S rho on) (hT : InStep S rho hn v T k)
     (ha : (simTraceAt S rho hn).AcceptAt (rho.ownKey v) k B)
     (hk : SameKnown ((simTraceAt S rho hn).state (rho.ownKey v) k) m.known)
     (h : SameTimes c W η ((simTraceAt S rho hn).state (rho.ownKey v) k) m) :
@@ -965,9 +968,9 @@ theorem times_block (hc : Clean S rho) (hT : InStep S rho hn v T k)
       came := Function.update m.came ⟨B.root⟩ T, voted := u, locks := l } := by
     unfold TodayCalls.State.take
     dsimp only
-    rw [ite_eq_right (show ¬ TodayCalls.Refuses (protocol S rho hn c W η).text m.known _ _ from
+    rw [ite_eq_right (show ¬ TodayCalls.Refuses (protocol S rho hn c W η on).text m.known _ _ from
       not_refuses hc hT ha hk)]
-    exact tryEarly_eq _ T
+    exact tryEarly_eq (P := protocol S rho hn c W η on) _ T
   obtain ⟨g1, g2, g3, g4, s2, s3, -⟩ := times_call (T := T) hc hℓ (by rw [hb]; exact nofun)
     (ht ▸ hw) (m := m.take T (.block ⟨B.root⟩)) (by rw [e, hac]; exact h.votes)
   rw [List.foldl_cons]

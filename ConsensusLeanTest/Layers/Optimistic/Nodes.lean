@@ -105,12 +105,33 @@ noncomputable def nodes (k c : Nat) (committee : Nat → Set V) (x : TodayCalls.
     early := some (check (addsUp k c) size committee x.rank) }
 
 /-- **The protocol of a node with the switch.** For either value it is by definition one of the two,
-`nodes` or `TodayCalls.goldilocks`. -/
+`nodes` or `TodayCalls.goldilocks`. Both keep their locks in the same form (`Node.LockState`), so it
+is written out part by part. -/
 noncomputable abbrev nodesIf (on : Bool) (k c : Nat) (committee : Nat → Set V)
     (x : TodayCalls.Text V B) : TodayCalls.Parts V B :=
-  match on with
-  | true => nodes k c committee x
-  | false => TodayCalls.goldilocks k c committee x
+  let size := fun (_ : Nat) (A : Set V) => A.ncard
+  let writes := (Today.locks size committee k c).writes
+  { text := x
+    keeper :=
+      { State := LockState B
+        init := ⟨fun _ => none, ∅⟩
+        binds := match on with
+          | true => (keeper size committee k writes).binds
+          | false => (keeperIn k writes size committee).binds
+        holds := fun st s => {L | ∃ i, (i, L) ∈ st.locks ∧ s ≤ L.last}
+        move := match on with
+          | true => (keeper size committee k writes).move
+          | false => (keeperIn k writes size committee).move
+        write := match on with
+          | true => (keeper size committee k writes).write
+          | false => (keeperIn k writes size committee).write
+        restart := fun st => { st with results := fun _ => none } }
+    early := match on with
+      | true => some (check (addsUp k c) size committee x.rank)
+      | false => none }
+
+theorem nodesIf_on : @nodesIf V B _ _ true = nodes := rfl
+theorem nodesIf_off : @nodesIf V B _ _ false = TodayCalls.goldilocks := rfl
 
 end Consensus.Layers.Optimistic
 end

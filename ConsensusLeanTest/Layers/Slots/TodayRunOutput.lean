@@ -249,7 +249,7 @@ theorem count_at [Ordered S rho hn] {c W η : Time} (hc : Clean S rho) {v : V} {
       unfold resultOf
       rw [hG]
       rfl
-    rw [hm, ← conflicts_iff hs h.locks hin hsl hC]
+    rw [hm, ← conflicts_iff hs h.locks hin hsl rfl hC]
     dsimp only
     rw [hres]
     constructor

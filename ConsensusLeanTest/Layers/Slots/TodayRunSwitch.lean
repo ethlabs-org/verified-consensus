@@ -48,7 +48,12 @@ noncomputable def outcomeOf : (on : Bool) → TodayCalls.Run (protocol S rho hn 
 
 /-- **What is claimed of the run.** Without optimistic confirmation this is what
 `TodayCalls.Claims` says, and with it what `Optimistic.NodeClaims` says. The size of a committee is
-the engine's number. -/
+the engine's number.
+
+With optimistic confirmation safety too needs the others to be fewer than half of each committee.
+**This asks nothing new of good slots**: there voters outnumber the others, and both are members.
+Only the slot after the last good one needs it, since a voter can confirm a block early on the votes
+of its own slot just before it votes (`Optimistic.Claims`). -/
 def Keeps : (on : Bool) → TodayCalls.Run (protocol S rho hn c W η on) → Prop
   | false, r =>
     let few := ∀ s, 2 * (r.others s).ncard < (params (E := E) S hn).committeeSize

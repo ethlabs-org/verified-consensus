@@ -21,13 +21,13 @@ open Consensus Model Shape Blocks Goldilocks Goldilocks.AsChainShape Goldilocks.
 open Chain Framed
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V} {S : Setup}
-  {rho : Run (compiled (goldilocks S)) E} {hn : 1 ≤ Fintype.card V} [Ordered S rho hn]
+  {rho : Run (compiled (goldilocks S)) E} {hn : 1 ≤ Fintype.card V} {on : Bool} [Ordered S rho hn]
   {c Y η : Time} {n : NodeState (goldilocksNode (par E S hn))}
-  {m : TodayCalls.State (protocol S rho hn c Y η)} {j : Nat}
+  {m : TodayCalls.State (protocol S rho hn c Y η on)} {j : Nat}
 
 /-- What a node here counts for slot `j`: all votes that it has, and in time those of them that it
 could resolve within two delays. -/
-@[expose] def countLook (m : TodayCalls.State (protocol S rho hn c Y η)) (j : Nat) :
+@[expose] def countLook (m : TodayCalls.State (protocol S rho hn c Y η on)) (j : Nat) :
     Look V (Name S rho hn) :=
   { all := Node.by' (m.votes j) (4 * j + 6)
     resolved := (m.had j 2 (4 * j + 6)).resolved
@@ -107,7 +107,7 @@ theorem count_eq (hs : Sees S rho hn n.fg.toFrame m.known)
     (hv : SameView j (countLook m j) (countView n.ac n.fg.toFrame j)) :
     m.count j = { m with
       result := resultOf n j
-      locks := (protocol S rho hn c Y η).keeper.write m.locks m.limits j
+      locks := (protocol S rho hn c Y η on).keeper.write m.locks m.limits j
         ⟨(countLook m j).resolved, (countLook m j).all, resultOf n j⟩ } := by
   classical
   have hF : ∀ B ∈ n.fg.toFrame.tree, n.fg.toFrame.Anc n.fg.toFrame.F B := hs.ok.rooted.2

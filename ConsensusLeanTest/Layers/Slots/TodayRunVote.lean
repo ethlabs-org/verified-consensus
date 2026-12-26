@@ -1,5 +1,5 @@
 module
-public import ConsensusLeanTest.Layers.Slots.TodayRunLocks
+public import ConsensusLeanTest.Layers.Slots.TodayRunCount
 public import ConsensusLeanTest.Layers.Slots.TodayRunOrder
 public import ConsensusLeanTest.Layers.Slots.TodayRunReads
 public import ConsensusLeanTest.Layers.Slots.TodayVoting
@@ -162,9 +162,9 @@ variable [Ordered S rho hn]
 /-- What is known of today's locks stays true when a node looks for a vote. -/
 theorem LocksIn.tryVote {K : Known (Name S rho hn)} (hs : Sees S rho hn Φ K)
     (ho : S.optimistic = false)
-    (h : ∀ s, (par E S hn).slot t = s + 1 → t ≤ time E (4 * s + 5) → LocksIn rho s A)
-    {j : Nat} (hj : LocksIn rho j A) :
-    LocksIn rho j (AC.tryVote (par E S hn) y A Φ t).1 := by
+    (h : ∀ s, (par E S hn).slot t = s + 1 → t ≤ time E (4 * s + 5) → LocksIn rho false s A)
+    {j : Nat} (hj : LocksIn rho false j A) :
+    LocksIn rho false j (AC.tryVote (par E S hn) y A Φ t).1 := by
   obtain ⟨h1, ⟨-, e⟩ | ⟨hr, h2, -⟩⟩ := tryVote_cases (y := y) (A := A) (Φ := Φ) (t := t) ho
   · rwa [e]
   cases hsl : (par E S hn).slot t with
@@ -178,8 +178,9 @@ theorem LocksIn.tryVote {K : Known (Name S rho hn)} (hs : Sees S rho hn Φ K)
     have e5 := ts_time (E := E) S hn (s + 1) 1
     rw [Nat.cast_one, one_mul] at e5
     have hin := h s hsl (ht.trans (e5.trans (congrArg _ (by ring))).le)
-    refine hj.moved hs (movesTo_few hs (AC.mergedVoteView (par E S hn) A Φ (s + 1)) s) h1
-      fun l' hl' => ?_
+    refine hj.moved hs (fun i B hB => ((movesTo_vote (on := false) hs
+      (AC.mergedVoteView (par E S hn) A Φ (s + 1)) s i).back B hB).1)
+        (voteMove_compatible hs _ s) h1 fun l' hl' => ?_
     rw [h2, AC.voteUnlock, hsl, show (((s + 1 : Nat) : Int) - 1) = (s : Nat) by push_cast; ring,
       mem_unlock hs.ok hin.slot] at hl'
     obtain ⟨l, hl, B, hB, e, -, e'⟩ := hl'
@@ -248,18 +249,18 @@ structure Kept (S : Setup) (rho : Run (compiled (goldilocks S)) E) (hn : 1 ≤ F
     [Ordered S rho hn] (y : Fin (Fintype.card V)) (k : Nat) : Prop where
   locks : ∀ j, (∀ i < k, ∀ ℓ, (simTraceAt S rho hn).CallAt y i (.ac ℓ) → ℓ.call = .tick →
     (simTraceAt S rho hn).time i < countTime E j) →
-      LocksIn rho j ((simTraceAt S rho hn).state y k).ac
+      LocksIn rho false j ((simTraceAt S rho hn).state y k).ac
   neg : ∀ i < 0, ((simTraceAt S rho hn).state y k).ac.saved i = none
   known : ∀ i R, ((simTraceAt S rho hn).state y k).ac.saved i = some R →
     ∃ B ∈ ((simTraceAt S rho hn).state y k).fg.tree, B.root = R
 
-theorem LocksIn.congr {j : Nat} {A A' : AC.ACState (par E S hn).n} (h : LocksIn rho j A)
-    (h1 : A'.locks = A.locks) (h2 : A'.saved = A.saved) : LocksIn rho j A' :=
+theorem LocksIn.congr {j : Nat} {A A' : AC.ACState (par E S hn).n} (h : LocksIn rho false j A)
+    (h1 : A'.locks = A.locks) (h2 : A'.saved = A.saved) : LocksIn rho false j A' :=
   ⟨h1 ▸ h.slot, h1 ▸ h.expiry, h2.symm ▸ h1.symm ▸ h.below, h1.symm ▸ h.chain⟩
 
-theorem LocksIn.mono {j j' : Nat} {A : AC.ACState (par E S hn).n} (h : LocksIn rho j A)
-    (hj : j ≤ j') : LocksIn rho j' A :=
-  ⟨fun l hl => (h.slot l hl).trans_le hj, h.expiry, h.below, h.chain⟩
+theorem LocksIn.mono {j j' : Nat} {A : AC.ACState (par E S hn).n} (h : LocksIn rho false j A)
+    (hj : j ≤ j') : LocksIn rho false j' A :=
+  ⟨fun ho l hl => (h.slot ho l hl).trans_le hj, h.expiry, h.below, h.chain⟩
 
 /-- **It holds along the run.** -/
 theorem kept (hc : Clean S rho) (y : Fin (Fintype.card V)) (k : Nat) : Kept S rho hn y k := by
@@ -267,9 +268,9 @@ theorem kept (hc : Clean S rho) (y : Fin (Fintype.card V)) (k : Nat) : Kept S rh
   | zero =>
     obtain ⟨f, e⟩ := ac_start (S := S) (rho := rho) (hn := hn) (y := y)
     refine ⟨fun j _ => ⟨?_, ?_, ?_, ?_⟩, ?_, ?_⟩ <;> rw [e]
+    · exact fun _ _ h => h.elim
     · exact fun _ h => h.elim
-    · exact fun _ h => h.elim
-    · exact fun _ h => h.elim
+    · exact fun _ _ h => h.elim
     · exact fun _ h => h.elim
     · exact fun _ _ => rfl
     · exact fun _ _ h => nomatch h
@@ -286,7 +287,7 @@ theorem kept (hc : Clean S rho) (y : Fin (Fintype.card V)) (k : Nat) : Kept S rh
       · rw [Trace.state_succ_of_not _ fun c hc => hx ⟨c, hc⟩]
     have hold : ∀ j, (∀ i < k + 1, ∀ ℓ, (simTraceAt S rho hn).CallAt y i (.ac ℓ) → ℓ.call = .tick →
         (simTraceAt S rho hn).time i < countTime E j) →
-          LocksIn rho j ((simTraceAt S rho hn).state y k).ac :=
+          LocksIn rho false j ((simTraceAt S rho hn).state y k).ac :=
       fun j hj => ih.locks j fun i hi => hj i (hi.trans k.lt_succ_self)
     -- a call that changes no locks and no results
     have same (h1 : ((simTraceAt S rho hn).state y (k + 1)).ac.locks =
@@ -657,7 +658,7 @@ structure Looks (s : Nat) (t : Time) (n : NodeState (goldilocksNode (par E S hn)
   locks : SameLocks c Y η n (4 * s + 5) m
   voted : SameVoted n m
   sees : Sees S rho hn n.fg.toFrame m.known
-  locksIn : LocksIn rho s n.ac
+  locksIn : LocksIn rho false s n.ac
   stamps : StampsGrow n.ac n.fg.toFrame
   pool : ∀ σ, ∀ v ∈ n.ac.pool σ, rho.key v.val ∈ (today S rho c Y η).committee σ
   slot : (par E S hn).slot t = s + 1

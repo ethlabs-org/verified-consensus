@@ -33,12 +33,12 @@ open Consensus Model Shape Blocks Goldilocks Goldilocks.AsChainShape Goldilocks.
 open Goldilocks.Store ProtocolBlocks
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V} {S : Setup}
-  {rho : Run (compiled (goldilocks S)) E} {hn : 1 ≤ Fintype.card V}
+  {rho : Run (compiled (goldilocks S)) E} {hn : 1 ≤ Fintype.card V} {on : Bool}
 
 /-! ## Stores of honest nodes -/
 
 /-- The store of an honest node is one that today's handlers reach. -/
-theorem reachable (hc : Clean S rho) {y : Fin (Fintype.card V)} {i : Nat} {t : Time} (h0 : 0 ≤ t)
+theorem reachable (hc : Clean S rho on) {y : Fin (Fintype.card V)} {i : Nat} {t : Time} (h0 : 0 ≤ t)
     (h1 : ∀ k < i, (simTraceAt S rho hn).time k ≤ t) (h2 : y ∈ honestKeysAt S rho t) :
     ((simTraceAt S rho hn).state y i).fg.Reachable
       (goldilocksNode (params (E := E) S hn)).genesisPayload :=
@@ -46,7 +46,7 @@ theorem reachable (hc : Clean S rho) {y : Fin (Fintype.card V)} {i : Nat} {t : T
     (simTraceAt_goldilocksRun S rho hn ⟨hc.valid, hc.signed⟩) h0 h1 h2
 
 /-- Among the blocks that honest nodes held, a root names one block, and slots grow. -/
-theorem coherent (hc : Clean S rho) : Coherent (held S rho hn) :=
+theorem coherent (hc : Clean S rho on) : Coherent (held S rho hn) :=
   Compose.Growing.honest_blocks_coherent_local
     (simTraceAt_goldilocksRun S rho hn ⟨hc.valid, hc.signed⟩).toLocalRun
     (noCollRun_simTraceAt S rho hn hc.valid hc.digests)
@@ -58,18 +58,18 @@ private structure Good (S : Setup) (rho : Run (compiled (goldilocks S)) E)
   reachable : st.Reachable (goldilocksNode (params (E := E) S hn)).genesisPayload
   sub : st.tree ⊆ held S rho hn
 
-private theorem good (hc : Clean S rho) {y : Fin (Fintype.card V)} {i : Nat} {t : Time}
+private theorem good (hc : Clean S rho on) {y : Fin (Fintype.card V)} {i : Nat} {t : Time}
     (h0 : 0 ≤ t) (h1 : ∀ k < i, (simTraceAt S rho hn).time k ≤ t)
     (h2 : y ∈ honestKeysAt S rho t) : Good S rho hn ((simTraceAt S rho hn).state y i).fg :=
   ⟨reachable hc h0 h1 h2, fun _ hB => ⟨y, i, t, h0, h1, h2, hB⟩⟩
 
 /-- Every block of the run is in such a store. -/
-private theorem store (hc : Clean S rho) {A : Blk (params (E := E) S hn)}
+private theorem store (hc : Clean S rho on) {A : Blk (params (E := E) S hn)}
     (hA : A ∈ held S rho hn) : ∃ st, Good S rho hn st ∧ A ∈ st.tree := by
   obtain ⟨y, i, t, h0, h1, h2, hB⟩ := hA
   exact ⟨_, good hc h0 h1 h2, hB⟩
 
-private theorem Good.state (hc : Clean S rho)
+private theorem Good.state (hc : Clean S rho on)
     {st : Store (params (E := E) S hn).toParams (AC.Payload _)} (hs : Good S rho hn st)
     {a : Name S rho hn} {A : Blk (params (E := E) S hn)} (hA : A ∈ st.tree)
     (e : A.root = a.root) : chain S rho hn a = st.σ A.root := by
@@ -86,7 +86,7 @@ private theorem Good.state (hc : Clean S rho)
     (σ_eq_of_mem g.reachable hs.reachable (coherent hc).1 g.sub hs.sub hB hA)
 
 /-- **All honest nodes that have a block agree on its chain state.** -/
-theorem chain_eq (hc : Clean S rho) {y : Fin (Fintype.card V)} {i : Nat} {t : Time} (h0 : 0 ≤ t)
+theorem chain_eq (hc : Clean S rho on) {y : Fin (Fintype.card V)} {i : Nat} {t : Time} (h0 : 0 ≤ t)
     (h1 : ∀ k < i, (simTraceAt S rho hn).time k ≤ t) (h2 : y ∈ honestKeysAt S rho t)
     {A : Blk (params (E := E) S hn)} (hA : A ∈ ((simTraceAt S rho hn).state y i).fg.tree) :
     chain S rho hn ⟨A.root⟩ = ((simTraceAt S rho hn).state y i).fg.σ A.root :=
@@ -94,7 +94,7 @@ theorem chain_eq (hc : Clean S rho) {y : Fin (Fintype.card V)} {i : Nat} {t : Ti
 
 /-! ## The order -/
 
-private theorem Good.below (hc : Clean S rho)
+private theorem Good.below (hc : Clean S rho on)
     {st : Store (params (E := E) S hn).toParams (AC.Payload _)} (hs : Good S rho hn st)
     {a b : Name S rho hn} {B : Blk (params (E := E) S hn)} (hB : B ∈ st.tree)
     (e : B.root = b.root) :
@@ -113,7 +113,7 @@ private theorem Good.below (hc : Clean S rho)
     · exact (h.mem hAB).1
 
 /-- **Below a block that an honest node has, the order is ancestry in its store.** -/
-theorem below_iff (hc : Clean S rho) {y : Fin (Fintype.card V)} {i : Nat} {t : Time} (h0 : 0 ≤ t)
+theorem below_iff (hc : Clean S rho on) {y : Fin (Fintype.card V)} {i : Nat} {t : Time} (h0 : 0 ≤ t)
     (h1 : ∀ k < i, (simTraceAt S rho hn).time k ≤ t) (h2 : y ∈ honestKeysAt S rho t)
     {a : Name S rho hn} {B : Blk (params (E := E) S hn)}
     (hB : B ∈ ((simTraceAt S rho hn).state y i).fg.tree) :
@@ -124,7 +124,7 @@ theorem below_iff (hc : Clean S rho) {y : Fin (Fintype.card V)} {i : Nat} {t : T
 /-- No honest node held a block of this name. -/
 private def Unknown (a : Name S rho hn) : Prop := ¬ ∃ A, Is S rho hn a A
 
-private theorem known_or (hc : Clean S rho) (a : Name S rho hn) :
+private theorem known_or (hc : Clean S rho on) (a : Name S rho hn) :
     (∃ st, Good S rho hn st ∧ ∃ A ∈ st.tree, A.root = a.root) ∨ Unknown a := by
   by_cases h : ∃ A, Is S rho hn a A
   · obtain ⟨A, hA, e⟩ := h
@@ -146,14 +146,14 @@ private theorem Unknown.chain {a : Name S rho hn} (ha : Unknown a) :
   exact ha ⟨A, ⟨y, i, t, h0, h1, h2, hA⟩, e⟩
 
 /-- A block of a store with the root of genesis is genesis. -/
-private theorem Good.genesis (hc : Clean S rho)
+private theorem Good.genesis (hc : Clean S rho on)
     {st : Store (params (E := E) S hn).toParams (AC.Payload _)} (hs : Good S rho hn st)
     {A : Blk (params (E := E) S hn)} (hA : A ∈ st.tree) (e : A.root = S.genesisRoot) :
     A = (params (E := E) S hn).toParams.genesisBlock
       (goldilocksNode (params (E := E) S hn)).genesisPayload :=
   (coherent hc).1 (hs.sub hA) (hs.sub (accepted_tree _ _ _ _ hs.reachable).2.2.1) e
 
-private theorem below_genesis (hc : Clean S rho) {a : Name S rho hn}
+private theorem below_genesis (hc : Clean S rho on) {a : Name S rho hn}
     (h : Below S rho hn a ⟨S.genesisRoot⟩) : a = ⟨S.genesisRoot⟩ := by
   rcases known_or hc (⟨S.genesisRoot⟩ : Name S rho hn) with ⟨st, hs, G, hG, e⟩ | hu
   · obtain ⟨A, hA, hr, h⟩ := (hs.below hc hG e).1 h
@@ -164,7 +164,7 @@ private theorem below_genesis (hc : Clean S rho) {a : Name S rho hn}
   · exact (hu.below h).elim id id
 
 /-- **The names of blocks are ordered by ancestry.** -/
-theorem ordered (hc : Clean S rho) : Ordered S rho hn where
+theorem ordered (hc : Clean S rho on) : Ordered S rho hn where
   trans a b c hab hbc := by
     rcases known_or hc c with ⟨st, hs, C, hC, e⟩ | hu
     · obtain ⟨B, hB, eB, h2⟩ := (hs.below hc hC e).1 hbc
@@ -191,7 +191,7 @@ section Votes
 variable {st : Store (params (E := E) S hn).toParams (AC.Payload _)} {b : Name S rho hn}
   {B : Blk (params (E := E) S hn)}
 
-private theorem Good.onChain (hc : Clean S rho) (hs : Good S rho hn st) (hB : B ∈ st.tree)
+private theorem Good.onChain (hc : Clean S rho on) (hs : Good S rho hn st) (hB : B ∈ st.tree)
     (e : B.root = b.root) {c : List (FG.FGBlock (params (E := E) S hn).n)}
     (hp : c <+: (st.σ B.root).chain) {x : FG.Att (Fintype.card V)}
     (hx : x ∈ (params (E := E) S hn).toParams.fg.chainAtts c) : x ∈ onChain S rho hn b := by
@@ -199,7 +199,7 @@ private theorem Good.onChain (hc : Clean S rho) (hs : Good S rho hn st) (hB : B 
   exact ⟨⟨Y.root⟩, Y, (hs.below hc hB e).2 ⟨Y, hY, rfl, hYB⟩, ⟨hs.sub hY, rfl⟩, hx⟩
 
 /-- Today's quorum is two thirds of all validators. -/
-private theorem passes (hc : Clean S rho) {c : List (FG.FGBlock (params (E := E) S hn).n)}
+private theorem passes (hc : Clean S rho on) {c : List (FG.FGBlock (params (E := E) S hn).n)}
     {Q : Finset (Fin (Fintype.card V))} (hQ : (params (E := E) S hn).toParams.fg.quorum.On c Q)
     {votes : Set (V × Nat × Name S rho hn)} {p : Nat × Name S rho hn}
     (hv : ∀ v ∈ Q, (rho.key v, p) ∈ votes) :
@@ -216,7 +216,7 @@ private theorem passes (hc : Clean S rho) {c : List (FG.FGBlock (params (E := E)
 
 /-- If signers `Q` made the chain of `b` leave height `j` with root `x`, then `x` names a block
 below `b` of this height, and two thirds voted to leave the height with it. -/
-private theorem Good.left (hc : Clean S rho) (hs : Good S rho hn st) (hB : B ∈ st.tree)
+private theorem Good.left (hc : Clean S rho on) (hs : Good S rho hn st) (hB : B ∈ st.tree)
     (e : B.root = b.root) {d : List (FG.FGBlock (params (E := E) S hn).n)}
     {D : FG.FGBlock (params (E := E) S hn).n} {j x : Nat} {Q : Finset (Fin (Fintype.card V))}
     (hd : d ++ [D] <+: (st.σ B.root).chain)
@@ -255,7 +255,7 @@ private theorem pair_eq {n k r : Nat} {T : Name S rho hn}
   exact ⟨h0, rfl, rfl⟩
 
 /-- **Names form a valid tree.** -/
-theorem blocksValid : BlocksValid S rho hn := by
+theorem blocksValid : BlocksValid S rho hn on := by
   intro hc
   let o := ordered (hn := hn) hc
   refine ⟨o, ⟨?_, ?_, ?_⟩, ?_, ?_, fun _ _ => Name.ext, ?_, ⟨?_, ?_⟩, ?_⟩

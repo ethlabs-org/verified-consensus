@@ -628,7 +628,7 @@ theorem vote_tick (hc : Clean S rho) (hℓ : (simTraceAt S rho hn).CallAt (rho.o
       have hh := holds_tick hc hℓ hcall ht hj
       have hs := sees hc h0 hle hy h.known
       have hkept := kept (hn := hn) hc (rho.ownKey v) k
-      have hin : LocksIn rho j ((simTraceAt S rho hn).state (rho.ownKey v) k).ac :=
+      have hin : LocksIn rho false j ((simTraceAt S rho hn).state (rho.ownKey v) k).ac :=
         hkept.locks j fun i hi ℓ' hℓ' ht' => by
           refine (hle i hi).trans_eq ht |>.lt_of_ne fun he => ?_
           obtain ⟨ℓ₂, h3, h4⟩ := restart_of_tick hc hℓ hcall hi ⟨_, hℓ'⟩ (he.trans ht.symm)

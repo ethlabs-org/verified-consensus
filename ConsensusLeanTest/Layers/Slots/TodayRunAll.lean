@@ -630,12 +630,27 @@ theorem own_eq (hc : Clean S rho) {B : Blk (params (E := E) S hn)}
   have := (own_unique hc hB hp h1 h2 (ht.trans h3.symm)).2
   rw [show own S rho hn v T = some ⟨hex.choose.root⟩ from dite_eq_left hex, ← this]
 
+/-- The state of a node once it has taken the block that it itself proposed at time `T`. -/
+private noncomputable abbrev ownOnly (c W η : Time) (v : V) (T : Nat) :
+    TodayCalls.State (protocol S rho hn c W η) :=
+  (run S rho hn c W η).within v T ((run S rho hn c W η).own v T).toList.length
+
+omit [DecidableEq V] [Ordered S rho hn] in
+/-- What a node takes of its own at time `T` comes first in the next step. -/
+private theorem ownFirst {P : TodayCalls.Parts V (Name S rho hn)} (r : TodayCalls.Run P) (v : V)
+    (T : Nat) : r.OwnFirst v T (r.own v T).toList.length := by
+  intro d hd
+  unfold TodayCalls.Run.step at hd
+  rw [List.take_left' (List.length_map _)] at hd
+  obtain ⟨b, hb, rfl⟩ := List.mem_map.1 hd
+  exact .inl ⟨b, Option.mem_toList.1 hb, rfl⟩
+
 private theorem signing (hc : Clean S rho) (hs : StartAgrees S rho hn)
     (ho : CallsAgree S rho hn) {ℓ : ACLabel (goldilocksNode (params (E := E) S hn))}
     (hℓ : (simTraceAt S rho hn).CallAt (rho.ownKey v) k (.ac ℓ)) (hf : ℓ.call = .toFG)
     (hT : (simTraceAt S rho hn).time k = time E T) :
     let n := (simTraceAt S rho hn).state (rho.ownKey v) k
-    let m := (run S rho hn c W η).signing v T
+    let m := ownOnly (S := S) (rho := rho) (hn := hn) c W η v T
     SameKnown (rho := rho) n m.known ∧ SameLocks c W η n (T + 1) m := by
   have h0 := simTraceAt_time_nonneg S rho hn hc.valid k
   have hy := simTraceAt_call_honest S rho hn hc.valid hℓ
@@ -674,7 +689,7 @@ private theorem signing (hc : Clean S rho) (hs : StartAgrees S rho hn)
     rfl
   -- only votes come on top of its own block
   suffices key : ∃ u, (upToCut S rho hn v (T + 1) k).foldl (TodayCalls.State.take (T + 1))
-      ((run S rho hn c W η).state v T) = { (run S rho hn c W η).signing v T with votes := u } by
+      ((run S rho hn c W η).state v T) = { ownOnly c W η v T with votes := u } by
     obtain ⟨u, e⟩ := key
     have h := h k hjk le_rfl (by
       rintro ⟨i, B, rfl, hi⟩
@@ -684,7 +699,7 @@ private theorem signing (hc : Clean S rho) (hs : StartAgrees S rho hn)
     rw [e] at h
     exact ⟨h.known, h.locks.fast, h.locks.slow, h.locks.passed, h.locks.results⟩
   have hnone : (∀ B, ¬ (k = j + 4 ∧ (simTraceAt S rho hn).AcceptAt (rho.ownKey v) (j + 2) B)) →
-      (run S rho hn c W η).signing v T = (run S rho hn c W η).state v T := by
+      ownOnly c W η v T = (run S rho hn c W η).state v T := by
     intro hno
     have : own S rho hn v T = none := by
       refine dite_eq_right ?_
@@ -697,7 +712,7 @@ private theorem signing (hc : Clean S rho) (hs : StartAgrees S rho hn)
       · exact absurd (hℓ.2.symm.trans hB.2) (by simp)
       · exact absurd (((Trace.upTo_callAt _).1 hB').2.2.symm.trans hB.2) (by simp)
       · exact hno _ ⟨rfl, hB⟩
-    unfold TodayCalls.Run.signing TodayCalls.Run.within
+    unfold ownOnly TodayCalls.Run.within
     rw [show (run S rho hn c W η).own v T = none from this]
     rfl
   have hprop : ∀ {ℓp : ACLabel (goldilocksNode (params (E := E) S hn))}, j + 1 < k →
@@ -748,9 +763,9 @@ private theorem signing (hc : Clean S rho) (hs : StartAgrees S rho hn)
       obtain rfl : i = j' + 1 := by omega
       exact absurd (((Trace.upTo_callAt _).1 hℓp).2.2.symm.trans hi.2) (by simp))).known
     rw [u2] at hk
-    have hm : (run S rho hn c W η).signing v T =
+    have hm : ownOnly c W η v T =
         ((run S rho hn c W η).state v T).take (T + 1) (.block ⟨B.root⟩) := by
-      unfold TodayCalls.Run.signing TodayCalls.Run.within TodayCalls.Run.step
+      unfold ownOnly TodayCalls.Run.within TodayCalls.Run.step
       rw [show (run S rho hn c W η).own v T = _ from own_eq hc hB hpos t2]
       rfl
     rw [upToCut_in (inStep_at hℓb (by rintro _ ⟨⟩; rw [hb]; exact nofun) t3), upToCut_in i2, u2,
@@ -1097,7 +1112,7 @@ theorem readsAgree (hs : StartAgrees S rho hn) (ho : CallsAgree S rho hn) :
   proposing _ _ _ hc _ _ _ _ hℓ ht hT := proposing hc hs ho hℓ ht hT
   counting _ _ _ hc _ _ _ _ hℓ ht hT := counting hc hs ho hℓ ht hT
   voting _ _ _ hc _ _ _ _ hℓ _ he hes := (voting hc hs ho hℓ he hes).2
-  signing _ _ _ hc _ _ _ _ hℓ ht hT := signing hc hs ho hℓ ht hT
+  signing _ _ _ hc _ _ _ _ hℓ ht hT := ⟨_, ownFirst _ _ _, signing hc hs ho hℓ ht hT⟩
 
 end Consensus.Layers.Slots.TodayRun
 

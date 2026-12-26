@@ -279,7 +279,7 @@ theorem flatMap_restart {β : Type} (f : Nat → List β) (P : β → Prop) :
 /-! ## The engine -/
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V} (S : Setup)
-  (rho : Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
+  (rho : Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V) {on : Bool}
 
 omit [Fintype V] [DecidableEq V] in
 theorem time_succ (T : Nat) : time E (T + 1) = time E T + E.ΔAC := by
@@ -364,11 +364,11 @@ theorem inStep_le {v : V} {T k : Nat} (h : InStep S rho hn v T k) :
   · exact h.2.le
 
 /-- **After a tick at which a node was not up, it restarts first.** -/
-theorem sleeps [Ordered S rho hn] (c W η : Time) (hc : Clean S rho) (v : V) (t : Nat)
-    (hup : ¬ (run S rho hn c W η).up v t) :
-    (run S rho hn c W η).own v t = none ∧
-      ((run S rho hn c W η).calls v (t + 1) = [] ∧ ¬ (run S rho hn c W η).up v (t + 1) ∨
-        ∃ l, (run S rho hn c W η).calls v (t + 1) = .restart :: l) := by
+theorem sleeps [Ordered S rho hn] (c W η : Time) (hc : Clean S rho on) (v : V) (t : Nat)
+    (hup : ¬ (run S rho hn c W η on).up v t) :
+    (run S rho hn c W η on).own v t = none ∧
+      ((run S rho hn c W η on).calls v (t + 1) = [] ∧ ¬ (run S rho hn c W η on).up v (t + 1) ∨
+        ∃ l, (run S rho hn c W η on).calls v (t + 1) = .restart :: l) := by
   classical
   have hv : rho.ExecutionValid := ⟨hc.valid, hc.signed⟩
   have hs := hc.valid
@@ -437,12 +437,12 @@ theorem sleeps [Ordered S rho hn] (c W η : Time) (hc : Clean S rho) (v : V) (t 
   · exact Or.inr ⟨l, hl⟩
 
 /-- **A block brings a finality vote of an honest validator only after the validator signed it.** -/
-theorem unforged [Ordered S rho hn] (c W η : Time) (hc : Clean S rho) (v : V) (t : Nat)
+theorem unforged [Ordered S rho hn] (c W η : Time) (hc : Clean S rho on) (v : V) (t : Nat)
     (b : Name S rho hn)
-    (hb : (run S rho hn c W η).own v t = some b ∨ .block b ∈ (run S rho hn c W η).calls v t)
-    (u : V) (hu : u ∈ (run S rho hn c W η).honest) (p : Nat × Name S rho hn)
+    (hb : (run S rho hn c W η on).own v t = some b ∨ .block b ∈ (run S rho hn c W η on).calls v t)
+    (u : V) (hu : u ∈ (run S rho hn c W η on).honest) (p : Nat × Name S rho hn)
     (hp : (u, p) ∈ (text S rho hn).record.leaving b) :
-    ∃ t' < t, p ∈ (run S rho hn c W η).signs u t' := by
+    ∃ t' < t, p ∈ (run S rho hn c W η on).signs u t' := by
   classical
   have hv : rho.ExecutionValid := ⟨hc.valid, hc.signed⟩
   have hs := hc.valid

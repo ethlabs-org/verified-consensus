@@ -136,7 +136,7 @@ theorem root_viable (hr : st.Reachable acp₀) : st.HasViableDescendant st.F := 
 end Store
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V} {S : Setup}
-  {rho : Run (compiled (goldilocks S)) E} {hn : 1 ≤ Fintype.card V} [Ordered S rho hn]
+  {rho : Run (compiled (goldilocks S)) E} {hn : 1 ≤ Fintype.card V} {on : Bool} [Ordered S rho hn]
 
 /-- The parameters of today's node. -/
 abbrev par (E : Env V) (S : Setup) (hn : 1 ≤ Fintype.card V) := params (E := E) S hn
@@ -169,7 +169,7 @@ structure Sees (S : Setup) (rho : Run (compiled (goldilocks S)) E) (hn : 1 ≤ F
   viable : (Φ.viableTree Φ.tree).Nonempty
 
 /-- It does if both know the same of finality. -/
-theorem sees (hc : Clean S rho) {y : Fin (Fintype.card V)} {i : Nat} {t : Time} (h0 : 0 ≤ t)
+theorem sees (hc : Clean S rho on) {y : Fin (Fintype.card V)} {i : Nat} {t : Time} (h0 : 0 ≤ t)
     (h1 : ∀ k < i, (simTraceAt S rho hn).time k ≤ t) (h2 : y ∈ honestKeysAt S rho t)
     {K : Known (Name S rho hn)} (h : SameKnown ((simTraceAt S rho hn).state y i) K) :
     Sees S rho hn ((simTraceAt S rho hn).state y i).fg.toFrame K := by
@@ -536,14 +536,35 @@ end Walk
 section Locks
 
 variable {c Y η : Time} {n : NodeState (goldilocksNode (par E S hn))}
-  {m : TodayCalls.State (protocol S rho hn c Y η)} {s : Nat} {t : Time}
+  {m : TodayCalls.State (protocol S rho hn c Y η on)} {s : Nat} {t : Time}
+
+omit [Ordered S rho hn] in
+/-- A lock that is not expired binds the vote. Without optimistic confirmation it has to be of an
+earlier slot. -/
+theorem binds_of [Ordered S rho hn] {H : Node.LockState (Name S rho hn)} {i : Nat}
+    {L : Chain.Lock (Name S rho hn)} (hi : on = false → i < s) (hL : (i, L) ∈ H.locks)
+    (hl : s < L.last) : L.block ∈ (protocol S rho hn c Y η on).keeper.binds H s := by
+  cases on with
+  | false => exact ⟨L, ⟨i, hi rfl, hL, hl⟩, rfl⟩
+  | true => exact ⟨i, L, hL, hl, rfl⟩
+
+omit [Ordered S rho hn] in
+/-- And no other lock does. -/
+theorem binds_from [Ordered S rho hn] {H : Node.LockState (Name S rho hn)} {X : Name S rho hn}
+    (h : X ∈ (protocol S rho hn c Y η on).keeper.binds H s) :
+    ∃ i L, (i, L) ∈ H.locks ∧ s < L.last ∧ L.block = X := by
+  cases on with
+  | false =>
+    obtain ⟨L, ⟨i, -, h1, h2⟩, h3⟩ := h
+    exact ⟨i, L, h1, h2, h3⟩
+  | true => exact h
 
 /-- **The locks have been moved for the vote in slot `s + 1`**, on both sides: today they are on
-blocks where they can stay, and here none is off the chain of the root. All are of slots before
-`s`. -/
+blocks where they can stay, and here none is off the chain of the root. Without optimistic
+confirmation all are of slots before `s`. -/
 structure Settled (s : Nat) (n : NodeState (goldilocksNode (par E S hn)))
-    (m : TodayCalls.State (protocol S rho hn c Y η)) : Prop where
-  today : ∀ l ∈ n.ac.locks, l.slot < s ∧
+    (m : TodayCalls.State (protocol S rho hn c Y η on)) : Prop where
+  today : ∀ l ∈ n.ac.locks, (on = false → l.slot < s) ∧
     ∃ B ∈ n.fg.toFrame.tree, B.root = l.block ∧ n.fg.toFrame.AncestorCandidate B
   here : ∀ i L, (i, L) ∈ Node.LockState.locks m.locks → OneChain m.known.root L.block
   chain : ∀ t, ∀ B ∈ AC.liveLockBlocks (par E S hn) n.ac.locks n.fg.toFrame t,
@@ -554,7 +575,7 @@ structure Settled (s : Nat) (n : NodeState (goldilocksNode (par E S hn)))
 theorem start (hs : Sees S rho hn n.fg.toFrame m.known) (hm : Settled s n m) {T : Nat}
     (h : SameLocks c Y η n T m) (hT : (T - 1) / 4 ≤ s + 1)
     (ht : (par E S hn).slot t = s + 1) :
-    IsGreatest (insert m.known.root ((protocol S rho hn c Y η).keeper.binds m.locks s))
+    IsGreatest (insert m.known.root ((protocol S rho hn c Y η on).keeper.binds m.locks s))
       ⟨(AC.getAnchor (par E S hn) n.ac n.fg.toFrame t).root⟩ := by
   obtain ⟨hat, hanc⟩ := AC.anc_getAnchor hs.ok (hm.chain t)
   have hroot : m.known.root ≤ ⟨(AC.getAnchor (par E S hn) n.ac n.fg.toFrame t).root⟩ :=
@@ -584,19 +605,20 @@ theorem start (hs : Sees S rho hn n.fg.toFrame m.known) (hm : Settled s n m) {T 
       obtain rfl : B'.root = b := e
       cases f with
       | true =>
-        exact ⟨⟨"fast", ⟨B'.root⟩, x⟩, ⟨i, hi, (h.fast i ⟨"fast", ⟨B'.root⟩, x⟩ hroot
-          (hT.trans hle) rfl).2 hl, hle⟩, rfl⟩
+        exact binds_of (L := ⟨"fast", ⟨B'.root⟩, x⟩) hi ((h.fast i ⟨"fast", ⟨B'.root⟩, x⟩ hroot
+          (hT.trans hle) rfl).2 hl) hle
       | false =>
         obtain ⟨L, hL, hk, rfl, hC⟩ := (h.slow i x _ hbot hroot (hT.trans hle)).2
           ⟨⟨B'.root⟩, le_rfl, hl⟩
-        refine ⟨L, ⟨i, hi, hL, hle⟩, le_antisymm ?_ hC⟩
+        refine (le_antisymm ?_ hC : L.block = _) ▸ binds_of hi hL hle
         obtain ⟨D, hD, hD'⟩ := (h.slow i L.last L.block (fun e => hbot (le_bot_iff.1 (e ▸ hC)))
           (hroot.trans hC) (hT.trans hle)).1 ⟨L, hL, hk, rfl, le_rfl⟩
         exact e' ▸ hD.trans (live hD' hle)
     · rw [Set.mem_singleton_iff.1 hX]
       exact .inl hs.root.symm
-  · rintro _ (rfl | ⟨L, ⟨i, -, hL, he⟩, rfl⟩)
+  · rintro _ (rfl | hX)
     · exact hroot
+    obtain ⟨i, L, hL, he, rfl⟩ := binds_from hX
     rcases hm.here i L hL with hr | hr
     swap
     · exact hr.trans hroot
@@ -616,7 +638,7 @@ end Locks
 section Heads
 
 variable {c Y η : Time} {n : NodeState (goldilocksNode (par E S hn))}
-  {m : TodayCalls.State (protocol S rho hn c Y η)} {s : Nat} {t : Time}
+  {m : TodayCalls.State (protocol S rho hn c Y η on)} {s : Nat} {t : Time}
 
 omit [Ordered S rho hn] [DecidableEq V] in
 /-- The votes that support a block in a view of today's node have their blocks in the frame. -/
@@ -742,8 +764,8 @@ theorem proposer_head (hs : Sees S rho hn n.fg.toFrame m.known) (hm : Settled s 
     {L : Look V (Name S rho hn)} {W : AC.View (par E S hn).n} (hv : SameView s L W)
     (hr : Resolved n.fg.toFrame W) (hslot : ∀ B ∈ n.fg.toFrame.tree, B.slot ≤ s)
     (X : Name S rho hn) :
-    TodayCalls.State.IsHead (protocol S rho hn c Y η) m.limits s
-        ((protocol S rho hn c Y η).keeper.binds m.locks s) L X ↔
+    TodayCalls.State.IsHead (protocol S rho hn c Y η on) m.limits s
+        ((protocol S rho hn c Y η on).keeper.binds m.locks s) L X ↔
       X = ⟨(AC.getHead (par E S hn) n.ac n.fg.toFrame t
         (n.fg.toFrame.viableTree n.fg.toFrame.tree) W s).root⟩ := by
   have hl := limits_same hs
@@ -758,7 +780,7 @@ theorem proposer_head (hs : Sees S rho hn n.fg.toFrame m.known) (hm : Settled s 
 
 omit [Ordered S rho hn] in
 /-- What a block says as a proposal. -/
-theorem proposal_eq (hc : Clean S rho) {B : TBlock E S hn} (hB : B ∈ held S rho hn) :
+theorem proposal_eq (hc : Clean S rho on) {B : TBlock E S hn} (hB : B ∈ held S rho hn) :
     (text S rho hn).slot ⟨B.root⟩ = B.slot ∧ (proposal S rho hn ⟨B.root⟩).block = ⟨B.root⟩ ∧
       (proposal S rho hn ⟨B.root⟩).parent = ⟨B.parent.getD S.genesisRoot⟩ := by
   have hex : ∃ A, Is S rho hn ⟨B.root⟩ A := ⟨B, hB, rfl⟩
@@ -769,7 +791,7 @@ theorem proposal_eq (hc : Clean S rho) {B : TBlock E S hn} (hB : B ∈ held S rh
 
 /-- **The proposals that a voter may vote for** are the blocks of its slot that today's walk may
 enter. -/
-theorem open_iff (hc : Clean S rho) (hs : Sees S rho hn n.fg.toFrame m.known)
+theorem open_iff (hc : Clean S rho on) (hs : Sees S rho hn n.fg.toFrame m.known)
     {T : Set (TBlock E S hn)} (hl : SameLimits n.fg.toFrame T (m.limits.inside (m.domain s)))
     (Q : Proposal V (Name S rho hn)) :
     Q ∈ m.open' s ↔ ∃ B ∈ T, B.slot = s + 1 ∧ Q = proposal S rho hn ⟨B.root⟩ := by
@@ -797,7 +819,7 @@ theorem open_settle : (m.settle s).open' s = m.open' s := rfl
 /-- **The voter's head.** A voter here has one head, and may vote for today's. Today's head is a
 block of the current slot exactly if the voter here votes for a proposal, which is when both may go
 early. -/
-theorem voter_head (hc : Clean S rho) (hs : Sees S rho hn n.fg.toFrame m.known)
+theorem voter_head (hc : Clean S rho on) (hs : Sees S rho hn n.fg.toFrame m.known)
     (hm : Settled s n m) {T : Nat} (h : SameLocks c Y η n T m) (hT : (T - 1) / 4 ≤ s + 1)
     (ht : (par E S hn).slot t = s + 1) {W : AC.View (par E S hn).n}
     (hv : SameView s (m.view s) W) (hr : Resolved n.fg.toFrame W)

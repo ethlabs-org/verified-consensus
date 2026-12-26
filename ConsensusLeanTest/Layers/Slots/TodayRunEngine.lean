@@ -205,16 +205,11 @@ private theorem signed (hc : Clean S rho)
   have hy := simTraceAt_call_honest S rho hn hc.valid hk
   have hup := call_up S rho hn ⟨hc.valid, hc.signed⟩ ⟨_, hk⟩
   rw [ht] at hup
-  refine ⟨hup, ((run S rho hn c W η).own v T).toList.length, fun d hd => .inl ?_, ?_⟩
-  · unfold TodayCalls.Run.step at hd
-    rw [List.take_left' (List.length_map _)] at hd
-    obtain ⟨b, hb, rfl⟩ := List.mem_map.1 hd
-    exact ⟨b, Option.mem_toList.1 hb, rfl⟩
-  change ((run S rho hn c W η).signing v T).MaySign _ _ _
   obtain ⟨hatt, -⟩ := simTraceAt_cutLaw S rho hn hc.valid _ _ _ hk
   obtain ⟨j, rfl, ℓ, hℓ, hto, htj, hsrc, hfg⟩ := Compose.Growing.attest_source hrun hy hk
-  obtain ⟨hK, hL⟩ := (readsAgree (startAgrees S rho hn) (callsAgree S rho hn)).signing c W η hc
-    v T j ℓ hℓ hto (htj.trans ht)
+  obtain ⟨i, hi, hK, hL⟩ := (readsAgree (startAgrees S rho hn) (callsAgree S rho hn)).signing
+    c W η hc v T j ℓ hℓ hto (htj.trans ht)
+  refine ⟨hup, i, hi, ?_⟩
   have h0 := simTraceAt_time_nonneg S rho hn hc.valid j
   have hle := fun i (hi : i < j) => simTraceAt_time_mono S rho hn hc.valid (Nat.le_of_lt hi)
   have hyj := simTraceAt_call_honest S rho hn hc.valid hℓ
@@ -296,7 +291,7 @@ private theorem pull_chain {B : Type} [PartialOrder B] [OrderBot B] (l : Framed.
 /-- What is known of today's locks before a call up to one delay into slot `s + 1`. -/
 private theorem locks_in (hc : Clean S rho)
     (hk : (simTraceAt S rho hn).time k ≤ time E (4 * s + 5)) :
-    LocksIn rho s ((simTraceAt S rho hn).state (rho.ownKey v) k).ac :=
+    LocksIn rho false s ((simTraceAt S rho hn).state (rho.ownKey v) k).ac :=
   (kept hc (rho.ownKey v) k).locks s fun _ hi _ _ _ =>
     ((simTraceAt_time_mono S rho hn hc.valid (Nat.le_of_lt hi)).trans hk).trans_lt
       (time_lt_succ (4 * s + 5))
@@ -315,14 +310,15 @@ private theorem settled (hc : Clean S rho)
   rw [hslot, (ac_cut hc hℓ).1, show (((s + 1 : Nat) : Int) - 1) = (s : Nat) by push_cast; ring]
     at hU
   have hin := locks_in (v := v) hc hT
-  have hg := movesTo_few hs U s
+  have hg := movesTo_vote (on := false) hs U s
   have hun := mem_unlock (W := U) (t := (simTraceAt S rho hn).time k) hs.ok hin.slot
-  have hin' : LocksIn rho s e.readPoint := hin.moved hs hg hsv fun l' hl' => by
+  have hin' : LocksIn rho false s e.readPoint := hin.moved hs
+    (fun i B hB => ((hg i).back B hB).1) (voteMove_compatible hs U s) hsv fun l' hl' => by
     obtain ⟨l, hl, B, hB, e, -, e'⟩ := (hun l').1 (hU ▸ hl')
     exact ⟨l, hl, B, hB, e, e'⟩
-  refine ⟨fun l' hl' => ⟨hin'.slot l' hl', ?_⟩, ?_, fun t => hin'.live hs t⟩
+  refine ⟨fun l' hl' => ⟨fun ho => hin'.slot ho l' hl', ?_⟩, ?_, fun t => hin'.live hs t⟩
   · obtain ⟨l, hl, B, hB, e, -, rfl⟩ := (hun l').1 (hU ▸ hl')
-    have := hg.back B hB
+    have := (hg l.slot).back B hB
     exact ⟨_, AC.mem_of_anc this.1 hB, rfl, this.2.1⟩
   · subst hm
     rintro i _ ⟨L, -, -, rfl⟩
@@ -716,7 +712,7 @@ forged signature and without two observed headers of one digest. -/
 theorem engineRuns : EngineRuns S rho hn := by
   intro c W η hc hW hη
   obtain ⟨ho, hv⟩ := blocksValid hc
-  have hM := messages S rho hn
+  have hM := messages S rho hn (on := false)
   have hW' : 0 ≤ W := by linarith [E.ΔAC_pos]
   refine ⟨ho, hv, ?_, committee_size c W η hc⟩
   exact

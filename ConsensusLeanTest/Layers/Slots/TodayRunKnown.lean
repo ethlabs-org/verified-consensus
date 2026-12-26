@@ -133,7 +133,7 @@ end Store
 /-! ## Names of the blocks of a store -/
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V} {S : Setup}
-  {rho : Run (compiled (goldilocks S)) E} {hn : 1 ≤ Fintype.card V}
+  {rho : Run (compiled (goldilocks S)) E} {hn : 1 ≤ Fintype.card V} {on : Bool}
 
 section Names
 
@@ -148,7 +148,7 @@ private structure Named (S : Setup) (rho : Run (compiled (goldilocks S)) E)
     ∃ A ∈ st.tree, A.root = a.root ∧ st.Anc A B
   chain : ∀ A ∈ st.tree, chain S rho hn ⟨A.root⟩ = st.σ A.root
 
-private theorem named (hc : Clean S rho) {y : Fin (Fintype.card V)} {i : Nat} {t : Time}
+private theorem named (hc : Clean S rho on) {y : Fin (Fintype.card V)} {i : Nat} {t : Time}
     (h0 : 0 ≤ t) (h1 : ∀ k < i, (simTraceAt S rho hn).time k ≤ t)
     (h2 : y ∈ honestKeysAt S rho t) : Named S rho hn ((simTraceAt S rho hn).state y i).fg :=
   ⟨reachable hc h0 h1 h2, fun _ hB _ => below_iff hc h0 h1 h2 hB,
@@ -248,7 +248,7 @@ private theorem Named.stop (h : Named S rho hn st) {K : Framed.Known (Name S rho
 end Names
 
 /-- **The head may stop at today's viable blocks**, at or above the root. -/
-theorem stop_iff [Ordered S rho hn] (hc : Clean S rho) {y : Fin (Fintype.card V)} {i : Nat}
+theorem stop_iff [Ordered S rho hn] (hc : Clean S rho on) {y : Fin (Fintype.card V)} {i : Nat}
     {t : Time} (h0 : 0 ≤ t) (h1 : ∀ k < i, (simTraceAt S rho hn).time k ≤ t)
     (h2 : y ∈ honestKeysAt S rho t) {K : Framed.Known (Name S rho hn)}
     (h : SameKnown ((simTraceAt S rho hn).state y i) K) (a : Name S rho hn) :
@@ -268,7 +268,7 @@ theorem stop_iff [Ordered S rho hn] (hc : Clean S rho) {y : Fin (Fintype.card V)
 /-! ## The start -/
 
 /-- Genesis has the initial chain state, also if no honest node held a block. -/
-private theorem chain_genesis (hc : Clean S rho) : chain S rho hn ⟨S.genesisRoot⟩ =
+private theorem chain_genesis (hc : Clean S rho on) : chain S rho hn ⟨S.genesisRoot⟩ =
     FG.ChainState.init (params (E := E) S hn).toParams.fg := by
   by_cases hex : ∃ st : Store (params (E := E) S hn).toParams (AC.Payload _), (∃ y i t, 0 ≤ t ∧
       (∀ k < i, (simTraceAt S rho hn).time k ≤ t) ∧ y ∈ honestKeysAt S rho t ∧
@@ -280,9 +280,9 @@ private theorem chain_genesis (hc : Clean S rho) : chain S rho hn ⟨S.genesisRo
   · exact dite_eq_right hex
 
 /-- **The nodes start with the same blocks**, and know the same of finality. -/
-theorem known_start [Ordered S rho hn] (c W η : Time) (hc : Clean S rho) (v : V) :
+theorem known_start [Ordered S rho hn] (c W η : Time) (hc : Clean S rho on) (v : V) :
     SameKnown ((simTraceAt S rho hn).state (rho.ownKey v) 0)
-      ((run S rho hn c W η).state v 0).known := by
+      ((run S rho hn c W η on).state v 0).known := by
   have e : ((simTraceAt S rho hn).state (rho.ownKey v) 0).fg =
       Store.init (goldilocksNode (params (E := E) S hn)).genesisPayload := by
     change ((simTraceAt S rho hn).init (rho.ownKey v)).fg = _
@@ -314,7 +314,7 @@ section Block
 variable [Ordered S rho hn] {v : V} {T k : Nat} {B : Blk (params (E := E) S hn)}
 
 /-- What a cut that accepts a block does to the store. -/
-private theorem accept (hc : Clean S rho)
+private theorem accept (hc : Clean S rho on)
     (ha : (simTraceAt S rho hn).AcceptAt (rho.ownKey v) k B) :
     B.slot ≤ (params (E := E) S hn).toParams.slotOf ((simTraceAt S rho hn).time k) ∧
       ((simTraceAt S rho hn).state (rho.ownKey v) k).fg.onBlock B =
@@ -337,7 +337,7 @@ private theorem accept (hc : Clean S rho)
 
 omit [Ordered S rho hn] in
 /-- The slot of a name is that of its block. -/
-private theorem slot_eq (hc : Clean S rho) (hB : B ∈ held S rho hn) :
+private theorem slot_eq (hc : Clean S rho on) (hB : B ∈ held S rho hn) :
     (text S rho hn).slot ⟨B.root⟩ = B.slot := by
   have hex : ∃ A, Is S rho hn ⟨B.root⟩ A := ⟨B, hB, rfl⟩
   refine (dite_eq_left hex).trans ?_
@@ -345,7 +345,7 @@ private theorem slot_eq (hc : Clean S rho) (hB : B ∈ held S rho hn) :
 
 /-- A block accepted in step `T` is of slot `(T - 1) / 4` at the latest. A block accepted at the
 time of a tick is in the step after the tick. -/
-private theorem slot_le (hc : Clean S rho) (hT : InStep S rho hn v T k)
+private theorem slot_le (hc : Clean S rho on) (hT : InStep S rho hn v T k)
     (ha : (simTraceAt S rho hn).AcceptAt (rho.ownKey v) k B) : B.slot ≤ (T - 1) / 4 := by
   have h0 := simTraceAt_time_nonneg S rho hn hc.valid k
   have hs := (accept hc ha).1
@@ -366,7 +366,7 @@ private theorem slot_le (hc : Clean S rho) (hT : InStep S rho hn v T k)
   omega
 
 /-- **A block that the engine accepts is not refused here.** -/
-theorem not_refuses (hc : Clean S rho) (hT : InStep S rho hn v T k)
+theorem not_refuses (hc : Clean S rho on) (hT : InStep S rho hn v T k)
     (ha : (simTraceAt S rho hn).AcceptAt (rho.ownKey v) k B) {K : Framed.Known (Name S rho hn)}
     (h : SameKnown ((simTraceAt S rho hn).state (rho.ownKey v) k) K) :
     ¬ TodayCalls.Refuses (text S rho hn) K ((T - 1) / 4) ⟨B.root⟩ := by
@@ -413,7 +413,7 @@ private theorem learn_eq {V B : Type} [PartialOrder B] [OrderBot B] (x : TodayCa
     rfl
 
 /-- **Taking a block does the same on both sides**, in the finality part of a node. -/
-theorem known_learn (hc : Clean S rho)
+theorem known_learn (hc : Clean S rho on)
     (ha : (simTraceAt S rho hn).AcceptAt (rho.ownKey v) k B) {K : Framed.Known (Name S rho hn)}
     (h : SameKnown ((simTraceAt S rho hn).state (rho.ownKey v) k) K) :
     SameKnown ((simTraceAt S rho hn).state (rho.ownKey v) (k + 1))
@@ -609,7 +609,7 @@ private theorem callsOf_quiet
   · cases hx
 
 /-- **A cut that accepts no block changes nothing that the engine knows of finality.** -/
-theorem known_quiet (hc : Clean S rho) {y : Fin (Fintype.card V)}
+theorem known_quiet (hc : Clean S rho on) {y : Fin (Fintype.card V)}
     (hno : ∀ B, ¬ (simTraceAt S rho hn).AcceptAt y k B) {K : Framed.Known (Name S rho hn)}
     (h : SameKnown ((simTraceAt S rho hn).state y k) K) :
     SameKnown ((simTraceAt S rho hn).state y (k + 1)) K := by
@@ -639,11 +639,11 @@ theorem known_quiet (hc : Clean S rho) {y : Fin (Fintype.card V)}
   refine ⟨?_, ?_, ?_, ?_⟩ <;> rw [e] <;> assumption
 
 variable [Ordered S rho hn] {c W η : Time} {v : V} {T : Nat} {B : Blk (params (E := E) S hn)}
-  {m : TodayCalls.State (protocol S rho hn c W η)}
+  {m : TodayCalls.State (protocol S rho hn c W η on)}
 
 /-- **Taking a block keeps `SameKnown`.** These are the two cuts of `CallsAgree.block`. After the
 first, `known_learn` applies, and the second changes nothing. -/
-theorem known_block (hc : Clean S rho) (hT : InStep S rho hn v T k)
+theorem known_block (hc : Clean S rho on) (hT : InStep S rho hn v T k)
     (ha : (simTraceAt S rho hn).AcceptAt (rho.ownKey v) k B)
     (h : SameKnown ((simTraceAt S rho hn).state (rho.ownKey v) k) m.known) :
     SameKnown ((simTraceAt S rho hn).state (rho.ownKey v) (k + 2))
@@ -662,7 +662,7 @@ theorem known_block (hc : Clean S rho) (hT : InStep S rho hn v T k)
 
 /-- **Any call without a block keeps `SameKnown`**: a cut of `CallsAgree.other`, and also that of a
 tick. -/
-theorem known_other (hc : Clean S rho) (hv : (simTraceAt S rho hn).node k = rho.ownKey v)
+theorem known_other (hc : Clean S rho on) (hv : (simTraceAt S rho hn).node k = rho.ownKey v)
     (hno : ∀ B, ¬ (simTraceAt S rho hn).AcceptAt (rho.ownKey v) k B)
     (h : SameKnown ((simTraceAt S rho hn).state (rho.ownKey v) k) m.known) :
     SameKnown ((simTraceAt S rho hn).state (rho.ownKey v) (k + 1))
@@ -671,7 +671,7 @@ theorem known_other (hc : Clean S rho) (hv : (simTraceAt S rho hn).node k = rho.
   exact known_quiet hc hno h
 
 /-- **The tick keeps `SameKnown`**, as in `CallsAgree.tick`. -/
-theorem known_tick (hc : Clean S rho) {ℓ : ACLabel (goldilocksNode (params (E := E) S hn))}
+theorem known_tick (hc : Clean S rho on) {ℓ : ACLabel (goldilocksNode (params (E := E) S hn))}
     (hℓ : (simTraceAt S rho hn).CallAt (rho.ownKey v) k (.ac ℓ))
     (h : SameKnown ((simTraceAt S rho hn).state (rho.ownKey v) k) m.known) :
     SameKnown ((simTraceAt S rho hn).state (rho.ownKey v) (k + 1))

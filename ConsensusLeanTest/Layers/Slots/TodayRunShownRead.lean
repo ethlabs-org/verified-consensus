@@ -562,6 +562,7 @@ private theorem reader_at [Ordered S rho hn] (hc : Clean S rho) (c W η : Time) 
   -- a restart among the calls of the step would be in the time that the node was awake
   have hmem : TodayCalls.Call.restart ∈ upToCut S rho hn v (t + 1) k := by
     obtain ⟨l', e⟩ := step_prefix (c := c) (W := W) (η := η) (v := v) (t := t) (i := k) hc
+    change ((run S rho hn c W η).step v t)[l]? = _ at hr
     rw [e, List.getElem?_append_left (hR.calls ▸ hl)] at hr
     exact List.mem_of_getElem? hr
   obtain ⟨q, hq, hr⟩ := List.mem_flatMap.1 hmem

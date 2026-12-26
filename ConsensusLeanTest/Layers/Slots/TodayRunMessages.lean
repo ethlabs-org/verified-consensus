@@ -23,11 +23,11 @@ namespace Consensus.Layers.Slots.TodayRun
 open Consensus Model Shape Blocks Goldilocks Goldilocks.AsChainShape Goldilocks.Simulation
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V} (S : Setup)
-  (rho : Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
+  (rho : Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V) {on : Bool}
 
 /-- **A vote that reaches a node** is of a member of the slot's committee, and if the member is
 honest then, it has cast it. -/
-theorem call_vote [Ordered S rho hn] (c W η : Time) (hc : Clean S rho) {v x : V} {k s : Nat}
+theorem call_vote [Ordered S rho hn] (c W η : Time) (hc : Clean S rho on) {v x : V} {k s : Nat}
     {X : Name S rho hn} (hk : (simTraceAt S rho hn).node k = rho.ownKey v)
     (h : TodayCalls.Call.vote s x X ∈ callsOf S rho hn k) :
     x ∈ (today S rho c W η).committee s ∧ (simTraceAt S rho hn).time k ≤ rho.horizon ∧
@@ -101,11 +101,11 @@ theorem call_vote [Ordered S rho hn] (c W η : Time) (hc : Clean S rho) {v x : V
       exact ⟨k, e, he, hem, le_rfl⟩
 
 /-- **Only voters and others vote**, and a voter's vote is the one that it cast. -/
-theorem genuine [Ordered S rho hn] (c W η : Time) (hc : Clean S rho) (hW : 4 * E.ΔAC ≤ W)
+theorem genuine [Ordered S rho hn] (c W η : Time) (hc : Clean S rho on) (hW : 4 * E.ΔAC ≤ W)
     (hη : η ≤ 0 ∨ 2 * E.ΔAC ≤ η) (v : V) (t s : Nat) (x : V) (X : Name S rho hn)
-    (ht : t ≤ 4 * s + 6) (h : .vote s x X ∈ (run S rho hn c W η).calls v t) :
-    (x ∈ (run S rho hn c W η).voters s ∨ x ∈ (run S rho hn c W η).others s) ∧
-      (x ∈ (run S rho hn c W η).voters s → X = (run S rho hn c W η).vote s x) := by
+    (ht : t ≤ 4 * s + 6) (h : .vote s x X ∈ (run S rho hn c W η on).calls v t) :
+    (x ∈ (run S rho hn c W η on).voters s ∨ x ∈ (run S rho hn c W η on).others s) ∧
+      (x ∈ (run S rho hn c W η on).voters s → X = (run S rho hn c W η on).vote s x) := by
   classical
   have hv : rho.ExecutionValid := ⟨hc.valid, hc.signed⟩
   obtain ⟨w, hw⟩ : ∃ w, w = today S rho c W η := ⟨_, rfl⟩
@@ -168,7 +168,7 @@ theorem genuine [Ordered S rho hn] (c W η : Time) (hc : Clean S rho) (hW : 4 * 
 
 /-- **What the node model assumes of messages and sleep holds** in every clean run of today's
 engine. -/
-theorem messages : Messages S rho hn where
+theorem messages : Messages S rho hn on where
   sleeps c W η hc := sleeps S rho hn c W η hc
   genuine c W η hc hW hη := genuine S rho hn c W η hc hW hη
   unforged c W η hc := unforged S rho hn c W η hc

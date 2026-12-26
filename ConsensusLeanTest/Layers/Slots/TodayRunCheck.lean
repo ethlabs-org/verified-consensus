@@ -1,0 +1,313 @@
+module
+public import ConsensusLeanTest.Layers.Slots.TodayRunCount
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Confirmation
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.FastExpiry
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Basic
+
+public section
+
+/-! # Both nodes confirm the same block early
+
+With optimistic confirmation on, a node checks after each message whether it can confirm a block of
+the current slot, and then writes a fast lock on it (`locks_check`). Both sides pick the deepest
+block that three quarters of the committee back and that no live lock is against (`pick_same`).
+Here depth counts all blocks below, and today only those down to the root. That differs by the same
+number for every block (`depth_eq`). -/
+
+namespace Consensus.Layers.Slots.TodayRun
+
+open Consensus Model Shape Blocks Goldilocks Goldilocks.AsChainShape Goldilocks.Simulation
+open Chain Framed
+
+variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V} {S : Setup}
+  {rho : Run (compiled (goldilocks S)) E} {hn : 1 ≤ Fintype.card V} [Ordered S rho hn]
+  {c Y η : Time} {n : NodeState (goldilocksNode (par E S hn))} {T : Nat} {t : Time}
+
+section Depth
+
+variable {Φ : TFrame E S hn} {K : Known (Name S rho hn)}
+
+/-- The blocks below a block of the frame: those down to the root, and those below the root. -/
+theorem depth_eq (hs : Sees S rho hn Φ K) (hfin : ∀ b : Name S rho hn, {a | a ≤ b}.Finite)
+    {B : TBlock E S hn} (hB : B ∈ Φ.tree) :
+    {A : Name S rho hn | A ≤ ⟨B.root⟩}.ncard = AC.depth Φ B + {A | A < K.root}.ncard := by
+  have hBr := (hs.chains ⟨B.root⟩).2 ⟨B, hB, rfl⟩
+  have e : {A : Name S rho hn | A ≤ ⟨B.root⟩} =
+      (fun A : TBlock E S hn => (⟨A.root⟩ : Name S rho hn)) '' {A | Φ.Anc A B} ∪
+        {A | A < K.root} := by
+    ext a
+    constructor
+    · intro ha
+      rcases hs.total _ hBr.1 _ hBr.2 a ha with h | h
+      · obtain ⟨A, hA, e⟩ := hs.below hB h ha
+        obtain rfl : (⟨A.root⟩ : Name S rho hn) = a := Name.ext e
+        exact .inl ⟨A, (hs.le A hA B hB).1 ha, rfl⟩
+      · rcases h.lt_or_eq with h | rfl
+        · exact .inr h
+        · obtain ⟨A, hA, e⟩ := hs.below hB le_rfl ha
+          have e : (⟨A.root⟩ : Name S rho hn) = K.root := Name.ext e
+          exact .inl ⟨A, (hs.le A hA B hB).1 (e ▸ ha), e⟩
+    · rintro (⟨A, hA, rfl⟩ | h)
+      · exact (hs.le A (AC.mem_of_anc hA hB) B hB).2 hA
+      · exact (le_of_lt h).trans hBr.2
+  have hsub : ((fun A : TBlock E S hn => (⟨A.root⟩ : Name S rho hn)) '' {A | Φ.Anc A B}).Finite :=
+    (hfin ⟨B.root⟩).subset (e ▸ Set.subset_union_left)
+  have hlow : {A : Name S rho hn | A < K.root}.Finite :=
+    (hfin K.root).subset fun a (h : a < K.root) => le_of_lt h
+  rw [e, Set.ncard_union_eq ?_ hsub hlow, Set.InjOn.ncard_image]
+  · rfl
+  · intro A hA A' hA' e
+    exact hs.ok.coherent.1 (AC.mem_of_anc hA hB) (AC.mem_of_anc hA' hB) (congrArg Name.root e)
+  · refine Set.disjoint_left.2 ?_
+    rintro _ ⟨A, hA, rfl⟩ h
+    exact ((hs.chains ⟨A.root⟩).2 ⟨A, AC.mem_of_anc hA hB, rfl⟩).2.not_gt h
+
+/-- **The deepest block is the same**, if both sides look among the same blocks. -/
+theorem deepest_iff (hs : Sees S rho hn Φ K) (hfin : ∀ b : Name S rho hn, {a | a ≤ b}.Finite)
+    {P : Set (Name S rho hn)} {Q : Set (TBlock E S hn)} (hQ : Q ⊆ Φ.tree)
+    (hPQ : ∀ C, C ∈ P ↔ ∃ B ∈ Q, (⟨B.root⟩ : Name S rho hn) = C) (C : Name S rho hn) :
+    Optimistic.Deepest Name.root P C ↔ ∃ B, AC.deepest Φ Q = some B ∧ ⟨B.root⟩ = C := by
+  constructor
+  · rintro ⟨hC, hmax⟩
+    obtain ⟨B, hB, rfl⟩ := (hPQ C).1 hC
+    obtain ⟨D, hD⟩ := AC.exists_deepest hs.ok hQ ⟨B, hB⟩
+    refine ⟨D, hD, by_contra fun hne => ?_⟩
+    obtain ⟨hDQ, hD⟩ := AC.deepest_mem hD
+    have h1 := hmax _ ((hPQ _).2 ⟨D, hDQ, rfl⟩) hne
+    have h2 := hD B hB fun e => hne (e ▸ rfl)
+    rw [depth_eq hs hfin (hQ hDQ), depth_eq hs hfin (hQ hB)] at h1
+    change _ ∨ _ ∧ B.root < D.root at h1
+    omega
+  · rintro ⟨B, hB, rfl⟩
+    obtain ⟨hBQ, hmax⟩ := AC.deepest_mem hB
+    refine ⟨(hPQ _).2 ⟨B, hBQ, rfl⟩, fun D hD hne => ?_⟩
+    obtain ⟨D, hDQ, rfl⟩ := (hPQ D).1 hD
+    have h2 := hmax D hDQ fun e => hne (e ▸ rfl)
+    rw [depth_eq hs hfin (hQ hDQ), depth_eq hs hfin (hQ hBQ)]
+    change _ ∨ _ ∧ B.root < D.root
+    omega
+
+end Depth
+
+section Check
+
+variable {m : TodayCalls.State (protocol S rho hn c Y η true)} {j : Nat}
+
+theorem LocksIn.any {A : AC.ACState (par E S hn).n} {i i' : Nat} (h : LocksIn rho true i A) :
+    LocksIn rho true i' A :=
+  ⟨nofun, h.expiry, nofun, h.chain⟩
+
+/-- **Both nodes confirm the same block early**, if any. -/
+theorem pick_same (ho : S.optimistic = true) (hs : Sees S rho hn n.fg.toFrame m.known)
+    (hT : (T - 1) / 4 = j + 1) (h : SameLocks c Y η n T m) {i : Nat}
+    (hin : LocksIn rho true i n.ac) (ht : (par E S hn).slot t = j + 1)
+    (hj : AC.joined (par E S hn) n.ac t)
+    (hlt : t < (par E S hn).ts (j + 1 : Nat) + 2 * (par E S hn).Δ)
+    (hfin : ∀ b : Name S rho hn, {a | a ≤ b}.Finite) {L : Look V (Name S rho hn)}
+    (hb : ∀ B ∈ n.fg.toFrame.tree, ∀ x, x ∈ backers L (⟨B.root⟩ : Name S rho hn) ↔
+      rho.ownKey x ∈ AC.optimisticVoters (par E S hn) n.ac n.fg.toFrame (j + 1) B)
+    (hres : ∀ x X, (x, X) ∈ L.resolved → X ∈ m.known.chains) {C : Finset V}
+    (hC : (par E S hn).committeeSize = C.card) (hpos : 0 < C.card)
+    (hm : ∀ x X, (x, X) ∈ L.resolved → x ∈ C) :
+    Optimistic.pick (fun _ A => A.ncard) (fun _ => ↑C) Name.root m.locks m.limits (j + 1) L =
+      (AC.optimisticSelect (par E S hn) n.ac n.fg.toFrame t).map (⟨·.root⟩) := by
+  classical
+  have hcard {B : TBlock E S hn} (hB : B ∈ n.fg.toFrame.tree) :
+      (backers L (⟨B.root⟩ : Name S rho hn) ∩ ↑C).ncard =
+        (AC.optimisticVoters (par E S hn) n.ac n.fg.toFrame (j + 1) B).ncard := by
+    rw [← ncard_keys (rho := rho)]
+    refine congrArg Set.ncard (Set.ext fun i => ?_)
+    have e : rho.ownKey (rho.key i) = i := rho.key.symm_apply_apply i
+    constructor
+    · rintro ⟨x, ⟨hx, -⟩, rfl⟩
+      exact (hb B hB x).1 hx
+    · intro hi
+      have hx := (hb B hB (rho.key i)).2 (e.symm ▸ hi)
+      obtain ⟨X, hX, -⟩ := id hx
+      exact ⟨rho.key i, ⟨hx, hm _ X hX⟩, e⟩
+  have hPQ (D : Name S rho hn) :
+      D ∈ Optimistic.may (fun _ A => A.ncard) (fun _ => ↑C) m.locks m.limits (j + 1) L ↔
+        ∃ B ∈ {B | B ∈ n.fg.toFrame.tree ∧ 3 * (par E S hn).committeeSize ≤
+          4 * (AC.optimisticVoters (par E S hn) n.ac n.fg.toFrame (j + 1) B).ncard ∧
+            ¬ AC.conflictsWithLock (par E S hn) n.ac.locks n.fg.toFrame t B},
+              (⟨B.root⟩ : Name S rho hn) = D := by
+    have key {B : TBlock E S hn} (hB : B ∈ n.fg.toFrame.tree) :
+        ThreeQuarters (fun _ A => A.ncard) (fun _ => ↑C) (j + 1) L (⟨B.root⟩ : Name S rho hn) ↔
+          3 * (par E S hn).committeeSize ≤
+            4 * (AC.optimisticVoters (par E S hn) n.ac n.fg.toFrame (j + 1) B).ncard := by
+      unfold ThreeQuarters
+      dsimp only
+      rw [hcard hB, Set.ncard_coe_finset, ← hC]
+    unfold Optimistic.may
+    rw [live_eq]
+    constructor
+    · rintro ⟨hr, h3, hf⟩
+      obtain ⟨x, ⟨X, hX, hDX⟩, -⟩ : (backers L D ∩ (↑C : Set V)).Nonempty := by
+        refine Set.nonempty_of_ncard_ne_zero fun h => ?_
+        change 3 * (↑C : Set V).ncard ≤ 4 * (backers L D ∩ ↑C).ncard at h3
+        rw [Set.ncard_coe_finset] at h3
+        omega
+      obtain ⟨B, hB, e⟩ := (hs.chains D).1 ⟨hs.down _ (hres x X hX) _ hDX, hr⟩
+      obtain rfl : (⟨B.root⟩ : Name S rho hn) = D := Name.ext e
+      exact ⟨B, ⟨hB, (key hB).1 h3, (fits_iff hs hT h hin.any ht rfl hB).1 hf⟩, rfl⟩
+    · rintro ⟨B, ⟨hB, h3, hf⟩, rfl⟩
+      exact ⟨((hs.chains _).2 ⟨B, hB, rfl⟩).2, (key hB).2 h3,
+        (fits_iff hs hT h hin.any ht rfl hB).2 hf⟩
+  have hd := deepest_iff hs hfin (fun _ h => h.1) hPQ
+  have hsel : AC.optimisticSelect (par E S hn) n.ac n.fg.toFrame t = AC.deepest n.fg.toFrame
+      {B | B ∈ n.fg.toFrame.tree ∧ 3 * (par E S hn).committeeSize ≤
+        4 * (AC.optimisticVoters (par E S hn) n.ac n.fg.toFrame (j + 1) B).ncard ∧
+          ¬ AC.conflictsWithLock (par E S hn) n.ac.locks n.fg.toFrame t B} := by
+    unfold AC.optimisticSelect
+    dsimp only
+    rw [ht, ite_eq_right]
+    rintro (h | h | h | h)
+    · exact h hj
+    · exact absurd h (Nat.succ_ne_zero j)
+    · exact absurd hlt h.not_gt
+    · exact absurd (ho.symm.trans h) nofun
+  rw [hsel]
+  unfold Optimistic.pick
+  split_ifs with hex
+  · obtain ⟨B, hB, e⟩ := (hd _).1 hex.choose_spec
+    rw [hB]
+    exact congrArg some e.symm
+  · cases hB : AC.deepest n.fg.toFrame _ with
+    | none => rfl
+    | some B => exact absurd ⟨_, (hd _).2 ⟨B, hB, rfl⟩⟩ hex
+
+/-- **Both nodes keep the same locks when they check** whether they can confirm a block early. -/
+theorem locks_check (ho : S.optimistic = true) (hs : Sees S rho hn n.fg.toFrame m.known)
+    (hT : (T - 1) / 4 = j + 1) (h : SameLocks c Y η n T m) {i : Nat}
+    (hin : LocksIn rho true i n.ac) (ht : (par E S hn).slot t = j + 1)
+    (hj : AC.joined (par E S hn) n.ac t)
+    (hlt : t < (par E S hn).ts (j + 1 : Nat) + 2 * (par E S hn).Δ)
+    (hfin : ∀ b : Name S rho hn, {a | a ≤ b}.Finite) {L : Look V (Name S rho hn)}
+    (hb : ∀ B ∈ n.fg.toFrame.tree, ∀ x, x ∈ backers L (⟨B.root⟩ : Name S rho hn) ↔
+      rho.ownKey x ∈ AC.optimisticVoters (par E S hn) n.ac n.fg.toFrame (j + 1) B)
+    (hres : ∀ x X, (x, X) ∈ L.resolved → X ∈ m.known.chains) {C : Finset V}
+    (hC : (par E S hn).committeeSize = C.card) (hpos : 0 < C.card)
+    (hm : ∀ x X, (x, X) ∈ L.resolved → x ∈ C) :
+    let A' := AC.optimisticConfirmation (par E S hn) n.ac n.fg.toFrame t
+    let l : Node.LockState (Name S rho hn) := Optimistic.check (addsUp S.k S.c)
+      (fun _ A => A.ncard) (fun _ => ↑C) Name.root m.locks m.limits (j + 1) L
+    let m' : TodayCalls.State (protocol S rho hn c Y η true) := { m with locks := l }
+    SameLocks c Y η { n with ac := A' } T m' ∧ LocksIn rho true i A' := by
+  classical
+  intro A' l m'
+  have hpick := pick_same ho hs hT h hin ht hj hlt hfin hb hres hC hpos hm
+  have hsaved : A'.saved = n.ac.saved := by
+    change (AC.optimisticConfirmation (par E S hn) n.ac n.fg.toFrame t).saved = _
+    rw [AC.optimisticConfirmation_state]
+  cases hsel : AC.optimisticSelect (par E S hn) n.ac n.fg.toFrame t with
+  | none =>
+    have hAl : A'.locks = n.ac.locks := AC.optimisticConfirmation_locks_of_none hsel
+    have hm' : m' = m := by
+      change { m with locks := Optimistic.check _ _ _ _ _ _ _ _ } = m
+      unfold Optimistic.check
+      rw [hpick, hsel]
+      rfl
+    rw [hm']
+    refine ⟨⟨?_, ?_, h.passed, ?_⟩, nofun, hAl ▸ hin.expiry, nofun, hAl ▸ hin.chain⟩
+    · exact fun i L h1 h2 h3 => (h.fast i L h1 h2 h3).trans (by rw [hAl])
+    · intro i x D h1 h2 h3
+      change _ ↔ ∃ D', _ ∧ _ ∈ A'.locks
+      rw [hAl]
+      exact h.slow i x D h1 h2 h3
+    · intro i hi
+      change _ = (A'.saved i).map _
+      rw [hsaved]
+      exact h.results i hi
+  | some B =>
+    have hB := AC.optimisticSelect_mem_tree hsel
+    have hBc := (hs.chains ⟨B.root⟩).2 ⟨B, hB, rfl⟩
+    let e := AC.fastExpiry (par E S hn) n.ac.locks n.fg.toFrame t (j + 1)
+    let new : Chain.Lock (Name S rho hn) := ⟨"fast", ⟨B.root⟩, e⟩
+    have hAl : A'.locks = AC.liveLocks (par E S hn)
+        (n.ac.locks ∪ {⟨B.root, j + 1, true, e⟩}) n.fg.toFrame t := by
+      refine (AC.optimisticConfirmation_locks_of_some hsel).trans ?_
+      unfold AC.addLocks
+      rw [ht]
+      refine congrArg (fun L => AC.liveLocks _ (n.ac.locks ∪ L) _ _) (Set.ext fun l => ?_)
+      exact ⟨fun ⟨p, hp, hl⟩ => by cases hp; exact hl, fun hl => ⟨_, rfl, hl⟩⟩
+    have hm' : Node.LockState.locks m'.locks = (fun x => (x.1, m.limits.pull x.2 x.2)) ''
+        ({x ∈ Node.LockState.locks m.locks | j < x.2.last} ∪ {(j + 1, new)}) := by
+      change Node.LockState.locks (Optimistic.check _ _ _ _ _ _ _ _) = _
+      unfold Optimistic.check
+      rw [hpick, hsel, Set.image_union, Set.image_singleton]
+      dsimp only [Option.map_some]
+      rw [live_eq, expiry_eq hs hT h ht (j + 1)]
+      rfl
+    have hr' : Node.LockState.results m'.locks = Node.LockState.results m.locks := by
+      change Node.LockState.results (Optimistic.check _ _ _ _ _ _ _ _) = _
+      unfold Optimistic.check
+      rw [hpick, hsel]
+      rfl
+    have hle : j + 1 ≤ e := (AC.le_fastExpiry (par E S hn) n.ac.locks n.fg.toFrame t (j + 1)
+      hin.expiry ht.ge).trans' (by omega)
+    have h₁ : SameLocks (on := true) c Y η
+        { n with ac := { A' with locks := n.ac.locks ∪ {⟨B.root, j + 1, true, e⟩} } } T
+        { m with locks := ⟨Node.LockState.results m.locks,
+          {x ∈ Node.LockState.locks m.locks | j < x.2.last} ∪ {(j + 1, new)}⟩ } := by
+      refine ⟨fun i L hr hl hk => ?_, fun i x D hD hr hl => ?_, fun i L hL => ?_, fun i hi => ?_⟩
+      · refine or_congr ((and_iff_left (show j < L.last by omega)).trans (h.fast i L hr hl hk)) ?_
+        constructor
+        · intro hL
+          obtain ⟨rfl, rfl⟩ := Prod.mk.inj hL
+          rfl
+        · intro hL
+          obtain ⟨e₁, rfl, -, e₂⟩ := AC.Lock.mk.inj hL
+          obtain ⟨k, ⟨b⟩, x⟩ := L
+          obtain rfl : k = "fast" := hk
+          obtain rfl : b = B.root := e₁
+          obtain rfl : x = e := e₂
+          rfl
+      · constructor
+        · rintro ⟨L, ⟨hL, -⟩ | hL, hk, rfl, hDL⟩
+          · obtain ⟨D', h1, h2⟩ := (h.slow i L.last D hD hr hl).1 ⟨L, hL, hk, rfl, hDL⟩
+            exact ⟨D', h1, .inl h2⟩
+          · obtain ⟨-, rfl⟩ := Prod.mk.inj hL
+            exact absurd (show "fast" = "slow" from hk) (by decide)
+        · rintro ⟨D', hD', h2 | h2⟩
+          · obtain ⟨L, hL, h3, h4, h5⟩ := (h.slow i x D hD hr hl).2 ⟨D', hD', h2⟩
+            exact ⟨L, .inl ⟨hL, show j < L.last by omega⟩, h3, h4, h5⟩
+          · cases (AC.Lock.mk.inj h2).2.2.1
+      · rcases hL with ⟨hL, -⟩ | hL
+        · exact h.passed i L hL
+        · obtain ⟨-, rfl⟩ := Prod.mk.inj hL
+          exact ⟨.inl rfl, hBc.1⟩
+      · change _ = (A'.saved i).map _
+        rw [hsaved]
+        exact h.results i hi
+    have hg := movesTo_viable hs
+    refine ⟨h₁.moved hs (fun _ => hg) (mv := fun _ L => m.limits.pull L L) rfl
+      (fun i L' => ?_) (fun l' => ?_) (fun _ _ => rfl) (fun _ L₀ hr => ⟨ite_eq_left hr,
+        fun B hB e => pull_block hs hg (fun _ _ h => h) hB e fun A hA hAB => iff_of_true (.inr hA)
+          (.inr (e ▸ (hs.le A hA.1 B hB).2 hAB))⟩) (fun _ L₀ hr => pull_passed _ hr)
+        (fun i hi => ?_), ?_⟩
+    · rw [hT, hm']
+      constructor
+      · rintro ⟨⟨i, L⟩, hL, e'⟩
+        obtain ⟨rfl, rfl⟩ := Prod.mk.inj e'
+        refine ⟨L, hL, ?_, rfl⟩
+        rcases hL with ⟨-, hL⟩ | hL
+        · exact hL
+        · obtain ⟨-, rfl⟩ := Prod.mk.inj hL
+          exact hle
+      · rintro ⟨L, hL, -, rfl⟩
+        exact ⟨(i, L), hL, rfl⟩
+    · change l' ∈ A'.locks ↔ _
+      rw [hAl, hT, ← ht]
+      exact Iff.rfl
+    · rw [hr']
+      exact h₁.results i hi
+    · refine hin.added hs ?_ ?_ hAl le_rfl nofun nofun nofun
+      · rintro _ rfl
+        exact ⟨AC.fastExpiry_le .., B, hB, rfl, AC.optimisticSelect_not_conflicts hsel⟩
+      · rintro _ rfl _ rfl
+        exact .inl le_rfl
+
+end Check
+
+end Consensus.Layers.Slots.TodayRun
+end
