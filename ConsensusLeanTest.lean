@@ -165,11 +165,11 @@ public import ConsensusLeanTest.Goldilocks.VoteBinding
 public import ConsensusLeanTest.GrowingAC
 public import ConsensusLeanTest.Index
 public import ConsensusLeanTest.Layers.Chain.Claims
-public import ConsensusLeanTest.Layers.Chain.Contracts
-public import ConsensusLeanTest.Layers.Chain.Established
+public import ConsensusLeanTest.Layers.Chain.Combine
 public import ConsensusLeanTest.Layers.Chain.Glue
 public import ConsensusLeanTest.Layers.Chain.Held
-public import ConsensusLeanTest.Layers.Chain.HeldObligations
+public import ConsensusLeanTest.Layers.Chain.Laws
+public import ConsensusLeanTest.Layers.Chain.Move
 public import ConsensusLeanTest.Layers.Chain.Obligations
 public import ConsensusLeanTest.Layers.Chain.Outcomes
 public import ConsensusLeanTest.Layers.Chain.Problem
@@ -183,7 +183,7 @@ public import ConsensusLeanTest.Layers.Check.Chain
 public import ConsensusLeanTest.Layers.Check.Fast
 public import ConsensusLeanTest.Layers.Check.Framed
 public import ConsensusLeanTest.Layers.Check.GiveUp
-public import ConsensusLeanTest.Layers.Check.Held
+public import ConsensusLeanTest.Layers.Check.Move
 public import ConsensusLeanTest.Layers.Check.Nodes
 public import ConsensusLeanTest.Layers.Check.Rest
 public import ConsensusLeanTest.Layers.Check.Restart
@@ -200,6 +200,7 @@ public import ConsensusLeanTest.Layers.Epbs.Blocks
 public import ConsensusLeanTest.Layers.Epbs.Glue
 public import ConsensusLeanTest.Layers.Epbs.Level
 public import ConsensusLeanTest.Layers.Epbs.Obligations
+public import ConsensusLeanTest.Layers.FastLocks.AddsUp
 public import ConsensusLeanTest.Layers.FastLocks.Glue
 public import ConsensusLeanTest.Layers.FastLocks.Level
 public import ConsensusLeanTest.Layers.FastLocks.Obligations

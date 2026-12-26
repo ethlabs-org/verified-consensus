@@ -49,11 +49,6 @@ theorem twoThirdsMeet : TwoThirdsMeet := by
   have h2 := Set.ncard_union_add_ncard_inter S S'
   have h3 := Set.ncard_le_card (S ∪ S')
   omega
-theorem locksStay : LocksStay := by
-  intro V B _ _ _ P r k life c u hl hB hb hs h m e v s C O hsm hC x t X hX
-  obtain ⟨all, -, -⟩ := hs m e v s C O hsm hC
-  obtain ⟨⟨R, hR, hCR⟩, -⟩ := hC
-  exact locks_fit h c u hl hb hB O (by omega) hR hCR (w := t) (fun i a _ => all i a) t (by omega) x X hX
 end Finality
 
 theorem ValidatorSet.weightsMeet : ValidatorSet.WeightsMeet := by

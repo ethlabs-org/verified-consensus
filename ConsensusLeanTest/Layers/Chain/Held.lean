@@ -1,54 +1,63 @@
 module
 public import ConsensusLeanTest.Layers.Chain.Votes
-public import Mathlib.Order.Bounds.Defs
+public import Mathlib.Data.Set.Image
 
 @[expose] public section
 
-/-! # Locks that move
+/-! # Locks, and how a node holds them
 
-A lock rule can also be given by what it writes: a lock on a block after a slot, which then binds
-for some slots. Written this way, rules can be put together, and a node can move its locks back on
-their chain, for any reason. A lock that has moved stays moved. -/
+A lock is a block that binds a node's vote. A rule says which locks a node writes after a slot.
+`Locks.held` holds them, moves them and drops them, for all rules. -/
 
 namespace Consensus.Layers.Chain
 
-variable {V B : Type} [PartialOrder B] [OrderBot B]
+variable {V B : Type}
 
-/-- A rule that writes locks. -/
-structure Writer (V B : Type) where
-  /-- A lock written after slot `j` binds votes in slots `j + 2` to `j + life`. -/
-  life : Nat
-  /-- The blocks on which a node writes a lock after slot `j`, given what it wrote down and the
-  blocks that bind it in slot `j + 1`. -/
-  writes : (Nat → Note V B) → (j : Nat) → (held : Set B) → Set B
+/-- A lock. -/
+structure Lock (B : Type) where
+  /-- The name of the rule that wrote it. -/
+  kind : String
+  block : B
+  /-- The last slot in which it binds votes. -/
+  last : Nat
 
-/-- **Slow locks**: the node's results in `k` slots in a row, the last one `j`, extend the block. -/
-def slowWriter (k : Nat) : Writer V B :=
-  ⟨k, fun n j _ => {X | k ≤ j + 1 ∧ ∀ i, j < i + k → i ≤ j → ∃ R, (n i).result = some R ∧ X ≤ R}⟩
+/-- What a node wrote down about each slot up to `j`. -/
+abbrev Past (V B : Type) (j : Nat) := (i : Nat) → i ≤ j → Note V B
 
-open Classical in
-/-- The highest block up to `X` that `stays`, or genesis if there is none. -/
-noncomputable def highestUpTo (stays : B → Prop) (X : B) : B :=
-  if h : ∃ C, IsGreatest {C | C ≤ X ∧ stays C} C then h.choose else ⊥
+/-- The node's results in the `k` slots up to `j` all extend `X`. -/
+def Past.Rests [PartialOrder B] {j : Nat} (n : Past V B j) (k : Nat) (X : B) : Prop :=
+  k ≤ j + 1 ∧ ∀ i, ∀ h : i ≤ j, j < i + k → ∃ R, (n i h).result = some R ∧ X ≤ R
 
-/-- Where a lock on `X` that was written after slot `j` is after the next `i` slots. With each slot
-it moves back to the highest block that `stays`. -/
-noncomputable def movedBy (stays : Nat → B → Prop) (j : Nat) (X : B) : (i : Nat) → B
-  | 0 => X
-  | i + 1 => highestUpTo (stays (j + 1 + i)) (movedBy stays j X i)
+/-- **A lock rule**: the locks that a node writes after slot `j`, given what it wrote down up to
+then, and the locks that it holds. -/
+abbrev LockRule (V B : Type) := (j : Nat) → Past V B j → (held : Set (Lock B)) → Set (Lock B)
 
-/-- **The locks that a node holds in slot `s`**, each a last slot and a block, if it writes locks by
-these `rules`. A lock may stay on a block with slot `i` if `stays n i` holds of it. -/
-noncomputable def heldBy (rules : Set (Writer V B)) (stays : (Nat → Note V B) → Nat → B → Prop)
-    (n : Nat → Note V B) (s : Nat) : Set (Nat × B) :=
-  {L | ∃ _ : L.1 + 2 ≤ s, ∃ w ∈ rules, s ≤ L.1 + w.life ∧
-    ∃ X ∈ w.writes n L.1 {Y | ∃ j, (j, Y) ∈ heldBy rules stays n (L.1 + 1)},
-      L.2 = movedBy (stays n) L.1 X (s - (L.1 + 1))}
-termination_by s
+/-- The locks of a level. -/
+structure Locks (V B : Type) where
+  writes : LockRule V B
+  /-- `moves v s votes X`: where node `v` moves a lock on `X` when it votes in slot `s + 1` with
+  these votes of slot `s`. By default locks do not move. -/
+  moves : V → Nat → Votes V B → B → B := fun _ _ _ X => X
 
-/-- The blocks of these locks. -/
-def movingLocks (rules : Set (Writer V B)) (stays : (Nat → Note V B) → Nat → B → Prop)
-    (n : Nat → Note V B) (s : Nat) : Set B := {Y | ∃ j, (j, Y) ∈ heldBy rules stays n s}
+namespace Locks
+
+variable (Λ : Locks V B)
+
+/-- The locks `H` of node `v`, moved when it votes in slot `s + 1` with these votes of slot `s`. -/
+def moved (v : V) (s : Nat) (votes : Votes V B) (H : Set (Lock B)) : Set (Lock B) :=
+  (fun L => { L with block := Λ.moves v s votes L.block }) '' H
+
+/-- **The locks that node `v` holds** just before it votes in slot `s + 1`. With this vote it moves
+them, for good. After that it knows the result of slot `s` and writes new locks. Then it drops those
+that bind no vote after slot `s + 1`. `notes` is what it wrote down, and `used s` are the votes of
+slot `s` that it used. -/
+def held (v : V) (notes : Nat → Note V B) (used : Nat → Votes V B) : Nat → Set (Lock B)
+  | 0 => ∅
+  | s + 1 =>
+    let H := Λ.moved v s (used s) (held v notes used s)
+    {L ∈ H ∪ Λ.writes s (fun i _ => notes i) H | s + 2 ≤ L.last}
+
+end Locks
 
 end Consensus.Layers.Chain
 end

@@ -1,10 +1,12 @@
 module
-public import ConsensusLeanTest.Layers.Chain.Contracts
+public import ConsensusLeanTest.Layers.Chain.Laws
 public import ConsensusLeanTest.Layers.Finality.Level
 
 @[expose] public section
 
-/-! # Still to be proved for finality -/
+/-! # Still to be proved for finality
+
+The only fact about the available chain that finality needs is `Chain.LocksStay`. -/
 
 namespace Consensus.Layers.Finality
 
@@ -21,14 +23,6 @@ def ConflictShows : Prop := ∀ (V B : Type) [PartialOrder B] (f : Record V B)
 /-- Two sets of two thirds have a third in common. -/
 def TwoThirdsMeet : Prop := ∀ (V : Type) [Finite V] (S S' : Set V), 2 * Nat.card V ≤ 3 * S.ncard →
   2 * Nat.card V ≤ 3 * S'.ncard → Nat.card V ≤ 3 * (S ∩ S').ncard
-
-/-- **Every lock ever written is on the confirmed chain**, also through an outage. This is the only
-fact about the available chain that finality needs, and it holds for all levels of the chain. -/
-def LocksStay : Prop := ∀ (V B : Type) [Finite V] [PartialOrder B] [OrderBot B] (P : Parts V B)
-  (r : Run V B) (k life : Nat), r.Counted P → r.Chooses P →
-    r.Resting P → r.Backed P P.locks k life → Balloting P.ballot → (r.outcome P).Survives k life →
-      r.Follows P → ∀ m e v s C, (r.outcome P).Outage k life m e → s + k + 1 ≤ m →
-        r.Confirms P v s C → ∀ u t, ∀ X ∈ r.locks P u t, OneChain C X
 
 end Consensus.Layers.Finality
 end

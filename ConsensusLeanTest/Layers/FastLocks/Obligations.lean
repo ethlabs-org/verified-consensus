@@ -1,43 +1,32 @@
 module
-public import ConsensusLeanTest.Layers.Chain.Contracts
+public import ConsensusLeanTest.Layers.Chain.Laws
+public import ConsensusLeanTest.Layers.FastLocks.AddsUp
 public import ConsensusLeanTest.Layers.FastLocks.Rule
-public import ConsensusLeanTest.Layers.Paper.SlowLocks
 
 @[expose] public section
 
 /-! # Still to be proved for fast locks
 
-The first two are about fast locks on top of any other locks and with any way of counting. They ask
-one thing more of the other locks than the contracts of the chain. -/
+Beside any other locks, with any way of counting, and for any expiry within `k` slots. -/
 
 namespace Consensus.Layers.FastLocks
 
 open Chain
 
-/-- What fast locks need of the locks below them: a lock that binds in slot `s` was held already in
-slot `j + 1`, or the result of `j` extends it, for the slots `j` whose fast locks bind in `s`. So a
-fast lock written after `j` was checked against it, or rests on the same result. -/
-abbrev Steady {V B : Type} [PartialOrder B] (base : (Nat → Note V B) → Nat → Set B) (c : Nat) :
-    Prop :=
-  ∀ n s, ∀ X ∈ base n s, ∀ j R, j + 2 ≤ s → s ≤ j + c → (n j).result = some R →
-    X ∈ base n (j + 1) ∨ X ≤ R
+/-- Fast locks are sound. -/
+def FastSound : Prop := ∀ (V B : Type) [PartialOrder B] (size : Nat → Set V → Nat)
+  (committee : Nat → Set V) (last : Nat → Set (Lock B) → Nat) (k : Nat), (∀ j H, last j H ≤ j + k) →
+    (fastLocks size committee last).Sound k
 
-/-- With fast locks, all locks held at one time are still on one chain, and rest on a result. -/
-def FastLocking : Prop := ∀ (V B : Type) [PartialOrder B] [OrderBot B] (size : Nat → Set V → Nat)
-  (committee : Nat → Set V) (c hold : Nat) (base : (Nat → Note V B) → Nat → Set B), Tree B →
-    c ≤ hold → Locking base hold → Steady base c → Locking (withFast size committee c base) hold
+/-- **Fast locks are fair**, if in every slot the others are fewer than half of the committee: then
+one of the voters supported the block. -/
+def FastFair : Prop := ∀ (V B : Type) [PartialOrder B] [OrderBot B] (P : Parts V B) (r : Run V B)
+  (committee : Nat → Set V) (last : Nat → Set (Lock B) → Nat) (k : Nat), Counts P.size →
+    r.Follows P → (∀ s, 2 * P.size s (r.others s) < P.size s (committee s)) →
+      (fastLocks P.size committee last).Fair r P k
 
-/-- **Fast locks in an outage**: half of the committee is more than the others, so one of the voters
-supported the block. -/
-def FastBacked : Prop := ∀ (V B : Type) [Finite V] [PartialOrder B] [OrderBot B] (P : Parts V B)
-  (r : Run V B) (committee : Nat → Set V) (c k life : Nat)
-  (base : (Nat → Note V B) → Nat → Set B), Counts P.size → r.Follows P →
-    (∀ s, 2 * P.size s (r.others s) < P.size s (committee s)) → r.Backed P (fun _ => base) k life →
-      r.Backed P (fun _ => withFast P.size committee c base) k life
-
-/-- Slow locks are steady. -/
-def SlowSteady : Prop := ∀ (V B : Type) [PartialOrder B] [OrderBot B] (k c : Nat), c ≤ k →
-  Steady (slowLocks (V := V) (B := B) k) c
+/-- An expiry that adds up stays within `k` slots. -/
+def AddsUpWithin : Prop := ∀ (B : Type) (k c j : Nat) (H : Set (Lock B)), addsUp k c j H ≤ j + k
 
 end Consensus.Layers.FastLocks
 end

@@ -33,7 +33,7 @@ def payloadBallot (has : Nat → V → Set B) : Ballot V (Place onPayload) where
 
 /-- **The protocol.** -/
 noncomputable def goldilocks (k : Nat) (has : Nat → V → Set B) : Parts V (Place onPayload) :=
-  simple (fun _ A => A.ncard) (slowLocks k) (payloadBallot has)
+  simple (fun _ A => A.ncard) { writes := slowLocks k } (payloadBallot has)
 
 /-- In slot `s` all nodes have the same payloads. -/
 def SamePayloads (has : Nat → V → Set B) (s : Nat) : Prop := ∀ v w, has s v = has s w
@@ -49,9 +49,7 @@ def PayloadIn (r : Run V (Place onPayload)) (k : Nat) (has : Nat → V → Set B
 The chain is live if nodes agree on which payloads came, and payloads get in. -/
 def Claims (V B : Type) [PartialOrder B] [OrderBot B] (onPayload : B → Prop) (k : Nat) : Prop :=
   ∀ (has : Nat → V → Set B) (r : Run V (Place onPayload)), r.Follows (goldilocks k has) →
-    (∀ g, (r.outcome (goldilocks k has)).Safe k g) ∧
-      (r.outcome (goldilocks k has)).Survives k k ∧
-      ((∀ s, SamePayloads has s) → ∀ g, (r.outcome (goldilocks k has)).Live k g) ∧
+    (r.outcome (goldilocks k has)).Guarantees k k (progress := ∀ s, SamePayloads has s) ∧
       PayloadIn r k has
 
 end Consensus.Layers.Epbs

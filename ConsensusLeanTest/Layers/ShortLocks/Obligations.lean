@@ -1,26 +1,22 @@
 module
-public import ConsensusLeanTest.Layers.Chain.Contracts
+public import ConsensusLeanTest.Layers.Chain.Laws
+public import ConsensusLeanTest.Layers.Paper.SlowLocks
 public import ConsensusLeanTest.Layers.ShortLocks.Rule
 
 @[expose] public section
 
-/-! # Still to be proved for locks with a lifetime of their own
+/-! # Still to be proved for a shorter life
 
-With `l = k` these are the obligations about slow locks. -/
+The first is about locks of any rule. A shorter life leaves locks fair, which needs no proof. -/
 
 namespace Consensus.Layers.ShortLocks
 
 open Chain
 
-/-- The first three contracts. -/
-def ShortLocking : Prop := ∀ (V B : Type) [PartialOrder B] [OrderBot B] (k l : Nat), Tree B →
-  l ≤ k → Locking (shortLocks (V := V) (B := B) k l) l ∧
-    Rooted (shortLocks (V := V) (B := B) k l) l ∧ Arms (shortLocks (V := V) (B := B) k l) k l
-
-/-- The fourth: an outage is shorter than the `k` slots that a lock rests on. -/
-def ShortBacked : Prop := ∀ (V B : Type) [Finite V] [PartialOrder B] [OrderBot B] (P : Parts V B)
-  (r : Run V B) (k l : Nat), l ≤ k → r.Follows P → r.Counted P → r.Chooses P →
-    r.Backed P (fun _ => shortLocks k l) k l
+/-- A shorter life keeps a rule sound, and it covers outages of this length. -/
+def ShorterWorks : Prop := ∀ (V B : Type) [PartialOrder B] (ρ : LockRule V B) (k l : Nat), l ≤ k →
+  ρ.Sound k → (ρ.upTo l).Sound l ∧ (ρ.upTo l).Sound k ∧
+    (∀ m, l ≤ m → ρ.Covers k m → (ρ.upTo l).Covers k l) ∧ (ρ.Rooted k → (ρ.upTo l).Rooted l)
 
 end Consensus.Layers.ShortLocks
 end

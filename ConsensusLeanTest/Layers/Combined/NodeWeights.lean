@@ -21,7 +21,7 @@ noncomputable def goldilocks (k l : Nat) (w : Nat → V → Nat) : Parts V B :=
 
 /-- **What is claimed**, for `l ≤ k`. -/
 def Claims (k l : Nat) : Prop := ∀ (w : Nat → V → Nat) (r : Run (goldilocks V B k l w)), r.Follows →
-  (∀ g, r.outcome.Safe l g) ∧ (∀ g, r.outcome.Live l g) ∧ r.outcome.Survives k l
+  r.outcome.Guarantees k l
 
 end Consensus.Layers.NodeWeights
 end

@@ -123,14 +123,14 @@ features = ["fast-locks", "give-up"]
 name = "finality-limits"
 text = ["ConsensusLeanTest.Layers.Framed.Level"]
 obligations = ["ConsensusLeanTest.Layers.Framed.Obligations"]
-proof = ["ConsensusLeanTest.Layers.Framed.Glue"]
+proof = []
 features = ["finality", "limits"]
 
 [[level]]
 name = "walk"
 text = ["ConsensusLeanTest.Layers.Walk.Level"]
 obligations = ["ConsensusLeanTest.Layers.Walk.Obligations"]
-proof = ["ConsensusLeanTest.Layers.Walk.Glue"]
+proof = []
 features = ["walk"]
 
 [[detail]]

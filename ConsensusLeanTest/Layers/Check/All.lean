@@ -1,9 +1,8 @@
 module
-public import ConsensusLeanTest.Layers.Check.Framed
+public import ConsensusLeanTest.Layers.Check.GiveUp
 public import ConsensusLeanTest.Layers.Check.Nodes
 public import ConsensusLeanTest.Layers.Check.Rest
 public import ConsensusLeanTest.Layers.Check.Restart
-public import ConsensusLeanTest.Layers.Check.Walk
 public import ConsensusLeanTest.Layers.Combined.FastWeightsGlue
 public import ConsensusLeanTest.Layers.Combined.FullGlue
 public import ConsensusLeanTest.Layers.Combined.NodeWeightsGlue
@@ -25,11 +24,6 @@ namespace Consensus.Layers
 
 open Chain Paper FastLocks
 
-theorem chainWorks : ChainWorks :=
-  ⟨countingWorks, majorityChooses, headsExist, startWorks, recoveryWorks, outageWorks⟩
-
-theorem fastWorks : FastWorks := ⟨fastLocking, fastBacked⟩
-
 theorem nodesWork : Node.NodesWork :=
   ⟨Node.nodesFollow, Node.outcomesAgree, Restart.restartsFollow⟩
 
@@ -39,36 +33,35 @@ variable {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {k l c : Nat}
 
 theorem finality_ok : Finality.Accountable V B ∧ Finality.Agrees V B k :=
   ⟨Finality.accountable Finality.conflictShows Finality.twoThirdsMeet, Finality.agrees chainWorks
-    Finality.locksStay numbersCount slowLocks slowLocksBacked oneProposalOk k⟩
+    numbersCount slowLocks_ok slowFair oneProposalOk k⟩
 
 omit [OrderBot B] in
 theorem validatorSet_ok : ValidatorSet.Accountable V B :=
   ValidatorSet.accountable Finality.conflictShows ValidatorSet.weightsMeet
 
 theorem epbs_ok (onPayload : B → Prop) : Epbs.Claims V B onPayload k :=
-  Epbs.claims chainWorks numbersCount slowLocks slowLocksBacked Epbs.payloadBallot_ok
+  Epbs.claims chainWorks numbersCount slowLocks_ok slowFair Epbs.payloadBallot_ok
     Epbs.payloadsGetIn V B onPayload k
 
 theorem fast_ok (hc : c ≤ k) : FastLocks.Claims V B k c :=
-  FastLocks.claims fastWorks chainWorks numbersCount slowLocks slowLocksBacked oneProposalOk
-    slowSteady hc
+  FastLocks.claims fastWorks chainWorks numbersCount slowLocks_ok slowFair oneProposalOk hc
 
 theorem weights_ok : Weights.Claims V B k :=
-  Weights.claims chainWorks Weights.weightsCount slowLocks slowLocksBacked oneProposalOk
+  Weights.claims chainWorks Weights.weightsCount slowLocks_ok slowFair oneProposalOk
 
 theorem short_ok (hl : l ≤ k) : ShortLocks.Claims V B k l :=
-  ShortLocks.claims chainWorks numbersCount ShortLocks.shortLocking ShortLocks.shortBacked
+  ShortLocks.claims chainWorks numbersCount slowLocks_ok slowFair ShortLocks.shorterWorks
     oneProposalOk hl
 
 theorem two_ok : TwoProposers.Claims V B k :=
-  TwoProposers.claims chainWorks numbersCount slowLocks slowLocksBacked TwoProposers.twoProposalsOk
+  TwoProposers.claims chainWorks numbersCount slowLocks_ok slowFair TwoProposers.twoProposalsOk
 
 theorem fastWeights_ok (hc : c ≤ k) : FastWeights.Claims V B k c :=
-  FastWeights.claims fastWorks chainWorks Weights.weightsCount slowLocks slowLocksBacked
-    oneProposalOk slowSteady hc
+  FastWeights.claims fastWorks chainWorks Weights.weightsCount slowLocks_ok slowFair
+    oneProposalOk hc
 
 theorem full_ok (hl : l ≤ k) : Full.Claims V B k l :=
-  Full.claims chainWorks Weights.weightsCount ShortLocks.shortLocking ShortLocks.shortBacked
+  Full.claims chainWorks Weights.weightsCount slowLocks_ok slowFair ShortLocks.shorterWorks
     TwoProposers.twoProposalsOk hl
 
 end
@@ -84,7 +77,7 @@ theorem node_ok (fin : ∀ X : B, ({Y | Y ≤ X} : Set B).Finite) : Node.Claims 
 theorem nodeWeights_ok (fin : ∀ X : B, ({Y | Y ≤ X} : Set B).Finite) (hl : l ≤ k) :
     NodeWeights.Claims V B k l :=
   NodeWeights.claims nodesWork chainWorks Node.shortKept Weights.weightsCount
-    ShortLocks.shortLocking ShortLocks.shortBacked oneProposalOk fin hl
+    slowLocks_ok slowFair ShortLocks.shorterWorks oneProposalOk fin hl
 
 end Consensus.Layers
 end

@@ -21,6 +21,7 @@ structure Outcome.Refines (o o' : Outcome V B) : Prop where
   vote : o.vote = o'.vote
   confirms : ∀ v s C, o.confirms v s C ↔ o'.confirms v s C
   onlyLeader : ∀ s p Q, o.good s → o.onlyLeader s p Q → o'.onlyLeader s p Q
+  hasHead : ∀ v s, o'.hasHead v s → o.hasHead v s
 
 namespace Outcome.Refines
 
@@ -54,12 +55,22 @@ theorem survives (h : o.Refines o') (ho : o'.Survives k life) : o.Survives k lif
     (h.confirms ..).2 (h2 s' hs' w (h.awake ▸ hw)),
     fun w hw s' a b D hD => h3 w (h.awake ▸ hw) s' a b D ((h.confirms ..).1 hD)⟩
 
+/-- **All guarantees carry over a step**, under the same conditions. -/
+theorem guarantees (h : o.Refines o') {recovers progress outages : Prop}
+    (ho : o'.Guarantees k life recovers progress outages) :
+    o.Guarantees k life recovers progress outages where
+  heads fin v s := h.hasHead v s (ho.heads fin v s)
+  safe g hg := h.safe (ho.safe g hg)
+  live g hg hp := h.live (ho.live g hg hp)
+  survives hf := h.survives (ho.survives hf)
+
 omit [PartialOrder B] in
 /-- Two steps make a step. -/
 theorem trans {o'' : Outcome V B} (h : o.Refines o') (h' : o'.Refines o'') : o.Refines o'' :=
   ⟨fun s hs => h'.good s (h.good s hs), h.awake.trans h'.awake, h.voters.trans h'.voters,
     h.vote.trans h'.vote, fun v s C => (h.confirms v s C).trans (h'.confirms v s C),
-    fun s p Q hs hl => h'.onlyLeader s p Q (h.good s hs) (h.onlyLeader s p Q hs hl)⟩
+    fun s p Q hs hl => h'.onlyLeader s p Q (h.good s hs) (h.onlyLeader s p Q hs hl),
+    fun v s hs => h.hasHead v s (h'.hasHead v s hs)⟩
 
 end Outcome.Refines
 

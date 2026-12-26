@@ -50,8 +50,6 @@ structure Note (V B : Type) where
   early : Votes V B
   all : Votes V B
   result : Option B
-  /-- The votes of the slot that it used when it voted in the next slot. -/
-  used : Votes V B
 
 /-! ## Proposals -/
 
