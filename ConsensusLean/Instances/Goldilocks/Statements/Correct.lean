@@ -12,10 +12,10 @@ on each run that follows the rules (`Spec/Correct`); `GoldilocksRegimesOccur` re
 for each regime (`Spec/Occurs`). Both concern `goldilocksFamily S` (`Family.lean`) for every setup
 `S` with the stock FG quorum rule. `GoldilocksCorrect` gives its always and sleepy guarantees
 without `A`; its healthy guarantees use `goldilocksAdvert A` for every `A : ContractAssumptions S`.
-`GoldilocksRegimesOccur` requires witnesses for each such `A` when the validator population
-satisfies `Params.Room`. Each number of `goldilocksAdvert A` is a closed formula in the protocol
-parameters `k`, `δ_t`, the FG delay in slots `fgSlots`, the signing gap `G`, the release gap `R`,
-and the outer gap `X`.
+`GoldilocksRegimesOccur` requires sleepy and outage witnesses for every setup, and witnesses for
+all regimes for each such `A`, when the validator population satisfies `Params.Room`. Each number of
+`goldilocksAdvert A` is a closed formula in the protocol parameters `k`, `δ_t`, the FG delay in
+slots `fgSlots`, the signing gap `G`, the release gap `R`, and the outer gap `X`.
 
 * **Assumptions** (`ContractAssumptions`): the FG delay in slots `fgSlots ≥ 2` and the timeout
   `3·finalSlots ≤ δ_t`, where `finalSlots = ⌈(6 + fgDelay + R + G)/4⌉`. Each validator has a
@@ -244,7 +244,8 @@ noncomputable def goldilocksAdvert {S : Setup} (A : ContractAssumptions S) : Adv
 `goldilocksAdvert A` has for the available and stable outputs, at every gap `X`. They depend on no
 assumption set. The sleepy threshold is `θ = 1/2`, as set in `Params.standard`. The sleepy
 guarantees do not read the heal point, the slow delay, `β`, `βK`, `α`, or the latency and pattern of
-the final output, so the values here promise nothing about them. -/
+the final output, so the values here promise nothing about them. `SleepyOccurs` reads them too, but
+only to say how many validators are enough and which runs exist. -/
 def goldilocksSleepyAdvert (S : Setup) : Advert where
   Idx := ℕ+
   idx_nonempty := inferInstance
@@ -278,13 +279,16 @@ def GoldilocksCorrect : Prop :=
       (goldilocksAdvert A).params.OptimalFaultTolerance ∧
       HealthyCorrect (goldilocksLeaders S) (goldilocksAdvert A)
 
-/-- **The regimes of `GoldilocksCorrect` occur** for every setup with an assumption set `A`, at the
-gaps that `A` admits, among any finite set of validators large enough for the fractions
-(`Params.Room`; here at least five). For a setup without an assumption set this says nothing,
-although `GoldilocksCorrect` gives its sleepy guarantees there too. -/
+/-- **The regimes of `GoldilocksCorrect` occur**, among any finite set of validators large enough
+for the fractions (`Params.Room`; here at least five): the sleepy and outage regimes for every
+setup, at the numbers of `goldilocksSleepyAdvert S` and every gap, and all regimes for every
+assumption set `A`, at the numbers of `goldilocksAdvert A` and the gaps that `A` admits. -/
 def GoldilocksRegimesOccur : Prop :=
-  ∀ (S : Setup) (A : ContractAssumptions S) (V : Type) [Fintype V] [DecidableEq V],
-    (∀ gp, S.quorum gp = .stock gp.n gp.hn) → (goldilocksAdvert A).params.Room (Fintype.card V) →
+  ∀ (S : Setup) (V : Type) [Fintype V] [DecidableEq V], (∀ gp, S.quorum gp = .stock gp.n gp.hn) →
+    ((goldilocksSleepyAdvert S).params.Room (Fintype.card V) →
+      SleepyOccurs (goldilocksLeaders S) (goldilocksSleepyAdvert S)
+        (regimes (goldilocksLeaders S) (goldilocksSleepyAdvert S)) V) ∧
+    ∀ A : ContractAssumptions S, (goldilocksAdvert A).params.Room (Fintype.card V) →
       Occurs (goldilocksLeaders S) (goldilocksAdvert A)
         (regimes (goldilocksLeaders S) (goldilocksAdvert A)) V
 
