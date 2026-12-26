@@ -39,13 +39,14 @@ function itself.
 
 A protocol also names its own luck, and could ask for a duty that a bad run never reaches. Nothing
 is claimed about such a run, and another run with the same draw shows that the situation occurs. So
-luck has to hold from the first duty on, for the draws that the protocol expects. Then a run that
-gets stuck counts as a failure.
+luck has to hold from a bound that `reached` never goes below, for the draws that the protocol
+expects (`LiveAgain.from_start`). If a run that gets stuck before duty 1 reports 0, luck from 1 on
+is not enough: the bound is 0, before the first duty. Then a stuck run counts as a failure.
 
 `Owed` and `Protected` are about the situation, and not about what was read. So a ledger that never
-changes could pass, if only items were offered that it has from the start. A reader checks that
-`offered` also covers items that are in no ledger at the start, and that the run of `Lasts.Occurs`
-can have more than the start to protect. -/
+changes could pass. A reader checks this in the runs that show `Occurs`: the item that is owed is in
+no ledger before it was offered, and the read that is protected has more than every ledger has at
+the start. -/
 
 namespace Consensus.Layers
 

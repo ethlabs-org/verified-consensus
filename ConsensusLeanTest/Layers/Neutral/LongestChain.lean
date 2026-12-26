@@ -108,10 +108,11 @@ def Delivers {Tx : Type} (calm : Nat → Prop) (r : Run V B) (I : Intake V Tx) :
     r.known v s ⊆ r.known u t ∧ (∀ b, (v, b) ∈ r.made s → b ∈ r.known u t) ∧
       I.asked v s ⊆ I.has u t
 
-/-- **At least `depth` slots in use** between `a` and `b`: those with an honest maker and those of
-the others. A slot that is both counts twice. -/
+/-- **At least `depth` slots in use** between `a` and `b`: those with an honest maker or a right of
+the others. A chain has at most one block of each, so in fewer slots it does not grow by
+`depth`. -/
 def Long (depth : Nat) (d : Drawn V) (a b : Nat) : Prop :=
-  depth ≤ {s | a ≤ s ∧ s ≤ b ∧ (d.makers s).Nonempty}.ncard + theirs d a b
+  depth ≤ {s | a ≤ s ∧ s ≤ b ∧ ((d.makers s).Nonempty ∨ s ∈ d.others)}.ncard
 
 /-- **Few others from slot `k` on.** In every long stretch the slots with a lone honest block are
 more than twice the slots of the others. Twice, because one slot can serve two chains: with a lone

@@ -31,12 +31,12 @@ namespace Consensus.Layers.LongestChain
   (∀ s t, s < t → ∀ v ∈ r.awake s, ∀ u ∈ r.awake t,
     r.known v s ⊆ r.known u t ∧ (∀ b, (v, b) ∈ r.made s → b ∈ r.known u t) ∧
       I.asked v s ⊆ I.has u t) ∧
-  ∀ a b, depth ≤ {s | a ≤ s ∧ s ≤ b ∧ (r.makers s).Nonempty}.ncard + theirs r.toDrawn a b →
+  ∀ a b, Long depth r.toDrawn a b →
     p * theirs r.toDrawn a b < q * lone r.toDrawn a b
 
 theorem sleepyAt_two {V B Tx : Type} {depth : Nat} {r : Run V B} {I : Intake V Tx} :
     SleepyAt 2 1 depth r I ↔ Sleepy depth r I := by
-  unfold SleepyAt Sleepy Delivers FewOthers Long
+  unfold SleepyAt Sleepy Delivers FewOthers
   simp only [Nat.one_mul, true_or, forall_const, Nat.zero_le]
 
 /-- `(n, 0)` is the `n`-th block of Alice's chain and `(0, n)` that of Bob's. -/
@@ -229,7 +229,8 @@ theorem count (a b : Nat) (hab : a ≤ b) :
     rw [show twins.makers s = {decide (s % 3 = 1)} by
       ext v
       change v = true ∧ s % 3 = 1 ∨ v = false ∧ s % 3 = 0 ∧ s ≠ 0 ↔ v = decide (s % 3 = 1)
-      cases v <;> simp <;> omega, Set.ncard_singleton]
+      cases v <;> simp
+      omega, Set.ncard_singleton]
   have hn {s : Nat} (h : (twins.makers s).ncard = 1) : (twins.makers s).Nonempty :=
     Set.nonempty_of_ncard_ne_zero (by rw [h]; exact one_ne_zero)
   have h₁ : {s | a ≤ s ∧ s ≤ b ∧ (twins.makers s).ncard = 1 ∧ s ∉ twins.others} =
@@ -292,7 +293,7 @@ theorem two_needed {p q : Nat} (hpq : p < 2 * q) : ∃ D, ∀ depth ≥ D, ∀ (
     ⟨Pair.follows, fun _ _ _ => subset_rfl, fun _ _ _ _ _ h => h.elim⟩,
     ⟨fun s t hst v hv u hu => ⟨(Pair.heard s t hst v hv u hu).1, (Pair.heard s t hst v hv u hu).2,
       Set.empty_subset _⟩, fun a b h => ?_⟩, Pair.two_chains Tx txs depth _⟩⟩
-  change depth ≤ _ + theirs Pair.twins.toDrawn a b at h
+  replace h : depth ≤ _ + theirs Pair.twins.toDrawn a b := h.le
   change p * theirs Pair.twins.toDrawn a b < q * lone Pair.twins.toDrawn a b
   by_cases hab : a ≤ b
   · obtain ⟨h₁, h₂, h₃⟩ := Pair.count a b hab

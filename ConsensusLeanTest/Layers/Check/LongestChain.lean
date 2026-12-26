@@ -226,11 +226,12 @@ theorem lone_mono (d : Drawn V) {a b a' b' : Nat} (ha : a' ≤ a) (hb : b ≤ b'
     lone d a b ≤ lone d a' b' :=
   Set.ncard_le_ncard (fun _ h => ⟨ha.trans h.1, h.2.1.trans hb, h.2.2⟩) finite_slots
 
-theorem lone_le_makers (d : Drawn V) (a b : Nat) :
-    lone d a b ≤ {s | a ≤ s ∧ s ≤ b ∧ (d.makers s).Nonempty}.ncard :=
-  Set.ncard_le_ncard
-    (fun _ h => ⟨h.1, h.2.1, Set.nonempty_of_ncard_ne_zero (by rw [h.2.2.1]; exact one_ne_zero)⟩)
-    finite_slots
+/-- A long stretch has at least `depth` honest slots and slots of the others, if those that are both
+count twice. -/
+theorem Long.le {d : Drawn V} {depth a b : Nat} (h : Long depth d a b) :
+    depth ≤ {s | a ≤ s ∧ s ≤ b ∧ (d.makers s).Nonempty}.ncard + theirs d a b :=
+  h.trans ((Set.ncard_le_ncard (fun _ h => h.2.2.imp (⟨h.1, h.2.1, ·⟩) (⟨h.1, h.2.1, ·⟩))
+    (finite_slots.union finite_slots)).trans (Set.ncard_union_le _ _))
 
 namespace Follows
 
@@ -372,16 +373,11 @@ theorem no_fork (h : Follows r) {depth m t : Nat} (hd : Heard calm r)
     · exact ⟨true, y, hy, hyh, hy'.2.1, hy'.2.2, hyo⟩
   -- the chain above the fork is long enough for `Few`
   have hlong := h.heights_le_slots (T := T₁) (m := r.height a) (n := r.height T₁)
-    (S := {s | c ≤ s ∧ s ≤ t - 1 ∧ (r.makers s).Nonempty} ∪
-      {s | c ≤ s ∧ s ≤ t - 1 ∧ s ∈ r.others})
-    (finite_slots.union finite_slots) (fun x hx hh _ => by
+    (S := {s | c ≤ s ∧ s ≤ t - 1 ∧ ((r.makers s).Nonempty ∨ s ∈ r.others)}) finite_slots
+    (fun x hx hh _ => by
       obtain ⟨h0, h₁, h₂⟩ := hrange ha₁ hslot₁ hx hh
-      exact (hT₁ x hx h0).imp
-        (fun ⟨v, hv⟩ => ⟨h₁, h₂, v, (h.builds _ v x hv).1⟩) fun ho => ⟨h₁, h₂, ho⟩) le_rfl
-  have hunion := hlong.trans (Set.ncard_union_le _ _)
-  have hoth : {s | c ≤ s ∧ s ≤ t - 1 ∧ s ∈ r.others}.ncard =
-    LongestChain.theirs r.toDrawn c (t - 1) := rfl
-  have := hs c (t - 1) (by omega) (by omega) (show depth ≤ _ + _ by omega)
+      exact ⟨h₁, h₂, (hT₁ x hx h0).imp_left fun ⟨v, hv⟩ => ⟨v, (h.builds _ v x hv).1⟩⟩) le_rfl
+  have := hs c (t - 1) (by omega) (by omega) (show depth ≤ _ by omega)
   omega
 
 /-- **A confirmed block stays on every tip.** -/
@@ -469,11 +465,11 @@ theorem exists_deep (h : Follows r) {depth i a t : Nat} (hd : Heard calm r)
     LongestChain.theirs r.toDrawn c (t - 1) := rfl
   have hin : lone r.toDrawn a (a + i) ≤ loneIn calm r.toDrawn c (t - 1) := Set.ncard_le_ncard
     (fun s hs => ⟨hca.trans hs.1, by have := hs.2.1; omega, hc s hs.1, hs.2.2⟩) finite_slots
-  have hmake : loneIn calm r.toDrawn c (t - 1) ≤
-      {s | c ≤ s ∧ s ≤ t - 1 ∧ (r.makers s).Nonempty}.ncard := Set.ncard_le_ncard
-    (fun _ h => ⟨h.1, h.2.1,
-      Set.nonempty_of_ncard_ne_zero (by rw [h.2.2.2.1]; exact one_ne_zero)⟩) finite_slots
-  have := hs c (t - 1) (by omega) (by omega) (show depth ≤ _ + _ by omega)
+  have huse : loneIn calm r.toDrawn c (t - 1) ≤
+      {s | c ≤ s ∧ s ≤ t - 1 ∧ ((r.makers s).Nonempty ∨ s ∈ r.others)}.ncard :=
+    Set.ncard_le_ncard (fun _ h => ⟨h.1, h.2.1, .inl
+      (Set.nonempty_of_ncard_ne_zero (by rw [h.2.2.2.1]; exact one_ne_zero))⟩) finite_slots
+  have := hs c (t - 1) (by omega) (by omega) (show depth ≤ _ by omega)
   omega
 
 end Follows
@@ -617,7 +613,9 @@ theorem Healthy.few {r : Run V B} {I : Intake V Tx} {g : Int} (hs : Healthy dept
     by_cases h : Long depth r.toDrawn (G + (G + 1) * (i + 1) + 1) b
     · have := hs.2 _ b (by omega) h
       omega
-    · unfold Long at h
+    · have : theirs r.toDrawn (G + (G + 1) * (i + 1) + 1) b < depth := by
+        refine not_le.mp fun hc => h (le_trans hc ?_)
+        exact Set.ncard_le_ncard (fun _ h => ⟨h.1, h.2.1, .inr h.2.2⟩) finite_slots
       omega
   have h₄ := theirs_split r.toDrawn a G b
   have h₅ := theirs_split r.toDrawn (G + 1) (G + (G + 1) * (i + 1)) b
@@ -862,10 +860,10 @@ theorem steady_lone {s : Nat} (h : 1 ≤ s) : ((steady f v₀).makers s).ncard =
 omit [OrderBot B] in
 theorem steady_few (hd : 1 ≤ depth) (k : Nat) : FewOthers depth (steady f v₀).toDrawn k := by
   intro a b _ h
-  unfold Long at h
-  rw [steady_theirs] at h ⊢
+  rw [steady_theirs]
   exact hd.trans (h.trans (Set.ncard_le_ncard
-    (fun s ⟨h₁, h₂, _, h₃⟩ => ⟨h₁, h₂, steady_lone h₃.2, id⟩) finite_slots))
+    (fun s ⟨h₁, h₂, h₃⟩ => ⟨h₁, h₂, steady_lone (h₃.resolve_right id).choose_spec.2, id⟩)
+    finite_slots))
 
 omit [OrderBot B] in
 theorem steady_lucky (hi : 2 * depth < i) (a : Int) (b : Option Int) :
@@ -1260,7 +1258,7 @@ theorem sleepy {depth : Nat} (hd : 4 ≤ depth) : Sleepy depth contest order := 
   · obtain ⟨-, rfl⟩ : v = true ∧ s = 1 := hx
     exact .inr hst
   · obtain ⟨h₁, h₂, -⟩ := count a b
-    unfold Long at h
+    have := h.le
     omega
 
 /-- **The situation occurs in this run**, at every pace that leaves room for the others' right. -/
