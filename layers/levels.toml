@@ -74,3 +74,14 @@ modules = ["ConsensusLeanTest.Layers.BlankSlate.Levels.G4"]
 [[detail]]
 level = "g2"
 modules = ["ConsensusLeanTest.Layers.BlankSlate.Levels.G2", "ConsensusLeanTest.Layers.BlankSlate.Levels.G2Paper"]
+
+[[level]]
+name = "e1"
+text = ["ConsensusLeanTest.Layers.BlankSlate.Levels.E1"]
+obligations = ["ConsensusLeanTest.Layers.BlankSlate.Levels.E1Obligations"]
+proof = ["ConsensusLeanTest.Layers.BlankSlate.Levels.E1Glue"]
+features = ["fast-locks"]
+
+[[feature]]
+name = "fast-locks"
+modules = ["ConsensusLeanTest.Layers.BlankSlate.Voting.Fast"]
