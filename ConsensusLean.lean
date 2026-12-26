@@ -100,7 +100,6 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.WalkViews
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Bids
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.BuilderRelease
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
-public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Composition.RequestSource
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Continuation.Convicted
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Continuation.CutRun
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Continuation.Opening
