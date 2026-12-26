@@ -13,6 +13,7 @@ proof = ["ConsensusLeanTest.Layers.Generic.ModelSame"]
 name = "generic-changing"   # with a changing validator set
 above = ["generic"]
 text = ["ConsensusLeanTest.Layers.Generic.ModelChanging"]
+proof = ["ConsensusLeanTest.Layers.Generic.ModelChangingSame"]
 
 [[level]]
 name = "simplex"

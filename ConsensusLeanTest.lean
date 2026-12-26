@@ -215,6 +215,7 @@ public import ConsensusLeanTest.Layers.Framed.Rule
 public import ConsensusLeanTest.Layers.Generic.Correct
 public import ConsensusLeanTest.Layers.Generic.Model
 public import ConsensusLeanTest.Layers.Generic.ModelChanging
+public import ConsensusLeanTest.Layers.Generic.ModelChangingSame
 public import ConsensusLeanTest.Layers.Generic.ModelOccurs
 public import ConsensusLeanTest.Layers.Generic.ModelSame
 public import ConsensusLeanTest.Layers.Generic.Problem
