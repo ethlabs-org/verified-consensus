@@ -107,3 +107,14 @@ features = ["lifetime"]
 [[feature]]
 name = "lifetime"
 modules = ["ConsensusLeanTest.Layers.BlankSlate.Voting.SlowFor"]
+
+[[level]]
+name = "e4"
+text = ["ConsensusLeanTest.Layers.BlankSlate.Levels.E4"]
+obligations = ["ConsensusLeanTest.Layers.BlankSlate.Levels.E4Obligations"]
+proof = ["ConsensusLeanTest.Layers.BlankSlate.Levels.E4Glue"]
+features = ["two-proposers"]
+
+[[feature]]
+name = "two-proposers"
+modules = ["ConsensusLeanTest.Layers.BlankSlate.Voting.TwoProposers"]
