@@ -1,5 +1,6 @@
 module
 public import ConsensusLeanTest.Layers.Check.Asleep
+public import ConsensusLeanTest.Layers.Check.EpbsEarly
 public import ConsensusLeanTest.Layers.Check.EpbsLone
 public import ConsensusLeanTest.Layers.Check.Framed
 public import ConsensusLeanTest.Layers.Check.GiveUp
@@ -155,6 +156,15 @@ theorem todayEpbsMembers_ok (onPayload : B → Prop) : TodayEpbs.MemberClaims V 
   TodayEpbs.memberClaimed V B onPayload k c
 theorem todayEpbsMembers_occurs : TodayEpbs.RuleActs := TodayEpbs.Turns.ruleActs
 theorem todayEpbsMembers_late : TodayEpbs.LateSeen := TodayEpbs.Alike.lateSeen
+
+/-- Today's ePBS with optimistic confirmation, and its payload committee. In some run users see a
+payload early. -/
+theorem todayEpbsQuick_ok (onPayload : B → Prop) : TodayEpbsQuick.Claims V B onPayload k c :=
+  TodayEpbsQuick.claimed V B onPayload k c
+theorem todayEpbsQuick_members (onPayload : B → Prop) :
+    TodayEpbsQuick.MemberClaims V B onPayload k c :=
+  TodayEpbsQuick.memberClaimed V B onPayload k c
+theorem todayEpbsQuick_early : TodayEpbsQuick.PaidEarly := TodayEpbsQuick.Turns.paidEarly
 
 /-- Today's Goldilocks, as nodes run it. -/
 theorem todayCalls_ok : TodayCalls.Claims V B k c := TodayCalls.claims TodayCalls.nodesRun today_ok

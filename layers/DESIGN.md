@@ -129,4 +129,5 @@ In this order:
    for the engine are proved for either setting (`layers/OPTIMISTIC.md`).
 2. What is left of the certified statement (`layers/CERTIFIED.md`): `AlwaysRun`, the guarantees on every run. The sleepy,
    the outage and the healthy situation are done for all ledgers with optimistic confirmation off (`engineComplete`).
-3. ePBS with optimistic confirmation (`Combined/TodayEpbsQuick`, stated), and the link to the ePBS engine.
+3. The link to the ePBS engine. For any single state of a node it is proved (`Slots/Epbs*`), for whole runs not yet. The
+   level with optimistic confirmation is proved (`Combined/TodayEpbsQuick`).

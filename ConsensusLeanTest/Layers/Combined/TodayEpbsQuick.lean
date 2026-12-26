@@ -16,9 +16,7 @@ confirmations and what is claimed of them are those of the feature, on places.
   a payload 2 delays into the next slot, and not only at its count, 4 delays later.
 
 One rule is about ePBS and the feature together: a vote that counts at an early confirmation fits
-its slot too (`Runs.fits`).
-
-The claims are stated here. They are not proved yet. -/
+its slot too (`Runs.fits`). -/
 
 namespace Consensus.Layers.TodayEpbsQuick
 

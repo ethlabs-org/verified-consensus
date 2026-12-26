@@ -225,11 +225,11 @@ proof = ["ConsensusLeanTest.Layers.Check.EpbsMembers"]
 features = ["fast-locks", "give-up", "finality", "limits", "walk", "two-proposers", "epbs"]
 
 [[level]]
-name = "today-epbs-optimistic"  # stated, not proved yet
+name = "today-epbs-optimistic"
 above = ["today-epbs", "today-optimistic"]
 text = ["ConsensusLeanTest.Layers.Combined.TodayEpbsQuick"]
 obligations = []
-proof = []
+proof = ["ConsensusLeanTest.Layers.Check.EpbsQuick"]
 features = ["fast-locks", "give-up", "finality", "limits", "walk", "optimistic", "two-proposers", "epbs"]
 
 [[detail]]

@@ -190,9 +190,11 @@ public import ConsensusLeanTest.Layers.Check.ChainFacts
 public import ConsensusLeanTest.Layers.Check.EpbsAlike
 public import ConsensusLeanTest.Layers.Check.EpbsClaims
 public import ConsensusLeanTest.Layers.Check.EpbsCore
+public import ConsensusLeanTest.Layers.Check.EpbsEarly
 public import ConsensusLeanTest.Layers.Check.EpbsLone
 public import ConsensusLeanTest.Layers.Check.EpbsMembers
 public import ConsensusLeanTest.Layers.Check.EpbsPayload
+public import ConsensusLeanTest.Layers.Check.EpbsQuick
 public import ConsensusLeanTest.Layers.Check.EpbsRun
 public import ConsensusLeanTest.Layers.Check.EpbsWalk
 public import ConsensusLeanTest.Layers.Check.Fast
