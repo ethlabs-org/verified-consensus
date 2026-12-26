@@ -9,8 +9,8 @@ public import ConsensusLeanTest.Layers.Chain.Votes
 The voting chain speaks of slots: who votes in a slot, who is awake in it, and whether it is *good*.
 Today's execution model speaks of times: which messages arrive by when (`CommLog`), and who is
 ready, awake or faulty at each time (`EnvPoint`). This file reads the first off the second, for any
-protocol with slots of 4 message delays. It knows no node state: what a vote is and which message
-carries it are given.
+protocol with slots of 4 message delays. It knows no node state: what a vote is, which messages
+carry it and which votes a node has admitted are given.
 
 Slot `s` starts at time `4·Δ·s`. Votes are cast 1 delay into the slot, and it is counted 6 delays
 into it, which is 2 delays into the next. Who votes in a slot is read 2 delays into it, when the
@@ -39,8 +39,11 @@ structure World (V M B : Type) where
   back : Time
   /-- What a voter votes for in a slot. -/
   vote : Nat → V → B
-  /-- The message that carries a vote of a slot. -/
-  ballot : Nat → V → B → M
+  /-- The message carries this vote of the slot: the vote as its voter sends it, or as a node
+  passes it on. -/
+  carries : M → Nat → V → B → Prop
+  /-- The votes of slot `s` that node `v` has admitted before `d` delays into it. -/
+  seen : V → Nat → Nat → Set (V × B)
   /-- The honest proposers of a slot, each with the message that carries its proposal. -/
   proposed : Nat → Set (V × M)
 
@@ -73,10 +76,6 @@ noncomputable def others (s : Nat) : Finset V :=
 def awake (s : Nat) : Set V :=
   {v | w.point.HonestAt v (w.time s 6) ∧ w.point.AwakeOnClosed v (w.time s 0) (w.time s 6)}
 
-/-- The votes of slot `s` that node `v` has before `d` delays into it. -/
-def seen (v : V) (s d : Nat) : Set (V × B) :=
-  {x | w.log.Held w.point v (w.ballot s x.1 x.2) (w.time s d - 1)}
-
 /-- The transactions that users gave a node during slot `s`, while it was honest and awake
 (`Chain.Intake.asked`). -/
 def asked (v : V) (s : Nat) : Set Tx :=
@@ -89,14 +88,15 @@ def has (v : V) (s : Nat) : Set Tx := {x | w.log.TxHeld v x (w.time s 0)}
 
 /-- **A slot on time**, in the words of the chain (`Chain.Run.OnTime`, counting by number). -/
 structure OnTime (s : Nat) : Prop where
-  /-- Votes cast 1 delay after the start have arrived after 2. -/
+  /-- Votes cast 1 delay after the start are admitted after 2. -/
   arrive : ∀ x ∈ w.voters s, ∀ v ∈ w.awake s, (x, w.vote s x) ∈ w.seen v s 2
   /-- The voters outnumber the others. -/
   majority : (w.others s).card < (w.voters s).card
 
 /-- **A good slot**, in the words of the chain (`Chain.Run.Good`). -/
 structure Good (s : Nat) : Prop extends w.OnTime s where
-  /-- What one awake node has, all have a delay later, or two other votes of the same sender. -/
+  /-- What one awake node has admitted, all have a delay later, or two other votes of the same
+  validator. -/
   relay : ∀ v ∈ w.awake s, ∀ u ∈ w.awake s, ∀ d, 2 ≤ d → d ≤ 5 →
     Chain.Backed (w.seen v s d) (w.seen u s (d + 1))
   /-- The next slot's honest proposals arrive within a delay. -/

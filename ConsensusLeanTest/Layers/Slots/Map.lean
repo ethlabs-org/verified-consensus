@@ -15,9 +15,9 @@ What each of today's situations gives the chain, as named propositions:
 | `Healthy`: `PSync g`, few faulty, all awake | `HealthyGood` | good slots, a catch-up after `g` |
 | `Outage`: `OutageNet`, the conditions with look-back | `OutageMapped` | an outage of the chain |
 
-`Sends` is what the nodes owe for it. Today's condition on all validators (`SleepyOn`) is not used:
-the chain counts inside the committee only. `MapProof` proves `Joined`, `SleepyGood` and
-`SleepyReaches`. -/
+`Sends` is what the nodes owe for it, and `Unforged` what signatures give. Today's condition on all
+validators (`SleepyOn`) is not used: the chain counts inside the committee only. `MapProof` proves
+all rows but the last. -/
 
 namespace Consensus.Layers.Slots
 
@@ -27,19 +27,40 @@ variable {V M B : Type} [Fintype V] [DecidableEq V] (w : World V M B)
 
 namespace World
 
-/-- **What the nodes owe**: when honest nodes send, and that none of it is slow. -/
+/-- **What the nodes owe**: what honest nodes send and when, what they admit, and that none of it
+is slow. -/
 structure Sends : Prop where
   /-- A voter sends its vote 1 delay into the slot. -/
-  casts : ∀ s, ∀ x ∈ w.voters s, w.log.sent x (w.ballot s x (w.vote s x)) (w.time s 1)
-  /-- Nodes pass on votes: what an awake node has before `d` delays into the slot, it has sent by
-  then, or two other votes of the same sender. Today a node keeps no third vote. -/
-  forwards : ∀ s, ∀ v ∈ w.awake s, ∀ d, 2 ≤ d → d ≤ 5 →
-    Chain.Backed (w.seen v s d) {x | ∃ t ≤ w.time s d, w.log.sent v (w.ballot s x.1 x.2) t}
+  casts : ∀ s, ∀ x ∈ w.voters s, ∃ m, w.carries m s x (w.vote s x) ∧ w.log.sent x m (w.time s 1)
+  /-- A vote that reaches an awake node between the start of its slot and the count is admitted,
+  unless two votes of that validator are admitted already. Today a node keeps no third vote. -/
+  admits : ∀ s, ∀ v ∈ w.awake s, ∀ d, 2 ≤ d → d ≤ 6 → ∀ m x X t, w.carries m s x X →
+    w.time s 0 ≤ t → t ≤ w.time s d - 1 → w.log.sent v m t ∨ w.log.recv v m t →
+    (x, X) ∈ w.seen v s d ∨ x ∈ Chain.votedTwice (w.seen v s d)
+  /-- What an awake node has admitted before `d` delays into the slot, it has sent on by then. -/
+  forwards : ∀ s, ∀ v ∈ w.awake s, ∀ d, 2 ≤ d → d ≤ 5 → ∀ x ∈ w.seen v s d,
+    ∃ m t, w.carries m s x.1 x.2 ∧ t ≤ w.time s d ∧ w.log.sent v m t
+  /-- No honest node sends a vote of a slot before the slot starts. -/
+  timely : ∀ s m x X v t, w.carries m s x X → w.log.sent v m t → w.point.HonestAt v t →
+    w.time s 0 ≤ t
   /-- A proposer is honest and sends its proposal at the start of the slot. -/
   proposes : ∀ s, ∀ x ∈ w.proposed s,
     w.point.HonestAt x.1 (w.time s 0) ∧ w.log.sent x.1 x.2 (w.time s 0)
-  fastVotes : ∀ s x X, ¬ w.log.slow (w.ballot s x X)
+  fastVotes : ∀ m s x X, w.carries m s x X → ¬ w.log.slow m
   fastProposals : ∀ s, ∀ x ∈ w.proposed s, ¬ w.log.slow x.2
+
+/-- **Nobody speaks for an honest validator.** This is not owed by the nodes: it holds in every run
+without a forged signature, because a message that carries a vote bears the signature of the node
+that sends it, and the vote the signature of its voter. -/
+structure Unforged : Prop where
+  /-- What an honest node sends, nobody receives before it is sent, as long as the sender is
+  honest. -/
+  received : ∀ s m x X v t u t', w.carries m s x X → w.log.sent v m t → w.point.HonestAt v t →
+    w.log.recv u m t' → w.point.HonestAt u t' → w.point.HonestAt v t' → ∃ t₀ ≤ t', w.log.sent v m t₀
+  /-- Of a validator that is honest 2 delays into the slot, nodes have admitted only its vote by
+  then. -/
+  genuine : ∀ s x, w.point.HonestAt x (w.time s 2) → ∀ v ∈ w.awake s, ∀ X,
+    (x, X) ∈ w.seen v s 2 → X = w.vote s x
 
 /-- **Who votes in a slot was awake in the one before**, if the catch-up covers the 6 delays from
 the start of a slot to its count. -/
@@ -51,7 +72,7 @@ def Joined : Prop :=
 at a threshold of a half or more, every slot that the run reaches and that has a committee is
 good. -/
 def SleepyGood : Prop :=
-  ∀ θ : ℚ, 1 / 2 ≤ θ → w.back ≤ 0 → 0 ≤ w.ahead → w.Sends → w.log.PSync w.point 0 →
+  ∀ θ : ℚ, 1 / 2 ≤ θ → w.back ≤ 0 → 0 ≤ w.ahead → w.Sends → w.Unforged → w.log.PSync w.point 0 →
     w.point.CommitteeSleepyOn w.watched θ 0 w.catchUp w.ahead 0 w.point.horizon →
     ∀ s, w.time s 6 ≤ w.point.horizon → (w.committee s).Nonempty → w.Good s
 
@@ -63,10 +84,11 @@ def SleepyReaches : Prop :=
     ∀ u ∈ w.awake s, x ∈ w.has u (s + 1)
 
 /-- **A run that is healthy from `g` has good slots** from the first one that starts a catch-up
-after `g`, if less than half of each committee is faulty. -/
+after `g`, if less than half of each committee is faulty. From then on every honest member votes,
+since all of them are awake. -/
 def HealthyGood : Prop :=
-  ∀ (β βK : ℚ) (g : Time), βK ≤ 1 / 2 → w.back ≤ 0 → 0 ≤ w.ahead → w.Sends →
-    w.log.PSync w.point g → w.point.HealthyOn β g w.point.horizon →
+  ∀ (β βK : ℚ) (g : Time), βK ≤ 1 / 2 → w.back ≤ 0 → 0 ≤ w.ahead → 0 ≤ w.catchUp → w.Sends →
+    w.Unforged → w.log.PSync w.point g → w.point.HealthyOn β g w.point.horizon →
     w.point.CommitteeHealthyOn w.watched βK (max g 0) w.point.horizon →
     ∀ s, max g 0 + w.catchUp + 1 ≤ w.time s 0 → w.time s 6 ≤ w.point.horizon →
       (w.committee s).Nonempty → w.Good s
