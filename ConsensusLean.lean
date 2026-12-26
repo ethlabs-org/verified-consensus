@@ -553,6 +553,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Transfer.RefinedSubs
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Transfer.SplitDomain
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Transfer.SplitReady
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.FinalMonotone
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.LeaderFacts
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.Nested
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.NonFraming
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.Proposes
@@ -1084,6 +1085,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Heal
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.WindowFieldsUpTo
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.WindowSeed
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.Windows
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.LeaderFacts
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Network.Forwarding
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Network.Lift
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Network.PSync
@@ -1198,6 +1200,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Publi
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.ReceiverService
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.RegimeTransport
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Release
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.ReleasedBlock
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.ReleasedPool
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.ResetHealBudget
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Restart
@@ -1603,6 +1606,7 @@ public import ConsensusLean.Lemmas.Model.Accepted
 public import ConsensusLean.Lemmas.Model.Adequate
 public import ConsensusLean.Lemmas.Model.Alone
 public import ConsensusLean.Lemmas.Model.Candidates
+public import ConsensusLean.Lemmas.Model.Canonical.Blackout
 public import ConsensusLean.Lemmas.Model.Canonical.Construction
 public import ConsensusLean.Lemmas.Model.Canonical.Delivery
 public import ConsensusLean.Lemmas.Model.Canonical.Events
@@ -1618,6 +1622,7 @@ public import ConsensusLean.Lemmas.Model.Handover
 public import ConsensusLean.Lemmas.Model.HandoverOccurs
 public import ConsensusLean.Lemmas.Model.Invented
 public import ConsensusLean.Lemmas.Model.Laws
+public import ConsensusLean.Lemmas.Model.LeaderFacts
 public import ConsensusLean.Lemmas.Model.Mempool
 public import ConsensusLean.Lemmas.Model.NodeInduction
 public import ConsensusLean.Lemmas.Model.Objects
@@ -1666,6 +1671,7 @@ public import ConsensusLean.Proofs.Faithful.Main
 public import ConsensusLean.Proofs.RegimesRealizable.Awake
 public import ConsensusLean.Proofs.RegimesRealizable.Basic
 public import ConsensusLean.Proofs.RegimesRealizable.Growth
+public import ConsensusLean.Proofs.RegimesRealizable.LateOutage
 public import ConsensusLean.Proofs.RegimesRealizable.Main
 public import ConsensusLean.Proofs.RegimesRealizable.Placement
 public import ConsensusLean.Proofs.RegimesRealizable.Selection
