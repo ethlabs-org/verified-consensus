@@ -28,7 +28,7 @@ proof = ["ConsensusLeanTest.Layers.Check.LongestChain"]
 [[level]]
 name = "paper"  # G1
 text = ["ConsensusLeanTest.Layers.Paper.Level"]
-obligations = ["ConsensusLeanTest.Layers.Paper.Obligations", "ConsensusLeanTest.Layers.Chain.Obligations"]
+obligations = ["ConsensusLeanTest.Layers.Paper.Obligations", "ConsensusLeanTest.Layers.Chain.Obligations", "ConsensusLeanTest.Layers.Plain.Core"]
 proof = ["ConsensusLeanTest.Layers.Chain.Glue", "ConsensusLeanTest.Layers.Chain.ProblemGlue", "ConsensusLeanTest.Layers.Paper.Glue"]
 
 [[level]]

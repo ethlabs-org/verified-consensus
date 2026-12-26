@@ -35,9 +35,10 @@ theorem tree2 : Tree Bool := fun a b _ _ _ => le_total a b
 
 /-! ## An old record is shown again
 
-Validators 1 to 3 are honest, 0 and 4 are faulty. Nodes 1 and 2 confirm `true` in slot 1, and node 3 misses their votes. In every later
-slot 1 and 2 vote for `true` and 3 for genesis. The faulty ones vote for genesis, and their votes come to node 3 in time for its next vote,
-but to 1 and 2 only a delay later. So until then `true` has two votes of three at node 1, and then two of five. -/
+Validators 1 to 3 are honest, 0 and 4 are faulty. Nodes 1 and 2 confirm `true` in slot 1, and node 3
+misses their votes. In every later slot 1 and 2 vote for `true` and 3 for genesis. The faulty ones
+vote for genesis, and their votes come to node 3 in time for its next vote, but to 1 and 2 only a
+delay later. So until then `true` has two votes of three at node 1, and then two of five. -/
 
 namespace Old
 
@@ -62,7 +63,7 @@ def run : Run N5 Bool where
   received s v := {R | R = Q ∧ s = 1 ∧ v ≠ 3}
   leaders _ := ∅
 
-noncomputable abbrev P : Parts N5 Bool := Paper.goldilocks N5 Bool 2
+noncomputable abbrev P : Parts N5 Bool := Paper.inCore N5 Bool 2
 
 theorem see (v s d x X) : ((x, X) ∈ run.seen v s d) = (S (min s 2) v (min d 6) x X = true) := rfl
 
@@ -269,8 +270,8 @@ theorem oldRecordShows : OldRecordShows := by
 
 /-! ## The output lacks a block that was just confirmed
 
-Two of five members vote. They confirm `true` in slot 1. That is less than half of the committee, so they write no lock on it. All votes
-of later slots are lost. -/
+Two of five members vote. They confirm `true` in slot 1. That is less than half of the committee, so
+they write no lock on it. All votes of later slots are lost. -/
 
 namespace Less
 

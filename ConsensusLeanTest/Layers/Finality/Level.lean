@@ -1,6 +1,6 @@
 module
 public import ConsensusLeanTest.Layers.Finality.Gadget
-public import ConsensusLeanTest.Layers.Paper.Level
+public import ConsensusLeanTest.Layers.Paper.Core
 
 @[expose] public section
 
@@ -27,12 +27,12 @@ def Accountable : Prop := ∀ f : Record V B, f.Rules (twoThirds V B) → f.Conf
 the validators are honest. The record `f` may hold votes from locks up to slot `n + 1`, and after
 the outage the slots up to `n` are good. -/
 def Agrees (k : Nat) : Prop := ∀ (r : Run V B) (f : Record V B) (honest : Set V)
-  (n : Nat), r.Follows (Paper.goldilocks V B k) → f.Rules (twoThirds V B) →
-    f.FromLocks (fun v s => {X ∈ r.locks (Paper.goldilocks V B k) v s | s ≤ n + 1}) honest →
+  (n : Nat), r.Follows (Paper.inCore V B k) → f.Rules (twoThirds V B) →
+    f.FromLocks (fun v s => {X ∈ r.locks (Paper.inCore V B k) v s | s ≤ n + 1}) honest →
       3 * honestᶜ.ncard < 2 * Nat.card V →
-        ∀ m e v s C, (r.outcome (Paper.goldilocks V B k)).Outage k k m e → s + k + 1 ≤ m →
-          r.Confirms (Paper.goldilocks V B k) v s C →
-            (r.outcome (Paper.goldilocks V B k)).GoodFrom e n → f.StaysWith C
+        ∀ m e v s C, (r.outcome (Paper.inCore V B k)).Outage k k m e → s + k + 1 ≤ m →
+          r.Confirms (Paper.inCore V B k) v s C →
+            (r.outcome (Paper.inCore V B k)).GoodFrom e n → f.StaysWith C
 
 end Consensus.Layers.Finality
 end

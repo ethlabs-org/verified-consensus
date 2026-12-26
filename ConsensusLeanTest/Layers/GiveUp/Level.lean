@@ -1,7 +1,11 @@
 module
+public import ConsensusLeanTest.Layers.Chain.Combine
 public import ConsensusLeanTest.Layers.Chain.Run
-public import ConsensusLeanTest.Layers.FastLocks.Level
+public import ConsensusLeanTest.Layers.FastLocks.Rule
 public import ConsensusLeanTest.Layers.GiveUp.Rule
+public import ConsensusLeanTest.Layers.Paper.OneProposal
+public import ConsensusLeanTest.Layers.Paper.SlowLocks
+public import Mathlib.Data.Set.Card
 
 @[expose] public section
 
@@ -20,6 +24,12 @@ noncomputable def goldilocks (k c : Nat) (committee : Nat → Set V) : Parts V B
   let locks := (slowLocks k).and (fastLocks count committee fun j _ => j + c)
   simple count { writes := locks, moves := fun _ => givingUp count committee } oneProposal
 
+/-- The same without giving up. This is `FastLocks.goldilocks`, in the core. -/
+noncomputable def withoutGiving (k c : Nat) (committee : Nat → Set V) : Parts V B :=
+  let count := fun (_ : Nat) (A : Set V) => A.ncard
+  let locks := (slowLocks k).and (fastLocks count committee fun j _ => j + c)
+  simple count { writes := locks } oneProposal
+
 /-- **What is claimed**: the same as with fast locks that stay. -/
 def Claims (k c : Nat) : Prop := ∀ (committee : Nat → Set V) (r : Run V B),
   let P := goldilocks V B k c committee
@@ -34,7 +44,7 @@ the committee, and still two voters of slot `2 * k` vote for conflicting blocks.
 slot that a slow lock from before slot `k + 1` can bind in both protocols. -/
 def NotFaster : Prop := ∀ k c, 2 ≤ k → ∃ (V B : Type) (_ : Finite V) (_ : PartialOrder B)
   (_ : OrderBot B) (committee : Nat → Set V) (r : Run V B),
-    r.Follows (goldilocks V B k c committee) ∧ r.Follows (FastLocks.goldilocks V B k c committee) ∧
+    r.Follows (goldilocks V B k c committee) ∧ r.Follows (withoutGiving V B k c committee) ∧
       (∀ s > k, r.Good (goldilocks V B k c committee).toCount s) ∧
       (∀ s, 2 * (r.others s).ncard < (committee s).ncard) ∧
       ∃ v ∈ r.voters (2 * k), ∃ w ∈ r.voters (2 * k),

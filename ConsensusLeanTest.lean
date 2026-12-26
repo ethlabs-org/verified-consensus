@@ -171,6 +171,7 @@ public import ConsensusLeanTest.Layers.Chain.Guide
 public import ConsensusLeanTest.Layers.Chain.GuideObligations
 public import ConsensusLeanTest.Layers.Chain.Held
 public import ConsensusLeanTest.Layers.Chain.Laws
+public import ConsensusLeanTest.Layers.Chain.LockRule
 public import ConsensusLeanTest.Layers.Chain.Move
 public import ConsensusLeanTest.Layers.Chain.Obligations
 public import ConsensusLeanTest.Layers.Chain.Outcomes
@@ -194,6 +195,7 @@ public import ConsensusLeanTest.Layers.Check.LongestChain
 public import ConsensusLeanTest.Layers.Check.Move
 public import ConsensusLeanTest.Layers.Check.Nodes
 public import ConsensusLeanTest.Layers.Check.Occurs
+public import ConsensusLeanTest.Layers.Check.Plain
 public import ConsensusLeanTest.Layers.Check.Rest
 public import ConsensusLeanTest.Layers.Check.Restart
 public import ConsensusLeanTest.Layers.Check.Simplex
@@ -279,11 +281,14 @@ public import ConsensusLeanTest.Layers.Optimistic.Level
 public import ConsensusLeanTest.Layers.Optimistic.Obligations
 public import ConsensusLeanTest.Layers.Optimistic.Rule
 public import ConsensusLeanTest.Layers.Paper.Anchor
+public import ConsensusLeanTest.Layers.Paper.Core
 public import ConsensusLeanTest.Layers.Paper.Glue
 public import ConsensusLeanTest.Layers.Paper.Level
 public import ConsensusLeanTest.Layers.Paper.Obligations
 public import ConsensusLeanTest.Layers.Paper.OneProposal
 public import ConsensusLeanTest.Layers.Paper.SlowLocks
+public import ConsensusLeanTest.Layers.Plain.Core
+public import ConsensusLeanTest.Layers.Plain.Text
 public import ConsensusLeanTest.Layers.Restart.Glue
 public import ConsensusLeanTest.Layers.Restart.Level
 public import ConsensusLeanTest.Layers.Restart.Obligations

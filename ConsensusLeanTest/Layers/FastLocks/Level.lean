@@ -1,5 +1,5 @@
 module
-public import ConsensusLeanTest.Layers.Chain.Run
+public import ConsensusLeanTest.Layers.Plain.Text
 public import ConsensusLeanTest.Layers.Chain.Combine
 public import ConsensusLeanTest.Layers.FastLocks.Rule
 public import ConsensusLeanTest.Layers.Paper.OneProposal
@@ -12,7 +12,7 @@ public import Mathlib.Data.Set.Card
 
 namespace Consensus.Layers.FastLocks
 
-open Chain
+open Chain Plain
 
 variable (V B : Type) [PartialOrder B] [OrderBot B]
 
@@ -20,7 +20,7 @@ variable (V B : Type) [PartialOrder B] [OrderBot B]
 noncomputable def goldilocks (k c : Nat) (committee : Nat → Set V) : Parts V B :=
   let count := fun (_ : Nat) (A : Set V) => A.ncard
   let locks := (slowLocks k).and (fastLocks count committee fun j _ => j + c)
-  simple count { writes := locks } oneProposal
+  ⟨count, locks, oneProposal⟩
 
 /-- **What is claimed.** There is always a head, and from a good start the chain is safe and live.
 The output survives an outage if in every slot the others are fewer than half of the committee.

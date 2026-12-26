@@ -1,6 +1,6 @@
 module
 public import ConsensusLeanTest.Layers.Check.Guide
-public import ConsensusLeanTest.Layers.Paper.Level
+public import ConsensusLeanTest.Layers.Paper.Core
 import Mathlib.Data.Set.Card.Arithmetic
 
 public section
@@ -68,7 +68,7 @@ theorem good_mono {i j : Nat} (h : i ≤ j) : good i ≤ good j := by
   · exact bot_le
   · rw [ite_eq_right (by omega)]
 
-theorem locks_le (k : Nat) {v s S X} (hX : X ∈ (Paper.goldilocks (Fin 3) Fork k).binds run v s S) : X ≤ good s := by
+theorem locks_le (k : Nat) {v s S X} (hX : X ∈ (Paper.inCore (Fin 3) Fork k).binds run v s S) : X ≤ good s := by
   obtain ⟨j, hj, L, hL, hl, rfl⟩ := (binds_still fun _ _ _ => rfl).1 hX
   have hl' : s < j + k := hL.2.2 ▸ hl
   obtain ⟨R, hR, hLR⟩ := hL.2.1.2 j le_rfl (by omega)
@@ -77,7 +77,7 @@ theorem locks_le (k : Nat) {v s S X} (hX : X ∈ (Paper.goldilocks (Fin 3) Fork 
   · exact hLR.trans (Option.some.inj hR ▸ good_mono hj.le)
   · exact absurd hR.symm (Option.some_ne_none R)
 
-theorem head (k : Nat) {v s} {S : Look (Fin 3) Fork} {t : Nat} (hS : Alike Set.univ (full (votes v s) t) S) : run.Head (Paper.goldilocks (Fin 3) Fork k) v s S (good s) := by
+theorem head (k : Nat) {v s} {S : Look (Fin 3) Fork} {t : Nat} (hS : Alike Set.univ (full (votes v s) t) S) : run.Head (Paper.inCore (Fin 3) Fork k) v s S (good s) := by
   have m : ∀ C, Majority (fun _ A => A.ncard) s S.resolved S.all C ↔ C ≤ good s := fun C => (hS.majority fun _ _ => trivial).symm.trans (majority_iff v s C)
   exact ⟨fun X hX => locks_le k hX, fun C hC _ => (m C).1 hC, Or.inr (Or.inr ((m _).2 le_rfl))⟩
 
@@ -87,7 +87,7 @@ theorem view_alike (v s) : Alike Set.univ (full (votes v s) (4 * s + 3)) (run.vi
     ((backed_of le_rfl).union (by rintro x X ⟨y, ⟨_, _, hy⟩, he⟩; rw [he] at hy; exact hy))
   exact ⟨h.1, fun x hx X => ⟨h.2 x hx X, fun _ => h.2 x hx X⟩⟩
 
-theorem follows (k : Nat) : run.Follows (Paper.goldilocks (Fin 3) Fork k) where
+theorem follows (k : Nat) : run.Follows (Paper.inCore (Fin 3) Fork k) where
   tree := by unfold Tree OneChain; decide
   start _ _ := rfl
   genuine v s d x X hX := ⟨(ne_or_eq x 2).imp id fun h => h, fun hx => (hX.resolve_right fun h => hx h.1).2⟩
@@ -122,7 +122,7 @@ theorem follows (k : Nat) : run.Follows (Paper.goldilocks (Fin 3) Fork k) where
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj h2
     exact ⟨show (0 : Fin 3) ≠ 2 by decide, by decide, (look_full (r := run) (v := 0) (s := 0) (d := 4) (fun _ _ => rfl) fun _ _ => rfl).symm, g, head k (s := 0) (v := 0) (t := 4) ⟨rfl, fun _ _ _ => ⟨Iff.rfl, fun _ => Iff.rfl⟩⟩, rfl⟩
 
-theorem is_good (k s : Nat) : run.Good (Paper.goldilocks (Fin 3) Fork k).toCount s where
+theorem is_good (k s : Nat) : run.Good (Paper.inCore (Fin 3) Fork k).toCount s where
   arrive _ hx _ _ := Or.inl ⟨hx, rfl⟩
   blocks _ _ _ _ _ := trivial
   relay _ _ _ v _ w _ _ := ⟨fun x X (hX : (x, X) ∈ votes v s) => hX.imp Or.inl fun h => by
@@ -138,7 +138,7 @@ theorem is_good (k s : Nat) : run.Good (Paper.goldilocks (Fin 3) Fork k).toCount
 /-- **Three votes of one validator are no trouble.** On this run of the paper level every slot is
 good, although in every slot each of the two honest nodes has a vote that the other never gets. The
 proposer of slot 1 lists such a vote, and both nodes vote for its block. -/
-theorem third_vote (k : Nat) : ∃ r : Run (Fin 3) Fork, let P := Paper.goldilocks (Fin 3) Fork k
+theorem third_vote (k : Nat) : ∃ r : Run (Fin 3) Fork, let P := Paper.inCore (Fin 3) Fork k
     r.Follows P ∧ (∀ s, r.Good P.toCount s) ∧ 0 ∈ r.awake 0 ∧ 1 ∈ r.awake 0 ∧
       (∀ s, (∃ x ∈ r.seen 0 s 2, ∀ d, x ∉ r.seen 1 s d) ∧ ∃ x ∈ r.seen 1 s 2, ∀ d, x ∉ r.seen 0 s d) ∧
         ∃ Q, r.OnlyLeader 0 0 Q ∧ (∃ x ∈ Q.votes.all, ∀ d, x ∉ r.seen 1 0 d) ∧ ∀ v ∈ r.voters 1, r.vote 1 v = Q.block := by

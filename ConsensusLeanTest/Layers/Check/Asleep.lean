@@ -73,7 +73,7 @@ theorem blk_mono {i j : Nat} (h : i ≤ j) : blk i ≤ blk j := by
   · exact bot_le
   · rw [ite_eq_right (by omega)]
 
-theorem head (k : Nat) {v : Fin 3} {s t : Nat} : run.Head (Paper.goldilocks (Fin 3) Fork k) v s (full (votes s) t) (blk s) := by
+theorem head (k : Nat) {v : Fin 3} {s t : Nat} : run.Head (Paper.inCore (Fin 3) Fork k) v s (full (votes s) t) (blk s) := by
   refine ⟨fun X hX => ?_, fun C hC _ => majority_iff.1 hC, Or.inr (Or.inr (majority_iff.2 le_rfl))⟩
   obtain ⟨j, hj, L, hL, hl, rfl⟩ := (binds_still fun _ _ _ => rfl).1 hX
   obtain ⟨R, hR, hLR⟩ := hL.2.1.2 j le_rfl (by have := hL.2.2; omega)
@@ -90,7 +90,7 @@ theorem view_eq (v : Fin 3) (s : Nat) : run.view oneProposal v s = full (votes s
   obtain rfl : s = 0 := by omega
   exact hy
 
-theorem follows (k : Nat) : run.Follows (Paper.goldilocks (Fin 3) Fork k) where
+theorem follows (k : Nat) : run.Follows (Paper.inCore (Fin 3) Fork k) where
   tree := by unfold Tree OneChain; decide
   start _ _ := rfl
   genuine v s d x X hX := ⟨Or.inl (congrArg Prod.fst hX.2), fun _ => congrArg Prod.snd hX.2⟩
@@ -131,7 +131,7 @@ theorem follows (k : Nat) : run.Follows (Paper.goldilocks (Fin 3) Fork k) where
     rw [look_full (fun _ _ => rfl) fun _ _ => rfl, seen_eq (by omega)]
     rfl
 
-theorem is_good (k s : Nat) : run.Good (Paper.goldilocks (Fin 3) Fork k).toCount s where
+theorem is_good (k s : Nat) : run.Good (Paper.inCore (Fin 3) Fork k).toCount s where
   arrive x hx _ _ := ⟨le_rfl, by rw [Set.mem_singleton_iff.1 hx]; rfl⟩
   blocks _ _ _ _ _ := trivial
   relay d h1 _ v _ w _ _ := ⟨backed_of fun x hx => ⟨by omega, hx.2⟩, fun _ _ _ => trivial⟩
@@ -145,7 +145,7 @@ theorem is_good (k s : Nat) : run.Good (Paper.goldilocks (Fin 3) Fork k).toCount
 /-- **Voters may sleep right after their vote.** On this run all slots are good. In slot 1 a sole
 proposer proposes a block, and the only voter falls asleep after its vote for it, before it counts
 slot 0. Nobody counts slot 1, and every node awake in a later slot confirms the block. -/
-theorem asleep_after_vote (k : Nat) : ∃ r : Run (Fin 3) Fork, let P := Paper.goldilocks (Fin 3) Fork k
+theorem asleep_after_vote (k : Nat) : ∃ r : Run (Fin 3) Fork, let P := Paper.inCore (Fin 3) Fork k
     r.Follows P ∧ (∀ s, r.Good P.toCount s) ∧ ∃ p Q, r.OnlyLeader 0 p Q ∧ Q.block ≠ ⊥ ∧
       (∃ v, r.voters 1 = {v} ∧ r.vote 1 v = Q.block ∧ v ∈ r.up 0 5 ∧ v ∉ r.awake 0) ∧
         r.awake 1 = ∅ ∧ ∀ s ≥ 2, (r.awake s).Nonempty ∧ ∀ v ∈ r.awake s, r.Confirms P v s Q.block := by

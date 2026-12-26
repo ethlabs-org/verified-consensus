@@ -1,6 +1,8 @@
 module
 public import ConsensusLeanTest.Layers.Chain.Glue
+public import ConsensusLeanTest.Layers.Paper.Level
 public import ConsensusLeanTest.Layers.Paper.Obligations
+public import ConsensusLeanTest.Layers.Plain.Core
 
 public section
 
@@ -41,17 +43,27 @@ theorem slowClaims (h : ChainWorks) (hl : SlowLocks) (hf : SlowFair) {V B : Type
   exact h.again hc l1 m1 l2 hb hs hr
     (h.through le_rfl hc l1 m1 (hf V B P r k q c hr) l3 (m2 r P) hb hr).1
 
-theorem claims (h : ChainWorks) (hn : NumbersCount) (hl : SlowLocks) (hf : SlowFair)
+theorem coreClaims (h : ChainWorks) (hn : NumbersCount) (hl : SlowLocks) (hf : SlowFair)
     (ho : OneProposal) (V B : Type) [Finite V] [PartialOrder B] [OrderBot B] (k : Nat) :
-    Claims V B k := slowClaims h hl hf (hn V) (ho V B).1 fun s _ => (ho V B).2 s
+    CoreClaims V B k := slowClaims h hl hf (hn V) (ho V B).1 fun s _ => (ho V B).2 s
+
+theorem claims (hp : Plain.SpecialCase) (ho : OneProposal) {V B : Type} [PartialOrder B]
+    [OrderBot B] {k : Nat} (core : CoreClaims V B k) : Claims V B k :=
+  fun r => hp.guarantees (ho V B).1 (core r.core)
+
+/-- What a node confirms is closed downwards. -/
+theorem closed {V B : Type} [PartialOrder B] [OrderBot B] {P : Plain.Parts V B}
+    {r : Plain.Run V B} (hr : r.Follows P) : Closed (r.outcome P) :=
+  fun _ _ _ _ ⟨⟨R, hR, hC⟩, hX⟩ hD => ⟨⟨R, hR, hD.trans hC⟩, fun L hL =>
+    (hX L hL).elim (fun h => Or.inl (hD.trans h)) fun h => hr.tree _ _ _ hD h⟩
 
 /-- **The paper level solves the generic problem**, with an available and a stable ledger, for
 whatever it is asked to order. -/
 theorem problem {V B Item : Type} [Finite V] [PartialOrder B] [OrderBot B] {k : Nat}
-    (I : Intake V B (Run V B) Item) (h : Claims V B k) :
-    Solves (fun r : Run V B => r.Follows (goldilocks V B k))
+    (I : Intake V B (Plain.Run V B) Item) (h : Claims V B k) :
+    Solves (fun r : Plain.Run V B => r.Follows (goldilocks V B k))
       (fun r => r.outcome (goldilocks V B k)) I k k :=
-  solves (fun _ hr => Run.closed hr) h (fun _ => trivial) trivial
+  solves (fun _ hr => closed hr) h (fun _ => trivial) trivial
 
 end Consensus.Layers.Paper
 end

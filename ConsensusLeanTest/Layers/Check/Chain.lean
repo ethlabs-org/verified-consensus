@@ -940,7 +940,7 @@ theorem oneProposalOk : OneProposal := by
     · rw [Set.singleton_eq_singleton_iff.1 h]
     · exact absurd h1 (h Q rfl)
 /-- **The claims of the paper level hold**, by the glue and the obligations proved above. -/
-theorem claimed (V B : Type) [Finite V] [PartialOrder B] [OrderBot B] (k : Nat) : Claims V B k :=
-  claims chainWorks numbersCount slowLocks_ok slowFair oneProposalOk V B k
+theorem claimed (V B : Type) [Finite V] [PartialOrder B] [OrderBot B] (k : Nat) : CoreClaims V B k :=
+  coreClaims chainWorks numbersCount slowLocks_ok slowFair oneProposalOk V B k
 end Consensus.Layers.Paper
 end

@@ -1,5 +1,5 @@
 module
-public import ConsensusLeanTest.Layers.Chain.Run
+public import ConsensusLeanTest.Layers.Plain.Text
 public import ConsensusLeanTest.Layers.Chain.Weight
 public import ConsensusLeanTest.Layers.Paper.SlowLocks
 public import ConsensusLeanTest.Layers.ShortLocks.Rule
@@ -11,13 +11,13 @@ public import ConsensusLeanTest.Layers.TwoProposers.Ballot
 
 namespace Consensus.Layers.Full
 
-open Chain
+open Chain Plain
 
 variable (V B : Type) [PartialOrder B] [OrderBot B]
 
 /-- **The protocol.** -/
 noncomputable def goldilocks (k l : Nat) (w : Nat → V → Nat) : Parts V B :=
-  simple (fun s => weight (w s)) { writes := (slowLocks k).upTo l } twoProposals
+  ⟨fun s => weight (w s), (slowLocks k).upTo l, twoProposals⟩
 
 /-- **What is claimed**, for `l ≤ k`. An outage may last until slot `m + l`. -/
 def Claims (k l : Nat) : Prop := ∀ (w : Nat → V → Nat) (r : Run V B),

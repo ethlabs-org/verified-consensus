@@ -1,5 +1,5 @@
 module
-public import ConsensusLeanTest.Layers.Chain.Held
+public import ConsensusLeanTest.Layers.Chain.LockRule
 public import Mathlib.Order.Bounds.Defs
 
 @[expose] public section

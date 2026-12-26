@@ -1,5 +1,5 @@
 module
-public import ConsensusLeanTest.Layers.Chain.Held
+public import ConsensusLeanTest.Layers.Chain.LockRule
 public import Mathlib.Order.Lattice.Nat
 
 @[expose] public section

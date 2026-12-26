@@ -1,5 +1,5 @@
 module
-public import ConsensusLeanTest.Layers.Chain.Run
+public import ConsensusLeanTest.Layers.Plain.Text
 public import ConsensusLeanTest.Layers.Paper.SlowLocks
 public import ConsensusLeanTest.Layers.TwoProposers.Ballot
 public import Mathlib.Data.Set.Card
@@ -10,13 +10,13 @@ public import Mathlib.Data.Set.Card
 
 namespace Consensus.Layers.TwoProposers
 
-open Chain
+open Chain Plain
 
 variable (V B : Type) [PartialOrder B] [OrderBot B]
 
 /-- **The protocol**: as `Paper.goldilocks`, with the other rule for proposals. -/
 noncomputable def goldilocks (k : Nat) : Parts V B :=
-  simple (fun _ A => A.ncard) { writes := slowLocks k } twoProposals
+  ⟨fun _ A => A.ncard, slowLocks k, twoProposals⟩
 
 /-- **What is claimed.** The chain is safe and survives an outage. `Live` is about slots with one
 proposer. Nothing here uses that a slot has at most two, so it is not assumed. -/

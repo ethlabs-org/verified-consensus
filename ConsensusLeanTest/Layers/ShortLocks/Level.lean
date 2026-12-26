@@ -1,5 +1,5 @@
 module
-public import ConsensusLeanTest.Layers.Chain.Run
+public import ConsensusLeanTest.Layers.Plain.Text
 public import ConsensusLeanTest.Layers.Paper.OneProposal
 public import ConsensusLeanTest.Layers.Paper.SlowLocks
 public import ConsensusLeanTest.Layers.ShortLocks.Rule
@@ -11,14 +11,14 @@ public import Mathlib.Data.Set.Card
 
 namespace Consensus.Layers.ShortLocks
 
-open Chain
+open Chain Plain
 
 variable (V B : Type) [PartialOrder B] [OrderBot B]
 
 /-- **The protocol**: as `Paper.goldilocks`, but a lock binds only until `l` slots after the last of
 the `k` results that it rests on. -/
 noncomputable def goldilocks (k l : Nat) : Parts V B :=
-  simple (fun _ A => A.ncard) { writes := (slowLocks k).upTo l } oneProposal
+  ⟨fun _ A => A.ncard, (slowLocks k).upTo l, oneProposal⟩
 
 /-- **What is claimed**, for `l ≤ k`. With shorter locks the chain recovers sooner, and an outage
 may last only until slot `m + l`. -/

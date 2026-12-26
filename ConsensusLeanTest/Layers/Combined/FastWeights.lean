@@ -1,5 +1,5 @@
 module
-public import ConsensusLeanTest.Layers.Chain.Run
+public import ConsensusLeanTest.Layers.Plain.Text
 public import ConsensusLeanTest.Layers.Chain.Weight
 public import ConsensusLeanTest.Layers.Chain.Combine
 public import ConsensusLeanTest.Layers.FastLocks.Rule
@@ -12,7 +12,7 @@ public import ConsensusLeanTest.Layers.Paper.SlowLocks
 
 namespace Consensus.Layers.FastWeights
 
-open Chain
+open Chain Plain
 
 variable (V B : Type) [PartialOrder B] [OrderBot B]
 
@@ -21,7 +21,7 @@ noncomputable def goldilocks (k c : Nat) (w : Nat → V → Nat) (committee : Na
     Parts V B :=
   let size := fun s => weight (w s)
   let locks := (slowLocks k).and (fastLocks size committee fun j _ => j + c)
-  simple size { writes := locks } oneProposal
+  ⟨size, locks, oneProposal⟩
 
 /-- **What is claimed**: the same as with fast locks and one vote each. -/
 def Claims (k c : Nat) : Prop := ∀ (w : Nat → V → Nat) (committee : Nat → Set V) (r : Run V B),

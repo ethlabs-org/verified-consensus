@@ -1,6 +1,6 @@
 module
 public import ConsensusLeanTest.Layers.Chain.Laws
-public import ConsensusLeanTest.Layers.Paper.Level
+public import ConsensusLeanTest.Layers.Paper.Core
 
 @[expose] public section
 

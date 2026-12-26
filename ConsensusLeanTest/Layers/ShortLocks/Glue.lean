@@ -32,10 +32,11 @@ theorem shortClaims (h : ChainWorks) (hl : SlowLocks) (hf : SlowFair) (hw : Shor
   exact h.again hc w1 m1 (w4 l2) hb hs hr
     (h.through hk hc w2 m1 (fair (hf V B P r k q c hr) l) (w3 k hk l3) (m2 r P) hb hr).1
 
-theorem claims (h : ChainWorks) (hn : NumbersCount) (hl : SlowLocks) (hf : SlowFair)
-    (hw : ShorterWorks) (ho : OneProposal) {V B : Type} [Finite V] [PartialOrder B] [OrderBot B]
-    {k l : Nat} (hk : l ≤ k) : Claims V B k l :=
-  shortClaims h hl hf hw hk (hn V) (ho V B).1 fun s _ => (ho V B).2 s
+theorem claims (hp : Plain.SpecialCase) (h : ChainWorks) (hn : NumbersCount) (hl : SlowLocks)
+    (hf : SlowFair) (hw : ShorterWorks) (ho : OneProposal) {V B : Type} [Finite V]
+    [PartialOrder B] [OrderBot B] {k l : Nat} (hk : l ≤ k) : Claims V B k l :=
+  fun r => hp.guarantees (ho V B).1
+    (shortClaims h hl hf hw hk (hn V) (ho V B).1 (fun s _ => (ho V B).2 s) r.core)
 
 end Consensus.Layers.ShortLocks
 end

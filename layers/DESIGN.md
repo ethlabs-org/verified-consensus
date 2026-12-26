@@ -64,7 +64,8 @@ problem layer, the votes and the finality gadget. Nobody should bend the voting 
 9. G1, the simplest level, stays below about 200 lines of code, and meets no feature that it does not have.
 10. **Each claim is written once.** The guarantees of a voting chain are one definition with named fields, and a level gives
     its numbers and conditions. "The same as at the paper level" in a comment must mean the same definition.
-11. **Each contract exists once, about one run.** No second version for a special case beside the first.
+11. **Each contract exists once, about one run.** No second version for a special case beside the first. One exception: a
+    special case may have its own text if it is proved to be one. The simple levels share such a text (`Plain/Text`).
 12. A function that works for any rule imports no particular feature. A level's file starts by naming its features.
 
 Three checks keep this from decaying, and run in CI once the core has settled: no statement or design file imports a proof;
@@ -103,6 +104,4 @@ In this order:
 1. Optimistic confirmation: its proofs (`layers/OPTIMISTIC.md`). What users see at any time is proved (`layers/OUTPUT.md`).
 2. The step from today's engine (`layers/TODAY.md`), in two halves: from nodes with messages to `Combined/Today`, and from
    the engine to such nodes. What the network and the nodes give is proved (`Slots`).
-3. Make the simplest level shorter. It has grown to about 300 lines of code, against rule 9, because the core that all levels
-   share now says when a node has a block, a root and a vote.
-4. Weights, and payloads on the combined level.
+3. Weights, and payloads on the combined level.

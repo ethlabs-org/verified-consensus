@@ -1,36 +1,15 @@
 module
-public import ConsensusLeanTest.Layers.Chain.Votes
-public import Mathlib.Data.Set.Image
+public import ConsensusLeanTest.Layers.Chain.LockRule
 
 @[expose] public section
 
-/-! # Locks, and how a node holds them
+/-! # How a node holds locks
 
-A lock is a block that binds a node's vote. A rule says which locks a node writes after a slot.
-`Locks.held` holds them, moves them and drops them, for all rules. -/
+`Locks.held` holds locks, moves them and drops them, for all rules. -/
 
 namespace Consensus.Layers.Chain
 
 variable {V B : Type}
-
-/-- A lock. -/
-structure Lock (B : Type) where
-  /-- The name of the rule that wrote it. -/
-  kind : String
-  block : B
-  /-- The last slot in which it binds votes. -/
-  last : Nat
-
-/-- What a node wrote down about each slot up to `j`. -/
-abbrev Past (V B : Type) (j : Nat) := (i : Nat) → i ≤ j → Note V B
-
-/-- The node's results in the `k` slots up to `j` all extend `X`. -/
-def Past.Rests [PartialOrder B] {j : Nat} (n : Past V B j) (k : Nat) (X : B) : Prop :=
-  k ≤ j + 1 ∧ ∀ i, ∀ h : i ≤ j, j < i + k → ∃ R, (n i h).result = some R ∧ X ≤ R
-
-/-- **A lock rule**: the locks that a node writes after slot `j`, given what it wrote down up to
-then, and the locks that it holds. -/
-abbrev LockRule (V B : Type) := (j : Nat) → Past V B j → (held : Set (Lock B)) → Set (Lock B)
 
 /-- What a node did, slot by slot. -/
 structure Diary (V B : Type) where

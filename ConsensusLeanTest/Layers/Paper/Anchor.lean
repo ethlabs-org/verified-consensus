@@ -1,6 +1,6 @@
 module
 public import ConsensusLeanTest.Layers.Chain.Glue
-public import ConsensusLeanTest.Layers.Paper.Level
+public import ConsensusLeanTest.Layers.Paper.Core
 public import ConsensusLeanTest.Refinement.Paper
 
 public section
@@ -60,8 +60,8 @@ theorem look_eq (v : V) (s d t : Nat) :
   simp [Run.look, ofPaper, full]
 
 theorem view_eq (hn : NoThird r) (v : V) (s : Nat) :
-    (ofPaper r).view (goldilocks V B k).ballot v s = full (r.view v s) (4 * s + 5) := by
-  have taken : ∀ x, (∃ y ∈ (ofPaper r).taken (goldilocks V B k).ballot v s, y.2 = x) ↔
+    (ofPaper r).view (inCore V B k).ballot v s = full (r.view v s) (4 * s + 5) := by
+  have taken : ∀ x, (∃ y ∈ (ofPaper r).taken (inCore V B k).ballot v s, y.2 = x) ↔
       x ∈ r.seen v s 5 ∧ ∃ P, r.received (s + 1) v = some P ∧ x ∈ P.votes := by
     refine fun x => ⟨?_, ?_⟩
     · rintro ⟨⟨Q, _⟩, ⟨hQ, hx, hs⟩, rfl⟩
@@ -69,9 +69,9 @@ theorem view_eq (hn : NoThird r) (v : V) (s : Nat) :
       exact ⟨hs.elim id (hn v s Q' h _ hx), Q', h, hx⟩
     · rintro ⟨hs, Q', h, hx⟩
       exact ⟨(proposal (s + 1) Q', x), ⟨received_eq.2 ⟨Q', h, rfl⟩, hx, Or.inl hs⟩, rfl⟩
-  have all : ∀ x, (∃ y, (y ∈ (ofPaper r).taken (goldilocks V B k).ballot v s ∧
+  have all : ∀ x, (∃ y, (y ∈ (ofPaper r).taken (inCore V B k).ballot v s ∧
       y.2 ∈ y.1.votes.resolved ∧ y.2.2 ∈ (Set.univ : Set B) ∧ ⊥ ≤ y.2.2) ∧ y.2 = x) ↔
-      ∃ y ∈ (ofPaper r).taken (goldilocks V B k).ballot v s, y.2 = x := by
+      ∃ y ∈ (ofPaper r).taken (inCore V B k).ballot v s, y.2 = x := by
     refine fun x => ⟨fun ⟨y, h, h'⟩ => ⟨y, h.1, h'⟩, ?_⟩
     rintro ⟨⟨Q, _⟩, h, rfl⟩
     obtain ⟨Q', _, rfl⟩ := received_eq.1 h.1
@@ -83,30 +83,30 @@ theorem view_eq (hn : NoThird r) (v : V) (s : Nat) :
 
 /-- The locks are the same. -/
 theorem locked {v : V} {s : Nat} {S : Look V B} {X : B} :
-    X ∈ (goldilocks V B k).binds (ofPaper r) v s S ↔ r.Locked k v (s + 1) X := by
+    X ∈ (inCore V B k).binds (ofPaper r) v s S ↔ r.Locked k v (s + 1) X := by
   refine (binds_still fun _ _ _ => rfl).trans ⟨?_, fun ⟨j, h1, h2, h3, h4⟩ => ?_⟩
   · rintro ⟨j, h1, L, ⟨-, h2, h3⟩, h4, rfl⟩
     exact ⟨j, by omega, by omega, h2.1, fun i h5 h6 => h2.2 i h6 h5⟩
   · exact ⟨j, by omega, ⟨"slow", X, j + k⟩, ⟨rfl, ⟨h3, fun i h5 h6 => h4 i h6 h5⟩, rfl⟩, h2, rfl⟩
 
 /-- Nothing moves them, so they stop the output with the same blocks. -/
-theorem vetoes {v : V} {s : Nat} : (goldilocks V B k).vetoes (ofPaper r) v s =
-    (goldilocks V B k).binds (ofPaper r) v s ((ofPaper r).used oneProposal v s) :=
+theorem vetoes {v : V} {s : Nat} : (inCore V B k).vetoes (ofPaper r) v s =
+    (inCore V B k).binds (ofPaper r) v s ((ofPaper r).used oneProposal v s) :=
   congrArg (Set.image Lock.block) (Set.image_id' _)
 
 theorem confirms {v : V} {s : Nat} {C : B} :
-    (ofPaper r).Confirms (goldilocks V B k) v s C ↔ r.Confirms k v s C :=
+    (ofPaper r).Confirms (inCore V B k) v s C ↔ r.Confirms k v s C :=
   and_congr (exists_congr fun _ => and_congr_left fun _ => or_iff_left fun h =>
     nomatch h.2.2) <| (vetoes (k := k) (r := r) (v := v) (s := s)) ▸
     ⟨fun h X hX => h X (locked.2 hX), fun h X hX => h X (locked.1 hX)⟩
 
 theorem head {v : V} {s t : Nat} {S : Votes V B} {H : B} (h : r.Head k v (s + 1) S H) :
-    (ofPaper r).Head (goldilocks V B k) v s (full S t) H :=
+    (ofPaper r).Head (inCore V B k) v s (full S t) H :=
   ⟨fun X hX => h.1 X (locked.1 hX), fun C hC hX => h.2 C hC fun X h => hX X (locked.2 h),
     h.3.imp id (·.imp_left locked.2)⟩
 
 /-- **The rules carry over.** -/
-theorem follows (hn : NoThird r) (h : r.Follows k) : (ofPaper r).Follows (goldilocks V B k) where
+theorem follows (hn : NoThird r) (h : r.Follows k) : (ofPaper r).Follows (inCore V B k) where
   tree := h.tree
   start := h.start
   genuine := h.genuine
@@ -139,7 +139,7 @@ theorem follows (hn : NoThird r) (h : r.Follows k) : (ofPaper r).Follows (goldil
     obtain ⟨h1, h2, h3⟩ := h.proposes s p Q' hl
     exact ⟨h1, hlt, (congrArg (full · _) h2).trans (look_eq p s 4 _).symm, _, head h3, rfl⟩
 
-theorem good {s : Nat} (h : r.Good s) : (ofPaper r).Good (goldilocks V B k).toCount s where
+theorem good {s : Nat} (h : r.Good s) : (ofPaper r).Good (inCore V B k).toCount s where
   arrive := h.arrive
   blocks _ _ _ _ _ := trivial
   relay d h1 h2 v hv w hw _ :=
@@ -151,11 +151,11 @@ theorem good {s : Nat} (h : r.Good s) : (ofPaper r).Good (goldilocks V B k).toCo
   majority := h.majority
 
 theorem settled {g s : Nat} (h : r.Settled k g s) :
-    ∀ s' ≥ s, ((ofPaper r).outcome (goldilocks V B k)).Settled k g s' := fun s' hs' =>
+    ∀ s' ≥ s, ((ofPaper r).outcome (inCore V B k)).Settled k g s' := fun s' hs' =>
   ⟨fun i hi _ => good (h.1 i hi), h.2.1.trans hs', h.2.2.imp id fun h => h.trans (by omega)⟩
 
 /-- **The claims here give the earlier claims.** -/
-theorem anchor (h : Claims V B k) (hn : NoThird r) (hr : r.Follows k) :
+theorem anchor (h : CoreClaims V B k) (hn : NoThird r) (hr : r.Follows k) :
     r.Safe k ∧ r.Live k ∧ (2 ≤ k → r.Survives k) := by
   obtain ⟨-, h1, h2, h3⟩ := h _ (follows hn hr)
   refine ⟨fun g s v C hs hC => ?_, fun g s p Q hs hl v hv => ?_, fun hk m e v s C O hs hC => ?_⟩
@@ -177,7 +177,7 @@ theorem anchor (h : Claims V B k) (hn : NoThird r) (hr : r.Follows k) :
   · obtain ⟨a, b, c⟩ := h3 trivial m e v s C ⟨fun i hi => good (O.before i hi.le),
       (good (O.before m le_rfl)).toOnTime, O.short, hk,
       fun s h1 h2 v hv i a b _ => O.stayed s h1 h2 v hv i a b⟩ hs (confirms.2 hC)
-    have after : ∀ s', ((ofPaper r).outcome (goldilocks V B k)).GoodFrom e s' :=
+    have after : ∀ s', ((ofPaper r).outcome (inCore V B k)).GoodFrom e s' :=
       fun _ i hi _ => good (O.after i hi)
     refine ⟨fun s' hs' => ?_, fun s' hs' w hw => confirms.1 (b s' hs' (after s') w hw),
       fun w hw s' h4 h5 D hD => c w hw s' h4.le h5 D (confirms.2 hD)⟩

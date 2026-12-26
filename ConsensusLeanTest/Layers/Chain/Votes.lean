@@ -49,13 +49,6 @@ structure Look (V B : Type) where
 /-- A look of a node that has all blocks. -/
 def full (S : Votes V B) (time : Nat) : Look V B := ⟨S, S, time⟩
 
-/-- **Two looks count the same for the blocks `T`**: they have the same validators that voted twice,
-the same votes of all others, and those of them for a block of `T` are resolved in both or in
-neither. -/
-def Alike (T : Set B) (S S' : Look V B) : Prop := votedTwice S.all = votedTwice S'.all ∧
-  ∀ x ∉ votedTwice S.all, ∀ X, ((x, X) ∈ S.all ↔ (x, X) ∈ S'.all) ∧
-    (X ∈ T → ((x, X) ∈ S.resolved ↔ (x, X) ∈ S'.resolved))
-
 /-- The validators that support `C`: heard voting once only, in time, for an extension of `C`. -/
 def support (early all : Votes V B) (C : B) : Set V :=
   {v | (∃ X, (v, X) ∈ early ∧ C ≤ X) ∧ ∀ X Y, (v, X) ∈ all → (v, Y) ∈ all → X = Y}

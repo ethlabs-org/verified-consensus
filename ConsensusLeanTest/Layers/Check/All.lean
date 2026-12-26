@@ -5,6 +5,7 @@ public import ConsensusLeanTest.Layers.Check.GiveUp
 public import ConsensusLeanTest.Layers.Check.Keeper
 public import ConsensusLeanTest.Layers.Check.Nodes
 public import ConsensusLeanTest.Layers.Check.Occurs
+public import ConsensusLeanTest.Layers.Check.Plain
 public import ConsensusLeanTest.Layers.Check.Rest
 public import ConsensusLeanTest.Layers.Check.Restart
 public import ConsensusLeanTest.Layers.Check.ThirdVote
@@ -48,6 +49,9 @@ section
 
 variable {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {k l c : Nat}
 
+theorem paper_ok : Paper.Claims V B k :=
+  Paper.claims Plain.specialCase oneProposalOk (Paper.claimed V B k)
+
 theorem finality_ok : Finality.Accountable V B ∧ Finality.Agrees V B k :=
   ⟨Finality.accountable Finality.conflictShows Finality.twoThirdsMeet, Finality.agrees chainWorks
     numbersCount slowLocks_ok slowFair oneProposalOk k⟩
@@ -68,20 +72,25 @@ theorem epbs_ok (onPayload : B → Prop) : Epbs.Claims V B onPayload k :=
     Epbs.payloadsGetIn V B onPayload k
 
 theorem fast_ok (hc : c ≤ k) : FastLocks.Claims V B k c :=
-  FastLocks.claims fastWorks chainWorks numbersCount slowLocks_ok slowFair oneProposalOk hc
+  FastLocks.claims Plain.specialCase fastWorks chainWorks numbersCount slowLocks_ok slowFair
+    oneProposalOk hc
 
 theorem weights_ok : Weights.Claims V B k :=
-  Weights.claims chainWorks Weights.weightsCount slowLocks_ok slowFair oneProposalOk
+  Weights.claims Plain.specialCase chainWorks Weights.weightsCount slowLocks_ok slowFair
+    oneProposalOk
 
 theorem short_ok (hl : l ≤ k) : ShortLocks.Claims V B k l :=
-  ShortLocks.claims chainWorks numbersCount slowLocks_ok slowFair ShortLocks.shorterWorks
+  ShortLocks.claims Plain.specialCase chainWorks numbersCount slowLocks_ok slowFair
+    ShortLocks.shorterWorks
     oneProposalOk hl
 
 theorem two_ok : TwoProposers.Claims V B k :=
-  TwoProposers.claims chainWorks numbersCount slowLocks_ok slowFair TwoProposers.twoProposalsOk
+  TwoProposers.claims Plain.specialCase chainWorks numbersCount slowLocks_ok slowFair
+    TwoProposers.twoProposalsOk
 
 theorem fastWeights_ok (hc : c ≤ k) : FastWeights.Claims V B k c :=
-  FastWeights.claims fastWorks chainWorks Weights.weightsCount slowLocks_ok slowFair
+  FastWeights.claims Plain.specialCase fastWorks chainWorks Weights.weightsCount slowLocks_ok
+    slowFair
     oneProposalOk hc
 
 theorem todayLocks_ok (size : Nat → Set V → Nat) (committee : Nat → Set V) (hc : Counts size) :
@@ -108,7 +117,8 @@ theorem todayOutput_ok : Today.OutputClaims V B k c :=
 theorem todayCalls_ok : TodayCalls.Claims V B k c := TodayCalls.claims TodayCalls.nodesRun today_ok
 
 theorem full_ok (hl : l ≤ k) : Full.Claims V B k l :=
-  Full.claims chainWorks Weights.weightsCount slowLocks_ok slowFair ShortLocks.shorterWorks
+  Full.claims Plain.specialCase chainWorks Weights.weightsCount slowLocks_ok slowFair
+    ShortLocks.shorterWorks
     TwoProposers.twoProposalsOk hl
 
 end

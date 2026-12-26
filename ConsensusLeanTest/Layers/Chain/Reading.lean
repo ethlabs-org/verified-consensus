@@ -15,6 +15,13 @@ namespace Consensus.Layers.Chain
 
 variable {V B : Type} [PartialOrder B] [OrderBot B]
 
+/-- **Two looks count the same for the blocks `T`**: they have the same validators that voted twice,
+the same votes of all others, and those of them for a block of `T` are resolved in both or in
+neither. -/
+def Alike (T : Set B) (S S' : Look V B) : Prop := votedTwice S.all = votedTwice S'.all ∧
+  ∀ x ∉ votedTwice S.all, ∀ X, ((x, X) ∈ S.all ↔ (x, X) ∈ S'.all) ∧
+    (X ∈ T → ((x, X) ∈ S.resolved ↔ (x, X) ∈ S'.resolved))
+
 namespace Run
 
 variable (r : Run V B) (P : Parts V B)

@@ -2,7 +2,7 @@ module
 public import ConsensusLeanTest.Layers.Chain.Move
 public import ConsensusLeanTest.Layers.Chain.Output
 public import ConsensusLeanTest.Layers.Combined.TodayRecovery
-public import ConsensusLeanTest.Layers.Paper.Level
+public import ConsensusLeanTest.Layers.Paper.Core
 
 @[expose] public section
 
@@ -140,7 +140,7 @@ recovers after any disturbance. There is a run in which all slots from `g` on ar
 after this wait: no new block was confirmed in between (`Outcome.Fresh`). -/
 def OldRecordShows : Prop := ∃ (V B : Type) (_ : Finite V) (_ : PartialOrder B) (_ : OrderBot B)
   (k g : Nat) (r : Run V B) (head : V → Nat → B),
-    let P := Paper.goldilocks V B k
+    let P := Paper.inCore V B k
     let d := r.display P head
     2 ≤ k ∧ r.Follows P ∧ (∀ i ≥ g, r.Good P.toCount i) ∧
       (∀ v t, d.reads v t →

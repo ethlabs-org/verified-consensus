@@ -40,10 +40,11 @@ theorem FastWorks.claims (f : FastWorks) (h : ChainWorks) (hl : SlowLocks) (hf :
     ((hf V B P r k q c hr).and (f.fair V B P r committee last k hc hr ho)) (l3.and _) (hk ho hr)
       hb hr).1
 
-theorem claims (f : FastWorks) (h : ChainWorks) (hn : NumbersCount) (hl : SlowLocks)
-    (hf : SlowFair) (ho : OneProposal) {k c : Nat} (hc : c ≤ k) : Claims V B k c :=
-  fun _ r => f.claims h hl hf (hn V) (fun _ _ => Nat.add_le_add_left hc _) (ho V B).1 (ho V B).2 r
-    (still _).1 fun _ _ => (still _).2 r _
+theorem claims (hp : Plain.SpecialCase) (f : FastWorks) (h : ChainWorks) (hn : NumbersCount)
+    (hl : SlowLocks) (hf : SlowFair) (ho : OneProposal) {k c : Nat} (hc : c ≤ k) : Claims V B k c :=
+  fun _ r => hp.guarantees (ho V B).1 (f.claims h hl hf (hn V)
+    (fun _ _ => Nat.add_le_add_left hc _) (ho V B).1 (ho V B).2 r.core
+      (still _).1 fun _ _ => (still _).2 r.core _)
 
 end Consensus.Layers.FastLocks
 end
