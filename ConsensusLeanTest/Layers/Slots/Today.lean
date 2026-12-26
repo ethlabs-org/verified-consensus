@@ -17,7 +17,7 @@ are, and the four things that `World` leaves open read off the engine.
 | `carries` | the vote object itself, or an envelope that a node signs around it (`.voteForward`) |
 | `seen v s d` | the pool of slot `s` in the state of `v` after the events of time `time s d - 1` |
 | `brings` | a wrapper that a node signs around a block and its own wrapper of the parent |
-| `taken v t` | the roots, but for genesis, in the store of `v` after the events of time `t` |
+| `taken v t` | the roots in the store of `v` after the events of time `t` |
 | `rooted v t` | the roots whose blocks, wherever a node holds one, extend the root of `v` |
 | `leader s` | the validators whose key is selected for the proposer role of slot `s` |
 | `proposed s` | the proposer's own wrapper around its block, released at the start of the slot |
@@ -30,7 +30,7 @@ block, because the wrapper carries the chain of wrappers below the block: a node
 bare block and lacks its parent does not take the block.
 
 A wrapper holds the wrapper of the parent, and that one the wrapper of its parent, down to
-genesis. Genesis has no wrapper and every node has it, so it is not among the blocks taken.
+genesis. Genesis has no wrapper, and every node has it from the start.
 
 `TodaySends`, `TodayUnforged` and `TodayProposes` say that the nodes owe what the map asks. They
 are stated here and not proved. -/
@@ -81,11 +81,9 @@ def brings (m : Message S E) (b : Nat) : Prop :=
     (parent : Option (Wire (pubOf E).n (binding := S.vote))) (B : Blk (S.params (pubOf E) hn)),
     B.root = b ∧ m = forwardObj (S.params (pubOf E) hn) (binding := S.vote) k τ parent B
 
-/-- **The blocks a node has taken**: the roots in its store, but for genesis. A restart keeps
-them. -/
+/-- **The blocks a node has taken**: the roots in its store. A restart keeps them. -/
 def taken (v : V) (t : Time) : Set Nat :=
-  {b | b ≠ S.genesisRoot ∧ ∃ hn : 1 ≤ (pubOf E).n,
-    ((stateAt S rho v t hn).node.fg.blocks b).isSome}
+  {b | ∃ hn : 1 ≤ (pubOf E).n, ((stateAt S rho v t hn).node.fg.blocks b).isSome}
 
 /-- **The blocks that extend the root of a node**: the roots whose block, wherever a node holds
 one, extends the finalized block of this node in its tree with that block added. -/

@@ -31,10 +31,12 @@ namespace World
 /-- **What the nodes owe**: what honest nodes send and when, what they admit, and that none of it
 is slow. -/
 structure Sends : Prop where
-  /-- A voter of a slot that the run reaches has sent its vote 1 delay into the slot. Today it
-  may send it earlier, once it has the slot's block. -/
+  /-- A voter of a slot that the run reaches has sent its vote 1 delay into the slot, and has
+  taken the block that it votes for when it sends it. Today it may send it earlier, once it has
+  the slot's block. -/
   casts : ∀ s, w.time s 2 ≤ w.point.horizon → ∀ x ∈ w.voters s,
-    ∃ m t, w.carries m s x (w.vote s x) ∧ t ≤ w.time s 1 ∧ w.log.sent x m t
+    ∃ m t, w.carries m s x (w.vote s x) ∧ t ≤ w.time s 1 ∧ w.log.sent x m t ∧
+      w.vote s x ∈ w.taken x t
   /-- A vote that reaches an awake node between the start of its slot and the count is admitted,
   unless two votes of that validator are admitted already. Today a node keeps no third vote. -/
   admits : ∀ s, ∀ v ∈ w.awake s, ∀ d, 2 ≤ d → d ≤ 6 → ∀ m x X t, w.carries m s x X →
@@ -51,8 +53,9 @@ structure Sends : Prop where
   takes : ∀ u t m b v t₀, w.brings m b → w.log.sent v m t₀ → w.point.HonestAt v t₀ → t₀ ≤ t →
     w.log.sent u m t ∨ w.log.recv u m t → w.point.HonestAt u t →
     ∀ t', t ≤ t' → b ∈ w.rooted u t' → b ∈ w.taken u t'
-  /-- What a node has taken, it has sent on with its chain, in the moment when it took it. -/
-  hands : ∀ v t, ∀ b ∈ w.taken v t,
+  /-- What a node has taken, it has sent on with its chain, in the moment when it took it, unless
+  every node has it from the start, as genesis. -/
+  hands : ∀ v t, ∀ b ∈ w.taken v t, (∀ u t', b ∈ w.taken u t') ∨
     ∃ m t₁, w.brings m b ∧ t₁ ≤ t ∧ w.log.sent v m t₁ ∧ w.point.HonestAt v t₁
   /-- A proposer is honest, and at the start of the slot it sends its proposal, which brings a
   block. -/

@@ -104,6 +104,10 @@ def has (v : V) (s : Nat) : Set Tx := {x | w.log.TxHeld v x (w.time s 0)}
 structure OnTime (s : Nat) : Prop where
   /-- Votes cast 1 delay after the start are admitted after 2. -/
   arrive : ∀ x ∈ w.voters s, ∀ v ∈ w.awake s, (x, w.vote s x) ∈ w.seen v s 2
+  /-- So is the block that each of these votes is for, unless the node's root is against it. A
+  vote supports a block only at a node that has the block. -/
+  block : ∀ x ∈ w.voters s, ∀ v ∈ w.awake s, w.vote s x ∈ w.rooted v (w.time s 2 - 1) →
+    w.vote s x ∈ w.taken v (w.time s 2 - 1)
   /-- The voters outnumber the others. -/
   majority : (w.others s).card < (w.voters s).card
 

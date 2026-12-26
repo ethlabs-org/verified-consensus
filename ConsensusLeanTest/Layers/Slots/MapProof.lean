@@ -151,23 +151,42 @@ theorem took (hS : w.Sends) (hU : w.Unforged) {v u : V} {m : M} {b : B} {t D : T
   obtain ⟨v', t₀, hs0, hv0, h0⟩ := sent_before hU (Or.inr ⟨b, hb⟩) hsent hv hsr hu'
   exact hS.takes u t' m b v' t₀ hb hs0 hv0 h0 hsr hu' D ht' hr
 
+/-- **A block that one node has, all have a delay later.** If a node has taken a block and the
+network is prompt, an honest node that is awake for the delay has taken it too, unless its root is
+against it. -/
+theorem passed (hS : w.Sends) (hU : w.Unforged) {lo hi : Time} (hp : w.Prompt lo hi) {v u : V}
+    {b : B} {t a : Time} (hb : b ∈ w.taken v t) (hta : t ≤ a) (hlo : lo ≤ a)
+    (hhi : a + w.point.env.ΔAC - 1 ≤ hi) (hu : w.point.HonestAt u (a + w.point.env.ΔAC - 1))
+    (haw : w.point.AwakeOnClosed u a (a + w.point.env.ΔAC - 1))
+    (hr : b ∈ w.rooted u (a + w.point.env.ΔAC - 1)) :
+    b ∈ w.taken u (a + w.point.env.ΔAC - 1) := by
+  rcases hS.hands v t b hb with h | ⟨m, t₁, hbr, ht, hsent, hvt⟩
+  · exact h u _
+  · exact took hS hU hbr hsent hvt hu
+      (hp v u m t₁ a hsent hvt (hS.fastBlocks m b hbr) (ht.trans hta) hlo hhi hu haw) hr
+
 /-- **A slot is on time** if the network is prompt while its votes travel, and its voters outnumber
 the others. -/
 theorem onTime_of_prompt (hS : w.Sends) (hU : w.Unforged) (ha : 0 ≤ w.ahead) {lo hi : Time}
     (hp : w.Prompt lo hi) {s : Nat} (hlo : lo ≤ w.time s 1) (hhi : w.time s 2 - 1 ≤ hi)
     (hh : w.time s 6 ≤ w.point.horizon) (hm : (w.others s).card < (w.voters s).card) :
     w.OnTime s := by
-  refine ⟨fun x hx v hv => ?_, hm⟩
-  obtain ⟨-, h2, h3⟩ := awake_window hv (d := 1) (by omega)
-  obtain ⟨m, t, hc, ht, hsent⟩ := hS.casts s ((w.time_mono s (show 2 ≤ 6 by omega)).trans hh) x hx
-  have hx2 := voter_honest ha hh hx
-  have hx1 := honest_mono (ht.trans (w.time_mono s (show 1 ≤ 2 by omega))) hx2
   have e := w.time_succ s 1
-  have hheld := hp x v m _ _ hsent hx1 (hS.fastVotes _ _ _ _ hc) ht hlo (by linarith) h2 h3
-  rw [← e] at hheld
-  rcases admitted hS hU le_rfl (by omega) hc hsent hx1 hv hheld with h | ⟨X, Y, hX, hY, hne⟩
-  · exact h
-  · exact absurd ((hU.genuine s x hx2 v hv X hX).trans (hU.genuine s x hx2 v hv Y hY).symm) hne
+  have h2h := (w.time_mono s (show 2 ≤ 6 by omega)).trans hh
+  refine ⟨fun x hx v hv => ?_, fun x hx v hv hr => ?_, hm⟩
+  · obtain ⟨-, h2, h3⟩ := awake_window hv (d := 1) (by omega)
+    obtain ⟨m, t, hc, ht, hsent, -⟩ := hS.casts s h2h x hx
+    have hx2 := voter_honest ha hh hx
+    have hx1 := honest_mono (ht.trans (w.time_mono s (show 1 ≤ 2 by omega))) hx2
+    have hheld := hp x v m _ _ hsent hx1 (hS.fastVotes _ _ _ _ hc) ht hlo (by linarith) h2 h3
+    rw [← e] at hheld
+    rcases admitted hS hU le_rfl (by omega) hc hsent hx1 hv hheld with h | ⟨X, Y, hX, hY, hne⟩
+    · exact h
+    · exact absurd ((hU.genuine s x hx2 v hv X hX).trans (hU.genuine s x hx2 v hv Y hY).symm) hne
+  · obtain ⟨-, h2, h3⟩ := awake_window hv (d := 1) (by omega)
+    obtain ⟨m, t, -, ht, -, hb⟩ := hS.casts s h2h x hx
+    rw [e] at hr ⊢
+    exact passed hS hU hp hb ht hlo (by linarith) h2 h3 hr
 
 /-- **A slot is good** if the network is prompt from its votes to its count, and its voters
 outnumber the others. -/
@@ -191,13 +210,10 @@ theorem good_of_prompt (hS : w.Sends) (hU : w.Unforged) (ha : 0 ≤ w.ahead) {lo
       (hhi' d (by omega)) h2' h3
     rw [← w.time_succ s d] at hheld
     exact admitted hS hU (by omega) (by omega) hc hsent hvt hu hheld
-  · obtain ⟨m, t, hbr, ht, hsent, hvt⟩ := hS.hands v _ b hb
-    obtain ⟨-, h2', h3⟩ := awake_window hu (d := d) (by omega)
-    have hheld := hp v u m _ _ hsent hvt (hS.fastBlocks m b hbr)
-      (ht.trans (by linarith : w.time s d - 1 ≤ w.time s d)) (hlo' d (by omega)) (hhi' d (by omega))
-      h2' h3
-    rw [← w.time_succ s d] at hheld h2'
-    exact took hS hU hbr hsent hvt h2' hheld hr
+  · obtain ⟨-, h2', h3⟩ := awake_window hu (d := d) (by omega)
+    rw [w.time_succ s d] at hr ⊢
+    exact passed hS hU hp hb (by linarith : w.time s d - 1 ≤ w.time s d) (hlo' d (by omega))
+      (hhi' d (by omega)) h2' h3 hr
   · obtain ⟨hq, hsent, -⟩ := hS.proposes (s + 1) x hx
     obtain ⟨-, h2, h3⟩ := awake_window hv (d := 4) (by omega)
     have e : w.time (s + 1) 1 = w.time s 4 + w.point.env.ΔAC := by rw [w.time_next, w.time_succ]
