@@ -30,8 +30,10 @@ namespace World
 /-- **What the nodes owe**: what honest nodes send and when, what they admit, and that none of it
 is slow. -/
 structure Sends : Prop where
-  /-- A voter sends its vote 1 delay into the slot. -/
-  casts : ∀ s, ∀ x ∈ w.voters s, ∃ m, w.carries m s x (w.vote s x) ∧ w.log.sent x m (w.time s 1)
+  /-- A voter of a slot that the run reaches has sent its vote 1 delay into the slot. Today it
+  may send it earlier, once it has the slot's block. -/
+  casts : ∀ s, w.time s 2 ≤ w.point.horizon → ∀ x ∈ w.voters s,
+    ∃ m t, w.carries m s x (w.vote s x) ∧ t ≤ w.time s 1 ∧ w.log.sent x m t
   /-- A vote that reaches an awake node between the start of its slot and the count is admitted,
   unless two votes of that validator are admitted already. Today a node keeps no third vote. -/
   admits : ∀ s, ∀ v ∈ w.awake s, ∀ d, 2 ≤ d → d ≤ 6 → ∀ m x X t, w.carries m s x X →

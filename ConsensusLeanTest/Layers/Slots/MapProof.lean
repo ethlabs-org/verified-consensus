@@ -157,11 +157,11 @@ theorem onTime_of_prompt (hS : w.Sends) (hU : w.Unforged) (ha : 0 ≤ w.ahead) {
     w.OnTime s := by
   refine ⟨fun x hx v hv => ?_, hm⟩
   obtain ⟨-, h2, h3⟩ := awake_window hv (d := 1) (by omega)
-  obtain ⟨m, hc, hsent⟩ := hS.casts s x hx
+  obtain ⟨m, t, hc, ht, hsent⟩ := hS.casts s ((w.time_mono s (show 2 ≤ 6 by omega)).trans hh) x hx
   have hx2 := voter_honest ha hh hx
-  have hx1 := honest_mono (w.time_mono s (show 1 ≤ 2 by omega)) hx2
+  have hx1 := honest_mono (ht.trans (w.time_mono s (show 1 ≤ 2 by omega))) hx2
   have e := w.time_succ s 1
-  have hheld := hp x v m _ _ hsent hx1 (hS.fastVotes _ _ _ _ hc) le_rfl hlo (by linarith) h2 h3
+  have hheld := hp x v m _ _ hsent hx1 (hS.fastVotes _ _ _ _ hc) ht hlo (by linarith) h2 h3
   rw [← e] at hheld
   rcases admitted hS hU le_rfl (by omega) hc hsent hx1 hv hheld with h | ⟨X, Y, hX, hY, hne⟩
   · exact h
