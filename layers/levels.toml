@@ -147,7 +147,8 @@ features = ["walk"]
 [[level]]
 name = "today"  # all features of the available chain together
 text = ["ConsensusLeanTest.Layers.Combined.Today"]
-obligations = ["ConsensusLeanTest.Layers.Combined.TodayObligations", "ConsensusLeanTest.Layers.Combined.TodayRecovery"]
+obligations = ["ConsensusLeanTest.Layers.Combined.TodayObligations", "ConsensusLeanTest.Layers.Combined.TodayRecovery",
+  "ConsensusLeanTest.Layers.Combined.TodayFinality"]
 proof = ["ConsensusLeanTest.Layers.Combined.TodayGlue"]
 features = ["fast-locks", "give-up", "finality", "limits", "walk", "two-proposers"]
 

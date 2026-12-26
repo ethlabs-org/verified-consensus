@@ -266,6 +266,7 @@ public import ConsensusLeanTest.Layers.Combined.TodayCallsStep
 public import ConsensusLeanTest.Layers.Combined.TodayEpbs
 public import ConsensusLeanTest.Layers.Combined.TodayEpbsMembers
 public import ConsensusLeanTest.Layers.Combined.TodayEpbsQuick
+public import ConsensusLeanTest.Layers.Combined.TodayFinality
 public import ConsensusLeanTest.Layers.Combined.TodayGlue
 public import ConsensusLeanTest.Layers.Combined.TodayLocks
 public import ConsensusLeanTest.Layers.Combined.TodayLocksGlue
@@ -378,6 +379,7 @@ public import ConsensusLeanTest.Layers.Slots.TodayRunCalls
 public import ConsensusLeanTest.Layers.Slots.TodayRunCheck
 public import ConsensusLeanTest.Layers.Slots.TodayRunCount
 public import ConsensusLeanTest.Layers.Slots.TodayRunEngine
+public import ConsensusLeanTest.Layers.Slots.TodayRunFinal
 public import ConsensusLeanTest.Layers.Slots.TodayRunGood
 public import ConsensusLeanTest.Layers.Slots.TodayRunHeads
 public import ConsensusLeanTest.Layers.Slots.TodayRunHealthy
