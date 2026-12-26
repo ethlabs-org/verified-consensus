@@ -56,10 +56,11 @@ instance [OrderBot B] : OrderBot (Place onPayload) where
   bot_le x := (bot_le (a := x.block)).eq_or_lt.imp (fun h => ⟨h, Or.inl rfl⟩)
     fun h => ⟨h, Or.inl rfl⟩
 
-/-- **Which place a vote of slot `s` can name.** A block of this slot has its payload still open.
-For an older one the vote says whether the payload is there. -/
+/-- **Which place a vote of slot `s` can name.** The payload of a block of this slot is still open.
+For an older block an honest vote says whether the payload is there. A vote that leaves this open
+counts for the block and all below it, but for neither side of its payload. -/
 def Place.Fits (slot : B → Nat) (s : Nat) (X : Place onPayload) : Prop :=
-  slot X.block ≤ s ∧ (X.payload = .open ↔ slot X.block = s)
+  slot X.block ≤ s ∧ (slot X.block = s → X.payload = .open)
 
 end Consensus.Layers.Epbs
 end

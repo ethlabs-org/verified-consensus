@@ -413,12 +413,12 @@ theorem finds (F : Fair A W) (v s) : Finds id id (lim record K) (run A) W (P A W
     · exact locks_low (W := W) (Or.inr (Or.inl ⟨_, hX⟩))
   obtain ⟨X, hX⟩ := greatest ((((has_finite (4 * (s + 1) + 1)).subset fun Y (hY : Y ≤ top (s + 1)) => has_below _ (has_top (by omega)) Y hY)).subset low) ⟨_, Or.inl rfl⟩ fun X hX Y hY => ptree X Y _ (low X hX) (low Y hY)
   have lin : Chain.Tree Nat := fun a b _ _ _ => le_total a b
-  obtain ⟨H, h1, h2⟩ := ends (g := settling id id (s + 1) (Weighs id id (run A) W v (s + 1) S) (lim record K v (4 * (s + 1) + 2)).cross (lim record K v (4 * (s + 1) + 2)).stop (s + 1) S)
-    ((has_finite _).subset fun D hD => crs' hD) (tells (fun _ _ h => h) fin) X
-  obtain ⟨h3, -⟩ := passes_settling (S := S) (le_refl _) lin (fun _ _ h => h) fits le_rfl (fun D hp hm => weighs_side (le_refl _) lin (fun _ _ h => h) fits hp hm) fin (low X hX.1) ((maj_iff F.zero (s + 1) _).2 le_rfl) (fun D _ hD => crs hD) h1 h2
+  obtain ⟨H, h1, h2⟩ := ends (g := entering id (s + 1) (settling id id (s + 1) (Weighs id id (run A) W v (s + 1) S) (lim record K v (4 * (s + 1) + 2)).cross (lim record K v (4 * (s + 1) + 2)).stop (s + 1) S))
+    ((has_finite _).subset fun D hD => crs' hD) (tells_more (fun _ _ h => h) fin _) X
+  obtain ⟨h3, -⟩ := passes_more (S := S) (le_refl _) lin (fun _ _ h => h) fits _ (fun _ h => Or.inl h) le_rfl (fun D hp hm => weighs_side (le_refl _) lin (fun _ _ h => h) fits hp hm) fin (low X hX.1) ((maj_iff F.zero (s + 1) _).2 le_rfl) (fun D _ hD => crs hD) h1 h2
   refine ⟨X, hX, h3, Set.eq_empty_iff_forall_notMem.2 fun D hD => ?_⟩
   obtain ⟨hp, hb⟩ := from_open' hD.1 rfl (fin D hD.2.1)
-  have h4 := (side_counts hp).1 (hD.2.2 here)
+  have h4 := (hD.2.2 here).elim (side_counts hp).1 fun h => absurd h.2 hp
   rw [show D.block = s + 1 from hb] at h4
   exact absurd h4 (lt_irrefl _)
 

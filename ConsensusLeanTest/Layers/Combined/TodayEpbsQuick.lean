@@ -63,7 +63,8 @@ structure Runs (k c : Nat) (committee : Nat → Set V) (slot rank : B → Nat)
 
 /-- **What is claimed**, if the others are fewer than half of the committee in every slot: all that
 `Optimistic.Claims` says, for places, and that payloads get in. In a good slot what the writers had
-must reach the others, and for progress the votes of the payload committee too. -/
+must reach the others. For progress the votes of the payload committee must too, and no voter may
+get a second block of the slot. -/
 def Claims (V B : Type) [PartialOrder B] [OrderBot B] (onPayload : B → Prop) (k c : Nat) : Prop :=
   ∀ (committee : Nat → Set V) (slot rank : B → Nat) (r : Run V (Place onPayload))
     (P : Mail V B) (f : Record V (Place onPayload))

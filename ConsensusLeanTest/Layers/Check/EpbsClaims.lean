@@ -369,19 +369,28 @@ theorem leader_walk {s p Q} (hs : r.Good (lev slot rank k c committee f K r W).t
     rw [e1] at hYs
     exact ⟨⟨Y.block, .missed⟩, by rw [show Y = ⟨Y.block, .open⟩ from Place.ext rfl hp]; exact open_cover (by decide), by rw [e1]; exact missed hMY hYs (Place.ext rfl hp), fun _ => (side_counts (by simp)).2 (Nat.lt_succ_of_le hle)⟩
 
-/-- **Voters vote for the proposal of a sole honest proposer.** -/
-theorem exact_vote {s p Q} (hs : r.Good (lev slot rank k c committee f K r W).toCount s) (hL : r.LocksFollowed (lev slot rank k c committee f K r W) s) (hl : r.OnlyLeader s p Q ∧ Passed r W s ∧ ∀ v ∈ r.voters (s + 1), W.lone v (4 * s + 5)) :
-    ∀ w ∈ r.voters (s + 1), r.vote (s + 1) w = Q.block := by
+/-- **Voters get the proposal of a sole honest proposer, and vote for it.** -/
+theorem exact_got {s p Q} (hs : r.Good (lev slot rank k c committee f K r W).toCount s) (hL : r.LocksFollowed (lev slot rank k c committee f K r W) s) (hl : r.OnlyLeader s p Q ∧ Passed r W s ∧ ∀ v ∈ r.voters (s + 1), W.lone v (4 * s + 5)) :
+    ∀ w ∈ r.voters (s + 1), Q ∈ r.received (s + 1) w ∧ r.vote (s + 1) w = Q.block := by
   intro w hw
   have hws := R.chain.joined s hw
   obtain ⟨H, hH, hpk, hea⟩ := R.chain.votes s w hw
   by_cases he : w ∈ r.early (s + 1)
   · obtain ⟨Q', hQ', hv⟩ := hea he
-    rw [hv, hl.1.2 w hws hQ']
+    have := hl.1.2 w hws hQ'
+    exact ⟨this ▸ hQ', hv.trans (congrArg _ this)⟩
   obtain ⟨hrec, hent, hsame⟩ := leader_walk R hs hL hl.1 hl.2.1 (hl.2.2 w hw) hws he
   rcases hpk with ⟨Q', hQ', -, hv⟩ | ⟨hno, -⟩
-  · rw [hv, hl.1.2 w hws hQ'.1]
+  · exact ⟨hrec ▸ rfl, by rw [hv, hl.1.2 w hws hQ'.1]⟩
   · exact absurd (hsame H hH).symm (hno Q ⟨hrec ▸ rfl, hent⟩)
+
+theorem exact_vote {s p Q} (hs : r.Good (lev slot rank k c committee f K r W).toCount s) (hL : r.LocksFollowed (lev slot rank k c committee f K r W) s) (hl : r.OnlyLeader s p Q ∧ Passed r W s ∧ ∀ v ∈ r.voters (s + 1), W.lone v (4 * s + 5)) :
+    ∀ w ∈ r.voters (s + 1), r.vote (s + 1) w = Q.block := fun w hw => (exact_got R hs hL hl w hw).2
+/-- The block of a sole honest proposer is of its slot. -/
+theorem leader_slot {s p Q a w} (hs : r.Good (lev slot rank k c committee f K r W).toCount s) (hL : r.LocksFollowed (lev slot rank k c committee f K r W) s) (hl : r.OnlyLeader s p Q ∧ Passed r W s ∧ ∀ v ∈ r.voters (s + 1), W.lone v (4 * s + 5))
+    (hQ : Q.block = ⟨a, .open⟩) (hw : w ∈ r.voters (s + 1)) : slot a = s + 1 := by
+  have := (R.placed.proposal (s + 1) w Q (exact_got R hs hL hl w hw).1).1
+  rwa [hQ] at this
 
 theorem facts : Facts r (lev slot rank k c committee f K r W) (r.Good (lev slot rank k c committee f K r W).toCount) (fun s p Q => r.OnlyLeader s p Q ∧ Passed r W s ∧ ∀ v ∈ r.voters (s + 1), W.lone v (4 * s + 5)) r.awake where
   awake_up _ _ h := h
@@ -521,7 +530,7 @@ theorem payloadIn : PayloadIn (lev slot rank k c committee f K r W) r W := by
   have hm : Majority (ncards V) (s + 1) S.resolved S.all ⟨a, .open⟩ :=
     cn.all (s + 1) _ hs.toOnTime hall p' (h.before (s + 1) 2 4 (by omega) hp) (4 * (s + 1) + 4) (by omega) fol p' 4 _ _ (resolved_mono h hp (by omega) (by omega) le_rfl) (backed_of le_rfl)
   obtain ⟨x, hx⟩ := cn.someone _ hs.toOnTime
-  have hslot : slot a = s + 1 := (R.placed.fits p' (s + 1) 2 x _ (all x hx ▸ hs.arrive x hx p' (h.before (s + 1) 2 4 (by omega) hp))).2.1 rfl
+  have hslot : slot a = s + 1 := leader_slot R (good s (by omega)) (foll s (by omega)) hl hQ hx
   -- the second proposer may stop at the first block, since every lock is part of it
   have below : ∀ u, ∀ t ≤ s + 1, ∀ X ∈ (lev slot rank k c committee f K r W).holds r u t, X ≤ ⟨a, .open⟩ := fun u t ht X hX => (foll (s + 1) le_rfl u t ht X hX x hx).trans (all x hx).le
   obtain ⟨y, Y, hY, hYa⟩ := voter (cards V) hm

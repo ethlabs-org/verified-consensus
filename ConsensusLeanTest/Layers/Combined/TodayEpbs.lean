@@ -17,10 +17,9 @@ are used as they are, on the places of `Epbs/Blocks`. What changes:
   it (`ready`).
 * **A second block of the slot**, even one that the node cannot take, cancels the proposal
   (`Mail.lone`). The voter takes no votes from it, and does not take the payload for its sake.
-* **A vote** never leaves the payload of an older block open (`ballot`).
+* **A voter** never leaves the payload of an older block open (`ballot`).
 
-The rules are those of the Lean specification of ePBS Goldilocks. The draft specification decides
-otherwise for some orders in which blocks and payloads arrive.
+The rules are those of the Lean specification of ePBS Goldilocks.
 
 Left out: builders, bids and payments, and whether a payload is valid. How the payload committee
 votes is in `Combined/TodayEpbsMembers`. -/

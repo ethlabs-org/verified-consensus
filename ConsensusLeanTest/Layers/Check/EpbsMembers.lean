@@ -57,7 +57,7 @@ theorem member_head {s p Q a} (hg : (outcome (lev slot rank k c committee f K r 
   have hroot : (lim f K v (4 * (s + 1) + 2)).root ≤ ⟨a, .open⟩ := (fol x hx).trans (all x hx).le
   have hm : Majority (ncards V) (s + 1) (r.look v (s + 1) 2 (4 * (s + 1) + 2)).resolved (r.look v (s + 1) 2 (4 * (s + 1) + 2)).all ⟨a, .open⟩ :=
     (counted R).all (s + 1) _ hs.toOnTime hall v hv _ le_rfl fol v 2 _ _ le_rfl (backed_of le_rfl)
-  have hslot : slot a = s + 1 := (R.placed.fits v (s + 1) 2 x _ (all x hx ▸ hs.arrive x hx v hv)).2.1 rfl
+  have hslot : slot a = s + 1 := leader_slot R (hg s (Nat.zero_le _) (by omega)) (foll s (by omega)) hl hQ hx
   have below : ∀ u, ∀ t ≤ s + 1, ∀ X ∈ (lev slot rank k c committee f K r W).holds r u t, X ≤ ⟨a, .open⟩ := fun u t ht X hX => (foll (s + 1) le_rfl u t ht X hX x hx).trans (all x hx).le
   have hstop : (⟨a, .open⟩ : Place onPayload) ∈ (lim f K v (4 * (s + 1) + 2)).stop :=
     (lawful R).free v (s + 1 + 1) _ (by omega) _ (all x hx ▸ hs.blocks x hx v hv (hroot.trans (all x hx).ge)) fun u t ht X hX => below u t (by omega) X hX
@@ -66,12 +66,12 @@ theorem member_head {s p Q a} (hg : (outcome (lev slot rank k c committee f K r 
   obtain ⟨X, hX, h1, h2⟩ := hH
   have hXa : X ≤ ⟨a, .open⟩ := hX.1.elim (fun e => e ▸ hroot) fun h => have ⟨Z, hZ, h3⟩ := binds_held h; h3.trans (below v (s + 1) le_rfl Z hZ)
   have hR : (lim f K v (4 * (s + 1) + 2)).root ≤ X := hX.2 (Or.inl rfl)
-  obtain ⟨-, walk⟩ := passes_settling look_sub tB R.placed.later (look_fits R) le_rfl (fun D hp hm => weighs_side look_sub tB R.placed.later (look_fits R) hp hm)
+  obtain ⟨-, walk⟩ := passes_more look_sub tB R.placed.later (look_fits R) _ (fun _ h => Or.inl h) le_rfl (fun D hp hm => weighs_side look_sub tB R.placed.later (look_fits R) hp hm)
     fin hXa hm (fun D h3 h4 => ⟨hR.trans h3.le, _, hstop, h4⟩) h1 h2
   rcases walk.cases_head with e | ⟨D, hD, -⟩
   · exact e.symm
   · obtain ⟨hp, hb⟩ := from_open' hD.1.1 rfl (fin D hD.1.2.1)
-    have := (side_counts hp).1 (hD.1.2.2 hstop)
+    have := (hD.1.2.2 hstop).elim (side_counts hp).1 fun h => absurd h.2 hp
     rw [show D.block = a from hb, hslot] at this
     exact absurd this (lt_irrefl _)
 
