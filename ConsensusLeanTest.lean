@@ -260,6 +260,7 @@ public import ConsensusLeanTest.Layers.ShortLocks.Level
 public import ConsensusLeanTest.Layers.ShortLocks.Obligations
 public import ConsensusLeanTest.Layers.ShortLocks.Rule
 public import ConsensusLeanTest.Layers.Slots.Map
+public import ConsensusLeanTest.Layers.Slots.MapProof
 public import ConsensusLeanTest.Layers.Slots.World
 public import ConsensusLeanTest.Layers.TwoProposers.Ballot
 public import ConsensusLeanTest.Layers.TwoProposers.Glue
