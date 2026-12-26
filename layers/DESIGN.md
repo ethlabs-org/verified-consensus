@@ -1,0 +1,85 @@
+# The layered model: design
+
+A reader takes a short, simple protocol and trusts the claims about it. More detailed versions, up to today's certified
+Goldilocks, are built from it in small steps. Three prototypes were built and compared on the same tasks
+(`layers/TEST.md`). This file fixes the structure that came out of it. The code is in `ConsensusLeanTest/Layers`.
+
+**State: the definitions of both layers are being settled.** No proof of today's library is ported before the gate below
+is passed.
+
+## Two layers
+
+**1. The problem** (`Generic/Problem`, `Generic/Correct`). What a correct protocol for Ethereum is: guarantees over what
+users see of a run. A ledger is safe, live, recovers, lasts through an outage, or is never taken back. It names no slots,
+proposers, committees, votes, locks or messages. `Generic/ModelSame` proves that for today's execution model it says
+what `ConsensusLean/Spec/Correct` says.
+
+**2. Protocols, in families.** A family is a kind of protocol whose claims are proved once, from laws. It fixes something
+about the protocol, and says so. The families are independent of each other:
+
+| Family | What it fixes | Members |
+| --- | --- | --- |
+| Voting chain | one vote per validator and slot, a result per slot, locks | Goldilocks at paper level and all its variants, the chain of ePBS |
+| Finality gadget | heights, quorums that meet | fixed or changing validator sets |
+| Longest chain, rounds with quorums | see `Neutral/` | texts and claims only; they show that the problem layer does not favour Goldilocks |
+
+A protocol that confirms before the end of a slot, or votes twice in a slot, may need a family of its own. It reuses the
+problem layer, the votes and the finality gadget. Nobody should bend the voting chain to hold it.
+
+## Parts, levels and steps
+
+- **A part** is one rule: how votes count, how a result is found, how the head is found, which locks are written, how locks
+  move, what is done with proposals, which blocks finality allows. Each part has a small group of *laws*, the only facts
+  about it that proofs use.
+- **A level** is a list of parts and its claims. A simple level never imports a more detailed one.
+- **A feature** is a new part, or a function that changes a part. A protocol with a feature is a *sibling* of the one without
+  it, not a refinement: a node with a fast lock casts votes that the other protocol forbids.
+- **A step** adds detail, and only a step is a refinement: paper, then nodes that sleep and restart, then nodes with
+  messages, then today's engine. It is a proved map of runs that carries safety, deadlines and outages down.
+
+## Rules of the design
+
+1. **Locks are state that can change.** A lock rule says what a node writes after a slot, given the locks it holds and what
+   it saw up to then, and for how long the lock binds. One recursive function holds locks and moves them back
+   (`Chain/Held`). The time it binds may depend on older locks. The laws speak of one rule beside any others, so that
+   combining rules needs no proof per pair. Coverage ("some lock stays") is a law of the whole collection.
+2. **Result, head and locks are separate parts.** Proofs read results and heads only through a *reading*: the few facts
+   that they need.
+3. **A head is a walk**: a start, the blocks that may be crossed, the blocks where it may stop, a score with a fixed order
+   among equals, and when a child may be entered. The highest block with a majority is the simple special case. What is
+   filtered are the children, never the winner.
+4. **What finality gives the chain** is stated as laws that name no finality: a finalized block was somebody's lock in an
+   *earlier* slot; and a block that got a vote is allowed, *or lies at or below the finalized block*, as long as no lock is
+   against it. Both are to be proved from the rules of finality and never assumed. The proof goes slot by slot: safety
+   before slot `n` gives the limits at `n`, which give the votes and locks of `n`.
+5. **That two nodes find the same head is an obligation of the combination.** With equal votes and different allowed
+   blocks they can differ, so a level says what makes them agree. Equal frames may not simply be assumed.
+6. **A protocol cannot empty its own claims.** Which ledgers it serves is fixed by its level. The luck that it asks for sees
+   faults, sleep and the draw, and nothing that nodes did. Each level proves that its situations occur, with a reader, an
+   item that is owed, and enough time.
+7. **Recovery is claimed only with the premise it needs.** If finality limits the chain and many validators stay asleep
+   after an outage, a confirmed block can be rolled back. The level says so.
+8. Obligations are named propositions in their own files, and proofs import statements only. **A link between levels counts
+   once it is proved.** Hand checks missed errors in two of the three prototypes.
+9. G1, the simplest level, stays below about 200 lines of code, and meets no feature that it does not have.
+
+## The gate
+
+One level, `Combined/Today`, at paper level: slow and fast locks, giving up locks, limits from finality, and today's walk
+with double voters. It is written as a list of parts, and no rule restates two parts. The gate is passed when these are
+**proved**:
+
+- a head always exists, and the walk ends in an allowed block;
+- safety from a good start, and survival of an outage;
+- progress, from premises that a reader can judge, without assuming equal frames for ever;
+- an example run that meets all rules, in which a block beyond genesis is finalized, two nodes have different frames, a
+  lock moves, and a validator votes twice.
+
+**Stop and rethink** if this needs the conclusion as an assumption, excludes such a run, or needs a stronger premise than
+today's certified statement.
+
+## Then
+
+In this order: optimistic confirmation and expiry that adds up, as parts or as a family of their own; the map from
+today's network and participation to good slots, which exists nowhere yet; the step from today's engine
+(`layers/TODAY.md`); payloads on the combined level.

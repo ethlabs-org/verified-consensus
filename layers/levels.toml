@@ -1,5 +1,190 @@
+# The levels of the prototype in ConsensusLeanTest/Layers (small protocols linked by steps).
+
 [[level]]
-name = "paper"
-text = ["ConsensusLeanTest.Refinement.Paper"]
-proof = ["ConsensusLeanTest.Refinement.PaperProof"]
-features = []
+name = "problem"            # what users see and want: all that a paper-level protocol needs
+text = ["ConsensusLeanTest.Layers.Generic.Correct"]
+
+[[level]]
+name = "generic"            # the same with today's execution model as the world
+text = ["ConsensusLeanTest.Layers.Generic.Model"]
+proof = ["ConsensusLeanTest.Layers.Generic.ModelSame"]
+
+[[level]]
+name = "generic-changing"   # with a changing validator set
+above = ["generic"]
+text = ["ConsensusLeanTest.Layers.Generic.ModelChanging"]
+
+[[level]]
+name = "simplex"
+text = ["ConsensusLeanTest.Layers.Neutral.Simplex"]
+
+[[level]]
+name = "longest-chain"
+text = ["ConsensusLeanTest.Layers.Neutral.LongestChain"]
+
+[[level]]
+name = "paper"  # G1
+text = ["ConsensusLeanTest.Layers.Paper.Level"]
+obligations = ["ConsensusLeanTest.Layers.Paper.Obligations", "ConsensusLeanTest.Layers.Chain.Obligations"]
+proof = ["ConsensusLeanTest.Layers.Chain.Glue", "ConsensusLeanTest.Layers.Chain.ProblemGlue", "ConsensusLeanTest.Layers.Paper.Glue"]
+
+[[level]]
+name = "restart"  # S2, between G1 and G2: nodes that sleep and restart, without messages
+text = ["ConsensusLeanTest.Layers.Restart.Level"]
+obligations = ["ConsensusLeanTest.Layers.Restart.Obligations"]
+proof = ["ConsensusLeanTest.Layers.Chain.Outcomes", "ConsensusLeanTest.Layers.Restart.Glue"]
+
+[[level]]
+name = "node"  # G2, on top of the obligations of the level with restarts
+above = ["restart"]
+text = ["ConsensusLeanTest.Layers.Node.Level"]
+obligations = ["ConsensusLeanTest.Layers.Node.Obligations"]
+proof = ["ConsensusLeanTest.Layers.Node.Glue"]
+
+[[level]]
+name = "finality"  # G3, on top of G1
+text = ["ConsensusLeanTest.Layers.Finality.Level"]
+obligations = ["ConsensusLeanTest.Layers.Finality.Obligations"]
+proof = ["ConsensusLeanTest.Layers.Finality.Glue"]
+features = ["finality"]
+
+[[level]]
+name = "epbs"  # G4, with the chain and the slow locks of G1
+text = ["ConsensusLeanTest.Layers.Epbs.Level"]
+obligations = ["ConsensusLeanTest.Layers.Epbs.Obligations"]
+proof = ["ConsensusLeanTest.Layers.Epbs.Glue"]
+features = ["epbs"]
+
+[[level]]
+name = "validator-set"  # G5, with ConflictShows of G3
+text = ["ConsensusLeanTest.Layers.ValidatorSet.Level"]
+obligations = ["ConsensusLeanTest.Layers.ValidatorSet.Obligations"]
+proof = ["ConsensusLeanTest.Layers.ValidatorSet.Glue"]
+features = ["finality", "validator-set"]
+
+[[level]]
+name = "fast"
+text = ["ConsensusLeanTest.Layers.FastLocks.Level"]
+obligations = ["ConsensusLeanTest.Layers.FastLocks.Obligations"]
+proof = ["ConsensusLeanTest.Layers.FastLocks.Glue"]
+features = ["fast-locks"]
+
+[[level]]
+name = "weights"
+text = ["ConsensusLeanTest.Layers.Weights.Level"]
+obligations = ["ConsensusLeanTest.Layers.Weights.Obligations"]
+proof = ["ConsensusLeanTest.Layers.Weights.Glue"]
+features = ["weights"]
+
+[[level]]
+name = "short-locks"
+text = ["ConsensusLeanTest.Layers.ShortLocks.Level"]
+obligations = ["ConsensusLeanTest.Layers.ShortLocks.Obligations"]
+proof = ["ConsensusLeanTest.Layers.ShortLocks.Glue"]
+features = ["lifetime"]
+
+[[level]]
+name = "two-proposers"
+text = ["ConsensusLeanTest.Layers.TwoProposers.Level"]
+obligations = ["ConsensusLeanTest.Layers.TwoProposers.Obligations"]
+proof = ["ConsensusLeanTest.Layers.TwoProposers.Glue"]
+features = ["two-proposers"]
+
+[[level]]
+name = "fast-weights"
+text = ["ConsensusLeanTest.Layers.Combined.FastWeights"]
+obligations = []
+proof = ["ConsensusLeanTest.Layers.Combined.FastWeightsGlue"]
+features = ["fast-locks", "weights"]
+
+[[level]]
+name = "full"
+text = ["ConsensusLeanTest.Layers.Combined.Full"]
+obligations = []
+proof = ["ConsensusLeanTest.Layers.Combined.FullGlue"]
+features = ["weights", "lifetime", "two-proposers"]
+
+[[level]]
+name = "node-weights"
+above = ["node", "restart"]
+text = ["ConsensusLeanTest.Layers.Combined.NodeWeights"]
+obligations = ["ConsensusLeanTest.Layers.Combined.NodeWeightsObligations"]
+proof = ["ConsensusLeanTest.Layers.Combined.NodeWeightsGlue"]
+features = ["weights", "lifetime"]
+
+[[level]]
+name = "give-up"
+text = ["ConsensusLeanTest.Layers.GiveUp.Level"]
+obligations = ["ConsensusLeanTest.Layers.GiveUp.Obligations"]
+proof = ["ConsensusLeanTest.Layers.GiveUp.Glue"]
+features = ["fast-locks", "give-up"]
+
+[[level]]
+name = "finality-limits"
+text = ["ConsensusLeanTest.Layers.Framed.Level"]
+obligations = ["ConsensusLeanTest.Layers.Framed.Obligations"]
+proof = ["ConsensusLeanTest.Layers.Framed.Glue"]
+features = ["finality", "limits"]
+
+[[level]]
+name = "walk"
+text = ["ConsensusLeanTest.Layers.Walk.Level"]
+obligations = ["ConsensusLeanTest.Layers.Walk.Obligations"]
+proof = ["ConsensusLeanTest.Layers.Walk.Glue"]
+features = ["walk"]
+
+[[detail]]
+level = "generic"
+modules = ["ConsensusLeanTest.Layers.Generic.Model"]
+
+[[detail]]
+level = "generic-changing"
+modules = ["ConsensusLeanTest.Layers.Generic.ModelChanging"]
+
+[[feature]]
+name = "finality"
+modules = ["ConsensusLeanTest.Layers.Finality.Gadget", "ConsensusLeanTest.Layers.Finality.Level"]
+
+[[feature]]
+name = "epbs"
+modules = ["ConsensusLeanTest.Layers.Epbs.Blocks", "ConsensusLeanTest.Layers.Epbs.Level"]
+
+[[feature]]
+name = "validator-set"
+modules = ["ConsensusLeanTest.Layers.ValidatorSet.Level"]
+
+[[detail]]
+level = "node"
+modules = ["ConsensusLeanTest.Layers.Node.Machine", "ConsensusLeanTest.Layers.Node.Network", "ConsensusLeanTest.Layers.Node.Step"]
+
+[[detail]]
+level = "restart"
+modules = ["ConsensusLeanTest.Layers.Restart.Run", "ConsensusLeanTest.Layers.Restart.Level", "ConsensusLeanTest.Layers.Restart.Step", "ConsensusLeanTest.Layers.Node.Keeper", "ConsensusLeanTest.Layers.Node.SlowLocks"]
+
+[[feature]]
+name = "fast-locks"
+modules = ["ConsensusLeanTest.Layers.FastLocks.Rule", "ConsensusLeanTest.Layers.FastLocks.Level"]
+
+[[feature]]
+name = "weights"
+modules = ["ConsensusLeanTest.Layers.Weights.Level"]
+
+[[feature]]
+name = "lifetime"
+modules = ["ConsensusLeanTest.Layers.ShortLocks.Rule", "ConsensusLeanTest.Layers.ShortLocks.Level"]
+
+[[feature]]
+name = "two-proposers"
+modules = ["ConsensusLeanTest.Layers.TwoProposers.Ballot", "ConsensusLeanTest.Layers.TwoProposers.Level"]
+
+[[feature]]
+name = "give-up"
+modules = ["ConsensusLeanTest.Layers.GiveUp.Rule", "ConsensusLeanTest.Layers.GiveUp.Level"]
+
+[[feature]]
+name = "limits"
+modules = ["ConsensusLeanTest.Layers.Framed.Rule", "ConsensusLeanTest.Layers.Framed.Level"]
+
+[[feature]]
+name = "walk"
+modules = ["ConsensusLeanTest.Layers.Walk.Rule", "ConsensusLeanTest.Layers.Walk.Level"]

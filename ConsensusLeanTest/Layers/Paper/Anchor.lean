@@ -1,0 +1,111 @@
+module
+public import ConsensusLeanTest.Layers.Paper.Level
+public import ConsensusLeanTest.Refinement.Paper
+
+public section
+
+/-! # The anchor: this level says at least what `Refinement/Paper` says
+
+Every run of the earlier text is a run here (`ofPaper`), with the same rules, and the claims here
+give the earlier claims for it. -/
+
+namespace Consensus.Layers.Paper
+
+open Chain
+open Consensus.Goldilocks.Test
+
+variable {V B : Type} [PartialOrder B] [OrderBot B] {r : Paper.Run V B} {k : Nat}
+
+/-- A proposal of the earlier text. -/
+@[expose] def proposal (Q : Paper.Proposal V B) : Proposal V B := ⟨Q.block, Q.parent, Q.votes⟩
+
+/-- A run of the earlier text. "The only proposal received" becomes a set with one proposal. -/
+@[expose] def ofPaper (r : Paper.Run V B) : Run V B where
+  voters := r.voters
+  others := r.others
+  awake := r.awake
+  vote := r.vote
+  seen := r.seen
+  result := r.result
+  received s v := {Q | ∃ Q', r.received s v = some Q' ∧ Q = proposal Q'}
+  leaders s := {x | ∃ p Q', r.leader s = some (p, Q') ∧ x = (p, proposal Q')}
+
+omit [PartialOrder B] [OrderBot B] in
+theorem received_eq {s : Nat} {v : V} {Q : Proposal V B} :
+    (ofPaper r).received s v = {Q} ↔ ∃ Q', r.received s v = some Q' ∧ Q = proposal Q' := by
+  simp only [ofPaper]
+  constructor
+  · intro h
+    exact h.superset (Set.mem_singleton Q)
+  · rintro ⟨Q', h, rfl⟩
+    ext Q
+    simp [h]
+
+theorem view_eq (v : V) (s : Nat) :
+    (ofPaper r).view (goldilocks V B k).ballot v s = r.view v s := by
+  refine congrArg (r.seen v s 3 ∪ ·) (Set.ext fun x => and_congr_right fun _ => ?_)
+  constructor
+  · rintro ⟨Q, hQ, hx⟩
+    obtain ⟨Q', h, rfl⟩ := received_eq.1 hQ
+    exact ⟨Q', h, hx⟩
+  · rintro ⟨Q', h, hx⟩
+    exact ⟨_, received_eq.2 ⟨Q', h, rfl⟩, hx⟩
+
+theorem head {v : V} {s : Nat} {S : Votes V B} {H : B} (h : r.Head k v (s + 1) S H) :
+    (ofPaper r).Head (goldilocks V B k) v s S H := ⟨h.1, h.2, h.3⟩
+
+/-- **The rules carry over.** -/
+theorem follows (h : r.Follows k) : (ofPaper r).Follows (goldilocks V B k) where
+  tree := h.tree
+  start := h.start
+  genuine := h.genuine
+  keeps := h.keeps
+  joined := h.joined
+  results := h.results
+  asleep := h.asleep
+  onParent := by
+    rintro s v _ ⟨Q, hQ, rfl⟩
+    exact h.onParent s v Q hQ
+  votes s v hv := by
+    obtain ⟨H, hH, hX⟩ := h.votes s v hv
+    refine ⟨H, (view_eq (r := r) (k := k) v s).symm ▸ head hH, ?_⟩
+    rcases hX with ⟨Q, hQ, h1, h2⟩ | ⟨h1, h2⟩
+    · exact Or.inl ⟨_, received_eq.2 ⟨Q, hQ, rfl⟩, h1, h2⟩
+    · refine Or.inr ⟨fun Q hQ => ?_, h2⟩
+      obtain ⟨Q', h, rfl⟩ := received_eq.1 hQ
+      exact h1 Q' h
+  proposes := by
+    rintro s p Q ⟨p', Q', hl, he⟩
+    obtain ⟨rfl, rfl⟩ := Prod.mk.inj he
+    obtain ⟨h1, h2, h3⟩ := h.proposes s p Q' hl
+    exact ⟨h1, h2, _, head h3, rfl⟩
+
+theorem good {s : Nat} (h : r.Good s) : (ofPaper r).Good (goldilocks V B k).size s where
+  arrive := h.arrive
+  relay := h.relay
+  proposal := by
+    rintro _ ⟨p, Q, hl, rfl⟩ v hv
+    exact ⟨Q, h.proposal p Q hl v hv, rfl⟩
+  majority := h.majority
+
+theorem settled {g s : Nat} (h : r.Settled k g s) :
+    ((ofPaper r).outcome (goldilocks V B k)).Settled k g s :=
+  ⟨fun i hi => good (h.1 i hi), h.2⟩
+
+/-- **The claims here give the earlier claims.** -/
+theorem anchor (h : Claims V B k) (hr : r.Follows k) : r.Safe k ∧ r.Live k ∧ r.Survives k := by
+  obtain ⟨-, h1, h2, h3⟩ := h _ (follows hr)
+  refine ⟨fun g s v C hs hC => ?_, fun g s p Q hs hl v hv => ?_, fun m e v s C O hs hC => ?_⟩
+  · obtain ⟨a, b, c⟩ := h1 g s v C (settled hs) hC
+    exact ⟨a, b, fun s' v' C' hs' hC' => c s' v' C' (settled hs') hC'⟩
+  · refine h2 g s p (proposal Q) (settled hs) ⟨?_, ?_⟩ v hv
+    · ext x
+      simp [ofPaper, hl]
+    · rintro w hw _ ⟨Q', hQ', rfl⟩
+      obtain rfl := Option.some.inj (((hs.1 s hs.2.1).proposal p Q hl w hw).symm.trans hQ')
+      rfl
+  · exact h3 m e v s C ⟨fun i hi => good (O.before i hi), fun i hi => good (O.after i hi), O.short,
+      O.stayed⟩ hs hC
+
+end Consensus.Layers.Paper
+end

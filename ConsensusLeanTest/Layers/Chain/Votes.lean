@@ -1,0 +1,75 @@
+module
+public import ConsensusLean.Init
+public import Mathlib.Data.Set.Basic
+public import Mathlib.Order.BoundedOrder.Basic
+
+@[expose] public section
+
+/-! # Votes, heads and proposals
+
+`B` is the type of blocks, `⊥` is genesis, and `a ≤ b` means that `b` extends `a`. -/
+
+namespace Consensus.Layers.Chain
+
+variable {V B : Type} [PartialOrder B] [OrderBot B]
+
+/-! ## Votes -/
+
+/-- A set of votes, each a validator and the block that it voted for. -/
+abbrev Votes (V B : Type) := Set (V × B)
+
+/-- Two blocks are on one chain. -/
+def OneChain (C D : B) : Prop := C ≤ D ∨ D ≤ C
+
+/-- Two blocks below one block are on one chain. -/
+def Tree (B : Type) [PartialOrder B] : Prop := ∀ a b c : B, a ≤ c → b ≤ c → OneChain a b
+
+/-- The validators heard from. -/
+def heard (all : Votes V B) : Set V := {v | ∃ X, (v, X) ∈ all}
+
+/-- The validators that support `C`: heard voting once only, in time, for an extension of `C`. -/
+def support (early all : Votes V B) (C : B) : Set V :=
+  {v | (∃ X, (v, X) ∈ early ∧ C ≤ X) ∧ ∀ X Y, (v, X) ∈ all → (v, Y) ∈ all → X = Y}
+
+/-- More than half of the validators heard from support `C`. `size s A` says how much the validators
+`A` count in slot `s`. -/
+def Majority (size : Nat → Set V → Nat) (s : Nat) (early all : Votes V B) (C : B) : Prop :=
+  size s (heard all) < 2 * size s (support early all C)
+
+/-- **The head** of a node that is locked on `locks`, given votes of slot `s`: the highest block
+that is a lock, or has a majority and is on one chain with all locks. -/
+structure IsHead (size : Nat → Set V → Nat) (locks : Set B) (s : Nat) (votes : Votes V B) (H : B) :
+    Prop where
+  aboveLocks : ∀ X ∈ locks, X ≤ H
+  aboveMajorities : ∀ C, Majority size s votes votes C → (∀ X ∈ locks, OneChain C X) → C ≤ H
+  isOne : H = ⊥ ∨ H ∈ locks ∨ Majority size s votes votes H
+
+/-- What a node writes down about a slot, 6 delays after its start: the votes it had after 2 delays,
+all votes it has heard, and the highest block that these confirm. -/
+structure Note (V B : Type) where
+  early : Votes V B
+  all : Votes V B
+  result : Option B
+  /-- The votes of the slot that it used when it voted in the next slot. -/
+  used : Votes V B
+
+/-! ## Proposals -/
+
+/-- What a proposer sends: its block, the block below it, and the votes of the slot before that it
+has seen. -/
+structure Proposal (V B : Type) where
+  block : B
+  parent : B
+  votes : Votes V B
+
+/-- What nodes do with proposals. The number is the slot, and `V` the node. -/
+structure Ballot (V B : Type) where
+  /-- The votes that the node takes from the proposals it received. -/
+  takes : Nat → V → Set (Proposal V B) → Votes V B
+  /-- An honest proposer with this head may build on this block. -/
+  builds : Nat → V → (head : B) → (parent : B) → Prop
+  /-- A voter that received these proposals and has this head may vote for this block. -/
+  picks : Nat → V → Set (Proposal V B) → (head : B) → (vote : B) → Prop
+
+end Consensus.Layers.Chain
+end
