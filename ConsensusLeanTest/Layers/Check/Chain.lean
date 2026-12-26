@@ -353,7 +353,7 @@ theorem recoveryWorks : RecoveryWorks := by
 
 theorem Steady.resting {k} (hS : r.Steady P k) : r.Resting P := fun v s S X hX => (hS v s S X hX).imp_right fun ⟨j, h1, h2, _⟩ => ⟨j, h1, h2⟩
 
-theorem on {k m e : Nat} (O : (r.outcome P).Outage k life m e) {i : Nat} (h : i ≤ m) : r.OnTime P.size i :=
+theorem outage_time {k m e : Nat} (O : (r.outcome P).Outage k life m e) {i : Nat} (h : i ≤ m) : r.OnTime P.size i :=
   h.lt_or_eq.elim (fun h => (O.before i h).toOnTime) fun h => h ▸ O.last
 
 /-- **Every lock fits what was confirmed before an outage**, as long as voters vote for it. -/
@@ -377,9 +377,9 @@ theorem locks_fit (h : r.Follows P) (c : r.Counted P) (q : r.Reading P) (hb : Ba
     · rcases Nat.lt_or_ge j e with hje | hej
       · exact ⟨m, hsm, hmj.le, by omega, O.last⟩
       · exact ⟨j, hsj, le_rfl, by omega, (hg j hej (by omega)).toOnTime⟩
-    · exact ⟨j, hsj, le_rfl, by omega, on O hjm⟩
+    · exact ⟨j, hsj, le_rfl, by omega, outage_time O hjm⟩
   · have f := follow0 h c q (Steady.resting hS) hb (s+1) (fun i _ => O.before i (by omega))
-    exact both h c (on O hsm) (f s (by omega) hC) (f j (by omega) hj)
+    exact both h c (outage_time O hsm) (f s (by omega) hC) (f j (by omega) hj)
 
 theorem outage_core (h : r.Follows P) (c : r.Counted P) (q : r.Reading P) (hb : Balloting P.ballot) {k : Nat} (hk : life ≤ k) (hS : r.Steady P k)
     (ha : r.Covered P k life) {m e s : Nat} {C : B} (O : (r.outcome P).Outage k life m e) (hsm : s + k + 1 ≤ m) (hC : r.Found s C) :
@@ -402,7 +402,7 @@ theorem outage_core (h : r.Follows P) (c : r.Counted P) (q : r.Reading P) (hb : 
     refine ha w m' C ⟨by omega, fun i h3 h4 => ?_⟩ t h7 h8 (fun i a b => hall i (by omega) (by omega)) fun x t' ht' => fit (t+1) (fun i a b => by omega) hall t' (by omega) x
     replace h3 := h3.trans h5
     have hwi := hw i (by omega) h3
-    exact q.complete i w hwi C (c.all i C (on O h3) (early i (by omega) (by omega)) w hwi w 6 _ _ le_rfl (backed_of le_rfl))
+    exact q.complete i w hwi C (c.all i C (outage_time O h3) (early i (by omega) (by omega)) w hwi w 6 _ _ le_rfl (backed_of le_rfl))
       (q.isClear _ _ fun x t' ht' => fit i (fun i' a b => by omega) (fun i' a b => early i' a (by omega)) t' (by omega) x)
   have all : ∀ s' > s, (∀ i, e ≤ i → i < s' → r.Good P.size i) → (r.outcome P).AllVoteFor s' C := by
     intro s' hs' hg
