@@ -10,9 +10,11 @@ public section
 
 /-! # A check of the claim about Simplex
 
-Not part of the design and not measured. The first two parts hold for all finite `V` (`neverBack`,
-`live`). The third (`occurs`) holds for two or more validators and any tree of blocks with an
-infinite chain. `claim_iff` shows that the claim holds for these types and for no others. -/
+Not part of the design and not measured. The guarantees hold for all finite `V` (`neverBack`,
+`oneChain`, `live`). The situation occurs (`occurs`) for two or more validators and any tree of
+blocks with an infinite chain. `claim_iff` shows that the claim holds for these types and for no
+others. With fewer than a third faulty nobody is convicted (`not_convict`), so final blocks never
+conflict. -/
 
 namespace Consensus.Layers.Simplex
 
@@ -63,7 +65,7 @@ theorem Finalized.mono {c : Chain B Tx} {b : B} (h : S ⊆ S') (hb : Finalized c
 
 end Quorum
 
-/-! ## The first part: conflicting final ledgers convict a third -/
+/-! ## Conflicting final blocks convict a third -/
 
 section Safety
 variable [PartialOrder B] [OrderBot B] [Finite V] {c : Chain B Tx} {S : Set (V × Vote B)}
@@ -109,7 +111,7 @@ private theorem compare (h0 : c.height ⊥ = 0) {b b' : B} (hb : Finalized c S b
   · exact (walk h0 hb hb' h _ b' rfl h' le_rfl hle).imp_right Or.inr
   · exact Or.inr (walk h0 hb' hb h' _ b rfl h le_rfl hle)
 
-/-- **The first part of the claim holds.** -/
+/-- **Two nodes read ledgers that fit**, or what they have seen convicts a third. -/
 theorem neverBack : (system V B Tx).Always .final (NeverBack Convict) := by
   intro f hf r hr
   obtain rfl := Option.some.inj hf
@@ -133,9 +135,46 @@ theorem neverBack : (system V B Tx).Always .final (NeverBack Convict) := by
     · exact ⟨b, hab'.trans h, hb⟩
     · exact absurd h hc
 
+omit [PartialOrder B] [OrderBot B] [Finite V] in
+private theorem convict_self {r : Run V B Tx} {v : V} {t : Nat} (h : Third r.chain (r.votes v t)) :
+    Convict r v t v t := by
+  unfold Convict
+  rw [Set.union_self]
+  exact h
+
+/-- **One node reads one chain**, or it has seen what convicts a third. -/
+theorem oneChain : (system V B Tx).Always .final OneChain := by
+  intro f hf r hr v _ i
+  obtain rfl := Option.some.inj hf
+  by_cases hc : Convict r v i v i
+  · exact Or.inr hc
+  refine Or.inl fun a ⟨x, hax, hx⟩ b ⟨y, hby, hy⟩ => ?_
+  rcases compare hr.genesis hx hy with h | h | h
+  · exact hr.tree a b y (hax.trans h) hby
+  · exact hr.tree a b x hax (hby.trans h)
+  · exact absurd (convict_self h) hc
+
+/-- **Nobody honest commits an offence**, so with fewer than a third faulty no two views convict a
+third. -/
+theorem not_convict {r : Run V B Tx} (hr : r.Follows) (hF : 3 * r.faulty.ncard < Nat.card V)
+    (u : V) (i : Nat) (v : V) (j : Nat) : ¬ Convict r u i v j := by
+  intro h
+  refine absurd (h.trans (Nat.mul_le_mul_left 3 (Set.ncard_le_ncard ?_ (Set.toFinite r.faulty))))
+    (not_le.2 hF)
+  rintro x ⟨a, b, ha, hb, hc⟩
+  by_contra hx
+  have signed {c : Vote B} (h : (x, c) ∈ r.votes u i ∪ r.votes v j) : ∃ s, r.signs x c s :=
+    h.elim (fun h => (hr.genuine _ _ x c hx h).imp fun _ => And.right)
+      fun h => (hr.genuine _ _ x c hx h).imp fun _ => And.right
+  obtain ⟨s, ha⟩ := signed ha
+  obtain ⟨s', hb⟩ := signed hb
+  match a, b, hc with
+  | .block _, .block _, hc => exact hc.1 (hr.voteOnce x hx _ _ s s' ha hb hc.2)
+  | .final _, .skip _, rfl => exact ((hr.final x hx _ s).1 ha).2.2.2 s' hb
+
 end Safety
 
-/-! ## The second part: transactions become final -/
+/-! ## Transactions become final -/
 
 section Live
 variable [PartialOrder B] [OrderBot B] [Finite V] {r : Run V B Tx}
@@ -335,7 +374,7 @@ private theorem good (hr : r.Follows) (hF : 3 * r.faulty.ncard < Nat.card V)
   · exact ancestors hr hF (τ := l) (fun u hu t ht => votes_sub hd hr hu hv (by omega)) _ b _ l rfl
       hL le_rfl hstand ((quorum v hv).mono (hr.keeps v _ s (by omega)).1)
 
-/-- **The second part of the claim holds.** -/
+/-- **Transactions become final.** -/
 theorem live : (system V B Tx).Promises .final (LiveAgain Healthy Lucky pace) := by
   classical
   intro f hf r hr
@@ -398,7 +437,7 @@ theorem live : (system V B Tx).Promises .final (LiveAgain Healthy Lucky pace) :=
 
 end Live
 
-/-! ## The third part: the situation occurs
+/-! ## The situation occurs
 
 Everybody is honest. Blocks are proposed along one infinite chain `f` that starts at genesis: `f h`
 is proposed in iteration `h`. No other block is seen. All start iteration `h` at time `2 * h - 2`,
@@ -592,7 +631,7 @@ theorem steady_healthy (g : Int) : Healthy (steady V Tx f) g := by
 
 end Occurs
 
-/-- **The third part of the claim holds** for blocks that form a tree with an infinite chain. -/
+/-- **The situation occurs** for blocks that form a tree with an infinite chain. -/
 theorem occurs [PartialOrder B] [OrderBot B] [Finite V] [Nontrivial V] [Nonempty Tx]
     (tree : ∀ a b c : B, a ≤ c → b ≤ c → a ≤ b ∨ b ≤ a) {f : Nat → B} (hf : Endless f)
     (i : Nat) (g : Int) : LiveAgain.Occurs (system V B Tx) Healthy Lucky pace i g := by
@@ -608,20 +647,6 @@ theorem occurs [PartialOrder B] [OrderBot B] [Finite V] [Nontrivial V] [Nonempty
 
 section Needed
 variable [PartialOrder B] [OrderBot B] [Finite V] {r : Run V B Tx} {g : Nat}
-
-/-- Honest validators commit no offence, so no view convicts a third. -/
-private theorem not_third (hr : r.Follows) (hF : 3 * r.faulty.ncard < Nat.card V) (v : V)
-    (t : Nat) : ¬ Third r.chain (r.votes v t) := by
-  intro h
-  refine absurd (h.trans (Nat.mul_le_mul_left 3 (Set.ncard_le_ncard ?_ (Set.toFinite r.faulty))))
-    (not_le.2 hF)
-  rintro x ⟨a, b, ha, hb, hc⟩
-  by_contra hx
-  obtain ⟨s, -, ha⟩ := hr.genuine v t x a hx ha
-  obtain ⟨s', -, hb⟩ := hr.genuine v t x b hx hb
-  match a, b, hc with
-  | .block _, .block _, hc => exact hc.1 (hr.voteOnce x hx _ _ s s' ha hb hc.2)
-  | .final _, .skip _, rfl => exact ((hr.final x hx _ s).1 ha).2.2.2 s' hb
 
 /-- Final blocks get arbitrarily high. -/
 private theorem finals (hr : r.Follows) (hF : 3 * r.faulty.ncard < Nat.card V)
@@ -655,7 +680,8 @@ private theorem exists_endless (hr : r.Follows) (hF : 3 * r.faulty.ncard < Nat.c
       have h' : b' ≠ ⊥ := by rintro rfl; have := hr.genesis; omega
       exact (walk hr.genesis (hb.mono (hr.keeps v t (max t t') (le_max_left ..)).1)
         (hb'.mono (hr.keeps v t' (max t t') (le_max_right ..)).1) (bot_lt_iff_ne_bot.2 h) _ b' rfl
-        (bot_lt_iff_ne_bot.2 h') le_rfl (by omega)).resolve_right (not_third hr hF v _)
+        (bot_lt_iff_ne_bot.2 h') le_rfl (by omega)).resolve_right fun h =>
+          not_convict hr hF v _ v _ (convict_self h)
     -- go down from `b'` to the block right above `a`
     have down : ∀ n x, r.chain.height x = n → x ≤ b' → a < x → ∃ c ≤ b', a ⋖ c := by
       intro n
@@ -690,13 +716,13 @@ theorem claim_iff [PartialOrder B] [OrderBot B] : Claim V B Tx ↔
     Finite V ∧ Nontrivial V ∧ Nonempty Tx ∧ (∀ a b c : B, a ≤ c → b ≤ c → a ≤ b ∨ b ≤ a) ∧
       ∃ f : Nat → B, Endless f := by
   constructor
-  · rintro ⟨-, -, -, h⟩
+  · rintro ⟨-, -, -, -, h⟩
     obtain ⟨r, ⟨hr, -⟩, ⟨hF, hd⟩, luck, ⟨x, -⟩, u, v, _, _, huv, -, -, -, hu, -⟩ := h 0 0 le_rfl
     have : Finite V := Nat.finite_of_card_ne_zero (by omega)
     exact ⟨this, ⟨u, v, huv⟩, ⟨x⟩, hr.tree, exists_endless hr hF hd
       (fun h h1 => (luck h h1).imp fun _ => And.right) hu⟩
   · rintro ⟨_, _, _, tree, f, hf⟩
-    exact ⟨rfl, neverBack, live, fun i g _ => occurs tree hf i g⟩
+    exact ⟨rfl, neverBack, oneChain, live, fun i g _ => occurs tree hf i g⟩
 
 /-- **The claim holds** for blocks numbered by `ℕ`, any two or more validators and any
 transactions. -/

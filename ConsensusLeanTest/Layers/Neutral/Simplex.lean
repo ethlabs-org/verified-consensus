@@ -10,9 +10,12 @@ public import Mathlib.Order.Cover
 
 Not Goldilocks. The protocol of Chan and Pass runs in iterations 1, 2, …, each with a leader. There
 are no slots: a node starts the next iteration as soon as it has seen the end of the last one. A
-quorum is two thirds of all validators. In iteration `h` a node votes once for a block of height
-`h`, votes to skip `h` if that takes longer than 3 delays, and votes to finalize `h` if it saw a
-quorum for a block without having voted to skip. -/
+quorum is at least two thirds of all validators. In iteration `h` a node votes once for a block of
+height `h`. It votes to skip `h` if the iteration has not ended 3 delays after the node started it,
+also if it voted for a block. And it votes to finalize `h` if the iteration ended with a quorum for
+a block and the node did not vote to skip.
+
+Nothing is said about repeated or invented transactions. -/
 
 namespace Consensus.Layers.Simplex
 
@@ -49,12 +52,12 @@ structure Run (V B Tx : Type) where
   /-- The transactions that a node knows by a time. -/
   known : V → Nat → Set Tx
 
-/-- Two thirds of all validators signed the vote. -/
+/-- At least two thirds of all validators signed the vote. -/
 def Quorum (S : Set (V × Vote B)) (x : Vote B) : Prop :=
   2 * Nat.card V ≤ 3 * {v | (v, x) ∈ S}.ncard
 
-/-- The block `b` stands on a parent that is genesis or has a quorum, and every iteration in between
-was skipped. -/
+/-- The block `b` stands on its parent `p`, which is genesis or has a quorum, and every iteration in
+between was skipped. -/
 def Stands (c : Chain B Tx) (S : Set (V × Vote B)) (b : B) : Prop :=
   ∃ p, p ⋖ b ∧ (p = ⊥ ∨ Quorum S (.block p)) ∧ c.height p < c.height b ∧
     ∀ h, c.height p < h → h < c.height b → Quorum S (.skip h)
@@ -101,10 +104,11 @@ structure Follows : Prop where
   /-- An honest leader proposes one block for its iteration. -/
   proposeOnce : ∀ v ∉ r.faulty, ∀ a b t t', r.proposes v a t → r.proposes v b t' →
     r.chain.height a = r.chain.height b → a = b
-  /-- **Voting for a block**: the first proposal that stands, unless the node has moved on or voted
-  to skip. After either of these it may still vote, but need not. In the paper of Chan and Pass a
-  vote to skip changes nothing here: the node still votes for the first valid proposal that it
-  sees. What excludes each other is voting to skip a height and voting to finalize it. -/
+  /-- **Voting for a block**: at most one at each height, and only one that stands. A node that has
+  such a proposal while it is in the iteration has voted, unless it voted to skip. After either of
+  these it may still vote, but need not. In the paper of Chan and Pass a vote to skip changes
+  nothing here: the node still votes for the first valid proposal that it sees. What excludes each
+  other is voting to skip a height and voting to finalize it. -/
   voteOnce : ∀ v ∉ r.faulty, ∀ a b t t', r.signs v (.block a) t → r.signs v (.block b) t' →
     r.chain.height a = r.chain.height b → a = b
   voteStands : ∀ v ∉ r.faulty, ∀ b t, r.signs v (.block b) t →
@@ -120,8 +124,9 @@ structure Follows : Prop where
   final : ∀ v ∉ r.faulty, ∀ h t, r.signs v (.final h) t ↔ 1 ≤ h ∧ r.Starts v (h + 1) t ∧
     (∃ b, r.chain.height b = h ∧ Quorum (r.votes v t) (.block b)) ∧ ∀ t', ¬ r.signs v (.skip h) t'
 
-/-- **From time `g` on the network delivers** within one delay what honest nodes send, have seen
-and know. -/
+/-- **From time `g` on the network delivers** within one delay the votes and proposals of honest
+nodes, and the votes and transactions that they have. What they had before `g` arrives by one delay
+after `g`. A proposal of a faulty leader need not be passed on. -/
 structure DeliversFrom (g : Nat) : Prop where
   signed : ∀ u ∉ r.faulty, ∀ x t, r.signs u x t → ∀ v ∉ r.faulty,
     (u, x) ∈ r.votes v (max t g + r.delay)
@@ -140,12 +145,14 @@ def Conflict (c : Chain B Tx) : Vote B → Vote B → Prop
   | .final h, .skip h' => h = h'
   | _, _ => False
 
-/-- What two readers have seen convicts a third of all validators. -/
+/-- What two readers have seen shows that at least a third of all validators committed an offence.
+An honest validator commits none. -/
 def Convict (r : Run V B Tx) (u : V) (i : Nat) (v : V) (j : Nat) : Prop :=
   Nat.card V ≤ 3 * {x | ∃ a b, (x, a) ∈ r.votes u i ∪ r.votes v j ∧
     (x, b) ∈ r.votes u i ∪ r.votes v j ∧ Conflict r.chain a b}.ncard
 
-/-- **Simplex as a system.** A ledger is a set of blocks: all those up to a finalized one. -/
+/-- **Simplex as a system.** A ledger is a set of blocks: every block up to any that the node sees
+finalized. If a third is faulty it can have two blocks that conflict (`OneChain`). -/
 def system (V B Tx : Type) [PartialOrder B] [OrderBot B] : System V (Set B) Tx where
   Run := Run V B Tx
   Rules r := r.Follows
@@ -176,21 +183,38 @@ validators.
 
 This asks for luck from the first iteration on, and not only from the time that `Luck` is given.
 Iterations have no fixed times, and a run can still be in its first one when the network recovers.
-So the draw does not say which iterations come after that time. -/
+So the draw does not say which iterations come after that time.
+
+If leaders are drawn at random, as in the paper, and somebody is faulty, then every `i` almost
+surely fails somewhere in an endless run. The claim is about runs in which `i` does not fail. It
+gives no probability. -/
 def Lucky : Luck (system V B Tx) Nat := fun d i _ _ => ∀ h, 1 ≤ h → ∃ j ≤ i, d.1 (h + j) ∉ d.2
 
-/-- An item is final within `5 * i + 11` delays after it was offered, or after the run has recovered
-if that is later: the latency, and one more delay that `LiveAgain` adds. This is not tight. Once
-all have started an iteration, it ends within 4 delays, whoever leads it. -/
+/-- An item is final within `5 * i + 11` delays after it was offered, or after `g` and one delay if
+that is later: the latency, and one more delay that `LiveAgain` adds. This is not tight. Once the
+network delivers and all have started an iteration, it ends within 4 delays, whoever leads it. -/
 def pace : Pace Nat := ⟨fun i => 5 * i + 10, fun _ => 1, 0⟩
 
-/-- **The claim.** Conflicting final ledgers convict a third of the validators, on every run. And
-once the network delivers, transactions become final, if fewer than a third of the validators are
-faulty (`Healthy`) and honest leaders come often enough (`Lucky`). There is a final ledger, and
-nothing is said about others. The situation occurs at every pace and from every time. -/
+/-- **One chain**: what a node reads is one chain, or what it has seen convicts a third. `NeverBack`
+compares two ledgers as sets, and does not look inside one. -/
+def OneChain (r : Run V B Tx) (f : V → Nat → Set B) : Prop :=
+  ∀ v ∉ r.faulty, ∀ i, (∀ a ∈ f v i, ∀ b ∈ f v i, a ≤ b ∨ b ≤ a) ∨ Convict r v i v i
+
+/-- **The claim.** Final blocks that conflict convict a third of the validators, on every run,
+whether two nodes read them or one (`NeverBack`, `OneChain`). And once the network delivers,
+transactions become final, if fewer than a third of the validators are faulty (`Healthy`) and honest
+leaders come often enough (`Lucky`). There is a final ledger, and nothing is said about others.
+
+The situation occurs at every pace and from every time, if there are finitely many validators, at
+least two, and a transaction, and the blocks form a tree with an infinite chain from genesis, each
+block right above the last. The run may be one without faults.
+
+Read it for blocks with many children each. If all blocks are on one chain, no two conflict, and
+the first two guarantees say nothing. -/
 def Claim (V B Tx : Type) [PartialOrder B] [OrderBot B] : Prop :=
   (system V B Tx).Serves .final ∧
     (system V B Tx).Always .final (NeverBack Convict) ∧
+    (system V B Tx).Always .final OneChain ∧
     (system V B Tx).Promises .final (LiveAgain Healthy Lucky pace) ∧
     ∀ i g, 0 ≤ g → LiveAgain.Occurs (system V B Tx) Healthy Lucky pace i g
 

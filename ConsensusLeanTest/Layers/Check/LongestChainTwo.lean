@@ -174,11 +174,14 @@ theorem follows : Follows twins where
     refine ⟨lt_iff.mpr (by omega), fun c h₄ h₅ => ?_⟩
     rw [lt_iff] at h₄ h₅
     omega
-  rights s b h hs := by
-    have h : b.slot = s := h
-    by_cases h2 : s % 3 = 2
-    · exact .inr (by simp only [twins, h2, ite_true]; exact Nat.one_pos)
-    · refine .inl ⟨decide (s % 3 = 1), h, ?_⟩
+  rights _ _ _ _ b _ h0 := by
+    have hs : b.slot ≠ 0 := fun h => by
+      have := slot_eq b
+      exact h0 (ext (show b.1.1 = 0 by omega) (show b.1.2 = 0 by omega))
+    change (∃ v, (v, b) ∈ twins.made b.slot) ∨ 0 < if b.slot % 3 = 2 then 1 else 0
+    by_cases h2 : b.slot % 3 = 2
+    · exact .inr (by rw [ite_eq_left h2]; exact Nat.one_pos)
+    · refine .inl ⟨decide (b.slot % 3 = 1), rfl, ?_⟩
       simp only [decide_eq_true_eq, decide_eq_false_iff_not]
       omega
 

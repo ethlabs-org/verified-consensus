@@ -4,19 +4,15 @@ import Mathlib.Data.Fintype.Card
 import Mathlib.Order.Interval.Finset.Nat
 import Mathlib.Algebra.Order.BigOperators.Group.Finset
 import Mathlib.Data.Finset.Max
-import Mathlib.Data.Nat.Nth
 
 public section
 
 /-! # A check of the claim about a longest-chain protocol
 
-`safe` and `live` hold for all types and every depth. That the situation occurs depends on the
-blocks. It needs a tree with an infinite chain that holds a transaction (`needs`), and at depth 4 or
-more and a pace of `2 * depth + 3` or more it needs nothing else (`occurs_iff`). `Claim` asks for a
-run at every pace above `2 * depth`. At the smallest one the others have no rights (`no_others`), so
-it holds with one node exactly if all blocks are on one infinite chain (`claim_iff`), and for such
-blocks with any number of nodes (`claim`). `contest_occurs` is a run in which a block of the others
-displaces an honest one.
+`safe` and `live` hold for all types and every depth. The situation occurs (`occurs`) if there is a
+node and the blocks form a tree with an infinite chain that has a transaction in it. `claim_iff`
+shows that the claim holds for these types and for no others. `contest_occurs` is a run in which a
+block of the others displaces an honest one.
 
 **Safety.** Take the first slot in which a tip has lost a confirmed block, and the last honest block
 below the fork. From there on every lone block has the height of a block of the others on one of the
@@ -119,6 +115,9 @@ end Follows
   ∀ s t, s < t → ∀ v ∈ r.awake s, ∀ u ∈ r.awake t,
     r.known v s ⊆ r.known u t ∧ ∀ b, (v, b) ∈ r.made s → b ∈ r.known u t
 
+/-- Some node knows the block or one above it. -/
+@[expose] def Seen (r : Run V B) (b : B) : Prop := ∃ v s, ∃ c ∈ r.known v s, b ≤ c
+
 /-- What the second half of `Sleepy` says. -/
 @[expose] def FewOthers (depth : Nat) (r : Run V B) : Prop :=
   ∀ a b, depth ≤ {s | a ≤ s ∧ s ≤ b ∧ (r.makers s).Nonempty}.ncard +
@@ -139,9 +138,13 @@ theorem honest_ne_bot (h : Follows r) {b : B} (hb : Honest r b) : b ≠ ⊥ := b
   obtain ⟨v, hv⟩ := hb
   exact fun he => not_lt_bot (he ▸ (h.builds _ v b hv).2.2.lt)
 
-theorem honest_or_other (h : Follows r) {b : B} (hb : b ≠ ⊥) :
+theorem honest_or_other (h : Follows r) {b T : B} (hT : Seen r T) (hbT : b ≤ T) (hb : b ≠ ⊥) :
     Honest r b ∨ 0 < r.others (r.slot b) :=
-  h.rights _ b rfl (Nat.one_le_of_lt (h.slots _ _ (bot_lt_iff_ne_bot.mpr hb)))
+  let ⟨v, s, c, hc, hTc⟩ := hT
+  h.rights v s c hc b (hbT.trans hTc) hb
+
+theorem tip_seen (h : Follows r) {s : Nat} {v : V} (hv : v ∈ r.awake s) : Seen r (r.tip v s) :=
+  ⟨v, s, _, (h.longest s v hv).1, le_rfl⟩
 
 theorem tip_mono (h : Follows r) (hd : Heard r) {s t : Nat} (hst : s < t) {v u : V}
     (hv : v ∈ r.awake s) (hu : u ∈ r.awake t) : r.height (r.tip v s) ≤ r.height (r.tip u t) :=
@@ -298,7 +301,7 @@ theorem lone_le_two (h : Follows r) (hd : Heard r) {a b : Nat} {T : Bool → B}
 /-- The fork: two chains of blocks of slots before `t`, both at least as high as every honest block
 before `t` that is alone in its slot. A block that is `depth` deep in the first is on the second. -/
 theorem no_fork (h : Follows r) {depth t : Nat} (hd : Heard r) (hs : FewOthers depth r)
-    {T₁ T₂ b : B}
+    {T₁ T₂ b : B} (hT₁ : Seen r T₁) (hT₂ : Seen r T₂)
     (hslot₁ : ∀ x ≤ T₁, x ≠ ⊥ → r.slot x < t) (hslot₂ : ∀ x ≤ T₂, x ≠ ⊥ → r.slot x < t)
     (htop₁ : ∀ x, Honest r x → r.slot x < t → (∀ y, r.slot y = r.slot x → Honest r y → y = x) →
       r.height x ≤ r.height T₁)
@@ -336,8 +339,8 @@ theorem no_fork (h : Follows r) {depth t : Nat} (hd : Heard r) (hs : FewOthers d
       · exact absurd hwh (h.honest_lt hd hw hx hl).ne
       · exact hu w hl hw
       · exact absurd hwh (h.honest_lt hd hx hw hl).ne'
-    rcases h.honest_or_other hy'.1 with hyo | hyo
-    · rcases h.honest_or_other hz'.1 with hzo | hzo
+    rcases h.honest_or_other hT₁ hy hy'.1 with hyo | hyo
+    · rcases h.honest_or_other hT₂ hz hz'.1 with hzo | hzo
       · have := hmax x (same hyo hyh ▸ hy) ⟨same hzo hzh ▸ hz, .inr hx⟩
         omega
       · exact ⟨false, z, hz, hzh, hz'.2.1, hz'.2.2, hzo⟩
@@ -348,7 +351,7 @@ theorem no_fork (h : Follows r) {depth t : Nat} (hd : Heard r) (hs : FewOthers d
       {s | c ≤ s ∧ s ≤ t - 1 ∧ 0 < r.others s})
     (finite_slots.union finite_slots) (fun x hx hh _ => by
       obtain ⟨h0, h₁, h₂⟩ := hrange ha₁ hslot₁ hx hh
-      exact (h.honest_or_other h0).imp
+      exact (h.honest_or_other hT₁ hx h0).imp
         (fun ⟨v, hv⟩ => ⟨h₁, h₂, v, (h.builds _ v x hv).1⟩) fun ho => ⟨h₁, h₂, ho⟩) le_rfl
   have hunion := hlong.trans (Set.ncard_union_le _ _)
   have hoth := ncard_others_le r.toDrawn c (t - 1)
@@ -379,6 +382,7 @@ theorem stays_confirmed (h : Follows r) {depth s : Nat} (hd : Heard r) (hs : Few
       obtain ⟨hwm, -, hc⟩ := h.builds _ w y hw
       have hwa := (h.makes _ w hwm).1
       have hble := ih _ hyt hsy hwa
+      have hys : Seen r y := ⟨u, t, y, (hd _ t hyt w hwa u hu).2 y hw, le_rfl⟩
       have hlast : ∀ x, Honest r x → r.slot x < t →
           (∀ y, r.slot y = r.slot x → Honest r y → y = x) → r.height x ≤ r.height y := by
         intro x hx hxt hu
@@ -388,12 +392,15 @@ theorem stays_confirmed (h : Follows r) {depth s : Nat} (hd : Heard r) (hs : Few
         · exact absurd ⟨x, hx, hsy.trans hl.le, hxt, rfl⟩ (hG _ hl hxt.le)
       -- of this block and the tip that confirmed `b`, take the higher one
       by_cases hle : r.height (r.tip v s) ≤ r.height y
-      · refine h.no_fork hd hs ?_ hslot hlast htop (hble.trans hc.le) (hdeep.trans hle)
+      · refine h.no_fork hd hs hys (h.tip_seen hu) ?_ hslot hlast htop (hble.trans hc.le)
+          (hdeep.trans hle)
         intro x hx _
         exact (hx.lt_or_eq.elim (fun hl => (h.slots _ _ hl).le) fun he => he ▸ le_rfl).trans_lt hyt
-      · exact h.no_fork hd hs (fun x hx h0 => (h.slot_lt hv hx h0).trans_le hst) hslot
+      · exact h.no_fork hd hs (h.tip_seen hv) (h.tip_seen hu)
+          (fun x hx h0 => (h.slot_lt hv hx h0).trans_le hst) hslot
           (fun x hx hxt hu => (hlast x hx hxt hu).trans (not_le.mp hle).le) htop hb hdeep
-    · refine h.no_fork hd hs (fun x hx h0 => (h.slot_lt hv hx h0).trans_le hst) hslot
+    · refine h.no_fork hd hs (h.tip_seen hv) (h.tip_seen hu)
+        (fun x hx h0 => (h.slot_lt hv hx h0).trans_le hst) hslot
         (fun x hx hl _ => h.honest_le_tip hd hx ?_ hv) htop hb hdeep
       by_contra hc
       exact hm ⟨x, hx, not_lt.mp hc, hl⟩
@@ -423,7 +430,8 @@ theorem exists_deep (h : Follows r) {depth i a t : Nat} (hd : Heard r) (hs : Few
       have hlt := h.lt_of_height hm hx h₁
       have h0 : x ≠ ⊥ := (bot_le.trans_lt hlt).ne'
       have hxt := h.slot_lt hv hx h0
-      refine ⟨hc₁ x hlt, by omega, (h.honest_or_other h0).resolve_left fun hh => ?_⟩
+      refine ⟨hc₁ x hlt, by omega,
+        (h.honest_or_other (h.tip_seen hv) hx h0).resolve_left fun hh => ?_⟩
       by_cases hxa : r.slot x < a
       · exact absurd (hmax x hx (.inr ⟨hh, hxa⟩)) (not_le.mpr h₁)
       · exact hn ⟨x, hx, hh, not_lt.mp hxa, by omega⟩) (Nat.sub_le _ _)
@@ -519,10 +527,9 @@ theorem not_occurs (txs : B → Set Tx) {depth i : Nat} (hi : i ≤ 2 * depth) :
 
 /-! ## On which blocks the situation occurs
 
-`f` is an infinite chain of blocks from genesis on. One honest node makes its blocks, one in every
-slot that `K` does not divide. In the slots that `K` divides, except slot 0, the others have one
-right each. With it they make the blocks that are not on the chain, and show them to nobody. With
-`K = 0` they have no rights, and there is no other block. All nodes are awake all the time. -/
+`f` is an infinite chain of blocks from genesis on. One honest node makes them, one in every slot
+from 1 on. The others have no rights. No other block is made, and nobody knows one. All nodes are
+awake all the time. -/
 
 /-- Below a block there are finitely many blocks, and they are on one chain. -/
 structure Tree (B : Type) [PartialOrder B] : Prop where
@@ -572,244 +579,94 @@ theorem tree (hf : Endless f) (hs : Function.Surjective f) : Tree B where
 
 end Endless
 
-/-- The slots of the blocks on the chain: slot 0 for genesis and those that `K` does not divide. -/
-private def Ours (K s : Nat) : Prop := s = 0 ∨ ¬ K ∣ s
-
-private instance (K : Nat) : DecidablePred (Ours K) :=
-  fun s => inferInstanceAs (Decidable (s = 0 ∨ ¬ K ∣ s))
-
-private theorem infinite_ours {K : Nat} (hK : K ≠ 1) : (Set.ofPred (Ours K)).Infinite := by
-  refine Set.infinite_of_forall_exists_gt fun a => ?_
-  by_cases h : K ∣ a + 1
-  · exact ⟨a + 2, .inr fun h' => hK (Nat.dvd_one.mp ((Nat.dvd_add_right h).mp h')), by omega⟩
-  · exact ⟨a + 1, .inr h, by omega⟩
-
-/-- The number of slots of the chain before slot `s`. The next block of the chain has this
-number. -/
-private def before (K s : Nat) : Nat := Nat.count (Ours K) s
-
-private theorem before_mono (K : Nat) : Monotone (before K) := Nat.count_monotone _
-
-private theorem before_lt {K s t : Nat} (h : Ours K s) (hst : s < t) : before K s < before K t :=
-  Nat.count_strict_mono h hst
-
-private theorem before_pos {K s : Nat} (hs : s ≠ 0) : 0 < before K s :=
-  (Nat.zero_le _).trans_lt (before_lt (.inl rfl) (Nat.pos_of_ne_zero hs))
-
-/-- There is a slot of the chain among any `K` in a row from a multiple of `K` on. -/
-private theorem le_before {K : Nat} (h0 : 0 < K) (hK : K ≠ 1) (n : Nat) : n ≤ before K (K * n) := by
-  induction n with
-  | zero => exact Nat.zero_le _
-  | succ n ih =>
-    have h : Ours K (K * n + 1) :=
-      .inr fun h => hK (Nat.dvd_one.mp ((Nat.dvd_add_right ⟨n, rfl⟩).mp h))
-    have h₁ := before_mono K (Nat.le_succ (K * n))
-    have h₂ := before_lt h (t := K * (n + 1)) (by rw [Nat.mul_succ]; omega)
-    exact (ih.trans h₁).trans_lt h₂
-
-open Classical in
 /-- The run. -/
-private noncomputable def spread (K : Nat) (f : Nat → B) (v₀ : V) : Run V B where
-  makers s := {v | v = v₀ ∧ ¬ K ∣ s}
-  others s := if K ∣ s ∧ s ≠ 0 then 1 else 0
+@[expose] noncomputable def steady (f : Nat → B) (v₀ : V) : Run V B where
+  makers s := {v | v = v₀ ∧ 1 ≤ s}
+  others _ := 0
   height b := {a | a < b}.ncard
   awake _ := Set.univ
-  made s := {q | q.1 = v₀ ∧ ¬ K ∣ s ∧ q.2 = f (before K s)}
-  slot b := if b ∈ Set.range f then Nat.nth (Ours K) {a | a < b}.ncard else K * {a | a < b}.ncard
-  known _ s := {b | ∃ n ≤ before K s - 1, f n = b}
-  tip _ s := f (before K s - 1)
+  made s := {q | q.1 = v₀ ∧ 1 ≤ s ∧ q.2 = f s}
+  slot b := {a | a < b}.ncard
+  known _ s := {b | ∃ n ≤ s - 1, f n = b}
+  tip _ s := f (s - 1)
 
-section Spread
-variable {K : Nat} {f : Nat → B} {v₀ : V}
-
-private theorem spread_slot (ht : Tree B) (hf : Endless f) (n : Nat) :
-    (spread K f v₀).slot (f n) = Nat.nth (Ours K) n :=
-  (ite_eq_left ⟨n, rfl⟩).trans (congrArg _ (hf.ncard ht n))
-
-private theorem spread_follows (ht : Tree B) (hf : Endless f) (hK : K ≠ 1)
-    (off : K = 0 → Function.Surjective f) : Follows (spread K f v₀) where
+theorem steady_follows (ht : Tree B) {f : Nat → B} (hf : Endless f) (v₀ : V) :
+    Follows (steady f v₀) where
   tree := ht.chain
   height b := ⟨rfl, ht.finite b⟩
-  slots a b hab := by
-    have hh : {x | x < a}.ncard < {x | x < b}.ncard :=
-      Set.ncard_lt_ncard ⟨fun _ hx => lt_trans hx hab, fun hs => lt_irrefl a (hs hab)⟩ (ht.finite b)
-    by_cases hb : b ∈ Set.range f
-    · obtain ⟨n, rfl⟩ := hb
-      obtain ⟨m, rfl⟩ := hf.of_le ht n a hab.le
-      rw [spread_slot ht hf, spread_slot ht hf]
-      exact Nat.nth_strictMono (infinite_ours hK) (hf.strictMono.lt_iff_lt.mp hab)
-    have h0 : 0 < K := Nat.pos_of_ne_zero fun h => hb (off h b)
-    rw [show (spread K f v₀).slot b = _ from ite_eq_right hb]
-    by_cases ha : a ∈ Set.range f
-    · obtain ⟨n, rfl⟩ := ha
-      rw [spread_slot ht hf]
-      rw [hf.ncard ht] at hh
-      exact Nat.nth_lt_of_lt_count (hh.trans_le (le_before h0 hK _))
-    · rw [show (spread K f v₀).slot a = _ from ite_eq_right ha]
-      exact Nat.mul_lt_mul_of_pos_left hh h0
+  slots a b hab :=
+    Set.ncard_lt_ncard ⟨fun _ hx => lt_trans hx hab, fun hs => lt_irrefl a (hs hab)⟩ (ht.finite b)
   past s v b hb := by
     obtain ⟨n, hn, rfl⟩ := hb
     rcases Nat.eq_zero_or_pos n with rfl | h
     · exact .inl hf.1
-    · refine .inr ?_
-      rw [spread_slot ht hf]
-      exact Nat.nth_lt_of_lt_count (show n < before K s by omega)
+    · exact .inr ((hf.ncard ht n).trans_lt (by omega))
   longest s v _ := by
     refine ⟨⟨_, le_rfl, rfl⟩, fun b ⟨n, hn, hb⟩ => ?_⟩
-    change {a | a < b}.ncard ≤ {a | a < f (before K s - 1)}.ncard
+    change {a | a < b}.ncard ≤ {a | a < f (s - 1)}.ncard
     rwa [← hb, hf.ncard ht, hf.ncard ht]
   keeps s v _ _ b hb := by
     obtain ⟨n, hn, rfl⟩ := hb
-    exact ⟨n, hn.trans (Nat.sub_le_sub_right (before_mono K (Nat.le_succ s)) 1), rfl⟩
+    exact ⟨n, by omega, rfl⟩
   stays s v _ _ h := by
     change {a | a < f _}.ncard = {a | a < f _}.ncard at h
     rw [hf.ncard ht, hf.ncard ht] at h
     exact congrArg f h
-  makes s v hv := ⟨trivial, f (before K s), fun b => ⟨fun h => h.2.2, fun h => ⟨hv.1, hv.2, h⟩⟩⟩
+  makes s v hv := ⟨trivial, f s, fun b => ⟨fun h => h.2.2, fun h => ⟨hv.1, hv.2, h⟩⟩⟩
   builds s v b hb := by
     obtain ⟨rfl, hs, rfl⟩ := hb
-    refine ⟨⟨rfl, hs⟩, ?_, ?_⟩
-    · rw [spread_slot ht hf]
-      exact Nat.nth_count (.inr hs)
-    · have h := before_pos (K := K) (s := s) fun h => hs (h ▸ Nat.dvd_zero K)
-      obtain ⟨n, hn⟩ := Nat.exists_eq_succ_of_ne_zero h.ne'
-      change f (before K s - 1) ⋖ f (before K s)
-      rw [hn]
-      exact hf.2 n
-  rights s b hs h1 := by
-    by_cases hb : b ∈ Set.range f
-    · obtain ⟨n, rfl⟩ := hb
-      rw [spread_slot ht hf] at hs
-      have h := Nat.nth_mem_of_infinite (infinite_ours hK) n
-      rw [hs] at h
-      refine .inl ⟨v₀, rfl, h.resolve_left (by omega), congrArg f ?_⟩
-      rw [← hs]
-      exact (Nat.count_nth_of_infinite (infinite_ours hK) n).symm
-    · refine .inr ?_
-      have h : K ∣ s := ⟨_, hs.symm.trans (ite_eq_right hb)⟩
-      change 0 < if K ∣ s ∧ s ≠ 0 then 1 else 0
-      rw [ite_eq_left ⟨h, by omega⟩]
-      exact Nat.one_pos
+    obtain ⟨n, rfl⟩ := Nat.exists_eq_add_of_le' hs
+    exact ⟨⟨rfl, hs⟩, hf.ncard ht _, hf.2 n⟩
+  rights v s c hc b hbc h0 := by
+    obtain ⟨n, -, rfl⟩ := hc
+    obtain ⟨m, rfl⟩ := hf.of_le ht n b hbc
+    have hm : (steady f v₀).slot (f m) = m := hf.ncard ht m
+    exact .inl ⟨v₀, rfl, Nat.pos_of_ne_zero fun h => h0 (by rw [← hm, h, hf.1]),
+      congrArg f hm.symm⟩
 
-omit [OrderBot B] in
-/-- How many lone slots and rights of the others a stretch has. -/
-private theorem spread_count (a b : Nat) :
-    (rights (spread K f v₀).toDrawn a b = 0 ∨
-      K * (rights (spread K f v₀).toDrawn a b - 1) + a ≤ b ∧ K ≤ b) ∧
-    {s | a ≤ s ∧ s ≤ b ∧ ((spread K f v₀).makers s).Nonempty}.ncard =
-      lone (spread K f v₀).toDrawn a b ∧
-    b + 1 ≤ lone (spread K f v₀).toDrawn a b + rights (spread K f v₀).toDrawn a b + max a 1 := by
-  let F := (Finset.Icc a b).filter fun s => K ∣ s ∧ s ≠ 0
-  have hr : rights (spread K f v₀).toDrawn a b = F.card := by
-    rw [Finset.card_filter]
-    exact Finset.sum_congr rfl fun s _ => by simp only [spread]
-  have hl : {s | a ≤ s ∧ s ≤ b ∧ ((spread K f v₀).makers s).ncard = 1 ∧
-      (spread K f v₀).others s = 0} =
-      {s | a ≤ s ∧ s ≤ b ∧ ((spread K f v₀).makers s).Nonempty} := by
-    ext s
-    refine ⟨fun h => ⟨h.1, h.2.1,
-        Set.nonempty_of_ncard_ne_zero (by rw [h.2.2.1]; exact one_ne_zero)⟩,
-      fun ⟨h₁, h₂, v, hv, h₃⟩ => ⟨h₁, h₂, ?_, ite_eq_right fun h => h₃ h.1⟩⟩
-    rw [show (spread K f v₀).makers s = {v₀} by ext u; simp [spread, h₃], Set.ncard_singleton]
-  refine ⟨?_, (congrArg Set.ncard hl).symm, ?_⟩
-  · rw [hr]
-    rcases F.eq_empty_or_nonempty with h | h
-    · exact .inl (by rw [h, Finset.card_empty])
-    refine .inr ?_
-    obtain ⟨h₁, ⟨q, hq⟩, h₂⟩ := Finset.mem_filter.mp (F.min'_mem h)
-    rw [Finset.mem_Icc] at h₁
-    have h0 : 0 < K := Nat.pos_of_ne_zero fun h => h₂ (by rw [hq, h, Nat.zero_mul])
-    have hc : F.card ≤ (Finset.Icc q (b / K)).card := by
-      refine Finset.card_le_card_of_injOn (· / K) (fun s hs => ?_) fun s hs t ht he => ?_
-      · obtain ⟨h₃, ⟨p, rfl⟩, -⟩ := Finset.mem_filter.mp hs
-        have := F.min'_le _ hs
-        rw [hq] at this
-        refine Finset.mem_coe.mpr (Finset.mem_Icc.mpr ⟨?_, ?_⟩)
-        · exact (Nat.le_of_mul_le_mul_left this h0).trans (Nat.mul_div_cancel_left p h0).ge
-        · exact Nat.div_le_div_right (Finset.mem_Icc.mp h₃).2
-      · obtain ⟨-, ⟨p, rfl⟩, -⟩ := Finset.mem_filter.mp hs
-        obtain ⟨-, ⟨p', rfl⟩, -⟩ := Finset.mem_filter.mp ht
-        simp only [Nat.mul_div_cancel_left _ h0] at he
-        rw [he]
-    rw [Nat.card_Icc] at hc
-    have hpos := h.card_pos
-    have h₃ := Nat.mul_le_mul_left K (show F.card - 1 + q ≤ b / K by omega)
-    have h₄ := Nat.mul_div_le b K
-    have h₅ : K ≤ K * q := Nat.le_mul_of_pos_right K
-      (Nat.pos_of_ne_zero fun h => h₂ (by rw [hq, h, Nat.mul_zero]))
-    rw [Nat.mul_add] at h₃
-    omega
-  · have hsub : (Finset.Icc (max a 1) b : Set Nat) ⊆
-        {s | a ≤ s ∧ s ≤ b ∧ ((spread K f v₀).makers s).Nonempty} ∪ (F : Set Nat) := by
-      intro s h
-      rw [Finset.mem_coe, Finset.mem_Icc] at h
-      by_cases hs : K ∣ s
-      · exact .inr (Finset.mem_coe.mpr (Finset.mem_filter.mpr
-          ⟨Finset.mem_Icc.mpr ⟨by omega, h.2⟩, hs, by omega⟩))
-      · exact .inl ⟨by omega, h.2, v₀, rfl, hs⟩
-    have h₁ := (Set.ncard_le_ncard hsub (finite_slots.union (Finset.finite_toSet F))).trans
-      (Set.ncard_union_le _ _)
-    rw [Set.ncard_coe_finset, Set.ncard_coe_finset, Nat.card_Icc, ← hl, ← hr] at h₁
-    change _ ≤ lone (spread K f v₀).toDrawn a b + _ at h₁
-    omega
-
-/-- The situation occurs in the run, if the numbers fit. -/
-private theorem spread_occurs {txs : B → Set Tx} {x : Tx} {n₀ depth i : Nat} (hx : x ∈ txs (f n₀))
-    (ht : Tree B) (hf : Endless f) (hd : 1 ≤ depth) (hi : 2 * depth < i)
-    (hK : K = 0 ∧ Function.Surjective f ∨ K = i + 1 ∧ 4 ≤ depth ∧ 2 * depth + 3 ≤ i) (v₀ : V) :
+/-- **The situation occurs** at every pace above `2 * depth`, for a tree of blocks with an infinite
+chain that has a transaction in it. -/
+theorem occurs [Nonempty V] {txs : B → Set Tx} {depth i : Nat} (ht : Tree B) {f : Nat → B}
+    (hf : Endless f) (hx : ∃ n, (txs (f n)).Nonempty) (hd : 1 ≤ depth) (hi : 2 * depth < i) :
     GoesOn.Occurs (system V B Tx txs depth) (fun r => Sleepy depth r.1 r.2) (Lucky depth)
       pace i := by
-  have hK1 : K ≠ 1 := by omega
-  let I : Intake V Tx := ⟨fun _ s => {y | y = x ∧ n₀ ≤ before K s},
-    fun _ s => {y | y = x ∧ n₀ ≤ before K s}⟩
-  refine ⟨(spread K f v₀, I), ⟨⟨spread_follows ht hf hK1 fun h => by
-      rcases hK with hK | hK
-      · exact hK.2
-      · omega, ?_⟩, not_false⟩, ⟨?_, ?_⟩, ?_, ?_⟩
+  obtain ⟨v₀⟩ := ‹Nonempty V›
+  obtain ⟨n₀, x, hx⟩ := hx
+  have hr (a b : Nat) : rights (steady f v₀).toDrawn a b = 0 := Finset.sum_eq_zero fun _ _ => rfl
+  have hm {s : Nat} (h : 1 ≤ s) : ((steady f v₀).makers s).ncard = 1 := by
+    rw [show (steady f v₀).makers s = {v₀} by ext u; simp [steady, h], Set.ncard_singleton]
+  -- users give everybody the transaction by the slot of its block
+  let I : Intake V Tx := ⟨fun _ s => {y | y = x ∧ n₀ ≤ s}, fun _ s => {y | y = x ∧ n₀ ≤ s}⟩
+  refine ⟨(steady f v₀, I), ⟨⟨steady_follows ht hf v₀, ?_⟩, not_false⟩, ⟨?_, ?_⟩, ?_,
+    x, n₀, _, v₀, ⟨n₀, v₀, le_rfl, trivial, rfl, le_rfl⟩, le_rfl, trivial, trivial⟩
   · refine ⟨fun _ _ _ => subset_rfl, fun s v b hb y hy => ?_⟩
     obtain ⟨-, -, rfl⟩ := hb
     obtain ⟨rfl, hy⟩ := hy
     exact ⟨f n₀, hf.strictMono.monotone hy, hx⟩
   · intro s t hst v _ u _
-    have hm := before_mono K hst.le
     refine ⟨fun b ⟨n, hn, hb⟩ => ⟨n, by omega, hb⟩, fun b hb => ?_,
-      fun y hy => ⟨hy.1, hy.2.trans hm⟩⟩
-    obtain ⟨-, hs, hb⟩ := hb
-    exact ⟨_, Nat.le_sub_one_of_lt (before_lt (.inr hs) hst), hb.symm⟩
+      fun y hy => ⟨hy.1, hy.2.trans hst.le⟩⟩
+    obtain ⟨-, -, hb⟩ := hb
+    exact ⟨s, by omega, hb.symm⟩
   · intro a b h
-    obtain ⟨h₁, h₂, h₃⟩ := spread_count (K := K) (f := f) (v₀ := v₀) a b
-    change 2 * rights (spread K f v₀).toDrawn a b < lone (spread K f v₀).toDrawn a b
-    change depth ≤ _ + rights (spread K f v₀).toDrawn a b at h
-    rw [h₂] at h
-    rcases h₁ with h₁ | ⟨h₁, h₄⟩
-    · omega
-    · rcases hK with ⟨rfl, -⟩ | hK
-      · have h0 : rights (spread 0 f v₀).toDrawn a b = 0 := Finset.sum_eq_zero fun s _ =>
-          ite_eq_right fun h => h.2 (Nat.zero_dvd.mp h.1)
-        omega
-      · have := Nat.mul_le_mul_right (rights (spread K f v₀).toDrawn a b - 1)
-          (show 7 ≤ K by omega)
-        omega
+    change depth ≤ _ + rights (steady f v₀).toDrawn a b at h
+    change 2 * rights (steady f v₀).toDrawn a b < lone (steady f v₀).toDrawn a b
+    rw [hr] at h ⊢
+    exact hd.trans (h.trans (Set.ncard_le_ncard
+      (fun s ⟨h₁, h₂, _, h₃⟩ => ⟨h₁, h₂, hm h₃.2, rfl⟩) finite_slots))
   · intro a
-    obtain ⟨h₁, h₂, h₃⟩ := spread_count (K := K) (f := f) (v₀ := v₀) a (a + i)
-    change 2 * rights (spread K f v₀).toDrawn a (a + i) + 2 * depth <
-      lone (spread K f v₀).toDrawn a (a + i)
-    rcases h₁ with h₁ | ⟨h₁, h₄⟩
-    · omega
-    · rcases hK with ⟨rfl, -⟩ | hK
-      · have h0 : rights (spread 0 f v₀).toDrawn a (a + i) = 0 := Finset.sum_eq_zero fun s _ =>
-          ite_eq_right fun h => h.2 (Nat.zero_dvd.mp h.1)
-        omega
-      · have h₅ : rights (spread K f v₀).toDrawn a (a + i) ≤ 1 := by
-          by_contra hc
-          have := Nat.mul_le_mul_left K
-            (show 1 ≤ rights (spread K f v₀).toDrawn a (a + i) - 1 by omega)
-          omega
-        omega
-  · exact ⟨x, _, _, v₀, ⟨Nat.nth (Ours K) n₀, v₀, le_rfl, trivial, rfl,
-      (Nat.count_nth_of_infinite (infinite_ours hK1) n₀).ge⟩, le_rfl, trivial, trivial⟩
-
-end Spread
+    change 2 * rights (steady f v₀).toDrawn a (a + i) + 2 * depth <
+      lone (steady f v₀).toDrawn a (a + i)
+    have hs : (Finset.Icc (a + 1) (a + i) : Set Nat) ⊆ {s | a ≤ s ∧ s ≤ a + i ∧
+        ((steady f v₀).makers s).ncard = 1 ∧ (steady f v₀).others s = 0} := by
+      intro s h
+      rw [Finset.mem_coe, Finset.mem_Icc] at h
+      exact ⟨by omega, h.2, hm (by omega), rfl⟩
+    have := Set.ncard_le_ncard hs finite_slots
+    rw [Set.ncard_coe_finset, Nat.card_Icc] at this
+    rw [hr]
+    unfold lone
+    omega
 
 /-! ## No other blocks will do -/
 
@@ -887,23 +744,14 @@ theorem needs (h : GoesOn.Occurs (system V B Tx txs depth) (fun r => Sleepy dept
   obtain ⟨n, rfl⟩ := hC _ v hv b hb hdeep
   exact ⟨⟨v⟩, ⟨hr.tree, fun b => (hr.height b).2⟩, f, hf, n, x, hxb⟩
 
-/-- **At a larger depth and pace nothing else is needed**: any tree of blocks will do that has an
-infinite chain with a transaction in it. -/
-theorem occurs_iff (hd : 4 ≤ depth) (hi : 2 * depth + 3 ≤ i) :
-    GoesOn.Occurs (system V B Tx txs depth) (fun r => Sleepy depth r.1 r.2) (Lucky depth) pace i ↔
-      Nonempty V ∧ Tree B ∧ ∃ f : Nat → B, Endless f ∧ ∃ n, (txs (f n)).Nonempty :=
-  ⟨needs, fun ⟨⟨v₀⟩, ht, _, hf, _, _, hx⟩ =>
-    spread_occurs hx ht hf (by omega) (by omega) (.inr ⟨rfl, hd, hi⟩) v₀⟩
+/-- **For which types the claim holds**: there is a node, and the blocks form a tree with an
+infinite chain that has a transaction in it. -/
+theorem claim_iff (hd : 1 ≤ depth) : Claim V B Tx txs depth ↔
+    Nonempty V ∧ Tree B ∧ ∃ f : Nat → B, Endless f ∧ ∃ n, (txs (f n)).Nonempty :=
+  ⟨fun h => needs ((h hd).2.2 (2 * depth + 1) (Nat.lt_succ_self _)),
+    fun ⟨_, ht, _, hf, hx⟩ _ => ⟨rfl, goesOn _ _, fun _ hi => occurs ht hf hx hd hi⟩⟩
 
-/-- **The claim holds** for any nodes, if the blocks are one infinite chain with a transaction
-in it. -/
-theorem claim [Nonempty V] {f : Nat → B} (hf : Endless f) (hs : Function.Surjective f)
-    (hx : ∃ n, (txs (f n)).Nonempty) : Claim V B Tx txs depth :=
-  fun hd => ⟨rfl, goesOn _ _, fun _ hi =>
-    let ⟨_, _, hx⟩ := hx
-    spread_occurs hx (hf.tree hs) hf hd hi (.inl ⟨rfl, hs⟩) (Classical.arbitrary V)⟩
-
-/-- At the two smallest paces the others have no rights at all. -/
+/-- At the two smallest paces of the claim the others have no rights at all. -/
 theorem no_others {d : Drawn V} (hi : i ≤ 2 * depth + 2)
     (hl : ∀ a, 2 * rights d a (a + i) + 2 * depth < lone d a (a + i)) (s : Nat) :
     d.others s = 0 := by
@@ -920,55 +768,6 @@ theorem no_others {d : Drawn V} (hi : i ≤ 2 * depth + 2)
   rw [Set.ncard_coe_finset, Nat.card_Icc] at h₂
   have h₃ : 2 * rights d s (s + i) + 2 * depth < Set.ncard _ := hl s
   omega
-
-/-- One honest node alone makes one chain. -/
-theorem Follows.le_of_slot [Subsingleton V] (h : Follows r) (hd : Heard r)
-    (all : ∀ b, b ≠ ⊥ → Honest r b) {a b : B} (ha : a ≠ ⊥) (hb : b ≠ ⊥)
-    (hs : r.slot a ≤ r.slot b) : a ≤ b := by
-  induction hn : r.slot b using Nat.strong_induction_on generalizing b with
-  | _ n ih =>
-    subst hn
-    obtain ⟨v, hv⟩ := all b hb
-    obtain ⟨hm, -, hc⟩ := h.builds _ v b hv
-    obtain ⟨hw, x, hx⟩ := h.makes _ v hm
-    rcases hs.eq_or_lt with he | hl
-    · obtain ⟨u, hu⟩ := all a ha
-      rw [he, Subsingleton.elim u v] at hu
-      exact ((hx a).mp hu).trans ((hx b).mp hv).symm |>.le
-    have hh := h.honest_le_tip hd (all a ha) hl hw
-    have h0 : r.tip v (r.slot b) ≠ ⊥ := by
-      intro h0
-      rw [h0] at hh
-      exact hh.not_gt (h.height_lt (bot_lt_iff_ne_bot.mpr ha))
-    refine (ih _ (h.slots _ _ hc.lt) h0 (not_lt.mp fun hlt => ?_) rfl).trans hc.le
-    exact hh.not_gt (h.honest_lt hd (all _ h0) (all a ha) hlt)
-
-/-- **For which types the claim holds, with one node**: the blocks are one infinite chain with a
-transaction in it. The smallest pace, `2 * depth + 1`, leaves no room for a block beside it. -/
-theorem claim_iff [Subsingleton V] (hd : 1 ≤ depth) : Claim V B Tx txs depth ↔
-    Nonempty V ∧ ∃ f : Nat → B, Endless f ∧ Function.Surjective f ∧
-      ∃ n, (txs (f n)).Nonempty := by
-  refine ⟨fun hC => ?_, fun ⟨_, f, hf, hs, hx⟩ => claim hf hs hx⟩
-  have h := (hC hd).2.2 (2 * depth + 1) (by omega)
-  obtain ⟨hV, ht, f, hf, hx⟩ := needs h
-  obtain ⟨r, ⟨⟨hr, -⟩, -⟩, hs, hl, -⟩ := h
-  refine ⟨hV, f, hf, fun b => ?_, hx⟩
-  have all (b : B) (hb : b ≠ ⊥) : Honest r.1 b := (hr.honest_or_other hb).resolve_right
-    fun h => h.ne' (no_others (d := r.1.toDrawn) (depth := depth) (by omega) hl _)
-  have hh : r.1.height (f (r.1.height b)) = r.1.height b :=
-    (hr.height _).1.trans (hf.ncard ht _)
-  refine ⟨r.1.height b, ?_⟩
-  generalize f (r.1.height b) = c at hh
-  have hz {a : B} (ha : r.1.height a = r.1.height ⊥) : a = ⊥ := by
-    by_contra h0
-    exact (hr.height_lt (bot_lt_iff_ne_bot.mpr h0)).ne' ha
-  by_cases hb : b = ⊥
-  · subst hb; exact hz hh
-  by_cases hc : c = ⊥
-  · subst hc; exact (hz hh.symm).symm
-  rcases le_total (r.1.slot c) (r.1.slot b) with hl | hl
-  · exact hr.eq_of_height (hr.le_of_slot hs.heard all hc hb hl) le_rfl hh
-  · exact (hr.eq_of_height (hr.le_of_slot hs.heard all hb hc hl) le_rfl hh.symm).symm
 
 end Types
 
@@ -1130,10 +929,15 @@ theorem follows : Follows contest where
     refine ⟨lt_iff.mpr (by omega), fun c h₄ h₅ => ?_⟩
     rw [lt_iff] at h₄ h₅
     omega
-  rights s b h hs := by
-    by_cases h2 : s = 2
-    · exact .inr (by subst h2; exact Nat.one_pos)
-    · exact .inl ⟨decide (s = 1), h, hs, h2, by simp⟩
+  rights _ _ _ _ b _ h0 := by
+    have hs : 1 ≤ b.slot := by
+      by_contra h
+      have := slot_eq b
+      exact h0 (ext (show b.1.1 = 0 by omega) (show b.1.2 = 0 by omega))
+    change (∃ v, (v, b) ∈ contest.made b.slot) ∨ 0 < if b.slot = 2 then 1 else 0
+    by_cases h2 : b.slot = 2
+    · exact .inr (by rw [ite_eq_left h2]; exact Nat.one_pos)
+    · exact .inl ⟨decide (b.slot = 1), rfl, hs, h2, by simp⟩
 
 theorem includes : Includes txs contest order := by
   refine ⟨fun s v _ x h => Or.inl h, fun s v b h x _ => ?_⟩
@@ -1234,10 +1038,6 @@ set_option linter.style.longLine false
 /-- info: 'Consensus.Layers.LongestChain.goesOn' depends on axioms: [propext, Classical.choice,
 Quot.sound] -/
 #guard_msgs in #print axioms Consensus.Layers.LongestChain.goesOn
-
-/-- info: 'Consensus.Layers.LongestChain.occurs_iff' depends on axioms: [propext, Classical.choice,
-Quot.sound] -/
-#guard_msgs in #print axioms Consensus.Layers.LongestChain.occurs_iff
 
 /-- info: 'Consensus.Layers.LongestChain.claim_iff' depends on axioms: [propext, Classical.choice,
 Quot.sound] -/
