@@ -30,15 +30,16 @@ def _root_.Consensus.Layers.Chain.Parts.locked (P : Parts V B) (r : Run V B) (w 
 
 /-- **The rules of what nodes know**, for a run `r` of any chain. `justified b` is the pair that
 chain `b` has justified last, if any, and `locked w t T` says that at time `t` node `w` holds a
-lock on `T` or on a block above it. -/
+lock on `T` or on a block above it. `enough` says when votes are enough for a block. -/
 structure Tied (f : Record V B) (justified : B → Option (Nat × B)) (K : V → Nat → Known B)
-    (locked : V → (time : Nat) → B → Prop) (r : Run V B) (honest : Set V) : Prop where
+    (locked : V → (time : Nat) → B → Prop) (r : Run V B) (honest : Set V)
+    (enough : B → Set V → Prop := twoThirds V B) : Prop where
   /-- Heights grow along a chain. -/
   grows : ∀ a b, a ≤ b → f.height a ≤ f.height b
-  /-- A chain justifies one of its blocks at the height of this block, with two thirds to leave the
-  height with it. -/
+  /-- A chain justifies one of its blocks at the height of this block, with enough votes to leave
+  the height with it. -/
   justifies : ∀ b h J, justified b = some (h, J) → J ≤ b ∧ f.height J = h ∧
-    Record.Passed (twoThirds V B) (f.leaving b) (h, J)
+    Record.Passed enough (f.leaving b) (h, J)
   /-- The chains that a node knows are those of its blocks. -/
   same : ∀ v t, (K v t).chains = r.has v t
   knows : Knows r.has
@@ -55,9 +56,10 @@ structure Tied (f : Record V B) (justified : B → Option (Nat × B)) (K : V →
 
 /-- **Finality never leaves the confirmed chain**, on any chain that somebody knows, also through an
 outage of fewer than `k` slots, and after it as long as the slots are good. -/
-def FinalStays (f : Record V B) (P : Parts V B) (r : Run V B) (k : Nat) : Prop :=
-  ∀ m e v s C, (r.outcome P).Outage k k m e → s + k + 1 ≤ m → r.Confirms P v s C →
-    ∀ n, (r.outcome P).GoodFrom e n → ∀ u, ∀ t ≤ 4 * n + 10, ∀ b ∈ r.has u t, ∀ p,
+def FinalStays (f : Record V B) (P : Parts V B) (r : Run V B) (k : Nat)
+    (o : Outcome V B := r.outcome P) : Prop :=
+  ∀ m e v s C, o.Outage k k m e → s + k + 1 ≤ m → o.confirms v s C →
+    ∀ n, o.GoodFrom e n → ∀ u, ∀ t ≤ 4 * n + 10, ∀ b ∈ r.has u t, ∀ p,
       f.final b = some p → OneChain C p.2
 
 /-- **A head is a block where it may stop.** If voters do not look among all blocks (`frozen`), it
@@ -67,19 +69,22 @@ def HeadsStop (Φ : V → Nat → Limits B) (P : Parts V B) (r : Run V B) (froze
 
 /-- **The guarantees of a chain in limits**, if the locks survive outages under the condition
 `outages`. Safety, survival and agreement with finality hold with any number of offenders. The rest
-needs fewer than a third of them: else two finalized blocks can rule each other out, and a node may
-have no head.
+needs `few` of them, as said here fewer than a third: else two finalized blocks can rule each other
+out, and a node may have no head. `o` is the outcome of the run, for levels that ask more of a good
+slot.
 
 Nothing is claimed about recovery. Votes that honest validators cast in a disturbance can be put on
 a chain that turns up at any time later. Then a block that was confirmed in between may be ruled
 out. -/
 structure Guarantees (f : Record V B) (K : V → Nat → Known B) (P : Parts V B) (r : Run V B)
-    (k : Nat) (outages : Prop := True) (frozen : Prop := False) : Prop where
-  safe : (r.outcome P).Safe k 0
-  survives : outages → (r.outcome P).Survives k k
-  final : outages → FinalStays f P r k
-  all : 3 * {v | f.Offends v}.ncard < Nat.card V →
-    (r.outcome P).Guarantees k k (recovers := False) (outages := outages) ∧
+    (k : Nat) (outages : Prop := True) (frozen : Prop := False)
+    (few : Prop := 3 * {v | f.Offends v}.ncard < Nat.card V)
+    (o : Outcome V B := r.outcome P) : Prop where
+  safe : o.Safe k 0
+  survives : outages → o.Survives k k
+  final : outages → FinalStays f P r k o
+  all : few →
+    o.Guarantees k k (recovers := False) (outages := outages) ∧
       HeadsStop (fun v t => (K v t).limits f) P r frozen
 
 /-- **What is claimed**, on every run of both parts with more than a third of the validators honest.
