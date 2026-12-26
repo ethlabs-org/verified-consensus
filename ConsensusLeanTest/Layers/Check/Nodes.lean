@@ -336,7 +336,7 @@ theorem locks_first (h : r.Follows) (v : V) : ∀ t ≤ 2, (r.state v t).locks =
 theorem outcomesAgree : OutcomesAgree := by
   intro V B _ _ P r h
   refine ⟨fun s hs => ⟨fun x hx v hv => ?_, fun v hv w hw d h1 h2 x hx => ?_, fun x hx v hv => ?_, hs.majority⟩,
-    rfl, rfl, rfl, fun v s C => ?_, fun s p Q hs hl => ⟨hl.1, fun v hv Q' hQ' => ?_⟩⟩
+    rfl, rfl, rfl, fun v s C => ?_, fun s p Q hs hl => ⟨hl.1, fun v hv Q' hQ' => ?_⟩, fun v s hh hv => ?_⟩
   · obtain ⟨t, h1, h2, h3⟩ := hs.votes x hx v hv
     exact ⟨t, h1, h2, hv t h1 (by omega), h3⟩
   · obtain ⟨t, h3, h4, -, h5⟩ := hx
@@ -360,6 +360,10 @@ theorem outcomesAgree : OutcomesAgree := by
     obtain ⟨a, h1, -, h3⟩ := (H.proposals _).1 hQ'
     rw [show (4 * (s + 1) + 1) / 4 = s + 1 by omega] at h3
     exact hl.2 v hv _ Q' (by omega) h3
+  · have := locks_awake h hv 3 le_rfl
+    rw [show 4 * s + 2 + 3 = 4 * (s + 1) + 1 by omega] at this
+    rw [this]
+    exact hh
 
 theorem proposal_ok (h : r.Follows) (v : V) : ∀ t, ∀ Q ∈ (r.state v t).proposals, Q.parent < Q.block := by
   have key : ∀ (n : State P) t, (∀ Q ∈ n.proposals, Q.parent < Q.block) →

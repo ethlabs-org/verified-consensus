@@ -81,28 +81,37 @@ theorem still (ρ : LockRule V B) : ({ writes := ρ } : Locks V B).Lowers ∧
 
 /-! ## The claims of a level that counts by majority -/
 
-/-- Heads, and safety and progress from a good start. -/
+/-- **What a level without recovery gets**, for sound locks. What is left is that the output
+survives outages, on some condition. -/
 theorem ChainWorks.fromStart (h : ChainWorks) (hc : Counts size) (hl : Λ.writes.Sound k)
     (hm : Λ.Lowers) (hb : Balloting b) (hs : ∀ s, b.Smooth s) (hr : r.Follows (simple size Λ b))
-    (life : Nat) : r.HasHeads (simple size Λ b) ∧ (r.outcome (simple size Λ b)).Safe life 0 ∧
-      (r.outcome (simple size Λ b)).Live life 0 :=
+    {outages : Prop} (ho : outages → (r.outcome (simple size Λ b)).Survives k life) :
+    (r.outcome (simple size Λ b)).Guarantees k life (recovers := False) (outages := outages) :=
   have c := h.counting V B _ r hc hr
   have ⟨q, _, a⟩ := h.reads V B _ r rfl c hr
   have l := h.holding V B (byMajority size) Λ b r k hr.tree hl hm
   have ⟨h1, h2⟩ := h.start V B _ r life q c l.resting hb hr
-  ⟨h.heads V B _ r rfl hc c l.together l.resting, h1,
-    fun s p Q h3 h4 => h2 s p Q h3 h4 (hs _) fun _ => a s⟩
+  { heads := h.heads V B _ r rfl hc c l.together l.resting
+    safe := fun _ hg => hg.elim (fun h => h ▸ h1) False.elim
+    live := fun _ hg _ => hg.elim
+      (fun h => h ▸ fun s p Q h3 h4 => h2 s p Q h3 h4 (hs _) fun _ => a s) False.elim
+    survives := ho }
 
-/-- Safety and progress after a disturbance, once locks of `life` slots have expired. -/
+/-- **What a level with recovery gets**, for locks that rest on `life` results in a row. Progress
+may have a condition, under which voters go along with the proposer. -/
 theorem ChainWorks.again (h : ChainWorks) (hc : Counts size) (hl : Λ.writes.Sound life)
-    (hm : Λ.Lowers) (ho : Λ.writes.Rooted life) (hb : Balloting b) (hs : ∀ s, b.Smooth s)
-    (hr : r.Follows (simple size Λ b)) : (∀ g, (r.outcome (simple size Λ b)).Safe life g) ∧
-      ∀ g, (r.outcome (simple size Λ b)).Live life g :=
+    (hm : Λ.Lowers) (ho : Λ.writes.Rooted life) (hb : Balloting b) {progress : Prop}
+    (hs : progress → ∀ s, b.Smooth s) (hr : r.Follows (simple size Λ b))
+    (hv : (r.outcome (simple size Λ b)).Survives k life) :
+    (r.outcome (simple size Λ b)).Guarantees k life (progress := progress) :=
   have c := h.counting V B _ r hc hr
   have ⟨q, p, a⟩ := h.reads V B _ r rfl c hr
   have l := h.holding V B (byMajority size) Λ b r life hr.tree hl hm
-  have h := h.recovery V B _ r life q p c l.resting (l.rooted ho) hb hr
-  ⟨fun g => (h g).1, fun g s p Q h3 h4 => (h g).2 s p Q h3 h4 (hs _) (a s)⟩
+  have w := h.recovery V B _ r life q p c l.resting (l.rooted ho) hb hr
+  { heads := h.heads V B _ r rfl hc c l.together l.resting
+    safe := fun g _ => (w g).1
+    live := fun g _ hp s p Q h3 h4 => (w g).2 s p Q h3 h4 (hs hp _) (a s)
+    survives := fun _ => hv }
 
 /-- The output survives an outage, and no lock is ever against it. -/
 theorem ChainWorks.through (h : ChainWorks) (hk : life ≤ k) (hc : Counts size)

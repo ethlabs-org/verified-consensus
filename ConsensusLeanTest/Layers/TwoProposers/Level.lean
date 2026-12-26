@@ -20,10 +20,8 @@ noncomputable def goldilocks (k : Nat) : Parts V B :=
 
 /-- **What is claimed.** The chain is safe and survives an outage. `Live` is about slots with one
 proposer. Nothing here uses that a slot has at most two, so it is not assumed. -/
-def Claims (k : Nat) : Prop := ∀ r : Run V B,
-  let P := goldilocks V B k
-  r.Follows P → r.HasHeads P ∧ (∀ g, (r.outcome P).Safe k g) ∧ (∀ g, (r.outcome P).Live k g) ∧
-    (r.outcome P).Survives k k
+def Claims (k : Nat) : Prop := ∀ r : Run V B, r.Follows (goldilocks V B k) →
+  (r.outcome (goldilocks V B k)).Guarantees k k
 
 end Consensus.Layers.TwoProposers
 end

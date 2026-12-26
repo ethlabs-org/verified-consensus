@@ -35,9 +35,7 @@ theorem claims (h : NodesWork) (hn : Paper.NumbersCount) (V B : Type) [Finite V]
     [SemilatticeInf B] [OrderBot B] (fin : ∀ X : B, ({Y | Y ≤ X} : Set B).Finite) (k : Nat)
     (slots : Restart.Claims V B k) : Claims V B k := by
   intro r hr
-  have h2 := h.agree V B _ r hr
-  obtain ⟨a, b, c⟩ := slots _ (h.follow V B _ r (hn V) fin hr)
-  exact ⟨fun g => h2.safe (a g), fun g => h2.live (b g), h2.survives c⟩
+  exact (h.agree V B _ r hr).guarantees (slots _ (h.follow V B _ r (hn V) fin hr))
 
 end Consensus.Layers.Node
 end

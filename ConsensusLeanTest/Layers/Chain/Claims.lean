@@ -1,5 +1,6 @@
 module
 public import ConsensusLeanTest.Layers.Chain.Votes
+public import Mathlib.Data.Set.Finite.Basic
 
 @[expose] public section
 
@@ -31,6 +32,8 @@ structure Outcome (V B : Type) where
   /-- `onlyLeader s p Q`: slot `s + 1` has one proposer only, `p`, honest and awake, and it proposes
   `Q`. -/
   onlyLeader : Nat → V → Proposal V B → Prop
+  /-- Whatever votes of the slot the node uses in the next one, it finds a head to vote for. -/
+  hasHead : V → Nat → Prop
 
 namespace Outcome
 
@@ -75,6 +78,20 @@ def Survives (k life : Nat) : Prop :=
     (∀ s' > s, o.AllVoteFor s' C) ∧ (∀ s' ≥ e, ∀ w ∈ o.awake s', o.confirms w s' C) ∧
       ∀ w, (∀ i, m ≤ i + k → i ≤ m → w ∈ o.awake i) → ∀ s', m < s' → s' < e →
         ∀ D, o.confirms w s' D → OneChain C D
+
+/-- **The guarantees of a voting chain.** All levels claim these, and a level only fills in its
+numbers and conditions. A node is locked after `k` results in a row, and an outage may last for
+fewer than `life` slots. Each condition is `True` if the level names none. -/
+structure Guarantees (k life : Nat) (recovers : Prop := True) (progress : Prop := True)
+    (outages : Prop := True) : Prop where
+  /-- The rules can be followed. Every block has finitely many ancestors. -/
+  heads : (∀ X : B, ({Y | Y ≤ X} : Set B).Finite) → ∀ v s, o.hasHead v s
+  /-- From a good start the chain is safe, and if it `recovers`, also after any disturbance. -/
+  safe : ∀ g, g = 0 ∨ recovers → o.Safe life g
+  /-- With the condition for `progress` it is live too. -/
+  live : ∀ g, g = 0 ∨ recovers → progress → o.Live life g
+  /-- With the condition for `outages` the output survives them. -/
+  survives : outages → o.Survives k life
 
 end Outcome
 

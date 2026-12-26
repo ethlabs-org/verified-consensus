@@ -20,7 +20,7 @@ noncomputable def goldilocks (k : Nat) : Node.Parts V B :=
 
 /-- **What is claimed**: the same as at the paper level. -/
 def Claims (k : Nat) : Prop := ∀ r : Run (goldilocks V B k), r.Follows →
-  (∀ g, r.outcome.Safe k g) ∧ (∀ g, r.outcome.Live k g) ∧ r.outcome.Survives k k
+  r.outcome.Guarantees k k
 
 end Consensus.Layers.Restart
 end

@@ -19,8 +19,8 @@ theorem claims (h : NodesWork) (hc : ChainWorks) (hK : ShortKept) (hn : WeightsC
     (hk : l ≤ k) : Claims V B k l := by
   intro w r hr
   obtain ⟨h1, h2⟩ := h.down (hn V w) (hK V B k l hk) fin hr
-  obtain ⟨-, a, b, c⟩ := shortClaims hc hl hf hw hk (hn V w) (ho V B).1 (ho V B).2 _ h1
-  exact ⟨fun g => h2.safe (a g), fun g => h2.live (b g), h2.survives c⟩
+  exact h2.guarantees
+    (shortClaims hc hl hf hw hk (hn V w) (ho V B).1 (fun _ => (ho V B).2) _ h1)
 
 end Consensus.Layers.NodeWeights
 end

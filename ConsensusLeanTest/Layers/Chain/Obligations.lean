@@ -21,7 +21,7 @@ def MajorityReads : Prop := ∀ (V B : Type) [PartialOrder B] [OrderBot B] (P : 
 /-- There is always a head. -/
 def HeadsExist : Prop := ∀ (V B : Type) [Finite V] [PartialOrder B] [OrderBot B] (P : Parts V B)
   (r : Run V B), P.toCount = byMajority P.size → Counts P.size → r.Counted P → r.Together P →
-    r.Resting P → r.HasHeads P
+    r.Resting P → (∀ X : B, ({Y | Y ≤ X} : Set B).Finite) → ∀ v s, (r.outcome P).hasHead v s
 
 /-- **From a good start** the chain is safe, and live if heads agree once all locks are followed. -/
 def StartWorks : Prop := ∀ (V B : Type) [PartialOrder B] [OrderBot B] (P : Parts V B)

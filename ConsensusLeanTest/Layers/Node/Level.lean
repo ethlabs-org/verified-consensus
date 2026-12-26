@@ -25,7 +25,7 @@ noncomputable def goldilocks (k : Nat) : Parts V B :=
 /-- **What is claimed** on every run that follows the rules: what nodes confirm is safe, live, and
 survives an outage of fewer than `k` slots. -/
 def Claims (k : Nat) : Prop := ∀ r : Run (goldilocks V B k), r.Follows →
-  (∀ g, r.outcome.Safe k g) ∧ (∀ g, r.outcome.Live k g) ∧ r.outcome.Survives k k
+  r.outcome.Guarantees k k
 
 end Consensus.Layers.Node
 end

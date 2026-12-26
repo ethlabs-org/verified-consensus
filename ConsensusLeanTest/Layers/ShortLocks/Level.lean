@@ -22,10 +22,8 @@ noncomputable def goldilocks (k l : Nat) : Parts V B :=
 
 /-- **What is claimed**, for `l ≤ k`. With shorter locks the chain recovers sooner, and an outage
 may last only until slot `m + l`. -/
-def Claims (k l : Nat) : Prop := ∀ r : Run V B,
-  let P := goldilocks V B k l
-  r.Follows P → r.HasHeads P ∧ (∀ g, (r.outcome P).Safe l g) ∧ (∀ g, (r.outcome P).Live l g) ∧
-    (r.outcome P).Survives k l
+def Claims (k l : Nat) : Prop := ∀ r : Run V B, r.Follows (goldilocks V B k l) →
+  (r.outcome (goldilocks V B k l)).Guarantees k l
 
 end Consensus.Layers.ShortLocks
 end

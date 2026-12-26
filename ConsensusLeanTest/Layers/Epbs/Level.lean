@@ -49,9 +49,7 @@ def PayloadIn (r : Run V (Place onPayload)) (k : Nat) (has : Nat → V → Set B
 The chain is live if nodes agree on which payloads came, and payloads get in. -/
 def Claims (V B : Type) [PartialOrder B] [OrderBot B] (onPayload : B → Prop) (k : Nat) : Prop :=
   ∀ (has : Nat → V → Set B) (r : Run V (Place onPayload)), r.Follows (goldilocks k has) →
-    (∀ g, (r.outcome (goldilocks k has)).Safe k g) ∧
-      (r.outcome (goldilocks k has)).Survives k k ∧
-      ((∀ s, SamePayloads has s) → ∀ g, (r.outcome (goldilocks k has)).Live k g) ∧
+    (r.outcome (goldilocks k has)).Guarantees k k (progress := ∀ s, SamePayloads has s) ∧
       PayloadIn r k has
 
 end Consensus.Layers.Epbs

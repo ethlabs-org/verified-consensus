@@ -1,7 +1,6 @@
 module
 public import ConsensusLeanTest.Layers.Chain.Claims
 public import ConsensusLeanTest.Layers.Chain.Held
-public import Mathlib.Data.Set.Finite.Basic
 
 @[expose] public section
 
@@ -165,12 +164,8 @@ def OnlyLeader (s : Nat) (p : V) (Q : Proposal V B) : Prop :=
 
 /-- The outcome, about which the claims are made. -/
 def outcome : Outcome V B :=
-  ⟨r.Good P.size, r.awake, r.voters, r.vote, r.Confirms P, r.OnlyLeader⟩
-
-/-- **The rules can be followed**: whatever votes a node has, it has a head. Every block has
-finitely many ancestors. -/
-def HasHeads : Prop :=
-  (∀ X : B, ({Y | Y ≤ X} : Set B).Finite) → ∀ v s votes, ∃ H, r.Head P v s votes H
+  ⟨r.Good P.size, r.awake, r.voters, r.vote, r.Confirms P, r.OnlyLeader,
+    fun v s => ∀ votes, ∃ H, r.Head P v s votes H⟩
 
 end Run
 

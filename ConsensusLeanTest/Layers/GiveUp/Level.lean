@@ -23,8 +23,8 @@ noncomputable def goldilocks (k c : Nat) (committee : Nat → Set V) : Parts V B
 /-- **What is claimed**: the same as with fast locks that stay. -/
 def Claims (k c : Nat) : Prop := ∀ (committee : Nat → Set V) (r : Run V B),
   let P := goldilocks V B k c committee
-  r.Follows P → r.HasHeads P ∧ (r.outcome P).Safe k 0 ∧ (r.outcome P).Live k 0 ∧
-    ((∀ s, 2 * P.size s (r.others s) < P.size s (committee s)) → (r.outcome P).Survives k k)
+  r.Follows P → (r.outcome P).Guarantees k k (recovers := False)
+    (outages := ∀ s, 2 * P.size s (r.others s) < P.size s (committee s))
 
 /-! ## Recovery -/
 

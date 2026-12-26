@@ -1,7 +1,6 @@
 module
-public import ConsensusLeanTest.Layers.Chain.Glue
 public import ConsensusLeanTest.Layers.Epbs.Obligations
-public import ConsensusLeanTest.Layers.Paper.Obligations
+public import ConsensusLeanTest.Layers.Paper.Glue
 
 public section
 
@@ -17,16 +16,13 @@ theorem claims (h : ChainWorks) (hn : NumbersCount) (hl : SlowLocks) (hf : SlowF
     (hp : PayloadBallot) (hi : PayloadsGetIn) (V B : Type) [Finite V] [PartialOrder B] [OrderBot B]
     (onPayload : B → Prop) (k : Nat) : Claims V B onPayload k := by
   intro has r hr
-  obtain ⟨l1, l2, l3⟩ := hl V (Place onPayload) k
-  obtain ⟨m1, m2⟩ := still (slowLocks (V := V) (B := Place onPayload) k)
+  obtain ⟨l1, l2, -⟩ := hl V (Place onPayload) k
   obtain ⟨b1, b2⟩ := hp V B onPayload has
   have c := h.counting V _ _ r (hn V) hr
   obtain ⟨q, p, -⟩ := h.reads V _ _ r rfl c hr
   have l := h.holding V _ (byMajority fun _ A => A.ncard) { writes := slowLocks k }
-    (payloadBallot has) r k hr.tree l1 m1
-  have hS := fun g => (h.recovery V _ _ r k q p c l.resting (l.rooted l2) b1 hr g).1
-  exact ⟨hS, (h.through le_rfl (hn V) l1 m1 (hf V _ _ r k q c hr) l3 (m2 r _) b1 hr).1,
-    fun hs => (h.again (hn V) l1 m1 l2 b1 (fun s => b2 s (hs s)) hr).2,
+    (payloadBallot has) r k hr.tree l1 (still _).1
+  exact ⟨slowClaims h hl hf (hn V) b1 (fun hs s => b2 s (hs s)) r hr,
     hi V B onPayload k has r q p hr c l.resting (l.rooted l2)⟩
 
 end Consensus.Layers.Epbs

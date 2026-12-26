@@ -87,6 +87,8 @@ def outcome : Outcome V B where
   confirms v s C := v ∈ r.awake s ∧ (r.state v (4 * s + 6)).Confirms s C
   onlyLeader s p Q := r.leaders (s + 1) = {(p, Q)} ∧ ∀ v ∈ r.awake s, ∀ t Q', t ≤ 4 * (s + 1) + 1 →
     .proposal (s + 1) Q' ∈ r.arrives v t → Q' = Q
+  hasHead v s := v ∈ r.awake s → ∀ votes, ∃ H,
+    IsHead P.size (P.keeper.binds (r.state v (4 * (s + 1) + 1)).locks s votes) s votes H
 
 end Run
 

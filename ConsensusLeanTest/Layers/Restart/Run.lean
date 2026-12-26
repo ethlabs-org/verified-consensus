@@ -60,6 +60,7 @@ def outcome : Outcome V B where
   confirms v s C := (∃ R, r.result v s = some R ∧ C ≤ R) ∧
     ∀ X ∈ P.keeper.binds (r.state v (s + 1)) s (r.used P.ballot v s), OneChain C X
   onlyLeader := r.OnlyLeader
+  hasHead v s := ∀ votes, ∃ H, r.toRun.Head r.parts v s votes H
 
 end Run
 

@@ -15,7 +15,7 @@ open Chain Paper ShortLocks TwoProposers Weights
 theorem claims (h : ChainWorks) (hn : WeightsCount) (hl : SlowLocks) (hf : SlowFair)
     (hw : ShorterWorks) (ho : TwoProposals) {V B : Type} [Finite V] [PartialOrder B] [OrderBot B]
     {k l : Nat} (hk : l ≤ k) : Claims V B k l := fun w =>
-  shortClaims h hl hf hw hk (hn V w) (ho V B).1 (ho V B).2
+  shortClaims h hl hf hw hk (hn V w) (ho V B).1 fun _ => (ho V B).2
 
 end Consensus.Layers.Full
 end
