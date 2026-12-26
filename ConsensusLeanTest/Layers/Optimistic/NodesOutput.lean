@@ -1,5 +1,6 @@
 module
 public import ConsensusLeanTest.Layers.Chain.Output
+public import ConsensusLeanTest.Layers.Combined.TodayCallsRead
 public import ConsensusLeanTest.Layers.Optimistic.NodesRecovery
 public import ConsensusLeanTest.Layers.Optimistic.Output
 public import Mathlib.Order.Prod.Lex.Basic
@@ -12,12 +13,12 @@ public import Mathlib.Order.Prod.Lex.Basic
 calls, and an early confirmation can come with any call. Here a time is such a `Moment`, and the
 record of a node changes with its calls (`recordIn`). The claims are the same definitions as on
 paper (`Chain/Output`), and one is stronger: what a node confirms early, it shows from the next
-moment on (`AtOnce`), also in the first 2 delays of a slot.
+moment on (`ShowsAtOnce`), also in the first 2 delays of a slot.
 
 **Which reads this covers.** Those from 2 delays after the start of a slot until its count
-(`Reads`), which is every time from 2 delays into slot 0 on. In the first 2 delays of a slot the
+(`Reader`), which is every time from 2 delays into slot 0 on. In the first 2 delays of a slot the
 head still comes from the votes of the slot before. The node must be up since the start of the slot
-before that one of its votes. As on paper, that slot must be settled.
+before the one whose votes give its head. As on paper, the slot of these votes must be settled.
 
 **When others see it.** What a reader is shown in slot `t / 4` by the clock, everybody is shown from
 the count of the next slot on, at the latest 10 delays later. Without early confirmations it takes
@@ -30,52 +31,9 @@ open Chain Finality Framed Node TodayCalls
 variable {V B : Type} [PartialOrder B] [OrderBot B] {k c : Nat} {committee : Nat → Set V}
   {x : Text V B}
 
-/-! ## Who asks, and when -/
-
 /-- **A moment**: `(t, i)` is after the first `i` calls of step `t + 1`. The node has acted at time
 `t`. Moments come one after the other in this order. -/
 abbrev Moment := Nat ×ₗ Nat
-
-section
-variable {P : TodayCalls.Parts V B} (r : TodayCalls.Run P) (v : V) (m : Moment)
-
-/-- The state of node `v` at a moment. -/
-noncomputable abbrev now : TodayCalls.State P := r.within v (ofLex m).1 (ofLex m).2
-
-/-- **Node `v` can be asked**, and gives a head for the votes of slot `j`: from 2 delays after the
-start of the slot until its count. The node is up since the slot before began. It may restart
-later. -/
-structure Reads (j : Nat) : Prop where
-  slot : 4 * j + 2 ≤ (ofLex m).1 ∧ (ofLex m).1 ≤ 4 * j + 5
-  up : v ∈ r.upTo j ((ofLex m).1 - 4 * j)
-  last : 0 < j → v ∈ r.upTo (j - 1) 6
-  calm : ∀ l < (ofLex m).2, (r.step v (ofLex m).1)[l]? ≠ some .restart
-
-/-! ## The head -/
-
-/-- **Nothing that the node knows is against block `C`**: not its root, not what it knows of
-finality, and no lock that is not expired. -/
-structure Open (C : B) : Prop where
-  root : OneChain C (now r v m).known.root
-  limits : C ∈ (now r v m).known.chains → (now r v m).limits.Fits C
-  locks : ∀ L ∈ P.keeper.holds (now r v m).locks ((ofLex m).1 / 4), OneChain C L.block
-
-/-- **More than half of the votes** of slot `j` that the node has are for `C`. Those for it came
-within 2 delays, with their blocks. -/
-def Backs (j : Nat) (C : B) : Prop :=
-  let n := now r v m
-  Majority (fun _ A => A.ncard) j {y | (∃ a, (y, a) ∈ n.votes j ∧ a ≤ 4 * j + 2) ∧
-    y.2 ∈ (r.state v (4 * j + 2)).known.chains ∧ n.known.root ≤ y.2} {y | ∃ a, (y, a) ∈ n.votes j} C
-
-/-- **What is asked of a head `H`.** It extends the root, and every block that nothing is against,
-if more than half of the votes are for it or a live lock is on it or above it. The walk of today's
-node has this (`Slots/TodayRunEarlyHead`), and nothing else about it matters here. -/
-structure Leads (j : Nat) (H : B) : Prop where
-  root : (now r v m).known.root ≤ H
-  passes : ∀ C, C ∈ (now r v m).known.chains → Open r v m C → (Backs r v m j C ∨
-    ∃ L ∈ P.keeper.holds (now r v m).locks ((ofLex m).1 / 4), C ≤ L.block) → C ≤ H
-
-end
 
 /-! ## The record -/
 
@@ -114,15 +72,16 @@ that is shown at `(t, i)` comes from votes of slots up to `t / 4`. -/
 noncomputable def display (head : V → Moment → B) : Display V B Moment where
   record v m := recordIn r v (ofLex m).1 (record r v (ofLex m).1) (ofLex m).2
   head := head
-  root v m := (now r v m).known.root
-  has v m := (now r v m).known.chains
-  reads v m := Reads r v m (slotAt (ofLex m).1)
+  root v m := (r.within v (ofLex m).1 (ofLex m).2).known.root
+  has v m := (r.within v (ofLex m).1 (ofLex m).2).known.chains
+  reads v m := Reader r v (ofLex m).1 (ofLex m).2 (slotAt (ofLex m).1)
   slot m := slotAt (ofLex m).1
   next m := (ofLex m).1 / 4 + 1
 
-/-- Whoever can be asked has a head. -/
+/-- **Whoever can be asked has a head** (`Leads`). -/
 def LeadsAll (head : V → Moment → B) : Prop :=
-  ∀ v m, (display r head).reads v m → Leads r v m (slotAt (ofLex m).1) (head v m)
+  ∀ v m, (display r head).reads v m →
+    Leads r v (ofLex m).1 (ofLex m).2 (slotAt (ofLex m).1) (head v m)
 
 /-! ## The claims -/
 

@@ -12,7 +12,8 @@ has a switch for it (`Parts.early`), and `Nodes` gives the check and the lock ke
 states what is claimed of nodes with the switch on, and what is assumed of their runs. The step from paper
 (`NodesStep.QuickNodesRun`) is proved (`Check/NodesPaper`), and so are the claims for nodes (`optimisticNodes_ok`). A run
 meets all assumptions while both nodes confirm a block early (`Check/NodesConfirm`). It ends before the count of that slot.
-Nodes recover too (`NodesRecovery`). What users see is not stated for nodes yet. **The link to today's engine holds with the
+Nodes recover too (`NodesRecovery`), and what users see of them is proved at every moment between two calls
+(`NodesOutput`). **The link to today's engine holds with the
 switch on or off** (`engineRunsWith`, `goodReadWith`), and so do the claims for the engine (`engineClaims`).
 
 ## Today's rule
@@ -180,6 +181,21 @@ confirmed a block early there holds a lock on it at the count of the slot before
   before until 2 delays into the slot *must* write.
 - A node signs for finality at full delays, as today. A lock that is written between two of them can be used at the next.
 - A node can sign 1 delay into the slot also with a lock that it writes later in the slot. These are more runs too.
+
+## What users see of a node
+
+`NodesOutput` says it for nodes, with the same definitions of the claims as on paper (`Chain/Output`), read at any moment
+between two calls. Two things differ from paper:
+
+- **A node shows what it confirmed early from the next call on** (`ShowsAtOnce`), also in the first 2 delays of the slot.
+  There the head still comes from the votes of the slot before. But the node holds a lock on the block, and the walk starts
+  from there.
+- **The head is not a fixed walk.** It is any block that extends the root, each block with more than half of the votes, and
+  each live lock, as far as nothing that the node knows is against them (`Leads`). A block with three quarters of the
+  votes need not have more than half of the *single* votes, if many voted twice. The lock covers this case.
+
+The proof (`Check/NodesRead`, `NodesRecord`, `NodesShown`) uses that the record of a node 2 delays into each slot is the one
+on paper, and that nothing which it confirms in between is against a block that was known before.
 
 ## The locks of a node
 

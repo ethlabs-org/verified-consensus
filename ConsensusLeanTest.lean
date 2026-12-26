@@ -202,6 +202,9 @@ public import ConsensusLeanTest.Layers.Check.NodesConfirm
 public import ConsensusLeanTest.Layers.Check.NodesLocks
 public import ConsensusLeanTest.Layers.Check.NodesLocksRun
 public import ConsensusLeanTest.Layers.Check.NodesPaper
+public import ConsensusLeanTest.Layers.Check.NodesRead
+public import ConsensusLeanTest.Layers.Check.NodesRecord
+public import ConsensusLeanTest.Layers.Check.NodesShown
 public import ConsensusLeanTest.Layers.Check.NodesWrites
 public import ConsensusLeanTest.Layers.Check.Occurs
 public import ConsensusLeanTest.Layers.Check.Plain
@@ -262,6 +265,7 @@ public import ConsensusLeanTest.Layers.Combined.Today
 public import ConsensusLeanTest.Layers.Combined.TodayCalls
 public import ConsensusLeanTest.Layers.Combined.TodayCallsConfirm
 public import ConsensusLeanTest.Layers.Combined.TodayCallsGlue
+public import ConsensusLeanTest.Layers.Combined.TodayCallsRead
 public import ConsensusLeanTest.Layers.Combined.TodayCallsRecovery
 public import ConsensusLeanTest.Layers.Combined.TodayCallsRecoveryProof
 public import ConsensusLeanTest.Layers.Combined.TodayCallsStep

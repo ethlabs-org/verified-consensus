@@ -471,20 +471,28 @@ theorem kept_of (G : Given k c committee rank Φ dom q r) (N : Notes Φ q r) {he
       · rw [show q.renews r v (slotAt t + 1) 1 ((fun v s => r.record (goldilocks k c committee rank Φ dom q) v s (q.renews r)) v (slotAt t)) = w.block from e]; exact w1 w hw
   · exact ok h2 mem
 
-/-- What the claims need: each settled slot is a round, and the locks that are live then are carried, from slot `h` on. -/
-structure Shown (k c : Nat) (committee : Nat → Set V) (rank : B → Nat) (Φ : V → Nat → Limits B) (dom : V → Nat → Set B) (q : Quick V B) (r : Run V B) (head : V → Nat → B) (life g h : Nat) : Prop where
+/-- What the claims need of a run: each settled slot is a round, and what a node holds there is carried, from slot `h` on. -/
+structure Rounds (k c : Nat) (committee : Nat → Set V) (rank : B → Nat) (Φ : V → Nat → Limits B) (dom : V → Nat → Set B) (q : Quick V B) (r : Run V B) (life g h : Nat) : Prop where
   given : Given k c committee rank Φ dom q r
   notes : Notes Φ q r
   round : ∀ s, (q.outcome (wide k c committee rank Φ dom q) r).Settled life g s → Round k c committee rank Φ dom q r s
-  live : ∀ v t, h ≤ slotAt t → (q.display r (goldilocks k c committee rank Φ dom q) head).reads v t → (q.outcome (wide k c committee rank Φ dom q) r).Settled life g (slotAt t) → ∀ X ∈ liveAt k c committee Φ q r (goldilocks k c committee rank Φ dom q) v t, Carried (wide k c committee rank Φ dom q) q r (slotAt t) X ∨ ∃ E ∈ q.all v (slotAt t + 1), X ≤ E.block
-  heads : ∀ v t, (q.display r (goldilocks k c committee rank Φ dom q) head).reads v t → Today.HeadFrom rank r Φ (liveAt k c committee Φ q r (goldilocks k c committee rank Φ dom q) v t) v t (head v t)
+  /-- The locks of a node that is up when it may propose. -/
+  stock : ∀ v s, h ≤ s → (q.outcome (wide k c committee rank Φ dom q) r).Settled life g s → v ∈ r.up s 4 → ∀ L ∈ ((Quick.stock (Today.locks count committee k c) Φ (addsUp k c) q twoProposals r) v s).all, Carried (wide k c committee rank Φ dom q) q r s L.block
+  /-- What a node that counted slot `m` had before the count, and its result. -/
+  counted : ∀ v m, h ≤ m + 1 → (q.outcome (wide k c committee rank Φ dom q) r).Settled life g (m + 1) → v ∈ r.awake m → (∀ L ∈ ((Quick.after (Today.locks count committee k c) Φ (addsUp k c) q twoProposals r) v m ((Quick.stock (Today.locks count committee k c) Φ (addsUp k c) q twoProposals r) v m)).older, Carried (wide k c committee rank Φ dom q) q r (m + 1) L.block) ∧
+    (∀ L ∈ ((Quick.stock (Today.locks count committee k c) Φ (addsUp k c) q twoProposals r) v m).recent, Carried (wide k c committee rank Φ dom q) q r (m + 1) L.block) ∧ ∀ R, r.result v m = some R → Carried (wide k c committee rank Φ dom q) q r (m + 1) R
   near : h ≤ g + 1
   soon : g = 0 ∨ life ≤ 1
+
+/-- The same with a head on paper. -/
+structure Shown (k c : Nat) (committee : Nat → Set V) (rank : B → Nat) (Φ : V → Nat → Limits B) (dom : V → Nat → Set B) (q : Quick V B) (r : Run V B) (head : V → Nat → B) (life g h : Nat) : Prop extends
+    Rounds k c committee rank Φ dom q r life g h where
+  heads : ∀ v t, (q.display r (goldilocks k c committee rank Φ dom q) head).reads v t → Today.HeadFrom rank r Φ (liveAt k c committee Φ q r (goldilocks k c committee rank Φ dom q) v t) v t (head v t)
   /-- What a node confirms early in the first settled slot is in its record after the count of the slot before. -/
   first : (q.outcome (wide k c committee rank Φ dom q) r).Settled life g g → ∀ v, ∀ w ∈ q.all v g, ∀ C ≤ w.block, (Φ v (4 * g + 2)).root ≤ C → C ≤ (fun v s => r.record (goldilocks k c committee rank Φ dom q) v s (q.renews r)) v g
 
-namespace Shown
-variable {head : V → Nat → B} {life g h : Nat} (D : Shown k c committee rank Φ dom q r head life g h)
+namespace Rounds
+variable {life g h : Nat} (D : Rounds k c committee rank Φ dom q r life g h)
 include D
 
 theorem between {n m i : Nat} (hn : (q.outcome (wide k c committee rank Φ dom q) r).Settled life g n) (hm : (q.outcome (wide k c committee rank Φ dom q) r).Settled life g m) (h1 : n ≤ i) (h2 : i ≤ m) : (q.outcome (wide k c committee rank Φ dom q) r).Settled life g i := by
@@ -527,6 +535,32 @@ theorem quiet {n m C v} (hn : (q.outcome (wide k c committee rank Φ dom q) r).S
   ⟨fun R hR => D.kn_one hn hm hC (Or.inl (Or.inr ⟨v, R, hR, le_rfl⟩)), fun w hw => D.kn_one hn hm hC (Or.inr ⟨v, w, hw, le_rfl⟩)⟩
 theorem root_kn {v t n} (hn : (q.outcome (wide k c committee rank Φ dom q) r).Settled life g n) (ht : t ≤ 4 * (n + 1) + 2) : Kn (wide k c committee rank Φ dom q) q r n (Φ v t).root := Or.inl (Or.inl ((D.round n hn).root v t ht))
 
+/-- All live locks of a reader are carried, or from its writes in the slot that has begun. -/
+theorem live {head : V → Nat → B} {v t} (h1 : h ≤ slotAt t) (hv : (q.display r (goldilocks k c committee rank Φ dom q) head).reads v t) : (q.outcome (wide k c committee rank Φ dom q) r).Settled life g (slotAt t) → ∀ X ∈ liveAt k c committee Φ q r (goldilocks k c committee rank Φ dom q) v t, Carried (wide k c committee rank Φ dom q) q r (slotAt t) X ∨ ∃ E ∈ q.all v (slotAt t + 1), X ≤ E.block := by
+  intro hs X hX
+  rcases live_cases hX with ⟨e, hX⟩ | ⟨e, L, hL, rfl⟩ | ⟨m, e, h⟩
+  · have hv : v ∈ r.up (slotAt t) (t - 4 * slotAt t) := hv.1
+    rw [show t - 4 * slotAt t = 5 by omega] at hv
+    exact ((D.round _ hs).locks v hv X hX).imp id fun ⟨E, hE, h⟩ => ⟨E, List.mem_append_left _ hE, h⟩
+  · have hv : v ∈ r.up (slotAt t) (t - 4 * slotAt t) := hv.1
+    rw [show t - 4 * slotAt t = 4 by omega] at hv
+    exact Or.inl (D.stock v _ h1 hs hv L hL)
+  · have hvm : v ∈ r.awake m := by have := hv.2 (by omega); rwa [show slotAt t - 1 = m by omega] at this
+    rw [e] at h1 hs ⊢
+    obtain ⟨c1, c2, c3⟩ := D.counted v m h1 hs hvm
+    have down := fun {Y} h hY => (D.round _ hs).down (X := X) (Y := Y) h hY
+    left
+    rcases h with ⟨L, hL, h⟩ | ⟨L, hL, h⟩ | ⟨w, hw, h⟩ | ⟨R, hR, h⟩
+    · exact down h (c1 L hL)
+    · exact down h (c2 L hL)
+    · exact Or.inr ⟨v, w, hw, h⟩
+    · exact down h (c3 R hR)
+end Rounds
+
+namespace Shown
+variable {head : V → Nat → B} {life g h : Nat} (D : Shown k c committee rank Φ dom q r head life g h)
+include D
+
 /-- What is in the record at some time stays part of what counts. -/
 theorem keeps {v C n p t} (hn : (q.outcome (wide k c committee rank Φ dom q) r).Settled life g n) (hnp : n ≤ p) (hC : Kn (wide k c committee rank Φ dom q) q r n C) (hE : C ≤ (fun v s => r.record (goldilocks k c committee rank Φ dom q) v s (q.renews r)) v p) (hp : p ≤ slotAt t) (ht : (q.outcome (wide k c committee rank Φ dom q) r).Settled life g (slotAt t)) : C ≤ (q.display r (goldilocks k c committee rank Φ dom q) head).kept v t := by
   have G := D.given
@@ -567,7 +601,7 @@ theorem reader_before {v t n} (h : (q.display r (goldilocks k c committee rank �
   have := h.2 (by omega)
   rwa [show slotAt t - 1 = n by omega] at this
 theorem head_ge {v t C} (hv : (q.display r (goldilocks k c committee rank Φ dom q) head).reads v t) (ht : (q.outcome (wide k c committee rank Φ dom q) r).Settled life g (slotAt t)) (h1 : h ≤ slotAt t) (hC : (r.outcome (wide k c committee rank Φ dom q)).AllVoteFor (slotAt t) C ∨ ∃ w ∈ q.all v (slotAt t), C ≤ w.block) : C ≤ head v t :=
-  (D.round _ ht).head rfl hv.1 (D.live v t h1 hv ht) hC (D.heads v t hv)
+  (D.round _ ht).head rfl hv.1 (D.toRounds.live h1 hv ht) hC (D.heads v t hv)
 theorem root_le {v t} (hv : (q.display r (goldilocks k c committee rank Φ dom q) head).reads v t) : (Φ v t).root ≤ head v t := root_le_head (D.heads v t hv)
 
 /-- A reader shows what all voted for in the last slot that it counted. -/
@@ -730,18 +764,19 @@ theorem Slot.round {s : Nat} (T : Slot k c committee rank Φ dom q r s) : Round 
     · exact Or.inl (T.down h (T.holds_carried le_rfl hY))
     · exact Or.inr h
 
+theorem rounds_start (G : Given k c committee rank Φ dom q r) (N : Notes Φ q r) : Rounds k c committee rank Φ dom q r k 0 0 := by
+  have sl : ∀ s, (q.outcome (wide k c committee rank Φ dom q) r).Settled k 0 s → Slot k c committee rank Φ dom q r s := fun s hs => G.slot fun i h => hs.1 i (by omega) h
+  have held : ∀ {v i s} {L : Lock B}, (q.outcome (wide k c committee rank Φ dom q) r).Settled k 0 s → i ≤ s → L ∈ ((Quick.stock (Today.locks count committee k c) Φ (addsUp k c) q twoProposals r) v i).all → Carried (wide k c committee rank Φ dom q) q r s L.block := fun hs hi hL => (sl _ hs).holds_carried hi (Or.inl ⟨_, hL, rfl⟩)
+  refine ⟨G, N, fun s hs => (sl s hs).round, fun v s _ hs _ L hL => held hs le_rfl hL, fun v m _ hs _ => ⟨fun L hL => ?_, fun L hL => held hs (Nat.le_succ m) (Or.inl (Or.inr hL)), fun R hR => Or.inl ((sl _ hs).before m (Nat.lt_succ_self m) R (Or.inl ⟨v, R, hR, le_rfl⟩))⟩, by omega, Or.inl rfl⟩
+  obtain ⟨M, hM, h2, -⟩ := after_older L hL
+  exact (sl _ hs).down h2 (held hs (Nat.le_succ m) (Or.inl (Or.inl hM)))
+
 theorem shown_start (G : Given k c committee rank Φ dom q r) (N : Notes Φ q r) {head : V → Nat → B} (hh : ∀ v t, (q.display r (goldilocks k c committee rank Φ dom q) head).reads v t → Today.HeadFrom rank r Φ (liveAt k c committee Φ q r (goldilocks k c committee rank Φ dom q) v t) v t (head v t)) :
     Shown k c committee rank Φ dom q r head k 0 0 := by
-  have sl : ∀ s, (q.outcome (wide k c committee rank Φ dom q) r).Settled k 0 s → Slot k c committee rank Φ dom q r s := fun s hs => G.slot fun i h => hs.1 i (by omega) h
-  refine ⟨G, N, fun s hs => (sl s hs).round, fun v t _ _ hs X hX => ?_, hh, by omega, Or.inl rfl, fun _ v w hw => ?_⟩
-  · have T := sl _ hs
-    rcases live_from hX with ⟨i, hi, Y, hY, h⟩ | ⟨-, E, hE, h⟩ | ⟨m, e, R, hR, h⟩
-    · exact Or.inl (T.down h (T.holds_carried hi hY))
-    · exact Or.inr ⟨E, List.mem_append_left _ hE, h⟩
-    · exact Or.inl (Or.inl (T.before m (by omega) X (Or.inl ⟨v, R, hR, h⟩)))
-  · unfold Quick.all at hw
-    rw [G.rule.start, G.rule.start] at hw
-    exact (List.not_mem_nil hw).elim
+  refine ⟨rounds_start G N, hh, fun _ v w hw => ?_⟩
+  unfold Quick.all at hw
+  rw [G.rule.start, G.rule.start] at hw
+  exact (List.not_mem_nil hw).elim
 
 end
 
@@ -891,51 +926,47 @@ end
 variable {a j : Nat} {N : B} (hN : Renewal H k committee r f q a j N)
 include hN
 
-theorem shown_renewal {head : V → Nat → B} (gd : ∀ i, g ≤ i → i ≤ a → (q.outcome (wide k c committee rank (lim f K) r.domain q) r).good i)
-    (hh : ∀ v t, (q.display r (goldilocks k c committee rank (lim f K) r.domain q) head).reads v t → Today.HeadFrom rank r (lim f K) (liveAt k c committee (lim f K) q r (goldilocks k c committee rank (lim f K) r.domain q) v t) v t (head v t)) :
-    Shown k c committee rank (lim f K) r.domain q r head 1 a (a + 1) := by
+theorem rounds_renewal (gd : ∀ i, g ≤ i → i ≤ a → (q.outcome (wide k c committee rank (lim f K) r.domain q) r).good i) :
+    Rounds k c committee rank (lim f K) r.domain q r 1 a (a + 1) := by
   have G := S.given
-  have ht := G.chain.tree
   have hja : j ≤ a := hN.time.elim (·.le) fun h => h.1.le
   have hgj := S.age hN.high hN.firm
   have good : ∀ {s}, (q.outcome (wide k c committee rank (lim f K) r.domain q) r).Settled 1 a s → ∀ i, g ≤ i → i ≤ s → (q.outcome (wide k c committee rank (lim f K) r.domain q) r).good i :=
     fun hs i h1 h2 => (Nat.le_total i a).elim (gd i h1) fun h => hs.1 i h h2
   have R : ∀ s, (q.outcome (wide k c committee rank (lim f K) r.domain q) r).Settled 1 a s → Round k c committee rank (lim f K) r.domain q r s := fun s hs => S.round hN hs.2.1 (good hs)
-  refine ⟨G, notes S.runs G, R, fun v t h1 hv hs X hX => ?_, hh, le_rfl, Or.inr le_rfl, fun hs v w hw C hC hr => ?_⟩
-  · have T := R _ hs
-    rcases live_cases hX with ⟨e, hX⟩ | ⟨e, L, hL, rfl⟩ | ⟨m, e, h⟩
-    · have hv : v ∈ r.up (slotAt t) (t - 4 * slotAt t) := hv.1
-      rw [show t - 4 * slotAt t = 5 by omega] at hv
-      exact (T.locks v hv X hX).imp id fun ⟨E, hE, h⟩ => ⟨E, List.mem_append_left _ hE, h⟩
-    · have hv : v ∈ r.up (slotAt t) (t - 4 * slotAt t) := hv.1
-      rw [show t - 4 * slotAt t = 4 by omega] at hv
-      exact Or.inl (S.held_car hN (by omega) (good hs) hv L hL)
-    · have hm : (q.outcome (wide k c committee rank (lim f K) r.domain q) r).Settled 1 a m := ⟨fun i a b => hs.1 i a (by omega), by omega, by omega⟩
-      have hvm : v ∈ r.awake m := by have := hv.2 (by omega); rwa [show slotAt t - 1 = m by omega] at this
-      have Tm := R m hm
-      have next : ∀ {Y}, Carried (wide k c committee rank (lim f K) r.domain q) q r m Y ∨ r.Found m Y → Carried (wide k c committee rank (lim f K) r.domain q) q r (slotAt t) Y := fun hY => by
-        rw [e]; exact Or.inl (Tm.next hY)
-      left
-      rcases h with ⟨L, hL, h⟩ | ⟨L, hL, h⟩ | ⟨w, hw, h⟩ | ⟨R', hR, h⟩
-      · -- an older lock at the vote before
-        have hF' : ∀ i, g ≤ i → i ≤ m → Fol k c H committee rank r f K q i := fun i _ h => S.fol i fun i' h1 h2 => good hm i' h1 (by omega)
-        have hv5 := G.chain.before m 5 6 (by omega) hvm
-        have aw : ∀ i, g ≤ i → i ≤ m → v ∈ r.up i 5 := fun i h1 h2 => h2.lt_or_eq.elim (S.stayed m (fun i h1 h2 => good hm i h1 h2.le) v (G.chain.before m 4 5 (by omega) hv5) i h1) fun h => h ▸ hv5
-        have one := S.lock_one (by omega) hN.high hN.firm (good hm) hF' aw L hL
-        obtain ⟨M, hM, h2, -⟩ := after_older L hL
-        obtain ⟨-, i, h3, -, h4⟩ := stock_firm hM
-        refine next (Or.inl (Tm.down h ?_))
-        by_cases hh : H < f.height L.block
-        · exact Or.inl (hF' m (by omega) le_rfl i h3 _ hh (h4.down h2))
-        · have hle : L.block ≤ N := one.resolve_left fun h => by have := S.runs.tied.grows _ _ h; have := hN.high; omega
-          refine Tm.down hle ?_
-          rcases hja.trans hm.2.1 |>.lt_or_eq with h5 | h5
-          · exact Or.inl (hF' m (by omega) le_rfl j h5 N hN.high hN.firm)
-          · exact hN.time.elim (fun h => absurd h (by omega)) fun h' => Or.inr (by rw [show m = a by omega]; exact h'.2)
-      · obtain ⟨x, hx, h1, -⟩ := (stock_own m).2 L hL
-        exact next (Or.inl (Or.inr ⟨v, x, hx, h.trans h1⟩))
-      · exact Or.inr ⟨v, w, by rw [e]; exact hw, h⟩
-      · exact next (Or.inr ⟨v, R', hR, h⟩)
+  refine ⟨G, notes S.runs G, R, fun v s h1 hs hv L hL => S.held_car hN (by omega) (good hs) hv L hL, fun v m h1 hs hvm => ?_, le_rfl, Or.inr le_rfl⟩
+  have hm : (q.outcome (wide k c committee rank (lim f K) r.domain q) r).Settled 1 a m := ⟨fun i a b => hs.1 i a (by omega), by omega, by omega⟩
+  have Tm := R m hm
+  have next : ∀ {Y}, Carried (wide k c committee rank (lim f K) r.domain q) q r m Y ∨ r.Found m Y → Carried (wide k c committee rank (lim f K) r.domain q) q r (m + 1) Y := fun hY => Or.inl (Tm.next hY)
+  refine ⟨fun L hL => ?_, fun L hL => ?_, fun R' hR => next (Or.inr ⟨v, R', hR, le_rfl⟩)⟩
+  · -- an older lock at the vote before
+    have hF' : ∀ i, g ≤ i → i ≤ m → Fol k c H committee rank r f K q i := fun i _ h => S.fol i fun i' h1 h2 => good hm i' h1 (by omega)
+    have hv5 := G.chain.before m 5 6 (by omega) hvm
+    have aw : ∀ i, g ≤ i → i ≤ m → v ∈ r.up i 5 := fun i h1 h2 => h2.lt_or_eq.elim (S.stayed m (fun i h1 h2 => good hm i h1 h2.le) v (G.chain.before m 4 5 (by omega) hv5) i h1) fun h => h ▸ hv5
+    have one := S.lock_one (by omega) hN.high hN.firm (good hm) hF' aw L hL
+    obtain ⟨M, hM, h2, -⟩ := after_older L hL
+    obtain ⟨-, i, h3, -, h4⟩ := stock_firm hM
+    refine next (Or.inl ?_)
+    by_cases hh : H < f.height L.block
+    · exact Or.inl (hF' m (by omega) le_rfl i h3 _ hh (h4.down h2))
+    · have hle : L.block ≤ N := one.resolve_left fun h => by have := S.runs.tied.grows _ _ h; have := hN.high; omega
+      refine Tm.down hle ?_
+      rcases hja.trans hm.2.1 |>.lt_or_eq with h5 | h5
+      · exact Or.inl (hF' m (by omega) le_rfl j h5 N hN.high hN.firm)
+      · exact hN.time.elim (fun h => absurd h (by omega)) fun h' => Or.inr (by rw [show m = a by omega]; exact h'.2)
+  · obtain ⟨x, hx, h1, -⟩ := (stock_own m).2 L hL
+    exact next (Or.inl (Or.inr ⟨v, x, hx, h1⟩))
+
+theorem shown_renewal {head : V → Nat → B} (gd : ∀ i, g ≤ i → i ≤ a → (q.outcome (wide k c committee rank (lim f K) r.domain q) r).good i)
+    (hh : ∀ v t, (q.display r (goldilocks k c committee rank (lim f K) r.domain q) head).reads v t → Today.HeadFrom rank r (lim f K) (liveAt k c committee (lim f K) q r (goldilocks k c committee rank (lim f K) r.domain q) v t) v t (head v t)) :
+    Shown k c committee rank (lim f K) r.domain q r head 1 a (a + 1) := by
+  have G := S.given
+  have hgj := S.age hN.high hN.firm
+  have good : ∀ {s}, (q.outcome (wide k c committee rank (lim f K) r.domain q) r).Settled 1 a s → ∀ i, g ≤ i → i ≤ s → (q.outcome (wide k c committee rank (lim f K) r.domain q) r).good i :=
+    fun hs i h1 h2 => (Nat.le_total i a).elim (gd i h1) fun h => hs.1 i h h2
+  have D := S.rounds_renewal hN gd
+  have R := D.round
+  refine ⟨D, hh, fun hs v w hw C hC hr => ?_⟩
   · -- what was confirmed early in the slot of the renewal
     obtain ⟨m, rfl⟩ := G.start ⟨v, w, hw, hC⟩
     have T := R _ hs

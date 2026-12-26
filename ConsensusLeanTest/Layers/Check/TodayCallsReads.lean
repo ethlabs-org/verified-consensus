@@ -2,6 +2,7 @@ module
 public import ConsensusLeanTest.Layers.Chain.Output
 public import ConsensusLeanTest.Layers.Check.TodayCallsStep
 public import ConsensusLeanTest.Layers.Check.TodayRecovery
+public import ConsensusLeanTest.Layers.Combined.TodayCallsRead
 public import ConsensusLeanTest.Layers.Combined.TodayCallsRecovery
 import Mathlib.Data.Set.Finite.Lattice
 import Mathlib.Data.Set.Finite.Lemmas
@@ -185,79 +186,16 @@ namespace Consensus.Layers.TodayCalls
 
 open Chain Finality Framed Node
 
-variable {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {k c : Nat}
-  {committee : Nat → Set V} {x : Text V B} {r : Run (goldilocks k c committee x)}
+/-! ## Any protocol -/
 
-/-- `holds_lock`, with the slot of the lock of the chain: it is the last slot whose votes the node
-may read, or the one before. -/
-theorem holds_lock_near (h : r.Follows) (hk : 2 ≤ k) (hc : 2 ≤ c) {u : V} {t : Nat} {L : Lock B}
-    (hL : L ∈ (goldilocks k c committee x).keeper.holds (r.state u t).locks (t / 4)) :
-    ∃ s, s ≤ slotAt t ∧ slotAt t ≤ s + 1 ∧
-      ∃ X ∈ (Pp k c committee x r).holds r.paper u s, L.block ≤ X := by
-  unfold slotAt
-  obtain ⟨i, hi, hl⟩ : ∃ i, (i, L) ∈ (lk r u t).locks ∧ t / 4 ≤ L.last := hL
-  -- a lock of the node after the count of slot `s - 1` that binds a vote in slot `s + 1`
-  have found : ∀ s, s ≤ (t - 2) / 4 → (t - 2) / 4 ≤ s + 1 →
-      ∀ L', (i, L') ∈ (lk r u (4 * s + 2)).locks → s < L'.last → L.block ≤ L'.block →
-        ∃ s, s ≤ (t - 2) / 4 ∧ (t - 2) / 4 ≤ s + 1 ∧
-          ∃ X ∈ (Pp k c committee x r).holds r.paper u s, L.block ≤ X := by
-    intro s h0 h1 L' h2 h3 h4
-    have K := kept h u s
-    refine ⟨s, h0, h1, L'.block, ⟨L', ?_, rfl⟩, h4⟩
-    change L' ∈ (Lk k c committee r).held u (did r u) s
-    rw [← K.held]
-    exact ⟨i, K.old _ h2, h2, h3⟩
-  have empty : ∀ t ≤ 2, ∀ y, y ∉ (lk r u t).locks := fun t ht y hy => by
-    rw [lk_first u t ht] at hy
-    exact hy
-  rcases Nat.lt_or_ge (t % 4) 2 with hd | hd
-  · rcases Nat.eq_zero_or_pos (t / 4) with h0 | h0
-    · exact absurd hi (empty t (by omega) _)
-    · obtain ⟨s, hs⟩ : ∃ s, t / 4 = s + 1 := ⟨t / 4 - 1, by omega⟩
-      obtain ⟨L', h1, h2, h3⟩ := downs u s (t % 4 + 2) (by omega) (i, L)
-        (by rwa [show 4 * s + 2 + (t % 4 + 2) = t by omega])
-      exact found s (by omega) (by omega) L' h1 (by have h3 : L.last = L'.last := h3; omega) h2
-  · obtain ⟨L', h1, h2, h3⟩ := downs u (t / 4) (t % 4 - 2) (by omega) (i, L)
-      (by rwa [show 4 * (t / 4) + 2 + (t % 4 - 2) = t by omega])
-    have h3 : L.last = L'.last := h3
-    rcases hl.lt_or_eq with hl | hl
-    · exact found (t / 4) (by omega) (by omega) L' h1 (by omega) h2
-    -- the last vote that it binds is the one of this slot
-    rcases Nat.eq_zero_or_pos (t / 4) with h0 | h0
-    · exact absurd h1 (empty _ (by omega) _)
-    obtain ⟨s, hs⟩ : ∃ s, t / 4 = s + 1 := ⟨t / 4 - 1, by omega⟩
-    rw [hs, show 4 * (s + 1) + 2 = 4 * s + 6 by omega] at h1
-    rcases down_count h hk hc u s _ h1 with h4 | ⟨L₁, h4, h5, h6⟩
-    · have h4 : s + 2 ≤ L'.last := h4
-      omega
-    · obtain ⟨L₂, h7, h8, h9⟩ := downs u s 3 le_rfl (i, L₁) h4
-      have h6 : L'.last = L₁.last := h6
-      have h9 : L₁.last = L₂.last := h9
-      exact found s (by omega) (by omega) L₂ h7 (by omega) (h2.trans (h5.trans h8))
+section
+variable {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {P : Parts V B} {r : Run P}
 
-/-- **Somebody asks node `v` after `i` calls of step `t + 1`**, in slot `j`: from 2 delays after the
-slot began until its count. The node is up since the slot before began. It may restart later. -/
-structure Reader (r : Run (goldilocks k c committee x)) (v : V) (t i j : Nat) : Prop where
-  slot : 4 * j + 2 ≤ t ∧ t ≤ 4 * j + 5
-  up : v ∈ r.upTo j (t - 4 * j)
-  last : 0 < j → v ∈ r.upTo (j - 1) 6
-  calm : ∀ l < i, (r.step v t)[l]? ≠ some .restart
-
-omit [Finite V] in
+omit [Finite V] [PartialOrder B] [OrderBot B] in
 /-- It was up for the first 2 delays of the slot. -/
 theorem Reader.two {v : V} {t i j : Nat} (R : Reader r v t i j) : v ∈ r.upTo j 2 :=
   have := R.slot
   ⟨fun τ a b => R.up.1 τ a (by omega), fun τ a b => R.up.2 τ a (by omega)⟩
-
-/-- **Nothing that the node knows then is against block `C`.** -/
-structure Fits (r : Run (goldilocks k c committee x)) (v : V) (t i : Nat) (C : B) : Prop where
-  /-- Not its root. -/
-  root : OneChain C (r.within v t i).known.root
-  /-- Not what it knows of finality. -/
-  limits : C ∈ (r.within v t i).known.chains → (r.within v t i).limits.Fits C
-  /-- And no lock that is not expired. -/
-  locks : ∀ L ∈ (goldilocks k c committee x).keeper.holds (r.within v t i).locks (t / 4),
-    OneChain C L.block
 
 /-- **What all voted for has a majority for whoever asks**, unless it is part of the node's root. -/
 theorem Reader.majority {v : V} {t i j : Nat} {C : B} (R : Reader r v t i j) (h : r.Follows)
@@ -318,6 +256,58 @@ theorem grows_count {v : V} {t i j : Nat} (ht : t ≤ 4 * j + 5) :
   rw [within_len (Nat.le_add_left _ i)] at h1
   exact (h1.trans le_rfl ((succ_view (r := r) v t).later t)).grows.trans
     (later_state (r := r) v (by omega : t + 1 ≤ 4 * j + 6)).1.grows
+
+end
+
+variable {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {k c : Nat}
+  {committee : Nat → Set V} {x : Text V B} {r : Run (goldilocks k c committee x)}
+
+/-- `holds_lock`, with the slot of the lock of the chain: it is the last slot whose votes the node
+may read, or the one before. -/
+theorem holds_lock_near (h : r.Follows) (hk : 2 ≤ k) (hc : 2 ≤ c) {u : V} {t : Nat} {L : Lock B}
+    (hL : L ∈ (goldilocks k c committee x).keeper.holds (r.state u t).locks (t / 4)) :
+    ∃ s, s ≤ slotAt t ∧ slotAt t ≤ s + 1 ∧
+      ∃ X ∈ (Pp k c committee x r).holds r.paper u s, L.block ≤ X := by
+  unfold slotAt
+  obtain ⟨i, hi, hl⟩ : ∃ i, (i, L) ∈ (lk r u t).locks ∧ t / 4 ≤ L.last := hL
+  -- a lock of the node after the count of slot `s - 1` that binds a vote in slot `s + 1`
+  have found : ∀ s, s ≤ (t - 2) / 4 → (t - 2) / 4 ≤ s + 1 →
+      ∀ L', (i, L') ∈ (lk r u (4 * s + 2)).locks → s < L'.last → L.block ≤ L'.block →
+        ∃ s, s ≤ (t - 2) / 4 ∧ (t - 2) / 4 ≤ s + 1 ∧
+          ∃ X ∈ (Pp k c committee x r).holds r.paper u s, L.block ≤ X := by
+    intro s h0 h1 L' h2 h3 h4
+    have K := kept h u s
+    refine ⟨s, h0, h1, L'.block, ⟨L', ?_, rfl⟩, h4⟩
+    change L' ∈ (Lk k c committee r).held u (did r u) s
+    rw [← K.held]
+    exact ⟨i, K.old _ h2, h2, h3⟩
+  have empty : ∀ t ≤ 2, ∀ y, y ∉ (lk r u t).locks := fun t ht y hy => by
+    rw [lk_first u t ht] at hy
+    exact hy
+  rcases Nat.lt_or_ge (t % 4) 2 with hd | hd
+  · rcases Nat.eq_zero_or_pos (t / 4) with h0 | h0
+    · exact absurd hi (empty t (by omega) _)
+    · obtain ⟨s, hs⟩ : ∃ s, t / 4 = s + 1 := ⟨t / 4 - 1, by omega⟩
+      obtain ⟨L', h1, h2, h3⟩ := downs u s (t % 4 + 2) (by omega) (i, L)
+        (by rwa [show 4 * s + 2 + (t % 4 + 2) = t by omega])
+      exact found s (by omega) (by omega) L' h1 (by have h3 : L.last = L'.last := h3; omega) h2
+  · obtain ⟨L', h1, h2, h3⟩ := downs u (t / 4) (t % 4 - 2) (by omega) (i, L)
+      (by rwa [show 4 * (t / 4) + 2 + (t % 4 - 2) = t by omega])
+    have h3 : L.last = L'.last := h3
+    rcases hl.lt_or_eq with hl | hl
+    · exact found (t / 4) (by omega) (by omega) L' h1 (by omega) h2
+    -- the last vote that it binds is the one of this slot
+    rcases Nat.eq_zero_or_pos (t / 4) with h0 | h0
+    · exact absurd h1 (empty _ (by omega) _)
+    obtain ⟨s, hs⟩ : ∃ s, t / 4 = s + 1 := ⟨t / 4 - 1, by omega⟩
+    rw [hs, show 4 * (s + 1) + 2 = 4 * s + 6 by omega] at h1
+    rcases down_count h hk hc u s _ h1 with h4 | ⟨L₁, h4, h5, h6⟩
+    · have h4 : s + 2 ≤ L'.last := h4
+      omega
+    · obtain ⟨L₂, h7, h8, h9⟩ := downs u s 3 le_rfl (i, L₁) h4
+      have h6 : L'.last = L₁.last := h6
+      have h9 : L₁.last = L₂.last := h9
+      exact found s (by omega) (by omega) L₂ h7 (by omega) (h2.trans (h5.trans h8))
 
 /-- **How a block fits**: no lock of the chain is against it, no root, and no block with which a
 chain has left a height. -/
