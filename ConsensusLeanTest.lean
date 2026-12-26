@@ -209,6 +209,8 @@ public import ConsensusLeanTest.Layers.Modules.Level.FullGlue
 public import ConsensusLeanTest.Layers.Modules.Level.Nodes
 public import ConsensusLeanTest.Layers.Modules.Level.NodesGlue
 public import ConsensusLeanTest.Layers.Modules.Level.NodesObligations
+public import ConsensusLeanTest.Layers.Modules.Level.NodesWeighted
+public import ConsensusLeanTest.Layers.Modules.Level.NodesWeightedGlue
 public import ConsensusLeanTest.Layers.Modules.Level.Paper
 public import ConsensusLeanTest.Layers.Modules.Level.PaperAnchor
 public import ConsensusLeanTest.Layers.Modules.Level.PaperGlue

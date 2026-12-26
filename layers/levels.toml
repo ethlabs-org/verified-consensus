@@ -144,3 +144,11 @@ text = ["ConsensusLeanTest.Layers.Modules.Level.Full"]
 obligations = ["ConsensusLeanTest.Layers.Modules.Chain.Obligations", "ConsensusLeanTest.Layers.Modules.Feature.SlowLocksObligations", "ConsensusLeanTest.Layers.Modules.Feature.TwoProposalsObligations"]
 proof = ["ConsensusLeanTest.Layers.Modules.Chain.Glue", "ConsensusLeanTest.Layers.Modules.Chain.CombineGlue", "ConsensusLeanTest.Layers.Modules.Feature.SlowLocksGlue", "ConsensusLeanTest.Layers.Modules.Feature.LifetimeGlue", "ConsensusLeanTest.Layers.Modules.Feature.WeightsGlue", "ConsensusLeanTest.Layers.Modules.Level.FullGlue"]
 features = ["weights", "lifetime", "two-proposers"]
+
+[[level]]
+name = "E7-nodes"
+text = ["ConsensusLeanTest.Layers.Modules.Level.NodesWeighted"]
+obligations = ["ConsensusLeanTest.Layers.Modules.Chain.Obligations", "ConsensusLeanTest.Layers.Modules.Feature.SlowLocksObligations", "ConsensusLeanTest.Layers.Modules.Feature.ProposalsObligations", "ConsensusLeanTest.Layers.Modules.Node.Obligations", "ConsensusLeanTest.Layers.Modules.Level.NodesObligations"]
+proof = ["ConsensusLeanTest.Layers.Modules.Chain.Glue", "ConsensusLeanTest.Layers.Modules.Feature.SlowLocksGlue", "ConsensusLeanTest.Layers.Modules.Feature.LifetimeGlue", "ConsensusLeanTest.Layers.Modules.Feature.WeightsGlue", "ConsensusLeanTest.Layers.Modules.Node.Link", "ConsensusLeanTest.Layers.Modules.Node.Glue", "ConsensusLeanTest.Layers.Modules.Level.NodesWeightedGlue"]
+features = ["weights"]
+above = ["node"]
