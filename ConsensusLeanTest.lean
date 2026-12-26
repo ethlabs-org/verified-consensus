@@ -318,6 +318,7 @@ public import ConsensusLeanTest.Layers.Slots.TodayRunMessages
 public import ConsensusLeanTest.Layers.Slots.TodayRunObligations
 public import ConsensusLeanTest.Layers.Slots.TodayRunOrder
 public import ConsensusLeanTest.Layers.Slots.TodayRunReads
+public import ConsensusLeanTest.Layers.Slots.TodayRunResults
 public import ConsensusLeanTest.Layers.Slots.TodayRunSeen
 public import ConsensusLeanTest.Layers.Slots.TodayRunView
 public import ConsensusLeanTest.Layers.Slots.TodayVoting
