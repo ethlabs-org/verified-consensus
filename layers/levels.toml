@@ -85,3 +85,14 @@ features = ["fast-locks"]
 [[feature]]
 name = "fast-locks"
 modules = ["ConsensusLeanTest.Layers.BlankSlate.Voting.Fast"]
+
+[[level]]
+name = "e2"
+text = ["ConsensusLeanTest.Layers.BlankSlate.Levels.E2"]
+obligations = ["ConsensusLeanTest.Layers.BlankSlate.Levels.E2Obligations"]
+proof = ["ConsensusLeanTest.Layers.BlankSlate.Levels.E2Glue"]
+features = ["weights"]
+
+[[feature]]
+name = "weights"
+modules = ["ConsensusLeanTest.Layers.BlankSlate.Voting.Weighted"]

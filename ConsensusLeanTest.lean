@@ -177,6 +177,9 @@ public import ConsensusLeanTest.Layers.BlankSlate.Generic.Occurs
 public import ConsensusLeanTest.Layers.BlankSlate.Levels.E1
 public import ConsensusLeanTest.Layers.BlankSlate.Levels.E1Glue
 public import ConsensusLeanTest.Layers.BlankSlate.Levels.E1Obligations
+public import ConsensusLeanTest.Layers.BlankSlate.Levels.E2
+public import ConsensusLeanTest.Layers.BlankSlate.Levels.E2Glue
+public import ConsensusLeanTest.Layers.BlankSlate.Levels.E2Obligations
 public import ConsensusLeanTest.Layers.BlankSlate.Levels.G1
 public import ConsensusLeanTest.Layers.BlankSlate.Levels.G1Anchor
 public import ConsensusLeanTest.Layers.BlankSlate.Levels.G1Glue
@@ -206,6 +209,7 @@ public import ConsensusLeanTest.Layers.BlankSlate.Voting.OneProposer
 public import ConsensusLeanTest.Layers.BlankSlate.Voting.Rules
 public import ConsensusLeanTest.Layers.BlankSlate.Voting.Slow
 public import ConsensusLeanTest.Layers.BlankSlate.Voting.Unit
+public import ConsensusLeanTest.Layers.BlankSlate.Voting.Weighted
 public import ConsensusLeanTest.MilestoneAxioms
 public import ConsensusLeanTest.Model.Basic
 public import ConsensusLeanTest.Model.Growth
