@@ -14,8 +14,9 @@ public section
 the protocol proofs work. For leaders that observe the family's own participation role
 (`Leaders.Observes`), the system-level table gives the sleepy and the healthy guarantees on every
 run (`SleepyCorrect.of_system`, `HealthyCorrect.of_system`), and each guarantee of `AlwaysRun` that
-it covers on the runs without a forged signature. The witnesses agree in both directions
-(`occurs_of_realizable`, `realizable_of_occurs`). -/
+it covers on the runs without a forged signature. `Occurs` gives the system-level witnesses
+(`realizable_of_occurs`). They give it back together with its two outage fields
+(`OutagesOccur`, `occurs_of_realizable`), which ask for a late message and for a read. -/
 
 namespace Consensus
 
@@ -200,8 +201,25 @@ theorem Realizable.of_withValid {Prog : Type} {S : System V} {X : Progress S Pro
     obtain ⟨r, T, b₀, b₁, u, κ, hv, hl⟩ := h.outageGrowth Δ k h₁
     exact ⟨r, T, b₀, b₁, u, κ, hW r hv, hl⟩
 
-/-- System-level witnesses among the runs `W` give the one-run ones for all regimes `R` that
-contain the clean runs of `W` in the regimes of a fixed validator set. -/
+/-- The two outage fields of `Occurs`. The system-level witnesses do not give them: they ask neither
+for a late message nor for a read. -/
+structure OutagesOccur (L : Leaders F) (K : Advert) (R : Regimes F) (V : Type) [Fintype V]
+    [DecidableEq V] : Prop where
+  outage : ∀ (Δ : Time) (k : Nat), 1 < Δ →
+    ∃ (E : Env V) (rho : Run F E) (T b₀ b₁ : Time) (u : V),
+      CleanAt Δ rho ∧ StaticFaults rho.point ∧ R.outage rho T b₀ b₁ ∧ (k : Time) * Δ ≤ T ∧
+      OutageActive (delays rho K.params.catchUp) (delays rho K.params.recovery) T b₀ b₁ rho.point ∧
+      LateMessage rho b₀ b₁ ∧ ReadsSomething K rho T u
+  outageGrowth : ∀ (Δ : Time) (k : Nat), 1 < Δ →
+    ∃ (E : Env V) (rho : Run F E) (T b₀ b₁ : Time) (u : V) (κ : Time),
+      CleanAt Δ rho ∧ R.outage rho T b₀ b₁ ∧ (k : Time) * Δ ≤ T ∧
+      OutageActive (delays rho K.params.catchUp) (delays rho K.params.recovery) T b₀ b₁ rho.point ∧
+      LateMessage rho b₀ b₁ ∧ ReadsSomething K rho T u ∧ T < κ ∧ u ∈ rho.point.faultyAt κ ∧
+      ∃ w t, b₁ + delays rho K.params.recovery ≤ t ∧ κ ≤ t ∧ t ≤ rho.horizon ∧
+        rho.point.Ready (delays rho K.params.catchUp) w t
+
+/-- System-level witnesses among the runs `W`, with the outage fields, give the one-run ones for all
+regimes `R` that contain the clean runs of `W` in the regimes of a fixed validator set. -/
 theorem occurs_of_realizable_on (hL : L.Observes) {W : (sysOf O F V).Run → Prop}
     (hW : ∀ r, W r → r.2.ExecutionValid)
     (h : Realizable ((sysOf O F V).withValid W) ((L.progress V).withValid W) K.contract)
@@ -210,8 +228,7 @@ theorem occurs_of_realizable_on (hL : L.Observes) {W : (sysOf O F V).Run → Pro
       Healthy L K rho g → R.healthy rho g)
     (sleepy : ∀ {E : Env V} (rho : Run F E), W ⟨E, rho⟩ → ¬ rho.HashCollision →
       Sleepy L K rho → R.sleepy rho)
-    (outage : ∀ {E : Env V} (rho : Run F E) T b₀ b₁, W ⟨E, rho⟩ → ¬ rho.HashCollision →
-      Outage L K rho T b₀ b₁ → R.outage rho T b₀ b₁) : Occurs L K R V where
+    (outages : OutagesOccur L K R V) : Occurs L K R V where
   sleepy cap i Δ h₁ := by
     obtain ⟨⟨E, rho⟩, ⟨⟨hv, hc, hst⟩, ha⟩, ⟨hs, hp, ht⟩⟩ := h.sleepy cap i Δ h₁
     exact ⟨E, rho, ⟨ha, (hW _ hv).toStructuralValid, (hW _ hv).unforged, hc⟩, hst,
@@ -238,24 +255,15 @@ theorem occurs_of_realizable_on (hL : L.Observes) {W : (sysOf O F V).Run → Pro
     exact ⟨E, rho, ⟨ha, (hW _ hv).toStructuralValid, (hW _ hv).unforged, hc⟩,
       ⟨(sysOf_eagerFrom_iff rho g).1 he,
         healthy rho g hv hc ((healthy_iff hL rho g).1 hs), hp⟩, hg⟩
-  outage Δ k h₁ := by
-    obtain ⟨⟨E, rho⟩, T, b₀, b₁, ⟨⟨hv, hc, hst⟩, ha⟩, ho, hact, hk⟩ := h.outage Δ k h₁
-    subst ha
-    exact ⟨E, rho, T, b₀, b₁, ⟨rfl, (hW _ hv).toStructuralValid, (hW _ hv).unforged, hc⟩, hst,
-      outage rho T b₀ b₁ hv hc ((outage_iff hL rho _ _ _).1 ho), hk, hact⟩
-  outageGrowth Δ k h₁ := by
-    obtain ⟨⟨E, rho⟩, T, b₀, b₁, u, κ, hv, hc, ha, ho, hact, hk, hu, hκ, huf, w, t, h3, h4, h5,
-      h6⟩ := h.outageGrowth Δ k h₁
-    subst ha
-    exact ⟨E, rho, T, b₀, b₁, u, κ, ⟨rfl, (hW _ hv).toStructuralValid, (hW _ hv).unforged, hc⟩,
-      outage rho T b₀ b₁ hv hc ((outage_iff hL rho _ _ _).1 ho), hk, hact, hu, hκ, huf, w, t,
-      h3, h5, h4, h6⟩
+  outage := outages.outage
+  outageGrowth := outages.outageGrowth
 
-/-- The system-level witnesses give the one-run ones. -/
+/-- The system-level witnesses give the one-run ones, except for the outage fields. -/
 theorem occurs_of_realizable (hL : L.Observes)
-    (h : Realizable (sysOf O F V) (L.progress V) K.contract) : Occurs L K (regimes L K) V :=
+    (h : Realizable (sysOf O F V) (L.progress V) K.contract)
+    (outages : OutagesOccur L K (regimes L K) V) : Occurs L K (regimes L K) V :=
   occurs_of_realizable_on hL (W := (sysOf O F V).Valid) (fun _ h => h) h
-    (fun _ _ _ _ h => h) (fun _ _ _ h => h) (fun _ _ _ _ _ _ h => h)
+    (fun _ _ _ _ h => h) (fun _ _ _ h => h) outages
 
 /-- The one-run witnesses give the system-level ones: `Occurs` drops nothing. -/
 theorem realizable_of_occurs (hL : L.Observes) (h : Occurs L K (regimes L K) V) :
@@ -282,13 +290,13 @@ theorem realizable_of_occurs (hL : L.Observes) (h : Occurs L K (regimes L K) V) 
     exact ⟨⟨E, rho⟩, ⟨hs₀, hf⟩, hc, ha,
       ⟨(sysOf_eagerFrom_iff rho g).2 he, (healthy_iff hL rho g).2 hs, hp, hg.txLiveActive⟩, hg⟩
   outage Δ k h₁ := by
-    obtain ⟨E, rho, T, b₀, b₁, ⟨ha, hs₀, hf, hc⟩, hst, ho, hk, hact⟩ := h.outage Δ k h₁
+    obtain ⟨E, rho, T, b₀, b₁, -, ⟨ha, hs₀, hf, hc⟩, hst, ho, hk, hact, -⟩ := h.outage Δ k h₁
     subst ha
     exact ⟨⟨E, rho⟩, T, b₀, b₁, ⟨⟨⟨hs₀, hf⟩, hc, hst⟩, rfl⟩, (outage_iff hL rho _ _ _).2 ho,
       hact, hk⟩
   outageGrowth Δ k h₁ := by
-    obtain ⟨E, rho, T, b₀, b₁, u, κ, ⟨ha, hs₀, hf, hc⟩, ho, hk, hact, hu, hκ, huf, w, t, h3, h5, h4,
-      h6⟩ := h.outageGrowth Δ k h₁
+    obtain ⟨E, rho, T, b₀, b₁, u, κ, ⟨ha, hs₀, hf, hc⟩, ho, hk, hact, -, ⟨hu, -⟩, hκ, huf, w, t, h3,
+      h5, h4, h6⟩ := h.outageGrowth Δ k h₁
     subst ha
     exact ⟨⟨E, rho⟩, T, b₀, b₁, u, κ, ⟨hs₀, hf⟩, hc, rfl, (outage_iff hL rho _ _ _).2 ho, hact, hk,
       hu, hκ, huf, w, t, h3, h4, h5, h6⟩
