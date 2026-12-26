@@ -232,7 +232,9 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   forwarded again when it is re-admitted, as a fresh admission. An attestation is forwarded, as an object of its own,
   exactly when the pool did not hold it before the delivery (`newAttestations`); the pool never drops one, so a node
   forwards each attestation in at most one delivery (`attestation_relayed_once`,
-  `ConsensusLeanTest/Goldilocks/Refinement/AttestationForwarding`). The test reads the pool from before the delivery,
+  `ConsensusLeanTest/Goldilocks/Refinement/AttestationForwarding`). In a healthy run that is enough: an attestation
+  that one node receives is in the pool of every honest node within the slow delay
+  (`received_attestation_reaches_healthy`, same file). The test reads the pool from before the delivery,
   since an accepted block's own call already puts its attestations there: against the current pool they would travel
   only inside the block, and a node that refuses the block might never get them. The attestations of an accepted block
   get actual attestation calls; its declared head votes are not objects and get no call. Block-before-payload preserves the block handler's
