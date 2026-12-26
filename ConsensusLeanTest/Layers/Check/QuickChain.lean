@@ -112,10 +112,12 @@ omit [Finite V] in
 theorem wide_follows {rank : B → Nat} (h : r.Follows (goldilocks k c committee rank Φ dom q)) : r.Follows (wide k c committee rank Φ dom q) := level_follows h
 
 /-- What is given. -/
-structure Given (k c : Nat) (committee : Nat → Set V) (way : Way V B) (Φ : V → Nat → Limits B) (dom : V → Nat → Set B) (q : Quick V B) (r : Run V B) : Prop where
+structure Given (k c : Nat) (committee : Nat → Set V) (way : Way V B) (Φ : V → Nat → Limits B) (dom : V → Nat → Set B) (q : Quick V B) (r : Run V B) (lo : Nat := 0) : Prop where
   chain : r.Follows (wider k c committee way Φ dom q)
   rule : q.Rule (Today.locks count committee k c) Φ (addsUp k c) count committee way.ballot r
-  few : ∀ s, 2 * (r.others s).ncard < (committee s).ncard
+  peopled : ∀ s, 0 < (committee s).ncard
+  /-- The others are few from slot `lo` on. Before a chain recovers nothing is known of them. -/
+  few : ∀ s ≥ lo, 2 * (r.others s).ncard < (committee s).ncard
   domain : Domain r dom
   knows : Knows r.has
   finite : ∀ v t, (Φ v t).cross.Finite
@@ -309,19 +311,19 @@ theorem way_vetoes_from {v s X} (hX : X ∈ (wider k c committee way Φ dom q).v
     exact Or.inr ⟨w, hw, h1.trans h2⟩
 
 namespace Given
-variable (G : Given k c committee way Φ dom q r)
+variable {lo : Nat} (G : Given k c committee way Φ dom q r lo)
 include G
 
 theorem counts : Counts (count (V := V)) := Paper.numbersCount V
 theorem counted : r.Counted (wider k c committee way Φ dom q) := countingWorks V B (wider k c committee way Φ dom q) r (Paper.numbersCount V) G.chain
-theorem few' (s) : 2 * count s (r.others s \ r.voters s) < count s (committee s) := by
+theorem few' (s) (hs : lo ≤ s := by omega) : 2 * count s (r.others s \ r.voters s) < count s (committee s) := by
   have := Set.ncard_le_ncard (s := r.others s \ r.voters s) (t := r.others s) (fun _ h => h.1) (Set.toFinite _)
-  have := G.few s
+  have := G.few s hs
   change 2 * (r.others s \ r.voters s).ncard < (committee s).ncard
   omega
-theorem sound (s) : Quick.Sound q r s := quickSound V B _ committee _ Φ _ _ q way.ballot r G.counts
+theorem sound (s) (hs : lo ≤ s := by omega) : Quick.Sound q r s := quickSound V B _ committee _ Φ _ _ q way.ballot r G.counts
   (⟨G.chain.tree, G.chain.start, G.chain.genuine, G.chain.before, G.chain.keeps, G.chain.stores, G.chain.roots, G.chain.climbs, G.chain.joined, G.chain.results, G.chain.asleep, G.chain.onParent, G.chain.votes, G.chain.proposes⟩ :
-    r.Follows (level k c committee way Φ dom q)) G.rule s (G.few' s)
+    r.Follows (level k c committee way Φ dom q)) G.rule s (G.few' s hs)
 theorem start {s X} (h : Quickly q s X) : ∃ n, s = n + 1 := by
   obtain ⟨v, w, hw, -⟩ := h
   cases s with
@@ -329,13 +331,13 @@ theorem start {s X} (h : Quickly q s X) : ∃ n, s = n + 1 := by
   | succ n => exact ⟨n, rfl⟩
 
 /-- A write from before the vote rests on the vote of a voter that came before. -/
-theorem early_voter {v s} {w : Write V B} (hw : w ∈ q v (s + 1) 1) : ∃ x ∈ r.voters (s + 1), w.block ≤ r.vote (s + 1) x ∧ (x, r.vote (s + 1) x) ∈ w.votes.all :=
-  quarters_voter G.counts (G.rule.genuine v _ w (List.mem_append_left _ hw)) (G.few' _) (quick_allowed G.rule w (List.mem_append_left _ hw)).2
+theorem early_voter {v s} {w : Write V B} (hw : w ∈ q v (s + 1) 1) (hs : lo ≤ s + 1 := by omega) : ∃ x ∈ r.voters (s + 1), w.block ≤ r.vote (s + 1) x ∧ (x, r.vote (s + 1) x) ∈ w.votes.all :=
+  quarters_voter G.counts (G.rule.genuine v _ w (List.mem_append_left _ hw)) (G.few' _ hs) (quick_allowed G.rule w (List.mem_append_left _ hw)).2
 
-theorem looked {v s d} {S : Look V B} (h1 : Backed S.all (r.seen v s d)) : heard S.all ⊆ committee s ∧ FewTwice count committee s S.all := by
+theorem looked {v s d} {S : Look V B} (h1 : Backed S.all (r.seen v s d)) (hs : lo ≤ s := by omega) : heard S.all ⊆ committee s ∧ FewTwice count committee s S.all := by
   refine ⟨fun x ⟨X, hX⟩ => G.rule.members s (genuine_of G.chain h1 hX).1, ?_⟩
   have h2 := Set.ncard_le_ncard (s := votedTwice S.all ∩ committee s) (t := r.others s \ r.voters s) (Set.inter_subset_left.trans (h1.twice.trans (twice_others G.chain fun x X hX => ⟨v, d, hX⟩))) (Set.toFinite _)
-  have := G.few' s
+  have := G.few' s hs
   unfold FewTwice
   change 2 * (votedTwice S.all ∩ committee s).ncard < (committee s).ncard
   change 2 * (r.others s \ r.voters s).ncard < (committee s).ncard at this

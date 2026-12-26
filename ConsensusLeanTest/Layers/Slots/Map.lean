@@ -119,13 +119,13 @@ def Members : Prop :=
       (x, X) ∈ w.seen v s d → x ∈ w.voters s ∨ x ∈ w.others s
 
 /-- **A sleepy run has only good slots**: with synchrony throughout and today's committee condition
-at a threshold of a half or more, every slot that the run reaches and that has a committee is
-good. -/
+at a threshold of a half or more, every slot that has a committee and whose votes are due before
+the run ends is good. -/
 def SleepyGood : Prop :=
   ∀ θ : ℚ, 1 / 2 ≤ θ → w.back ≤ 0 → 0 ≤ w.ahead → w.Sends → w.Unforged → w.Voting →
     w.log.PSync w.point 0 →
     w.point.CommitteeSleepyOn w.watched θ 0 w.catchUp w.ahead 0 w.point.horizon →
-    ∀ s, w.time s 6 ≤ w.point.horizon → (w.committee s).Nonempty → w.Good s
+    ∀ s, w.time s 2 ≤ w.point.horizon → (w.committee s).Nonempty → w.Good s
 
 /-- **In a sleepy run transactions reach everybody** (`Chain.Reaches`): what users gave some node
 in an earlier slot, every node that is awake for the 4 delays of a slot has at the start of the
@@ -142,7 +142,7 @@ def HealthyGood : Prop :=
   ∀ (β βK : ℚ) (g : Time), βK ≤ 1 / 2 → w.back ≤ 0 → 0 ≤ w.ahead → 0 ≤ w.catchUp → w.Sends →
     w.Unforged → w.Voting → w.log.PSync w.point g → w.point.HealthyOn β g w.point.horizon →
     w.point.CommitteeHealthyOn w.watched βK (max g 0) w.point.horizon →
-    ∀ s, max g 0 + w.catchUp + 1 ≤ w.time s 0 → w.time s 6 ≤ w.point.horizon →
+    ∀ s, max g 0 + w.catchUp + 1 ≤ w.time s 0 → w.time s 2 ≤ w.point.horizon →
       (w.committee s).Nonempty → w.Good s
 
 /-- **In a healthy run nobody wakes up late**: from `g` on, who is awake 4 delays into a slot was
@@ -173,9 +173,9 @@ before `m` and from `e` on are good, slot `m` is on time, and whoever votes from
 awake in the `k + 1` slots up to `m`. A voter need not have counted the slot right before its
 vote. -/
 structure Outage (k life m e : Nat) : Prop where
-  before : ∀ i < m, w.time i 6 ≤ w.point.horizon → w.Good i
-  last : w.time m 6 ≤ w.point.horizon → w.OnTime m
-  after : ∀ i, e ≤ i → w.time i 6 ≤ w.point.horizon → w.Good i
+  before : ∀ i < m, w.time i 2 ≤ w.point.horizon → w.Good i
+  last : w.time m 2 ≤ w.point.horizon → w.OnTime m
+  after : ∀ i, e ≤ i → w.time i 2 ≤ w.point.horizon → w.Good i
   short : m < e ∧ e ≤ m + life
   binds : 2 ≤ life
   stayed : ∀ s, m < s → s ≤ e → w.time s 2 ≤ w.point.horizon → ∀ v ∈ w.voters s,
@@ -184,7 +184,7 @@ structure Outage (k life m e : Nat) : Prop where
 /-- **The others are fewer than half of the committee**, in every slot that the run reaches. Locks
 that are written fast or given up need it, also during an outage. -/
 def FewOthers : Prop :=
-  ∀ s, w.time s 6 ≤ w.point.horizon → 2 * (w.others s).card < (w.committee s).card
+  ∀ s, w.time s 2 ≤ w.point.horizon → 2 * (w.others s).card < (w.committee s).card
 
 /-- **An outage of the network is an outage of the chain.** Slot `m` is the last whose
 votes have arrived before `b₀`, and slot `e` the first whose votes are cast after `b₁`. Whoever
@@ -196,7 +196,7 @@ def OutageMapped (k life : Nat) : Prop :=
     w.Sends → w.Unforged → w.Voting → w.log.OutageNet w.point b₀ b₁ →
     (∀ δ, 0 ≤ δ → δ ≤ w.back → w.point.CommitteeSleepyOn (fun t => w.watched (max 0 (t - δ))) θ
       w.back w.catchUp w.ahead 0 w.point.horizon) →
-    (∀ s, w.time s 6 ≤ w.point.horizon → (w.committee s).Nonempty) →
+    (∀ s, w.time s 2 ≤ w.point.horizon → (w.committee s).Nonempty) →
     ((4 * (k + life) + 2 : Nat) : Time) * w.point.env.ΔAC ≤ w.catchUp →
     ∀ m e, 2 ≤ life → m < e → e ≤ m + life → w.time m 2 ≤ b₀ → b₁ ≤ w.time e 1 →
       w.Outage k life m e ∧ w.FewOthers

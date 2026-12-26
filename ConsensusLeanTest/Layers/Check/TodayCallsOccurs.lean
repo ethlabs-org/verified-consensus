@@ -797,7 +797,7 @@ theorem follows_run : run.Follows where
     · have h' : t + 1 ≤ 13 := h'
       omega
   genuine := by
-    intro v t s y X _ h
+    intro v t s y X _ _ h
     rcases vote_calls h with ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ <;> exact ⟨Or.inl rfl, fun _ => rfl⟩
   unforged := by
     have key : ∀ {b : Bl} {t : Nat} {u : N2} {p : Nat × Bl}, b = 1 ∧ 4 ≤ t ∨ b = 2 ∧ 11 ≤ t → (u, p) ∈ text.record.leaving b → ∃ t' < t, p ∈ run.signs u t' := by

@@ -24,72 +24,6 @@ namespace Consensus.Layers.Optimistic
 
 open Chain Finality Framed Relation
 
-/-- The limits of all nodes. -/
-abbrev lim {V B : Type} [PartialOrder B] (f : Record V B) (K : V → Nat → Known B) : V → Nat → Limits B := fun v t => (K v t).limits f
-
-/-- What the level gives on every run with few others. -/
-theorem given {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {k c : Nat} {committee : Nat → Set V} {rank : B → Nat} {r : Run V B} {f : Record V B} {justified : B → Option (Nat × B)} {K : V → Nat → Known B} {honest : Set V} {q : Quick V B}
-    (hr : Runs k c committee rank r f justified K honest q) (few : Today.FewOthers committee r) : Given k c committee rank (lim f K) r.domain q r := by
-  let P₀ := goldilocks k c committee rank (lim f K) r.domain q
-  set Φ := fun v t => (K v t).limits f
-  set P := wide k c committee rank Φ r.domain q
-  have hP : r.Follows P := wide_follows hr.chain
-  have hk := hr.tied.knows
-  have ht := hr.chain.tree
-  have hf : ∀ v t, (Φ v t).cross.Finite := fun v t => (hk.finite v t).subset fun _ ⟨_, _, hW, hC⟩ => hk.below v t _ (hr.tied.same v t ▸ hW.1) _ hC
-  have down : ∀ w t (T T' : B), T ≤ T' → q.locked P₀ r w t T' → q.locked P₀ r w t T := fun w t T T' hT h => h.imp (fun ⟨h2, X, hX, h3⟩ => ⟨h2, X, hX, hT.trans h3⟩) fun ⟨h2, L, hL, h3⟩ => ⟨h2, L, hL, hT.trans h3⟩
-  obtain ⟨l0, l1, l2, l3⟩ := lawAt hr.finality hr.tied hr.enough down hr.chain.stores
-  -- a finalized block rests on what is older by one vote, since it was justified first
-  have final : ∀ v s t, t ≤ 4 * s + 2 → ∀ b ∈ r.has v t, ∀ h T, f.final b = some (h, T) → T = ⊥ ∨ ∃ u, ∃ i < s, ∃ X ∈ P.holds r u i, T ≤ X := by
-    intro v s t hts b hb h T hF
-    obtain ⟨u, hu, hv⟩ := honest_in (hr.finality.finalize b h T hF).2.2.2.2 hr.enough
-    obtain ⟨t', h1, b', hq, hs⟩ := hr.finalizes v t b hb h T u hu hv
-    obtain ⟨x, hx, hv'⟩ := honest_in hq hr.enough
-    obtain ⟨t'', h2, w, h3⟩ := hs x hx hv'
-    have : T = ⊥ ∨ Old (q.locked P₀ r) t' T := h3.elim (fun h3 => Or.inr ⟨t'', h2, w, h3⟩) fun h3 => (l1 w t'').imp (fun e => le_bot_iff.1 (h3.trans e.le)) fun ⟨i, h4, u', h5⟩ => ⟨i, by omega, u', down _ _ _ _ h3 h5⟩
-    exact this.imp_right fun h2 => (quick_old h2).1 (by omega)
-  have law : UntilVote Φ P r := by
-    refine ⟨fun v s => ?_, fun v s t hts i hi C hC hu D hD hCD hlocks => ?_, fun v s t hts C hC hv => ?_⟩
-    · rcases hr.tied.root v (4 * s + 2) with h0 | ⟨b, hb, h, hF⟩
-      · exact Or.inl h0
-      · exact final v s _ le_rfl b hb h _ hF
-    · refine l2 v t i hi C hC (fun T hT => ?_) D hD hCD fun T hT hrT => ?_
-      · obtain ⟨u, i, hi, X, hX, h1⟩ := (quick_old hT).1 hts
-        exact one_down ht (hu u i hi X hX) le_rfl h1
-      · obtain ⟨u, i, hi, X, hX, h1⟩ := (quick_old hT).1 hts
-        exact hD X (hlocks u i hi X hX (hrT.trans h1)) T h1
-    · refine l3 v t C hC fun T hT => ?_
-      obtain ⟨u, i, hi, X, hX, h1⟩ := (quick_old hT).1 hts
-      exact h1.trans (hv u i hi X hX)
-  have late : ∀ v s, ∀ t ≤ 4 * s + 2, ∀ i ≤ t, ∀ C, C ∈ r.has v i → r.Uncontested P s C → (∀ u, ∀ w ∈ q.all u s, OneChain C w.block) → (Φ v t).Fits C := by
-    intro v s t hts i hi C hC hu hq
-    have := l2 v t i hi C (Or.inl hC) (fun T hT => ?_) Set.univ (fun _ _ _ _ => trivial) trivial fun _ _ _ => trivial
-    · rwa [inside_univ] at this
-    · rcases (quick_old hT).2 hts with ⟨u, i, hi, X, hX, h1⟩ | ⟨w, L, hL, h1⟩
-      · exact one_down ht (hu u i hi X hX) le_rfl h1
-      · exact one_down ht (hq w L hL) le_rfl h1
-  -- what a node knows at a write rules out no more than what it knows at full delays
-  have atWrite : ∀ v s d, d = 1 ∨ d = 2 → ∀ w ∈ q v (s + 1) d, ∀ C, C ∈ r.has v (4 * (s + 1)) → (∀ T, Old (q.locked P₀ r) (4 * (s + 1) + d) T → OneChain C T) → w.limits.Fits C := by
-    intro v s d hd w hw C hC one
-    obtain ⟨N, hN, e, -⟩ := hr.moments v (s + 1) d hd w hw
-    have signed : ∀ b ∈ N.chains, ∀ e T, Record.Passed (twoThirds V B) (f.leaving b) (e, T) → T = ⊥ ∨ Old (q.locked P₀ r) (4 * (s + 1) + d) T := fun b hb e T => l0 v _ b e T (hN.blocks.2 hb)
-    have := fitsKnown hr.finality hr.tied.grows hr.tied.justifies ((hk.finite v _).subset hN.blocks.2) hN.below (hN.root.elim Or.inl fun ⟨b, hb, h, hF⟩ => signed b hb h _ (hr.finality.finalize b h _ hF).2.2.2.1)
-      hN.pair signed (hN.blocks.1 hC) one (D := Set.univ) trivial fun _ _ _ => trivial
-    rw [inside_univ] at this
-    exact e ▸ this
-  refine ⟨hP, hr.quick, few, (domains V B P r hP hk).1, hk, hf, law, late, fun v s w hw C hC hu hq => ?_, fun v s w hw C hC hu => ?_, fun v s w hw x hx => ?_⟩
-  · refine atWrite v s 2 (Or.inr rfl) w hw C hC fun T hT => ?_
-    rcases (quick_old hT).2 le_rfl with ⟨u, i, hi, X, hX, h1⟩ | ⟨u, w', hw', h1⟩
-    · exact one_down ht (hu u i hi X hX) le_rfl h1
-    · exact one_down ht (hq u w' hw') le_rfl h1
-  · refine atWrite v s 1 (Or.inl rfl) w hw C hC fun T hT => ?_
-    obtain ⟨u, i, hi, X, hX, h1⟩ := (quick_old hT).1 le_rfl
-    exact one_down ht (hu u i hi X hX) le_rfl h1
-  · obtain ⟨d, hd, hw⟩ : ∃ d, (d = 1 ∨ d = 2) ∧ w ∈ q v (s + 1) d := (List.mem_append.1 hw).elim (fun h => ⟨1, Or.inl rfl, h⟩) fun h => ⟨2, Or.inr rfl, h⟩
-    obtain ⟨N, hN, -, e⟩ := hr.moments v (s + 1) d hd w hw
-    rw [e] at hx
-    exact hr.chain.stores v _ _ (by omega) (hN.blocks.2 hx.2.1)
-
 section
 variable {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {k c g H : Nat} {committee : Nat → Set V} {rank : B → Nat}
   {r : Run V B} {f : Record V B} {justified : B → Option (Nat × B)} {K : V → Nat → Known B} {honest : Set V} {q : Quick V B}
@@ -148,7 +82,7 @@ theorem locked_rest {w t} {X : B} (h : q.locked (goldilocks k c committee rank (
 structure Setting (k c g H : Nat) (committee : Nat → Set V) (rank : B → Nat) (r : Run V B) (f : Record V B)
     (justified : B → Option (Nat × B)) (K : V → Nat → Known B) (honest : Set V) (q : Quick V B) : Prop where
   runs : Runs k c committee rank r f justified K honest q
-  given : Given k c committee rank (lim f K) r.domain q r
+  given : Given k c committee rank (lim f K) r.domain q r g
   few : 3 * {v | f.Offends v}.ncard < Nat.card V
   stayed : ∀ s, (∀ i, g ≤ i → i < s → (q.outcome (wide k c committee rank (lim f K) r.domain q) r).good i) → ∀ v ∈ r.up s 4, ∀ i, g ≤ i → i < s → v ∈ r.up i 5
   old : ∀ v, ∀ b ∈ r.has v (4 * g + 2), f.height b ≤ H
@@ -169,7 +103,7 @@ theorem knowing (v : V) (t : Nat) : Knowing f justified r (K v t) v t := by
   have same := h.same v t
   exact ⟨same.le, fun b hb a ha => same ▸ h.knows.below v t b (same ▸ hb) a ha, (h.root v t).imp id fun ⟨b, hb, h⟩ => ⟨b, same ▸ hb, h⟩, fun p hp => let ⟨b, hb, h⟩ := h.pair v t p hp; ⟨b, same ▸ hb, h⟩⟩
 
-theorem turn {i} (h : (q.outcome (wide k c committee rank (lim f K) r.domain q) r).good i) : Turn k c committee rank (lim f K) r.domain q r i := { S.given with good := h.1, arrive := h.2 }
+theorem turn {i} (h : (q.outcome (wide k c committee rank (lim f K) r.domain q) r).good i) (hi : g ≤ i := by omega) : Turn k c committee rank (lim f K) r.domain q r i g := { S.given with from' := hi, good := h.1, arrive := h.2 }
 
 /-! ## What finality rests on -/
 
@@ -231,7 +165,7 @@ theorem quick_has {j X} (h : Quickly q j X) : ∃ u, X ∈ r.has u (4 * j + 2) :
     unfold ThreeQuarters at h3
     rw [Set.not_nonempty_iff_eq_empty.1 hn, Set.empty_inter] at h3
     have h4 : 3 * (committee (n + 1)).ncard ≤ 4 * (∅ : Set V).ncard := h3
-    have := G.few (n + 1)
+    have := G.peopled (n + 1)
     rw [Set.ncard_empty] at h4
     omega
   exact ⟨u, G.knows.below u _ Y (G.blocks u n w hw _ hY) X (h.trans hLY)⟩
@@ -246,7 +180,7 @@ theorem age {j X} (hX : H < f.height X) (h : Firm k committee r q j X) : g ≤ j
 /-! ## One good slot -/
 
 section
-variable {i : Nat} (T : Turn k c committee rank (lim f K) r.domain q r i) (hF : Fol k c H committee rank r f K q i)
+variable {i : Nat} (T : Turn k c committee rank (lim f K) r.domain q r i g) (hF : Fol k c H committee rank r f K q i)
 include T hF
 
 theorem rest_car {t X} (ht : t ≤ 4 * (i + 1) + 1) (hX : H < f.height X) (h : Rest k committee r q t X) : Carried (wide k c committee rank (lim f K) r.domain q) q r i X := by
@@ -338,7 +272,7 @@ end
 /-! ## Locks against a firm block are given up -/
 
 /-- Half of the committee opposes a block against `X`, if three quarters backed `X` and the node has their votes. -/
-theorem give_quick {j v X t} (T : Turn k c committee rank (lim f K) r.domain q r j) (hX : Quickly q j X) (hv : v ∈ r.up j 3) {L : Look V B} (ht : 4 * j + 3 ≤ t) (hr : (K v t).root ≤ X) (h1 : (r.look v j 3 t).resolved ⊆ L.resolved) (h2 : r.seen v j 3 ⊆ L.all) (M : Lock B) :
+theorem give_quick {j v X t} (T : Turn k c committee rank (lim f K) r.domain q r j g) (hX : Quickly q j X) (hv : v ∈ r.up j 3) {L : Look V B} (ht : 4 * j + 3 ≤ t) (hr : (K v t).root ≤ X) (h1 : (r.look v j 3 t).resolved ⊆ L.resolved) (h2 : r.seen v j 3 ⊆ L.all) (M : Lock B) :
     OneChain X (givingUp count committee j L M).block := by
   have hh := T.quick_heavy hX hv ht hr h1 h2
   change OneChain X (highestUpTo _ M.block)
@@ -358,7 +292,7 @@ theorem give_quick {j v X t} (T : Turn k c committee rank (lim f K) r.domain q r
   omega
 
 /-- The same if half of the committee supported `X` at the node that found it. -/
-theorem give_half {j u v X} (T : Turn k c committee rank (lim f K) r.domain q r j) (hu : u ∈ r.awake j) (hv : v ∈ r.up j 5) (hr : (K v (4 * j + 5)).root ≤ X)
+theorem give_half {j u v X} (T : Turn k c committee rank (lim f K) r.domain q r j g) (hu : u ∈ r.awake j) (hv : v ∈ r.up j 5) (hr : (K v (4 * j + 5)).root ≤ X)
     (hh : (committee j).ncard ≤ 2 * (support (r.look u j 2 (4 * j + 6)).resolved (r.seen u j 6) X).ncard) (M : Lock B) :
     OneChain X (givingUp count committee j (r.used twoProposals v j) M).block := by
   have G := S.given
@@ -420,9 +354,9 @@ theorem firm_solid {j i X} (hji : j ≤ i) (hX : H < f.height X) (hf : Firm k co
   rcases hji.eq_or_lt with rfl | h
   · exact hf.solid
   · exact Or.inl (Or.inl (hF j h X hX hf))
-theorem solid_one {i X} (T : Turn k c committee rank (lim f K) r.domain q r i) (hX : Carried (wide k c committee rank (lim f K) r.domain q) q r i X ∨ r.Found i X) : ∀ Y, Carried (wide k c committee rank (lim f K) r.domain q) q r i Y → OneChain X Y := fun _ hY => hX.elim (fun h => T.carried_one h hY) fun h => T.found_carried h hY
+theorem solid_one {i X} (T : Turn k c committee rank (lim f K) r.domain q r i g) (hX : Carried (wide k c committee rank (lim f K) r.domain q) q r i X ∨ r.Found i X) : ∀ Y, Carried (wide k c committee rank (lim f K) r.domain q) q r i Y → OneChain X Y := fun _ hY => hX.elim (fun h => T.carried_one h hY) fun h => T.found_carried h hY
 /-- Such blocks of one slot are on one chain, if one is above height `H`. -/
-theorem both_one {i X Y} (T : Turn k c committee rank (lim f K) r.domain q r i) (hF : Fol k c H committee rank r f K q i) (hh : H < f.height X) (hX : Carried (wide k c committee rank (lim f K) r.domain q) q r i X ∨ r.Found i X) (hY : Carried (wide k c committee rank (lim f K) r.domain q) q r i Y ∨ r.Found i Y) : OneChain X Y :=
+theorem both_one {i X Y} (T : Turn k c committee rank (lim f K) r.domain q r i g) (hF : Fol k c H committee rank r f K q i) (hh : H < f.height X) (hX : Carried (wide k c committee rank (lim f K) r.domain q) q r i X ∨ r.Found i X) (hY : Carried (wide k c committee rank (lim f K) r.domain q) q r i Y ∨ r.Found i Y) : OneChain X Y :=
   T.solid_one (fun _ => S.root_one T hF (by omega) hh (S.solid_one T hX)) hX hY
 
 /-- **No lock is against a firm block above height `H`** once a node has voted after it. -/
@@ -535,7 +469,7 @@ variable {a j : Nat} {N : B} (hN : Renewal H k committee r f q a j N)
 include hN
 
 /-- **Each good slot is a round then.** -/
-theorem round {s} (has : a ≤ s) (hs : ∀ i, g ≤ i → i ≤ s → (q.outcome (wide k c committee rank (lim f K) r.domain q) r).good i) : Round k c committee rank (lim f K) r.domain q r s := by
+theorem round {s} (has : a ≤ s) (hs : ∀ i, g ≤ i → i ≤ s → (q.outcome (wide k c committee rank (lim f K) r.domain q) r).good i) : Round k c committee rank (lim f K) r.domain q r s g := by
   have G := S.given
   have ht := G.chain.tree
   have hgj := S.age hN.high hN.firm
@@ -643,7 +577,7 @@ theorem held_car {s v} (has : a < s) (hs : ∀ i, g ≤ i → i ≤ s → (q.out
 theorem final_one {s C n} (has : a ≤ s) (hC : Carried (wide k c committee rank (lim f K) r.domain q) q r s C ∨ r.Found s C) (hs : ∀ i, g ≤ i → i ≤ max s n → (q.outcome (wide k c committee rank (lim f K) r.domain q) r).good i) {u t b e F} (ht : t ≤ 4 * n + 10) (hb : b ∈ r.has u t) (hF : f.final b = some (e, F)) : OneChain C F := by
   have G := S.given
   have ht' := G.chain.tree
-  have R : ∀ i, a ≤ i → i ≤ max s n → Round k c committee rank (lim f K) r.domain q r i := fun i h1 h2 => S.round hN h1 fun i' h3 h4 => hs i' h3 (by omega)
+  have R : ∀ i, a ≤ i → i ≤ max s n → Round k c committee rank (lim f K) r.domain q r i g := fun i h1 h2 => S.round hN h1 fun i' h3 h4 => hs i' h3 (by omega)
   have hgj := S.age hN.high hN.firm
   have hja : j ≤ a := hN.time.elim (·.le) fun h => h.1.le
   have Rs := R s has (by omega)
@@ -683,13 +617,20 @@ theorem renewal_of {Φ : V → Nat → Limits B} {dom : V → Nat → Set B} {a 
     exact ⟨a, _, hh, Or.inr ⟨v₀, x, hx, h1⟩, Or.inr ⟨rfl, v₀, x, hx, h1⟩⟩
   · rw [stock_new] at hL; exact hL.elim
 
-/-- **Recovery.** -/
-theorem recovers : Recovers V B k c := by
-  intro committee rank r f justified K honest q g H a P o hr few off hren
-  have S : Setting k c g H committee rank r f justified K honest q := ⟨hr, given hr few, off, hren.stayed, hren.old⟩
-  obtain ⟨j, N, hN⟩ := renewal_of hren.raised
-  have gd : ∀ {n}, o.GoodFrom a n → ∀ i, g ≤ i → i ≤ n → o.good i := fun hn i h1 h2 => (Nat.le_total i a).elim (fun h => hren.good i h1 h) fun h => hn i h h2
-  have R : ∀ s, o.Settled 1 a s → Round k c committee rank (lim f K) r.domain q r s := fun s hs => S.round hN hs.2.1 (gd hs.1)
+theorem Setting.Renewal.mono {a a' j : Nat} {N : B} (h : Setting.Renewal H k committee r f q a j N) (ha : a ≤ a') : Setting.Renewal H k committee r f q a' j N :=
+  ⟨h.high, h.firm, (Nat.lt_or_ge j a').imp id fun h1 => by
+    have := h.time
+    obtain rfl : a = a' := by omega
+    exact h.time.resolve_left (by omega)⟩
+
+/-- **From the renewal on the chain has recovered.** -/
+theorem Setting.recovered (S : Setting k c g H committee rank r f justified K honest q) {a j : Nat} {N : B} (hN : Setting.Renewal H k committee r f q a j N) :
+    let P := goldilocks k c committee rank (lim f K) r.domain q
+    let o := q.outcome P r
+    o.GoodFrom g a → Today.Recovered f P r a (o := o) ∧ q.Safe o 1 a ∧ q.Live P.size committee o 1 (a + 1) := by
+  intro P o good
+  have gd : ∀ {n}, o.GoodFrom a n → ∀ i, g ≤ i → i ≤ n → o.good i := fun hn i h1 h2 => (Nat.le_total i a).elim (fun h => good i h1 h) fun h => hn i h h2
+  have R : ∀ s, o.Settled 1 a s → Round k c committee rank (lim f K) r.domain q r s g := fun s hs => S.round hN hs.2.1 (gd hs.1)
   obtain ⟨s1, s2, s3⟩ := round_claims (k := k) (c := c) (committee := committee) (rank := rank) (Φ := lim f K) (dom := r.domain) (q := q) (r := r) (life := 1) (g := a) R
   refine ⟨⟨s1, s3, fun v s C hs hC n hn u t ht b hb ⟨e, F⟩ hF => ?_⟩, s2, fun s p Q hs hon ho hq v hv hv' => ?_⟩
   · refine S.final_one hN hs.2.1 ((R s hs).confirmed hC) (fun i h1 h2 => ?_) ht hb hF
@@ -697,11 +638,18 @@ theorem recovers : Recovers V B k c := by
     · exact gd hn i h1 (by omega)
     · exact gd hs.1 i h1 (by omega)
   · have h1 := hs.2.1
-    have hs' : o.Settled 1 a s := ⟨fun i a b => (Nat.lt_or_ge i (_ + 1)).elim (fun h => hren.good i (by
+    have hs' : o.Settled 1 a s := ⟨fun i a b => (Nat.lt_or_ge i (_ + 1)).elim (fun h => good i (by
       have := S.age hN.high hN.firm
       have := hN.time
       omega) (by omega)) fun h => hs.1 i h b, by omega, by omega⟩
     exact (R s hs').fast ho hon hq hv hv' (S.held_car hN (by omega) (gd hs'.1) (S.given.chain.before s 4 6 (by omega) hv))
+
+/-- **Recovery.** -/
+theorem recovers : Recovers V B k c := by
+  intro committee rank r f justified K honest q g H a P o hr some few off hren
+  have S : Setting k c g H committee rank r f justified K honest q := ⟨hr, given_from hr (fun s => (Set.ncard_pos (Set.toFinite _)).2 (some s)) few, off, hren.stayed, hren.old⟩
+  obtain ⟨j, N, hN⟩ := renewal_of hren.raised
+  exact S.recovered hN hren.good
 end
 
 end Consensus.Layers.Optimistic

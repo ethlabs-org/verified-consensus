@@ -1,6 +1,6 @@
 module
 public import ConsensusLeanTest.Layers.Slots.TodayRunHealthy
-public import ConsensusLeanTest.Layers.Slots.TodayRunShownProof
+public import ConsensusLeanTest.Layers.Slots.TodayRunRecoveryEarly
 import ConsensusLean.Lemmas.Blocks.Facts
 import ConsensusLean.Lemmas.Tactic.Linarith
 
@@ -8,15 +8,17 @@ public section
 
 /-! # The healthy guarantees of today's available output: the proof
 
-By the heal point a healthy run is `Sure` of what everybody votes for, and everybody votes for what
-nodes show (`settles`). `TodayRunReadSafe` makes this `ReadySafe` and `TxLive`. -/
+By the heal point outputs are on one chain and only grow (`settles`), and from some slot before on
+all nodes show the blocks of leaders (`mended`). `TodayRunReadSafe` makes this `ReadySafe` and
+`TxLive`. Each is proved for both settings of the switch, in `TodayRunShownProof` and in
+`TodayRunRecoveryEarly`. -/
 
 namespace Consensus.Layers.Slots.TodayRun
 
 open Consensus Model Shape Blocks Goldilocks Goldilocks.AsChainShape Goldilocks.Simulation
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V} {S : Setup}
-  {rho : Run (compiled (goldilocks S)) E} {hn : 1 ≤ Fintype.card V}
+  {rho : Run (compiled (goldilocks S)) E} {hn : 1 ≤ Fintype.card V} {on : Bool}
 
 /-- A healthy run with leaders until the heal point, in the words of `LedRun`. -/
 private theorem ledRun {A : ContractAssumptions S} {X : (goldilocksAdvert A).Idx} {gst : Time}
@@ -57,8 +59,31 @@ theorem catch_up {A : ContractAssumptions S} :
   push_cast
   linarith
 
+/-- **A healthy run is mended in time**, with either setting of the switch. -/
+theorem mended {A : ContractAssumptions S} {X : (goldilocksAdvert A).Idx} {gst W : Time}
+    {s₀ : Nat} (hc : Clean S rho on) (hW : 4 * E.ΔAC ≤ W) (h : LedRun S rho A X gst s₀) :
+    ∃ _ : Ordered S rho hn, ∃ a, InTime S rho A X gst s₀ a on ∧
+      Mended S rho hn (delays rho (goldilocksAdvert A).params.catchUp) W s₀ a on := by
+  cases on with
+  | false => exact mended_off hc hW h
+  | true => exact mended_early hc hW h
+
+/-- **By the heal point outputs are on one chain and only grow**, from the count of some slot `p`
+on. -/
+theorem settles {A : ContractAssumptions S} {X : (goldilocksAdvert A).Idx} {gst : Time}
+    {s₀ : Nat} (hc : Clean S rho on) (h : LedRun S rho A X gst s₀) :
+    ∃ _ : Ordered S rho hn, ∃ a p, InTime S rho A X gst s₀ a on ∧
+      4 * p ≤ 4 * s₀ + 32 * S.k + 44 * (X.1 : Nat) + 24 * S.δt + 5 * A.signGap + slack on ∧
+        time E (4 * p + 7) ≤ healFrom (goldilocksAdvert A) rho .available X gst ∧ a < p ∧
+          Mended S rho hn (delays rho (goldilocksAdvert A).params.catchUp) (4 * E.ΔAC) s₀ a on ∧
+            Steady S rho hn (delays rho (goldilocksAdvert A).params.catchUp) (4 * E.ΔAC) 0
+              (p + 1) on := by
+  cases on with
+  | false => exact settles_off hc h
+  | true => exact settles_early hc h
+
 /-- **Transactions reach every ready reader.** -/
-theorem engineHealthyLive : EngineHealthyLive S rho := by
+theorem engineHealthyLive : EngineHealthyLive S rho on := by
   intro A cap X gst hcap hc h hled x t t' hx ht hz v hv
   obtain ⟨e1, e2⟩ := same_cap (S := S) (rho := rho) (A := A) (X := X) gst hcap
   replace hled := e1 _ _ hled
@@ -71,12 +96,12 @@ theorem engineHealthyLive : EngineHealthyLive S rho := by
     have := le_max_right t (healFrom (goldilocksAdvert A) rho .available X gst)
     exact le_trans (by linarith) hz
   obtain ⟨s₀, L⟩ := ledRun h (PatternRecurrence.mono hled le_rfl h3) h3
-  obtain ⟨o, a, p, ha, -, -, -, H, -⟩ := settles (hn := hn) hc L
-  exact H.sure.txLive (brings_healed L H hled le_rfl) catch_up
+  obtain ⟨o, a, ha, H⟩ := mended (hn := hn) hc le_rfl L
+  exact H.toServed.txLive (brings_healed L H hled le_rfl) catch_up
     ((time_le (by omega)).trans ha.2) x t t' hx ht hz v hv
 
 /-- **Users who are ready read a safe ledger.** -/
-theorem engineHealedSafe : EngineHealedSafe S rho := by
+theorem engineHealedSafe : EngineHealedSafe S rho on := by
   intro A cap X gst hcap hc h hled
   obtain ⟨e1, e2⟩ := same_cap (S := S) (rho := rho) (A := A) (X := X) gst hcap
   rw [e2] at hled ⊢
@@ -95,8 +120,8 @@ theorem engineHealedSafe : EngineHealedSafe S rho := by
         have hσ : rho.cutTime (n + 1) = e.time := by simp only [Model.Run.cutTime, he]
         exact hσ.trans_le (hc.valid.in_horizon e (List.mem_of_getElem? he)).2
     obtain ⟨s₀, L⟩ := ledRun h hled (hh.trans hz)
-    obtain ⟨o, a, p, -, -, h2, h3, H, F⟩ := settles (hn := hn) hc L
-    exact H.sure.readySafe F (by omega) catch_up (.inr ((time_le (by omega)).trans h2))
+    obtain ⟨o, a, p, -, -, h2, -, -, F⟩ := settles (hn := hn) hc L
+    exact F.readySafe catch_up (.inr ((time_le (by omega)).trans h2))
   exact ⟨fun u v i j hi => (safe v i hi).1 u v i j hi, fun v i j hi => (safe v i hi).2 v i j hi⟩
 
 end Consensus.Layers.Slots.TodayRun

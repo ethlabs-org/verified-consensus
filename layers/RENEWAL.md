@@ -61,7 +61,8 @@ The reset comes from `Generic.exists_reset_within`. Its premises, in words:
 
 `EngineLive` (`Slots/TodayRunRecoveryLive`, proved): after recovery, what users gave to awake honest nodes by the start of
 slot `s` is on the chain of a block that every awake node confirms from the count of slot `s + X` on, so within `4X + 10`
-delays. This is about what nodes confirm. What they show in between is not covered yet.
+delays. This is about what nodes confirm. `EngineShownLive` (`Slots/TodayRunShown`, proved) says it of what they show.
+Both hold with optimistic confirmation on or off (`Slots/TodayRunCorrect`).
 
 ## How long it takes
 

@@ -365,8 +365,9 @@ structure Follows : Prop where
   /-- After a time at which a node is not up, nothing reaches it before it restarts. -/
   sleeps : ∀ v t, ¬ r.up v t → r.own v t = none ∧
     (r.calls v (t + 1) = [] ∧ ¬ r.up v (t + 1) ∨ ∃ l, r.calls v (t + 1) = .restart :: l)
-  /-- **What is assumed of messages**: only members vote, and signatures are not forged. -/
-  genuine : ∀ v t s x X, t ≤ 4 * s + 6 → .vote s x X ∈ r.calls v t →
+  /-- **What is assumed of messages**: only members vote, and signatures are not forged. This is
+  about votes that come after their slot began. A node ignores earlier ones. -/
+  genuine : ∀ v t s x X, 4 * s < t → t ≤ 4 * s + 6 → .vote s x X ∈ r.calls v t →
     (x ∈ r.voters s ∨ x ∈ r.others s) ∧ (x ∈ r.voters s → X = r.vote s x)
   /-- A block brings a vote for finality of an honest validator only after it was signed. This
   holds also for a node's own block. -/

@@ -5,6 +5,7 @@ import ConsensusLeanTest.Layers.Check.TodayCallsStep
 import ConsensusLeanTest.Layers.Check.TodayFinalityProof
 import ConsensusLeanTest.Layers.Check.TodayRecovery
 import ConsensusLeanTest.Layers.Combined.TodayCallsRecoveryProof
+import ConsensusLeanTest.Layers.Slots.TodayRunCorrect
 import ConsensusLeanTest.Layers.Slots.TodayRunEngine
 import ConsensusLeanTest.Layers.Slots.TodayRunGood
 import ConsensusLeanTest.Layers.Slots.TodayRunGrows
@@ -170,7 +171,7 @@ theorem engineFinalLive : EngineFinalLive S rho := by
   obtain ⟨a', hg', ha', hP⟩ := TodayCalls.renewed_paper hk hc2 hV hf half members_in few hren
   obtain ⟨runs, ref, -⟩ := TodayCalls.nodesRun V (Name S rho hn) S.k S.c _ (text S rho hn) _
     hk hc2 hV hf half
-  have ha1 := ha.1
+  have ha1 : 4 * a ≤ _ + 50 := ha.1
   have hgst : gst + E.ΔAC ≤ time E (4 * s₀) := by
     have h1 : max gst 0 + ((19 : Nat) : Time) * E.ΔAC + 1 ≤ time E (4 * s₀) := L.ready
     have := le_max_left gst 0
@@ -255,7 +256,8 @@ theorem engineFinalLive : EngineFinalLive S rho := by
         hv.1 (rho.point.faultyAt_mono hτ hf)
       exact ⟨hh _ h1, fun τ h3 h4 => h.2.1.2 v τ (h2.trans h3) ((le_trans h4 h1).trans hz)
         (hh _ (le_trans h4 h1))⟩)
-  obtain ⟨-, -, after⟩ := Today.recovers_after _ _ _ _ _ _ _ s₀ H a' runs members_in few hP
+  obtain ⟨-, -, after⟩ := Today.recovers_after _ _ _ _ _ _ _ s₀ H a' runs
+    (members_in (on := false)) few hP
   have F := after (n + 3 * m) ⟨ref.goodFrom fun i h1 h2 => good i (by omega) h2, by omega,
     .inr (by omega)⟩
   have hmem : (p 3, Q 3) ∈ (healthyRun S rho hn A (4 * E.ΔAC)).leaders (n + 3 * m + 1) := by

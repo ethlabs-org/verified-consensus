@@ -85,7 +85,7 @@ theorem time_lt_succ (T : Nat) : time E T < time E (T + 1) := by
   have := time_step (E := E) T
   linarith [E.ΔAC_pos]
 
-private theorem Before.succ (h : Before S rho hn y T j) : Before S rho hn y (T + 1) j :=
+theorem Before.succ (h : Before S rho hn y T j) : Before S rho hn y (T + 1) j :=
   .inl (h.elim (fun h => h.trans (time_lt_succ T)) fun h => h.1.trans_lt (time_lt_succ T))
 
 /-- The cuts of step `T + 1` are those between two ticks. -/
@@ -148,7 +148,7 @@ theorem before_of_lt_tick (hc : Clean S rho on)
     · exact .inr ⟨h', restart_of_tick hc hℓ ht h hj (h'.trans hT.symm)⟩
 
 /-- There is a first cut after all that comes before a tick. -/
-private theorem exists_boundary (hc : Clean S rho on) (T : Nat) {b : Nat}
+theorem exists_boundary (hc : Clean S rho on) (T : Nat) {b : Nat}
     (hb : ∀ j, b ≤ j → (simTraceAt S rho hn).IsCall y j → ¬ Before S rho hn y T j) :
     ∃ a ≤ b, (∀ j < a, (simTraceAt S rho hn).IsCall y j → Before S rho hn y T j) ∧
       ∀ j, a ≤ j → (simTraceAt S rho hn).IsCall y j → ¬ Before S rho hn y T j := by
@@ -569,14 +569,14 @@ theorem state_up (hu : (run S rho hn c W η on).up v T) :
     rfl
   | succ T => exact ite_eq_left hu
 
-private theorem state_down (hu : ¬ (run S rho hn c W η on).up v T) :
+theorem state_down (hu : ¬ (run S rho hn c W η on).up v T) :
     (run S rho hn c W η on).state v T = beforeAct S rho hn (on := on) c W η v T := by
   cases T with
   | zero => rfl
   | succ T => exact ite_eq_right hu
 
 omit [Ordered S rho hn] in
-private theorem state_same {y : Fin (Fintype.card V)} {a b : Nat} (hab : a ≤ b)
+theorem state_same {y : Fin (Fintype.card V)} {a b : Nat} (hab : a ≤ b)
     (h : ∀ j, a ≤ j → j < b → ¬ (simTraceAt S rho hn).IsCall y j) :
     (simTraceAt S rho hn).state y b = (simTraceAt S rho hn).state y a := by
   induction b, hab using Nat.le_induction with
@@ -587,7 +587,7 @@ private theorem state_same {y : Fin (Fintype.card V)} {a b : Nat} (hab : a ≤ b
 
 omit [Ordered S rho hn] in
 /-- A cut that comes before a tick is not between a block and the chain part. -/
-private theorem not_between (hc : Clean S rho on) {y : Fin (Fintype.card V)} {a : Nat}
+theorem before_apart (hc : Clean S rho on) {y : Fin (Fintype.card V)} {a : Nat}
     (h1 : ∀ j < a, (simTraceAt S rho hn).IsCall y j → Before S rho hn y T j)
     (h2 : ∀ j, a ≤ j → (simTraceAt S rho hn).IsCall y j → ¬ Before S rho hn y T j) :
     ¬ Between S rho hn y a := by
@@ -673,7 +673,7 @@ theorem agree_within (hc : Clean S rho on) (ho : CallsAgree S rho hn on)
       rw [upToCut_eq (Nat.zero_le a) fun j _ h hcj hi =>
         ((inStep_iff hi.1).1 hi).1 (a1 j h hcj)]
       rfl
-    refine (agree_cuts hc ho (not_between hc a1 a2) ?_ hab (fun j h h' hcj => (inStep_iff ?_).2
+    refine (agree_cuts hc ho (before_apart hc a1 a2) ?_ hab (fun j h h' hcj => (inStep_iff ?_).2
       ⟨a2 j h hcj, h1 j h' hcj⟩) fun j ℓ h h' hℓ ht => ?_).1 hb
     · rw [hup]
       exact base.later (by omega) (by omega)
@@ -713,7 +713,7 @@ theorem agree_pre (hc : Clean S rho on) (hs : StartAgrees S rho hn on)
     have h := agree_within hc ho ih h1 (fun j hj hcj hb => h2 j hj hcj hb.succ)
       (fun j ℓ hℓ _ he => by
         by_contra hj
-        exact h2 j (not_lt.1 hj) ⟨_, hℓ⟩ (.inl (he ▸ time_lt_succ T))) (not_between hc h1 h2)
+        exact h2 j (not_lt.1 hj) ⟨_, hℓ⟩ (.inl (he ▸ time_lt_succ T))) (before_apart hc h1 h2)
     rw [← step_eq (c := c) (W := W) (η := η) hc fun j hj hcj hi =>
       h2 j hj hcj ((inStep_iff hi.1).1 hi).2] at h
     exact h

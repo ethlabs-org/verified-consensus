@@ -37,7 +37,7 @@ open Consensus Model Shape Blocks Goldilocks Goldilocks.AsChainShape Goldilocks.
 open Chain
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V} {S : Setup}
-  {rho : Run (compiled (goldilocks S)) E} {hn : 1 ≤ Fintype.card V}
+  {rho : Run (compiled (goldilocks S)) E} {hn : 1 ≤ Fintype.card V} {on : Bool}
 
 /-! ## The slots are good -/
 
@@ -66,7 +66,7 @@ theorem watched_eq : committee (shapeLeaders S) rho = Today.watched S rho := by
   cases S.vote.participationKind <;> rfl
 
 /-- **The slots of a healthy run are good.** -/
-theorem healthyGood : HealthyGood S rho hn := by
+theorem healthyGood : HealthyGood S rho hn on := by
   intro _ A X gst W s₀ hc hW h s hs hz
   have hv : rho.ExecutionValid := ⟨hc.valid, hc.signed⟩
   have hΔ := E.ΔAC_pos
@@ -74,7 +74,7 @@ theorem healthyGood : HealthyGood S rho hn := by
     change 6 * E.ΔAC ≤ ((19 : Nat) : Time) * E.ΔAC
     push_cast
     linarith
-  refine (goodRead _ W 0 hc s hz).2.2 (World.healthyGood (w := today S rho _ W 0)
+  refine (goodReadWith _ W 0 hc s hz).2.2 (World.healthyGood (w := today S rho _ W 0)
     (goldilocksAdvert A).params.β (goldilocksAdvert A).params.βK gst
     (le_refl ((1 : ℚ) / 2)) le_rfl (by
       change 0 ≤ W
@@ -94,7 +94,7 @@ theorem healthyGood : HealthyGood S rho hn := by
 /-! ## Few offend -/
 
 /-- **An honest validator does not offend.** -/
-private theorem offends_faulty [Ordered S rho hn] (hc : Clean S rho) {v : V}
+private theorem offends_faulty [Ordered S rho hn] (hc : Clean S rho on) {v : V}
     (h : (text S rho hn).record.Offends v) : v ∈ rho.faultyAt rho.horizon := by
   by_contra hh
   obtain ⟨b, b', e, T, T', hne, ⟨x, ⟨-, B, -, ⟨hB, -⟩, hx⟩, p, hp, h1⟩,
@@ -115,7 +115,7 @@ private theorem offends_faulty [Ordered S rho hn] (hc : Clean S rho) {v : V}
     exact hne (h4 ▸ e ▸ rfl)
 
 /-- **Few validators offend in a healthy run.** -/
-theorem fewOffend : FewOffend S rho hn := by
+theorem fewOffend : FewOffend S rho hn on := by
   intro _ A gst W hc h
   have hf : 3 * (rho.faultyAt rho.horizon).card < Fintype.card V := by
     have h1 : ((rho.faultyAt rho.horizon).card : ℚ) < 1 / 3 * (Fintype.card V : ℚ) := h.2.1.1
@@ -126,7 +126,7 @@ theorem fewOffend : FewOffend S rho hn := by
   · refine lt_of_le_of_lt (Nat.mul_le_mul_left 3 ?_) hf
     rw [← Set.ncard_coe_finset]
     exact Set.ncard_le_ncard fun v hv => offends_faulty hc hv
-  · have e : (healthyRun S rho hn A W).honestᶜ = ↑(rho.faultyAt rho.horizon) :=
+  · have e : (healthyRun S rho hn A W on).honestᶜ = ↑(rho.faultyAt rho.horizon) :=
       Set.ext fun v => not_not
     rw [e, Set.ncard_coe_finset]
     omega
@@ -139,7 +139,7 @@ variable [Ordered S rho hn] {c W η : Time}
 
 omit [Ordered S rho hn] in
 /-- The height of a block that a node has is the one that the node reads. -/
-private theorem height_eq (hc : Clean S rho) {y : Fin (Fintype.card V)} {i : Nat} {t : Time}
+private theorem height_eq (hc : Clean S rho on) {y : Fin (Fintype.card V)} {i : Nat} {t : Time}
     (h0 : 0 ≤ t) (hle : ∀ k < i, (simTraceAt S rho hn).time k ≤ t)
     (hy : y ∈ honestKeysAt S rho t) {A : Blk (params (E := E) S hn)}
     (hA : A ∈ ((simTraceAt S rho hn).state y i).fg.tree) :
@@ -153,7 +153,7 @@ variable {H s₀ : Nat} (hold : ∀ y i t, 0 ≤ t → y ∈ honestKeysAt S rho 
 include hold
 
 /-- Genesis is not above height `H`. -/
-private theorem height_bot (hc : Clean S rho) {y : Fin (Fintype.card V)} {t : Time} (h0 : 0 ≤ t)
+private theorem height_bot (hc : Clean S rho on) {y : Fin (Fintype.card V)} {t : Time} (h0 : 0 ≤ t)
     (hy : y ∈ honestKeysAt S rho t) : (text S rho hn).record.height ⊥ ≤ H := by
   have hy := (simTraceAt_goldilocksRun S rho hn ⟨hc.valid, hc.signed⟩).antitone h0 hy
   have hB := (tree_zero S rho hn y _).2 rfl
@@ -164,12 +164,12 @@ private theorem height_bot (hc : Clean S rho) {y : Fin (Fintype.card V)} {t : Ti
 
 /-- **No node has a block above height `H` until slot `s₀` is over**, also a faulty one: it got all
 that it has while it was honest. -/
-private theorem old_blocks (hc : Clean S rho) {y : Fin (Fintype.card V)} {t : Time} (h0 : 0 ≤ t)
+private theorem old_blocks (hc : Clean S rho on) {y : Fin (Fintype.card V)} {t : Time} (h0 : 0 ≤ t)
     (hy : y ∈ honestKeysAt S rho t) (v : V) :
-    ∀ b ∈ ((run S rho hn c W η).state v (4 * s₀ + 2)).known.chains,
+    ∀ b ∈ ((run S rho hn c W η on).state v (4 * s₀ + 2)).known.chains,
       (text S rho hn).record.height b ≤ H := by
   intro b hb
-  have hf := (TodayCalls.fine (r := run S rho hn c W η) v (4 * s₀ + 2)).1.came b hb
+  have hf := (TodayCalls.fine (r := run S rho hn c W η on) v (4 * s₀ + 2)).1.came b hb
   rcases hf with ⟨hτ, rfl | ⟨τ, e, h⟩⟩
   · exact height_bot hold hc h0 hy
   obtain ⟨B, k, hB, hb, hk⟩ := block_accepted h
@@ -196,7 +196,7 @@ variable [Ordered S rho hn] {c W η : Time} {v : V} {t i : Nat} {l : AC.Lock}
 
 /-- If the two nodes agree, a lock that matters has one here on the same block or above. -/
 theorem lock_of {n : NodeState (goldilocksNode (params (E := E) S hn))} {T : Nat}
-    {m : TodayCalls.State (protocol S rho hn c W η)} (h : Agree c W η n T m)
+    {m : TodayCalls.State (protocol S rho hn c W η on)} (h : Agree c W η n T m)
     (hl : l ∈ n.ac.locks) (he : (T - 1) / 4 ≤ l.expiry) (hne : (⟨l.block⟩ : Name S rho hn) ≠ ⊥)
     (hF : (⟨n.fg.F.root⟩ : Name S rho hn) ≤ ⟨l.block⟩) :
     ∃ j L, (j, L) ∈ Node.LockState.locks m.locks ∧ L.last = l.expiry ∧
@@ -223,8 +223,8 @@ theorem upToCut_prefix {T a b : Nat} (hab : a ≤ b) :
     · exact ⟨l, by rw [upToCut_out h, hl]⟩
 
 /-- The calls of a step before a cut are the first calls of the step. -/
-theorem step_prefix (hc : Clean S rho) :
-    ∃ l, (run S rho hn c W η).step v t = upToCut S rho hn v (t + 1) i ++ l := by
+theorem step_prefix (hc : Clean S rho on) :
+    ∃ l, (run S rho hn c W η on).step v t = upToCut S rho hn v (t + 1) i ++ l := by
   obtain ⟨l, hl⟩ := upToCut_prefix (S := S) (rho := rho) (hn := hn) (v := v) (T := t + 1)
     (le_max_left i (cutMap S rho hn rho.events.length))
   have hstep := step_eq (c := c) (W := W) (η := η) (T := t) (v := v) hc
@@ -234,17 +234,17 @@ theorem step_prefix (hc : Clean S rho) :
   exact ⟨l, hstep.trans hl⟩
 
 /-- The state here at a cut within a step is one between two calls. -/
-theorem fold_within (hc : Clean S rho) :
+theorem fold_within (hc : Clean S rho on) :
     (upToCut S rho hn v (t + 1) i).foldl (TodayCalls.State.take (t + 1))
-        ((run S rho hn c W η).state v t) =
-      (run S rho hn c W η).within v t (upToCut S rho hn v (t + 1) i).length := by
+        ((run S rho hn c W η on).state v t) =
+      (run S rho hn c W η on).within v t (upToCut S rho hn v (t + 1) i).length := by
   obtain ⟨l, hl⟩ := step_prefix (c := c) (W := W) (η := η) (v := v) (t := t) (i := i) hc
   unfold TodayCalls.Run.within
   rw [hl, List.take_left]
 
 /-- **A lock that the engine's node has stored at some cut** is one that the node here holds in the
 same step or the one before, on the same block or above. -/
-private theorem lock_here (hc : Clean S rho)
+private theorem lock_here (hc : Clean S rho on)
     (h1 : time E t ≤ (simTraceAt S rho hn).time i)
     (h2 : (simTraceAt S rho hn).time i < time E (t + 1))
     (hr : ∀ k, (simTraceAt S rho hn).RestartAt (rho.ownKey v) k →
@@ -253,8 +253,8 @@ private theorem lock_here (hc : Clean S rho)
     (hne : (⟨l.block⟩ : Name S rho hn) ≠ ⊥)
     (hF : (⟨((simTraceAt S rho hn).state (rho.ownKey v) i).fg.F.root⟩ : Name S rho hn) ≤ ⟨l.block⟩)
     (hb : ¬ Between S rho hn (rho.ownKey v) i) :
-    ∃ t' ≤ t, ∃ j, ∃ L ∈ (protocol S rho hn c W η).keeper.holds
-      ((run S rho hn c W η).within v t' j).locks (t' / 4),
+    ∃ t' ≤ t, ∃ j, ∃ L ∈ (protocol S rho hn c W η on).keeper.holds
+      ((run S rho hn c W η on).within v t' j).locks (t' / 4),
         (⟨l.block⟩ : Name S rho hn) ≤ L.block := by
   have mono {j k : Nat} (h : j ≤ k) := simTraceAt_time_mono S rho hn hc.valid h
   have hpre := agree_pre (c := c) (W := W) (η := η) (v := v) hc (startAgrees S rho hn)
@@ -278,7 +278,7 @@ private theorem lock_here (hc : Clean S rho)
     cases t with
     | zero => exact ⟨0, le_rfl, 0, L, ⟨j, h5, h6 ▸ he⟩, h7⟩
     | succ t =>
-      refine ⟨t, t.le_succ, ((run S rho hn c W η).step v t).length, L, ⟨j, ?_, by omega⟩, h7⟩
+      refine ⟨t, t.le_succ, ((run S rho hn c W η on).step v t).length, L, ⟨j, ?_, by omega⟩, h7⟩
       unfold TodayCalls.Run.within
       rw [List.take_length]
       exact h5
@@ -296,7 +296,7 @@ private theorem time_add (m n : Nat) : time E (m + n) = time E m + (n : Time) * 
 /-- **Slots up to the bound of `TodayRenews`, and `X` more, are over by the heal point.** -/
 theorem by_heal {A : ContractAssumptions S} {X : (goldilocksAdvert A).Idx} {gst : Time}
     {s₀ n : Nat} (h : LedRun S rho A X gst s₀)
-    (hle : n ≤ 32 * S.k + 44 * (X.1 : Nat) + 24 * S.δt + 5 * A.signGap + 57) :
+    (hle : n ≤ 32 * S.k + 44 * (X.1 : Nat) + 24 * S.δt + 5 * A.signGap + 68) :
     time E (4 * s₀ + n) ≤ healFrom (goldilocksAdvert A) rho .available X gst := by
   have hk := S.two_le_k
   have hΔ := E.ΔAC_pos
@@ -312,11 +312,22 @@ theorem by_heal {A : ContractAssumptions S} {X : (goldilocksAdvert A).Idx} {gst 
   push_cast at h1 ⊢
   linarith [Int.lt_add_one_iff.1 (show time E (4 * s₀) < max gst 0 + 23 * E.ΔAC + 1 by linarith)]
 
+/-- The slot in which a lock that is held at time `t` renews the chain. -/
+private theorem renewal_slot (on : Bool) {s₀ t N : Nat} (h1 : s₀ < t / 4)
+    (h2 : t ≤ 4 * s₀ + (N + 51) + 1) : ∃ a, s₀ ≤ a ∧ t ≤ 4 * a + (if on then 3 else 5) ∧
+      4 * a ≤ 4 * s₀ + N + slack on ∧ 4 * a + 6 ≤ 4 * s₀ + N + 58 := by
+  cases on with
+  | false => exact ⟨(t - 2) / 4, by omega, show t ≤ 4 * ((t - 2) / 4) + 5 by omega,
+      show 4 * ((t - 2) / 4) ≤ 4 * s₀ + N + 50 by omega, by omega⟩
+  | true => exact ⟨t / 4, by omega, show t ≤ 4 * (t / 4) + 3 by omega,
+      show 4 * (t / 4) ≤ 4 * s₀ + N + 52 by omega, by omega⟩
+
 /-- The run is renewed in time, not before slot `s₀`. -/
 theorem renews [Ordered S rho hn] {A : ContractAssumptions S}
-    {X : (goldilocksAdvert A).Idx} {gst W : Time} {s₀ : Nat} (hc : Clean S rho)
+    {X : (goldilocksAdvert A).Idx} {gst W : Time} {s₀ : Nat} (hc : Clean S rho on)
     (hW : 4 * E.ΔAC ≤ W) (h : LedRun S rho A X gst s₀) :
-    ∃ H a, s₀ ≤ a ∧ InTime S rho A X gst s₀ a ∧ (healthyRun S rho hn A W).Renewed s₀ H a := by
+    ∃ H a, s₀ ≤ a ∧ InTime S rho A X gst s₀ a on ∧
+      RenewedIn on (healthyRun S rho hn A W on) s₀ H a := by
   have hv : rho.ExecutionValid := ⟨hc.valid, hc.signed⟩
   have hΔ : 1 ≤ E.ΔAC := E.ΔAC_pos
   obtain ⟨_, hV, -, -⟩ := engineRuns (S := S) (rho := rho) (hn := hn)
@@ -397,8 +408,7 @@ theorem renews [Ordered S rho hn] {A : ContractAssumptions S}
       rw [e]
       exact ⟨hh, fun u h1 h2 => (hawake ((hready (by omega)).trans h1) h2
         ((time_le (by omega)).trans hhor) hh).2⟩
-    have hrun := ((goodRead _ W 0 hc ((t - 1) / 4) ((time_le (E := E) (by omega)).trans hhor)).1 _
-      (by omega)).ge hup
+    have hrun := (upTo_eq _ W 0 hc ((time_le (E := E) (by omega)).trans hhor)).ge hup
     obtain ⟨ℓ, hℓ, -⟩ := id hk
     obtain ⟨x, hx⟩ := callsOf_restart S rho hn hk
     refine hrun.2 t (by omega) (by omega) ((mem_calls S rho hn).2
@@ -407,8 +417,8 @@ theorem renews [Ordered S rho hn] {A : ContractAssumptions S}
     exact ⟨by linarith, le_rfl⟩
   -- the node here holds it too
   obtain ⟨t', ht', j, L, hL, hBL⟩ : ∃ t' ≤ t, ∃ j, ∃ L ∈ (protocol S rho hn
-      (delays rho (goldilocksAdvert A).params.catchUp) W 0).keeper.holds
-        ((healthyRun S rho hn A W).within v t' j).locks (t' / 4),
+      (delays rho (goldilocksAdvert A).params.catchUp) W 0 on).keeper.holds
+        ((healthyRun S rho hn A W on).within v t' j).locks (t' / 4),
           (⟨l.block⟩ : Name S rho hn) ≤ L.block := by
     by_cases hb : Between S rho hn (rho.ownKey v) i
     swap
@@ -427,28 +437,44 @@ theorem renews [Ordered S rho hn] {A : ContractAssumptions S}
     · rintro ⟨k, C', rfl, hk⟩
       obtain ⟨ℓ, hℓ, -⟩ := accept_next hc hk
       exact hnac ℓ hℓ
-  have hfin : time E (4 * ((t - 2) / 4) + 6) ≤ healFrom (goldilocksAdvert A) rho .available X gst :=
+  obtain ⟨a, a1, a2, a3, a4⟩ := renewal_slot on (N := 32 * S.k + 40 * (X.1 : Nat) + 24 * S.δt +
+    5 * A.signGap) hs₀ (by omega)
+  have hX := X.1.pos
+  have hfin : time E (4 * a + 6) ≤ healFrom (goldilocksAdvert A) rho .available X gst :=
     (time_le (E := E) (by omega)).trans (by_heal h le_rfl)
-  refine ⟨H, (t - 2) / 4, by omega, ⟨by omega, hfin⟩, ⟨fun s h1 h2 => healthyGood A X gst W s₀ hc hW
-    h s h1 ((time_le (by omega)).trans (hfin.trans h.reached)), ?_, old_blocks hold hc h0 hy,
-      v, t', by omega, j, L, hL, hHB.trans_le (hV.grows _ _ hBL)⟩⟩
+  have good : ∀ s, s₀ ≤ s → s ≤ a → (outcomeOf on (healthyRun S rho hn A W on)).good s :=
+    fun s h1 h2 => healthyGood A X gst W s₀ hc hW h s h1
+      ((time_le (by omega)).trans (hfin.trans h.reached))
   -- nobody honest sleeps
-  intro s _ u hu s' h1 h2
-  obtain ⟨hu, -, hz⟩ := hu.1 (4 * s + 4) (by omega) le_rfl
-  refine .inl (((goodRead _ W 0 hc s' ((time_le (E := E) (by omega)).trans hz)).1 5
-    (by omega)).ge ?_)
-  have h5 : time E (4 * s' + 5) ≤ time E (4 * s + 4) := time_le (by omega)
-  exact ⟨(hawake (hready (by omega)) h5 hz hu).1, fun t h3 h4 =>
-    (hawake ((hready (by omega : 4 * s₀ ≤ 4 * s' + 0)).trans h3) (h4.trans h5) hz hu).2⟩
+  have stayed : ∀ s, ∀ u ∈ (healthyRun S rho hn A W on).upTo s 4, ∀ s', s₀ ≤ s' → s' < s →
+      u ∈ (healthyRun S rho hn A W on).upTo s' 5 := by
+    intro s u hu s' h1 h2
+    obtain ⟨hu, -, hz⟩ := hu.1 (4 * s + 4) (by omega) le_rfl
+    refine (upTo_eq _ W 0 hc ((time_le (E := E) (by omega)).trans hz)).ge ?_
+    have h5 : time E (4 * s' + 5) ≤ time E (4 * s + 4) := time_le (by omega)
+    exact ⟨(hawake (hready (by omega)) h5 hz hu).1, fun t h3 h4 =>
+      (hawake ((hready (by omega : 4 * s₀ ≤ 4 * s' + 0)).trans h3) (h4.trans h5) hz hu).2⟩
+  have old := old_blocks (c := delays rho (goldilocksAdvert A).params.catchUp) (W := W) (η := 0)
+    hold hc h0 hy
+  refine ⟨H, a, a1, ⟨by omega, hfin⟩, ?_⟩
+  cases on with
+  | false =>
+    have a2 : t ≤ 4 * a + 5 := a2
+    exact ⟨good, fun s _ u hu s' h1 h2 => .inl (stayed s u hu s' h1 h2), old, v, t', by omega, j, L,
+      hL, hHB.trans_le (hV.grows _ _ hBL)⟩
+  | true =>
+    have a2 : t ≤ 4 * a + 3 := a2
+    exact ⟨good, fun s _ u hu s' h1 h2 => .inl (stayed s u hu s' h1 h2), old, v, t', by omega, j, L,
+      hL, hHB.trans_le (hV.grows _ _ hBL)⟩
 
 /-- **A healthy run of today's engine is renewed in time.** -/
-theorem engineRenews : EngineRenews S rho hn := fun _ _ _ _ _ hc hW h =>
+theorem engineRenews : EngineRenews S rho hn on := fun _ _ _ _ _ hc hW h =>
   let ⟨H, a, _, h⟩ := renews hc hW h
   ⟨H, a, h⟩
 
 /-- Without a look-back only committee members vote or count among the others. -/
 theorem members_in [Ordered S rho hn] {c W : Time} (s : Nat) :
-    (run S rho hn c W 0).voters s ∪ (run S rho hn c W 0).others s ⊆
+    (run S rho hn c W 0 on).voters s ∪ (run S rho hn c W 0 on).others s ⊆
       ↑((today S rho c W 0).committee s) := by
   rintro x (hx | hx)
   · exact ((World.mem_voters _).1 hx).1
@@ -462,18 +488,13 @@ theorem recovers_from {A : ContractAssumptions S} {X : (goldilocksAdvert A).Idx}
     {s₀ : Nat} (hc : Clean S rho) (hW : 4 * E.ΔAC ≤ W) (h : LedRun S rho A X gst s₀) :
     ∃ _ : Ordered S rho hn, let r := healthyRun S rho hn A W
       ∃ a ≥ s₀, InTime S rho A X gst s₀ a ∧ r.Recovered a ∧
-        ∀ s ≥ a, time E (4 * s + 6) ≤ rho.horizon → r.outcome.good s := by
+        ∀ s ≥ a, time E (4 * s + 2) ≤ rho.horizon → r.outcome.good s := by
   obtain ⟨o, hv, hf, -⟩ := engineRuns (S := S) (rho := rho) (hn := hn) _ W 0 hc hW (.inl le_rfl)
   obtain ⟨H, a, hs, ha, hren⟩ := renews (hn := hn) hc hW h
   obtain ⟨h1, h2⟩ := fewOffend A gst W hc h.healthy
   exact ⟨o, a, hs, ha, TodayCalls.recovers _ _ _ s₀ H a (params (E := E) S hn).two_le_k
     (params (E := E) S hn).two_le_c hv hf h2 members_in h1 hren,
       fun s hs' hz => healthyGood A X gst W s₀ hc hW h s (hs.trans hs') hz⟩
-
-/-- **A healthy run of today's engine recovers in time.** -/
-theorem engineRecovers : EngineRecovers S rho hn := fun _ _ _ _ _ hc hW h =>
-  let ⟨o, a, _, h⟩ := recovers_from hc hW h
-  ⟨o, a, h⟩
 
 end Consensus.Layers.Slots.TodayRun
 
@@ -488,7 +509,4 @@ set_option linter.style.longLine false
 
 /-- info: 'Consensus.Layers.Slots.TodayRun.engineRenews' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Consensus.Layers.Slots.TodayRun.engineRenews
-
-/-- info: 'Consensus.Layers.Slots.TodayRun.engineRecovers' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Consensus.Layers.Slots.TodayRun.engineRecovers
 end

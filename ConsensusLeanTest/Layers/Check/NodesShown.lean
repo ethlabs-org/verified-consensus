@@ -26,7 +26,7 @@ noncomputable abbrev kept (r : TodayCalls.Run (nodes k c committee x)) (v : V) (
   C ≤ (r.within v t i).known.root ∨ (Oc r).AllVoteFor j C ∨ ∃ t₀ i₀ w, confirmed r v t₀ i₀ = some w ∧ (t₀ < t ∨ t = t₀ ∧ i₀ + 1 ≤ i) ∧ j ≤ t₀ / 4 ∧ C ≤ w.block
 
 namespace Sure
-variable {life g h : Nat} (D : Sure r life g h)
+variable {life g h lo : Nat} (D : Sure r life g h lo)
 include D
 
 theorem count_known {v n C} (hn : (Oc r).Settled life g n) (hC : r.outcome.confirms v n C) : Car r n C ∨ r.paper.Found n C :=
@@ -104,7 +104,7 @@ theorem at_once {v t₀ i₀ w t i j H} (hw : confirmed r v t₀ i₀ = some w) 
     refine ⟨D.stay hs' hs (Or.inl (Or.inl (Or.inr q))) (by omega) hmem h1 t2 fun s R h3 h4 h5 hR => ?_, ?_⟩
     · -- its own lock stops a count against it
       have fits : ∀ t' i', (t₀ < t' ∨ t' = t₀ ∧ i₀ + 1 ≤ i') → t' ≤ 4 * (t₀ / 4) + 5 → (r.within v t' i').limits.Fits w.block := fun t' i' a b => D.confirmed_fits hw hs' (Or.inl rfl) a b
-      obtain ⟨L, hL, e, hl⟩ := own_lock D.follows D.two.1 D.two.2 hw (4 * s + 6) 0 (by omega) (by omega) fun t' i' a b => fits t' i' a (by omega)
+      obtain ⟨L, hL, e, hl, -⟩ := own_lock D.follows D.two.1 D.two.2 hw (4 * s + 6) 0 (by omega) (by omega) fun t' i' a b => fits t' i' a (by omega)
       rcases hR.2 with ⟨R', -, h6, h7⟩ | ⟨-, h6⟩
       · exact (e ▸ (h7 L.block ⟨_, L, hL, by omega, rfl⟩)).symm
       · exact one_down D.rounds.given.chain.tree (D.root_one (v := v) (t := 4 * s + 6) (i := 0) hs' (by omega) hs' (Or.inl (Or.inl (Or.inr q)))) le_rfl h6
@@ -140,6 +140,49 @@ theorem source_of {v t i j C} (hj : (Oc r).Settled life g j) (ht : t ≤ 4 * j +
       exact Or.inr (Or.inl (D.rounds.solid_all hs hj h4 (Or.inl (Or.inr (quickly_down (h1.trans h3.le) (quick D hw))))))
     · exact Or.inr (Or.inr ⟨t₀, i₀, w, hw, h2, h4, h1.trans h3.le⟩)
 
+/-! ## Reads one by one -/
+
+/-- **What a reader shows, it shows later.** -/
+theorem grows {v t i j t' i' j' H C} (hf : h ≤ j) (hj : (Oc r).Settled life g j) (R : Reader r v t i j) (hC : C ≤ kept r v t i) (src : Source r v t i j C)
+    (h5 : t < t' ∨ t' = t ∧ i ≤ i') (hj' : (Oc r).Settled life g j') (R' : Reader r v t' i' j') (lead : Leads r v t' i' j' H) : C ≤ kept r v t' i' ∧ C ≤ H := by
+  have t2 := R.slot
+  have t3 := R'.slot
+  have kn := D.source_known hj t2.2 src
+  have hle : j ≤ j' := by omega
+  refine ⟨?_, ?_⟩
+  · rcases of_kept hC with h8 | ⟨h8, -⟩
+    · exact D.kept_of (Or.inl (h8.trans (later_moment (r := r) (v := v) h5).2))
+    · exact D.stay hj hj' kn (by omega) h8 h5 t3.2 fun s R a b _ _ => by omega
+  · have all := fun hA => D.head_all hj' (hf.trans hle) R' lead (C := C) hA
+    rcases src with hs | hs | ⟨t₀, i₀, w, hw, h8, h9, hs⟩
+    · exact (hs.trans (later_moment (r := r) (v := v) h5).2).trans lead.root
+    · exact all (hle.lt_or_eq.elim (fun h => D.rounds.solid_all hj hj' h (Or.inl (Or.inl hs))) fun h => h ▸ hs)
+    · have h0 := confirmed_time hw
+      rcases Nat.lt_or_ge (t₀ / 4) j' with h10 | h10
+      · exact all (D.rounds.solid_all (D.rounds.between hj hj' h9 h10.le) hj' h10 (Or.inl (Or.inr (quickly_down hs (quick D hw)))))
+      · exact hs.trans (D.head_own hj' (hf.trans hle) R' lead hw (by omega) (by omega))
+
+/-- **And so does everybody**, once the slot after the one from which it can come is counted. -/
+theorem spreads {u v t i j t' i' j' H C} (hj : (Oc r).Settled life g j) (R : Reader r u t i j) (src : Source r u t i j C)
+    (h5 : t / 4 + 1 < j') (hj' : (Oc r).Settled life g j') (R' : Reader r v t' i' j') (lead : Leads r v t' i' j' H) : C ≤ kept r v t' i' ∧ C ≤ H := by
+  have t2 := R.slot
+  obtain ⟨n, rfl⟩ : ∃ n, j' = n + 1 := ⟨j' - 1, by omega⟩
+  have hn : (Oc r).Settled life g n := D.rounds.between hj hj' (by omega) (by omega)
+  refine D.shows_all R' lead hj' hn (Or.inl ?_)
+  rcases src with hs | hs | ⟨t₀, i₀, w, hw, h8, h9, hs⟩
+  · exact D.rounds.solid_all hj hn (by omega) (Or.inl ((D.rounds.round _ hj).down (hs.trans (D.at_count t2.2).2) ((D.rounds.round _ hj).root u _ le_rfl)))
+  · exact D.rounds.solid_all hj hn (by omega) (Or.inl (Or.inl hs))
+  · have h0 := confirmed_time hw
+    exact D.rounds.solid_all (D.rounds.between hj hn h9 (by omega)) hn (by omega) (Or.inl (Or.inr (quickly_down hs (quick D hw))))
+
+/-- **A reader shows the block of a sole leader** once it has counted the slot after it. -/
+theorem shows_led {v t i j H s p Q} (hs : (Oc r).Settled life g s) (hl : (Oc r).onlyLeader s p Q) (h1 : s + 1 < j) (hj : (Oc r).Settled life g j) (R : Reader r v t i j)
+    (lead : Leads r v t i j H) : Q.block ≤ kept r v t i ∧ Q.block ≤ H := by
+  obtain ⟨n, rfl⟩ : ∃ n, j = n + 1 := ⟨j - 1, by omega⟩
+  have hn : (Oc r).Settled life g n := D.rounds.between hs hj (by omega) (by omega)
+  refine D.shows_all R lead hj hn (Or.inr ((confirms_iff D.follows D.two.1 D.two.2 D.valid.rules.tree).2 ?_))
+  exact (round_claims D.rounds.round).2.2 s p Q hs hl trivial n (by omega) (fun i a b => hn.1 i (by have := hs.2.1; omega) b) v (Or.inl (R.last (Nat.succ_pos n)))
+
 /-! ## The claims -/
 
 variable {head : V → Moment → B} (hH : LeadsAll r head)
@@ -156,37 +199,8 @@ theorem safe {first : Nat} (hf : h ≤ first) (src : ∀ v m C, first ≤ slotAt
   have t2 := h2.slot
   have kn := D.source_known h3 t2.2 hs
   refine ⟨fun v m' C' h5 h6 h7 h8 => D.rounds.kn_one h3 h7 kn (D.source_known h7 (Reader.slot h6).2 (src v m' C' h5 h6 h7 h8)), fun m' h5 h6 h7 => ?_, fun v m' h5 h6 h7 => ?_⟩
-  · have h7 : (Oc r).Settled life g (slotAt (ofLex m').1) := h7
-    have lead := hH u m' h6
-    have h6 : Reader r u (ofLex m').1 (ofLex m').2 (slotAt (ofLex m').1) := h6
-    have t3 := h6.slot
-    have h5 : (ofLex m).1 < (ofLex m').1 ∨ (ofLex m').1 = (ofLex m).1 ∧ (ofLex m).2 ≤ (ofLex m').2 := (Prod.Lex.le_iff.1 h5).imp id fun h => ⟨h.1.symm, h.2⟩
-    have hle : slotAt (ofLex m).1 ≤ slotAt (ofLex m').1 := by omega
-    refine ⟨?_, ?_⟩
-    · rcases of_kept h4.1 with h8 | ⟨h8, -⟩
-      · exact D.kept_of (Or.inl (h8.trans (later_moment (r := r) (v := u) h5).2))
-      · exact D.stay h3 h7 kn (by omega) h8 h5 t3.2 fun s R a b _ _ => by omega
-    · have all := fun hA => D.head_all h7 ((hf.trans h1).trans hle) h6 lead (C := C) hA
-      rcases hs with hs | hs | ⟨t₀, i₀, w, hw, h8, h9, hs⟩
-      · exact (hs.trans (later_moment (r := r) (v := u) h5).2).trans lead.root
-      · exact all (hle.lt_or_eq.elim (fun h => D.rounds.solid_all h3 h7 h (Or.inl (Or.inl hs))) fun h => h ▸ hs)
-      · have h0 := confirmed_time hw
-        rcases Nat.lt_or_ge (t₀ / 4) (slotAt (ofLex m').1) with h10 | h10
-        · exact all (D.rounds.solid_all (D.rounds.between h3 h7 h9 h10.le) h7 h10 (Or.inl (Or.inr (quickly_down hs (quick D hw)))))
-        · exact hs.trans (D.head_own h7 ((hf.trans h1).trans hle) h6 lead hw (by omega) (by omega))
-  · have h7 : (Oc r).Settled life g (slotAt (ofLex m').1) := h7
-    have h5 : (ofLex m).1 / 4 + 1 < slotAt (ofLex m').1 := h5
-    have lead := hH v m' h6
-    have h6 : Reader r v (ofLex m').1 (ofLex m').2 (slotAt (ofLex m').1) := h6
-    obtain ⟨n, e⟩ : ∃ n, slotAt (ofLex m').1 = n + 1 := ⟨slotAt (ofLex m').1 - 1, by omega⟩
-    have hn : (Oc r).Settled life g n := D.rounds.between h3 h7 (by omega) (by omega)
-    rw [e] at lead h6 h7
-    refine D.shows_all h6 lead h7 hn (Or.inl ?_)
-    rcases hs with hs | hs | ⟨t₀, i₀, w, hw, h8, h9, hs⟩
-    · exact D.rounds.solid_all h3 hn (by omega) (Or.inl ((D.rounds.round _ h3).down (hs.trans (D.at_count t2.2).2) ((D.rounds.round _ h3).root u _ le_rfl)))
-    · exact D.rounds.solid_all h3 hn (by omega) (Or.inl (Or.inl hs))
-    · have h0 := confirmed_time hw
-      exact D.rounds.solid_all (D.rounds.between h3 hn h9 (by omega)) hn (by omega) (Or.inl (Or.inr (quickly_down hs (quick D hw))))
+  · exact D.grows (hf.trans h1) h3 h2 h4.1 hs ((Prod.Lex.le_iff.1 h5).imp id fun h => ⟨h.1.symm, h.2⟩) h7 h6 (hH u m' h6)
+  · exact D.spreads h3 h2 hs h5 h7 h6 (hH v m' h6)
 
 /-- **The output has all that was confirmed**, at a count or early. -/
 theorem hasAll : (display r head).HasAll ((writes r).either (outcome r)) life g := by
@@ -214,19 +228,8 @@ theorem hasAll : (display r head).HasAll ((writes r).either (outcome r)) life g 
     exact ⟨h2.trans a, h2.trans b⟩
 
 /-- **The output is live.** -/
-theorem live : (display r head).Live ((writes r).either (outcome r)) life g := by
-  intro s p Q hs hl _ v m h1 hv hj
-  have hs : (Oc r).Settled life g s := hs
-  have hj : (Oc r).Settled life g (slotAt (ofLex m).1) := hj
-  change s + 1 < slotAt (ofLex m).1 at h1
-  have lead := hH v m hv
-  have hv : Reader r v (ofLex m).1 (ofLex m).2 (slotAt (ofLex m).1) := hv
-  obtain ⟨n, e⟩ : ∃ n, slotAt (ofLex m).1 = n + 1 := ⟨slotAt (ofLex m).1 - 1, by omega⟩
-  have hn : (Oc r).Settled life g n := D.rounds.between hs hj (by omega) (by omega)
-  change _ ≤ kept r v _ _ ∧ _
-  rw [e] at lead hv hj
-  refine D.shows_all hv lead hj hn (Or.inr ((confirms_iff D.follows D.two.1 D.two.2 D.valid.rules.tree).2 ?_))
-  exact (round_claims D.rounds.round).2.2 s p Q hs hl trivial n (by omega) (fun i a b => hn.1 i (by have := hs.2.1; omega) b) v (Or.inl (hv.last (Nat.succ_pos n)))
+theorem live : (display r head).Live ((writes r).either (outcome r)) life g :=
+  fun _ _ _ hs hl _ v m h1 hv hj => D.shows_led hs hl h1 hj hv (hH v m hv)
 
 /-- **What a node confirms early, it shows at once.** -/
 theorem atOnce (h0 : h ≤ g) : ShowsAtOnce r head life g := by
@@ -312,6 +315,48 @@ theorem solid_before {m : Nat} (st : ∀ i < m, (Oc r).Settled k 0 i) {u t₀ i�
   · exact ⟨_, hj, Or.inl (Or.inl h3)⟩
   · exact ⟨t₁ / 4, by omega, Or.inl (Or.inr (quickly_down h3 (quick D hw)))⟩
 
+/-- **What a reader showed early enough before an outage, every reader shows** once a good slot after it was counted. -/
+theorem after_outage {m e : Nat} (O : (Oc r).Outage k k m e) {u t₀ i₀ C} (h1 : t₀ / 4 + 1 + k ≤ m) (h2 : C ≤ kept r u t₀ i₀) {v t i j H} (h5 : e < j)
+    (good : ∀ i, e ≤ i → i ≤ j → (Oc r).good i) (h7 : Reader r v t i j) (lead : Leads r v t i j H) : C ≤ kept r v t i ∧ C ≤ H := by
+  have G := D.rounds.given
+  have ht := G.chain.tree
+  have short := O.short
+  have settled : ∀ i < m, (Oc r).Settled k 0 i := fun i hi => ⟨fun j _ b => O.before j (by omega), Nat.zero_le i, Or.inl rfl⟩
+  obtain ⟨s₀, hs, hC⟩ := D.solid_before runs settled h1 h2
+  obtain ⟨all, thr, armed⟩ := G.outage_solid O (by omega : s₀ + k + 1 ≤ m) hC
+  have k2 := D.two.1
+  obtain ⟨p, rfl⟩ : ∃ p, j = p + 1 := ⟨j - 1, by omega⟩
+  have Th := thr (p + 1 + 1) fun i a b => good i a (by omega)
+  have hA : ∀ i, s₀ < i → i ≤ p + 1 + 1 → (Oc r).AllVoteFor i C := fun i a b => all i a fun j c d => good j c (by omega)
+  have t1 := h7.slot
+  have hv : v ∈ r.upTo p 6 := h7.last (Nat.succ_pos p)
+  have quick : ∀ {w : Write V B}, w ∈ (writes r).all v (p + 1 + 1) → OneChain C w.block := fun {w} hw =>
+    let ⟨x, hx, h3⟩ := (G.sound (p + 1 + 1)).voted v w hw
+    ht _ _ _ (hA _ (by omega) le_rfl x hx) h3
+  -- the last count confirmed it
+  have conf : r.paper.Confirms (Wd r) v p C := by
+    obtain ⟨qr, hq⟩ := uncontestedReads G.counts G.domain G.knows G.finite G.chain G.law
+    have hgp := (good p (by omega) (by omega)).1
+    have hu : r.paper.Uncontested (Wd r) (p + 1) C := Th.uncontested (by omega)
+    refine ⟨in_output G.chain G.counted qr hgp.toOnTime (hA p (by omega) (by omega)) (hq ▸ hu) (Chain.root_one G.chain qr hu v) (Or.inl hv), fun X hX => ?_⟩
+    rcases vetoes_from hX with ⟨Y, hY, h3⟩ | ⟨E, hE, h3⟩
+    · exact one_down ht (Th.fit p (by omega) v Y hY) le_rfl h3
+    · obtain ⟨x, hx, h4⟩ := (G.sound (p + 1)).voted v E hE
+      exact ht _ _ _ (hA (p + 1) (by omega) (by omega) x hx) (h3.trans h4)
+  have hle : 4 * p + 6 < t ∨ t = 4 * p + 6 ∧ 0 ≤ i := by omega
+  have grow := later_moment (r := r) (v := v) (t := 4 * p + 6) (i := 0) hle
+  have root : OneChain C (r.within v t i).known.root := outage_root G Th (v := v) (Nat.lt_succ_self (p + 1)) (D.at_count t1.2).2
+  refine outage_shows D.valid D.follows D.two.1 D.two.2 runs G Th good h5 (by omega) hA h7 lead ?_ (D.rec_mem v _ _)
+  rcases D.count_rec ((confirms_iff D.follows D.two.1 D.two.2 D.valid.rules.tree).2 conf) with h3 | h3
+  · exact Or.inr (h3.trans grow.2)
+  rcases root with h4 | h4
+  · exact Or.inr h4
+  refine Or.inl (D.rec_keep (t₀ := 4 * p + 6) (i₀ := 0) h3 _ _ hle h4 (fun t' i' w hw a b => ?_) fun s R a b _ => by omega)
+  have h8 := confirmed_time hw
+  have := confirmed_mem hw
+  rw [show t' / 4 = p + 1 + 1 by omega] at this
+  exact quick this
+
 include hH in
 /-- **The output survives an outage.** -/
 theorem survives : (display r head).Survives ((writes r).either (outcome r)) k k := by
@@ -329,44 +374,7 @@ theorem survives : (display r head).Survives ((writes r).either (outcome r)) k k
   have k2 := D.two.1
   constructor
   · -- after the first good slot
-    intro v m' h5 h6 h7
-    have lead := hH v m' h7
-    have h7 : Reader r v (ofLex m').1 (ofLex m').2 (slotAt (ofLex m').1) := h7
-    have h5 : e < slotAt (ofLex m').1 := h5
-    change _ ≤ kept r v _ _ ∧ _
-    obtain ⟨p, ep⟩ : ∃ p, slotAt (ofLex m').1 = p + 1 := ⟨slotAt (ofLex m').1 - 1, by omega⟩
-    have good : ∀ i, e ≤ i → i ≤ p + 1 → (Oc r).good i := fun i a b => h6 i a (by change i ≤ slotAt (ofLex m').1; omega)
-    rw [ep] at lead h7 h5
-    have Th := thr (p + 1 + 1) fun i a b => good i a (by omega)
-    have hA : ∀ i, s₀ < i → i ≤ p + 1 + 1 → (Oc r).AllVoteFor i C := fun i a b => all i a fun j c d => good j c (by omega)
-    have t1 := h7.slot
-    have hv : v ∈ r.upTo p 6 := h7.last (Nat.succ_pos p)
-    have quick : ∀ {w : Write V B}, w ∈ (writes r).all v (p + 1 + 1) → OneChain C w.block := fun {w} hw =>
-      let ⟨x, hx, h3⟩ := (G.sound (p + 1 + 1)).voted v w hw
-      ht _ _ _ (hA _ (by omega) le_rfl x hx) h3
-    -- the last count confirmed it
-    have conf : r.paper.Confirms (Wd r) v p C := by
-      obtain ⟨qr, hq⟩ := uncontestedReads G.counts G.domain G.knows G.finite G.chain G.law
-      have hgp := (good p (by omega) (by omega)).1
-      have hu : r.paper.Uncontested (Wd r) (p + 1) C := Th.uncontested (by omega)
-      refine ⟨in_output G.chain G.counted qr hgp.toOnTime (hA p (by omega) (by omega)) (hq ▸ hu) (Chain.root_one G.chain qr hu v) (Or.inl hv), fun X hX => ?_⟩
-      rcases vetoes_from hX with ⟨Y, hY, h3⟩ | ⟨E, hE, h3⟩
-      · exact one_down ht (Th.fit p (by omega) v Y hY) le_rfl h3
-      · obtain ⟨x, hx, h4⟩ := (G.sound (p + 1)).voted v E hE
-        exact ht _ _ _ (hA (p + 1) (by omega) (by omega) x hx) (h3.trans h4)
-    have hle : 4 * p + 6 < (ofLex m').1 ∨ (ofLex m').1 = 4 * p + 6 ∧ 0 ≤ (ofLex m').2 := by omega
-    have grow := later_moment (r := r) (v := v) (t := 4 * p + 6) (i := 0) hle
-    have root : OneChain C (r.within v (ofLex m').1 (ofLex m').2).known.root := outage_root G Th (v := v) (Nat.lt_succ_self (p + 1)) (D.at_count t1.2).2
-    refine outage_shows D.valid D.follows D.two.1 D.two.2 runs G Th good h5 (by omega) hA h7 lead ?_ (D.rec_mem v _ _)
-    rcases D.count_rec ((confirms_iff D.follows D.two.1 D.two.2 D.valid.rules.tree).2 conf) with h3 | h3
-    · exact Or.inr (h3.trans grow.2)
-    rcases root with h4 | h4
-    · exact Or.inr h4
-    refine Or.inl (D.rec_keep (t₀ := 4 * p + 6) (i₀ := 0) h3 _ _ hle h4 (fun t' i' w hw a b => ?_) fun s R a b _ => by omega)
-    have h8 := confirmed_time hw
-    have := confirmed_mem hw
-    rw [show t' / 4 = p + 1 + 1 by omega] at this
-    exact quick this
+    exact fun v m' h5 h6 h7 => D.after_outage runs O h1 h2.1 h5 (fun i a b => h6 i a b) h7 (hH v m' h7)
   · -- during the outage
     intro v ha m' h5 h6 h7 E hE
     have h5 : m < slotAt (ofLex m').1 := h5

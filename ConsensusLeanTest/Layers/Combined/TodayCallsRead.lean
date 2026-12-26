@@ -40,13 +40,12 @@ def Backs (v : V) (t i j : Nat) (C : B) : Prop :=
     y.2 ∈ (r.state v (4 * j + 2)).known.chains ∧ n.known.root ≤ y.2} {y | ∃ a, (y, a) ∈ n.votes j} C
 
 /-- **What is asked of a head `H`.** It extends the root, and every block that fits, if more than
-half of the votes are for it or it lies below a live lock whose block the node has. The walk of
-today's node has this, and nothing else about it matters for the claims. -/
+half of the votes are for it or a live fast lock is on it. The walk of today's node has this, and
+nothing else about it matters for the claims. -/
 structure Leads (v : V) (t i j : Nat) (H : B) : Prop where
   root : (r.within v t i).known.root ≤ H
   passes : ∀ C ∈ (r.within v t i).known.chains, Fits r v t i C → (Backs r v t i j C ∨
-    ∃ L ∈ P.keeper.holds (r.within v t i).locks (t / 4), L.block ∈ (r.within v t i).known.chains ∧
-      C ≤ L.block) → C ≤ H
+    ∃ L ∈ P.keeper.holds (r.within v t i).locks (t / 4), L.kind = "fast" ∧ L.block = C) → C ≤ H
 
 end Consensus.Layers.TodayCalls
 end

@@ -821,7 +821,8 @@ its call leaves and what it casts. -/
     (r : AC.ACState (par E S hn).n × List (goldilocksNode (par E S hn)).Em)
     (m m' : TodayCalls.State (protocol S rho hn c Y η on)) : Prop :=
   ∃ A, (A.entries = n.ac.entries ∧ A.blockStamp = n.ac.blockStamp ∧
-      A.restartTime = n.ac.restartTime) ∧ LocksIn rho on s A ∧
+      A.restartTime = n.ac.restartTime ∧ A.latestConfirmed = n.ac.latestConfirmed) ∧
+    LocksIn rho on s A ∧
     SameLocks c Y η { n with ac := A } (4 * s + 5) m' ∧ SameVoted { n with ac := A } m' ∧
       (∃ v l, m' = { m with voted := v, locks := l }) ∧ (r = (A, []) ∨
         m'.voted = s + 1 ∧ Casts s n A m' ∧ ∃ e, e.readPoint = A ∧ (e.msg.slot = s + 1 ∧
@@ -837,11 +838,11 @@ private theorem Looks.done (hc : Clean S rho on) (h : Looks s t n m) {y : Fin (p
   rcases tryVote_cases (y := y) (A := n.ac) (Φ := n.fg.toFrame) (t := t) with
     ⟨hr, e⟩ | ⟨hr, e⟩
   · rw [h2 (mt hC.2 hr), e]
-    exact ⟨n.ac, ⟨rfl, rfl, rfl⟩, h.locksIn, h.locks, h.voted, ⟨_, _, rfl⟩, .inl rfl⟩
+    exact ⟨n.ac, ⟨rfl, rfl, rfl, rfl⟩, h.locksIn, h.locks, h.voted, ⟨_, _, rfl⟩, .inl rfl⟩
   have e1 : (TodayRun.voted S hn n.ac n.fg.toFrame t).locks = _ := AC.votePoint_locks ..
   rw [h.slot, ite_eq_left (Nat.succ_pos s)] at e1
   refine ⟨TodayRun.voted S hn n.ac n.fg.toFrame t, ⟨AC.votePoint_entries ..,
-    AC.votePoint_blockStamp .., AC.votePoint_restartTime ..⟩,
+    AC.votePoint_blockStamp .., AC.votePoint_restartTime .., AC.votePoint_latestConfirmed ..⟩,
       h.locksIn.voted h.sees (fun s' hs' _ => ?_) hr.time_le, ?_, ?_, ?_, ?_⟩
   · obtain rfl : s' = s := by
       have := h.slot.symm.trans hs'

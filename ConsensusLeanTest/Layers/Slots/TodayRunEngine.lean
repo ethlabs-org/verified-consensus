@@ -676,7 +676,7 @@ theorem engineRuns : EngineRuns S rho hn on := by
       proposes := fun s p Q h => proposes hc h
       signed := fun u _ t p h => signed hc h
       sleeps := hM.sleeps c W η hc
-      genuine := hM.genuine c W η hc hW hη
+      genuine := fun v t s x X _ => hM.genuine c W η hc hW hη v t s x X
       unforged := hM.unforged c W η hc }
 
 end Consensus.Layers.Slots.TodayRun

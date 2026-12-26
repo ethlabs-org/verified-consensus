@@ -61,6 +61,16 @@ theorem received_same (c : (goldilocksNode (par E S hn)).Call) :
   | _ => exact ⟨rfl, rfl, rfl, rfl⟩
 
 omit [DecidableEq V] in
+/-- Nor the record. -/
+theorem received_record (c : (goldilocksNode (par E S hn)).Call) :
+    (received S E hn A t c).latestConfirmed = A.latestConfirmed := by
+  cases c with
+  | message x =>
+    dsimp only [received]
+    rw [AC.admitVote_state]
+  | _ => rfl
+
+omit [DecidableEq V] in
 theorem admit_pool (v : AC.Vote (par E S hn).n) (s : Nat) :
     A.pool s ⊆ (AC.admitVote (par E S hn) A t v).pool s := by
   unfold AC.admitVote
@@ -309,7 +319,9 @@ theorem own_vote (hc : Clean S rho on) {t : Time} (h0 : 0 ≤ t) (hw : Within E 
       rho.key v.val ∈ (today S rho c Y η).committee σ) (hq : T % 4 ≠ 1 ∨ m.voted = T / 4) :
     let B := AC.optimisticConfirmation (par E S hn) (AC.admitVote (par E S hn) A t x) n.fg.toFrame t
     let m' := m.take T (voteCall S rho hn x)
-    SameLocks c Y η { n with ac := B } T m' ∧ SameVoted { n with ac := B } m' := by
+    SameLocks c Y η { n with ac := B } T m' ∧ SameVoted { n with ac := B } m' ∧
+      (⟨B.latestConfirmed⟩ : Name S rho hn) =
+        recordCall T m ⟨A.latestConfirmed⟩ (voteCall S rho hn x) := by
   intro B m'
   obtain ⟨w, hw'⟩ := take_vote m T x
   obtain ⟨a1, a2, a3, a4, a5⟩ := admit_same (A := A) (t := t) x
@@ -332,14 +344,9 @@ theorem own_vote (hc : Clean S rho on) {t : Time} (h0 : 0 ≤ t) (hw : Within E 
     · dsimp only
       rw [a5]
       exact hm.since
-  have key := check_same (n := { n with ac := AC.admitVote (par E S hn) A t x })
-    (m := { m with votes := w }) hc h0 hw ⟨hk.chains, hk.root, hk.justified, hk.greatest⟩ hm₂ hs
-      (fun hj => ?_) hp (committee_size c Y η hc) (locks.congr a1 a3 rfl rfl) (hin.congr a1 a3)
-  · refine ⟨quiet ▸ key, fun s => ?_⟩
-    rw [quiet, hl]
-    refine (voted s).trans (iff_of_eq (congrArg (· = _) ?_))
-    exact (optConf_same.2.2.2.1.trans a4).symm
-  · have hj : AC.joined (par E S hn) A t := by
+  have hh₂ : AC.joined (par E S hn) (AC.admitVote (par E S hn) A t x) t →
+      Holds S rho hn { n with ac := AC.admitVote (par E S hn) A t x } T := fun hj => by
+    have hj : AC.joined (par E S hn) A t := by
       unfold AC.joined at hj ⊢
       rwa [a5] at hj
     obtain ⟨-, q2, q3, q4, q5, q6, q7⟩ := hh hj
@@ -347,6 +354,20 @@ theorem own_vote (hc : Clean S rho on) {t : Time} (h0 : 0 ≤ t) (hw : Within E 
     dsimp only
     rw [a2]
     exact q2
+  have key := check_same (n := { n with ac := AC.admitVote (par E S hn) A t x })
+    (m := { m with votes := w }) hc h0 hw ⟨hk.chains, hk.root, hk.justified, hk.greatest⟩ hm₂ hs
+      hh₂ hp (committee_size c Y η hc) (locks.congr a1 a3 rfl rfl) (hin.congr a1 a3)
+  have hrec := record_check (n := { n with ac := AC.admitVote (par E S hn) A t x })
+    (m := { m with votes := w }) hc h0 hw ⟨hk.chains, hk.root, hk.justified, hk.greatest⟩ hm₂ hs
+      hh₂ hp (committee_size c Y η hc) (locks.congr a1 a3 rfl rfl) (hin.congr a1 a3)
+  refine ⟨quiet ▸ key, fun s => ?_, ?_⟩
+  · rw [quiet, hl]
+    refine (voted s).trans (iff_of_eq (congrArg (· = _) ?_))
+    exact (optConf_same.2.2.2.1.trans a4).symm
+  · refine hrec.trans ?_
+    unfold recordCall
+    dsimp only
+    rw [show m.take T (voteCall S rho hn x) = _ from quiet, hl, AC.admitVote_state]
 
 omit [Ordered S rho hn] in
 /-- Outside the first delay of a slot no message and no block makes today's node vote. -/
@@ -406,9 +427,13 @@ theorem receipt (hc : Clean S rho on) (hℓ : (simTraceAt S rho hn).CallAt y k (
     let m' := ((ℓ.emits.map (·.msg)).map (voteCall S rho hn)).foldl (TodayCalls.State.take T)
       (m.tryEarly T)
     SameLocks c Y η ((simTraceAt S rho hn).state y (k + 1)) T m' ∧
-      SameVoted ((simTraceAt S rho hn).state y (k + 1)) m' ∧ ∀ e ∈ ℓ.emits, ∀ s,
+      SameVoted ((simTraceAt S rho hn).state y (k + 1)) m' ∧ (∀ e ∈ ℓ.emits, ∀ s,
         e.msg.slot = s + 1 →
-          Casts s ((simTraceAt S rho hn).state y k) e.readPoint (m.tryEarly T) := by
+          Casts s ((simTraceAt S rho hn).state y k) e.readPoint (m.tryEarly T)) ∧
+      (⟨((simTraceAt S rho hn).state y (k + 1)).ac.latestConfirmed⟩ : Name S rho hn) =
+        recordCalls T (m.tryEarly T)
+          (renewsTo m T ⟨((simTraceAt S rho hn).state y k).ac.latestConfirmed⟩)
+            ((ℓ.emits.map (·.msg)).map (voteCall S rho hn)) := by
   classical
   intro m'
   have h1 : ℓ.call ≠ .restart := by
@@ -441,6 +466,13 @@ theorem receipt (hc : Clean S rho on) (hℓ : (simTraceAt S rho hn).CallAt y k (
       ⟨known.chains, known.root, known.justified, known.greatest⟩ times hsees (fun _ => hholds)
         hfacts.2 (committee_size c Y η hc) (locks.congr q1 q2 rfl rfl)
           (hin T (hw.2.trans_le (time_le (by omega))))
+  have hrec : (⟨(checked S rho hn y k ℓ).latestConfirmed⟩ : Name S rho hn) =
+      renewsTo m T ⟨((simTraceAt S rho hn).state y k).ac.latestConfirmed⟩ := by
+    refine (record_check (n := noted S rho hn y k ℓ) hc h0 hw
+      ⟨known.chains, known.root, known.justified, known.greatest⟩ times hsees (fun _ => hholds)
+        hfacts.2 (committee_size c Y η hc) (locks.congr q1 q2 rfl rfl)
+          (hin T (hw.2.trans_le (time_le (by omega))))).trans (congrArg _ (Name.ext ?_))
+    exact received_record ℓ.call
   obtain ⟨l, hl⟩ := TodayCalls.confirm_eq m T
   have hvoted : SameVoted { (simTraceAt S rho hn).state y k with
       ac := checked S rho hn y k ℓ } (m.confirm T) := by
@@ -460,15 +492,19 @@ theorem receipt (hc : Clean S rho on) (hℓ : (simTraceAt S rho hn).CallAt y k (
           (hin s (hw.2.trans (time_next (E := E) (4 * s + 5)))) _) hcheck hvoted
     have := hlook.early hc y hw
     rw [← tryEarly_check, ← hres] at this
-    obtain ⟨P, ⟨e1, e2, e3⟩, g1, g2, g3, ⟨v, l', e4⟩, h | ⟨h5, hC, e, hR, ⟨he, -⟩, h⟩⟩ := this
-    · obtain ⟨u1, u2⟩ := Prod.mk.inj h
+    obtain ⟨P, ⟨e1, e2, e3, e5⟩, g1, g2, g3, ⟨v, l', e4⟩, h | ⟨h5, hC, e, hR, ⟨he, -⟩, h⟩⟩ :=
+      this
+    · have e5 : P.latestConfirmed = (checked S rho hn y k ℓ).latestConfirmed := e5
+      obtain ⟨u1, u2⟩ := Prod.mk.inj h
       have hm : m' = m.tryEarly (4 * s + 5) := by
         change ((ℓ.emits.map _).map _).foldl _ _ = _
         rw [u2]
         rfl
       rw [hm]
       subst u1
-      exact ⟨g2.congr rfl rfl rfl rfl, g3, fun e he => absurd (u2 ▸ he) List.not_mem_nil⟩
+      refine ⟨g2.congr rfl rfl rfl rfl, g3, fun e he => absurd (u2 ▸ he) List.not_mem_nil, ?_⟩
+      rw [u2, ← hrec]
+      exact Name.ext e5
     · obtain ⟨u1, u2⟩ := Prod.mk.inj h
       have hm : m' = (m.tryEarly (4 * s + 5)).take (4 * s + 5) (voteCall S rho hn e.msg) := by
         change ((ℓ.emits.map _).map _).foldl _ _ = _
@@ -494,14 +530,16 @@ theorem receipt (hc : Clean S rho on) (hℓ : (simTraceAt S rho hn).CallAt y k (
               (fun i hi => simTraceAt_time_mono S rho hn hc.valid (Nat.lt_succ_iff.1 hi))
                 (by rwa [pool_congr hent])) (.inr (h5.trans (by omega)))
       rw [hm]
-      refine ⟨this.1.congr (congrArg _ u1) (congrArg _ u1) rfl rfl, fun s' => ?_, ?_⟩
+      refine ⟨this.1.congr (congrArg _ u1) (congrArg _ u1) rfl rfl, fun s' => ?_, ?_, ?_⟩
       · rw [u1]
-        exact this.2 s'
+        exact this.2.1 s'
       · intro e' he' s' hs'
         obtain rfl := List.mem_singleton.1 (u2 ▸ he')
         obtain rfl : s' = s := by omega
         rw [hR]
         exact ⟨hC.settles, hC.agree, hC.settled⟩
+      · rw [u1, u2, ← hrec, ← e5]
+        exact this.2.2
   · rw [AC.tryVote_wait (waits hc hℓ h1 h2 hw hT)] at hres
     obtain ⟨u1, u2⟩ := Prod.mk.inj hres
     have hm : m' = m.confirm T := by
@@ -513,9 +551,11 @@ theorem receipt (hc : Clean S rho on) (hℓ : (simTraceAt S rho hn).CallAt y k (
       omega
     rw [hm]
     refine ⟨hcheck.congr (congrArg _ u1) (congrArg _ u1) rfl rfl, fun s' => ?_,
-      fun e he => absurd (u2 ▸ he) List.not_mem_nil⟩
-    rw [u1]
-    exact hvoted s'
+      fun e he => absurd (u2 ▸ he) List.not_mem_nil, ?_⟩
+    · rw [u1]
+      exact hvoted s'
+    · rw [u1, u2]
+      exact hrec
 
 end Look
 
@@ -557,9 +597,13 @@ theorem vote_block (hc : Clean S rho on) {B : TBlock E S hn} (hT : InStep S rho 
     let m' := (.block ⟨B.root⟩ :: callsOf S rho hn (k + 1)).foldl (TodayCalls.State.take T) m
     SameLocks c Y η ((simTraceAt S rho hn).state (rho.ownKey v) (k + 2)) T m' ∧
       SameVoted ((simTraceAt S rho hn).state (rho.ownKey v) (k + 2)) m' ∧
-        ∀ ℓ, (simTraceAt S rho hn).CallAt (rho.ownKey v) (k + 1) (.ac ℓ) → ∀ e ∈ ℓ.emits, ∀ s,
+        (∀ ℓ, (simTraceAt S rho hn).CallAt (rho.ownKey v) (k + 1) (.ac ℓ) → ∀ e ∈ ℓ.emits, ∀ s,
           e.msg.slot = s + 1 → Casts s ((simTraceAt S rho hn).state (rho.ownKey v) (k + 1))
-            e.readPoint (m.take T (.block ⟨B.root⟩)) := by
+            e.readPoint (m.take T (.block ⟨B.root⟩))) ∧
+          (⟨((simTraceAt S rho hn).state (rho.ownKey v) (k + 2)).ac.latestConfirmed⟩ :
+            Name S rho hn) = recordCalls T m
+              ⟨((simTraceAt S rho hn).state (rho.ownKey v) k).ac.latestConfirmed⟩
+                (.block ⟨B.root⟩ :: callsOf S rho hn (k + 1)) := by
   classical
   have hw := hT.within fun ⟨ℓ, hℓ, _⟩ => absurd (ha.2.symm.trans hℓ.2) (by simp)
   obtain ⟨ℓ, hℓ, hb, ht⟩ := accept_next hc ha
@@ -581,9 +625,18 @@ theorem vote_block (hc : Clean S rho on) {B : TBlock E S hn} (hT : InStep S rho 
     change (callsOf S rho hn (k + 1)).foldl _ (m.take T _) = _
     rw [e, hcalls]
   rw [hm', e]
-  refine And.imp_right (And.imp_right fun key ℓ' hℓ' => by
+  refine And.imp_right (And.imp_right (And.imp (fun key ℓ' hℓ' => by
     cases Option.some.inj (hℓ.2.symm.trans hℓ'.2)
-    exact key) (receipt hc hℓ (.inr ⟨B, hb⟩) (ht ▸ hw) (known_learn hc ha h.known) ⟨?_, ?_, ?_⟩
+    exact key) fun key => by
+      refine key.trans ?_
+      change _ = recordCalls T (m.take T (.block ⟨B.root⟩)) (recordCall T m _ _) _
+      unfold recordCall
+      rw [e, hcalls, hac]
+      obtain ⟨v', l', e'⟩ := tryEarly_eq m₁ T
+      rw [e']
+      exact congrArg (fun C => recordCalls _ _ C _) (renewsTo_congr (m' := m₁)
+        (m := { m₁ with voted := v', locks := m.locks }) rfl rfl rfl rfl rfl)))
+      (receipt hc hℓ (.inr ⟨B, hb⟩) (ht ▸ hw) (known_learn hc ha h.known) ⟨?_, ?_, ?_⟩
       (h.locks.grow hac rfl l2 (l1.symm ▸ Set.subset_insert _ _)) ?_)
   · dsimp only [noted]
     rw [hb, hac]
@@ -617,10 +670,14 @@ theorem vote_other (hc : Clean S rho on) (hT : InStep S rho hn v T k)
     let m' := (callsOf S rho hn k).foldl (TodayCalls.State.take T) m
     SameLocks c Y η ((simTraceAt S rho hn).state (rho.ownKey v) (k + 1)) T m' ∧
       SameVoted ((simTraceAt S rho hn).state (rho.ownKey v) (k + 1)) m' ∧
-        ∀ ℓ x, (simTraceAt S rho hn).label k = some (.ac ℓ) → ℓ.call = .message x →
+        (∀ ℓ x, (simTraceAt S rho hn).label k = some (.ac ℓ) → ℓ.call = .message x →
           ∀ e ∈ ℓ.emits, ∀ s, e.msg.slot = s + 1 →
             Casts s ((simTraceAt S rho hn).state (rho.ownKey v) k) e.readPoint
-              (m.take T (voteCall S rho hn x)) := by
+              (m.take T (voteCall S rho hn x))) ∧
+          (⟨((simTraceAt S rho hn).state (rho.ownKey v) (k + 1)).ac.latestConfirmed⟩ :
+            Name S rho hn) = recordCalls T m
+              ⟨((simTraceAt S rho hn).state (rho.ownKey v) k).ac.latestConfirmed⟩
+                (callsOf S rho hn k) := by
   intro m'
   by_cases hx : ∃ ℓ, (simTraceAt S rho hn).CallAt (rho.ownKey v) k (.ac ℓ)
   swap
@@ -633,7 +690,7 @@ theorem vote_other (hc : Clean S rho on) (hT : InStep S rho hn v T k)
     have e' := ac_same hc fun ℓ hℓ => hx ⟨ℓ, hℓ⟩
     rw [show m' = m by change (callsOf S rho hn k).foldl _ _ = _; rw [e]; rfl]
     exact ⟨h.locks.grow e' rfl le_rfl subset_rfl, fun s => by rw [e']; exact h.seen.voted s,
-      fun ℓ _ hℓ => absurd ⟨ℓ, hT.1, hℓ⟩ hx⟩
+      fun ℓ _ hℓ => absurd ⟨ℓ, hT.1, hℓ⟩ hx, by rw [e, e']; rfl⟩
   obtain ⟨ℓ, hℓ⟩ := hx
   obtain ⟨h1, h2⟩ := hl ℓ hℓ.2
   have hcalls := callsOf_label hℓ.2
@@ -648,7 +705,11 @@ theorem vote_other (hc : Clean S rho on) (hT : InStep S rho hn v T k)
   -- a call that does nothing
   have idle (hcall : ℓ.call = .proposal ∨ ℓ.call = .toFG) :
       SameLocks c Y η ((simTraceAt S rho hn).state (rho.ownKey v) (k + 1)) T m' ∧
-        SameVoted ((simTraceAt S rho hn).state (rho.ownKey v) (k + 1)) m' := by
+        SameVoted ((simTraceAt S rho hn).state (rho.ownKey v) (k + 1)) m' ∧
+          (⟨((simTraceAt S rho hn).state (rho.ownKey v) (k + 1)).ac.latestConfirmed⟩ :
+            Name S rho hn) = recordCalls T m
+              ⟨((simTraceAt S rho hn).state (rho.ownKey v) k).ac.latestConfirmed⟩
+                (callsOf S rho hn k) := by
     have hres : (((simTraceAt S rho hn).state (rho.ownKey v) (k + 1)).ac, ℓ.emits) =
         (((simTraceAt S rho hn).state (rho.ownKey v) k).ac, []) := by
       rw [hres]
@@ -659,16 +720,18 @@ theorem vote_other (hc : Clean S rho on) (hT : InStep S rho hn v T k)
       rw [hcalls, e2]
       rcases hcall with h | h <;> rw [h] <;> rfl
     rw [hm]
-    exact ⟨h.locks.grow e1 rfl le_rfl subset_rfl, fun s => by rw [e1]; exact h.seen.voted s⟩
+    refine ⟨h.locks.grow e1 rfl le_rfl subset_rfl, fun s => by rw [e1]; exact h.seen.voted s, ?_⟩
+    rw [hcalls, e2, e1]
+    rcases hcall with h | h <;> rw [h] <;> rfl
   cases hcall : ℓ.call with
   | tick => exact absurd hcall h1
   | block B => exact absurd hcall (h2 B)
   | proposal =>
-    obtain ⟨i1, i2⟩ := idle (.inl hcall)
-    exact ⟨i1, i2, none (by rw [hcall]; exact nofun)⟩
+    obtain ⟨i1, i2, i3⟩ := idle (.inl hcall)
+    exact ⟨i1, i2, none (by rw [hcall]; exact nofun), i3⟩
   | toFG =>
-    obtain ⟨i1, i2⟩ := idle (.inr hcall)
-    exact ⟨i1, i2, none (by rw [hcall]; exact nofun)⟩
+    obtain ⟨i1, i2, i3⟩ := idle (.inr hcall)
+    exact ⟨i1, i2, none (by rw [hcall]; exact nofun), i3⟩
   | restart =>
     rw [hcall] at hres hcalls
     obtain ⟨e1, e2⟩ := Prod.mk.inj hres
@@ -678,10 +741,12 @@ theorem vote_other (hc : Clean S rho on) (hT : InStep S rho hn v T k)
       rfl
     rw [hm]
     refine ⟨(locks_restart h.locks (rho.ownKey v) T).congr (congrArg _ e1) (congrArg _ e1) rfl rfl,
-      fun s => ?_, none (by rw [hcall]; exact nofun)⟩
-    rw [e1]
-    change 0 = s + 1 ↔ (-1 : Int) = _
-    omega
+      fun s => ?_, none (by rw [hcall]; exact nofun), ?_⟩
+    · rw [e1]
+      change 0 = s + 1 ↔ (-1 : Int) = _
+      omega
+    · rw [e1, hcalls, e2]
+      exact (record_restart m T _).symm
   | message x =>
     have hw := hT.within fun ⟨ℓ', hℓ', hr⟩ => by
       cases Option.some.inj (hℓ.2.symm.trans hℓ'.2)
@@ -697,11 +762,21 @@ theorem vote_other (hc : Clean S rho on) (hT : InStep S rho hn v T k)
       fun j hj _ => simTraceAt_time_mono S rho hn hc.valid (Nat.le_of_lt hj)
     have hv := SameVotes.admit (simTraceAt_time_nonneg S rho hn hc.valid k) hw hp h.seen.votes x
     rw [hw', tryEarly_votes] at hv
-    refine And.imp_right (And.imp_right fun key ℓ' x' hℓ' hx' => by
+    refine And.imp_right (And.imp_right (And.imp (fun key ℓ' x' hℓ' hx' => by
       cases Option.some.inj (hℓ.2.symm.trans hℓ')
       cases hcall.symm.trans hx'
       rw [hw']
-      exact key) (receipt hc hℓ (.inl ⟨x, hcall⟩) hw h.known ⟨?_, ?_, ?_⟩
+      exact key) fun key => by
+        refine key.trans ?_
+        rw [hcalls, hcall]
+        change _ = recordCalls T (m.take T (voteCall S rho hn x)) (recordCall T m _ _) _
+        unfold recordCall
+        rw [hw']
+        obtain ⟨v', l', e'⟩ := tryEarly_eq { m with votes := w } T
+        rw [e']
+        refine congrArg (fun C => recordCalls _ _ C _) ?_
+        exact renewsTo_congr rfl rfl rfl rfl rfl))
+        (receipt hc hℓ (.inl ⟨x, hcall⟩) hw h.known ⟨?_, ?_, ?_⟩
         (h.locks.congr rfl rfl rfl rfl) h.seen.voted)
     · dsimp only [noted]
       rw [hcall]
@@ -724,9 +799,14 @@ theorem vote_tick (hc : Clean S rho on) (hℓ : (simTraceAt S rho hn).CallAt (rh
     (h : Agree c Y η ((simTraceAt S rho hn).state (rho.ownKey v) k) T m) :
     let m' := (callsOf S rho hn k).foldl (TodayCalls.State.take (T + 1)) (m.act T)
     SameLocks c Y η ((simTraceAt S rho hn).state (rho.ownKey v) (k + 1)) (T + 1) m' ∧
-      SameVoted ((simTraceAt S rho hn).state (rho.ownKey v) (k + 1)) m' ∧ ∀ e ∈ ℓ.emits, ∀ s,
+      SameVoted ((simTraceAt S rho hn).state (rho.ownKey v) (k + 1)) m' ∧ (∀ e ∈ ℓ.emits, ∀ s,
         e.msg.slot = s + 1 →
-          Casts s ((simTraceAt S rho hn).state (rho.ownKey v) k) e.readPoint (m.act T) := by
+          Casts s ((simTraceAt S rho hn).state (rho.ownKey v) k) e.readPoint (m.act T)) ∧
+      (¬ (T % 4 = 2 ∧ 6 ≤ T) →
+        (⟨((simTraceAt S rho hn).state (rho.ownKey v) (k + 1)).ac.latestConfirmed⟩ :
+          Name S rho hn) = recordCalls (T + 1) (m.act T)
+            ⟨((simTraceAt S rho hn).state (rho.ownKey v) k).ac.latestConfirmed⟩
+              (callsOf S rho hn k)) := by
   classical
   intro m'
   have h0 := simTraceAt_time_nonneg S rho hn hc.valid k
@@ -751,11 +831,18 @@ theorem vote_tick (hc : Clean S rho on) (hℓ : (simTraceAt S rho hn).CallAt (rh
       (hr : (((simTraceAt S rho hn).state (rho.ownKey v) (k + 1)).ac, ℓ.emits) = (A, []))
       (h1 : SameLocks c Y η { (simTraceAt S rho hn).state (rho.ownKey v) k with ac := A } T
         (m.act T))
-      (h2 : SameVoted { (simTraceAt S rho hn).state (rho.ownKey v) k with ac := A } (m.act T)) :
+      (h2 : SameVoted { (simTraceAt S rho hn).state (rho.ownKey v) k with ac := A } (m.act T))
+      (h4 : ¬ (T % 4 = 2 ∧ 6 ≤ T) →
+        A.latestConfirmed = ((simTraceAt S rho hn).state (rho.ownKey v) k).ac.latestConfirmed) :
       SameLocks c Y η ((simTraceAt S rho hn).state (rho.ownKey v) (k + 1)) (T + 1) m' ∧
-        SameVoted ((simTraceAt S rho hn).state (rho.ownKey v) (k + 1)) m' ∧ ∀ e ∈ ℓ.emits, ∀ s,
+        SameVoted ((simTraceAt S rho hn).state (rho.ownKey v) (k + 1)) m' ∧ (∀ e ∈ ℓ.emits, ∀ s,
           e.msg.slot = s + 1 →
-            Casts s ((simTraceAt S rho hn).state (rho.ownKey v) k) e.readPoint (m.act T) := by
+            Casts s ((simTraceAt S rho hn).state (rho.ownKey v) k) e.readPoint (m.act T)) ∧
+            (¬ (T % 4 = 2 ∧ 6 ≤ T) →
+              (⟨((simTraceAt S rho hn).state (rho.ownKey v) (k + 1)).ac.latestConfirmed⟩ :
+                Name S rho hn) = recordCalls (T + 1) (m.act T)
+                  ⟨((simTraceAt S rho hn).state (rho.ownKey v) k).ac.latestConfirmed⟩
+                    (callsOf S rho hn k)) := by
     obtain ⟨u1, u2⟩ := Prod.mk.inj hr
     subst u1
     have : m' = m.act T := by
@@ -765,7 +852,9 @@ theorem vote_tick (hc : Clean S rho on) (hℓ : (simTraceAt S rho hn).CallAt (rh
     rw [this]
     have h3 : SameLocks c Y η ((simTraceAt S rho hn).state (rho.ownKey v) (k + 1)) T (m.act T) :=
       h1.congr rfl rfl rfl rfl
-    exact ⟨h3.mono T.le_succ, h2, fun e he => absurd (u2 ▸ he) List.not_mem_nil⟩
+    refine ⟨h3.mono T.le_succ, h2, fun e he => absurd (u2 ▸ he) List.not_mem_nil, fun h5 => ?_⟩
+    rw [hcalls, u2]
+    exact Name.ext (h4 h5)
   -- and if it does: then the own vote comes in at once
   have own {A : AC.ACState (par E S hn).n} {e : (goldilocksNode (par E S hn)).Em}
       (hr : (((simTraceAt S rho hn).state (rho.ownKey v) (k + 1)).ac, ℓ.emits) =
@@ -776,6 +865,8 @@ theorem vote_tick (hc : Clean S rho on) (hℓ : (simTraceAt S rho hn).CallAt (rh
       (e1 : A.entries = ((simTraceAt S rho hn).state (rho.ownKey v) k).ac.entries)
       (e2 : A.blockStamp = ((simTraceAt S rho hn).state (rho.ownKey v) k).ac.blockStamp)
       (e3 : A.restartTime = ((simTraceAt S rho hn).state (rho.ownKey v) k).ac.restartTime)
+      (e5 : A.latestConfirmed =
+        ((simTraceAt S rho hn).state (rho.ownKey v) k).ac.latestConfirmed)
       (e4 : ∃ v l, m.act T = { m with voted := v, locks := l }) {i : Nat}
       (hin : LocksIn rho on i A)
       (h1 : SameLocks c Y η { (simTraceAt S rho hn).state (rho.ownKey v) k with ac := A } T
@@ -784,9 +875,14 @@ theorem vote_tick (hc : Clean S rho on) (hℓ : (simTraceAt S rho hn).CallAt (rh
       (hC : ∀ s, e.msg.slot = s + 1 →
         Casts s ((simTraceAt S rho hn).state (rho.ownKey v) k) e.readPoint (m.act T)) :
       SameLocks c Y η ((simTraceAt S rho hn).state (rho.ownKey v) (k + 1)) (T + 1) m' ∧
-        SameVoted ((simTraceAt S rho hn).state (rho.ownKey v) (k + 1)) m' ∧ ∀ e ∈ ℓ.emits, ∀ s,
+        SameVoted ((simTraceAt S rho hn).state (rho.ownKey v) (k + 1)) m' ∧ (∀ e ∈ ℓ.emits, ∀ s,
           e.msg.slot = s + 1 →
-            Casts s ((simTraceAt S rho hn).state (rho.ownKey v) k) e.readPoint (m.act T) := by
+            Casts s ((simTraceAt S rho hn).state (rho.ownKey v) k) e.readPoint (m.act T)) ∧
+            (¬ (T % 4 = 2 ∧ 6 ≤ T) →
+              (⟨((simTraceAt S rho hn).state (rho.ownKey v) (k + 1)).ac.latestConfirmed⟩ :
+                Name S rho hn) = recordCalls (T + 1) (m.act T)
+                  ⟨((simTraceAt S rho hn).state (rho.ownKey v) k).ac.latestConfirmed⟩
+                    (callsOf S rho hn k)) := by
     obtain ⟨u1, u2⟩ := Prod.mk.inj hr
     obtain ⟨w, l, e4⟩ := e4
     have hm : m' = (m.act T).take (T + 1) (voteCall S rho hn e.msg) := by
@@ -811,12 +907,14 @@ theorem vote_tick (hc : Clean S rho on) (hℓ : (simTraceAt S rho hn).CallAt (rh
           (fun i hi => simTraceAt_time_mono S rho hn hc.valid (Nat.lt_succ_iff.1 hi))
             (by rwa [pool_congr hent])) (.inl (by omega))
     · rw [hm]
-      refine ⟨this.1.congr (congrArg _ u1) (congrArg _ u1) rfl rfl, fun s' => ?_, ?_⟩
+      refine ⟨this.1.congr (congrArg _ u1) (congrArg _ u1) rfl rfl, fun s' => ?_, ?_, fun _ => ?_⟩
       · rw [u1]
-        exact this.2 s'
+        exact this.2.1 s'
       · intro e' he'
         obtain rfl := List.mem_singleton.1 (u2 ▸ he')
         exact hC
+      · rw [u1, hcalls, u2, ← e5]
+        exact this.2.2
     · have hh := holds_tick hc hℓ hcall ht (by
         unfold AC.joined at hj ⊢
         rwa [← e3])
@@ -850,9 +948,9 @@ theorem vote_tick (hc : Clean S rho on) (hℓ : (simTraceAt S rho hn).CallAt (rh
       exact congrArg _ (by omega)
     have hvote := hl.deadline hc (rho.ownKey v) ht
     rw [← onTick_vote hdl, ← hres] at hvote
-    obtain ⟨A, ⟨e1, e2, e3⟩, g1, g2, g3, e4, hr | ⟨-, hC, e, hR, ⟨he, -⟩, hr⟩⟩ := hvote
-    · exact finish hr g2 g3
-    · refine own hr h1.1 e1 e2 e3 e4 g1 g2 g3 fun s' hs' => ?_
+    obtain ⟨A, ⟨e1, e2, e3, e5⟩, g1, g2, g3, e4, hr | ⟨-, hC, e, hR, ⟨he, -⟩, hr⟩⟩ := hvote
+    · exact finish hr g2 g3 fun _ => e5
+    · refine own hr h1.1 e1 e2 e3 e5 e4 g1 g2 g3 fun s' hs' => ?_
       obtain rfl : s' = s := by omega
       exact hR ▸ hC
   by_cases h2 : T % 4 = 2 ∧ 6 ≤ T
@@ -867,7 +965,7 @@ theorem vote_tick (hc : Clean S rho on) (hℓ : (simTraceAt S rho hn).CallAt (rh
       refine ht.trans (Eq.trans ?_ this.symm)
       exact congrArg _ (by omega)
     rcases hcases with ⟨e, hj | hj⟩ | ⟨hj, ⟨h5, -⟩ | ⟨-, -, e⟩⟩
-    · refine finish (hres.trans e) ?_ ?_ <;>
+    · refine finish (hres.trans e) ?_ ?_ (fun h => absurd h2 h) <;>
         rw [show m.act (4 * j + 6) = m from ite_eq_right (mt hjoin.1 hj)]
       · exact h.locks
       · exact h.seen.voted
@@ -895,7 +993,7 @@ theorem vote_tick (hc : Clean S rho on) (hℓ : (simTraceAt S rho hn).CallAt (rh
         ⟨hkept.neg, fun i R hR => (h.known.chains _).2 (hkept.known i R hR)⟩
       obtain ⟨h3, -⟩ := locks_count hsees h.locks hin (hsl.trans hj4) hsv
         (view_count hh h.known htimes hsince) (committee_size c Y η hc j)
-      refine finish (hres.trans e) ?_ ?_ <;> rw [hact]
+      refine finish (hres.trans e) ?_ ?_ (fun h => absurd h2 h) <;> rw [hact]
       · exact h3
       · intro s
         dsimp only
@@ -909,7 +1007,7 @@ theorem vote_tick (hc : Clean S rho on) (hℓ : (simTraceAt S rho hn).CallAt (rh
         rw [ite_eq_left hJ, ite_eq_right (by omega), ite_eq_right (by omega)]
       · exact ite_eq_right hJ
     rcases hcases with ⟨e, -⟩ | ⟨-, ⟨h5, e⟩ | ⟨h5, h6, -⟩⟩
-    · refine finish (hres.trans e) ?_ ?_ <;> rw [hact]
+    · refine finish (hres.trans e) ?_ ?_ (fun _ => rfl) <;> rw [hact]
       · exact h.locks
       · exact h.seen.voted
     · have hT1 : T = 1 := by
@@ -944,12 +1042,14 @@ theorem vote_tick (hc : Clean S rho on) (hℓ : (simTraceAt S rho hn).CallAt (rh
         (A := ((simTraceAt S rho hn).state (rho.ownKey v) k).ac)
         (Φ := ((simTraceAt S rho hn).state (rho.ownKey v) k).fg.toFrame)
         (t := (simTraceAt S rho hn).time k) with ⟨-, q2⟩ | ⟨-, q2 | ⟨x, -, hx, q2⟩⟩
-      · refine finish (hres.trans (e.trans q2)) ?_ ?_ <;> rw [hact]
+      · refine finish (hres.trans (e.trans q2)) ?_ ?_ (fun _ => rfl) <;> rw [hact]
         · exact h.locks
         · exact h.seen.voted
       · exact finish (hres.trans (e.trans q2)) (by rw [hact]; exact g2) (by rw [hact]; exact g3)
+          fun _ => AC.votePoint_latestConfirmed ..
       · exact own (hres.trans (e.trans q2)) rfl (AC.votePoint_entries ..)
-          (AC.votePoint_blockStamp ..) (AC.votePoint_restartTime ..) ⟨m.voted, m.locks, hact⟩
+          (AC.votePoint_blockStamp ..) (AC.votePoint_restartTime ..)
+          (AC.votePoint_latestConfirmed ..) ⟨m.voted, m.locks, hact⟩
             ((kept_at hc _ k 1 ((ht.trans_lt (time_next 1)).trans_le (time_le (by omega)))).congr
               hA voted_saved) (by rw [hact]; exact g2) (by rw [hact]; exact g3)
                 fun s hs => absurd (hx.1.symm.trans hs) (by omega)

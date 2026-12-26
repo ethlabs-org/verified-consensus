@@ -24,7 +24,7 @@ to be safe (`Sure`). Once the chain has recovered in slot `a`, a run gives this 
 
 An old record may still lie on a branch that the chain has left. So everybody votes for what a node
 shows (`Followed`) only once all nodes have confirmed a block that is newer than slot `a`
-(`Healed.voted`). A leader brings such a block by the heal point (`settles`).
+(`Healed.voted`). A leader brings such a block by the heal point (`settles_off`).
 
 The last slot need not be good: the run may end before its count. It is enough that its votes have
 arrived (`healthyOnTime`). -/
@@ -126,7 +126,7 @@ structure Healed (S : Setup) (rho : Run (compiled (goldilocks S)) E)
   start : g ≤ a
   safe : (run S rho hn c W 0).outcome.Safe 1 a
   live : (run S rho hn c W 0).outcome.Live 1 a
-  good : ∀ s ≥ a, time E (4 * s + 6) ≤ rho.horizon → (run S rho hn c W 0).outcome.good s
+  good : ∀ s ≥ a, time E (4 * s + 2) ≤ rho.horizon → (run S rho hn c W 0).outcome.good s
   onTime : ∀ s ≥ a, time E (4 * s + 2) ≤ rho.horizon → (run S rho hn c W 0).outcome.onTime s
   counts : ∀ s, (run S rho hn c W 0).outcome.Settled 1 a s → ∀ C,
     (run S rho hn c W 0).outcome.AllVoteFor s C → ∀ v ∈ (run S rho hn c W 0).outcome.awake s,
@@ -142,6 +142,29 @@ structure Healed (S : Setup) (rho : Run (compiled (goldilocks S)) E)
   /-- Who is honest now was ready since slot `g`. -/
   ready : ∀ v τ, time E (4 * g) ≤ τ → τ ≤ rho.horizon → rho.point.HonestAt v τ →
     rho.point.Ready (19 * E.ΔAC) v τ
+
+/-- **What users can rely on from slot `a` on**, with either setting of the switch. They can ask at
+any time, and all nodes show the blocks of leaders. -/
+structure Mended (S : Setup) (rho : Run (compiled (goldilocks S)) E)
+    (hn : 1 ≤ Fintype.card V) [Ordered S rho hn] (c W : Time) (g a : Nat) (on : Bool) : Prop
+    extends Served S rho hn c W 0 a on where
+  valid : (text S rho hn).Valid
+  start : g ≤ a
+  /-- Who is honest now was ready since slot `g`. -/
+  ready : ∀ v τ, time E (4 * g) ≤ τ → τ ≤ rho.horizon → rho.point.HonestAt v τ →
+    rho.point.Ready (19 * E.ΔAC) v τ
+
+/-- In a healthy run everybody who is honest is ready, once the run has been so for long enough. -/
+theorem healthy_ready {A : ContractAssumptions S} {X : (goldilocksAdvert A).Idx} {gst : Time}
+    {s₀ : Nat} (h : LedRun S rho A X gst s₀) (v : V) (τ : Time) (h3 : time E (4 * s₀) ≤ τ)
+    (h4 : τ ≤ rho.horizon) (h5 : rho.point.HonestAt v τ) :
+    rho.point.Ready (19 * E.ΔAC) v τ := by
+  refine ⟨h5, fun u h6 h7 => h.healthy.2.1.2 v u ?_ (h7.trans h4) fun hf =>
+    h5 (rho.point.faultyAt_mono h7 hf)⟩
+  have hready : max gst 0 + ((19 : Nat) : Time) * E.ΔAC + 1 ≤ time E (4 * s₀) := h.ready
+  have := (le_max_right _ _).trans h6
+  push_cast at hready
+  linarith
 
 /-- **A healthy run is healed in time.** -/
 private theorem healed {A : ContractAssumptions S} {X : (goldilocksAdvert A).Idx} {gst W : Time}
@@ -161,8 +184,7 @@ private theorem healed {A : ContractAssumptions S} {X : (goldilocksAdvert A).Idx
   have h19 : 0 ≤ ((19 : Nat) : Time) * E.ΔAC := Int.mul_nonneg (by norm_num) hΔ.le
   refine ⟨o, a, ha, ⟨⟨hc, hV, hf⟩, hs, hrec.safe, hrec.live, fun s hs' hz =>
     healthyGood A X gst W s₀ hc hW h s (hs.trans hs') hz, fun s hs' hz => ?_, r1, r2,
-      fun v τ h3 h4 h5 => ⟨h5, fun u h6 h7 => h.healthy.2.1.2 v u ?_ (h7.trans h4) fun hf =>
-        h5 (rho.point.faultyAt_mono h7 hf)⟩⟩⟩
+      healthy_ready h⟩⟩
   · refine onTimeRead hc hz (World.healthyOnTime (w := today S rho _ W 0)
       (β := (goldilocksAdvert A).params.β) (βK := (goldilocksAdvert A).params.βK) (g := gst)
       le_rfl le_rfl (by change 0 ≤ W; linarith) h19
@@ -178,9 +200,6 @@ private theorem healed {A : ContractAssumptions S} {X : (goldilocksAdvert A).Idx
     · refine Finset.card_pos.1 ?_
       rw [← committee_size (hn := hn) _ _ _ hc s]
       exact committee_pos
-  · have := (le_max_right _ _).trans h6
-    push_cast at hready
-    linarith
 
 namespace Healed
 
@@ -188,20 +207,6 @@ variable [Ordered S rho hn] {c W : Time} {g a : Nat}
 
 variable (H : Healed S rho hn c W g a) {v : V} {τ : Time} {t j k i : Nat}
 include H
-
-/-- **A user can ask at any time**, and then gets what the node shows at the end of this time. -/
-private theorem asks {m : Nat} (hm : g ≤ m) (hτ : time E (4 * m + 2) ≤ τ) (hz : τ ≤ rho.horizon)
-    (hh : rho.point.HonestAt v τ) :
-    ∃ t j i, m ≤ j ∧ shown S rho hn v τ =
-      tip S rho hn v (cutMap S rho hn ((Consensus.reads rho).endCut τ)) τ ∧
-        Asks S rho hn c W 0 v τ t j (cutMap S rho hn ((Consensus.reads rho).endCut τ)) i := by
-  obtain ⟨T, hT⟩ := exists_within (E := E) ((time_nonneg _).trans hτ)
-  have hm2 := time_lt (hτ.trans_lt hT.2)
-  obtain ⟨T, rfl⟩ : ∃ t, T = t + 1 := ⟨T - 1, by omega⟩
-  obtain ⟨i, R⟩ := asks_end (hn := hn) H.clean c W 0 (by omega) (time_step (E := E) T ▸ hT.1) hT.2
-    (H.ready v τ ((time_le (by omega)).trans hτ) hz hh)
-    (Int.mul_le_mul_of_nonneg_right (by norm_num) E.ΔAC_pos.le) hz
-  exact ⟨T, _, i, by omega, shown_eq H.clean v τ, R⟩
 
 variable (R : Asks S rho hn c W 0 v τ t j k i)
 include R
@@ -274,113 +279,138 @@ theorem voted {p : Nat} (hp : a < p) {Q : Name S rho hn} (hQ : a < (text S rho h
 
 end Healed
 
-omit [Fintype V] [DecidableEq V] in
-private theorem time_four (t : Nat) : time E (t + 4) = time E t + 4 * E.ΔAC := by
+/-- What this gives users. -/
+theorem Healed.mended [Ordered S rho hn] {c W : Time} {g a : Nat} (H : Healed S rho hn c W g a) :
+    Mended S rho hn c W g a false :=
+  { H.sure.served with valid := H.valid, start := H.start, ready := H.ready }
+
+namespace Mended
+
+variable [Ordered S rho hn] {c W : Time} {g a : Nat} {on : Bool} (H : Mended S rho hn c W g a on)
+  {v : V} {τ : Time}
+include H
+
+/-- **A user can ask at any time**, and then gets what the node shows at the end of this time. -/
+theorem asks {m : Nat} (hm : g ≤ m) (hτ : time E (4 * m + 2) ≤ τ) (hz : τ ≤ rho.horizon)
+    (hh : rho.point.HonestAt v τ) :
+    ∃ t j i, m ≤ j ∧ shown S rho hn v τ =
+      tip S rho hn v (cutMap S rho hn ((Consensus.reads rho).endCut τ)) τ ∧
+        Asks S rho hn c W 0 v τ t j (cutMap S rho hn ((Consensus.reads rho).endCut τ)) i on := by
+  obtain ⟨T, hT⟩ := exists_within (E := E) ((time_nonneg _).trans hτ)
+  have hm2 := time_lt (hτ.trans_lt hT.2)
+  obtain ⟨T, rfl⟩ : ∃ t, T = t + 1 := ⟨T - 1, by omega⟩
+  obtain ⟨i, R⟩ := asks_end (hn := hn) H.clean c W 0 (by omega) (time_step (E := E) T ▸ hT.1) hT.2
+    (H.ready v τ ((time_le (by omega)).trans hτ) hz hh)
+    (Int.mul_le_mul_of_nonneg_right (by norm_num) E.ΔAC_pos.le) hz
+  exact ⟨T, _, i, by omega, shown_eq H.clean v τ, R⟩
+
+omit [Fintype V] [DecidableEq V] H in
+private theorem time_later (t d : Nat) : time E (t + d) = time E t + (d : Time) * E.ΔAC := by
   unfold time
   push_cast
   ring
 
-/-- **The output is safe** from the count of slot `p` on, if everybody votes for it from then on. -/
-theorem Healed.shownSafe [Ordered S rho hn] {c W : Time} {g a p : Nat}
-    (H : Healed S rho hn c W g a) (hp : a ≤ p) (F : Followed S rho hn c W 0 (p + 1)) :
-    ShownSafe S rho hn (time E (4 * p + 6)) := by
+/-- **The output is safe** from the count of slot `p` on, if outputs are on one chain and only grow
+from then on. -/
+theorem shownSafe {p : Nat} (hp : a ≤ p) (F : Steady S rho hn c W 0 (p + 1) on) :
+    ShownSafe S rho hn (time E (4 * p + 6)) on := by
   have hg := H.start
+  have hΔ := E.ΔAC_pos
   constructor
   · intro u v τ τ' h1 h2 h3 h4 h5 h6
     obtain ⟨t, j, i, hj, e, R⟩ := H.asks (m := p + 1) (by omega) h1 h3 h5
     obtain ⟨t', j', i', hj', e', R'⟩ := H.asks (m := p + 1) (by omega) h2 h4 h6
     rw [e, e']
-    exact H.sure.compatible F (by omega) R hj R' hj'
+    exact F.compatible R hj R' hj'
   · intro v τ τ' h1 h2 h3 h4
     have hh : rho.point.HonestAt v τ := fun hf => h4 (rho.point.faultyAt_mono h2 hf)
     obtain ⟨t, j, i, hj, e, R⟩ := H.asks (m := p + 1) (by omega) h1 (h2.trans h3) hh
     obtain ⟨t', j', i', hj', e', R'⟩ := H.asks (m := p + 1) (by omega) (h1.trans h2) h3 h4
     rw [e, e']
-    exact H.sure.grows F (by omega) R hj (cutMap_mono S rho hn
+    exact F.grows R hj (cutMap_mono S rho hn
       (show (Consensus.reads rho).endCut τ ≤ (Consensus.reads rho).endCut τ'
         from Nat.findGreatest_mono_left (fun _ h => le_trans h h2) _)) R'
   · intro u v τ τ' h1 h2 h3 h4 h5
-    change τ + 4 * E.ΔAC ≤ τ' at h2
     have h6 : τ ≤ τ' := by
-      have := E.ΔAC_pos
+      have : 0 ≤ ahead on * E.ΔAC := Int.mul_nonneg (by cases on <;> decide) hΔ.le
       linarith
     obtain ⟨t, j, i, hj, e, R⟩ := H.asks (m := p + 1) (by omega) h1 (h6.trans h3) h4
     obtain ⟨t', j', i', hj', e', R'⟩ := H.asks (m := p + 1) (by omega) (h1.trans h6) h3 h5
-    have htt : time E (t + 4) < time E (t' + 1) := by
-      have := time_four (E := E) t
-      have := R.low
-      have := R'.high
-      linarith
-    have := time_lt htt
     have := R.reader.slot
     have := R'.reader.slot
+    have h7 : ∀ d : Nat, (d : Time) = ahead on → t + d ≤ t' := fun d hd => by
+      have htt : time E (t + d) < time E (t' + 1) := by
+        have := time_later (E := E) t d
+        have := R.low
+        have := R'.high
+        rw [hd] at *
+        linarith
+      have := time_lt htt
+      omega
     rw [e, e']
-    exact H.sure.shows R' (by omega) (by omega) (F R hj)
+    refine F.spreads R hj R' ?_
+    cases on with
+    | false =>
+      have := h7 4 rfl
+      change j < j'
+      omega
+    | true =>
+      have := h7 10 rfl
+      change t / 4 + 1 < j'
+      omega
 
-/-! ## The two claims -/
+end Mended
+
+/-! ## By the heal point -/
 
 /-- Leaders bring all transactions in a healed run, as long as they come. -/
-theorem brings_healed [Ordered S rho hn] {A : ContractAssumptions S}
+theorem brings_healed [Ordered S rho hn] {on : Bool} {A : ContractAssumptions S}
     {X : (goldilocksAdvert A).Idx} {gst W z : Time} {s₀ a : Nat} (h : LedRun S rho A X gst s₀)
-    (H : Healed S rho hn (delays rho (goldilocksAdvert A).params.catchUp) W s₀ a)
+    (H : Mended S rho hn (delays rho (goldilocksAdvert A).params.catchUp) W s₀ a on)
     (hled : LedOn (shapeLeaders S) (goldilocksAdvert A) rho .available X
       (readyFrom (goldilocksAdvert A) rho gst) z) (hz : z ≤ rho.horizon) :
-    Brings S rho hn (delays rho (goldilocksAdvert A).params.catchUp) W 0 a (X.1 : Nat) z := by
+    Brings S rho hn (delays rho (goldilocksAdvert A).params.catchUp) W 0 a (X.1 : Nat) z
+      on := by
   have h0 := h.ready.trans (time_le (E := E) (Nat.mul_le_mul_left 4 H.start))
   refine brings H.clean H.valid h.healthy.1 ?_ hled h0 hz
   have h1 : max gst 0 + ((19 : Nat) : Time) * E.ΔAC + 1 ≤ _ := h0
   have := Int.mul_nonneg (Int.natCast_nonneg 19) E.ΔAC_pos.le
   linarith [le_max_left gst 0]
 
-/-- **By the heal point everybody votes for what a node shows**, from the count of some slot `p`
+/-- **By the heal point outputs are on one chain and only grow**, from the count of some slot `p`
 on. -/
-theorem settles {A : ContractAssumptions S} {X : (goldilocksAdvert A).Idx} {gst : Time} {s₀ : Nat}
-    (hc : Clean S rho) (h : LedRun S rho A X gst s₀) :
+theorem settles_off {A : ContractAssumptions S} {X : (goldilocksAdvert A).Idx} {gst : Time}
+    {s₀ : Nat} (hc : Clean S rho) (h : LedRun S rho A X gst s₀) :
     ∃ _ : Ordered S rho hn, ∃ a p, InTime S rho A X gst s₀ a ∧
       4 * p ≤ 4 * s₀ + 32 * S.k + 44 * (X.1 : Nat) + 24 * S.δt + 5 * A.signGap + 50 ∧
         time E (4 * p + 7) ≤ healFrom (goldilocksAdvert A) rho .available X gst ∧ a < p ∧
-          Healed S rho hn (delays rho (goldilocksAdvert A).params.catchUp) (4 * E.ΔAC) s₀ a ∧
-            Followed S rho hn (delays rho (goldilocksAdvert A).params.catchUp) (4 * E.ΔAC) 0
-              (p + 1) := by
+          Mended S rho hn (delays rho (goldilocksAdvert A).params.catchUp) (4 * E.ΔAC) s₀ a
+            false ∧
+            Steady S rho hn (delays rho (goldilocksAdvert A).params.catchUp) (4 * E.ΔAC) 0
+              (p + 1) false := by
   obtain ⟨o, a, ha, H⟩ := healed (hn := hn) hc (W := 4 * E.ΔAC) le_rfl h
   -- the slots up to `a + X` are over by the heal point
-  have h0 := ha.1
+  have h0 : 4 * a ≤ _ + 50 := ha.1
   have hheal : time E (4 * (a + (X.1 : Nat)) + 7) ≤
       healFrom (goldilocksAdvert A) rho .available X gst :=
     (time_le (by omega)).trans (by_heal h le_rfl)
-  obtain ⟨n, p, Q, h1, h2, h3, h4, -⟩ := brings_healed h H h.led h.reached a le_rfl
+  obtain ⟨n, p, Q, h1, h2, h3, h4, -⟩ := brings_healed h H.mended h.led h.reached a le_rfl
     ((time_le (by omega)).trans hheal)
-  refine ⟨o, a, n + 1, ha, by omega, (time_le (by omega)).trans hheal, by omega, H,
-    H.voted (by omega) (Q := Q.block) (by omega) fun m hm hz v hv => ?_⟩
+  refine ⟨o, a, n + 1, ha, by omega, (time_le (by omega)).trans hheal, by omega,
+    H.mended, H.sure.steady (H.voted (by omega) (Q := Q.block) (by omega) fun m hm hz v hv => ?_)
+      (by omega)⟩
   have good : ∀ i ≥ a, i ≤ m → (healthyRun S rho hn A (4 * E.ΔAC)).outcome.good i :=
     fun i h5 h6 => H.good i h5 ((time_le (by omega)).trans hz)
   exact H.live n p Q ⟨fun i h5 h6 => good i h5 (by omega), h1, .inr (by omega)⟩ h3 trivial m
     (by omega) (fun i h5 h6 => good i (by omega) h6) v hv
 
-/-- **What users see is safe by the heal point.** -/
-theorem engineShownSafe : EngineShownSafe S rho hn := by
-  intro A X gst s₀ hc h
-  obtain ⟨o, a, p, -, h1, h2, h3, H, F⟩ := settles (hn := hn) hc h
-  exact ⟨o, p, h1, (time_le (by omega)).trans h2, H.shownSafe h3.le F⟩
-
-/-- **Users see their transactions within a bounded time.** -/
-theorem engineShownLive : EngineShownLive S rho hn := by
-  intro A X gst s₀ hc h hled
-  obtain ⟨o, a, ha, H⟩ := healed (hn := hn) hc (W := 4 * E.ΔAC) le_rfl h
-  refine ⟨o, a, ha, fun s hs v τ h1 h2 h3 x hx => ?_⟩
-  have hg := H.start
-  obtain ⟨t, j, i, hj, e, R⟩ := H.asks (m := s + (X.1 : Nat) + 1) (by omega) h1 h2 h3
-  rw [e]
-  exact H.sure.shows_txs (brings_healed h H hled le_rfl) hs R (by omega) hx
+/-- **A healthy run is mended in time.** -/
+theorem mended_off {A : ContractAssumptions S} {X : (goldilocksAdvert A).Idx} {gst W : Time}
+    {s₀ : Nat} (hc : Clean S rho) (hW : 4 * E.ΔAC ≤ W) (h : LedRun S rho A X gst s₀) :
+    ∃ _ : Ordered S rho hn, ∃ a, InTime S rho A X gst s₀ a ∧
+      Mended S rho hn (delays rho (goldilocksAdvert A).params.catchUp) W s₀ a false :=
+  let ⟨o, a, ha, H⟩ := healed hc hW h
+  ⟨o, a, ha, H.mended⟩
 
 end Consensus.Layers.Slots.TodayRun
-
-set_option linter.style.whitespace false
-set_option linter.style.longLine false
-
-/-- info: 'Consensus.Layers.Slots.TodayRun.engineShownSafe' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Consensus.Layers.Slots.TodayRun.engineShownSafe
-
-/-- info: 'Consensus.Layers.Slots.TodayRun.engineShownLive' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Consensus.Layers.Slots.TodayRun.engineShownLive
 end

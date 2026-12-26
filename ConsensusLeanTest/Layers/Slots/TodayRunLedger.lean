@@ -27,7 +27,7 @@ namespace Consensus.Layers.Slots.TodayRun
 open Consensus Model Shape Blocks Goldilocks Goldilocks.AsChainShape Goldilocks.Simulation
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V} {S : Setup}
-  {rho : Run (compiled (goldilocks S)) E} {hn : 1 ≤ Fintype.card V}
+  {rho : Run (compiled (goldilocks S)) E} {hn : 1 ≤ Fintype.card V} {on : Bool}
 
 /-- **The block that node `v` outputs** after `i` events of the run. -/
 noncomputable def outputAt (S : Setup) (rho : Run (compiled (goldilocks S)) E)
@@ -52,7 +52,7 @@ private theorem read_eq (v : V) (i : Nat) :
   exact congrArg ledgerOf (read_eq_out S rho hn .confirmed v i)
 
 /-- The store of an honest node, and the output in it. -/
-theorem output_mem (hc : Clean S rho) {v : V} {i : Nat} (hi : i ≤ rho.events.length)
+theorem output_mem (hc : Clean S rho on) {v : V} {i : Nat} (hi : i ≤ rho.events.length)
     (hh : rho.point.HonestAt v (rho.cutTime i)) :
     let st := (Simulation.stateAt S rho hn v i).node
     st = (simTraceAt S rho hn).state (rho.ownKey v) (cutMap S rho hn i) ∧
@@ -71,7 +71,7 @@ theorem output_mem (hc : Clean S rho) {v : V} {i : Nat} (hi : i ≤ rho.events.l
   exact (AC.acConfirmed_lower (Store.frame_realization _ _ _ _ hr) _ _).1.1
 
 /-- **A longer chain gives a longer ledger.** -/
-theorem read_mono [Ordered S rho hn] (hc : Clean S rho) {u v : V} {i j : Nat}
+theorem read_mono [Ordered S rho hn] (hc : Clean S rho on) {u v : V} {i j : Nat}
     (hi : i ≤ rho.events.length) (hj : j ≤ rho.events.length)
     (hu : rho.point.HonestAt u (rho.cutTime i)) (hv : rho.point.HonestAt v (rho.cutTime j))
     (h : (⟨(outputAt S rho hn u i).root⟩ : Name S rho hn) ≤ ⟨(outputAt S rho hn v j).root⟩) :
@@ -92,7 +92,7 @@ theorem read_mono [Ordered S rho hn] (hc : Clean S rho) {u v : V} {i j : Nat}
     (reachable hc z₂ b₂ (mem_honest S rho hv)) (coherent hc) s₁ s₂ m₁ m₂ (hAB.mono s₂)
 
 /-- **A transaction on the chain of a block that the node has** is in the ledger of that chain. -/
-private theorem mem_chain (hc : Clean S rho) {v : V} {i : Nat} (hi : i ≤ rho.events.length)
+private theorem mem_chain (hc : Clean S rho on) {v : V} {i : Nat} (hi : i ≤ rho.events.length)
     (hh : rho.point.HonestAt v (rho.cutTime i)) {C : Blk (params (E := E) S hn)} {x : Tx} :
     let st := (Simulation.stateAt S rho hn v i).node
     C ∈ st.fg.tree → HoldsTx S rho hn ⟨C.root⟩ x →
@@ -121,7 +121,7 @@ private theorem mem_chain (hc : Clean S rho) {v : V} {i : Nat} (hi : i ≤ rho.e
   exact absurd (h0 ▸ hx : x ∈ ([] : List Tx)) List.not_mem_nil
 
 /-- **A transaction on the chain of the output is in the ledger.** -/
-theorem mem_read (hc : Clean S rho) {v : V} {i : Nat} (hi : i ≤ rho.events.length)
+theorem mem_read (hc : Clean S rho on) {v : V} {i : Nat} (hi : i ≤ rho.events.length)
     (hh : rho.point.HonestAt v (rho.cutTime i)) {x : Tx}
     (hx : HoldsTx S rho hn ⟨(outputAt S rho hn v i).root⟩ x) :
     x ∈ (reads rho).read .confirmed v i := by
@@ -130,7 +130,7 @@ theorem mem_read (hc : Clean S rho) {v : V} {i : Nat} (hi : i ≤ rho.events.len
 
 /-- **A transaction on the chain of the block that the node has finalized is in its final
 ledger.** -/
-theorem mem_final (hc : Clean S rho) {v : V} {i : Nat} (hi : i ≤ rho.events.length)
+theorem mem_final (hc : Clean S rho on) {v : V} {i : Nat} (hi : i ≤ rho.events.length)
     (hh : rho.point.HonestAt v (rho.cutTime i)) {x : Tx}
     (hx : HoldsTx S rho hn ⟨(Simulation.stateAt S rho hn v i).node.fg.F.root⟩ x) :
     x ∈ (reads rho).read .finalized v i := by

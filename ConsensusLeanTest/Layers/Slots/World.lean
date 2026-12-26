@@ -147,32 +147,35 @@ structure OnTime (s : Nat) : Prop where
   majority : (w.others s).card < (w.voters s).card
 
 /-- **A good slot**, in the words of the chain (`Chain.Run.Good`). Each part names the nodes that
-it is about, so it holds too for a node that then falls asleep. -/
+it is about, so it holds too for a node that then falls asleep. It speaks only of times that the run
+reaches. So the last slot of a run can be good before it is counted. -/
 structure Good (s : Nat) : Prop extends w.OnTime s where
   /-- What one node has admitted, all have a delay later, or two other votes of the same
   validator. -/
-  relay : ∀ d, 2 ≤ d → d ≤ 5 → ∀ v ∈ w.up s d, ∀ u ∈ w.up s (d + 1),
-    Chain.Backed (w.seen v s d) (w.seen u s (d + 1))
+  relay : ∀ d, 2 ≤ d → d ≤ 5 → w.time s (d + 1) ≤ w.point.horizon → ∀ v ∈ w.up s d,
+    ∀ u ∈ w.up s (d + 1), Chain.Backed (w.seen v s d) (w.seen u s (d + 1))
   /-- The blocks that one node has, all have a delay later, unless their root is against it. -/
-  blocks : ∀ d, 2 ≤ d → d ≤ 5 → ∀ v ∈ w.up s d, ∀ u ∈ w.up s (d + 1),
-    ∀ b ∈ w.taken v (w.time s d - 1), b ∈ w.rooted u (w.time s (d + 1) - 1) →
+  blocks : ∀ d, 2 ≤ d → d ≤ 5 → w.time s (d + 1) ≤ w.point.horizon → ∀ v ∈ w.up s d,
+    ∀ u ∈ w.up s (d + 1), ∀ b ∈ w.taken v (w.time s d - 1), b ∈ w.rooted u (w.time s (d + 1) - 1) →
       b ∈ w.taken u (w.time s (d + 1) - 1)
   /-- What an honest node has sent, all have a delay later: votes, or two others of the same
   validator, and blocks, unless their root is against them. So it doesn't matter if the node falls
   asleep right after it sent them, as after an early vote. -/
-  sent : ∀ d, 2 ≤ d → d ≤ 5 → ∀ v m t, w.log.sent v m t → w.point.HonestAt v t → t ≤ w.time s d →
+  sent : ∀ d, 2 ≤ d → d ≤ 5 → w.time s (d + 1) ≤ w.point.horizon →
+    ∀ v m t, w.log.sent v m t → w.point.HonestAt v t → t ≤ w.time s d →
     ∀ u ∈ w.up s (d + 1), (∀ x X, w.carries m s x X →
       (x, X) ∈ w.seen u s (d + 1) ∨ x ∈ Chain.votedTwice (w.seen u s (d + 1))) ∧
         ∀ b, w.brings m b → b ∈ w.rooted u (w.time s (d + 1) - 1) →
           b ∈ w.taken u (w.time s (d + 1) - 1)
   /-- The blocks for which voters of earlier slots voted are there after 3 delays, unless the node's
   root is against them. -/
-  earlier : ∀ i < s, ∀ x ∈ w.voters i, ∀ v ∈ w.up s 3, w.vote i x ∈ w.rooted v (w.time s 3 - 1) →
-    w.vote i x ∈ w.taken v (w.time s 3 - 1)
+  earlier : w.time s 3 ≤ w.point.horizon → ∀ i < s, ∀ x ∈ w.voters i, ∀ v ∈ w.up s 3,
+    w.vote i x ∈ w.rooted v (w.time s 3 - 1) → w.vote i x ∈ w.taken v (w.time s 3 - 1)
   /-- The block of each honest proposal of the next slot is there within a delay, unless the
   node's root is against it. -/
-  proposal : ∀ x ∈ w.proposed (s + 1), ∀ v ∈ w.up s 5, ∀ b, w.brings x.2 b →
-    b ∈ w.rooted v (w.time (s + 1) 1 - 1) → b ∈ w.taken v (w.time (s + 1) 1 - 1)
+  proposal : w.time s 5 ≤ w.point.horizon → ∀ x ∈ w.proposed (s + 1), ∀ v ∈ w.up s 5,
+    ∀ b, w.brings x.2 b → b ∈ w.rooted v (w.time (s + 1) 1 - 1) →
+      b ∈ w.taken v (w.time (s + 1) 1 - 1)
 
 end World
 

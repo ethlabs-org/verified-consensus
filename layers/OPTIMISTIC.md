@@ -191,8 +191,9 @@ between two calls. Two things differ from paper:
   There the head still comes from the votes of the slot before. But the node holds a lock on the block, and the walk starts
   from there.
 - **The head is not a fixed walk.** It is any block that extends the root, each block with more than half of the votes, and
-  each live lock, as far as nothing that the node knows is against them (`Leads`). A block with three quarters of the
-  votes need not have more than half of the *single* votes, if many voted twice. The lock covers this case.
+  each block with a live fast lock on it, as far as nothing that the node knows is against them (`Leads`). A block with
+  three quarters of the votes need not have more than half of the *single* votes, if many voted twice. The lock covers this
+  case.
 
 The proof (`Check/NodesRead`, `NodesRecord`, `NodesShown`) uses that the record of a node 2 delays into each slot is the one
 on paper, and that nothing which it confirms in between is against a block that was known before.
@@ -230,4 +231,16 @@ the slots between the two, and never beyond `k` slots.
 - **Good slots** (`TodayRunGood`). What a node has when it confirms a block early came in the first 2 delays of the slot, and it
   has passed this on, so it reaches the others by 3 delays (`Quick.Arrive`).
 
-What users see, and recovery of the engine, are proved with the switch off only.
+**What users see, and recovery**, hold with the switch on too (`Slots/TodayRunCorrect`). The proof differs from the one
+without it in four places:
+
+- **The record** (`TodayRunRecord`). Today's `latestConfirmed` is, at every cut between two calls, the record of the node
+  here (`record_at`). A call and a count renew both alike.
+- **Single reads** (`TodayRunShownEarly`). Today's head depends on the clock too, so it is not a function of the moment. The
+  claims about nodes are therefore proved for one read and for two (`Check/NodesShown`), for any head that `Leads` allows.
+- **Few others** (`TodayRunFew`, `Check/NodesTrim`). The level asks that the others are few in every slot, also in the slot
+  that has begun when the run ends. There today's condition is used at the last moment of the run, for the others whose vote
+  reaches somebody. The rest change no state.
+- **Recovery** (`TodayRunRecoveryEarly`). Before a run is healthy nothing is known of committees. So the others need to be few
+  only from slot `g` on (`NodesRecover`, `Optimistic.Recovers`). And the lock that renews the chain may be an optimistic one
+  of a slot that has just begun, which costs 2 delays in the bound of `InTime`. The heal point stays the same.

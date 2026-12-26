@@ -63,7 +63,7 @@ theorem voted_below {S : Stock B} {v : V} {s : Nat} {L' : Look V B} : ∀ L ∈ 
     (fun _ h => let ⟨M, h1, h2, _⟩ := store_from h; ⟨M, h1, h2⟩) fun _ h => let ⟨M, h1, h2, _⟩ := store_from h; ⟨M, h1, h2⟩
 
 namespace Given
-variable (G : Given k c committee way Φ dom q r)
+variable {lo : Nat} (G : Given k c committee way Φ dom q r lo)
 include G
 
 theorem ready_one {v s} (h : One ((Quick.stock (Today.locks count committee k c) Φ (addsUp k c) q way.ballot r) v s)) : One (q.ready (addsUp k c) v s ((Quick.stock (Today.locks count committee k c) Φ (addsUp k c) q way.ballot r) v s)) := h.writes G.chain.tree (G.rule.may v s).1
@@ -132,7 +132,7 @@ theorem binds_finite (fin : ∀ X : B, ({Y | Y ≤ X} : Set B).Finite) (v : V) (
       unfold ThreeQuarters at h3
       rw [Set.not_nonempty_iff_eq_empty.1 hn, Set.empty_inter] at h3
       have h4 : 3 * (committee (n + 1)).ncard ≤ 4 * (∅ : Set V).ncard := h3
-      have := G.few (n + 1)
+      have := G.peopled (n + 1)
       rw [Set.ncard_empty] at h4
       omega
     exact Set.mem_iUnion.2 ⟨u, G.knows.below u _ Y (G.blocks u n w hw _ hY) X (h.trans hLY)⟩
@@ -179,8 +179,8 @@ variable {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {k c : Nat} {comm
 /-- **What finality and the rules give**, for any way: all that the proofs start from, and that a finalized block rests on a lock that is older by one vote. -/
 theorem given_of (chain : r.Follows (level k c committee way (fun v t => (K v t).limits f) dom q)) (rule : q.Rule (Today.locks count committee k c) (fun v t => (K v t).limits f) (addsUp k c) count committee way.ballot r)
     (timed : Timed (level k c committee way (fun v t => (K v t).limits f) dom q) q r f justified K honest) (fin : f.Rules (twoThirds V B)) (tied : Tied f justified K (q.locked (level k c committee way (fun v t => (K v t).limits f) dom q) r) r honest)
-    (enough : 3 * honestᶜ.ncard < 2 * Nat.card V) (hd : Domain r dom) (few : Today.FewOthers committee r) :
-    Given k c committee way (fun v t => (K v t).limits f) dom q r ∧
+    (enough : 3 * honestᶜ.ncard < 2 * Nat.card V) (hd : Domain r dom) {lo : Nat} (peopled : ∀ s, 0 < (committee s).ncard) (few : ∀ s ≥ lo, 2 * (r.others s).ncard < (committee s).ncard) :
+    Given k c committee way (fun v t => (K v t).limits f) dom q r lo ∧
       ∀ v s t, t ≤ 4 * s + 2 → ∀ b ∈ r.has v t, ∀ h T, f.final b = some (h, T) → T = ⊥ ∨ ∃ u, ∃ i < s, ∃ X ∈ (wider k c committee way (fun v t => (K v t).limits f) dom q).holds r u i, T ≤ X := by
   set Φ := fun v t => (K v t).limits f
   set P := wider k c committee way Φ dom q
@@ -230,7 +230,7 @@ theorem given_of (chain : r.Follows (level k c committee way (fun v t => (K v t)
     rw [inside_univ] at this
     exact e ▸ this
   refine ⟨?_, final⟩
-  refine ⟨hP, rule, few, hd, hk, hf, law, late, fun v s w hw C hC hu hq => ?_, fun v s w hw C hC hu => ?_, fun v s w hw x hx => ?_⟩
+  refine ⟨hP, rule, peopled, few, hd, hk, hf, law, late, fun v s w hw C hC hu hq => ?_, fun v s w hw C hC hu => ?_, fun v s w hw x hx => ?_⟩
   · refine atWrite v s 2 (Or.inr rfl) w hw C hC fun T hT => ?_
     rcases (level_old hT).2 le_rfl with ⟨u, i, hi, X, hX, h1⟩ | ⟨u, w', hw', h1⟩
     · exact one_down ht (hu u i hi X hX) le_rfl h1
@@ -254,11 +254,22 @@ theorem Given.final [way.Works k c committee (fun v t => (K v t).limits f) dom q
   · exact one_down G.chain.tree ((thr (n + 2) fun i a b => hn i a (by omega)).fit i hi u X hX) le_rfl h1
 end
 
+/-- The limits of all nodes. -/
+abbrev lim {V B : Type} [PartialOrder B] (f : Record V B) (K : V → Nat → Known B) : V → Nat → Limits B := fun v t => (K v t).limits f
+
+/-- The same for the walk of today, with few others from slot `lo` on. -/
+theorem given_from {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {k c : Nat} {committee : Nat → Set V} {rank : B → Nat} {r : Run V B} {f : Record V B} {justified : B → Option (Nat × B)} {K : V → Nat → Known B} {honest : Set V} {q : Quick V B}
+    (hr : Runs k c committee rank r f justified K honest q) {lo : Nat} (peopled : ∀ s, 0 < (committee s).ncard) (few : ∀ s ≥ lo, 2 * (r.others s).ncard < (committee s).ncard) : Given k c committee rank (lim f K) r.domain q r lo :=
+  (given_of (committee := committee) (way := Way.walk rank) (dom := r.domain) (k := k) (c := c) (q := q) (K := K) (f := f) hr.chain hr.quick hr.toTimed hr.finality hr.tied hr.enough (domains V B _ r hr.chain hr.tied.knows).1 peopled few).1
+theorem given {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {k c : Nat} {committee : Nat → Set V} {rank : B → Nat} {r : Run V B} {f : Record V B} {justified : B → Option (Nat × B)} {K : V → Nat → Known B} {honest : Set V} {q : Quick V B}
+    (hr : Runs k c committee rank r f justified K honest q) (few : Today.FewOthers committee r) : Given k c committee rank (lim f K) r.domain q r :=
+  given_from hr (fun s => (Nat.zero_le _).trans_lt (few s)) fun s _ => few s
+
 /-- **All claims of optimistic confirmation hold.** -/
 theorem claims {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {k c : Nat} : Claims V B k c := by
   intro committee rank r f justified K honest q P₀ o hr few
   have hk := hr.tied.knows
-  obtain ⟨G, rests⟩ := given_of (committee := committee) (way := Way.walk rank) (dom := r.domain) (k := k) (c := c) (q := q) (K := K) (f := f) hr.chain hr.quick hr.toTimed hr.finality hr.tied hr.enough (domains V B _ r hr.chain hk).1 few
+  obtain ⟨G, rests⟩ := given_of (committee := committee) (way := Way.walk rank) (dom := r.domain) (k := k) (c := c) (q := q) (K := K) (f := f) hr.chain hr.quick hr.toTimed hr.finality hr.tied hr.enough (domains V B _ r hr.chain hk).1 (lo := 0) (fun s => (Nat.zero_le _).trans_lt (few s)) fun s _ => few s
   obtain ⟨s1, s2⟩ := G.safe
   obtain ⟨o1, o2⟩ := G.survives
   exact ⟨limitsWork.finish (size := fun _ _ _ => count) hr.ranks (fun _ _ _ _ => rfl) (fun _ => trivial) G.finite (rootInReach V B f justified K _ r honest hr.finality hr.tied) G.binds_fit (fun _ => G.binds_one) G.binds_finite (fun _ _ => id)

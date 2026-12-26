@@ -1,9 +1,10 @@
 # The layered proof next to the certified statement
 
-**Today's engine without optimistic confirmation has the certified guarantees of the sleepy, the outage and the healthy
-situation, for all its ledgers, and the proof goes through the layers** (`engineComplete` in
-`Slots/TodayRunFinalProof`). One number is worse: the latency is 3 delays longer. The certified statement is
-`GoldilocksCorrect` in `ConsensusLean/Instances/Goldilocks/Statements/Correct`, with its regimes in
+**Today's engine has the certified guarantees of the sleepy, the outage and the healthy situation, and the proof goes
+through the layers.** With optimistic confirmation off this holds for all its ledgers (`engineComplete` in
+`Slots/TodayRunFinalProof`). With it on, as in the default `Setup`, it holds for the available and the stable output
+(`engineCorrect` in `Slots/TodayRunCorrect`). One number is worse: the latency is 3 delays longer. The certified statement
+is `GoldilocksCorrect` in `ConsensusLean/Instances/Goldilocks/Statements/Correct`, with its regimes in
 `ConsensusLean/Spec/Correct`. This note changes nothing there.
 
 **So this promises nothing new about today's engine.** On the runs that it covers it is weaker than the certified
@@ -26,14 +27,15 @@ the stock quorum.
 
 **Not covered:**
 
-- **Optimistic confirmation.** `Clean` asks that it is off. **It is on in the default `Setup`**, so `EngineComplete`
-  says nothing about the default yet (`Slots/TodayRunSwitch`, `layers/OPTIMISTIC.md`).
+- **The final ledger with optimistic confirmation on.** That it never leaves the confirmed chain is proved. That it grows
+  is proved with the switch off only (`EngineComplete`).
+- **Committees of a single member**, with optimistic confirmation on (`Clean.many`, `layers/OPTIMISTIC.md`).
 - **`AlwaysRun`**, the guarantees on every run: no repeats, no invented transactions, the final ledger below
   the confirmed one, accountability, and that honest validators are not convicted. The levels prove accountability on
   paper, but not in these words.
 
-**The situations occur** (`engineOccurs` in `Slots/TodayRunOccurs`). For every stock setup with optimistic confirmation
-off, there is a clean run of each kind, among any validators that are enough for the fractions. The runs come from the
+**The situations occur** (`engineOccurs` in `Slots/TodayRunOccurs`). For every stock setup, with optimistic confirmation
+on only if committees have at least two members, there is a clean run of each kind, among any validators that are enough for the fractions. The runs come from the
 certified `GoldilocksRegimesOccur`. In the healthy one two users can be compared after the heal point, and in the one
 with an outage somebody can read before and after it. That a transaction falls due within our longer latency is not shown.
 
@@ -84,12 +86,16 @@ This is about `Sleepy` and `Outage`. `Healthy` has not been gone through in this
 
 The outage length `4 k - 5` and the recovery time 9 have no slack in this proof.
 
+This section is about the proof with optimistic confirmation off. With it on, the proof also uses the condition on
+committees at the last moment of the run (`few_reached`), and it was not gone through for the numbers.
+
 That this proof does not use a premise does not show that the certified theorem holds without it. The final ledger grows
-only in a healthy run, and that proof does use the slow messages. Optimistic confirmation may need more.
+only in a healthy run, and that proof does use the slow messages.
 
 ## Where the level asks for more than the regimes
 
 **The others must be few in every slot**, for the output to survive an outage (`Today.FewOthers`). The regimes give this
 only up to the end of the run. So the proof cuts the run off after its last slot (`Check/TodayCallsOutage`), where no
-more blocks arrive. By an argument on paper, few others during the outage are enough. To state it so, the level needs a
+more blocks arrive. With optimistic confirmation on it leaves out the others whose vote reaches nobody
+(`Check/NodesTrim`, `few_reached`). By an argument on paper, few others during the outage are enough. To state it so, the level needs a
 new rule for runs: that voters and others are disjoint members of the committee.

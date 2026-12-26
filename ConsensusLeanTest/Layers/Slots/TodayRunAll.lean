@@ -800,7 +800,7 @@ theorem voting (hc : Clean S rho on) (hs : StartAgrees S rho hn on)
     rw [hq] at hup
     refine ⟨?_, fun x X hx => ?_⟩
     · rw [voting_late hnp, state_up hup]
-      exact (vote_tick hc hℓ ht hq base).2.2 e he s hes
+      exact (vote_tick hc hℓ ht hq base).2.2.1 e he s hes
     · -- all calls of the step come before the tick
       have hx := List.mem_of_mem_take hx
       have hx := (List.mem_append.1 hx).resolve_left fun h => by
@@ -848,7 +848,7 @@ theorem voting (hc : Clean S rho on) (hs : StartAgrees S rho hn on)
         (fun ℓ' hℓ' => by
           cases Option.some.inj (hℓ.2.symm.trans hℓ')
           rw [hx]
-          exact ⟨nofun, nofun⟩) h).2.2 ℓ x hℓ.2 hx e he s hes
+          exact ⟨nofun, nofun⟩) h).2.2.1 ℓ x hℓ.2 hx e he s hes
     · refine ⟨ℓ, hℓ, ?_⟩
       obtain ⟨x1, x2, x3⟩ := x
       injection hd with h1 h2 h3
@@ -868,7 +868,7 @@ theorem voting (hc : Clean S rho on) (hs : StartAgrees S rho hn on)
     · rw [htook T hT', upToCut_in hT, took_accept hj.2, List.append_assoc,
         calls_tick hℓ.2 (by rw [hB]; exact ⟨nofun, nofun⟩)]
       rfl
-    · exact (vote_block hc hT hj h).2.2 ℓ hℓ e he s hes
+    · exact (vote_block hc hT hj h).2.2.1 ℓ hℓ e he s hes
 
 end Step
 

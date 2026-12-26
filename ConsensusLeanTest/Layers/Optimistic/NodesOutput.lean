@@ -109,7 +109,7 @@ def NodesShowAgain (V B : Type) [PartialOrder B] [OrderBot B] (k c : Nat) : Prop
     (finals : V → Nat → Set (Nat × B)) (head : V → Moment → B) (g H a : Nat),
     2 ≤ k → 2 ≤ c → x.Valid → r.Follows → Assumed r committee finals →
       3 * r.honestᶜ.ncard < 2 * Nat.card V →
-        (∀ s, 2 * (r.others s).ncard < (committee s).ncard) →
+        (∀ s ≥ g, 2 * (r.others s).ncard < (committee s).ncard) →
           3 * {v | x.record.Offends v}.ncard < Nat.card V → NodesRenewed r g H a →
             LeadsAll r head → (display r head).Recovered ((writes r).either (outcome r)) a ∧
               ShowsAtOnce r head 1 (a + 1)

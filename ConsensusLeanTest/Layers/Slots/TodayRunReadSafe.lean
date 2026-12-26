@@ -27,7 +27,7 @@ open Consensus Model Shape Blocks Goldilocks Goldilocks.AsChainShape Goldilocks.
 open Chain
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V} {S : Setup}
-  {rho : Run (compiled (goldilocks S)) E} {hn : 1 ≤ Fintype.card V}
+  {rho : Run (compiled (goldilocks S)) E} {hn : 1 ≤ Fintype.card V} {on : Bool}
 
 omit [Fintype V] [DecidableEq V] in
 /-- The first slot that starts at time `r` or later. -/
@@ -55,13 +55,13 @@ theorem first_slot {r : Time} (h0 : 0 ≤ r) :
     linarith
 
 /-- **What a node shows after event `i`**, by its own clock. -/
-private theorem outputAt_tip (hc : Clean S rho) {v : V} {i : Nat} (hi : i ≤ rho.events.length) :
+private theorem outputAt_tip (hc : Clean S rho on) {v : V} {i : Nat} (hi : i ≤ rho.events.length) :
     (⟨(outputAt S rho hn v i).root⟩ : Name S rho hn) =
       tip S rho hn v (cutMap S rho hn i) (Simulation.stateAt S rho hn v i).now := by
   rw [outputAt_eq, tip_eq hc hi]
 
 /-- For a ready user its clock is right at the end of a time. -/
-theorem outputAt_end (hc : Clean S rho) {v : V} {τ c' : Time} (h0 : 0 ≤ τ) (hc' : 0 ≤ c')
+theorem outputAt_end (hc : Clean S rho on) {v : V} {τ c' : Time} (h0 : 0 ≤ τ) (hc' : 0 ≤ c')
     (hz : τ ≤ rho.horizon) (hv : rho.point.Ready c' v τ) :
     (⟨(outputAt S rho hn v ((Consensus.reads rho).endCut τ)).root⟩ : Name S rho hn) =
       tip S rho hn v (cutMap S rho hn ((Consensus.reads rho).endCut τ)) τ := by
@@ -72,7 +72,7 @@ theorem outputAt_end (hc : Clean S rho) {v : V} {τ c' : Time} (h0 : 0 ≤ τ) (
     ((Consensus.reads rho).endCut τ)).now = τ from hnow]
 
 /-- **In the first slot a node shows genesis.** -/
-theorem early_root (hc : Clean S rho) {v : V} {i : Nat} (hi : i ≤ rho.events.length)
+theorem early_root (hc : Clean S rho on) {v : V} {i : Nat} (hi : i ≤ rho.events.length)
     (hh : rho.point.HonestAt v (rho.cutTime i)) (ht : rho.cutTime i < time E 4) :
     (outputAt S rho hn v i).root = S.genesisRoot := by
   obtain ⟨e, b, z, m⟩ := output_mem (hn := hn) hc hi hh
@@ -103,19 +103,20 @@ theorem early_root (hc : Clean S rho) {v : V} {i : Nat} (hi : i ≤ rho.events.l
 
 section Reads
 
-variable [Ordered S rho hn] {c W η : Time} {a b p : Nat} (H : Sure S rho hn c W η a b)
-include H
+variable [Ordered S rho hn] {c W η : Time} {a p : Nat}
 
 /-- **What a ready user reads after event `i`** is the ledger of genesis, or of what the node shows
 in a state that `Asks` describes. -/
-private theorem read_cases {t₀ c' : Time} {v : V} {i : Nat} (hc' : 11 * E.ΔAC ≤ c')
-    (hp : p = 0 ∨ time E (4 * p + 3) ≤ t₀) (hi : (Consensus.reads rho).InCuts t₀ i)
+private theorem read_cases (hc : Clean S rho on) {t₀ c' : Time} {v : V} {i : Nat}
+    (hc' : 11 * E.ΔAC ≤ c') (hp : p = 0 ∨ time E (4 * p + 3) ≤ t₀)
+    (hi : (Consensus.reads rho).InCuts t₀ i)
     (hv : rho.point.Ready c' v (rho.cutTime i)) :
     (rho.cutTime i < time E 4 ∧ (⟨(outputAt S rho hn v i).root⟩ : Name S rho hn) = ⊥) ∨
     ∃ t j i', p ≤ j ∧
-      Asks S rho hn c W η v (Simulation.stateAt S rho hn v i).now t j (cutMap S rho hn i) i' := by
+      Asks S rho hn c W η v (Simulation.stateAt S rho hn v i).now t j (cutMap S rho hn i)
+        i' on := by
   rcases lt_or_ge (rho.cutTime i) (time E 4) with h4 | h4
-  · exact .inl ⟨h4, Name.ext (early_root H.clean hi.1 hv.1 h4)⟩
+  · exact .inl ⟨h4, Name.ext (early_root hc hi.1 hv.1 h4)⟩
   obtain ⟨n, rfl⟩ : ∃ n, i = n + 1 := by
     cases i with
     | succ n => exact ⟨n, rfl⟩
@@ -130,12 +131,12 @@ private theorem read_cases {t₀ c' : Time} {v : V} {i : Nat} (hc' : 11 * E.ΔAC
     · omega
     · have := time_lt ((hp.trans hi.2).trans_lt hT.2)
       omega
-  obtain ⟨t, i', h6, -, R⟩ := asks_cut (hn := hn) H.clean c W η (by omega) hi.1
+  obtain ⟨t, i', h6, -, R⟩ := asks_cut (hn := hn) hc c W η (by omega) hi.1
     (time_step (E := E) T ▸ hT.1) hT.2 hv hc'
   exact .inr ⟨t, _, i', by omega, R⟩
 
 /-- **Ready users read a safe ledger** from time `t₀` on. -/
-theorem Sure.readySafe {t₀ c' : Time} (F : Followed S rho hn c W η p) (hbp : b ≤ p)
+theorem Steady.readySafe (H : Steady S rho hn c W η p on) {t₀ c' : Time}
     (hc' : 11 * E.ΔAC ≤ c') (hp : p = 0 ∨ time E (4 * p + 3) ≤ t₀) :
     (Consensus.reads rho).ReadySafe c' .confirmed t₀ := by
   have hc := H.clean
@@ -144,17 +145,17 @@ theorem Sure.readySafe {t₀ c' : Time} (F : Followed S rho hn c W η p) (hbp : 
     suffices h : OneChain (⟨(outputAt S rho hn u i).root⟩ : Name S rho hn)
         ⟨(outputAt S rho hn v j).root⟩ from
       h.imp (read_mono hc hi.1 hj.1 hu.1 hv.1) (read_mono hc hj.1 hi.1 hv.1 hu.1)
-    rcases read_cases H hc' hp hi hu with ⟨-, h⟩ | ⟨t, m, i', hm, R⟩
+    rcases read_cases (c := c) (W := W) (η := η) hc hc' hp hi hu with ⟨-, h⟩ | ⟨t, m, i', hm, R⟩
     · exact .inl (h ▸ bot_le)
-    rcases read_cases H hc' hp hj hv with ⟨-, h⟩ | ⟨t', m', j', hm', R'⟩
+    rcases read_cases (c := c) (W := W) (η := η) hc hc' hp hj hv with ⟨-, h⟩ | ⟨t', m', j', hm', R'⟩
     · exact .inr (h ▸ bot_le)
     rw [outputAt_tip hc hi.1, outputAt_tip hc hj.1]
-    exact H.compatible F hbp R hm R' hm'
+    exact H.compatible R hm R' hm'
   · intro v i j hi hij hj hu hv
     refine read_mono (hn := hn) hc hi.1 hj.1 hu.1 hv.1 ?_
-    rcases read_cases H hc' hp hi hu with ⟨-, h⟩ | ⟨t, m, i', hm, R⟩
+    rcases read_cases (c := c) (W := W) (η := η) hc hc' hp hi hu with ⟨-, h⟩ | ⟨t, m, i', hm, R⟩
     · exact h ▸ bot_le
-    rcases read_cases H hc' hp hj hv with ⟨h, -⟩ | ⟨t', m', j', hm', R'⟩
+    rcases read_cases (c := c) (W := W) (η := η) hc hc' hp hj hv with ⟨h, -⟩ | ⟨t', m', j', hm', R'⟩
     · -- the earlier read is in the first slot too
       rw [show (⟨(outputAt S rho hn v i).root⟩ : Name S rho hn) = ⊥ from
         Name.ext (early_root hc hi.1 hu.1 (lt_of_le_of_lt
@@ -162,23 +163,25 @@ theorem Sure.readySafe {t₀ c' : Time} (F : Followed S rho hn c W η p) (hbp : 
             ⟨hc.valid, hc.signed⟩).cutTime_mono i j hij hj.1) h))]
       exact bot_le
     rw [outputAt_tip hc hi.1, outputAt_tip hc hj.1]
-    exact H.grows F hbp R hm (cutMap_mono S rho hn hij) R'
+    exact H.grows R hm (cutMap_mono S rho hn hij) R'
 
 /-- **If leaders bring transactions, every node shows them** once slot `s + X` is over. -/
-theorem Sure.shows_txs {X s : Nat} (B : Brings S rho hn c W η a X rho.horizon) (hs : a ≤ s)
-    {v : V} {τ : Time} {t j k i : Nat} (R : Asks S rho hn c W η v τ t j k i) (hj : s + X < j)
-    {x : Tx} (hx : rho.point.SubmittedToSome x (time E (4 * s))) :
+theorem Served.shows_txs (H : Served S rho hn c W η a on) {X s : Nat}
+    (B : Brings S rho hn c W η a X rho.horizon on) (hs : a ≤ s) {v : V} {τ : Time} {t j k i : Nat}
+    (R : Asks S rho hn c W η v τ t j k i on) (hj : s + X < j) {x : Tx}
+    (hx : rho.point.SubmittedToSome x (time E (4 * s))) :
     HoldsTx S rho hn (tip S rho hn v k τ) x := by
   obtain ⟨n, p, Q, h1, h2, h3, -, h4⟩ := B s hs
     (((time_le (by have := R.reader.slot; omega)).trans R.low).trans R.reached)
   obtain ⟨a', D, h5, h6⟩ := h4 x hx
-  have h7 := H.shows_confirmed R (by omega) (H.live R n (by omega) (by omega) p Q h3)
+  have h7 := H.led R n (by omega) (by omega) p Q h3
   exact ⟨a', D, (show (a' : Name S rho hn) ≤ Q.block from h5).trans h7, h6⟩
 
 /-- **Transactions reach every ready user** within `4 X + 9` delays from time `t₀` on, after the
 delay in which a transaction spreads. -/
-theorem Sure.txLive {X : Nat} {t₀ c' : Time} (B : Brings S rho hn c W η a X rho.horizon)
-    (hc' : 11 * E.ΔAC ≤ c') (ha : time E (4 * a) ≤ t₀) :
+theorem Served.txLive (H : Served S rho hn c W η a on) {X : Nat} {t₀ c' : Time}
+    (B : Brings S rho hn c W η a X rho.horizon on) (hc' : 11 * E.ΔAC ≤ c')
+    (ha : time E (4 * a) ≤ t₀) :
     (Consensus.reads rho).TxLive c' .confirmed t₀ (delays rho (4 * X + 9)) := by
   intro x t t' hx ht hz v hv
   have hc := H.clean

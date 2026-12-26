@@ -80,11 +80,12 @@ def EngineClaims (on : Bool) : Prop := ∀ c W η : Time, Clean S rho on → 4 *
   (η ≤ 0 ∨ 2 * E.ΔAC ≤ η) → ∃ _ : Ordered S rho hn, let r := run S rho hn c W η on
     3 * r.honestᶜ.ncard < 2 * Nat.card V → Keeps on r
 
-/-- **A good slot of the world is a good slot of the run**, if the run reaches its count. The good
-slots of the world are the same for both settings. -/
+/-- **A good slot of the world is a good slot of the run**, if its votes are due before the run
+ends. The good slots of the world are the same for both settings. -/
 def GoodReadWith (on : Bool) : Prop := ∀ [Ordered S rho hn] (c W η : Time), Clean S rho on →
   let r := run S rho hn c W η on; let w := today S rho c W η
-  ∀ s, w.time s 6 ≤ rho.horizon → (∀ d ≤ 6, r.upTo s d = w.up s d) ∧
+  ∀ s, w.time s 2 ≤ rho.horizon →
+    (∀ d ≤ 6, w.time s d ≤ rho.horizon → r.upTo s d = w.up s d) ∧
     (w.OnTime s → (outcomeOf on r).onTime s) ∧ (w.Good s → (outcomeOf on r).good s)
 
 /-! ## The case without optimistic confirmation is what `TodayRunObligations` says -/

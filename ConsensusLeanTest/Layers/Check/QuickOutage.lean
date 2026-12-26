@@ -28,7 +28,7 @@ theorem laws : (Today.locks (B := B) count committee k c).writes.Covers k k ∧ 
   obtain ⟨qr, -⟩ := G.plain_reads
   obtain ⟨-, -, l3, l4⟩ := Today.locks_laws (V := V) (B := B) chainWorks FastLocks.fastWorks FastLocks.addsUpWithin Paper.slowLocks_ok Paper.slowFair GiveUp.givingUpLowers
     GiveUp.givingUpKeeps count committee k c G.counts
-  exact ⟨l3, l4 (wider k c committee way Φ dom q) r rfl G.chain G.few qr⟩
+  exact ⟨l3, l4 (wider k c committee way Φ dom q) r rfl G.chain (fun s => G.few s (Nat.zero_le s)) qr⟩
 
 /-- A lock on `C` stays where it is at a vote, if the votes are for `C` too. -/
 theorem move_keeps {v s C} (hu : r.Uncontested (wider k c committee way Φ dom q) (s + 1) C) {L : Lock B} (hL : L.block = C) (hR : ∃ i < s, ∃ R, r.result v i = some R ∧ C ≤ R) (hC : (Outcome.AllVoteFor (Run.outcome r (wider k c committee way Φ dom q))) s C) :

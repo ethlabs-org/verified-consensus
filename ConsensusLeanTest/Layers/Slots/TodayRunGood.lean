@@ -466,17 +466,20 @@ end Source
 
 private theorem good_parts [Ordered S rho hn] (c W η : Time) (hc : Clean S rho on) :
     let r := run S rho hn c W η on; let w := today S rho c W η
-    ∀ s, w.time s 6 ≤ rho.horizon → ((∀ d ≤ 6, r.upTo s d = w.up s d) ∧
+    ∀ s, w.time s 2 ≤ rho.horizon →
+      ((∀ d ≤ 6, w.time s d ≤ rho.horizon → r.upTo s d = w.up s d) ∧
       (w.OnTime s → r.outcome.onTime s) ∧ (w.Good s → r.outcome.good s)) ∧
         (w.Good s → ∀ d, 2 ≤ d → d ≤ 5 → ∀ v m, From r v (4 * s + d) m → ∀ u ∈ r.paper.up s (d + 1),
           (d = 4 → u ∉ r.early (s + 1)) → Reached r s d u m) := by
   dsimp only
   intro s hz
   have hv : rho.ExecutionValid := ⟨hc.valid, hc.signed⟩
-  have hzd : ∀ d ≤ 6, (today S rho c W η).time s d ≤ rho.horizon := fun d hd =>
-    ((today S rho c W η).time_mono s hd).trans hz
-  have hup : ∀ d ≤ 6, (run S rho hn c W η on).upTo s d = (today S rho c W η).up s d :=
-    fun d hd => upTo_eq c W η hc (hzd d hd)
+  have hup : ∀ d ≤ 6, (today S rho c W η).time s d ≤ rho.horizon →
+      (run S rho hn c W η on).upTo s d = (today S rho c W η).up s d := fun d _ => upTo_eq c W η hc
+  -- a node that is up at some time shows that the run reaches it
+  have hzd : ∀ d v, v ∈ (run S rho hn c W η on).upTo s d →
+      (today S rho c W η).time s d ≤ rho.horizon := fun d v hv =>
+    (hv.1 (4 * s + d) (by omega) le_rfl).2.2
   -- the chain reads a node that did not vote early at the tick
   have hat : ∀ d, 2 ≤ d → d ≤ 6 → ∀ v, (d = 5 → v ∉ (run S rho hn c W η on).early (s + 1)) →
       (run S rho hn c W η on).at v (4 * s + d) = (run S rho hn c W η on).state v (4 * s + d) := by
@@ -489,7 +492,8 @@ private theorem good_parts [Ordered S rho hn] (c W η : Time) (hc : Clean S rho 
       exact dite_eq_right (hne rfl)
     · rfl
   have reads : ∀ d, 2 ≤ d → d ≤ 6 → ∀ v ∈ (run S rho hn c W η on).paper.up s d,
-      (d = 5 → v ∉ (run S rho hn c W η on).early (s + 1)) → v ∈ (today S rho c W η).up s d ∧
+      (d = 5 → v ∉ (run S rho hn c W η on).early (s + 1)) →
+      (today S rho c W η).time s d ≤ rho.horizon ∧ v ∈ (today S rho c W η).up s d ∧
       (∀ x X, (x, X) ∈ (run S rho hn c W η on).paper.seen v s d ↔
         (x, X.root) ∈ (today S rho c W η).seen v s d) ∧
       (∀ a, a ∈ (run S rho hn c W η on).paper.has v (4 * s + d) ↔
@@ -497,19 +501,20 @@ private theorem good_parts [Ordered S rho hn] (c W η : Time) (hc : Clean S rho 
       ∀ a, (run S rho hn c W η on).counting.root v (4 * s + d) ≤ a →
         a.root ∈ (today S rho c W η).rooted v ((today S rho c W η).time s d - 1) := by
     intro d h2 h6 v hvu hne
-    have hvu : v ∈ (today S rho c W η).up s d :=
-      hup d h6 ▸ hvu.resolve_right fun h => hne h.1 h.2
-    refine ⟨hvu, ?_⟩
-    have h := reads_world hc (by omega) h6 (hzd d h6) hvu
+    have hvu := hvu.resolve_right fun h => hne h.1 h.2
+    have hzd := hzd d v hvu
+    have hvu : v ∈ (today S rho c W η).up s d := hup d h6 hzd ▸ hvu
+    refine ⟨hzd, hvu, ?_⟩
+    have h := reads_world hc (by omega) h6 hzd hvu
     dsimp only at h
     rw [← hat d h2 h6 v hne] at h
     exact h
   have onTime : (today S rho c W η).OnTime s → (run S rho hn c W η on).outcome.onTime s := by
     intro h
     refine ⟨fun x hx v hvu => ?_, fun x hx v hvu hr => ?_, ?_⟩
-    · obtain ⟨h1, h2, -⟩ := reads 2 le_rfl (by omega) v hvu nofun
+    · obtain ⟨-, h1, h2, -⟩ := reads 2 le_rfl (by omega) v hvu nofun
       exact (h2 _ _).2 (h.arrive x hx v h1)
-    · obtain ⟨h1, -, h2, h3⟩ := reads 2 le_rfl (by omega) v hvu nofun
+    · obtain ⟨-, h1, -, h2, h3⟩ := reads 2 le_rfl (by omega) v hvu nofun
       exact (h2 _).2 (h.block x hx v h1 (h3 _ hr))
     · change Set.ncard _ < Set.ncard _
       change (↑((today S rho c W η).others s) : Set V).ncard <
@@ -522,7 +527,7 @@ private theorem good_parts [Ordered S rho hn] (c W η : Time) (hc : Clean S rho 
           (d = 4 → u ∉ (run S rho hn c W η on).early (s + 1)) →
             Reached (run S rho hn c W η on) s d u m := by
     intro d h2 h5 v m hfrom u hu hne
-    obtain ⟨u1, u2, u3, u4⟩ := reads (d + 1) (by omega) (by omega) u hu fun h => hne (by omega)
+    obtain ⟨hz', u1, u2, u3, u4⟩ := reads (d + 1) (by omega) (by omega) u hu fun h => hne (by omega)
     have hle : ∀ t < 4 * s + d, time E (t + 1) ≤ (today S rho c W η).time s d :=
       fun t ht => time_le (E := E) (Nat.succ_le_of_lt ht)
     refine ⟨fun x X ⟨i, hx⟩ => ?_, fun b hb hr => ?_⟩
@@ -535,7 +540,7 @@ private theorem good_parts [Ordered S rho hn] (c W η : Time) (hc : Clean S rho 
           (x, Y) ∈ (today S rho c W η).seen u s (d + 1) ∨
             x ∈ Chain.votedTwice ((today S rho c W η).seen u s (d + 1)) :=
         fun Y ⟨m, t₀, h0, hm, hsent, hh⟩ =>
-          (h.sent d h2 h5 v m t₀ hsent hh (h0.trans (hle t ht)) u u1).1 x Y hm
+          (h.sent d h2 h5 hz' v m t₀ hsent hh (h0.trans (hle t ht)) u u1).1 x Y hm
       rcases vote_sent hc hs hst with h1 | ⟨Y, Z, hne, h1, h2⟩
       · exact (got _ h1).imp (u2 _ _).2 twice
       · right
@@ -549,17 +554,17 @@ private theorem good_parts [Ordered S rho hn] (c W η : Time) (hc : Clean S rho 
       refine (u3 b).2 ?_
       rcases block_sent hc hs with h1 | ⟨m, t₀, h0, hm, hsent, hh⟩
       · exact h1 u _ fun hf => u1.1 (rho.point.faultyAt_mono (Int.sub_le_self _ (by norm_num)) hf)
-      · exact (h.sent d h2 h5 v m t₀ hsent hh (h0.trans (hle t ht)) u u1).2 _ hm (u4 b hr)
+      · exact (h.sent d h2 h5 hz' v m t₀ hsent hh (h0.trans (hle t ht)) u u1).2 _ hm (u4 b hr)
   refine ⟨⟨hup, onTime, fun h => ⟨onTime h.toOnTime, ?_, ?_, ?_⟩⟩, relay⟩
   · intro d h2 h5 v _ u hu hne
     obtain ⟨h1, h3⟩ := relay h d h2 h5 v _ (from_at (r := run S rho hn c W η on) (v := v) s d) u hu
       hne
     exact ⟨fun x X ⟨i, _, hx⟩ => h1 x X ⟨i, hx⟩, h3⟩
   · intro i hi x hx v hvu hr
-    obtain ⟨h1, -, h2, h3⟩ := reads 3 (by omega) (by omega) v hvu nofun
-    exact (h2 _).2 (h.earlier i hi x hx v h1 (h3 _ hr))
+    obtain ⟨hz', h1, -, h2, h3⟩ := reads 3 (by omega) (by omega) v hvu nofun
+    exact (h2 _).2 (h.earlier hz' i hi x hx v h1 (h3 _ hr))
   · intro x hx v hvu hne hr
-    obtain ⟨h1, -, h2, h3⟩ := reads 5 (by omega) (by omega) v hvu fun _ => hne
+    obtain ⟨hz', h1, -, h2, h3⟩ := reads 5 (by omega) (by omega) v hvu fun _ => hne
     obtain ⟨m, b, hm, hb, hx⟩ := hx
     obtain ⟨B, hB, rfl, hslot⟩ : ∃ B ∈ held S rho hn, B.root = b ∧ B.slot = s + 1 := by
       obtain ⟨-, hh, hrel, _, τ, parent, B, hslot, hd⟩ := hm
@@ -579,7 +584,7 @@ private theorem good_parts [Ordered S rho hn] (c W η : Time) (hc : Clean S rho 
       rw [ite_eq_left ⟨by omega, by omega⟩, show (4 * s + 5) / 4 - 1 = s by omega]
     refine ⟨⟨B.root⟩, ⟨?_, ?_, p1.trans hslot⟩, rfl⟩
     · rw [hvot]
-      exact (h2 _).2 (h.proposal _ hm v h1 _ hb (h3 _ hr))
+      exact (h2 _).2 (h.proposal hz' _ hm v h1 _ hb (h3 _ hr))
     · rw [hvot]
       exact hr
 

@@ -20,7 +20,7 @@ abbrev all : Set N4 := Set.univ
 noncomputable abbrev run : Run N4 Pl := TodayEpbs.Turns.run all
 abbrev voted (s : Nat) : Votes N4 Pl := TodayEpbs.Turns.votes all s
 /-- What a node writes 2 delays into slot `s`. -/
-@[expose] def write (v : N4) (s : Nat) : Write N4 Pl := ⟨top s, full (voted s) (4 * s + 2), lim record K v (4 * s + 2)⟩
+@[expose] def write (v : N4) (s : Nat) : Write N4 Pl := ⟨top s, full (voted s) (4 * s + 2), TodayEpbs.lim record K v (4 * s + 2)⟩
 @[expose] def quick : Quick N4 Pl := fun v s d => if d = 2 ∧ s ≠ 0 then [write v s] else []
 noncomputable abbrev G : Parts N4 Pl := lev id id 2 2 com record K run said quick
 
@@ -45,12 +45,12 @@ theorem fixed_low {j X} (h : Fixed quick run j X) : X ≤ top j := by
   · rw [result_eq] at hR; exact h.trans (Option.some.inj hR).ge
   · obtain ⟨-, -, rfl⟩ := quick_mem hw; exact h
 theorem holds_low {v s X} (h : X ∈ (wid id id 2 2 com record K run said quick).holds run v s) : X ≤ top s := by
-  rcases way_holds_fixed (way := way id id record K run said) (Φ := lim record K) (dom := TodayEpbs.domain run) h with ⟨j, hj, h⟩ | h
+  rcases way_holds_fixed (way := way id id record K run said) (Φ := TodayEpbs.lim record K) (dom := TodayEpbs.domain run) h with ⟨j, hj, h⟩ | h
   · exact (fixed_low h).trans (top_mono hj.le)
   · exact fixed_low (Or.inr h)
 theorem binds_low (v s S) : ∀ X ∈ G.binds run v s S, X ≤ top s := by
   intro X hX
-  rcases way_binds_from (way := way id id record K run said) (Φ := lim record K) (dom := TodayEpbs.domain run) hX with ⟨Y, hY, h⟩ | ⟨-, w, hw, -⟩
+  rcases way_binds_from (way := way id id record K run said) (Φ := TodayEpbs.lim record K) (dom := TodayEpbs.domain run) hX with ⟨Y, hY, h⟩ | ⟨-, w, hw, -⟩
   · exact h.trans (holds_low hY)
   · rw [quick_early] at hw; cases hw
 
@@ -77,7 +77,7 @@ theorem backed_top (s) : ThreeQuarters (ncards N4) com s (full (voted s) (4 * s 
   change 3 * (Set.univ : Set N4).ncard ≤ 4 * (Set.univ : Set N4).ncard
   omega
 
-theorem rule : quick.Rule (Today.locks (ncards N4) com 2 2) (lim record K) (addsUp 2 2) (ncards N4) com (votes id id (lim record K) run said) run where
+theorem rule : quick.Rule (Today.locks (ncards N4) com 2 2) (TodayEpbs.lim record K) (addsUp 2 2) (ncards N4) com (votes id id (TodayEpbs.lim record K) run said) run where
   members _ := Set.subset_univ _
   direct s v Q hQ := by
     obtain ⟨-, rfl⟩ := hQ
@@ -97,7 +97,7 @@ theorem rule : quick.Rule (Today.locks (ncards N4) com 2 2) (lim record K) (adds
     rw [show quick v (s + 1) 2 = [write v (s + 1)] from ite_eq_left ⟨rfl, by omega⟩]
     refine ⟨⟨bot_le, backed_top (s + 1), fun M hM => Or.inr ?_⟩, trivial⟩
     have held : ∀ {L : Lock Pl}, L ∈ S.older ∨ L ∈ S.recent → L.block ≤ top (s + 1) := fun hL =>
-      (holds_low (v := v) (s := s) (way_stock_holds (way := way id id record K run said) (Φ := lim record K) (dom := TodayEpbs.domain run) hL)).trans (top_mono (Nat.le_succ s))
+      (holds_low (v := v) (s := s) (way_stock_holds (way := way id id record K run said) (Φ := TodayEpbs.lim record K) (dom := TodayEpbs.domain run) hL)).trans (top_mono (Nat.le_succ s))
     rcases hM with (hM | hM) | hM <;> obtain ⟨N, hN, h1, -⟩ := store_from hM
     · obtain ⟨N', h2, h3, -⟩ := after_older N hN; exact (h1.trans h3).trans (held (Or.inl h2))
     · obtain ⟨N', h2, h3, -⟩ := after_recent N hN; exact (h1.trans h3).trans (held (Or.inr h2))

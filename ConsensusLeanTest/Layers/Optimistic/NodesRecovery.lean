@@ -22,11 +22,13 @@ structure NodesRenewed (g H a : Nat) : Prop where
   stayed : ∀ s, (∀ i, g ≤ i → i < s → (outcome r).good i) → ∀ v ∈ r.upTo s 4, ∀ i, g ≤ i → i < s →
     v ∈ r.upTo i 5 ∨ v ∈ r.early (i + 1)
   old : ∀ v, ∀ b ∈ (r.state v (4 * g + 2)).known.chains, x.record.height b ≤ H
-  /-- **Two delays into slot `a` a node holds a lock on a block above height `H`** that binds the
-  vote of slot `a + 1`. It may be asleep. An optimistic lock of slot `a` counts if the node still
-  has it then, after the count of the slot before: finality can move it back until there. -/
-  raised : ∃ v, ∃ X ∈ (nodes k c committee x).keeper.binds (r.state v (4 * a + 2)).locks a,
-    H < x.record.height X
+  /-- **By 3 delays into slot `a` a node holds a lock on a block above height `H`**, that is not
+  expired. It may hold it in the middle of a step, between two calls, and it may be asleep. So an
+  optimistic lock counts from the moment on in which it is written, whatever becomes of it. Later a
+  lock could be one of slot `a + 1`, in which some have voted already. -/
+  raised : ∃ v, ∃ t ≤ 4 * a + 3, ∃ i,
+    ∃ L ∈ (nodes k c committee x).keeper.holds (r.within v t i).locks (t / 4),
+      H < x.record.height L.block
 
 /-- **The chain has recovered in slot `a`**, as `TodayCalls.Run.Recovered`: from there on it is safe
 and live as long as the slots stay good, and finality stays with it. What is shown early is safe
@@ -40,13 +42,14 @@ structure NodesRecovered (a : Nat) : Prop where
     ∀ n, (outcome r).GoodFrom a n → ∀ u, ∀ t ≤ 4 * n + 10, ∀ b ∈ (r.state u t).known.chains, ∀ p,
       x.record.final b = some p → OneChain C p.2
 
-/-- **Recovery.** From the slot on in which the chain is renewed, it has recovered. -/
+/-- **Recovery.** From the slot on in which the chain is renewed, it has recovered. The others are
+few from slot `g` on, and nothing is asked of the votes before. -/
 def NodesRecover (V B : Type) [PartialOrder B] [OrderBot B] (k c : Nat) : Prop :=
   ∀ (committee : Nat → Set V) (x : Text V B) (r : TodayCalls.Run (nodes k c committee x))
     (finals : V → Nat → Set (Nat × B)) (g H a : Nat),
     2 ≤ k → 2 ≤ c → x.Valid → r.Follows → Assumed r committee finals →
       3 * r.honestᶜ.ncard < 2 * Nat.card V →
-        (∀ s, 2 * (r.others s).ncard < (committee s).ncard) →
+        (∀ s ≥ g, 2 * (r.others s).ncard < (committee s).ncard) →
           3 * {v | x.record.Offends v}.ncard < Nat.card V → NodesRenewed r g H a →
             NodesRecovered r a
 

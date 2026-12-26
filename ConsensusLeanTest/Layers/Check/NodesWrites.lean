@@ -86,43 +86,6 @@ theorem within_fine (v : V) (t : Nat) : ∀ i, Fine (t + 1) (fun a d => a ≤ t 
       exact (take_ok (Nat.lt_succ_self t) (ih.mono le_rfl mono) (Or.inr ⟨rfl, List.mem_of_getElem? (i := i) (by rw [List.getElem?_take_of_lt (Nat.lt_succ_self i)]; exact ed)⟩)).1
     · rw [within_len (hi.trans (Nat.le_succ i)), ← within_len hi]; exact ih.mono le_rfl mono
 
-/-- Votes of a slot come after the slot began. -/
-theorem late_votes (v : V) : ∀ t, (∀ s, ∀ y ∈ (r.state v t).votes s, 4 * s < y.2) ∧ ∀ i s, ∀ y ∈ (r.within v t i).votes s, 4 * s < y.2 := by
-  classical
-  have := always (r := r) (M := fun _ n => ∀ s, ∀ y ∈ n.votes s, 4 * s < y.2) v (fun _ _ h => h.elim) (fun _ _ h => h) (fun t n d h => ?_) fun t n h => ?_
-  · exact fun t => ⟨(this t).1, fun i => (this t).2 i⟩
-  · have g : ∀ s, ∀ y ∈ (got (t + 1) n d).votes s, 4 * s < y.2 := by
-      cases d with
-      | restart => exact fun _ _ h => h.elim
-      | block b =>
-        unfold got
-        dsimp only
-        split
-        · exact h
-        · rw [(confirm_view _ _).1]; exact h
-      | vote s y X =>
-        unfold got
-        dsimp only
-        rw [(confirm_view _ _).1]
-        split
-        · next hc =>
-          intro j z hz
-          by_cases hj : j = s
-          · subst hj
-            change z ∈ Function.update n.votes j (insert ((y, X), t + 1) (n.votes j)) j at hz
-            rw [Function.update_self] at hz
-            rcases hz with rfl | hz
-            · have := hc.1; dsimp only; omega
-            · exact h j z hz
-          · change z ∈ Function.update n.votes s (insert ((y, X), t + 1) (n.votes s)) j at hz
-            rw [Function.update_of_ne hj] at hz
-            exact h j z hz
-        · exact h
-    rcases take_cases (t + 1) n d with e | ⟨-, s, -, e⟩ <;> rw [e]
-    · exact g
-    · exact g
-  · rw [(act_view n t).1]; exact h
-
 /-! ### Growing within a slot -/
 
 theorem slot_within {v : V} {s t i : Nat} (ht : t = 4 * s ∨ t = 4 * s + 1) : Grows (r.state v (4 * s)).known (r.within v t i).known :=
@@ -177,7 +140,7 @@ theorem genuine_ok (h : r.Follows) (v : V) (s : Nat) (w : Write V B) (hw : w ∈
   rintro y X ⟨a, -, ha⟩
   rw [show (t + 1) / 4 = s by omega] at ha
   obtain ⟨h1, h2⟩ := ((fine (r := r) v t).2 (i + 1)).votes s _ ha
-  exact h.genuine v a s y X (h1.trans (by omega)) (from_calls h2)
+  exact h.genuine v a s y X ((late_votes v t).2 (i + 1) s _ ha) (h1.trans (by omega)) (from_calls h2)
 
 /-- A node that stays awake still has these votes. -/
 theorem own_ok (v : V) (s d : Nat) (hu : v ∈ r.paper.up s d) (w : Write V B) (hw : w ∈ writes r v s d) : w.votes.all ⊆ r.paper.seen v s d := by

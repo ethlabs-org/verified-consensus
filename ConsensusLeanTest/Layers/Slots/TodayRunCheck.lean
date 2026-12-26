@@ -1,4 +1,5 @@
 module
+public import ConsensusLeanTest.Layers.Optimistic.NodesOutput
 public import ConsensusLeanTest.Layers.Slots.TodayRunCount
 public import ConsensusLeanTest.Layers.Slots.TodayRunReads
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Confirmation
@@ -424,6 +425,166 @@ theorem check_same (hc : Clean S rho on) (h0 : 0 ≤ t) (hw : Within E T t)
         change _ = ((AC.optimisticConfirmation _ _ _ _).saved i).map _
         rw [optConf_saved]
         exact h.results i hi
+
+/-! ## The record -/
+
+variable (on) in
+open Classical in
+/-- **What a node confirms early now**, in step `T`, if anything. Without the switch it is
+nothing. -/
+@[expose] noncomputable def earlyOf : (on : Bool) →
+    TodayCalls.State (protocol S rho hn c Y η on) → Nat → Option (Name S rho hn)
+  | false, _, _ => none
+  | true, m, T => if (T % 4 = 1 ∨ T % 4 = 2) ∧ m.Joined T then
+      Optimistic.pick (fun _ A => A.ncard) (fun s => ↑((today S rho c Y η).committee s)) Name.root
+        m.locks m.limits (T / 4) (m.had (T / 4) (T % 4) T) else none
+
+theorem earlyOf_on (m : TodayCalls.State (protocol S rho hn c Y η true)) (T : Nat) :
+    earlyOf true m T = open Classical in if (T % 4 = 1 ∨ T % 4 = 2) ∧ m.Joined T then
+      Optimistic.pick (fun _ A => A.ncard) (fun s => ↑((today S rho c Y η).committee s)) Name.root
+        m.locks m.limits (T / 4) (m.had (T / 4) (T % 4) T) else none := rfl
+
+/-- What this makes of the record `C`. -/
+@[expose] noncomputable def renewsTo (m : TodayCalls.State (protocol S rho hn c Y η on)) (T : Nat)
+    (C : Name S rho hn) : Name S rho hn :=
+  match earlyOf on m T with
+  | none => C
+  | some B => Optimistic.renewed m.known C B
+
+/-- A call that comes to the node renews the record in this way. -/
+@[expose] noncomputable def recordCall (T : Nat)
+    (m : TodayCalls.State (protocol S rho hn c Y η on)) (C : Name S rho hn)
+    (a : TodayCalls.Call V (Name S rho hn)) : Name S rho hn :=
+  renewsTo { m.take T a with locks := m.locks } T C
+
+/-- And so do calls in a row. -/
+@[expose] noncomputable def recordCalls (T : Nat) :
+    TodayCalls.State (protocol S rho hn c Y η on) → Name S rho hn →
+      List (TodayCalls.Call V (Name S rho hn)) → Name S rho hn
+  | _, C, [] => C
+  | m, C, a :: l => recordCalls T (m.take T a) (recordCall T m C a) l
+
+theorem recordCalls_append {T : Nat} : ∀ {l l' : List (TodayCalls.Call V (Name S rho hn))}
+    {m : TodayCalls.State (protocol S rho hn c Y η on)} {C : Name S rho hn},
+    recordCalls T m C (l ++ l') =
+      recordCalls T (l.foldl (TodayCalls.State.take T) m) (recordCalls T m C l) l'
+  | [], _, _, _ => rfl
+  | _ :: l, _, _, _ => recordCalls_append (l := l)
+
+/-- **What a node confirms early depends only on what it knows, on its votes and on its locks.** -/
+theorem renewsTo_congr {m m' : TodayCalls.State (protocol S rho hn c Y η on)} {T : Nat}
+    {C : Name S rho hn} (h1 : m'.votes = m.votes) (h2 : m'.known = m.known)
+    (h3 : m'.came = m.came) (h4 : m'.since = m.since) (h5 : m'.locks = m.locks) :
+    renewsTo m' T C = renewsTo m T C := by
+  obtain ⟨v, k, a, l, s, w, r⟩ := m
+  obtain ⟨v', k', a', l', s', w', r'⟩ := m'
+  dsimp only at h1 h2 h3 h4 h5
+  subst h1 h2 h3 h4 h5
+  cases on <;> rfl
+
+/-- A node that restarts confirms nothing. -/
+theorem record_restart (m : TodayCalls.State (protocol S rho hn c Y η on)) (T : Nat)
+    (C : Name S rho hn) : recordCall T m C .restart = C := by
+  classical
+  cases on with
+  | false => rfl
+  | true =>
+    unfold recordCall renewsTo
+    rw [earlyOf_on, ite_eq_right fun h => ?_]
+    have h1 : T ≤ 4 * (T / 4 - 1) := h.2.2
+    have := h.2.1
+    omega
+
+/-- **Both nodes renew the record alike** with a block that they confirm. -/
+theorem record_renewed {K : Known (Name S rho hn)} {Φ : TFrame E S hn} (hs : Sees S rho hn Φ K)
+    (A : AC.ACState (par E S hn).n) {B : TBlock E S hn} (hB : B ∈ Φ.tree) :
+    (⟨(AC.updateLatestConfirmed (par E S hn) A Φ B).latestConfirmed⟩ : Name S rho hn) =
+      Optimistic.renewed K ⟨A.latestConfirmed⟩ ⟨B.root⟩ := by
+  have key : AC.AncR Φ B A.latestConfirmed ↔ (⟨B.root⟩ : Name S rho hn) ≤ ⟨A.latestConfirmed⟩ ∧
+      Chain.InTree K.chains K.root (⟨A.latestConfirmed⟩ : Name S rho hn) := by
+    constructor
+    · rintro ⟨D, hD, e, h⟩
+      have e : (⟨D.root⟩ : Name S rho hn) = ⟨A.latestConfirmed⟩ := Name.ext e
+      exact e ▸ ⟨(hs.le B hB D hD).2 h, (hs.chains _).2 ⟨D, hD, rfl⟩⟩
+    · rintro ⟨h1, h2⟩
+      obtain ⟨D, hD, e⟩ := (hs.chains _).1 h2
+      have e' : (⟨D.root⟩ : Name S rho hn) = ⟨A.latestConfirmed⟩ := Name.ext e
+      exact ⟨D, hD, e, (hs.le B hB D hD).1 (e' ▸ h1)⟩
+  unfold AC.updateLatestConfirmed Optimistic.renewed
+  by_cases h : AC.AncR Φ B A.latestConfirmed
+  · rw [ite_eq_left h, ite_eq_left (key.1 h)]
+  · rw [ite_eq_right h, ite_eq_right (mt key.2 h)]
+
+/-- **Both nodes keep the same record when they check** whether they can confirm a block early. The
+premises are those of `check_same`. -/
+theorem record_check (hc : Clean S rho on) (h0 : 0 ≤ t) (hw : Within E T t)
+    (hk : SameKnown n m.known) (hm : SameTimes c Y η n m) (hs : Sees S rho hn n.fg.toFrame m.known)
+    (hh : AC.joined (par E S hn) n.ac t → Holds S rho hn n T)
+    (hp : ∀ σ, ∀ v ∈ n.ac.pool σ, rho.key v.val ∈ (today S rho c Y η).committee σ)
+    (hC : ∀ σ, (par E S hn).committeeSize = ((today S rho c Y η).committee σ).card)
+    (h : SameLocks c Y η n T m) {i : Nat} (hin : LocksIn rho on i n.ac) :
+    (⟨(AC.optimisticConfirmation (par E S hn) n.ac n.fg.toFrame t).latestConfirmed⟩ :
+      Name S rho hn) = renewsTo m T ⟨n.ac.latestConfirmed⟩ := by
+  classical
+  cases on with
+  | false => rw [optimistic_off hc.optimistic]; rfl
+  | true =>
+    suffices key : earlyOf true m T =
+        (AC.optimisticSelect (par E S hn) n.ac n.fg.toFrame t).map (⟨·.root⟩) by
+      unfold renewsTo AC.optimisticConfirmation
+      rw [key]
+      cases hsel : AC.optimisticSelect (par E S hn) n.ac n.fg.toFrame t with
+      | none => rfl
+      | some B => exact record_renewed hs _ (AC.optimisticSelect_mem_tree hsel)
+    have hsl : (par E S hn).slot t = (T - 1) / 4 := hw.slot h0
+    rw [earlyOf_on]
+    by_cases hgo : (T % 4 = 1 ∨ T % 4 = 2) ∧ m.Joined T
+    · rw [ite_eq_left hgo]
+      obtain ⟨hd, hJ⟩ := id hgo
+      obtain ⟨j, hj⟩ : ∃ j, T / 4 = j + 1 := Nat.exists_eq_succ_of_ne_zero (by
+        have := hJ.1
+        omega)
+      have ht : (par E S hn).slot t = j + 1 := by omega
+      have hjoin := (joined_iff hm ht hj).1 hJ
+      obtain ⟨d, rfl⟩ : ∃ d, T = 4 * (j + 1) + d := ⟨T % 4, by omega⟩
+      have hd' : (4 * (j + 1) + d) % 4 = d := by omega
+      have hsince : m.since < 4 * (j + 1) + d := by
+        have := hJ.2
+        omega
+      rw [hj, hd']
+      have hcard := hC (j + 1)
+      refine pick_same hc.optimistic hs (by omega) h hin ht hjoin ?_ ?_
+        (fun B hB x => backers_iff (hh hjoin) hk hm hsince hs.le hB x) (fun x X hX => hX.2.1.1)
+          hcard ?_ fun x X hX => ?_
+      · have h1 := hw.2.trans_le (time_le (show 4 * (j + 1) + d ≤ 4 * (j + 1) + 2 by omega))
+        have h2 := ts_eq (S := S) (hn := hn) (E := E) (j + 1) 2
+        exact h1.trans_eq h2.symm
+      · obtain ⟨_, hv⟩ := blocksValid (hn := hn) hc
+        exact hv.finite
+      · have := hc.many rfl
+        change S.vote.committeeSize (pubOf E) = _ at hcard
+        omega
+      · have := members_had (hh hjoin) hm hX
+        rw [← rho.key.apply_symm_apply x]
+        exact hp _ _ this
+    · rw [ite_eq_right hgo]
+      symm
+      rw [Option.map_eq_none_iff]
+      by_contra hne
+      obtain ⟨B, hB⟩ := Option.ne_none_iff_exists'.1 hne
+      have h1 := AC.optimisticSelect_joined hB
+      have h2 := AC.optimisticSelect_time_lt hB
+      have h3 : (par E S hn).slot t ≠ 0 := fun e => by
+        unfold AC.optimisticSelect at hB
+        dsimp only at hB
+        rw [ite_eq_left (.inr (.inl e))] at hB
+        cases hB
+      obtain ⟨j, hj⟩ := Nat.exists_eq_succ_of_ne_zero h3
+      have h4 := ts_eq (S := S) (hn := hn) (E := E) ((par E S hn).slot t) 2
+      have h5 := hw.le_iff.2 (h2.trans_eq h4)
+      have h6 : T ≤ 4 * ((T - 1) / 4) + 2 := hsl ▸ h5
+      have h7 : T / 4 = j + 1 := by omega
+      exact hgo ⟨by omega, (joined_iff hm hj h7).2 h1⟩
 
 end Check
 

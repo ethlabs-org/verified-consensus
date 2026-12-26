@@ -37,11 +37,11 @@ abbrev Car (r : TodayCalls.Run (nodes k c committee x)) (n : Nat) (C : B) : Prop
 
 /-- **What the claims about reads need of a run**: its rules, its settled slots on paper, and that finality rules out nothing
 that is known in a slot, at a node that knows all that is carried. -/
-structure Sure (r : TodayCalls.Run (nodes k c committee x)) (life g h : Nat) : Prop where
+structure Sure (r : TodayCalls.Run (nodes k c committee x)) (life g h : Nat) (lo : Nat := 0) : Prop where
   valid : x.Valid
   follows : r.Follows
   two : 2 ≤ k ∧ 2 ≤ c
-  rounds : Rounds k c committee x.rank (TodayCalls.lim r) r.paper.domain (writes r) r.paper life g h
+  rounds : Rounds k c committee x.rank (TodayCalls.lim r) r.paper.domain (writes r) r.paper life g h lo
   fits : ∀ s, (Oc r).Settled life g s → ∀ v K, Sane x K → Grows K (r.at v (4 * s + 6)).known → (∀ X, Car r s X → X ∈ K.chains) →
     ∀ D ∈ K.chains, Knows' r s D → (K.limits x.record).Fits D
 
@@ -83,18 +83,90 @@ theorem sure_start (hk : 2 ≤ k) (hc : 2 ≤ c) (hx : x.Valid) (h : r.Follows) 
     · exact one le_rfl (Or.inr (by rwa [show s + 1 = (t - 1) / 4 by omega]))
     · exact one h4 (Or.inl (Or.inl (Or.inr q)))
 
+/-- **Where a live lock comes from**, at any moment: from the locks that the node held in this slot or the one before on paper, or
+from what it confirmed early in this slot. -/
+theorem live_from (hf : r.Follows) (hk : 2 ≤ k) (hc : 2 ≤ c) {v : V} {t i : Nat} {L : Lock B} (hL : L ∈ (nodes k c committee x).keeper.holds (r.within v t i).locks (t / 4)) :
+    (∃ s ≤ t / 4, ∃ M ∈ (stk r v s).all, L.block ≤ M.block) ∨ ∃ w ∈ (writes r).all v (t / 4), L.block ≤ w.block := by
+  obtain ⟨a, hL, hl⟩ := hL
+  have hL : (a, L) ∈ (lks (r.within v t i)).locks := hL
+  rcases Nat.lt_or_ge t 2 with h0 | h0
+  · rw [within_min, (calls_quiet (r := r) (v := v) (t := t) (Q := False) (by omega) False.elim _ (Nat.min_le_right i _)).1, (lk_first v _ (by omega)).1] at hL
+    exact hL.elim
+  obtain ⟨s, hs⟩ : ∃ s, s = (t - 2) / 4 := ⟨_, rfl⟩
+  by_cases ht : t < 4 * s + 4
+  swap
+  · have F := slot_from hf (by omega : 1 ≤ k) v s
+    have F : From r v s (r.within v t i) := by
+      rcases (by omega : t = 4 * s + 4 ∨ t = 4 * s + 5) with rfl | rfl
+      · exact F.1 i
+      · exact F.2.2 i
+    rcases F _ hL (by dsimp only; omega) with h | h
+    · exact Or.inl ⟨s, by omega, h⟩
+    · exact Or.inr (by rwa [show t / 4 = s + 1 by omega])
+  have e : (lks (r.within v t i)).locks = (lk r v (4 * s + 2)).locks := by
+    rw [within_min, (calls_quiet (r := r) (v := v) (t := t) (Q := False) (by omega) False.elim _ (Nat.min_le_right i _)).1]
+    rcases (by omega : t = 4 * s + 2 ∨ t = 4 * s + 3) with rfl | rfl
+    · rfl
+    · exact (wait_locks v s).1
+  have e4 : t / 4 = s := by omega
+  rw [e] at hL
+  rw [e4] at hl ⊢
+  rcases hl.lt_or_eq with hl | hl
+  · exact Or.inl ⟨s, le_rfl, from_start hf (by omega) v s _ hL hl⟩
+  rcases s with _ | m
+  · rw [(lk_first v _ le_rfl).1] at hL; exact hL.elim
+  have Rl := (until_count hf (fit hf (by omega) v m)).1
+  have old : ∀ {a} {M : Lock B}, (a, M) ∈ (lks (r.within v (4 * m + 5) (len r v (4 * m + 5)))).locks → m < M.last → L.block ≤ M.block →
+      (∃ s ≤ m + 1, ∃ M ∈ (stk r v s).all, L.block ≤ M.block) ∨ ∃ w ∈ (writes r).all v (m + 1), L.block ≤ w.block := fun h1 h2 hY => by
+    obtain (h3 | h3) | h3 := (Rl.all _).2 ⟨⟨_, h1⟩, h2⟩
+    · obtain ⟨N, hN, h4, -⟩ := writes_older _ h3
+      obtain ⟨N', hN', h5, -⟩ := after_older N hN
+      exact Or.inl ⟨m, m.le_succ, N', Or.inl (Or.inl hN'), hY.trans (h4.trans h5)⟩
+    · obtain ⟨N, hN, h4, -⟩ := count_recent _ h3
+      exact Or.inl ⟨m, m.le_succ, N, Or.inl (Or.inr hN), hY.trans h4⟩
+    · obtain ⟨w, hw, h4, -⟩ := count_new _ h3
+      exact Or.inr ⟨w, hw, hY.trans h4⟩
+  have e6 : 4 * (m + 1) + 2 = 4 * m + 6 := by omega
+  rw [e6] at hL
+  rcases state_succ (r := r) v (4 * m + 5) with ⟨hu, e⟩ | ⟨-, e⟩
+  swap
+  · change (a, L) ∈ (lks (r.state v (4 * m + 5 + 1))).locks at hL
+    rw [e] at hL; exact old hL (by omega) le_rfl
+  by_cases hj : (r.within v (4 * m + 5) (len r v (4 * m + 5))).Joined (4 * m + 5 + 1)
+  swap
+  · change (a, L) ∈ (lks (r.state v (4 * m + 5 + 1))).locks at hL
+    rw [e, show (r.within v (4 * m + 5) (len r v (4 * m + 5))).act (4 * m + 5 + 1) = _ from ite_eq_right hj] at hL; exact old hL (by omega) le_rfl
+  have hu := joined_up hf hu hj
+  rw [show (4 * m + 5 + 1) / 4 - 1 = m by omega, show 4 * m + 5 + 1 - 4 * m = 6 by omega] at hu
+  rcases h0 : r.paper.result v m with _ | R'
+  · have e : (lk r v (4 * m + 6)).locks = _ := (congrArg LockState.locks (count_write hf hu)).trans (ite_eq_left h0)
+    rw [e] at hL
+    exact old hL (by omega) le_rfl
+  · rcases (count_from hf hk hc hu h0).2 (a, L) hL with ⟨M, h1, h2, e⟩ | ⟨-, h1⟩
+    · refine old h1 (by omega) ?_
+      rw [show L = _ from e]; exact pull_le.1
+    · dsimp only at h1; omega
+
+/-- So a lock on a high block by 3 delays into slot `a` renews the chain on paper. -/
+theorem renewal_from {H a : Nat} (hf : r.Follows) (hk : 2 ≤ k) (hc : 2 ≤ c) (grows : ∀ X Y : B, X ≤ Y → x.record.height X ≤ x.record.height Y) (h : ∃ v, ∃ t ≤ 4 * a + 3, ∃ i, ∃ L ∈ (nodes k c committee x).keeper.holds (r.within v t i).locks (t / 4), H < x.record.height L.block) :
+    ∃ j N, Setting.Renewal H k committee r.paper x.record (writes r) a j N := by
+  obtain ⟨v, t, ht, i, L, hL, hH⟩ := h
+  rcases live_from hf hk hc hL with ⟨s, hs, M, hM, hle⟩ | ⟨w, hw, hle⟩
+  · obtain ⟨j, N, hN⟩ := renewal_of (rank := x.rank) (dom := r.paper.domain) (Φ := TodayCalls.lim r) (q := writes r) (r := r.paper) (f := x.record) (H := H) ⟨v, M.block, ⟨M, hM, rfl⟩, hH.trans_le (grows _ _ hle)⟩
+    exact ⟨j, N, hN.mono (by omega)⟩
+  · have h1 : Quickly (writes r) (t / 4) w.block := ⟨v, w, hw, le_rfl⟩
+    exact ⟨t / 4, w.block, Setting.Renewal.mono ⟨hH.trans_le (grows _ _ hle), Or.inr h1, Or.inr ⟨rfl, h1⟩⟩ (by omega)⟩
+
 /-- **After a renewal.** Only locks above height `H` matter then, and low blocks go with the block of the renewal. -/
 theorem sure_renewed {g H a : Nat} (hk : 2 ≤ k) (hc : 2 ≤ c) (hx : x.Valid) (h : r.Follows) (ha : Assumed r committee finals) (hq : 3 * r.honestᶜ.ncard < 2 * Nat.card V)
-    (few : ∀ s, 2 * (r.others s).ncard < (committee s).ncard) (hfew : 3 * {v | x.record.Offends v}.ncard < Nat.card V) (hren : NodesRenewed r g H a) : Sure r 1 a (a + 1) ∧ (Oc r).good a := by
+    (few : ∀ s ≥ g, 2 * (r.others s).ncard < (committee s).ncard) (hfew : 3 * {v | x.record.Offends v}.ncard < Nat.card V) (hren : NodesRenewed r g H a) : Sure r 1 a (a + 1) g ∧ (Oc r).good a := by
   obtain ⟨runs, ref, -⟩ := quickNodesRun V B k c committee x r finals hk hc hx h ha hq
   have old : ∀ v, ∀ b ∈ r.paper.has v (4 * g + 2), x.record.height b ≤ H := fun v b hb => hren.old v b (by
     change b ∈ (r.at v (4 * g + 2)).known.chains at hb
     rwa [at_id (by omega)] at hb)
   have S : Setting k c g H committee x.rank r.paper x.record x.justified r.knows r.honest (writes r) :=
-    ⟨runs, given runs few, hfew, fun s hs v hv i h1 h2 => (hren.stayed s hs v (hv.resolve_right fun h => absurd h.1 (by decide)) i h1 h2).imp_right fun h => ⟨rfl, h⟩, old⟩
-  obtain ⟨v₀, X₀, hX₀, hH⟩ := hren.raised
-  have hX₀ := (rel_blocks (H := lk r v₀ (4 * a + 2)) (fit h (by omega) v₀ a).rel).subset hX₀
-  obtain ⟨j, N, hN⟩ := renewal_of (rank := x.rank) (dom := r.paper.domain) (Φ := TodayCalls.lim r) (q := writes r) (r := r.paper) (f := x.record) (H := H) ⟨v₀, X₀, hX₀, hH⟩
+    ⟨runs, given_from runs (fun s => by have := ha.many s; omega) few, hfew, fun s hs v hv i h1 h2 => (hren.stayed s hs v (hv.resolve_right fun h => absurd h.1 (by decide)) i h1 h2).imp_right fun h => ⟨rfl, h⟩, old⟩
+  obtain ⟨j, N, hN⟩ := renewal_from h hk hc runs.tied.grows hren.raised
   have G := S.given
   have D := S.rounds_renewal hN hren.good
   have hgj := S.age hN.high hN.firm
@@ -169,25 +241,34 @@ omit [Finite V] in
 theorem confirmed_mem {v : V} {t i : Nat} {w : Write V B} (h : confirmed r v t i = some w) : w ∈ (writes r).all v (t / 4) :=
   in_writes (confirmed_time h).2.1 (confirmed_lt h) h
 
+omit [Finite V] in
+/-- What a node knows only grows. -/
+theorem later_moment {v : V} {t t' i i' : Nat} (h : t < t' ∨ t' = t ∧ i ≤ i') : Grows (r.within v t i).known (r.within v t' i').known := by
+  rcases h with h | ⟨rfl, h⟩
+  · have h1 := (later_within (r := r) v t (Nat.le_add_right i (len r v t))).1
+    rw [within_len (Nat.le_add_left _ i)] at h1
+    exact (((h1.trans le_rfl ((succ_view (r := r) v t).later t)).grows.trans (later_state (r := r) v (by omega : t + 1 ≤ t')).1.grows)).trans (later_within (r := r) v t' (Nat.zero_le i')).1.grows
+  · exact (later_within (r := r) v t' h).1.grows
+
 /-! ## Own locks -/
 
 omit [Finite V] in
 /-- What a node makes of its locks at a vote, for a lock of this slot or the last. -/
 theorem settle_own {n : TodayCalls.State (nodes k c committee x)} {s s' : Nat} {L : Lock B} (hs : s' ≤ s) (hL : (s, L) ∈ (lks n).locks) (hl : s + 1 ≤ L.last) (hf : n.limits.Fits L.block) :
-    ∃ L', (s, L') ∈ (lks (n.settle s')).locks ∧ L'.block = L.block ∧ L'.last = L.last := by
-  refine ⟨n.limits.pull L L, ⟨L, hL, by omega, ?_⟩, pull_eq hf le_rfl, rfl⟩
+    ∃ L', (s, L') ∈ (lks (n.settle s')).locks ∧ L'.block = L.block ∧ L'.last = L.last ∧ (n.limits.root ≤ L.block → L'.kind = L.kind) := by
+  refine ⟨n.limits.pull L L, ⟨L, hL, by omega, ?_⟩, pull_eq hf le_rfl, rfl, fun h => ite_eq_left h⟩
   dsimp only
   rw [ite_eq_right (by omega)]
 omit [Finite V] in
 theorem live_own {st : LockState B} {l : Limits B} {s s' : Nat} {L : Lock B} (hs : s' ≤ s + 1) (hL : (s, L) ∈ st.locks) (hl : s + 1 ≤ L.last) (hf : l.Fits L.block) :
-    ∃ L', (s, L') ∈ live st l s' ∧ L'.block = L.block ∧ L'.last = L.last :=
-  ⟨_, ⟨L, hL, by omega, rfl⟩, pull_eq hf le_rfl, rfl⟩
+    ∃ L', (s, L') ∈ live st l s' ∧ L'.block = L.block ∧ L'.last = L.last ∧ (l.root ≤ L.block → L'.kind = L.kind) :=
+  ⟨_, ⟨L, hL, by omega, rfl⟩, pull_eq hf le_rfl, rfl, fun h => ite_eq_left h⟩
 omit [Finite V] in
 theorem check_own {st : LockState B} {l : Limits B} {s s' : Nat} {S : Look V B} {L : Lock B} (hs : s' ≤ s + 1) (hL : (s, L) ∈ st.locks) (hl : s + 1 ≤ L.last) (hf : l.Fits L.block) :
-    ∃ L', (s, L') ∈ (check (addsUp k c) cnt committee x.rank st l s' S).locks ∧ L'.block = L.block ∧ L'.last = L.last := by
+    ∃ L', (s, L') ∈ (check (addsUp k c) cnt committee x.rank st l s' S).locks ∧ L'.block = L.block ∧ L'.last = L.last ∧ (l.root ≤ L.block → L'.kind = L.kind) := by
   unfold check
   split
-  · exact ⟨L, hL, rfl, rfl⟩
+  · exact ⟨L, hL, rfl, rfl, fun _ => rfl⟩
   · obtain ⟨L', h1, h2⟩ := live_own hs hL hl hf
     exact ⟨L', Or.inl h1, h2⟩
 
@@ -246,27 +327,27 @@ moment until then. -/
 theorem own_lock (h : r.Follows) (hk : 2 ≤ k) (hc : 2 ≤ c) {v : V} {t₀ i₀ : Nat} {w : Write V B} (hw : confirmed r v t₀ i₀ = some w) :
     ∀ t i, (t₀ < t ∨ t = t₀ ∧ i₀ + 1 ≤ i) → t ≤ 4 * (t₀ / 4) + 5 →
       (∀ t' i', (t₀ < t' ∨ t' = t₀ ∧ i₀ + 1 ≤ i') → (t' < t ∨ t' = t ∧ i' ≤ i) → (r.within v t' i').limits.Fits w.block) →
-        ∃ L, (t₀ / 4, L) ∈ (lks (r.within v t i)).locks ∧ L.block = w.block ∧ t₀ / 4 + 1 ≤ L.last := by
+        ∃ L, (t₀ / 4, L) ∈ (lks (r.within v t i)).locks ∧ L.block = w.block ∧ t₀ / 4 + 1 ≤ L.last ∧ ((r.within v t i).known.root ≤ w.block → L.kind = "fast") := by
   obtain ⟨p0, p1, p2⟩ := confirmed_time hw
   have hi₀ := confirmed_lt hw
   set s := t₀ / 4
-  have settle : ∀ {n : TodayCalls.State (nodes k c committee x)} {s'}, s' ≤ s → n.limits.Fits w.block → (∃ L, (s, L) ∈ (lks n).locks ∧ L.block = w.block ∧ s + 1 ≤ L.last) →
-      ∃ L, (s, L) ∈ (lks (n.settle s')).locks ∧ L.block = w.block ∧ s + 1 ≤ L.last := fun hs hf ⟨L, h1, h2, h3⟩ =>
-    let ⟨L', h4, h5, h6⟩ := settle_own hs h1 h3 (h2 ▸ hf)
-    ⟨L', h4, h5.trans h2, h6 ▸ h3⟩
+  have settle : ∀ {n : TodayCalls.State (nodes k c committee x)} {s'}, s' ≤ s → n.limits.Fits w.block → (∃ L, (s, L) ∈ (lks n).locks ∧ L.block = w.block ∧ s + 1 ≤ L.last ∧ (n.known.root ≤ w.block → L.kind = "fast")) →
+      ∃ L, (s, L) ∈ (lks (n.settle s')).locks ∧ L.block = w.block ∧ s + 1 ≤ L.last ∧ (n.known.root ≤ w.block → L.kind = "fast") := fun hs hf ⟨L, h1, h2, h3, hk⟩ =>
+    let ⟨L', h4, h5, h6, h7⟩ := settle_own hs h1 h3 (h2 ▸ hf)
+    ⟨L', h4, h5.trans h2, h6 ▸ h3, fun h => (h7 (h2 ▸ h)).trans (hk h)⟩
   -- a call, also one that confirms
   have after : ∀ {t i}, i < len r v t → t ≤ 4 * s + 5 → 4 * s ≤ t → (r.within v t (i + 1)).limits.Fits w.block →
-      (∀ d, (r.step v t)[i]? = some d → r.within v t (i + 1) = (r.within v t i).take (t + 1) d → ∃ L, (s, L) ∈ (lks (got (t + 1) (r.within v t i) d)).locks ∧ L.block = w.block ∧ s + 1 ≤ L.last) →
-        ∃ L, (s, L) ∈ (lks (r.within v t (i + 1))).locks ∧ L.block = w.block ∧ s + 1 ≤ L.last := fun {t i} hi ht ht' hf key => by
+      (∀ d, (r.step v t)[i]? = some d → r.within v t (i + 1) = (r.within v t i).take (t + 1) d → ∃ L, (s, L) ∈ (lks (got (t + 1) (r.within v t i) d)).locks ∧ L.block = w.block ∧ s + 1 ≤ L.last ∧ ((r.within v t (i + 1)).known.root ≤ w.block → L.kind = "fast")) →
+        ∃ L, (s, L) ∈ (lks (r.within v t (i + 1))).locks ∧ L.block = w.block ∧ s + 1 ≤ L.last ∧ ((r.within v t (i + 1)).known.root ≤ w.block → L.kind = "fast") := fun {t i} hi ht ht' hf key => by
     obtain ⟨d, -, ed, e⟩ := within_succ (r := r) hi
     have key := key d ed e
-    rw [e] at hf ⊢
-    rcases take_cases (t + 1) (r.within v t i) d with e' | ⟨-, s', hg, e'⟩ <;> rw [e'] at hf ⊢
+    rw [e] at hf key ⊢
+    rcases take_cases (t + 1) (r.within v t i) d with e' | ⟨-, s', hg, e'⟩ <;> rw [e'] at hf key ⊢
     · exact key
     · have := hg.time
       exact settle (by omega) (by rwa [show (got (t + 1) (r.within v t i) d).limits = _ from (settle_view _ s').reads.1.symm]) key
   refine moments (n := len r v) (Q := fun t i => t ≤ 4 * s + 5 → (∀ t' i', (t₀ < t' ∨ t' = t₀ ∧ i₀ + 1 ≤ i') → (t' < t ∨ t' = t ∧ i' ≤ i) → (r.within v t' i').limits.Fits w.block) →
-    ∃ L, (s, L) ∈ (lks (r.within v t i)).locks ∧ L.block = w.block ∧ s + 1 ≤ L.last) (fun _ hf => ?_) (fun t i hlt hi ih ht hf => ?_) (fun t i hi ih ht hf => ?_) (fun t i hi ih ht hf => ?_) fun t ht' ih ht hf => ?_
+    ∃ L, (s, L) ∈ (lks (r.within v t i)).locks ∧ L.block = w.block ∧ s + 1 ≤ L.last ∧ ((r.within v t i).known.root ≤ w.block → L.kind = "fast")) (fun _ hf => ?_) (fun t i hlt hi ih ht hf => ?_) (fun t i hi ih ht hf => ?_) (fun t i hi ih ht hf => ?_) fun t ht' ih ht hf => ?_
   · -- the call that confirms
     have hf := hf t₀ (i₀ + 1) (Or.inr ⟨rfl, le_rfl⟩) (Or.inr ⟨rfl, le_rfl⟩)
     refine after hi₀ (by omega) (by omega) hf fun d ed e => ?_
@@ -276,7 +357,7 @@ theorem own_lock (h : r.Follows) (hk : 2 ≤ k) (hc : 2 ≤ c) {v : V} {t₀ i�
     rw [g2]
     unfold check
     rw [hp, p2]
-    refine ⟨_, Or.inr rfl, pull_eq (by rw [(confirmed_is hw).2.2.2.1]; exact hf) le_rfl, ?_⟩
+    refine ⟨_, Or.inr rfl, pull_eq (by rw [(confirmed_is hw).2.2.2.1]; exact hf) le_rfl, ?_, fun h => ite_eq_left (by rw [(confirmed_is hw).2.2.2.1]; exact h)⟩
     refine addsUp_next (n := s + k) (by omega) (by omega) ?_
     rintro L ⟨j, hj, M, hM, h1, e2⟩
     have e2 : L = w.limits.pull M M := e2
@@ -285,15 +366,15 @@ theorem own_lock (h : r.Follows) (hk : 2 ≤ k) (hc : 2 ≤ c) {v : V} {t₀ i�
     have := tags h (by omega : 1 ≤ k) v n t₀ i₀ (by omega) (by omega) _ hM
     dsimp only at this
     exact ⟨h1, (show M.last ≤ s + k by omega)⟩
-  · obtain ⟨L, h1, h2, h3⟩ := ih ht fun t' i' h1 h2 => hf t' i' h1 (by omega)
+  · obtain ⟨L, h1, h2, h3, hq⟩ := ih ht fun t' i' h1 h2 => hf t' i' h1 (by omega)
     have hf := hf t (i + 1) (by omega) (Or.inr ⟨rfl, le_rfl⟩)
     refine after hi ht (by omega) hf fun d ed e => ?_
     obtain ⟨-, -, ⟨-, g⟩ | ⟨-, -, w', g, -, g2⟩⟩ := call_locks ed e
-    · rw [g]; exact ⟨L, h1, h2, h3⟩
+    · rw [g]; exact ⟨L, h1, h2, h3, fun h => hq ((later_moment (r := r) (v := v) (Or.inr ⟨rfl, i.le_succ⟩ : t < t ∨ t = t ∧ i ≤ i + 1)).2.trans h)⟩
     · rw [g2]
       have := confirmed_is g
-      obtain ⟨L', h4, h5, h6⟩ := check_own (k := k) (c := c) (committee := committee) (x := x) (s' := (t + 1) / 4) (S := w'.votes) (l := w'.limits) (by omega) h1 h3 (by rw [h2, this.2.2.2.1]; exact hf)
-      exact ⟨L', h4, h5.trans h2, h6 ▸ h3⟩
+      obtain ⟨L', h4, h5, h6, h7⟩ := check_own (k := k) (c := c) (committee := committee) (x := x) (s' := (t + 1) / 4) (S := w'.votes) (l := w'.limits) (by omega) h1 h3 (by rw [h2, this.2.2.2.1]; exact hf)
+      exact ⟨L', h4, h5.trans h2, h6 ▸ h3, fun h => (h7 (by rw [h2, this.2.2.2.1]; exact h)).trans (hq ((later_moment (r := r) (v := v) (Or.inr ⟨rfl, i.le_succ⟩ : t < t ∨ t = t ∧ i ≤ i + 1)).2.trans h))⟩
   · rw [within_len (hi.trans i.le_succ), ← within_len hi]
     exact ih ht fun t' i' h1 h2 => hf t' i' h1 (by omega)
   · rw [← within_len hi]
@@ -306,25 +387,26 @@ theorem own_lock (h : r.Follows) (hk : 2 ≤ k) (hc : 2 ≤ c) {v : V} {t₀ i�
       · exact hf t' _ (Or.inl h1) (Or.inr ⟨rfl, le_rfl⟩)
       · exact hf t' _ (Or.inr ⟨rfl, hi₀⟩) (Or.inr ⟨rfl, le_rfl⟩)
     · exact hf t' i' h1 (Or.inr ⟨rfl, h4⟩)
-  · obtain ⟨L, h1, h2, h3⟩ := ih (by omega) fun t' i' h1 h2 => hf t' i' h1 (by omega)
+  · obtain ⟨L, h1, h2, h3, hq⟩ := ih (by omega) fun t' i' h1 h2 => hf t' i' h1 (by omega)
     have hf := hf t (len r v t) (ht'.lt_or_eq.imp id fun h => by subst h; exact ⟨rfl, hi₀⟩) (Or.inl t.lt_succ_self)
-    change ∃ L, (s, L) ∈ (lks (r.state v (t + 1))).locks ∧ _
+    suffices h : ∃ L, (s, L) ∈ (lks (r.state v (t + 1))).locks ∧ L.block = w.block ∧ s + 1 ≤ L.last ∧ ((r.within v t (len r v t)).known.root ≤ w.block → L.kind = "fast") from
+      let ⟨L, a, b, c, d⟩ := h; ⟨L, a, b, c, fun h => d ((later_moment (r := r) (v := v) (Or.inl t.lt_succ_self : t < t + 1 ∨ t + 1 = t ∧ len r v t ≤ 0)).2.trans h)⟩
     rcases state_succ (r := r) v t with ⟨-, e⟩ | ⟨-, e⟩ <;> rw [e]
-    swap; · exact ⟨L, h1, h2, h3⟩
+    swap; · exact ⟨L, h1, h2, h3, hq⟩
     rcases act_cases (r.within v t (len r v t)) (t + 1) with ⟨e, -⟩ | ⟨-, s', h4, -, e⟩ | ⟨-, s', h4, e⟩ <;> rw [e]
-    · exact ⟨L, h1, h2, h3⟩
-    · exact settle (by omega) hf ⟨L, h1, h2, h3⟩
+    · exact ⟨L, h1, h2, h3, hq⟩
+    · exact settle (by omega) hf ⟨L, h1, h2, h3, hq⟩
     · change ∃ L, (s, L) ∈ (if ((r.within v t (len r v t)).count s').result = none then _ else _ : Set (Nat × Lock B)) ∧ _
       by_cases hr : ((r.within v t (len r v t)).count s').result = none
-      · rw [ite_eq_left hr]; exact ⟨L, h1, h2, h3⟩
+      · rw [ite_eq_left hr]; exact ⟨L, h1, h2, h3, hq⟩
       · rw [ite_eq_right hr]
-        obtain ⟨L', h5, h6, h7⟩ := live_own (s' := s' + 1) (by omega) h1 h3 (h2 ▸ hf)
-        exact ⟨L', Or.inl h5, h6.trans h2, h7 ▸ h3⟩
+        obtain ⟨L', h5, h6, h7, h8⟩ := live_own (s' := s' + 1) (by omega) h1 h3 (h2 ▸ hf)
+        exact ⟨L', Or.inl h5, h6.trans h2, h7 ▸ h3, fun h => (h8 (h2 ▸ h)).trans (hq h)⟩
 
 /-! ## A reader -/
 
 namespace Sure
-variable {life g h : Nat} (D : Sure r life g h)
+variable {life g h lo : Nat} (D : Sure r life g h lo)
 include D
 
 theorem before {s t v} (ht : t ≤ 4 * s + 6) : Grows (r.state v t).known (r.at v (4 * s + 6)).known := by
@@ -446,14 +528,6 @@ theorem confirmer_has {v t₀ i₀ w} (hw : confirmed r v t₀ i₀ = some w) : 
   rw [(confirmed_is hw).2.2.1] at hy
   exact ((fine (r := r) v t₀).2 (i₀ + 1)).sane.below _ hy.2.1.1 _ h1
 
-omit D in
-theorem later_moment {v : V} {t t' i i' : Nat} (h : t < t' ∨ t' = t ∧ i ≤ i') : Grows (r.within v t i).known (r.within v t' i').known := by
-  rcases h with h | ⟨rfl, h⟩
-  · have h1 := (later_within (r := r) v t (Nat.le_add_right i (len r v t))).1
-    rw [within_len (Nat.le_add_left _ i)] at h1
-    exact (((h1.trans le_rfl ((succ_view (r := r) v t).later t)).grows.trans (later_state (r := r) v (by omega : t + 1 ≤ t')).1.grows)).trans (later_within (r := r) v t' (Nat.zero_le i')).1.grows
-  · exact (later_within (r := r) v t' h).1.grows
-
 /-- **What a node confirmed early fits it until the slot is counted**, if the slot is settled, or if the node is a reader in the
 slot before and that one is. -/
 theorem confirmed_fits {v t₀ i₀ w} (hw : confirmed r v t₀ i₀ = some w) {j : Nat} (hs : (Oc r).Settled life g j) (hj : j = t₀ / 4 ∨ j + 1 = t₀ / 4 ∧ v ∈ r.upTo j 2) {t i : Nat} (h1 : t₀ < t ∨ t = t₀ ∧ i₀ + 1 ≤ i) (h2 : t ≤ 4 * j + 5) :
@@ -474,9 +548,11 @@ theorem head_own {v t i j H} (hs : (Oc r).Settled life g j) (hj : h ≤ j) (R : 
   have t2 := R.slot.2
   have kn : Knows' r j w.block := h2.elim (fun h => Or.inl (Or.inl (Or.inr (h ▸ quick D hw)))) fun h => Or.inr (h ▸ quick D hw)
   have h3 := h2.imp id fun h => And.intro h R.two
-  obtain ⟨L, hL, e, hl⟩ := own_lock D.follows D.two.1 D.two.2 hw t i h1 (by omega) fun t' i' h4 h5 => D.confirmed_fits hw hs h3 h4 (by omega)
+  rcases (D.open' hs hj R kn).root with h4 | h4
+  · exact h4.trans hH.root
+  obtain ⟨L, hL, e, hl, hf⟩ := own_lock D.follows D.two.1 D.two.2 hw t i h1 (by omega) fun t' i' h4 h5 => D.confirmed_fits hw hs h3 h4 (by omega)
   have hin := (later_moment (r := r) (v := v) h1).1 (D.confirmer_has hw)
-  exact hH.passes _ hin (D.open' hs hj R kn) (Or.inr ⟨L, ⟨_, hL, by omega⟩, by rw [e]; exact hin, e.ge⟩)
+  exact hH.passes _ hin (D.open' hs hj R kn) (Or.inr ⟨L, ⟨_, hL, by omega⟩, hf h4, e⟩)
 
 end Sure
 

@@ -41,10 +41,10 @@ noncomputable abbrev way (slot rank : B → Nat) (f : Record V (Place onPayload)
   ⟨fun Φ dom => (TodayEpbs.count slot rank (ready r W) Φ dom).heads, Bt slot rank f K r W, fun r s p Q => r.OnlyLeader s p Q ∧ Passed r W s ∧ ∀ v ∈ r.voters (s + 1), W.lone v (4 * s + 5)⟩
 /-- The level. -/
 noncomputable abbrev lev (slot rank : B → Nat) (k c : Nat) (committee : Nat → Set V) (f : Record V (Place onPayload)) (K : V → Nat → Known (Place onPayload)) (r : Run V (Place onPayload)) (W : Mail V B) (q : Quick V (Place onPayload)) :
-    Parts V (Place onPayload) := protocol slot rank k c committee (lim f K) r W q
+    Parts V (Place onPayload) := protocol slot rank k c committee (TodayEpbs.lim f K) r W q
 /-- The same, with the blocks confirmed early among those on which a node holds locks. -/
 noncomputable abbrev wid (slot rank : B → Nat) (k c : Nat) (committee : Nat → Set V) (f : Record V (Place onPayload)) (K : V → Nat → Known (Place onPayload)) (r : Run V (Place onPayload)) (W : Mail V B) (q : Quick V (Place onPayload)) :
-    Parts V (Place onPayload) := wider k c committee (way slot rank f K r W) (lim f K) (TodayEpbs.domain r) q
+    Parts V (Place onPayload) := wider k c committee (way slot rank f K r W) (TodayEpbs.lim f K) (TodayEpbs.domain r) q
 
 section
 variable (R : Runs k c committee slot rank r W f justified K honest q)
@@ -54,7 +54,7 @@ include R
 theorem core : RunsOf (On slot rank f K r W (lev slot rank k c committee f K r W q).binds (lev slot rank k c committee f K r W q).vetoes (lev slot rank k c committee f K r W q).holds) (q.locked (lev slot rank k c committee f K r W q) r) slot rank r W f justified K honest := R.chain
 
 /-- **The walk and the ballot of ePBS fit the proofs of optimistic confirmation.** -/
-theorem works : (way slot rank f K r W).Works k c committee (lim f K) (TodayEpbs.domain r) q r where
+theorem works : (way slot rank f K r W).Works k c committee (TodayEpbs.lim f K) (TodayEpbs.domain r) q r where
   reads G := clearReads_of (size := ncards V) (hds := (Ct slot rank f K r W).heads) G.counts G.domain G.knows G.chain G.law
     (fun v s L S H ⟨X, hX, hw, _⟩ => ⟨forHead_root.symm.le.trans ((hX.2 (Or.inl rfl)).trans (walk_le hw)), fun Y hY => (hX.2 (Or.inr hY)).trans (walk_le hw)⟩)
     fun v s L S hS H hH C hC hL hr hin => by
@@ -64,18 +64,18 @@ theorem works : (way slot rank f K r W).Works k c committee (lim f K) (TodayEpbs
   votes G s w hw :=
     have ⟨H, hH, hp⟩ := voter_head G.chain hw
     ⟨H, hH, picks_up (fun Q hQ => (G.chain.onParent _ _ Q hQ.1).1) hp⟩
-  passes G s C w hw hC hr hin L hL H hH := by
-    have hl := G.looked (show Backed _ (r.seen w s 5) from view_le G.chain hw)
+  passes G s C hlo w hw hC hr hin L hL H hH := by
+    have hl := G.looked (show Backed _ (r.seen w s 5) from view_le G.chain hw) hlo
     refine strong_takes (core R) (strong_heavy view_sub G.chain.tree hl.1 hl.2) view_sub (view_fits (core R)) hH hL (Or.inr hr) hC ?_
-    change (forHead (lim f K) (TodayEpbs.domain r) w s (4 * s + 5)).Fits C
+    change (forHead (TodayEpbs.lim f K) (TodayEpbs.domain r) w s (4 * s + 5)).Fits C
     rwa [forHead_vote]
-  leader s T p Q ho := by
+  leader s lo T p Q ho := by
     have h := T.chain
     have ht := h.tree
     obtain ⟨hl, hW, hlone⟩ := ho
     obtain ⟨hp, -⟩ := h.proposes s p Q (hl.1 ▸ rfl)
     obtain ⟨Z, hZ, hrZ, low, single, free⟩ := T.top hp
-    have hlp := T.looked (show Backed (r.look p s 4 (4 * s + 4)).all (r.seen p s 4) from backed_of le_rfl)
+    have hlp := T.looked (show Backed (r.look p s 4 (4 * s + 4)).all (r.seen p s 4) from backed_of le_rfl) T.from'
     obtain ⟨place, hplace⟩ := T.rule.order (s + 1)
     suffices key : ∀ n, ∀ w ∈ r.voters (s + 1), place w = n → r.vote (s + 1) w = Q.block from fun w hw => key _ w hw rfl
     intro n
@@ -92,7 +92,7 @@ theorem works : (way slot rank f K r W).Works k c committee (lim f K) (TodayEpbs
     have hsm := strong_or (Strong.majority look_sub ht) (strong_heavy look_sub ht hlp.1 hlp.2)
     have hsm' := strong_or (Strong.majority (view_sub (r := r) (b := Bt slot rank f K r W) (v := w) (s := s)) ht) (strong_heavy view_sub ht hlw.1 hlw.2)
     have r2 := low _ (T.root w (4 * s + 5) (by omega))
-    have fr : ∀ v, ∀ d ≤ 1, ∀ D ∈ r.has v (4 * (s + 1) + d), Z ≤ D → D ∈ (lim f K v (4 * (s + 1) + d)).stop := fun v d hd D => free v _ (by omega) D
+    have fr : ∀ v, ∀ d ≤ 1, ∀ D ∈ r.has v (4 * (s + 1) + d), Z ≤ D → D ∈ (TodayEpbs.lim f K v (4 * (s + 1) + d)).stop := fun v d hd D => free v _ (by omega) D
     have alike : Alike {D | Z ≤ D} (r.look p s 4 (4 * s + 4)) (r.view (Bt slot rank f K r W) w s) → Majority (ncards V) s (r.view (Bt slot rank f K r W) w s).resolved (r.view (Bt slot rank f K r W) w s).all Z ∨ Heavy (ncards V) committee s (r.view (Bt slot rank f K r W) w s) Z :=
       fun al => hZ.imp (al.majority fun _ h => h).1 fun h => h.alike al fun _ h => h
     obtain ⟨hrec, -, hZQ, -⟩ := sole_head (core R) T.good hl hW (hlone w hw) hws he hsm hsm' hZ alike single hrZ r2 fr st
@@ -100,13 +100,13 @@ theorem works : (way slot rank f K r W).Works k c committee (lim f K) (TodayEpbs
     refine sole_vote (core R) T.good hl hW (hlone w hw) hws he hsm hsm' hZ alike single hrZ r2 fr st cov (fun X hX => ?_) hH hpk
     rcases T.locks w hws X (by rw [Run.locks, used_view hws]; exact hX) with h3 | ⟨E, hE, h3⟩
     · exact (low X h3).trans (hZQ.trans cov.1.le)
-    · obtain ⟨x, hx, h4, h5⟩ := T.early_voter hE
+    · obtain ⟨x, hx, h4, h5⟩ := T.early_voter hE (Nat.le_succ_of_le T.from')
       exact (h3.trans h4).trans (ih _ (hplace w hw E hE x hx h5) x hx rfl).le
 
 /-- What the proofs start from, and that a finalized block rests on an earlier lock. -/
-theorem start (few : Today.FewOthers committee r) : Given k c committee (way slot rank f K r W) (lim f K) (TodayEpbs.domain r) q r ∧
+theorem start (few : Today.FewOthers committee r) : Given k c committee (way slot rank f K r W) (TodayEpbs.lim f K) (TodayEpbs.domain r) q r ∧
       ∀ v s t, t ≤ 4 * s + 2 → ∀ b ∈ r.has v t, ∀ h T, f.final b = some (h, T) → T = ⊥ ∨ ∃ u, ∃ i < s, ∃ X ∈ (wid slot rank k c committee f K r W q).holds r u i, T ≤ X :=
-  given_of (way := way slot rank f K r W) (committee := committee) (dom := TodayEpbs.domain r) (k := k) (c := c) (q := q) (K := K) (f := f) R.chain.chain R.quick R.timed R.chain.finality R.chain.tied R.chain.enough (dom_ok (core R)) few
+  given_of (way := way slot rank f K r W) (committee := committee) (dom := TodayEpbs.domain r) (k := k) (c := c) (q := q) (K := K) (f := f) R.chain.chain R.quick R.timed R.chain.finality R.chain.tied R.chain.enough (dom_ok (core R)) (lo := 0) (fun s => (Nat.zero_le _).trans_lt (few s)) fun s _ => few s
 
 /-- What all vote for in the slot of a sole honest proposer. -/
 theorem agreed (few : Today.FewOthers committee r) {s p Q a} (hg : (heeding (q.outcome (lev slot rank k c committee f K r W q) r) r W).GoodFrom 0 (s + 1)) (hl : (heeding (q.outcome (lev slot rank k c committee f K r W q) r) r W).onlyLeader s p Q) (hQ : Q.block = ⟨a, .open⟩) :
@@ -131,7 +131,7 @@ theorem agreed (few : Today.FewOthers committee r) {s p Q a} (hg : (heeding (q.o
       · exact T₀.good.proposal (p, Q) (hl.1.1 ▸ rfl) x hws he ((G.vote_root hx).trans ((all x hx).trans hQ.symm).le)
     have := (R.chain.placed.proposal (s + 1) x Q hr).1
     rwa [hQ] at this
-  · rcases way_binds_from (way := way slot rank f K r W) (Φ := lim f K) (dom := TodayEpbs.domain r) hX with ⟨Y, hY, h1⟩ | ⟨h1, -⟩
+  · rcases way_binds_from (way := way slot rank f K r W) (Φ := TodayEpbs.lim f K) (dom := TodayEpbs.domain r) hX with ⟨Y, hY, h1⟩ | ⟨h1, -⟩
     · exact h1.trans (below (T.holds_carried le_rfl hY))
     · omega
 

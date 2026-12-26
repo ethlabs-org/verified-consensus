@@ -202,13 +202,13 @@ def EngineRuns (on : Bool := false) : Prop := ∀ c W η : Time, Clean S rho on 
 
 /-! ## The two ends -/
 
-/-- **A good slot of the world is a good slot of the run**, if the run reaches its count. So today's
-situations give good slots (`Map`). -/
+/-- **A good slot of the world is a good slot of the run**, if its votes are due before the run
+ends. So today's situations give good slots (`Map`). -/
 def GoodRead (on : Bool := false) : Prop := ∀ [Ordered S rho hn] (c W η : Time), Clean S rho on →
   let r := run S rho hn c W η on; let w := today S rho c W η
-  ∀ s, w.time s 6 ≤ rho.horizon →
-    (∀ d ≤ 6, r.upTo s d = w.up s d) ∧ (w.OnTime s → r.outcome.onTime s) ∧
-      (w.Good s → r.outcome.good s)
+  ∀ s, w.time s 2 ≤ rho.horizon →
+    (∀ d ≤ 6, w.time s d ≤ rho.horizon → r.upTo s d = w.up s d) ∧
+      (w.OnTime s → r.outcome.onTime s) ∧ (w.Good s → r.outcome.good s)
 
 /-- **What users see is safe.** Today's confirmed output is not the result of a slot, but it is
 always below something that the same node confirmed here in some slot, or below its root. That it

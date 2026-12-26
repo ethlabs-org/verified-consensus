@@ -7,7 +7,8 @@ public section
 /-! # The situations of `EngineCorrect` occur
 
 Not part of the design and not measured. The runs come from the certified `GoldilocksRegimesOccur`,
-at a setup with stock quorums and with optimistic confirmation off. -/
+at a setup with stock quorums. With optimistic confirmation on, its committees must have at least
+two members. -/
 
 namespace Consensus.Layers.Slots.TodayRun
 
@@ -24,25 +25,27 @@ situations:
 
 In all of them somebody is faulty and somebody is honest. -/
 theorem engineOccurs {S : Setup} (A : ContractAssumptions S) (hq : S.Stock)
-    (ho : S.optimistic = false) (V : Type) [Fintype V] [DecidableEq V]
+    {on : Bool} (ho : S.optimistic = on) (hm : on = true → ∀ gp, 2 ≤ S.vote.committeeSize gp)
+    (V : Type) [Fintype V] [DecidableEq V]
     (room : (ourAdvert A).params.Room (Fintype.card V)) (Δ : Time) (hΔ : 1 < Δ) :
     let L := shapeLeaders S
     let K := ourAdvert A
-    (∀ cap i, ∃ (E : Env V) (rho : Run (compiled (goldilocks S)) E), E.ΔAC = Δ ∧ Clean S rho ∧
+    (∀ cap i, ∃ (E : Env V) (rho : Run (compiled (goldilocks S)) E), E.ΔAC = Δ ∧ Clean S rho on ∧
       StaticFaults rho.point ∧ Sleepy L K rho ∧ LedOn L K rho cap i 0 rho.horizon) ∧
     (∀ cap i g, 0 ≤ g → ∃ (E : Env V) (rho : Run (compiled (goldilocks S)) E), E.ΔAC = Δ ∧
-      Clean S rho ∧ StaticFaults rho.point ∧ Healthy L K rho g ∧
+      Clean S rho on ∧ StaticFaults rho.point ∧ Healthy L K rho g ∧
         LedOn L K rho cap i (readyFrom K rho g) rho.horizon ∧
           SafeActive (delays rho K.params.catchUp) (healFrom K rho cap i g) rho.point) ∧
     ∃ (E : Env V) (rho : Run (compiled (goldilocks S)) E) (T b₀ b₁ : Time), E.ΔAC = Δ ∧
-      Clean S rho ∧ StaticFaults rho.point ∧ Outage L K rho T b₀ b₁ ∧
+      Clean S rho on ∧ StaticFaults rho.point ∧ Outage L K rho T b₀ b₁ ∧
         OutageActive (delays rho K.params.catchUp) (delays rho K.params.recovery) T b₀ b₁
           rho.point := by
   have occ := (iff_compiled S fun _ L =>
     Occurs L (goldilocksAdvert A) (regimes L (goldilocksAdvert A)) V).1
       (Growing.regimes_occur S A V hq.quorum_eq room)
   have clean : ∀ {E : Env V} {rho : Run (compiled (goldilocks S)) E}, CleanAt Δ rho →
-      E.ΔAC = Δ ∧ Clean S rho := fun ⟨h1, h2, h3, h4⟩ => ⟨h1, h2, h3, h4, hq, ho, nofun⟩
+      E.ΔAC = Δ ∧ Clean S rho on := fun ⟨h1, h2, h3, h4⟩ =>
+    ⟨h1, h2, h3, h4, hq, ho, fun h => hm h _⟩
   refine ⟨fun cap i => ?_, fun cap i g hg => ?_, ?_⟩
   · obtain ⟨E, rho, h1, h2, ⟨h3, h4⟩, -⟩ := occ.sleepy cap i Δ hΔ
     exact ⟨E, rho, (clean h1).1, (clean h1).2, h2, h3, h4⟩

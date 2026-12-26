@@ -54,7 +54,7 @@ at most `X` slots after the bound of `InTime`. -/
 def EngineShownSafe (on : Bool := false) : Prop := ∀ (A : ContractAssumptions S)
   (X : (goldilocksAdvert A).Idx) (gst : Time) (s₀ : Nat), Clean S rho on → LedRun S rho A X gst s₀ →
     ∃ _ : Ordered S rho hn, ∃ p,
-      4 * p ≤ 4 * s₀ + 32 * S.k + 44 * (X.1 : Nat) + 24 * S.δt + 5 * A.signGap + 50 ∧
+      4 * p ≤ 4 * s₀ + 32 * S.k + 44 * (X.1 : Nat) + 24 * S.δt + 5 * A.signGap + slack on ∧
         time E (4 * p + 6) ≤ healFrom (goldilocksAdvert A) rho .available X gst ∧
           ShownSafe S rho hn (time E (4 * p + 6)) on
 
@@ -66,7 +66,7 @@ def EngineShownLive (on : Bool := false) : Prop := ∀ (A : ContractAssumptions 
   (X : (goldilocksAdvert A).Idx) (gst : Time) (s₀ : Nat), Clean S rho on → LedRun S rho A X gst s₀ →
     LedOn (shapeLeaders S) (goldilocksAdvert A) rho .available X
       (readyFrom (goldilocksAdvert A) rho gst) rho.horizon →
-      ∃ _ : Ordered S rho hn, ∃ a, InTime S rho A X gst s₀ a ∧
+      ∃ _ : Ordered S rho hn, ∃ a, InTime S rho A X gst s₀ a on ∧
         ∀ s ≥ a, ∀ v t, time E (4 * (s + (X.1 : Nat)) + 6) ≤ t → t ≤ rho.horizon →
           rho.point.HonestAt v t → ∀ x, rho.point.SubmittedToSome x (time E (4 * s)) →
             HoldsTx S rho hn (shown S rho hn v t) x

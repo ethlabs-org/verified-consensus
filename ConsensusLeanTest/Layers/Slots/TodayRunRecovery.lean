@@ -44,11 +44,17 @@ structure LedRun (A : ContractAssumptions S) (X : (goldilocksAdvert A).Idx) (gst
   ready : readyFrom (goldilocksAdvert A) rho gst ≤ time E (4 * s₀)
   first : time E (4 * s₀) < readyFrom (goldilocksAdvert A) rho gst + 4 * E.ΔAC
 
+/-- With optimistic confirmation the lock that renews the chain can be one of the slot that has just
+begun. This costs 2 delays more. -/
+def slack : (on : Bool) → Nat
+  | false => 50
+  | true => 52
+
 /-- **Slot `a` is early**: at most `8 k + 10 X + 6 δt + 12` slots after `s₀`, and up to
 `5 G / 4 + 1` more for the waits to sign, and it is counted by the heal point. -/
 def InTime (A : ContractAssumptions S) (X : (goldilocksAdvert A).Idx) (gst : Time)
-    (s₀ a : Nat) : Prop :=
-  4 * a ≤ 4 * s₀ + 32 * S.k + 40 * (X.1 : Nat) + 24 * S.δt + 5 * A.signGap + 50 ∧
+    (s₀ a : Nat) (on : Bool := false) : Prop :=
+  4 * a ≤ 4 * s₀ + 32 * S.k + 40 * (X.1 : Nat) + 24 * S.δt + 5 * A.signGap + slack on ∧
     time E (4 * a + 6) ≤ healFrom (goldilocksAdvert A) rho .available X gst
 
 /-- The run of nodes, with the catch-up of today's healthy readers and no look-back. The look-ahead
@@ -76,17 +82,18 @@ def RecoveredFrom : (on : Bool) → TodayCalls.Run (protocol S rho hn c W η on)
 
 end
 
-/-- **The slots of a healthy run are good**, from `s₀` on, as far as the run reaches. -/
+/-- **The slots of a healthy run are good**, from `s₀` on, as far as their votes are due before the
+run ends. -/
 def HealthyGood (on : Bool := false) : Prop := ∀ [Ordered S rho hn] (A : ContractAssumptions S)
   (X : (goldilocksAdvert A).Idx) (gst W : Time) (s₀ : Nat), Clean S rho on → 4 * E.ΔAC ≤ W →
-    LedRun S rho A X gst s₀ → ∀ s ≥ s₀, time E (4 * s + 6) ≤ rho.horizon →
+    LedRun S rho A X gst s₀ → ∀ s ≥ s₀, time E (4 * s + 2) ≤ rho.horizon →
       (outcomeOf on (healthyRun S rho hn A W on)).good s
 
 /-- **A healthy run of today's engine is renewed in time**, as a run of nodes. -/
 def EngineRenews (on : Bool := false) : Prop := ∀ [Ordered S rho hn] (A : ContractAssumptions S)
   (X : (goldilocksAdvert A).Idx) (gst W : Time) (s₀ : Nat), Clean S rho on → 4 * E.ΔAC ≤ W →
     LedRun S rho A X gst s₀ →
-      ∃ H a, InTime S rho A X gst s₀ a ∧ RenewedIn on (healthyRun S rho hn A W on) s₀ H a
+      ∃ H a, InTime S rho A X gst s₀ a on ∧ RenewedIn on (healthyRun S rho hn A W on) s₀ H a
 
 /-- **Few validators offend in a healthy run**, and more than a third stay honest. -/
 def FewOffend (on : Bool := false) : Prop := ∀ [Ordered S rho hn] (A : ContractAssumptions S)
@@ -106,8 +113,8 @@ def EngineRecovers (on : Bool := false) : Prop := ∀ (A : ContractAssumptions S
   (X : (goldilocksAdvert A).Idx) (gst W : Time) (s₀ : Nat), Clean S rho on → 4 * E.ΔAC ≤ W →
     LedRun S rho A X gst s₀ →
     ∃ _ : Ordered S rho hn, let r := healthyRun S rho hn A W on
-      ∃ a, InTime S rho A X gst s₀ a ∧ RecoveredFrom on r a ∧
-        ∀ s ≥ a, time E (4 * s + 6) ≤ rho.horizon → (outcomeOf on r).good s
+      ∃ a, InTime S rho A X gst s₀ a on ∧ RecoveredFrom on r a ∧
+        ∀ s ≥ a, time E (4 * s + 2) ≤ rho.horizon → (outcomeOf on r).good s
 
 end Consensus.Layers.Slots.TodayRun
 end

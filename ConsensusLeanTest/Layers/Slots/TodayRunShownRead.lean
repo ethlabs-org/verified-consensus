@@ -134,8 +134,17 @@ noncomputable def tip (S : Setup) (rho : Run (compiled (goldilocks S)) E)
   let n := (simTraceAt S rho hn).state (rho.ownKey v) k
   ⟨(AC.acConfirmed (par E S hn) n.ac n.fg.toFrame τ).root⟩
 
+theorem tip_le_iff [Ordered S rho hn] {on : Bool} {c W η : Time} (hc : Clean S rho on) {v : V}
+    {t k i : Nat} (hR : ReadAt (S := S) (rho := rho) (hn := hn) c W η v t k i on) (τ : Time)
+    (C : Name S rho hn) :
+    let n := (simTraceAt S rho hn).state (rho.ownKey v) k
+    C ≤ tip S rho hn v k τ ↔
+      C ≤ keptOf S rho hn n.ac n.fg.toFrame ∧ C ≤ headOf S rho hn n.ac n.fg.toFrame τ :=
+  shown_iff (hR.sees hc) C
+
 /-- After event `i` of the run this is today's output for the state of the node. -/
-theorem tip_eq (hc : Clean S rho) {v : V} {i : Nat} (hi : i ≤ rho.events.length) (τ : Time) :
+theorem tip_eq {on : Bool} (hc : Clean S rho on) {v : V} {i : Nat}
+    (hi : i ≤ rho.events.length) (τ : Time) :
     tip S rho hn v (cutMap S rho hn i) τ =
       let n := (Simulation.stateAt S rho hn v i).node
       ⟨((goldilocksNode (params (E := E) S hn)).confirmed n.ac (Node.frame n) τ).root⟩ := by
@@ -147,13 +156,13 @@ theorem tip_eq (hc : Clean S rho) {v : V} {i : Nat} (hi : i ≤ rho.events.lengt
 This is in slot `j`: from 2 delays after its start until its count. The node is up since slot
 `j - 1` began. -/
 structure Asks (S : Setup) (rho : Run (compiled (goldilocks S)) E)
-    (hn : 1 ≤ Fintype.card V) [Ordered S rho hn] (c W η : Time) (v : V) (τ : Time) (t j k i : Nat) :
-    Prop where
+    (hn : 1 ≤ Fintype.card V) [Ordered S rho hn] (c W η : Time) (v : V) (τ : Time) (t j k i : Nat)
+    (on : Bool := false) : Prop where
   low : time E t ≤ τ
   high : τ < time E (t + 1)
   reached : τ ≤ rho.horizon
-  read : ReadAt (S := S) (rho := rho) (hn := hn) c W η v t k i
-  reader : TodayCalls.Reader (run S rho hn c W η) v t i j
+  read : ReadAt (S := S) (rho := rho) (hn := hn) c W η v t k i on
+  reader : TodayCalls.Reader (run S rho hn c W η on) v t i j
 
 /-- **The runs of nodes that this is about.** -/
 structure Based (S : Setup) (rho : Run (compiled (goldilocks S)) E)
@@ -161,6 +170,43 @@ structure Based (S : Setup) (rho : Run (compiled (goldilocks S)) E)
   clean : Clean S rho
   valid : (text S rho hn).Valid
   follows : (run S rho hn c W η).Follows
+
+/-- A later state of the node is not of an earlier step. -/
+theorem Asks.step_le [Ordered S rho hn] {on : Bool} {c W η : Time} {v : V} {τ : Time}
+    {t j k i : Nat} (R : Asks S rho hn c W η v τ t j k i on) (hc : Clean S rho on) {τ' : Time}
+    {t' j' k' i' : Nat} (hkk : k ≤ k') (R' : Asks S rho hn c W η v τ' t' j' k' i' on) :
+    t ≤ t' := by
+  have := R.reader.slot
+  obtain ⟨h1, h2, h3⟩ := R.reader.up.1 t (by omega) (by omega)
+  obtain ⟨q, ℓ, hℓ, hcall, ht⟩ := exists_tick (S := S) (hn := hn) hc h1 h2 h3
+  exact (R'.read.ticks q ℓ _ hℓ hcall ht).1
+    (((R.read.ticks q ℓ _ hℓ hcall ht).2 le_rfl).trans_le hkk)
+
+/-- **What the run gives for the output** in slot `p` and later: outputs are on one chain and only
+grow. Without optimistic confirmation this follows from `Sure` and `Followed`. -/
+structure Steady (S : Setup) (rho : Run (compiled (goldilocks S)) E)
+    (hn : 1 ≤ Fintype.card V) [Ordered S rho hn] (c W η : Time) (p : Nat) (on : Bool) : Prop where
+  clean : Clean S rho on
+  /-- Two outputs are on one chain. -/
+  compatible : ∀ {v u τ τ' t j k i t' j' k' i'}, Asks S rho hn c W η v τ t j k i on → p ≤ j →
+    Asks S rho hn c W η u τ' t' j' k' i' on → p ≤ j' →
+      OneChain (tip S rho hn v k τ) (tip S rho hn u k' τ')
+  /-- The output of a node only grows. -/
+  grows : ∀ {v τ τ' t j k i t' j' k' i'}, Asks S rho hn c W η v τ t j k i on → p ≤ j → k ≤ k' →
+    Asks S rho hn c W η v τ' t' j' k' i' on → tip S rho hn v k τ ≤ tip S rho hn v k' τ'
+  /-- And all others show it once they have counted the next slot, by the clock with optimistic
+  confirmation. -/
+  spreads : ∀ {v u τ τ' t j k i t' j' k' i'}, Asks S rho hn c W η v τ t j k i on → p ≤ j →
+    Asks S rho hn c W η u τ' t' j' k' i' on → (if on then t / 4 + 1 else j) < j' →
+      tip S rho hn v k τ ≤ tip S rho hn u k' τ'
+
+/-- **What the run gives for the blocks of leaders** in slot `a` and later: all nodes show the block
+of a sole leader once they have counted the next slot. -/
+structure Served (S : Setup) (rho : Run (compiled (goldilocks S)) E)
+    (hn : 1 ≤ Fintype.card V) [Ordered S rho hn] (c W η : Time) (a : Nat) (on : Bool) : Prop where
+  clean : Clean S rho on
+  led : ∀ {v τ t j k i}, Asks S rho hn c W η v τ t j k i on → ∀ n ≥ a, n + 1 < j → ∀ p Q,
+    (run S rho hn c W η on).outcome.onlyLeader n p Q → Q.block ≤ tip S rho hn v k τ
 
 namespace Asks
 
@@ -179,8 +225,7 @@ theorem head {C : Name S rho hn} (hon : (run S rho hn c W η).outcome.onTime j)
     (hf : TodayCalls.Fits (run S rho hn c W η) v t i C) :
     let n := (simTraceAt S rho hn).state (rho.ownKey v) k
     C ≤ headOf S rho hn n.ac n.fg.toFrame τ :=
-  head_has H.clean H.valid H.follows R.low R.high R.read R.reader hon hC hf.root hf.limits
-    (locks_fit H.clean R.read hf)
+  head_has H.clean H.valid H.follows R.low R.high R.read R.reader hon hC hf
 
 omit R H in
 /-- What the node knows at the end of an earlier step, it knows when the user asks. -/
@@ -189,15 +234,6 @@ private theorem grows_at {T : Nat} (hT : T ≤ t) :
       ((run S rho hn c W η).within v t i).known :=
   ((TodayCalls.later_state (r := run S rho hn c W η) v hT).1.trans hT
     (TodayCalls.later_within (r := run S rho hn c W η) v t (Nat.zero_le i)).1).grows
-
-/-- A later state of the node is not of an earlier step. -/
-theorem step_le {τ' : Time} {t' j' k' i' : Nat} (hkk : k ≤ k')
-    (R' : Asks S rho hn c W η v τ' t' j' k' i') : t ≤ t' := by
-  have := R.reader.slot
-  obtain ⟨h1, h2, h3⟩ := R.reader.up.1 t (by omega) (by omega)
-  obtain ⟨q, ℓ, hℓ, hcall, ht⟩ := exists_tick (S := S) (hn := hn) H.clean h1 h2 h3
-  exact (R'.read.ticks q ℓ _ hℓ hcall ht).1
-    (((R.read.ticks q ℓ _ hℓ hcall ht).2 le_rfl).trans_le hkk)
 
 /-- Until the next count the record that counts keeps what is not against the root. -/
 theorem kept_later {τ' : Time} {t' k' i' : Nat} (hkk : k ≤ k')
@@ -210,7 +246,7 @@ theorem kept_later {τ' : Time} {t' k' i' : Nat} (hkk : k ≤ k')
   dsimp only at h ⊢
   obtain ⟨t1, t2⟩ := R.reader.slot
   obtain ⟨t3, t4⟩ := R'.reader.slot
-  have htt := R.step_le H hkk R'
+  have htt := R.step_le H.clean hkk R'
   have hg : TodayCalls.Grows ((run S rho hn c W η).within v t i).known
       ((run S rho hn c W η).within v t' i').known := by
     rcases htt.lt_or_eq with h1 | rfl
@@ -485,7 +521,7 @@ theorem compatible (R : Asks S rho hn c W η v τ t j k i) (hj : p ≤ j)
 theorem grows (R : Asks S rho hn c W η v τ t j k i) (hj : p ≤ j) (hkk : k ≤ k')
     (R' : Asks S rho hn c W η v τ' t' j' k' i') : tip S rho hn v k τ ≤ tip S rho hn v k' τ' := by
   have := H.near
-  have := R.step_le H.toBased hkk R'
+  have := R.step_le H.clean hkk R'
   have := R.reader.slot
   have := R'.reader.slot
   rcases (by omega : j ≤ j').lt_or_eq with h | rfl
@@ -495,12 +531,26 @@ theorem grows (R : Asks S rho hn c W η v τ t j k i) (hj : p ≤ j) (hkk : k �
     exact (R'.tip_iff H.toBased _).2 ⟨R.kept_later H.toBased hkk R' hf.root
       ((R.tip_iff H.toBased _).1 le_rfl).1, R'.head H.toBased (H.on R' (by omega)) hC hf⟩
 
+/-- The two facts about outputs. -/
+theorem steady : Steady S rho hn c W η p false where
+  clean := H.clean
+  compatible R hj R' hj' := H.compatible F hp R hj R' hj'
+  grows R hj hkk R' := H.grows F hp R hj hkk R'
+  spreads R hj R' h := H.shows R' (hp.trans hj |>.trans' H.near.1) h (F R hj)
+
+omit F hp in
+theorem served : Served S rho hn c W η a false where
+  clean := H.clean
+  led R n h1 h2 p Q hQ := H.shows_confirmed R (by omega) (H.live R n h1 h2 p Q hQ)
+
 end Sure
 
 /-! ## Who can ask -/
 
+variable {on : Bool}
+
 /-- A node that is ready did not restart while it was awake. -/
-private theorem ready_calm (hc : Clean S rho) {v : V} {σ c' : Time} (hv : rho.point.Ready c' v σ)
+private theorem ready_calm (hc : Clean S rho on) {v : V} {σ c' : Time} (hv : rho.point.Ready c' v σ)
     {q : Nat} (hq : (simTraceAt S rho hn).RestartAt (rho.ownKey v) q)
     (hle : (simTraceAt S rho hn).time q ≤ σ) :
     (simTraceAt S rho hn).time q ≤ max 0 (σ - c' - 1) := by
@@ -509,7 +559,7 @@ private theorem ready_calm (hc : Clean S rho) {v : V} {σ c' : Time} (hv : rho.p
     hv.2 u h1 (h2.le.trans hle)
 
 /-- So it did not restart at the time of the last tick. -/
-private theorem ready_tick (hc : Clean S rho) {v : V} {σ c' : Time} {T : Nat} (hT : 0 < T)
+private theorem ready_tick (hc : Clean S rho on) {v : V} {σ c' : Time} {T : Nat} (hT : 0 < T)
     (h1 : time E T ≤ σ) (h2 : σ - c' - 1 < time E T) (hv : rho.point.Ready c' v σ) {q : Nat}
     (hq : (simTraceAt S rho hn).RestartAt (rho.ownKey v) q) :
     (simTraceAt S rho hn).time q ≠ time E T := fun e => by
@@ -519,17 +569,17 @@ private theorem ready_tick (hc : Clean S rho) {v : V} {σ c' : Time} {T : Nat} (
     ((time_nonneg (E := E) 0).trans_lt ((time_lt_succ 0).trans_le (time_le hT))) h2))
 
 /-- **A user who is ready can ask** in any state between two events. -/
-private theorem reader_at [Ordered S rho hn] (hc : Clean S rho) (c W η : Time) {v : V} {σ c' : Time}
-    {T k : Nat} (h1 : time E T ≤ σ) (h2 : σ < time E (T + 1)) (hv : rho.point.Ready c' v σ)
-    (hc' : 11 * E.ΔAC ≤ c') (hz : σ ≤ rho.horizon)
+private theorem reader_at [Ordered S rho hn] (hc : Clean S rho on) (c W η : Time) {v : V}
+    {σ c' : Time} {T k : Nat} (h1 : time E T ≤ σ) (h2 : σ < time E (T + 1))
+    (hv : rho.point.Ready c' v σ) (hc' : 11 * E.ΔAC ≤ c') (hz : σ ≤ rho.horizon)
     (hbe : ∀ j < k, (simTraceAt S rho hn).time j ≤ σ)
     (haf : ∀ j ≥ k, (simTraceAt S rho hn).IsCall (rho.ownKey v) j →
       σ ≤ (simTraceAt S rho hn).time j)
     (hpos : (simTraceAt S rho hn).IsCall (rho.ownKey v) k → (simTraceAt S rho hn).pos k = 0)
     (hT : 0 < T) :
     ∃ t i, (t = T ∨ T = t + 1 ∧ σ = time E T) ∧
-      ReadAt (S := S) (rho := rho) (hn := hn) c W η v t k i ∧
-        (2 ≤ t → TodayCalls.Reader (run S rho hn c W η) v t i ((t - 2) / 4)) := by
+      ReadAt (S := S) (rho := rho) (hn := hn) c W η v t k i on ∧
+        (2 ≤ t → TodayCalls.Reader (run S rho hn c W η on) v t i ((t - 2) / 4)) := by
   have hΔ := E.ΔAC_pos
   have hs : σ < time E T + E.ΔAC := by
     refine h2.trans_eq ?_
@@ -544,7 +594,7 @@ private theorem reader_at [Ordered S rho hn] (hc : Clean S rho) (c W η : Time) 
   have htT : t ≤ T := by omega
   have hle := (time_le (E := E) htT).trans h1
   -- the node is up from the start of each slot that began late enough
-  have up : ∀ s d, 4 * s + d ≤ t → t ≤ 4 * s + 9 → v ∈ (run S rho hn c W η).upTo s d := by
+  have up : ∀ s d, 4 * s + d ≤ t → t ≤ 4 * s + 9 → v ∈ (run S rho hn c W η on).upTo s d := by
     intro s d h3 h4
     have h5 := (time_le (E := E) h3).trans hle
     refine (upTo_eq c W η hc (s := s) (d := d) (h5.trans hz)).ge
@@ -562,7 +612,7 @@ private theorem reader_at [Ordered S rho hn] (hc : Clean S rho) (c W η : Time) 
   -- a restart among the calls of the step would be in the time that the node was awake
   have hmem : TodayCalls.Call.restart ∈ upToCut S rho hn v (t + 1) k := by
     obtain ⟨l', e⟩ := step_prefix (c := c) (W := W) (η := η) (v := v) (t := t) (i := k) hc
-    change ((run S rho hn c W η).step v t)[l]? = _ at hr
+    change ((run S rho hn c W η on).step v t)[l]? = _ at hr
     rw [e, List.getElem?_append_left (hR.calls ▸ hl)] at hr
     exact List.mem_of_getElem? hr
   obtain ⟨q, hq, hr⟩ := List.mem_flatMap.1 hmem
@@ -586,11 +636,11 @@ private theorem reader_at [Ordered S rho hn] (hc : Clean S rho) (c W η : Time) 
   linarith
 
 /-- **At the end of a time**, users ask in this state. -/
-theorem asks_end [Ordered S rho hn] (hc : Clean S rho) (c W η : Time) {v : V} {τ c' : Time}
+theorem asks_end [Ordered S rho hn] (hc : Clean S rho on) (c W η : Time) {v : V} {τ c' : Time}
     {T : Nat} (hT : 2 ≤ T) (h1 : time E T ≤ τ) (h2 : τ < time E (T + 1))
     (hv : rho.point.Ready c' v τ) (hc' : 11 * E.ΔAC ≤ c') (hz : τ ≤ rho.horizon) :
     ∃ i, Asks S rho hn c W η v τ T ((T - 2) / 4)
-      (cutMap S rho hn ((Consensus.reads rho).endCut τ)) i := by
+      (cutMap S rho hn ((Consensus.reads rho).endCut τ)) i on := by
   have h0 := (time_nonneg (E := E) T).trans h1
   have hI : (Consensus.reads rho).endCut τ ≤ rho.events.length := Nat.findGreatest_le _
   have haf : ∀ j ≥ cutMap S rho hn ((Consensus.reads rho).endCut τ),
@@ -619,14 +669,14 @@ theorem asks_end [Ordered S rho hn] (hc : Clean S rho) (c W η : Time) {v : V} {
   exact ⟨i, h1, h2, hz, hR, hr hT⟩
 
 /-- What a node shows at the end of a time. -/
-theorem shown_eq (hc : Clean S rho) (v : V) (τ : Time) : shown S rho hn v τ =
+theorem shown_eq (hc : Clean S rho on) (v : V) (τ : Time) : shown S rho hn v τ =
     tip S rho hn v (cutMap S rho hn ((Consensus.reads rho).endCut τ)) τ := by
   have hI : (Consensus.reads rho).endCut τ ≤ rho.events.length := Nat.findGreatest_le _
   unfold shown
   rw [today_stateAt, tip_eq hc hI]
 
 /-- **The event of a tick**: the node's first call in it is at the cut of the event. -/
-private theorem tick_event (hc : Clean S rho) {v : V} {T : Nat}
+private theorem tick_event (hc : Clean S rho on) {v : V} {T : Nat}
     (hu : rho.point.HonestAt v (time E T)) (ha : E.awake v (time E T) = true)
     (hz : time E T ≤ rho.horizon) :
     ∃ q ℓ, rho.events[q]? = some (.tick v (time E T)) ∧
@@ -640,12 +690,12 @@ private theorem tick_event (hc : Clean S rho) {v : V} {T : Nat}
   exact ⟨q, ℓ, hq, h2, h1, h3, by omega⟩
 
 /-- **After any event** users ask in this state, by the clock of the node. -/
-theorem asks_cut [Ordered S rho hn] (hc : Clean S rho) (c W η : Time) {v : V} {n T : Nat}
+theorem asks_cut [Ordered S rho hn] (hc : Clean S rho on) (c W η : Time) {v : V} {n T : Nat}
     {c' : Time} (hT : 2 < T) (hi : n + 1 ≤ rho.events.length) (h1 : time E T ≤ rho.cutTime (n + 1))
     (h2 : rho.cutTime (n + 1) < time E (T + 1)) (hv : rho.point.Ready c' v (rho.cutTime (n + 1)))
     (hc' : 11 * E.ΔAC ≤ c') :
     ∃ t i', T ≤ t + 1 ∧ t ≤ T ∧ Asks S rho hn c W η v (Simulation.stateAt S rho hn v (n + 1)).now t
-      ((t - 2) / 4) (cutMap S rho hn (n + 1)) i' := by
+      ((t - 2) / 4) (cutMap S rho hn (n + 1)) i' on := by
   have hev : rho.ExecutionValid := ⟨hc.valid, hc.signed⟩
   have hΔ := E.ΔAC_pos
   obtain ⟨e, he⟩ : ∃ e, rho.events[n]? = some e := ⟨_, List.getElem?_eq_getElem hi⟩

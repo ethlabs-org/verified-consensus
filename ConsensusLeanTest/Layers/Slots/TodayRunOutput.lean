@@ -165,13 +165,6 @@ theorem recorded (hc : Clean S rho) (y : Fin (Fintype.card V)) (k : Nat) :
 
 /-! ## A count -/
 
-/-- After a count with a result a node here has trimmed all locks, old and new. -/
-private theorem write_some [Ordered S rho hn] {c Y η : Time}
-    {m : TodayCalls.State (protocol S rho hn c Y η)} {j : Nat}
-    {note : Chain.Note V (Name S rho hn)} (h : note.result ≠ none) :
-    Node.LockState.locks ((protocol S rho hn c Y η).keeper.write m.locks m.limits j note) =
-      (fun x => (x.1, m.limits.pull x.2 x.2)) '' withNew m j note := ite_eq_right h
-
 /-- **What a node here finds when today's node counts slot `s`**: the same result, and, if there is
 one, the same locks against each block. And it was up for the whole slot. -/
 theorem count_at [Ordered S rho hn] {c W η : Time} (hc : Clean S rho) {v : V} {j s : Nat}
@@ -260,16 +253,17 @@ theorem count_at [Ordered S rho hn] {c W η : Time} (hc : Clean S rho) {v : V} {
     rw [hm, ← conflicts_iff hs h.locks hin hsl rfl hC]
     dsimp only
     rw [hres]
+    let m₀ : TodayCalls.State (protocol S rho hn c W η) := beforeAct S rho hn c W η v (4 * s + 6)
+    have hw := write_some (on := false) (note := noteOf m₀ s R) (m := m₀) (j := s)
+      (Option.some_ne_none _)
     constructor
     · rintro h' M ⟨i, hi, hM⟩
       obtain ⟨x, ⟨hx, hl⟩, e⟩ := id hM
       refine h' _ ⟨M, ⟨i, hi, ?_, (congrArg (·.2.last) e) ▸ hl⟩, rfl⟩
-      rw [write_some (Option.some_ne_none _)]
-      exact ⟨x, .inl ⟨hx, hl⟩, e⟩
+      exact hw.ge ⟨x, .inl ⟨hx, hl⟩, e⟩
     · rintro h' _ ⟨M, ⟨i, hi, hM, -⟩, rfl⟩
       refine h' M ⟨i, hi, ?_⟩
-      rw [write_some (Option.some_ne_none _)] at hM
-      obtain ⟨x, hx | hx, e⟩ := hM
+      obtain ⟨x, hx | hx, e⟩ := hw.le hM
       · exact ⟨x, hx, e⟩
       · exact absurd ((congrArg Prod.fst e).symm.trans hx.1) hi.ne
 

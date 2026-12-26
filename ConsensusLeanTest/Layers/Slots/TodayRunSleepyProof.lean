@@ -16,13 +16,13 @@ import ConsensusLean.Lemmas.Tactic.Linarith
 
 public section
 
-/-! # The sleepy guarantees of today's available output, and all of them: the proof
+/-! # The sleepy guarantees of today's available output: the proof without optimistic confirmation
 
 * **From a good start** (`Based.shown`, `sleepy_sure`), whoever asks in slot `j` is shown something
   that everybody votes for in this slot, if the slots before it were good. So a sleepy run is `Sure`
   from slot 0 on, and `TodayRunReadSafe` makes this `ReadySafe` and `TxLive`.
-* **Through an outage** (`enginePersists`), what a user is shown at time `T` everybody voted for in
-  a slot `j₀` at least `k + 1` slots before the last slot `m` whose votes arrived. So it survives
+* **Through an outage** (`enginePersists_off`), what a user is shown at time `T` everybody voted for
+  in a slot `j₀` at least `k + 1` slots before the last slot `m` whose votes arrived. So it survives
   (`TodayCalls.outage_reads`), and from the count of the first good slot `e` on every user sees it.
 
 What is used of today's conditions on all validators is only that more than a third are honest at
@@ -66,7 +66,7 @@ theorem Based.shown {v : V} {τ : Time} {t j k i : Nat} (R : Asks S rho hn c W �
 
 /-- **A run whose slots are all good is sure** of what everybody votes for, from its start. -/
 theorem Based.sure
-    (good : ∀ s, time E (4 * s + 6) ≤ rho.horizon → (run S rho hn c W η).outcome.good s)
+    (good : ∀ s, time E (4 * s + 2) ≤ rho.horizon → (run S rho hn c W η).outcome.good s)
     (onTime : ∀ s, time E (4 * s + 2) ≤ rho.horizon → (run S rho hn c W η).outcome.onTime s) :
     Sure S rho hn c W η 0 0 ∧ Followed S rho hn c W η 0 := by
   have hk := (params (E := E) S hn).two_le_k
@@ -106,17 +106,17 @@ end Start
 /-! ## Today's conditions -/
 
 /-- **More than a third are honest** if fewer than half are faulty at the end of the run. -/
-private theorem more_honest [Ordered S rho hn] {c W η : Time}
+theorem more_honest [Ordered S rho hn] {on : Bool} {c W η : Time}
     (h : 2 * (rho.faultyAt rho.horizon).card < Fintype.card V) :
-    3 * (run S rho hn c W η).honestᶜ.ncard < 2 * Nat.card V := by
-  have e : (run S rho hn c W η).honestᶜ = ↑(rho.faultyAt rho.horizon) := Set.ext fun v => not_not
+    3 * (run S rho hn c W η on).honestᶜ.ncard < 2 * Nat.card V := by
+  have e : (run S rho hn c W η on).honestᶜ = ↑(rho.faultyAt rho.horizon) := Set.ext fun v => not_not
   rw [e, Set.ncard_coe_finset, Nat.card_eq_fintype_card]
   omega
 
 omit [DecidableEq V] in
 /-- **Fewer than half are faulty at the end of the run**, if at that time the ready ones are more
 than half of a set that has them and the faulty ones. -/
-private theorem few_faulty {c W : Time} (hW : 0 ≤ W) {U : Finset V}
+theorem few_faulty {c W : Time} (hW : 0 ≤ W) {U : Finset V}
     (h1 : (rho.point.retain (rho.point.lookAhead W rho.horizon)).readyAt c rho.horizon ⊆ U)
     (h2 : (rho.point.retain (rho.point.lookAhead W rho.horizon)).faultyAt rho.horizon ⊆ U)
     (h : (1 / 2 : ℚ) * (U.card : ℚ) <
@@ -145,7 +145,7 @@ private theorem few_faulty {c W : Time} (hW : 0 ≤ W) {U : Finset V}
   omega
 
 /-- What the nodes owe to the world. -/
-private theorem owed (hc : Clean S rho) {c W η : Time} (hW : 0 ≤ W) (h6 : 6 * E.ΔAC ≤ c) :
+theorem owed {on : Bool} (hc : Clean S rho on) {c W η : Time} (hW : 0 ≤ W) (h6 : 6 * E.ΔAC ≤ c) :
     (today S rho c W η).Sends ∧ (today S rho c W η).Unforged ∧ (today S rho c W η).Voting :=
   ⟨todaySends V E S rho c W η hc.valid hc.signed hc.digests hW h6,
     todayUnforged V E S rho c W η hc.valid hc.signed hc.digests,
@@ -153,7 +153,7 @@ private theorem owed (hc : Clean S rho) {c W η : Time} (hW : 0 ≤ W) (h6 : 6 *
 
 include hn in
 /-- Every slot has a committee. -/
-private theorem someone (hc : Clean S rho) (c W η : Time) (s : Nat) :
+theorem someone {on : Bool} (hc : Clean S rho on) (c W η : Time) (s : Nat) :
     0 < ((today S rho c W η).committee s).card := by
   rw [← committee_size (hn := hn) _ _ _ hc s]
   exact committee_pos
@@ -187,21 +187,21 @@ theorem sleepy_sure (A : ContractAssumptions S) (hc : Clean S rho)
         (Finset.card_pos.1 (someone (hn := hn) hc _ _ _ s)))
 
 /-- **Users who are ready read a safe ledger in a sleepy run.** -/
-theorem engineSleepySafe : EngineSleepySafe S rho := by
+theorem engineSleepySafe_off : EngineSleepySafe S rho := by
   intro A hc h
   have safe : ∀ _ : V, (Consensus.reads rho).ReadySafe
       (delays rho (goldilocksAdvert A).params.catchUp) .confirmed 0 := fun v => by
     have hn : 1 ≤ Fintype.card V := Fintype.card_pos_iff.2 ⟨v⟩
     obtain ⟨o, H, F⟩ := sleepy_sure (hn := hn) A hc h
-    exact H.readySafe F le_rfl catch_up (.inl rfl)
+    exact (H.steady F le_rfl).readySafe catch_up (.inl rfl)
   exact ⟨fun u => (safe u).1 u, fun v => (safe v).2 v⟩
 
 /-- **Transactions get in in a sleepy run.** -/
-theorem engineSleepyLive : EngineSleepyLive S rho := by
+theorem engineSleepyLive_off : EngineSleepyLive S rho := by
   intro A cap X hcap hc h hled x t t' hx ht hz v hv
   have hn : 1 ≤ Fintype.card V := Fintype.card_pos_iff.2 ⟨v⟩
   obtain ⟨o, H, -⟩ := sleepy_sure (hn := hn) A hc h
-  exact H.txLive (brings hc H.valid h.1 (time_nonneg _)
+  exact H.served.txLive (brings hc H.valid h.1 (time_nonneg _)
     ((same_cap (S := S) (rho := rho) (A := A) (X := X) 0 hcap).1 _ _ hled) (time_nonneg _) le_rfl)
       catch_up (by unfold time; simp) x t t' hx ht hz v hv
 
@@ -252,7 +252,7 @@ private theorem no_more (hc : Clean S rho) [Ordered S rho hn] {c W η : Time}
 omit [Fintype V] [DecidableEq V] in
 /-- **The slots of an outage.** Slot `m` is the last whose votes arrived before `b₀`, and slot `e`
 the first after `m` whose votes are cast after `b₁`. -/
-private theorem outage_slots {k : Nat} (hk : 2 ≤ k) {b₀ b₁ : Time} (h0 : time E 2 ≤ b₀)
+theorem outage_slots {k : Nat} (hk : 2 ≤ k) {b₀ b₁ : Time} (h0 : time E 2 ≤ b₀)
     (h01 : b₀ ≤ b₁) (hb : b₁ ≤ b₀ + ((4 * k - 5 : Nat) : Time) * E.ΔAC) :
     ∃ m e, time E (4 * m + 2) ≤ b₀ ∧ b₀ < time E (4 * m + 6) ∧ b₁ ≤ time E (4 * e + 1) ∧ m < e ∧
       e ≤ m + k ∧ time E (4 * e + 6) ≤ b₁ + 9 * E.ΔAC := by
@@ -298,7 +298,7 @@ private theorem outage_slots {k : Nat} (hk : 2 ≤ k) {b₀ b₁ : Time} (h0 : t
     exact (time_le (by omega)).trans (h9 U hU2.le)
 
 /-- **What a ready user read before an outage stays.** -/
-theorem enginePersists : EnginePersists S rho := by
+theorem enginePersists_off : EnginePersists S rho := by
   intro A T b₀ b₁ hc h v hv t ht hz w hw
   have hn : 1 ≤ Fintype.card V := Fintype.card_pos_iff.2 ⟨v⟩
   have hΔ := E.ΔAC_pos
@@ -387,9 +387,9 @@ theorem enginePersists : EnginePersists S rho := by
       short := O.short
       binds := O.binds
       stayed := fun s h8 h9 x hx i h10 h11 h12 =>
-        ((goodRead c (5 * E.ΔAC) η hc i (reach _ (by omega))).1 6 le_rfl).ge
+        ((goodRead c (5 * E.ΔAC) η hc i (reach _ (by omega))).1 6 le_rfl (reach _ (by omega))).ge
           (O.stayed s h8 h9 (reach _ (by omega)) x hx i h10 h11 h12) }
-  have hq := more_honest (hn := hn) (c := c) (W := 5 * E.ΔAC) (η := η) (by
+  have hq := more_honest (hn := hn) (on := false) (c := c) (W := 5 * E.ΔAC) (η := η) (by
     have := hp rho.horizon hc.valid.horizon_nonneg le_rfl
     unfold EnvPoint.EtaReadyAbove at this
     rw [ite_eq_right (not_le.2 hη0)] at this
@@ -424,50 +424,5 @@ theorem enginePersists : EnginePersists S rho := by
   exact R₁.shows H (by omega) onTime a1 ((a2 onTime).fits _ _ _ R₁.reader)
     (a3.counts w (R₁.reader.last (by omega)))
 
-/-! ## All together -/
-
-omit [DecidableEq V] in
-/-- Today the available and the stable output are one. -/
-private theorem one_output {cap : Capability} {g : schema.Id} (h : cap ≠ .final)
-    (hg : schema.output cap = some g) : g = .confirmed := by
-  cases cap with
-  | final => exact absurd rfl h
-  | _ => exact (Option.some.inj hg).symm
-
-omit [DecidableEq V] in
-/-- Our latency for these outputs. -/
-private theorem our_latency (A : ContractAssumptions S) {cap : Capability}
-    (X : (goldilocksAdvert A).Idx) (h : cap ≠ .final) :
-    (ourAdvert A).params.latency cap X = 4 * (X.1 : Nat) + 9 := by
-  cases cap with
-  | final => exact absurd rfl h
-  | _ => rfl
-
-/-- **Every clean run of today's engine keeps the certified guarantees** of its available and stable
-output, with our latency. -/
-theorem engineCorrect (A : ContractAssumptions S) (hc : Clean S rho) : EngineCorrect S rho A where
-  sleepy :=
-    { sleepySafe := fun cap g h hg hs => by
-        rw [one_output h hg]
-        exact engineSleepySafe A hc hs
-      sleepyLive := fun cap g h hg i hs hled => by
-        rw [one_output h hg, our_latency A i h]
-        exact engineSleepyLive A cap i h hc hs hled
-      persists := fun g hg T b₀ b₁ h => by
-        rw [one_output (cap := .stable) nofun hg]
-        exact enginePersists A T b₀ b₁ hc h }
-  healthyLive cap g h hg i gst hh hled := by
-    rw [one_output h hg, our_latency A i h]
-    exact engineHealthyLive A cap i gst h hc hh hled
-  healedSafe cap g h hg i gst hh hled := by
-    rw [one_output h hg]
-    exact engineHealedSafe A cap i gst h hc hh hled
-
 end Consensus.Layers.Slots.TodayRun
-
-set_option linter.style.whitespace false
-set_option linter.style.longLine false
-
-/-- info: 'Consensus.Layers.Slots.TodayRun.engineCorrect' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Consensus.Layers.Slots.TodayRun.engineCorrect
 end

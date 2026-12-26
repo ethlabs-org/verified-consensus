@@ -34,7 +34,7 @@ open Consensus Model Shape Blocks Goldilocks Goldilocks.AsChainShape Goldilocks.
 open Chain
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V} {S : Setup}
-  {rho : Run (compiled (goldilocks S)) E} {hn : 1 ≤ Fintype.card V}
+  {rho : Run (compiled (goldilocks S)) E} {hn : 1 ≤ Fintype.card V} {on : Bool}
 
 /-- **An honest leader of slot `u`** and its block: it is still honest one delay later. -/
 private structure Leads (S : Setup) (rho : Run (compiled (goldilocks S)) E)
@@ -51,7 +51,7 @@ private structure Leads (S : Setup) (rho : Run (compiled (goldilocks S)) E)
 variable {u k : Nat} {P : Blk (params (E := E) S hn)}
 
 /-- **There is no other block of the slot** until one delay after the slot began. -/
-private theorem sole (hc : Clean S rho) (h : Leads S rho hn u k P) {y : Fin (Fintype.card V)}
+private theorem sole (hc : Clean S rho on) (h : Leads S rho hn u k P) {y : Fin (Fintype.card V)}
     {q : Nat} {B : Blk (params (E := E) S hn)} (hB : (simTraceAt S rho hn).AcceptAt y q B)
     (hq : (simTraceAt S rho hn).time q ≤ time E (4 * u + 1)) (hs : B.slot = u) : B = P := by
   have hrun := simTraceAt_goldilocksRun S rho hn ⟨hc.valid, hc.signed⟩
@@ -69,7 +69,7 @@ private theorem sole (hc : Clean S rho) (h : Leads S rho hn u k P) {y : Fin (Fin
     (hrun.time_nonneg (q + 1))).localRun hy ⟨ℓ, hca, hcall⟩).1 ℓ hca
 
 /-- Who proposes in the slot is the leader, with its block. -/
-private theorem proposed_eq (hc : Clean S rho) (h : Leads S rho hn u k P) (c W η : Time)
+private theorem proposed_eq (hc : Clean S rho on) (h : Leads S rho hn u k P) (c W η : Time)
     {x : V × Today.Message S E} (hx : x ∈ (today S rho c W η).proposed u) :
     x.1 = rho.key (runProposer S rho hn u) ∧ P ∈ held S rho hn ∧
       ∀ b, (today S rho c W η).brings x.2 b ↔ b = P.root := by
@@ -91,11 +91,11 @@ private theorem proposed_eq (hc : Clean S rho) (h : Leads S rho hn u k P) (c W �
     exact ⟨hn, _, τ, par, B, rfl, hd⟩
 
 /-- **The leader is the only one**, for the chain. -/
-private theorem only_leader [Ordered S rho hn] {c W η : Time} {n : Nat} (hc : Clean S rho)
+private theorem only_leader [Ordered S rho hn] {c W η : Time} {n : Nat} (hc : Clean S rho on)
     (hV : (text S rho hn).Valid) (h : Leads S rho hn (n + 1) k P)
     (hex : ∃ m, (rho.key (runProposer S rho hn (n + 1)), m) ∈
       (today S rho c W η).proposed (n + 1)) :
-    (run S rho hn c W η).outcome.onlyLeader n (rho.key (runProposer S rho hn (n + 1)))
+    (run S rho hn c W η on).outcome.onlyLeader n (rho.key (runProposer S rho hn (n + 1)))
       (proposal S rho hn ⟨P.root⟩) := by
   constructor
   · ext ⟨q, Q⟩
@@ -109,7 +109,7 @@ private theorem only_leader [Ordered S rho hn] {c W η : Time} {n : Nat} (hc : C
       obtain ⟨m, hm⟩ := hex
       exact ⟨m, P.root, hm, ((proposed_eq hc h c W η hm).2.2 _).2 rfl, rfl⟩
   · rintro v - Q ⟨b, ⟨hb, -, hs⟩, rfl⟩
-    have hf := (TodayCalls.voting_fine (r := run S rho hn c W η) v n).came b hb
+    have hf := (TodayCalls.voting_fine (r := run S rho hn c W η on) v n).came b hb
     rcases hf with ⟨ht, rfl | ⟨t, e, hstep⟩⟩
     · exact absurd (hV.genesis.2.symm.trans hs) (Nat.succ_ne_zero n).symm
     obtain ⟨B, q, hB, hBb, hq⟩ := block_accepted hstep
@@ -126,7 +126,7 @@ private theorem only_leader [Ordered S rho hn] {c W η : Time} {n : Nat} (hc : C
 
 /-- **The leader's block holds the transactions** that users gave to an honest node a delay before
 or earlier, if the network delivers. -/
-private theorem brings_txs (hc : Clean S rho) (h : Leads S rho hn u k P) {gst t : Time}
+private theorem brings_txs (hc : Clean S rho on) (h : Leads S rho hn u k P) {gst t : Time}
     (hs : rho.log.PSync rho.point gst) (ht : t + E.ΔAC ≤ time E (4 * u))
     (hg : gst + E.ΔAC ≤ time E (4 * u)) (hz : time E (4 * u) ≤ rho.horizon)
     {x : Tx} (hx : rho.point.SubmittedToSome x t) : x ∈ decodeTxs P.input := by
@@ -207,11 +207,11 @@ theorem leaders_come {A : ContractAssumptions S} {cap : Capability} {X : (goldil
 /-- **An honest leader that is ready is the only one**, and its block has all transactions that
 users gave to an honest node a delay before. -/
 theorem leads_at [Ordered S rho hn] {A : ContractAssumptions S} {gst W η : Time} {n : Nat}
-    (hc : Clean S rho) (hV : (text S rho hn).Valid) (hs : rho.log.PSync rho.point gst)
+    (hc : Clean S rho on) (hV : (text S rho hn).Valid) (hs : rho.log.PSync rho.point gst)
     (hg : gst + E.ΔAC ≤ time E (4 * (n + 1))) (hz : time E (4 * (n + 1)) ≤ rho.horizon)
     (h : Led S rho (delays rho (goldilocksAdvert A).params.catchUp) n) :
-    ∃ p Q, (run S rho hn (delays rho (goldilocksAdvert A).params.catchUp) W η).outcome.onlyLeader
-        n p Q ∧ (text S rho hn).slot Q.block = n + 1 ∧
+    ∃ p Q, (run S rho hn (delays rho (goldilocksAdvert A).params.catchUp) W η
+        on).outcome.onlyLeader n p Q ∧ (text S rho hn).slot Q.block = n + 1 ∧
       ∀ x t, t + E.ΔAC ≤ time E (4 * (n + 1)) → rho.point.SubmittedToSome x t →
         HoldsTx S rho hn Q.block x := by
   have hv : rho.ExecutionValid := ⟨hc.valid, hc.signed⟩
@@ -253,18 +253,19 @@ theorem leads_at [Ordered S rho hn] {A : ContractAssumptions S} {gst W η : Time
 /-- **Every `X` slots a sole leader brings all transactions** that users gave before, in slot `a`
 and later, as long as leaders come, until time `z`. -/
 @[expose] def Brings (S : Setup) (rho : Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
-    [Ordered S rho hn] (c W η : Time) (a X : Nat) (z : Time) : Prop :=
+    [Ordered S rho hn] (c W η : Time) (a X : Nat) (z : Time)
+    (on : Bool := false) : Prop :=
   ∀ s ≥ a, time E (4 * (s + X) + 1) ≤ z → ∃ n p Q, s ≤ n ∧ n < s + X ∧
-    (run S rho hn c W η).outcome.onlyLeader n p Q ∧ (text S rho hn).slot Q.block = n + 1 ∧
+    (run S rho hn c W η on).outcome.onlyLeader n p Q ∧ (text S rho hn).slot Q.block = n + 1 ∧
       ∀ x, rho.point.SubmittedToSome x (time E (4 * s)) → HoldsTx S rho hn Q.block x
 
 /-- **This is so in every run that is synchronous** from slot `a` on: the leader is the only one. -/
 theorem brings [Ordered S rho hn] {A : ContractAssumptions S} {X : (goldilocksAdvert A).Idx}
-    {gst start W η z : Time} {a : Nat} (hc : Clean S rho) (hV : (text S rho hn).Valid)
+    {gst start W η z : Time} {a : Nat} (hc : Clean S rho on) (hV : (text S rho hn).Valid)
     (hs : rho.log.PSync rho.point gst) (hg : gst ≤ time E (4 * a))
     (hled : LedOn (shapeLeaders S) (goldilocksAdvert A) rho .available X start z)
     (hst : start ≤ time E (4 * a)) (hzh : z ≤ rho.horizon) :
-    Brings S rho hn (delays rho (goldilocksAdvert A).params.catchUp) W η a (X.1 : Nat) z := by
+    Brings S rho hn (delays rho (goldilocksAdvert A).params.catchUp) W η a (X.1 : Nat) z on := by
   intro s has hz
   have has' : time E (4 * a) ≤ time E (4 * s) := time_le (by omega)
   have hend : time E (4 * s) + ((X.1 : Nat) : Time) * (4 * E.ΔAC) =
@@ -286,32 +287,43 @@ theorem brings [Ordered S rho hn] {A : ContractAssumptions S} {X : (goldilocksAd
     (h3 0 (List.mem_singleton_self 0))
   exact ⟨n, p, Q, by omega, by omega, h6, h7, fun x => h8 x _ hsn⟩
 
-/-- **After recovery transactions get in within a bounded time.** -/
-theorem engineLive : EngineLive S rho hn := by
-  intro A X gst W s₀ hc hW h hled
-  obtain ⟨o, a, hs₀, ha, hrec, hgood⟩ := recovers_from (hn := hn) hc hW h
+/-- The outcome is about the same leaders with either setting. -/
+private theorem leader_same [Ordered S rho hn] {c W η : Time} :
+    (outcomeOf on (run S rho hn c W η on)).onlyLeader =
+      (run S rho hn c W η on).outcome.onlyLeader := by
+  cases on <;> rfl
+
+/-- **After recovery transactions get in within a bounded time.** The run has recovered in slot
+`a`. -/
+theorem live_from {A : ContractAssumptions S} {X : (goldilocksAdvert A).Idx} {gst W : Time}
+    {s₀ : Nat} (hc : Clean S rho on) (hW : 4 * E.ΔAC ≤ W) (h : LedRun S rho A X gst s₀)
+    (hled : LedOn (shapeLeaders S) (goldilocksAdvert A) rho .available X
+      (readyFrom (goldilocksAdvert A) rho gst) rho.horizon) [Ordered S rho hn] {a : Nat}
+    (hs₀ : s₀ ≤ a) (hrec : RecoveredFrom on (healthyRun S rho hn A W on) a)
+    (hgood : ∀ s ≥ a, time E (4 * s + 2) ≤ rho.horizon →
+      (outcomeOf on (healthyRun S rho hn A W on)).good s) {s : Nat} (hs : a ≤ s)
+    (hz : time E (4 * (s + (X.1 : Nat)) + 6) ≤ rho.horizon) :
+    let o := outcomeOf on (healthyRun S rho hn A W on)
+    ∃ b, s < (text S rho hn).slot b ∧ (text S rho hn).slot b ≤ s + (X.1 : Nat) ∧
+      (∀ x, rho.point.SubmittedToSome x (time E (4 * s)) → HoldsTx S rho hn b x) ∧
+        ∀ n ≥ s + (X.1 : Nat), time E (4 * n + 6) ≤ rho.horizon →
+          ∀ v ∈ o.awake n, o.confirms v n b := by
   obtain ⟨_, hV, -, -⟩ := engineRuns (S := S) (rho := rho) (hn := hn)
     (delays rho (goldilocksAdvert A).params.catchUp) W 0 hc hW (.inl le_rfl)
-  refine ⟨o, a, ha, hrec, fun s hs hz => ?_⟩
+  have live : (outcomeOf on (healthyRun S rho hn A W on)).Live 1 a := by
+    cases on <;> exact hrec.live
   have h0 := h.ready.trans (time_le (E := E) (show 4 * s₀ ≤ 4 * a by omega))
   have hg : gst ≤ time E (4 * a) := by
     have h1 : max gst 0 + ((19 : Nat) : Time) * E.ΔAC + 1 ≤ _ := h0
     have := Int.mul_nonneg (Int.natCast_nonneg 19) E.ΔAC_pos.le
     linarith [le_max_left gst 0]
-  obtain ⟨n, p, Q, h1, h2, h3, h4, h5⟩ := brings hc hV h.healthy.1 hg hled h0 le_rfl s hs
-    ((time_le (by omega)).trans hz)
-  have good : ∀ {i j}, a ≤ i → 4 * j + 6 ≤ 4 * (s + (X.1 : Nat)) + 6 →
-      (healthyRun S rho hn A W).outcome.GoodFrom i j := fun h6 h7 i' h8 h9 =>
-    hgood i' (h6.trans h8) ((time_le (by omega)).trans hz)
+  obtain ⟨n, p, Q, h1, h2, h3, h4, h5⟩ := brings (W := W) (η := 0) hc hV h.healthy.1 hg hled h0
+    le_rfl s hs ((time_le (by omega)).trans hz)
+  rw [← leader_same] at h3
   refine ⟨Q.block, by omega, by omega, h5, fun m hm hz' v hv => ?_⟩
-  exact hrec.live n p Q ⟨good le_rfl (by omega), by omega, .inr (by omega)⟩ h3 trivial m (by omega)
-    (fun i h6 h7 => hgood i (by omega) ((time_le (by omega)).trans hz')) v hv
+  exact live n p Q ⟨fun i h6 h7 => hgood i h6 ((time_le (by omega)).trans hz), by omega,
+    .inr (by omega)⟩ h3 trivial m (by omega)
+      (fun i h6 h7 => hgood i (by omega) ((time_le (by omega)).trans hz')) v hv
 
 end Consensus.Layers.Slots.TodayRun
-
-set_option linter.style.whitespace false
-set_option linter.style.longLine false
-
-/-- info: 'Consensus.Layers.Slots.TodayRun.engineLive' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Consensus.Layers.Slots.TodayRun.engineLive
 end

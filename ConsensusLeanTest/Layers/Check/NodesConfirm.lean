@@ -426,7 +426,7 @@ theorem follows_run : run.Follows where
     · have h' : t + 1 ≤ 6 := h'
       omega
   genuine := by
-    intro v t s y X _ h
+    intro v t s y X _ _ h
     rcases vote_calls h with ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> exact ⟨Or.inl (by first | rfl | exact Set.mem_univ _), fun _ => rfl⟩
   unforged := by
     rintro v t b h u - p hp

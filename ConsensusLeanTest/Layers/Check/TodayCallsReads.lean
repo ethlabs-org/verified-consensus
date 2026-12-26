@@ -228,7 +228,8 @@ theorem Reader.majority {v : V} {t i j : Nat} {C : B} (R : Reader r v t i j) (h 
   have genuine : ∀ y a, (y, a) ∈ m.votes j → (y.1 ∈ r.voters j ∨ y.1 ∈ r.others j) ∧
       (y.1 ∈ r.voters j → y.2 = r.vote j y.1) := fun y a ha => by
     obtain ⟨h3, h4⟩ := ((fine (r := r) v t).2 i).votes j _ ha
-    exact h.genuine v a j y.1 y.2 (by dsimp only at h3; omega) (from_calls h4)
+    exact h.genuine v a j y.1 y.2 ((late_votes v t).2 i j _ ha) (by dsimp only at h3; omega)
+      (from_calls h4)
   have hlt : (r.others j).ncard < (r.voters j).ncard := hon.majority
   obtain ⟨y₀, hy₀⟩ : (r.voters j).Nonempty := by
     rw [← Set.ncard_pos]

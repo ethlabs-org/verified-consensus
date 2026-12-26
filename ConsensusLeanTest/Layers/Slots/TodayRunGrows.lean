@@ -79,7 +79,7 @@ theorem growing (hc : Clean S rho) (hW : 4 * E.ΔAC ≤ W)
   constructor
   · exact (TodayCalls.nodesRun V (Name S rho hn) S.k S.c _ (text S rho hn) r
       (params (E := E) S hn).two_le_k (params (E := E) S hn).two_le_c hV hf half).1
-  · exact members_in
+  · exact members_in (on := false)
   · intro s hs hsz x hx
     have := World.healthyFull
       (w := today S rho (delays rho (goldilocksAdvert A).params.catchUp) W 0) le_rfl

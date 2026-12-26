@@ -49,42 +49,75 @@ theorem renewed_gets {K : Known B} {E R : B} : R ≤ renewed K E R := by
   rcases renewed_cases (K := K) (E := E) (C := R) with ⟨e, h⟩ | ⟨e, -⟩ <;> rw [e]
   exact h
 
-namespace Sure
-variable {life g h : Nat} (D : Sure r life g h)
-include D
+section
+variable {v : V} {t : Nat}
 
-/-- What a count makes of the record. -/
-theorem record_succ (v : V) (t : Nat) : record r v (t + 1) = memo r v t (len r v t) ∨
-    ∃ s R, t + 1 = 4 * s + 6 ∧ v ∈ r.upTo s 6 ∧ r.paper.result v s = some R ∧ r.outcome.confirms v s R ∧ record r v (t + 1) = renewed (r.state v (t + 1)).known (memo r v t (len r v t)) R := by
+omit [Finite V] in
+/-- When a node does not count, its record stays. -/
+theorem record_idle (h : ¬ (r.up v (t + 1) ∧ (t + 1) % 4 = 2 ∧ (r.state v (t + 1)).Joined (t + 1))) : record r v (t + 1) = memo r v t (len r v t) := by
   classical
-  change (if _ then _ else _) = _ ∨ _
-  by_cases hc : r.up v (t + 1) ∧ (t + 1) % 4 = 2 ∧ (r.state v (t + 1)).Joined (t + 1)
-  swap; · exact Or.inl (ite_eq_right hc)
+  change (if _ then _ else _) = _
+  exact ite_eq_right h
+omit [Finite V] in
+theorem record_none (h : (r.state v (t + 1)).result = none) : record r v (t + 1) = memo r v t (len r v t) := by
+  classical
+  change (if _ then (match (r.state v (t + 1)).result with | none => _ | some R => _) else _) = _
+  rw [h]; exact ite_self _
+omit [Finite V] in
+theorem record_some {R : B} (hc : r.up v (t + 1) ∧ (t + 1) % 4 = 2 ∧ (r.state v (t + 1)).Joined (t + 1)) (h : (r.state v (t + 1)).result = some R) :
+    ((r.state v (t + 1)).Confirms ((t + 1) / 4 - 1) R → record r v (t + 1) = renewed (r.state v (t + 1)).known (memo r v t (len r v t)) R) ∧
+      (¬ (r.state v (t + 1)).Confirms ((t + 1) / 4 - 1) R → record r v (t + 1) = memo r v t (len r v t)) := by
+  classical
   have e0 : record r v (t + 1) = match (r.state v (t + 1)).result with
       | none => memo r v t (len r v t)
       | some R => if (r.state v (t + 1)).Confirms ((t + 1) / 4 - 1) R then renewed (r.state v (t + 1)).known (memo r v t (len r v t)) R else memo r v t (len r v t) := ite_eq_left hc
-  change record r v (t + 1) = _ ∨ _
+  rw [h] at e0
+  exact ⟨fun h => e0.trans (ite_eq_left h), fun h => e0.trans (ite_eq_right h)⟩
+end
+
+/-- What a count makes of the record. -/
+theorem record_succ (hf : r.Follows) (v : V) (t : Nat) : record r v (t + 1) = memo r v t (len r v t) ∨
+    ∃ s R, t + 1 = 4 * s + 6 ∧ v ∈ r.upTo s 6 ∧ r.paper.result v s = some R ∧ r.outcome.confirms v s R ∧ record r v (t + 1) = renewed (r.state v (t + 1)).known (memo r v t (len r v t)) R := by
+  by_cases hc : r.up v (t + 1) ∧ (t + 1) % 4 = 2 ∧ (r.state v (t + 1)).Joined (t + 1)
+  swap; · exact Or.inl (record_idle hc)
   rcases hR : (r.state v (t + 1)).result with _ | R
-  · rw [hR] at e0; exact Or.inl e0
-  rw [hR] at e0
-  dsimp only at e0
+  · exact Or.inl (record_none hR)
   by_cases hC : (r.state v (t + 1)).Confirms ((t + 1) / 4 - 1) R
-  swap; · exact Or.inl (e0.trans (ite_eq_right hC))
+  swap; · exact Or.inl ((record_some hc hR).2 hC)
+  have e := (record_some hc hR).1 hC
   obtain ⟨hu, h2, hj⟩ := hc
   have hj' : (r.within v t (len r v t)).Joined (t + 1) := ⟨hj.1, by have := hj.2; rwa [(succ_view (r := r) v t).2.2.2] at this⟩
-  have hv := joined_up D.follows hu hj'
+  have hv := joined_up hf hu hj'
   obtain ⟨s, hs⟩ : ∃ s, t + 1 = 4 * s + 6 := ⟨(t + 1) / 4 - 1, by have := hj.1; omega⟩
   rw [show (t + 1) / 4 - 1 = s by omega, show t + 1 - 4 * s = 6 by omega] at hv
   rw [show (t + 1) / 4 - 1 = s by omega] at hC
-  refine Or.inr ⟨s, R, hs, hv, ?_, ⟨hv, by rw [← hs]; exact hC⟩, ?_⟩
-  · rw [(result_eq D.follows hv).1, ← hs]; exact hR
-  · refine e0.trans (ite_eq_left ?_)
-    rw [show (t + 1) / 4 - 1 = s by omega]; exact hC
+  exact Or.inr ⟨s, R, hs, hv, by rw [(result_eq hf hv).1, ← hs]; exact hR, ⟨hv, by rw [← hs]; exact hC⟩, e⟩
+
+namespace Sure
+variable {life g h lo : Nat} (D : Sure r life g h lo)
+include D
+
+theorem record_succ (v : V) (t : Nat) : record r v (t + 1) = memo r v t (len r v t) ∨
+    ∃ s R, t + 1 = 4 * s + 6 ∧ v ∈ r.upTo s 6 ∧ r.paper.result v s = some R ∧ r.outcome.confirms v s R ∧ record r v (t + 1) = renewed (r.state v (t + 1)).known (memo r v t (len r v t)) R :=
+  Link.record_succ D.follows v t
 
 theorem result_mem {v : V} {s : Nat} {R : B} (hR : r.paper.result v s = some R) : R ∈ (r.state v (4 * s + 6)).known.chains := by
   have h1 := (result_in D.rounds.given D.rounds.notes hR).1
   have h2 := (at_later D.follows v (by omega : 4 * s + 2 ≤ 4 * s + 6)).2.1 h1
   rwa [at_id (by omega)] at h2
+
+/-- What a node confirms, it has at the count of the slot. -/
+theorem confirms_in {v : V} {s : Nat} {C : B} (h : r.outcome.confirms v s C) : C ∈ (r.state v (4 * s + 6)).known.chains := by
+  have hs := (fine (r := r) v (4 * s + 6)).1.sane
+  rcases h.2 with ⟨R, h1, h2, -⟩ | ⟨-, h1⟩
+  · exact hs.below _ (D.result_mem ((result_eq D.follows h.1).1.trans h1)) C h2
+  · refine hs.below _ ?_ C h1
+    rcases hs.root with h2 | ⟨b, hb, e, h2⟩
+    · rw [h2]; exact hs.genesis
+    · exact hs.below b hb _ (D.valid.rules.finalize b e _ h2).2.2.1
+theorem written_in {v : V} {s : Nat} {w : Write V B} (hw : w ∈ (writes r).all v s) : w.block ∈ (r.state v (4 * s + 6)).known.chains := by
+  obtain ⟨t₀, i₀, h1, h2, h3⟩ := all_from hw
+  exact (later_moment (r := r) (v := v) (Or.inl (by omega) : t₀ < 4 * s + 6 ∨ 4 * s + 6 = t₀ ∧ i₀ + 1 ≤ 0)).1 (D.confirmer_has h3)
 
 /-- **A node has its record.** -/
 theorem rec_mem (v : V) (t i : Nat) : memo r v t i ∈ (r.within v t i).known.chains := by

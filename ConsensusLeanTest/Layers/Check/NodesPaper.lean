@@ -180,7 +180,7 @@ theorem open_eq (h : r.Follows) (v : V) (s : Nat) : (r.voting v s).open' s = r.p
 theorem follows [Finite V] (hx : x.Valid) (h : r.Follows) (hk : 1 ≤ k) : r.paper.Follows (Pq r) where
   tree := hx.rules.tree
   start := h.start
-  genuine := fun v s d y X ⟨a, h1, h2⟩ => h.genuine v a s y X h1 (from_calls ((at_fine v (4 * s + d)).votes s _ h2).2)
+  genuine := fun v s d y X ⟨a, h1, h2⟩ => h.genuine v a s y X (late_at v _ s _ h2) h1 (from_calls ((at_fine v (4 * s + d)).votes s _ h2).2)
   before := fun s d d' hd v hv => up_before h hd hv
   keeps := fun s d' h6 v hv d hd => seen_mono h hd h6 hv
   stores := fun v t t' ht => (at_later h v ht).2.1

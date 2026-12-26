@@ -18,15 +18,15 @@ section
 variable {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {k c : Nat} {committee : Nat → Set V} {rank : B → Nat} {Φ : V → Nat → Limits B} {dom : V → Nat → Set B} {q : Quick V B} {r : Run V B}
 
 /-- **The claims, once every settled slot is such a round.** -/
-theorem round_later {s C} (hC : Carried (wide k c committee rank Φ dom q) q r s C ∨ r.Found s C) : ∀ s' ≥ s, (∀ i, s ≤ i → i ≤ s' → Round k c committee rank Φ dom q r i) → (r.outcome (wide k c committee rank Φ dom q)).AllVoteFor (s' + 1) C := by
+theorem round_later {s lo C} (hC : Carried (wide k c committee rank Φ dom q) q r s C ∨ r.Found s C) : ∀ s' ≥ s, (∀ i, s ≤ i → i ≤ s' → Round k c committee rank Φ dom q r i lo) → (r.outcome (wide k c committee rank Φ dom q)).AllVoteFor (s' + 1) C := by
   intro s' h
   induction s', h using Nat.le_induction with
   | base => exact fun T => (T s le_rfl le_rfl).next hC
   | succ n hn ih => exact fun T => (T (n + 1) (by omega) le_rfl).next (Or.inl (Or.inl (ih fun i h1 h2 => T i h1 (by omega))))
 
-theorem round_claims {life g : Nat} (T : ∀ s, (q.outcome (wide k c committee rank Φ dom q) r).Settled life g s → Round k c committee rank Φ dom q r s) :
+theorem round_claims {life g lo : Nat} (T : ∀ s, (q.outcome (wide k c committee rank Φ dom q) r).Settled life g s → Round k c committee rank Φ dom q r s lo) :
     (q.outcome (wide k c committee rank Φ dom q) r).Safe life g ∧ q.Safe (q.outcome (wide k c committee rank Φ dom q) r) life g ∧ (q.outcome (wide k c committee rank Φ dom q) r).Live life g := by
-  have upto : ∀ {s s'}, (q.outcome (wide k c committee rank Φ dom q) r).Settled life g s → (q.outcome (wide k c committee rank Φ dom q) r).Settled life g s' → ∀ i, s ≤ i → i ≤ s' → Round k c committee rank Φ dom q r i := fun hs hs' i h1 h2 =>
+  have upto : ∀ {s s'}, (q.outcome (wide k c committee rank Φ dom q) r).Settled life g s → (q.outcome (wide k c committee rank Φ dom q) r).Settled life g s' → ∀ i, s ≤ i → i ≤ s' → Round k c committee rank Φ dom q r i lo := fun hs hs' i h1 h2 =>
     T i ⟨fun j a b => hs'.1 j a (by omega), hs.2.1.trans h1, hs.2.2.imp id fun h => by omega⟩
   have all : ∀ {s s' C}, (q.outcome (wide k c committee rank Φ dom q) r).Settled life g s → (q.outcome (wide k c committee rank Φ dom q) r).Settled life g s' → s < s' → Carried (wide k c committee rank Φ dom q) q r s C ∨ r.Found s C → (r.outcome (wide k c committee rank Φ dom q)).AllVoteFor s' C := by
     intro s s' C hs hs' h hC

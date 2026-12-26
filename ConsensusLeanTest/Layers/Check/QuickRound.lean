@@ -22,13 +22,14 @@ section
 variable {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {k c : Nat} {committee : Nat → Set V} {way : Way V B} {Φ : V → Nat → Limits B} {dom : V → Nat → Set B} {q : Quick V B} {r : Run V B}
 
 /-- A good slot. -/
-structure Turn (k c : Nat) (committee : Nat → Set V) (way : Way V B) (Φ : V → Nat → Limits B) (dom : V → Nat → Set B) (q : Quick V B) (r : Run V B) (s : Nat) : Prop extends
-    Given k c committee way Φ dom q r where
+structure Turn (k c : Nat) (committee : Nat → Set V) (way : Way V B) (Φ : V → Nat → Limits B) (dom : V → Nat → Set B) (q : Quick V B) (r : Run V B) (s : Nat) (lo : Nat := 0) : Prop extends
+    Given k c committee way Φ dom q r lo where
+  from' : lo ≤ s := by omega
   good : r.Good (wider k c committee way Φ dom q).toCount s
   arrive : q.Arrive r s
 
 namespace Turn
-variable {s : Nat} (T : Turn k c committee way Φ dom q r s)
+variable {s lo : Nat} (T : Turn k c committee way Φ dom q r s lo)
 include T
 
 theorem down {X Y : B} (h : X ≤ Y) (hY : Carried (wider k c committee way Φ dom q) q r s Y) : Carried (wider k c committee way Φ dom q) q r s X := hY.imp (fun hY x hx => h.trans (hY x hx)) fun ⟨v, L, hL, h1⟩ => ⟨v, L, hL, h.trans h1⟩
@@ -36,7 +37,7 @@ theorem behind {X} (hX : Carried (wider k c committee way Φ dom q) q r s X) : �
   rcases hX with hX | ⟨v, L, hL, h1⟩
   · obtain ⟨x, hx⟩ := T.counted.someone s T.good.toOnTime
     exact ⟨x, hx, hX x hx⟩
-  · obtain ⟨x, hx, h2⟩ := (T.sound s).voted v L hL
+  · obtain ⟨x, hx, h2⟩ := (T.sound s T.from').voted v L hL
     exact ⟨x, hx, h1.trans h2⟩
 /-- Two such blocks are on one chain. -/
 theorem carried_one {X Y} (hX : Carried (wider k c committee way Φ dom q) q r s X) (hY : Carried (wider k c committee way Φ dom q) q r s Y) : OneChain X Y := by
@@ -48,7 +49,7 @@ theorem carried_one {X Y} (hX : Carried (wider k c committee way Φ dom q) q r s
     exact T.chain.tree _ _ _ h (hY x hx)
   · obtain ⟨v, L, hL, h1⟩ := hX
     obtain ⟨w, M, hM, h2⟩ := hY
-    exact one_down T.chain.tree ((T.sound s).one v w L hL M hM) h1 h2
+    exact one_down T.chain.tree ((T.sound s T.from').one v w L hL M hM) h1 h2
 /-- A node has such a block in time, unless its root is against it. -/
 theorem there {X w} (hX : Carried (wider k c committee way Φ dom q) q r s X) (hw : w ∈ r.up s 2) (hr : (Φ w (4 * s + 2)).root ≤ X) : X ∈ r.has w (4 * s + 2) := by
   obtain ⟨x, hx, h⟩ := T.behind hX
@@ -81,7 +82,7 @@ theorem all_view {C w} (hC : (r.outcome (wider k c committee way Φ dom q)).AllV
 theorem quick_view {C w} (hC : Quickly q s C) (hw : w ∈ r.up s 5) (hr : (Φ w (4 * s + 5)).root ≤ C) : Heavy count committee s (r.view way.ballot w s) C :=
   T.quick_heavy hC (T.chain.before s 3 5 (by omega) hw) (by omega) hr Set.subset_union_left Set.subset_union_left
 theorem view_looked {w} (hw : w ∈ r.up s 5) : heard (r.view way.ballot w s).all ⊆ committee s ∧ FewTwice count committee s (r.view way.ballot w s).all :=
-  T.looked (show Backed _ (r.seen w s 5) from view_le T.chain hw)
+  T.looked (show Backed _ (r.seen w s 5) from view_le T.chain hw) T.from'
 
 /-- A block that three quarters back is on one chain with each one that more than half of single votes support, whatever blocks the node has. -/
 theorem quick_maj {X C : B} {y d} {S : Look V B} (hX : Quickly q s X) (hy : y ∈ r.up s 3) (h3 : r.seen y s 3 ⊆ S.all) (hb : Backed S.all (r.seen y s d)) (hsub : S.resolved ⊆ S.all) (hC : Majority count s S.resolved S.all C) : OneChain C X := by
@@ -98,7 +99,7 @@ theorem quick_maj {X C : B} {y d} {S : Look V B} (hX : Quickly q s X) (hy : y �
       rintro x (⟨⟨Y, hY, _⟩, _⟩ | ⟨⟨Z, hZ, _⟩, _⟩)
       · exact (there x Y hY).elim (fun h => ⟨Y, h⟩) fun ⟨Y, _, h, _⟩ => ⟨Y, h⟩
       · exact ⟨Z, hsub hZ⟩)
-    have a3 := T.counts.mono (n + 1) _ _ (T.looked hb).1
+    have a3 := T.counts.mono (n + 1) _ _ (T.looked hb T.from').1
     rw [Set.not_nonempty_iff_eq_empty.1 hn, T.counts.empty] at a1
     unfold ThreeQuarters at h4
     unfold Majority at hC
@@ -116,8 +117,8 @@ theorem maj_carried {C X w} (hw : w ∈ r.up s 5) (hC : Majority count s (r.view
 end Turn
 
 /-- A good slot in which all is followed that nodes go by. -/
-structure Round (k c : Nat) (committee : Nat → Set V) (way : Way V B) (Φ : V → Nat → Limits B) (dom : V → Nat → Set B) (q : Quick V B) (r : Run V B) (s : Nat) : Prop extends
-    Turn k c committee way Φ dom q r s where
+structure Round (k c : Nat) (committee : Nat → Set V) (way : Way V B) (Φ : V → Nat → Limits B) (dom : V → Nat → Set B) (q : Quick V B) (r : Run V B) (s : Nat) (lo : Nat := 0) : Prop extends
+    Turn k c committee way Φ dom q r s lo where
   root : ∀ v, ∀ t ≤ 4 * (s + 1) + 2, Carried (wider k c committee way Φ dom q) q r s (Φ v t).root
   /-- Finality rules out nothing that is on one chain with all that is carried. -/
   clear : ∀ C, (∀ X, Carried (wider k c committee way Φ dom q) q r s X → OneChain C X) → Clear Φ dom (wider k c committee way Φ dom q) r (s + 1) C
@@ -131,14 +132,14 @@ structure Round (k c : Nat) (committee : Nat → Set V) (way : Way V B) (Φ : V 
 /-- **What the proofs need to know of a way**, in a run in which the others are few. -/
 class Way.Works (way : Way V B) (k c : Nat) (committee : Nat → Set V) (Φ : V → Nat → Limits B) (dom : V → Nat → Set B) (q : Quick V B) (r : Run V B) : Prop where
   /-- Nodes read results and heads as the proofs of the chain ask. -/
-  reads : Given k c committee way Φ dom q r → ∃ qr : r.Reading (wider k c committee way Φ dom q), qr.clear = Clear Φ dom (wider k c committee way Φ dom q) r ∧ ∀ v s C, Goes Φ dom v s C → qr.able v s C
+  reads : ∀ {lo}, Given k c committee way Φ dom q r lo → ∃ qr : r.Reading (wider k c committee way Φ dom q), qr.clear = Clear Φ dom (wider k c committee way Φ dom q) r ∧ ∀ v s C, Goes Φ dom v s C → qr.able v s C
   /-- A vote extends a head of the voter. -/
-  votes : Given k c committee way Φ dom q r → ∀ s, ∀ w ∈ r.voters (s + 1), ∃ H ∈ way.heads Φ dom w s (r.locks (wider k c committee way Φ dom q) w (s + 1)) (r.view way.ballot w s), H ≤ r.vote (s + 1) w
+  votes : ∀ {lo}, Given k c committee way Φ dom q r lo → ∀ s, ∀ w ∈ r.voters (s + 1), ∃ H ∈ way.heads Φ dom w s (r.locks (wider k c committee way Φ dom q) w (s + 1)) (r.view way.ballot w s), H ≤ r.vote (s + 1) w
   /-- The head of a voter extends a block that three quarters back, if limits and locks allow this. -/
-  passes : Given k c committee way Φ dom q r → ∀ s C, ∀ w ∈ r.up s 5, Heavy Optimistic.count committee s (r.view way.ballot w s) C → (Φ w (4 * s + 5)).root ≤ C → Goes Φ dom w s C → ∀ L : Set B, (∀ X ∈ L, OneChain C X) →
+  passes : ∀ {lo}, Given k c committee way Φ dom q r lo → ∀ s C, lo ≤ s → ∀ w ∈ r.up s 5, Heavy Optimistic.count committee s (r.view way.ballot w s) C → (Φ w (4 * s + 5)).root ≤ C → Goes Φ dom w s C → ∀ L : Set B, (∀ X ∈ L, OneChain C X) →
     ∀ H ∈ way.heads Φ dom w s L (r.view way.ballot w s), C ≤ H
   /-- **Voters vote for the proposal of a sole leader**, and for nothing beyond it. -/
-  leader : ∀ s, Round k c committee way Φ dom q r s → ∀ p Q, way.leads r s p Q → ∀ w ∈ r.voters (s + 1), r.vote (s + 1) w = Q.block
+  leader : ∀ s {lo}, Round k c committee way Φ dom q r s lo → ∀ p Q, way.leads r s p Q → ∀ w ∈ r.voters (s + 1), r.vote (s + 1) w = Q.block
 
 /-- The outcome `o`, where a sole leader is one that meets what this way asks. -/
 abbrev Way.led (way : Way V B) (r : Run V B) (o : Outcome V B) : Outcome V B := { o with onlyLeader := way.leads r }
@@ -146,7 +147,7 @@ abbrev Way.led (way : Way V B) (r : Run V B) (o : Outcome V B) : Outcome V B := 
 variable [works : way.Works k c committee Φ dom q r]
 
 namespace Given
-variable (G : Given k c committee way Φ dom q r)
+variable {lo : Nat} (G : Given k c committee way Φ dom q r lo)
 include G works
 
 /-- The reading in which a block is clear if no earlier lock is against it. -/
@@ -190,7 +191,7 @@ theorem in_vote {s w C} (hs : r.OnTime (wider k c committee way Φ dom q).toCoun
 end Given
 
 namespace Turn
-variable {s : Nat} (T : Turn k c committee way Φ dom q r s)
+variable {s lo : Nat} (T : Turn k c committee way Φ dom q r s lo)
 include T works
 
 /-- How nodes read results and heads. It says nothing of locks. -/
@@ -224,7 +225,7 @@ theorem solid_one {X Y} (root : ∀ w, OneChain X (Φ w (4 * s + 5)).root) (hX :
 /-- A walk of a voter passes an optimistic lock, if no lock of the node is against it. -/
 theorem quick_reach {C w L H} (hC : Quickly q s C) (hw : w ∈ r.up s 5) (hr : (Φ w (4 * s + 5)).root ≤ C) (hL : ∀ X ∈ L, OneChain C X) (go : InTime r w s C → Goes Φ dom w s C)
     (hH : H ∈ (wider k c committee way Φ dom q).heads w s L (r.view way.ballot w s)) : C ≤ H := by
-  exact works.passes T.toGiven s C w hw (T.quick_view hC hw hr) hr (go ⟨C, T.chain.stores w _ _ (by omega) (T.there (Or.inr hC) (T.chain.before s 2 5 (by omega) hw) ((T.chain.climbs w (4 * s + 2) (4 * s + 5) (by omega)).trans hr)), le_rfl⟩) L hL H hH
+  exact works.passes T.toGiven s C T.from' w hw (T.quick_view hC hw hr) hr (go ⟨C, T.chain.stores w _ _ (by omega) (T.there (Or.inr hC) (T.chain.before s 2 5 (by omega) hw) ((T.chain.climbs w (4 * s + 2) (4 * s + 5) (by omega)).trans hr)), le_rfl⟩) L hL H hH
 
 /-- **All votes of the next slot extend `C`**, if finality does not rule it out and no lock is against it, but for those from the same slot. -/
 theorem vote {C} (hC : Carried (wider k c committee way Φ dom q) q r s C ∨ r.Found s C) (roots : ∀ w, OneChain C (Φ w (4 * s + 5)).root) (clear : Clear Φ dom (wider k c committee way Φ dom q) r (s + 1) C) (goes : ∀ w ∈ r.up s 5, InTime r w s C → Goes Φ dom w s C)
@@ -239,7 +240,7 @@ theorem vote {C} (hC : Carried (wider k c committee way Φ dom q) q r s C ∨ r.
     have hl : ∀ X ∈ r.locks (wider k c committee way Φ dom q) w (s + 1), OneChain C X := fun X hX => by
       rcases locks w hw X hX with h | ⟨E, hE, h⟩
       · exact h
-      · obtain ⟨x, hx, h1, h2⟩ := T.early_voter hE
+      · obtain ⟨x, hx, h1, h2⟩ := T.early_voter hE (Nat.le_succ_of_le T.from')
         exact T.chain.tree _ _ _ (ih _ (hp w hw E hE x hx h2) x hx rfl) (h.trans h1)
     rcases roots w with h | h
     · exact h.trans (T.vote_root hw)
@@ -256,7 +257,7 @@ theorem vote {C} (hC : Carried (wider k c committee way Φ dom q) q r s C ∨ r.
 end Turn
 
 namespace Round
-variable {s : Nat} (T : Round k c committee way Φ dom q r s)
+variable {s lo : Nat} (T : Round k c committee way Φ dom q r s lo)
 include T
 
 omit works in
@@ -268,7 +269,7 @@ theorem top {p : V} (hp : p ∈ r.up s 4) : let S := r.look p s 4 (4 * s + 4)
   have hc := T.counts
   have ht := h.tree
   intro S
-  have hl : heard S.all ⊆ committee s ∧ FewTwice Optimistic.count committee s S.all := T.looked (show Backed _ (r.seen p s 4) from backed_of le_rfl)
+  have hl : heard S.all ⊆ committee s ∧ FewTwice Optimistic.count committee s S.all := T.looked (show Backed _ (r.seen p s 4) from backed_of le_rfl) T.from'
   let Has : B → Prop := fun C => Majority Optimistic.count s S.resolved S.all C ∨ Heavy Optimistic.count committee s S C
   have has : ∀ {C}, Carried (wider k c committee way Φ dom q) q r s C → (Φ p (4 * s + 4)).root ≤ C → Has C := by
     intro C hC hr
@@ -306,7 +307,7 @@ theorem confirms {v C} (hC : (r.outcome (wider k c committee way Φ dom q)).AllV
   refine ⟨in_output T.chain T.counted qr T.good.toOnTime hC (hq ▸ T.clear C one) (one _ (T.root v _ (by omega))) hv, fun X hX => ?_⟩
   rcases T.vetoes v hv X hX with h | ⟨E, hE, h⟩
   · exact one X h
-  · obtain ⟨x, hx, h1⟩ := (T.sound (s + 1)).voted v E hE
+  · obtain ⟨x, hx, h1⟩ := (T.sound (s + 1) (Nat.le_succ_of_le T.from')).voted v E hE
     exact T.chain.tree _ _ _ (T.next (Or.inl (Or.inl hC)) x hx) (h.trans h1)
 /-- **The block of a sole honest proposer is confirmed early** by nodes whose locks are carried. -/
 theorem fast {p : V} {Q : Proposal V B} (ho : way.leads r s p Q) (hon : r.OnTime ((wider k c committee way Φ dom q)).toCount (s + 1))
@@ -324,7 +325,7 @@ theorem fast {p : V} {Q : Proposal V B} (ho : way.leads r s p Q) (hon : r.OnTime
       (fun x ⟨hx, hc⟩ => ⟨⟨_, ⟨hon.arrive x hx v hv2, there x hx, (h.roots v _).le.trans (hr.trans (exact' x hx).ge)⟩, (exact' x hx).ge⟩, hc⟩) (Set.toFinite _)
     exact hq.trans (Nat.mul_le_mul_left 4 h2)
   refine T.rule.must v s hv hv2 Q.block hr passes (fun M hM => Or.inr (low (held M hM))) fun w hw => ?_
-  obtain ⟨x, hx, h2⟩ := (T.sound (s + 1)).voted v w hw
+  obtain ⟨x, hx, h2⟩ := (T.sound (s + 1) (Nat.le_succ_of_le T.from')).voted v w hw
   exact Or.inr (h2.trans (exact' x hx).le)
 end Round
 end

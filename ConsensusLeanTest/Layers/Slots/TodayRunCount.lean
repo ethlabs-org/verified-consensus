@@ -655,7 +655,7 @@ private theorem write_none (h2 : 2 ≤ S.k) {note : Note V (Name S rho hn)}
     rw [this]
     exact ⟨fun h => ⟨h, nofun⟩, fun h => h.1⟩
 
-private theorem write_some {note : Note V (Name S rho hn)} (hn' : note.result ≠ none) :
+theorem write_some {note : Note V (Name S rho hn)} (hn' : note.result ≠ none) :
     Node.LockState.locks ((protocol S rho hn c Y η on).keeper.write m.locks m.limits j note) =
       (fun x => (x.1, m.limits.pull x.2 x.2)) '' withNew m j note := by
   cases on with

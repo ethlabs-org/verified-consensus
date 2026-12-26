@@ -95,7 +95,8 @@ def OutputRecovers (V B : Type) [PartialOrder B] [OrderBot B] (k c : Nat) : Prop
       let P := goldilocks k c committee rank Φ r.domain q
       let o := q.outcome P r
       let d := q.display r P head
-      Runs k c committee rank r f justified K honest q → Today.FewOthers committee r →
+      Runs k c committee rank r f justified K honest q → (∀ s, (committee s).Nonempty) →
+        (∀ s ≥ g, 2 * (r.others s).ncard < (committee s).ncard) →
         Heads k c committee rank r P Φ q head → 3 * {v | f.Offends v}.ncard < Nat.card V →
           Today.Renewed f P r g H a (o := o) →
             d.Recovered (q.either o) a ∧ q.AtOnce d o 1 (a + 1)

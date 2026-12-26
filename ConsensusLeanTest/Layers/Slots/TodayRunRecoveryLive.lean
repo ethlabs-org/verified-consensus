@@ -41,7 +41,7 @@ def EngineLive (on : Bool := false) : Prop := ∀ (A : ContractAssumptions S)
       (readyFrom (goldilocksAdvert A) rho gst) rho.horizon →
       ∃ _ : Ordered S rho hn, let r := healthyRun S rho hn A W on
         let o := outcomeOf on r
-        ∃ a, InTime S rho A X gst s₀ a ∧ RecoveredFrom on r a ∧
+        ∃ a, InTime S rho A X gst s₀ a on ∧ RecoveredFrom on r a ∧
           ∀ s ≥ a, time E (4 * (s + (X.1 : Nat)) + 6) ≤ rho.horizon →
             ∃ b, s < (text S rho hn).slot b ∧ (text S rho hn).slot b ≤ s + (X.1 : Nat) ∧
               (∀ x, rho.point.SubmittedToSome x (time E (4 * s)) → HoldsTx S rho hn b x) ∧

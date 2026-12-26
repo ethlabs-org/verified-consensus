@@ -25,7 +25,7 @@ theorem binds_from {v s S X} (hX : X ∈ (wide k c committee rank Φ dom q).bind
 theorem vetoes_from {v s X} (hX : X ∈ (wide k c committee rank Φ dom q).vetoes r v s) : (∃ Y ∈ (wide k c committee rank Φ dom q).holds r v s, X ≤ Y) ∨ ∃ w ∈ q.all v (s + 1), X ≤ w.block := way_vetoes_from hX
 
 /-- **Voters vote for the proposal of a sole leader**, and for nothing beyond it. -/
-theorem walk_leader {s : Nat} (T : Round k c committee rank Φ dom q r s) {p : V} {Q : Proposal V B} (ho : r.OnlyLeader s p Q) : ∀ w ∈ r.voters (s + 1), r.vote (s + 1) w = Q.block := by
+theorem walk_leader {s lo : Nat} (T : Round k c committee rank Φ dom q r s lo) {p : V} {Q : Proposal V B} (ho : r.OnlyLeader s p Q) : ∀ w ∈ r.voters (s + 1), r.vote (s + 1) w = Q.block := by
   have h := T.chain
   have hc := T.counts
   have ht := h.tree
@@ -36,7 +36,7 @@ theorem walk_leader {s : Nat} (T : Round k c committee rank Φ dom q r s) {p : V
   obtain ⟨X, hX, h1, h2⟩ := hH
   rw [show forHead Φ dom p s (r.look p s 4 (4 * s + 4)).time = Φ p (4 * s + 4) from forHead_propose] at hX h1 h2
   set S := r.look p s 4 (4 * s + 4)
-  have hl : heard S.all ⊆ committee s ∧ FewTwice count committee s S.all := T.looked (show Backed _ (r.seen p s 4) from backed_of le_rfl)
+  have hl : heard S.all ⊆ committee s ∧ FewTwice count committee s S.all := T.looked (show Backed _ (r.seen p s 4) from backed_of le_rfl) T.from'
   obtain ⟨Z, hZ, hrZ, low, single, free⟩ := T.top hp
   have low : ∀ {C}, Carried (wide k c committee rank Φ dom q) q r s C → C ≤ Z := fun {C} => low C
   have free : ∀ {v t E}, t ≤ 4 * (s + 1) + 1 → E ∈ r.has v t → Z ≤ E → E ∈ (Φ v t).stop := fun ht => free _ _ ht _
@@ -95,7 +95,7 @@ theorem walk_leader {s : Nat} (T : Round k c committee rank Φ dom q r s) {p : V
     · exact hrw.trans hZQ
     · rcases T.locks w hws X' (by rw [Run.locks, used_view hws]; exact hX') with h3 | ⟨E, hE, h3⟩
       · exact (low h3).trans hZQ
-      · obtain ⟨x, hx, h4, h5⟩ := T.early_voter hE
+      · obtain ⟨x, hx, h4, h5⟩ := T.early_voter hE (Nat.le_succ_of_le T.from')
         exact (h3.trans h4).trans (ih _ (hplace w hw E hE x hx h5) x hx rfl).le
   have cr' : ∀ E, X' < E → E ≤ Z → E ∈ ((Φ w (4 * s + 5)).inside (dom w s)).cross := fun E h3 h4 => ⟨(hX'.2 (Or.inl rfl)).trans h3.le, Z, hZd, h4⟩
   have agree : X' ≤ H → H' = H := by
@@ -148,18 +148,18 @@ instance : (Way.walk (V := V) rank).Works k c committee Φ dom q r where
     have ⟨H, hH, hp⟩ := voter_head G.chain hw
     ⟨H, hH, (TwoProposers.twoProposalsOk V B).1.up _ _ _ _ _ (fun Q hQ => (G.chain.onParent _ _ Q hQ.1).1) hp⟩
   passes := by
-    rintro G s C w hw hC hr hin L hL H ⟨X, hX, hwk, he⟩
+    rintro lo G s C hs w hw hC hr hin L hL H ⟨X, hX, hwk, he⟩
     have one : OneChain C X := hX.1.elim (fun e => by rw [e, forHead_root]; exact Or.inr hr) (hL X)
     refine one.elim (·.trans (walk_le hwk)) fun hle => ?_
     have hin : (forHead Φ dom w s (r.view twoProposals w s).time).Fits C := by
       change (forHead Φ dom w s (4 * s + 5)).Fits C
       rwa [forHead_vote]
     rcases hin with hin | hin
-    · have hl := G.looked (show Backed _ (r.seen w s 5) from view_le G.chain hw)
+    · have hl := G.looked (show Backed _ (r.seen w s 5) from view_le G.chain hw) hs
       exact walk_le (heavy_passes view_sub G.counts G.chain.tree ((G.finite w _).subset forHead_sub) hle hl.1 hl.2 hC
         (fun E h1 h2 => cross_between hin ((hX.2 (Or.inl rfl)).trans h1.le) h2) hwk he).2
     · exact (hin.trans (hX.2 (Or.inl rfl))).trans (walk_le hwk)
-  leader _ T _ _ ho := walk_leader T ho
+  leader _ _ T _ _ ho := walk_leader T ho
 end
 
 end Consensus.Layers.Optimistic

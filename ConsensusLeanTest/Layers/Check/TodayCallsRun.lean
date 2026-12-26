@@ -140,6 +140,53 @@ theorem voting_later (h : r.Follows) (v : V) (s : Nat) : Later (4 * s + 4) (r.st
   · obtain ⟨a1, a2⟩ := later_state (r := r) v (show 4 * s + 4 ≤ 4 * s + 5 by omega)
     exact ⟨a1, .refl _ _, fun hu => a2 fun τ a b => (hu.resolve_right fun h' => he h'.2).2 τ (by omega) (by omega), fun _ => .refl _ _⟩
 
+/-- Votes of a slot come after the slot began. -/
+theorem late_votes (v : V) : ∀ t, (∀ s, ∀ y ∈ (r.state v t).votes s, 4 * s < y.2) ∧ ∀ i s, ∀ y ∈ (r.within v t i).votes s, 4 * s < y.2 := by
+  classical
+  have := always (r := r) (M := fun _ n => ∀ s, ∀ y ∈ n.votes s, 4 * s < y.2) v (fun _ _ h => h.elim) (fun _ _ h => h) (fun t n d h => ?_) fun t n h => ?_
+  · exact fun t => ⟨(this t).1, fun i => (this t).2 i⟩
+  · have g : ∀ s, ∀ y ∈ (got (t + 1) n d).votes s, 4 * s < y.2 := by
+      cases d with
+      | restart => exact fun _ _ h => h.elim
+      | block b =>
+        unfold got
+        dsimp only
+        split
+        · exact h
+        · rw [(confirm_view _ _).1]; exact h
+      | vote s y X =>
+        unfold got
+        dsimp only
+        rw [(confirm_view _ _).1]
+        split
+        · next hc =>
+          intro j z hz
+          by_cases hj : j = s
+          · subst hj
+            change z ∈ Function.update n.votes j (insert ((y, X), t + 1) (n.votes j)) j at hz
+            rw [Function.update_self] at hz
+            rcases hz with rfl | hz
+            · have := hc.1; dsimp only; omega
+            · exact h j z hz
+          · change z ∈ Function.update n.votes s (insert ((y, X), t + 1) (n.votes s)) j at hz
+            rw [Function.update_of_ne hj] at hz
+            exact h j z hz
+        · exact h
+    rcases take_cases (t + 1) n d with e | ⟨-, s, -, e⟩ <;> rw [e]
+    · exact g
+    · exact g
+  · rw [(act_view n t).1]; exact h
+
+/-- The same where the chain reads a node. -/
+theorem late_at (v : V) (t s : Nat) : ∀ y ∈ (r.at v t).votes s, 4 * s < y.2 := by
+  by_cases h : t % 4 = 1 ∧ 5 ≤ t
+  · obtain ⟨j, rfl⟩ : ∃ j, t = 4 * j + 5 := ⟨t / 4 - 1, by omega⟩
+    rw [at_vote]
+    rcases voting_cases (r := r) v j with ⟨i, -, -, -, e, -⟩ | ⟨-, e, -⟩ <;> rw [e]
+    · exact (late_votes v _).2 _ s
+    · exact (late_votes v _).1 s
+  · rw [show r.at v t = r.state v t from ite_eq_right h]; exact (late_votes v t).1 s
+
 theorem voting_fine (v : V) (s : Nat) : Fine (4 * s + 5) (Calls r v) (r.voting v s) := by
   rcases voting_cases (r := r) v s with ⟨i, -, -, -, e, -⟩ | ⟨-, e, -⟩ <;> rw [e]
   exacts [(fine v (4 * s + 4)).2 _, (fine v (4 * s + 5)).1]
