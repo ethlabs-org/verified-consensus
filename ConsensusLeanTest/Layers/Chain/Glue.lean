@@ -129,7 +129,7 @@ theorem ChainWorks.through (h : ChainWorks) (hk : life ≤ k) (hc : Counts size)
   ⟨h.outage V B _ r k life hk q c a a' hb hr, h.stay V B _ r k life hk q c a a' hb hr⟩
 
 omit [Finite V] in
-/-- The two plain facts that the generic problem needs besides the claims. -/
+/-- The three plain facts that the generic problem needs besides the claims. -/
 theorem Run.plain (hc : Counts P.size) (hr : r.Follows P) : Plain (r.outcome P) where
   closed := fun v s C D ⟨⟨R, hR, hC⟩, hX⟩ hD => ⟨⟨R, hR, hD.trans hC⟩, fun X hx =>
     (hX X hx).elim (fun h => Or.inl (hD.trans h)) fun h => hr.tree _ _ _ hD h⟩
@@ -140,6 +140,7 @@ theorem Run.plain (hc : Counts P.size) (hr : r.Follows P) : Plain (r.outcome P) 
       rw [Set.not_nonempty_iff_eq_empty.1 hn, hc.empty] at h
       omega
     exact ⟨v, hr.joined s hv⟩
+  leader s p Q h := (hr.proposes s p Q (h.1 ▸ Set.mem_singleton _)).1
 
 end Consensus.Layers.Chain
 end
