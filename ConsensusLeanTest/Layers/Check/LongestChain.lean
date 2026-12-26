@@ -18,14 +18,15 @@ transaction in it. `claim_iff` shows that the claim holds for these types and fo
 
 **Safety.** Take the first slot in which a tip has lost a confirmed block, and the last honest block
 below the fork. From there on every lone block has the height of a block of the others on one of the
-two chains. A right serves each chain at most once, so the lone slots are at most twice the rights.
+two chains. A slot serves each chain at most once, so the lone slots are at most twice those of the
+others.
 
 **Progress.** If no honest block since the offer is `depth` deep, the lone slots are at most `depth`
-more than the rights.
+more than the slots of the others.
 
 **Recovery and outages.** The count is the same if it takes only the lone slots in which the network
-works (`loneIn`, `Few`). After a disturbance they have to make up for all rights from before
-(`Healthy.few`), and in an outage for the rights in it.
+works (`loneIn`, `Few`). After a disturbance they have to make up for all slots before it
+(`Healthy.few`), and in an outage for the slots of the others in it.
 
 Not part of the design and not measured. -/
 
@@ -121,18 +122,18 @@ end Follows
   ∀ s t, s < t → calm s ∨ calm t → ∀ v ∈ r.awake s, ∀ u ∈ r.awake t,
     r.known v s ⊆ r.known u t ∧ ∀ b, (v, b) ∈ r.made s → b ∈ r.known u t
 
-/-- Every block up to `T` but genesis is honest or uses a right of the others. -/
+/-- Every block up to `T` but genesis is honest or of a slot of the others. -/
 @[expose] def Seen (r : Run V B) (T : B) : Prop :=
-  ∀ b ≤ T, b ≠ ⊥ → Honest r b ∨ 0 < r.others (r.slot b)
+  ∀ b ≤ T, b ≠ ⊥ → Honest r b ∨ r.slot b ∈ r.others
 
 /-- The lone slots from `a` to `b` in which the network works. -/
 noncomputable def loneIn (calm : Nat → Prop) (d : Drawn V) (a b : Nat) : Nat :=
-  {s | a ≤ s ∧ s ≤ b ∧ calm s ∧ (d.makers s).ncard = 1 ∧ d.others s = 0}.ncard
+  {s | a ≤ s ∧ s ≤ b ∧ calm s ∧ (d.makers s).ncard = 1 ∧ s ∉ d.others}.ncard
 
 /-- What is confirmed in slot `m` is not lost: in every long stretch around it the lone slots in
-which the network works are more than twice the others' rights. -/
+which the network works are more than twice the slots of the others. -/
 @[expose] def Few (calm : Nat → Prop) (depth : Nat) (d : Drawn V) (m : Nat) : Prop :=
-  ∀ a b, a < m → m ≤ b + 1 → Long depth d a b → 2 * rights d a b < loneIn calm d a b
+  ∀ a b, a < m → m ≤ b + 1 → Long depth d a b → 2 * theirs d a b < loneIn calm d a b
 
 omit [PartialOrder B] [OrderBot B] in
 theorem Delivers.heard {calm : Nat → Prop} {I : Intake V Tx} (hs : Delivers calm r I) :
@@ -216,15 +217,10 @@ end Follows
 theorem finite_slots {a b : Nat} {p : Nat → Prop} : {s | a ≤ s ∧ s ≤ b ∧ p s}.Finite :=
   (Set.finite_Icc a b).subset fun _ h => ⟨h.1, h.2.1⟩
 
-/-- The slots in which others have a right are at most their rights. -/
-theorem ncard_others_le (d : Drawn V) (a b : Nat) :
-    {s | a ≤ s ∧ s ≤ b ∧ 0 < d.others s}.ncard ≤ rights d a b := by
-  have he : {s | a ≤ s ∧ s ≤ b ∧ 0 < d.others s} =
-      ((Finset.Icc a b).filter fun s => 0 < d.others s : Finset Nat) := by
-    ext s; simp [and_assoc]
-  rw [he, Set.ncard_coe_finset, Finset.card_eq_sum_ones]
-  exact (Finset.sum_le_sum fun s hs => (Finset.mem_filter.mp hs).2).trans
-    (Finset.sum_le_sum_of_subset (Finset.filter_subset _ _))
+theorem theirs_empty (d : Drawn V) {a b : Nat} (h : b < a) : theirs d a b = 0 := by
+  have : {s | a ≤ s ∧ s ≤ b ∧ s ∈ d.others} = ∅ :=
+    Set.eq_empty_iff_forall_notMem.mpr fun s hs => (hs.1.trans hs.2.1).not_gt h
+  rw [theirs, this, Set.ncard_empty]
 
 theorem lone_mono (d : Drawn V) {a b a' b' : Nat} (ha : a' ≤ a) (hb : b ≤ b') :
     lone d a b ≤ lone d a' b' :=
@@ -271,7 +267,7 @@ theorem lone_le_heights (h : Follows r) (hd : Heard calm r) {a b m n : Nat}
     · exact ⟨⊥, fun hc => absurd hc hs⟩
   choose f hf using hex
   have := Set.ncard_le_ncard_of_injOn (t := (Finset.Ioc m n : Set Nat)) (fun s => r.height (f s))
-    (s := {s | a ≤ s ∧ s ≤ b ∧ calm s ∧ (r.makers s).ncard = 1 ∧ r.others s = 0})
+    (s := {s | a ≤ s ∧ s ≤ b ∧ calm s ∧ (r.makers s).ncard = 1 ∧ s ∉ r.others})
     (fun s hs => by
       obtain ⟨h₁, h₂⟩ := hf s hs.2.2.2.1
       exact Finset.mem_coe.mpr (Finset.mem_Ioc.mpr
@@ -286,25 +282,25 @@ theorem lone_le_heights (h : Follows r) (hd : Heard calm r) {a b m n : Nat}
     (Finset.finite_toSet _)
   rwa [Set.ncard_coe_finset, Nat.card_Ioc] at this
 
-/-- **One right can serve two chains, and no more.** If every lone block has the height of a block
-of the others on one of two chains, the lone slots are at most twice the rights. -/
+/-- **One slot can serve two chains, and no more.** If every lone block has the height of a block
+of the others on one of two chains, the lone slots are at most twice those of the others. -/
 theorem lone_le_two (h : Follows r) (hd : Heard calm r) {a b : Nat} {T : Bool → B}
     (hT : ∀ x, Honest r x → calm (r.slot x) → a ≤ r.slot x → r.slot x ≤ b →
       (∀ y, r.slot y = r.slot x → Honest r y → y = x) → ∃ j, ∃ y ≤ T j, r.height y = r.height x ∧
-        (a ≤ r.slot y ∧ r.slot y ≤ b ∧ 0 < r.others (r.slot y))) :
-    loneIn calm r.toDrawn a b ≤ 2 * LongestChain.rights r.toDrawn a b := by
+        (a ≤ r.slot y ∧ r.slot y ≤ b ∧ r.slot y ∈ r.others)) :
+    loneIn calm r.toDrawn a b ≤ 2 * LongestChain.theirs r.toDrawn a b := by
   have hex (s : Nat) : ∃ x, ∃ j, ∃ y, (a ≤ s ∧ s ≤ b ∧ calm s ∧ (r.makers s).ncard = 1) →
       (r.slot x = s ∧ Honest r x) ∧ y ≤ T j ∧ r.height y = r.height x ∧
-        (a ≤ r.slot y ∧ r.slot y ≤ b ∧ 0 < r.others (r.slot y)) := by
+        (a ≤ r.slot y ∧ r.slot y ≤ b ∧ r.slot y ∈ r.others) := by
     by_cases hs : a ≤ s ∧ s ≤ b ∧ calm s ∧ (r.makers s).ncard = 1
     · obtain ⟨x, rfl, h₂, hu⟩ := h.lone_block hs.2.2.2
       obtain ⟨j, y, hy⟩ := hT x h₂ hs.2.2.1 hs.1 hs.2.1 hu
       exact ⟨x, j, y, fun _ => ⟨⟨rfl, h₂⟩, hy⟩⟩
     · exact ⟨⊥, true, ⊥, fun hc => absurd hc hs⟩
   choose f j g hf using hex
-  let O : Set Nat := {s | a ≤ s ∧ s ≤ b ∧ 0 < r.others s}
+  let O : Set Nat := {s | a ≤ s ∧ s ≤ b ∧ s ∈ r.others}
   have := Set.ncard_le_ncard_of_injOn (t := (Set.univ : Set Bool) ×ˢ O)
-    (s := {s | a ≤ s ∧ s ≤ b ∧ calm s ∧ (r.makers s).ncard = 1 ∧ r.others s = 0})
+    (s := {s | a ≤ s ∧ s ≤ b ∧ calm s ∧ (r.makers s).ncard = 1 ∧ s ∉ r.others})
     (fun s => (j s, r.slot (g s)))
     (fun s hs => ⟨trivial, (hf s ⟨hs.1, hs.2.1, hs.2.2.1, hs.2.2.2.1⟩).2.2.2⟩)
     (fun s hs t ht he => by
@@ -319,7 +315,7 @@ theorem lone_le_two (h : Follows r) (hd : Heard calm r) {a b : Nat} {T : Bool �
       · exact absurd hh (h.honest_lt hd h₄ h₂ hl (.inl (h₃.symm ▸ ht.2.2.1))).ne)
     (Set.finite_univ.prod finite_slots)
   rw [Set.ncard_prod, Set.ncard_univ, Nat.card_eq_fintype_card, Fintype.card_bool] at this
-  exact this.trans (Nat.mul_le_mul_left 2 (ncard_others_le _ a b))
+  exact this
 
 /-! ## Safety -/
 
@@ -353,8 +349,8 @@ theorem no_fork (h : Follows r) {depth m t : Nat} (hd : Heard calm r)
     have hl := h.lt_of_height haT hx hh
     have h0 : x ≠ ⊥ := (bot_le.trans_lt hl).ne'
     exact ⟨h0, hc₁ x hl, Nat.le_sub_one_of_lt (hT x hx h0)⟩
-  -- the rights are too few for the fork
-  have hlone : loneIn calm r.toDrawn c (t - 1) ≤ 2 * LongestChain.rights r.toDrawn c (t - 1) := by
+  -- the others have too few slots for the fork
+  have hlone : loneIn calm r.toDrawn c (t - 1) ≤ 2 * LongestChain.theirs r.toDrawn c (t - 1) := by
     refine h.lone_le_two hd (T := fun j => bif j then T₁ else T₂) fun x hx hxc hcx hxt hu => ?_
     have hxt' : r.slot x < t := by omega
     have hax := hc₂ x hx hxc hcx
@@ -377,13 +373,14 @@ theorem no_fork (h : Follows r) {depth m t : Nat} (hd : Heard calm r)
   -- the chain above the fork is long enough for `Few`
   have hlong := h.heights_le_slots (T := T₁) (m := r.height a) (n := r.height T₁)
     (S := {s | c ≤ s ∧ s ≤ t - 1 ∧ (r.makers s).Nonempty} ∪
-      {s | c ≤ s ∧ s ≤ t - 1 ∧ 0 < r.others s})
+      {s | c ≤ s ∧ s ≤ t - 1 ∧ s ∈ r.others})
     (finite_slots.union finite_slots) (fun x hx hh _ => by
       obtain ⟨h0, h₁, h₂⟩ := hrange ha₁ hslot₁ hx hh
       exact (hT₁ x hx h0).imp
         (fun ⟨v, hv⟩ => ⟨h₁, h₂, v, (h.builds _ v x hv).1⟩) fun ho => ⟨h₁, h₂, ho⟩) le_rfl
   have hunion := hlong.trans (Set.ncard_union_le _ _)
-  have hoth := ncard_others_le r.toDrawn c (t - 1)
+  have hoth : {s | c ≤ s ∧ s ≤ t - 1 ∧ s ∈ r.others}.ncard =
+    LongestChain.theirs r.toDrawn c (t - 1) := rfl
   have := hs c (t - 1) (by omega) (by omega) (show depth ≤ _ + _ by omega)
   omega
 
@@ -442,7 +439,7 @@ theorem stays_confirmed (h : Follows r) {depth s : Nat} (hd : Heard calm r)
 deep. -/
 theorem exists_deep (h : Follows r) {depth i a t : Nat} (hd : Heard calm r)
     (hs : Few calm depth r.toDrawn t) (hc : ∀ s ≥ a, calm s)
-    (hl : 2 * LongestChain.rights r.toDrawn a (a + i) + 2 * depth < lone r.toDrawn a (a + i))
+    (hl : 2 * LongestChain.theirs r.toDrawn a (a + i) + 2 * depth < lone r.toDrawn a (a + i))
     (hat : a + i < t) {v : V} (hv : v ∈ r.awake t) :
     ∃ b ≤ r.tip v t, Honest r b ∧ a ≤ r.slot b ∧ r.height b + depth ≤ r.height (r.tip v t) := by
   by_contra hn
@@ -458,7 +455,7 @@ theorem exists_deep (h : Follows r) {depth i a t : Nat} (hd : Heard calm r)
     h.lone_le_heights hd fun x hx h₀ h₁ h₂ =>
       ⟨hc₂ x hx h₀ h₁, h.honest_le_tip hd hx (by omega) (.inl h₀) hv⟩
   have hdown := h.heights_le_slots (T := r.tip v t) (m := r.height m)
-    (n := r.height (r.tip v t) - depth) (S := {s | c ≤ s ∧ s ≤ t - 1 ∧ 0 < r.others s})
+    (n := r.height (r.tip v t) - depth) (S := {s | c ≤ s ∧ s ≤ t - 1 ∧ s ∈ r.others})
     finite_slots (fun x hx h₁ h₂ => by
       have hlt := h.lt_of_height hm hx h₁
       have h0 : x ≠ ⊥ := (bot_le.trans_lt hlt).ne'
@@ -468,7 +465,8 @@ theorem exists_deep (h : Follows r) {depth i a t : Nat} (hd : Heard calm r)
       by_cases hxa : r.slot x < a
       · exact absurd (hmax x hx (.inr ⟨hh, hxa⟩)) (not_le.mpr h₁)
       · exact hn ⟨x, hx, hh, not_lt.mp hxa, by omega⟩) (Nat.sub_le _ _)
-  have hoth := ncard_others_le r.toDrawn c (t - 1)
+  have hoth : {s | c ≤ s ∧ s ≤ t - 1 ∧ s ∈ r.others}.ncard =
+    LongestChain.theirs r.toDrawn c (t - 1) := rfl
   have hin : lone r.toDrawn a (a + i) ≤ loneIn calm r.toDrawn c (t - 1) := Set.ncard_le_ncard
     (fun s hs => ⟨hca.trans hs.1, by have := hs.2.1; omega, hc s hs.1, hs.2.2⟩) finite_slots
   have hmake : loneIn calm r.toDrawn c (t - 1) ≤
@@ -519,7 +517,7 @@ theorem safe (h : Follows r.1) (hd : Heard calm r.1)
 /-- **Progress from `t₀` on**, if also every stretch is lucky from then on. -/
 theorem live (h : Follows r.1) (hi : Includes txs r.1 r.2) (hd : Delivers calm r.1 r.2)
     (h0 : 0 ≤ t₀) (hs : ∀ m : Nat, t₀ ≤ m → calm m ∧ Few calm depth r.1.toDrawn m)
-    (hl : ∀ a : Nat, t₀ ≤ a → 2 * rights r.1.toDrawn a (a + i) + 2 * depth <
+    (hl : ∀ a : Nat, t₀ ≤ a → 2 * theirs r.1.toDrawn a (a + i) + 2 * depth <
       lone r.1.toDrawn a (a + i)) :
     ((system V B Tx txs depth).shown r).Live (reads r) t₀
       ((system V B Tx txs depth).delays r (pace.latency i + 1)) := by
@@ -556,14 +554,10 @@ theorem goesOn (txs : B → Set Tx) (depth : Nat) : (system V B Tx txs depth).Pr
 
 /-! ## Recovery: the honest blocks outrun what the others hold back -/
 
-theorem rights_split (d : Drawn V) (a m b : Nat) :
-    rights d a b ≤ rights d a m + rights d (m + 1) b := by
-  have hsub : Finset.Icc a b ⊆ Finset.Icc a m ∪ Finset.Icc (m + 1) b := fun s hs => by
-    rw [Finset.mem_union, Finset.mem_Icc, Finset.mem_Icc]
-    rw [Finset.mem_Icc] at hs
-    omega
-  have := Finset.sum_union_inter (s₁ := Finset.Icc a m) (s₂ := Finset.Icc (m + 1) b) (f := d.others)
-  exact (Finset.sum_le_sum_of_subset hsub).trans ((Nat.le_add_right _ _).trans this.le)
+theorem theirs_split (d : Drawn V) (a m b : Nat) :
+    theirs d a b ≤ theirs d a m + theirs d (m + 1) b :=
+  (Set.ncard_le_ncard (fun s h => (le_or_gt s m).imp (fun hs => ⟨h.1, hs, h.2.2⟩)
+    fun hs => ⟨hs, h.2⟩) (finite_slots.union finite_slots)).trans (Set.ncard_union_le _ _)
 
 theorem lone_split (d : Drawn V) {a m b : Nat} (ha : a ≤ m + 1) (hb : m ≤ b) :
     lone d a m + lone d (m + 1) b ≤ lone d a b := by
@@ -577,29 +571,29 @@ theorem lone_split (d : Drawn V) {a m b : Nat} (ha : a ≤ m + 1) (hb : m ≤ b)
 
 /-- Lucky stretches one after the other add up. -/
 theorem surplus {d : Drawn V} {G : Nat} (n : Nat) (hl : ∀ s : Nat, G + 1 ≤ s →
-    s + i ≤ G + n * (i + 1) → 2 * rights d s (s + i) + 2 * depth < lone d s (s + i)) :
-    2 * rights d (G + 1) (G + n * (i + 1)) + n * (2 * depth + 1) ≤
+    s + i ≤ G + n * (i + 1) → 2 * theirs d s (s + i) + 2 * depth < lone d s (s + i)) :
+    2 * theirs d (G + 1) (G + n * (i + 1)) + n * (2 * depth + 1) ≤
       lone d (G + 1) (G + n * (i + 1)) := by
   induction n with
-  | zero => simp [rights]
+  | zero => rw [theirs_empty d (by omega)]; simp
   | succ n ih =>
     have e : (n + 1) * (i + 1) = n * (i + 1) + (i + 1) := Nat.succ_mul _ _
     have e' : (n + 1) * (2 * depth + 1) = n * (2 * depth + 1) + (2 * depth + 1) := Nat.succ_mul _ _
     have h₁ := ih fun s h₁ h₂ => hl s h₁ (by omega)
     have h₂ := hl (G + n * (i + 1) + 1) (by omega) (by omega)
     rw [show G + n * (i + 1) + 1 + i = G + (n + 1) * (i + 1) by omega] at h₂
-    have h₃ := rights_split d (G + 1) (G + n * (i + 1)) (G + (n + 1) * (i + 1))
+    have h₃ := theirs_split d (G + 1) (G + n * (i + 1)) (G + (n + 1) * (i + 1))
     have h₄ := lone_split d (a := G + 1) (m := G + n * (i + 1)) (b := G + (n + 1) * (i + 1))
       (by omega) (by omega)
     omega
 
 omit [PartialOrder B] [OrderBot B] in
-/-- After the time that `pace` gives, the lone blocks since `g` are more than twice all rights that
+/-- After the time that `pace` gives, the lone blocks since `g` are more than twice all slots that
 the others ever had. -/
 theorem Healthy.few {r : Run V B} {I : Intake V Tx} {g : Int} (hs : Healthy depth r I g)
     (h1 : 1 ≤ depth) (hl : ∀ s : Nat, g.toNat + 1 ≤ s →
       s + i ≤ g.toNat + (g.toNat + 1) * (i + 1) →
-        2 * rights r.toDrawn s (s + i) + 2 * depth < lone r.toDrawn s (s + i)) {m : Nat}
+        2 * theirs r.toDrawn s (s + i) + 2 * depth < lone r.toDrawn s (s + i)) {m : Nat}
     (hm : g.toNat + (g.toNat + 1) * (i + 1) < m) : Few (fun s => g < s) depth r.toDrawn m := by
   intro a b _ hb hab
   set G := g.toNat
@@ -609,24 +603,24 @@ theorem Healthy.few {r : Run V B} {I : Intake V Tx} {g : Int} (hs : Healthy dept
   refine lt_of_lt_of_le ?_ hin
   by_cases ha : G + 1 ≤ a
   · rw [max_eq_left ha]
-    exact hs.2.1 a b ha hab
+    exact hs.2 a b ha hab
   rw [max_eq_right (by omega)]
-  -- before `g` the others have at most one right to each slot
-  have h₁ : rights r.toDrawn a G ≤ G + 1 := by
-    refine (Finset.sum_le_sum fun s h => hs.2.2 s (Finset.mem_Icc.mp h).2).trans ?_
-    rw [← Finset.card_eq_sum_ones, Nat.card_Icc]
-    omega
+  have h₁ : theirs r.toDrawn a G ≤ G + 1 := by
+    have := Set.ncard_le_ncard (t := (Finset.range (G + 1) : Set Nat))
+      (fun s (h : a ≤ s ∧ s ≤ G ∧ s ∈ r.others) =>
+        Finset.mem_coe.mpr (Finset.mem_range.mpr (by omega))) (Finset.finite_toSet _)
+    rwa [Set.ncard_coe_finset, Finset.card_range] at this
   have h₂ := surplus (G + 1) hl
   -- the rest of the stretch costs less than `2 * depth`
-  have h₃ : 2 * rights r.toDrawn (G + (G + 1) * (i + 1) + 1) b + 2 ≤
+  have h₃ : 2 * theirs r.toDrawn (G + (G + 1) * (i + 1) + 1) b + 2 ≤
       lone r.toDrawn (G + (G + 1) * (i + 1) + 1) b + 2 * depth := by
     by_cases h : Long depth r.toDrawn (G + (G + 1) * (i + 1) + 1) b
-    · have := hs.2.1 _ b (by omega) h
+    · have := hs.2 _ b (by omega) h
       omega
     · unfold Long at h
       omega
-  have h₄ := rights_split r.toDrawn a G b
-  have h₅ := rights_split r.toDrawn (G + 1) (G + (G + 1) * (i + 1)) b
+  have h₄ := theirs_split r.toDrawn a G b
+  have h₅ := theirs_split r.toDrawn (G + 1) (G + (G + 1) * (i + 1)) b
   have h₆ := lone_split r.toDrawn (a := G + 1) (m := G + (G + 1) * (i + 1)) (b := b) (by omega)
     (by omega)
   obtain ⟨e, rfl⟩ := Nat.exists_eq_add_of_le' h1
@@ -708,7 +702,7 @@ theorem Follows.makers_zero {r : Run V B} (h : Follows r) : r.makers 0 = ∅ := 
 
 /-- Slot 0 is never lone, so a stretch of `i + 1` slots from 0 has at most `i` lone slots. -/
 theorem Follows.lone_le {r : Run V B} (h : Follows r) (i : Nat) : lone r.toDrawn 0 i ≤ i := by
-  have hs : {s | 0 ≤ s ∧ s ≤ i ∧ (r.makers s).ncard = 1 ∧ r.others s = 0} ⊆
+  have hs : {s | 0 ≤ s ∧ s ≤ i ∧ (r.makers s).ncard = 1 ∧ s ∉ r.others} ⊆
       (Finset.Icc 1 i : Set Nat) := by
     rintro s ⟨-, hi, hm, -⟩
     rcases Nat.eq_zero_or_pos s with rfl | hp
@@ -723,7 +717,7 @@ theorem not_occurs (txs : B → Set Tx) {depth i : Nat} (hi : i ≤ 2 * depth) :
       pace i := by
   rintro ⟨r, ⟨⟨hr, -⟩, -⟩, -, hl, -⟩
   have h₁ := Follows.lone_le hr i
-  have h₂ : 2 * rights r.1.toDrawn 0 (0 + i) + 2 * depth < lone r.1.toDrawn 0 (0 + i) :=
+  have h₂ : 2 * theirs r.1.toDrawn 0 (0 + i) + 2 * depth < lone r.1.toDrawn 0 (0 + i) :=
     hl 0 le_rfl nofun
   rw [Nat.zero_add] at h₂
   omega
@@ -785,7 +779,7 @@ end Endless
 /-- The run. -/
 @[expose] noncomputable def steady (f : Nat → B) (v₀ : V) : Run V B where
   makers s := {v | v = v₀ ∧ 1 ≤ s}
-  others _ := 0
+  others := ∅
   height b := {a | a < b}.ncard
   awake _ := Set.univ
   made s := {q | q.1 = v₀ ∧ 1 ≤ s ∧ q.2 = f s}
@@ -857,8 +851,9 @@ theorem steady_delivers (calm : Nat → Prop) : Delivers calm (steady f v₀) (o
   exact ⟨s, by omega, hb.symm⟩
 
 omit [OrderBot B] in
-theorem steady_rights (a b : Nat) : rights (steady f v₀).toDrawn a b = 0 :=
-  Finset.sum_eq_zero fun _ _ => rfl
+theorem steady_theirs (a b : Nat) : theirs (steady f v₀).toDrawn a b = 0 :=
+  (congrArg Set.ncard (Set.eq_empty_iff_forall_notMem.mpr fun _ h => h.2.2)).trans
+    (Set.ncard_empty _)
 
 omit [OrderBot B] in
 theorem steady_lone {s : Nat} (h : 1 ≤ s) : ((steady f v₀).makers s).ncard = 1 := by
@@ -868,22 +863,22 @@ omit [OrderBot B] in
 theorem steady_few (hd : 1 ≤ depth) (k : Nat) : FewOthers depth (steady f v₀).toDrawn k := by
   intro a b _ h
   unfold Long at h
-  rw [steady_rights] at h ⊢
+  rw [steady_theirs] at h ⊢
   exact hd.trans (h.trans (Set.ncard_le_ncard
-    (fun s ⟨h₁, h₂, _, h₃⟩ => ⟨h₁, h₂, steady_lone h₃.2, rfl⟩) finite_slots))
+    (fun s ⟨h₁, h₂, _, h₃⟩ => ⟨h₁, h₂, steady_lone h₃.2, id⟩) finite_slots))
 
 omit [OrderBot B] in
 theorem steady_lucky (hi : 2 * depth < i) (a : Int) (b : Option Int) :
     Lucky depth (steady f v₀).toDrawn i a b := by
   intro a _ _
   have hs : (Finset.Icc (a + 1) (a + i) : Set Nat) ⊆ {s | a ≤ s ∧ s ≤ a + i ∧
-      ((steady f v₀).makers s).ncard = 1 ∧ (steady f v₀).others s = 0} := by
+      ((steady f v₀).makers s).ncard = 1 ∧ s ∉ (steady f v₀).others} := by
     intro s h
     rw [Finset.mem_coe, Finset.mem_Icc] at h
-    exact ⟨by omega, h.2, steady_lone (by omega), rfl⟩
+    exact ⟨by omega, h.2, steady_lone (by omega), id⟩
   have := Set.ncard_le_ncard hs finite_slots
   rw [Set.ncard_coe_finset, Nat.card_Icc] at this
-  rw [steady_rights]
+  rw [steady_theirs]
   unfold lone
   omega
 
@@ -909,7 +904,7 @@ theorem occurs_again [Nontrivial V] (hi : 2 * depth < i) (g : Int) :
   obtain ⟨u, v, huv⟩ := exists_pair_ne V
   obtain ⟨n₀, x, hx⟩ := hx
   exact ⟨(steady f u, order x n₀), steady_clean ht hf hx,
-    ⟨steady_delivers _, steady_few (f := f) (v₀ := u) hd _, fun _ _ => Nat.zero_le 1⟩,
+    ⟨steady_delivers _, steady_few (f := f) (v₀ := u) hd _⟩,
     steady_lucky (f := f) (v₀ := u) hi _ _,
     ⟨x, n₀, _, u, ⟨n₀, u, le_rfl, trivial, rfl, le_rfl⟩, le_rfl, trivial, trivial⟩,
     u, v, _, _, huv, lt_add_one _, lt_add_one _, trivial, trivial, trivial, trivial⟩
@@ -922,9 +917,9 @@ theorem occurs_outage [Nonempty V] : Lasts.Occurs (system V B Tx txs depth)
   refine ⟨(steady f v₀, order x n₀), (depth + 2 : Nat), (depth + 3 : Nat), (depth + 4 : Nat),
     steady_clean ht hf hx, ⟨by omega, by omega, by omega, steady_delivers _, fun a b h₁ h₂ _ => ?_⟩,
     by omega, ⟨v₀, trivial⟩, _, v₀, le_rfl, trivial, trivial⟩
-  rw [steady_rights]
+  rw [steady_theirs]
   refine Nat.add_pos_left ?_ _
-  exact (Set.ncard_pos finite_slots).mpr ⟨max a 1, by omega, by omega, steady_lone (by omega), rfl⟩
+  exact (Set.ncard_pos finite_slots).mpr ⟨max a 1, by omega, by omega, steady_lone (by omega), id⟩
 
 end Steady
 
@@ -935,7 +930,7 @@ namespace Follows
 /-- The confirmed blocks of a lucky run are the blocks of an infinite chain. -/
 theorem exists_endless (h : Follows r) {depth i : Nat} (hd : Heard (fun _ => True) r)
     (hs : ∀ m, Few (fun _ => True) depth r.toDrawn m)
-    (hl : ∀ a, 2 * LongestChain.rights r.toDrawn a (a + i) + 2 * depth <
+    (hl : ∀ a, 2 * LongestChain.theirs r.toDrawn a (a + i) + 2 * depth <
       lone r.toDrawn a (a + i)) :
     ∃ f : Nat → B, Endless f ∧ ∀ s, ∀ v ∈ r.awake s, ∀ b ≤ r.tip v s,
       r.height b + depth ≤ r.height (r.tip v s) → ∃ n, f n = b := by
@@ -1025,27 +1020,27 @@ theorem claim_iff (hd : 1 ≤ depth) : Claim V B Tx txs depth ↔
 
 /-- At the two smallest paces of the claim the others have no rights at all. -/
 theorem no_others {d : Drawn V} (hi : i ≤ 2 * depth + 2)
-    (hl : ∀ a, 2 * rights d a (a + i) + 2 * depth < lone d a (a + i)) (s : Nat) :
-    d.others s = 0 := by
-  by_contra h
-  have h₁ : d.others s ≤ rights d s (s + i) :=
-    Finset.single_le_sum (fun _ _ => Nat.zero_le _) (Finset.mem_Icc.mpr ⟨le_rfl, by omega⟩)
-  have hsub : {x | s ≤ x ∧ x ≤ s + i ∧ (d.makers x).ncard = 1 ∧ d.others x = 0} ⊆
+    (hl : ∀ a, 2 * theirs d a (a + i) + 2 * depth < lone d a (a + i)) (s : Nat) :
+    s ∉ d.others := by
+  intro h
+  have h₁ : 0 < theirs d s (s + i) :=
+    (Set.ncard_pos finite_slots).mpr ⟨s, le_rfl, by omega, h⟩
+  have hsub : {x | s ≤ x ∧ x ≤ s + i ∧ (d.makers x).ncard = 1 ∧ x ∉ d.others} ⊆
       (Finset.Icc (s + 1) (s + i) : Set Nat) := by
     rintro x ⟨h₂, h₃, -, h₄⟩
     refine Finset.mem_coe.mpr (Finset.mem_Icc.mpr ⟨h₂.lt_of_ne ?_, h₃⟩)
     rintro rfl
-    exact h h₄
+    exact h₄ h
   have h₂ := Set.ncard_le_ncard hsub (Finset.finite_toSet _)
   rw [Set.ncard_coe_finset, Nat.card_Icc] at h₂
-  have h₃ : 2 * rights d s (s + i) + 2 * depth < Set.ncard _ := hl s
+  have h₃ : 2 * theirs d s (s + i) + 2 * depth < Set.ncard _ := hl s
   omega
 
 end Types
 
 /-! ## A block of the others competes
 
-Alice and Bob are honest. The others have one right, to slot 2.
+Alice and Bob are honest. The others have a right to slot 2 only.
 
 - Slot 1: a user gives Alice a transaction, and she makes a block with it on genesis.
 - Slot 2: Bob sleeps. The others make a block on genesis, without the transaction, and show it to
@@ -1110,7 +1105,7 @@ theorem ncard_below (b : Fork) : b.1.1 + b.1.2 = {a | a < b}.ncard ∧ {a | a < 
 /-- The run. -/
 @[expose] def contest : Run Bool Fork where
   makers s := {v | 1 ≤ s ∧ s ≠ 2 ∧ (v = true ↔ s = 1)}
-  others s := if s = 2 then 1 else 0
+  others := {2}
   height b := b.1.1 + b.1.2
   awake s := {v | v = true ∨ s ≠ 2}
   made s := {p | p.2.slot = s ∧ 1 ≤ s ∧ s ≠ 2 ∧ (p.1 = true ↔ s = 1)}
@@ -1206,10 +1201,9 @@ theorem follows : Follows contest where
       by_contra h
       have := slot_eq b
       exact h0 (ext (show b.1.1 = 0 by omega) (show b.1.2 = 0 by omega))
-    change (∃ v, (v, b) ∈ contest.made b.slot) ∨ 0 < if b.slot = 2 then 1 else 0
     by_cases h2 : b.slot = 2
-    · exact .inr (by rw [ite_eq_left h2]; exact Nat.one_pos)
-    · exact .inl ⟨decide (b.slot = 1), rfl, hs, h2, by simp⟩
+    · exact .inr h2
+    · exact .inl ⟨decide (b.slot = 1), rfl, hs, h2, decide_eq_true_iff⟩
 
 theorem includes : Includes txs contest order := by
   refine ⟨fun s v _ x h => Or.inl h, fun s v b h x _ => ?_⟩
@@ -1219,29 +1213,30 @@ theorem includes : Includes txs contest order := by
   · exact ⟨b, le_rfl, .inl (by omega)⟩
   · exact ⟨main 2, le_iff.mpr (by simp only [main]; omega), .inr rfl⟩
 
-/-- How many lone slots and rights of others a stretch has. -/
+/-- How many lone slots and slots of the others a stretch has. -/
 theorem count (a b : Nat) :
-    (a ≤ 2 ∧ 2 ≤ b ∧ LongestChain.rights contest.toDrawn a b = 1 ∨
-      ¬ (a ≤ 2 ∧ 2 ≤ b) ∧ LongestChain.rights contest.toDrawn a b = 0) ∧
+    (a ≤ 2 ∧ 2 ≤ b ∧ LongestChain.theirs contest.toDrawn a b = 1 ∨
+      ¬ (a ≤ 2 ∧ 2 ≤ b) ∧ LongestChain.theirs contest.toDrawn a b = 0) ∧
     lone contest.toDrawn a b = {s | a ≤ s ∧ s ≤ b ∧ (contest.makers s).Nonempty}.ncard ∧
-    b + 1 ≤ lone contest.toDrawn a b + LongestChain.rights contest.toDrawn a b + max a 1 := by
-  have hr : LongestChain.rights contest.toDrawn a b = if a ≤ 2 ∧ 2 ≤ b then 1 else 0 := by
-    change ∑ s ∈ Finset.Icc a b, (if s = 2 then 1 else 0) = _
-    rw [Finset.sum_ite_eq']
-    simp only [Finset.mem_Icc]
+    b + 1 ≤ lone contest.toDrawn a b + LongestChain.theirs contest.toDrawn a b + max a 1 := by
+  have hr : LongestChain.theirs contest.toDrawn a b = if a ≤ 2 ∧ 2 ≤ b then 1 else 0 := by
+    split_ifs with h
+    · refine (congrArg Set.ncard (?_ : _ = ({2} : Set Nat))).trans (Set.ncard_singleton 2)
+      exact Set.ext fun s => ⟨fun h => h.2.2, by rintro rfl; exact ⟨h.1, h.2, rfl⟩⟩
+    · refine (congrArg Set.ncard (?_ : _ = (∅ : Set Nat))).trans (Set.ncard_empty _)
+      exact Set.eq_empty_iff_forall_notMem.mpr fun s ⟨h₁, h₂, (h₃ : s = 2)⟩ => h (h₃ ▸ ⟨h₁, h₂⟩)
   have hm (s : Nat) (h₁ : 1 ≤ s) (h₂ : s ≠ 2) : (contest.makers s).ncard = 1 := by
     rw [show contest.makers s = {decide (s = 1)} by
       ext v; cases v <;> simp [contest, h₁, h₂], Set.ncard_singleton]
-  have ho (s : Nat) (h₂ : s ≠ 2) : contest.others s = 0 := by
-    simp only [contest, h₂, ite_false]
-  have hl : {s | a ≤ s ∧ s ≤ b ∧ (contest.makers s).ncard = 1 ∧ contest.others s = 0} =
+  have ho (s : Nat) (h₂ : s ≠ 2) : s ∉ contest.others := h₂
+  have hl : {s | a ≤ s ∧ s ≤ b ∧ (contest.makers s).ncard = 1 ∧ s ∉ contest.others} =
       {s | a ≤ s ∧ s ≤ b ∧ (contest.makers s).Nonempty} := by
     ext s
     refine ⟨fun h => ⟨h.1, h.2.1,
         Set.nonempty_of_ncard_ne_zero (by rw [h.2.2.1]; exact one_ne_zero)⟩,
       fun ⟨h₁, h₂, v, h₃⟩ => ⟨h₁, h₂, hm s h₃.1 h₃.2.1, ho s h₃.2.1⟩⟩
   have hc : ((Finset.Icc (max a 1) b).erase 2 : Set Nat) ⊆
-      {s | a ≤ s ∧ s ≤ b ∧ (contest.makers s).ncard = 1 ∧ contest.others s = 0} := by
+      {s | a ≤ s ∧ s ≤ b ∧ (contest.makers s).ncard = 1 ∧ s ∉ contest.others} := by
     intro s h
     rw [Finset.mem_coe, Finset.mem_erase, Finset.mem_Icc] at h
     exact ⟨by omega, h.2.2, hm s (by omega) h.1, ho s h.1⟩
@@ -1275,7 +1270,7 @@ theorem contest_occurs {depth i : Nat} (hd : 4 ≤ depth) (hi : 2 * depth + 4 �
   refine ⟨(contest, order), ⟨⟨follows, includes⟩, not_false⟩, sleepy hd, fun a _ _ => ?_,
     (), 1, _, true, ⟨1, true, le_rfl, .inl rfl, rfl, rfl⟩, le_rfl, trivial, .inl rfl⟩
   have := count a (a + i)
-  change 2 * LongestChain.rights contest.toDrawn a (a + i) + 2 * depth <
+  change 2 * LongestChain.theirs contest.toDrawn a (a + i) + 2 * depth <
     lone contest.toDrawn a (a + i)
   omega
 

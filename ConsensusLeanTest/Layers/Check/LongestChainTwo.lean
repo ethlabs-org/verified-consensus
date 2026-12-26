@@ -1,20 +1,21 @@
 module
 public import ConsensusLeanTest.Layers.Check.LongestChain
+import Mathlib.Order.Interval.Finset.Nat
 import Mathlib.Tactic.Ring
 
 public section
 
-/-! # Why the condition on the longest chain counts a right twice
+/-! # Why the condition on the longest chain counts a slot twice
 
-`Sleepy` asks for more than two lone honest blocks for every right of the others. Here is a run with
-a lone honest block in two of every three slots and one right of the others in the third, in which
+`Sleepy` asks for more than two lone honest blocks for every slot of the others. Here is a run with
+a lone honest block in two of every three slots, and the others in the third, in which
 two chains grow side by side for ever. So no depth makes it safe (`two_chains`), and no factor below
 two is enough (`two_needed`).
 
 Alice and Bob are honest, and each has a chain. The slots repeat in threes.
 
 - The first slot is Alice's. The chains are equally high, and she makes her chain one higher.
-- The second slot is the others', and Bob sleeps through it. With their one right they make a block
+- The second slot is the others', and Bob sleeps through it. With one right they make a block
   on each chain. They show the one on Bob's chain and keep back the one on Alice's.
 - The third slot is Bob's. He wakes up to two chains of one height, follows his own and makes a
   block on it. Now the others show the block that they kept back, and the chains are equally high
@@ -24,14 +25,14 @@ Not part of the design and not measured. -/
 
 namespace Consensus.Layers.LongestChain
 
-/-- **The named condition with another factor**: `p` times the others' rights are less than `q`
-times the lone slots. `Sleepy` has the factor two, `p = 2` and `q = 1` (`sleepyAt_two`). -/
+/-- **The named condition with another factor**: `p` times the slots of the others are less than
+`q` times the lone slots. `Sleepy` has the factor two, `p = 2` and `q = 1` (`sleepyAt_two`). -/
 @[expose] def SleepyAt {V B Tx : Type} (p q depth : Nat) (r : Run V B) (I : Intake V Tx) : Prop :=
   (∀ s t, s < t → ∀ v ∈ r.awake s, ∀ u ∈ r.awake t,
     r.known v s ⊆ r.known u t ∧ (∀ b, (v, b) ∈ r.made s → b ∈ r.known u t) ∧
       I.asked v s ⊆ I.has u t) ∧
-  ∀ a b, depth ≤ {s | a ≤ s ∧ s ≤ b ∧ (r.makers s).Nonempty}.ncard + rights r.toDrawn a b →
-    p * rights r.toDrawn a b < q * lone r.toDrawn a b
+  ∀ a b, depth ≤ {s | a ≤ s ∧ s ≤ b ∧ (r.makers s).Nonempty}.ncard + theirs r.toDrawn a b →
+    p * theirs r.toDrawn a b < q * lone r.toDrawn a b
 
 theorem sleepyAt_two {V B Tx : Type} {depth : Nat} {r : Run V B} {I : Intake V Tx} :
     SleepyAt 2 1 depth r I ↔ Sleepy depth r I := by
@@ -104,7 +105,7 @@ theorem ncard_below (b : Pair) : b.1.1 + b.1.2 = {a | a < b}.ncard ∧ {a | a < 
 awake. The others keep back their blocks on Alice's chain, those at even heights, for one slot. -/
 @[expose] def twins : Run Bool Pair where
   makers s := {v | v = true ∧ s % 3 = 1 ∨ v = false ∧ s % 3 = 0 ∧ s ≠ 0}
-  others s := if s % 3 = 2 then 1 else 0
+  others := {s | s % 3 = 2}
   height b := b.1.1 + b.1.2
   awake s := {v | v = true ∨ s % 3 ≠ 2}
   made s := {p | p.2.slot = s ∧ (p.1 = true ∧ s % 3 = 1 ∨ p.1 = false ∧ s % 3 = 0 ∧ s ≠ 0)}
@@ -178,14 +179,15 @@ theorem follows : Follows twins where
     have hs : b.slot ≠ 0 := fun h => by
       have := slot_eq b
       exact h0 (ext (show b.1.1 = 0 by omega) (show b.1.2 = 0 by omega))
-    change (∃ v, (v, b) ∈ twins.made b.slot) ∨ 0 < if b.slot % 3 = 2 then 1 else 0
     by_cases h2 : b.slot % 3 = 2
-    · exact .inr (by rw [ite_eq_left h2]; exact Nat.one_pos)
+    · exact .inr h2
     · refine .inl ⟨decide (b.slot % 3 = 1), rfl, ?_⟩
+      change decide (b.slot % 3 = 1) = true ∧ b.slot % 3 = 1 ∨
+        decide (b.slot % 3 = 1) = false ∧ b.slot % 3 = 0 ∧ b.slot ≠ 0
       simp only [decide_eq_true_eq, decide_eq_false_iff_not]
       omega
 
-/-- **Two chains side by side.** All others' rights and lone slots are as described above, and yet
+/-- **Two chains side by side.** The slots are as described above, and yet
 at every depth Alice and Bob confirm blocks that conflict: each confirms the first block of the own
 chain. -/
 theorem two_chains (Tx : Type) (txs : Pair → Set Tx) (depth : Nat) (I : Intake Bool Tx)
@@ -211,33 +213,33 @@ theorem two_chains (Tx : Type) (txs : Pair → Set Tx) (depth : Nat) (I : Intake
     (Int.natCast_nonneg _) trivial (Int.natCast_nonneg _) (haw _) (haw _)).elim
       (fun h => foreign true (h (own true)).1) fun h => foreign false (h (own false)).1
 
-/-- **The numbers of the run.** Every slot from 1 on is lone or has one right of the others, and at
-most one in three of a stretch has the right, up to the ends of the stretch. -/
+/-- **The numbers of the run.** Every slot from 1 on is lone or one of the others, and
+of a stretch one in three is theirs, up to the ends of the stretch. -/
 theorem count (a b : Nat) (hab : a ≤ b) :
-    rights twins.toDrawn a b = (b + 1) / 3 - a / 3 ∧
+    theirs twins.toDrawn a b = (b + 1) / 3 - a / 3 ∧
       {s | a ≤ s ∧ s ≤ b ∧ (twins.makers s).Nonempty}.ncard = lone twins.toDrawn a b ∧
-      lone twins.toDrawn a b + rights twins.toDrawn a b + max a 1 = b + 1 := by
+      lone twins.toDrawn a b + theirs twins.toDrawn a b + max a 1 = b + 1 := by
   have hm {s : Nat} (h : (twins.makers s).Nonempty) : s ≠ 0 ∧ s % 3 ≠ 2 := by
     obtain ⟨v, h⟩ := h
     have h : v = true ∧ s % 3 = 1 ∨ v = false ∧ s % 3 = 0 ∧ s ≠ 0 := h
     omega
   have hl {s : Nat} (h : s ≠ 0 ∧ s % 3 ≠ 2) :
-      (twins.makers s).ncard = 1 ∧ twins.others s = 0 := by
-    refine ⟨?_, by simp only [twins, h.2, ite_false]⟩
+      (twins.makers s).ncard = 1 ∧ s ∉ twins.others := by
+    refine ⟨?_, h.2⟩
     rw [show twins.makers s = {decide (s % 3 = 1)} by
       ext v
       change v = true ∧ s % 3 = 1 ∨ v = false ∧ s % 3 = 0 ∧ s ≠ 0 ↔ v = decide (s % 3 = 1)
       cases v <;> simp <;> omega, Set.ncard_singleton]
   have hn {s : Nat} (h : (twins.makers s).ncard = 1) : (twins.makers s).Nonempty :=
     Set.nonempty_of_ncard_ne_zero (by rw [h]; exact one_ne_zero)
-  have h₁ : {s | a ≤ s ∧ s ≤ b ∧ (twins.makers s).ncard = 1 ∧ twins.others s = 0} =
+  have h₁ : {s | a ≤ s ∧ s ≤ b ∧ (twins.makers s).ncard = 1 ∧ s ∉ twins.others} =
       ((Finset.Icc (max a 1) b).filter fun s => s % 3 ≠ 2 : Finset Nat) := by
     ext s
     simp only [Set.mem_ofPred_eq, Finset.coe_filter, Finset.mem_Icc]
     exact ⟨fun h => by have := hm (hn h.2.2.1); omega,
       fun h => ⟨by omega, h.1.2, hl (by omega)⟩⟩
   have h₂ : {s | a ≤ s ∧ s ≤ b ∧ (twins.makers s).Nonempty} =
-      {s | a ≤ s ∧ s ≤ b ∧ (twins.makers s).ncard = 1 ∧ twins.others s = 0} := by
+      {s | a ≤ s ∧ s ≤ b ∧ (twins.makers s).ncard = 1 ∧ s ∉ twins.others} := by
     ext s
     exact ⟨fun h => ⟨h.1, h.2.1, hl (hm h.2.2)⟩, fun h => ⟨h.1, h.2.1, hn h.2.2.1⟩⟩
   have hr (c d : Nat) (hc : c ≤ d) :
@@ -252,8 +254,11 @@ theorem count (a b : Nat) (hab : a ≤ b) :
       split
       · rw [Finset.card_insert_of_notMem (by simp), ih]; omega
       · rw [ih]; omega
-  have hR : LongestChain.rights twins.toDrawn a b = (b + 1) / 3 - a / 3 := by
-    rw [← hr a b hab, Finset.card_filter]; rfl
+  have hR : LongestChain.theirs twins.toDrawn a b = (b + 1) / 3 - a / 3 := by
+    rw [← hr a b hab, ← Set.ncard_coe_finset]
+    refine congrArg Set.ncard (Set.ext fun s => ?_)
+    simp only [Finset.coe_filter, Finset.mem_Icc, Set.mem_ofPred_eq, and_assoc]
+    rfl
   refine ⟨hR, congrArg Set.ncard h₂, ?_⟩
   have h₃ : lone twins.toDrawn a b = _ := (congrArg Set.ncard h₁).trans (Set.ncard_coe_finset _)
   rcases Nat.eq_zero_or_pos b with rfl | hb
@@ -287,13 +292,13 @@ theorem two_needed {p q : Nat} (hpq : p < 2 * q) : ∃ D, ∀ depth ≥ D, ∀ (
     ⟨Pair.follows, fun _ _ _ => subset_rfl, fun _ _ _ _ _ h => h.elim⟩,
     ⟨fun s t hst v hv u hu => ⟨(Pair.heard s t hst v hv u hu).1, (Pair.heard s t hst v hv u hu).2,
       Set.empty_subset _⟩, fun a b h => ?_⟩, Pair.two_chains Tx txs depth _⟩⟩
-  change depth ≤ _ + rights Pair.twins.toDrawn a b at h
-  change p * rights Pair.twins.toDrawn a b < q * lone Pair.twins.toDrawn a b
+  change depth ≤ _ + theirs Pair.twins.toDrawn a b at h
+  change p * theirs Pair.twins.toDrawn a b < q * lone Pair.twins.toDrawn a b
   by_cases hab : a ≤ b
   · obtain ⟨h₁, h₂, h₃⟩ := Pair.count a b hab
     rw [h₂] at h
-    have h₄ : 2 * rights Pair.twins.toDrawn a b ≤ lone Pair.twins.toDrawn a b + 2 := by omega
-    generalize rights Pair.twins.toDrawn a b = R at *
+    have h₄ : 2 * theirs Pair.twins.toDrawn a b ≤ lone Pair.twins.toDrawn a b + 2 := by omega
+    generalize theirs Pair.twins.toDrawn a b = R at *
     generalize lone Pair.twins.toDrawn a b = L at *
     by_cases hR : R ≤ 2 * q
     · -- the stretch is long, so it has many lone slots
@@ -301,7 +306,7 @@ theorem two_needed {p q : Nat} (hpq : p < 2 * q) : ∃ D, ∀ depth ≥ D, ∀ (
       have h₆ := Nat.mul_le_mul_left q (show 2 * p + 1 ≤ L by omega)
       have : q * (2 * p + 1) = p * (2 * q) + q := by ring
       omega
-    · -- there are many rights, and the factor saves one lone slot for each
+    · -- the others have many slots, and the factor saves one lone slot for each
       have h₅ := Nat.mul_le_mul_right R (show p + 1 ≤ 2 * q by omega)
       have h₆ := Nat.mul_le_mul_left q h₄
       have : (p + 1) * R = p * R + R := by ring
@@ -310,7 +315,7 @@ theorem two_needed {p q : Nat} (hpq : p < 2 * q) : ∃ D, ∀ depth ≥ D, ∀ (
       omega
   · have h₁ : {s | a ≤ s ∧ s ≤ b ∧ (Pair.twins.makers s).Nonempty} = ∅ :=
       Set.eq_empty_iff_forall_notMem.mpr fun s hs => hab (hs.1.trans hs.2.1)
-    rw [h₁, Set.ncard_empty, rights, Finset.Icc_eq_empty hab, Finset.sum_empty] at h
+    rw [h₁, Set.ncard_empty, theirs_empty _ (not_le.mp hab)] at h
     omega
 
 end Consensus.Layers.LongestChain

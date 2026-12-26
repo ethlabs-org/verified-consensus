@@ -71,9 +71,11 @@ inductive Notarized (c : Chain B Tx) (S : Set (V × Vote B)) : B → Nat → Pro
 def Stands (c : Chain B Tx) (S : Set (V × Vote B)) (b : B) : Prop :=
   ∃ p h, Notarized c S p h ∧ p ⋖ b ∧ c.height b = h + 1
 
-/-- **Finalized**: a notarized chain that ends with `b`, and a quorum to finalize its height. -/
+/-- **Finalized**: genesis from the start, and a block that is the last one of a notarized chain,
+with a quorum to finalize the height of this chain. As in the paper the chain may end with skipped
+heights. -/
 def Finalized (c : Chain B Tx) (S : Set (V × Vote B)) (b : B) : Prop :=
-  Quorum S (.final (c.height b)) ∧ Notarized c S b (c.height b)
+  b = ⊥ ∨ ∃ h, Notarized c S b h ∧ Quorum S (.final h)
 
 namespace Run
 
@@ -135,7 +137,12 @@ structure Follows : Prop where
 
 /-- **From time `g` on the network delivers** within one delay the votes and proposals of honest
 nodes, and the votes and transactions that they have. What they had before `g` arrives by one delay
-after `g`. A proposal of a faulty leader need not be passed on. -/
+after `g`. A proposal of a faulty leader need not be passed on.
+
+In this variant a node passes on every vote that it has seen, also votes to finalize. In the paper
+it passes on the notarized chain only. That `Lasts` holds after one delay rests on this: without it
+a faulty validator could send its vote to finalize to one node only, and this node alone would see
+the block as final. -/
 structure DeliversFrom (g : Nat) : Prop where
   signed : ∀ u ∉ r.faulty, ∀ x t, r.signs u x t → ∀ v ∉ r.faulty,
     (u, x) ∈ r.votes v (max t g + r.delay)

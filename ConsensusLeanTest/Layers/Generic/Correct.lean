@@ -35,7 +35,17 @@ for nothing.
 A protocol names its own recovery time (`Pace.heal`), and could name one that no run reaches. So a
 claim about recovery also asks for `LiveAgain.Occurs` at every pace and from every time `g`: such a
 run goes on after it has recovered. This does not say that the time is short. A reader looks at the
-function itself. -/
+function itself.
+
+A protocol also names its own luck, and could ask for a duty that a bad run never reaches. Nothing
+is claimed about such a run, and another run with the same draw shows that the situation occurs. So
+luck has to hold from the first duty on, for the draws that the protocol expects. Then a run that
+gets stuck counts as a failure.
+
+`Owed` and `Protected` are about the situation, and not about what was read. So a ledger that never
+changes could pass, if only items were offered that it has from the start. A reader checks that
+`offered` also covers items that are in no ledger at the start, and that the run of `Lasts.Occurs`
+can have more than the start to protect. -/
 
 namespace Consensus.Layers
 

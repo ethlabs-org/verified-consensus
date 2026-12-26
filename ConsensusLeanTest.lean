@@ -192,6 +192,7 @@ public import ConsensusLeanTest.Layers.Check.GiveUp
 public import ConsensusLeanTest.Layers.Check.Guide
 public import ConsensusLeanTest.Layers.Check.Keeper
 public import ConsensusLeanTest.Layers.Check.LongestChain
+public import ConsensusLeanTest.Layers.Check.LongestChainOutage
 public import ConsensusLeanTest.Layers.Check.LongestChainTwo
 public import ConsensusLeanTest.Layers.Check.Move
 public import ConsensusLeanTest.Layers.Check.Nodes
