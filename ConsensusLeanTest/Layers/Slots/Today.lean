@@ -16,6 +16,10 @@ are, and the four things that `World` leaves open read off the engine.
 | `vote s x` | the head of the vote object of slot `s` that `x` released |
 | `carries` | the vote object itself, or an envelope that a node signs around it (`.voteForward`) |
 | `seen v s d` | the pool of slot `s` in the state of `v` after the events of time `time s d - 1` |
+| `brings` | a wrapper that a node signs around a block and its own wrapper of the parent |
+| `taken v t` | the roots, but for genesis, in the store of `v` after the events of time `t` |
+| `rooted v t` | the roots whose blocks, wherever a node holds one, extend the root of `v` |
+| `leader s` | the validators whose key is selected for the proposer role of slot `s` |
 | `proposed s` | the proposer's own wrapper around its block, released at the start of the slot |
 | `watched` | the committee that today's regimes watch |
 
@@ -25,8 +29,11 @@ another object, say an unsigned relay wrapper, is admitted too, but no honest no
 block, because the wrapper carries the chain of wrappers below the block: a node that holds the
 bare block and lacks its parent does not take the block.
 
-`TodaySends` and `TodayUnforged` say that the nodes owe what the map asks. They are stated here and
-not proved. -/
+A wrapper holds the wrapper of the parent, and that one the wrapper of its parent, down to
+genesis. Genesis has no wrapper and every node has it, so it is not among the blocks taken.
+
+`TodaySends`, `TodayUnforged` and `TodayProposes` say that the nodes owe what the map asks. They
+are stated here and not proved. -/
 
 namespace Consensus.Layers.Slots
 
@@ -67,6 +74,29 @@ def seen (v : V) (s d : Nat) : Set (V × Nat) :=
   {x | ∃ hn : 1 ≤ (pubOf E).n, (⟨rho.ownKey x.1, s, x.2⟩ : AC.Vote (S.params (pubOf E) hn).n) ∈
     (stateAt S rho v (((4 * s + d : Nat) : Time) * E.ΔAC - 1) hn).node.ac.pool s}
 
+/-- **A message brings a block**: it is a wrapper around the block, signed by any node with any
+time of acceptance and any wrapper of the parent. -/
+def brings (m : Message S E) (b : Nat) : Prop :=
+  ∃ (hn : 1 ≤ (pubOf E).n) (k : Fin (Fintype.card V)) (τ : Time)
+    (parent : Option (Wire (pubOf E).n (binding := S.vote))) (B : Blk (S.params (pubOf E) hn)),
+    B.root = b ∧ m = forwardObj (S.params (pubOf E) hn) (binding := S.vote) k τ parent B
+
+/-- **The blocks a node has taken**: the roots in its store, but for genesis. A restart keeps
+them. -/
+def taken (v : V) (t : Time) : Set Nat :=
+  {b | b ≠ S.genesisRoot ∧ ∃ hn : 1 ≤ (pubOf E).n,
+    ((stateAt S rho v t hn).node.fg.blocks b).isSome}
+
+/-- **The blocks that extend the root of a node**: the roots whose block, wherever a node holds
+one, extends the finalized block of this node in its tree with that block added. -/
+def rooted (v : V) (t : Time) : Set Nat :=
+  {b | ∀ (hn : 1 ≤ (pubOf E).n) (u : V) (t' : Time), ∀ B ∈ (stateAt S rho u t' hn).node.fg.tree,
+    B.root = b → Goldilocks.Anc (insert B (stateAt S rho v t hn).node.fg.tree)
+      (stateAt S rho v t hn).node.fg.F B}
+
+/-- **The validators selected to propose** in a slot. -/
+def leader (s : Nat) : Set V := {p | rho.ownKey p ∈ rho.sel (ShapeRole.proposer s)}
+
 /-- **The honest proposers** of a slot, each with the wrapper around its block that it released at
 the start of the slot. Slot 0 has none. -/
 def proposed (s : Nat) : Set (V × Message S E) :=
@@ -91,6 +121,10 @@ noncomputable def today (catchUp ahead back : Time) : World V (Today.Message S E
   vote := Today.vote S rho
   carries := Today.carries S rho
   seen := Today.seen S rho
+  brings := Today.brings S
+  taken := Today.taken S rho
+  rooted := Today.rooted S rho
+  leader := Today.leader S rho
   proposed := Today.proposed S rho
 
 /-- **Today's nodes send what the map asks**, on every run that follows the rules and has no
@@ -108,6 +142,17 @@ def TodayUnforged : Prop :=
   ∀ (V : Type) [Fintype V] [DecidableEq V] (E : Env V) (S : Setup)
     (rho : Run (goldilocksFamily S) E) (catchUp ahead back : Time),
     rho.StructuralValid → ¬ rho.Forgery → (today S rho catchUp ahead back).Unforged
+
+/-- **Today's leaders propose**, on every run that follows the rules, without a forged signature
+and without two observed headers of one digest, if a ready node has been awake for 4 delays. The
+proposer needs three things. It has joined, which the 4 delays give. The engine releases its block,
+which it does only if the node has seen every attestation object that the block carries. And its
+own store takes the block, so that it wraps it: the wrapper is the proposal. -/
+def TodayProposes : Prop :=
+  ∀ (V : Type) [Fintype V] [DecidableEq V] (E : Env V) (S : Setup)
+    (rho : Run (goldilocksFamily S) E) (catchUp ahead back : Time),
+    rho.StructuralValid → ¬ rho.Forgery → ¬ rho.HashCollision → 4 * E.ΔAC ≤ catchUp →
+    (today S rho catchUp ahead back).Proposes
 
 end Consensus.Layers.Slots
 end

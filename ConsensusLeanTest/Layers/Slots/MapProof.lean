@@ -11,7 +11,8 @@ public section
 The proofs of `Joined`, `SleepyGood`, `SleepyReaches`, `HealthyGood` and `OutageMapped`. A network
 that is prompt over a slot (`Prompt`) gives the three parts of a good slot that are about messages
 (`onTime_of_prompt`, `good_of_prompt`): it brings a message to a node, and the node admits the vote
-it carries, because the message came within the slot's window (`admitted`). Today's network
+it carries, because the message came within the slot's window (`admitted`), and the block it
+brings (`took`). Today's network
 conditions are prompt: synchrony from `g` after `g`, and the network of an outage up to its start
 and from its end. The clause for transactions gives `SleepyReaches`. The fourth part, that the
 voters outnumber the others, is the committee condition of each situation. -/
@@ -70,6 +71,19 @@ theorem prompt_of_syncUntil {b : Time} (hs : w.log.SyncUntil w.point b) :
   hs.msgs v m t hsent hv hm u a hta (hd.trans (min_le_left _ _)) (hd.trans (min_le_right _ _)) hu
     haw
 
+/-- A message that nodes pass on and that a node has, an honest node had sent by then: the node
+itself, or the sender, since nobody receives its message before it is sent or it turns faulty. -/
+theorem sent_before (hU : w.Unforged) {m : M} (hm : w.Passes m) {v u : V} {t t' : Time}
+    (hsent : w.log.sent v m t) (hv : w.point.HonestAt v t)
+    (hsr : w.log.sent u m t' ∨ w.log.recv u m t') (hu : w.point.HonestAt u t') :
+    ∃ v' t₀, w.log.sent v' m t₀ ∧ w.point.HonestAt v' t₀ ∧ t₀ ≤ t' := by
+  rcases hsr with h | h
+  · exact ⟨u, t', h, hu, le_rfl⟩
+  · by_cases hvt : w.point.HonestAt v t'
+    · obtain ⟨t₀, h0, hs0⟩ := hU.received m v t u t' hm hsent hv h hu hvt
+      exact ⟨v, t₀, hs0, honest_mono h0 hvt, h0⟩
+    · exact ⟨v, t, hsent, hv, le_of_not_ge fun hle => hvt (honest_mono hle hv)⟩
+
 /-- A node that is awake in a slot is honest and awake for the delay after `d` delays into it. -/
 theorem awake_window {s d : Nat} {v : V} (hv : v ∈ w.awake s) (hd : d + 1 ≤ 6) :
     w.time s d + w.point.env.ΔAC - 1 ≤ w.time s 6 ∧
@@ -122,32 +136,20 @@ theorem admitted (hS : w.Sends) (hU : w.Unforged) {s d : Nat} (h2 : 2 ≤ d) (h6
     refine honest_mono ?_ hu.1
     have := w.time_mono s h6
     linarith
-  refine hS.admits s u hu d h2 h6 m x X t' hc ?_ ht' hsr
-  rcases hsr with h | h
-  · exact hS.timely s m x X u t' hc h hu'
-  · by_cases hvt : w.point.HonestAt v t'
-    · obtain ⟨t₀, h0, hs0⟩ := hU.received s m x X v t u t' hc hsent hv h hu' hvt
-      exact (hS.timely s m x X v t₀ hc hs0 (honest_mono h0 hvt)).trans h0
-    · exact (hS.timely s m x X v t hc hsent hv).trans
-        (le_of_not_ge fun hle => hvt (honest_mono hle hv))
+  obtain ⟨v', t₀, hs0, hv0, h0⟩ := sent_before hU (Or.inl ⟨s, x, X, hc⟩) hsent hv hsr hu'
+  exact hS.admits s u hu d h2 h6 m x X t' hc ((hS.timely s m x X v' t₀ hc hs0 hv0).trans h0) ht'
+    hsr
 
-/-- **Who votes in a slot was awake in the one before.** -/
-theorem joined : w.Joined := by
-  intro ha hc s hh v hv
-  have hr : (w.view (s + 1)).Ready w.catchUp v (w.time (s + 1) 2) := by
-    have := (Finset.mem_inter.1 hv).1
-    simpa [EnvPoint.readyAt] using this
-  rw [w.time_next] at hr
-  have e : w.time s 6 = w.time s 0 + 6 * w.point.env.ΔAC := by
-    unfold time
-    push_cast
-    ring
-  refine ⟨honest_mono (t' := w.point.lookAhead w.ahead (w.time (s + 1) 2)) (le_min ?_ ?_) hr.1,
-    fun u hu hu' => hr.2 u (max_le ((w.time_nonneg s 0).trans hu) ?_) hu'⟩
-  · rw [w.time_next]
-    linarith
-  · exact hh
-  · linarith
+/-- **A block that arrives is taken.** If an honest node has a message that an honest node sent and
+that brings a block, it has taken the block, unless its root is against it. -/
+theorem took (hS : w.Sends) (hU : w.Unforged) {v u : V} {m : M} {b : B} {t D : Time}
+    (hb : w.brings m b) (hsent : w.log.sent v m t) (hv : w.point.HonestAt v t)
+    (hu : w.point.HonestAt u D) (hheld : w.log.Held w.point u m D) (hr : b ∈ w.rooted u D) :
+    b ∈ w.taken u D := by
+  obtain ⟨t', ht', hsr, -⟩ := hheld
+  have hu' := honest_mono ht' hu
+  obtain ⟨v', t₀, hs0, hv0, h0⟩ := sent_before hU (Or.inr ⟨b, hb⟩) hsent hv hsr hu'
+  exact hS.takes u t' m b v' t₀ hb hs0 hv0 h0 hsr hu' D ht' hr
 
 /-- **A slot is on time** if the network is prompt while its votes travel, and its voters outnumber
 the others. -/
@@ -179,7 +181,7 @@ theorem good_of_prompt (hS : w.Sends) (hU : w.Unforged) (ha : 0 ≤ w.ahead) {lo
     rw [w.time_succ] at this
     linarith
   refine ⟨onTime_of_prompt hS hU ha hp hlo ?_ hh hm, fun v hv u hu d h2 h5 x X hx => ?_,
-    fun x hx v hv => ?_⟩
+    fun v hv u hu d h2 h5 b hb hr => ?_, fun x hx v hv b hb hr => ?_⟩
   · have := w.time_mono s (show 2 ≤ 6 by omega)
     linarith
   · obtain ⟨m, t, hc, ht, hsent⟩ := hS.forwards s v hv d h2 h5 (x, X) hx
@@ -189,12 +191,21 @@ theorem good_of_prompt (hS : w.Sends) (hU : w.Unforged) (ha : 0 ≤ w.ahead) {lo
       (hhi' d (by omega)) h2' h3
     rw [← w.time_succ s d] at hheld
     exact admitted hS hU (by omega) (by omega) hc hsent hvt hu hheld
-  · obtain ⟨hq, hsent⟩ := hS.proposes (s + 1) x hx
+  · obtain ⟨m, t, hbr, ht, hsent, hvt⟩ := hS.hands v _ b hb
+    obtain ⟨-, h2', h3⟩ := awake_window hu (d := d) (by omega)
+    have hheld := hp v u m _ _ hsent hvt (hS.fastBlocks m b hbr)
+      (ht.trans (by linarith : w.time s d - 1 ≤ w.time s d)) (hlo' d (by omega)) (hhi' d (by omega))
+      h2' h3
+    rw [← w.time_succ s d] at hheld h2'
+    exact took hS hU hbr hsent hvt h2' hheld hr
+  · obtain ⟨hq, hsent, -⟩ := hS.proposes (s + 1) x hx
     obtain ⟨-, h2, h3⟩ := awake_window hv (d := 4) (by omega)
-    rw [w.time_next] at hq hsent
-    rw [w.time_next, w.time_succ]
-    exact hp x.1 v x.2 _ _ hsent hq (hS.fastProposals _ x hx) le_rfl (hlo' 4 (by omega))
-      (hhi' 4 (by omega)) h2 h3
+    have e : w.time (s + 1) 1 = w.time s 4 + w.point.env.ΔAC := by rw [w.time_next, w.time_succ]
+    have e0 : w.time (s + 1) 0 = w.time s 4 := w.time_next s 0
+    rw [e] at hr ⊢
+    rw [e0] at hq hsent
+    exact took hS hU hb hsent hq h2 (hp x.1 v x.2 _ _ hsent hq (hS.fastProposals _ x hx) le_rfl
+      (hlo' 4 (by omega)) (hhi' 4 (by omega)) h2 h3) hr
 
 omit [Fintype V] [DecidableEq V] in
 /-- A slot that the run reaches is counted within the horizon. -/

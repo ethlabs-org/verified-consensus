@@ -10,7 +10,8 @@ The voting chain speaks of slots: who votes in a slot, who is awake in it, and w
 Today's execution model speaks of times: which messages arrive by when (`CommLog`), and who is
 ready, awake or faulty at each time (`EnvPoint`). This file reads the first off the second, for any
 protocol with slots of 4 message delays. It knows no node state: what a vote is, which messages
-carry it and which votes a node has admitted are given.
+carry it and which votes a node has admitted are given, and so are the messages that bring a block,
+the blocks that a node has taken and those that it still takes.
 
 Slot `s` starts at time `4·Δ·s`. Votes are cast 1 delay into the slot, and it is counted 6 delays
 into it, which is 2 delays into the next. Who votes in a slot is read 2 delays into it, when the
@@ -44,6 +45,15 @@ structure World (V M B : Type) where
   carries : M → Nat → V → B → Prop
   /-- The votes of slot `s` that node `v` has admitted before `d` delays into it. -/
   seen : V → Nat → Nat → Set (V × B)
+  /-- The message brings this block, with the chain below it. Nodes pass blocks on like this. -/
+  brings : M → B → Prop
+  /-- The blocks that a node has taken by the end of a time. -/
+  taken : V → Time → Set B
+  /-- The blocks that extend the root of a node at the end of a time. A node refuses every other
+  block. -/
+  rooted : V → Time → Set B
+  /-- The validators that are selected to propose in a slot. -/
+  leader : Nat → Set V
   /-- The honest proposers of a slot, each with the message that carries its proposal. -/
   proposed : Nat → Set (V × M)
 
@@ -76,6 +86,10 @@ noncomputable def others (s : Nat) : Finset V :=
 def awake (s : Nat) : Set V :=
   {v | w.point.HonestAt v (w.time s 6) ∧ w.point.AwakeOnClosed v (w.time s 0) (w.time s 6)}
 
+/-- **A message that nodes pass on**: it carries a vote or brings a block. Today such a message
+bears the signature of the node that sends it. -/
+def Passes (m : M) : Prop := (∃ s x X, w.carries m s x X) ∨ ∃ b, w.brings m b
+
 /-- The transactions that users gave a node during slot `s`, while it was honest and awake
 (`Chain.Intake.asked`). -/
 def asked (v : V) (s : Nat) : Set Tx :=
@@ -99,9 +113,15 @@ structure Good (s : Nat) : Prop extends w.OnTime s where
   validator. -/
   relay : ∀ v ∈ w.awake s, ∀ u ∈ w.awake s, ∀ d, 2 ≤ d → d ≤ 5 →
     Chain.Backed (w.seen v s d) (w.seen u s (d + 1))
-  /-- The next slot's honest proposals arrive within a delay. -/
-  proposal : ∀ x ∈ w.proposed (s + 1), ∀ v ∈ w.awake s,
-    w.log.Held w.point v x.2 (w.time (s + 1) 1 - 1)
+  /-- The blocks that one awake node has, all have a delay later, unless their root is against
+  it. -/
+  blocks : ∀ v ∈ w.awake s, ∀ u ∈ w.awake s, ∀ d, 2 ≤ d → d ≤ 5 →
+    ∀ b ∈ w.taken v (w.time s d - 1), b ∈ w.rooted u (w.time s (d + 1) - 1) →
+      b ∈ w.taken u (w.time s (d + 1) - 1)
+  /-- The block of each honest proposal of the next slot is there within a delay, unless the
+  node's root is against it. -/
+  proposal : ∀ x ∈ w.proposed (s + 1), ∀ v ∈ w.awake s, ∀ b, w.brings x.2 b →
+    b ∈ w.rooted v (w.time (s + 1) 1 - 1) → b ∈ w.taken v (w.time (s + 1) 1 - 1)
 
 end World
 
