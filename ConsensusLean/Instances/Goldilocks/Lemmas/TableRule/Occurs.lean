@@ -49,7 +49,8 @@ theorem weighted_occurs (S : Setup) (A : ContractAssumptions S) (M : Mechanism)
         (reads rho).TxLive (delays rho K.params.catchUp) g 0
           (delays rho (K.params.latency cap i)) :=
     fun hn rho hv hc hf cap g hcap hg i hs hl =>
-      (goldilocks_sleepyLive S hS A rho hn hv cap g hcap hg i ⟨hs, fun _ => hf⟩ hl).resolve_right hc
+      (goldilocks_sleepyLive S hS (Obligations.sleepyNumbers S A) rho hn hv cap g hcap hg i
+        ⟨hs, fun _ => hf⟩ hl).resolve_right hc
   revert live
   refine of_compiled_led S (p := fun F L N => (∀ {E : Env V} (hn : 1 ≤ (pubOf E).n)
       (rho : Model.Run F E), rho.ExecutionValid → ¬ rho.HashCollision →
