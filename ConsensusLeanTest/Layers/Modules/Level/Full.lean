@@ -14,7 +14,7 @@ namespace Consensus.Layers.Modules.Full
 variable {V B : Type} [PartialOrder B] [OrderBot B] (weight : Nat → V → Nat) (k l : Nat)
 
 /-- The design. Locks last `l` slots. -/
-def design : Design V B := ⟨weigh weight, (slow k).upTo l⟩
+def design : Design V B := .simple (weigh weight) ((slow k).upTo l)
 
 /-- **The claims**: safety from the start and after an outage, progress in slots with one proposer,
 and survival of outages of less than `l` slots. -/

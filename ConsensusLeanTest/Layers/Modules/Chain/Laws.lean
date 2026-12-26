@@ -1,5 +1,5 @@
 module
-public import ConsensusLeanTest.Layers.Modules.Chain.Run
+public import ConsensusLeanTest.Layers.Modules.Chain.Reading
 
 @[expose] public section
 
@@ -40,15 +40,19 @@ def Fits (l : Nat) : Prop := ∀ r v, (∀ a b c : B, a ≤ c → b ≤ c → On
 def Rooted (k : Nat) : Prop := ∀ r v j s, ∀ X ∈ ρ r v j s, r.Rests k v j X
 
 /-- `k` results in a row for a block give a lock on it for `l` slots, as long as all vote for the
-block. The run follows design `D` and meets the condition `during`. -/
+block and nobody holds a lock against it. The run follows design `D` and meets the condition
+`during`. -/
 def Covers (D : Design V B) (during : Run V B → Prop) (k l : Nat) : Prop :=
   ∀ r : Run V B, r.Follows D → during r → ∀ v j s X, r.Rests k v j X → j + 2 ≤ s → s ≤ j + l →
-    (∀ t, j < t → t < s → r.AllVoteFor t X) → X ∈ ρ r v j s
+    (∀ t, j < t → t < s → r.AllVoteFor t X) →
+    (∀ t < s, ∀ u Y, r.Locked u t Y → OneChain X Y) → X ∈ ρ r v j s
 
-/-- While all vote for `C`, no lock is written against it, if one of the last `k` slots was good. -/
+/-- While all vote for `C`, no lock is written against it, if one of the last `k` slots was good and
+nobody wrote a lock against it before. -/
 def Steady (D : Design V B) (during : Run V B → Prop) (k : Nat) : Prop :=
-  ∀ r : Run V B, r.Follows D → during r → ∀ s j C, (∀ i, s < i → i ≤ j → r.AllVoteFor i C) →
-    (∃ i, s < i ∧ i ≤ j ∧ j < i + k ∧ r.Good D i) → ∀ v s', ∀ X ∈ ρ r v j s', OneChain C X
+  ∀ r : Run V B, r.Follows D → during r → r.Reading D → ∀ s j C,
+    (∀ i, s < i → i ≤ j → r.AllVoteFor i C) → (∃ i, s < i ∧ i ≤ j ∧ j < i + k ∧ r.Good D i) →
+    (∀ i < j, ∀ u s', ∀ Y ∈ r.locks u i s', OneChain C Y) → ∀ v s', ∀ X ∈ ρ r v j s', OneChain C X
 
 /-- What every lock rule must have, also beside others: locks are backed, shrink, fit, and are
 steady. -/

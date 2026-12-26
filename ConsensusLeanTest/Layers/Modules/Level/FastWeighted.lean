@@ -15,7 +15,8 @@ variable {V B : Type} [PartialOrder B] [OrderBot B] (weight : Nat → V → Nat)
   (committee : Nat → Set V) (k c : Nat)
 
 /-- The design. Half of the committee is half of its weight. -/
-def design : Design V B := ⟨weigh weight, (slow k).and (fast (weigh weight) committee c)⟩
+def design : Design V B := 
+  .simple (weigh weight) ((slow k).and (fast (weigh weight) committee c))
 
 /-- **The claims**, as with fast locks alone. -/
 def Claims : Prop := ∀ (V B : Type) [Finite V] [PartialOrder B] [OrderBot B]

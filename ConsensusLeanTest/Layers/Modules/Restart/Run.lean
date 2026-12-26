@@ -33,7 +33,7 @@ def remembered : LockRule V B := fun r v j s =>
   {X | (∃ Y, (j, Y) ∈ (memory c r.awake r.result v (s - 1)).locks ∧ X ≤ Y) ∧ s ≤ j + c.life}
 
 /-- The design of a chain whose nodes restart. -/
-def Code.restarting : Design V B := ⟨c.size, remembered c⟩
+def Code.restarting [OrderBot B] : Design V B := .simple c.size (remembered c)
 
 end Consensus.Layers.Modules.Node
 end

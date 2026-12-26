@@ -169,6 +169,8 @@ public import ConsensusLeanTest.Layers.Modules.Chain.CombineGlue
 public import ConsensusLeanTest.Layers.Modules.Chain.Glue
 public import ConsensusLeanTest.Layers.Modules.Chain.Laws
 public import ConsensusLeanTest.Layers.Modules.Chain.Obligations
+public import ConsensusLeanTest.Layers.Modules.Chain.Reading
+public import ConsensusLeanTest.Layers.Modules.Chain.ReadingGlue
 public import ConsensusLeanTest.Layers.Modules.Chain.Run
 public import ConsensusLeanTest.Layers.Modules.Chain.Terms
 public import ConsensusLeanTest.Layers.Modules.Feature.ChangingSet
@@ -179,6 +181,9 @@ public import ConsensusLeanTest.Layers.Modules.Feature.FastLocksGlue
 public import ConsensusLeanTest.Layers.Modules.Feature.Finality
 public import ConsensusLeanTest.Layers.Modules.Feature.FinalityGlue
 public import ConsensusLeanTest.Layers.Modules.Feature.FinalityObligations
+public import ConsensusLeanTest.Layers.Modules.Feature.Frames
+public import ConsensusLeanTest.Layers.Modules.Feature.FramesGlue
+public import ConsensusLeanTest.Layers.Modules.Feature.FramesObligations
 public import ConsensusLeanTest.Layers.Modules.Feature.GiveUp
 public import ConsensusLeanTest.Layers.Modules.Feature.GiveUpGlue
 public import ConsensusLeanTest.Layers.Modules.Feature.GiveUpObligations
@@ -210,6 +215,8 @@ public import ConsensusLeanTest.Layers.Modules.Level.FastWeighted
 public import ConsensusLeanTest.Layers.Modules.Level.FastWeightedGlue
 public import ConsensusLeanTest.Layers.Modules.Level.Final
 public import ConsensusLeanTest.Layers.Modules.Level.FinalGlue
+public import ConsensusLeanTest.Layers.Modules.Level.Framed
+public import ConsensusLeanTest.Layers.Modules.Level.FramedGlue
 public import ConsensusLeanTest.Layers.Modules.Level.Full
 public import ConsensusLeanTest.Layers.Modules.Level.FullGlue
 public import ConsensusLeanTest.Layers.Modules.Level.GivingUp

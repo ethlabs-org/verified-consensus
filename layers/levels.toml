@@ -175,3 +175,14 @@ obligations = ["ConsensusLeanTest.Layers.Modules.Chain.Obligations", "ConsensusL
 proof = ["ConsensusLeanTest.Layers.Modules.Chain.Glue", "ConsensusLeanTest.Layers.Modules.Feature.SlowLocksGlue", "ConsensusLeanTest.Layers.Modules.Level.PaperGlue", "ConsensusLeanTest.Layers.Modules.Restart.Link", "ConsensusLeanTest.Layers.Modules.Restart.Glue", "ConsensusLeanTest.Layers.Modules.Level.RestartsGlue"]
 features = []
 above = ["restart"]
+
+[[level]]
+name = "D1-framed"
+text = ["ConsensusLeanTest.Layers.Modules.Level.Framed"]
+obligations = ["ConsensusLeanTest.Layers.Modules.Chain.Obligations", "ConsensusLeanTest.Layers.Modules.Feature.SlowLocksObligations", "ConsensusLeanTest.Layers.Modules.Feature.ProposalsObligations", "ConsensusLeanTest.Layers.Modules.Feature.FinalityObligations", "ConsensusLeanTest.Layers.Modules.Feature.FramesObligations"]
+proof = ["ConsensusLeanTest.Layers.Modules.Chain.Glue", "ConsensusLeanTest.Layers.Modules.Chain.ReadingGlue", "ConsensusLeanTest.Layers.Modules.Feature.SlowLocksGlue", "ConsensusLeanTest.Layers.Modules.Feature.FinalityGlue", "ConsensusLeanTest.Layers.Modules.Feature.FramesGlue", "ConsensusLeanTest.Layers.Modules.Level.FramedGlue"]
+features = ["finality", "frames"]
+
+[[feature]]
+name = "frames"
+modules = ["ConsensusLeanTest.Layers.Modules.Feature.Frames"]

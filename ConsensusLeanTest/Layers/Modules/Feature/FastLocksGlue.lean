@@ -24,7 +24,7 @@ theorem sound (hs : ∀ s, Measure (size s)) (hck : c ≤ k) :
       obtain ⟨-, R', h3, h4⟩ := back i s Y hY
       obtain rfl := Option.some.inj (h1.symm.trans h3)
       exact tree _ _ _ h2 h4
-  steady r hr hf s j C hall h v s' X hX := by
+  steady r hr hf _ s j C hall h _ v s' X hX := by
     have hsj : s < j := let ⟨_, h1, h2, _⟩ := h; h1.trans_le h2
     obtain ⟨x, ⟨⟨Y, hY, hXY⟩, -⟩, hx⟩ :
         ∃ x ∈ support (r.seen v j 2) (r.seen v j 6) X, x ∈ r.voters j := by

@@ -33,7 +33,7 @@ structure TwoProposals.Rules (q : TwoProposals V B) (D : Design V B) (r : Run V 
       r.vote (s + 1) v = r.head (s + 1) v
   /-- **Proposing**: an honest proposer builds on its head, and lists the votes it has seen. -/
   proposes : ∀ s p P, (p, P) ∈ q.leaders (s + 1) → p ∈ r.awake s ∧
-    P.votes = r.seen p s 4 ∧ r.Head D p s P.votes P.parent
+    P.votes = r.seen p s 4 ∧ D.head r p s P.votes P.parent
 
 /-- A run of the chain with up to two proposers in a slot. -/
 structure CoLed (D : Design V B) where

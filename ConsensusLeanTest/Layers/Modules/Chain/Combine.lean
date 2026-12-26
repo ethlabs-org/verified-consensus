@@ -36,7 +36,7 @@ structure Offers (D : Design V B) (chain : R → Run V B) (p : Calm V B)
   votes : ∀ r v s C, (chain r).Confirms v s C →
     ((∃ g, p (chain r) g s) ∨ during (chain r) ∧
       ∃ m e, (chain r).Outage D k l m e ∧ s + k + 1 ≤ m) → ∀ s' > s, (chain r).AllVoteFor s' C
-  heads : (∀ X : B, {Y | Y ≤ X}.Finite) → ∀ r v s votes, ∃ H, (chain r).Head D v s votes H
+  heads : (∀ X : B, {Y | Y ≤ X}.Finite) → ∀ r v s votes, ∃ H, D.head (chain r) v s votes H
 
 end Consensus.Layers.Modules
 end

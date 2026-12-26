@@ -17,7 +17,8 @@ theorem claims (head : Chain.HeadExists) (start : Chain.SafeFromStart) (again : 
   have hD : ∀ s, Measure (D.size s) := fun _ => measure_ncard
   have safe := fun r : CoLed D => Slow.safe start again hk hD r.follows
   exact offers head survives hD (by omega) le_rfl (Slow.sound fits steady hk hD) Slow.covers
-    (·.follows) safe fun r => progress V B D _ hD r (safe r) calm_good
+    (·.follows) safe fun r => progress V B D _ hD r (safe r) (.simple hD r.follows)
+      (.simple hD r.follows _) calm_good
 
 end Consensus.Layers.Modules.TwoLeaders
 end
