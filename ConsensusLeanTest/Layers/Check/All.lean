@@ -18,6 +18,7 @@ public import ConsensusLeanTest.Layers.Check.TodayOutputRuns
 public import ConsensusLeanTest.Layers.Check.TodayRecovery
 public import ConsensusLeanTest.Layers.Check.TodayRenewal
 public import ConsensusLeanTest.Layers.Check.TodayRuns
+public import ConsensusLeanTest.Layers.Check.TodayWeights
 public import ConsensusLeanTest.Layers.Check.Walk
 public import ConsensusLeanTest.Layers.Combined.FastWeightsGlue
 public import ConsensusLeanTest.Layers.Combined.FullGlue
@@ -25,6 +26,7 @@ public import ConsensusLeanTest.Layers.Combined.NodeTodayGlue
 public import ConsensusLeanTest.Layers.Combined.NodeWeightsGlue
 public import ConsensusLeanTest.Layers.Combined.TodayCallsGlue
 public import ConsensusLeanTest.Layers.Combined.TodayGlue
+public import ConsensusLeanTest.Layers.Combined.TodayWeightsGlue
 public import ConsensusLeanTest.Layers.Epbs.Glue
 public import ConsensusLeanTest.Layers.Finality.Glue
 public import ConsensusLeanTest.Layers.ShortLocks.Glue
@@ -114,6 +116,12 @@ theorem today_ok : Today.Claims V B k c :=
 
 theorem todayOutput_ok : Today.OutputClaims V B k c :=
   Today.output_claims (numbersCount V) Today.outputFacts today_ok
+
+/-- Today's Goldilocks, counted by weight. -/
+theorem todayWeights_ok : TodayWeights.Accountable V B ∧ TodayWeights.Claims V B k c :=
+  ⟨TodayWeights.accountable TodayWeights.noDispute, TodayWeights.claims Framed.limitsWork chainWorks
+    fastWorks addsUpWithin Weights.weightsCount slowLocks_ok slowFair TwoProposers.twoProposalsOk
+    GiveUp.givingUpLowers GiveUp.givingUpKeeps TodayWeights.noDispute⟩
 
 /-- Today's Goldilocks, as nodes run it. -/
 theorem todayCalls_ok : TodayCalls.Claims V B k c := TodayCalls.claims TodayCalls.nodesRun today_ok

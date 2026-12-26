@@ -229,28 +229,12 @@ theorem claims {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {k c : Nat}
       exact hr.chain.stores v _ _ (by omega) (hN.blocks.2 hx.2.1)
   obtain ⟨s1, s2⟩ := G.safe
   obtain ⟨o1, o2⟩ := G.survives
-  refine ⟨⟨s1, fun _ => o1, fun _ m e v s C O hsm hX n hn u t _ b hb p => ?_, fun off => ?_⟩, s2, o2, fun _ => G.quick_live⟩
-  · obtain ⟨-, thr, -⟩ := G.outage O hsm hX
-    intro hF
-    rcases final u (n + 2) t (by omega) b hb p.1 p.2 hF with h0 | ⟨u, i, hi, X, hX, h1⟩
-    · exact Or.inr (h0.le.trans bot_le)
-    · exact one_down ht ((thr (n + 2) fun i a b => hn i a (by omega)).fit i hi u X hX) le_rfl h1
-  have reach := rootInReach V B f justified K _ r honest hr.finality hr.tied off
-  have hh := fun v s (S : Look V B) => framedHeads V B count rank (Φ v S.time) (if S.time = 4 * s + 5 then r.domain v s else Set.univ) (P.binds r v s S) s S hr.ranks (hf v _)
-    (reach v _) (fun W hW => hW.2.1) (G.binds_fit v s S)
-  have hH : ∀ {v s} {S : Look V B} {H}, r.Head P v s S H ↔ let L := (Φ v S.time).inside (if S.time = 4 * s + 5 then r.domain v s else Set.univ)
-      (byScore count rank L.cross L.stop s S).IsEnd (insert (Φ v S.time).root (P.binds r v s S)) H := fun {v s S H} => by
-    change (let L := forHead Φ r.domain v s S.time; (byScore count rank L.cross L.stop s S).IsEnd (insert L.root (P.binds r v s S)) H) ↔ _
-    have e : forHead Φ r.domain v s S.time = (Φ v S.time).inside (if S.time = 4 * s + 5 then r.domain v s else Set.univ) := by
-      unfold forHead; split
-      · rfl
-      · exact inside_univ.symm
-    rw [e]
-    exact Iff.rfl
-  refine ⟨⟨fun fin v s S _ => ?_, fun _ hg => hg.elim (fun h => h ▸ s1) False.elim, fun _ hg => hg.elim (fun h => h ▸ G.live) False.elim, fun _ => o1⟩, fun v s S H h1 => ?_⟩
-  · obtain ⟨H, h1⟩ := (hh v s S).1 (G.binds_finite fin v s S) (G.binds_one v s S)
-    exact ⟨H, hH.2 h1⟩
-  · exact ((hh v s S).2 H (hH.1 h1)).imp_right fun ⟨_, h3⟩ => ⟨trivial, h3⟩
+  refine ⟨limitsWork.finish hr.ranks rfl (fun _ => trivial) hf (rootInReach V B f justified K _ r honest hr.finality hr.tied) G.binds_fit (fun _ => G.binds_one) G.binds_finite (fun _ _ => id)
+    s1 G.live (fun _ => o1) fun _ m e v s C O hsm hX n hn u t _ b hb p hF => ?_, s2, o2, fun _ => G.quick_live⟩
+  obtain ⟨-, thr, -⟩ := G.outage O hsm hX
+  rcases final u (n + 2) t (by omega) b hb p.1 p.2 hF with h0 | ⟨u, i, hi, X, hX, h1⟩
+  · exact Or.inr (h0.le.trans bot_le)
+  · exact one_down ht ((thr (n + 2) fun i a b => hn i a (by omega)).fit i hi u X hX) le_rfl h1
 
 end Consensus.Layers.Optimistic
 end

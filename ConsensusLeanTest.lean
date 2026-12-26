@@ -220,6 +220,8 @@ public import ConsensusLeanTest.Layers.Check.TodayOutputRuns
 public import ConsensusLeanTest.Layers.Check.TodayRecovery
 public import ConsensusLeanTest.Layers.Check.TodayRenewal
 public import ConsensusLeanTest.Layers.Check.TodayRuns
+public import ConsensusLeanTest.Layers.Check.TodayWeights
+public import ConsensusLeanTest.Layers.Check.TodayWeightsRun
 public import ConsensusLeanTest.Layers.Check.Walk
 public import ConsensusLeanTest.Layers.Combined.FastWeights
 public import ConsensusLeanTest.Layers.Combined.FastWeightsGlue
@@ -243,6 +245,9 @@ public import ConsensusLeanTest.Layers.Combined.TodayObligations
 public import ConsensusLeanTest.Layers.Combined.TodayOutput
 public import ConsensusLeanTest.Layers.Combined.TodayOutputGlue
 public import ConsensusLeanTest.Layers.Combined.TodayRecovery
+public import ConsensusLeanTest.Layers.Combined.TodayWeights
+public import ConsensusLeanTest.Layers.Combined.TodayWeightsGlue
+public import ConsensusLeanTest.Layers.Combined.TodayWeightsObligations
 public import ConsensusLeanTest.Layers.Epbs.Blocks
 public import ConsensusLeanTest.Layers.Epbs.Glue
 public import ConsensusLeanTest.Layers.Epbs.Level
