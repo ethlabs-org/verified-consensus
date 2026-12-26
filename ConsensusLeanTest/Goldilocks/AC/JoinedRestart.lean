@@ -6,9 +6,9 @@ public import ConsensusLeanTest.Goldilocks.AC.Base
 /-! # Witnesses for F.1 (c) `JoinedAwake` and A0.7 `JoinedKeepsVotes` over a restart
 
 Both statements quantify over the restarts of a node that is joined after a call. The existing
-runs do not meet that quantifier with content: the tick run and the asleep run have no restart,
-and in `Goldilocks/Compose/Restart` the restart is the node's first cut, so the pools it erases are
-empty (A0.7's conclusion is vacuous there). Here the node holds a vote when it restarts.
+runs do not meet that quantifier with content: the one-tick runs have no restart, and in
+`Goldilocks/Compose/Restart` the restart is the node's first cut, so the pools it erases are empty
+(A0.7's conclusion is vacuous there). Here the node holds a vote when it restarts.
 
 On `Goldilocks/AC/Base`'s parameters (one validator `v0`, `Δ = 1`, `t_s = 4s`, `k = c = 2`, the
 genesis frame `Φ₀` inside `{genesis}`), the AC trace `trJR` (each post-state the call's literal
