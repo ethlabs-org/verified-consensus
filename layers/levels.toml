@@ -149,7 +149,7 @@ name = "today"  # all features of the available chain together
 text = ["ConsensusLeanTest.Layers.Combined.Today"]
 obligations = ["ConsensusLeanTest.Layers.Combined.TodayObligations", "ConsensusLeanTest.Layers.Combined.TodayRecovery"]
 proof = ["ConsensusLeanTest.Layers.Combined.TodayGlue"]
-features = ["fast-locks", "give-up", "finality", "limits", "walk"]
+features = ["fast-locks", "give-up", "finality", "limits", "walk", "two-proposers"]
 
 [[level]]
 name = "today-optimistic"  # a design: its obligations are not proved
@@ -157,7 +157,7 @@ above = ["today"]
 text = ["ConsensusLeanTest.Layers.Optimistic.Level"]
 obligations = ["ConsensusLeanTest.Layers.Optimistic.Obligations"]
 proof = []
-features = ["fast-locks", "give-up", "finality", "limits", "walk", "optimistic"]
+features = ["fast-locks", "give-up", "finality", "limits", "walk", "optimistic", "two-proposers"]
 
 [[detail]]
 level = "generic"

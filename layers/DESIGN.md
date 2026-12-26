@@ -4,8 +4,7 @@ A reader takes a short, simple protocol and trusts the claims about it. More det
 Goldilocks, are built from it in small steps. Three prototypes were built and compared on the same tasks
 (`layers/TEST.md`). This file fixes the structure that came out of it. The code is in `ConsensusLeanTest/Layers`.
 
-**State: the definitions of both layers are being settled.** No proof of today's library is ported before the gate below
-is passed.
+**State: the gate below is passed.** What is left is listed at the end.
 
 ## Two layers
 
@@ -86,14 +85,10 @@ with double voters. It is written as a list of parts, and no rule restates two p
 **Stop and rethink** if this needs the conclusion as an assumption, excludes such a run, or needs a stronger premise than
 today's certified statement.
 
-**State of the gate.** `Combined/Today`, its two runs and recovery are proved. An outside comparison with today's
-specification, rule by rule, found four readings that put some of today's runs outside the level. The gate is not passed
-until they are fixed:
-
-- With no majority a node writes down no result and no lock today. The level takes the root as the result.
-- A vote counts for or against a block only if its own block extends the node's current root.
-- The count moves old and new locks back by the limits only if there is a result.
-- A node may vote or propose and then sleep before the count.
+**The gate is passed.** `Combined/Today`, its two runs (`allAct`, `limitsAct`) and recovery are proved. An outside reader
+compared the level with today's specification rule by rule. It found four readings that put some of today's runs outside the
+level, and after they were fixed it found no more. This comparison was by reading. The proof that every run of today's nodes
+is a run of the level is the step from the engine, below.
 
 Left out on purpose: weights, and optimistic confirmation, which is stated and not proved.
 
@@ -102,6 +97,12 @@ this moment comes in a healthy run is a theorem of today's library, and the link
 
 ## Then
 
-In this order: optimistic confirmation; today's output, the common part of a stored record and the head; the step from today's engine
-(`layers/TODAY.md`); payloads on
-the combined level.
+In this order:
+
+1. Today's output, the common part of a stored record and the head (`layers/OUTPUT.md`), and optimistic confirmation
+   (`layers/OPTIMISTIC.md`).
+2. The step from today's engine (`layers/TODAY.md`), in two halves: from nodes with messages to `Combined/Today`, and from
+   the engine to such nodes. What the network and the nodes give is proved (`Slots`).
+3. Make the simplest level shorter. It has grown to about 300 lines of code, against rule 9, because the core that all levels
+   share now says when a node has a block, a root and a vote.
+4. Weights, and payloads on the combined level.
