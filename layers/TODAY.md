@@ -1,57 +1,88 @@
-# D3: which level a run of today's model maps to
+# The step from today's engine
 
-No Lean. The names below are in `ConsensusLean/Instances/Goldilocks`. I checked that they exist and read their
-statements, not whether their hypotheses hold in every setting where the map would need them.
+The claims of today's Goldilocks on paper (`Combined/Today`) hold for the engine once two steps are proved:
 
-**The level.** It does not exist yet. It joins D1 (frames), D2 (walk), S1 (giving up locks), E1 (fast locks) and E4 (the
-ballot), at the paper level. E4 is the right ballot, because today's walk may enter any block of the current slot on the
-head, while votes are taken from a proposal only if it is alone (`headEligible`, `OnlyProposal`). S2 and G2 would sit
-between, since today's restart keeps locks and drops votes and results (`restart_state`).
+1. **Nodes to paper**: `NodesRun` in `Combined/TodayCallsStep`. A run of nodes gives a run on paper.
+2. **Engine to nodes**: `EngineRuns` in `Slots/TodayRunObligations`. A run of today's engine gives a run of nodes.
 
-**Reading a run off `NodeState`.** Start from the AC trace of the run (`goldilocks_ac_projection`).
+Both are stated and not proved. `Combined/TodayNode` is the node model before this one. Its step to paper is proved, but a
+healthy run of the engine is not a good run there, so it goes when step 1 is proved again.
 
-| In a run of the level | In today's run |
+## One call here is one call of a handler today
+
+A node of `Combined/TodayCalls` changes its state with each call: a block, a vote, or a restart. At the end of each message
+delay it acts, if it is awake. All arguments over slots stay in step 1, and step 2 compares calls one by one.
+
+Today's proofs already list all handler calls of a run in their order (`simTraceAt`), and show that the engine makes exactly
+these (`simTraceAt_goldilocksRun`). So the run of nodes is read off this list, not off the engine.
+
+| Here | In today's run, with `D` the message delay |
 | --- | --- |
-| slot, delay `d` | time `4Δ·s + d·Δ`; the update of slot `s` is at `d = 6` |
-| blocks | the honest blocks `U` of the run, ordered by `Anc U` |
-| `seen v s d` | votes of pool `s` with a stamp up to `d`, each with its head's block |
-| `vote`, `voters`, `awake` | `CastAt`; honest members of the slot that cast; joined from the start of the slot until its update |
-| `result v s` | `saved s` right after the update (`saved_result`, `saved_after_update`) |
-| own locks | the live `locks` of the state at the vote's read point |
-| `Φ v s` | the frame of the call: `final = F`, `allowed` from `viableHeads` |
-| finality record `f` | the chain states `σ` of the FG store. `leaving` are the votes in `prog`: for the target, and timeouts that name the entry |
+| a block | its root. `a ≤ b` is ancestry among the blocks that honest nodes held, with genesis below all |
+| step `T` | the block that the node proposed at `(T-1)·D`, then the calls before `T·D`, then the tick at `T·D` |
+| a restart | in step `T` if it is after `(T-1)·D` and up to `T·D`: at the time of a tick it comes before the tick |
+| a vote that the node casts | the first vote call after the call or tick that cast it |
+| `known` | the blocks in the store, `F`, and `(h_j, J)` if `h_j > 0`. The greatest height is `h_max` |
+| `votes s` | the entries of pool `s`, with the step instead of the time |
+| `came` | the stamp of a block, for all times after the last restart |
+| `since` | the step of `restartTime`, and 0 if there was none |
+| `voted` | `votedSlot`, for slots after 0 |
+| `locks` | today's locks. Slow locks agree in the blocks that they lock, since today writes only the highest |
+| the keeper's `results` | `saved`, for the last `k` slots |
+| `record`, `justified` | the chain state `σ` of the block in any honest store: `h`, `(h_F, F)`, `(h_j, J)`, the attestations |
+| `proposal b` | slot, parent and listed votes of the block |
+| not here | `latestConfirmed` (see `OutputsRead`), the attestation pool, the slashing record, `mayVote`, queues |
 
-**The rules, and what would give them.**
+## Time and sleep
 
-| Rule | Fact today |
+- Today a stamp counts if it is before a boundary. Here a call counts if its step is up to the boundary. This is the same,
+  since the calls at the time of a tick come after it and belong to the next step.
+- A node that votes early is read when it votes, also in the middle of a delay (`Run.voting`). A block that came right
+  before its vote counts, and one right after does not. It may fall asleep afterwards. The paper level needs no change for
+  this: no rule in `Chain/Run` says that an early vote comes at a full delay (checked by reading; `NodesRun` will prove it).
+- A node that falls asleep keeps the calls that it had. After a tick that it missed, its next call is a restart. A restart
+  within a delay is a call like any other, so it cannot stay hidden.
+- After its compromise a node has no calls, as in the engine. After the end of the run no node is up.
+
+## Finality is valid: `BlocksValid`
+
+| Part of `Text.Valid` | Library |
 | --- | --- |
-| `tree`, `onParent` | `ACLocalRun.coherent`, `anc_total` |
-| `genuine`: one vote of a voter, not forged | `one_vote_per_slot`, `honest_pool_not_equivocator`, `msg_unforgeable` |
-| `keeps`, `joined`, `asleep` | `joined_keeps_votes`, `joined_awake`; for `asleep` none, it follows from how `awake` is read |
-| `results` | `getConfirmation` by definition, `majority_chain`, `getConfirmation_eq_of_upper` |
-| heads by a walk | `walkEnd_ghost`, `WalkEnd.unique`, `exists_isBest` |
-| locks at the vote | `lock_selection_candidate_provenance`, `slow_lock_saved`, `locks_move_back`, `live_locks_chain`. They say that a lock is *below* a written one. The level asks for the exact place: none |
-| `votes`, `proposes` | `tryVote_cast`, `voteBranchAt_spec`; for the proposal by definition of `acProposal` |
-| `Good` | `sync_projection` with `SyncAC` for messages and blocks. That voters outnumber the others is a premise of each setting |
-| heads agree in a good slot | `proposer_voters_agree`, `isBest_transfer` |
-| `Known`: `root` | `finalized_monotone`, `accepted_finality_cached`. That it is the highest finalized block of the node's chains: none |
-| `Known.limits` | `IsViable`, with one height of slack and the justified block |
-| `fromLocks`, `inTime` | `attest_source` and `att_unforgeable` give the source and the time. With deep sources the source is below the anchor and need not be a lock |
-| `Lawful` | proved from the rules of finality (`Check/Framed`), in place of the premise (K2) `heightLead` in `Compose.Clean` |
-| two thirds for a height | `FGParams.certified`, field `leaves`: a height is left by a quorum for its entry, also by a timeout (`timesOut`) |
+| the order is a tree | `honestBlocksAt_coherent`, `anc_total` |
+| one chain state for all stores | `σ_eq_honest_at` |
+| heights grow, a height is left with two thirds | `chain_invariants`, `height_step`, `LeavesBy.rows` |
+| a justified pair names a block of the chain and its height | `chain_invariants` |
+| a final pair has two thirds of both kinds | `FinalizesBy.rows` |
 
-**What the level still lacks.** In the order in which I would add them:
+## The pieces
 
-1. Done in `Framed`: the height rule with one height of slack and the justified block. Left out: only target votes can justify
-   a block, and a height that justifies nothing is left only after some time.
-2. A head that must go on to an allowed block. Today the walk continues without a majority until it reaches a viable head,
-   and votes stay inside the blocks received before the freeze (`voteDomain`).
-3. The expiry of fast locks. Today it adds up over earlier fast locks (`fastExpiry`), so `Writer.life` must depend on the
-   locks held.
-4. Optimistic confirmation: a second time in the slot at which locks are written and output is given.
-5. The output. Today it is the common part of a stored record and the head (`acConfirmed`), and not the result of a slot. This
-   changes `Confirms`, so every level.
-6. Done: votes for blocks that a node does not have (`Look`). They count as heard and support nothing.
+| Piece | Says | Needs | Start from |
+| --- | --- | --- | --- |
+| A `BlocksValid` | names form a valid tree | nothing | the table above |
+| B `StartAgrees`, `CallsAgree` | one call keeps two nodes in agreement | A | `CutStep`; `walkEnd_ghost`, `getConfirmation_eq_of_upper`, `live_locks_chain`, `sameExpiry` |
+| C `Messages` | sleep, one vote per voter, no forged finality votes | A | `simTraceAt_att_unforgeable`, `held_att_signed`, `one_vote_per_slot_at`, `Slots/Map.Members` |
+| D `ReadsAgree`, `EngineRuns` | nodes vote, propose and sign by the rules | A, B, C | `simTrace_cut_origin`, `released_vote_cast`, `createAtt_some`, `todaySigns` |
+| E `GoodRead`, `OutputsRead` | which slots are good, what users see | D | `TodayCasts`, `layers/OUTPUT.md` |
 
-The largest gap is not a feature but the exact place of locks: today's lemmas bound a lock from above, and the level computes
-it. I would weaken the level's rule to "some block that ..." before proving more about today's model.
+B is the largest. It splits into the three parts of `Agree`: blocks and finality (`SameKnown`), votes and times
+(`SameSeen`), locks and results (`SameLocks`). A, B and C can be proved at the same time, taking `Ordered` from A.
+
+## What stays out, as a condition on the run (`Clean`)
+
+- Optimistic confirmation is off, and quorums are today's `⌈2n/3⌉`.
+- The run follows the rules, no signature is forged, and no two observed headers have one digest.
+- The honest validators of the finality rules are those never compromised in the run.
+- The voters are read with a look-ahead of 4 delays or more. With a look-back it is 2 delays or more.
+
+The statements cover deep sources, committees, signing calendars and held attestations.
+
+## Open besides the proofs
+
+1. **The paper level votes for proposals that today's walk refuses.** `Follows.votes` lets the ballot pick any proposal on
+   the head. Today a voter whose head is a lock where it may not stop votes for this lock, and not for a proposal on it that
+   finality rules out. `TodayCalls` has today's rule (`State.open'`). `NodesRun` is false until the paper level has it too.
+2. **`World.OnTime` says nothing about a vote for a block whose parent the node lacks**, because `Today.rooted` looks only at
+   the store of the node. `GoodRead` therefore assumes `RootsWhole`.
+3. **An early voter that falls asleep right after its vote** has passed on what it had. `World.Good` does not say so, and
+   `GoodRead` assumes it (`EarlyPassOn`).
+4. That today's output also grows is not stated.
