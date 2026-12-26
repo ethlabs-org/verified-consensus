@@ -62,7 +62,9 @@ structure SameSeen (m : TodayCalls.State (protocol S rho hn c W η)) : Prop wher
   votes : ∀ s x X T, ((x, X), T) ∈ m.votes s ↔ ∃ t : Time,
     ((⟨rho.ownKey x, s, X.root⟩ : AC.Vote (Fintype.card V)), t) ∈ n.ac.entries s ∧
       time E T - E.ΔAC ≤ t ∧ t < time E T
-  came : ∀ a ∈ m.known.chains, ∀ T > m.since,
+  /-- Only for blocks at or above the root. After a restart today's node forgets the others, and no
+  rule asks when they came. -/
+  came : ∀ a ∈ m.known.chains, m.known.root ≤ a → ∀ T > m.since,
     m.came a ≤ T ↔ n.ac.blockStamp a.root < AC.ETime.of (time E T)
   since : m.since = 0 ∧ n.ac.restartTime = ⊥ ∨ ∃ t : Time, n.ac.restartTime = (t : WithBot Time) ∧
     time E m.since - E.ΔAC < t ∧ t ≤ time E m.since ∧ 0 < t
