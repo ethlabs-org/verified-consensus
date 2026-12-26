@@ -24,7 +24,7 @@ theorem goldilocks_continues : GoldilocksContinues := fun S hq A =>
   have : S.Stock := ⟨hq⟩
   (iff_compiled S fun _ L => Continues L (goldilocksAdvert A)).2
     (.of_healthy ((iff_compiled S fun _ L => HealthyCorrect L (goldilocksAdvert A)).1
-      ((Growing.goldilocks_correct.2 S hq).2 A).2.2) (handover_readySafe S A) (handover_txLive S A))
+      ((Growing.goldilocks_correct.2 S hq).2.2 A).2) (handover_readySafe S A) (handover_txLive S A))
 
 /-- **The hand-over regime of Goldilocks occurs** (`HandoverOccurs.of_causal`): a slot has one
 leader, the vote binding names one kind of committee, and slashing protection never fires. -/

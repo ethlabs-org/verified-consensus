@@ -48,7 +48,7 @@ time: the reader's store is reachable (`fg_reachable_at`), so its frame is well 
 theorem goldilocks_tips_at {cm : Time → Finset (Fin sp.n)} {proposer : Nat → Fin sp.n}
     {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)} {H : Time → Set (Fin sp.n)}
     {tr : GoldilocksTrace sp}
-    (hrun : (goldilocksRunInterface sp sign G).Run cm proposer dg H tr)
+    (hrun : (goldilocksRunInterface sp sign).Run cm proposer dg H tr)
     {y : Fin sp.n} {i : Nat} {t : Time} (ht0 : 0 ≤ t) (hle : ∀ k < i, tr.time k ≤ t)
     (hy : y ∈ H t) (s : Time) :
     (goldilocksNode sp).confirmed (tr.state y i).ac (Node.frame (tr.state y i)) s ∈
@@ -68,7 +68,7 @@ theorem goldilocks_tips_at {cm : Time → Finset (Fin sp.n)} {proposer : Nat →
 between the finalized root and the head (`goldilocks_tips_at`), hence in the FG tree. -/
 theorem goldilocks_localReadPoint
     {fgHold : Time} (C : ACCorrectLocal (goldilocksNode sp) (fun v => v.val) fgHold)
-    (hrun : GoldilocksRunData sp C.run sign G) : LocalReadPoint C where
+    (hrun : GoldilocksRunData sp C.run sign) : LocalReadPoint C where
   tips cm proposer dg H tr h b y i t hr := by
     rw [hrun.1] at h
     exact goldilocks_tips_at (cm := cm) ((goldilocksRunInterface_run_iff cm).mpr h) hr.2.2.1
