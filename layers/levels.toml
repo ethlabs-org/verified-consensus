@@ -3,3 +3,32 @@ name = "paper"
 text = ["ConsensusLeanTest.Refinement.Paper"]
 proof = ["ConsensusLeanTest.Refinement.PaperProof"]
 features = []
+
+# The generic layer: the claims alone, and with today's execution model.
+[[level]]
+name = "generic-claims"
+text = ["ConsensusLeanTest.Layers.Modules.Generic.Claims"]
+proof = ["ConsensusLeanTest.Layers.Modules.Generic.Transfer"]
+features = []
+
+[[level]]
+name = "generic-engine"
+text = ["ConsensusLeanTest.Layers.Modules.Generic.Engine", "ConsensusLeanTest.Layers.Modules.Generic.Occurs"]
+features = []
+
+# Slot-based protocols on the execution model; the proof links them to today's statement.
+[[level]]
+name = "slot-engine"
+text = ["ConsensusLeanTest.Layers.Modules.Slots.Draws"]
+proof = ["ConsensusLeanTest.Layers.Modules.Slots.Today"]
+features = []
+
+[[level]]
+name = "simplex"
+text = ["ConsensusLeanTest.Layers.Modules.Neutral.Simplex"]
+features = []
+
+[[level]]
+name = "longest-chain"
+text = ["ConsensusLeanTest.Layers.Modules.Neutral.LongestChain"]
+features = []
