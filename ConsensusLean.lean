@@ -552,11 +552,9 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.WriteDoma
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.StatusSelection
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.StockFacts
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.StockStatements
-public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.TableRule.Assembly
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.TableRule.ChangesOccur
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.TableRule.Effective
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.TableRule.FinalWindows
-public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.TableRule.HonestFinal
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.TableRule.Link
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.TableRule.Occurs
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.TableRule.QuorumFacts
@@ -580,7 +578,6 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.Nested
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.NonFraming
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.Proposes
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.Realizable
-public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Dynasty.Headline
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.JointRule.Headline
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Spec.CallLog
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Spec.ForkChoice
@@ -595,7 +592,6 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Econo
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Healing
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Inclusion
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.NetService
-public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.PayloadInclusion
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Protocol
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.ReadPoint
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Relayed
@@ -663,6 +659,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.NextProposalFullAvai
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.PayloadInclusion.Main
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.PaymentNonInterference.Main
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.TableRule.Main
+public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.TableRule.Requests
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.WaitingNoReleaseNoCharge.Main
 public import ConsensusLean.Instances.EpbsGoldilocks.Spec.AC
 public import ConsensusLean.Instances.EpbsGoldilocks.Spec.Ballots

@@ -52,8 +52,8 @@ private theorem delays_nonneg (n : Nat) : 0 ≤ delays rho n :=
   mul_nonneg (Int.natCast_nonneg _) E.ΔAC_pos.le
 
 /-- **The first good slot after `q`**, if one more delay fits in the run after its window. -/
-theorem GoodSlotsOn.block (hv : rho.ExecutionValid) {N : ℕ+} {a q : Time}
-    (h : GoodSlotsOn rho N a rho.horizon) (ha : max a 0 ≤ q)
+theorem GoodSlotsOn.block (hv : rho.ExecutionValid) {N : ℕ+} {a b q : Time}
+    (h : GoodSlotsOn rho N a b) (ha : max a 0 ≤ q) (hb : q + delays rho (4 * N) ≤ b)
     (hq : q + delays rho (4 * N) + E.ΔAC ≤ rho.horizon) :
     let r : (epbsSystem ep V).Run := ⟨E, rho⟩
     ∃ i B, GoodBlock r i B ∧ q < 4 * E.ΔAC * B.slot ∧
@@ -62,7 +62,7 @@ theorem GoodSlotsOn.block (hv : rho.ExecutionValid) {N : ℕ+} {a q : Time}
   have hΔ := E.ΔAC_pos
   have hq0 : 0 ≤ q := (le_max_right a 0).trans ha
   have hfit : q + delays rho (4 * N) ≤ rho.horizon := by linarith
-  obtain ⟨s, h1, h2, ⟨⟨k, hk⟩, hgood⟩, hblock, hc⟩ := h q ha hfit hfit
+  obtain ⟨s, h1, h2, ⟨⟨k, hk⟩, hgood⟩, hblock, hc⟩ := h q ha hb hfit
   have hs : 0 < s := Nat.pos_of_ne_zero fun h0 => by subst h0; simp at h1; linarith
   obtain ⟨hready, hhold⟩ := hgood k hk
   have hread : ReadyRead ep r (rho.key k) (4 * E.ΔAC * s) :=
@@ -95,7 +95,7 @@ theorem txLive_of_goodSlots (hv : rho.ExecutionValid) {s : Start} {a b : Time} {
   have h1 := le_max_left t a
   have hN := delays_nonneg (rho := rho) (4 * N)
   obtain ⟨i, B, hB, hlt, hle⟩ := hgood.block hv (q := max t a + 3 * E.ΔAC) (by linarith)
-    (by linarith)
+    (by linarith) (by linarith)
   refine hB.lists sleepyReadInputs sleepy svc ?_ ⟨t, hx, by linarith⟩
     (by change 4 * E.ΔAC * (B.slot : Time) + 10 * E.ΔAC ≤ d; linarith) ⟨by linarith, hh, hy⟩
   have h : 4 * E.ΔAC * (s.slot : Time) < 4 * E.ΔAC * B.slot := by linarith
@@ -123,45 +123,17 @@ theorem readyFrom_le_healFrom (ht : 3 * ep.fgSlots ≤ ep.timeout) (cap : Capabi
     max g 0 + ((epbsContract ep).params.heal cap X : Time) * E.ΔAC
   linarith
 
-section Healthy
-variable (ht : 3 * ep.fgSlots ≤ ep.timeout) {g : Time}
-  (run : RunHealthy (⟨E, rho⟩ : (epbsSystem ep V).Run) g) {X N : ℕ+}
-  (hgood : GoodSlotsOn rho N (readyFrom (epbsAdvert ep) rho g) rho.horizon)
-include ht run hgood
-
-/-- **Healthy liveness of the confirmed ledger**, if good slots recur. -/
-theorem txLive_healthy {cap : Capability} (hcap : cap = .available ∨ cap = .stable)
-    (hled : LedOn (epbsLeaders ep) (epbsAdvert ep) rho cap X (readyFrom (epbsAdvert ep) rho g)
-      rho.horizon) :
-    (reads rho).TxLive (delays rho (epbsAdvert ep).params.catchUp) .confirmed
-      (healFrom (epbsAdvert ep) rho cap X g) (delays rho (4 * N + 12)) := by
-  intro x t d hx hd hh y hy
-  have hΔ := E.ΔAC_pos
-  have hlat := delays_nonneg (rho := rho) (4 * N + 12)
-  have hr := readyFrom_le_healFrom (rho := rho) ht cap g X
-  have hr0 : 0 ≤ readyFrom (epbsAdvert ep) rho g := by
-    change 0 ≤ max g 0 + 19 * E.ΔAC + 1
-    linarith [le_max_right g 0]
-  have hd' : healFrom (epbsAdvert ep) rho cap X g ≤ d := by
-    have h : max t (healFrom (epbsAdvert ep) rho cap X g) + E.ΔAC + delays rho (4 * N + 12) ≤ d :=
-      hd
-    linarith [le_max_right t (healFrom (epbsAdvert ep) rho cap X g)]
-  obtain ⟨s, hs, sleepy, svc⟩ := exists_start_of_healthy resetHealBudgetSupply ht run hcap hy.1
-    hd' hh (by
-      rw [Correct.epbsLeaders_progress]
-      exact Blocks.PatternRecurrence.mono hled le_rfl (hd'.trans hh))
-  refine txLive_of_goodSlots run.clean.1 sleepy svc ?_ (hr0.trans hr)
-    (by rw [max_eq_left hr0]; exact hr) hgood x t d hx hd hh y hy
-  change 4 * E.ΔAC * (s.slot : Time) + 6 * E.ΔAC + 2 ≤ healFrom (epbsAdvert ep) rho cap X g at hs
-  linarith
-
-/-- **What is submitted in a healthy run is finalized in a payload**, if good slots recur: by the
-final deadline, the finalized block of a ready node builds on it. -/
-theorem final_payload (hled : LedOn (epbsLeaders ep) (epbsAdvert ep) rho .final X
+/-- **What is submitted in a healthy run is finalized in a payload**, if good slots recur
+from the heal point on until five delays before the deadline: by the final deadline, the finalized
+block of a ready node builds on it. -/
+theorem final_payload (ht : 3 * ep.fgSlots ≤ ep.timeout) {g : Time}
+    (run : RunHealthy (⟨E, rho⟩ : (epbsSystem ep V).Run) g) {X N : ℕ+} {a b : Time}
+    (hgood : GoodSlotsOn rho N a b) (ha : a ≤ healFrom (epbsAdvert ep) rho .final X g)
+    (hled : LedOn (epbsLeaders ep) (epbsAdvert ep) rho .final X
       (readyFrom (epbsAdvert ep) rho g) rho.horizon) {x : Tx} {t d : Time}
     (hx : rho.point.SubmittedToSome x t)
     (hd : max t (healFrom (epbsAdvert ep) rho .final X g) + E.ΔAC +
-      delays rho ((epbsTxAdvert ep N).params.latency .final X) ≤ d) (hh : d ≤ rho.horizon) {y : V}
+      delays rho ((epbsTxAdvert ep N).params.latency .final X) ≤ d) (hb : d ≤ b + 5 * E.ΔAC) (hh : d ≤ rho.horizon) {y : V}
     (hy : rho.point.Ready (delays rho (epbsAdvert ep).params.catchUp) y d) :
     let r : (epbsSystem ep V).Run := ⟨E, rho⟩
     ReadyRead ep r y d ∧ ∃ A ∈ HonestBlocks r, A.slot ≠ 0 ∧
@@ -195,7 +167,7 @@ theorem final_payload (hled : LedOn (epbsLeaders ep) (epbsAdvert ep) rho .final 
   have hy' : ReadyRead ep r y d := ⟨by linarith, hh, hy⟩
   refine ⟨hy', ?_⟩
   obtain ⟨i, B, hB, hlt, hle⟩ := hgood.block hv (q := max t heal + 3 * E.ΔAC)
-    (by rw [max_eq_left hr0]; linarith) (by linarith)
+    (max_le (by linarith) (by linarith)) (by linarith) (by linarith)
   -- the start before `B`, and the votes for its payload
   obtain ⟨st, hs, sleepy, svc⟩ := exists_start_of_healthy (cap := .available) (X := X)
     resetHealBudgetSupply ht run (.inl rfl) hy.1 (by change heal ≤ d; linarith) hh (by
@@ -240,6 +212,38 @@ theorem final_payload (hled : LedOn (epbsLeaders ep) (epbsAdvert ep) rho .final 
     ⟨t, hx, by linarith⟩ (hBA.trans hAF)
   exact ⟨D, hD, hD0, hxD, hz⟩
 
+section Healthy
+variable (ht : 3 * ep.fgSlots ≤ ep.timeout) {g : Time}
+  (run : RunHealthy (⟨E, rho⟩ : (epbsSystem ep V).Run) g) {X N : ℕ+}
+  (hgood : GoodSlotsOn rho N (readyFrom (epbsAdvert ep) rho g) rho.horizon)
+include ht run hgood
+
+/-- **Healthy liveness of the confirmed ledger**, if good slots recur. -/
+theorem txLive_healthy {cap : Capability} (hcap : cap = .available ∨ cap = .stable)
+    (hled : LedOn (epbsLeaders ep) (epbsAdvert ep) rho cap X (readyFrom (epbsAdvert ep) rho g)
+      rho.horizon) :
+    (reads rho).TxLive (delays rho (epbsAdvert ep).params.catchUp) .confirmed
+      (healFrom (epbsAdvert ep) rho cap X g) (delays rho (4 * N + 12)) := by
+  intro x t d hx hd hh y hy
+  have hΔ := E.ΔAC_pos
+  have hlat := delays_nonneg (rho := rho) (4 * N + 12)
+  have hr := readyFrom_le_healFrom (rho := rho) ht cap g X
+  have hr0 : 0 ≤ readyFrom (epbsAdvert ep) rho g := by
+    change 0 ≤ max g 0 + 19 * E.ΔAC + 1
+    linarith [le_max_right g 0]
+  have hd' : healFrom (epbsAdvert ep) rho cap X g ≤ d := by
+    have h : max t (healFrom (epbsAdvert ep) rho cap X g) + E.ΔAC + delays rho (4 * N + 12) ≤ d :=
+      hd
+    linarith [le_max_right t (healFrom (epbsAdvert ep) rho cap X g)]
+  obtain ⟨s, hs, sleepy, svc⟩ := exists_start_of_healthy resetHealBudgetSupply ht run hcap hy.1
+    hd' hh (by
+      rw [Correct.epbsLeaders_progress]
+      exact Blocks.PatternRecurrence.mono hled le_rfl (hd'.trans hh))
+  refine txLive_of_goodSlots run.clean.1 sleepy svc ?_ (hr0.trans hr)
+    (by rw [max_eq_left hr0]; exact hr) hgood x t d hx hd hh y hy
+  change 4 * E.ΔAC * (s.slot : Time) + 6 * E.ΔAC + 2 ≤ healFrom (epbsAdvert ep) rho cap X g at hs
+  linarith
+
 /-- **Healthy liveness of the finalized ledger**, if good slots recur. -/
 theorem txLive_final (hled : LedOn (epbsLeaders ep) (epbsAdvert ep) rho .final X
       (readyFrom (epbsAdvert ep) rho g) rho.horizon) :
@@ -247,7 +251,9 @@ theorem txLive_final (hled : LedOn (epbsLeaders ep) (epbsAdvert ep) rho .final X
       (healFrom (epbsAdvert ep) rho .final X g)
       (delays rho ((epbsTxAdvert ep N).params.latency .final X)) := by
   intro x t d hx hd hh y hy
-  obtain ⟨hy', A, hA, h0, hxA, hF⟩ := final_payload ht run hgood hled hx hd hh hy
+  obtain ⟨hy', A, hA, h0, hxA, hF⟩ := final_payload ht run hgood
+    (readyFrom_le_healFrom ht .final g X) hled hx hd
+    (hh.trans (le_add_of_nonneg_right (mul_nonneg (by norm_num) E.ΔAC_pos.le))) hh hy
   exact mem_finalized_of_payload run.clean hA h0 hy' hF hxA
 
 end Healthy
