@@ -580,6 +580,9 @@ theorem shows_all {m v t C} (e : slotAt t = m + 1) (hv : (q.display r (goldilock
 /-- **The output has all that was confirmed**, at a count or early. -/
 theorem hasAll : (q.display r (goldilocks k c committee rank Φ dom q) head).HasAll (q.either (q.outcome (wide k c committee rank Φ dom q) r)) life g := by
   intro s u C hs hC v t h1 hv ht h2
+  change s < slotAt t at h1
+  change s + 1 < slotAt t ∨ _ at h2
+  have ht : (q.outcome (wide k c committee rank Φ dom q) r).Settled life g (slotAt t) := ht
   have T := D.round s hs
   have kn : Carried (wide k c committee rank Φ dom q) q r s C ∨ r.Found s C := hC.elim T.confirmed fun ⟨w, hw, h⟩ => Or.inl (Or.inr ⟨u, w, hw, h⟩)
   obtain ⟨m, e⟩ : ∃ m, slotAt t = m + 1 := ⟨slotAt t - 1, by omega⟩
@@ -602,6 +605,8 @@ theorem atOnce {v s C t} (hs : (q.outcome (wide k c committee rank Φ dom q) r).
 /-- **The output is live.** -/
 theorem live' : (q.display r (goldilocks k c committee rank Φ dom q) head).Live (q.either (q.outcome (wide k c committee rank Φ dom q) r)) life g := by
   intro s p Q h1 h2 _ v t h4 h5 h6
+  change s + 1 < slotAt t at h4
+  have h6 : (q.outcome (wide k c committee rank Φ dom q) r).Settled life g (slotAt t) := h6
   obtain ⟨n, e⟩ : ∃ n, slotAt t = n + 1 := ⟨slotAt t - 1, by omega⟩
   have hn : (q.outcome (wide k c committee rank Φ dom q) r).Settled life g n := D.between h1 h6 (by omega) (by omega)
   have conf : r.Confirms (wide k c committee rank Φ dom q) v n Q.block := (round_claims D.round).2.2 s p Q h1 h2 trivial n (by omega) (fun i a b => h6.1 i (by have := h1.2.1; omega) (by omega)) v (D.reader_before h5 e)
@@ -1012,6 +1017,7 @@ theorem Shown.survives {head : V → Nat → B} (D : Shown k c committee rank Φ
   constructor
   · -- after the first good slot
     intro v t h5 h6 h7
+    change e < slotAt t at h5
     obtain ⟨p, ep⟩ : ∃ p, slotAt t = p + 1 := ⟨slotAt t - 1, by omega⟩
     have good : ∀ i, e ≤ i → i ≤ slotAt t → (q.outcome (wide k c committee rank Φ dom q) r).good i := h6
     have Th := thr (slotAt t + 1) fun i a b => good i a (by omega)
@@ -1045,6 +1051,8 @@ theorem Shown.survives {head : V → Nat → B} (D : Shown k c committee rank Φ
         exact ht _ _ _ (result_has h G.counted qr hgp.toOnTime (hA p' (by omega) (by omega)) hu hR) h3
   · -- during the outage
     intro v ha t h5 h6 h7 E hE
+    change m < slotAt t at h5
+    change slotAt t ≤ e at h6
     have h7 : slotAt (t + 1) + 1 ≤ e + 1 := h7
     have Th := thr (e + 1) fun i a b => by omega
     have part : ∀ {Y}, OneChain C Y → E ≤ Y → OneChain C E := fun h3 h4 => one_down ht h3 le_rfl h4

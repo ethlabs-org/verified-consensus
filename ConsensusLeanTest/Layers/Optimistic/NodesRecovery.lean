@@ -28,9 +28,19 @@ structure NodesRenewed (g H a : Nat) : Prop where
   raised : ∃ v, ∃ X ∈ (nodes k c committee x).keeper.binds (r.state v (4 * a + 2)).locks a,
     H < x.record.height X
 
-/-- **Recovery.** From the slot on in which the chain is renewed it is safe and live as long as the
-slots stay good, and finality stays with it. What is shown early is safe too, and fast from the next
-slot on. -/
+/-- **The chain has recovered in slot `a`**, as `TodayCalls.Run.Recovered`: from there on it is safe
+and live as long as the slots stay good, and finality stays with it. What is shown early is safe
+too, and fast from the next slot on. -/
+structure NodesRecovered (a : Nat) : Prop where
+  safe : (outcome r).Safe 1 a
+  live : (outcome r).Live 1 a
+  quickSafe : (writes r).Safe (outcome r) 1 a
+  quickLive : (writes r).Live (fun _ A => A.ncard) committee (outcome r) 1 (a + 1)
+  final : ∀ v s C, (outcome r).Settled 1 a s → (outcome r).confirms v s C →
+    ∀ n, (outcome r).GoodFrom a n → ∀ u, ∀ t ≤ 4 * n + 10, ∀ b ∈ (r.state u t).known.chains, ∀ p,
+      x.record.final b = some p → OneChain C p.2
+
+/-- **Recovery.** From the slot on in which the chain is renewed, it has recovered. -/
 def NodesRecover (V B : Type) [PartialOrder B] [OrderBot B] (k c : Nat) : Prop :=
   ∀ (committee : Nat → Set V) (x : Text V B) (r : TodayCalls.Run (nodes k c committee x))
     (finals : V → Nat → Set (Nat × B)) (g H a : Nat),
@@ -38,13 +48,7 @@ def NodesRecover (V B : Type) [PartialOrder B] [OrderBot B] (k c : Nat) : Prop :
       3 * r.honestᶜ.ncard < 2 * Nat.card V →
         (∀ s, 2 * (r.others s).ncard < (committee s).ncard) →
           3 * {v | x.record.Offends v}.ncard < Nat.card V → NodesRenewed r g H a →
-            let o := outcome r
-            let q := writes r
-            o.Safe 1 a ∧ o.Live 1 a ∧ q.Safe o 1 a ∧
-              q.Live (fun _ A => A.ncard) committee o 1 (a + 1) ∧
-                ∀ v s C, o.Settled 1 a s → o.confirms v s C → ∀ n, o.GoodFrom a n → ∀ u,
-                  ∀ t ≤ 4 * n + 10, ∀ b ∈ (r.state u t).known.chains, ∀ p,
-                    x.record.final b = some p → OneChain C p.2
+            NodesRecovered r a
 
 end Consensus.Layers.Optimistic
 end

@@ -63,6 +63,8 @@ theorem shows_root {v : V} {t : Nat} (hv : d.reads v t) : d.Shows v t (d.root v 
 
 /-- **The output has all that was confirmed**: from safety, and the facts about heads. -/
 theorem hasAll (hh : d.Heads o life g) (hs : o.Safe life g) : d.HasAll o life g := by
+  unfold HasAll
+  simp only [h.slot]
   intro s u C h1 h2 v t h3 h4 h5 h6
   obtain ⟨n, hn⟩ : ∃ n, slotAt t = n + 1 := ⟨slotAt t - 1, by omega⟩
   have hv : v ∈ o.awake n := by simpa [hn] using h.reader v t h4 (by omega)
@@ -84,13 +86,16 @@ theorem hasAll (hh : d.Heads o life g) (hs : o.Safe life g) : d.HasAll o life g 
 theorem live (hh : d.Heads o life g) (hs : o.Safe life g) {progress : Nat → Prop}
     (hl : o.Live life g progress) :
     d.Live o life g progress := by
+  unfold Live
+  simp only [h.slot]
   intro s p Q h1 h2 h3 v t h4 h5 h6
   obtain ⟨n, hn⟩ : ∃ n, slotAt t = n + 1 := ⟨slotAt t - 1, by omega⟩
   have hv : v ∈ o.awake n := by simpa [hn] using h.reader v t h5 (by omega)
   have s1 := h1.2
   have conf := hl s p Q h1 h2 h3 n (by omega) (fun i a b => h6.1 i (by omega) (by omega)) v hv
-  exact h.hasAll hh hs n v Q.block ⟨fun i a b => h6.1 i a (by omega), by omega, by omega⟩ conf v t
-    (by omega) h5 h6 (Or.inr conf)
+  have := h.hasAll hh hs n v Q.block ⟨fun i a b => h6.1 i a (by omega), by omega, by omega⟩ conf v t
+  rw [h.slot] at this
+  exact this (by omega) h5 h6 (Or.inr conf)
 
 /-- **What makes an output safe**: whatever is in a record is part of the root too, or all votes
 extend it from then on. -/
@@ -98,6 +103,8 @@ theorem safe_of (hh : d.Heads o life g) {first : Nat}
     (source : ∀ u t, first ≤ slotAt t → d.reads u t → o.Settled life g (slotAt t) →
       ∀ C ≤ d.kept u t, C ≤ d.root u t ∨
         ∀ n ≥ slotAt t, o.Settled life g n → o.AllVoteFor n C) : d.Safe o life g first := by
+  unfold Safe
+  simp only [h.slot]
   -- everybody votes for it from then on
   have all : ∀ u t C, first ≤ slotAt t → d.reads u t → o.Settled life g (slotAt t) →
       d.Shows u t C → ∀ n ≥ slotAt t, o.Settled life g n → o.AllVoteFor n C := by
@@ -199,6 +206,8 @@ theorem fresh_of_leader {progress : Nat → Prop} (hl : o.Live life g progress) 
 /-- **The output survives an outage.** -/
 theorem survives (ht : d.Through o k life) (hs : o.Safe life 0) (hv : o.Survives k life) :
     d.Survives o k life := by
+  unfold Survives
+  simp only [h.slot]
   intro m e u t₀ C O h1 h2
   rw [h.next] at h1
   have short := O.short
@@ -268,6 +277,7 @@ theorem Run.display_rules {r : Run V B} {P : Parts V B} (hc : Counts P.size) (hr
     (above : ∀ v t, (r.display P head).reads v t → P.root v t ≤ head v t) :
     (r.display P head).Rules (r.outcome P) where
   tree := hr.tree
+  slot := rfl
   closed := Run.closed hr
   someone s hs := by
     by_contra hn

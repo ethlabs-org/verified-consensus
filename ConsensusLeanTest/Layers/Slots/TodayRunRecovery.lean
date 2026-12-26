@@ -1,7 +1,8 @@
 module
 public import ConsensusLeanTest.Layers.Combined.TodayCallsRecovery
+public import ConsensusLeanTest.Layers.Optimistic.NodesRecovery
 public import ConsensusLeanTest.Layers.Slots.TodayRenewal
-public import ConsensusLeanTest.Layers.Slots.TodayRunObligations
+public import ConsensusLeanTest.Layers.Slots.TodayRunSwitch
 
 @[expose] public section
 
@@ -52,41 +53,61 @@ def InTime (A : ContractAssumptions S) (X : (goldilocksAdvert A).Idx) (gst : Tim
 
 /-- The run of nodes, with the catch-up of today's healthy readers and no look-back. The look-ahead
 `W` says who counts among the others: a member that turns faulty this soon after its vote. -/
-noncomputable abbrev healthyRun [Ordered S rho hn] (A : ContractAssumptions S) (W : Time) :
-    TodayCalls.Run (protocol S rho hn (delays rho (goldilocksAdvert A).params.catchUp) W 0) :=
-  run S rho hn (delays rho (goldilocksAdvert A).params.catchUp) W 0
+noncomputable abbrev healthyRun [Ordered S rho hn] (A : ContractAssumptions S) (W : Time)
+    (on : Bool := false) :
+    TodayCalls.Run (protocol S rho hn (delays rho (goldilocksAdvert A).params.catchUp) W 0 on) :=
+  run S rho hn (delays rho (goldilocksAdvert A).params.catchUp) W 0 on
+
+section
+variable {S rho hn} [Ordered S rho hn] {c W η : Time}
+
+/-- **The run of nodes is renewed in slot `a`**, with either setting. With optimistic confirmation
+the good slots are those of `outcomeOf`, and the lock can be an optimistic one of slot `a`. -/
+def RenewedIn : (on : Bool) → TodayCalls.Run (protocol S rho hn c W η on) → (g H a : Nat) → Prop
+  | false, r => r.Renewed
+  | true, r => Optimistic.NodesRenewed r
+
+/-- **The run of nodes has recovered in slot `a`**, with either setting: from there on it is safe
+and live as long as the slots stay good, and finality stays with it. With optimistic confirmation,
+what is shown early is safe too, and fast from the next slot on (`Optimistic.NodesRecovered`). -/
+def RecoveredFrom : (on : Bool) → TodayCalls.Run (protocol S rho hn c W η on) → (a : Nat) → Prop
+  | false, r => r.Recovered
+  | true, r => Optimistic.NodesRecovered r
+
+end
 
 /-- **The slots of a healthy run are good**, from `s₀` on, as far as the run reaches. -/
-def HealthyGood : Prop := ∀ [Ordered S rho hn] (A : ContractAssumptions S)
-  (X : (goldilocksAdvert A).Idx) (gst W : Time) (s₀ : Nat), Clean S rho → 4 * E.ΔAC ≤ W →
+def HealthyGood (on : Bool := false) : Prop := ∀ [Ordered S rho hn] (A : ContractAssumptions S)
+  (X : (goldilocksAdvert A).Idx) (gst W : Time) (s₀ : Nat), Clean S rho on → 4 * E.ΔAC ≤ W →
     LedRun S rho A X gst s₀ → ∀ s ≥ s₀, time E (4 * s + 6) ≤ rho.horizon →
-      (healthyRun S rho hn A W).outcome.good s
+      (outcomeOf on (healthyRun S rho hn A W on)).good s
 
 /-- **A healthy run of today's engine is renewed in time**, as a run of nodes. -/
-def EngineRenews : Prop := ∀ [Ordered S rho hn] (A : ContractAssumptions S)
-  (X : (goldilocksAdvert A).Idx) (gst W : Time) (s₀ : Nat), Clean S rho → 4 * E.ΔAC ≤ W →
+def EngineRenews (on : Bool := false) : Prop := ∀ [Ordered S rho hn] (A : ContractAssumptions S)
+  (X : (goldilocksAdvert A).Idx) (gst W : Time) (s₀ : Nat), Clean S rho on → 4 * E.ΔAC ≤ W →
     LedRun S rho A X gst s₀ →
-      ∃ H a, InTime S rho A X gst s₀ a ∧ (healthyRun S rho hn A W).Renewed s₀ H a
+      ∃ H a, InTime S rho A X gst s₀ a ∧ RenewedIn on (healthyRun S rho hn A W on) s₀ H a
 
 /-- **Few validators offend in a healthy run**, and more than a third stay honest. -/
-def FewOffend : Prop := ∀ [Ordered S rho hn] (A : ContractAssumptions S) (gst W : Time),
-  Clean S rho → Healthy (shapeLeaders S) (goldilocksAdvert A) rho gst →
+def FewOffend (on : Bool := false) : Prop := ∀ [Ordered S rho hn] (A : ContractAssumptions S)
+  (gst W : Time),
+  Clean S rho on → Healthy (shapeLeaders S) (goldilocksAdvert A) rho gst →
     3 * {v | (text S rho hn).record.Offends v}.ncard < Nat.card V ∧
-      3 * (healthyRun S rho hn A W).honestᶜ.ncard < 2 * Nat.card V
+      3 * (healthyRun S rho hn A W on).honestᶜ.ncard < 2 * Nat.card V
 
 /-- **A healthy run of today's engine recovers in time.** By the heal point there is a slot `a` from
 which on it is safe and live, and all slots that the run reaches are good. No premise speaks of good
 slots, locks or heights.
 
-**Narrower than today's certified statement:** `Clean` leaves out the healthy runs with optimistic
-confirmation on, which the certified statement covers. And `Live` is about proposals, not yet about
+**Narrower than today's certified statement:** `Live` is about proposals, not yet about
 transactions: it says that the block of a sole honest leader gets confirmed. That such leaders come,
 and with them the transactions of users, is `EngineLive` in `TodayRunRecoveryLive`. -/
-def EngineRecovers : Prop := ∀ (A : ContractAssumptions S) (X : (goldilocksAdvert A).Idx)
-  (gst W : Time) (s₀ : Nat), Clean S rho → 4 * E.ΔAC ≤ W → LedRun S rho A X gst s₀ →
-    ∃ _ : Ordered S rho hn, let r := healthyRun S rho hn A W
-      ∃ a, InTime S rho A X gst s₀ a ∧ r.Recovered a ∧
-        ∀ s ≥ a, time E (4 * s + 6) ≤ rho.horizon → r.outcome.good s
+def EngineRecovers (on : Bool := false) : Prop := ∀ (A : ContractAssumptions S)
+  (X : (goldilocksAdvert A).Idx) (gst W : Time) (s₀ : Nat), Clean S rho on → 4 * E.ΔAC ≤ W →
+    LedRun S rho A X gst s₀ →
+    ∃ _ : Ordered S rho hn, let r := healthyRun S rho hn A W on
+      ∃ a, InTime S rho A X gst s₀ a ∧ RecoveredFrom on r a ∧
+        ∀ s ≥ a, time E (4 * s + 6) ≤ rho.horizon → (outcomeOf on r).good s
 
 end Consensus.Layers.Slots.TodayRun
 end

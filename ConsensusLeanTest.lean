@@ -335,6 +335,7 @@ public import ConsensusLeanTest.Layers.Optimistic.Level
 public import ConsensusLeanTest.Layers.Optimistic.Nodes
 public import ConsensusLeanTest.Layers.Optimistic.NodesGlue
 public import ConsensusLeanTest.Layers.Optimistic.NodesLevel
+public import ConsensusLeanTest.Layers.Optimistic.NodesOutput
 public import ConsensusLeanTest.Layers.Optimistic.NodesRecovery
 public import ConsensusLeanTest.Layers.Optimistic.NodesRecoveryProof
 public import ConsensusLeanTest.Layers.Optimistic.NodesStep

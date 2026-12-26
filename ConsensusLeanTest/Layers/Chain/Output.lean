@@ -26,19 +26,23 @@ def slotAt (t : Nat) : Nat := (t - 2) / 4
 
 /-! ## The definition -/
 
-/-- What the output of the nodes is made of. Times are in delays from the start of slot 0. -/
-structure Display (V B : Type) where
+/-- What the output of the nodes is made of, at each time `T` at which somebody can ask. On paper
+these are full delays from the start of slot 0. Nodes can be asked between two calls too
+(`Optimistic/NodesOutput`). -/
+structure Display (V B : Type) (T : Type := Nat) where
   /-- The stored block of a node. -/
-  record : V → (time : Nat) → B
-  head : V → (time : Nat) → B
-  root : V → (time : Nat) → B
+  record : V → (time : T) → B
+  head : V → (time : T) → B
+  root : V → (time : T) → B
   /-- The blocks that the node has. Those that extend its root are its tree. -/
-  has : V → (time : Nat) → Set B
+  has : V → (time : T) → Set B
   /-- Who is asked: nodes that are awake, and were so when they counted the slot before. -/
-  reads : V → (time : Nat) → Prop
+  reads : V → (time : T) → Prop
+  /-- The slot whose votes give the head. -/
+  slot : (time : T) → Nat
   /-- All that is shown at a time comes from votes of slots before this one. By default a node shows
   nothing before it counts the slot. -/
-  next : (time : Nat) → Nat := slotAt
+  next : (time : T) → Nat := slot
 
 /-- A block is in the tree of a node with these blocks and this root. -/
 def InTree (has : Set B) (root E : B) : Prop := E ∈ has ∧ root ≤ E
@@ -49,14 +53,14 @@ noncomputable def orRoot (has : Set B) (root E : B) : B := if InTree has root E 
 
 namespace Display
 
-variable (d : Display V B)
+variable {T : Type} (d : Display V B T)
 
 /-- The record that counts at time `t`. -/
-noncomputable def kept (v : V) (t : Nat) : B :=
+noncomputable def kept (v : V) (t : T) : B :=
   orRoot (d.has v t) (d.root v t) (d.record v t)
 
 /-- **The output.** Node `v` shows `C` at time `t` if both its record and its head extend `C`. -/
-def Shows (v : V) (t : Nat) (C : B) : Prop := C ≤ d.kept v t ∧ C ≤ d.head v t
+def Shows (v : V) (t : T) (C : B) : Prop := C ≤ d.kept v t ∧ C ≤ d.head v t
 
 end Display
 
@@ -88,12 +92,16 @@ noncomputable def Run.display [OrderBot B] (r : Run V B) (P : Parts V B) (head :
   has := r.has
   reads v t := v ∈ r.up (slotAt t) (t - 4 * slotAt t) ∧
     (0 < slotAt t → v ∈ r.awake (slotAt t - 1))
+  slot := slotAt
 
 /-! ## What the claims need to know -/
 
 namespace Display
 
-variable (d : Display V B) (o : Outcome V B)
+variable (o : Outcome V B)
+
+section
+variable (d : Display V B)
 
 /-- **Facts about records**, in every run, whatever the network does. -/
 structure Rules [OrderBot B] : Prop where
@@ -104,6 +112,7 @@ structure Rules [OrderBot B] : Prop where
   /-- A record is a block that the node confirmed. -/
   stored : ∀ v t, d.record v t = ⊥ ∨ ∃ j < slotAt t, o.confirms v j (d.record v t)
   same : ∀ v t t', slotAt t = slotAt t' → d.record v t = d.record v t'
+  slot : d.slot = slotAt
   next : d.next = slotAt
   /-- Right after a count, all that the node confirmed in it is part of the record that counts. -/
   gets : ∀ v s C, o.confirms v s C → C ≤ d.kept v (4 * s + 6)
@@ -135,45 +144,49 @@ structure Through [OrderBot B] (k life : Nat) : Prop where
   voted : ∀ m e u s C, o.Outage k life m e → s + k + 1 ≤ m → o.confirms u s C →
     ∀ v t, e < slotAt t → o.GoodFrom e (slotAt t) → d.reads v t → C ≤ d.head v t
 
+end
+
 /-! ## The claims -/
+
+variable {T : Type} [Preorder T] (d : Display V B T)
 
 /-- **The output is safe** at times of slot `first` and later, as long as the slots stay good from
 `g` on. What a reader sees is on one chain with what any other sees at any time. The same reader
 sees it at all later times, and every reader sees it once it has counted the slot from which it can
 come (`Display.next`) and the one after. -/
 def Safe (life g first : Nat) : Prop :=
-  ∀ u t C, first ≤ slotAt t → d.reads u t → o.Settled life g (slotAt t) → d.Shows u t C →
-    (∀ v t' C', first ≤ slotAt t' → d.reads v t' → o.Settled life g (slotAt t') →
+  ∀ u t C, first ≤ d.slot t → d.reads u t → o.Settled life g (d.slot t) → d.Shows u t C →
+    (∀ v t' C', first ≤ d.slot t' → d.reads v t' → o.Settled life g (d.slot t') →
       d.Shows v t' C' → OneChain C C') ∧
-      (∀ t' ≥ t, d.reads u t' → o.Settled life g (slotAt t') → d.Shows u t' C) ∧
-        ∀ v t', d.next t < slotAt t' → d.reads v t' → o.Settled life g (slotAt t') → d.Shows v t' C
+      (∀ t' ≥ t, d.reads u t' → o.Settled life g (d.slot t') → d.Shows u t' C) ∧
+        ∀ v t', d.next t < d.slot t' → d.reads v t' → o.Settled life g (d.slot t') → d.Shows v t' C
 
 /-- **The output has all that was confirmed.** A node shows what it confirmed right after the count,
 and what others confirmed one slot later, if the slot that gives its head is good too. -/
 def HasAll (life g : Nat) : Prop :=
-  ∀ s u C, o.Settled life g s → o.confirms u s C → ∀ v t, s < slotAt t → d.reads v t →
-    o.Settled life g (slotAt t) → (s + 1 < slotAt t ∨ o.confirms v s C) → d.Shows v t C
+  ∀ s u C, o.Settled life g s → o.confirms u s C → ∀ v t, s < d.slot t → d.reads v t →
+    o.Settled life g (d.slot t) → (s + 1 < d.slot t ∨ o.confirms v s C) → d.Shows v t C
 
 /-- **The output is live**: every reader sees the block of a sole honest proposer from the count of
 its slot on. -/
 def Live (life g : Nat) (progress : Nat → Prop := fun _ => True) : Prop :=
   ∀ s p Q, o.Settled life g s → o.onlyLeader s p Q → progress (s + 1) →
-    ∀ v t, s + 1 < slotAt t → d.reads v t → o.Settled life g (slotAt t) → d.Shows v t Q.block
+    ∀ v t, s + 1 < d.slot t → d.reads v t → o.Settled life g (d.slot t) → d.Shows v t Q.block
 
 /-- **The output survives an outage.** What a reader saw early enough before it, every reader sees
 from the count of the first good slot on. Meanwhile a node that was awake before the outage shows
 nothing against it. -/
 def Survives (k life : Nat) : Prop :=
   ∀ m e u t₀ C, o.Outage k life m e → d.next t₀ + k ≤ m → d.Shows u t₀ C →
-    (∀ v t, e < slotAt t → o.GoodFrom e (slotAt t) → d.reads v t → d.Shows v t C) ∧
-      ∀ v, (∀ i, m ≤ i + k → i ≤ m → v ∈ o.awake i) → ∀ t, m < slotAt t → slotAt t ≤ e →
+    (∀ v t, e < d.slot t → o.GoodFrom e (d.slot t) → d.reads v t → d.Shows v t C) ∧
+      ∀ v, (∀ i, m ≤ i + k → i ≤ m → v ∈ o.awake i) → ∀ t, m < d.slot t → d.slot t ≤ e →
         d.next t ≤ e + 1 → ∀ D, d.Shows v t D → OneChain C D
 
 end Display
 
 /-- **What is claimed of the output from a good start.** Surviving an outage needs `outages`. -/
-structure Display.Guarantees (d : Display V B) (o : Outcome V B) (k life : Nat)
-    (outages : Prop) : Prop where
+structure Display.Guarantees {T : Type} [Preorder T] (d : Display V B T) (o : Outcome V B)
+    (k life : Nat) (outages : Prop) : Prop where
   safe : d.Safe o life 0 0
   hasAll : d.HasAll o life 0
   live : d.Live o life 0
@@ -190,7 +203,8 @@ def Outcome.Fresh (o : Outcome V B) (life g p : Nat) (X : B) : Prop :=
 /-- **What is claimed of the output after a disturbance**, from slot `a` on. It has all that is
 confirmed, and is live. It is safe from the first new block on. The 1 says that nobody waits for old
 locks to expire. -/
-structure Display.Recovered (d : Display V B) (o : Outcome V B) (a : Nat) : Prop where
+structure Display.Recovered {T : Type} [Preorder T] (d : Display V B T) (o : Outcome V B)
+    (a : Nat) : Prop where
   hasAll : d.HasAll o 1 a
   live : d.Live o 1 a
   safe : ∀ p X, o.Fresh 1 a p X → d.Safe o 1 a (p + 1)

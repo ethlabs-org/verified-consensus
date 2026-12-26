@@ -10,8 +10,9 @@ public import ConsensusLeanTest.Layers.Slots.TodayRunObligations
 are for the output `confirmed`, which serves the available and the stable capability, in the words
 and with the numbers of the certified statement, but for two things:
 
-* `Clean` leaves out runs with optimistic confirmation on, with a forged signature or with a hash
-  collision. The certified statement leaves out only the last two.
+* `Clean` leaves out runs in which a forged signature or a hash collision occurs, as the certified
+  statement does. With optimistic confirmation `on`, it also leaves out committees of a single
+  member.
 * Transactions take up to `4 X + 10` delays from their submission, and there up to `4 X + 7`.
 
 `ReadySafe` is about reads at every event, also between two events of one time. So it says more
@@ -26,8 +27,8 @@ variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V} (S : Setup)
 
 /-- **Users who are ready read a safe ledger from the heal point on**, as in
 `HealthyRun.healedSafe`: any two reads are compatible, and what one node shows only grows. -/
-def EngineHealedSafe : Prop := ∀ (A : ContractAssumptions S) (cap : Capability)
-  (X : (goldilocksAdvert A).Idx) (gst : Time), cap ≠ .final → Clean S rho →
+def EngineHealedSafe (on : Bool := false) : Prop := ∀ (A : ContractAssumptions S) (cap : Capability)
+  (X : (goldilocksAdvert A).Idx) (gst : Time), cap ≠ .final → Clean S rho on →
     Healthy (shapeLeaders S) (goldilocksAdvert A) rho gst →
       LedOn (shapeLeaders S) (goldilocksAdvert A) rho cap X
         (readyFrom (goldilocksAdvert A) rho gst) (healFrom (goldilocksAdvert A) rho cap X gst) →
@@ -37,8 +38,9 @@ def EngineHealedSafe : Prop := ∀ (A : ContractAssumptions S) (cap : Capability
 /-- **Transactions reach every ready reader** from the heal point on, as in
 `HealthyRun.healthyLive`, if leaders come until the end of the run. The latency is `4 X + 9` delays
 instead of `4 X + 6`. In both statements the delay in which a transaction spreads comes on top. -/
-def EngineHealthyLive : Prop := ∀ (A : ContractAssumptions S) (cap : Capability)
-  (X : (goldilocksAdvert A).Idx) (gst : Time), cap ≠ .final → Clean S rho →
+def EngineHealthyLive (on : Bool := false) : Prop := ∀ (A : ContractAssumptions S)
+  (cap : Capability)
+  (X : (goldilocksAdvert A).Idx) (gst : Time), cap ≠ .final → Clean S rho on →
     Healthy (shapeLeaders S) (goldilocksAdvert A) rho gst →
       LedOn (shapeLeaders S) (goldilocksAdvert A) rho cap X
         (readyFrom (goldilocksAdvert A) rho gst) rho.horizon →

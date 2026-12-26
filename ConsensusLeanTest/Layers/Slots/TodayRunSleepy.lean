@@ -10,8 +10,9 @@ an outage. `EngineCorrect` puts it together with the healthy guarantees. These a
 with the numbers of the certified statement. The run is one of `compiled (goldilocks S)`, which is
 the certified family (`goldilocksFamily_eq`). The differences:
 
-* `Clean` leaves out runs with optimistic confirmation on, **which is the default of `Setup`**, with
-  a forged signature or with a hash collision. The certified statement leaves out only the last two.
+* `Clean` leaves out runs with a forged signature or with a hash collision, as the certified
+  statement does. With optimistic confirmation `on`, **which is the default of `Setup`**, it also
+  leaves out committees of a single member.
 * Transactions take up to `4 X + 10` delays from their submission, and there up to `4 X + 7`. The
   proof starts with the first slot that begins after the submission, which costs 3 delays.
 * That the *final* ledger grows is not claimed. The level says nothing about it.
@@ -42,14 +43,14 @@ variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V} (S : Setup)
 
 /-- **Users who are ready read a safe ledger in a sleepy run**, after every event, as in
 `SleepyRun.sleepySafe`. -/
-def EngineSleepySafe : Prop := ∀ A : ContractAssumptions S, Clean S rho →
+def EngineSleepySafe (on : Bool := false) : Prop := ∀ A : ContractAssumptions S, Clean S rho on →
   Sleepy (shapeLeaders S) (goldilocksAdvert A) rho →
     (reads rho).ReadySafe (delays rho (goldilocksAdvert A).params.catchUp) .confirmed 0
 
 /-- **Transactions get in in a sleepy run**, as in `SleepyRun.sleepyLive`, with a latency of
 `4 X + 9`. -/
-def EngineSleepyLive : Prop := ∀ (A : ContractAssumptions S) (cap : Capability)
-  (X : (goldilocksAdvert A).Idx), cap ≠ .final → Clean S rho →
+def EngineSleepyLive (on : Bool := false) : Prop := ∀ (A : ContractAssumptions S) (cap : Capability)
+  (X : (goldilocksAdvert A).Idx), cap ≠ .final → Clean S rho on →
     Sleepy (shapeLeaders S) (goldilocksAdvert A) rho →
       LedOn (shapeLeaders S) (goldilocksAdvert A) rho cap X 0 rho.horizon →
         (reads rho).TxLive (delays rho (goldilocksAdvert A).params.catchUp) .confirmed 0
@@ -57,7 +58,8 @@ def EngineSleepyLive : Prop := ∀ (A : ContractAssumptions S) (cap : Capability
 
 /-- **What a ready user read before an outage stays**, as in `SleepyRun.persists`: every ready user
 reads it from 9 delays after the outage on. -/
-def EnginePersists : Prop := ∀ (A : ContractAssumptions S) (T b₀ b₁ : Time), Clean S rho →
+def EnginePersists (on : Bool := false) : Prop := ∀ (A : ContractAssumptions S)
+  (T b₀ b₁ : Time), Clean S rho on →
   Outage (shapeLeaders S) (goldilocksAdvert A) rho T b₀ b₁ →
     (reads rho).ProtectedReadyFrom (delays rho (goldilocksAdvert A).params.catchUp) .confirmed
       .confirmed T (b₁ + delays rho (goldilocksAdvert A).params.recovery)

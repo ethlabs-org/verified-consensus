@@ -300,6 +300,7 @@ theorem Healed.shownSafe [Ordered S rho hn] {c W : Time} {g a p : Nat}
       (show (Consensus.reads rho).endCut τ ≤ (Consensus.reads rho).endCut τ'
         from Nat.findGreatest_mono_left (fun _ h => le_trans h h2) _)) R'
   · intro u v τ τ' h1 h2 h3 h4 h5
+    change τ + 4 * E.ΔAC ≤ τ' at h2
     have h6 : τ ≤ τ' := by
       have := E.ΔAC_pos
       linarith

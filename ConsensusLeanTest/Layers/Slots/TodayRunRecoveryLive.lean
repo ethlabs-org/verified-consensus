@@ -32,19 +32,21 @@ all such transactions on its chain, and every node that is awake in slot `s + X`
 confirms this block when it counts the slot. So a transaction waits for at most `4 X + 10` delays:
 4 until the next slot starts, `4 X` for the leader and 6 for the count.
 
-This is about what nodes confirm. What they show to users can be less (`layers/OUTPUT.md`). `Clean`
-leaves out runs with optimistic confirmation on. -/
-def EngineLive : Prop := ∀ (A : ContractAssumptions S) (X : (goldilocksAdvert A).Idx)
-  (gst W : Time) (s₀ : Nat), Clean S rho → 4 * E.ΔAC ≤ W → LedRun S rho A X gst s₀ →
+This is about what nodes confirm when they count. What they show to users can be less
+(`layers/OUTPUT.md`). -/
+def EngineLive (on : Bool := false) : Prop := ∀ (A : ContractAssumptions S)
+  (X : (goldilocksAdvert A).Idx) (gst W : Time) (s₀ : Nat), Clean S rho on → 4 * E.ΔAC ≤ W →
+    LedRun S rho A X gst s₀ →
     LedOn (shapeLeaders S) (goldilocksAdvert A) rho .available X
       (readyFrom (goldilocksAdvert A) rho gst) rho.horizon →
-      ∃ _ : Ordered S rho hn, let r := healthyRun S rho hn A W
-        ∃ a, InTime S rho A X gst s₀ a ∧ r.Recovered a ∧
+      ∃ _ : Ordered S rho hn, let r := healthyRun S rho hn A W on
+        let o := outcomeOf on r
+        ∃ a, InTime S rho A X gst s₀ a ∧ RecoveredFrom on r a ∧
           ∀ s ≥ a, time E (4 * (s + (X.1 : Nat)) + 6) ≤ rho.horizon →
             ∃ b, s < (text S rho hn).slot b ∧ (text S rho hn).slot b ≤ s + (X.1 : Nat) ∧
               (∀ x, rho.point.SubmittedToSome x (time E (4 * s)) → HoldsTx S rho hn b x) ∧
                 ∀ n ≥ s + (X.1 : Nat), time E (4 * n + 6) ≤ rho.horizon →
-                  ∀ v ∈ r.outcome.awake n, r.outcome.confirms v n b
+                  ∀ v ∈ o.awake n, o.confirms v n b
 
 end Consensus.Layers.Slots.TodayRun
 end
