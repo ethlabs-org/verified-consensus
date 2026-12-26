@@ -318,7 +318,7 @@ theorem follows (hn : 2 ≤ n) : (run ends n).Follows (P ends n) where
 theorem runs (hn : 2 ≤ n) : Runs (steps ends n) 2 2 com rank (fun _ => {fun _ => 1}) (run ends n) record (fun _ => none) K Set.univ where
   ranks := by intro x y; revert x y; decide
   chain := follows hn
-  own _ _ _ _ := ⟨Nat.le_succ _, Nat.le_succ _⟩
+  own _ _ _ := ⟨Nat.le_succ _, Nat.le_succ _⟩
   finality := {
     tree := tree
     leave := fun _ h h1 h2 => by change h < 1 at h2; omega
@@ -354,7 +354,7 @@ theorem good_any (s i : Nat) : (run ends n).Good (count (steps ends n) rank Φ (
 theorem step_le : ∀ v w : N2, ∀ c, stepOf c w ≤ stepOf c v + 1 := by
   intro v w c; unfold stepOf; split <;> omega
 theorem good (s : Nat) : (outcome (steps ends n) 2 2 com rank Φ (run ends n).domain (run ends n)).good s ∧ (run ends n).others s = ∅ :=
-  ⟨⟨⟨⟨_, Or.inr ⟨0, trivial, rfl⟩⟩, fun i _ => good_any s i, fun _ _ => trivial⟩, fun v _ w _ => ⟨step_le v w _, step_le w v _⟩⟩, rfl⟩
+  ⟨⟨⟨⟨_, Or.inr ⟨0, trivial, rfl⟩⟩, fun i _ => good_any s i⟩, fun v _ w _ => ⟨step_le v w _, step_le w v _⟩⟩, rfl⟩
 
 /-- What is confirmed is part of the result. -/
 theorem confirmed {v s C} (h : (run ends n).Confirms (P ends n) v s C) : C ≤ found ends n s := by

@@ -289,15 +289,21 @@ theorem clearReads {V B : Type} [PartialOrder B] [OrderBot B] {size : Nat → Se
         (fun D h1 h2 => cross_between hin (hRX.trans h1.le) h2) hw he).2
     · exact (hin.trans hRX).trans (walk_le hw)
 
-/-- **Heads agree** if a node may stop at every block that it has and that extends all that
-everybody voted for. -/
-theorem agree_core {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {size : Nat → Set V → Nat} {rank : B → Nat} {Φ : V → Nat → Limits B} {dom : V → Nat → Set B}
-    {b : Ballot V B} {binds : Run V B → V → Nat → Look V B → Set B} {vetoes holds : Run V B → V → Nat → Set B} {r : Run V B} (hc : Counts size) (hd : Domain r dom) (hk : Knows r.has) (hf : ∀ v t, (Φ v t).cross.Finite)
-    (h : r.Follows ⟨byWalkIn size rank Φ dom, b, binds, vetoes, holds⟩) (q : r.Reading ⟨byWalkIn size rank Φ dom, b, binds, vetoes, holds⟩) {s : Nat} (hs : r.Good (byWalkIn size rank Φ dom) s)
-    (free : ∀ v, ∀ d ≤ 1, ∀ D ∈ r.has v (4 * (s + 1) + d), (∀ X, (r.outcome ⟨byWalkIn size rank Φ dom, b, binds, vetoes, holds⟩).AllVoteFor s X → X ≤ D) →
-      D ∈ (Φ v (4 * (s + 1) + d)).stop) : q.HeadsAgree s := by
-  set P : Parts V B := ⟨byWalkIn size rank Φ dom, b, binds, vetoes, holds⟩
-  intro v hv w hw S root root' al hall Has h0 h0' hclear L L' hL hL' H ⟨X, hX, h1, h2⟩ Q hQ hHQ
+/-- **A proposer and a voter find the same head** by a walk with one size, if a node may stop at every block that it has and that extends all that
+everybody voted for. The level `P` can count by other sizes elsewhere. -/
+theorem agree_walk {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {size : Nat → Set V → Nat} {rank : B → Nat} {Φ : V → Nat → Limits B} {dom : V → Nat → Set B}
+    {P : Parts V B} {r : Run V B} (hc : Counts size) (hd : Domain r dom) (hk : Knows r.has) (hf : ∀ v t, (Φ v t).cross.Finite)
+    (h : r.Follows P) {s : Nat} (hs : size s (r.others s) < size s (r.voters s))
+    (free : ∀ v, ∀ d ≤ 1, ∀ D ∈ r.has v (4 * (s + 1) + d), (∀ X, (r.outcome P).AllVoteFor s X → X ≤ D) → D ∈ (Φ v (4 * (s + 1) + d)).stop) (v w : V) :
+    let S := r.look v s 4 (4 * s + 4)
+    let root := (Φ v (4 * s + 4)).root
+    let root' := (Φ w (4 * s + 5)).root
+    Alike {X | root ≤ X ∧ root' ≤ X} S (r.view P.ballot w s) → (∀ x ∈ r.voters s, (x, r.vote s x) ∈ S.resolved) →
+    let Has := Majority size s S.resolved S.all
+    Has root → Has root' → ∀ L L' : Set B, (∀ X ∈ L, Has X) → (∀ X ∈ L', Has X) →
+      ∀ H ∈ (byWalkIn size rank Φ dom).heads v s L S, ∀ Q ∈ r.received (s + 1) w, H ≤ Q.block →
+        Q.block ∈ (byWalkIn size rank Φ dom).enters w s ∧ ∀ H' ∈ (byWalkIn size rank Φ dom).heads w s L' (r.view P.ballot w s), H = H' := by
+  intro S root root' al hall Has h0 h0' L L' hL hL' H ⟨X, hX, h1, h2⟩ Q hQ hHQ
   rw [show forHead Φ dom v s S.time = Φ v (4 * s + 4) from forHead_propose] at hX h1 h2
   have ht := h.tree
   have hS : S.all ⊆ r.seen v s 4 := le_rfl
@@ -308,7 +314,7 @@ theorem agree_core {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {size :
       ((h.genuine v s 4 x Y (hS hY)).2 hx).trans ((h.genuine v s 4 x Z (hS hZ)).2 hx).symm⟩
     have a2 := hc.mono s (heard S.all) (r.voters s ∪ r.others s) fun x ⟨Y, hY⟩ => (h.genuine v s 4 x Y (hS hY)).1
     have a3 := hc.union s (r.voters s) (r.others s)
-    have a4 : size s (r.others s) < size s (r.voters s) := hs.majority
+    have a4 := hs
     change size s (heard S.all) < 2 * size s (support S.resolved S.all C)
     omega
   -- the highest block with a majority
@@ -345,6 +351,14 @@ theorem agree_core {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {size :
   have hDd : D ∈ dom w s → D ∈ ((Φ w (4 * s + 5)).inside (dom w s)).stop := fun h => ⟨hDs.2, fun _ => h⟩
   exact ⟨fun _ => ⟨(hT h3.le).1, D, hDs.1, le_rfl⟩, fun _ h4 => ⟨(hT h3.le).2, D, hDd (near h4), le_rfl⟩, fun _ => hDs.1,
     fun ⟨_, W, ⟨_, h4⟩, h5⟩ => hDd (hd.below w s W (h4 ⟨M, hMs.2, near hMH⟩) D h5)⟩
+
+/-- **Heads agree** in a level with one size. -/
+theorem agree_core {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {size : Nat → Set V → Nat} {rank : B → Nat} {Φ : V → Nat → Limits B} {dom : V → Nat → Set B}
+    {b : Ballot V B} {binds : Run V B → V → Nat → Look V B → Set B} {vetoes holds : Run V B → V → Nat → Set B} {r : Run V B} (hc : Counts size) (hd : Domain r dom) (hk : Knows r.has) (hf : ∀ v t, (Φ v t).cross.Finite)
+    (h : r.Follows ⟨byWalkIn size rank Φ dom, b, binds, vetoes, holds⟩) (q : r.Reading ⟨byWalkIn size rank Φ dom, b, binds, vetoes, holds⟩) {s : Nat} (hs : r.Good (byWalkIn size rank Φ dom) s)
+    (free : ∀ v, ∀ d ≤ 1, ∀ D ∈ r.has v (4 * (s + 1) + d), (∀ X, (r.outcome ⟨byWalkIn size rank Φ dom, b, binds, vetoes, holds⟩).AllVoteFor s X → X ≤ D) →
+      D ∈ (Φ v (4 * (s + 1) + d)).stop) : q.HeadsAgree s := fun v _ w _ al hall h0 h0' _ =>
+  agree_walk hc hd hk hf h hs.majority free v w al hall h0 h0'
 
 theorem framedHeads : FramedHeads := by
   intro V B _ _ size rank L D locks s S hr hf hroot hup hfit L' IsHead

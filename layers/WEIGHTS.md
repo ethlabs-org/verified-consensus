@@ -16,16 +16,22 @@ follows from the certified statements, and no run of today's engine tests it.
 | The others weigh less than half of the committee, in every slot | the output may not survive an outage, and finality may leave it | depends on the draw; one heavy faulty validator can break it in a slot |
 | No votes are enough for a block without an honest one | every claim about the chain: the faulty can then finalize what they like, and nodes follow | true with frozen weights; a long inactivity leak can break it on a branch that does not see the honest votes |
 | Two branches that leave one height share a weighting (`Overlap`) | only accountability, the existence of a head, and progress | true with frozen weights, not with the inactivity discount |
-| Offenders weigh less than a third in each weighting | the same three | an assumption, as today |
+| At each height the offenders weigh less than a third, in each weighting used there | the same three | an assumption, as today |
 
 Without the last two, safety, outages and the agreement of finality with the output still hold. `OverlapNeeded` is a
 proved example for `Overlap`: nobody offends, and two conflicting blocks are final. The other rows are arguments by
 hand.
 
 **One set of weightings per block.** The level counts the votes to leave a height with a block and the votes to
-finalize it by the same weightings. The specification can count them in two dynasties, one after the other. The
-dynasty that both use is then the common one, but nobody has proved the link to `Overlap`. For the certified dynasties
-the matching fact is proved (`HandsOver.shared`).
+finalize it by the same weightings. The specification counts by the pair of the last and the current dynasty, and the
+block that justifies `T` can also enter the next dynasty (`process_height_events`). Then the votes to finalize `T` are
+counted one dynasty later. So `sets T` cannot be the pair, only the dynasty that all counts for `T` share.
+
+**Why branches share a dynasty, if weights are frozen** (by hand). Let the branches fork in dynasty `d`. The weights
+of `d` and `d+1` are fixed by then. A branch enters `d+2` only after it has finalized a block of its dynasty `d+1`,
+so a block after the fork. The other branch has left the height of this block with another one, or has not come so
+far. That is a dispute at a lower height, and `Overlap` asks nothing after one. Without it both branches count by
+`(d-1, d)` or `(d, d+1)`, and share `d`. For the certified dynasties the matching fact is proved (`HandsOver.shared`).
 
 ## If finality weights differ a little between branches
 
@@ -79,16 +85,18 @@ another.
     again with the dynasty that it had before the freeze. If only one new dynasty came up in between, one of its two
     walks counts as the proposer did. The levels do not have this rule.
 * **Slots that `has_stable_dynasty` skips.** The node confirms nothing in the slot and writes no lock, and the slow
-  locks start their window again. So the claim that every awake node confirms again in each good slot fails for this
-  node. And if an outage starts before the window is full again, the locks that are left may expire too early to carry
+  locks start their window again. So the claim that every awake node confirms again in each good slot leaves this
+  node out for the slot. And if an outage starts before the window is full again, the locks that are left may expire too early to carry
   the output through it.
 
 The skip does one more thing. It ensures that the dynasty by which the node voted just before is among the three that
-it checks. (By hand: the dynasty of a slot only grows at a node, and at the vote it is at least the highest dynasty
-held at the start of the slot, less one.) Without this a node could confirm a block against its own vote.
+it checks (`TodaySteps.OwnChecked`, proved from three properties of the specification that are read off by hand).
+Without this a node could confirm a block against its own vote.
 
-## What is still open
+## What is proved and what is open
 
-`Combined/TodayWeights` has one weighting per slot at all nodes. `Combined/TodaySteps` states all claims for nodes one
-step apart. Its two decisive steps and the two examples of a split are proved, the claims themselves are not.
-Recovery, the output that users see, and optimistic confirmation have no version with weights.
+`Combined/TodayWeights` has one weighting per slot at all nodes, `Combined/TodaySteps` lets nodes differ by one step. The
+claims of both levels are proved. In the second, progress has the condition that the voters count the slot before as
+its proposer did; the second walk of the specification is to replace it. That nodes are at most one step apart is part
+of what makes a slot good there, and is proved nowhere. Recovery, the output that users see, and optimistic
+confirmation have no version with weights.

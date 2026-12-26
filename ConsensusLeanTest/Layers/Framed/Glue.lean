@@ -63,11 +63,14 @@ theorem final_on {f : Record V B} {justified : B → Option (Nat × B)} {K : V �
 omit [Finite V] in
 /-- **What is left once the chain is safe and live**: that there is a head, and that it is a block
 where it may stop. The outcome `o` can ask more of a good slot than `Run.outcome` does. `P` can have
-any locks and any ballot. -/
-theorem LimitsWork.finish (w : LimitsWork) {size : Nat → Set V → Nat} {rank : B → Nat}
+any locks and any ballot, and `size v s t` is how node `v` counts slot `s` at time `t`.
+-/
+theorem LimitsWork.finish (w : LimitsWork) {size : V → Nat → Nat → Nat → Set V → Nat}
+    {rank : B → Nat}
     {dom : V → Nat → Set B} {f : Record V B} {K : V → Nat → Known B} {P : Parts V B} {r : Run V B}
     {k : Nat} {outages frozen few : Prop} {o : Outcome V B} (hi : rank.Injective)
-    (hP : P.toCount = byWalkIn size rank (fun v t => (K v t).limits f) dom)
+    (hP : ∀ v s L S, P.heads v s L S =
+      (byWalkIn (size v s S.time) rank (fun v t => (K v t).limits f) dom).heads v s L S)
     (hz : (∃ v s, dom v s ≠ Set.univ) → frozen)
     (cross : ∀ v t, ((K v t).limits f).cross.Finite)
     (reach : few → ∀ v t, (K v t).root ∈ ((K v t).limits f).cross)
@@ -80,7 +83,7 @@ theorem LimitsWork.finish (w : LimitsWork) {size : Nat → Set V → Nat} {rank 
     Guarantees f K P r k outages frozen few o := by
   refine ⟨safe, surv, final, fun off => ?_⟩
   set Φ := fun v t => (K v t).limits f
-  have h1 := fun v s (S : Look V B) => w.heads V B size rank (Φ v S.time)
+  have h1 := fun v s (S : Look V B) => w.heads V B (size v s S.time) rank (Φ v S.time)
     (if S.time = 4 * s + 5 then dom v s else Set.univ) (P.binds r v s S) s S hi (cross v _)
       (reach off v _) (fun W hW => hW.2.1) (fit v s S)
   have e : ∀ v s t, forHead Φ dom v s t =
@@ -91,12 +94,14 @@ theorem LimitsWork.finish (w : LimitsWork) {size : Nat → Set V → Nat} {rank 
     · exact congrArg (Limits.mk _) (Set.ext fun _ => ⟨fun h => ⟨h, fun _ => trivial⟩, And.left⟩)
   have hH : ∀ {v s} {S : Look V B} {H}, r.Head P v s S H ↔
       let L := (Φ v S.time).inside (if S.time = 4 * s + 5 then dom v s else Set.univ)
-      (byScore size rank L.cross L.stop s S).IsEnd (insert (Φ v S.time).root (P.binds r v s S)) H :=
+      (byScore (size v s S.time) rank L.cross L.stop s S).IsEnd
+        (insert (Φ v S.time).root (P.binds r v s S)) H :=
     fun {v s S H} => by
-      change H ∈ P.toCount.heads v s (P.binds r v s S) S ↔ _
+      change H ∈ P.heads v s (P.binds r v s S) S ↔ _
       rw [hP]
       change (let L := forHead Φ dom v s S.time
-        (byScore size rank L.cross L.stop s S).IsEnd (insert L.root (P.binds r v s S)) H) ↔ _
+        (byScore (size v s S.time) rank L.cross L.stop s S).IsEnd
+          (insert L.root (P.binds r v s S)) H) ↔ _
       rw [e]
       exact Iff.rfl
   exact ⟨{
@@ -144,7 +149,7 @@ theorem LimitsWork.guarantees (w : LimitsWork) (h : ChainWorks) {size : Nat → 
     ⟨l.steady k hF, l.covered k k hC (m.keeps hr ht.knows law hK)⟩
   have surv : outages → (r.outcome P).Survives k k := fun ho =>
     h.outage V B P r k k le_rfl q c (lasts ho).1 (lasts ho).2 hb hr
-  exact w.finish hi rfl id cross
+  exact w.finish (size := fun _ _ _ => size) hi (fun _ _ _ _ => rfl) id cross
     (fun off => w.reach V B f justified K _ r honest enough hf ht (hd off)) m.fit
     (fun _ => l.together) (fun fin => locks_finite fin l.resting) (fun _ _ => id) s1 live surv
     fun ho m' e v s C O hsm hX n hn u t htn b' hb' p => final_on (n := n + 2) hf ht hq hr.climbs

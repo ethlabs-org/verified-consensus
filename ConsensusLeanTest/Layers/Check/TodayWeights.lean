@@ -19,17 +19,11 @@ open Chain Finality Framed ValidatorSet
 theorem weight_one {V : Type} [Finite V] (A : Set V) : weight (fun _ => 1) A = A.ncard := by
   simp [weight_eq, Set.ncard_eq_toFinset_card A]
 
-theorem noDispute : NoDispute := by
-  intro V B _ _ f sets hf ho hF h
-  induction h using Nat.strong_induction_on with
-  | _ h ih =>
-  intro i hi b b' T T' hT hT'
-  by_contra hne
-  obtain ⟨-, -, -, h1, h2⟩ := hf.finalize b i T hT
-  obtain ⟨u, hu, hu'⟩ := ho b b' i T T' (ih i hi) h1 hT'
-  have := weightsMeet V u _ _ {v | f.Offends v} (h2.2 u hu) (hT'.2 u hu') fun x hx => ⟨b, b', i, T, T', hne, hx.1, hx.2⟩
-  have := hF T u hu
-  omega
+theorem firstDispute : FirstDispute := by
+  intro V B _ _ f sets hf ho b b' h T T' _ hT hT' hu
+  obtain ⟨-, -, -, h1, h2⟩ := hf.finalize b h T hT
+  obtain ⟨u, hu, hu'⟩ := ho b b' h T T' hu h1 hT'
+  exact ⟨u, ⟨hu, hu'⟩, weightsMeet V u _ _ _ (h2.2 u hu) (hT'.2 u hu') subset_rfl⟩
 
 theorem fixedOverlap : FixedOverlap := fun _ _ _ _ u _ _ _ _ _ _ _ _ => ⟨u, rfl, rfl⟩
 
@@ -57,16 +51,17 @@ theorem weightOne : WeightOne := by
       rwa [weight_one, weight_one, Set.ncard_univ]
   have hf : ∀ (committee : Nat → Set V) (r : Run V B), FewOthers (fun _ => one) committee r ↔ Today.FewOthers committee r := by
     intro committee r; unfold FewOthers Today.FewOthers; simp only [one, weight_one]
-  have ho : ∀ f : Record V B, (Overlap f sets ∧ FewOffend f sets) ↔ 3 * {v | f.Offends v}.ncard < Nat.card V := by
-    intro f
-    constructor
-    · rintro ⟨-, h⟩; have := h ⊥ _ rfl; rwa [weight_one, weight_one, Set.ncard_univ] at this
-    · intro h; refine ⟨fixedOverlap V B f one, ?_⟩; rintro T _ rfl; rwa [weight_one, weight_one, Set.ncard_univ]
+  have ho : ∀ f : Record V B, 3 * {v | f.Offends v}.ncard < Nat.card V → Overlap f sets ∧ FewOffend f sets := by
+    intro f h
+    refine ⟨fixedOverlap V B f one, ?_⟩
+    rintro _ i _ _ _ rfl
+    have := Set.ncard_le_ncard (s := offenders f i) (t := {v | f.Offends v}) (fun v ⟨b, b', T, T', h⟩ => ⟨b, b', i, T, T', h⟩) (Set.toFinite _)
+    rw [weight_one, weight_one, Set.ncard_univ]; omega
   refine ⟨hp, hr, hf, ho, fun h committee rank r f justified K honest R => ?_⟩
   have g := h _ sets committee rank r f justified K honest ((hr ..).2 R)
   rw [hp] at g
   exact ⟨g.safe, fun x => g.survives ((hf ..).2 x), fun x => g.final ((hf ..).2 x), fun x => by
-    have := g.all ((ho f).2 x)
+    have := g.all (ho f x)
     rwa [show FewOthers (fun _ => one) committee r = Today.FewOthers committee r from propext (hf ..)] at this⟩
 
 /-- Two branches with two blocks each. -/

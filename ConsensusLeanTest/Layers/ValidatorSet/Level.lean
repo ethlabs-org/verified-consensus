@@ -7,8 +7,10 @@ public import ConsensusLeanTest.Layers.Finality.Gadget
 /-! # Finality with a validator set that changes
 
 The chain that is voted on decides who may vote on it. `sets T` are the validator sets, given as
-weights, that decide the votes for block `T`: for example the current and the last one. A vote
-passes with two thirds of the weight in each of them. The rules are those of `Finality.Gadget`. -/
+weights, that decide the votes for block `T`: those to leave a height with it, and those to finalize
+it. If a chain counts by its current and its last set, and can move on between these two counts,
+only the set that both counts share belongs to `sets T`. A vote passes with two thirds of the weight
+in each of them. The rules are those of `Finality.Gadget`. -/
 
 namespace Consensus.Layers.ValidatorSet
 

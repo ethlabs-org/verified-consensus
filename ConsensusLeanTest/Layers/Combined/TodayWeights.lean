@@ -11,18 +11,31 @@ The rules are those of `Combined/Today`. What changes is how votes are counted.
 * **In the chain** validator `v` weighs `w s v` in slot `s`, the same at all nodes. Every count is
   by weight: results, the head, fast locks, and the locks that a node gives up.
 * **For finality** the chain that is voted on gives the weights. `sets T` are the weightings that
-  decide the votes for block `T`. Votes are enough if they have two thirds of the weight in each
-  (`ValidatorSet.twoThirdsOfEach`). With one fixed weighting for all chains, `sets T` has just this
-  one.
+  decide the votes for block `T`: those to leave the height with `T`, and those to finalize it.
+  Votes are enough if they have two thirds of the weight in each (`ValidatorSet.twoThirdsOfEach`).
+  With one fixed weighting for all chains, `sets T` has just this one.
 
 The two parts need not use the same weights.
 
-Two branches can have different weights. Only two claims ask anything of that (`Overlap`): that
-offenders weigh a third if finality conflicts, and that there is always a head and progress. Safety,
-survival of an outage, and agreement of finality with the output need only that no votes are enough
-without an honest one (`Runs.enough`). This is asked of each block alone.
+**`sets T` can hold only weightings by which every count for `T` is made.** In the draft
+specification a count takes the last and the current dynasty of the chain that counts. The block
+that justifies `T` can also enter the next dynasty, and then the votes to finalize `T` are counted
+one dynasty later. So `sets T` is not the pair, but the dynasty that all these counts share.
 
-Left out: optimistic locks, recovery, what users see, and weights that differ between nodes. -/
+Two branches can have different weights. Only two claims ask anything of that (`Overlap`): that
+offenders weigh a third if finality conflicts, and that there is always a head and progress. Safety
+asks only that no votes are enough without an honest one (`Runs.enough`), and this of each block
+alone. Survival of an outage and agreement of finality with the output ask for `FewOthers` too.
+
+**Safety is claimed only with one weighting per slot at all nodes.** How nodes may differ is the
+subject of `Combined/TodaySteps`.
+
+Left out: optimistic locks, recovery, and what users see. Of the draft specification also
+* the inactivity discount. It lowers the weight of a validator on each branch by what this branch
+  has seen of it. Two branches can then have no weighting in common, so `Overlap` can fail without
+  an offender;
+* the rules for nodes that count a slot by different dynasties: a result needs a majority in three
+  dynasties, a node skips a slot whose dynasty it learned too late, and a voter can walk twice. -/
 
 namespace Consensus.Layers.TodayWeights
 
@@ -60,15 +73,27 @@ def Overlap (f : Record V B) (sets : B → Set (V → Nat)) : Prop := ∀ b b' h
       Record.Passed (twoThirdsOfEach sets) (f.leaving b') (h, T') → (sets T ∩ sets T').Nonempty
 
 omit [OrderBot B] in
-/-- **Few offenders**: less than a third in each weighting that decides any block. -/
-def FewOffend (f : Record V B) (sets : B → Set (V → Nat)) : Prop :=
-  ∀ T, ∀ u ∈ sets T, 3 * weight u {v | f.Offends v} < weight u Set.univ
+/-- The validators that committed the offence at height `h`. -/
+def offenders (f : Record V B) (h : Nat) : Set V :=
+  {v | ∃ b b' T T', T ≠ T' ∧ (v, h, T) ∈ f.finalizing b ∧ (v, h, T') ∈ f.leaving b'}
 
-/-- **Accountable safety**: if two finalized blocks are not on one chain, a third of the weight has
-committed the offence, in a weighting that decided. -/
+omit [OrderBot B] in
+/-- **Few offenders**: at each height less than a third, in each weighting of a block with which a
+chain has left this height. So it does not matter what a validator weighed at another height. -/
+def FewOffend (f : Record V B) (sets : B → Set (V → Nat)) : Prop :=
+  ∀ b h T, Record.Passed (twoThirdsOfEach sets) (f.leaving b) (h, T) → ∀ u ∈ sets T,
+    3 * weight u (offenders f h) < weight u Set.univ
+
+/-- **Accountable safety**: if two finalized blocks are not on one chain, there is a dispute, and in
+one weighting that decided on both sides, those who voted on both sides weigh a third. Chain `b` has
+finalized `T` at height `h`, and chain `b'` has left this height with `T'`. No lower height is
+disputed. -/
 def Accountable (V B : Type) [PartialOrder B] : Prop :=
   ∀ (f : Record V B) (sets : B → Set (V → Nat)), f.Rules (twoThirdsOfEach sets) →
-    Overlap f sets → f.Conflict → ¬ FewOffend f sets
+    Overlap f sets → f.Conflict → ∃ b b' h T T', T ≠ T' ∧ f.final b = some (h, T) ∧
+      Record.Passed (twoThirdsOfEach sets) (f.leaving b') (h, T') ∧
+      Undisputed f (twoThirdsOfEach sets) h ∧ ∃ u ∈ sets T ∩ sets T', weight u Set.univ ≤
+        3 * weight u ({v | (v, h, T) ∈ f.finalizing b} ∩ {v | (v, h, T') ∈ f.leaving b'})
 
 /-! ## Both together -/
 

@@ -188,7 +188,7 @@ name = "today-steps"  # nodes that count one slot by different weights
 above = ["today-weights"]
 text = ["ConsensusLeanTest.Layers.Combined.TodaySteps"]
 obligations = []
-proof = []
+proof = ["ConsensusLeanTest.Layers.Check.TodayStepsClaims"]
 features = ["fast-locks", "give-up", "finality", "limits", "walk", "two-proposers", "weights", "validator-set"]
 
 [[detail]]

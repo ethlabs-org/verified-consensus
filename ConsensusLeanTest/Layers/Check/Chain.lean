@@ -809,40 +809,57 @@ theorem held_chain (ht : Tree B) (hm : Λ.Lowers) (hS : Λ.writes.Sound k) : ∀
       · exact one_down ht (wrote L hL hs M hM hs') (hm.2 _ _ _).1 (hm.2 _ _ _).1
 end Holding
 
-theorem holdingWorks : HoldingWorks := by
-  intro V B _ _ c Λ b r k ht hS hm
-  have rest : ∀ {v s X}, X ∈ r.mayBind (c.with Λ b) v s → ∃ j < s, ∃ H, ∃ M ∈ Λ.writes j (fun i _ => r.notes v i) H, X ≤ M.block ∧ s < M.last ∧ s < j + k ∧ r.Found j X := by
+/-- **The level in which node `v` holds its locks as `Λ v` says.** -/
+@[expose] noncomputable def _root_.Consensus.Layers.Chain.Count.each (c : Count V B) (Λ : V → Locks V B) (b : Ballot V B) : Parts V B where
+  toCount := c
+  ballot := b
+  binds r v := (c.with (Λ v) b).binds r v
+  vetoes r v := (c.with (Λ v) b).vetoes r v
+  holds r v := (c.with (Λ v) b).holds r v
+
+/-- The laws of all locks, if each node has rules of its own. Locks have to stay only where `A` holds, that is at least at every vote. -/
+theorem holds_each (c : Count V B) (Λ : V → Locks V B) (b : Ballot V B) (r : Run V B) (k : Nat) (A : V → Nat → Prop) (hA : ∀ s, ∀ v ∈ r.up s 5, A v s) (ht : Tree B)
+    (hS : ∀ v, (Λ v).writes.Sound k) (hm : ∀ v, (Λ v).Lowers) : let P := c.each Λ b
+      r.Together P ∧ r.Resting P ∧ ((∀ v, (Λ v).writes.Rooted k) → r.Rooted P k) ∧
+      (∀ k', (∀ v j H, ∀ L ∈ (Λ v).writes j (fun i _ => r.notes v i) H, j + 2 ≤ L.last → r.Fair P k' j L.block) → r.Steady P k') ∧
+      ∀ k' l, (∀ v, (Λ v).writes.Covers k' l) → (∀ v s C, r.Uncontested P (s + 1) C → ∀ L : Lock B, L.block = C →
+          ((∃ i < s, ∃ R, r.result v i = some R ∧ C ≤ R) → (r.outcome P).AllVoteFor s C → A v s → ((Λ v).moves v s (r.used P.ballot v s) L).block = C) ∧
+          ((∃ i ≤ s, ∃ R, r.result v i = some R ∧ C ≤ R) → ((Λ v).trims v s L).block = C)) →
+        ∀ v m C, Past.Rests (j := m) (fun i _ => r.notes v i) k' C → ∀ s, m < s → s < m + l → A v s → (∀ i, m < i → i ≤ s → (r.outcome P).AllVoteFor i C) →
+          r.Uncontested P (s + 1) C → (∃ X ∈ r.locks P v (s + 1), C ≤ X) ∧ ∃ X ∈ P.vetoes r v s, C ≤ X := by
+  intro P
+  have rest : ∀ {v s X}, X ∈ r.mayBind P v s → ∃ j < s, ∃ H, ∃ M ∈ (Λ v).writes j (fun i _ => r.notes v i) H, X ≤ M.block ∧ s < M.last ∧ s < j + k ∧ r.Found j X := by
     intro v s X hX
-    obtain ⟨L, rfl, h0, j, h1, H, M, h2, h3, h4⟩ : ∃ L : Lock B, L.block = X ∧ s < L.last ∧ ∃ j < s, ∃ H, ∃ M ∈ Λ.writes j (fun i _ => r.notes v i) H,
+    obtain ⟨L, rfl, h0, j, h1, H, M, h2, h3, h4⟩ : ∃ L : Lock B, L.block = X ∧ s < L.last ∧ ∃ j < s, ∃ H, ∃ M ∈ (Λ v).writes j (fun i _ => r.notes v i) H,
         L.block ≤ M.block ∧ L.last = M.last :=
-      hX.elim (fun ⟨L, hL, h⟩ => ⟨L, h, held_from hm s L hL⟩) fun h => h.elim (fun ⟨_, L, hL, h⟩ => ⟨L, h, moved_from hm L hL⟩) fun ⟨L, hL, h⟩ => ⟨L, h, left_from hm L hL⟩
-    obtain ⟨R, hR, hX⟩ := hS.rests _ _ _ M h2 (by omega)
-    have := hS.last _ _ _ M h2
+      hX.elim (fun ⟨L, hL, h⟩ => ⟨L, h, held_from (hm v) s L hL⟩) fun h => h.elim (fun ⟨_, L, hL, h⟩ => ⟨L, h, moved_from (hm v) L hL⟩) fun ⟨L, hL, h⟩ => ⟨L, h, left_from (hm v) L hL⟩
+    obtain ⟨R, hR, hX⟩ := (hS v).rests _ _ _ M h2 (by omega)
+    have := (hS v).last _ _ _ M h2
     exact ⟨j, h1, H, M, h2, h3, by omega, by omega, v, R, hR, h3.trans hX⟩
-  refine ⟨?_, fun v s X hX => ?_, fun hr v s X hX => ?_, fun k' hf v s X hX => ?_, fun k' l hc hK v m C hR s h1 h2 hall hu => ?_⟩
+  refine ⟨?_, fun v s X hX => ?_, fun hr v s X hX => ?_, fun k' hf v s X hX => ?_, fun k' l hc hK v m C hR s h1 h2 hAs hall hu => ?_⟩
   · rintro v s S _ ⟨_, ⟨L, hL, rfl⟩, rfl⟩ _ ⟨_, ⟨M, hM, rfl⟩, rfl⟩
-    exact one_down ht (held_chain ht hm hS s L hL M hM) (hm.1 _ _ _ _).1 (hm.1 _ _ _ _).1
+    exact one_down ht (held_chain ht (hm v) (hS v) s L hL M hM) ((hm v).1 _ _ _ _).1 ((hm v).1 _ _ _ _).1
   · obtain ⟨j, h1, _, _, _, _, _, _, h2⟩ := rest hX
     exact Or.inr ⟨j, h1, h2⟩
   · obtain ⟨j, h1, H, M, h2, h3, h4, h5, -⟩ := rest hX
-    obtain ⟨h6, h7⟩ := hr _ _ _ M h2 (by omega)
+    obtain ⟨h6, h7⟩ := hr v _ _ _ M h2 (by omega)
     exact ⟨j, h1, h5, h6, fun i a b => let ⟨R, hR, hX⟩ := h7 i a b; ⟨R, hR, h3.trans hX⟩⟩
   · obtain ⟨j, h1, H, M, h2, h3, h4, -, h5⟩ := rest hX
     have f := hf v j H M h2 (by omega)
     exact Or.inr ⟨j, h1, h5, fun a C h6 h7 h8 => one_down ht (f.one a C h6 h7 h8) le_rfl h3, fun h6 h7 =>
       (f.voted h6 h7).imp (fun h => le_bot_iff.1 (h3.trans h.le)) fun ⟨i, a, x, b, h⟩ => ⟨i, a, x, b, h3.trans h⟩⟩
   · obtain ⟨R, hR'⟩ : ∃ R, r.result v m = some R ∧ C ≤ R := by
-      obtain ⟨L, hL, rfl, hl⟩ := hc m (fun i _ => r.notes v i) ∅ C hR
-      exact hS.rests _ _ _ L hL (by omega)
+      obtain ⟨L, hL, rfl, hl⟩ := hc v m (fun i _ => r.notes v i) ∅ C hR
+      exact (hS v).rests _ _ _ L hL (by omega)
     -- a lock that trimming leaves alone is stored as it is
-    have put : ∀ {s N} {L : Lock B}, L ∈ N → (Λ.trims v s L).block = L.block → ∃ L' ∈ Λ.stored v (r.diary b v) s N, L'.block = L.block ∧ L'.last = L.last := by
+    have put : ∀ {s N} {L : Lock B}, L ∈ N → ((Λ v).trims v s L).block = L.block → ∃ L' ∈ (Λ v).stored v (r.diary b v) s N, L'.block = L.block ∧ L'.last = L.last := by
       intro s N L hL hb
       unfold Locks.stored
       split
       · exact ⟨L, hL, rfl, rfl⟩
-      · exact ⟨_, ⟨L, hL, rfl⟩, hb, (hm.2 _ _ _).2⟩
-    have stay : ∀ s, m < s → s < m + l → (∀ i, m < i → i < s → ((r.outcome (c.with Λ b))).AllVoteFor i C) → r.Uncontested (c.with Λ b) s C →
-        ∃ L ∈ Λ.held v (r.diary b v) s, L.block = C ∧ m + l ≤ L.last := by
+      · exact ⟨_, ⟨L, hL, rfl⟩, hb, ((hm v).2 _ _ _).2⟩
+    have stay : ∀ s, m < s → s < m + l → (∀ i, m < i → i < s → (r.outcome P).AllVoteFor i C) → r.Uncontested P s C →
+        ∃ L ∈ (Λ v).held v (r.diary b v) s, L.block = C ∧ m + l ≤ L.last := by
       intro s
       induction s with
       | zero => omega
@@ -851,20 +868,26 @@ theorem holdingWorks : HoldingWorks := by
         rcases Nat.lt_succ_iff_lt_or_eq.1 h1 with h | rfl
         · obtain ⟨L, hL, rfl, hl⟩ := ih h (by omega) (fun i a b => hall i a (by omega)) fun u t ht => hu u t (by omega)
           have hk := hK v s L.block hu
-          obtain ⟨L', hL', hb, hl'⟩ : ∃ L' ∈ Λ.next v (r.diary b v) s (Λ.held v (r.diary b v) s), L'.block = L.block ∧ L'.last = L.last := by
+          obtain ⟨L', hL', hb, hl'⟩ : ∃ L' ∈ (Λ v).next v (r.diary b v) s ((Λ v).held v (r.diary b v) s), L'.block = L.block ∧ L'.last = L.last := by
             unfold Locks.next
             split
-            · exact ⟨_, ⟨L, hL, rfl⟩, (hk L rfl).1 ⟨m, h, R, hR'⟩ (hall s h (Nat.lt_succ_self s)), (hm.1 _ _ _ _).2⟩
+            · next hset => exact ⟨_, ⟨L, hL, rfl⟩, (hk L rfl).1 ⟨m, h, R, hR'⟩ (hall s h (Nat.lt_succ_self s)) (hA s v hset), ((hm v).1 _ _ _ _).2⟩
             · exact ⟨L, hL, rfl, rfl⟩
-          obtain ⟨L'', hL'', hb', hl''⟩ := put (N := _ ∪ Λ.writes s _ _) (Or.inl hL') (((hk L' hb).2 ⟨m, h.le, R, hR'⟩).trans hb.symm)
+          obtain ⟨L'', hL'', hb', hl''⟩ := put (N := _ ∪ (Λ v).writes s _ _) (Or.inl hL') (((hk L' hb).2 ⟨m, h.le, R, hR'⟩).trans hb.symm)
           exact ⟨L'', ⟨hL'', by omega⟩, hb'.trans hb, by omega⟩
-        · obtain ⟨L, hL, hb, hl⟩ := hc m (fun i _ => r.notes v i) (Λ.trims v m '' Λ.next v (r.diary b v) m (Λ.held v (r.diary b v) m)) C hR
-          obtain ⟨L'', hL'', hb', hl''⟩ := put (N := Λ.next v (r.diary b v) m (Λ.held v (r.diary b v) m) ∪ _) (Or.inr hL) (((hK v m C hu L hb).2 ⟨m, le_rfl, R, hR'⟩).trans hb.symm)
+        · obtain ⟨L, hL, hb, hl⟩ := hc v m (fun i _ => r.notes v i) ((Λ v).trims v m '' (Λ v).next v (r.diary b v) m ((Λ v).held v (r.diary b v) m)) C hR
+          obtain ⟨L'', hL'', hb', hl''⟩ := put (N := (Λ v).next v (r.diary b v) m ((Λ v).held v (r.diary b v) m) ∪ _) (Or.inr hL) (((hK v m C hu L hb).2 ⟨m, le_rfl, R, hR'⟩).trans hb.symm)
           exact ⟨L'', ⟨hL'', by omega⟩, hb'.trans hb, by omega⟩
     obtain ⟨L, hL, rfl, hl⟩ := stay s h1 h2 (fun i a b => hall i a (by omega)) fun u t ht => hu u t (by omega)
     have hk := hK v s L.block hu
-    have h3 := (hk L rfl).1 ⟨m, h1, R, hR'⟩ (hall s h1 le_rfl)
+    have h3 := (hk L rfl).1 ⟨m, h1, R, hR'⟩ (hall s h1 le_rfl) hAs
     exact ⟨⟨_, ⟨_, ⟨L, hL, rfl⟩, rfl⟩, h3.ge⟩, _, ⟨_, ⟨_, ⟨L, hL, rfl⟩, rfl⟩, rfl⟩, ((hk _ h3).2 ⟨m, h1.le, R, hR'⟩).ge⟩
+
+theorem holdingWorks : HoldingWorks := by
+  intro V B _ _ c Λ b r k ht hS hm
+  obtain ⟨h1, h2, h3, h4, h5⟩ := holds_each c (fun _ => Λ) b r k (fun _ _ => True) (fun _ _ _ => trivial) ht (fun _ => hS) fun _ => hm
+  exact ⟨h1, h2, fun h => h3 fun _ => h, h4, fun k' l hc hK v m C hR s a a' => h5 k' l (fun _ => hc)
+    (fun v s C hu L hL => ⟨fun x y _ => (hK v s C hu L hL).1 x y, (hK v s C hu L hL).2⟩) v m C hR s a a' trivial⟩
 
 theorem bothSound : BothSound := fun _ _ _ _ _ _ h h' =>
   ⟨fun j n H L hL => hL.elim (h.last j n H L) (h'.last j n H L), fun j n H L hL => hL.elim (h.rests j n H L) (h'.rests j n H L),

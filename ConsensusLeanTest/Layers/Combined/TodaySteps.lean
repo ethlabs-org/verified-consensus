@@ -46,9 +46,12 @@ noncomputable def size (e : Nat) : Nat → Set V → Nat := fun s => weight (σ.
 def checks (v : V) (s : Nat) : Set Nat :=
   {e | e ≤ σ.step v s (4 * s + 6) + 1 ∧ σ.step v s (4 * s + 6) ≤ e + 1}
 
+/-- The nodes that count slot `s`: they are awake and do not skip it. -/
+def counters (r : Run V B) (s : Nat) : Set V := {v ∈ r.awake s | σ.settled v s}
+
 /-- The steps that play a part in slot `s`: those that nodes check, and those of the next voters. -/
 def used (r : Run V B) (s : Nat) : Set Nat :=
-  {e | (∃ v ∈ r.awake s, e ∈ σ.checks v s) ∨ ∃ v ∈ r.up s 5, e = σ.step v s (4 * s + 5)}
+  {e | (∃ v ∈ σ.counters r s, e ∈ σ.checks v s) ∨ ∃ v ∈ r.up s 5, e = σ.step v s (4 * s + 5)}
 
 end Steps
 
@@ -84,21 +87,28 @@ noncomputable def goldilocks (e : Nat) : Parts V B :=
 
 /-! ## Good slots -/
 
-/-- **A slot is good, or on time**, under each step that plays a part, and every node can count it
-once it is over. -/
+/-- **A slot is good, or on time**, under each step that plays a part. -/
 def Under (r : Run V B) (what : Count V B → Nat → Prop) (s : Nat) : Prop :=
-  (σ.used r s).Nonempty ∧ (∀ e ∈ σ.used r s, what (count σ rank Φ dom e) s) ∧
-    ∀ v ∈ r.awake s, σ.settled v s
+  (σ.used r s).Nonempty ∧ ∀ e ∈ σ.used r s, what (count σ rank Φ dom e) s
 
-/-- **Nodes are at most one step apart**: whoever votes next has a step that each node checked. -/
+/-- **Nodes are at most one step apart**: whoever votes next has a step that each node checked that
+counted the slot. -/
 def Close (r : Run V B) (s : Nat) : Prop :=
-  ∀ v ∈ r.awake s, ∀ w ∈ r.up s 5, σ.step w s (4 * s + 5) ∈ σ.checks v s
+  ∀ v ∈ σ.counters r s, ∀ w ∈ r.up s 5, σ.step w s (4 * s + 5) ∈ σ.checks v s
 
 /-- **The outcome.** Progress is claimed for a proposal if all who vote on it count the slot before
-as its proposer did. -/
+as its proposer did.
+
+**A node that skips a slot is not `awake` in it.** The slot can still be good, since the node votes
+like all others. Nothing is claimed about what this node confirms in this slot. In every slot that
+it counts it confirms again all that it has to. If all nodes skip a slot, only the claims about
+votes are left for it. For outages `Outage.stayed` asks for this `awake`: who votes in an outage
+must have counted, and not skipped, the slots of the window before it. Its slow lock rests on them.
+-/
 noncomputable def outcome (r : Run V B) : Outcome V B :=
   { r.outcome (goldilocks σ k c committee rank Φ dom 0) with
     good := fun s => Under σ rank Φ dom r r.Good s ∧ Close σ r s
+    awake := σ.counters r
     onTime := Under σ rank Φ dom r r.OnTime
     onlyLeader := fun s p Q => r.OnlyLeader s p Q ∧
       ∀ v ∈ r.up s 5, σ.step v s (4 * s + 5) = σ.step p s (4 * s + 4) }
@@ -114,8 +124,9 @@ structure Runs (sets : B → Set (V → Nat)) (r : Run V B) (f : Record V B)
     (justified : B → Option (Nat × B)) (K : V → Nat → Known B) (honest : Set V) : Prop where
   ranks : rank.Injective
   chain : r.Follows (goldilocks σ k c committee rank (fun v t => (K v t).limits f) r.domain 0)
-  /-- A node that finds something in a slot checked the step by which it voted just before. -/
-  own : ∀ s, ∀ v ∈ r.awake s, σ.settled v s → σ.step v s (4 * s + 5) ∈ σ.checks v s
+  /-- A node that finds something in a slot checked the step by which it voted just before.
+  `OwnChecked` says where this comes from. -/
+  own : ∀ s, ∀ v ∈ σ.counters r s, σ.step v s (4 * s + 5) ∈ σ.checks v s
   finality : f.Rules (twoThirdsOfEach sets)
   tied : Tied f justified K
     ((goldilocks σ k c committee rank (fun v t => (K v t).limits f) r.domain 0).locked r) r honest
@@ -133,7 +144,33 @@ def Claims (V B : Type) [PartialOrder B] [OrderBot B] (k c : Nat) : Prop :=
         (few := TodayWeights.Overlap f sets ∧ TodayWeights.FewOffend f sets)
         (o := outcome σ k c committee rank Φ r.domain r)
 
-/-! ## What decides it -/
+/-! ## Where the steps come from -/
+
+/-- **How the draft specification sets the steps.** `high v t` is the highest dynasty of all blocks
+that node `v` has at time `t`. A slot is counted by this dynasty, or by the one before if this one
+has not started in the slot.
+
+* Nodes keep their blocks, so `high` only grows.
+* The step of a slot only grows at a node too. If the node learns of a later dynasty, the slot moves
+  at most from the one before the old highest one to the one before the new one. If it learns that
+  the same dynasty starts earlier, the slot can only move into it.
+* `has_stable_dynasty`: a node counts a slot only by a dynasty that it knew at the start of the
+  slot. Written there: the highest dynasty that it checks is at most one above the highest that it
+  held then. -/
+structure ByBlocks (σ : Steps V) (high : V → (time : Nat) → Nat) : Prop where
+  grows : ∀ v t t', t ≤ t' → high v t ≤ high v t'
+  near : ∀ v s t, high v t ≤ σ.step v s t + 1
+  later : ∀ v s t t', t ≤ t' → σ.step v s t ≤ σ.step v s t'
+  settled : ∀ v s, σ.settled v s → σ.step v s (4 * s + 6) ≤ high v (4 * s)
+
+/-- **`Runs.own` then holds**: the dynasty by which a node voted is among the three that it checks.
+At the vote the step was no higher than at the count, and at least the highest dynasty known at the
+start of the slot, less one. The same is true of every step that the node had since the start of the
+slot, so also of the one before the freeze. -/
+def OwnChecked : Prop := ∀ (V : Type) (σ : Steps V) (high : V → Nat → Nat), ByBlocks σ high →
+  ∀ v s, σ.settled v s → ∀ t, 4 * s ≤ t → t ≤ 4 * s + 6 → σ.step v s t ∈ σ.checks v s
+
+/-! ## What decides the claims -/
 
 /-- **The step from a result to the next vote.** Whatever a node finds in a good slot is part of the
 head of every voter of the next slot, each with its own step, if no earlier lock is against it. The
