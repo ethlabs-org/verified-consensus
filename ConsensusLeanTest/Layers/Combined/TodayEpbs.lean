@@ -20,8 +20,8 @@ are used as they are, on the places of `Epbs/Blocks`. What changes:
 The rules are those of the Lean specification of ePBS Goldilocks. The draft specification decides
 otherwise for some orders in which blocks and payloads arrive.
 
-Left out: builders, bids and payments, whether a payload is valid, and how a member of the payload
-committee finds the block that it votes on. A proposal that a node cannot check yet is not received
+Left out: builders, bids and payments, and whether a payload is valid. How the payload committee
+votes is in `Combined/TodayEpbsMembers`. A proposal that a node cannot check yet is not received
 here. -/
 
 namespace Consensus.Layers.TodayEpbs
@@ -70,16 +70,21 @@ def Settles (v : V) (s : Nat) (S : Look V (Place onPayload)) (b : B) : Prop :=
     (slot b ≠ s → g.counts ⟨b, .paid⟩ ∧ g.score ⟨b, .missed⟩ ≤ g.score ⟨b, .paid⟩)
 
 open Classical in
-/-- **The walk.** From block to block it is that of `Combined/Today`. At a block up to slot `s` it
-goes on to the block with its payload, or without it. If only one of these may be crossed, it takes
-that one. -/
-noncomputable def guide (v : V) (cross stop : Set (Place onPayload)) (s : Nat)
-    (S : Look V (Place onPayload)) : Guide (Place onPayload) :=
+/-- **The walk.** From block to block it is that of `Combined/Today`. At a block before slot `n` it
+goes on to the block with its payload if `paid` says so, and else without it. If only one of these
+may be crossed, it takes that one. -/
+noncomputable def settling (n : Nat) (paid : B → Prop) (cross stop : Set (Place onPayload))
+    (s : Nat) (S : Look V (Place onPayload)) : Guide (Place onPayload) :=
   let g := plain rank cross stop s S
   { g with
-    counts := fun D => if D.payload = .open then g.counts D else slot D.block ≤ s
+    counts := fun D => if D.payload = .open then g.counts D else slot D.block < n
     score := fun D => if D.payload = .open then g.score D else
-      if D.payload = .paid ↔ Settles slot rank came v s S D.block then 1 else 0 }
+      if D.payload = .paid ↔ paid D.block then 1 else 0 }
+
+/-- The walk of a proposer and of a voter of slot `s + 1`. -/
+noncomputable abbrev guide (v : V) (cross stop : Set (Place onPayload)) (s : Nat)
+    (S : Look V (Place onPayload)) : Guide (Place onPayload) :=
+  settling slot rank (s + 1) (Settles slot rank came v s S) cross stop s S
 
 /-- **Counting.** Only heads are found in another way. -/
 noncomputable def count : Count V (Place onPayload) :=

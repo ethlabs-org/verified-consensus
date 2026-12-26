@@ -148,6 +148,12 @@ theorem todayEpbs_ok (onPayload : B → Prop) : TodayEpbs.Claims V B onPayload k
   TodayEpbs.claimed V B onPayload k c
 theorem todayEpbs_occurs : TodayEpbs.BothOccur := TodayEpbs.Turns.bothOccur
 
+/-- Its payload committee reports a payload that is out in time, and its rule for late and double
+votes decides in some run. -/
+theorem todayEpbsMembers_ok (onPayload : B → Prop) : TodayEpbs.MemberClaims V B onPayload k c :=
+  TodayEpbs.memberClaimed V B onPayload k c
+theorem todayEpbsMembers_occurs : TodayEpbs.RuleActs := TodayEpbs.Turns.ruleActs
+
 /-- Today's Goldilocks, as nodes run it. -/
 theorem todayCalls_ok : TodayCalls.Claims V B k c := TodayCalls.claims TodayCalls.nodesRun today_ok
 

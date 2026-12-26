@@ -194,7 +194,7 @@ omit R in
 theorem side_iff {v s} {S : Look V (Place onPayload)} {Y D : Place onPayload} (hD : (Go slot rank f K r W v s S).Step Y D) (hp : D.payload ≠ .open)
     (hm : (⟨D.block, .missed⟩ : Place onPayload) ∈ (forHead (lim f K) (domain r) v s S.time).cross) (hs : Settles slot rank (ready r W) v s S D.block → (⟨D.block, .paid⟩ : Place onPayload) ∈ (forHead (lim f K) (domain r) v s S.time).cross)
     (hY : Y ∈ (forHead (lim f K) (domain r) v s S.time).stop) : D.payload = .paid ↔ Settles slot rank (ready r W) v s S D.block := by
-  have hle : slot D.block ≤ s := (side_counts hp).1 (hD.1.2.2 hY)
+  have hle : slot D.block ≤ s := Nat.le_of_lt_succ ((side_counts hp).1 (hD.1.2.2 hY))
   have e := from_open hD.1.1 hp
   by_contra hn
   obtain ⟨q, hq, hq', hc⟩ : ∃ q : Payload, q ≠ .open ∧ q ≠ D.payload ∧ (⟨D.block, q⟩ : Place onPayload) ∈ (forHead (lim f K) (domain r) v s S.time).cross ∧
@@ -203,8 +203,8 @@ theorem side_iff {v s} {S : Look V (Place onPayload)} {Y D : Place onPayload} (h
     · exact ⟨.paid, by decide, fun h1 => hn ⟨fun _ => h, fun _ => h1.symm⟩, hs h, ⟨fun _ => h, fun _ => rfl⟩⟩
     · exact ⟨.missed, by decide, fun h1 => hn ⟨fun h2 => (by rw [h2] at h1; cases h1), fun h2 => absurd h2 h⟩, hm, ⟨fun h2 => (by cases h2), fun h2 => absurd h2 h⟩⟩
   have hne : (⟨D.block, q⟩ : Place onPayload) ≠ D := fun h => hq' (congrArg Place.payload h)
-  have h1 := hD.2 ⟨D.block, q⟩ ⟨by rw [e]; exact open_cover hq, hc.1, fun _ => (side_counts hq).2 hle⟩ hne
-  have h2 := other_side (slot := slot) (rank := rank) (came := ready r W) (v := v) (s := s) (S := S) (cross := (forHead (lim f K) (domain r) v s S.time).cross) (stop := (forHead (lim f K) (domain r) v s S.time).stop)
+  have h1 := hD.2 ⟨D.block, q⟩ ⟨by rw [e]; exact open_cover hq, hc.1, fun _ => (side_counts hq).2 (Nat.lt_succ_of_le hle)⟩ hne
+  have h2 := other_side (slot := slot) (rank := rank) (n := s + 1) (T := Settles slot rank (ready r W) v s S) (s := s) (S := S) (cross := (forHead (lim f K) (domain r) v s S.time).cross) (stop := (forHead (lim f K) (domain r) v s S.time).stop)
     (D := ⟨D.block, q⟩) (D' := D) hq hp rfl hne.symm hc.2
   exact h1.elim (fun h => absurd h h2.asymm) fun h => absurd h.1 h2.ne'
 
@@ -303,7 +303,7 @@ theorem leader_walk {s p Q} (hs : r.Good (lev slot rank k c committee f K r W).t
     exact ⟨fun _ => ⟨(hT h3.le).1, D, hDs.1, le_rfl⟩, fun _ h4 => ⟨(hT h3.le).2, D, hDd (near h4), le_rfl⟩, fun _ => hDs.1,
       fun ⟨_, Z, ⟨_, h4⟩, h5⟩ => hDd (hd.below w s Z (h4 ⟨M, hMs.2, near hMH⟩) D h5)⟩
   · -- both settle the payload in the same way
-    have hle : slot D.block ≤ s := (side_counts hp).1 (hstep.1.2.2 hYs)
+    have hle : slot D.block ≤ s := Nat.le_of_lt_succ ((side_counts hp).1 (hstep.1.2.2 hYs))
     have e := from_open hstep.1.1 hp
     rw [e1] at hYs
     have hYs2 : Y ∈ (lim f K w (4 * s + 5)).stop := by rw [e2] at hYs'; exact hYs'.1
@@ -361,13 +361,13 @@ theorem leader_walk {s p Q} (hs : r.Good (lev slot rank k c committee f K r W).t
       · have e3 : ∀ {v} {S : Look V (Place onPayload)}, Settles slot rank (ready r W) v s S D.block ↔ ncards V s (heard S.all) < 2 * score (ncards V) s S (⟨D.block, .paid⟩ : Place onPayload) ∧
             score (ncards V) s S (⟨D.block, .missed⟩ : Place onPayload) ≤ score (ncards V) s S ⟨D.block, .paid⟩ := ⟨fun h => h.2 hsl, fun h => ⟨fun h1 => absurd h1 hsl, fun _ => h⟩⟩
         rw [e3, e3, hsc _ (by decide), hsc _ (by decide), alike_all alM]
-    refine ⟨⟨⟨hstep.1.1, ?_, fun _ => (side_counts hp).2 hle⟩, fun D' hD' hne => Or.inl ?_⟩, by rw [e1]; exact hDp, by rw [e2]; exact hDw⟩
+    refine ⟨⟨⟨hstep.1.1, ?_, fun _ => (side_counts hp).2 (Nat.lt_succ_of_le hle)⟩, fun D' hD' hne => Or.inl ?_⟩, by rw [e1]; exact hDp, by rw [e2]; exact hDw⟩
     · rw [e2]; exact ⟨hDw.1.2.1, D, hDw, le_rfl⟩
     · obtain ⟨h3, h4⟩ := from_open' hD'.1 (is_open e).2 (below_finite R D' hD'.2.1)
       exact other_side hp h3 (h4.trans (is_open e).1) hne (hside.trans same.symm)
   · -- the walk does not stop before the payload is settled
     rw [e1] at hYs
-    exact ⟨⟨Y.block, .missed⟩, by rw [show Y = ⟨Y.block, .open⟩ from Place.ext rfl hp]; exact open_cover (by decide), by rw [e1]; exact missed hMY hYs (Place.ext rfl hp), fun _ => (side_counts (by simp)).2 hle⟩
+    exact ⟨⟨Y.block, .missed⟩, by rw [show Y = ⟨Y.block, .open⟩ from Place.ext rfl hp]; exact open_cover (by decide), by rw [e1]; exact missed hMY hYs (Place.ext rfl hp), fun _ => (side_counts (by simp)).2 (Nat.lt_succ_of_le hle)⟩
 
 /-- **Voters vote for the proposal of a sole honest proposer.** -/
 theorem exact_vote {s p Q} (hs : r.Good (lev slot rank k c committee f K r W).toCount s) (hL : r.LocksFollowed (lev slot rank k c committee f K r W) s) (hl : r.OnlyLeader s p Q ∧ Passed r W s) :
@@ -542,7 +542,7 @@ theorem payloadIn : PayloadIn (lev slot rank k c committee f K r W) r W := by
   have hle : slot a ≤ s + 1 := hslot.le
   have hpaid : H = ⟨a, .paid⟩ := by
     rcases walk.cases_head with e | ⟨D, hD, walk⟩
-    · have : (⟨a, .missed⟩ : Place onPayload) ∈ (Go slot rank f K r W p' (s + 1) S).children H := ⟨by rw [← e]; exact open_cover (by decide), (congrArg Limits.cross e1).ge (cross hmissed), fun _ => (side_counts (by simp)).2 hle⟩
+    · have : (⟨a, .missed⟩ : Place onPayload) ∈ (Go slot rank f K r W p' (s + 1) S).children H := ⟨by rw [← e]; exact open_cover (by decide), (congrArg Limits.cross e1).ge (cross hmissed), fun _ => (side_counts (by simp)).2 (Nat.lt_succ_of_le hle)⟩
       exact absurd (h2 ▸ this : _ ∈ (∅ : Set _)) (Set.notMem_empty _)
     obtain ⟨hp1, hb1⟩ := from_open' hD.1.1 rfl (below_finite R D hD.1.2.1)
     replace hb1 : D.block = a := hb1

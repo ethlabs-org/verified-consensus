@@ -215,6 +215,14 @@ obligations = []
 proof = ["ConsensusLeanTest.Layers.Check.EpbsClaims"]
 features = ["fast-locks", "give-up", "finality", "limits", "walk", "two-proposers", "epbs"]
 
+[[level]]
+name = "today-epbs-members"  # how the payload committee votes
+above = ["today-epbs"]
+text = ["ConsensusLeanTest.Layers.Combined.TodayEpbsMembers"]
+obligations = []
+proof = ["ConsensusLeanTest.Layers.Check.EpbsMembers"]
+features = ["fast-locks", "give-up", "finality", "limits", "walk", "two-proposers", "epbs"]
+
 [[detail]]
 level = "execution"
 modules = ["ConsensusLeanTest.Layers.Execution.Model"]

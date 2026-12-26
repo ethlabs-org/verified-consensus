@@ -148,28 +148,28 @@ theorem enough_of {V B : Type} [PartialOrder B] {size : Nat → Set V → Nat} (
 
 section
 variable {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {onPayload : B → Prop} {slot rank : B → Nat} {came came' : V → (s time : Nat) → B → Prop} {v v' : V}
-  {cross stop cross' stop' : Set (Place onPayload)} {s : Nat} {S S' : Look V (Place onPayload)}
+  {n : Nat} {T : B → Prop} {cross stop cross' stop' : Set (Place onPayload)} {s : Nat} {S S' : Look V (Place onPayload)}
 
-theorem open_counts {D : Place onPayload} (h : D.payload = .open) : (guide slot rank came v cross stop s S).counts D ↔ (plain rank cross stop s S).counts D := by
-  unfold guide; simp only [h, ite_true]
-theorem open_score {D : Place onPayload} (h : D.payload = .open) : (guide slot rank came v cross stop s S).score D = (plain rank cross stop s S).score D := by
-  unfold guide; simp only [h, ite_true]
-theorem side_counts {D : Place onPayload} (h : D.payload ≠ .open) : (guide slot rank came v cross stop s S).counts D ↔ slot D.block ≤ s := by
-  unfold guide; simp only [h, ite_false]
+theorem open_counts {D : Place onPayload} (h : D.payload = .open) : (settling slot rank n T cross stop s S).counts D ↔ (plain rank cross stop s S).counts D := by
+  unfold settling; simp only [h, ite_true]
+theorem open_score {D : Place onPayload} (h : D.payload = .open) : (settling slot rank n T cross stop s S).score D = (plain rank cross stop s S).score D := by
+  unfold settling; simp only [h, ite_true]
+theorem side_counts {D : Place onPayload} (h : D.payload ≠ .open) : (settling slot rank n T cross stop s S).counts D ↔ slot D.block < n := by
+  unfold settling; simp only [h, ite_false]
 open Classical in
-theorem side_score {D : Place onPayload} (h : D.payload ≠ .open) : (guide slot rank came v cross stop s S).score D = if D.payload = .paid ↔ Settles slot rank came v s S D.block then 1 else 0 := by
-  unfold guide; simp only [h, ite_false]
+theorem side_score {D : Place onPayload} (h : D.payload ≠ .open) : (settling slot rank n T cross stop s S).score D = if D.payload = .paid ↔ T D.block then 1 else 0 := by
+  unfold settling; simp only [h, ite_false]
 
 /-- Of the two sides one has score 1, and the other 0. -/
-theorem other_side {D D' : Place onPayload} (h : D.payload ≠ .open) (h' : D'.payload ≠ .open) (hb : D'.block = D.block) (hne : D' ≠ D) (hD : D.payload = .paid ↔ Settles slot rank came v s S D.block) :
-    (guide slot rank came v cross stop s S).score D' < (guide slot rank came v cross stop s S).score D := by
+theorem other_side {D D' : Place onPayload} (h : D.payload ≠ .open) (h' : D'.payload ≠ .open) (hb : D'.block = D.block) (hne : D' ≠ D) (hD : D.payload = .paid ↔ T D.block) :
+    (settling slot rank n T cross stop s S).score D' < (settling slot rank n T cross stop s S).score D := by
   classical
   have : D'.payload ≠ D.payload := fun h => hne (Place.ext hb h)
   rw [side_score h, side_score h', hb, ite_eq_left hD, ite_eq_right]
   · exact Nat.one_pos
   · rw [← hD]; revert h h' this; cases D.payload <;> cases D'.payload <;> decide
 
-theorem tells (hr : rank.Injective) (fin : ∀ D ∈ cross, ({Y | Y ≤ D} : Set (Place onPayload)).Finite) : (guide slot rank came v cross stop s S).Tells := by
+theorem tells (hr : rank.Injective) (fin : ∀ D ∈ cross, ({Y | Y ≤ D} : Set (Place onPayload)).Finite) : (settling slot rank n T cross stop s S).Tells := by
   intro H D hD D' hD' hs hk
   by_contra hne
   by_cases h : D.payload = .open <;> by_cases h' : D'.payload = .open
@@ -177,7 +177,7 @@ theorem tells (hr : rank.Injective) (fin : ∀ D ∈ cross, ({Y | Y ≤ D} : Set
   · exact (from_open' hD.1 (is_open (from_open hD'.1 h')).2 (fin D hD.2.1)).1 h
   · exact (from_open' hD'.1 (is_open (from_open hD.1 h)).2 (fin D' hD'.2.1)).1 h'
   · have e : D'.block = D.block := ((is_open (from_open hD'.1 h')).1.symm.trans (is_open (from_open hD.1 h)).1)
-    by_cases hS : D.payload = .paid ↔ Settles slot rank came v s S D.block
+    by_cases hS : D.payload = .paid ↔ T D.block
     · exact absurd hs (other_side h h' e (Ne.symm hne) hS).ne'
     · refine absurd hs (other_side h' h e.symm hne ?_).ne
       rw [e]
@@ -187,18 +187,27 @@ theorem tells (hr : rank.Injective) (fin : ∀ D ∈ cross, ({Y | Y ≤ D} : Set
 variable (hsub : S.resolved ⊆ S.all) (ht : Chain.Tree B) (hs : StrictMono slot) (fits : ∀ x X, (x, X) ∈ S.all → X.Fits slot s)
 include hsub ht hs fits
 
+omit ht in
+/-- A side with a majority is one of an earlier block. -/
+theorem side_before {D : Place onPayload} (hp : D.payload ≠ .open) (hm : Majority (fun _ A => A.ncard) s S.resolved S.all D) : slot D.block < s := by
+  obtain ⟨x, X, hX, hDX⟩ := voter (Paper.numbersCount V) hm
+  have hf := fits x X (hsub hX)
+  rcases (block_le hDX).eq_or_lt with e | e
+  · have := (same_block hDX e).resolve_left hp
+    subst this
+    exact lt_of_le_of_ne hf.1 fun h => hp (hf.2.2 h)
+  · exact (hs e).trans_le hf.1
+
+/-- Of two sides one of which has a majority, this one has the higher score. -/
+theorem side_most {b : B} {q q' : Payload} (hq : q ≠ .open) (hq' : q' ≠ .open) (hne : q' ≠ q) (hm : Majority (fun _ A => A.ncard) s S.resolved S.all (⟨b, q⟩ : Place onPayload)) :
+    score (fun _ A => A.ncard) s S (⟨b, q'⟩ : Place onPayload) < score (fun _ A => A.ncard) s S (⟨b, q⟩ : Place onPayload) :=
+  most hsub (Paper.numbersCount V) (tree ht) (open_cover hq) (open_cover hq') (fun h => hne (congrArg Place.payload h)) hm
+
 /-- **A side with a majority is the one that the walk takes.** -/
 theorem majority_side {D : Place onPayload} (hp : D.payload ≠ .open) (hm : Majority (fun _ A => A.ncard) s S.resolved S.all D) :
     slot D.block < s ∧ (D.payload = .paid ↔ Settles slot rank came v s S D.block) := by
   have hc := Paper.numbersCount V
-  obtain ⟨x, X, hX, hDX⟩ := voter hc hm
-  have hf := fits x X (hsub hX)
-  have hlt : slot D.block < s := by
-    rcases (block_le hDX).eq_or_lt with e | e
-    · have := (same_block hDX e).resolve_left hp
-      subst this
-      exact lt_of_le_of_ne hf.1 fun h => hp (hf.2.2 h)
-    · exact (hs e).trans_le hf.1
+  have hlt := side_before hsub hs fits hp hm
   refine ⟨hlt, ?_⟩
   have hb : ∀ {p}, p ≠ .open → (⟨D.block, .open⟩ : Place onPayload) ⋖ ⟨D.block, p⟩ := open_cover
   constructor
@@ -213,10 +222,10 @@ theorem majority_side {D : Place onPayload} (hp : D.payload ≠ .open) (hm : Maj
     rw [e] at hm
     exact absurd (h.2 hlt.ne).2 (most hsub hc (tree ht) (hb (by decide)) (hb (by decide)) (by simp) hm).not_ge
 
-/-- **The walk passes every place with a majority**, if it may cross all places below it. -/
-theorem passes_all {X C H : Place onPayload} (fin : ∀ D ∈ cross, ({Y | Y ≤ D} : Set (Place onPayload)).Finite) (hX : X ≤ C)
+/-- **A walk passes every place with a majority**, if it may cross all places below it and takes each side that has one. -/
+theorem passes_settling {X C H : Place onPayload} (hn : s ≤ n) (hT : ∀ D : Place onPayload, D.payload ≠ .open → Majority (fun _ A => A.ncard) s S.resolved S.all D → (D.payload = .paid ↔ T D.block)) (fin : ∀ D ∈ cross, ({Y | Y ≤ D} : Set (Place onPayload)).Finite) (hX : X ≤ C)
     (hC : Majority (fun _ A => A.ncard) s S.resolved S.all C) (hk : ∀ D, X < D → D ≤ C → D ∈ cross) :
-    let w := guide slot rank came v cross stop s S
+    let w := settling slot rank n T cross stop s S
     ReflTransGen w.Step X H → w.children H = ∅ → ReflTransGen w.Step X C ∧ ReflTransGen w.Step C H := by
   intro w h he
   have hc := Paper.numbersCount V
@@ -232,11 +241,19 @@ theorem passes_all {X C H : Place onPayload} (fin : ∀ D ∈ cross, ({Y | Y ≤
         exact (from_open' hcov (is_open (from_open hD'.1 h')).2 (fin D hD)).1 hp
       rw [open_score hp, open_score hp']
       exact most hsub hc (tree ht) hcov hD'.1 hne hm
-  · obtain ⟨h1, h2⟩ := majority_side (rank := rank) (came := came) (v := v) hsub ht hs fits hp hm
+  · have h1 := (side_before hsub hs fits hp hm).trans_le hn
+    have h2 := hT D hp hm
     have hY := from_open hcov hp
-    refine ⟨⟨hcov, hD, fun _ => (side_counts hp).2 h1.le⟩, fun D' hD' hne => Or.inl ?_⟩
+    refine ⟨⟨hcov, hD, fun _ => (side_counts hp).2 h1⟩, fun D' hD' hne => Or.inl ?_⟩
     obtain ⟨h3, h4⟩ := from_open' hD'.1 (is_open hY).2 (fin D' hD'.2.1)
     exact other_side hp h3 (h4.trans ((is_open hY).1)) hne h2
+
+/-- **The walk passes every place with a majority**, if it may cross all places below it. -/
+theorem passes_all {X C H : Place onPayload} (fin : ∀ D ∈ cross, ({Y | Y ≤ D} : Set (Place onPayload)).Finite) (hX : X ≤ C)
+    (hC : Majority (fun _ A => A.ncard) s S.resolved S.all C) (hk : ∀ D, X < D → D ≤ C → D ∈ cross) :
+    let w := guide slot rank came v cross stop s S
+    ReflTransGen w.Step X H → w.children H = ∅ → ReflTransGen w.Step X C ∧ ReflTransGen w.Step C H :=
+  passes_settling hsub ht hs fits (Nat.le_succ s) (fun _ hp hm => (majority_side hsub ht hs fits hp hm).2) fin hX hC hk
 end
 
 section
@@ -271,7 +288,7 @@ theorem along {C H : Place onPayload} (fin : ∀ D ∈ cross, ({Y | Y ≤ D} : S
       by_cases hp : D.payload = .open
       · exact (he ▸ sub hCY hs' D hD hp : D ∈ (∅ : Set _))
       · have e := from_open hD.1 hp
-        have h2 : (w.children H).Nonempty := on H hCY hs (is_open e).2 (by rw [e]; exact (side_counts hp).1 (hD.2.2 hs'))
+        have h2 : (w.children H).Nonempty := on H hCY hs (is_open e).2 (by rw [e]; exact Nat.le_of_lt_succ ((side_counts hp).1 (hD.2.2 hs')))
         rw [he] at h2; exact Set.not_nonempty_empty h2
     | @head Y Z hs1 hr ih =>
       have lt : C < Z := hCY.trans_lt hs1.1.1.1

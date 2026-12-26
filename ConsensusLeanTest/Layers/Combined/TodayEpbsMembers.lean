@@ -1,0 +1,145 @@
+module
+public import ConsensusLeanTest.Layers.Combined.TodayEpbs
+
+@[expose] public section
+
+/-! # How the payload committee of today's ePBS votes
+
+`Combined/TodayEpbs` leaves the votes of the payload committee open. Here are the rules for its
+members, from the Lean specification of ePBS Goldilocks. **A payload that is out in time then gets
+in**, and no longer because the committee is assumed to say so.
+
+* **When**: a member votes once, 2 delays after the start of its slot, when it has counted the slot
+  before.
+* **On which block**: on that of its head. It finds the head by the walk of `Combined/TodayEpbs`,
+  with the votes of *this* slot that it has by then, among all blocks that it knows. A block of this
+  slot stays open. Of the block before, it takes the payload if more votes are for this than against
+  it. If these are as many, which is so without votes, the committee of the slot before decides
+  (`Weighs`).
+* **What it says**: whether it has the payload of this block now.
+
+**Why members agree on the block.** They look at votes that have just been cast. If a slot has a
+sole honest proposer, all voters voted for its block, and in a good slot these votes are there after
+2 delays. So nothing is asked of what members knew before.
+
+Nothing here is needed for safety, outages or finality. -/
+
+namespace Consensus.Layers.TodayEpbs
+
+open Chain Epbs Finality Framed
+
+variable {V B : Type} [PartialOrder B] [OrderBot B] {onPayload : B → Prop}
+
+/-- **The payload committees**, slot by slot. -/
+structure Members (V B : Type) where
+  /-- The honest members that are awake for their vote. -/
+  honest : Nat → Set V
+  /-- The other members that may vote. -/
+  others : Nat → Set V
+  /-- The vote of an honest member: a block, and whether its payload came. -/
+  tells : Nat → V → B × Bool
+
+section Rules
+
+variable (slot rank : B → Nat) (Φ : V → Nat → Limits (Place onPayload))
+  (r : Run V (Place onPayload)) (P : V → Nat → Nat → PayloadVotes V B)
+
+/-- **A member of slot `s` takes the payload of `b`**, given votes of slot `s`. An older block is
+settled as in `Settles`. For the block of slot `s - 1` votes need no majority. If as many are for
+the payload as against it, the committee of that slot decides, counted as by a voter. -/
+def Weighs (v : V) (s : Nat) (S : Look V (Place onPayload)) (b : B) : Prop :=
+  let g := plain rank Set.univ Set.univ s S
+  (slot b + 1 = s → g.score ⟨b, .missed⟩ < g.score ⟨b, .paid⟩ ∨
+    g.score ⟨b, .missed⟩ = g.score ⟨b, .paid⟩ ∧
+      Says (bound r v (s - 1) b) (P v (s - 1) 3) (P v (s - 1) 6) b) ∧
+  (slot b + 1 ≠ s → g.counts ⟨b, .paid⟩ ∧ g.score ⟨b, .missed⟩ ≤ g.score ⟨b, .paid⟩)
+
+/-- **The head of a member** 2 delays after the start of slot `s`. The walk starts at its highest
+lock, as for a vote. `G` is the protocol of the chain. -/
+def Finds (G : Parts V (Place onPayload)) (v : V) (s : Nat) (H : Place onPayload) : Prop :=
+  let S := r.look v s 2 (4 * s + 2)
+  let L := Φ v (4 * s + 2)
+  (settling slot rank s (Weighs slot rank r P v s S) L.cross L.stop s S).IsEnd
+    (insert L.root (G.binds r v s S)) H
+
+/-- **The rules of the payload committee**, from slot 1 on. `P v s d` are its votes of slot `s` that
+`v` has after `d` delays. -/
+structure Reports (G : Parts V (Place onPayload)) (M : Members V B) : Prop where
+  /-- An honest member has counted the slot before. -/
+  awake : ∀ s, M.honest (s + 1) ⊆ r.awake s ∩ r.up (s + 1) 2
+  votes : ∀ s, ∀ v ∈ M.honest (s + 1), ∃ H, Finds slot rank Φ r P G v (s + 1) H ∧
+    (M.tells (s + 1) v).1 = H.block ∧
+      ((M.tells (s + 1) v).2 = true ↔ ⟨H.block, .paid⟩ ∈ r.has v (4 * (s + 1) + 2))
+  /-- Only members vote, and an honest one votes once. -/
+  genuine : ∀ v s d x y, (x, y) ∈ P v s d →
+    (x ∈ M.honest s ∨ x ∈ M.others s) ∧ (x ∈ M.honest s → y = M.tells s x)
+
+end Rules
+
+/-! ## The claims -/
+
+/-- **Honest members agree**, from a good start. If slot `s + 1` has a sole honest proposer, they
+all vote on its block, and each says whether it has the payload. -/
+def MembersAgree (o : Outcome V (Place onPayload)) (r : Run V (Place onPayload))
+    (M : Members V B) : Prop :=
+  ∀ s p Q a, o.GoodFrom 0 (s + 1) → o.onlyLeader s p Q → Q.block = ⟨a, .open⟩ →
+    ∀ v ∈ M.honest (s + 1), (M.tells (s + 1) v).1 = a ∧
+      ((M.tells (s + 1) v).2 = true ↔ ⟨a, .paid⟩ ∈ r.has v (4 * (s + 1) + 2))
+
+/-- **The payload committee of slot `s` works**: more honest members are awake than there are other
+members that may vote, and their votes arrive within one delay. -/
+def Works (r : Run V (Place onPayload)) (P : V → Nat → Nat → PayloadVotes V B) (M : Members V B)
+    (s : Nat) : Prop :=
+  (M.others s).ncard < (M.honest s).ncard ∧
+    ∀ x ∈ M.honest s, ∀ v ∈ r.up s 3, (x, M.tells s x) ∈ P v s 3
+
+/-- **A payload that is out in time gets in**, from a good start. Slots `s + 1` and `s + 2` each
+have a sole honest proposer, and the payload committee of slot `s + 1` works. If its honest members
+have the payload of the first block `a` when they vote, the second proposer builds on this payload,
+and every awake node confirms it one slot after the block. -/
+def TimelyIn (G : Parts V (Place onPayload)) (r : Run V (Place onPayload))
+    (P : V → Nat → Nat → PayloadVotes V B) (M : Members V B) : Prop :=
+  let o := outcome G r P
+  ∀ s p Q p' Q' a, o.GoodFrom 0 (s + 2) → o.onlyLeader s p Q → o.onlyLeader (s + 1) p' Q' →
+    Q.block = ⟨a, .open⟩ → Works r P M (s + 1) →
+      (∀ v ∈ M.honest (s + 1), ⟨a, .paid⟩ ∈ r.has v (4 * (s + 1) + 2)) →
+        Q'.parent = ⟨a, .paid⟩ ∧ ∀ v ∈ r.awake (s + 2), r.Confirms G v (s + 2) ⟨a, .paid⟩
+
+/-- **What is claimed**, on every run of `Combined/TodayEpbs` whose committees follow the rules. -/
+def MemberClaims (V B : Type) [PartialOrder B] [OrderBot B] (onPayload : B → Prop) (k c : Nat) :
+    Prop :=
+  ∀ (committee : Nat → Set V) (slot rank : B → Nat) (r : Run V (Place onPayload))
+    (P : V → Nat → Nat → PayloadVotes V B) (f : Record V (Place onPayload))
+    (justified : Place onPayload → Option (Nat × Place onPayload))
+    (K : V → Nat → Known (Place onPayload)) (honest : Set V) (M : Members V B),
+      let Φ := fun v t => (K v t).limits f
+      let G := protocol slot rank k c committee Φ r P
+      Runs k c committee slot rank r P f justified K honest → Reports slot rank Φ r P G M →
+        MembersAgree (outcome G r P) r M ∧ TimelyIn G r P M
+
+/-- **The rule for late votes and for members that vote twice decides.** There is a run in which
+every slot is good and has a sole honest proposer, and in some slot `s`
+* the proposer of slot `s + 1` builds on the payload of block `a` of slot `s`;
+* after the freeze a voter gets a second vote of one member, and the first vote of another, which
+  says that the payload did not come;
+* if it did not favour the proposal, the voter would go on without the payload, since as many
+  members count for this as against it;
+* with the rule it votes for the proposal, and confirms it. -/
+def RuleActs : Prop := ∃ (V B : Type) (_ : Finite V) (_ : PartialOrder B) (_ : OrderBot B)
+  (onPayload : B → Prop) (committee : Nat → Set V) (slot rank : B → Nat)
+  (r : Run V (Place onPayload)) (P : V → Nat → Nat → PayloadVotes V B)
+  (f : Record V (Place onPayload)) (justified : Place onPayload → Option (Nat × Place onPayload))
+  (K : V → Nat → Known (Place onPayload)) (honest : Set V) (M : Members V B),
+    let Φ := fun v t => (K v t).limits f
+    let G := protocol slot rank 2 2 committee Φ r P
+    let o := outcome G r P
+    Runs 2 2 committee slot rank r P f justified K honest ∧ Reports slot rank Φ r P G M ∧
+    (∀ s, o.good s ∧ ∃ p Q, o.onlyLeader s p Q) ∧ ∃ s p Q a, ∃ w ∈ r.voters (s + 1),
+      o.onlyLeader s p Q ∧ slot a = s ∧ Q.parent = ⟨a, .paid⟩ ∧
+      (∃ x ∈ votedTwice (P w s 5), x ∉ votedTwice (P w s 3)) ∧
+      (∃ x, x ∉ heard (P w s 3) ∧ (x, a, false) ∈ P w s 5) ∧
+      ¬ Says False (P w s 3) (P w s 5) a ∧ Says (bound r w s a) (P w s 3) (P w s 5) a ∧
+      r.vote (s + 1) w = Q.block ∧ r.Confirms G w (s + 1) Q.block
+
+end Consensus.Layers.TodayEpbs
+end
