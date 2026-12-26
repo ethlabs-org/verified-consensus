@@ -1,5 +1,31 @@
+# The levels of the prototype in ConsensusLeanTest/Layers/Steps (small protocols linked by steps).
+
 [[level]]
-name = "paper"
-text = ["ConsensusLeanTest.Refinement.Paper"]
-proof = ["ConsensusLeanTest.Refinement.PaperProof"]
-features = []
+name = "problem"            # what users see and want: all that a paper-level protocol needs
+text = ["ConsensusLeanTest.Layers.Steps.Generic.Correct"]
+
+[[level]]
+name = "generic"            # the same with today's execution model as the world
+text = ["ConsensusLeanTest.Layers.Steps.Generic.Model"]
+proof = ["ConsensusLeanTest.Layers.Steps.Generic.ModelSame"]
+
+[[level]]
+name = "generic-changing"   # with a changing validator set
+above = ["generic"]
+text = ["ConsensusLeanTest.Layers.Steps.Generic.ModelChanging"]
+
+[[level]]
+name = "simplex"
+text = ["ConsensusLeanTest.Layers.Steps.Neutral.Simplex"]
+
+[[level]]
+name = "longest-chain"
+text = ["ConsensusLeanTest.Layers.Steps.Neutral.LongestChain"]
+
+[[detail]]
+level = "generic"
+modules = ["ConsensusLeanTest.Layers.Steps.Generic.Model"]
+
+[[detail]]
+level = "generic-changing"
+modules = ["ConsensusLeanTest.Layers.Steps.Generic.ModelChanging"]
