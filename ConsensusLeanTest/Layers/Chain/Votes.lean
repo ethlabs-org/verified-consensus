@@ -27,6 +27,20 @@ def Tree (B : Type) [PartialOrder B] : Prop := ∀ a b c : B, a ≤ c → b ≤ 
 /-- The validators heard from. -/
 def heard (all : Votes V B) : Set V := {v | ∃ X, (v, X) ∈ all}
 
+/-- The validators that voted for two blocks. -/
+def votedTwice (votes : Votes V B) : Set V := {v | ∃ X Y, (v, X) ∈ votes ∧ (v, Y) ∈ votes ∧ X ≠ Y}
+
+/-- **`S'` backs `S`**: it has each vote of `S`, or two votes that show that the sender voted twice.
+A node keeps and passes on two votes of a validator and no third one, so nodes can promise each
+other no more than this. It is enough, since who voted twice counts the same whichever two votes
+show it. -/
+def Backed (S S' : Votes V B) : Prop := ∀ x X, (x, X) ∈ S → (x, X) ∈ S' ∨ x ∈ votedTwice S'
+
+/-- **Two sets of votes count the same**: they have the same validators that voted twice, and the
+same votes of all others. -/
+def Alike (S S' : Votes V B) : Prop := votedTwice S = votedTwice S' ∧
+  ∀ x ∉ votedTwice S, ∀ X, (x, X) ∈ S ↔ (x, X) ∈ S'
+
 /-- The validators that support `C`: heard voting once only, in time, for an extension of `C`. -/
 def support (early all : Votes V B) (C : B) : Set V :=
   {v | (∃ X, (v, X) ∈ early ∧ C ≤ X) ∧ ∀ X Y, (v, X) ∈ all → (v, Y) ∈ all → X = Y}

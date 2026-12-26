@@ -78,7 +78,7 @@ theorem LimitsWork.claims (w : LimitsWork) (h : ChainWorks) {size : Nat → Set 
   have law := w.finality V B f justified K P r honest hf ht hq
   have below : ∀ v s x X, (x, X) ∈ r.seen v s 5 → ({Y | Y ≤ X} : Set B).Finite := fun v s x X hX =>
     (ht.knows.finite v (s + 1)).subset fun Y hY =>
-      ht.knows.below v (s + 1) X (ht.knows.voted v s x X hX) Y hY
+      ht.knows.below v (s + 1) X (ht.knows.voted v s x X (Or.inl hX)) Y hY
   have cross : ∀ v s, (Φ v s).cross.Finite := fun v s => (ht.knows.finite v s).subset
     fun C ⟨_, W, hW, hC⟩ => ht.knows.below v s W hW.1 C hC
   obtain ⟨q, q1, q2⟩ := w.reads V B size rank Φ (Λ.within Φ) b r hc hr.tree cross hr law

@@ -63,15 +63,19 @@ structure Follows : Prop where
   proposes : ∀ s p Q, (p, Q) ∈ r.leaders (s + 1) → p ∈ r.awake s ∧
     (r.state p (4 * (s + 1))).MayPropose p s Q
 
+/-- The votes of slot `s` that have reached node `v` by time `t`. -/
+def got (v : V) (s t : Nat) : Votes V B :=
+  {x | ∃ t', 4 * s ≤ t' ∧ t' ≤ t ∧ .vote s x.1 x.2 ∈ r.arrives v t'}
+
 /-- **A good slot**, from its votes to its count in the next slot. -/
 structure Good (s : Nat) : Prop where
   /-- The votes of slot `s`, cast one delay into it, arrive within one delay. -/
   votes : ∀ x ∈ r.voters s, ∀ v ∈ r.awake s, ∃ t, 4 * s ≤ t ∧ t ≤ 4 * s + 2 ∧
     .vote s x (r.vote s x) ∈ r.arrives v t
-  /-- Nodes pass on votes: what one has, all have a delay later. -/
-  relay : ∀ v ∈ r.awake s, ∀ w ∈ r.awake s, ∀ x X t, 4 * s ≤ t → t ≤ 4 * s + 5 →
-    .vote s x X ∈ r.arrives v t → ∃ t', 4 * s ≤ t' ∧ t' ≤ max t (4 * s + 2) + 1 ∧
-      .vote s x X ∈ r.arrives w t'
+  /-- Nodes pass on votes: what one has, all have a delay later, or two other votes of the same
+  sender. -/
+  relay : ∀ v ∈ r.awake s, ∀ w ∈ r.awake s, ∀ t, 4 * s + 2 ≤ t → t ≤ 4 * s + 5 →
+    Backed (r.got v s t) (r.got w s (t + 1))
   /-- The proposals of slot `s + 1`, sent at its start, arrive within one delay. -/
   proposals : ∀ x ∈ r.leaders (s + 1), ∀ v ∈ r.awake s, ∃ t, 4 * (s + 1) ≤ t ∧ t ≤ 4 * (s + 1) + 1 ∧
     .proposal (s + 1) x.2 ∈ r.arrives v t

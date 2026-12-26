@@ -278,11 +278,11 @@ theorem Epbs.payloadsGetIn : PayloadsGetIn := by
         let S := r.view (goldilocks k has).ballot w (s + 1)
         have hno : ∀ y ∈ support S S H, y ∉ r.voters (s + 1) := by
           rintro y ⟨⟨Y, hY, hHY⟩, -⟩ hyv
-          have h4 := (h.genuine w (s + 1) 5 y Y (view_le h hwa hY)).2 hyv
+          have h4 := (genuine_of h (view_le h hwa) hY).2 hyv
           exact hn (hHY.trans (h4.trans (ex y hyv)).le)
         have hsub : support S S H ⊆ r.others (s + 1) := fun y hy => by
           obtain ⟨⟨Y, hY, -⟩, -⟩ := id hy
-          exact (h.genuine w (s + 1) 5 y Y (view_le h hwa hY)).1.resolve_left (hno y hy)
+          exact (genuine_of h (view_le h hwa) hY).1.resolve_left (hno y hy)
         have hsub' : r.voters (s + 1) ∪ support S S H ⊆ heard S := Set.union_subset (fun y hy =>
           ⟨_, Or.inl (h.keeps (s + 1) w hwa 2 3 (by omega) (g1.arrive y hy w hwa))⟩) fun y ⟨⟨Y, hY, _⟩, _⟩ => ⟨Y, hY⟩
         have h1 := Set.ncard_le_ncard hsub (Set.toFinite _)
@@ -299,9 +299,9 @@ theorem Epbs.payloadsGetIn : PayloadsGetIn := by
       rw [hX, ← hw, ← hQ']
       exact this.le
     · exact (hX.trans hw).ge
-  refine ⟨q.complete (s + 2) v hv _ (c.all (s + 2) _ g2 all2 v hv v 6 _ _ le_rfl le_rfl) (pl.clear _ _), fun X hX => ?_⟩
-  exact c.one (s + 2) _ _ _ (c.all (s + 2) _ g2 all2 v hv v 2 _ _ le_rfl le_rfl)
-    (c.all (s + 2) _ g2 (L (s + 2) (settled_next (settled_next hs g1) g2) v _ X hX) v hv v 2 _ _ le_rfl le_rfl)
+  refine ⟨q.complete (s + 2) v hv _ (c.all (s + 2) _ g2 all2 v hv v 6 _ _ le_rfl (backed_of le_rfl)) (pl.clear _ _), fun X hX => ?_⟩
+  exact c.one (s + 2) _ _ _ (c.all (s + 2) _ g2 all2 v hv v 2 _ _ le_rfl (backed_of le_rfl))
+    (c.all (s + 2) _ g2 (L (s + 2) (settled_next (settled_next hs g1) g2) v _ X hX) v hv v 2 _ _ le_rfl (backed_of le_rfl))
 
 end Consensus.Layers
 end

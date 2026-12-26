@@ -1,5 +1,6 @@
 module
 public import ConsensusLeanTest.Layers.Chain.GuideObligations
+public import ConsensusLeanTest.Layers.Check.Chain
 import Mathlib.Data.Set.Finite.Lattice
 import Mathlib.Order.Interval.Finset.Nat
 import Mathlib.Order.WellFounded
@@ -71,6 +72,19 @@ theorem voter (hc : Counts size) {E S : Votes V B} {C : B} (hC : Majority size s
   have h : support E S C = ∅ := Set.eq_empty_iff_forall_notMem.2 fun x ⟨⟨X, hX⟩, _⟩ => hn ⟨x, X, hX⟩
   rw [Majority, h, hc.empty] at hC
   omega
+
+/-- One of the supporters, that voted once. -/
+theorem supporter (hc : Counts size) {E S : Votes V B} {C : B} (hC : Majority size s E S C) : ∃ x X, (x, X) ∈ E ∧ C ≤ X ∧ x ∉ votedTwice S := by
+  by_contra hn
+  have h : support E S C = ∅ := Set.eq_empty_iff_forall_notMem.2 fun x ⟨⟨X, hX, hC⟩, ho⟩ => hn ⟨x, X, hX, hC, once_iff.2 ho⟩
+  rw [Majority, h, hc.empty] at hC
+  omega
+
+/-- A walk does not notice which two votes of a validator were seen. -/
+theorem Alike.byScore {S S' : Votes V B} (h : Alike S S') (cross stop : Set B) : byScore size rank cross stop s S = byScore size rank cross stop s S' := by
+  have e : score size s S = (score size s S' : B → Nat) := funext fun C => by unfold score; rw [h.1, h.support C]
+  unfold Chain.byScore
+  rw [e, h.heard]
 
 theorem share (hc : Counts size) (ht : Tree B) {C E : B} (hC : Majority size s votes votes C) (hE : Majority size s votes votes E) : OneChain C E := by
   have sub : ∀ C, support votes votes C ⊆ heard votes := fun C _ ⟨⟨X, hX, _⟩, _⟩ => ⟨X, hX⟩

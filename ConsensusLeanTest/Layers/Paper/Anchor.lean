@@ -7,8 +7,10 @@ public section
 
 /-! # The anchor: this level says at least what `Refinement/Paper` says
 
-Every run of the earlier text is a run here (`ofPaper`), with the same rules, and the claims here
-give the earlier claims for it. -/
+A run of the earlier text is a run here (`ofPaper`), with the same rules, and the claims here give
+the earlier claims for it. One rule differs. If a proposal lists a vote that the node does not have,
+but it has seen two others of the same sender, then the node takes the vote here, as today, and not
+in the earlier text. So the anchor is for runs in which this does not happen (`NoThird`). -/
 
 namespace Consensus.Layers.Paper
 
@@ -42,15 +44,19 @@ theorem received_eq {s : Nat} {v : V} {Q : Proposal V B} :
     ext Q
     simp [h]
 
-theorem view_eq (v : V) (s : Nat) :
+/-- A listed vote whose sender the node has seen vote twice is one that the node has. -/
+@[expose] def NoThird (r : Paper.Run V B) : Prop := ∀ v s P, r.received (s + 1) v = some P →
+  ∀ x ∈ P.votes, x.1 ∈ votedTwice (r.seen v s 5) → x ∈ r.seen v s 5
+
+theorem view_eq (hn : NoThird r) (v : V) (s : Nat) :
     (ofPaper r).view (goldilocks V B k).ballot v s = r.view v s := by
-  refine congrArg (r.seen v s 3 ∪ ·) (Set.ext fun x => and_congr_right fun _ => ?_)
+  refine congrArg (r.seen v s 3 ∪ ·) (Set.ext fun x => ?_)
   constructor
-  · rintro ⟨Q, hQ, hx⟩
+  · rintro ⟨⟨Q, hQ, hx⟩, hs⟩
     obtain ⟨Q', h, rfl⟩ := received_eq.1 hQ
-    exact ⟨Q', h, hx⟩
-  · rintro ⟨Q', h, hx⟩
-    exact ⟨_, received_eq.2 ⟨Q', h, rfl⟩, hx⟩
+    exact ⟨hs.elim id (hn v s Q' h x hx), Q', h, hx⟩
+  · rintro ⟨hs, Q', h, hx⟩
+    exact ⟨⟨_, received_eq.2 ⟨Q', h, rfl⟩, hx⟩, Or.inl hs⟩
 
 /-- The locks are the same. -/
 theorem locked {v : V} {s : Nat} {S : Votes V B} {X : B} :
@@ -70,7 +76,7 @@ theorem head {v : V} {s : Nat} {S : Votes V B} {H : B} (h : r.Head k v (s + 1) S
     h.3.imp id (·.imp_left locked.2)⟩
 
 /-- **The rules carry over.** -/
-theorem follows (h : r.Follows k) : (ofPaper r).Follows (goldilocks V B k) where
+theorem follows (hn : NoThird r) (h : r.Follows k) : (ofPaper r).Follows (goldilocks V B k) where
   tree := h.tree
   start := h.start
   genuine := h.genuine
@@ -83,7 +89,7 @@ theorem follows (h : r.Follows k) : (ofPaper r).Follows (goldilocks V B k) where
     exact h.onParent s v Q hQ
   votes s v hv := by
     obtain ⟨H, hH, hX⟩ := h.votes s v hv
-    refine ⟨H, (view_eq (r := r) (k := k) v s).symm ▸ head hH, ?_⟩
+    refine ⟨H, (view_eq (k := k) hn v s).symm ▸ head hH, ?_⟩
     rcases hX with ⟨Q, hQ, h1, h2⟩ | ⟨h1, h2⟩
     · exact Or.inl ⟨_, received_eq.2 ⟨Q, hQ, rfl⟩, h1, h2⟩
     · refine Or.inr ⟨fun Q hQ => ?_, h2⟩
@@ -97,7 +103,7 @@ theorem follows (h : r.Follows k) : (ofPaper r).Follows (goldilocks V B k) where
 
 theorem good {s : Nat} (h : r.Good s) : (ofPaper r).Good (goldilocks V B k).size s where
   arrive := h.arrive
-  relay := h.relay
+  relay v hv w hw d h1 h2 := fun _ _ hX => Or.inl (h.relay v hv w hw d h1 h2 hX)
   proposal := by
     rintro _ ⟨p, Q, hl, rfl⟩ v hv
     exact ⟨Q, h.proposal p Q hl v hv, rfl⟩
@@ -108,8 +114,9 @@ theorem settled {g s : Nat} (h : r.Settled k g s) :
   ⟨fun i hi _ => good (h.1 i hi), h.2.1.trans hs', h.2.2.imp id fun h => h.trans (by omega)⟩
 
 /-- **The claims here give the earlier claims.** -/
-theorem anchor (h : Claims V B k) (hr : r.Follows k) : r.Safe k ∧ r.Live k ∧ r.Survives k := by
-  obtain ⟨-, h1, h2, h3⟩ := h _ (follows hr)
+theorem anchor (h : Claims V B k) (hn : NoThird r) (hr : r.Follows k) :
+    r.Safe k ∧ r.Live k ∧ r.Survives k := by
+  obtain ⟨-, h1, h2, h3⟩ := h _ (follows hn hr)
   refine ⟨fun g s v C hs hC => ?_, fun g s p Q hs hl v hv => ?_, fun m e v s C O hs hC => ?_⟩
   · obtain ⟨a, b, c⟩ := h1 g (Or.inr trivial) s v C (settled hs s le_rfl) (confirms.2 hC)
     refine ⟨fun s' hs' => ?_, fun s' hs' w hw => confirms.1 (b s' hs' (settled hs s' hs'.le) w hw),
