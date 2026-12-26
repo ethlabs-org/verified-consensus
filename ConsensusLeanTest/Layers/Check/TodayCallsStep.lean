@@ -335,7 +335,7 @@ theorem low_within (v : V) (t : Nat) : ∀ i, Low (r.state v t).locks (r.within 
       have g : Low (r.within v t i).locks (got (t + 1) (r.within v t i) d).locks := by
         by_cases hr : d = .restart
         · subst hr; exact Low.refl (r.within v t i).locks
-        · rw [(got_same _ _ hr).1]; exact .refl _
+        · rw [(got_locks _ _ hr)]; exact .refl _
       rcases take_cases (t + 1) (r.within v t i) d with e | ⟨-, s, -, e⟩ <;> rw [e]
       · exact ih.trans g
       · exact (ih.trans g).trans (low_settle _ s)
@@ -432,29 +432,30 @@ theorem holds_lock [Finite V] (h : r.Follows) (hk : 2 ≤ k) (hc : 2 ≤ c) {u :
       exact found s (by omega) L₂ h7 (by omega) (h2.trans (h5.trans h8))
 
 /-- A block that a node has when it signs came before, or is its own. -/
-theorem signing_blocks {u : V} {t : Nat} {b : B} (hb : b ∈ (r.signing u t).known.chains) : b = ⊥ ∨ ∃ τ ≤ t, r.own u τ = some b ∨ .block b ∈ r.calls u τ := by
-  have hf := (fine (r := r) u t).1
-  rcases e : r.own u t with _ | b₀
-  · have e1 : r.signing u t = r.state u t := by unfold Run.signing; rw [e]; rfl
-    rw [e1] at hb; exact from_blocks hf hb
-  have hi : 0 < len r u t := by unfold len Run.step; rw [e]; simp
-  obtain ⟨d, -, ed, e2⟩ := within_succ hi
-  have e1 : r.signing u t = (r.state u t).take (t + 1) d := by
-    rw [← within_zero (r := r) u t, ← e2]; unfold Run.signing; rw [e]; rfl
-  obtain rfl : Call.block b₀ = d := by
-    unfold Run.step at ed; rw [e] at ed; exact Option.some.inj ed
-  have g := take_ok (Nat.lt_succ_self t) (C := fun τ d => τ ≤ t ∧ Calls r u τ d ∨ d = .block b₀) (hf.mono (Nat.le_succ t) fun _ h1 _ h2 => Or.inl ⟨h1, h2⟩) (c := .block b₀) (Or.inr rfl)
-  rw [e1] at hb
-  rcases (g.1.came b hb).2 with h0 | ⟨h1, h2⟩ | h1
-  · exact Or.inl h0
-  · obtain ⟨t', h3, h4⟩ := h2
-    rcases List.mem_append.1 h4 with hc | hc
-    · obtain ⟨a, ha, e'⟩ := List.mem_map.1 hc
-      obtain rfl := Call.block.inj e'
-      exact Or.inr ⟨t', by omega, Or.inl (Option.mem_toList.1 ha)⟩
-    · exact Or.inr ⟨t' + 1, by omega, Or.inr hc⟩
-  · obtain rfl := Call.block.inj h1
-    exact Or.inr ⟨t, le_rfl, Or.inl e⟩
+theorem signing_blocks {u : V} {t : Nat} : ∀ {i : Nat}, r.OwnFirst u t i → ∀ {b : B}, b ∈ (r.within u t i).known.chains → b = ⊥ ∨ ∃ τ ≤ t, r.own u τ = some b ∨ .block b ∈ r.calls u τ
+  | 0, _, _, hb => from_blocks (fine (r := r) u t).1 hb
+  | i + 1, ho, b, hb => by
+    have ho' : r.OwnFirst u t i := fun a ha => ho a (List.take_subset_take_left _ (Nat.le_succ i) ha)
+    rcases Nat.lt_or_ge i (len r u t) with hi | hi
+    swap
+    · rw [within_len (hi.trans (Nat.le_succ i)), ← within_len hi] at hb
+      exact signing_blocks ho' hb
+    obtain ⟨d, -, ed, e⟩ := within_succ hi
+    have hd := ho d (List.mem_of_getElem? (i := i) (by rw [List.getElem?_take_of_lt (Nat.lt_succ_self i)]; exact ed))
+    have g := take_ok (Nat.lt_succ_self t) (C := fun _ a => (∃ b, a = .block b ∧ b ∈ (r.within u t i).known.chains) ∨ a = d ∨ ∃ s x X, a = .vote s x X)
+      (n := r.within u t i) ⟨((fine (r := r) u t).2 i).sane, fun b hb => ⟨(((fine (r := r) u t).2 i).came b hb).1, Or.inr (Or.inl ⟨b, rfl, hb⟩)⟩,
+        fun s y hy => ⟨(((fine (r := r) u t).2 i).votes s y hy).1, Or.inr (Or.inr ⟨s, _, _, rfl⟩)⟩, ((fine (r := r) u t).2 i).since⟩ (c := d) (Or.inr (Or.inl rfl))
+    rw [e] at hb
+    rcases (g.1.came b hb).2 with h0 | ⟨b', h1, h2⟩ | h1 | ⟨_, _, _, h1⟩
+    · exact Or.inl h0
+    · obtain rfl := Call.block.inj h1
+      exact signing_blocks ho' h2
+    · subst h1
+      rcases hd with ⟨b', h2, h3⟩ | ⟨X, h3⟩
+      · obtain rfl := Call.block.inj h3
+        exact Or.inr ⟨t, le_rfl, Or.inl h2⟩
+      · cases h3
+    · cases h1
 
 /-- **An honest validator votes to leave a height with a block below a lock of the chain**, of this
 time or before. If it signs for its root, honest votes for the root are older still. -/
@@ -464,17 +465,17 @@ theorem signed_at [Finite V] (hx : x.Valid) (h : r.Follows) (hk : 2 ≤ k) (hc :
   induction t using Nat.strong_induction_on with
   | _ t ih =>
     intro u hu e T hs
-    obtain ⟨-, C, h1, -, h2⟩ := h.signed u hu t _ hs
+    obtain ⟨-, i₀, ho, C, h1, -, h2⟩ := h.signed u hu t _ hs
     have hT : T ≤ C := h2.1.1
     rcases h1 with ⟨L, ⟨i, hL, hl⟩, h3⟩ | rfl
     · obtain ⟨L', h4, h5, h6⟩ := low_within (r := r) u t _ (i, L) hL
       obtain ⟨t', a, b, X, hX, h7⟩ := holds_lock h hk hc (u := u) (t := t) (L := L') ⟨i, h4, h6 ▸ hl⟩
       exact Or.inl ⟨t', a, u, b, X, hX, hT.trans (h3.trans (h5.trans h7))⟩
-    have hsane : Sane x (r.signing u t).known := ((fine (r := r) u t).2 (r.own u t).toList.length).sane
+    have hsane : Sane x (r.within u t i₀).known := ((fine (r := r) u t).2 i₀).sane
     rcases hsane.root with h0 | ⟨b, hb, e', hf⟩
     · exact Or.inr (hT.trans h0.le)
     obtain ⟨u', hu', hs'⟩ := honest_in (hx.rules.finalize b e' _ hf).2.2.2.1 hq
-    rcases signing_blocks hb with rfl | ⟨τ, h3, h4⟩
+    rcases signing_blocks ho hb with rfl | ⟨τ, h3, h4⟩
     · rw [hx.genesis.1] at hs'; exact hs'.elim
     obtain ⟨t₂, h5, h6⟩ := h.unforged u τ b h4 u' hu' _ hs'
     rcases ih t₂ (by omega) u' hu' _ _ h6 with ⟨t', a, w, b, X, hX, h7⟩ | h7

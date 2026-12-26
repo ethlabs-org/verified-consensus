@@ -7,8 +7,9 @@ of any other level reads nothing new.
 It is on by default today, so `Combined/Today` does not cover the runs of the default setup without it. The texts are in
 `ConsensusLeanTest/Layers/Optimistic`: the rule and its claims (`Rule`), today's Goldilocks with it (`Level`), and the
 statements about counting and the examples (`Obligations`). **All of them are proved** (`Check/Quick*`), with no `sorry`.
-Recovery after a disturbance (`Recovery`) and what users see (`Output`) are proved too. The model of nodes (`TodayCalls`)
-and the link to today's engine have optimistic confirmation switched off.
+Recovery after a disturbance (`Recovery`) and what users see (`Output`) are proved too. The model of nodes (`TodayCalls`) has a
+switch for it (`Parts.early`), and `Nodes` gives the check and the lock keeper that go with it. Nothing is claimed there yet
+with the switch on. The link to today's engine has it off.
 
 ## Today's rule
 

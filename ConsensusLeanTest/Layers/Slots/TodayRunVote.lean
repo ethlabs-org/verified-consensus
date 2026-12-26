@@ -792,12 +792,10 @@ theorem Looks.early (hc : Clean S rho) (h : Looks s t n m) (y : Fin (par E S hn)
       · refine q ?_
         have := (h.settle hc q1).2.1 q3
         exact this.trans h.slot.symm
-  · unfold TodayCalls.State.tryEarly
-    dsimp only
+  · rw [TodayCalls.tryEarly_off]
     rw [h4]
     exact ite_eq_left hC
-  · unfold TodayCalls.State.tryEarly
-    dsimp only
+  · rw [TodayCalls.tryEarly_off]
     rw [h4]
     exact ite_eq_right hC
 

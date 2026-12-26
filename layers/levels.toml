@@ -249,4 +249,4 @@ modules = ["ConsensusLeanTest.Layers.Walk.Rule", "ConsensusLeanTest.Layers.Walk.
 
 [[feature]]
 name = "optimistic"
-modules = ["ConsensusLeanTest.Layers.Optimistic.Rule", "ConsensusLeanTest.Layers.Optimistic.Level"]
+modules = ["ConsensusLeanTest.Layers.Optimistic.Rule", "ConsensusLeanTest.Layers.Optimistic.Level", "ConsensusLeanTest.Layers.Optimistic.Nodes"]

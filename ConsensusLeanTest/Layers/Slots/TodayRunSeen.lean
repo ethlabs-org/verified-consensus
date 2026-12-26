@@ -315,7 +315,9 @@ variable [Ordered S rho hn] {c W η : Time} (m : TodayCalls.State (protocol S rh
 
 theorem tryEarly_eq {P : TodayCalls.Parts V (Name S rho hn)} (m : TodayCalls.State P)
     (T : Nat) : ∃ v l, m.tryEarly T = { m with voted := v, locks := l } := by
+  obtain ⟨l, e⟩ := TodayCalls.confirm_eq m T
   unfold TodayCalls.State.tryEarly
+  rw [e]
   dsimp only
   split_ifs
   exacts [⟨_, _, rfl⟩, ⟨_, _, rfl⟩]

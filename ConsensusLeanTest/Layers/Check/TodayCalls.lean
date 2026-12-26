@@ -3,6 +3,7 @@ public import ConsensusLeanTest.Layers.Check.Chain
 public import ConsensusLeanTest.Layers.Check.Framed
 public import ConsensusLeanTest.Layers.Check.Keeper
 public import ConsensusLeanTest.Layers.Check.Rest
+public import ConsensusLeanTest.Layers.Combined.TodayCallsConfirm
 public import ConsensusLeanTest.Layers.Combined.TodayCallsStep
 import Mathlib.Data.Set.Finite.Lattice
 
@@ -70,17 +71,17 @@ theorem learn_ok (x : Text V B) {K : Known B} (h : Sane x K) {b : B} (hb : ∀ a
 
 /-! ### One call -/
 
-/-- The node after a call, before it goes early. -/
+/-- The node after a call, before it goes early. It may have confirmed a block early. -/
 noncomputable def got (t : Nat) (n : State P) : Call V B → State P
   | .restart => { (State.fresh : State P) with
       known := n.known, came := n.came, locks := P.keeper.restart n.locks, since := t }
   | .block b => open Classical in if Refuses P.text n.known ((t - 1) / 4) b then n else
-      { n with known := learn P.text n.known b, came := Function.update n.came b t }
+      ({ n with known := learn P.text n.known b, came := Function.update n.came b t } : State P).confirm t
   | .vote s x X => open Classical in
       let seen := by' (n.votes s) t
-      if (s = (t - 1) / 4 ∨ s + 1 = (t - 1) / 4) ∧ (x, X) ∉ seen ∧ x ∉ votedTwice seen then
+      (if (s = (t - 1) / 4 ∨ s + 1 = (t - 1) / 4) ∧ (x, X) ∉ seen ∧ x ∉ votedTwice seen then
         { n with votes := Function.update n.votes s (insert ((x, X), t) (n.votes s)) }
-      else n
+      else n).confirm t
 
 /-- It goes early. -/
 structure Goes (n : State P) (t s : Nat) : Prop where
@@ -89,7 +90,7 @@ structure Goes (n : State P) (t s : Nat) : Prop where
   first : n.voted ≠ s + 1
   goal : ∃ Q ∈ n.open' s, ∃ H, (n.settle s).IsVoteHead s H ∧ (Q.parent = H ∨ Q.block = H)
 
-theorem tryEarly_cases (n : State P) (t : Nat) : n.tryEarly t = n ∨ ∃ s, Goes n t s ∧ n.tryEarly t = n.settle s := by
+theorem tryEarly_cases (n : State P) (t : Nat) : n.tryEarly t = n.confirm t ∨ ∃ s, Goes (n.confirm t) t s ∧ n.tryEarly t = (n.confirm t).settle s := by
   classical
   unfold State.tryEarly
   dsimp only
@@ -116,12 +117,21 @@ theorem take_cases (t : Nat) (n : State P) (c : Call V B) : n.take t c = got t n
 
 /-- What a call leaves as it was. -/
 theorem got_same (t : Nat) (n : State P) {c : Call V B} (hc : c ≠ .restart) :
-    (got t n c).locks = n.locks ∧ (got t n c).voted = n.voted ∧ (got t n c).since = n.since ∧ (got t n c).result = n.result := by
+    (got t n c).voted = n.voted ∧ (got t n c).since = n.since ∧ (got t n c).result = n.result := by
+  classical
+  have key : ∀ m : State P, (m.confirm t).voted = m.voted ∧ (m.confirm t).since = m.since ∧ (m.confirm t).result = m.result := fun m => by
+    obtain ⟨l, e⟩ := confirm_eq m t
+    rw [e]; exact ⟨rfl, rfl, rfl⟩
+  cases c with
+  | restart => exact absurd rfl hc
+  | block b => unfold got; dsimp only; split; exacts [⟨rfl, rfl, rfl⟩, key _]
+  | vote s x X => unfold got; dsimp only; split <;> exact key _
+theorem got_locks [Fact (P.early = none)] (t : Nat) (n : State P) {c : Call V B} (hc : c ≠ .restart) : (got t n c).locks = n.locks := by
   classical
   cases c with
   | restart => exact absurd rfl hc
-  | block b => unfold got; dsimp only; split <;> exact ⟨rfl, rfl, rfl, rfl⟩
-  | vote s x X => unfold got; dsimp only; split <;> exact ⟨rfl, rfl, rfl, rfl⟩
+  | block b => unfold got; dsimp only; rw [confirm_off]; split <;> rfl
+  | vote s x X => unfold got; dsimp only; rw [confirm_off]; split <;> rfl
 
 /-- **From a node to what it becomes later**, for what it knows. All that is new came after step
 `T`. -/
@@ -152,6 +162,9 @@ theorem SameView.later {n n' : State P} (h : SameView n n') (T : Nat) : Later T 
   ⟨by rw [h.2.1]; exact .refl _, fun _ _ => by rw [h.2.2.1], fun b hb hn => absurd (h.2.1 ▸ hb) hn⟩
 theorem SameView.hears {n n' : State P} (h : SameView n n') (T : Nat) : Hears T n n' :=
   ⟨fun _ => by rw [h.1], fun _ y hy hn => absurd (h.1 ▸ hy) hn⟩
+theorem confirm_view (n : State P) (t : Nat) : SameView n (n.confirm t) := by
+  obtain ⟨l, e⟩ := confirm_eq n t
+  rw [e]; exact ⟨rfl, rfl, rfl, rfl⟩
 theorem settle_view (n : State P) (s : Nat) : SameView n (n.settle s) := ⟨rfl, rfl, rfl, rfl⟩
 theorem count_view (n : State P) (s : Nat) : SameView n (n.count s) := ⟨rfl, rfl, rfl, rfl⟩
 
@@ -171,6 +184,10 @@ theorem Fine.view {T : Nat} {C : Nat → Call V B → Prop} {n n' : State P} (h 
 theorem got_ok {T t : Nat} (hT : T < t) {C : Nat → Call V B → Prop} {n : State P} (h : Fine t C n) {c : Call V B} (hc : C t c) :
     Fine t C (got t n c) ∧ Later T n (got t n c) ∧ (c ≠ .restart → Hears T n (got t n c)) := by
   classical
+  have wrap : ∀ m : State P, (Fine t C m ∧ Later T n m ∧ (c ≠ .restart → Hears T n m)) →
+      Fine t C (m.confirm t) ∧ Later T n (m.confirm t) ∧ (c ≠ .restart → Hears T n (m.confirm t)) := fun m ⟨h1, h2, h3⟩ =>
+    have v := confirm_view m t
+    ⟨h1.view v, h2.trans le_rfl (v.later T), fun h => (h3 h).trans le_rfl (v.hears T)⟩
   cases c with
   | restart => exact ⟨⟨h.sane, h.came, fun _ _ h => h.elim, le_rfl⟩, ⟨.refl _, fun _ _ => rfl, fun _ h h' => absurd h h'⟩, fun h => absurd rfl h⟩
   | block b =>
@@ -183,7 +200,7 @@ theorem got_ok {T t : Nat} (hT : T < t) {C : Nat → Call V B → Prop} {n : Sta
       push Not at hb
       obtain ⟨h1, h2, h3⟩ := learn_ok P.text h.sane hb.2.1
       have old : ∀ a ∈ n.known.chains, Function.update n.came b t a = n.came a := fun a ha => Function.update_of_ne (by rintro rfl; exact hb.1 ha) _ _
-      refine ⟨⟨h1, fun a ha => ?_, h.votes, h.since⟩, ⟨h2, old, fun a ha hn => ?_⟩, fun _ => ⟨fun _ => subset_rfl, fun _ _ h h' => absurd h h'⟩⟩
+      refine wrap _ ⟨⟨h1, fun a ha => ?_, h.votes, h.since⟩, ⟨h2, old, fun a ha hn => ?_⟩, fun _ => ⟨fun _ => subset_rfl, fun _ _ h h' => absurd h h'⟩⟩
       · change Function.update n.came b t a ≤ t ∧ (_ ∨ C (Function.update n.came b t a) _)
         rcases (h3 ▸ ha : a ∈ insert b n.known.chains) with rfl | ha
         · rw [Function.update_self]; exact ⟨le_rfl, Or.inr hc⟩
@@ -194,6 +211,7 @@ theorem got_ok {T t : Nat} (hT : T < t) {C : Nat → Call V B → Prop} {n : Sta
   | vote s x X =>
     unfold got
     dsimp only
+    refine wrap _ ?_
     split
     · have mem : ∀ {j : Nat} {y : (V × B) × Nat}, y ∈ (Function.update n.votes s (insert ((x, X), t) (n.votes s)) : Nat → Set ((V × B) × Nat)) j → y ∈ n.votes j ∨ j = s ∧ y = ((x, X), t) := fun {j y} hy => by
         by_cases hj : j = s
@@ -345,7 +363,7 @@ theorem restarted {v : V} {t : Nat} : ∀ {i : Nat}, (∃ l < i, (r.step v t)[l]
           rcases (Nat.lt_succ_iff.1 hl).eq_or_lt with rfl | h
           · rw [hl'] at ec; exact absurd (Option.some.inj ec).symm hc
           · exact h
-        have s1 := (got_same (t + 1) (r.within v t i) hc).2.2.1
+        have s1 := (got_same (t + 1) (r.within v t i) hc).2.1
         rcases take_cases (t + 1) (r.within v t i) c with e | ⟨-, s, -, e⟩ <;> rw [e] <;> exact s1.trans (ihi ⟨l, hli, hl'⟩)
     · have : l < len r v t := (List.getElem?_eq_some_iff.1 hl').1
       rw [within_len (hi.trans (Nat.le_succ i)), ← within_len hi]
@@ -362,7 +380,7 @@ theorem same_since {v : V} {t : Nat} : ∀ {i : Nat}, (∀ l < i, (r.step v t)[l
     · obtain ⟨c, _, ec, e⟩ := within_succ hi
       rw [e]
       have hc : c ≠ .restart := by rintro rfl; exact h i (Nat.lt_succ_self i) ec
-      have s1 := (got_same (t + 1) (r.within v t i) hc).2.2.1
+      have s1 := (got_same (t + 1) (r.within v t i) hc).2.1
       rcases take_cases (t + 1) (r.within v t i) c with e | ⟨-, s, -, e⟩ <;> rw [e] <;> exact s1.trans ihi
     · rw [within_len (hi.trans (Nat.le_succ i)), ← within_len hi]; exact ihi
 

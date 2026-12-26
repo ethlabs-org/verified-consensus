@@ -45,7 +45,7 @@ theorem voted_late (v : V) (s : Nat) (t : Nat) : ((r.state v t).voted = s + 1 �
   · have g : (got (t + 1) n c).voted = s + 1 → 4 * s + 5 ≤ t + 1 := by
       by_cases hc : c = .restart
       · subst hc; exact fun h => by cases h
-      · rw [(got_same (t + 1) n hc).2.1]; exact h
+      · rw [(got_same (t + 1) n hc).1]; exact h
     rcases take_cases (t + 1) n c with e | ⟨-, s', hg, e⟩ <;> rw [e]
     · exact g
     · intro (h' : s' + 1 = s + 1)
@@ -91,10 +91,10 @@ theorem early_ok (h : r.Follows) {v : V} {s i : Nat} (hi : i < len r v (4 * s + 
   rcases take_cases (4 * s + 4 + 1) (r.within v (4 * s + 4) i) c with e' | ⟨hc', s', hg, e'⟩ <;> rw [e'] at h2 ⊢
   · by_cases hr : c = .restart
     · subst hr; cases h2
-    · exact absurd ((got_same _ _ hr).2.1.symm.trans h2) (h1 i le_rfl)
+    · exact absurd ((got_same _ _ hr).1.symm.trans h2) (h1 i le_rfl)
   obtain rfl : s' = s := by have := hg.time; omega
   have hs := hg.joined.2
-  rw [(got_same _ _ hc').2.2.1, show 4 * ((4 * s' + 4 + 1) / 4 - 1) = 4 * s' by omega] at hs
+  rw [(got_same _ _ hc').2.1, show 4 * ((4 * s' + 4 + 1) / 4 - 1) = 4 * s' by omega] at hs
   have nr : ∀ l < i, (r.step v (4 * s' + 4))[l]? ≠ some .restart := fun l hl hl' => by
     have := restarted (r := r) ⟨l, hl, hl'⟩; omega
   have nr' : ∀ l < i + 1, (r.step v (4 * s' + 4))[l]? ≠ some .restart := fun l hl hl' => by
@@ -255,7 +255,12 @@ theorem SameView.reads {n n' : State P} (h : SameView n n') : n'.limits = n.limi
   have d : ∀ s, n'.domain s = n.domain s := fun s => by unfold State.domain; rw [h2, h3, o]
   exact ⟨l, fun s => by unfold State.view; rw [hd, o, h1, h2], d, hd, o, fun s => by unfold State.open'; rw [o, l, d]⟩
 
-/-! ### What a step does to the locks -/
+/-! ### What a step does to the locks
+
+Here nothing is confirmed early. -/
+
+section Off
+variable [Fact (P.early = none)]
 
 /-- The locks stay, but results may be lost. -/
 inductive Calm (P : Parts V B) (a : P.keeper.State) : P.keeper.State → Prop where
@@ -280,7 +285,7 @@ theorem still_call {v : V} {t i : Nat} {n : State P} (hi : i < len r v t) (h : S
     · subst hr
       exact ⟨h.1.restart, fun hn => absurd (step_restart.1 hc) hn⟩
     · unfold Still
-      rw [(got_same _ _ hr).1]; exact h
+      rw [(got_locks _ _ hr)]; exact h
   · exact Or.inr ⟨c, s, hg, e.trans e'⟩
 
 /-- Before the node goes early, and in all other steps, its locks do not change. -/
@@ -313,7 +318,7 @@ theorem still_then (v : V) (s : Nat) {i : Nat} (hi : (r.within v (4 * s + 4) i).
       · subst hr
         have : 4 * s' + 4 + 1 ≤ _ := hg.joined.2
         omega
-      · obtain ⟨-, e1, e2, -⟩ := got_same (4 * s' + 4 + 1) (r.within v (4 * s' + 4) j) hr
+      · obtain ⟨e1, e2, -⟩ := got_same (4 * s' + 4 + 1) (r.within v (4 * s' + 4) j) hr
         rcases ih.2 with h1 | h1
         · exact hg.first (e1.trans h1)
         · have := hg.joined.2
@@ -328,7 +333,7 @@ theorem still_then (v : V) (s : Nat) {i : Nat} (hi : (r.within v (4 * s + 4) i).
       · subst hr'
         have : 4 * s' + 4 + 1 ≤ _ := hg.joined.2
         omega
-      · obtain ⟨-, e1, e2, -⟩ := got_same (4 * s' + 4 + 1) (r.within v (4 * s' + 4) j) hr'
+      · obtain ⟨e1, e2, -⟩ := got_same (4 * s' + 4 + 1) (r.within v (4 * s' + 4) j) hr'
         rcases ih.2 with h1 | h1
         · exact hg.first (e1.trans h1)
         · have := hg.joined.2
@@ -336,7 +341,7 @@ theorem still_then (v : V) (s : Nat) {i : Nat} (hi : (r.within v (4 * s + 4) i).
     · rw [e']
       by_cases hr : c = .restart
       · subst hr; exact Or.inr rfl
-      · obtain ⟨-, e1, e2, -⟩ := got_same (4 * s + 4 + 1) (r.within v (4 * s + 4) j) hr
+      · obtain ⟨e1, e2, -⟩ := got_same (4 * s + 4 + 1) (r.within v (4 * s + 4) j) hr
         rw [e1, e2]; exact ih.2
 
 /-- A node that takes part has been up. -/
@@ -374,7 +379,7 @@ theorem vote_step (h : r.Follows) {v : V} {s : Nat} (hu : v ∈ r.paper.up s 5) 
   rcases voting_cases (r := r) v s with ⟨i, hi, h1, h2, e, he⟩ | ⟨h1, e, he⟩ <;> rw [e]
   · obtain ⟨-, nr, c, hc, hg, e'⟩ := early_ok h hi h1 h2
     refine ⟨_, by rw [e']; exact settle_view _ s, ?_, e', fun _ => hg⟩
-    rw [(got_same _ _ hc).1]
+    rw [(got_locks _ _ hc)]
     -- no restart so far
     have key : ∀ j ≤ i, (r.within v (4 * s + 4) j).locks = (r.state v (4 * s + 4)).locks := by
       intro j
@@ -385,7 +390,7 @@ theorem vote_step (h : r.Follows) {v : V} {s : Nat} (hu : v ∈ r.paper.up s 5) 
         obtain ⟨c', -, ec, e1⟩ := within_succ (r := r) (v := v) (t := 4 * s + 4) (i := j) (by omega)
         have hc' : c' ≠ .restart := by rintro rfl; exact nr j (by omega) ec
         rcases take_cases (4 * s + 4 + 1) (r.within v (4 * s + 4) j) c' with e2 | ⟨-, s', hg', e2⟩
-        · rw [e1, e2, (got_same _ _ hc').1]; exact ih (by omega)
+        · rw [e1, e2, (got_locks _ _ hc')]; exact ih (by omega)
         · refine absurd ?_ (h1 (j + 1) hj)
           rw [e1, e2]
           have := hg'.time
@@ -456,6 +461,8 @@ theorem still_count (h : r.Follows) {v : V} {s : Nat} (hu : v ∉ r.upTo s 6) : 
       rw [show (4 * s + 5 + 1) / 4 - 1 = s by omega, show 4 * s + 5 + 1 - 4 * s = 6 by omega] at this
       exact absurd this hu
   · exact st.1
+
+end Off
 
 /-! ### The locks of a node -/
 

@@ -159,10 +159,11 @@ private theorem view_congr {a b : TodayCalls.State P} (h1 : a.votes s = b.votes 
   rw [h1]
   rfl
 
+variable [Fact (P.early = none)]
+
 omit [Fintype V] [DecidableEq V] [OrderBot B] in
 private theorem early_idle (h : ¬ (T % 4 = 1 ∧ 5 ≤ T)) : m.tryEarly T = m := by
-  unfold TodayCalls.State.tryEarly
-  dsimp only
+  rw [TodayCalls.tryEarly_off]
   refine ite_eq_right fun h' => h ⟨h'.1, ?_⟩
   have := h'.2.1.1
   omega
@@ -192,7 +193,7 @@ private theorem early_votes (hs : T % 4 = 1 → 5 ≤ T → s ≠ T / 4 - 1) (X 
     exact Iff.rfl
   have e3 : ∀ H, (({ m with votes := w } : TodayCalls.State P).settle (T / 4 - 1)).IsVoteHead
       (T / 4 - 1) H ↔ (m.settle (T / 4 - 1)).IsVoteHead (T / 4 - 1) H := by rw [e1]; exact e2
-  unfold TodayCalls.State.tryEarly
+  rw [TodayCalls.tryEarly_off, TodayCalls.tryEarly_off]
   dsimp only
   by_cases hg : T % 4 = 1 ∧ m.Joined T ∧ m.voted ≠ T / 4 - 1 + 1 ∧ ∃ Q ∈ m.open' (T / 4 - 1),
       ∃ H, (m.settle (T / 4 - 1)).IsVoteHead (T / 4 - 1) H ∧ (Q.parent = H ∨ Q.block = H)
@@ -210,14 +211,12 @@ private theorem early_twice : (m.tryEarly T).tryEarly T = m.tryEarly T := by
   by_cases h : m.tryEarly T = m
   · rw [h, h]
   have e : m.tryEarly T = m.settle (T / 4 - 1) := by
-    unfold TodayCalls.State.tryEarly at h ⊢
-    dsimp only at h ⊢
+    rw [TodayCalls.tryEarly_off] at h ⊢
     split_ifs at h ⊢
     · rfl
     · exact absurd rfl h
   rw [e]
-  unfold TodayCalls.State.tryEarly
-  dsimp only
+  rw [TodayCalls.tryEarly_off]
   exact ite_eq_right fun h => h.2.2.1 rfl
 
 omit [Fintype V] [DecidableEq V] in
@@ -238,8 +237,7 @@ private theorem take_settles (d : TodayCalls.Call V B) (h0 : m.voted ≠ s + 1)
       (m.tryEarly (4 * s + 5)).voted = s + 1 →
         ∃ m' : TodayCalls.State P, m.tryEarly (4 * s + 5) = m'.settle s := by
     intro m h0 h1
-    unfold TodayCalls.State.tryEarly at h1 ⊢
-    dsimp only at h1 ⊢
+    rw [TodayCalls.tryEarly_off] at h1 ⊢
     rw [show (4 * s + 5) / 4 - 1 = s by omega] at h1 ⊢
     split_ifs at h1 ⊢
     · exact ⟨m, rfl⟩
@@ -284,8 +282,7 @@ private def Past (s : Nat) (m : TodayCalls.State P) : Prop := m.voted = s + 1 �
 omit [Fintype V] [DecidableEq V] [OrderBot B] in
 private theorem Past.early (h : Past s m) (hT : T = 4 * s + 5 ∨ T = 4 * s + 6) :
     Past s (m.tryEarly T) := by
-  unfold TodayCalls.State.tryEarly
-  dsimp only
+  rw [TodayCalls.tryEarly_off]
   split_ifs with h'
   · refine .inl ?_
     change T / 4 - 1 + 1 = s + 1

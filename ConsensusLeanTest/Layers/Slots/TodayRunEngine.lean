@@ -52,7 +52,9 @@ variable {B : Type} [PartialOrder B] [OrderBot B] {P : TodayCalls.Parts V B}
 omit [Fintype V] [DecidableEq V] [OrderBot B] in
 private theorem early_since (m : TodayCalls.State P) (T : Nat) :
     (m.tryEarly T).since = m.since := by
+  obtain ⟨l, e⟩ := TodayCalls.confirm_eq m T
   unfold TodayCalls.State.tryEarly
+  rw [e]
   dsimp only
   split_ifs <;> rfl
 
@@ -196,13 +198,19 @@ and the block with which the chain entered it. -/
 private theorem signed (hc : Clean S rho)
     {p : Nat × Name S rho hn} (hp : p ∈ signs S rho hn v T) :
     (run S rho hn c W η).up v T ∧
-      ((run S rho hn c W η).signing v T).MaySign (T / 4) p.1 p.2 := by
+      ∃ i, (run S rho hn c W η).OwnFirst v T i ∧
+        ((run S rho hn c W η).within v T i).MaySign (T / 4) p.1 p.2 := by
   obtain ⟨k, a, ⟨C, hk⟩, ht, rfl⟩ := hp
   have hrun := simTraceAt_goldilocksRun S rho hn ⟨hc.valid, hc.signed⟩
   have hy := simTraceAt_call_honest S rho hn hc.valid hk
   have hup := call_up S rho hn ⟨hc.valid, hc.signed⟩ ⟨_, hk⟩
   rw [ht] at hup
-  refine ⟨hup, ?_⟩
+  refine ⟨hup, ((run S rho hn c W η).own v T).toList.length, fun d hd => .inl ?_, ?_⟩
+  · unfold TodayCalls.Run.step at hd
+    rw [List.take_left' (List.length_map _)] at hd
+    obtain ⟨b, hb, rfl⟩ := List.mem_map.1 hd
+    exact ⟨b, Option.mem_toList.1 hb, rfl⟩
+  change ((run S rho hn c W η).signing v T).MaySign _ _ _
   obtain ⟨hatt, -⟩ := simTraceAt_cutLaw S rho hn hc.valid _ _ _ hk
   obtain ⟨j, rfl, ℓ, hℓ, hto, htj, hsrc, hfg⟩ := Compose.Growing.attest_source hrun hy hk
   obtain ⟨hK, hL⟩ := (readsAgree (startAgrees S rho hn) (callsAgree S rho hn)).signing c W η hc

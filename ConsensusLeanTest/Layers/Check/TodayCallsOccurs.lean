@@ -50,9 +50,10 @@ theorem has_take (t : Nat) (n : State P) (c : Call V B) : has (n.take t c) = onC
       dsimp only [has]
       split
       · next h => exact (ite_eq_left h).symm
-      · next h => exact (ite_eq_right h).symm
+      · next h => exact (has_view (confirm_view _ t)).trans (ite_eq_right h).symm
     | vote s y X =>
       unfold got onCall
+      refine (has_view (confirm_view _ t)).trans ?_
       dsimp only [has]
       split
       · next h => exact (ite_eq_left h).symm
@@ -64,19 +65,20 @@ theorem has_foldl (t : Nat) (l : List (Call V B)) (n : State P) : has (l.foldl (
   induction l generalizing n with
   | nil => rfl
   | cons c l ih => rw [List.foldl_cons, List.foldl_cons, ih, has_take]
-theorem goes_early {n : State P} {t s : Nat} (h : Goes n t s) : n.tryEarly t = n.settle s := by
+theorem goes_early [Fact (P.early = none)] {n : State P} {t s : Nat} (h : Goes n t s) : n.tryEarly t = n.settle s := by
   classical
   obtain ⟨h1, h2, h3, h4⟩ := h
   have e : t / 4 - 1 = s := by omega
   unfold State.tryEarly
   dsimp only
-  rw [e]
+  rw [confirm_off, e]
   exact ite_eq_left ⟨by omega, h2, h3, h4⟩
-theorem take_early {n : State P} {t s : Nat} {b : B} (hr : ¬ Refuses P.text n.known ((t - 1) / 4) b) (h : Goes (got t n (.block b)) t s) : n.take t (.block b) = (got t n (.block b)).settle s := by
+theorem take_early [Fact (P.early = none)] {n : State P} {t s : Nat} {b : B} (hr : ¬ Refuses P.text n.known ((t - 1) / 4) b) (h : Goes (got t n (.block b)) t s) : n.take t (.block b) = (got t n (.block b)).settle s := by
   classical
   rw [← goes_early h]
   unfold State.take got
   dsimp only
+  rw [confirm_off]
   split
   · next h' => exact absurd h' hr
   · rfl
@@ -592,7 +594,8 @@ theorem goes : ∃ m, has m = (votes 0 4, K1, came 0 5, 0) ∧ LockState.locks (
   obtain rfl : Call.block (1 : Bl) = c := by rw [hst] at ec; exact Option.some.inj ec
   rw [within_zero] at e
   set m := got 5 (run.state 0 4) (.block 1) with hm
-  obtain ⟨m1, m2, m3, -⟩ := got_same 5 (run.state 0 4) (c := .block 1) (by simp)
+  obtain ⟨m2, m3, -⟩ := got_same 5 (run.state 0 4) (c := .block 1) (by simp)
+  have m1 := got_locks 5 (run.state 0 4) (c := .block 1) (by simp)
   have hh : has m = (votes 0 4, K1, came 0 5, 0) := by
     have e1 : has ((run.state 0 4).take 5 (.block 1)) = has m := by
       rcases take_cases 5 (run.state 0 4) (.block (1 : Bl)) with e | ⟨-, s, -, e⟩ <;> rw [e]
@@ -727,10 +730,6 @@ theorem no_restart1 (v : N2) {t : Nat} (h : t ≠ 2) : .restart ∉ run.calls v 
   rw [ite_eq_right h]
   split <;> (try split) <;> (try split) <;> (try split) <;> simp
 
-theorem signs_at {v : N2} {t : Nat} (h : t ≠ 4) : run.signing v t = run.state v t := by
-  have : run.own v t = none := ite_eq_right fun h' => h h'.2
-  unfold Run.signing; rw [this]; rfl
-
 theorem vote_calls {v : N2} {t s : Nat} {y : N2} {X : Bl} (h : .vote s y X ∈ calls v t) : s = 0 ∧ y = 0 ∧ X = 0 ∨ s = 1 ∧ y = 0 ∧ X = 1 ∨ s = 2 ∧ y = 1 ∧ X = 1 := by
   unfold calls at h
   split at h <;> (try split at h) <;> (try split at h) <;> (try split at h) <;> (try split at h) <;> simp_all
@@ -778,13 +777,11 @@ theorem follows_run : run.Follows where
       rw [ite_eq_right (by omega)] at hl; exact hl.elim
   signed := by
     rintro v - t p (⟨rfl, rfl⟩ | ⟨rfl, rfl⟩)
-    · refine ⟨show 3 ≤ 13 by omega, ?_⟩
-      rw [signs_at (by omega)]
+    · refine ⟨show 3 ≤ 13 by omega, 0, fun _ h => absurd h List.not_mem_nil, ?_⟩
       have hr : (run.state v 3).known.root = 0 := by
         rw [known_eq v (by omega), show known v 3 = K0 from ite_eq_left (by rcases a_cases v with h | h <;> omega)]; rfl
       exact ⟨0, Or.inr hr.symm, rfl, ⟨le_rfl, rfl⟩, fun _ _ => Fin.zero_le _⟩
-    · refine ⟨show 10 ≤ 13 by omega, ?_⟩
-      rw [signs_at (by omega)]
+    · refine ⟨show 10 ≤ 13 by omega, 0, fun _ h => absurd h List.not_mem_nil, ?_⟩
       obtain ⟨-, -, L, h1, h2, h3⟩ := count1 v
       refine ⟨1, Or.inl ⟨L, ⟨1, h1, by rw [h3]; decide⟩, h2.ge⟩, rfl, ⟨le_rfl, rfl⟩, ?_⟩
       rintro b ⟨-, hb⟩

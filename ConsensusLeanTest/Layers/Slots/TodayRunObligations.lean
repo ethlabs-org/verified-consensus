@@ -1,5 +1,6 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.TraceDefs
+public import ConsensusLeanTest.Layers.Combined.TodayCallsConfirm
 public import ConsensusLeanTest.Layers.Slots.TodayRun
 
 @[expose] public section
@@ -135,6 +136,13 @@ structure CallsAgree : Prop where
             ((callsOf S rho hn k).foldl (TodayCalls.State.take (T + 1)) (m.act T))
 
 /-! ## All calls together -/
+
+/-- The state in which a node signs at time `t`, as long as nothing is confirmed early: it has taken
+its own block. The rule allows this and more (`TodayCalls.Run.Follows.signed`). -/
+noncomputable def _root_.Consensus.Layers.TodayCalls.Run.signing {B : Type} [PartialOrder B]
+    [OrderBot B] {P : TodayCalls.Parts V B} (r : TodayCalls.Run P) (v : V) (t : Nat) :
+    TodayCalls.State P :=
+  r.within v t (r.own v t).toList.length
 
 /-- **The nodes agree whenever the rules read them.** -/
 structure ReadsAgree : Prop where

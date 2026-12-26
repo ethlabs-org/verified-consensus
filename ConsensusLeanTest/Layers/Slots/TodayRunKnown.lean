@@ -545,7 +545,9 @@ variable {B : Type} [PartialOrder B] [OrderBot B] {P : TodayCalls.Parts V B}
 omit [Fintype V] [DecidableEq V] [OrderBot B] in
 private theorem tryEarly_known (m : TodayCalls.State P) (T : Nat) :
     (m.tryEarly T).known = m.known := by
+  obtain ⟨l, e⟩ := TodayCalls.confirm_eq m T
   unfold TodayCalls.State.tryEarly
+  rw [e]
   dsimp only
   split_ifs <;> rfl
 

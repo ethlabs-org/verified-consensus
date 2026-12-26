@@ -18,7 +18,7 @@ any. Then come the calls, in their order, and last the node acts, at time `t`.
 
 A node is given no limits. It reads them off the blocks that it has. Votes are counted by number.
 
-Left out: optimistic locks and weights. -/
+Left out: weights. Optimistic confirmation is a switch, and it is off here (`Parts.early`). -/
 
 namespace Consensus.Layers.TodayCalls
 
@@ -76,6 +76,9 @@ noncomputable def learn (x : Text V B) (K : Known B) (b : B) : Known B :=
 structure Parts (V B : Type) where
   text : Text V B
   keeper : KeeperWith (Limits B) V B
+  /-- What a node makes of its locks after each message, from the votes of the slot that it has, if
+  it may confirm early (`Optimistic/Nodes`). -/
+  early : Option (keeper.State → Limits B → (slot : Nat) → Look V B → keeper.State) := none
 
 /-- **What a node holds.** -/
 structure State (P : Parts V B) where
@@ -171,9 +174,18 @@ def settle (s : Nat) : State P :=
   { n with voted := s + 1, locks := P.keeper.move n.locks n.limits s (n.view s) }
 
 open Classical in
+/-- **It confirms early**, if the level has a rule for this, until 2 delays into a slot. -/
+noncomputable def confirm (t : Nat) : State P :=
+  match P.early with
+  | none => n
+  | some rule => if (t % 4 = 1 ∨ t % 4 = 2) ∧ n.Joined t then
+      { n with locks := rule n.locks n.limits (t / 4) (n.had (t / 4) (t % 4) t) } else n
+
+open Classical in
 /-- **It votes early** if this is a vote for a proposal: within a delay after slot `s + 1` began,
-and as soon as a call makes it possible. -/
+and as soon as a call makes it possible. If it may confirm early, it tries that first. -/
 noncomputable def tryEarly (t : Nat) : State P :=
+  let n := n.confirm t
   let s := t / 4 - 1
   let forProposal := ∃ Q ∈ n.open' s, ∃ H, (n.settle s).IsVoteHead s H ∧
     (Q.parent = H ∨ Q.block = H)
@@ -287,8 +299,10 @@ noncomputable def state (r : Run P) (v : V) : Nat → State P
 noncomputable def within (v : V) (t i : Nat) : State P :=
   ((r.step v t).take i).foldl (State.take (t + 1)) (r.state v t)
 
-/-- The state of a node that signs at time `t`. It has its own block already. -/
-noncomputable def signing (v : V) (t : Nat) : State P := r.within v t (r.own v t).toList.length
+/-- The first `i` calls of step `t + 1` are what node `v` has just sent itself: the block that it
+proposed at time `t`, or its vote. -/
+def OwnFirst (v : V) (t i : Nat) : Prop := ∀ a ∈ (r.step v t).take i,
+  (∃ b, r.own v t = some b ∧ a = .block b) ∨ ∃ X, a = .vote (t / 4) v X
 
 open Classical in
 /-- **The state in which a node votes** in slot `s + 1`: when it goes early, or else a delay after
@@ -343,8 +357,11 @@ structure Follows : Prop where
     (r.voting v s).MayVote v s (r.vote (s + 1) v)
   proposes : ∀ s p Q, (p, Q) ∈ r.leaders (s + 1) → p ∈ r.upTo s 4 ∧
     (r.state p (4 * s + 4)).MayPropose s Q ∧ r.own p (4 * s + 4) = some Q.block
+  /-- A node may sign when it has taken its own block and its own vote of this time. Today it takes
+  them at once, before it signs. The vote matters if nodes confirm early: it can complete the three
+  quarters, and the node then signs with the new lock. -/
   signed : ∀ u ∈ r.honest, ∀ t, ∀ p ∈ r.signs u t, r.up u t ∧
-    (r.signing u t).MaySign (t / 4) p.1 p.2
+    ∃ i, r.OwnFirst u t i ∧ (r.within u t i).MaySign (t / 4) p.1 p.2
   /-- After a time at which a node is not up, nothing reaches it before it restarts. -/
   sleeps : ∀ v t, ¬ r.up v t → r.own v t = none ∧
     (r.calls v (t + 1) = [] ∧ ¬ r.up v (t + 1) ∨ ∃ l, r.calls v (t + 1) = .restart :: l)

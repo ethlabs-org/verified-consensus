@@ -210,7 +210,7 @@ theorem foldl_quiet (l : List (AC.Vote (Fintype.card V))) :
     have quiet : ∀ m : TodayCalls.State (protocol S rho hn c Y η), T % 4 ≠ 1 ∨ m.voted = T / 4 →
         m.tryEarly T = m := by
       intro m hm
-      unfold TodayCalls.State.tryEarly
+      rw [TodayCalls.tryEarly_off]
       refine ite_eq_right ?_
       rintro ⟨h1, h2, h3, -⟩
       have := h2.1
@@ -321,7 +321,7 @@ theorem receipt (hc : Clean S rho) (hℓ : (simTraceAt S rho hn).CallAt y k (.ac
       change ((ℓ.emits.map _).map _).foldl _ _ = _
       rw [e2]
       change m.tryEarly T = m
-      unfold TodayCalls.State.tryEarly
+      rw [TodayCalls.tryEarly_off]
       refine ite_eq_right ?_
       rintro ⟨h3, h4, -⟩
       have := h4.1
@@ -354,7 +354,9 @@ private theorem callsOf_label (hℓ : (simTraceAt S rho hn).label k = some (.ac 
 
 private theorem tryEarly_votes (m : TodayCalls.State (protocol S rho hn c Y η)) (T : Nat) :
     (m.tryEarly T).votes = m.votes := by
+  obtain ⟨l, e⟩ := TodayCalls.confirm_eq m T
   unfold TodayCalls.State.tryEarly
+  rw [e]
   dsimp only
   split_ifs <;> rfl
 
