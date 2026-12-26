@@ -3,7 +3,7 @@
 The claims of today's Goldilocks on paper (`Combined/Today`) hold for the engine once two steps are proved. The first is proved:
 
 1. **Nodes to paper**: `NodesRun` in `Combined/TodayCallsStep`. A run of nodes gives a run on paper. So the
-   claims hold for nodes (`todayCalls_ok`).
+   claims hold for nodes (`todayCalls_ok`). An example run meets all their premises (`TodayCalls.Two.occurs`).
 2. **Engine to nodes**: `EngineRuns` in `Slots/TodayRunObligations`. A run of today's engine gives a run of nodes.
 
 ## One call here is one call of a handler today
