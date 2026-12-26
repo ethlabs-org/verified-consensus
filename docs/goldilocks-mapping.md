@@ -192,7 +192,10 @@ stated: G0.3's "a block that leaves `Φ.tree` never returns" (it is `FrameNeverR
 `AcceptIsFrameStep`, with `U` the union of the trees, by `AcceptedTree`, `TreeGrows` and `FrameRealization`);
 G0.1 (store)'s "does not depend on the node, the arrival order or the time" (it follows from `ChainStateOfChain`
 under NoColl in F.3's form, and is stated with part 2, where two stores meet); G1.9 (b) (stated under growing faults as `Healing.Growing.CacheAcceptance`, Healing, at every acceptance by a node honest at its cut); G1.10's C1.1 scope (a)–(c) (Compose), and `Sync` over FG traces (with the statements that need it).
-Witnesses in `ConsensusLeanTest/Goldilocks/FGStore/Statements.lean`, kind (a): `init_reachable`, `accepts_b₁`, `idle_localRun`, `relay_localRun`.
+Witnesses in `ConsensusLeanTest/Goldilocks/FGStore/`, on one-validator traces: `Service.lean` and `Entry.lean` (G1.6, G1.7,
+G1.9 (a)), `QuorumFree.lean` (G1.10) and `CrossingRejection.lean` (G1.8 (a)); for G1.4, two runs with a faulty validator in
+`ConsensusLeanTest/Goldilocks/FG/`, `Faulty.lean` and `FaultyFinalization.lean`. Proved, no example: all of part 1
+(`FGStoreLocal`) and G1.8 (b).
 
 ## ACBase
 
@@ -314,7 +317,7 @@ Modelling choices:
   its validator, and every vote a node admits is forwarded.
 
 Witness in `ConsensusLeanTest/Goldilocks/AC/Base.lean`, kind (a): `acRun_one_tick` (the hypothesis `ACRun` is
-satisfiable).
+satisfiable). Proved, no example: A1.2, A1.3, A1.4 and A1.5.
 
 ## Compose/AnyAC
 

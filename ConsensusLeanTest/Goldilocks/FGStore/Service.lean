@@ -1,7 +1,7 @@
 module
 public import ConsensusLean.ProtocolBlocks.Milestones.Statements.FGStore.Service
 public import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.Heights
-public import ConsensusLeanTest.Goldilocks.FGStore.Statements
+public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Node.Handlers
 import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Transition
 @[expose] public section
 
@@ -22,6 +22,21 @@ On `Statements/FGStore/Service`, labelled by kind (CONTRIBUTING "Statements"):
   `FGLocalRun` (`trE_localRun`) but serves no good window (the inclusion rule P5). -/
 
 namespace Consensus.Goldilocks.Store.Test
+
+/-- One validator, `Δ = 1`, slot `s` starts at `s`, genesis root `0`, `δ_t = 2`. -/
+def P₁ : Params where
+  n := 1
+  hn := le_rfl
+  Δ := 1
+  hΔ := one_pos
+  slotTime s := s
+  slotTime_zero := rfl
+  slotTime_strictMono := fun _ _ h => Nat.cast_lt.mpr h
+  slotTime_public := fun _ => one_dvd _
+  genesisRoot := 0
+  δt := 2
+
+instance : P₁.fg.StockRule := ⟨rfl⟩
 
 /-- (a) G1.9 (a), cache acceptance, holds (`cache_acceptance`). -/
 theorem cacheAcceptance_holds (P : Params) (ACP : Type) : CacheAcceptance P ACP :=

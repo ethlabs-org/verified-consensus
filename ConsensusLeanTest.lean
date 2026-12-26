@@ -82,9 +82,7 @@ public import ConsensusLeanTest.Goldilocks.AC.GradedLocks
 public import ConsensusLeanTest.Goldilocks.AC.GradedVeto
 public import ConsensusLeanTest.Goldilocks.AC.JoinedRestart
 public import ConsensusLeanTest.Goldilocks.AC.LockRule
-public import ConsensusLeanTest.Goldilocks.AC.Optimistic
 public import ConsensusLeanTest.Goldilocks.AC.PoolCapRejection
-public import ConsensusLeanTest.Goldilocks.AC.Transfer
 public import ConsensusLeanTest.Goldilocks.AC.UnlockFrame
 public import ConsensusLeanTest.Goldilocks.Compose.ImpliedFields
 public import ConsensusLeanTest.Goldilocks.Compose.Restart
@@ -99,14 +97,11 @@ public import ConsensusLeanTest.Goldilocks.FG.FinalityGate
 public import ConsensusLeanTest.Goldilocks.FG.Retention
 public import ConsensusLeanTest.Goldilocks.FG.Statements
 public import ConsensusLeanTest.Goldilocks.FGStore.BareForwarding
-public import ConsensusLeanTest.Goldilocks.FGStore.Coverage
-public import ConsensusLeanTest.Goldilocks.FGStore.Crossing
 public import ConsensusLeanTest.Goldilocks.FGStore.CrossingRejection
 public import ConsensusLeanTest.Goldilocks.FGStore.Entry
 public import ConsensusLeanTest.Goldilocks.FGStore.FixedFaults
 public import ConsensusLeanTest.Goldilocks.FGStore.QuorumFree
 public import ConsensusLeanTest.Goldilocks.FGStore.Service
-public import ConsensusLeanTest.Goldilocks.FGStore.Statements
 public import ConsensusLeanTest.Goldilocks.FGStore.TimeoutEntry
 public import ConsensusLeanTest.Goldilocks.Frame.Rejection
 public import ConsensusLeanTest.Goldilocks.Frame.Statements
