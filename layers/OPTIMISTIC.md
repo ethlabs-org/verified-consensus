@@ -145,7 +145,6 @@ lock.
 
 ## What the link to today's engine will have to show
 
-- `Runs.reaches`. `Slots/World.Good.sent` says this for the count, 6 delays into the slot. Here it is needed 3 delays into it,
-  before the next vote, for what was sent in the first 2.
+- `Runs.reaches`. `Slots/World.Good.sent` gives it for all that an honest node has sent within the first 2 delays.
 - `Runs.finalizes`. Today's `finalityPair` names the last justified block or a pending one, both justified on the chain that
   the validator signs for.
