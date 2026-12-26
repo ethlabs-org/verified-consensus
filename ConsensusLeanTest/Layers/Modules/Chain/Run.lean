@@ -9,8 +9,8 @@ public import Mathlib.Order.BoundedOrder.Basic
 
 A family of protocols. In every slot some validators vote for a block. A node takes the highest
 block with a majority as the *result* of the slot, writes *locks* on some blocks, and votes in the
-next slots for blocks that extend its locks. A member of the family says how validators are counted
-and which locks are written (`Design`).
+next slots for blocks that extend its locks. A member of the family says how validators are counted,
+how results and heads are read off votes, and which locks are written (`Design`).
 
 `B` is the type of blocks, `⊥` is genesis, and `a ≤ b` means that `b` extends `a`. Time in a slot is
 counted in message delays: votes are cast 1 delay after its start, and a slot lasts 4. -/
@@ -69,15 +69,17 @@ abbrev LockRule (V B : Type) := Run V B → V → Nat → Nat → Set B
 structure Design (V B : Type) where
   /-- How much a set of validators counts in a slot. -/
   size : Nat → Set V → Nat
+  /-- `result r v s R`: node `v` may take `R` as its result of slot `s`. -/
+  result : Run V B → V → Nat → Option B → Prop
   /-- The locks of the nodes. -/
   locks : LockRule V B
-
-/-- The design in which every validator counts once. -/
-noncomputable def Design.plain (locks : LockRule V B) : Design V B := ⟨fun _ => Set.ncard, locks⟩
+  /-- `head r v s votes H`: given these votes of slot `s`, node `v` may build on `H` in slot
+  `s + 1`. -/
+  head : Run V B → V → Nat → Votes V B → B → Prop
 
 namespace Run
 
-variable (r : Run V B) (D : Design V B)
+variable (r : Run V B)
 
 /-- In slot `s`, node `v` is locked on `X`. The result of a slot `j` is known only in the middle of
 slot `j + 1`, so its locks bind votes from slot `j + 2` on. -/
@@ -88,13 +90,36 @@ def Locked (v : V) (s : Nat) (X : B) : Prop :=
 def Rests (k : Nat) (v : V) (j : Nat) (X : B) : Prop :=
   k ≤ j + 1 ∧ ∀ i, j < i + k → i ≤ j → ∃ R, r.result v i = some R ∧ X ≤ R
 
-/-- **The head** of node `v` in slot `s + 1`, given votes of slot `s`: the highest block that is a
-lock of `v`, or has a majority and is on one chain with all locks of `v`. -/
-structure Head (v : V) (s : Nat) (votes : Votes V B) (H : B) : Prop where
+/-- **The simple result** of a slot is the highest block with a majority, if there is one. Support
+must have come within 2 delays, and all votes heard within 6 count. -/
+def Result (size : Nat → Set V → Nat) (v : V) (s : Nat) (result : Option B) : Prop := ∀ C,
+  Majority (size s) (r.seen v s 2) (r.seen v s 6) C ↔ ∃ R, result = some R ∧ C ≤ R
+
+/-- **The simple head** of node `v` in slot `s + 1`, given votes of slot `s`: the highest block that
+is a lock of `v`, or has a majority and is on one chain with all locks of `v`. -/
+structure Head (size : Nat → Set V → Nat) (v : V) (s : Nat) (votes : Votes V B) (H : B) :
+    Prop where
   aboveLocks : ∀ X, r.Locked v (s + 1) X → X ≤ H
-  aboveMajorities : ∀ C, Majority (D.size s) votes votes C →
+  aboveMajorities : ∀ C, Majority (size s) votes votes C →
     (∀ X, r.Locked v (s + 1) X → OneChain C X) → C ≤ H
-  isOne : H = ⊥ ∨ r.Locked v (s + 1) H ∨ Majority (D.size s) votes votes H
+  isOne : H = ⊥ ∨ r.Locked v (s + 1) H ∨ Majority (size s) votes votes H
+
+end Run
+
+/-- The designs with the simple result and head. -/
+def Design.simple (size : Nat → Set V → Nat) (locks : LockRule V B) : Design V B where
+  size
+  result r := r.Result size
+  locks
+  head r := r.Head size
+
+/-- Among them, those in which every validator counts once. -/
+noncomputable def Design.plain (locks : LockRule V B) : Design V B :=
+  .simple (fun _ => Set.ncard) locks
+
+namespace Run
+
+variable (r : Run V B) (D : Design V B)
 
 /-- The votes of slot `s` that `v` uses to vote in slot `s + 1`: those it had after 3 delays, and
 those listed in proposals that it has by now. -/
@@ -113,16 +138,14 @@ structure Follows : Prop where
   keeps : ∀ s, ∀ v ∈ r.awake s, ∀ d d', d ≤ d' → r.seen v s d ⊆ r.seen v s d'
   /-- Who votes in a slot was awake in the one before. -/
   joined : ∀ s, r.voters (s + 1) ⊆ r.awake s
-  /-- **The result** of a slot is the highest block with a majority, if there is one. Support must
-  have come within 2 delays, and all votes heard within 6 count. -/
-  results : ∀ s, ∀ v ∈ r.awake s, ∀ C,
-    Majority (D.size s) (r.seen v s 2) (r.seen v s 6) C ↔ ∃ R, r.result v s = some R ∧ C ≤ R
+  /-- **Results** are those of the design. -/
+  results : ∀ s, ∀ v ∈ r.awake s, D.result r v s (r.result v s)
   /-- A node that slept has no result. -/
   asleep : ∀ s, ∀ v ∉ r.awake s, r.result v s = none
   /-- **Locks** are those of the design. -/
   writes : ∀ v j, r.locks v j = D.locks r v j
   /-- **Voting**: for the head, or for a block above it. -/
-  heads : ∀ s, ∀ v ∈ r.voters (s + 1), r.Head D v s (r.view v s) (r.head (s + 1) v)
+  heads : ∀ s, ∀ v ∈ r.voters (s + 1), D.head r v s (r.view v s) (r.head (s + 1) v)
   votes : ∀ s, ∀ v ∈ r.voters (s + 1), r.head (s + 1) v ≤ r.vote (s + 1) v
 
 /-- **The output.** Node `v` confirms `C` in slot `s` if its result extends `C`, and `C` is on one

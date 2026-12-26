@@ -40,7 +40,7 @@ structure Payloads.Rules (q : Payloads V B) (D : Design V B) (r : Run V B) : Pro
       ¬ q.Right (s + 1) v P.block) ∧ r.vote (s + 1) v = r.head (s + 1) v
   /-- **Proposing**: as before, and the new block is right about the payload. -/
   proposes : ∀ s p P, q.leader (s + 1) = some (p, P) → p ∈ r.awake s ∧ P.votes = r.seen p s 4 ∧
-    r.Head D p s P.votes P.parent ∧ q.Right (s + 1) p P.block
+    D.head r p s P.votes P.parent ∧ q.Right (s + 1) p P.block
 
 /-- A run of the chain with payloads. -/
 structure Paid (D : Design V B) where

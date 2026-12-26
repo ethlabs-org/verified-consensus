@@ -38,8 +38,8 @@ theorem sound (h : ρ.Sound D during k) : (ρ.givingUp size committee).Sound D d
   fits r v tree back shrinks j s hs _ := fun ⟨⟨Y, hY, hXY⟩, _⟩ i hij Z hZ =>
     (h.fits r v tree back shrinks j s hs Y hY i hij Z hZ).elim (fun h => Or.inl (hXY.trans h))
       fun h => tree _ _ _ hXY h
-  steady r hr hd s j C h1 h2 v s' _ := fun ⟨⟨Y, hY, hXY⟩, _⟩ =>
-    (h.steady r hr hd s j C h1 h2 v s' Y hY).elim (fun h => hr.tree _ _ _ h hXY)
+  steady r hr hd q s j C h1 h2 h3 v s' _ := fun ⟨⟨Y, hY, hXY⟩, _⟩ =>
+    (h.steady r hr hd q s j C h1 h2 h3 v s' Y hY).elim (fun h => hr.tree _ _ _ h hXY)
       fun h => Or.inr (hXY.trans h)
 
 /-- A lock that covers an outage is not given up: the voters all vote for it, and the others are
@@ -47,8 +47,8 @@ fewer than half of the committee. -/
 theorem covers (hs : ∀ s, Measure (size s)) (h : ρ.Covers D during k l)
     (few : ∀ r, during r → FewOthers size committee r) :
     (ρ.givingUp size committee).Covers D during k l := by
-  intro r hr hd v j s X h1 h2 h3 hall
-  refine ⟨⟨X, h r hr hd v j s X h1 h2 h3 hall, le_rfl⟩, fun t ht hts _ ho => ?_⟩
+  intro r hr hd v j s X h1 h2 h3 hall h4
+  refine ⟨⟨X, h r hr hd v j s X h1 h2 h3 hall h4, le_rfl⟩, fun t ht hts _ ho => ?_⟩
   have sub : opposers (r.view v t) X ⊆ r.others t := by
     have gen : ∀ x Y, (x, Y) ∈ r.view v t →
         (x ∈ r.voters t ∨ x ∈ r.others t) ∧ (x ∈ r.voters t → Y = r.vote t x) :=
@@ -58,8 +58,8 @@ theorem covers (hs : ∀ s, Measure (size s)) (h : ρ.Covers D during k l)
         hn (Or.inl ((gen x Y hY).2 hx ▸ hall t ht hts x hx))
     · exact (gen x Y hY).1.resolve_left fun hx =>
         hn (((gen x Y hY).2 hx).trans ((gen x Y' hY').2 hx).symm)
-  have h4 := (hs t).mono _ _ sub
-  have h5 := few r hd t
+  have h5 := (hs t).mono _ _ sub
+  have h6 := few r hd t
   unfold Opposed at ho
   omega
 

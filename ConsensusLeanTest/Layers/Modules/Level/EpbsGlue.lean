@@ -18,8 +18,10 @@ theorem claims (start : Chain.SafeFromStart) (again : Chain.SafeAgain)
   have lasts := fun r : Paid (design k : Design V B) =>
     Slow.lasts survives fits steady hk (fun _ => measure_ncard) r.follows
   exact ⟨((meets_calm safe).and (meets_due fun r =>
-      progress V B _ _ (fun _ => measure_ncard) r (safe r) calm_good)).and (meets_outage lasts),
-    seen V B _ k (fun _ => measure_ncard) (Slow.backed (by omega))⟩
+      progress V B _ _ (fun _ => measure_ncard) r (safe r)
+        (.simple (fun _ => measure_ncard) r.follows)
+        (.simple (fun _ => measure_ncard) r.follows _) calm_good)).and (meets_outage lasts),
+    seen V B _ _ k (fun _ => measure_ncard) (Slow.backed (by omega))⟩
 
 end Consensus.Layers.Modules.Epbs
 end

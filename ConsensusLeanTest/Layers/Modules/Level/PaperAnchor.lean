@@ -38,7 +38,7 @@ theorem locked {v : V} {s : Nat} {X : B} : (chain r k).Locked v s X ↔ r.Locked
   ⟨fun ⟨j, h1, h2, h3⟩ => ⟨j, h1, h3, h2.1, h2.2⟩, fun ⟨j, h1, h2, h3, h4⟩ => ⟨j, h1, ⟨h3, h4⟩, h2⟩⟩
 
 theorem head_iff {v : V} {s : Nat} {votes : Votes V B} {H : B} :
-    (chain r k).Head (design k) v s votes H ↔ r.Head k v (s + 1) votes H :=
+    (design k).head (chain r k) v s votes H ↔ r.Head k v (s + 1) votes H :=
   ⟨fun h => ⟨fun X hX => h.1 X ((locked r k).2 hX), fun C hC hX => h.2 C hC fun X h =>
       hX X ((locked r k).1 h), h.3.imp_right fun h => h.imp_left (locked r k).1⟩,
     fun h => ⟨fun X hX => h.1 X ((locked r k).1 hX), fun C hC hX => h.2 C hC fun X h =>

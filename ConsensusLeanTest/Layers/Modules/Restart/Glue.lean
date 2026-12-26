@@ -15,11 +15,11 @@ variable {V B : Type} [PartialOrder B] [OrderBot B] {c : Code V B} {D : Design V
 def forget (D : Design V B) (r : Run V B) : Run V B := { r with locks := D.locks r }
 
 /-- The two designs give the same locks on every run of the one with restarts. -/
-def Same (c : Code V B) (D : Design V B) : Prop := c.size = D.size ∧
+def Same (c : Code V B) (D : Design V B) : Prop := D = .simple c.size D.locks ∧
   ∀ r : Run V B, r.Follows c.restarting → D.locks (forget D r) = D.locks r ∧
     ∀ v s X, r.Locked v s X ↔ (forget D r).Locked v s X
 
-theorem same (o : Remembers) (hk : 1 ≤ c.keep) (hs : c.size = D.size)
+theorem same (o : Remembers) (hk : 1 ≤ c.keep) (hs : D = .simple c.size D.locks)
     (h : (∀ a b c : B, a ≤ c → b ≤ c → OneChain a b) → c.Implements D)
     (hb : D.locks.Backed c.life) (hr : D.locks.Rooted c.keep) : Same c D := by
   refine ⟨hs, fun r hf => ?_⟩
@@ -31,18 +31,20 @@ theorem same (o : Remembers) (hk : 1 ≤ c.keep) (hs : c.size = D.size)
     rw [hf.writes v j]
     exact Set.ext_iff.1 (o V B c D hk h hb hr r hf.asleep v j s hj) X
 
+theorem Same.size (h : Same c D) : c.restarting.size = D.size := (congrArg Design.size h.1).symm
+
 theorem Same.good (h : Same c D) (r : Run V B) (s : Nat) :
     r.Good c.restarting s ↔ (forget D r).Good D s := by
-  have e : c.restarting.size = D.size := h.1
+  have e := h.size
   exact ⟨fun ⟨a, b, m⟩ => ⟨a, b, e ▸ m⟩, fun ⟨a, b, m⟩ => ⟨a, b, e.symm ▸ m⟩⟩
 
 theorem Same.head (h : Same c D) {r : Run V B} (hr : r.Follows c.restarting) {v : V} {s : Nat}
-    {votes : Votes V B} {H : B} (hH : r.Head c.restarting v s votes H) :
-    (forget D r).Head D v s votes H := by
-  have e : c.restarting.size = D.size := h.1
+    {votes : Votes V B} {H : B} (hH : c.restarting.head r v s votes H) :
+    D.head (forget D r) v s votes H := by
+  rw [h.1]
   have l := (h.2 r hr).2 v (s + 1)
-  exact ⟨fun X hX => hH.1 X ((l X).2 hX), fun C hC hX => hH.2 C (e.symm ▸ hC) fun X h =>
-    hX X ((l X).1 h), hH.3.imp_right fun h => h.imp (l H).1 fun h => e ▸ h⟩
+  exact ⟨fun X hX => hH.1 X ((l X).2 hX), fun C hC hX => hH.2 C hC fun X h =>
+    hX X ((l X).1 h), hH.3.imp_right fun h => h.imp (l H).1 id⟩
 
 /-- The run without restarts follows the rules. -/
 def Same.led (h : Same c D) (r : Led c.restarting) : Led D where
@@ -51,9 +53,9 @@ def Same.led (h : Same c D) (r : Led c.restarting) : Led D where
   follows :=
     { tree := r.follows.tree, start := r.follows.start, genuine := r.follows.genuine
       keeps := r.follows.keeps, joined := r.follows.joined
-      results := fun s v hv C => by
-        have e : c.restarting.size = D.size := h.1
-        exact e ▸ r.follows.results s v hv C
+      results := fun s v hv => by
+        rw [h.1]
+        exact r.follows.results s v hv
       asleep := r.follows.asleep
       writes := fun v j => (congrFun (congrFun (h.2 _ r.follows).1 v) j).symm
       heads := fun s v hv => h.head r.follows (r.follows.heads s v hv)

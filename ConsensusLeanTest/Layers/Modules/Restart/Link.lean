@@ -20,8 +20,8 @@ def Code.locksAfter (f : Nat → Option B) (j s : Nat) : Set B :=
   {X | (∃ Y, c.lock (c.recent f j) j = some Y ∧ X ≤ Y) ∧ s ≤ j + c.life}
 
 /-- The code does what the design says. -/
-structure Code.Implements (D : Design V B) : Prop where
-  size : c.size = D.size
+structure Code.Implements [OrderBot B] (D : Design V B) : Prop where
+  simple : D = .simple c.size D.locks
   locks : ∀ (q : Run V B) v j, D.locks q v j = c.locksAfter (q.result v) j
 
 end Consensus.Layers.Modules.Node

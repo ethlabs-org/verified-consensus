@@ -18,7 +18,7 @@ def Accountable : Prop := ∀ (V B : Type) [Finite V] [PartialOrder B] (f : Fina
 def StaysOnChain : Prop := ∀ (V B : Type) [Finite V] [PartialOrder B] [OrderBot B] (D : Design V B)
   (during : Run V B → Prop) (k l : Nat), 1 ≤ l → l ≤ k → (∀ s, Measure (D.size s)) →
   D.locks.Sound D during k → D.locks.Covers D during k l → ∀ r : Run V B, r.Follows D →
-    during r → ∀ f : Finality V B, f.Rules → f.Agrees D k l r
+    during r → r.Reading D → ∀ f : Finality V B, f.Rules → f.Agrees D k l r
 
 end Consensus.Layers.Modules.Finality
 end

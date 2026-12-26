@@ -13,7 +13,7 @@ namespace Consensus.Layers.Modules.Weighted
 variable {V B : Type} [PartialOrder B] [OrderBot B] (weight : Nat → V → Nat) (k : Nat)
 
 /-- The design. -/
-def design : Design V B := ⟨weigh weight, slow k⟩
+def design : Design V B := .simple (weigh weight) (slow k)
 
 /-- **The claims**, as without weights. -/
 def Claims : Prop := ∀ (V B : Type) [Finite V] [PartialOrder B] [OrderBot B]

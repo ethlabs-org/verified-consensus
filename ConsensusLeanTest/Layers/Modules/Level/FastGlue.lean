@@ -17,17 +17,19 @@ theorem offers {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {committee 
     (survives : Chain.SurvivesOutage) (progress : Proposals.Progress) (fits : Slow.Fits)
     (steady : Slow.Steady) (hc : 2 ≤ c) (hk : c ≤ k) {size : Nat → Set V → Nat}
     (hs : ∀ s, Measure (size s)) :
-    let D : Design V B := ⟨size, (slow k).and (fast size committee c)⟩
+    let D : Design V B := .simple size ((slow k).and (fast size committee c))
     Offers D (Led.chain (D := D)) (fromStart D) (Led.Due (fromStart D))
       (FewOthers size committee) k k := by
   intro D
   have sound : D.locks.Sound D (fun r => True ∧ FewOthers size committee r) k :=
     (Slow.sound fits steady (by omega) hs).and (Fast.sound hs hk)
   simp only [true_and] at sound
-  have safe := fun r : Led D => start V B D k hs sound.backed r.chain r.follows
+  have safe := fun r : Led D => (start V B D k hs sound.backed r.chain r.follows
+    (.simple hs r.follows)).1
   exact Modules.offers head survives hs (by omega) le_rfl sound
     (Slow.covers.and fun _ _ => trivial) (·.follows) safe
-    fun r => progress V B D _ hs r (safe r) fun g s h => ⟨h.2 s, h⟩
+    fun r => progress V B D _ hs r (safe r) (.simple hs r.follows)
+      (.simple hs r.follows _) fun g s h => ⟨h.2 s, h⟩
 
 theorem claims (head : Chain.HeadExists) (start : Chain.SafeFromStart)
     (survives : Chain.SurvivesOutage) (progress : Proposals.Progress) (fits : Slow.Fits)
