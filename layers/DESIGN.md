@@ -85,8 +85,17 @@ with double voters. It is written as a list of parts, and no rule restates two p
 **Stop and rethink** if this needs the conclusion as an assumption, excludes such a run, or needs a stronger premise than
 today's certified statement.
 
+**State of the gate.** `Combined/Today` and its two runs are proved. It is not passed yet: two readings of today's rules put
+some of today's runs outside the level.
+
+- A vote whose block the node lacks counts as heard and supports nothing today. The level asks that the node has the block of
+  every vote.
+- Today a node reads its limits anew when it proposes, votes and counts. The level has one set of limits per slot.
+
+Recovery inside the limits of finality is stated (`Combined/TodayRecovery`) and not proved.
+
 ## Then
 
-In this order: optimistic confirmation and expiry that adds up, as parts or as a family of their own; the map from
-today's network and participation to good slots, which exists nowhere yet; the step from today's engine
-(`layers/TODAY.md`); payloads on the combined level.
+In this order: optimistic confirmation, as a part or as a family of its own; the step from today's engine
+(`layers/TODAY.md`), which includes what nodes owe for the map from today's network to good slots (`Slots/Map`); payloads on
+the combined level.

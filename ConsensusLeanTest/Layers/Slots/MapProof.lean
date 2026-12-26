@@ -2,6 +2,7 @@ module
 public import ConsensusLeanTest.Layers.Slots.Map
 import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.Ring
+import ConsensusLean.Lemmas.Tactic.Linarith
 
 public section
 

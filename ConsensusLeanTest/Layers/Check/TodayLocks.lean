@@ -2,6 +2,7 @@ module
 public import ConsensusLeanTest.Layers.Check.Fast
 public import ConsensusLeanTest.Layers.Combined.TodayLocksObligations
 import Mathlib.Tactic.Linarith
+import ConsensusLean.Lemmas.Tactic.Linarith
 
 public section
 

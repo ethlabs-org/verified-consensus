@@ -1,6 +1,7 @@
 module
 public import ConsensusLeanTest.Layers.Chain.Problem
 import Mathlib.Tactic.Linarith
+import ConsensusLean.Lemmas.Tactic.Linarith
 
 public section
 
