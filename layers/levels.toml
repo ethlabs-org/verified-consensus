@@ -6,7 +6,7 @@ text = ["ConsensusLeanTest.Layers.Generic.Correct"]
 
 [[level]]
 name = "generic"            # the same with today's execution model as the world
-text = ["ConsensusLeanTest.Layers.Generic.Model"]
+text = ["ConsensusLeanTest.Layers.Generic.Model", "ConsensusLeanTest.Layers.Generic.ModelOccurs"]
 proof = ["ConsensusLeanTest.Layers.Generic.ModelSame"]
 
 [[level]]

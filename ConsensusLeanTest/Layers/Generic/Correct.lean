@@ -148,5 +148,16 @@ def Lasts.Occurs (S : System V L Item) (outage : S.Run → (T b₀ b₁ : Int) �
   ∃ r T b₀ b₁, S.Clean r ∧ outage r T b₀ b₁ ∧ b₀ < b₁ ∧
     (S.shown r).Protected T (b₁ + S.delays r recovery)
 
+/-! ## A run cut short -/
+
+/-- **A run cut short is a run.** For every run and every time `b` that it reaches there is a run
+that follows the rules and ends at `b`, in which every node reads the same at the end of every time
+up to `b`. So if cryptography fails only after `b`, the guarantees can be applied to the shorter
+run, wherever their own assumptions hold in it. -/
+def System.CutShort (S : System V L Item) : Prop :=
+  ∀ r, S.Rules r → ∀ b, 0 ≤ b → (S.shown r).lasts b → ∃ r', S.Rules r' ∧
+    (∀ t, (S.shown r').lasts t ↔ t ≤ b) ∧ ∀ s f, S.read s = some f → ∀ v t, t ≤ b →
+      f r' v ((S.shown r').last t) = f r v ((S.shown r).last t)
+
 end Consensus.Layers
 end
