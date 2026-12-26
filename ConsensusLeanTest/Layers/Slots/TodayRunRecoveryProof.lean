@@ -7,7 +7,7 @@ import ConsensusLeanTest.Layers.Slots.TodayRenewalProof
 import ConsensusLeanTest.Layers.Slots.TodayRunCalls
 import ConsensusLeanTest.Layers.Slots.TodayRunEngine
 import ConsensusLeanTest.Layers.Slots.TodayRunGood
-import ConsensusLeanTest.Layers.Slots.TodayRunSteps
+public import ConsensusLeanTest.Layers.Slots.TodayRunSteps
 import ConsensusLeanTest.Layers.Slots.TodayVoting
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.LocalFacts
 import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.Family
@@ -43,7 +43,7 @@ variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V} {S : Setup}
 
 omit [DecidableEq V] in
 /-- No committee is empty. -/
-private theorem committee_pos : 0 < (params (E := E) S hn).committeeSize := by
+theorem committee_pos : 0 < (params (E := E) S hn).committeeSize := by
   have h0 : 0 < (pubOf E).n := hn
   change 0 < S.vote.committeeSize (pubOf E)
   unfold VoteBinding.committeeSize
@@ -58,7 +58,7 @@ private theorem committee_pos : 0 < (params (E := E) S hn).committeeSize := by
 
 omit [DecidableEq V] in
 /-- The committee of today's regimes is the one that the world watches. -/
-private theorem watched_eq : committee (shapeLeaders S) rho = Today.watched S rho := by
+theorem watched_eq : committee (shapeLeaders S) rho = Today.watched S rho := by
   funext t
   unfold committee Today.watched
   rw [show (shapeLeaders S).committee (pubOf E) t = S.vote.participationKind.map fun k =>
@@ -195,7 +195,7 @@ section Lock
 variable [Ordered S rho hn] {c W η : Time} {v : V} {t i : Nat} {l : AC.Lock}
 
 /-- If the two nodes agree, a lock that matters has one here on the same block or above. -/
-private theorem lock_of {n : NodeState (goldilocksNode (params (E := E) S hn))} {T : Nat}
+theorem lock_of {n : NodeState (goldilocksNode (params (E := E) S hn))} {T : Nat}
     {m : TodayCalls.State (protocol S rho hn c W η)} (h : Agree c W η n T m)
     (hl : l ∈ n.ac.locks) (he : (T - 1) / 4 ≤ l.expiry) (hne : (⟨l.block⟩ : Name S rho hn) ≠ ⊥)
     (hF : (⟨n.fg.F.root⟩ : Name S rho hn) ≤ ⟨l.block⟩) :
@@ -212,7 +212,7 @@ private theorem lock_of {n : NodeState (goldilocksNode (params (E := E) S hn))} 
 
 omit [Ordered S rho hn] in
 /-- The calls before a cut come first. -/
-private theorem upToCut_prefix {T a b : Nat} (hab : a ≤ b) :
+theorem upToCut_prefix {T a b : Nat} (hab : a ≤ b) :
     ∃ l, upToCut S rho hn v T b = upToCut S rho hn v T a ++ l := by
   induction b, hab using Nat.le_induction with
   | base => exact ⟨[], (List.append_nil _).symm⟩
@@ -223,7 +223,7 @@ private theorem upToCut_prefix {T a b : Nat} (hab : a ≤ b) :
     · exact ⟨l, by rw [upToCut_out h, hl]⟩
 
 /-- The state here at a cut within a step is one between two calls. -/
-private theorem fold_within (hc : Clean S rho) :
+theorem fold_within (hc : Clean S rho) :
     (upToCut S rho hn v (t + 1) i).foldl (TodayCalls.State.take (t + 1))
         ((run S rho hn c W η).state v t) =
       (run S rho hn c W η).within v t (upToCut S rho hn v (t + 1) i).length := by
@@ -287,10 +287,10 @@ private theorem time_add (m n : Nat) : time E (m + n) = time E m + (n : Time) * 
   push_cast
   ring
 
-/-- **Slots up to the bound of `TodayRenews` are over by the heal point.** -/
-private theorem by_heal {A : ContractAssumptions S} {X : (goldilocksAdvert A).Idx} {gst : Time}
+/-- **Slots up to the bound of `TodayRenews`, and `X` more, are over by the heal point.** -/
+theorem by_heal {A : ContractAssumptions S} {X : (goldilocksAdvert A).Idx} {gst : Time}
     {s₀ n : Nat} (h : LedRun S rho A X gst s₀)
-    (hle : n ≤ 32 * S.k + 40 * (X.1 : Nat) + 24 * S.δt + 5 * A.signGap + 57) :
+    (hle : n ≤ 32 * S.k + 44 * (X.1 : Nat) + 24 * S.δt + 5 * A.signGap + 57) :
     time E (4 * s₀ + n) ≤ healFrom (goldilocksAdvert A) rho .available X gst := by
   have hk := S.two_le_k
   have hΔ := E.ΔAC_pos
@@ -307,7 +307,7 @@ private theorem by_heal {A : ContractAssumptions S} {X : (goldilocksAdvert A).Id
   linarith [Int.lt_add_one_iff.1 (show time E (4 * s₀) < max gst 0 + 23 * E.ΔAC + 1 by linarith)]
 
 /-- The run is renewed in time, not before slot `s₀`. -/
-private theorem renews [Ordered S rho hn] {A : ContractAssumptions S}
+theorem renews [Ordered S rho hn] {A : ContractAssumptions S}
     {X : (goldilocksAdvert A).Idx} {gst W : Time} {s₀ : Nat} (hc : Clean S rho)
     (hW : 4 * E.ΔAC ≤ W) (h : LedRun S rho A X gst s₀) :
     ∃ H a, s₀ ≤ a ∧ InTime S rho A X gst s₀ a ∧ (healthyRun S rho hn A W).Renewed s₀ H a := by
@@ -440,6 +440,17 @@ theorem engineRenews : EngineRenews S rho hn := fun _ _ _ _ _ hc hW h =>
   let ⟨H, a, _, h⟩ := renews hc hW h
   ⟨H, a, h⟩
 
+/-- Without a look-back only committee members vote or count among the others. -/
+theorem members_in [Ordered S rho hn] {c W : Time} (s : Nat) :
+    (run S rho hn c W 0).voters s ∪ (run S rho hn c W 0).others s ⊆
+      ↑((today S rho c W 0).committee s) := by
+  rintro x (hx | hx)
+  · exact ((World.mem_voters _).1 hx).1
+  · have hx : x ∈ World.others (today S rho c W 0) s := hx
+    unfold World.others at hx
+    rw [ite_eq_left (show World.back (today S rho c W 0) ≤ 0 from le_rfl)] at hx
+    exact (Finset.mem_inter.1 hx).2
+
 /-- **A healthy run of today's engine recovers in time**, in a slot that is not before `s₀`. -/
 theorem recovers_from {A : ContractAssumptions S} {X : (goldilocksAdvert A).Idx} {gst W : Time}
     {s₀ : Nat} (hc : Clean S rho) (hW : 4 * E.ΔAC ≤ W) (h : LedRun S rho A X gst s₀) :
@@ -449,15 +460,9 @@ theorem recovers_from {A : ContractAssumptions S} {X : (goldilocksAdvert A).Idx}
   obtain ⟨o, hv, hf, -⟩ := engineRuns (S := S) (rho := rho) (hn := hn) _ W 0 hc hW (.inl le_rfl)
   obtain ⟨H, a, hs, ha, hren⟩ := renews (hn := hn) hc hW h
   obtain ⟨h1, h2⟩ := fewOffend A gst W hc h.healthy
-  refine ⟨o, a, hs, ha, TodayCalls.recovers _ _ _ s₀ H a (params (E := E) S hn).two_le_k
-    (params (E := E) S hn).two_le_c hv hf h2 ?_ h1 hren,
+  exact ⟨o, a, hs, ha, TodayCalls.recovers _ _ _ s₀ H a (params (E := E) S hn).two_le_k
+    (params (E := E) S hn).two_le_c hv hf h2 members_in h1 hren,
       fun s hs' hz => healthyGood A X gst W s₀ hc hW h s (hs.trans hs') hz⟩
-  rintro s x (hx | hx)
-  · exact ((World.mem_voters _).1 hx).1
-  · have hx : x ∈ World.others (today S rho _ W 0) s := hx
-    unfold World.others at hx
-    rw [ite_eq_left (show World.back (today S rho _ W 0) ≤ 0 from le_rfl)] at hx
-    exact (Finset.mem_inter.1 hx).2
 
 /-- **A healthy run of today's engine recovers in time.** -/
 theorem engineRecovers : EngineRecovers S rho hn := fun _ _ _ _ _ hc hW h =>

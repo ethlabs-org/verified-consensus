@@ -1,0 +1,352 @@
+module
+public import ConsensusLeanTest.Layers.Check.TodayCallsReads
+public import ConsensusLeanTest.Layers.Slots.TodayRunHeads
+public import ConsensusLeanTest.Layers.Slots.TodayRunSteps
+import ConsensusLeanTest.Layers.Slots.TodayBlocks
+import ConsensusLeanTest.Layers.Slots.TodayRunCalls
+import ConsensusLeanTest.Layers.Slots.TodayRunGood
+import ConsensusLeanTest.Layers.Slots.TodayRunRecoveryProof
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Locks
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.LockStore.Requirements
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Agree.MergedOpponents
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Core
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Count
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.ViewFacts
+
+public section
+
+/-! # The head of today's node when a user asks
+
+A user can ask at any time, also between two delays. Today's node then walks from its highest live
+lock along the votes of the last slot whose votes are due (`latestView`), in its whole tree.
+
+* `head_extends` is about the walk alone: it goes to a block with a majority if finality does not
+  rule out the block, and no live lock is against it. It asks nothing about the votes' slot or about
+  what else is in the lock store.
+* `readAt` gives the state that a user reads as one of the run of nodes, between two calls.
+* `head_has` puts them together: today's head extends all that everybody voted for in the slot
+  whose votes give it (`TodayCalls.Reads`).
+* `shown_iff` says what the output is made of. -/
+
+namespace Consensus.Layers.Slots.TodayRun
+
+open Consensus Model Shape Blocks Goldilocks Goldilocks.AsChainShape Goldilocks.Simulation
+open Chain
+
+variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V} {S : Setup}
+  {rho : Run (compiled (goldilocks S)) E} {hn : 1 ≤ Fintype.card V} [Ordered S rho hn]
+
+/-! ## The walk -/
+
+section Walk
+
+variable {Φ : TFrame E S hn} {K : Framed.Known (Name S rho hn)} {A : AC.ACState (par E S hn).n}
+  {t : Time} {s : Nat} {L : Look V (Name S rho hn)} {W : AC.View (par E S hn).n}
+  {C : TBlock E S hn}
+
+/-- **Today's head extends a block with a majority**, if finality does not rule out the block and no
+live lock is against it. -/
+theorem head_extends (hs : Sees S rho hn Φ K) (hv : SameView s L W) (hr : Resolved Φ W)
+    (hsub : W.support ⊆ W.votes) (hC : C ∈ Φ.tree)
+    (hm : Majority (fun _ A => A.ncard) s L.resolved L.all (⟨C.root⟩ : Name S rho hn))
+    (hfit : (K.limits (text S rho hn).record).Fits ⟨C.root⟩)
+    (hl : ∀ l ∈ A.locks, l.LiveAt (par E S hn) t → ∀ B ∈ Φ.tree, B.root = l.block →
+      OneChain (⟨C.root⟩ : Name S rho hn) ⟨B.root⟩) :
+    Φ.Anc C (AC.getHead (par E S hn) A Φ t (Φ.viableTree Φ.tree) W s) := by
+  have hF := hs.ok.rooted.1
+  have hT : Φ.viableTree Φ.tree ⊆ Φ.tree := fun _ h => h.1
+  refine AC.anc_getHead hs.ok.coherent hs.ok subset_rfl A t W s subset_rfl
+    (fun B hB X h => AC.mem_of_anc h hB) ?_ (fun X hX => ?_) fun X Cx hCx hp hCxC =>
+      AC.isBest_of_majority hs.ok hsub hT (C := C) subset_rfl subset_rfl ?_ hCx hp hCxC
+  · refine hfit.imp (fun h => ?_) fun h => (hs.le C hC _ hF).1 (hs.root ▸ h)
+    obtain ⟨B, hB, e⟩ := ((limits_same hs).cross _).1 h
+    exact hs.ok.coherent.1 hB.1 hC e ▸ hB
+  · obtain ⟨hXt, _, ⟨l, hl', B, hB, e, hlive, rfl⟩, e'⟩ := hX
+    have hBX := ((movesTo_viable hs).back B hB).1
+    obtain rfl := hs.ok.coherent.1 hXt (AC.mem_of_anc hBX hB) e'.symm
+    have hBX := (hs.le _ hXt B hB).2 hBX
+    refine (hs.oneChain hXt hC).1 ((hl l hl' hlive B hB e).elim (fun h => ?_) fun h =>
+      .inl (hBX.trans h))
+    exact hs.total _ ((hs.chains _).2 ⟨B, hB, rfl⟩).1 _ hBX _ h
+  · change (heard L.all).ncard < 2 * (support L.resolved L.all _).ncard at hm
+    rw [hv.heard_card] at hm
+    refine hm.trans_eq (congrArg (2 * ·) ?_)
+    refine (ncard_keys (rho := rho) _).symm.trans
+      (congrArg _ (Set.ext fun i => ?_))
+    obtain ⟨x, rfl⟩ : ∃ x, rho.ownKey x = i := ⟨_, ownKey_key ..⟩
+    exact (rho.key.symm.injective.mem_set_image).trans (hv.supports hs hr hC x)
+
+end Walk
+
+/-! ## The output -/
+
+section Output
+
+variable {Φ : TFrame E S hn} {K : Framed.Known (Name S rho hn)} {A : AC.ACState (par E S hn).n}
+  {t : Time}
+
+/-- The record that counts: the block of the record, or the root if this block is not in the
+tree. -/
+noncomputable abbrev keptOf (S : Setup) (rho : Run (compiled (goldilocks S)) E)
+    (hn : 1 ≤ Fintype.card V) (A : AC.ACState (par E S hn).n) (Φ : TFrame E S hn) :
+    Name S rho hn :=
+  ⟨((AC.lookup Φ A.latestConfirmed).getD Φ.F).root⟩
+
+/-- The head, by name. -/
+noncomputable abbrev headOf (S : Setup) (rho : Run (compiled (goldilocks S)) E)
+    (hn : 1 ≤ Fintype.card V) (A : AC.ACState (par E S hn).n) (Φ : TFrame E S hn) (t : Time) :
+    Name S rho hn :=
+  ⟨(AC.acHead (par E S hn) A Φ t).root⟩
+
+theorem kept_mem (hs : Sees S rho hn Φ K) (A : AC.ACState (par E S hn).n) :
+    (AC.lookup Φ A.latestConfirmed).getD Φ.F ∈ Φ.tree := by
+  cases h : AC.lookup Φ A.latestConfirmed with
+  | none => exact hs.ok.rooted.1
+  | some B => exact (AC.lookup_eq_some h).1
+
+/-- The record that counts is not below the root. -/
+theorem root_le_kept (hs : Sees S rho hn Φ K) (A : AC.ACState (par E S hn).n) :
+    K.root ≤ keptOf S rho hn A Φ :=
+  ((hs.chains _).2 ⟨_, kept_mem hs A, rfl⟩).2
+
+/-- **The output is the common part of the record that counts and the head.** -/
+theorem shown_iff (hs : Sees S rho hn Φ K) (a : Name S rho hn) :
+    a ≤ ⟨(AC.acConfirmed (par E S hn) A Φ t).root⟩ ↔
+      a ≤ keptOf S rho hn A Φ ∧ a ≤ headOf S rho hn A Φ t := by
+  obtain ⟨h1, h2, h3⟩ := AC.acConfirmed_lower hs.ok A t
+  have hk := kept_mem hs A
+  have hh : AC.acHead (par E S hn) A Φ t ∈ Φ.tree :=
+    AC.getHead_mem hs.ok (fun _ h => h.1) _ _ _ _
+  constructor
+  · exact fun h => ⟨h.trans ((hs.le _ h1 _ hk).2 h2), h.trans ((hs.le _ h1 _ hh).2 h3)⟩
+  rintro ⟨ha, ha'⟩
+  have root {B} (hB : B ∈ Φ.tree) : K.root ≤ ⟨B.root⟩ := ((hs.chains ⟨B.root⟩).2 ⟨B, hB, rfl⟩).2
+  rcases hs.total _ ((hs.chains _).2 ⟨_, hh, rfl⟩).1 _ (root hh) _ ha' with hr | hr
+  swap
+  · exact hr.trans (root h1)
+  obtain ⟨B, hB, e⟩ := hs.below hh hr ha'
+  obtain rfl : (⟨B.root⟩ : Name S rho hn) = a := Name.ext e
+  have hBk := (hs.le B hB _ hk).1 ha
+  have hBh := (hs.le B hB _ hh).1 ha'
+  refine (hs.le B hB _ h1).2 ?_
+  unfold AC.acConfirmed
+  dsimp only
+  obtain ⟨X, hX⟩ := AC.exists_deepest hs.ok (S := {X | X ∈ Φ.tree ∧
+    Φ.Anc X ((AC.lookup Φ A.latestConfirmed).getD Φ.F) ∧ Φ.Anc X (AC.acHead (par E S hn) A Φ t)})
+    (fun _ h => h.1) ⟨B, hB, hBk, hBh⟩
+  rw [hX]
+  obtain ⟨hXm, hmax⟩ := AC.deepest_mem hX
+  refine (Goldilocks.Anc.total hs.ok.coherent hBh hXm.2.2).elim id fun h => ?_
+  by_cases hne : X = B
+  · exact hne ▸ .refl
+  have := AC.depth_lt_of_anc hs.ok h hne hB
+  rcases hmax B ⟨hB, hBk, hBh⟩ (Ne.symm hne) with h | ⟨h, -⟩ <;> omega
+
+end Output
+
+/-! ## The state that a user reads -/
+
+/-- **The state that a user reads at time `τ`**, in step `t + 1`: that of today's trace at cut `k`,
+which is the one of the node here after `i` calls of the step. -/
+structure ReadAt (c Y η : Time) (v : V) (τ : Time) (t k i : Nat) : Prop where
+  cut : k = cutMap S rho hn ((reads rho).endCut τ)
+  calls : i = (upToCut S rho hn v (t + 1) k).length
+  node : (Today.stateAt S rho v τ hn).node = (simTraceAt S rho hn).state (rho.ownKey v) k
+  before : ∀ j < k, (simTraceAt S rho hn).time j ≤ τ
+  after : ∀ j ≥ k, (simTraceAt S rho hn).IsCall (rho.ownKey v) j → τ < (simTraceAt S rho hn).time j
+  agree : Agree c Y η ((simTraceAt S rho hn).state (rho.ownKey v) k) (t + 1)
+    ((run S rho hn c Y η).within v t i)
+
+/-- There is such a state if the node does not restart just when the step begins. -/
+theorem readAt (hc : Clean S rho) (c Y η : Time) {v : V} {τ : Time} {t : Nat}
+    (h1 : time E t ≤ τ) (h2 : τ < time E (t + 1))
+    (hr : ∀ k, (simTraceAt S rho hn).RestartAt (rho.ownKey v) k →
+      (simTraceAt S rho hn).time k ≠ time E t) :
+    ∃ k i, ReadAt (S := S) (rho := rho) (hn := hn) c Y η v τ t k i := by
+  have h0 := (time_nonneg (E := E) t).trans h1
+  have hI : (reads rho).endCut τ ≤ rho.events.length := Nat.findGreatest_le _
+  obtain ⟨k, hk⟩ : ∃ k, k = cutMap S rho hn ((reads rho).endCut τ) := ⟨_, rfl⟩
+  have hbe : ∀ j < k, (simTraceAt S rho hn).time j ≤ τ := fun j hj =>
+    (time_le_of_lt_cutMap S rho hn hc.valid hI (hk ▸ hj)).trans (cutTime_endCut_le S rho h0)
+  have haf : ∀ j ≥ k, (simTraceAt S rho hn).IsCall (rho.ownKey v) j →
+      τ < (simTraceAt S rho hn).time j := by
+    rintro j hj ⟨l, hl⟩
+    by_contra h
+    exact absurd (lt_cutMap_endCut S rho hn (by rw [← simTraceAt_eq, hl.2]; exact nofun)
+      (not_lt.1 h)) (not_lt.2 (hk ▸ hj))
+  have h := agree_within (c := c) (W := Y) (η := η) (b := k) hc (callsAgree S rho hn)
+    (agree_pre hc (startAgrees S rho hn) (callsAgree S rho hn) t)
+    (fun j hj _ => .inl ((hbe j hj).trans_lt h2)) (by
+      rintro j hj hcj (h | ⟨h, hr'⟩)
+      · exact absurd (h1.trans_lt (haf j hj hcj)) (not_lt.2 h.le)
+      · exact hr j hr' h)
+    (fun j ℓ hℓ _ he => by
+      by_contra hj
+      exact absurd (haf j (not_lt.1 hj) ⟨_, hℓ⟩) (not_lt.2 (he ▸ h1))) (by
+      rintro ⟨j, B, e, hj⟩
+      obtain ⟨ℓ, hℓ, -, ht⟩ := accept_next hc hj
+      exact absurd (haf (j + 1) e.le ⟨_, hℓ⟩) (not_lt.2 (ht ▸ hbe j (by omega))))
+  rw [fold_within hc] at h
+  exact ⟨k, _, hk, rfl, by rw [today_stateAt, simTraceAt_state_all S rho hn hc.valid v _ hI, hk],
+    hbe, haf, h⟩
+
+/-! ## The head -/
+
+omit [Ordered S rho hn] [DecidableEq V] in
+/-- The votes that give the head are those of slot `slotAt t`. -/
+private theorem latest_eq {A : AC.ACState (par E S hn).n} {Φ : TFrame E S hn} {τ : Time}
+    {t : Nat} (h1 : time E t ≤ τ) (h2 : τ < time E (t + 1)) (ht : 2 ≤ t) :
+    AC.latestView (par E S hn) A Φ τ =
+      (AC.voteView A Φ ((slotAt t : Nat) : Int) ⊤, ((slotAt t : Nat) : Int)) := by
+  have hw : Within E (t + 1) τ := ⟨time_step (E := E) t ▸ h1, h2⟩
+  have hsl := hw.slot (S := S) (hn := hn) ((time_nonneg t).trans h1)
+  rw [Nat.add_sub_cancel] at hsl
+  have hd : (par E S hn).ts ((par E S hn).slot τ : Nat) + 2 * (par E S hn).Δ ≤ τ ↔
+      4 * (t / 4) + 2 ≤ t := by
+    have := ts_time (E := E) S hn (t / 4) 2
+    rw [hsl, show (par E S hn).ts ((t / 4 : Nat) : Int) + 2 * (par E S hn).Δ = _ from this]
+    exact ⟨fun h => Nat.lt_succ_iff.1 (time_lt (h.trans_lt h2)), fun h => (time_le h).trans h1⟩
+  unfold AC.latestView
+  dsimp only
+  by_cases h : 4 * (t / 4) + 2 ≤ t
+  · rw [ite_eq_left (hd.2 h), hsl, show slotAt t = t / 4 by unfold slotAt; omega]
+  · rw [ite_eq_right (mt hd.1 h), hsl,
+      show ((t / 4 : Nat) : Int) - 1 = ((slotAt t : Nat) : Int) by unfold slotAt; omega]
+
+omit [Ordered S rho hn] [DecidableEq V] in
+/-- A vote in a pool has a time. -/
+private theorem voteStamp_lt {A : AC.ACState (par E S hn).n} {τ : Time} (hp : Pools A τ) {s : Nat}
+    {y : AC.Vote (par E S hn).n} (hy : y ∈ A.pool s) : A.voteStamp y < ⊤ := by
+  obtain ⟨p, hp', rfl⟩ := List.mem_map.1 hy
+  unfold AC.ACState.voteStamp
+  rw [(hp.1 s p hp').1]
+  cases hl : (A.entries s).lookup p.1 with
+  | none => exact absurd rfl (bne_iff_ne.1 (List.lookup_eq_none_iff.1 hl p hp'))
+  | some u => exact WithBot.coe_lt_coe.2 (WithTop.coe_lt_top u)
+
+/-- **All votes of a slot that today's node has**, as a look: if its pool is `all`, and the votes
+`supp` of it are for blocks of its tree that are not of a later slot, a majority among these is one
+in its view. -/
+private theorem latest_majority {A : AC.ACState (par E S hn).n} {Φ : TFrame E S hn}
+    {K : Framed.Known (Name S rho hn)} (hs : Sees S rho hn Φ K) {τ : Time} (hp : Pools A τ)
+    (hst : ∀ B ∈ Φ.tree, A.blockStamp B.root < ⊤) {s : Nat}
+    {supp all : Votes V (Name S rho hn)} (hall : ∀ x X, (x, X) ∈ all ↔
+      (⟨rho.ownKey x, s, X.root⟩ : AC.Vote (Fintype.card V)) ∈ A.pool s)
+    (hsupp : ∀ y ∈ supp, y ∈ all ∧ ∃ H ∈ Φ.tree, H.root = y.2.root ∧ H.slot ≤ s)
+    {C : Name S rho hn} (hm : Majority (fun _ A => A.ncard) s supp all C) :
+    ∃ L : Look V (Name S rho hn), SameView s L (AC.voteView A Φ (s : Int) ⊤) ∧
+      (AC.voteView A Φ (s : Int) ⊤).support ⊆ (AC.voteView A Φ (s : Int) ⊤).votes ∧
+        Majority (fun _ A => A.ncard) s L.resolved L.all C := by
+  have mv : ∀ y, y ∈ (AC.voteView A Φ (s : Int) ⊤).votes ↔ y ∈ A.pool s :=
+    fun y => AC.mem_voteViewList_fst.trans (and_iff_left_of_imp (voteStamp_lt hp))
+  have ms : ∀ y, y ∈ (AC.voteView A Φ (s : Int) ⊤).support ↔ _ :=
+    fun y => AC.mem_voteViewList_snd
+  have hslot : ∀ y ∈ A.pool s, y.slot = s := fun y hy => by
+    obtain ⟨p, hp', rfl⟩ := List.mem_map.1 hy
+    exact (hp.1 s p hp').1
+  refine ⟨⟨all, {y | (⟨rho.ownKey y.1, s, y.2.root⟩ : AC.Vote (Fintype.card V)) ∈
+    (AC.voteView A Φ (s : Int) ⊤).support}, 0⟩, ⟨fun x X => (hall x X).trans (mv _).symm,
+      fun _ _ => Iff.rfl, fun y hy => hslot y ((mv y).1 hy),
+        fun y hy => hslot y ((ms y).1 hy).1.1⟩, fun y hy => (mv y).2 ((ms y).1 hy).1.1, ?_⟩
+  refine lt_of_lt_of_le hm (Nat.mul_le_mul_left 2 (Set.ncard_le_ncard ?_ (Set.toFinite _)))
+  rintro x ⟨⟨X, hX, hCX⟩, h1⟩
+  refine ⟨⟨X, (ms _).2 ?_, hCX⟩, h1⟩
+  obtain ⟨h2, H, hH, e, hle⟩ := hsupp _ hX
+  have h2 := (hall x X).1 h2
+  have h3 := voteStamp_lt hp h2
+  exact ⟨⟨h2, h3⟩, (AC.resolutionTime_lt_iff hs.ok).2 ⟨⟨H, hH, e, hle⟩, h3,
+    (congrArg A.blockStamp e) ▸ hst H hH⟩⟩
+
+/-- **A block that a node has is not of a later slot.** -/
+theorem slot_le_of_has (hc : Clean S rho) (hV : (text S rho hn).Valid) {c Y η : Time} {v : V}
+    {t : Nat} {b : Name S rho hn} (hb : b ∈ ((run S rho hn c Y η).state v t).known.chains) :
+    4 * (text S rho hn).slot b ≤ t := by
+  obtain ⟨ht, rfl | ⟨t', e, hstep⟩⟩ :=
+    (TodayCalls.fine (r := run S rho hn c Y η) v t).1.came b hb
+  · rw [hV.genesis.2]
+    exact Nat.zero_le _
+  obtain ⟨B, q, hB, hBb, hq⟩ := block_accepted hstep
+  obtain rfl : (⟨B.root⟩ : Name S rho hn) = b := Name.ext hBb
+  have hv : rho.ExecutionValid := ⟨hc.valid, hc.signed⟩
+  have hh := (call_up S rho hn hv ⟨_, hB⟩).1
+  have hBh : B ∈ held S rho hn := by
+    unfold held
+    rw [← blocks_eq S rho hn hv]
+    exact ⟨v, _, simTraceAt_time_nonneg S rho hn hc.valid q, hh,
+      (accepted_tree S rho hn hv hh hB le_rfl).2⟩
+  rw [(proposal_eq hc hBh).1]
+  have h := time_lt (((start_le hc hB).trans hq).trans_lt (time_lt_succ (t' + 1)))
+  omega
+
+/-- **Today's head extends what everybody voted for** in the slot whose votes give it, whenever a
+user asks. -/
+theorem head_has (hc : Clean S rho) (hV : (text S rho hn).Valid) {c Y η : Time} {v : V}
+    {τ : Time} {t k i g : Nat}
+    (h1 : time E t ≤ τ) (h2 : τ < time E (t + 1)) (ht : 2 ≤ t)
+    (hh : rho.point.HonestAt v τ) (hR : ReadAt (S := S) (rho := rho) (hn := hn) c Y η v τ t k i)
+    (H : TodayCalls.Reads (run S rho hn c Y η) g (slotAt t))
+    (hup : v ∈ (run S rho hn c Y η).upTo (slotAt t) 2)
+    (hup' : v ∈ (run S rho hn c Y η).upTo (slotAt t - 1) 6)
+    (hups : ∀ i, g ≤ i → i < slotAt t → v ∈ (run S rho hn c Y η).upTo i 5)
+    (hno : ∀ τ, 4 * slotAt t + 2 < τ → .restart ∉ (run S rho hn c Y η).calls v τ)
+    {C : Name S rho hn} (hC : (run S rho hn c Y η).outcome.AllVoteFor (slotAt t) C) :
+    let n := (simTraceAt S rho hn).state (rho.ownKey v) k
+    C ≤ headOf S rho hn n.ac n.fg.toFrame τ := by
+  have h0 := (time_nonneg (E := E) t).trans h1
+  have hw : Within E (t + 1) τ := ⟨time_step (E := E) t ▸ h1, h2⟩
+  have hsl := hw.slot (S := S) (hn := hn) h0
+  rw [Nat.add_sub_cancel] at hsl
+  obtain ⟨t1, t2⟩ : 4 * slotAt t + 2 ≤ t ∧ t ≤ 4 * slotAt t + 5 := by unfold slotAt; omega
+  have hs := sees hc h0 hR.before (mem_honest S rho hh) hR.agree.known
+  have hag := hR.agree
+  have hpool := SameVotes.pool (T := t + 1) hag.seen.votes (pools hc k fun j hj _ => hR.before j hj)
+    hw
+  have hstamp := stamps hc k (y := rho.ownKey v) (t := τ) fun j hj _ => hR.before j hj
+  have hacc : ∀ j B, k = j + 1 → ¬ (simTraceAt S rho hn).AcceptAt (rho.ownKey v) j B := by
+    intro j B e hj
+    obtain ⟨ℓ, hℓ, -, ht⟩ := accept_next hc hj
+    exact absurd (hR.after (j + 1) e.le ⟨_, hℓ⟩) (not_lt.2 (ht ▸ hR.before j (by omega)))
+  have hF : ∀ l ∈ ((simTraceAt S rho hn).state (rho.ownKey v) k).ac.locks,
+      AC.Lock.LiveAt (par E S hn) l τ → ∀ B ∈ ((simTraceAt S rho hn).state (rho.ownKey v)
+        k).fg.toFrame.tree, B.root = l.block → OneChain C ⟨B.root⟩ := by
+    intro l hl hlive B hB e
+    by_cases hb : (⟨l.block⟩ : Name S rho hn) = ⊥
+    · exact .inr (by rw [e, hb]; exact bot_le)
+    have he : t / 4 ≤ l.expiry := hsl.symm.trans_le hlive
+    obtain ⟨j, L, h3, h4, h5⟩ := lock_of hag hl (by rwa [Nat.add_sub_cancel]) hb
+      (e ▸ (hs.le _ hs.ok.rooted.1 B hB).2 (hs.ok.rooted.2 B hB))
+    have hL := H.locks v hup' hups t i rfl L ⟨j, h3, h4 ▸ he⟩
+    rw [e]
+    exact H.one _ _ hC fun y hy => h5.trans (hL y hy)
+  -- the root is followed, and so below the head
+  have hhd : AC.acHead (par E S hn) ((simTraceAt S rho hn).state (rho.ownKey v) k).ac
+      ((simTraceAt S rho hn).state (rho.ownKey v) k).fg.toFrame τ ∈ _ :=
+    AC.getHead_mem hs.ok (fun _ h => h.1) _ _ _ _
+  rcases H.one _ _ hC (H.root v t i t2) with hr | hr
+  · exact hr.trans ((hs.chains _).2 ⟨_, hhd, rfl⟩).2
+  have hm := H.majority C hC v hup hno t i t1 t2
+  have hfit := H.fits v hup t i t1 t2 C (H.has C hC v hup t i t1) fun X hX => H.one _ _ hC hX
+  obtain ⟨B, hB, e⟩ := (hs.chains C).1 ⟨H.has C hC v hup t i t1, hr⟩
+  obtain rfl : (⟨B.root⟩ : Name S rho hn) = C := Name.ext e
+  refine (hs.le B hB _ hhd).2 ?_
+  unfold AC.acHead
+  rw [latest_eq h1 h2 ht]
+  dsimp only
+  obtain ⟨L, hL, hsub, hmL⟩ := by
+    refine latest_majority hs (pools hc k fun j hj _ => hR.before j hj)
+      (fun B hB => ((hstamp B hB).resolve_right fun ⟨j, e, hj⟩ => hacc j B e hj).1.trans_lt
+        (WithBot.coe_lt_coe.2 (WithTop.coe_lt_top τ))) (s := slotAt t) (fun x X => ?_) ?_ hm
+    · refine Iff.trans ⟨fun ⟨a, ha⟩ => ⟨a, ?_, ha⟩, fun ⟨a, _, ha⟩ => ⟨a, ha⟩⟩ (hpool _ x X)
+      exact (((TodayCalls.fine (r := run S rho hn c Y η) v t).2 i).votes _ _ ha).1
+    · rintro ⟨x, X⟩ ⟨⟨a, ha, -⟩, h4, h5⟩
+      have h6 := ((TodayCalls.later_state (r := run S rho hn c Y η) v t1).1.trans t1
+        (TodayCalls.later_within (r := run S rho hn c Y η) v t (Nat.zero_le i)).1).grows.1 h4
+      obtain ⟨H', hH, e⟩ := (hs.chains X).1 ⟨h6, h5⟩
+      obtain rfl : (⟨H'.root⟩ : Name S rho hn) = X := Name.ext e
+      have := slot_le_of_has hc hV h4
+      rw [(proposal_eq hc (hs.held hH)).1] at this
+      exact ⟨⟨a, ha⟩, H', hH, rfl, by omega⟩
+  exact head_extends hs hL (resolved_voteView _ _ _ _) hsub hB hmL hfit hF
+
+end Consensus.Layers.Slots.TodayRun
+end

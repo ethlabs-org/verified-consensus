@@ -1,5 +1,6 @@
 module
 public import ConsensusLeanTest.Layers.Slots.TodayRunObligations
+public import ConsensusLeanTest.Layers.Slots.TodayRunResults
 import ConsensusLeanTest.Layers.Slots.TodayRunCalls
 import ConsensusLeanTest.Layers.Slots.TodayRunGood
 import ConsensusLeanTest.Layers.Slots.TodayRunMessages
@@ -34,7 +35,7 @@ variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V} {S : Setup}
 /-! ## The record -/
 
 /-- **Slot `s` is counted at cut `j`** with result `R`, and no lock is against it. -/
-private structure Counts (S : Setup) (rho : Run (compiled (goldilocks S)) E)
+structure Counts (S : Setup) (rho : Run (compiled (goldilocks S)) E)
     (hn : 1 ≤ Fintype.card V) (y : Fin (Fintype.card V)) (j s : Nat) (R : TBlock E S hn) :
     Prop where
   tick : ∃ ℓ, (simTraceAt S rho hn).CallAt y j (.ac ℓ) ∧ ℓ.call = .tick
@@ -56,8 +57,91 @@ private theorem tryVote_record (ho : S.optimistic = false) {y : Fin (par E S hn)
   rw [optimistic_off ho, AC.admitVote_state]
   exact AC.votePoint_latestConfirmed ..
 
+/-- **Only a count changes the record**, and then to its result. -/
+theorem record_step (hc : Clean S rho) (y : Fin (Fintype.card V)) (k : Nat) :
+    ((simTraceAt S rho hn).state y (k + 1)).ac.latestConfirmed =
+        ((simTraceAt S rho hn).state y k).ac.latestConfirmed ∨
+      ∃ s R, Counts S rho hn y k s R ∧
+        R.root = ((simTraceAt S rho hn).state y (k + 1)).ac.latestConfirmed := by
+  by_cases hx : ∃ ℓ, (simTraceAt S rho hn).CallAt y k (.ac ℓ)
+  swap
+  · exact .inl (congrArg _ (ac_same hc fun ℓ hℓ => hx ⟨ℓ, hℓ⟩))
+  obtain ⟨ℓ, hℓ⟩ := hx
+  have h2 := congrArg Prod.fst (call_result hc hℓ)
+  dsimp only at h2
+  cases hcall : ℓ.call <;> rw [hcall] at h2
+  case message x =>
+    exact .inl ((congrArg _ h2).trans ((tryVote_record hc.optimistic).trans
+      (by rw [AC.admitVote_state])))
+  case block B => exact .inl ((congrArg _ h2).trans (tryVote_record hc.optimistic))
+  case proposal => exact .inl (congrArg _ h2)
+  case toFG => exact .inl (congrArg _ h2)
+  case restart => exact .inl (by rw [h2]; rfl)
+  case tick =>
+    have h2 : ((simTraceAt S rho hn).state y (k + 1)).ac = (AC.acOnTick _ _ _ _ _).1 := h2
+    rcases onTick_cases (y := y) (A := ((simTraceAt S rho hn).state y k).ac)
+      (Φ := ((simTraceAt S rho hn).state y k).fg.toFrame) (t := (simTraceAt S rho hn).time k) with
+      ⟨e, -⟩ | ⟨hj, ⟨-, e⟩ | ⟨h3, h4, e⟩⟩
+    · exact .inl (congrArg _ (h2.trans (congrArg Prod.fst e)))
+    · exact .inl ((congrArg _ (h2.trans (congrArg Prod.fst e))).trans
+        (tryVote_record hc.optimistic))
+    obtain ⟨s, hs⟩ : ∃ s, (par E S hn).slot ((simTraceAt S rho hn).time k) = s + 1 :=
+      Nat.exists_eq_succ_of_ne_zero (by omega)
+    have h2 := congrArg AC.ACState.latestConfirmed (h2.trans (congrArg Prod.fst e))
+    rw [hs, Nat.add_sub_cancel] at h2
+    dsimp only at h2
+    cases hG : AC.getConfirmation (par E S hn) ((simTraceAt S rho hn).state y k).ac
+        ((simTraceAt S rho hn).state y k).fg.toFrame s with
+    | none => exact .inl (h2.trans (AC.updateConfirmation_latestConfirmed_of_none hG))
+    | some R =>
+      by_cases hv : AC.conflictsWithLock (par E S hn) ((simTraceAt S rho hn).state y k).ac.locks
+        ((simTraceAt S rho hn).state y k).fg.toFrame ((simTraceAt S rho hn).time k) R
+      · exact .inl (h2.trans (AC.updateConfirmation_latestConfirmed_of_veto hG hv))
+      have h2 := h2.trans (AC.updateConfirmation_latestConfirmed_of_some hG hv)
+      unfold AC.updateLatestConfirmed at h2
+      split_ifs at h2
+      · exact .inl h2
+      refine .inr ⟨s, R, ⟨⟨ℓ, hℓ, hcall⟩, ?_, hj, hG, hv⟩, h2.symm⟩
+      have := ts_time (E := E) S hn (s + 1) 2
+      rw [hs] at h3
+      exact h3.trans (this.trans (congrArg _ (by ring)))
+
+/-- **After a count with a result the record extends it**, or the record is the result. -/
+theorem record_count (hc : Clean S rho) {y : Fin (Fintype.card V)} {k s : Nat} {R : TBlock E S hn}
+    (h : Counts S rho hn y k s R) :
+    AC.AncR ((simTraceAt S rho hn).state y k).fg.toFrame R
+        ((simTraceAt S rho hn).state y (k + 1)).ac.latestConfirmed ∨
+      ((simTraceAt S rho hn).state y (k + 1)).ac.latestConfirmed = R.root := by
+  obtain ⟨⟨ℓ, hℓ, hcall⟩, ht, hj, hG, hv⟩ := h
+  have h2 := congrArg Prod.fst (call_result hc hℓ)
+  rw [hcall] at h2
+  have h2 : ((simTraceAt S rho hn).state y (k + 1)).ac = (AC.acOnTick _ _ _ _ _).1 := h2
+  have hsl : (par E S hn).slot ((simTraceAt S rho hn).time k) = s + 1 := by
+    rw [ht, slot_time S hn]
+    omega
+  have hts : (par E S hn).ts ((s + 1 : Nat) : Int) + 2 * (par E S hn).Δ =
+      (simTraceAt S rho hn).time k :=
+    (ts_time (E := E) S hn (s + 1) 2).trans ((congrArg _ (by ring)).trans ht.symm)
+  rcases onTick_cases (y := y) (A := ((simTraceAt S rho hn).state y k).ac)
+    (Φ := ((simTraceAt S rho hn).state y k).fg.toFrame) (t := (simTraceAt S rho hn).time k) with
+    ⟨-, h3 | h3⟩ | ⟨-, ⟨h3, -⟩ | ⟨-, -, e⟩⟩
+  · exact absurd hj h3
+  · exact absurd ⟨by rw [hsl]; exact hts.symm, by omega⟩ h3.2
+  · rw [hsl, ← hts] at h3
+    have hd : (0 : Time) < (par E S hn).Δ := E.ΔAC_pos
+    linarith
+  have h2 := congrArg AC.ACState.latestConfirmed (h2.trans (congrArg Prod.fst e))
+  rw [hsl, Nat.add_sub_cancel] at h2
+  dsimp only at h2
+  have h2 := h2.trans (AC.updateConfirmation_latestConfirmed_of_some hG hv)
+  unfold AC.updateLatestConfirmed at h2
+  split_ifs at h2 with h4
+  · rw [h2]
+    exact .inl h4
+  · exact .inr h2
+
 /-- **The record** is genesis or the result of a count. -/
-private theorem recorded (hc : Clean S rho) (y : Fin (Fintype.card V)) (k : Nat) :
+theorem recorded (hc : Clean S rho) (y : Fin (Fintype.card V)) (k : Nat) :
     ((simTraceAt S rho hn).state y k).ac.latestConfirmed = S.genesisRoot ∨
       ∃ j < k, ∃ s R, Counts S rho hn y j s R ∧
         R.root = ((simTraceAt S rho hn).state y k).ac.latestConfirmed := by
@@ -66,55 +150,10 @@ private theorem recorded (hc : Clean S rho) (y : Fin (Fintype.card V)) (k : Nat)
     obtain ⟨f, e⟩ := ac_start (S := S) (rho := rho) (hn := hn) (y := y)
     exact .inl (by rw [e]; rfl)
   | succ k ih =>
-    have same (h : ((simTraceAt S rho hn).state y (k + 1)).ac.latestConfirmed =
-        ((simTraceAt S rho hn).state y k).ac.latestConfirmed) :
-        ((simTraceAt S rho hn).state y (k + 1)).ac.latestConfirmed = S.genesisRoot ∨
-          ∃ j < k + 1, ∃ s R, Counts S rho hn y j s R ∧
-            R.root = ((simTraceAt S rho hn).state y (k + 1)).ac.latestConfirmed := by
-      rw [h]
+    rcases record_step hc y k with h | ⟨s, R, h, e⟩
+    · rw [h]
       exact ih.imp_right fun ⟨j, hj, h⟩ => ⟨j, hj.trans k.lt_succ_self, h⟩
-    by_cases hx : ∃ ℓ, (simTraceAt S rho hn).CallAt y k (.ac ℓ)
-    swap
-    · exact same (congrArg _ (ac_same hc fun ℓ hℓ => hx ⟨ℓ, hℓ⟩))
-    obtain ⟨ℓ, hℓ⟩ := hx
-    have h2 := congrArg Prod.fst (call_result hc hℓ)
-    dsimp only at h2
-    cases hcall : ℓ.call <;> rw [hcall] at h2
-    case message x =>
-      exact same ((congrArg _ h2).trans ((tryVote_record hc.optimistic).trans
-        (by rw [AC.admitVote_state])))
-    case block B => exact same ((congrArg _ h2).trans (tryVote_record hc.optimistic))
-    case proposal => exact same (congrArg _ h2)
-    case toFG => exact same (congrArg _ h2)
-    case restart => exact same (by rw [h2]; rfl)
-    case tick =>
-      have h2 : ((simTraceAt S rho hn).state y (k + 1)).ac = (AC.acOnTick _ _ _ _ _).1 := h2
-      rcases onTick_cases (y := y) (A := ((simTraceAt S rho hn).state y k).ac)
-        (Φ := ((simTraceAt S rho hn).state y k).fg.toFrame) (t := (simTraceAt S rho hn).time k) with
-        ⟨e, -⟩ | ⟨hj, ⟨-, e⟩ | ⟨h3, h4, e⟩⟩
-      · exact same (congrArg _ (h2.trans (congrArg Prod.fst e)))
-      · exact same ((congrArg _ (h2.trans (congrArg Prod.fst e))).trans
-          (tryVote_record hc.optimistic))
-      obtain ⟨s, hs⟩ : ∃ s, (par E S hn).slot ((simTraceAt S rho hn).time k) = s + 1 :=
-        Nat.exists_eq_succ_of_ne_zero (by omega)
-      have h2 := congrArg AC.ACState.latestConfirmed (h2.trans (congrArg Prod.fst e))
-      rw [hs, Nat.add_sub_cancel] at h2
-      dsimp only at h2
-      cases hG : AC.getConfirmation (par E S hn) ((simTraceAt S rho hn).state y k).ac
-          ((simTraceAt S rho hn).state y k).fg.toFrame s with
-      | none => exact same (h2.trans (AC.updateConfirmation_latestConfirmed_of_none hG))
-      | some R =>
-        by_cases hv : AC.conflictsWithLock (par E S hn) ((simTraceAt S rho hn).state y k).ac.locks
-          ((simTraceAt S rho hn).state y k).fg.toFrame ((simTraceAt S rho hn).time k) R
-        · exact same (h2.trans (AC.updateConfirmation_latestConfirmed_of_veto hG hv))
-        have h2 := h2.trans (AC.updateConfirmation_latestConfirmed_of_some hG hv)
-        unfold AC.updateLatestConfirmed at h2
-        split_ifs at h2
-        · exact same h2
-        refine .inr ⟨k, k.lt_succ_self, s, R, ⟨⟨ℓ, hℓ, hcall⟩, ?_, hj, hG, hv⟩, h2.symm⟩
-        have := ts_time (E := E) S hn (s + 1) 2
-        rw [hs] at h3
-        exact h3.trans (this.trans (congrArg _ (by ring)))
+    · exact .inr ⟨k, k.lt_succ_self, s, R, h, e⟩
 
 /-! ## A count -/
 
@@ -125,11 +164,23 @@ private theorem write_some [Ordered S rho hn] {c Y η : Time}
     Node.LockState.locks ((protocol S rho hn c Y η).keeper.write m.locks m.limits j note) =
       (fun x => (x.1, m.limits.pull x.2 x.2)) '' withNew m j note := ite_eq_right h
 
-/-- **A node confirms its result** if no lock is against it. -/
-private theorem confirms_count [Ordered S rho hn] {c W η : Time} (hc : Clean S rho) {v : V}
-    {j s : Nat} {R : TBlock E S hn} (h : Counts S rho hn (rho.ownKey v) j s R) :
-    (run S rho hn c W η).outcome.confirms v s ⟨R.root⟩ := by
-  obtain ⟨⟨ℓ, hℓ, hcall⟩, ht, hj, hG, hnv⟩ := h
+/-- **What a node here finds when today's node counts slot `s`**: the same result, the same locks
+against it, and it was up for the whole slot. -/
+theorem count_at [Ordered S rho hn] {c W η : Time} (hc : Clean S rho) {v : V} {j s : Nat}
+    {ℓ : ACLabel (goldilocksNode (params (E := E) S hn))}
+    (hℓ : (simTraceAt S rho hn).CallAt (rho.ownKey v) j (.ac ℓ)) (hcall : ℓ.call = .tick)
+    (ht : (simTraceAt S rho hn).time j = time E (4 * s + 6))
+    (hj : AC.joined (par E S hn) ((simTraceAt S rho hn).state (rho.ownKey v) j).ac
+      ((simTraceAt S rho hn).time j)) :
+    let n := (simTraceAt S rho hn).state (rho.ownKey v) j
+    let m := (run S rho hn c W η).state v (4 * s + 6)
+    v ∈ (run S rho hn c W η).upTo s 6 ∧ m.result = resultOf n s ∧
+      SameKnown (rho := rho) n m.known ∧
+      ∀ R, AC.getConfirmation (par E S hn) n.ac n.fg.toFrame s = some R →
+        ((∀ X ∈ (protocol S rho hn c W η).keeper.binds m.locks s,
+          Chain.OneChain (⟨R.root⟩ : Name S rho hn) X) ↔
+          ¬ AC.conflictsWithLock (par E S hn) n.ac.locks n.fg.toFrame
+            ((simTraceAt S rho hn).time j) R) := by
   have hv : rho.ExecutionValid := ⟨hc.valid, hc.signed⟩
   have h0 := simTraceAt_time_nonneg S rho hn hc.valid j
   have hy := simTraceAt_call_honest S rho hn hc.valid hℓ
@@ -160,12 +211,7 @@ private theorem confirms_count [Ordered S rho hn] {c W η : Time} (hc : Clean S 
     unfold TodayCalls.State.act
     rw [ite_eq_left hJ, ite_eq_right (by omega), ite_eq_left (by omega)]
     exact congrArg _ (by omega)
-  have hres : resultOf ((simTraceAt S rho hn).state (rho.ownKey v) j) s =
-      some (⟨R.root⟩ : Name S rho hn) := by
-    unfold resultOf
-    rw [hG]
-    rfl
-  rw [count_eq hs hview, hres] at hst
+  rw [count_eq hs hview] at hst
   -- no restart since the slot began
   have hno : ∀ t, 4 * s < t → t ≤ 4 * s + 6 → .restart ∉ (run S rho hn c W η).calls v t := by
     intro t h1 h2 h3
@@ -194,16 +240,41 @@ private theorem confirms_count [Ordered S rho hn] {c W η : Time} (hc : Clean S 
       rcases (sleeps S rho hn c W η hc v _ h).2 with h' | ⟨l, h'⟩
       · exact h'.2 ih
       · exact hno (4 * s + (6 - (d + 1)) + 1) (by omega) (by omega) (by rw [h']; exact .head _)
-  refine ⟨⟨fun t h1 h2 => ?_, hno⟩, .inl ⟨⟨R.root⟩, by rw [hst], le_rfl, ?_⟩⟩
+  intro n m
+  have hm : m = _ := hst
+  refine ⟨⟨fun t h1 h2 => ?_, hno⟩, by rw [hm], by rw [hm]; exact h.known, fun R hG => ?_⟩
   · have := hups (4 * s + 6 - t) (by omega)
     rwa [show 4 * s + (6 - (4 * s + 6 - t)) = t by omega] at this
-  · rw [hst]
-    rintro _ ⟨M, ⟨i, hi, hM, -⟩, rfl⟩
-    refine (conflicts_iff hs h.locks hin hsl (AC.deepest_mem hG).1.1).2 hnv M ⟨i, hi, ?_⟩
-    rw [write_some (Option.some_ne_none _)] at hM
-    obtain ⟨x, hx | hx, e⟩ := hM
-    · exact ⟨x, hx, e⟩
-    · exact absurd ((congrArg Prod.fst e).symm.trans hx.1) hi.ne
+  · have hres : resultOf n s = some (⟨R.root⟩ : Name S rho hn) := by
+      unfold resultOf
+      rw [hG]
+      rfl
+    rw [hm, ← conflicts_iff hs h.locks hin hsl (AC.deepest_mem hG).1.1]
+    dsimp only
+    rw [hres]
+    constructor
+    · rintro h' M ⟨i, hi, hM⟩
+      obtain ⟨x, ⟨hx, hl⟩, e⟩ := id hM
+      refine h' _ ⟨M, ⟨i, hi, ?_, (congrArg (·.2.last) e) ▸ hl⟩, rfl⟩
+      rw [write_some (Option.some_ne_none _)]
+      exact ⟨x, .inl ⟨hx, hl⟩, e⟩
+    · rintro h' _ ⟨M, ⟨i, hi, hM, -⟩, rfl⟩
+      refine h' M ⟨i, hi, ?_⟩
+      rw [write_some (Option.some_ne_none _)] at hM
+      obtain ⟨x, hx | hx, e⟩ := hM
+      · exact ⟨x, hx, e⟩
+      · exact absurd ((congrArg Prod.fst e).symm.trans hx.1) hi.ne
+
+/-- **A node confirms its result** if no lock is against it. -/
+theorem confirms_count [Ordered S rho hn] {c W η : Time} (hc : Clean S rho) {v : V}
+    {j s : Nat} {R : TBlock E S hn} (h : Counts S rho hn (rho.ownKey v) j s R) :
+    (run S rho hn c W η).outcome.confirms v s ⟨R.root⟩ := by
+  obtain ⟨⟨ℓ, hℓ, hcall⟩, ht, hj, hG, hnv⟩ := h
+  obtain ⟨h1, h2, -, h3⟩ := count_at (c := c) (W := W) (η := η) hc hℓ hcall ht hj
+  refine ⟨h1, .inl ⟨⟨R.root⟩, h2.trans ?_, le_rfl, (h3 R hG).2 hnv⟩⟩
+  unfold resultOf
+  rw [hG]
+  rfl
 
 /-! ## The output -/
 

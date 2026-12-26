@@ -109,7 +109,7 @@ theorem inStep_iff (hj : (simTraceAt S rho hn).node j = rho.ownKey v) :
       exact ⟨h1.1, h2.resolve_right fun h => hr h.2⟩
 
 /-- **At each tick time at which a node is up it ticks**, after all that came before. -/
-private theorem exists_tick (hc : Clean S rho) (hu : rho.point.HonestAt v (time E T))
+theorem exists_tick (hc : Clean S rho) (hu : rho.point.HonestAt v (time E T))
     (ha : E.awake v (time E T) = true) (hh : time E T ≤ rho.horizon) :
     ∃ j ℓ, (simTraceAt S rho hn).CallAt (rho.ownKey v) j (.ac ℓ) ∧ ℓ.call = .tick ∧
       (simTraceAt S rho hn).time j = time E T := by

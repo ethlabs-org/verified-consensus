@@ -55,7 +55,7 @@ theorem restart_of_callsOf {v : V} {k : Nat}
   · cases h
 
 /-- A node that is awake at the tick before and until `t` does not restart in between. -/
-private theorem no_restart (hc : Clean S rho) {v : V} {k : Nat} {t : Time}
+theorem no_restart (hc : Clean S rho) {v : V} {k : Nat} {t : Time}
     (hr : (simTraceAt S rho hn).RestartAt (rho.ownKey v) k) (h0 : 0 ≤ t)
     (ht : t < (simTraceAt S rho hn).time k)
     (ha : ∀ u, t ≤ u → u < (simTraceAt S rho hn).time k → E.awake v u = true) : False := by
@@ -78,7 +78,7 @@ private theorem no_restart (hc : Clean S rho) {v : V} {k : Nat} {t : Time}
   exact absurd (simTraceAt_time_mono S rho hn hc.valid (not_lt.1 hle)) (not_le.2 (h2.trans_lt ht))
 
 /-- **The same nodes are up.** -/
-private theorem upTo_eq [Ordered S rho hn] (c W η : Time) (hc : Clean S rho) {s d : Nat}
+theorem upTo_eq [Ordered S rho hn] (c W η : Time) (hc : Clean S rho) {s d : Nat}
     (hz : (today S rho c W η).time s d ≤ rho.horizon) :
     (run S rho hn c W η).upTo s d = (today S rho c W η).up s d := by
   have hv : rho.ExecutionValid := ⟨hc.valid, hc.signed⟩
@@ -393,7 +393,7 @@ private theorem block_sent (hc : Clean S rho) {t : Nat} {b : Name S rho hn}
 /-! ## What a node that is up has -/
 
 /-- **A node that is up reads what the world says of it.** -/
-private theorem reads_world (hc : Clean S rho) {s d : Nat} (h1 : 1 ≤ d) (h6 : d ≤ 6)
+theorem reads_world (hc : Clean S rho) {s d : Nat} (h1 : 1 ≤ d) (h6 : d ≤ 6)
     (hz : (today S rho c W η).time s d ≤ rho.horizon) (hu : v ∈ (today S rho c W η).up s d) :
     let m := (run S rho hn c W η).state v (4 * s + d)
     (∀ x X, (x, X) ∈ Layers.Node.by' (m.votes s) (4 * s + 6) ↔

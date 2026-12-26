@@ -6,12 +6,13 @@ public import ConsensusLeanTest.Layers.Slots.TodayRunRecovery
 /-! # Transactions get in once today's engine has recovered: the statement
 
 `EngineRecovers` says that a sole honest leader gets its block confirmed. Here is what this gives
-users: a leader comes in every `X` slots, it is the only one, and its block brings all transactions
-that it has.
+users: within `X` slots some block brings all their transactions, and every node confirms it.
+`EngineLive` does not say who proposed the block.
 
-`LedOn` asks that every key that the proposer role of the slot selects is honest and ready, and
-today the role selects one key. The leader stays honest until the votes of its slot are cast, so no
-second block of the slot turns up before. -/
+The reason is that a leader comes in every `X` slots, and that it is the only one. `LedOn` asks that
+every key that the proposer role of the slot selects is honest and ready, and today the role selects
+one key. The leader stays honest until the votes of its slot are cast, so no second block of the
+slot turns up before. Its block has all transactions that it has. -/
 
 namespace Consensus.Layers.Slots.TodayRun
 

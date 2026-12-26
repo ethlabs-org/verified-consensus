@@ -217,6 +217,7 @@ public import ConsensusLeanTest.Layers.Check.Small
 public import ConsensusLeanTest.Layers.Check.ThirdVote
 public import ConsensusLeanTest.Layers.Check.TodayCalls
 public import ConsensusLeanTest.Layers.Check.TodayCallsOccurs
+public import ConsensusLeanTest.Layers.Check.TodayCallsReads
 public import ConsensusLeanTest.Layers.Check.TodayCallsRun
 public import ConsensusLeanTest.Layers.Check.TodayCallsStep
 public import ConsensusLeanTest.Layers.Check.TodayEngine
@@ -357,6 +358,9 @@ public import ConsensusLeanTest.Layers.Slots.TodayRunRecoveryLiveProof
 public import ConsensusLeanTest.Layers.Slots.TodayRunRecoveryProof
 public import ConsensusLeanTest.Layers.Slots.TodayRunResults
 public import ConsensusLeanTest.Layers.Slots.TodayRunSeen
+public import ConsensusLeanTest.Layers.Slots.TodayRunShown
+public import ConsensusLeanTest.Layers.Slots.TodayRunShownHead
+public import ConsensusLeanTest.Layers.Slots.TodayRunShownProof
 public import ConsensusLeanTest.Layers.Slots.TodayRunSteps
 public import ConsensusLeanTest.Layers.Slots.TodayRunView
 public import ConsensusLeanTest.Layers.Slots.TodayRunVote
