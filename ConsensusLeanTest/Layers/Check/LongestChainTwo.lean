@@ -35,8 +35,8 @@ times the lone slots. `Sleepy` has the factor two, `p = 2` and `q = 1` (`sleepyA
 
 theorem sleepyAt_two {V B Tx : Type} {depth : Nat} {r : Run V B} {I : Intake V Tx} :
     SleepyAt 2 1 depth r I ↔ Sleepy depth r I := by
-  unfold SleepyAt Sleepy
-  simp only [Nat.one_mul]
+  unfold SleepyAt Sleepy Delivers FewOthers Long
+  simp only [Nat.one_mul, true_or, forall_const, Nat.zero_le]
 
 /-- `(n, 0)` is the `n`-th block of Alice's chain and `(0, n)` that of Bob's. -/
 @[expose] def Pair : Type := {x : Nat × Nat // x.1 = 0 ∨ x.2 = 0}

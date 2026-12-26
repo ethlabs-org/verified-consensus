@@ -63,6 +63,7 @@ def system (Rules : Runs → Prop) (o : Runs → Outcome V B) (I : Intake V B Ru
     | _ => some fun r v s => {C | (o r).confirms v s C}
   Draw := Nat → Prop
   draw r := fun s => ∃ p Q, (o r).onlyLeader s p Q
+  reached _ t := t
 
 variable {Rules : Runs → Prop} {o : Runs → Outcome V B} {I : Intake V B Runs Item}
 
@@ -76,7 +77,8 @@ def Healthy (o : Runs → Outcome V B) (I : Intake V B Runs Item) (r : Runs) (g 
 
 /-- Of any `i + 1` slots in a row, one has a sole proposer that is honest and awake. The draw of a
 run says which slots have one. -/
-def Lucky : Luck (system Rules o I) Nat := fun led i _ _ => ∀ s, ∃ j ≤ i, led (s + j)
+def Lucky : Luck (Nat → Prop) Nat :=
+  ⟨fun led i _ _ => ∀ s, ∃ j ≤ i, led (s + j), fun h _ => h⟩
 
 /-- An outage from slot `m` to slot `e`, with good slots after it. The network may fail from the
 moment when the votes of slot `m` have arrived until those of slot `e` are cast. The time `T` is at
@@ -96,7 +98,7 @@ def Covers (k life : Nat) : Prop := ∀ Δ T b₀ b₁ : Int, 0 < Δ → 2 * Δ 
 
 /-- How fast the chain is. After an outage, the first good slot is confirmed 5 delays after its
 votes are cast. -/
-def pace (life : Nat) : Pace Nat := ⟨fun i => 4 * i + 12, fun _ => 8 * life + 8, 5⟩
+def pace (life : Nat) : Pace Nat := ⟨fun i => 4 * i + 12, fun _ _ => 8 * life + 8, 5⟩
 
 /-- **The answer to the generic problem**: the chain serves an available ledger, and a stable one
 that lasts through an outage. If the level `recovers`, the available ledger is safe and live again
@@ -105,7 +107,7 @@ structure Solves (Rules : Runs → Prop) (o : Runs → Outcome V B) (I : Intake 
     (k life : Nat) (recovers : Prop := True) : Prop where
   serves : (system Rules o I).Serves .available ∧ (system Rules o I).Serves .stable
   goesOn : (system Rules o I).Promises .available (GoesOn (Sleepy o I) Lucky (pace life))
-  lasts : (system Rules o I).Promises .stable (Lasts (Out o k life) 5)
+  lasts : (system Rules o I).Promises .stable (Lasts .available (Out o k life) 5)
   safeAgain : recovers →
     (system Rules o I).Promises .available (SafeAgain (Healthy o I) Lucky (pace life))
   liveAgain : recovers →

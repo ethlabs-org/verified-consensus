@@ -108,7 +108,7 @@ structure CorrectChanging (F : ProtocolFamily O) (W : ∀ pub, SetView F pub)
   /-- **Requests become final**, as fast as the final ledger is live. -/
   final : (requests (W (pubOf E)) n.sleepy.catchUp).Promises .final
     (LiveAgain (fun rho g => HealthyChanging (W (pubOf E)) rho (D .final) n.healthy g)
-      (lucky (D .final) n.sleepy.catchUp) (p .final))
+      (lucky (D .final)) (p .final))
   /-- **Requests take effect.** -/
   apply : ∀ rho : Run F E, rho.StructuralValid → (rho.Forgery ∨ rho.HashCollision) ∨
     RequestsApply (W (pubOf E)) (D .final) (p .final) n.healthy n.sleepy.catchUp lag rho

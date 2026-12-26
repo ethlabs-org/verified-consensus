@@ -160,7 +160,7 @@ the chain's `Outage` allows that. -/
 theorem Witness.occurs {r : Runs} (w : Witness Rules o I r) (hl : 2 ≤ life)
     (recovers : Prop := True) : Occurs Rules o I k life recovers := by
   have clean : (system Rules o I).Clean r := ⟨⟨w.rules, w.includes⟩, id⟩
-  have lucky : ∀ i a b, Lucky (Rules := Rules) (I := I) ((system Rules o I).draw r) i a b :=
+  have lucky : ∀ i a b, Lucky ((system Rules o I).draw r) i a b :=
     fun i _ _ s => ⟨0, Nat.zero_le i, w.led s⟩
   obtain ⟨u, v, huv, hw⟩ := w.pair
   refine ⟨fun i => ⟨r, clean, fun s => ⟨w.good s, w.reaches s⟩, lucky i _ _, ?_⟩,

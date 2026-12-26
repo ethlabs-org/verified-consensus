@@ -79,7 +79,7 @@ theorem requests_live_iff {n D : Nat} {t₀ : Int} :
 theorem requestsRun_iff {lag : K.Idx → Nat} :
     (LiveAgain (S := requests (W (pubOf E)) K.params.catchUp)
         (fun rho g => HealthyChanging (W (pubOf E)) rho (slots L K .final) (numbers K α).healthy g)
-        (lucky (slots L K .final) K.params.catchUp) (pace K .final) rho
+        (lucky (slots L K .final)) (pace K .final) rho
         (fun v i => (W (pubOf E)).requests (Dynamic.stateAt rho v i)) ∧
       RequestsApply (W (pubOf E)) (slots L K .final) (pace K .final) (numbers K α).healthy
         K.params.catchUp lag rho) ↔

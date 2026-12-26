@@ -3,6 +3,7 @@ public import ConsensusLeanTest.Layers.Generic.Correct
 public import Mathlib.Data.Set.Card
 public import Mathlib.Order.BoundedOrder.Basic
 public import Mathlib.Order.Cover
+public import Mathlib.Order.Lattice.Nat
 
 @[expose] public section
 
@@ -12,8 +13,9 @@ Not Goldilocks. The protocol of Chan and Pass runs in iterations 1, 2, …, each
 are no slots: a node starts the next iteration as soon as it has seen the end of the last one. A
 quorum is at least two thirds of all validators. In iteration `h` a node votes once for a block of
 height `h`. It votes to skip `h` if the iteration has not ended 3 delays after the node started it,
-also if it voted for a block. And it votes to finalize `h` if the iteration ended with a quorum for
-a block and the node did not vote to skip.
+also if it voted for a block. And it votes to finalize `h` when the iteration ends, if it did not
+vote to skip. The rules leave a node a few choices that the paper does not, and the claim holds for
+each of them.
 
 Nothing is said about repeated or invented transactions. -/
 
@@ -56,25 +58,29 @@ structure Run (V B Tx : Type) where
 def Quorum (S : Set (V × Vote B)) (x : Vote B) : Prop :=
   2 * Nat.card V ≤ 3 * {v | (v, x) ∈ S}.ncard
 
-/-- The block `b` stands on its parent `p`, which is genesis or has a quorum, and every iteration in
-between was skipped. -/
-def Stands (c : Chain B Tx) (S : Set (V × Vote B)) (b : B) : Prop :=
-  ∃ p, p ⋖ b ∧ (p = ⊥ ∨ Quorum S (.block p)) ∧ c.height p < c.height b ∧
-    ∀ h, c.height p < h → h < c.height b → Quorum S (.skip h)
+/-- **A notarized chain of height `h`.** Every height up to `h` has a block with a quorum, or was
+skipped with a quorum, and `b` is the last block. The paper puts a dummy block at every height that
+was skipped. -/
+inductive Notarized (c : Chain B Tx) (S : Set (V × Vote B)) : B → Nat → Prop where
+  | genesis : Notarized c S ⊥ 0
+  | block {p b : B} {h : Nat} : Notarized c S p h → p ⋖ b → c.height b = h + 1 →
+      Quorum S (.block b) → Notarized c S b (h + 1)
+  | skip {b : B} {h : Nat} : Notarized c S b h → Quorum S (.skip (h + 1)) → Notarized c S b (h + 1)
 
-/-- **Finalized**: a quorum to finalize the height of `b`, and every block up to `b` stands and has
-a quorum. -/
+/-- The block `b` stands on a notarized chain that reaches up to the height below. -/
+def Stands (c : Chain B Tx) (S : Set (V × Vote B)) (b : B) : Prop :=
+  ∃ p h, Notarized c S p h ∧ p ⋖ b ∧ c.height b = h + 1
+
+/-- **Finalized**: a notarized chain that ends with `b`, and a quorum to finalize its height. -/
 def Finalized (c : Chain B Tx) (S : Set (V × Vote B)) (b : B) : Prop :=
-  Quorum S (.final (c.height b)) ∧ ∀ a, ⊥ < a → a ≤ b → Quorum S (.block a) ∧ Stands c S a
+  Quorum S (.final (c.height b)) ∧ Notarized c S b (c.height b)
 
 namespace Run
 
 variable (r : Run V B Tx)
 
-/-- The node has seen how every iteration before `h` ended: with a block, or skipped. -/
-def Reached (v : V) (t h : Nat) : Prop :=
-  1 ≤ h ∧ ∀ i, 1 ≤ i → i < h → Quorum (r.votes v t) (.skip i) ∨
-    ∃ b, r.chain.height b = i ∧ Quorum (r.votes v t) (.block b)
+/-- The node has seen a notarized chain that covers every iteration before `h`. -/
+def Reached (v : V) (t h : Nat) : Prop := 1 ≤ h ∧ ∃ b, Notarized r.chain (r.votes v t) b (h - 1)
 
 /-- The node starts iteration `h` at time `t`. -/
 def Starts (v : V) (h t : Nat) : Prop := r.Reached v t h ∧ ∀ t' < t, ¬ r.Reached v t' h
@@ -104,25 +110,28 @@ structure Follows : Prop where
   /-- An honest leader proposes one block for its iteration. -/
   proposeOnce : ∀ v ∉ r.faulty, ∀ a b t t', r.proposes v a t → r.proposes v b t' →
     r.chain.height a = r.chain.height b → a = b
-  /-- **Voting for a block**: at most one at each height, and only one that stands. A node that has
-  such a proposal while it is in the iteration has voted, unless it voted to skip. After either of
-  these it may still vote, but need not. In the paper of Chan and Pass a vote to skip changes
-  nothing here: the node still votes for the first valid proposal that it sees. What excludes each
-  other is voting to skip a height and voting to finalize it. -/
+  /-- **Voting for a block**: at most one at each height, and only one that stands. The paper also
+  asks that the node is in the iteration of the block. -/
   voteOnce : ∀ v ∉ r.faulty, ∀ a b t t', r.signs v (.block a) t → r.signs v (.block b) t' →
     r.chain.height a = r.chain.height b → a = b
   voteStands : ∀ v ∉ r.faulty, ∀ b t, r.signs v (.block b) t →
     b ∈ r.blocks v t ∧ Stands r.chain (r.votes v t) b
-  vote : ∀ v ∉ r.faulty, ∀ b t, b ∈ r.blocks v t → Stands r.chain (r.votes v t) b →
-    r.Reached v t (r.chain.height b) → ¬ r.Reached v t (r.chain.height b + 1) →
-      (∃ t' ≤ t, r.signs v (.skip (r.chain.height b)) t') ∨
-        ∃ a, ∃ t' ≤ t, r.chain.height a = r.chain.height b ∧ r.signs v (.block a) t'
-  /-- **Skipping**: 3 delays after the start, if the iteration has not ended. -/
+  /-- A node that sees the block of an honest leader stand, and has not finished the iteration,
+  votes for it, unless it voted to skip. In the paper it votes also then. There it looks only at the
+  first proposal of a leader, valid or not. An honest leader sends just one, and it is valid. If the
+  leader is faulty, a node here may vote for any block that stands, or for none. -/
+  vote : ∀ v ∉ r.faulty, ∀ b t, r.leader (r.chain.height b) ∉ r.faulty → b ∈ r.blocks v t →
+    Stands r.chain (r.votes v t) b → ¬ r.Reached v t (r.chain.height b + 1) →
+      (∃ t' ≤ t, r.signs v (.skip (r.chain.height b)) t') ∨ ∃ t' ≤ t, r.signs v (.block b) t'
+  /-- **Skipping**: 3 delays after the start, if the iteration has not ended by then. If it ends at
+  this very moment, the node does not skip. -/
   skip : ∀ v ∉ r.faulty, ∀ h t, r.signs v (.skip h) t ↔
     ∃ t₀, r.Starts v h t₀ ∧ t = t₀ + 3 * r.delay ∧ ¬ r.Reached v t (h + 1)
-  /-- **Finalizing**: when the iteration ends with a block and the node did not skip. -/
-  final : ∀ v ∉ r.faulty, ∀ h t, r.signs v (.final h) t ↔ 1 ≤ h ∧ r.Starts v (h + 1) t ∧
-    (∃ b, r.chain.height b = h ∧ Quorum (r.votes v t) (.block b)) ∧ ∀ t', ¬ r.signs v (.skip h) t'
+  /-- **Finalizing**: when the iteration ends, and the node did not vote to skip it. As in the paper
+  it does so also if others skipped the iteration. No node votes both to skip a height and to
+  finalize it. -/
+  final : ∀ v ∉ r.faulty, ∀ h t, r.signs v (.final h) t ↔
+    1 ≤ h ∧ r.Starts v (h + 1) t ∧ ∀ t', ¬ r.signs v (.skip h) t'
 
 /-- **From time `g` on the network delivers** within one delay the votes and proposals of honest
 nodes, and the votes and transactions that they have. What they had before `g` arrives by one delay
@@ -152,8 +161,11 @@ def Convict (r : Run V B Tx) (u : V) (i : Nat) (v : V) (j : Nat) : Prop :=
     (x, b) ∈ r.votes u i ∪ r.votes v j ∧ Conflict r.chain a b}.ncard
 
 /-- **Simplex as a system.** A ledger is a set of blocks: every block up to any that the node sees
-finalized. If a third is faulty it can have two blocks that conflict (`OneChain`). -/
-def system (V B Tx : Type) [PartialOrder B] [OrderBot B] : System V (Set B) Tx where
+finalized. If a third is faulty it can have two blocks that conflict (`OneChain`).
+
+Iterations have no fixed times. So the schedule has come as far as the last iteration that an honest
+node has started. -/
+noncomputable def system (V B Tx : Type) [PartialOrder B] [OrderBot B] : System V (Set B) Tx where
   Run := Run V B Tx
   Rules r := r.Follows
   broken _ := False
@@ -172,28 +184,32 @@ def system (V B Tx : Type) [PartialOrder B] [OrderBot B] : System V (Set B) Tx w
     | _ => none
   Draw := (Nat → V) × Set V
   draw r := (r.leader, r.faulty)
+  reached r t := (sSup {h | ∃ v ∉ r.faulty, r.Reached v t.toNat h} : Nat)
 
 /-- Fewer than a third is faulty, and the network delivers from `g` on. -/
 def Healthy (r : Run V B Tx) (g : Int) : Prop :=
   3 * r.faulty.ncard < Nat.card V ∧ r.DeliversFrom g.toNat
 
-/-- Of any `i + 1` leaders in a row one is honest. With `i` the number of faulty validators this
-always holds when the leaders take turns. The draw of a run is its leaders and its faulty
-validators.
+/-- **An outage from `b₀` to `b₁`**: the network delivers from `b₁` on. Before that nothing need
+arrive, also before `b₀`, and the read at `T` may be as late as `b₀`. -/
+def Outage (r : Run V B Tx) (T b₀ b₁ : Int) : Prop :=
+  0 ≤ T ∧ T ≤ b₀ ∧ b₀ ≤ b₁ ∧ r.DeliversFrom b₁.toNat
 
-This asks for luck from the first iteration on, and not only from the time that `Luck` is given.
-Iterations have no fixed times, and a run can still be in its first one when the network recovers.
-So the draw does not say which iterations come after that time.
+/-- Of any `i + 1` leaders in a row, from iteration `a` on, one is honest. With `i` the number of
+faulty validators this always holds when the leaders take turns. The draw of a run is its leaders
+and its faulty validators.
 
 If leaders are drawn at random, as in the paper, and somebody is faulty, then every `i` almost
 surely fails somewhere in an endless run. The claim is about runs in which `i` does not fail. It
 gives no probability. -/
-def Lucky : Luck (system V B Tx) Nat := fun d i _ _ => ∀ h, 1 ≤ h → ∃ j ≤ i, d.1 (h + j) ∉ d.2
+def Lucky : Luck ((Nat → V) × Set V) Nat :=
+  ⟨fun d i a _ => ∀ h : Nat, 1 ≤ h → a ≤ h → ∃ j ≤ i, d.1 (h + j) ∉ d.2,
+    fun h ha k h1 hk => h k h1 (ha.trans hk)⟩
 
 /-- An item is final within `5 * i + 11` delays after it was offered, or after `g` and one delay if
 that is later: the latency, and one more delay that `LiveAgain` adds. This is not tight. Once the
 network delivers and all have started an iteration, it ends within 4 delays, whoever leads it. -/
-def pace : Pace Nat := ⟨fun i => 5 * i + 10, fun _ => 1, 0⟩
+def pace : Pace Nat := ⟨fun i => 5 * i + 10, fun _ _ => 1, 0⟩
 
 /-- **One chain**: what a node reads is one chain, or what it has seen convicts a third. `NeverBack`
 compares two ledgers as sets, and does not look inside one. -/
@@ -203,7 +219,10 @@ def OneChain (r : Run V B Tx) (f : V → Nat → Set B) : Prop :=
 /-- **The claim.** Final blocks that conflict convict a third of the validators, on every run,
 whether two nodes read them or one (`NeverBack`, `OneChain`). And once the network delivers,
 transactions become final, if fewer than a third of the validators are faulty (`Healthy`) and honest
-leaders come often enough (`Lucky`). There is a final ledger, and nothing is said about others.
+leaders come often enough (`Lucky`). What one node has read as final, every honest node has one
+delay after an outage, however long that was (`Lasts`). There is a final ledger, and nothing is said
+about others. `SafeAgain` is not in the claim: with fewer than a third faulty, final ledgers agree
+at all times, and need no recovery.
 
 The situation occurs at every pace and from every time, if there are finitely many validators, at
 least two, and a transaction, and the blocks form a tree with an infinite chain from genesis, each
@@ -216,7 +235,9 @@ def Claim (V B Tx : Type) [PartialOrder B] [OrderBot B] : Prop :=
     (system V B Tx).Always .final (NeverBack Convict) ∧
     (system V B Tx).Always .final OneChain ∧
     (system V B Tx).Promises .final (LiveAgain Healthy Lucky pace) ∧
-    ∀ i g, 0 ≤ g → LiveAgain.Occurs (system V B Tx) Healthy Lucky pace i g
+    (system V B Tx).Promises .final (Lasts .final Outage 1) ∧
+    (∀ i g, 0 ≤ g → LiveAgain.Occurs (system V B Tx) Healthy Lucky pace i g) ∧
+    Lasts.Occurs (system V B Tx) Outage 1
 
 end Consensus.Layers.Simplex
 end

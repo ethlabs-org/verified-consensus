@@ -3,7 +3,6 @@ public import ConsensusLeanTest.Layers.Neutral.Simplex
 import Mathlib.Data.Set.Finite.Lattice
 import Mathlib.Order.SuccPred.Nat
 import Mathlib.Order.Nat
-import Mathlib.Order.Lattice.Nat
 import Mathlib.Tactic.Ring
 
 public section
@@ -11,10 +10,10 @@ public section
 /-! # A check of the claim about Simplex
 
 Not part of the design and not measured. The guarantees hold for all finite `V` (`neverBack`,
-`oneChain`, `live`). The situation occurs (`occurs`) for two or more validators and any tree of
-blocks with an infinite chain. `claim_iff` shows that the claim holds for these types and for no
-others. With fewer than a third faulty nobody is convicted (`not_convict`), so final blocks never
-conflict. -/
+`oneChain`, `live`, `lasts`). The situations occur (`occurs`, `occurs_outage`) for two or more
+validators and any tree of blocks with an infinite chain. `claim_iff` shows that the claim holds for
+these types and for no others. With fewer than a third faulty nobody is convicted (`not_convict`),
+so final ledgers agree at all times (`safe`). -/
 
 namespace Consensus.Layers.Simplex
 
@@ -55,13 +54,52 @@ theorem Quorum.of_honest (hF : 3 * F.ncard < Nat.card V) (h : ∀ u ∉ F, (u, x
 
 variable [PartialOrder B] [OrderBot B]
 
+theorem Notarized.mono {c : Chain B Tx} {b : B} {h : Nat} (hs : S ⊆ S') (hb : Notarized c S b h) :
+    Notarized c S' b h := by
+  induction hb with
+  | genesis => exact .genesis
+  | block _ h1 h2 hq ih => exact .block ih h1 h2 (hq.mono hs)
+  | skip _ hq ih => exact .skip ih (hq.mono hs)
+
 theorem Stands.mono {c : Chain B Tx} {b : B} (h : S ⊆ S') (hb : Stands c S b) : Stands c S' b :=
-  let ⟨p, h1, h2, h3, h4⟩ := hb
-  ⟨p, h1, h2.imp_right (·.mono h), h3, fun k h5 h6 => (h4 k h5 h6).mono h⟩
+  let ⟨p, k, h1, h2⟩ := hb
+  ⟨p, k, h1.mono h, h2⟩
 
 theorem Finalized.mono {c : Chain B Tx} {b : B} (h : S ⊆ S') (hb : Finalized c S b) :
     Finalized c S' b :=
-  ⟨hb.1.mono h, fun a h1 h2 => ⟨(hb.2 a h1 h2).1.mono h, (hb.2 a h1 h2).2.mono h⟩⟩
+  ⟨hb.1.mono h, hb.2.mono h⟩
+
+omit [Finite V] in
+/-- A notarized chain has one of every smaller height in it. -/
+theorem Notarized.prefix {c : Chain B Tx} {b : B} {h k : Nat} (hb : Notarized c S b h)
+    (hk : k ≤ h) : ∃ a, Notarized c S a k := by
+  induction hb with
+  | genesis => exact ⟨⊥, Nat.le_zero.1 hk ▸ .genesis⟩
+  | block hp h1 h2 hq ih =>
+    rcases hk.eq_or_lt with rfl | h
+    · exact ⟨_, .block hp h1 h2 hq⟩
+    · exact ih (Nat.lt_succ_iff.1 h)
+  | skip hp hq ih =>
+    rcases hk.eq_or_lt with rfl | h
+    · exact ⟨_, .skip hp hq⟩
+    · exact ih (Nat.lt_succ_iff.1 h)
+
+omit [Finite V] in
+theorem Notarized.height_le {c : Chain B Tx} (h0 : c.height ⊥ = 0) {b : B} {h : Nat}
+    (hb : Notarized c S b h) : c.height b ≤ h := by
+  induction hb with
+  | genesis => exact h0.le
+  | block _ _ h2 _ _ => exact h2.le
+  | skip _ _ ih => exact ih.trans (Nat.le_succ _)
+
+omit [Finite V] in
+/-- The block at the end of a notarized chain of its own height is genesis or has a quorum. -/
+theorem Notarized.quorum {c : Chain B Tx} (h0 : c.height ⊥ = 0) {b : B} {h : Nat}
+    (hb : Notarized c S b h) (he : c.height b = h) : b = ⊥ ∨ Quorum S (.block b) := by
+  cases hb with
+  | genesis => exact .inl rfl
+  | block _ _ _ hq => exact .inr hq
+  | skip hp _ => exact absurd (hp.height_le h0) (by omega)
 
 end Quorum
 
@@ -79,37 +117,33 @@ private theorem third_of {x y : Vote B} (hx : Quorum S x) (hy : Quorum S y)
   (hx.meet hy).trans (Nat.mul_le_mul_left 3
     (Set.ncard_le_ncard (fun _ hv => ⟨x, y, hv.1, hv.2, h⟩) (Set.toFinite _)))
 
-/-- Walk down from the higher block to the height of the lower one. -/
-private theorem walk (h0 : c.height ⊥ = 0) {b b' : B} (hb : Finalized c S b)
-    (hb' : Finalized c S b') (hpos : ⊥ < b) : ∀ n a, c.height a = n → ⊥ < a → a ≤ b' →
-      c.height b ≤ c.height a → b ≤ b' ∨ Third c S := by
-  intro n
-  induction n using Nat.strong_induction_on with
-  | _ n ih =>
-    intro a hn ha hab hle
-    obtain ⟨hq, p, hcov, -, hlt, hskip⟩ := hb'.2 a ha hab
-    rcases hle.eq_or_lt with he | he
-    · by_cases hba : b = a
-      · exact Or.inl (hba ▸ hab)
-      · exact Or.inr (third_of (hb.2 b hpos le_rfl).1 hq ⟨hba, he⟩)
-    by_cases h : c.height b ≤ c.height p
-    · refine ih _ (hn ▸ hlt) p rfl (bot_lt_iff_ne_bot.2 ?_) (hcov.le.trans hab) h
-      rintro rfl
-      obtain ⟨-, q, -, -, hlt', -⟩ := hb.2 b hpos le_rfl
-      omega
-    · exact Or.inr (third_of hb.1 (hskip _ (not_le.1 h) he) rfl)
+/-- A chain that reaches the height of a final block goes through this block. -/
+private theorem walk (h0 : c.height ⊥ = 0) {b x : B} {k : Nat} (hb : Finalized c S b)
+    (hx : Notarized c S x k) (hk : c.height b ≤ k) : b ≤ x ∨ Third c S := by
+  have self {k : Nat} (h : c.height b = k + 1) : Quorum S (.block b) :=
+    (hb.2.quorum h0 rfl).resolve_left fun e => by rw [e, h0] at h; omega
+  induction hx with
+  | genesis =>
+    have h := hb.2
+    rw [Nat.le_zero.1 hk] at h
+    cases h
+    exact Or.inl le_rfl
+  | @block _ a _ hp h1 h2 hq ih =>
+    rcases hk.eq_or_lt with h | h
+    · by_cases e : b = a
+      · exact Or.inl e.le
+      · exact Or.inr (third_of (self h) hq ⟨e, h.trans h2.symm⟩)
+    · exact (ih (Nat.lt_succ_iff.1 h)).imp_left (·.trans h1.le)
+  | skip hp hq ih =>
+    rcases hk.eq_or_lt with h | h
+    · exact Or.inr (third_of hb.1 hq h)
+    · exact ih (Nat.lt_succ_iff.1 h)
 
 private theorem compare (h0 : c.height ⊥ = 0) {b b' : B} (hb : Finalized c S b)
     (hb' : Finalized c S b') : b ≤ b' ∨ b' ≤ b ∨ Third c S := by
-  rcases eq_or_ne b ⊥ with rfl | h
-  · exact Or.inl bot_le
-  rcases eq_or_ne b' ⊥ with rfl | h'
-  · exact Or.inr (Or.inl bot_le)
-  have h := bot_lt_iff_ne_bot.2 h
-  have h' := bot_lt_iff_ne_bot.2 h'
   rcases le_total (c.height b) (c.height b') with hle | hle
-  · exact (walk h0 hb hb' h _ b' rfl h' le_rfl hle).imp_right Or.inr
-  · exact Or.inr (walk h0 hb' hb h' _ b rfl h le_rfl hle)
+  · exact (walk h0 hb hb'.2 hle).imp_right Or.inr
+  · exact Or.inr (walk h0 hb' hb.2 hle)
 
 /-- **Two nodes read ledgers that fit**, or what they have seen convicts a third. -/
 theorem neverBack : (system V B Tx).Always .final (NeverBack Convict) := by
@@ -170,7 +204,29 @@ theorem not_convict {r : Run V B Tx} (hr : r.Follows) (hF : 3 * r.faulty.ncard <
   obtain ⟨s', hb⟩ := signed hb
   match a, b, hc with
   | .block _, .block _, hc => exact hc.1 (hr.voteOnce x hx _ _ s s' ha hb hc.2)
-  | .final _, .skip _, rfl => exact ((hr.final x hx _ s).1 ha).2.2.2 s' hb
+  | .final _, .skip _, rfl => exact ((hr.final x hx _ s).1 ha).2.2 s' hb
+
+/-- **With fewer than a third faulty final ledgers agree at all times**, whatever the network
+does. -/
+theorem safe {r : Run V B Tx} (hr : r.Follows) (hF : 3 * r.faulty.ncard < Nat.card V) :
+    ((system V B Tx).shown r).Safe
+      (fun v i => {a | ∃ b, a ≤ b ∧ Finalized r.chain (r.votes v i) b}) 0 :=
+  have h := neverBack _ rfl r hr
+  ⟨fun u v i j hi _ hj _ hu hv =>
+    (h.accountable u v i j hi hj hu hv).resolve_right (not_convict hr hF u i v j), h.grows⟩
+
+/-- **What was final lasts through an outage**, whatever the number of faults. -/
+theorem lasts : (system V B Tx).Promises .final (Lasts .final Outage 1) := by
+  intro f hf r hr
+  obtain rfl := Option.some.inj hf
+  refine Or.inr fun T b₀ b₁ ⟨h0, h1, h2, hd⟩ v hv t ht _ u hu => ?_
+  have e : (system V B Tx).delays r 1 = r.delay := by
+    change ((1 : Nat) : Int) * (r.delay : Int) = _
+    simp
+  rw [e] at ht
+  rintro a ⟨b, hab, hb⟩
+  have hle : max T.toNat b₁.toNat + r.delay ≤ t.toNat := by omega
+  exact ⟨b, hab, hb.mono ((hd.seen v hv u hu T.toNat).1.trans (hr.keeps u _ _ hle).1)⟩
 
 end Safety
 
@@ -179,65 +235,43 @@ end Safety
 section Live
 variable [PartialOrder B] [OrderBot B] [Finite V] {r : Run V B Tx}
 
-/-- A view shows how iteration `k` ended. -/
-private def Ended (r : Run V B Tx) (v : V) (t k : Nat) : Prop :=
-  Quorum (r.votes v t) (.skip k) ∨ ∃ b, r.chain.height b = k ∧ Quorum (r.votes v t) (.block b)
-
-omit [PartialOrder B] [OrderBot B] in
-private theorem Ended.view {u v : V} {s t k : Nat} (h : r.votes u s ⊆ r.votes v t)
-    (he : Ended r u s k) : Ended r v t k :=
-  he.imp (·.mono h) fun ⟨b, h1, h2⟩ => ⟨b, h1, h2.mono h⟩
-
-omit [PartialOrder B] [OrderBot B] in
 private theorem reached_view {u v : V} {s t h : Nat} (hs : r.votes u s ⊆ r.votes v t)
     (hh : r.Reached u s h) : r.Reached v t h :=
-  ⟨hh.1, fun i h1 h2 => Ended.view hs (hh.2 i h1 h2)⟩
+  ⟨hh.1, hh.2.imp fun _ => (·.mono hs)⟩
 
-omit [PartialOrder B] [OrderBot B] [Finite V] in
+omit [Finite V] in
 private theorem reached_le {v : V} {t h h' : Nat} (hh : r.Reached v t h) (h1 : 1 ≤ h')
     (hle : h' ≤ h) : r.Reached v t h' :=
-  ⟨h1, fun i h2 h3 => hh.2 i h2 (h3.trans_le hle)⟩
+  ⟨h1, let ⟨_, hb⟩ := hh.2; hb.prefix (Nat.sub_le_sub_right hle 1)⟩
 
-omit [PartialOrder B] [OrderBot B] [Finite V] in
-private theorem reached_succ {v : V} {t h : Nat} (hh : r.Reached v t h) (he : Ended r v t h) :
-    r.Reached v t (h + 1) :=
-  ⟨Nat.le_add_left 1 h, fun i h1 h2 => (Nat.lt_succ_iff_lt_or_eq.1 h2).elim (hh.2 i h1)
-    fun e => e ▸ he⟩
-
-omit [PartialOrder B] [OrderBot B] [Finite V] in
+omit [Finite V] in
 private theorem starts_of {v : V} {t h : Nat} (hh : r.Reached v t h) :
     ∃ s ≤ t, r.Starts v h s := by
   classical
   have hex : ∃ s, r.Reached v s h := ⟨t, hh⟩
   exact ⟨Nat.find hex, Nat.find_min' hex hh, Nat.find_spec hex, fun _ h => Nat.find_min hex h⟩
 
-/-- Votes take time, so iterations do: iteration `k` does not end before time `k`. -/
-private theorem le_of_ended (hr : r.Follows) (hF : 3 * r.faulty.ncard < Nat.card V) :
-    ∀ t v k, 1 ≤ k → Ended r v t k → k ≤ t := by
+/-- Votes take time, so iterations do: a chain of height `k` is not notarized before time `k`. -/
+private theorem le_of_notarized (hr : r.Follows) (hF : 3 * r.faulty.ncard < Nat.card V) :
+    ∀ t v b k, Notarized r.chain (r.votes v t) b k → k ≤ t := by
   intro t
   induction t using Nat.strong_induction_on with
   | _ t ih =>
-    rintro v k hk (hq | ⟨b, rfl, hq⟩)
-    · obtain ⟨u, hu, hm⟩ := hq.honest hF
+    intro v b k hb
+    cases hb with
+    | genesis => exact Nat.zero_le _
+    | block _ _ h2 hq =>
+      obtain ⟨u, hu, hm⟩ := hq.honest hF
       obtain ⟨t', ht', hs⟩ := hr.genuine v t u _ hu hm
-      obtain ⟨t₀, hst, rfl, -⟩ := (hr.skip u hu k t').1 hs
-      rcases hk.eq_or_lt with rfl | hk'
-      · omega
-      · have := ih t₀ (by omega) u (k - 1) (by omega) (hst.1.2 (k - 1) (by omega) (by omega))
-        omega
-    · obtain ⟨u, hu, hm⟩ := hq.honest hF
+      obtain ⟨-, p, h, hp, -, h3⟩ := hr.voteStands u hu b t' hs
+      have := ih t' ht' u p h hp
+      omega
+    | skip _ hq =>
+      obtain ⟨u, hu, hm⟩ := hq.honest hF
       obtain ⟨t', ht', hs⟩ := hr.genuine v t u _ hu hm
-      obtain ⟨-, p, -, hp, hlt, hskip⟩ := hr.voteStands u hu b t' hs
-      rcases hk.eq_or_lt with h1 | hk'
-      · omega
-      have he : Ended r u t' (r.chain.height b - 1) := by
-        by_cases h : r.chain.height p = r.chain.height b - 1
-        · refine Or.inr ⟨p, h, hp.resolve_left ?_⟩
-          rintro rfl
-          have := hr.genesis
-          omega
-        · exact Or.inl (hskip _ (by omega) (by omega))
-      have := ih t' ht' u _ (by omega) he
+      obtain ⟨t₀, hst, rfl, -⟩ := (hr.skip u hu _ t').1 hs
+      obtain ⟨p, hp⟩ := hst.1.2
+      have := ih t₀ (by omega) u p _ hp
       omega
 
 variable {g : Nat}
@@ -265,10 +299,11 @@ private theorem next (hr : r.Follows) (hF : 3 * r.faulty.ncard < Nat.card V)
   · obtain ⟨u, hu, hh⟩ := hex
     exact reached_view (votes_sub hd hr hu hv (by omega)) hh
   push Not at hex
-  refine reached_succ (reached_mono hr (by omega) (all v hv))
-    (Or.inl (Quorum.of_honest hF fun u hu => ?_))
+  obtain ⟨h1, b, hb⟩ := reached_mono hr (Nat.le_add_right T (4 * r.delay)) (all v hv)
+  obtain ⟨k, rfl⟩ := Nat.exists_eq_add_of_le' h1
+  refine ⟨by omega, b, .skip hb (Quorum.of_honest hF fun u hu => ?_)⟩
   obtain ⟨t₀, ht₀, hst⟩ := starts_of (all u hu)
-  have hs := (hr.skip u hu h (t₀ + 3 * r.delay)).2
+  have hs := (hr.skip u hu (k + 1) (t₀ + 3 * r.delay)).2
     ⟨t₀, hst, rfl, fun hh => hex u hu (reached_mono hr (by omega) hh)⟩
   exact vote_seen hd hr hu hv hs (by omega)
 
@@ -282,28 +317,6 @@ private theorem next_many (hr : r.Follows) (hF : 3 * r.faulty.ncard < Nat.card V
     intro v hv
     have := next hr hF hd (hT.trans (Nat.le_add_right _ _)) ih v hv
     rwa [Nat.succ_mul, ← add_assoc]
-
-/-- Every ancestor of a block that an honest node saw standing by time `τ` stands and has a quorum
-in a view that contains all honest views up to `τ`. -/
-private theorem ancestors (hr : r.Follows) (hF : 3 * r.faulty.ncard < Nat.card V)
-    {S : Set (V × Vote B)} {τ : Nat} (hS : ∀ u ∉ r.faulty, ∀ t ≤ τ, r.votes u t ⊆ S) :
-    ∀ n b u t, r.chain.height b = n → u ∉ r.faulty → t ≤ τ → Stands r.chain (r.votes u t) b →
-      Quorum S (.block b) → ∀ a, ⊥ < a → a ≤ b →
-        Quorum S (.block a) ∧ Stands r.chain S a := by
-  intro n
-  induction n using Nat.strong_induction_on with
-  | _ n ih =>
-    intro b u t hn hu ht hb hq a ha hab
-    rcases eq_or_lt_of_le hab with rfl | hlt
-    · exact ⟨hq, hb.mono (hS u hu t ht)⟩
-    obtain ⟨p, hcov, hp, hh, -⟩ := hb
-    have hap : a ≤ p := (hr.tree a p b hab hcov.le).elim id fun hpa =>
-      (eq_or_lt_of_le hpa).elim (fun e => e.ge) fun h => absurd hlt (hcov.2 h)
-    have hp := hp.resolve_left fun e => (ha.trans_le hap).ne' e
-    obtain ⟨w, hw, hm⟩ := hp.honest hF
-    obtain ⟨t', ht', hs⟩ := hr.genuine u t w _ hw hm
-    exact ih _ (hn ▸ hh) p w t' rfl hw (ht'.le.trans ht) (hr.voteStands w hw p t' hs).2
-      (hp.mono (hS u hu t ht)) a ha hap
 
 /-- **An honest leader's block becomes final** within 4 delays of the first start of its
 iteration, with all that the leader knew by then. -/
@@ -330,35 +343,43 @@ private theorem good (hr : r.Follows) (hF : 3 * r.faulty.ncard < Nat.card V)
     obtain ⟨t₀, h1, rfl, -⟩ := (hr.skip u hu h t).1 ht
     have := least u hu t₀ h1.1
     omega
-  have reach : ∀ u ∉ r.faulty, r.Reached u (l + r.delay) h := fun u hu =>
-    reached_view (votes_sub hd hr hL hu (by omega)) hst.1
-  -- by `σ + 3Δ` everybody sees a quorum for the block
-  have quorum : ∀ u ∉ r.faulty, Quorum (r.votes u (σ + 3 * r.delay)) (.block b) := by
+  have noskip {w : V} {s : Nat} (hs : s ≤ σ + 3 * r.delay) :
+      ¬ Quorum (r.votes w s) (.skip h) := fun hq => by
+    obtain ⟨z, hz, hm⟩ := hq.honest hF
+    obtain ⟨t', ht', hsig⟩ := hr.genuine w _ z _ hz hm
+    have := late z hz t' hsig
+    omega
+  -- by `σ + 3Δ` everybody sees a notarized chain that ends with the block
+  have chain : ∀ u ∉ r.faulty, Notarized r.chain (r.votes u (σ + 3 * r.delay)) b h := by
     intro u hu
-    by_cases hex : ∃ w ∉ r.faulty, Ended r w (l + r.delay) h
-    · obtain ⟨w, hw, hq | ⟨a, ha, hq⟩⟩ := hex
-      · obtain ⟨z, hz, hm⟩ := hq.honest hF
-        obtain ⟨t', ht', hsig⟩ := hr.genuine w _ z _ hz hm
-        have := late z hz t' hsig
-        omega
-      · obtain ⟨z, hz, hm⟩ := hq.honest hF
+    by_cases hex : ∃ w ∉ r.faulty, r.Reached w (l + r.delay) (h + 1)
+    · obtain ⟨w, hw, -, x, hx⟩ := hex
+      refine Notarized.mono (votes_sub hd hr hw hu (by omega)) (?_ :
+        Notarized r.chain (r.votes w (l + r.delay)) b h)
+      change Notarized r.chain (r.votes w (l + r.delay)) x h at hx
+      have h1 := hst.1.1
+      cases hx with
+      | genesis => omega
+      | skip _ hq => exact absurd hq (noskip (by omega))
+      | block hp h2 h3 hq =>
+        obtain ⟨z, hz, hm⟩ := hq.honest hF
         obtain ⟨t', -, hsig⟩ := hr.genuine w _ z _ hz hm
-        obtain rfl := only z hz a t' hsig ha
-        exact hq.mono (votes_sub hd hr hw hu (by omega))
+        exact only z hz x t' hsig h3 ▸ .block hp h2 h3 hq
     push Not at hex
-    refine Quorum.of_honest hF fun w hw => ?_
+    obtain ⟨p, k, hp, hcov, hk⟩ := id hstand
+    obtain rfl : h = k + 1 := hht.symm.trans hk
+    refine .block (hp.mono (votes_sub hd hr hL hu (by omega))) hcov hk
+      (Quorum.of_honest hF fun w hw => ?_)
     have hb := (hr.keeps w _ (l + r.delay) (by omega)).2.1 (hd.proposed _ hL b l hprop w hw)
-    rcases hr.vote w hw b (l + r.delay) hb
-      (hstand.mono (votes_sub hd hr hL hw (by omega))) (hht.symm ▸ reach w hw)
-      (fun hh => hex w hw (hh.2 h hst.1.1 (by omega))) with
-      ⟨t', ht', hsig⟩ | ⟨a, t', ht', ha, hsig⟩
+    rcases hr.vote w hw b (l + r.delay) (hht.symm ▸ hL) hb
+      (hstand.mono (votes_sub hd hr hL hw (by omega))) (hht.symm ▸ hex w hw) with
+      ⟨t', ht', hsig⟩ | ⟨t', ht', hsig⟩
     · have := late w hw t' (hht ▸ hsig)
       omega
-    · obtain rfl := only w hw a t' hsig (ha.trans hht)
-      exact vote_seen hd hr hw hu hsig (by omega)
+    · exact vote_seen hd hr hw hu hsig (by omega)
   have ended : ∀ u ∉ r.faulty, r.Reached u (σ + 3 * r.delay) (h + 1) := fun u hu =>
-    reached_succ (reached_mono hr (by omega) (reach u hu)) (Or.inr ⟨b, hht, quorum u hu⟩)
-  have noskip : ∀ u ∉ r.faulty, ∀ t, ¬ r.signs u (.skip h) t := by
+    ⟨Nat.le_add_left 1 h, b, chain u hu⟩
+  have never : ∀ u ∉ r.faulty, ∀ t, ¬ r.signs u (.skip h) t := by
     intro u hu t ht
     obtain ⟨-, -, -, hn⟩ := (hr.skip u hu h t).1 ht
     exact hn (reached_mono hr (late u hu t ht) (ended u hu))
@@ -366,13 +387,9 @@ private theorem good (hr : r.Follows) (hF : 3 * r.faulty.ncard < Nat.card V)
     fun x hx => htx x ((hr.keeps _ σ l hσl).2.2 hx)⟩
   · obtain ⟨t, ht, hst'⟩ := starts_of (ended u hu)
     rw [hht]
-    refine vote_seen hd hr hu hv ((hr.final u hu h t).2 ⟨hst.1.1, hst', ?_, noskip u hu⟩) (by omega)
-    refine (hst'.1.2 h hst.1.1 (Nat.lt_succ_self h)).resolve_left fun hq => ?_
-    obtain ⟨z, hz, hm⟩ := hq.honest hF
-    obtain ⟨t', -, hsig⟩ := hr.genuine u _ z _ hz hm
-    exact noskip z hz t' hsig
-  · exact ancestors hr hF (τ := l) (fun u hu t ht => votes_sub hd hr hu hv (by omega)) _ b _ l rfl
-      hL le_rfl hstand ((quorum v hv).mono (hr.keeps v _ s (by omega)).1)
+    exact vote_seen hd hr hu hv ((hr.final u hu h t).2 ⟨hst.1.1, hst', never u hu⟩) (by omega)
+  · rw [hht]
+    exact (chain v hv).mono (hr.keeps v _ s (by omega)).1
 
 /-- **Transactions become final.** -/
 theorem live : (system V B Tx).Promises .final (LiveAgain Healthy Lucky pace) := by
@@ -387,14 +404,15 @@ theorem live : (system V B Tx).Promises .final (LiveAgain Healthy Lucky pace) :=
   -- the first iteration that no honest node has started by `T`
   have hex : ∃ h, 1 ≤ h ∧ ∀ u ∉ r.faulty, ¬ r.Reached u T h := by
     refine ⟨T + 2, by omega, fun u _ hh => ?_⟩
-    have := le_of_ended hr hF T u (T + 1) (by omega) (hh.2 (T + 1) (by omega) (by omega))
+    obtain ⟨-, b, hb⟩ := hh
+    have := le_of_notarized hr hF T u b _ hb
     omega
   obtain ⟨m, ⟨hm1, hm⟩, hmin⟩ : ∃ m, (1 ≤ m ∧ ∀ u ∉ r.faulty, ¬ r.Reached u T m) ∧
       ∀ k < m, ¬ (1 ≤ k ∧ ∀ u ∉ r.faulty, ¬ r.Reached u T k) :=
     ⟨Nat.find hex, Nat.find_spec hex, fun _ h => Nat.find_min hex h⟩
   have hm2 : 2 ≤ m := by
     rcases hm1.eq_or_lt with rfl | h
-    · exact absurd ⟨le_rfl, fun i h1 h2 => absurd h1 (by omega)⟩ (hm v hv)
+    · exact absurd ⟨le_rfl, ⊥, .genesis⟩ (hm v hv)
     · exact h
   obtain ⟨u, hu, hh⟩ : ∃ u ∉ r.faulty, r.Reached u T (m - 1) := by
     have := hmin (m - 1) (by omega)
@@ -407,7 +425,16 @@ theorem live : (system V B Tx).Promises .final (LiveAgain Healthy Lucky pace) :=
     have h2 := h1 z hz
     rw [Nat.sub_add_cancel hm1] at h2
     exact reached_mono hr (by omega) h2
-  obtain ⟨j, hj, hL⟩ := luck m hm1
+  -- the schedule has not come to this iteration when luck starts to count
+  have hreach : (sSup {h | ∃ v ∉ r.faulty, r.Reached v
+      (pace.started (system V B Tx) r g).toNat h} : Nat) ≤ m := by
+    refine csSup_le' fun h ⟨z, hz, hh⟩ => not_lt.1 fun hmh => hm z hz (reached_le (reached_mono hr
+      ?_ hh) hm1 hmh.le)
+    have e : pace.started (system V B Tx) r g = max g 0 + 1 := by
+      change max g 0 + ((0 : Nat) : Int) * (r.delay : Int) + 1 = _
+      simp
+    omega
+  obtain ⟨j, hj, hL⟩ := luck m hm1 (Int.ofNat_le.2 hreach)
   have hfirst : ∃ σ, ∃ z ∉ r.faulty, r.Reached z σ (m + j) :=
     ⟨_, v, hv, next_many hr hF hd (by omega) all j v hv⟩
   have hσ := Nat.find_min' hfirst ⟨v, hv, next_many hr hF hd (by omega) all j v hv⟩
@@ -454,9 +481,9 @@ theorem Endless.injective {f : Nat → B} (hf : Endless f) : Function.Injective 
 
 variable (V Tx) [Finite V] [Nonempty V]
 
-/-- The run. Everybody knows all transactions, and every block has them all. -/
+/-- The run. Everybody knows all transactions, and every block but genesis has them all. -/
 noncomputable def steady (f : Nat → B) : Run V B Tx where
-  chain := ⟨fun b => sInf {n | f n = b}, fun _ => Set.univ⟩
+  chain := ⟨fun b => sInf {n | f n = b}, fun b => {_x | b ≠ f 0}⟩
   delay := 1
   faulty := ∅
   leader _ := Classical.arbitrary V
@@ -495,21 +522,29 @@ omit [PartialOrder B] [OrderBot B] in
 private theorem steady_skip : ¬ Quorum ((steady V Tx f).votes v t) (.skip h) :=
   (quorum_const V False).1
 
+private theorem steady_notarized (hf : Endless f) {b : B} :
+    Notarized (steady V Tx f).chain ((steady V Tx f).votes v t) b n ↔ b = f n ∧ 2 * n ≤ t := by
+  constructor
+  · intro h
+    cases h with
+    | genesis => exact ⟨hf.1.symm, Nat.zero_le _⟩
+    | block _ _ h2 hq =>
+      obtain ⟨m, rfl, -, hm⟩ := steady_block.1 hq
+      rw [steady_height hf] at h2
+      exact h2 ▸ ⟨rfl, hm⟩
+    | skip _ hq => exact absurd hq steady_skip
+  · rintro ⟨rfl, h⟩
+    induction n with
+    | zero => exact hf.1 ▸ .genesis
+    | succ n ih =>
+      exact .block (ih (by omega)) (hf.2 n) (steady_height hf _)
+        (steady_block.2 ⟨n + 1, rfl, by omega, h⟩)
+
 private theorem steady_reached (hf : Endless f) :
     (steady V Tx f).Reached v t h ↔ 1 ≤ h ∧ 2 * h - 2 ≤ t := by
-  constructor
-  · rintro ⟨h1, h2⟩
-    refine ⟨h1, ?_⟩
-    rcases h1.eq_or_lt with rfl | h3
-    · exact Nat.zero_le _
-    obtain hq | ⟨b, hb, hq⟩ := h2 (h - 1) (by omega) (by omega)
-    · exact absurd hq steady_skip
-    · obtain ⟨n, rfl, -, hn⟩ := steady_block.1 hq
-      rw [steady_height hf] at hb
-      omega
-  · rintro ⟨h1, h2⟩
-    exact ⟨h1, fun i h3 h4 =>
-      Or.inr ⟨f i, steady_height hf i, steady_block.2 ⟨i, rfl, h3, by omega⟩⟩⟩
+  unfold Run.Reached
+  simp only [steady_notarized hf, exists_eq_left]
+  omega
 
 private theorem steady_starts (hf : Endless f) :
     (steady V Tx f).Starts v h t ↔ 1 ≤ h ∧ t = 2 * h - 2 := by
@@ -524,12 +559,7 @@ private theorem steady_starts (hf : Endless f) :
 private theorem steady_stands (hf : Endless f) (h1 : 1 ≤ n) (h2 : 2 * n - 2 ≤ t) :
     Stands (steady V Tx f).chain ((steady V Tx f).votes v t) (f n) := by
   obtain ⟨m, rfl⟩ := Nat.exists_eq_add_of_le' h1
-  refine ⟨f m, hf.2 m, ?_, ?_, fun h h3 h4 => ?_⟩
-  · rcases Nat.eq_zero_or_pos m with rfl | h
-    · exact Or.inl hf.1
-    · exact Or.inr (steady_block.2 ⟨m, rfl, h, by omega⟩)
-  · rw [steady_height hf, steady_height hf]; omega
-  · rw [steady_height hf] at h3 h4; omega
+  exact ⟨f m, m, (steady_notarized hf).2 ⟨rfl, by omega⟩, hf.2 m, steady_height hf _⟩
 
 theorem steady_follows (tree : ∀ a b c : B, a ≤ c → b ≤ c → a ≤ b ∨ b ≤ a) (hf : Endless f) :
     (steady V Tx f).Follows where
@@ -559,7 +589,7 @@ theorem steady_follows (tree : ∀ a b c : B, a ≤ c → b ≤ c → a ≤ b �
   propose v _ h t hl hs := by
     obtain ⟨h1, rfl⟩ := (steady_starts hf).1 hs
     exact ⟨f h, ⟨hl.symm, h, rfl, h1, rfl⟩, steady_height hf h, steady_stands hf h1 le_rfl,
-      fun x _ => ⟨f h, le_rfl, trivial⟩⟩
+      fun x _ => ⟨f h, le_rfl, fun e => by have := hf.injective e; omega⟩⟩
   authentic v t b _ hb := by
     obtain ⟨n, rfl, h1, h2⟩ := hb
     change 2 * n - 1 ≤ t at h2
@@ -581,9 +611,9 @@ theorem steady_follows (tree : ∀ a b c : B, a ≤ c → b ≤ c → a ≤ b �
   voteStands v _ b t h := by
     obtain ⟨n, rfl, h1, rfl⟩ := h
     exact ⟨⟨n, rfl, h1, le_rfl⟩, steady_stands hf h1 (by omega)⟩
-  vote v _ b t hb _ _ _ := by
+  vote v _ b t _ hb _ _ := by
     obtain ⟨n, rfl, h1, h2⟩ := hb
-    exact Or.inr ⟨f n, 2 * n - 1, h2, rfl, n, rfl, h1, rfl⟩
+    exact Or.inr ⟨2 * n - 1, h2, n, rfl, h1, rfl⟩
   skip v _ h t := by
     refine ⟨fun h => h.elim, ?_⟩
     rintro ⟨t₀, hs, rfl, hn⟩
@@ -595,8 +625,7 @@ theorem steady_follows (tree : ∀ a b c : B, a ≤ c → b ≤ c → a ≤ b �
     rw [steady_starts hf]
     constructor
     · rintro ⟨h1, rfl⟩
-      exact ⟨h1, ⟨by omega, by omega⟩,
-        ⟨f h, steady_height hf h, steady_block.2 ⟨h, rfl, h1, le_rfl⟩⟩, fun _ h => h⟩
+      exact ⟨h1, ⟨by omega, by omega⟩, fun _ h => h⟩
     · rintro ⟨h1, ⟨-, rfl⟩, -⟩
       exact ⟨h1, by omega⟩
 
@@ -629,6 +658,11 @@ theorem steady_healthy (g : Int) : Healthy (steady V Tx f) g := by
     change 2 * n - 1 ≤ max (2 * n - 2) g.toNat + 1
     omega
 
+omit [Finite V] in
+/-- The run gets new transactions in: genesis has none. -/
+theorem steady_new (hf : Endless f) (x : Tx) : x ∉ (steady V Tx f).chain.txs ⊥ :=
+  fun h => h hf.1.symm
+
 end Occurs
 
 /-- **The situation occurs** for blocks that form a tree with an infinite chain. -/
@@ -638,10 +672,19 @@ theorem occurs [PartialOrder B] [OrderBot B] [Finite V] [Nontrivial V] [Nonempty
   obtain ⟨x⟩ := ‹Nonempty Tx›
   obtain ⟨u, v, huv⟩ := exists_pair_ne V
   exact ⟨steady V Tx f, ⟨steady_follows tree hf, not_false⟩, steady_healthy g,
-    fun _ _ => ⟨0, Nat.zero_le _, Set.notMem_empty _⟩,
+    fun _ _ _ => ⟨0, Nat.zero_le _, Set.notMem_empty _⟩,
     ⟨x, 0, _, u, ⟨le_rfl, u, Set.notMem_empty _, trivial⟩, le_rfl, trivial, Set.notMem_empty _⟩,
     ⟨u, v, _, _, huv, lt_add_one _, lt_add_one _, trivial, Set.notMem_empty _, Set.notMem_empty _,
       Set.notMem_empty _⟩⟩
+
+/-- **An outage occurs**, after a read that has a block in it. -/
+theorem occurs_outage [PartialOrder B] [OrderBot B] [Finite V] [Nonempty V]
+    (tree : ∀ a b c : B, a ≤ c → b ≤ c → a ≤ b ∨ b ≤ a) {f : Nat → B} (hf : Endless f) :
+    Lasts.Occurs (system V B Tx) Outage 1 :=
+  ⟨steady V Tx f, 3, 4, 5, ⟨steady_follows tree hf, not_false⟩,
+    ⟨by omega, by omega, by omega, (steady_healthy 5).2⟩, by omega,
+    ⟨Classical.arbitrary V, Set.notMem_empty _⟩, _, Classical.arbitrary V, le_rfl, trivial,
+    Set.notMem_empty _⟩
 
 /-! ## No other types will do -/
 
@@ -650,53 +693,53 @@ variable [PartialOrder B] [OrderBot B] [Finite V] {r : Run V B Tx} {g : Nat}
 
 /-- Final blocks get arbitrarily high. -/
 private theorem finals (hr : r.Follows) (hF : 3 * r.faulty.ncard < Nat.card V)
-    (hd : r.DeliversFrom g) (luck : ∀ h, 1 ≤ h → ∃ j, r.leader (h + j) ∉ r.faulty) {v : V}
+    (hd : r.DeliversFrom g) {k : Nat} (luck : ∀ h, k ≤ h → ∃ j, r.leader (h + j) ∉ r.faulty) {v : V}
     (hv : v ∉ r.faulty) (n : Nat) :
     ∃ t b, n ≤ r.chain.height b ∧ Finalized r.chain (r.votes v t) b := by
   classical
-  obtain ⟨j, hL⟩ := luck (g + n + 2) (by omega)
+  obtain ⟨j, hL⟩ : ∃ j, r.leader (g + n + 2 + j) ∉ r.faulty :=
+    let ⟨j, h⟩ := luck (g + n + 2 + k) (Nat.le_add_left _ _)
+    ⟨k + j, by rwa [← Nat.add_assoc]⟩
   have hex : ∃ σ, ∃ z ∉ r.faulty, r.Reached z σ (g + n + 2 + j) :=
     ⟨_, v, hv, by
       have := next_many hr hF hd (T := g) (h := 1) le_rfl
-        (fun _ _ => ⟨le_rfl, fun i h1 h2 => absurd h1 (by omega)⟩) (g + n + 1 + j) v hv
+        (fun _ _ => ⟨le_rfl, ⊥, .genesis⟩) (g + n + 1 + j) v hv
       rwa [show 1 + (g + n + 1 + j) = g + n + 2 + j by omega] at this⟩
   obtain ⟨z, hz, h1⟩ := Nat.find_spec hex
-  have := le_of_ended hr hF _ z (g + n + 1 + j) (by omega) (h1.2 _ (by omega) (by omega))
+  obtain ⟨-, x, hx⟩ := h1
+  have := le_of_notarized hr hF _ z x _ hx
   obtain ⟨b, hb, hfin, -⟩ := good hr hF hd hL (by omega) (Nat.find_spec hex)
     (fun z hz s h => Nat.find_min' hex ⟨z, hz, h⟩) hv le_rfl
   exact ⟨_, b, by omega, hfin⟩
 
 /-- In a healthy and lucky run the final blocks form an infinite chain. -/
 private theorem exists_endless (hr : r.Follows) (hF : 3 * r.faulty.ncard < Nat.card V)
-    (hd : r.DeliversFrom g) (luck : ∀ h, 1 ≤ h → ∃ j, r.leader (h + j) ∉ r.faulty) {v : V}
+    (hd : r.DeliversFrom g) {k : Nat} (luck : ∀ h, k ≤ h → ∃ j, r.leader (h + j) ∉ r.faulty) {v : V}
     (hv : v ∉ r.faulty) : ∃ f : Nat → B, Endless f := by
   let C := {a : B // ∃ t b, a ≤ b ∧ Finalized r.chain (r.votes v t) b}
   have step (a : C) : ∃ c : C, a.1 ⋖ c.1 := by
     obtain ⟨a, t, b, hab, hb⟩ := a
     obtain ⟨t', b', hh, hb'⟩ := finals hr hF hd luck hv (r.chain.height b + 1)
-    have hbb : b ≤ b' := by
-      rcases eq_or_ne b ⊥ with rfl | h
-      · exact bot_le
-      have h' : b' ≠ ⊥ := by rintro rfl; have := hr.genesis; omega
-      exact (walk hr.genesis (hb.mono (hr.keeps v t (max t t') (le_max_left ..)).1)
-        (hb'.mono (hr.keeps v t' (max t t') (le_max_right ..)).1) (bot_lt_iff_ne_bot.2 h) _ b' rfl
-        (bot_lt_iff_ne_bot.2 h') le_rfl (by omega)).resolve_right fun h =>
-          not_convict hr hF v _ v _ (convict_self h)
-    -- go down from `b'` to the block right above `a`
-    have down : ∀ n x, r.chain.height x = n → x ≤ b' → a < x → ∃ c ≤ b', a ⋖ c := by
-      intro n
-      induction n using Nat.strong_induction_on with
-      | _ n ih =>
-        intro x hn hx hax
-        obtain ⟨-, p, hp, -, hlt, -⟩ := hb'.2 x (bot_le.trans_lt hax) hx
-        rcases hr.tree a p x hax.le hp.le with h | h
+    have hbb : b ≤ b' := (walk hr.genesis (hb.mono (hr.keeps v t (max t t') (le_max_left ..)).1)
+      (hb'.mono (hr.keeps v t' (max t t') (le_max_right ..)).1).2 (by omega)).resolve_right
+        fun h => not_convict hr hF v _ v _ (convict_self h)
+    -- the chain up to `b'` has a block right above `a`
+    have down : ∀ x k, Notarized r.chain (r.votes v t') x k → x ≤ b' → a < x →
+        ∃ c ≤ b', a ⋖ c := by
+      intro x k hx
+      induction hx with
+      | genesis => exact fun _ h => absurd h not_lt_bot
+      | skip _ _ ih => exact ih
+      | block _ hp _ _ ih =>
+        intro hx hax
+        rcases hr.tree a _ _ hax.le hp.le with h | h
         · rcases h.eq_or_lt with rfl | h
-          · exact ⟨x, hx, hp⟩
-          · exact ih _ (hn ▸ hlt) p rfl (hp.le.trans hx) h
+          · exact ⟨_, hx, hp⟩
+          · exact ih (hp.le.trans hx) h
         · rcases h.eq_or_lt with rfl | h
-          · exact ⟨x, hx, hp⟩
+          · exact ⟨_, hx, hp⟩
           · exact absurd hax (hp.2 h)
-    obtain ⟨c, hc, hac⟩ := down _ b' rfl le_rfl
+    obtain ⟨c, hc, hac⟩ := down _ _ hb'.2 le_rfl
       ((hab.trans hbb).lt_of_ne fun e => by
         obtain rfl := le_antisymm hbb (e ▸ hab); omega)
     exact ⟨⟨c, t', b', hc, hb'⟩, hac⟩
@@ -716,13 +759,16 @@ theorem claim_iff [PartialOrder B] [OrderBot B] : Claim V B Tx ↔
     Finite V ∧ Nontrivial V ∧ Nonempty Tx ∧ (∀ a b c : B, a ≤ c → b ≤ c → a ≤ b ∨ b ≤ a) ∧
       ∃ f : Nat → B, Endless f := by
   constructor
-  · rintro ⟨-, -, -, -, h⟩
+  · rintro ⟨-, -, -, -, -, h, -⟩
     obtain ⟨r, ⟨hr, -⟩, ⟨hF, hd⟩, luck, ⟨x, -⟩, u, v, _, _, huv, -, -, -, hu, -⟩ := h 0 0 le_rfl
     have : Finite V := Nat.finite_of_card_ne_zero (by omega)
     exact ⟨this, ⟨u, v, huv⟩, ⟨x⟩, hr.tree, exists_endless hr hF hd
-      (fun h h1 => (luck h h1).imp fun _ => And.right) hu⟩
+      (k := ((system V B Tx).reached r (pace.started (system V B Tx) r 0)).toNat + 1) (fun h h1 =>
+        (luck h (by omega) ((Int.self_le_toNat _).trans (Int.ofNat_le.2 (by omega)))).imp
+          fun _ => And.right) hu⟩
   · rintro ⟨_, _, _, tree, f, hf⟩
-    exact ⟨rfl, neverBack, oneChain, live, fun i g _ => occurs tree hf i g⟩
+    exact ⟨rfl, neverBack, oneChain, live, lasts, fun i g _ => occurs tree hf i g,
+      occurs_outage tree hf⟩
 
 /-- **The claim holds** for blocks numbered by `ℕ`, any two or more validators and any
 transactions. -/

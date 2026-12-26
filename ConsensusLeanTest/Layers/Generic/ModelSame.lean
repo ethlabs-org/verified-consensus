@@ -35,10 +35,11 @@ def slots (L : Leaders F) (K : Advert) (c : Capability) : Draw F K.Idx where
     d.point.CommitteeHealthyOn (watched L d) K.params.βK (max g 0) d.point.horizon
   lucky {_ _ _ E} i a b d := PatternRecurrence d.point d.key (fun s => d.sel (L.role (pubOf E) s))
     (L.grid (pubOf E)) (K.progress c i) (K.params.catchUp * E.ΔAC) a (b.getD d.point.horizon)
+  later h ha t ht _ hd := h t ((max_le_max_right 0 ha).trans ht) hd hd
 
 /-- The pace of one ledger. -/
 def pace (K : Advert) (c : Capability) : Pace K.Idx :=
-  ⟨K.params.latency c, K.params.heal c, K.params.catchUp⟩
+  ⟨K.params.latency c, fun i _ => K.params.heal c i, K.params.catchUp⟩
 
 variable (L : Leaders F) (K : Advert)
 
@@ -149,7 +150,7 @@ theorem getD_read {n : Nat} {g : O.Id} : (((system F E n).read .available).map (
 
 /-- Luck is today's pattern of honest leaders. -/
 theorem lucky_iff {n : Nat} {i : K.Idx} {a : Int} {b : Option Int} :
-    lucky (slots L K c) n ((system F E n).draw rho) i a b ↔
+    lucky (slots L K c) ((system F E n).draw rho) i a b ↔
       LedOn L K rho c i a (b.getD rho.horizon) := Iff.rfl
 
 end Proof
@@ -348,14 +349,14 @@ theorem owed_of {E : Env V} {rho : Run F E} {c : Nat} {t₀ : Int} {D : Nat}
 /-- **The sleepy situation of `Correct` occurs**, at every message delay above 1. -/
 theorem Occurs.goesOn (h : Occurs F D p n V) (s : Service) (i : Idx) {Δ : Int} (hΔ : 1 < Δ) :
     ∃ E : Env V, E.ΔAC = Δ ∧ GoesOn.Occurs (system F E n.sleepy.catchUp) (Sleepy (D s) n.sleepy)
-      (lucky (D s) n.sleepy.catchUp) (p s) i := by
+      (lucky (D s)) (p s) i := by
   obtain ⟨E, rho, hc, -, hs, hl, hx⟩ := h.sleepy s i Δ hΔ
   exact ⟨E, hc.1, rho, hc.clean, hs, hl, owed_of hx⟩
 
 /-- **The healthy situation of `Correct` occurs.** -/
 theorem Occurs.liveAgain (h : Occurs F D p n V) (s : Service) (i : Idx) {Δ g : Int} (hΔ : 1 < Δ)
     (hg : 0 ≤ g) : ∃ E : Env V, E.ΔAC = Δ ∧ LiveAgain.Occurs (system F E n.sleepy.catchUp)
-      (Healthy (D s) n.healthy) (lucky (D s) n.sleepy.catchUp) (p s) i g := by
+      (Healthy (D s) n.healthy) (lucky (D s)) (p s) i g := by
   obtain ⟨E, rho, hc, -, -, hh, hl, hx, hy⟩ := h.healthy s i Δ g hΔ hg
   exact ⟨E, hc.1, rho, hc.clean, hh, hl, owed_of hx, hy⟩
 

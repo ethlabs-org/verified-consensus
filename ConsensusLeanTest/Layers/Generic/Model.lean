@@ -51,10 +51,13 @@ structure Draw (F : ProtocolFamily O) (Idx : Type) where
   healthy : ∀ {V : Type} [Fintype V] [DecidableEq V] {E : Env V}, (g : Int) → Drawn F E → Prop
   lucky : ∀ {V : Type} [Fintype V] [DecidableEq V] {E : Env V},
     Idx → (a : Int) → (b : Option Int) → Drawn F E → Prop
+  /-- Luck until the end of the run is luck from any later time on and until any time. -/
+  later : ∀ {V : Type} [Fintype V] [DecidableEq V] {E : Env V} {i a a' b} {d : Drawn F E},
+    lucky i a none d → a ≤ a' → lucky i a' b d
 
 /-- No condition: for protocols in which everybody has the same duties. -/
 def Draw.any (F : ProtocolFamily O) (Idx : Type) : Draw F Idx :=
-  ⟨fun _ => True, fun _ => True, fun _ _ => True, fun _ _ _ _ => True⟩
+  ⟨fun _ => True, fun _ => True, fun _ _ => True, fun _ _ _ _ => True, fun _ _ => trivial⟩
 
 /-- **The system of a protocol**, for readers that need `c` message delays to catch up. -/
 def system (F : ProtocolFamily O) (E : Env V) (c : Nat) : System V Ledger Tx where
@@ -74,6 +77,7 @@ def system (F : ProtocolFamily O) (E : Env V) (c : Nat) : System V Ledger Tx whe
   read s := (O.output (cap s)).map fun g (rho : Run F E) => rho.readIdx g
   Draw := Drawn F E
   draw := drawn
+  reached _ t := t
 
 /-- The ledger of a service, on a run. -/
 theorem read_eq (c : Nat) (s : Service) : (system F E c).read s =
@@ -136,7 +140,7 @@ def Outage (a : SleepyNumbers) (n : OutageNumbers) (rho : Run F E) (T b₀ b₁ 
     D.outage (drawn rho)
 
 /-- The draw allows progress. -/
-def lucky (c : Nat) : Luck (system F E c) Idx := fun d i a b => D.lucky i a b d
+def lucky : Luck (Drawn F E) Idx := ⟨fun d i a b => D.lucky i a b d, D.later⟩
 
 /-! ## Guarantees that need messages and keys to be stated -/
 
@@ -192,11 +196,11 @@ protocol with other ledgers claims other lines. -/
 structure Keeps (X : Situations F E) (D : Service → Draw F Idx) (p : Service → Pace Idx)
     (c recovery : Nat) (list : (protoOf F E).Object → List Tx) : Prop where
   goesOn : ∀ s, s ≠ .final → (system F E c).Promises s
-    (GoesOn (X.sleepy s) (lucky (D s) c) (p s))
+    (GoesOn (X.sleepy s) (lucky (D s)) (p s))
   safeAgain : ∀ s, s ≠ .final → (system F E c).Promises s
-    (SafeAgain (X.healthy s) (lucky (D s) c) (p s))
-  liveAgain : ∀ s, (system F E c).Promises s (LiveAgain (X.healthy s) (lucky (D s) c) (p s))
-  lasts : (system F E c).Promises .stable (Lasts X.outage recovery)
+    (SafeAgain (X.healthy s) (lucky (D s)) (p s))
+  liveAgain : ∀ s, (system F E c).Promises s (LiveAgain (X.healthy s) (lucky (D s)) (p s))
+  lasts : (system F E c).Promises .stable (Lasts .available X.outage recovery)
   neverBack : (system F E c).Always .final (NeverBack X.convict)
   fit : Fit (system F E c)
   noneInvented : ∀ rho : Run F E, rho.StructuralValid → NoneInvented list rho
