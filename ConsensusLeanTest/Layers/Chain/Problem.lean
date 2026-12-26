@@ -102,6 +102,7 @@ that lasts through an outage. If the level `recovers`, the available ledger is s
 after any disturbance. -/
 structure Solves (Rules : Runs → Prop) (o : Runs → Outcome V B) (I : Intake V B Runs Item)
     (k life : Nat) (recovers : Prop := True) : Prop where
+  serves : (system Rules o I).Serves .available ∧ (system Rules o I).Serves .stable
   goesOn : (system Rules o I).Promises .available (GoesOn (Sleepy o I) Lucky (pace life))
   lasts : (system Rules o I).Promises .stable (Lasts (Out o k life) 5)
   safeAgain : recovers →

@@ -54,9 +54,9 @@ problem layer, the votes and the finality gadget. Nobody should bend the voting 
    before slot `n` gives the limits at `n`, which give the votes and locks of `n`.
 5. **That two nodes find the same head is an obligation of the combination.** With equal votes and different allowed
    blocks they can differ, so a level says what makes them agree. Equal frames may not simply be assumed.
-6. **A protocol cannot empty its own claims.** Which ledgers it serves is fixed by its level. The luck that it asks for sees
-   faults, sleep and the draw, and nothing that nodes did. Each level proves that its situations occur, with a reader, an
-   item that is owed, and enough time.
+6. **A claim says that it is not empty.** It names the ledgers that exist (`System.Serves`), and its situations occur, with
+   a reader, an item that is owed, and enough time. A reader still has to check the `System` itself: that luck sees faults,
+   sleep and the draw, and nothing that nodes did, and that `shown` describes the run truthfully.
 7. **Recovery is claimed only with the premise it needs.** If finality limits the chain and many validators stay asleep
    after an outage, a confirmed block can be rolled back. The level says so.
 8. Obligations are named propositions in their own files, and proofs import statements only. **A link between levels counts

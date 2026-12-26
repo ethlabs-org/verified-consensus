@@ -281,8 +281,10 @@ private theorem good (hr : r.Follows) (hF : 3 * r.faulty.ncard < Nat.card V)
   have hσl := least _ hL l hst.1
   obtain ⟨b, hprop, hht, hstand, htx⟩ := hr.propose _ hL h l rfl hst
   have only : ∀ u ∉ r.faulty, ∀ a t, r.signs u (.block a) t → r.chain.height a = h → a = b :=
-    fun u hu a t ha he => (hd.proposed _ hL b l hprop u hu).2 t a (hr.voteStands u hu a t ha).1
-      (he.trans hht.symm)
+    fun u hu a t ha he => by
+      obtain ⟨t', -, h1⟩ := hr.authentic u t a (he.symm ▸ hL) (hr.voteStands u hu a t ha).1
+      rw [he] at h1
+      exact hr.proposeOnce _ hL a b t' l h1 hprop (he.trans hht.symm)
   have late : ∀ u ∉ r.faulty, ∀ t, r.signs u (.skip h) t → σ + 3 * r.delay ≤ t := by
     intro u hu t ht
     obtain ⟨t₀, h1, rfl, -⟩ := (hr.skip u hu h t).1 ht
@@ -305,7 +307,7 @@ private theorem good (hr : r.Follows) (hF : 3 * r.faulty.ncard < Nat.card V)
         exact hq.mono (votes_sub hd hr hw hu (by omega))
     push Not at hex
     refine Quorum.of_honest hF fun w hw => ?_
-    have hb := (hr.keeps w _ (l + r.delay) (by omega)).2.1 (hd.proposed _ hL b l hprop w hw).1
+    have hb := (hr.keeps w _ (l + r.delay) (by omega)).2.1 (hd.proposed _ hL b l hprop w hw)
     rcases hr.vote w hw b (l + r.delay) hb
       (hstand.mono (votes_sub hd hr hL hw (by omega))) (hht.symm ▸ reach w hw)
       (fun hh => hex w hw (hh.2 h hst.1.1 (by omega))) with
@@ -396,7 +398,7 @@ end Live
 /-! ## The third part: the situation occurs
 
 Everybody is honest. Blocks are the natural numbers, in one chain, and block `h` is proposed in
-iteration `h`. All start it at time `h - 1`, and a message takes one unit of time. -/
+iteration `h`. All start it at time `2 * h - 2`, and a message takes one unit of time. -/
 
 section Occurs
 variable (V Tx) [Finite V] [Nonempty V]
@@ -408,15 +410,15 @@ noncomputable def steady : Run V Nat Tx where
   faulty := ∅
   leader _ := Classical.arbitrary V
   votes _ t := {q | match q.2 with
-    | .block b => 1 ≤ b ∧ b ≤ t
+    | .block b => 1 ≤ b ∧ 2 * b ≤ t
     | .skip _ => False
-    | .final h => 1 ≤ h ∧ h + 1 ≤ t}
-  blocks _ t := {b | 1 ≤ b ∧ b - 1 ≤ t}
+    | .final h => 1 ≤ h ∧ 2 * h + 1 ≤ t}
+  blocks _ t := {b | 1 ≤ b ∧ 2 * b - 1 ≤ t}
   signs _ x t := match x with
-    | .block b => 1 ≤ b ∧ t = b - 1
+    | .block b => 1 ≤ b ∧ t = 2 * b - 1
     | .skip _ => False
-    | .final h => 1 ≤ h ∧ t = h
-  proposes _ b t := 1 ≤ b ∧ t = b - 1
+    | .final h => 1 ≤ h ∧ t = 2 * h
+  proposes _ b t := 1 ≤ b ∧ t = 2 * b - 2
   known _ _ := Set.univ
 
 private theorem quorum_const (P : Prop) : 2 * Nat.card V ≤ 3 * {_v : V | P}.ncard ↔ P := by
@@ -427,13 +429,13 @@ private theorem quorum_const (P : Prop) : 2 * Nat.card V ≤ 3 * {_v : V | P}.nc
 
 variable {V Tx} {v : V} {t b h : Nat}
 
-private theorem steady_block : Quorum ((steady V Tx).votes v t) (.block b) ↔ 1 ≤ b ∧ b ≤ t :=
+private theorem steady_block : Quorum ((steady V Tx).votes v t) (.block b) ↔ 1 ≤ b ∧ 2 * b ≤ t :=
   quorum_const V _
 
 private theorem steady_skip : ¬ Quorum ((steady V Tx).votes v t) (.skip h) :=
   (quorum_const V False).1
 
-private theorem steady_reached : (steady V Tx).Reached v t h ↔ 1 ≤ h ∧ h - 1 ≤ t := by
+private theorem steady_reached : (steady V Tx).Reached v t h ↔ 1 ≤ h ∧ 2 * h - 2 ≤ t := by
   constructor
   · rintro ⟨h1, h2⟩
     refine ⟨h1, ?_⟩
@@ -442,11 +444,12 @@ private theorem steady_reached : (steady V Tx).Reached v t h ↔ 1 ≤ h ∧ h -
     obtain hq | ⟨b, hb, hq⟩ := h2 (h - 1) (by omega) (by omega)
     · exact absurd hq steady_skip
     · obtain rfl : b = h - 1 := hb
-      exact (steady_block.1 hq).2
+      have := (steady_block.1 hq).2
+      omega
   · rintro ⟨h1, h2⟩
     exact ⟨h1, fun i h3 h4 => Or.inr ⟨i, rfl, steady_block.2 ⟨h3, by omega⟩⟩⟩
 
-private theorem steady_starts : (steady V Tx).Starts v h t ↔ 1 ≤ h ∧ t = h - 1 := by
+private theorem steady_starts : (steady V Tx).Starts v h t ↔ 1 ≤ h ∧ t = 2 * h - 2 := by
   unfold Run.Starts
   simp only [steady_reached]
   constructor
@@ -455,13 +458,13 @@ private theorem steady_starts : (steady V Tx).Starts v h t ↔ 1 ≤ h ∧ t = h
   · rintro ⟨h1, rfl⟩
     exact ⟨⟨h1, le_rfl⟩, fun t' ht h => absurd h.2 (not_le.2 ht)⟩
 
-private theorem steady_stands (h1 : 1 ≤ b) (h2 : b - 1 ≤ t) :
+private theorem steady_stands (h1 : 1 ≤ b) (h2 : 2 * b - 2 ≤ t) :
     Stands (steady V Tx).chain ((steady V Tx).votes v t) b := by
   refine ⟨b - 1, ?_, ?_, (by omega : b - 1 < b), fun h h3 h4 => ?_⟩
   · exact Order.covBy_iff_add_one_eq.2 (by omega)
   · rcases Nat.eq_zero_or_pos (b - 1) with h | h
     · exact Or.inl h
-    · exact Or.inr (steady_block.2 ⟨h, h2⟩)
+    · exact Or.inr (steady_block.2 ⟨h, by omega⟩)
   · change b - 1 < h at h3
     change h < b at h4
     omega
@@ -474,13 +477,13 @@ theorem steady_follows : (steady V Tx).Follows where
     cases x with
     | block b =>
       obtain ⟨h1, h2⟩ := hm
-      change b ≤ t at h2
-      exact ⟨b - 1, by omega, h1, rfl⟩
+      change 2 * b ≤ t at h2
+      exact ⟨2 * b - 1, by omega, h1, rfl⟩
     | skip h => exact hm.elim
     | final h =>
       obtain ⟨h1, h2⟩ := hm
-      change h + 1 ≤ t at h2
-      exact ⟨h, by omega, h1, rfl⟩
+      change 2 * h + 1 ≤ t at h2
+      exact ⟨2 * h, by omega, h1, rfl⟩
   keeps v t t' h := by
     refine ⟨fun q hq => ?_, fun b hb => ⟨hb.1, hb.2.trans h⟩, fun _ h => h⟩
     obtain ⟨u, x⟩ := q
@@ -491,9 +494,14 @@ theorem steady_follows : (steady V Tx).Follows where
   propose v _ h t _ hs := by
     obtain ⟨h1, rfl⟩ := steady_starts.1 hs
     exact ⟨h, ⟨h1, rfl⟩, rfl, steady_stands h1 le_rfl, fun x _ => ⟨h, le_rfl, trivial⟩⟩
+  authentic v t b _ hb := by
+    obtain ⟨h1, h2⟩ := hb
+    change 2 * b - 1 ≤ t at h2
+    exact ⟨2 * b - 2, by omega, h1, rfl⟩
+  proposeOnce _ _ _ _ _ _ _ _ h := h
   voteOnce _ _ _ _ _ _ _ _ h := h
-  voteStands v _ b t h := ⟨⟨h.1, h.2.ge⟩, steady_stands h.1 h.2.ge⟩
-  vote v _ b t hb _ _ _ := Or.inr ⟨b, b - 1, hb.2, rfl, hb.1, rfl⟩
+  voteStands v _ b t h := ⟨⟨h.1, h.2.ge⟩, steady_stands h.1 (by have := h.2; omega)⟩
+  vote v _ b t hb _ _ _ := Or.inr ⟨b, 2 * b - 1, hb.2, rfl, hb.1, rfl⟩
   skip v _ h t := by
     refine ⟨fun h => h.elim, ?_⟩
     rintro ⟨t₀, hs, rfl, hn⟩
@@ -502,16 +510,16 @@ theorem steady_follows : (steady V Tx).Follows where
     change _ ≤ _ + 3 * 1
     omega
   final v _ h t := by
-    rw [steady_starts, Nat.add_sub_cancel]
+    rw [steady_starts]
     constructor
     · rintro ⟨h1, rfl⟩
-      exact ⟨h1, ⟨by omega, rfl⟩, ⟨t, rfl, steady_block.2 ⟨h1, le_rfl⟩⟩, fun _ h => h⟩
+      exact ⟨h1, ⟨by omega, by omega⟩, ⟨h, rfl, steady_block.2 ⟨h1, le_rfl⟩⟩, fun _ h => h⟩
     · rintro ⟨h1, ⟨-, rfl⟩, -⟩
-      exact ⟨h1, rfl⟩
+      exact ⟨h1, by omega⟩
 
 theorem steady_healthy (g : Int) : Healthy (steady V Tx) g := by
   refine ⟨?_, fun u _ x t hs v _ => ?_, fun u _ v _ t => ⟨fun q hq => ?_, fun _ h => h⟩,
-    fun u _ b t hp v _ => ⟨⟨hp.1, ?_⟩, fun _ _ _ h => h⟩⟩
+    fun u _ b t hp v _ => ⟨hp.1, ?_⟩⟩
   · change 3 * (∅ : Set V).ncard < _
     rw [Set.ncard_empty]
     exact Nat.card_pos
@@ -530,8 +538,8 @@ theorem steady_healthy (g : Int) : Healthy (steady V Tx) g := by
     | block b => exact ⟨hq.1, hq.2.trans hle⟩
     | skip h => exact hq
     | final h' => exact ⟨hq.1, hq.2.trans hle⟩
-  · rw [← hp.2]
-    change t ≤ max t g.toNat + 1
+  · have := hp.2
+    change 2 * b - 1 ≤ max t g.toNat + 1
     omega
 
 end Occurs
@@ -549,7 +557,7 @@ theorem occurs [Finite V] [Nontrivial V] [Nonempty Tx] (i : Nat) (g : Int) :
 
 /-- **The claim holds** for blocks numbered by `ℕ` and any two or more validators. -/
 theorem claim [Finite V] [Nontrivial V] [Nonempty Tx] : Claim V Nat Tx :=
-  ⟨neverBack, live, fun i g _ => occurs i g⟩
+  ⟨rfl, neverBack, live, fun i g _ => occurs i g⟩
 
 end Consensus.Layers.Simplex
 

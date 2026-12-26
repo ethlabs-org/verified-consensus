@@ -13,10 +13,18 @@ guarantees hold in certain situations. A situation speaks about the network, the
 awake and who was drawn for which duty, never about what the protocol did. For the full execution
 model all of them are fixed in `Model`, except the draw, which a family of protocols describes.
 
-**A protocol cannot empty its claims.** Three things see to that. Which ledgers it serves does not
-depend on the run (`System.read`). The luck that it asks for is a condition on the draw of the run
-(`System.draw`), not on the run. And each situation has to occur, on a run with a reader, an item
-that is owed and enough time (`GoesOn.Occurs`, `LiveAgain.Occurs`, `Lasts.Occurs`). -/
+**When a claim says something.** A guarantee about a ledger that does not exist holds for nothing.
+So a claim also says that the protocol serves the ledger (`System.Serves`), and which ledgers it
+serves does not depend on the run (`System.read`). The luck that a claim asks for is a condition on
+the draw of the run (`System.draw`), not on the run. And a claim says that each of its situations
+occurs, on a run with a reader and with something at stake (`GoesOn.Occurs`, `LiveAgain.Occurs`,
+`Lasts.Occurs`).
+
+**What a reader has to check.** All this rests on the `System`, and no definition here can tell
+whether it is an honest description of the protocol. A reader checks that `draw` holds nothing that
+nodes did, and that `shown` describes the run truthfully, above all in `occurs`, `time` and
+`honest`. If no moment occurred, or nobody were called honest, `NeverBack` would hold for
+nothing. -/
 
 namespace Consensus.Layers
 
@@ -103,6 +111,10 @@ structure NeverBack (Convict : S.Run → V → Nat → V → Nat → Prop) (r : 
   accountable : (S.shown r).Accountable (Convict r) f
 
 /-! ## Claims about a protocol -/
+
+/-- **The protocol has a ledger for service `s`.** Without this the two definitions below say
+nothing. -/
+def System.Serves (S : System V L Item) (s : Service) : Prop := (S.read s).isSome
 
 /-- The ledger for service `s`, if the protocol has one, has the guarantee `G` on every run. -/
 def System.Always (S : System V L Item) (s : Service) (G : S.Run → (V → Nat → L) → Prop) : Prop :=

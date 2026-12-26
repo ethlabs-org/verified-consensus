@@ -144,7 +144,8 @@ def pace : Pace Nat := ⟨fun i => i + 1, fun _ => 0, 0⟩
 situation occurs at every pace above `2 * depth`. No run is lucky at any other pace: nobody can make
 a block in slot 0, so the `i + 1` slots from there have at most `i` lone blocks. -/
 def Claim (V B Tx : Type) [PartialOrder B] [OrderBot B] (txs : B → Set Tx) (depth : Nat) : Prop :=
-  1 ≤ depth → (system V B Tx txs depth).Promises .available
+  1 ≤ depth → (system V B Tx txs depth).Serves .available ∧
+    (system V B Tx txs depth).Promises .available
       (GoesOn (fun r => Sleepy depth r.1 r.2) (Lucky depth) pace) ∧
     ∀ i, 2 * depth < i →
       GoesOn.Occurs (system V B Tx txs depth) (fun r => Sleepy depth r.1 r.2) (Lucky depth) pace i

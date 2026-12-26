@@ -90,8 +90,17 @@ structure Follows : Prop where
   propose : ∀ v ∉ r.faulty, ∀ h t, r.leader h = v → r.Starts v h t →
     ∃ b, r.proposes v b t ∧ r.chain.height b = h ∧ Stands r.chain (r.votes v t) b ∧
       ∀ x ∈ r.known v t, ∃ a ≤ b, x ∈ r.chain.txs a
+  /-- **Proposals are not forged either**: a block of an honest leader's height that somebody has
+  seen was proposed by that leader before. -/
+  authentic : ∀ v t b, r.leader (r.chain.height b) ∉ r.faulty → b ∈ r.blocks v t →
+    ∃ t' < t, r.proposes (r.leader (r.chain.height b)) b t'
+  /-- An honest leader proposes one block for its iteration. -/
+  proposeOnce : ∀ v ∉ r.faulty, ∀ a b t t', r.proposes v a t → r.proposes v b t' →
+    r.chain.height a = r.chain.height b → a = b
   /-- **Voting for a block**: the first proposal that stands, unless the node has moved on or voted
-  to skip. -/
+  to skip. After either of these it may still vote, but need not. In the paper of Chan and Pass a
+  vote to skip changes nothing here: the node still votes for the first valid proposal that it
+  sees. What excludes each other is voting to skip a height and voting to finalize it. -/
   voteOnce : ∀ v ∉ r.faulty, ∀ a b t t', r.signs v (.block a) t → r.signs v (.block b) t' →
     r.chain.height a = r.chain.height b → a = b
   voteStands : ∀ v ∉ r.faulty, ∀ b t, r.signs v (.block b) t →
@@ -108,15 +117,14 @@ structure Follows : Prop where
     (∃ b, r.chain.height b = h ∧ Quorum (r.votes v t) (.block b)) ∧ ∀ t', ¬ r.signs v (.skip h) t'
 
 /-- **From time `g` on the network delivers** within one delay what honest nodes send, have seen
-and know. A proposal of an honest leader is the only one of its height. -/
+and know. -/
 structure DeliversFrom (g : Nat) : Prop where
   signed : ∀ u ∉ r.faulty, ∀ x t, r.signs u x t → ∀ v ∉ r.faulty,
     (u, x) ∈ r.votes v (max t g + r.delay)
   seen : ∀ u ∉ r.faulty, ∀ v ∉ r.faulty, ∀ t, r.votes u t ⊆ r.votes v (max t g + r.delay) ∧
     r.known u t ⊆ r.known v (max t g + r.delay)
   proposed : ∀ u ∉ r.faulty, ∀ b t, r.proposes u b t → ∀ v ∉ r.faulty,
-    b ∈ r.blocks v (max t g + r.delay) ∧
-      ∀ t', ∀ a ∈ r.blocks v t', r.chain.height a = r.chain.height b → a = b
+    b ∈ r.blocks v (max t g + r.delay)
 
 end Run
 
@@ -160,17 +168,24 @@ def Healthy (r : Run V B Tx) (g : Int) : Prop :=
 
 /-- Of any `i + 1` leaders in a row one is honest. With `i` the number of faulty validators this
 always holds when the leaders take turns. The draw of a run is its leaders and its faulty
-validators. -/
+validators.
+
+This asks for luck from the first iteration on, and not only from the time that `Luck` is given.
+Iterations have no fixed times, and a run can still be in its first one when the network recovers.
+So the draw does not say which iterations come after that time. -/
 def Lucky : Luck (system V B Tx) Nat := fun d i _ _ => ∀ h, ∃ j ≤ i, d.1 (h + j) ∉ d.2
 
-/-- An iteration with a faulty leader costs up to 5 delays. -/
+/-- An item is final within `5 * i + 11` delays: the latency, and one more delay that `LiveAgain`
+adds. This is not tight. Once all have started an iteration, it ends within 4 delays, whoever leads
+it. -/
 def pace : Pace Nat := ⟨fun i => 5 * i + 10, fun _ => 1, 0⟩
 
 /-- **The claim.** Conflicting final ledgers convict a third of the validators, on every run. And
-once the network delivers, transactions become final. Nothing is said about other ledgers. The
-situation occurs at every pace and from every time. -/
+once the network delivers, transactions become final. There is a final ledger, and nothing is said
+about others. The situation occurs at every pace and from every time. -/
 def Claim (V B Tx : Type) [PartialOrder B] [OrderBot B] : Prop :=
-  (system V B Tx).Always .final (NeverBack Convict) ∧
+  (system V B Tx).Serves .final ∧
+    (system V B Tx).Always .final (NeverBack Convict) ∧
     (system V B Tx).Promises .final (LiveAgain Healthy Lucky pace) ∧
     ∀ i g, 0 ≤ g → LiveAgain.Occurs (system V B Tx) Healthy Lucky pace i g
 

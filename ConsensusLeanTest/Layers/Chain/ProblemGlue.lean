@@ -91,8 +91,9 @@ theorem solves {recovers outages : Prop} {progress : Nat → Prop} (hc : ∀ r, 
     ⟨fun i hi _ => (h i (by omega)).1, by omega, Or.inr (by omega)⟩
   have reach : ∀ r g, Healthy o I r g → ∀ s : Nat, max g 0 + (8 * life + 8 : Int) ≤ 4 * s + 6 →
       Reaches o I r s := fun r g h s hs => (h s (by omega)).2
-  refine ⟨fun f hf r hr => Or.inr ?_, fun f hf r hr => Or.inr ?_, fun hrec f hf r hr => Or.inr ?_,
-    fun hrec f hf r hr => Or.inr ?_⟩ <;> obtain rfl := Option.some.inj hf <;>
+  refine ⟨⟨rfl, rfl⟩, fun f hf r hr => Or.inr ?_, fun f hf r hr => Or.inr ?_,
+    fun hrec f hf r hr => Or.inr ?_, fun hrec f hf r hr => Or.inr ?_⟩ <;>
+    obtain rfl := Option.some.inj hf <;>
     obtain ⟨hr, hI⟩ := hr <;> have G := h r hr
   · have h₀ : Sleepy o I r → ∀ s : Nat, (0 : Int) ≤ 4 * s + 6 → (o r).Settled life 0 s :=
       fun h s _ => ⟨fun i _ _ => (h i).1, by omega, Or.inl rfl⟩

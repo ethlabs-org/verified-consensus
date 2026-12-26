@@ -847,7 +847,7 @@ end Fork
 
 /-- **The claim**, for one choice of the types and every depth. -/
 theorem claim (depth : Nat) : Claim Unit Nat Unit everywhere depth :=
-  fun hd => ⟨goesOn _ _, fun _ hi => occurs hd hi⟩
+  fun hd => ⟨rfl, goesOn _ _, fun _ hi => occurs hd hi⟩
 
 end Consensus.Layers.LongestChain
 end
