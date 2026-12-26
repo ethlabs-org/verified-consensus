@@ -40,8 +40,8 @@ structure StepLaws (S : Sys V B) : Prop where
 /-- **Locks rest on results.** A lock held in slot `s` was written after a slot `j` at most `life`
 slots ago, below the holder's result of slot `j`. It binds from slot `j + 2`. -/
 structure LockLaws (life : Nat) (S : Sys V B) : Prop where
-  held : ∀ v s X, S.bound v s X → ∃ j, j + 2 ≤ s ∧ s ≤ j + life ∧ S.wrote v j X
-  rests : ∀ v j X, S.wrote v j X → ∃ R, S.result v j = some R ∧ X ≤ R
+  held : ∀ v s X, S.bound v s X → ∃ j, j + 2 ≤ s ∧ s ≤ j + life ∧ S.wrote v j X ∧
+    ∃ R, S.result v j = some R ∧ X ≤ R
 
 /-- **Locks that last.** A lock written after `span` good slots is voted for by all, in every later
 slot of a good stretch. Needed only to recover after a bad start. -/

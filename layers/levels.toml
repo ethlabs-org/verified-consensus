@@ -25,3 +25,52 @@ name = "engine-model"
 text = ["ConsensusLeanTest.Layers.BlankSlate.Models.Engine"]
 proof = ["ConsensusLeanTest.Layers.BlankSlate.Models.EngineProof"]
 features = []
+
+[[level]]
+name = "g1"
+text = ["ConsensusLeanTest.Layers.BlankSlate.Levels.G1"]
+obligations = ["ConsensusLeanTest.Layers.BlankSlate.Levels.G1Obligations"]
+proof = ["ConsensusLeanTest.Layers.BlankSlate.Levels.G1Glue", "ConsensusLeanTest.Layers.BlankSlate.Levels.G1Anchor", "ConsensusLeanTest.Layers.BlankSlate.Voting.Glue", "ConsensusLeanTest.Layers.BlankSlate.Voting.Derive", "ConsensusLeanTest.Layers.BlankSlate.Voting.BaseLaws", "ConsensusLeanTest.Layers.BlankSlate.Carry.Glue"]
+features = []
+
+[[level]]
+name = "g2"
+text = ["ConsensusLeanTest.Layers.BlankSlate.Levels.G2Paper"]
+obligations = ["ConsensusLeanTest.Layers.BlankSlate.Levels.G2Obligations"]
+proof = ["ConsensusLeanTest.Layers.BlankSlate.Levels.G2Glue"]
+features = []
+
+[[level]]
+name = "g3"
+text = ["ConsensusLeanTest.Layers.BlankSlate.Levels.G3"]
+obligations = ["ConsensusLeanTest.Layers.BlankSlate.Levels.G3Obligations"]
+proof = ["ConsensusLeanTest.Layers.BlankSlate.Levels.G3Glue", "ConsensusLeanTest.Layers.BlankSlate.Finality.Glue"]
+features = ["finality"]
+
+[[level]]
+name = "g4"
+text = ["ConsensusLeanTest.Layers.BlankSlate.Levels.G4"]
+features = ["epbs"]
+
+[[level]]
+name = "g5"
+text = ["ConsensusLeanTest.Layers.BlankSlate.Levels.G5"]
+obligations = ["ConsensusLeanTest.Layers.BlankSlate.Levels.G5Obligations"]
+proof = ["ConsensusLeanTest.Layers.BlankSlate.Levels.G5Glue"]
+features = ["finality", "changing-set"]
+
+[[feature]]
+name = "finality"
+modules = ["ConsensusLeanTest.Layers.BlankSlate.Finality.Rules", "ConsensusLeanTest.Layers.BlankSlate.Finality.Fixed", "ConsensusLeanTest.Layers.BlankSlate.Finality.Glue"]
+
+[[feature]]
+name = "changing-set"
+modules = ["ConsensusLeanTest.Layers.BlankSlate.Finality.Changing"]
+
+[[feature]]
+name = "epbs"
+modules = ["ConsensusLeanTest.Layers.BlankSlate.Levels.G4"]
+
+[[detail]]
+level = "g2"
+modules = ["ConsensusLeanTest.Layers.BlankSlate.Levels.G2", "ConsensusLeanTest.Layers.BlankSlate.Levels.G2Paper"]

@@ -51,8 +51,7 @@ theorem followedFrom (h : StepLaws S) (hl : LockLaws life S) {g : Nat}
     · obtain rfl : s = t := by omega
       exact ⟨u, R, hR, hC⟩
   refine h.carried t v u' R' C hgt hv hR' hC' fun X hX => ?_
-  obtain ⟨j, h1, h2, hw⟩ := hl.held v (t + 1) X hX
-  obtain ⟨Rj, hRj, hXR⟩ := hl.rests v j X hw
+  obtain ⟨j, h1, h2, hw, Rj, hRj, hXR⟩ := hl.held v (t + 1) X hX
   rcases Nat.lt_trichotomy s j with hsj | rfl | hjs
   · exact h.tree C X Rj (h.all_result (hs j (by omega) (by omega))
       (ih j (by omega) (hs' j (by omega)) s u R C hgs hg hsj hR hC) hRj) hXR
@@ -68,10 +67,9 @@ theorem lock_voted (h : StepLaws S) (hl : LockLaws life S) {g : Nat}
     (hr : g ≠ 0 → RecoveryLaws span S) {s t s' : Nat} (hs : ∀ i, g ≤ i → i < s' → S.good i)
     (hg : g = 0 ∨ g + (span + life) ≤ s + 2) (hst : s < t) (hts : t ≤ s' + 1) {w : V} {X : B}
     (hX : S.bound w t X) : S.AllVoteFor s' X := by
-  obtain ⟨j, h1, h2, hw⟩ := hl.held w t X hX
+  obtain ⟨j, h1, h2, hw, Rj, hRj, hXR⟩ := hl.held w t X hX
   rcases Nat.eq_zero_or_pos g with rfl | hpos
-  · obtain ⟨Rj, hRj, hXR⟩ := hl.rests w j X hw
-    exact followedFrom h hl hr s' hs j w Rj X (Nat.zero_le _) (Or.inl rfl) (by omega) hRj hXR
+  · exact followedFrom h hl hr s' hs j w Rj X (Nat.zero_le _) (Or.inl rfl) (by omega) hRj hXR
   · exact (hr (by omega)).lasting g j s' w X hs (by omega) (by omega) hw
 
 /-- **Safety**, from a first good slot `g`. -/
@@ -137,14 +135,14 @@ theorem survives (h : StepLaws S) (hl : LockLaws life S) (ho : OutageLaws span h
     · have hgt := O.after t (by omega)
       obtain ⟨Rt, hRt, hCRt⟩ := h.found t C hgt (ih t (by omega) (by omega)) w (h.joined t hw)
       refine h.carried t w w Rt C hgt hw hRt hCRt fun X hX => ?_
-      obtain ⟨j, h1, h2, hX⟩ := hl.held w (t + 1) X hX
+      obtain ⟨j, h1, h2, hX, -⟩ := hl.held w (t + 1) X hX
       exact ho.written m e s C O (by omega) j (fun i h3 h4 => ih i (by omega) h3) w X hX
     · exact ho.obeyed (t + 1) w C hw
         (locked w (O.stayed (t + 1) (by omega) he w hw) (t + 1) (by omega) he)
   refine ⟨fun s' hs' => all s' hs', fun s' hs' w hw => ?_, fun w hw s' h1 h2 D hD => ?_⟩
   · obtain ⟨R', hR', hCR'⟩ := h.found s' C (O.after s' hs') (all s' (by omega)) w hw
     refine ⟨⟨R', hR', hCR'⟩, fun X hX => ?_⟩
-    obtain ⟨j, h1, h2, hX⟩ := hl.held w (s' + 1) X hX
+    obtain ⟨j, h1, h2, hX, -⟩ := hl.held w (s' + 1) X hX
     exact ho.written m e s C O (by omega) j (fun i h3 _ => all i h3) w X hX
   · exact (hD.2 C (locked w hw (s' + 1) (by omega) (by omega))).symm
 
