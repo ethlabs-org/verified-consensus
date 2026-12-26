@@ -222,6 +222,7 @@ public import ConsensusLeanTest.Layers.Check.Restart
 public import ConsensusLeanTest.Layers.Check.Small
 public import ConsensusLeanTest.Layers.Check.ThirdVote
 public import ConsensusLeanTest.Layers.Check.TodayCalls
+public import ConsensusLeanTest.Layers.Check.TodayCallsNewest
 public import ConsensusLeanTest.Layers.Check.TodayCallsOccurs
 public import ConsensusLeanTest.Layers.Check.TodayCallsOutage
 public import ConsensusLeanTest.Layers.Check.TodayCallsReads
@@ -229,6 +230,7 @@ public import ConsensusLeanTest.Layers.Check.TodayCallsRun
 public import ConsensusLeanTest.Layers.Check.TodayCallsStart
 public import ConsensusLeanTest.Layers.Check.TodayCallsStep
 public import ConsensusLeanTest.Layers.Check.TodayEngine
+public import ConsensusLeanTest.Layers.Check.TodayFinalityRun
 public import ConsensusLeanTest.Layers.Check.TodayLocks
 public import ConsensusLeanTest.Layers.Check.TodayMessages
 public import ConsensusLeanTest.Layers.Check.TodayOutput
