@@ -192,13 +192,13 @@ public import ConsensusLeanTest.Layers.BlankSlate.Levels.E6
 public import ConsensusLeanTest.Layers.BlankSlate.Levels.E6Glue
 public import ConsensusLeanTest.Layers.BlankSlate.Levels.E7
 public import ConsensusLeanTest.Layers.BlankSlate.Levels.E7Glue
+public import ConsensusLeanTest.Layers.BlankSlate.Levels.E7Obligations
 public import ConsensusLeanTest.Layers.BlankSlate.Levels.G1
 public import ConsensusLeanTest.Layers.BlankSlate.Levels.G1Anchor
 public import ConsensusLeanTest.Layers.BlankSlate.Levels.G1Glue
 public import ConsensusLeanTest.Layers.BlankSlate.Levels.G1Obligations
 public import ConsensusLeanTest.Layers.BlankSlate.Levels.G2
 public import ConsensusLeanTest.Layers.BlankSlate.Levels.G2Glue
-public import ConsensusLeanTest.Layers.BlankSlate.Levels.G2Obligations
 public import ConsensusLeanTest.Layers.BlankSlate.Levels.G2Paper
 public import ConsensusLeanTest.Layers.BlankSlate.Levels.G3
 public import ConsensusLeanTest.Layers.BlankSlate.Levels.G3Glue
@@ -210,6 +210,10 @@ public import ConsensusLeanTest.Layers.BlankSlate.Levels.G5Obligations
 public import ConsensusLeanTest.Layers.BlankSlate.Levels.S1
 public import ConsensusLeanTest.Layers.BlankSlate.Levels.S1Glue
 public import ConsensusLeanTest.Layers.BlankSlate.Levels.S1Obligations
+public import ConsensusLeanTest.Layers.BlankSlate.Levels.S2
+public import ConsensusLeanTest.Layers.BlankSlate.Levels.S2Glue
+public import ConsensusLeanTest.Layers.BlankSlate.Levels.S2Obligations
+public import ConsensusLeanTest.Layers.BlankSlate.Levels.S2Paper
 public import ConsensusLeanTest.Layers.BlankSlate.Models.Engine
 public import ConsensusLeanTest.Layers.BlankSlate.Models.EngineProof
 public import ConsensusLeanTest.Layers.BlankSlate.Neutral.LongestChain

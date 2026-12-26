@@ -106,8 +106,9 @@ structure Head (v : V) (s : Nat) (votes : Votes V B) (H : B) : Prop where
     (∀ X, r.locked v (s + 1) X → OneChain C X) → C ≤ H
   isOne : H = ⊥ ∨ r.locked v (s + 1) H ∨ c.Majority s votes votes H
 
-/-- **The rules of the protocol.** They hold in every slot, whatever the network does. -/
-structure Follows : Prop where
+/-- **The rules that do not say what a result or a lock is.** They hold in every slot, whatever
+the network does. -/
+structure Frame : Prop where
   /-- Two blocks below one block are on one chain. -/
   tree : ∀ a b d : B, a ≤ d → b ≤ d → OneChain a b
   /-- All vote for genesis in slot 0. -/
@@ -119,6 +120,17 @@ structure Follows : Prop where
   keeps : ∀ s, ∀ v ∈ r.awake s, ∀ d d', d ≤ d' → r.seen v s d ⊆ r.seen v s d'
   /-- Who votes in a slot was awake in the one before. -/
   joined : ∀ s, r.voters (s + 1) ⊆ r.awake s
+  /-- A proposal is a new block on its parent. -/
+  onParent : ∀ s v, ∀ P ∈ r.received s v, P.parent < P.block
+  /-- **Voting**: as the proposing rule asks of a voter with this head. -/
+  votes : ∀ s, ∀ v ∈ r.voters (s + 1), ∃ H, r.Head c v s (p.view r v s) H ∧ p.casts r s v H
+  /-- **Proposing**: an honest proposer builds on its head, and lists the votes it has seen. -/
+  proposes : ∀ s q P, (q, P) ∈ r.leaders (s + 1) → q ∈ r.awake s ∧
+    P.votes = r.seen q s 4 ∧ r.Head c q s P.votes P.parent
+  proposers : p.allowed r
+
+/-- **The rules of the protocol**: those of `Frame`, and what a node finds and holds. -/
+structure Follows : Prop extends Run.Frame c p r where
   /-- **The result** of a slot is the highest block with a majority, if there is one. Support must
   have come within 2 delays, and all votes heard within 6 count. -/
   results : ∀ s, ∀ v ∈ r.awake s, ∀ C,
@@ -129,14 +141,6 @@ structure Follows : Prop where
   after slot `j` is known only in the middle of slot `j + 1`, so it binds from slot `j + 2`. -/
   locks : ∀ v s X, r.locked v s X ↔
     ∃ K ∈ kinds, ∃ j, j + 2 ≤ s ∧ s ≤ j + K.life ∧ K.writes r v j X ∧ K.binds r v j s X
-  /-- A proposal is a new block on its parent. -/
-  onParent : ∀ s v, ∀ P ∈ r.received s v, P.parent < P.block
-  /-- **Voting**: as the proposing rule asks of a voter with this head. -/
-  votes : ∀ s, ∀ v ∈ r.voters (s + 1), ∃ H, r.Head c v s (p.view r v s) H ∧ p.casts r s v H
-  /-- **Proposing**: an honest proposer builds on its head, and lists the votes it has seen. -/
-  proposes : ∀ s q P, (q, P) ∈ r.leaders (s + 1) → q ∈ r.awake s ∧
-    P.votes = r.seen q s 4 ∧ r.Head c q s P.votes P.parent
-  proposers : p.allowed r
 
 /-- **A good slot**: the network delivers within one delay, from the votes of the slot until its
 confirmation in the next slot, and voters outnumber the others. About the other slots nothing is

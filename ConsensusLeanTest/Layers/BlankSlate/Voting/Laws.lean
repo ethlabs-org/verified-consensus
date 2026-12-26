@@ -27,6 +27,11 @@ structure CountLaws (c : Counting V B) : Prop where
   unanimous : ∀ s (A O : Set V) (early all : Votes V B) C, c.Outnumber s A O →
     heard all ⊆ A ∪ O → A ⊆ support early all C → c.Majority s early all C
 
+/-- A majority for a block is one for every block below it. Needed where a node keeps only the
+highest block with a majority. -/
+def Counting.Downward (c : Counting V B) : Prop :=
+  ∀ s (early all : Votes V B) C D, C ≤ D → c.Majority s early all D → c.Majority s early all C
+
 /-- **A kind of lock**: a lock that binds at all rests on the result of the slot after which it was
 written. -/
 structure KindLaws (K : LockKind V B) : Prop where

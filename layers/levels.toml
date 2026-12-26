@@ -36,8 +36,15 @@ features = []
 [[level]]
 name = "g2"
 text = ["ConsensusLeanTest.Layers.BlankSlate.Levels.G2Paper"]
-obligations = ["ConsensusLeanTest.Layers.BlankSlate.Levels.G2Obligations"]
 proof = ["ConsensusLeanTest.Layers.BlankSlate.Levels.G2Glue"]
+features = []
+above = ["s2"]
+
+[[level]]
+name = "s2"
+text = ["ConsensusLeanTest.Layers.BlankSlate.Levels.S2Paper"]
+obligations = ["ConsensusLeanTest.Layers.BlankSlate.Levels.S2Obligations"]
+proof = ["ConsensusLeanTest.Layers.BlankSlate.Levels.S2Glue"]
 features = []
 
 [[level]]
@@ -134,9 +141,10 @@ features = ["weights", "lifetime", "two-proposers"]
 [[level]]
 name = "e7"
 text = ["ConsensusLeanTest.Layers.BlankSlate.Levels.E7"]
+obligations = ["ConsensusLeanTest.Layers.BlankSlate.Levels.E7Obligations"]
 proof = ["ConsensusLeanTest.Layers.BlankSlate.Levels.E7Glue"]
 features = ["weights", "lifetime"]
-above = ["g2"]
+above = ["g2", "s2"]
 
 [[level]]
 name = "s1"
@@ -148,3 +156,7 @@ features = ["fast-locks", "giving-up"]
 [[feature]]
 name = "giving-up"
 modules = ["ConsensusLeanTest.Layers.BlankSlate.Voting.GivingUp"]
+
+[[detail]]
+level = "s2"
+modules = ["ConsensusLeanTest.Layers.BlankSlate.Levels.S2", "ConsensusLeanTest.Layers.BlankSlate.Levels.S2Paper"]
