@@ -1,12 +1,12 @@
 # The step from today's engine
 
-The claims of today's Goldilocks on paper (`Combined/Today`) hold for the engine once two steps are proved:
+The claims of today's Goldilocks on paper (`Combined/Today`) hold for the engine once two steps are proved. The first is proved:
 
-1. **Nodes to paper**: `NodesRun` in `Combined/TodayCallsStep`. A run of nodes gives a run on paper.
+1. **Nodes to paper**: `NodesRun` in `Combined/TodayCallsStep`. A run of nodes gives a run on paper. So the
+   claims hold for nodes (`todayCalls_ok`).
 2. **Engine to nodes**: `EngineRuns` in `Slots/TodayRunObligations`. A run of today's engine gives a run of nodes.
 
-Both are stated and not proved. `Combined/TodayNode` is the node model before this one. Its step to paper is proved, but a
-healthy run of the engine is not a good run there, so it goes when step 1 is proved again.
+`Combined/TodayNode` is the node model before this one. A healthy run of the engine is not a good run there, so it goes.
 
 ## One call here is one call of a handler today
 
@@ -39,7 +39,7 @@ these (`simTraceAt_goldilocksRun`). So the run of nodes is read off this list, n
   since the calls at the time of a tick come after it and belong to the next step.
 - A node that votes early is read when it votes, also in the middle of a delay (`Run.voting`). A block that came right
   before its vote counts, and one right after does not. It may fall asleep afterwards. The paper level needs no change for
-  this: no rule in `Chain/Run` says that an early vote comes at a full delay (checked by reading; `NodesRun` will prove it).
+  this: `NodesRun` proves that `Chain/Run` works for it.
 - A node that falls asleep keeps the calls that it had. After a tick that it missed, its next call is a restart. A restart
   within a delay is a call like any other, so it cannot stay hidden.
 - After its compromise a node has no calls, as in the engine. After the end of the run no node is up.

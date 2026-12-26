@@ -9,6 +9,7 @@ public import ConsensusLeanTest.Layers.Check.Rest
 public import ConsensusLeanTest.Layers.Check.Restart
 public import ConsensusLeanTest.Layers.Check.ThirdVote
 public import ConsensusLeanTest.Layers.Check.TodayLocks
+public import ConsensusLeanTest.Layers.Check.TodayCallsStep
 public import ConsensusLeanTest.Layers.Check.TodayNodeStep
 public import ConsensusLeanTest.Layers.Check.TodayOutput
 public import ConsensusLeanTest.Layers.Check.TodayOutputRuns
@@ -20,6 +21,7 @@ public import ConsensusLeanTest.Layers.Combined.FastWeightsGlue
 public import ConsensusLeanTest.Layers.Combined.FullGlue
 public import ConsensusLeanTest.Layers.Combined.NodeTodayGlue
 public import ConsensusLeanTest.Layers.Combined.NodeWeightsGlue
+public import ConsensusLeanTest.Layers.Combined.TodayCallsGlue
 public import ConsensusLeanTest.Layers.Combined.TodayGlue
 public import ConsensusLeanTest.Layers.Epbs.Glue
 public import ConsensusLeanTest.Layers.Finality.Glue
@@ -105,6 +107,9 @@ theorem todayNode_ok : TodayNode.Claims V B k c := TodayNode.claims TodayNode.no
 
 theorem todayOutput_ok : Today.OutputClaims V B k c :=
   Today.output_claims (numbersCount V) Today.outputFacts today_ok
+
+/-- Today's Goldilocks, as nodes run it, call by call. -/
+theorem todayCalls_ok : TodayCalls.Claims V B k c := TodayCalls.claims TodayCalls.nodesRun today_ok
 
 theorem full_ok (hl : l ≤ k) : Full.Claims V B k l :=
   Full.claims chainWorks Weights.weightsCount slowLocks_ok slowFair ShortLocks.shorterWorks

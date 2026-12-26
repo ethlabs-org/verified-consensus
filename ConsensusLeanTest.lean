@@ -199,6 +199,9 @@ public import ConsensusLeanTest.Layers.Check.Restart
 public import ConsensusLeanTest.Layers.Check.Simplex
 public import ConsensusLeanTest.Layers.Check.Small
 public import ConsensusLeanTest.Layers.Check.ThirdVote
+public import ConsensusLeanTest.Layers.Check.TodayCalls
+public import ConsensusLeanTest.Layers.Check.TodayCallsRun
+public import ConsensusLeanTest.Layers.Check.TodayCallsStep
 public import ConsensusLeanTest.Layers.Check.TodayLocks
 public import ConsensusLeanTest.Layers.Check.TodayNode
 public import ConsensusLeanTest.Layers.Check.TodayNodeRun
@@ -221,6 +224,7 @@ public import ConsensusLeanTest.Layers.Combined.NodeWeightsGlue
 public import ConsensusLeanTest.Layers.Combined.NodeWeightsObligations
 public import ConsensusLeanTest.Layers.Combined.Today
 public import ConsensusLeanTest.Layers.Combined.TodayCalls
+public import ConsensusLeanTest.Layers.Combined.TodayCallsGlue
 public import ConsensusLeanTest.Layers.Combined.TodayCallsStep
 public import ConsensusLeanTest.Layers.Combined.TodayGlue
 public import ConsensusLeanTest.Layers.Combined.TodayLocks
