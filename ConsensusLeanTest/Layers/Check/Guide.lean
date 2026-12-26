@@ -138,16 +138,20 @@ theorem ends_unique {X H H' : B} (h : ReflTransGen g.Step X H) (h' : ReflTransGe
     · obtain rfl := step_unique hs1 ((hs _ _ le_rfl).2 hD)
       exact ih hr' (fun W hW => same W (hs1.1.1.1.le.trans hW)) fun W D hW => hs W D (hs1.1.1.1.le.trans hW)
 
-theorem best (hf : g.cross.Finite) (hr : g.rank.Injective) {H : B} (h : (g.children H).Nonempty) : ∃ D, g.Step H D := by
+/-- The guide sets any two children of a block apart. -/
+@[expose] def Guide.Tells (g : Guide B) : Prop := ∀ H, ∀ D ∈ g.children H, ∀ D' ∈ g.children H, g.score D = g.score D' → g.rank D = g.rank D' → D = D'
+theorem Guide.tells (hr : g.rank.Injective) : g.Tells := fun _ _ _ _ _ _ h => hr h
+
+theorem best (hf : g.cross.Finite) (hr : g.Tells) {H : B} (h : (g.children H).Nonempty) : ∃ D, g.Step H D := by
   have hc : (g.children H).Finite := hf.subset fun _ h => h.2.1
   obtain ⟨D, hD, hmax⟩ := Set.exists_max_image _ g.score hc h
   obtain ⟨D', ⟨hD', hs⟩, hmin⟩ := Set.exists_min_image {D' ∈ g.children H | g.score D' = g.score D} g.rank (hc.subset fun _ h => h.1) ⟨D, hD, rfl⟩
   refine ⟨D', hD', fun E hE hne => ?_⟩
   rcases (hmax E hE).lt_or_eq with h1 | h1
   · exact Or.inl (h1.trans_eq hs.symm)
-  · exact Or.inr ⟨h1.trans hs.symm, lt_of_le_of_ne (hmin E ⟨hE, h1⟩) fun e => hne (hr e).symm⟩
+  · exact Or.inr ⟨h1.trans hs.symm, lt_of_le_of_ne (hmin E ⟨hE, h1⟩) fun e => hne (hr H E hE D' hD' (h1.trans hs.symm) e.symm)⟩
 
-theorem ends (hf : g.cross.Finite) (hr : g.rank.Injective) (X : B) : ∃ H, ReflTransGen g.Step X H ∧ g.children H = ∅ := by
+theorem ends (hf : g.cross.Finite) (hr : g.Tells) (X : B) : ∃ H, ReflTransGen g.Step X H ∧ g.children H = ∅ := by
   have key : ∀ n X, {D | D ∈ g.cross ∧ X < D}.ncard ≤ n → ∃ H, ReflTransGen g.Step X H ∧ g.children H = ∅ := by
     intro n
     induction n with
@@ -228,8 +232,8 @@ theorem walksMeet : WalksMeet := by
   obtain ⟨h1, h2⟩ := walkAlong al hs hs' same (walkPasses V B size rank cross stop s S X C H hsub hc ht hf hX hC hk h he).2 he
   exact ends_unique h1 (walkPasses V B size rank cross' stop' s S' X' C H' hsub' hc ht hf' hX' hC' hk' h' he').2 h2 he' (fun _ _ => rfl) fun _ _ _ => Iff.rfl
 
-theorem walkEnds : WalkEnds := by
-  intro B _ w X hf hr hX hway
+theorem walkEnds_of {B : Type} [PartialOrder B] {w : Guide B} {X : B} (hf : w.cross.Finite) (hr : w.Tells) (hX : X ∈ w.cross)
+    (hway : ∀ D ∈ w.cross, ∃ W ∈ w.stop, D ≤ W ∧ ∀ E, D ≤ E → E ≤ W → E ∈ w.cross) : ∃ H, ReflTransGen w.Step X H ∧ w.children H = ∅ ∧ H ∈ w.stop ∧ H ∈ w.cross := by
   obtain ⟨H, h1, h2⟩ := ends hf hr X
   have hH : H ∈ w.cross := by
     rcases h1.cases_tail with rfl | ⟨Y, -, h⟩
@@ -240,6 +244,8 @@ theorem walkEnds : WalkEnds := by
   obtain ⟨W, hW, hle, hb⟩ := hway H hH
   obtain ⟨D, hcov, hDW⟩ := cover (hf.subset fun D (h : H < D ∧ D ≤ W) => hb D h.1.le h.2) (hle.lt_of_ne fun e => hs (e ▸ hW))
   exact (h2 ▸ (⟨hcov, hb D hcov.1.le hDW, fun h => absurd h hs⟩ : D ∈ w.children H) : D ∈ (∅ : Set B)).elim
+
+theorem walkEnds : WalkEnds := fun _ _ _ _ hf hr => walkEnds_of hf (Guide.tells hr)
 
 theorem greatest {B : Type} [PartialOrder B] {S : Set B} (hf : S.Finite) (hn : S.Nonempty) (ho : ∀ X ∈ S, ∀ Y ∈ S, OneChain X Y) : ∃ X, IsGreatest S X := by
   obtain ⟨X, hX⟩ := hf.exists_maximal hn

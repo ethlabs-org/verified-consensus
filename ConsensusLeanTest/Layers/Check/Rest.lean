@@ -269,7 +269,7 @@ theorem Epbs.payloadsGetIn : PayloadsGetIn := by
   have locks1 : ∀ w, ∀ X ∈ r.locks (goldilocks k has) w (s + 2), X ≤ Q.block := fun w X hX =>
     (L (s + 1) (settled_next hs g1) w X (Or.inr (Or.inl ⟨_, hX⟩)) x hx).trans (ex x hx).le
   have all1 : (r.outcome (goldilocks k has)).AllVoteFor (s + 1) Q.block := fun w hw => (ex w hw).ge
-  have all2 : (r.outcome (goldilocks k has)).AllVoteFor (s + 2) ⟨a, true⟩ := by
+  have all2 : (r.outcome (goldilocks k has)).AllVoteFor (s + 2) ⟨a, .paid⟩ := by
     intro w hw
     have hwa := h.joined (s + 1) hw
     obtain ⟨H, hH, hp⟩ := voter_head h hw
@@ -295,8 +295,8 @@ theorem Epbs.payloadsGetIn : PayloadsGetIn := by
         have h3 : (r.others (s + 1)).ncard < (r.voters (s + 1)).ncard := g1.majority
         have h5 : (heard S.all).ncard < 2 * (support S.resolved S.all H).ncard := hm
         omega
-    obtain rfl : H = ⟨a, false⟩ := (hle.antisymm hge).trans hQ
-    have hw : withPayload (has (s + 2) w) (⟨a, false⟩ : Place onPayload) = ⟨a, true⟩ := ite_eq_left (hrev w)
+    obtain rfl : H = ⟨a, .open⟩ := (hle.antisymm hge).trans hQ
+    have hw : withPayload (has (s + 2) w) (⟨a, .open⟩ : Place onPayload) = ⟨a, .paid⟩ := (ite_eq_left rfl).trans (congrArg (Place.mk a) (ite_eq_left (hrev w)))
     rcases hp with ⟨Q', hS, hQ', hX⟩ | ⟨-, hX⟩
     · change _ ≤ r.vote (s + 2) w
       have : Q'.parent < Q'.block := (h.onParent (s + 2) w Q' (hS.superset rfl).1).1

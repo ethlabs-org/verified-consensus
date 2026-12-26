@@ -1,5 +1,6 @@
 module
 public import ConsensusLeanTest.Layers.Check.Asleep
+public import ConsensusLeanTest.Layers.Check.EpbsRun
 public import ConsensusLeanTest.Layers.Check.Framed
 public import ConsensusLeanTest.Layers.Check.GiveUp
 public import ConsensusLeanTest.Layers.Check.Keeper
@@ -140,6 +141,12 @@ theorem todayWalks_ok : TodayWalks.Claims V B k c := TodayWalks.claimed
 
 /-- Both together: good slots in which dynasties spread in time give all claims. -/
 theorem todayMessages_ok : TodayMessages.Claims V B k c := TodayMessages.claimed
+
+/-- Today's ePBS Goldilocks. The rules can be followed, also when some payloads come and others do
+not. -/
+theorem todayEpbs_ok (onPayload : B → Prop) : TodayEpbs.Claims V B onPayload k c :=
+  TodayEpbs.claimed V B onPayload k c
+theorem todayEpbs_occurs : TodayEpbs.BothOccur := TodayEpbs.Turns.bothOccur
 
 /-- Today's Goldilocks, as nodes run it. -/
 theorem todayCalls_ok : TodayCalls.Claims V B k c := TodayCalls.claims TodayCalls.nodesRun today_ok

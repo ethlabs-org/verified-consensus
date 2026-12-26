@@ -83,7 +83,7 @@ theorem head_exists (w s e) : ∃ H, r.Head (lev (voting τ w s e) k c committee
     rintro X (rfl | hX) Y (rfl | hY)
     exacts [Or.inl le_rfl, key Y hY, (key X hX).symm, tog w s _ X hX Y hY])
   obtain ⟨H, h1, h2⟩ := ends (g := byScore ((voting τ w s e).size ((voting τ w s e).step w s (4 * s + 5))) rank (forHead (lim f K) r.domain w s (4 * s + 5)).cross
-    (forHead (lim f K) r.domain w s (4 * s + 5)).stop s (r.view twoProposals w s)) ((cross_finite R w _).subset forHead_sub) R.ranks X
+    (forHead (lim f K) r.domain w s (4 * s + 5)).stop s (r.view twoProposals w s)) ((cross_finite R w _).subset forHead_sub) (Guide.tells R.ranks) X
   exact ⟨H, X, hX, h1, h2⟩
 
 omit [Finite V] [OrderBot B] R in

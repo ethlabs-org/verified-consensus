@@ -89,7 +89,7 @@ theorem walkHeads : WalkHeads := by
   obtain ⟨X, hX⟩ := greatest (flock.insert ⊥) ⟨_, Or.inl rfl⟩ (by
     rintro X (rfl | hX) Y (rfl | hY)
     exacts [Or.inl le_rfl, Or.inl bot_le, Or.inr bot_le, ht v s S X hX Y hY])
-  obtain ⟨H, h1, h2⟩ := ends (g := byScore size rank (r.has v S.time) Set.univ s S) (hk.finite v _) hi X
+  obtain ⟨H, h1, h2⟩ := ends (g := byScore size rank (r.has v S.time) Set.univ s S) (hk.finite v _) (Guide.tells hi) X
   exact ⟨H, X, hX, h1, h2⟩
 
 end Consensus.Layers.Walk

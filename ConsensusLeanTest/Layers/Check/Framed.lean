@@ -360,8 +360,11 @@ theorem agree_core {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {size :
       D ∈ (Φ v (4 * (s + 1) + d)).stop) : q.HeadsAgree s := fun v _ w _ al hall h0 h0' _ =>
   agree_walk hc hd hk hf h hs.majority free v w al hall h0 h0'
 
-theorem framedHeads : FramedHeads := by
-  intro V B _ _ size rank L D locks s S hr hf hroot hup hfit L' IsHead
+/-- **There is a head, and it is a block where it may stop, or a lock**, for any guide that tells children apart. -/
+theorem heads_of {B : Type} [PartialOrder B] {L : Limits B} {D locks : Set B} {g : Guide B} (hc : g.cross = (L.inside D).cross) (hs : g.stop = (L.inside D).stop) (hr : g.Tells) (hf : L.cross.Finite)
+    (hroot : L.root ∈ L.cross) (hup : ∀ W ∈ L.stop, L.root ≤ W) (hfit : ∀ X ∈ locks, L.Fits X) :
+    (locks.Finite → (∀ X ∈ locks, ∀ Y ∈ locks, OneChain X Y) → ∃ H, g.IsEnd (insert L.root locks) H) ∧ ∀ H, g.IsEnd (insert L.root locks) H → H ∈ L.stop ∨ D ≠ Set.univ ∧ H ∈ locks := by
+  set L' := L.inside D
   have hf' : L'.cross.Finite := hf.subset inside_sub
   have way : ∀ D ∈ L'.cross, ∃ W ∈ L'.stop, D ≤ W ∧ ∀ E, D ≤ E → E ≤ W → E ∈ L'.cross := fun D ⟨h1, W, h2, h3⟩ =>
     ⟨W, h2, h3, fun E h4 h5 => ⟨h1.trans h4, W, h2, h5⟩⟩
@@ -377,23 +380,25 @@ theorem framedHeads : FramedHeads := by
       have key : ∀ X ∈ locks, OneChain L.root X := fun X hX => (hfit X hX).elim (fun h => Or.inl h.1) Or.inr
       rintro X (rfl | hX) Y (rfl | hY)
       exacts [Or.inl le_rfl, key Y hY, (key X hX).symm, ho X hX Y hY])
-    obtain ⟨H, h1, h2⟩ := ends (g := byScore size rank L'.cross L'.stop s S) hf' hr X
+    obtain ⟨H, h1, h2⟩ := ends (g := g) (hc ▸ hf') hr X
     exact ⟨H, X, hX, h1, h2⟩
-  by_cases hs : X ∈ L'.cross
-  · obtain ⟨H', h1, h2, h3, -⟩ := walkEnds B (byScore size rank L'.cross L'.stop s S) X hf' hr hs way
-    exact Or.inl (ends_unique hw h1 he h2 (fun _ _ => rfl) (fun _ _ _ => Iff.rfl) ▸ h3 : H ∈ L'.stop).1
+  by_cases hX' : X ∈ L'.cross
+  · obtain ⟨H', h1, h2, h3, -⟩ := walkEnds_of (w := g) (hc ▸ hf') hr (hc ▸ hX') (by rw [hc, hs]; exact way)
+    exact Or.inl (ends_unique hw h1 he h2 (fun _ _ => rfl) (fun _ _ _ => Iff.rfl) ▸ (hs ▸ h3) : H ∈ L'.stop).1
   -- the walk starts at a lock above which nothing is in time
   · have hRX : L.root ≤ X := hX.2 (Or.inl rfl)
     obtain rfl : X = H := by
       rcases hw.cases_head with h | ⟨D', hD', -⟩
       · exact h
-      · obtain ⟨-, W, hW, h3⟩ := hD'.1.2.1
-        exact absurd ⟨hRX, W, hW, hD'.1.1.1.le.trans h3⟩ hs
-    have hXl : X ∈ locks := hX.1.resolve_left fun h => hs (h ▸ hroot')
+      · obtain ⟨-, W, hW, h3⟩ := (hc ▸ hD'.1.2.1 : D' ∈ L'.cross)
+        exact absurd ⟨hRX, W, hW, hD'.1.1.1.le.trans h3⟩ hX'
+    have hXl : X ∈ locks := hX.1.resolve_left fun h => hX' (h ▸ hroot')
     refine Or.inr ⟨fun hD => ?_, hXl⟩
     have e : L' = L := by change L.inside D = L; rw [hD]; exact inside_univ
-    rw [e] at hs hroot'
-    exact (hfit X hXl).elim hs fun h => hs (le_antisymm h hRX ▸ hroot')
+    rw [e] at hX' hroot'
+    exact (hfit X hXl).elim hX' fun h => hX' (le_antisymm h hRX ▸ hroot')
+
+theorem framedHeads : FramedHeads := fun _ _ _ _ _ _ _ _ _ _ _ hr => heads_of rfl rfl (Guide.tells hr)
 
 /-! ## What rests on them -/
 

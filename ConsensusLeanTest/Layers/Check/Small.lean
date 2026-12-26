@@ -64,7 +64,7 @@ variable {B : Type} [PartialOrder B] {onPayload : B → Prop}
 theorem le_withPayload (has : Set B) (H : Place onPayload) : H ≤ withPayload has H := by
   unfold withPayload
   split
-  · exact Or.inl ⟨rfl, fun _ => rfl⟩
+  · rename_i h; exact Or.inl ⟨rfl, Or.inl h⟩
   · exact le_rfl
 theorem payloadBallot_ok : PayloadBallot := by
   intro V B _ _ onPayload has
@@ -76,33 +76,6 @@ theorem payloadBallot_ok : PayloadBallot := by
   · rcases h2 with ⟨Q', h, _, rfl⟩ | ⟨h, _⟩
     · rw [Set.singleton_eq_singleton_iff.1 h]
     · exact absurd (hs p v ▸ h1) (h Q rfl)
-/-- Places form a tree if blocks do. -/
-theorem places_tree (h : Tree B) : Tree (Place onPayload) := by
-  have key : ∀ {a b c : Place onPayload}, a ≤ c → b ≤ c → a.block < b.block → a ≤ b := by
-    intro a b c ha hb hab
-    refine Or.inr ⟨hab, fun hp => ?_⟩
-    have hbc : b.block ≤ c.block := hb.elim (fun h => h.1.le) fun h => h.1.le
-    rcases ha with ⟨h1, _⟩ | ⟨_, h2⟩
-    · exact absurd (h1 ▸ hab) hbc.not_gt
-    · obtain ⟨d, h3, h4, h5⟩ := h2 hp
-      refine ⟨d, h3, (h d b.block c.block h4 hbc).elim id fun h => ?_, h5⟩
-      exact (h.eq_or_lt.elim (fun e => e.ge) fun h => absurd h (h3.2 hab))
-  intro a b c ha hb
-  have ha' : a.block ≤ c.block := ha.elim (fun h => h.1.le) fun h => h.1.le
-  have hb' : b.block ≤ c.block := hb.elim (fun h => h.1.le) fun h => h.1.le
-  rcases h _ _ _ ha' hb' with hab | hab <;> rcases hab.eq_or_lt with e | hlt
-  · cases hp : a.paid
-    · exact Or.inl (Or.inl ⟨e, by simp [hp]⟩)
-    · cases hq : b.paid
-      · exact Or.inr (Or.inl ⟨e.symm, by simp [hq]⟩)
-      · exact Or.inl (Or.inl ⟨e, fun _ => hq⟩)
-  · exact Or.inl (key ha hb hlt)
-  · cases hp : a.paid
-    · exact Or.inl (Or.inl ⟨e.symm, by simp [hp]⟩)
-    · cases hq : b.paid
-      · exact Or.inr (Or.inl ⟨e, by simp [hq]⟩)
-      · exact Or.inl (Or.inl ⟨e.symm, fun _ => hq⟩)
-  · exact Or.inr (key hb ha hlt)
 end Epbs
 end Consensus.Layers
 end
