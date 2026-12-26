@@ -162,60 +162,93 @@ private theorem brings_txs (hc : Clean S rho) (h : Leads S rho hn u k P) {gst t 
   rw [hdl] at held
   exact rho.txHeld_mem_mempool held (by linarith)
 
-/-- **An honest leader comes in every `X` slots.** -/
-private theorem leader_comes (hc : Clean S rho) {A : ContractAssumptions S}
-    {X : (goldilocksAdvert A).Idx} {start z : Time} {s : Nat}
-    (hled : LedOn (shapeLeaders S) (goldilocksAdvert A) rho .available X start z)
-    (hzh : z ≤ rho.horizon) (hs : start ≤ time E (4 * s))
-    (hz : time E (4 * (s + (X.1 : Nat))) ≤ z) :
-    ∃ n, s ≤ n ∧ n < s + (X.1 : Nat) ∧ ∃ k P, Leads S rho hn (n + 1) k P := by
-  have hv : rho.ExecutionValid := ⟨hc.valid, hc.signed⟩
-  have hts (u : Nat) : (par E S hn).ts u = time E (4 * u) := by
-    have := ts_time (E := E) S hn u 0
-    rwa [Nat.cast_zero, zero_mul, add_zero, add_zero] at this
-  have hst (u : Nat) : (goldilocks S (pubOf E)).skel.grid.slotTime u = time E (4 * u) := by
-    change (u : Time) * (4 * E.ΔAC) = ((4 * u : Nat) : Time) * E.ΔAC
-    push_cast
-    ring
-  have hend : time E (4 * s) + ((X.1 : Nat) : Time) * (4 * E.ΔAC) =
-      time E (4 * (s + (X.1 : Nat))) := by
-    unfold time
-    push_cast
-    ring
+omit [DecidableEq V] in
+theorem slotTime_time (S : Setup) (u : Nat) :
+    (goldilocks S (pubOf E)).skel.grid.slotTime u = time E (4 * u) := by
+  change (u : Time) * (4 * E.ΔAC) = ((4 * u : Nat) : Time) * E.ΔAC
+  push_cast
+  ring
+
+/-- **Whoever is selected for slot `n + 1` is honest and ready** when it starts, and honest a delay
+later. -/
+def Led (S : Setup) (rho : Run (compiled (goldilocks S)) E) (c : Time) (n : Nat) : Prop :=
+  HonestReadyIn rho.point rho.key (fun s => rho.sel (.proposer s)) (n + 1) c
+    (time E (4 * (n + 1))) (((1 : Nat) : Time) * E.ΔAC)
+
+omit [DecidableEq V] in
+/-- **The leaders of today's progress condition**, in slots: a pattern starts in the next `X`
+slots after a time. -/
+theorem leaders_come {A : ContractAssumptions S} {cap : Capability} {X : (goldilocksAdvert A).Idx}
+    {start z : Time} (h : LedOn (shapeLeaders S) (goldilocksAdvert A) rho cap X start z)
+    (hz : z ≤ rho.horizon) {t : Time} (h0 : max start 0 ≤ t)
+    (ht : t + (((goldilocksAdvert A).progress cap X).len : Time) * (4 * E.ΔAC) ≤ z) :
+    ∃ n, t < time E (4 * (n + 1)) ∧ time E (4 * (n + 1)) ≤ t + ((X.1 : Nat) : Time) * (4 * E.ΔAC) ∧
+      ∀ j ∈ ((goldilocksAdvert A).progress cap X).pattern.offsets,
+        Led S rho (delays rho (goldilocksAdvert A).params.catchUp) (n + j) := by
+  classical
   have hrec : PatternRecurrence rho.point rho.key (fun s => rho.sel (.proposer s))
-      (goldilocks S (pubOf E)).skel.grid ⟨Pattern.single, X.1, 1⟩
+      (goldilocks S (pubOf E)).skel.grid ((goldilocksAdvert A).progress cap X)
         ((Sys (goldilocks S) V).cDur (Obligations.K S A) ⟨E, rho⟩) start z := by
     have h : (Sys (goldilocks S) V).prog ((shapeLeaders S).progress V) (Obligations.K S A)
-      .available X start z ⟨E, rho⟩ := hled
+      cap X start z ⟨E, rho⟩ := h
     rw [shapeLeaders_progress] at h
-    simpa only [System.prog, shapeProgress, shapeHolds, goldilocksContract, reduceCtorEq, ite_false,
-      Model.sysExternal, System.pt, Sys, Model.sysOf, Model.Run.point] using h
-  obtain ⟨u, h1, h2, h3⟩ := hrec (time E (4 * s)) (max_le hs (time_nonneg _)) (hend.trans_le hz)
-    ((hend.trans_le hz).trans hzh)
-  have h3 := h3 0 (List.mem_singleton_self 0)
-  change HonestReadyIn _ _ _ u _ _ (((1 : Nat) : Time) * E.ΔAC) at h3
-  rw [hst] at h1
-  have h2 : time E (4 * u) ≤ time E (4 * (s + (X.1 : Nat))) := by
-    rw [← hst, ← hend]
-    exact h2
-  have h4 := time_lt h1
-  have h5 := time_lt (h2.trans_lt (time_lt_succ _))
-  obtain ⟨n, rfl⟩ : ∃ n, u = n + 1 := Nat.exists_eq_succ_of_ne_zero (Nat.ne_zero_of_lt
-    (Nat.lt_of_mul_lt_mul_left h4))
-  have hzn := (h2.trans hz).trans hzh
+    exact h
+  obtain ⟨u, h1, h2, h3⟩ := hrec t h0 ht (ht.trans hz)
+  rw [slotTime_time] at h1 h2
+  obtain ⟨n, rfl⟩ : ∃ n, u = n + 1 := Nat.exists_eq_succ_of_ne_zero (by
+    rintro rfl
+    have := (le_max_right start 0).trans_lt (h0.trans_lt h1)
+    simp [time] at this)
+  refine ⟨n, h1, h2, fun j hj => ?_⟩
+  have h3 := h3 j hj
+  rw [slotTime_time, show n + 1 + j = n + j + 1 from Nat.add_right_comm n 1 j] at h3
+  exact h3
+
+/-- **An honest leader that is ready is the only one**, and its block has all transactions that
+users gave to an honest node a delay before. -/
+theorem leads_at [Ordered S rho hn] {A : ContractAssumptions S} {gst W η : Time} {n : Nat}
+    (hc : Clean S rho) (hV : (text S rho hn).Valid) (hs : rho.log.PSync rho.point gst)
+    (hg : gst + E.ΔAC ≤ time E (4 * (n + 1))) (hz : time E (4 * (n + 1)) ≤ rho.horizon)
+    (h : Led S rho (delays rho (goldilocksAdvert A).params.catchUp) n) :
+    ∃ p Q, (run S rho hn (delays rho (goldilocksAdvert A).params.catchUp) W η).outcome.onlyLeader
+        n p Q ∧ (text S rho hn).slot Q.block = n + 1 ∧
+      ∀ x t, t + E.ΔAC ≤ time E (4 * (n + 1)) → rho.point.SubmittedToSome x t →
+        HoldsTx S rho hn Q.block x := by
+  have hv : rho.ExecutionValid := ⟨hc.valid, hc.signed⟩
+  have hΔ := E.ΔAC_pos
+  have hts : (par E S hn).ts (n + 1 : Nat) = time E (4 * (n + 1)) := by
+    have := ts_time (E := E) S hn (n + 1) 0
+    rwa [Nat.cast_zero, zero_mul, add_zero, add_zero] at this
+  have h1 := h
+  unfold Led at h1
+  rw [← slotTime_time S (n + 1)] at h1
   obtain ⟨k, P, hp, hP, hk, hPs, -⟩ := Obligations.Growing.duty_proposal_run_at S A V ⟨E, rho⟩ hn hv
-    hc.digests n.succ_pos ((hts _).trans_le hzn) h3
+    hc.digests n.succ_pos (hts.trans_le hz) h1
   have h6 : (par E S hn).ts (n + 1 : Nat) + ((1 : Nat) : Time) * E.ΔAC =
       time E (4 * (n + 1) + 1) := by
     have := ts_time (E := E) S hn (n + 1) 1
     rw [Nat.cast_one] at this ⊢
     exact this
-  have hr := (h3.2 (runProposer S rho hn (n + 1)) (by
+  have hr := (h.2 (runProposer S rho hn (n + 1)) (by
     change _ ∈ rho.sel (ShapeRole.proposer (n + 1))
     rw [selValid_proposer S rho hn hv.selValid]
     exact Finset.mem_singleton_self _)).1
-  rw [hst] at hr
-  refine ⟨n, by omega, by omega, k, P, h6 ▸ hp, hP, hk.trans (hts _), hPs, n.succ_pos, hr⟩
+  have L : Leads S rho hn (n + 1) k P := ⟨h6 ▸ hp, hP, hk.trans hts, hPs, n.succ_pos, hr⟩
+  obtain ⟨m, hm⟩ := todayProposes V E S rho (delays rho (goldilocksAdvert A).params.catchUp) W η
+    hc.valid hc.signed hc.digests (by
+      change 4 * E.ΔAC ≤ ((19 : Nat) : Time) * E.ΔAC
+      push_cast
+      linarith) (n + 1) n.succ_pos hz (rho.key (runProposer S rho hn (n + 1))) (by
+      change rho.ownKey (rho.key _) ∈ rho.sel (ShapeRole.proposer (n + 1))
+      rw [show rho.ownKey (rho.key _) = _ from rho.key.symm_apply_apply _,
+        selValid_proposer S rho hn hv.selValid]
+      exact Finset.mem_singleton_self _) hr
+  have hPh := (proposed_eq hc L _ W η hm).2.1
+  obtain ⟨p1, p2, -⟩ := proposal_eq hc hPh
+  refine ⟨_, _, only_leader hc hV L ⟨m, hm⟩, ?_, fun x t ht hx => ?_⟩
+  · rw [p2, p1, hPs]
+  · rw [p2]
+    exact ⟨_, P, .inl rfl, ⟨hPh, rfl⟩, brings_txs hc L hs ht hg hz hx⟩
 
 /-- **Every `X` slots a sole leader brings all transactions** that users gave before, in slot `a`
 and later, as long as leaders come, until time `z`. -/
@@ -233,30 +266,25 @@ theorem brings [Ordered S rho hn] {A : ContractAssumptions S} {X : (goldilocksAd
     (hst : start ≤ time E (4 * a)) (hzh : z ≤ rho.horizon) :
     Brings S rho hn (delays rho (goldilocksAdvert A).params.catchUp) W η a (X.1 : Nat) z := by
   intro s has hz
-  have hΔ := E.ΔAC_pos
-  have hv : rho.ExecutionValid := ⟨hc.valid, hc.signed⟩
   have has' : time E (4 * a) ≤ time E (4 * s) := time_le (by omega)
-  obtain ⟨n, h1, h2, k, P, hP⟩ := leader_comes (hn := hn) hc hled hzh (hst.trans has')
-    ((time_le (by omega)).trans hz)
+  have hend : time E (4 * s) + ((X.1 : Nat) : Time) * (4 * E.ΔAC) =
+      time E (4 * (s + (X.1 : Nat))) := by
+    unfold time
+    push_cast
+    ring
+  have hz := (time_le (E := E) (Nat.le_succ (4 * (s + (X.1 : Nat))))).trans hz
+  obtain ⟨n, h1, h2, h3⟩ := leaders_come hled hzh (max_le (hst.trans has') (time_nonneg _))
+    (hend.trans_le hz)
+  rw [hend] at h2
+  have h4 := time_lt h1
+  have h5 := time_lt (h2.trans_lt (time_lt_succ _))
   have hsn : time E (4 * s) + E.ΔAC ≤ time E (4 * (n + 1)) := by
     rw [← time_succ]
     exact time_le (by omega)
-  have hzn : time E (4 * (n + 1)) ≤ rho.horizon := ((time_le (by omega)).trans hz).trans hzh
-  obtain ⟨m, hm⟩ := todayProposes V E S rho (delays rho (goldilocksAdvert A).params.catchUp) W η
-    hc.valid hc.signed hc.digests (by
-      change 4 * E.ΔAC ≤ ((19 : Nat) : Time) * E.ΔAC
-      push_cast
-      linarith) (n + 1) n.succ_pos hzn (rho.key (runProposer S rho hn (n + 1))) (by
-      change rho.ownKey (rho.key _) ∈ rho.sel (ShapeRole.proposer (n + 1))
-      rw [show rho.ownKey (rho.key _) = _ from rho.key.symm_apply_apply _,
-        selValid_proposer S rho hn hv.selValid]
-      exact Finset.mem_singleton_self _) hP.ready
-  have hPh := (proposed_eq hc hP _ W η hm).2.1
-  obtain ⟨p1, p2, -⟩ := proposal_eq hc hPh
-  refine ⟨n, _, _, h1, h2, only_leader hc hV hP ⟨m, hm⟩, ?_, fun x hx => ?_⟩
-  · rw [p2, p1, hP.slot]
-  · rw [p2]
-    exact ⟨_, P, .inl rfl, ⟨hPh, rfl⟩, brings_txs hc hP hs hsn (by linarith) hzn hx⟩
+  obtain ⟨p, Q, h6, h7, h8⟩ := leads_at (hn := hn) (W := W) (η := η) hc hV hs
+    ((Int.add_le_add_right (hg.trans has') _).trans hsn) ((h2.trans hz).trans hzh)
+    (h3 0 (List.mem_singleton_self 0))
+  exact ⟨n, p, Q, by omega, by omega, h6, h7, fun x => h8 x _ hsn⟩
 
 /-- **After recovery transactions get in within a bounded time.** -/
 theorem engineLive : EngineLive S rho hn := by
