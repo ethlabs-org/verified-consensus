@@ -7,8 +7,8 @@ of any other level reads nothing new.
 It is on by default today, so `Combined/Today` does not cover the runs of the default setup without it. The texts are in
 `ConsensusLeanTest/Layers/Optimistic`: the rule and its claims (`Rule`), today's Goldilocks with it (`Level`), and the
 statements about counting and the examples (`Obligations`). **All of them are proved** (`Check/Quick*`), with no `sorry`.
-Recovery after a disturbance (`Recovery`) and what users see (`Output`) are stated, but not proved yet. The model of nodes
-(`TodayCalls`) and the link to today's engine have optimistic confirmation switched off.
+Recovery after a disturbance (`Recovery`) is proved too. What users see (`Output`) is stated, but not proved yet. The model
+of nodes (`TodayCalls`) and the link to today's engine have optimistic confirmation switched off.
 
 ## Today's rule
 
@@ -87,7 +87,7 @@ such votes must not rest on each other. Time rules this out, but the paper level
 **Not claimed: that the count of the same slot confirms the block.** It leaves out who voted twice, so it can stop below.
 The next count confirms it. That is why today an optimistic output does not change the saved result.
 
-**Recovery** (`Recovery`, stated only). Once the chain is renewed in slot `a`, all holds that `Today.Recovers` claims, and what
+**Recovery** (`Recovery`). Once the chain is renewed in slot `a`, all holds that `Today.Recovers` claims, and what
 is shown early is safe. The lock that renews it can be an optimistic one of slot `a` itself, before any count found a block
 above the old ones (`RenewedEarly`). Early output is fast from slot `a + 1` on.
 
@@ -155,6 +155,12 @@ lock.
 **A writer may fall asleep or restart right after writing.** It passed on the votes that it had, so in a good slot they
 reach the others. `Run.Good` does not say this, since it speaks of nodes that stay awake. So a slot is good at this level only
 if it holds too (`Quick.Arrive`, `Quick.outcome`). The lock is kept, also through a restart.
+
+**After a disturbance** the proof goes as for `Combined/Today` (`Check/QuickRecovery`): a block is *firm* if a lock on it could
+be written, and all votes of good slots extend each firm block above the old heights. There is a third reason to be firm now,
+three quarters of the committee. At its next vote a node gives up each lock against such a block, since those who back it are
+more than half. Once the chain is renewed, a good slot is like one of a run from a good start (`Check/QuickSlot`, `Round`):
+the roots of all nodes and the locks of those that are awake are followed, and the claims need no more.
 
 ## What the statements leave out
 
