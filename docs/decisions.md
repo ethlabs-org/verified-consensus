@@ -229,8 +229,13 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   refused by the FG and is not forwarded (composition.tex §"Model"). A vote is forwarded, in a signed envelope
   stamped with its admission time, exactly when a call other than a restart newly inserts it into the pool; the
   restart forwards nothing (`SendOrAdmit`). A vote the restart drops is
-  forwarded again when it is re-admitted, as a fresh admission. The attestations of an accepted block get actual
-  attestation calls; its declared head votes are not objects and get no call. Block-before-payload preserves the block handler's
+  forwarded again when it is re-admitted, as a fresh admission. An attestation is forwarded, as an object of its own,
+  exactly when the pool did not hold it before the delivery (`newAttestations`); the pool never drops one, so a node
+  forwards each attestation in at most one delivery (`attestation_relayed_once`,
+  `ConsensusLeanTest/Goldilocks/Refinement/AttestationForwarding`). The test reads the pool from before the delivery,
+  since an accepted block's own call already puts its attestations there: against the current pool they would travel
+  only inside the block, and a node that refuses the block might never get them. The attestations of an accepted block
+  get actual attestation calls; its declared head votes are not objects and get no call. Block-before-payload preserves the block handler's
   priority (including any vote it emits); the later message handlers use the resulting state. The one-vote
   invariant applies to arbitrary same-time object lists, so one delivery poll still drains the emitted vote.
 - **Finite observation coverage is separate from labelled action coverage.** `Trace.observationHorizon` defaults to
