@@ -152,3 +152,14 @@ obligations = ["ConsensusLeanTest.Layers.Modules.Chain.Obligations", "ConsensusL
 proof = ["ConsensusLeanTest.Layers.Modules.Chain.Glue", "ConsensusLeanTest.Layers.Modules.Feature.SlowLocksGlue", "ConsensusLeanTest.Layers.Modules.Feature.LifetimeGlue", "ConsensusLeanTest.Layers.Modules.Feature.WeightsGlue", "ConsensusLeanTest.Layers.Modules.Node.Link", "ConsensusLeanTest.Layers.Modules.Node.Glue", "ConsensusLeanTest.Layers.Modules.Level.NodesWeightedGlue"]
 features = ["weights"]
 above = ["node"]
+
+[[level]]
+name = "S1-giving-up"
+text = ["ConsensusLeanTest.Layers.Modules.Level.GivingUp"]
+obligations = ["ConsensusLeanTest.Layers.Modules.Chain.Obligations", "ConsensusLeanTest.Layers.Modules.Feature.SlowLocksObligations", "ConsensusLeanTest.Layers.Modules.Feature.ProposalsObligations", "ConsensusLeanTest.Layers.Modules.Feature.GiveUpObligations"]
+proof = ["ConsensusLeanTest.Layers.Modules.Chain.Glue", "ConsensusLeanTest.Layers.Modules.Chain.CombineGlue", "ConsensusLeanTest.Layers.Modules.Feature.SlowLocksGlue", "ConsensusLeanTest.Layers.Modules.Feature.FastLocksGlue", "ConsensusLeanTest.Layers.Modules.Feature.GiveUpGlue", "ConsensusLeanTest.Layers.Modules.Level.GivingUpGlue"]
+features = ["fast-locks", "give-up"]
+
+[[feature]]
+name = "give-up"
+modules = ["ConsensusLeanTest.Layers.Modules.Feature.GiveUp"]

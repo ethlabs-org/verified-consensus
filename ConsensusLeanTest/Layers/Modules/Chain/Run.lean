@@ -38,11 +38,6 @@ def Majority (size : Set V → Nat) (early all : Votes V B) (C : B) : Prop :=
 
 /-! ## A run -/
 
-/-- A lock on a block. It binds votes up to slot `last`. -/
-structure Lock (B : Type) where
-  block : B
-  last : Nat
-
 /-- What happens. -/
 structure Run (V B : Type) where
   /-- The committee members of the slot that vote as the protocol says. -/
@@ -62,17 +57,19 @@ structure Run (V B : Type) where
   head : Nat → V → B
   /-- What a node finds in the votes of a slot, 6 delays after the slot's start. -/
   result : V → Nat → Option B
-  /-- The locks that a node writes once it has the result of a slot. -/
-  locks : V → Nat → Set (Lock B)
+  /-- `locks v j s`: the blocks on which the locks that `v` wrote after slot `j` hold it in slot
+  `s`. -/
+  locks : V → Nat → Nat → Set B
 
-/-- A rule that says which locks node `v` writes after slot `j` of a run. -/
-abbrev LockRule (V B : Type) := Run V B → V → Nat → Set (Lock B)
+/-- A rule for locks: on which blocks the locks that `v` wrote after slot `j` hold it in slot
+`s`. -/
+abbrev LockRule (V B : Type) := Run V B → V → Nat → Nat → Set B
 
 /-- **A member of the family.** -/
 structure Design (V B : Type) where
   /-- How much a set of validators counts in a slot. -/
   size : Nat → Set V → Nat
-  /-- The locks that nodes write. -/
+  /-- The locks of the nodes. -/
   locks : LockRule V B
 
 /-- The design in which every validator counts once. -/
@@ -85,7 +82,7 @@ variable (r : Run V B) (D : Design V B)
 /-- In slot `s`, node `v` is locked on `X`. The result of a slot `j` is known only in the middle of
 slot `j + 1`, so its locks bind votes from slot `j + 2` on. -/
 def Locked (v : V) (s : Nat) (X : B) : Prop :=
-  ∃ j, j + 2 ≤ s ∧ ∃ L ∈ r.locks v j, L.block = X ∧ s ≤ L.last
+  ∃ j, j + 2 ≤ s ∧ X ∈ r.locks v j s
 
 /-- The results of node `v` in the `k` slots up to `j` all extend `X`. -/
 def Rests (k : Nat) (v : V) (j : Nat) (X : B) : Prop :=
@@ -122,7 +119,7 @@ structure Follows : Prop where
     Majority (D.size s) (r.seen v s 2) (r.seen v s 6) C ↔ ∃ R, r.result v s = some R ∧ C ≤ R
   /-- A node that slept has no result. -/
   asleep : ∀ s, ∀ v ∉ r.awake s, r.result v s = none
-  /-- **Locks** are written as the design says. -/
+  /-- **Locks** are those of the design. -/
   writes : ∀ v j, r.locks v j = D.locks r v j
   /-- **Voting**: for the head, or for a block above it. -/
   heads : ∀ s, ∀ v ∈ r.voters (s + 1), r.Head D v s (r.view v s) (r.head (s + 1) v)

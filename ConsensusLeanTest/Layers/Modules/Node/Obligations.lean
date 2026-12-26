@@ -12,7 +12,7 @@ namespace Consensus.Layers.Modules.Node
 /-- **The nodes follow the rules** of the chain and of its proposals. -/
 def Follows : Prop := ∀ (V B : Type) [Finite V] [PartialOrder B] [OrderBot B] (c : Code V B)
   (D : Design V B), (∀ s, Measure (D.size s)) → 2 ≤ c.life → c.life ≤ c.keep → c.Implements D →
-  D.locks.Backed c.life → D.locks.Fits c.life →
+  D.locks.Backed c.life → D.locks.Shrinks → D.locks.Fits c.life →
   ∀ r : Net V B, r.Valid c → (r.chain c).Follows D ∧ (r.proposals c).Rules D (r.chain c)
 
 /-- **The list of locks is right**: although a node stores one block per lock and drops old ones,

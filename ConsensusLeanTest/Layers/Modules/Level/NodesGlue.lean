@@ -14,7 +14,7 @@ theorem claims (paper : Paper.Claims) (fits : Slow.Fits) (coded : SlowCoded)
   intro V B _ _ _ k hk
   have h : Node.Linked (code k : Node.Code V B) (Paper.design k) :=
     Node.linked follows locks good (fun _ => measure_ncard) hk le_rfl (coded V B k (by omega))
-      (Slow.backed (by omega)) (fits V B k hk)
+      (Slow.backed (by omega)) Slow.shrinks (fits V B k hk)
   refine h.meets (p := Paper.calm k) (fun r hr g s hs => ?_) (paper V B k hk).1
   have hg := fun i hi => (h.good r hr i (hs.1 i hi)).1
   rcases hs with ⟨-, rfl | hs⟩

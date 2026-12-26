@@ -25,8 +25,9 @@ structure Linked (c : Code V B) (D : Design V B) : Prop where
 theorem linked (follows : Follows) (locks : LocksKept) (good : GoodSlots)
     (hD : ∀ s, Measure (D.size s)) (h1 : 2 ≤ c.life) (h2 : c.life ≤ c.keep)
     (h : (∀ a b c : B, a ≤ c → b ≤ c → OneChain a b) → (∀ X : B, {Y | Y ≤ X}.Finite) →
-      c.Implements D) (hb : D.locks.Backed c.life) (hf : D.locks.Fits c.life) : Linked c D where
-  follows r hr := follows V B c D hD h1 h2 (h hr.tree hr.finite) hb hf r hr
+      c.Implements D) (hb : D.locks.Backed c.life) (hs : D.locks.Shrinks)
+    (hf : D.locks.Fits c.life) : Linked c D where
+  follows r hr := follows V B c D hD h1 h2 (h hr.tree hr.finite) hb hs hf r hr
   locks r hr := locks V B c D h1 h2 (h hr.tree hr.finite) hb r hr
   good r hr := good V B c D (h hr.tree hr.finite) r hr
 

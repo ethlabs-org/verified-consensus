@@ -17,8 +17,8 @@ def Code.recent (f : Nat → Option B) (j i : Nat) : Option B :=
   if j < i + c.keep ∧ i ≤ j then f i else none
 
 /-- The locks that the chain has for one stored lock: on its block and on all blocks below. -/
-def Code.locksAfter (f : Nat → Option B) (j : Nat) : Set (Lock B) :=
-  {L | ∃ Y, c.lock (c.recent f j) j = some Y ∧ L.block ≤ Y ∧ L.last = j + c.life}
+def Code.locksAfter (f : Nat → Option B) (j s : Nat) : Set B :=
+  {X | (∃ Y, c.lock (c.recent f j) j = some Y ∧ X ≤ Y) ∧ s ≤ j + c.life}
 
 /-- The code does what the design says. -/
 structure Code.Implements (D : Design V B) : Prop where

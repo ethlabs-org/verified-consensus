@@ -21,9 +21,9 @@ def HalfSupports (size : Nat → Set V → Nat) (committee : Nat → Set V) (r :
 /-- **Fast locks.** The lock after slot `j` binds votes in slots `j + 2` to `j + c`. A lock is still
 held if it binds a vote in slot `j + 1` or later. -/
 def fast (size : Nat → Set V → Nat) (committee : Nat → Set V) (c : Nat) : LockRule V B :=
-  fun r v j => {L | L.last = j + c ∧ HalfSupports size committee r v j L.block ∧
-    (∀ Y, HalfSupports size committee r v j Y → Y ≤ L.block) ∧
-    ∀ i < j, ∀ M ∈ r.locks v i, j + 1 ≤ M.last → OneChain L.block M.block}
+  fun r v j s => {X | s ≤ j + c ∧ HalfSupports size committee r v j X ∧
+    (∀ Y, HalfSupports size committee r v j Y → Y ≤ X) ∧
+    ∀ i < j, ∀ Y ∈ r.locks v i (j + 1), OneChain X Y}
 
 /-- In every slot the others are fewer than half of the committee. -/
 def FewOthers (size : Nat → Set V → Nat) (committee : Nat → Set V) (r : Run V B) : Prop :=

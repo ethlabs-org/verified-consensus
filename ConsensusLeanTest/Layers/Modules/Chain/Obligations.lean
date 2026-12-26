@@ -41,7 +41,7 @@ namespace Chain
 /-- **A node always has a head**, on trees where a block has finitely many ancestors. So the voting
 rule can be followed. -/
 def HeadExists : Prop := ∀ (V B : Type) [Finite V] [PartialOrder B] [OrderBot B] (D : Design V B)
-  (l : Nat), (∀ s, Measure (D.size s)) → D.locks.Backed l → D.locks.Fits l →
+  (l : Nat), (∀ s, Measure (D.size s)) → D.locks.Backed l → D.locks.Shrinks → D.locks.Fits l →
   (∀ a b c : B, a ≤ c → b ≤ c → OneChain a b) → (∀ X : B, {Y | Y ≤ X}.Finite) →
   ∀ r : Run V B, (∀ v j, r.locks v j = D.locks r v j) →
     ∀ v s votes, ∃ H, r.Head D v s votes H
@@ -60,7 +60,7 @@ def SafeAgain : Prop := ∀ (V B : Type) [Finite V] [PartialOrder B] [OrderBot B
 /-- **Survival of outages**, for locks that cover them and are steady. -/
 def SurvivesOutage : Prop := ∀ (V B : Type) [Finite V] [PartialOrder B] [OrderBot B]
   (D : Design V B) (during : Run V B → Prop) (k l : Nat), 1 ≤ l → l ≤ k →
-  (∀ s, Measure (D.size s)) → D.locks.Sound D during k → D.locks.Covers k l →
+  (∀ s, Measure (D.size s)) → D.locks.Sound D during k → D.locks.Covers D during k l →
   ∀ r : Run V B, r.Follows D → during r → r.SurvivesIn D k l
 
 end Chain

@@ -21,18 +21,13 @@ theorem coded (h : (Nodes.code k : Node.Code V B).Implements (Paper.design k)) (
     (code weight k l : Node.Code V B).Implements ⟨weigh weight, (slow k).upTo l⟩ where
   size := rfl
   locks q v j := by
-    have e := h.locks q v j
-    ext L
+    funext s
+    have e : ∀ s, slow k q v j s = _ := fun s => congrFun (h.locks q v j) s
+    ext X
     constructor
-    · rintro ⟨M, hM, h1, h2⟩
-      obtain ⟨Y, h3, h4, h5⟩ : M ∈ _ := e ▸ (show M ∈ (Paper.design k).locks q v j from hM)
-      have h5 : M.last = j + k := h5
-      exact ⟨Y, h3, h1 ▸ h4, by simp only [code]; omega⟩
-    · rintro ⟨Y, h3, h4, h5⟩
-      have h5 : L.last = j + l := h5
-      have hM : (⟨L.block, j + k⟩ : Lock B) ∈ (Paper.design k).locks q v j :=
-        (congrArg (_ ∈ ·) e).mpr ⟨Y, h3, h4, rfl⟩
-      exact ⟨_, hM, rfl, by simp only; omega⟩
+    · exact fun ⟨hX, hs⟩ => ⟨((Set.ext_iff.1 (e s) X).1 hX).1, hs⟩
+    · exact fun ⟨hX, hs⟩ => ⟨(Set.ext_iff.1 (e s) X).2
+        ⟨hX, le_trans hs (Nat.add_le_add_left hl j)⟩, hs⟩
 
 theorem claims (start : Chain.SafeFromStart) (again : Chain.SafeAgain)
     (survives : Chain.SurvivesOutage) (progress : Proposals.Progress) (fits : Slow.Fits)
@@ -45,10 +40,11 @@ theorem claims (start : Chain.SafeFromStart) (again : Chain.SafeAgain)
   have sound := (Slow.sound fits steady (by omega) hD (D := D)).upTo hk
   have safe := fun r : Led D => (start V B D l hD back r.chain r.follows).or
     (again V B D k l (by omega) hk hD back Slow.rooted.upTo r.chain r.follows)
-  have short : D.locks.Fits l := fun r v tree h => sound.fits r v tree fun i M hM =>
-    ⟨(h i M hM).1.trans (by omega), (h i M hM).2⟩
+  have short : D.locks.Fits l := fun r v tree h => sound.fits r v tree fun i s Y hY =>
+    ⟨(h i s Y hY).1.trans (by omega), (h i s Y hY).2⟩
   have h : Node.Linked (code weight k l) D := Node.linked follows locks good hD hl hk
-    (fun tree fin => coded (slowCoded V B k (by omega) tree fin) hk) back short
+    (fun tree fin => coded (slowCoded V B k (by omega) tree fin) hk) back
+    sound.shrinks short
   refine h.meets (p := recovering D (k + l - 2)) (fun r hr g s hs => ?_)
     (((meets_calm safe).and (meets_due fun r => progress V B D _ hD r (safe r) calm_good)).and
       (meets_outage fun r => survives V B D _ k l (by omega) hk hD sound (Slow.covers.upTo hk)
