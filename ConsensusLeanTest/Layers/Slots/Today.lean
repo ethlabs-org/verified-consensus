@@ -1,5 +1,5 @@
 module
-public import ConsensusLean.Instances.Goldilocks.Family
+public import ConsensusLean.Instances.Goldilocks.Milestones.AsChainShape
 public import ConsensusLean.Spec.Correct
 public import ConsensusLeanTest.Layers.Slots.Map
 
@@ -7,8 +7,10 @@ public import ConsensusLeanTest.Layers.Slots.Map
 
 /-! # Today's Goldilocks as a world with slots: the statements
 
-A run of today's engine (`goldilocksFamily`) gives a `World`: its environment and its log as they
-are, and the four things that `World` leaves open read off the engine.
+A run of today's engine gives a `World`: its environment and its log as they are, and what `World`
+leaves open read off the engine. The engine is `compiled (goldilocks S)`, the form in which today's
+proofs speak of it. It is equal to `goldilocksFamily S`, the text that today's statements are about
+(`goldilocksFamily_eq`).
 
 | `World` | Today |
 | --- | --- |
@@ -21,7 +23,7 @@ are, and the four things that `World` leaves open read off the engine.
 | `rooted v t` | the roots whose blocks, wherever a node holds one, extend the root of `v` |
 | `leader s` | the validators whose key is selected for the proposer role of slot `s` |
 | `proposed s` | the proposer's own wrapper around its block, released at the start of the slot |
-| `watched` | the committee that today's regimes watch |
+| `watched` | the committee that today's regimes watch: the keys of the slot's vote role |
 
 A message carries a vote only in one of the two forms that honest nodes send. A vote inside
 another object, say an unsigned relay wrapper, is admitted too, but no honest node sends one, and
@@ -37,15 +39,15 @@ are stated here and not proved. -/
 
 namespace Consensus.Layers.Slots
 
-open Consensus Model Shape Goldilocks Goldilocks.AsChainShape
+open Consensus Model Shape Blocks Goldilocks Goldilocks.AsChainShape
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V} (S : Setup)
-  (rho : Run (goldilocksFamily S) E)
+  (rho : Run (compiled (goldilocks S)) E)
 
 namespace Today
 
 /-- The messages of a run. -/
-abbrev Message (S : Setup) (E : Env V) : Type := (protoOf (goldilocksFamily S) E).Object
+abbrev Message (S : Setup) (E : Env V) : Type := (protoOf (compiled (goldilocks S)) E).Object
 
 /-- The vote object of validator `x` for the block with root `X` in slot `s`. -/
 noncomputable def ballot (s : Nat) (x : V) (X : Nat) : Message S E :=
@@ -95,6 +97,13 @@ def rooted (v : V) (t : Time) : Set Nat :=
 /-- **The validators selected to propose** in a slot. -/
 def leader (s : Nat) : Set V := {p | rho.ownKey p ∈ rho.sel (ShapeRole.proposer s)}
 
+/-- **The committee that is watched** at a time: the validators whose key is selected for the vote
+role of the slot, or everybody if all validators vote. -/
+def watched (t : Time) : Finset V :=
+  match S.vote.participationKind with
+  | none => Finset.univ
+  | some k => (rho.sel (ShapeRole.duty (t / (4 * E.ΔAC)).toNat k)).map rho.key.toEmbedding
+
 /-- **The honest proposers** of a slot, each with the wrapper around its block that it released at
 the start of the slot. Slot 0 has none. -/
 def proposed (s : Nat) : Set (V × Message S E) :=
@@ -112,7 +121,7 @@ look-back are those of the situation that is mapped. -/
 noncomputable def today (catchUp ahead back : Time) : World V (Today.Message S E) Nat where
   point := rho.point
   log := rho.log
-  watched := committee (goldilocksLeaders S) rho
+  watched := Today.watched S rho
   catchUp := catchUp
   ahead := ahead
   back := back
@@ -130,7 +139,7 @@ forged signature, if a ready node has been awake for 6 delays: then it has joine
 votes. -/
 def TodaySends : Prop :=
   ∀ (V : Type) [Fintype V] [DecidableEq V] (E : Env V) (S : Setup)
-    (rho : Run (goldilocksFamily S) E) (catchUp ahead back : Time),
+    (rho : Run (compiled (goldilocks S)) E) (catchUp ahead back : Time),
     rho.StructuralValid → ¬ rho.Forgery → 0 ≤ ahead → 6 * E.ΔAC ≤ catchUp →
     (today S rho catchUp ahead back).Sends
 
@@ -138,7 +147,7 @@ def TodaySends : Prop :=
 no forged signature. -/
 def TodayUnforged : Prop :=
   ∀ (V : Type) [Fintype V] [DecidableEq V] (E : Env V) (S : Setup)
-    (rho : Run (goldilocksFamily S) E) (catchUp ahead back : Time),
+    (rho : Run (compiled (goldilocks S)) E) (catchUp ahead back : Time),
     rho.StructuralValid → ¬ rho.Forgery → (today S rho catchUp ahead back).Unforged
 
 /-- **Today's leaders propose**, on every run that follows the rules, without a forged signature
@@ -148,7 +157,7 @@ which it does only if the node has seen every attestation object that the block 
 own store takes the block, so that it wraps it: the wrapper is the proposal. -/
 def TodayProposes : Prop :=
   ∀ (V : Type) [Fintype V] [DecidableEq V] (E : Env V) (S : Setup)
-    (rho : Run (goldilocksFamily S) E) (catchUp ahead back : Time),
+    (rho : Run (compiled (goldilocks S)) E) (catchUp ahead back : Time),
     rho.StructuralValid → ¬ rho.Forgery → ¬ rho.HashCollision → 4 * E.ΔAC ≤ catchUp →
     (today S rho catchUp ahead back).Proposes
 
