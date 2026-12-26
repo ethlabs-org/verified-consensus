@@ -149,20 +149,22 @@ theorem took (hS : w.Sends) (hU : w.Unforged) {v u : V} {m : M} {b : B} {t D : T
   obtain ⟨t', ht', hsr, -⟩ := hheld
   have hu' := honest_mono ht' hu
   obtain ⟨v', t₀, hs0, hv0, h0⟩ := sent_before hU (Or.inr ⟨b, hb⟩) hsent hv hsr hu'
-  exact hS.takes u t' m b v' t₀ hb hs0 hv0 h0 hsr hu' D ht' hr
+  exact hS.takes u t' m b v' t₀ hb hs0 hv0 h0 hsr D ht' hu hr
 
 /-- **A block that one node has, all have a delay later.** If a node has taken a block and the
 network is prompt, an honest node that is awake for the delay has taken it too, unless its root is
 against it. -/
 theorem passed (hS : w.Sends) (hU : w.Unforged) {lo hi : Time} (hp : w.Prompt lo hi) {v u : V}
-    {b : B} {t a : Time} (hb : b ∈ w.taken v t) (hta : t ≤ a) (hlo : lo ≤ a)
+    {b : B} {t a : Time} (hv : w.point.HonestAt v t) (hb : b ∈ w.taken v t) (hta : t ≤ a)
+    (hlo : lo ≤ a)
     (hhi : a + w.point.env.ΔAC - 1 ≤ hi) (hu : w.point.HonestAt u (a + w.point.env.ΔAC - 1))
     (haw : w.point.AwakeOnClosed u a (a + w.point.env.ΔAC - 1))
     (hr : b ∈ w.rooted u (a + w.point.env.ΔAC - 1)) :
     b ∈ w.taken u (a + w.point.env.ΔAC - 1) := by
-  rcases hS.hands v t b hb with h | ⟨m, t₁, hbr, ht, hsent, hvt⟩
-  · exact h u _
-  · exact took hS hU hbr hsent hvt hu
+  rcases hS.hands v t hv b hb with h | ⟨m, t₁, hbr, ht, hsent⟩
+  · exact h u _ hu
+  · have hvt := honest_mono ht hv
+    exact took hS hU hbr hsent hvt hu
       (hp v u m t₁ a hsent hvt (hS.fastBlocks m b hbr) (ht.trans hta) hlo hhi hu haw) hr
 
 /-- **A slot is on time** if the network is prompt while its votes travel, and its voters outnumber
@@ -186,7 +188,9 @@ theorem onTime_of_prompt (hS : w.Sends) (hU : w.Unforged) (ha : 0 ≤ w.ahead) {
   · obtain ⟨-, h2, h3⟩ := awake_window hv (d := 1) (by omega)
     obtain ⟨m, t, -, ht, -, hb⟩ := hS.casts s h2h x hx
     rw [e] at hr ⊢
-    exact passed hS hU hp hb ht hlo (by linarith) h2 h3 hr
+    have hxt := honest_mono (ht.trans (w.time_mono s (show 1 ≤ 2 by omega)))
+      (voter_honest ha hh hx)
+    exact passed hS hU hp hxt hb ht hlo (by linarith) h2 h3 hr
 
 /-- **A slot is good** if the network is prompt from its votes to its count, and its voters
 outnumber the others. -/
@@ -212,16 +216,22 @@ theorem good_of_prompt (hS : w.Sends) (hU : w.Unforged) (ha : 0 ≤ w.ahead) {lo
     exact admitted hS hU (by omega) (by omega) hc hsent hvt hu hheld
   · obtain ⟨-, h2', h3⟩ := awake_window hu (d := d) (by omega)
     rw [w.time_succ s d] at hr ⊢
-    exact passed hS hU hp hb (by linarith : w.time s d - 1 ≤ w.time s d) (hlo' d (by omega))
-      (hhi' d (by omega)) h2' h3 hr
+    have hvt : w.point.HonestAt v (w.time s d - 1) := by
+      refine honest_mono ?_ hv.1
+      have := w.time_mono s (show d ≤ 6 by omega)
+      linarith
+    exact passed hS hU hp hvt hb (by linarith : w.time s d - 1 ≤ w.time s d)
+      (hlo' d (by omega)) (hhi' d (by omega)) h2' h3 hr
   · -- the voter had the block when it voted, and passed it on
     obtain ⟨-, h2, h3⟩ := awake_window hv (d := 2) (by omega)
     have his : w.time i 2 ≤ w.time s 2 := w.time_le hi.le 2
     obtain ⟨m, t, -, ht, -, hb⟩ := hS.casts i
       (his.trans ((w.time_mono s (by omega)).trans hh)) x hx
+    have hxt := honest_mono (ht.trans (w.time_mono i (show 1 ≤ 2 by omega)))
+      (voter_honest ha ((w.time_le hi.le 6).trans hh) hx)
     rw [w.time_succ s 2] at hr ⊢
-    exact passed hS hU hp hb ((ht.trans (w.time_mono i (by omega))).trans his) (hlo' 2 (by omega))
-      (hhi' 2 (by omega)) h2 h3 hr
+    exact passed hS hU hp hxt hb ((ht.trans (w.time_mono i (by omega))).trans his)
+      (hlo' 2 (by omega)) (hhi' 2 (by omega)) h2 h3 hr
   · obtain ⟨hq, hsent, -⟩ := hS.proposes (s + 1) x hx
     obtain ⟨-, h2, h3⟩ := awake_window hv (d := 4) (by omega)
     have e : w.time (s + 1) 1 = w.time s 4 + w.point.env.ΔAC := by rw [w.time_next, w.time_succ]

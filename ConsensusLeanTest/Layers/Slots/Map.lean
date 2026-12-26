@@ -50,14 +50,16 @@ structure Sends : Prop where
   timely : ∀ s m x X v t, w.carries m s x X → w.log.sent v m t → w.point.HonestAt v t →
     w.time s 0 ≤ t
   /-- A block that an honest node has sent on, with its chain, a node takes when it gets it, and
-  has it from then on whenever the block extends its root. A node has taken what it sends on. -/
+  has it from then on, as long as it is honest, whenever the block extends its root. A node has
+  taken what it sends on. -/
   takes : ∀ u t m b v t₀, w.brings m b → w.log.sent v m t₀ → w.point.HonestAt v t₀ → t₀ ≤ t →
-    w.log.sent u m t ∨ w.log.recv u m t → w.point.HonestAt u t →
-    ∀ t', t ≤ t' → b ∈ w.rooted u t' → b ∈ w.taken u t'
-  /-- What a node has taken, it has sent on with its chain, in the moment when it took it, unless
-  every node has it from the start, as genesis. -/
-  hands : ∀ v t, ∀ b ∈ w.taken v t, (∀ u t', b ∈ w.taken u t') ∨
-    ∃ m t₁, w.brings m b ∧ t₁ ≤ t ∧ w.log.sent v m t₁ ∧ w.point.HonestAt v t₁
+    w.log.sent u m t ∨ w.log.recv u m t →
+    ∀ t', t ≤ t' → w.point.HonestAt u t' → b ∈ w.rooted u t' → b ∈ w.taken u t'
+  /-- What an honest node has taken, it has sent on with its chain, in the moment when it took
+  it, unless every honest node has it from the start, as genesis. -/
+  hands : ∀ v t, w.point.HonestAt v t → ∀ b ∈ w.taken v t,
+    (∀ u t', w.point.HonestAt u t' → b ∈ w.taken u t') ∨
+    ∃ m t₁, w.brings m b ∧ t₁ ≤ t ∧ w.log.sent v m t₁
   /-- A proposer is honest, and at the start of the slot it sends its proposal, which brings a
   block. -/
   proposes : ∀ s, ∀ x ∈ w.proposed s,

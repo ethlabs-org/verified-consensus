@@ -1,5 +1,6 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Milestones.AsChainShape
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Shape
 public import ConsensusLean.Spec.Correct
 public import ConsensusLeanTest.Layers.Slots.Map
 
@@ -18,11 +19,11 @@ proofs speak of it. It is equal to `goldilocksFamily S`, the text that today's s
 | `vote s x` | the head of the vote object of slot `s` that `x` released |
 | `carries` | the vote object itself, or an envelope that a node signs around it (`.voteForward`) |
 | `seen v s d` | the pool of slot `s` in the state of `v` after the events of time `time s d - 1` |
-| `brings` | a wrapper that a node signs around a block and its own wrapper of the parent |
-| `taken v t` | the roots in the store of `v` after the events of time `t` |
+| `brings` | a wrapper as the engine reads it: signed around a block and the parent's wrapper |
+| `taken v t` | the roots of the blocks in the store of `v` after the events of time `t` |
 | `rooted v t` | the roots whose blocks, wherever a node holds one, extend the root of `v` |
 | `leader s` | the validators whose key is selected for the proposer role of slot `s` |
-| `proposed s` | the proposer's own wrapper around its block, released at the start of the slot |
+| `proposed s` | the proposer's own wrapper around its block of the slot, released at its start |
 | `watched` | the committee that today's regimes watch: the keys of the slot's vote role |
 
 A message carries a vote only in one of the two forms that honest nodes send. A vote inside
@@ -32,10 +33,16 @@ block, because the wrapper carries the chain of wrappers below the block: a node
 bare block and lacks its parent does not take the block.
 
 A wrapper holds the wrapper of the parent, and that one the wrapper of its parent, down to
-genesis. Genesis has no wrapper, and every node has it from the start.
+genesis. Genesis has no wrapper, and every node has it from the start. A message brings a block
+only if the engine reads it as such a chain (`Simulation.decodeForward`): every wrapper in it has
+the same signer, holds exactly one block object and the wrapper of that block's parent, and is
+stamped no earlier than its block's slot and its parent's wrapper. The block that a wrapper brings
+is the one the engine reads off the block object, whose root is the digest of its header. The wire
+does not carry the root, so the form of the message alone would not tell which block it brings.
 
 `TodaySends`, `TodayUnforged` and `TodayProposes` say that the nodes owe what the map asks. They
-are stated here. `TodayProof` proves them clause by clause, as far as it has come. -/
+are stated here. The first two are proved (`todaySends` in `TodayBlocks`, `todayUnforged` in
+`TodayProof`); `TodayProposes` is open. -/
 
 namespace Consensus.Layers.Slots
 
@@ -76,16 +83,18 @@ def seen (v : V) (s d : Nat) : Set (V × Nat) :=
   {x | ∃ hn : 1 ≤ (pubOf E).n, (⟨rho.ownKey x.1, s, x.2⟩ : AC.Vote (S.params (pubOf E) hn).n) ∈
     (stateAt S rho v (((4 * s + d : Nat) : Time) * E.ΔAC - 1) hn).node.ac.pool s}
 
-/-- **A message brings a block**: it is a wrapper around the block, signed by any node with any
-time of acceptance and any wrapper of the parent. -/
+/-- **A message brings a block**: the engine reads it as a wrapper around the block, signed by
+any node with any time of acceptance and any wrapper of the parent. -/
 def brings (m : Message S E) (b : Nat) : Prop :=
   ∃ (hn : 1 ≤ (pubOf E).n) (k : Fin (Fintype.card V)) (τ : Time)
     (parent : Option (Wire (pubOf E).n (binding := S.vote))) (B : Blk (S.params (pubOf E) hn)),
-    B.root = b ∧ m = forwardObj (S.params (pubOf E) hn) (binding := S.vote) k τ parent B
+    B.root = b ∧ Simulation.decodeForward (S.params (pubOf E) hn) (digests rho.hash m) m =
+      some (k, τ, parent, B)
 
-/-- **The blocks a node has taken**: the roots in its store. A restart keeps them. -/
+/-- **The blocks a node has taken**: the roots of the blocks in its store. A restart keeps
+them. -/
 def taken (v : V) (t : Time) : Set Nat :=
-  {b | ∃ hn : 1 ≤ (pubOf E).n, ((stateAt S rho v t hn).node.fg.blocks b).isSome}
+  {b | ∃ hn : 1 ≤ (pubOf E).n, ∃ B ∈ (stateAt S rho v t hn).node.fg.tree, B.root = b}
 
 /-- **The blocks that extend the root of a node**: the roots whose block, wherever a node holds
 one, extends the finalized block of this node in its tree with that block added. -/
@@ -112,7 +121,8 @@ def proposed (s : Nat) : Set (V × Message S E) :=
     rho.releases x.1 x.2 (((4 * s : Nat) : Time) * E.ΔAC) ∧
     ∃ (hn : 1 ≤ (pubOf E).n) (τ : Time) (parent : Option (Wire (pubOf E).n (binding := S.vote)))
       (B : Blk (S.params (pubOf E) hn)), B.slot = s ∧
-      x.2 = forwardObj (S.params (pubOf E) hn) (binding := S.vote) (rho.ownKey x.1) τ parent B}
+      Simulation.decodeForward (S.params (pubOf E) hn) (digests rho.hash x.2) x.2 =
+        some (rho.ownKey x.1, τ, parent, B)}
 
 end Today
 
@@ -128,27 +138,28 @@ noncomputable def today (catchUp ahead back : Time) : World V (Today.Message S E
   vote := Today.vote S rho
   carries := Today.carries S rho
   seen := Today.seen S rho
-  brings := Today.brings S
+  brings := Today.brings S rho
   taken := Today.taken S rho
   rooted := Today.rooted S rho
   leader := Today.leader S rho
   proposed := Today.proposed S rho
 
-/-- **Today's nodes send what the map asks**, on every run that follows the rules and has no
-forged signature, if a ready node has been awake for 6 delays: then it has joined, and so it
-votes. -/
+/-- **Today's nodes send what the map asks**, on every run that follows the rules, without a
+forged signature and without two observed headers of one digest, if a ready node has been awake for
+6 delays: then it has joined, and so it votes. -/
 def TodaySends : Prop :=
   ∀ (V : Type) [Fintype V] [DecidableEq V] (E : Env V) (S : Setup)
     (rho : Run (compiled (goldilocks S)) E) (catchUp ahead back : Time),
-    rho.StructuralValid → ¬ rho.Forgery → 0 ≤ ahead → 6 * E.ΔAC ≤ catchUp →
+    rho.StructuralValid → ¬ rho.Forgery → ¬ rho.HashCollision → 0 ≤ ahead → 6 * E.ΔAC ≤ catchUp →
     (today S rho catchUp ahead back).Sends
 
-/-- **Nobody speaks for an honest validator today**, on every run that follows the rules and has
-no forged signature. -/
+/-- **Nobody speaks for an honest validator today**, on every run that follows the rules, without
+a forged signature and without two observed headers of one digest. -/
 def TodayUnforged : Prop :=
   ∀ (V : Type) [Fintype V] [DecidableEq V] (E : Env V) (S : Setup)
     (rho : Run (compiled (goldilocks S)) E) (catchUp ahead back : Time),
-    rho.StructuralValid → ¬ rho.Forgery → (today S rho catchUp ahead back).Unforged
+    rho.StructuralValid → ¬ rho.Forgery → ¬ rho.HashCollision →
+    (today S rho catchUp ahead back).Unforged
 
 /-- **Today's leaders propose**, on every run that follows the rules, without a forged signature
 and without two observed headers of one digest, if a ready node has been awake for 4 delays. The

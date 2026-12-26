@@ -284,6 +284,9 @@ public import ConsensusLeanTest.Layers.ShortLocks.Rule
 public import ConsensusLeanTest.Layers.Slots.Map
 public import ConsensusLeanTest.Layers.Slots.MapProof
 public import ConsensusLeanTest.Layers.Slots.Today
+public import ConsensusLeanTest.Layers.Slots.TodayAdmits
+public import ConsensusLeanTest.Layers.Slots.TodayBlocks
+public import ConsensusLeanTest.Layers.Slots.TodayCasts
 public import ConsensusLeanTest.Layers.Slots.TodayProof
 public import ConsensusLeanTest.Layers.Slots.TodayRenewal
 public import ConsensusLeanTest.Layers.Slots.TodayRenewalProof
