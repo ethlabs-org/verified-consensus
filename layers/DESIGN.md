@@ -93,12 +93,13 @@ lock today, and not for a proposal on it that finality rules out. The level now 
 rule too (`Count.enters`). The step from the engine proves that nothing else is left out: every run of today's engine without
 optimistic confirmation gives a run of the level (`engineRuns`, `NodesRun`, and together `Check/TodayEngine`).
 
-Left out on purpose: weights. Optimistic confirmation is a level of its own (`layers/OPTIMISTIC.md`). Its claims are proved, but
-the level leaves out some runs of today: it looks at a node at two fixed moments of a slot, and today a node writes optimistic
-locks at any moment in between.
+Weights are a level of their own (`Combined/TodayWeights`), with the same weights at all nodes for each slot. Optimistic
+confirmation is one too (`layers/OPTIMISTIC.md`). A node there writes optimistic locks at any moment, as today. The claims of
+both are proved.
 
-Recovery inside the limits of finality is proved from the moment when the chain is renewed (`Combined/TodayRecovery`). That
-this moment comes in a healthy run is a theorem of today's library, and the link to it is open (`layers/RENEWAL.md`).
+Recovery inside the limits of finality is proved from the moment when the chain is renewed (`Combined/TodayRecovery`). In a
+healthy run of today's engine this moment comes in time, so the engine recovers (`EngineRecovers` in
+`Slots/TodayRunRecovery`, `layers/RENEWAL.md`).
 
 ## Then
 
@@ -106,6 +107,6 @@ In this order:
 
 1. Optimistic confirmation in the model of nodes, and what users see with it. At the paper level both are proved, each
    without the other (`layers/OPTIMISTIC.md`, `layers/OUTPUT.md`).
-2. What is left of the step from today's engine (`layers/TODAY.md`): recovery, and the claims in the words of today's
-   sleepy, healthy and outage conditions.
-3. Weights, and payloads on the combined level.
+2. What is left of the step from today's engine (`layers/TODAY.md`): what users see after recovery, and the claims in the
+   words of today's sleepy, healthy and outage conditions.
+3. Weights that differ between nodes, and payloads on the combined level.

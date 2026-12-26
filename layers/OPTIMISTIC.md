@@ -10,10 +10,6 @@ statements about counting and the examples (`Obligations`). **All of them are pr
 Recovery after a disturbance (`Recovery`) and what users see (`Output`) are stated, but not proved yet. The model of nodes
 (`TodayCalls`) and the link to today's engine have optimistic confirmation switched off.
 
-**The level does not cover all runs of today yet.** It looks at a node 1 and 2 delays into the slot, and today a node writes
-these locks at any moment in between. So it leaves out a node that writes a lock and restarts in the same slot, limits that
-change between two writes, and an expiry that depends on them. The rule will read the moment of each write.
-
 ## Today's rule
 
 In slot `s`, before 2 delays are over, a node looks at its votes of this slot after every message. It takes the highest

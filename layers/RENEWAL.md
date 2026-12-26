@@ -1,7 +1,8 @@
 # Where the renewal comes from
 
 `Combined/TodayRecovery` proves that the chain recovers once it is *renewed*. `Slots/TodayRenewal` proves that a healthy
-run of today's Goldilocks is renewed in time, in the words of today's model. The step between the two is still open.
+run of today's Goldilocks is renewed in time, in the words of today's model. `Slots/TodayRunRecovery` joins the two, and it is
+proved: a healthy run of today's engine with leaders recovers in time (`EngineRecovers`).
 At the paper level alone nothing can be proved about when it happens, because its finality has no clock.
 
 ## The conditions of `Renewed`, and what gives them today
@@ -12,7 +13,7 @@ At the paper level alone nothing can be proved about when it happens, because it
 | `stayed`: who is awake was awake for all votes since `g` | `Healthy`, by `Slots/Map.HealthyStays` | proved for a world with slots, for nodes awake until the count |
 | `old`, `raised` | `Slots.Today.Renewed` | proved for today's runs (`todayRenews`) |
 | votes only below a lock or the root (`Tied.signed`) | `Slots.Today.Signed` | proved for all runs of today (`todaySigns`) |
-| fewer than a third offended | `Healthy` at `β = 1/3` | not written down |
+| fewer than a third offended | `Healthy` at `β = 1/3` | proved for today's runs (`fewOffend`) |
 
 `H` is today's `H_z` (`Healing.Growing.HZ`): the greatest height that an honest node had by the cut
 `c_z = t_{slot(GST) + 3}`. By the *reset* `a` the first honest validator has signed a vote for height `H_z + 1`
@@ -70,14 +71,11 @@ The paper level is safe from slot `a` on. Counted from the GST, with up to 4 del
 it is counted, that is `32k + 40X + 24δ_t + 5G + 84` delays. Today's heal point is `40k + 44X + 28δ_t + 5G + 75` delays
 after the GST, so the paper level promises safety at least 35 delays earlier (`k ≥ 2`, `X ≥ 1`, `δ_t ≥ 6`).
 
-## What the link still has to show
+## How the link is made
 
-* An honest vote on a chain was signed by its validator: today's `held_att_signed`.
-* Today's heights, locks and finalized blocks are the paper's. A vote signed before the count of its slot belongs to the
-  slot before.
-* `Slots/World.Good` has the parts of a good slot that the paper level asks for, also the blocks of earlier votes
-  (`earlier`). The run of the paper level is not built from it yet. It has to count a proposal as received only once its
-  block is there, and to say who was awake for how long (`Run.up`). `HealthyStays` then has to speak of `up` too.
-* `old` speaks of all nodes at the paper level, and today only of honest ones. No rule of the paper uses what a faulty node
-  has, so the map may give it genesis only.
-* Optimistic confirmation, on by default, writes locks that the paper level does not have.
+* Nodes that run today's rules sit in between (`Combined/TodayCalls`): their runs are read off the engine (`EngineRuns`), and
+  they recover once they are renewed (`TodayCallsRecovery`). The lock of `raised` may come from an earlier slot than `a`. That
+  slot is not before `g`, since no block was above `H` then.
+* A node that turned faulty gets nothing more in the run of nodes. So `old`, which speaks of all nodes, follows from what
+  honest ones have.
+* The run must be `Clean` (`layers/TODAY.md`): stock quorums and no optimistic confirmation, which is on by default.
