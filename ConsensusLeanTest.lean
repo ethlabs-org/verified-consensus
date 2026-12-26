@@ -199,6 +199,7 @@ public import ConsensusLeanTest.Tactic.LinarithFrontEnd
 public import ConsensusLeanTest.Valset.EpbsDynasty
 public import ConsensusLeanTest.Valset.Joins
 public import ConsensusLeanTest.Valset.Joint
+public import ConsensusLeanTest.Valset.Leaves
 public import ConsensusLeanTest.Valset.Mechanisms
 public import ConsensusLeanTest.Valset.Members
 
