@@ -46,18 +46,19 @@ open Classical in
 @[expose] def record : Record N4 Pl := ⟨fun _ => 0, fun _ => none, fun _ => ∅, fun _ => ∅⟩
 @[expose] def K (_ : N4) (t : Nat) : Known Pl := ⟨Has t, ⊥, none⟩
 abbrev com (_ : Nat) : Set N4 := Set.univ
-noncomputable abbrev P (A : Set N4) (W : N4 → Nat → Nat → PayloadVotes N4 Nat) : Parts N4 Pl := lev id id 2 2 com record K (run A) W
+noncomputable abbrev P (A : Set N4) (W : Mail N4 Nat) : Parts N4 Pl := lev id id 2 2 com record K (run A) W
 
 /-- What is asked of the nodes and of the committees. -/
-structure Fair (A : Set N4) (W : N4 → Nat → Nat → PayloadVotes N4 Nat) : Prop where
+structure Fair (A : Set N4) (W : Mail N4 Nat) : Prop where
   zero : 0 ∈ A
+  lone : ∀ v t, W.lone v t
   most : 3 * Aᶜ.ncard < 8
   keeps : ∀ v s d d', d ≤ d' → W v s d ⊆ W v s d'
   same : ∀ v w s d, W v s d = W w s d
   proposer : ∀ v s, Came s → Says False (W v s 4) (W v s 4) s
   voter : ∀ v s, Came s → Says True (W v s 3) (W v s 5) s
 
-variable {A : Set N4} {W : N4 → Nat → Nat → PayloadVotes N4 Nat}
+variable {A : Set N4} {W : Mail N4 Nat}
 
 /-! ## Blocks and votes -/
 
@@ -109,8 +110,8 @@ theorem knows : Knows (run A).has := ⟨fun _ t => has_finite t, fun _ _ => has_
 
 theorem look_eq (v s d t) (hd : 1 ≤ d) : (run A).look v s d t = full (votes A s) t :=
   congrArg (fun S => (⟨votes A s, S, t⟩ : Look N4 Pl)) (Set.ext fun x => ⟨fun h => h.1, fun hx => ⟨hx, by rw [show x.2 = top s from hx.2]; exact has_top (by omega), bot_le⟩⟩)
-theorem view_eq (v s) : (run A).view twoProposals v s = full (votes A s) (4 * s + 5) := by
-  have sub : Prod.snd '' (run A).taken twoProposals v s ⊆ votes A s := by
+theorem view_eq (v s) : (run A).view (taking W.lone) v s = full (votes A s) (4 * s + 5) := by
+  have sub : Prod.snd '' (run A).taken (taking W.lone) v s ⊆ votes A s := by
     rintro _ ⟨x, ⟨-, -, h⟩, rfl⟩
     exact h.elim id fun h => absurd h (by rw [show (run A).seen v s 5 = votes A s from rfl, twice_none]; exact id)
   unfold Run.view
@@ -144,8 +145,8 @@ theorem locks_low {v s} {X : Pl} (h : X ∈ (run A).mayBind (P A W) v s) : X ≤
   · obtain rfl : top j = Y := by change (if u ∈ A then some (top j) else none) = some Y at hY; split at hY; exacts [Option.some.inj hY, by cases hY]
     exact hX.trans (top_mono hj.le)
 
-theorem bound_side (v) {s} (h : Came s) : bound (run A) v s s := by
-  refine ⟨makes A s, Set.ext fun _ => ⟨fun h => h.2, fun h => ⟨by omega, h⟩⟩, ?_⟩
+theorem bound_side (F : Fair A W) (v) {s} (h : Came s) : bound (run A) W v s s := by
+  refine ⟨F.lone _ _, makes A s, Set.ext fun _ => ⟨fun h => h.2, fun h => ⟨by omega, h⟩⟩, ?_⟩
   have : side s = ⟨s, .paid⟩ := Place.ext rfl ((side_paid s).2 h)
   exact this ▸ (side_top s).le
 theorem settles (F : Fair A W) (v s) {t : Nat} : Settles id id (ready (run A) W) v s (full (votes A s) t) s ↔ (side s).payload = .paid := by
@@ -155,7 +156,7 @@ theorem settles (F : Fair A W) (v s) {t : Nat} : Settles id id (ready (run A) W)
     have h1 : ready (run A) W v s t s := h rfl
     unfold ready at h1
     split at h1
-    · rcases h1.1 with ⟨Q, h2, h3⟩ | h2
+    · rcases h1.1 with ⟨-, Q, h2, h3⟩ | h2
       · have h2 : Q ∈ (run A).received (s + 1) v := by rw [h2]; rfl
         obtain ⟨-, rfl⟩ := h2
         exact (has_below (t := 4 * (s + 1) + 1) _ (has_top (s := s + 1) (by omega)) _ h3).2 rfl |>.1
@@ -167,7 +168,7 @@ theorem settles (F : Fair A W) (v s) {t : Nat} : Settles id id (ready (run A) W)
     change ready (run A) W v s t s
     unfold ready
     split
-    · exact ⟨Or.inr (hp (by omega)), eq_true (bound_side (A := A) v h) ▸ F.voter v s h⟩
+    · exact ⟨Or.inr (hp (by omega)), eq_true (bound_side F v h) ▸ F.voter v s h⟩
     · exact ⟨hp (by omega), F.proposer v s h⟩
 
 /-! ## The head -/
@@ -228,7 +229,7 @@ theorem follows (F : Fair A W) : (run A).Follows (P A W) where
     exact has_top (by omega)
   votes s v _ := by
     refine ⟨side s, ?_, Or.inl ⟨makes A s, open_mem v s, rfl, rfl⟩, fun h => h.elim⟩
-    rw [show (run A).view (P A W).ballot v s = (run A).view twoProposals v s from rfl, view_eq]
+    rw [show (run A).view (P A W).ballot v s = (run A).view (taking W.lone) v s from rfl, view_eq]
     exact head F v s (by omega) le_rfl
   proposes s p Q h := by
     obtain ⟨-, h⟩ := h
@@ -271,17 +272,17 @@ theorem runs (F : Fair A W) : Runs 2 2 com id id (run A) W record (fun _ => none
   enough := by rw [show Nat.card N4 = 4 by simp]; exact F.most
 
 theorem leads (F : Fair A W) (s) : (outcome (P A W) (run A) W).onlyLeader s 0 (makes A s) :=
-  ⟨⟨Set.ext fun _ => ⟨fun h => h.2, fun h => ⟨by omega, h⟩⟩, fun _ _ _ h => h.2⟩, fun d _ _ v _ w _ _ => backed_of ((F.keeps v s d (d + 1) (by omega)).trans (F.same v w s (d + 1)).le)⟩
+  ⟨⟨Set.ext fun _ => ⟨fun h => h.2, fun h => ⟨by omega, h⟩⟩, fun _ _ _ h => h.2⟩, fun d _ _ v _ w _ _ => backed_of ((F.keeps v s d (d + 1) (by omega)).trans (F.same v w s (d + 1)).le), fun v _ => F.lone v _⟩
 theorem confirms (F : Fair A W) {v} (hv : v ∈ A) (s) : (run A).Confirms (P A W) v (s + 1) (top (s + 1)) :=
   (starts (runs F)).2 s 0 (makes A s) ⟨fun i _ _ => good F i, Nat.zero_le _, Or.inl rfl⟩ (leads F s) trivial (s + 1) (by omega) (fun i _ _ => good F i) v hv
 
 /-! ## All members say what is so -/
 
-@[expose] def said (_ : N4) (s _ : Nat) : PayloadVotes N4 Nat := {x | x.2 = (s, decide (Came s))}
+@[expose] def said : Mail N4 Nat := ⟨fun _ s _ => {x | x.2 = (s, decide (Came s))}, fun _ _ => True⟩
 
 theorem it_came {s} (h : Came s) (β : Prop) (v d d') : Says β (said v s d) (said v s d') s := by
-  have e : said v s d' = {x | x.2 = (s, true)} := by unfold said; rw [decide_eq_true h]
-  have e' : said v s d = {x | x.2 = (s, true)} := by unfold said; rw [decide_eq_true h]
+  have e : said v s d' = {x | x.2 = (s, true)} := by change {x : N4 × Nat × Bool | x.2 = (s, decide (Came s))} = _; rw [decide_eq_true h]
+  have e' : said v s d = {x | x.2 = (s, true)} := by change {x : N4 × Nat × Bool | x.2 = (s, decide (Came s))} = _; rw [decide_eq_true h]
   have tw : votedTwice {x : N4 × Nat × Bool | x.2 = (s, true)} = ∅ := Set.eq_empty_of_forall_notMem fun _ ⟨_, _, h1, h2, h3⟩ => h3 (h1.trans h2.symm)
   have hd : heard {x : N4 × Nat × Bool | x.2 = (s, true)} = Set.univ := Set.eq_univ_of_forall fun _ => ⟨_, rfl⟩
   unfold Says
@@ -296,6 +297,7 @@ theorem it_came {s} (h : Came s) (β : Prop) (v d d') : Says β (said v s d) (sa
     rw [this]; simp [hb]
 theorem fair : Fair Set.univ said where
   zero := trivial
+  lone _ _ := trivial
   most := by simp
   keeps _ _ _ _ _ := le_rfl
   same _ _ _ _ := rfl
@@ -316,7 +318,7 @@ Nodes 0 and 1 are honest. After 3 delays there are votes of 0, 1 and 2, all for 
 came. Then 2 and 3 say that it did not. -/
 
 @[expose] def half : Set N4 := {v | v.1 < 2}
-@[expose] def split (_ : N4) (s d : Nat) : PayloadVotes N4 Nat := {x | 3 ≤ d ∧ (x.1.1 ≤ 2 ∧ x.2 = (s, decide (Came s)) ∨ 5 ≤ d ∧ 2 ≤ x.1.1 ∧ x.2 = (s, false))}
+@[expose] def split : Mail N4 Nat := ⟨fun _ s d => {x | 3 ≤ d ∧ (x.1.1 ≤ 2 ∧ x.2 = (s, decide (Came s)) ∨ 5 ≤ d ∧ 2 ≤ x.1.1 ∧ x.2 = (s, false))}, fun _ _ => True⟩
 
 theorem ncard_eq (p : N4 → Prop) [DecidablePred p] : ({x | p x} : Set N4).ncard = (Finset.univ.filter p).card := by
   rw [Set.ncard_eq_toFinset_card']; congr 1; ext x; simp
@@ -348,6 +350,7 @@ theorem late_twice {s : Nat} : votedTwice {x : N4 × Nat × Bool | x.1.1 ≤ 2 �
 
 theorem fair_split : Fair half split where
   zero := by change 0 < 2; omega
+  lone _ _ := trivial
   most := by
     rw [show halfᶜ = {v : N4 | ¬ v.1 < 2} from rfl, ncard_eq]; decide
   keeps _ _ _ _ h _ hx := ⟨hx.1.trans h, hx.2.imp_right fun h1 => ⟨h1.1.trans h, h1.2⟩⟩
@@ -436,7 +439,7 @@ theorem ruleActs : RuleActs := by
   have h0 : (0 : N4) ∈ half := fair_split.zero
   refine ⟨N4, Nat, inferInstance, inferInstance, inferInstance, onP, com, id, id, run half, split, record, fun _ => none, K, half, members, runs fair_split, reports,
     fun s => ⟨good fair_split s, 0, makes half s, leads fair_split s⟩, 1, 0, makes half 1, 1, 0, h0, leads fair_split 1, rfl, Place.ext rfl ((side_paid 1).2 c1), ⟨2, ?_, ?_⟩, ⟨3, ?_, ?_⟩, not_said c1,
-    eq_true (bound_side (A := half) 0 c1) ▸ fair_split.voter 0 1 c1, rfl, confirms fair_split h0 1⟩
+    eq_true (bound_side fair_split 0 c1) ▸ fair_split.voter 0 1 c1, rfl, confirms fair_split h0 1⟩
   · rw [late_eq c1, late_twice]; rfl
   · rw [early_eq c1 (by omega) (by omega), early_twice]; exact id
   · rw [early_eq c1 (by omega) (by omega), early_heard]; exact fun h => absurd (show (3 : Nat) ≤ 2 from h) (by omega)

@@ -14,7 +14,7 @@ namespace Consensus.Layers.TodayEpbs
 open Chain Epbs Finality Framed Run Relation
 
 variable {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {onPayload : B → Prop} {k c : Nat} {committee : Nat → Set V} {slot rank : B → Nat}
-  {r : Run V (Place onPayload)} {W : V → Nat → Nat → PayloadVotes V B} {f : Record V (Place onPayload)} {justified : Place onPayload → Option (Nat × Place onPayload)}
+  {r : Run V (Place onPayload)} {W : Mail V B} {f : Record V (Place onPayload)} {justified : Place onPayload → Option (Nat × Place onPayload)}
   {K : V → Nat → Known (Place onPayload)} {honest : Set V} {M : Members V B}
 
 /-- **A member takes the side that has a majority.** -/

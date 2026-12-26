@@ -188,6 +188,7 @@ public import ConsensusLeanTest.Layers.Check.Asleep
 public import ConsensusLeanTest.Layers.Check.Chain
 public import ConsensusLeanTest.Layers.Check.ChainFacts
 public import ConsensusLeanTest.Layers.Check.EpbsClaims
+public import ConsensusLeanTest.Layers.Check.EpbsLone
 public import ConsensusLeanTest.Layers.Check.EpbsMembers
 public import ConsensusLeanTest.Layers.Check.EpbsRun
 public import ConsensusLeanTest.Layers.Check.EpbsWalk

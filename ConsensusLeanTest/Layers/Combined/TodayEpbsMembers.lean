@@ -42,12 +42,12 @@ structure Members (V B : Type) where
 section Rules
 
 variable (slot rank : B → Nat) (Φ : V → Nat → Limits (Place onPayload))
-  (r : Run V (Place onPayload)) (P : V → Nat → Nat → PayloadVotes V B)
+  (r : Run V (Place onPayload)) (P : Mail V B)
 
 /-- As `bound`, for the only block of slot `s` that `v` has at this time. A member looks a delay
-later than a voter, and can have got another proposal since. -/
+later than a voter, and can have got another block since. -/
 def boundAt (v : V) (s time : Nat) (b : B) : Prop :=
-  ∃ c, {d | slot d = s ∧ (⟨d, .open⟩ : Place onPayload) ∈ r.has v time} = {c} ∧
+  P.lone v time ∧ ∃ c, {d | slot d = s ∧ (⟨d, .open⟩ : Place onPayload) ∈ r.has v time} = {c} ∧
     (⟨b, .paid⟩ : Place onPayload) ≤ ⟨c, .open⟩
 
 /-- **A member of slot `s` takes the payload of `b`**, given votes of slot `s`. An older block is
@@ -57,7 +57,7 @@ def Weighs (v : V) (s : Nat) (S : Look V (Place onPayload)) (b : B) : Prop :=
   let g := plain rank Set.univ Set.univ s S
   (slot b + 1 = s → g.score ⟨b, .missed⟩ < g.score ⟨b, .paid⟩ ∨
     g.score ⟨b, .missed⟩ = g.score ⟨b, .paid⟩ ∧
-      Says (boundAt slot r v s S.time b) (P v (s - 1) 3) (P v (s - 1) 6) b) ∧
+      Says (boundAt slot r P v s S.time b) (P v (s - 1) 3) (P v (s - 1) 6) b) ∧
   (slot b + 1 ≠ s → g.counts ⟨b, .paid⟩ ∧ g.score ⟨b, .missed⟩ ≤ g.score ⟨b, .paid⟩)
 
 /-- **The head of a member** 2 delays after the start of slot `s`. The walk starts at its highest
@@ -94,7 +94,7 @@ def MembersAgree (o : Outcome V (Place onPayload)) (r : Run V (Place onPayload))
 
 /-- **The payload committee of slot `s` works**: more honest members are awake than there are other
 members that may vote, and their votes arrive within one delay. -/
-def Works (r : Run V (Place onPayload)) (P : V → Nat → Nat → PayloadVotes V B) (M : Members V B)
+def Works (r : Run V (Place onPayload)) (P : Mail V B) (M : Members V B)
     (s : Nat) : Prop :=
   (M.others s).ncard < (M.honest s).ncard ∧
     ∀ x ∈ M.honest s, ∀ v ∈ r.up s 3, (x, M.tells s x) ∈ P v s 3
@@ -104,7 +104,7 @@ have a sole honest proposer, and the payload committee of slot `s + 1` works. If
 have the payload of the first block `a` when they vote, the second proposer builds on this payload,
 and every awake node confirms it one slot after the block. -/
 def TimelyIn (G : Parts V (Place onPayload)) (r : Run V (Place onPayload))
-    (P : V → Nat → Nat → PayloadVotes V B) (M : Members V B)
+    (P : Mail V B) (M : Members V B)
     (o : Outcome V (Place onPayload) := outcome G r P) : Prop :=
   ∀ s p Q p' Q' a, o.GoodFrom 0 (s + 2) → o.onlyLeader s p Q → o.onlyLeader (s + 1) p' Q' →
     Q.block = ⟨a, .open⟩ → Works r P M (s + 1) →
@@ -115,7 +115,7 @@ def TimelyIn (G : Parts V (Place onPayload)) (r : Run V (Place onPayload))
 def MemberClaims (V B : Type) [PartialOrder B] [OrderBot B] (onPayload : B → Prop) (k c : Nat) :
     Prop :=
   ∀ (committee : Nat → Set V) (slot rank : B → Nat) (r : Run V (Place onPayload))
-    (P : V → Nat → Nat → PayloadVotes V B) (f : Record V (Place onPayload))
+    (P : Mail V B) (f : Record V (Place onPayload))
     (justified : Place onPayload → Option (Nat × Place onPayload))
     (K : V → Nat → Known (Place onPayload)) (honest : Set V) (M : Members V B),
       let Φ := fun v t => (K v t).limits f
@@ -133,7 +133,7 @@ every slot is good and has a sole honest proposer, and in some slot `s`
 * with the rule it votes for the proposal, and confirms it. -/
 def RuleActs : Prop := ∃ (V B : Type) (_ : Finite V) (_ : PartialOrder B) (_ : OrderBot B)
   (onPayload : B → Prop) (committee : Nat → Set V) (slot rank : B → Nat)
-  (r : Run V (Place onPayload)) (P : V → Nat → Nat → PayloadVotes V B)
+  (r : Run V (Place onPayload)) (P : Mail V B)
   (f : Record V (Place onPayload)) (justified : Place onPayload → Option (Nat × Place onPayload))
   (K : V → Nat → Known (Place onPayload)) (honest : Set V) (M : Members V B),
     let Φ := fun v t => (K v t).limits f
@@ -144,7 +144,7 @@ def RuleActs : Prop := ∃ (V B : Type) (_ : Finite V) (_ : PartialOrder B) (_ :
       o.onlyLeader s p Q ∧ slot a = s ∧ Q.parent = ⟨a, .paid⟩ ∧
       (∃ x ∈ votedTwice (P w s 5), x ∉ votedTwice (P w s 3)) ∧
       (∃ x, x ∉ heard (P w s 3) ∧ (x, a, false) ∈ P w s 5) ∧
-      ¬ Says False (P w s 3) (P w s 5) a ∧ Says (bound r w s a) (P w s 3) (P w s 5) a ∧
+      ¬ Says False (P w s 3) (P w s 5) a ∧ Says (bound r P w s a) (P w s 3) (P w s 5) a ∧
       r.vote (s + 1) w = Q.block ∧ r.Confirms G w (s + 1) Q.block
 
 end Consensus.Layers.TodayEpbs

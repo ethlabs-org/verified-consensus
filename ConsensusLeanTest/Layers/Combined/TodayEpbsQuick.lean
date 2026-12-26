@@ -26,24 +26,24 @@ open Chain Epbs Finality Framed TodayEpbs
 
 variable {V B : Type} [PartialOrder B] [OrderBot B] {onPayload : B → Prop}
 
-/-- What a node does with proposals, for a run `r` and the votes `P` of the payload committees. -/
+/-- What a node does with proposals, for a run `r` with the mail `P`. -/
 noncomputable abbrev votes (slot rank : B → Nat) (Φ : V → Nat → Limits (Place onPayload))
-    (r : Run V (Place onPayload)) (P : V → Nat → Nat → PayloadVotes V B) :
+    (r : Run V (Place onPayload)) (P : Mail V B) :
     Ballot V (Place onPayload) :=
-  ballot slot rank (ready r P) Φ (r.view twoProposals)
+  ballot slot rank (ready r P) Φ P.lone (r.view (taking P.lone))
 
 /-- **The protocol**: that of `Combined/TodayEpbs` with the early confirmations `q`. An optimistic
 lock expires like any fast lock. -/
 noncomputable def protocol (slot rank : B → Nat) (k c : Nat) (committee : Nat → Set V)
     (Φ : V → Nat → Limits (Place onPayload)) (r : Run V (Place onPayload))
-    (P : V → Nat → Nat → PayloadVotes V B) (q : Quick V (Place onPayload)) :
+    (P : Mail V B) (q : Quick V (Place onPayload)) :
     Parts V (Place onPayload) :=
   (count slot rank (ready r P) Φ (domain r)).withQuick
     (Today.locks (fun _ A => A.ncard) committee k c) Φ (addsUp k c) q (votes slot rank Φ r P)
 
 /-- **A run of the level.** -/
 structure Runs (k c : Nat) (committee : Nat → Set V) (slot rank : B → Nat)
-    (r : Run V (Place onPayload)) (P : V → Nat → Nat → PayloadVotes V B)
+    (r : Run V (Place onPayload)) (P : Mail V B)
     (f : Record V (Place onPayload))
     (justified : Place onPayload → Option (Nat × Place onPayload))
     (K : V → Nat → Known (Place onPayload)) (honest : Set V) (q : Quick V (Place onPayload)) :
@@ -66,7 +66,7 @@ structure Runs (k c : Nat) (committee : Nat → Set V) (slot rank : B → Nat)
 must reach the others, and for progress the votes of the payload committee too. -/
 def Claims (V B : Type) [PartialOrder B] [OrderBot B] (onPayload : B → Prop) (k c : Nat) : Prop :=
   ∀ (committee : Nat → Set V) (slot rank : B → Nat) (r : Run V (Place onPayload))
-    (P : V → Nat → Nat → PayloadVotes V B) (f : Record V (Place onPayload))
+    (P : Mail V B) (f : Record V (Place onPayload))
     (justified : Place onPayload → Option (Nat × Place onPayload))
     (K : V → Nat → Known (Place onPayload)) (honest : Set V) (q : Quick V (Place onPayload)),
       let G := protocol slot rank k c committee (fun v t => (K v t).limits f) r P q
@@ -79,7 +79,7 @@ def Claims (V B : Type) [PartialOrder B] [OrderBot B] (onPayload : B → Prop) (
 def MemberClaims (V B : Type) [PartialOrder B] [OrderBot B] (onPayload : B → Prop) (k c : Nat) :
     Prop :=
   ∀ (committee : Nat → Set V) (slot rank : B → Nat) (r : Run V (Place onPayload))
-    (P : V → Nat → Nat → PayloadVotes V B) (f : Record V (Place onPayload))
+    (P : Mail V B) (f : Record V (Place onPayload))
     (justified : Place onPayload → Option (Nat × Place onPayload))
     (K : V → Nat → Known (Place onPayload)) (honest : Set V) (q : Quick V (Place onPayload))
     (M : Members V B),
@@ -93,7 +93,7 @@ def MemberClaims (V B : Type) [PartialOrder B] [OrderBot B] (onPayload : B → P
 `s + 1` all nodes confirm the payload of the block `a` of slot `s` early. No count did so before. -/
 def PaidEarly : Prop := ∃ (V B : Type) (_ : Finite V) (_ : PartialOrder B) (_ : OrderBot B)
   (onPayload : B → Prop) (committee : Nat → Set V) (slot rank : B → Nat)
-  (r : Run V (Place onPayload)) (P : V → Nat → Nat → PayloadVotes V B)
+  (r : Run V (Place onPayload)) (P : Mail V B)
   (f : Record V (Place onPayload)) (justified : Place onPayload → Option (Nat × Place onPayload))
   (K : V → Nat → Known (Place onPayload)) (honest : Set V) (q : Quick V (Place onPayload)),
     let G := protocol slot rank 2 2 committee (fun v t => (K v t).limits f) r P q

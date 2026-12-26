@@ -15,14 +15,15 @@ are used as they are, on the places of `Epbs/Blocks`. What changes:
   for an older one the votes do (`Settles`).
 * **A voter** takes the payload of that last block only if it came in time, or if the proposal is on
   it (`ready`).
+* **A second block of the slot**, even one that the node cannot take, cancels the proposal
+  (`Mail.lone`). The voter takes no votes from it, and does not take the payload for its sake.
 * **A vote** never leaves the payload of an older block open (`ballot`).
 
 The rules are those of the Lean specification of ePBS Goldilocks. The draft specification decides
 otherwise for some orders in which blocks and payloads arrive.
 
 Left out: builders, bids and payments, and whether a payload is valid. How the payload committee
-votes is in `Combined/TodayEpbsMembers`. A proposal that a node cannot check yet is not received
-here. -/
+votes is in `Combined/TodayEpbsMembers`. -/
 
 namespace Consensus.Layers.TodayEpbs
 
@@ -34,6 +35,16 @@ variable {V B : Type} [PartialOrder B] [OrderBot B] {onPayload : B → Prop}
 
 /-- A vote of the payload committee names a block, and says whether its payload came. -/
 abbrev PayloadVotes (V B : Type) := Votes V (B × Bool)
+
+/-- **What a node gets besides blocks and votes.** -/
+structure Mail (V B : Type) where
+  /-- The votes of the payload committee of slot `s` that a node has after `d` delays. -/
+  votes : V → (s d : Nat) → PayloadVotes V B
+  /-- By this time the node has got at most one signed block of the slot. It notes a second one when
+  it comes, also if it never takes this block. -/
+  lone : V → (time : Nat) → Prop
+
+instance : CoeFun (Mail V B) fun _ => V → (s d : Nat) → PayloadVotes V B := ⟨Mail.votes⟩
 
 /-- The members that count for a side: those with a vote for it, and those that voted twice. -/
 def favoured (now : PayloadVotes V B) (side : Set (B × Bool)) : Set V :=
@@ -92,48 +103,57 @@ noncomputable def count : Count V (Place onPayload) :=
     heads := fun v s locks S => {H | let L := forHead Φ dom v s S.time
       (guide slot rank came v L.cross L.stop s S).IsEnd (insert L.root locks) H} }
 
+/-- **Votes from a proposal** count as before, but only if the voter got no other block of the slot
+(`Mail.lone`). -/
+def taking (lone : V → (time : Nat) → Prop) : Ballot V (Place onPayload) :=
+  { twoProposals with takes := fun s v S => {Q | S = {Q} ∧ lone v (4 * s + 1)} }
+
 /-- **Two proposals**, as before. If no proposal sits on the head, a voter votes for its head, and
 settles the payload of this block. The walk has done so, unless it ended at a lock beyond which it
 may not go. `view v s` are the votes that `v` uses. -/
-noncomputable def ballot (view : V → Nat → Look V (Place onPayload)) : Ballot V (Place onPayload) :=
-  { twoProposals with
+noncomputable def ballot (lone : V → (time : Nat) → Prop)
+    (view : V → Nat → Look V (Place onPayload)) : Ballot V (Place onPayload) :=
+  { taking lone with
     picks := fun s v S H X => (∃ Q ∈ S, Q.parent = H ∧ X = Q.block) ∨ (∀ Q ∈ S, Q.parent ≠ H) ∧
       (guide slot rank came v {D ∈ (Φ v (4 * (s - 1) + 5)).cross | D.payload ≠ .open} Set.univ
         (s - 1) (view v (s - 1))).IsEnd {H} X }
 
 /-- **The protocol of the chain.** The locks are those of `Combined/Today`. -/
 noncomputable def goldilocks (k c : Nat) (committee : Nat → Set V)
-    (view : V → Nat → Look V (Place onPayload)) : Parts V (Place onPayload) :=
+    (lone : V → (time : Nat) → Prop) (view : V → Nat → Look V (Place onPayload)) :
+    Parts V (Place onPayload) :=
   (count slot rank came Φ dom).with ((Today.locks (fun _ A => A.ncard) committee k c).within Φ)
-    (ballot slot rank came Φ view)
+    (ballot slot rank came Φ lone view)
 
 end Rules
 
 /-! ## The rules for a run -/
 
-/-- The only proposal that `v` received in slot `s + 1` is on the payload of `b`. -/
-def bound (r : Run V (Place onPayload)) (v : V) (s : Nat) (b : B) : Prop :=
-  ∃ Q, r.received (s + 1) v = {Q} ∧ ⟨b, .paid⟩ ≤ Q.block
+/-- The only proposal that `v` received in slot `s + 1` is on the payload of `b`, and `v` got no
+other block of that slot. -/
+def bound (r : Run V (Place onPayload)) (P : Mail V B) (v : V) (s : Nat) (b : B) : Prop :=
+  P.lone v (4 * s + 5) ∧ ∃ Q, r.received (s + 1) v = {Q} ∧ ⟨b, .paid⟩ ≤ Q.block
 
 /-- **The payload of `b`, a block of slot `s`, came**, for a voter of slot `s + 1`: the proposal is
 on it, or the node had it 3 delays after the start of slot `s`; and the committee says so, cut at
 that time. A proposer knows no proposal, and uses all that it has. `P v s d` are the votes of the
 payload committee of slot `s` that `v` has after `d` delays. -/
-def ready (r : Run V (Place onPayload)) (P : V → Nat → Nat → PayloadVotes V B) (v : V)
+def ready (r : Run V (Place onPayload)) (P : Mail V B) (v : V)
     (s time : Nat) (b : B) : Prop :=
-  if time = 4 * s + 5 then (bound r v s b ∨ ⟨b, .paid⟩ ∈ r.has v (4 * s + 3)) ∧
-    Says (bound r v s b) (P v s 3) (P v s 5) b
+  if time = 4 * s + 5 then (bound r P v s b ∨ ⟨b, .paid⟩ ∈ r.has v (4 * s + 3)) ∧
+    Says (bound r P v s b) (P v s 3) (P v s 5) b
   else ⟨b, .paid⟩ ∈ r.has v (4 * s + 4) ∧ Says False (P v s 4) (P v s 4) b
 
 /-- **The vote domain**, as before. With a block it has the place without the payload. -/
 def domain (r : Run V (Place onPayload)) (v : V) (s : Nat) : Set (Place onPayload) :=
   r.domain v s ∪ {X | X.payload = .missed ∧ ⟨X.block, .open⟩ ∈ r.domain v s}
 
-/-- The protocol for a run `r` and the votes `P` of the payload committees. -/
+/-- The protocol for a run `r` with the mail `P`. -/
 noncomputable def protocol (slot rank : B → Nat) (k c : Nat) (committee : Nat → Set V)
     (Φ : V → Nat → Limits (Place onPayload)) (r : Run V (Place onPayload))
-    (P : V → Nat → Nat → PayloadVotes V B) : Parts V (Place onPayload) :=
-  goldilocks slot rank (ready r P) Φ (domain r) k c committee (r.view twoProposals)
+    (P : Mail V B) : Parts V (Place onPayload) :=
+  goldilocks slot rank (ready r P) Φ (domain r) k c committee P.lone
+    (r.view (taking P.lone))
 
 /-- **What places are**, for a run and finality. -/
 structure Placed (slot : B → Nat) (r : Run V (Place onPayload)) (f : Record V (Place onPayload))
@@ -159,7 +179,7 @@ structure Placed (slot : B → Nat) (r : Run V (Place onPayload)) (f : Record V 
 for finality at a time. -/
 structure RunsOf (G : Parts V (Place onPayload))
     (locked : V → (time : Nat) → Place onPayload → Prop) (slot rank : B → Nat)
-    (r : Run V (Place onPayload)) (P : V → Nat → Nat → PayloadVotes V B)
+    (r : Run V (Place onPayload)) (P : Mail V B)
     (f : Record V (Place onPayload))
     (justified : Place onPayload → Option (Nat × Place onPayload))
     (K : V → Nat → Known (Place onPayload)) (honest : Set V) : Prop where
@@ -174,7 +194,7 @@ structure RunsOf (G : Parts V (Place onPayload))
 
 /-- **A run of the level.** -/
 abbrev Runs (k c : Nat) (committee : Nat → Set V) (slot rank : B → Nat)
-    (r : Run V (Place onPayload)) (P : V → Nat → Nat → PayloadVotes V B)
+    (r : Run V (Place onPayload)) (P : Mail V B)
     (f : Record V (Place onPayload))
     (justified : Place onPayload → Option (Nat × Place onPayload))
     (K : V → Nat → Known (Place onPayload)) (honest : Set V) : Prop :=
@@ -184,20 +204,23 @@ abbrev Runs (k c : Nat) (committee : Nat → Set V) (slot rank : B → Nat)
 /-! ## The claims -/
 
 /-- The votes of the payload committee of slot `s` go round within one delay, like other votes. -/
-def Passed (r : Run V (Place onPayload)) (P : V → Nat → Nat → PayloadVotes V B) (s : Nat) :
+def Passed (r : Run V (Place onPayload)) (P : Mail V B) (s : Nat) :
     Prop :=
   ∀ d, 3 ≤ d → d ≤ 4 → ∀ v ∈ r.up s d, ∀ w ∈ r.up s (d + 1),
     (d = 4 → w ∉ r.early (s + 1)) → Backed (P v s d) (P w s (d + 1))
 
 /-- **The outcome `o` of the chain, for ePBS.** For progress the votes of the payload committee have
-to go round too. Safety, outages and finality ask nothing of them. -/
+to go round too, and no voter gets a second block of the slot. The link to the nodes has to prove
+this: a sole honest proposer signs one block, and nobody can sign in its name. Safety, outages and
+finality ask neither. -/
 def heeding (o : Outcome V (Place onPayload)) (r : Run V (Place onPayload))
-    (P : V → Nat → Nat → PayloadVotes V B) : Outcome V (Place onPayload) :=
-  { o with onlyLeader := fun s p Q => o.onlyLeader s p Q ∧ Passed r P s }
+    (P : Mail V B) : Outcome V (Place onPayload) :=
+  { o with onlyLeader := fun s p Q => o.onlyLeader s p Q ∧ Passed r P s ∧
+    ∀ v ∈ r.voters (s + 1), P.lone v (4 * s + 5) }
 
 /-- **The outcome of the level.** -/
 abbrev outcome (G : Parts V (Place onPayload)) (r : Run V (Place onPayload))
-    (P : V → Nat → Nat → PayloadVotes V B) : Outcome V (Place onPayload) :=
+    (P : Mail V B) : Outcome V (Place onPayload) :=
   heeding (r.outcome G) r P
 
 /-- **A payload gets in**, from a good start. Nothing is claimed about recovery, as in
@@ -206,7 +229,7 @@ proposes, it has the payload of the first block `a`, and of the payload committe
 it that the payload came than not. Then it builds on the payload, and every awake node confirms the
 payload one slot after the block. -/
 def PayloadIn (G : Parts V (Place onPayload)) (r : Run V (Place onPayload))
-    (P : V → Nat → Nat → PayloadVotes V B) (o : Outcome V (Place onPayload) := outcome G r P) :
+    (P : Mail V B) (o : Outcome V (Place onPayload) := outcome G r P) :
     Prop :=
   ∀ s p Q p' Q' a, o.GoodFrom 0 (s + 2) → o.onlyLeader s p Q →
     o.onlyLeader (s + 1) p' Q' → Q.block = ⟨a, .open⟩ → ready r P p' (s + 1) (4 * (s + 1) + 4) a →
@@ -217,7 +240,7 @@ safe and survives an outage like a block, and so is the decision to go on withou
 get in. -/
 def Claims (V B : Type) [PartialOrder B] [OrderBot B] (onPayload : B → Prop) (k c : Nat) : Prop :=
   ∀ (committee : Nat → Set V) (slot rank : B → Nat) (r : Run V (Place onPayload))
-    (P : V → Nat → Nat → PayloadVotes V B) (f : Record V (Place onPayload))
+    (P : Mail V B) (f : Record V (Place onPayload))
     (justified : Place onPayload → Option (Nat × Place onPayload))
     (K : V → Nat → Known (Place onPayload)) (honest : Set V),
       Runs k c committee slot rank r P f justified K honest →
@@ -231,7 +254,7 @@ the votes for `a`, and that of block `b` never comes. The chain goes on with the
 the second, and all nodes confirm both decisions. -/
 def BothOccur : Prop := ∃ (V B : Type) (_ : Finite V) (_ : PartialOrder B) (_ : OrderBot B)
   (onPayload : B → Prop) (committee : Nat → Set V) (slot rank : B → Nat)
-  (r : Run V (Place onPayload)) (P : V → Nat → Nat → PayloadVotes V B)
+  (r : Run V (Place onPayload)) (P : Mail V B)
   (f : Record V (Place onPayload)) (justified : Place onPayload → Option (Nat × Place onPayload))
   (K : V → Nat → Known (Place onPayload)),
     let G := protocol slot rank 2 2 committee (fun v t => (K v t).limits f) r P
@@ -241,6 +264,24 @@ def BothOccur : Prop := ∃ (V B : Type) (_ : Finite V) (_ : PartialOrder B) (_ 
       (∀ v, ⟨a, .open⟩ ∈ r.has v (4 * slot a + 1) ∧ ⟨a, .paid⟩ ∉ r.has v (4 * slot a + 1)) ∧
       (∀ v t, ⟨b, .paid⟩ ∉ r.has v t) ∧ ∃ s, ∀ v, r.Confirms G v s ⟨a, .paid⟩ ∧
         r.Confirms G v s ⟨b, .missed⟩
+
+/-- **A second block changes a vote, also if the voter never takes it.** There is a run in which
+every slot is good, and in some slot `s + 1`
+* a voter receives one proposal, which is on the payload of block `a` of slot `s`;
+* it has this payload, and if it favoured the proposal, the committee would say that it came;
+* but it got a second block of the slot. So it does not favour the proposal, votes to go on without
+  the payload, and confirms this. -/
+def LoneActs : Prop := ∃ (V B : Type) (_ : Finite V) (_ : PartialOrder B) (_ : OrderBot B)
+  (onPayload : B → Prop) (committee : Nat → Set V) (slot rank : B → Nat)
+  (r : Run V (Place onPayload)) (P : Mail V B) (f : Record V (Place onPayload))
+  (justified : Place onPayload → Option (Nat × Place onPayload))
+  (K : V → Nat → Known (Place onPayload)) (honest : Set V),
+    let G := protocol slot rank 2 2 committee (fun v t => (K v t).limits f) r P
+    Runs 2 2 committee slot rank r P f justified K honest ∧ (∀ s, (outcome G r P).good s) ∧
+    ∃ s Q a, ∃ w ∈ r.voters (s + 1), slot a = s ∧ Q.parent = ⟨a, .paid⟩ ∧
+      r.received (s + 1) w = {Q} ∧ ¬ P.lone w (4 * s + 5) ∧ ⟨a, .paid⟩ ∈ r.has w (4 * s + 3) ∧
+      Says True (P w s 3) (P w s 5) a ∧ ¬ Says False (P w s 3) (P w s 5) a ∧
+      r.vote (s + 1) w = ⟨a, .missed⟩ ∧ r.Confirms G w (s + 1) ⟨a, .missed⟩
 
 end Consensus.Layers.TodayEpbs
 end

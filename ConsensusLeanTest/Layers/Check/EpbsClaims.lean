@@ -20,17 +20,17 @@ namespace Consensus.Layers.TodayEpbs
 open Chain Epbs Finality Framed Run Relation
 
 variable {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {onPayload : B → Prop} {k c : Nat} {committee : Nat → Set V} {slot rank : B → Nat}
-  {r : Run V (Place onPayload)} {W : V → Nat → Nat → PayloadVotes V B} {f : Record V (Place onPayload)} {justified : Place onPayload → Option (Nat × Place onPayload)}
+  {r : Run V (Place onPayload)} {W : Mail V B} {f : Record V (Place onPayload)} {justified : Place onPayload → Option (Nat × Place onPayload)}
   {K : V → Nat → Known (Place onPayload)} {honest : Set V}
 
 /-- The limits of the nodes. -/
 abbrev lim (f : Record V (Place onPayload)) (K : V → Nat → Known (Place onPayload)) (v : V) (t : Nat) : Limits (Place onPayload) := (K v t).limits f
 /-- The level. -/
 noncomputable abbrev lev (slot rank : B → Nat) (k c : Nat) (committee : Nat → Set V) (f : Record V (Place onPayload)) (K : V → Nat → Known (Place onPayload)) (r : Run V (Place onPayload))
-    (W : V → Nat → Nat → PayloadVotes V B) : Parts V (Place onPayload) := protocol slot rank k c committee (lim f K) r W
+    (W : Mail V B) : Parts V (Place onPayload) := protocol slot rank k c committee (lim f K) r W
 /-- The guide of a node that uses votes `S` of slot `s`. -/
 noncomputable abbrev Go (slot rank : B → Nat) (f : Record V (Place onPayload)) (K : V → Nat → Known (Place onPayload)) (r : Run V (Place onPayload))
-    (W : V → Nat → Nat → PayloadVotes V B) (v : V) (s : Nat) (S : Look V (Place onPayload)) : Guide (Place onPayload) :=
+    (W : Mail V B) (v : V) (s : Nat) (S : Look V (Place onPayload)) : Guide (Place onPayload) :=
   let L := forHead (lim f K) (domain r) v s S.time
   guide slot rank (ready r W) v L.cross L.stop s S
 
@@ -49,15 +49,16 @@ theorem locks_ok : let Λ : Locks V (Place onPayload) := Today.locks (ncards V) 
   ⟨h.1, ⟨fun v s S L => ⟨highestUpTo_le _ _, (h.2.1.1 v s S L).2⟩, fun v s L => ⟨highestUpTo_le _ _, (h.2.1.2 v s L).2⟩⟩, h.2.2.1⟩
 
 omit [Finite V] in
-theorem balloting : Balloting (lev slot rank k c committee f K r W).ballot where
-  builds := (TwoProposers.twoProposalsOk V (Place onPayload)).1.builds
-  among := (TwoProposers.twoProposalsOk V (Place onPayload)).1.among
-  takes := (TwoProposers.twoProposalsOk V (Place onPayload)).1.takes
-  up := by
-    rintro s v S H X hQ (⟨Q, hS, rfl, rfl⟩ | ⟨-, Y, hY, hw, -⟩)
-    · exact (hQ Q hS).le
-    · obtain rfl : Y = H := hY.1
-      exact walk_le hw
+/-- A vote does not go below the head. -/
+theorem picks_up {s v S H X} (hQ : ∀ Q ∈ S, Q.parent < Q.block) : (lev slot rank k c committee f K r W).ballot.picks s v S H X → H ≤ X := by
+  rintro (⟨Q, hS, rfl, rfl⟩ | ⟨-, Y, hY, hw, -⟩)
+  · exact (hQ Q hS).le
+  · obtain rfl : Y = H := hY.1
+    exact walk_le hw
+omit [Finite V] in
+/-- Votes are taken from received proposals. -/
+theorem takes_among {s v S Q} (h : Q ∈ (lev slot rank k c committee f K r W).ballot.takes s v S) : Q ∈ S := by
+  rw [h.1]; rfl
 
 section
 variable (R : Runs k c committee slot rank r W f justified K honest)
@@ -97,7 +98,7 @@ omit [Finite V] in
 theorem view_fits {v s} : ∀ x X, (x, X) ∈ (r.view (lev slot rank k c committee f K r W).ballot v s).all → X.Fits slot s := by
   rintro x X (h | ⟨⟨Q, y⟩, ⟨h1, h2, -⟩, rfl⟩)
   · exact R.placed.fits v s 3 x X h
-  · exact R.placed.listed s v Q (balloting.among _ _ _ h1) x X h2
+  · exact R.placed.listed s v Q (takes_among h1) x X h2
 
 /-- A block that no lock is against is on one chain with every root until the count. -/
 theorem root_chain {s C} (hu : r.Uncontested (lev slot rank k c committee f K r W) (s + 1) C) (v) {t} (ht : t ≤ 4 * s + 6) : OneChain C (lim f K v t).root := by
@@ -154,7 +155,7 @@ omit [Finite V] in
 /-- A voter's vote extends its head. -/
 theorem vote_up {s w} (hw : w ∈ r.voters (s + 1)) : ∃ H, r.Head (lev slot rank k c committee f K r W) w s (r.view (lev slot rank k c committee f K r W).ballot w s) H ∧ H ≤ r.vote (s + 1) w :=
   have ⟨H, hH, hp, _⟩ := R.chain.votes s w hw
-  ⟨H, hH, balloting.up _ _ _ _ _ (fun Q hQ => (R.chain.onParent _ _ Q hQ.1).1) hp⟩
+  ⟨H, hH, picks_up (fun Q hQ => (R.chain.onParent _ _ Q hQ.1).1) hp⟩
 
 theorem found_maj {v s C} (h : ∃ X, r.result v s = some X ∧ C ≤ X) : v ∈ r.awake s ∧ Majority (ncards V) s (r.look v s 2 (4 * s + 6)).resolved (r.seen v s 6) C := by
   obtain ⟨R', hR, hC⟩ := h
@@ -210,10 +211,9 @@ theorem side_iff {v s} {S : Look V (Place onPayload)} {Y D : Place onPayload} (h
 
 /-- **A sole proposer and a voter find the same head**, for any locks that everybody follows. -/
 theorem leader_walk {s p Q} (hs : r.Good (lev slot rank k c committee f K r W).toCount s) (hL : r.LocksFollowed (lev slot rank k c committee f K r W) s) (hl : r.OnlyLeader s p Q) (hW : Passed r W s)
-    {w} (hws : w ∈ r.up s 5) (he : w ∉ r.early (s + 1)) : r.received (s + 1) w = {Q} ∧ Q.block ∈ (lev slot rank k c committee f K r W).enters w s ∧
+    {w} (hlone : W.lone w (4 * s + 5)) (hws : w ∈ r.up s 5) (he : w ∉ r.early (s + 1)) : r.received (s + 1) w = {Q} ∧ Q.block ∈ (lev slot rank k c committee f K r W).enters w s ∧
       ∀ H, r.Head (lev slot rank k c committee f K r W) w s (r.view (lev slot rank k c committee f K r W).ballot w s) H → H = Q.parent := by
   obtain ⟨hlead, honly⟩ := hl
-  have hb : Balloting (lev slot rank k c committee f K r W).ballot := balloting
   obtain ⟨hp, hlt, hD, H, hH, hbd⟩ := R.chain.proposes s p Q (hlead ▸ rfl)
   rw [hD] at hH
   replace hbd : Q.parent = H := hbd
@@ -251,7 +251,7 @@ theorem leader_walk {s p Q} (hs : r.Good (lev slot rank k c committee f K r W).t
   have hrec : r.received (s + 1) w = {Q} := (honly w hws).antisymm (Set.singleton_subset_iff.2
     (hs.proposal (p, Q) (hlead ▸ rfl) w hws he (hroot.trans hlt.le)))
   have hQ : Q ∈ r.received (s + 1) w := hrec ▸ rfl
-  have al := leader_view h hb hs hp hD hws he hrec
+  have al := leader_view_of h hs hp hD hws he hrec (Set.ext fun Q' => ⟨fun h => (Set.singleton_eq_singleton_iff.1 h.1).symm, fun h => ⟨congrArg _ (show Q' = Q from h).symm, hlone⟩⟩)
   have hHQ : H ≤ Q.block := hbd.ge.trans hlt.le
   obtain ⟨X, hX, h1, h2⟩ := hH
   have e1 : forHead (lim f K) (domain r) p s S.time = lim f K p (4 * s + 4) := forHead_propose
@@ -326,9 +326,9 @@ theorem leader_walk {s p Q} (hs : r.Good (lev slot rank k c committee f K r W).t
         rw [e1]
         have h4 : (⟨D.block, .paid⟩ : Place onPayload) ∈ (lim f K p (4 * s + 4)).stop := same_stop R hYs hYpaid (is_open e).1.symm (paidHas h3)
         exact ⟨h4.2.1, _, h4, le_rfl⟩) (by rw [e1]; exact hYs)
-    have hbound : bound r w s D.block ↔ D.payload = .paid := by
-      have h3 : bound r w s D.block ↔ (⟨D.block, .paid⟩ : Place onPayload) ≤ Q.block :=
-        ⟨fun ⟨Q', h4, h5⟩ => by rw [hrec] at h4; exact (Set.singleton_eq_singleton_iff.1 h4) ▸ h5, fun h4 => ⟨Q, hrec, h4⟩⟩
+    have hbound : bound r W w s D.block ↔ D.payload = .paid := by
+      have h3 : bound r W w s D.block ↔ (⟨D.block, .paid⟩ : Place onPayload) ≤ Q.block :=
+        ⟨fun ⟨_, Q', h4, h5⟩ => by rw [hrec] at h4; exact (Set.singleton_eq_singleton_iff.1 h4) ▸ h5, fun h4 => ⟨hlone, Q, hrec, h4⟩⟩
       rw [h3]
       refine ⟨fun h4 => ?_, fun h4 => by rw [← h4]; exact hDH.trans hHQ⟩
       by_contra h5
@@ -342,7 +342,7 @@ theorem leader_walk {s p Q} (hs : r.Good (lev slot rank k c committee f K r W).t
           refine (show _ ↔ ready r W p s S.time D.block from ⟨fun h => h.1 hsl, fun h => ⟨fun _ => h, fun h1 => absurd hsl h1⟩⟩).trans ?_
           unfold ready
           rw [ite_eq_right (show S.time ≠ 4 * s + 5 from Nat.ne_of_lt (Nat.lt_succ_self _))]
-        have e4 : Settles slot rank (ready r W) w s (r.view (lev slot rank k c committee f K r W).ballot w s) D.block ↔ (bound r w s D.block ∨ (⟨D.block, .paid⟩ : Place onPayload) ∈ r.has w (4 * s + 3)) ∧ Says (bound r w s D.block) (W w s 3) (W w s 5) D.block := by
+        have e4 : Settles slot rank (ready r W) w s (r.view (lev slot rank k c committee f K r W).ballot w s) D.block ↔ (bound r W w s D.block ∨ (⟨D.block, .paid⟩ : Place onPayload) ∈ r.has w (4 * s + 3)) ∧ Says (bound r W w s D.block) (W w s 3) (W w s 5) D.block := by
           refine (show _ ↔ ready r W w s (4 * s + 5) D.block from ⟨fun h => h.1 hsl, fun h => ⟨fun _ => h, fun h1 => absurd hsl h1⟩⟩).trans ?_
           unfold ready
           rw [ite_eq_left rfl]
@@ -352,7 +352,7 @@ theorem leader_walk {s p Q} (hs : r.Good (lev slot rank k c committee f K r W).t
         rw [hside, e3] at hbound
         rw [e3]
         by_cases hhas : (⟨D.block, .paid⟩ : Place onPayload) ∈ r.has p (4 * s + 4)
-        · have h5 := says_agree b1 b2 D.block (bound r w s D.block) (hbound.trans (and_iff_right hhas))
+        · have h5 := says_agree b1 b2 D.block (bound r W w s D.block) (hbound.trans (and_iff_right hhas))
           rw [h5, hbound]
           exact ⟨fun h => h.2, fun h => ⟨Or.inl h, h⟩⟩
         · refine ⟨fun ⟨h5, _⟩ => ?_, fun h5 => absurd h5.1 hhas⟩
@@ -370,7 +370,7 @@ theorem leader_walk {s p Q} (hs : r.Good (lev slot rank k c committee f K r W).t
     exact ⟨⟨Y.block, .missed⟩, by rw [show Y = ⟨Y.block, .open⟩ from Place.ext rfl hp]; exact open_cover (by decide), by rw [e1]; exact missed hMY hYs (Place.ext rfl hp), fun _ => (side_counts (by simp)).2 (Nat.lt_succ_of_le hle)⟩
 
 /-- **Voters vote for the proposal of a sole honest proposer.** -/
-theorem exact_vote {s p Q} (hs : r.Good (lev slot rank k c committee f K r W).toCount s) (hL : r.LocksFollowed (lev slot rank k c committee f K r W) s) (hl : r.OnlyLeader s p Q ∧ Passed r W s) :
+theorem exact_vote {s p Q} (hs : r.Good (lev slot rank k c committee f K r W).toCount s) (hL : r.LocksFollowed (lev slot rank k c committee f K r W) s) (hl : r.OnlyLeader s p Q ∧ Passed r W s ∧ ∀ v ∈ r.voters (s + 1), W.lone v (4 * s + 5)) :
     ∀ w ∈ r.voters (s + 1), r.vote (s + 1) w = Q.block := by
   intro w hw
   have hws := R.chain.joined s hw
@@ -378,12 +378,12 @@ theorem exact_vote {s p Q} (hs : r.Good (lev slot rank k c committee f K r W).to
   by_cases he : w ∈ r.early (s + 1)
   · obtain ⟨Q', hQ', hv⟩ := hea he
     rw [hv, hl.1.2 w hws hQ']
-  obtain ⟨hrec, hent, hsame⟩ := leader_walk R hs hL hl.1 hl.2 hws he
+  obtain ⟨hrec, hent, hsame⟩ := leader_walk R hs hL hl.1 hl.2.1 (hl.2.2 w hw) hws he
   rcases hpk with ⟨Q', hQ', -, hv⟩ | ⟨hno, -⟩
   · rw [hv, hl.1.2 w hws hQ'.1]
   · exact absurd (hsame H hH).symm (hno Q ⟨hrec ▸ rfl, hent⟩)
 
-theorem facts : Facts r (lev slot rank k c committee f K r W) (r.Good (lev slot rank k c committee f K r W).toCount) (fun s p Q => r.OnlyLeader s p Q ∧ Passed r W s) r.awake where
+theorem facts : Facts r (lev slot rank k c committee f K r W) (r.Good (lev slot rank k c committee f K r W).toCount) (fun s p Q => r.OnlyLeader s p Q ∧ Passed r W s ∧ ∀ v ∈ r.voters (s + 1), W.lone v (4 * s + 5)) r.awake where
   awake_up _ _ h := h
   onTime _ hs := hs.toOnTime
   there s g i hi x hx v hv hr := by

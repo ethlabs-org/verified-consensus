@@ -334,13 +334,13 @@ theorem lock0 (h : r.Follows P) (c : r.Counted P) (q : r.Reading P) (hl : r.Rest
   · exact follow0 h c q hl hb t hs i (by omega) hM
 
 /-- A voter whose only proposal is that of an awake proposer uses votes that count the same as those of the proposer, for the blocks that neither root is against. -/
-theorem leader_view (h : r.Follows P) (hb : Balloting P.ballot) {s : Nat} (hg : r.Good P.toCount s) {p w : V} {Q : Proposal V B} (hp : p ∈ r.up s 4) (hD : Q.votes = r.look p s 4 (4 * s + 4))
-    (hws : w ∈ r.up s 5) (he : w ∉ r.early (s + 1)) (hrec : r.received (s + 1) w = {Q}) :
+theorem leader_view_of (h : r.Follows P) {s : Nat} (hg : r.Good P.toCount s) {p w : V} {Q : Proposal V B} (hp : p ∈ r.up s 4) (hD : Q.votes = r.look p s 4 (4 * s + 4))
+    (hws : w ∈ r.up s 5) (he : w ∉ r.early (s + 1)) (hrec : r.received (s + 1) w = {Q}) (ht : P.ballot.takes (s + 1) w {Q} = {Q}) :
     Alike {X | P.root p (4 * s + 4) ≤ X ∧ P.root w (4 * s + 5) ≤ X} (r.look p s 4 (4 * s + 4)) (r.view P.ballot w s) := by
   have htk : ∀ y, y ∈ r.taken P.ballot w s ↔ y.1 = Q ∧ y.2 ∈ r.seen p s 4 ∧ (y.2 ∈ r.seen w s 5 ∨ y.2.1 ∈ votedTwice (r.seen w s 5)) := by
     rintro ⟨Q', y⟩
     unfold Run.taken
-    rw [hrec, hb.takes]
+    rw [hrec, ht]
     exact ⟨fun ⟨h1, h2, h3⟩ => ⟨h1, by obtain rfl : Q' = Q := h1; rw [hD] at h2; exact h2, h3⟩, fun ⟨h1, h2, h3⟩ => ⟨h1, by obtain rfl : Q' = Q := h1; change y ∈ Q'.votes.all; rw [hD]; exact h2, h3⟩⟩
   -- the voter takes all votes of the proposal, and the others that it uses are from validators that voted twice
   obtain ⟨b1, b2⟩ := hg.relay 4 (by omega) (by omega) p hp w hws fun _ => he
@@ -355,6 +355,10 @@ theorem leader_view (h : r.Follows P) (hb : Balloting P.ballot) {s : Nat} (hg : 
       change _ ∈ Q'.votes.resolved at h2
       rw [hD] at h2
       exact h2
+theorem leader_view (h : r.Follows P) (hb : Balloting P.ballot) {s : Nat} (hg : r.Good P.toCount s) {p w : V} {Q : Proposal V B} (hp : p ∈ r.up s 4) (hD : Q.votes = r.look p s 4 (4 * s + 4))
+    (hws : w ∈ r.up s 5) (he : w ∉ r.early (s + 1)) (hrec : r.received (s + 1) w = {Q}) :
+    Alike {X | P.root p (4 * s + 4) ≤ X ∧ P.root w (4 * s + 5) ≤ X} (r.look p s 4 (4 * s + 4)) (r.view P.ballot w s) :=
+  leader_view_of h hg hp hD hws he hrec (hb.takes _ _ _)
 
 /-- An honest leader builds on all that everybody voted for. -/
 theorem leader_parent (h : r.Follows P) (c : r.Counted P) (q : r.Reading P) (hb : Balloting P.ballot) {s : Nat} (hg : r.OnTime P.toCount s)
