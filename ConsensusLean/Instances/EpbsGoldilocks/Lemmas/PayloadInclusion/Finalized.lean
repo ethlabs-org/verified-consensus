@@ -2,6 +2,7 @@ module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadInclusion.Line
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Inputs
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.PayloadInclusion
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Invariant
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Output
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LedgerPrefix
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Reductions.Read
@@ -51,8 +52,7 @@ theorem payload_lists_finalized (hclean : CleanRun r) {B : Beacon (Fintype.card 
     (hBH : B ∈ HonestBlocks r) (hpos : B.slot ≠ 0) {y : V} {u : Time} (hy : ReadyRead ep r y u)
     (hF : RunExtends r ⟨B.root, .full⟩
       ⟨(Reads.atCut r y (((epbsSystem ep V).trace r).endCut u)).node.fg.F.root, .pending⟩)
-    {P : Envelope (Fintype.card V)}
-    (hP : P.Binds B id) {x : Tx} (hx : x ∈ Blocks.decodeTxs P.payload) :
+    {x : Tx} (hx : x ∈ Blocks.decodeTxs B.acPayload.bid.digest) :
     PayloadLists r .finalized y u x := by
   have hv := hclean.1
   let j := ((epbsSystem ep V).trace r).endCut u
@@ -77,11 +77,10 @@ theorem payload_lists_finalized (hclean : CleanRun r) {B : Beacon (Fintype.card 
       obtain ⟨D, hD, rfl⟩ := hD
       exact eraseBlock_mem_retained r y j hD) (Family.retained_headers r y j).2 hX hext
   obtain rfl : Status.full = status := hs.resolve_left (by simp)
-  have hd : P.payload = X.acPayload.bid.digest := hP.2.2.2
-  refine ⟨?_, X, hpos, hm, hd ▸ hx⟩
+  refine ⟨?_, X, hpos, hm, hx⟩
   change x ∈ Family.out L .finalized
   rw [out_finalized_eq, List.mem_eraseDups, List.mem_flatMap]
-  exact ⟨(X, .full), hm, mem_canonicalTxs_full hpos (hd ▸ hx)⟩
+  exact ⟨(X, .full), hm, mem_canonicalTxs_full hpos hx⟩
 
 end Consensus.EpbsGoldilocks
 

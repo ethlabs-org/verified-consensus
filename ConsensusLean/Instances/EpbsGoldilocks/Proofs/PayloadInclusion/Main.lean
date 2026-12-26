@@ -6,9 +6,9 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.StockStatements
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Continuation
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.PayloadInclusion
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Continuation.Regime
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadInclusion.Chain
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadInclusion.Finalized
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadInclusion.Sleepy
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadInclusion.Submitted
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.NonFraming
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Reductions.Read
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.Genesis
@@ -34,58 +34,26 @@ import Mathlib.Tactic.Ring
 
 public section
 
-/-! # A self-built payload is voted for, confirmed and finalized
+/-! # Transactions reach the ledgers through payloads, where good slots recur
 
-Let a proposer be ready at its slot start, honest one delay later, and carry its own bid.
+`epbs_builder_live` proves `EpbsBuilderLive` (`Milestones/Statements/PayloadInclusion`): it takes
+the first good slot that starts later than three delays after the submission and the start of the
+claim. For the block `B` of that slot (`GoodBlock`):
 
-* `PayloadVoted r B`: the payload comes out with the block `B`, and every ready member of the
-  payload committee votes YES for it (`payloadVoted_sleepy`, `payloadVoted_handover`,
-  `payloadVoted_healthy`).
-* The payload is confirmed: every ready confirmed read from ten delays after the slot start on is
-  at or above FULL of `B` (`payload_confirmed_sleepy`, `payload_confirmed_handover`,
-  `payload_confirmed_healthy`). This needs one more premise, `PayloadCommittee`: more than half of
-  the block's payload committee is ready two delays into the slot and honest five delays into it.
-  Without it faulty members can outvote the honest ones, and a voter then chooses EMPTY although
-  every honest member holds the payload. The next proposer may be faulty, and may sign two blocks.
-* The confirmed ledger of each such reader, from the same time on, lists every transaction of the
-  payload (`payload_lists_confirmed`).
-* So it lists every transaction that was submitted to an honest, awake validator more than one delay
-  before the slot start (`submitted_confirmed_sleepy`, `submitted_confirmed_handover`,
-  `submitted_confirmed_healthy`): the proposer's payload is its mempool.
-* The finalized ledger lists it from one final latency after the slot start on, in healthy and in
-  handed-over runs (`submitted_finalized_healthy`, `submitted_finalized_handover`). A finalized
-  block is read without its own payload, so a later final block has to build on that of `B`, and
-  every honest proposal after `B` does. **This needs no more slots or proposers after `B` than
-  the certified guarantee needs after a submission**: four proposers `fgSlots` apart, within
-  `4 (X + 3 fgSlots) + 1` delays, here counted from the slot start of `B`, there from one delay
-  after the submission. What it adds is the wait for a block such as `B`.
+* the confirmed ledger of every ready reader from ten delays after the slot start on lists the
+  transaction, in a payload (`confirmed_sleepy`, `confirmed_handover`);
+* the finalized ledger does from one final latency after the slot start on
+  (`finalized_handover`). A finalized block is read without its own payload, so a later final block
+  has to build on that of `B`, and every honest proposal after `B` does. This needs no more
+  proposers after `B` than the certified guarantee needs after a submission.
 
-The step from the submission goes through the payload. In this model a beacon block also carries
-transactions in its own `input`, and the proofs of the certified liveness statements use that
-shorter route, which needs no payload committee. The route here is the one that would survive if
-beacon blocks carried no transactions. How often such a block comes is an open premise: it depends
-on the rule that picks proposers and on the bids of other builders.
+The healthy claims hold from the heal point on. In all regimes the voting committees need an honest
+majority and no more. What is open is an outage, in and after the window.
 
-The sleepy and the healthy theorems take the regimes of the certified statements; `Handover` is the
-regime of `Milestones/Continuation`. The healthy and the hand-over theorems hold from the heal point
-on. In all three regimes the voting committees need an honest majority and no more.
-
-An honest proposer carries its own bid exactly when it holds no other builder's bid for the slot:
-otherwise it takes the first one (`AC.proposal`). With the default parameters every validator bids
-for the next slot, so where those bids arrive a self-built payload is the exception. The theorems
-for one block are therefore no liveness guarantee.
-
-`epbs_payload_live` turns them into one: it proves `EpbsPayloadLive`
-(`Milestones/Statements/PayloadInclusion`), under the premise that slots with such a block recur. It
-takes the first good slot after the submission. The statement gives the latency next to today's and
-says what certifying it would change.
-
-What is open: runs with an outage, in and after the window; bids of other builders; payments; and
-the optimistic confirmation, which can come earlier. The test library has two small runs that meet
-the premises, one sleepy (`longRun_payload_confirmed`, without a transaction) and one healthy with a
-submitted transaction (`healthy_payload_confirmed`, `healthy_payload_finalized`), in which nobody
-can afford to bid. The healthy run also meets the recurring premise (`healthy_payload_live`). No run
-hands over before its end. -/
+`payloadVoted_sleepy`, `payloadVoted_handover` and `payloadVoted_healthy` are about one slot and
+ask nothing of its committee: the payload of an honest proposer that builds it itself comes out
+with the block, and every ready member of the payload committee votes YES for it
+(`PayloadVoted`). -/
 
 namespace Consensus.EpbsGoldilocks
 
@@ -199,140 +167,46 @@ theorem payloadVoted_healthy [ep.Stock] (ht : 3 * ep.fgSlots ≤ ep.timeout)
 
 /-! ### The payload is confirmed -/
 
-/-- **In a sleepy run, the payload is confirmed** ten delays after the slot start. -/
-theorem payload_confirmed_sleepy [ep.Stock] (hv : rho.ExecutionValid) (hnc : ¬ rho.HashCollision)
-    (h : Sleepy (epbsLeaders ep) (epbsAdvert ep) rho) {i : Nat} {B : Beacon (Fintype.card V)}
-    {y : V} {u : Time} :
-    let r : (epbsSystem ep V).Run := ⟨E, rho⟩
-    Proposed ep r i B → ReadyRead ep r (rho.key B.proposer) (4 * E.ΔAC * B.slot) →
-      rho.point.HonestAt (rho.key B.proposer) (4 * E.ΔAC * B.slot + E.ΔAC) →
-      B.acPayload.bid.builder = B.proposer → PayloadCommittee r B.slot →
-      4 * E.ΔAC * B.slot + 10 * E.ΔAC ≤ u → ReadyRead ep r y u →
-      RunExtends r ⟨B.root, .full⟩ (confirmedRead r y u) := by
-  intro r hB hready hhold hown hc hu hy
-  have hsl := (sleepy_iff (F := epbsFamily ep) (K := epbsAdvert ep) epbsLeaders_observes rho).2 h
-  have hrun : RunSleepy r := runSleepy_of_sleepy ⟨hv, hnc⟩ hsl
-  exact payload_confirmed_from sleepyReadInputs hrun.fromGenesis
-    (sleepyRowInputs.service r hv hnc hsl) hB (proposed_slot_pos hB) hready hhold hown hc hu hy
-
-/-- **The payload is confirmed from the heal point on in a run that hands over within its
-horizon**, if a leader pattern of
-the available output recurs up to the heal point. -/
-theorem payload_confirmed_handover [ep.Stock] (ht : 3 * ep.fgSlots ≤ ep.timeout)
-    (hv : rho.ExecutionValid) (hnc : ¬ rho.HashCollision) {g T : Time}
-    (h : Handover (epbsLeaders ep) (epbsAdvert ep) rho g T) (hT : T ≤ rho.horizon) {X : ℕ+}
-    (hheal : healFrom (epbsAdvert ep) rho .available X g ≤ T)
-    (hled : LedOn (epbsLeaders ep) (epbsAdvert ep) rho .available X
-      (readyFrom (epbsAdvert ep) rho g) (healFrom (epbsAdvert ep) rho .available X g))
-    {i : Nat} {B : Beacon (Fintype.card V)} {y : V} {u : Time} :
-    let r : (epbsSystem ep V).Run := ⟨E, rho⟩
-    Proposed ep r i B → healFrom (epbsAdvert ep) rho .available X g ≤ 4 * E.ΔAC * B.slot →
-      ReadyRead ep r (rho.key B.proposer) (4 * E.ΔAC * B.slot) →
-      rho.point.HonestAt (rho.key B.proposer) (4 * E.ΔAC * B.slot + E.ΔAC) →
-      B.acPayload.bid.builder = B.proposer → PayloadCommittee r B.slot →
-      4 * E.ΔAC * B.slot + 10 * E.ΔAC ≤ u → ReadyRead ep r y u →
-      RunExtends r ⟨B.root, .full⟩ (confirmedRead r y u) := by
-  intro r hB hs hready hhold hown hc hu hy
+omit [Fintype V] [DecidableEq V] in
+/-- The start before the heal point is in an earlier slot than a block after it. -/
+private theorem start_before {h : Time} {s t b : Nat} (hs : s = t)
+    (hsh : 4 * E.ΔAC * (t : Int) + 6 * E.ΔAC + 2 ≤ h) (hb : h ≤ 4 * E.ΔAC * b) : s < b := by
   have hΔ := E.ΔAC_pos
-  obtain ⟨-, C, s, -, hsC, -, -, -, hsh, sleepy, svc⟩ :=
-    exists_start (cap := .available) resetHealBudgetSupply ht hv hnc h hT nofun hheal hled
-  refine payload_confirmed_from sleepyReadInputs sleepy svc hB ?_ hready hhold hown hc hu hy
-  change 4 * E.ΔAC * (C.slot : Int) + 6 * E.ΔAC + 2 ≤ _ at hsh
-  have hlt : 4 * E.ΔAC * (C.slot : Int) < 4 * E.ΔAC * B.slot := by linarith
-  rw [hsC]
+  have hlt : 4 * E.ΔAC * (t : Int) < 4 * E.ΔAC * b := by linarith
+  rw [hs]
   exact_mod_cast lt_of_mul_lt_mul_left hlt (by linarith : (0 : Int) ≤ 4 * E.ΔAC)
 
-/-- **The payload is confirmed from the heal point on in a healthy run**, if a leader
-pattern of the available output recurs up to the heal point. -/
-theorem payload_confirmed_healthy [ep.Stock] (ht : 3 * ep.fgSlots ≤ ep.timeout)
-    (hv : rho.ExecutionValid) (hnc : ¬ rho.HashCollision) {g : Time}
-    (h : Healthy (epbsLeaders ep) (epbsAdvert ep) rho g) {X : ℕ+}
-    (hled : LedOn (epbsLeaders ep) (epbsAdvert ep) rho .available X
-      (readyFrom (epbsAdvert ep) rho g) (healFrom (epbsAdvert ep) rho .available X g))
-    {i : Nat} {B : Beacon (Fintype.card V)} {y : V} {u : Time} :
+/-- **In a sleepy run, what was available for a good slot is in every ready confirmed ledger** from
+ten delays after the slot start on. -/
+theorem confirmed_sleepy [ep.Stock] (hv : rho.ExecutionValid) (hnc : ¬ rho.HashCollision)
+    (h : Sleepy (epbsLeaders ep) (epbsAdvert ep) rho) {i : Nat} {B : Beacon (Fintype.card V)}
+    {x : Tx} {y : V} {u : Time} :
     let r : (epbsSystem ep V).Run := ⟨E, rho⟩
-    Proposed ep r i B → healFrom (epbsAdvert ep) rho .available X g ≤ 4 * E.ΔAC * B.slot →
-      ReadyRead ep r (rho.key B.proposer) (4 * E.ΔAC * B.slot) →
-      rho.point.HonestAt (rho.key B.proposer) (4 * E.ΔAC * B.slot + E.ΔAC) →
-      B.acPayload.bid.builder = B.proposer → PayloadCommittee r B.slot →
-      4 * E.ΔAC * B.slot + 10 * E.ΔAC ≤ u → ReadyRead ep r y u →
-      RunExtends r ⟨B.root, .full⟩ (confirmedRead r y u) := by
-  intro r hB hs hready
-  have hheal : healFrom (epbsAdvert ep) rho .available X g ≤ rho.horizon := hs.trans hready.2.1
-  exact payload_confirmed_handover ht hv hnc (handover_of_healthy ht hv h hheal) le_rfl hheal hled
-    hB hs hready
-
-/-! ### A submitted transaction reaches the ledger through the payload -/
-
-/-- **In a sleepy run, a submitted transaction is in every ready ledger** from ten delays after the
-slot start of `B` on, for a self-built `B` whose slot starts more than one delay after the
-submission. -/
-theorem submitted_confirmed_sleepy [ep.Stock] (hv : rho.ExecutionValid)
-    (hnc : ¬ rho.HashCollision) (h : Sleepy (epbsLeaders ep) (epbsAdvert ep) rho) {x : Tx}
-    {s : Time} {i : Nat} {B : Beacon (Fintype.card V)} {y : V} {u : Time} :
-    let r : (epbsSystem ep V).Run := ⟨E, rho⟩
-    rho.point.SubmittedToSome x s → s + E.ΔAC < 4 * E.ΔAC * B.slot → Proposed ep r i B →
-      ReadyRead ep r (rho.key B.proposer) (4 * E.ΔAC * B.slot) →
-      rho.point.HonestAt (rho.key B.proposer) (4 * E.ΔAC * B.slot + E.ΔAC) →
-      B.acPayload.bid.builder = B.proposer → PayloadCommittee r B.slot →
-      4 * E.ΔAC * B.slot + 10 * E.ΔAC ≤ u → ReadyRead ep r y u →
-      PayloadLists r .confirmed y u x := by
-  intro r hx hs hB hready hhold hown hc hu hy
+    GoodBlock r i B → Available rho x B.slot → 4 * E.ΔAC * B.slot + 10 * E.ΔAC ≤ u →
+      ReadyRead ep r y u → PayloadLists r .confirmed y u x := by
+  intro r hB hx hu hy
   have hsl := (sleepy_iff (F := epbsFamily ep) (K := epbsAdvert ep) epbsLeaders_observes rho).2 h
   have hclean : CleanRun r := ⟨hv, hnc⟩
-  refine submitted_lists_of_full hclean hsl.1 hx ⟨hB, hhold⟩ ?_ hs hready hown hy
-    (payload_confirmed_sleepy hv hnc h hB hready hhold hown hc hu hy)
-  obtain ⟨-, τ, h0, hτ, -⟩ := hx
-  exact (by linarith : (0 : Time) + E.ΔAC ≤ s + E.ΔAC).trans_lt hs
+  exact hB.lists sleepyReadInputs (runSleepy_of_sleepy hclean hsl).fromGenesis
+    (sleepyRowInputs.service r hv hnc hsl) hB.pos hx hu hy
 
-/-- **The same from the heal point on in a run that hands over within its horizon.** The transaction
-may be older than the heal point. -/
-theorem submitted_confirmed_handover [ep.Stock] (ht : 3 * ep.fgSlots ≤ ep.timeout)
+/-- **The same from the heal point on in a run that hands over within its horizon**, if a leader
+pattern of the available output recurs up to the heal point. -/
+theorem confirmed_handover [ep.Stock] (ht : 3 * ep.fgSlots ≤ ep.timeout)
     (hv : rho.ExecutionValid) (hnc : ¬ rho.HashCollision) {g T : Time}
     (h : Handover (epbsLeaders ep) (epbsAdvert ep) rho g T) (hT : T ≤ rho.horizon) {X : ℕ+}
     (hheal : healFrom (epbsAdvert ep) rho .available X g ≤ T)
     (hled : LedOn (epbsLeaders ep) (epbsAdvert ep) rho .available X
-      (readyFrom (epbsAdvert ep) rho g) (healFrom (epbsAdvert ep) rho .available X g)) {x : Tx}
-    {s : Time} {i : Nat} {B : Beacon (Fintype.card V)} {y : V} {u : Time} :
+      (readyFrom (epbsAdvert ep) rho g) (healFrom (epbsAdvert ep) rho .available X g))
+    {i : Nat} {B : Beacon (Fintype.card V)} {x : Tx} {y : V} {u : Time} :
     let r : (epbsSystem ep V).Run := ⟨E, rho⟩
-    rho.point.SubmittedToSome x s → s + E.ΔAC < 4 * E.ΔAC * B.slot → Proposed ep r i B →
-      healFrom (epbsAdvert ep) rho .available X g ≤ 4 * E.ΔAC * B.slot →
-      ReadyRead ep r (rho.key B.proposer) (4 * E.ΔAC * B.slot) →
-      rho.point.HonestAt (rho.key B.proposer) (4 * E.ΔAC * B.slot + E.ΔAC) →
-      B.acPayload.bid.builder = B.proposer → PayloadCommittee r B.slot →
-      4 * E.ΔAC * B.slot + 10 * E.ΔAC ≤ u → ReadyRead ep r y u →
+    GoodBlock r i B → healFrom (epbsAdvert ep) rho .available X g ≤ 4 * E.ΔAC * B.slot →
+      Available rho x B.slot → 4 * E.ΔAC * B.slot + 10 * E.ΔAC ≤ u → ReadyRead ep r y u →
       PayloadLists r .confirmed y u x := by
-  intro r hx hs hB hBg hready hhold hown hc hu hy
-  have hclean : CleanRun r := ⟨hv, hnc⟩
-  have hsync : ((epbsSystem ep V).log r).PSync r.2.point g :=
-    (sysOf_delivers_iff (F := epbsFamily ep) rho _ _).2 h.sync
-  refine submitted_lists_of_full hclean hsync hx ⟨hB, hhold⟩ ?_ hs hready hown hy
-    (payload_confirmed_handover ht hv hnc h hT hheal hled hB hBg hready hhold hown hc hu hy)
-  have hΔ := E.ΔAC_pos
-  have h1 := (readyFrom_le_healFrom (rho := rho) ht g X).trans hBg
-  change max g 0 + 19 * E.ΔAC + 1 ≤ _ at h1
-  change g + E.ΔAC < 4 * E.ΔAC * B.slot
-  linarith [le_max_left g 0]
-
-/-- **The same from the heal point on in a healthy run.** -/
-theorem submitted_confirmed_healthy [ep.Stock] (ht : 3 * ep.fgSlots ≤ ep.timeout)
-    (hv : rho.ExecutionValid) (hnc : ¬ rho.HashCollision) {g : Time}
-    (h : Healthy (epbsLeaders ep) (epbsAdvert ep) rho g) {X : ℕ+}
-    (hled : LedOn (epbsLeaders ep) (epbsAdvert ep) rho .available X
-      (readyFrom (epbsAdvert ep) rho g) (healFrom (epbsAdvert ep) rho .available X g)) {x : Tx}
-    {s : Time} {i : Nat} {B : Beacon (Fintype.card V)} {y : V} {u : Time} :
-    let r : (epbsSystem ep V).Run := ⟨E, rho⟩
-    rho.point.SubmittedToSome x s → s + E.ΔAC < 4 * E.ΔAC * B.slot → Proposed ep r i B →
-      healFrom (epbsAdvert ep) rho .available X g ≤ 4 * E.ΔAC * B.slot →
-      ReadyRead ep r (rho.key B.proposer) (4 * E.ΔAC * B.slot) →
-      rho.point.HonestAt (rho.key B.proposer) (4 * E.ΔAC * B.slot + E.ΔAC) →
-      B.acPayload.bid.builder = B.proposer → PayloadCommittee r B.slot →
-      4 * E.ΔAC * B.slot + 10 * E.ΔAC ≤ u → ReadyRead ep r y u →
-      PayloadLists r .confirmed y u x := by
-  intro r hx hs hB hBg hready
-  have hheal : healFrom (epbsAdvert ep) rho .available X g ≤ rho.horizon := hBg.trans hready.2.1
-  exact submitted_confirmed_handover ht hv hnc (handover_of_healthy ht hv h hheal) le_rfl hheal hled
-    hx hs hB hBg hready
+  intro r hB hBg hx hu hy
+  obtain ⟨-, C, st, -, hsC, -, -, -, hsh, sleepy, svc⟩ :=
+    exists_start (cap := .available) resetHealBudgetSupply ht hv hnc h hT nofun hheal hled
+  exact hB.lists sleepyReadInputs sleepy svc (start_before hsC hsh hBg) hx hu hy
 
 /-! ### The payload is finalized -/
 
@@ -440,86 +314,41 @@ private theorem final_anchor [ep.Stock] (ht : 3 * ep.fgSlots ≤ ep.timeout)
     .pending).trans (finalized_pending_runExtends hv' hclean.2
       (Nat.le_findGreatest hjr (hjt.trans hu)) hcutu)
 
-/-- **From the heal point on in a run that hands over within its horizon, a submitted transaction is
-in every ready finalized ledger** from one final latency after the slot start of `B` on.
-
-`B` is a self-built block as in `submitted_confirmed_handover`. The final latency is
-`4 (X + 3 fgSlots) + 1` delays (`epbsAdvert`), the one that the certified guarantee counts from one
-delay after the submission. So the route through the payload costs, on top of today's final latency,
-the wait for such a block `B`, and nothing after it: the first of the four proposers that finalize
-leads a slot after `B`, and its block already builds on the payload. The window must end by the
-hand-over. -/
-theorem submitted_finalized_handover [ep.Stock] (ht : 3 * ep.fgSlots ≤ ep.timeout)
+/-- **From the heal point on in a run that hands over within its horizon, what was available for a
+good slot is in every ready finalized ledger** from one final latency after the slot start on. The
+first of the four proposers that finalize leads a slot after `B`, and its block already builds on
+the payload. The window must end by the hand-over. -/
+theorem finalized_handover [ep.Stock] (ht : 3 * ep.fgSlots ≤ ep.timeout)
     (hv : rho.ExecutionValid) (hnc : ¬ rho.HashCollision) {g T : Time}
     (h : Handover (epbsLeaders ep) (epbsAdvert ep) rho g T) (hT : T ≤ rho.horizon) {X : ℕ+}
     (hled : LedOn (epbsLeaders ep) (epbsAdvert ep) rho .final X
-      (readyFrom (epbsAdvert ep) rho g) T) {x : Tx} {s : Time} {i : Nat}
-    {B : Beacon (Fintype.card V)} {y : V} {u : Time} :
+      (readyFrom (epbsAdvert ep) rho g) T) {i : Nat} {B : Beacon (Fintype.card V)} {x : Tx} {y : V}
+    {u : Time} :
     let r : (epbsSystem ep V).Run := ⟨E, rho⟩
     let done : Time := 4 * E.ΔAC * B.slot + delays rho ((epbsAdvert ep).params.latency .final X)
-    rho.point.SubmittedToSome x s → s + E.ΔAC < 4 * E.ΔAC * B.slot → Proposed ep r i B →
-      healFrom (epbsAdvert ep) rho .final X g ≤ 4 * E.ΔAC * B.slot →
-      ReadyRead ep r (rho.key B.proposer) (4 * E.ΔAC * B.slot) →
-      rho.point.HonestAt (rho.key B.proposer) (4 * E.ΔAC * B.slot + E.ΔAC) →
-      B.acPayload.bid.builder = B.proposer → PayloadCommittee r B.slot →
-      done ≤ T → done ≤ u → ReadyRead ep r y u →
+    GoodBlock r i B → healFrom (epbsAdvert ep) rho .final X g ≤ 4 * E.ΔAC * B.slot →
+      Available rho x B.slot → done ≤ T → done ≤ u → ReadyRead ep r y u →
       PayloadLists r .finalized y u x := by
-  intro r done hx hs hB hBg hready hhold hown hc hdT hdu hy
+  intro r done hB hBg hx hdT hdu hy
   have hclean : CleanRun r := ⟨hv, hnc⟩
   have hΔ := E.ΔAC_pos
-  have hsync : ((epbsSystem ep V).log r).PSync r.2.point g :=
-    (sysOf_delivers_iff (F := epbsFamily ep) rho _ _).2 h.sync
   have hlat : 9 * E.ΔAC ≤ delays rho ((epbsAdvert ep).params.latency .final X) := by
     have h1 : 9 ≤ 4 * ((X : Nat) + 3 * ep.fgSlots) + 1 := by have := ep.two_le_fgSlots; omega
     exact mul_le_mul_of_nonneg_right (by exact_mod_cast h1) hΔ.le
-  have hgB : g + E.ΔAC < 4 * E.ΔAC * B.slot := by
-    have h1 := (readyFrom_le_healFrom (rho := rho) ht g X).trans hBg
-    change max g 0 + 19 * E.ΔAC + 1 ≤ _ at h1
-    linarith [le_max_left g 0]
   -- the start before `B`, and the votes for its payload
   obtain ⟨-, C, st, -, hsC, -, -, -, hsh, sleepy, svc⟩ :=
     exists_start (cap := .available) resetHealBudgetSupply ht hv hnc h hT nofun
       (hBg.trans (by linarith)) (led_available hled hBg hdT hT)
-  have hst : st.slot < B.slot := by
-    change 4 * E.ΔAC * (C.slot : Int) + 6 * E.ΔAC + 2 ≤ _ at hsh
-    have hlt : 4 * E.ΔAC * (C.slot : Int) < 4 * E.ΔAC * B.slot :=
-      lt_of_lt_of_le (by linarith) (hsh.trans hBg)
-    rw [hsC]
-    exact_mod_cast lt_of_mul_lt_mul_left hlt (by linarith : (0 : Int) ≤ 4 * E.ΔAC)
-  obtain ⟨-, line⟩ := payload_line_from sleepyReadInputs sleepy svc hB hst hready hhold hown hc
+  have line := hB.line sleepyReadInputs sleepy svc (start_before hsC hsh hBg)
     (le_trans (by linarith) (hdT.trans hT))
   -- the first final anchor after `B` builds on the payload
   obtain ⟨j, A, hA, hAB, hAT, hAready, hfin⟩ := final_anchor ht hv hnc h hT hled hBg hdT
   have hslot : B.slot < A.slot := by
     exact_mod_cast lt_of_mul_lt_mul_left hAB (by linarith : (0 : Int) ≤ 4 * E.ΔAC)
   have hBA := line.le_proposal sleepyReadInputs hA hslot hslot hAready (hAT.trans hT)
-  obtain ⟨P, hP, hxP⟩ := submitted_mem_payload hclean hsync hx ⟨hB, hhold⟩ hgB hs hready hown
-  have hpos := proposed_slot_pos hB
-  exact payload_lists_finalized hclean
-    (honestProposal_mem_honestBlocks hclean.1 hclean.2 ⟨hB, hhold⟩ hpos) hpos.ne' hy
-    (hBA.trans (hfin y u hdu hy)) hP hxP
-
-/-- **In a healthy run a submitted transaction is in every ready finalized ledger** from one final
-latency after the slot start of `B` on, for a self-built block `B` from the heal point on
-(`submitted_finalized_handover`, with the same count of delays). -/
-theorem submitted_finalized_healthy [ep.Stock] (ht : 3 * ep.fgSlots ≤ ep.timeout)
-    (hv : rho.ExecutionValid) (hnc : ¬ rho.HashCollision) {g : Time}
-    (h : Healthy (epbsLeaders ep) (epbsAdvert ep) rho g) {X : ℕ+}
-    (hled : LedOn (epbsLeaders ep) (epbsAdvert ep) rho .final X
-      (readyFrom (epbsAdvert ep) rho g) rho.horizon) {x : Tx} {s : Time} {i : Nat}
-    {B : Beacon (Fintype.card V)} {y : V} {u : Time} :
-    let r : (epbsSystem ep V).Run := ⟨E, rho⟩
-    rho.point.SubmittedToSome x s → s + E.ΔAC < 4 * E.ΔAC * B.slot → Proposed ep r i B →
-      healFrom (epbsAdvert ep) rho .final X g ≤ 4 * E.ΔAC * B.slot →
-      ReadyRead ep r (rho.key B.proposer) (4 * E.ΔAC * B.slot) →
-      rho.point.HonestAt (rho.key B.proposer) (4 * E.ΔAC * B.slot + E.ΔAC) →
-      B.acPayload.bid.builder = B.proposer → PayloadCommittee r B.slot →
-      4 * E.ΔAC * B.slot + delays rho ((epbsAdvert ep).params.latency .final X) ≤ u →
-      ReadyRead ep r y u → PayloadLists r .finalized y u x := by
-  intro r hx hs hB hBg hready hhold hown hc hu hy
-  exact submitted_finalized_handover ht hv hnc
-    (handover_of_healthy ht hv h (hBg.trans hready.2.1)) le_rfl hled hx hs hB hBg hready hhold hown
-    hc (hu.trans hy.2.1) hu hy
+  obtain ⟨D, hD, h0, -, hxD, hz⟩ := hB.builder.full hclean (hB.honest hclean) hB.pos.ne' hB.binds
+    hx (hBA.trans (hfin y u hdu hy))
+  exact payload_lists_finalized hclean hD h0 hy hz hxD
 
 /-! ### Good slots recur -/
 
@@ -531,14 +360,14 @@ private theorem delays_slots (X : ℕ+) :
   push_cast; ring
 
 /-- Good slots contain the leader pattern of the available output. -/
-private theorem PayloadSlotsOn.led {X : ℕ+} {a b b' : Time} (h : PayloadSlotsOn rho X a b)
-    (hb : b' ≤ b) : LedOn (epbsLeaders ep) (epbsAdvert ep) rho .available X a b' := by
+private theorem GoodSlotsOn.led {N : ℕ+} {a b b' : Time} (h : GoodSlotsOn rho N a b)
+    (hb : b' ≤ b) : LedOn (epbsLeaders ep) (epbsAdvert ep) rho .available N a b' := by
   intro t ht hstop hhor
-  have he : t + ((X : Nat) + 0 : Nat) * (4 * E.ΔAC) = t + delays rho (4 * X) := by
+  have he : t + ((N : Nat) + 0 : Nat) * (4 * E.ΔAC) = t + delays rho (4 * N) := by
     rw [delays_slots]; rfl
-  change t + ((X : Nat) + 0 : Nat) * (4 * E.ΔAC) ≤ _ at hstop hhor
+  change t + ((N : Nat) + 0 : Nat) * (4 * E.ΔAC) ≤ _ at hstop hhor
   rw [he] at hstop hhor
-  obtain ⟨s, h1, h2, h3, -, -⟩ := h t ht (hstop.trans hb) hhor
+  obtain ⟨s, h1, h2, h3, -⟩ := h t ht (hstop.trans hb) hhor
   have hs : (s : Time) * (4 * E.ΔAC) = 4 * E.ΔAC * s := mul_comm _ _
   refine ⟨s, h1.trans_eq hs.symm, hs.trans_le (h2.trans_eq (by rw [delays_slots]; rfl)),
     fun j hj => ?_⟩
@@ -547,36 +376,35 @@ private theorem PayloadSlotsOn.led {X : ℕ+} {a b b' : Time} (h : PayloadSlotsO
   rw [hs]
   exact h3
 
-/-- **The first good slot after `q`** has a block as the theorems above ask for it, if ten more
-delays fit in the run. -/
-private theorem PayloadSlotsOn.block (hv : rho.ExecutionValid) {X : ℕ+} {a q : Time}
-    (h : PayloadSlotsOn rho X a rho.horizon) (ha : max a 0 ≤ q)
-    (hq : q + delays rho (4 * X) + E.ΔAC ≤ rho.horizon) :
+/-- **The first good slot after `q`**, if one more delay fits in the run after its window. -/
+private theorem GoodSlotsOn.block (hv : rho.ExecutionValid) {N : ℕ+} {a q : Time}
+    (h : GoodSlotsOn rho N a rho.horizon) (ha : max a 0 ≤ q)
+    (hq : q + delays rho (4 * N) + E.ΔAC ≤ rho.horizon) :
     let r : (epbsSystem ep V).Run := ⟨E, rho⟩
-    ∃ i B, Proposed ep r i B ∧ q < 4 * E.ΔAC * B.slot ∧
-      4 * E.ΔAC * B.slot ≤ q + delays rho (4 * X) ∧
-      ReadyRead ep r (rho.key B.proposer) (4 * E.ΔAC * B.slot) ∧
-      rho.point.HonestAt (rho.key B.proposer) (4 * E.ΔAC * B.slot + E.ΔAC) ∧
-      B.acPayload.bid.builder = B.proposer ∧ PayloadCommittee r B.slot := by
+    ∃ i B, GoodBlock r i B ∧ q < 4 * E.ΔAC * B.slot ∧
+      4 * E.ΔAC * B.slot ≤ q + delays rho (4 * N) := by
   intro r
   have hΔ := E.ΔAC_pos
   have hq0 : 0 ≤ q := (le_max_right a 0).trans ha
-  have hfit : q + delays rho (4 * X) ≤ rho.horizon := by linarith
-  obtain ⟨s, h1, h2, ⟨⟨k, hk⟩, hgood⟩, hown, hc⟩ := h q ha hfit hfit
+  have hfit : q + delays rho (4 * N) ≤ rho.horizon := by linarith
+  obtain ⟨s, h1, h2, ⟨⟨k, hk⟩, hgood⟩, hblock, hc⟩ := h q ha hfit hfit
   have hs : 0 < s := Nat.pos_of_ne_zero fun h0 => by subst h0; simp at h1; linarith
   obtain ⟨hready, hhold⟩ := hgood k hk
   have hread : ReadyRead ep r (rho.key k) (4 * E.ΔAC * s) :=
     ⟨hq0.trans h1.le, h2.trans hfit, hready⟩
   obtain ⟨i, B, hB, rfl, rfl, -⟩ := ready_proposer_proposes (r := r) hv hs hk hread
-  refine ⟨i, B, hB, h1, h2, hread, ?_, hown i B hB rfl, hc⟩
   have hd : delays rho 1 = E.ΔAC := by change ((1 : Nat) : Time) * E.ΔAC = _; simp
-  rwa [EnvPoint.lookAhead, hd, min_eq_left (by change _ ≤ rho.horizon; linarith)] at hhold
+  rw [EnvPoint.lookAhead, hd, min_eq_left (by change _ ≤ rho.horizon; linarith)] at hhold
+  obtain ⟨hbuild, hout⟩ := hblock B (by
+    obtain ⟨htick, o, ho, it, hm, hauth, hBi⟩ := id hB
+    exact ⟨_, _, o, it, B.proposer, ⟨i, .inl htick, ho⟩, hm, hauth,
+      (congrArg Goldilocks.Block.slot hBi).symm, hBi⟩)
+  exact ⟨i, B, ⟨hB, hread, hhold, hbuild, hout, hc⟩, h1, h2⟩
 
 /-! ### The statement -/
 
-/-- **ePBS Goldilocks is live through payloads.** Take the first good slot that starts later than
-one delay after the submission and the start of the claim. -/
-theorem epbs_payload_live : EpbsPayloadLive := by
+/-- **ePBS Goldilocks is live where good slots recur.** -/
+theorem epbs_builder_live : EpbsBuilderLive := by
   intro ep hq V _ _ E rho hs
   have : ep.Stock := ⟨hq⟩
   refine or_failure_of_valid hs fun hv hnc => ?_
@@ -585,51 +413,59 @@ theorem epbs_payload_live : EpbsPayloadLive := by
     change ((m + n : Nat) : Time) * E.ΔAC = (m : Time) * E.ΔAC + _
     push_cast; ring
   have pos (n : Nat) : 0 ≤ delays rho n := mul_nonneg (Int.natCast_nonneg _) hΔ.le
-  refine ⟨fun X h hled x t u hx hu huh y hy => ?_, fun ht X g h hled x t u hx hu huh y hy => ?_,
-    fun ht X Y g h hled hfin x t u hx hu huh y hy => ?_⟩
+  refine ⟨fun N h hgood x t u hx hu huh y hy => ?_, fun ht N g h hgood x t u hx hu huh y hy => ?_,
+    fun ht N X g h hgood hfin x t u hx hu huh y hy => ?_⟩
   · rw [add] at hu
     push_cast at hu
     have h0 := le_max_right t 0
-    obtain ⟨i, B, hB, h1, h2, hready, hhold, hown, hc⟩ := hled.block hv (q := max t 0 + E.ΔAC)
+    obtain ⟨i, B, hB, h1, h2⟩ := hgood.block hv (q := max t 0 + 3 * E.ΔAC)
       (by rw [max_self]; linarith) (by linarith)
-    exact submitted_confirmed_sleepy hv hnc h hx (by linarith [le_max_left t 0]) hB hready hhold
-      hown hc (by linarith) ⟨by linarith [pos (4 * X)], huh, hy⟩
+    exact confirmed_sleepy hv hnc h hB ⟨t, hx, by linarith [le_max_left t 0]⟩ (by linarith)
+      ⟨by linarith [pos (4 * N)], huh, hy⟩
   · rw [add] at hu
     push_cast at hu
-    have hr := readyFrom_le_healFrom (rho := rho) ht g X
+    have hr := readyFrom_le_healFrom (rho := rho) ht g N
     have hr0 : 0 ≤ readyFrom (epbsAdvert ep) rho g := by
       change 0 ≤ max g 0 + 19 * E.ΔAC + 1
       linarith [le_max_right g 0]
-    have h0 := le_max_right t (healFrom (epbsAdvert ep) rho .available X g)
-    obtain ⟨i, B, hB, h1, h2, hready, hhold, hown, hc⟩ := hled.block hv
-      (q := max t (healFrom (epbsAdvert ep) rho .available X g) + E.ΔAC)
+    have h0 := le_max_right t (healFrom (epbsAdvert ep) rho .available N g)
+    obtain ⟨i, B, hB, h1, h2⟩ := hgood.block hv
+      (q := max t (healFrom (epbsAdvert ep) rho .available N g) + 3 * E.ΔAC)
       (by rw [max_eq_left hr0]; linarith) (by linarith)
-    exact submitted_confirmed_healthy ht hv hnc h (hled.led (by linarith [pos (4 * X)])) hx
-      (by linarith [le_max_left t (healFrom (epbsAdvert ep) rho .available X g)]) hB (by linarith)
-      hready hhold hown hc (by linarith) ⟨by linarith [pos (4 * X)], huh, hy⟩
-  · have hD : delays rho (4 * (X + Y + 3 * ep.fgSlots) + 1) =
-        delays rho (4 * X) + delays rho ((epbsAdvert ep).params.latency .final Y) := by
-      change _ = _ + delays rho (4 * ((Y : Nat) + 3 * ep.fgSlots) + 1)
-      rw [show 4 * ((X : Nat) + Y + 3 * ep.fgSlots) + 1 =
-        4 * X + (4 * ((Y : Nat) + 3 * ep.fgSlots) + 1) by ring, add]
+    have hheal : healFrom (epbsAdvert ep) rho .available N g ≤ rho.horizon := by
+      linarith [pos (4 * N)]
+    exact confirmed_handover ht hv hnc (handover_of_healthy ht hv h hheal) le_rfl hheal
+      (hgood.led hheal) hB (by linarith)
+      ⟨t, hx, by linarith [le_max_left t (healFrom (epbsAdvert ep) rho .available N g)]⟩
+      (by linarith) ⟨by linarith [pos (4 * N)], huh, hy⟩
+  · have hD : delays rho (4 * (N + X + 3 * ep.fgSlots) + 3) =
+        delays rho (4 * N) + delays rho ((epbsAdvert ep).params.latency .final X) +
+          2 * E.ΔAC := by
+      change _ = _ + delays rho (4 * ((X : Nat) + 3 * ep.fgSlots) + 1) + _
+      rw [show 4 * ((N : Nat) + X + 3 * ep.fgSlots) + 3 =
+        4 * N + (4 * ((X : Nat) + 3 * ep.fgSlots) + 1) + 2 by ring, add, add]
+      push_cast
       rfl
-    have hL : E.ΔAC ≤ delays rho ((epbsAdvert ep).params.latency .final Y) := by
-      change E.ΔAC ≤ delays rho (4 * ((Y : Nat) + 3 * ep.fgSlots) + 1)
+    have hL : E.ΔAC ≤ delays rho ((epbsAdvert ep).params.latency .final X) := by
+      change E.ΔAC ≤ delays rho (4 * ((X : Nat) + 3 * ep.fgSlots) + 1)
       rw [add, Nat.cast_one, one_mul]
-      linarith [pos (4 * ((Y : Nat) + 3 * ep.fgSlots))]
+      linarith [pos (4 * ((X : Nat) + 3 * ep.fgSlots))]
     rw [hD] at hu
-    have hr : readyFrom (epbsAdvert ep) rho g ≤ healFrom (epbsAdvert ep) rho .final Y g :=
-      readyFrom_le_healFrom (rho := rho) ht g Y
+    have hr : readyFrom (epbsAdvert ep) rho g ≤ healFrom (epbsAdvert ep) rho .final X g :=
+      readyFrom_le_healFrom (rho := rho) ht g X
     have hr0 : 0 ≤ readyFrom (epbsAdvert ep) rho g := by
       change 0 ≤ max g 0 + 19 * E.ΔAC + 1
       linarith [le_max_right g 0]
-    have h0 := le_max_right t (healFrom (epbsAdvert ep) rho .final Y g)
-    obtain ⟨i, B, hB, h1, h2, hready, hhold, hown, hc⟩ := hled.block hv
-      (q := max t (healFrom (epbsAdvert ep) rho .final Y g) + E.ΔAC)
+    have h0 := le_max_right t (healFrom (epbsAdvert ep) rho .final X g)
+    obtain ⟨i, B, hB, h1, h2⟩ := hgood.block hv
+      (q := max t (healFrom (epbsAdvert ep) rho .final X g) + 3 * E.ΔAC)
       (by rw [max_eq_left hr0]; linarith) (by linarith)
-    exact submitted_finalized_healthy ht hv hnc h hfin hx
-      (by linarith [le_max_left t (healFrom (epbsAdvert ep) rho .final Y g)]) hB (by linarith)
-      hready hhold hown hc (by linarith) ⟨by linarith [pos (4 * X)], huh, hy⟩
+    have hheal : healFrom (epbsAdvert ep) rho .available X g ≤ rho.horizon := by
+      change healFrom (epbsAdvert ep) rho .final X g ≤ _
+      linarith [pos (4 * N)]
+    exact finalized_handover ht hv hnc (handover_of_healthy ht hv h hheal) le_rfl hfin hB
+      (by linarith) ⟨t, hx, by linarith [le_max_left t (healFrom (epbsAdvert ep) rho .final X g)]⟩
+      (by linarith) (by linarith) ⟨by linarith [pos (4 * N)], huh, hy⟩
 
 end Consensus.EpbsGoldilocks
 

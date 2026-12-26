@@ -407,6 +407,13 @@ theorem VotesAt.time {v : V} {j : Nat} {w : PtcVote (Fintype.card V)} (h : Votes
   rw [evtTime_of_getElem he, hs]
   exact ht
 
+/-- A node votes on a payload only while it is awake. -/
+theorem VotesAt.awake (hv : (epbsSystem ep V).Valid r) {v : V} {j : Nat}
+    {w : PtcVote (Fintype.card V)} (h : VotesAt r v j w) : r.1.awake v (evtTime r j) = true := by
+  obtain ⟨t, he, -⟩ := h
+  rw [evtTime_of_getElem he]
+  exact hv.tick_awake _ _ (List.mem_of_getElem? he)
+
 /-- Only a member of the payload committee votes. -/
 theorem VotesAt.selected {v : V} {j : Nat} {w : PtcVote (Fintype.card V)} (h : VotesAt r v j w) :
     r.2.ownKey v ∈ r.2.sel (.ptc w.slot) := by

@@ -2,12 +2,19 @@ module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadInclusion.Line
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadInclusion.Majority
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.PayloadInclusion
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.Invariant
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadInclusion.Ballots
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadInclusion.Chain
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadInclusion.Votes
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayRun
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.NoEarlyCopyRun
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.TickRun
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.Start
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Inputs
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.CastStore
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadInclusion.NextVotes
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadInclusion.Read
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadInclusion.Sleepy
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Inclusion
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Proposal
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.ProposalHonest
@@ -22,24 +29,51 @@ import ConsensusLean.Lemmas.Tactic.Linarith
 
 public section
 
-/-! # The payload of an honest, self-building proposer is confirmed
+/-! # The payload of a good slot is confirmed
 
-In a run that is sleepy from a start, let a proposer of a later slot be ready at its slot start,
-honest one delay later, and carry its own bid. If its payload committee has a majority of members
-that are ready two delays into the slot and stay honest for three more (`PayloadCommittee`), then
-every ready read from ten delays after the slot start on is at or above FULL of its block
-(`payload_confirmed_from`). The confirmed ledger of such a read lists the transactions of the
-payload (`payload_lists_confirmed`). -/
+`GoodBlock r i B`: `B` is the block of a good slot (`GoodSlot`), proposed at event `i`. In a run
+that is sleepy from an earlier start, an honest node has its payload one delay into the slot, every
+ready member of the payload committee votes YES, and those votes are a majority. So every honest
+HEAD of a later slot is at or above FULL of `B` (`GoodBlock.line`), and so is every ready read from
+ten delays after the slot start on (`GoodBlock.confirmed`), which lists every available transaction
+(`GoodBlock.lists`). The builder may be anybody. -/
 
 namespace Consensus.EpbsGoldilocks
 
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {r : (epbsSystem ep V).Run}
   {st : Start}
 
-/-- A majority of ready members gives a majority of YES votes. -/
-theorem PayloadVoted.majority {B : Beacon (Fintype.card V)} (h : PayloadVoted r B)
-    (hc : PayloadCommittee r B.slot)
-    (hd : 4 * r.1.ΔAC * B.slot + 6 * r.1.ΔAC ≤ r.2.horizon) : PayloadMajority r B := by
+/-- **The block of a good slot**, proposed at event `i`. -/
+structure GoodBlock (r : (epbsSystem ep V).Run) (i : Nat) (B : Beacon (Fintype.card V)) :
+    Prop where
+  proposed : Proposed ep r i B
+  ready : ReadyRead ep r (r.2.key B.proposer) (4 * r.1.ΔAC * B.slot)
+  hold : r.2.point.HonestAt (r.2.key B.proposer) (4 * r.1.ΔAC * B.slot + r.1.ΔAC)
+  builder : GoodBuilder r.2 B
+  out : PayloadOut r.2 B
+  committee : PayloadCommittee r.2 B.slot
+
+/-- A payload that is out in time came to an honest node by one delay into the slot. -/
+theorem envelopeBy_of_out (hv : (epbsSystem ep V).Valid r) {B : Beacon (Fintype.card V)}
+    (h : PayloadOut r.2 B) : EnvelopeBy r B (4 * r.1.ΔAC * B.slot + r.1.ΔAC) := by
+  obtain ⟨v, i, P, ⟨hi, hh⟩, ht, hP, hb⟩ := h
+  obtain ⟨j, hj, hs⟩ := Family.envelope_admitted hv v hP
+  have hle : evtTime r j ≤ r.2.cutTime i := by
+    cases i with
+    | zero => omega
+    | succ n => exact evtTime_mono hv (Nat.le_of_lt_succ hj) hi
+  exact envelopeBy_iff.2 ⟨v, j, P, hs, fun hf => hh (r.2.point.faultyAt_mono hle hf),
+    hle.trans ht, hb⟩
+
+/-- **A good committee gives a majority of YES votes**, if its ready members vote YES. A seat that
+is honest when the votes are read has a vote only if its node was awake to cast it. -/
+theorem payloadMajority_of_committee (hv : (epbsSystem ep V).Valid r)
+    {B : Beacon (Fintype.card V)} (hc : PayloadCommittee r.2 B.slot)
+    (hd : 4 * r.1.ΔAC * B.slot + 6 * r.1.ΔAC ≤ r.2.horizon)
+    (yes : ∀ k ∈ r.2.sel (.ptc B.slot),
+      ReadyRead ep r (r.2.key k) (4 * r.1.ΔAC * B.slot + 2 * r.1.ΔAC) →
+      ∃ i, SendOrAdmitAt r (r.2.key k) i (.ptc (yesBallot B k)) ∧
+        evtTime r i = 4 * r.1.ΔAC * B.slot + 2 * r.1.ΔAC) : PayloadMajority r B := by
   classical
   have hΔ := r.1.ΔAC_pos
   have h0 : 0 ≤ 4 * r.1.ΔAC * (B.slot : Time) := mul_nonneg (by linarith) (Int.natCast_nonneg _)
@@ -48,90 +82,79 @@ theorem PayloadVoted.majority {B : Beacon (Fintype.card V)} (h : PayloadVoted r 
   unfold PayloadCommittee at hc
   simp only [clamp (by linarith : 2 * r.1.ΔAC ≤ 6 * r.1.ΔAC),
     clamp (by linarith : 5 * r.1.ΔAC ≤ 6 * r.1.ΔAC)] at hc
-  refine payloadMajority_iff.2 (lt_of_le_of_lt (Finset.card_le_card fun k hk =>
-    (mem_payloadVoters.1 hk).1) (hc.trans_le ?_))
-  refine Nat.mul_le_mul_left 2 (Finset.card_le_card fun k hk => ?_)
-  obtain ⟨hk, hy, hh⟩ := Finset.mem_filter.mp hk
-  obtain ⟨i, hs, ht⟩ := h.sent k hk ⟨by linarith, by linarith, hy⟩
-  exact mem_payloadYes.2 ⟨hk, hh, i, ht, hs⟩
+  refine payloadMajority_iff.2 ((Finset.card_le_card fun k hk => ?_).trans_lt (hc.trans_le
+    (Nat.mul_le_mul_left 2 (Finset.card_le_card fun k hk => ?_))))
+  · obtain ⟨hsel, h⟩ := mem_payloadVoters.1 hk
+    refine Finset.mem_filter.2 ⟨hsel, fun hh => ?_⟩
+    obtain ⟨j, a, ht, hs, rfl, has⟩ := h.resolve_left (not_not.2 hh)
+    obtain ⟨n, -, hvote⟩ := votesAt_of_call hv (msgCallAt_of_sendOrAdmit hv hs)
+      fun hf => hh (r.2.point.faultyAt_mono (by rw [ht]; linarith) hf)
+    have := hvote.awake hv
+    rwa [hvote.time.1, has] at this
+  · obtain ⟨hk, hy, hh⟩ := Finset.mem_filter.mp hk
+    obtain ⟨i, hs, ht⟩ := yes k hk ⟨by linarith, by linarith, hy⟩
+    exact mem_payloadYes.2 ⟨hk, hh, i, ht, hs⟩
 
-/-- **Every honest HEAD after the slot of `B` is at or above FULL**, for the block of a proposer
-after the start, if the honest YES votes are a majority of the payload votes. -/
-theorem payload_line_of_majority (hr : SleepyReadInputs ep V) (sleepy : SleepyFrom r st)
-    (svc : ACService r st.gst r.2.horizon) {i : Nat} {B : Beacon (Fintype.card V)}
-    (hB : Proposed ep r i B) (hs : st.slot < B.slot)
-    (hready : ReadyRead ep r (r.2.key B.proposer) (4 * r.1.ΔAC * B.slot))
-    (hhold : r.2.point.HonestAt (r.2.key B.proposer) (4 * r.1.ΔAC * B.slot + r.1.ΔAC))
-    (henv : EnvelopeBy r B (4 * r.1.ΔAC * B.slot + r.1.ΔAC)) (hm : PayloadMajority r B)
+namespace GoodBlock
+
+variable {i : Nat} {B : Beacon (Fintype.card V)}
+
+theorem pos (h : GoodBlock r i B) : 0 < B.slot := proposed_slot_pos h.proposed
+
+theorem honest (h : GoodBlock r i B) (hclean : CleanRun r) : B ∈ HonestBlocks r :=
+  honestProposal_mem_honestBlocks hclean.1 hclean.2 ⟨h.proposed, h.hold⟩ h.pos
+
+theorem binds (h : GoodBlock r i B) : ∃ P : Envelope (Fintype.card V), P.Binds B id :=
+  let ⟨_, _, P, _, _, _, hP⟩ := h.out
+  ⟨P, hP⟩
+
+/-- **Every honest HEAD after a good slot is at or above FULL of its block.** -/
+theorem line (h : GoodBlock r i B) (hr : SleepyReadInputs ep V) (sleepy : SleepyFrom r st)
+    (svc : ACService r st.gst r.2.horizon) (hs : st.slot < B.slot)
     (hd : 4 * r.1.ΔAC * B.slot + 6 * r.1.ΔAC ≤ r.2.horizon) :
     VotedLine r ⟨B.slot, B.root, st.gst, st.height⟩ (B.slot + 1) ⟨B.root, .full⟩ := by
   have hv := sleepy.clean.1
-  have hte := proposed_time hB
-  have hHP : HonestProposal r i B := ⟨hB, hhold⟩
-  have hcast := hr.deadlineCast r st sleepy svc hB hs (by rw [hte]; exact hready)
-    (by rw [hte]; exact hhold)
+  have henv := envelopeBy_of_out hv h.out
+  have hte := proposed_time h.proposed
+  have hHP : HonestProposal r i B := ⟨h.proposed, h.hold⟩
+  have hcast := hr.deadlineCast r st sleepy svc h.proposed hs (by rw [hte]; exact h.ready)
+    (by rw [hte]; exact h.hold)
   have hvotes : ∀ a j, EmittedAt r a j → a.slot = B.slot → a.target = ⟨B.root, .pending⟩ :=
     fun a j ha has => heads_target_heldProposal hv hHP hcast ha has
-  have hBH := honestProposal_mem_honestBlocks hv sleepy.clean.2 hHP (by omega)
+  obtain ⟨v, j, P, hsent, hh, hj, hP⟩ := envelopeBy_iff.1 henv
   have start := sleepy.restart svc hHP hs hvotes hd
   have full : PayloadStart r ⟨B.slot, B.root, st.gst, st.height⟩ B :=
-    ⟨start, svc, hBH, rfl, rfl, hvotes, henv, hm⟩
+    ⟨start, svc, h.honest sleepy.clean, rfl, rfl, hvotes, henv,
+      payloadMajority_of_committee hv h.committee hd fun k hk hy =>
+        ready_member_votes_yes sleepy svc hHP hs hvotes hP hh hsent hj hk hy⟩
   exact ⟨start, svc, Nat.le_succ _, fun a j ha has => full.next_votes_full j a ha has⟩
 
-/-- `payload_line_of_majority` for an honest, self-building proposer with a good committee, and the
-envelope that it sends. -/
-theorem payload_line_from (hr : SleepyReadInputs ep V) (sleepy : SleepyFrom r st)
-    (svc : ACService r st.gst r.2.horizon) {i : Nat} {B : Beacon (Fintype.card V)}
-    (hB : Proposed ep r i B) (hs : st.slot < B.slot)
-    (hready : ReadyRead ep r (r.2.key B.proposer) (4 * r.1.ΔAC * B.slot))
-    (hhold : r.2.point.HonestAt (r.2.key B.proposer) (4 * r.1.ΔAC * B.slot + r.1.ΔAC))
-    (hown : B.acPayload.bid.builder = B.proposer) (hc : PayloadCommittee r B.slot)
-    (hd : 4 * r.1.ΔAC * B.slot + 6 * r.1.ΔAC ≤ r.2.horizon) :
-    EnvelopeBy r B (4 * r.1.ΔAC * B.slot + r.1.ΔAC) ∧
-      VotedLine r ⟨B.slot, B.root, st.gst, st.height⟩ (B.slot + 1) ⟨B.root, .full⟩ := by
-  have hΔ := r.1.ΔAC_pos
-  have hvoted := payloadVoted_from hr sleepy svc hB hs hready hhold hown
-  obtain ⟨j, P, hPB, hsent, hj⟩ := hvoted.released
-  have henv : EnvelopeBy r B (4 * r.1.ΔAC * B.slot + r.1.ΔAC) := envelopeBy_iff.2
-    ⟨_, j, P, hsent, fun hf => hhold (r.2.faultyAt_mono (by linarith) hf), by linarith, hPB⟩
-  exact ⟨henv, payload_line_of_majority hr sleepy svc hB hs hready hhold henv
-    (hvoted.majority hc hd) hd⟩
-
-/-- **The payload of an honest, self-building proposer is confirmed ten delays after the start of
-its slot**, if more than half of its payload committee is ready and stays honest. -/
-theorem payload_confirmed_from (hr : SleepyReadInputs ep V) (sleepy : SleepyFrom r st)
-    (svc : ACService r st.gst r.2.horizon) {i : Nat} {B : Beacon (Fintype.card V)}
-    (hB : Proposed ep r i B) (hs : st.slot < B.slot)
-    (hready : ReadyRead ep r (r.2.key B.proposer) (4 * r.1.ΔAC * B.slot))
-    (hhold : r.2.point.HonestAt (r.2.key B.proposer) (4 * r.1.ΔAC * B.slot + r.1.ΔAC))
-    (hown : B.acPayload.bid.builder = B.proposer) (hc : PayloadCommittee r B.slot)
-    {y : V} {u : Time} (hu : 4 * r.1.ΔAC * B.slot + 10 * r.1.ΔAC ≤ u) (hy : ReadyRead ep r y u) :
+/-- **The payload of a good slot is confirmed ten delays after the slot start.** -/
+theorem confirmed (h : GoodBlock r i B) (hr : SleepyReadInputs ep V) (sleepy : SleepyFrom r st)
+    (svc : ACService r st.gst r.2.horizon) (hs : st.slot < B.slot) {y : V} {u : Time}
+    (hu : 4 * r.1.ΔAC * B.slot + 10 * r.1.ΔAC ≤ u) (hy : ReadyRead ep r y u) :
     RunExtends r ⟨B.root, .full⟩ (confirmedRead r y u) := by
   have hΔ := r.1.ΔAC_pos
-  have hBH := honestProposal_mem_honestBlocks sleepy.clean.1 sleepy.clean.2 ⟨hB, hhold⟩ (by omega)
-  obtain ⟨henv, line⟩ := payload_line_from hr sleepy svc hB hs hready hhold hown hc
-    (le_trans (by linarith) hy.2.1)
-  refine line.confirms_full hBH (Nat.lt_succ_self _)
-    ⟨B, hBH, .single ⟨B, hBH, rfl, Or.inl ⟨rfl, rfl, by simp⟩⟩⟩ ?_ ?_ hy
-  · obtain ⟨v, j, P, h1, h2, h3, h4⟩ := envelopeBy_iff.1 henv
+  have hBH := h.honest sleepy.clean
+  refine (h.line hr sleepy svc hs (le_trans (by linarith) hy.2.1)).confirms_full hBH
+    (Nat.lt_succ_self _) ⟨B, hBH, .single ⟨B, hBH, rfl, Or.inl ⟨rfl, rfl, by simp⟩⟩⟩ ?_ ?_ hy
+  · obtain ⟨v, j, P, h1, h2, h3, h4⟩ := envelopeBy_iff.1 (envelopeBy_of_out sleepy.clean.1 h.out)
     exact envelopeBy_iff.2 ⟨v, j, P, h1, h2, h3.trans (by push_cast; linarith), h4⟩
   · unfold updateTime; push_cast; linarith
 
-/-- **The transactions of a confirmed payload are in the confirmed ledger, in a payload**: if
-`y` is ready at `u` and its confirmed read then is at or above FULL of a proposal `B`, the confirmed
-ledger of `y` at `u` lists every transaction of the payload that an envelope for `B` carries. -/
-theorem payload_lists_confirmed (hclean : CleanRun r) {i : Nat} {B : Beacon (Fintype.card V)}
-    (hB : Proposed ep r i B) {y : V} {u : Time} (hy : ReadyRead ep r y u)
-    (h : RunExtends r ⟨B.root, .full⟩ (confirmedRead r y u)) {P : Envelope (Fintype.card V)}
-    (hP : P.Binds B id) {x : Tx} (hx : x ∈ Blocks.decodeTxs P.payload) :
+/-- **From ten delays after a good slot start on, every ready confirmed ledger lists every
+transaction that was available for the slot, in a payload.** -/
+theorem lists (h : GoodBlock r i B) (hr : SleepyReadInputs ep V) (sleepy : SleepyFrom r st)
+    (svc : ACService r st.gst r.2.horizon) (hs : st.slot < B.slot) {x : Tx}
+    (hx : Available r.2 x B.slot) {y : V} {u : Time}
+    (hu : 4 * r.1.ΔAC * B.slot + 10 * r.1.ΔAC ≤ u) (hy : ReadyRead ep r y u) :
     PayloadLists r .confirmed y u x := by
-  obtain ⟨s, hs, hon⟩ := onChain_of_runExtends_status hclean hB hy h
-  obtain rfl : Status.full = s := hs.resolve_left (by simp)
-  have hd : P.payload = B.acPayload.bid.digest := hP.2.2.2
-  refine ⟨?_, B, (proposed_slot_pos hB).ne', hon, hd ▸ hx⟩
-  change x ∈ Family.out (Reads.atCut r y (((epbsSystem ep V).trace r).endCut u)) .confirmed
-  rw [out_confirmed_eq, List.mem_eraseDups, List.mem_flatMap]
-  exact ⟨(B, .full), hon, mem_canonicalTxs_full (proposed_slot_pos hB).ne' (hd ▸ hx)⟩
+  have hclean := sleepy.clean
+  obtain ⟨A, hA, h0, -, hxA, hz⟩ := h.builder.full hclean (h.honest hclean) h.pos.ne' h.binds hx
+    (h.confirmed hr sleepy svc hs hu hy)
+  exact payload_lists_confirmed hclean hA h0 hy hz hxA
+
+end GoodBlock
 
 end Consensus.EpbsGoldilocks
 

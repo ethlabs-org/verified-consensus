@@ -48,17 +48,19 @@ theorem mem_payloadYes {r : (epbsSystem ep V).Run} {b : Beacon (Fintype.card V)}
 
 open Classical in
 /-- The payload committee seats that may count in a read by `t + 5Δ`: those faulty by then, and
-those whose node sends a ballot. -/
+those whose node sends a ballot at `t + 2Δ`. -/
 noncomputable def payloadVoters (r : (epbsSystem ep V).Run) (b : Beacon (Fintype.card V)) :
     Finset (Fin (Fintype.card V)) :=
   (r.2.sel (.ptc b.slot)).filter fun k =>
     ¬ r.2.point.HonestAt (r.2.key k) (4 * r.1.ΔAC * b.slot + 5 * r.1.ΔAC) ∨
-    ∃ j a, SendOrAdmitAt r (r.2.key k) j (.ptc a) ∧ a.signer = k ∧ a.slot = b.slot
+    ∃ j a, evtTime r j = 4 * r.1.ΔAC * b.slot + 2 * r.1.ΔAC ∧
+      SendOrAdmitAt r (r.2.key k) j (.ptc a) ∧ a.signer = k ∧ a.slot = b.slot
 
 theorem mem_payloadVoters {r : (epbsSystem ep V).Run} {b : Beacon (Fintype.card V)}
     {k : Fin (Fintype.card V)} : k ∈ payloadVoters r b ↔ k ∈ r.2.sel (.ptc b.slot) ∧
       (¬ r.2.point.HonestAt (r.2.key k) (4 * r.1.ΔAC * b.slot + 5 * r.1.ΔAC) ∨
-        ∃ j a, SendOrAdmitAt r (r.2.key k) j (.ptc a) ∧ a.signer = k ∧ a.slot = b.slot) := by
+        ∃ j a, evtTime r j = 4 * r.1.ΔAC * b.slot + 2 * r.1.ΔAC ∧
+          SendOrAdmitAt r (r.2.key k) j (.ptc a) ∧ a.signer = k ∧ a.slot = b.slot) := by
   classical
   exact Finset.mem_filter
 

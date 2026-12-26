@@ -195,7 +195,7 @@ theorem voter_of_pool (hv : (epbsSystem ep V).Valid r) {B : Beacon (Fintype.card
   · obtain ⟨i, -, h⟩ := votesAt_of_pool hv he hj hh
     have hsel := h.selected
     rw [show r.2.ownKey (r.2.key w.signer) = w.signer from r.2.key.symm_apply_apply _] at hsel
-    exact mem_payloadVoters.2 ⟨hs ▸ hsel, Or.inr ⟨i, w, h.sent hv, rfl, hs⟩⟩
+    exact mem_payloadVoters.2 ⟨hs ▸ hsel, Or.inr ⟨i, w, hs ▸ h.time.1, h.sent hv, rfl, hs⟩⟩
   · refine mem_payloadVoters.2 ⟨?_, Or.inl fun h => hh fun hf => h (r.2.point.faultyAt_mono ht hf)⟩
     exact hs ▸ selected_of_pool hv he
 

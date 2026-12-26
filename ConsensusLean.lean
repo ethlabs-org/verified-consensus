@@ -366,6 +366,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Outage.RestoredStatu
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Outage.Timing
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.OwnHeadProvenance
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadInclusion.Ballots
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadInclusion.Chain
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadInclusion.Choice
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadInclusion.Confirmed
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadInclusion.Defs
