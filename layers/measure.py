@@ -12,6 +12,7 @@
   [[level]]
   name = "paper"
   text = ["ConsensusLeanTest.Layers.X.Paper"]     # the modules whose statements the reader reads
+  obligations = ["ConsensusLeanTest.Layers.X.PaperObligations"]  # each `def … : Prop` still to be proved
   proof = ["ConsensusLeanTest.Layers.X.PaperProof"]
   features = []                                   # features this level has on purpose
   [[feature]]
@@ -29,6 +30,7 @@ import re, subprocess, sys, time, tomllib
 from pathlib import Path
 
 IMPORT = re.compile(r'^(?:public\s+)?(?:meta\s+)?import\s+(?:all\s+)?(\S+)', re.M)
+DEF = re.compile(r'^(?:@\[[^\]]*\]\s*)?(?:abbrev|def)\b', re.M)
 SKIP = {'ConsensusLean.Init'}
 ROOTS = {'ConsensusLean.lean', 'ConsensusLeanTest.lean'}
 
@@ -84,7 +86,8 @@ def read(only=None):
         total = sum(len(path(m).read_text().split('\n')) - 1 for m in cl)
         print(f"{L['name']}: {len(cl)} text files, {total} lines, "
               f"{sum(statement_lines(path(m).read_text()) for m in cl)} code lines to read; "
-              f"proofs {sum(lines(strip(path(m).read_text())) for m in L.get('proof', []))} code lines of its own")
+              f"proofs {sum(lines(strip(path(m).read_text())) for m in L.get('proof', []))} code lines of its own; "
+              f"obligations {sum(len(DEF.findall(strip(path(m).read_text()))) for m in L.get('obligations', []))}")
         for F in c.get('feature', []):
             hit = cl & set(F['modules'])
             if hit and F['name'] not in L.get('features', []):
