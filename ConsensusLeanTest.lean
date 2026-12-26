@@ -164,10 +164,14 @@ public import ConsensusLeanTest.Goldilocks.Runs.TwoValidator.World
 public import ConsensusLeanTest.Goldilocks.VoteBinding
 public import ConsensusLeanTest.GrowingAC
 public import ConsensusLeanTest.Index
+public import ConsensusLeanTest.Layers.BlankSlate.Carry.Glue
+public import ConsensusLeanTest.Layers.BlankSlate.Carry.Laws
+public import ConsensusLeanTest.Layers.BlankSlate.Carry.System
 public import ConsensusLeanTest.Layers.BlankSlate.Generic.Behaviour
-public import ConsensusLeanTest.Layers.BlankSlate.Generic.Claims
 public import ConsensusLeanTest.Layers.BlankSlate.Generic.Correct
+public import ConsensusLeanTest.Layers.BlankSlate.Generic.Occurs
 public import ConsensusLeanTest.Layers.BlankSlate.Models.Engine
+public import ConsensusLeanTest.Layers.BlankSlate.Models.EngineProof
 public import ConsensusLeanTest.Layers.BlankSlate.Neutral.LongestChain
 public import ConsensusLeanTest.Layers.BlankSlate.Neutral.Rounds
 public import ConsensusLeanTest.MilestoneAxioms

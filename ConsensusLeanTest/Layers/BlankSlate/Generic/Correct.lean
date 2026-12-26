@@ -1,6 +1,5 @@
 module
-public import ConsensusLeanTest.Layers.BlankSlate.Generic.Claims
-public import Mathlib.Data.List.Infix
+public import ConsensusLeanTest.Layers.BlankSlate.Generic.Behaviour
 
 @[expose] public section
 
@@ -8,58 +7,49 @@ public import Mathlib.Data.List.Infix
 
 A *model* is a set of runs with the behaviour of each. A protocol gives rise to models: one where
 it is a few rules on votes, one where it is code on nodes. An *advert* is what a protocol promises:
-which outputs, with which numbers, under which extra assumption about luck. `Correct M ad` is then a
-fixed statement about the behaviours of `M`. The protocol has no say in what is claimed.
+numbers, and what it needs of luck. `Correct M ad` is then a fixed statement about the behaviours of
+`M`. The protocol has no say in what is claimed.
 
-The guarantees come in groups, by what they assume, and a protocol advertises the groups it serves:
+The guarantees are today's (`Spec/Correct`), in the same groups, by what they assume:
 
-* `Always`: on every run;
-* `WhenSleepy`: on a synchronous network, while the ready outweigh the rest;
+* `Always`, `AlwaysTx`: on every run;
+* `WhenSleepy`: on a synchronous network, while the ready outnumber the rest;
 * `ThroughOutage`: for the stable output, through a bounded outage;
 * `WhenHealthy`: after the network has become synchronous, with few faults and everybody awake.
 
-`Refines` links a detailed model to a simpler one, and `Refines.carry` moves any claim along it. -/
+What differs from today: there is no slot grid, proposer role or committee role. Progress assumes
+`chance`, and participation is watched inside the sets `watched`, both read off the luck of the
+run. A protocol advertises only the groups it serves. `Refines` links a detailed model to a simpler
+one. -/
 
 namespace Consensus.Slate
 
-variable {V L X : Type}
+open Consensus
 
-/-! ## Ledgers -/
+universe u u'
 
-/-- A ledger: transactions in order, compared by prefix. -/
-structure Ledger where
-  txs : List Tx
-
-instance : Preorder Ledger where
-  le a c := a.txs <+: c.txs
-  le_refl _ := List.prefix_rfl
-  le_trans _ _ _ := List.IsPrefix.trans
-
-/-- What a user reads can list transactions. -/
-class Shows (L : Type) where
-  /-- The read lists the transaction. -/
-  has : L → Tx → Prop
-
-instance : Shows Ledger := ⟨fun l x => x ∈ l.txs⟩
+variable {V α X : Type}
 
 /-! ## What a protocol advertises -/
 
-/-- The promise for sleepy times. -/
-structure SleepyAd (V X : Type) where
-  /-- The ready weigh more than this fraction of the ready and the rest. -/
-  θ : Frac
-  /-- Faults that come within this time count already. -/
-  ahead : Time
+/-- The promise for sleepy times. `Idx` numbers the versions of progress that are advertised. -/
+structure SleepyAd (V X Idx : Type) where
+  /-- The ready are more than this fraction of the ready and the faulty. -/
+  θ : ℚ
+  /-- Faults that come within this many delays count already, among all validators. -/
+  ahead : Nat
+  /-- The same, inside the watched set. -/
+  aheadWatched : Nat
   /-- What the protocol needs of faults, sleep and luck besides the regime, also to be safe. -/
   fair : World V X → Prop
-  /-- What progress of an output needs on top of that. -/
-  chance : World V X → Output → Prop
+  /-- What progress of an output needs on top of that, in each version. -/
+  chance : World V X → Capability → Idx → Prop
   /-- A transaction is in within one delay and this many more. -/
-  latency : Output → Nat
+  latency : Capability → Idx → Nat
 
 /-- The promise for outages. -/
 structure OutageAd where
-  /-- The read was made at least this long before the outage. -/
+  /-- The read was made at least this many delays before the outage. -/
   lag : Nat
   /-- The outage lasts at most this long. -/
   budget : Nat
@@ -69,70 +59,82 @@ structure OutageAd where
   recovery : Nat
 
 /-- The promise for healthy times. -/
-structure HealthyAd (V X : Type) where
-  /-- Less than this fraction of all weight is faulty. -/
-  β : Frac
-  /-- Less than this fraction of the weight of each watched set is faulty. -/
-  βWatched : Frac
-  /-- The slow class of service delivers within this long. -/
+structure HealthyAd (V X Idx : Type) where
+  /-- Fewer than this fraction of all validators are faulty. -/
+  β : ℚ
+  /-- Fewer than this fraction of each watched set are faulty. -/
+  βWatched : ℚ
+  /-- The slow class of messages arrives within this many delays. -/
   slow : Nat
   /-- What progress of an output needs of faults, sleep and luck in a window, besides the regime. -/
-  chance : World V X → Output → Time → Time → Prop
-  /-- The guarantees start this long after synchrony. -/
-  heal : Output → Nat
+  chance : World V X → Capability → Idx → Time → Time → Prop
+  /-- The guarantees start this many delays after synchrony. -/
+  heal : Capability → Idx → Nat
   /-- A transaction is in within one delay and this many more. -/
-  latency : Output → Nat
+  latency : Capability → Idx → Nat
 
 /-- **What a protocol advertises.** A reviewer reads these numbers, and the fields `fair` and
 `chance`. Every duration is a number of message delays. -/
-structure Advert (V X : Type) where
-  /-- The outputs offered. -/
-  offers : Output → Prop
-  /-- A reader is ready after this long awake. -/
+structure Advert (V X : Type) : Type 1 where
+  /-- The versions of progress: a later one usually asks less of luck and promises less. -/
+  Idx : Type
+  idx : Nonempty Idx
+  /-- A reader is ready after this long awake, and one time unit. -/
   catchUp : Nat
-  /-- Sets of validators inside which participation is assumed too, by the luck of the run. -/
-  watched : X → Time → Set (Set V)
-  /-- Conflicting final reads prove this fraction of the weight faulty. -/
-  α : Frac
-  /-- Final reads agree outright while less than this fraction of the weight is faulty. -/
-  tolerance : Option Frac
-  sleepy : Option (SleepyAd V X)
+  /-- The set of validators inside which participation is assumed too, at each time, by the luck
+  of the run. Everybody: no such set. An empty set is skipped. -/
+  watched : X → Time → Finset V
+  /-- Conflicting final reads prove this fraction of the validators faulty. -/
+  α : ℚ
+  /-- Final reads agree outright while fewer than this fraction of the validators are faulty. -/
+  tolerance : Option ℚ
+  sleepy : Option (SleepyAd V X Idx)
   outage : Option OutageAd
-  healthy : Option (HealthyAd V X)
+  healthy : Option (HealthyAd V X Idx)
 
 /-! ## The regimes -/
 
 section Regimes
 
-variable (w : World V X) (ad : Advert V X)
+variable [Fintype V] [DecidableEq V] (w : World V X) (ad : Advert V X)
 
-/-- `n` message delays. -/
-def World.delays (n : Nat) : Time := n * w.delay
-
-/-- Ready, with the advertised catch-up. -/
-def Advert.Ready (v : V) (t : Time) : Prop := w.Ready (w.delays ad.catchUp) v t
-
-/-- **Sleepy**: synchrony throughout, and at every time the ready outweigh the rest, among all
-validators and inside every watched set. -/
-def Sleepy (s : SleepyAd V X) : Prop :=
-  w.Sync 0 ∧ s.fair w ∧ ∀ t ≤ w.horizon, ∀ K, K = Set.univ ∨ K ∈ ad.watched w.luck t →
-    w.Outweigh s.θ (w.delays ad.catchUp) (w.delays s.ahead) 0 K t
+/-- **Sleepy**: synchrony throughout; at every time the ready are more than fraction `θ` of the
+ready and the faulty, among all validators and inside the watched set; and the run is fair. -/
+def Sleepy (s : SleepyAd V X ad.Idx) : Prop :=
+  w.log.PSync w.point 0 ∧
+    w.point.SleepyOn s.θ (w.delays ad.catchUp) (w.delays s.ahead) 0 w.point.horizon ∧
+    w.point.CommitteeSleepyOn (ad.watched w.luck) s.θ 0 (w.delays ad.catchUp)
+      (w.delays s.aheadWatched) 0 w.point.horizon ∧
+    s.fair w
 
 /-- **An outage on `[b₀, b₁)`, after a read at `T`**: within the lag and the budget, with synchrony
-outside it. Participation is as when sleepy, with the longer catch-up `max catchUp back`, and with
-everybody awake in the look-back counted. Sets watched in the look-back stay watched. -/
-def Outage (s : SleepyAd V X) (o : OutageAd) (T b₀ b₁ : Time) : Prop :=
-  T + w.delays o.lag ≤ b₀ ∧ b₀ ≤ b₁ ∧ b₁ ≤ b₀ + w.delays o.budget ∧ w.SyncBut b₀ b₁ ∧ s.fair w ∧
-    ∀ t ≤ w.horizon, ∀ K,
-      (K = Set.univ ∨ ∃ d ≤ w.delays o.back, K ∈ ad.watched w.luck (t - d)) →
-        w.Outweigh s.θ (w.delays (max ad.catchUp o.back)) (w.delays s.ahead) (w.delays o.back) K
-          t
+outside it. Participation is as when sleepy, with two changes: a validator is ready only after the
+longer catch-up `max catchUp (back − 1)`, and everybody awake in the look-back who is not ready
+counts against the ready. Sets watched in the look-back stay watched. -/
+def Outage (s : SleepyAd V X ad.Idx) (o : OutageAd) (T b₀ b₁ : Time) : Prop :=
+  let η := w.delays o.back
+  let c := max (w.delays ad.catchUp) (η - 1)
+  (0 ≤ T ∧ T + w.delays o.lag ≤ b₀ ∧ b₀ ≤ b₁ ∧ b₁ ≤ b₀ + w.delays o.budget) ∧
+    w.log.OutageNet w.point b₀ b₁ ∧
+    w.point.EtaSleepyOn s.θ η c (w.delays s.ahead) 0 w.point.horizon ∧
+    (∀ δ, 0 ≤ δ → δ ≤ η →
+      w.point.CommitteeSleepyOn (fun t => ad.watched w.luck (max 0 (t - δ))) s.θ η c
+        (w.delays s.aheadWatched) 0 w.point.horizon) ∧
+    s.fair w
 
-/-- **Healthy from `g`**: synchrony from `g`, also in the slow class; everybody honest is awake; and
-few are faulty, among all validators and inside every watched set. -/
-def Healthy (h : HealthyAd V X) (g : Time) : Prop :=
-  w.Sync g ∧ w.slowOnTime (w.delays h.slow) g ∧ w.AllAwake g ∧ w.FewFaulty h.β Set.univ w.horizon ∧
-    ∀ t, g ≤ t → t ≤ w.horizon → ∀ K ∈ ad.watched w.luck t, w.FewFaulty h.βWatched K t
+/-- **Healthy from `g`**: synchrony from `g`, also for slow messages; every honest validator awake;
+and few faulty, among all validators and inside the watched set. -/
+def Healthy (h : HealthyAd V X ad.Idx) (g : Time) : Prop :=
+  w.log.PSync w.point g ∧ w.point.HealthyOn h.β g w.point.horizon ∧
+    w.log.SlowWithin w.point (w.delays h.slow) g ∧
+    w.point.CommitteeHealthyOn (ad.watched w.luck) h.βWatched (max g 0) w.point.horizon
+
+/-- When readers are ready after synchrony from `g`. -/
+def readyFrom (g : Time) : Time := max g 0 + w.delays ad.catchUp + 1
+
+/-- When the guarantees of an output start after synchrony from `g`, in a version. -/
+def healFrom (h : HealthyAd V X ad.Idx) (c : Capability) (i : ad.Idx) (g : Time) : Time :=
+  max g 0 + w.delays (h.heal c i)
 
 end Regimes
 
@@ -140,120 +142,111 @@ end Regimes
 
 section Guarantees
 
-variable [Preorder L] (b : Behaviour V L X) (ad : Advert V X)
+variable [Fintype V] [DecidableEq V]
 
 /-- **On every run.** -/
-structure Always : Prop where
-  /-- Final is a prefix of stable, and stable of available. -/
-  nested : ∀ g₁ g₂, g₁.rank < g₂.rank → ad.offers g₁ → ad.offers g₂ → b.Nested g₁ g₂
-  /-- A final read never rolls back. -/
-  finalGrows : ad.offers .final → b.Grows b.Honest .final 0
-  /-- Conflicting final reads are accountable, unless two items had one hash. -/
-  accountable : ad.offers .final → b.Accountable ad.α .final ∨ b.collision
+structure Always (b : Behaviour V α X) (ad : Advert V X) : Prop where
+  /-- Final is a prefix of stable, and stable of available, in every honest read. -/
+  nested : ∀ c₁ c₂ rd₁ rd₂, c₁.rank < c₂.rank → b.read c₁ = some rd₁ → b.read c₂ = some rd₂ →
+    (b.trace2 rd₁ rd₂).Nested true false
+  /-- An honest final read never rolls back. -/
+  finalGrows : ∀ rd, b.read .final = some rd → (b.trace rd).Monotone () 0
+  /-- Two conflicting final reads together prove fraction `α` faulty, unless two items had one
+  hash. The evidence is what the two readers have seen, taken together. -/
+  accountable : ∀ rd, b.read .final = some rd →
+    (b.trace rd).AccountablySafe b.view b.convicts ad.α () 0 ∨ b.collision
   /-- Final reads agree outright while few are faulty. -/
-  finalSafe : ∀ β, ad.tolerance = some β → ad.offers .final →
-    b.FewFaulty β Set.univ b.horizon → b.Agree b.Honest .final 0
-  /-- Nobody is framed. -/
-  noFraming : b.NoFraming
+  finalSafe : ∀ β rd, ad.tolerance = some β → b.read .final = some rd →
+    (b.point.faultCount b.point.horizon : ℚ) < β * Fintype.card V →
+      (b.trace rd).AgreeAmong (fun v t => b.point.HonestAt v t) () 0
+  /-- A validator honest at `d` is not proved faulty by all that validators saw while honest by
+  `d`, unless its signature was forged by then. -/
+  noFraming : ∀ v d, b.point.HonestAt v d → ¬ b.convicts (b.evidenceBy d) v ∨ b.forged v d
 
-/-- **On every run, for ledgers.** -/
-structure AlwaysTx (b : Behaviour V Ledger X) (ad : Advert V X) : Prop where
-  /-- No read lists a transaction twice. -/
-  noRepeats : ∀ g, ad.offers g → ∀ v i, i ≤ b.moments → b.Honest v (b.time i) →
-    (b.read g v i).txs.Nodup
-  /-- No transaction is invented: each one read was handed to somebody, or the reader has seen it in
-  something that a faulty validator signed. Broken cryptography lifts this. -/
-  noneInvented : (∀ g, ad.offers g → ∀ v i, i ≤ b.moments → b.Honest v (b.time i) →
-    ∀ x ∈ (b.read g v i).txs, x ∈ b.entered (b.time i) ∨ x ∈ b.tainted v i) ∨
-      b.forgery ∨ b.collision
+/-- **On every run, for transactions.** -/
+structure AlwaysTx (b : Behaviour V Tx X) : Prop where
+  /-- No honest read lists a transaction twice. -/
+  noRepeats : ∀ c rd, b.read c = some rd → ∀ v i, i ≤ b.cuts →
+    b.point.HonestAt v (b.cutTime i) → (rd v i).Nodup
+  /-- No transaction is invented: each one read was handed to somebody by then, or the reader has
+  seen an item that lists it and that a validator faulty by then signed. Broken cryptography lifts
+  this. -/
+  noneInvented : (∀ c rd, b.read c = some rd → ∀ v i, i ≤ b.cuts →
+    b.point.HonestAt v (b.cutTime i) → ∀ x ∈ rd v i,
+      (∃ u t, 0 ≤ t ∧ t ≤ b.cutTime i ∧ x ∈ b.log.inbox u t) ∨
+      ∃ o ∈ b.view v i, x ∈ b.lists o ∧
+        ∃ u ∈ b.point.faultyAt (b.cutTime i), b.signer o = some u) ∨
+    b.forgery ∨ b.collision
 
-variable [Shows L]
-
-/-- A submitted transaction is read by every ready reader, from `D` after `max t start`. -/
-def TxLive (g : Output) (start D : Time) : Prop :=
-  b.Serves (fun x t => x ∈ b.submitted t) Shows.has (ad.Ready b.toWorld) g start D
+variable (b : Behaviour V Tx X) (ad : Advert V X)
 
 /-- **When sleepy**, for the available and the stable output. -/
-structure WhenSleepy (s : SleepyAd V X) : Prop where
+structure WhenSleepy (s : SleepyAd V X ad.Idx) : Prop where
   /-- Ready readers agree and never roll back. -/
-  safe : ∀ g, g ≠ .final → ad.offers g → Sleepy b.toWorld ad s →
-    b.Agree (ad.Ready b.toWorld) g 0 ∧ b.Grows (ad.Ready b.toWorld) g 0
+  safe : ∀ c rd, c ≠ .final → b.read c = some rd → Sleepy b.toWorld ad s →
+    (b.trace rd).ReadySafe (b.delays ad.catchUp) () 0
   /-- With the advertised luck, transactions get in. -/
-  live : ∀ g, g ≠ .final → ad.offers g → Sleepy b.toWorld ad s → s.chance b.toWorld g →
-    TxLive b ad g 0 (b.delays (1 + s.latency g))
+  live : ∀ c rd, c ≠ .final → b.read c = some rd → ∀ i, Sleepy b.toWorld ad s →
+    s.chance b.toWorld c i →
+      (b.trace rd).TxLive (b.delays ad.catchUp) () 0 (b.delays (s.latency c i))
 
-/-- **Through an outage**: what a ready reader read as stable before it is a prefix of every ready
-read of the available output (of the stable one, if that is not offered) after the recovery. -/
-def ThroughOutage (s : SleepyAd V X) (o : OutageAd) (dst : Output) : Prop :=
-  ∀ T b₀ b₁, Outage b.toWorld ad s o T b₀ b₁ →
-    b.Kept (ad.Ready b.toWorld) (ad.Ready b.toWorld) .stable dst T (b₁ + b.delays o.recovery)
-      b.horizon
+/-- **Through an outage**: what a ready reader read as stable at `T` is a prefix of every ready
+read of the available output (of the stable one, if that is not offered) from the recovery on. -/
+def ThroughOutage (s : SleepyAd V X ad.Idx) (o : OutageAd) : Prop :=
+  ∀ rd, b.read .stable = some rd → ∀ T b₀ b₁, Outage b.toWorld ad s o T b₀ b₁ →
+    (b.trace2 rd ((b.read .available).getD rd)).ProtectedReadyFrom (b.delays ad.catchUp) true false
+      T (b₁ + b.delays o.recovery)
 
-/-- **When healthy from `g`**, for every output, with the advertised luck. -/
-structure WhenHealthy (h : HealthyAd V X) : Prop where
+/-- **When healthy**, for every output, with the advertised luck. -/
+structure WhenHealthy (h : HealthyAd V X ad.Idx) : Prop where
   /-- Transactions get in from the heal point on. -/
-  live : ∀ g, ad.offers g → ∀ gst, Healthy b.toWorld ad h gst →
-    h.chance b.toWorld g (gst + b.delays ad.catchUp) b.horizon →
-      TxLive b ad g (gst + b.delays (h.heal g)) (b.delays (1 + h.latency g))
-  /-- Ready readers of the available and the stable output agree from the heal point on, whatever
-  happened before. -/
-  healed : ∀ g, g ≠ .final → ad.offers g → ∀ gst, Healthy b.toWorld ad h gst →
-    h.chance b.toWorld g (gst + b.delays ad.catchUp) (gst + b.delays (h.heal g)) →
-      b.Agree (ad.Ready b.toWorld) g (gst + b.delays (h.heal g)) ∧
-        b.Grows (ad.Ready b.toWorld) g (gst + b.delays (h.heal g))
+  live : ∀ c rd, b.read c = some rd → ∀ i gst, Healthy b.toWorld ad h gst →
+    h.chance b.toWorld c i (readyFrom b.toWorld ad gst) b.point.horizon →
+      (b.trace rd).TxLive (b.delays ad.catchUp) () (healFrom b.toWorld ad h c i gst)
+        (b.delays (h.latency c i))
+  /-- Ready readers of the available and the stable output are safe from the heal point on,
+  whatever happened before. -/
+  healed : ∀ c rd, c ≠ .final → b.read c = some rd → ∀ i gst, Healthy b.toWorld ad h gst →
+    h.chance b.toWorld c i (readyFrom b.toWorld ad gst) (healFrom b.toWorld ad h c i gst) →
+      (b.trace rd).ReadySafe (b.delays ad.catchUp) () (healFrom b.toWorld ad h c i gst)
 
 end Guarantees
 
 /-! ## Models and correctness -/
 
 /-- **A model**: runs, which of them are possible, and the behaviour of each. -/
-structure Model (V L X : Type) where
-  Run : Type
-  /-- The run follows the rules of the model and of the protocol in it. -/
+structure Model (V α X : Type) : Type (max 1 (u + 1)) where
+  Run : Type u
+  /-- The run follows the rules of the model. A protocol does not choose them. -/
   valid : Run → Prop
   /-- What the world and the users see of the run. -/
-  shows : Run → Behaviour V L X
+  shows : Run → Behaviour V α X
 
-/-- The cryptography of the run failed. -/
-def Behaviour.Broken (b : Behaviour V L X) : Prop := b.forgery ∨ b.collision
-
-/-- **Correct**: every possible run keeps what is advertised, each group unless cryptography
-failed. -/
-structure Correct [Preorder L] [Shows L] (M : Model V L X) (ad : Advert V X) : Prop where
+/-- **Correct**: every possible run keeps what is advertised, the last three groups unless
+cryptography failed. -/
+structure Correct [Fintype V] [DecidableEq V] (M : Model.{u} V Tx X) (ad : Advert V X) : Prop where
   always : ∀ r, M.valid r → Always (M.shows r) ad
+  alwaysTx : ∀ r, M.valid r → AlwaysTx (M.shows r)
   sleepy : ∀ s, ad.sleepy = some s → ∀ r, M.valid r →
-    WhenSleepy (M.shows r) ad s ∨ (M.shows r).Broken
-  outage : ∀ s o, ad.sleepy = some s → ad.outage = some o → ad.offers .stable →
-    ∀ dst, (ad.offers .available → dst = .available) → (¬ ad.offers .available → dst = .stable) →
-      ∀ r, M.valid r → ThroughOutage (M.shows r) ad s o dst ∨ (M.shows r).Broken
+    WhenSleepy (M.shows r) ad s ∨ (M.shows r).forgery ∨ (M.shows r).collision
+  outage : ∀ s o, ad.sleepy = some s → ad.outage = some o → ∀ r, M.valid r →
+    ThroughOutage (M.shows r) ad s o ∨ (M.shows r).forgery ∨ (M.shows r).collision
   healthy : ∀ h, ad.healthy = some h → ∀ r, M.valid r →
-    WhenHealthy (M.shows r) ad h ∨ (M.shows r).Broken
-
-/-- **The assumptions can be met**: for each group advertised there is a possible run in its
-regime, with the luck that progress needs and sound cryptography. So no guarantee is empty. -/
-structure Occurs (M : Model V L X) (ad : Advert V X) : Prop where
-  sleepy : ∀ s, ad.sleepy = some s → ∀ g, ad.offers g → g ≠ .final → ∃ r, M.valid r ∧
-    Sleepy (M.shows r).toWorld ad s ∧ s.chance (M.shows r).toWorld g ∧ ¬ (M.shows r).Broken
-  outage : ∀ s o, ad.sleepy = some s → ad.outage = some o → ∃ r T b₀ b₁, M.valid r ∧ b₀ < b₁ ∧
-    Outage (M.shows r).toWorld ad s o T b₀ b₁ ∧ ¬ (M.shows r).Broken
-  healthy : ∀ h, ad.healthy = some h → ∀ g, ad.offers g → ∀ gst, ∃ r, M.valid r ∧
-    Healthy (M.shows r).toWorld ad h gst ∧
-      h.chance (M.shows r).toWorld g (gst + (M.shows r).delays ad.catchUp) (M.shows r).horizon ∧
-      ¬ (M.shows r).Broken
+    WhenHealthy (M.shows r) ad h ∨ (M.shows r).forgery ∨ (M.shows r).collision
 
 /-! ## Links between models -/
 
-variable {V' L' X' : Type}
+variable {V' α' X' : Type}
 
 /-- **`M` refines `N`**: seen through `view`, every possible run of `M` is one of `N`. -/
-def Refines (M : Model V L X) (N : Model V' L' X')
-    (view : Behaviour V L X → Behaviour V' L' X') : Prop :=
+def Refines (M : Model.{u} V α X) (N : Model.{u'} V' α' X')
+    (view : Behaviour V α X → Behaviour V' α' X') : Prop :=
   ∀ r, M.valid r → ∃ r', N.valid r' ∧ N.shows r' = view (M.shows r)
 
 /-- **A claim about the simpler model holds of the detailed one**, seen through the view. -/
-theorem Refines.carry {M : Model V L X} {N : Model V' L' X'}
-    {view : Behaviour V L X → Behaviour V' L' X'} (h : Refines M N view)
-    {claim : Behaviour V' L' X' → Prop} (hN : ∀ r', N.valid r' → claim (N.shows r')) :
+theorem Refines.carry {M : Model.{u} V α X} {N : Model.{u'} V' α' X'}
+    {view : Behaviour V α X → Behaviour V' α' X'} (h : Refines M N view)
+    {claim : Behaviour V' α' X' → Prop} (hN : ∀ r', N.valid r' → claim (N.shows r')) :
     ∀ r, M.valid r → claim (view (M.shows r)) := fun r hr =>
   let ⟨r', hv, he⟩ := h r hr
   he ▸ hN r' hv

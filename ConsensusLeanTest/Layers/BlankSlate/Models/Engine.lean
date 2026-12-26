@@ -6,11 +6,14 @@ public import ConsensusLean.Spec.Correct
 
 /-! # Today's execution model, as a model of the generic layer
 
-The answer to "can today's `Protocol` meet the same statement as a paper-level protocol". A run of
-the engine (`Model.Run`: nodes with states, signed objects, restarts, a schedule) is reported as a
-behaviour, field by field, from today's definitions. Nothing is lost for a reader of ledgers: reads
-are taken at every event cut, the network conditions are today's `Delivers` and `SlowWithin`, and
-the luck of a run is its selection, so that a family can speak of proposers and committees. -/
+A run of the engine (`Model.Run`: nodes with states, signed objects, restarts, a schedule) is
+reported as a behaviour, field by field, from today's definitions. Today's `Leaders` and `Advert`
+become an advert of the generic layer: the leader patterns are its `chance`, the committee role is
+its watched set, and the luck of a run is its environment, its keys and its selection.
+
+`correct_iff` is the test that the generic statement is today's statement: for every protocol,
+today's `AlwaysCorrect`, `SleepyCorrect` and `HealthyCorrect` together are `Correct` of this model,
+for every finite set of validators. -/
 
 namespace Consensus.Slate.Engine
 
@@ -18,45 +21,89 @@ open Consensus Consensus.Model
 
 variable {O : OutputSchema} {V : Type} [Fintype V] [DecidableEq V]
 
-/-- The luck of an engine run: who was selected for each signing role. -/
-abbrev Luck (F : ProtocolFamily O) (E : Env V) := (protoOf F E).Role → Set V
+/-- The luck of an engine run: its environment, who holds which key, and who was selected for each
+signing role. -/
+structure Luck (F : ProtocolFamily O) (V : Type) [Fintype V] where
+  E : Env V
+  key : Fin (Fintype.card V) ≃ V
+  sel : (protoOf F E).Role → Finset (Fin (Fintype.card V))
 
-/-- The output identifier that serves an output. -/
-def capability : Slate.Output → Capability
-  | .final => .final
-  | .stable => .stable
-  | .available => .available
+variable {F : ProtocolFamily O}
 
 /-- **What an engine run shows.** `txs` lists the transactions of an object (today's argument of
-`AlwaysCorrect`). An output that the schema does not provide reads as the empty ledger. -/
-def behaviour (F : ProtocolFamily O) {E : Env V} (txs : (protoOf F E).Object → List Tx)
-    (rho : Run F E) : Behaviour V Ledger (Luck F E) where
-  faulty t := ↑(rho.faultyAt t)
-  awake t := {v | E.awake v t = true}
-  weight _ _ := 1
-  delay := E.ΔAC.toNat
-  onTime due b := rho.log.Delivers rho.point (fun a => (due a.toNat : Int) - 1) b
-  slowOnTime D g := rho.log.SlowWithin rho.point D g
-  horizon := rho.horizon.toNat
-  submitted t := {x | rho.point.SubmittedToSome x t}
-  entered t := {x | ∃ u τ, 0 ≤ τ ∧ τ ≤ (t : Int) ∧ x ∈ rho.inbox u τ}
-  forged v t := rho.Forged v t
+`AlwaysCorrect`). -/
+def behaviour (txs : ∀ pub, (F pub).Object → List Tx) {E : Env V} (rho : Run F E) :
+    Behaviour V Tx (Luck F V) where
+  point := rho.point
+  Msg := (protoOf F E).Object
+  log := rho.log
+  luck := ⟨E, rho.key, rho.sel⟩
+  cuts := rho.events.length
+  cutTime := rho.cutTime
+  read c := (O.output c).map fun g => rho.readIdx g
+  Item := (protoOf F E).Object
+  view := rho.ViewIdx
+  convicts := rho.Slashable
+  signer := rho.signerOf
+  lists := txs (pubOf E)
+  forged := rho.Forged
   collision := rho.HashCollision
-  luck r := ↑((rho.sel r).map rho.key.toEmbedding)
-  moments := rho.events.length
-  time i := (rho.cutTime i).toNat
-  read g v i := ⟨match O.output (capability g) with
-    | some id => rho.readIdx id v i
-    | none => []⟩
-  blamed v i := {x | rho.Slashable (rho.ViewIdx v i) x}
-  tainted v i := {x | ∃ o ∈ rho.ViewIdx v i, x ∈ txs o ∧
-    ∃ u ∈ rho.faultyAt (rho.cutTime i), rho.signerOf o = some u}
 
 /-- **The engine with a protocol in it is a model.** Its possible runs are those that follow the
-rules of a run (`StructuralValid`), which the protocol does not choose. -/
-def model (F : ProtocolFamily O) (E : Env V) (txs : (protoOf F E).Object → List Tx) :
-    Slate.Model V Ledger (Luck F E) :=
-  ⟨Run F E, fun rho => rho.StructuralValid, behaviour F txs⟩
+rules of a run (`StructuralValid`), in any environment. -/
+def model (F : ProtocolFamily O) (V : Type) [Fintype V] [DecidableEq V]
+    (txs : ∀ pub, (F pub).Object → List Tx) : Slate.Model V Tx (Luck F V) :=
+  ⟨Σ E : Env V, Run F E, fun r => r.2.StructuralValid, fun r => behaviour txs r.2⟩
+
+/-- The watched set: the validators selected for the committee role, or everybody. -/
+def watched (L : Leaders F) (V : Type) [Fintype V] (x : Luck F V) (t : Time) : Finset V :=
+  match L.committee (pubOf x.E) t with
+  | none => Finset.univ
+  | some r => (x.sel r).map x.key.toEmbedding
+
+/-- The leader pattern of an output in a version recurs on `[a, e]`, its leaders honest and ready
+(today's `LedOn`). -/
+def led (L : Leaders F) (K : Consensus.Advert) (w : World V (Luck F V)) (c : Capability)
+    (i : K.Idx) (a e : Time) : Prop :=
+  Blocks.PatternRecurrence w.point w.luck.key (fun s => w.luck.sel (L.role (pubOf w.luck.E) s))
+    (L.grid (pubOf w.luck.E)) (K.progress c i) (w.delays K.params.catchUp) a e
+
+/-- Today's numbers for sleepy times. -/
+def sleepyAd (L : Leaders F) (K : Consensus.Advert) (V : Type) [Fintype V] :
+    SleepyAd V (Luck F V) K.Idx where
+  θ := K.params.θ
+  ahead := K.params.ahead
+  aheadWatched := K.params.committeeAhead
+  fair _ := True
+  chance w c i := led L K w c i 0 w.point.horizon
+  latency := K.params.latency
+
+/-- Today's numbers for outages. -/
+def outageAd (K : Consensus.Advert) : OutageAd :=
+  ⟨K.params.lag, K.params.budget, K.params.η, K.params.recovery⟩
+
+/-- Today's numbers for healthy times. -/
+def healthyAd (L : Leaders F) (K : Consensus.Advert) (V : Type) [Fintype V] :
+    HealthyAd V (Luck F V) K.Idx where
+  β := K.params.β
+  βWatched := K.params.βK
+  slow := K.params.slowDelay
+  chance := led L K
+  heal := K.params.heal
+  latency := K.params.latency
+
+/-- **Today's leaders and advert, as an advert of the generic layer.** -/
+def advert (L : Leaders F) (K : Consensus.Advert) (α : ℚ) (V : Type) [Fintype V] :
+    Slate.Advert V (Luck F V) where
+  Idx := K.Idx
+  idx := K.idx_nonempty
+  catchUp := K.params.catchUp
+  watched := watched L V
+  α := α
+  tolerance := none
+  sleepy := some (sleepyAd L K V)
+  outage := some (outageAd K)
+  healthy := some (healthyAd L K V)
 
 end Consensus.Slate.Engine
 

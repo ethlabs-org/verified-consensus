@@ -7,7 +7,7 @@ features = []
 # The blank-slate structure (ConsensusLeanTest/Layers/BlankSlate).
 [[level]]
 name = "generic"
-text = ["ConsensusLeanTest.Layers.BlankSlate.Generic.Correct"]
+text = ["ConsensusLeanTest.Layers.BlankSlate.Generic.Correct", "ConsensusLeanTest.Layers.BlankSlate.Generic.Occurs"]
 features = []
 
 [[level]]
@@ -23,4 +23,5 @@ features = []
 [[level]]
 name = "engine-model"
 text = ["ConsensusLeanTest.Layers.BlankSlate.Models.Engine"]
+proof = ["ConsensusLeanTest.Layers.BlankSlate.Models.EngineProof"]
 features = []
