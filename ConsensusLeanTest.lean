@@ -308,6 +308,7 @@ public import ConsensusLeanTest.Layers.Slots.TodayRenewalProof
 public import ConsensusLeanTest.Layers.Slots.TodayRooted
 public import ConsensusLeanTest.Layers.Slots.TodayRun
 public import ConsensusLeanTest.Layers.Slots.TodayRunBlocks
+public import ConsensusLeanTest.Layers.Slots.TodayRunKnown
 public import ConsensusLeanTest.Layers.Slots.TodayRunObligations
 public import ConsensusLeanTest.Layers.Slots.TodayVoting
 public import ConsensusLeanTest.Layers.Slots.World
