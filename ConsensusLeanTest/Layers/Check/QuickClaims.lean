@@ -16,11 +16,6 @@ open Chain Finality Framed Relation
 
 section
 variable {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {k c : Nat} {committee : Nat → Set V} {rank : B → Nat} {Φ : V → Nat → Limits B} {dom : V → Nat → Set B} {q : Quick V B} {r : Run V B}
-set_option quotPrecheck false
-local notation "P" => wide k c committee rank Φ dom q
-local notation "Λ" => (Locks.within Φ (Today.locks count committee k c))
-local notation "St" => (Quick.stock (Today.locks count committee k c) Φ (addsUp k c) q twoProposals r)
-local notation "Af" => (Quick.after (Today.locks count committee k c) Φ (addsUp k c) q twoProposals r)
 
 /-- All locks are on one chain. -/
 @[expose] def One (S : Stock B) : Prop := ∀ L ∈ S.all, ∀ M ∈ S.all, OneChain L.block M.block
@@ -70,8 +65,8 @@ namespace Given
 variable (G : Given k c committee rank Φ dom q r)
 include G
 
-theorem ready_one {v s} (h : One (St v s)) : One (q.ready (addsUp k c) v s (St v s)) := h.writes G.chain.tree (G.rule.may v s).1
-theorem after_one {v s} (h : One (St v s)) : One (Af v s (St v s)) := by
+theorem ready_one {v s} (h : One ((Quick.stock (Today.locks count committee k c) Φ (addsUp k c) q twoProposals r) v s)) : One (q.ready (addsUp k c) v s ((Quick.stock (Today.locks count committee k c) Φ (addsUp k c) q twoProposals r) v s)) := h.writes G.chain.tree (G.rule.may v s).1
+theorem after_one {v s} (h : One ((Quick.stock (Today.locks count committee k c) Φ (addsUp k c) q twoProposals r) v s)) : One ((Quick.after (Today.locks count committee k c) Φ (addsUp k c) q twoProposals r) v s ((Quick.stock (Today.locks count committee k c) Φ (addsUp k c) q twoProposals r) v s)) := by
   classical
   change One (if v ∈ r.up s 5 then _ else _)
   split
@@ -79,7 +74,7 @@ theorem after_one {v s} (h : One (St v s)) : One (Af v s (St v s)) := by
   · exact G.ready_one h
 
 /-- **The locks of a node are on one chain**, in any run. -/
-theorem stock_one (v : V) : ∀ s, One (St v s) := by
+theorem stock_one (v : V) : ∀ s, One ((Quick.stock (Today.locks count committee k c) Φ (addsUp k c) q twoProposals r) v s) := by
   intro s
   have ht := G.chain.tree
   induction s with
@@ -92,7 +87,7 @@ theorem stock_one (v : V) : ∀ s, One (St v s) := by
       · exact h1
       · exact h1.down ht stored_below
     -- a lock after the count is one of these, or a new one that is against none of them
-    have cases' : ∀ L ∈ (St v (s + 1)).all, L ∈ (kept k c committee Φ q r v s).all ∨ ∃ R N, r.result v s = some R ∧ L.block ≤ N ∧ N ≤ R ∧ ∀ M ∈ (kept k c committee Φ q r v s).all, OneChain N M.block := by
+    have cases' : ∀ L ∈ ((Quick.stock (Today.locks count committee k c) Φ (addsUp k c) q twoProposals r) v (s + 1)).all, L ∈ (kept k c committee Φ q r v s).all ∨ ∃ R N, r.result v s = some R ∧ L.block ≤ N ∧ N ≤ R ∧ ∀ M ∈ (kept k c committee Φ q r v s).all, OneChain N M.block := by
       obtain ⟨s1, s2⟩ := stock_succ (k := k) (c := c) (committee := committee) (Φ := Φ) (q := q) (r := r) (v := v) (s := s)
       rintro L ((hL | hL) | hL)
       · obtain ⟨hl, hL | ⟨N, hN, h3, h4⟩⟩ := s1 L hL
@@ -110,9 +105,9 @@ theorem stock_one (v : V) : ∀ s, One (St v s) := by
       exact ht _ _ _ (a.trans a') (b.trans b')
 
 /-- And so are those that bind a vote, whatever votes the node uses. -/
-theorem binds_one (v : V) (s : Nat) (S : Look V B) : ∀ X ∈ (P).binds r v s S, ∀ Y ∈ (P).binds r v s S, OneChain X Y := by
+theorem binds_one (v : V) (s : Nat) (S : Look V B) : ∀ X ∈ (wide k c committee rank Φ dom q).binds r v s S, ∀ Y ∈ (wide k c committee rank Φ dom q).binds r v s S, OneChain X Y := by
   classical
-  have h : One ((if S.time = 4 * s + 5 then q.ready (addsUp k c) v s (St v s) else St v s).voted (Today.locks count committee k c) Φ v s S) := by
+  have h : One ((if S.time = 4 * s + 5 then q.ready (addsUp k c) v s ((Quick.stock (Today.locks count committee k c) Φ (addsUp k c) q twoProposals r) v s) else (Quick.stock (Today.locks count committee k c) Φ (addsUp k c) q twoProposals r) v s).voted (Today.locks count committee k c) Φ v s S) := by
     refine One.down G.chain.tree ?_ voted_below
     split
     · exact G.ready_one (G.stock_one v s)
@@ -120,7 +115,7 @@ theorem binds_one (v : V) (s : Nat) (S : Look V B) : ∀ X ∈ (P).binds r v s S
   rintro _ ⟨L, hL, rfl⟩ _ ⟨M, hM, rfl⟩
   exact h L hL M hM
 
-theorem binds_finite (fin : ∀ X : B, ({Y | Y ≤ X} : Set B).Finite) (v : V) (s : Nat) (S : Look V B) : ((P).binds r v s S).Finite := by
+theorem binds_finite (fin : ∀ X : B, ({Y | Y ≤ X} : Set B).Finite) (v : V) (s : Nat) (S : Look V B) : ((wide k c committee rank Φ dom q).binds r v s S).Finite := by
   have h1 : ∀ j, {X | Fixed q r j X}.Finite := fun j => by
     have h2 : {X | r.Found j X}.Finite := by
       refine (Set.finite_iUnion (f := fun u : V => {X | ∃ R, r.result u j = some R ∧ X ≤ R}) fun u => ?_).subset fun X ⟨u, hu⟩ => Set.mem_iUnion.2 ⟨u, hu⟩
@@ -149,7 +144,7 @@ theorem binds_finite (fin : ∀ X : B, ({Y | Y ≤ X} : Set B).Finite) (v : V) (
   · exact Set.mem_biUnion (Set.mem_Iio.2 (Nat.lt_succ_self (s + 1))) (Or.inr (quickly_of (Or.inl rfl) hE h))
 
 /-- They fit the limits. -/
-theorem binds_fit (v : V) (s : Nat) (S : Look V B) : ∀ X ∈ (P).binds r v s S, (Φ v S.time).Fits X := by
+theorem binds_fit (v : V) (s : Nat) (S : Look V B) : ∀ X ∈ (wide k c committee rank Φ dom q).binds r v s S, (Φ v S.time).Fits X := by
   rintro _ ⟨_, (⟨L, -, rfl⟩ | hL) | hL, rfl⟩
   · exact pull_fits
   · exact store_fits hL

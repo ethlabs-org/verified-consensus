@@ -20,15 +20,10 @@ open Chain Finality Framed Relation
 
 section
 variable {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {k c : Nat} {committee : Nat → Set V} {rank : B → Nat} {Φ : V → Nat → Limits B} {dom : V → Nat → Set B} {q : Quick V B} {r : Run V B}
-set_option quotPrecheck false
-local notation "P" => wide k c committee rank Φ dom q
-local notation "All" => (Outcome.AllVoteFor (Run.outcome r P))
-local notation "Out" => (Quick.outcome q P r)
 
 namespace Slot
 variable {s : Nat} (T : Slot k c committee rank Φ dom q r s)
 include T
-local notation "Car" => Carried (wide k c committee rank Φ dom q) q r s
 
 /-- **Voters vote for the proposal of a sole leader**, and for nothing beyond it. -/
 theorem leader {p : V} {Q : Proposal V B} (ho : r.OnlyLeader s p Q) : ∀ w ∈ r.voters (s + 1), r.vote (s + 1) w = Q.block := by
@@ -45,7 +40,7 @@ theorem leader {p : V} {Q : Proposal V B} (ho : r.OnlyLeader s p Q) : ∀ w ∈ 
   have hl : heard S.all ⊆ committee s ∧ FewTwice count committee s S.all := T.looked (show Backed _ (r.seen p s 4) from backed_of le_rfl)
   -- blocks with enough votes at the proposer
   let Has : B → Prop := fun C => Majority count s S.resolved S.all C ∨ Heavy count committee s S C
-  have has : ∀ {C}, Car C → (Φ p (4 * s + 4)).root ≤ C → Has C := by
+  have has : ∀ {C}, (Carried (wide k c committee rank Φ dom q) q r s) C → (Φ p (4 * s + 4)).root ≤ C → Has C := by
     intro C hC hr
     rcases hC with hC | hC
     · exact Or.inl (T.counted.all s C T.good.toOnTime hC p (h.before s 2 4 (by omega) hp) (4 * s + 4) (by omega) (fun x hx => hr.trans (hC x hx)) p 4 _ _ (resolved_mono h hp (by omega) (by omega) le_rfl) (backed_of le_rfl))
@@ -57,7 +52,7 @@ theorem leader {p : V} {Q : Proposal V B} (ho : r.OnlyLeader s p Q) : ∀ w ∈ 
   obtain ⟨Z, ⟨hZ, hrZ⟩, top⟩ := greatest (S := {C | Has C ∧ (Φ p (4 * s + 4)).root ≤ C}) ((T.knows.finite p (4 * s + 4)).subset fun C hC =>
       have ⟨_, _, hY, hCY, _⟩ := single hC.1
       T.knows.below p _ _ hY.2.1 C hCY) ⟨_, has (T.root_carried (by omega)) le_rfl, le_rfl⟩ fun C hC E hE => one hC.1 hE.1
-  have low : ∀ {C}, Car C → C ≤ Z := fun hC => (T.carried_one hC (T.root_carried (v := p) (t := 4 * s + 4) (by omega))).elim (·.trans hrZ) fun hr => top ⟨has hC hr, hr⟩
+  have low : ∀ {C}, (Carried (wide k c committee rank Φ dom q) q r s) C → C ≤ Z := fun hC => (T.carried_one hC (T.root_carried (v := p) (t := 4 * s + 4) (by omega))).elim (·.trans hrZ) fun hr => top ⟨has hC hr, hr⟩
   -- the proposer passes the highest of them
   have free : ∀ {v t E}, t ≤ 4 * (s + 1) + 1 → E ∈ r.has v t → Z ≤ E → E ∈ (Φ v t).stop := fun ht hE hZE => T.law.free _ (s + 1) _ ht _ hE fun u i hi X hX => (low (T.holds_carried (by omega) hX)).trans hZE
   have hZp : Z ∈ r.has p (4 * s + 4) := let ⟨_, _, hY, hCY, _⟩ := single hZ; T.knows.below p _ _ hY.2.1 Z hCY
@@ -92,7 +87,7 @@ theorem leader {p : V} {Q : Proposal V B} (ho : r.OnlyLeader s p Q) : ∀ w ∈ 
   have hQw : Q.block ∈ r.has w (4 * s + 5) := (h.onParent _ _ Q hQr).2
   have al : Alike {X | (Φ p (4 * s + 4)).root ≤ X ∧ (Φ w (4 * s + 5)).root ≤ X} S (r.view twoProposals w s) := leader_view h hb T.good hp hD hws he hrec
   have alZ : Alike {E | Z ≤ E} S (r.view twoProposals w s) := ⟨al.1, fun x hx E => ⟨(al.2 x hx E).1, fun hE => (al.2 x hx E).2 ⟨hrZ.trans hE, hrw.trans hE⟩⟩⟩
-  rw [show (P).ballot = twoProposals from rfl] at hX' h1' h2'
+  rw [show (wide k c committee rank Φ dom q).ballot = twoProposals from rfl] at hX' h1' h2'
   rw [show forHead Φ dom w s (r.view twoProposals w s).time = (Φ w (4 * s + 5)).inside (dom w s) from forHead_vote] at hX' h1' h2'
   have hd := T.domain
   -- from `Z` on, each block with enough votes has a vote, so both may stop there
@@ -121,7 +116,7 @@ theorem leader {p : V} {Q : Proposal V B} (ho : r.OnlyLeader s p Q) : ∀ w ∈ 
     have hEs := stop h3.le (voted hE)
     exact ⟨fun _ => ⟨hrZ.trans h3.le, E, hEs.1, le_rfl⟩, fun _ h4 => ⟨hrw.trans h3.le, E, in' hEs.2 (near (h4.trans hcov.1.le)), le_rfl⟩, fun _ => hEs.1,
       fun ⟨_, W, ⟨_, h4⟩, h5⟩ => in' hEs.2 (hd.below w s W (h4 ⟨Z, hZs'.2, near hZQ⟩) E h5)⟩) hZH h2
-  have hent : Q.block ∈ (P).enters w s := by
+  have hent : Q.block ∈ (wide k c committee rank Φ dom q).enters w s := by
     change Q.block ∈ (forHead Φ dom w s (4 * s + 5)).cross
     rw [show forHead Φ dom w s (4 * s + 5) = (Φ w (4 * s + 5)).inside (dom w s) from forHead_vote]
     exact ⟨hrw.trans hZQ, _, in' (free (by omega) hQw hZQ) (near le_rfl), le_rfl⟩
@@ -143,7 +138,7 @@ theorem leader {p : V} {Q : Proposal V B} (ho : r.OnlyLeader s p Q) : ∀ w ∈ 
         fun hZ => (heavy_passes view_sub hc ht hf h3 hl'.1 hl'.2 (hZ.alike alZ fun _ h => h) cr' h1' h2').2
       exact ends_unique h4 a1 h2' a2 (fun _ _ => rfl) fun _ _ _ => Iff.rfl
     · exact ends_unique h1' (on_walk ht a1 h3 hXH) h2' a2 (fun _ _ => rfl) fun _ _ _ => Iff.rfl
-  rw [show r.open P w s = {Q} from Set.ext fun Q' => ⟨fun h => hrec ▸ h.1, fun h => by obtain rfl : Q' = Q := h; exact ⟨hQr, hent⟩⟩] at hpk
+  rw [show r.open (wide k c committee rank Φ dom q) w s = {Q} from Set.ext fun Q' => ⟨fun h => hrec ▸ h.1, fun h => by obtain rfl : Q' = Q := h; exact ⟨hQr, hent⟩⟩] at hpk
   by_cases hXH : X' ≤ H
   · obtain rfl := agree hXH
     rcases hpk with ⟨Q', hQ', -, h3⟩ | ⟨h3, -⟩
@@ -183,10 +178,10 @@ namespace Given
 variable (G : Given k c committee rank Φ dom q r)
 include G
 
-theorem live : (Out).Live k 0 := by
+theorem live : (Quick.outcome q (wide k c committee rank Φ dom q) r).Live k 0 := by
   intro s p Q hs ho _ s' h1 h2 v hv
-  have g : ∀ i ≤ s', (Out).good i := fun i hi => (Nat.lt_or_ge s i).elim (fun h => h2 i h hi) fun h => hs.1 i (Nat.zero_le i) h
-  have h3 : All (s + 1) Q.block := fun w hw => ((G.slot fun i hi => g i (by omega)).leader ho w hw).ge
+  have g : ∀ i ≤ s', (Quick.outcome q (wide k c committee rank Φ dom q) r).good i := fun i hi => (Nat.lt_or_ge s i).elim (fun h => h2 i h hi) fun h => hs.1 i (Nat.zero_le i) h
+  have h3 : (Outcome.AllVoteFor (Run.outcome r (wide k c committee rank Φ dom q))) (s + 1) Q.block := fun w hw => ((G.slot fun i hi => g i (by omega)).leader ho w hw).ge
   refine (G.slot g).confirms ?_ hv
   rcases Nat.lt_or_ge (s + 1) s' with h4 | h4
   · obtain ⟨n, rfl⟩ : ∃ n, s' = n + 1 := ⟨s' - 1, by omega⟩
@@ -194,14 +189,14 @@ theorem live : (Out).Live k 0 := by
   · obtain rfl : s' = s + 1 := by omega
     exact h3
 
-theorem quick_live : q.Live count committee (Out) k 0 := by
+theorem quick_live : q.Live count committee (Quick.outcome q (wide k c committee rank Φ dom q) r) k 0 := by
   intro s p Q hs hon ho hq v hv hv'
   have T := G.slot fun i => hs.1 i (Nat.zero_le i)
   have h := G.chain
   have exact' : ∀ w ∈ r.voters (s + 1), r.vote (s + 1) w = Q.block := T.leader ho
-  have hon : r.OnTime (P).toCount (s + 1) := hon
+  have hon : r.OnTime (wide k c committee rank Φ dom q).toCount (s + 1) := hon
   obtain ⟨x₀, hx₀⟩ := G.counted.someone _ hon
-  have low : ∀ {X}, Carried P q r s X → X ≤ Q.block := fun hX => (T.next (Or.inl hX) x₀ hx₀).trans (exact' x₀ hx₀).le
+  have low : ∀ {X}, Carried (wide k c committee rank Φ dom q) q r s X → X ≤ Q.block := fun hX => (T.next (Or.inl hX) x₀ hx₀).trans (exact' x₀ hx₀).le
   have hv2 := h.before (s + 1) 2 6 (by omega) hv'
   have hr : (Φ v (4 * (s + 1) + 2)).root ≤ Q.block := low (T.root_carried le_rfl)
   have there : ∀ x ∈ r.voters (s + 1), r.vote (s + 1) x ∈ r.has v (4 * (s + 1) + 2) := fun x hx => hon.blocks x hx v hv2 (hr.trans (exact' x hx).ge)

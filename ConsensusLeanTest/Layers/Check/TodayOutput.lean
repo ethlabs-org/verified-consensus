@@ -137,18 +137,15 @@ open Chain Finality Framed Relation
 
 section
 variable {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {k c : Nat} {committee : Nat → Set V} {rank : B → Nat} {Φ : V → Nat → Limits B} {dom : V → Nat → Set B} {r : Run V B}
-set_option quotPrecheck false
-local notation "P" => goldilocks k c committee rank Φ dom
-local notation "size" => (fun (_ : Nat) (A : Set V) => A.ncard)
 
-theorem today_sound : ((locks (B := B) size committee k c).within Φ).writes.Sound k :=
+theorem today_sound : ((locks (B := B) (fun (_ : Nat) (A : Set V) => A.ncard) committee k c).within Φ).writes.Sound k :=
   (locks_laws (V := V) (B := B) chainWorks FastLocks.fastWorks FastLocks.addsUpWithin Paper.slowLocks_ok Paper.slowFair GiveUp.givingUpLowers
-    GiveUp.givingUpKeeps size committee k c (Paper.numbersCount V)).1
-theorem today_lowers : ((locks (B := B) size committee k c).within Φ).Lowers :=
+    GiveUp.givingUpKeeps (fun (_ : Nat) (A : Set V) => A.ncard) committee k c (Paper.numbersCount V)).1
+theorem today_lowers : ((locks (B := B) (fun (_ : Nat) (A : Set V) => A.ncard) committee k c).within Φ).Lowers :=
   ⟨fun _ _ _ _ => ⟨pull_le.1, rfl⟩, fun _ _ _ => ⟨pull_le.1, rfl⟩⟩
 
 /-- Today a node writes no lock against one that it still holds, although that one may bind no later vote. -/
-theorem today_new (h : r.Follows P) : ((locks (B := B) size committee k c).within Φ).New twoProposals r := by
+theorem today_new (h : r.Follows (goldilocks k c committee rank Φ dom)) : ((locks (B := B) (fun (_ : Nat) (A : Set V) => A.ncard) committee k c).within Φ).New twoProposals r := by
   intro v j _ _ L hL _ M hM
   rcases hL with ⟨-, hr, -⟩ | ⟨-, -, -, hf⟩
   · obtain ⟨h1, i, hi, H, N, hN, h2, h3⟩ := left_from today_lowers M hM
@@ -159,11 +156,11 @@ theorem today_new (h : r.Follows P) : ((locks (B := B) size committee k c).withi
     exact h.tree _ _ _ hL' (h2.trans hNR)
   · exact hf.1.2 M hM
 
-theorem vetoes_fit : ∀ v s, ∀ X ∈ (P).vetoes r v s, OneChain X (Φ v (4 * s + 6)).root := by
+theorem vetoes_fit : ∀ v s, ∀ X ∈ (goldilocks k c committee rank Φ dom).vetoes r v s, OneChain X (Φ v (4 * s + 6)).root := by
   rintro v s _ ⟨_, ⟨L, _, rfl⟩, rfl⟩
   exact (pull_fits (l := Φ v (4 * s + 6))).elim (fun h => Or.inr h.1) Or.inl
 
-theorem results_held (h : r.Follows P) (hk : Knows r.has) : r.ResultsHeld P := by
+theorem results_held (h : r.Follows (goldilocks k c committee rank Φ dom)) (hk : Knows r.has) : r.ResultsHeld (goldilocks k c committee rank Φ dom) := by
   intro v s R hR
   obtain ⟨D, h1, h2, h3⟩ := (h.results s v (awake_of h hR) R).2 ⟨R, hR, le_rfl⟩
   obtain ⟨R', hR', h4⟩ := (h.results s v (awake_of h hR) D).1 ⟨D, le_rfl, h2, h3⟩
@@ -171,7 +168,7 @@ theorem results_held (h : r.Follows P) (hk : Knows r.has) : r.ResultsHeld P := b
   obtain ⟨x, Y, hY, hDY⟩ := voter (Paper.numbersCount V) h3
   exact ⟨h.stores v _ _ (by omega) (hk.below v _ Y hY.2.1 R (h1.trans hDY)), h2.trans h4⟩
 
-theorem locks_recorded (h : r.Follows P) (hk : Knows r.has) (hg : ∀ v t, ⊥ ∈ r.has v t) : r.LocksInRecord P :=
+theorem locks_recorded (h : r.Follows (goldilocks k c committee rank Φ dom)) (hk : Knows r.has) (hg : ∀ v t, ⊥ ∈ r.has v t) : r.LocksInRecord (goldilocks k c committee rank Φ dom) :=
   locks_in_record h today_lowers today_sound (today_new h) (results_held h hk) hg vetoes_fit
 
 /-! ## Heads -/
@@ -184,17 +181,17 @@ theorem forHead_univ {v s t} : forHead Φ (fun _ _ => Set.univ) v s t = Φ v t :
   · rfl
 
 omit [Finite V] in
-theorem head_above {v t H} (hH : HeadAt rank r P Φ v t H) : (Φ v t).root ≤ H := by
+theorem head_above {v t H} (hH : HeadAt rank r (goldilocks k c committee rank Φ dom) Φ v t H) : (Φ v t).root ≤ H := by
   obtain ⟨H₀, ⟨X, hX, hw, -⟩, h⟩ := hH
   refine (?_ : _ ≤ H₀).trans (h.elim (fun e => e ▸ le_rfl) fun h => h.1.le)
   exact forHead_root.symm.le.trans ((hX.2 (Or.inl rfl)).trans (walk_le hw))
 
 /-- **A head extends what all voters voted for**, if finality does not rule it out and no lock of the node is against it. -/
-theorem head_has (h : r.Follows P) (hk : Knows r.has) (hf : ∀ v t, (Φ v t).cross.Finite) {v t H C} (hs : r.Good (P).toCount (slotAt t)) (hv : v ∈ r.up (slotAt t) (t - 4 * slotAt t))
-    (hC : (r.outcome P).AllVoteFor (slotAt t) C) (hr : OneChain C (Φ v t).root) (hfit : 2 ≤ t → C ∈ r.has v t → (Φ v t).Fits C)
-    (hl : ∀ X, X ∈ r.locks P v (slotAt t + 1) ∨ X ∈ (P).holds r v (slotAt t) ∨ X ∈ beforeCount r P v (slotAt t) → OneChain C X) (hH : HeadAt rank r P Φ v t H) : C ≤ H := by
+theorem head_has (h : r.Follows (goldilocks k c committee rank Φ dom)) (hk : Knows r.has) (hf : ∀ v t, (Φ v t).cross.Finite) {v t H C} (hs : r.Good (goldilocks k c committee rank Φ dom).toCount (slotAt t)) (hv : v ∈ r.up (slotAt t) (t - 4 * slotAt t))
+    (hC : (r.outcome (goldilocks k c committee rank Φ dom)).AllVoteFor (slotAt t) C) (hr : OneChain C (Φ v t).root) (hfit : 2 ≤ t → C ∈ r.has v t → (Φ v t).Fits C)
+    (hl : ∀ X, X ∈ r.locks (goldilocks k c committee rank Φ dom) v (slotAt t + 1) ∨ X ∈ (goldilocks k c committee rank Φ dom).holds r v (slotAt t) ∨ X ∈ beforeCount r (goldilocks k c committee rank Φ dom) v (slotAt t) → OneChain C X) (hH : HeadAt rank r (goldilocks k c committee rank Φ dom) Φ v t H) : C ≤ H := by
   have hc := Paper.numbersCount V
-  have cn : r.Counted P := countingWorks V B P r hc h
+  have cn : r.Counted (goldilocks k c committee rank Φ dom) := countingWorks V B (goldilocks k c committee rank Φ dom) r hc h
   have hroot := head_above hH
   obtain ⟨x, hx⟩ := cn.someone _ hs.toOnTime
   by_cases ht : 2 ≤ t
@@ -211,7 +208,7 @@ theorem head_has (h : r.Follows P) (hk : Knows r.has) (hf : ∀ v t, (Φ v t).cr
   refine (?_ : C ≤ H₀).trans (h'.elim (fun e => e ▸ le_rfl) fun h => h.1.le)
   have hv2 := h.before s 2 (t - 4 * s) (by omega) hv
   have there : C ∈ r.has v t := hk.below v t _ (h.stores v _ _ t1 (hs.blocks x hx v hv2 (((h.climbs v _ _ t1).trans hRC).trans (hC x hx)))) C (hC x hx)
-  have hm : Majority size s (r.look v s (t - 4 * s) t).resolved (r.look v s (t - 4 * s) t).all C :=
+  have hm : Majority (fun (_ : Nat) (A : Set V) => A.ncard) s (r.look v s (t - 4 * s) t).resolved (r.look v s (t - 4 * s) t).all C :=
     cn.all s C hs.toOnTime hC v hv2 t t1 (fun y hy => hRC.trans (hC y hy)) v (t - 4 * s) _ _ (resolved_mono h hv (by omega) (by omega) le_rfl) (backed_of le_rfl)
   have hRX : (Φ v t).root ≤ X := forHead_root.symm.le.trans (hX.2 (Or.inl rfl))
   have one : OneChain C X := by
@@ -224,7 +221,7 @@ theorem head_has (h : r.Follows P) (hk : Knows r.has) (hf : ∀ v t, (Φ v t).cr
       · exact Or.inr (hY.imp_right And.right)
   refine one.elim (·.trans (walk_le hw)) fun hle => ?_
   rcases hfit ht there with hin | hin
-  · refine walk_le (walkPasses V B size rank _ _ s _ X C H₀ look_sub hc h.tree ((hf v _).subset forHead_sub) hle hm (fun D h1 h2 => ?_) hw he).2
+  · refine walk_le (walkPasses V B (fun (_ : Nat) (A : Set V) => A.ncard) rank _ _ s _ X C H₀ look_sub hc h.tree ((hf v _).subset forHead_sub) hle hm (fun D h1 h2 => ?_) hw he).2
     change D ∈ (forHead Φ (fun _ _ => Set.univ) v s t).cross
     rw [forHead_univ]
     exact cross_between hin (hRX.trans h1.le) h2
@@ -232,12 +229,12 @@ theorem head_has (h : r.Follows P) (hk : Knows r.has) (hf : ∀ v t, (Φ v t).cr
 
 omit [Finite V] in
 /-- What was held before the last count is a lock of the slot before. -/
-theorem before_cases {v s X} (hX : X ∈ beforeCount r P v s) : ∃ m, s = m + 1 ∧ (X ∈ r.locks P v s ∨ X ∈ (P).vetoes r v m) := by
+theorem before_cases {v s X} (hX : X ∈ beforeCount r (goldilocks k c committee rank Φ dom) v s) : ∃ m, s = m + 1 ∧ (X ∈ r.locks (goldilocks k c committee rank Φ dom) v s ∨ X ∈ (goldilocks k c committee rank Φ dom).vetoes r v m) := by
   cases s with
   | zero => exact hX.elim
   | succ m =>
     refine ⟨m, rfl, ?_⟩
-    change X ∈ (if r.result v m = none then r.locks P v (m + 1) else (P).vetoes r v m) at hX
+    change X ∈ (if r.result v m = none then r.locks (goldilocks k c committee rank Φ dom) v (m + 1) else (goldilocks k c committee rank Φ dom).vetoes r v m) at hX
     split at hX
     · exact Or.inl hX
     · exact Or.inr hX

@@ -80,31 +80,22 @@ structure Setting (k c g H : Nat) (committee : Nat → Set V) (rank : B → Nat)
 namespace Setting
 variable (S : Setting k c g H committee rank r f justified K honest)
 include S
-set_option quotPrecheck false
-local notation "Φ" => (fun (v : V) (t : Nat) => (K v t).limits f)
-local notation "P" => goldilocks k c committee rank (fun (v : V) (t : Nat) => (K v t).limits f) (Run.domain r)
-local notation "good" => Run.Good r (goldilocks k c committee rank (fun (v : V) (t : Nat) => (K v t).limits f) (Run.domain r)).toCount
-local notation "size" => (fun (_ : Nat) (A : Set V) => A.ncard)
-local notation "All" => (Outcome.AllVoteFor (Run.outcome r P))
-/-- All votes of slot `s` extend the firm blocks above height `H` of earlier slots. -/
-local notation "Fol" => (fun s : Nat => ∀ j < s, ∀ X, H < f.height X → Firm k committee r j X → All s X)
-local notation "Maj" => (fun (t : Nat) (w : V) (X : B) => Majority size t (r.view twoProposals w t).resolved (r.view twoProposals w t).all X)
 
-theorem counts : Counts size := Paper.numbersCount V
-theorem chain : r.Follows P := S.runs.chain
+theorem counts : Counts (fun (_ : Nat) (A : Set V) => A.ncard) := Paper.numbersCount V
+theorem chain : r.Follows (goldilocks k c committee rank (fun (v : V) (t : Nat) => (K v t).limits f) (Run.domain r)) := S.runs.chain
 theorem tree : Tree B := S.runs.finality.tree
-theorem counted : r.Counted P := countingWorks V B P r S.counts S.chain
-theorem law : Lawful Φ P r := fromFinality V B f justified K P r honest S.runs.finality S.runs.tied S.runs.enough S.chain.stores (by rintro v _ ⟨L, hL, -⟩; exact hL.elim)
-theorem cross : ∀ v t, (Φ v t).cross.Finite := fun v t => (S.runs.tied.knows.finite v t).subset
+theorem counted : r.Counted (goldilocks k c committee rank (fun (v : V) (t : Nat) => (K v t).limits f) (Run.domain r)) := countingWorks V B (goldilocks k c committee rank (fun (v : V) (t : Nat) => (K v t).limits f) (Run.domain r)) r S.counts S.chain
+theorem law : Lawful (fun (v : V) (t : Nat) => (K v t).limits f) (goldilocks k c committee rank (fun (v : V) (t : Nat) => (K v t).limits f) (Run.domain r)) r := fromFinality V B f justified K (goldilocks k c committee rank (fun (v : V) (t : Nat) => (K v t).limits f) (Run.domain r)) r honest S.runs.finality S.runs.tied S.runs.enough S.chain.stores (by rintro v _ ⟨L, hL, -⟩; exact hL.elim)
+theorem cross : ∀ v t, ((fun (v : V) (t : Nat) => (K v t).limits f) v t).cross.Finite := fun v t => (S.runs.tied.knows.finite v t).subset
   fun _ ⟨_, _, hW, hC⟩ => S.runs.tied.knows.below v t _ (S.runs.tied.same v t ▸ hW.1) _ hC
-theorem dom : Domain r r.domain := (domains V B P r S.chain S.runs.tied.knows).1
-theorem lowers : ((locks size committee k c).within Φ).Lowers := (limitsMove V B size rank (locks size committee k c) Φ r.domain twoProposals r S.counts).lowers
+theorem dom : Domain r r.domain := (domains V B (goldilocks k c committee rank (fun (v : V) (t : Nat) => (K v t).limits f) (Run.domain r)) r S.chain S.runs.tied.knows).1
+theorem lowers : ((locks (fun (_ : Nat) (A : Set V) => A.ncard) committee k c).within (fun (v : V) (t : Nat) => (K v t).limits f)).Lowers := (limitsMove V B (fun (_ : Nat) (A : Set V) => A.ncard) rank (locks (fun (_ : Nat) (A : Set V) => A.ncard) committee k c) (fun (v : V) (t : Nat) => (K v t).limits f) r.domain twoProposals r S.counts).lowers
   (GiveUp.givingUpLowers V B _ _ _)
 
 /-- Every lock that may bind was written not long ago. -/
-theorem written {v t X} (hX : X ∈ r.mayBind P v t) : ∃ j < t, t < j + k ∧ Firm k committee r j X := by
+theorem written {v t X} (hX : X ∈ r.mayBind (goldilocks k c committee rank (fun (v : V) (t : Nat) => (K v t).limits f) (Run.domain r)) v t) : ∃ j < t, t < j + k ∧ Firm k committee r j X := by
   obtain ⟨L, rfl, h0, j, h1, H', M, h2, h3, h4⟩ : ∃ L : Lock B, L.block = X ∧ t < L.last ∧ ∃ j < t, ∃ H', ∃ M ∈
-      (locks size committee k c).writes j (fun i _ => r.notes v i) H', L.block ≤ M.block ∧ L.last = M.last :=
+      (locks (fun (_ : Nat) (A : Set V) => A.ncard) committee k c).writes j (fun i _ => r.notes v i) H', L.block ≤ M.block ∧ L.last = M.last :=
     hX.elim (fun ⟨L, hL, h⟩ => ⟨L, h, held_from S.lowers t L hL⟩) fun h => h.elim (fun ⟨_, L, hL, h⟩ => ⟨L, h, moved_from S.lowers L hL⟩)
       fun ⟨L, hL, h⟩ => ⟨L, h, left_from S.lowers L hL⟩
   rcases h2 with ⟨-, h5, h6⟩ | ⟨-, -, h6, h7⟩
@@ -132,7 +123,7 @@ theorem final_on {b h F d} (hb : f.final b = some (h, F)) (hd : h < f.height d) 
 
 /-- What a result extends has a majority at this node. -/
 theorem found_has {i y X R} (hR : r.result y i = some R) (hX : X ≤ R) :
-    Majority size i (r.look y i 2 (4 * i + 6)).resolved (r.seen y i 6) X :=
+    Majority (fun (_ : Nat) (A : Set V) => A.ncard) i (r.look y i 2 (4 * i + 6)).resolved (r.seen y i 6) X :=
   let ⟨_, h1, _, h2⟩ := (S.chain.results i y (awake_of S.chain hR) X).2 ⟨R, hR, hX⟩
   majority_mono S.counts h1 h2
 
@@ -163,15 +154,15 @@ theorem passed_firm : ∀ t w b h T, b ∈ r.has w t → Record.Passed (twoThird
     · exact Or.inr ⟨j, by omega, h9.down h3⟩
 
 /-- In the same words for what all voted for. -/
-theorem passed_all {i w t b h T} (hF : Fol i) (ht : t ≤ 4 * (i + 1) + 2) (hb : b ∈ r.has w t) (hh : H < h) (hT : f.height T = h)
-    (hq : Record.Passed (twoThirds V B) (f.leaving b) (h, T)) : All i T := by
+theorem passed_all {i w t b h T} (hF : (fun s : Nat => ∀ j < s, ∀ X, H < f.height X → Firm k committee r j X → (Outcome.AllVoteFor (Run.outcome r (goldilocks k c committee rank (fun (v : V) (t : Nat) => (K v t).limits f) (Run.domain r)))) s X) i) (ht : t ≤ 4 * (i + 1) + 2) (hb : b ∈ r.has w t) (hh : H < h) (hT : f.height T = h)
+    (hq : Record.Passed (twoThirds V B) (f.leaving b) (h, T)) : (Outcome.AllVoteFor (Run.outcome r (goldilocks k c committee rank (fun (v : V) (t : Nat) => (K v t).limits f) (Run.domain r)))) i T := by
   rcases S.passed_firm t w b h T hb hq with rfl | ⟨j, h1, h2⟩
   · exact fun _ _ => bot_le
   · exact hF j (by omega) T (hT ▸ hh) h2
 
 /-- A root is followed, or it is so low that every chain above height `H` has it. -/
-theorem root_cases {i w t} (hF : Fol i) (ht : t ≤ 4 * (i + 1) + 2) :
-    All i (K w t).root ∨ f.height (K w t).root ≤ H ∧ ∀ C, H < f.height C → (K w t).root ≤ C := by
+theorem root_cases {i w t} (hF : (fun s : Nat => ∀ j < s, ∀ X, H < f.height X → Firm k committee r j X → (Outcome.AllVoteFor (Run.outcome r (goldilocks k c committee rank (fun (v : V) (t : Nat) => (K v t).limits f) (Run.domain r)))) s X) i) (ht : t ≤ 4 * (i + 1) + 2) :
+    (Outcome.AllVoteFor (Run.outcome r (goldilocks k c committee rank (fun (v : V) (t : Nat) => (K v t).limits f) (Run.domain r)))) i (K w t).root ∨ f.height (K w t).root ≤ H ∧ ∀ C, H < f.height C → (K w t).root ≤ C := by
   rcases S.runs.tied.root w t with h0 | ⟨b, hb, e, he⟩
   · exact Or.inl (h0 ▸ fun _ _ => bot_le)
   obtain ⟨-, h4, -, h5, -⟩ := S.runs.finality.finalize b e _ he
@@ -180,17 +171,17 @@ theorem root_cases {i w t} (hF : Fol i) (ht : t ≤ 4 * (i + 1) + 2) :
   · exact Or.inl (S.passed_all hF ht hb h h6 h5)
   · exact Or.inr ⟨h6 ▸ h, fun C hC => (S.final_on he (by omega)).1⟩
 
-theorem root_one {i w t C} (hF : Fol i) (ht : t ≤ 4 * (i + 1) + 2) (hC : H < f.height C) (h1 : ∀ X, All i X → OneChain C X) : OneChain C (K w t).root :=
+theorem root_one {i w t C} (hF : (fun s : Nat => ∀ j < s, ∀ X, H < f.height X → Firm k committee r j X → (Outcome.AllVoteFor (Run.outcome r (goldilocks k c committee rank (fun (v : V) (t : Nat) => (K v t).limits f) (Run.domain r)))) s X) i) (ht : t ≤ 4 * (i + 1) + 2) (hC : H < f.height C) (h1 : ∀ X, (Outcome.AllVoteFor (Run.outcome r (goldilocks k c committee rank (fun (v : V) (t : Nat) => (K v t).limits f) (Run.domain r)))) i X → OneChain C X) : OneChain C (K w t).root :=
   (S.root_cases hF ht).elim (h1 _) fun h => Or.inr (h.2 C hC)
 
 /-- With a block above height `H`, all roots are followed. -/
-theorem roots {i C} (hF : Fol i) (hC : H < f.height C) (h1 : All i C) : r.RootsFollowed P i := fun _ =>
+theorem roots {i C} (hF : (fun s : Nat => ∀ j < s, ∀ X, H < f.height X → Firm k committee r j X → (Outcome.AllVoteFor (Run.outcome r (goldilocks k c committee rank (fun (v : V) (t : Nat) => (K v t).limits f) (Run.domain r)))) s X) i) (hC : H < f.height C) (h1 : (Outcome.AllVoteFor (Run.outcome r (goldilocks k c committee rank (fun (v : V) (t : Nat) => (K v t).limits f) (Run.domain r)))) i C) : r.RootsFollowed (goldilocks k c committee rank (fun (v : V) (t : Nat) => (K v t).limits f) (Run.domain r)) i := fun _ =>
   (S.root_cases hF le_rfl).elim id fun h x hx => (h.2 C hC).trans (h1 x hx)
 
 /-- **Finality does not rule out** a block above height `H` that is on one chain with all that everybody voted for, also among the blocks of
 `D` only, if `C` is one of them and so is all that everybody voted for. -/
-theorem fits {i v t C} {D : Set B} (hF : Fol i) (ht : t ≤ 4 * (i + 1) + 2) (hk : C ∈ r.has v t) (hC : H < f.height C) (h1 : ∀ X, All i X → OneChain C X)
-    (hD : C ∈ D) (hall : ∀ T, H < f.height T → All i T → T ∈ D) : (((K v t).limits f).inside D).Fits C := by
+theorem fits {i v t C} {D : Set B} (hF : (fun s : Nat => ∀ j < s, ∀ X, H < f.height X → Firm k committee r j X → (Outcome.AllVoteFor (Run.outcome r (goldilocks k c committee rank (fun (v : V) (t : Nat) => (K v t).limits f) (Run.domain r)))) s X) i) (ht : t ≤ 4 * (i + 1) + 2) (hk : C ∈ r.has v t) (hC : H < f.height C) (h1 : ∀ X, (Outcome.AllVoteFor (Run.outcome r (goldilocks k c committee rank (fun (v : V) (t : Nat) => (K v t).limits f) (Run.domain r)))) i X → OneChain C X)
+    (hD : C ∈ D) (hall : ∀ T, H < f.height T → (Outcome.AllVoteFor (Run.outcome r (goldilocks k c committee rank (fun (v : V) (t : Nat) => (K v t).limits f) (Run.domain r)))) i T → T ∈ D) : (((K v t).limits f).inside D).Fits C := by
   have h := S.runs.tied
   have hf := S.runs.finality
   have same := h.same v t
@@ -223,42 +214,42 @@ theorem fits {i v t C} {D : Set B} (hF : Fol i) (ht : t ≤ 4 * (i + 1) + 2) (hk
     obtain ⟨hTD, hCT⟩ := up hd (by omega) (hhT.symm ▸ hq) fun h3 => by have := h.grows _ _ h3; omega
     exact stop T (h.knows.below v _ d hd T hT) hCT hTD (by omega)
 
-theorem fits_all {i v t C} (hF : Fol i) (ht : t ≤ 4 * (i + 1) + 2) (hk : C ∈ r.has v t) (hC : H < f.height C) (h1 : ∀ X, All i X → OneChain C X) :
+theorem fits_all {i v t C} (hF : (fun s : Nat => ∀ j < s, ∀ X, H < f.height X → Firm k committee r j X → (Outcome.AllVoteFor (Run.outcome r (goldilocks k c committee rank (fun (v : V) (t : Nat) => (K v t).limits f) (Run.domain r)))) s X) i) (ht : t ≤ 4 * (i + 1) + 2) (hk : C ∈ r.has v t) (hC : H < f.height C) (h1 : ∀ X, (Outcome.AllVoteFor (Run.outcome r (goldilocks k c committee rank (fun (v : V) (t : Nat) => (K v t).limits f) (Run.domain r)))) i X → OneChain C X) :
     ((K v t).limits f).Fits C := by
   have := S.fits hF ht hk hC h1 (D := Set.univ) trivial fun _ _ _ => trivial
   rwa [inside_univ] at this
 
 /-- A block above height `H` that everybody voted for, a node has in time. -/
-theorem in_time {i v C} (hF : Fol i) (hs : good i) (hv : v ∈ r.up i 2) (hC : H < f.height C) (h1 : All i C) : InTime r v i C :=
+theorem in_time {i v C} (hF : (fun s : Nat => ∀ j < s, ∀ X, H < f.height X → Firm k committee r j X → (Outcome.AllVoteFor (Run.outcome r (goldilocks k c committee rank (fun (v : V) (t : Nat) => (K v t).limits f) (Run.domain r)))) s X) i) (hs : (Run.Good r (goldilocks k c committee rank (fun (v : V) (t : Nat) => (K v t).limits f) (Run.domain r)).toCount) i) (hv : v ∈ r.up i 2) (hC : H < f.height C) (h1 : (Outcome.AllVoteFor (Run.outcome r (goldilocks k c committee rank (fun (v : V) (t : Nat) => (K v t).limits f) (Run.domain r)))) i C) : InTime r v i C :=
   let ⟨x, hx⟩ := S.counted.someone i hs.toOnTime
   ⟨_, S.chain.stores v _ _ (by omega) (hs.blocks x hx v hv (followed_at S.chain (S.roots hF hC h1) (by omega) x hx)), h1 x hx⟩
 
 /-- **A voter can go to** a block above height `H` that it has in time. -/
-theorem goes {i v C} (hF : Fol i) (hs : good i) (hv : v ∈ r.up i 2) (hC : H < f.height C) (h1 : ∀ X, All i X → OneChain C X) (hW : InTime r v i C) :
-    Goes Φ r.domain v i C := by
+theorem goes {i v C} (hF : (fun s : Nat => ∀ j < s, ∀ X, H < f.height X → Firm k committee r j X → (Outcome.AllVoteFor (Run.outcome r (goldilocks k c committee rank (fun (v : V) (t : Nat) => (K v t).limits f) (Run.domain r)))) s X) i) (hs : (Run.Good r (goldilocks k c committee rank (fun (v : V) (t : Nat) => (K v t).limits f) (Run.domain r)).toCount) i) (hv : v ∈ r.up i 2) (hC : H < f.height C) (h1 : ∀ X, (Outcome.AllVoteFor (Run.outcome r (goldilocks k c committee rank (fun (v : V) (t : Nat) => (K v t).limits f) (Run.domain r)))) i X → OneChain C X) (hW : InTime r v i C) :
+    Goes (fun (v : V) (t : Nat) => (K v t).limits f) r.domain v i C := by
   have inD : ∀ {C}, InTime r v i C → C ∈ r.domain v i := fun ⟨W, hW, hCW⟩ => S.dom.below v i W (S.dom.frozen v i hW) _ hCW
   exact S.fits hF (by omega) (inD hW).1 hC h1 (inD hW) fun T hT hTa => inD (S.in_time hF hs hv hT hTa)
 
-theorem clear {i C} (hF : Fol i) (hs : good i) (hC : H < f.height C) (h1 : ∀ X, All i X → OneChain C X) : Clear Φ r.domain P r (i + 1) C := by
+theorem clear {i C} (hF : (fun s : Nat => ∀ j < s, ∀ X, H < f.height X → Firm k committee r j X → (Outcome.AllVoteFor (Run.outcome r (goldilocks k c committee rank (fun (v : V) (t : Nat) => (K v t).limits f) (Run.domain r)))) s X) i) (hs : (Run.Good r (goldilocks k c committee rank (fun (v : V) (t : Nat) => (K v t).limits f) (Run.domain r)).toCount) i) (hC : H < f.height C) (h1 : ∀ X, (Outcome.AllVoteFor (Run.outcome r (goldilocks k c committee rank (fun (v : V) (t : Nat) => (K v t).limits f) (Run.domain r)))) i X → OneChain C X) : Clear (fun (v : V) (t : Nat) => (K v t).limits f) r.domain (goldilocks k c committee rank (fun (v : V) (t : Nat) => (K v t).limits f) (Run.domain r)) r (i + 1) C := by
   refine ⟨fun v => S.root_one hF le_rfl hC h1, fun v i' e hv => ?_⟩
   obtain rfl : i' = i := by omega
   exact ⟨fun d hd hX => S.fits_all hF (by omega) hX hC h1, fun _ hW => S.goes hF hs (S.chain.before _ 2 4 (by omega) hv) hC h1 hW⟩
 
 /-! ## Results -/
 
-theorem maj_one {i w X Y} (hX : Maj i w X) (hY : Maj i w Y) : OneChain X Y := S.counted.one i _ X Y view_sub hX hY
+theorem maj_one {i w X Y} (hX : (fun (t : Nat) (w : V) (X : B) => Majority (fun (_ : Nat) (A : Set V) => A.ncard) t (r.view twoProposals w t).resolved (r.view twoProposals w t).all X) i w X) (hY : (fun (t : Nat) (w : V) (X : B) => Majority (fun (_ : Nat) (A : Set V) => A.ncard) t (r.view twoProposals w t).resolved (r.view twoProposals w t).all X) i w Y) : OneChain X Y := S.counted.one i _ X Y view_sub hX hY
 
 /-- A block with a majority in a view is on one chain with all that everybody voted for. -/
-theorem maj_all {i w X} (hs : good i) (hw : w ∈ r.up i 5) (hX : Maj i w X) : ∀ Z, All i Z → OneChain X Z := fun _ hZ =>
+theorem maj_all {i w X} (hs : (Run.Good r (goldilocks k c committee rank (fun (v : V) (t : Nat) => (K v t).limits f) (Run.domain r)).toCount) i) (hw : w ∈ r.up i 5) (hX : (fun (t : Nat) (w : V) (X : B) => Majority (fun (_ : Nat) (A : Set V) => A.ncard) t (r.view twoProposals w t).resolved (r.view twoProposals w t).all X) i w X) : ∀ Z, (Outcome.AllVoteFor (Run.outcome r (goldilocks k c committee rank (fun (v : V) (t : Nat) => (K v t).limits f) (Run.domain r)))) i Z → OneChain X Z := fun _ hZ =>
   (maj_meets S.counts S.chain hs.toOnTime (S.chain.before i 2 5 (by omega) hw) view_sub ((S.chain.keeps i 3 (by omega) w (S.chain.before i 3 5 (by omega) hw) 2 (by omega)).trans Set.subset_union_left) (view_le S.chain hw) hZ hX).symm
 
-theorem all_maj {i w X} (hF : Fol i) (hs : good i) (hh : H < f.height X) (hX : All i X) (hw : w ∈ r.up i 5) : Maj i w X :=
+theorem all_maj {i w X} (hF : (fun s : Nat => ∀ j < s, ∀ X, H < f.height X → Firm k committee r j X → (Outcome.AllVoteFor (Run.outcome r (goldilocks k c committee rank (fun (v : V) (t : Nat) => (K v t).limits f) (Run.domain r)))) s X) i) (hs : (Run.Good r (goldilocks k c committee rank (fun (v : V) (t : Nat) => (K v t).limits f) (Run.domain r)).toCount) i) (hh : H < f.height X) (hX : (Outcome.AllVoteFor (Run.outcome r (goldilocks k c committee rank (fun (v : V) (t : Nat) => (K v t).limits f) (Run.domain r)))) i X) (hw : w ∈ r.up i 5) : (fun (t : Nat) (w : V) (X : B) => Majority (fun (_ : Nat) (A : Set V) => A.ncard) t (r.view twoProposals w t).resolved (r.view twoProposals w t).all X) i w X :=
   maj_next S.chain S.counted hs.toOnTime (S.roots hF hh hX) hX hw
 
-theorem found_maj {i X w} (hF : Fol i) (hs : good i) (hX : H < f.height X) (h : r.Found i X) (hw : w ∈ r.up i 5) : Maj i w X ∧ InTime r w i X := by
+theorem found_maj {i X w} (hF : (fun s : Nat => ∀ j < s, ∀ X, H < f.height X → Firm k committee r j X → (Outcome.AllVoteFor (Run.outcome r (goldilocks k c committee rank (fun (v : V) (t : Nat) => (K v t).limits f) (Run.domain r)))) s X) i) (hs : (Run.Good r (goldilocks k c committee rank (fun (v : V) (t : Nat) => (K v t).limits f) (Run.domain r)).toCount) i) (hX : H < f.height X) (h : r.Found i X) (hw : w ∈ r.up i 5) : (fun (t : Nat) (w : V) (X : B) => Majority (fun (_ : Nat) (A : Set V) => A.ncard) t (r.view twoProposals w t).resolved (r.view twoProposals w t).all X) i w X ∧ InTime r w i X := by
   obtain ⟨y, R, hR, hXR⟩ := h
   have hy := awake_of S.chain hR
-  have all : All i X → Maj i w X ∧ InTime r w i X := fun h => ⟨S.all_maj hF hs hX h hw, S.in_time hF hs (S.chain.before i 2 5 (by omega) hw) hX h⟩
+  have all : (Outcome.AllVoteFor (Run.outcome r (goldilocks k c committee rank (fun (v : V) (t : Nat) => (K v t).limits f) (Run.domain r)))) i X → (fun (t : Nat) (w : V) (X : B) => Majority (fun (_ : Nat) (A : Set V) => A.ncard) t (r.view twoProposals w t).resolved (r.view twoProposals w t).all X) i w X ∧ InTime r w i X := fun h => ⟨S.all_maj hF hs hX h hw, S.in_time hF hs (S.chain.before i 2 5 (by omega) hw) hX h⟩
   have h := S.found_has hR hXR
   · have hsub := S.chain.keeps i 6 le_rfl y hy 2 (by omega)
     rcases S.root_one (w := w) (t := 4 * i + 5) hF (by omega) hX fun Z hZ =>
@@ -269,16 +260,16 @@ theorem found_maj {i X w} (hF : Fol i) (hs : good i) (hX : H < f.height X) (h : 
         omega
     · exact S.counted.passed i X hs y hy h w hw h1
 
-theorem found_one {i X Y} (hm : ∀ w ∈ r.up i 5, Maj i w X) (h : r.Found i Y) : OneChain X Y := by
+theorem found_one {i X Y} (hm : ∀ w ∈ r.up i 5, (fun (t : Nat) (w : V) (X : B) => Majority (fun (_ : Nat) (A : Set V) => A.ncard) t (r.view twoProposals w t).resolved (r.view twoProposals w t).all X) i w X) (h : r.Found i Y) : OneChain X Y := by
   obtain ⟨y, R, hR, hYR⟩ := h
   have hy := awake_of S.chain hR
   exact S.maj_one (hm y (S.chain.before i 5 6 (by omega) hy)) (S.counted.own i Y y hy (S.found_has hR hYR))
 
 /-! ## Locks against a block with half support are given up -/
 
-theorem give_one {j u w X L} (hs : good j) (hu : u ∈ r.awake j) (hw : w ∈ r.up j 5) (hr : (K w (4 * j + 5)).root ≤ X)
+theorem give_one {j u w X L} (hs : (Run.Good r (goldilocks k c committee rank (fun (v : V) (t : Nat) => (K v t).limits f) (Run.domain r)).toCount) j) (hu : u ∈ r.awake j) (hw : w ∈ r.up j 5) (hr : (K w (4 * j + 5)).root ≤ X)
     (hh : (committee j).ncard ≤ 2 * (support (r.look u j 2 (4 * j + 6)).resolved (r.seen u j 6) X).ncard) :
-    OneChain X (givingUp size committee j (r.used twoProposals w j) L).block := by
+    OneChain X (givingUp (fun (_ : Nat) (A : Set V) => A.ncard) committee j (r.used twoProposals w j) L).block := by
   change OneChain X (highestUpTo _ L.block)
   unfold highestUpTo
   split
@@ -300,15 +291,15 @@ theorem give_one {j u w X L} (hs : good j) (hu : u ∈ r.awake j) (hw : w ∈ r.
   have hz : 2 * (opponents (r.used twoProposals w j) Z ∩ committee j).ncard < (committee j).ncard := hz
   omega
 
-theorem sound : (locks (B := B) size committee k c).writes.Sound k :=
+theorem sound : (locks (B := B) (fun (_ : Nat) (A : Set V) => A.ncard) committee k c).writes.Sound k :=
   (locks_laws (V := V) (B := B) chainWorks FastLocks.fastWorks FastLocks.addsUpWithin Paper.slowLocks_ok Paper.slowFair GiveUp.givingUpLowers
-    GiveUp.givingUpKeeps size committee k c S.counts).1
+    GiveUp.givingUpKeeps (fun (_ : Nat) (A : Set V) => A.ncard) committee k c S.counts).1
 
 /-- If no lock that a node votes with is against `X`, none that it holds after the next count is. -/
-theorem held_one {m v X} (hv : v ∈ r.up m 5) (maj : ∀ w ∈ r.up m 5, Maj m w X)
-    (h : ∀ L ∈ ((locks size committee k c).within Φ).moved v m (r.used twoProposals v m)
-      (((locks size committee k c).within Φ).held v (r.diary twoProposals v) m), OneChain X L.block) :
-    ∀ L ∈ ((locks size committee k c).within Φ).held v (r.diary twoProposals v) (m + 1), OneChain X L.block := by
+theorem held_one {m v X} (hv : v ∈ r.up m 5) (maj : ∀ w ∈ r.up m 5, (fun (t : Nat) (w : V) (X : B) => Majority (fun (_ : Nat) (A : Set V) => A.ncard) t (r.view twoProposals w t).resolved (r.view twoProposals w t).all X) m w X)
+    (h : ∀ L ∈ ((locks (fun (_ : Nat) (A : Set V) => A.ncard) committee k c).within (fun (v : V) (t : Nat) => (K v t).limits f)).moved v m (r.used twoProposals v m)
+      (((locks (fun (_ : Nat) (A : Set V) => A.ncard) committee k c).within (fun (v : V) (t : Nat) => (K v t).limits f)).held v (r.diary twoProposals v) m), OneChain X L.block) :
+    ∀ L ∈ ((locks (fun (_ : Nat) (A : Set V) => A.ncard) committee k c).within (fun (v : V) (t : Nat) => (K v t).limits f)).held v (r.diary twoProposals v) (m + 1), OneChain X L.block := by
   rintro M' ⟨hM', hl⟩
   obtain ⟨M, hM, hle, hla⟩ := stored_from S.lowers M' hM'
   refine one_down S.tree (?_ : OneChain X M.block) le_rfl hle
@@ -319,31 +310,31 @@ theorem held_one {m v X} (hv : v ∈ r.up m 5) (maj : ∀ w ∈ r.up m 5, Maj m 
   · obtain ⟨R', hR', hM'⟩ := S.sound.rests _ _ _ M hM hl
     exact S.found_one maj ⟨v, R', hR', hM'⟩
 
-theorem firm_maj {j i X} (hji : j ≤ i) (hX : H < f.height X) (hf : Firm k committee r j X) (hs : good i) (hF : Fol i) : ∀ w ∈ r.up i 5, Maj i w X ∧ InTime r w i X := by
+theorem firm_maj {j i X} (hji : j ≤ i) (hX : H < f.height X) (hf : Firm k committee r j X) (hs : (Run.Good r (goldilocks k c committee rank (fun (v : V) (t : Nat) => (K v t).limits f) (Run.domain r)).toCount) i) (hF : (fun s : Nat => ∀ j < s, ∀ X, H < f.height X → Firm k committee r j X → (Outcome.AllVoteFor (Run.outcome r (goldilocks k c committee rank (fun (v : V) (t : Nat) => (K v t).limits f) (Run.domain r)))) s X) i) : ∀ w ∈ r.up i 5, (fun (t : Nat) (w : V) (X : B) => Majority (fun (_ : Nat) (A : Set V) => A.ncard) t (r.view twoProposals w t).resolved (r.view twoProposals w t).all X) i w X ∧ InTime r w i X := by
   intro w hw
   rcases hji.eq_or_lt with rfl | h
   · exact S.found_maj hF hs hX hf.found hw
   · exact ⟨S.all_maj hF hs hX (hF j h X hX hf) hw, S.in_time hF hs (S.chain.before i 2 5 (by omega) hw) hX (hF j h X hX hf)⟩
 
 /-- **No lock is against a firm block above height `H`** once a node has voted after it. -/
-theorem lock_one {t v j X} (hjt : j ≤ t) (hX : H < f.height X) (hf : Firm k committee r j X) (hs : ∀ i, g ≤ i → i ≤ t → good i)
-    (hF : ∀ i, g ≤ i → i ≤ t → Fol i) (aw : ∀ i, g ≤ i → i ≤ t → v ∈ r.up i 5) :
-    ∀ L ∈ ((locks size committee k c).within Φ).moved v t (r.used twoProposals v t)
-      (((locks size committee k c).within Φ).held v (r.diary twoProposals v) t), OneChain X L.block := by
+theorem lock_one {t v j X} (hjt : j ≤ t) (hX : H < f.height X) (hf : Firm k committee r j X) (hs : ∀ i, g ≤ i → i ≤ t → (Run.Good r (goldilocks k c committee rank (fun (v : V) (t : Nat) => (K v t).limits f) (Run.domain r)).toCount) i)
+    (hF : ∀ i, g ≤ i → i ≤ t → (fun s : Nat => ∀ j < s, ∀ X, H < f.height X → Firm k committee r j X → (Outcome.AllVoteFor (Run.outcome r (goldilocks k c committee rank (fun (v : V) (t : Nat) => (K v t).limits f) (Run.domain r)))) s X) i) (aw : ∀ i, g ≤ i → i ≤ t → v ∈ r.up i 5) :
+    ∀ L ∈ ((locks (fun (_ : Nat) (A : Set V) => A.ncard) committee k c).within (fun (v : V) (t : Nat) => (K v t).limits f)).moved v t (r.used twoProposals v t)
+      (((locks (fun (_ : Nat) (A : Set V) => A.ncard) committee k c).within (fun (v : V) (t : Nat) => (K v t).limits f)).held v (r.diary twoProposals v) t), OneChain X L.block := by
   have hg := S.age hX hf.found
-  have maj : ∀ i, j ≤ i → i ≤ t → ∀ w ∈ r.up i 5, Maj i w X := fun i h1 h2 w hw => (S.firm_maj h1 hX hf (hs i (by omega) h2) (hF i (by omega) h2) w hw).1
+  have maj : ∀ i, j ≤ i → i ≤ t → ∀ w ∈ r.up i 5, (fun (t : Nat) (w : V) (X : B) => Majority (fun (_ : Nat) (A : Set V) => A.ncard) t (r.view twoProposals w t).resolved (r.view twoProposals w t).all X) i w X := fun i h1 h2 w hw => (S.firm_maj h1 hX hf (hs i (by omega) h2) (hF i (by omega) h2) w hw).1
   obtain ⟨u, R, hR, hXR, hh | hr⟩ := hf
   · -- half of the committee supports it: at its next vote the node gives up what is against it
-    suffices key : ∀ m, j ≤ m → m ≤ t → ∀ L ∈ ((locks size committee k c).within Φ).moved v m (r.used twoProposals v m)
-        (((locks size committee k c).within Φ).held v (r.diary twoProposals v) m), OneChain X L.block from key t hjt le_rfl
+    suffices key : ∀ m, j ≤ m → m ≤ t → ∀ L ∈ ((locks (fun (_ : Nat) (A : Set V) => A.ncard) committee k c).within (fun (v : V) (t : Nat) => (K v t).limits f)).moved v m (r.used twoProposals v m)
+        (((locks (fun (_ : Nat) (A : Set V) => A.ncard) committee k c).within (fun (v : V) (t : Nat) => (K v t).limits f)).held v (r.diary twoProposals v) m), OneChain X L.block from key t hjt le_rfl
     intro m hm
     induction m, hm using Nat.le_induction with
     | base =>
       rintro - _ ⟨M, -, rfl⟩
       have hv := aw j hg hjt
       have hro : OneChain X (K v (4 * j + 5)).root := S.root_one (hF j hg hjt) (by omega) hX (S.maj_all (hs j hg hjt) hv (maj j le_rfl hjt v hv))
-      rcases highestUpTo_stays (stays := fun C => C ∈ (Φ v (4 * j + 5)).cross ∧ C ≤ ((locks size committee k c).moves v j (r.used twoProposals v j) M).block ∨
-        C ≤ (Φ v (4 * j + 5)).root) (Or.inr bot_le) M.block with ⟨h1, h⟩ | h
+      rcases highestUpTo_stays (stays := fun C => C ∈ ((fun (v : V) (t : Nat) => (K v t).limits f) v (4 * j + 5)).cross ∧ C ≤ ((locks (fun (_ : Nat) (A : Set V) => A.ncard) committee k c).moves v j (r.used twoProposals v j) M).block ∨
+        C ≤ ((fun (v : V) (t : Nat) => (K v t).limits f) v (4 * j + 5)).root) (Or.inr bot_le) M.block with ⟨h1, h⟩ | h
       · rcases hro with h2 | h2
         · exact Or.inl (h2.trans h1.1)
         · exact one_down S.tree (S.give_one (hs j hg hjt) (awake_of S.chain hR) hv h2 hh) le_rfl h
@@ -364,15 +355,15 @@ theorem lock_one {t v j X} (hjt : j ≤ t) (hX : H < f.height X) (hf : Firm k co
       exact S.found_one (fun w hw => (S.found_maj h4 h5 hX hi hw).1) h3.found
 
 /-- **All votes extend every firm block above height `H`**, as long as the slots stay good. -/
-theorem fol : ∀ s, (∀ i, g ≤ i → i < s → good i) → Fol s := by
+theorem fol : ∀ s, (∀ i, g ≤ i → i < s → (Run.Good r (goldilocks k c committee rank (fun (v : V) (t : Nat) => (K v t).limits f) (Run.domain r)).toCount) i) → (fun s : Nat => ∀ j < s, ∀ X, H < f.height X → Firm k committee r j X → (Outcome.AllVoteFor (Run.outcome r (goldilocks k c committee rank (fun (v : V) (t : Nat) => (K v t).limits f) (Run.domain r)))) s X) s := by
   intro s
   induction s using Nat.strong_induction_on with
   | _ s ih =>
   intro hs j hj X hX hf v hv
   obtain ⟨t, rfl⟩ : ∃ t, s = t + 1 := ⟨s - 1, by omega⟩
   have hg := S.age hX hf.found
-  have hF : ∀ i, g ≤ i → i ≤ t → Fol i := fun i h1 h2 => ih i (by omega) fun i' h3 h4 => hs i' h3 (by omega)
-  have hs' : ∀ i, g ≤ i → i ≤ t → good i := fun i h1 h2 => hs i h1 (by omega)
+  have hF : ∀ i, g ≤ i → i ≤ t → (fun s : Nat => ∀ j < s, ∀ X, H < f.height X → Firm k committee r j X → (Outcome.AllVoteFor (Run.outcome r (goldilocks k c committee rank (fun (v : V) (t : Nat) => (K v t).limits f) (Run.domain r)))) s X) i := fun i h1 h2 => ih i (by omega) fun i' h3 h4 => hs i' h3 (by omega)
+  have hs' : ∀ i, g ≤ i → i ≤ t → (Run.Good r (goldilocks k c committee rank (fun (v : V) (t : Nat) => (K v t).limits f) (Run.domain r)).toCount) i := fun i h1 h2 => hs i h1 (by omega)
   have hvt := S.chain.joined t hv
   have aw : ∀ i, g ≤ i → i ≤ t → v ∈ r.up i 5 := fun i h1 h2 => h2.lt_or_eq.elim (S.stayed t (fun i h3 h4 => hs i h3 (by omega)) v (S.chain.before t 4 5 (by omega) hvt) i h1) fun h => h ▸ hvt
   obtain ⟨hm, hW⟩ := S.firm_maj (by omega) hX hf (hs' t (by omega) le_rfl) (hF t (by omega) le_rfl) v hvt

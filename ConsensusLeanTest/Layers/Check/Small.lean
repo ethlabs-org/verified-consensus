@@ -24,14 +24,15 @@ open Chain
 section Weight
 variable {V : Type} [Finite V] (w : V → Nat)
 theorem weight_eq (A : Set V) : weight w A = ∑ v ∈ A.toFinite.toFinset, w v := by
-  unfold weight
-  exact finsum_mem_eq_finite_toFinset_sum _ _
+  exact dite_eq_left A.toFinite
 theorem weight_mono {A A' : Set V} (h : A ⊆ A') : weight w A ≤ weight w A' := by
   rw [weight_eq, weight_eq]
   exact Finset.sum_le_sum_of_subset (by simpa using h)
-theorem weight_union (A A' : Set V) : weight w (A ∪ A') + weight w (A ∩ A') = weight w A + weight w A' :=
-  finsum_mem_union_inter A.toFinite A'.toFinite
-theorem weight_empty : weight w ∅ = 0 := finsum_mem_empty
+theorem weight_union (A A' : Set V) : weight w (A ∪ A') + weight w (A ∩ A') = weight w A + weight w A' := by
+  classical
+  rw [weight_eq, weight_eq, weight_eq, weight_eq, Set.Finite.toFinset_union A.toFinite A'.toFinite, Set.Finite.toFinset_inter A.toFinite A'.toFinite]
+  exact Finset.sum_union_inter
+theorem weight_empty : weight w ∅ = 0 := by simp [weight_eq]
 end Weight
 
 namespace Finality
