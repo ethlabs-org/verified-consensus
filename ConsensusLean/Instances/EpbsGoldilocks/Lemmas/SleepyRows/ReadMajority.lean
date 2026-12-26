@@ -4,7 +4,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.TickRun
 import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.AnchorCompare
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Transfer.Refined
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.ReaderBatch
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.ReaderBatch
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Envelopes
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Ledger
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockRun
@@ -55,7 +55,7 @@ theorem vote_exists (hrun : SleepyFrom r s₀) (y : V) {m : Nat} (hσ : s₀.slo
 
 /-- **A read cut `K` in the update window of slot `m`**: the reader is ready at a time
 `u ∈ [t_m + 6Δ, t_m + 10Δ]` at or after the cut, and its joined update tick of slot `m` is the event
-`g` before the cut. -/
+`g` at or before the cut. -/
 structure UpdateWindow (r : (epbsSystem ep V).Run) (y : V) (g m K : Nat) (u : Time) : Prop where
   tick : r.2.events[g]? = some (.tick y (updateTime r m))
   ready : ReadyRead ep r y u
@@ -63,7 +63,7 @@ structure UpdateWindow (r : (epbsSystem ep V).Run) (y : V) (g m K : Nat) (u : Ti
   upper : u ≤ updateTime r m + 4 * r.1.ΔAC
   joined : AC.joined (Family.params (Reads.atCut r y g)) (eraseState (Reads.atCut r y g).node.ac)
     (updateTime r m)
-  lt : g < K
+  tick_le : g ≤ K
   cut_le_length : K ≤ r.2.events.length
   cut_le : r.2.cutTime K ≤ u
 
@@ -74,7 +74,7 @@ theorem UpdateWindow.cut {y : V} {g m K : Nat} {u : Time} (W : UpdateWindow r y 
 /-- **At its slot-`m` update tick, `t_m + 6Δ`, the reader reads the votes of slot `m + 1`**: the
 tick is that slot's cutoff, and the reader's restarts are before its awake window, hence before
 `t_m`. -/
-private theorem next_reader (hclean : CleanRun r) {γ : Time} (hsvc : ACService r γ r.2.horizon)
+theorem next_reader (hclean : CleanRun r) {γ : Time} (hsvc : ACService r γ r.2.horizon)
     {y : V} {g m K : Nat} {u : Time} (W : UpdateWindow r y g m K u)
     (hγ : γ ≤ 4 * r.1.ΔAC * m + 5 * r.1.ΔAC) : SlotReader r γ y g (m + 1) := by
   have hv := hclean.1
@@ -117,7 +117,7 @@ theorem next_head_resolved (hclean : CleanRun r) {γ : Time}
     (hy : ReadyRead ep r y u) (hdu : updateTime r m ≤ u) (hud : u ≤ updateTime r m + 4 * r.1.ΔAC)
     (hjoin : AC.joined (Family.params (Reads.atCut r y g)) (eraseState (Reads.atCut r y g).node.ac)
       (updateTime r m))
-    (hgK : g < K) (hKl : K ≤ r.2.events.length) (hKu : r.2.cutTime K ≤ u) {b : Node}
+    (hgK : g ≤ K) (hKl : K ≤ r.2.events.length) (hKu : r.2.cutTime K ≤ u) {b : Node}
     (hFg : RunExtends r ⟨(Reads.atCut r y g).node.fg.F.root, .pending⟩ b)
     (hFK : RunExtends r ⟨(Reads.atCut r y K).node.fg.F.root, .pending⟩ b)
     {a : HeadVote (Fintype.card V)} {j : Nat} (hE : EmittedAt r a j) (ham : a.slot = m + 1)
@@ -132,11 +132,11 @@ theorem next_head_resolved (hclean : CleanRun r) {γ : Time}
   have htg : r.2.cutTime g ≤ updateTime r m :=
     (cutTime_le hv (Nat.le_succ g) R.lt_length).trans_eq (evtTime_of_getElem W.tick)
   obtain ⟨hs, hT⟩ := R.vote_supported hE ham (honestAt_of_le htg hhd) (hFg.trans hba)
-    (fun x hx _ => Family.heads_persist hv y hgK.le
+    (fun x hx _ => Family.heads_persist hv y hgK
       (no_restart_after_update hv W) x hx)
-    (fun _ hx _ => Family.blocks_persist hv y hgK.le hx)
-    (fun _ hx => envelope_mono r.2 hv y hgK.le W.cut_le_length hx)
-    (fun T hT _ hTr => target_frame hclean W.cut (held_atCut_mono y hgK.le hT.1) hTr
+    (fun _ hx _ => Family.blocks_persist hv y hgK hx)
+    (fun _ hx => envelope_mono r.2 hv y hgK W.cut_le_length hx)
+    (fun T hT _ hTr => target_frame hclean W.cut (held_atCut_mono y hgK hT.1) hTr
       (hFK.trans hba))
   exact ⟨support_top hs, hT⟩
 
@@ -181,7 +181,7 @@ theorem read_majority (hrun : SleepyFrom r s₀) (hsvc : ACService r s₀.gst r.
     exact ⟨eraseBlock X, ⟨X, hX, rfl⟩, (eraseBlock_root X).trans hXr⟩
   have resolved (v) (j) (hj : EmittedAt r v j) (hvs : v.slot = m + 1)
       (hh : r.2.point.HonestAt (r.2.key v.signer) d) :=
-    next_head_resolved hclean hsvc hγ W.tick W.ready W.le W.upper W.joined W.lt W.cut_le_length
+    next_head_resolved hclean hsvc hγ W.tick W.ready W.le W.upper W.joined W.tick_le W.cut_le_length
       W.cut_le hFg hFK hj hvs
       (honestAt_of_le hmd hh) (hheads v j hj hvs)
   refine ⟨_, Finset.filter_subset _ _, honest_participants_majority hrun y hσ
