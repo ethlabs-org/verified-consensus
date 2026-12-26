@@ -53,6 +53,9 @@ structure Renewed (honest : Time → Set (Fin sp.n)) (s₀ H : Nat) (a : Time) :
     s₀ + 2 * sp.k ≤ sp.slot (tr.time i) + 1 ∧ ∃ T ∈ (tr.state y i).fg.tree, T.root = att.T ∧
       height tr y i T = att.h ∧ ((∃ D, Locked tr y i D ∧ (tr.state y i).fg.Anc T D) ∨
         (tr.state y i).fg.Anc T (tr.state y i).fg.F)
+  /-- By then all locks from before slot `s₀` have expired, and those that rest on a slot before
+  it. -/
+  later : s₀ + 2 * sp.k ≤ sp.slot a + 1
   /-- **A node holds a lock on a block above height `H`.** -/
   raised : ∃ y i, y ∈ honest (tr.time i) ∧ tr.time i = a ∧ ∃ D, Locked tr y i D ∧
     H < height tr y i D
@@ -65,7 +68,12 @@ end Today
 is healthy from `gst` on, and in every `X` slots in a row an honest validator leads, from the time
 when readers are ready until the heal point. Slot `s₀` is the first that starts when they are ready.
 By the heal point, and at most `40 k + 40 X + 24 δt + 5 G + 43` message delays after the start of
-slot `s₀`, the chain is renewed. `G` is the longest wait of a validator for its turn to sign. -/
+slot `s₀`, the chain is renewed. `G` is the longest wait of a validator for its turn to sign.
+
+Setups with deep sources are covered, if their depth admits `X` (`DeepAdmits`, part of the index). A
+validator without a recent fast lock may then sign for an old block. That block is at or below its
+highest live lock or, without one, its finalized block, so `fresh` still holds. For `raised`, no
+block above height `H` is old enough yet when the first vote above `H` is signed. -/
 def TodayRenews : Prop :=
   ∀ (V : Type) [Fintype V] [DecidableEq V] (E : Env V) (S : Setup) (A : ContractAssumptions S)
     (rho : Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)

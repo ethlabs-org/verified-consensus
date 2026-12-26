@@ -283,6 +283,7 @@ public import ConsensusLeanTest.Layers.Slots.MapProof
 public import ConsensusLeanTest.Layers.Slots.Today
 public import ConsensusLeanTest.Layers.Slots.TodayProof
 public import ConsensusLeanTest.Layers.Slots.TodayRenewal
+public import ConsensusLeanTest.Layers.Slots.TodayRenewalProof
 public import ConsensusLeanTest.Layers.Slots.World
 public import ConsensusLeanTest.Layers.TwoProposers.Ballot
 public import ConsensusLeanTest.Layers.TwoProposers.Glue
