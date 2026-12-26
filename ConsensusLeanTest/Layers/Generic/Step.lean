@@ -31,15 +31,20 @@ structure Reads (d : Shown V L' Item') (a : Shown V L Item) (R' R : V → Int �
     Prop where
   read : ∀ v i, d.occurs i → from' ≤ d.time i → R' v (d.time i) → f' v i = ledger (f v (at' i))
   below : ∀ x y, a.ledgers.below x y → d.ledgers.below (ledger x) (ledger y)
+  proper : ∀ x, a.ledgers.proper x → d.ledgers.proper (ledger x)
   mono : ∀ i j, i ≤ j → at' i ≤ at' j
   occurs : ∀ i, d.occurs i → from' ≤ d.time i → a.occurs (at' i) ∧ t₀ ≤ a.time (at' i)
   reader : ∀ v i, d.occurs i → from' ≤ d.time i → R' v (d.time i) → R v (a.time (at' i))
 
-/-- **Deadlines still fit.** For example, `y` is a block and `x` a transaction in it. -/
+/-- **Deadlines still fit.** For example, `y` is a block and `x` a transaction in it. If things go
+`well'` in the detailed run until `t'`, they go `well` in the simple one until the deadline there.
+-/
 structure Deadlines (d : Shown V L' Item') (a : Shown V L Item) (ledger : L → L')
-    (f' : V → Nat → L') (f : V → Nat → L) (from' D' t₀ D : Int) : Prop where
-  offered : ∀ x t t', d.offered x t → max t from' + D' ≤ t' → d.lasts t' → ∀ v, d.ready v t' →
-    ∃ y u u', a.offered y u ∧ max u t₀ + D ≤ u' ∧ a.lasts u' ∧ a.ready v u' ∧
+    (f' : V → Nat → L') (f : V → Nat → L) (from' D' t₀ D : Int) (well' well : Int → Prop) :
+    Prop where
+  offered : ∀ x t t', d.offered x t → max t from' + D' ≤ t' → d.lasts t' → well' t' →
+    ∀ v, d.ready v t' →
+    ∃ y u u', a.offered y u ∧ max u t₀ + D ≤ u' ∧ a.lasts u' ∧ well u' ∧ a.ready v u' ∧
       f' v (d.last t') = ledger (f v (a.last u')) ∧
       ∀ l, a.ledgers.lists l y → d.ledgers.lists (ledger l) x
 

@@ -20,8 +20,8 @@ inductive Service | final | stable | available
 structure Ledgers (L Item : Type) where
   below : L → L → Prop
   lists : L → Item → Prop
-  /-- No item is listed twice. -/
-  distinct : L → Prop
+  /-- The ledger is one ledger: a list without repeats, or blocks that lie on one chain. -/
+  proper : L → Prop
 
 /-- One of two ledgers continues the other. -/
 def Ledgers.Agree {L Item : Type} (K : Ledgers L Item) (a b : L) : Prop := K.below a b ∨ K.below b a
@@ -59,15 +59,29 @@ def GrowsAmong (R : V → Int → Prop) (f : V → Nat → L) (t₀ : Int) : Pro
   ∀ v i j, w.occurs i → t₀ ≤ w.time i → i ≤ j → w.occurs j → t₀ ≤ w.time j →
     R v (w.time i) → R v (w.time j) → w.ledgers.below (f v i) (f v j)
 
-/-- **Safe from `t₀`**: ready readers agree, and nothing that they read is taken back. -/
-def Safe (f : V → Nat → L) (t₀ : Int) : Prop :=
-  w.AgreeAmong w.ready f t₀ ∧ w.GrowsAmong w.ready f t₀
+/-- What a reader `R` reads from `t₀` on is one ledger. -/
+def ProperAmong (R : V → Int → Prop) (f : V → Nat → L) (t₀ : Int) : Prop :=
+  ∀ v i, w.occurs i → t₀ ≤ w.time i → R v (w.time i) → w.ledgers.proper (f v i)
 
-/-- **Live from `t₀` with latency `D`**: an item is in every ready reader's ledger `D` after it was
-offered, or after `t₀` if that is later. -/
-def Live (f : V → Nat → L) (t₀ D : Int) : Prop :=
-  ∀ x t t', w.offered x t → max t t₀ + D ≤ t' → w.lasts t' → ∀ v, w.ready v t' →
+/-- **Safe from `t₀`**: ready readers agree, nothing that they read is taken back, and each reads
+one ledger. -/
+structure Safe (f : V → Nat → L) (t₀ : Int) : Prop where
+  agree : w.AgreeAmong w.ready f t₀
+  grows : w.GrowsAmong w.ready f t₀
+  proper : w.ProperAmong w.ready f t₀
+
+/-- **Live from `t₀` with latency `D`, as long as things go `well`**: an item is in every ready
+reader's ledger `D` after it was offered, or after `t₀` if that is later. Things have to go well
+until the moment of the read, and no longer. -/
+def Live (f : V → Nat → L) (t₀ D : Int) (well : Int → Prop) : Prop :=
+  ∀ x t t', w.offered x t → max t t₀ + D ≤ t' → w.lasts t' → well t' → ∀ v, w.ready v t' →
     w.ledgers.lists (f v (w.last t')) x
+
+/-- **Nothing is invented**: an honest node reads no item but those that were offered before, and
+those that a faulty node `planted`. -/
+def NoneInvented (planted : V → Nat → Item → Prop) (f : V → Nat → L) : Prop :=
+  ∀ v i, w.occurs i → w.honest v (w.time i) → ∀ x, w.ledgers.lists (f v i) x →
+    w.offered x (w.time i) ∨ planted v i x
 
 /-- **Kept**: whatever a ready node reads in `f` at time `T`, every ready node has in `g` from `t₀`
 on. -/
@@ -90,18 +104,24 @@ def Accountable (Convict : V → Nat → V → Nat → Prop) (f : V → Nat → 
 A guarantee says something only on a run in which its premises are met. These are the premises: a
 reader, an item that is owed, and enough time. -/
 
-/-- **An item is owed**, for `Live f t₀ D`: it was offered, and a reader is ready when it is due. -/
-def Owed (t₀ D : Int) : Prop :=
-  ∃ x t t' v, w.offered x t ∧ max t t₀ + D ≤ t' ∧ w.lasts t' ∧ w.ready v t'
+/-- **A new item is owed at `t'`**, for `Live f t₀ D`: it was offered at `t₀` or later, when no
+honest node had read it yet, and a reader is ready when it is due. -/
+def Owed (f : V → Nat → L) (t₀ D t' : Int) : Prop :=
+  ∃ x t v, t₀ ≤ t ∧ w.offered x t ∧
+    (∀ u i, w.occurs i → w.time i ≤ t → w.honest u (w.time i) → ¬ w.ledgers.lists (f u i) x) ∧
+    t + D ≤ t' ∧ w.lasts t' ∧ w.ready v t'
 
 /-- **Readers can be compared**, for `Safe f t₀`: after `t₀` two of them are ready at one time, and
 one of them again later. -/
 def Compared (t₀ : Int) : Prop :=
   ∃ u v t t', u ≠ v ∧ t₀ < t ∧ t < t' ∧ w.lasts t' ∧ w.ready u t ∧ w.ready v t ∧ w.ready u t'
 
-/-- **A read is protected**, for `Kept f g T t₀`: a reader is ready at `T`, and one from `t₀` on. -/
-def Protected (T t₀ : Int) : Prop :=
-  (∃ v, w.ready v T) ∧ ∃ t u, t₀ ≤ t ∧ w.lasts t ∧ w.ready u t
+/-- **A read is protected**, for `Kept f g T t₀`: a reader is ready at `T` and reads an item that
+some honest node did not read before, and a reader is ready from `t₀` on. -/
+def Protected (f : V → Nat → L) (T t₀ : Int) : Prop :=
+  (∃ v x, w.ready v T ∧ w.ledgers.lists (f v (w.last T)) x ∧
+    ∃ u i, w.occurs i ∧ w.time i < T ∧ w.honest u (w.time i) ∧ ¬ w.ledgers.lists (f u i) x) ∧
+  ∃ t u, t₀ ≤ t ∧ w.lasts t ∧ w.ready u t
 
 end Shown
 

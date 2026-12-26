@@ -86,12 +86,12 @@ def requests (W : SetView F (pubOf E)) (c : Nat) : System V Ledger Tx :=
 /-- **Requests take effect.** `lag i` message delays and a catch-up after an honest node has
 finalized some requests, or after the run has recovered, every set that decides a next step of a
 ready node applies them all, in order and before any other. There is a next step, and it has a
-set. -/
+set. As for liveness, the draw has to be lucky until this moment and no longer. -/
 def RequestsApply (W : SetView F (pubOf E)) (D : Draw F Idx) (p : Pace Idx) (n : HealthyNumbers)
     (c : Nat) (lag : Idx → Nat) (rho : Run F E) : Prop :=
   ∀ i g, HealthyChanging W rho D n g →
-    D.lucky i (p.started (system F E c) rho g) none (drawn rho) →
     ∀ u k v j, HonestCut rho u k → j ≤ rho.events.length →
+      D.lucky i (p.started (system F E c) rho g) (rho.cutTime j) (drawn rho) →
       rho.point.Ready (c * E.ΔAC) v (rho.cutTime j) →
       max (rho.cutTime k) (p.healed (system F E c) rho i g) + lag i * E.ΔAC + c * E.ΔAC ≤
         rho.cutTime j →
@@ -126,7 +126,7 @@ give. -/
 def TakesEffect (W : ∀ pub, SetView F pub) (D : Draw F Idx) (p : Pace Idx) (n : HealthyNumbers)
     (c : Nat) (lag : Idx → Nat) (rho : Run F E) (P : Valset.RequestKind → Prop) : Prop :=
   ∃ i g u k v j pre x post o, HealthyChanging (W (pubOf E)) rho D n g ∧
-    D.lucky i (p.started (system F E c) rho g) none (drawn rho) ∧ HonestCut rho u k ∧
+    D.lucky i (p.started (system F E c) rho g) rho.horizon (drawn rho) ∧ HonestCut rho u k ∧
     (W (pubOf E)).requests (stateAt rho u k) = pre ++ x :: post ∧
     Valset.Request.decode (Fintype.card V) x = some o ∧ P o.kind ∧
     (∀ y ∈ pre, ∀ q, Valset.Request.decode (Fintype.card V) y = some q →
@@ -157,7 +157,7 @@ structure ChangesOccur (F : ProtocolFamily O) (W : ∀ pub, SetView F pub)
   beyond : ∃ (E : Env V) (rho : Run F E) (i : Idx) (g : Int) (v : V) (j : Nat),
     let S := system F E n.sleepy.catchUp
     Clean rho ∧ HealthyChanging (W (pubOf E)) rho (D .final) n.healthy g ∧
-      (D .final).lucky i ((p .final).started S rho g) none (drawn rho) ∧
+      (D .final).lucky i ((p .final).started S rho g) rho.horizon (drawn rho) ∧
       (∃ s, FirstTaken (W (pubOf E)) rho v j s) ∧
       (p .final).healed S rho i g ≤ rho.cutTime (j + 1) ∧
       n.healthy.faulty * Fintype.card V ≤ ((rho.faultyAt (rho.cutTime (j + 1))).card : ℚ)

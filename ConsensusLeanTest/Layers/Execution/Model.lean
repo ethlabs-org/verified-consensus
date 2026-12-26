@@ -57,14 +57,14 @@ structure Draw (F : ProtocolFamily O) (Idx : Type) where
   outage : ∀ {V : Type} [Fintype V] [DecidableEq V] {E : Env V}, Drawn F E → Prop
   healthy : ∀ {V : Type} [Fintype V] [DecidableEq V] {E : Env V}, (g : Int) → Drawn F E → Prop
   lucky : ∀ {V : Type} [Fintype V] [DecidableEq V] {E : Env V},
-    Idx → (a : Int) → (b : Option Int) → Drawn F E → Prop
-  /-- Luck until the end of the run is luck from any later time on and until any time. -/
-  later : ∀ {V : Type} [Fintype V] [DecidableEq V] {E : Env V} {i a a' b} {d : Drawn F E},
-    lucky i a none d → a ≤ a' → lucky i a' b d
+    Idx → (a b : Int) → Drawn F E → Prop
+  /-- Luck in a stretch of time is luck in every part of it. -/
+  part : ∀ {V : Type} [Fintype V] [DecidableEq V] {E : Env V} {i a b a' b'} {d : Drawn F E},
+    lucky i a b d → a ≤ a' → b' ≤ b → lucky i a' b' d
 
 /-- No condition: for protocols in which everybody has the same duties. -/
 def Draw.any (F : ProtocolFamily O) (Idx : Type) : Draw F Idx :=
-  ⟨fun _ => True, fun _ => True, fun _ _ => True, fun _ _ _ _ => True, fun _ _ => trivial⟩
+  ⟨fun _ => True, fun _ => True, fun _ _ => True, fun _ _ _ _ => True, fun _ _ _ => trivial⟩
 
 /-- **The system of a protocol**, for readers that need `c` message delays to catch up. -/
 def system (F : ProtocolFamily O) (E : Env V) (c : Nat) : System V Ledger Tx where
@@ -147,7 +147,7 @@ def Outage (a : SleepyNumbers) (n : OutageNumbers) (rho : Run F E) (T b₀ b₁ 
     D.outage (drawn rho)
 
 /-- The draw allows progress. -/
-def lucky : Luck (Drawn F E) Idx := ⟨fun d i a b => D.lucky i a b d, D.later⟩
+def lucky : Luck (Drawn F E) Idx := ⟨fun d i a b => D.lucky i a b d, D.part⟩
 
 /-! ## Guarantees that need messages and keys to be stated -/
 
@@ -195,6 +195,15 @@ structure Situations (F : ProtocolFamily O) (E : Env V) where
   healthy : Service → Run F E → Int → Prop
   outage : Run F E → (T b₀ b₁ : Int) → Prop
   convict : Run F E → V → Nat → V → Nat → Prop
+
+/-- **The ledgers fit together**, on every run: each is below the next one that the protocol serves
+(final, stable, available), and none lists an item twice. A protocol with one ledger has nothing to
+claim here. -/
+structure Fit {L Item : Type} (S : System V L Item) : Prop where
+  nested : ∀ c c' f g, (c = .final ∧ c' ≠ .final ∨ c = .stable ∧ c' = .available) →
+    S.read c = some f → S.read c' = some g → ∀ r, S.Rules r → (S.shown r).Nested (f r) (g r)
+  proper : ∀ c f, S.read c = some f → ∀ r, S.Rules r → ∀ v i, (S.shown r).occurs i →
+    (S.shown r).honest v ((S.shown r).time i) → (S.shown r).ledgers.proper (f r v i)
 
 /-- **A protocol with an available, a stable and a final ledger keeps its guarantees** in the
 situations `X`. For each ledger, `D` says what progress needs of the draw and `p` how fast it is.

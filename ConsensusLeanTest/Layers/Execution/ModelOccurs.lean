@@ -9,15 +9,18 @@ public import ConsensusLean.Spec.Problem.Activity
 `Correct` says what holds in a sleepy run, in a healthy run and through an outage. This file says
 that such runs exist, so that no guarantee is empty: at every message delay above 1, each situation
 holds on some run in which cryptography holds, with the luck that progress needs and with something
-at stake. What is at stake is said in the words of today's model (`Spec/Problem/Activity`), which
-ask more than `Shown.Owed`, `Shown.Compared` and `Shown.Protected`: the transaction must travel,
-since its reader never gets it by submission, and in the outage an honest node sleeps.
+at stake.
+
+**What these occurrences do not say.** They are today's, and `Generic/Correct` asks for more: that
+the transaction is new, that it was offered after the run had recovered, that a protected read has
+something in it, and that the run goes past a missed duty. In return they ask that the transaction
+travels, since its reader never gets it by submission, that no message arrives before `g`, that
+somebody is faulty, and that in the outage an honest node sleeps.
 
 Each situation occurs twice: with a static adversary, and with one that takes over a validator
 while its transaction or its stable read is still owed protection.
 
-`ModelSame` proves that this is today's `Occurs` (`occurs_same`), and that it gives the three
-occurrences of `Correct` (`Occurs.goesOn`, `Occurs.liveAgain`, `Occurs.lasts`). -/
+`ModelSame` proves that this is today's `Occurs` (`occurs_same`). -/
 
 namespace Consensus.Layers.Model
 
@@ -46,10 +49,11 @@ structure Occurs (F : ProtocolFamily O) (D : Service → Draw F Idx) (p : Servic
     (n : Numbers) (V : Type) [Fintype V] [DecidableEq V] : Prop where
   /-- A sleepy and lucky run, with a transaction owed. -/
   sleepy : ∀ s i (Δ : Int), 1 < Δ → ∃ (E : Env V) (rho : Run F E),
-    CleanAt Δ rho ∧ Static rho ∧ Sleepy (D s) n.sleepy rho ∧ (D s).lucky i 0 none (drawn rho) ∧
+    CleanAt Δ rho ∧ Static rho ∧ Sleepy (D s) n.sleepy rho ∧
+      (D s).lucky i 0 rho.horizon (drawn rho) ∧
       rho.point.TxLiveActive (n.sleepy.catchUp * E.ΔAC) 0 ((p s).latency i * E.ΔAC)
   sleepyGrowth : ∀ s i (Δ : Int), 1 < Δ → ∃ (E : Env V) (rho : Run F E),
-    CleanAt Δ rho ∧ Sleepy (D s) n.sleepy rho ∧ (D s).lucky i 0 none (drawn rho) ∧
+    CleanAt Δ rho ∧ Sleepy (D s) n.sleepy rho ∧ (D s).lucky i 0 rho.horizon (drawn rho) ∧
       GrowthActive (n.sleepy.catchUp * E.ΔAC) 0 ((p s).latency i * E.ΔAC) rho.point
   /-- The sleepy guarantees cover very low participation: each available or stable ledger is
   served, at a pace chosen before the delay, with at most `k` honest validators awake at any time,
@@ -58,7 +62,7 @@ structure Occurs (F : ProtocolFamily O) (D : Service → Draw F Idx) (p : Servic
     ∀ k : Nat, 2 ≤ k → n.sleepy.share * ((k : ℚ) + 1) < (k : ℚ) →
       ∃ i, ∀ Δ : Int, 1 < Δ → ∃ (E : Env V) (rho : Run F E),
         CleanAt Δ rho ∧ Static rho ∧ Sleepy (D s) n.sleepy rho ∧
-        (D s).lucky i 0 none (drawn rho) ∧
+        (D s).lucky i 0 rho.horizon (drawn rho) ∧
         rho.point.TxLiveActive (n.sleepy.catchUp * E.ΔAC) 0 ((p s).latency i * E.ΔAC) ∧
         rho.point.AwakeAtMost k
   /-- A run that is healthy from `g`, in which no message arrives before `g` and every one right
@@ -67,14 +71,15 @@ structure Occurs (F : ProtocolFamily O) (D : Service → Draw F Idx) (p : Servic
   healthy : ∀ s i (Δ g : Int), 1 < Δ → 0 ≤ g → ∃ (E : Env V) (rho : Run F E),
     let S := system F E n.sleepy.catchUp
     CleanAt Δ rho ∧ Static rho ∧ rho.log.EagerFrom rho.point g ∧
-      Healthy (D s) n.healthy rho g ∧ (D s).lucky i ((p s).started S rho g) none (drawn rho) ∧
+      Healthy (D s) n.healthy rho g ∧
+      (D s).lucky i ((p s).started S rho g) rho.horizon (drawn rho) ∧
       rho.point.TxLiveActive (n.sleepy.catchUp * E.ΔAC) ((p s).healed S rho i g)
         ((p s).latency i * E.ΔAC) ∧
       SafeActive (n.sleepy.catchUp * E.ΔAC) ((p s).healed S rho i g) rho.point
   healthyGrowth : ∀ s i (Δ g : Int), 1 < Δ → 0 ≤ g → ∃ (E : Env V) (rho : Run F E),
     let S := system F E n.sleepy.catchUp
     CleanAt Δ rho ∧ rho.log.EagerFrom rho.point g ∧ Healthy (D s) n.healthy rho g ∧
-      (D s).lucky i ((p s).started S rho g) none (drawn rho) ∧
+      (D s).lucky i ((p s).started S rho g) rho.horizon (drawn rho) ∧
       GrowthActive (n.sleepy.catchUp * E.ΔAC) ((p s).healed S rho i g) ((p s).latency i * E.ΔAC)
         rho.point
   /-- An outage after a read as late as wished. -/

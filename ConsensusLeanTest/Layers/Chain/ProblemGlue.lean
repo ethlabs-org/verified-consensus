@@ -28,84 +28,97 @@ theorem nested {S S' : Set B} (h : ∀ C ∈ S, ∀ D ≤ C, D ∈ S) (h' : ∀ 
   exact (hc C hC D hD).elim (fun e => hC' (h' D hD C e)) fun e => hD' (h _ hC D e)
 
 /-- Safety in the words of the generic problem, from time `t₀` on. -/
-theorem safe {r : Runs} {g : Nat} {t₀ : Int} (hc : Closed (o r)) (hs : (o r).Safe life g)
-    (h₀ : ∀ s : Nat, t₀ ≤ 4 * s + 6 → (o r).Settled life g s) :
-    ((system Rules o I).shown r).Safe (fun v s => {C | (o r).confirms v s C}) t₀ := by
-  refine ⟨fun u v i j _ hi _ hj _ _ => ?_, fun v i j _ hi hij _ _ _ hv => ?_⟩
+theorem safe {r : Runs × Nat} {g : Nat} {t₀ : Int} (hc : Closed (o r.1)) (hs : (o r.1).Safe life g)
+    (h₀ : ∀ s : Nat, 4 * s + 6 ≤ r.2 → t₀ ≤ 4 * s + 6 → (o r.1).Settled life g s) :
+    ((system Rules o I).shown r).Safe (fun v s => {C | (o r.1).confirms v s C}) t₀ := by
+  refine ⟨fun u v i j hi' hi hj' hj _ _ => ?_, fun v i j hi' hi hij hj' hj _ hv => ?_,
+    fun v i hi' hi _ C hC D hD => (hs i v C (h₀ i hi' hi) hC).2.2 i v D (h₀ i hi' hi) hD⟩
   · exact nested (fun _ hC _ hD => hc _ _ _ _ hC hD)
       (fun _ hC _ hD => hc _ _ _ _ hC hD)
-      fun C hC D hD => (hs i u C (h₀ i hi) hC).2.2 j v D (h₀ j hj) hD
+      fun C hC D hD => (hs i u C (h₀ i hi' hi) hC).2.2 j v D (h₀ j hj' hj) hD
   · intro C hC
     rcases hij.lt_or_eq with h | rfl
-    · have hj : t₀ ≤ 4 * j + 6 := le_trans (show t₀ ≤ 4 * i + 6 from hi) (by omega)
-      exact (hs i v C (h₀ i hi) hC).2.1 j h (h₀ j hj) v
-        ((slot_of (s := j) rfl) ▸ hv.2 : v ∈ (o r).awake j)
+    · exact (hs i v C (h₀ i hi' hi) hC).2.1 j h (h₀ j hj' hj) v
+        ((slot_of (s := j) rfl) ▸ hv.2 : v ∈ (o r.1).awake j)
     · exact hC
 
-omit [PartialOrder B] in
-/-- Liveness in the words of the generic problem: an item is in within `i + 1` slots. -/
-theorem live {r : Runs} {g i : Nat} {t₀ : Int} (hI : Includes o I r)
-    {progress : Nat → Prop} (hl : (o r).Live life g progress)
-    (ha : ∀ s, progress s)
-    (h₀ : ∀ s : Nat, t₀ ≤ 4 * s + 6 → (o r).Settled life g s)
-    (hR : ∀ s : Nat, t₀ ≤ 4 * s + 6 → Reaches o I r s) (hp : 0 ≤ t₀)
-    (luck : ∀ s, ∃ j ≤ i, ∃ p Q, (o r).onlyLeader (s + j) p Q) :
-    ((system Rules o I).shown r).Live (fun v s => {C | (o r).confirms v s C}) t₀
-      ((system Rules o I).delays r (4 * i + 12 + 1)) := by
-  intro x t t' hx ht _ v hv
+/-- Liveness in the words of the generic problem: an item is in within `i + 1` slots, if the draw is
+lucky from time `a` until it is due. -/
+theorem live {r : Runs × Nat} {g i : Nat} {t₀ a : Int} (hI : Includes o I r.1)
+    {progress : Nat → Prop} (hl : (o r.1).Live life g progress)
+    (hp : ∀ s, progress s)
+    (h₀ : ∀ s : Nat, 4 * s + 6 ≤ r.2 → t₀ ≤ 4 * s + 6 →
+      (o r.1).Settled life g s ∧ Reaches o I r.1 s) (h0 : 0 ≤ t₀) (ha : a ≤ t₀) :
+    ((system Rules o I).shown r).Live (fun v s => {C | (o r.1).confirms v s C}) t₀
+      ((system Rules o I).delays r (4 * i + 12 + 1))
+      fun t' => Lucky ((system Rules o I).draw r) i a t' := by
+  intro x t t' hx ht hend luck v hv
   have hd : (system Rules o I).delays r (4 * i + 12 + 1) = 4 * i + 13 := by
     simp [System.delays, system]
     omega
+  change t' ≤ (r.2 : Int) at hend
   rw [hd] at ht
-  obtain ⟨j, hj, p, Q, hQ⟩ := luck ((max t t₀) / 4).toNat
+  obtain ⟨j, hj, p, Q, hQ⟩ := luck ((max t t₀) / 4).toNat (by omega) (by omega)
   set s := ((max t t₀) / 4).toNat + j with hsdef
-  have hset : (o r).Settled life g s := h₀ s (by omega)
-  have good : ∀ i : Nat, s ≤ i → (o r).good i := fun i hi =>
-    (h₀ i (by omega)).1 i (hset.2.1.trans hi) le_rfl
+  have hset := h₀ s (by omega) (by omega)
+  have good : ∀ i : Nat, s ≤ i → 4 * i + 6 ≤ r.2 → (o r.1).good i := fun i hi he =>
+    (h₀ i he (by omega)).1.1 i (hset.1.2.1.trans hi) le_rfl
   obtain ⟨s₀, u, hs₀, hxu⟩ := hx
   have hin : I.holds Q.block x := hI s p Q hQ x
-    (hR s (by omega) s₀ (by omega) u x hxu p (Or.inr ⟨Q, hQ⟩))
-  have hv' : v ∈ (o r).awake ((t' - 6) / 4).toNat := hv.2
+    (hset.2 s₀ (by omega) u x hxu p (Or.inr ⟨Q, hQ⟩))
+  have hv' : v ∈ (o r.1).awake ((t' - 6) / 4).toNat := hv.2
   refine ⟨Q.block, ?_, hin⟩
-  change (o r).confirms v ((t' - 6) / 4).toNat Q.block
-  exact hl s p Q hset hQ (ha _) _ (by omega) (fun i hi _ => good i (by omega)) v hv'
+  change (o r.1).confirms v ((t' - 6) / 4).toNat Q.block
+  exact hl s p Q hset.1 hQ (hp _) _ (by omega) (fun i hi _ => good i (by omega) (by omega)) v hv'
 
 /-- **The guarantees of a level solve the generic problem**, with the conditions that the level
 names for progress and for outages. -/
 theorem solves {recovers outages : Prop} {progress : Nat → Prop} (hc : ∀ r, Rules r → Closed (o r))
     (h : ∀ r, Rules r → (o r).Guarantees k life recovers progress outages) (hp : ∀ s, progress s)
     (ho : outages) : Solves Rules o I k life recovers := by
-  have healed : ∀ (r : Runs) (i : Nat) (g : Int), (pace life).healed (system Rules o I) r i g =
-      max g 0 + (8 * life + 8) := fun r i g => by
+  have healed : ∀ (r : (system Rules o I).Run) (i : Nat) (g : Int),
+      (pace life).healed (system Rules o I) r i g = max g 0 + (8 * life + 8) := fun r i g => by
     simp [Pace.healed, System.delays, system, pace]
-  have settled : ∀ r g, Healthy o I r g → ∀ s : Nat, max g 0 + (8 * life + 8 : Int) ≤ 4 * s + 6 →
-      (o r).Settled life ((max g 0 + 3) / 4).toNat s := fun r g h s hs =>
-    ⟨fun i hi _ => (h i (by omega)).1, by omega, Or.inr (by omega)⟩
-  have reach : ∀ r g, Healthy o I r g → ∀ s : Nat, max g 0 + (8 * life + 8 : Int) ≤ 4 * s + 6 →
-      Reaches o I r s := fun r g h s hs => (h s (by omega)).2
-  refine ⟨⟨rfl, rfl⟩, fun f hf r hr => Or.inr ?_, fun f hf r hr => Or.inr ?_,
-    fun hrec f hf r hr => Or.inr ?_, fun hrec f hf r hr => Or.inr ?_⟩ <;>
-    obtain rfl := Option.some.inj hf <;>
-    obtain ⟨hr, hI⟩ := hr <;> have G := h r hr
-  · have h₀ : Sleepy o I r → ∀ s : Nat, (0 : Int) ≤ 4 * s + 6 → (o r).Settled life 0 s :=
-      fun h s _ => ⟨fun i _ _ => (h i).1, by omega, Or.inl rfl⟩
-    exact ⟨fun h => safe (hc r hr) (G.safe 0 (Or.inl rfl)) (h₀ h), fun i h hL =>
-      live hI (G.live 0 (Or.inl rfl)) hp (h₀ h)
-        (fun s _ => (h s).2) le_rfl hL⟩
-  · intro T b₀ b₁ ⟨m, e, O, hg, hT, _, he⟩ v hv t ht _ u hu C hC
+  have started : ∀ (r : (system Rules o I).Run) (g : Int),
+      (pace life).started (system Rules o I) r g = max g 0 + 5 + 1 := fun r g => by
+    simp [Pace.started, System.delays, system, pace]
+  have settled : ∀ r g, Healthy o I r g → ∀ s : Nat, 4 * s + 6 ≤ r.2 →
+      max g 0 + (8 * life + 8 : Int) ≤ 4 * s + 6 →
+      (o r.1).Settled life ((max g 0 + 3) / 4).toNat s ∧ Reaches o I r.1 s := fun r g h s he hs =>
+    ⟨⟨fun i hi hi' => (h i (by omega) (by omega)).1, by omega, Or.inr (by omega)⟩,
+      (h s he (by omega)).2⟩
+  refine ⟨⟨rfl, rfl⟩, fun r hr b h0 _ => ⟨(r.1, b.toNat), hr, fun t => ?_, fun s f hf v t _ => ?_⟩,
+    fun f hf r hr => Or.inr ?_, fun f hf r hr => Or.inr ?_,
+    fun hrec f hf r hr => Or.inr ?_, fun hrec f hf r hr => Or.inr ?_⟩
+  · change t ≤ (b.toNat : Int) ↔ t ≤ b
+    rw [Int.toNat_of_nonneg h0]
+  · cases s <;> cases hf <;> rfl
+  all_goals
+    obtain rfl := Option.some.inj hf
+    obtain ⟨hr, hI⟩ := hr
+    have G := h r.1 hr
+  · have h₀ : Sleepy o I r → ∀ s : Nat, 4 * s + 6 ≤ r.2 → (0 : Int) ≤ 4 * s + 6 →
+        (o r.1).Settled life 0 s ∧ Reaches o I r.1 s := fun h s he _ =>
+      ⟨⟨fun i _ hi => (h i (by omega)).1, by omega, Or.inl rfl⟩, (h s he).2⟩
+    exact ⟨fun h => safe (hc r.1 hr) (G.safe 0 (Or.inl rfl)) fun s he hs => (h₀ h s he hs).1,
+      fun i h => live hI (G.live 0 (Or.inl rfl)) hp (h₀ h) le_rfl le_rfl⟩
+  · intro T b₀ b₁ ⟨m, e, O, hg, hT, _, he⟩ v hv t ht hend u hu C hC
     have hb : (system Rules o I).delays r 5 = 5 := by simp [System.delays, system]
     rw [he, hb] at ht
+    change t ≤ (r.2 : Int) at hend
     have h6 : (6 : Int) ≤ T := hv.1
     have l : ∀ t, ((system Rules o I).shown r).last t = ((t - 6) / 4).toNat := fun _ => rfl
     exact (G.survives ho m e v _ C O (by rw [l]; omega) hC).2.1 _ (by rw [l]; omega)
-      (fun i hi _ => hg i hi) u hu.2
+      (fun i hi hi' => hg i hi (by rw [l] at hi'; omega)) u hu.2
   · intro i g h _
-    erw [healed]
-    exact safe (hc r hr) (G.safe _ (Or.inr hrec)) (settled r g h)
-  · intro i g h hL
-    erw [healed]
-    exact live hI (G.live _ (Or.inr hrec)) hp (settled r g h)
-      (reach r g h) (by omega) hL
+    rw [healed]
+    exact safe (hc r.1 hr) (G.safe _ (Or.inr hrec)) fun s he hs => (settled r g h s he hs).1
+  · intro i g h
+    rw [healed]
+    refine live hI (G.live _ (Or.inr hrec)) hp (settled r g h) (by omega) ?_
+    change (pace life).started (system Rules o I) r g ≤ _
+    rw [started]
+    omega
 
 theorem covers (k life : Nat) : Covers k life := by
   intro Δ T b₀ b₁ hΔ h₀ h₁ hT h
@@ -123,67 +136,6 @@ theorem covers (k life : Nat) : Covers k life := by
   have h5 : (m : Int) < e + 1 := lt_of_mul_lt_mul_right (a := 4 * Δ) (by linarith) h4.le
   have h6 : (e : Int) < m + life := lt_of_mul_lt_mul_right (a := 4 * Δ) (by linarith) h4.le
   refine ⟨m, e + 1, by linarith, ?_, by omega, by omega, by linarith, ?_⟩ <;> push_cast <;> linarith
-
-/-! ## The situations occur -/
-
-/-- **A run in which something is owed**: it follows the rules, all its slots are good, also for
-items, every slot has a sole proposer that is honest and awake, two nodes are awake throughout,
-every voter is awake throughout, and users gave a node an item in the first slot. -/
-structure Witness (Rules : Runs → Prop) (o : Runs → Outcome V B) (I : Intake V B Runs Item)
-    (r : Runs) : Prop where
-  rules : Rules r
-  includes : Includes o I r
-  good : ∀ s, (o r).good s
-  onTime : ∀ s, (o r).onTime s
-  reaches : ∀ s, Reaches o I r s
-  led : ∀ s, ∃ p Q, (o r).onlyLeader s p Q
-  pair : ∃ u v, u ≠ v ∧ ∀ s, u ∈ (o r).awake s ∧ v ∈ (o r).awake s
-  voters : ∀ s, ∀ v ∈ (o r).voters s, ∀ i, v ∈ (o r).awake i
-  asked : ∃ v, (I.asked r v 0).Nonempty
-
-omit [PartialOrder B] in
-/-- In a witness run an item is owed from any time on, to a reader that is ready when it is due. -/
-theorem Witness.owed {r : Runs} (w : Witness Rules o I r) (t₀ : Int) (D : Nat) :
-    ((system Rules o I).shown r).Owed t₀ D := by
-  obtain ⟨v, x, hx⟩ := w.asked
-  obtain ⟨u, _, _, hu⟩ := w.pair
-  refine ⟨x, 4, 4 * ((max t₀ 0).toNat + D + 1 : Nat) + 6, u, ⟨0, v, by omega, hx⟩, by omega,
-    trivial, by omega, ?_⟩
-  have e : ((4 * ((max t₀ 0).toNat + D + 1 : Nat) + 6 - 6 : Int) / 4).toNat =
-      (max t₀ 0).toNat + D + 1 := by
-    omega
-  exact e ▸ (hu _).1
-
-omit [PartialOrder B] in
-/-- **A witness run shows that the situations occur.** The outage that it shows has no bad slot:
-the chain's `Outage` allows that. -/
-theorem Witness.occurs {r : Runs} (w : Witness Rules o I r) (hl : 2 ≤ life)
-    (recovers : Prop := True) : Occurs Rules o I k life recovers := by
-  have clean : (system Rules o I).Clean r := ⟨⟨w.rules, w.includes⟩, id⟩
-  have lucky : ∀ i a b, Lucky ((system Rules o I).draw r) i a b :=
-    fun i _ _ s => ⟨0, Nat.zero_le i, w.led s⟩
-  obtain ⟨u, v, huv, hw⟩ := w.pair
-  refine ⟨fun i => ⟨r, clean, fun s => ⟨w.good s, w.reaches s⟩, lucky i _ _, ?_⟩,
-    ⟨r, 6, 4 * (k + 1 : Nat) + 2, 4 * (k + 2 : Nat) + 1, clean,
-    ⟨k + 1, k + 2, ⟨fun i _ => w.good i, w.onTime _, ⟨by omega, by omega⟩, hl,
-      fun s _ _ x hx i _ _ _ => w.voters s x hx i⟩, fun i _ => w.good i, by push_cast; omega, rfl,
-      rfl⟩, by omega, ⟨u, le_rfl, (hw 0).1⟩, 4 * (k + 2 : Nat) + 6, u, ?_, trivial, by omega, ?_⟩,
-    fun _ i g _ =>
-      ⟨r, clean, fun s _ => ⟨w.good s, w.reaches s⟩, lucky i _ _, ?_, ?_⟩⟩
-  · simpa [System.delays, system] using w.owed 0 ((pace life).latency i + 1)
-  · simp only [System.delays, system]
-    omega
-  · have e : ((4 * (k + 2 : Nat) + 6 - 6 : Int) / 4).toNat = k + 2 := by omega
-    exact e ▸ (hw _).1
-  · simpa [System.delays, system] using
-      w.owed ((pace life).healed (system Rules o I) r i g) ((pace life).latency i + 1)
-  · set t₀ := (pace life).healed (system Rules o I) r i g
-    have e : ∀ n : Nat, ((4 * (n : Int) + 6 - 6) / 4).toNat = n := fun n => by omega
-    refine ⟨u, v, 4 * ((max t₀ 0).toNat + 1 : Nat) + 6, 4 * ((max t₀ 0).toNat + 2 : Nat) + 6, huv,
-      by omega, by omega, trivial, ⟨by omega, ?_⟩, ⟨by omega, ?_⟩, ⟨by omega, ?_⟩⟩
-    · exact (e _).symm ▸ (hw _).1
-    · exact (e _).symm ▸ (hw _).2
-    · exact (e _).symm ▸ (hw _).1
 
 end Consensus.Layers.Chain
 end

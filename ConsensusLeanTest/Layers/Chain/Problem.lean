@@ -42,49 +42,56 @@ def Reaches (o : Runs → Outcome V B) (I : Intake V B Runs Item) (r : Runs) (s 
   ∀ s₀ < s, ∀ v, ∀ x ∈ I.asked r v s₀, ∀ u, u ∈ (o r).awake s ∨ (∃ Q, (o r).onlyLeader s u Q) →
     x ∈ I.has r u (s + 1)
 
-/-- The chain of the levels with these runs, rules and outcomes, as a system. -/
+/-- The chain of the levels with these runs, rules and outcomes, as a system. A run ends at the time
+`r.2`, and slot `s` belongs to it if it is confirmed by then. The rules go on, but nothing is asked
+of later slots, and nobody reads. The draw says for each slot `s` whether slot `s + 1` has a sole
+proposer that is honest and awake. Slot 0 has none. -/
 def system (Rules : Runs → Prop) (o : Runs → Outcome V B) (I : Intake V B Runs Item) :
     System V (Set B) Item where
-  Run := Runs
-  Rules r := Rules r ∧ Includes o I r
+  Run := Runs × Nat
+  Rules r := Rules r.1 ∧ Includes o I r.1
   broken _ := False
   shown r :=
-    { ledgers := ⟨(· ⊆ ·), fun l x => ∃ C ∈ l, I.holds C x, fun _ => True⟩
-      occurs := fun _ => True
+    { ledgers := ⟨(· ⊆ ·), fun l x => ∃ C ∈ l, I.holds C x, fun l => ∀ C ∈ l, ∀ D ∈ l, OneChain C D⟩
+      occurs := fun s => 4 * s + 6 ≤ r.2
       time := fun s => 4 * s + 6
-      lasts := fun _ => True
+      lasts := fun t => t ≤ r.2
       last := fun t => ((t - 6) / 4).toNat
       delay := 1
-      honest := fun v t => 6 ≤ t ∧ v ∈ (o r).awake ((t - 6) / 4).toNat
-      ready := fun v t => 6 ≤ t ∧ v ∈ (o r).awake ((t - 6) / 4).toNat
-      offered := fun x t => ∃ (s : Nat) (v : V), (4 * (s + 1) : Int) ≤ t ∧ x ∈ I.asked r v s }
+      honest := fun v t => 6 ≤ t ∧ v ∈ (o r.1).awake ((t - 6) / 4).toNat
+      ready := fun v t => 6 ≤ t ∧ v ∈ (o r.1).awake ((t - 6) / 4).toNat
+      offered := fun x t => ∃ (s : Nat) (v : V), (4 * (s + 1) : Int) ≤ t ∧ x ∈ I.asked r.1 v s }
   read := fun
     | .final => none
-    | _ => some fun r v s => {C | (o r).confirms v s C}
+    | _ => some fun r v s => {C | (o r.1).confirms v s C}
   Draw := Nat → Prop
-  draw r := fun s => ∃ p Q, (o r).onlyLeader s p Q
+  draw r := fun s => ∃ p Q, (o r.1).onlyLeader s p Q
   reached _ t := t
 
 variable {Rules : Runs → Prop} {o : Runs → Outcome V B} {I : Intake V B Runs Item}
 
 /-- All slots are good, also for items. -/
-def Sleepy (o : Runs → Outcome V B) (I : Intake V B Runs Item) (r : Runs) : Prop :=
-  ∀ s, (o r).good s ∧ Reaches o I r s
+def Sleepy (o : Runs → Outcome V B) (I : Intake V B Runs Item) (r : Runs × Nat) : Prop :=
+  ∀ s, 4 * s + 6 ≤ r.2 → (o r.1).good s ∧ Reaches o I r.1 s
 
 /-- All slots from time `g` on are good, also for items. -/
-def Healthy (o : Runs → Outcome V B) (I : Intake V B Runs Item) (r : Runs) (g : Int) : Prop :=
-  ∀ s : Nat, g ≤ 4 * s → (o r).good s ∧ Reaches o I r s
+def Healthy (o : Runs → Outcome V B) (I : Intake V B Runs Item) (r : Runs × Nat) (g : Int) : Prop :=
+  ∀ s, 4 * s + 6 ≤ r.2 → g ≤ 4 * s → (o r.1).good s ∧ Reaches o I r.1 s
 
-/-- Of any `i + 1` slots in a row, one has a sole proposer that is honest and awake. The draw of a
-run says which slots have one. -/
+/-- Of any `i + 1` slots in a row that start between time `a` and time `b`, one has a sole proposer
+that is honest and awake. Slot `s + 1` starts at time `4 * (s + 1)`. -/
 def Lucky : Luck (Nat → Prop) Nat :=
-  ⟨fun led i _ _ => ∀ s, ∃ j ≤ i, led (s + j), fun h _ => h⟩
+  ⟨fun led i a b => ∀ s : Nat, a ≤ 4 * (s + 1) → (4 * (s + i + 1) : Int) ≤ b → ∃ j ≤ i, led (s + j),
+    fun h ha hb s h1 h2 => h s (ha.trans h1) (h2.trans hb)⟩
+
+/-- The slots without a sole proposer that is honest and awake, by the time at which they start. -/
+def Missed (led : Nat → Prop) (duty : Int) : Prop := ∃ s : Nat, duty = 4 * (s + 1) ∧ ¬ led s
 
 /-- An outage from slot `m` to slot `e`, with good slots after it. The network may fail from the
 moment when the votes of slot `m` have arrived until those of slot `e` are cast. The time `T` is at
 least `k + 1` slots before slot `m` is confirmed. -/
-def Out (o : Runs → Outcome V B) (k life : Nat) (r : Runs) (T b₀ b₁ : Int) : Prop :=
-  ∃ m e : Nat, (o r).Outage k life m e ∧ (∀ i ≥ e, (o r).good i) ∧
+def Out (o : Runs → Outcome V B) (k life : Nat) (r : Runs × Nat) (T b₀ b₁ : Int) : Prop :=
+  ∃ m e : Nat, (o r.1).Outage k life m e ∧ (∀ i ≥ e, 4 * i + 6 ≤ r.2 → (o r.1).good i) ∧
     T + 4 * (k + 1) ≤ 4 * m + 6 ∧ b₀ = 4 * m + 2 ∧ b₁ = 4 * e + 1
 
 /-- **Every outage of at most `4 * life - 5` delays is covered**, whenever it starts, also between
@@ -106,6 +113,7 @@ after any disturbance. -/
 structure Solves (Rules : Runs → Prop) (o : Runs → Outcome V B) (I : Intake V B Runs Item)
     (k life : Nat) (recovers : Prop := True) : Prop where
   serves : (system Rules o I).Serves .available ∧ (system Rules o I).Serves .stable
+  cutShort : (system Rules o I).CutShort
   goesOn : (system Rules o I).Promises .available (GoesOn (Sleepy o I) Lucky (pace life))
   lasts : (system Rules o I).Promises .stable (Lasts .available (Out o k life) 5)
   safeAgain : recovers →
@@ -113,15 +121,20 @@ structure Solves (Rules : Runs → Prop) (o : Runs → Outcome V B) (I : Intake 
   liveAgain : recovers →
     (system Rules o I).Promises .available (LiveAgain (Healthy o I) Lucky (pace life))
 
-/-- **The situations of the chain occur**, each on a run that follows the rules and in which an
-item is owed to a reader. Without this `Solves` may be empty. A level shows it by a run
-(`ProblemGlue`, `Witness`). -/
+/-- **The situations of the chain occur**, each on a run that follows the rules and in which a new
+item is owed to a reader. Without this `Solves` may be empty. At pace 0 every slot has to be led, so
+only at higher paces the runs also go past a slot that is not. `Check/Occurs` shows it by runs of
+the paper level. -/
 structure Occurs (Rules : Runs → Prop) (o : Runs → Outcome V B) (I : Intake V B Runs Item)
     (k life : Nat) (recovers : Prop := True) : Prop where
-  goesOn : ∀ i, GoesOn.Occurs (system Rules o I) (Sleepy o I) Lucky (pace life) i
-  lasts : Lasts.Occurs (system Rules o I) (Out o k life) 5
+  goesOn : ∀ i, GoesOn.Occurs (system Rules o I) (Sleepy o I) Lucky (pace life) .available i
+  goesOnPast : ∀ i, 1 ≤ i →
+    GoesOn.OccursPast (system Rules o I) (Sleepy o I) Lucky (pace life) Missed .available i
+  lasts : Lasts.Occurs (system Rules o I) (Out o k life) 5 .stable
   liveAgain : recovers → ∀ i g, 0 ≤ g →
-    LiveAgain.Occurs (system Rules o I) (Healthy o I) Lucky (pace life) i g
+    LiveAgain.Occurs (system Rules o I) (Healthy o I) Lucky (pace life) .available i g
+  liveAgainPast : recovers → ∀ i g, 1 ≤ i → 0 ≤ g →
+    LiveAgain.OccursPast (system Rules o I) (Healthy o I) Lucky (pace life) Missed .available i g
 
 end Consensus.Layers.Chain
 end

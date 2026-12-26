@@ -16,8 +16,7 @@ Safety rests on who was drawn, and on every awake node having all that awake hon
 
 Transactions come from outside (`Intake`): what users gave each node, and what each node has. That
 an honest maker includes what it has is a rule (`Includes`). That a transaction reaches the makers
-is part of the named condition (`Sleepy`). Nothing is said about repeated or invented
-transactions. -/
+is part of the named condition (`Sleepy`). Nothing is said about repeated transactions. -/
 
 namespace Consensus.Layers.LongestChain
 
@@ -43,6 +42,9 @@ structure Run (V B : Type) extends Drawn V where
   known : V → Nat → Set B
   /-- The end of the chain that a node follows at the start of a slot. -/
   tip : V → Nat → B
+  /-- The run ends with this slot. The rules go on, but nothing is asked of the network and of the
+  draw after it, and nobody reads. -/
+  stop : Nat
 
 /-- **The rules.** -/
 structure Follows (r : Run V B) : Prop where
@@ -71,7 +73,9 @@ structure Follows (r : Run V B) : Prop where
     (∃ u, (u, b) ∈ r.made (r.slot b)) ∨ r.slot b ∈ r.others
 
 /-- **What the chain is asked to order.** None of it says what the protocol did. -/
-structure Intake (V Tx : Type) where
+structure Intake (V B Tx : Type) where
+  /-- The transactions that a block adds. -/
+  txs : B → Set Tx
   /-- The transactions that users gave a node by the start of the slot. They count if the node was
   awake then (`offered`, `Sleepy`). -/
   asked : V → Nat → Set Tx
@@ -79,12 +83,15 @@ structure Intake (V Tx : Type) where
   Those that are in a block already still count, so a node may drop them from its pool. -/
   has : V → Nat → Set Tx
 
-/-- **The rule of inclusion.** An awake node has what users gave it. And an honest block, or a block
-below it, holds every transaction that its maker has had by the start of the slot. So blocks have no
-limit on their size. -/
-def Includes {Tx : Type} (txs : B → Set Tx) (r : Run V B) (I : Intake V Tx) : Prop :=
-  (∀ s, ∀ v ∈ r.awake s, I.asked v s ⊆ I.has v s) ∧
-    ∀ s v b, (v, b) ∈ r.made s → ∀ x ∈ I.has v s, ∃ a ≤ b, x ∈ txs a
+/-- **The rule of inclusion.** An awake node has what users gave it, and nothing that they gave to
+no awake node by then. A transaction that a faulty node made up counts as one from a user. An honest
+block, or a block below it, holds every transaction that its maker has had by the start of the slot.
+So blocks have no limit on their size. And an honest block adds no other. Genesis has none. -/
+structure Includes {Tx : Type} (r : Run V B) (I : Intake V B Tx) : Prop where
+  given : ∀ s, ∀ v ∈ r.awake s, I.asked v s ⊆ I.has v s ∧
+    ∀ x ∈ I.has v s, ∃ s' ≤ s, ∃ u ∈ r.awake s', x ∈ I.asked u s'
+  all : ∀ s v b, (v, b) ∈ r.made s → ∀ x ∈ I.has v s, ∃ a ≤ b, x ∈ I.txs a
+  only : I.txs ⊥ = ∅ ∧ ∀ s v b, (v, b) ∈ r.made s → I.txs b ⊆ I.has v s
 
 /-- The slots from `a` to `b` with one right only, of an honest and awake validator. -/
 noncomputable def lone (d : Drawn V) (a b : Nat) : Nat :=
@@ -104,8 +111,8 @@ This assumes more than a network that delivers in time. A node that wakes up has
 that any awake honest node ever had and every transaction that users gave one, even if all of those
 nodes are asleep by then. So blocks and transactions are stored somewhere, and catching up takes no
 time. -/
-def Delivers {Tx : Type} (calm : Nat → Prop) (r : Run V B) (I : Intake V Tx) : Prop :=
-  ∀ s t, s < t → calm s ∨ calm t → ∀ v ∈ r.awake s, ∀ u ∈ r.awake t,
+def Delivers {Tx : Type} (calm : Nat → Prop) (r : Run V B) (I : Intake V B Tx) : Prop :=
+  ∀ s t, s < t → t ≤ r.stop → calm s ∨ calm t → ∀ v ∈ r.awake s, ∀ u ∈ r.awake t,
     r.known v s ⊆ r.known u t ∧ (∀ b, (v, b) ∈ r.made s → b ∈ r.known u t) ∧
       I.asked v s ⊆ I.has u t
 
@@ -115,27 +122,27 @@ the others. A chain has at most one block of each, so in fewer slots it does not
 def Long (depth : Nat) (d : Drawn V) (a b : Nat) : Prop :=
   depth ≤ {s | a ≤ s ∧ s ≤ b ∧ ((d.makers s).Nonempty ∨ s ∈ d.others)}.ncard
 
-/-- **Few others from slot `k` on.** In every long stretch the slots with a lone honest block are
-more than twice the slots of the others. Twice, because one slot can serve two chains: with a lone
-honest block in two of every three slots, and the others in the third, two chains can grow side by
-side for ever.
+/-- **Few others from slot `k` until slot `e`.** In every long stretch the slots with a lone honest
+block are more than twice the slots of the others. Twice, because one slot can serve two chains:
+with a lone honest block in two of every three slots, and the others in the third, two chains can
+grow side by side for ever.
 
 So the others may have less than a third of the slots, and not less than half as in the literature.
-If `depth` is 3 or less they have none at all, in a run with at least `depth` slots in use. And if
-slots are drawn at random, some stretch of an endless run almost surely breaks the condition,
-however few the others are. The claim is about runs in which none does. It gives no probability. -/
-def FewOthers (depth : Nat) (d : Drawn V) (k : Nat) : Prop :=
-  ∀ a b, k ≤ a → Long depth d a b → 2 * theirs d a b < lone d a b
+If `depth` is 3 or less they have none at all, in a run with at least `depth` slots in use. If slots
+are drawn at random, a long run almost surely breaks the condition somewhere. But every run can be
+cut short (`CutShort`), so what is read before that is covered. The claim gives no probability. -/
+def FewOthers (depth : Nat) (d : Drawn V) (k e : Nat) : Prop :=
+  ∀ a b, k ≤ a → b ≤ e → Long depth d a b → 2 * theirs d a b < lone d a b
 
 /-- **The named condition**: the network always works, and the others are always few. -/
-def Sleepy {Tx : Type} (depth : Nat) (r : Run V B) (I : Intake V Tx) : Prop :=
-  Delivers (fun _ => True) r I ∧ FewOthers depth r.toDrawn 0
+def Sleepy {Tx : Type} (depth : Nat) (r : Run V B) (I : Intake V B Tx) : Prop :=
+  Delivers (fun _ => True) r I ∧ FewOthers depth r.toDrawn 0 r.stop
 
 /-- **Healthy after slot `g`**: from then on the network works and the others are few. Until then
 nothing need arrive, and the others may have a right to every slot. Nobody has to be awake all the
 time. -/
-def Healthy {Tx : Type} (depth : Nat) (r : Run V B) (I : Intake V Tx) (g : Int) : Prop :=
-  Delivers (fun s => g < s) r I ∧ FewOthers depth r.toDrawn (g.toNat + 1)
+def Healthy {Tx : Type} (depth : Nat) (r : Run V B) (I : Intake V B Tx) (g : Int) : Prop :=
+  Delivers (fun s => g < s) r I ∧ FewOthers depth r.toDrawn (g.toNat + 1) r.stop
 
 /-- **An outage from slot `b₀` to slot `b₁`**, in which the network does not work. In every long
 stretch that starts before `T` and goes on until then or longer, the lone honest blocks outside of
@@ -149,23 +156,25 @@ during the outage.
 
 What an honest node had before `b₀` still reaches everybody, also those who wake up in the outage.
 Only what is new in the outage need not arrive before it is over. -/
-def Outage {Tx : Type} (depth : Nat) (r : Run V B) (I : Intake V Tx) (T b₀ b₁ : Int) : Prop :=
+def Outage {Tx : Type} (depth : Nat) (r : Run V B) (I : Intake V B Tx) (T b₀ b₁ : Int) : Prop :=
   0 ≤ T ∧ T < b₀ ∧ b₀ ≤ b₁ ∧ Delivers (fun s => s < b₀ ∨ b₁ < s) r I ∧
-    ∀ a b : Nat, a < T → T ≤ b + 1 → Long depth r.toDrawn a b → 2 * theirs r.toDrawn a b <
-      lone r.toDrawn a (min b (b₀.toNat - 1)) + lone r.toDrawn (b₁.toNat + 1) b
+    ∀ a b : Nat, a < T → T ≤ b + 1 → b ≤ r.stop →
+      Long depth r.toDrawn a b → 2 * theirs r.toDrawn a b <
+        lone r.toDrawn a (min b (b₀.toNat - 1)) + lone r.toDrawn (b₁.toNat + 1) b
 
 /-- **The system.** A ledger is the set of the blocks that are at least `depth` below the tip. A
 transaction is owed once users gave it to one node that was honest and awake. -/
-def system (V B Tx : Type) [PartialOrder B] [OrderBot B] (txs : B → Set Tx) (depth : Nat) :
+def system (V B Tx : Type) [PartialOrder B] [OrderBot B] (depth : Nat) :
     System V (Set B) Tx where
-  Run := Run V B × Intake V Tx
-  Rules r := Follows r.1 ∧ Includes txs r.1 r.2
+  Run := Run V B × Intake V B Tx
+  Rules r := Follows r.1 ∧ Includes r.1 r.2
   broken _ := False
   shown r :=
-    { ledgers := ⟨(· ⊆ ·), fun l x => ∃ b ∈ l, x ∈ txs b, fun _ => True⟩
-      occurs := fun _ => True
+    { ledgers := ⟨(· ⊆ ·), fun l x => ∃ b ∈ l, x ∈ r.2.txs b,
+        fun l => ∀ a ∈ l, ∀ b ∈ l, a ≤ b ∨ b ≤ a⟩
+      occurs := fun s => s ≤ r.1.stop
       time := fun s => s
-      lasts := fun _ => True
+      lasts := fun t => t ≤ r.1.stop
       last := Int.toNat
       delay := 1
       honest := fun v t => v ∈ r.1.awake t.toNat
@@ -180,12 +189,20 @@ def system (V B Tx : Type) [PartialOrder B] [OrderBot B] (txs : B → Set Tx) (d
   draw r := r.1.toDrawn
   reached _ t := t
 
-/-- In every `i + 1` slots in a row, from slot `a` until slot `b` or for ever, the lone honest
-blocks exceed twice the slots of the others by more than `2 * depth`. -/
+/-- In every `i + 1` slots in a row from slot `a` until slot `b` the lone honest blocks exceed twice
+the slots of the others by more than `2 * depth`. -/
 def Lucky (depth : Nat) : Luck (Drawn V) Nat :=
-  ⟨fun d i a b => ∀ s : Nat, a ≤ s → (∀ e ∈ b, (s + i : Int) ≤ e) →
+  ⟨fun d i a b => ∀ s : Nat, a ≤ s → (s + i : Int) ≤ b →
     2 * theirs d s (s + i) + 2 * depth < lone d s (s + i),
-    fun h ha s hs _ => h s (ha.trans hs) nofun⟩
+    fun h ha hb s h1 h2 => h s (ha.trans h1) (h2.trans hb)⟩
+
+/-- The slots to which the others have a right. -/
+def Missed (d : Drawn V) (duty : Int) : Prop := ∃ s : Nat, duty = s ∧ s ∈ d.others
+
+/-- A transaction that the others put into a block that the node reads: no honest node made this
+block by then. -/
+def Planted {Tx : Type} (r : Run V B) (I : Intake V B Tx) (v : V) (s : Nat) (x : Tx) : Prop :=
+  ∃ b ≤ r.tip v s, x ∈ I.txs b ∧ ∀ t ≤ s, ∀ u, (u, b) ∉ r.made t
 
 /-- The latency is `i + 1` slots. `GoesOn` and `LiveAgain` add one message delay, in which the
 transaction reaches the makers, so a transaction is in within `i + 2` slots.
@@ -196,29 +213,38 @@ Each of these has at most one block for each slot until `g`. So **the time to re
 def pace : Pace Nat := ⟨fun i => i + 1, fun i g => (g.toNat + 1) * (i + 1) + 1, 0⟩
 
 /-- **The claim**, for `depth ≥ 1`. The available ledger goes on with whoever is awake, it recovers
-from any disturbance, and what was read long enough before an outage lasts through it. Nothing is
-said about finality.
+from any disturbance, and what was read long enough before an outage lasts through it. What a node
+reads users gave to a node before, or the others put it in. Nothing is said about finality.
 
-The situations occur at every pace above `2 * depth` and from every time, if there are at least two
-nodes and the blocks form a tree, each with finitely many below it, with an infinite chain from
-genesis that has a transaction in it. The runs may be ones without others, in which every message
-arrives. At the paces `2 * depth + 1` and `2 * depth + 2` the others can have no right from the
-start of the luck on. No sleepy run is lucky at any other pace: nobody can make a block in slot 0,
-so the `i + 1` slots from there have at most `i` lone blocks.
+The situations occur for at least two nodes, a transaction, and blocks that form a tree, each with
+finitely many below it, with an infinite chain from genesis. They occur at every pace above
+`2 * depth`, and from every time, after a disturbance until then. No sleepy run is lucky at any
+other pace: nobody can make a block in slot 0, so the `i + 1` slots from there have at most `i` lone
+blocks.
+
+At the paces `2 * depth + 1` and `2 * depth + 2` the others can have no slot in a lucky stretch, and
+for a `depth` of 3 or less they can have none at all. In all other cases the situations also occur
+in runs in which the others have a slot.
 
 Read it for blocks with many children each. If all blocks are on one chain, no two conflict, and
-safety says nothing. -/
-def Claim (V B Tx : Type) [PartialOrder B] [OrderBot B] (txs : B → Set Tx) (depth : Nat) : Prop :=
-  let S := system V B Tx txs depth
-  1 ≤ depth → S.Serves .available ∧
+safety says nothing about conflicts. -/
+def Claim (V B Tx : Type) [PartialOrder B] [OrderBot B] (depth : Nat) : Prop :=
+  let S := system V B Tx depth
+  1 ≤ depth → S.Serves .available ∧ S.CutShort ∧
     S.Promises .available (GoesOn (fun r => Sleepy depth r.1 r.2) (Lucky depth) pace) ∧
     S.Promises .available (SafeAgain (fun r => Healthy depth r.1 r.2) (Lucky depth) pace) ∧
     S.Promises .available (LiveAgain (fun r => Healthy depth r.1 r.2) (Lucky depth) pace) ∧
     S.Promises .available (Lasts .available (fun r => Outage depth r.1 r.2) 0) ∧
-    (∀ i, 2 * depth < i → GoesOn.Occurs S (fun r => Sleepy depth r.1 r.2) (Lucky depth) pace i) ∧
-    (∀ i g, 2 * depth < i → 0 ≤ g →
-      LiveAgain.Occurs S (fun r => Healthy depth r.1 r.2) (Lucky depth) pace i g) ∧
-    Lasts.Occurs S (fun r => Outage depth r.1 r.2) 0
+    S.Always .available (fun r f => (S.shown r).NoneInvented (Planted r.1 r.2) f) ∧
+    (∀ i, 2 * depth < i →
+      GoesOn.Occurs S (fun r => Sleepy depth r.1 r.2) (Lucky depth) pace .available i) ∧
+    (∀ i g, 2 * depth < i → 0 ≤ g → LiveAgain.Occurs S (fun r => Healthy depth r.1 r.2)
+      (Lucky depth) pace .available i g) ∧
+    (∀ i, 4 ≤ depth → 2 * depth + 3 ≤ i → GoesOn.OccursPast S (fun r => Sleepy depth r.1 r.2)
+      (Lucky depth) pace Missed .available i) ∧
+    (∀ i g, 4 ≤ depth → 2 * depth + 3 ≤ i → 0 ≤ g → LiveAgain.OccursPast S
+      (fun r => Healthy depth r.1 r.2) (Lucky depth) pace Missed .available i g) ∧
+    Lasts.Occurs S (fun r => Outage depth r.1 r.2) 0 .available
 
 end Consensus.Layers.LongestChain
 end

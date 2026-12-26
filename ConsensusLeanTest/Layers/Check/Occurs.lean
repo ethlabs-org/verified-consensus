@@ -12,11 +12,12 @@ public section
 
 Not part of the design and not measured. Five validators: 0, 1 and 2 are honest and always awake,
 and 3 and 4 vote in every slot for a fork that conflicts with every new block.
-* In the first run every slot is good and has an honest proposer.
-* The second has an outage of `k` slots, as long as the claims allow. In the lost slots an honest
+* In the runs of the first kind messages arrive, except that a slot can be bad and that a slot can
+have no proposer. There is a new block in every other slot, and a new item for it.
+* The last run has an outage of `k` slots, as long as the claims allow. In the lost slots an honest
 node sees no vote of the two others, so the two votes for the fork are a majority for it. Without
 its locks it would vote for the fork.
-Both are for every `k ≥ 2`. -/
+All are for every `k ≥ 2`. -/
 
 set_option linter.style.longLine false
 
@@ -322,6 +323,16 @@ theorem good {s : Nat} (h1 : ¬ p.lost s) (h2 : ¬ p.late s) : p.run.Good (Paper
   earlier _ _ _ _ _ _ _ := trivial
   proposal _ hx _ _ _ _ := ⟨hx.1, hx.2.1, congrArg Prod.snd hx.2.2⟩
 
+/-- A slot in which a vote is not passed on is not good. -/
+theorem late_bad {s : Nat} (hs : p.late s) : ¬ p.run.Good (Paper.inCore (Fin 5) Blk k).toCount s := by
+  intro h
+  rcases (h.relay 5 (by omega) le_rfl 0 (show (0 : Fin 5) < 3 by decide) 1 (show (1 : Fin 5) < 3 by decide) (by omega)).1 4 off
+    (Or.inr ⟨by decide, fun _ _ => rfl, rfl⟩) with h | ⟨X, Y, hX, hY, hn⟩
+  · rcases h with ⟨h, _⟩ | ⟨_, h, _⟩
+    · exact absurd h (by decide)
+    · exact absurd (h rfl hs) (by decide)
+  · exact hn (once 1 _ 4 X Y hX hY)
+
 theorem led {s : Nat} (h : p.block (s + 1) = p.block s + 1) : p.run.OnlyLeader s 0 (p.next s) :=
   ⟨Set.ext fun _ => ⟨fun h => h.2.2, fun h' => ⟨Nat.succ_pos s, h, h'⟩⟩, fun _ _ _ hQ => hQ.2.2⟩
 
@@ -340,42 +351,147 @@ end Plan
 
 /-! ## What the chain is asked to order -/
 
-/-- One item, given to node 0 at the start. The blocks from `on 1` on hold it. -/
-def intake {Runs : Type} : Intake (Fin 5) Blk Runs Unit where
-  holds C _ := on 1 ≤ C
-  asked _ v s := {_x | v = 0 ∧ s = 0}
-  has _ _ s := {_x | 1 ≤ s}
+/-- Block `on (n + 1)` and those above it hold item `n`, so genesis holds none. The user is in step
+with the chain: it gives node 0 in slot `s` the item for which the nodes vote in slot `s + 1`. A node
+has at the start of slot `s` the items up to that of slot `s - 1`. `votes` says how a run names the
+votes. -/
+def intake {Runs : Type} (votes : Runs → Nat → Fin 5 → Blk) : Intake (Fin 5) Blk Runs Nat where
+  holds C n := on (n + 1) ≤ C
+  asked r v s := {n | v = 0 ∧ votes r (s + 1) 0 = on (n + 1)}
+  has r _ s := {n | on (n + 1) ≤ votes r (s - 1) 0}
 
-theorem includes (p : Plan) (k : Nat) : Includes (fun r => r.outcome (Paper.inCore (Fin 5) Blk k)) intake p.run := by
-  intro s q Q hl x _
+theorem includes (p : Plan) (k : Nat) :
+    Includes (fun r => r.outcome (Paper.inCore (Fin 5) Blk k)) (intake Run.vote) p.run := by
+  intro s q Q hl x hx
   have h := (hl.1.superset (Set.mem_singleton (q, Q))).2.2
   obtain ⟨-, rfl⟩ := Prod.mk.inj h
-  exact on_le.2 (Nat.succ_le_succ (Nat.zero_le _))
+  exact le_trans hx (on_le.2 (Nat.le_succ _))
 
-/-! ## A run in which all is well -/
+/-! ## Runs in which messages arrive -/
 
-/-- A new block in every slot. -/
-def well : Plan := ⟨id, fun _ => False, fun _ => False⟩
+/-- There is a new block in every slot but two: slot `q`, and the one after slot `z`. In slot `z` a
+vote is not passed on. -/
+def gaps (z q : Nat) : Plan :=
+  ⟨fun s => s - (if z < s then 1 else 0) - (if q ≤ s then 1 else 0), fun _ => False, fun s => s = z⟩
 
-theorem well_works {k : Nat} (hk : 1 ≤ k) : well.Works k :=
-  ⟨rfl, fun _ => Or.inr ⟨rfl, id, id⟩, fun _ h => h.elim, fun j _ => ⟨j, le_rfl, by omega, id⟩, fun _ h => h.elim⟩
+section Gaps
+variable {k z q h i e : Nat}
 
-theorem witness {k : Nat} (hk : 1 ≤ k) : Witness (fun r : Plain.Run (Fin 5) Blk => r.Follows (Paper.goldilocks (Fin 5) Blk k))
-    (fun r : Plain.Run (Fin 5) Blk => r.outcome (Paper.goldilocks (Fin 5) Blk k)) intake well.plain where
-  rules := Plan.plain_follows (well_works hk)
-  includes := includes well k
-  good _ := Plan.plain_good.2 (Plan.good id id)
-  reaches _ _ _ _ _ _ _ _ := Nat.succ_pos _
-  onTime _ := Plan.plain_time.2 (Plan.time id)
-  led s := ⟨0, _, Plan.led (p := well) (s := s) rfl⟩
-  pair := ⟨0, 1, by decide, fun _ => ⟨show (0 : Fin 5) < 3 by decide, show (1 : Fin 5) < 3 by decide⟩⟩
-  voters _ _ hv _ := hv
-  asked := ⟨0, (), rfl, rfl⟩
+theorem gaps_works (hk : 1 ≤ k) (hq : 1 ≤ q) (hz : q ≠ z + 1) : (gaps z q).Works k where
+  start := by simp only [gaps]; omega
+  step s := by
+    by_cases h : s = z ∨ s + 1 = q
+    · refine Or.inl ?_
+      simp only [gaps]
+      split_ifs <;> omega
+    · refine Or.inr ⟨?_, id, fun h' => h (Or.inl h')⟩
+      simp only [gaps]
+      split_ifs <;> omega
+  apart _ h := h.elim
+  window j _ := ⟨j, le_rfl, by omega, id⟩
+  locked _ h := h.elim
 
-/-- **The situations of the paper level occur**, for every `k ≥ 2`. -/
-theorem paper_occurs {k : Nat} (hk : 2 ≤ k) : Occurs (fun r : Plain.Run (Fin 5) Blk => r.Follows (Paper.goldilocks (Fin 5) Blk k))
-    (fun r : Plain.Run (Fin 5) Blk => r.outcome (Paper.goldilocks (Fin 5) Blk k)) intake k k :=
-  (witness (by omega)).occurs hk
+/-- How a run of this level looks from outside. -/
+noncomputable abbrev out (k : Nat) (r : Plain.Run (Fin 5) Blk) : Outcome (Fin 5) Blk := r.outcome (Paper.goldilocks (Fin 5) Blk k)
+
+/-- The chain on this level, asked to order these items. -/
+noncomputable abbrev sys (k : Nat) : System (Fin 5) (Set Blk) Nat :=
+  system (fun r : Plain.Run (Fin 5) Blk => r.Follows (Paper.goldilocks (Fin 5) Blk k)) (out k) (intake Plain.Run.vote)
+
+private theorem gaps_led (hq : 1 ≤ q) (hz : q ≠ z + 1) {s : Nat} : (∃ v Q, (out k (gaps z q).plain).onlyLeader s v Q) ↔ s ≠ z ∧ s + 1 ≠ q := by
+  constructor
+  · rintro ⟨v, Q, h⟩
+    have h : (gaps z q).block (s + 1) = (gaps z q).block s + 1 := (h.1.superset (Set.mem_singleton (v, Q))).2.1
+    simp only [gaps] at h
+    split_ifs at h <;> omega
+  · rintro ⟨h1, h2⟩
+    exact ⟨0, _, Plan.led (p := gaps z q) (s := s) (by simp only [gaps]; split_ifs <;> omega)⟩
+
+private theorem confirmed {p : Plan} {v : Fin 5} {s : Nat} {C : Blk} (hl : ¬ p.lost s)
+    (h : p.plain.Confirms (Paper.goldilocks (Fin 5) Blk k) v s C) : C ≤ on (p.block s) := by
+  obtain ⟨⟨R, hR, hC⟩, -⟩ := h
+  have hR : (if v < 3 then some (p.top s) else none) = some R := hR
+  rw [Plan.top, ite_eq_right hl] at hR
+  split at hR
+  · exact Option.some.inj hR ▸ hC
+  · exact absurd hR nofun
+
+private theorem gaps_clean (hk : 1 ≤ k) (hq : 1 ≤ q) (hz : q ≠ z + 1) : (sys k).Clean ((gaps z q).plain, e) :=
+  ⟨⟨Plan.plain_follows (gaps_works hk hq hz), includes _ k⟩, id⟩
+
+/-- All slots but slot `z` are good. -/
+private theorem gaps_good (hq : 1 ≤ q) (hz : q ≠ z + 1) {s : Nat} (hs : s ≠ z) :
+    (out k (gaps z q).plain).good s ∧
+      Reaches (out k) (intake Plain.Run.vote) (gaps z q).plain s :=
+  ⟨Plan.plain_good.2 (Plan.good id hs), fun _ h₀ _ _ hx _ _ =>
+    hx.2.ge.trans (on_le.2 (Plan.mono (gaps_works le_rfl hq hz) h₀))⟩
+
+private theorem gaps_lucky (hq : 1 ≤ q) (hz : q ≠ z + 1) {a b : Int} (h₁ : ∀ s : Nat, a ≤ 4 * (s + 1) → (4 * (s + 1) : Int) ≤ b → s ≠ z)
+    (h₂ : 1 ≤ i ∨ b < 4 * q) : Lucky ((sys k).draw ((gaps z q).plain, e)) i a b := by
+  intro s hs hs'
+  by_cases h : s + 1 = q
+  · exact ⟨1, by omega, (gaps_led hq hz).2 ⟨h₁ _ (by push_cast; omega) (by push_cast; omega), by omega⟩⟩
+  · exact ⟨0, Nat.zero_le _, (gaps_led hq hz).2 ⟨h₁ _ (by omega) (by omega), h⟩⟩
+
+/-- The item of slot `h` is owed when the run ends. -/
+private theorem gaps_owed (hh : 1 ≤ h) (hq : 1 ≤ q) (hz : q ≠ z + 1) (hn : z < h - 1 ∨ h < z) {t₀ : Int}
+    (ht : t₀ ≤ 4 * h + 4) (he : e = 4 * h + 4 + (4 * i + 13)) :
+    ((sys k).shown ((gaps z q).plain, e)).Owed (fun v s => {C | (gaps z q).plain.Confirms (Paper.goldilocks (Fin 5) Blk k) v s C})
+      t₀ ((sys k).delays ((gaps z q).plain, e) ((pace k).latency i + 1)) e := by
+  have new : (gaps z q).block (h - 1) + 1 ≤ (gaps z q).block (h + 1) := by
+    simp only [gaps]
+    split_ifs <;> omega
+  refine ⟨(gaps z q).block (h + 1) - 1, 4 * h + 4, 0, ht, ⟨h, 0, by omega, rfl, ?_⟩, fun v s _ hs _ => ?_, ?_, le_rfl, by omega,
+    show (0 : Fin 5) < 3 by decide⟩
+  · exact congrArg on (by omega : (gaps z q).block (h + 1) = _)
+  · rintro ⟨C, hC, hx⟩
+    have hs : (4 * s + 6 : Int) ≤ 4 * h + 4 := hs
+    have h₁ := on_le.1 (le_trans hx (confirmed id hC))
+    have h₂ := Plan.mono (gaps_works le_rfl hq hz) (show s ≤ h - 1 by omega)
+    omega
+  · change (4 * h + 4 : Int) + ((4 * i + 12 + 1 : Nat) : Int) * 1 ≤ e
+    omega
+
+variable (hk : 1 ≤ k)
+include hk
+
+/-- A run in which all slots are good. -/
+private theorem gaps_goes (hh : 1 ≤ h) (hq : 1 ≤ q) (he : e = 4 * h + 4 + (4 * i + 13)) (hz : e < z) (hqz : q ≠ z + 1)
+    (hi : 1 ≤ i ∨ e < q) : GoesOn.Shows (sys k) (Sleepy (out k) (intake Plain.Run.vote)) Lucky (pace k)
+      (fun r v s => {C | r.1.Confirms (Paper.goldilocks (Fin 5) Blk k) v s C}) i ((gaps z q).plain, e) e where
+  clean := gaps_clean hk hq hqz
+  isSleepy s (hs : 4 * s + 6 ≤ e) := gaps_good hq hqz (by omega)
+  isLucky := gaps_lucky hq hqz (fun s _ (hs : (4 * (s + 1) : Int) ≤ (e : Nat)) => by omega) (hi.imp_right fun h => show (e : Int) < _ by omega)
+  owed := gaps_owed hh hq hqz (by omega) (by omega) he
+
+/-- A run in which slot `z` is bad, and the first good time is `g`. -/
+private theorem gaps_recovers {g : Nat} (hh : h = g + 8 * k + 8) (hq : g < q) (hz : z = if g = 0 then e + 1 else (g - 1) / 4)
+    (hqz : q ≠ z + 1) (he : e = 4 * h + 4 + (4 * i + 13)) (hi : 1 ≤ i ∨ e < q) :
+    LiveAgain.Shows (sys k) (Healthy (out k) (intake Plain.Run.vote)) Lucky (pace k)
+      (fun r v s => {C | r.1.Confirms (Paper.goldilocks (Fin 5) Blk k) v s C}) i g ((gaps z q).plain, e) e := by
+  have healed : (pace k).healed (sys k) ((gaps z q).plain, e) i g = h := by
+    change max (g : Int) 0 + ((8 * k + 8 : Nat) : Int) * 1 = h
+    omega
+  have hz : g = 0 ∧ z = e + 1 ∨ 1 ≤ g ∧ z = (g - 1) / 4 := by split_ifs at hz <;> omega
+  refine ⟨gaps_clean hk (by omega) hqz, fun s hs hg => gaps_good (by omega) hqz ?_, fun g' h0 hg' hH => ?_,
+    gaps_lucky (by omega) hqz (fun s h₁ h₂ => ?_) (hi.imp_right fun h => show (e : Int) < _ by omega), ?_, ?_⟩
+  · have hs : 4 * s + 6 ≤ e := hs
+    omega
+  · have hg' : max g' 0 + ((5 : Nat) : Int) * 1 + 1 < g := hg'
+    exact Plan.late_bad (p := gaps z q) (k := k) (s := z) rfl (Plan.plain_good.1 (hH z (show 4 * z + 6 ≤ e by omega) (by omega)).1)
+  · have h₁ : max (g : Int) 0 + ((5 : Nat) : Int) * 1 + 1 ≤ 4 * (s + 1) := h₁
+    have h₂ : (4 * (s + 1) : Int) ≤ e := h₂
+    omega
+  · rw [healed]
+    exact gaps_owed (by omega) (by omega) hqz (by omega) (by omega) he
+  · rw [healed]
+    refine ⟨0, 1, h + 1, h + 2, by decide, by omega, by omega, show (h + 2 : Int) ≤ e by omega, ⟨by omega, ?_⟩, ⟨by omega, ?_⟩,
+      ⟨by omega, ?_⟩⟩
+    · exact show (0 : Fin 5) < 3 by decide
+    · exact show (1 : Fin 5) < 3 by decide
+    · exact show (0 : Fin 5) < 3 by decide
+
+end Gaps
 
 /-! ## A run with an outage -/
 
@@ -412,9 +528,9 @@ theorem outage_core {k : Nat} (hk : 2 ≤ k) :
     let P := Paper.inCore (Fin 5) Blk k
     let m := k + 2
     let e := m + k
-    r.Follows P ∧ Includes (fun r => r.outcome P) intake r ∧ (r.outcome P).Outage k k m e ∧ (∀ i ≥ e, (r.outcome P).good i) ∧
-      Out (fun r => r.outcome P) k k r (4 * 1 + 6) (4 * m + 2) (4 * e + 1) ∧
-      r.Confirms P 0 1 C ∧ 1 + k + 1 ≤ m ∧ (intake (Runs := Unit)).holds C () ∧ ¬ OneChain D C ∧
+    r.Follows P ∧ Includes (fun r => r.outcome P) (intake Run.vote) r ∧ (r.outcome P).Outage k k m e ∧ (∀ i ≥ e, (r.outcome P).good i) ∧
+      (∀ stop, Out (fun r => r.outcome P) k k (r, stop) (4 * 1 + 6) (4 * m + 2) (4 * e + 1)) ∧
+      r.Confirms P 0 1 C ∧ 1 + k + 1 ≤ m ∧ (intake Plain.Run.vote).holds C 0 ∧ ¬ OneChain D C ∧
       (∀ s, m ≤ s → s < e → ¬ (r.outcome P).good s) ∧
       ∀ s, m < s → s < e → ¬ (r.outcome P).onTime s ∧ ∀ v ∈ r.voters (s + 1), v ∈ r.awake s ∧ r.result v s = some D ∧
         (∀ u ∈ r.voters s, u ≠ v → ∀ d X, (u, X) ∉ r.seen v s d) ∧
@@ -434,19 +550,14 @@ theorem outage_core {k : Nat} (hk : 2 ≤ k) :
     · exact absurd h (show ¬ (3 : Fin 5) ≤ 1 by decide)
   have O : ((outage k).run.outcome (Paper.inCore (Fin 5) Blk k)).Outage k k (k + 2) (k + 2 + k) := ⟨fun i hi => fine (Or.inl hi), Plan.time fun h => absurd h.1 (lt_irrefl _), ⟨by omega, le_rfl⟩, hk, fun _ _ _ _ hv _ _ _ _ => hv⟩
   refine ⟨Plan.follows w, includes _ k, O, fun i hi => fine (Or.inr hi),
-    ⟨k + 2, k + 2 + k, O, fun i hi => fine (Or.inr hi), by push_cast; omega, by push_cast; rfl, by push_cast; rfl⟩, ⟨⟨on 1, Or.inl ?_, le_rfl⟩, fun X hX => ?_⟩, by omega, on_le.2 le_rfl, conflict le_rfl, fun s h1 h2 h => ?_, fun s h1 h2 => ⟨bad h1 h2, fun v hv => ⟨hv, ?_, ?_, fun H => ?_, congrArg on (b _ (by omega) (by omega))⟩⟩⟩
+    fun _ => ⟨k + 2, k + 2 + k, O, fun i hi _ => fine (Or.inr hi), by push_cast; omega, by push_cast; rfl, by push_cast; rfl⟩, ⟨⟨on 1, Or.inl ?_, le_rfl⟩, fun X hX => ?_⟩, by omega, on_le.2 le_rfl, conflict le_rfl, fun s h1 h2 h => ?_, fun s h1 h2 => ⟨bad h1 h2, fun v hv => ⟨hv, ?_, ?_, fun H => ?_, congrArg on (b _ (by omega) (by omega))⟩⟩⟩
   · refine (Plan.result_eq zero 1).trans (congrArg some ?_)
     rw [Plan.top, ite_eq_right fun h => by have h : k + 2 < 1 ∧ _ := h; omega, b 1 le_rfl (by omega)]
   · obtain ⟨j, hj, h1, h2, _⟩ := (Plan.lock_iff zero).1 (Plan.vetoes_eq ▸ hX)
     have hj : j < 1 := hj
     omega
   · rcases h1.eq_or_lt with rfl | h1
-    · -- the vote of validator 4 reaches node 0 only
-      rcases (h.relay 5 (by omega) le_rfl 0 zero 1 one (by omega)).1 4 off (Or.inr ⟨by decide, fun _ _ => rfl, rfl⟩) with h | ⟨X, Y, hX, hY, hn⟩
-      · rcases h with ⟨h, _⟩ | ⟨_, h, _⟩
-        · exact absurd h (by decide)
-        · exact absurd (h rfl rfl) (by decide)
-      · exact hn (Plan.once 1 _ 4 X Y hX hY)
+    · exact Plan.late_bad (p := outage k) rfl h
     · exact bad h1 h2 h.toOnTime
   · exact (Plan.result_eq hv s).trans (congrArg some (ite_eq_left (lost h1 h2)))
   · rintro u hu hne d X (⟨_, h, _⟩ | ⟨h, _⟩)
@@ -463,6 +574,14 @@ theorem outage_core {k : Nat} (hk : 2 ≤ k) :
     · rintro rfl
       exact ⟨fun _ h => h.elim, fun C hC _ => (hm C).1 hC, Or.inr (Or.inr ((hm off).2 le_rfl))⟩
 
+/-- It is an outage for the claims, whenever the run ends. -/
+private theorem outage_out {k : Nat} (hk : 2 ≤ k) (stop : Nat) : Out (out k) k k ((outage k).plain, stop) (4 * 1 + 6)
+    (4 * (k + 2 : Nat) + 2) (4 * (k + 2 + k : Nat) + 1) := by
+  obtain ⟨-, -, -, -, h, -⟩ := outage_core hk
+  obtain ⟨m, e, O, h1, h2⟩ := h stop
+  exact ⟨m, e, ⟨fun i hi => Plan.plain_good.2 (O.before i hi), Plan.plain_time.2 O.last, O.short, O.binds, O.stayed⟩,
+    fun i hi hi' => Plan.plain_good.2 (h1 i hi hi'), h2⟩
+
 /-- **An outage occurs in which only the locks keep the output**, for every `k ≥ 2`. It is as long
 as the claims allow: from late in slot `m = k + 2` until slot `e = m + k`.
 * Node 0 confirms block `C` in slot 1, and an item is in it.
@@ -474,20 +593,21 @@ locks the fork would be its only head for the next slot. With them it votes for 
 theorem outage_occurs {k : Nat} (hk : 2 ≤ k) : ∃ (r : Plain.Run (Fin 5) Blk) (C D : Blk), let P := Paper.goldilocks (Fin 5) Blk k
     let m := k + 2
     let e := m + k
-    r.Follows P ∧ Includes (fun r : Plain.Run (Fin 5) Blk => r.outcome P) intake r ∧ (r.outcome P).Outage k k m e ∧ (∀ i ≥ e, (r.outcome P).good i) ∧
-      Out (fun r : Plain.Run (Fin 5) Blk => r.outcome P) k k r (4 * 1 + 6) (4 * m + 2) (4 * e + 1) ∧
-      r.Confirms P 0 1 C ∧ 1 + k + 1 ≤ m ∧ (intake (Runs := Unit)).holds C () ∧ ¬ OneChain D C ∧
+    r.Follows P ∧ Includes (fun r : Plain.Run (Fin 5) Blk => r.outcome P) (intake Plain.Run.vote) r ∧ (r.outcome P).Outage k k m e ∧ (∀ i ≥ e, (r.outcome P).good i) ∧
+      (∀ stop, Out (fun r : Plain.Run (Fin 5) Blk => r.outcome P) k k (r, stop) (4 * 1 + 6) (4 * m + 2) (4 * e + 1)) ∧
+      r.Confirms P 0 1 C ∧ 1 + k + 1 ≤ m ∧ (intake Plain.Run.vote).holds C 0 ∧ ¬ OneChain D C ∧
       (∀ s, m ≤ s → s < e → ¬ (r.outcome P).good s) ∧
       ∀ s, m < s → s < e → ¬ (r.outcome P).onTime s ∧ ∀ v ∈ r.voters (s + 1), v ∈ r.awake s ∧ r.result v s = some D ∧
         (∀ u ∈ r.voters s, u ≠ v → ∀ d X, (u, X) ∉ r.seen v s d) ∧
         (∀ H, IsHead P.size ∅ s (full (r.view P v s) 0) H ↔ H = D) ∧ r.vote (s + 1) v = C := by
-  obtain ⟨-, h2, h3, h4, ⟨m, e, h5, h5', h5''⟩, h6, h7, h8, h9, h10, h11⟩ := outage_core hk
+  obtain ⟨-, h2, h3, h4, -, h6, h7, h8, h9, h10, h11⟩ := outage_core hk
   have g : ∀ {s}, ((outage k).plain.outcome (Paper.goldilocks (Fin 5) Blk k)).good s ↔ ((outage k).run.outcome (Paper.inCore (Fin 5) Blk k)).good s := Plan.plain_good
   have o : ∀ {s}, ((outage k).plain.outcome (Paper.goldilocks (Fin 5) Blk k)).onTime s ↔ ((outage k).run.outcome (Paper.inCore (Fin 5) Blk k)).onTime s := Plan.plain_time
   have O : ∀ {m e}, ((outage k).run.outcome (Paper.inCore (Fin 5) Blk k)).Outage k k m e → ((outage k).plain.outcome (Paper.goldilocks (Fin 5) Blk k)).Outage k k m e := fun h =>
     ⟨fun i hi => g.2 (h.before i hi), o.2 h.last, h.short, h.binds, h.stayed⟩
   have par : ∀ s v, ∀ Q ∈ (outage k).plain.received s v, Q.parent < Q.block ∧ Q.votes.resolved = Q.votes.all := (Plan.plain_follows (outage_works hk)).onParent
-  refine ⟨(outage k).plain, on 1, off, Plan.plain_follows (outage_works hk), h2, O h3, fun i hi => g.2 (h4 i hi), ⟨m, e, O h5, fun i hi => g.2 (h5' i hi), h5''⟩,
+  refine ⟨(outage k).plain, on 1, off, Plan.plain_follows (outage_works hk), h2, O h3, fun i hi => g.2 (h4 i hi),
+    outage_out hk,
     (Plain.Run.refines.confirms 0 1 _).2 h6, h7, h8, h9, fun s a b h => h10 s a b (g.1 h), fun s a b => ⟨fun h => (h11 s a b).1 (o.1 h), fun v hv => ?_⟩⟩
   obtain ⟨a1, a2, a3, a4, a5⟩ := (h11 s a b).2 v hv
   refine ⟨a1, a2, a3, fun H => ?_, a5⟩
@@ -496,6 +616,41 @@ theorem outage_occurs {k : Nat} (hk : 2 ≤ k) : ∃ (r : Plain.Run (Fin 5) Blk)
   change _ ↔ IsHead _ ∅ s ((outage k).plain.core.view oneProposal v s) H
   rw [show (outage k).plain.core.view oneProposal v s = _ from e1]
   exact ⟨fun h => ⟨h.1, h.2, h.3⟩, fun h => ⟨h.1, h.2, h.3⟩⟩
+
+/-! ## All situations -/
+
+/-- **The situations of the paper level occur**, for every `k ≥ 2`. -/
+theorem paper_occurs {k : Nat} (hk : 2 ≤ k) : Occurs (fun r : Plain.Run (Fin 5) Blk => r.Follows (Paper.goldilocks (Fin 5) Blk k))
+    (fun r : Plain.Run (Fin 5) Blk => r.outcome (Paper.goldilocks (Fin 5) Blk k)) (intake Plain.Run.vote) k k where
+  goesOn i := ⟨_, _, _, rfl, gaps_goes (h := 1) (q := 4 * i + 22) (z := 4 * i + 22) (by omega) le_rfl (by omega) rfl (by omega)
+    (by omega) (Or.inr (by omega))⟩
+  goesOnPast i hi := ⟨_, _, _, rfl, gaps_goes (h := 1) (q := 1) (z := 4 * i + 22) (by omega) le_rfl le_rfl rfl (by omega)
+    (by omega) (Or.inl hi), 4, show (0 : Int) ≤ 4 by decide, show (4 : Int) < (4 * 1 + 4 + (4 * i + 13) : Nat) by omega, 0, rfl,
+    fun h => ((gaps_led (z := 4 * i + 22) (q := 1) (k := k) le_rfl (by omega)).1 h).2 rfl⟩
+  liveAgain _ i g hg := by
+    obtain ⟨g, rfl⟩ := Int.eq_ofNat_of_zero_le hg
+    exact ⟨_, _, _, rfl, gaps_recovers (q := 4 * (g + 8 * k + 8) + 4 + (4 * i + 13) + 1) (by omega) rfl (by omega) rfl
+      (by split_ifs <;> omega) rfl (Or.inr (by omega))⟩
+  liveAgainPast _ i g hi hg := by
+    obtain ⟨g, rfl⟩ := Int.eq_ofNat_of_zero_le hg
+    refine ⟨_, _, _, rfl, gaps_recovers (q := g + 8 * k + 9) (by omega) rfl (by omega) rfl
+      (by split_ifs <;> omega) rfl (Or.inl hi), 4 * ((g + 8 * k + 8 : Nat) + 1), ?_, ?_, g + 8 * k + 8, rfl,
+      fun h => ((gaps_led (q := g + 8 * k + 9) (k := k) (by omega) (by split_ifs <;> omega)).1 h).2 rfl⟩
+    · change max (g : Int) 0 + ((5 : Nat) : Int) * 1 + 1 ≤ _
+      omega
+    · change _ < (((4 * (g + 8 * k + 8) + 4 + (4 * i + 13) : Nat)) : Int)
+      omega
+  lasts := by
+    obtain ⟨-, h2, -, -, -, h6, -⟩ := outage_core hk
+    refine ⟨_, ((outage k).plain, 4 * (k + 2 + k) + 6), _, _, _, rfl, ⟨⟨Plan.plain_follows (outage_works hk), h2⟩, id⟩, outage_out hk _,
+      by omega, ⟨0, 0, ⟨by decide, show (0 : Fin 5) < 3 by decide⟩, ⟨on 1, (Plain.Run.refines.confirms 0 1 _).2 h6, le_rfl⟩, 0, 0,
+        show 4 * 0 + 6 ≤ _ by omega, show (4 * (0 : Nat) + 6 : Int) < 4 * 1 + 6 by decide,
+        ⟨show (6 : Int) ≤ 4 * (0 : Nat) + 6 by decide, show (0 : Fin 5) < 3 by decide⟩, ?_⟩,
+      ((4 * (k + 2 + k) + 6 : Nat) : Int), 0, ?_, le_rfl, ⟨by omega, show (0 : Fin 5) < 3 by decide⟩⟩
+    · rintro ⟨C, hC, hx⟩
+      exact absurd (on_le.1 (le_trans hx (confirmed (p := outage k) (fun h => absurd h.1 (by omega)) hC))) (show ¬ 0 + 1 ≤ 0 by decide)
+    · change (4 * (k + 2 + k : Nat) + 1 : Int) + ((5 : Nat) : Int) * 1 ≤ _
+      omega
 
 end Consensus.Layers.Occurring
 end

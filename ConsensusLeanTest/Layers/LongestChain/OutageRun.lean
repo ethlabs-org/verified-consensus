@@ -33,7 +33,7 @@ outage, and `(0, 0, j)` is the `j`-th block on the branch of the others. -/
   {x : Nat × Nat × Nat // x.2.1 ≤ 1 ∧ (x.2.1 = 1 → x.1 = N) ∧ (x.2.2 = 0 ∨ x.1 = 0 ∧ x.2.1 = 0)}
 
 namespace Cut
-variable {N k : Nat}
+variable {N k e : Nat}
 
 instance : PartialOrder (Cut N) := inferInstanceAs (PartialOrder (Subtype _))
 
@@ -105,7 +105,7 @@ theorem ncard_below (b : Cut N) : b.height = {a | a < b}.ncard ∧ {a | a < b}.F
     if v = true then lost else main (N + 1) else main (s - 1 - k)
 
 /-- The run. -/
-@[expose] def cut (N k : Nat) : Run Bool (Cut N) where
+@[expose] def cut (N k e : Nat) : Run Bool (Cut N) where
   makers s := {v | 1 ≤ s ∧ (v = true ∧ s ≤ N + 1 ∨ v = false ∧ N + k + 1 < s)}
   others := {s | N + 1 ≤ s ∧ s ≤ N + k}
   height := height
@@ -116,6 +116,7 @@ theorem ncard_below (b : Cut N) : b.height = {a | a < b}.ncard ∧ {a | a < b}.F
   known v s := {b | b.height = 0 ∨ b.slot k < s ∧ b.1.2.2 ≤ k ∧
     (s ≤ N + k + 1 → (b.1.2.1 = 1 → v = true) ∧ (b.1.1 = N + 1 ∨ b.1.2.2 ≠ 0 → v = false))}
   tip := tip k
+  stop := e
 
 theorem tip_eq (k : Nat) (v : Bool) (s : Nat) : (tip k v s : Cut N).1.2.2 = 0 ∧
     (s ≤ N + 1 ∧ (tip k v s : Cut N).1.1 = s - 1 ∧ (tip k v s : Cut N).1.2.1 = 0 ∨
@@ -127,15 +128,15 @@ theorem tip_eq (k : Nat) (v : Bool) (s : Nat) : (tip k v s : Cut N).1.2.2 = 0 �
       (tip k v s : Cut N).1.2.1 = 0) := by
   cases v <;> unfold tip <;> split_ifs <;> simp_all [main, lost]
 
-theorem mem_known {v : Bool} {s : Nat} {b : Cut N} : b ∈ (cut N k).known v s ↔
+theorem mem_known {v : Bool} {s : Nat} {b : Cut N} : b ∈ (cut N k e).known v s ↔
     b.height = 0 ∨ b.slot k < s ∧ b.1.2.2 ≤ k ∧ (s ≤ N + k + 1 →
       (b.1.2.1 = 1 → v = true) ∧ (b.1.1 = N + 1 ∨ b.1.2.2 ≠ 0 → v = false)) := Iff.rfl
 
-theorem mem_made {v : Bool} {s : Nat} {b : Cut N} : (v, b) ∈ (cut N k).made s ↔
+theorem mem_made {v : Bool} {s : Nat} {b : Cut N} : (v, b) ∈ (cut N k e).made s ↔
     b.slot k = s ∧ b.1.1 ≠ N + 1 ∧ b.1.2.2 = 0 ∧
       1 ≤ s ∧ (v = true ∧ s ≤ N + 1 ∨ v = false ∧ N + k + 1 < s) := Iff.rfl
 
-theorem follows (hk : 1 ≤ k) (hN : k ≤ N) : Follows (cut N k) where
+theorem follows (hk : 1 ≤ k) (hN : k ≤ N) : Follows (cut N k e) where
   tree a b c ha hb := by
     have := a.2; have := b.2; have := c.2
     rw [le_iff] at *
@@ -154,7 +155,7 @@ theorem follows (hk : 1 ≤ k) (hN : k ≤ N) : Follows (cut N k) where
     have hs := slot_eq k (tip k v s : Cut N)
     have hh := height_eq (tip k v s : Cut N)
     refine ⟨?_, fun b hb => ?_⟩
-    · change tip k v s ∈ (cut N k).known v s
+    · change tip k v s ∈ (cut N k e).known v s
       rw [mem_known]
       cases v <;> simp only [reduceCtorEq, false_and, true_and, false_or, and_false, imp_false,
         implies_true, and_true] at * <;> omega
@@ -213,61 +214,67 @@ theorem follows (hk : 1 ≤ k) (hN : k ≤ N) : Follows (cut N k) where
       simp only [decide_eq_true_eq, decide_eq_false_iff_not]
       omega
 
-/-- The first block of the chain that wins has the transaction. -/
-@[expose] def txs (b : Cut N) : Set Unit := {_x | b.1.1 = 1}
+/-- Users give everybody the transaction by slot 1. The first block of the chain that wins has
+it. -/
+@[expose] def order (N : Nat) : Intake Bool (Cut N) Unit where
+  txs b := {_x | b.1.1 = 1}
+  asked _ s := {_x | 1 ≤ s}
+  has _ s := {_x | 1 ≤ s}
 
 section Outage
 variable {depth : Nat} (hk : 1 ≤ k) (hd : 1 ≤ depth) (hN : depth + 2 * k + 1 ≤ N)
 include hk hN
 
-theorem cut_clean : (system Bool (Cut N) Unit txs depth).Clean (cut N k, order () 1) := by
-  refine ⟨⟨follows hk (by omega), fun _ _ _ => subset_rfl, fun s v b h _ _ => ?_⟩, not_false⟩
+theorem cut_clean : (system Bool (Cut N) Unit depth).Clean (cut N k e, order N) := by
+  refine ⟨⟨follows hk (by omega), fun s v _ => ⟨subset_rfl, fun _ h => ⟨s, le_rfl, v, trivial, h⟩⟩,
+    fun s v b h _ _ => ?_, Set.eq_empty_iff_forall_notMem.mpr fun _ => nofun, fun s v b h _ _ =>
+      (mem_made.mp h).2.2.2.1⟩, not_false⟩
   have := mem_made.mp h; have := slot_eq k b; have := b.2
   exact ⟨main 1, le_iff.mpr (by simp only [main]; omega), rfl⟩
 
 include hd
 
 /-- **It is an outage**, in which messages are lost and the others have a right to `k` slots. -/
-theorem cut_outage : Outage depth (cut N k) (order () 1) (depth + 2 : Nat) (N + 1 : Nat)
+theorem cut_outage : Outage depth (cut N k e) (order N) (depth + 2 : Nat) (N + 1 : Nat)
     (N + k + 1 : Nat) := by
-  refine ⟨by omega, by omega, by omega, ?_, fun a b h₁ h₂ _ => ?_⟩
-  · intro s t hst hc v _ u _
-    refine ⟨fun b hb => ?_, fun b hb => ?_, fun _ h => ⟨h.1, h.2.trans hst.le⟩⟩
+  refine ⟨by omega, by omega, by omega, ?_, fun a b h₁ h₂ _ _ => ?_⟩
+  · intro s t hst _ hc v _ u _
+    refine ⟨fun b hb => ?_, fun b hb => ?_, fun _ h => le_trans h hst.le⟩
     · have := mem_known.mp hb; have := slot_eq k b; have := b.2
       exact mem_known.mpr (by omega)
     · have := mem_made.mp hb; have := slot_eq k b; have := b.2
       exact mem_known.mpr (by omega)
-  · have hl {s : Nat} (h₁ : 1 ≤ s) (h₂ : s ≤ N) : ((cut N k).makers s).ncard = 1 := by
-      rw [show (cut N k).makers s = {true} by
+  · have hl {s : Nat} (h₁ : 1 ≤ s) (h₂ : s ≤ N) : ((cut N k e).makers s).ncard = 1 := by
+      rw [show (cut N k e).makers s = {true} by
         ext v
         change 1 ≤ s ∧ (v = true ∧ s ≤ N + 1 ∨ v = false ∧ N + k + 1 < s) ↔ v = true
         cases v <;> simp <;> omega, Set.ncard_singleton]
     -- the lone blocks before the outage are enough
-    have h₄ : min b N + 1 - max a 1 ≤ lone (cut N k).toDrawn a (min b N) := by
+    have h₄ : min b N + 1 - max a 1 ≤ lone (cut N k e).toDrawn a (min b N) := by
       have := Set.ncard_le_ncard (s := (Finset.Icc (max a 1) (min b N) : Set Nat))
-        (t := {s | a ≤ s ∧ s ≤ min b N ∧ ((cut N k).makers s).ncard = 1 ∧ s ∉ (cut N k).others})
+        (t := {s | a ≤ s ∧ s ≤ min b N ∧ ((cut N k e).makers s).ncard = 1 ∧ s ∉ (cut N k e).others})
         (fun s h => by
           rw [Finset.mem_coe, Finset.mem_Icc] at h
           exact ⟨by omega, h.2, hl (by omega) (by omega),
             show ¬ (N + 1 ≤ s ∧ s ≤ N + k) by omega⟩) finite_slots
       rwa [Set.ncard_coe_finset, Nat.card_Icc] at this
-    have h₃ : theirs (cut N k).toDrawn a b ≤ min b (N + k) + 1 - (N + 1) := by
+    have h₃ : theirs (cut N k e).toDrawn a b ≤ min b (N + k) + 1 - (N + 1) := by
       have := Set.ncard_le_ncard (t := (Finset.Icc (N + 1) (min b (N + k)) : Set Nat))
         (fun s (h : a ≤ s ∧ s ≤ b ∧ (N + 1 ≤ s ∧ s ≤ N + k)) =>
           Finset.mem_coe.mpr (Finset.mem_Icc.mpr (by omega))) (Finset.finite_toSet _)
       rwa [Set.ncard_coe_finset, Nat.card_Icc] at this
-    change 2 * theirs (cut N k).toDrawn a b < lone (cut N k).toDrawn a (min b (N + 1 - 1)) + _
+    change 2 * theirs (cut N k e).toDrawn a b < lone (cut N k e).toDrawn a (min b (N + 1 - 1)) + _
     rw [Nat.add_sub_cancel]
     omega
 
 /-- **The protected read survives.** By slot `depth + 2` both have read the first block of Alice's
 chain, which has a new transaction. By `Lasts` everybody reads it in every slot from the end of the
-outage on. -/
-theorem cut_survives : (() ∈ txs (main 1 : Cut N) ∧ () ∉ txs (⊥ : Cut N)) ∧
-    ∀ v, main 1 ∈ reads (depth := depth) (txs := txs) (cut N k, order () 1) v (depth + 2) ∧
-      ∀ t ≥ N + k + 1, main 1 ∈ reads (depth := depth) (txs := txs) (cut N k, order () 1) v t := by
+outage until the run ends. -/
+theorem cut_survives : (() ∈ (order N).txs (main 1 : Cut N) ∧ () ∉ (order N).txs (⊥ : Cut N)) ∧
+    ∀ v, main 1 ∈ reads (depth := depth) (cut N k e, order N) v (depth + 2) ∧
+      ∀ t ≥ N + k + 1, t ≤ e → main 1 ∈ reads (depth := depth) (cut N k e, order N) v t := by
   refine ⟨⟨rfl, nofun⟩, fun v => ?_⟩
-  have h : main 1 ∈ reads (depth := depth) (txs := txs) (cut N k, order () 1) v (depth + 2) := by
+  have h : main 1 ∈ reads (depth := depth) (cut N k e, order N) v (depth + 2) := by
     have ht := tip_eq (N := N) k v (depth + 2)
     have hh := height_eq (tip k v (depth + 2) : Cut N)
     refine ⟨le_iff.mpr ?_, ?_⟩
@@ -276,20 +283,20 @@ theorem cut_survives : (() ∈ txs (main 1 : Cut N) ∧ () ∉ txs (⊥ : Cut N)
       omega
     · change 1 + 0 + 0 + depth ≤ (tip k v (depth + 2) : Cut N).height
       omega
-  refine ⟨h, fun t ht => ?_⟩
-  have hl := (lasts txs depth _ rfl _ (cut_clean (depth := depth) hk hN).1).resolve_left id
+  refine ⟨h, fun t ht he => ?_⟩
+  have hl := (lasts depth _ rfl _ (cut_clean (e := e) (depth := depth) hk hN).1).resolve_left id
     _ _ _ (cut_outage hk hd hN)
-  exact hl v trivial t (by change _ + (0 : Int) * _ ≤ _; omega) trivial v trivial h
+  exact hl v trivial t (by change _ + (0 : Int) * _ ≤ _; omega) (Int.ofNat_le.2 he) v trivial h
 
 end Outage
 
 /-- **The branch of the others.** Bob knows all of it in the last slot of the outage. It conflicts
 with the protected block. If it has more than `depth` blocks, a node that followed it would confirm
 its first one. But it is shorter than the chain from before the outage, and is on no tip. -/
-theorem cut_rival (hk : 1 ≤ k) : rival k ∈ (cut N k).known false (N + k + 1) ∧
+theorem cut_rival (hk : 1 ≤ k) : rival k ∈ (cut N k e).known false (N + k + 1) ∧
     ¬ main 1 ≤ (rival k : Cut N) ∧ ¬ (rival 1 : Cut N) ≤ main 1 ∧
       (rival 1 : Cut N) ≤ rival k ∧ (rival k : Cut N).height = (rival 1 : Cut N).height + (k - 1) ∧
-        ∀ v s, ¬ rival 1 ≤ (cut N k).tip v s := by
+        ∀ v s, ¬ rival 1 ≤ (cut N k e).tip v s := by
   have hs := slot_eq k (rival k : Cut N)
   simp only [rival] at hs
   refine ⟨mem_known.mpr (.inr ⟨by simp only [rival]; omega, le_rfl, fun _ => by simp [rival]⟩),
@@ -304,12 +311,13 @@ theorem cut_rival (hk : 1 ≤ k) : rival k ∈ (cut N k).known false (N + k + 1)
 /-- **What is lost.** Alice makes a block in the outage, and it does not reach Bob, who is awake in
 every slot. The two follow blocks that conflict until the network works again. Soon after that
 Alice's block is on no tip, and the block of the others beside it is on every tip. -/
-theorem cut_loses (hk : 1 ≤ k) : (true, lost) ∈ (cut N k).made (N + 1) ∧
-    (∀ s ≤ N + k + 1, lost ∉ (cut N k).known false s) ∧
-    (∀ s v, (v, main (N + 1)) ∉ (cut N k).made s) ∧
+theorem cut_loses (hk : 1 ≤ k) : (true, lost) ∈ (cut N k e).made (N + 1) ∧
+    (∀ s ≤ N + k + 1, lost ∉ (cut N k e).known false s) ∧
+    (∀ s v, (v, main (N + 1)) ∉ (cut N k e).made s) ∧
       (∀ s, N + 1 < s → s ≤ N + k + 2 →
-        (cut N k).tip true s = lost ∧ (cut N k).tip false s = main (N + 1)) ∧
-        ∀ s > N + k + 2, ∀ v, main (N + 1) ≤ (cut N k).tip v s ∧ ¬ lost ≤ (cut N k).tip v s := by
+        (cut N k e).tip true s = lost ∧ (cut N k e).tip false s = main (N + 1)) ∧
+        ∀ s > N + k + 2, ∀ v,
+          main (N + 1) ≤ (cut N k e).tip v s ∧ ¬ lost ≤ (cut N k e).tip v s := by
   have hs := slot_eq k (lost : Cut N)
   simp only [lost] at hs
   refine ⟨mem_made.mpr ⟨by simp only [lost]; omega, by simp [lost], rfl, by omega, by simp⟩,

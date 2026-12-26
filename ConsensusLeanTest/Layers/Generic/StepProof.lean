@@ -30,7 +30,9 @@ theorem Reads.grows (h : Reads d a R' R at' ledger f' f from' t₀) (ha : a.Grow
 
 /-- **Safety carries over.** -/
 theorem Reads.safe (h : Reads d a d.ready a.ready at' ledger f' f from' t₀) (ha : a.Safe f t₀) :
-    d.Safe f' from' := ⟨h.agree ha.1, h.grows ha.2⟩
+    d.Safe f' from' :=
+  ⟨h.agree ha.agree, h.grows ha.grows, fun v i hi ht hv => h.read v i hi ht hv ▸
+    h.proper _ (ha.proper v _ (h.occurs i hi ht).1 (h.occurs i hi ht).2 (h.reader v i hi ht hv))⟩
 
 /-- **Accountability carries over, if the evidence does the way back**: whatever convicts enough
 validators in the simple run must convict enough in the detailed one. -/
@@ -53,11 +55,12 @@ theorem Reads.nested (h : Reads d a d.honest a.honest at' ledger f' f from' t₀
   exact h.below _ _ (ha v _ (h.occurs i hi (h₀ i hi)).1 (h.reader v i hi (h₀ i hi) hv))
 
 /-- **Liveness carries over, with its deadline**, once the deadlines fit. -/
-theorem Deadlines.live (h : Deadlines d a ledger f' f from' D' t₀ D) (ha : a.Live f t₀ D) :
-    d.Live f' from' D' := by
-  intro x t t' hx ht hl v hv
-  obtain ⟨y, u, u', hy, hu, hl', hv', he, hlist⟩ := h.offered x t t' hx ht hl v hv
-  exact he ▸ hlist _ (ha y u u' hy hu hl' v hv')
+theorem Deadlines.live {well' well : Int → Prop}
+    (h : Deadlines d a ledger f' f from' D' t₀ D well' well) (ha : a.Live f t₀ D well) :
+    d.Live f' from' D' well' := by
+  intro x t t' hx ht hl hw v hv
+  obtain ⟨y, u, u', hy, hu, hl', hw', hv', he, hlist⟩ := h.offered x t t' hx ht hl hw v hv
+  exact he ▸ hlist _ (ha y u u' hy hu hl' hw' v hv')
 
 /-- **What lasts through an outage carries over**, once the times around it fit. -/
 theorem Spans.kept {T' T : Int} (h : Spans d a ledger f' g' f g T' from' T t₀)
