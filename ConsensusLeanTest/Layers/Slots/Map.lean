@@ -17,7 +17,7 @@ What each of today's situations gives the chain, as named propositions:
 
 `Sends` is what the nodes owe for it, and `Unforged` what signatures give. Today's condition on all
 validators (`SleepyOn`) is not used: the chain counts inside the committee only. `MapProof` proves
-all rows but the last. -/
+all of it. -/
 
 namespace Consensus.Layers.Slots
 
@@ -105,18 +105,25 @@ structure Outage (k life m e : Nat) : Prop where
   stayed : ∀ s, m < s → s ≤ e → w.time s 2 ≤ w.point.horizon → ∀ v ∈ w.voters s,
     ∀ i, m ≤ i + k → i ≤ m → v ∈ w.awake i
 
+/-- **The others are fewer than half of the committee**, in every slot that the run reaches. Locks
+that are written fast or given up need it, also during an outage. -/
+def FewOthers : Prop :=
+  ∀ s, w.time s 6 ≤ w.point.horizon → 2 * (w.others s).card < (w.committee s).card
+
 /-- **An outage of the network is an outage of the chain.** Slot `m` is the last whose
 votes have arrived before `b₀`, and slot `e` the first whose votes are cast after `b₁`. Whoever
 votes from `m + 1` to `e` was awake in the `k + 1` slots up to `m`, because the catch-up of the
-outage is that long. -/
+outage is that long. The others are fewer than half of the committee throughout, since with a
+look-back they include every member that was awake within it and does not vote. -/
 def OutageMapped (k life : Nat) : Prop :=
   ∀ (θ : ℚ) (b₀ b₁ : Time), 1 / 2 ≤ θ → 0 < w.back → 0 ≤ w.ahead →
-    w.Sends → w.log.OutageNet w.point b₀ b₁ →
+    w.Sends → w.Unforged → w.log.OutageNet w.point b₀ b₁ →
     (∀ δ, 0 ≤ δ → δ ≤ w.back → w.point.CommitteeSleepyOn (fun t => w.watched (max 0 (t - δ))) θ
       w.back w.catchUp w.ahead 0 w.point.horizon) →
     (∀ s, w.time s 6 ≤ w.point.horizon → (w.committee s).Nonempty) →
     ((4 * (k + life) + 2 : Nat) : Time) * w.point.env.ΔAC ≤ w.catchUp →
-    ∀ m e, 2 ≤ life → m < e → e ≤ m + life → w.time m 2 ≤ b₀ → b₁ ≤ w.time e 1 → w.Outage k life m e
+    ∀ m e, 2 ≤ life → m < e → e ≤ m + life → w.time m 2 ≤ b₀ → b₁ ≤ w.time e 1 →
+      w.Outage k life m e ∧ w.FewOthers
 
 end World
 
