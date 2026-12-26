@@ -181,6 +181,7 @@ public import ConsensusLeanTest.Layers.Chain.Weight
 public import ConsensusLeanTest.Layers.Check.All
 public import ConsensusLeanTest.Layers.Check.Chain
 public import ConsensusLeanTest.Layers.Check.Fast
+public import ConsensusLeanTest.Layers.Check.Framed
 public import ConsensusLeanTest.Layers.Check.GiveUp
 public import ConsensusLeanTest.Layers.Check.Held
 public import ConsensusLeanTest.Layers.Check.Nodes
