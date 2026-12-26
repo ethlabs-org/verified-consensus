@@ -25,8 +25,8 @@ keeps the locks. -/
 theorem NodesWork.down (h : NodesWork) {V B : Type} [Finite V] [PartialOrder B] [OrderBot B]
     {P : Parts V B} {locks : (Nat → Note V B) → Nat → Set B} (hc : Counts P.size)
     (hK : P.keeper.Keeps locks) (fin : ∀ X : B, ({Y | Y ≤ X} : Set B).Finite) {r : Run P}
-    (hr : r.Follows) : r.paper.Follows ⟨P.size, locks, P.ballot⟩ ∧
-      r.outcome.Refines (r.paper.outcome ⟨P.size, locks, P.ballot⟩) :=
+    (hr : r.Follows) : r.paper.Follows (simple P.size locks P.ballot) ∧
+      r.outcome.Refines (r.paper.outcome (simple P.size locks P.ballot)) :=
   have ⟨h1, h2⟩ := h.restart V B P locks r.slots hK (h.follow V B P r hc fin hr)
   ⟨h1, (h.agree V B P r hr).trans h2⟩
 

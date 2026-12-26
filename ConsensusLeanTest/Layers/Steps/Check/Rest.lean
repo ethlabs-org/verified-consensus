@@ -40,15 +40,15 @@ theorem ShortLocks.shortLocking : ShortLocks.ShortLocking := by
     exact ⟨j, h1, h2, by omega, fun i hi hi' => hX i (by omega) hi'⟩
 
 theorem ShortLocks.shortBacked : ShortLocks.ShortBacked := by
-  intro V B _ _ _ P r k l hk h c m e O v s X hX
+  intro V B _ _ _ P r k l hk h c u m e O v s X hX
   obtain ⟨j, h1, h2, h3, hX⟩ := hX
   have h0 := O.short
-  refine ⟨j, h1, h2, hX j (by omega) le_rfl, fun hmj => ?_⟩
+  refine Or.inr ⟨v, j, h1, hX j (by omega) le_rfl, fun hmj => ?_⟩
   rcases Nat.lt_or_ge j e with hje | hej
   · obtain ⟨R, hR, hXR⟩ := hX m (by omega) hmj.le
-    exact ⟨m, le_rfl, hmj.le, fun C hC => all_result h c (O.before m le_rfl) hC hR hXR⟩
+    exact ⟨m, le_rfl, hmj.le, fun C hC hL => all_result h c u (O.before m le_rfl) hC hR hXR (hL v)⟩
   · obtain ⟨R, hR, hXR⟩ := hX j (by omega) le_rfl
-    exact ⟨j, hmj.le, le_rfl, fun C hC => all_result h c (O.after j hej) hC hR hXR⟩
+    exact ⟨j, hmj.le, le_rfl, fun C hC hL => all_result h c u (O.after j hej) hC hR hXR (hL v)⟩
 
 theorem TwoProposers.twoProposalsOk : TwoProposers.TwoProposals := by
   intro V B _ _
@@ -246,12 +246,13 @@ theorem Epbs.payloadsGetIn : PayloadsGetIn := by
   intro V B _ _ _ onPayload k has r h c _ g s p Q a hs ho hQ hsame hrev v hv
   obtain ⟨hb, hsm⟩ := payloadBallot_ok V B onPayload has
   obtain ⟨hl, hr, -⟩ := Paper.slowLocks V (Place onPayload) k h.tree
+  obtain ⟨u, e, ha⟩ := majorityChooses V _ _ _ _ r c
   have hg0 := hs.2.1
   have g0 : r.Good (goldilocks k has).size s := hs.1 s hg0
   have g1 : r.Good (goldilocks k has).size (s + 1) := hs.1 (s + 1) (by omega)
   have g2 : r.Good (goldilocks k has).size (s + 2) := hs.1 (s + 2) (by omega)
-  have L := locks_followed (P := goldilocks k has) h c hl hr hb hs
-  have ex := exact_vote (P := goldilocks k has) h c hb g0 (fun w S X hX => L s le_rfl w _ (fun _ => rfl) X hX) ho (hsm (s + 1) hsame)
+  have L := locks_followed (P := goldilocks k has) h c u e (hl.resting fun _ => rfl) (fun _ => hr) hb hs
+  have ex := exact_vote (P := goldilocks k has) h hb g0 (ha s g0) (fun w S X hX => L s le_rfl w _ (fun _ => rfl) X hX) ho (hsm (s + 1) hsame)
   have some1 : (r.voters (s + 1)).Nonempty :=
     Set.nonempty_of_ncard_ne_zero (Nat.ne_of_gt ((Nat.zero_le _).trans_lt g1.majority))
   obtain ⟨x, hx⟩ := some1
@@ -292,9 +293,9 @@ theorem Epbs.payloadsGetIn : PayloadsGetIn := by
       rw [hX, ← hw, ← hQ']
       exact this.le
     · exact (hX.trans hw).ge
-  refine ⟨c.found (s + 2) _ g2 all2 v hv, fun X hX => ?_⟩
-  exact c.one (s + 2) _ _ _ (c.all (s + 2) _ g2 all2 v hv v 2 _ le_rfl le_rfl)
-    (c.all (s + 2) _ g2 (L (s + 2) (by omega) v _ (fun _ => rfl) X hX) v hv v 2 _ le_rfl le_rfl)
+  refine ⟨(h.results (s + 2) v hv _).1 (c.all (s + 2) _ g2 all2 v hv v 6 _ _ le_rfl le_rfl), fun X hX => ?_⟩
+  exact c.one (s + 2) _ _ _ (c.all (s + 2) _ g2 all2 v hv v 2 _ _ le_rfl le_rfl)
+    (c.all (s + 2) _ g2 (L (s + 2) (by omega) v _ (fun _ => rfl) X hX) v hv v 2 _ _ le_rfl le_rfl)
 
 end Consensus.Layers.Steps
 end

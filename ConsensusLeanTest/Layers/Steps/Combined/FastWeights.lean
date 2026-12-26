@@ -19,7 +19,7 @@ variable (V B : Type) [PartialOrder B] [OrderBot B]
 noncomputable def goldilocks (k c : Nat) (w : Nat → V → Nat) (committee : Nat → Set V) :
     Parts V B :=
   let size := fun s => weight (w s)
-  ⟨size, withFast size committee c (slowLocks k), oneProposal⟩
+  simple size (withFast size committee c (slowLocks k)) oneProposal
 
 /-- **What is claimed**: the same as with fast locks and one vote each. -/
 def Claims (k c : Nat) : Prop := ∀ (w : Nat → V → Nat) (committee : Nat → Set V) (r : Run V B),

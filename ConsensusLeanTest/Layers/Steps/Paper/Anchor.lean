@@ -41,7 +41,6 @@ theorem received_eq {s : Nat} {v : V} {Q : Proposal V B} :
     ext Q
     simp [h]
 
-omit [OrderBot B] in
 theorem view_eq (v : V) (s : Nat) :
     (ofPaper r).view (goldilocks V B k).ballot v s = r.view v s := by
   refine congrArg (r.seen v s 3 ∪ ·) (Set.ext fun x => and_congr_right fun _ => ?_)
@@ -81,7 +80,6 @@ theorem follows (h : r.Follows k) : (ofPaper r).Follows (goldilocks V B k) where
     obtain ⟨h1, h2, h3⟩ := h.proposes s p Q' hl
     exact ⟨h1, h2, _, head h3, rfl⟩
 
-omit [OrderBot B] in
 theorem good {s : Nat} (h : r.Good s) : (ofPaper r).Good (goldilocks V B k).size s where
   arrive := h.arrive
   relay := h.relay
@@ -90,7 +88,6 @@ theorem good {s : Nat} (h : r.Good s) : (ofPaper r).Good (goldilocks V B k).size
     exact ⟨Q, h.proposal p Q hl v hv, rfl⟩
   majority := h.majority
 
-omit [OrderBot B] in
 theorem settled {g s : Nat} (h : r.Settled k g s) :
     ((ofPaper r).outcome (goldilocks V B k)).Settled k g s :=
   ⟨fun i hi => good (h.1 i hi), h.2⟩

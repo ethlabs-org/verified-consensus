@@ -19,7 +19,8 @@ open Chain
 variable (V B : Type) [PartialOrder B] [OrderBot B]
 
 /-- **The protocol**: votes are counted by number, locks are slow, and a slot has one proposer. -/
-noncomputable def goldilocks (k : Nat) : Parts V B := ⟨fun _ A => A.ncard, slowLocks k, oneProposal⟩
+noncomputable def goldilocks (k : Nat) : Parts V B := 
+  simple (fun _ A => A.ncard) (slowLocks k) oneProposal
 
 /-- **What is claimed**, on every run that follows the rules: there is always a head, and the output
 is safe, live, and survives an outage of fewer than `k` slots. -/

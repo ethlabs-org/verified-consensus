@@ -18,7 +18,7 @@ theorem claims (h : ChainWorks) (hn : WeightsCount) (hl : ShortLocking) (hB : Sh
     (hk : l ≤ k) : Claims V B k l := by
   intro w r P hr
   obtain ⟨l1, l2, l3⟩ := hl V B k l hr.tree hk
-  exact h.all hk (hn V w) l1 l2 l3 (hB V B _ r k l hk hr) (ho V B).1 (ho V B).2 hr
+  exact h.all (hn V w) l1 l2 l3 (hB V B _ r k l hk hr) (ho V B).1 (ho V B).2 hr
 
 end Consensus.Layers.Steps.Full
 end

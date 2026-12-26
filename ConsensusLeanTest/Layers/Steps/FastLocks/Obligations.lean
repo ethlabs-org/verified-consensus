@@ -30,10 +30,10 @@ def FastLocking : Prop := ∀ (V B : Type) [PartialOrder B] [OrderBot B] (size :
 /-- **Fast locks in an outage**: half of the committee is more than the others, so one of the voters
 supported the block. -/
 def FastBacked : Prop := ∀ (V B : Type) [Finite V] [PartialOrder B] [OrderBot B] (P : Parts V B)
-  (r : Run V B) (committee : Nat → Set V) (c k hold life : Nat)
-  (base : (Nat → Note V B) → Nat → Set B), Counts P.size → r.Follows P → c ≤ hold →
-    (∀ s, 2 * P.size s (r.others s) < P.size s (committee s)) → r.Backed P base k hold life →
-      r.Backed P (withFast P.size committee c base) k hold life
+  (r : Run V B) (committee : Nat → Set V) (c k life : Nat)
+  (base : (Nat → Note V B) → Nat → Set B), Counts P.size → r.Follows P →
+    (∀ s, 2 * P.size s (r.others s) < P.size s (committee s)) → r.Backed P (fun _ => base) k life →
+      r.Backed P (fun _ => withFast P.size committee c base) k life
 
 /-- Slow locks are steady. -/
 def SlowSteady : Prop := ∀ (V B : Type) [PartialOrder B] [OrderBot B] (k c : Nat), c ≤ k →

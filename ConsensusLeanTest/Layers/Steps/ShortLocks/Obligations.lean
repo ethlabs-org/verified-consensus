@@ -19,8 +19,8 @@ def ShortLocking : Prop := ∀ (V B : Type) [PartialOrder B] [OrderBot B] (k l :
 
 /-- The fourth: an outage is shorter than the `k` slots that a lock rests on. -/
 def ShortBacked : Prop := ∀ (V B : Type) [Finite V] [PartialOrder B] [OrderBot B] (P : Parts V B)
-  (r : Run V B) (k l : Nat), l ≤ k → r.Follows P → r.Counted P →
-    r.Backed P (shortLocks k l) k l l
+  (r : Run V B) (k l : Nat), l ≤ k → r.Follows P → r.Counted P → r.Chooses P →
+    r.Backed P (fun _ => shortLocks k l) k l
 
 end Consensus.Layers.Steps.ShortLocks
 end

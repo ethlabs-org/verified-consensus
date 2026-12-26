@@ -1,4 +1,5 @@
 module
+public import ConsensusLeanTest.Layers.Steps.Check.Framed
 public import ConsensusLeanTest.Layers.Steps.Check.Nodes
 public import ConsensusLeanTest.Layers.Steps.Check.Rest
 public import ConsensusLeanTest.Layers.Steps.Check.Restart
@@ -24,7 +25,7 @@ namespace Consensus.Layers.Steps
 open Chain Paper FastLocks
 
 theorem chainWorks : ChainWorks :=
-  ⟨countingWorks, headsExist, startWorks, recoveryWorks, outageWorks⟩
+  ⟨countingWorks, majorityChooses, headsExist, startWorks, recoveryWorks, outageWorks⟩
 
 theorem fastWorks : FastWorks := ⟨fastLocking, fastBacked⟩
 
@@ -38,6 +39,10 @@ variable {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {k l c : Nat}
 theorem finality_ok : Finality.Accountable V B ∧ Finality.Agrees V B k :=
   ⟨Finality.accountable Finality.conflictShows Finality.twoThirdsMeet, Finality.agrees chainWorks
     Finality.locksStay numbersCount slowLocks slowLocksBacked oneProposalOk k⟩
+
+theorem framed_ok : Framed.Claims V B k :=
+  Framed.claims chainWorks numbersCount oneProposalOk Finality.locksStay Framed.finalIsLock
+    Framed.framedHeads Framed.framedChooses Framed.framedAgree Framed.framedLocks_ok
 
 omit [OrderBot B] in
 theorem validatorSet_ok : ValidatorSet.Accountable V B :=

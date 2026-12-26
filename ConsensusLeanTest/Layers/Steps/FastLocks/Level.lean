@@ -18,7 +18,7 @@ variable (V B : Type) [PartialOrder B] [OrderBot B]
 /-- **The protocol**: as `Paper.goldilocks`, with fast locks added to the slow ones. -/
 noncomputable def goldilocks (k c : Nat) (committee : Nat → Set V) : Parts V B :=
   let count := fun (_ : Nat) (A : Set V) => A.ncard
-  ⟨count, withFast count committee c (slowLocks k), oneProposal⟩
+  simple count (withFast count committee c (slowLocks k)) oneProposal
 
 /-- **What is claimed.** There is always a head, and from a good start the chain is safe and live.
 The output survives an outage if in every slot the others are fewer than half of the committee.

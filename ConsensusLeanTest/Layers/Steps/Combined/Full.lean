@@ -16,7 +16,7 @@ variable (V B : Type) [PartialOrder B] [OrderBot B]
 
 /-- **The protocol.** -/
 noncomputable def goldilocks (k l : Nat) (w : Nat → V → Nat) : Parts V B :=
-  ⟨fun s => weight (w s), shortLocks k l, twoProposals⟩
+  simple (fun s => weight (w s)) (shortLocks k l) twoProposals
 
 /-- **What is claimed**, for `l ≤ k`. An outage may last until slot `m + l`. -/
 def Claims (k l : Nat) : Prop := ∀ (w : Nat → V → Nat) (r : Run V B),

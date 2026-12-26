@@ -1,5 +1,5 @@
 module
-public import ConsensusLeanTest.Layers.Steps.Chain.Run
+public import ConsensusLeanTest.Layers.Steps.Chain.Established
 
 @[expose] public section
 
@@ -54,37 +54,71 @@ variable (r : Run V B) (P : Parts V B)
 
 /-- **What counting gives on a run.** All other proofs use these four facts and no numbers. -/
 structure Counted : Prop where
+  someone : ∀ s, r.Good P.size s → (r.voters s).Nonempty
   /-- Two majorities in one set of votes are on one chain. -/
   one : ∀ s S (C D : B), Majority P.size s S S C → Majority P.size s S S D → OneChain C D
   /-- In a good slot, a block that all voters support has a majority in every later view. -/
-  all : ∀ s C, r.Good P.size s → (r.outcome P).AllVoteFor s C → ∀ v ∈ r.awake s, ∀ w d S,
-    r.seen v s 2 ⊆ S → S ⊆ r.seen w s d → Majority P.size s S S C
-  /-- In a good slot, such a block is in every result. -/
-  found : ∀ s C, r.Good P.size s → (r.outcome P).AllVoteFor s C → ∀ v ∈ r.awake s,
-    ∃ R, r.result v s = some R ∧ C ≤ R
-  /-- In a good slot, what one node found has a majority for every voter of the next slot. -/
-  passed : ∀ s v R C, r.Good P.size s → r.result v s = some R → C ≤ R → ∀ w ∈ r.awake s,
-    Majority P.size s (r.view P.ballot w s) (r.view P.ballot w s) C
+  all : ∀ s C, r.Good P.size s → (r.outcome P).AllVoteFor s C → ∀ v ∈ r.awake s, ∀ w d E S,
+    r.seen v s 2 ⊆ E → S ⊆ r.seen w s d → Majority P.size s E S C
+  /-- In a good slot, a majority that one node counts at the end is one for every voter of the next
+  slot. -/
+  passed : ∀ s C, r.Good P.size s → ∀ v ∈ r.awake s,
+    Majority P.size s (r.seen v s 2) (r.seen v s 6) C → ∀ w ∈ r.awake s,
+      Majority P.size s (r.view P.ballot w s) (r.view P.ballot w s) C
+
+/-- **What a node must make of the votes**, for results and for heads. -/
+structure Chooses : Prop where
+  /-- What a node finds has a majority, or is part of a lock. -/
+  found : ∀ s, ∀ v ∈ r.awake s, ∀ C ∈ P.finds v s (r.seen v s 2) (r.seen v s 6),
+    Majority P.size s (r.seen v s 2) (r.seen v s 6) C ∨ ∃ X ∈ r.locks P v (s + 1), C ≤ X
+  /-- It finds every majority that fits its locks. -/
+  finds : ∀ s, ∀ v ∈ r.awake s, ∀ C, Majority P.size s (r.seen v s 2) (r.seen v s 6) C →
+    (∀ X ∈ r.locks P v (s + 1), OneChain C X) → C ∈ P.finds v s (r.seen v s 2) (r.seen v s 6)
+  /-- A head extends all locks. -/
+  aboveLocks : ∀ v s L S, ∀ H ∈ P.heads v s L S, ∀ X ∈ L, X ≤ H
+  /-- A head extends every established block that has a majority and fits the locks. -/
+  aboveMajorities : ∀ s, ∀ v ∈ r.awake s,
+    ∀ H ∈ P.heads v s (r.locks P v (s + 1)) (r.view P.ballot v s), ∀ C, r.Established P s C →
+      Majority P.size s (r.view P.ballot v s) (r.view P.ballot v s) C →
+        (∀ X ∈ r.locks P v (s + 1), OneChain C X) → C ≤ H
+
+/-- Whatever a node finds has a majority. Recovery uses this. -/
+def Exact : Prop := ∀ s, ∀ v ∈ r.awake s, ∀ C ∈ P.finds v s (r.seen v s 2) (r.seen v s 6),
+  Majority P.size s (r.seen v s 2) (r.seen v s 6) C
+
+/-- **Heads agree** in slot `s + 1`: nodes that use the votes of a proposer have its head, once all
+voters have voted for their locks. -/
+def HeadsAgree (s : Nat) : Prop := ∀ p ∈ r.awake s, ∀ w ∈ r.awake s, ∀ L L' : Set B,
+  (∀ X ∈ L, (r.outcome P).AllVoteFor s X) → (∀ X ∈ L', (r.outcome P).AllVoteFor s X) →
+    ∀ H ∈ P.heads p s L (r.seen p s 4), ∀ H' ∈ P.heads w s L' (r.seen p s 4), H = H'
+
+/-- **First contract for locks, on a run.** Each rests on a result, of this node or another one. -/
+def Resting : Prop := ∀ v s n, (∀ i, (n i).result = r.result v i) → ∀ X ∈ P.locks v n s,
+  X = ⊥ ∨ ∃ u j R, j + 2 ≤ s ∧ r.result u j = some R ∧ X ≤ R
 
 /-- **Fourth contract, for outages, on one run.** It is about any lock rule, also if it is only a
-part of the one that `P` uses, and `hold` is how long its locks bind. A lock that was written in
-slot `j` during or after an outage cannot conflict with what all voters voted for in some slot from
-`m` to `j`. -/
-def Backed (locks : (Nat → Note V B) → Nat → Set B) (k hold life : Nat) : Prop :=
-  ∀ m e, (r.outcome P).Outage k life m e → ∀ v s, ∀ X ∈ locks (r.notes P.ballot v) s,
-    ∃ j, j + 2 ≤ s ∧ s ≤ j + hold ∧ (∃ R, r.result v j = some R ∧ X ≤ R) ∧
-      (m < j → ∃ i, m ≤ i ∧ i ≤ j ∧ ∀ C, (r.outcome P).AllVoteFor i C → OneChain C X)
+part of the one that `P` uses. A lock that was written in slot `j` during or after an outage cannot
+conflict with what all voters voted for in some slot from `m` to `j`, if the locks of that time do
+not. -/
+def Backed (locks : V → (Nat → Note V B) → Nat → Set B) (k life : Nat) : Prop :=
+  ∀ m e, (r.outcome P).Outage k life m e → ∀ v s, ∀ X ∈ locks v (r.notes P.ballot v) s,
+    X = ⊥ ∨ ∃ u j, j + 2 ≤ s ∧ (∃ R, r.result u j = some R ∧ X ≤ R) ∧
+      (m < j → ∃ i, m ≤ i ∧ i ≤ j ∧ ∀ C, (r.outcome P).AllVoteFor i C →
+        (∀ w, ∀ Y ∈ r.locks P w (i + 1), OneChain C Y) → OneChain C X)
 
-/-- **Third contract, on one run.** As `Arms`, but the lock need stay only while all voters vote for
-extensions of `C`. This is what the claims about outages use. -/
-def Armed (k life : Nat) : Prop := ∀ v m C, k ≤ m + 1 →
-  (∀ i, m < i + k → i ≤ m → ∃ R, r.result v i = some R ∧ C ≤ R) → ∀ s, m + 2 ≤ s → s ≤ m + life →
-    (∀ i, m < i → i < s → (r.outcome P).AllVoteFor i C) → C ∈ r.locks P v s
+/-- **Third contract, on one run.** As `Arms`, but the lock need stay only while `C` is established
+and fits the locks of all nodes. This is what the claims about outages use. -/
+def Armed (k life : Nat) : Prop := ∀ v m C, (∀ i, m ≤ i + k → i ≤ m → v ∈ r.awake i) →
+  k ≤ m + 1 → (∀ i, m < i + k → i ≤ m → ∃ R, r.result v i = some R ∧ C ≤ R) →
+    ∀ s, m + 2 ≤ s → s ≤ m + life → (∀ i, m ≤ i → i < s → r.Established P i C) →
+      (∀ i, m < i → i < s → (r.outcome P).AllVoteFor i C) →
+        (∀ w, ∀ t ≤ s, ∀ Y ∈ r.locks P w t, OneChain C Y) → C ∈ r.locks P v s
 
-/-- `Live`, for the slots in which voters go along with a proposer that has their head. -/
+/-- `Live`, for the slots in which nodes have the same head, and voters go along with a proposer
+that has theirs. -/
 def LiveIfSmooth (life g : Nat) : Prop :=
   ∀ s p Q, (r.outcome P).Settled life g s → r.OnlyLeader s p Q → P.ballot.Smooth (s + 1) →
-    ∀ v ∈ r.awake (s + 1), r.Confirms P v (s + 1) Q.block
+    r.HeadsAgree P s → ∀ v ∈ r.awake (s + 1), r.Confirms P v (s + 1) Q.block
 
 end Run
 

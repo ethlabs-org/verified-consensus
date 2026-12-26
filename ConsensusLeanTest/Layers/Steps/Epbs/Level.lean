@@ -33,7 +33,7 @@ def payloadBallot (has : Nat → V → Set B) : Ballot V (Place onPayload) where
 
 /-- **The protocol.** -/
 noncomputable def goldilocks (k : Nat) (has : Nat → V → Set B) : Parts V (Place onPayload) :=
-  ⟨fun _ A => A.ncard, slowLocks k, payloadBallot has⟩
+  simple (fun _ A => A.ncard) (slowLocks k) (payloadBallot has)
 
 /-- In slot `s` all nodes have the same payloads. -/
 def SamePayloads (has : Nat → V → Set B) (s : Nat) : Prop := ∀ v w, has s v = has s w

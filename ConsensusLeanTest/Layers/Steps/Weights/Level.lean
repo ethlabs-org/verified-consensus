@@ -18,7 +18,7 @@ variable (V B : Type) [PartialOrder B] [OrderBot B]
 
 /-- **The protocol**: as `Paper.goldilocks`, counted by weight. -/
 noncomputable def goldilocks (k : Nat) (w : Nat → V → Nat) : Parts V B :=
-  ⟨fun s => weight (w s), slowLocks k, oneProposal⟩
+  simple (fun s => weight (w s)) (slowLocks k) oneProposal
 
 /-- **What is claimed**: the same as with one vote each. -/
 def Claims (k : Nat) : Prop := ∀ (w : Nat → V → Nat) (r : Run V B),

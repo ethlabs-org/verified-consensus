@@ -50,18 +50,10 @@ theorem twoThirdsMeet : TwoThirdsMeet := by
   have h3 := Set.ncard_le_card (S ∪ S')
   omega
 theorem locksStay : LocksStay := by
-  intro V B _ _ _ P r k hold life hk c hl hB hb hs h m e v s C O hsm hC u t X hX
+  intro V B _ _ _ P r k life c u hl hB hb hs h m e v s C O hsm hC x t X hX
   obtain ⟨all, -, -⟩ := hs m e v s C O hsm hC
   obtain ⟨⟨R, hR, hCR⟩, -⟩ := hC
-  obtain ⟨j, h1, h2, ⟨R', hR', hXR⟩, hi⟩ := hB m e O u t X hX
-  rcases Nat.lt_or_ge m j with hmj | hjm
-  · obtain ⟨i, h3, h4, hi⟩ := hi hmj
-    exact hi C (all i (by omega))
-  · rcases Nat.lt_trichotomy s j with hsj | rfl | hjs
-    · exact all_result h c (O.before j hjm) (all j hsj) hR' hXR
-    · exact results_chain h c (O.before s hjm) hR hR' hCR hXR
-    · exact (all_result h c (O.before s (by omega)) (follow0 h c hl hb (n := s)
-        (fun i _ => O.before i (by omega)) j s hjs le_rfl hR' hXR) hR hCR).symm
+  exact locks_fit h c u hl hb hB O (by omega) hR hCR (w := t) (fun i a _ => all i a) t (by omega) x X hX
 end Finality
 
 theorem ValidatorSet.weightsMeet : ValidatorSet.WeightsMeet := by

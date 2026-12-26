@@ -23,8 +23,8 @@ def SlowLocks : Prop := ∀ (V B : Type) [PartialOrder B] [OrderBot B] (k : Nat)
 
 /-- Slow locks meet the fourth: an outage is shorter than the `k` slots that a lock rests on. -/
 def SlowLocksBacked : Prop := ∀ (V B : Type) [Finite V] [PartialOrder B] [OrderBot B]
-  (P : Parts V B) (r : Run V B) (k : Nat), r.Follows P → r.Counted P →
-    r.Backed P (slowLocks k) k k k
+  (P : Parts V B) (r : Run V B) (k : Nat), r.Follows P → r.Counted P → r.Chooses P →
+    r.Backed P (fun _ => slowLocks k) k k
 
 /-- One proposal meets the contract for ballots. -/
 def OneProposal : Prop := ∀ (V B : Type) [PartialOrder B] [OrderBot B],

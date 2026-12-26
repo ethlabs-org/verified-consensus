@@ -166,7 +166,9 @@ public import ConsensusLeanTest.GrowingAC
 public import ConsensusLeanTest.Index
 public import ConsensusLeanTest.Layers.Steps.Chain.Claims
 public import ConsensusLeanTest.Layers.Steps.Chain.Contracts
+public import ConsensusLeanTest.Layers.Steps.Chain.Established
 public import ConsensusLeanTest.Layers.Steps.Chain.Glue
+public import ConsensusLeanTest.Layers.Steps.Chain.Held
 public import ConsensusLeanTest.Layers.Steps.Chain.Obligations
 public import ConsensusLeanTest.Layers.Steps.Chain.Outcomes
 public import ConsensusLeanTest.Layers.Steps.Chain.Problem
@@ -177,6 +179,7 @@ public import ConsensusLeanTest.Layers.Steps.Chain.Weight
 public import ConsensusLeanTest.Layers.Steps.Check.All
 public import ConsensusLeanTest.Layers.Steps.Check.Chain
 public import ConsensusLeanTest.Layers.Steps.Check.Fast
+public import ConsensusLeanTest.Layers.Steps.Check.Framed
 public import ConsensusLeanTest.Layers.Steps.Check.GiveUp
 public import ConsensusLeanTest.Layers.Steps.Check.Nodes
 public import ConsensusLeanTest.Layers.Steps.Check.Rest
@@ -201,6 +204,10 @@ public import ConsensusLeanTest.Layers.Steps.Finality.Gadget
 public import ConsensusLeanTest.Layers.Steps.Finality.Glue
 public import ConsensusLeanTest.Layers.Steps.Finality.Level
 public import ConsensusLeanTest.Layers.Steps.Finality.Obligations
+public import ConsensusLeanTest.Layers.Steps.Framed.Glue
+public import ConsensusLeanTest.Layers.Steps.Framed.Level
+public import ConsensusLeanTest.Layers.Steps.Framed.Obligations
+public import ConsensusLeanTest.Layers.Steps.Framed.Rule
 public import ConsensusLeanTest.Layers.Steps.Generic.Correct
 public import ConsensusLeanTest.Layers.Steps.Generic.Model
 public import ConsensusLeanTest.Layers.Steps.Generic.ModelChanging

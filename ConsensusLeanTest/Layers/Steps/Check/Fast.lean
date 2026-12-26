@@ -67,11 +67,11 @@ theorem slowSteady : SlowSteady := by
     exact Or.inr (Option.some.inj (hR'.symm.trans hR) ▸ hX)
 
 theorem fastBacked : FastBacked := by
-  intro V B _ _ _ P r K c k hold life base hc h hch ho hB m e O v s X hX
+  intro V B _ _ _ P r K c k life base hc h ho hB m e O v s X hX
   rcases hX with hX | hX
   · exact hB m e O v s X hX
   · obtain ⟨j, h1, h2, hg, -⟩ := mem_fast hX
-    refine ⟨j, h1, by omega, hg.1.1, fun hmj => ⟨j, hmj.le, le_rfl, fun C hC => ?_⟩⟩
+    refine Or.inr ⟨v, j, h1, hg.1.1, fun hmj => ⟨j, hmj.le, le_rfl, fun C hC _ => ?_⟩⟩
     by_contra hn
     have hsub : support (r.seen v j 2) (r.seen v j 6) X ⊆ r.others j := by
       rintro x ⟨⟨Y, hY, hXY⟩, -⟩

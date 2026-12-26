@@ -20,7 +20,7 @@ theorem claims (h : NodesWork) (hc : ChainWorks) (hK : ShortKept) (hn : WeightsC
   intro w r hr
   obtain ⟨h1, h2⟩ := h.down (locks := shortLocks k l) (hn V w) (hK V B k l hk) fin hr
   obtain ⟨l1, l2, l3⟩ := hl V B k l h1.tree hk
-  obtain ⟨-, a, b, c⟩ := hc.all hk (hn V w) l1 l2 l3 (hB V B _ _ k l hk h1) (ho V B).1 (ho V B).2 h1
+  obtain ⟨-, a, b, c⟩ := hc.all (hn V w) l1 l2 l3 (hB V B _ _ k l hk h1) (ho V B).1 (ho V B).2 h1
   exact ⟨fun g => h2.safe (a g), fun g => h2.live (b g), h2.survives c⟩
 
 end Consensus.Layers.Steps.NodeWeights

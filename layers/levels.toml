@@ -119,6 +119,13 @@ obligations = ["ConsensusLeanTest.Layers.Steps.GiveUp.Obligations"]
 proof = ["ConsensusLeanTest.Layers.Steps.GiveUp.Glue"]
 features = ["fast-locks", "give-up"]
 
+[[level]]
+name = "finality-limits"
+text = ["ConsensusLeanTest.Layers.Steps.Framed.Level"]
+obligations = ["ConsensusLeanTest.Layers.Steps.Framed.Obligations"]
+proof = ["ConsensusLeanTest.Layers.Steps.Framed.Glue"]
+features = ["finality", "limits"]
+
 [[detail]]
 level = "generic"
 modules = ["ConsensusLeanTest.Layers.Steps.Generic.Model"]
@@ -166,3 +173,7 @@ modules = ["ConsensusLeanTest.Layers.Steps.TwoProposers.Ballot", "ConsensusLeanT
 [[feature]]
 name = "give-up"
 modules = ["ConsensusLeanTest.Layers.Steps.GiveUp.Rule", "ConsensusLeanTest.Layers.Steps.GiveUp.Level"]
+
+[[feature]]
+name = "limits"
+modules = ["ConsensusLeanTest.Layers.Steps.Framed.Rule", "ConsensusLeanTest.Layers.Steps.Framed.Level"]

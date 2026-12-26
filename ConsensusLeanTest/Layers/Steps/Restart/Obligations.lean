@@ -17,8 +17,8 @@ open Chain Node
 /-- **A run with restarts is a run of the chain, with the same outcome.** -/
 def RestartsFollow : Prop := ∀ (V B : Type) [PartialOrder B] [OrderBot B] (P : Node.Parts V B)
   (locks : (Nat → Note V B) → Nat → Set B) (r : Run P), P.keeper.Keeps locks → r.Follows →
-    r.toRun.Follows ⟨P.size, locks, P.ballot⟩ ∧
-      r.outcome.Refines (r.toRun.outcome ⟨P.size, locks, P.ballot⟩)
+    r.toRun.Follows (simple P.size locks P.ballot) ∧
+      r.outcome.Refines (r.toRun.outcome (simple P.size locks P.ballot))
 
 /-- The keeper of slow locks keeps slow locks, through restarts. -/
 def SlowKept : Prop := ∀ (V B : Type) [SemilatticeInf B] [OrderBot B] (k : Nat),

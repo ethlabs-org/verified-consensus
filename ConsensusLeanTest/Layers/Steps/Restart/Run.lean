@@ -35,7 +35,8 @@ variable {P : Node.Parts V B} (r : Run P)
 keeper. -/
 structure Follows : Prop where
   /-- A node that votes or proposes in slot `s + 1` has not yet counted slot `s`. -/
-  chain : r.toRun.Rules P.size P.ballot fun v s _ => P.keeper.binds (r.state v s) (s + 1)
+  chain : r.toRun.Rules (byMajority P.size) P.ballot fun v s _ =>
+    P.keeper.binds (r.state v s) (s + 1)
   /-- A node takes part again from the first full slot after a restart. -/
   full : ∀ s, ∀ v ∈ r.restarts s, v ∉ r.awake s
   first : ∀ v, r.state v 0 = P.keeper.init

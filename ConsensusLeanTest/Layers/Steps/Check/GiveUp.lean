@@ -91,20 +91,20 @@ theorem heldLocking : HeldLocking := by
     exact ⟨j, h1, hw.elim (·.1) (fun h => by have := h.1; omega), R, hR, (movedTo_anti j X (Nat.zero_le _)).trans hX⟩
 
 theorem heldBacked : HeldBacked := by
-  intro V B _ _ _ P r K k c hc h hcd hck ho m e O v s Y ⟨j, hY⟩
+  intro V B _ _ _ P r K k c hc h hcd hu ho m e O v s Y ⟨j, hY⟩
   obtain ⟨X, h1, rfl, hw⟩ := mem_held.1 hY
   have hle := movedTo_anti (size := P.size) (K := K) (n := r.notes P.ballot v) j X (Nat.zero_le (s - (j + 1)))
-  have base : ∃ j', j' = j ∧ j' + 2 ≤ s ∧ s ≤ j' + k ∧ (∃ R, r.result v j' = some R ∧ X ≤ R) ∧
-      (m < j' → ∃ i, m ≤ i ∧ i ≤ j' ∧ ∀ C, (r.outcome P).AllVoteFor i C → OneChain C X) := by
+  have base : ∃ j', j' = j ∧ j' + 2 ≤ s ∧ (∃ R, r.result v j' = some R ∧ X ≤ R) ∧
+      (m < j' → ∃ i, m ≤ i ∧ i ≤ j' ∧ ∀ C, (r.outcome P).AllVoteFor i C → (∀ w, ∀ Y ∈ r.locks P w (i + 1), OneChain C Y) → OneChain C X) := by
     have h0 := O.short
-    refine ⟨j, rfl, h1, hw.elim (·.1) (fun h => by have := h.1; omega), hw.result h1, fun hmj => ?_⟩
+    refine ⟨j, rfl, h1, hw.result h1, fun hmj => ?_⟩
     rcases hw with ⟨h2, h3, hX⟩ | ⟨h2, hg, -⟩
     · rcases Nat.lt_or_ge j e with hje | hej
       · obtain ⟨R, hR, hXR⟩ := hX m (by omega) hmj.le
-        exact ⟨m, le_rfl, hmj.le, fun C hC => all_result h hcd (O.before m le_rfl) hC hR hXR⟩
+        exact ⟨m, le_rfl, hmj.le, fun C hC hL => all_result h hcd hu (O.before m le_rfl) hC hR hXR (hL v)⟩
       · obtain ⟨R, hR, hXR⟩ := hX j (by omega) le_rfl
-        exact ⟨j, hmj.le, le_rfl, fun C hC => all_result h hcd (O.after j hej) hC hR hXR⟩
-    · refine ⟨j, hmj.le, le_rfl, fun C hC => ?_⟩
+        exact ⟨j, hmj.le, le_rfl, fun C hC hL => all_result h hcd hu (O.after j hej) hC hR hXR (hL v)⟩
+    · refine ⟨j, hmj.le, le_rfl, fun C hC _ => ?_⟩
       by_contra hn
       have hsub : support (r.seen v j 2) (r.seen v j 6) X ⊆ r.others j := by
         rintro x ⟨⟨Y, hY, hXY⟩, -⟩
@@ -114,12 +114,12 @@ theorem heldBacked : HeldBacked := by
       have h6 : P.size j (K j) ≤ 2 * P.size j (support (r.seen v j 2) (r.seen v j 6) X) := hg.1.2
       have := ho j
       omega
-  obtain ⟨j', rfl, a, b, ⟨R, hR, hXR⟩, d⟩ := base
-  exact ⟨j', a, b, ⟨R, hR, hle.trans hXR⟩, fun hm => let ⟨i, p, q, t⟩ := d hm
-    ⟨i, p, q, fun C hC => chain_down h.tree (t C hC) le_rfl hle⟩⟩
+  obtain ⟨j', rfl, a, ⟨R, hR, hXR⟩, d⟩ := base
+  exact Or.inr ⟨v, j', a, ⟨R, hR, hle.trans hXR⟩, fun hm => let ⟨i, p, q, t⟩ := d hm
+    ⟨i, p, q, fun C hC hL => chain_down h.tree (t C hC hL) le_rfl hle⟩⟩
 
 theorem heldArmed : HeldArmed := by
-  intro V B _ _ _ P r K k c hP hc h ho v m C hk hR s h1 h2 hall
+  intro V B _ _ _ P r K k c hP hc h ho v m C _ hk hR s h1 h2 _ hall _
   rw [Run.locks, hP]
   refine ⟨m, mem_held.2 ⟨C, h1, (movedTo_eq fun i hi => ?_).symm, Or.inl ⟨h2, hk, hR⟩⟩⟩
   have hsub : opponents (r.notes P.ballot v (m + 1 + i)).used C ∩ K (m + 1 + i) ⊆ r.others (m + 1 + i) := by
@@ -349,12 +349,16 @@ theorem mine {v : Fin 5} (hv : v < 4) (s : Nat) : Mine k v ((run k).notesFor P.b
 
 theorem camp_ne (v : Fin 5) : ¬ camp v ≤ Blk.g := by revert v; decide
 
+/-- Both protocols, but for the locks. -/
+noncomputable abbrev Q0 (locks : (Nat → Note (Fin 5) Blk) → Nat → Set Blk) : Parts (Fin 5) Blk := simple count locks oneProposal
+variable {locks : (Nat → Note (Fin 5) Blk) → Nat → Set Blk}
+
 /-- The head of a node: genesis in slot 1, its camp's block until slot `2 * k`, and then genesis. -/
-theorem head (hP : Fits k P.locks) (hs : P.size = count) {v : Fin 5} (hv : v < 4) (s : Nat) :
-    (run k).Head P v s ((run k).view P.ballot v s) (if 1 ≤ s ∧ s < 2 * k then camp v else .g) := by
-  have hm := mine (k := k) (P := P) hv s
-  have maj : ∀ C, Majority P.size s ((run k).view P.ballot v s) ((run k).view P.ballot v s) C ↔ C ≤ if apart k s then camp v else .g := by
-    intro C; rw [view_eq, hs]; exact majority_iff k s v C
+theorem head (hP : Fits k locks) {v : Fin 5} (hv : v < 4) (s : Nat) :
+    (run k).Head (Q0 locks) v s ((run k).view oneProposal v s) (if 1 ≤ s ∧ s < 2 * k then camp v else .g) := by
+  have hm := mine (k := k) (P := Q0 locks) hv s
+  have maj : ∀ C, Majority count s ((run k).view oneProposal v s) ((run k).view oneProposal v s) C ↔ C ≤ if apart k s then camp v else .g := by
+    intro C; rw [show (run k).view oneProposal v s = _ from view_eq (P := Q0 locks) v s]; exact majority_iff k s v C
   by_cases h : 1 ≤ s ∧ s < 2 * k
   · rw [ite_eq_left h]
     refine ⟨fun X hX => (hP.le v _ hm _ X hX).1, fun C hC _ => ?_, ?_⟩
@@ -375,8 +379,8 @@ theorem head (hP : Fits k P.locks) (hs : P.size = count) {v : Fin 5} (hv : v < 4
       rwa [ite_eq_right] at this
       rintro ⟨h1, h2⟩; omega
 
-theorem follows (hk : 2 ≤ k) (hP : Fits k P.locks) (hs : P.size = count) (hb : P.ballot = oneProposal) :
-    (run k).Follows P where
+theorem follows (hk : 2 ≤ k) (hP : Fits k locks) :
+    (run k).Follows (Q0 locks) where
   tree := by unfold Tree OneChain; decide
   start v _ := ite_eq_right (t := camp v) (show ¬ on k 0 from fun h => absurd h.1 (by omega))
   genuine v s d x X hx := by
@@ -387,7 +391,6 @@ theorem follows (hk : 2 ≤ k) (hP : Fits k P.locks) (hs : P.size = count) (hb :
   keeps _ _ _ _ _ _ := subset_rfl
   joined _ := subset_rfl
   results s v hv C := by
-    rw [hs]
     refine (majority_iff k s v C).trans ⟨fun h => ⟨_, ite_eq_left hv, h⟩, fun ⟨R, hR, h⟩ => ?_⟩
     obtain rfl := Option.some.inj ((ite_eq_left (show v < 4 from hv)).symm.trans hR)
     exact h
@@ -399,8 +402,7 @@ theorem follows (hk : 2 ≤ k) (hP : Fits k P.locks) (hs : P.size = count) (hb :
       exact lt_of_le_not_ge (Or.inl rfl) (camp_ne v)
     · exact absurd hQ (Set.notMem_empty Q)
   votes s v hv := by
-    refine ⟨_, head hP hs hv s, ?_⟩
-    rw [hb]
+    refine ⟨_, head hP hv s, ?_⟩
     rcases Nat.eq_zero_or_pos s with rfl | h0
     · refine Or.inl ⟨⟨camp v, .g, ∅⟩, rfl, ?_, ?_⟩
       · exact (ite_eq_right (by omega)).symm
@@ -441,8 +443,8 @@ theorem notFaster : NotFaster := by
   intro k c hk
   have hu : (Set.univ : Set (Fin 5)).ncard = 5 := by rw [Set.ncard_univ]; simp
   refine ⟨Fin 5, Camps.Blk, inferInstance, inferInstance, inferInstance, fun _ => Set.univ, Camps.run k,
-    Camps.follows hk (Camps.fits_held k c) rfl rfl, Camps.follows hk (Camps.fits_fast k c) rfl rfl,
-    fun s hs => Camps.good rfl hs, fun s => ?_, 0, (by decide : (0 : Fin 5) < 4), 2, (by decide : (2 : Fin 5) < 4), ?_⟩
+    Camps.follows hk (Camps.fits_held k c), Camps.follows hk (Camps.fits_fast k c),
+    fun s hs => Camps.good (P := Camps.Q0 (heldLocks (fun _ A => A.ncard) (fun _ => Set.univ) k c)) rfl hs, fun s => ?_, 0, (by decide : (0 : Fin 5) < 4), 2, (by decide : (2 : Fin 5) < 4), ?_⟩
   · change 2 * ({4} : Set (Fin 5)).ncard < _
     rw [hu, Set.ncard_singleton]
     omega
@@ -452,7 +454,7 @@ theorem notFaster : NotFaster := by
     decide
 
 theorem giveUp_ok {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {k c : Nat} (hc : c ≤ k) : Claims V B k c :=
-  claims ⟨countingWorks, headsExist, startWorks, recoveryWorks, outageWorks⟩ Paper.numbersCount Paper.oneProposalOk
+  claims ⟨countingWorks, majorityChooses, headsExist, startWorks, recoveryWorks, outageWorks⟩ Paper.numbersCount Paper.oneProposalOk
     heldLocking heldBacked heldArmed hc
 
 end Consensus.Layers.Steps.GiveUp

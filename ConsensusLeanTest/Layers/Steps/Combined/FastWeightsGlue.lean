@@ -16,8 +16,9 @@ theorem claims (f : FastWorks) (h : ChainWorks) (hn : WeightsCount) (hl : SlowLo
     [PartialOrder B] [OrderBot B] {k c : Nat} (hc : c ≤ k) : Claims V B k c := by
   intro w committee r P hr
   obtain ⟨l1, -, l3⟩ := hl V B k hr.tree
-  exact f.claims h (base := slowLocks k) rfl (hn V w) le_rfl hc l1 (hs V B k c hc) l3
-    (hB V B _ r k hr (h.counting V B _ r (hn V w) hr)) (ho V B).1 (ho V B).2 hr
+  have hC := h.counting V B _ r (hn V w) hr
+  exact f.claims h (hn V w) hc l1 (hs V B k c hc) l3 (ho V B).1 (ho V B).2
+    (hB V B _ r k hr hC (h.chooses V B _ _ _ r hC).1) hr
 
 end Consensus.Layers.Steps.FastWeights
 end
