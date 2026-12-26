@@ -214,6 +214,9 @@ public import ConsensusLeanTest.Layers.Steps.Paper.SlowLocks
 public import ConsensusLeanTest.Layers.Steps.ValidatorSet.Glue
 public import ConsensusLeanTest.Layers.Steps.ValidatorSet.Level
 public import ConsensusLeanTest.Layers.Steps.ValidatorSet.Obligations
+public import ConsensusLeanTest.Layers.Steps.Weights.Glue
+public import ConsensusLeanTest.Layers.Steps.Weights.Level
+public import ConsensusLeanTest.Layers.Steps.Weights.Obligations
 public import ConsensusLeanTest.MilestoneAxioms
 public import ConsensusLeanTest.Model.Basic
 public import ConsensusLeanTest.Model.Growth
