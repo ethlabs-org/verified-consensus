@@ -28,8 +28,9 @@ section Quorum
 variable {M : Mechanism} {gp : FGParams}
 
 /-- A quorum passes every table that tests the next block. After a refused chain there is none. -/
-theorem quorum_on (c : List (FGBlock gp.n)) (A : Finset (Fin gp.n)) :
-    (M.quorum gp).On c A ↔ Passes (M.tables gp c) A := decide_eq_true_iff
+theorem quorum_on (c : List (FGBlock gp.n)) (B : FGBlock gp.n) (A : Finset (Fin gp.n)) :
+    (M.quorum gp).On (c ++ [B]) A ↔ Passes (M.tables gp c) A := by
+  simp [QuorumRule.On, Mechanism.quorum]
 
 theorem tables_of_run {c : List (FGBlock gp.n)} {p : ChainState gp.n × M.State}
     (h : M.run gp c = some p) : M.tables gp c = M.tablesAt p.2 c := by
@@ -52,10 +53,11 @@ theorem third_shared {w : Weight (Fin n)} {A B : Finset (Fin n)}
   omega
 
 /-- **Healthy**: with less than a third of every table in `F`, everybody else is a quorum. -/
-theorem honest_pass {c : List (FGBlock gp.n)} (h0 : M.tables gp c ≠ []) {F : Finset (Fin gp.n)}
+theorem honest_pass {c : List (FGBlock gp.n)} (B : FGBlock gp.n) (h0 : M.tables gp c ≠ [])
+    {F : Finset (Fin gp.n)}
     (hF : ∀ H ∈ M.tables gp c, Valset.Below (Valset.weightsOf gp.n H) F (1 / 3)) :
-    (M.quorum gp).On c (Finset.univ \ F) := by
-  refine (quorum_on c _).mpr ⟨h0, fun H hH => ?_⟩
+    (M.quorum gp).On (c ++ [B]) (Finset.univ \ F) := by
+  refine (quorum_on c B _).mpr ⟨h0, fun H hH => ?_⟩
   obtain ⟨h0, hb⟩ := hF H hH
   have he : mass (Valset.weightsOf gp.n H) (Finset.univ \ F) + mass (Valset.weightsOf gp.n H) F =
       total (Valset.weightsOf gp.n H) := Finset.sum_sdiff (Finset.subset_univ F)
@@ -67,12 +69,12 @@ theorem honest_pass {c : List (FGBlock gp.n)} (h0 : M.tables gp c ≠ []) {F : F
 
 /-- **Sleepy and outage**: if there is no table, or `F` is short of two thirds in one of them, or
 that table has no weight, then `F` is not a quorum. -/
-theorem faulty_fail {c : List (FGBlock gp.n)} {F : Finset (Fin gp.n)}
+theorem faulty_fail {c : List (FGBlock gp.n)} (B : FGBlock gp.n) {F : Finset (Fin gp.n)}
     (hF : M.tables gp c = [] ∨ ∃ H ∈ M.tables gp c, total (Valset.weightsOf gp.n H) = 0 ∨
       3 * mass (Valset.weightsOf gp.n H) F < 2 * total (Valset.weightsOf gp.n H)) :
-    ¬ (M.quorum gp).On c F := by
+    ¬ (M.quorum gp).On (c ++ [B]) F := by
   intro hq
-  obtain ⟨h0, h⟩ := (quorum_on c F).mp hq
+  obtain ⟨h0, h⟩ := (quorum_on c B F).mp hq
   obtain hF | ⟨H, hH, hF⟩ := hF
   · exact h0 hF
   · have := h H hH
@@ -126,7 +128,7 @@ theorem Unforked.mono {g : Nat} {c d C D : List (FGBlock n)} (h : Unforked g C D
 abbrev counting (M : Mechanism) (gp : FGParams) : FGParams := { gp with quorum := M.quorum gp }
 
 private theorem transition_congr (gp : FGParams) (Q R : QuorumRule gp.n) (σ : ChainState gp.n)
-    (B : FGBlock gp.n) (h : Q.On σ.chain = R.On σ.chain) :
+    (B : FGBlock gp.n) (h : Q.On (σ.chain ++ [B]) = R.On (σ.chain ++ [B])) :
     ({ gp with quorum := Q } : FGParams).stateTransition σ B =
       ({ gp with quorum := R } : FGParams).stateTransition σ B := by
   unfold FGParams.stateTransition
@@ -152,9 +154,9 @@ theorem chainState_eq (M : Mechanism) (gp : FGParams) (c : List (FGBlock gp.n)) 
       refine (transition_congr gp (M.quorum gp) (M.rule p.2) p.1 B ?_).trans ?_
       · funext A
         rw [M.run_chain gp c p h]
-        refine propext ((quorum_on c A).trans ?_)
+        refine propext ((quorum_on c B A).trans ?_)
         rw [tables_of_run h]
-        exact (decide_eq_true_iff (p := Passes (M.tablesAt p.2 c) A)).symm
+        simp [QuorumRule.On, Mechanism.rule]
       · cases ({ gp with quorum := M.rule p.2 } : FGParams).stateTransition p.1 B <;> rfl
 
 theorem run_counted {c : List (FGBlock gp.n)} {p : ChainState gp.n × M.State}
@@ -310,15 +312,15 @@ theorem AgreeAt.mono {C D c d : List (FGBlock gp.n)} {j : Nat} (h : AgreeAt M gp
 theorem leaves_run {c : List (FGBlock gp.n)} {B : FGBlock gp.n} {j x : Nat}
     {S : Finset (Fin gp.n)} (h : (counting M gp).LeavesBy c B j x S) :
     ∃ p p', M.run gp c = some p ∧ M.run gp (c ++ [B]) = some p' ∧ p.1.h = j ∧ p.1.Th = x ∧
-      p'.1.h = j + 1 ∧ p'.1.Th = B.root ∧ (M.quorum gp).On c S ∧
+      p'.1.h = j + 1 ∧ p'.1.Th = B.root ∧ (M.quorum gp).On (c ++ [B]) S ∧
       (S = ((counting M gp).counting p.1 B).target ∨
         S = ((counting M gp).counting p.1 B).prog) := by
   have key : ∀ σ σ', (counting M gp).chainState c = some σ →
       (counting M gp).stateTransition σ B = some σ' → σ.h = j → σ'.h = j + 1 → σ.Th = x →
-      (M.quorum gp).On c S →
+      (M.quorum gp).On (c ++ [B]) S →
       (S = ((counting M gp).counting σ B).target ∨ S = ((counting M gp).counting σ B).prog) →
       ∃ p p', M.run gp c = some p ∧ M.run gp (c ++ [B]) = some p' ∧ p.1.h = j ∧ p.1.Th = x ∧
-      p'.1.h = j + 1 ∧ p'.1.Th = B.root ∧ (M.quorum gp).On c S ∧
+      p'.1.h = j + 1 ∧ p'.1.Th = B.root ∧ (M.quorum gp).On (c ++ [B]) S ∧
       (S = ((counting M gp).counting p.1 B).target ∨
         S = ((counting M gp).counting p.1 B).prog) := by
     intro σ σ' hσ hσ' hh hh' hT hQ hS
@@ -341,7 +343,7 @@ theorem leaves_run {c : List (FGBlock gp.n)} {B : FGBlock gp.n} {j x : Nat}
 with the entry `x`. -/
 theorem finalizes_run {c : List (FGBlock gp.n)} {B : FGBlock gp.n} {j x : Nat}
     {S : Finset (Fin gp.n)} (h : (counting M gp).FinalizesBy c B j x S) :
-    ∃ p, M.run gp c = some p ∧ p.1.hF < j ∧ j < p.1.h ∧ (M.quorum gp).On c S ∧
+    ∃ p, M.run gp c = some p ∧ p.1.hF < j ∧ j < p.1.h ∧ (M.quorum gp).On (c ++ [B]) S ∧
       (j, x) ∈ p.1.pending ∧ S = ((counting M gp).counting p.1 B).fin j ∧
       ∃ e q, e <+: c ∧ M.run gp e = some q ∧ q.1.h = j ∧ q.1.Th = x := by
   obtain ⟨σ, σ', hσ, -, hQ, hp, hS, -, -⟩ := h

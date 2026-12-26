@@ -46,7 +46,7 @@ private theorem share {C D c d : List (FGBlock gp.n)} {B E : FGBlock gp.n}
     {S T : Finset (Fin gp.n)} (hM : M.HandsOver) (hu : Unforked gp.genesis C D)
     (h : InUse M gp C D f g) (pc : c ++ [B] <+: C) (pd : d ++ [E] <+: D) (hp : M.run gp c = some p)
     (hr : M.run gp d = some r) (h1 : p.1.hF < j) (h2 : j ≤ p.1.h) (h3 : r.1.hF < j) (h4 : j ≤ r.1.h)
-    (hS : (M.quorum gp).On c S) (hT : (M.quorum gp).On d T)
+    (hS : (M.quorum gp).On (c ++ [B]) S) (hT : (M.quorum gp).On (d ++ [E]) T)
     (ih : ∀ i < j, AgreeAt M gp C D i) (ih' : ∀ i < j, AgreeAt M gp D C i) :
     ∃ v ∈ S ∩ T, v ∉ f (c ++ [B]) ∪ g (d ++ [E]) := by
   have pc' := (List.prefix_append c [B]).trans pc
@@ -61,7 +61,7 @@ private theorem share {C D c d : List (FGBlock gp.n)} {B E : FGBlock gp.n}
     rcases h.later _ _ pc pd with hs | hs
     · rwa [Finset.union_eq_right.mpr hs]
     · rwa [Finset.union_eq_left.mpr hs]
-  have q := third_shared (((quorum_on c S).mp hS).2 H m1).2 (((quorum_on d T).mp hT).2 H m2).2
+  have q := third_shared (((quorum_on c B S).mp hS).2 H m1).2 (((quorum_on d E T).mp hT).2 H m2).2
   by_contra hn
   push Not at hn
   have hsub : mass (Valset.weightsOf gp.n H) (S ∩ T) ≤ mass (Valset.weightsOf gp.n H)

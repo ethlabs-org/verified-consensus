@@ -48,12 +48,12 @@ def QuorumFreeEntries : Prop :=
         (tr.time i = T + P.Δ ∧ X.proposer = y ∧ P.slotTime X.slot = T + P.Δ)) →
     ∀ E ∈ 𝓔, (∀ Y ∈ (tr.store y (i + 1)).tree, (tr.store y (i + 1)).Anc Y X →
       ((tr.store y (i + 1)).σ Y.root).Th = E.root →
-      ¬ P.fg.quorum.On ((tr.store y (i + 1)).σ Y.root).chain
+      ∀ B, ¬ P.fg.quorum.On (((tr.store y (i + 1)).σ Y.root).chain ++ [B])
         (Finset.univ.filter (· ∈ namers P ACP H tr T₀ E))) →
     ∀ h, ∀ A ∈ (tr.store y (i + 1)).tree, (tr.store y (i + 1)).Anc A X →
       ((tr.store y (i + 1)).σ A.root).h = h → ((tr.store y (i + 1)).σ A.root).Th = E.root →
       ((tr.store y (i + 1)).σ X.root).h = h ∧ ((tr.store y (i + 1)).σ X.root).Th = E.root ∧
-        ¬ P.fg.quorum.On ((tr.store y (i + 1)).σ X.root).chain
+        ∀ B, ¬ P.fg.quorum.On (((tr.store y (i + 1)).σ X.root).chain ++ [B])
           ((tr.store y (i + 1)).σ X.root).prog
 
 end Consensus.Goldilocks.Store

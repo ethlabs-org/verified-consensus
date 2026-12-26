@@ -74,7 +74,7 @@ theorem ChainConvictedBelowUpTo.certsAgree [sp.toParams.fg.StockRule]
       tr.HoldsBy H b y i X → tr.HoldsBy H b z k W →
       c ++ [B] <+: ((tr.state y i).fg.σ X.root).chain →
       d ++ [D] <+: ((tr.state z k).fg.σ W.root).chain →
-      sp.toParams.fg.quorum.On c S → sp.toParams.fg.quorum.On d T →
+      sp.toParams.fg.quorum.On (c ++ [B]) S → sp.toParams.fg.quorum.On (d ++ [D]) T →
       ¬ ∀ v ∈ S ∩ T, ∃ a ∈ sp.toParams.fg.chainAtts (c ++ [B]),
         ∃ e ∈ sp.toParams.fg.chainAtts (d ++ [D]), a.val = v ∧ FG.slashable a e := by
     rintro y i X z k W c B d D S T ⟨t, ht, htb, hi, hy, hX⟩ ⟨u, hu, hub, hk, hz, hW⟩ hc hd
@@ -97,7 +97,7 @@ theorem ChainConvictedBelowUpTo.certsAgree [sp.toParams.fg.StockRule]
   constructor
   · intro y i X z k W c B d D j x x' S T hX hW hc hd hS hT
     by_contra hne
-    have hT' : sp.toParams.fg.quorum.On d T := by
+    have hT' : sp.toParams.fg.quorum.On (d ++ [D]) T := by
       rcases hT with ⟨_, _, _, _, h, _⟩ | ⟨_, _, _, _, h, _⟩ <;> exact h
     exact key hX hW hc hd hS.choose_spec.choose_spec.2.2.1 hT' (hS.slashable_of_leavesBy hT hne)
   · intro y i X z k W c B d D j x x' S T hX hW hc hd hS hT

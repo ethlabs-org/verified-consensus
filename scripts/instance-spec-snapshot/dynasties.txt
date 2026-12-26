@@ -136,18 +136,18 @@ theorem Consensus.Goldilocks.TableRule.Mechanism.mk.sizeOf_spec #2269891095/-
 def Consensus.Goldilocks.TableRule.Mechanism.noConfusion : {P : Sort u} → {t t' : Consensus.Goldilocks.TableRule.Mechanism} → Eq.{2} t t' → Consensus.Goldilocks.TableRule.Mechanism.noConfusionType.{u} P t t' := fun {P} {t t'} eq => Eq.ndrec.{u, 2} (Consensus.Goldilocks.TableRule.Mechanism.casesOn.{u} t fun State start step applied k => k ⋯ ⋯ ⋯ ⋯) eq
   #383854755/364333654
 def Consensus.Goldilocks.TableRule.Mechanism.noConfusionType #1234870310/2140826461
-def Consensus.Goldilocks.TableRule.Mechanism.quorum : Consensus.Goldilocks.TableRule.Mechanism → (gp : Consensus.Goldilocks.FG.FGParams) → Consensus.Goldilocks.FG.QuorumRule gp.n := fun M gp => { pass := fun c A => (Consensus.Goldilocks.TableRule.instDecidablePasses (M.tables gp c) A).decide (Consensus.Goldilocks.TableRule.Passes (M.tables gp c) A), mono := ⋯, meet := ⋯ }
-  #2758794582/1430730995
-theorem Consensus.Goldilocks.TableRule.Mechanism.quorum._proof_1 #4139014932/-
-theorem Consensus.Goldilocks.TableRule.Mechanism.quorum._proof_2 #2415605644/-
+def Consensus.Goldilocks.TableRule.Mechanism.quorum : Consensus.Goldilocks.TableRule.Mechanism → (gp : Consensus.Goldilocks.FG.FGParams) → Consensus.Goldilocks.FG.QuorumRule gp.n := fun M gp => { pass := fun c A => (Consensus.Goldilocks.TableRule.instDecidablePasses (M.tables gp (List.dropLast.{0} c)) A).decide (Consensus.Goldilocks.TableRule.Passes (M.tables gp (List.dropLast.{0} c)) A), mono := ⋯, meet := ⋯ }
+  #2758794582/1639450344
+theorem Consensus.Goldilocks.TableRule.Mechanism.quorum._proof_1 #925717232/-
+theorem Consensus.Goldilocks.TableRule.Mechanism.quorum._proof_2 #4266023057/-
 recursor Consensus.Goldilocks.TableRule.Mechanism.rec : {motive : Consensus.Goldilocks.TableRule.Mechanism → Sort u} → ((State : Type) → (start : State) → (step : {n : Nat} → State → Consensus.Goldilocks.FG.ChainState n → Consensus.Goldilocks.FG.ChainState n → State) → (applied : State → List.{0} Nat) → motive { State := State, start := start, step := step, applied := applied }) → (t : Consensus.Goldilocks.TableRule.Mechanism) → motive t
   #2330620638/-
 def Consensus.Goldilocks.TableRule.Mechanism.recOn : {motive : Consensus.Goldilocks.TableRule.Mechanism → Sort u} → (t : Consensus.Goldilocks.TableRule.Mechanism) → ((State : Type) → (start : State) → (step : {n : Nat} → State → Consensus.Goldilocks.FG.ChainState n → Consensus.Goldilocks.FG.ChainState n → State) → (applied : State → List.{0} Nat) → motive { State := State, start := start, step := step, applied := applied }) → motive t := fun {motive} t mk => Consensus.Goldilocks.TableRule.Mechanism.rec.{u} mk t
   #3673009824/2756518429
-def Consensus.Goldilocks.TableRule.Mechanism.rule : {n : Nat} → (M : Consensus.Goldilocks.TableRule.Mechanism) → M.State → Consensus.Goldilocks.FG.QuorumRule n := fun {n} M s => { pass := fun c A => (Consensus.Goldilocks.TableRule.instDecidablePasses (M.tablesAt s c) A).decide (Consensus.Goldilocks.TableRule.Passes (M.tablesAt s c) A), mono := ⋯, meet := ⋯ }
-  #3484895804/2051170278
-theorem Consensus.Goldilocks.TableRule.Mechanism.rule._proof_1 #3232141223/-
-theorem Consensus.Goldilocks.TableRule.Mechanism.rule._proof_2 #974712009/-
+def Consensus.Goldilocks.TableRule.Mechanism.rule : {n : Nat} → (M : Consensus.Goldilocks.TableRule.Mechanism) → M.State → Consensus.Goldilocks.FG.QuorumRule n := fun {n} M s => { pass := fun c A => (Consensus.Goldilocks.TableRule.instDecidablePasses (M.tablesAt s (List.dropLast.{0} c)) A).decide (Consensus.Goldilocks.TableRule.Passes (M.tablesAt s (List.dropLast.{0} c)) A), mono := ⋯, meet := ⋯ }
+  #3484895804/2725752042
+theorem Consensus.Goldilocks.TableRule.Mechanism.rule._proof_1 #2195582181/-
+theorem Consensus.Goldilocks.TableRule.Mechanism.rule._proof_2 #2107242394/-
 def Consensus.Goldilocks.TableRule.Mechanism.run : (M : Consensus.Goldilocks.TableRule.Mechanism) → (gp : Consensus.Goldilocks.FG.FGParams) → List.{0} (Consensus.Goldilocks.FG.FGBlock gp.n) → Option.{0} (Prod.{0, 0} (Consensus.Goldilocks.FG.ChainState gp.n) M.State) := fun M gp c => List.foldl.{0, 0} (fun o B => Option.bind.{0, 0} o fun s => Option.map.{0, 0} (fun σ' => Prod.mk.{0, 0} σ' (M.step (Prod.snd.{0, 0} s) (Prod.fst.{0, 0} s) σ')) ({ n := gp.n, hn := ⋯, δt := gp.δt, genesis := gp.genesis, quorum := M.rule (Prod.snd.{0, 0} s) }.stateTransition (Prod.fst.{0, 0} s) B)) (Option.some.{0} (Prod.mk.{0, 0} (Consensus.Goldilocks.FG.ChainState.init gp) M.start)) c
   #1152095538/1100001924
 def Consensus.Goldilocks.TableRule.Mechanism.start : (self : Consensus.Goldilocks.TableRule.Mechanism) → self.State := fun self => self.2

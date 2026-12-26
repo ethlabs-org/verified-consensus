@@ -158,14 +158,14 @@ theorem signedRow (h : FaultyFail tr H b)
     {y : Fin P.n} {i : Nat} {t : Time} (ht : 0 ≤ t) (htb : t ≤ b) (hi : ∀ q < i, tr.time q ≤ t)
     (hy : y ∈ H t) {W : A.Blk} (hW : W ∈ (tr.state y i).fg.tree)
     {d : List (FG.FGBlock P.n)} {D : FG.FGBlock P.n} {S : Finset (Fin P.n)}
-    (hd : d ++ [D] <+: ((tr.state y i).fg.σ W.root).chain) (hQ : P.quorum.On d S)
+    (hd : d ++ [D] <+: ((tr.state y i).fg.σ W.root).chain) (hQ : P.quorum.On (d ++ [D]) S)
     {R : FG.Att P.n → Prop}
     (hS : ∀ v ∈ S, ∃ a ∈ P.fg.chainAtts (d ++ [D]), a.val = v ∧ R a) :
     tr.SignedRow H y i W R := by
   classical
   obtain ⟨z, k, X, Y, hk, hT, hrow⟩ := first_test hr hst ht hi hy hW hd
   have hF := h z k X Y hT.first ((hi k hk).trans htb) hT.parent_mem hT.parent
-  rw [hT.chain] at hF
+  rw [hT.chain, hT.view] at hF
   obtain ⟨v, hvS, hv⟩ := exists_honest_of_not_on hF hQ
   obtain ⟨a, ha, rfl, hRa⟩ := hS v hvS
   obtain ⟨j, hj, hs⟩ := hrow a ha

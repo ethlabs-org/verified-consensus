@@ -61,7 +61,7 @@ theorem HealthyFor.honest_quorum {g : Time} (h : HealthyFor r g) (hc : CleanRun 
     (hPr : Pr ∈ (fgBeforeCall r (r.2.key B.proposer) i p).tree)
     (hpar : B.parent = some Pr.root) :
     (Family.params (Reads.atCut r (r.2.key B.proposer) i)).toParams.fg.quorum.On
-      ((fgBeforeCall r (r.2.key B.proposer) i p).σ Pr.root).chain
+      (((fgBeforeCall r (r.2.key B.proposer) i p).σ Pr.root).chain.append [B.fgView])
       (Finset.univ.filter fun v => r.2.point.HonestAt (r.2.key v) (evtTime r i)) := by
   have hn : 0 < (pubOf r.1).n := Fin.pos B.proposer
   have he := hB.1.1

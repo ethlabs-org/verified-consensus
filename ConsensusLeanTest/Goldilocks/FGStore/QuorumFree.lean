@@ -83,12 +83,12 @@ cut `11` has height `4`, entry `Bc`, and a progress set that is no quorum. -/
 theorem trT_quorumFreeEntries_Bc :
     ((trT.store w₀ (11 + 1)).σ Bc.root).h = 4 ∧
       ((trT.store w₀ (11 + 1)).σ Bc.root).Th = Bc.root ∧
-      ¬ P₁.fg.quorum.On ((trT.store w₀ (11 + 1)).σ Bc.root).chain
+      ∀ B, ¬ P₁.fg.quorum.On (((trT.store w₀ (11 + 1)).σ Bc.root).chain ++ [B])
         ((trT.store w₀ (11 + 1)).σ Bc.root).prog := by
   obtain ⟨hr, hT₀, hT, hy, hK, hK', hX, ht, hE, hA, hAX, hAh, hATh⟩ :=
     trT_quorumFreeEntries_premises
   exact quorum_free_entries P₁ Unit () {w₀} _ trT {Bc} 4 4 w₀ hr hT₀ hT hy hK' 11 Bc hX ht
-    Bc hE (fun _ _ _ _ => hK _ Bc hE) 4 Bc hA hAX hAh hATh
+    Bc hE (fun _ _ _ _ _ => hK _ Bc hE) 4 Bc hA hAX hAh hATh
 
 /-- (a) The conclusion of `trT_quorumFreeEntries_Bc`, checked directly: `σ[Bc]` has height `4`,
 entry `Bc` and an empty progress set. -/
@@ -120,7 +120,7 @@ theorem trT_quorumFreeEntries_needs_quietWindow :
       ((trT.store w₀ (14 + 1)).σ Bc.root).Th = Bc.root ∧
       ¬ (((trT.store w₀ (14 + 1)).σ Bx.root).h = 4 ∧
         ((trT.store w₀ (14 + 1)).σ Bx.root).Th = Bc.root ∧
-        ¬ P₁.fg.quorum.On ((trT.store w₀ (14 + 1)).σ Bx.root).chain
+        ∀ B, ¬ P₁.fg.quorum.On (((trT.store w₀ (14 + 1)).σ Bx.root).chain ++ [B])
           ((trT.store w₀ (14 + 1)).σ Bx.root).prog) := by
   rw [trT_store.2]
   have hBc : Bc ∈ stX.tree := (rfl : stX.blocks 4 = some Bc)

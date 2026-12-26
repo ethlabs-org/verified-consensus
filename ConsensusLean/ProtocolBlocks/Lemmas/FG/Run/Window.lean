@@ -122,7 +122,7 @@ private theorem step_shape {gp : FG.FGParams} {σ σ' : FG.ChainState gp.n} {B :
   rw [hf] at he ⊢
   subst he
   obtain ⟨F, hF, σ₁, rfl, -, hcase⟩ := FG.QuorumStep.heightEvents_cases
-    (gp.quorum.On σ.chain) _ _
+    (gp.quorum.On (σ.chain ++ [B])) _ _
   rcases hcase with ⟨-, he⟩ | ⟨-, -, he⟩ | ⟨-, -, he⟩ <;> rw [he]
   · exact Or.inr ⟨rfl, rfl, rfl⟩
   · exact Or.inr ⟨rfl, rfl, rfl⟩
@@ -235,10 +235,10 @@ theorem step_current {gp : FG.FGParams} {c : List (FG.FGBlock gp.n)}
         (0 < j ∧ j + 1 = h₀ → (j, Jr) ∈ σ'.pending ∨ σ'.hF = j ∧ σ'.F = Jr)) ∨
       (σ'.h = h₀ + 1 ∧ σ'.Th = B.root ∧ σ'.hj = h₀ ∧ σ'.J = Tr ∧ (h₀, Tr) ∈ σ'.pending ∧
         (0 < j ∧ j + 1 = h₀ → σ'.F = Jr ∧ σ'.hF = j))) ∧
-    (gp.quorum.On σ.chain
+    (gp.quorum.On (σ.chain ++ [B])
         (B.atts.foldl FG.ChainState.processAtt { σ with s := B.slot }).target →
       (0 < j ∧ j + 1 = h₀ → (j, Jr) ∈ σ.pending →
-        gp.quorum.On σ.chain
+        gp.quorum.On (σ.chain ++ [B])
           ((B.atts.foldl FG.ChainState.processAtt { σ with s := B.slot }).fin j)) →
       σ'.h = h₀ + 1 ∧ σ'.Th = B.root ∧ σ'.hj = h₀ ∧ σ'.J = Tr ∧ (h₀, Tr) ∈ σ'.pending ∧
         (0 < j ∧ j + 1 = h₀ → σ'.F = Jr ∧ σ'.hF = j)) := by
@@ -451,7 +451,7 @@ theorem window_justifies (hr : FGLocalRun acp₀ H U tr) {cF : Nat}
       obtain ⟨a1, a2⟩ := brow r hin rh' rT'
       exact ⟨a1 rto, fun hb hm => a2 _ (rfin hb) hm⟩
   have hcard : ∀ s : Finset (Fin P.n), (∀ r ∈ R, r.val ∈ s) →
-      P.fg.quorum.On (st'.σ Pr.root).chain s := fun s hs =>
+      P.fg.quorum.On ((st'.σ Pr.root).chain ++ [Bs.fgView]) s := fun s hs =>
     P.fg.quorum.mono (Finset.image_subset_iff.2 hs) hq
   obtain ⟨hh', hTh', hj', hJ', hpend, hfin⟩ :=
     (step_current hc (step_σ hr hp hBs hpar) hh hTh hu hj hJ hP).2

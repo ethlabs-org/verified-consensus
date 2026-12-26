@@ -54,8 +54,8 @@ private theorem table_of_conflict {C D c d : List (FGBlock gp.n)} {B E : FGBlock
   obtain ⟨H, use⟩ := hM.shared gp c d p r j (hu.mono pc' pd') hp hr hF hj.le
     (by have := hF_lt hr; omega) r1.ge (fun i hi => (ih i hi).mono pc' pd')
     fun i hi => (ih' i hi).mono pd' pc'
-  have pS := ((quorum_on c S).mp hQ).2 H (use c p (Or.inl List.prefix_rfl) hp (by omega))
-  have pT := ((quorum_on d T).mp hQ').2 H (use d r (Or.inr List.prefix_rfl) hr (by omega))
+  have pS := ((quorum_on c B S).mp hQ).2 H (use c p (Or.inl List.prefix_rfl) hp (by omega))
+  have pT := ((quorum_on d E T).mp hQ').2 H (use d r (Or.inr List.prefix_rfl) hr (by omega))
   refine ⟨h2, H, pS.1, third_shared pS.2 pT.2, ?_⟩
   -- a chain one height below stops before `c` or `d` does
   have low : ∀ {e a A : List (FGBlock gp.n)} {t v}, e <+: A → a <+: A → M.run gp e = some t →
@@ -77,8 +77,8 @@ private theorem opening {c : List (FGBlock gp.n)} {l : ChainState gp.n × M.Stat
   refine ⟨c₁, b, c₂, p, p', by rw [← h]; simp, hp, hp', by omega, by omega, p, hp,
     Or.inr ?_⟩
   rcases hS with rfl | rfl
-  · exact Or.inl ((quorum_on (gp := gp) c₁ _).mp hQ)
-  · exact Or.inr ((quorum_on (gp := gp) c₁ _).mp hQ)
+  · exact Or.inl ((quorum_on (gp := gp) c₁ _ _).mp hQ)
+  · exact Or.inr ((quorum_on (gp := gp) c₁ _ _).mp hQ)
 
 private theorem disagree {C D c d : List (FGBlock gp.n)} {s t l : ChainState gp.n × M.State}
     (hu : Unforked gp.genesis C D) (hC : M.run gp C = some s) (hD : M.run gp D = some t)

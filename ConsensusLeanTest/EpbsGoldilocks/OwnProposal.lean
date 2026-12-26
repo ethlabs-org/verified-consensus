@@ -25,7 +25,7 @@ theorem honestPass_counts_own_block {ep : EpbsParams} {V : Type} [Fintype V] [De
     (hY : Y ∈ ((runTrace rho hn).state B.proposer (offs rho hn i)).fg.tree)
     (hp : B.parent = some Y.root) :
     (clock ep (pubOf E) hn).toParams.quorum.On
-      (((runTrace rho hn).state B.proposer (offs rho hn i)).fg.σ Y.root).chain
+      ((((runTrace rho hn).state B.proposer (offs rho hn i)).fg.σ Y.root).chain.append [B.fgView])
       (Finset.univ.filter (· ∈ honestAt rho (4 * E.ΔAC * B.slot))) := by
   have hX := HonestProposal.proposesAt rho hn hv hc hB
   have ht : (runTrace rho hn).time (offs rho hn i) = 4 * E.ΔAC * B.slot := hX.2.2

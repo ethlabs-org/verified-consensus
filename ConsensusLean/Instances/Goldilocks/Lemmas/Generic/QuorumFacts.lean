@@ -62,7 +62,7 @@ theorem faultyFail_of_card [P.fg.StockRule] {tr : RunTrace A} {H : Time → Set 
 /-- The stock rule reads no chain. -/
 theorem sameEntry_stock [P.fg.StockRule] (tr : RunTrace A) (H : Time → Set (Fin P.n)) (b : Time) :
     SameEntry tr H b := by
-  intro y i X z k W _ _ _ _ S hS
+  intro y i X z k W _ _ _ _ S _ _ hS
   exact (FG.FGParams.on_iff (gp := P.fg)).2 ((FG.FGParams.on_iff (gp := P.fg)).1 hS)
 
 /-- The use of `SameEntry` at one store: every held block on the entry of `W` tests like `W`. -/
@@ -70,7 +70,7 @@ theorem SameEntry.sameEntryAs {tr : RunTrace A} {H : Time → Set (Fin P.n)} {b 
     (h : SameEntry tr H b) {y : Fin P.n} {i : Nat}
     (hh : ∀ X ∈ (tr.state y i).fg.tree, tr.HoldsBy H b y i X) {W : A.Blk}
     (hW : W ∈ (tr.state y i).fg.tree) : (tr.state y i).fg.SameEntryAs W :=
-  Store.sameEntryAs_iff.2 fun X hX he hT S hS => h (hh X hX) (hh W hW) he hT S hS
+  Store.sameEntryAs_iff.2 fun X hX he hT => h (hh X hX) (hh W hW) he hT
 
 open Classical in
 /-- Stock: at a third of faults at most, the honest validators are a quorum for every block. -/

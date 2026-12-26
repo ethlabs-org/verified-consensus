@@ -87,8 +87,8 @@ private theorem certified_step {c : List (FGBlock gp.n)} {σ σ' : ChainState gp
   rw [hcount] at hcf
   rw [hcf] at he hprog htarget hfinB
   dsimp only at hprog htarget hfinB
-  obtain ⟨F, hF, σ₁, rfl, h₁, hcase⟩ := QuorumStep.heightEvents_cases (gp.quorum.On c) gp.δt
-    { σ with s := B.slot, L := B.root, fin := f, prog := p, target := t, chain := c ++ [B] }
+  obtain ⟨F, hF, σ₁, rfl, h₁, hcase⟩ := QuorumStep.heightEvents_cases (gp.quorum.On (c ++ [B]))
+    gp.δt { σ with s := B.slot, L := B.root, fin := f, prog := p, target := t, chain := c ++ [B] }
   rw [he] at hcase
   have hfin : σ'.hF = hF ∧ σ'.F = F := by
     rcases hcase with ⟨-, e⟩ | ⟨-, -, e⟩ | ⟨-, -, e⟩ <;> rw [e] <;> exact ⟨rfl, rfl⟩

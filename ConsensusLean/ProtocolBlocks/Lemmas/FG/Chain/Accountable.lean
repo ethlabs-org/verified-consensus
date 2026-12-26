@@ -49,8 +49,8 @@ theorem FGParams.finalization_meets_crossing [gp.StockRule] {c₁ c₂ : List (F
       ∀ v ∈ S, ∃ a ∈ gp.chainAtts c₁, ∃ b ∈ gp.chainAtts c₂, a.val = v ∧ slashable a b := by
   obtain ⟨d₁, D₁, S₁, hd₁, hS₁, -⟩ := (gp.certified h₁).final hF
   obtain ⟨d₂, D₂, x, S₂, hd₂, hS₂, hx, -⟩ := (gp.certified h₂).leaves _ hF hlt
-  have hq₁ : gp.quorum.On d₁ S₁ := let ⟨_, _, _, _, h, _⟩ := hS₁; h
-  have hq₂ : gp.quorum.On d₂ S₂ :=
+  have hq₁ : gp.quorum.On (d₁ ++ [D₁]) S₁ := let ⟨_, _, _, _, h, _⟩ := hS₁; h
+  have hq₂ : gp.quorum.On (d₂ ++ [D₂]) S₂ :=
     hS₂.elim (fun ⟨_, _, _, _, h, _⟩ => h) fun ⟨_, _, _, _, h, _⟩ => h
   refine ⟨S₁ ∩ S₂, (quorum_intersection gp S₁ S₂ (gp.on_iff.1 hq₁) (gp.on_iff.1 hq₂)).1,
     fun v hv => ?_⟩

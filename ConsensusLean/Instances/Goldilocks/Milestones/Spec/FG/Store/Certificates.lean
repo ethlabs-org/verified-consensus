@@ -18,7 +18,7 @@ the attestations of its signers satisfy, one of them is in `G`. In a run, `G` sa
 signed while honest. -/
 def CertRows (st : Store P ACP) (G : FG.Att P.n → Prop) : Prop :=
   ∀ ⦃W : NodeBlock P ACP⦄, W ∈ st.tree → ∀ {d D S} {R : FG.Att P.n → Prop},
-    d ++ [D] <+: (st.σ W.root).chain → P.fg.quorum.On d S →
+    d ++ [D] <+: (st.σ W.root).chain → P.fg.quorum.On (d ++ [D]) S →
     (∀ v ∈ S, ∃ a ∈ P.fg.chainAtts (d ++ [D]), a.val = v ∧ R a) →
     ∃ Z ∈ st.tree, st.Anc Z W ∧ ∃ a ∈ Z.fgPayload, R a ∧ G a
 
