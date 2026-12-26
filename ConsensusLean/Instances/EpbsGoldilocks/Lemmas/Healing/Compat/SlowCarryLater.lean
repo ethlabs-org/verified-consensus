@@ -343,7 +343,7 @@ theorem slowCarry_inheritedLock_comparable (hv : (epbsSystem ep V).Valid r)
     exact compare hk ha has (runExtends_of_tally hv hi hih hR hxa)
   · obtain ⟨hS3, hS⟩ := optimistic_quorum (L := Reads.atCut r v i) hOpt hConf
     have hTime := (AC.optTally_iff.mp (optimistic_event hv v hR hOpt)).1
-    have hTime' := (tally_frame_retained r.2 hv v i hi R hR).1
+    have hTime' := (tally_frame_retained r.2 hv v i R hR).1
     have hT : 4 * r.1.ΔAC * R.slot ≤ r.2.horizon := by
       have h := (ProtocolBlocks.ts_le_iff_le_slot (params (Reads.atCut r v i))
         (show 0 ≤ R.time from hTime' ▸ (cutTime_le hv (Nat.zero_le _) hi : _)) (R.slot : Int)).mpr
@@ -762,7 +762,7 @@ theorem slowSource_slot_floor (hv : (epbsSystem ep V).Valid r)
     have ht := (AC.regTally_iff.mp hReg).1
     change R.time = 4 * r.1.ΔAC * ((R.slot + 1 : Nat) : Int) + 2 * r.1.ΔAC at ht
     rw [hSlot] at ht
-    rw [← (tally_frame_retained r.2 hv v i hi R hRead).1, ht]
+    rw [← (tally_frame_retained r.2 hv v i R hRead).1, ht]
     push_cast
     ring
   obtain ⟨j, hj, R, x, hR, -⟩ :=

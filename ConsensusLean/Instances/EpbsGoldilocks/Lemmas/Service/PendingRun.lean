@@ -238,18 +238,16 @@ theorem cutsVote_onBlock {sp : Goldilocks.AC.ACParams} (k : Fin sp.n)
     · cases h
     · exact cutsVote_acCall k _ t (.block B) (by intro h; cases h) l hl
 
-/-- A message that is not a sample, and is of the clock's slot if it is an envelope. -/
+/-- A message that is of the clock's slot if it is an envelope. -/
 def EnvSlot (L : Local ep p) (m : Message p.n) : Prop :=
-  (∀ x, m ≠ .observation x) ∧ ∀ e, m = .envelope e → e.slot = (params L).slot L.time
+  ∀ e, m = .envelope e → e.slot = (params L).slot L.time
 
 theorem envSlot_iff (L : Local ep p) (m : Message p.n) : EnvSlot L m ↔
-    (∀ x, m ≠ .observation x) ∧ ∀ e, m = .envelope e → e.slot = (params L).slot L.time :=
-  Iff.rfl
+    ∀ e, m = .envelope e → e.slot = (params L).slot L.time := Iff.rfl
 
 theorem EnvSlot.of_vote {L : Local ep p} {m : Message p.n} (h : Vote m) : EnvSlot L m := by
-  refine (envSlot_iff L m).mpr ⟨fun x hx => ?_, fun e he => ?_⟩
-  · rcases h with ⟨v, rfl⟩ | ⟨v, rfl⟩ <;> cases hx
-  · rcases h with ⟨v, rfl⟩ | ⟨v, rfl⟩ <;> cases he
+  refine (envSlot_iff L m).mpr fun e he => ?_
+  rcases h with ⟨v, rfl⟩ | ⟨v, rfl⟩ <;> cases he
 
 /-- Every outbox entry is an AC message satisfying `EnvSlot`. -/
 def OutEnv (L : Local ep p) : Prop :=
@@ -258,8 +256,8 @@ def OutEnv (L : Local ep p) : Prop :=
 theorem OutEnv.of_eq {L U : Local ep p} (h : OutEnv L) (ho : U.outbox = L.outbox)
     (ht : U.time = L.time) : OutEnv U := by
   intro c hc
-  obtain ⟨m, hm, h₁, h₂⟩ := h c (ho ▸ hc)
-  exact ⟨m, hm, h₁, fun e he => ht ▸ h₂ e he⟩
+  obtain ⟨m, hm, hs⟩ := h c (ho ▸ hc)
+  exact ⟨m, hm, fun e he => ht ▸ hs e he⟩
 
 theorem OutEnv.transition {L : Local ep p}
     {r : Goldilocks.NodeState (epbsAC (params L)) × List (Goldilocks.Cut (epbsAC (params L)))}
@@ -299,9 +297,7 @@ theorem OutEnv.release {L : Local ep p} (h : OutEnv L) : OutEnv (Family.release 
     rcases List.mem_append.mp hc with hc | hc
     · exact h c hc
     · obtain rfl := List.mem_singleton.mp hc
-      refine ⟨_, rfl, (envSlot_iff _ _).mpr ⟨?_, ?_⟩⟩
-      · intro x hx; cases hx
-      · intro e he; cases he; rfl
+      exact ⟨_, rfl, (envSlot_iff _ _).mpr fun e he => by cases he; rfl⟩
 
 theorem OutEnv.retry (k : Nat) {L : Local ep p} (h : OutEnv L) :
     OutEnv (Family.retry k L) := by
@@ -525,7 +521,7 @@ def TickOK (t : Time) (L : Local ep (Model.pubOf E)) : Prop :=
 
 /-- A record that cannot unblock a non-stale queued item. -/
 def OwnHarmless (t : Time) (o : (Model.protoOf (epbsFamily ep) E).Object) : Prop :=
-  (∀ i, o.msg ≠ .item i) ∧ (∀ x, o.msg ≠ .data (.ac (.observation x))) ∧
+  (∀ i, o.msg ≠ .item i) ∧
     ∀ e : Envelope (Model.pubOf E).n, o.msg = .data (.ac (.envelope e)) →
       ∀ L : Local ep (Model.pubOf E), e.slot = (params L).slot t
 
@@ -534,7 +530,7 @@ theorem TickOK.recordOwn {t : Time} {L : Local ep (Model.pubOf E)} (h : TickOK t
     TickOK t (Family.recordOwn L o ds) := by
   refine ⟨(recordOwn_time L o ds).trans h.1, (recordOwn_atTick L o ds).trans h.2.1,
     h.2.2.1.recordOwn o ds, h.2.2.2.recordOwn h.2.2.1 h.2.1 ds ho.1 fun e he => ?_⟩
-  rw [ho.2.2 e he L, h.1]
+  rw [ho.2 e he L, h.1]
 
 theorem duties_split (t : Time) : ∃ mid : List (Model.protoOf (epbsFamily ep) E).Duty,
     (Model.protoOf (epbsFamily ep) E).duties t = (Duty.tick t :: mid) ++ [Duty.retry] :=
@@ -557,20 +553,17 @@ theorem harmless_drain {t : Time} {U : Local ep (Model.pubOf E)} (hU : OutEnv U)
     (c : (Model.protoOf (epbsFamily ep) E).Object) (hc : c.msg = m) : OwnHarmless t c := by
   rcases List.mem_append.mp hm with hm | hm
   · obtain ⟨m', hm', hx⟩ := hU _ hm
-    obtain ⟨hx, hen⟩ := (envSlot_iff _ _).mp hx
+    have hen := (envSlot_iff _ _).mp hx
     simp only at hm'
     subst hm'
-    refine ⟨fun i h => (by rw [hc] at h; cases h), fun x h => ?_,
-      fun e h L => ?_⟩
-    · rw [hc] at h; cases h; exact hx x rfl
-    · rw [hc] at h; cases h; rw [hen e rfl, ht]
+    refine ⟨fun i h => (by rw [hc] at h; cases h), fun e h L => ?_⟩
+    rw [hc] at h; cases h; rw [hen e rfl, ht]
   · obtain ⟨f, -, hf⟩ := List.mem_map.mp hm
     have h₁ := forwardCandidate_ne_item f
     have h₂ := forwardCandidate_ne_ac f
     rw [hf] at h₁ h₂
     simp only at h₁ h₂
-    exact ⟨fun i h => h₁ i (hc ▸ h), fun x h => h₂ _ (hc ▸ h),
-      fun e h => absurd (hc ▸ h) (h₂ _)⟩
+    exact ⟨fun i h => h₁ i (hc ▸ h), fun e h => absurd (hc ▸ h) (h₂ _)⟩
 
 /-- **A tick ends with every queued item blocked or stale.** The trailing `.retry` duty leaves
 only blocked items; afterwards the node records only ballots, forwarding wrappers and its own
@@ -618,7 +611,7 @@ theorem tick_tickOK (nd : CallLog.EngineNode ep E) (y : V) (t : Time)
     refine hL.recordOwn ?_ _
     obtain ⟨mc, hmc, rfl⟩ := Model.mem_gossipCandidates.mp hc
     have hm := gossip_msg _ t mc hmc
-    refine ⟨fun i h => ?_, fun x h => ?_, fun e h => ?_⟩ <;>
+    refine ⟨fun i h => ?_, fun e h => ?_⟩ <;>
       (change mc.1 = _ at h; rw [hm] at h; cases h)
 
 /-- The clock, the cleared tick flag, the queue bound and `PendingOK`, in a delivery. -/

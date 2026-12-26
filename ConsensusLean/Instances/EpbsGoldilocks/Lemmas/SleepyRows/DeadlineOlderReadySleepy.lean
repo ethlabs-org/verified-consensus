@@ -86,7 +86,7 @@ theorem deadlineOlderReady_sleepy {i k : Nat} {Q : Beacon (Fintype.card V)}
     (Finset.mem_filter.mpr ⟨Finset.mem_image_of_mem _ hvheld, hvH⟩)
   obtain rfl : v = a := hu v hvheld rfl
   -- its payload was sampled by its cast and reaches the proposal's read
-  obtain ⟨B₀, hB₀, rfl⟩ := (tally_frame_retained r.2 hv _ j hjl q hq).2 hC
+  obtain ⟨B₀, hB₀, rfl⟩ := (tally_frame_retained r.2 hv _ j q hq).2 hC
   obtain ⟨qa, hqa, hqaa, hqah⟩ := emittedAt_iff.mp hea
   exact readyPayload_erase_iff.mpr (hP.sample_ready hk (relayed_of_valid hv).1
     (hP.reader hk).gst_le (by linarith) (by linarith) (payloadSample_of_emittedFull_honestCut hv hnc

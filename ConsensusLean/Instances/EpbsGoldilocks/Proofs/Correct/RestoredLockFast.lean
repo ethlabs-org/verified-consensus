@@ -44,7 +44,7 @@ theorem restored_fast_lock_supporter {r : (epbsSystem ep V).Run} (hv : (epbsSyst
       hreg hf (max_le (by positivity) (by nlinarith)) (by linarith) le_rfl
     exact ⟨_, j, hj.trans hin, hE, path⟩
   · obtain ⟨hs, ht, -⟩ := AC.optTally_iff.mp (Family.optimistic_event hv y hq hopt)
-    rw [(tally_frame_retained r.2 hv y i hi q hq).1] at hs ht
+    rw [(tally_frame_retained r.2 hv y i q hq).1] at hs ht
     have start := (ProtocolBlocks.ts_le_iff_le_slot (Family.params (Reads.atCut r y i))
       (evtTime_nonneg hv i) q.slot).2 (by rw [hs]; rfl)
     change evtTime r i < 4 * r.1.ΔAC * q.slot + 2 * r.1.ΔAC at ht

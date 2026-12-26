@@ -876,7 +876,7 @@ theorem final_recent_lock_comparable_of_next_ballots {j s : Nat}
     exact (AC.nodeChain_iff.mp (nodeChain_atCut r y j)).1
   have hslot : (params L).slot t = s + 1 := ht ▸ slot_slotStart L s
   have hpred : (params L).slot t - 1 = s := by omega
-  have hlocks : A.locks = (Reads.atCut r y j).node.ac.locks := locks_proposalRead r hv ht he
+  have hlocks : A.locks = (Reads.atCut r y j).node.ac.locks := locks_proposalRead r hv ht
   have bound := (AC.lockSlot_iff.mp (lockSlot_proposalRead r hv ht he).1).2
   have recent := live_lock_comparable_of_counted_seed clean hreach hsub held (t := t)
   rw [hpred] at recent

@@ -185,7 +185,7 @@ private theorem supporter_target_above {r : (epbsSystem ep V).Run} (clean : Clea
   obtain rfl : C = D := hinj hC (hsub hD) (hCr.trans hDr.symm)
   refine ⟨hon, C, hD, hEC, fun early => ?_⟩
   obtain ⟨B, hB, hBr, hBs⟩ := early_cast_target_slot hv hq hqb (ht ▸ early)
-  obtain ⟨B', hB', rfl⟩ := (tally_frame_retained r.2 hv _ k hk q hq).2 hB
+  obtain ⟨B', hB', rfl⟩ := (tally_frame_retained r.2 hv _ k q hq).2 hB
   obtain rfl : B' = C := hinj (hsub hB') hC (hBr.trans hCr.symm)
   exact hBs
 

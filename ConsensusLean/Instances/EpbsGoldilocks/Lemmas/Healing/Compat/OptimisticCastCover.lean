@@ -365,7 +365,7 @@ theorem optSupporter_relayed (hv : (epbsSystem ep V).Valid r) {g z : Time}
   have hcs' : c.slot = a.slot - 1 := hcs.trans hqs
   obtain ⟨e, he, hsend, heu⟩ := pool_head_admitted hv hu
   have hqt : q'.time = r.2.cutTime (j' + 1) :=
-    (tally_frame_retained r.2 hv v₀ j' hj'l q' hq').1
+    (tally_frame_retained r.2 hv v₀ j' q' hq').1
   have hej : evtTime r e ≤ evtTime r j' := cutTime_le hv (by omega) (by omega)
   have hτ0 : evtTime r j' < 4 * r.1.ΔAC * (a.slot - 1 : Nat) + 2 * r.1.ΔAC := by
     change r.2.cutTime (j' + 1) < _
@@ -449,7 +449,7 @@ private theorem optSupporter_cover (hv : (epbsSystem ep V).Valid r)
   have hcoh := heldBlocks_coherent hv hnc
   have hinj : Set.InjOn (fun B : Beacon (Fintype.card V) => B.root) (HonestBlocks r) :=
     hcoh.1.mono honestBlocks_subset_held
-  obtain ⟨hqt, htree⟩ := tally_frame_retained r.2 hv' v₀ j' hj'l q' hq'
+  obtain ⟨hqt, htree⟩ := tally_frame_retained r.2 hv' v₀ j' q' hq'
   have hsub := store_subset_honestBlocks hv (Nat.succ_le_of_lt hj'l) hv₀
   obtain ⟨⟨B₁, hB₁, hB₁r, hB₁s, hB₁sh⟩, -, hfull⟩ :=
     (optReceipts_iff _ _ _).mp (optimistic_tally_receipts r hv hq') hk' c hc

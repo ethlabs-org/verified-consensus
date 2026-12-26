@@ -193,7 +193,7 @@ theorem emitted_target_of_deadline_at (hv : (epbsSystem ep V).Valid r) {i : Nat}
       h.target = ⟨Q.root, .pending⟩) :
     a.target = ⟨Q.root, .pending⟩ := by
   obtain ⟨q, hq, hqa, hah⟩ := emittedAt_iff.mp hE
-  obtain ⟨⟨-, hjl, -⟩, hjt, -, hle⟩ := head_cast_sends hv hq hqa
+  obtain ⟨-, hjt, -, hle⟩ := head_cast_sends hv hq hqa
   rw [hjt, has] at hle
   rcases hle.lt_or_eq with hlt | heq
   · obtain ⟨T, hT, hTr, hTs⟩ := earlyCastSlot_iff.mp (earlyCastSlot_of_valid hv) _ j q a hq hqa
@@ -201,7 +201,7 @@ theorem emitted_target_of_deadline_at (hv : (epbsSystem ep V).Valid r) {i : Nat}
     obtain ⟨s, hs⟩ : ∃ s, Q.slot = s + 1 := ⟨Q.slot - 1, by omega⟩
     have hTQ := slot_succ_tree_unique r hv hs hQ.1 hq hqa (honestAt_of_le hle hQ.2) T hT
       (hTs.trans (has.trans hs))
-    obtain ⟨T', hT', rfl⟩ := (tally_frame_retained r.2 hv _ j hjl q hq).2 hT
+    obtain ⟨T', hT', rfl⟩ := (tally_frame_retained r.2 hv _ j q hq).2 hT
     have hst := currentSlotPending_iff.mp (currentSlotPending_of_valid hv) a j hE T' hT' hTr hTs
     exact congrArg₂ Node.mk (hTr.symm.trans (congrArg (·.root) hTQ)) hst
   · exact hdl q a hq hqa has hah heq

@@ -804,10 +804,9 @@ theorem olderCastLock_from_cut {V : Type} [Fintype V] [DecidableEq V]
   · exact h
   exfalso
   obtain ⟨e, he, ht⟩ := cast_event r hv hq hb
-  have hj : j < r.2.events.length := (List.getElem?_eq_some_iff.mp he).1
   have hcut : r.2.cutTime (j + 1) = q.time := by
     simpa only [Model.Run.cutTime, he] using ht
-  have htime := (tally_frame_retained r.2 hv v j hj q' hq').1.trans hcut
+  have htime := (tally_frame_retained r.2 hv v j q' hq').1.trans hcut
   rcases Compat.confirms_iff.mp hx with ⟨hReg, -⟩ | ⟨hOpt, -⟩
   · obtain ⟨-, -, -, hq't, A, hA, -⟩ := regular_event hv v hq' hReg
     have hgate := (AC.regTally_iff.mp hA).1
@@ -1035,7 +1034,7 @@ theorem regularRead_beacon {V : Type} [Fintype V] [DecidableEq V]
     ∃ X ∈ (Reads.atCut r w (i + 1)).node.fg.tree, X.root = x.root ∧ X.slot ≤ s := by
   obtain ⟨hi, hih, hRead, hKind, hSlot, hx⟩ := regularRead_iff.mp hR
   obtain ⟨D, hD, -, hDr, -⟩ := (Confirmation.deepest_spec hx).1.1
-  obtain ⟨-, hRet⟩ := tally_frame_retained r.2 hv w i hi R hRead
+  obtain ⟨-, hRet⟩ := tally_frame_retained r.2 hv w i R hRead
   obtain ⟨X, hX, rfl⟩ := hRet hD
   refine ⟨X, hX, hDr, ?_⟩
   obtain ⟨S, hSc, -, hS⟩ := Compat.exists_score_set (D := R.heads) (P := Extends R.frame x)

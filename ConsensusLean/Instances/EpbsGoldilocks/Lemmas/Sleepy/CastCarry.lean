@@ -236,8 +236,8 @@ theorem cast_predecessor_envelope_stamp (clean : CleanRun r)
   -- the block of the ballot's frame is the one of the successor's frame
   have hcutC := emittedAt_honestCut hv hc
   have hcutA := emittedAt_honestCut hv ha
-  obtain ⟨D, hD', rfl⟩ := (tally_frame_retained r.2 hv _ i hcutC.1 Q hQ).2 hD
-  obtain ⟨B₁, hB₁, hBeq⟩ := (tally_frame_retained r.2 hv _ j hcutA.1 q hq).2 hB
+  obtain ⟨D, hD', rfl⟩ := (tally_frame_retained r.2 hv _ i Q hQ).2 hD
+  obtain ⟨B₁, hB₁, hBeq⟩ := (tally_frame_retained r.2 hv _ j q hq).2 hB
   rw [(heldBlocks_coherent hv clean.2).1.mono honestBlocks_subset_held
     (store_honest_erased hv hcutC hD').1 (hBeq ▸ (store_honest_erased hv hcutA hB₁).1)
     (hDr.trans hBr.symm)] at hbind
@@ -895,7 +895,7 @@ private theorem support_early_receipts (clean : CleanRun r) {w : V} {i : Nat}
   · have hnow : early (i + 1) := ⟨le_rfl, ((tallyRead_timing hv hi hQ).2 hk).2⟩
     obtain ⟨⟨D, hD, hDr, hDs, hP⟩, -, hf⟩ :=
       (optReceipts_iff _ _ _).mp (optimistic_tally_receipts r hv hQ) hk c hc
-    obtain ⟨B, hB, rfl⟩ := (tally_frame_retained r.2 hv w i hi Q hQ).2 hD
+    obtain ⟨B, hB, rfl⟩ := (tally_frame_retained r.2 hv w i Q hQ).2 hD
     refine ⟨B, i + 1, hnow, hB, hDr, hDs, hP, fun h => ?_⟩
     obtain ⟨P, u, hPu, Z, t, hZ, hZr, hbind⟩ := hf h
     have same {Z t} (hZ : (Z, t) ∈ (Reads.atCut r w (i + 1)).node.ac.blocks)

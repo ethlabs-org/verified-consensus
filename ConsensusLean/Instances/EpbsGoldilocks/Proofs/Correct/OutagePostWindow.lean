@@ -417,7 +417,7 @@ private theorem restored_cast_extends (clean : CleanRun r) (hfail : FaultyShort 
     have hpost := entry_envelopes_cut hv y hm _ ((entry_payload_step hv y hm).1 _ hwE)
     -- A receipt older than the emitting event was already present at its starting cut.
     have hEA : (E, w) ∈ A.envelopes := by
-      rcases (envelope_step r.2 hv y n hl).2 _ hpost with h | h
+      rcases (envelope_step r.2 hv y n).2 _ hpost with h | h
       · exact hEnv _ h
       · exact (hwCast.ne h).elim
     unfold State.targetStamp
