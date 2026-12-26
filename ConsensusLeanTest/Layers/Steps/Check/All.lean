@@ -3,6 +3,7 @@ public import ConsensusLeanTest.Layers.Steps.Check.Framed
 public import ConsensusLeanTest.Layers.Steps.Check.Nodes
 public import ConsensusLeanTest.Layers.Steps.Check.Rest
 public import ConsensusLeanTest.Layers.Steps.Check.Restart
+public import ConsensusLeanTest.Layers.Steps.Check.Walk
 public import ConsensusLeanTest.Layers.Steps.Combined.FastWeightsGlue
 public import ConsensusLeanTest.Layers.Steps.Combined.FullGlue
 public import ConsensusLeanTest.Layers.Steps.Combined.NodeWeightsGlue

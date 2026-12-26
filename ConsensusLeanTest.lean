@@ -185,6 +185,7 @@ public import ConsensusLeanTest.Layers.Steps.Check.Nodes
 public import ConsensusLeanTest.Layers.Steps.Check.Rest
 public import ConsensusLeanTest.Layers.Steps.Check.Restart
 public import ConsensusLeanTest.Layers.Steps.Check.Small
+public import ConsensusLeanTest.Layers.Steps.Check.Walk
 public import ConsensusLeanTest.Layers.Steps.Combined.FastWeights
 public import ConsensusLeanTest.Layers.Steps.Combined.FastWeightsGlue
 public import ConsensusLeanTest.Layers.Steps.Combined.Full
@@ -252,6 +253,10 @@ public import ConsensusLeanTest.Layers.Steps.TwoProposers.Obligations
 public import ConsensusLeanTest.Layers.Steps.ValidatorSet.Glue
 public import ConsensusLeanTest.Layers.Steps.ValidatorSet.Level
 public import ConsensusLeanTest.Layers.Steps.ValidatorSet.Obligations
+public import ConsensusLeanTest.Layers.Steps.Walk.Glue
+public import ConsensusLeanTest.Layers.Steps.Walk.Level
+public import ConsensusLeanTest.Layers.Steps.Walk.Obligations
+public import ConsensusLeanTest.Layers.Steps.Walk.Rule
 public import ConsensusLeanTest.Layers.Steps.Weights.Glue
 public import ConsensusLeanTest.Layers.Steps.Weights.Level
 public import ConsensusLeanTest.Layers.Steps.Weights.Obligations

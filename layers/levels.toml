@@ -126,6 +126,13 @@ obligations = ["ConsensusLeanTest.Layers.Steps.Framed.Obligations"]
 proof = ["ConsensusLeanTest.Layers.Steps.Framed.Glue"]
 features = ["finality", "limits"]
 
+[[level]]
+name = "walk"
+text = ["ConsensusLeanTest.Layers.Steps.Walk.Level"]
+obligations = ["ConsensusLeanTest.Layers.Steps.Walk.Obligations"]
+proof = ["ConsensusLeanTest.Layers.Steps.Walk.Glue"]
+features = ["walk"]
+
 [[detail]]
 level = "generic"
 modules = ["ConsensusLeanTest.Layers.Steps.Generic.Model"]
@@ -177,3 +184,7 @@ modules = ["ConsensusLeanTest.Layers.Steps.GiveUp.Rule", "ConsensusLeanTest.Laye
 [[feature]]
 name = "limits"
 modules = ["ConsensusLeanTest.Layers.Steps.Framed.Rule", "ConsensusLeanTest.Layers.Steps.Framed.Level"]
+
+[[feature]]
+name = "walk"
+modules = ["ConsensusLeanTest.Layers.Steps.Walk.Rule", "ConsensusLeanTest.Layers.Steps.Walk.Level"]
