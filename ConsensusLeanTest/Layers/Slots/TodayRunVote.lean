@@ -1,5 +1,5 @@
 module
-public import ConsensusLeanTest.Layers.Slots.TodayRunCount
+public import ConsensusLeanTest.Layers.Slots.TodayRunCheck
 public import ConsensusLeanTest.Layers.Slots.TodayRunOrder
 public import ConsensusLeanTest.Layers.Slots.TodayRunReads
 public import ConsensusLeanTest.Layers.Slots.TodayVoting
@@ -46,7 +46,7 @@ open Consensus Model Shape Blocks Goldilocks Goldilocks.AsChainShape Goldilocks.
 open Framed
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V} {S : Setup}
-  {rho : Run (compiled (goldilocks S)) E} {hn : 1 ≤ Fintype.card V}
+  {rho : Run (compiled (goldilocks S)) E} {hn : 1 ≤ Fintype.card V} {on : Bool}
 
 /-! ## Today's handlers, for locks and results -/
 
@@ -54,57 +54,91 @@ section Handlers
 
 variable {y : Fin (par E S hn).n} {A : AC.ACState (par E S hn).n} {Φ : TFrame E S hn} {t : Time}
 
+/-- Today's state once it has moved its locks and voted. In slot 0 no lock moves. -/
+noncomputable abbrev voted (S : Setup) (hn : 1 ≤ Fintype.card V) (A : AC.ACState (par E S hn).n)
+    (Φ : TFrame E S hn) (t : Time) : AC.ACState (par E S hn).n :=
+  AC.votePoint (par E S hn) (AC.voteUnlock (par E S hn) A Φ t) A ((par E S hn).slot t)
+
 omit [DecidableEq V] in
-/-- **What `try_vote` does**, with optimistic confirmation off: it waits, or it moves the locks and
-votes. In slot 0 it moves none. -/
-theorem tryVote_cases (ho : S.optimistic = false) :
+theorem voted_saved : (voted S hn A Φ t).saved = A.saved := by
+  unfold voted
+  rw [AC.votePoint_eq]
+  split <;> rfl
+
+/-- Today's state once it has taken its own vote `x`: it then checks whether it can confirm a block
+early. -/
+noncomputable abbrev ownTaken (S : Setup) (hn : 1 ≤ Fintype.card V) (A : AC.ACState (par E S hn).n)
+    (Φ : TFrame E S hn) (t : Time) (x : AC.Vote (par E S hn).n) : AC.ACState (par E S hn).n :=
+  AC.optimisticConfirmation (par E S hn) (AC.admitVote (par E S hn) (voted S hn A Φ t) t x) Φ t
+
+omit [DecidableEq V] in
+/-- **What `try_vote` does**: it waits, or it moves the locks and votes. If it is of the committee
+it also takes its own vote. -/
+theorem tryVote_cases :
     let r := AC.tryVote (par E S hn) y A Φ t
-    let L := AC.voteUnlock (par E S hn) A Φ t
-    r.1.saved = A.saved ∧ (¬ AC.VoteReady (par E S hn) L A Φ t ∧ r = (A, []) ∨
-      AC.VoteReady (par E S hn) L A Φ t ∧
-        r.1.locks = (if 0 < (par E S hn).slot t then L else A.locks) ∧
-          r.1.votedSlot = (par E S hn).slot t) := by
-  intro r L
-  by_cases h : AC.VoteReady (par E S hn) L A Φ t
+    let ready := AC.VoteReady (par E S hn) (AC.voteUnlock (par E S hn) A Φ t) A Φ t
+    ¬ ready ∧ r = (A, []) ∨ ready ∧ (r = (voted S hn A Φ t, []) ∨
+      ∃ e, e.readPoint = voted S hn A Φ t ∧ (e.msg.slot = (par E S hn).slot t ∧ e.msg.val = y) ∧
+        r = (ownTaken S hn A Φ t e.msg, [e])) := by
+  intro r ready
+  by_cases h : ready
   swap
-  · have e : r = (A, []) := AC.tryVote_wait h
-    exact ⟨by rw [e], .inl ⟨h, e⟩⟩
-  have key : ∀ R, R = AC.votePoint (par E S hn) L A ((par E S hn).slot t) →
-      R.saved = A.saved ∧ R.locks = (if 0 < (par E S hn).slot t then L else A.locks) ∧
-        R.votedSlot = (par E S hn).slot t := by
-    rintro R rfl
-    refine ⟨?_, AC.votePoint_locks .., AC.votePoint_votedSlot ..⟩
-    rw [AC.votePoint_eq]
-    split <;> rfl
-  have hR := key _ rfl
-  have : r.1.saved = A.saved ∧ r.1.locks = (if 0 < (par E S hn).slot t then L else A.locks) ∧
-      r.1.votedSlot = (par E S hn).slot t := by
-    cases hm : A.mayVote ((par E S hn).slot t) with
-    | false =>
-      have e : r = _ := AC.tryVote_silent h hm
-      rw [e]
-      exact hR
-    | true =>
-      have e : r = _ := AC.tryVote_cast h hm
-      rw [e]
-      dsimp only
-      rw [optimistic_off ho, AC.admitVote_state]
-      exact hR
-  exact ⟨this.1, .inr ⟨h, this.2⟩⟩
+  · exact .inl ⟨h, AC.tryVote_wait h⟩
+  refine .inr ⟨h, ?_⟩
+  cases hm : A.mayVote ((par E S hn).slot t) with
+  | false => exact .inl (AC.tryVote_silent h hm)
+  | true =>
+    have h1 := AC.ownVote_msg (sp := par E S hn) y (voted S hn A Φ t) Φ t
+    exact .inr ⟨_, AC.ownVote_readPoint .., ⟨congrArg AC.Vote.slot h1, congrArg AC.Vote.val h1⟩,
+      AC.tryVote_cast h hm⟩
 
 omit [DecidableEq V] in
-theorem onMessage_eq (ho : S.optimistic = false) (x : AC.Vote (par E S hn).n) :
-    AC.acOnMessage (par E S hn) y A Φ t x =
-      AC.tryVote (par E S hn) y (AC.admitVote (par E S hn) A t x) Φ t := by
-  unfold AC.acOnMessage
-  rw [optimistic_off ho]
+/-- What stays as it is when a node checks whether it can confirm a block early. -/
+theorem optConf_same : let B := AC.optimisticConfirmation (par E S hn) A Φ t
+    B.entries = A.entries ∧ B.blockStamp = A.blockStamp ∧ B.saved = A.saved ∧
+      B.votedSlot = A.votedSlot ∧ B.restartTime = A.restartTime := by
+  intro B
+  have : B = _ := AC.optimisticConfirmation_state A Φ t
+  rw [this]
+  exact ⟨rfl, rfl, rfl, rfl, rfl⟩
 
 omit [DecidableEq V] in
-theorem onBlock_eq (ho : S.optimistic = false) (B : TBlock E S hn) :
-    AC.acOnBlock (par E S hn) y A Φ t B =
-      AC.tryVote (par E S hn) y (AC.blockReceipt (par E S hn) A t B) Φ t := by
-  unfold AC.acOnBlock
-  rw [optimistic_off ho]
+/-- Taking a vote changes only the pools. -/
+theorem admit_same (x : AC.Vote (par E S hn).n) : let B := AC.admitVote (par E S hn) A t x
+    B.locks = A.locks ∧ B.blockStamp = A.blockStamp ∧ B.saved = A.saved ∧
+      B.votedSlot = A.votedSlot ∧ B.restartTime = A.restartTime := by
+  dsimp only
+  rw [AC.admitVote_state]
+  exact ⟨rfl, rfl, rfl, rfl, rfl⟩
+
+omit [DecidableEq V] in
+/-- What a look for a vote leaves as it is. -/
+theorem tryVote_same : let B := (AC.tryVote (par E S hn) y A Φ t).1
+    B.saved = A.saved ∧ B.blockStamp = A.blockStamp ∧ B.restartTime = A.restartTime := by
+  dsimp only
+  rcases tryVote_cases (y := y) (A := A) (Φ := Φ) (t := t) with
+    ⟨-, e⟩ | ⟨-, e | ⟨e, -, -, e'⟩⟩
+  · rw [e]
+    exact ⟨rfl, rfl, rfl⟩
+  · rw [e]
+    exact ⟨voted_saved, AC.votePoint_blockStamp .., AC.votePoint_restartTime ..⟩
+  · rw [e']
+    obtain ⟨-, h1, h2, -, h3⟩ := optConf_same (Φ := Φ) (t := t)
+      (A := AC.admitVote (par E S hn) (voted S hn A Φ t) t e.msg)
+    obtain ⟨-, g1, g2, -, g3⟩ := admit_same (A := voted S hn A Φ t) (t := t) e.msg
+    exact ⟨h2.trans (g2.trans voted_saved), h1.trans (g1.trans (AC.votePoint_blockStamp ..)),
+      h3.trans (g3.trans (AC.votePoint_restartTime ..))⟩
+
+omit [DecidableEq V] in
+theorem tryVote_voted (h : AC.VoteReady (par E S hn) (AC.voteUnlock (par E S hn) A Φ t) A Φ t) :
+    (AC.tryVote (par E S hn) y A Φ t).1.votedSlot = (par E S hn).slot t := by
+  rcases tryVote_cases (y := y) (A := A) (Φ := Φ) (t := t) with
+    ⟨h', -⟩ | ⟨-, e | ⟨e, -, -, e'⟩⟩
+  · exact absurd h h'
+  · rw [e]
+    exact AC.votePoint_votedSlot ..
+  · rw [e']
+    exact optConf_same.2.2.2.1.trans ((admit_same _).2.2.2.1.trans (AC.votePoint_votedSlot ..))
 
 omit [DecidableEq V] in
 /-- **What a tick does**: it votes one delay after the slot began, it counts the slot before after
@@ -159,26 +193,27 @@ theorem slot_time (S : Setup) [Fintype V] (hn : 1 ≤ Fintype.card V) (T : Nat) 
 
 variable [Ordered S rho hn]
 
-/-- What is known of today's locks stays true when a node looks for a vote. -/
-theorem LocksIn.tryVote {K : Known (Name S rho hn)} (hs : Sees S rho hn Φ K)
-    (ho : S.optimistic = false)
-    (h : ∀ s, (par E S hn).slot t = s + 1 → t ≤ time E (4 * s + 5) → LocksIn rho false s A)
-    {j : Nat} (hj : LocksIn rho false j A) :
-    LocksIn rho false j (AC.tryVote (par E S hn) y A Φ t).1 := by
-  obtain ⟨h1, ⟨-, e⟩ | ⟨hr, h2, -⟩⟩ := tryVote_cases (y := y) (A := A) (Φ := Φ) (t := t) ho
-  · rwa [e]
+/-- What is known of today's locks stays true when a node votes. -/
+theorem LocksIn.voted {K : Known (Name S rho hn)} (hs : Sees S rho hn Φ K)
+    (h : ∀ s, (par E S hn).slot t = s + 1 → t ≤ time E (4 * s + 5) → LocksIn rho on s A)
+    {j : Nat} (hj : LocksIn rho on j A)
+    (hr : t ≤ (par E S hn).ts ((par E S hn).slot t) + (par E S hn).Δ) :
+    LocksIn rho on j (voted S hn A Φ t) := by
+  have h2 : (TodayRun.voted S hn A Φ t).locks = _ := AC.votePoint_locks ..
+  have h1 : (TodayRun.voted S hn A Φ t).saved = A.saved := voted_saved
   cases hsl : (par E S hn).slot t with
   | zero =>
     rw [hsl, ite_eq_right (lt_irrefl _)] at h2
-    exact ⟨h2 ▸ hj.slot, h2 ▸ hj.expiry, h1.symm ▸ h2.symm ▸ hj.below, h2.symm ▸ hj.chain⟩
+    exact ⟨h2.symm ▸ hj.slot, h2.symm ▸ hj.expiry, h1.symm ▸ h2.symm ▸ hj.below,
+      h2.symm ▸ hj.chain⟩
   | succ s =>
     rw [ite_eq_left (by omega)] at h2
-    have ht := hr.time_le
+    have ht := hr
     rw [hsl] at ht
     have e5 := ts_time (E := E) S hn (s + 1) 1
     rw [Nat.cast_one, one_mul] at e5
     have hin := h s hsl (ht.trans (e5.trans (congrArg _ (by ring))).le)
-    refine hj.moved hs (fun i B hB => ((movesTo_vote (on := false) hs
+    refine hj.moved hs (fun i B hB => ((movesTo_vote (on := on) hs
       (AC.mergedVoteView (par E S hn) A Φ (s + 1)) s i).back B hB).1)
         (voteMove_compatible hs _ s) h1 fun l' hl' => ?_
     rw [h2, AC.voteUnlock, hsl, show (((s + 1 : Nat) : Int) - 1) = (s : Nat) by push_cast; ring,
@@ -186,20 +221,39 @@ theorem LocksIn.tryVote {K : Known (Name S rho hn)} (hs : Sees S rho hn Φ K)
     obtain ⟨l, hl, B, hB, e, -, e'⟩ := hl'
     exact ⟨l, hl, B, hB, e, e'⟩
 
+theorem LocksIn.congr {j : Nat} {A A' : AC.ACState (par E S hn).n} (h : LocksIn rho on j A)
+    (h1 : A'.locks = A.locks) (h2 : A'.saved = A.saved) : LocksIn rho on j A' :=
+  ⟨h1 ▸ h.slot, h1 ▸ h.expiry, h2.symm ▸ h1.symm ▸ h.below, h1.symm ▸ h.chain⟩
+
+/-- The same when a node looks for a vote. -/
+theorem LocksIn.tryVote {K : Known (Name S rho hn)} (hs : Sees S rho hn Φ K)
+    (ho : S.optimistic = on)
+    (h : ∀ s, (par E S hn).slot t = s + 1 → t ≤ time E (4 * s + 5) → LocksIn rho on s A)
+    {j : Nat} (hj : LocksIn rho on j A) :
+    LocksIn rho on j (AC.tryVote (par E S hn) y A Φ t).1 := by
+  rcases tryVote_cases (y := y) (A := A) (Φ := Φ) (t := t) with
+    ⟨-, e⟩ | ⟨hr, e | ⟨e, -, -, e'⟩⟩
+  · rwa [e]
+  · rw [e]
+    exact hj.voted hs h hr.time_le
+  · rw [e']
+    exact LocksIn.check ho hs ((hj.voted hs h hr.time_le).congr (admit_same _).1
+      (admit_same _).2.2.1) t
+
 end Handlers
 
-/-- What a call of the chain part leaves and what it casts, with optimistic confirmation off. -/
+/-- What a call of the chain part leaves and what it casts. -/
 @[expose] noncomputable def afterCall (y : Fin (par E S hn).n) (A : AC.ACState (par E S hn).n)
     (Φ : TFrame E S hn) (t : Time) : (goldilocksNode (par E S hn)).Call →
       AC.ACState (par E S hn).n × List (goldilocksNode (par E S hn)).Em
   | .restart => ((AC.acRestart (par E S hn) y A Φ t).1, [])
   | .proposal => (A, [])
   | .toFG => (A, [])
-  | .message x => AC.tryVote (par E S hn) y (AC.admitVote (par E S hn) A t x) Φ t
-  | .block B => AC.tryVote (par E S hn) y (AC.blockReceipt (par E S hn) A t B) Φ t
+  | .message x => AC.acOnMessage (par E S hn) y A Φ t x
+  | .block B => AC.acOnBlock (par E S hn) y A Φ t B
   | .tick => AC.acOnTick (par E S hn) y A Φ t
 
-theorem call_result (hc : Clean S rho) {y : Fin (Fintype.card V)} {k : Nat}
+theorem call_result (hc : Clean S rho on) {y : Fin (Fintype.card V)} {k : Nat}
     {ℓ : ACLabel (goldilocksNode (params (E := E) S hn))}
     (hℓ : (simTraceAt S rho hn).CallAt y k (.ac ℓ)) :
     (((simTraceAt S rho hn).state y (k + 1)).ac, ℓ.emits) =
@@ -214,8 +268,8 @@ theorem call_result (hc : Clean S rho) {y : Fin (Fintype.card V)} {k : Nat}
   | restart => rfl
   | proposal => exact Prod.ext (AC.acProposal_state ..) rfl
   | toFG => exact Prod.ext (AC.acToFG_state ..) rfl
-  | message x => exact onMessage_eq hc.optimistic x
-  | block B => exact onBlock_eq hc.optimistic B
+  | message x => rfl
+  | block B => rfl
   | tick => rfl
 
 /-! ## What is known of today's locks and results, along the run -/
@@ -226,7 +280,7 @@ variable [Ordered S rho hn] {y : Fin (Fintype.card V)} {k : Nat}
 
 omit [Ordered S rho hn] in
 /-- Some node here knows the same as an honest node. -/
-theorem exists_known (hc : Clean S rho) {i : Nat} {t : Time} (h0 : 0 ≤ t)
+theorem exists_known (hc : Clean S rho on) {i : Nat} {t : Time} (h0 : 0 ≤ t)
     (h1 : ∀ k < i, (simTraceAt S rho hn).time k ≤ t) (h2 : y ∈ honestKeysAt S rho t) :
     ∃ K, SameKnown (rho := rho) ((simTraceAt S rho hn).state y i) K := by
   obtain ⟨-, -, -, -, h3, ⟨B, hB, h4⟩, -⟩ :=
@@ -246,24 +300,20 @@ abbrev countTime (E : Env V) (j : Nat) : Time := time E (4 * j + 6)
 
 /-- What is known of the locks and results of a node before cut `k`. -/
 structure Kept (S : Setup) (rho : Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
-    [Ordered S rho hn] (y : Fin (Fintype.card V)) (k : Nat) : Prop where
+    (on : Bool) [Ordered S rho hn] (y : Fin (Fintype.card V)) (k : Nat) : Prop where
   locks : ∀ j, (∀ i < k, ∀ ℓ, (simTraceAt S rho hn).CallAt y i (.ac ℓ) → ℓ.call = .tick →
     (simTraceAt S rho hn).time i < countTime E j) →
-      LocksIn rho false j ((simTraceAt S rho hn).state y k).ac
+      LocksIn rho on j ((simTraceAt S rho hn).state y k).ac
   neg : ∀ i < 0, ((simTraceAt S rho hn).state y k).ac.saved i = none
   known : ∀ i R, ((simTraceAt S rho hn).state y k).ac.saved i = some R →
     ∃ B ∈ ((simTraceAt S rho hn).state y k).fg.tree, B.root = R
 
-theorem LocksIn.congr {j : Nat} {A A' : AC.ACState (par E S hn).n} (h : LocksIn rho false j A)
-    (h1 : A'.locks = A.locks) (h2 : A'.saved = A.saved) : LocksIn rho false j A' :=
-  ⟨h1 ▸ h.slot, h1 ▸ h.expiry, h2.symm ▸ h1.symm ▸ h.below, h1.symm ▸ h.chain⟩
-
-theorem LocksIn.mono {j j' : Nat} {A : AC.ACState (par E S hn).n} (h : LocksIn rho false j A)
-    (hj : j ≤ j') : LocksIn rho false j' A :=
+theorem LocksIn.mono {j j' : Nat} {A : AC.ACState (par E S hn).n} (h : LocksIn rho on j A)
+    (hj : j ≤ j') : LocksIn rho on j' A :=
   ⟨fun ho l hl => (h.slot ho l hl).trans_le hj, h.expiry, h.below, h.chain⟩
 
 /-- **It holds along the run.** -/
-theorem kept (hc : Clean S rho) (y : Fin (Fintype.card V)) (k : Nat) : Kept S rho hn y k := by
+theorem kept (hc : Clean S rho on) (y : Fin (Fintype.card V)) (k : Nat) : Kept S rho hn on y k := by
   induction k with
   | zero =>
     obtain ⟨f, e⟩ := ac_start (S := S) (rho := rho) (hn := hn) (y := y)
@@ -287,13 +337,13 @@ theorem kept (hc : Clean S rho) (y : Fin (Fintype.card V)) (k : Nat) : Kept S rh
       · rw [Trace.state_succ_of_not _ fun c hc => hx ⟨c, hc⟩]
     have hold : ∀ j, (∀ i < k + 1, ∀ ℓ, (simTraceAt S rho hn).CallAt y i (.ac ℓ) → ℓ.call = .tick →
         (simTraceAt S rho hn).time i < countTime E j) →
-          LocksIn rho false j ((simTraceAt S rho hn).state y k).ac :=
+          LocksIn rho on j ((simTraceAt S rho hn).state y k).ac :=
       fun j hj => ih.locks j fun i hi => hj i (hi.trans k.lt_succ_self)
     -- a call that changes no locks and no results
     have same (h1 : ((simTraceAt S rho hn).state y (k + 1)).ac.locks =
         ((simTraceAt S rho hn).state y k).ac.locks)
         (h2 : ((simTraceAt S rho hn).state y (k + 1)).ac.saved =
-          ((simTraceAt S rho hn).state y k).ac.saved) : Kept S rho hn y (k + 1) := by
+          ((simTraceAt S rho hn).state y k).ac.saved) : Kept S rho hn on y (k + 1) := by
       refine ⟨fun j hj => (hold j hj).congr h1 h2, h2 ▸ ih.neg, fun i R hR => ?_⟩
       obtain ⟨B, hB, e⟩ := ih.known i R (h2 ▸ hR)
       exact ⟨B, hsub hB, e⟩
@@ -312,25 +362,31 @@ theorem kept (hc : Clean S rho) (y : Fin (Fintype.card V)) (k : Nat) : Kept S rh
     have hs := sees hc h0 hle hy hK
     -- a node that looks for a vote
     have vote (A : AC.ACState (par E S hn).n)
-        (e1 : A.locks = ((simTraceAt S rho hn).state y k).ac.locks)
+        (e1 : ∀ j, LocksIn rho on j ((simTraceAt S rho hn).state y k).ac → LocksIn rho on j A)
         (e2 : A.saved = ((simTraceAt S rho hn).state y k).ac.saved)
         (e : ((simTraceAt S rho hn).state y (k + 1)).ac = (AC.tryVote (par E S hn) y A
           ((simTraceAt S rho hn).state y k).fg.toFrame ((simTraceAt S rho hn).time k)).1) :
-        Kept S rho hn y (k + 1) := by
-      have e3 := (tryVote_cases (y := y) (A := A) (t := (simTraceAt S rho hn).time k)
-        (Φ := ((simTraceAt S rho hn).state y k).fg.toFrame) hc.optimistic).1
+        Kept S rho hn on y (k + 1) := by
+      have e3 := (tryVote_same (y := y) (A := A) (t := (simTraceAt S rho hn).time k)
+        (Φ := ((simTraceAt S rho hn).state y k).fg.toFrame)).1
       rw [← e, e2] at e3
       refine ⟨fun j hj => ?_, e3 ▸ ih.neg, fun i R hR => ?_⟩
       · rw [e]
-        refine LocksIn.tryVote hs hc.optimistic (fun s _ ht => ?_) ((hold j hj).congr e1 e2)
-        refine (ih.locks s fun i hi ℓ _ _ => ((hle i hi).trans ht).trans_lt ?_).congr e1 e2
+        refine LocksIn.tryVote hs hc.optimistic (fun s _ ht => ?_) (e1 j (hold j hj))
+        refine e1 s (ih.locks s fun i hi ℓ _ _ => ((hle i hi).trans ht).trans_lt ?_)
         have := time_step (E := E) (4 * s + 5)
         exact (by linarith [E.ΔAC_pos] : time E (4 * s + 5) < time E (4 * s + 5 + 1))
       · obtain ⟨B, hB, e⟩ := ih.known i R (e3 ▸ hR)
         exact ⟨B, hsub hB, e⟩
     cases hcall : ℓ.call <;> rw [hcall] at h2
-    case message x => exact vote _ (by rw [AC.admitVote_state]) (by rw [AC.admitVote_state]) h2
-    case block B => exact vote (AC.blockReceipt (par E S hn) _ _ B) rfl rfl h2
+    case message x =>
+      exact vote _ (fun j hj => LocksIn.check hc.optimistic hs
+        (hj.congr (admit_same x).1 (admit_same x).2.2.1) _)
+          (optConf_same.2.2.1.trans (admit_same x).2.2.1) h2
+    case block B =>
+      exact vote _ (fun j hj => LocksIn.check hc.optimistic hs
+        (LocksIn.congr (A' := AC.blockReceipt (par E S hn) _ _ B) hj rfl rfl) _)
+          optConf_same.2.2.1 h2
     case proposal => exact same (congrArg _ h2) (congrArg _ h2)
     case toFG => exact same (congrArg _ h2) (congrArg _ h2)
     case restart =>
@@ -345,7 +401,7 @@ theorem kept (hc : Clean S rho) (y : Fin (Fintype.card V)) (k : Nat) : Kept S rh
         ⟨e, -⟩ | ⟨-, ⟨-, e⟩ | ⟨h3, h4, e⟩⟩
       · have e := h2.trans (congrArg Prod.fst e)
         exact same (congrArg _ e) (congrArg _ e)
-      · exact vote _ rfl rfl (h2.trans (congrArg Prod.fst e))
+      · exact vote _ (fun _ h => h) rfl (h2.trans (congrArg Prod.fst e))
       · -- a count
         obtain ⟨j, hj⟩ : ∃ j, (par E S hn).slot ((simTraceAt S rho hn).time k) = j + 1 :=
           Nat.exists_eq_succ_of_ne_zero (by omega)
@@ -385,7 +441,7 @@ section Committee
 variable (c Y η : Time) {y : Fin (Fintype.card V)} {k : Nat}
 
 /-- Today's committee has the size that its thresholds use. -/
-theorem committee_size (hc : Clean S rho) (s : Nat) :
+theorem committee_size (hc : Clean S rho on) (s : Nat) :
     (par E S hn).committeeSize = ((today S rho c Y η).committee s).card := by
   have h := Obligations.Growing.voteK_ncard S rho hn ⟨hc.valid, hc.signed⟩
     ((today S rho c Y η).time s 2 / (4 * E.ΔAC)).toNat
@@ -409,7 +465,7 @@ theorem committee_size (hc : Clean S rho) (s : Nat) :
     exact (Finset.card_map _).symm
 
 /-- Every vote in a pool of today's node is of a member of the committee. -/
-theorem pool_committee (hc : Clean S rho) {t : Time} (h0 : 0 ≤ t)
+theorem pool_committee (hc : Clean S rho on) {t : Time} (h0 : 0 ≤ t)
     (hy : y ∈ honestKeysAt S rho t) (hle : ∀ i < k, (simTraceAt S rho hn).time i ≤ t) {s : Nat}
     {v : AC.Vote (Fintype.card V)} (hv : v ∈ ((simTraceAt S rho hn).state y k).ac.pool s) :
     rho.key v.val ∈ (today S rho c Y η).committee s := by
@@ -477,8 +533,7 @@ omit [DecidableEq V] in
 /-- A call sets the last slot of a vote to the current one, or not at all, and a restart clears
 it. -/
 theorem afterCall_voted {y : Fin (par E S hn).n} {A : AC.ACState (par E S hn).n}
-    {Φ : TFrame E S hn} {t : Time} (ho : S.optimistic = false)
-    (c : (goldilocksNode (par E S hn)).Call) :
+    {Φ : TFrame E S hn} {t : Time} (c : (goldilocksNode (par E S hn)).Call) :
     let r := (afterCall y A Φ t c).1
     (c = .restart ∧ r.votedSlot = -1) ∨ r.restartTime = A.restartTime ∧
       (r.votedSlot = A.votedSlot ∨ r.votedSlot = (par E S hn).slot t) := by
@@ -487,17 +542,18 @@ theorem afterCall_voted {y : Fin (par E S hn).n} {A : AC.ACState (par E S hn).n}
       r.restartTime = A.restartTime ∧
         (r.votedSlot = A.votedSlot ∨ r.votedSlot = (par E S hn).slot t) := by
     dsimp only
-    refine ⟨by rw [AC.tryVote_state]; exact h1, ?_⟩
-    rcases (tryVote_cases (y := y) (A := B) (Φ := Φ) (t := t) ho).2 with ⟨-, e⟩ | ⟨-, -, e⟩
+    refine ⟨tryVote_same.2.2.trans h1, ?_⟩
+    rcases tryVote_cases (y := y) (A := B) (Φ := Φ) (t := t) with ⟨-, e⟩ | ⟨hr, -⟩
     · exact .inl (by rw [e]; exact h2)
-    · exact .inr e
+    · exact .inr (tryVote_voted hr)
   cases c with
   | restart => exact .inl ⟨rfl, rfl⟩
   | proposal => exact .inr ⟨rfl, .inl rfl⟩
   | toFG => exact .inr ⟨rfl, .inl rfl⟩
   | message x =>
-    exact .inr (key _ (by rw [AC.admitVote_state]) (by rw [AC.admitVote_state]))
-  | block B => exact .inr (key (AC.blockReceipt (par E S hn) A t B) rfl rfl)
+    exact .inr (key _ (optConf_same.2.2.2.2.trans (admit_same x).2.2.2.2)
+      (optConf_same.2.2.2.1.trans (admit_same x).2.2.2.1))
+  | block B => exact .inr (key _ optConf_same.2.2.2.2 optConf_same.2.2.2.1)
   | tick =>
     right
     change (AC.acOnTick (par E S hn) y A Φ t).1.restartTime = _ ∧ _
@@ -513,7 +569,7 @@ theorem afterCall_voted {y : Fin (par E S hn).n} {A : AC.ACState (par E S hn).n}
 omit [DecidableEq V] in
 /-- After the tick one delay into a slot, a node that takes part has voted. -/
 theorem onTick_voted {y : Fin (par E S hn).n} {A : AC.ACState (par E S hn).n}
-    {Φ : TFrame E S hn} {t : Time} (ho : S.optimistic = false)
+    {Φ : TFrame E S hn} {t : Time}
     (ht : t = (par E S hn).ts ((par E S hn).slot t) + (par E S hn).Δ)
     (hj : AC.joined (par E S hn) (afterCall y A Φ t .tick).1 t) :
     (afterCall y A Φ t .tick).1.votedSlot = (par E S hn).slot t := by
@@ -525,16 +581,16 @@ theorem onTick_voted {y : Fin (par E S hn).n} {A : AC.ACState (par E S hn).n}
     exact absurd hj h
   · exact absurd ht h.1
   · rw [e]
-    rcases (tryVote_cases (y := y) (t := t) (A := A) (Φ := Φ) ho).2 with ⟨hr, e⟩ | ⟨-, -, e⟩
+    rcases tryVote_cases (y := y) (t := t) (A := A) (Φ := Φ) with ⟨hr, e⟩ | ⟨hr, -⟩
     · rw [e]
       by_contra hne
       exact hr (AC.voteReady_at_deadline h hne ht)
-    · exact e
+    · exact tryVote_voted hr
   · have := ht.symm.trans h
     linarith
 
 /-- A node has voted in no later slot than the current one. -/
-theorem voted_le (hc : Clean S rho) (y : Fin (Fintype.card V)) (k : Nat) :
+theorem voted_le (hc : Clean S rho on) (y : Fin (Fintype.card V)) (k : Nat) :
     ((simTraceAt S rho hn).state y k).ac.votedSlot ≤
       (par E S hn).slot ((simTraceAt S rho hn).time k) := by
   induction k with
@@ -559,13 +615,13 @@ theorem voted_le (hc : Clean S rho) (y : Fin (Fintype.card V)) (k : Nat) :
     rw [h2]
     rcases afterCall_voted (y := y) (A := ((simTraceAt S rho hn).state y k).ac)
       (Φ := ((simTraceAt S rho hn).state y k).fg.toFrame) (t := (simTraceAt S rho hn).time k)
-      hc.optimistic ℓ.call with ⟨-, e⟩ | ⟨-, e | e⟩ <;> rw [e]
+      ℓ.call with ⟨-, e⟩ | ⟨-, e | e⟩ <;> rw [e]
     · omega
     · exact ih
 
 /-- **A message at the time of a tick comes after it.** So if the node takes part it has voted, one
 delay after the slot began, and no message makes it vote then. -/
-theorem voted_after_tick (hc : Clean S rho) {ℓ : ACLabel (goldilocksNode (params (E := E) S hn))}
+theorem voted_after_tick (hc : Clean S rho on) {ℓ : ACLabel (goldilocksNode (params (E := E) S hn))}
     (hℓ : (simTraceAt S rho hn).CallAt y k (.ac ℓ)) (h1 : ℓ.call ≠ .restart) (h2 : ℓ.call ≠ .tick)
     {q : Nat} (ht : (simTraceAt S rho hn).time k = time E (4 * q + 1))
     (hj : AC.joined (par E S hn) ((simTraceAt S rho hn).state y k).ac
@@ -595,7 +651,7 @@ theorem voted_after_tick (hc : Clean S rho) {ℓ : ACLabel (goldilocksNode (para
       rw [hcall', htime j le_rfl hjk.le] at h3
       dsimp only at h3
       rw [h3] at hj ⊢
-      exact (onTick_voted hc.optimistic (by
+      exact (onTick_voted (by
         have := ts_time (E := E) S hn q 1
         rw [Nat.cast_one, one_mul] at this
         rw [hsl, this, ht]) hj).trans (congrArg _ hsl)
@@ -612,7 +668,7 @@ theorem voted_after_tick (hc : Clean S rho) {ℓ : ACLabel (goldilocksNode (para
       have h3 : ((simTraceAt S rho hn).state y (i + 1)).ac = _ := congrArg Prod.fst h3
       rcases afterCall_voted (y := y) (A := ((simTraceAt S rho hn).state y i).ac)
         (Φ := ((simTraceAt S rho hn).state y i).fg.toFrame) (t := (simTraceAt S rho hn).time k)
-        hc.optimistic ℓ₂.call with ⟨hr, -⟩ | ⟨e, e'⟩
+        ℓ₂.call with ⟨hr, -⟩ | ⟨e, e'⟩
       · -- a restart comes before all else at its time
         have hti := htime i (by omega) (by omega)
         obtain ⟨u, -, hu, -, hu'⟩ := hrun.sleep_of_restart y i (hti ▸ hy) ⟨ℓ₂, hℓ₂, hr⟩
@@ -636,12 +692,12 @@ end Voted
 section Look
 
 variable [Ordered S rho hn] {c Y η : Time} {n n' : NodeState (goldilocksNode (par E S hn))}
-  {m m' : TodayCalls.State (protocol S rho hn c Y η)} {s T : Nat} {t : Time}
+  {m m' : TodayCalls.State (protocol S rho hn c Y η on)} {s T : Nat} {t : Time}
 
 /-- The last slot in which both have voted is the same, but for slot 0, in which a node here casts
 no vote. -/
 @[expose] def SameVoted (n : NodeState (goldilocksNode (par E S hn)))
-    (m : TodayCalls.State (protocol S rho hn c Y η)) : Prop :=
+    (m : TodayCalls.State (protocol S rho hn c Y η on)) : Prop :=
   ∀ s, m.voted = s + 1 ↔ n.ac.votedSlot = ((s + 1 : Nat) : Int)
 
 theorem SameLocks.congr (h : SameLocks c Y η n T m) (h1 : n'.ac.locks = n.ac.locks)
@@ -652,13 +708,13 @@ theorem SameLocks.congr (h : SameLocks c Y η n T m) (h1 : n'.ac.locks = n.ac.lo
 
 /-- **What both nodes have when they look for a vote** in slot `s + 1`. -/
 structure Looks (s : Nat) (t : Time) (n : NodeState (goldilocksNode (par E S hn)))
-    (m : TodayCalls.State (protocol S rho hn c Y η)) : Prop where
+    (m : TodayCalls.State (protocol S rho hn c Y η on)) : Prop where
   known : SameKnown n m.known
   times : SameTimes c Y η n m
   locks : SameLocks c Y η n (4 * s + 5) m
   voted : SameVoted n m
   sees : Sees S rho hn n.fg.toFrame m.known
-  locksIn : LocksIn rho false s n.ac
+  locksIn : LocksIn rho on s n.ac
   stamps : StampsGrow n.ac n.fg.toFrame
   pool : ∀ σ, ∀ v ∈ n.ac.pool σ, rho.key v.val ∈ (today S rho c Y η).committee σ
   slot : (par E S hn).slot t = s + 1
@@ -691,9 +747,11 @@ private theorem merged_committee {A : AC.ACState (par E S hn).n} {Φ : TFrame E 
   · exact hcnt hv
 
 /-- **Both move the locks to the same blocks, and one may go early exactly if the other may.** -/
-theorem Looks.settle (hc : Clean S rho) (h : Looks s t n m) (hj : AC.joined (par E S hn) n.ac t) :
+theorem Looks.settle (hc : Clean S rho on) (h : Looks s t n m)
+    (hj : AC.joined (par E S hn) n.ac t) :
     let L := AC.voteUnlock (par E S hn) n.ac n.fg.toFrame t
     SameLocks c Y η { n with ac := { n.ac with locks := L } } (4 * s + 5) (m.settle s) ∧
+      Settled s { n with ac := { n.ac with locks := L } } (m.settle s) ∧
       ((∃ Q ∈ m.open' s, ∃ H, (m.settle s).IsVoteHead s H ∧ (Q.parent = H ∨ Q.block = H)) ↔
         (AC.voterHead (par E S hn) (AC.votePoint (par E S hn) L n.ac ((par E S hn).slot t))
           n.fg.toFrame t).slot = s + 1) := by
@@ -718,7 +776,7 @@ theorem Looks.settle (hc : Clean S rho) (h : Looks s t n m) (hj : AC.joined (par
   obtain ⟨h1, h2, -⟩ := locks_move h.sees h.locks h.locksIn h.slot hv hr
     (committee_size c Y η hc s) hm (m' := m.settle s) rfl rfl
   rw [← hL] at h1 h2
-  refine ⟨h1, ?_⟩
+  refine ⟨h1, h2, ?_⟩
   have h3 := (voter_head hc (m := m.settle s)
     (n := { n with ac := { n.ac with locks := L } }) h.sees h2 h1 (by omega) h.slot hv hr
       (fun B hB => ?_) (fun B hB => ?_) h.stamps).2.2
@@ -734,37 +792,109 @@ theorem Looks.settle (hc : Clean S rho) (h : Looks s t n m) (hj : AC.joined (par
     refine this.trans ⟨fun ⟨X, hX, e⟩ => ?_, fun h => ⟨B, h, rfl⟩⟩
     exact h.sees.ok.coherent.1 hX.1 hB e ▸ hX
 
-/-- What both have after they looked for a vote in slot `s + 1`: the same locks and the same last
-vote. If today's node cast a vote, the node here has voted. -/
-@[expose] def Looked (s : Nat) (n : NodeState (goldilocksNode (par E S hn)))
+open Classical in
+/-- **A node here votes early**, if it can now: `State.tryEarly` without the check that comes
+first. -/
+@[expose] noncomputable def voteEarly {P : TodayCalls.Parts V (Name S rho hn)}
+    (m : TodayCalls.State P) (T : Nat) : TodayCalls.State P :=
+  if T % 4 = 1 ∧ m.Joined T ∧ m.voted ≠ T / 4 - 1 + 1 ∧
+    ∃ Q ∈ m.open' (T / 4 - 1), ∃ H, (m.settle (T / 4 - 1)).IsVoteHead (T / 4 - 1) H ∧
+      (Q.parent = H ∨ Q.block = H) then m.settle (T / 4 - 1) else m
+
+theorem tryEarly_check {P : TodayCalls.Parts V (Name S rho hn)} (m : TodayCalls.State P)
+    (T : Nat) : m.tryEarly T = voteEarly (m.confirm T) T := rfl
+
+/-- **When a node votes in slot `s + 1`**, the node here has just settled its vote, and the nodes
+agree. `A` is what today's node reads for the vote. -/
+structure Casts (s : Nat) (n : NodeState (goldilocksNode (par E S hn)))
+    (A : AC.ACState (par E S hn).n) (m : TodayCalls.State (protocol S rho hn c Y η on)) :
+    Prop where
+  settles : ∃ m₀ : TodayCalls.State (protocol S rho hn c Y η on), m = m₀.settle s
+  agree : Agree c Y η { n with ac := A } (4 * s + 5) m
+  settled : Settled s { n with ac := A } m
+
+/-- **What both have after they looked for a vote** in slot `s + 1`: the same locks and the same
+last vote. `A` is what today's node has when it has voted, before it takes its own vote. `r` is what
+its call leaves and what it casts. -/
+@[expose] def Looked (s : Nat) (t : Time) (y : Fin (par E S hn).n)
+    (n : NodeState (goldilocksNode (par E S hn)))
     (r : AC.ACState (par E S hn).n × List (goldilocksNode (par E S hn)).Em)
-    (m : TodayCalls.State (protocol S rho hn c Y η)) : Prop :=
-  SameLocks c Y η { n with ac := r.1 } (4 * s + 5) m ∧ SameVoted { n with ac := r.1 } m ∧
-    (r.2 ≠ [] → m.voted = s + 1)
+    (m m' : TodayCalls.State (protocol S rho hn c Y η on)) : Prop :=
+  ∃ A, (A.entries = n.ac.entries ∧ A.blockStamp = n.ac.blockStamp ∧
+      A.restartTime = n.ac.restartTime) ∧ LocksIn rho on s A ∧
+    SameLocks c Y η { n with ac := A } (4 * s + 5) m' ∧ SameVoted { n with ac := A } m' ∧
+      (∃ v l, m' = { m with voted := v, locks := l }) ∧ (r = (A, []) ∨
+        m'.voted = s + 1 ∧ Casts s n A m' ∧ ∃ e, e.readPoint = A ∧ (e.msg.slot = s + 1 ∧
+          e.msg.val = y) ∧ r = (AC.optimisticConfirmation (par E S hn) (AC.admitVote
+            (par E S hn) A t e.msg) n.fg.toFrame t, [e]))
 
 /-- Both vote, or both wait. -/
-private theorem Looks.done (hc : Clean S rho) (h : Looks s t n m) {y : Fin (par E S hn).n}
+private theorem Looks.done (hc : Clean S rho on) (h : Looks s t n m) {y : Fin (par E S hn).n}
     {C : Prop} (hC : AC.VoteReady (par E S hn)
       (AC.voteUnlock (par E S hn) n.ac n.fg.toFrame t) n.ac n.fg.toFrame t ↔ C)
     (h1 : C → m' = m.settle s) (h2 : ¬ C → m' = m) :
-    Looked s n (AC.tryVote (par E S hn) y n.ac n.fg.toFrame t) m' := by
-  obtain ⟨e, ⟨hr, e'⟩ | ⟨hr, e1, e2⟩⟩ :=
-    tryVote_cases (y := y) (A := n.ac) (Φ := n.fg.toFrame) (t := t) hc.optimistic
-  · rw [h2 (mt hC.2 hr), e']
-    exact ⟨h.locks, h.voted, fun h => absurd rfl h⟩
+    Looked s t y n (AC.tryVote (par E S hn) y n.ac n.fg.toFrame t) m m' := by
+  rcases tryVote_cases (y := y) (A := n.ac) (Φ := n.fg.toFrame) (t := t) with
+    ⟨hr, e⟩ | ⟨hr, e⟩
+  · rw [h2 (mt hC.2 hr), e]
+    exact ⟨n.ac, ⟨rfl, rfl, rfl⟩, h.locksIn, h.locks, h.voted, ⟨_, _, rfl⟩, .inl rfl⟩
+  have e1 : (TodayRun.voted S hn n.ac n.fg.toFrame t).locks = _ := AC.votePoint_locks ..
+  rw [h.slot, ite_eq_left (Nat.succ_pos s)] at e1
+  refine ⟨TodayRun.voted S hn n.ac n.fg.toFrame t, ⟨AC.votePoint_entries ..,
+    AC.votePoint_blockStamp .., AC.votePoint_restartTime ..⟩,
+      h.locksIn.voted h.sees (fun s' hs' _ => ?_) hr.time_le, ?_, ?_, ?_, ?_⟩
+  · obtain rfl : s' = s := by
+      have := h.slot.symm.trans hs'
+      omega
+    exact h.locksIn
   · rw [h1 (hC.1 hr)]
-    rw [h.slot] at e1 e2
-    rw [ite_eq_left (Nat.succ_pos s)] at e1
-    refine ⟨(h.settle hc hr.joined).1.congr e1 e rfl rfl, fun s' => ?_, fun _ => rfl⟩
-    change s + 1 = s' + 1 ↔ _
-    change _ ↔ (AC.tryVote _ _ _ _ _).1.votedSlot = _
-    rw [e2]
+    exact (h.settle hc hr.joined).1.congr e1 voted_saved rfl rfl
+  · rw [h1 (hC.1 hr)]
+    intro s'
+    change s + 1 = s' + 1 ↔ (TodayRun.voted S hn n.ac n.fg.toFrame t).votedSlot = _
+    have e2 : (TodayRun.voted S hn n.ac n.fg.toFrame t).votedSlot = _ :=
+      AC.votePoint_votedSlot ..
+    rw [e2, h.slot]
     omega
+  · rw [h1 (hC.1 hr)]
+    exact ⟨_, _, rfl⟩
+  · refine e.imp_right fun ⟨e, hA, he, hr'⟩ => ⟨?_, ?_, e, hA, ⟨he.1.trans h.slot, he.2⟩, hr'⟩
+    · rw [h1 (hC.1 hr)]
+      rfl
+    · obtain ⟨q1, q2, -⟩ := h.settle hc hr.joined
+      rw [h1 (hC.1 hr)]
+      refine ⟨⟨m, rfl⟩, ⟨⟨h.known.chains, h.known.root, h.known.justified, h.known.greatest⟩,
+        ⟨?_, ?_, ?_, ?_⟩, q1.congr e1 voted_saved rfl rfl⟩, ?_⟩
+      · dsimp only
+        rw [show (TodayRun.voted S hn n.ac n.fg.toFrame t).entries = _ from
+          AC.votePoint_entries _ _ _]
+        exact h.times.votes
+      · dsimp only
+        rw [show (TodayRun.voted S hn n.ac n.fg.toFrame t).blockStamp = _ from
+          AC.votePoint_blockStamp _ _ _]
+        exact h.times.came
+      · dsimp only
+        rw [show (TodayRun.voted S hn n.ac n.fg.toFrame t).restartTime = _ from
+          AC.votePoint_restartTime _ _ _]
+        exact h.times.since
+      · intro s'
+        change s + 1 = s' + 1 ↔ (TodayRun.voted S hn n.ac n.fg.toFrame t).votedSlot = _
+        rw [show (TodayRun.voted S hn n.ac n.fg.toFrame t).votedSlot = _ from
+          AC.votePoint_votedSlot _ _ _, h.slot]
+        omega
+      · obtain ⟨g1, g2, g3⟩ := q2
+        refine ⟨fun l hl => g1 l ?_, g2, fun t' => ?_⟩
+        · rw [show ({ n with ac := TodayRun.voted S hn n.ac n.fg.toFrame t } :
+            NodeState _).ac.locks = _ from e1] at hl
+          exact hl
+        · rw [show ({ n with ac := TodayRun.voted S hn n.ac n.fg.toFrame t } :
+            NodeState _).ac.locks = _ from e1]
+          exact g3 t'
 
 /-- **Before the tick** one delay into the slot, a call makes both vote, or neither. -/
-theorem Looks.early (hc : Clean S rho) (h : Looks s t n m) (y : Fin (par E S hn).n)
+theorem Looks.early (hc : Clean S rho on) (h : Looks s t n m) (y : Fin (par E S hn).n)
     (hw : Within E (4 * s + 5) t) :
-    Looked s n (AC.tryVote (par E S hn) y n.ac n.fg.toFrame t) (m.tryEarly (4 * s + 5)) := by
+    Looked s t y n (AC.tryVote (par E S hn) y n.ac n.fg.toFrame t) m (voteEarly m (4 * s + 5)) := by
   classical
   have h4 : (4 * s + 5) / 4 - 1 = s := by omega
   have ht : t < (par E S hn).ts ((par E S hn).slot t) + (par E S hn).Δ := by
@@ -782,7 +912,7 @@ theorem Looks.early (hc : Clean S rho) (h : Looks s t n m) (y : Fin (par E S hn)
     rw [AC.voteReady_iff, AC.headReady_iff, hvo, hj]
     constructor
     · rintro ⟨q1, q2, -, q4⟩
-      refine ⟨by omega, q1, q2, (h.settle hc q1).2.2 ?_⟩
+      refine ⟨by omega, q1, q2, (h.settle hc q1).2.2.2 ?_⟩
       by_contra hne
       exact q4 ⟨ht, .inr (by rw [h.slot] at hne ⊢; exact hne)⟩
     · rintro ⟨-, q1, q2, q3⟩
@@ -791,19 +921,19 @@ theorem Looks.early (hc : Clean S rho) (h : Looks s t n m) (y : Fin (par E S hn)
       · rw [h.slot] at q
         omega
       · refine q ?_
-        have := (h.settle hc q1).2.1 q3
+        have := (h.settle hc q1).2.2.1 q3
         exact this.trans h.slot.symm
-  · rw [TodayCalls.tryEarly_off]
+  · unfold voteEarly
     rw [h4]
     exact ite_eq_left hC
-  · rw [TodayCalls.tryEarly_off]
+  · unfold voteEarly
     rw [h4]
     exact ite_eq_right hC
 
 /-- **At the tick** one delay into the slot, both vote if they have not yet. -/
-theorem Looks.deadline (hc : Clean S rho) (h : Looks s t n m) (y : Fin (par E S hn).n)
+theorem Looks.deadline (hc : Clean S rho on) (h : Looks s t n m) (y : Fin (par E S hn).n)
     (ht : t = time E (4 * s + 5)) :
-    Looked s n (AC.tryVote (par E S hn) y n.ac n.fg.toFrame t) (m.act (4 * s + 5)) := by
+    Looked s t y n (AC.tryVote (par E S hn) y n.ac n.fg.toFrame t) m (m.act (4 * s + 5)) := by
   classical
   have h4 : (4 * s + 5) / 4 - 1 = s := by omega
   have h5 : (4 * s + 5) / 4 = s + 1 := by omega

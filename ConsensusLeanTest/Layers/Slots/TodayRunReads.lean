@@ -267,6 +267,12 @@ theorem backers_iff {d t : Nat} (hh : Holds S rho hn n (4 * s + d)) (hk : SameKn
       exact this ▸ hv
     · exact (hm.came _ h2 h3 _ hj).2 (hh.stamps R hR).1
 
+/-- The votes that a node has are in the pool of today's node. -/
+theorem members_had {d t : Nat} (hh : Holds S rho hn n T) (hm : SameTimes c W η n m) {x : V}
+    {X : Name S rho hn} (h : (x, X) ∈ (m.had s d t).resolved) :
+    (⟨rho.ownKey x, s, X.root⟩ : Vote (Fintype.card V)) ∈ n.ac.pool s :=
+  ((votes_iff hh hm _ x X).1 h.1).1
+
 /-- **What a node has when it counts**: the votes that `getConfirmation` reads. -/
 theorem view_count (hh : Holds S rho hn n (4 * s + 6)) (hk : SameKnown n m.known)
     (hm : SameTimes c W η n m) (hj : m.since ≤ 4 * s) {t t' : Nat} :

@@ -1,5 +1,6 @@
 module
 public import ConsensusLeanTest.Layers.Slots.TodayRunCount
+public import ConsensusLeanTest.Layers.Slots.TodayRunReads
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Confirmation
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.FastExpiry
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Basic
@@ -91,6 +92,8 @@ end Depth
 
 section Check
 
+section On
+
 variable {m : TodayCalls.State (protocol S rho hn c Y η true)} {j : Nat}
 
 theorem LocksIn.any {A : AC.ACState (par E S hn).n} {i i' : Nat} (h : LocksIn rho true i A) :
@@ -176,6 +179,44 @@ theorem pick_same (ho : S.optimistic = true) (hs : Sees S rho hn n.fg.toFrame m.
     | none => rfl
     | some B => exact absurd ⟨_, (hd _).2 ⟨B, hB, rfl⟩⟩ hex
 
+omit [DecidableEq V] in
+theorem optConf_saved (A : AC.ACState (par E S hn).n) (Φ : TFrame E S hn) (t : Time) :
+    (AC.optimisticConfirmation (par E S hn) A Φ t).saved = A.saved := by
+  rw [AC.optimisticConfirmation_state]
+
+omit [DecidableEq V] in
+/-- The locks of today's node once it has confirmed `B` early. -/
+theorem optConf_locks {A : AC.ACState (par E S hn).n} {Φ : TFrame E S hn} {B : TBlock E S hn}
+    (h : AC.optimisticSelect (par E S hn) A Φ t = some B) :
+    (AC.optimisticConfirmation (par E S hn) A Φ t).locks = AC.liveLocks (par E S hn) (A.locks ∪
+      {⟨B.root, (par E S hn).slot t, true, AC.fastExpiry (par E S hn) A.locks Φ t
+        ((par E S hn).slot t)⟩}) Φ t := by
+  refine (AC.optimisticConfirmation_locks_of_some h).trans ?_
+  unfold AC.addLocks
+  refine congrArg (fun L => AC.liveLocks _ (A.locks ∪ L) _ _) (Set.ext fun l => ?_)
+  exact ⟨fun ⟨p, hp, hl⟩ => by cases hp; exact hl, fun hl => ⟨_, rfl, hl⟩⟩
+
+/-- **What is known of today's locks stays true** when a node checks whether it can confirm a block
+early. -/
+theorem LocksIn.check {on : Bool} (ho : S.optimistic = on) {Φ : TFrame E S hn}
+    {K : Known (Name S rho hn)} (hs : Sees S rho hn Φ K) {A : AC.ACState (par E S hn).n} {i : Nat}
+    (h : LocksIn rho on i A) (t : Time) :
+    LocksIn rho on i (AC.optimisticConfirmation (par E S hn) A Φ t) := by
+  cases on with
+  | false => rwa [optimistic_off ho]
+  | true =>
+    cases hsel : AC.optimisticSelect (par E S hn) A Φ t with
+    | none =>
+      have hAl := AC.optimisticConfirmation_locks_of_none hsel
+      exact ⟨nofun, hAl.symm ▸ h.expiry, nofun, hAl.symm ▸ h.chain⟩
+    | some B =>
+      refine h.added hs ?_ ?_ (optConf_locks hsel) le_rfl nofun nofun nofun
+      · rintro _ rfl
+        exact ⟨AC.fastExpiry_le .., B, AC.optimisticSelect_mem_tree hsel, rfl,
+          AC.optimisticSelect_not_conflicts hsel⟩
+      · rintro _ rfl _ rfl
+        exact .inl le_rfl
+
 /-- **Both nodes keep the same locks when they check** whether they can confirm a block early. -/
 theorem locks_check (ho : S.optimistic = true) (hs : Sees S rho hn n.fg.toFrame m.known)
     (hT : (T - 1) / 4 = j + 1) (h : SameLocks c Y η n T m) {i : Nat}
@@ -192,13 +233,11 @@ theorem locks_check (ho : S.optimistic = true) (hs : Sees S rho hn n.fg.toFrame 
     let l : Node.LockState (Name S rho hn) := Optimistic.check (addsUp S.k S.c)
       (fun _ A => A.ncard) (fun _ => ↑C) Name.root m.locks m.limits (j + 1) L
     let m' : TodayCalls.State (protocol S rho hn c Y η true) := { m with locks := l }
-    SameLocks c Y η { n with ac := A' } T m' ∧ LocksIn rho true i A' := by
+    SameLocks c Y η { n with ac := A' } T m' := by
   classical
   intro A' l m'
   have hpick := pick_same ho hs hT h hin ht hj hlt hfin hb hres hC hpos hm
-  have hsaved : A'.saved = n.ac.saved := by
-    change (AC.optimisticConfirmation (par E S hn) n.ac n.fg.toFrame t).saved = _
-    rw [AC.optimisticConfirmation_state]
+  have hsaved : A'.saved = n.ac.saved := optConf_saved ..
   cases hsel : AC.optimisticSelect (par E S hn) n.ac n.fg.toFrame t with
   | none =>
     have hAl : A'.locks = n.ac.locks := AC.optimisticConfirmation_locks_of_none hsel
@@ -208,7 +247,7 @@ theorem locks_check (ho : S.optimistic = true) (hs : Sees S rho hn n.fg.toFrame 
       rw [hpick, hsel]
       rfl
     rw [hm']
-    refine ⟨⟨?_, ?_, h.passed, ?_⟩, nofun, hAl ▸ hin.expiry, nofun, hAl ▸ hin.chain⟩
+    refine ⟨?_, ?_, h.passed, ?_⟩
     · exact fun i L h1 h2 h3 => (h.fast i L h1 h2 h3).trans (by rw [hAl])
     · intro i x D h1 h2 h3
       change _ ↔ ∃ D', _ ∧ _ ∈ A'.locks
@@ -225,11 +264,8 @@ theorem locks_check (ho : S.optimistic = true) (hs : Sees S rho hn n.fg.toFrame 
     let new : Chain.Lock (Name S rho hn) := ⟨"fast", ⟨B.root⟩, e⟩
     have hAl : A'.locks = AC.liveLocks (par E S hn)
         (n.ac.locks ∪ {⟨B.root, j + 1, true, e⟩}) n.fg.toFrame t := by
-      refine (AC.optimisticConfirmation_locks_of_some hsel).trans ?_
-      unfold AC.addLocks
-      rw [ht]
-      refine congrArg (fun L => AC.liveLocks _ (n.ac.locks ∪ L) _ _) (Set.ext fun l => ?_)
-      exact ⟨fun ⟨p, hp, hl⟩ => by cases hp; exact hl, fun hl => ⟨_, rfl, hl⟩⟩
+      have := optConf_locks hsel
+      rwa [ht] at this
     have hm' : Node.LockState.locks m'.locks = (fun x => (x.1, m.limits.pull x.2 x.2)) ''
         ({x ∈ Node.LockState.locks m.locks | j < x.2.last} ∪ {(j + 1, new)}) := by
       change Node.LockState.locks (Optimistic.check _ _ _ _ _ _ _ _) = _
@@ -280,11 +316,11 @@ theorem locks_check (ho : S.optimistic = true) (hs : Sees S rho hn n.fg.toFrame 
         rw [hsaved]
         exact h.results i hi
     have hg := movesTo_viable hs
-    refine ⟨h₁.moved hs (fun _ => hg) (mv := fun _ L => m.limits.pull L L) rfl
+    refine h₁.moved hs (fun _ => hg) (mv := fun _ L => m.limits.pull L L) rfl
       (fun i L' => ?_) (fun l' => ?_) (fun _ _ => rfl) (fun _ L₀ hr => ⟨ite_eq_left hr,
         fun B hB e => pull_block hs hg (fun _ _ h => h) hB e fun A hA hAB => iff_of_true (.inr hA)
           (.inr (e ▸ (hs.le A hA.1 B hB).2 hAB))⟩) (fun _ L₀ hr => pull_passed _ hr)
-        (fun i hi => ?_), ?_⟩
+        (fun i hi => ?_)
     · rw [hT, hm']
       constructor
       · rintro ⟨⟨i, L⟩, hL, e'⟩
@@ -301,11 +337,93 @@ theorem locks_check (ho : S.optimistic = true) (hs : Sees S rho hn n.fg.toFrame 
       exact Iff.rfl
     · rw [hr']
       exact h₁.results i hi
-    · refine hin.added hs ?_ ?_ hAl le_rfl nofun nofun nofun
-      · rintro _ rfl
-        exact ⟨AC.fastExpiry_le .., B, hB, rfl, AC.optimisticSelect_not_conflicts hsel⟩
-      · rintro _ rfl _ rfl
-        exact .inl le_rfl
+
+end On
+
+variable {on : Bool} {m : TodayCalls.State (protocol S rho hn c Y η on)}
+
+/-- **Both nodes keep the same locks when they check whether they can confirm a block early**, with
+either setting of the switch, and at any time. -/
+theorem check_same (hc : Clean S rho on) (h0 : 0 ≤ t) (hw : Within E T t)
+    (hk : SameKnown n m.known) (hm : SameTimes c Y η n m) (hs : Sees S rho hn n.fg.toFrame m.known)
+    (hh : AC.joined (par E S hn) n.ac t → Holds S rho hn n T)
+    (hp : ∀ σ, ∀ v ∈ n.ac.pool σ, rho.key v.val ∈ (today S rho c Y η).committee σ)
+    (hC : ∀ σ, (par E S hn).committeeSize = ((today S rho c Y η).committee σ).card)
+    (h : SameLocks c Y η n T m) {i : Nat} (hin : LocksIn rho on i n.ac) :
+    SameLocks c Y η { n with ac := AC.optimisticConfirmation (par E S hn) n.ac n.fg.toFrame t } T
+      (m.confirm T) := by
+  classical
+  cases on with
+  | false =>
+    rw [optimistic_off hc.optimistic]
+    have : m.confirm T = m := by
+      unfold TodayCalls.State.confirm
+      rfl
+    rwa [this]
+  | true =>
+    have hsl : (par E S hn).slot t = (T - 1) / 4 := hw.slot h0
+    let l : Node.LockState (Name S rho hn) := Optimistic.check (addsUp S.k S.c)
+      (fun _ A => A.ncard) (fun s => ↑((today S rho c Y η).committee s)) Name.root m.locks m.limits
+        (T / 4) (m.had (T / 4) (T % 4) T)
+    have hconf : m.confirm T =
+        if (T % 4 = 1 ∨ T % 4 = 2) ∧ m.Joined T then { m with locks := l } else m := rfl
+    by_cases hgo : (T % 4 = 1 ∨ T % 4 = 2) ∧ m.Joined T
+    · obtain ⟨hd, hJ⟩ := id hgo
+      obtain ⟨j, hj⟩ : ∃ j, T / 4 = j + 1 := Nat.exists_eq_succ_of_ne_zero (by
+        have := hJ.1
+        omega)
+      have ht : (par E S hn).slot t = j + 1 := by omega
+      have hjoin := (joined_iff hm ht hj).1 hJ
+      obtain ⟨d, rfl⟩ : ∃ d, T = 4 * (j + 1) + d := ⟨T % 4, by omega⟩
+      have hd' : (4 * (j + 1) + d) % 4 = d := by omega
+      have hsince : m.since < 4 * (j + 1) + d := by
+        have := hJ.2
+        omega
+      rw [hconf, ite_eq_left hgo]
+      dsimp only [l]
+      rw [hj, hd']
+      have hcard := hC (j + 1)
+      refine locks_check hc.optimistic hs (by omega) h hin ht hjoin ?_ ?_
+        (fun B hB x => backers_iff (hh hjoin) hk hm hsince hs.le hB x) (fun x X hX => hX.2.1.1)
+          hcard ?_ fun x X hX => ?_
+      · have h1 := hw.2.trans_le (time_le (show 4 * (j + 1) + d ≤ 4 * (j + 1) + 2 by omega))
+        have h2 := ts_eq (S := S) (hn := hn) (E := E) (j + 1) 2
+        exact h1.trans_eq h2.symm
+      · obtain ⟨_, hv⟩ := blocksValid (hn := hn) hc
+        exact hv.finite
+      · have := hc.many rfl
+        change S.vote.committeeSize (pubOf E) = _ at hcard
+        omega
+      · have := members_had (hh hjoin) hm hX
+        rw [← rho.key.apply_symm_apply x]
+        exact hp _ _ this
+    · rw [hconf, ite_eq_right hgo]
+      have hsel : AC.optimisticSelect (par E S hn) n.ac n.fg.toFrame t = none := by
+        by_contra hne
+        obtain ⟨B, hB⟩ := Option.ne_none_iff_exists'.1 hne
+        have h1 := AC.optimisticSelect_joined hB
+        have h2 := AC.optimisticSelect_time_lt hB
+        have h3 : (par E S hn).slot t ≠ 0 := fun e => by
+          unfold AC.optimisticSelect at hB
+          dsimp only at hB
+          rw [ite_eq_left (.inr (.inl e))] at hB
+          cases hB
+        obtain ⟨j, hj⟩ := Nat.exists_eq_succ_of_ne_zero h3
+        have h4 := ts_eq (S := S) (hn := hn) (E := E) ((par E S hn).slot t) 2
+        have h5 := hw.le_iff.2 (h2.trans_eq h4)
+        have h6 : T ≤ 4 * ((T - 1) / 4) + 2 := hsl ▸ h5
+        have h7 : T / 4 = j + 1 := by omega
+        exact hgo ⟨by omega, (joined_iff hm hj h7).2 h1⟩
+      have hAl := AC.optimisticConfirmation_locks_of_none hsel
+      refine ⟨fun i L h1 h2 h3 => (h.fast i L h1 h2 h3).trans (by rw [hAl]), ?_, h.passed, ?_⟩
+      · intro i x D h1 h2 h3
+        change _ ↔ ∃ D', _ ∧ _ ∈ (AC.optimisticConfirmation _ _ _ _).locks
+        rw [hAl]
+        exact h.slow i x D h1 h2 h3
+      · intro i hi
+        change _ = ((AC.optimisticConfirmation _ _ _ _).saved i).map _
+        rw [optConf_saved]
+        exact h.results i hi
 
 end Check
 

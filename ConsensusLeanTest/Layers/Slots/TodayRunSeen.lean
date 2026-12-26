@@ -169,7 +169,7 @@ private theorem Pools.foldl {t₀ t : Time} (h0 : 0 ≤ t₀) (ht : t₀ ≤ t) 
   | nil => exact fun h => h
   | cons v l ih => exact fun h => ih (h.admit h0 ht v)
 
-private theorem Pools.congr {A A' : ACState sp.n} {t : Time} (h : Pools A t)
+theorem Pools.congr {A A' : ACState sp.n} {t : Time} (h : Pools A t)
     (e : A'.entries = A.entries) : Pools A' t := by
   unfold Pools ACState.pool
   rw [e]

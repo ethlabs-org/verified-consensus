@@ -71,9 +71,17 @@ theorem record_step (hc : Clean S rho) (y : Fin (Fintype.card V)) (k : Nat) :
   dsimp only at h2
   cases hcall : ℓ.call <;> rw [hcall] at h2
   case message x =>
-    exact .inl ((congrArg _ h2).trans ((tryVote_record hc.optimistic).trans
-      (by rw [AC.admitVote_state])))
-  case block B => exact .inl ((congrArg _ h2).trans (tryVote_record hc.optimistic))
+    refine .inl ((congrArg _ h2).trans ?_)
+    change (AC.tryVote _ y
+      (AC.optimisticConfirmation _ (AC.admitVote _ _ _ x) _ _) _ _).1.latestConfirmed = _
+    rw [optimistic_off hc.optimistic]
+    exact (tryVote_record hc.optimistic).trans (by rw [AC.admitVote_state])
+  case block B =>
+    refine .inl ((congrArg _ h2).trans ?_)
+    change (AC.tryVote _ y
+      (AC.optimisticConfirmation _ (AC.blockReceipt _ _ _ B) _ _) _ _).1.latestConfirmed = _
+    rw [optimistic_off hc.optimistic]
+    exact tryVote_record hc.optimistic
   case proposal => exact .inl (congrArg _ h2)
   case toFG => exact .inl (congrArg _ h2)
   case restart => exact .inl (by rw [h2]; rfl)

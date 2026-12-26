@@ -29,7 +29,7 @@ namespace Consensus.Layers.Slots.TodayRun
 open Consensus Model Shape Blocks Goldilocks Goldilocks.AsChainShape Goldilocks.Simulation
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V} {S : Setup}
-  {rho : Run (compiled (goldilocks S)) E} {hn : 1 ≤ Fintype.card V}
+  {rho : Run (compiled (goldilocks S)) E} {hn : 1 ≤ Fintype.card V} {on : Bool}
 
 /-! ## The nodes that are up -/
 
@@ -55,7 +55,7 @@ theorem restart_of_callsOf {v : V} {k : Nat}
   · cases h
 
 /-- A node that is awake at the tick before and until `t` does not restart in between. -/
-theorem no_restart (hc : Clean S rho) {v : V} {k : Nat} {t : Time}
+theorem no_restart (hc : Clean S rho on) {v : V} {k : Nat} {t : Time}
     (hr : (simTraceAt S rho hn).RestartAt (rho.ownKey v) k) (h0 : 0 ≤ t)
     (ht : t < (simTraceAt S rho hn).time k)
     (ha : ∀ u, t ≤ u → u < (simTraceAt S rho hn).time k → E.awake v u = true) : False := by
@@ -78,9 +78,9 @@ theorem no_restart (hc : Clean S rho) {v : V} {k : Nat} {t : Time}
   exact absurd (simTraceAt_time_mono S rho hn hc.valid (not_lt.1 hle)) (not_le.2 (h2.trans_lt ht))
 
 /-- **The same nodes are up.** -/
-theorem upTo_eq [Ordered S rho hn] (c W η : Time) (hc : Clean S rho) {s d : Nat}
+theorem upTo_eq [Ordered S rho hn] (c W η : Time) (hc : Clean S rho on) {s d : Nat}
     (hz : (today S rho c W η).time s d ≤ rho.horizon) :
-    (run S rho hn c W η).upTo s d = (today S rho c W η).up s d := by
+    (run S rho hn c W η on).upTo s d = (today S rho c W η).up s d := by
   have hv : rho.ExecutionValid := ⟨hc.valid, hc.signed⟩
   change time E (4 * s + d) ≤ rho.horizon at hz
   ext v
@@ -141,15 +141,15 @@ variable [Ordered S rho hn] {c W η : Time} {v : V}
 
 /-- **All that a state has came in a call** of one of the first `T` steps, and a vote came while its
 slot was this one or the last. Only genesis was there from the start. -/
-private structure From (r : TodayCalls.Run (protocol S rho hn c W η)) (v : V) (T : Nat)
-    (m : TodayCalls.State (protocol S rho hn c W η)) : Prop where
+private structure From (r : TodayCalls.Run (protocol S rho hn c W η on)) (v : V) (T : Nat)
+    (m : TodayCalls.State (protocol S rho hn c W η on)) : Prop where
   votes : ∀ s x X T', ((x, X), T') ∈ m.votes s → ∃ t < T, .vote s x X ∈ r.step v t ∧
     (s = t / 4 ∨ s + 1 = t / 4)
   bot : ⊥ ∈ m.known.chains
   chains : ∀ b ∈ m.known.chains, b = ⊥ ∨ ∃ t < T, .block b ∈ r.step v t
 
-variable {r : TodayCalls.Run (protocol S rho hn c W η)} {T : Nat}
-  {m : TodayCalls.State (protocol S rho hn c W η)}
+variable {r : TodayCalls.Run (protocol S rho hn c W η on)} {T : Nat}
+  {m : TodayCalls.State (protocol S rho hn c W η on)}
 
 private theorem From.early (h : From r v T m) (T' : Nat) : From r v T (m.tryEarly T') := by
   obtain ⟨u, l, e⟩ := tryEarly_eq m T'
@@ -237,7 +237,7 @@ private def Sent (S : Setup) (rho : Run (compiled (goldilocks S)) E) (c W η : T
 omit [Ordered S rho hn] in
 /-- **A vote that a node processes** while its slot was this one or the last, the node has sent, or
 two others of the same sender. -/
-private theorem processed (hc : Clean S rho) {k s : Nat} {x : V} {X : Nat}
+private theorem processed (hc : Clean S rho on) {k s : Nat} {x : V} {X : Nat}
     {ℓ : ACLabel (goldilocksNode (params (E := E) S hn))}
     (hℓ : (simTraceAt S rho hn).CallAt (rho.ownKey v) k (.ac ℓ)) (hr : ℓ.call ≠ .restart)
     (hm : ℓ.call = .message ⟨rho.ownKey x, s, X⟩ ∨ ∃ e ∈ ℓ.emits, e.msg = ⟨rho.ownKey x, s, X⟩)
@@ -294,8 +294,8 @@ private theorem processed (hc : Clean S rho) {k s : Nat} {x : V} {X : Nat}
     exact .inr ⟨Y, Z, fun h => hne (h ▸ rfl), sent Y (hsub hy), sent Z (hsub hz)⟩
 
 /-- **A vote that a node has**, it has sent before, or two others of the same sender. -/
-private theorem vote_sent (hc : Clean S rho) {s t : Nat} {x : V} {X : Name S rho hn}
-    (h : .vote s x X ∈ (run S rho hn c W η).step v t) (hs : s = t / 4 ∨ s + 1 = t / 4) :
+private theorem vote_sent (hc : Clean S rho on) {s t : Nat} {x : V} {X : Name S rho hn}
+    (h : .vote s x X ∈ (run S rho hn c W η on).step v t) (hs : s = t / 4 ∨ s + 1 = t / 4) :
     Sent S rho c W η v (time E (t + 1)) s x X.root ∨
       ∃ Y Z, Y ≠ Z ∧ Sent S rho c W η v (time E (t + 1)) s x Y ∧
         Sent S rho c W η v (time E (t + 1)) s x Z := by
@@ -347,7 +347,7 @@ private theorem vote_sent (hc : Clean S rho) {s t : Nat} {x : V} {X : Name S rho
 
 /-- **A block that comes to a node** is one that the engine's node accepts in that step. -/
 theorem block_accepted {t : Nat} {b : Name S rho hn}
-    (h : .block b ∈ (run S rho hn c W η).step v t) :
+    (h : .block b ∈ (run S rho hn c W η on).step v t) :
     ∃ B k, (simTraceAt S rho hn).AcceptAt (rho.ownKey v) k B ∧ B.root = b.root ∧
       (simTraceAt S rho hn).time k ≤ time E (t + 1) := by
   rcases List.mem_append.1 h with h | h
@@ -377,8 +377,8 @@ theorem block_accepted {t : Nat} {b : Name S rho hn}
     · cases hk
 
 /-- **A block that a node has taken**, it has handed on before, or all have it from the start. -/
-private theorem block_sent (hc : Clean S rho) {t : Nat} {b : Name S rho hn}
-    (h : .block b ∈ (run S rho hn c W η).step v t) :
+private theorem block_sent (hc : Clean S rho on) {t : Nat} {b : Name S rho hn}
+    (h : .block b ∈ (run S rho hn c W η on).step v t) :
     (∀ u t', rho.point.HonestAt u t' → b.root ∈ (today S rho c W η).taken u t') ∨
       ∃ m, ∃ t₀ ≤ time E (t + 1), (today S rho c W η).brings m b.root ∧
         (today S rho c W η).log.sent v m t₀ ∧ rho.point.HonestAt v t₀ := by
@@ -393,9 +393,9 @@ private theorem block_sent (hc : Clean S rho) {t : Nat} {b : Name S rho hn}
 /-! ## What a node that is up has -/
 
 /-- **A node that is up reads what the world says of it.** -/
-theorem reads_world (hc : Clean S rho) {s d : Nat} (h1 : 1 ≤ d) (h6 : d ≤ 6)
+theorem reads_world (hc : Clean S rho on) {s d : Nat} (h1 : 1 ≤ d) (h6 : d ≤ 6)
     (hz : (today S rho c W η).time s d ≤ rho.horizon) (hu : v ∈ (today S rho c W η).up s d) :
-    let m := (run S rho hn c W η).state v (4 * s + d)
+    let m := (run S rho hn c W η on).state v (4 * s + d)
     (∀ x X, (x, X) ∈ Layers.Node.by' (m.votes s) (4 * s + 6) ↔
       (x, X.root) ∈ (today S rho c W η).seen v s d) ∧
     (∀ a, a ∈ m.known.chains ↔
@@ -432,7 +432,7 @@ theorem reads_world (hc : Clean S rho) {s d : Nat} (h1 : 1 ≤ d) (h6 : d ≤ 6)
         rw [h] at hu1
         exact hu1.le)
   obtain ⟨p, l, q, e⟩ := act_eq (beforeAct S rho hn c W η v (4 * s + D + 1)) (4 * s + D + 1)
-  have hs : (run S rho hn c W η).state v (4 * s + D + 1) =
+  have hs : (run S rho hn c W η on).state v (4 * s + D + 1) =
       (beforeAct S rho hn c W η v (4 * s + D + 1)).act (4 * s + D + 1) := state_up hup
   intro m
   have hm : m = _ := hs.trans e
@@ -457,18 +457,18 @@ theorem reads_world (hc : Clean S rho) {s d : Nat} (h1 : 1 ≤ d) (h6 : d ≤ 6)
 end Source
 
 /-- **A good slot of the world is a good slot of the run.** -/
-theorem goodRead : GoodRead S rho hn := by
+theorem goodRead : GoodRead S rho hn on := by
   intro _ c W η hc
   dsimp only
   intro s hz
   have hv : rho.ExecutionValid := ⟨hc.valid, hc.signed⟩
   have hzd : ∀ d ≤ 6, (today S rho c W η).time s d ≤ rho.horizon := fun d hd =>
     ((today S rho c W η).time_mono s hd).trans hz
-  have hup : ∀ d ≤ 6, (run S rho hn c W η).upTo s d = (today S rho c W η).up s d :=
+  have hup : ∀ d ≤ 6, (run S rho hn c W η on).upTo s d = (today S rho c W η).up s d :=
     fun d hd => upTo_eq c W η hc (hzd d hd)
   -- the chain reads a node that did not vote early at the tick
-  have hat : ∀ d, 2 ≤ d → d ≤ 6 → ∀ v, (d = 5 → v ∉ (run S rho hn c W η).early (s + 1)) →
-      (run S rho hn c W η).at v (4 * s + d) = (run S rho hn c W η).state v (4 * s + d) := by
+  have hat : ∀ d, 2 ≤ d → d ≤ 6 → ∀ v, (d = 5 → v ∉ (run S rho hn c W η on).early (s + 1)) →
+      (run S rho hn c W η on).at v (4 * s + d) = (run S rho hn c W η on).state v (4 * s + d) := by
     intro d h2 h6 v hne
     unfold TodayCalls.Run.at
     split_ifs with h
@@ -477,13 +477,13 @@ theorem goodRead : GoodRead S rho hn := by
       unfold TodayCalls.Run.voting
       exact dite_eq_right (hne rfl)
     · rfl
-  have reads : ∀ d, 2 ≤ d → d ≤ 6 → ∀ v ∈ (run S rho hn c W η).paper.up s d,
-      (d = 5 → v ∉ (run S rho hn c W η).early (s + 1)) → v ∈ (today S rho c W η).up s d ∧
-      (∀ x X, (x, X) ∈ (run S rho hn c W η).paper.seen v s d ↔
+  have reads : ∀ d, 2 ≤ d → d ≤ 6 → ∀ v ∈ (run S rho hn c W η on).paper.up s d,
+      (d = 5 → v ∉ (run S rho hn c W η on).early (s + 1)) → v ∈ (today S rho c W η).up s d ∧
+      (∀ x X, (x, X) ∈ (run S rho hn c W η on).paper.seen v s d ↔
         (x, X.root) ∈ (today S rho c W η).seen v s d) ∧
-      (∀ a, a ∈ (run S rho hn c W η).paper.has v (4 * s + d) ↔
+      (∀ a, a ∈ (run S rho hn c W η on).paper.has v (4 * s + d) ↔
         a.root ∈ (today S rho c W η).taken v ((today S rho c W η).time s d - 1)) ∧
-      ∀ a, (run S rho hn c W η).counting.root v (4 * s + d) ≤ a →
+      ∀ a, (run S rho hn c W η on).counting.root v (4 * s + d) ≤ a →
         a.root ∈ (today S rho c W η).rooted v ((today S rho c W η).time s d - 1) := by
     intro d h2 h6 v hvu hne
     have hvu : v ∈ (today S rho c W η).up s d :=
@@ -493,7 +493,7 @@ theorem goodRead : GoodRead S rho hn := by
     dsimp only at h
     rw [← hat d h2 h6 v hne] at h
     exact h
-  have onTime : (today S rho c W η).OnTime s → (run S rho hn c W η).outcome.onTime s := by
+  have onTime : (today S rho c W η).OnTime s → (run S rho hn c W η on).outcome.onTime s := by
     intro h
     refine ⟨fun x hx v hvu => ?_, fun x hx v hvu hr => ?_, ?_⟩
     · obtain ⟨h1, h2, -⟩ := reads 2 le_rfl (by omega) v hvu nofun
@@ -508,12 +508,12 @@ theorem goodRead : GoodRead S rho hn := by
   refine ⟨hup, onTime, fun h => ⟨onTime h.toOnTime, ?_, ?_, ?_⟩⟩
   · intro d h2 h5 v _ u hu hne
     obtain ⟨u1, u2, u3, u4⟩ := reads (d + 1) (by omega) (by omega) u hu fun h => hne (by omega)
-    have hfrom := from_at (r := run S rho hn c W η) (v := v) s d
+    have hfrom := from_at (r := run S rho hn c W η on) (v := v) s d
     have hle : ∀ t < 4 * s + d, time E (t + 1) ≤ (today S rho c W η).time s d :=
       fun t ht => time_le (E := E) (Nat.succ_le_of_lt ht)
     refine ⟨fun x X ⟨i, _, hx⟩ => ?_, fun b hb hr => ?_⟩
     · have twice : x ∈ Chain.votedTwice ((today S rho c W η).seen u s (d + 1)) →
-          x ∈ Chain.votedTwice ((run S rho hn c W η).paper.seen u s (d + 1)) :=
+          x ∈ Chain.votedTwice ((run S rho hn c W η on).paper.seen u s (d + 1)) :=
         fun ⟨Y, Z, h1, h2, h3⟩ => ⟨⟨Y⟩, ⟨Z⟩, (u2 _ _).2 h1, (u2 _ _).2 h2,
           fun h => h3 (congrArg Name.root h)⟩
       obtain ⟨t, ht, hs, hst⟩ := hfrom.votes _ _ _ _ hx
@@ -531,7 +531,7 @@ theorem goodRead : GoodRead S rho hn := by
           · exact twice h2
         · exact twice h1
     · rcases hfrom.chains b hb with rfl | ⟨t, ht, hs⟩
-      · exact (from_at (r := run S rho hn c W η) (v := u) s (d + 1)).bot
+      · exact (from_at (r := run S rho hn c W η on) (v := u) s (d + 1)).bot
       refine (u3 b).2 ?_
       rcases block_sent hc hs with h1 | ⟨m, t₀, h0, hm, hsent, hh⟩
       · exact h1 u _ fun hf => u1.1 (rho.point.faultyAt_mono (Int.sub_le_self _ (by norm_num)) hf)
@@ -555,7 +555,7 @@ theorem goodRead : GoodRead S rho hn := by
     obtain ⟨p1, p2, -⟩ := proposal_eq hc hB
     rw [hx] at hr ⊢
     rw [p2] at hr
-    have hvot : (run S rho hn c W η).voting v s = (run S rho hn c W η).at v (4 * s + 5) := by
+    have hvot : (run S rho hn c W η on).voting v s = (run S rho hn c W η on).at v (4 * s + 5) := by
       unfold TodayCalls.Run.at
       rw [ite_eq_left ⟨by omega, by omega⟩, show (4 * s + 5) / 4 - 1 = s by omega]
     refine ⟨⟨B.root⟩, ⟨?_, ?_, p1.trans hslot⟩, rfl⟩

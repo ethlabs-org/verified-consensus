@@ -55,7 +55,7 @@ private theorem own_start {P : Goldilocks.Params} {A : NodeAC P} {proposer : Nat
   exact ⟨j, ℓ, _, rfl, he, hℓ, hℓc, h1, rfl, rfl, hpr.2.1⟩
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V} {S : Setup}
-  {rho : Run (compiled (goldilocks S)) E} {hn : 1 ≤ Fintype.card V}
+  {rho : Run (compiled (goldilocks S)) E} {hn : 1 ≤ Fintype.card V} {on : Bool}
 
 /-! ## The order of the cuts of a node -/
 
@@ -69,7 +69,7 @@ variable {y : Fin (Fintype.card V)} {v : V} {T i j k : Nat}
   (simTraceAt S rho hn).time j < time E T ∨
     (simTraceAt S rho hn).time j = time E T ∧ (simTraceAt S rho hn).RestartAt y j
 
-theorem Before.of_lt (hc : Clean S rho) (h : Before S rho hn y T j)
+theorem Before.of_lt (hc : Clean S rho on) (h : Before S rho hn y T j)
     (hi : (simTraceAt S rho hn).IsCall y i) (hij : i < j) : Before S rho hn y T i := by
   have hle := simTraceAt_time_mono S rho hn hc.valid hij.le
   rcases h with h | ⟨h, hr⟩
@@ -109,7 +109,7 @@ theorem inStep_iff (hj : (simTraceAt S rho hn).node j = rho.ownKey v) :
       exact ⟨h1.1, h2.resolve_right fun h => hr h.2⟩
 
 /-- **At each tick time at which a node is up it ticks**, after all that came before. -/
-theorem exists_tick (hc : Clean S rho) (hu : rho.point.HonestAt v (time E T))
+theorem exists_tick (hc : Clean S rho on) (hu : rho.point.HonestAt v (time E T))
     (ha : E.awake v (time E T) = true) (hh : time E T ≤ rho.horizon) :
     ∃ j ℓ, (simTraceAt S rho hn).CallAt (rho.ownKey v) j (.ac ℓ) ∧ ℓ.call = .tick ∧
       (simTraceAt S rho hn).time j = time E T := by
@@ -122,7 +122,7 @@ theorem exists_tick (hc : Clean S rho) (hu : rho.point.HonestAt v (time E T))
 
 variable {ℓ : ACLabel (goldilocksNode (params (E := E) S hn))}
 
-theorem before_of_lt_tick (hc : Clean S rho)
+theorem before_of_lt_tick (hc : Clean S rho on)
     (hℓ : (simTraceAt S rho hn).CallAt y k (.ac ℓ)) (ht : ℓ.call = .tick)
     (hT : (simTraceAt S rho hn).time k = time E T) (hj : (simTraceAt S rho hn).IsCall y j) :
     Before S rho hn y T j ↔ j < k := by
@@ -148,7 +148,7 @@ theorem before_of_lt_tick (hc : Clean S rho)
     · exact .inr ⟨h', restart_of_tick hc hℓ ht h hj (h'.trans hT.symm)⟩
 
 /-- There is a first cut after all that comes before a tick. -/
-private theorem exists_boundary (hc : Clean S rho) (T : Nat) {b : Nat}
+private theorem exists_boundary (hc : Clean S rho on) (T : Nat) {b : Nat}
     (hb : ∀ j, b ≤ j → (simTraceAt S rho hn).IsCall y j → ¬ Before S rho hn y T j) :
     ∃ a ≤ b, (∀ j < a, (simTraceAt S rho hn).IsCall y j → Before S rho hn y T j) ∧
       ∀ j, a ≤ j → (simTraceAt S rho hn).IsCall y j → ¬ Before S rho hn y T j := by
@@ -175,7 +175,7 @@ variable [Ordered S rho hn] {c W η : Time} {v : V} {T k : Nat}
 
 /-- Two states of today's node with the same votes, blocks and locks agree with the same nodes. -/
 theorem Agree.congr {n n' : NodeState (goldilocksNode (params (E := E) S hn))}
-    {m : TodayCalls.State (protocol S rho hn c W η)} (h : Agree c W η n T m) (e1 : n'.fg = n.fg)
+    {m : TodayCalls.State (protocol S rho hn c W η on)} (h : Agree c W η n T m) (e1 : n'.fg = n.fg)
     (e2 : n'.ac = n.ac) : Agree c W η n' T m := by
   obtain ⟨⟨a1, a2, a3, a4⟩, ⟨b1, b2, b3, b4⟩, ⟨c1, c2, c3, c4⟩⟩ := h
   refine ⟨⟨?_, ?_, ?_, ?_⟩, ⟨?_, ?_, ?_, ?_⟩, ⟨?_, ?_, ?_, ?_⟩⟩
@@ -184,14 +184,14 @@ theorem Agree.congr {n n' : NodeState (goldilocksNode (params (E := E) S hn))}
 
 /-- Later, fewer locks and results matter. -/
 private theorem SameLocks.later {n : NodeState (goldilocksNode (params (E := E) S hn))}
-    {m : TodayCalls.State (protocol S rho hn c W η)} {T' : Nat} (h : SameLocks c W η n T m)
+    {m : TodayCalls.State (protocol S rho hn c W η on)} {T' : Nat} (h : SameLocks c W η n T m)
     (h1 : (T - 1) / 4 ≤ (T' - 1) / 4) (h2 : (T - 2) / 4 ≤ (T' - 2) / 4) :
     SameLocks c W η n T' m :=
   ⟨fun i L a b => h.fast i L a (h1.trans b), fun i l C a b d => h.slow i l C a b (h1.trans d),
     h.passed, fun i a => h.results i (h2.trans a)⟩
 
 theorem Agree.later {n : NodeState (goldilocksNode (params (E := E) S hn))}
-    {m : TodayCalls.State (protocol S rho hn c W η)} {T' : Nat} (h : Agree c W η n T m)
+    {m : TodayCalls.State (protocol S rho hn c W η on)} {T' : Nat} (h : Agree c W η n T m)
     (h1 : (T - 1) / 4 ≤ (T' - 1) / 4) (h2 : (T - 2) / 4 ≤ (T' - 2) / 4) : Agree c W η n T' m :=
   ⟨h.known, h.seen, h.locks.later h1 h2⟩
 
@@ -269,7 +269,7 @@ theorem upToCut_eq {a b : Nat} (hab : a ≤ b)
   ∃ j B, k = j + 1 ∧ (simTraceAt S rho hn).AcceptAt y j B
 
 omit [Ordered S rho hn] in
-theorem between_of_block (hc : Clean S rho) {y : Fin (Fintype.card V)}
+theorem between_of_block (hc : Clean S rho on) {y : Fin (Fintype.card V)}
     {ℓ : ACLabel (goldilocksNode (params (E := E) S hn))}
     (hℓ : (simTraceAt S rho hn).CallAt y k (.ac ℓ)) {B : Blk (params (E := E) S hn)}
     (hB : ℓ.call = .block B) : Between S rho hn y k := by
@@ -280,8 +280,8 @@ theorem between_of_block (hc : Clean S rho) {y : Fin (Fintype.card V)}
   exact ⟨j, B, rfl, ((Trace.upTo_callAt _).1 hj).2⟩
 
 /-- **Cuts of one step keep the nodes in agreement.** -/
-private theorem agree_cuts (hc : Clean S rho) (ho : CallsAgree S rho hn)
-    {m : TodayCalls.State (protocol S rho hn c W η)} {a : Nat}
+private theorem agree_cuts (hc : Clean S rho on) (ho : CallsAgree S rho hn on)
+    {m : TodayCalls.State (protocol S rho hn c W η on)} {a : Nat}
     (ha : ¬ Between S rho hn (rho.ownKey v) a)
     (h : Agree c W η ((simTraceAt S rho hn).state (rho.ownKey v) a) T
       ((upToCut S rho hn v T a).foldl (TodayCalls.State.take T) m)) {b : Nat} (hab : a ≤ b)
@@ -338,7 +338,7 @@ private theorem agree_cuts (hc : Clean S rho) (ho : CallsAgree S rho hn)
 
 omit [Ordered S rho hn] in
 /-- A tick comes at the end of a step. -/
-theorem tick_time (hc : Clean S rho) {y : Fin (Fintype.card V)}
+theorem tick_time (hc : Clean S rho on) {y : Fin (Fintype.card V)}
     {ℓ : ACLabel (goldilocksNode (params (E := E) S hn))}
     (hℓ : (simTraceAt S rho hn).CallAt y k (.ac ℓ)) (ht : ℓ.call = .tick) :
     ∃ q, (simTraceAt S rho hn).time k = time E q := by
@@ -357,7 +357,7 @@ theorem tick_time (hc : Clean S rho) {y : Fin (Fintype.card V)}
 
 omit [Ordered S rho hn] in
 /-- A tick at the start of a slot casts no vote. -/
-theorem tick_silent (hc : Clean S rho) {y : Fin (Fintype.card V)}
+theorem tick_silent (hc : Clean S rho on) {y : Fin (Fintype.card V)}
     {ℓ : ACLabel (goldilocksNode (params (E := E) S hn))}
     (hℓ : (simTraceAt S rho hn).CallAt y k (.ac ℓ)) (ht : ℓ.call = .tick)
     (hs : (simTraceAt S rho hn).time k ≠ (params (E := E) S hn).ts
@@ -371,7 +371,7 @@ theorem tick_silent (hc : Clean S rho) {y : Fin (Fintype.card V)}
 
 omit [Ordered S rho hn] in
 /-- **A block that a node makes** comes right after the tick and the proposal. -/
-theorem own_cuts (hc : Clean S rho) {y : Fin (Fintype.card V)}
+theorem own_cuts (hc : Clean S rho on) {y : Fin (Fintype.card V)}
     {B : Blk (params (E := E) S hn)} (ha : (simTraceAt S rho hn).AcceptAt y k B)
     (hp : (simTraceAt S rho hn).pos k ≠ 0) : ∃ j ℓ ℓ', k = j + 2 ∧
       (simTraceAt S rho hn).time j = (simTraceAt S rho hn).time k ∧
@@ -401,7 +401,7 @@ theorem own_cuts (hc : Clean S rho) {y : Fin (Fintype.card V)}
 
 omit [Ordered S rho hn] in
 /-- A node ticks once at a time. -/
-theorem tick_unique (hc : Clean S rho) {y : Fin (Fintype.card V)} {j j' : Nat}
+theorem tick_unique (hc : Clean S rho on) {y : Fin (Fintype.card V)} {j j' : Nat}
     {ℓ ℓ' : ACLabel (goldilocksNode (params (E := E) S hn))}
     (hℓ : (simTraceAt S rho hn).CallAt y j (.ac ℓ)) (ht : ℓ.call = .tick)
     (hℓ' : (simTraceAt S rho hn).CallAt y j' (.ac ℓ')) (ht' : ℓ'.call = .tick)
@@ -415,7 +415,7 @@ theorem tick_unique (hc : Clean S rho) {y : Fin (Fintype.card V)} {j j' : Nat}
 
 omit [Ordered S rho hn] in
 /-- A node makes one block at a time. -/
-theorem own_unique (hc : Clean S rho) {y : Fin (Fintype.card V)} {k' : Nat}
+theorem own_unique (hc : Clean S rho on) {y : Fin (Fintype.card V)} {k' : Nat}
     {B B' : Blk (params (E := E) S hn)} (ha : (simTraceAt S rho hn).AcceptAt y k B)
     (hp : (simTraceAt S rho hn).pos k ≠ 0) (ha' : (simTraceAt S rho hn).AcceptAt y k' B')
     (hp' : (simTraceAt S rho hn).pos k' ≠ 0)
@@ -430,10 +430,10 @@ theorem own_unique (hc : Clean S rho) {y : Fin (Fintype.card V)} {k' : Nat}
 open Classical in
 /-- **The calls of a step** are those of its cuts, in their order. A node's own block comes first,
 since the cuts before it give nothing. -/
-theorem step_eq (hc : Clean S rho) {b : Nat}
+theorem step_eq (hc : Clean S rho on) {b : Nat}
     (hb : ∀ j, b ≤ j → (simTraceAt S rho hn).IsCall (rho.ownKey v) j →
       ¬ InStep S rho hn v (T + 1) j) :
-    (run S rho hn c W η).step v T = upToCut S rho hn v (T + 1) b := by
+    (run S rho hn c W η on).step v T = upToCut S rho hn v (T + 1) b := by
   have hN : upToCut S rho hn v (T + 1) b =
       upToCut S rho hn v (T + 1) (cutMap S rho hn rho.events.length) := by
     rcases le_total b (cutMap S rho hn rho.events.length) with h | h
@@ -555,13 +555,13 @@ theorem step_eq (hc : Clean S rho) {b : Nat}
 
 variable (S rho hn c W η) in
 /-- The state of a node before it acts at the end of step `T`. -/
-@[expose] noncomputable def beforeAct (v : V) : Nat → TodayCalls.State (protocol S rho hn c W η)
+@[expose] noncomputable def beforeAct (v : V) : Nat → TodayCalls.State (protocol S rho hn c W η on)
   | 0 => .fresh
-  | T + 1 => ((run S rho hn c W η).step v T).foldl (TodayCalls.State.take (T + 1))
-      ((run S rho hn c W η).state v T)
+  | T + 1 => ((run S rho hn c W η on).step v T).foldl (TodayCalls.State.take (T + 1))
+      ((run S rho hn c W η on).state v T)
 
-theorem state_up (hu : (run S rho hn c W η).up v T) :
-    (run S rho hn c W η).state v T = (beforeAct S rho hn c W η v T).act T := by
+theorem state_up (hu : (run S rho hn c W η on).up v T) :
+    (run S rho hn c W η on).state v T = (beforeAct S rho hn (on := on) c W η v T).act T := by
   cases T with
   | zero =>
     unfold TodayCalls.State.act
@@ -569,8 +569,8 @@ theorem state_up (hu : (run S rho hn c W η).up v T) :
     rfl
   | succ T => exact ite_eq_left hu
 
-private theorem state_down (hu : ¬ (run S rho hn c W η).up v T) :
-    (run S rho hn c W η).state v T = beforeAct S rho hn c W η v T := by
+private theorem state_down (hu : ¬ (run S rho hn c W η on).up v T) :
+    (run S rho hn c W η on).state v T = beforeAct S rho hn (on := on) c W η v T := by
   cases T with
   | zero => rfl
   | succ T => exact ite_eq_right hu
@@ -587,7 +587,7 @@ private theorem state_same {y : Fin (Fintype.card V)} {a b : Nat} (hab : a ≤ b
 
 omit [Ordered S rho hn] in
 /-- A cut that comes before a tick is not between a block and the chain part. -/
-private theorem not_between (hc : Clean S rho) {y : Fin (Fintype.card V)} {a : Nat}
+private theorem not_between (hc : Clean S rho on) {y : Fin (Fintype.card V)} {a : Nat}
     (h1 : ∀ j < a, (simTraceAt S rho hn).IsCall y j → Before S rho hn y T j)
     (h2 : ∀ j, a ≤ j → (simTraceAt S rho hn).IsCall y j → ¬ Before S rho hn y T j) :
     ¬ Between S rho hn y a := by
@@ -599,12 +599,13 @@ private theorem not_between (hc : Clean S rho) {y : Fin (Fintype.card V)} {a : N
   · exact absurd (hj.2.symm.trans hℓ'.2) (by simp)
 
 /-- What holds before the tick of `T` holds at all cuts of step `T + 1`. -/
-theorem agree_within (hc : Clean S rho) (ho : CallsAgree S rho hn)
+theorem agree_within (hc : Clean S rho on) (ho : CallsAgree S rho hn on)
     (hpre : ∀ a, (∀ j < a, (simTraceAt S rho hn).IsCall (rho.ownKey v) j →
         Before S rho hn (rho.ownKey v) T j) →
       (∀ j, a ≤ j → (simTraceAt S rho hn).IsCall (rho.ownKey v) j →
         ¬ Before S rho hn (rho.ownKey v) T j) →
-      Agree c W η ((simTraceAt S rho hn).state (rho.ownKey v) a) T (beforeAct S rho hn c W η v T))
+      Agree c W η ((simTraceAt S rho hn).state (rho.ownKey v) a) T
+        (beforeAct S rho hn (on := on) c W η v T))
     {b : Nat} (h1 : ∀ j < b, (simTraceAt S rho hn).IsCall (rho.ownKey v) j →
       Before S rho hn (rho.ownKey v) (T + 1) j)
     (h2 : ∀ j, b ≤ j → (simTraceAt S rho hn).IsCall (rho.ownKey v) j →
@@ -614,7 +615,7 @@ theorem agree_within (hc : Clean S rho) (ho : CallsAgree S rho hn)
     (hb : ¬ Between S rho hn (rho.ownKey v) b) :
     Agree c W η ((simTraceAt S rho hn).state (rho.ownKey v) b) (T + 1)
       ((upToCut S rho hn v (T + 1) b).foldl (TodayCalls.State.take (T + 1))
-        ((run S rho hn c W η).state v T)) := by
+        ((run S rho hn c W η on).state v T)) := by
   obtain ⟨a, hab, a1, a2⟩ := exists_boundary hc T h2
   have base := hpre a a1 a2
   -- a tick in the step is that of `T`
@@ -637,7 +638,7 @@ theorem agree_within (hc : Clean S rho) (ho : CallsAgree S rho hn)
         have := time_le (E := E) (by omega : q + 1 ≤ T)
         linarith)
     rw [hq, show q = T by omega]
-  by_cases hu : (run S rho hn c W η).up v T
+  by_cases hu : (run S rho hn c W η on).up v T
   · obtain ⟨j₀, ℓ₀, hℓ₀, ht₀, he₀⟩ := exists_tick (S := S) (hn := hn) hc hu.1 hu.2.1 hu.2.2
     have hb₀ := h3 j₀ ℓ₀ hℓ₀ ht₀ he₀
     have hbef := fun {j} => before_of_lt_tick (j := j) hc hℓ₀ ht₀ he₀
@@ -684,14 +685,14 @@ theorem agree_within (hc : Clean S rho) (ho : CallsAgree S rho hn)
       exact hu hx
 
 /-- **Before each tick the nodes agree.** -/
-theorem agree_pre (hc : Clean S rho) (hs : StartAgrees S rho hn)
-    (ho : CallsAgree S rho hn) (T : Nat) : ∀ a,
+theorem agree_pre (hc : Clean S rho on) (hs : StartAgrees S rho hn on)
+    (ho : CallsAgree S rho hn on) (T : Nat) : ∀ a,
       (∀ j < a, (simTraceAt S rho hn).IsCall (rho.ownKey v) j →
         Before S rho hn (rho.ownKey v) T j) →
       (∀ j, a ≤ j → (simTraceAt S rho hn).IsCall (rho.ownKey v) j →
         ¬ Before S rho hn (rho.ownKey v) T j) →
       Agree c W η ((simTraceAt S rho hn).state (rho.ownKey v) a) T
-        (beforeAct S rho hn c W η v T) := by
+        (beforeAct S rho hn (on := on) c W η v T) := by
   induction T with
   | zero =>
     intro a h1 _
