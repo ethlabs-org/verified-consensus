@@ -368,10 +368,12 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.OwnHeadProvenance
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadInclusion.Ballots
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadInclusion.Choice
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadInclusion.Defs
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadInclusion.Line
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadInclusion.Majority
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadInclusion.Member
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadInclusion.NextVotes
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadInclusion.Paid
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadInclusion.Read
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadInclusion.Release
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadInclusion.Seen
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadInclusion.Sleepy
