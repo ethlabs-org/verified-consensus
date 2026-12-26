@@ -1,0 +1,94 @@
+module
+public import ConsensusLean.Spec.Problem.Regimes
+
+@[expose] public section
+
+/-! # Today's world, read in slots
+
+The voting chain speaks of slots: who votes in a slot, who is awake in it, and whether it is *good*.
+Today's execution model speaks of times: which messages arrive by when (`CommLog`), and who is
+ready, awake or faulty at each time (`EnvPoint`). This file reads the first off the second, for any
+protocol with slots of 4 message delays. It knows no node state: what a vote is and which message
+carries it are given.
+
+Slot `s` starts at time `4·Δ·s`. Votes are cast 1 delay into the slot, and it is counted 6 delays
+into it, which is 2 delays into the next. Who votes in a slot is read 2 delays into it, when the
+votes have arrived: the committee members that are ready then. A voter of slot `s + 1` is read at
+the moment when slot `s` is counted, so with a catch-up of 6 delays it was awake through slot `s`
+(`Map`, `Joined`).
+
+`Map` states what today's situations give in these words, and what the nodes owe for it. -/
+
+namespace Consensus.Layers.Slots
+
+open Consensus
+
+/-- **A world with slots**: today's environment and messages, and how a family with slots reads
+them. `M` are the messages and `B` the blocks. -/
+structure World (V M B : Type) where
+  point : EnvPoint V
+  log : CommLog V M
+  /-- The committee whose participation is watched at each time, as in today's regimes. -/
+  watched : Time → Finset V
+  /-- A member is ready after this long awake, and one time unit. -/
+  catchUp : Time
+  /-- Who is faulty this much later counts as faulty already. -/
+  ahead : Time
+  /-- Who was awake this long ago, and is not ready, counts among the others. `0`: nobody. -/
+  back : Time
+  /-- What a voter votes for in a slot. -/
+  vote : Nat → V → B
+  /-- The message that carries a vote of a slot. -/
+  ballot : Nat → V → B → M
+  /-- The honest proposers of a slot, each with the message that carries its proposal. -/
+  proposed : Nat → Set (V × M)
+
+namespace World
+
+variable {V M B : Type} [Fintype V] [DecidableEq V] (w : World V M B)
+
+/-- The time `d` message delays into slot `s`. -/
+def time (s d : Nat) : Time := ((4 * s + d : Nat) : Time) * w.point.env.ΔAC
+
+/-- The committee of a slot. -/
+def committee (s : Nat) : Finset V := w.watched (w.time s 2)
+
+/-- The world as the slot counts it: who turns faulty within the look-ahead is faulty already. -/
+def view (s : Nat) : EnvPoint V := w.point.retain (w.point.lookAhead w.ahead (w.time s 2))
+
+/-- **The voters** of a slot: the members that are ready 2 delays into it. -/
+noncomputable def voters (s : Nat) : Finset V :=
+  (w.view s).readyAt w.catchUp (w.time s 2) ∩ w.committee s
+
+/-- **The others**: the faulty members, and with a look-back also the members that were awake
+within it and are not ready. -/
+noncomputable def others (s : Nat) : Finset V :=
+  if w.back ≤ 0 then (w.view s).faultyAt (w.time s 2) ∩ w.committee s
+  else (((w.view s).readyAt w.catchUp (w.time s 2) ∪
+    (w.view s).awakeIn (max 0 (w.time s 2 - w.back)) (w.time s 2) ∪
+    (w.view s).faultyAt (w.time s 2)) ∩ w.committee s) \ w.voters s
+
+/-- **Awake in a slot**: honest when it is counted, and awake from its start until then. -/
+def awake (s : Nat) : Set V :=
+  {v | w.point.HonestAt v (w.time s 6) ∧ w.point.AwakeOnClosed v (w.time s 0) (w.time s 6)}
+
+/-- The votes of slot `s` that node `v` has before `d` delays into it. -/
+def seen (v : V) (s d : Nat) : Set (V × B) :=
+  {x | w.log.Held w.point v (w.ballot s x.1 x.2) (w.time s d - 1)}
+
+/-- **A good slot**, in the words of the chain (`Chain.Run.Good`, counting by number). -/
+structure Good (s : Nat) : Prop where
+  /-- Votes cast 1 delay after the start have arrived after 2. -/
+  arrive : ∀ x ∈ w.voters s, ∀ v ∈ w.awake s, (x, w.vote s x) ∈ w.seen v s 2
+  /-- What one awake node has, all have a delay later. -/
+  relay : ∀ v ∈ w.awake s, ∀ u ∈ w.awake s, ∀ d, 2 ≤ d → d ≤ 5 → w.seen v s d ⊆ w.seen u s (d + 1)
+  /-- The next slot's honest proposals arrive within a delay. -/
+  proposal : ∀ x ∈ w.proposed (s + 1), ∀ v ∈ w.awake s,
+    w.log.Held w.point v x.2 (w.time (s + 1) 1 - 1)
+  /-- The voters outnumber the others. -/
+  majority : (w.others s).card < (w.voters s).card
+
+end World
+
+end Consensus.Layers.Slots
+end
