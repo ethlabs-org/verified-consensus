@@ -144,9 +144,3 @@ theorem healthy_regular_support_of_seat {V : Type} [Fintype V] [DecidableEq V]
   · exact (hne ((uniq b hb (hbk.trans hak)).trans (uniq c hc (hck.trans hak)).symm)).elim
 
 end Consensus.EpbsGoldilocks
-
-namespace Consensus.EpbsGoldilocks.CallLog
-
-open Family
-
-end Consensus.EpbsGoldilocks.CallLog
