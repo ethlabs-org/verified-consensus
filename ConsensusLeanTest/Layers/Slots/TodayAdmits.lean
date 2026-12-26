@@ -4,6 +4,7 @@ import ConsensusLeanTest.Layers.Slots.MapProof
 import ConsensusLean.Lemmas.Model.Invented
 import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Core
 import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.VoteForwardQueue
+import ConsensusLean.Lemmas.Tactic.Linarith
 
 public section
 

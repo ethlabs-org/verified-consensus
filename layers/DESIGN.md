@@ -103,5 +103,5 @@ this moment comes in a healthy run is a theorem of today's library, and the link
 ## Then
 
 In this order: optimistic confirmation; today's output, the common part of a stored record and the head; the step from today's engine
-(`layers/TODAY.md`), which includes what nodes owe for the map from today's network to good slots (`Slots/Map`); payloads on
+(`layers/TODAY.md`); payloads on
 the combined level.

@@ -9,6 +9,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.AC.VoteBranch
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.HandlerFields
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Groups
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Outage.Local
+import ConsensusLean.Lemmas.Tactic.Linarith
 
 public section
 

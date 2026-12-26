@@ -16,6 +16,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Simul
 public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Agree.Pool
 import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.VoteForwardQueue
 import ConsensusLeanTest.Layers.Slots.MapProof
+import ConsensusLean.Lemmas.Tactic.Linarith
 
 public section
 
