@@ -20,7 +20,11 @@ majority under the dynasties that the blocks received shortly before and shortly
   other gives the agreement of `Weights`: its majority is one for each honest next voter, and two
   such nodes never confirm disjoint votes. How far nodes are apart does not matter.
 * `ends_suffice`, `ends_not_enough`: checking only the two ends is the same if they are at most one
-  apart, and is not enough if they are two apart. -/
+  apart, and is not enough if they are two apart.
+
+`between`, `confirmed_follows` and `confirmed_meet` assume that every block reaches both nodes
+within `Δ` (`Relay`), also a block that no vote names. `ForkWeights` checks a rule that needs no
+such assumption. -/
 
 namespace Consensus.Goldilocks.Test.ViewFreeze
 open Weights
@@ -57,7 +61,9 @@ variable {Node Blk : Type*} {recv : Node → Blk → ℤ} {D : Set Blk → ℕ}
 /-- The blocks that node `x` received before `t`. -/
 def held (recv : Node → Blk → ℤ) (x : Node) (t : ℤ) : Set Blk := {b | recv x b < t}
 
-/-- Each node has every block at most `Δ` after the other. -/
+/-- **An assumption on the network**: each node has every block at most `Δ` after the other. A
+gossip rule that forwards only the first block of a proposer in a slot does not give it: a faulty
+proposer can sign two blocks and show each to some nodes only. -/
 def Relay (recv : Node → Blk → ℤ) (Δ : ℤ) (x y : Node) : Prop :=
   ∀ b, recv y b ≤ recv x b + Δ ∧ recv x b ≤ recv y b + Δ
 
