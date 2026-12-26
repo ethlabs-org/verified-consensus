@@ -1,7 +1,7 @@
 # Report: small protocols linked by steps
 
 The prototype is `ConsensusLeanTest/Layers/Steps`, measured as `layers/TEST.md` asks. No `sorry`, no axiom beyond the
-three standard ones. Every obligation of G1 to G5 and E1 to E7 is also proved, in the folder `Check`, which is not
+three standard ones. Every obligation of G1 to G5, E1 to E7, S1 and S2 is also proved, in the folder `Check`, which is not
 part of the design and not measured. Only the claims of the two protocols of Part A are unproved.
 
 ## The structure
@@ -26,19 +26,20 @@ good slot in detail is a good slot in the simple run, and that deadlines fit.
 
 | Level | Code lines | Files | | Level | Code lines | Files |
 | --- | --- | --- | --- | --- | --- | --- |
-| Problem alone | 101 | 2 | | E1 fast locks | 189 | 7 |
-| Problem with the execution model | 670 | 10 | | E2 weights | 174 | 7 |
-| The same, changing validator set | 754 | 12 | | E3 lifetime | 166 | 6 |
-| Simplex, longest chain | 203, 166 | 3 | | E4 two proposers | 165 | 6 |
-| **G1 paper level** | **164** | **6** | | E5 fast locks and weights | 198 | 8 |
-| G2 nodes | 233 | 7 | | E6 all but fast locks | 173 | 7 |
-| G3 finality | 210 | 8 | | E7 nodes, weights, lifetime | 257 | 9 |
-| G4 ePBS | 205 | 6 | | | | |
-| G5 changing validator set | 88 | 4 | | | | |
+| Problem alone | 101 | 2 | | E1 fast locks | 198 | 7 |
+| Problem with the execution model | 670 | 10 | | E2 weights | 183 | 7 |
+| The same, changing validator set | 754 | 12 | | E3 lifetime | 175 | 6 |
+| Simplex, longest chain | 203, 166 | 3 | | E4 two proposers | 174 | 6 |
+| **G1 paper level** | **173** | **6** | | E5 fast locks and weights | 207 | 8 |
+| S2 nodes that restart | 241 | 8 | | E6 all but fast locks | 182 | 7 |
+| G2 nodes | 253 | 8 | | E7 nodes, weights, lifetime | 280 | 10 |
+| G3 finality | 219 | 8 | | S1 giving up a lock | 255 | 9 |
+| G4 ePBS | 214 | 6 | | | | |
+| G5 changing validator set | 89 | 4 | | | | |
 
-G1 did not grow through G2 to G5 and E1 to E7, and there are no leaks. A reader of G2 does not read G1's run: the two
-share the votes and the claims. The one file of `Refinement/Paper` has 107 code lines by the same count, finality
-included. So the split costs a reader of G1 about 60 lines and five more files.
+G1 did not grow through G2 to G5 and E1 to E7. S1 and S2 then made it 9 lines longer, from 164. There are no leaks. A
+reader of G2 does not read G1's run: the two share the votes and the claims. The one file of `Refinement/Paper` has 107
+code lines by the same count, finality included. So the split costs a reader of G1 about 65 lines and five more files.
 
 ## Change
 
@@ -53,8 +54,9 @@ included. So the split costs a reader of G1 about 60 lines and five more files.
 | E6 take out E1 | 0 | +18 −44, one file of 18 lines deleted | the two files of the combination | 2, 3.4 s |
 | E7 at the node level | 4 | 99 | none | 4, 4.8 s |
 
-No extension edits a file that another level reads. Dependents of the files that would hurt, of 65 modules: `Chain/Votes`
-55, `Chain/Claims` 43, `Chain/Run` 36, `Paper/SlowLocks` 25, `Chain/Contracts` 23. `Chain/Votes` is imported so widely
+None of E1 to E7 edits a file that another level reads. S1 and S2 do, see below. Dependents of the files that would
+hurt, of 65 modules before S1: `Chain/Votes` 55, `Chain/Claims` 43, `Chain/Run` 36, `Paper/SlowLocks` 25,
+`Chain/Contracts` 23. `Chain/Votes` is imported so widely
 because it holds the definition of a majority. An edit of its interface rebuilds the whole prototype, 56
 modules, in 34 s on 2 cores.
 
@@ -99,6 +101,63 @@ The reasons for *again*:
 The checked proofs show what this costs: 2 lines for `WeightsCount`, 25 for the two about short locks, 11 for
 `TwoProposals`, 9 for `ShortSteady`, 73 for the three of fast locks, and 156 for a lock keeper. The step from nodes, for
 any parts, takes 439 lines once.
+
+## S1 and S2, the two that came without warning
+
+| Step | New files | New lines | Edits to earlier design files | Edits to earlier proofs in `Check` |
+| --- | --- | --- | --- | --- |
+| S1 giving up a lock | 4 | 171 | 7 files, +51 −23 | 3 files, +126 −61 |
+| S2 nodes that restart | 6 | 208 | 12 files, +93 −91 | 5 files, +170 −157 |
+
+Both edit files at the bottom, so both rebuild most of the prototype: S1 edits `Chain/Votes` (66 of 76 design modules,
+34 s), S2 edits `Chain/Run` (45 modules, 24 s). This is the case that the parts were meant to avoid.
+
+### S1
+
+**What had to change below.** The rule looks at the votes that a node uses just before it votes, and a node wrote down
+only results. So `Note` has a new field `used`, and the node machine records it. The outage contract also asked that a
+lock stays once it is written. It now asks this only while all voters vote for the block (`Run.Armed`). No lock rule and
+no level text changed.
+
+| Same | General | Again | New |
+| --- | --- | --- | --- |
+| `NumbersCount`, `SlowLocks`, `SlowLocksBacked`, `OneProposal`, the obligations of E1 to E7 | `CountingWorks` | `OutageWorks` (weaker contract); `HeadsExist`, `StartWorks`, `RecoveryWorks` (a proposer's own votes); `NodesFollow`, `OutcomesAgree` (nodes record the votes used) | `HeldLocking`, `HeldBacked`, `HeldArmed` |
+
+**The claims hold**: heads, safety and liveness without outages, and surviving an outage while the others are fewer than
+half of each committee. That voters are in the committee is not needed.
+
+**Recovery after an outage is not faster in general.** `NotFaster` gives, for every `k ≥ 2`, one run that both protocols
+allow. There are five validators: two camps of two with conflicting slow locks, and one that is silent. All slots after
+`k` are good and the others are fewer than half. Each camp sees two opponents of five, which is less than half, so
+nobody gives up. The camps still vote for conflicting blocks in slot `2k`, the last slot that such a lock can bind.
+`FasterIfAllTakeSides` says when it does help: if the whole committee is heard, and nobody votes for a common ancestor of
+two conflicting blocks, then one of the two is given up in that slot. No upper bound on recovery with fast locks is
+proved, with or without the rule: a stale fast lock may shape the next one.
+
+### S2
+
+**What the level is.** `Restart/Run` is a run of the chain with two things more: who restarts in a slot, and the state of
+each node's lock keeper. A restart clears votes and results, and keeps locks with their last slots. There are no messages
+and no clocks. G1's claims are repeated word for word.
+
+**Is the direct step from G2 to G1 still a theorem?** Yes. `NodesWork.down` has the same statement as before and is now
+two steps composed. E7 uses it unchanged.
+
+**How much of the old link was reused.** `NodesFollow` and `OutcomesAgree` now lead to the new level and no longer mention
+a lock rule. In their proof (`Check/Nodes`, 485 lines) 96 lines are new or changed, so about 80% stayed: all that says
+what a node has received and noted. The part about locks was rewritten and is shorter. The rest of the link is
+`RestartsFollow` (65 lines, any parts) and the keeper's own obligation, which gained one case.
+
+**What had to change below.** The rules of `Chain/Run` took the locks from a node's notes. They are now
+`Rules size ballot binds`, for any way to know the locks, and `Follows` is the old case. The lock keeper moved out of
+`Node/Machine`, and says what a restart leaves.
+
+| Same | General | Again | New |
+| --- | --- | --- | --- |
+| all of G1, E1 to E6 and S1, with small edits of the text for `Rules` | | `NodesFollow`, `OutcomesAgree`, `SlowKept`, `ShortKept` | `RestartsFollow` |
+
+**What does not fit.** `Keeper.binds` does not see the votes used for the present vote, so a keeper for S1 needs one more
+step at voting time. S1 therefore stops at the paper level.
 
 ## Making a level
 
@@ -165,17 +224,20 @@ Simplex needed no edit. The longest-chain protocol forced one: every guarantee i
 3. **The slot is fixed**: votes after 1 delay, results after 6. Confirmation before the end of a slot, or a second round of
    votes, needs another chain family and shares only the votes, the claims and the finality gadget.
 4. **The contracts are strong.** Each lock rests on a result of the node. A lock taken from others' messages does not fit,
-   and giving up a lock early breaks the third contract, so its outage claim would need another one.
-5. **The slot steps at the paper level are given, not run.** A `Run` there is a record with rules, so that its rules can be
+   and S1 had to weaken the third contract before a lock could be given up early.
+5. **What a node writes down is a shared type.** A rule that needs one more fact about the past, as S1 does, edits `Note`
+   and with it everything.
+6. **The slot steps at the paper level are given, not run.** A `Run` there is a record with rules, so that its rules can be
    met together is a separate question, which `Refinement/PaperExample` answers for G1 only.
 
-## In ten sentences
+## In a few sentences
 
 A level is three small parts in one chain, and proofs see each part only through its contract. To add a feature, write
 the new part, its level, its obligations against the contract, and ten lines of glue. Features that change how votes
 count, what binds a vote, or what is done with proposals fit without touching a file. Features that change which blocks
 are allowed, the timing inside a slot, or what a majority is do not fit, and mean an edit of a file that almost
-everything imports. More detail is a step, proved once for all parts, and it carries safety, liveness and outages. The
-weakest point is that finality does not limit the available chain. The contracts split the coming work: the chain, each
-part, the step from nodes, each keeper, and finality can be proved by different people from the start. The step from
-today's engine to nodes is the largest open piece and is not sketched here.
+everything imports. S1 was such a case, since it needs a fact that nodes did not write down. More detail is a step,
+proved once for all parts, and it carries safety, liveness and outages. The weakest point is that finality does not
+limit the available chain. The contracts split the coming work: the chain, each part, the step from nodes, each keeper,
+and finality can be proved by different people from the start. The step from today's engine to nodes is the largest open
+piece and is not sketched here.
