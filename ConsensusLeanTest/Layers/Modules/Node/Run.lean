@@ -31,7 +31,7 @@ namespace Net
 variable (r : Net V B) (c : Code V B)
 
 open Classical in
-/-- The state of node `v` after time `n`. A sleeping node does nothing and keeps its state. -/
+/-- The state of node `v` after time `n`. A sleeping node does nothing. -/
 def state (v : V) : Nat → State V B
   | 0 => if v ∈ r.up 0 then start.step c 0 (r.inbox v 0) else start
   | n + 1 => if v ∈ r.up (n + 1) then (state v n).step c (n + 1) (r.inbox v (n + 1)) else state v n

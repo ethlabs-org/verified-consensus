@@ -1,29 +1,16 @@
 module
 public import ConsensusLeanTest.Layers.Modules.Node.Run
-public import ConsensusLeanTest.Layers.Modules.Chain.Laws
+public import ConsensusLeanTest.Layers.Modules.Restart.Run
 
 @[expose] public section
 
-/-! # A run of nodes, seen as a run of the chain
+/-! # A run of nodes, seen as a run of a chain whose nodes restart
 
 Definitions for the proofs. No reader of a level needs them. -/
 
 namespace Consensus.Layers.Modules.Node
 
 variable {V B : Type} [PartialOrder B] [OrderBot B] (c : Code V B) (r : Net V B)
-
-/-- The kept ones among the results: those of the last `keep` slots up to `j`. -/
-def Code.recent (f : Nat → Option B) (j i : Nat) : Option B :=
-  if j < i + c.keep ∧ i ≤ j then f i else none
-
-/-- The locks that the chain has for one stored lock: on its block and on all blocks below. -/
-def Code.locksAfter (f : Nat → Option B) (j s : Nat) : Set B :=
-  {X | (∃ Y, c.lock (c.recent f j) j = some Y ∧ X ≤ Y) ∧ s ≤ j + c.life}
-
-/-- The code does what the design says. -/
-structure Code.Implements (D : Design V B) : Prop where
-  size : c.size = D.size
-  locks : ∀ (q : Run V B) v j, D.locks q v j = c.locksAfter (q.result v) j
 
 noncomputable section
 
@@ -37,7 +24,8 @@ def Net.chain : Run V B where
   listed s v := {x | ∃ P, (r.state c v (4 * s + 1)).proposal = some P ∧ x ∈ P.votes}
   head s v := (r.state c v (4 * s + 1)).votingHead c (s - 1)
   result v s := (r.state c v (4 * s + 6)).result s
-  locks v j := c.locksAfter (fun s => (r.state c v (4 * s + 6)).result s) j
+  locks v j s := {X | (∃ Y, (j, Y) ∈ (memory c r.awake
+    (fun v s => (r.state c v (4 * s + 6)).result s) v (s - 1)).locks ∧ X ≤ Y) ∧ s ≤ j + c.life}
 
 /-- Its proposals. -/
 def Net.proposals : Proposals V B where

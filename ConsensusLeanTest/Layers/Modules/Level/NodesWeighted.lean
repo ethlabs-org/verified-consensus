@@ -11,7 +11,7 @@ namespace Consensus.Layers.Modules.NodesWeighted
 /-- The code of `Level/Nodes`, but it counts by weight and drops a lock after `l` slots. -/
 noncomputable def code {V B : Type} [PartialOrder B] (weight : Nat → V → Nat) (k l : Nat) :
     Node.Code V B :=
-  { (Nodes.code k : Node.Code V B) with size := weigh weight, life := l }
+  { (Slow.code k : Node.Code V B) with size := weigh weight, life := l }
 
 /-- **The claims.** -/
 def Claims : Prop := ∀ (V B : Type) [Finite V] [PartialOrder B] [OrderBot B]

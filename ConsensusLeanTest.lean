@@ -189,6 +189,8 @@ public import ConsensusLeanTest.Layers.Modules.Feature.PayloadsObligations
 public import ConsensusLeanTest.Layers.Modules.Feature.Proposals
 public import ConsensusLeanTest.Layers.Modules.Feature.ProposalsObligations
 public import ConsensusLeanTest.Layers.Modules.Feature.SlowLocks
+public import ConsensusLeanTest.Layers.Modules.Feature.SlowLocksCode
+public import ConsensusLeanTest.Layers.Modules.Feature.SlowLocksCodeObligations
 public import ConsensusLeanTest.Layers.Modules.Feature.SlowLocksGlue
 public import ConsensusLeanTest.Layers.Modules.Feature.SlowLocksObligations
 public import ConsensusLeanTest.Layers.Modules.Feature.TwoProposals
@@ -196,6 +198,7 @@ public import ConsensusLeanTest.Layers.Modules.Feature.TwoProposalsObligations
 public import ConsensusLeanTest.Layers.Modules.Feature.Weights
 public import ConsensusLeanTest.Layers.Modules.Feature.WeightsGlue
 public import ConsensusLeanTest.Layers.Modules.Generic.Claims
+public import ConsensusLeanTest.Layers.Modules.Generic.Compose
 public import ConsensusLeanTest.Layers.Modules.Generic.Engine
 public import ConsensusLeanTest.Layers.Modules.Generic.Occurs
 public import ConsensusLeanTest.Layers.Modules.Generic.Transfer
@@ -213,12 +216,13 @@ public import ConsensusLeanTest.Layers.Modules.Level.GivingUp
 public import ConsensusLeanTest.Layers.Modules.Level.GivingUpGlue
 public import ConsensusLeanTest.Layers.Modules.Level.Nodes
 public import ConsensusLeanTest.Layers.Modules.Level.NodesGlue
-public import ConsensusLeanTest.Layers.Modules.Level.NodesObligations
 public import ConsensusLeanTest.Layers.Modules.Level.NodesWeighted
 public import ConsensusLeanTest.Layers.Modules.Level.NodesWeightedGlue
 public import ConsensusLeanTest.Layers.Modules.Level.Paper
 public import ConsensusLeanTest.Layers.Modules.Level.PaperAnchor
 public import ConsensusLeanTest.Layers.Modules.Level.PaperGlue
+public import ConsensusLeanTest.Layers.Modules.Level.Restarts
+public import ConsensusLeanTest.Layers.Modules.Level.RestartsGlue
 public import ConsensusLeanTest.Layers.Modules.Level.ShortLocks
 public import ConsensusLeanTest.Layers.Modules.Level.ShortLocksGlue
 public import ConsensusLeanTest.Layers.Modules.Level.TwoLeaders
@@ -232,6 +236,11 @@ public import ConsensusLeanTest.Layers.Modules.Node.Link
 public import ConsensusLeanTest.Layers.Modules.Node.Obligations
 public import ConsensusLeanTest.Layers.Modules.Node.Program
 public import ConsensusLeanTest.Layers.Modules.Node.Run
+public import ConsensusLeanTest.Layers.Modules.Restart.Glue
+public import ConsensusLeanTest.Layers.Modules.Restart.Link
+public import ConsensusLeanTest.Layers.Modules.Restart.Memory
+public import ConsensusLeanTest.Layers.Modules.Restart.Obligations
+public import ConsensusLeanTest.Layers.Modules.Restart.Run
 public import ConsensusLeanTest.Layers.Modules.Slots.Draws
 public import ConsensusLeanTest.Layers.Modules.Slots.Today
 public import ConsensusLeanTest.MilestoneAxioms
