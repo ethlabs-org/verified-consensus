@@ -114,6 +114,14 @@ proof = ["ConsensusLeanTest.Layers.Combined.NodeWeightsGlue"]
 features = ["weights", "lifetime"]
 
 [[level]]
+name = "node-today"
+above = ["node", "restart"]
+text = ["ConsensusLeanTest.Layers.Combined.NodeToday"]
+obligations = ["ConsensusLeanTest.Layers.Combined.NodeTodayObligations", "ConsensusLeanTest.Layers.Node.LocksObligations"]
+proof = ["ConsensusLeanTest.Layers.Combined.NodeTodayGlue"]
+features = ["weights", "fast-locks", "give-up"]
+
+[[level]]
 name = "give-up"
 text = ["ConsensusLeanTest.Layers.GiveUp.Level"]
 obligations = ["ConsensusLeanTest.Layers.GiveUp.Obligations"]

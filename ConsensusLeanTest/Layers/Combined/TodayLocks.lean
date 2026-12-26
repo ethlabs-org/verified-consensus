@@ -19,7 +19,7 @@ limits of a node are not part of this: `Locks.within` applies them to any locks.
 noncomputable def locks {V B : Type} [PartialOrder B] [OrderBot B] (size : Nat → Set V → Nat)
     (committee : Nat → Set V) (k c : Nat) : Locks V B where
   writes := (slowLocks k).and (fastLocks size committee (addsUp k c))
-  moves := givingUp size committee
+  moves _ := givingUp size committee
 
 end Consensus.Layers.Today
 end

@@ -249,7 +249,7 @@ theorem Fits.mem {k c : Nat} {Λ : Locks (Fin 5) Blk} (h : Fits k c Λ) {v : Fin
 theorem fits_fast (k c : Nat) : Fits k c { writes := (slowLocks k).and (fastLocks count (fun _ => Set.univ) fun j _ => j + c) } :=
   ⟨rfl, fun _ _ _ _ => ⟨le_rfl, rfl⟩, fun _ _ _ h => h⟩
 
-theorem fits_held (k c : Nat) : Fits k c ⟨(slowLocks k).and (fastLocks count (fun _ => Set.univ) fun j _ => j + c), givingUp count fun _ => Set.univ⟩ :=
+theorem fits_held (k c : Nat) : Fits k c ⟨(slowLocks k).and (fastLocks count (fun _ => Set.univ) fun j _ => j + c), fun _ => givingUp count fun _ => Set.univ⟩ :=
   ⟨rfl, givingUpLowers _ _ _ _ _, fun v s _ hL => (backTo_eq (hL ▸ tolerated k s v)).trans hL⟩
 
 /-! ### The run follows the rules -/

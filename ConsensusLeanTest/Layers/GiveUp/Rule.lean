@@ -24,8 +24,8 @@ def Tolerated (size : Nat → Set V → Nat) (committee : Nat → Set V) (s : Na
 /-- **Giving up locks**: with the votes that it uses, a node moves each lock back to the highest
 tolerated block, or to genesis if there is none. -/
 noncomputable def givingUp [OrderBot B] (size : Nat → Set V → Nat) (committee : Nat → Set V) :
-    V → Nat → Votes V B → Lock B → Lock B :=
-  fun _ s votes => Lock.backTo (Tolerated size committee s votes)
+    Nat → Votes V B → Lock B → Lock B :=
+  fun s votes => Lock.backTo (Tolerated size committee s votes)
 
 end Consensus.Layers.Chain
 end

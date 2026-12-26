@@ -186,6 +186,7 @@ public import ConsensusLeanTest.Layers.Check.Fast
 public import ConsensusLeanTest.Layers.Check.Framed
 public import ConsensusLeanTest.Layers.Check.GiveUp
 public import ConsensusLeanTest.Layers.Check.Guide
+public import ConsensusLeanTest.Layers.Check.Keeper
 public import ConsensusLeanTest.Layers.Check.Move
 public import ConsensusLeanTest.Layers.Check.Nodes
 public import ConsensusLeanTest.Layers.Check.Rest
@@ -198,6 +199,9 @@ public import ConsensusLeanTest.Layers.Combined.FastWeights
 public import ConsensusLeanTest.Layers.Combined.FastWeightsGlue
 public import ConsensusLeanTest.Layers.Combined.Full
 public import ConsensusLeanTest.Layers.Combined.FullGlue
+public import ConsensusLeanTest.Layers.Combined.NodeToday
+public import ConsensusLeanTest.Layers.Combined.NodeTodayGlue
+public import ConsensusLeanTest.Layers.Combined.NodeTodayObligations
 public import ConsensusLeanTest.Layers.Combined.NodeWeights
 public import ConsensusLeanTest.Layers.Combined.NodeWeightsGlue
 public import ConsensusLeanTest.Layers.Combined.NodeWeightsObligations
@@ -239,6 +243,8 @@ public import ConsensusLeanTest.Layers.Neutral.Simplex
 public import ConsensusLeanTest.Layers.Node.Glue
 public import ConsensusLeanTest.Layers.Node.Keeper
 public import ConsensusLeanTest.Layers.Node.Level
+public import ConsensusLeanTest.Layers.Node.Locks
+public import ConsensusLeanTest.Layers.Node.LocksObligations
 public import ConsensusLeanTest.Layers.Node.Machine
 public import ConsensusLeanTest.Layers.Node.Network
 public import ConsensusLeanTest.Layers.Node.Obligations
