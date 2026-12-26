@@ -21,22 +21,19 @@ namespace Consensus.Layers.Framed
 open Chain Finality Relation
 
 theorem honest_in {V B : Type} [Finite V] {honest : Set V} {S : Set V} {T : B} (hq : twoThirds V B T S) (he : 3 * honestᶜ.ncard < 2 * Nat.card V) :
-    ∃ x ∈ honest, x ∈ S := by
-  by_contra hn
-  push Not at hn
-  have h1 := Set.ncard_le_ncard (s := S) (t := honestᶜ) (fun x hx hh => hn x hh hx) (Set.toFinite _)
-  unfold twoThirds at hq
-  omega
+    ∃ x ∈ honest, x ∈ S :=
+  let ⟨x, h1, h2⟩ := honest_votes he T S hq
+  ⟨x, h2, h1⟩
 
 /-- Some node held a lock on `T`, or on a block above it, before time `t`. -/
 @[expose] def Old {V B : Type} (locked : V → Nat → B → Prop) (t : Nat) (T : B) : Prop := ∃ t' < t, ∃ w, locked w t' T
 
 /-- **What a node knows does not rule out `C`**, also among the blocks of `D` only, if `C` is on one chain with all that enough validators signed for on
 the chains that it knows. `S` are blocks among which these lie. -/
-theorem fitsKnown {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {f : Record V B} {justified : B → Option (Nat × B)} {N : Known B} {S : B → Prop} (hf : f.Rules (twoThirds V B))
-    (grows : ∀ a b, a ≤ b → f.height a ≤ f.height b) (justifies : ∀ b h J, justified b = some (h, J) → J ≤ b ∧ f.height J = h ∧ Record.Passed (twoThirds V B) (f.leaving b) (h, J))
+theorem fitsKnown {V B : Type} [PartialOrder B] [OrderBot B] {f : Record V B} {justified : B → Option (Nat × B)} {N : Known B} {S : B → Prop} {enough : B → Set V → Prop} (hf : f.Rules enough)
+    (grows : ∀ a b, a ≤ b → f.height a ≤ f.height b) (justifies : ∀ b h J, justified b = some (h, J) → J ≤ b ∧ f.height J = h ∧ Record.Passed enough (f.leaving b) (h, J))
     (fin : N.chains.Finite) (below : ∀ b ∈ N.chains, ∀ a ≤ b, a ∈ N.chains) (root : N.root = ⊥ ∨ S N.root) (pair : ∀ p, N.justified = some p → ∃ b ∈ N.chains, justified b = some p)
-    (signed : ∀ b ∈ N.chains, ∀ e T, Record.Passed (twoThirds V B) (f.leaving b) (e, T) → T = ⊥ ∨ S T) {C : B} (hCs : C ∈ N.chains) (hC : ∀ T, S T → OneChain C T) {D : Set B} (hCD : C ∈ D)
+    (signed : ∀ b ∈ N.chains, ∀ e T, Record.Passed enough (f.leaving b) (e, T) → T = ⊥ ∨ S T) {C : B} (hCs : C ∈ N.chains) (hC : ∀ T, S T → OneChain C T) {D : Set B} (hCD : C ∈ D)
     (hD : ∀ T, S T → N.root ≤ T → T ∈ D) : ((N.limits f).inside D).Fits C := by
   have one : ∀ {T}, (T = ⊥ ∨ S T) → OneChain C T := by
     rintro T (rfl | hT)
@@ -82,20 +79,20 @@ theorem fitsKnown {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {f : Rec
       rw [hhJ, hJ] at hJ'
       exact (Prod.mk.inj (Option.some.inj hJ')).2.ge
 
-/-- **What finality gives, at any time and for any way to hold locks.** -/
-theorem lawAt {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {f : Record V B} {justified : B → Option (Nat × B)} {K : V → Nat → Known B} {locked : V → Nat → B → Prop} {r : Run V B}
-    {honest : Set V} (hf : f.Rules (twoThirds V B)) (h : Tied f justified K locked r honest) (he : 3 * honestᶜ.ncard < 2 * Nat.card V) (down : ∀ w t T T', T ≤ T' → locked w t T' → locked w t T)
+/-- **What finality gives, at any time and for any way to hold locks**, whatever is `enough`. -/
+theorem lawEnough {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {f : Record V B} {justified : B → Option (Nat × B)} {K : V → Nat → Known B} {locked : V → Nat → B → Prop} {r : Run V B}
+    {honest : Set V} {enough : B → Set V → Prop} (hf : f.Rules enough) (h : Tied f justified K locked r honest enough) (he : ∀ T S, enough T S → (S ∩ honest).Nonempty) (down : ∀ w t T T', T ≤ T' → locked w t T' → locked w t T)
     (grow : ∀ v t t', t ≤ t' → r.has v t ⊆ r.has v t') :
-    (∀ v t b e T, b ∈ r.has v t → Record.Passed (twoThirds V B) (f.leaving b) (e, T) → T = ⊥ ∨ Old locked t T) ∧
+    (∀ v t b e T, b ∈ r.has v t → Record.Passed enough (f.leaving b) (e, T) → T = ⊥ ∨ Old locked t T) ∧
     (∀ v t, (K v t).root = ⊥ ∨ Old locked t (K v t).root) ∧
       (∀ v t, ∀ i ≤ t, ∀ C, C ∈ r.has v i ∨ C ≤ (K v i).root → (∀ T, Old locked t T → OneChain C T) → ∀ D : Set B, (∀ b ∈ D, ∀ a ≤ b, a ∈ D) → C ∈ D →
         (∀ T, Old locked t T → (K v t).root ≤ T → T ∈ D) → (((K v t).limits f).inside D).Fits C) ∧
       ∀ v t, ∀ C ∈ r.has v t, (∀ T, Old locked t T → T ≤ C) → C ∈ ((K v t).limits f).stop := by
   -- what an honest validator signed is part of an earlier lock, if its earlier roots are
-  have held : ∀ {v t b e T}, b ∈ r.has v t → Record.Passed (twoThirds V B) (f.leaving b) (e, T) →
+  have held : ∀ {v t b e T}, b ∈ r.has v t → Record.Passed enough (f.leaving b) (e, T) →
       (∀ t' < t, ∀ u, (K u t').root = ⊥ ∨ Old locked t' (K u t').root) → T = ⊥ ∨ Old locked t T := by
     intro v t b e T hb hq ih
-    obtain ⟨u, hu, hv⟩ := honest_in hq he
+    obtain ⟨u, hv, hu⟩ := he _ _ hq
     obtain ⟨t', ht', w, hT | hT⟩ := h.signed v t b hb e _ u hu hv
     · exact Or.inr ⟨t', ht', w, hT⟩
     · rcases ih t' ht' w with h0 | ⟨i, hi, u', hX⟩
@@ -111,7 +108,7 @@ theorem lawAt {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {f : Record 
     · exact Or.inl h0
     · exact held hb (hf.finalize b e _ hr).2.2.2.1 fun t' ht' => ih t' ht'
   -- a block with two thirds on a known chain is part of an earlier lock
-  have signed : ∀ {v t b e T}, b ∈ (K v t).chains → Record.Passed (twoThirds V B) (f.leaving b) (e, T) → T = ⊥ ∨ Old locked t T := fun {v t b e T} hb hq =>
+  have signed : ∀ {v t b e T}, b ∈ (K v t).chains → Record.Passed enough (f.leaving b) (e, T) → T = ⊥ ∨ Old locked t T := fun {v t b e T} hb hq =>
     held (h.same v t ▸ hb) hq fun t' _ => root t'
   have one : ∀ {t C T}, (∀ T, Old locked t T → OneChain C T) → (T = ⊥ ∨ Old locked t T) → OneChain C T := by
     rintro t C T hC (rfl | hT)
@@ -146,14 +143,25 @@ theorem lawAt {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {f : Record 
     · obtain ⟨b, hb, hbJ⟩ := hpair hJ
       exact below (signed hb (h.justifies b _ J hbJ).2.2)
 
+/-- The same with two thirds by number. -/
+theorem lawAt {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {f : Record V B} {justified : B → Option (Nat × B)} {K : V → Nat → Known B} {locked : V → Nat → B → Prop} {r : Run V B}
+    {honest : Set V} (hf : f.Rules (twoThirds V B)) (h : Tied f justified K locked r honest) (he : 3 * honestᶜ.ncard < 2 * Nat.card V) (down : ∀ w t T T', T ≤ T' → locked w t T' → locked w t T)
+    (grow : ∀ v t t', t ≤ t' → r.has v t ⊆ r.has v t') :
+    (∀ v t b e T, b ∈ r.has v t → Record.Passed (twoThirds V B) (f.leaving b) (e, T) → T = ⊥ ∨ Old locked t T) ∧
+    (∀ v t, (K v t).root = ⊥ ∨ Old locked t (K v t).root) ∧
+      (∀ v t, ∀ i ≤ t, ∀ C, C ∈ r.has v i ∨ C ≤ (K v i).root → (∀ T, Old locked t T → OneChain C T) → ∀ D : Set B, (∀ b ∈ D, ∀ a ≤ b, a ∈ D) → C ∈ D →
+        (∀ T, Old locked t T → (K v t).root ≤ T → T ∈ D) → (((K v t).limits f).inside D).Fits C) ∧
+      ∀ v t, ∀ C ∈ r.has v t, (∀ T, Old locked t T → T ≤ C) → C ∈ ((K v t).limits f).stop :=
+  lawEnough hf h (honest_votes he) down grow
+
 /-- A chain that holds its locks from 2 delays into a slot. -/
 theorem locked_old {V B : Type} [PartialOrder B] [OrderBot B] {P : Parts V B} {r : Run V B} {s t : Nat} (ht : t ≤ 4 * s + 2) {T : B} (hT : Old (P.locked r) t T) : ∃ u, ∃ i < s, ∃ X ∈ P.holds r u i, T ≤ X :=
   let ⟨_, h1, w, h2, X, hX, h3⟩ := hT
   ⟨w, _, by omega, X, hX, h3⟩
 
-theorem fromFinality : FromFinality := by
-  intro V B _ _ _ f justified K P r honest hf h he grow _
-  obtain ⟨-, l1, l2, l3⟩ := lawAt hf h he (fun _ _ _ _ hT ⟨h2, X, hX, h3⟩ => ⟨h2, X, hX, hT.trans h3⟩) grow
+theorem fromEnough : FromEnough := by
+  intro V B _ _ _ f justified K P r honest enough hf h he grow _
+  obtain ⟨-, l1, l2, l3⟩ := lawEnough hf h he (fun _ _ _ _ hT ⟨h2, X, hX, h3⟩ => ⟨h2, X, hX, hT.trans h3⟩) grow
   refine ⟨fun v s => (l1 v _).imp_right (locked_old le_rfl), fun v s t hts i hi C hC hu D hD hCD hlocks => ?_, fun v s t hts C hC hv => ?_⟩
   · refine l2 v t i hi C hC (fun T hT => ?_) D hD hCD fun T hT hr => ?_
     · obtain ⟨u, i, hi, X, hX, h1⟩ := locked_old hts hT
@@ -164,26 +172,23 @@ theorem fromFinality : FromFinality := by
     obtain ⟨u, i, hi, X, hX, h1⟩ := locked_old hts hT
     exact h1.trans (hv u i hi X hX)
 
-theorem rootInReach : RootInReach := by
-  intro V B _ _ _ f justified K _ r honest hf h hoff v s
+theorem fromFinality : FromFinality := fun V B _ _ _ f justified K P r honest hf h he =>
+  fromEnough V B f justified K P r honest _ hf h (honest_votes he)
+
+theorem rootStays : RootStays := by
+  intro V B _ _ _ f justified K _ r honest enough hf h hd v s
   obtain ⟨c, hc, hmax⟩ := Set.exists_max_image _ f.height (h.knows.finite v s) ⟨_, h.genesis v s⟩
   have hc' : c ∈ (K v s).chains := h.same v s ▸ hc
-  have hmax' : ∀ b ∈ (K v s).chains, f.height b ≤ f.height c := fun b hb => hmax b (h.same v s ▸ hb)
   refine ⟨le_rfl, ?_⟩
-  suffices hle : (K v s).root ≤ c from ⟨c, ⟨hc', hle, Or.inl hmax'⟩, hle⟩
+  suffices hle : (K v s).root ≤ c from ⟨c, ⟨hc', hle, Or.inl fun b hb => hmax b (h.same v s ▸ hb)⟩, hle⟩
   rcases h.root v s with h0 | ⟨b, hb, e, hr⟩
   · exact h0 ▸ bot_le
-  obtain ⟨h3, h4, h5, -, h6⟩ := hf.finalize b e _ hr
+  obtain ⟨h3, h4, -⟩ := hf.finalize b e _ hr
   obtain ⟨T, hT, -, hq⟩ := hf.leave c e h3 (h4.trans_le (hmax b hb))
-  by_contra hne
-  have hd : (K v s).root ≠ T := fun e' => hne (e' ▸ hT)
-  have h7 := Set.ncard_union_add_ncard_inter {x | (x, e, (K v s).root) ∈ f.finalizing b} {x | (x, e, T) ∈ f.leaving c}
-  have h8 := Set.ncard_le_ncard (s := {x | (x, e, (K v s).root) ∈ f.finalizing b} ∩ {x | (x, e, T) ∈ f.leaving c}) (t := {v | f.Offends v})
-    (fun x hx => ⟨b, c, e, _, T, hd, hx.1, hx.2⟩) (Set.toFinite _)
-  have h9 := Set.ncard_le_ncard (Set.subset_univ ({x | (x, e, (K v s).root) ∈ f.finalizing b} ∪ {x | (x, e, T) ∈ f.leaving c})) (Set.toFinite _)
-  rw [Set.ncard_univ] at h9
-  unfold Record.Passed twoThirds at h6 hq
-  omega
+  exact hd b c e _ T hr hq ▸ hT
+
+theorem rootInReach : RootInReach := fun V B _ _ _ f justified K locked r honest hf h few =>
+  rootStays V B f justified K locked r honest _ hf h (undisputed hf few)
 
 section
 variable {V B : Type} [PartialOrder B] {L : Limits B}
@@ -438,7 +443,7 @@ theorem limitsMove : LimitsMove := by
     exact (within_keeps hc hr hk law.untilVote hK hu hL).2 ⟨i, hi, hC, R, hR, hCR⟩ (inside_univ (L := Φ v (4 * s + 6)) ▸
       law.stays v (s + 1) _ (by omega) (4 * i + 2) (by omega) C (Or.inl hC) hu _ (fun _ _ _ _ => trivial) trivial fun _ _ _ _ _ _ => trivial)
 
-theorem limitsWork : LimitsWork := ⟨domains, fromFinality, rootInReach, framedReads, framedAgree, framedHeads, limitsMove⟩
+theorem limitsWork : LimitsWork := ⟨domains, fromEnough, rootStays, framedReads, framedAgree, framedHeads, limitsMove⟩
 
 end Consensus.Layers.Framed
 end

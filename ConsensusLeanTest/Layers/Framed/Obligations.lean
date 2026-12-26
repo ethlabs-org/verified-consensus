@@ -59,17 +59,35 @@ structure Domain {V B : Type} [PartialOrder B] (r : Run V B) (dom : V → Nat �
 def Domains : Prop := ∀ (V B : Type) [PartialOrder B] [OrderBot B] (P : Parts V B) (r : Run V B),
   r.Follows P → Knows r.has → Domain r r.domain ∧ Domain r fun _ _ => Set.univ
 
-/-- **Finality gives the laws.** No rule about when signers had a block is needed: whatever an
-honest validator signs lies below a lock. -/
+/-- **Finality gives the laws**, whatever is `enough`, if no votes are enough without an honest one.
+No rule about when signers had a block is needed: whatever an honest validator signs lies below a
+lock. -/
+def FromEnough : Prop := ∀ (V B : Type) [Finite V] [PartialOrder B] [OrderBot B] (f : Record V B)
+  (justified : B → Option (Nat × B)) (K : V → Nat → Known B) (P : Parts V B) (r : Run V B)
+  (honest : Set V) (enough : B → Set V → Prop), f.Rules enough →
+    Tied f justified K (P.locked r) r honest enough →
+      (∀ T S, enough T S → (S ∩ honest).Nonempty) → (∀ v t t', t ≤ t' → r.has v t ⊆ r.has v t') →
+        (∀ v, P.holds r v 0 ⊆ {⊥}) → Lawful (fun v t => (K v t).limits f) P r
+
+/-- The same with two thirds by number. -/
 def FromFinality : Prop := ∀ (V B : Type) [Finite V] [PartialOrder B] [OrderBot B] (f : Record V B)
   (justified : B → Option (Nat × B)) (K : V → Nat → Known B) (P : Parts V B) (r : Run V B)
   (honest : Set V), f.Rules (twoThirds V B) → Tied f justified K (P.locked r) r honest →
     3 * honestᶜ.ncard < 2 * Nat.card V → (∀ v t t', t ≤ t' → r.has v t ⊆ r.has v t') →
       (∀ v, P.holds r v 0 ⊆ {⊥}) → Lawful (fun v t => (K v t).limits f) P r
 
-/-- **The root is in reach**: there is a way from it to a block where the head may stop, if fewer
-than a third of the validators committed the offence. Else two finalized blocks could rule each
-other out. -/
+/-- **The root is in reach**: there is a way from it to a block where the head may stop, if no chain
+leaves a height with another block than the one that is finalized there. Else two finalized blocks
+could rule each other out. -/
+def RootStays : Prop := ∀ (V B : Type) [Finite V] [PartialOrder B] [OrderBot B] (f : Record V B)
+  (justified : B → Option (Nat × B)) (K : V → Nat → Known B) (locked : V → Nat → B → Prop)
+  (r : Run V B) (honest : Set V) (enough : B → Set V → Prop), f.Rules enough →
+    Tied f justified K locked r honest enough →
+      (∀ b b' h T T', f.final b = some (h, T) → Record.Passed enough (f.leaving b') (h, T') →
+        T = T') → ∀ v t, (K v t).root ∈ ((K v t).limits f).cross
+
+/-- The same with two thirds by number, if fewer than a third of the validators committed the
+offence. -/
 def RootInReach : Prop := ∀ (V B : Type) [Finite V] [PartialOrder B] [OrderBot B] (f : Record V B)
   (justified : B → Option (Nat × B)) (K : V → Nat → Known B) (locked : V → Nat → B → Prop)
   (r : Run V B) (honest : Set V), f.Rules (twoThirds V B) → Tied f justified K locked r honest →
