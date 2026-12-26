@@ -37,7 +37,8 @@ trace of the run: a vote of an honest validator in an honest pool was cast by it
 casts one vote in a slot.
 
 `TodayAdmits` proves `admits`, `TodayCasts` proves `casts`, and `TodayBlocks` proves `takes` and
-`hands` and puts `Sends` together (`todaySends`). Open: `TodayProposes`. -/
+`hands` and puts `Sends` together (`todaySends`). `TodayProposes` proves that a leader
+proposes. -/
 
 namespace Consensus.Layers.Slots
 

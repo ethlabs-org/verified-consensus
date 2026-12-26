@@ -41,8 +41,8 @@ is the one the engine reads off the block object, whose root is the digest of it
 does not carry the root, so the form of the message alone would not tell which block it brings.
 
 `TodaySends`, `TodayUnforged` and `TodayProposes` say that the nodes owe what the map asks. They
-are stated here. The first two are proved (`todaySends` in `TodayBlocks`, `todayUnforged` in
-`TodayProof`); `TodayProposes` is open. -/
+are stated here and proved: `todaySends` in `TodayBlocks`, `todayUnforged` in `TodayProof` and
+`todayProposes` in `TodayProposes`. -/
 
 namespace Consensus.Layers.Slots
 

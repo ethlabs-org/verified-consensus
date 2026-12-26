@@ -294,6 +294,7 @@ public import ConsensusLeanTest.Layers.Slots.TodayAdmits
 public import ConsensusLeanTest.Layers.Slots.TodayBlocks
 public import ConsensusLeanTest.Layers.Slots.TodayCasts
 public import ConsensusLeanTest.Layers.Slots.TodayProof
+public import ConsensusLeanTest.Layers.Slots.TodayProposes
 public import ConsensusLeanTest.Layers.Slots.TodayRenewal
 public import ConsensusLeanTest.Layers.Slots.TodayRenewalProof
 public import ConsensusLeanTest.Layers.Slots.World
