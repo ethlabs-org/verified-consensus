@@ -95,11 +95,11 @@ noncomputable def top (s : Nat) : Blk := if p.lost s then off else on (p.block s
 noncomputable def run : Run (Fin 5) Blk where
   voters _ := {v | v < 3}
   others _ := {v | 3 ≤ v}
-  awake _ := {v | v < 3}
-  settles _ := {v | v < 3}
+  up _ _ := {v | v < 3}
   vote s _ := on (p.block s)
   seen v s _ := p.seen v s
   has _ _ := Set.univ
+  root _ _ := ⊥
   early _ := ∅
   result v s := if v < 3 then some (p.top s) else none
   received s _ := {Q | 1 ≤ s ∧ p.block s = p.block (s - 1) + 1 ∧ Q = p.next (s - 1)}
@@ -261,7 +261,7 @@ theorem same {s : Nat} (h1 : ¬ p.lost s) (h2 : ¬ p.late s) (v u : Fin 5) : p.s
   simp [seen, h1, h2]
 
 theorem view_eq (w : p.Works k) (v : Fin 5) (s : Nat) : p.run.view oneProposal v s = full (p.seen v s) (4 * s + 5) := by
-  rw [view_full (fun _ _ => rfl) (among_one (V := Fin 5) (B := Blk)) fun Q hQ => by rw [hQ.2.2]; rfl]
+  rw [view_full (fun _ _ => rfl) (fun _ _ => rfl) (among_one (V := Fin 5) (B := Blk)) fun Q hQ => by rw [hQ.2.2]; rfl]
   refine congrArg (full · _) (Set.union_eq_self_of_subset_right ?_)
   rintro _ ⟨⟨Q, x⟩, ⟨hQ, hx, -⟩, rfl⟩
   obtain ⟨-, h1, rfl⟩ := hQ.superset (Set.mem_singleton Q)
@@ -276,13 +276,14 @@ theorem follows (w : p.Works k) : p.run.Follows (Paper.goldilocks (Fin 5) Blk k)
   tree := tree
   start _ _ := congrArg on w.start
   genuine v s d x X hX := ⟨(lt_or_ge x 3).imp id id, fun hx => (hX.resolve_right fun h => absurd hx (not_lt.2 h.1)).2.2⟩
-  keeps _ _ _ _ _ _ := le_rfl
-  settle _ := ⟨le_rfl, fun _ _ => le_rfl⟩
+  before _ _ _ _ := le_rfl
+  keeps _ _ _ _ _ _ _ := le_rfl
+  roots _ _ := rfl
   stores _ _ _ _ := le_rfl
   climbs _ _ _ _ := le_rfl
   joined _ := le_rfl
   results s v hv C := by
-    rw [look_full fun _ _ => rfl, look_full fun _ _ => rfl]
+    rw [look_full (fun _ _ => rfl) fun _ _ => rfl]
     refine (majority_iff w hv s C).trans ?_
     change _ ↔ ∃ R, (if v < 3 then some (p.top s) else none) = some R ∧ C ≤ R
     rw [ite_eq_left (show v < 3 from hv)]
@@ -302,7 +303,7 @@ theorem follows (w : p.Works k) : p.run.Follows (Paper.goldilocks (Fin 5) Blk k)
     obtain ⟨-, -, h⟩ := hl
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj h
     exact ⟨show (0 : Fin 5) < 3 by decide, lt_of_le_not_ge (on_le.2 (Nat.le_succ _)) fun h => absurd (on_le.1 h) (Nat.not_succ_le_self _),
-      (look_full (r := p.run) fun _ _ => rfl).symm, _, head w (by decide) s _, rfl⟩
+      (look_full (r := p.run) (fun _ _ => rfl) fun _ _ => rfl).symm, _, head w (by decide) s _, rfl⟩
 
 theorem time {s : Nat} (h : ¬ p.lost s) : p.run.OnTime (Paper.goldilocks (Fin 5) Blk k).toCount s where
   blocks _ _ _ _ _ := trivial
@@ -314,7 +315,7 @@ theorem time {s : Nat} (h : ¬ p.lost s) : p.run.OnTime (Paper.goldilocks (Fin 5
 
 theorem good {s : Nat} (h1 : ¬ p.lost s) (h2 : ¬ p.late s) : p.run.Good (Paper.goldilocks (Fin 5) Blk k).toCount s where
   toOnTime := time h1
-  relay v _ u _ _ _ _ _ := ⟨backed_of (same h1 h2 v u).le, fun _ _ _ => trivial⟩
+  relay _ _ _ v _ u _ _ := ⟨backed_of (same h1 h2 v u).le, fun _ _ _ => trivial⟩
   earlier _ _ _ _ _ _ _ := trivial
   proposal _ hx _ _ _ _ := ⟨hx.1, hx.2.1, congrArg Prod.snd hx.2.2⟩
 
@@ -420,9 +421,9 @@ theorem outage_occurs {k : Nat} (hk : 2 ≤ k) : ∃ (r : Run (Fin 5) Blk) (C D 
     rcases h.arrive 1 one 0 zero with ⟨_, h, _⟩ | ⟨h, _⟩
     · exact absurd (h (lost h1 h2)) (show ¬ (1 : Fin 5) = 0 by decide)
     · exact absurd h (show ¬ (3 : Fin 5) ≤ 1 by decide)
-  have O : ((outage k).run.outcome (Paper.goldilocks (Fin 5) Blk k)).Outage k k (k + 2) (k + 2 + k) := ⟨fun i hi => fine (Or.inl hi), Plan.time fun h => absurd h.1 (lt_irrefl _), ⟨by omega, le_rfl⟩, hk, fun _ _ _ _ hv _ _ _ => hv⟩
+  have O : ((outage k).run.outcome (Paper.goldilocks (Fin 5) Blk k)).Outage k k (k + 2) (k + 2 + k) := ⟨fun i hi => fine (Or.inl hi), Plan.time fun h => absurd h.1 (lt_irrefl _), ⟨by omega, le_rfl⟩, hk, fun _ _ _ _ hv _ _ _ _ => hv⟩
   refine ⟨(outage k).run, on 1, off, Plan.follows w, includes _ k, O, fun i hi => fine (Or.inr hi),
-    ⟨k + 2, k + 2 + k, O, fun i hi => fine (Or.inr hi), by push_cast; omega, by push_cast; rfl, by push_cast; rfl⟩, ⟨⟨on 1, ?_, le_rfl⟩, fun X hX => ?_⟩, by omega, on_le.2 le_rfl, conflict le_rfl, fun s h1 h2 h => ?_, fun s h1 h2 => ⟨bad h1 h2, fun v hv => ⟨hv, ?_, ?_, fun H => ?_, congrArg on (b _ (by omega) (by omega))⟩⟩⟩
+    ⟨k + 2, k + 2 + k, O, fun i hi => fine (Or.inr hi), by push_cast; omega, by push_cast; rfl, by push_cast; rfl⟩, ⟨⟨on 1, Or.inl ?_, le_rfl⟩, fun X hX => ?_⟩, by omega, on_le.2 le_rfl, conflict le_rfl, fun s h1 h2 h => ?_, fun s h1 h2 => ⟨bad h1 h2, fun v hv => ⟨hv, ?_, ?_, fun H => ?_, congrArg on (b _ (by omega) (by omega))⟩⟩⟩
   · refine (Plan.result_eq zero 1).trans (congrArg some ?_)
     rw [Plan.top, ite_eq_right fun h => by have h : k + 2 < 1 ∧ _ := h; omega, b 1 le_rfl (by omega)]
   · obtain ⟨j, hj, h1, h2, _⟩ := (Plan.lock_iff zero).1 (Plan.vetoes_eq ▸ hX)
@@ -430,7 +431,7 @@ theorem outage_occurs {k : Nat} (hk : 2 ≤ k) : ∃ (r : Run (Fin 5) Blk) (C D 
     omega
   · rcases h1.eq_or_lt with rfl | h1
     · -- the vote of validator 4 reaches node 0 only
-      rcases (h.relay 0 zero 1 one 5 (by omega) le_rfl (by omega)).1 4 off (Or.inr ⟨by decide, fun _ _ => rfl, rfl⟩) with h | ⟨X, Y, hX, hY, hn⟩
+      rcases (h.relay 5 (by omega) le_rfl 0 zero 1 one (by omega)).1 4 off (Or.inr ⟨by decide, fun _ _ => rfl, rfl⟩) with h | ⟨X, Y, hX, hY, hn⟩
       · rcases h with ⟨h, _⟩ | ⟨_, h, _⟩
         · exact absurd h (by decide)
         · exact absurd (h rfl rfl) (by decide)

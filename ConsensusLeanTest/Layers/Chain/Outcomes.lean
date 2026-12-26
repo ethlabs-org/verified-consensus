@@ -48,9 +48,9 @@ theorem safe (h : o.Refines o') (ho : o'.Safe life g) : o.Safe life g := by
 
 omit [PartialOrder B] in
 theorem live (h : o.Refines o') (ho : o'.Live life g progress) :
-    o.Live life g progress := fun s p Q hs hg hl hp v hv => (h.confirms ..).2
-  (ho s p Q (h.settled hs) (h.good _ hg) (h.onlyLeader s p Q (hs.1 s hs.2.1 le_rfl) hl) hp v
-    (h.awake ▸ hv))
+    o.Live life g progress := fun s p Q hs hl hp s' hs' hg v hv => (h.confirms ..).2
+  (ho s p Q (h.settled hs) (h.onlyLeader s p Q (hs.1 s hs.2.1 le_rfl) hl) hp s' hs' (h.goodFrom hg)
+    v (h.awake ▸ hv))
 
 theorem survives (h : o.Refines o') (ho : o'.Survives k life) : o.Survives k life := by
   intro m e v s C O hs hC

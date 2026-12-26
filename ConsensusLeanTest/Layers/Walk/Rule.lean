@@ -19,6 +19,7 @@ found as in the simple rule. -/
 def byWalk (size : Nat → Set V → Nat) (rank : B → Nat) (has : V → Nat → Set B) : Count V B where
   size := size
   finds _ s early all := {C | Majority size s early all C}
+  fallback _ _ := none
   heads v s locks S :=
     {H | (byScore size rank (has v S.time) Set.univ s S).IsEnd (insert ⊥ locks) H}
   root _ _ := ⊥

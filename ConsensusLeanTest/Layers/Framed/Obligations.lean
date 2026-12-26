@@ -6,7 +6,23 @@ public import ConsensusLeanTest.Layers.Framed.Level
 
 /-! # What the chain needs of its limits, and why finality gives it
 
-All of this is for any locks and ballot, so that other levels can use it. -/
+All of this is for any locks and ballot, so that other levels can use it.
+
+**Why a late block cannot push a voter off the confirmed chain.** The head may stop at a block whose
+height is at most one below the greatest known height, and at that height only if it extends the
+justified block. Say that a block which comes between the freeze and the vote raises the greatest
+height.
+* Its chain left the height before with two thirds of the votes for some block `T`. One of these
+votes is honest.
+* It was cast for a block below a lock. A voter voted for a block above that lock
+(`Run.Fair.voted`).
+* This voter had passed its block on before it voted. So the block is at every voter before the
+freeze, and `T` with it (`Run.Good.earlier`).
+* No lock is against the confirmed block, so `T` extends it. The head may stop at `T`, or at the
+justified block of the same height, for which all of this holds too.
+
+So the vote domain still has a place above the confirmed block where the head may stop. Nothing is
+asked of those who voted for finality: they need not pass any block on. -/
 
 namespace Consensus.Layers.Framed
 

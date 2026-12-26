@@ -40,9 +40,9 @@ theorem LockRule.Covers.and {ρ : LockRule V B} (h : ρ.Covers k life) (ρ' : Lo
   ⟨L, Or.inl h1, h2⟩
 
 omit [Finite V] [PartialOrder B] [OrderBot B] in
-theorem next_still (ρ : LockRule V B) (v D s H) :
-    ({ writes := ρ } : Locks V B).next v D s H = H := by
-  simp [Locks.next, Locks.left, Locks.moved]
+theorem next_still (ρ : LockRule V B) (v D s H) : let Λ : Locks V B := { writes := ρ }
+    Λ.next v D s H = H ∧ Λ.stored v D s H = H := by
+  simp [Locks.next, Locks.stored, Locks.moved]
 
 omit [Finite V] [PartialOrder B] [OrderBot B] in
 /-- Locks that do not move are held as they were written, if the rule does not look at them. -/
@@ -54,7 +54,7 @@ theorem held_still {ρ : LockRule V B} (hρ : ∀ j n H, ρ j n H = ρ j n ∅) 
   | succ s ih =>
     ext L
     rw [Locks.held]
-    simp only [next_still, hρ s _ _]
+    simp only [(next_still ρ v D s _).1, (next_still ρ v D s _).2, hρ s _ _]
     rw [ih]
     constructor
     · rintro ⟨⟨j, h1, h2, -⟩ | h, h3⟩
@@ -82,7 +82,7 @@ omit [Finite V] [OrderBot B] in
 theorem still (ρ : LockRule V B) : ({ writes := ρ } : Locks V B).Lowers ∧
     ∀ (r : Run V B) P, ({ writes := ρ } : Locks V B).Keeps r P :=
   ⟨⟨fun _ _ _ _ => ⟨le_rfl, rfl⟩, fun _ _ _ => ⟨le_rfl, rfl⟩⟩,
-    fun _ _ _ _ _ _ _ _ _ h => ⟨h, h⟩⟩
+    fun _ _ _ _ _ _ _ h => ⟨fun _ _ => h, fun _ => h⟩⟩
 
 /-! ## The claims of a level that counts by majority -/
 
@@ -99,7 +99,7 @@ theorem ChainWorks.fromStart (h : ChainWorks) (hc : Counts size) (hl : Λ.writes
   { heads := h.heads V B _ r rfl hc c l.together l.resting
     safe := fun _ hg => hg.elim (fun h => h ▸ h1) False.elim
     live := fun _ hg => hg.elim
-      (fun h => h ▸ fun s p Q h3 h4 h5 _ => h2 s p Q h3 h4 h5 (hs _) fun _ => a s) False.elim
+      (fun h => h ▸ fun s p Q h3 h4 _ => h2 s p Q h3 h4 (hs _) fun _ => a s) False.elim
     survives := ho }
 
 /-- **What a level with recovery gets**, for locks that rest on `life` results in a row. Progress
@@ -115,7 +115,7 @@ theorem ChainWorks.again (h : ChainWorks) (hc : Counts size) (hl : Λ.writes.Sou
   have w := h.recovery V B _ r life q p c l.resting (l.rooted ho) hb hr
   { heads := h.heads V B _ r rfl hc c l.together l.resting
     safe := fun g _ => (w g).1
-    live := fun g _ s p Q h3 h4 h5 hp => (w g).2 s p Q h3 h4 h5 (hs _ hp) (a s)
+    live := fun g _ s p Q h3 h4 hp => (w g).2 s p Q h3 h4 (hs _ hp) (a s)
     survives := fun _ => hv }
 
 /-- The output survives an outage, and no lock is against it. -/
@@ -134,18 +134,10 @@ theorem ChainWorks.through (h : ChainWorks) (hk : life ≤ k) (hc : Counts size)
   ⟨h.outage V B _ r k life hk q c a a' hb hr, h.stay V B _ r k life hk q c a a' hb hr⟩
 
 omit [Finite V] in
-/-- The three plain facts that the generic problem needs besides the claims. -/
-theorem Run.plain (hc : Counts P.size) (hr : r.Follows P) : Plain (r.outcome P) where
-  closed := fun v s C D ⟨⟨R, hR, hC⟩, hX⟩ hD => ⟨⟨R, hR, hD.trans hC⟩, fun X hx =>
+/-- What the generic problem needs besides the claims. -/
+theorem Run.closed (hr : r.Follows P) : Closed (r.outcome P) :=
+  fun _ _ _ _ ⟨⟨R, hR, hC⟩, hX⟩ hD => ⟨⟨R, hR, hD.trans hC⟩, fun X hx =>
     (hX X hx).elim (fun h => Or.inl (hD.trans h)) fun h => hr.tree _ _ _ hD h⟩
-  someone s hs := by
-    obtain ⟨v, hv⟩ : (r.voters (s + 1)).Nonempty := by
-      by_contra hn
-      have h : P.size (s + 1) (r.others (s + 1)) < P.size (s + 1) (r.voters (s + 1)) := hs.majority
-      rw [Set.not_nonempty_iff_eq_empty.1 hn, hc.empty] at h
-      omega
-    exact ⟨v, hr.joined s hv⟩
-  leader s p Q h := (hr.proposes s p Q (h.1 ▸ Set.mem_singleton _)).1
 
 end Consensus.Layers.Chain
 end

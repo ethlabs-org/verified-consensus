@@ -12,13 +12,9 @@ namespace Consensus.Layers.Chain
 variable {V B Runs Item : Type} [PartialOrder B] {Rules : Runs → Prop} {o : Runs → Outcome V B}
   {I : Intake V B Runs Item} {k life : Nat}
 
-/-- Three facts that follow from the definitions at each level: what a node confirms is closed
-downwards, before a good slot somebody is awake, and a sole proposer was awake in the slot before
-its own. -/
-structure Plain (o : Outcome V B) : Prop where
-  closed : ∀ v s C D, o.confirms v s C → D ≤ C → o.confirms v s D
-  someone : ∀ s, o.good (s + 1) → (o.awake s).Nonempty
-  leader : ∀ s p Q, o.onlyLeader s p Q → p ∈ o.awake s
+/-- What a node confirms is closed downwards. This follows from the definitions at each level. -/
+@[expose] def Closed (o : Outcome V B) : Prop :=
+  ∀ v s C D, o.confirms v s C → D ≤ C → o.confirms v s D
 
 omit [PartialOrder B] in
 theorem slot_of {t : Int} {s : Nat} (h : t = 4 * s + 6) : ((t - 6) / 4).toNat = s := by omega
@@ -32,12 +28,12 @@ theorem nested {S S' : Set B} (h : ∀ C ∈ S, ∀ D ≤ C, D ∈ S) (h' : ∀ 
   exact (hc C hC D hD).elim (fun e => hC' (h' D hD C e)) fun e => hD' (h _ hC D e)
 
 /-- Safety in the words of the generic problem, from time `t₀` on. -/
-theorem safe {r : Runs} {g : Nat} {t₀ : Int} (hc : Plain (o r)) (hs : (o r).Safe life g)
+theorem safe {r : Runs} {g : Nat} {t₀ : Int} (hc : Closed (o r)) (hs : (o r).Safe life g)
     (h₀ : ∀ s : Nat, t₀ ≤ 4 * s + 6 → (o r).Settled life g s) :
     ((system Rules o I).shown r).Safe (fun v s => {C | (o r).confirms v s C}) t₀ := by
   refine ⟨fun u v i j _ hi _ hj _ _ => ?_, fun v i j _ hi hij _ _ _ hv => ?_⟩
-  · exact nested (fun _ hC _ hD => hc.closed _ _ _ _ hC hD)
-      (fun _ hC _ hD => hc.closed _ _ _ _ hC hD)
+  · exact nested (fun _ hC _ hD => hc _ _ _ _ hC hD)
+      (fun _ hC _ hD => hc _ _ _ _ hC hD)
       fun C hC D hD => (hs i u C (h₀ i hi) hC).2.2 j v D (h₀ j hj) hD
   · intro C hC
     rcases hij.lt_or_eq with h | rfl
@@ -46,9 +42,10 @@ theorem safe {r : Runs} {g : Nat} {t₀ : Int} (hc : Plain (o r)) (hs : (o r).Sa
         ((slot_of (s := j) rfl) ▸ hv.2 : v ∈ (o r).awake j)
     · exact hC
 
+omit [PartialOrder B] in
 /-- Liveness in the words of the generic problem: an item is in within `i + 1` slots. -/
-theorem live {r : Runs} {g i : Nat} {t₀ : Int} (hc : Plain (o r)) (hI : Includes o I r)
-    (hs : (o r).Safe life g) {progress : Nat → Prop} (hl : (o r).Live life g progress)
+theorem live {r : Runs} {g i : Nat} {t₀ : Int} (hI : Includes o I r)
+    {progress : Nat → Prop} (hl : (o r).Live life g progress)
     (ha : ∀ s, progress s)
     (h₀ : ∀ s : Nat, t₀ ≤ 4 * s + 6 → (o r).Settled life g s)
     (hR : ∀ s : Nat, t₀ ≤ 4 * s + 6 → Reaches o I r s) (hp : 0 ≤ t₀)
@@ -67,20 +64,15 @@ theorem live {r : Runs} {g i : Nat} {t₀ : Int} (hc : Plain (o r)) (hI : Includ
     (h₀ i (by omega)).1 i (hset.2.1.trans hi) le_rfl
   obtain ⟨s₀, u, hs₀, hxu⟩ := hx
   have hin : I.holds Q.block x := hI s p Q hQ x
-    (hR s (by omega) s₀ (by omega) u x hxu p (hc.leader s p Q hQ))
+    (hR s (by omega) s₀ (by omega) u x hxu p (Or.inr ⟨Q, hQ⟩))
   have hv' : v ∈ (o r).awake ((t' - 6) / 4).toNat := hv.2
   refine ⟨Q.block, ?_, hin⟩
   change (o r).confirms v ((t' - 6) / 4).toNat Q.block
-  have hle : s + 1 ≤ ((t' - 6) / 4).toNat := by omega
-  rcases hle.lt_or_eq with h | h
-  · obtain ⟨w, hw⟩ := hc.someone (s + 1) (good _ (by omega))
-    have hw := hl s p Q hset (good _ (by omega)) hQ (ha _) w hw
-    exact (hs (s + 1) w _ (h₀ (s + 1) (by omega)) hw).2.1 _ h (h₀ _ (by omega)) v hv'
-  · exact h ▸ hl s p Q hset (good _ (by omega)) hQ (ha _) v (h ▸ hv')
+  exact hl s p Q hset hQ (ha _) _ (by omega) (fun i hi _ => good i (by omega)) v hv'
 
 /-- **The guarantees of a level solve the generic problem**, with the conditions that the level
 names for progress and for outages. -/
-theorem solves {recovers outages : Prop} {progress : Nat → Prop} (hc : ∀ r, Rules r → Plain (o r))
+theorem solves {recovers outages : Prop} {progress : Nat → Prop} (hc : ∀ r, Rules r → Closed (o r))
     (h : ∀ r, Rules r → (o r).Guarantees k life recovers progress outages) (hp : ∀ s, progress s)
     (ho : outages) : Solves Rules o I k life recovers := by
   have healed : ∀ (r : Runs) (i : Nat) (g : Int), (pace life).healed (system Rules o I) r i g =
@@ -98,7 +90,7 @@ theorem solves {recovers outages : Prop} {progress : Nat → Prop} (hc : ∀ r, 
   · have h₀ : Sleepy o I r → ∀ s : Nat, (0 : Int) ≤ 4 * s + 6 → (o r).Settled life 0 s :=
       fun h s _ => ⟨fun i _ _ => (h i).1, by omega, Or.inl rfl⟩
     exact ⟨fun h => safe (hc r hr) (G.safe 0 (Or.inl rfl)) (h₀ h), fun i h hL =>
-      live (hc r hr) hI (G.safe 0 (Or.inl rfl)) (G.live 0 (Or.inl rfl)) hp (h₀ h)
+      live hI (G.live 0 (Or.inl rfl)) hp (h₀ h)
         (fun s _ => (h s).2) le_rfl hL⟩
   · intro T b₀ b₁ ⟨m, e, O, hg, hT, _, he⟩ v hv t ht _ u hu C hC
     have hb : (system Rules o I).delays r 5 = 5 := by simp [System.delays, system]
@@ -112,7 +104,7 @@ theorem solves {recovers outages : Prop} {progress : Nat → Prop} (hc : ∀ r, 
     exact safe (hc r hr) (G.safe _ (Or.inr hrec)) (settled r g h)
   · intro i g h hL
     erw [healed]
-    exact live (hc r hr) hI (G.safe _ (Or.inr hrec)) (G.live _ (Or.inr hrec)) hp (settled r g h)
+    exact live hI (G.live _ (Or.inr hrec)) hp (settled r g h)
       (reach r g h) (by omega) hL
 
 theorem covers (k life : Nat) : Covers k life := by
@@ -174,7 +166,7 @@ theorem Witness.occurs {r : Runs} (w : Witness Rules o I r) (hl : 2 ≤ life)
   refine ⟨fun i => ⟨r, clean, fun s => ⟨w.good s, w.reaches s⟩, lucky i _ _, ?_⟩,
     ⟨r, 6, 4 * (k + 1 : Nat) + 2, 4 * (k + 2 : Nat) + 1, clean,
     ⟨k + 1, k + 2, ⟨fun i _ => w.good i, w.onTime _, ⟨by omega, by omega⟩, hl,
-      fun s _ _ x hx i _ _ => w.voters s x hx i⟩, fun i _ => w.good i, by push_cast; omega, rfl,
+      fun s _ _ x hx i _ _ _ => w.voters s x hx i⟩, fun i _ => w.good i, by push_cast; omega, rfl,
       rfl⟩, by omega, ⟨u, le_rfl, (hw 0).1⟩, 4 * (k + 2 : Nat) + 6, u, ?_, trivial, by omega, ?_⟩,
     fun _ i g _ =>
       ⟨r, clean, fun s _ => ⟨w.good s, w.reaches s⟩, lucky i _ _, ?_, ?_⟩⟩

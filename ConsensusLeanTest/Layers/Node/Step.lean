@@ -20,11 +20,11 @@ arrived while it was up, forgotten or not. It has all blocks, and votes 1 delay 
 noncomputable def Run.paper (r : Run P) : Chain.Run V B where
   voters := r.voters
   others := r.others
-  awake := r.awake
-  settles := r.awake
+  up s _ := r.awake s
   vote := r.vote
   seen v s d := {x | ∃ t, 4 * s ≤ t ∧ t ≤ 4 * s + d ∧ r.up v t ∧ .vote s x.1 x.2 ∈ r.arrives v t}
   has _ _ := Set.univ
+  root _ _ := ⊥
   early _ := ∅
   result v s := if v ∈ r.awake s then (r.state v (4 * s + 6)).result else none
   received s v := (r.state v (4 * s + 1)).proposals

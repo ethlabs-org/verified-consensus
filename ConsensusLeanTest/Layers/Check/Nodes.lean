@@ -248,12 +248,12 @@ theorem proposal_ok (h : r.Follows) (v : V) : ∀ t, ∀ Q ∈ (r.state v t).pro
       · rw [h.wakes v t hup hu]; exact key _ _ fun Q hQ => absurd hQ (Set.notMem_empty Q)
     · rw [h.sleeps v t hu]; exact ih
 
-theorem look_paper {v : V} {s d : Nat} : r.paper.look v s d = full (r.paper.seen v s d) (4 * s + d) := look_full fun _ _ => rfl
+theorem look_paper {v : V} {s d t : Nat} : r.paper.look v s d t = full (r.paper.seen v s d) t := look_full (fun _ _ => rfl) fun _ _ => rfl
 /-- The view of the chain, read off the proposals. -/
 theorem view_paper (h : r.Follows) (hb : Balloting P.ballot) {v : V} {s : Nat} : r.paper.view P.ballot v s =
     full (r.paper.seen v s 3 ∪ {x | (∃ Q ∈ P.ballot.takes (s + 1) v (r.state v (4 * s + 5)).proposals, x ∈ Q.votes.all) ∧
       (x ∈ r.paper.seen v s 5 ∨ x.1 ∈ votedTwice (r.paper.seen v s 5))}) (4 * s + 5) := by
-  rw [view_full (fun _ _ => rfl) hb.among fun Q hQ => (proposal_ok h v _ Q hQ).2]
+  rw [view_full (fun _ _ => rfl) (fun _ _ => rfl) hb.among fun Q hQ => (proposal_ok h v _ Q hQ).2]
   refine congrArg (fun S => full (r.paper.seen v s 3 ∪ S) _) (Set.ext fun x => ?_)
   exact ⟨fun ⟨⟨Q, y⟩, ⟨h1, h2, h3⟩, e⟩ => by obtain rfl : y = x := e; exact ⟨⟨Q, h1, h2⟩, h3⟩, fun ⟨⟨Q, h1, h2⟩, h3⟩ => ⟨(Q, x), ⟨h1, h2, h3⟩, rfl⟩⟩
 
@@ -366,7 +366,7 @@ theorem outcomesAgree : OutcomesAgree := by
   have time : ∀ s, r.OnTime s → r.paper.OnTime r.slots.parts.toCount s := fun s hs => ⟨fun x hx v hv =>
     let ⟨t, h1, h2, h3⟩ := hs.votes x hx v hv
     ⟨t, h1, h2, hv t h1 (by omega), h3⟩, fun _ _ _ _ _ => trivial, hs.majority⟩
-  refine ⟨fun s hs => ⟨time s hs.toOnTime, fun v hv w hw d h1 h2 _ => ⟨?_, fun _ _ _ => trivial⟩, fun _ _ _ _ _ _ _ => trivial, fun x hx v hv _ _ => ?_⟩, time,
+  refine ⟨fun s hs => ⟨time s hs.toOnTime, fun d h1 h2 v hv w hw _ => ⟨?_, fun _ _ _ => trivial⟩, fun _ _ _ _ _ _ _ => trivial, fun x hx v hv _ _ => ?_⟩, time,
     rfl, rfl, rfl, fun v s C => ?_, fun s p Q hs hl => ⟨hl.1, fun v hv Q' hQ' => ?_⟩, fun v s hh hv => ?_⟩
   · have e : ∀ {u}, u ∈ r.awake s → ∀ d ≤ 6, r.paper.seen u s d = r.got u s (4 * s + d) := fun hu d hd =>
       Set.ext fun y => ⟨fun ⟨t, h3, h4, _, h5⟩ => ⟨t, h3, h4, h5⟩, fun ⟨t, h3, h4, h5⟩ => ⟨t, h3, h4, hu t h3 (by omega), h5⟩⟩
@@ -381,8 +381,9 @@ theorem outcomesAgree : OutcomesAgree := by
     exact h3
   · constructor
     · rintro ⟨hv, ⟨R, hR, hC⟩, hX⟩
-      exact ⟨⟨R, (ite_eq_left hv).trans hR, hC⟩, fun X h' => hX X (used_after h hb hv ▸ h')⟩
-    · rintro ⟨⟨R, hR, hC⟩, hX⟩
+      exact ⟨⟨R, Or.inl ((ite_eq_left hv).trans hR), hC⟩, fun X h' => hX X (used_after h hb hv ▸ h')⟩
+    · rintro ⟨⟨R, hR | ⟨-, -, hR⟩, hC⟩, hX⟩
+      swap; · cases hR
       have hv : v ∈ r.awake s := by
         by_contra hv
         exact Option.some_ne_none R (hR.symm.trans (ite_eq_right hv))
@@ -435,7 +436,7 @@ theorem nodesFollow : NodesFollow := by
     fun {v s d} hv hd => by
       rw [show 4 * (s + 1) + d = 4 * s + 2 + (2 + d) by omega]
       exact locks_awake h hv _ (by omega)
-  refine ⟨?_, rfl, fun s v ⟨t, h1, h2, h3, h4⟩ hv => h3 (hv t (by omega) (by omega)), fun v => locks_first h v 2 le_rfl,
+  refine ⟨?_, fun _ => rfl, fun s v ⟨t, h1, h2, h3, h4⟩ hv => h3 (hv t (by omega) (by omega)), fun v => locks_first h v 2 le_rfl,
     fun s v hv => ?_, fun s v hv => ?_, fun s v hv hn => ?_⟩
   rotate_left
   · change (r.state v (4 * s + 6)).locks = _
@@ -448,18 +449,18 @@ theorem nodesFollow : NodesFollow := by
   · obtain ⟨t, h1, h2, h3⟩ := id hv
     exact (locks_asleep h (fun hv' => h3.1 (hv' t (by omega) (by omega))) 4 le_rfl).1 ⟨t, h1, by omega, h3⟩
   · exact (locks_asleep h hv 4 le_rfl).2 fun ⟨t, h1, h2, h3⟩ => hn ⟨t, h1, by omega, h3⟩
-  refine ⟨h.tree, h.start, ?_, ?_, fun s => ⟨subset_rfl, fun v _ x ⟨t, h1, h2, h3⟩ => ⟨t, h1, by omega, h3⟩⟩, fun _ _ _ _ => subset_rfl, fun _ _ _ _ => le_rfl, fun s v hv => (h.votes s v hv).1, ?_, fun s v hv => ite_eq_right hv, ?_, ?_, ?_⟩
+  refine ⟨h.tree, h.start, ?_, fun _ _ _ _ => subset_rfl, ?_, fun _ _ _ _ => subset_rfl, fun _ _ => rfl, fun _ _ _ _ => le_rfl, fun s v hv => (h.votes s v hv).1, ?_, fun s v hv => ite_eq_right hv, ?_, ?_, ?_⟩
   · rintro v s d x X ⟨t, _, _, _, ht⟩
     exact h.genuine v t s x X ht
-  · rintro s v _ d d' hd x ⟨t, h1, h2, h3⟩
+  · rintro s d' _ v _ d hd x ⟨t, h1, h2, h3⟩
     exact ⟨t, h1, by omega, h3⟩
   · intro s v hv C
     have hn := note_eq h hv
     have hsub : r.paper.seen v s 2 ⊆ r.paper.seen v s 6 := fun x ⟨t, h1, h2, h3⟩ => ⟨t, h1, by omega, h3⟩
     have hr : r.paper.result v s = (r.paper.notes v s).result := rfl
-    change Majority P.size s (r.paper.look v s 2).resolved (r.paper.look v s 6).all C ↔
+    change Majority P.size s (r.paper.look v s 2 (4 * s + 6)).resolved (r.paper.seen v s 6) C ↔
       ∃ R, r.paper.result v s = some R ∧ C ≤ R
-    rw [look_paper, look_paper, hr, ← hn]
+    rw [look_paper, hr, ← hn]
     change Majority P.size s (r.paper.seen v s 2) (r.paper.seen v s 6) C ↔ _
     have e2 : by' ((r.state v (4 * s + 5)).hear (s + 1) 2 (r.arrives v (4 * s + 6))).last 2 = r.paper.seen v s 2 := (congrArg Note.early hn).trans (congrArg Look.resolved look_paper)
     have e6 : by' ((r.state v (4 * s + 5)).hear (s + 1) 2 (r.arrives v (4 * s + 6))).last 6 = r.paper.seen v s 6 := congrArg Note.all hn

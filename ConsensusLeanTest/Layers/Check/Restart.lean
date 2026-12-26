@@ -30,10 +30,11 @@ theorem restartsFollow : RestartsFollow := by
         · rw [show turn v s = .restarts from (ite_eq_right hv).trans (ite_eq_left hr)]; exact h.restart s v hr
         · rw [show turn v s = .sleeps from (ite_eq_right hv).trans (ite_eq_right hr)]; exact h.sleeps s v hv hr
   have keeps := fun v => hK v (r.diary P.ballot v) (turn v) (fun i => by
-      change v ∈ r.awake i ↔ (if v ∈ r.awake i then Turn.counts else if v ∈ r.restarts i then .restarts else .sleeps) = .counts
+      change v ∈ r.up i 5 ↔ (if v ∈ r.awake i then Turn.counts else if v ∈ r.restarts i then .restarts else .sleeps) = .counts
+      rw [h.settles]
       split
       · simp [*]
-      · split <;> simp [*]) (congrArg (fun (f : Nat → Set V) i => v ∈ f i) h.settles) fun i hi =>
+      · split <;> simp [*]) fun i hi =>
     h.chain.asleep i v fun hv => hi (ite_eq_left hv)
   have binds : r.parts.binds r.toRun = (simple P.size Λ P.ballot).binds r.toRun := by
     funext v s votes
@@ -46,7 +47,7 @@ theorem restartsFollow : RestartsFollow := by
     unfold Chain.Run.Head at hH ⊢
     rw [← binds]
     exact hH
-  refine ⟨⟨c.tree, c.start, c.genuine, c.keeps, c.settle, c.stores, c.climbs, c.joined, c.results, c.asleep, c.onParent, fun s v hv => ?_, fun s p Q hl => ?_⟩,
+  refine ⟨⟨c.tree, c.start, c.genuine, c.before, c.keeps, c.stores, c.roots, c.climbs, c.joined, c.results, c.asleep, c.onParent, fun s v hv => ?_, fun s p Q hl => ?_⟩,
     ⟨fun _ hs => hs, fun _ hs => hs, rfl, rfl, rfl, fun v s C => ?_, fun _ _ _ _ hl => hl, fun v s hh votes hsub => ?_⟩⟩
   · obtain ⟨H, hH, hp⟩ := c.votes s v hv
     exact ⟨H, head hH, hp⟩
@@ -56,8 +57,10 @@ theorem restartsFollow : RestartsFollow := by
     refine and_congr_right fun ⟨R, hR, _⟩ => ?_
     have hv : v ∈ r.awake s := by
       by_contra hv
-      exact Option.some_ne_none R (hR.symm.trans (h.chain.asleep s v hv))
-    have e := (keeps v s).2 hv
+      rcases hR with hR | hR
+      · exact Option.some_ne_none R (hR.symm.trans (h.chain.asleep s v hv))
+      · exact hv hR.2.1
+    have e := (keeps v s).2 (show v ∈ r.up s 5 from h.settles s ▸ hv)
     rw [st]
     change (∀ X ∈ P.keeper.binds _ s ((r.diary P.ballot v).used s), _) ↔ _
     rw [e]

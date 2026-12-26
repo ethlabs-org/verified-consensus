@@ -29,11 +29,11 @@ def votes (v : Fin 3) (s : Nat) : Votes (Fin 3) Fork :=
 def run : Run (Fin 3) Fork where
   voters _ := {v | v ≠ 2}
   others _ := {2}
-  awake _ := {v | v ≠ 2}
-  settles _ := {v | v ≠ 2}
+  up _ _ := {v | v ≠ 2}
   vote s _ := good s
   seen v s _ := votes v s
   has _ _ := Set.univ
+  root _ _ := g
   early _ := ∅
   result v s := if v ≠ 2 then some (good s) else none
   received s _ := {Q | s = 1 ∧ Q = ⟨a, g, full (votes 0 0) 4⟩}
@@ -82,7 +82,7 @@ theorem head (k : Nat) {v s} {S : Look (Fin 3) Fork} {t : Nat} (hS : Alike Set.u
   exact ⟨fun X hX => locks_le k hX, fun C hC _ => (m C).1 hC, Or.inr (Or.inr ((m _).2 le_rfl))⟩
 
 theorem view_alike (v s) : Alike Set.univ (full (votes v s) (4 * s + 3)) (run.view oneProposal v s) := by
-  rw [view_full (fun _ _ => rfl) (among_one (V := Fin 3) (B := Fork)) fun Q hQ => by rw [hQ.2]; rfl]
+  rw [view_full (fun _ _ => rfl) (fun _ _ => rfl) (among_one (V := Fin 3) (B := Fork)) fun Q hQ => by rw [hQ.2]; rfl]
   have h := alike_of (S := votes v s) (S' := votes v s ∪ Prod.snd '' run.taken oneProposal v s) Set.subset_union_left
     ((backed_of le_rfl).union (by rintro x X ⟨y, ⟨_, _, hy⟩, he⟩; rw [he] at hy; exact hy))
   exact ⟨h.1, fun x hx X => ⟨h.2 x hx X, fun _ => h.2 x hx X⟩⟩
@@ -91,13 +91,14 @@ theorem follows (k : Nat) : run.Follows (Paper.goldilocks (Fin 3) Fork k) where
   tree := by unfold Tree OneChain; decide
   start _ _ := rfl
   genuine v s d x X hX := ⟨(ne_or_eq x 2).imp id fun h => h, fun hx => (hX.resolve_right fun h => hx h.1).2⟩
-  keeps _ _ _ _ _ _ := le_rfl
-  settle _ := ⟨le_rfl, fun _ _ => le_rfl⟩
+  before _ _ _ _ := le_rfl
+  keeps _ _ _ _ _ _ _ := le_rfl
+  roots _ _ := rfl
   stores _ _ _ _ := le_rfl
   climbs _ _ _ _ := le_rfl
   joined _ := le_rfl
   results s v hv C := by
-    rw [look_full fun _ _ => rfl, look_full fun _ _ => rfl]
+    rw [look_full (fun _ _ => rfl) fun _ _ => rfl]
     refine (majority_iff v s C).trans ?_
     change _ ↔ ∃ R, (if v ≠ 2 then some (good s) else none) = some R ∧ C ≤ R
     rw [ite_eq_left (show v ≠ 2 from hv)]
@@ -118,12 +119,12 @@ theorem follows (k : Nat) : run.Follows (Paper.goldilocks (Fin 3) Fork k) where
     obtain ⟨h1, h2⟩ := hl
     obtain rfl : s = 0 := by omega
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj h2
-    exact ⟨show (0 : Fin 3) ≠ 2 by decide, by decide, (look_full (r := run) (v := 0) (s := 0) (d := 4) fun _ _ => rfl).symm, g, head k (s := 0) (v := 0) (t := 4) ⟨rfl, fun _ _ _ => ⟨Iff.rfl, fun _ => Iff.rfl⟩⟩, rfl⟩
+    exact ⟨show (0 : Fin 3) ≠ 2 by decide, by decide, (look_full (r := run) (v := 0) (s := 0) (d := 4) (fun _ _ => rfl) fun _ _ => rfl).symm, g, head k (s := 0) (v := 0) (t := 4) ⟨rfl, fun _ _ _ => ⟨Iff.rfl, fun _ => Iff.rfl⟩⟩, rfl⟩
 
 theorem is_good (k s : Nat) : run.Good (Paper.goldilocks (Fin 3) Fork k).toCount s where
   arrive _ hx _ _ := Or.inl ⟨hx, rfl⟩
   blocks _ _ _ _ _ := trivial
-  relay v _ w _ _ _ _ _ := ⟨fun x X (hX : (x, X) ∈ votes v s) => hX.imp Or.inl fun h => by
+  relay _ _ _ v _ w _ _ := ⟨fun x X (hX : (x, X) ∈ votes v s) => hX.imp Or.inl fun h => by
     obtain rfl : x = 2 := h.1
     exact twice w s, fun _ _ _ => trivial⟩
   earlier _ _ _ _ _ _ _ := trivial

@@ -48,10 +48,10 @@ theorem claims (h : ChainWorks) (hn : NumbersCount) (hl : SlowLocks) (hf : SlowF
 /-- **The paper level solves the generic problem**, with an available and a stable ledger, for
 whatever it is asked to order. -/
 theorem problem {V B Item : Type} [Finite V] [PartialOrder B] [OrderBot B] {k : Nat}
-    (I : Intake V B (Run V B) Item) (hn : NumbersCount) (h : Claims V B k) :
+    (I : Intake V B (Run V B) Item) (h : Claims V B k) :
     Solves (fun r : Run V B => r.Follows (goldilocks V B k))
       (fun r => r.outcome (goldilocks V B k)) I k k :=
-  solves (fun _ hr => Run.plain (hn V) hr) h (fun _ => trivial) trivial
+  solves (fun _ hr => Run.closed hr) h (fun _ => trivial) trivial
 
 end Consensus.Layers.Paper
 end

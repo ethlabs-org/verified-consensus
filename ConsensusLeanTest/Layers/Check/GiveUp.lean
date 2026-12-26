@@ -25,7 +25,7 @@ theorem tolerated_of_all {V B : Type} [PartialOrder B] [OrderBot B] {P : Parts V
   have hsub : opponents (r.used P.ballot v s) C ∩ K s ⊆ r.others s := by
     rintro x ⟨hx, -⟩
     have gen : ∀ X, (x, X) ∈ (r.used P.ballot v s).all → (x ∈ r.voters s ∨ x ∈ r.others s) ∧
-        (x ∈ r.voters s → X = r.vote s x) := fun X hX => genuine_of h (view_le' h hX.2) hX.1
+        (x ∈ r.voters s → X = r.vote s x) := fun X hX => genuine_of h (view_le h hX.2) hX.1
     rcases hx with ⟨X, ⟨hX, ha⟩, hn⟩ | ⟨X, Y, hX, hY, hn⟩
     · replace hX : (x, X) ∈ (r.used P.ballot v s).all := ⟨view_sub hX, ha⟩
       exact (gen X hX).1.resolve_left fun hv => hn (Or.inr (((gen X hX).2 hv).symm ▸ hall x hv))
@@ -35,8 +35,8 @@ theorem tolerated_of_all {V B : Type} [PartialOrder B] [OrderBot B] {P : Parts V
   omega
 
 theorem givingUpKeeps : GivingUpKeeps := by
-  intro V B _ _ P r ρ K hc h ho v s C _ hall _ L hL
-  exact ⟨(backTo_eq (hL ▸ tolerated_of_all hc h (ho s) hall)).trans hL, hL⟩
+  intro V B _ _ P r ρ K hc h ho v s C _ L hL
+  exact ⟨fun _ hall => (backTo_eq (hL ▸ tolerated_of_all hc h (ho s) hall)).trans hL, fun _ => hL⟩
 
 theorem fasterIfAllTakeSides : FasterIfAllTakeSides := by
   intro V B _ _ K S C D ht hSS hK hside hC hD
@@ -107,12 +107,12 @@ def look (k s : Nat) (v : Fin 5) (t : Nat) : Look (Fin 5) Blk := full (votes k s
 def run (k : Nat) : Run (Fin 5) Blk where
   voters _ := {v | v < 4}
   others _ := {4}
-  awake _ := {v | v < 4}
-  settles _ := {v | v < 4}
+  up _ _ := {v | v < 4}
   vote := vote k
   seen v s _ := votes k s v
   result v s := if v < 4 then some (if apart k s then camp v else .g) else none
   has _ _ := Set.univ
+  root _ _ := .g
   early _ := ∅
   received s v := if s = 1 then {⟨camp v, .g, full ∅ 0⟩} else ∅
   leaders _ := ∅
@@ -185,7 +185,7 @@ theorem tolerated (k s : Nat) (v : Fin 5) (t : Nat) : Tolerated count (fun _ => 
 /-- The notes of node `v` in this run. -/
 theorem note_eq (k i : Nat) {v : Fin 5} (hv : v < 4) : (run k).notes v i = ⟨votes k i v, votes k i v, some (if apart k i then camp v else .g)⟩ := by
   unfold Run.notes
-  rw [look_full fun _ _ => rfl, look_full fun _ _ => rfl]
+  rw [look_full (fun _ _ => rfl) fun _ _ => rfl]
   exact congrArg _ (ite_eq_left hv)
 
 theorem view_eq (k : Nat) (v : Fin 5) (s : Nat) : (run k).view oneProposal v s = look k s v (4 * s + 5) := by
@@ -196,14 +196,14 @@ theorem view_eq (k : Nat) (v : Fin 5) (s : Nat) : (run k).view oneProposal v s =
     split at hQ
     · obtain rfl := hQ; rfl
     · exact hQ.elim
-  rw [view_full (fun _ _ => rfl) hb fun Q hQ => by rw [hq Q hQ]; rfl]
+  rw [view_full (fun _ _ => rfl) (fun _ _ => rfl) hb fun Q hQ => by rw [hq Q hQ]; rfl]
   refine congrArg (full · _) (Set.union_eq_self_of_subset_right ?_)
   rintro _ ⟨x, ⟨hQ, hx, _⟩, rfl⟩
   rw [hq _ (hb _ _ _ hQ)] at hx
   exact hx.elim
 
 theorem used_eq (k : Nat) {v : Fin 5} (hv : v < 4) (s : Nat) : (run k).used oneProposal v s = look k s v (4 * s + 5) :=
-  (used_view (P := simple count { writes := slowLocks k } oneProposal) (show v ∈ (run k).settles s from hv)).trans (view_eq k v s)
+  (used_view (P := simple count { writes := slowLocks k } oneProposal) (show v ∈ (run k).up s 5 from hv)).trans (view_eq k v s)
 
 /-- The locks of both protocols. -/
 structure Fits (k c : Nat) (Λ : Locks (Fin 5) Blk) : Prop where
@@ -235,6 +235,14 @@ theorem Fits.le {k c : Nat} {Λ : Locks (Fin 5) Blk} (h : Fits k c Λ) {v : Fin 
 
 theorem Fits.mem {k c : Nat} {Λ : Locks (Fin 5) Blk} (h : Fits k c Λ) {v : Fin 5} (hv : v < 4) {s : Nat} (h1 : k < s) (h2 : s < 2 * k) :
     camp v ∈ (simple count Λ oneProposal).binds (run k) v s (look k s v (4 * s + 5)) := by
+  have stored : ∀ s D H, Λ.stored v D s H = H := fun s D H => by
+    unfold Locks.stored
+    split
+    · rfl
+    · exact (Set.image_congr fun L _ => h.stays v s L).trans (Set.image_id' _)
+  have mem : ∀ {s L}, L ∈ Λ.next v ((run k).diary oneProposal v) s (Λ.held v ((run k).diary oneProposal v) s) ∪ Λ.writes s (fun i _ => (run k).notes v i)
+      (Λ.trims v s '' Λ.next v ((run k).diary oneProposal v) s (Λ.held v ((run k).diary oneProposal v) s)) → s + 2 ≤ L.last → L ∈ Λ.held v ((run k).diary oneProposal v) (s + 1) :=
+    fun h h' => ⟨by rw [stored]; exact h, h'⟩
   have key : ∀ s, k < s → s < 2 * k → ∃ L ∈ Λ.held v ((run k).diary oneProposal v) s, L.block = camp v ∧ L.last = k + k := by
     intro s
     induction s with
@@ -243,12 +251,12 @@ theorem Fits.mem {k c : Nat} {Λ : Locks (Fin 5) Blk} (h : Fits k c Λ) {v : Fin
       intro h1 h2
       rcases Nat.lt_succ_iff_lt_or_eq.1 h1 with h' | rfl
       · obtain ⟨L, hL, hb, hl⟩ := ih h' (by omega)
-        refine ⟨_, ⟨Or.inl (by rw [Locks.next, ite_eq_left (show (((run k).diary oneProposal v).counts s) from hv)]; exact ⟨_, ⟨L, hL, rfl⟩, rfl⟩), ?_⟩, ?_, (h.lowers.2 _ _ _).2.trans ((h.lowers.1 _ _ _ _).2.trans hl)⟩
-        · rw [(h.lowers.2 _ _ _).2, (h.lowers.1 _ _ _ _).2]
+        refine ⟨_, mem (Or.inl (by rw [Locks.next, ite_eq_left (show (((run k).diary oneProposal v).settles s) from hv)]; exact ⟨L, hL, rfl⟩)) ?_, ?_, (h.lowers.1 _ _ _ _).2.trans hl⟩
+        · rw [(h.lowers.1 _ _ _ _).2]
           omega
-        · rw [h.stays, show ((run k).diary oneProposal v).used s = _ from used_eq k hv s]
+        · rw [show ((run k).diary oneProposal v).used s = _ from used_eq k hv s]
           exact h.keeps v s _ L hb
-      · refine ⟨⟨"slow", camp v, k + k⟩, ⟨Or.inr ?_, ?_⟩, rfl, rfl⟩
+      · refine ⟨⟨"slow", camp v, k + k⟩, mem (Or.inr ?_) ?_, rfl, rfl⟩
         · rw [h.writes]
           refine Or.inl ⟨rfl, ⟨by omega, fun i h3 h4 => ⟨camp v, ?_, le_rfl⟩⟩, rfl⟩
           change ((run k).notes v i).result = _
@@ -305,13 +313,14 @@ theorem follows (hk : 2 ≤ k) (hP : Fits k c Λ) :
     split at hx
     · rename_i h; exact ⟨Or.inl h.1, fun _ => (Option.some.inj hx).symm⟩
     · exact absurd hx.symm (Option.some_ne_none X)
-  keeps _ _ _ _ _ _ := subset_rfl
-  settle _ := ⟨subset_rfl, fun _ _ => subset_rfl⟩
+  before _ _ _ _ := subset_rfl
+  keeps _ _ _ _ _ _ _ := subset_rfl
+  roots _ _ := rfl
   stores _ _ _ _ := subset_rfl
   climbs _ _ _ _ := le_rfl
   joined _ := subset_rfl
   results s v hv C := by
-    rw [look_full fun _ _ => rfl, look_full fun _ _ => rfl]
+    rw [look_full (fun _ _ => rfl) fun _ _ => rfl]
     refine (majority_iff k s v C).trans ⟨fun h => ⟨_, ite_eq_left hv, h⟩, fun ⟨R, hR, h⟩ => ?_⟩
     obtain rfl := Option.some.inj ((ite_eq_left (show v < 4 from hv)).symm.trans hR)
     exact h
@@ -341,7 +350,7 @@ theorem follows (hk : 2 ≤ k) (hP : Fits k c Λ) :
 theorem good {C : Count (Fin 5) Blk} (hs : C.size = count) {s : Nat} (h : k < s) : (run k).Good C s where
   blocks _ _ _ _ _ := trivial
   arrive x hx v _ := ite_eq_left ⟨hx, fun ha => by have := ha.2; omega⟩
-  relay v _ w _ _ _ _ _ := by
+  relay _ _ _ v _ w _ _ := by
     refine ⟨backed_of fun x hx => ?_, fun _ _ _ => trivial⟩
     have hx : (if x.1 < 4 ∧ (apart k s → camp x.1 = camp v) then some (vote k s x.1) else none) = some x.2 := hx
     have ha : ¬ apart k s := fun ha => by have := ha.2; omega

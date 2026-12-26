@@ -23,12 +23,12 @@ theorem fastFair : FastFair := by
   -- one of the voters supports the block
   obtain ⟨x, hx, hLx⟩ : ∃ x ∈ r.voters j, L.block ≤ r.vote j x := by
     by_contra hn
-    have hsub : support (r.look v j 2).resolved (r.look v j 6).all L.block ⊆ r.others j := by
+    have hsub : support (r.look v j 2 (4 * j + 6)).resolved (r.seen v j 6) L.block ⊆ r.others j := by
       rintro x ⟨⟨Y, hY, hXY⟩, -⟩
       obtain ⟨h3, h4⟩ := h.genuine v j 2 x Y hY.1
       exact h3.resolve_left fun hv => hn ⟨x, hv, hXY.trans (h4 hv).le⟩
     have h5 := hc.mono j _ _ hsub
-    have h6 : P.size j (K j) ≤ 2 * P.size j (support (r.look v j 2).resolved (r.look v j 6).all L.block) := hg.1.1.2
+    have h6 : P.size j (K j) ≤ 2 * P.size j (support (r.look v j 2 (4 * j + 6)).resolved (r.seen v j 6) L.block) := hg.1.1.2
     have := ho j
     omega
   exact ⟨fun a C hall ⟨i, h1, h2, _⟩ _ => h.tree _ _ _ (hall j (by omega) le_rfl x hx) hLx, fun _ _ => Or.inr ⟨j, le_rfl, x, hx, hLx⟩⟩

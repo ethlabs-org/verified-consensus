@@ -126,12 +126,14 @@ def Locks.Lowers (Λ : Locks V B) : Prop :=
   (∀ v s S L, (Λ.moves v s S L).block ≤ L.block ∧ (Λ.moves v s S L).last = L.last) ∧
     ∀ v s L, (Λ.trims v s L).block ≤ L.block ∧ (Λ.trims v s L).last = L.last
 
-/-- For outages, on a run: **a lock on `C` stays where it is** in slot `s + 1`, if an earlier result
-of the node extends `C`, all voters of slot `s` voted for it, and nobody was locked against it. -/
+/-- For outages, on a run: **a lock on `C` stays where it is** if a result of the node extends `C`
+and nobody was locked against it. At the vote of slot `s + 1` this may need all votes of slot `s` to
+be for `C` too. -/
 def Locks.Keeps (Λ : Locks V B) (r : Run V B) (P : Parts V B) : Prop := ∀ v s C,
-  (∃ i < s, ∃ R, r.result v i = some R ∧ C ≤ R) → (r.outcome P).AllVoteFor s C →
-    r.Uncontested P (s + 1) C → ∀ L : Lock B, L.block = C →
-      (Λ.moves v s (r.used P.ballot v s) L).block = C ∧ (Λ.trims v s L).block = C
+  r.Uncontested P (s + 1) C → ∀ L : Lock B, L.block = C →
+    ((∃ i < s, ∃ R, r.result v i = some R ∧ C ≤ R) → (r.outcome P).AllVoteFor s C →
+      (Λ.moves v s (r.used P.ballot v s) L).block = C) ∧
+    ((∃ i ≤ s, ∃ R, r.result v i = some R ∧ C ≤ R) → (Λ.trims v s L).block = C)
 
 /-! ## What follows from counting -/
 
@@ -144,32 +146,34 @@ structure Counted : Prop where
   someone : ∀ s, r.OnTime P.toCount s → (r.voters s).Nonempty
   /-- In a slot on time, one of the voters is behind each majority that a node counts. -/
   voter : ∀ s C, r.OnTime P.toCount s → ∀ v ∈ r.awake s,
-    Majority P.size s (r.look v s 2).resolved (r.look v s 6).all C →
+    Majority P.size s (r.look v s 2 (4 * s + 6)).resolved (r.seen v s 6) C →
       ∃ x ∈ r.voters s, C ≤ r.vote s x
   /-- Two majorities in one look are on one chain. -/
   one : ∀ s (S : Look V B) (C D : B), S.resolved ⊆ S.all → Majority P.size s S.resolved S.all C →
     Majority P.size s S.resolved S.all D → OneChain C D
   /-- In a slot on time, a block that all voters support has a majority in every later view, if
-  they support the node's root too. -/
-  all : ∀ s C, r.OnTime P.toCount s → (r.outcome P).AllVoteFor s C → ∀ v ∈ r.awake s,
-    (r.outcome P).AllVoteFor s (P.root v (4 * s + 2)) → ∀ w d E S,
-      (r.look v s 2).resolved ⊆ E → Backed S (r.seen w s d) → Majority P.size s E S C
+  they support the root that the node reads with too. -/
+  all : ∀ s C, r.OnTime P.toCount s → (r.outcome P).AllVoteFor s C → ∀ v ∈ r.up s 2, ∀ t,
+    4 * s + 2 ≤ t → (r.outcome P).AllVoteFor s (P.root v t) → ∀ w d E S,
+      (r.look v s 2 t).resolved ⊆ E → Backed S (r.seen w s d) → Majority P.size s E S C
   /-- A majority that a node counts at the end is one in its view too. -/
-  own : ∀ s C, ∀ v ∈ r.awake s, Majority P.size s (r.look v s 2).resolved (r.look v s 6).all C →
-    Majority P.size s (r.view P.ballot v s).resolved (r.view P.ballot v s).all C
+  own : ∀ s C, ∀ v ∈ r.awake s,
+    Majority P.size s (r.look v s 2 (4 * s + 6)).resolved (r.seen v s 6) C →
+      Majority P.size s (r.view P.ballot v s).resolved (r.view P.ballot v s).all C
   /-- In a good slot, a majority that one node counts at the end is one for every voter of the next
   slot, if the block extends its root, and the voter had a vote's block for it in time. -/
   passed : ∀ s C, r.Good P.toCount s → ∀ v ∈ r.awake s,
-    Majority P.size s (r.look v s 2).resolved (r.look v s 6).all C → ∀ w ∈ r.awake s,
-      P.root w (4 * s + 3) ≤ C →
+    Majority P.size s (r.look v s 2 (4 * s + 6)).resolved (r.seen v s 6) C → ∀ w ∈ r.up s 5,
+      P.root w (4 * s + 5) ≤ C →
         Majority P.size s (r.view P.ballot w s).resolved (r.view P.ballot w s).all C ∧
           ∃ W ∈ r.has w (4 * s + 3), C ≤ W
 
 /-- `Live`, for the slots in which voters go along with a proposer that has their head, and that
 meet a condition `agree`. -/
 def LiveIf (agree : Nat → Prop) (life g : Nat) : Prop :=
-  ∀ s p Q, (r.outcome P).Settled life g s → r.Good P.toCount (s + 1) → r.OnlyLeader s p Q →
-    P.ballot.Smooth (s + 1) → agree s → ∀ v ∈ r.awake (s + 1), r.Confirms P v (s + 1) Q.block
+  ∀ s p Q, (r.outcome P).Settled life g s → r.OnlyLeader s p Q → P.ballot.Smooth (s + 1) →
+    agree s → ∀ s' > s, (r.outcome P).GoodFrom (s + 1) s' → ∀ v ∈ r.awake s',
+      r.Confirms P v s' Q.block
 
 end Run
 

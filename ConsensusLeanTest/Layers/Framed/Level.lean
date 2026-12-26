@@ -42,9 +42,10 @@ structure Tied (f : Record V B) (justified : B → Option (Nat × B)) (K : V →
   pair : ∀ v t p, (K v t).justified = some p → ∃ b ∈ r.has v t, justified b = some p
   /-- **Honest validators vote to leave a height only with a block on which they hold a lock**, or
   one below it or below their root, and they do so before the vote is on a chain. A node holds the
-  locks of slot `s` from 2 delays into slot `s` until 1 delay into the next. -/
+  locks of slot `s` from 2 delays into slot `s` until 1 delay into the next. All that is used is
+  that some node `w` held this lock or had this root. -/
   signed : ∀ v t, ∀ b ∈ r.has v t, ∀ h T, ∀ u ∈ honest, (u, h, T) ∈ f.leaving b →
-    ∃ t' < t, (2 ≤ t' ∧ ∃ X ∈ P.holds r u ((t' - 2) / 4), T ≤ X) ∨ T ≤ (K u t').root
+    ∃ t' < t, ∃ w, (2 ≤ t' ∧ ∃ X ∈ P.holds r w ((t' - 2) / 4), T ≤ X) ∨ T ≤ (K w t').root
 
 /-- **Finality never leaves the confirmed chain**, on any chain that somebody knows, also through an
 outage of fewer than `k` slots, and after it as long as the slots are good. -/

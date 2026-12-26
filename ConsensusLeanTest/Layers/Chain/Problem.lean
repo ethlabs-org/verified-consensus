@@ -36,10 +36,11 @@ def Includes (o : Runs → Outcome V B) (I : Intake V B Runs Item) (r : Runs) : 
   ∀ s p Q, (o r).onlyLeader s p Q → ∀ x ∈ I.has r p (s + 1), I.holds Q.block x
 
 /-- **Items reach everybody in slot `s`.** What users gave some node in an earlier slot, every node
-that is awake in slot `s` has at the start of the next. A fact about the network, not a rule: it
-belongs to a good slot. -/
+that is awake in slot `s` has at the start of the next, and so does the next slot's proposer, who
+may then fall asleep. A fact about the network, not a rule: it belongs to a good slot. -/
 def Reaches (o : Runs → Outcome V B) (I : Intake V B Runs Item) (r : Runs) (s : Nat) : Prop :=
-  ∀ s₀ < s, ∀ v, ∀ x ∈ I.asked r v s₀, ∀ u ∈ (o r).awake s, x ∈ I.has r u (s + 1)
+  ∀ s₀ < s, ∀ v, ∀ x ∈ I.asked r v s₀, ∀ u, u ∈ (o r).awake s ∨ (∃ Q, (o r).onlyLeader s u Q) →
+    x ∈ I.has r u (s + 1)
 
 /-- The chain of the levels with these runs, rules and outcomes, as a system. -/
 def system (Rules : Runs → Prop) (o : Runs → Outcome V B) (I : Intake V B Runs Item) :

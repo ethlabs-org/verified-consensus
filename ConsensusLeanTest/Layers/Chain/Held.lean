@@ -40,8 +40,6 @@ structure Diary (V B : Type) where
   used : Nat → Look V B
   /-- It was awake from the start of slot `s` until the vote of slot `s + 1`. -/
   settles : Nat → Prop
-  /-- It was awake from the start of slot `s` until the count of slot `s`. -/
-  counts : Nat → Prop
 
 /-- The locks of a level. -/
 structure Locks (V B : Type) where
@@ -49,7 +47,8 @@ structure Locks (V B : Type) where
   /-- `moves v s S L`: what becomes of lock `L` when node `v` votes in slot `s + 1` with these votes
   `S` of slot `s`. By default locks stay as they are. -/
   moves : V → Nat → Look V B → Lock B → Lock B := fun _ _ _ L => L
-  /-- `trims v s L`: what becomes of lock `L` when node `v` counts slot `s`. -/
+  /-- `trims v s L`: what becomes of lock `L` when node `v` counts slot `s`. The node stores this
+  only if it finds a result. -/
   trims : V → Nat → Lock B → Lock B := fun _ _ L => L
 
 namespace Locks
@@ -60,26 +59,31 @@ variable (Λ : Locks V B)
 def moved (v : V) (s : Nat) (S : Look V B) (H : Set (Lock B)) : Set (Lock B) :=
   Λ.moves v s S '' H
 
-/-- These locks when the node has counted slot `s`, before it writes new ones. -/
+/-- These locks as they stop what the node outputs when it has counted slot `s`. -/
 def left (v : V) (s : Nat) (S : Look V B) (H : Set (Lock B)) : Set (Lock B) :=
   Λ.trims v s '' Λ.moved v s S H
 
 open Classical in
-/-- What becomes of the locks `H` of node `v` until it has counted slot `s`: a node that sleeps
-through the vote or the count leaves its locks where they are. -/
+/-- What the vote in slot `s + 1` makes of the locks `H` of node `v`: a node that sleeps through it
+leaves its locks where they are. -/
 noncomputable def next (v : V) (D : Diary V B) (s : Nat) (H : Set (Lock B)) : Set (Lock B) :=
-  if D.counts s then Λ.left v s (D.used s) H
-  else if D.settles s then Λ.moved v s (D.used s) H else H
+  if D.settles s then Λ.moved v s (D.used s) H else H
+
+open Classical in
+/-- What becomes of the locks `H` of node `v` when it counts slot `s`: if it has a result, they are
+trimmed. A node that did not count has no result. -/
+noncomputable def stored (v : V) (D : Diary V B) (s : Nat) (H : Set (Lock B)) : Set (Lock B) :=
+  if (D.notes s).result = none then H else Λ.trims v s '' H
 
 /-- **The locks that node `v` holds** just before it votes in slot `s + 1`. With this vote it moves
-them, for good. When it counts slot `s` it moves them once more, and writes new locks. Then it drops
-those that bind no vote after slot `s + 1`. `D` is what it did in each slot. A node that did not
-count a slot has no result in it, so rules write no lock. -/
+them, for good. When it counts slot `s` it writes new locks, which rules do only if there is a
+result, and trims all of them. Then it drops those that bind no vote after slot `s + 1`. `D` is what
+it did in each slot. -/
 noncomputable def held (v : V) (D : Diary V B) : Nat → Set (Lock B)
   | 0 => ∅
   | s + 1 =>
     let H := Λ.next v D s (held v D s)
-    {L ∈ H ∪ Λ.writes s (fun i _ => D.notes i) H | s + 2 ≤ L.last}
+    {L ∈ Λ.stored v D s (H ∪ Λ.writes s (fun i _ => D.notes i) (Λ.trims v s '' H)) | s + 2 ≤ L.last}
 
 end Locks
 

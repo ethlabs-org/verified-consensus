@@ -221,7 +221,7 @@ theorem kept_binds {k l : Nat} (hl : l ≤ k) {X : B} {n : Nat → Note V B} {s 
     exact ⟨x, hx, h3, h4.2, ((H.locks x hx).2.2 _).2 fun i a b => hw.2 i b a⟩
 
 theorem shortKept : NodeWeights.ShortKept := by
-  intro V B _ _ k l hk v D turn _ _ hon s
+  intro V B _ _ k l hk v D turn _ hon s
   have key : ∀ i, s ≤ i → i ≤ s + 1 → ∀ votes, (shortKeeper k l).binds ((shortKeeper k l).after D turn i) s votes =
       Lock.block '' ({ writes := (slowLocks k).upTo l } : Locks V B).moved v s votes (({ writes := (slowLocks k).upTo l } : Locks V B).held v D s) := by
     intro i h1 h2 votes
@@ -234,8 +234,8 @@ theorem shortKept : NodeWeights.ShortKept := by
   exact ⟨key s le_rfl (by omega), fun _ => (key (s+1) (by omega) le_rfl (D.used s)).trans (congrArg _ (Set.image_id' _).symm)⟩
 
 theorem slowKept : Restart.SlowKept := by
-  intro V B _ _ k v D turn h1 h2 hon s
-  have h := shortKept V B k k le_rfl v D turn h1 h2 hon s
+  intro V B _ _ k v D turn h1 hon s
+  have h := shortKept V B k k le_rfl v D turn h1 hon s
   have e : ∀ votes, Lock.block '' ({ writes := (slowLocks k).upTo k } : Locks V B).moved v s votes (({ writes := (slowLocks k).upTo k } : Locks V B).held v D s) =
       Lock.block '' ({ writes := slowLocks k } : Locks V B).moved v s votes (({ writes := slowLocks k } : Locks V B).held v D s) := by
     intro votes
@@ -288,7 +288,7 @@ theorem Epbs.payloadsGetIn : PayloadsGetIn := by
           obtain ⟨⟨Y, hY, -⟩, -⟩ := id hy
           exact (genuine_of h (view_le h hwa) (view_sub hY)).1.resolve_left (hno y hy)
         have hsub' : r.voters (s + 1) ∪ support S.resolved S.all H ⊆ heard S.all := Set.union_subset (fun y hy =>
-          ⟨_, Or.inl (h.keeps (s + 1) w hwa 2 3 (by omega) (g1.arrive y hy w hwa))⟩) fun y ⟨⟨Y, hY, _⟩, _⟩ => ⟨Y, view_sub hY⟩
+          ⟨_, Or.inl (h.keeps (s + 1) 3 (by omega) w (h.before _ 3 5 (by omega) hwa) 2 (by omega) (g1.arrive y hy w (h.before _ 2 5 (by omega) hwa)))⟩) fun y ⟨⟨Y, hY, _⟩, _⟩ => ⟨Y, view_sub hY⟩
         have h1 := Set.ncard_le_ncard hsub (Set.toFinite _)
         have h2 := Set.ncard_le_ncard hsub' (Set.toFinite _)
         rw [Set.ncard_union_eq (Set.disjoint_right.2 hno) (Set.toFinite _) (Set.toFinite _)] at h2
@@ -303,9 +303,10 @@ theorem Epbs.payloadsGetIn : PayloadsGetIn := by
       rw [hX, ← hw, ← hQ']
       exact this.le
     · exact (hX.trans hw).ge
-  refine ⟨q.complete (s + 2) v hv _ (c.all (s + 2) _ g2.toOnTime all2 v hv (rt _) v 6 _ _ le_rfl (backed_of le_rfl)) (pl.clear _ _), fun X hX => ?_⟩
-  exact c.one (s + 2) (r.look v (s + 2) 2) _ _ look_sub (c.all (s + 2) _ g2.toOnTime all2 v hv (rt _) v 2 _ _ le_rfl (backed_of le_rfl))
-    (c.all (s + 2) _ g2.toOnTime (L (s + 2) (settled_next (settled_next hs g1) g2) v X (Or.inr (Or.inr hX))) v hv (rt _) v 2 _ _ le_rfl (backed_of le_rfl))
+  have hv2 := h.before (s + 2) 2 6 (by omega) hv
+  refine ⟨in_output h c q g2.toOnTime all2 (pl.clear _ _) (Or.inr ((pl.root _ _).le.trans bot_le)) hv, fun X hX => ?_⟩
+  exact c.one (s + 2) (r.look v (s + 2) 2 (4 * (s + 2) + 6)) _ _ look_sub (c.all (s + 2) _ g2.toOnTime all2 v hv2 _ (by omega) (rt _) v 2 _ _ le_rfl (backed_of le_rfl))
+    (c.all (s + 2) _ g2.toOnTime (L (s + 2) (settled_next (settled_next hs g1) g2) v X (Or.inr (Or.inr hX))) v hv2 _ (by omega) (rt _) v 2 _ _ le_rfl (backed_of le_rfl))
 
 end Consensus.Layers
 end

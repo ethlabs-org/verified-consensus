@@ -29,11 +29,11 @@ def Keeper.after (K : Keeper V B) (D : Diary V B) (turn : Nat → Turn) : Nat �
 the slots before `s`, and then knows exactly the blocks that bind the node. After one more slot
 that the node counts, when it confirms, it still does. -/
 def Keeper.Keeps (K : Keeper V B) (Λ : Locks V B) : Prop :=
-  ∀ v (D : Diary V B) turn, (∀ i, D.counts i ↔ turn i = .counts) → D.settles = D.counts →
+  ∀ v (D : Diary V B) turn, (∀ i, D.settles i ↔ turn i = .counts) →
     (∀ i, turn i ≠ .counts → (D.notes i).result = none) → ∀ s,
     (∀ votes, K.binds (K.after D turn s) s votes =
       Lock.block '' Λ.moved v s votes (Λ.held v D s)) ∧
-    (D.counts s → K.binds (K.after D turn (s + 1)) s (D.used s) =
+    (D.settles s → K.binds (K.after D turn (s + 1)) s (D.used s) =
       Lock.block '' Λ.left v s (D.used s) (Λ.held v D s))
 
 end Consensus.Layers.Node

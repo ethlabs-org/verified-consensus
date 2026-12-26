@@ -23,12 +23,12 @@ open Chain Relation
 
 /-- With the block of a vote that it uses, a node has all blocks below. -/
 theorem sees {V B : Type} [PartialOrder B] [OrderBot B] {P : Parts V B} {r : Run V B} (h : r.Follows P) (hk : Knows r.has) {v s} {S : Look V B}
-    (hS : S = r.look v s 4 ∨ S = r.view P.ballot v s) {x X} (hX : (x, X) ∈ S.resolved) {D} (hD : D ≤ X) : D ∈ r.has v S.time := by
+    (hS : S = r.look v s 4 (4 * s + 4) ∨ S = r.view P.ballot v s) {x X} (hX : (x, X) ∈ S.resolved) {D} (hD : D ≤ X) : D ∈ r.has v S.time := by
   refine hk.below _ _ X ?_ D hD
   rcases hS with rfl | rfl
-  · exact hX.2
-  · rcases hX with hX | ⟨_, ⟨_, _, hX⟩, he⟩
-    · exact h.stores v _ _ (by change 4 * s + 3 ≤ 4 * s + 5; omega) hX.2
+  · exact hX.2.1
+  · rcases hX with hX | ⟨_, ⟨_, _, hX, _⟩, he⟩
+    · exact h.stores v _ _ (by change 4 * s + 3 ≤ 4 * s + 5; omega) hX.2.1
     · rw [he] at hX; exact hX
 
 /-- A block for which enough votes count, above one with a majority of single votes, has a vote. -/
@@ -49,12 +49,12 @@ theorem counted_vote {V B : Type} [PartialOrder B] {size : Nat → Set V → Nat
 
 theorem walkReads : WalkReads := by
   intro V B _ _ size rank Λ b r P hc hk h
-  refine ⟨⟨fun _ _ => True, fun _ _ _ => True, fun _ _ => Or.inl rfl, fun _ _ _ => trivial, fun _ _ _ _ _ _ => trivial, fun v s R C hR hC => ?_, fun s v hv C hC _ => (h.results s v hv C).1 hC,
-    fun _ _ _ _ hC => absurd hC not_lt_bot, fun v s L S H ⟨X, hX, hw, _⟩ => ⟨bot_le, fun Y hY => (hX.2 (Or.inr hY)).trans (walk_le hw)⟩, fun s v hv C S hS L H ⟨X, hX, hw, he⟩ hC hCL _ => ?_⟩,
+  refine ⟨⟨fun _ _ => True, fun _ _ _ => True, fun _ _ => Or.inl rfl, fun _ _ _ => trivial, fun _ _ _ _ _ _ => trivial, fun v s R C hR hC => ?_, fun s v hv C hC _ _ => (h.results s v hv C).1 hC,
+    fun _ _ _ _ => bot_le, fun _ _ => Or.inr ⟨rfl, rfl⟩, fun v s L S H ⟨X, hX, hw, _⟩ => ⟨bot_le, fun Y hY => (hX.2 (Or.inr hY)).trans (walk_le hw)⟩, fun s v C S hS L H ⟨X, hX, hw, he⟩ hC hCL _ => ?_⟩,
     ⟨fun _ _ => rfl, fun _ _ => trivial, fun _ _ _ => trivial⟩, ?_⟩
-  · exact Or.inl ((h.results s v (awake_of h hR) C).2 ⟨R, hR, hC⟩)
+  · exact (h.results s v (awake_of h hR) C).2 ⟨R, hR, hC⟩
   · have : OneChain C X := hX.1.elim (fun h => h ▸ Or.inr bot_le) (hCL X)
-    replace hS := hS.imp_right And.left
+    replace hS := hS.imp And.right fun h => h.2.1
     have hsub : S.resolved ⊆ S.all := by rcases hS with rfl | rfl; exacts [look_sub, view_sub]
     obtain ⟨x, Y, hY, hCY⟩ := voter hc hC
     exact this.elim (·.trans (walk_le hw)) fun hle => walk_le

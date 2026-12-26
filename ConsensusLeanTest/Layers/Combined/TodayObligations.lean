@@ -17,9 +17,10 @@ confirmed, with few others and fewer than a third of offenders, in which
 * a slot has a single proposer, and its new block is confirmed;
 * a block beyond genesis is finalized;
 * two nodes have different limits when they vote in one slot;
-* the limits change a result: without a majority a node keeps its finalized block;
+* without a majority a node has no result, and it still confirms its finalized block;
 * a node gives up a fast lock;
-* a validator that voted twice decides a head: only with its vote does the block have a majority. -/
+* a voter's head is a block for which enough votes count only because one validator voted
+  twice. -/
 def AllAct : Prop := ∃ (V B : Type) (_ : Finite V) (_ : PartialOrder B) (_ : OrderBot B)
   (k c : Nat) (committee : Nat → Set V) (rank : B → Nat) (r : Run V B) (f : Record V B)
   (justified : B → Option (Nat × B)) (K : V → Nat → Known B) (honest : Set V),
@@ -34,14 +35,14 @@ def AllAct : Prop := ∃ (V B : Type) (_ : Finite V) (_ : PartialOrder B) (_ : O
       (∃ s, ∃ v ∈ r.awake s, ∃ w ∈ r.awake s,
         (K v (4 * s + 5)).limits f ≠ (K w (4 * s + 5)).limits f) ∧
       (∃ s, ∃ v ∈ r.awake s, let R := (K v (4 * s + 6)).root
-        r.result v s = some R ∧ R ≠ ⊥ ∧
-          ¬ Majority P.size s (r.look v s 2).resolved (r.look v s 6).all R) ∧
+        r.result v s = none ∧ R ≠ ⊥ ∧ r.Confirms P v s R) ∧
       (∃ s, ∃ v ∈ r.awake s, ∃ L ∈ Λ.held v (r.diary P.ballot v) s, L.kind = "fast" ∧
         (givingUp P.size committee s (r.used P.ballot v s) L).block ≠ L.block) ∧
-      ∃ s, ∃ v ∈ r.voters (s + 1), ∃ H, r.Head P v s (r.view P.ballot v s) H ∧
-        r.vote (s + 1) v = H ∧
-          ¬ Majority P.size s (r.view P.ballot v s).resolved (r.view P.ballot v s).all H ∧
-          H ∉ r.locks P v (s + 1) ∧ H ≠ (K v (4 * s + 5)).root
+      ∃ s, ∃ v ∈ r.voters (s + 1), ∃ H, let S := r.view P.ballot v s
+        r.Head P v s S H ∧ r.vote (s + 1) v = H ∧ (∃ x, votedTwice S.all = {x}) ∧
+          P.size s (heard S.all) < 2 * score P.size s S H ∧
+          ¬ Majority P.size s S.resolved S.all H ∧ H ∉ r.locks P v (s + 1) ∧
+          H ≠ (K v (4 * s + 5)).root
 
 /-- **The limits act too.** There is another run, in which the network was split and two blocks got
 locks. Finality then rules out one of them, and

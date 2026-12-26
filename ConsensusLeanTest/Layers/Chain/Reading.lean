@@ -28,7 +28,7 @@ def Ready (v : V) (s : Nat) : Prop := ∀ u, ∀ t ≤ s, ∀ X ∈ P.holds r u 
   P.root v (4 * s + 5) ≤ X → ∃ W ∈ r.has v (4 * s + 3), X ≤ W
 
 /-- **A reading of the results and heads of a run.** Two things can set them apart from the highest
-block with a majority. A node takes no result and no head below its root, which may have no
+block with a majority. A node takes no head and outputs nothing below its root, which may have no
 majority. And a block with a majority is sure to count only if it is `clear`. Both come from locks
 of *earlier* slots, of any node. So the proofs can go slot by slot: the locks before slot `s` say
 what is clear in slot `s`, and this decides the votes and locks of slot `s`.
@@ -46,24 +46,27 @@ structure Reading where
   /-- What nobody held a lock against is clear. -/
   isClear : ∀ s C, r.Uncontested P s C → clear s C
   /-- A voter that is ready can go to a block that it had in time. -/
-  isAble : ∀ s, ∀ v ∈ r.awake s, r.Ready P v s → ∀ C, (∃ W ∈ r.has v (4 * s + 3), C ≤ W) →
+  isAble : ∀ s, ∀ v ∈ r.up s 5, r.Ready P v s → ∀ C, (∃ W ∈ r.has v (4 * s + 3), C ≤ W) →
     able v s C
-  /-- What a result extends has a majority, or lies at or below the root. -/
+  /-- What a result extends has a majority. -/
   sound : ∀ v s R C, r.result v s = some R → C ≤ R →
-    Majority P.size s (r.look v s 2).resolved (r.look v s 6).all C ∨ C ≤ P.root v (4 * s + 6)
-  /-- A result extends every clear block with a majority. -/
+    Majority P.size s (r.look v s 2 (4 * s + 6)).resolved (r.seen v s 6) C
+  /-- There is a result for every clear block with a majority that extends the root, and it extends
+  this block. -/
   complete : ∀ s, ∀ v ∈ r.awake s, ∀ C,
-    Majority P.size s (r.look v s 2).resolved (r.look v s 6).all C → clear (s + 1) C →
-      ∃ R, r.result v s = some R ∧ C ≤ R
-  /-- It extends every block below the root. -/
-  aboveRoot : ∀ s, ∀ v ∈ r.awake s, ∀ C < P.root v (4 * s + 6),
-    ∃ R, r.result v s = some R ∧ C ≤ R
+    Majority P.size s (r.look v s 2 (4 * s + 6)).resolved (r.seen v s 6) C → clear (s + 1) C →
+      P.root v (4 * s + 6) ≤ C → ∃ R, r.result v s = some R ∧ C ≤ R
+  /-- A result extends the root. -/
+  aboveRoot : ∀ v s R, r.result v s = some R → P.root v (4 * s + 6) ≤ R
+  /-- Without a result a node outputs its root. If this is genesis, it may output nothing. -/
+  falls : ∀ v s, P.fallback v s = some (P.root v (4 * s + 6)) ∨
+    P.fallback v s = none ∧ P.root v (4 * s + 6) = ⊥
   /-- A head extends the root, and the locks that the node has, whatever they are. -/
   aboveLocks : ∀ v s L S, ∀ H ∈ P.heads v s L S, P.root v S.time ≤ H ∧ ∀ X ∈ L, X ≤ H
   /-- The head of a proposer or a voter extends every clear block that has a majority and fits the
   locks, if the voter can go there. -/
-  reaches : ∀ s, ∀ v ∈ r.awake s, ∀ C S,
-    S = r.look v s 4 ∨ S = r.view P.ballot v s ∧ able v s C →
+  reaches : ∀ s v C S, v ∈ r.up s 4 ∧ S = r.look v s 4 (4 * s + 4) ∨
+    v ∈ r.up s 5 ∧ S = r.view P.ballot v s ∧ able v s C →
     ∀ L, ∀ H ∈ P.heads v s L S, Majority P.size s S.resolved S.all C →
       (∀ X ∈ L, OneChain C X) → clear (s + 1) C → C ≤ H
 
@@ -81,7 +84,7 @@ the votes of all voters are among them, a majority of them is behind all locks a
 every block with a majority is clear. The chain gives this in a good slot. The rest is for a level
 to show: nodes may know different blocks, or have different limits. -/
 def Reading.HeadsAgree {r : Run V B} {P : Parts V B} (q : r.Reading P) (s : Nat) : Prop :=
-  ∀ p ∈ r.awake s, ∀ w ∈ r.awake s, let S := r.look p s 4
+  ∀ p ∈ r.up s 4, ∀ w ∈ r.up s 5, let S := r.look p s 4 (4 * s + 4)
     let root := P.root p (4 * s + 4)
     let root' := P.root w (4 * s + 5)
     Alike {X | root ≤ X ∧ root' ≤ X} S (r.view P.ballot w s) →

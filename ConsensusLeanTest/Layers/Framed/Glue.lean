@@ -57,10 +57,10 @@ theorem final_on {f : Record V B} {justified : B → Option (Nat × B)} {K : V �
     have h2 : 2 * Nat.card V ≤ 3 * {x | (x, p) ∈ f.leaving b}.ncard :=
       (hf.finalize b p.1 p.2 hp).2.2.2.1
     omega
-  obtain ⟨i, hi, ⟨h2, X, hX, h⟩ | h⟩ := ht.signed u t b hb p.1 p.2 x hx hh
+  obtain ⟨i, hi, w, ⟨h2, X, hX, h⟩ | h⟩ := ht.signed u t b hb p.1 p.2 x hx hh
   · exact below (by omega) hX h
-  · replace h := h.trans (climbs x i (4 * n + 2) (by omega))
-    rcases law.root x n with h0 | ⟨y, j, hj, X, hX, h1⟩
+  · replace h := h.trans (climbs w i (4 * n + 2) (by omega))
+    rcases law.root w n with h0 | ⟨y, j, hj, X, hX, h1⟩
     · exact (le_bot_iff.1 (h.trans h0.le)) ▸ Or.inr bot_le
     · exact below hj hX (h.trans h1)
 
@@ -88,7 +88,7 @@ theorem LimitsWork.claims (w : LimitsWork) (h : ChainWorks) {size : Nat → Set 
   have m := w.moves V B size rank Λ Φ dom b r hc
   have l := h.holding V B (byWalkIn size rank Φ dom) (Λ.within Φ) b r k hr.tree hl (m.lowers hm)
   obtain ⟨s1, s2⟩ := h.start V B P r k q c l.resting hb hr
-  have live : (r.outcome P).Live k 0 := fun s p Q h3 h4 h5 _ => s2 s p Q h3 h4 h5 (hs _) fun hL =>
+  have live : (r.outcome P).Live k 0 := fun s p Q h3 h4 _ => s2 s p Q h3 h4 (hs _) fun hL =>
     w.agree V B size rank Φ dom (Λ.within Φ) b r hc hd ht.knows cross hr law q q1 s
       (h3.1 s h3.2.1 le_rfl) hL
   have lasts : outages → r.Steady P k ∧ r.Covered P k k := fun ho =>

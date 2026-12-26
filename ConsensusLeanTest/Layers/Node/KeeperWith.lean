@@ -27,7 +27,7 @@ structure KeeperWith (D V B : Type) where
   holds : State → (s : Nat) → Set (Lock B)
   /-- Before the vote in slot `s + 1`, with these votes of slot `s`. -/
   move : State → D → (s : Nat) → Look V B → State
-  /-- After the count of slot `j`. -/
+  /-- After the count of slot `j`. Locks move only if there is a result. -/
   write : State → D → (j : Nat) → Note V B → State
   /-- What a restart leaves. -/
   restart : State → State
@@ -46,9 +46,12 @@ noncomputable def keeperIn (k : Nat) (writes : LockRule V B) (size : Nat → Set
     locks := {x | ∃ L, (x.1, L) ∈ st.locks ∧ s < L.last ∧
       x.2 = l.pull L (givingUp size committee s S L)} }
   write st l j n :=
-    let kept := {x : Nat × Lock B | ∃ L, (x.1, L) ∈ st.locks ∧ j < L.last ∧ x.2 = l.pull L L}
+    let trim : Nat × Lock B → Nat × Lock B := fun x => (x.1, l.pull x.2 x.2)
+    let old := {x ∈ st.locks | j < x.2.last}
+    let all := old ∪ {x | x.1 = j ∧
+      x.2 ∈ writes j (st.past j n) {L | ∃ i < j, (i, L) ∈ trim '' old}}
     { results := fun i => if i = j then n.result else if j < i + k then st.results i else none
-      locks := kept ∪ {x | x.1 = j ∧ x.2 ∈ writes j (st.past j n) {L | ∃ i < j, (i, L) ∈ kept}} }
+      locks := if n.result = none then all else trim '' all }
   restart st := { st with results := fun _ => none }
 
 end Consensus.Layers.Node

@@ -67,15 +67,16 @@ noncomputable def forHead (v : V) (s time : Nat) : Limits B :=
 
 /-- **Counting inside limits.** A node reads its limits anew each time it acts: when it proposes,
 when it votes, and when it counts slot `s`, 6 delays after its start.
-* **The result** is the highest block at or above the root that has a majority, or the root itself
-if there is none.
+* **The result** is the highest block at or above the root that has a majority. If there is none,
+the node outputs its root, but it has no result.
 * **The head** is found by today's walk, from the highest lock or the root, over blocks that may be
 crossed. It goes on without a majority until it may stop. A voter looks only among the blocks of
 `dom`. -/
 noncomputable def byWalkIn : Count V B where
   size := size
-  finds v s early all := {C | C ≤ (Φ v (4 * s + 6)).root ∨
-    ∃ D, C ≤ D ∧ (Φ v (4 * s + 6)).root ≤ D ∧ Majority size s early all D}
+  finds v s early all := {C | ∃ D, C ≤ D ∧ (Φ v (4 * s + 6)).root ≤ D ∧
+    Majority size s early all D}
+  fallback v s := some (Φ v (4 * s + 6)).root
   heads v s locks S := {H | let L := forHead Φ dom v s S.time
     (byScore size rank L.cross L.stop s S).IsEnd (insert L.root locks) H}
   root v t := (Φ v t).root

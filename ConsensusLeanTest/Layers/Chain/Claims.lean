@@ -65,17 +65,18 @@ def Safe (life g : Nat) : Prop := ∀ s v C, o.Settled life g s → o.confirms v
     (∀ s' > s, o.Settled life g s' → ∀ w ∈ o.awake s', o.confirms w s' C) ∧
       ∀ s' v' C', o.Settled life g s' → o.confirms v' s' C' → OneChain C C'
 
-/-- **Progress from `g` on**: in a slot whose only proposer is honest and awake, every awake node
-confirms its new block, if the slot meets the condition `progress`. How often that happens is not
-part of the model. -/
+/-- **Progress from `g` on**: if the only proposer of a slot is honest and awake, every awake node
+confirms its new block in this slot, and in all later ones as long as the slots stay good. The slot
+must meet the condition `progress`. How often that happens is not part of the model. -/
 def Live (life g : Nat) (progress : Nat → Prop := fun _ => True) : Prop :=
-  ∀ s p Q, o.Settled life g s → o.good (s + 1) → o.onlyLeader s p Q → progress (s + 1) →
-    ∀ v ∈ o.awake (s + 1), o.confirms v (s + 1) Q.block
+  ∀ s p Q, o.Settled life g s → o.onlyLeader s p Q → progress (s + 1) →
+    ∀ s' > s, o.GoodFrom (s + 1) s' → ∀ v ∈ o.awake s', o.confirms v s' Q.block
 
 /-- **An outage** that starts late in slot `m`, after its votes have arrived, and lasts until slot
 `e`. So the slots before `m` are good, slot `m` is on time, and fewer than `life` slots in between
 may be lost altogether. Whoever counts as a voter from slot `m + 1` to slot `e` was awake in the
-slots `m - k` to `m`, and so holds the locks. Other honest members that vote then count among
+slots `m - k` to `m`, and so holds the locks. After its vote in slot `m + 1` it may fall asleep
+before it counts slot `m`. Other honest members that vote then count among
 `others`. A lock binds no vote in the slot after the one for which it was written, so locks help
 only if `life` is at least 2. -/
 structure Outage (k life m e : Nat) : Prop where
@@ -83,7 +84,7 @@ structure Outage (k life m e : Nat) : Prop where
   last : o.onTime m
   short : m < e ∧ e ≤ m + life
   binds : 2 ≤ life
-  stayed : ∀ s, m < s → s ≤ e → ∀ v ∈ o.voters s, ∀ i, m ≤ i + k → i ≤ m → v ∈ o.awake i
+  stayed : ∀ s, m < s → s ≤ e → ∀ v ∈ o.voters s, ∀ i, m ≤ i + k → i ≤ m → i + 1 < s → v ∈ o.awake i
 
 /-- **The output survives an outage.** Let a node confirm `C` at least `k + 1` slots before it. Then
 later voters vote for extensions of `C`, also during the outage, and after it as long as the slots

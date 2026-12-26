@@ -22,19 +22,21 @@ structure Knows {V B : Type} (k : Nat) (Λ : Locks V B) (v : V) (D : Diary V B) 
   results : ∀ i < s, s ≤ i + k → (∀ i' < s, i < i' → (D.notes i').result ≠ none) → st.results i = (D.notes i).result
 
 theorem locksKept : LocksKept := by
-  intro V B _ k ρ moves hS hR hM v D turn hc hset hon
+  intro V B _ k ρ moves hS hR hM v D turn hc hon
   let Λ : Locks V B := { writes := ρ, moves := fun _ => moves }
   have left : ∀ s S H, Λ.left v s S H = Λ.moved v s S H := fun _ _ _ => Set.image_id' _
+  have stored : ∀ s H, Λ.stored v D s H = H := fun s H => by unfold Locks.stored; split; exacts [rfl, Set.image_id' _]
+  have trims : ∀ s H, Λ.trims v s '' H = H := fun _ _ => Set.image_id' _
   -- a slot that is not counted changes nothing
   have idle : ∀ s, turn s ≠ .counts → Λ.held v D (s + 1) = {L ∈ Λ.held v D s | s + 2 ≤ L.last} := by
     intro s hs
     have h1 := hon s hs
     have e : Λ.next v D s (Λ.held v D s) = Λ.held v D s := by
-      have h0 : ¬ D.counts s := fun h => hs ((hc s).1 h)
+      have h0 : ¬ D.settles s := fun h => hs ((hc s).1 h)
       unfold Locks.next
-      rw [ite_eq_right h0, ite_eq_right (hset ▸ h0)]
+      rw [ite_eq_right h0]
     rw [Locks.held]
-    simp only [e]
+    simp only [e, stored, trims]
     ext L
     constructor
     · rintro ⟨h | h, h3⟩
@@ -87,7 +89,7 @@ theorem locksKept : LocksKept := by
             exact (ih.results i h1 (by omega) fun i' h4 h5 => h3 i' h4.le h5).symm
         refine ⟨?_, ?_, fun i hi hk hn => ?_⟩
         · rw [Locks.held]
-          simp only [Locks.next, (hc s).2 ht, ite_true, left]
+          simp only [Locks.next, (hc s).2 ht, ite_true, stored, trims]
           change _ = {L ∈ Λ.moved v s (D.used s) (Λ.held v D s) ∪ ρ s (fun i _ => D.notes i) (Λ.moved v s (D.used s) (Λ.held v D s)) | s + 2 ≤ L.last}
           rw [← hw]
           ext L
