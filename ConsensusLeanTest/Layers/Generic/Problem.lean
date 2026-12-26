@@ -49,6 +49,13 @@ namespace Shown
 
 variable {V L Item : Type} (w : Shown V L Item)
 
+/-- **What users see fits together**: whoever is ready at a time is honest then, and `last` is the
+last moment up to this time. Each protocol claims it, so a reader need not check it. -/
+structure Sound : Prop where
+  honest : ∀ v t, w.lasts t → w.ready v t → w.honest v t
+  last : ∀ v t, 0 ≤ t → w.lasts t → w.ready v t →
+    w.occurs (w.last t) ∧ w.time (w.last t) ≤ t ∧ ∀ i, w.occurs i → w.time i ≤ t → i ≤ w.last t
+
 /-- No two reads by readers `R` from time `t₀` on conflict. -/
 def AgreeAmong (R : V → Int → Prop) (f : V → Nat → L) (t₀ : Int) : Prop :=
   ∀ u v i j, w.occurs i → t₀ ≤ w.time i → w.occurs j → t₀ ≤ w.time j →

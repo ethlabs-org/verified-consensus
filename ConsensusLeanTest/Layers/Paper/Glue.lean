@@ -62,8 +62,8 @@ whatever it is asked to order. -/
 theorem problem {V B Item : Type} [Finite V] [PartialOrder B] [OrderBot B] {k : Nat}
     (I : Intake V B (Plain.Run V B) Item) (h : Claims V B k) :
     Solves (fun r : Plain.Run V B => r.Follows (goldilocks V B k))
-      (fun r => r.outcome (goldilocks V B k)) I k k :=
-  solves (fun _ hr => closed hr) h (fun _ => trivial) trivial
+      (fun r => r.outcome (goldilocks V B k)) Plain.Run.leaders I k k :=
+  solves (fun _ hr => closed hr) (fun _ _ _ _ hl => hl.1.superset rfl) h (fun _ => trivial) trivial
 
 end Consensus.Layers.Paper
 end

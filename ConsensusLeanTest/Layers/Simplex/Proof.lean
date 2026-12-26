@@ -170,15 +170,12 @@ theorem neverBack : (system V B Tx).Always .final (NeverBack Convict) := by
     rcases compare hx hy with h | h | h
     · exact hr.tree a b y (hax.trans h) hby
     · exact hr.tree a b x hax (hby.trans h)
-    · exact absurd (by unfold Convict; rw [Set.union_self]; exact h) hc
+    · exact absurd (by unfold Convict Offenders; rw [Set.union_self]; exact h) hc
 
-/-- **Nobody honest commits an offence**, so with fewer than a third faulty no two views convict a
-third. -/
-theorem not_convict {r : Run V B Tx} (hr : r.Follows) (hF : 3 * r.faulty.ncard < Nat.card V)
-    (u : V) (i : Nat) (v : V) (j : Nat) : ¬ Convict r u i v j := by
-  intro h
-  refine absurd (h.trans (Nat.mul_le_mul_left 3 (Set.ncard_le_ncard ?_ (Set.toFinite r.faulty))))
-    (not_le.2 hF)
+omit [Finite V] in
+/-- **Nobody honest commits an offence.** -/
+theorem offenders {r : Run V B Tx} (hr : r.Follows) (u : V) (i : Nat) (v : V) (j : Nat) :
+    Offenders r u i v j ⊆ r.faulty := by
   rintro x ⟨a, b, ha, hb, hc⟩
   by_contra hx
   have signed {c : Vote B} (h : (x, c) ∈ r.votes u i ∪ r.votes v j) : ∃ s, r.signs x c s :=
@@ -189,6 +186,12 @@ theorem not_convict {r : Run V B Tx} (hr : r.Follows) (hF : 3 * r.faulty.ncard <
   match a, b, hc with
   | .block _, .block _, hc => exact hc.1 (hr.voteOnce x hx _ _ s s' ha hb hc.2)
   | .final _, .skip _, rfl => exact ((hr.final x hx _ s).1 ha).2.2 s' hb
+
+/-- So with fewer than a third faulty no two views convict a third. -/
+theorem not_convict {r : Run V B Tx} (hr : r.Follows) (hF : 3 * r.faulty.ncard < Nat.card V)
+    (u : V) (i : Nat) (v : V) (j : Nat) : ¬ Convict r u i v j := fun h =>
+  absurd (h.trans (Nat.mul_le_mul_left 3
+    (Set.ncard_le_ncard (offenders hr u i v j) (Set.toFinite r.faulty)))) (not_le.2 hF)
 
 /-- **With fewer than a third faulty final ledgers agree at all times**, whatever the network
 does. -/
@@ -233,6 +236,11 @@ theorem noneInvented : (system V B Tx).Always .final
       (hr.keeps u t i ht).2.2 (hr.noneInvented.2 u hu a t hp hx)⟩
   · push Not at h
     exact Or.inr ⟨a, b, hab, hb, hx, h⟩
+
+omit [Finite V] in
+theorem sound (r : Run V B Tx) : ((system V B Tx).shown r).Sound :=
+  ⟨fun _ _ _ h => h, fun _ _ h0 ht _ => ⟨Int.toNat_le.2 ht, (Int.toNat_of_nonneg h0).le,
+    fun _ _ h => (Int.le_toNat h0).2 h⟩⟩
 
 omit [Finite V] in
 theorem cutShort : (system V B Tx).CutShort := by
@@ -999,7 +1007,8 @@ theorem occurs_outage [Nonempty Tx] (tree : ∀ a b c : B, a ≤ c → b ≤ c �
 and all blocks that form a tree with an infinite chain from genesis on. -/
 theorem claim [Nonempty Tx] (hV : 4 ≤ Nat.card V)
     (tree : ∀ a b c : B, a ≤ c → b ≤ c → a ≤ b ∨ b ≤ a) (hf : Endless f) : Claim V B Tx :=
-  ⟨rfl, cutShort, neverBack, always_safe, live, lasts, noneInvented,
+  ⟨rfl, cutShort, fun r _ => sound r, neverBack, fun _ hr => offenders hr, always_safe, live, lasts,
+    noneInvented,
     occurs tree hV hf, occurs_past tree hV hf, occurs_outage tree hV hf⟩
 
 end Claim

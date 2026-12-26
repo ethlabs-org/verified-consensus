@@ -95,6 +95,12 @@ theorem cutTime_le (h : rho.StructuralValid) (i : Nat) : rho.cutTime i ≤ rho.h
     · exact (h.in_horizon _ (List.mem_of_getElem? ‹_›)).2
     · exact h.horizon_nonneg
 
+/-- What users see fits together, in every run. -/
+theorem sound (E : Env V) (c : Nat) (rho : Run F E) : ((system F E c).shown rho).Sound :=
+  ⟨fun _ _ _ h => h.1, fun _ t h0 _ _ => ⟨Nat.findGreatest_le _,
+    Nat.findGreatest_spec (P := fun i => rho.cutTime i ≤ t) (Nat.zero_le _) h0,
+    fun _ hi ht => Nat.le_findGreatest hi ht⟩⟩
+
 /-- `cap` the other way round. -/
 def svc : Capability → Service
   | .final => .final

@@ -312,6 +312,7 @@ public import ConsensusLeanTest.Layers.GiveUp.Rule
 public import ConsensusLeanTest.Layers.LongestChain.Level
 public import ConsensusLeanTest.Layers.LongestChain.OutageRun
 public import ConsensusLeanTest.Layers.LongestChain.Proof
+public import ConsensusLeanTest.Layers.LongestChain.Runs
 public import ConsensusLeanTest.Layers.LongestChain.TwoChains
 public import ConsensusLeanTest.Layers.Members
 public import ConsensusLeanTest.Layers.Node.Glue

@@ -168,11 +168,14 @@ def Conflict (c : Chain B Tx) : Vote B → Vote B → Prop
   | .final h, .skip h' => h = h'
   | _, _ => False
 
-/-- What two readers have seen shows that at least a third of all validators committed an offence.
-An honest validator commits none. -/
+/-- The validators that committed an offence, as what two readers have seen shows. -/
+def Offenders (r : Run V B Tx) (u : V) (i : Nat) (v : V) (j : Nat) : Set V :=
+  {x | ∃ a b, (x, a) ∈ r.votes u i ∪ r.votes v j ∧ (x, b) ∈ r.votes u i ∪ r.votes v j ∧
+    Conflict r.chain a b}
+
+/-- They are at least a third of all validators. -/
 def Convict (r : Run V B Tx) (u : V) (i : Nat) (v : V) (j : Nat) : Prop :=
-  Nat.card V ≤ 3 * {x | ∃ a b, (x, a) ∈ r.votes u i ∪ r.votes v j ∧
-    (x, b) ∈ r.votes u i ∪ r.votes v j ∧ Conflict r.chain a b}.ncard
+  Nat.card V ≤ 3 * (Offenders r u i v j).ncard
 
 /-- **Simplex as a system.** A ledger is a set of blocks: every block up to any that the node sees
 finalized. If a third is faulty it can have two blocks that conflict, and then it is not `proper`.
@@ -238,7 +241,7 @@ def pace : Pace Nat := ⟨fun i => 5 * i + 10, fun _ _ => 1, 0⟩
 
 /-- **The claim.**
 * Final blocks that conflict convict a third of the validators, on every run, whether two nodes read
-  them or one.
+  them or one. An honest validator is never convicted.
 * With fewer than a third faulty final ledgers are safe at all times, whatever the network does.
 * Once the network delivers, transactions become final, if fewer than a third of the validators are
   faulty and honest leaders come often enough until the transaction is due.
@@ -258,8 +261,9 @@ Read it for blocks with many children each. If all blocks are on one chain, no t
 safety says nothing about conflicts. -/
 def Claim (V B Tx : Type) [PartialOrder B] [OrderBot B] : Prop :=
   let S := system V B Tx
-  S.Serves .final ∧ S.CutShort ∧
+  S.Serves .final ∧ S.CutShort ∧ (∀ r, S.Rules r → (S.shown r).Sound) ∧
     S.Always .final (NeverBack Convict) ∧
+    (∀ r, S.Rules r → ∀ u i v j, Offenders r u i v j ⊆ r.faulty) ∧
     S.Always .final (fun r f => 3 * r.faulty.ncard < Nat.card V → (S.shown r).Safe f 0) ∧
     S.Promises .final (LiveAgain Healthy Lucky pace) ∧
     S.Promises .final (Lasts .final Outage 1) ∧

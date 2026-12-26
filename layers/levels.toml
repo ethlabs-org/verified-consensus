@@ -23,7 +23,7 @@ proof = ["ConsensusLeanTest.Layers.Simplex.Proof"]
 [[level]]
 name = "longest-chain"
 text = ["ConsensusLeanTest.Layers.LongestChain.Level"]
-proof = ["ConsensusLeanTest.Layers.LongestChain.Proof"]
+proof = ["ConsensusLeanTest.Layers.LongestChain.Proof", "ConsensusLeanTest.Layers.LongestChain.Runs"]
 
 [[level]]
 name = "paper"  # G1

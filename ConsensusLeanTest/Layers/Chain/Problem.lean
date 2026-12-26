@@ -10,12 +10,13 @@ A ledger is the set of blocks that a node confirms. A slot lasts 4 message delay
 confirmed at time `4 * s + 6`. The chain serves one ledger, both as the available and as the
 stable one.
 
-What the chain is asked to order is given from outside (`Intake`): items, which blocks hold them,
+What the chain is asked to order is given from outside (`Intake`): items, which blocks add them,
 what users gave each node, and what each node has. An item is owed once users gave it to a node
 that was honest and awake. Two things get it into a block, and they are kept apart. That a proposer
-includes what it has is a rule of the chain (`Includes`): a protocol whose proposers include
-nothing breaks it. That an item reaches the proposer is a fact about the network in a good slot
-(`Reaches`), which the chain assumes with the rest of a good slot and does not make happen. -/
+includes what it has, and nothing else, is a rule of the chain (`Includes`): a protocol whose
+proposers include nothing breaks it. That an item reaches the proposer is a fact about the network
+in a good slot (`Reaches`), which the chain assumes with the rest of a good slot and does not make
+happen. -/
 
 namespace Consensus.Layers.Chain
 
@@ -23,17 +24,24 @@ variable {V B Runs Item : Type} [PartialOrder B]
 
 /-- **What the chain is asked to order.** None of it says what the protocol did. -/
 structure Intake (V B Runs Item : Type) where
-  /-- The block, or a block below it, holds the item. -/
-  holds : B → Item → Prop
+  /-- The items that a block adds. -/
+  txs : B → Set Item
   /-- The items that users gave a node during a slot, while it was honest and awake. -/
   asked : Runs → V → Nat → Set Item
   /-- The items that a node has at the start of a slot, from users or from other nodes. -/
   has : Runs → V → Nat → Set Item
 
-/-- **The rule of inclusion.** A sole proposer that is honest and awake builds a block that holds
-every item that it has at the start of its slot. -/
-def Includes (o : Runs → Outcome V B) (I : Intake V B Runs Item) (r : Runs) : Prop :=
-  ∀ s p Q, (o r).onlyLeader s p Q → ∀ x ∈ I.has r p (s + 1), I.holds Q.block x
+/-- **The rule of inclusion**, for the proposals that honest and awake nodes made for each slot
+(`made`). The new block, or a block below it, holds every item that the proposer has at the start of
+the slot. The block adds no other, and the proposer has only what users gave some node before. An
+item that a faulty node made up counts as one from a user. Genesis has none. -/
+structure Includes (made : Runs → Nat → Set (V × Proposal V B)) (I : Intake V B Runs Item)
+    (r : Runs) : Prop where
+  given : ∀ s p Q, (p, Q) ∈ made r (s + 1) → ∀ x ∈ I.has r p (s + 1), ∃ s₀ ≤ s, ∃ v,
+    x ∈ I.asked r v s₀
+  all : ∀ s p Q, (p, Q) ∈ made r (s + 1) → ∀ x ∈ I.has r p (s + 1), ∃ C ≤ Q.block, x ∈ I.txs C
+  only : ∀ s p Q, (p, Q) ∈ made r (s + 1) → I.txs Q.block ⊆ I.has r p (s + 1)
+  genesis : ∀ C, (∀ D, C ≤ D) → I.txs C = ∅
 
 /-- **Items reach everybody in slot `s`.** What users gave some node in an earlier slot, every node
 that is awake in slot `s` has at the start of the next, and so does the next slot's proposer, who
@@ -46,13 +54,14 @@ def Reaches (o : Runs → Outcome V B) (I : Intake V B Runs Item) (r : Runs) (s 
 `r.2`, and slot `s` belongs to it if it is confirmed by then. The rules go on, but nothing is asked
 of later slots, and nobody reads. The draw says for each slot `s` whether slot `s + 1` has a sole
 proposer that is honest and awake. Slot 0 has none. -/
-def system (Rules : Runs → Prop) (o : Runs → Outcome V B) (I : Intake V B Runs Item) :
+def system (Rules : Runs → Prop) (o : Runs → Outcome V B)
+    (made : Runs → Nat → Set (V × Proposal V B)) (I : Intake V B Runs Item) :
     System V (Set B) Item where
   Run := Runs × Nat
-  Rules r := Rules r.1 ∧ Includes o I r.1
+  Rules r := Rules r.1 ∧ Includes made I r.1
   broken _ := False
   shown r :=
-    { ledgers := ⟨(· ⊆ ·), fun l x => ∃ C ∈ l, I.holds C x, fun l => ∀ C ∈ l, ∀ D ∈ l, OneChain C D⟩
+    { ledgers := ⟨(· ⊆ ·), fun l x => ∃ C ∈ l, x ∈ I.txs C, fun l => ∀ C ∈ l, ∀ D ∈ l, OneChain C D⟩
       occurs := fun s => 4 * s + 6 ≤ r.2
       time := fun s => 4 * s + 6
       lasts := fun t => t ≤ r.2
@@ -68,7 +77,11 @@ def system (Rules : Runs → Prop) (o : Runs → Outcome V B) (I : Intake V B Ru
   draw r := fun s => ∃ p Q, (o r.1).onlyLeader s p Q
   reached _ t := t
 
-variable {Rules : Runs → Prop} {o : Runs → Outcome V B} {I : Intake V B Runs Item}
+/-- An item that a faulty node put into a block that the node reads: no honest node proposed this
+block by then. -/
+def Planted (o : Runs → Outcome V B) (made : Runs → Nat → Set (V × Proposal V B))
+    (I : Intake V B Runs Item) (r : Runs) (v : V) (s : Nat) (x : Item) : Prop :=
+  ∃ C, (o r).confirms v s C ∧ x ∈ I.txs C ∧ ∀ s' < s, ∀ p Q, (p, Q) ∈ made r (s' + 1) → Q.block ≠ C
 
 /-- All slots are good, also for items. -/
 def Sleepy (o : Runs → Outcome V B) (I : Intake V B Runs Item) (r : Runs × Nat) : Prop :=
@@ -109,32 +122,38 @@ def pace (life : Nat) : Pace Nat := ⟨fun i => 4 * i + 12, fun _ _ => 8 * life 
 
 /-- **The answer to the generic problem**: the chain serves an available ledger, and a stable one
 that lasts through an outage. If the level `recovers`, the available ledger is safe and live again
-after any disturbance. -/
-structure Solves (Rules : Runs → Prop) (o : Runs → Outcome V B) (I : Intake V B Runs Item)
-    (k life : Nat) (recovers : Prop := True) : Prop where
-  serves : (system Rules o I).Serves .available ∧ (system Rules o I).Serves .stable
-  cutShort : (system Rules o I).CutShort
-  goesOn : (system Rules o I).Promises .available (GoesOn (Sleepy o I) Lucky (pace life))
-  lasts : (system Rules o I).Promises .stable (Lasts .available (Out o k life) 5)
+after any disturbance. What a node reads users gave to a node before, or a faulty node put it in. -/
+structure Solves (Rules : Runs → Prop) (o : Runs → Outcome V B)
+    (made : Runs → Nat → Set (V × Proposal V B)) (I : Intake V B Runs Item) (k life : Nat)
+    (recovers : Prop := True) : Prop where
+  serves : (system Rules o made I).Serves .available ∧ (system Rules o made I).Serves .stable
+  cutShort : (system Rules o made I).CutShort
+  sound : ∀ r, (system Rules o made I).Rules r → ((system Rules o made I).shown r).Sound
+  noneInvented : ∀ s, (system Rules o made I).Always s
+    fun r f => ((system Rules o made I).shown r).NoneInvented (Planted o made I r.1) f
+  goesOn : (system Rules o made I).Promises .available (GoesOn (Sleepy o I) Lucky (pace life))
+  lasts : (system Rules o made I).Promises .stable (Lasts .available (Out o k life) 5)
   safeAgain : recovers →
-    (system Rules o I).Promises .available (SafeAgain (Healthy o I) Lucky (pace life))
+    (system Rules o made I).Promises .available (SafeAgain (Healthy o I) Lucky (pace life))
   liveAgain : recovers →
-    (system Rules o I).Promises .available (LiveAgain (Healthy o I) Lucky (pace life))
+    (system Rules o made I).Promises .available (LiveAgain (Healthy o I) Lucky (pace life))
 
 /-- **The situations of the chain occur**, each on a run that follows the rules and in which a new
 item is owed to a reader. Without this `Solves` may be empty. At pace 0 every slot has to be led, so
 only at higher paces the runs also go past a slot that is not. `Check/Occurs` shows it by runs of
 the paper level. -/
-structure Occurs (Rules : Runs → Prop) (o : Runs → Outcome V B) (I : Intake V B Runs Item)
-    (k life : Nat) (recovers : Prop := True) : Prop where
-  goesOn : ∀ i, GoesOn.Occurs (system Rules o I) (Sleepy o I) Lucky (pace life) .available i
+structure Occurs (Rules : Runs → Prop) (o : Runs → Outcome V B)
+    (made : Runs → Nat → Set (V × Proposal V B)) (I : Intake V B Runs Item) (k life : Nat)
+    (recovers : Prop := True) : Prop where
+  goesOn : ∀ i, GoesOn.Occurs (system Rules o made I) (Sleepy o I) Lucky (pace life) .available i
   goesOnPast : ∀ i, 1 ≤ i →
-    GoesOn.OccursPast (system Rules o I) (Sleepy o I) Lucky (pace life) Missed .available i
-  lasts : Lasts.Occurs (system Rules o I) (Out o k life) 5 .stable
+    GoesOn.OccursPast (system Rules o made I) (Sleepy o I) Lucky (pace life) Missed .available i
+  lasts : Lasts.Occurs (system Rules o made I) (Out o k life) 5 .stable
   liveAgain : recovers → ∀ i g, 0 ≤ g →
-    LiveAgain.Occurs (system Rules o I) (Healthy o I) Lucky (pace life) .available i g
+    LiveAgain.Occurs (system Rules o made I) (Healthy o I) Lucky (pace life) .available i g
   liveAgainPast : recovers → ∀ i g, 1 ≤ i → 0 ≤ g →
-    LiveAgain.OccursPast (system Rules o I) (Healthy o I) Lucky (pace life) Missed .available i g
+    LiveAgain.OccursPast (system Rules o made I) (Healthy o I) Lucky (pace life) Missed .available
+      i g
 
 end Consensus.Layers.Chain
 end

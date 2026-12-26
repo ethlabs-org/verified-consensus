@@ -29,15 +29,20 @@ whether it is an honest description of the protocol. A reader checks that `draw`
 nodes did, that `reached` describes the schedule of the protocol, that a duty counts as missed in
 `GoesOn.OccursPast` and `LiveAgain.OccursPast` only if it fell to a faulty node or to nobody who was
 awake, and that `shown` describes the run truthfully, above all in `occurs`, `time` and `honest`. If
-no moment occurred, or nobody were called honest, `NeverBack` would hold for nothing. The moments at
-which something is read (`last`, and those of `Compared`, `Owed` and `Protected`) have to occur. And
-`Convict` has to name a real offence of a positive share of the validators: a ledger with a
+no moment occurred, or nobody were called honest, `NeverBack` would hold for nothing. `delay` has to
+be the bound that the network keeps, and `ready` and `offered` must not depend on what the protocol
+did: if an item counted as offered only once it is in every ledger, `Live` would hold for nothing.
+And `Convict` has to name a real offence of a positive share of the validators: a ledger with a
 `Convict` that always holds is accountable for nothing.
 
+The situations, the luck and the pace are not in the `System`, and a reader checks them too. A
+situation must not look at what was read: a run that is `healthy` only if all reads agree is safe
+for nothing. And the luck until a duty must look at no later one.
+
 A protocol names its own recovery time (`Pace.heal`), and could name one that no run reaches. So a
-claim about recovery also asks for `LiveAgain.Occurs` at every pace and from every time `g`: such a
-run goes on after it has recovered. This does not say that the time is short. A reader looks at the
-function itself.
+claim about recovery also asks for `LiveAgain.Occurs` at every pace that it claims and from every
+time `g`: such a run goes on after it has recovered. This does not say that the time is short. A
+reader looks at the function itself.
 
 A protocol also names its own luck, and could ask for a duty that a bad run never reaches. Nothing
 is claimed about such a run, and another run with the same draw shows that the situation occurs. So
@@ -87,9 +92,9 @@ instance {Draw Idx : Type} : CoeFun (Luck Draw Idx) fun _ =>
 structure Pace (Idx : Type) where
   latency : Idx → Nat
   /-- How long after `g`, when messages arrive again, a healthy run has recovered from what happened
-  before. It may take longer after a longer disturbance. A protocol whose time does not depend on
-  `g` promises more. -/
-  heal : Idx → (g : Int) → Nat
+  before. It may take longer after a longer disturbance: `n` is `g` in message delays, rounded up. A
+  protocol whose time does not depend on `n` promises more. -/
+  heal : Idx → (n : Nat) → Nat
   /-- How long a node must be awake before luck counts for it. -/
   catchUp : Nat
 
@@ -100,9 +105,11 @@ def System.delays (S : System V L Item) (r : S.Run) (n : Nat) : Int := n * (S.sh
 
 /-- When a healthy run has recovered. -/
 def Pace.healed (p : Pace Idx) (S : System V L Item) (r : S.Run) (i : Idx) (g : Int) : Int :=
-  max g 0 + S.delays r (p.heal i g)
+  let Δ := (S.shown r).delay
+  max g 0 + S.delays r (p.heal i ((max g 0 + Δ - 1) / Δ).toNat)
 
-/-- When luck starts to count in a healthy run. -/
+/-- When luck starts to count in a healthy run: at the first moment after every node could catch up.
+So the `1` is one unit of time, and no message delay. -/
 def Pace.started (p : Pace Idx) (S : System V L Item) (r : S.Run) (g : Int) : Int :=
   max g 0 + S.delays r p.catchUp + 1
 
@@ -146,7 +153,8 @@ theorem LiveAgain.from_start {healthy : S.Run → (g : Int) → Prop} {lucky : L
 /-- **It lasts through an outage.** Between `b₀` and `b₁` no message need arrive, and `T` is long
 enough before `b₀`. What was read at `T` is in every ready read of the ledger `later` from
 `recovery` delays after the outage on. If the protocol does not serve that one, it is in every ready
-read of this one. A protocol whose stable and available ledgers differ can claim it for both. -/
+read of this one: `later` has to name the right ledger. A protocol whose stable and available
+ledgers differ can claim it for both. -/
 def Lasts (later : Service) (outage : S.Run → (T b₀ b₁ : Int) → Prop) (recovery : Nat) (r : S.Run)
     (f : V → Nat → L) : Prop :=
   ∀ T b₀ b₁, outage r T b₀ b₁ →

@@ -210,7 +210,7 @@ transaction reaches the makers, so a transaction is in within `i + 2` slots.
 After a disturbance the honest blocks first have to outrun the chains that the others hold back.
 Each of these has at most one block for each slot until `g`. So **the time to recover grows with
 `g`**: it is `i + 1` slots for each slot until `g`, and one more. This is not tight. -/
-def pace : Pace Nat := ⟨fun i => i + 1, fun i g => (g.toNat + 1) * (i + 1) + 1, 0⟩
+def pace : Pace Nat := ⟨fun i => i + 1, fun i g => (g + 1) * (i + 1) + 1, 0⟩
 
 /-- **The claim**, for `depth ≥ 1`. The available ledger goes on with whoever is awake, it recovers
 from any disturbance, and what was read long enough before an outage lasts through it. What a node
@@ -230,7 +230,7 @@ Read it for blocks with many children each. If all blocks are on one chain, no t
 safety says nothing about conflicts. -/
 def Claim (V B Tx : Type) [PartialOrder B] [OrderBot B] (depth : Nat) : Prop :=
   let S := system V B Tx depth
-  1 ≤ depth → S.Serves .available ∧ S.CutShort ∧
+  1 ≤ depth → S.Serves .available ∧ S.CutShort ∧ (∀ r, S.Rules r → (S.shown r).Sound) ∧
     S.Promises .available (GoesOn (fun r => Sleepy depth r.1 r.2) (Lucky depth) pace) ∧
     S.Promises .available (SafeAgain (fun r => Healthy depth r.1 r.2) (Lucky depth) pace) ∧
     S.Promises .available (LiveAgain (fun r => Healthy depth r.1 r.2) (Lucky depth) pace) ∧
