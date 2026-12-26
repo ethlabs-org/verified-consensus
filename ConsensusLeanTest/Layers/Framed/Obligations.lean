@@ -63,7 +63,7 @@ def Domains : Prop := ∀ (V B : Type) [PartialOrder B] [OrderBot B] (P : Parts 
 honest validator signs lies below a lock. -/
 def FromFinality : Prop := ∀ (V B : Type) [Finite V] [PartialOrder B] [OrderBot B] (f : Record V B)
   (justified : B → Option (Nat × B)) (K : V → Nat → Known B) (P : Parts V B) (r : Run V B)
-  (honest : Set V), f.Rules (twoThirds V B) → Tied f justified K P r honest →
+  (honest : Set V), f.Rules (twoThirds V B) → Tied f justified K (P.locked r) r honest →
     3 * honestᶜ.ncard < 2 * Nat.card V → (∀ v t t', t ≤ t' → r.has v t ⊆ r.has v t') →
       (∀ v, P.holds r v 0 ⊆ {⊥}) → Lawful (fun v t => (K v t).limits f) P r
 
@@ -71,8 +71,8 @@ def FromFinality : Prop := ∀ (V B : Type) [Finite V] [PartialOrder B] [OrderBo
 than a third of the validators committed the offence. Else two finalized blocks could rule each
 other out. -/
 def RootInReach : Prop := ∀ (V B : Type) [Finite V] [PartialOrder B] [OrderBot B] (f : Record V B)
-  (justified : B → Option (Nat × B)) (K : V → Nat → Known B) (P : Parts V B) (r : Run V B)
-  (honest : Set V), f.Rules (twoThirds V B) → Tied f justified K P r honest →
+  (justified : B → Option (Nat × B)) (K : V → Nat → Known B) (locked : V → Nat → B → Prop)
+  (r : Run V B) (honest : Set V), f.Rules (twoThirds V B) → Tied f justified K locked r honest →
     3 * {v | f.Offends v}.ncard < Nat.card V → ∀ v t, (K v t).root ∈ ((K v t).limits f).cross
 
 /-- **Counting inside limits has a reading**, if the limits are lawful. A block is clear if no

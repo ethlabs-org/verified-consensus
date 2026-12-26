@@ -482,7 +482,7 @@ theorem signed_at [Finite V] (hx : x.Valid) (h : r.Follows) (hk : 2 ≤ k) (hc :
     · exact Or.inr (hT.trans h7)
 
 theorem tied [Finite V] (hx : x.Valid) (h : r.Follows) (hk : 2 ≤ k) (hc : 2 ≤ c) (hq : 3 * r.honestᶜ.ncard < 2 * Nat.card V) :
-    Tied x.record x.justified r.knows (Pp k c committee x r) r.paper r.honest where
+    Tied x.record x.justified r.knows ((Pp k c committee x r).locked r.paper) r.paper r.honest where
   grows := hx.grows
   justifies := hx.justifies
   same := fun _ _ => rfl

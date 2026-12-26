@@ -22,10 +22,17 @@ noncomputable def goldilocks (k : Nat) (rank : B → Nat) (Φ : V → Nat → Li
   let Λ : Locks V B := { writes := slowLocks k }
   (byWalkIn (fun _ A => A.ncard) rank Φ fun _ _ => Set.univ).with (Λ.within Φ) oneProposal
 
-/-- **The rules of what nodes know**, for a run `r` of any chain with parts `P`. `justified b` is
-the pair that chain `b` has justified last, if any. -/
+/-- At a time node `w` holds a lock on `T` or on a block above it. It holds the locks of slot `s`
+from 2 delays into slot `s` until 1 delay into the next. -/
+def _root_.Consensus.Layers.Chain.Parts.locked (P : Parts V B) (r : Run V B) (w : V) (time : Nat)
+    (T : B) : Prop :=
+  2 ≤ time ∧ ∃ X ∈ P.holds r w ((time - 2) / 4), T ≤ X
+
+/-- **The rules of what nodes know**, for a run `r` of any chain. `justified b` is the pair that
+chain `b` has justified last, if any, and `locked w t T` says that at time `t` node `w` holds a
+lock on `T` or on a block above it. -/
 structure Tied (f : Record V B) (justified : B → Option (Nat × B)) (K : V → Nat → Known B)
-    (P : Parts V B) (r : Run V B) (honest : Set V) : Prop where
+    (locked : V → (time : Nat) → B → Prop) (r : Run V B) (honest : Set V) : Prop where
   /-- Heights grow along a chain. -/
   grows : ∀ a b, a ≤ b → f.height a ≤ f.height b
   /-- A chain justifies one of its blocks at the height of this block, with two thirds to leave the
@@ -41,11 +48,10 @@ structure Tied (f : Record V B) (justified : B → Option (Nat × B)) (K : V →
   /-- Its justified pair comes from a chain that it knows. -/
   pair : ∀ v t p, (K v t).justified = some p → ∃ b ∈ r.has v t, justified b = some p
   /-- **Honest validators vote to leave a height only with a block on which they hold a lock**, or
-  one below it or below their root, and they do so before the vote is on a chain. A node holds the
-  locks of slot `s` from 2 delays into slot `s` until 1 delay into the next. All that is used is
-  that some node `w` held this lock or had this root. -/
+  one below it or below their root, and they do so before the vote is on a chain. All that is used
+  is that some node `w` held this lock or had this root. -/
   signed : ∀ v t, ∀ b ∈ r.has v t, ∀ h T, ∀ u ∈ honest, (u, h, T) ∈ f.leaving b →
-    ∃ t' < t, ∃ w, (2 ≤ t' ∧ ∃ X ∈ P.holds r w ((t' - 2) / 4), T ≤ X) ∨ T ≤ (K w t').root
+    ∃ t' < t, ∃ w, locked w t' T ∨ T ≤ (K w t').root
 
 /-- **Finality never leaves the confirmed chain**, on any chain that somebody knows, also through an
 outage of fewer than `k` slots, and after it as long as the slots are good. -/
@@ -82,7 +88,8 @@ def Claims (V B : Type) [PartialOrder B] [OrderBot B] (k : Nat) : Prop :=
   ∀ (rank : B → Nat) (r : Run V B) (f : Record V B) (justified : B → Option (Nat × B))
     (K : V → Nat → Known B) (honest : Set V),
       let P := goldilocks k rank fun v s => (K v s).limits f
-      rank.Injective → r.Follows P → f.Rules (twoThirds V B) → Tied f justified K P r honest →
+      rank.Injective → r.Follows P → f.Rules (twoThirds V B) →
+        Tied f justified K (P.locked r) r honest →
         3 * honestᶜ.ncard < 2 * Nat.card V → Guarantees f K P r k
 
 end Consensus.Layers.Framed

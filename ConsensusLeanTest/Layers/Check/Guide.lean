@@ -179,27 +179,36 @@ theorem walkPasses : WalkPasses := by
   unfold Majority at hm
   omega
 
-theorem walksMeet : WalksMeet := by
-  intro V B _ size rank cross cross' stop stop' s S S' X X' C H H' w w' hsub hsub' al hc ht hf hf' hX hX' hC hk hk' hs hs' same h he h' he'
-  have hC' := (al.majority fun _ h => h).1 hC
-  have h1 := (walkPasses V B size rank cross stop s S X C H hsub hc ht hf hX hC hk h he).2
-  have h2 := (walkPasses V B size rank cross' stop' s S' X' C H' hsub' hc ht hf' hX' hC' hk' h' he').2
+/-- A block between two others of a walk is on it. -/
+theorem on_walk {B : Type} [PartialOrder B] {g : Guide B} (ht : Tree B) {Z X H : B} (h : ReflTransGen g.Step Z H) (h1 : Z ≤ X) (h2 : X ≤ H) : ReflTransGen g.Step X H := by
+  induction h using ReflTransGen.head_induction_on with
+  | refl => rw [le_antisymm h2 h1]
+  | @head Y Z' hs hr ih =>
+    rcases h1.eq_or_lt with rfl | h1
+    · exact .head hs hr
+    · refine ih ((ht _ _ H (walk_le hr) h2).elim id fun h3 => ?_)
+      exact (h3.lt_or_eq.elim (fun h4 => absurd h4 (hs.1.1.2 h1)) fun h4 => h4.ge)
+
+/-- A walk takes the steps of another, from `C` on, if from there on the votes count the same. -/
+theorem walkAlong {V B : Type} [PartialOrder B] {size : Nat → Set V → Nat} {rank : B → Nat} {cross cross' stop stop' : Set B} {s : Nat} {S S' : Look V B} {C H : B} :
+    let w := byScore size rank cross stop s S
+    let w' := byScore size rank cross' stop' s S'
+    Alike {D | C ≤ D} S S' → C ∈ stop → C ∈ stop' →
+      (∀ D, C < D → w.counts D → (D ∈ cross' → D ∈ cross) ∧ (D ∈ cross → D ≤ H → D ∈ cross') ∧ (D ∈ cross → D ∈ stop) ∧ (D ∈ cross' → D ∈ stop')) →
+        ReflTransGen w.Step C H → w.children H = ∅ → ReflTransGen w'.Step C H ∧ w'.children H = ∅ := by
+  intro w w' al hs hs' same h1 he
   have sc : ∀ {D}, C ≤ D → w.score D = w'.score D := fun hD => al.score fun _ h => hD.trans h
   have ct : ∀ {D}, C ≤ D → (w.counts D ↔ w'.counts D) := fun {D} hD => by
     change size s (heard S.all) < 2 * w.score D ↔ size s (heard S'.all) < 2 * w'.score D
     rw [sc hD, alike_all al]
-  -- the second walk makes each step of the first
-  have key : ∀ {Y}, C ≤ Y → Y ∈ stop → Y ∈ stop' → ReflTransGen w.Step Y H → ReflTransGen w'.Step Y H' → H = H' := by
-    intro Y hCY hs hs' h1 h2
+  have key : ∀ {Y}, C ≤ Y → Y ∈ stop → Y ∈ stop' → ReflTransGen w.Step Y H → ReflTransGen w'.Step Y H ∧ w'.children H = ∅ := by
+    intro Y hCY hs hs' h1
     have sub : ∀ {Y}, C ≤ Y → Y ∈ stop' → w'.children Y ⊆ w.children Y := by
       intro Y hCY hs' D ⟨a, b, c⟩
       have hc := (ct (hCY.trans a.1.le)).2 (c hs')
       exact ⟨a, (same D (hCY.trans_lt a.1) hc).1 b, fun _ => hc⟩
     induction h1 using ReflTransGen.head_induction_on with
-    | refl =>
-      rcases h2.cases_head with rfl | ⟨D, hD, _⟩
-      · rfl
-      · exact (he ▸ sub hCY hs' hD.1 : D ∈ (∅ : Set B)).elim
+    | refl => exact ⟨.refl, Set.subset_eq_empty (sub hCY hs') he⟩
     | @head Y Z hs1 hr ih =>
       have lt : C < Z := hCY.trans_lt hs1.1.1.1
       have hc := hs1.1.2.2 hs
@@ -209,11 +218,15 @@ theorem walksMeet : WalksMeet := by
         refine ⟨⟨hs1.1.1, hZ, fun _ => (ct lt.le).1 hc⟩, fun D hD hne => ?_⟩
         have := hs1.2 D (sub hCY hs' hD) hne
         rwa [sc (hCY.trans hD.1.1.le), sc lt.le] at this
-      rcases h2.cases_head with rfl | ⟨D, hD, hr'⟩
-      · exact (he' ▸ hs2.1 : Z ∈ (∅ : Set B)).elim
-      · obtain rfl := step_unique hs2 hD
-        exact ih lt.le (c hs1.1.2.1) (d hZ) hr'
-  exact key le_rfl hs hs' h1 h2
+      obtain ⟨h2, h3⟩ := ih lt.le (c hs1.1.2.1) (d hZ)
+      exact ⟨.head hs2 h2, h3⟩
+  exact key le_rfl hs hs' h1
+
+theorem walksMeet : WalksMeet := by
+  intro V B _ size rank cross cross' stop stop' s S S' X X' C H H' w w' hsub hsub' al hc ht hf hf' hX hX' hC hk hk' hs hs' same h he h' he'
+  have hC' := (al.majority fun _ h => h).1 hC
+  obtain ⟨h1, h2⟩ := walkAlong al hs hs' same (walkPasses V B size rank cross stop s S X C H hsub hc ht hf hX hC hk h he).2 he
+  exact ends_unique h1 (walkPasses V B size rank cross' stop' s S' X' C H' hsub' hc ht hf' hX' hC' hk' h' he').2 h2 he' (fun _ _ => rfl) fun _ _ _ => Iff.rfl
 
 theorem walkEnds : WalkEnds := by
   intro B _ w X hf hr hX hway

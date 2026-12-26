@@ -1,6 +1,7 @@
 module
 public import ConsensusLeanTest.Layers.Chain.Move
 public import ConsensusLeanTest.Layers.Chain.Run
+public import Mathlib.Order.Cover
 
 @[expose] public section
 
@@ -41,36 +42,54 @@ def ThreeQuarters (size : Nat → Set V → Nat) (committee : Nat → Set V) (s 
 
 variable (Λ Λ₀ : Locks V B) (q : Quick V B)
 
+open Classical in
+/-- When a node writes an optimistic lock, it stores all its locks where its limits then move them.
+Here this counts from its last vote on. -/
+noncomputable def Quick.storing : Locks V B where
+  writes := Λ.writes
+  moves v s S L :=
+    if (q v (s + 1) 2).Nonempty then Λ.trims v s (Λ.moves v s S L) else Λ.moves v s S L
+  trims := Λ.trims
+
 /-- The locks of `Λ`, for a node `v` that did `D` and has the optimistic locks `q v` beside them.
 `Λ₀` says what else can move an optimistic lock until the count of its slot: the limits of a node do
 so, but votes do not. When the node counts slot `j`, it adds the optimistic locks of slot `j`, also
-if it finds no result. All other new locks move back to where they are against no optimistic lock of
-slots `j` and `j + 1`. If there is a result, `Locks.held` then trims all of them. -/
+if it finds no result. All other new locks move back to where no lock that the node has is against
+them, and no optimistic lock of slot `j + 1` either. If there is a result, `Locks.held` then trims
+all of them. -/
 noncomputable def Quick.beside (v : V) (D : Diary V B) : Locks V B where
   writes j n H :=
-    let own := Λ₀.next v D j (q v j 2)
-    let fits := fun X => ∀ E ∈ Λ₀.trims v j '' own ∪ q v (j + 1) 2, OneChain X E.block
+    let own := (q.storing Λ₀).next v D j (q v j 2)
+    let fits := fun X => ∀ E ∈ H ∪ Λ₀.trims v j '' own ∪ q v (j + 1) 2, OneChain X E.block
     own ∪ {L ∈ Lock.backTo fits '' Λ.writes j n H | L.block ≠ ⊥}
-  moves := Λ.moves
+  moves := (q.storing Λ).moves
   trims := Λ.trims
+
+/-- What node `v` did, if it has the optimistic locks `q v`. A node can write one just before its
+vote of slot `s + 1` and then sleep through the vote. It has stored its locks anew then too. -/
+def Quick.diary (v : V) (D : Diary V B) : Diary V B where
+  notes := D.notes
+  used := D.used
+  settles s := D.settles s ∨ (q v (s + 1) 2).Nonempty
 
 /-- The locks that node `v` holds just before it votes in slot `s + 1`, without the optimistic locks
 of slot `s`. -/
 noncomputable def Quick.held (b : Ballot V B) (r : Run V B) (v : V) (s : Nat) :
     Set (Lock B) :=
-  (q.beside Λ Λ₀ v (r.diary b v)).held v (r.diary b v) s
+  let D := q.diary v (r.diary b v)
+  (q.beside Λ Λ₀ v D).held v D s
 
-/-- **The level with locks `Λ` and optimistic locks `q`.** They bind votes, stop outputs, and count
-as held, from the moment when they are written. So `holds r v s` goes on until the end of the time
-in which `v` writes those of slot `s + 1`. -/
+/-- **The level with locks `Λ` and optimistic locks `q`.** They bind votes and stop outputs from the
+moment when they are written. `holds r v s` has those of slot `s`, since what a node holds in slot
+`s` counts from 2 delays into it. For finality they count earlier (`Quick.locked`). -/
 noncomputable def Count.withQuick (c : Count V B) (b : Ballot V B) : Parts V B where
   toCount := c
   ballot := b
   binds r v s S := Lock.block '' (Λ.moved v s S (q.held Λ Λ₀ b r v s) ∪
-    Λ₀.moved v s S (q v s 2) ∪ {L ∈ q v (s + 1) 1 | S.time = 4 * s + 5})
+    Λ₀.moved v s S (q v s 2 ∪ {L ∈ q v (s + 1) 1 | S.time = 4 * s + 5}))
   vetoes r v s := Lock.block '' (Λ.left v s (r.used b v s) (q.held Λ Λ₀ b r v s) ∪
-    Λ₀.left v s (r.used b v s) (q v s 2) ∪ q v (s + 1) 2)
-  holds r v s := Lock.block '' (q.held Λ Λ₀ b r v s ∪ q v s 2 ∪ q v (s + 1) 2)
+    Λ₀.left v s (r.used b v s) (q v s 2) ∪ Λ₀.trims v s '' q v (s + 1) 2)
+  holds r v s := Lock.block '' (q.held Λ Λ₀ b r v s ∪ q v s 2)
 
 /-! ## When a node writes them -/
 
@@ -86,6 +105,8 @@ structure Quick.Rule (size : Nat → Set V → Nat) (committee : Nat → Set V)
     Prop where
   /-- Only members of the committee vote. -/
   members : ∀ s, r.voters s ∪ r.others s ⊆ committee s
+  /-- A proposal is directly on its parent: no block is between the two. -/
+  direct : ∀ s v, ∀ Q ∈ r.received s v, Q.parent ⋖ Q.block
   /-- There are none in slot 0. -/
   start : ∀ v d, q v 0 d = ∅
   grows : ∀ v s, q v s 1 ⊆ q v s 2
@@ -103,10 +124,10 @@ structure Quick.Rule (size : Nat → Set V → Nat) (committee : Nat → Set V)
       (∀ M ∈ q v (s + 1) d, OneChain L.block M.block) ∧
       ∀ M ∈ if d = 1 then Λ₀.moved v s S (older ∪ recent) else
         Λ.left v s S older ∪ Λ₀.left v s S recent, OneChain L.block M.block
-  /-- A block that three quarters back is locked, or a later one, if the node has been awake and may
-  lock the block, no lock of an earlier slot is against it, and neither is another block that three
-  quarters backed at some moment before. -/
-  must : ∀ v s d, d = 1 ∧ v ∈ r.up s 5 ∨ d = 2 ∧ v ∈ r.awake s → ∀ C,
+  /-- A block that three quarters back is locked, or a later one, if the node is awake from the slot
+  before until 2 delays into this one, if it may lock the block, and if no lock of an earlier slot
+  is against it, nor another block that three quarters backed at some moment before. -/
+  must : ∀ v s d, d = 1 ∨ d = 2 → v ∈ r.awake s → v ∈ r.up (s + 1) 2 → ∀ C,
     let passes := fun t => ThreeQuarters size committee (s + 1) (r.look v (s + 1) d t)
     passes (4 * (s + 1) + d) C → fits v (4 * (s + 1) + d) C →
       (∀ M ∈ q.held Λ Λ₀ b r v s ∪ q v s 2, OneChain C M.block) →

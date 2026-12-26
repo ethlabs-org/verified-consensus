@@ -41,7 +41,7 @@ structure Runs (k c : Nat) (committee : Nat → Set V) (rank : B → Nat) (r : R
   chain : r.Follows (goldilocks k c committee rank (fun v t => (K v t).limits f) r.domain)
   finality : f.Rules (twoThirds V B)
   tied : Tied f justified K
-    (goldilocks k c committee rank (fun v t => (K v t).limits f) r.domain) r honest
+    ((goldilocks k c committee rank (fun v t => (K v t).limits f) r.domain).locked r) r honest
   enough : 3 * honestᶜ.ncard < 2 * Nat.card V
 
 /-- **What is claimed**: the guarantees of a chain in limits. The output survives an outage if the

@@ -641,7 +641,7 @@ theorem finality (c : T.Checks) : T.record.Rules (twoThirds N4 B) where
     obtain ⟨h1, h2, h3, h4, h5⟩ := c.fixed.2.2.2.2.2.1 b (h, X) hX
     exact ⟨h1, h2, h3, two (fun v => T.leaving b v h X = true) X h4, two (fun v => T.finalizing b v h X = true) X h5⟩
 
-theorem tied (c : T.Checks) : Tied T.record T.justified T.K T.P T.run {v | v ≠ 0} where
+theorem tied (c : T.Checks) : Tied T.record T.justified T.K (T.P.locked T.run) T.run {v | v ≠ 0} where
   grows := c.fixed.2.2.2.2.2.2.1
   justifies b h J hJ := by
     obtain ⟨h1, h2, h3⟩ := c.fixed.2.2.2.2.2.2.2.1 b (h, J) hJ

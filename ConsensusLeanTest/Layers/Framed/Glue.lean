@@ -43,7 +43,7 @@ theorem locks_finite {P : Parts V B} {r : Run V B}
 has before the votes of slot `n` arrive. -/
 theorem final_on {f : Record V B} {justified : B → Option (Nat × B)} {K : V → Nat → Known B}
     {P : Parts V B} {r : Run V B} {honest : Set V} (hf : f.Rules (twoThirds V B))
-    (ht : Tied f justified K P r honest) (hq : 3 * honestᶜ.ncard < 2 * Nat.card V)
+    (ht : Tied f justified K (P.locked r) r honest) (hq : 3 * honestᶜ.ncard < 2 * Nat.card V)
     (climbs : ∀ v t t', t ≤ t' → (K v t).root ≤ (K v t').root)
     (law : Lawful (fun v t => (K v t).limits f) P r) {C : B} {n : Nat}
     (stay : ∀ u, ∀ t < n, ∀ X ∈ P.holds r u t, OneChain C X) {u : V} {t : Nat} (htn : t ≤ 4 * n + 2)
@@ -75,7 +75,7 @@ theorem LimitsWork.claims (w : LimitsWork) (h : ChainWorks) {size : Nat → Set 
     (hq : 3 * honestᶜ.ncard < 2 * Nat.card V) :
     let Φ := fun v t => (K v t).limits f
     let P := (byWalkIn size rank Φ dom).with (Λ.within Φ) b
-    ∀ outages : Prop, Domain r dom → r.Follows P → Tied f justified K P r honest →
+    ∀ outages : Prop, Domain r dom → r.Follows P → Tied f justified K (P.locked r) r honest →
       (outages → r.Reading P → Λ.writes.Fair r P k ∧ Λ.writes.Covers k k ∧ Λ.Keeps r P) →
         Guarantees f K P r k outages (∃ v s, dom v s ≠ Set.univ) := by
   intro Φ P outages hd hr ht hO
@@ -101,7 +101,7 @@ theorem LimitsWork.claims (w : LimitsWork) (h : ChainWorks) {size : Nat → Set 
       (lasts ho).2 hb hr m' e v s C O hsm hX n hn u t (Nat.le_of_lt_succ h') X (Or.inl hX'))
         htn hb',
     fun few => ?_⟩
-  have reach := w.reach V B f justified K P r honest hf ht few
+  have reach := w.reach V B f justified K _ r honest hf ht few
   have hh := fun v s (S : Look V B) => w.heads V B size rank (Φ v S.time)
     (if S.time = 4 * s + 5 then dom v s else Set.univ) (P.binds r v s S) s S hi (cross v _)
       (reach v _) (fun W hW => hW.2.1) (m.fit v s S)

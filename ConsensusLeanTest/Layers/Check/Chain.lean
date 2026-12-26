@@ -333,6 +333,29 @@ theorem lock0 (h : r.Follows P) (c : r.Counted P) (q : r.Reading P) (hl : r.Rest
   · exact fun _ _ => bot_le
   · exact follow0 h c q hl hb t hs i (by omega) hM
 
+/-- A voter whose only proposal is that of an awake proposer uses votes that count the same as those of the proposer, for the blocks that neither root is against. -/
+theorem leader_view (h : r.Follows P) (hb : Balloting P.ballot) {s : Nat} (hg : r.Good P.toCount s) {p w : V} {Q : Proposal V B} (hp : p ∈ r.up s 4) (hD : Q.votes = r.look p s 4 (4 * s + 4))
+    (hws : w ∈ r.up s 5) (he : w ∉ r.early (s+1)) (hrec : r.received (s+1) w = {Q}) :
+    Alike {X | P.root p (4 * s + 4) ≤ X ∧ P.root w (4 * s + 5) ≤ X} (r.look p s 4 (4 * s + 4)) (r.view P.ballot w s) := by
+  have htk : ∀ y, y ∈ r.taken P.ballot w s ↔ y.1 = Q ∧ y.2 ∈ r.seen p s 4 ∧ (y.2 ∈ r.seen w s 5 ∨ y.2.1 ∈ votedTwice (r.seen w s 5)) := by
+    rintro ⟨Q', y⟩
+    unfold Run.taken
+    rw [hrec, hb.takes]
+    exact ⟨fun ⟨h1, h2, h3⟩ => ⟨h1, by obtain rfl : Q' = Q := h1; rw [hD] at h2; exact h2, h3⟩, fun ⟨h1, h2, h3⟩ => ⟨h1, by obtain rfl : Q' = Q := h1; change y ∈ Q'.votes.all; rw [hD]; exact h2, h3⟩⟩
+  -- the voter takes all votes of the proposal, and the others that it uses are from validators that voted twice
+  obtain ⟨b1, b2⟩ := hg.relay 4 (by omega) (by omega) p hp w hws fun _ => he
+  obtain ⟨b3, b4⟩ := hg.relay 3 (by omega) (by omega) w (h.before s 3 5 (by omega) hws) p hp (by omega)
+  have a : Alike' (r.seen p s 4) (r.view P.ballot w s).all := alike_of (fun x hx => Or.inr ⟨(Q, x), (htk _).2 ⟨rfl, hx, b1 x.1 x.2 hx⟩, rfl⟩)
+    (b3.union (backed_of (by rintro _ ⟨y, hy, rfl⟩; exact ((htk y).1 hy).2.1)))
+  refine ⟨a.1, fun x hx X => ⟨a.2 x hx X, fun ⟨hT, hT'⟩ => ⟨fun hX => ?_, ?_⟩⟩⟩
+  · exact Or.inr ⟨(Q, x, X), ⟨(htk _).2 ⟨rfl, hX.1, b1 x X hX.1⟩, by change (x, X) ∈ Q.votes.resolved; rw [hD]; exact hX, b2 X hX.2.1 hT', (h.roots w _).le.trans hT'⟩, rfl⟩
+  · rintro (hX | ⟨⟨Q', y⟩, ⟨h1, h2, h3⟩, rfl⟩)
+    · exact ⟨(b3 x X hX.1).resolve_right hx, b4 X hX.2.1 hT, (h.roots p _).le.trans hT⟩
+    · obtain rfl : Q' = Q := ((htk _).1 h1).1
+      change _ ∈ Q'.votes.resolved at h2
+      rw [hD] at h2
+      exact h2
+
 /-- **Voters vote for the proposal of a sole leader**, and for nothing beyond it. -/
 theorem exact_vote (h : r.Follows P) (c : r.Counted P) (q : r.Reading P) (hb : Balloting P.ballot) {s : Nat} (hg : r.Good P.toCount s) (ha : q.HeadsAgree s)
     (L : ∀ v ∈ r.up s 4, ∀ X ∈ r.mayBind P v s, (r.outcome P).AllVoteFor s X) (Fl : r.RootsFollowed P s)
@@ -356,25 +379,7 @@ theorem exact_vote (h : r.Follows P) (c : r.Counted P) (q : r.Reading P) (hb : B
     (Cl _ fun X hX => both h c hg.toOnTime (followed_at h Fl (by omega)) hX)).trans (hb.builds _ _ _ _ hbd)
   have hrec : r.received (s+1) w = {Q} := (honly w hws).antisymm (Set.singleton_subset_iff.2
     (hg.proposal (p, Q) (hlead ▸ rfl) w hws he (hroot.trans hlt.le)))
-  have htk : ∀ y, y ∈ r.taken P.ballot w s ↔ y.1 = Q ∧ y.2 ∈ r.seen p s 4 ∧ (y.2 ∈ r.seen w s 5 ∨ y.2.1 ∈ votedTwice (r.seen w s 5)) := by
-    rintro ⟨Q', y⟩
-    unfold Run.taken
-    rw [hrec, hb.takes]
-    exact ⟨fun ⟨h1, h2, h3⟩ => ⟨h1, by obtain rfl : Q' = Q := h1; rw [hD] at h2; exact h2, h3⟩, fun ⟨h1, h2, h3⟩ => ⟨h1, by obtain rfl : Q' = Q := h1; change y ∈ Q'.votes.all; rw [hD]; exact h2, h3⟩⟩
-  -- the voter takes all votes of the proposal, and the others that it uses are from validators that voted twice
-  obtain ⟨b1, b2⟩ := hg.relay 4 (by omega) (by omega) p hp w hws fun _ => he
-  obtain ⟨b3, b4⟩ := hg.relay 3 (by omega) (by omega) w (h.before s 3 5 (by omega) hws) p hp (by omega)
-  have hview : Alike {X | P.root p (4 * s + 4) ≤ X ∧ P.root w (4 * s + 5) ≤ X} (r.look p s 4 (4 * s + 4)) (r.view P.ballot w s) := by
-    have a : Alike' (r.seen p s 4) (r.view P.ballot w s).all := alike_of (fun x hx => Or.inr ⟨(Q, x), (htk _).2 ⟨rfl, hx, b1 x.1 x.2 hx⟩, rfl⟩)
-      (b3.union (backed_of (by rintro _ ⟨y, hy, rfl⟩; exact ((htk y).1 hy).2.1)))
-    refine ⟨a.1, fun x hx X => ⟨a.2 x hx X, fun ⟨hT, hT'⟩ => ⟨fun hX => ?_, ?_⟩⟩⟩
-    · exact Or.inr ⟨(Q, x, X), ⟨(htk _).2 ⟨rfl, hX.1, b1 x X hX.1⟩, by change (x, X) ∈ Q.votes.resolved; rw [hD]; exact hX, b2 X hX.2.1 hT', (h.roots w _).le.trans hT'⟩, rfl⟩
-    · rintro (hX | ⟨⟨Q', y⟩, ⟨h1, h2, h3⟩, rfl⟩)
-      · exact ⟨(b3 x X hX.1).resolve_right hx, b4 X hX.2.1 hT, (h.roots p _).le.trans hT⟩
-      · obtain rfl : Q' = Q := ((htk _).1 h1).1
-        change _ ∈ Q'.votes.resolved at h2
-        rw [hD] at h2
-        exact h2
+  have hview := leader_view h hb hg hp hD hws he hrec
   obtain ⟨hent, hsame⟩ := ha p hp w hws hview (fun x hx => resolved_mono (t := 4 * s + 4) h hp (by omega) (by omega) le_rfl ⟨hg.arrive x hx p (h.before s 2 4 (by omega) hp), hg.blocks x hx p (h.before s 2 4 (by omega) hp) (followed_at h Fl (by omega) x hx), (h.roots p _).le.trans (followed_at h Fl (by omega) x hx)⟩) (maj (followed_at h Fl (by omega))) (maj (followed_at h Fl (by omega)))
     (fun C hC => Cl C fun X hX => c.one s _ _ _ look_sub hC (maj hX)) _ _ (fun X hX => maj (L p hp X (Or.inr (Or.inl ⟨_, hX⟩)))) (fun X hX => maj (L w (h.before s 4 5 (by omega) hws) X (Or.inr (Or.inl ⟨_, hX⟩)))) H hH Q (hrec ▸ rfl) ((hb.builds _ _ _ _ hbd).trans hlt.le)
   obtain rfl := hsame H' hH'

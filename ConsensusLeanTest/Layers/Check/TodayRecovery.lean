@@ -376,7 +376,7 @@ theorem fol : ∀ s, (∀ i, g ≤ i → i < s → good i) → Fol s := by
   have hvt := S.chain.joined t hv
   have aw : ∀ i, g ≤ i → i ≤ t → v ∈ r.up i 5 := fun i h1 h2 => h2.lt_or_eq.elim (S.stayed t (fun i h3 h4 => hs i h3 (by omega)) v (S.chain.before t 4 5 (by omega) hvt) i h1) fun h => h ▸ hvt
   obtain ⟨hm, hW⟩ := S.firm_maj (by omega) hX hf (hs' t (by omega) le_rfl) (hF t (by omega) le_rfl) v hvt
-  obtain ⟨q, q2, q3⟩ := clearReads S.counts S.dom S.runs.tied.knows S.cross S.chain S.law
+  obtain ⟨q, q2, q3⟩ := clearReads S.counts S.dom S.runs.tied.knows S.cross S.chain S.law.untilVote
   have one := S.maj_all (hs' t (by omega) le_rfl) hvt hm
   refine vote_majority S.chain q (TwoProposers.twoProposalsOk V B).1 hv hm (fun Y ⟨L, hL, e⟩ => e ▸ S.lock_one (by omega) hX hf hs' hF aw L hL) ?_
     (q3 v t X (S.goes (hF t (by omega) le_rfl) (hs' t (by omega) le_rfl) (S.chain.before t 2 5 (by omega) hvt) hX one hW))
@@ -413,7 +413,7 @@ theorem recovers_after {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {k 
   obtain ⟨v₀, T, hT₀, hT⟩ := hren.raised
   obtain ⟨j₀, hj, -, fT⟩ := S.written (Or.inl hT₀)
   have hgj := S.age hT fT.found
-  obtain ⟨q, q2, q3⟩ := clearReads S.counts S.dom tied.knows S.cross S.chain S.law
+  obtain ⟨q, q2, q3⟩ := clearReads S.counts S.dom tied.knows S.cross S.chain S.law.untilVote
   have hb := (TwoProposers.twoProposalsOk V B).1
   -- good slots since the end of the disturbance
   have gd : ∀ {n}, (r.outcome P).GoodFrom a n → ∀ i, g ≤ i → i ≤ n → r.Good P.toCount i := fun hn i h1 h2 =>
