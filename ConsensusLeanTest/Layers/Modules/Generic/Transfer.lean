@@ -37,7 +37,8 @@ structure Refines (C : System V T P X) (A : Terms C) (S : System V T' P' X') (A'
 
 /-- **The claims carry over.** `tree`: two positions below one position are on one chain. -/
 theorem Refines.meets {C : System V T P X} {A : Terms C} {S : System V T' P' X'} {A' : Terms S}
-    (h : Refines C A S A') (tree : ∀ a b c : P, a ≤ c → b ≤ c → OneChain a b) (m : Meets S A') :
+    (h : Refines C A S A') (tree : C.Run → ∀ a b c : P, a ≤ c → b ≤ c → OneChain a b)
+    (m : Meets S A') :
     Meets C A where
   nested c c' o o' hc ho ho' r v t x hr hx := by
     obtain ⟨p, hp, e⟩ := h.outputs c o ho
@@ -49,8 +50,8 @@ theorem Refines.meets {C : System V T P X} {A : Terms C} {S : System V T' P' X'}
     obtain ⟨x', hx', h1⟩ := (e r v t x).1 hx
     obtain ⟨y', hy', h2⟩ := (e r w u y).1 hy
     rcases m.agree c p hp _ _ _ _ _ _ _ (h.agree c r v t w u hr) hx' hy' with h3 | h3
-    · exact tree _ _ _ (le_trans h1 (h.mono _ _ _ h3)) h2
-    · exact tree _ _ _ h1 (le_trans h2 (h.mono _ _ _ h3))
+    · exact tree r _ _ _ (le_trans h1 (h.mono _ _ _ h3)) h2
+    · exact tree r _ _ _ h1 (le_trans h2 (h.mono _ _ _ h3))
   keep c o ho r v t w u x hr hx := by
     obtain ⟨p, hp, e⟩ := h.outputs c o ho
     obtain ⟨y, hy, hxy⟩ := (e r v t x).1 hx

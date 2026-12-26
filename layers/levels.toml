@@ -32,3 +32,57 @@ features = []
 name = "longest-chain"
 text = ["ConsensusLeanTest.Layers.Modules.Neutral.LongestChain"]
 features = []
+
+# Goldilocks, and what is added to it.
+
+[[level]]
+name = "G1-paper"
+text = ["ConsensusLeanTest.Layers.Modules.Level.Paper"]
+obligations = ["ConsensusLeanTest.Layers.Modules.Chain.Obligations", "ConsensusLeanTest.Layers.Modules.Feature.SlowLocksObligations", "ConsensusLeanTest.Layers.Modules.Feature.ProposalsObligations"]
+proof = ["ConsensusLeanTest.Layers.Modules.Chain.Glue", "ConsensusLeanTest.Layers.Modules.Feature.SlowLocksGlue", "ConsensusLeanTest.Layers.Modules.Level.PaperGlue", "ConsensusLeanTest.Layers.Modules.Level.PaperAnchor"]
+features = []
+
+[[level]]
+name = "G2-nodes"
+text = ["ConsensusLeanTest.Layers.Modules.Level.Nodes"]
+obligations = ["ConsensusLeanTest.Layers.Modules.Chain.Obligations", "ConsensusLeanTest.Layers.Modules.Feature.SlowLocksObligations", "ConsensusLeanTest.Layers.Modules.Feature.ProposalsObligations", "ConsensusLeanTest.Layers.Modules.Node.Obligations", "ConsensusLeanTest.Layers.Modules.Level.NodesObligations"]
+proof = ["ConsensusLeanTest.Layers.Modules.Chain.Glue", "ConsensusLeanTest.Layers.Modules.Feature.SlowLocksGlue", "ConsensusLeanTest.Layers.Modules.Level.PaperGlue", "ConsensusLeanTest.Layers.Modules.Node.Link", "ConsensusLeanTest.Layers.Modules.Node.Glue", "ConsensusLeanTest.Layers.Modules.Level.NodesGlue"]
+features = []
+above = ["node"]
+
+[[level]]
+name = "G3-final"
+text = ["ConsensusLeanTest.Layers.Modules.Level.Final"]
+obligations = ["ConsensusLeanTest.Layers.Modules.Chain.Obligations", "ConsensusLeanTest.Layers.Modules.Feature.SlowLocksObligations", "ConsensusLeanTest.Layers.Modules.Feature.ProposalsObligations", "ConsensusLeanTest.Layers.Modules.Feature.FinalityObligations"]
+proof = ["ConsensusLeanTest.Layers.Modules.Chain.Glue", "ConsensusLeanTest.Layers.Modules.Feature.SlowLocksGlue", "ConsensusLeanTest.Layers.Modules.Feature.FinalityGlue", "ConsensusLeanTest.Layers.Modules.Level.FinalGlue"]
+features = ["finality"]
+
+[[level]]
+name = "G4-epbs"
+text = ["ConsensusLeanTest.Layers.Modules.Level.Epbs"]
+obligations = ["ConsensusLeanTest.Layers.Modules.Chain.Obligations", "ConsensusLeanTest.Layers.Modules.Feature.SlowLocksObligations", "ConsensusLeanTest.Layers.Modules.Feature.PayloadsObligations"]
+proof = ["ConsensusLeanTest.Layers.Modules.Chain.Glue", "ConsensusLeanTest.Layers.Modules.Feature.SlowLocksGlue", "ConsensusLeanTest.Layers.Modules.Level.EpbsGlue"]
+features = ["payloads"]
+
+[[level]]
+name = "G5-changing-set"
+text = ["ConsensusLeanTest.Layers.Modules.Feature.ChangingSet"]
+obligations = ["ConsensusLeanTest.Layers.Modules.Feature.ChangingSetObligations"]
+proof = ["ConsensusLeanTest.Layers.Modules.Feature.ChangingSetGlue"]
+features = ["finality", "changing-set"]
+
+[[feature]]
+name = "finality"
+modules = ["ConsensusLeanTest.Layers.Modules.Feature.Finality"]
+
+[[feature]]
+name = "payloads"
+modules = ["ConsensusLeanTest.Layers.Modules.Feature.Payloads"]
+
+[[feature]]
+name = "changing-set"
+modules = ["ConsensusLeanTest.Layers.Modules.Feature.ChangingSet"]
+
+[[detail]]
+level = "node"
+modules = ["ConsensusLeanTest.Layers.Modules.Node.Program", "ConsensusLeanTest.Layers.Modules.Node.Run", "ConsensusLeanTest.Layers.Modules.Level.Nodes"]
