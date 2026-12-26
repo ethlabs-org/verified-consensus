@@ -68,6 +68,42 @@ theorem cast_is_vote (hv : rho.ExecutionValid) (hcoll : ¬ rho.HashCollision) {x
     (noCollRun_simTraceAt S rho hn hv.toStructuralValid hcoll) hk hk' (by rw [he, he'])).2
   exact congrArg AC.Vote.head (he.symm.trans (heq ▸ he'))
 
+/-- **A node that has been awake since the slot before began has joined**: it has not restarted
+since then, because a node restarts only when it wakes up. -/
+theorem joined_awake (hv : rho.ExecutionValid) (hcoll : ¬ rho.HashCollision) {x : V} {d : Time}
+    (hd0 : 0 ≤ d) (hx : x ∉ rho.faultyAt d)
+    (haw : ∀ u, 0 ≤ u → (S.params (pubOf E) hn).ts
+      (((S.params (pubOf E) hn).slot d : Int) - 1) ≤ u → u ≤ d → E.awake x u = true) (c : Nat) :
+    AC.joined (S.params (pubOf E) hn)
+      (((simTraceAt S rho hn).projAC.upTo d).state (rho.ownKey x) c) d := by
+  have hs := hv.toStructuralValid
+  have hacr := Compose.Growing.acRun_upTo (simTraceAt_goldilocksRun S rho hn hv)
+    (noCollRun_simTraceAt S rho hn hs hcoll) hd0
+  have hkey : rho.key (rho.ownKey x) = x := rho.key.apply_symm_apply x
+  unfold AC.joined
+  rcases AC.restartTime_state hacr.localRun hacr.vstart (mem_honest S rho hx) c with
+    h | ⟨r, -, hrs, h⟩ <;> rw [h]
+  · exact bot_le
+  · refine WithBot.coe_le_coe.mpr ?_
+    obtain ⟨hrd, hrs'⟩ := ACTrace.upTo_restartAt.1 hrs
+    have hrr := Compose.projAC_restartAt.1 hrs'
+    rw [simTraceAt_eq] at hrr
+    obtain ⟨i, -, -, hei⟩ := simTrace_restart_event S rho hn hrr
+    obtain ⟨hpos, -, hw⟩ := hs.restart_at_wake _ _ (List.mem_of_getElem? hei)
+    rw [hkey] at hw
+    have htr : ((simTraceAt S rho hn).projAC.upTo d).time r = (simTrace S rho hn).time r := by
+      rw [← simTraceAt_eq]
+      rfl
+    have hrd' : (simTrace S rho hn).time r ≤ d := by
+      rw [← simTraceAt_eq]
+      exact hrd
+    rw [htr]
+    by_contra hgt
+    have h1 := haw ((simTrace S rho hn).time r - 1) (Int.sub_nonneg_of_le hpos)
+      (Int.le_sub_one_of_lt (lt_of_not_ge hgt)) ((Int.sub_le_self _ (by norm_num)).trans hrd')
+    rw [hw] at h1
+    cases h1
+
 /-- **A validator that may vote in a slot casts a vote of the slot 1 delay into it at the
 latest**, if it is honest and awake then and has not restarted since the slot before began. -/
 theorem voter_casts (hv : rho.ExecutionValid) (hcoll : ¬ rho.HashCollision) {x : V} {s : Nat}
@@ -118,29 +154,9 @@ theorem voter_casts (hv : rho.ExecutionValid) (hcoll : ¬ rho.HashCollision) {x 
   have hj : AC.joined (S.params (pubOf E) hn)
       (((simTraceAt S rho hn).projAC.upTo d).state (rho.ownKey x) c)
       (((simTraceAt S rho hn).projAC.upTo d).time c) := by
-    unfold AC.joined
-    rcases AC.restartTime_state hr hacr.vstart hy c with h | ⟨r, -, hrs, h⟩ <;> rw [h]
-    · exact bot_le
-    · refine WithBot.coe_le_coe.mpr ?_
-      rw [htc, hslot]
-      obtain ⟨hrd, hrs'⟩ := ACTrace.upTo_restartAt.1 hrs
-      have hrr := Compose.projAC_restartAt.1 hrs'
-      rw [simTraceAt_eq] at hrr
-      obtain ⟨i, -, -, hei⟩ := simTrace_restart_event S rho hn hrr
-      obtain ⟨hpos, -, hw⟩ := hs.restart_at_wake _ _ (List.mem_of_getElem? hei)
-      rw [hkey] at hw
-      have htr : ((simTraceAt S rho hn).projAC.upTo d).time r = (simTrace S rho hn).time r := by
-        rw [← simTraceAt_eq]
-        rfl
-      have hrd' : (simTrace S rho hn).time r ≤ d := by
-        rw [← simTraceAt_eq]
-        exact hrd
-      rw [htr]
-      by_contra hgt
-      have h1 := haw ((simTrace S rho hn).time r - 1) (Int.sub_nonneg_of_le hpos)
-        (Int.le_sub_one_of_lt (lt_of_not_ge hgt)) ((Int.sub_le_self _ (by norm_num)).trans hrd')
-      rw [hw] at h1
-      cases h1
+    rw [htc]
+    exact joined_awake S rho hn hv hcoll hd0 hx
+      (fun u h0 h1 h2 => haw u h0 (by rwa [hslot] at h1) h2) c
   have hvote : ∃ j ℓ' R, AC.VoteBranchAt ((simTraceAt S rho hn).projAC.upTo d)
       (rho.ownKey x) j ℓ' R ∧ (S.params (pubOf E) hn).slot
         (((simTraceAt S rho hn).projAC.upTo d).time j) = s := by
