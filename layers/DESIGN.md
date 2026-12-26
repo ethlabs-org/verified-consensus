@@ -88,8 +88,8 @@ today's certified statement.
 **The gate is passed.** `Combined/Today`, its two runs (`allAct`, `limitsAct`) and recovery are proved. An outside reader
 compared the level with today's specification rule by rule. It found four readings that put some of today's runs outside the
 level, and all four are fixed. This comparison was by reading, and it missed one: a voter whose head is a lock votes for this
-lock today, and not for a proposal on it that finality rules out. The level does not have this rule yet, so some of today's
-runs are still outside. Only the step from the engine, below, will prove that none are left.
+lock today, and not for a proposal on it that finality rules out. The level now has this
+rule too (`Count.enters`). Only the step from the engine, below, will prove that nothing else is left out.
 
 Left out on purpose: weights, and optimistic confirmation, which is stated and not proved.
 

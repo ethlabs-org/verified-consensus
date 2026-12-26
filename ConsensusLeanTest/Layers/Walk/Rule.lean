@@ -23,6 +23,7 @@ def byWalk (size : Nat → Set V → Nat) (rank : B → Nat) (has : V → Nat �
   heads v s locks S :=
     {H | (byScore size rank (has v S.time) Set.univ s S).IsEnd (insert ⊥ locks) H}
   root _ _ := ⊥
+  enters _ _ := Set.univ
 
 end Consensus.Layers.Walk
 end

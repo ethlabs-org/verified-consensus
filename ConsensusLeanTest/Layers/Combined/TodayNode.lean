@@ -158,8 +158,12 @@ def settle (s : Nat) : State P := { n with
 def IsVoteHead (s : Nat) (H : B) : Prop :=
   IsHead P (n.limits.inside (n.domain s)) s (P.keeper.binds n.locks s) n.used H
 
+/-- The proposals that it may vote for: its limits do not rule them out. -/
+def votable (s : Nat) : Set (Proposal V B) :=
+  {Q ∈ n.open' | Q.block ∈ (n.limits.inside (n.domain s)).cross}
+
 /-- **It votes early** in slot `s + 1` if it would vote for a proposal. -/
-def GoesEarly (s : Nat) : Prop := ∃ Q ∈ n.open', (n.settle s).IsVoteHead s Q.parent
+def GoesEarly (s : Nat) : Prop := ∃ Q ∈ n.votable s, (n.settle s).IsVoteHead s Q.parent
 
 open Classical in
 /-- **The count of slot `j`**: the highest block at or above the root with a majority. If there is
@@ -195,7 +199,7 @@ noncomputable def act (t : Nat) (bs : List B) (M : Set (Msg V B)) : State P :=
 /-- **Voting** in slot `s + 1`, once it has settled: for a proposal that sits on the head, and for
 the head if there is none. -/
 def MayVote (v : V) (s : Nat) (X : B) : Prop :=
-  ∃ H, n.IsVoteHead s H ∧ twoProposals.picks (s + 1) v (n.open') H X
+  ∃ H, n.IsVoteHead s H ∧ twoProposals.picks (s + 1) v (n.votable s) H X
 
 /-- **Proposing** in slot `s + 1`, with all votes that it has. Its locks move only for this. -/
 def MayPropose (s : Nat) (Q : Proposal V B) : Prop :=

@@ -485,7 +485,7 @@ theorem nodesFollow : NodesFollow := by
     exact ⟨(proposal_ok h v _ Q hQ).1, trivial⟩
   · intro s v hv
     obtain ⟨hva, H, hH, hp⟩ := h.votes s v hv
-    refine ⟨H, ?_, hp, fun he => he.elim⟩
+    refine ⟨H, ?_, by rw [Chain.Run.open_all _ _ rfl]; exact hp, fun he => he.elim⟩
     have e : ∀ d ≤ 5, by' (r.state v (4 * (s + 1) + 1)).last d = r.paper.seen v s d := fun d hd =>
       last_eq (awake4 hva le_rfl) (by omega) (fun t h1 h2 => hva t h1 (by omega))
     rw [State.view, e 3 (by omega), e 5 le_rfl, lk hva le_rfl] at hH

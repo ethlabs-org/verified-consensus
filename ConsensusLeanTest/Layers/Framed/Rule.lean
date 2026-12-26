@@ -71,7 +71,8 @@ when it votes, and when it counts slot `s`, 6 delays after its start.
 the node outputs its root, but it has no result.
 * **The head** is found by today's walk, from the highest lock or the root, over blocks that may be
 crossed. It goes on without a majority until it may stop. A voter looks only among the blocks of
-`dom`. -/
+`dom`.
+* **A proposal** gets the vote of a node only if this walk may cross it. -/
 noncomputable def byWalkIn : Count V B where
   size := size
   finds v s early all := {C | ∃ D, C ≤ D ∧ (Φ v (4 * s + 6)).root ≤ D ∧
@@ -80,6 +81,7 @@ noncomputable def byWalkIn : Count V B where
   heads v s locks S := {H | let L := forHead Φ dom v s S.time
     (byScore size rank L.cross L.stop s S).IsEnd (insert L.root locks) H}
   root v t := (Φ v t).root
+  enters v s := (forHead Φ dom v s (4 * s + 5)).cross
 
 open Classical in
 /-- **A lock inside limits**: `L'` is where lock `L` would be without them. It goes to the highest

@@ -295,6 +295,7 @@ theorem follows (w : p.Works k) : p.run.Follows (Paper.goldilocks (Fin 5) Blk k)
     exact lt_of_le_not_ge (on_le.2 (Nat.le_succ _)) fun h => absurd (on_le.1 h) (Nat.not_succ_le_self _)
   votes s v hv := by
     refine ⟨on (p.block s), (view_eq w v s).symm ▸ head w hv s _, ?_, fun h => h.elim⟩
+    rw [Run.open_all _ _ rfl]
     by_cases h : p.block (s + 1) = p.block s + 1
     · exact Or.inl ⟨p.next s, Set.ext fun Q => ⟨fun h => h.2.2, fun h' => ⟨by omega, h, h'⟩⟩, rfl, congrArg on h⟩
     · refine Or.inr ⟨fun Q hQ => absurd (hQ.superset (Set.mem_singleton Q)).2.1 h, congrArg on ?_⟩

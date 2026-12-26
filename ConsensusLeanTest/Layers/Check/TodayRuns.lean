@@ -166,12 +166,12 @@ def SWalk (q n : Nat) (v : N4) : Prop := ∀ d, T.start q v = T.head q v ∨ T.S
 instance (q n v) : Decidable (T.SWalk q n v) := by unfold SWalk; infer_instance
 def SEnd (q n : Nat) (v : N4) : Prop := ∀ d, ∀ D, ¬ T.Child d q n v (T.head q v) D
 instance (q n v) : Decidable (T.SEnd q n v) := by unfold SEnd; infer_instance
-def SVote (q n : Nat) (v : N4) : Prop := (T.got n v = none → T.vote n v = T.head q v) ∧
-  (∀ b p, T.got n v = some (b, p) → p = T.head q v ∧ T.vote n v = b ∨ p ≠ T.head q v ∧ T.vote n v = T.head q v)
-instance (q n v) : Decidable (T.SVote q n v) := by unfold SVote; infer_instance
+def SVote (q n m : Nat) (v : N4) : Prop := (T.got n v = none → T.vote n v = T.head q v) ∧
+  (∀ b p, T.got n v = some (b, p) → p = T.head q v ∧ T.VCross q m v b ∧ T.vote n v = b ∨ p ≠ T.head q v ∧ T.vote n v = T.head q v)
+instance (q n m v) : Decidable (T.SVote q n m v) := by unfold SVote; infer_instance
 /-- With `m` the row of the vote and `c` that of the count. -/
 abbrev Slot (q n m c : Nat) : Prop := ∀ v : N4, v ≠ 0 →
-  T.SRes q c v ∧ T.SFast q v ∧ T.SGive q v ∧ T.SMove q m v ∧ T.SWalk q m v ∧ T.SEnd q m v ∧ T.SVote q n v ∧ T.STrim q c v
+  T.SRes q c v ∧ T.SFast q v ∧ T.SGive q v ∧ T.SMove q m v ∧ T.SWalk q m v ∧ T.SEnd q m v ∧ T.SVote q n m v ∧ T.STrim q c v
 
 /-- The start of the walk. A lock of slot `p1` is trimmed when it is written. The slots are `s - 3`
 to `s`, `a` says how many are real, and `n` is the row of the vote. -/
@@ -603,10 +603,10 @@ theorem follows (c : T.Checks) : T.run.Follows T.P where
   votes s v hv := by
     refine ⟨T.head (T.ix s) v, by rw [show T.P.ballot = twoProposals from rfl, view_eq c]; exact head_ok c hv s (by omega), ?_, fun h => h.elim⟩
     obtain ⟨-, -, -, -, -, -, ⟨h, h'⟩, -⟩ := c.slot s v hv
-    change (∃ Q ∈ T.run.received (s + 1) v, Q.parent = _ ∧ _) ∨ _
+    change (∃ Q ∈ T.run.open T.P v s, Q.parent = _ ∧ _) ∨ _
     rcases hg : T.got (T.ix (s + 1)) v with _ | ⟨b, p⟩
     · refine Or.inr ⟨fun Q hQ => ?_, h hg⟩
-      obtain ⟨b, p, h1, -⟩ := hQ
+      obtain ⟨⟨b, p, h1, -⟩, -⟩ := hQ
       rw [hg] at h1; cases h1
     · replace h := h' b p hg
       have e : T.run.received (s + 1) v = {⟨b, p, full (T.V 1 s) (4 * s + 4)⟩} := by
@@ -614,9 +614,12 @@ theorem follows (c : T.Checks) : T.run.Follows T.P where
         constructor
         · rintro ⟨b', p', h', rfl⟩; rw [hg] at h'; cases h'; rfl
         · rintro rfl; exact ⟨b, p, hg, rfl⟩
-      rcases h with ⟨h1, h2⟩ | ⟨h1, h2⟩
-      · exact Or.inl ⟨⟨b, p, full (T.V 1 s) (4 * s + 4)⟩, by rw [e]; rfl, h1, h2⟩
-      · exact Or.inr ⟨fun Q hQ => by rw [e] at hQ; rw [Set.mem_singleton_iff.1 hQ]; exact h1, h2⟩
+      rcases h with ⟨h1, h3, h2⟩ | ⟨h1, h2⟩
+      · refine Or.inl ⟨⟨b, p, full (T.V 1 s) (4 * s + 4)⟩, ⟨by rw [e]; rfl, ?_⟩, h1, h2⟩
+        change b ∈ (T.LH s (4 * s + 5) v).cross
+        rw [lcross_iff, ite_eq_left (by simp [isVote]), show (4 * s + 5) / 2 = 2 * s + 2 by omega]
+        exact h3
+      · exact Or.inr ⟨fun Q hQ => by replace hQ := hQ.1; rw [e] at hQ; rw [Set.mem_singleton_iff.1 hQ]; exact h1, h2⟩
   proposes := by
     rintro s p Q ⟨hl, b, q, h, e⟩
     cases e

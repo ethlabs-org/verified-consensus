@@ -174,7 +174,8 @@ theorem follows : run.Follows P where
     refine ⟨top s v 3, ?_, ?_, fun h => h.elim⟩
     · rw [show P.ballot = oneProposal from rfl, view_eq]
       exact head_top (d := 3) hv fun X hX => locks_bot v s _ X (Or.inl hX)
-    · change (∃ R, run.received (s + 1) v = {R} ∧ R.parent = _ ∧ _) ∨ _
+    · rw [run.open_all P (v := v) (s := s) rfl]
+      change (∃ R, run.received (s + 1) v = {R} ∧ R.parent = _ ∧ _) ∨ _
       by_cases h : s = 0 ∧ v ≠ 3
       · obtain ⟨rfl, h⟩ := h
         exact Or.inl ⟨Q, Set.ext fun R => ⟨fun h => h.1, fun e => ⟨e, rfl, h⟩⟩, rfl, by simp [run, h]⟩
@@ -426,11 +427,15 @@ theorem follows : run.Follows P where
       change (let L := forHead Φ run.domain v s (4 * s + 5); (byScore _ rank L.cross L.stop _ _).IsEnd (insert L.root _) _)
       rw [forHead_vote]
       exact walk_end (fun X hX => locks_bot v s _ X (Or.inl hX)) ⟨fun h => (by cases h), Or.inl fun h => by cases h⟩ (fun h => ⟨fun _ => by omega, Or.inl fun _ => by omega⟩) fun h => by omega
-    · change (∃ R ∈ run.received (s + 1) v, R.parent = _ ∧ _) ∨ _
+    · change (∃ R ∈ run.open P v s, R.parent = _ ∧ _) ∨ _
       by_cases h : s = 0
       · subst h
-        exact Or.inl ⟨Q, ⟨rfl, rfl⟩, rfl, rfl⟩
-      · refine Or.inr ⟨fun R hR => absurd hR.2 (by omega), ?_⟩
+        refine Or.inl ⟨Q, ⟨⟨rfl, rfl⟩, ?_⟩, rfl, rfl⟩
+        change true ∈ (forHead Φ run.domain v 0 5).cross
+        rw [show forHead Φ run.domain v 0 5 = _ from forHead_vote]
+        exact ⟨bot_le, true, ⟨stop_iff.2 fun _ => le_rfl, fun _ =>
+          ⟨fun _ => le_rfl, Or.inr ⟨Q, ⟨rfl, rfl⟩, le_rfl⟩⟩⟩, le_rfl⟩
+      · refine Or.inr ⟨fun R hR => absurd hR.1.2 (by omega), ?_⟩
         change decide (s + 1 = 1 ∨ s + 1 = 2) = _
         congr 1; apply propext; omega
   proposes _ _ _ h := h.elim

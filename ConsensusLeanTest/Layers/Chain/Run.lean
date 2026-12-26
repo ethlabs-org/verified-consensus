@@ -121,6 +121,9 @@ structure Count (V B : Type) where
   heads : V → Nat → (locks : Set B) → Look V B → Set B
   /-- The root of a node at a time. This is genesis, unless finality says more. -/
   root : V → (time : Nat) → B
+  /-- The blocks for which a voter may vote in slot `s + 1` if they are proposed. These are all,
+  unless finality says less. -/
+  enters : V → Nat → Set B
 
 /-- The parts of a level. -/
 structure Parts (V B : Type) extends Count V B where
@@ -143,6 +146,7 @@ def byMajority (size : Nat → Set V → Nat) : Count V B where
   fallback _ _ := none
   heads _ s locks S := {H | IsHead size locks s S H}
   root _ _ := ⊥
+  enters _ _ := Set.univ
 
 /-- **The level with these locks**: what binds a node are the blocks of the locks that it holds. -/
 noncomputable def Count.with (c : Count V B) (Λ : Locks V B) (b : Ballot V B) : Parts V B where
@@ -203,6 +207,16 @@ def locks (v : V) : (s : Nat) → Set B
 def Head (v : V) (s : Nat) (S : Look V B) (H : B) : Prop :=
   H ∈ P.heads v s (P.binds r v s S) S
 
+/-- **The proposals that `v` may vote for** in slot `s + 1`: those that it received, without those
+that finality rules out. It takes votes from the others too. -/
+def «open» (v : V) (s : Nat) : Set (Proposal V B) :=
+  {Q ∈ r.received (s + 1) v | Q.block ∈ P.enters v s}
+
+omit [PartialOrder B] [OrderBot B] in
+theorem open_all {v : V} {s : Nat} (h : P.enters v s = Set.univ) :
+    r.open P v s = r.received (s + 1) v :=
+  Set.ext fun _ => ⟨And.left, fun hQ => ⟨hQ, h ▸ trivial⟩⟩
+
 /-- **The rules of the protocol.** They hold in every slot, whatever the network does. -/
 structure Follows : Prop where
   tree : Tree B
@@ -233,7 +247,7 @@ structure Follows : Prop where
   onParent : ∀ s v, ∀ Q ∈ r.received s v, Q.parent < Q.block ∧ Q.block ∈ r.has v (4 * s + 1)
   /-- **Voting**: from the head, as the ballot says. A node votes early only for a proposal. -/
   votes : ∀ s, ∀ v ∈ r.voters (s + 1), ∃ H, r.Head P v s (r.view P.ballot v s) H ∧
-    P.ballot.picks (s + 1) v (r.received (s + 1) v) H (r.vote (s + 1) v) ∧
+    P.ballot.picks (s + 1) v (r.open P v s) H (r.vote (s + 1) v) ∧
       (v ∈ r.early (s + 1) → ∃ Q ∈ r.received (s + 1) v, r.vote (s + 1) v = Q.block)
   /-- **Proposing**: an honest proposer builds on its head, and lists the votes it has seen. -/
   proposes : ∀ s p Q, (p, Q) ∈ r.leaders (s + 1) → p ∈ r.up s 4 ∧ Q.parent < Q.block ∧

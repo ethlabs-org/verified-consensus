@@ -333,6 +333,7 @@ theorem follows (hk : 2 ≤ k) (hP : Fits k c Λ) :
     · exact absurd hQ (Set.notMem_empty Q)
   votes s v hv := by
     refine ⟨_, head hP hv s, ?_, fun h => h.elim⟩
+    rw [Run.open_all _ _ rfl]
     rcases Nat.eq_zero_or_pos s with rfl | h0
     · refine Or.inl ⟨⟨camp v, .g, full ∅ 0⟩, rfl, ?_, ?_⟩
       · exact (ite_eq_right (by omega)).symm

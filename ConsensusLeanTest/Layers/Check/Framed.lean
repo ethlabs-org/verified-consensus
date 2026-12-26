@@ -243,9 +243,8 @@ theorem agree_core {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {size :
     (free : ∀ v, ∀ d ≤ 1, ∀ D ∈ r.has v (4 * (s + 1) + d), (∀ X, (r.outcome ((byWalkIn size rank Φ dom).with Λ b)).AllVoteFor s X → X ≤ D) →
       D ∈ (Φ v (4 * (s + 1) + d)).stop) : q.HeadsAgree s := by
   set P := (byWalkIn size rank Φ dom).with Λ b
-  intro v hv w hw S root root' al hall Has h0 h0' hclear L L' hL hL' H ⟨X, hX, h1, h2⟩ ⟨Q, hQ, hHQ⟩ H' ⟨X', hX', h1', h2'⟩
+  intro v hv w hw S root root' al hall Has h0 h0' hclear L L' hL hL' H ⟨X, hX, h1, h2⟩ Q hQ hHQ
   rw [show forHead Φ dom v s S.time = Φ v (4 * s + 4) from forHead_propose] at hX h1 h2
-  rw [show forHead Φ dom w s (r.view P.ballot w s).time = (Φ w (4 * s + 5)).inside (dom w s) from forHead_vote] at hX' h1' h2'
   have ht := h.tree
   have hS : S.all ⊆ r.seen v s 4 := le_rfl
   -- what all voters vote for has a majority
@@ -265,20 +264,27 @@ theorem agree_core {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {size :
   obtain ⟨M, hM, top⟩ := greatest finMaj ⟨_, h0⟩ fun C hC D hD => share look_sub hc ht hC hD
   obtain ⟨x, Y, hY, hMY, hx⟩ := supporter hc hM
   have hXM : X ≤ M := top (hX.1.elim (fun h => h ▸ h0) (hL X))
-  have hXM' : X' ≤ M := top (hX'.1.elim (fun h => h ▸ h0') (hL' X'))
   have hT : ∀ {D}, M ≤ D → root ≤ D ∧ root' ≤ D := fun h3 => ⟨(top h0).trans h3, (top h0').trans h3⟩
   -- from `M` on, each block with a vote is a place to stop
   have stop : ∀ {D}, M ≤ D → (∃ x Y, (x, Y) ∈ S.resolved ∧ D ≤ Y ∧ x ∉ votedTwice S.all) → D ∈ (Φ v S.time).stop ∧ D ∈ (Φ w (r.view P.ballot w s).time).stop := fun hD ⟨x, Y, hY, hDY, hx⟩ =>
     ⟨free v 0 (by omega) _ (Walk.sees h hk (Or.inl rfl) hY hDY) fun Z hZ => (top (maj hZ)).trans hD,
       free w 1 le_rfl _ (Walk.sees h hk (Or.inr rfl) (((al.2 x hx Y).2 (hT (hD.trans hDY))).1 hY) hDY) fun Z hZ => (top (maj hZ)).trans hD⟩
   have hR : root ≤ X := hX.2 (Or.inl rfl)
-  have hR' : root' ≤ X' := hX'.2 (Or.inl rfl)
   have hMs := stop le_rfl ⟨x, Y, hY, hMY, hx⟩
   -- the voter may go wherever the proposer went, since its proposal is there
   have hMH : M ≤ H := walk_le (walkPasses V B size rank _ _ s S X M H look_sub hc ht (hf v _) hXM hM
     (fun D h3 h4 => ⟨hR.trans h3.le, M, hMs.1, h4⟩) h1 h2).2
   have near : ∀ {D : B}, D ≤ H → D ∈ dom w s := fun h3 => hd.proposed w s Q hQ _ (h3.trans hHQ)
   have hMd : M ∈ ((Φ w (4 * s + 5)).inside (dom w s)).stop := ⟨hMs.2, fun _ => near hMH⟩
+  refine ⟨?_, fun H' ⟨X', hX', h1', h2'⟩ => ?_⟩
+  · -- the proposal extends all that everybody voted for, so the voter may stop there
+    have hq : Q.block ∈ (Φ w (4 * s + 5)).stop := free w 1 le_rfl _ (h.onParent (s + 1) w Q hQ).2 fun Z hZ => (top (maj hZ)).trans (hMH.trans hHQ)
+    change Q.block ∈ (forHead Φ dom w s (4 * s + 5)).cross
+    rw [show forHead Φ dom w s (4 * s + 5) = (Φ w (4 * s + 5)).inside (dom w s) from forHead_vote]
+    exact ⟨(hT (hMH.trans hHQ)).2, _, ⟨hq, fun _ => hd.proposed w s Q hQ _ le_rfl⟩, le_rfl⟩
+  rw [show forHead Φ dom w s (r.view P.ballot w s).time = (Φ w (4 * s + 5)).inside (dom w s) from forHead_vote] at hX' h1' h2'
+  have hXM' : X' ≤ M := top (hX'.1.elim (fun h => h ▸ h0') (hL' X'))
+  have hR' : root' ≤ X' := hX'.2 (Or.inl rfl)
   refine walksMeet V B size rank _ _ _ _ s S _ X X' M H H' look_sub view_sub ⟨al.1, fun x hx X => ⟨(al.2 x hx X).1, fun h3 => (al.2 x hx X).2 (hT h3)⟩⟩ hc ht (hf v _) ((hf w _).subset inside_sub) hXM hXM' hM
     (fun D h3 h4 => ⟨hR.trans h3.le, M, hMs.1, h4⟩) (fun D h3 h4 => ⟨hR'.trans h3.le, M, hMd, h4⟩) hMs.1 hMd (fun D h3 hD => ?_) h1 h2 h1' h2'
   have hDs := stop h3.le (Walk.counted_vote look_sub hc hM hD)

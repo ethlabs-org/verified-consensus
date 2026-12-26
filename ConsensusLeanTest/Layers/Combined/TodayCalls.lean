@@ -325,7 +325,9 @@ noncomputable def paper : Chain.Run V B where
   root v t := (r.at v t).known.root
   early := r.early
   result v s := if v ∈ r.upTo s 6 then (r.state v (4 * s + 6)).result else none
-  received s v := (r.at v (4 * s + 1)).offers s
+  received
+    | 0, _ => ∅
+    | s + 1, v => (r.voting v s).offers (s + 1)
   leaders := r.leaders
 
 /-- What nodes know of finality. -/

@@ -79,7 +79,7 @@ structure Reading.Plain {r : Run V B} {P : Parts V B} (q : r.Reading P) : Prop w
 
 /-- **Heads agree** in slot `s + 1`: a proposer `p` and a voter `w` find the same head if their
 votes count the same, for the blocks that neither of their roots is against, and the voter received
-a proposal on the proposer's head. This is owed only if
+a proposal on the proposer's head. And the voter may vote for this proposal. This is owed only if
 the votes of all voters are among them, a majority of them is behind all locks and both roots, and
 every block with a majority is clear. The chain gives this in a good slot. The rest is for a level
 to show: nodes may know different blocks, or have different limits. -/
@@ -92,8 +92,8 @@ def Reading.HeadsAgree {r : Run V B} {P : Parts V B} (q : r.Reading P) (s : Nat)
     let Has := Majority P.size s S.resolved S.all
     Has root → Has root' → (∀ C, Has C → q.clear (s + 1) C) →
       ∀ L L' : Set B, (∀ X ∈ L, Has X) → (∀ X ∈ L', Has X) →
-        ∀ H ∈ P.heads p s L S, (∃ Q ∈ r.received (s + 1) w, H ≤ Q.block) →
-          ∀ H' ∈ P.heads w s L' (r.view P.ballot w s), H = H'
+        ∀ H ∈ P.heads p s L S, ∀ Q ∈ r.received (s + 1) w, H ≤ Q.block →
+          Q.block ∈ P.enters w s ∧ ∀ H' ∈ P.heads w s L' (r.view P.ballot w s), H = H'
 
 /-- **All earlier locks are followed**: every lock that anybody held up to slot `s` is extended
 by all votes of slot `s`. From a good start the chain gives this for every slot. Where finality

@@ -299,7 +299,7 @@ theorem Epbs.payloadsGetIn : PayloadsGetIn := by
     have hw : withPayload (has (s + 2) w) (⟨a, false⟩ : Place onPayload) = ⟨a, true⟩ := ite_eq_left (hrev w)
     rcases hp with ⟨Q', hS, hQ', hX⟩ | ⟨-, hX⟩
     · change _ ≤ r.vote (s + 2) w
-      have : Q'.parent < Q'.block := (h.onParent (s + 2) w Q' (by rw [hS]; rfl)).1
+      have : Q'.parent < Q'.block := (h.onParent (s + 2) w Q' (hS.superset rfl).1).1
       rw [hX, ← hw, ← hQ']
       exact this.le
     · exact (hX.trans hw).ge

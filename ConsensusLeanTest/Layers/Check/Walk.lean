@@ -59,7 +59,8 @@ theorem walkReads : WalkReads := by
     obtain ⟨x, Y, hY, hCY⟩ := voter hc hC
     exact this.elim (·.trans (walk_le hw)) fun hle => walk_le
       (walkPasses V B size rank _ _ s _ X C H hsub hc h.tree (hk.finite v _) hle hC (fun D _ hD => sees h hk hS hY (hD.trans hCY)) hw he).2
-  · intro s v hv w hw S _ _ al _ Has h0 _ _ L L' hL hL' H ⟨X, hX, h1, h2⟩ _ H' ⟨X', hX', h1', h2'⟩
+  · intro s v hv w hw S _ _ al _ Has h0 _ _ L L' hL hL' H ⟨X, hX, h1, h2⟩ _ _ _
+    refine ⟨trivial, fun H' ⟨X', hX', h1', h2'⟩ => ?_⟩
     have mX : Has X := hX.1.elim (fun h => h ▸ h0) (hL X)
     have mX' : Has X' := hX'.1.elim (fun h => h ▸ h0) (hL' X')
     obtain ⟨C, hC, h3, h4⟩ : ∃ C, Has C ∧ X ≤ C ∧ X' ≤ C := (share look_sub hc h.tree mX mX').elim (fun h => ⟨X', mX', h, le_rfl⟩) fun h => ⟨X, mX, le_rfl, h⟩

@@ -114,6 +114,7 @@ theorem follows (k : Nat) : run.Follows (Paper.goldilocks (Fin 3) Fork k) where
   onParent s v Q hQ := ⟨by rw [hQ.2]; decide, trivial⟩
   votes s v hv := by
     refine ⟨blk s, (view_eq v s).symm ▸ head k, ?_, fun h => h.elim⟩
+    rw [Run.open_all _ _ rfl]
     rcases Nat.eq_zero_or_pos s with rfl | hs
     · exact Or.inl ⟨offer, Set.ext fun Q => ⟨fun h => h.2, fun h => ⟨rfl, h⟩⟩, rfl, rfl⟩
     · refine Or.inr ⟨fun Q hQ => ?_, ?_⟩

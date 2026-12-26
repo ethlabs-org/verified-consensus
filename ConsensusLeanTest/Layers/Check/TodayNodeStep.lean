@@ -205,7 +205,7 @@ theorem confirms_iff (h : r.Follows) (ht : Tree B) {v : V} {s : Nat} {C : B} : r
 
 /-- Who has voted at the start of a slot had a proposal on its head. -/
 theorem early_goal (h : r.Follows) {v : V} {s : Nat} (hu : v ∈ r.upTo s (4 * s + 4)) (hv : (r.state v (4 * s + 4)).voted) :
-    ∃ Q ∈ (r.state v (4 * s + 4)).open', (r.state v (4 * s + 4)).IsVoteHead s Q.parent := by
+    ∃ Q ∈ (r.state v (4 * s + 4)).votable s, (r.state v (4 * s + 4)).IsVoteHead s Q.parent := by
   obtain ⟨n, e, hn⟩ := entry h v (4 * s + 3) (hu _ (by omega) (by omega))
   obtain rfl : n = r.state v (4 * s + 3) := (e.resolve_right fun h' => h'.1 (hu _ (by omega) (by omega))).2
   have hs := sane h v (4 * s + 3)
@@ -292,7 +292,10 @@ theorem follows [Finite V] (hx : x.Valid) (h : r.Follows) : r.paper.Follows (Pp 
     obtain ⟨h1, H, h2, h3⟩ := h.votes s v hv
     rw [voteTime_eq] at h1 h2 h3
     have h2 := (vote_head h h1).1 h2
-    refine ⟨H, h2, h3, fun he => ?_⟩
+    have eo : (r.state v (r.at v (4 * s + 5))).votable s = r.paper.open (Pp k c committee x r) v s := by
+      change {Q : Proposal V B | Q ∈ _ ∧ Q.block ∈ _} = {Q : Proposal V B | Q ∈ _ ∧ Q.block ∈ (forHead (lim r) r.paper.domain v s (4 * s + 5)).cross}
+      rw [forHead_vote, domain_eq h]; rfl
+    refine ⟨H, h2, eo ▸ h3, fun he => ?_⟩
     -- it went early, for a proposal on its head
     have he : (r.state v (4 * s + 4)).voted := he
     have ha : r.at v (4 * s + 5) = 4 * s + 4 := (at_cases v (4 * s + 5)).elim (fun h' => absurd he (h'.2 (by omega))) fun h' => h'.2.2
@@ -302,7 +305,7 @@ theorem follows [Finite V] (hx : x.Valid) (h : r.Follows) : r.paper.Follows (Pp 
     rw [show 4 * s + 4 = r.at v (4 * s + 5) from ha.symm] at hQ hh
     have hh := head_unique ((vote_head h h1).1 hh) h2
     rcases h3 with ⟨Q', hQ', -, h4⟩ | ⟨h4, -⟩
-    · exact ⟨Q', hQ', h4⟩
+    · exact ⟨Q', hQ'.1, h4⟩
     · exact absurd hh (h4 Q hQ)
   proposes := by
     intro s p Q hl

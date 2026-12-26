@@ -107,6 +107,7 @@ theorem follows (k : Nat) : run.Follows (Paper.goldilocks (Fin 3) Fork k) where
   onParent s v Q hQ := ⟨by rw [hQ.2]; decide, trivial⟩
   votes s v hv := by
     refine ⟨good s, head k (view_alike v s), ?_, fun h => h.elim⟩
+    rw [Run.open_all _ _ rfl]
     rcases Nat.eq_zero_or_pos s with rfl | hs
     · exact Or.inl ⟨⟨a, g, full (votes 0 0) 4⟩, Set.ext fun Q => ⟨fun h => h.2, fun h => ⟨rfl, h⟩⟩, rfl, rfl⟩
     · refine Or.inr ⟨fun Q hQ => ?_, ?_⟩

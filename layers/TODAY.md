@@ -78,7 +78,4 @@ The statements cover deep sources, committees, signing calendars and held attest
 
 ## Open besides the proofs
 
-1. **The paper level votes for proposals that today's walk refuses.** `Follows.votes` lets the ballot pick any proposal on
-   the head. Today a voter whose head is a lock where it may not stop votes for this lock, and not for a proposal on it that
-   finality rules out. `TodayCalls` has today's rule (`State.open'`). `NodesRun` is false until the paper level has it too.
-2. That today's output also grows is not stated.
+1. That today's output also grows is not stated.

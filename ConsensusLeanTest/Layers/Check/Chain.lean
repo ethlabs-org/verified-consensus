@@ -217,7 +217,7 @@ theorem found_view (h : r.Follows P) (c : r.Counted P) (q : r.Reading P) {s} (hs
   · exact all fun x hx => h1.trans (hr x hx)
   · exact c.passed s C hs v hv hm w hw h1
 theorem voter_head (h : r.Follows P) {s v} (hv : v ∈ r.voters (s+1)) :
-    ∃ H ∈ P.heads v s (r.locks P v (s+1)) (r.view P.ballot v s), P.ballot.picks (s+1) v (r.received (s+1) v) H (r.vote (s+1) v) := by
+    ∃ H ∈ P.heads v s (r.locks P v (s+1)) (r.view P.ballot v s), P.ballot.picks (s+1) v (r.open P v s) H (r.vote (s+1) v) := by
   obtain ⟨H, hH, hp, _⟩ := h.votes s v hv
   refine ⟨H, ?_, hp⟩
   rw [Run.locks, used_view (h.joined s hv)]
@@ -226,14 +226,14 @@ theorem vote_majority (h : r.Follows P) (q : r.Reading P) (hb : Balloting P.ball
     (hC : Majority P.size s (r.view P.ballot v s).resolved (r.view P.ballot v s).all C) (hX : ∀ X ∈ r.locks P v (s+1), OneChain C X) (hc : q.clear (s+1) C) (ha : q.able v s C) :
     C ≤ r.vote (s+1) v := by
   obtain ⟨H, hH, hp⟩ := voter_head h hv
-  exact (q.reaches s v C _ (Or.inr ⟨h.joined s hv, rfl, ha⟩) _ H hH hC hX hc).trans (hb.up _ _ _ _ _ (fun Q hQ => (h.onParent _ _ Q hQ).1) hp)
+  exact (q.reaches s v C _ (Or.inr ⟨h.joined s hv, rfl, ha⟩) _ H hH hC hX hc).trans (hb.up _ _ _ _ _ (fun Q hQ => (h.onParent _ _ Q hQ.1).1) hp)
 theorem vote_locks (h : r.Follows P) (q : r.Reading P) (hb : Balloting P.ballot) {s v} (hv : v ∈ r.voters (s+1)) {X}
     (hX : X ∈ r.locks P v (s+1)) : X ≤ r.vote (s+1) v := by
   obtain ⟨H, hH, hp⟩ := voter_head h hv
-  exact ((q.aboveLocks v s _ _ H hH).2 X hX).trans (hb.up _ _ _ _ _ (fun Q hQ => (h.onParent _ _ Q hQ).1) hp)
+  exact ((q.aboveLocks v s _ _ H hH).2 X hX).trans (hb.up _ _ _ _ _ (fun Q hQ => (h.onParent _ _ Q hQ.1).1) hp)
 theorem vote_root (h : r.Follows P) (q : r.Reading P) (hb : Balloting P.ballot) {s v} (hv : v ∈ r.voters (s+1)) : P.root v (4 * s + 5) ≤ r.vote (s+1) v := by
   obtain ⟨H, hH, hp⟩ := voter_head h hv
-  exact (q.aboveLocks v s _ _ H hH).1.trans (hb.up _ _ _ _ _ (fun Q hQ => (h.onParent _ _ Q hQ).1) hp)
+  exact (q.aboveLocks v s _ _ H hH).1.trans (hb.up _ _ _ _ _ (fun Q hQ => (h.onParent _ _ Q hQ.1).1) hp)
 theorem root_one (h : r.Follows P) (q : r.Reading P) {s C} (hC : r.Uncontested P s C) (v) : OneChain C (P.root v (4 * s + 2)) := by
   rcases q.fromLock v s with h0 | ⟨u, t, h1, X, hX, h2⟩
   · exact h0 ▸ Or.inr bot_le
@@ -375,9 +375,10 @@ theorem exact_vote (h : r.Follows P) (c : r.Counted P) (q : r.Reading P) (hb : B
         change _ ∈ Q'.votes.resolved at h2
         rw [hD] at h2
         exact h2
-  obtain rfl := ha p hp w hws hview (fun x hx => resolved_mono (t := 4 * s + 4) h hp (by omega) (by omega) le_rfl ⟨hg.arrive x hx p (h.before s 2 4 (by omega) hp), hg.blocks x hx p (h.before s 2 4 (by omega) hp) (followed_at h Fl (by omega) x hx), (h.roots p _).le.trans (followed_at h Fl (by omega) x hx)⟩) (maj (followed_at h Fl (by omega))) (maj (followed_at h Fl (by omega)))
-    (fun C hC => Cl C fun X hX => c.one s _ _ _ look_sub hC (maj hX)) _ _ (fun X hX => maj (L p hp X (Or.inr (Or.inl ⟨_, hX⟩)))) (fun X hX => maj (L w (h.before s 4 5 (by omega) hws) X (Or.inr (Or.inl ⟨_, hX⟩)))) H hH ⟨Q, hrec ▸ rfl, (hb.builds _ _ _ _ hbd).trans hlt.le⟩ H' hH'
-  rw [hrec] at hpk
+  obtain ⟨hent, hsame⟩ := ha p hp w hws hview (fun x hx => resolved_mono (t := 4 * s + 4) h hp (by omega) (by omega) le_rfl ⟨hg.arrive x hx p (h.before s 2 4 (by omega) hp), hg.blocks x hx p (h.before s 2 4 (by omega) hp) (followed_at h Fl (by omega) x hx), (h.roots p _).le.trans (followed_at h Fl (by omega) x hx)⟩) (maj (followed_at h Fl (by omega))) (maj (followed_at h Fl (by omega)))
+    (fun C hC => Cl C fun X hX => c.one s _ _ _ look_sub hC (maj hX)) _ _ (fun X hX => maj (L p hp X (Or.inr (Or.inl ⟨_, hX⟩)))) (fun X hX => maj (L w (h.before s 4 5 (by omega) hws) X (Or.inr (Or.inl ⟨_, hX⟩)))) H hH Q (hrec ▸ rfl) ((hb.builds _ _ _ _ hbd).trans hlt.le)
+  obtain rfl := hsame H' hH'
+  rw [show r.open P w s = {Q} from Set.ext fun Q' => ⟨fun h => hrec ▸ h.1, fun h => by obtain rfl : Q' = Q := h; exact ⟨hrec ▸ rfl, hent⟩⟩] at hpk
   exact hsm p w H Q _ hbd hpk
 
 omit [OrderBot B] in
@@ -685,7 +686,8 @@ theorem majorityReads : MajorityReads := by
     aboveLocks := fun v s L S H hH => ⟨(hrt v _).le.trans bot_le, (hh.1 hH).aboveLocks⟩
     reaches := fun s v C _ _ L H hH hC hX _ => (hh.1 hH).aboveMajorities C hC hX }
   refine ⟨q, ⟨hrt, fun _ _ => trivial, fun _ _ _ => trivial⟩, fun s p _ w _ => ?_⟩
-  intro S _ _ al _ Has _ _ _ L L' hL hL' H hH _ H' hH'
+  intro S _ _ al _ Has _ _ _ L L' hL hL' H hH Q _ _
+  refine ⟨by rw [show P.enters = (byMajority (B := B) P.size).enters from congrArg Count.enters hP]; trivial, fun H' hH' => ?_⟩
   have le : ∀ {L L' H H'}, (∀ X ∈ L, Has X) → (∀ X ∈ L', Has X) → IsHead P.size L s S H → IsHead P.size L' s S H' → H ≤ H' := by
     intro L L' H H' h1 h2 h3 h4
     have : H = ⊥ ∨ Has H := h3.isOne.imp_right fun h => h.elim (h1 H) id

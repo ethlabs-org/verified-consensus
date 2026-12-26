@@ -127,6 +127,7 @@ theorem follows (hn : NoThird r) (h : r.Follows k) : (ofPaper r).Follows (goldil
   votes s v hv := by
     obtain ⟨H, hH, hX⟩ := h.votes s v hv
     refine ⟨H, (view_eq (k := k) hn v s).symm ▸ head hH, ?_, fun he => he.elim⟩
+    rw [Run.open_all _ _ rfl]
     rcases hX with ⟨Q, hQ, h1, h2⟩ | ⟨h1, h2⟩
     · exact Or.inl ⟨proposal (s + 1) Q, received_eq.2 ⟨Q, hQ, rfl⟩, h1, h2⟩
     · refine Or.inr ⟨fun Q hQ => ?_, h2⟩
