@@ -231,11 +231,13 @@ theorem extends_frame_of_run (hclean : CleanRun r) {v : V} {j : Nat} (hj : Hones
   have h1 := extends_store_of_run hclean hj ⟨eraseBlock Q, ⟨Q, hQ.1, rfl⟩, hZr⟩ h
   exact (extends_frame_of_store hclean hj hx h1.1).1
 
-/-- **Pending ancestry gives the exact proposal on the confirmed chain.** -/
-theorem onChain_of_runExtends (hclean : CleanRun r) {i : Nat} {B : Beacon (Fintype.card V)}
-    (hB : Proposed ep r i B) {v : V} {u : Time} (hu : ReadyRead ep r v u)
-    (h : RunExtends r ⟨B.root, .pending⟩ (confirmedRead r v u)) :
-    ∃ status, OnChain ep r .confirmed v u B status := by
+/-- **A node of a proposal below the confirmed read gives the exact proposal on the confirmed
+chain**, with the status of the node unless that is PENDING. -/
+theorem onChain_of_runExtends_status (hclean : CleanRun r) {i : Nat}
+    {B : Beacon (Fintype.card V)} (hB : Proposed ep r i B) {v : V} {u : Time}
+    (hu : ReadyRead ep r v u) {s : Status}
+    (h : RunExtends r ⟨B.root, s⟩ (confirmedRead r v u)) :
+    ∃ status, (s = .pending ∨ s = status) ∧ OnChain ep r .confirmed v u B status := by
   classical
   have hv := hclean.1
   let j := ((epbsSystem ep V).trace r).endCut u
@@ -289,9 +291,14 @@ theorem onChain_of_runExtends (hclean : CleanRun r) {i : Nat} {B : Beacon (Finty
     · exact absurd (hXr.symm.trans hg) (wire_root_ne hBw)
   subst hXB
   have hUnique := (Family.retained_headers r v j).2
-  obtain ⟨status, -, hm⟩ := mem_refinedPath_of_extends (Φ := Ψ) (blocks := blocks)
-    (fun _ h => h) hUnique hX hΨ
-  exact ⟨status, hm⟩
+  exact mem_refinedPath_of_extends (Φ := Ψ) (blocks := blocks) (fun _ h => h) hUnique hX hΨ
+
+/-- **Pending ancestry gives the exact proposal on the confirmed chain.** -/
+theorem onChain_of_runExtends (hclean : CleanRun r) {i : Nat} {B : Beacon (Fintype.card V)}
+    (hB : Proposed ep r i B) {v : V} {u : Time} (hu : ReadyRead ep r v u)
+    (h : RunExtends r ⟨B.root, .pending⟩ (confirmedRead r v u)) :
+    ∃ status, OnChain ep r .confirmed v u B status :=
+  (onChain_of_runExtends_status hclean hB hu h).imp fun _ h => h.2
 
 /-- The input of a positive-slot beacon on the confirmed chain is in the confirmed ledger. -/
 theorem mem_readAt_of_onChain {v : V} {u : Time} {B : Beacon (Fintype.card V)} {status : Status}
