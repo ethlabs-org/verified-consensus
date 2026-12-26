@@ -385,6 +385,7 @@ public import ConsensusLeanTest.Layers.Slots.TodayRunLedger
 public import ConsensusLeanTest.Layers.Slots.TodayRunLocks
 public import ConsensusLeanTest.Layers.Slots.TodayRunMessages
 public import ConsensusLeanTest.Layers.Slots.TodayRunObligations
+public import ConsensusLeanTest.Layers.Slots.TodayRunOccurs
 public import ConsensusLeanTest.Layers.Slots.TodayRunOrder
 public import ConsensusLeanTest.Layers.Slots.TodayRunOutput
 public import ConsensusLeanTest.Layers.Slots.TodayRunReadSafe

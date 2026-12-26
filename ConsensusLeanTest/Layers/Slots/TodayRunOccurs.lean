@@ -1,0 +1,61 @@
+module
+public import ConsensusLeanTest.Layers.Slots.TodayRunSleepy
+import ConsensusLean.Instances.Goldilocks.Proofs.Growing.Obligations.Main
+
+public section
+
+/-! # The situations of `EngineCorrect` occur
+
+Not part of the design and not measured. The runs come from the certified `GoldilocksRegimesOccur`,
+at a setup with stock quorums and with optimistic confirmation off. -/
+
+namespace Consensus.Layers.Slots.TodayRun
+
+open Consensus Model Shape Blocks Goldilocks Goldilocks.AsChainShape Goldilocks.Simulation
+
+/-- **`EngineCorrect` is not about nothing.** Among any validators that are enough for the fractions
+(at least five), at every message delay above 1, there is a clean run in each of the three
+situations:
+
+* sleepy, with the leaders that liveness asks for;
+* healthy from any time `g` on, with these leaders, and with two users to compare after the heal
+  point;
+* with an outage, before which somebody read and after which somebody reads.
+
+In all of them somebody is faulty and somebody is honest. -/
+theorem engineOccurs {S : Setup} (A : ContractAssumptions S) (hq : S.Stock)
+    (ho : S.optimistic = false) (V : Type) [Fintype V] [DecidableEq V]
+    (room : (ourAdvert A).params.Room (Fintype.card V)) (Δ : Time) (hΔ : 1 < Δ) :
+    let L := shapeLeaders S
+    let K := ourAdvert A
+    (∀ cap i, ∃ (E : Env V) (rho : Run (compiled (goldilocks S)) E), E.ΔAC = Δ ∧ Clean S rho ∧
+      StaticFaults rho.point ∧ Sleepy L K rho ∧ LedOn L K rho cap i 0 rho.horizon) ∧
+    (∀ cap i g, 0 ≤ g → ∃ (E : Env V) (rho : Run (compiled (goldilocks S)) E), E.ΔAC = Δ ∧
+      Clean S rho ∧ StaticFaults rho.point ∧ Healthy L K rho g ∧
+        LedOn L K rho cap i (readyFrom K rho g) rho.horizon ∧
+          SafeActive (delays rho K.params.catchUp) (healFrom K rho cap i g) rho.point) ∧
+    ∃ (E : Env V) (rho : Run (compiled (goldilocks S)) E) (T b₀ b₁ : Time), E.ΔAC = Δ ∧
+      Clean S rho ∧ StaticFaults rho.point ∧ Outage L K rho T b₀ b₁ ∧
+        OutageActive (delays rho K.params.catchUp) (delays rho K.params.recovery) T b₀ b₁
+          rho.point := by
+  have occ := (iff_compiled S fun _ L =>
+    Occurs L (goldilocksAdvert A) (regimes L (goldilocksAdvert A)) V).1
+      (Growing.regimes_occur S A V hq.quorum_eq room)
+  have clean : ∀ {E : Env V} {rho : Run (compiled (goldilocks S)) E}, CleanAt Δ rho →
+      E.ΔAC = Δ ∧ Clean S rho := fun ⟨h1, h2, h3, h4⟩ => ⟨h1, h2, h3, h4, hq, ho, nofun⟩
+  refine ⟨fun cap i => ?_, fun cap i g hg => ?_, ?_⟩
+  · obtain ⟨E, rho, h1, h2, ⟨h3, h4⟩, -⟩ := occ.sleepy cap i Δ hΔ
+    exact ⟨E, rho, (clean h1).1, (clean h1).2, h2, h3, h4⟩
+  · obtain ⟨E, rho, h1, h2, ⟨-, h3, h4⟩, -, h5⟩ := occ.healthy cap i Δ g hΔ hg
+    exact ⟨E, rho, (clean h1).1, (clean h1).2, h2, h3, h4, h5⟩
+  · obtain ⟨E, rho, T, b₀, b₁, h1, h2, h3, -, h4⟩ := occ.outage Δ 0 hΔ
+    exact ⟨E, rho, T, b₀, b₁, (clean h1).1, (clean h1).2, h2, h3, h4⟩
+
+end Consensus.Layers.Slots.TodayRun
+
+set_option linter.style.whitespace false
+set_option linter.style.longLine false
+
+/-- info: 'Consensus.Layers.Slots.TodayRun.engineOccurs' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Consensus.Layers.Slots.TodayRun.engineOccurs
+end

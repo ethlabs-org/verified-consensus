@@ -124,6 +124,6 @@ In this order:
 
 1. Optimistic confirmation in the link to today's engine. The step from paper to nodes is proved,
    and recovery of nodes too (`layers/OPTIMISTIC.md`). What users see with it is still to be stated for nodes.
-2. What is left of the step from today's engine (`layers/TODAY.md`): what users see after recovery, and the claims in the
-   words of today's sleepy, healthy and outage conditions.
+2. What is left of the certified statement (`layers/CERTIFIED.md`): the growth of the final ledger. The available and the
+   stable output are done with optimistic confirmation off (`engineCorrect`).
 3. Weights that differ between nodes, and payloads on the combined level.

@@ -1,0 +1,95 @@
+# The layered proof next to the certified statement
+
+**Today's engine without optimistic confirmation has the certified guarantees of its available and stable output, and
+the proof goes through the layers** (`engineCorrect` in `Slots/TodayRunSleepyProof`). One number is worse: the latency
+is 3 delays longer. The certified statement is `GoldilocksCorrect` in
+`ConsensusLean/Instances/Goldilocks/Statements/Correct`, with its regimes in `ConsensusLean/Spec/Correct`. This note
+changes nothing there.
+
+**So this promises nothing new about today's engine.** On the runs that it covers it is weaker than the certified
+statement. What is new is the proof, which goes through the levels of the layered model.
+
+## What is covered
+
+| Certified guarantee | Here |
+| --- | --- |
+| `sleepySafe`: ready readers agree and never roll back | same |
+| `sleepyLive`: transactions get in | same, with the longer latency |
+| `persists`: what a ready node read before an outage stays | same |
+| `healthyLive`: transactions get in after the heal point | available and stable output, with the longer latency |
+| `healedSafe`: ready readers are safe after the heal point | same |
+
+The regimes and the conditions on leaders are the certified ones, `Sleepy`, `Outage`, `Healthy` and `LedOn`, with
+`ourAdvert` in place of `goldilocksAdvert`. The two differ only in the latency. The runs are those of the certified
+family (`goldilocksFamily_eq`). Both sides leave out runs with a forged signature or a hash collision, and both ask for
+the stock quorum.
+
+**Not covered:**
+
+- **Optimistic confirmation.** `Clean` asks that it is off. **It is on in the default `Setup`**, so `EngineCorrect` says
+  nothing about the default yet (`Slots/TodayRunSwitch`, `layers/OPTIMISTIC.md`).
+- **The final ledger.** The level claims that finality never leaves the confirmed chain. That the final ledger grows is
+  not claimed, and so `healthyLive` is missing for it.
+- **`AlwaysRun`**, the guarantees on every run: no repeats, no invented transactions, the final ledger below
+  the confirmed one, accountability, and that honest validators are not convicted. The levels prove accountability on
+  paper, but not in these words.
+
+**The situations occur** (`engineOccurs` in `Slots/TodayRunOccurs`). For every stock setup with optimistic confirmation
+off, there is a clean run of each kind, among any validators that are enough for the fractions. The runs come from the
+certified `GoldilocksRegimesOccur`. In the healthy one two users can be compared after the heal point, and in the one
+with an outage somebody can read before and after it. That a transaction falls due within our longer latency is not shown.
+
+## Our numbers
+
+All are in message delays. `X` is the longest gap in slots between the leaders that `LedOn` asks for, and `k` the number
+of results that lock.
+
+| Number | Certified | Here |
+| --- | --- | --- |
+| latency, available and stable | `4 X + 6` | **`4 X + 9`** |
+| longest outage | `4 k - 5` | same |
+| recovery after an outage | 9 | same |
+| arming lag before an outage | `4 k + 6` | same |
+| look-back of an outage | `12 k + 7` | same |
+| catch-up | 19 | same |
+| heal point | from `goldilocksAdvert` | same |
+
+The 3 delays of latency come from the proof: it starts with the first slot that begins after the transaction was
+submitted.
+
+## What the proof never uses
+
+This is about `Sleepy` and `Outage`. `Healthy` has not been gone through in this way.
+
+**Read off the finished proof:**
+
+- **The population condition counts only at the end of the run.** There it gives that more than a third of the
+  validators are honest, which finality needs. At all other times, only the condition on committees is used.
+- **Its look-ahead is not used.**
+- **Of the committees during an outage, only the one of the current slot counts** (`World.outnumbered` with `δ = 0`).
+  The condition is also there for all committees within the look-back.
+- **No bound on offenders is needed**, for safety, for progress, or after an outage. Only that there is always a head
+  needs one, and the certified guarantees do not speak of that.
+- **Transactions need to arrive on time only for liveness**, not for safety or for `persists`.
+- **Nothing about slow messages** is used. These two regimes do not promise it either.
+
+**Arithmetic by hand, not proved.** These numbers could be smaller for this proof:
+
+| Number | Certified | This proof needs |
+| --- | --- | --- |
+| look-back of an outage | `12 k + 7` | about `8 k + 3` |
+| arming lag | `4 k + 6` | `4 k + 4` |
+| look-ahead for committees | 5 | 4 |
+| catch-up | 19 | 11 for readers, 6 for members, 4 for leaders |
+
+The outage length `4 k - 5` and the recovery time 9 have no slack in this proof.
+
+That this proof does not use a premise does not show that the certified theorem holds without it. The final ledger and
+optimistic confirmation may need it.
+
+## Where the level asks for more than the regimes
+
+**The others must be few in every slot**, for the output to survive an outage (`Today.FewOthers`). The regimes give this
+only up to the end of the run. So the proof cuts the run off after its last slot (`Check/TodayCallsOutage`), where no
+more blocks arrive. By an argument on paper, few others during the outage are enough. To state it so, the level needs a
+new rule for runs: that voters and others are disjoint members of the committee.

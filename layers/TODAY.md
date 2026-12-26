@@ -81,8 +81,7 @@ All are proved. B is the largest. It splits into the three parts of `Agree`: blo
 
 The statements cover deep sources, committees, signing calendars and held attestations.
 
-## Open besides the proofs
+## In the words of the certified statement
 
-1. That today's output also grows is not stated.
-2. The claims are not yet put together with today's sleepy, healthy and outage conditions into statements like the certified
-   ones.
+`EngineCorrect` puts the claims together with today's sleepy, healthy and outage conditions, and it is proved
+(`engineCorrect`). `layers/CERTIFIED.md` compares it with the certified statement.
