@@ -86,3 +86,14 @@ modules = ["ConsensusLeanTest.Layers.Modules.Feature.ChangingSet"]
 [[detail]]
 level = "node"
 modules = ["ConsensusLeanTest.Layers.Modules.Node.Program", "ConsensusLeanTest.Layers.Modules.Node.Run", "ConsensusLeanTest.Layers.Modules.Level.Nodes"]
+
+[[level]]
+name = "E1-fast"
+text = ["ConsensusLeanTest.Layers.Modules.Level.Fast"]
+obligations = ["ConsensusLeanTest.Layers.Modules.Chain.Obligations", "ConsensusLeanTest.Layers.Modules.Feature.SlowLocksObligations", "ConsensusLeanTest.Layers.Modules.Feature.ProposalsObligations"]
+proof = ["ConsensusLeanTest.Layers.Modules.Chain.Glue", "ConsensusLeanTest.Layers.Modules.Chain.CombineGlue", "ConsensusLeanTest.Layers.Modules.Feature.SlowLocksGlue", "ConsensusLeanTest.Layers.Modules.Feature.FastLocksGlue", "ConsensusLeanTest.Layers.Modules.Level.FastGlue"]
+features = ["fast-locks"]
+
+[[feature]]
+name = "fast-locks"
+modules = ["ConsensusLeanTest.Layers.Modules.Feature.FastLocks"]

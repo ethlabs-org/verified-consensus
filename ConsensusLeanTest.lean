@@ -164,6 +164,8 @@ public import ConsensusLeanTest.Goldilocks.Runs.TwoValidator.World
 public import ConsensusLeanTest.Goldilocks.VoteBinding
 public import ConsensusLeanTest.GrowingAC
 public import ConsensusLeanTest.Index
+public import ConsensusLeanTest.Layers.Modules.Chain.Combine
+public import ConsensusLeanTest.Layers.Modules.Chain.CombineGlue
 public import ConsensusLeanTest.Layers.Modules.Chain.Glue
 public import ConsensusLeanTest.Layers.Modules.Chain.Laws
 public import ConsensusLeanTest.Layers.Modules.Chain.Obligations
@@ -172,6 +174,8 @@ public import ConsensusLeanTest.Layers.Modules.Chain.Terms
 public import ConsensusLeanTest.Layers.Modules.Feature.ChangingSet
 public import ConsensusLeanTest.Layers.Modules.Feature.ChangingSetGlue
 public import ConsensusLeanTest.Layers.Modules.Feature.ChangingSetObligations
+public import ConsensusLeanTest.Layers.Modules.Feature.FastLocks
+public import ConsensusLeanTest.Layers.Modules.Feature.FastLocksGlue
 public import ConsensusLeanTest.Layers.Modules.Feature.Finality
 public import ConsensusLeanTest.Layers.Modules.Feature.FinalityGlue
 public import ConsensusLeanTest.Layers.Modules.Feature.FinalityObligations
@@ -188,6 +192,8 @@ public import ConsensusLeanTest.Layers.Modules.Generic.Occurs
 public import ConsensusLeanTest.Layers.Modules.Generic.Transfer
 public import ConsensusLeanTest.Layers.Modules.Level.Epbs
 public import ConsensusLeanTest.Layers.Modules.Level.EpbsGlue
+public import ConsensusLeanTest.Layers.Modules.Level.Fast
+public import ConsensusLeanTest.Layers.Modules.Level.FastGlue
 public import ConsensusLeanTest.Layers.Modules.Level.Final
 public import ConsensusLeanTest.Layers.Modules.Level.FinalGlue
 public import ConsensusLeanTest.Layers.Modules.Level.Nodes

@@ -1,0 +1,53 @@
+module
+public import ConsensusLeanTest.Layers.Modules.Chain.Combine
+public import ConsensusLeanTest.Layers.Modules.Chain.Glue
+
+public section
+
+/-! # The laws of a combination follow from those of its parts -/
+
+namespace Consensus.Layers.Modules
+
+variable {V B : Type} [PartialOrder B] [OrderBot B] {D : Design V B}
+
+namespace LockRule
+
+variable {ρ ρ' : LockRule V B} {k l : Nat}
+
+theorem Sound.and {c c' : Run V B → Prop} (h : ρ.Sound D c k) (h' : ρ'.Sound D c' k) :
+    (ρ.and ρ').Sound D (fun r => c r ∧ c' r) k where
+  backed r v j L hL := hL.elim (h.backed r v j L) (h'.backed r v j L)
+  fits r v ht hr j L hL := hL.elim (h.fits r v ht hr j L) (h'.fits r v ht hr j L)
+  steady r hr hc s j C h1 h2 v L hL := hL.elim (h.steady r hr hc.1 s j C h1 h2 v L)
+    (h'.steady r hr hc.2 s j C h1 h2 v L)
+
+omit [OrderBot B] in
+theorem Covers.and (h : ρ.Covers k l) : (ρ.and ρ').Covers k l := fun r v j X hX =>
+  let ⟨L, h1, h2⟩ := h r v j X hX
+  ⟨L, Or.inl h1, h2⟩
+
+end LockRule
+
+/-- **The offer of a level** from the laws of its locks, safety in calm periods, and progress. -/
+theorem offers [Finite V] {R : Type} {chain : R → Run V B} {p : Calm V B}
+    {due : R → B → V → Nat → Prop} {during : Run V B → Prop} {k l : Nat} (head : Chain.HeadExists)
+    (survives : Chain.SurvivesOutage) (hD : ∀ s, Measure (D.size s)) (h1 : 1 ≤ l) (h2 : l ≤ k)
+    (sound : D.locks.Sound D during k) (covers : D.locks.Covers k l)
+    (follows : ∀ r, (chain r).Follows D) (safe : ∀ r, (chain r).SafeIn p)
+    (progress : ∀ r X v s, due r X v s → (chain r).Confirms v s X) :
+    Offers D chain p due during k l := by
+  have lasts := fun r => survives V B D during k l h1 h2 hD sound covers (chain r) (follows r)
+  refine ⟨((meets_calm safe).and (meets_due progress)).and ?_, ?_, fun fin r => ?_⟩
+  · exact .of_chain (fun _ r _ _ _ _ _ _ ⟨hc, m, e, h1, h2, h3, h4, h5⟩ hC hC' =>
+        (lasts r hc).during m e h1 _ _ _ h2 hC _ h5 _ h3 h4 _ hC')
+      (fun _ _ _ _ _ _ _ hr => hr.2.elim)
+      (fun r _ _ w _ _ ⟨hc, m, e, h1, h2, h3, h4⟩ hC =>
+        (lasts r hc).after m e h1 _ _ _ h2 hC _ h3 w h4) fun _ _ _ _ _ hr => hr.2.elim
+  · intro r v s C hC hs s' hs'
+    rcases hs with ⟨g, hg⟩ | ⟨hc, m, e, h1, h2⟩
+    · exact ((safe r).stays g s hg v C hC s' hs').1
+    · exact (lasts r hc).votes m e h1 s v C h2 hC s' hs'
+  · exact head V B D k hD sound.backed sound.fits (follows r).tree fin (chain r) (follows r).writes
+
+end Consensus.Layers.Modules
+end
