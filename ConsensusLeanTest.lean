@@ -181,6 +181,9 @@ public import ConsensusLeanTest.Layers.Steps.Combined.FastWeights
 public import ConsensusLeanTest.Layers.Steps.Combined.FastWeightsGlue
 public import ConsensusLeanTest.Layers.Steps.Combined.Full
 public import ConsensusLeanTest.Layers.Steps.Combined.FullGlue
+public import ConsensusLeanTest.Layers.Steps.Combined.NodeWeights
+public import ConsensusLeanTest.Layers.Steps.Combined.NodeWeightsGlue
+public import ConsensusLeanTest.Layers.Steps.Combined.NodeWeightsObligations
 public import ConsensusLeanTest.Layers.Steps.Epbs.Blocks
 public import ConsensusLeanTest.Layers.Steps.Epbs.Glue
 public import ConsensusLeanTest.Layers.Steps.Epbs.Level
@@ -207,6 +210,7 @@ public import ConsensusLeanTest.Layers.Steps.Node.Level
 public import ConsensusLeanTest.Layers.Steps.Node.Machine
 public import ConsensusLeanTest.Layers.Steps.Node.Network
 public import ConsensusLeanTest.Layers.Steps.Node.Obligations
+public import ConsensusLeanTest.Layers.Steps.Node.ShortLocks
 public import ConsensusLeanTest.Layers.Steps.Node.SlowLocks
 public import ConsensusLeanTest.Layers.Steps.Node.Step
 public import ConsensusLeanTest.Layers.Steps.Paper.Anchor

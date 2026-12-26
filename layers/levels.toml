@@ -97,6 +97,14 @@ obligations = []
 proof = ["ConsensusLeanTest.Layers.Steps.Combined.FullGlue"]
 features = ["weights", "lifetime", "two-proposers"]
 
+[[level]]
+name = "node-weights"
+above = ["node"]
+text = ["ConsensusLeanTest.Layers.Steps.Combined.NodeWeights"]
+obligations = ["ConsensusLeanTest.Layers.Steps.Combined.NodeWeightsObligations"]
+proof = ["ConsensusLeanTest.Layers.Steps.Combined.NodeWeightsGlue"]
+features = ["weights", "lifetime"]
+
 [[detail]]
 level = "generic"
 modules = ["ConsensusLeanTest.Layers.Steps.Generic.Model"]
