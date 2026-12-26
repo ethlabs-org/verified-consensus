@@ -142,5 +142,5 @@ features = ["fast-locks", "weights"]
 name = "E6-full"
 text = ["ConsensusLeanTest.Layers.Modules.Level.Full"]
 obligations = ["ConsensusLeanTest.Layers.Modules.Chain.Obligations", "ConsensusLeanTest.Layers.Modules.Feature.SlowLocksObligations", "ConsensusLeanTest.Layers.Modules.Feature.TwoProposalsObligations"]
-proof = ["ConsensusLeanTest.Layers.Modules.Chain.Glue", "ConsensusLeanTest.Layers.Modules.Chain.CombineGlue", "ConsensusLeanTest.Layers.Modules.Feature.SlowLocksGlue", "ConsensusLeanTest.Layers.Modules.Feature.LifetimeGlue", "ConsensusLeanTest.Layers.Modules.Feature.WeightsGlue", "ConsensusLeanTest.Layers.Modules.Feature.FastLocksGlue", "ConsensusLeanTest.Layers.Modules.Level.FullGlue"]
-features = ["fast-locks", "weights", "lifetime", "two-proposers"]
+proof = ["ConsensusLeanTest.Layers.Modules.Chain.Glue", "ConsensusLeanTest.Layers.Modules.Chain.CombineGlue", "ConsensusLeanTest.Layers.Modules.Feature.SlowLocksGlue", "ConsensusLeanTest.Layers.Modules.Feature.LifetimeGlue", "ConsensusLeanTest.Layers.Modules.Feature.WeightsGlue", "ConsensusLeanTest.Layers.Modules.Level.FullGlue"]
+features = ["weights", "lifetime", "two-proposers"]
