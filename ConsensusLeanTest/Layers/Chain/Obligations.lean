@@ -40,13 +40,14 @@ def OutageWorks : Prop := ∀ (V B : Type) [PartialOrder B] [OrderBot B] (P : Pa
   (r : Run V B) (k life : Nat), life ≤ k → r.Reading P → r.Counted P → r.Steady P k →
     r.Covered P k life → Balloting P.ballot → r.Follows P → (r.outcome P).Survives k life
 
-/-- **No lock is ever against the output.** Through an outage, every lock that a node holds in any
-slot is on one chain with what was confirmed before it. This is what finality needs of the chain. -/
+/-- **No lock is ever against the output.** Through an outage, and after it as long as the slots are
+good, every lock that a node holds is on one chain with what was confirmed before the outage. This
+is what finality needs of the chain. -/
 def LocksStay : Prop := ∀ (V B : Type) [PartialOrder B] [OrderBot B] (P : Parts V B)
   (r : Run V B) (k life : Nat), life ≤ k → r.Reading P → r.Counted P → r.Steady P k →
     r.Covered P k life → Balloting P.ballot → r.Follows P →
       ∀ m e v s C, (r.outcome P).Outage k life m e → s + k + 1 ≤ m → r.Confirms P v s C →
-        ∀ u t, ∀ X ∈ r.locks P u t, OneChain C X
+        ∀ s', (r.outcome P).GoodFrom e s' → ∀ u, ∀ t ≤ s' + 1, ∀ X ∈ r.locks P u t, OneChain C X
 
 /-! ## From the laws of rules to those of all locks -/
 

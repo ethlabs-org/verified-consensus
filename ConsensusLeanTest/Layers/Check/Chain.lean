@@ -174,47 +174,60 @@ theorem exact_vote (h : r.Follows P) (c : r.Counted P) (q : r.Reading P) (hb : B
   rw [hrec] at hpk
   exact hsm p w H Q _ hbd hpk
 
+omit [OrderBot B] in
+theorem settled_next {o : Outcome V B} {g s : Nat} (hs : o.Settled life g s) (hg : o.good (s+1)) : o.Settled life g (s+1) := by
+  have := hs.2
+  exact ⟨fun i h1 h2 => (Nat.lt_or_ge s i).elim (fun h3 => (by omega : i = s+1) ▸ hg) fun h3 => hs.1 i h1 h3, by omega, by omega⟩
+
 /-- The claims, once results, locks and floors are followed. -/
 theorem safe_live (h : r.Follows P) (c : r.Counted P) (q : r.Reading P) (hb : Balloting P.ballot) {g : Nat} {agree : Nat → Prop}
-    (F : ∀ s, (r.outcome P).Settled life g s → ∀ {X}, r.Found s X → ∀ s' > s, (r.outcome P).AllVoteFor s' X)
-    (L : ∀ s, (r.outcome P).Settled life g s → ∀ t ≥ s, ∀ v S, ∀ X ∈ P.binds r v t S, (r.outcome P).AllVoteFor t X)
-    (Fl : ∀ s, (r.outcome P).Settled life g s → ∀ t ≥ s, ∀ v, (r.outcome P).AllVoteFor t (q.floor v (t+1)))
-    (Cl : ∀ s, (r.outcome P).Settled life g s → ∀ t ≥ s, ∀ C, (∀ X, (r.outcome P).AllVoteFor t X → OneChain C X) → q.clear (t+1) C)
+    (F : ∀ s, (r.outcome P).Settled life g s → ∀ {X}, r.Found s X → ∀ s' ≥ s, (r.outcome P).Settled life g s' → (r.outcome P).AllVoteFor (s'+1) X)
+    (L : ∀ s, (r.outcome P).Settled life g s → ∀ v S, ∀ X ∈ P.binds r v s S, (r.outcome P).AllVoteFor s X)
+    (Fl : ∀ s, (r.outcome P).Settled life g s → ∀ v, (r.outcome P).AllVoteFor s (q.floor v (s+1)))
+    (Cl : ∀ s, (r.outcome P).Settled life g s → ∀ C, (∀ X, (r.outcome P).AllVoteFor s X → OneChain C X) → q.clear (s+1) C)
     (A : ∀ s, (r.outcome P).Settled life g s → agree s → q.HeadsAgree s) :
     (r.outcome P).Safe life g ∧ r.LiveIf P agree life g := by
-  have gd : ∀ {s}, (r.outcome P).Settled life g s → ∀ s' ≥ s, r.Good P.size s' := fun hs s' h' => hs.1 s' (hs.2.1.trans h')
-  have conf : ∀ {s t C v}, (r.outcome P).Settled life g s → s ≤ t → (r.outcome P).AllVoteFor t C → v ∈ r.awake t → r.Confirms P v t C := by
-    intro s t C v hs ht hC hv
-    exact ⟨q.complete t v hv C (c.all t C (gd hs t ht) hC v hv v 6 _ _ le_rfl le_rfl) (Cl s hs t ht C fun X hX => both h c (gd hs t ht) hC hX),
-      fun X hX => both h c (gd hs t ht) hC (L s hs t ht v _ X hX)⟩
+  have gd : ∀ {s}, (r.outcome P).Settled life g s → r.Good P.size s := fun hs => hs.1 _ hs.2.1 le_rfl
+  have F' : ∀ {s}, (r.outcome P).Settled life g s → ∀ {X}, r.Found s X → ∀ t > s, (r.outcome P).Settled life g t → (r.outcome P).AllVoteFor t X := by
+    intro s hs X hX t ht hst
+    obtain ⟨t, rfl⟩ : ∃ t', t = t' + 1 := ⟨t - 1, by omega⟩
+    have := hs.2
+    exact F s hs hX t (by omega) ⟨fun i h1 h2 => hst.1 i h1 (by omega), by omega, by omega⟩
+  -- also if `t` is only the slot after a settled one, and good
+  have conf : ∀ {t C v}, r.Good P.size t → (∀ v S, ∀ X ∈ P.binds r v t S, (r.outcome P).AllVoteFor t X) →
+      (∀ C, (∀ X, (r.outcome P).AllVoteFor t X → OneChain C X) → q.clear (t+1) C) → (r.outcome P).AllVoteFor t C → v ∈ r.awake t → r.Confirms P v t C := by
+    intro t C v hg hL hc hC hv
+    exact ⟨q.complete t v hv C (c.all t C hg hC v hv v 6 _ _ le_rfl le_rfl) (hc C fun X hX => both h c hg hC hX),
+      fun X hX => both h c hg hC (hL v _ X hX)⟩
   constructor
   · intro s v C hs ⟨⟨R, hR, hC⟩, _⟩
-    have key : ∀ {s s' v' C C' R'}, (r.outcome P).Settled life g s → s ≤ s' → r.Found s C →
+    have key : ∀ {s s' v' C C' R'}, (r.outcome P).Settled life g s → (r.outcome P).Settled life g s' → s ≤ s' → r.Found s C →
         r.result v' s' = some R' → C' ≤ R' → OneChain C C' := by
-      intro s s' v' C C' R' hs hle hC hR' hC'
-      have hg := gd hs s' hle
+      intro s s' v' C C' R' hs hst hle hC hR' hC'
+      have hg := gd hst
       have hw := awake_of h hR'
-      have hm' := found_view h c q hg (Fl s hs s' hle) ⟨v', R', hR', hC'⟩ hw
+      have hm' := found_view h c q hg (Fl s' hst) ⟨v', R', hR', hC'⟩ hw
       rcases hle.lt_or_eq with hlt | rfl
-      · exact c.one s' _ _ _ (maj_next h c hg (F s hs hC s' hlt) hw) hm'
-      · exact c.one s _ _ _ (found_view h c q hg (Fl s hs s le_rfl) hC hw) hm'
-    refine ⟨F s hs ⟨v, R, hR, hC⟩, fun s' hs' w hw => conf hs hs'.le (F s hs ⟨v, R, hR, hC⟩ s' hs') hw, ?_⟩
+      · exact c.one s' _ _ _ (maj_next h c hg (F' hs hC s' hlt hst) hw) hm'
+      · exact c.one s _ _ _ (found_view h c q hg (Fl s hs) hC hw) hm'
+    refine ⟨F s hs ⟨v, R, hR, hC⟩, fun s' hs' ht w hw => conf (gd ht) (L s' ht) (Cl s' ht) (F' hs ⟨v, R, hR, hC⟩ s' hs' ht) hw, ?_⟩
     intro s' v' C' hs' ⟨⟨R', hR', hC'⟩, _⟩
     rcases le_total s s' with hle | hle
-    · exact key hs hle ⟨v, R, hR, hC⟩ hR' hC'
-    · exact (key hs' hle ⟨v', R', hR', hC'⟩ hR hC).symm
-  · intro s p Q hs ho hsm ha v hv
-    exact conf hs (by omega) (fun w hw =>
-      (exact_vote h c q hb (gd hs s le_rfl) (A s hs ha) (L s hs s le_rfl) (Fl s hs s le_rfl) (Cl s hs s le_rfl) ho hsm w hw).ge) hv
+    · exact key hs hs' hle ⟨v, R, hR, hC⟩ hR' hC'
+    · exact (key hs' hs hle ⟨v', R', hR', hC'⟩ hR hC).symm
+  · intro s p Q hs hg ho hsm ha v hv
+    have ht := settled_next hs hg
+    exact conf hg (L _ ht) (Cl _ ht) (fun w hw =>
+      (exact_vote h c q hb (gd hs) (A s hs ha) (L s hs) (Fl s hs) (Cl s hs) ho hsm w hw).ge) hv
 
 theorem startWorks : StartWorks := by
   intro V B _ _ P r life q c hl hb h
-  have lf : ∀ s, (r.outcome P).Settled life 0 s → ∀ t, r.LocksFollowed P t := fun s hs t => lock0 h c q hl hb fun i _ => hs.1 i (by omega)
-  exact safe_live h c q hb (fun s hs X hX s' hs' => follow0 h c q hl hb s' (fun i _ => hs.1 i (by omega)) s hs' hX)
-    (fun s hs t ht v S => bind0 h c q hl hb fun i _ => hs.1 i (by omega))
-    (fun s hs t ht => floor_followed q fun u t' ht' => lf s hs t u t' (by omega))
-    (fun s hs t ht C hC => q.isClear _ _ fun u t' ht' X hX => hC X (lf s hs t u t' (by omega) X hX))
-    fun s hs ha => ha (lf s hs s)
+  have lf : ∀ s, (r.outcome P).Settled life 0 s → r.LocksFollowed P s := fun s hs => lock0 h c q hl hb fun i _ => hs.1 i (by omega) (by omega)
+  exact safe_live h c q hb (fun s hs X hX s' hs' ht => follow0 h c q hl hb _ (fun i _ => ht.1 i (by omega) (by omega)) s (by omega) hX)
+    (fun s hs v S => bind0 h c q hl hb fun i _ => hs.1 i (by omega) (by omega))
+    (fun s hs => floor_followed q fun u t' ht' => lf s hs u t' (by omega))
+    (fun s hs C hC => q.isClear _ _ fun u t' ht' X hX => hC X (lf s hs u t' (by omega) X hX))
+    fun s hs ha => ha (lf s hs)
 
 theorem plain_floor {q : r.Reading P} (p : q.Plain) (s v) : (r.outcome P).AllVoteFor s (q.floor v (s+1)) := by
   rw [p.floor]; exact fun _ _ => bot_le
@@ -251,43 +264,43 @@ theorem lock_followed (h : r.Follows P) (c : r.Counted P) {q : r.Reading P} (p :
 
 /-- In a settled run every lock that somebody holds is followed. -/
 theorem locks_followed (h : r.Follows P) (c : r.Counted P) {q : r.Reading P} (p : q.Plain) (hl : r.Resting P) (hr : r.Rooted P life) (hb : Balloting P.ballot)
-    {g s : Nat} (hs : (r.outcome P).Settled life g s) : ∀ t ≥ s, ∀ v S, ∀ X ∈ P.binds r v t S, (r.outcome P).AllVoteFor t X := by
-  intro t ht v S X hX
+    {g s : Nat} (hs : (r.outcome P).Settled life g s) : ∀ v S, ∀ X ∈ P.binds r v s S, (r.outcome P).AllVoteFor s X := by
+  intro v S X hX
   obtain ⟨hs, h1, h2⟩ := hs
   rcases Nat.eq_zero_or_pos g with rfl | hg0
-  · exact bind0 h c q hl hb (fun i _ => hs i (by omega)) X hX
-  obtain ⟨j, h3, h4, h5, hw⟩ := hr v t S X hX
-  exact lock_followed h c p hr hb (g := g) (fun i h _ => hs i h) (by omega) h3 (by omega)
+  · exact bind0 h c q hl hb (fun i _ => hs i (by omega) (by omega)) X hX
+  obtain ⟨j, h3, h4, h5, hw⟩ := hr v s S X hX
+  exact lock_followed h c p hr hb (g := g) (fun i h h' => hs i h h'.le) (by omega) h3 (by omega)
     fun i h6 h7 => let ⟨R, hR, hX⟩ := hw i h6 h7; ⟨v, R, hR, hX⟩
 
 theorem recoveryWorks : RecoveryWorks := by
   intro V B _ _ P r life q p c hl hr hb h g
   rcases Nat.eq_zero_or_pos g with rfl | hg0
   · have := startWorks V B P r life q c hl hb h
-    exact ⟨this.1, fun s p Q hs ho hsm ha => this.2 s p Q hs ho hsm fun _ => ha⟩
-  have lf : ∀ s, (r.outcome P).Settled life g s → ∀ t ≥ s, ∀ v S, ∀ X ∈ P.binds r v t S, (r.outcome P).AllVoteFor t X :=
+    exact ⟨this.1, fun s p Q hs hg ho hsm ha => this.2 s p Q hs hg ho hsm fun _ => ha⟩
+  have lf : ∀ s, (r.outcome P).Settled life g s → ∀ v S, ∀ X ∈ P.binds r v s S, (r.outcome P).AllVoteFor s X :=
     fun s hs => locks_followed h c p hl hr hb hs
-  refine safe_live h c q hb (fun s hs X hX s' hs' => ?_) lf (fun s hs t ht => plain_floor p t) (fun _ _ _ _ _ _ => p.clear _ _) fun _ _ ha => ha
-  induction s' using Nat.strong_induction_on with
-  | _ s' ih =>
-  obtain ⟨t, rfl⟩ : ∃ t, s' = t + 1 := ⟨s' - 1, by omega⟩
-  have hgs := hs.2.1
-  have hgt := hs.1 t (by omega)
+  refine safe_live h c q hb (fun s hs X hX t hs' ht => ?_) lf (fun s hs => plain_floor p s) (fun _ _ _ _ => p.clear _ _) fun _ _ ha => ha
+  induction t using Nat.strong_induction_on with
+  | _ t ih =>
+  have hgt := ht.1 t ht.2.1 le_rfl
   intro v hv
   have hvt := h.joined t hv
   have hm : Majority P.size t (r.view P.ballot v t) (r.view P.ballot v t) X := by
     rcases Nat.lt_or_ge s t with hst | hst
-    · exact maj_next h c hgt (ih t (by omega) hst) hvt
+    · obtain ⟨t, rfl⟩ : ∃ t', t = t' + 1 := ⟨t - 1, by omega⟩
+      have := hs.2
+      exact maj_next h c hgt (ih t (by omega) (by omega) ⟨fun i h1 h2 => ht.1 i h1 (by omega), by omega, by omega⟩) hvt
     · obtain rfl : s = t := by omega
       exact found_view h c q hgt (plain_floor p s) hX hvt
-  exact vote_majority h q hb hv hm (fun M hM => c.one t _ _ _ hm (maj_next h c hgt (lf s hs t (by omega) v _ M hM) hvt)) (p.clear _ _)
+  exact vote_majority h q hb hv hm (fun M hM => c.one t _ _ _ hm (maj_next h c hgt (lf t ht v _ M hM) hvt)) (p.clear _ _)
 
 theorem Steady.resting {k} (hS : r.Steady P k) : r.Resting P := fun v s S X hX => (hS v s S X hX).imp_right fun ⟨j, h1, h2, _⟩ => ⟨j, h1, h2⟩
 
 /-- **Every lock fits what was confirmed before an outage**, as long as voters vote for it. -/
 theorem locks_fit (h : r.Follows P) (c : r.Counted P) (q : r.Reading P) (hb : Balloting P.ballot)
     {k : Nat} (hk : life ≤ k) (hS : r.Steady P k) {m e s w : Nat} {C : B} (O : (r.outcome P).Outage k life m e) (hsm : s < m)
-    (hC : r.Found s C) (hw : ∀ i, s < i → i < w → (r.outcome P).AllVoteFor i C) :
+    (hC : r.Found s C) (hg : ∀ i, e ≤ i → i < w → r.Good P.size i) (hw : ∀ i, s < i → i < w → (r.outcome P).AllVoteFor i C) :
     ∀ t ≤ w + 1, ∀ x, ∀ X ∈ r.locks P x t, OneChain C X := by
   intro t
   induction t using Nat.strong_induction_on with
@@ -304,57 +317,59 @@ theorem locks_fit (h : r.Follows P) (c : r.Counted P) (q : r.Reading P) (hb : Ba
     rcases Nat.lt_or_ge m j with hmj | hjm
     · rcases Nat.lt_or_ge j e with hje | hej
       · exact ⟨m, hsm, hmj.le, by omega, O.before m le_rfl⟩
-      · exact ⟨j, hsj, le_rfl, by omega, O.after j hej⟩
+      · exact ⟨j, hsj, le_rfl, by omega, hg j hej (by omega)⟩
     · exact ⟨j, hsj, le_rfl, by omega, O.before j hjm⟩
   · have f := follow0 h c q (Steady.resting hS) hb (s+1) (fun i _ => O.before i (by omega))
     exact both h c (O.before (s+1) (by omega)) (f s (by omega) hC) (f j (by omega) hj)
 
 theorem outage_core (h : r.Follows P) (c : r.Counted P) (q : r.Reading P) (hb : Balloting P.ballot) {k : Nat} (hk : life ≤ k) (hS : r.Steady P k)
     (ha : r.Covered P k life) {m e s : Nat} {C : B} (O : (r.outcome P).Outage k life m e) (hsm : s + k + 1 ≤ m) (hC : r.Found s C) :
-    (∀ s' > s, (r.outcome P).AllVoteFor s' C) ∧ (∀ t w, ∀ X ∈ r.locks P w t, OneChain C X) ∧
+    (∀ s' > s, (∀ i, e ≤ i → i < s' → r.Good P.size i) → (r.outcome P).AllVoteFor s' C) ∧ (∀ t, (∀ i, e ≤ i → i < t → r.Good P.size i) → ∀ t' ≤ t + 1, ∀ w, ∀ X ∈ r.locks P w t', OneChain C X) ∧
       ∀ w, (∀ i, m ≤ i + k → i ≤ m → w ∈ r.awake i) → ∀ s', m + 2 ≤ s' → s' ≤ e → ∃ X ∈ r.locks P w s', C ≤ X := by
   have h0 := O.short
   have early : ∀ i, s < i → i ≤ m + 1 → (r.outcome P).AllVoteFor i C := fun i h1 h2 =>
     follow0 h c q (Steady.resting hS) hb i (fun i' h => O.before i' (by omega)) s h1 hC
-  have fit : ∀ t, (∀ i, s < i → i < t → (r.outcome P).AllVoteFor i C) → ∀ t' ≤ t + 1, ∀ x, ∀ X ∈ r.locks P x t', OneChain C X :=
-    fun t hw => locks_fit h c q hb hk hS O (by omega) hC hw
+  have fit : ∀ t, (∀ i, e ≤ i → i < t → r.Good P.size i) → (∀ i, s < i → i < t → (r.outcome P).AllVoteFor i C) → ∀ t' ≤ t + 1, ∀ x, ∀ X ∈ r.locks P x t', OneChain C X :=
+    fun t hg hw => locks_fit h c q hb hk hS O (by omega) hC hg hw
   have armed : ∀ w, (∀ i, m ≤ i + k → i ≤ m → w ∈ r.awake i) → ∀ s', m + 2 ≤ s' → s' ≤ e → (∀ i, s < i → i < s' → (r.outcome P).AllVoteFor i C) → ∃ X ∈ r.locks P w s', C ≤ X := by
     intro w hw s' h1 h2 hall
     obtain ⟨t, rfl⟩ : ∃ t, s' = t + 1 := ⟨s' - 1, by omega⟩
-    refine ha w m C ⟨by omega, fun i h3 h4 => ?_⟩ t (by omega) (by omega) (fun i a b => hall i (by omega) (by omega)) fun x t' ht' => fit (t+1) hall t' (by omega) x
+    refine ha w m C ⟨by omega, fun i h3 h4 => ?_⟩ t (by omega) (by omega) (fun i a b => hall i (by omega) (by omega)) fun x t' ht' => fit (t+1) (fun i a b => by omega) hall t' (by omega) x
     have hwi := hw i (by omega) h3
     exact q.complete i w hwi C (c.all i C (O.before i h3) (early i (by omega) (by omega)) w hwi w 6 _ _ le_rfl le_rfl)
-      (q.isClear _ _ fun x t' ht' => fit i (fun i' a b => early i' a (by omega)) t' (by omega) x)
-  have all : ∀ s' > s, (r.outcome P).AllVoteFor s' C := by
-    intro s' hs'
+      (q.isClear _ _ fun x t' ht' => fit i (fun i' a b => by omega) (fun i' a b => early i' a (by omega)) t' (by omega) x)
+  have all : ∀ s' > s, (∀ i, e ≤ i → i < s' → r.Good P.size i) → (r.outcome P).AllVoteFor s' C := by
+    intro s' hs' hg
     induction s' using Nat.strong_induction_on with
     | _ s' ih =>
     rcases Nat.lt_or_ge (m + 1) s' with hm | hm
     swap; · exact early s' hs' hm
     obtain ⟨t, rfl⟩ : ∃ t, s' = t + 1 := ⟨s' - 1, by omega⟩
-    have ih' : ∀ i, s < i → i < t + 1 → (r.outcome P).AllVoteFor i C := fun i h1 h2 => ih i h2 h1
+    have ih' : ∀ i, s < i → i < t + 1 → (r.outcome P).AllVoteFor i C := fun i h1 h2 => ih i h2 h1 fun i' a b => hg i' a (by omega)
     intro w hw
     rcases Nat.lt_or_ge e (t + 1) with he | he
-    · exact vote_majority h q hb hw (maj_next h c (O.after t (by omega)) (ih' t (by omega) (by omega)) (h.joined t hw)) (fit (t+1) ih' (t+1) (by omega) w)
-        (q.isClear _ _ fun x t' ht' => fit (t+1) ih' t' (by omega) x)
+    · exact vote_majority h q hb hw (maj_next h c (hg t (by omega) (by omega)) (ih' t (by omega) (by omega)) (h.joined t hw)) (fit (t+1) hg ih' (t+1) (by omega) w)
+        (q.isClear _ _ fun x t' ht' => fit (t+1) hg ih' t' (by omega) x)
     · obtain ⟨X, hX, hCX⟩ := armed w (O.stayed (t+1) (by omega) he w hw) _ (by omega) he ih'
       exact hCX.trans (vote_locks h q hb hw hX)
-  exact ⟨all, fun t w => fit t (fun i a _ => all i a) t (by omega) w, fun w hw s' h1 h2 => armed w hw s' h1 h2 fun i a _ => all i a⟩
+  exact ⟨all, fun t hg => fit t hg fun i a b => all i a fun i' a' b' => hg i' a' (by omega), fun w hw s' h1 h2 => armed w hw s' h1 h2 fun i a b => all i a fun i' a' b' => by omega⟩
 
 theorem outageWorks : OutageWorks := by
   intro V B _ _ P r k life hk q c hS ha hb h m e v s C O hsm hC
   obtain ⟨⟨R, hR, hCR⟩, -⟩ := hC
   obtain ⟨all, fine, armed⟩ := outage_core h c q hb hk hS ha O hsm ⟨v, R, hR, hCR⟩
   have h0 := O.short
-  refine ⟨all, fun s' hs' w hw => ⟨q.complete s' w hw C (c.all s' C (O.after s' hs') (all s' (by omega)) w hw w 6 _ _ le_rfl le_rfl)
-    (q.isClear _ _ fun x t' _ => fine t' x), fine _ w⟩, fun w hw s' h1 h2 D hD => ?_⟩
+  refine ⟨fun s' hs' hg => all _ (by omega) fun i h1 h2 => hg i h1 (by omega), fun s' hs' hg w hw => ?_, fun w hw s' h1 h2 D hD => ?_⟩
+  · have fit := fine s' fun i h1 h2 => hg i h1 h2.le
+    exact ⟨q.complete s' w hw C (c.all s' C (hg s' hs' le_rfl) (all s' (by omega) fun i h1 h2 => hg i h1 h2.le) w hw w 6 _ _ le_rfl le_rfl)
+      (q.isClear _ _ fun x t' ht' => fit t' (by omega) x), fit _ le_rfl w⟩
   obtain ⟨X, hX, hCX⟩ := armed w hw (s'+1) (by omega) (by omega)
   exact one_down h.tree (Or.inl le_rfl : OneChain X X) hCX le_rfl |>.elim (fun hc => (hD.2 X hX).elim (fun h1 => h.tree _ _ X hCX h1) fun h1 => Or.inl (hCX.trans h1))
     fun hc => (hD.2 X hX).elim (fun h1 => h.tree _ _ X hCX h1) fun h1 => Or.inl (hCX.trans h1)
 
 theorem locksStay : LocksStay := by
-  intro V B _ _ P r k life hk q c hS ha hb h m e v s C O hsm ⟨⟨R, hR, hCR⟩, _⟩ u t
-  exact (outage_core h c q hb hk hS ha O hsm ⟨v, R, hR, hCR⟩).2.1 t u
+  intro V B _ _ P r k life hk q c hS ha hb h m e v s C O hsm ⟨⟨R, hR, hCR⟩, _⟩ s' hg u t ht
+  exact (outage_core h c q hb hk hS ha O hsm ⟨v, R, hR, hCR⟩).2.1 s' (fun i h1 h2 => hg i h1 h2.le) t ht u
 
 theorem majorityReads : MajorityReads := by
   intro V B _ _ P r hP c h

@@ -25,7 +25,7 @@ theorem claims (h : ChainWorks) (hn : NumbersCount) (hl : SlowLocks) (hf : SlowF
   exact {
     heads := hE V B _ rank known _ _ r hi hk l.together l.resting
     safe := fun g _ => (s g).1
-    live := fun g _ _ s' p Q h3 h4 => (s g).2 s' p Q h3 h4 (b2 _) (a s')
+    live := fun g _ s' p Q h3 h4 h5 _ => (s g).2 s' p Q h3 h4 h5 (b2 _) (a s')
     survives := fun _ => h.outage V B P r k k le_rfl q c (l.steady k (hf V B P r k q c hr))
       (l.covered k k l3 (m2 r P)) b1 hr }
 

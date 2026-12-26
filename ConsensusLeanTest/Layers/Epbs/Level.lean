@@ -41,15 +41,16 @@ def SamePayloads (has : Nat → V → Set B) (s : Nat) : Prop := ∀ v w, has s 
 /-- **A payload gets in**: if the block of a sole honest proposer of slot `s + 1` has its payload
 revealed to everybody before the votes of slot `s + 2`, every awake node confirms it there. -/
 def PayloadIn (r : Run V (Place onPayload)) (k : Nat) (has : Nat → V → Set B) : Prop :=
-  ∀ g s p Q a, (r.outcome (goldilocks k has)).Settled k g s → r.OnlyLeader s p Q →
+  ∀ g s p Q a, (r.outcome (goldilocks k has)).Settled k g s →
+    (r.outcome (goldilocks k has)).GoodFrom s (s + 2) → r.OnlyLeader s p Q →
     Q.block = ⟨a, false⟩ → SamePayloads has (s + 1) → (∀ v, a ∈ has (s + 2) v) →
       ∀ v ∈ r.awake (s + 2), r.Confirms (goldilocks k has) v (s + 2) ⟨a, true⟩
 
 /-- **What is claimed.** A confirmed payload is safe and survives an outage like any other place.
-The chain is live if nodes agree on which payloads came, and payloads get in. -/
+The chain is live in the slots in which nodes agree on which payloads came, and payloads get in. -/
 def Claims (V B : Type) [PartialOrder B] [OrderBot B] (onPayload : B → Prop) (k : Nat) : Prop :=
   ∀ (has : Nat → V → Set B) (r : Run V (Place onPayload)), r.Follows (goldilocks k has) →
-    (r.outcome (goldilocks k has)).Guarantees k k (progress := ∀ s, SamePayloads has s) ∧
+    (r.outcome (goldilocks k has)).Guarantees k k (progress := SamePayloads has) ∧
       PayloadIn r k has
 
 end Consensus.Layers.Epbs

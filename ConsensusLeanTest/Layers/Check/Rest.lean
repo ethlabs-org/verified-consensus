@@ -251,20 +251,19 @@ end Node
 
 open Epbs in
 theorem Epbs.payloadsGetIn : PayloadsGetIn := by
-  intro V B _ _ _ onPayload k has r q pl h c hl hr g s p Q a hs ho hQ hsame hrev v hv
+  intro V B _ _ _ onPayload k has r q pl h c hl hr g s p Q a hs hgs ho hQ hsame hrev v hv
   obtain ⟨hb, hsm⟩ := payloadBallot_ok V B onPayload has
   obtain ⟨q', p', ha⟩ := majorityReads V _ (goldilocks k has) r rfl c h
-  have hg0 := hs.2.1
-  have g0 : r.Good (goldilocks k has).size s := hs.1 s hg0
-  have g1 : r.Good (goldilocks k has).size (s + 1) := hs.1 (s + 1) (by omega)
-  have g2 : r.Good (goldilocks k has).size (s + 2) := hs.1 (s + 2) (by omega)
-  have L := locks_followed (P := goldilocks k has) h c pl hl hr hb hs
-  have ex := exact_vote (P := goldilocks k has) h c q' hb g0 (ha s) (fun w S X hX => L s le_rfl w S X hX) (plain_floor p' s) (fun _ _ => p'.clear _ _) ho (hsm (s + 1) hsame)
+  have g0 : r.Good (goldilocks k has).size s := hs.1 s hs.2.1 le_rfl
+  have g1 : r.Good (goldilocks k has).size (s + 1) := hgs (s + 1) (by omega) (by omega)
+  have g2 : r.Good (goldilocks k has).size (s + 2) := hgs (s + 2) (by omega) le_rfl
+  have L := fun t ht => locks_followed (P := goldilocks k has) (g := g) (s := t) h c pl hl hr hb ht
+  have ex := exact_vote (P := goldilocks k has) h c q' hb g0 (ha s) (fun w S X hX => L s hs w S X hX) (plain_floor p' s) (fun _ _ => p'.clear _ _) ho (hsm (s + 1) hsame)
   have some1 : (r.voters (s + 1)).Nonempty :=
     Set.nonempty_of_ncard_ne_zero (Nat.ne_of_gt ((Nat.zero_le _).trans_lt g1.majority))
   obtain ⟨x, hx⟩ := some1
   have locks1 : ∀ w, ∀ X ∈ r.locks (goldilocks k has) w (s + 2), X ≤ Q.block := fun w X hX =>
-    (L (s + 1) (by omega) w _ X hX x hx).trans (ex x hx).le
+    (L (s + 1) (settled_next hs g1) w _ X hX x hx).trans (ex x hx).le
   have all1 : (r.outcome (goldilocks k has)).AllVoteFor (s + 1) Q.block := fun w hw => (ex w hw).ge
   have all2 : (r.outcome (goldilocks k has)).AllVoteFor (s + 2) ⟨a, true⟩ := by
     intro w hw
@@ -302,7 +301,7 @@ theorem Epbs.payloadsGetIn : PayloadsGetIn := by
     · exact (hX.trans hw).ge
   refine ⟨q.complete (s + 2) v hv _ (c.all (s + 2) _ g2 all2 v hv v 6 _ _ le_rfl le_rfl) (pl.clear _ _), fun X hX => ?_⟩
   exact c.one (s + 2) _ _ _ (c.all (s + 2) _ g2 all2 v hv v 2 _ _ le_rfl le_rfl)
-    (c.all (s + 2) _ g2 (L (s + 2) (by omega) v _ X hX) v hv v 2 _ _ le_rfl le_rfl)
+    (c.all (s + 2) _ g2 (L (s + 2) (settled_next (settled_next hs g1) g2) v _ X hX) v hv v 2 _ _ le_rfl le_rfl)
 
 end Consensus.Layers
 end

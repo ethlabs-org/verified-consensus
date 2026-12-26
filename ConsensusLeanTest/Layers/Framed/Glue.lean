@@ -38,15 +38,16 @@ theorem locks_finite {P : Parts V B} {r : Run V B}
   · exact Or.inl h
   · exact Or.inr (Set.mem_biUnion hj (Set.mem_iUnion.2 ⟨u, hu⟩))
 
-/-- If no lock is ever against `C`, no finalized block on a known chain is. -/
+/-- If no lock of a slot before `n` is against `C`, no finalized block on a chain known in slot `n`
+is. -/
 theorem final_on {f : Record V B} {justified : B → Option (Nat × B)} {K : V → Nat → Known B}
     {P : Parts V B} {r : Run V B} {honest : Set V} (hf : f.Rules (twoThirds V B))
     (ht : Tied f justified K P r honest) (hq : 3 * honestᶜ.ncard < 2 * Nat.card V)
-    (law : Lawful (fun v s => (K v s).limits f) P r) {C : B}
-    (stay : ∀ u t, ∀ X ∈ r.locks P u t, OneChain C X) {u : V} {t : Nat} {b : B}
+    (law : Lawful (fun v s => (K v s).limits f) P r) {C : B} {n : Nat}
+    (stay : ∀ u, ∀ t < n, ∀ X ∈ r.locks P u t, OneChain C X) {u : V} {t : Nat} (htn : t ≤ n) {b : B}
     (hb : b ∈ (K u t).chains) {p : Nat × B} (hp : f.final b = some p) : OneChain C p.2 := by
-  have below : ∀ {x i X}, X ∈ r.locks P x i → p.2 ≤ X → OneChain C p.2 := fun hX h =>
-    (stay _ _ _ hX).elim (fun h' => hf.tree _ _ _ h' h) fun h' => Or.inr (h.trans h')
+  have below : ∀ {x i X}, i < n → X ∈ r.locks P x i → p.2 ≤ X → OneChain C p.2 := fun hi hX h =>
+    (stay _ _ hi _ hX).elim (fun h' => hf.tree _ _ _ h' h) fun h' => Or.inr (h.trans h')
   obtain ⟨x, hx, hh⟩ : ∃ x ∈ honest, (x, p) ∈ f.leaving b := by
     by_contra hn
     have h1 := Set.ncard_le_ncard (s := {x | (x, p) ∈ f.leaving b}) (t := honestᶜ)
@@ -54,11 +55,11 @@ theorem final_on {f : Record V B} {justified : B → Option (Nat × B)} {K : V �
     have h2 : 2 * Nat.card V ≤ 3 * {x | (x, p) ∈ f.leaving b}.ncard :=
       (hf.finalize b p.1 p.2 hp).2.2.2.1
     omega
-  obtain ⟨i, _, ⟨X, hX, h⟩ | h⟩ := ht.signed u t b hb p.1 p.2 x hx hh
-  · exact below hX h
-  · rcases law.root x i with h0 | ⟨y, j, _, X, hX, h1⟩
+  obtain ⟨i, hi, ⟨X, hX, h⟩ | h⟩ := ht.signed u t b hb p.1 p.2 x hx hh
+  · exact below (hi.trans_le htn) hX h
+  · rcases law.root x i with h0 | ⟨y, j, hj, X, hX, h1⟩
     · exact (le_bot_iff.1 (h.trans h0.le)) ▸ Or.inr bot_le
-    · exact below hX (h.trans h1)
+    · exact below (hj.trans (hi.trans_le htn)) hX (h.trans h1)
 
 /-- **A chain with any lock rules, whose limits come from finality.** All levels with limits get
 their claims from here. `few` is what the locks need to survive an outage. -/
@@ -85,15 +86,17 @@ theorem LimitsWork.claims (w : LimitsWork) (h : ChainWorks) {size : Nat → Set 
   have m := w.moves V B size rank Λ Φ b r hc
   have l := h.holding V B (byWalkIn size rank Φ) (Λ.within Φ) b r k hr.tree hl (m.lowers hm)
   obtain ⟨s1, s2⟩ := h.start V B P r k q c l.resting hb hr
-  have live : (r.outcome P).Live k 0 := fun s p Q h3 h4 => s2 s p Q h3 h4 (hs _) fun hL =>
-    w.agree V B size rank Φ (Λ.within Φ) b r hc below cross hr law q q1 q2 s (h3.1 s h3.2.1) hL
+  have live : (r.outcome P).Live k 0 := fun s p Q h3 h4 h5 _ => s2 s p Q h3 h4 h5 (hs _) fun hL =>
+    w.agree V B size rank Φ (Λ.within Φ) b r hc below cross hr law q q1 q2 s
+      (h3.1 s h3.2.1 le_rfl) hL
   have lasts : outages → r.Steady P k ∧ r.Covered P k k := fun ho =>
     have ⟨hF, hC, hK⟩ := hO ho q
     ⟨l.steady k hF, l.covered k k hC (m.keeps hr law hK)⟩
   have surv : outages → (r.outcome P).Survives k k := fun ho =>
     h.outage V B P r k k le_rfl q c (lasts ho).1 (lasts ho).2 hb hr
-  refine ⟨s1, surv, fun ho m' e v s C O hsm hX u t b' hb' p => final_on hf ht hq law
-    (h.stay V B P r k k le_rfl q c (lasts ho).1 (lasts ho).2 hb hr m' e v s C O hsm hX) hb',
+  refine ⟨s1, surv, fun ho m' e v s C O hsm hX n hn u t htn b' hb' p => final_on hf ht hq law
+    (fun u t h' => h.stay V B P r k k le_rfl q c (lasts ho).1 (lasts ho).2 hb hr m' e v s C O hsm hX
+      n hn u t (Nat.le_of_lt_succ h')) htn hb',
     fun few => ?_⟩
   have reach := w.reach V B f justified K P r honest hf ht few
   have hd := fun v s votes => w.heads V B size rank (Φ v (s + 1)) (P.binds r v s votes) s votes hi
@@ -102,7 +105,7 @@ theorem LimitsWork.claims (w : LimitsWork) (h : ChainWorks) {size : Nat → Set 
     heads := fun fin v s votes => (hd v s votes).1 (locks_finite fin l.resting v s votes)
       (l.together v s votes)
     safe := fun _ hg => hg.elim (fun h => h ▸ s1) False.elim
-    live := fun _ hg _ => hg.elim (fun h => h ▸ live) False.elim
+    live := fun _ hg => hg.elim (fun h => h ▸ live) False.elim
     survives := surv }, fun v s votes => (hd v s votes).2⟩
 
 theorem claims (w : LimitsWork) (h : ChainWorks) (hn : Paper.NumbersCount) (hl : Paper.SlowLocks)

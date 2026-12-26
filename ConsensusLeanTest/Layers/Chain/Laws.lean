@@ -139,8 +139,8 @@ structure Counted : Prop where
 /-- `Live`, for the slots in which voters go along with a proposer that has their head, and that
 meet a condition `agree`. -/
 def LiveIf (agree : Nat → Prop) (life g : Nat) : Prop :=
-  ∀ s p Q, (r.outcome P).Settled life g s → r.OnlyLeader s p Q → P.ballot.Smooth (s + 1) →
-    agree s → ∀ v ∈ r.awake (s + 1), r.Confirms P v (s + 1) Q.block
+  ∀ s p Q, (r.outcome P).Settled life g s → r.Good P.size (s + 1) → r.OnlyLeader s p Q →
+    P.ballot.Smooth (s + 1) → agree s → ∀ v ∈ r.awake (s + 1), r.Confirms P v (s + 1) Q.block
 
 end Run
 

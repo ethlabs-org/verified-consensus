@@ -45,10 +45,11 @@ structure Tied (f : Record V B) (justified : B → Option (Nat × B)) (K : V →
     ∃ t < s, (∃ X ∈ r.locks P u t, T ≤ X) ∨ T ≤ (K u t).root
 
 /-- **Finality never leaves the confirmed chain**, on any chain that somebody knows, also through an
-outage of fewer than `k` slots. -/
+outage of fewer than `k` slots, and after it as long as the slots are good. -/
 def FinalStays (f : Record V B) (K : V → Nat → Known B) (P : Parts V B) (r : Run V B) (k : Nat) :
     Prop := ∀ m e v s C, (r.outcome P).Outage k k m e → s + k + 1 ≤ m → r.Confirms P v s C →
-  ∀ u t, ∀ b ∈ (K u t).chains, ∀ p, f.final b = some p → OneChain C p.2
+  ∀ n, (r.outcome P).GoodFrom e n → ∀ u, ∀ t ≤ n + 2, ∀ b ∈ (K u t).chains, ∀ p,
+    f.final b = some p → OneChain C p.2
 
 /-- **A head is a block where it may stop.** -/
 def HeadsStop (Φ : V → Nat → Limits B) (P : Parts V B) (r : Run V B) : Prop :=

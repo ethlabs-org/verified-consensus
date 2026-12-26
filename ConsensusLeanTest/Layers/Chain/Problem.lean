@@ -49,10 +49,11 @@ def Healthy (o : Runs → Outcome V B) (r : Runs) (g : Int) : Prop :=
 run says which slots have one. -/
 def Lucky : Luck (system Rules o) Nat := fun led i _ _ => ∀ s, ∃ j ≤ i, led (s + j)
 
-/-- An outage after slot `m` and before slot `e`. The time `T` is at least `k + 1` slots earlier. -/
+/-- An outage after slot `m` and before slot `e`, with good slots after it. The time `T` is at least
+`k + 1` slots earlier. -/
 def Out (o : Runs → Outcome V B) (k life : Nat) (r : Runs) (T b₀ b₁ : Int) : Prop :=
-  ∃ m e : Nat, (o r).Outage k life m e ∧ T + 4 * (k + 1) ≤ 4 * m + 6 ∧ b₀ = 4 * m + 6 ∧
-    b₁ = 4 * e + 6
+  ∃ m e : Nat, (o r).Outage k life m e ∧ (∀ i ≥ e, (o r).good i) ∧
+    T + 4 * (k + 1) ≤ 4 * m + 6 ∧ b₀ = 4 * m + 6 ∧ b₁ = 4 * e + 6
 
 /-- How fast the chain is. -/
 def pace (life : Nat) : Pace Nat := ⟨fun i => 4 * i + 12, fun _ => 8 * life + 8, 0⟩

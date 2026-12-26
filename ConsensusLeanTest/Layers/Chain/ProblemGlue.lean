@@ -37,7 +37,9 @@ theorem safe {r : Runs} {g : Nat} {t₀ : Int} (hc : Plain (o r)) (hs : (o r).Sa
       fun C hC D hD => (hs i u C (h₀ i hi) hC).2.2 j v D (h₀ j hj) hD
   · intro C hC
     rcases hij.lt_or_eq with h | rfl
-    · exact (hs i v C (h₀ i hi) hC).2.1 j h v ((slot_of (s := j) rfl) ▸ hv.2 : v ∈ (o r).awake j)
+    · have hj : t₀ ≤ 4 * j + 6 := le_trans (show t₀ ≤ 4 * i + 6 from hi) (by omega)
+      exact (hs i v C (h₀ i hi) hC).2.1 j h (h₀ j hj) v
+        ((slot_of (s := j) rfl) ▸ hv.2 : v ∈ (o r).awake j)
     · exact hC
 
 /-- Liveness in the words of the generic problem: an item is in within `i + 1` slots. -/
@@ -55,15 +57,18 @@ theorem live {r : Runs} {g i : Nat} {t₀ : Int} (hc : Plain (o r))
   obtain ⟨j, hj, p, Q, hQ⟩ := luck ((max t t₀) / 4).toNat
   set s := ((max t t₀) / 4).toNat + j with hsdef
   have hset : (o r).Settled life g s := h₀ s (by omega)
+  have good : ∀ i : Nat, s ≤ i → (o r).good i := fun i hi =>
+    (h₀ i (by omega)).1 i (hset.2.1.trans hi) le_rfl
   have hin : Q.block ∈ x := hx s p Q hQ (by omega)
   have hv' : v ∈ (o r).awake ((t' - 6) / 4).toNat := hv.2
   refine ⟨Q.block, ?_, hin⟩
   change (o r).confirms v ((t' - 6) / 4).toNat Q.block
   have hle : s + 1 ≤ ((t' - 6) / 4).toNat := by omega
   rcases hle.lt_or_eq with h | h
-  · obtain ⟨w, hw⟩ := hc.someone (s + 1) (hset.1 _ (by have := hset.2.1; omega))
-    exact (hs (s + 1) w _ (h₀ (s + 1) (by omega)) (hl s p Q hset hQ w hw)).2.1 _ h v hv'
-  · exact h ▸ hl s p Q hset hQ v (h ▸ hv')
+  · obtain ⟨w, hw⟩ := hc.someone (s + 1) (good _ (by omega))
+    have hw := hl s p Q hset (good _ (by omega)) hQ trivial w hw
+    exact (hs (s + 1) w _ (h₀ (s + 1) (by omega)) hw).2.1 _ h (h₀ _ (by omega)) v hv'
+  · exact h ▸ hl s p Q hset (good _ (by omega)) hQ trivial v (h ▸ hv')
 
 /-- **The claims of a level solve the generic problem.** -/
 theorem solves (hc : ∀ r, Rules r → Plain (o r)) (hs : ∀ r, Rules r → ∀ g, (o r).Safe life g)
@@ -74,11 +79,11 @@ theorem solves (hc : ∀ r, Rules r → Plain (o r)) (hs : ∀ r, Rules r → �
     simp [Pace.healed, System.delays, system, pace]
   have settled : ∀ r g, Healthy o r g → ∀ s : Nat, max g 0 + (8 * life + 8 : Int) ≤ 4 * s + 6 →
       (o r).Settled life ((max g 0 + 3) / 4).toNat s := fun r g h s hs =>
-    ⟨fun i hi => h i (by omega), by omega, Or.inr (by omega)⟩
+    ⟨fun i hi _ => h i (by omega), by omega, Or.inr (by omega)⟩
   refine ⟨fun f hf r hr => Or.inr ?_, fun f hf r hr => Or.inr ?_, fun f hf r hr => Or.inr ?_,
     fun f hf r hr => Or.inr ?_⟩ <;> obtain rfl := Option.some.inj hf
   · have h₀ : Sleepy o r → ∀ s : Nat, (0 : Int) ≤ 4 * s + 6 → (o r).Settled life 0 s :=
-      fun h s _ => ⟨fun i _ => h i, by omega, Or.inl rfl⟩
+      fun h s _ => ⟨fun i _ _ => h i, by omega, Or.inl rfl⟩
     exact ⟨fun h => safe (hc r hr) (hs r hr 0) (h₀ h), fun i h hL =>
       live (hc r hr) (hs r hr 0) (hl r hr 0) (h₀ h) le_rfl hL⟩
   · intro i g h _
@@ -87,12 +92,13 @@ theorem solves (hc : ∀ r, Rules r → Plain (o r)) (hs : ∀ r, Rules r → �
   · intro i g h hL
     erw [healed]
     exact live (hc r hr) (hs r hr _) (hl r hr _) (settled r g h) (by omega) hL
-  · intro T b₀ b₁ ⟨m, e, O, hT, _, he⟩ v hv t ht _ u hu C hC
+  · intro T b₀ b₁ ⟨m, e, O, hg, hT, _, he⟩ v hv t ht _ u hu C hC
     have hb : (system Rules o).delays r 0 = 0 := by simp [System.delays]
     rw [he, hb] at ht
     have h6 : (6 : Int) ≤ T := hv.1
     have l : ∀ t, ((system Rules o).shown r).last t = ((t - 6) / 4).toNat := fun _ => rfl
-    exact (ho r hr m e v _ C O (by rw [l]; omega) hC).2.1 _ (by rw [l]; omega) u hu.2
+    exact (ho r hr m e v _ C O (by rw [l]; omega) hC).2.1 _ (by rw [l]; omega)
+      (fun i hi _ => hg i hi) u hu.2
 
 end Consensus.Layers.Chain
 end

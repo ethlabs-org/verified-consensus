@@ -32,9 +32,10 @@ theorem stays {f : Record V B} {enough : B → Set V → Prop} (hf : f.Rules eno
 
 theorem agrees [OrderBot B] (h : ChainWorks) (hn : Paper.NumbersCount) (hl : Paper.SlowLocks)
     (hF : Paper.SlowFair) (ho : Paper.OneProposal) (k : Nat) : Agrees V B k := by
-  intro r f honest hr hf hlock hcard m e v s C O hs hC
+  intro r f honest n hr hf hlock hcard m e v s C O hs hC hg
   refine stays hf hlock (fun T S hS => ?_)
-    (Paper.slowStay h hl hF (hn V) (ho V B).1 r hr m e v s C O hs hC)
+    fun u t X hX => Paper.slowStay h hl hF (hn V) (ho V B).1 r hr m e v s C O hs hC n hg u t hX.2 X
+      hX.1
   by_contra hn
   have := Set.ncard_le_ncard (s := S) (t := honestᶜ) (fun x hx hh => hn ⟨x, hx, hh⟩)
     (Set.toFinite _)
