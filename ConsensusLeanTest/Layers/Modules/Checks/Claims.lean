@@ -1,10 +1,13 @@
 module
 public import ConsensusLeanTest.Layers.Modules.Checks.Finality
+public import ConsensusLeanTest.Layers.Modules.Checks.Frames
 public import ConsensusLeanTest.Layers.Modules.Checks.Nodes
 public import ConsensusLeanTest.Layers.Modules.Checks.Payloads
+public import ConsensusLeanTest.Layers.Modules.Checks.Walk
 public import ConsensusLeanTest.Layers.Modules.Level.EpbsGlue
 public import ConsensusLeanTest.Layers.Modules.Level.FastWeightedGlue
 public import ConsensusLeanTest.Layers.Modules.Level.FinalGlue
+public import ConsensusLeanTest.Layers.Modules.Level.FramedGlue
 public import ConsensusLeanTest.Layers.Modules.Level.FullGlue
 public import ConsensusLeanTest.Layers.Modules.Level.GivingUpGlue
 public import ConsensusLeanTest.Layers.Modules.Level.NodesGlue
@@ -13,6 +16,7 @@ public import ConsensusLeanTest.Layers.Modules.Level.PaperAnchor
 public import ConsensusLeanTest.Layers.Modules.Level.PaperGlue
 public import ConsensusLeanTest.Layers.Modules.Level.ShortLocksGlue
 public import ConsensusLeanTest.Layers.Modules.Level.TwoLeadersGlue
+public import ConsensusLeanTest.Layers.Modules.Level.WalkingGlue
 public import ConsensusLeanTest.Layers.Modules.Level.WeightedGlue
 
 public section
@@ -43,6 +47,11 @@ theorem e7 : NodesWeighted.Claims := NodesWeighted.claims o_start o_again o_surv
   o_fits o_steady o_coded Node.o_follows Node.o_sameLocks Node.o_good Node.o_remembers
 theorem s1 : GivingUp.Claims :=
   GivingUp.claims o_head o_start o_survives o_progress o_fits o_steady o_recovers o_once
+
+theorem d1 : Framed.Claims := Framed.claims o_start o_survives o_progress o_fits o_steady
+  o_accountable o_stays o_fromFinality o_framedHead
+theorem d2 : Walking.Claims :=
+  Walking.claims o_start o_again o_survives o_progress o_fits o_steady o_passes o_walkHead
 
 end Consensus.Layers.Modules.Checks
 end

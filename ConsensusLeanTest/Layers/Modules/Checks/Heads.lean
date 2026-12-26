@@ -21,7 +21,7 @@ namespace Consensus.Layers.Modules
 
 theorem o_head : Chain.HeadExists := by
   classical
-  intro V B _ _ _ D l hm hb hsh hf tree fin r hw v s votes
+  intro V B _ _ _ size ρ l hm hb hsh hf tree fin r hw v s votes
   have back := fun i s M (hM : M ∈ r.locks v i s) => hb r v i s M (hw v i ▸ hM)
   have shr : ∀ i s s', s' ≤ s → r.locks v i s ⊆ r.locks v i s' := fun i s s' h => by rw [hw]; exact hsh r v i s s' h
   have hlock : ∀ X Y, r.Locked v (s+1) X → r.Locked v (s+1) Y → OneChain X Y := by
@@ -29,7 +29,7 @@ theorem o_head : Chain.HeadExists := by
     rcases le_total i j with h | h
     · exact (hf r v tree back shr j _ h3 Y (hw v j ▸ hM) i h X hL).symm
     · exact hf r v tree back shr i _ h1 X (hw v i ▸ hL) j h Y hM
-  have maj : ∀ C E, Majority (D.size s) votes votes C → Majority (D.size s) votes votes E → OneChain C E := by
+  have maj : ∀ C E, Majority (size s) votes votes C → Majority (size s) votes votes E → OneChain C E := by
     intro C E hC hE
     have sub : ∀ C : B, support votes votes C ⊆ heard votes := fun _ _ ⟨⟨X, hX, _⟩, _⟩ => ⟨X, hX⟩
     obtain ⟨v, ⟨⟨X, hX, hCX⟩, hv⟩, ⟨Y, hY, hDY⟩, -⟩ : (support votes votes C ∩ support votes votes E).Nonempty := by
@@ -40,7 +40,7 @@ theorem o_head : Chain.HeadExists := by
       unfold Majority at hC hE
       omega
     exact tree _ _ X hCX (hv X Y hX hY ▸ hDY)
-  have finMaj : {C | Majority (D.size s) votes votes C}.Finite := by
+  have finMaj : {C | Majority (size s) votes votes C}.Finite := by
     refine (Set.finite_iUnion (f := fun v : V => {C | v ∈ support votes votes C}) fun v => ?_).subset fun C hC => ?_
     · by_cases hv : ∃ X, (v, X) ∈ votes
       · obtain ⟨X, hX⟩ := hv
@@ -48,11 +48,11 @@ theorem o_head : Chain.HeadExists := by
       · exact Set.finite_empty.subset fun C ⟨⟨X, hX, _⟩, _⟩ => hv ⟨X, hX⟩
     · obtain ⟨v, hv⟩ : (support votes votes C).Nonempty := by
         by_contra hn
-        have hC : Majority (D.size s) votes votes C := hC
+        have hC : Majority (size s) votes votes C := hC
         rw [Majority, Set.not_nonempty_iff_eq_empty.1 hn, (hm s).empty] at hC
         omega
       exact Set.mem_iUnion.2 ⟨v, hv⟩
-  let S : Set B := {⊥} ∪ {X | r.Locked v (s+1) X} ∪ {C | Majority (D.size s) votes votes C ∧ ∀ X, r.Locked v (s+1) X → OneChain C X}
+  let S : Set B := {⊥} ∪ {X | r.Locked v (s+1) X} ∪ {C | Majority (size s) votes votes C ∧ ∀ X, r.Locked v (s+1) X → OneChain C X}
   have hS : S.Finite := by
     refine ((Set.finite_singleton _).union ?_).union (finMaj.subset fun C hC => hC.1)
     refine ((Set.finite_Iio s).biUnion (t := fun j => {X | ∃ R, r.result v j = some R ∧ X ≤ R}) fun j _ => ?_).subset ?_

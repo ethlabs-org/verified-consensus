@@ -254,15 +254,15 @@ theorem locked_iff (r : Net V B) (v : V) (s : Nat) (hv : v ∈ r.awake s) (X : B
 theorem head_ok [Finite V] {D : Design V B} (hD : ∀ s, Measure (D.size s)) (h1 : 2 ≤ c.life) (h2 : c.life ≤ c.keep)
     (himp : c.Implements D) (hb : D.locks.Backed c.life) (hs : D.locks.Shrinks) (hf : D.locks.Fits c.life) (hk : D.locks.Rooted c.keep)
     (r : Net V B) (hr : r.Valid c) (v : V) (s n : Nat) (hv : v ∈ r.awake s) (hn : n = 4 * s + 4 ∨ n = 4 * s + 5) (votes : Votes V B) :
-    (r.chain c).Head c.restarting v s votes ((r.state c v n).head c s votes) := by
+    c.restarting.head (r.chain c) v s votes ((r.state c v n).head c s votes) := by
   let q : Run V B := { r.chain c with locks := D.locks (r.chain c) }
   have hl : ∀ X, (r.chain c).Locked v (s + 1) X ↔ q.Locked v (s + 1) X := fun X => exists_congr fun j => and_congr_right fun hj =>
     Set.ext_iff.1 (o_remembers V B c D (by omega) himp hb hk (r.chain c) (fun s v hv => keys r v s hv) v j (s + 1) hj) X
-  obtain ⟨H, hH⟩ := o_head V B D c.life hD hb hs hf hr.tree hr.finite q
+  obtain ⟨H, hH⟩ := o_head V B D.size D.locks c.life hD hb hs hf hr.tree hr.finite q
     (fun v j => (himp.locks _ v j).trans (himp.locks q v j).symm) v s votes
-  have hsz : c.restarting.size = D.size := himp.size
-  have hH : (r.chain c).Head c.restarting v s votes H := ⟨fun X hX => hH.1 X ((hl X).1 hX), fun C hC hX => hH.2 C (hsz ▸ hC) fun X h => hX X ((hl X).2 h),
-    hH.3.imp_right fun h => h.imp (hl H).2 fun h => hsz.symm ▸ h⟩
+  have hsz : c.restarting.size = D.size := (congrArg Design.size himp.simple).symm
+  have hH : c.restarting.head (r.chain c) v s votes H := ⟨fun X hX => hH.1 X ((hl X).1 hX), fun C hC hX => hH.2 C (hsz ▸ hC) fun X h => hX X ((hl X).2 h),
+    hH.3.imp_right fun h => h.imp (hl H).2 fun h => (show c.size = D.size from hsz) ▸ h⟩
   have hB : ∀ X, (r.state c v n).Bound c (s + 1) X → (r.chain c).Locked v (s + 1) X := fun X hX =>
     (locked_iff r v s hv X).2 ⟨X, (bound_eq r v s n hv hn X).1 hX, le_rfl⟩
   have hB' : ∀ X, (r.chain c).Locked v (s + 1) X → ∃ Y, (r.state c v n).Bound c (s + 1) Y ∧ X ≤ Y := fun X hX =>
@@ -338,7 +338,7 @@ theorem result_iff [Finite V] (hD : ∀ s, Measure (c.size s)) (r : Net V B) (hr
 
 theorem o_follows : Follows := by
   intro V B _ _ _ c D hD h1 h2 himp hb hs hf hk r hr
-  have hc : ∀ s, Measure (c.size s) := himp.size ▸ hD
+  have hc : ∀ s, Measure (c.size s) := fun s => by have := hD s; rwa [himp.simple] at this
   have par : ∀ s v P, (r.proposals c).received s v = some P → P.parent < P.block := by
     intro s v P hP
     change (r.state c v (4 * s + 1)).proposal = some P at hP

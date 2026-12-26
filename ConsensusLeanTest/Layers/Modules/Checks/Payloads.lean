@@ -16,11 +16,11 @@ set_option linter.unusedVariables false
 namespace Consensus.Layers.Modules
 
 theorem o_seen : Payloads.Seen := by
-  intro V B _ _ _ D l hm hb r hgood v s C hC X hXC hX0 hbX
+  intro V B _ _ _ size ρ l hm hb r hgood v s C hC X hXC hX0 hbX
   have h := r.follows
   -- a majority in a good slot contains a voter
   have some_voter : ∀ t, ∀ w ∈ r.chain.awake t, ∀ early all : Votes V B, early ⊆ all → r.chain.seen w t 2 ⊆ all → (∃ d, early ⊆ r.chain.seen w t d) →
-      ∀ Y, Majority (D.size t) early all Y → ∃ x ∈ r.chain.voters t, Y ≤ r.chain.vote t x := by
+      ∀ Y, Majority (size t) early all Y → ∃ x ∈ r.chain.voters t, Y ≤ r.chain.vote t x := by
     rintro t w hw early all he h2 ⟨d, h6⟩ Y hY
     by_contra hn
     have hs : support early all Y ⊆ r.chain.others t \ r.chain.voters t := by
@@ -36,7 +36,7 @@ theorem o_seen : Payloads.Seen := by
       ext x; exact ⟨fun ⟨a, b⟩ => (hs b).2 a, fun a => a.elim⟩
     rw [e, (hm t).empty] at a2
     have a3 := (hm t).mono _ _ (hs.trans Set.sdiff_subset)
-    have a4 := (hgood t).majority
+    have a4 : size t _ < size t _ := (hgood t).majority
     unfold Majority at hY
     omega
   have of_result : ∀ t w R, r.chain.result w t = some R → X ≤ R → ∃ x ∈ r.chain.voters t, X ≤ r.chain.vote t x := by

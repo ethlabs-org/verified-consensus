@@ -43,27 +43,9 @@ theorem o_changing : Finality.AccountableChanging := by
 theorem o_accountable : Finality.Accountable := Finality.accountable_of_changing o_changing
 
 theorem o_stays : Finality.StaysOnChain := by
-  intro V B _ _ _ D during k l hl hlk hm hS hc r h hd f hf honest hfl hcard m e v s C O hsm hC b p hp
-  have votes := (o_survives V B D during k l hl hlk hm hS hc r h hd).votes m e O s v C hsm hC
-  obtain ⟨hb, -, -, hst⟩ := hS
-  have back := fun v i s X (hL : X ∈ r.locks v i s) => hb r v i s X (h.writes v i ▸ hL)
-  have F := Run.follow hm hb h (g := 0) (fun j X => ∃ u R, r.result u j = some R ∧ X ≤ R)
-    (fun j X hX => ⟨Nat.zero_le _, hX⟩) (fun j X hX i hi v s _ _ _ Y hL => Or.inl ⟨v, (back v i s Y hL).2⟩)
-  -- all locks are on one chain with C
-  have chain : ∀ m e, r.Outage D k l m e → ∀ s C, s + 1 ≤ m → ∀ j, (∀ i, s < i → i ≤ max j (s + 1) → r.AllVoteFor i C) →
-      ∀ v s', ∀ X ∈ r.locks v j s', OneChain C X := by
-    intro m e O s C hsm j hall v s' L hL
-    have h1 := O.short
-    rcases Nat.lt_or_ge s j with hsj | hjs
-    · refine hst r h hd s j C (fun i h2 h3 => hall i h2 (by omega)) ?_ v s' L (h.writes v j ▸ hL)
-      rcases Nat.lt_or_ge j m with hjm | hmj
-      · exact ⟨j, hsj, le_rfl, by omega, O.before j hjm.le⟩
-      · rcases Nat.lt_or_ge j e with hje | hej
-        · exact ⟨m, by omega, hmj, by omega, O.before m le_rfl⟩
-        · exact ⟨j, hsj, le_rfl, by omega, O.after j hej⟩
-    · obtain ⟨w, hw⟩ := (O.before (s + 1) hsm).voter hm
-      exact h.tree _ _ _ (hall (s + 1) (by omega) (by omega) w hw)
-        (F (s + 1) (fun i _ hi => O.before i (by omega)) j _ ⟨v, (back v j s' L hL).2⟩ (by omega) w hw)
+  intro V B _ _ _ D during k l hl hlk hm hS hc r h hd ρ f hf honest hfl hcard m e v s C O hsm hC b p hp
+  have votes := (o_survives V B D during k l hl hlk hm hS hc r h hd ρ).votes m e O s v C hsm hC
+  have chain := lock_chain hl hlk hm hS h hd ρ O (s := s) (C := C) (by omega)
   have hq := (hf.finalize b p.1 p.2 hp).2.2.2.1
   obtain ⟨u, hu, huh⟩ : ∃ u, (u, p) ∈ f.leaving b ∧ u ∈ honest := by
     by_contra hn
@@ -73,6 +55,6 @@ theorem o_stays : Finality.StaysOnChain := by
     change 2 * Nat.card V ≤ 3 * {v | (v, p) ∈ f.leaving b}.ncard at hq
     omega
   obtain ⟨t, j, h1, hX⟩ := hfl b p.1 p.2 u huh hu
-  exact chain m e O s C (by omega) j (fun i h3 _ => votes i h3) u t _ hX
+  exact chain j (fun i h3 _ => votes i h3) u t _ hX
 
 end Consensus.Layers.Modules

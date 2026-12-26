@@ -176,10 +176,12 @@ public import ConsensusLeanTest.Layers.Modules.Chain.Terms
 public import ConsensusLeanTest.Layers.Modules.Checks.Chain
 public import ConsensusLeanTest.Layers.Modules.Checks.Claims
 public import ConsensusLeanTest.Layers.Modules.Checks.Finality
+public import ConsensusLeanTest.Layers.Modules.Checks.Frames
 public import ConsensusLeanTest.Layers.Modules.Checks.Heads
 public import ConsensusLeanTest.Layers.Modules.Checks.Nodes
 public import ConsensusLeanTest.Layers.Modules.Checks.Payloads
 public import ConsensusLeanTest.Layers.Modules.Checks.Restarts
+public import ConsensusLeanTest.Layers.Modules.Checks.Walk
 public import ConsensusLeanTest.Layers.Modules.Feature.ChangingSet
 public import ConsensusLeanTest.Layers.Modules.Feature.ChangingSetGlue
 public import ConsensusLeanTest.Layers.Modules.Feature.ChangingSetObligations
