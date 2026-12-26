@@ -5,6 +5,8 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.NoColl
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Run
 import ConsensusLean.ProtocolBlocks.Lemmas.Common.Order
 import ConsensusLean.ProtocolBlocks.Lemmas.Common.Tree
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Invariants
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Certificates
 import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Chains
 import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Invariant
 import ConsensusLean.ProtocolBlocks.Lemmas.Growing.Compose.Trees
@@ -17,6 +19,10 @@ The store of a node that is honest is one that today's handlers reach (`reachabl
 blocks of all these stores a root names one block (`coherent`). So `Below` is an order (`ordered`),
 which is ancestry in any store that has the upper block (`below_iff`), and all stores agree on the
 chain state of a block (`chain_eq`).
+
+In such a store today's library gives the quorums behind each height that a chain left, justified or
+finalized (`FGParams.Certified`), and says that a prefix of a held chain is held (`held_prefix`).
+`blocksValid` reads this as facts about names.
 
 A name of a block that no honest node held has only itself and genesis below it, and the chain state
 of genesis (`Unknown`). -/
@@ -178,5 +184,196 @@ theorem ordered (hc : Clean S rho) : Ordered S rho hn where
       · exact h
       · exact (below_genesis hc hba).symm
 
+/-! ## Votes on a chain -/
+
+section Votes
+
+variable {st : Store (params (E := E) S hn).toParams (AC.Payload _)} {b : Name S rho hn}
+  {B : Blk (params (E := E) S hn)}
+
+private theorem Good.onChain (hc : Clean S rho) (hs : Good S rho hn st) (hB : B ∈ st.tree)
+    (e : B.root = b.root) {c : List (FG.FGBlock (params (E := E) S hn).n)}
+    (hp : c <+: (st.σ B.root).chain) {x : FG.Att (Fintype.card V)}
+    (hx : x ∈ (params (E := E) S hn).toParams.fg.chainAtts c) : x ∈ onChain S rho hn b := by
+  obtain ⟨Y, hY, hYB, hx⟩ := held_prefixAtts hs.reachable hB hp hx
+  exact ⟨⟨Y.root⟩, Y, (hs.below hc hB e).2 ⟨Y, hY, rfl, hYB⟩, ⟨hs.sub hY, rfl⟩, hx⟩
+
+/-- Today's quorum is two thirds of all validators. -/
+private theorem passes (hc : Clean S rho) {c : List (FG.FGBlock (params (E := E) S hn).n)}
+    {Q : Finset (Fin (Fintype.card V))} (hQ : (params (E := E) S hn).toParams.fg.quorum.On c Q)
+    {votes : Set (V × Nat × Name S rho hn)} {p : Nat × Name S rho hn}
+    (hv : ∀ v ∈ Q, (rho.key v, p) ∈ votes) :
+    Finality.Record.Passed (Finality.twoThirds V (Name S rho hn)) votes p := by
+  have hq : (params (E := E) S hn).toParams.fg.quorum = .stock _ _ := hc.quorum.quorum_eq _
+  rw [hq] at hQ
+  have h1 : (2 * Fintype.card V + 2) / 3 ≤ Q.card := of_decide_eq_true hQ
+  have h2 : Q.card ≤ {v | (v, p) ∈ votes}.ncard := by
+    rw [← Set.ncard_coe_finset]
+    exact Set.ncard_le_ncard_of_injOn rho.key hv rho.key.injective.injOn (Set.toFinite _)
+  change 2 * Nat.card V ≤ 3 * _
+  rw [Nat.card_eq_fintype_card]
+  omega
+
+/-- If signers `Q` made the chain of `b` leave height `j` with root `x`, then `x` names a block
+below `b` of this height, and two thirds voted to leave the height with it. -/
+private theorem Good.left (hc : Clean S rho) (hs : Good S rho hn st) (hB : B ∈ st.tree)
+    (e : B.root = b.root) {d : List (FG.FGBlock (params (E := E) S hn).n)}
+    {D : FG.FGBlock (params (E := E) S hn).n} {j x : Nat} {Q : Finset (Fin (Fintype.card V))}
+    (hd : d ++ [D] <+: (st.σ B.root).chain)
+    (hQ : (params (E := E) S hn).toParams.fg.LeavesBy d D j x Q)
+    (hv : ∀ v ∈ Q, ∃ a ∈ (params (E := E) S hn).toParams.fg.chainAtts (d ++ [D]),
+      a.val = v ∧ a.h = j ∧ a.T = x) :
+    Below S rho hn ⟨x⟩ b ∧ (text S rho hn).record.height ⟨x⟩ = j ∧
+      Finality.Record.Passed (Finality.twoThirds V (Name S rho hn))
+        ((text S rho hn).record.leaving b) (j, ⟨x⟩) := by
+  obtain ⟨τ, hτ, hq, rfl, rfl⟩ : ∃ τ, (params (E := E) S hn).toParams.fg.chainState d = some τ ∧
+      (params (E := E) S hn).toParams.fg.quorum.On (d ++ [D]) Q ∧ τ.h = j ∧ τ.Th = x := by
+    rcases hQ with ⟨τ, _, h, _, hQ, e₁, e₂, _⟩ | ⟨τ, _, h, _, hQ, e₁, e₂, _⟩ <;>
+      exact ⟨τ, h, hQ, e₁, e₂⟩
+  obtain ⟨A, hA, C, hC, hp, -, hCB, rfl⟩ := held_prefix hs.reachable hB hd
+  obtain rfl := Option.some.inj ((held_certified hs.reachable hA).1.symm.trans hτ)
+  obtain ⟨⟨T, hT, hTr, hTA, hTh, -⟩, -⟩ := entry_state_of_source _ _ _ _ hs.reachable _ hA
+  refine ⟨(hs.below hc hB e).2 ⟨T, hT, hTr, (hTA.tail ⟨hA, hC, hp⟩).trans hCB⟩,
+    (congrArg _ (hs.state hc hT hTr)).trans hTh, passes hc hq fun v hvQ => ?_⟩
+  obtain ⟨a, ha, rfl, h2, h3⟩ := hv v hvQ
+  exact ⟨a, hs.onChain hc hB e hd ha, by rw [h2, h3]⟩
+
+private theorem Good.certified (hs : Good S rho hn st) (hB : B ∈ st.tree) :
+    (params (E := E) S hn).toParams.fg.Certified (st.σ B.root).chain (st.σ B.root) :=
+  (held_certified hs.reachable hB).2
+
+end Votes
+
+/-! ## All together -/
+
+omit [DecidableEq V] in
+private theorem pair_eq {n k r : Nat} {T : Name S rho hn}
+    (h : (if 0 < n then some (n, (⟨r⟩ : Name S rho hn)) else none) = some (k, T)) :
+    0 < n ∧ n = k ∧ ⟨r⟩ = T := by
+  split_ifs at h with h0
+  cases h
+  exact ⟨h0, rfl, rfl⟩
+
+/-- **Names form a valid tree.** -/
+theorem blocksValid : BlocksValid S rho hn := by
+  intro hc
+  let o := ordered (hn := hn) hc
+  refine ⟨o, ⟨?_, ?_, ?_⟩, ?_, ?_, fun _ _ => Name.ext, ?_, ⟨?_, ?_⟩, ?_⟩
+  · -- one chain
+    intro a b c hac hbc
+    rcases known_or hc c with ⟨st, hs, C, hC, e⟩ | hu
+    · obtain ⟨A, hA, eA, h1⟩ := (hs.below hc hC e).1 hac
+      obtain ⟨B, hB, eB, h2⟩ := (hs.below hc hC e).1 hbc
+      exact (Anc.total (accepted_tree _ _ _ _ hs.reachable).2.1 h1 h2).imp
+        (fun h => (hs.below hc hB eB).2 ⟨A, hA, eA, h⟩)
+        (fun h => (hs.below hc hA eA).2 ⟨B, hB, eB, h⟩)
+    · rcases hu.below hac with rfl | rfl
+      · exact .inr hbc
+      · exact .inl (.inr (.inl rfl))
+  · -- leaving a height
+    intro b j h1 h2
+    change j < (chain S rho hn b).h at h2
+    rcases known_or hc b with ⟨st, hs, B, hB, e⟩ | hu
+    · rw [hs.state hc hB e] at h2
+      obtain ⟨d, D, x, Q, hd, hQ, -, hv⟩ := (hs.certified hB).leaves j h1 h2
+      exact ⟨⟨x⟩, hs.left hc hB e hd hQ hv⟩
+    · rw [hu.chain] at h2
+      exact absurd (h1.trans_lt h2) (lt_irrefl 1)
+  · -- finalizing
+    intro b j T hp
+    obtain ⟨h0, rfl, rfl⟩ := pair_eq hp
+    rcases known_or hc b with ⟨st, hs, B, hB, e⟩ | hu
+    · have hσ := hs.state hc hB e
+      change 1 ≤ _ ∧ _ < (chain S rho hn b).h ∧ _
+      rw [hσ] at h0 ⊢
+      obtain ⟨d, D, Q, hd, hQ, hv⟩ := (hs.certified hB).final_justified h0
+      obtain ⟨h1, -, h2⟩ := hs.left hc hB e hd (Or.inl hQ) fun v hvQ =>
+        (hv v hvQ).imp fun _ h => ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1⟩
+      obtain ⟨-, i1, i2, -⟩ := FG.chain_invariants _ _ _ (held_certified hs.reachable hB).1
+      obtain ⟨d', D', Q', hd', ⟨_, _, _, _, hQ', _⟩, hv'⟩ := (hs.certified hB).final h0
+      refine ⟨h0, i1.trans_lt i2, h1, h2, passes hc hQ' fun v hvQ => ?_⟩
+      obtain ⟨a, ha, rfl, h5⟩ := hv' v hvQ
+      exact ⟨a, hs.onChain hc hB e hd' ha, _, h5, rfl⟩
+    · rw [hu.chain] at h0
+      exact absurd h0 (lt_irrefl 0)
+  · -- heights grow
+    intro a b hab
+    change (chain S rho hn a).h ≤ (chain S rho hn b).h
+    rcases known_or hc b with ⟨st, hs, B, hB, e⟩ | hu
+    · obtain ⟨A, hA, eA, h⟩ := (hs.below hc hB e).1 hab
+      rw [hs.state hc hA eA, hs.state hc hB e]
+      exact Goldilocks.Healing.h_le_of_store_anc hs.reachable h
+    · rcases hu.below hab with rfl | rfl
+      · exact le_rfl
+      · rw [hu.chain]
+        rcases known_or hc (⟨S.genesisRoot⟩ : Name S rho hn) with ⟨st, hs, G, hG, e⟩ | hg
+        · rw [hs.state hc hG e, e]
+          exact (congrArg FG.ChainState.h hs.reachable.σ_genesis).le
+        · rw [hg.chain]
+  · -- justified pairs
+    intro b j T hp
+    obtain ⟨h0, rfl, rfl⟩ := pair_eq hp
+    rcases known_or hc b with ⟨st, hs, B, hB, e⟩ | hu
+    · rw [hs.state hc hB e] at h0 ⊢
+      obtain ⟨d, D, Q, hd, hQ, hv⟩ := (hs.certified hB).justified h0
+      exact hs.left hc hB e hd (Or.inl hQ) fun v hvQ =>
+        (hv v hvQ).imp fun _ h => ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1⟩
+    · rw [hu.chain] at h0
+      exact absurd h0 (lt_irrefl 0)
+  · -- finitely many ancestors
+    intro b
+    rcases known_or hc b with ⟨st, hs, B, hB, e⟩ | hu
+    · refine ((accepted_tree _ _ _ _ hs.reachable).1.image
+        fun A => (⟨A.root⟩ : Name S rho hn)).subset fun a ha => ?_
+      obtain ⟨A, hA, eA, -⟩ := (hs.below hc hB e).1 ha
+      exact ⟨A, hA, Name.ext eA⟩
+    · exact (Set.toFinite {b, ⟨S.genesisRoot⟩}).subset fun a ha => hu.below ha
+  · -- no votes on genesis
+    refine Set.eq_empty_of_forall_notMem ?_
+    rintro _ ⟨x, ⟨a, A, ha, ⟨hA, e⟩, hx⟩, -⟩
+    obtain ⟨st, hs, hA⟩ := store hc hA
+    rw [below_genesis hc ha] at e
+    rw [hs.genesis hc hA e] at hx
+    cases hx
+  · -- the slot of genesis
+    classical
+    change (if h : _ then _ else _) = 0
+    split_ifs with h
+    · obtain ⟨st, hs, hA⟩ := store hc h.choose_spec.1
+      rw [hs.genesis hc hA h.choose_spec.2]
+      rfl
+    · rfl
+  · -- parents
+    intro b hb
+    have hne : b.root ≠ S.genesisRoot := fun e => hb (Name.ext e)
+    change (proposal S rho hn b).block = b ∧ (proposal S rho hn b).parent < b
+    unfold proposal
+    split_ifs with h
+    · refine ⟨rfl, ?_⟩
+      obtain ⟨hA, e⟩ := h.choose_spec
+      generalize h.choose = A at hA e ⊢
+      obtain ⟨st, hs, hA⟩ := store hc hA
+      obtain ⟨-, ht, -, hall⟩ := accepted_tree _ _ _ _ hs.reachable
+      rcases (hall A hA).cases_tail with hg | ⟨P, -, hPA⟩
+      · exact absurd (e.symm.trans (congrArg Block.root hg)) hne
+      refine lt_of_le_of_ne ((hs.below hc hA e).2 ⟨P, hPA.1, ?_, .single hPA⟩) fun he => ?_
+      · change _ = A.parent.getD _
+        rw [hPA.2.2]
+        rfl
+      · have he : P.root = A.root := by
+          have := congrArg Name.root he
+          change A.parent.getD _ = _ at this
+          rw [hPA.2.2] at this
+          exact this.trans e.symm
+        obtain rfl := ht.1 hPA.1 hA he
+        exact lt_irrefl _ (ht.2 _ hA _ hA hPA.2.2)
+    · exact ⟨rfl, lt_of_le_of_ne (.inr (.inl rfl)) fun he => hne (congrArg Name.root he).symm⟩
+
 end Consensus.Layers.Slots.TodayRun
+
+set_option linter.style.whitespace false
+set_option linter.style.longLine false
+
+/-- info: 'Consensus.Layers.Slots.TodayRun.blocksValid' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Consensus.Layers.Slots.TodayRun.blocksValid
 end
