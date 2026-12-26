@@ -23,7 +23,8 @@ about the protocol, and says so. The families are independent of each other:
 | Finality gadget | heights, quorums that meet | fixed or changing validator sets |
 | Longest chain, rounds with quorums | see `Neutral/` | a longest-chain protocol and Simplex, both with their claims proved; they show that the problem layer does not favour Goldilocks |
 
-A protocol that confirms before the end of a slot, or votes twice in a slot, may need a family of its own. It reuses the
+Optimistic confirmation, which confirms before the end of a slot, is a part of the voting chain: its locks act early and
+then join the others (`layers/OPTIMISTIC.md`). A protocol that votes twice in a slot may need a family of its own. It reuses the
 problem layer, the votes and the finality gadget. Nobody should bend the voting chain to hold it.
 
 ## Parts, levels and steps
@@ -85,18 +86,22 @@ with double voters. It is written as a list of parts, and no rule restates two p
 **Stop and rethink** if this needs the conclusion as an assumption, excludes such a run, or needs a stronger premise than
 today's certified statement.
 
-**State of the gate.** `Combined/Today` and its two runs are proved. It is not passed yet: two readings of today's rules put
-some of today's runs outside the level.
+**State of the gate.** `Combined/Today`, its two runs and recovery are proved. An outside comparison with today's
+specification, rule by rule, found four readings that put some of today's runs outside the level. The gate is not passed
+until they are fixed:
 
-- A vote whose block the node lacks counts as heard and supports nothing today. The level asks that the node has the block of
-  every vote.
-- Today a node reads its limits anew when it proposes, votes and counts. The level has one set of limits per slot.
+- With no majority a node writes down no result and no lock today. The level takes the root as the result.
+- A vote counts for or against a block only if its own block extends the node's current root.
+- The count moves old and new locks back by the limits only if there is a result.
+- A node may vote or propose and then sleep before the count.
+
+Left out on purpose: weights, and optimistic confirmation, which is stated and not proved.
 
 Recovery inside the limits of finality is proved from the moment when the chain is renewed (`Combined/TodayRecovery`). That
 this moment comes in a healthy run is a theorem of today's library, and the link to it is open (`layers/RENEWAL.md`).
 
 ## Then
 
-In this order: optimistic confirmation, as a part or as a family of its own; the step from today's engine
+In this order: optimistic confirmation; today's output, the common part of a stored record and the head; the step from today's engine
 (`layers/TODAY.md`), which includes what nodes owe for the map from today's network to good slots (`Slots/Map`); payloads on
 the combined level.
