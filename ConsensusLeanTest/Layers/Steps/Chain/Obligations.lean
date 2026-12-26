@@ -28,10 +28,11 @@ def RecoveryWorks : Prop := ∀ (V B : Type) [Finite V] [PartialOrder B] [OrderB
     Balloting P.ballot → r.Follows P →
       ∀ g, (r.outcome P).Safe life g ∧ r.LiveIfSmooth P life g
 
-/-- **Through an outage** the output survives. -/
+/-- **Through an outage** the output survives, if after `k` results in a row a lock binds for `life`
+slots, and no lock binds for more than `hold ≤ k` slots. -/
 def OutageWorks : Prop := ∀ (V B : Type) [Finite V] [PartialOrder B] [OrderBot B] (P : Parts V B)
-  (r : Run V B) (k life : Nat), life ≤ k → r.Counted P → Locking P.locks life →
-    Arms P.locks k life → r.Backed P k life → Balloting P.ballot → r.Follows P →
+  (r : Run V B) (k hold life : Nat), hold ≤ k → r.Counted P → Locking P.locks hold →
+    Arms P.locks k life → r.Backed P P.locks k hold life → Balloting P.ballot → r.Follows P →
       (r.outcome P).Survives k life
 
 end Consensus.Layers.Steps.Chain

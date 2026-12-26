@@ -227,7 +227,7 @@ theorem recoveryWorks : RecoveryWorks := by
     · exact (all_result h c (hs.1 s hgs) (lock_followed h c hr hb (g := g) (fun i h _ => hs.1 i h) (by omega) his (by omega) hw) hR hX).symm
 
 theorem outageWorks : OutageWorks := by
-  intro V B _ _ _ P r k life hk c hl ha hB hb h m e v s C O hsm hC
+  intro V B _ _ _ P r k hold life hk c hl ha hB hb h m e v s C O hsm hC
   obtain ⟨⟨R, hR, hCR⟩, -⟩ := hC
   have h0 := O.short
   have early : ∀ i, s < i → i ≤ m + 1 → (r.outcome P).AllVoteFor i C := fun i h1 h2 =>
@@ -310,8 +310,7 @@ theorem slowLocks : SlowLocks := by
   · obtain ⟨j, h1, h2, _, hX⟩ := hX
     exact ⟨j, h1, h2, hX j (by omega) le_rfl⟩
 theorem slowLocksBacked : SlowLocksBacked := by
-  intro V B _ _ _ P r k hP h c m e O v s X hX
-  rw [Run.locks, hP] at hX
+  intro V B _ _ _ P r k h c m e O v s X hX
   obtain ⟨j, h1, h2, h3, hX⟩ := hX
   have h0 := O.short
   refine ⟨j, h1, h2, hX j (by omega) le_rfl, fun hmj => ?_⟩

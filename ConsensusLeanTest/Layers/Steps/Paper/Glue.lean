@@ -15,11 +15,7 @@ theorem claims (h : ChainWorks) (hn : NumbersCount) (hl : SlowLocks) (hB : SlowL
     Claims V B k := by
   intro r hr
   obtain ⟨l1, l2, l3⟩ := hl V B k hr.tree
-  obtain ⟨o1, o2⟩ := ho V B
-  have hc := hn V
-  exact ⟨(h.fromStart hc l1 o1 o2 hr).1, (h.again hc l1 l2 o1 o2 hr).1,
-    (h.again hc l1 l2 o1 o2 hr).2, h.through le_rfl hc l1 l3
-      (hB V B _ r k rfl hr (h.counting V B _ r hc hr)) o1 hr⟩
+  exact h.all le_rfl (hn V) l1 l2 l3 (hB V B _ r k hr) (ho V B).1 (ho V B).2 hr
 
 /-- **The paper level solves the generic problem**, with an available and a stable ledger. -/
 theorem problem {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {k : Nat}

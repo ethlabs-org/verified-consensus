@@ -35,8 +35,8 @@ theorem agrees [OrderBot B] (h : ChainWorks) (hL : LocksStay) (hn : Paper.Number
     Agrees V B k := by
   intro r f honest hr hf hlock hcard m e v s C O hs hC
   have hc := h.counting V B _ r (hn V) hr
-  have hb := hB V B _ r k rfl hr hc
-  refine stays hf hlock (fun T S hS => ?_) (hL V B _ r k k le_rfl hc (hl V B k hr.tree).1 hb
+  have hb := hB V B _ r k hr hc
+  refine stays hf hlock (fun T S hS => ?_) (hL V B _ r k k k le_rfl hc (hl V B k hr.tree).1 hb
     (ho V B).1 (Paper.claims h hn hl hB ho V B k r hr).2.2.2 hr m e v s C O hs hC)
   by_contra hn
   have := Set.ncard_le_ncard (s := S) (t := honestᶜ) (fun x hx hh => hn ⟨x, hx, hh⟩)

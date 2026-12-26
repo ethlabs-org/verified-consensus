@@ -200,6 +200,7 @@ public import ConsensusLeanTest.Layers.Steps.Node.Machine
 public import ConsensusLeanTest.Layers.Steps.Node.Network
 public import ConsensusLeanTest.Layers.Steps.Node.Obligations
 public import ConsensusLeanTest.Layers.Steps.Node.SlowLocks
+public import ConsensusLeanTest.Layers.Steps.Node.Step
 public import ConsensusLeanTest.Layers.Steps.Paper.Anchor
 public import ConsensusLeanTest.Layers.Steps.Paper.Glue
 public import ConsensusLeanTest.Layers.Steps.Paper.Level

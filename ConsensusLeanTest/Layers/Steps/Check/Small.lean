@@ -50,7 +50,7 @@ theorem twoThirdsMeet : TwoThirdsMeet := by
   have h3 := Set.ncard_le_card (S ∪ S')
   omega
 theorem locksStay : LocksStay := by
-  intro V B _ _ _ P r k life hk c hl hB hb hs h m e v s C O hsm hC u t X hX
+  intro V B _ _ _ P r k hold life hk c hl hB hb hs h m e v s C O hsm hC u t X hX
   obtain ⟨all, -, -⟩ := hs m e v s C O hsm hC
   obtain ⟨⟨R, hR, hCR⟩, -⟩ := hC
   obtain ⟨j, h1, h2, ⟨R', hR', hXR⟩, hi⟩ := hB m e O u t X hX

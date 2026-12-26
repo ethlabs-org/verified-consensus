@@ -66,11 +66,14 @@ structure Counted : Prop where
   passed : ∀ s v R C, r.Good P s → r.result v s = some R → C ≤ R → ∀ w ∈ r.awake s,
     Majority P.size s (r.view P w s) (r.view P w s) C
 
-/-- **Fourth contract, for outages, on one run.** A lock that was written in slot `j` during or
-after an outage cannot conflict with what all voters voted for in some slot from `m` to `j`. -/
-def Backed (k life : Nat) : Prop := ∀ m e, (r.outcome P).Outage k life m e →
-  ∀ v s, ∀ X ∈ r.locks P v s, ∃ j, j + 2 ≤ s ∧ s ≤ j + life ∧ (∃ R, r.result v j = some R ∧ X ≤ R) ∧
-    (m < j → ∃ i, m ≤ i ∧ i ≤ j ∧ ∀ C, (r.outcome P).AllVoteFor i C → OneChain C X)
+/-- **Fourth contract, for outages, on one run.** It is about any lock rule, also if it is only a
+part of the one that `P` uses, and `hold` is how long its locks bind. A lock that was written in
+slot `j` during or after an outage cannot conflict with what all voters voted for in some slot from
+`m` to `j`. -/
+def Backed (locks : (Nat → Note V B) → Nat → Set B) (k hold life : Nat) : Prop :=
+  ∀ m e, (r.outcome P).Outage k life m e → ∀ v s, ∀ X ∈ locks (r.notes v) s,
+    ∃ j, j + 2 ≤ s ∧ s ≤ j + hold ∧ (∃ R, r.result v j = some R ∧ X ≤ R) ∧
+      (m < j → ∃ i, m ≤ i ∧ i ≤ j ∧ ∀ C, (r.outcome P).AllVoteFor i C → OneChain C X)
 
 /-- `Live`, for the slots in which voters go along with a proposer that has their head. -/
 def LiveIfSmooth (life g : Nat) : Prop :=

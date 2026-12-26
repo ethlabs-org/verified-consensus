@@ -77,4 +77,4 @@ modules = ["ConsensusLeanTest.Layers.Steps.ValidatorSet.Level", "ConsensusLeanTe
 
 [[detail]]
 level = "node"
-modules = ["ConsensusLeanTest.Layers.Steps.Node.Machine", "ConsensusLeanTest.Layers.Steps.Node.Network", "ConsensusLeanTest.Layers.Steps.Node.SlowLocks"]
+modules = ["ConsensusLeanTest.Layers.Steps.Node.Machine", "ConsensusLeanTest.Layers.Steps.Node.Network", "ConsensusLeanTest.Layers.Steps.Node.SlowLocks", "ConsensusLeanTest.Layers.Steps.Node.Step"]

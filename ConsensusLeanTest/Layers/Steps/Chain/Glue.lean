@@ -17,7 +17,7 @@ structure ChainWorks : Prop where
   outage : OutageWorks
 
 variable {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {P : Parts V B} {r : Run V B}
-  {k life : Nat}
+  {k hold life : Nat}
 
 /-- Heads, and safety and progress from a good start. -/
 theorem ChainWorks.fromStart (h : ChainWorks) (hc : Counts P.size) (hl : Locking P.locks life)
@@ -35,10 +35,21 @@ theorem ChainWorks.again (h : ChainWorks) (hc : Counts P.size) (hl : Locking P.l
   ⟨fun g => (h g).1, fun g s p Q h3 h4 => (h g).2 s p Q h3 h4 (hs _)⟩
 
 /-- The output survives an outage. -/
-theorem ChainWorks.through (h : ChainWorks) (hk : life ≤ k) (hc : Counts P.size)
-    (hl : Locking P.locks life) (ha : Arms P.locks k life) (hB : r.Backed P k life)
+theorem ChainWorks.through (h : ChainWorks) (hk : hold ≤ k) (hc : Counts P.size)
+    (hl : Locking P.locks hold) (ha : Arms P.locks k life) (hB : r.Backed P P.locks k hold life)
     (hb : Balloting P.ballot) (hr : r.Follows P) : (r.outcome P).Survives k life :=
-  h.outage V B P r k life hk (h.counting V B P r hc hr) hl ha hB hb hr
+  h.outage V B P r k hold life hk (h.counting V B P r hc hr) hl ha hB hb hr
+
+/-- **All claims at once**, for locks that meet all four contracts. -/
+theorem ChainWorks.all (h : ChainWorks) (hk : life ≤ k) (hc : Counts P.size)
+    (hl : Locking P.locks life) (ho : Rooted P.locks life) (ha : Arms P.locks k life)
+    (hB : r.Counted P → r.Backed P P.locks k life life) (hb : Balloting P.ballot)
+    (hs : ∀ s, P.ballot.Smooth s) (hr : r.Follows P) : r.HasHeads P ∧
+      (∀ g, (r.outcome P).Safe life g) ∧ (∀ g, (r.outcome P).Live life g) ∧
+        (r.outcome P).Survives k life :=
+  have ⟨h1, h2⟩ := h.again hc hl ho hb hs hr
+  ⟨(h.fromStart hc hl hb hs hr).1, h1, h2,
+    h.through hk hc hl ha (hB (h.counting V B P r hc hr)) hb hr⟩
 
 omit [Finite V] in
 /-- The two plain facts that the generic problem needs besides the claims. -/
