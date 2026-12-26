@@ -143,13 +143,22 @@ both protocols.
 | `Outage T b₀ b₁` | every deadline up to `b₀` is kept, and the network is synchronous again from `b₁`; `T + lag·ΔAC ≤ b₀` and `b₁ ≤ b₀ + budget·ΔAC` | as in `Sleepy`, but whoever was awake in the last `η` delays and is not ready counts against the threshold, and the catch-up is `max c (η·ΔAC − 1)`. Readers keep `c` | the same inside every committee selected in the last `η` delays |
 | `Healthy g` | synchronous from `g`; slow messages within `slowDelay` delays of `g` and of their sending | fewer than `β·n` faulty by the horizon, and every honest one awake from `g` on | fewer than `βK` of it faulty by the horizon, if selected from `g` on |
 
-Three points are easy to miss.
+Four points are easy to miss.
 
 - **Faults are counted later than participation.** A signature made at `t` can be used some delays later. If its signer
   were compromised in between, it could count twice, as support and as a fault. So the bounds take the faults of the later
   time and drop those validators from the support (`EnvPoint.retain`).
 - **An outage does not ask that anybody in particular stays awake.** Validators may fall asleep during it. After it, the
   healthy guarantees apply with `g = b₁` if their other assumptions hold.
+- **If too few validators return after an outage, new confirmations have no guarantee.** `healedSafe` holds only in the
+  healthy regime. A validator that stays offline can be counted as faulty. But once a third or more of all validators
+  are offline or faulty, or half or more of a voting committee, nothing is promised about blocks first confirmed less
+  than `lag` delays before the outage, during it or after it: they may be rolled back. The promise starts at the heal
+  point after enough validators have returned. The final ledger still never rolls back, and a stable read from at least
+  `lag` delays before the outage keeps its own guarantee (`persists`) while the participation that `Outage` asks for
+  lasts. A related open point is O.1 in the [claims paper](../specs/goldilocks/tex/goldilocks-claims.tex)
+  ("O.1: recovery after GST"): how soon finality gets past what an asynchronous period left behind. It assumes the
+  healthy regime, so it does not cover this case either.
 - **Healthy means that every honest validator is awake**, not only two thirds. Liveness with sleeping validators is the
   subject of the sleepy regime.
 
