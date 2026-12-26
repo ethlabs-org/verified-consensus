@@ -14,7 +14,7 @@ namespace Consensus.Layers.FastLocks
 open Chain
 
 /-- Fast locks are sound. -/
-def FastSound : Prop := ∀ (V B : Type) [PartialOrder B] (size : Nat → Set V → Nat)
+def FastSound : Prop := ∀ (V B : Type) [PartialOrder B] [OrderBot B] (size : Nat → Set V → Nat)
   (committee : Nat → Set V) (last : Nat → Set (Lock B) → Nat) (k : Nat), (∀ j H, last j H ≤ j + k) →
     (fastLocks size committee last).Sound k
 

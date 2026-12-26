@@ -77,7 +77,7 @@ omit [Finite V] [OrderBot B] in
 /-- Locks that do not move stay where they are. -/
 theorem still (ρ : LockRule V B) : ({ writes := ρ } : Locks V B).Lowers ∧
     ∀ (r : Run V B) P, ({ writes := ρ } : Locks V B).Keeps r P :=
-  ⟨fun _ _ _ _ => le_rfl, fun _ _ _ _ _ _ _ _ => rfl⟩
+  ⟨fun _ _ _ _ => ⟨le_rfl, rfl⟩, fun _ _ _ _ _ _ _ _ _ h => h⟩
 
 /-! ## The claims of a level that counts by majority -/
 

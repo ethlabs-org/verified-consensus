@@ -226,12 +226,13 @@ theorem framedHeads : FramedHeads := by
 
 theorem limitsMove : LimitsMove := by
   intro V B _ _ size rank Λ Φ b r hc
-  refine ⟨fun h v s S X => (highestUpTo_le _ _).trans (h v s S X), ?_, fun hr law hK v s C hC hall hu => ?_⟩
+  refine ⟨fun h v s S L => ⟨highestUpTo_le _ _, (h v s S L).2⟩, ?_, fun hr law hK v s C hC hall hu L hL => ?_⟩
   · rintro v s S _ ⟨_, ⟨L, _, rfl⟩, rfl⟩
-    exact highestUpTo_stays (stays := (Φ v (s + 1)).Fits) (Or.inr bot_le) _
-  · change highestUpTo (Φ v (s + 1)).Fits (Λ.moves v s _ C) = C
-    rw [hK v s C hC hall hu]
-    refine highestUpTo_eq ?_
+    exact (highestUpTo_stays (stays := fun C => C ∈ (Φ v (s + 1)).cross ∧ C ≤ (Λ.moves v s S L).block ∨ C ≤ (Φ v (s + 1)).root)
+      (Or.inr bot_le) L.block).imp (·.1) id
+  · refine (highestUpTo_eq ?_).trans hL
+    rw [hL, hK v s C hC hall hu L hL]
+    suffices h : (Φ v (s + 1)).Fits C from h.imp (⟨·, le_rfl⟩) id
     obtain ⟨i, hi, R, hR, hCR⟩ := hC
     refine law.stays v i (s + 1) C (by omega) ?_ hu
     have hv : v ∈ r.awake i := by

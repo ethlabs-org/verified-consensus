@@ -398,7 +398,7 @@ theorem held_from (hm : Λ.Lowers) : ∀ s, ∀ L ∈ Λ.held v n used s, s < L.
   | succ s ih =>
     rintro L ⟨⟨M, hM, rfl⟩ | hL, hs⟩
     · obtain ⟨-, j, h1, H, M', h2, h3, h4⟩ := ih M hM
-      exact ⟨hs, j, by omega, H, M', h2, (hm _ _ _ _).trans h3, h4⟩
+      exact ⟨hs, j, by omega, H, M', h2, (hm _ _ _ _).1.trans h3, (hm _ _ _ _).2.trans h4⟩
     · exact ⟨hs, s, Nat.lt_succ_self s, _, L, hL, le_rfl, rfl⟩
 
 omit [OrderBot B] in
@@ -406,7 +406,7 @@ theorem moved_from (hm : Λ.Lowers) {s S} : ∀ L ∈ Λ.moved v s S (Λ.held v 
     L.block ≤ M.block ∧ L.last = M.last := by
   rintro _ ⟨M, hM, rfl⟩
   obtain ⟨h0, j, h1, H, M', h2, h3, h4⟩ := held_from hm s M hM
-  exact ⟨h0, j, h1, H, M', h2, (hm _ _ _ _).trans h3, h4⟩
+  exact ⟨by rw [(hm _ _ _ _).2]; exact h0, j, h1, H, M', h2, (hm _ _ _ _).1.trans h3, (hm _ _ _ _).2.trans h4⟩
 
 theorem held_chain (ht : Tree B) (hm : Λ.Lowers) (hS : Λ.writes.Sound k) : ∀ s, ∀ L ∈ Λ.held v n used s, ∀ M ∈ Λ.held v n used s, OneChain L.block M.block := by
   intro s
@@ -422,7 +422,7 @@ theorem held_chain (ht : Tree B) (hm : Λ.Lowers) (hS : Λ.writes.Sound k) : ∀
     rcases hL with hL | hL <;> rcases hM with hM | hM
     · obtain ⟨L', hL', rfl⟩ := hL
       obtain ⟨M', hM', rfl⟩ := hM
-      exact one_down ht (ih L' hL' M' hM') (hm _ _ _ _) (hm _ _ _ _)
+      exact one_down ht (ih L' hL' M' hM') (hm _ _ _ _).1 (hm _ _ _ _).1
     · exact (nw M hM hs' L hL hs).symm
     · exact nw L hL hs M hM hs'
     · obtain ⟨R, hR, hX⟩ := hS.rests _ _ _ L hL hs
@@ -441,7 +441,7 @@ theorem holdingWorks : HoldingWorks := by
     exact ⟨j, h1, H, M, h2, h3, by omega, by omega, v, R, hR, h3.trans hX⟩
   refine ⟨?_, fun v s S X hX => ?_, fun hr v s S X hX => ?_, fun k' hf v s S X hX => ?_, fun k' l hc hK v m C hR s h1 h2 hall hu => ?_⟩
   · rintro v s S _ ⟨_, ⟨L, hL, rfl⟩, rfl⟩ _ ⟨_, ⟨M, hM, rfl⟩, rfl⟩
-    exact one_down ht (held_chain ht hm hS s L hL M hM) (hm _ _ _ _) (hm _ _ _ _)
+    exact one_down ht (held_chain ht hm hS s L hL M hM) (hm _ _ _ _).1 (hm _ _ _ _).1
   · obtain ⟨j, h1, _, _, _, _, _, _, h2⟩ := rest hX
     exact Or.inr ⟨j, h1, h2⟩
   · obtain ⟨j, h1, H, M, h2, h3, h4, h5, -⟩ := rest hX
@@ -461,14 +461,14 @@ theorem holdingWorks : HoldingWorks := by
         intro h1 h2 hall hu
         rcases Nat.lt_succ_iff_lt_or_eq.1 h1 with h | rfl
         · obtain ⟨L, hL, rfl, hl⟩ := ih h (by omega) (fun i a b => hall i a (by omega)) fun u t ht => hu u t (by omega)
-          have := hK v s L.block ⟨m, h, R, hR'⟩ (hall s h (Nat.lt_succ_self s)) hu
-          refine ⟨_, ⟨Or.inl ⟨L, hL, rfl⟩, ?_⟩, this, hl⟩
-          change s + 2 ≤ L.last
+          have := hK v s L.block ⟨m, h, R, hR'⟩ (hall s h (Nat.lt_succ_self s)) hu L rfl
+          refine ⟨_, ⟨Or.inl ⟨L, hL, rfl⟩, ?_⟩, this, hl.trans (hm _ _ _ _).2.ge⟩
+          rw [(hm _ _ _ _).2]
           omega
         · obtain ⟨L, hL, hb, hl⟩ := hc m (fun i _ => r.notes v i) (Λ.moved v m (r.used b v m) (Λ.held v (r.notes v) (r.used b v) m)) C hR
           exact ⟨L, ⟨Or.inr hL, by omega⟩, hb, hl⟩
     obtain ⟨L, hL, rfl, hl⟩ := stay s h1 h2 (fun i a b => hall i a (by omega)) fun u t ht => hu u t (by omega)
-    exact ⟨_, ⟨_, ⟨L, hL, rfl⟩, rfl⟩, (hK v s L.block ⟨m, h1, R, hR'⟩ (hall s h1 le_rfl) hu).ge⟩
+    exact ⟨_, ⟨_, ⟨L, hL, rfl⟩, rfl⟩, (hK v s L.block ⟨m, h1, R, hR'⟩ (hall s h1 le_rfl) hu L rfl).ge⟩
 
 theorem bothSound : BothSound := fun _ _ _ _ _ _ h h' =>
   ⟨fun j n H L hL => hL.elim (h.last j n H L) (h'.last j n H L), fun j n H L hL => hL.elim (h.rests j n H L) (h'.rests j n H L),

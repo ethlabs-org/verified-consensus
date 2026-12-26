@@ -19,13 +19,15 @@ def HalfSupport (size : Nat → Set V → Nat) (committee : Nat → Set V) (j : 
   {X | (∃ R, n.result = some R ∧ X ≤ R) ∧
     size j (committee j) ≤ 2 * size j (support n.early n.all X)}
 
-/-- **Fast locks.** After slot `j` the node takes the highest block with half support. It writes a
-lock on it, unless the block conflicts with a lock that it holds, of any rule. `last j H` is the
-last slot in which the lock binds votes, and may depend on the locks `H` that the node holds. -/
-def fastLocks (size : Nat → Set V → Nat) (committee : Nat → Set V)
+/-- **Fast locks.** After slot `j` the node writes a lock on the highest block with half support
+that conflicts with no lock that it holds, of any rule. A lock on genesis would bind nothing, so it
+writes none there. `last j H` is the last slot in which the lock binds votes, and may depend on the
+locks `H` that the node holds. -/
+def fastLocks [OrderBot B] (size : Nat → Set V → Nat) (committee : Nat → Set V)
     (last : Nat → Set (Lock B) → Nat) : LockRule V B := fun j n H =>
-  {L | L.kind = "fast" ∧ IsGreatest (HalfSupport size committee j (n j le_rfl)) L.block ∧
-    (∀ M ∈ H, OneChain L.block M.block) ∧ L.last = last j H}
+  {L | L.kind = "fast" ∧ L.block ≠ ⊥ ∧ L.last = last j H ∧
+    IsGreatest {X ∈ HalfSupport size committee j (n j le_rfl) | ∀ M ∈ H, OneChain X M.block}
+      L.block}
 
 end Consensus.Layers.Chain
 end

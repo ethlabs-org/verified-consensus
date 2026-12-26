@@ -17,11 +17,11 @@ namespace Consensus.Layers.GiveUp
 
 open Chain
 
-theorem givingUpLowers : GivingUpLowers := fun _ _ _ _ _ _ _ _ _ _ _ => highestUpTo_le _ _
+theorem givingUpLowers : GivingUpLowers := fun _ _ _ _ _ _ _ _ _ _ _ => backTo_le _ _
 
-theorem givingUpKeeps : GivingUpKeeps := by
-  intro V B _ _ P r ρ K hc h ho v s C _ hall _
-  refine highestUpTo_eq ?_
+/-- A block for which all voters vote is tolerated. -/
+theorem tolerated_of_all {V B : Type} [PartialOrder B] [OrderBot B] {P : Parts V B} {r : Run V B} {K : Nat → Set V} (hc : Counts P.size) (h : r.Follows P) {v : V} {s : Nat} {C : B}
+    (ho : 2 * P.size s (r.others s) < P.size s (K s)) (hall : (r.outcome P).AllVoteFor s C) : Tolerated P.size K s (r.used P.ballot v s) C := by
   have hsub : opponents (r.used P.ballot v s) C ∩ K s ⊆ r.others s := by
     rintro x ⟨hx, -⟩
     have gen : ∀ X, (x, X) ∈ r.used P.ballot v s → (x ∈ r.voters s ∨ x ∈ r.others s) ∧
@@ -30,9 +30,12 @@ theorem givingUpKeeps : GivingUpKeeps := by
     · exact (gen X hX).1.resolve_left fun hv => hn (Or.inr (((gen X hX).2 hv).symm ▸ hall x hv))
     · exact (gen X hX).1.resolve_left fun hv => hn (((gen X hX).2 hv).trans ((gen Y hY).2 hv).symm)
   have h3 := hc.mono s _ _ hsub
-  have h4 := ho s
   unfold Tolerated
   omega
+
+theorem givingUpKeeps : GivingUpKeeps := by
+  intro V B _ _ P r ρ K hc h ho v s C _ hall _ L hL
+  refine (backTo_eq (hL ▸ tolerated_of_all hc h (ho s) hall)).trans hL
 
 theorem fasterIfAllTakeSides : FasterIfAllTakeSides := by
   intro V B _ _ K S C D ht hK hside hC hD
@@ -189,7 +192,7 @@ theorem used_eq (k : Nat) {v : Fin 5} (hv : v < 4) (s : Nat) : (run k).used oneP
 structure Fits (k c : Nat) (Λ : Locks (Fin 5) Blk) : Prop where
   writes : Λ.writes = (slowLocks k).and (fastLocks count (fun _ => Set.univ) fun j _ => j + c)
   lowers : Λ.Lowers
-  keeps : ∀ v s, Λ.moves v s (votes k s v) (camp v) = camp v
+  keeps : ∀ v s L, L.block = camp v → (Λ.moves v s (votes k s v) L).block = camp v
 
 /-- What a node is locked on. -/
 theorem Fits.le {k c : Nat} {Λ : Locks (Fin 5) Blk} (h : Fits k c Λ) {v : Fin 5} (hv : v < 4) {s : Nat} {S : Votes (Fin 5) Blk} :
@@ -197,7 +200,7 @@ theorem Fits.le {k c : Nat} {Λ : Locks (Fin 5) Blk} (h : Fits k c Λ) {v : Fin 
   rintro _ ⟨L, hL, rfl⟩
   obtain ⟨h0, j, h1, H, M, h2, h3, h4⟩ := moved_from h.lowers L hL
   rw [h.writes] at h2
-  rcases h2 with ⟨_, hX, hl⟩ | ⟨_, hg, _⟩
+  rcases h2 with ⟨_, hX, hl⟩ | ⟨_, _, _, hg⟩
   · obtain ⟨R, hR, hX⟩ := hX.2 j le_rfl (by omega)
     replace hR : ((run k).notes v j).result = some R := hR
     rw [note_eq k j hv] at hR
@@ -207,7 +210,7 @@ theorem Fits.le {k c : Nat} {Λ : Locks (Fin 5) Blk} (h : Fits k c Λ) {v : Fin 
       exact ⟨h3.trans hX, fun hs => by have := ha.2; omega⟩
     · rw [ite_eq_right ha] at hX
       exact ⟨(h3.trans hX).trans (Or.inl rfl), fun _ => h3.trans hX⟩
-  · have : count j Set.univ ≤ 2 * count j (support ((run k).notes v j).early ((run k).notes v j).all M.block) := hg.1.2
+  · have : count j Set.univ ≤ 2 * count j (support ((run k).notes v j).early ((run k).notes v j).all M.block) := hg.1.1.2
     rw [note_eq k j hv] at this
     rw [half k j v _ this] at h3
     exact ⟨h3.trans (Or.inl rfl), fun _ => h3⟩
@@ -222,11 +225,11 @@ theorem Fits.mem {k c : Nat} {Λ : Locks (Fin 5) Blk} (h : Fits k c Λ) {v : Fin
       intro h1 h2
       rcases Nat.lt_succ_iff_lt_or_eq.1 h1 with h' | rfl
       · obtain ⟨L, hL, hb, hl⟩ := ih h' (by omega)
-        refine ⟨_, ⟨Or.inl ⟨L, hL, rfl⟩, ?_⟩, ?_, hl⟩
-        · change s + 2 ≤ L.last
+        refine ⟨_, ⟨Or.inl ⟨L, hL, rfl⟩, ?_⟩, ?_, (h.lowers _ _ _ _).2.trans hl⟩
+        · rw [(h.lowers _ _ _ _).2]
           omega
-        · change Λ.moves v s ((run k).used oneProposal v s) L.block = _
-          rw [used_eq k hv, hb, h.keeps]
+        · rw [used_eq k hv]
+          exact h.keeps v s L hb
       · refine ⟨⟨"slow", camp v, k + k⟩, ⟨Or.inr ?_, ?_⟩, rfl, rfl⟩
         · rw [h.writes]
           refine Or.inl ⟨rfl, ⟨by omega, fun i h3 h4 => ⟨camp v, ?_, le_rfl⟩⟩, rfl⟩
@@ -235,15 +238,13 @@ theorem Fits.mem {k c : Nat} {Λ : Locks (Fin 5) Blk} (h : Fits k c Λ) {v : Fin
         · change k + 2 ≤ k + k
           omega
   obtain ⟨L, hL, hb, -⟩ := key s h1 h2
-  refine ⟨_, ⟨L, hL, rfl⟩, ?_⟩
-  change Λ.moves v s (votes k s v) L.block = _
-  rw [hb, h.keeps]
+  exact ⟨_, ⟨L, hL, rfl⟩, h.keeps v s L hb⟩
 
 theorem fits_fast (k c : Nat) : Fits k c { writes := (slowLocks k).and (fastLocks count (fun _ => Set.univ) fun j _ => j + c) } :=
-  ⟨rfl, fun _ _ _ _ => le_rfl, fun _ _ => rfl⟩
+  ⟨rfl, fun _ _ _ _ => ⟨le_rfl, rfl⟩, fun _ _ _ h => h⟩
 
 theorem fits_held (k c : Nat) : Fits k c ⟨(slowLocks k).and (fastLocks count (fun _ => Set.univ) fun j _ => j + c), givingUp count fun _ => Set.univ⟩ :=
-  ⟨rfl, givingUpLowers _ _ _ _ _, fun v s => highestUpTo_eq (tolerated k s v)⟩
+  ⟨rfl, givingUpLowers _ _ _ _ _, fun v s _ hL => (backTo_eq (hL ▸ tolerated k s v)).trans hL⟩
 
 /-! ### The run follows the rules -/
 
