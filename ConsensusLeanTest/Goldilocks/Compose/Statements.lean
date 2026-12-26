@@ -19,7 +19,10 @@ labelled by kind (CONTRIBUTING "Statements"):
   digest under `dg₁`: the hypotheses of `HonestBlockAccepted` hold together and its conclusion
   is not vacuous.
 * (b) `reachable_after_tick`: the configuration after that tick is reachable (the hypotheses of
-  `FinalizedMonotone`, `ACStatesReachable`, `FGStatesReachable`, `RecordIsClientRun`). -/
+  `FinalizedMonotone`, `ACStatesReachable`, `FGStatesReachable`, `RecordIsClientRun`).
+* (r) `ownBlock_breaks_callLaw`: what requirement 5 excludes. A node whose AC proposes an invalid
+  payload still makes and accepts its own block, and hands it to the AC in a call that breaks the
+  call law. This is one step, not a whole run on which `ACProjection` fails. -/
 
 namespace Consensus.Goldilocks.Compose.Test
 
@@ -132,6 +135,72 @@ theorem reachable_after_tick :
     Node.Reachable (fun _ => v₀) dg₁ v₀
       ⟨(Node.exec (fun _ => v₀) dg₁ v₀ (Node.init rootAC) 1 (.tick 0 true)).1, 1, .post⟩ :=
   Relation.ReflTransGen.single ⟨.tick 0 true, 1, proposer_tick.2.1⟩
+
+/-- `rootAC` with no valid payload: requirement 5 fails. -/
+def invalidAC : NodeAC P₁ := { rootAC with validPayload := fun _ => False }
+
+/-- The own block of time `1`, on the initial FG state. -/
+noncomputable def ownBlock : invalidAC.Blk :=
+  Node.mkBlock dg₁ v₀ (Store.init (P := P₁) ()) 1 0 (P₁.genesisBlock ()) ()
+
+theorem ownBlock_eq : ownBlock = ⟨1, some 0, 1, v₀, 0, [], ()⟩ := by
+  simp only [ownBlock, Node.mkBlock, slotOf_one]
+  rfl
+
+/-- The finality gadget accepts the own block: it does not read the AC payload. -/
+theorem init_onBlock : ∃ fg', (Store.init (P := P₁) ()).onBlock ownBlock = some fg' := by
+  rw [ownBlock_eq]
+  have hg : P₁.genesisBlock () ∈ (Store.init (P := P₁) ()).tree := rfl
+  unfold Store.onBlock
+  dsimp only
+  split_ifs with hc
+  · exfalso
+    rcases hc with hc | hc | hc
+    · cases hc
+    · cases hc
+    · exact hc (Relation.ReflTransGen.single ⟨Set.mem_insert_of_mem _ hg, Set.mem_insert _ _, rfl⟩)
+  · split
+    · rename_i hn
+      unfold FG.FGParams.stateTransition at hn
+      rw [ite_eq_left ⟨by decide, fun a ha => absurd ha List.not_mem_nil⟩] at hn
+      cases hn
+    · exact ⟨_, rfl⟩
+
+/-- (r) At time `1` the validator proposes, its finality gadget accepts the block, and the node
+calls `ac_on_block` with it. No set `U` and previous frame `Φ₀` make that call lawful, because the
+payload is not valid. -/
+theorem ownBlock_breaks_callLaw :
+    ∃ Φ, .ac ⟨.block ownBlock, Φ, []⟩ ∈
+        (Node.exec (fun _ => v₀) dg₁ v₀ (Node.init invalidAC) 1 (.tick 0 true)).2 ∧
+      ∀ U Φ₀, ¬ invalidAC.CallOK U Φ₀ 1 (.block ownBlock) Φ := by
+  obtain ⟨fg', hon⟩ := init_onBlock
+  have hsl : ¬ P₁.slotOf (1 : Time) < ownBlock.slot := lt_irrefl _
+  have hem : ∀ (s : invalidAC.State) (Φ : invalidAC.Frm) (t : Time) (c : invalidAC.Call),
+      (invalidAC.step v₀ s Φ t c).2 = [] := fun _ _ _ c => by cases c <;> rfl
+  have hprop : ∀ s Φ t, invalidAC.proposal s Φ t = (s, some (⟨Φ.F, Φ.F, ∅⟩, ())) :=
+    fun _ _ _ => rfl
+  have hfr : (Node.frame (Node.acCall v₀ (Node.init invalidAC) 1 .tick).1).F =
+    P₁.genesisBlock () := rfl
+  have hfg : (Node.acCall v₀ (Node.init invalidAC) 1 .tick).1.fg = Store.init () := rfl
+  have hob : ∀ st : NodeState invalidAC, st.fg = Store.init () →
+      (Node.onBlock v₀ st 1 ownBlock).2 = [.fg (.block ownBlock true),
+        .ac ⟨.block ownBlock, Node.frame { st with fg := fg' }, []⟩] := by
+    intro st hst
+    simp only [Node.onBlock, hsl, ite_false, hst]
+    split
+    · next h => exact absurd (h.symm.trans hon) (by simp)
+    · next fg'' h =>
+      obtain rfl : fg'' = fg' := Option.some.inj (h.symm.trans hon)
+      simp only [Node.acCall, hem]
+  have hbad : ∀ Φ U Φ₀, ¬ invalidAC.CallOK U Φ₀ 1 (.block ownBlock) Φ :=
+    fun _ _ _ h => h.2.2.1
+  suffices h : ∃ Φ, .ac ⟨.block ownBlock, Φ, []⟩ ∈
+      (Node.exec (fun _ => v₀) dg₁ v₀ (Node.init invalidAC) 1 (.tick 0 true)).2 from
+    h.imp fun Φ h => ⟨h, hbad Φ⟩
+  simp only [Node.exec, Node.onTick, Node.runSteps, Node.tickSteps, Node.tickStep,
+    proposes_at_one, ite_true, List.foldl, Node.acProposal, hprop, Node.proposeBlock, hfr, hfg]
+  erw [hob _ rfl]
+  exact ⟨_, List.mem_of_getElem? (i := 3) rfl⟩
 
 end Consensus.Goldilocks.Compose.Test
 
