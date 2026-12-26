@@ -21,6 +21,9 @@ majority under the dynasties that the blocks received shortly before and shortly
   such nodes never confirm disjoint votes. How far nodes are apart does not matter.
 * `ends_suffice`, `ends_not_enough`: checking only the two ends is the same if they are at most one
   apart, and is not enough if they are two apart.
+* `neighbours_follow`, `neighbours_meet`: the same for a node that checks its own dynasty and both
+  neighbours, if honest nodes are at most one dynasty apart for the slot.
+* `two_apart_fails`, `three_apart_conflict`: what goes wrong further apart.
 
 `between`, `confirmed_follows` and `confirmed_meet` assume that every block reaches both nodes
 within `Δ` (`Relay`), also a block that no vote names. `ForkWeights` checks a rule that needs no
@@ -116,6 +119,54 @@ theorem ends_not_enough : ∃ (W : ℕ → Fin 5 → ℕ) (A : Finset (Fin 5)),
       (∑ v, W 1 v) < 2 * ∑ v ∈ Aᶜ, W 1 v :=
   ⟨fun d => if d = 1 then ![1, 1, 1, 3, 1] else fun _ => 1, {0, 1, 2}, by decide, by decide,
     by decide⟩
+
+/-! ## Checking the own dynasty and both neighbours
+
+A simpler rule: a node reads one dynasty `d` for a slot and confirms only a majority under `d - 1`,
+`d` and `d + 1`. No second reading and no delay appear in it. -/
+
+section Neighbours
+variable {V : Type*} [Finite V] {W : ℕ → V → ℕ} {P T T' : Set V} {d e : ℕ}
+
+/-- A majority under the dynasty `d` and both its neighbours. In dynasty 0 there is only one. -/
+def Neighbours (W : ℕ → V → ℕ) (d : ℕ) (P T : Set V) : Prop :=
+  Robust (window W (d - 1) (d + 1)) P T
+
+/-- **The agreement holds for a voter at most one dynasty away.** The voter may have more of the
+supporting votes in time, and may have heard from fewer validators. -/
+theorem neighbours_follow (h : Neighbours W d P T) (h1 : e ≤ d + 1) (h2 : d ≤ e + 1) {P' : Set V}
+    (hP : P' ⊆ P) (hT : T ⊆ T') (hT' : T' ⊆ P') : Majority (W e) P' T' := by
+  obtain ⟨-, hm⟩ := robust_follows h ⟨e, ⟨by omega, h1⟩, rfl⟩
+  have := wt_mono (W e) hP
+  have := wt_mono (W e) hT
+  exact ⟨hT', by omega⟩
+
+/-- **Two confirmations of a slot share a vote, even two dynasties apart**: both nodes check the
+dynasty between them. -/
+theorem neighbours_meet (h : Neighbours W d P T) (h' : Neighbours W e P T') (h1 : e ≤ d + 2)
+    (h2 : d ≤ e + 2) : (T ∩ T').Nonempty :=
+  robust_meet h h' ⟨W ((d + e) / 2), ⟨_, ⟨by omega, by omega⟩, rfl⟩, ⟨_, ⟨by omega, by omega⟩, rfl⟩⟩
+
+end Neighbours
+
+/-- Seats of two validators: 2 and 1 up to dynasty `c`, then 1 and 2. -/
+def swap (c d : ℕ) : Bool → ℕ := fun v => if (v = true) = (d ≤ c) then 2 else 1
+
+/-- **For a voter two dynasties away it fails.** Two validators vote for conflicting blocks. A node
+at dynasty 1 finds a majority for `true` under 0, 1 and 2. For a voter at dynasty 3 the majority is
+for `false`. -/
+theorem two_apart_fails : (∀ d ≤ 2, ∑ v, swap 2 d v < 2 * swap 2 d true) ∧
+    ∑ v, swap 2 3 v < 2 * swap 2 3 false := by decide
+
+/-- No smaller example exists in which both validators always have a seat: each needs two seats when
+it wins. -/
+theorem two_apart_smallest {a b a' b' : ℕ} (hb : 0 < b) (ha' : 0 < a') (h : a + b < 2 * a)
+    (h' : a' + b' < 2 * b') : 3 ≤ a + b ∧ 3 ≤ a' + b' := by omega
+
+/-- **Three dynasties apart, two nodes confirm conflicting blocks of one slot**: one at dynasty 1
+checks 0 to 2, one at dynasty 4 checks 3 to 5. -/
+theorem three_apart_conflict : (∀ d ≤ 2, ∑ v, swap 2 d v < 2 * swap 2 d true) ∧
+    ∀ d ≤ 5, 3 ≤ d → ∑ v, swap 2 d v < 2 * swap 2 d false := by decide
 
 end Consensus.Goldilocks.Test.ViewFreeze
 end
