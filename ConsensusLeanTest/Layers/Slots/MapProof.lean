@@ -247,6 +247,7 @@ theorem good_of_prompt (hS : w.Sends) (hU : w.Unforged) (hV : w.Voting) (ha : 0 
   have h26 := w.time_mono s (show 2 ≤ 6 by omega)
   refine ⟨onTime_of_prompt hS hU hV ha hp hlo (by linarith) (h26.trans hh) hm,
     fun d h2 h5 v hv u hu x X hx => ?_, fun d h2 h5 v hv u hu b hb hr => ?_,
+    fun v m t hsent hvt ht u hu => ⟨fun x X hc => ?_, fun b hb hr => ?_⟩,
     fun i hi x hx v hv hr => ?_, fun x hx v hv b hb hr => ?_⟩
   · obtain ⟨m, t, hc, ht, hsent⟩ := hS.forwards s d h2 h5 v hv (x, X) hx
     obtain ⟨-, h2', h3⟩ := up_window hu
@@ -260,6 +261,15 @@ theorem good_of_prompt (hS : w.Sends) (hU : w.Unforged) (hV : w.Voting) (ha : 0 
     have hvt : w.point.HonestAt v (w.time s d - 1) := honest_mono (by linarith) hv.1
     exact passed hS hU hp hvt hb (by linarith : w.time s d - 1 ≤ w.time s d)
       (hlo' d (by omega)) (hhi' d (by omega)) h2' h3 hr
+  · obtain ⟨-, h2, h3⟩ := up_window hu
+    have hheld := hp v u m _ _ hsent hvt (hS.fastVotes _ _ _ _ hc) ht (hlo' 5 (by omega))
+      (hhi' 5 (by omega)) h2 h3
+    rw [← w.time_succ s 5] at hheld
+    exact admitted hS hU (by omega) le_rfl hc hsent hvt hu hheld
+  · obtain ⟨-, h2, h3⟩ := up_window hu
+    rw [w.time_succ s 5] at hr ⊢
+    exact took hS hU hb hsent hvt h2 (hp v u m _ _ hsent hvt (hS.fastBlocks m b hb) ht
+      (hlo' 5 (by omega)) (hhi' 5 (by omega)) h2 h3) hr
   · -- the voter had the block when it voted, and passed it on
     obtain ⟨-, h2, h3⟩ := up_window hv
     have his : w.time i 2 ≤ w.time s 2 := w.time_le hi.le 2

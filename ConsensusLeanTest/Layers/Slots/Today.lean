@@ -21,7 +21,7 @@ proofs speak of it. It is equal to `goldilocksFamily S`, the text that today's s
 | `seen v s d` | the pool of slot `s` in the state of `v` after the events of time `time s d - 1` |
 | `brings` | a wrapper as the engine reads it: signed around a block and the parent's wrapper |
 | `taken v t` | the roots of the blocks in the store of `v` after the events of time `t` |
-| `rooted v t` | the roots whose blocks, wherever a node holds one, extend the root of `v` |
+| `rooted v t` | the roots of the blocks that extend the root of `v`, in the tree of all blocks |
 | `leader s` | the validators whose key is selected for the proposer role of slot `s` |
 | `proposed s` | the proposer's own wrapper around its block of the slot, released at its start |
 | `watched` | the committee that today's regimes watch: the keys of the slot's vote role |
@@ -96,12 +96,16 @@ them. -/
 def taken (v : V) (t : Time) : Set Nat :=
   {b | ∃ hn : 1 ≤ (pubOf E).n, ∃ B ∈ (stateAt S rho v t hn).node.fg.tree, B.root = b}
 
-/-- **The blocks that extend the root of a node**: the roots whose block, wherever a node holds
-one, extends the finalized block of this node in its tree with that block added. -/
+/-- All blocks that nodes hold in the run while they are honest. -/
+def blocks (hn : 1 ≤ (pubOf E).n) : Set (Blk (S.params (pubOf E) hn)) :=
+  {B | ∃ (u : V) (t : Time), 0 ≤ t ∧ rho.point.HonestAt u t ∧
+    B ∈ (stateAt S rho u t hn).node.fg.tree}
+
+/-- **The blocks that extend the root of a node**: the roots whose block extends the finalized block
+of this node, in the tree of all blocks. The node itself may lack a block in between. -/
 def rooted (v : V) (t : Time) : Set Nat :=
-  {b | ∀ (hn : 1 ≤ (pubOf E).n) (u : V) (t' : Time), ∀ B ∈ (stateAt S rho u t' hn).node.fg.tree,
-    B.root = b → Goldilocks.Anc (insert B (stateAt S rho v t hn).node.fg.tree)
-      (stateAt S rho v t hn).node.fg.F B}
+  {b | ∀ hn : 1 ≤ (pubOf E).n, ∀ B ∈ blocks S rho hn, B.root = b →
+    Goldilocks.Anc (blocks S rho hn) (stateAt S rho v t hn).node.fg.F B}
 
 /-- **The validators selected to propose** in a slot. -/
 def leader (s : Nat) : Set V := {p | rho.ownKey p ∈ rho.sel (ShapeRole.proposer s)}

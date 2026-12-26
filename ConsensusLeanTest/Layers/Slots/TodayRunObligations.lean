@@ -189,30 +189,13 @@ def EngineRuns : Prop := ∀ c W η : Time, Clean S rho → 4 * E.ΔAC ≤ W →
 
 /-! ## The two ends -/
 
-/-- What somebody had when it voted early in slot `s + 1`, all others have when they count slot `s`,
-also if it fell asleep right after its vote. `World.Good` does not say this. -/
-def EarlyPassOn [Ordered S rho hn] (c W η : Time) (s : Nat) : Prop :=
-  let r := run S rho hn c W η
-  ∀ v ∈ r.early (s + 1), ∀ u ∈ r.upTo s 6,
-    Chain.Backed (r.paper.seen v s 5) (r.paper.seen u s 6) ∧
-      ∀ b ∈ (r.voting v s).known.chains, (r.state u (4 * s + 6)).known.root ≤ b →
-        b ∈ (r.state u (4 * s + 6)).known.chains
-
-/-- **The world counts a block as above a root whenever it extends it** in the tree of all blocks.
-`Today.rooted` does not say this: it asks for the parent of the block in the store of the node too.
-So `World.OnTime` says nothing about a vote for a block whose parent the node lacks. -/
-def RootsWhole [Ordered S rho hn] : Prop :=
-  ∀ v t b, 0 ≤ t → rho.point.HonestAt v t →
-    (⟨(Today.stateAt S rho v t hn).node.fg.F.root⟩ : Name S rho hn) ≤ ⟨b⟩ →
-      b ∈ Today.rooted S rho v t
-
 /-- **A good slot of the world is a good slot of the run**, if the run reaches its count. So today's
 situations give good slots (`Map`). -/
 def GoodRead : Prop := ∀ [Ordered S rho hn] (c W η : Time), Clean S rho →
   let r := run S rho hn c W η; let w := today S rho c W η
-  RootsWhole S rho hn → ∀ s, w.time s 6 ≤ rho.horizon →
+  ∀ s, w.time s 6 ≤ rho.horizon →
     (∀ d ≤ 6, r.upTo s d = w.up s d) ∧ (w.OnTime s → r.outcome.onTime s) ∧
-      (w.Good s → EarlyPassOn S rho hn c W η s → r.outcome.good s)
+      (w.Good s → r.outcome.good s)
 
 /-- **What users see is safe.** Today's confirmed output is not the result of a slot, but it is
 always below something that the same node confirmed here in some slot, or below its root. That it

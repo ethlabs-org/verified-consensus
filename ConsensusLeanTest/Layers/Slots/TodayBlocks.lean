@@ -76,6 +76,17 @@ theorem tree_today (hv : rho.ExecutionValid) {v : V} {t : Time} (ht : 0 ≤ t)
     (fun k hk => (time_le_of_lt_cutMap S rho hn hs hI hk).trans (cutTime_endCut_le S rho ht)) hq hB
   rwa [← simTraceAt_state_all S rho hn hs v _ hI, ← today_stateAt] at htree
 
+/-- The blocks of the world are blocks of today's trace. -/
+theorem blocks_subset (hv : rho.ExecutionValid) : Today.blocks S rho hn ⊆
+    (simTraceAt S rho hn).HonestBlocksAt (honestKeysAt S rho) := by
+  rintro B ⟨u, t, ht, hu, hB⟩
+  have hs := hv.toStructuralValid
+  have hI : (reads rho).endCut t ≤ rho.events.length := Nat.findGreatest_le _
+  rw [today_stateAt, simTraceAt_state_all S rho hn hs u _ hI] at hB
+  exact Compose.Growing.tree_subset_at ht (fun k hk =>
+    (time_le_of_lt_cutMap S rho hn hs hI hk).trans (cutTime_endCut_le S rho ht))
+    (mem_honest S rho hu) hB
+
 /-- A cut of today's trace that calls a handler is before the last cut of every later time. -/
 theorem lt_cutMap_endCut {q : Nat} (hl : (simTrace S rho hn).label q ≠ none) {t : Time}
     (hq : (simTraceAt S rho hn).time q ≤ t) : q < cutMap S rho hn ((reads rho).endCut t) := by
@@ -103,6 +114,35 @@ theorem accepted_tree (hv : rho.ExecutionValid) {v : V} {t : Time} (hvt : v ∉ 
   rw [simTraceAt_eq] at this
   rw [this.2]
   exact Option.some_ne_none _
+
+/-- **The blocks of the world are the blocks of today's trace.** -/
+theorem blocks_eq (hv : rho.ExecutionValid) : Today.blocks S rho hn =
+    (simTraceAt S rho hn).HonestBlocksAt (honestKeysAt S rho) := by
+  refine (blocks_subset S rho hn hv).antisymm ?_
+  rintro B ⟨y, i, t, ht, hb, hy, hB⟩
+  have hs := hv.toStructuralValid
+  have hrun := simTraceAt_goldilocksRun S rho hn hv
+  have hy' : rho.key y ∉ rho.faultyAt (min t rho.horizon) := (mem_honestKeysAt_iff S rho t y).1 hy
+  have hk : rho.ownKey (rho.key y) = y := rho.key.symm_apply_apply y
+  rw [← Trace.upTo_state _ _ hb] at hB
+  rcases Compose.tree_cases (hrun.upTo ht).toLocalRun hy hB with hg | ⟨k, -, ha⟩
+  · have h0 := (tree_zero S rho hn y B).2 hg
+    have hu : rho.key y ∉ rho.faultyAt 0 :=
+      fun h => hy' (rho.faultyAt_mono (le_min ht hs.horizon_nonneg) h)
+    exact ⟨rho.key y, 0, le_rfl, hu, tree_today S rho hn hv le_rfl hu (Nat.zero_le _)
+      (by rw [hk]; exact h0)⟩
+  · obtain ⟨hkt, ha⟩ := (RunTrace.upTo_acceptAt _).mp ha
+    have hkh : (simTraceAt S rho hn).time k ≤ rho.horizon := by
+      have hl := ha
+      rw [simTraceAt_eq] at hl
+      obtain ⟨-, a, ev, -, hev, -, -, -, -, htime, -, -⟩ := simTrace_cut_origin S rho hn
+        (by rw [hl.2]; exact Option.some_ne_none _)
+      rw [simTraceAt_eq, htime]
+      exact (hs.in_horizon _ (List.mem_of_getElem? hev)).2
+    have hu : rho.key y ∉ rho.faultyAt ((simTraceAt S rho hn).time k) :=
+      fun h => hy' (rho.faultyAt_mono (le_min hkt hkh) h)
+    exact ⟨rho.key y, _, hrun.time_nonneg k, hu,
+      (accepted_tree S rho hn hv hu (hk.symm ▸ ha) le_rfl).2⟩
 
 /-- **A wrapper that a node released is its own**, stamped with the time of the release, and the
 node accepted the block at that time. -/
@@ -201,10 +241,10 @@ theorem today_takes (hv : rho.ExecutionValid) (hcoll : ¬ rho.HashCollision) (u 
   have hBH : B ∈ (simTraceAt S rho hn).HonestBlocksAt (honestKeysAt S rho) :=
     ⟨rho.ownKey v, q + 1, _, hrun.time_nonneg q,
       fun k hk => hrun.time_mono (Nat.lt_succ_iff.mp hk), mem_honest S rho hvq, hq1⟩
-  have hFB := hr hn v τ B hBv rfl
+  have hτ : 0 ≤ τ := hq ▸ hrun.time_nonneg q
+  have hFB := hr hn B ⟨v, τ, hτ, hv0, hBv⟩ rfl
   rw [today_stateAt, simTraceAt_state_all S rho hn hs u _ hI] at hFB
-  have hFB' := Anc.mono (Set.insert_subset hBH
-    (Compose.Growing.tree_subset_at ht'0 hbe (mem_honest S rho hu))) hFB
+  have hFB' := Anc.mono (blocks_subset S rho hn hv) hFB
   have hkv : rho.key (rho.ownKey v) = v := rho.key.apply_symm_apply v
   obtain ⟨k, -, ha', hk, -⟩ := received_forward_accepted_before_of_released_at S rho hn hv hnc he
     hbe hu rfl (by rwa [hkv]) (by rwa [hkv]) hd

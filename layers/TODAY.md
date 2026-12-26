@@ -62,7 +62,7 @@ these (`simTraceAt_goldilocksRun`). So the run of nodes is read off this list, n
 | B `StartAgrees`, `CallsAgree` | one call keeps two nodes in agreement | A | `CutStep`; `walkEnd_ghost`, `getConfirmation_eq_of_upper`, `live_locks_chain`, `sameExpiry` |
 | C `Messages` | sleep, one vote per voter, no forged finality votes | A | `simTraceAt_att_unforgeable`, `held_att_signed`, `one_vote_per_slot_at`, `Slots/Map.Members` |
 | D `ReadsAgree`, `EngineRuns` | nodes vote, propose and sign by the rules | A, B, C | `simTrace_cut_origin`, `released_vote_cast`, `createAtt_some`, `todaySigns` |
-| E `GoodRead`, `OutputsRead` | which slots are good, what users see | D | `TodayCasts`, `layers/OUTPUT.md` |
+| E `GoodRead`, `OutputsRead` | which slots are good, what users see | D | `TodayCasts`, `World.Good.sent`, `TodayRooted`, `layers/OUTPUT.md` |
 
 B is the largest. It splits into the three parts of `Agree`: blocks and finality (`SameKnown`), votes and times
 (`SameSeen`), locks and results (`SameLocks`). A, B and C can be proved at the same time, taking `Ordered` from A.
@@ -81,8 +81,4 @@ The statements cover deep sources, committees, signing calendars and held attest
 1. **The paper level votes for proposals that today's walk refuses.** `Follows.votes` lets the ballot pick any proposal on
    the head. Today a voter whose head is a lock where it may not stop votes for this lock, and not for a proposal on it that
    finality rules out. `TodayCalls` has today's rule (`State.open'`). `NodesRun` is false until the paper level has it too.
-2. **`World.OnTime` says nothing about a vote for a block whose parent the node lacks**, because `Today.rooted` looks only at
-   the store of the node. `GoodRead` therefore assumes `RootsWhole`.
-3. **An early voter that falls asleep right after its vote** has passed on what it had. `World.Good` does not say so, and
-   `GoodRead` assumes it (`EarlyPassOn`).
-4. That today's output also grows is not stated.
+2. That today's output also grows is not stated.

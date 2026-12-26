@@ -157,6 +157,12 @@ structure Good (s : Nat) : Prop extends w.OnTime s where
   blocks : ∀ d, 2 ≤ d → d ≤ 5 → ∀ v ∈ w.up s d, ∀ u ∈ w.up s (d + 1),
     ∀ b ∈ w.taken v (w.time s d - 1), b ∈ w.rooted u (w.time s (d + 1) - 1) →
       b ∈ w.taken u (w.time s (d + 1) - 1)
+  /-- What an honest node has sent when the next slot votes, all have at the count: votes, or two
+  others of the same validator, and blocks, unless their root is against them. So it doesn't matter
+  if a node falls asleep right after an early vote. -/
+  sent : ∀ v m t, w.log.sent v m t → w.point.HonestAt v t → t ≤ w.time s 5 → ∀ u ∈ w.up s 6,
+    (∀ x X, w.carries m s x X → (x, X) ∈ w.seen u s 6 ∨ x ∈ Chain.votedTwice (w.seen u s 6)) ∧
+      ∀ b, w.brings m b → b ∈ w.rooted u (w.time s 6 - 1) → b ∈ w.taken u (w.time s 6 - 1)
   /-- The blocks for which voters of earlier slots voted are there after 3 delays, unless the node's
   root is against them. -/
   earlier : ∀ i < s, ∀ x ∈ w.voters i, ∀ v ∈ w.up s 3, w.vote i x ∈ w.rooted v (w.time s 3 - 1) →
