@@ -3,3 +3,24 @@ name = "paper"
 text = ["ConsensusLeanTest.Refinement.Paper"]
 proof = ["ConsensusLeanTest.Refinement.PaperProof"]
 features = []
+
+# The blank-slate structure (ConsensusLeanTest/Layers/BlankSlate).
+[[level]]
+name = "generic"
+text = ["ConsensusLeanTest.Layers.BlankSlate.Generic.Correct"]
+features = []
+
+[[level]]
+name = "n1-rounds"
+text = ["ConsensusLeanTest.Layers.BlankSlate.Neutral.Rounds"]
+features = []
+
+[[level]]
+name = "n2-longest-chain"
+text = ["ConsensusLeanTest.Layers.BlankSlate.Neutral.LongestChain"]
+features = []
+
+[[level]]
+name = "engine-model"
+text = ["ConsensusLeanTest.Layers.BlankSlate.Models.Engine"]
+features = []
