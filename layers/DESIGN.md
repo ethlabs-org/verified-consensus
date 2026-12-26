@@ -92,7 +92,9 @@ level, and all four are fixed. This comparison was by reading, and it missed one
 lock today, and not for a proposal on it that finality rules out. The level now has this
 rule too (`Count.enters`). Only the step from the engine, below, will prove that nothing else is left out.
 
-Left out on purpose: weights. Optimistic confirmation is a level of its own, and proved (`layers/OPTIMISTIC.md`).
+Left out on purpose: weights. Optimistic confirmation is a level of its own (`layers/OPTIMISTIC.md`). Its claims are proved, but
+the level leaves out some runs of today: it looks at a node at two fixed moments of a slot, and today a node writes optimistic
+locks at any moment in between.
 
 Recovery inside the limits of finality is proved from the moment when the chain is renewed (`Combined/TodayRecovery`). That
 this moment comes in a healthy run is a theorem of today's library, and the link to it is open (`layers/RENEWAL.md`).
