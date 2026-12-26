@@ -10,7 +10,8 @@ public section
 /-! # A check of the claim about a longest-chain protocol
 
 `safe` and `live` hold for all types and every depth, `occurs` for one choice of the types, and
-`claim` is all of it.
+`claim` is all of it. `contest_occurs` is a second run in which the situation occurs: there a block
+of the others displaces an honest one.
 
 **Safety.** Take the first slot in which a tip has lost a confirmed block, and the last honest block
 below the fork. From there on every lone block has the height of a block of the others on one of the
@@ -108,10 +109,19 @@ end Follows
 /-- An honest validator made the block. -/
 @[expose] def Honest (r : Run V B) (b : B) : Prop := ∃ v, (v, b) ∈ r.made (r.slot b)
 
-/-- What the first half of `Sleepy` says. -/
+/-- What the first half of `Sleepy` says about blocks. -/
 @[expose] def Heard (r : Run V B) : Prop :=
   ∀ s t, s < t → ∀ v ∈ r.awake s, ∀ u ∈ r.awake t,
     r.known v s ⊆ r.known u t ∧ ∀ b, (v, b) ∈ r.made s → b ∈ r.known u t
+
+/-- What the second half of `Sleepy` says. -/
+@[expose] def FewOthers (depth : Nat) (r : Run V B) : Prop :=
+  ∀ a b, depth ≤ {s | a ≤ s ∧ s ≤ b ∧ (r.makers s).Nonempty}.ncard +
+    rights r.toDrawn a b → 2 * rights r.toDrawn a b < lone r.toDrawn a b
+
+omit [PartialOrder B] [OrderBot B] in
+theorem Sleepy.heard {depth : Nat} {I : Intake V Tx} (hs : Sleepy depth r I) : Heard r :=
+  fun s t hst v hv u hu => ⟨(hs.1 s t hst v hv u hu).1, (hs.1 s t hst v hv u hu).2.1⟩
 
 namespace Follows
 
@@ -282,7 +292,8 @@ theorem lone_le_two (h : Follows r) (hd : Heard r) {a b : Nat} {T : Bool → B}
 
 /-- The fork: two chains of blocks of slots before `t`, both at least as high as every honest block
 before `t` that is alone in its slot. A block that is `depth` deep in the first is on the second. -/
-theorem no_fork (h : Follows r) {depth t : Nat} (hs : Sleepy depth r) {T₁ T₂ b : B}
+theorem no_fork (h : Follows r) {depth t : Nat} (hd : Heard r) (hs : FewOthers depth r)
+    {T₁ T₂ b : B}
     (hslot₁ : ∀ x ≤ T₁, x ≠ ⊥ → r.slot x < t) (hslot₂ : ∀ x ≤ T₂, x ≠ ⊥ → r.slot x < t)
     (htop₁ : ∀ x, Honest r x → r.slot x < t → (∀ y, r.slot y = r.slot x → Honest r y → y = x) →
       r.height x ≤ r.height T₁)
@@ -290,7 +301,6 @@ theorem no_fork (h : Follows r) {depth t : Nat} (hs : Sleepy depth r) {T₁ T₂
       r.height x ≤ r.height T₂)
     (hb : b ≤ T₁) (hdeep : r.height b + depth ≤ r.height T₁) : b ≤ T₂ := by
   by_contra hn
-  have hd : Heard r := hs.1
   have hbt := hslot₁ b hb fun he => hn (he ▸ bot_le)
   -- the last honest block below the fork, or genesis
   obtain ⟨a, ⟨ha₁, ha₂, hah⟩, hmax⟩ :=
@@ -337,16 +347,16 @@ theorem no_fork (h : Follows r) {depth t : Nat} (hs : Sleepy depth r) {T₁ T₂
         (fun ⟨v, hv⟩ => ⟨h₁, h₂, v, (h.builds _ v x hv).1⟩) fun ho => ⟨h₁, h₂, ho⟩) le_rfl
   have hunion := hlong.trans (Set.ncard_union_le _ _)
   have hoth := ncard_others_le r.toDrawn c (t - 1)
-  have := hs.2 c (t - 1) (by omega)
+  have := hs c (t - 1) (by omega)
   omega
 
 /-- **A confirmed block stays on every tip.** -/
-theorem stays_confirmed (h : Follows r) {depth s : Nat} (hs : Sleepy depth r) {v : V}
+theorem stays_confirmed (h : Follows r) {depth s : Nat} (hd : Heard r) (hs : FewOthers depth r)
+    {v : V}
     (hv : v ∈ r.awake s) {b : B} (hb : b ≤ r.tip v s)
     (hdeep : r.height b + depth ≤ r.height (r.tip v s)) {t : Nat} (hst : s ≤ t) {u : V}
     (hu : u ∈ r.awake t) : b ≤ r.tip u t := by
   classical
-  have hd : Heard r := hs.1
   induction t using Nat.strong_induction_on generalizing u with
   | _ t ih =>
     have htop : ∀ x, Honest r x → r.slot x < t → (∀ y, r.slot y = r.slot x → Honest r y → y = x) →
@@ -373,12 +383,12 @@ theorem stays_confirmed (h : Follows r) {depth s : Nat} (hs : Sleepy depth r) {v
         · exact absurd ⟨x, hx, hsy.trans hl.le, hxt, rfl⟩ (hG _ hl hxt.le)
       -- of this block and the tip that confirmed `b`, take the higher one
       by_cases hle : r.height (r.tip v s) ≤ r.height y
-      · refine h.no_fork hs ?_ hslot hlast htop (hble.trans hc.le) (hdeep.trans hle)
+      · refine h.no_fork hd hs ?_ hslot hlast htop (hble.trans hc.le) (hdeep.trans hle)
         intro x hx _
         exact (hx.lt_or_eq.elim (fun hl => (h.slots _ _ hl).le) fun he => he ▸ le_rfl).trans_lt hyt
-      · exact h.no_fork hs (fun x hx h0 => (h.slot_lt hv hx h0).trans_le hst) hslot
+      · exact h.no_fork hd hs (fun x hx h0 => (h.slot_lt hv hx h0).trans_le hst) hslot
           (fun x hx hxt hu => (hlast x hx hxt hu).trans (not_le.mp hle).le) htop hb hdeep
-    · refine h.no_fork hs (fun x hx h0 => (h.slot_lt hv hx h0).trans_le hst) hslot
+    · refine h.no_fork hd hs (fun x hx h0 => (h.slot_lt hv hx h0).trans_le hst) hslot
         (fun x hx hl _ => h.honest_le_tip hd hx ?_ hv) htop hb hdeep
       by_contra hc
       exact hm ⟨x, hx, not_lt.mp hc, hl⟩
@@ -387,12 +397,11 @@ theorem stays_confirmed (h : Follows r) {depth s : Nat} (hs : Sleepy depth r) {v
 
 /-- **Every item gets in**: in a lucky stretch from slot `a` on, an honest block becomes `depth`
 deep. -/
-theorem exists_deep (h : Follows r) {depth i a t : Nat} (hs : Sleepy depth r)
+theorem exists_deep (h : Follows r) {depth i a t : Nat} (hd : Heard r) (hs : FewOthers depth r)
     (hl : 2 * LongestChain.rights r.toDrawn a (a + i) + 2 * depth < lone r.toDrawn a (a + i))
     (hat : a + i < t) {v : V} (hv : v ∈ r.awake t) :
     ∃ b ≤ r.tip v t, Honest r b ∧ a ≤ r.slot b ∧ r.height b + depth ≤ r.height (r.tip v t) := by
   by_contra hn
-  have hd : Heard r := hs.1
   -- the last honest block on the chain before slot `a`, or genesis
   obtain ⟨m, ⟨hm, hmh⟩, hmax⟩ :=
     h.exists_highest (r.tip v t) (p := fun x => x = ⊥ ∨ Honest r x ∧ r.slot x < a) (.inl rfl)
@@ -416,59 +425,62 @@ theorem exists_deep (h : Follows r) {depth i a t : Nat} (hs : Sleepy depth r)
   have hoth := ncard_others_le r.toDrawn c (t - 1)
   have hmono := lone_mono r.toDrawn hca (Nat.le_sub_one_of_lt hat)
   have := lone_le_makers r.toDrawn c (t - 1)
-  have := hs.2 c (t - 1) (by omega)
+  have := hs c (t - 1) (by omega)
   omega
 
 end Follows
 
 /-- **Safety**, for all types and every depth. -/
 theorem safe {txs : B → Set Tx} {depth : Nat} (r : (system V B Tx txs depth).Run)
-    (h : Follows r.1.1) (hs : Sleepy depth r.1.1) (f : V → Nat → Set B)
-    (hf : f = fun v s => {b | b ≤ r.1.1.tip v s ∧
-      r.1.1.height b + depth ≤ r.1.1.height (r.1.1.tip v s)}) :
+    (h : Follows r.1) (hs : Sleepy depth r.1 r.2) (f : V → Nat → Set B)
+    (hf : f = fun v s => {b | b ≤ r.1.tip v s ∧
+      r.1.height b + depth ≤ r.1.height (r.1.tip v s)}) :
     ((system V B Tx txs depth).shown r).Safe f 0 := by
   subst hf
   -- a later tip that is as high confirms at least as much
-  have key {i j : Nat} (hij : i ≤ j) {u v : V} (hu : u ∈ r.1.1.awake i) (hv : v ∈ r.1.1.awake j)
-      (hh : r.1.1.height (r.1.1.tip u i) ≤ r.1.1.height (r.1.1.tip v j)) :
-      {b | b ≤ r.1.1.tip u i ∧ r.1.1.height b + depth ≤ r.1.1.height (r.1.1.tip u i)} ⊆
-        {b | b ≤ r.1.1.tip v j ∧ r.1.1.height b + depth ≤ r.1.1.height (r.1.1.tip v j)} :=
-    fun b hb => ⟨h.stays_confirmed hs hu hb.1 hb.2 hij hv, hb.2.trans hh⟩
+  have key {i j : Nat} (hij : i ≤ j) {u v : V} (hu : u ∈ r.1.awake i) (hv : v ∈ r.1.awake j)
+      (hh : r.1.height (r.1.tip u i) ≤ r.1.height (r.1.tip v j)) :
+      {b | b ≤ r.1.tip u i ∧ r.1.height b + depth ≤ r.1.height (r.1.tip u i)} ⊆
+        {b | b ≤ r.1.tip v j ∧ r.1.height b + depth ≤ r.1.height (r.1.tip v j)} :=
+    fun b hb => ⟨h.stays_confirmed hs.heard hs.2 hu hb.1 hb.2 hij hv, hb.2.trans hh⟩
   refine ⟨fun u v i j _ _ _ _ hu hv => ?_, fun v i j _ _ hij _ _ hi hj => ?_⟩
-  · change u ∈ r.1.1.awake i at hu
-    change v ∈ r.1.1.awake j at hv
+  · change u ∈ r.1.awake i at hu
+    change v ∈ r.1.awake j at hv
     rcases lt_trichotomy i j with hl | rfl | hl
-    · exact .inl (key hl.le hu hv (h.tip_mono hs.1 hl hu hv))
+    · exact .inl (key hl.le hu hv (h.tip_mono hs.heard hl hu hv))
     · exact (le_total _ _).imp (key le_rfl hu hv) (key le_rfl hv hu)
-    · exact .inr (key hl.le hv hu (h.tip_mono hs.1 hl hv hu))
+    · exact .inr (key hl.le hv hu (h.tip_mono hs.heard hl hv hu))
   · rcases hij.eq_or_lt with rfl | hl
     · exact subset_rfl
-    · exact key hij hi hj (h.tip_mono hs.1 hl hi hj)
+    · exact key hij hi hj (h.tip_mono hs.heard hl hi hj)
 
 /-- **Progress**, for all types and every depth. -/
 theorem live {txs : B → Set Tx} {depth i : Nat} (r : (system V B Tx txs depth).Run)
-    (h : Follows r.1.1) (hs : Sleepy depth r.1.1)
-    (hl : Lucky (txs := txs) depth r.1.1.toDrawn i 0 none) (f : V → Nat → Set B)
-    (hf : f = fun v s => {b | b ≤ r.1.1.tip v s ∧
-      r.1.1.height b + depth ≤ r.1.1.height (r.1.1.tip v s)}) :
+    (h : Follows r.1) (hi : Includes txs r.1 r.2) (hs : Sleepy depth r.1 r.2)
+    (hl : Lucky (txs := txs) depth r.1.toDrawn i 0 none) (f : V → Nat → Set B)
+    (hf : f = fun v s => {b | b ≤ r.1.tip v s ∧
+      r.1.height b + depth ≤ r.1.height (r.1.tip v s)}) :
     ((system V B Tx txs depth).shown r).Live f 0
       ((system V B Tx txs depth).delays r (pace.latency i + 1)) := by
   subst hf
   intro x t t' hx ht _ v hv
-  obtain ⟨ht0, hx⟩ := hx
+  obtain ⟨s, u, hst, hu, hx⟩ := hx
   have hdelay : (system V B Tx txs depth).delays r (pace.latency i + 1) =
       ((i + 1 + 1 : Nat) : Int) := mul_one _
   rw [hdelay] at ht
-  obtain ⟨b, hb, ⟨w, hw⟩, hab, hdeep⟩ := h.exists_deep hs (hl t.toNat) (t := t'.toNat) (by omega) hv
-  obtain ⟨a, ha, hxa⟩ := r.2 _ w b hw x (hx _ hab w (h.makes _ w (h.builds _ w b hw).1).1)
+  -- from the next slot on every maker has the transaction
+  obtain ⟨b, hb, ⟨w, hw⟩, hsb, hdeep⟩ :=
+    h.exists_deep hs.heard hs.2 (hl (s + 1)) (t := t'.toNat) (by omega) hv
+  have hwa := (h.makes _ w (h.builds _ w b hw).1).1
+  obtain ⟨a, ha, hxa⟩ := hi _ w b hw x ((hs.1 s _ hsb u hu w hwa).2.2 hx)
   exact ⟨a, ⟨ha.trans hb, (Nat.add_le_add_right (h.height_le ha) _).trans hdeep⟩, hxa⟩
 
 /-- **The guarantee**, for all types and every depth. -/
 theorem goesOn (txs : B → Set Tx) (depth : Nat) : (system V B Tx txs depth).Promises .available
-    (GoesOn (fun r => Sleepy depth r.1.1) (Lucky depth) pace) := by
+    (GoesOn (fun r => Sleepy depth r.1 r.2) (Lucky depth) pace) := by
   rintro f hf r hr
   obtain rfl := Option.some.inj hf
-  exact .inr ⟨fun hs => safe r hr hs _ rfl, fun i hs hl => live r hr hs hl _ rfl⟩
+  exact .inr ⟨fun hs => safe r hr.1 hs _ rfl, fun i hs hl => live r hr.1 hr.2 hs hl _ rfl⟩
 
 /-! ## No run is lucky at a small pace -/
 
@@ -492,11 +504,11 @@ theorem Follows.lone_le {r : Run V B} (h : Follows r) (i : Nat) : lone r.toDrawn
 
 /-- **The situation occurs at no pace up to `2 * depth`.** -/
 theorem not_occurs (txs : B → Set Tx) {depth i : Nat} (hi : i ≤ 2 * depth) :
-    ¬ GoesOn.Occurs (system V B Tx txs depth) (fun r => Sleepy depth r.1.1) (Lucky depth)
+    ¬ GoesOn.Occurs (system V B Tx txs depth) (fun r => Sleepy depth r.1 r.2) (Lucky depth)
       pace i := by
-  rintro ⟨r, ⟨hr, -⟩, -, hl, -⟩
+  rintro ⟨r, ⟨⟨hr, -⟩, -⟩, -, hl, -⟩
   have h₁ := Follows.lone_le hr i
-  have h₂ : 2 * rights r.1.1.toDrawn 0 (0 + i) + 2 * depth < lone r.1.1.toDrawn 0 (0 + i) := hl 0
+  have h₂ : 2 * rights r.1.toDrawn 0 (0 + i) + 2 * depth < lone r.1.toDrawn 0 (0 + i) := hl 0
   rw [Nat.zero_add] at h₂
   omega
 
@@ -542,15 +554,16 @@ theorem ncard_unit {p : Prop} (h : p) : {_v : Unit | p}.ncard = 1 := by
 
 /-- **The situation occurs at every pace above `2 * depth`**, for `depth ≥ 1`. -/
 theorem occurs {depth i : Nat} (hd : 1 ≤ depth) (hi : 2 * depth < i) :
-    GoesOn.Occurs (system Unit Nat Unit everywhere depth) (fun r => Sleepy depth r.1.1)
+    GoesOn.Occurs (system Unit Nat Unit everywhere depth) (fun r => Sleepy depth r.1 r.2)
       (Lucky depth) pace i := by
   have hr (a b : Nat) : rights steady.toDrawn a b = 0 := Finset.sum_eq_zero fun _ _ => rfl
-  refine ⟨⟨(steady, fun _ _ => Set.univ), ?_⟩, ⟨steady_follows, not_false⟩, ⟨?_, ?_⟩, ?_, ?_⟩
+  refine ⟨(steady, ⟨fun _ _ => Set.univ, fun _ _ => Set.univ⟩), ⟨⟨steady_follows, ?_⟩, not_false⟩,
+    ⟨?_, ?_⟩, ?_, ?_⟩
   · intro s v b h x _
     obtain ⟨rfl, hs⟩ : b = s ∧ 1 ≤ s := h
     exact ⟨b, le_rfl, hs⟩
   · intro s t hst v _ u _
-    refine ⟨fun b hb => ?_, fun b hb => ?_⟩
+    refine ⟨fun b hb => ?_, fun b hb => ?_, subset_rfl⟩
     · change b = 0 ∨ b < s at hb; change b = 0 ∨ b < t; omega
     · obtain ⟨rfl, -⟩ : b = s ∧ 1 ≤ s := hb
       exact .inr hst
@@ -576,7 +589,261 @@ theorem occurs {depth i : Nat} (hd : 1 ≤ depth) (hi : 2 * depth < i) :
     rw [Set.ncard_coe_finset, Nat.card_Icc] at this
     unfold lone
     omega
-  · exact ⟨(), 0, _, (), ⟨le_rfl, fun _ _ _ _ => trivial⟩, le_rfl, trivial, trivial⟩
+  · exact ⟨(), 0, _, (), ⟨0, (), le_rfl, trivial, trivial⟩, le_rfl, trivial, trivial⟩
+
+/-! ## A block of the others competes
+
+Alice and Bob are honest. The others have one right, to slot 2.
+
+- Slot 1: a user gives Alice a transaction, and she makes a block with it on genesis.
+- Slot 2: Bob sleeps. The others make a block on genesis, without the transaction, and show it to
+  Bob only. It is as high as Alice's.
+- Slot 3: Bob wakes up and follows the block of the others, while Alice follows her own. Bob builds
+  on the one that he follows and puts the transaction into his block.
+- From slot 4 on both follow Bob's chain, on which he makes a block in every slot. Alice's block is
+  on no tip any more. -/
+
+/-- `(n, 0)` is the `n`-th block of the chain that wins: `(1, 0)` is the one of the others, and the
+later ones are Bob's. `(0, 1)` is Alice's block. -/
+@[expose] def Fork : Type := {x : Nat × Nat // (x.1 = 0 ∨ x.2 = 0) ∧ x.2 ≤ 1}
+
+instance : PartialOrder Fork := inferInstanceAs (PartialOrder (Subtype _))
+
+instance : OrderBot Fork where
+  bot := ⟨(0, 0), by simp⟩
+  bot_le _ := ⟨Nat.zero_le _, Nat.zero_le _⟩
+
+namespace Fork
+
+theorem le_iff {a b : Fork} : a ≤ b ↔ a.1.1 ≤ b.1.1 ∧ a.1.2 ≤ b.1.2 := Iff.rfl
+
+theorem lt_iff {a b : Fork} :
+    a < b ↔ a.1.1 ≤ b.1.1 ∧ a.1.2 ≤ b.1.2 ∧ a.1.1 + a.1.2 < b.1.1 + b.1.2 := by
+  rw [lt_iff_le_not_ge, le_iff, le_iff]; omega
+
+theorem ext {a b : Fork} (h₁ : a.1.1 = b.1.1) (h₂ : a.1.2 = b.1.2) : a = b :=
+  Subtype.ext (Prod.ext h₁ h₂)
+
+/-- The `n`-th block of the chain that wins. -/
+@[expose] def main (n : Nat) : Fork := ⟨(n, 0), by simp⟩
+
+/-- Alice's block. -/
+@[expose] def alice : Fork := ⟨(0, 1), by simp⟩
+
+@[expose] def slot (b : Fork) : Nat := if b.1.1 = 0 then b.1.2 else b.1.1 + 1
+
+theorem slot_eq (b : Fork) : b.1.1 = 0 ∧ b.slot = b.1.2 ∨ b.1.1 ≠ 0 ∧ b.slot = b.1.1 + 1 := by
+  unfold slot; split <;> omega
+
+theorem ncard_below (b : Fork) : b.1.1 + b.1.2 = {a | a < b}.ncard ∧ {a | a < b}.Finite := by
+  have hb := b.2
+  have hf : {a | a < b} = main '' (Finset.range (b.1.1 + b.1.2) : Set Nat) := by
+    ext a
+    have ha := a.2
+    simp only [Set.mem_ofPred_eq, lt_iff, Set.mem_image, Finset.coe_range, Set.mem_Iio]
+    constructor
+    · intro h
+      exact ⟨a.1.1, by omega, ext rfl (show 0 = a.1.2 by omega)⟩
+    · rintro ⟨n, hn, rfl⟩
+      simp only [main]; omega
+  have hi : Function.Injective main := fun m n h => congrArg (fun x : Fork => x.1.1) h
+  rw [hf]
+  exact ⟨by rw [Set.ncard_image_of_injective _ hi, Set.ncard_coe_finset, Finset.card_range],
+    (Finset.finite_toSet _).image _⟩
+
+/-- The tip of a node: `true` is Alice and `false` is Bob. -/
+@[expose] def tip (v : Bool) (s : Nat) : Fork :=
+  if s ≤ 1 then main 0 else if s = 2 ∨ s = 3 ∧ v = true then alice else main (s - 2)
+
+/-- The run. -/
+@[expose] def contest : Run Bool Fork where
+  makers s := {v | 1 ≤ s ∧ s ≠ 2 ∧ (v = true ↔ s = 1)}
+  others s := if s = 2 then 1 else 0
+  height b := b.1.1 + b.1.2
+  awake s := {v | v = true ∨ s ≠ 2}
+  made s := {p | p.2.slot = s ∧ 1 ≤ s ∧ s ≠ 2 ∧ (p.1 = true ↔ s = 1)}
+  slot := slot
+  known v s := {b | b.1.1 + b.1.2 = 0 ∨ b.slot < s ∧ (b.1.1 = 1 → s = 3 → v = false)}
+  tip := tip
+
+/-- A user gives the transaction to Alice only, by the start of slot 1. -/
+@[expose] def order : Intake Bool Unit where
+  asked v s := {_x | v = true ∧ s = 1}
+  has v s := {_x | v = true ∧ s = 1 ∨ 2 ≤ s}
+
+/-- Alice's block and Bob's first one hold the transaction. -/
+@[expose] def txs (b : Fork) : Set Unit := {_x | b.1.2 = 1 ∨ b.1.1 = 2}
+
+theorem tip_eq (v : Bool) (s : Nat) :
+    s ≤ 1 ∧ (tip v s).1.1 = 0 ∧ (tip v s).1.2 = 0 ∨
+    (s = 2 ∨ s = 3 ∧ v = true) ∧ (tip v s).1.1 = 0 ∧ (tip v s).1.2 = 1 ∨
+    (3 < s ∨ s = 3 ∧ v = false) ∧ (tip v s).1.1 = s - 2 ∧ (tip v s).1.2 = 0 := by
+  cases v <;> unfold tip <;> split_ifs <;> simp_all [main, alice] <;> omega
+
+theorem mem_known {v : Bool} {s : Nat} {b : Fork} : b ∈ contest.known v s ↔
+    b.1.1 + b.1.2 = 0 ∨ b.slot < s ∧ (b.1.1 = 1 → s = 3 → v = false) := Iff.rfl
+
+theorem mem_made {v : Bool} {s : Nat} {b : Fork} : (v, b) ∈ contest.made s ↔
+    b.slot = s ∧ 1 ≤ s ∧ s ≠ 2 ∧ (v = true ↔ s = 1) := Iff.rfl
+
+theorem follows : Follows contest where
+  tree a b c ha hb := by
+    have := a.2; have := b.2; have := c.2
+    rw [le_iff] at *
+    rw [le_iff]; omega
+  height := ncard_below
+  slots a b h := by
+    have := a.2; have := b.2; have := slot_eq a; have := slot_eq b
+    rw [lt_iff] at h
+    change a.slot < b.slot; omega
+  past s v b hb := by
+    rcases mem_known.mp hb with h | h
+    · exact .inl (ext (show b.1.1 = 0 by omega) (show b.1.2 = 0 by omega))
+    · exact .inr h.1
+  longest s v hv := by
+    change v = true ∨ s ≠ 2 at hv
+    have ht := tip_eq v s
+    have hs := slot_eq (tip v s)
+    refine ⟨mem_known.mpr ?_, fun b hb => ?_⟩
+    · change (tip v s).1.1 + (tip v s).1.2 = 0 ∨
+        (tip v s).slot < s ∧ ((tip v s).1.1 = 1 → s = 3 → v = false)
+      cases v <;> simp only [reduceCtorEq, and_true, and_false, or_false, true_or, false_or,
+        implies_true, imp_false, ne_eq] at * <;> omega
+    · have := mem_known.mp hb; have := slot_eq b; have := b.2
+      change b.1.1 + b.1.2 ≤ (tip v s).1.1 + (tip v s).1.2
+      cases v <;> simp only [reduceCtorEq, and_true, and_false, or_false, true_or, false_or,
+        implies_true, imp_false, ne_eq] at * <;> omega
+  keeps s v _ hv b hb := by
+    change v = true ∨ s ≠ 2 at hv
+    have := mem_known.mp hb; have := slot_eq b
+    refine mem_known.mpr ?_
+    omega
+  stays s v hv _ h := by
+    change v = true ∨ s ≠ 2 at hv
+    change (tip v (s + 1)).1.1 + (tip v (s + 1)).1.2 = (tip v s).1.1 + (tip v s).1.2 at h
+    have := tip_eq v s; have := tip_eq v (s + 1)
+    change tip v (s + 1) = tip v s
+    cases v <;> simp only [reduceCtorEq, and_true, and_false, or_false, true_or, false_or] at * <;>
+      apply ext <;> omega
+  makes s v hv := by
+    obtain ⟨h₁, h₂, h₃⟩ : 1 ≤ s ∧ s ≠ 2 ∧ (v = true ↔ s = 1) := hv
+    refine ⟨.inr h₂, if s = 1 then alice else main (s - 1), fun b => ?_⟩
+    have := slot_eq b; have := b.2
+    rw [mem_made]
+    split
+    · refine ⟨fun h => ext (show b.1.1 = 0 by omega) (show b.1.2 = 1 by omega), ?_⟩
+      rintro rfl
+      exact ⟨by simp only [alice] at *; omega, h₁, h₂, h₃⟩
+    · refine ⟨fun h => ext (show b.1.1 = s - 1 by omega) (show b.1.2 = 0 by omega), ?_⟩
+      rintro rfl
+      exact ⟨by simp only [main] at *; omega, h₁, h₂, h₃⟩
+  builds s v b h := by
+    obtain ⟨h₀, h₁, h₂, h₃⟩ := mem_made.mp h
+    have := slot_eq b; have := b.2; have := tip_eq v s
+    refine ⟨⟨h₁, h₂, h₃⟩, h₀, ?_⟩
+    change tip v s ⋖ b
+    have he : (tip v s).1.1 + (tip v s).1.2 + 1 = b.1.1 + b.1.2 ∧
+        (tip v s).1.1 ≤ b.1.1 ∧ (tip v s).1.2 ≤ b.1.2 := by
+      cases v <;> simp only [reduceCtorEq, and_true, and_false, or_false, true_iff, false_iff]
+        at * <;> omega
+    refine ⟨lt_iff.mpr (by omega), fun c h₄ h₅ => ?_⟩
+    rw [lt_iff] at h₄ h₅
+    omega
+  rights s b h hs := by
+    by_cases h2 : s = 2
+    · exact .inr (by subst h2; exact Nat.one_pos)
+    · exact .inl ⟨decide (s = 1), h, hs, h2, by simp⟩
+
+theorem includes : Includes txs contest order := by
+  intro s v b h x _
+  obtain ⟨h₀, h₁, h₂, h₃⟩ := mem_made.mp h
+  have := slot_eq b; have := b.2
+  by_cases h1 : s = 1
+  · exact ⟨b, le_rfl, .inl (by omega)⟩
+  · exact ⟨main 2, le_iff.mpr (by simp only [main]; omega), .inr rfl⟩
+
+/-- How many lone slots and rights of others a stretch has. -/
+theorem count (a b : Nat) :
+    (a ≤ 2 ∧ 2 ≤ b ∧ LongestChain.rights contest.toDrawn a b = 1 ∨
+      ¬ (a ≤ 2 ∧ 2 ≤ b) ∧ LongestChain.rights contest.toDrawn a b = 0) ∧
+    lone contest.toDrawn a b = {s | a ≤ s ∧ s ≤ b ∧ (contest.makers s).Nonempty}.ncard ∧
+    b + 1 ≤ lone contest.toDrawn a b + LongestChain.rights contest.toDrawn a b + max a 1 := by
+  have hr : LongestChain.rights contest.toDrawn a b = if a ≤ 2 ∧ 2 ≤ b then 1 else 0 := by
+    change ∑ s ∈ Finset.Icc a b, (if s = 2 then 1 else 0) = _
+    rw [Finset.sum_ite_eq']
+    simp only [Finset.mem_Icc]
+  have hm (s : Nat) (h₁ : 1 ≤ s) (h₂ : s ≠ 2) : (contest.makers s).ncard = 1 := by
+    rw [show contest.makers s = {decide (s = 1)} by
+      ext v; cases v <;> simp [contest, h₁, h₂], Set.ncard_singleton]
+  have ho (s : Nat) (h₂ : s ≠ 2) : contest.others s = 0 := by
+    simp only [contest, h₂, ite_false]
+  have hl : {s | a ≤ s ∧ s ≤ b ∧ (contest.makers s).ncard = 1 ∧ contest.others s = 0} =
+      {s | a ≤ s ∧ s ≤ b ∧ (contest.makers s).Nonempty} := by
+    ext s
+    refine ⟨fun h => ⟨h.1, h.2.1,
+        Set.nonempty_of_ncard_ne_zero (by rw [h.2.2.1]; exact one_ne_zero)⟩,
+      fun ⟨h₁, h₂, v, h₃⟩ => ⟨h₁, h₂, hm s h₃.1 h₃.2.1, ho s h₃.2.1⟩⟩
+  have hc : ((Finset.Icc (max a 1) b).erase 2 : Set Nat) ⊆
+      {s | a ≤ s ∧ s ≤ b ∧ (contest.makers s).ncard = 1 ∧ contest.others s = 0} := by
+    intro s h
+    rw [Finset.mem_coe, Finset.mem_erase, Finset.mem_Icc] at h
+    exact ⟨by omega, h.2.2, hm s (by omega) h.1, ho s h.1⟩
+  have hn := Set.ncard_le_ncard hc finite_slots
+  rw [Set.ncard_coe_finset, Finset.card_erase_eq_ite, Nat.card_Icc] at hn
+  simp only [Finset.mem_Icc] at hn
+  refine ⟨?_, congrArg Set.ncard hl, ?_⟩
+  · rw [hr]; split_ifs with h <;> omega
+  · rw [hr]
+    unfold lone
+    split_ifs at hn ⊢ <;> omega
+
+theorem sleepy {depth : Nat} (hd : 4 ≤ depth) : Sleepy depth contest order := by
+  refine ⟨fun s t hst v hv u hu => ⟨fun b hb => ?_, fun b hb => ?_, fun x hx => ?_⟩,
+    fun a b h => ?_⟩
+  · have := mem_known.mp hb; have := slot_eq b
+    change v = true ∨ s ≠ 2 at hv
+    exact mem_known.mpr (by omega)
+  · have := mem_made.mp hb; have := slot_eq b
+    exact mem_known.mpr (by omega)
+  · obtain ⟨-, rfl⟩ : v = true ∧ s = 1 := hx
+    exact .inr hst
+  · obtain ⟨h₁, h₂, -⟩ := count a b
+    omega
+
+/-- **The situation occurs in this run**, at every pace that leaves room for the others' right. -/
+theorem contest_occurs {depth i : Nat} (hd : 4 ≤ depth) (hi : 2 * depth + 4 ≤ i) :
+    GoesOn.Occurs (system Bool Fork Unit txs depth) (fun r => Sleepy depth r.1 r.2) (Lucky depth)
+      pace i := by
+  refine ⟨(contest, order), ⟨⟨follows, includes⟩, not_false⟩, sleepy hd, fun a => ?_,
+    (), 1, _, true, ⟨1, true, le_rfl, .inl rfl, rfl, rfl⟩, le_rfl, trivial, .inl rfl⟩
+  have := count a (a + i)
+  change 2 * LongestChain.rights contest.toDrawn a (a + i) + 2 * depth <
+    lone contest.toDrawn a (a + i)
+  omega
+
+/-- **The block of the others wins.** No honest node made it. In slot 3 Alice follows her own block
+and Bob that of the others, which is as high. From slot 4 on every tip is on the others' block, and
+Alice's is on none. -/
+theorem contest_competes :
+    (∀ s v, (v, main 1) ∉ contest.made s) ∧ (true, alice) ∈ contest.made 1 ∧
+      contest.tip true 3 = alice ∧ contest.tip false 3 = main 1 ∧
+      contest.height alice = contest.height (main 1) ∧
+      ∀ s ≥ 4, ∀ v, main 1 ≤ contest.tip v s ∧ ¬ alice ≤ contest.tip v s := by
+  refine ⟨fun s v h => ?_, ⟨rfl, le_rfl, by omega, by simp⟩, rfl, rfl, rfl, fun s hs v => ?_⟩
+  · have h := mem_made.mp h
+    exact h.2.2.1 h.1.symm
+  · have := tip_eq v s
+    change main 1 ≤ tip v s ∧ ¬ alice ≤ tip v s
+    refine ⟨le_iff.mpr ?_, fun h => ?_⟩
+    · simp only [main]; omega
+    · have := (le_iff.mp h).2
+      simp only [alice] at this; omega
+
+/-- The transaction is neither in genesis nor in the others' block. -/
+theorem not_in_genesis : () ∉ txs ⊥ ∧ () ∉ txs (main 1) :=
+  ⟨fun h => h.elim (nomatch ·) (nomatch ·), fun h => h.elim (nomatch ·) (nomatch ·)⟩
+
+end Fork
 
 /-- **The claim**, for one choice of the types and every depth. -/
 theorem claim (depth : Nat) : Claim Unit Nat Unit everywhere depth :=
