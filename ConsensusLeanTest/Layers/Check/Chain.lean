@@ -84,8 +84,8 @@ theorem view_sub {b : Ballot V B} {v s} : (r.view b v s).resolved ⊆ (r.view b 
 theorem resolved_mono (h : r.Follows P) {v s} (hv : v ∈ r.awake s) {d d'} (hd : d ≤ d') : (r.look v s d).resolved ⊆ (r.look v s d').resolved :=
   fun _ hx => ⟨h.keeps s v hv d d' hd hx.1, h.stores v _ _ (by omega) hx.2⟩
 /-- What a node uses is backed by what it has. -/
-theorem view_le (h : r.Follows P) {v s} (hv : v ∈ r.awake s) : Backed (r.view P.ballot v s).all (r.seen v s 5) :=
-  (backed_of (h.keeps s v hv 3 5 (by omega))).union (by rintro x X ⟨y, hy, he⟩; obtain ⟨_, _, h3⟩ := hy; rw [he] at h3; exact h3)
+theorem view_le' (h : r.Follows P) {v s} (hv : v ∈ r.settles s) : Backed (r.view P.ballot v s).all (r.seen v s 5) :=
+  (backed_of ((h.settle s).2 v hv)).union (by rintro x X ⟨y, hy, he⟩; obtain ⟨_, _, h3⟩ := hy; rw [he] at h3; exact h3)
 /-! ### Runs in which every node has every block -/
 
 omit [PartialOrder B] [OrderBot B] in
@@ -103,6 +103,8 @@ theorem view_full (h : ∀ v t, r.has v t = Set.univ) {b : Ballot V B} {v s} (hb
   unfold Run.view
   rw [look_full h, e]
   rfl
+
+theorem view_le (h : r.Follows P) {v s} (hv : v ∈ r.awake s) : Backed (r.view P.ballot v s).all (r.seen v s 5) := view_le' h ((h.settle s).1 hv)
 
 theorem countingWorks : CountingWorks := by
   intro V B _ _ _ P r hc h
@@ -128,7 +130,25 @@ theorem countingWorks : CountingWorks := by
     have h3 := hc.mono s _ _ h1
     have h4 := hc.mono s _ _ h2
     unfold Majority at hC ⊢; omega
-  refine ⟨fun s hs => ?_, fun s S C D hsub hC hD => ?_, all, fun s C v hv hC => ?_, fun s C hs v hv hC w hw hrt => ?_⟩
+  have voter : ∀ s C, r.OnTime P.toCount s → ∀ v ∈ r.awake s, Majority P.size s (r.look v s 2).resolved (r.look v s 6).all C →
+      ∃ x ∈ r.voters s, C ≤ r.vote s x := by
+    intro s C hs v hv hC
+    by_contra hn
+    have gen := fun x X (hX : (x, X) ∈ r.seen v s 2) => h.genuine v s 2 x X hX
+    have s1 : support (r.look v s 2).resolved (r.look v s 6).all C ⊆ r.others s := fun x ⟨⟨X, hX, hCX⟩, _⟩ =>
+      (gen x X hX.1).1.resolve_left fun hx => hn ⟨x, hx, (gen x X hX.1).2 hx ▸ hCX⟩
+    have s2 : r.voters s ⊆ heard (r.look v s 6).all := fun x hx => ⟨_, h.keeps s v hv 2 6 (by omega) (hs.arrive x hx v hv)⟩
+    have s3 : support (r.look v s 2).resolved (r.look v s 6).all C ⊆ heard (r.look v s 6).all := fun x ⟨⟨X, hX, _⟩, _⟩ => ⟨X, h.keeps s v hv 2 6 (by omega) hX.1⟩
+    have s4 : r.voters s ∩ support (r.look v s 2).resolved (r.look v s 6).all C = ∅ := Set.eq_empty_of_forall_notMem fun x ⟨hx, ⟨X, hX, hCX⟩, _⟩ =>
+      hn ⟨x, hx, (gen x X hX.1).2 hx ▸ hCX⟩
+    have h1 := hc.mono s _ _ s1
+    have h2 := hc.mono s _ _ (Set.union_subset s2 s3)
+    have h3 := hc.union s (r.voters s) (support (r.look v s 2).resolved (r.look v s 6).all C)
+    rw [s4, hc.empty] at h3
+    have h4 := hs.majority
+    unfold Majority at hC
+    omega
+  refine ⟨fun s hs => ?_, voter, fun s S C D hsub hC hD => ?_, all, fun s C v hv hC => ?_, fun s C hs v hv hC w hw hrt => ?_⟩
   · by_contra hn
     have h := hs.majority
     rw [Set.not_nonempty_iff_eq_empty.1 hn, hc.empty] at h
@@ -144,12 +164,19 @@ theorem countingWorks : CountingWorks := by
   · exact lift s _ _ _ _ C (fun x X hX _ => Or.inl (Or.inl (resolved_mono h hv (by omega) hX)))
       ((view_le h hv).trans (backed_of (h.keeps s v hv 5 6 (by omega)))) hC
   · obtain ⟨b1, b2⟩ := hs.relay v hv w hw 2 le_rfl (by omega) (by omega)
+    refine ⟨?_, ?_⟩
+    swap
+    · obtain ⟨x, ⟨X, hX, hCX⟩, _⟩ : (support (r.look v s 2).resolved (r.look v s 6).all C).Nonempty := by
+        by_contra hn
+        rw [Majority, Set.not_nonempty_iff_eq_empty.1 hn, hc.empty] at hC
+        omega
+      exact ⟨X, b2 X hX.2 (hrt.trans hCX), hCX⟩
     exact lift s _ _ _ _ C (fun x X hX hCX => (b1 x X hX.1).imp (fun h1 => Or.inl ⟨h1, b2 X hX.2 (hrt.trans hCX)⟩) fun h1 => twice_mono Set.subset_union_left h1)
       ((view_le h hw).trans (hs.relay w hw v hv 5 (by omega) le_rfl (by omega)).1) hC
 
 theorem awake_of (h : r.Follows P) {s v R} (hR : r.result v s = some R) : v ∈ r.awake s := by
   by_contra hv; rw [h.asleep s v hv] at hR; exact Option.some_ne_none R hR.symm
-theorem used_view {v s} (hv : v ∈ r.awake s) : r.used P.ballot v s = r.view P.ballot v s :=
+theorem used_view {v s} (hv : v ∈ r.settles s) : r.used P.ballot v s = r.view P.ballot v s :=
   congrArg₂ (fun a b => (⟨a, b, 4 * s + 5⟩ : Look V B)) (Set.ext fun _ => ⟨fun h => h.1, fun h => ⟨h, hv⟩⟩) (Set.ext fun _ => ⟨fun h => h.1, fun h => ⟨h, hv⟩⟩)
 theorem one_down (ht : Tree B) {X X' Y Y' : B} (h : OneChain X X') (h1 : Y ≤ X) (h2 : Y' ≤ X') : OneChain Y Y' :=
   h.elim (fun h => ht _ _ X' (h1.trans h) h2) fun h => ht _ _ X h1 (h2.trans h)
@@ -166,37 +193,48 @@ theorem followed_at (h : r.Follows P) {s} (hR : r.RootsFollowed P s) {v t} (ht :
 theorem maj_next (h : r.Follows P) (c : r.Counted P) {t C v} (ht : r.OnTime P.toCount t) (hR : r.RootsFollowed P t) (hC : (r.outcome P).AllVoteFor t C)
     (hv : v ∈ r.awake t) : Majority P.size t (r.view P.ballot v t).resolved (r.view P.ballot v t).all C :=
   c.all t C ht hC v hv (followed_at h hR (by omega)) v 5 _ _ ((resolved_mono h hv (by omega)).trans Set.subset_union_left) (view_le h hv)
+/-- What all voted for, a node has in time. -/
+theorem vote_there (h : r.Follows P) (c : r.Counted P) {t C v} (ht : r.OnTime P.toCount t) (hC : (r.outcome P).AllVoteFor t C) (hv : v ∈ r.awake t)
+    (hR : (r.outcome P).AllVoteFor t (P.root v (4 * t + 2))) : ∃ W ∈ r.has v (4 * t + 3), C ≤ W :=
+  let ⟨x, hx⟩ := c.someone t ht
+  ⟨_, h.stores v _ _ (by omega) (ht.blocks x hx v hv (hR x hx)), hC x hx⟩
+/-- If all locks are followed, every voter is ready. -/
+theorem ready_of (h : r.Follows P) (c : r.Counted P) {t v} (ht : r.OnTime P.toCount t) (hL : r.LocksFollowed P t) (hR : r.RootsFollowed P t) (hv : v ∈ r.awake t) :
+    r.Ready P v t := fun u t' ht' X hX _ => vote_there h c ht (hL u t' ht' X hX) hv (followed_at h hR (by omega))
+
 /-- What a node found has a majority for all in the next slot, if roots are followed. -/
 theorem found_view (h : r.Follows P) (c : r.Counted P) (q : r.Reading P) {s} (hs : r.Good P.toCount s)
     (hf : r.RootsFollowed P s) {C} (hC : r.Found s C) {w} (hw : w ∈ r.awake s) :
-    Majority P.size s (r.view P.ballot w s).resolved (r.view P.ballot w s).all C := by
+    Majority P.size s (r.view P.ballot w s).resolved (r.view P.ballot w s).all C ∧ ∃ W ∈ r.has w (4 * s + 3), C ≤ W := by
+  have all : ∀ {C}, (r.outcome P).AllVoteFor s C → Majority P.size s (r.view P.ballot w s).resolved (r.view P.ballot w s).all C ∧ ∃ W ∈ r.has w (4 * s + 3), C ≤ W :=
+    fun hC => ⟨maj_next h c hs.toOnTime hf hC hw, vote_there h c hs.toOnTime hC hw (followed_at h hf (by omega))⟩
   obtain ⟨v, R, hR, hCR⟩ := hC
   have hv := awake_of h hR
   rcases q.sound v s R C hR hCR with hm | hl
-  swap; · exact maj_next h c hs.toOnTime hf (fun x hx => hl.trans (hf v x hx)) hw
+  swap; · exact all fun x hx => hl.trans (hf v x hx)
   -- both have a majority at `v`
   have hr := followed_at h hf (v := w) (t := 4 * s + 3) (by omega)
   rcases c.one s (⟨(r.look v s 6).all, (r.look v s 2).resolved, 0⟩ : Look V B) _ _ (fun _ hx => h.keeps s v hv 2 6 (by omega) hx.1) hm (c.all s _ hs.toOnTime hr v hv (followed_at h hf (by omega)) v 6 _ _ le_rfl (backed_of le_rfl)) with h1 | h1
-  · exact maj_next h c hs.toOnTime hf (fun x hx => h1.trans (hr x hx)) hw
+  · exact all fun x hx => h1.trans (hr x hx)
   · exact c.passed s C hs v hv hm w hw h1
 theorem voter_head (h : r.Follows P) {s v} (hv : v ∈ r.voters (s+1)) :
     ∃ H ∈ P.heads v s (r.locks P v (s+1)) (r.view P.ballot v s), P.ballot.picks (s+1) v (r.received (s+1) v) H (r.vote (s+1) v) := by
   obtain ⟨H, hH, hp, _⟩ := h.votes s v hv
   refine ⟨H, ?_, hp⟩
-  rw [Run.locks, used_view (h.joined s hv)]
+  rw [Run.locks, used_view ((h.settle s).1 (h.joined s hv))]
   exact hH
 theorem vote_majority (h : r.Follows P) (q : r.Reading P) (hb : Balloting P.ballot) {s v} (hv : v ∈ r.voters (s+1)) {C}
-    (hC : Majority P.size s (r.view P.ballot v s).resolved (r.view P.ballot v s).all C) (hX : ∀ X ∈ r.locks P v (s+1), OneChain C X) (hc : q.clear (s+1) C) :
+    (hC : Majority P.size s (r.view P.ballot v s).resolved (r.view P.ballot v s).all C) (hX : ∀ X ∈ r.locks P v (s+1), OneChain C X) (hc : q.clear (s+1) C) (ha : q.able v s C) :
     C ≤ r.vote (s+1) v := by
   obtain ⟨H, hH, hp⟩ := voter_head h hv
-  exact (q.reaches s v (h.joined s hv) _ (Or.inr rfl) _ H hH C hC hX hc).trans (hb.up _ _ _ _ _ (h.onParent _ _) hp)
+  exact (q.reaches s v (h.joined s hv) C _ (Or.inr ⟨rfl, ha⟩) _ H hH hC hX hc).trans (hb.up _ _ _ _ _ (fun Q hQ => (h.onParent _ _ Q hQ).1) hp)
 theorem vote_locks (h : r.Follows P) (q : r.Reading P) (hb : Balloting P.ballot) {s v} (hv : v ∈ r.voters (s+1)) {X}
     (hX : X ∈ r.locks P v (s+1)) : X ≤ r.vote (s+1) v := by
   obtain ⟨H, hH, hp⟩ := voter_head h hv
-  exact ((q.aboveLocks v s _ _ H hH).2 X hX).trans (hb.up _ _ _ _ _ (h.onParent _ _) hp)
+  exact ((q.aboveLocks v s _ _ H hH).2 X hX).trans (hb.up _ _ _ _ _ (fun Q hQ => (h.onParent _ _ Q hQ).1) hp)
 theorem vote_root (h : r.Follows P) (q : r.Reading P) (hb : Balloting P.ballot) {s v} (hv : v ∈ r.voters (s+1)) : P.root v (4 * s + 5) ≤ r.vote (s+1) v := by
   obtain ⟨H, hH, hp⟩ := voter_head h hv
-  exact (q.aboveLocks v s _ _ H hH).1.trans (hb.up _ _ _ _ _ (h.onParent _ _) hp)
+  exact (q.aboveLocks v s _ _ H hH).1.trans (hb.up _ _ _ _ _ (fun Q hQ => (h.onParent _ _ Q hQ).1) hp)
 theorem root_one (h : r.Follows P) (q : r.Reading P) {s C} (hC : r.Uncontested P s C) (v) : OneChain C (P.root v (4 * s + 2)) := by
   rcases q.fromLock v s with h0 | ⟨u, t, h1, X, hX, h2⟩
   · exact h0 ▸ Or.inr bot_le
@@ -211,12 +249,13 @@ theorem in_result (h : r.Follows P) (c : r.Counted P) (q : r.Reading P) {s C v} 
   · exact key h1
 /-- And in every vote of the next slot. -/
 theorem in_vote (h : r.Follows P) (c : r.Counted P) (q : r.Reading P) (hb : Balloting P.ballot) {s C v} (hs : r.OnTime P.toCount s) (hC : (r.outcome P).AllVoteFor s C)
-    (hu : r.Uncontested P (s+1) C) (hv : v ∈ r.voters (s+1)) (hX : ∀ X ∈ r.locks P v (s+1), OneChain C X) : C ≤ r.vote (s+1) v := by
+    (hu : r.Uncontested P (s+1) C) (hv : v ∈ r.voters (s+1)) (hr : r.Ready P v s) (hX : ∀ X ∈ r.locks P v (s+1), OneChain C X) : C ≤ r.vote (s+1) v := by
   rcases one_down h.tree (root_one h q hu v) le_rfl (h.climbs v (4 * s + 5) _ (by omega)) with h1 | h1
   · exact h1.trans (vote_root h q hb hv)
   · have hvt := h.joined s hv
-    exact vote_majority h q hb hv (c.all s C hs hC v hvt (fun x hx => (h.climbs v _ _ (by omega)).trans (h1.trans (hC x hx))) v 5 _ _
-      ((resolved_mono h hvt (by omega)).trans Set.subset_union_left) (view_le h hvt)) hX (q.isClear _ _ hu)
+    have hR : (r.outcome P).AllVoteFor s (P.root v (4 * s + 2)) := fun x hx => (h.climbs v _ _ (by omega)).trans (h1.trans (hC x hx))
+    exact vote_majority h q hb hv (c.all s C hs hC v hvt hR v 5 _ _
+      ((resolved_mono h hvt (by omega)).trans Set.subset_union_left) (view_le h hvt)) hX (q.isClear _ _ hu) (q.isAble s v hvt hr C (vote_there h c hs hC hvt hR))
 /-- Roots are followed if earlier locks are. -/
 theorem roots_followed (q : r.Reading P) {t : Nat} (hL : r.LocksFollowed P t) : r.RootsFollowed P t := by
   intro v
@@ -241,13 +280,16 @@ theorem follow0 (h : r.Follows P) (c : r.Counted P) (q : r.Reading P) (hl : r.Re
   have hR : r.RootsFollowed P t := roots_followed q fun u t' ht' M hM => lk u t' ht' M (Or.inl hM)
   intro v hv
   have hvt := h.joined t hv
-  have hm : Majority P.size t (r.view P.ballot v t).resolved (r.view P.ballot v t).all X := by
+  have lf : r.LocksFollowed P t := fun u t' ht' M hM => lk u t' ht' M (Or.inl hM)
+  obtain ⟨hm, hW⟩ : Majority P.size t (r.view P.ballot v t).resolved (r.view P.ballot v t).all X ∧ ∃ W ∈ r.has v (4 * t + 3), X ≤ W := by
     rcases Nat.lt_or_ge j t with hjt | hjt
-    · exact maj_next h c hgt.toOnTime hR (ih t (by omega) (fun i hi => hs i (by omega)) j hjt hX) hvt
+    · have hX := ih t (by omega) (fun i hi => hs i (by omega)) j hjt hX
+      exact ⟨maj_next h c hgt.toOnTime hR hX hvt, vote_there h c hgt.toOnTime hX hvt (followed_at h hR (by omega))⟩
     · obtain rfl : j = t := by omega
       exact found_view h c q hgt hR hX hvt
   exact vote_majority h q hb hv hm (fun M hM => c.one t _ _ _ view_sub hm (maj_next h c hgt.toOnTime hR (lk v _ le_rfl M (Or.inr (Or.inl ⟨_, hM⟩))) hvt))
     (q.isClear _ _ fun u t' ht' M hM => c.one t _ _ _ view_sub hm (maj_next h c hgt.toOnTime hR (lk u t' (by omega) M (Or.inl hM)) hvt))
+    (q.isAble t v hvt (ready_of h c hgt.toOnTime lf hR hvt) X hW)
 
 /-- In a run that was good so far, all voters have voted for every lock. -/
 theorem bind0 (h : r.Follows P) (c : r.Counted P) (q : r.Reading P) (hl : r.Resting P) (hb : Balloting P.ballot) {t : Nat}
@@ -281,7 +323,7 @@ theorem exact_vote (h : r.Follows P) (c : r.Counted P) (q : r.Reading P) (hb : B
   · obtain ⟨Q', hQ', hv⟩ := hea he
     rw [hv, honly w hws hQ']
   -- the voter's root is not against the proposal
-  have hroot : P.root w (4 * s + 5) ≤ Q.parent := (q.reaches s p hp _ (Or.inl rfl) _ H hH _ (maj (followed_at h Fl (by omega)))
+  have hroot : P.root w (4 * s + 5) ≤ Q.parent := (q.reaches s p hp _ _ (Or.inl rfl) _ H hH (maj (followed_at h Fl (by omega)))
     (fun X hX => c.one s _ _ _ look_sub (maj (followed_at h Fl (by omega))) (maj (L p hp X (Or.inr (Or.inl ⟨_, hX⟩)))))
     (Cl _ fun X hX => both h c hg.toOnTime (followed_at h Fl (by omega)) hX)).trans (hb.builds _ _ _ _ hbd)
   have hrec : r.received (s+1) w = {Q} := (honly w hws).antisymm (Set.singleton_subset_iff.2
@@ -306,7 +348,7 @@ theorem exact_vote (h : r.Follows P) (c : r.Counted P) (q : r.Reading P) (hb : B
         rw [hD] at h2
         exact h2
   obtain rfl := ha p hp w hws hview (fun x hx => resolved_mono h hp (by omega) ⟨hg.arrive x hx p hp, hg.blocks x hx p hp (followed_at h Fl (by omega) x hx)⟩) (maj (followed_at h Fl (by omega))) (maj (followed_at h Fl (by omega)))
-    (fun C hC => Cl C fun X hX => c.one s _ _ _ look_sub hC (maj hX)) _ _ (fun X hX => maj (L p hp X (Or.inr (Or.inl ⟨_, hX⟩)))) (fun X hX => maj (L w hws X (Or.inr (Or.inl ⟨_, hX⟩)))) H hH H' hH'
+    (fun C hC => Cl C fun X hX => c.one s _ _ _ look_sub hC (maj hX)) _ _ (fun X hX => maj (L p hp X (Or.inr (Or.inl ⟨_, hX⟩)))) (fun X hX => maj (L w hws X (Or.inr (Or.inl ⟨_, hX⟩)))) H hH ⟨Q, hrec ▸ rfl, (hb.builds _ _ _ _ hbd).trans hlt.le⟩ H' hH'
   rw [hrec] at hpk
   exact hsm p w H Q _ hbd hpk
 
@@ -342,10 +384,10 @@ theorem safe_live (h : r.Follows P) (c : r.Counted P) (q : r.Reading P) (hb : Ba
       intro s s' v' C C' R' hs hst hle hC hR' hC'
       have hg := gd hst
       have hw := awake_of h hR'
-      have hm' := found_view h c q hg (Fl s' hst) ⟨v', R', hR', hC'⟩ hw
+      have hm' := (found_view h c q hg (Fl s' hst) ⟨v', R', hR', hC'⟩ hw).1
       rcases hle.lt_or_eq with hlt | rfl
       · exact c.one s' _ _ _ view_sub (maj_next h c hg.toOnTime (Fl s' hst) (F' hs hC s' hlt hst) hw) hm'
-      · exact c.one s _ _ _ view_sub (found_view h c q hg (Fl s hs) hC hw) hm'
+      · exact c.one s _ _ _ view_sub (found_view h c q hg (Fl s hs) hC hw).1 hm'
     refine ⟨F s hs ⟨v, R, hR, hC⟩, fun s' hs' ht w hw => conf (gd ht) (L s' ht) (Fl s' ht) (Cl s' ht) (F' hs ⟨v, R, hR, hC⟩ s' hs' ht) hw, ?_⟩
     intro s' v' C' hs' ⟨⟨R', hR', hC'⟩, _⟩
     rcases le_total s s' with hle | hle
@@ -369,11 +411,11 @@ theorem plain_root {q : r.Reading P} (p : q.Plain) (s) : r.RootsFollowed P s := 
   rw [p.root]; exact fun _ _ => bot_le
 theorem exact_chain (h : r.Follows P) (c : r.Counted P) {q : r.Reading P} (p : q.Plain) {s} (hs : r.Good P.toCount s) {w C D}
     (hC : r.Found s C) (hD : r.Found s D) (hw : w ∈ r.awake s) : OneChain C D :=
-  c.one s _ C D view_sub (found_view h c q hs (plain_root p s) hC hw) (found_view h c q hs (plain_root p s) hD hw)
+  c.one s _ C D view_sub (found_view h c q hs (plain_root p s) hC hw).1 (found_view h c q hs (plain_root p s) hD hw).1
 theorem all_exact (h : r.Follows P) (c : r.Counted P) {q : r.Reading P} (p : q.Plain) {s} (hs : r.Good P.toCount s) {C D} (hC : (r.outcome P).AllVoteFor s C)
     (hD : r.Found s D) : OneChain C D :=
   have hv := awake_of h hD.choose_spec.choose_spec.1
-  c.one s _ C D view_sub (maj_next h c hs.toOnTime (plain_root p s) hC hv) (found_view h c q hs (plain_root p s) hD hv)
+  c.one s _ C D view_sub (maj_next h c hs.toOnTime (plain_root p s) hC hv) (found_view h c q hs (plain_root p s) hD hv).1
 
 theorem lock_followed (h : r.Follows P) (c : r.Counted P) {q : r.Reading P} (p : q.Plain) (hr : r.Rooted P life) (hb : Balloting P.ballot)
     {g j s : Nat} (hs : ∀ i, g ≤ i → i < s → r.Good P.toCount i) (hg : g + life ≤ j + 1) (hjs : j < s) (h1 : 1 ≤ life) {X}
@@ -385,11 +427,11 @@ theorem lock_followed (h : r.Follows P) (c : r.Counted P) {q : r.Reading P} (p :
   have after : ∀ i, j < i → i ≤ t → (r.outcome P).AllVoteFor i X := fun i h1 h2 => ih i (by omega) (fun i' h1 h2 => hs i' h1 (by omega)) h1
   intro v hv
   have hvt := h.joined t hv
-  refine vote_majority h q hb hv ?_ (fun M hM => ?_) (p.clear _ _)
+  refine vote_majority h q hb hv ?_ (fun M hM => ?_) (p.clear _ _) (p.able _ _ _)
   · rcases Nat.lt_or_ge j t with hjt | hjt
     · exact maj_next h c hgt.toOnTime (plain_root p t) (after t hjt le_rfl) hvt
     · obtain rfl : j = t := by omega
-      exact found_view h c q hgt (plain_root p j) (hX j le_rfl (by omega)) hvt
+      exact (found_view h c q hgt (plain_root p j) (hX j le_rfl (by omega)) hvt).1
   · obtain ⟨i, h1, h2, h3, hw⟩ := hr v t M (Or.inr (Or.inl ⟨_, hM⟩))
     obtain ⟨R, hR, hMR⟩ := hw i le_rfl (by omega)
     have hR : r.Found i M := ⟨v, R, hR, hMR⟩
@@ -428,8 +470,8 @@ theorem recoveryWorks : RecoveryWorks := by
       have := hs.2
       exact maj_next h c hgt.toOnTime (plain_root p _) (ih t (by omega) (by omega) ⟨fun i h1 h2 => ht.1 i h1 (by omega), by omega, by omega⟩) hvt
     · obtain rfl : s = t := by omega
-      exact found_view h c q hgt (plain_root p s) hX hvt
-  exact vote_majority h q hb hv hm (fun M hM => c.one t _ _ _ view_sub hm (maj_next h c hgt.toOnTime (plain_root p t) (lf t ht v hvt M (Or.inr (Or.inl ⟨_, hM⟩))) hvt)) (p.clear _ _)
+      exact (found_view h c q hgt (plain_root p s) hX hvt).1
+  exact vote_majority h q hb hv hm (fun M hM => c.one t _ _ _ view_sub hm (maj_next h c hgt.toOnTime (plain_root p t) (lf t ht v hvt M (Or.inr (Or.inl ⟨_, hM⟩))) hvt)) (p.clear _ _) (p.able _ _ _)
 
 theorem Steady.resting {k} (hS : r.Steady P k) : r.Resting P := fun v s X hX => (hS v s X hX).imp_right fun ⟨j, h1, h2, _⟩ => ⟨j, h1, h2⟩
 
@@ -449,7 +491,7 @@ theorem locks_fit (h : r.Follows P) (c : r.Counted P) (q : r.Reading P) (hb : Ba
   rcases hS x t X hX with rfl | ⟨j, h2, hj, hf⟩
   · exact Or.inr bot_le
   rcases Nat.lt_or_ge s j with hsj | hjs
-  · refine hf s C (fun i a b => hw i a (by omega)) ?_ fun u t' ht' Y hY => ih t' (by omega) (by omega) u Y (Or.inl hY)
+  · refine hf.one s C (fun i a b => hw i a (by omega)) ?_ fun u t' ht' Y hY => ih t' (by omega) (by omega) u Y (Or.inl hY)
     rcases Nat.lt_or_ge m j with hmj | hjm
     · rcases Nat.lt_or_ge j e with hje | hej
       · exact ⟨m, hsm, hmj.le, by omega, O.last⟩
@@ -457,6 +499,39 @@ theorem locks_fit (h : r.Follows P) (c : r.Counted P) (q : r.Reading P) (hb : Ba
     · exact ⟨j, hsj, le_rfl, by omega, outage_time O hjm⟩
   · have f := follow0 h c q (Steady.resting hS) hb (s+1) (fun i _ => O.before i (by omega))
     exact both h c (outage_time O hsm) (f s (by omega) hC) (f j (by omega) hj)
+
+theorem voted_mono {i j : Nat} {X : B} (h : r.Voted i X) (hij : i ≤ j) : r.Voted j X := h.imp_right fun ⟨a, h1, h2⟩ => ⟨a, h1.trans hij, h2⟩
+/-- **Every lock lies below a vote**, also through an outage. -/
+theorem locks_voted {k : Nat} (hk : life ≤ k) (hS : r.Steady P k) {m e w : Nat} (O : (r.outcome P).Outage k life m e)
+    (hg : ∀ i, e ≤ i → i < w → r.Good P.toCount i) : ∀ t ≤ w, ∀ x, ∀ X ∈ r.mayBind P x t, r.Voted t X := by
+  intro t
+  induction t using Nat.strong_induction_on with
+  | _ t ih =>
+  intro ht x X hX
+  have h0 := O.short
+  have h9 := O.binds
+  rcases hS x t X hX with rfl | ⟨j, h2, _, hf⟩
+  · exact Or.inl rfl
+  refine voted_mono (hf.voted ?_ fun u t' ht' Y hY => voted_mono (ih t' (by omega) (by omega) u Y (Or.inl hY)) ht') h2.le
+  rcases Nat.lt_or_ge m j with hmj | hjm
+  · rcases Nat.lt_or_ge j e with hje | hej
+    · exact ⟨m, hmj.le, by omega, O.last⟩
+    · exact ⟨j, le_rfl, by omega, (hg j hej (by omega)).toOnTime⟩
+  · exact ⟨j, le_rfl, by omega, outage_time O hjm⟩
+/-- So a voter is ready in every good slot. -/
+theorem ready_voted (h : r.Follows P) (c : r.Counted P) {t v} (hs : r.Good P.toCount t) (hv : v ∈ r.awake t)
+    (hL : ∀ u, ∀ t' ≤ t, ∀ X ∈ P.holds r u t', r.Voted t X) : r.Ready P v t := by
+  intro u t' ht' X hX hR
+  have there : ∀ i ≤ t, ∀ x ∈ r.voters i, X ≤ r.vote i x → ∃ W ∈ r.has v (4 * t + 3), X ≤ W := by
+    intro i hi x hx hXx
+    refine ⟨_, ?_, hXx⟩
+    rcases hi.lt_or_eq with hi | rfl
+    · exact hs.earlier i hi x hx v hv ((h.climbs v _ _ (by omega)).trans (hR.trans hXx))
+    · exact h.stores v _ _ (by omega) (hs.blocks x hx v hv ((h.climbs v _ _ (by omega)).trans (hR.trans hXx)))
+  rcases hL u t' ht' X hX with rfl | ⟨i, hi, x, hx, hXx⟩
+  · obtain ⟨x, hx⟩ := c.someone t hs.toOnTime
+    exact there t le_rfl x hx bot_le
+  · exact there i hi x hx hXx
 
 theorem outage_core (h : r.Follows P) (c : r.Counted P) (q : r.Reading P) (hb : Balloting P.ballot) {k : Nat} (hk : life ≤ k) (hS : r.Steady P k)
     (ha : r.Covered P k life) {m e s : Nat} {C : B} (O : (r.outcome P).Outage k life m e) (hsm : s + k + 1 ≤ m) (hC : r.Found s C) :
@@ -492,6 +567,7 @@ theorem outage_core (h : r.Follows P) (c : r.Counted P) (q : r.Reading P) (hb : 
     intro w hw
     rcases Nat.lt_or_ge e (t + 1) with he | he
     · exact in_vote h c q hb (hg t (by omega) (by omega)).toOnTime (ih' t (by omega) (by omega)) (fun x t' ht' X hX => fit (t+1) hg ih' t' (by omega) x X (Or.inl hX)) hw
+        (ready_voted h c (hg t (by omega) (by omega)) (h.joined t hw) fun u t' ht' X hX => voted_mono (locks_voted hk hS O (w := t+1) hg t' (by omega) u X (Or.inl hX)) ht')
         (fun X hX => fit (t+1) hg ih' t (by omega) w X (Or.inr (Or.inl ⟨_, hX⟩)))
     · obtain ⟨⟨X, hX, hCX⟩, -⟩ := armed w (O.stayed (t+1) (by omega) he w hw) _ (by omega) he ih'
       exact hCX.trans (vote_locks h q hb hw hX)
@@ -524,15 +600,17 @@ theorem majorityReads : MajorityReads := by
   have hrt : ∀ v t, P.root v t = ⊥ := fun v t => congrArg (fun c : Count V B => c.root v t) hP
   let q : r.Reading P := {
     clear := fun _ _ => True
+    able := fun _ _ _ => True
+    isAble := fun _ _ _ _ _ _ => trivial
     fromLock := fun v s => Or.inl (hrt v _)
     aboveRoot := fun s v _ C hC => absurd (hrt v _ ▸ hC) not_lt_bot
     isClear := fun _ _ _ => trivial
     sound := fun v s R C hR hC => Or.inl (hf.1 ((h.results s v (awake_of h hR) C).2 ⟨R, hR, hC⟩))
     complete := fun s v hv C hC _ => (h.results s v hv C).1 (hf.2 hC)
     aboveLocks := fun v s L S H hH => ⟨(hrt v _).le.trans bot_le, (hh.1 hH).aboveLocks⟩
-    reaches := fun s v _ _ _ L H hH C hC hX _ => (hh.1 hH).aboveMajorities C hC hX }
-  refine ⟨q, ⟨hrt, fun _ _ => trivial⟩, fun s p _ w _ => ?_⟩
-  intro S _ _ al _ Has _ _ _ L L' hL hL' H hH H' hH'
+    reaches := fun s v _ C _ _ L H hH hC hX _ => (hh.1 hH).aboveMajorities C hC hX }
+  refine ⟨q, ⟨hrt, fun _ _ => trivial, fun _ _ _ => trivial⟩, fun s p _ w _ => ?_⟩
+  intro S _ _ al _ Has _ _ _ L L' hL hL' H hH _ H' hH'
   have le : ∀ {L L' H H'}, (∀ X ∈ L, Has X) → (∀ X ∈ L', Has X) → IsHead P.size L s S H → IsHead P.size L' s S H' → H ≤ H' := by
     intro L L' H H' h1 h2 h3 h4
     have : H = ⊥ ∨ Has H := h3.isOne.imp_right fun h => h.elim (h1 H) id
@@ -547,50 +625,68 @@ theorem majorityReads : MajorityReads := by
 /-! ### Holding locks -/
 
 section Holding
-variable {Λ : Locks V B} {v : V} {n : Nat → Note V B} {used : Nat → Look V B} {k : Nat}
+variable {Λ : Locks V B} {v : V} {D : Diary V B} {k : Nat}
+
+omit [OrderBot B] in
+/-- A lock comes from one above it, by the same moves as all others. -/
+theorem next_from (hm : Λ.Lowers) {s} {H : Set (Lock B)} : ∀ L ∈ Λ.next v D s H, ∃ M ∈ H, L.block ≤ M.block ∧ L.last = M.last := by
+  intro L hL
+  unfold Locks.next at hL
+  split at hL
+  · obtain ⟨_, ⟨M, hM, rfl⟩, rfl⟩ := hL
+    exact ⟨M, hM, (hm.2 _ _ _).1.trans (hm.1 _ _ _ _).1, (hm.2 _ _ _).2.trans (hm.1 _ _ _ _).2⟩
+  split at hL
+  · obtain ⟨M, hM, rfl⟩ := hL
+    exact ⟨M, hM, hm.1 _ _ _ _⟩
+  · exact ⟨L, hL, le_rfl, rfl⟩
 
 omit [OrderBot B] in
 /-- Every lock that is held was written by the rule, and has moved down. -/
-theorem held_from (hm : Λ.Lowers) : ∀ s, ∀ L ∈ Λ.held v n used s, s < L.last ∧ ∃ j < s, ∃ H, ∃ M ∈ Λ.writes j (fun i _ => n i) H,
+theorem held_from (hm : Λ.Lowers) : ∀ s, ∀ L ∈ Λ.held v D s, s < L.last ∧ ∃ j < s, ∃ H, ∃ M ∈ Λ.writes j (fun i _ => D.notes i) H,
     L.block ≤ M.block ∧ L.last = M.last := by
   intro s
   induction s with
   | zero => exact fun L hL => hL.elim
   | succ s ih =>
-    rintro L ⟨⟨_, ⟨M, hM, rfl⟩, rfl⟩ | hL, hs⟩
-    · obtain ⟨-, j, h1, H, M', h2, h3, h4⟩ := ih M hM
-      exact ⟨hs, j, by omega, H, M', h2, (hm.2 _ _ _).1.trans ((hm.1 _ _ _ _).1.trans h3), (hm.2 _ _ _).2.trans ((hm.1 _ _ _ _).2.trans h4)⟩
+    rintro L ⟨hL | hL, hs⟩
+    · obtain ⟨M, hM, h5, h6⟩ := next_from hm L hL
+      obtain ⟨-, j, h1, H, M', h2, h3, h4⟩ := ih M hM
+      exact ⟨hs, j, by omega, H, M', h2, h5.trans h3, h6.trans h4⟩
     · exact ⟨hs, s, Nat.lt_succ_self s, _, L, hL, le_rfl, rfl⟩
 
 omit [OrderBot B] in
-theorem moved_from (hm : Λ.Lowers) {s S} : ∀ L ∈ Λ.moved v s S (Λ.held v n used s), s < L.last ∧ ∃ j < s, ∃ H, ∃ M ∈ Λ.writes j (fun i _ => n i) H,
+theorem moved_from (hm : Λ.Lowers) {s S} : ∀ L ∈ Λ.moved v s S (Λ.held v D s), s < L.last ∧ ∃ j < s, ∃ H, ∃ M ∈ Λ.writes j (fun i _ => D.notes i) H,
     L.block ≤ M.block ∧ L.last = M.last := by
   rintro _ ⟨M, hM, rfl⟩
   obtain ⟨h0, j, h1, H, M', h2, h3, h4⟩ := held_from hm s M hM
   exact ⟨by rw [(hm.1 _ _ _ _).2]; exact h0, j, h1, H, M', h2, (hm.1 _ _ _ _).1.trans h3, (hm.1 _ _ _ _).2.trans h4⟩
 
 omit [OrderBot B] in
-theorem left_from (hm : Λ.Lowers) {s S} : ∀ L ∈ Λ.left v s S (Λ.held v n used s), s < L.last ∧ ∃ j < s, ∃ H, ∃ M ∈ Λ.writes j (fun i _ => n i) H,
+theorem left_from (hm : Λ.Lowers) {s S} : ∀ L ∈ Λ.left v s S (Λ.held v D s), s < L.last ∧ ∃ j < s, ∃ H, ∃ M ∈ Λ.writes j (fun i _ => D.notes i) H,
     L.block ≤ M.block ∧ L.last = M.last := by
   rintro _ ⟨M, hM, rfl⟩
   obtain ⟨h0, j, h1, H, M', h2, h3, h4⟩ := moved_from hm M hM
   exact ⟨by rw [(hm.2 _ _ _).2]; exact h0, j, h1, H, M', h2, (hm.2 _ _ _).1.trans h3, (hm.2 _ _ _).2.trans h4⟩
 
-theorem held_chain (ht : Tree B) (hm : Λ.Lowers) (hS : Λ.writes.Sound k) : ∀ s, ∀ L ∈ Λ.held v n used s, ∀ M ∈ Λ.held v n used s, OneChain L.block M.block := by
+theorem held_chain (ht : Tree B) (hm : Λ.Lowers) (hS : Λ.writes.Sound k) : ∀ s, ∀ L ∈ Λ.held v D s, ∀ M ∈ Λ.held v D s, OneChain L.block M.block := by
   intro s
   induction s with
   | zero => exact fun L hL => hL.elim
   | succ s ih =>
-    have nw : ∀ L ∈ Λ.writes s (fun i _ => n i) (Λ.left v s (used s) (Λ.held v n used s)), s + 2 ≤ L.last → ∀ M ∈ Λ.left v s (used s) (Λ.held v n used s), s + 2 ≤ M.last → OneChain L.block M.block := by
+    have nw : ∀ L ∈ Λ.writes s (fun i _ => D.notes i) (Λ.next v D s (Λ.held v D s)), s + 2 ≤ L.last → ∀ M ∈ Λ.next v D s (Λ.held v D s), s + 2 ≤ M.last → OneChain L.block M.block := by
       refine fun L hL _ M hM h2 => hS.fits ht s _ _ (fun M' hM' => ?_) L hL M hM h2
-      obtain ⟨h0, j, h1, H, M'', h2, h3, h4⟩ := left_from hm M' hM'
+      obtain ⟨M₀, hM₀, h5, h6⟩ := next_from hm M' hM'
+      obtain ⟨h0, j, h1, H, M'', h2, h3, h4⟩ := held_from hm s M₀ hM₀
+      replace h3 := h5.trans h3
+      replace h4 := h6.trans h4
+      rw [← h6] at h0
       obtain ⟨R, hR, hX⟩ := hS.rests _ _ _ M'' h2 (by omega)
       exact ⟨j, h1, h4 ▸ hS.last _ _ _ M'' h2, R, hR, h3.trans hX⟩
     rintro L ⟨hL, hs⟩ M ⟨hM, hs'⟩
     rcases hL with hL | hL <;> rcases hM with hM | hM
-    · obtain ⟨_, ⟨L', hL', rfl⟩, rfl⟩ := hL
-      obtain ⟨_, ⟨M', hM', rfl⟩, rfl⟩ := hM
-      exact one_down ht (ih L' hL' M' hM') ((hm.2 _ _ _).1.trans (hm.1 _ _ _ _).1) ((hm.2 _ _ _).1.trans (hm.1 _ _ _ _).1)
+    · obtain ⟨L', hL', h1, -⟩ := next_from hm L hL
+      obtain ⟨M', hM', h2, -⟩ := next_from hm M hM
+      exact one_down ht (ih L' hL' M' hM') h1 h2
     · exact (nw M hM hs' L hL hs).symm
     · exact nw L hL hs M hM hs'
     · obtain ⟨R, hR, hX⟩ := hS.rests _ _ _ L hL hs
@@ -618,12 +714,14 @@ theorem holdingWorks : HoldingWorks := by
     obtain ⟨h6, h7⟩ := hr _ _ _ M h2 (by omega)
     exact ⟨j, h1, h5, h6, fun i a b => let ⟨R, hR, hX⟩ := h7 i a b; ⟨R, hR, h3.trans hX⟩⟩
   · obtain ⟨j, h1, H, M, h2, h3, h4, -, h5⟩ := rest hX
-    exact Or.inr ⟨j, h1, h5, fun a C h6 h7 h8 => one_down ht (hf v j H M h2 (by omega) a C h6 h7 h8) le_rfl h3⟩
+    have f := hf v j H M h2 (by omega)
+    exact Or.inr ⟨j, h1, h5, fun a C h6 h7 h8 => one_down ht (f.one a C h6 h7 h8) le_rfl h3, fun h6 h7 =>
+      (f.voted h6 h7).imp (fun h => le_bot_iff.1 (h3.trans h.le)) fun ⟨i, a, x, b, h⟩ => ⟨i, a, x, b, h3.trans h⟩⟩
   · obtain ⟨R, hR'⟩ : ∃ R, r.result v m = some R ∧ C ≤ R := by
       obtain ⟨L, hL, rfl, hl⟩ := hc m (fun i _ => r.notes v i) ∅ C hR
       exact hS.rests _ _ _ L hL (by omega)
     have stay : ∀ s, m < s → s < m + l → (∀ i, m < i → i < s → ((r.outcome (c.with Λ b))).AllVoteFor i C) → r.Uncontested (c.with Λ b) s C →
-        ∃ L ∈ Λ.held v (r.notes v) (r.used b v) s, L.block = C ∧ m + l ≤ L.last := by
+        ∃ L ∈ Λ.held v (r.diary b v) s, L.block = C ∧ m + l ≤ L.last := by
       intro s
       induction s with
       | zero => omega
@@ -632,10 +730,15 @@ theorem holdingWorks : HoldingWorks := by
         rcases Nat.lt_succ_iff_lt_or_eq.1 h1 with h | rfl
         · obtain ⟨L, hL, rfl, hl⟩ := ih h (by omega) (fun i a b => hall i a (by omega)) fun u t ht => hu u t (by omega)
           have hk := hK v s L.block ⟨m, h, R, hR'⟩ (hall s h (Nat.lt_succ_self s)) hu
-          refine ⟨_, ⟨Or.inl ⟨_, ⟨L, hL, rfl⟩, rfl⟩, ?_⟩, (hk _ (hk L rfl).1).2, hl.trans ((hm.1 _ _ _ _).2.ge.trans (hm.2 _ _ _).2.ge)⟩
-          rw [(hm.2 _ _ _).2, (hm.1 _ _ _ _).2]
-          omega
-        · obtain ⟨L, hL, hb, hl⟩ := hc m (fun i _ => r.notes v i) (Λ.left v m (r.used b v m) (Λ.held v (r.notes v) (r.used b v) m)) C hR
+          obtain ⟨L', hL', hb, hl'⟩ : ∃ L' ∈ Λ.next v (r.diary b v) s (Λ.held v (r.diary b v) s), L'.block = L.block ∧ L'.last = L.last := by
+            unfold Locks.next
+            split
+            · exact ⟨_, ⟨_, ⟨L, hL, rfl⟩, rfl⟩, (hk _ (hk L rfl).1).2, (hm.2 _ _ _).2.trans (hm.1 _ _ _ _).2⟩
+            split
+            · exact ⟨_, ⟨L, hL, rfl⟩, (hk L rfl).1, (hm.1 _ _ _ _).2⟩
+            · exact ⟨L, hL, rfl, rfl⟩
+          exact ⟨L', ⟨Or.inl hL', by omega⟩, hb, by omega⟩
+        · obtain ⟨L, hL, hb, hl⟩ := hc m (fun i _ => r.notes v i) (Λ.next v (r.diary b v) m (Λ.held v (r.diary b v) m)) C hR
           exact ⟨L, ⟨Or.inr hL, by omega⟩, hb, hl⟩
     obtain ⟨L, hL, rfl, hl⟩ := stay s h1 h2 (fun i a b => hall i a (by omega)) fun u t ht => hu u t (by omega)
     have hk := hK v s L.block ⟨m, h1, R, hR'⟩ (hall s h1 le_rfl) hu
@@ -699,7 +802,16 @@ theorem slowLocks_ok : SlowLocks := by
   obtain rfl := Option.some.inj (hR.symm.trans hR')
   exact ht _ _ _ hX hM
 theorem slowFair : SlowFair := by
-  intro V B _ _ P r k q c h v j H L ⟨_, hX, _⟩ _ a C hall ⟨i, h1, h2, h3, hg⟩ hu
+  intro V B _ _ P r k q c h v j H L ⟨_, hX, _⟩ _
+  refine ⟨fun a C hall ⟨i, h1, h2, h3, hg⟩ hu => ?_, fun ⟨i, h1, h2, hg⟩ hY => ?_⟩
+  swap
+  · obtain ⟨R, hR, hXR⟩ := hX.2 i h1 h2
+    rcases q.sound v i R _ hR hXR with hm | hl
+    · obtain ⟨x, hx, h3⟩ := c.voter i _ hg v (awake_of h hR) hm
+      exact Or.inr ⟨i, h1, x, hx, h3⟩
+    rcases q.fromLock v (i+1) with h0 | ⟨u, t, ht, Y, hY', h4⟩
+    · exact Or.inl (le_bot_iff.1 (hl.trans h0.le))
+    · exact (hY u t (by omega) Y hY').imp (fun h => le_bot_iff.1 ((hl.trans h4).trans h.le)) fun ⟨i, a, x, b, h⟩ => ⟨i, a, x, b, (hl.trans h4).trans h⟩
   obtain ⟨R, hR, hXR⟩ := hX.2 i h2 h3
   obtain ⟨R', hR', hC⟩ := in_result h c q hg (hall i h1 h2) (fun u t ht => hu u t (by omega)) (awake_of h hR)
   obtain rfl := Option.some.inj (hR.symm.trans hR')

@@ -30,6 +30,7 @@ def run : Run (Fin 3) Fork where
   voters _ := {v | v ≠ 2}
   others _ := {2}
   awake _ := {v | v ≠ 2}
+  settles _ := {v | v ≠ 2}
   vote s _ := good s
   seen v s _ := votes v s
   has _ _ := Set.univ
@@ -91,6 +92,7 @@ theorem follows (k : Nat) : run.Follows (Paper.goldilocks (Fin 3) Fork k) where
   start _ _ := rfl
   genuine v s d x X hX := ⟨(ne_or_eq x 2).imp id fun h => h, fun hx => (hX.resolve_right fun h => hx h.1).2⟩
   keeps _ _ _ _ _ _ := le_rfl
+  settle _ := ⟨le_rfl, fun _ _ => le_rfl⟩
   stores _ _ _ _ := le_rfl
   climbs _ _ _ _ := le_rfl
   joined _ := le_rfl
@@ -101,7 +103,7 @@ theorem follows (k : Nat) : run.Follows (Paper.goldilocks (Fin 3) Fork k) where
     rw [ite_eq_left (show v ≠ 2 from hv)]
     exact ⟨fun h => ⟨_, rfl, h⟩, fun ⟨R, h, hC⟩ => Option.some.inj h ▸ hC⟩
   asleep _ _ hv := ite_eq_right hv
-  onParent s v Q hQ := by rw [hQ.2]; decide
+  onParent s v Q hQ := ⟨by rw [hQ.2]; decide, trivial⟩
   votes s v hv := by
     refine ⟨good s, head k (view_alike v s), ?_, fun h => h.elim⟩
     rcases Nat.eq_zero_or_pos s with rfl | hs
@@ -124,6 +126,7 @@ theorem is_good (k s : Nat) : run.Good (Paper.goldilocks (Fin 3) Fork k).toCount
   relay v _ w _ _ _ _ _ := ⟨fun x X (hX : (x, X) ∈ votes v s) => hX.imp Or.inl fun h => by
     obtain rfl : x = 2 := h.1
     exact twice w s, fun _ _ _ => trivial⟩
+  earlier _ _ _ _ _ _ _ := trivial
   proposal x hx v _ _ _ := ⟨hx.1, by rw [hx.2]⟩
   majority := by
     change ({2} : Set (Fin 3)).ncard < ({v | v ≠ 2} : Set (Fin 3)).ncard

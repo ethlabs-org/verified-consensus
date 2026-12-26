@@ -45,6 +45,8 @@ def parts : Chain.Parts V B where
 keeper. -/
 structure Follows : Prop where
   chain : r.toRun.Follows r.parts
+  /-- A keeper takes one step for the vote and the count. -/
+  settles : r.settles = r.awake
   /-- A node takes part again from the first full slot after a restart. -/
   full : ∀ s, ∀ v ∈ r.restarts s, v ∉ r.awake s
   first : ∀ v, r.state v 0 = P.keeper.init

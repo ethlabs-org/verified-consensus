@@ -1,7 +1,7 @@
 module
 public import ConsensusLeanTest.Layers.Check.Move
 public import ConsensusLeanTest.Layers.Combined.TodayObligations
-public import ConsensusLeanTest.Layers.Check.Chain
+public import ConsensusLeanTest.Layers.Check.Framed
 import Mathlib.Data.Fintype.Card
 import Mathlib.Data.Set.Card
 
@@ -72,6 +72,7 @@ def run : Run N4 B where
   voters _ := {v | v ≠ 0}
   others _ := {0}
   awake _ := {v | v ≠ 0}
+  settles _ := {v | v ≠ 0}
   vote s v := T.vote (T.ix s) v
   seen v s _ := T.V v s
   has v t := {b | T.chains (T.jx (t / 2)) v b = true}
@@ -89,7 +90,7 @@ def record : Record N4 B where
 def K (v : N4) (t : Nat) : Known B := ⟨{b | T.chains (T.jx (t / 2)) v b = true}, T.root (T.jx (t / 2)) v, T.just (T.jx (t / 2)) v⟩
 def L (v : N4) (t : Nat) : Limits B := (T.K v t).limits T.record
 abbrev com (_ : Nat) : Set N4 := Set.univ
-noncomputable abbrev P : Parts N4 B := goldilocks 2 2 com T.rank fun v t => (T.K v t).limits T.record
+noncomputable abbrev P : Parts N4 B := goldilocks 2 2 com T.rank (fun v t => (T.K v t).limits T.record) T.run.domain
 noncomputable abbrev Λ : Locks N4 B := (locks count com 2 2).within fun v t => (T.K v t).limits T.record
 
 /-! ### What can be computed -/
@@ -120,12 +121,21 @@ def Cross (n : Nat) (v : N4) (C : B) : Prop := T.root n v ≤ C ∧ ∃ W, T.Sto
 instance (n v C) : Decidable (T.Cross n v C) := by unfold Cross; infer_instance
 def Fit (n : Nat) (v : N4) (C : B) : Prop := T.Cross n v C ∨ C ≤ T.root n v
 instance (n v C) : Decidable (T.Fit n v C) := by unfold Fit; infer_instance
-def Child (q n : Nat) (v : N4) (H D : B) : Prop :=
-  (H < D ∧ ∀ c, H < c → ¬ c < D) ∧ T.Cross n v D ∧ (T.Stop n v H → T.hrd q v < 2 * T.sc q v D)
-instance (q n v H D) : Decidable (T.Child q n v H D) := by unfold Child; infer_instance
-def Step (q n : Nat) (v : N4) (H D : B) : Prop := T.Child q n v H D ∧ ∀ D', T.Child q n v H D' → D' ≠ D →
+/-- What a voter looks at: `n` is the row of the vote. -/
+def Dom (q n : Nat) (v : N4) (C : B) : Prop := T.chains n v C = true ∧ (T.chains (2 * q + 1) v C = true ∨
+  ∃ b p, T.got (min (q + 1) T.N) v = some (b, p) ∧ C ≤ b)
+instance (q n v C) : Decidable (T.Dom q n v C) := by unfold Dom; infer_instance
+def VStop (q n : Nat) (v : N4) (C : B) : Prop := T.Stop n v C ∧ ((∃ W, T.Stop n v W ∧ T.Dom q n v W) → T.Dom q n v C)
+instance (q n v C) : Decidable (T.VStop q n v C) := by unfold VStop; infer_instance
+def VCross (q n : Nat) (v : N4) (C : B) : Prop := T.root n v ≤ C ∧ ∃ W, T.VStop q n v W ∧ C ≤ W
+instance (q n v C) : Decidable (T.VCross q n v C) := by unfold VCross; infer_instance
+/-- With `d`, a voter's children. Without, a proposer's. -/
+def Child (d : Bool) (q n : Nat) (v : N4) (H D : B) : Prop :=
+  (H < D ∧ ∀ c, H < c → ¬ c < D) ∧ (if d then T.VCross q n v D else T.Cross n v D) ∧ ((if d then T.VStop q n v H else T.Stop n v H) → T.hrd q v < 2 * T.sc q v D)
+instance (d q n v H D) : Decidable (T.Child d q n v H D) := by unfold Child; cases d <;> infer_instance
+def Step (d : Bool) (q n : Nat) (v : N4) (H D : B) : Prop := T.Child d q n v H D ∧ ∀ D', T.Child d q n v H D' → D' ≠ D →
   T.sc q v D' < T.sc q v D ∨ T.sc q v D' = T.sc q v D ∧ T.rank D < T.rank D'
-instance (q n v H D) : Decidable (T.Step q n v H D) := by unfold Step; infer_instance
+instance (d q n v H D) : Decidable (T.Step d q n v H D) := by unfold Step; infer_instance
 /-- What may be locked after slot `q`, with `p` the slot before; no slow locks after slot 0. -/
 def Slow (slow : Bool) (p q : Nat) (v : N4) (X : B) : Prop := slow = true ∧ X ≤ T.res q v ∧ X ≤ T.res p v
 instance (a p q v X) : Decidable (T.Slow a p q v X) := by unfold Slow; infer_instance
@@ -148,10 +158,10 @@ instance (q n v) : Decidable (T.SMove q n v) := by unfold SMove; infer_instance
 def STrim (q n : Nat) (v : N4) : Prop := ∀ X, T.trim q v X ≤ X ∧ (T.Cross n v (T.trim q v X) ∧ T.trim q v X ≤ X ∨ T.trim q v X ≤ T.root n v) ∧
   ∀ C, C ≤ X → (T.Cross n v C ∧ C ≤ X ∨ C ≤ T.root n v) → C ≤ T.trim q v X
 instance (q n v) : Decidable (T.STrim q n v) := by unfold STrim; infer_instance
-def SWalk (q n : Nat) (v : N4) : Prop := T.start q v = T.head q v ∨ T.Step q n v (T.start q v) (T.head q v) ∨
-    T.Step q n v (T.start q v) (T.mid q v) ∧ T.Step q n v (T.mid q v) (T.head q v)
+def SWalk (q n : Nat) (v : N4) : Prop := ∀ d, T.start q v = T.head q v ∨ T.Step d q n v (T.start q v) (T.head q v) ∨
+    T.Step d q n v (T.start q v) (T.mid q v) ∧ T.Step d q n v (T.mid q v) (T.head q v)
 instance (q n v) : Decidable (T.SWalk q n v) := by unfold SWalk; infer_instance
-def SEnd (q n : Nat) (v : N4) : Prop := ∀ D, ¬ T.Child q n v (T.head q v) D
+def SEnd (q n : Nat) (v : N4) : Prop := ∀ d, ∀ D, ¬ T.Child d q n v (T.head q v) D
 instance (q n v) : Decidable (T.SEnd q n v) := by unfold SEnd; infer_instance
 def SVote (q n : Nat) (v : N4) : Prop := (T.got n v = none → T.vote n v = T.head q v) ∧
   (∀ b p, T.got n v = some (b, p) → p = T.head q v ∧ T.vote n v = b ∨ p ≠ T.head q v ∧ T.vote n v = T.head q v)
@@ -177,7 +187,7 @@ def F2 : Prop := ∀ q ≤ T.N, ∀ v x X, T.sees q v x X = true → x ≠ 0 →
 instance : Decidable T.F2 := by unfold F2; infer_instance
 def F3 : Prop := ∀ q ≤ T.N, T.leads q = true → ∀ b p, T.got q 1 = some (b, p) → 1 ≤ q ∧ q < T.N ∧ p = T.head (q - 1) 1
 instance : Decidable T.F3 := by unfold F3; infer_instance
-def F4 : Prop := ∀ q ≤ T.N, ∀ v b, T.got q v = some b → b.2 < b.1
+def F4 : Prop := ∀ q ≤ T.N, ∀ v b, T.got q v = some b → b.2 < b.1 ∧ T.chains (2 * q) v b.1 = true ∧ q < T.N
 instance : Decidable T.F4 := by unfold F4; infer_instance
 def F5 : Prop := ∀ b h, h < T.height b → 1 ≤ h → ∃ X ≤ b, T.height X = h ∧ 8 ≤ 3 * card fun v => T.leaving b v h X = true
 instance : Decidable T.F5 := by unfold F5; infer_instance
@@ -269,15 +279,43 @@ theorem tol_iff {s v C t} (n : Nat) : Tolerated count com n (full (T.V v s) t) C
   simp only [Nat.card_eq_fintype_card, Fintype.card_fin]
   exact Iff.rfl
 
-noncomputable abbrev guide (T : Tab B) (s t : Nat) (v : N4) : Guide B := byScore count T.rank (T.L v t).cross (T.L v t).stop s (full (T.V v s) t)
+/-- The limits of a proposer (`s`, 4 delays) and a voter (5 delays). -/
+abbrev isVote (s t : Nat) : Bool := decide (t = 4 * s + 5)
+noncomputable abbrev LH (T : Tab B) (s t : Nat) (v : N4) : Limits B := forHead (fun v t => (T.K v t).limits T.record) T.run.domain v s t
+noncomputable abbrev guide (T : Tab B) (s t : Nat) (v : N4) : Guide B := byScore count T.rank (T.LH s t v).cross (T.LH s t v).stop s (full (T.V v s) t)
 
-theorem child_iff {s t v H D} : D ∈ (T.guide s t v).children H ↔ T.Child (T.ix s) (T.jx (t / 2)) v H D := by
+theorem dom_iff {s v C} : C ∈ T.run.domain v s ↔ T.Dom (T.ix s) (T.jx ((4 * s + 5) / 2)) v C := by
+  have e1 : T.jx ((4 * s + 3) / 2) = 2 * T.ix s + 1 := by unfold ix jx; omega
+  have e2 : min (T.ix s + 1) T.N = T.ix (s + 1) := by unfold ix; omega
+  unfold Dom
+  rw [e2]
+  refine and_congr Iff.rfl (or_congr (by rw [← e1]; exact Iff.rfl) ⟨?_, ?_⟩)
+  · rintro ⟨_, ⟨b, p, h, rfl⟩, hC⟩; exact ⟨b, p, h, hC⟩
+  · rintro ⟨b, p, h, hC⟩; exact ⟨_, ⟨b, p, h, rfl⟩, hC⟩
+
+theorem lstop_iff {s t v C} :
+    C ∈ (T.LH s t v).stop ↔ if isVote s t then T.VStop (T.ix s) (T.jx (t / 2)) v C else T.Stop (T.jx (t / 2)) v C := by
+  unfold LH forHead isVote
+  by_cases ht : t = 4 * s + 5
+  · subst ht
+    simp only [ite_true, decide_true]
+    exact and_congr Iff.rfl (imp_congr (exists_congr fun W => and_congr Iff.rfl dom_iff) dom_iff)
+  · simp only [ht, ite_false, decide_false]; exact Iff.rfl
+theorem lcross_iff {s t v C} :
+    C ∈ (T.LH s t v).cross ↔ if isVote s t then T.VCross (T.ix s) (T.jx (t / 2)) v C else T.Cross (T.jx (t / 2)) v C := by
+  have e : C ∈ (T.LH s t v).cross ↔ T.root (T.jx (t / 2)) v ≤ C ∧ ∃ W ∈ (T.LH s t v).stop, C ≤ W := by
+    change _ ≤ C ∧ _ ↔ _; rw [show (T.LH s t v).root = _ from forHead_root]; exact Iff.rfl
+  rw [e]
+  simp only [lstop_iff]
+  cases isVote s t <;> exact Iff.rfl
+
+theorem child_iff {s t v H D} : D ∈ (T.guide s t v).children H ↔ T.Child (isVote s t) (T.ix s) (T.jx (t / 2)) v H D := by
   have e : ((T.guide s t v).counts D) ↔ T.hrd (T.ix s) v < 2 * T.sc (T.ix s) v D := by
     change (heard (T.V v s)).ncard < 2 * score count s (full (T.V v s) t) D ↔ _
     rw [score_eq', hrd, ← ncard_eq]; exact Iff.rfl
-  exact and_congr Iff.rfl (and_congr Iff.rfl (imp_congr Iff.rfl e))
+  exact and_congr Iff.rfl (and_congr lcross_iff (imp_congr lstop_iff e))
 
-theorem step_iff {s t v H D} : (T.guide s t v).Step H D ↔ T.Step (T.ix s) (T.jx (t / 2)) v H D := by
+theorem step_iff {s t v H D} : (T.guide s t v).Step H D ↔ T.Step (isVote s t) (T.ix s) (T.jx (t / 2)) v H D := by
   have e : ∀ X, (T.guide s t v).score X = T.sc (T.ix s) v X := fun X => score_eq' s
   unfold Guide.Step Step
   simp only [child_iff, e]
@@ -319,14 +357,14 @@ theorem view_eq (c : T.Checks) (v s) : T.run.view twoProposals v s = full (T.V v
   exact congrArg₂ (fun S S' => (⟨S, S', 4 * s + 5⟩ : Look N4 B)) (Set.union_eq_self_of_subset_right sub)
     (Set.union_eq_self_of_subset_right ((Set.image_mono fun _ h => h.1).trans sub))
 theorem used_eq (c : T.Checks) {v : N4} (hv : v ≠ 0) (s) : T.run.used twoProposals v s = full (T.V v s) (4 * s + 5) :=
-  (used_view (P := T.P) (show v ∈ T.run.awake s from hv)).trans (view_eq c v s)
+  (used_view (P := T.P) (show v ∈ T.run.settles s from hv)).trans (view_eq c v s)
 theorem notes_eq (c : T.Checks) (v s) : T.run.notes v s = ⟨T.V v s, T.V v s, T.run.result v s⟩ := by
   unfold Run.notes; rw [look_eq c v s le_rfl, look_eq c v s (by omega)]; rfl
 
 /-! ### Locks -/
 
 abbrev cand (T : Tab B) (j : Nat) (v : N4) (X : B) : Prop := T.Cand (decide (1 ≤ j)) (T.ix (j - 1)) (T.ix j) v X
-noncomputable abbrev held (T : Tab B) (v : N4) (s : Nat) : Set (Lock B) := T.Λ.held v (T.run.notes v) (T.run.used twoProposals v) s
+noncomputable abbrev held (T : Tab B) (v : N4) (s : Nat) : Set (Lock B) := T.Λ.held v (T.run.diary twoProposals v) s
 
 theorem adds {j : Nat} {H : Set (Lock B)} (h : ∀ L ∈ H, L.last = j + 1) : addsUp 2 2 j H = j + 2 := by
   classical
@@ -395,13 +433,18 @@ theorem compat (c : T.Checks) {v : N4} (hv : v ≠ 0) {j X} (h : T.fast (T.ix (j
   rw [show decide (3 ≤ min (j + 2) 3) = decide (1 ≤ j) by congr 1; apply propext; omega]
   exact hM
 
+theorem next_left {v : N4} (hv : v ≠ 0) {s} {H : Set (Lock B)} : T.Λ.next v (T.run.diary twoProposals v) s H = T.Λ.left v s (T.run.used twoProposals v s) H := by
+  unfold Locks.next
+  exact ite_eq_left (show v ∈ T.run.awake s from hv)
+
 theorem held_cand (c : T.Checks) {v : N4} (hv : v ≠ 0) : ∀ s, ∀ L ∈ T.held v s, ∃ j, s = j + 1 ∧ L.last = j + 2 ∧ T.cand j v L.block := by
   intro s
   induction s with
   | zero => exact fun L hL => hL.elim
   | succ s ih =>
-    have old : ∀ M ∈ T.Λ.left v s (T.run.used twoProposals v s) (T.held v s), M.last = s + 1 ∧
+    have old : ∀ M ∈ T.Λ.next v (T.run.diary twoProposals v) s (T.held v s), M.last = s + 1 ∧
         ∃ j Y, s = j + 1 ∧ T.cand j v Y ∧ M.block = T.trim (T.ix s) v (T.move (T.ix s) v Y) := by
+      rw [next_left hv]
       rintro _ ⟨_, ⟨M, hM, rfl⟩, rfl⟩
       obtain ⟨j, rfl, h, h'⟩ := ih M hM
       exact ⟨h, j, _, rfl, h', by rw [used_eq c hv, trim_eq c hv, move_eq c hv (by omega)]⟩
@@ -429,11 +472,13 @@ theorem slow_held {v : N4} (hv : v ≠ 0) {j X} (h : T.Slow (decide (1 ≤ j)) (
 
 theorem fast_held (c : T.Checks) {v : N4} (hv : v ≠ 0) {j X} (h : T.fast (T.ix j) v = some X) :
     (⟨"fast", X, j + 2⟩ : Lock B) ∈ T.held v (j + 1) := by
-  have := (fast_iff c hv (H := T.Λ.left v j (T.run.used twoProposals v j) (T.held v j)) fun X hX M hM => ?_).2 h
+  have := (fast_iff c hv (H := T.Λ.next v (T.run.diary twoProposals v) j (T.held v j)) fun X hX M hM => ?_).2 h
   · refine ⟨Or.inr (Or.inr ⟨rfl, this.1, (adds fun M hM => ?_).symm, this.2⟩), le_rfl⟩
+    rw [next_left hv] at hM
     obtain ⟨i, Y, rfl, -, -, h3⟩ := left_cand c hv hM
     exact h3
-  · obtain ⟨i, Y, rfl, h1, h2, -⟩ := left_cand c hv hM
+  · rw [next_left hv] at hM
+    obtain ⟨i, Y, rfl, h1, h2, -⟩ := left_cand c hv hM
     rw [h2]
     exact compat c hv hX h1
 
@@ -467,8 +512,8 @@ theorem start_ok (c : T.Checks) {v : N4} (hv : v ≠ 0) (s : Nat) {t : Nat} (ht 
 theorem head_ok (c : T.Checks) {v : N4} (hv : v ≠ 0) (s : Nat) {t : Nat} (ht : t / 2 = 2 * s + 2) : T.run.Head T.P v s (full (T.V v s) t) (T.head (T.ix s) v) := by
   obtain ⟨-, -, -, -, h, h', -⟩ := c.slot s v hv
   rw [← ht] at h h'
-  refine ⟨_, start_ok c hv s ht, ?_, Set.eq_empty_iff_forall_notMem.2 fun D hD => h' D (child_iff.1 hD)⟩
-  rcases h with h | h | ⟨h1, h2⟩
+  refine ⟨_, by rw [forHead_root]; exact start_ok c hv s ht, ?_, Set.eq_empty_iff_forall_notMem.2 fun D hD => h' _ D (child_iff.1 hD)⟩
+  rcases h (isVote s t) with h | h | ⟨h1, h2⟩
   · rw [h]
   · exact .single (step_iff.2 h)
   · exact .tail (.single (step_iff.2 h1)) (step_iff.2 h2)
@@ -484,6 +529,7 @@ theorem follows (c : T.Checks) : T.run.Follows T.P where
     · exact Or.inr hx
     · exact Or.inl hx
   keeps _ _ _ _ _ _ := subset_rfl
+  settle _ := ⟨subset_rfl, fun _ _ => subset_rfl⟩
   stores v t t' ht := (c.grow v (by omega)).2
   climbs v t t' ht := (c.grow v (by omega)).1
   joined _ := subset_rfl
@@ -498,7 +544,10 @@ theorem follows (c : T.Checks) : T.run.Follows T.P where
   asleep s v hv := ite_eq_left (not_not.1 hv)
   onParent := by
     rintro s v _ ⟨b, p, h, rfl⟩
-    exact c.fixed.2.2.2.1 _ (min_le_right _ _) v _ h
+    obtain ⟨h1, h2, h3⟩ := c.fixed.2.2.2.1 _ (min_le_right _ _) v _ h
+    refine ⟨h1, ?_⟩
+    change T.chains (T.jx ((4 * s + 1) / 2)) v b = true
+    rwa [show T.jx ((4 * s + 1) / 2) = 2 * T.ix s by unfold ix jx at *; omega]
   votes s v hv := by
     refine ⟨T.head (T.ix s) v, by rw [show T.P.ballot = twoProposals from rfl, view_eq c]; exact head_ok c hv s (by omega), ?_, fun h => h.elim⟩
     obtain ⟨-, -, -, -, -, -, ⟨h, h'⟩, -⟩ := c.slot s v hv
@@ -520,7 +569,7 @@ theorem follows (c : T.Checks) : T.run.Follows T.P where
     rintro s p Q ⟨hl, b, q, h, e⟩
     cases e
     obtain ⟨h1, h3, h2⟩ := c.fixed.2.2.1 _ (min_le_right _ _) hl b q h
-    refine ⟨by change (1 : N4) ≠ 0; decide, c.fixed.2.2.2.1 _ (min_le_right _ _) 1 _ h, (look_eq c 1 s (by omega)).symm, _, head_ok c (by decide) s (by omega), ?_⟩
+    refine ⟨by change (1 : N4) ≠ 0; decide, (c.fixed.2.2.2.1 _ (min_le_right _ _) 1 _ h).1, (look_eq c 1 s (by omega)).symm, _, head_ok c (by decide) s (by omega), ?_⟩
     change q = _
     rw [h2, show T.ix (s + 1) - 1 = T.ix s by unfold ix at *; omega]
 
@@ -583,18 +632,26 @@ theorem few : FewOthers com T.run := fun s => by
 /-- In a row, all nodes have the same blocks. -/
 def Shared (h : Nat) : Prop := ∀ v : N4, v ≠ 0 → ∀ w : N4, w ≠ 0 → ∀ b, T.chains h v b = true → T.chains h w b = true
 instance (h) : Decidable (T.Shared h) := by unfold Shared; infer_instance
+/-- All votes up to slot `q` are for blocks that the nodes have in row `2 * q + 1`. -/
+def Earlier (q : Nat) : Prop := ∀ i ≤ q, ∀ v : N4, v ≠ 0 → ∀ x : N4, x ≠ 0 → T.chains (2 * q + 1) v (T.vote i x) = true
+instance (q) : Decidable (T.Earlier q) := by unfold Earlier; infer_instance
 /-- What makes a slot good. -/
 def GoodAt (q n : Nat) : Prop := (∀ v : N4, v ≠ 0 → ∀ x : N4, x ≠ 0 → T.sees q v x (T.vote q x) = true) ∧
   (∀ v : N4, v ≠ 0 → ∀ w : N4, w ≠ 0 → ∀ x X, T.sees q v x X = true → T.sees q w x X = true) ∧
   (T.leads n = true → ∀ v : N4, v ≠ 0 → T.got n v = T.got n 1) ∧
-  ∀ h ≤ 2 * T.N + 1, 2 * q + 1 ≤ h → T.Shared h
+  (∀ h ≤ 2 * T.N + 1, 2 * q + 1 ≤ h → T.Shared h) ∧
+  T.Earlier q
 instance (q n) : Decidable (T.GoodAt q n) := by unfold GoodAt; infer_instance
 
 theorem good (c : T.Checks) {s : Nat} (h : T.GoodAt (T.ix s) (T.ix (s + 1))) : T.run.Good T.P.toCount s where
   arrive x hx v hv := h.1 v hv x hx
   blocks x hx v hv _ := c.has (h.1 v hv x hx) le_rfl
   relay v hv w hw d hd _ _ := ⟨fun x X hx => Or.inl (h.2.1 v hv w hw x X hx), fun b hb _ =>
-    (c.grow w (show (4 * s + d) / 2 ≤ (4 * s + (d + 1)) / 2 by omega)).2 b (h.2.2.2 _ (min_le_right _ _) (by change 2 * min s T.N + 1 ≤ min ((4 * s + d) / 2) (2 * T.N + 1); omega) v hv w hw b hb)⟩
+    (c.grow w (show (4 * s + d) / 2 ≤ (4 * s + (d + 1)) / 2 by omega)).2 b (h.2.2.2.1 _ (min_le_right _ _) (by change 2 * min s T.N + 1 ≤ min ((4 * s + d) / 2) (2 * T.N + 1); omega) v hv w hw b hb)⟩
+  earlier i hi x hx v hv _ := by
+    change T.chains (T.jx ((4 * s + 3) / 2)) v (T.vote (T.ix i) x) = true
+    rw [show T.jx ((4 * s + 3) / 2) = 2 * T.ix s + 1 by unfold ix jx; omega]
+    exact h.2.2.2.2 _ (by unfold ix; omega) v hv x hx
   proposal := by
     rintro _ ⟨hl, b, p, hg, rfl⟩ v hv - -
     exact ⟨b, p, (h.2.2.1 hl v hv).trans hg, rfl⟩
@@ -663,11 +720,10 @@ def give (s : Nat) (v : N4) (X : Blk) : Blk := match s with
 
 /-- The highest block up to `X` that is known in the next slot. -/
 def cap (s : Nat) (X : Blk) : Blk := match s with
-  | 0 => g
+  | 0 => if X = g then g else a
   | 1 => if X = g then g else a
-  | 2 => if X = g then g else a
+  | 2 => if X = d ∨ X = e then b else X
   | 3 => if X = d ∨ X = e then b else X
-  | 4 => if X = d ∨ X = e then b else X
   | _ => X
 
 def tab : Tab Blk where
@@ -689,7 +745,7 @@ def tab : Tab Blk where
     | _ => some d
   root h v := if 7 ≤ h ∧ v ≠ 2 then a else g
   chains h _ X := match X with
-    | g => true | a => 3 ≤ h | b => 7 ≤ h | _ => 11 ≤ h
+    | g => true | a => 2 ≤ h | b => 6 ≤ h | _ => 10 ≤ h
   just h _ := if 7 ≤ h then some (2, a) else none
   got s v := match s with
     | 1 => some (a, g)
@@ -699,7 +755,7 @@ def tab : Tab Blk where
   leads s := s = 1 ∨ s = 3
   give := give
   move s v X := cap s (give s v X)
-  trim s _ X := cap (s + 1) X
+  trim s _ X := cap s X
   start s v := match s with
     | 0 => g | 1 => g | 2 => a | 3 => a | 4 => b | 5 => b
     | 6 => if v = 3 then a else b
@@ -782,11 +838,9 @@ def vote (s : Nat) (v : N4) : Blk := if s = 0 then g else if split s then side v
 def give (s : Nat) (v : N4) (X : Blk) : Blk :=
   if s = 0 then X else if split s then (if v = 3 then (if X = b then b else g) else if X = b then g else X) else if X = b then g else X
 
-def cap (s : Nat) (v : N4) (X : Blk) : Blk := match s with
-  | 0 => g
-  | 1 => if v = 3 then (if X = b then b else g) else if X = c then a else if X = b then g else X
-  | 2 => if v = 3 then (if X = b then b else g) else if X = c then a else if X = b then g else X
-  | _ => if X = b then g else X
+def cap (s : Nat) (v : N4) (X : Blk) : Blk :=
+  if s < 3 then if v = 3 then (if X = b then b else g) else if X = c then a else if X = b then g else X
+  else if X = b then g else X
 
 def tab : Tab Blk where
   N := 5
@@ -795,7 +849,7 @@ def tab : Tab Blk where
   res s v := vote s v
   fast s v := if s = 0 then none else some (vote s v)
   root h v := if 10 ≤ h ∨ 8 ≤ h ∧ v ≠ 3 then a else g
-  chains h v X := X = g ∨ 3 ≤ h ∧ X = side v ∨ 8 ≤ h
+  chains h v X := X = g ∨ 2 ≤ h ∧ X = side v ∨ 8 ≤ h
   just h _ := if h < 3 then none else if h < 8 then some (1, g) else some (2, a)
   got s v := match s with
     | 1 => some (side v, g)
@@ -804,7 +858,7 @@ def tab : Tab Blk where
   leads s := s = 4
   give := give
   move s v X := cap s v (give s v X)
-  trim s v X := cap (if s < 3 then 1 else 3) v X
+  trim s v X := cap s v X
   start s v := match s with
     | 0 => g | 1 => g
     | 2 => side v

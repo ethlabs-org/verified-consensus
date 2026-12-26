@@ -29,7 +29,7 @@ omit [Finite V] [OrderBot B] in
 theorem LockRule.Rooted.and {ρ ρ' : LockRule V B} (h : ρ.Rooted k) (h' : ρ'.Rooted k) :
     (ρ.and ρ').Rooted k := fun j n H L hL => hL.elim (h j n H L) (h' j n H L)
 
-omit [Finite V] [OrderBot B] in
+omit [Finite V] in
 theorem LockRule.Fair.and {ρ ρ' : LockRule V B} (h : ρ.Fair r P k) (h' : ρ'.Fair r P k) :
     (ρ.and ρ').Fair r P k := fun v j H L hL => hL.elim (h v j H L) (h' v j H L)
 
@@ -40,17 +40,21 @@ theorem LockRule.Covers.and {ρ : LockRule V B} (h : ρ.Covers k life) (ρ' : Lo
   ⟨L, Or.inl h1, h2⟩
 
 omit [Finite V] [PartialOrder B] [OrderBot B] in
+theorem next_still (ρ : LockRule V B) (v D s H) :
+    ({ writes := ρ } : Locks V B).next v D s H = H := by
+  simp [Locks.next, Locks.left, Locks.moved]
+
+omit [Finite V] [PartialOrder B] [OrderBot B] in
 /-- Locks that do not move are held as they were written, if the rule does not look at them. -/
 theorem held_still {ρ : LockRule V B} (hρ : ∀ j n H, ρ j n H = ρ j n ∅) (v : V)
-    (n : Nat → Note V B) (used : Nat → Look V B) (s : Nat) :
-    ({ writes := ρ } : Locks V B).held v n used s =
-      {L | ∃ j < s, L ∈ ρ j (fun i _ => n i) ∅ ∧ s < L.last} := by
+    (D : Diary V B) (s : Nat) : ({ writes := ρ } : Locks V B).held v D s =
+      {L | ∃ j < s, L ∈ ρ j (fun i _ => D.notes i) ∅ ∧ s < L.last} := by
   induction s with
   | zero => exact Set.ext fun L => ⟨fun h => h.elim, fun ⟨_, h, _⟩ => absurd h (Nat.not_lt_zero _)⟩
   | succ s ih =>
     ext L
     rw [Locks.held]
-    simp only [Locks.left, Locks.moved, Set.image_id', hρ s _ _]
+    simp only [next_still, hρ s _ _]
     rw [ih]
     constructor
     · rintro ⟨⟨j, h1, h2, -⟩ | h, h3⟩
@@ -64,10 +68,10 @@ theorem held_still {ρ : LockRule V B} (hρ : ∀ j n H, ρ j n H = ρ j n ∅) 
 omit [Finite V] [PartialOrder B] [OrderBot B] in
 /-- What binds a node then. -/
 theorem binds_still {ρ : LockRule V B} (hρ : ∀ j n H, ρ j n H = ρ j n ∅) {v : V}
-    {n : Nat → Note V B} {used : Nat → Look V B} {s : Nat} {votes : Look V B} {X : B} :
+    {D : Diary V B} {s : Nat} {votes : Look V B} {X : B} :
     X ∈ Lock.block '' ({ writes := ρ } : Locks V B).moved v s votes
-      (({ writes := ρ } : Locks V B).held v n used s) ↔
-        ∃ j < s, ∃ L ∈ ρ j (fun i _ => n i) ∅, s < L.last ∧ L.block = X := by
+      (({ writes := ρ } : Locks V B).held v D s) ↔
+        ∃ j < s, ∃ L ∈ ρ j (fun i _ => D.notes i) ∅, s < L.last ∧ L.block = X := by
   rw [held_still hρ]
   simp only [Locks.moved, Set.image_id', Set.mem_image, Set.mem_ofPred_eq]
   exact ⟨fun ⟨L, ⟨j, h1, h2, h3⟩, h4⟩ => ⟨j, h1, L, h2, h3, h4⟩,

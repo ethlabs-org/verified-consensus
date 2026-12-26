@@ -366,7 +366,7 @@ theorem outcomesAgree : OutcomesAgree := by
   have time : ∀ s, r.OnTime s → r.paper.OnTime r.slots.parts.toCount s := fun s hs => ⟨fun x hx v hv =>
     let ⟨t, h1, h2, h3⟩ := hs.votes x hx v hv
     ⟨t, h1, h2, hv t h1 (by omega), h3⟩, fun _ _ _ _ _ => trivial, hs.majority⟩
-  refine ⟨fun s hs => ⟨time s hs.toOnTime, fun v hv w hw d h1 h2 _ => ⟨?_, fun _ _ _ => trivial⟩, fun x hx v hv _ _ => ?_⟩, time,
+  refine ⟨fun s hs => ⟨time s hs.toOnTime, fun v hv w hw d h1 h2 _ => ⟨?_, fun _ _ _ => trivial⟩, fun _ _ _ _ _ _ _ => trivial, fun x hx v hv _ _ => ?_⟩, time,
     rfl, rfl, rfl, fun v s C => ?_, fun s p Q hs hl => ⟨hl.1, fun v hv Q' hQ' => ?_⟩, fun v s hh hv => ?_⟩
   · have e : ∀ {u}, u ∈ r.awake s → ∀ d ≤ 6, r.paper.seen u s d = r.got u s (4 * s + d) := fun hu d hd =>
       Set.ext fun y => ⟨fun ⟨t, h3, h4, _, h5⟩ => ⟨t, h3, h4, h5⟩, fun ⟨t, h3, h4, h5⟩ => ⟨t, h3, h4, hu t h3 (by omega), h5⟩⟩
@@ -435,7 +435,7 @@ theorem nodesFollow : NodesFollow := by
     fun {v s d} hv hd => by
       rw [show 4 * (s + 1) + d = 4 * s + 2 + (2 + d) by omega]
       exact locks_awake h hv _ (by omega)
-  refine ⟨?_, fun s v ⟨t, h1, h2, h3, h4⟩ hv => h3 (hv t (by omega) (by omega)), fun v => locks_first h v 2 le_rfl,
+  refine ⟨?_, rfl, fun s v ⟨t, h1, h2, h3, h4⟩ hv => h3 (hv t (by omega) (by omega)), fun v => locks_first h v 2 le_rfl,
     fun s v hv => ?_, fun s v hv => ?_, fun s v hv hn => ?_⟩
   rotate_left
   · change (r.state v (4 * s + 6)).locks = _
@@ -448,7 +448,7 @@ theorem nodesFollow : NodesFollow := by
   · obtain ⟨t, h1, h2, h3⟩ := id hv
     exact (locks_asleep h (fun hv' => h3.1 (hv' t (by omega) (by omega))) 4 le_rfl).1 ⟨t, h1, by omega, h3⟩
   · exact (locks_asleep h hv 4 le_rfl).2 fun ⟨t, h1, h2, h3⟩ => hn ⟨t, h1, by omega, h3⟩
-  refine ⟨h.tree, h.start, ?_, ?_, fun _ _ _ _ => subset_rfl, fun _ _ _ _ => le_rfl, fun s v hv => (h.votes s v hv).1, ?_, fun s v hv => ite_eq_right hv, ?_, ?_, ?_⟩
+  refine ⟨h.tree, h.start, ?_, ?_, fun s => ⟨subset_rfl, fun v _ x ⟨t, h1, h2, h3⟩ => ⟨t, h1, by omega, h3⟩⟩, fun _ _ _ _ => subset_rfl, fun _ _ _ _ => le_rfl, fun s v hv => (h.votes s v hv).1, ?_, fun s v hv => ite_eq_right hv, ?_, ?_, ?_⟩
   · rintro v s d x X ⟨t, _, _, _, ht⟩
     exact h.genuine v t s x X ht
   · rintro s v _ d d' hd x ⟨t, h1, h2, h3⟩
@@ -481,7 +481,7 @@ theorem nodesFollow : NodesFollow := by
         exact h1.trans_le (Nat.mul_le_mul_left 2 h2)
       · exact absurd hR.symm (Option.some_ne_none R)
   · intro s v Q hQ
-    exact (proposal_ok h v _ Q hQ).1
+    exact ⟨(proposal_ok h v _ Q hQ).1, trivial⟩
   · intro s v hv
     obtain ⟨hva, H, hH, hp⟩ := h.votes s v hv
     refine ⟨H, ?_, hp, fun he => he.elim⟩

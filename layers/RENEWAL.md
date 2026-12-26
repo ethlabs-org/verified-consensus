@@ -31,6 +31,10 @@ given from the original ready time until the original heal point, and that cover
 still hold a lock against it, and would then output nothing. In a healthy run every honest validator is awake from the GST
 on, so an honest node that is awake in a good slot was awake in all good slots before.
 
+A node that was awake for the vote and slept before the count of a slot does not count as awake in it. So by `stayed` it
+is not awake in any later good slot, and its old locks stop no output. It may still have signed for finality, and
+`Tied.signed` covers that.
+
 **Deep sources are covered**, if their depth admits `X`. A validator without a recent fast lock may then sign for an old
 block. That block is at or below its highest live lock or its finalized block, so `Signed` holds. When the first vote above
 `H` is signed, no block that high is old enough yet, so `raised` holds too.
@@ -70,6 +74,9 @@ after the GST, so the paper level promises safety at least 35 delays earlier (`k
 * An honest vote on a chain was signed by its validator: today's `held_att_signed`.
 * Today's heights, locks and finalized blocks are the paper's. A vote signed before the count of its slot belongs to the
   slot before.
+* `Slots/World.Good` has the parts of a good slot that the paper level asks for, also the blocks of earlier votes
+  (`earlier`). The run of the paper level is not built from it yet. It has to count a proposal as received only once its
+  block is there, and to say who was awake until the vote (`settles`).
 * `old` speaks of all nodes at the paper level, and today only of honest ones. No rule of the paper uses what a faulty node
   has, so the map may give it genesis only.
 * Optimistic confirmation, on by default, writes locks that the paper level does not have.

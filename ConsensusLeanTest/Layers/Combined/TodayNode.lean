@@ -14,8 +14,7 @@ Nodes with messages and blocks, today's locks, limits from finality, and today's
 given no limits. It reads them off the blocks that it has, each time that it proposes, votes or
 counts. Votes are counted by number.
 
-Left out: optimistic locks, weights, that a node may vote early for a proposal, and that a voter
-walks only over blocks that it had early enough or that a proposal brought. -/
+Left out: optimistic locks, weights, and that a node may vote early for a proposal. -/
 
 namespace Consensus.Layers.TodayNode
 
@@ -129,10 +128,14 @@ def view (s : Nat) : Look V B :=
       {x ∈ taken | ∃ Q, n.open' = {Q} ∧ x ∈ Q.votes.resolved ∧ x.2 ∈ n.known.chains}
     time := 4 * s + 5 }
 
-/-- **The head** for these votes, from the highest of these locks: today's walk inside the limits.
-Who voted twice counts for every block. -/
-def IsHead (s : Nat) (locks : Set B) (S : Look V B) (H : B) : Prop :=
-  let l := n.limits
+/-- **The vote domain** in slot `s + 1`: the blocks that the node had after 3 delays of slot `s`,
+and those up to a proposal. -/
+def domain (s : Nat) : Set B := {C ∈ n.known.chains | n.came C ≤ 4 * s + 3 ∨
+  ∃ Q ∈ n.open', C ≤ Q.block}
+
+/-- **The head** for these votes, from the highest of these locks: today's walk inside the limits
+`l`. Who voted twice counts for every block. -/
+def IsHead (P : Parts V B) (l : Limits B) (s : Nat) (locks : Set B) (S : Look V B) (H : B) : Prop :=
   (byScore (fun _ A => A.ncard) P.text.rank l.cross l.stop s S).IsEnd (insert l.root locks) H
 
 /-- Before it votes in slot `s + 1`, the node settles its votes and moves its locks, for good. -/
@@ -167,15 +170,19 @@ noncomputable def act (t : Nat) (bs : List B) (M : Set (Msg V B)) : State P :=
     else if t % 4 = 2 then n.count (t / 4 - 1) else n
   else n
 
+/-- A head to vote for in slot `s + 1`: the node looks only in its vote domain. -/
+def IsVoteHead (s : Nat) (H : B) : Prop :=
+  IsHead P (n.limits.inside (n.domain s)) s (P.keeper.binds n.locks s) n.used H
+
 /-- **Voting** in slot `s + 1`, once it has settled: for a proposal that sits on the head, and for
 the head if there is none. -/
 def MayVote (v : V) (s : Nat) (X : B) : Prop :=
-  ∃ H, n.IsHead s (P.keeper.binds n.locks s) n.used H ∧ twoProposals.picks (s + 1) v (n.open') H X
+  ∃ H, n.IsVoteHead s H ∧ twoProposals.picks (s + 1) v (n.open') H X
 
 /-- **Proposing** in slot `s + 1`, with all votes that it has. Its locks move only for this. -/
 def MayPropose (s : Nat) (Q : Proposal V B) : Prop :=
   Q.votes = n.had s 4 ∧ Q.parent < Q.block ∧ let locks := P.keeper.move n.locks n.limits s Q.votes
-    n.IsHead s (P.keeper.binds locks s) Q.votes Q.parent
+    IsHead P n.limits s (P.keeper.binds locks s) Q.votes Q.parent
 
 /-- **Confirming**, after the count of slot `s`: what the result extends and no lock is against. -/
 def Confirms (s : Nat) (C : B) : Prop :=
@@ -271,6 +278,10 @@ structure Good (s : Nat) : Prop extends r.OnTime s where
   /-- And votes, or two others of the same sender. -/
   relay : ∀ v ∈ r.awake s, ∀ w ∈ r.awake s, ∀ d, 2 ≤ d → d ≤ 5 →
     Backed (r.got v s d).all (r.got w s (d + 1)).all
+  /-- The blocks for which voters of earlier slots voted are there after 3 delays, unless the node's
+  root is against them. -/
+  earlier : ∀ i < s, ∀ x ∈ r.voters i, ∀ v ∈ r.awake s, let K := (r.state v (4 * s + 3)).known
+    K.root ≤ r.vote i x → r.vote i x ∈ K.chains
   /-- The next slot's honest proposals are there within a delay, unless the node's root is against
   their block. -/
   proposals : ∀ x ∈ r.leaders (s + 1), ∀ v ∈ r.awake s, let n := r.state v (4 * (s + 1) + 1)
@@ -286,8 +297,7 @@ def outcome : Outcome V B where
   confirms v s C := v ∈ r.awake s ∧ (r.state v (4 * s + 6)).Confirms s C
   onlyLeader s p Q := r.leaders (s + 1) = {(p, Q)} ∧
     ∀ v ∈ r.awake s, (r.state v (4 * (s + 1) + 1)).open' ⊆ {Q}
-  hasHead v s := v ∈ r.awake s → ∃ H, let n := r.state v (4 * (s + 1) + 1)
-    n.IsHead s (P.keeper.binds n.locks s) n.used H
+  hasHead v s := v ∈ r.awake s → ∃ H, (r.state v (4 * (s + 1) + 1)).IsVoteHead s H
 
 /-- **Finality never leaves the confirmed chain**, on any chain that a node has, also through an
 outage, and after it as long as the slots are good. -/

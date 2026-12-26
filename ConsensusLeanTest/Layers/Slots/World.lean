@@ -122,6 +122,10 @@ structure Good (s : Nat) : Prop extends w.OnTime s where
   blocks : ∀ v ∈ w.awake s, ∀ u ∈ w.awake s, ∀ d, 2 ≤ d → d ≤ 5 →
     ∀ b ∈ w.taken v (w.time s d - 1), b ∈ w.rooted u (w.time s (d + 1) - 1) →
       b ∈ w.taken u (w.time s (d + 1) - 1)
+  /-- The blocks for which voters of earlier slots voted are there after 3 delays, unless the node's
+  root is against them. -/
+  earlier : ∀ i < s, ∀ x ∈ w.voters i, ∀ v ∈ w.awake s, w.vote i x ∈ w.rooted v (w.time s 3 - 1) →
+    w.vote i x ∈ w.taken v (w.time s 3 - 1)
   /-- The block of each honest proposal of the next slot is there within a delay, unless the
   node's root is against it. -/
   proposal : ∀ x ∈ w.proposed (s + 1), ∀ v ∈ w.awake s, ∀ b, w.brings x.2 b →

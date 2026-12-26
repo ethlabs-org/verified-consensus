@@ -188,39 +188,32 @@ theorem walksMeet : WalksMeet := by
   have ct : ∀ {D}, C ≤ D → (w.counts D ↔ w'.counts D) := fun {D} hD => by
     change size s (heard S.all) < 2 * w.score D ↔ size s (heard S'.all) < 2 * w'.score D
     rw [sc hD, alike_all al]
-  -- blocks of the first walk from `C` on may be stopped at by both
-  have on : ∀ {Y}, ReflTransGen w.Step C Y → Y ∈ stop ∧ Y ∈ stop' := by
-    intro Y hY
-    induction hY with
-    | refl => exact ⟨hs, hs'⟩
-    | @tail Y Z hY hZ ih =>
-      obtain ⟨a, b, c⟩ := same Z ((walk_le hY).trans_lt hZ.1.1.1) (hZ.1.2.2 ih.1)
-      exact ⟨b hZ.1.2.1, c (a.1 hZ.1.2.1)⟩
-  have ch : ∀ {Y}, ReflTransGen w.Step C Y → w.children Y = w'.children Y := by
-    intro Y hY
-    ext D
-    have lt : Y ⋖ D → C < D := fun h => (walk_le hY).trans_lt h.1
-    exact ⟨fun ⟨a, b, c⟩ => have hc := c (on hY).1; ⟨a, (same D (lt a) hc).1.1 b, fun _ => (ct (lt a).le).1 hc⟩,
-      fun ⟨a, b, c⟩ => have hc := (ct (lt a).le).2 (c (on hY).2); ⟨a, (same D (lt a) hc).1.2 b, fun _ => hc⟩⟩
-  have st : ∀ {Y D}, ReflTransGen w.Step C Y → (w.Step Y D ↔ w'.Step Y D) := by
-    intro Y D hY
-    unfold Guide.Step
-    rw [← ch hY]
-    have lt : ∀ {D}, D ∈ w.children Y → C ≤ D := fun h => (walk_le hY).trans h.1.1.le
-    exact and_congr_right fun hD => forall₂_congr fun D' hD' => by rw [sc (lt hD), sc (lt hD')]; exact Iff.rfl
-  have key : ∀ {Y}, ReflTransGen w.Step C Y → ReflTransGen w.Step Y H → ReflTransGen w'.Step Y H' → H = H' := by
-    intro Y hY h1 h2
+  -- the second walk makes each step of the first
+  have key : ∀ {Y}, C ≤ Y → Y ∈ stop → Y ∈ stop' → ReflTransGen w.Step Y H → ReflTransGen w'.Step Y H' → H = H' := by
+    intro Y hCY hs hs' h1 h2
+    have sub : ∀ {Y}, C ≤ Y → Y ∈ stop' → w'.children Y ⊆ w.children Y := by
+      intro Y hCY hs' D ⟨a, b, c⟩
+      have hc := (ct (hCY.trans a.1.le)).2 (c hs')
+      exact ⟨a, (same D (hCY.trans_lt a.1) hc).1 b, fun _ => hc⟩
     induction h1 using ReflTransGen.head_induction_on with
     | refl =>
       rcases h2.cases_head with rfl | ⟨D, hD, _⟩
       · rfl
-      · exact (he ▸ ((st hY).2 hD).1 : D ∈ (∅ : Set B)).elim
+      · exact (he ▸ sub hCY hs' hD.1 : D ∈ (∅ : Set B)).elim
     | @head Y Z hs1 hr ih =>
+      have lt : C < Z := hCY.trans_lt hs1.1.1.1
+      have hc := hs1.1.2.2 hs
+      obtain ⟨a, b, c, d⟩ := same Z lt hc
+      have hZ := b hs1.1.2.1 (walk_le hr)
+      have hs2 : w'.Step Y Z := by
+        refine ⟨⟨hs1.1.1, hZ, fun _ => (ct lt.le).1 hc⟩, fun D hD hne => ?_⟩
+        have := hs1.2 D (sub hCY hs' hD) hne
+        rwa [sc (hCY.trans hD.1.1.le), sc lt.le] at this
       rcases h2.cases_head with rfl | ⟨D, hD, hr'⟩
-      · exact (he' ▸ ((st hY).1 hs1).1 : Z ∈ (∅ : Set B)).elim
-      · obtain rfl := step_unique hs1 ((st hY).2 hD)
-        exact ih (hY.tail hs1) hr'
-  exact key .refl h1 h2
+      · exact (he' ▸ hs2.1 : Z ∈ (∅ : Set B)).elim
+      · obtain rfl := step_unique hs2 hD
+        exact ih lt.le (c hs1.1.2.1) (d hZ) hr'
+  exact key le_rfl hs hs' h1 h2
 
 theorem walkEnds : WalkEnds := by
   intro B _ w X hf hr hX hway

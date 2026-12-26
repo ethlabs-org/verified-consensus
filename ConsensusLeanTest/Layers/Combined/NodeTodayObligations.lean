@@ -15,10 +15,10 @@ def TodayRecent : Prop := ∀ (V B : Type) [PartialOrder B] [OrderBot B] (size :
   (committee : Nat → Set V) (k c : Nat),
     Recent (Today.locks (B := B) size committee k c).writes k
 
-/-- Giving up can happen at any time, if every committee counts for something. -/
+/-- Giving up can happen at any time. -/
 def GivingUpMovable : Prop := ∀ (V B : Type) [PartialOrder B] [OrderBot B]
-  (size : Nat → Set V → Nat) (committee : Nat → Set V), Counts size →
-    (∀ s, 0 < size s (committee s)) → Movable (givingUp (B := B) size committee)
+  (size : Nat → Set V → Nat) (committee : Nat → Set V),
+    Movable (givingUp (B := B) size committee)
 
 end Consensus.Layers.NodeToday
 end

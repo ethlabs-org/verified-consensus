@@ -16,10 +16,11 @@ open Chain Finality
 
 variable {V B : Type} [PartialOrder B] [OrderBot B]
 
-/-- **The protocol of the chain**, given the limits `Φ v t` of each node at each time. -/
+/-- **The protocol of the chain**, given the limits `Φ v t` of each node at each time. A voter looks
+among all blocks. -/
 noncomputable def goldilocks (k : Nat) (rank : B → Nat) (Φ : V → Nat → Limits B) : Parts V B :=
   let Λ : Locks V B := { writes := slowLocks k }
-  (byWalkIn (fun _ A => A.ncard) rank Φ).with (Λ.within Φ) oneProposal
+  (byWalkIn (fun _ A => A.ncard) rank Φ fun _ _ => Set.univ).with (Λ.within Φ) oneProposal
 
 /-- **The rules of what nodes know**, for a run `r` of any chain with parts `P`. `justified b` is
 the pair that chain `b` has justified last, if any. -/
@@ -52,9 +53,10 @@ def FinalStays (f : Record V B) (P : Parts V B) (r : Run V B) (k : Nat) : Prop :
     ∀ n, (r.outcome P).GoodFrom e n → ∀ u, ∀ t ≤ 4 * n + 10, ∀ b ∈ r.has u t, ∀ p,
       f.final b = some p → OneChain C p.2
 
-/-- **A head is a block where it may stop.** -/
-def HeadsStop (Φ : V → Nat → Limits B) (P : Parts V B) (r : Run V B) : Prop :=
-  ∀ v s S H, r.Head P v s S H → H ∈ (Φ v S.time).stop
+/-- **A head is a block where it may stop.** If voters do not look among all blocks (`frozen`), it
+can also be a lock, above which the voter finds no such block in time. -/
+def HeadsStop (Φ : V → Nat → Limits B) (P : Parts V B) (r : Run V B) (frozen : Prop) : Prop :=
+  ∀ v s S H, r.Head P v s S H → H ∈ (Φ v S.time).stop ∨ frozen ∧ H ∈ P.binds r v s S
 
 /-- **The guarantees of a chain in limits**, if the locks survive outages under the condition
 `outages`. Safety, survival and agreement with finality hold with any number of offenders. The rest
@@ -65,13 +67,13 @@ Nothing is claimed about recovery. Votes that honest validators cast in a distur
 a chain that turns up at any time later. Then a block that was confirmed in between may be ruled
 out. -/
 structure Guarantees (f : Record V B) (K : V → Nat → Known B) (P : Parts V B) (r : Run V B)
-    (k : Nat) (outages : Prop := True) : Prop where
+    (k : Nat) (outages : Prop := True) (frozen : Prop := False) : Prop where
   safe : (r.outcome P).Safe k 0
   survives : outages → (r.outcome P).Survives k k
   final : outages → FinalStays f P r k
   all : 3 * {v | f.Offends v}.ncard < Nat.card V →
     (r.outcome P).Guarantees k k (recovers := False) (outages := outages) ∧
-      HeadsStop (fun v s => (K v s).limits f) P r
+      HeadsStop (fun v t => (K v t).limits f) P r frozen
 
 /-- **What is claimed**, on every run of both parts with more than a third of the validators honest.
 `Finality.Accountable` holds as before, since it does not speak of the available chain. -/

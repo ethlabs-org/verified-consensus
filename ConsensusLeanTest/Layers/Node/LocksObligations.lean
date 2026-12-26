@@ -19,12 +19,10 @@ def Recent {V B : Type} (ρ : LockRule V B) (k : Nat) : Prop := ∀ j (n n' : Pa
     (∀ i', ∀ h' : i' ≤ j, i < i' → (n i' h').result ≠ none) → (n i h).result = (n' i h).result) →
       ρ j n H = ρ j n' H
 
-/-- **Locks can move at any time**: they bind for as long as before, stay when the node used no
-votes, and moving twice with the same votes is moving once. The keeper has moved its locks when the
-node confirms, and a node that sleeps does not move them. -/
+/-- **Locks can move at any time**: they bind for as long as before, and moving twice with the same
+votes is moving once. The keeper has moved its locks when the node confirms. -/
 structure Movable {V B : Type} (moves : Nat → Look V B → Lock B → Lock B) : Prop where
   last : ∀ s votes L, (moves s votes L).last = L.last
-  idle : ∀ s votes L, votes.all = ∅ → votes.resolved = ∅ → moves s votes L = L
   twice : ∀ s votes L, moves s votes (moves s votes L) = moves s votes L
 
 /-- **The keeper keeps the locks**, through sleep and restarts. -/

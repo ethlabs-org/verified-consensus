@@ -49,16 +49,17 @@ theorem counted_vote {V B : Type} [PartialOrder B] {size : Nat → Set V → Nat
 
 theorem walkReads : WalkReads := by
   intro V B _ _ size rank Λ b r P hc hk h
-  refine ⟨⟨fun _ _ => True, fun _ _ => Or.inl rfl, fun _ _ _ => trivial, fun v s R C hR hC => ?_, fun s v hv C hC _ => (h.results s v hv C).1 hC,
-    fun _ _ _ _ hC => absurd hC not_lt_bot, fun v s L S H ⟨X, hX, hw, _⟩ => ⟨bot_le, fun Y hY => (hX.2 (Or.inr hY)).trans (walk_le hw)⟩, fun s v hv S hS L H ⟨X, hX, hw, he⟩ C hC hCL _ => ?_⟩,
-    ⟨fun _ _ => rfl, fun _ _ => trivial⟩, ?_⟩
+  refine ⟨⟨fun _ _ => True, fun _ _ _ => True, fun _ _ => Or.inl rfl, fun _ _ _ => trivial, fun _ _ _ _ _ _ => trivial, fun v s R C hR hC => ?_, fun s v hv C hC _ => (h.results s v hv C).1 hC,
+    fun _ _ _ _ hC => absurd hC not_lt_bot, fun v s L S H ⟨X, hX, hw, _⟩ => ⟨bot_le, fun Y hY => (hX.2 (Or.inr hY)).trans (walk_le hw)⟩, fun s v hv C S hS L H ⟨X, hX, hw, he⟩ hC hCL _ => ?_⟩,
+    ⟨fun _ _ => rfl, fun _ _ => trivial, fun _ _ _ => trivial⟩, ?_⟩
   · exact Or.inl ((h.results s v (awake_of h hR) C).2 ⟨R, hR, hC⟩)
   · have : OneChain C X := hX.1.elim (fun h => h ▸ Or.inr bot_le) (hCL X)
+    replace hS := hS.imp_right And.left
     have hsub : S.resolved ⊆ S.all := by rcases hS with rfl | rfl; exacts [look_sub, view_sub]
     obtain ⟨x, Y, hY, hCY⟩ := voter hc hC
     exact this.elim (·.trans (walk_le hw)) fun hle => walk_le
       (walkPasses V B size rank _ _ s _ X C H hsub hc h.tree (hk.finite v _) hle hC (fun D _ hD => sees h hk hS hY (hD.trans hCY)) hw he).2
-  · intro s v hv w hw S _ _ al _ Has h0 _ _ L L' hL hL' H ⟨X, hX, h1, h2⟩ H' ⟨X', hX', h1', h2'⟩
+  · intro s v hv w hw S _ _ al _ Has h0 _ _ L L' hL hL' H ⟨X, hX, h1, h2⟩ _ H' ⟨X', hX', h1', h2'⟩
     have mX : Has X := hX.1.elim (fun h => h ▸ h0) (hL X)
     have mX' : Has X' := hX'.1.elim (fun h => h ▸ h0) (hL' X')
     obtain ⟨C, hC, h3, h4⟩ : ∃ C, Has C ∧ X ≤ C ∧ X' ≤ C := (share look_sub hc h.tree mX mX').elim (fun h => ⟨X', mX', h, le_rfl⟩) fun h => ⟨X, mX, le_rfl, h⟩
@@ -70,7 +71,7 @@ theorem walkReads : WalkReads := by
       hc h.tree (hk.finite v _) (hk.finite w _) h3 h4 hC (fun D _ hD => (both hY hx (hD.trans hCY)).1)
       (fun D _ hD => (both hY hx (hD.trans hCY)).2) trivial trivial (fun D _ hD => ?_) h1 h2 h1' h2'
     obtain ⟨x, Y, hY, hDY, hx⟩ := counted_vote look_sub hc hC hD
-    exact ⟨⟨fun _ => (both hY hx hDY).2, fun _ => (both hY hx hDY).1⟩, fun _ => trivial, fun _ => trivial⟩
+    exact ⟨fun _ => (both hY hx hDY).1, fun _ _ => (both hY hx hDY).2, fun _ => trivial, fun _ => trivial⟩
 
 theorem walkHeads : WalkHeads := by
   classical

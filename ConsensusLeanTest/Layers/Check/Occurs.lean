@@ -96,6 +96,7 @@ noncomputable def run : Run (Fin 5) Blk where
   voters _ := {v | v < 3}
   others _ := {v | 3 ≤ v}
   awake _ := {v | v < 3}
+  settles _ := {v | v < 3}
   vote s _ := on (p.block s)
   seen v s _ := p.seen v s
   has _ _ := Set.univ
@@ -276,6 +277,7 @@ theorem follows (w : p.Works k) : p.run.Follows (Paper.goldilocks (Fin 5) Blk k)
   start _ _ := congrArg on w.start
   genuine v s d x X hX := ⟨(lt_or_ge x 3).imp id id, fun hx => (hX.resolve_right fun h => absurd hx (not_lt.2 h.1)).2.2⟩
   keeps _ _ _ _ _ _ := le_rfl
+  settle _ := ⟨le_rfl, fun _ _ => le_rfl⟩
   stores _ _ _ _ := le_rfl
   climbs _ _ _ _ := le_rfl
   joined _ := le_rfl
@@ -288,6 +290,7 @@ theorem follows (w : p.Works k) : p.run.Follows (Paper.goldilocks (Fin 5) Blk k)
   asleep _ _ hv := ite_eq_right hv
   onParent s v Q hQ := by
     obtain ⟨-, -, rfl⟩ := hQ
+    refine ⟨?_, trivial⟩
     exact lt_of_le_not_ge (on_le.2 (Nat.le_succ _)) fun h => absurd (on_le.1 h) (Nat.not_succ_le_self _)
   votes s v hv := by
     refine ⟨on (p.block s), (view_eq w v s).symm ▸ head w hv s _, ?_, fun h => h.elim⟩
@@ -312,6 +315,7 @@ theorem time {s : Nat} (h : ¬ p.lost s) : p.run.OnTime (Paper.goldilocks (Fin 5
 theorem good {s : Nat} (h1 : ¬ p.lost s) (h2 : ¬ p.late s) : p.run.Good (Paper.goldilocks (Fin 5) Blk k).toCount s where
   toOnTime := time h1
   relay v _ u _ _ _ _ _ := ⟨backed_of (same h1 h2 v u).le, fun _ _ _ => trivial⟩
+  earlier _ _ _ _ _ _ _ := trivial
   proposal _ hx _ _ _ _ := ⟨hx.1, hx.2.1, congrArg Prod.snd hx.2.2⟩
 
 theorem led {s : Nat} (h : p.block (s + 1) = p.block s + 1) : p.run.OnlyLeader s 0 (p.next s) :=

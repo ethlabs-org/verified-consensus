@@ -43,7 +43,7 @@ for old locks to expire: `Settled 1 a s` says only that the slots from `a` to `s
 def Recovers (V B : Type) [PartialOrder B] [OrderBot B] (k c : Nat) : Prop :=
   ∀ (committee : Nat → Set V) (rank : B → Nat) (r : Run V B) (f : Record V B)
     (justified : B → Option (Nat × B)) (K : V → Nat → Known B) (honest : Set V) (g H a : Nat),
-      let P := goldilocks k c committee rank fun v t => (K v t).limits f
+      let P := goldilocks k c committee rank (fun v t => (K v t).limits f) r.domain
       Runs k c committee rank r f justified K honest →
         (∀ s, r.voters s ∪ r.others s ⊆ committee s) →
           3 * {v | f.Offends v}.ncard < Nat.card V → Renewed f P r g H a →
@@ -58,7 +58,7 @@ confirms a block against it. Later the chain is renewed, so from there on this c
 def RenewalHappens : Prop := ∃ (V B : Type) (_ : Finite V) (_ : PartialOrder B) (_ : OrderBot B)
   (k c : Nat) (committee : Nat → Set V) (rank : B → Nat) (r : Run V B) (f : Record V B)
   (justified : B → Option (Nat × B)) (K : V → Nat → Known B) (honest : Set V) (g H a : Nat),
-    let P := goldilocks k c committee rank fun v t => (K v t).limits f
+    let P := goldilocks k c committee rank (fun v t => (K v t).limits f) r.domain
     2 ≤ k ∧ Runs k c committee rank r f justified K honest ∧
       (∀ s, r.voters s ∪ r.others s ⊆ committee s) ∧ 3 * {v | f.Offends v}.ncard < Nat.card V ∧
         Renewed f P r g H a ∧ (∀ i ≥ g, r.Good P.toCount i) ∧

@@ -29,6 +29,12 @@ def Limits.cross (L : Limits B) : Set B := {C | L.root ≤ C ∧ ∃ W ∈ L.sto
 /-- A lock can stay on a block that may be crossed, or lies at or below the root. -/
 def Limits.Fits (L : Limits B) (C : B) : Prop := C ∈ L.cross ∨ C ≤ L.root
 
+/-- **The limits among the blocks of `D`**: the head stops only at a block of `D`, unless none of
+these will do. -/
+def Limits.inside (L : Limits B) (D : Set B) : Limits B where
+  root := L.root
+  stop := {W ∈ L.stop | (∃ W' ∈ L.stop, W' ∈ D) → W ∈ D}
+
 /-! ## The limits of a node -/
 
 /-- What a node knows of finality in a slot. -/
@@ -52,20 +58,26 @@ def Known.limits (K : Known B) (f : Record V B) : Limits B where
 /-! ## The parts of the chain that change -/
 
 variable [OrderBot B] (size : Nat → Set V → Nat) (rank : B → Nat)
-  (Φ : V → (time : Nat) → Limits B)
+  (Φ : V → (time : Nat) → Limits B) (dom : V → Nat → Set B)
+
+/-- The limits by which node `v` finds a head at a time, from votes of slot `s`. When it votes, 5
+delays after the start of slot `s`, it looks only among the blocks of `dom v s`. -/
+noncomputable def forHead (v : V) (s time : Nat) : Limits B :=
+  if time = 4 * s + 5 then (Φ v time).inside (dom v s) else Φ v time
 
 /-- **Counting inside limits.** A node reads its limits anew each time it acts: when it proposes,
 when it votes, and when it counts slot `s`, 6 delays after its start.
 * **The result** is the highest block at or above the root that has a majority, or the root itself
 if there is none.
 * **The head** is found by today's walk, from the highest lock or the root, over blocks that may be
-crossed. It goes on without a majority until it may stop. -/
-def byWalkIn : Count V B where
+crossed. It goes on without a majority until it may stop. A voter looks only among the blocks of
+`dom`. -/
+noncomputable def byWalkIn : Count V B where
   size := size
   finds v s early all := {C | C ≤ (Φ v (4 * s + 6)).root ∨
     ∃ D, C ≤ D ∧ (Φ v (4 * s + 6)).root ≤ D ∧ Majority size s early all D}
-  heads v s locks S := {H | (byScore size rank (Φ v S.time).cross (Φ v S.time).stop s S).IsEnd
-    (insert (Φ v S.time).root locks) H}
+  heads v s locks S := {H | let L := forHead Φ dom v s S.time
+    (byScore size rank L.cross L.stop s S).IsEnd (insert L.root locks) H}
   root v t := (Φ v t).root
 
 open Classical in

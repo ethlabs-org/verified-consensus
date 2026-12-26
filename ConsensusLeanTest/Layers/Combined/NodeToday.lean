@@ -25,11 +25,10 @@ noncomputable def goldilocks (k c : Nat) (w : Nat → V → Nat) (committee : Na
   ⟨size, lockKeeper k (Today.locks size committee k c).writes (Chain.givingUp size committee),
     Chain.oneProposal⟩
 
-/-- **What is claimed**: the same as with fast locks and weights at the paper level, if every
-committee has some weight. -/
+/-- **What is claimed**: the same as with fast locks and weights at the paper level. -/
 def Claims (k c : Nat) : Prop := ∀ (w : Nat → V → Nat) (committee : Nat → Set V),
   let P := goldilocks V B k c w committee
-  (∀ s, 0 < P.size s (committee s)) → ∀ r : Run P, r.Follows →
+  ∀ r : Run P, r.Follows →
     r.outcome.Guarantees k k (recovers := False)
       (outages := ∀ s, 2 * P.size s (r.others s) < P.size s (committee s))
 

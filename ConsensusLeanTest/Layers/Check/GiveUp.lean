@@ -25,7 +25,7 @@ theorem tolerated_of_all {V B : Type} [PartialOrder B] [OrderBot B] {P : Parts V
   have hsub : opponents (r.used P.ballot v s) C ∩ K s ⊆ r.others s := by
     rintro x ⟨hx, -⟩
     have gen : ∀ X, (x, X) ∈ (r.used P.ballot v s).all → (x ∈ r.voters s ∨ x ∈ r.others s) ∧
-        (x ∈ r.voters s → X = r.vote s x) := fun X hX => genuine_of h (view_le h hX.2) hX.1
+        (x ∈ r.voters s → X = r.vote s x) := fun X hX => genuine_of h (view_le' h hX.2) hX.1
     rcases hx with ⟨X, ⟨hX, ha⟩, hn⟩ | ⟨X, Y, hX, hY, hn⟩
     · replace hX : (x, X) ∈ (r.used P.ballot v s).all := ⟨view_sub hX, ha⟩
       exact (gen X hX).1.resolve_left fun hv => hn (Or.inr (((gen X hX).2 hv).symm ▸ hall x hv))
@@ -108,6 +108,7 @@ def run (k : Nat) : Run (Fin 5) Blk where
   voters _ := {v | v < 4}
   others _ := {4}
   awake _ := {v | v < 4}
+  settles _ := {v | v < 4}
   vote := vote k
   seen v s _ := votes k s v
   result v s := if v < 4 then some (if apart k s then camp v else .g) else none
@@ -202,7 +203,7 @@ theorem view_eq (k : Nat) (v : Fin 5) (s : Nat) : (run k).view oneProposal v s =
   exact hx.elim
 
 theorem used_eq (k : Nat) {v : Fin 5} (hv : v < 4) (s : Nat) : (run k).used oneProposal v s = look k s v (4 * s + 5) :=
-  (used_view (P := simple count { writes := slowLocks k } oneProposal) (show v ∈ (run k).awake s from hv)).trans (view_eq k v s)
+  (used_view (P := simple count { writes := slowLocks k } oneProposal) (show v ∈ (run k).settles s from hv)).trans (view_eq k v s)
 
 /-- The locks of both protocols. -/
 structure Fits (k c : Nat) (Λ : Locks (Fin 5) Blk) : Prop where
@@ -234,7 +235,7 @@ theorem Fits.le {k c : Nat} {Λ : Locks (Fin 5) Blk} (h : Fits k c Λ) {v : Fin 
 
 theorem Fits.mem {k c : Nat} {Λ : Locks (Fin 5) Blk} (h : Fits k c Λ) {v : Fin 5} (hv : v < 4) {s : Nat} (h1 : k < s) (h2 : s < 2 * k) :
     camp v ∈ (simple count Λ oneProposal).binds (run k) v s (look k s v (4 * s + 5)) := by
-  have key : ∀ s, k < s → s < 2 * k → ∃ L ∈ Λ.held v ((run k).notes v) ((run k).used oneProposal v) s, L.block = camp v ∧ L.last = k + k := by
+  have key : ∀ s, k < s → s < 2 * k → ∃ L ∈ Λ.held v ((run k).diary oneProposal v) s, L.block = camp v ∧ L.last = k + k := by
     intro s
     induction s with
     | zero => omega
@@ -242,10 +243,10 @@ theorem Fits.mem {k c : Nat} {Λ : Locks (Fin 5) Blk} (h : Fits k c Λ) {v : Fin
       intro h1 h2
       rcases Nat.lt_succ_iff_lt_or_eq.1 h1 with h' | rfl
       · obtain ⟨L, hL, hb, hl⟩ := ih h' (by omega)
-        refine ⟨_, ⟨Or.inl ⟨_, ⟨L, hL, rfl⟩, rfl⟩, ?_⟩, ?_, (h.lowers.2 _ _ _).2.trans ((h.lowers.1 _ _ _ _).2.trans hl)⟩
+        refine ⟨_, ⟨Or.inl (by rw [Locks.next, ite_eq_left (show (((run k).diary oneProposal v).counts s) from hv)]; exact ⟨_, ⟨L, hL, rfl⟩, rfl⟩), ?_⟩, ?_, (h.lowers.2 _ _ _).2.trans ((h.lowers.1 _ _ _ _).2.trans hl)⟩
         · rw [(h.lowers.2 _ _ _).2, (h.lowers.1 _ _ _ _).2]
           omega
-        · rw [h.stays, used_eq k hv]
+        · rw [h.stays, show ((run k).diary oneProposal v).used s = _ from used_eq k hv s]
           exact h.keeps v s _ L hb
       · refine ⟨⟨"slow", camp v, k + k⟩, ⟨Or.inr ?_, ?_⟩, rfl, rfl⟩
         · rw [h.writes]
@@ -305,6 +306,7 @@ theorem follows (hk : 2 ≤ k) (hP : Fits k c Λ) :
     · rename_i h; exact ⟨Or.inl h.1, fun _ => (Option.some.inj hx).symm⟩
     · exact absurd hx.symm (Option.some_ne_none X)
   keeps _ _ _ _ _ _ := subset_rfl
+  settle _ := ⟨subset_rfl, fun _ _ => subset_rfl⟩
   stores _ _ _ _ := subset_rfl
   climbs _ _ _ _ := le_rfl
   joined _ := subset_rfl
@@ -318,7 +320,7 @@ theorem follows (hk : 2 ≤ k) (hP : Fits k c Λ) :
     change Q ∈ (if s = 1 then _ else _) at hQ
     split at hQ
     · obtain rfl := hQ
-      exact lt_of_le_not_ge (Or.inl rfl) (camp_ne v)
+      exact ⟨lt_of_le_not_ge (Or.inl rfl) (camp_ne v), trivial⟩
     · exact absurd hQ (Set.notMem_empty Q)
   votes s v hv := by
     refine ⟨_, head hP hv s, ?_, fun h => h.elim⟩
@@ -347,6 +349,7 @@ theorem good {C : Count (Fin 5) Blk} (hs : C.size = count) {s : Nat} (h : k < s)
     change (if x.1 < 4 ∧ (apart k s → camp x.1 = camp w) then some (vote k s x.1) else none) = some x.2
     simp only [ha, false_imp_iff, and_true]
     exact hx
+  earlier _ _ _ _ _ _ _ := trivial
   proposal _ h := absurd h (Set.notMem_empty _)
   majority := by
     have h1 : (run k).others s = (({4} : Finset (Fin 5)) : Set (Fin 5)) := by simp [run]

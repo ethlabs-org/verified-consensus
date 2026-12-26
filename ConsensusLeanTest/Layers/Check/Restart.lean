@@ -18,7 +18,7 @@ theorem restartsFollow : RestartsFollow := by
   classical
   intro V B _ _ P Λ r hK h
   let turn (v : V) (i : Nat) : Turn := if v ∈ r.awake i then .counts else if v ∈ r.restarts i then .restarts else .sleeps
-  have st : ∀ v s, r.state v s = P.keeper.after (r.notes v) (r.used P.ballot v) (turn v) s := by
+  have st : ∀ v s, r.state v s = P.keeper.after (r.diary P.ballot v) (turn v) s := by
     intro v s
     induction s with
     | zero => exact h.first v
@@ -29,9 +29,12 @@ theorem restartsFollow : RestartsFollow := by
       · by_cases hr : v ∈ r.restarts s
         · rw [show turn v s = .restarts from (ite_eq_right hv).trans (ite_eq_left hr)]; exact h.restart s v hr
         · rw [show turn v s = .sleeps from (ite_eq_right hv).trans (ite_eq_right hr)]; exact h.sleeps s v hv hr
-  have keeps := fun v => hK v (r.notes v) (r.used P.ballot v) (turn v) fun i hi =>
-    have hv : v ∉ r.awake i := fun hv => hi (ite_eq_left hv)
-    ⟨h.chain.asleep i v hv, Set.eq_empty_of_forall_notMem fun _ hx => hv hx.2, Set.eq_empty_of_forall_notMem fun _ hx => hv hx.2⟩
+  have keeps := fun v => hK v (r.diary P.ballot v) (turn v) (fun i => by
+      change v ∈ r.awake i ↔ (if v ∈ r.awake i then Turn.counts else if v ∈ r.restarts i then .restarts else .sleeps) = .counts
+      split
+      · simp [*]
+      · split <;> simp [*]) (congrArg (fun (f : Nat → Set V) i => v ∈ f i) h.settles) fun i hi =>
+    h.chain.asleep i v fun hv => hi (ite_eq_left hv)
   have binds : r.parts.binds r.toRun = (simple P.size Λ P.ballot).binds r.toRun := by
     funext v s votes
     change P.keeper.binds (r.state v s) s votes = _
@@ -43,14 +46,21 @@ theorem restartsFollow : RestartsFollow := by
     unfold Chain.Run.Head at hH ⊢
     rw [← binds]
     exact hH
-  refine ⟨⟨c.tree, c.start, c.genuine, c.keeps, c.stores, c.climbs, c.joined, c.results, c.asleep, c.onParent, fun s v hv => ?_, fun s p Q hl => ?_⟩,
+  refine ⟨⟨c.tree, c.start, c.genuine, c.keeps, c.settle, c.stores, c.climbs, c.joined, c.results, c.asleep, c.onParent, fun s v hv => ?_, fun s p Q hl => ?_⟩,
     ⟨fun _ hs => hs, fun _ hs => hs, rfl, rfl, rfl, fun v s C => ?_, fun _ _ _ _ hl => hl, fun v s hh votes hsub => ?_⟩⟩
   · obtain ⟨H, hH, hp⟩ := c.votes s v hv
     exact ⟨H, head hH, hp⟩
   · obtain ⟨h1, h1', h2, H, hH, hb⟩ := c.proposes s p Q hl
     exact ⟨h1, h1', h2, H, head hH, hb⟩
   · change (_ ∧ ∀ X ∈ P.keeper.binds (r.state v (s + 1)) s (r.used P.ballot v s), _) ↔ _
-    rw [st, (keeps v s).2]
+    refine and_congr_right fun ⟨R, hR, _⟩ => ?_
+    have hv : v ∈ r.awake s := by
+      by_contra hv
+      exact Option.some_ne_none R (hR.symm.trans (h.chain.asleep s v hv))
+    have e := (keeps v s).2 hv
+    rw [st]
+    change (∀ X ∈ P.keeper.binds _ s ((r.diary P.ballot v).used s), _) ↔ _
+    rw [e]
     rfl
   · obtain ⟨H, hH⟩ := hh votes hsub
     refine ⟨H, ?_⟩

@@ -200,7 +200,7 @@ theorem good_of_prompt (hS : w.Sends) (hU : w.Unforged) (ha : 0 ≤ w.ahead) {lo
     rw [w.time_succ] at this
     linarith
   refine ⟨onTime_of_prompt hS hU ha hp hlo ?_ hh hm, fun v hv u hu d h2 h5 x X hx => ?_,
-    fun v hv u hu d h2 h5 b hb hr => ?_, fun x hx v hv b hb hr => ?_⟩
+    fun v hv u hu d h2 h5 b hb hr => ?_, fun i hi x hx v hv hr => ?_, fun x hx v hv b hb hr => ?_⟩
   · have := w.time_mono s (show 2 ≤ 6 by omega)
     linarith
   · obtain ⟨m, t, hc, ht, hsent⟩ := hS.forwards s v hv d h2 h5 (x, X) hx
@@ -214,6 +214,14 @@ theorem good_of_prompt (hS : w.Sends) (hU : w.Unforged) (ha : 0 ≤ w.ahead) {lo
     rw [w.time_succ s d] at hr ⊢
     exact passed hS hU hp hb (by linarith : w.time s d - 1 ≤ w.time s d) (hlo' d (by omega))
       (hhi' d (by omega)) h2' h3 hr
+  · -- the voter had the block when it voted, and passed it on
+    obtain ⟨-, h2, h3⟩ := awake_window hv (d := 2) (by omega)
+    have his : w.time i 2 ≤ w.time s 2 := w.time_le hi.le 2
+    obtain ⟨m, t, -, ht, -, hb⟩ := hS.casts i
+      (his.trans ((w.time_mono s (by omega)).trans hh)) x hx
+    rw [w.time_succ s 2] at hr ⊢
+    exact passed hS hU hp hb ((ht.trans (w.time_mono i (by omega))).trans his) (hlo' 2 (by omega))
+      (hhi' 2 (by omega)) h2 h3 hr
   · obtain ⟨hq, hsent, -⟩ := hS.proposes (s + 1) x hx
     obtain ⟨-, h2, h3⟩ := awake_window hv (d := 4) (by omega)
     have e : w.time (s + 1) 1 = w.time s 4 + w.point.env.ΔAC := by rw [w.time_next, w.time_succ]

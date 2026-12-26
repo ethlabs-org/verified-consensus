@@ -21,6 +21,7 @@ noncomputable def Run.paper (r : Run P) : Chain.Run V B where
   voters := r.voters
   others := r.others
   awake := r.awake
+  settles := r.awake
   vote := r.vote
   seen v s d := {x | ∃ t, 4 * s ≤ t ∧ t ≤ 4 * s + d ∧ r.up v t ∧ .vote s x.1 x.2 ∈ r.arrives v t}
   has _ _ := Set.univ

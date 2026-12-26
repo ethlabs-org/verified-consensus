@@ -22,6 +22,11 @@ variable (r : Run V B) (P : Parts V B)
 /-- Nobody held a lock against `C` in a slot before `s`. -/
 def Uncontested (s : Nat) (C : B) : Prop := ∀ u, ∀ t < s, ∀ X ∈ P.holds r u t, OneChain C X
 
+/-- **A voter is ready** to vote in slot `s + 1`: for every lock that somebody held up to slot `s`
+and that its root allows, it had the block before the freeze, or a later one. -/
+def Ready (v : V) (s : Nat) : Prop := ∀ u, ∀ t ≤ s, ∀ X ∈ P.holds r u t,
+  P.root v (4 * s + 5) ≤ X → ∃ W ∈ r.has v (4 * s + 3), X ≤ W
+
 /-- **A reading of the results and heads of a run.** Two things can set them apart from the highest
 block with a majority. A node takes no result and no head below its root, which may have no
 majority. And a block with a majority is sure to count only if it is `clear`. Both come from locks
@@ -31,12 +36,18 @@ what is clear in slot `s`, and this decides the votes and locks of slot `s`.
 For votes of slot `s`, what is clear is that of slot `s + 1`. -/
 structure Reading where
   clear : Nat → B → Prop
+  /-- `able v s C`: voter `v` of slot `s + 1` can go to `C`, although it looks only at blocks that
+  it had before the freeze. -/
+  able : V → Nat → B → Prop
   /-- Until a node has counted the slot before, 2 delays into slot `s`, its root is part of an
   earlier lock. -/
   fromLock : ∀ v s, P.root v (4 * s + 2) = ⊥ ∨
     ∃ u, ∃ t < s, ∃ X ∈ P.holds r u t, P.root v (4 * s + 2) ≤ X
   /-- What nobody held a lock against is clear. -/
   isClear : ∀ s C, r.Uncontested P s C → clear s C
+  /-- A voter that is ready can go to a block that it had in time. -/
+  isAble : ∀ s, ∀ v ∈ r.awake s, r.Ready P v s → ∀ C, (∃ W ∈ r.has v (4 * s + 3), C ≤ W) →
+    able v s C
   /-- What a result extends has a majority, or lies at or below the root. -/
   sound : ∀ v s R C, r.result v s = some R → C ≤ R →
     Majority P.size s (r.look v s 2).resolved (r.look v s 6).all C ∨ C ≤ P.root v (4 * s + 6)
@@ -50,9 +61,10 @@ structure Reading where
   /-- A head extends the root, and the locks that the node has, whatever they are. -/
   aboveLocks : ∀ v s L S, ∀ H ∈ P.heads v s L S, P.root v S.time ≤ H ∧ ∀ X ∈ L, X ≤ H
   /-- The head of a proposer or a voter extends every clear block that has a majority and fits the
-  locks. -/
-  reaches : ∀ s, ∀ v ∈ r.awake s, ∀ S, S = r.look v s 4 ∨ S = r.view P.ballot v s →
-    ∀ L, ∀ H ∈ P.heads v s L S, ∀ C, Majority P.size s S.resolved S.all C →
+  locks, if the voter can go there. -/
+  reaches : ∀ s, ∀ v ∈ r.awake s, ∀ C S,
+    S = r.look v s 4 ∨ S = r.view P.ballot v s ∧ able v s C →
+    ∀ L, ∀ H ∈ P.heads v s L S, Majority P.size s S.resolved S.all C →
       (∀ X ∈ L, OneChain C X) → clear (s + 1) C → C ≤ H
 
 /-- **Nothing sets results and heads apart.** Recovery needs this: there an old lock that has
@@ -60,9 +72,11 @@ expired must not matter any more. -/
 structure Reading.Plain {r : Run V B} {P : Parts V B} (q : r.Reading P) : Prop where
   root : ∀ v t, P.root v t = ⊥
   clear : ∀ s C, q.clear s C
+  able : ∀ v s C, q.able v s C
 
 /-- **Heads agree** in slot `s + 1`: a proposer `p` and a voter `w` find the same head if their
-votes count the same, for the blocks that neither of their roots is against. This is owed only if
+votes count the same, for the blocks that neither of their roots is against, and the voter received
+a proposal on the proposer's head. This is owed only if
 the votes of all voters are among them, a majority of them is behind all locks and both roots, and
 every block with a majority is clear. The chain gives this in a good slot. The rest is for a level
 to show: nodes may know different blocks, or have different limits. -/
@@ -75,7 +89,8 @@ def Reading.HeadsAgree {r : Run V B} {P : Parts V B} (q : r.Reading P) (s : Nat)
     let Has := Majority P.size s S.resolved S.all
     Has root → Has root' → (∀ C, Has C → q.clear (s + 1) C) →
       ∀ L L' : Set B, (∀ X ∈ L, Has X) → (∀ X ∈ L', Has X) →
-        ∀ H ∈ P.heads p s L S, ∀ H' ∈ P.heads w s L' (r.view P.ballot w s), H = H'
+        ∀ H ∈ P.heads p s L S, (∃ Q ∈ r.received (s + 1) w, H ≤ Q.block) →
+          ∀ H' ∈ P.heads w s L' (r.view P.ballot w s), H = H'
 
 /-- **All earlier locks are followed**: every lock that anybody held up to slot `s` is extended
 by all votes of slot `s`. From a good start the chain gives this for every slot. Where finality

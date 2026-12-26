@@ -31,6 +31,7 @@ asked of leaders here. -/
   voters := r.voters
   others := r.others
   awake := r.awake
+  settles := r.awake
   vote := r.vote
   seen := r.seen
   has _ _ := Set.univ
@@ -111,6 +112,7 @@ theorem follows (hn : NoThird r) (h : r.Follows k) : (ofPaper r).Follows (goldil
   start := h.start
   genuine := h.genuine
   keeps := h.keeps
+  settle s := ⟨subset_rfl, fun v hv => h.keeps s v hv 3 5 (by omega)⟩
   stores _ _ _ _ := subset_rfl
   climbs _ _ _ _ := le_rfl
   joined := h.joined
@@ -121,7 +123,7 @@ theorem follows (hn : NoThird r) (h : r.Follows k) : (ofPaper r).Follows (goldil
   asleep := h.asleep
   onParent := by
     rintro s v _ ⟨Q, hQ, rfl⟩
-    exact h.onParent s v Q hQ
+    exact ⟨h.onParent s v Q hQ, trivial⟩
   votes s v hv := by
     obtain ⟨H, hH, hX⟩ := h.votes s v hv
     refine ⟨H, (view_eq (k := k) hn v s).symm ▸ head hH, ?_, fun he => he.elim⟩
@@ -141,6 +143,7 @@ theorem good {s : Nat} (h : r.Good s) : (ofPaper r).Good (goldilocks V B k).toCo
   blocks _ _ _ _ _ := trivial
   relay v hv w hw d h1 h2 _ :=
     ⟨fun _ _ hX => Or.inl (h.relay v hv w hw d h1 h2 hX), fun _ _ _ => trivial⟩
+  earlier _ _ _ _ _ _ _ := trivial
   proposal := by
     rintro _ ⟨p, Q, hl, -, rfl⟩ v hv - -
     exact ⟨Q, h.proposal p Q hl v hv, rfl⟩

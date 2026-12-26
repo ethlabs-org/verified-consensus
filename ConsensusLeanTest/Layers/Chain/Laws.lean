@@ -49,11 +49,20 @@ def mayBind (v : V) (s : Nat) : Set B :=
 /-- **`X` can be locked after slot `j`**: a result of slot `j`, of any node, extends it. -/
 def Found (j : Nat) (X : B) : Prop := ∃ u R, r.result u j = some R ∧ X ≤ R
 
-/-- **`X` is fair in slot `j`**: it is on one chain with every `C` for which all voters have voted
-in the slots after some `a` up to `j`, if one of these slots was on time and is one of the last `k`,
-and no lock that was held up to slot `j` is against `C`. -/
-def Fair (k j : Nat) (X : B) : Prop := ∀ a C, (∀ i, a < i → i ≤ j → (r.outcome P).AllVoteFor i C) →
-  (∃ i, a < i ∧ i ≤ j ∧ j < i + k ∧ r.OnTime P.toCount i) → r.Uncontested P (j + 1) C → OneChain C X
+/-- A voter of some slot up to `j` voted for `X`. -/
+def Voted (j : Nat) (X : B) : Prop := X = ⊥ ∨ ∃ i ≤ j, ∃ x ∈ r.voters i, X ≤ r.vote i x
+
+/-- **`X` is fair in slot `j`**, if one of the last `k` slots was on time. -/
+structure Fair (k j : Nat) (X : B) : Prop where
+  /-- It is on one chain with every `C` for which all voters have voted in the slots after some `a`
+  up to `j`, if one of these slots was on time and is one of the last `k`, and no lock that was held
+  up to slot `j` is against `C`. -/
+  one : ∀ a C, (∀ i, a < i → i ≤ j → (r.outcome P).AllVoteFor i C) →
+    (∃ i, a < i ∧ i ≤ j ∧ j < i + k ∧ r.OnTime P.toCount i) → r.Uncontested P (j + 1) C →
+      OneChain C X
+  /-- A voter voted for it, if this holds for all locks held up to slot `j`. -/
+  voted : (∃ i ≤ j, j < i + k ∧ r.OnTime P.toCount i) →
+    (∀ u, ∀ t ≤ j, ∀ Y ∈ P.holds r u t, r.Voted j Y) → r.Voted j X
 
 /-- **The locks that bind one vote** are on one chain. A node needs this to have a head. -/
 def Together : Prop := ∀ v s S, ∀ X ∈ P.binds r v s S, ∀ Y ∈ P.binds r v s S, OneChain X Y
@@ -133,6 +142,10 @@ variable (r : Run V B) (P : Parts V B)
 /-- **What counting gives on a run.** All other proofs use these facts and no numbers. -/
 structure Counted : Prop where
   someone : ∀ s, r.OnTime P.toCount s → (r.voters s).Nonempty
+  /-- In a slot on time, one of the voters is behind each majority that a node counts. -/
+  voter : ∀ s C, r.OnTime P.toCount s → ∀ v ∈ r.awake s,
+    Majority P.size s (r.look v s 2).resolved (r.look v s 6).all C →
+      ∃ x ∈ r.voters s, C ≤ r.vote s x
   /-- Two majorities in one look are on one chain. -/
   one : ∀ s (S : Look V B) (C D : B), S.resolved ⊆ S.all → Majority P.size s S.resolved S.all C →
     Majority P.size s S.resolved S.all D → OneChain C D
@@ -145,11 +158,12 @@ structure Counted : Prop where
   own : ∀ s C, ∀ v ∈ r.awake s, Majority P.size s (r.look v s 2).resolved (r.look v s 6).all C →
     Majority P.size s (r.view P.ballot v s).resolved (r.view P.ballot v s).all C
   /-- In a good slot, a majority that one node counts at the end is one for every voter of the next
-  slot, if the block extends its root. -/
+  slot, if the block extends its root, and the voter had a vote's block for it in time. -/
   passed : ∀ s C, r.Good P.toCount s → ∀ v ∈ r.awake s,
     Majority P.size s (r.look v s 2).resolved (r.look v s 6).all C → ∀ w ∈ r.awake s,
       P.root w (4 * s + 3) ≤ C →
-        Majority P.size s (r.view P.ballot w s).resolved (r.view P.ballot w s).all C
+        Majority P.size s (r.view P.ballot w s).resolved (r.view P.ballot w s).all C ∧
+          ∃ W ∈ r.has w (4 * s + 3), C ≤ W
 
 /-- `Live`, for the slots in which voters go along with a proposer that has their head, and that
 meet a condition `agree`. -/

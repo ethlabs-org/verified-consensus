@@ -34,6 +34,9 @@ structure Run (V B : Type) where
   others : Nat → Set V
   /-- The honest nodes awake from the start of the slot until it is confirmed. -/
   awake : Nat → Set V
+  /-- Those awake from the start of the slot until the vote of the next one, or longer. All of them
+  move their locks at this vote. -/
+  settles : Nat → Set V
   /-- The vote of a voter. -/
   vote : Nat → V → B
   /-- `seen v s d`: the votes of slot `s` that node `v` has `d` delays after the slot's start. -/
@@ -76,15 +79,25 @@ def view (b : Ballot V B) (v : V) (s : Nat) : Look V B where
     x.2 ∈ x.1.votes.resolved ∧ x.2.2 ∈ r.has v (4 * s + 5)}
   time := 4 * s + 5
 
+/-- **The vote domain**: among these blocks `v` looks for a head to vote for in slot `s + 1`. They
+are the blocks that it had after 3 delays of slot `s`, and those up to a proposal of slot `s + 1`.
+Any other block that comes later is too late for this vote. -/
+def domain (v : V) (s : Nat) : Set B := {C ∈ r.has v (4 * s + 5) | C ∈ r.has v (4 * s + 3) ∨
+  ∃ Q ∈ r.received (s + 1) v, C ≤ Q.block}
+
 /-- What a node wrote down about each slot. -/
 def notes (v : V) (s : Nat) : Note V B :=
   ⟨(r.look v s 2).resolved, (r.look v s 6).all, r.result v s⟩
 
 /-- The votes of slot `s` that `v` used when it voted. A node that slept used none. -/
 def used (b : Ballot V B) (v : V) (s : Nat) : Look V B where
-  all := {x ∈ (r.view b v s).all | v ∈ r.awake s}
-  resolved := {x ∈ (r.view b v s).resolved | v ∈ r.awake s}
+  all := {x ∈ (r.view b v s).all | v ∈ r.settles s}
+  resolved := {x ∈ (r.view b v s).resolved | v ∈ r.settles s}
   time := 4 * s + 5
+
+/-- What node `v` did. -/
+def diary (b : Ballot V B) (v : V) : Diary V B :=
+  ⟨r.notes v, r.used b v, fun s => v ∈ r.settles s, fun s => v ∈ r.awake s⟩
 
 end Run
 
@@ -124,15 +137,16 @@ def byMajority (size : Nat → Set V → Nat) : Count V B where
   root _ _ := ⊥
 
 /-- **The level with these locks**: what binds a node are the blocks of the locks that it holds. -/
-def Count.with (c : Count V B) (Λ : Locks V B) (b : Ballot V B) : Parts V B where
+noncomputable def Count.with (c : Count V B) (Λ : Locks V B) (b : Ballot V B) : Parts V B where
   toCount := c
   ballot := b
-  binds r v s S := Lock.block '' Λ.moved v s S (Λ.held v (r.notes v) (r.used b v) s)
-  vetoes r v s := Lock.block '' Λ.left v s (r.used b v s) (Λ.held v (r.notes v) (r.used b v) s)
-  holds r v s := Lock.block '' Λ.held v (r.notes v) (r.used b v) s
+  binds r v s S := Lock.block '' Λ.moved v s S (Λ.held v (r.diary b v) s)
+  vetoes r v s := Lock.block '' Λ.left v s (r.used b v s) (Λ.held v (r.diary b v) s)
+  holds r v s := Lock.block '' Λ.held v (r.diary b v) s
 
 /-- A level that counts by majority. -/
-abbrev simple (size : Nat → Set V → Nat) (Λ : Locks V B) (b : Ballot V B) : Parts V B :=
+noncomputable abbrev simple (size : Nat → Set V → Nat) (Λ : Locks V B) (b : Ballot V B) :
+    Parts V B :=
   (byMajority size).with Λ b
 
 /-! ## The rules -/
@@ -160,6 +174,10 @@ structure Good (c : Count V B) (s : Nat) : Prop extends r.OnTime c s where
   relay : ∀ v ∈ r.awake s, ∀ w ∈ r.awake s, ∀ d, 2 ≤ d → d ≤ 5 → (d = 4 → w ∉ r.early (s + 1)) →
     Backed (r.seen v s d) (r.seen w s (d + 1)) ∧ ∀ b ∈ r.has v (4 * s + d),
       c.root w (4 * s + (d + 1)) ≤ b → b ∈ r.has w (4 * s + (d + 1))
+  /-- The blocks for which voters of earlier slots voted are there after 3 delays, unless the node's
+  root is against them. The voters passed them on before they voted. -/
+  earlier : ∀ i < s, ∀ x ∈ r.voters i, ∀ v ∈ r.awake s, c.root v (4 * s + 3) ≤ r.vote i x →
+    r.vote i x ∈ r.has v (4 * s + 3)
   /-- The next slot's honest proposals arrive, unless the node's root is against their block. -/
   proposal : ∀ x ∈ r.leaders (s + 1), ∀ v ∈ r.awake s, v ∉ r.early (s + 1) →
     c.root v (4 * s + 5) ≤ x.2.block → x.2 ∈ r.received (s + 1) v
@@ -185,6 +203,7 @@ structure Follows : Prop where
     (x ∈ r.voters s ∨ x ∈ r.others s) ∧ (x ∈ r.voters s → X = r.vote s x)
   /-- An awake node forgets no vote, and no node forgets a block. -/
   keeps : ∀ s, ∀ v ∈ r.awake s, ∀ d d', d ≤ d' → r.seen v s d ⊆ r.seen v s d'
+  settle : ∀ s, r.awake s ⊆ r.settles s ∧ ∀ v ∈ r.settles s, r.seen v s 3 ⊆ r.seen v s 5
   stores : ∀ v t t', t ≤ t' → r.has v t ⊆ r.has v t'
   /-- A root never moves back. -/
   climbs : ∀ v t t', t ≤ t' → P.root v t ≤ P.root v t'
@@ -196,8 +215,8 @@ structure Follows : Prop where
     ∃ R, r.result v s = some R ∧ C ≤ R
   /-- A node that slept has no result. -/
   asleep : ∀ s, ∀ v ∉ r.awake s, r.result v s = none
-  /-- A proposal is a new block on its parent. -/
-  onParent : ∀ s v, ∀ Q ∈ r.received s v, Q.parent < Q.block
+  /-- A proposal is a new block on its parent, and comes with this block. -/
+  onParent : ∀ s v, ∀ Q ∈ r.received s v, Q.parent < Q.block ∧ Q.block ∈ r.has v (4 * s + 1)
   /-- **Voting**: from the head, as the ballot says. A node votes early only for a proposal. -/
   votes : ∀ s, ∀ v ∈ r.voters (s + 1), ∃ H, r.Head P v s (r.view P.ballot v s) H ∧
     P.ballot.picks (s + 1) v (r.received (s + 1) v) H (r.vote (s + 1) v) ∧

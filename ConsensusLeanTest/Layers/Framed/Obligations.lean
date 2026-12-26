@@ -20,15 +20,30 @@ structure Lawful {V B : Type} [PartialOrder B] [OrderBot B] (Φ : V → Nat → 
   root : ∀ v s, (Φ v (4 * s + 2)).root = ⊥ ∨
     ∃ u, ∃ t < s, ∃ X ∈ P.holds r u t, (Φ v (4 * s + 2)).root ≤ X
   /-- A block that `v` had, or that was at or below its root, keeps fitting its limits as long as
-  nobody holds a lock against it. -/
+  nobody holds a lock against it. **It fits them also among the blocks of some `D` only**, if it is
+  in `D` with all blocks below it, and so is every lock of earlier slots that the root allows. -/
   stays : ∀ v s, ∀ d ≤ 2, ∀ t ≤ 4 * s + d, ∀ C, C ∈ r.has v t ∨ C ≤ (Φ v t).root →
-    r.Uncontested P s C → (Φ v (4 * s + d)).Fits C
+    r.Uncontested P s C → ∀ D : Set B, (∀ b ∈ D, ∀ a ≤ b, a ∈ D) → C ∈ D →
+      (∀ u, ∀ t < s, ∀ X ∈ P.holds r u t, (Φ v (4 * s + d)).root ≤ X → X ∈ D) →
+        ((Φ v (4 * s + d)).inside D).Fits C
   /-- **Above all locks nothing is off limits**: if a block extends every lock of earlier slots, the
   head of a node may stop there as soon as the node has it. -/
   free : ∀ v s, ∀ d ≤ 2, ∀ C ∈ r.has v (4 * s + d), (∀ u, ∀ t < s, ∀ X ∈ P.holds r u t, X ≤ C) →
     C ∈ (Φ v (4 * s + d)).stop
 
-/-- **Finality gives the laws.** -/
+/-- **What a vote domain must have**: the blocks from before the freeze, those up to a proposal, and
+with each block all below. -/
+structure Domain {V B : Type} [PartialOrder B] (r : Run V B) (dom : V → Nat → Set B) : Prop where
+  frozen : ∀ v s, r.has v (4 * s + 3) ⊆ dom v s
+  proposed : ∀ v s, ∀ Q ∈ r.received (s + 1) v, ∀ C ≤ Q.block, C ∈ dom v s
+  below : ∀ v s, ∀ b ∈ dom v s, ∀ a ≤ b, a ∈ dom v s
+
+/-- Today's domain has it, and so have all blocks. -/
+def Domains : Prop := ∀ (V B : Type) [PartialOrder B] [OrderBot B] (P : Parts V B) (r : Run V B),
+  r.Follows P → Knows r.has → Domain r r.domain ∧ Domain r fun _ _ => Set.univ
+
+/-- **Finality gives the laws.** No rule about when signers had a block is needed: whatever an
+honest validator signs lies below a lock. -/
 def FromFinality : Prop := ∀ (V B : Type) [Finite V] [PartialOrder B] [OrderBot B] (f : Record V B)
   (justified : B → Option (Nat × B)) (K : V → Nat → Known B) (P : Parts V B) (r : Run V B)
   (honest : Set V), f.Rules (twoThirds V B) → Tied f justified K P r honest →
@@ -46,30 +61,32 @@ def RootInReach : Prop := ∀ (V B : Type) [Finite V] [PartialOrder B] [OrderBot
 /-- **Counting inside limits has a reading**, if the limits are lawful. A block is clear if no
 earlier lock is against it. -/
 def FramedReads : Prop := ∀ (V B : Type) [PartialOrder B] [OrderBot B] (size : Nat → Set V → Nat)
-  (rank : B → Nat) (Φ : V → Nat → Limits B) (Λ : Locks V B) (b : Ballot V B) (r : Run V B),
-    let P := (byWalkIn size rank Φ).with Λ b
-    Counts size → Knows r.has → (∀ v t, (Φ v t).cross.Finite) → r.Follows P → Lawful Φ P r →
+  (rank : B → Nat) (Φ : V → Nat → Limits B) (dom : V → Nat → Set B) (Λ : Locks V B)
+  (b : Ballot V B) (r : Run V B), let P := (byWalkIn size rank Φ dom).with Λ b
+    Counts size → Domain r dom → Knows r.has → (∀ v t, (Φ v t).cross.Finite) → r.Follows P →
+      Lawful Φ P r →
       ∃ q : r.Reading P, q.clear = r.Uncontested P
 
 /-- **Heads agree in a good slot in which all earlier locks are followed.** The limits of the nodes
 may differ. But some block with a majority extends all earlier locks, and from there on they do not
 matter. -/
 def FramedAgree : Prop := ∀ (V B : Type) [Finite V] [PartialOrder B] [OrderBot B]
-  (size : Nat → Set V → Nat) (rank : B → Nat) (Φ : V → Nat → Limits B) (Λ : Locks V B)
-  (b : Ballot V B) (r : Run V B), let P := (byWalkIn size rank Φ).with Λ b
-    Counts size → Knows r.has →
+  (size : Nat → Set V → Nat) (rank : B → Nat) (Φ : V → Nat → Limits B) (dom : V → Nat → Set B)
+  (Λ : Locks V B) (b : Ballot V B) (r : Run V B), let P := (byWalkIn size rank Φ dom).with Λ b
+    Counts size → Domain r dom → Knows r.has →
       (∀ v t, (Φ v t).cross.Finite) → r.Follows P → Lawful Φ P r → ∀ q : r.Reading P,
         q.clear = r.Uncontested P →
           ∀ s, r.Good P.toCount s → r.LocksFollowed P s → q.HeadsAgree s
 
 /-- **There is a head, and it is a block where it may stop**, for locks that fit the limits, if the
-root is in reach. -/
+root is in reach. Among the blocks of `D` only, it can also be a lock. -/
 def FramedHeads : Prop := ∀ (V B : Type) [PartialOrder B] [OrderBot B] (size : Nat → Set V → Nat)
-  (rank : B → Nat) (L : Limits B) (locks : Set B) (s : Nat) (S : Look V B), rank.Injective →
-    L.cross.Finite → L.root ∈ L.cross → (∀ X ∈ locks, L.Fits X) →
-      let IsHead := (byScore size rank L.cross L.stop s S).IsEnd (insert L.root locks)
-      (locks.Finite → (∀ X ∈ locks, ∀ Y ∈ locks, OneChain X Y) → ∃ H, IsHead H) ∧
-        ∀ H, IsHead H → H ∈ L.stop
+  (rank : B → Nat) (L : Limits B) (D : Set B) (locks : Set B) (s : Nat) (S : Look V B),
+    rank.Injective → L.cross.Finite → L.root ∈ L.cross → (∀ W ∈ L.stop, L.root ≤ W) →
+      (∀ X ∈ locks, L.Fits X) → let L' := L.inside D
+        let IsHead := (byScore size rank L'.cross L'.stop s S).IsEnd (insert L.root locks)
+        (locks.Finite → (∀ X ∈ locks, ∀ Y ∈ locks, OneChain X Y) → ∃ H, IsHead H) ∧
+          ∀ H, IsHead H → H ∈ L.stop ∨ D ≠ Set.univ ∧ H ∈ locks
 
 /-- **Locks inside limits.** They move down only, and fit the limits when they bind a vote. If the
 limits are lawful, a lock that all voters follow stays where it is. -/
@@ -81,8 +98,8 @@ structure Moves {V B : Type} [PartialOrder B] [OrderBot B] (c : Count V B) (Λ :
     r.Follows P → Knows r.has → Lawful Φ P r → Λ.Keeps r P → (Λ.within Φ).Keeps r P
 
 def LimitsMove : Prop := ∀ (V B : Type) [PartialOrder B] [OrderBot B] (size : Nat → Set V → Nat)
-  (rank : B → Nat) (Λ : Locks V B) (Φ : V → Nat → Limits B) (b : Ballot V B) (r : Run V B),
-    Counts size → Moves (byWalkIn size rank Φ) Λ Φ b r
+  (rank : B → Nat) (Λ : Locks V B) (Φ : V → Nat → Limits B) (dom : V → Nat → Set B)
+  (b : Ballot V B) (r : Run V B), Counts size → Moves (byWalkIn size rank Φ dom) Λ Φ b r
 
 end Consensus.Layers.Framed
 end

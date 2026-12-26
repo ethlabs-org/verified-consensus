@@ -30,8 +30,9 @@ def WalkPasses : Prop := ∀ (V B : Type) [PartialOrder B] (size : Nat → Set V
         Relation.ReflTransGen w.Step X C ∧ Relation.ReflTransGen w.Step C H
 
 /-- **Two walks meet**, if they start at or below a block `C` that a majority of single votes
-supports, and from `C` on the votes count the same and both may cross the same blocks and stop at
-them. The last premise is about blocks for which enough votes count. -/
+supports, and from `C` on the votes count the same. The second may cross only what the first may,
+but all of this up to the first one's end, and both may stop at what they may cross. The last
+premise is about blocks for which enough votes count. -/
 def WalksMeet : Prop := ∀ (V B : Type) [PartialOrder B] (size : Nat → Set V → Nat) (rank : B → Nat)
   (cross cross' stop stop' : Set B) (s : Nat) (S S' : Look V B) (X X' C H H' : B),
     let w := byScore size rank cross stop s S
@@ -40,8 +41,8 @@ def WalksMeet : Prop := ∀ (V B : Type) [PartialOrder B] (size : Nat → Set V 
       Counts size → Tree B → cross.Finite → cross'.Finite → X ≤ C → X' ≤ C →
       Majority size s S.resolved S.all C → (∀ D, X < D → D ≤ C → D ∈ cross) →
         (∀ D, X' < D → D ≤ C → D ∈ cross') → C ∈ stop → C ∈ stop' →
-          (∀ D, C < D → w.counts D → (D ∈ cross ↔ D ∈ cross') ∧ (D ∈ cross → D ∈ stop) ∧
-            (D ∈ cross' → D ∈ stop')) →
+          (∀ D, C < D → w.counts D → (D ∈ cross' → D ∈ cross) ∧ (D ∈ cross → D ≤ H → D ∈ cross') ∧
+            (D ∈ cross → D ∈ stop) ∧ (D ∈ cross' → D ∈ stop')) →
             Relation.ReflTransGen w.Step X H → w.children H = ∅ →
               Relation.ReflTransGen w'.Step X' H' → w'.children H' = ∅ → H = H'
 

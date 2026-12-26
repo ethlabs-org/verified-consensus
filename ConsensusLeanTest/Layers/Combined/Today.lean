@@ -9,11 +9,11 @@ public import ConsensusLeanTest.Layers.TwoProposers.Ballot
 
 The features of the other levels together: slow and fast locks, locks that a node gives up, limits
 from finality, and the head by a walk in which validators that voted twice count for all blocks. A
-faulty proposer may make two proposals, and nodes treat them as in `twoProposals`.
+faulty proposer may make two proposals, and nodes treat them as in `twoProposals`. A voter looks for
+its head only among blocks that came before the vote freeze or with a proposal (`Run.domain`),
+unless it may stop at none of these.
 
-Left out: optimistic locks, weights, and that the walk of a voter passes only blocks that came
-before the vote freeze or with the proposal. So a run is outside this level if a block reaches a
-voter between the freeze and its vote, the proposal does not extend it, and it changes the walk. -/
+Left out: optimistic locks and weights. -/
 
 namespace Consensus.Layers.Today
 
@@ -21,11 +21,12 @@ open Chain Finality Framed
 
 variable {V B : Type} [PartialOrder B] [OrderBot B]
 
-/-- **The protocol of the chain**, given the limits `Φ v t` of each node at each time. -/
+/-- **The protocol of the chain**, given the limits `Φ v t` of each node at each time, and the vote
+domain `dom v s` of node `v` in slot `s + 1`. -/
 noncomputable def goldilocks (k c : Nat) (committee : Nat → Set V) (rank : B → Nat)
-    (Φ : V → Nat → Limits B) : Parts V B :=
+    (Φ : V → Nat → Limits B) (dom : V → Nat → Set B) : Parts V B :=
   let count := fun (_ : Nat) (A : Set V) => A.ncard
-  (byWalkIn count rank Φ).with ((locks count committee k c).within Φ) twoProposals
+  (byWalkIn count rank Φ dom).with ((locks count committee k c).within Φ) twoProposals
 
 /-- The others are fewer than half of the committee in every slot. -/
 def FewOthers (committee : Nat → Set V) (r : Run V B) : Prop :=
@@ -37,9 +38,10 @@ structure Runs (k c : Nat) (committee : Nat → Set V) (rank : B → Nat) (r : R
     (f : Record V B) (justified : B → Option (Nat × B)) (K : V → Nat → Known B) (honest : Set V) :
     Prop where
   ranks : rank.Injective
-  chain : r.Follows (goldilocks k c committee rank fun v t => (K v t).limits f)
+  chain : r.Follows (goldilocks k c committee rank (fun v t => (K v t).limits f) r.domain)
   finality : f.Rules (twoThirds V B)
-  tied : Tied f justified K (goldilocks k c committee rank fun v t => (K v t).limits f) r honest
+  tied : Tied f justified K
+    (goldilocks k c committee rank (fun v t => (K v t).limits f) r.domain) r honest
   enough : 3 * honestᶜ.ncard < 2 * Nat.card V
 
 /-- **What is claimed**: the guarantees of a chain in limits. The output survives an outage if the
@@ -48,8 +50,8 @@ def Claims (V B : Type) [PartialOrder B] [OrderBot B] (k c : Nat) : Prop :=
   ∀ (committee : Nat → Set V) (rank : B → Nat) (r : Run V B) (f : Record V B)
     (justified : B → Option (Nat × B)) (K : V → Nat → Known B) (honest : Set V),
       Runs k c committee rank r f justified K honest →
-        Guarantees f K (goldilocks k c committee rank fun v t => (K v t).limits f) r k
-          (outages := FewOthers committee r)
+        Guarantees f K (goldilocks k c committee rank (fun v t => (K v t).limits f) r.domain) r k
+          (outages := FewOthers committee r) (frozen := True)
 
 end Consensus.Layers.Today
 end

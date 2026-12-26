@@ -23,7 +23,7 @@ confirmed, with few others and fewer than a third of offenders, in which
 def AllAct : Prop := ∃ (V B : Type) (_ : Finite V) (_ : PartialOrder B) (_ : OrderBot B)
   (k c : Nat) (committee : Nat → Set V) (rank : B → Nat) (r : Run V B) (f : Record V B)
   (justified : B → Option (Nat × B)) (K : V → Nat → Known B) (honest : Set V),
-    let P := goldilocks k c committee rank fun v t => (K v t).limits f
+    let P := goldilocks k c committee rank (fun v t => (K v t).limits f) r.domain
     let Λ := (locks (fun _ A => A.ncard) committee k c).within fun v t => (K v t).limits f
     Runs k c committee rank r f justified K honest ∧ (∀ X : B, ({Y | Y ≤ X} : Set B).Finite) ∧
       FewOthers committee r ∧ 3 * {v | f.Offends v}.ncard < Nat.card V ∧
@@ -36,7 +36,7 @@ def AllAct : Prop := ∃ (V B : Type) (_ : Finite V) (_ : PartialOrder B) (_ : O
       (∃ s, ∃ v ∈ r.awake s, let R := (K v (4 * s + 6)).root
         r.result v s = some R ∧ R ≠ ⊥ ∧
           ¬ Majority P.size s (r.look v s 2).resolved (r.look v s 6).all R) ∧
-      (∃ s, ∃ v ∈ r.awake s, ∃ L ∈ Λ.held v (r.notes v) (r.used P.ballot v) s, L.kind = "fast" ∧
+      (∃ s, ∃ v ∈ r.awake s, ∃ L ∈ Λ.held v (r.diary P.ballot v) s, L.kind = "fast" ∧
         (givingUp P.size committee s (r.used P.ballot v s) L).block ≠ L.block) ∧
       ∃ s, ∃ v ∈ r.voters (s + 1), ∃ H, r.Head P v s (r.view P.ballot v s) H ∧
         r.vote (s + 1) v = H ∧
@@ -53,13 +53,13 @@ locks. Finality then rules out one of them, and
 def LimitsAct : Prop := ∃ (V B : Type) (_ : Finite V) (_ : PartialOrder B) (_ : OrderBot B)
   (k c : Nat) (committee : Nat → Set V) (rank : B → Nat) (r : Run V B) (f : Record V B)
   (justified : B → Option (Nat × B)) (K : V → Nat → Known B) (honest : Set V),
-    let P := goldilocks k c committee rank fun v t => (K v t).limits f
+    let P := goldilocks k c committee rank (fun v t => (K v t).limits f) r.domain
     let Λ := (locks (fun _ A => A.ncard) committee k c).within fun v t => (K v t).limits f
     Runs k c committee rank r f justified K honest ∧ FewOthers committee r ∧
       3 * {v | f.Offends v}.ncard < Nat.card V ∧ ∃ s, ∃ v ∈ r.voters (s + 1),
       (∃ b ∈ (K v (4 * s + 5)).chains, ∃ h T, T ≠ ⊥ ∧ f.final b = some (h, T)) ∧
       (∃ w ∈ r.awake s, (K v (4 * s + 5)).limits f ≠ (K w (4 * s + 5)).limits f) ∧
-      (∃ L ∈ Λ.held v (r.notes v) (r.used P.ballot v) s,
+      (∃ L ∈ Λ.held v (r.diary P.ballot v) s,
         givingUp P.size committee s (r.used P.ballot v s) L = L ∧
           (Λ.moves v s (r.used P.ballot v s) L).block ≠ L.block) ∧
       (∃ H, r.Head P v s (r.view P.ballot v s) H ∧ H ≤ r.vote (s + 1) v ∧

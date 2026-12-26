@@ -32,6 +32,17 @@ def Past.Rests [PartialOrder B] {j : Nat} (n : Past V B j) (k : Nat) (X : B) : P
 then, and the locks that it holds. -/
 abbrev LockRule (V B : Type) := (j : Nat) → Past V B j → (held : Set (Lock B)) → Set (Lock B)
 
+/-- What a node did, slot by slot. -/
+structure Diary (V B : Type) where
+  /-- What it wrote down about the slot. -/
+  notes : Nat → Note V B
+  /-- The votes of slot `s` that it used when it voted in slot `s + 1`. -/
+  used : Nat → Look V B
+  /-- It was awake from the start of slot `s` until the vote of slot `s + 1`. -/
+  settles : Nat → Prop
+  /-- It was awake from the start of slot `s` until the count of slot `s`. -/
+  counts : Nat → Prop
+
 /-- The locks of a level. -/
 structure Locks (V B : Type) where
   writes : LockRule V B
@@ -53,15 +64,22 @@ def moved (v : V) (s : Nat) (S : Look V B) (H : Set (Lock B)) : Set (Lock B) :=
 def left (v : V) (s : Nat) (S : Look V B) (H : Set (Lock B)) : Set (Lock B) :=
   Λ.trims v s '' Λ.moved v s S H
 
+open Classical in
+/-- What becomes of the locks `H` of node `v` until it has counted slot `s`: a node that sleeps
+through the vote or the count leaves its locks where they are. -/
+noncomputable def next (v : V) (D : Diary V B) (s : Nat) (H : Set (Lock B)) : Set (Lock B) :=
+  if D.counts s then Λ.left v s (D.used s) H
+  else if D.settles s then Λ.moved v s (D.used s) H else H
+
 /-- **The locks that node `v` holds** just before it votes in slot `s + 1`. With this vote it moves
 them, for good. When it counts slot `s` it moves them once more, and writes new locks. Then it drops
-those that bind no vote after slot `s + 1`. `notes` is what it wrote down, and `used s` are the
-votes of slot `s` that it used. -/
-def held (v : V) (notes : Nat → Note V B) (used : Nat → Look V B) : Nat → Set (Lock B)
+those that bind no vote after slot `s + 1`. `D` is what it did in each slot. A node that did not
+count a slot has no result in it, so rules write no lock. -/
+noncomputable def held (v : V) (D : Diary V B) : Nat → Set (Lock B)
   | 0 => ∅
   | s + 1 =>
-    let H := Λ.left v s (used s) (held v notes used s)
-    {L ∈ H ∪ Λ.writes s (fun i _ => notes i) H | s + 2 ≤ L.last}
+    let H := Λ.next v D s (held v D s)
+    {L ∈ H ∪ Λ.writes s (fun i _ => D.notes i) H | s + 2 ≤ L.last}
 
 end Locks
 
