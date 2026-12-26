@@ -106,9 +106,9 @@ structure Head (v : V) (s : Nat) (votes : Votes V B) (H : B) : Prop where
     (∀ X, r.locked v (s + 1) X → OneChain C X) → C ≤ H
   isOne : H = ⊥ ∨ r.locked v (s + 1) H ∨ c.Majority s votes votes H
 
-/-- **The rules that do not say what a result or a lock is.** They hold in every slot, whatever
-the network does. -/
-structure Frame : Prop where
+/-- **The rules about blocks and about what nodes see.** They hold in every slot, whatever the
+network does. -/
+structure Net : Prop where
   /-- Two blocks below one block are on one chain. -/
   tree : ∀ a b d : B, a ≤ d → b ≤ d → OneChain a b
   /-- All vote for genesis in slot 0. -/
@@ -122,6 +122,10 @@ structure Frame : Prop where
   joined : ∀ s, r.voters (s + 1) ⊆ r.awake s
   /-- A proposal is a new block on its parent. -/
   onParent : ∀ s v, ∀ P ∈ r.received s v, P.parent < P.block
+
+/-- **The rules that do not say what a result or a lock is**: those of `Net`, and how nodes vote and
+propose. -/
+structure Frame : Prop extends Run.Net r where
   /-- **Voting**: as the proposing rule asks of a voter with this head. -/
   votes : ∀ s, ∀ v ∈ r.voters (s + 1), ∃ H, r.Head c v s (p.view r v s) H ∧ p.casts r s v H
   /-- **Proposing**: an honest proposer builds on its head, and lists the votes it has seen. -/

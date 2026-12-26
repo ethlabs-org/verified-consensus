@@ -160,3 +160,10 @@ modules = ["ConsensusLeanTest.Layers.BlankSlate.Voting.GivingUp"]
 [[detail]]
 level = "s2"
 modules = ["ConsensusLeanTest.Layers.BlankSlate.Levels.S2", "ConsensusLeanTest.Layers.BlankSlate.Levels.S2Paper"]
+
+[[level]]
+name = "d1"
+text = ["ConsensusLeanTest.Layers.BlankSlate.Levels.D1"]
+obligations = ["ConsensusLeanTest.Layers.BlankSlate.Levels.D1Obligations"]
+proof = ["ConsensusLeanTest.Layers.BlankSlate.Levels.D1Glue"]
+features = ["finality", "frame"]
