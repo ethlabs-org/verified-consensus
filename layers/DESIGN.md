@@ -92,7 +92,8 @@ some of today's runs outside the level.
   every vote.
 - Today a node reads its limits anew when it proposes, votes and counts. The level has one set of limits per slot.
 
-Recovery inside the limits of finality is stated (`Combined/TodayRecovery`) and not proved.
+Recovery inside the limits of finality is proved from the moment when the chain is renewed (`Combined/TodayRecovery`). That
+this moment comes in a healthy run is a theorem of today's library, and the link to it is open (`layers/RENEWAL.md`).
 
 ## Then
 
