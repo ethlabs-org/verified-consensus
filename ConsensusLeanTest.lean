@@ -218,10 +218,12 @@ public import ConsensusLeanTest.Layers.Check.QuickOutput
 public import ConsensusLeanTest.Layers.Check.QuickOutputRun
 public import ConsensusLeanTest.Layers.Check.QuickRecovery
 public import ConsensusLeanTest.Layers.Check.QuickRenewal
+public import ConsensusLeanTest.Layers.Check.QuickRound
 public import ConsensusLeanTest.Layers.Check.QuickRuns
 public import ConsensusLeanTest.Layers.Check.QuickSame
 public import ConsensusLeanTest.Layers.Check.QuickSlot
 public import ConsensusLeanTest.Layers.Check.QuickVotes
+public import ConsensusLeanTest.Layers.Check.QuickWalk
 public import ConsensusLeanTest.Layers.Check.Rest
 public import ConsensusLeanTest.Layers.Check.Restart
 public import ConsensusLeanTest.Layers.Check.Small
