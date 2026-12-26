@@ -90,7 +90,8 @@ today's certified statement.
 compared the level with today's specification rule by rule. It found four readings that put some of today's runs outside the
 level, and all four are fixed. This comparison was by reading, and it missed one: a voter whose head is a lock votes for this
 lock today, and not for a proposal on it that finality rules out. The level now has this
-rule too (`Count.enters`). Only the step from the engine, below, will prove that nothing else is left out.
+rule too (`Count.enters`). The step from the engine proves that nothing else is left out: every run of today's engine without
+optimistic confirmation gives a run of the level (`engineRuns`, `NodesRun`, and together `Check/TodayEngine`).
 
 Left out on purpose: weights. Optimistic confirmation is a level of its own (`layers/OPTIMISTIC.md`). Its claims are proved, but
 the level leaves out some runs of today: it looks at a node at two fixed moments of a slot, and today a node writes optimistic
@@ -105,6 +106,6 @@ In this order:
 
 1. Optimistic confirmation in the model of nodes, and what users see with it. At the paper level both are proved, each
    without the other (`layers/OPTIMISTIC.md`, `layers/OUTPUT.md`).
-2. The step from today's engine (`layers/TODAY.md`), in two halves: from nodes with messages to `Combined/Today`, and from
-   the engine to such nodes. What the network and the nodes give is proved (`Slots`).
+2. What is left of the step from today's engine (`layers/TODAY.md`): what users see, and the claims in the words of today's
+   sleepy, healthy and outage conditions.
 3. Weights, and payloads on the combined level.

@@ -1,10 +1,16 @@
 # The step from today's engine
 
-The claims of today's Goldilocks on paper (`Combined/Today`) hold for the engine once two steps are proved. The first is proved:
+**The claims of today's Goldilocks on paper (`Combined/Today`) hold for every run of today's engine** (`engine_claims` in
+`Check/TodayEngine`), with optimistic confirmation off and stock quorums. Two steps give this, and both are proved:
 
 1. **Nodes to paper**: `NodesRun` in `Combined/TodayCallsStep`. A run of nodes gives a run on paper. So the
    claims hold for nodes (`todayCalls_ok`). An example run meets all their premises (`TodayCalls.Two.occurs`).
-2. **Engine to nodes**: `EngineRuns` in `Slots/TodayRunObligations`. A run of today's engine gives a run of nodes.
+2. **Engine to nodes**: `EngineRuns` in `Slots/TodayRunObligations`. A run of today's engine gives a run of nodes
+   (`engineRuns`).
+
+The claims speak of good slots and of what nodes confirm. A good slot of today's network is a good slot of this run
+(`goodRead`), and `Slots/Map` says which of today's situations give good slots. What users see (`OutputsRead`) is not proved
+yet.
 
 ## One call here is one call of a handler today
 
@@ -62,8 +68,8 @@ these (`simTraceAt_goldilocksRun`). So the run of nodes is read off this list, n
 | D `ReadsAgree`, `EngineRuns` | nodes vote, propose and sign by the rules | A, B, C | `simTrace_cut_origin`, `released_vote_cast`, `createAtt_some`, `todaySigns` |
 | E `GoodRead`, `OutputsRead` | which slots are good, what users see | D | `TodayCasts`, `World.Good.sent`, `TodayRooted`, `layers/OUTPUT.md` |
 
-B is the largest. It splits into the three parts of `Agree`: blocks and finality (`SameKnown`), votes and times
-(`SameSeen`), locks and results (`SameLocks`). A, B and C can be proved at the same time, taking `Ordered` from A.
+All are proved except `OutputsRead`. B is the largest. It splits into the three parts of `Agree`: blocks and finality (`SameKnown`), votes and times
+(`SameSeen`), locks and results (`SameLocks`).
 
 ## What stays out, as a condition on the run (`Clean`)
 
@@ -77,3 +83,5 @@ The statements cover deep sources, committees, signing calendars and held attest
 ## Open besides the proofs
 
 1. That today's output also grows is not stated.
+2. The claims are not yet put together with today's sleepy, healthy and outage conditions into statements like the certified
+   ones.
