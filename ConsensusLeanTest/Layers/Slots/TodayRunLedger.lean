@@ -42,7 +42,7 @@ theorem outputAt_eq (v : V) (i : Nat) :
   rfl
 
 /-- A user reads the ledger of the chain of this block. -/
-private theorem read_eq (v : V) (i : Nat) :
+theorem read_eq (v : V) (i : Nat) :
     (reads rho).read .confirmed v i =
       ledgerOf (chainTo (Simulation.stateAt S rho hn v i).node.fg.blocks
         ((outputAt S rho hn v i).slot + 1) (outputAt S rho hn v i)) := by
@@ -70,15 +70,28 @@ theorem output_mem (hc : Clean S rho on) {v : V} {i : Nat} (hi : i ≤ rho.event
   rw [← hst] at hr
   exact (AC.acConfirmed_lower (Store.frame_realization _ _ _ _ hr) _ _).1.1
 
-/-- **A longer chain gives a longer ledger.** -/
-theorem read_mono [Ordered S rho hn] (hc : Clean S rho on) {u v : V} {i j : Nat}
+/-- The final ledger is that of the chain of the block that the node has finalized. -/
+theorem read_final (v : V) (i : Nat) :
+    (reads rho).read .finalized v i =
+      ledgerOf (chainTo (Simulation.stateAt S rho hn v i).node.fg.blocks
+        ((Simulation.stateAt S rho hn v i).node.fg.F.slot + 1)
+          (Simulation.stateAt S rho hn v i).node.fg.F) := by
+  refine (congrArg (fun tr : Consensus.Trace V Tx _ => tr.read .finalized v i)
+    (ledgerTrace rho)).trans ?_
+  rw [Consensus.Trace.map_eq]
+  exact congrArg ledgerOf (read_eq_out S rho hn .finalized v i)
+
+/-- **A longer chain gives a longer ledger**, also at another node. -/
+theorem ledger_mono [Ordered S rho hn] (hc : Clean S rho on) {u v : V} {i j : Nat}
     (hi : i ≤ rho.events.length) (hj : j ≤ rho.events.length)
     (hu : rho.point.HonestAt u (rho.cutTime i)) (hv : rho.point.HonestAt v (rho.cutTime j))
-    (h : (⟨(outputAt S rho hn u i).root⟩ : Name S rho hn) ≤ ⟨(outputAt S rho hn v j).root⟩) :
-    (reads rho).read .confirmed u i <+: (reads rho).read .confirmed v j := by
-  obtain ⟨e₁, b₁, z₁, m₁⟩ := output_mem (hn := hn) hc hi hu
-  obtain ⟨e₂, b₂, z₂, m₂⟩ := output_mem (hn := hn) hc hj hv
-  rw [read_eq (hn := hn), read_eq (hn := hn)]
+    {A B : Blk (params (E := E) S hn)} (m₁ : A ∈ (Simulation.stateAt S rho hn u i).node.fg.tree)
+    (m₂ : B ∈ (Simulation.stateAt S rho hn v j).node.fg.tree)
+    (h : (⟨A.root⟩ : Name S rho hn) ≤ ⟨B.root⟩) :
+    ledgerOf (chainTo (Simulation.stateAt S rho hn u i).node.fg.blocks (A.slot + 1) A) <+:
+      ledgerOf (chainTo (Simulation.stateAt S rho hn v j).node.fg.blocks (B.slot + 1) B) := by
+  obtain ⟨e₁, b₁, z₁, -⟩ := output_mem (hn := hn) hc hi hu
+  obtain ⟨e₂, b₂, z₂, -⟩ := output_mem (hn := hn) hc hj hv
   refine ledgerOf_prefix ?_
   rw [e₁] at m₁ ⊢
   rw [e₂] at m₂ ⊢
@@ -86,10 +99,19 @@ theorem read_mono [Ordered S rho hn] (hc : Clean S rho on) {u v : V} {i j : Nat}
       held S rho hn := fun B hB => ⟨_, _, _, z₁, b₁, mem_honest S rho hu, hB⟩
   have s₂ : ((simTraceAt S rho hn).state (rho.ownKey v) (cutMap S rho hn j)).fg.tree ⊆
       held S rho hn := fun B hB => ⟨_, _, _, z₂, b₂, mem_honest S rho hv, hB⟩
-  obtain ⟨A, hA, e, hAB⟩ := (below_iff hc z₂ b₂ (mem_honest S rho hv) m₂).1 h
+  obtain ⟨A', hA, e, hAB⟩ := (below_iff hc z₂ b₂ (mem_honest S rho hv) m₂).1 h
   obtain rfl := (coherent hc).1 (s₂ hA) (s₁ m₁) e
   exact chainTo_prefix_of_anc (reachable hc z₁ b₁ (mem_honest S rho hu))
     (reachable hc z₂ b₂ (mem_honest S rho hv)) (coherent hc) s₁ s₂ m₁ m₂ (hAB.mono s₂)
+
+/-- **A longer output gives a longer ledger.** -/
+theorem read_mono [Ordered S rho hn] (hc : Clean S rho on) {u v : V} {i j : Nat}
+    (hi : i ≤ rho.events.length) (hj : j ≤ rho.events.length)
+    (hu : rho.point.HonestAt u (rho.cutTime i)) (hv : rho.point.HonestAt v (rho.cutTime j))
+    (h : (⟨(outputAt S rho hn u i).root⟩ : Name S rho hn) ≤ ⟨(outputAt S rho hn v j).root⟩) :
+    (reads rho).read .confirmed u i <+: (reads rho).read .confirmed v j := by
+  rw [read_eq (hn := hn), read_eq (hn := hn)]
+  exact ledger_mono hc hi hj hu hv (output_mem hc hi hu).2.2.2 (output_mem hc hj hv).2.2.2 h
 
 /-- **A transaction on the chain of a block that the node has** is in the ledger of that chain. -/
 private theorem mem_chain (hc : Clean S rho on) {v : V} {i : Nat} (hi : i ≤ rho.events.length)
@@ -134,18 +156,10 @@ theorem mem_final (hc : Clean S rho on) {v : V} {i : Nat} (hi : i ≤ rho.events
     (hh : rho.point.HonestAt v (rho.cutTime i)) {x : Tx}
     (hx : HoldsTx S rho hn ⟨(Simulation.stateAt S rho hn v i).node.fg.F.root⟩ x) :
     x ∈ (reads rho).read .finalized v i := by
-  have e : (reads rho).read .finalized v i =
-      ledgerOf (chainTo (Simulation.stateAt S rho hn v i).node.fg.blocks
-        ((Simulation.stateAt S rho hn v i).node.fg.F.slot + 1)
-          (Simulation.stateAt S rho hn v i).node.fg.F) := by
-    refine (congrArg (fun tr : Consensus.Trace V Tx _ => tr.read .finalized v i)
-      (ledgerTrace rho)).trans ?_
-    rw [Consensus.Trace.map_eq]
-    exact congrArg ledgerOf (read_eq_out S rho hn .finalized v i)
   obtain ⟨e', b, z, -⟩ := output_mem (hn := hn) hc hi hh
   have hr := reachable hc z b (mem_honest S rho hh)
   rw [← e'] at hr
-  rw [e]
+  rw [read_final (hn := hn)]
   exact mem_chain hc hi hh (Store.cache_invariants _ _ _ _ hr).1 hx
 
 end Consensus.Layers.Slots.TodayRun

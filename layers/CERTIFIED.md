@@ -18,6 +18,12 @@ statement. What is new is the proof, which goes through the levels of the layere
 | `persists`: what a ready node read before an outage stays | same |
 | `healthyLive`: transactions get in after the heal point | same for all three ledgers, with the longer latency |
 | `healedSafe`: ready readers are safe after the heal point | same |
+| `nested`: the final ledger is a prefix of the stable one, and that of the available one | same |
+| `finalMonotone`: an honest node takes nothing back from its final ledger | same |
+| `finalAccountable`: conflicting final ledgers convict a third of the validators | same |
+
+The last three hold on every clean run, whatever the network does (`engineAlways` in `Slots/TodayRunAlwaysProof`). For
+`finalAccountable` the chains that the two readers have are evidence enough (`Finality.accountable_on`).
 
 The regimes and the conditions on leaders are the certified ones, `Sleepy`, `Outage`, `Healthy` and `LedOn`, with
 `ourAdvert` in place of `goldilocksAdvert`. The two differ only in the latency. The runs are those of the certified
@@ -27,11 +33,11 @@ the stock quorum.
 **Not covered:**
 
 - **Committees of a single member**, with optimistic confirmation on (`Clean.many`, `layers/OPTIMISTIC.md`).
-- **`AlwaysRun`**, the guarantees on every run. The levels speak of three of them: the final ledger is below the confirmed
-  one (`nested`), it never goes back (`finalMonotone`), and a conflict convicts enough validators (`finalAccountable`).
-  They are not linked to the certified words yet. The other three are about messages and keys, and no level says anything
-  of them: no transaction is repeated (`noRepeats`) or invented (`noneInvented`), and honest validators are not convicted
-  (`nonFraming`). The library proves them without any level, so a second proof would show nothing about the levels.
+- **`AlwaysRun` on runs with a forged signature.** There the certified proof still gives the last three guarantees of the
+  table, and `nested` and `finalMonotone` also with a hash collision. `engineAlways` says nothing of such runs.
+- **The other three of `AlwaysRun`.** They are about messages and keys, and no level says anything of them: no transaction
+  is repeated (`noRepeats`) or invented (`noneInvented`), and honest validators are not convicted (`nonFraming`). The
+  library proves them without any level, so a second proof would show nothing about the levels.
 
 **The situations occur** (`engineOccurs` in `Slots/TodayRunOccurs`). For every stock setup, with optimistic confirmation
 on only if committees have at least two members, there is a clean run of each kind, among any validators that are enough for the fractions. The runs come from the
