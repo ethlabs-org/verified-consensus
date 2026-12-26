@@ -233,6 +233,7 @@ public import ConsensusLeanTest.Layers.Check.TodayCallsRun
 public import ConsensusLeanTest.Layers.Check.TodayCallsStart
 public import ConsensusLeanTest.Layers.Check.TodayCallsStep
 public import ConsensusLeanTest.Layers.Check.TodayEngine
+public import ConsensusLeanTest.Layers.Check.TodayFinalityProof
 public import ConsensusLeanTest.Layers.Check.TodayFinalityRun
 public import ConsensusLeanTest.Layers.Check.TodayLocks
 public import ConsensusLeanTest.Layers.Check.TodayMessages

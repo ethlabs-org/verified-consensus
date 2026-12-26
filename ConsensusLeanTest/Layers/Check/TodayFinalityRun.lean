@@ -308,7 +308,6 @@ theorem moves : Moves record justified e where
   finite b := Set.finite_Iic b
   later _ _ h := h
   leaving b u h T := Iff.rfl
-  finalizing b u p := Iff.rfl
   step a b hab T hT := by
     obtain rfl : a + 1 = b := Nat.covBy_iff_add_one_eq.1 hab
     obtain rfl := enters.1 hT
@@ -320,9 +319,6 @@ theorem moves : Moves record justified e where
       · obtain ⟨h2, h3⟩ := just.1 hJ
         obtain ⟨rfl, rfl⟩ := Prod.mk.inj h3
         exact ⟨3 * ((a + 1) / 3) - 6, final.2 ⟨by omega, Prod.ext (by dsimp only; omega) rfl⟩⟩
-  after b p hp := by
-    obtain ⟨h1, rfl⟩ := final.1 hp
-    exact ⟨_, just.2 ⟨by omega, rfl⟩, by dsimp only; omega⟩
   keeps a b h p hp := by
     have h : a ≤ b := h
     obtain ⟨h1, rfl⟩ := final.1 hp
@@ -351,6 +347,8 @@ theorem signing (z) : Signing 2 2 com P run record justified K Set.univ e 0 z wh
   awake _ _ _ := le_rfl
   knows u t := ⟨le_rfl, fun _ h => le_trans h (hi_mono (Nat.le_succ t)), le_rfl, by
     have := hi_mono (show t ≤ t + 1 by omega); change root t ≤ root (t + 1); unfold root; omega⟩
+  below _ _ _ hb _ ha := le_trans ha hb
+  pair _ t _ h := ⟨hi t, le_refl (hi t), h⟩
   turns u _ t _ _ := ⟨t + (21 - t % 12) % 12 + 1 - 12 * ((21 - t % 12) % 12 / 11), by
     change _ ∧ _ ≤ t + 11 ∧ _ % 12 = 10; omega⟩
   highest u _ t _ _ ht j h1 h2 L hL C hC _ _ := by
@@ -381,6 +379,10 @@ theorem signing (z) : Signing 2 2 com P run record justified K Set.univ e 0 z wh
     obtain ⟨h1, rfl⟩ := hx
     obtain ⟨h2, rfl⟩ := cast_final.1 hp
     exact ⟨_, source_eq u h1, _, le_rfl, just.2 ⟨by omega, Prod.ext (by dsimp only; omega) (by dsimp only; omega)⟩⟩
+  signed _ t b hb u _ x hx := by
+    obtain ⟨j, h1, h2⟩ := hx
+    have hb : b ≤ (t - 1) / 4 := hb
+    exact ⟨12 * j + 10, by omega, by omega, (show x = cast j from h2).trans (congrArg cast (by omega))⟩
   carried s _ p Q hQ u _ t ht x hx h _ := by
     obtain ⟨-, hQ⟩ := hQ
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj hQ

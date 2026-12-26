@@ -356,6 +356,18 @@ theorem leader_view (h : r.Follows P) (hb : Balloting P.ballot) {s : Nat} (hg : 
       rw [hD] at h2
       exact h2
 
+/-- An honest leader builds on all that everybody voted for. -/
+theorem leader_parent (h : r.Follows P) (c : r.Counted P) (q : r.Reading P) (hb : Balloting P.ballot) {s : Nat} (hg : r.OnTime P.toCount s)
+    (L : ∀ v ∈ r.up s 4, ∀ X ∈ r.mayBind P v s, (r.outcome P).AllVoteFor s X) (Fl : r.RootsFollowed P s)
+    (Cl : ∀ C, (∀ X, (r.outcome P).AllVoteFor s X → OneChain C X) → q.clear (s + 1) C) {p : V} {Q : Proposal V B}
+    (hQ : (p, Q) ∈ r.leaders (s + 1)) {C : B} (hC : (r.outcome P).AllVoteFor s C) : C ≤ Q.parent := by
+  obtain ⟨hp, -, hD, H, hH, hbd⟩ := h.proposes s p Q hQ
+  rw [hD] at hH
+  have maj : ∀ {X}, (r.outcome P).AllVoteFor s X → Majority P.size s (r.look p s 4 (4 * s + 4)).resolved (r.look p s 4 (4 * s + 4)).all X := fun hX =>
+    c.all s _ hg hX p (h.before s 2 4 (by omega) hp) (4 * s + 4) (by omega) (followed_at h Fl (by omega)) p 4 _ _ (resolved_mono h hp (by omega) (by omega) le_rfl) (backed_of le_rfl)
+  exact (q.reaches s p _ _ (Or.inl ⟨hp, rfl⟩) _ H hH (maj hC) (fun X hX => c.one s _ _ _ look_sub (maj hC) (maj (L p hp X (Or.inr (Or.inl ⟨_, hX⟩)))))
+    (Cl _ fun X hX => both h c hg hC hX)).trans (hb.builds _ _ _ _ hbd)
+
 /-- **Voters vote for the proposal of a sole leader**, and for nothing beyond it. -/
 theorem exact_vote (h : r.Follows P) (c : r.Counted P) (q : r.Reading P) (hb : Balloting P.ballot) {s : Nat} (hg : r.Good P.toCount s) (ha : q.HeadsAgree s)
     (L : ∀ v ∈ r.up s 4, ∀ X ∈ r.mayBind P v s, (r.outcome P).AllVoteFor s X) (Fl : r.RootsFollowed P s)
@@ -374,9 +386,7 @@ theorem exact_vote (h : r.Follows P) (c : r.Counted P) (q : r.Reading P) (hb : B
   · obtain ⟨Q', hQ', hv⟩ := hea he
     rw [hv, honly w hws hQ']
   -- the voter's root is not against the proposal
-  have hroot : P.root w (4 * s + 5) ≤ Q.parent := (q.reaches s p _ _ (Or.inl ⟨hp, rfl⟩) _ H hH (maj (followed_at h Fl (by omega)))
-    (fun X hX => c.one s _ _ _ look_sub (maj (followed_at h Fl (by omega))) (maj (L p hp X (Or.inr (Or.inl ⟨_, hX⟩)))))
-    (Cl _ fun X hX => both h c hg.toOnTime (followed_at h Fl (by omega)) hX)).trans (hb.builds _ _ _ _ hbd)
+  have hroot : P.root w (4 * s + 5) ≤ Q.parent := leader_parent (p := p) h c q hb hg.toOnTime L Fl Cl (hlead ▸ rfl) (followed_at h Fl (by omega))
   have hrec : r.received (s + 1) w = {Q} := (honly w hws).antisymm (Set.singleton_subset_iff.2
     (hg.proposal (p, Q) (hlead ▸ rfl) w hws he (hroot.trans hlt.le)))
   have hview := leader_view h hb hg hp hD hws he hrec

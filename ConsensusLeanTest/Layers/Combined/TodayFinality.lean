@@ -82,10 +82,9 @@ structure Moves (f : Record V B) (justified : B → Option (Nat × B)) (e : Fina
     Prop where
   finite : ∀ b : B, ({a | a ≤ b} : Set B).Finite
   later : ∀ a b, a < b → e.slot a < e.slot b
-  /-- The votes of the record are these. -/
+  /-- The votes to leave a height are these. -/
   leaving : ∀ b u h T, (u, h, T) ∈ f.leaving b ↔
     ∃ x, (u, x) ∈ e.votes b ∧ x.height = h ∧ x.block = T
-  finalizing : ∀ b u p, (u, p) ∈ f.finalizing b ↔ ∃ x, (u, x) ∈ e.votes b ∧ x.final = some p
   /-- **A block leaves the height of its parent or not.** If it does, it justifies the block with
   which the chain came to this height, or the height has timed out. It justifies two heights in a
   row only if the first is finalized. -/
@@ -94,8 +93,6 @@ structure Moves (f : Record V B) (justified : B → Option (Nat × B)) (e : Fina
     f.height b = f.height a + 1 ∧ (justified b = some (f.height a, T) ∧
         (∀ h J, justified a = some (h, J) → h + 1 = f.height a → ∃ F, f.final b = some (h, F)) ∨
       justified b = justified a ∧ e.slot T + e.timeout ≤ e.slot b)
-  /-- A chain finalizes only what it has justified. -/
-  after : ∀ b p, f.final b = some p → ∃ q, justified b = some q ∧ p.1 ≤ q.1
   /-- The height that is finalized never goes back. -/
   keeps : ∀ a b, a ≤ b → ∀ p, f.final a = some p → ∃ q, f.final b = some q ∧ p.1 ≤ q.1
   /-- **Enough votes move the chain**, if none of them is a timeout, and if they also finalize what
@@ -128,6 +125,10 @@ structure Signing (k c : Nat) (committee : Nat → Set V) (P : Parts V B) (r : R
   /-- It signs after it has taken its own block of this time, if any. -/
   knows : ∀ u t, r.has u t ⊆ (e.knows u t).chains ∧ (e.knows u t).chains ⊆ r.has u (t + 1) ∧
     (K u t).root ≤ (e.knows u t).root ∧ (e.knows u t).root ≤ (K u (t + 1)).root
+  /-- It knows a chain with all that is below, and its justified pair comes from such a chain. -/
+  below : ∀ u t, ∀ b ∈ (e.knows u t).chains, ∀ a ≤ b, a ∈ (e.knows u t).chains
+  pair : ∀ u t p, (e.knows u t).justified = some p → ∃ b ∈ (e.knows u t).chains,
+    justified b = some p
   turns : ∀ u ∈ honest, ∀ t, t₀ ≤ t → t + e.wait ≤ z → ∃ t', t ≤ t' ∧ t' ≤ t + e.wait ∧ e.turn u t'
   /-- **At its turn a validator signs for the highest block that a new fast lock holds.** So it
   signs for a block at or above `C`, if its newest fast lock is, if `C` still fits what it knows,
@@ -160,6 +161,9 @@ structure Signing (k c : Nat) (committee : Nat → Set V) (P : Parts V B) (r : R
   /-- It votes to finalize only what its source has justified. -/
   pending : ∀ u ∈ honest, ∀ t, ∀ x ∈ e.sends u t, ∀ p, x.final = some p →
     ∃ X, e.source u t = some X ∧ ∃ b ≤ X, justified b = some p
+  /-- **Nobody forges votes**: one on a chain that a node knows was signed before. -/
+  signed : ∀ v t, ∀ b ∈ r.has v t, ∀ u ∈ honest, ∀ x, (u, x) ∈ e.votes b →
+    ∃ t' < t, x ∈ e.sends u t'
   /-- **An honest leader puts all votes on the chain** that it has and that speak about the height
   of this chain. It has all that were signed long enough before. -/
   carried : ∀ s, 4 * (s + 1) ≤ z → ∀ p Q, (p, Q) ∈ r.leaders (s + 1) → ∀ u ∈ honest, ∀ t,
@@ -208,9 +212,8 @@ def FinalityGrows (V B : Type) [PartialOrder B] [OrderBot B] (k c : Nat) : Prop 
     (Q : Fin 4 → Proposal V B),
       let P := goldilocks k c committee rank (fun v t => (K v t).limits f) r.domain
       let o := r.outcome P
-      2 ≤ k → 2 ≤ c →
-        Growing k c committee rank r f justified K honest e g (4 * (s + 3 * m + 1)) →
-        2 ≤ m → 3 * m ≤ e.timeout → 6 + e.wait + e.way ≤ 4 * m → 7 + e.wait ≤ 4 * m →
+      Growing k c committee rank r f justified K honest e g (4 * (s + 3 * m + 1)) →
+        3 * m ≤ e.timeout → 6 + e.wait + e.way ≤ 4 * m → 7 + e.wait ≤ 4 * m →
         Renewed f P r g H a → a ≤ s₁ → s₁ + e.timeout ≤ s → o.GoodFrom g (s + 3 * m) →
         o.onlyLeader s₁ p₁ Q₁ → (∀ i : Fin 4, o.onlyLeader (s + i * m) (p i) (Q i)) →
           ∀ v t, (Q 3).block ∈ r.has v t → (Q 0).block ≤ (K v t).root
