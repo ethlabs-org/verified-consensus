@@ -1,6 +1,5 @@
 module
-public import ConsensusLeanTest.Layers.Chain.Contracts
-public import ConsensusLeanTest.Layers.Chain.Reading
+public import ConsensusLeanTest.Layers.Chain.Laws
 public import ConsensusLeanTest.Layers.Framed.Level
 
 @[expose] public section
@@ -11,7 +10,7 @@ All of this is for any locks and ballot, so that other levels can use it. -/
 
 namespace Consensus.Layers.Framed
 
-open Chain Finality Walk
+open Chain Finality
 
 /-- **The laws of limits.** They name no finality. "Nobody holds a lock against `C`" always means
 locks of earlier slots, so the laws can be used slot by slot. -/
@@ -45,8 +44,8 @@ def RootInReach : Prop := ∀ (V B : Type) [Finite V] [PartialOrder B] [OrderBot
 /-- **Counting inside limits has a reading**, if the limits are lawful. Its floor is the root, and a
 block is clear if no earlier lock is against it. -/
 def FramedReads : Prop := ∀ (V B : Type) [PartialOrder B] [OrderBot B] (size : Nat → Set V → Nat)
-  (rank : B → Nat) (Φ : V → Nat → Limits B) (locks : V → (Nat → Note V B) → Nat → Set B)
-  (b : Ballot V B) (r : Run V B), let P : Parts V B := ⟨byWalkIn size rank Φ, locks, b⟩
+  (rank : B → Nat) (Φ : V → Nat → Limits B) (Λ : Locks V B) (b : Ballot V B) (r : Run V B),
+    let P := (byWalkIn size rank Φ).with Λ b
     Counts size → Tree B → (∀ v s, (Φ v s).cross.Finite) → r.Follows P → Lawful Φ P r →
       ∃ q : r.Reading P, q.floor = (fun v s => (Φ v s).root) ∧ q.clear = r.Uncontested P
 
@@ -54,21 +53,34 @@ def FramedReads : Prop := ∀ (V B : Type) [PartialOrder B] [OrderBot B] (size :
 may differ. But some block with a majority extends all earlier locks, and from there on they do not
 matter. -/
 def FramedAgree : Prop := ∀ (V B : Type) [Finite V] [PartialOrder B] [OrderBot B]
-  (size : Nat → Set V → Nat) (rank : B → Nat) (Φ : V → Nat → Limits B)
-  (locks : V → (Nat → Note V B) → Nat → Set B) (b : Ballot V B) (r : Run V B),
-    let P : Parts V B := ⟨byWalkIn size rank Φ, locks, b⟩
-    Counts size → (∀ X : B, ({Y | Y ≤ X} : Set B).Finite) → (∀ v s, (Φ v s).cross.Finite) →
-      r.Follows P → Lawful Φ P r → ∀ q : r.Reading P, q.floor = (fun v s => (Φ v s).root) →
-        q.clear = r.Uncontested P → ∀ s, r.Good size s → r.LocksFollowed P s → q.HeadsAgree s
+  (size : Nat → Set V → Nat) (rank : B → Nat) (Φ : V → Nat → Limits B) (Λ : Locks V B)
+  (b : Ballot V B) (r : Run V B), let P := (byWalkIn size rank Φ).with Λ b
+    Counts size → (∀ v s x X, (x, X) ∈ r.seen v s 5 → ({Y | Y ≤ X} : Set B).Finite) →
+      (∀ v s, (Φ v s).cross.Finite) → r.Follows P → Lawful Φ P r → ∀ q : r.Reading P,
+        q.floor = (fun v s => (Φ v s).root) → q.clear = r.Uncontested P →
+          ∀ s, r.Good size s → r.LocksFollowed P s → q.HeadsAgree s
 
-/-- **There is a head, where it may stop**, for any locks that fit the limits and are on one
-chain. -/
+/-- **There is a head, and it is a block where it may stop**, for locks that fit the limits, if the
+root is in reach. -/
 def FramedHeads : Prop := ∀ (V B : Type) [PartialOrder B] [OrderBot B] (size : Nat → Set V → Nat)
   (rank : B → Nat) (L : Limits B) (locks : Set B) (s : Nat) (votes : Votes V B), rank.Injective →
-    L.cross.Finite → L.root ∈ L.cross → locks.Finite → (∀ X ∈ locks, L.Fits X) →
-      (∀ X ∈ locks, ∀ Y ∈ locks, OneChain X Y) →
-        (∃ H, (byScore size rank L.cross L.stop s votes).IsEnd (insert L.root locks) H) ∧
-          ∀ H, (byScore size rank L.cross L.stop s votes).IsEnd (insert L.root locks) H → H ∈ L.stop
+    L.cross.Finite → L.root ∈ L.cross → (∀ X ∈ locks, L.Fits X) →
+      let IsHead := (byScore size rank L.cross L.stop s votes).IsEnd (insert L.root locks)
+      (locks.Finite → (∀ X ∈ locks, ∀ Y ∈ locks, OneChain X Y) → ∃ H, IsHead H) ∧
+        ∀ H, IsHead H → H ∈ L.stop
+
+/-- **Locks inside limits.** They move down only, and fit the limits when they bind a vote. If the
+limits are lawful, a lock that all voters follow stays where it is. -/
+structure Moves {V B : Type} [PartialOrder B] [OrderBot B] (c : Count V B) (Λ : Locks V B)
+    (Φ : V → Nat → Limits B) (b : Ballot V B) (r : Run V B) : Prop where
+  lowers : Λ.Lowers → (Λ.within Φ).Lowers
+  fit : ∀ v s votes, ∀ X ∈ (c.with (Λ.within Φ) b).binds r v s votes, (Φ v (s + 1)).Fits X
+  keeps : let P := c.with (Λ.within Φ) b
+    r.Follows P → Lawful Φ P r → Λ.Keeps r P → (Λ.within Φ).Keeps r P
+
+def LimitsMove : Prop := ∀ (V B : Type) [PartialOrder B] [OrderBot B] (size : Nat → Set V → Nat)
+  (rank : B → Nat) (Λ : Locks V B) (Φ : V → Nat → Limits B) (b : Ballot V B) (r : Run V B),
+    Counts size → Moves (byWalkIn size rank Φ) Λ Φ b r
 
 end Consensus.Layers.Framed
 end

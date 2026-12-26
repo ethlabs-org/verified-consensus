@@ -1,6 +1,7 @@
 module
+public import ConsensusLeanTest.Layers.Chain.Guide
+public import ConsensusLeanTest.Layers.Chain.Move
 public import ConsensusLeanTest.Layers.Finality.Gadget
-public import ConsensusLeanTest.Layers.Walk.Rule
 
 @[expose] public section
 
@@ -12,7 +13,7 @@ as far as any other, or almost. What a node knows, and so its limits, can differ
 
 namespace Consensus.Layers.Framed
 
-open Chain Finality Walk
+open Chain Finality
 
 variable {V B : Type} [PartialOrder B]
 
@@ -65,9 +66,10 @@ def byWalkIn : Count V B where
   heads v s locks votes := {H | (byScore size rank (Φ v (s + 1)).cross (Φ v (s + 1)).stop s
     votes).IsEnd (insert (Φ v (s + 1)).root locks) H}
 
-/-- **Locks move back** to the highest block that fits the limits. This is the condition for a lock
-to stay on a block with slot `i`, before the vote in the next slot. -/
-def staysIn (v : V) (i : Nat) (C : B) : Prop := (Φ v (i + 1)).Fits C
+/-- **Locks move back** to the highest block that fits the limits, after any other move that they
+make. The locks may be of any rules. -/
+noncomputable def _root_.Consensus.Layers.Chain.Locks.within (Λ : Locks V B) : Locks V B :=
+  { Λ with moves := fun v s votes X => highestUpTo (Φ v (s + 1)).Fits (Λ.moves v s votes X) }
 
 end Consensus.Layers.Framed
 end

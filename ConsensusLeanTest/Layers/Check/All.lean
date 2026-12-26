@@ -1,8 +1,10 @@
 module
+public import ConsensusLeanTest.Layers.Check.Framed
 public import ConsensusLeanTest.Layers.Check.GiveUp
 public import ConsensusLeanTest.Layers.Check.Nodes
 public import ConsensusLeanTest.Layers.Check.Rest
 public import ConsensusLeanTest.Layers.Check.Restart
+public import ConsensusLeanTest.Layers.Check.Walk
 public import ConsensusLeanTest.Layers.Combined.FastWeightsGlue
 public import ConsensusLeanTest.Layers.Combined.FullGlue
 public import ConsensusLeanTest.Layers.Combined.NodeWeightsGlue
@@ -11,6 +13,7 @@ public import ConsensusLeanTest.Layers.Finality.Glue
 public import ConsensusLeanTest.Layers.ShortLocks.Glue
 public import ConsensusLeanTest.Layers.TwoProposers.Glue
 public import ConsensusLeanTest.Layers.ValidatorSet.Glue
+public import ConsensusLeanTest.Layers.Walk.Glue
 public import ConsensusLeanTest.Layers.Weights.Glue
 
 public section
@@ -34,6 +37,13 @@ variable {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {k l c : Nat}
 theorem finality_ok : Finality.Accountable V B ∧ Finality.Agrees V B k :=
   ⟨Finality.accountable Finality.conflictShows Finality.twoThirdsMeet, Finality.agrees chainWorks
     numbersCount slowLocks_ok slowFair oneProposalOk k⟩
+
+theorem walk_ok : Walk.Claims V B k :=
+  Walk.claims chainWorks numbersCount slowLocks_ok slowFair oneProposalOk Walk.walkReads
+    Walk.walkHeads
+
+theorem framed_ok : Framed.Claims V B k :=
+  Framed.claims Framed.limitsWork chainWorks numbersCount slowLocks_ok slowFair oneProposalOk
 
 omit [OrderBot B] in
 theorem validatorSet_ok : ValidatorSet.Accountable V B :=

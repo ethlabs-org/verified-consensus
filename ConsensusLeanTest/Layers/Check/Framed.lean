@@ -1,6 +1,7 @@
 module
-public import ConsensusLeanTest.Layers.Check.Walk
-public import ConsensusLeanTest.Layers.Framed.Obligations
+public import ConsensusLeanTest.Layers.Check.Guide
+public import ConsensusLeanTest.Layers.Check.Move
+public import ConsensusLeanTest.Layers.Framed.Glue
 import Mathlib.Data.Set.Finite.Lattice
 import Mathlib.Data.Set.Finite.Lemmas
 import Mathlib.Data.Set.Card.Arithmetic
@@ -17,7 +18,7 @@ set_option linter.unusedSectionVars false
 
 namespace Consensus.Layers.Framed
 
-open Chain Finality Walk Relation
+open Chain Finality Relation
 
 theorem honest_in {V B : Type} [Finite V] {honest : Set V} {S : Set V} {T : B} (hq : twoThirds V B T S) (he : 3 * honestᶜ.ncard < 2 * Nat.card V) :
     ∃ x ∈ honest, x ∈ S := by
@@ -126,7 +127,7 @@ theorem cross_between {C D : B} (hC : C ∈ L.cross) (h : L.root ≤ D) (hD : D 
 end
 
 theorem framedReads : FramedReads := by
-  intro V B _ _ size rank Φ locks b r P hc ht hf h law
+  intro V B _ _ size rank Φ Λ b r P hc ht hf h law
   have rootOne : ∀ {v s C}, r.Uncontested P s C → OneChain C (Φ v s).root := by
     intro v s C hC
     rcases law.root v s with h0 | ⟨u, t, h1, X, hX, h2⟩
@@ -150,7 +151,7 @@ theorem framedReads : FramedReads := by
     · exact (hin.trans hRX).trans (walk_le hw)
 
 theorem framedAgree : FramedAgree := by
-  intro V B _ _ _ size rank Φ locks b r P hc fin hf h law q hqf hqc s hs hl v hv w hw S hS hS' hall Has h0 h0' hclear L L' hL hL' H ⟨X, hX, h1, h2⟩ H' ⟨X', hX', h1', h2'⟩
+  intro V B _ _ _ size rank Φ Λ b r P hc fin hf h law q hqf hqc s hs hl v hv w hw S hS hS' hall Has h0 h0' hclear L L' hL hL' H ⟨X, hX, h1, h2⟩ H' ⟨X', hX', h1', h2'⟩
   have ht := h.tree
   rw [hqf] at h0 h0'
   -- what all voters vote for has a majority
@@ -168,7 +169,7 @@ theorem framedAgree : FramedAgree := by
     refine (Set.finite_iUnion (f := fun x : V => {C | x ∈ support S S C}) fun x => ?_).subset fun C hC => ?_
     · by_cases hx : ∃ Y, (x, Y) ∈ S
       · obtain ⟨Y, hY⟩ := hx
-        exact (fin Y).subset fun C ⟨⟨Z, hZ, hCZ⟩, hone⟩ => hone Z Y hZ hY ▸ hCZ
+        exact (fin v s x Y (hS hY)).subset fun C ⟨⟨Z, hZ, hCZ⟩, hone⟩ => hone Z Y hZ hY ▸ hCZ
       · exact Set.finite_empty.subset fun C ⟨⟨Y, hY, _⟩, _⟩ => hx ⟨Y, hY⟩
     · obtain ⟨x, hx⟩ : (support S S C).Nonempty := by
         by_contra hn
@@ -205,7 +206,7 @@ theorem framedAgree : FramedAgree := by
   exact ⟨⟨fun _ => c2, fun _ => c1⟩, fun _ => hDs.1, fun _ => hDs.2⟩
 
 theorem framedHeads : FramedHeads := by
-  intro V B _ _ size rank L locks s votes hr hf hroot hl hfit ho
+  intro V B _ _ size rank L locks s votes hr hf hroot hfit IsHead
   have way : ∀ D ∈ L.cross, ∃ W ∈ L.stop, D ≤ W ∧ ∀ E, D ≤ E → E ≤ W → E ∈ L.cross := fun D ⟨h1, W, h2, h3⟩ =>
     ⟨W, h2, h3, fun E h4 h5 => ⟨h1.trans h4, W, h2, h5⟩⟩
   have start : ∀ {X}, IsGreatest (insert L.root locks) X → X ∈ L.cross := by
@@ -213,7 +214,7 @@ theorem framedHeads : FramedHeads := by
     rcases hX.1 with rfl | h
     · exact hroot
     · exact (hfit X h).elim id fun h' => le_antisymm h' (hX.2 (Or.inl rfl)) ▸ hroot
-  refine ⟨?_, fun H ⟨X, hX, hw, he⟩ => ?_⟩
+  refine ⟨fun hl ho => ?_, fun H ⟨X, hX, hw, he⟩ => ?_⟩
   · obtain ⟨X, hX⟩ := greatest (hl.insert L.root) ⟨_, Or.inl rfl⟩ (by
       have key : ∀ X ∈ locks, OneChain L.root X := fun X hX => (hfit X hX).elim (fun h => Or.inl h.1) Or.inr
       rintro X (rfl | hX) Y (rfl | hY)
@@ -222,6 +223,26 @@ theorem framedHeads : FramedHeads := by
     exact ⟨H, X, hX, h1, h2⟩
   · obtain ⟨H', h1, h2, h3, -⟩ := walkEnds B (byScore size rank L.cross L.stop s votes) X hf hr (start hX) way
     exact ends_unique hw h1 he h2 (fun _ _ => rfl) (fun _ _ _ => Iff.rfl) ▸ h3
+
+theorem limitsMove : LimitsMove := by
+  intro V B _ _ size rank Λ Φ b r hc
+  refine ⟨fun h v s S X => (highestUpTo_le _ _).trans (h v s S X), ?_, fun hr law hK v s C hC hall hu => ?_⟩
+  · rintro v s S _ ⟨_, ⟨L, _, rfl⟩, rfl⟩
+    exact highestUpTo_stays (stays := (Φ v (s + 1)).Fits) (Or.inr bot_le) _
+  · change highestUpTo (Φ v (s + 1)).Fits (Λ.moves v s _ C) = C
+    rw [hK v s C hC hall hu]
+    refine highestUpTo_eq ?_
+    obtain ⟨i, hi, R, hR, hCR⟩ := hC
+    refine law.stays v i (s + 1) C (by omega) ?_ hu
+    have hv : v ∈ r.awake i := by
+      by_contra hv
+      exact Option.some_ne_none R (hR.symm.trans (hr.asleep i v hv))
+    rcases (hr.results i v hv C).2 ⟨R, hR, hCR⟩ with h | ⟨D, hD, -, hm⟩
+    · exact Or.inr h
+    · obtain ⟨x, Y, hY, hDY⟩ := voter hc hm
+      exact Or.inl ⟨x, Y, hr.keeps i v hv 2 5 (by omega) hY, hD.trans hDY⟩
+
+theorem limitsWork : LimitsWork := ⟨fromFinality, rootInReach, framedReads, framedAgree, framedHeads, limitsMove⟩
 
 end Consensus.Layers.Framed
 end

@@ -167,6 +167,8 @@ public import ConsensusLeanTest.Index
 public import ConsensusLeanTest.Layers.Chain.Claims
 public import ConsensusLeanTest.Layers.Chain.Combine
 public import ConsensusLeanTest.Layers.Chain.Glue
+public import ConsensusLeanTest.Layers.Chain.Guide
+public import ConsensusLeanTest.Layers.Chain.GuideObligations
 public import ConsensusLeanTest.Layers.Chain.Held
 public import ConsensusLeanTest.Layers.Chain.Laws
 public import ConsensusLeanTest.Layers.Chain.Move
@@ -183,6 +185,7 @@ public import ConsensusLeanTest.Layers.Check.Chain
 public import ConsensusLeanTest.Layers.Check.Fast
 public import ConsensusLeanTest.Layers.Check.Framed
 public import ConsensusLeanTest.Layers.Check.GiveUp
+public import ConsensusLeanTest.Layers.Check.Guide
 public import ConsensusLeanTest.Layers.Check.Move
 public import ConsensusLeanTest.Layers.Check.Nodes
 public import ConsensusLeanTest.Layers.Check.Rest
@@ -209,6 +212,7 @@ public import ConsensusLeanTest.Layers.Finality.Gadget
 public import ConsensusLeanTest.Layers.Finality.Glue
 public import ConsensusLeanTest.Layers.Finality.Level
 public import ConsensusLeanTest.Layers.Finality.Obligations
+public import ConsensusLeanTest.Layers.Framed.Glue
 public import ConsensusLeanTest.Layers.Framed.Level
 public import ConsensusLeanTest.Layers.Framed.Obligations
 public import ConsensusLeanTest.Layers.Framed.Rule
@@ -258,6 +262,7 @@ public import ConsensusLeanTest.Layers.TwoProposers.Obligations
 public import ConsensusLeanTest.Layers.ValidatorSet.Glue
 public import ConsensusLeanTest.Layers.ValidatorSet.Level
 public import ConsensusLeanTest.Layers.ValidatorSet.Obligations
+public import ConsensusLeanTest.Layers.Walk.Glue
 public import ConsensusLeanTest.Layers.Walk.Level
 public import ConsensusLeanTest.Layers.Walk.Obligations
 public import ConsensusLeanTest.Layers.Walk.Rule

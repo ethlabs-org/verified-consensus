@@ -1,5 +1,4 @@
 module
-public import ConsensusLeanTest.Layers.Chain.Held
 public import ConsensusLeanTest.Layers.Finality.Level
 public import ConsensusLeanTest.Layers.Framed.Rule
 
@@ -13,14 +12,14 @@ back. The head is found by today's walk. -/
 
 namespace Consensus.Layers.Framed
 
-open Chain Finality Walk
+open Chain Finality
 
 variable {V B : Type} [PartialOrder B] [OrderBot B]
 
 /-- **The protocol of the chain**, given the limits `Φ v s` of each node in each slot. -/
 noncomputable def goldilocks (k : Nat) (rank : B → Nat) (Φ : V → Nat → Limits B) : Parts V B :=
-  ⟨byWalkIn (fun _ A => A.ncard) rank Φ,
-    fun v => movingLocks {slowWriter k} fun _ => staysIn Φ v, oneProposal⟩
+  let Λ : Locks V B := { writes := slowLocks k }
+  (byWalkIn (fun _ A => A.ncard) rank Φ).with (Λ.within Φ) oneProposal
 
 /-- **The rules of what nodes know**, for a run `r` of any chain with parts `P`. `justified b` is
 the pair that chain `b` has justified last, if any. -/
@@ -33,7 +32,7 @@ structure Tied (f : Record V B) (justified : B → Option (Nat × B)) (K : V →
   justifies : ∀ b h J, justified b = some (h, J) → J ≤ b ∧ f.height J = h ∧
     Record.Passed (twoThirds V B) (f.leaving b) (h, J)
   /-- What a node knows of blocks. It forgets none, also when it sleeps. -/
-  knows : Walk.Knows r fun v s => (K v s).chains
+  knows : Knows r fun v s => (K v s).chains
   genesis : ∀ v s, ⊥ ∈ (K v s).chains
   keeps : ∀ v s s', s ≤ s' → (K v s).chains ⊆ (K v s').chains
   /-- Its root is finalized on a chain that it knows. Which one it takes is left open. -/
@@ -45,27 +44,41 @@ structure Tied (f : Record V B) (justified : B → Option (Nat × B)) (K : V →
   signed : ∀ v s, ∀ b ∈ (K v s).chains, ∀ h T, ∀ u ∈ honest, (u, h, T) ∈ f.leaving b →
     ∃ t < s, (∃ X ∈ r.locks P u t, T ≤ X) ∨ T ≤ (K u t).root
 
-/-- **What is claimed**, on every run of both parts with more than a third of the validators honest.
-The chain is safe, live, and survives an outage, and finality never leaves the confirmed chain. A
-node always has a head, and it is a block where it may stop, if fewer than a third of the validators
-committed the offence. `Finality.Accountable` holds as before, since it does not speak of the
-available chain.
+/-- **Finality never leaves the confirmed chain**, on any chain that somebody knows, also through an
+outage of fewer than `k` slots. -/
+def FinalStays (f : Record V B) (K : V → Nat → Known B) (P : Parts V B) (r : Run V B) (k : Nat) :
+    Prop := ∀ m e v s C, (r.outcome P).Outage k k m e → s + k + 1 ≤ m → r.Confirms P v s C →
+  ∀ u t, ∀ b ∈ (K u t).chains, ∀ p, f.final b = some p → OneChain C p.2
+
+/-- **A head is a block where it may stop.** -/
+def HeadsStop (Φ : V → Nat → Limits B) (P : Parts V B) (r : Run V B) : Prop :=
+  ∀ v s votes H, r.Head P v s votes H → H ∈ (Φ v (s + 1)).stop
+
+/-- **The guarantees of a chain in limits**, if the locks survive outages under the condition
+`outages`. Safety, survival and agreement with finality hold with any number of offenders. The rest
+needs fewer than a third of them: else two finalized blocks can rule each other out, and a node may
+have no head.
 
 Nothing is claimed about recovery. Votes that honest validators cast in a disturbance can be put on
 a chain that turns up at any time later. Then a block that was confirmed in between may be ruled
 out. -/
+structure Guarantees (f : Record V B) (K : V → Nat → Known B) (P : Parts V B) (r : Run V B)
+    (k : Nat) (outages : Prop := True) : Prop where
+  safe : (r.outcome P).Safe k 0
+  survives : outages → (r.outcome P).Survives k k
+  final : outages → FinalStays f K P r k
+  all : 3 * {v | f.Offends v}.ncard < Nat.card V →
+    (r.outcome P).Guarantees k k (recovers := False) (outages := outages) ∧
+      HeadsStop (fun v s => (K v s).limits f) P r
+
+/-- **What is claimed**, on every run of both parts with more than a third of the validators honest.
+`Finality.Accountable` holds as before, since it does not speak of the available chain. -/
 def Claims (V B : Type) [PartialOrder B] [OrderBot B] (k : Nat) : Prop :=
   ∀ (rank : B → Nat) (r : Run V B) (f : Record V B) (justified : B → Option (Nat × B))
     (K : V → Nat → Known B) (honest : Set V),
-      let Φ := fun v s => (K v s).limits f
-      let P := goldilocks k rank Φ
+      let P := goldilocks k rank fun v s => (K v s).limits f
       rank.Injective → r.Follows P → f.Rules (twoThirds V B) → Tied f justified K P r honest →
-        3 * honestᶜ.ncard < 2 * Nat.card V →
-          (r.outcome P).Safe k 0 ∧ (r.outcome P).Live k 0 ∧ (r.outcome P).Survives k k ∧
-            (3 * {v | f.Offends v}.ncard < Nat.card V → r.HasHeads P) ∧
-              (∀ v s votes H, r.Head P v s votes H → H ∈ (Φ v (s + 1)).stop) ∧
-                ∀ m e v s C, (r.outcome P).Outage k k m e → s + k + 1 ≤ m → r.Confirms P v s C →
-                  ∀ u t, ∀ b ∈ (K u t).chains, ∀ p, f.final b = some p → OneChain C p.2
+        3 * honestᶜ.ncard < 2 * Nat.card V → Guarantees f K P r k
 
 end Consensus.Layers.Framed
 end
