@@ -233,7 +233,7 @@ theorem proposer_anchor_anchored {i k : Nat} {Q : Beacon (Fintype.card V)}
   have hP := proposed_read_walkInput r hQk hQ.1 hp hpk
   obtain ⟨-, hfrp, htp, -, -, -⟩ := proposed_read_walk r hQk hQ.1 hp hpk
   obtain ⟨-, hap, -, -⟩ := proposer_walk_head_eq hP hpd
-  have hlocksP := locks_proposalRead (ep := ep) r hv rfl hev
+  have hlocksP := locks_proposalRead (ep := ep) r hv (v := w) (i := i) (s := k) rfl
   -- the proposer's finalized root is anchored
   have hFr : p.frame.F.root = (Reads.atCut r w i).node.fg.F.root := by
     rw [deadline_proposer_frame_eq hQ.1 hQk hp hpk]; rfl

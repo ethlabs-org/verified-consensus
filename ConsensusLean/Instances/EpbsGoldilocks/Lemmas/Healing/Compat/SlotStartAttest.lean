@@ -161,8 +161,7 @@ theorem slotStartAttestLocks_of_valid (hv : (epbsSystem ep V).Valid r)
         linarith)
       have hl₀ := ((AC.lockSlot_iff.mp hLS).2 l₀ h₀).1
       obtain ⟨j', hj', q', hq', hq's, -, -, ⟨x', hc', -⟩, -⟩ := writer_atCut_fast w j l₀ h₀
-      have hj'l : j' < r.2.events.length := hj'.trans hjl
-      have hq'time : q'.time = evtTime r j' := (tally_frame_retained r.2 hv w j' hj'l q' hq').1
+      have hq'time : q'.time = evtTime r j' := (tally_frame_retained r.2 hv w j' q' hq').1
       have hle := evtTime_mono hv hj'.le hjl
       rcases Compat.confirms_iff.mp hc' with ⟨hk, -⟩ | ⟨hk, jn, ve, hsel⟩
       · obtain ⟨-, -, -, -, A, hreg, -⟩ := regular_event hv w hq' hk
@@ -185,7 +184,7 @@ theorem slotStartAttestLocks_of_valid (hv : (epbsSystem ep V).Valid r)
     have hqj : q ∈ Reads.talliesAt r w j :=
       (mem_talliesAt_of_append (qs := qs' ++ qs) (by rw [hqs', hqs, List.append_assoc])).mpr
         (List.mem_append_right _ hq)
-    have hqtime : q.time = t := (tally_frame_retained r.2 hv w j hjl q hqj).1.trans hevj
+    have hqtime : q.time = t := (tally_frame_retained r.2 hv w j q hqj).1.trans hevj
     rcases Compat.confirms_iff.mp hc with ⟨hk, -⟩ | ⟨hk, jn, ve, hsel⟩
     · exfalso
       obtain ⟨-, -, -, -, A, hreg, -⟩ := regular_event hv w hqj hk

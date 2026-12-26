@@ -297,11 +297,10 @@ theorem castWitness_of_ready (hv : (epbsSystem ep V).Valid r) {i : Nat}
     uniqueProposal_of_castReceipts (j := j + 1) hv hB hj hyj (hjt.trans ht).le hRec hMem, hPtc,
     hKeep, hReady A hLower.2.2.1 hLower.2.2.2⟩
 
-/-- **A cast frame binds each block to its parent.** -/
+/-- **A tally's frame binds each block to its parent.** -/
 theorem cast_frame_bound (hv : (epbsSystem ep V).Valid r) {y : V} {j : Nat}
-    {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r y j) {h : HeadVote (Fintype.card V)}
-    (hh : q.emittedHead = some h) : BoundTree q.frame.tree := by
-  have hKeep := (tally_frame_retained r.2 hv y j (head_cast_sends hv hq hh).1.2.1 q hq).2
+    {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r y j) : BoundTree q.frame.tree := by
+  have hKeep := (tally_frame_retained r.2 hv y j q hq).2
   have hBound := boundTree_erase (AC.nodeChain_iff.mp (Family.nodeChain_atCut r y (j + 1))).2.1
   exact boundTree_iff.mpr fun C hC D hD => boundTree_iff.mp hBound C (hKeep hC) D (hKeep hD)
 
@@ -312,7 +311,7 @@ theorem cast_frame_sub_honest (hv : (epbsSystem ep V).Valid r) {y : V} {j : Nat}
     q.frame.tree ⊆ HonestBlocks r := by
   obtain ⟨⟨-, hj, -⟩, hjt, -⟩ := head_cast_sends hv hq hh
   intro Z hZ
-  obtain ⟨Z₀, hZ₀, rfl⟩ := (tally_frame_retained r.2 hv y j hj q hq).2 hZ
+  obtain ⟨Z₀, hZ₀, rfl⟩ := (tally_frame_retained r.2 hv y j q hq).2 hZ
   exact (store_honest_erased hv ⟨hj, honestAt_of_le hjt.le hy⟩ hZ₀).1
 
 /-- **The proposer's read frame is the erased frame of its store before the proposal.** -/
@@ -456,7 +455,7 @@ theorem deadlineCastInputsAt_of_parts (hv : (epbsSystem ep V).Valid r) {i : Nat}
   have hParent : ∃ R u, R ∈ q.frame.tree ∧ ChildBinds R B u := by
     rcases Relation.ReflTransGen.cases_tail (hFQ.rooted.2 B hMem) with he | ⟨R, _, hR, _, hPar⟩
     · exact (proposal_ne_cast_F hv hpos hq hh hs he).elim
-    · obtain ⟨u, hBind⟩ := boundTree_iff.mp (cast_frame_bound hv hq hh) B hMem R hR hPar
+    · obtain ⟨u, hBind⟩ := boundTree_iff.mp (cast_frame_bound hv hq) B hMem R hR hPar
       exact ⟨R, u, hR, hBind⟩
   exact ⟨hMem, hReady, k, p, hk, hp, hpk, deadline_proposer_frame_ok hk hB hp hpk, hFQ, hSub,
     hExtra, hRootPQ, hParentV, hCard, hScore, hParent, hResolved, hBV, hImp⟩
@@ -495,7 +494,7 @@ theorem deadline_cast_target_of_at (hv : (epbsSystem ep V).Valid r) {i : Nat}
     hImp A' ap aq dp dq hA' hCS hPL hCL hKeepA hPd hQd
   refine ⟨(hRes c hc hcT hViable hBV h2 h3 h4 h5 h6 h7 h8 h9 h10).2, ?_⟩
   obtain ⟨D, hD, rfl⟩ :=
-    (tally_frame_retained r.2 hv y j (head_cast_sends hv hq hh).1.2.1 q hq).2 hMem
+    (tally_frame_retained r.2 hv y j q hq).2 hMem
   exact ⟨D, hD, rfl, rfl⟩
 
 /-- **A deadline HEAD of an honest proposal's slot targets its PENDING node, and the proposal

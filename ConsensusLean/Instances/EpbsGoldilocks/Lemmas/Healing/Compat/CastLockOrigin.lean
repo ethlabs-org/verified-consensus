@@ -183,7 +183,7 @@ theorem castState_lock_origins (hv : (epbsSystem ep V).Valid r)
       have hm := Int.mul_le_mul_of_nonneg_left hle (show 0 ≤ 4 * r.1.ΔAC by positivity)
       rw [Int.mul_add, Int.mul_one] at hm
       have hps := (AC.optTally_iff.mp (Family.optimistic_event hv v hp ho)).1
-      have hpt := (tally_frame_retained r.2 hv v i hi p hp).1
+      have hpt := (tally_frame_retained r.2 hv v i p hp).1
       have h0 := (hv.in_horizon _ (List.mem_of_getElem? (List.getElem?_eq_getElem hi))).1
       rw [← evtTime_of_getElem (List.getElem?_eq_getElem hi)] at h0
       rw [hpt] at hps
@@ -225,13 +225,13 @@ theorem castState_lock_origins (hv : (epbsSystem ep V).Valid r)
       exact Or.inl ⟨b, k, hk, hb, hbs, runExtends_trans (toRun hpath) hbx⟩
 
 private theorem older_writer_before_slot (hv : (epbsSystem ep V).Valid r)
-    {v : V} {i s : Nat} (hi : i < r.2.events.length) {p : Tally (Fintype.card V)}
+    {v : V} {i s : Nat} {p : Tally (Fintype.card V)}
     (hp : p ∈ Reads.talliesAt r v i) {x : Node}
     (hc : Compat.Confirms (Family.params (Reads.atCut r v i)) p x)
     (hs : p.slot < s) (hdeadline : r.2.cutTime (i + 1) ≤ slotStart r s + r.1.ΔAC) :
     r.2.cutTime (i + 1) < slotStart r s := by
-  rw [← (tally_frame_retained r.2 hv v i hi p hp).1] at hdeadline
-  rw [← (tally_frame_retained r.2 hv v i hi p hp).1]
+  rw [← (tally_frame_retained r.2 hv v i p hp).1] at hdeadline
+  rw [← (tally_frame_retained r.2 hv v i p hp).1]
   unfold slotStart at hdeadline ⊢
   have hΔ := r.1.ΔAC_pos
   rcases Compat.confirms_iff.mp hc with ⟨hr, -⟩ | ⟨ho, -⟩
@@ -275,7 +275,7 @@ private theorem older_lock_at_early_cut (hv : (epbsSystem ep V).Valid r) {v : V}
         (hmono.trans ht) l₀ hl₀ (he ▸ hs)
       exact ⟨k, by omega, hkt, L, hL, hLs.trans he, hLf.trans hf,
         hp.trans (hpath.mono (store_grows_atCut_succ v))⟩
-    · exact (h (older_writer_before_slot hv (by omega) ((mem_talliesAt_of_append hqs).mpr hp)
+    · exact (h (older_writer_before_slot hv ((mem_talliesAt_of_append hqs).mpr hp)
         hc (he ▸ hs) ht)).elim
 
 /-- An older pre-cast lock comes from an actual stored lock before slot opening. Its target
@@ -304,6 +304,6 @@ theorem older_cast_lock_at_early_cut (hv : (epbsSystem ep V).Valid r)
       (hm.trans hhi) l₀ hl₀ (he₀ ▸ hs)
     exact ⟨k, hk, hkt, L, hL, hLs.trans he₀, hLf.trans hf₀,
       hp.trans (hpath.mono (store_grows_atCut_succ v)), l₀, hl₀, he₀, hx⟩
-  · exact (hlo.not_gt (older_writer_before_slot hv hj hp hx (he' ▸ hs) hhi)).elim
+  · exact (hlo.not_gt (older_writer_before_slot hv hp hx (he' ▸ hs) hhi)).elim
 
 end Consensus.EpbsGoldilocks

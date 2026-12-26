@@ -421,7 +421,7 @@ private theorem outage_compatible_of_tally_at_cast (clean : CleanRun r)
     · obtain ⟨w, k, m, c, hkj, hc, hcs, hxc⟩ := outage_supporter_before_cast hv hout svc hx ha hs
       exact run_extends_total clean hxc
         (votes q.slot z oz w k m c hkj (hBefore hkj) hc (hcs ▸ hgt))
-  · have hqt := (tally_frame_retained r.2 hv y j hj q hq).1
+  · have hqt := (tally_frame_retained r.2 hv y j q hq).1
     change q.time = evtTime r j at hqt
     have hqs := (AC.optTally_iff.mp (Family.optimistic_event hv y hq hk)).1
     obtain ⟨_, _, hAs, _, _⟩ := walkInput_of_head_cast r hv hQ hQa

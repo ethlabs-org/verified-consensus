@@ -70,7 +70,7 @@ theorem deadlineReplayCompare_sleepy (hP : DeadlineEventsCompatible ep V) :
     deadline_sharedViable_sleepy hB hp hc X hX _ (hsc X hX hC)
   have hσ : st.slot ≤ k := by have := hB.after; have := hp.slot; omega
   obtain ⟨hR2, hR3, hR4⟩ := deadline_prefix_of_nodeCover hv hnc hc.tally hc.emits hc.honest hcQ hA
-    hQd (deadline_cast_frame_ok hv hc.tally hc.emits) (cast_frame_bound hv hc.tally hc.emits) hQu
+    hQd (deadline_cast_frame_ok hv hc.tally hc.emits) (cast_frame_bound hv hc.tally) hQu
     hQV (deadline_full_line_ready_sleepy hB hc hMem A hLower.2.2.1 hLower.2.2.2) (by
       rcases hcs with rfl | rfl
       · exact deadline_anchorCover_sleepy hB hp hPd hc hA hCS fun hx hv' hj' =>

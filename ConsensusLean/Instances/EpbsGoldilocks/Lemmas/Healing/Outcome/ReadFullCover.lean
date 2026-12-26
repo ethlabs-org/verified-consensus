@@ -114,7 +114,7 @@ theorem optimistic_cover_at_read (clean : CleanRun r) {y : V} {e p k : Nat} (hek
     have hbm : b.slot = m := hbs.trans hqs
     have hbk := Family.heads_persist hv y (Nat.succ_le_of_lt hek) hno' _ hu
     obtain ⟨⟨B₁, hB₁, hB₁r, hB₁s, hB₁p⟩, ⟨B₂, u₂, hB₂, hB₂r⟩, hfull⟩ := hrec b hb
-    obtain ⟨T, hT, rfl⟩ := (tally_frame_retained r.2 hv y e hel q' hq').2 hB₁
+    obtain ⟨T, hT, rfl⟩ := (tally_frame_retained r.2 hv y e q' hq').2 hB₁
     have hTk := store_tree_mono_le (Nat.succ_le_of_lt hek) hk.1 hT
     have hxb : RunExtends r ⟨X.root, .full⟩ b.target :=
       runExtends_trans hxw (runExtends_of_tally hv hel hye hq' hwb)

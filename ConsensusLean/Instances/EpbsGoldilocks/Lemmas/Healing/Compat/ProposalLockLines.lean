@@ -255,7 +255,7 @@ theorem parentViable_of_cast_drained [Nonempty V] {g aR z : Time} (hH : RunHealt
   have hlines := lockLines_of_drained hv hnc hDB hB.1 hs rfl hBH hcut hpy hz hcz
     (youngLockLines_of_parts hv hnc hBH hnextC htick hsame)
   intro R hRq hpar
-  obtain ⟨R0, hR0, rfl⟩ := (tally_frame_retained r.2 hv y j hjl q hq).2 hRq
+  obtain ⟨R0, hR0, rfl⟩ := (tally_frame_retained r.2 hv y j q hq).2 hRq
   have hR0e : eraseBlock R0 = R0 := by
     obtain ⟨e', he', rfl⟩ := List.mem_map.mp ((Family.store_header_retained r y (j + 1) R0).mp hR0)
     have h' := ((Family.headers_iff _).mp (Family.headers_atCut r y (j + 1)) e' he').2.1

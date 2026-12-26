@@ -448,7 +448,7 @@ theorem envelope_admitted_stamped (hv : (epbsSystem ep V).Valid r) (y : V) {m : 
         simp [List.getElem?_eq_none (not_lt.mp hc)] at he).1] at h
       exact hm h
     obtain ⟨i, hi, hs⟩ := envelope_admitted hv y (m := m + 1) ⟨u, h⟩
-    have hu : u = evtTime r m := ((envelope_step r.2 hv y m hml).2 _ h).resolve_left hm
+    have hu : u = evtTime r m := ((envelope_step r.2 hv y m).2 _ h).resolve_left hm
     exact ⟨i, hi, hs, hu ▸ evtTime_mono hv (Nat.lt_succ_iff.mp hi) hml⟩
 
 /-- **Frozen names are supported at the proposal, from the AC service.** A FULL name the cast

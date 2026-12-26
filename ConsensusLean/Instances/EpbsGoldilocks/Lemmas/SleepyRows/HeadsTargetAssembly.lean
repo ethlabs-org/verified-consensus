@@ -225,7 +225,7 @@ theorem heads_target_proposal_of_carries_at {g : Time} {s₀ N M : Nat} {top : P
             (hjt.trans ht).le hRecA hMem
         obtain ⟨hSt', hCh, hEnd⟩ := deadlinePrefixCallbacksAt_iff.mp hPrefix k hk y j q h hq hh'
           hs hy ht p hp hpk A ap aq dp dq hA hCS hPd hQd hFQ
-          (cast_frame_bound hv hq hh') hQuA hBV (hReady A hLower.2.2.1 hLower.2.2.2)
+          (cast_frame_bound hv hq) hQuA hBV (hReady A hLower.2.2.1 hLower.2.2.2)
         obtain ⟨hFresh, hEmpty⟩ := deadline_split_callbacks hv (relayed_of_valid hh.clean.1).1
           (relayed_of_valid hh.clean.1).2 hnet hQ hk
           (hgk'.trans (le_add_of_nonneg_right (by linarith only [hΔ])))

@@ -100,7 +100,7 @@ private theorem full_line_at_early_cut (hv : (epbsSystem ep V).Valid r)
   let st := (Reads.atCut r v (j + 1)).node.fg
   have hr := (AC.nodeChain_iff.mp (nodeChain_atCut r v (j + 1))).1
   have hinj := (Store.accepted_tree _ _ _ _ hr).2.1.1
-  have hsub := (tally_frame_retained r.2 hv v j hjl q hq).2
+  have hsub := (tally_frame_retained r.2 hv v j q hq).2
   have hroot : Set.InjOn (fun X : Beacon _ => X.root) q.frame.tree := by
     intro X hX Y hY hXY
     obtain ⟨X₀, hX₀, rfl⟩ := hsub hX

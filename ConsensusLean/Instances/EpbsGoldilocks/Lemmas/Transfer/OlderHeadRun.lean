@@ -161,7 +161,7 @@ private theorem tally_block_honest {r : (epbsSystem ep V).Run} (hv : (epbsSystem
     (hy : r.2.point.HonestAt y (r.2.cutTime (i + 1))) {q : Tally (Fintype.card V)}
     (hq : q ∈ Reads.talliesAt r y i) {X : Beacon (Fintype.card V)} (hX : X ∈ q.frame.tree) :
     ∃ X₀ ∈ (Reads.atCut r y (i + 1)).node.fg.tree, X₀ ∈ HonestBlocks r ∧ X = eraseBlock X₀ := by
-  obtain ⟨-, hsub⟩ := tally_frame_retained r.2 (show r.2.ExecutionValid from hv) y i hi q hq
+  obtain ⟨-, hsub⟩ := tally_frame_retained r.2 (show r.2.ExecutionValid from hv) y i q hq
   obtain ⟨X₀, hX₀, rfl⟩ := hsub hX
   exact ⟨X₀, hX₀, store_subset_honestBlocks hv (Nat.succ_le_of_lt hi) hy hX₀, rfl⟩
 
@@ -302,7 +302,7 @@ theorem olderFull_proposalReady {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep
   have hcs : c.slot = k := by have := (views_held_pooled hA hc).1; omega
   obtain ⟨q₀, hq₀, -, hq₀h⟩ := emittedAt_iff.mp ha
   have hcastH : r.2.point.HonestAt (r.2.key a.signer) (r.2.cutTime (j + 1)) :=
-    (tally_frame_retained r.2 (show r.2.ExecutionValid from hv) _ j hjl q₀ hq₀).1 ▸ hq₀h
+    (tally_frame_retained r.2 (show r.2.ExecutionValid from hv) _ j q₀ hq₀).1 ▸ hq₀h
   obtain ⟨jc, hec⟩ := views_held_emitted hv ha hA hc hck
   have hct := (emittedAt_time hv hec).2
   rw [hcs] at hct

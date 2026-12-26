@@ -45,7 +45,6 @@ private theorem record_resolved_slot_lt (hclean : CleanRun r) {y : V} {j₀ q s 
     (hCr : C.root = c.root) : C.slot < s := by
   have hv := hclean.1
   have hinj := honestBlocks_root_inj hclean
-  have hjl : j₀ < r.2.events.length := hS.event_lt_length
   obtain ⟨e, he, ℓ, hc, h⟩ := slottedConfirmation_iff.mp hS
   -- the candidate's block, an erasure of an honest block
   obtain ⟨B, hBerase, hBr, hBs⟩ : ∃ B : Beacon (Fintype.card V), (∃ B₀ ∈ HonestBlocks r,
@@ -54,7 +53,7 @@ private theorem record_resolved_slot_lt (hclean : CleanRun r) {y : V} {j₀ q s 
     · obtain ⟨B, hB, -, hBr, hst⟩ := (Confirmation.deepest_spec hsel).1.1
       have hqT : q' ∈ Reads.talliesAt r y j₀ :=
         (mem_talliesAt_iff hv).mpr ⟨q, e, he, by rw [tallyDelta_eq]; exact hq'⟩
-      obtain ⟨B₀, hB₀, rfl⟩ := (tally_frame_retained r.2 hv y j₀ hjl q' hqT).2 hB
+      obtain ⟨B₀, hB₀, rfl⟩ := (tally_frame_retained r.2 hv y j₀ q' hqT).2 hB
       exact ⟨_, ⟨B₀, store_subset_honestBlocks hv hy.1 hy.2 hB₀, rfl⟩, hBr,
         hqs ▸ hst.resolve_left hres⟩
     · unfold Confirmation.optimisticSelect at hsel
