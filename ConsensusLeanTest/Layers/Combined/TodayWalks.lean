@@ -56,12 +56,18 @@ structure Twice (σ τ : Steps V) (k c : Nat) (committee : Nat → Set V) (rank 
 
 /-! ## The claims -/
 
-/-- **The outcome**: that of `TodaySteps`, with the weaker condition for progress. -/
+/-- **The outcome**: that of `TodaySteps`, with another condition for progress. The step of the
+proposer is one of the two of each voter, and the voters outweigh the others by it. A good slot does
+not say the latter: if neither walk reaches the proposal, the voters use the step that they have
+now, and the proposer can have counted by the other one. Then faulty votes can have led it
+astray. -/
 noncomputable def outcome (σ τ : Steps V) (k c : Nat) (committee : Nat → Set V) (rank : B → Nat)
     (Φ : V → Nat → Limits B) (r : Run V B) : Outcome V B :=
   { TodaySteps.outcome τ k c committee rank Φ r.domain r with
-    onlyLeader := fun s p Q => r.OnlyLeader s p Q ∧ ∀ v ∈ r.up s 5,
-      σ.step p s (4 * s + 4) = σ.step v s (4 * s + 3) ∨
+    onlyLeader := fun s p Q => r.OnlyLeader s p Q ∧
+      σ.size (σ.step p s (4 * s + 4)) s (r.others s) <
+        σ.size (σ.step p s (4 * s + 4)) s (r.voters s) ∧
+      ∀ v ∈ r.up s 5, σ.step p s (4 * s + 4) = σ.step v s (4 * s + 3) ∨
         σ.step p s (4 * s + 4) = σ.step v s (4 * s + 5) }
 
 /-- **What is claimed**: the same as in `TodaySteps.Claims`, about this outcome. -/
@@ -82,10 +88,20 @@ reaches the others in time, two conditions about steps follow. Then nothing is l
 how far nodes are apart. -/
 
 /-- **Dynasties spread within one delay**, from 2 delays after the start of slot `s` until it is
-counted: what one node knows, all awake nodes know a delay later. They know a dynasty by a block
-that is in it, and a slot is in a dynasty by the earliest start that they know. In a good slot this
-is true if nodes pass on such blocks also when their root is against them. A proposer that signs two
-blocks for a slot must not keep one of them from some nodes. -/
+counted: what one node knows, all awake nodes know a delay later.
+
+**One block is enough for both parts**: the first block of the highest dynasty that a node knows,
+and of the chain on which this dynasty starts earliest, with all blocks below it. The start is
+fixed in this block. A node that has it knows this dynasty with this start or an earlier one, or a
+later dynasty. In both cases it counts no slot by a lower step. So in a good slot nodes have to
+pass on such first blocks, also if the proposer signed two blocks for its slot.
+
+**A node can refuse such a block** if it is not above the node's finalized block, but by hand this
+does no harm to `CloseByMessages`. Let a node refuse the first block of dynasty `d`. To enter `d`
+its chain has finalized a block of `d - 1`. If this lies after the fork from the finalized block of
+the node, two conflicting blocks are final. If not, the node knows `d - 1` with the same start, and
+this has started. So it counts by `d - 1` at least, one step below. Only a proposal can be lost, if
+a proposer got this block just before it learned of the finalized one. -/
 def Spread (σ : Steps V) (high : V → (time : Nat) → Nat) (r : Run V B) (s : Nat) : Prop :=
   ∀ d, 2 ≤ d → d ≤ 5 → ∀ v ∈ r.up s d, ∀ w ∈ r.up s (d + 1),
     high v (4 * s + d) ≤ high w (4 * s + (d + 1)) ∧

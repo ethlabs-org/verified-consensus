@@ -107,19 +107,22 @@ theorem vote_up {s w} (hw : w ∈ r.voters (s + 1)) : ∃ H, r.Head (lev σ k c 
   have ⟨H, hH, hp, _⟩ := R.chain.votes s w hw
   ⟨H, hH, (TwoProposers.twoProposalsOk V B).1.up _ _ _ _ _ (fun Q hQ => (R.chain.onParent _ _ Q hQ.1).1) hp⟩
 
-/-- **Voters that count as the proposer did vote for its proposal.** -/
-theorem exact_vote {s p Q} (hs : (outcome σ k c committee rank (lim f K) r.domain r).good s) (hL : r.LocksFollowed (lev σ k c committee rank f K r 0) s)
-    (hl : r.OnlyLeader s p Q ∧ ∀ v ∈ r.up s 5, σ.step v s (4 * s + 5) = σ.step p s (4 * s + 4)) : ∀ w ∈ r.voters (s + 1), r.vote (s + 1) w = Q.block := by
-  obtain ⟨⟨hlead, honly⟩, hstep⟩ := hl
+/-- **A walk by the step of a sole proposer ends where its proposal sits**, for any awake node and any locks that lie below those that it holds. The voters have
+to outweigh the others by this step. -/
+theorem leader_walk {s p Q} (hs : (outcome σ k c committee rank (lim f K) r.domain r).good s) (hL : r.LocksFollowed (lev σ k c committee rank f K r 0) s) (hl : r.OnlyLeader s p Q)
+    (ahead : σ.size (σ.step p s (4 * s + 4)) s (r.others s) < σ.size (σ.step p s (4 * s + 4)) s (r.voters s)) {w} (hws : w ∈ r.up s 5) (he : w ∉ r.early (s + 1)) :
+    r.received (s + 1) w = {Q} ∧ Q.block ∈ (lev σ k c committee rank f K r 0).enters w s ∧ ∀ L : Set B, (∀ X ∈ L, ∃ Y ∈ (lev σ k c committee rank f K r 0).holds r w s, X ≤ Y) →
+      ∀ H ∈ (byWalkIn (σ.size (σ.step p s (4 * s + 4))) rank (lim f K) r.domain).heads w s L (r.view twoProposals w s), H = Q.parent := by
+  obtain ⟨hlead, honly⟩ := hl
   have hb := (TwoProposers.twoProposalsOk V B).1
   obtain ⟨hp, hlt, hD, H, hH, hbd⟩ := R.chain.proposes s p Q (hlead ▸ rfl)
   rw [hD] at hH
-  intro w hw
-  have hws := R.chain.joined s hw
   set e := σ.step p s (4 * s + 4)
-  have hse := hstep w hws
   have h := follows_any (e' := e) R.chain
-  have hg : r.Good (count σ rank (lim f K) r.domain e) s := hs.1.2 e (Or.inr ⟨w, hws, hse.symm⟩)
+  obtain ⟨i, hi⟩ := hs.1.1
+  have hg : r.Good (count σ rank (lim f K) r.domain e) s :=
+    have g := hs.1.2 i hi
+    ⟨⟨g.arrive, g.blocks, ahead⟩, g.relay, g.earlier, g.proposal⟩
   have cn := counted R e
   have law := lawful R
   have fol : ∀ v t, t ≤ 4 * s + 6 → (r.outcome (lev σ k c committee rank f K r 0)).AllVoteFor s (lim f K v t).root := fun v t ht x hx => by
@@ -135,11 +138,6 @@ theorem exact_vote {s p Q} (hs : (outcome σ k c committee rank (lim f K) r.doma
   have low : ∀ {v S X}, X ∈ (lev σ k c committee rank f K r 0).binds r v s S → (r.outcome (lev σ k c committee rank f K r 0)).AllVoteFor s X := fun hX x hx =>
     have ⟨Y, hY, h1⟩ := binds_held hX
     h1.trans (hL _ s le_rfl Y hY x hx)
-  obtain ⟨H', hH', hpk, hea⟩ := R.chain.votes s w hw
-  -- who votes early votes for a proposal, and there is only this one
-  by_cases he : w ∈ r.early (s + 1)
-  · obtain ⟨Q', hQ', hv⟩ := hea he
-    rw [hv, honly w hws hQ']
   -- the voter's root is not against the proposal
   have hroot : (lim f K w (4 * s + 5)).root ≤ Q.parent := by
     have hC := fol w (4 * s + 5) (by omega)
@@ -153,17 +151,31 @@ theorem exact_vote {s p Q} (hs : (outcome σ k c committee rank (lim f K) r.doma
     (hg.proposal (p, Q) (hlead ▸ rfl) w hws he (hroot.trans hlt.le)))
   have hview := leader_view h hb hg hp hD hws he hrec
   have walkp : H ∈ (byWalkIn (σ.size e) rank (lim f K) r.domain).heads p s ((lev σ k c committee rank f K r 0).binds r p s (r.look p s 4 (4 * s + 4))) (r.look p s 4 (4 * s + 4)) := hH
-  have walkw : H' ∈ (byWalkIn (σ.size e) rank (lim f K) r.domain).heads w s ((lev σ k c committee rank f K r 0).binds r w s (r.view twoProposals w s)) (r.view twoProposals w s) := by
-    rw [← hse]; exact hH'
-  obtain ⟨hent, hsame⟩ := agree_walk (counts σ e) (dom_ok R) R.tied.knows (cross_finite R) h hg.majority
+  have meet := fun L' hL' => agree_walk (counts σ e) (dom_ok R) R.tied.knows (cross_finite R) h hg.majority
     (fun v d hd D hD hall => law.free v (s + 1) _ (by omega) D hD fun u t ht X hX => hall X (hL u t (by omega) X hX)) p w hview
     (fun x hx => resolved_mono (t := 4 * s + 4) h hp (by omega) (by omega) le_rfl ⟨hg.arrive x hx p (h.before s 2 4 (by omega) hp), hg.blocks x hx p (h.before s 2 4 (by omega) hp) (fol p _ (by omega) x hx),
-      (h.roots p _).le.trans (fol p _ (by omega) x hx)⟩) (maj (fol p _ (by omega))) (maj (fol w _ (by omega))) _ _ (fun X hX => maj (low hX)) (fun X hX => maj (low hX)) H walkp Q (hrec ▸ rfl)
+      (h.roots p _).le.trans (fol p _ (by omega) x hx)⟩) (maj (fol p _ (by omega))) (maj (fol w _ (by omega))) _ L' (fun X hX => maj (low hX)) hL' H walkp Q (hrec ▸ rfl)
     ((hb.builds _ _ _ _ hbd).trans hlt.le)
-  obtain rfl := hsame H' walkw
-  have hop : r.open (lev σ k c committee rank f K r 0) w s = {Q} := Set.ext fun Q' => ⟨fun h => hrec ▸ h.1, fun h => by obtain rfl : Q' = Q := h; exact ⟨hrec ▸ rfl, hent⟩⟩
-  rw [hop] at hpk
-  exact (TwoProposers.twoProposalsOk V B).2 _ p w H Q _ hbd hpk
+  refine ⟨hrec, (meet ∅ fun _ h => h.elim).1, fun L' hL' H' hH' => ?_⟩
+  exact ((meet L' fun X hX => have ⟨Y, hY, hXY⟩ := hL' X hX; maj fun x hx => hXY.trans (hL w s le_rfl Y hY x hx)).2 H' hH').symm.trans hbd.symm
+
+/-- **Voters that count as the proposer did vote for its proposal.** -/
+theorem exact_vote {s p Q} (hs : (outcome σ k c committee rank (lim f K) r.domain r).good s) (hL : r.LocksFollowed (lev σ k c committee rank f K r 0) s)
+    (hl : r.OnlyLeader s p Q ∧ ∀ v ∈ r.up s 5, σ.step v s (4 * s + 5) = σ.step p s (4 * s + 4)) : ∀ w ∈ r.voters (s + 1), r.vote (s + 1) w = Q.block := by
+  intro w hw
+  have hws := R.chain.joined s hw
+  obtain ⟨H, hH, hpk, hea⟩ := R.chain.votes s w hw
+  -- who votes early votes for a proposal, and there is only this one
+  by_cases he : w ∈ r.early (s + 1)
+  · obtain ⟨Q', hQ', hv⟩ := hea he
+    rw [hv, hl.1.2 w hws hQ']
+  have hse := hl.2 w hws
+  obtain ⟨hrec, hent, hsame⟩ := leader_walk R hs hL hl.1 (hs.1.2 _ (Or.inr ⟨w, hws, hse.symm⟩)).majority hws he
+  have hhead : H ∈ (byWalkIn (σ.size (σ.step w s (4 * s + 5))) rank (lim f K) r.domain).heads w s ((lev σ k c committee rank f K r 0).binds r w s (r.view twoProposals w s)) (r.view twoProposals w s) := hH
+  rw [hse] at hhead
+  rcases hpk with ⟨Q', hQ', -, hv⟩ | ⟨hno, -⟩
+  · rw [hv, hl.1.2 w hws hQ'.1]
+  · exact absurd (hsame _ (fun _ => binds_held) H hhead).symm (hno Q ⟨hrec ▸ rfl, hent⟩)
 
 theorem facts : Facts r (judged σ k c committee rank f K r) (outcome σ k c committee rank (lim f K) r.domain r).good (outcome σ k c committee rank (lim f K) r.domain r).onlyLeader (σ.counters r) where
   awake_up _ _ h := h.1
@@ -264,13 +276,16 @@ theorem lasting (few : FewOthers σ committee r) : r.Steady (judged σ k c commi
     · exact pull_eq (fits (4 * s + 6) le_rfl i (by omega) hX) le_rfl
 end
 
-theorem claimed : Claims V B k c := by
-  intro σ sets committee rank r f justified K honest R Φ
-  have F := facts R
+/-- **The claims from the facts**, whatever makes a slot `good`, and whatever `leads` asks of a proposer. -/
+theorem claims_of (R : Runs σ k c committee rank sets r f justified K honest) {good : Nat → Prop} {leads : Nat → V → Proposal V B → Prop}
+    (F : Facts r (judged σ k c committee rank f K r) good leads (σ.counters r)) :
+    Guarantees f K (lev σ k c committee rank f K r 0) r k (outages := FewOthers σ committee r) (frozen := True) (few := TodayWeights.Overlap f sets ∧ TodayWeights.FewOffend f sets)
+      (o := { outcome σ k c committee rank (lim f K) r.domain r with good := good, onlyLeader := leads }) := by
   have h := judged_follows R
   have rest : r.Resting (judged σ k c committee rank f K r) := resting (σ := σ) (k := k) (c := c) (committee := committee) (rank := rank) (Φ := lim f K) (dom := r.domain) 0 h.tree
-  have eo : outcome σ k c committee rank Φ r.domain r = Facts.out r (judged σ k c committee rank f K r) (outcome σ k c committee rank Φ r.domain r).good (outcome σ k c committee rank Φ r.domain r).onlyLeader (σ.counters r) := by
-    have : (outcome σ k c committee rank Φ r.domain r).onTime = r.OnTime (judged σ k c committee rank f K r).toCount := funext fun s => propext onTime_iff.symm
+  have eo : ({ outcome σ k c committee rank (lim f K) r.domain r with good := good, onlyLeader := leads } : Outcome V B) =
+      Facts.out r (judged σ k c committee rank f K r) good leads (σ.counters r) := by
+    have : (outcome σ k c committee rank (lim f K) r.domain r).onTime = r.OnTime (judged σ k c committee rank f K r).toCount := funext fun s => propext onTime_iff.symm
     unfold Facts.out Run.outcome
     rw [← this]; rfl
   obtain ⟨safe, live⟩ := F.start (life := k) h rest
@@ -285,6 +300,8 @@ theorem claimed : Claims V B k c := by
     exact pull_fits
   · rw [eo] at O hC hn
     exact final_on (n := n + 2) R.finality R.tied hq R.chain.climbs (lawful R) (fun u t ht X hX => (out few).2 m e v s C O hsm hC n (fun i a b => hn i a (by omega)) u t (by omega) X (Or.inl hX)) (by omega) hb hp
+
+theorem claimed : Claims V B k c := fun _ _ _ _ _ _ _ _ _ R => claims_of R (facts R)
 
 end Consensus.Layers.TodaySteps
 end

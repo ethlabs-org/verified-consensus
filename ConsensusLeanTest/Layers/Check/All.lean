@@ -15,6 +15,7 @@ public import ConsensusLeanTest.Layers.Check.ThirdVote
 public import ConsensusLeanTest.Layers.Check.TodayLocks
 public import ConsensusLeanTest.Layers.Check.TodayCallsOccurs
 public import ConsensusLeanTest.Layers.Check.TodayCallsStep
+public import ConsensusLeanTest.Layers.Check.TodayMessages
 public import ConsensusLeanTest.Layers.Check.TodayOutput
 public import ConsensusLeanTest.Layers.Check.TodayOutputRuns
 public import ConsensusLeanTest.Layers.Check.TodayRecovery
@@ -130,6 +131,12 @@ theorem todayWeights_ok : TodayWeights.Accountable V B ∧ TodayWeights.Claims V
 
 /-- Today's Goldilocks, when nodes weigh a slot differently. -/
 theorem todaySteps_ok : TodaySteps.Claims V B k c := TodaySteps.claimed
+
+/-- And when a voter can walk twice. -/
+theorem todayWalks_ok : TodayWalks.Claims V B k c := TodayWalks.claimed
+
+/-- Both together: good slots in which dynasties spread in time give all claims. -/
+theorem todayMessages_ok : TodayMessages.Claims V B k c := TodayMessages.claimed
 
 /-- Today's Goldilocks, as nodes run it. -/
 theorem todayCalls_ok : TodayCalls.Claims V B k c := TodayCalls.claims TodayCalls.nodesRun today_ok

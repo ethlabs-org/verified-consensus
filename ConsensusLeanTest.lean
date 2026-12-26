@@ -220,6 +220,7 @@ public import ConsensusLeanTest.Layers.Check.TodayCallsRun
 public import ConsensusLeanTest.Layers.Check.TodayCallsStep
 public import ConsensusLeanTest.Layers.Check.TodayEngine
 public import ConsensusLeanTest.Layers.Check.TodayLocks
+public import ConsensusLeanTest.Layers.Check.TodayMessages
 public import ConsensusLeanTest.Layers.Check.TodayOutput
 public import ConsensusLeanTest.Layers.Check.TodayOutputRuns
 public import ConsensusLeanTest.Layers.Check.TodayRecovery
@@ -228,7 +229,9 @@ public import ConsensusLeanTest.Layers.Check.TodayRuns
 public import ConsensusLeanTest.Layers.Check.TodaySteps
 public import ConsensusLeanTest.Layers.Check.TodayStepsClaims
 public import ConsensusLeanTest.Layers.Check.TodayStepsRun
+public import ConsensusLeanTest.Layers.Check.TodaySwitch
 public import ConsensusLeanTest.Layers.Check.TodayWalks
+public import ConsensusLeanTest.Layers.Check.TodayWalksClaims
 public import ConsensusLeanTest.Layers.Check.TodayWeights
 public import ConsensusLeanTest.Layers.Check.TodayWeightsBranches
 public import ConsensusLeanTest.Layers.Check.TodayWeightsRun
@@ -254,6 +257,7 @@ public import ConsensusLeanTest.Layers.Combined.TodayGlue
 public import ConsensusLeanTest.Layers.Combined.TodayLocks
 public import ConsensusLeanTest.Layers.Combined.TodayLocksGlue
 public import ConsensusLeanTest.Layers.Combined.TodayLocksObligations
+public import ConsensusLeanTest.Layers.Combined.TodayMessages
 public import ConsensusLeanTest.Layers.Combined.TodayObligations
 public import ConsensusLeanTest.Layers.Combined.TodayOutput
 public import ConsensusLeanTest.Layers.Combined.TodayOutputGlue

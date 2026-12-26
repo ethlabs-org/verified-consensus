@@ -68,8 +68,8 @@ finality. **Messages alone are enough**, together with the skip rule (`TodayWalk
 that counts a slot knew its dynasty at the start of the slot. One delay later the voters know it too, so they are at
 most one behind. And what a voter knows when it votes, the node knows when it counts, so the voter is at most one
 ahead. This needs that the first block of a dynasty reaches all awake nodes within one delay, also if its proposer
-signed two blocks or if it is not above their finalized block. If it does not, a split of the votes can be won by one
-side at one node and by the other side at another.
+signed two blocks or if it is not above their finalized block (`TodayWalks.Spread` says why such a refusal does no
+harm here). If it does not, a split of the votes can be won by one side at one node and by the other side at another.
 
 ### What it does not cover
 
@@ -87,7 +87,7 @@ side at one node and by the other side at another.
     started. If it reaches everybody within one delay, that is one slot per switch, since no two slots are counted
     within one delay of each other. For this slot too there is a second walk: a voter that misses the proposal tries
     again with the dynasty that it had before the freeze. If only one new dynasty came up in between, one of its two
-    walks counts as the proposer did. The levels do not have this rule.
+    walks counts as the proposer did. `Combined/TodayWalks` has this rule.
 * **Slots that `has_stable_dynasty` skips.** The node confirms nothing in the slot and writes no lock, and the slow
   locks start their window again. So the claim that every awake node confirms again in each good slot leaves this
   node out for the slot. And if an outage starts before the window is full again, the locks that are left may expire too early to carry
@@ -99,8 +99,15 @@ Without this a node could confirm a block against its own vote.
 
 ## What is proved and what is open
 
-`Combined/TodayWeights` has one weighting per slot at all nodes, `Combined/TodaySteps` lets nodes differ by one step.
-The claims of both levels are proved. In the second, progress has the condition that the voters count the slot before
-as its proposer did; `Combined/TodayWalks` states the claims with the second walk in its place, not proved yet. That
-nodes are at most one step apart is part of what makes a slot good there. Recovery, the output that users see, and
-optimistic confirmation have no version with weights.
+**Good slots in which dynasties spread in time give all claims** (`Combined/TodayMessages`, proved): safety, progress,
+outages, and agreement of finality with the output. No condition about dynasties of nodes is left. A slot is good if
+messages arrive within one delay, the voters outweigh the others by each dynasty in use, and the first block of a new
+dynasty reaches all awake nodes within one delay. For progress one node must have counted the slot before the
+proposal. An example covers a switch in the middle of a count (`TodayMessages.SwitchCovered`, proved): the step of a
+slot grows between the count of the proposer and that of a voter, the second walk saves the proposal, and the voter
+then skips the slot.
+
+This puts together `Combined/TodaySteps`, where nodes can differ by one step, and `Combined/TodayWalks`, where a voter
+can walk twice; their claims are proved too. `Combined/TodayWeights` has one weighting per slot at all nodes. How a
+node learns its dynasty from blocks is read off the specification by hand (`TodaySteps.ByBlocks`). Recovery, the
+output that users see, and optimistic confirmation have no version with weights.
