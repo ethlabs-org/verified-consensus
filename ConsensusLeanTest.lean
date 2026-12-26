@@ -186,6 +186,8 @@ public import ConsensusLeanTest.Layers.BlankSlate.Levels.E3Obligations
 public import ConsensusLeanTest.Layers.BlankSlate.Levels.E4
 public import ConsensusLeanTest.Layers.BlankSlate.Levels.E4Glue
 public import ConsensusLeanTest.Layers.BlankSlate.Levels.E4Obligations
+public import ConsensusLeanTest.Layers.BlankSlate.Levels.E5
+public import ConsensusLeanTest.Layers.BlankSlate.Levels.E5Glue
 public import ConsensusLeanTest.Layers.BlankSlate.Levels.G1
 public import ConsensusLeanTest.Layers.BlankSlate.Levels.G1Anchor
 public import ConsensusLeanTest.Layers.BlankSlate.Levels.G1Glue

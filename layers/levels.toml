@@ -118,3 +118,9 @@ features = ["two-proposers"]
 [[feature]]
 name = "two-proposers"
 modules = ["ConsensusLeanTest.Layers.BlankSlate.Voting.TwoProposers"]
+
+[[level]]
+name = "e5"
+text = ["ConsensusLeanTest.Layers.BlankSlate.Levels.E5"]
+proof = ["ConsensusLeanTest.Layers.BlankSlate.Levels.E5Glue"]
+features = ["fast-locks", "weights"]
