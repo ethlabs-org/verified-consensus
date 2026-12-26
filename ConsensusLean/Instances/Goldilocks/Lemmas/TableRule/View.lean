@@ -129,16 +129,21 @@ theorem requestsRun_view (hn : 1 ≤ Fintype.card V) {D : K.Idx → Nat → Nat}
     rw [hD]
     exact ht
 
+theorem sleepyOccurs_view (hn : 1 ≤ Fintype.card V) (h : SleepyOccurs L K (weighted L K M N) V) :
+    SleepyOccurs L K (Dynamic.regimes L K (views M N)) V := by
+  have e1 {E : Env V} {rho : Run F E} := regimes_sleepy (L := L) (K := K) (M := M) (N := N)
+    (rho := rho) hn
+  have e2 {E : Env V} {rho : Run F E} {T b₀ b₁} := regimes_outage (L := L) (K := K) (M := M)
+    (N := N) (rho := rho) hn (T := T) (b₀ := b₀) (b₁ := b₁)
+  obtain ⟨h1, h2, h3, h4, h5⟩ := h
+  constructor <;> simp only [SleepyLed, e1, e2] <;> assumption
+
 theorem occurs_view (hn : 1 ≤ Fintype.card V) (h : Occurs L K (weighted L K M N) V) :
     Occurs L K (Dynamic.regimes L K (views M N)) V := by
   have e1 {E : Env V} {rho : Run F E} {g} := regimes_healthy (L := L) (K := K) (M := M) (N := N)
     (rho := rho) hn (g := g)
-  have e2 {E : Env V} {rho : Run F E} := regimes_sleepy (L := L) (K := K) (M := M) (N := N)
-    (rho := rho) hn
-  have e3 {E : Env V} {rho : Run F E} {T b₀ b₁} := regimes_outage (L := L) (K := K) (M := M)
-    (N := N) (rho := rho) hn (T := T) (b₀ := b₀) (b₁ := b₁)
-  obtain ⟨h1, h2, h3, h4, h5, h6, h7⟩ := h
-  constructor <;> simp only [SleepyLed, HealthyLed, e1, e2, e3] <;> assumption
+  obtain ⟨h0, h1, h2⟩ := h
+  refine ⟨sleepyOccurs_view hn h0, ?_, ?_⟩ <;> simp only [HealthyLed, e1] <;> assumption
 
 theorem changesOccur_view (hn : 1 ≤ Fintype.card V) {D : K.Idx → Nat → Nat} {D' : K.Idx → Nat}
     (hD : ∀ i m, D i m = D' i) (h : Split.ChangesOccur L K M D N V hn) :
