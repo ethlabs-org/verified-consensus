@@ -1,12 +1,16 @@
 module
 public import ConsensusLeanTest.Layers.Slots.TodayRunMoves
+public import ConsensusLeanTest.Layers.Optimistic.Finality
+public import ConsensusLeanTest.Layers.Optimistic.NodesLevel
 public import ConsensusLeanTest.Layers.Check.TodayCalls
+import ConsensusLeanTest.Layers.Check.NodesPaper
 import ConsensusLeanTest.Layers.Check.TodayCallsRun
 import ConsensusLeanTest.Layers.Check.TodayCallsSign
 import ConsensusLeanTest.Layers.Check.TodayCallsStep
 import ConsensusLeanTest.Layers.Check.TodayFinalityProof
 import ConsensusLeanTest.Layers.Slots.TodayRunBlocks
 import ConsensusLeanTest.Layers.Slots.TodayRunAll
+import ConsensusLeanTest.Layers.Slots.TodayRunAssumed
 import ConsensusLeanTest.Layers.Slots.TodayRunCalls
 import ConsensusLeanTest.Layers.Slots.TodayRunEngine
 import ConsensusLeanTest.Layers.Slots.TodayRunKnown
@@ -151,22 +155,23 @@ open Classical in
   {x | ∃ k a, (simTraceAt S rho hn).SignAt (rho.ownKey u) k a ∧
     (simTraceAt S rho hn).time k = time E t ∧ x = voteOf S rho hn a}
 
-variable [Ordered S rho hn] (c W η : Time)
+variable [Ordered S rho hn] (c W η : Time) (on : Bool := false)
 
 /-- What a node knows when it looks for a block to sign for, in the state here. -/
 @[expose] def KnowsAt (u : V) (t : Nat) (K : Framed.Known (Name S rho hn)) : Prop :=
-  ∃ k ℓ i, LooksAt S rho hn (rho.ownKey u) k t ℓ ∧ (run S rho hn c W η).OwnFirst u t i ∧
-    K = ((run S rho hn c W η).within u t i).known ∧
+  ∃ k ℓ i, LooksAt S rho hn (rho.ownKey u) k t ℓ ∧ (run S rho hn c W η on).OwnFirst u t i ∧
+    K = ((run S rho hn c W η on).within u t i).known ∧
       SameKnown (rho := rho) ((simTraceAt S rho hn).state (rho.ownKey u) k) K
 
 open Classical in
 /-- **The votes for finality of a run of today's engine**, as the paper level reads them. `G` is the
 longest wait for a turn to sign, and `D` the longest way of a vote. -/
-@[expose] noncomputable def gadget (G D : Nat) : FinalityRun V (Name S rho hn) where
+@[expose] noncomputable def gadget (G D : Nat) (on : Bool := false) :
+    FinalityRun V (Name S rho hn) where
   slot := slotOf S rho hn
   votes := votesOn S rho hn
-  knows u t := if h : ∃ K, KnowsAt S rho hn c W η u t K then h.choose
-    else (run S rho hn c W η).knows u t
+  knows u t := if h : ∃ K, KnowsAt S rho hn c W η on u t K then h.choose
+    else (run S rho hn c W η on).knows u t
   turn u t := ∃ k ℓ, LooksAt S rho hn (rho.ownKey u) k t ℓ
   source := sourceAt S rho hn
   sends := sendsAt S rho hn
@@ -176,12 +181,12 @@ longest wait for a turn to sign, and `D` the longest way of a vote. -/
 
 end Defs
 
-variable {S : Setup} {rho : Run (compiled (goldilocks S)) E} {hn : 1 ≤ Fintype.card V}
+variable {S : Setup} {rho : Run (compiled (goldilocks S)) E} {hn : 1 ≤ Fintype.card V} {on : Bool}
 
 /-! ### One look at a time -/
 
 /-- **A node looks once at a time.** -/
-theorem looks_once (hc : Clean S rho) {y : Fin (Fintype.card V)} {k k' t : Nat}
+theorem looks_once (hc : Clean S rho on) {y : Fin (Fintype.card V)} {k k' t : Nat}
     {ℓ ℓ' : ACLabel (goldilocksNode (params (E := E) S hn))}
     (h : LooksAt S rho hn y k t ℓ) (h' : LooksAt S rho hn y k' t ℓ') : k = k' := by
   have hrun := simTraceAt_goldilocksRun S rho hn ⟨hc.valid, hc.signed⟩
@@ -216,7 +221,7 @@ theorem looks_once (hc : Clean S rho) {y : Fin (Fintype.card V)} {k k' t : Nat}
     ((List.getElem?_eq_getElem hl).trans hlab.symm)
   omega
 
-theorem source_iff (hc : Clean S rho) {u : V} {t : Nat} {X : Name S rho hn} :
+theorem source_iff (hc : Clean S rho on) {u : V} {t : Nat} {X : Name S rho hn} :
     sourceAt S rho hn u t = some X ↔ ∃ C k, Finds S rho hn (rho.ownKey u) k t C ∧ X = ⟨C.root⟩ := by
   classical
   constructor
@@ -242,23 +247,23 @@ theorem source_iff (hc : Clean S rho) {u : V} {t : Nat} {X : Name S rho hn} :
 variable [Ordered S rho hn] {c W η : Time} {u : V} {k t : Nat}
 
 /-- What a node knows when it looks is what the engine's node knows. -/
-theorem knows_at (hc : Clean S rho) {G D : Nat}
+theorem knows_at (hc : Clean S rho on) {G D : Nat}
     {ℓ : ACLabel (goldilocksNode (params (E := E) S hn))}
-    (h : LooksAt S rho hn (rho.ownKey u) k t ℓ) : ∃ i, (run S rho hn c W η).OwnFirst u t i ∧
-      (gadget S rho hn c W η G D).knows u t = ((run S rho hn c W η).within u t i).known ∧
+    (h : LooksAt S rho hn (rho.ownKey u) k t ℓ) : ∃ i, (run S rho hn c W η on).OwnFirst u t i ∧
+      (gadget S rho hn c W η G D on).knows u t = ((run S rho hn c W η on).within u t i).known ∧
       SameKnown (rho := rho) ((simTraceAt S rho hn).state (rho.ownKey u) k)
-        ((gadget S rho hn c W η G D).knows u t) ∧
+        ((gadget S rho hn c W η G D on).knows u t) ∧
       SameLocks c W η ((simTraceAt S rho hn).state (rho.ownKey u) k) (t + 1)
-        ((run S rho hn c W η).within u t i) := by
+        ((run S rho hn c W η on).within u t i) := by
   classical
   obtain ⟨i, hi, hK, hL⟩ := (readsAgree (startAgrees S rho hn) (callsAgree S rho hn)).signing
     c W η hc u t k ℓ h.call h.kind h.time
-  have hex : ∃ K, KnowsAt S rho hn c W η u t K := ⟨_, k, ℓ, i, h, hi, rfl, hK⟩
-  have e : (gadget S rho hn c W η G D).knows u t = hex.choose := dite_eq_left hex
+  have hex : ∃ K, KnowsAt S rho hn c W η on u t K := ⟨_, k, ℓ, i, h, hi, rfl, hK⟩
+  have e : (gadget S rho hn c W η G D on).knows u t = hex.choose := dite_eq_left hex
   obtain ⟨k', ℓ', i', h', -, -, hK'⟩ := hex.choose_spec
   obtain rfl := looks_once hc h h'
   -- both are the state of the engine's node
-  have : hex.choose = ((run S rho hn c W η).within u t i).known := by
+  have : hex.choose = ((run S rho hn c W η on).within u t i).known := by
     have same : ∀ K K' : Framed.Known (Name S rho hn), K.chains = K'.chains → K.root = K'.root →
         K.justified = K'.justified → K = K' := by
       rintro ⟨_, _, _⟩ ⟨_, _, _⟩ rfl rfl rfl
@@ -272,7 +277,7 @@ theorem knows_at (hc : Clean S rho) {G D : Nat}
 
 omit [Ordered S rho hn] in
 /-- The time of a signature is that of a step. -/
-theorem sign_time (hc : Clean S rho) {a : FG.Att (Fintype.card V)}
+theorem sign_time (hc : Clean S rho on) {a : FG.Att (Fintype.card V)}
     (hs : (simTraceAt S rho hn).SignAt (rho.ownKey u) k a) :
     ∃ t, (simTraceAt S rho hn).time k = time E t := by
   have hrun := simTraceAt_goldilocksRun S rho hn ⟨hc.valid, hc.signed⟩
@@ -289,7 +294,7 @@ theorem sign_time (hc : Clean S rho) {a : FG.Att (Fintype.card V)}
 
 omit [Ordered S rho hn] in
 /-- What a node finds, it has, and the state of the block's entry is that of its store. -/
-private theorem finds_held (hc : Clean S rho) {y : Fin (Fintype.card V)}
+private theorem finds_held (hc : Clean S rho on) {y : Fin (Fintype.card V)}
     {C : Blk (params (E := E) S hn)} (h : Finds S rho hn y k t C) :
     C ∈ ((simTraceAt S rho hn).state y k).fg.tree ∧
       ((simTraceAt S rho hn).state y k).fg.σ
@@ -308,7 +313,7 @@ private theorem finds_held (hc : Clean S rho) {y : Fin (Fintype.card V)}
 
 omit [Ordered S rho hn] in
 /-- **When a node finds a block, it signs for it** right then, or its record refuses. -/
-private theorem finds_attests (hc : Clean S rho) {y : Fin (Fintype.card V)}
+private theorem finds_attests (hc : Clean S rho on) {y : Fin (Fintype.card V)}
     {C : Blk (params (E := E) S hn)} (h : Finds S rho hn y k t C) :
     ∃ s, (simTraceAt S rho hn).CallAt y (k + 1) (.fg (.attest C s)) ∧
       (simTraceAt S rho hn).time (k + 1) = time E t ∧
@@ -345,7 +350,7 @@ private theorem finds_attests (hc : Clean S rho) {y : Fin (Fintype.card V)}
 
 /-- **What a signature names**: the height of the block that the node has found, and the block with
 which its chain came there. -/
-private theorem sign_names (hc : Clean S rho) (hV : (text S rho hn).Valid)
+private theorem sign_names (hc : Clean S rho on) (hV : (text S rho hn).Valid)
     {a : FG.Att (Fintype.card V)} (hs : (simTraceAt S rho hn).SignAt (rho.ownKey u) k a)
     (ht : (simTraceAt S rho hn).time k = time E t) :
     ∃ C j, k = j + 1 ∧ Finds S rho hn (rho.ownKey u) j t C ∧
@@ -378,7 +383,7 @@ private theorem sign_names (hc : Clean S rho) (hV : (text S rho hn).Valid)
 
 omit [Ordered S rho hn] in
 /-- What a validator has signed before cut `k`, in its record. -/
-private theorem recorded (hc : Clean S rho) {y : Fin (Fintype.card V)}
+private theorem recorded (hc : Clean S rho on) {y : Fin (Fintype.card V)}
     (hk : (simTraceAt S rho hn).IsCall y k) (h r : Nat) :
     (((simTraceAt S rho hn).state y k).record.target h = some r ∨
         r ∈ ((simTraceAt S rho hn).state y k).record.timeout h →
@@ -397,7 +402,7 @@ private theorem recorded (hc : Clean S rho) {y : Fin (Fintype.card V)}
 
 omit [Ordered S rho hn] in
 /-- What was signed before the cut that follows a look was signed at an earlier time. -/
-private theorem earlier (hc : Clean S rho) {j : Nat} {C : Blk (params (E := E) S hn)}
+private theorem earlier (hc : Clean S rho on) {j : Nat} {C : Blk (params (E := E) S hn)}
     {b : FG.Att (Fintype.card V)} (hF : Finds S rho hn (rho.ownKey u) k t C) (hj : j < k + 1)
     (hb : (simTraceAt S rho hn).SignAt (rho.ownKey u) j b) :
     ∃ t' < t, voteOf S rho hn b ∈ sendsAt S rho hn u t' := by
@@ -427,7 +432,7 @@ private theorem pair_iff' {b : Name S rho hn} {h : Nat} {J : Name S rho hn} :
   · simp [h0]
 
 /-- A pair that is to be finalized was justified by a block on the chain. -/
-private theorem pending_below (hc : Clean S rho) {y : Fin (Fintype.card V)}
+private theorem pending_below (hc : Clean S rho on) {y : Fin (Fintype.card V)}
     {C : Blk (params (E := E) S hn)} (hF : Finds S rho hn y k t C) {T : Nat}
     (hT : T = (chain S rho hn ⟨C.root⟩).Th) {Λ : FG.Record} {h : Nat} {J : Name S rho hn}
     (hp : Λ.finalityPair (chain S rho hn ⟨T⟩) = some (h, J.root)) :
@@ -473,42 +478,69 @@ private theorem vote_final {a : FG.Att (Fintype.card V)} {h : Nat} {F : Name S r
     exact hq
   · exact fun h => ⟨_, h, rfl⟩
 
-/-- The paper level of the run of nodes. -/
-noncomputable abbrev paperParts (S : Setup) (rho : Run (compiled (goldilocks S)) E)
-    (hn : 1 ≤ Fintype.card V) [Ordered S rho hn] (c W η : Time) :
-    Chain.Parts V (Name S rho hn) :=
-  Today.goldilocks S.k S.c (fun s => ↑((today S rho c W η).committee s)) (text S rho hn).rank
-    (fun v t => ((run S rho hn c W η).knows v t).limits (text S rho hn).record)
-    (run S rho hn c W η).paper.domain
+/-- **The locks of the run of nodes, for signing**, with either setting of the switch. -/
+@[expose] noncomputable def locksOf : (on : Bool) → TodayCalls.Run (protocol S rho hn c W η on) →
+    SignerLocks V (Name S rho hn)
+  | false, r => signerLocks S.k S.c (fun s => ↑((today S rho c W η).committee s))
+      (text S rho hn).rank (text S rho hn).record r.knows r.paper
+  | true, r => Optimistic.signerLocks S.k S.c (fun s => ↑((today S rho c W η).committee s))
+      (text S rho hn).rank (text S rho hn).record r.knows (Optimistic.writes r) r.paper
+
+/-- A lock on a block is one on those below. -/
+private theorem holds_below : ∀ {on : Bool} {r : TodayCalls.Run (protocol S rho hn c W η on)}
+    {t : Nat} {X Y : Name S rho hn}, X ≤ Y → (locksOf on r).holds u t Y →
+      (locksOf on r).holds u t X
+  | false, _, _, _, _, h, ⟨h1, L, h2, h3⟩ => ⟨h1, L, h2, h.trans h3⟩
+  | true, _, _, _, _, h, .inl ⟨h1, L, h2, h3⟩ => .inl ⟨h1, L, h2, h.trans h3⟩
+  | true, _, _, _, _, h, .inr ⟨h1, L, h2, h3⟩ => .inr ⟨h1, L, h2, h.trans h3⟩
+
+/-- **A lock that a node may sign with it has held on paper.** -/
+private theorem holds_sign (hc : Clean S rho on) (hW : 4 * E.ΔAC ≤ W)
+    (hf : (run S rho hn c W η on).Follows) {i : Nat}
+    (ho : (run S rho hn c W η on).OwnFirst u t i) {L : Chain.Lock (Name S rho hn)}
+    (hL : L ∈ (protocol S rho hn c W η on).keeper.holds
+      ((run S rho hn c W η on).within u t i).locks (t / 4)) :
+    ∃ t' ≤ t, (locksOf on (run S rho hn c W η on)).holds u t' L.block := by
+  obtain ⟨q, hq, hl⟩ := hL
+  cases on with
+  | false =>
+    obtain ⟨L', h4, h5, h6⟩ := TodayCalls.low_within u t i (q, L) hq
+    obtain ⟨t', h7, h8, Z, hZ, h9⟩ := TodayCalls.holds_lock hf
+      (params (E := E) S hn).two_le_k (params (E := E) S hn).two_le_c (u := u) (t := t)
+        (L := L') ⟨q, h4, h6 ▸ hl⟩
+    exact ⟨t', h7, h8, Z, hZ, h5.trans h9⟩
+  | true =>
+    exact Optimistic.Link.held_sign hf (assumed hc hW) (params (E := E) S hn).two_le_k
+      (params (E := E) S hn).two_le_c ho _ hq hl
 
 /-- **Honest validators of today's engine sign by the rules** of the paper level, on any
 network. -/
-theorem signedByRules (hc : Clean S rho) (hV : (text S rho hn).Valid)
-    (hf : (run S rho hn c W η).Follows) (G D : Nat) :
-    SignedByRules (paperParts S rho hn c W η) (run S rho hn c W η).paper (text S rho hn).record
-      (text S rho hn).justified (run S rho hn c W η).knows (run S rho hn c W η).honest
-        (gadget S rho hn c W η G D) := by
+theorem signedByRules (hc : Clean S rho on) (hV : (text S rho hn).Valid) (hW : 4 * E.ΔAC ≤ W)
+    (hf : (run S rho hn c W η on).Follows) (G D : Nat) :
+    SignedByRules (locksOf on (run S rho hn c W η on)) (run S rho hn c W η on).paper
+      (text S rho hn).record (text S rho hn).justified (run S rho hn c W η on).knows
+        (run S rho hn c W η on).honest (gadget S rho hn c W η G D on) := by
   classical
   have hrun := simTraceAt_goldilocksRun S rho hn ⟨hc.valid, hc.signed⟩
   -- what a node knows when it signs is a state between this time and the next
-  have known : ∀ u t, ∃ m : TodayCalls.State (protocol S rho hn c W η),
-      (gadget S rho hn c W η G D).knows u t = m.known ∧ TodayCalls.Sane (text S rho hn) m.known ∧
-      TodayCalls.Grows ((run S rho hn c W η).knows u t) m.known ∧
-        TodayCalls.Grows m.known ((run S rho hn c W η).knows u (t + 1)) := by
+  have known : ∀ u t, ∃ m : TodayCalls.State (protocol S rho hn c W η on),
+      (gadget S rho hn c W η G D on).knows u t = m.known ∧ TodayCalls.Sane (text S rho hn) m.known ∧
+      TodayCalls.Grows ((run S rho hn c W η on).knows u t) m.known ∧
+        TodayCalls.Grows m.known ((run S rho hn c W η on).knows u (t + 1)) := by
     intro u t
-    by_cases h : ∃ K, KnowsAt S rho hn c W η u t K
+    by_cases h : ∃ K, KnowsAt S rho hn c W η on u t K
     · obtain ⟨k, ℓ, i, h1, h2, h3, -⟩ := h.choose_spec
       obtain ⟨g1, g2⟩ := TodayCalls.own_known hf h2
       exact ⟨_, (dite_eq_left h).trans h3,
-        ((TodayCalls.fine (r := run S rho hn c W η) u t).2 i).sane, g1, g2⟩
-    · refine ⟨(run S rho hn c W η).at u t, dite_eq_right h,
-        (TodayCalls.at_fine (r := run S rho hn c W η) u t).sane,
+        ((TodayCalls.fine (r := run S rho hn c W η on) u t).2 i).sane, g1, g2⟩
+    · refine ⟨(run S rho hn c W η on).at u t, dite_eq_right h,
+        (TodayCalls.at_fine (r := run S rho hn c W η on) u t).sane,
         .refl _, (TodayCalls.at_later hf u (Nat.le_succ t)).2⟩
   -- where a signature comes from
   have names : ∀ {u t x}, x ∈ sendsAt S rho hn u t → ∃ k a,
       (simTraceAt S rho hn).SignAt (rho.ownKey u) k a ∧
         (simTraceAt S rho hn).time k = time E t ∧ x = voteOf S rho hn a := fun hx => hx
-  have M := moves hc hV (e := gadget S rho hn c W η G D) rfl rfl rfl
+  have M := moves hc hV (e := gadget S rho hn c W η G D on) rfl rfl rfl
   constructor
   · intro u t
     obtain ⟨m, e, -, g1, g2⟩ := known u t
@@ -564,12 +596,9 @@ theorem signedByRules (hc : Clean S rho) (hV : (text S rho hn).Valid)
       (source_iff hc).2 ⟨C, j, hF, rfl⟩, h1, h2, ?_⟩
     obtain ⟨-, i, hi, Y, hY, -, hle⟩ := hf.signed u hu t (a.h, ⟨a.T⟩) ⟨_, a, hs, ht, rfl⟩
     have hTY : (⟨a.T⟩ : Name S rho hn) ≤ Y := hle.1.1
-    rcases hY with ⟨L, ⟨q, hq, hl⟩, hYL⟩ | rfl
-    · obtain ⟨L', h4, h5, h6⟩ := TodayCalls.low_within u t i (q, L) hq
-      obtain ⟨t', h7, h8, Z, hZ, h9⟩ := TodayCalls.holds_lock hf
-        (params (E := E) S hn).two_le_k (params (E := E) S hn).two_le_c (u := u) (t := t)
-          (L := L') ⟨q, h4, h6 ▸ hl⟩
-      exact .inl ⟨t', h7, h8, Z, hZ, hTY.trans (hYL.trans (h5.trans h9))⟩
+    rcases hY with ⟨L, hL, hYL⟩ | rfl
+    · obtain ⟨t', h4, h5⟩ := holds_sign hc hW hf hi hL
+      exact .inl ⟨t', h4, holds_below (hTY.trans hYL) h5⟩
     · exact .inr (hTY.trans (TodayCalls.own_known hf hi).2.2)
   · -- a timeout is a second vote
     rintro u - t _ ⟨k, a, hs, ht, rfl⟩ hto

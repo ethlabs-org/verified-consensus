@@ -157,16 +157,22 @@ theorem renewal_from {H a : Nat} (hf : r.Follows) (hk : 2 ≤ k) (hc : 2 ≤ c) 
   · have h1 : Quickly (writes r) (t / 4) w.block := ⟨v, w, hw, le_rfl⟩
     exact ⟨t / 4, w.block, Setting.Renewal.mono ⟨hH.trans_le (grows _ _ hle), Or.inr h1, Or.inr ⟨rfl, h1⟩⟩ (by omega)⟩
 
+/-- **A renewed run of nodes, read on paper**: what recovery starts from there, and the block that renews the chain. The lock on it may
+be gone by the next full delay, so this is not `Today.Renewed`. -/
+theorem renewed_paper {g H a : Nat} (hk : 2 ≤ k) (hc : 2 ≤ c) (hx : x.Valid) (h : r.Follows) (ha : Assumed r committee finals) (hq : 3 * r.honestᶜ.ncard < 2 * Nat.card V)
+    (few : ∀ s ≥ g, 2 * (r.others s).ncard < (committee s).ncard) (hfew : 3 * {v | x.record.Offends v}.ncard < Nat.card V) (hren : NodesRenewed r g H a) :
+    Setting k c g H committee x.rank r.paper x.record x.justified r.knows r.honest (writes r) ∧ ∃ j N, Setting.Renewal H k committee r.paper x.record (writes r) a j N := by
+  obtain ⟨runs, -, -⟩ := quickNodesRun V B k c committee x r finals hk hc hx h ha hq
+  refine ⟨⟨runs, given_from runs (fun s => by have := ha.many s; omega) few, hfew, fun s hs v hv i h1 h2 => (hren.stayed s hs v (hv.resolve_right fun h => absurd h.1 (by decide)) i h1 h2).imp_right fun h => ⟨rfl, h⟩, fun v b hb => hren.old v b ?_⟩,
+    renewal_from h hk hc runs.tied.grows hren.raised⟩
+  change b ∈ (r.at v (4 * g + 2)).known.chains at hb
+  rwa [at_id (by omega)] at hb
+
 /-- **After a renewal.** Only locks above height `H` matter then, and low blocks go with the block of the renewal. -/
 theorem sure_renewed {g H a : Nat} (hk : 2 ≤ k) (hc : 2 ≤ c) (hx : x.Valid) (h : r.Follows) (ha : Assumed r committee finals) (hq : 3 * r.honestᶜ.ncard < 2 * Nat.card V)
     (few : ∀ s ≥ g, 2 * (r.others s).ncard < (committee s).ncard) (hfew : 3 * {v | x.record.Offends v}.ncard < Nat.card V) (hren : NodesRenewed r g H a) : Sure r 1 a (a + 1) g ∧ (Oc r).good a := by
-  obtain ⟨runs, ref, -⟩ := quickNodesRun V B k c committee x r finals hk hc hx h ha hq
-  have old : ∀ v, ∀ b ∈ r.paper.has v (4 * g + 2), x.record.height b ≤ H := fun v b hb => hren.old v b (by
-    change b ∈ (r.at v (4 * g + 2)).known.chains at hb
-    rwa [at_id (by omega)] at hb)
-  have S : Setting k c g H committee x.rank r.paper x.record x.justified r.knows r.honest (writes r) :=
-    ⟨runs, given_from runs (fun s => by have := ha.many s; omega) few, hfew, fun s hs v hv i h1 h2 => (hren.stayed s hs v (hv.resolve_right fun h => absurd h.1 (by decide)) i h1 h2).imp_right fun h => ⟨rfl, h⟩, old⟩
-  obtain ⟨j, N, hN⟩ := renewal_from h hk hc runs.tied.grows hren.raised
+  obtain ⟨S, j, N, hN⟩ := renewed_paper hk hc hx h ha hq few hfew hren
+  have runs := S.runs
   have G := S.given
   have D := S.rounds_renewal hN hren.good
   have hgj := S.age hN.high hN.firm

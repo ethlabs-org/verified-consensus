@@ -104,6 +104,16 @@ theorem result_eq (h : r.Follows) {v : V} {s : Nat} (hu : v ∈ r.upTo s 6) : r.
   rw [e0, h3, ← a1, ← a2, ← a3]
   rfl
 
+/-- New locks of a count bind the next vote too. -/
+theorem count_binds {s : Nat} {st : LockState B} {S : Stock B} {l : Limits B} (R : Rel k s st.locks S) (hk : 2 ≤ k) (hc : 2 ≤ c) {n : Note V B} :
+    ∀ M ∈ (La k c committee).writes s (st.past s n) {L | ∃ i < s, (i, L) ∈ live st l (s + 1)}, s + 2 ≤ M.last :=
+  writes_bind hk hc (by
+    rintro L ⟨i, hi, hL⟩
+    have h1 := ((R.trimmed l).tags _ hL).2
+    obtain ⟨M', -, h3, e'⟩ := hL
+    obtain rfl : L = _ := e'
+    exact ⟨h3, h1.trans (by dsimp only; omega)⟩)
+
 /-- What a count with a result `R` leaves: the live locks, trimmed, and new ones below `R`, which bind the next vote too. -/
 theorem count_from [Finite V] (h : r.Follows) (hk : 2 ≤ k) (hc : 2 ≤ c) {v : V} {s : Nat} (hu : v ∈ r.upTo s 6) {R : B} (hR : r.paper.result v s = some R) :
     let old := live (lks (r.within v (4 * s + 5) (len r v (4 * s + 5)))) (lim r v (4 * s + 6)) (s + 1)
@@ -117,12 +127,7 @@ theorem count_from [Finite V] (h : r.Follows) (hk : 2 ≤ k) (hc : 2 ≤ c) {v :
   rintro y (hy | ⟨-, L, ⟨⟨M, hM, rfl⟩, -⟩, e⟩)
   · exact Or.inl hy
   refine Or.inr ?_
-  have h2 := writes_bind hk hc (by
-    rintro L ⟨i, hi, hL⟩
-    have h1 := ((Rl.trimmed (lim r v (4 * s + 6))).tags _ hL).2
-    obtain ⟨M', -, h3, e'⟩ := hL
-    obtain rfl : L = _ := e'
-    exact ⟨h3, h1.trans (by dsimp only; omega)⟩) M hM
+  have h2 := count_binds Rl hk hc M hM
   obtain ⟨R', h3, h4⟩ := (sound_ok (B := B) (k := k) (c := c) (committee := committee)).rests s _ _ M hM h2
   obtain rfl : R = R' := by
     have : (LockState.past (lks (r.within v (4 * s + 5) (len r v (4 * s + 5)))) s (r.paper.notes v s) s le_rfl).result = some R := by
@@ -242,23 +247,23 @@ theorem follows [Finite V] (hx : x.Valid) (h : r.Follows) (hk : 1 ≤ k) : r.pap
 
 /-! ### What honest validators sign -/
 
-/-- Somebody held a lock on `T` by time `t`, on paper. -/
-def Held (r : TodayCalls.Run (nodes k c committee x)) (t : Nat) (T : B) : Prop := ∃ t' ≤ t, ∃ w, (writes r).locked (Pq r) r.paper w t' T
-theorem Held.mono {t t' : Nat} {T T' : B} (h : Held r t T) (ht : t ≤ t') (hT : T' ≤ T) : Held r t' T' := by
-  obtain ⟨a, h1, w, ⟨h2, X, h3, h4⟩ | ⟨h2, y, h3, h4⟩⟩ := h
-  · exact ⟨a, h1.trans ht, w, Or.inl ⟨h2, X, h3, hT.trans h4⟩⟩
-  · exact ⟨a, h1.trans ht, w, Or.inr ⟨h2, y, h3, hT.trans h4⟩⟩
-theorem held_stock {v : V} {s : Nat} {L : Lock B} (h : L ∈ (stk r v s).all) : Held r (4 * s + 2) L.block :=
-  ⟨_, le_rfl, v, Or.inl ⟨by omega, L.block, by rw [show (4 * s + 2 - 2) / 4 = s by omega]; exact ⟨L, h, rfl⟩, le_rfl⟩⟩
-theorem held_write {v : V} {s : Nat} {w : Write V B} (h : w ∈ (writes r).all v (s + 1)) : Held r (4 * s + 5) w.block :=
-  ⟨_, le_rfl, v, Or.inr ⟨by omega, w, by rw [show (4 * s + 5 - 1) / 4 = s + 1 by omega]; exact h, le_rfl⟩⟩
-theorem held_from {v : V} {s : Nat} {n : TodayCalls.State (nodes k c committee x)} (h : From r v s n) {y : Nat × Lock B} (hy : y ∈ (lks n).locks) (hl : s < y.2.last) : Held r (4 * s + 5) y.2.block := by
+/-- Node `u` held a lock on `T` by time `t`, on paper. -/
+def Held (r : TodayCalls.Run (nodes k c committee x)) (u : V) (t : Nat) (T : B) : Prop := ∃ t' ≤ t, (writes r).locked (Pq r) r.paper u t' T
+theorem Held.mono {u : V} {t t' : Nat} {T T' : B} (h : Held r u t T) (ht : t ≤ t') (hT : T' ≤ T) : Held r u t' T' := by
+  obtain ⟨a, h1, ⟨h2, X, h3, h4⟩ | ⟨h2, y, h3, h4⟩⟩ := h
+  · exact ⟨a, h1.trans ht, Or.inl ⟨h2, X, h3, hT.trans h4⟩⟩
+  · exact ⟨a, h1.trans ht, Or.inr ⟨h2, y, h3, hT.trans h4⟩⟩
+theorem held_stock {v : V} {s : Nat} {L : Lock B} (h : L ∈ (stk r v s).all) : Held r v (4 * s + 2) L.block :=
+  ⟨_, le_rfl, Or.inl ⟨by omega, L.block, by rw [show (4 * s + 2 - 2) / 4 = s by omega]; exact ⟨L, h, rfl⟩, le_rfl⟩⟩
+theorem held_write {v : V} {s : Nat} {w : Write V B} (h : w ∈ (writes r).all v (s + 1)) : Held r v (4 * s + 5) w.block :=
+  ⟨_, le_rfl, Or.inr ⟨by omega, w, by rw [show (4 * s + 5 - 1) / 4 = s + 1 by omega]; exact h, le_rfl⟩⟩
+theorem held_from {v : V} {s : Nat} {n : TodayCalls.State (nodes k c committee x)} (h : From r v s n) {y : Nat × Lock B} (hy : y ∈ (lks n).locks) (hl : s < y.2.last) : Held r v (4 * s + 5) y.2.block := by
   rcases h y hy hl with ⟨L, h1, h2⟩ | ⟨w, h1, h2⟩
   · exact (held_stock h1).mono (by omega) h2
   · exact (held_write h1).mono le_rfl h2
 
 /-- Two delays into a slot, also a lock that binds until this slot only was held on paper. -/
-theorem held_two [Finite V] (h : r.Follows) (hk : 2 ≤ k) (hc : 2 ≤ c) (u : V) (s : Nat) : ∀ y ∈ (lk r u (4 * s + 2)).locks, s ≤ y.2.last → Held r (4 * s + 2) y.2.block := by
+theorem held_two [Finite V] (h : r.Follows) (hk : 2 ≤ k) (hc : 2 ≤ c) (u : V) (s : Nat) : ∀ y ∈ (lk r u (4 * s + 2)).locks, s ≤ y.2.last → Held r u (4 * s + 2) y.2.block := by
   intro y hy hl
   rcases hl.lt_or_eq with hl | hl
   · obtain ⟨L, h1, h2⟩ := from_start h (by omega) u s y hy hl
@@ -266,7 +271,7 @@ theorem held_two [Finite V] (h : r.Follows) (hk : 2 ≤ k) (hc : 2 ≤ c) (u : V
   rcases s with _ | s
   · rw [(lk_first u _ le_rfl).1] at hy; exact hy.elim
   have F := (slot_from h (by omega) u s).2.2 (len r u (4 * s + 5))
-  have same : (lk r u (4 * s + 6)).locks = (lks (r.within u (4 * s + 5) (len r u (4 * s + 5)))).locks → Held r (4 * (s + 1) + 2) y.2.block := fun e =>
+  have same : (lk r u (4 * s + 6)).locks = (lks (r.within u (4 * s + 5) (len r u (4 * s + 5)))).locks → Held r u (4 * (s + 1) + 2) y.2.block := fun e =>
     (held_from F (y := y) (by rw [← e]; exact hy) (by omega)).mono (by omega) le_rfl
   by_cases hu : u ∈ r.upTo s 6
   · rcases h0 : r.paper.result u s with _ | R
@@ -307,7 +312,7 @@ theorem own_none {finals : V → Nat → Set (Nat × B)} (ha : Assumed r committ
 
 /-- **A lock that a node may sign with was held on paper.** -/
 theorem held_sign [Finite V] {finals : V → Nat → Set (Nat × B)} (h : r.Follows) (ha : Assumed r committee finals) (hk : 2 ≤ k) (hc : 2 ≤ c) {u : V} {t i : Nat} (ho : r.OwnFirst u t i) :
-    ∀ y ∈ (lks (r.within u t i)).locks, t / 4 ≤ y.2.last → Held r t y.2.block := by
+    ∀ y ∈ (lks (r.within u t i)).locks, t / 4 ≤ y.2.last → Held r u t y.2.block := by
   rw [within_min]
   have ho : r.OwnFirst u t (min i (len r u t)) := fun a ha => ho a (List.take_subset_take_left _ (Nat.min_le_left ..) ha)
   have hi := Nat.min_le_right i (len r u t)
@@ -355,7 +360,7 @@ theorem held_sign [Finite V] {finals : V → Nat → Set (Nat × B)} (h : r.Foll
 /-- **An honest validator votes to leave a height with a block below a lock of the chain**, of this
 time or before. If it signs for its root, honest votes for the root are older still. -/
 theorem signed_at [Finite V] {finals : V → Nat → Set (Nat × B)} (hx : x.Valid) (h : r.Follows) (ha : Assumed r committee finals) (hk : 2 ≤ k) (hc : 2 ≤ c) (hq : 3 * r.honestᶜ.ncard < 2 * Nat.card V) :
-    ∀ t, ∀ u ∈ r.honest, ∀ e T, (e, T) ∈ r.signs u t → Held r t T ∨ T ≤ ⊥ := by
+    ∀ t, ∀ u ∈ r.honest, ∀ e T, (e, T) ∈ r.signs u t → (∃ w, Held r w t T) ∨ T ≤ ⊥ := by
   intro t
   induction t using Nat.strong_induction_on with
   | _ t ih =>
@@ -363,7 +368,7 @@ theorem signed_at [Finite V] {finals : V → Nat → Set (Nat × B)} (hx : x.Val
     obtain ⟨-, i₀, ho, C, h1, -, h2⟩ := h.signed u hu t _ hs
     have hT : T ≤ C := h2.1.1
     rcases h1 with ⟨L, ⟨i, hL, hl⟩, h3⟩ | rfl
-    · exact Or.inl ((held_sign h ha hk hc ho (i, L) hL hl).mono le_rfl (hT.trans h3))
+    · exact Or.inl ⟨u, (held_sign h ha hk hc ho (i, L) hL hl).mono le_rfl (hT.trans h3)⟩
     have hsane : Sane x (r.within u t i₀).known := ((fine (r := r) u t).2 i₀).sane
     rcases hsane.root with h0 | ⟨b, hb, e', hf⟩
     · exact Or.inr (hT.trans h0.le)
@@ -371,7 +376,7 @@ theorem signed_at [Finite V] {finals : V → Nat → Set (Nat × B)} (hx : x.Val
     rcases signing_blocks ho hb with rfl | ⟨τ, h3, h4⟩
     · rw [hx.genesis.1] at hs'; exact hs'.elim
     obtain ⟨t₂, h5, h6⟩ := h.unforged u τ b h4 u' hu' _ hs'
-    exact (ih t₂ (by omega) u' hu' _ _ h6).imp (fun h7 => h7.mono (by omega) hT) hT.trans
+    exact (ih t₂ (by omega) u' hu' _ _ h6).imp (fun ⟨w, h7⟩ => ⟨w, h7.mono (by omega) hT⟩) hT.trans
 
 /-- What honest validators sign is on a chain only later. -/
 theorem before_block [Finite V] {finals : V → Nat → Set (Nat × B)} (hx : x.Valid) (h : r.Follows) (ha : Assumed r committee finals) (hk : 2 ≤ k) (hc : 2 ≤ c) (hq : 3 * r.honestᶜ.ncard < 2 * Nat.card V)
@@ -380,7 +385,7 @@ theorem before_block [Finite V] {finals : V → Nat → Set (Nat × B)} (hx : x.
   rcases hb with rfl | ⟨τ, h1, h2⟩
   · rw [hx.genesis.1] at hl; exact hl.elim
   obtain ⟨t₂, h3, h4⟩ := h.unforged v τ b h2 u hu _ hl
-  rcases signed_at hx h ha hk hc hq t₂ u hu _ _ h4 with ⟨t', a, w, h5⟩ | h5
+  rcases signed_at hx h ha hk hc hq t₂ u hu _ _ h4 with ⟨w, t', a, h5⟩ | h5
   · exact ⟨t', by omega, w, Or.inl h5⟩
   · exact ⟨0, by omega, u, Or.inr (h5.trans bot_le)⟩
 

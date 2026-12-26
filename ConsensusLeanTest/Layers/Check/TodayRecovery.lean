@@ -50,6 +50,57 @@ theorem maj_meets {V B : Type} [PartialOrder B] [OrderBot B] {P : Parts V B} {r 
     omega
   exact h.tree _ _ _ (hC x hx) (hXY.trans ((genuine_of h h6 (hES hY)).2 hx).le)
 
+/-! ## Finality on one chain -/
+
+section
+variable {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {f : Record V B} (hf : f.Rules (twoThirds V B))
+include hf
+
+/-- A finalized block is on every chain that has left its height, if few offend. -/
+theorem final_below (few : 3 * {v | f.Offends v}.ncard < Nat.card V) {b h F d} (hb : f.final b = some (h, F)) (hd : h < f.height d) : F ≤ d ∧ f.height F = h := by
+  obtain ⟨h3, h4, h5, -, h6⟩ := hf.finalize b h F hb
+  obtain ⟨T, hT, hhT, hq⟩ := hf.leave d h h3 hd
+  suffices e : F = T from e ▸ ⟨hT, hhT⟩
+  by_contra hne
+  have h7 := Set.ncard_union_add_ncard_inter {x | (x, h, F) ∈ f.finalizing b} {x | (x, h, T) ∈ f.leaving d}
+  have h8 := Set.ncard_le_ncard (s := {x | (x, h, F) ∈ f.finalizing b} ∩ {x | (x, h, T) ∈ f.leaving d}) (t := {v | f.Offends v})
+    (fun x hx => ⟨b, d, h, _, T, hne, hx.1, hx.2⟩) (Set.toFinite _)
+  have h9 := Set.ncard_le_ncard (Set.subset_univ ({x | (x, h, F) ∈ f.finalizing b} ∪ {x | (x, h, T) ∈ f.leaving d})) (Set.toFinite _)
+  rw [Set.ncard_univ] at h9
+  unfold Record.Passed twoThirds at h6 hq
+  omega
+
+/-- **Finality lets a node cross** a block that extends its root, also among the blocks of `D` only, if each block with which a chain that the
+node knows left a height as great as that of `C` is on one chain with `C`, and in `D`. `N` is what the node knows. -/
+theorem crosses_if {justified : B → Option (Nat × B)} (grows : ∀ a b, a ≤ b → f.height a ≤ f.height b)
+    (justifies : ∀ b h J, justified b = some (h, J) → J ≤ b ∧ f.height J = h ∧ Record.Passed (twoThirds V B) (f.leaving b) (h, J)) {C : B} {D : Set B} {N : Known B} (fin : N.chains.Finite)
+    (below : ∀ b ∈ N.chains, ∀ a ≤ b, a ∈ N.chains) (pair : ∀ p, N.justified = some p → ∃ b ∈ N.chains, justified b = some p) (hr : N.root ≤ C) (hk : C ∈ N.chains) (hD : C ∈ D)
+    (up : ∀ {b T}, b ∈ N.chains → f.height C ≤ f.height T → Record.Passed (twoThirds V B) (f.leaving b) (f.height T, T) → ¬ T ≤ C → T ∈ D ∧ C ≤ T) : C ∈ ((N.limits f).inside D).cross := by
+  suffices h : ∃ W ∈ (N.limits f).stop, W ∈ D ∧ C ≤ W from ⟨hr, let ⟨W, h1, h2, h3⟩ := h; ⟨W, ⟨h1, fun _ => h2⟩, h3⟩⟩
+  obtain ⟨d, hd, hmax⟩ := Set.exists_max_image _ f.height fin ⟨_, hk⟩
+  -- such a block is a place to stop, or the justified one is
+  have stop : ∀ T ∈ N.chains, C ≤ T → T ∈ D → f.height d ≤ f.height T + 1 → ∃ W ∈ (N.limits f).stop, W ∈ D ∧ C ≤ W := by
+    intro T hT hCT hTD hh
+    have all : ∀ c' ∈ N.chains, f.height c' ≤ f.height T + 1 := fun c' hc' => (hmax c' hc').trans hh
+    by_cases hJ : ∀ J, N.justified = some (f.height T, J) → J ≤ T
+    · exact ⟨T, ⟨hT, hr.trans hCT, Or.inr ⟨all, hJ⟩⟩, hTD, hCT⟩
+    · push Not at hJ
+      obtain ⟨J, hJ, hn⟩ := hJ
+      obtain ⟨b, hb, hbJ⟩ := pair _ hJ
+      obtain ⟨hJb, hhJ, hq⟩ := justifies b _ J hbJ
+      have := grows _ _ hCT
+      obtain ⟨hJD, hCJ⟩ := up hb (by omega) (hhJ ▸ hq) fun h3 => hn (h3.trans hCT)
+      refine ⟨J, ⟨below b hb J hJb, hr.trans hCJ, Or.inr ⟨fun c' hc' => hhJ ▸ all c' hc', fun J' hJ' => ?_⟩⟩, hJD, hCJ⟩
+      rw [hhJ, hJ] at hJ'
+      exact (Prod.mk.inj (Option.some.inj hJ')).2.ge
+  by_cases hh : f.height d ≤ f.height C + 1
+  · exact stop C hk le_rfl hD hh
+  · -- the block with which the highest chain left the height before
+    obtain ⟨T, hT, hhT, hq⟩ := hf.leave d (f.height d - 1) (by omega) (by omega)
+    obtain ⟨hTD, hCT⟩ := up hd (by omega) (hhT.symm ▸ hq) fun h3 => by have := grows _ _ h3; omega
+    exact stop T (below d hd T hT) hCT hTD (by omega)
+end
+
 /-! ## Firm blocks -/
 
 section Core
@@ -106,20 +157,8 @@ theorem written {v t X} (hX : X ∈ r.mayBind (goldilocks k c committee rank (fu
     exact ⟨j, h1, by omega, Firm.down h3 ⟨v, R, hR, hM, Or.inl h8⟩⟩
 
 /-- A finalized block is on every chain that has left its height. -/
-theorem final_on {b h F d} (hb : f.final b = some (h, F)) (hd : h < f.height d) : F ≤ d ∧ f.height F = h := by
-  have hf := S.runs.finality
-  obtain ⟨h3, h4, h5, -, h6⟩ := hf.finalize b h F hb
-  obtain ⟨T, hT, hhT, hq⟩ := hf.leave d h h3 hd
-  suffices e : F = T from e ▸ ⟨hT, hhT⟩
-  by_contra hne
-  have h7 := Set.ncard_union_add_ncard_inter {x | (x, h, F) ∈ f.finalizing b} {x | (x, h, T) ∈ f.leaving d}
-  have h8 := Set.ncard_le_ncard (s := {x | (x, h, F) ∈ f.finalizing b} ∩ {x | (x, h, T) ∈ f.leaving d}) (t := {v | f.Offends v})
-    (fun x hx => ⟨b, d, h, _, T, hne, hx.1, hx.2⟩) (Set.toFinite _)
-  have h9 := Set.ncard_le_ncard (Set.subset_univ ({x | (x, h, F) ∈ f.finalizing b} ∪ {x | (x, h, T) ∈ f.leaving d})) (Set.toFinite _)
-  rw [Set.ncard_univ] at h9
-  have := S.few
-  unfold Record.Passed twoThirds at h6 hq
-  omega
+theorem final_on {b h F d} (hb : f.final b = some (h, F)) (hd : h < f.height d) : F ≤ d ∧ f.height F = h :=
+  final_below S.runs.finality S.few hb hd
 
 /-- What a result extends has a majority at this node. -/
 theorem found_has {i y X R} (hR : r.result y i = some R) (hX : X ≤ R) :
@@ -183,34 +222,9 @@ the blocks of `D` only, if `C` is one of them and so is all that everybody voted
 theorem crosses {i w t C} {D : Set B} {N : Known B} (hF : (fun s : Nat => ∀ j < s, ∀ X, H < f.height X → Firm k committee r j X → (Outcome.AllVoteFor (Run.outcome r (goldilocks k c committee rank (fun (v : V) (t : Nat) => (K v t).limits f) (Run.domain r)))) s X) i) (ht : t ≤ 4 * (i + 1) + 2) (sub : N.chains ⊆ r.has w t) (below : ∀ b ∈ N.chains, ∀ a ≤ b, a ∈ N.chains)
     (pair : ∀ p, N.justified = some p → ∃ b ∈ N.chains, justified b = some p) (hr : N.root ≤ C) (hk : C ∈ N.chains) (hC : H < f.height C) (h1 : ∀ X, (Outcome.AllVoteFor (Run.outcome r (goldilocks k c committee rank (fun (v : V) (t : Nat) => (K v t).limits f) (Run.domain r)))) i X → OneChain C X)
     (hD : C ∈ D) (hall : ∀ T, H < f.height T → (Outcome.AllVoteFor (Run.outcome r (goldilocks k c committee rank (fun (v : V) (t : Nat) => (K v t).limits f) (Run.domain r)))) i T → T ∈ D) : C ∈ ((N.limits f).inside D).cross := by
-  have h := S.runs.tied
-  have hf := S.runs.finality
-  suffices h : ∃ W ∈ (N.limits f).stop, W ∈ D ∧ C ≤ W from ⟨hr, let ⟨W, h1, h2, h3⟩ := h; ⟨W, ⟨h1, fun _ => h2⟩, h3⟩⟩
-  obtain ⟨d, hd, hmax⟩ := Set.exists_max_image _ f.height ((h.knows.finite w t).subset sub) ⟨_, hk⟩
-  -- a passed block as high as `C` is above it, and in `D`
-  have up : ∀ {b T}, b ∈ N.chains → f.height C ≤ f.height T → Record.Passed (twoThirds V B) (f.leaving b) (f.height T, T) → ¬ T ≤ C → T ∈ D ∧ C ≤ T :=
-    fun hb hh hq hn => have a := S.passed_all hF ht (sub hb) (by omega) rfl hq; ⟨hall _ (by omega) a, (h1 _ a).resolve_right hn⟩
-  -- such a block is a place to stop, or the justified one is
-  have stop : ∀ T ∈ N.chains, C ≤ T → T ∈ D → f.height d ≤ f.height T + 1 → ∃ W ∈ (N.limits f).stop, W ∈ D ∧ C ≤ W := by
-    intro T hT hCT hTD hh
-    have all : ∀ c' ∈ N.chains, f.height c' ≤ f.height T + 1 := fun c' hc' => (hmax c' hc').trans hh
-    by_cases hJ : ∀ J, N.justified = some (f.height T, J) → J ≤ T
-    · exact ⟨T, ⟨hT, hr.trans hCT, Or.inr ⟨all, hJ⟩⟩, hTD, hCT⟩
-    · push Not at hJ
-      obtain ⟨J, hJ, hn⟩ := hJ
-      obtain ⟨b, hb, hbJ⟩ := pair _ hJ
-      obtain ⟨hJb, hhJ, hq⟩ := h.justifies b _ J hbJ
-      have := h.grows _ _ hCT
-      obtain ⟨hJD, hCJ⟩ := up hb (by omega) (hhJ ▸ hq) fun h3 => hn (h3.trans hCT)
-      refine ⟨J, ⟨below b hb J hJb, hr.trans hCJ, Or.inr ⟨fun c' hc' => hhJ ▸ all c' hc', fun J' hJ' => ?_⟩⟩, hJD, hCJ⟩
-      rw [hhJ, hJ] at hJ'
-      exact (Prod.mk.inj (Option.some.inj hJ')).2.ge
-  by_cases hh : f.height d ≤ f.height C + 1
-  · exact stop C hk le_rfl hD hh
-  · -- the block with which the highest chain left the height before
-    obtain ⟨T, hT, hhT, hq⟩ := hf.leave d (f.height d - 1) (by omega) (by omega)
-    obtain ⟨hTD, hCT⟩ := up hd (by omega) (hhT.symm ▸ hq) fun h3 => by have := h.grows _ _ h3; omega
-    exact stop T (below d hd T hT) hCT hTD (by omega)
+  refine crosses_if S.runs.finality S.runs.tied.grows S.runs.tied.justifies ((S.runs.tied.knows.finite w t).subset sub) below pair hr hk hD fun hb hh hq hn => ?_
+  have a := S.passed_all hF ht (sub hb) (by omega) rfl hq
+  exact ⟨hall _ (by omega) a, (h1 _ a).resolve_right hn⟩
 
 /-- **Finality does not rule out** such a block at the times at which a node acts for the chain. -/
 theorem fits {i v t C} {D : Set B} (hF : (fun s : Nat => ∀ j < s, ∀ X, H < f.height X → Firm k committee r j X → (Outcome.AllVoteFor (Run.outcome r (goldilocks k c committee rank (fun (v : V) (t : Nat) => (K v t).limits f) (Run.domain r)))) s X) i) (ht : t ≤ 4 * (i + 1) + 2) (hk : C ∈ r.has v t) (hC : H < f.height C) (h1 : ∀ X, (Outcome.AllVoteFor (Run.outcome r (goldilocks k c committee rank (fun (v : V) (t : Nat) => (K v t).limits f) (Run.domain r)))) i X → OneChain C X)

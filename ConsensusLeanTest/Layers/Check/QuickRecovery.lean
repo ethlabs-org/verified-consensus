@@ -137,20 +137,8 @@ theorem passed_rest {t w b h T} (hb : b ∈ r.has w t) (hq : Record.Passed (twoT
   · exact (S.root_rest t' y).imp (fun e => le_bot_iff.1 (h3.trans e.le)) fun ⟨i, h4, h5⟩ => (h5.down h3).mono (by omega)
 
 /-- A finalized block is on every chain that has left its height. -/
-theorem final_on {b h F d} (hb : f.final b = some (h, F)) (hd : h < f.height d) : F ≤ d ∧ f.height F = h := by
-  have hf := S.runs.finality
-  obtain ⟨h3, h4, h5, -, h6⟩ := hf.finalize b h F hb
-  obtain ⟨T, hT, hhT, hq⟩ := hf.leave d h h3 hd
-  suffices e : F = T from e ▸ ⟨hT, hhT⟩
-  by_contra hne
-  have h7 := Set.ncard_union_add_ncard_inter {x | (x, h, F) ∈ f.finalizing b} {x | (x, h, T) ∈ f.leaving d}
-  have h8 := Set.ncard_le_ncard (s := {x | (x, h, F) ∈ f.finalizing b} ∩ {x | (x, h, T) ∈ f.leaving d}) (t := {v | f.Offends v})
-    (fun x hx => ⟨b, d, h, _, T, hne, hx.1, hx.2⟩) (Set.toFinite _)
-  have h9 := Set.ncard_le_ncard (Set.subset_univ ({x | (x, h, F) ∈ f.finalizing b} ∪ {x | (x, h, T) ∈ f.leaving d})) (Set.toFinite _)
-  rw [Set.ncard_univ] at h9
-  have := S.few
-  unfold Record.Passed twoThirds at h6 hq
-  omega
+theorem final_on {b h F d} (hb : f.final b = some (h, F)) (hd : h < f.height d) : F ≤ d ∧ f.height F = h :=
+  Today.final_below S.runs.finality S.few hb hd
 
 /-! ## Age -/
 
@@ -219,39 +207,11 @@ theorem in_time {v C} (hv : v ∈ r.up i 2) (hC : H < f.height C) (h1 : Carried 
 `D` only, if `C` is one of them and so is all that is carried. -/
 theorem fits_at {M : Known B} {v t C} {D : Set B} (A : Knowing f justified r M v t) (ht : t ≤ 4 * (i + 1) + 1) (hk : C ∈ M.chains) (hC : H < f.height C) (h1 : ∀ X, Carried (wide k c committee rank (lim f K) r.domain q) q r i X → OneChain C X)
     (hD : C ∈ D) (hall : ∀ T, H < f.height T → Carried (wide k c committee rank (lim f K) r.domain q) q r i T → T ∈ D) : ((M.limits f).inside D).Fits C := by
-  have h := S.runs.tied
-  have hf := S.runs.finality
   have hro : OneChain C M.root := (S.root_at T hF A (by omega)).elim (h1 _) fun h => Or.inr (h.2 C hC)
-  suffices h : M.root ≤ C → ∃ W ∈ (M.limits f).stop, W ∈ D ∧ C ≤ W from
-    hro.symm.imp (fun hr => ⟨hr, let ⟨W, h1, h2, h3⟩ := h hr; ⟨W, ⟨h1, fun _ => h2⟩, h3⟩⟩) id
-  intro hr
-  obtain ⟨d, hd, hmax⟩ := Set.exists_max_image _ f.height ((h.knows.finite v t).subset A.sub) ⟨_, hk⟩
-  -- a passed block as high as `C` is above it, and in `D`
-  have up : ∀ {b T}, b ∈ M.chains → f.height C ≤ f.height T → Record.Passed (twoThirds V B) (f.leaving b) (f.height T, T) → ¬ T ≤ C → T ∈ D ∧ C ≤ T := by
-    intro b Y hb hh hq hn
-    have a : Carried (wide k c committee rank (lim f K) r.domain q) q r i Y := (S.passed_rest (A.sub hb) hq).elim (fun e => absurd (e.le.trans bot_le) hn) (S.rest_car T hF ht (by omega))
-    exact ⟨hall _ (by omega) a, (h1 _ a).resolve_right hn⟩
-  -- such a block is a place to stop, or the justified one is
-  have stop : ∀ T ∈ M.chains, C ≤ T → T ∈ D → f.height d ≤ f.height T + 1 → ∃ W ∈ (M.limits f).stop, W ∈ D ∧ C ≤ W := by
-    intro T hT hCT hTD hh
-    have all : ∀ c' ∈ M.chains, f.height c' ≤ f.height T + 1 := fun c' hc' => (hmax c' hc').trans hh
-    by_cases hJ : ∀ J, M.justified = some (f.height T, J) → J ≤ T
-    · exact ⟨T, ⟨hT, hr.trans hCT, Or.inr ⟨all, hJ⟩⟩, hTD, hCT⟩
-    · push Not at hJ
-      obtain ⟨J, hJ, hn⟩ := hJ
-      obtain ⟨b, hb, hbJ⟩ := A.pair _ hJ
-      obtain ⟨hJb, hhJ, hq⟩ := h.justifies b _ J hbJ
-      have := h.grows _ _ hCT
-      obtain ⟨hJD, hCJ⟩ := up hb (by omega) (hhJ ▸ hq) fun h3 => hn (h3.trans hCT)
-      refine ⟨J, ⟨A.below b hb J hJb, hr.trans hCJ, Or.inr ⟨fun c' hc' => hhJ ▸ all c' hc', fun J' hJ' => ?_⟩⟩, hJD, hCJ⟩
-      rw [hhJ, hJ] at hJ'
-      exact (Prod.mk.inj (Option.some.inj hJ')).2.ge
-  by_cases hh : f.height d ≤ f.height C + 1
-  · exact stop C hk le_rfl hD hh
-  · -- the block with which the highest chain left the height before
-    obtain ⟨T, hT, hhT, hq⟩ := hf.leave d (f.height d - 1) (by omega) (by omega)
-    obtain ⟨hTD, hCT⟩ := up hd (by omega) (hhT.symm ▸ hq) fun h3 => by have := h.grows _ _ h3; omega
-    exact stop T (A.below d hd T hT) hCT hTD (by omega)
+  refine hro.symm.imp (fun hr => ?_) id
+  refine Today.crosses_if S.runs.finality S.runs.tied.grows S.runs.tied.justifies ((S.runs.tied.knows.finite v t).subset A.sub) A.below A.pair hr hk hD fun hb hh hq hn => ?_
+  have a : Carried (wide k c committee rank (lim f K) r.domain q) q r i _ := (S.passed_rest (A.sub hb) hq).elim (fun e => absurd (e.le.trans bot_le) hn) (S.rest_car T hF ht (by omega))
+  exact ⟨hall _ (by omega) a, (h1 _ a).resolve_right hn⟩
 theorem fits {v t C} {D : Set B} (ht : t ≤ 4 * (i + 1) + 1) (hk : C ∈ r.has v t) (hC : H < f.height C) (h1 : ∀ X, Carried (wide k c committee rank (lim f K) r.domain q) q r i X → OneChain C X)
     (hD : C ∈ D) (hall : ∀ T, H < f.height T → Carried (wide k c committee rank (lim f K) r.domain q) q r i T → T ∈ D) : (((K v t).limits f).inside D).Fits C :=
   S.fits_at T hF (S.knowing v t) ht ((S.runs.tied.same v t).symm ▸ hk) hC h1 hD hall

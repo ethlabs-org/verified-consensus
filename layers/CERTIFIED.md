@@ -1,10 +1,9 @@
 # The layered proof next to the certified statement
 
 **Today's engine has the certified guarantees of the sleepy, the outage and the healthy situation, and the proof goes
-through the layers.** With optimistic confirmation off this holds for all its ledgers (`engineComplete` in
-`Slots/TodayRunFinalProof`). With it on, as in the default `Setup`, it holds for the available and the stable output
-(`engineCorrect` in `Slots/TodayRunCorrect`). One number is worse: the latency is 3 delays longer. The certified statement
-is `GoldilocksCorrect` in `ConsensusLean/Instances/Goldilocks/Statements/Correct`, with its regimes in
+through the layers.** This holds for all its ledgers, with optimistic confirmation on, as in the default `Setup`, or off
+(`engineComplete` in `Slots/TodayRunFinalProof`). One number is worse: the latency is 3 delays longer. The certified
+statement is `GoldilocksCorrect` in `ConsensusLean/Instances/Goldilocks/Statements/Correct`, with its regimes in
 `ConsensusLean/Spec/Correct`. This note changes nothing there.
 
 **So this promises nothing new about today's engine.** On the runs that it covers it is weaker than the certified
@@ -27,12 +26,12 @@ the stock quorum.
 
 **Not covered:**
 
-- **The final ledger with optimistic confirmation on.** That it never leaves the confirmed chain is proved. That it grows
-  is proved with the switch off only (`EngineComplete`).
 - **Committees of a single member**, with optimistic confirmation on (`Clean.many`, `layers/OPTIMISTIC.md`).
-- **`AlwaysRun`**, the guarantees on every run: no repeats, no invented transactions, the final ledger below
-  the confirmed one, accountability, and that honest validators are not convicted. The levels prove accountability on
-  paper, but not in these words.
+- **`AlwaysRun`**, the guarantees on every run. The levels speak of three of them: the final ledger is below the confirmed
+  one (`nested`), it never goes back (`finalMonotone`), and a conflict convicts enough validators (`finalAccountable`).
+  They are not linked to the certified words yet. The other three are about messages and keys, and no level says anything
+  of them: no transaction is repeated (`noRepeats`) or invented (`noneInvented`), and honest validators are not convicted
+  (`nonFraming`). The library proves them without any level, so a second proof would show nothing about the levels.
 
 **The situations occur** (`engineOccurs` in `Slots/TodayRunOccurs`). For every stock setup, with optimistic confirmation
 on only if committees have at least two members, there is a clean run of each kind, among any validators that are enough for the fractions. The runs come from the

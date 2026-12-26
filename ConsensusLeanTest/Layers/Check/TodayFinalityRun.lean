@@ -343,7 +343,10 @@ theorem source {u t X} (h : e.source u t = some X) : t % 12 = 10 ∧ X = 3 * (t 
   · cases h
 theorem source_eq (u) {t} (h : t % 12 = 10) : e.source u t = some (3 * (t / 12) + 1) := ite_eq_left h
 
-theorem signing (z) : Signing 2 2 com P run record justified K Set.univ e 0 z where
+/-- The locks of this run, for signing. -/
+noncomputable abbrev locks : SignerLocks Unit Nat := signerLocks 2 2 com id record K run
+
+theorem signing (z) : Signing com locks run record justified K Set.univ e 0 z where
   awake _ _ _ _ _ := le_rfl
   knows u t := ⟨le_rfl, fun _ h => le_trans h (hi_mono (Nat.le_succ t)), le_rfl, by
     have := hi_mono (show t ≤ t + 1 by omega); change root t ≤ root (t + 1); unfold root; omega⟩
@@ -351,7 +354,8 @@ theorem signing (z) : Signing 2 2 com P run record justified K Set.univ e 0 z wh
   pair _ t _ h := ⟨hi t, le_refl (hi t), h⟩
   turns u _ t _ _ := ⟨t + (21 - t % 12) % 12 + 1 - 12 * ((21 - t % 12) % 12 / 11), by
     change _ ∧ _ ≤ t + 11 ∧ _ % 12 = 10; omega⟩
-  highest u _ t _ _ ht j h1 h2 L hL C hC _ _ _ := by
+  highest u _ t _ _ ht j h1 h2 C hw _ _ _ := by
+    obtain ⟨L, hL, hC⟩ := hw
     have ht : t % 12 = 10 := ht
     refine ⟨_, source_eq u ht, le_trans hC ?_⟩
     obtain ⟨⟨R, hR, hLR⟩, -⟩ := hL.2.2.2.1.1
@@ -395,10 +399,12 @@ theorem signing (z) : Signing 2 2 com P run record justified K Set.univ e 0 z wh
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj hQ
     exact Order.covBy_add_one _
 
-theorem growing (z) : Growing 2 2 com id run record justified K Set.univ e 0 z where
-  runs := runs
+theorem growing (z) : Growing com locks run record justified K Set.univ e 0 z where
   members _ := Set.subset_univ _
-  full _ _ _ := Set.subset_union_left
+  half _ _ _ := by
+    change (Set.univ : Set V).ncard < 2 * (Set.univ : Set V).ncard
+    rw [Set.ncard_univ]
+    simp
   few := by
     have : {v | record.Offends v} = ∅ := Set.eq_empty_of_forall_notMem fun v ⟨b, b', h, T, T', hne, h1, h2⟩ => by
       obtain ⟨j, -, h3, h4⟩ := fins.1 h1
@@ -428,7 +434,7 @@ end Grows
 
 theorem growthHappens : GrowthHappens :=
   ⟨Unit, Nat, inferInstance, inferInstance, inferInstance, 2, 2, Grows.com, id, Grows.run, Grows.record, Grows.justified, Grows.K, Set.univ, Grows.e, 0, 1, 5, 5,
-    le_rfl, le_rfl, by omega, le_rfl, by decide, by decide, le_rfl, le_rfl, Grows.growing, Grows.renewed,
+    le_rfl, le_rfl, by omega, le_rfl, by decide, by decide, le_rfl, le_rfl, Grows.runs, Grows.growing, Grows.renewed,
     fun s _ => ⟨Grows.good s, (), Grows.makes s, Set.ext fun _ => ⟨fun h => h.2, fun h => ⟨by omega, h⟩⟩, fun _ _ _ h => h.2⟩⟩
 
 end Consensus.Layers.Today

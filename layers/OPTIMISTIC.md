@@ -97,6 +97,13 @@ The next count confirms it. That is why today an optimistic output does not chan
 is shown early is safe. The lock that renews it can be an optimistic one of slot `a` itself, before any count found a block
 above the old ones (`RenewedEarly`). Early output is fast from slot `a + 1` on.
 
+**Finality keeps growing** (`Finality`), with the same numbers as in `Combined/TodayFinality`. A validator can sign for
+finality with an optimistic lock, 1 delay into its slot at the earliest. All votes that a leader puts on the chain were signed
+before he proposes. So the optimistic locks behind them are from slots that are over 2 delays by then. Three quarters of a
+committee voted for each of these blocks, and the leader's block extends them. One thing more is asked of a validator that
+must sign at or above a block: it could cross the block also each time when it confirmed another one early, since it then
+stores all its locks anew.
+
 **What users see** (`Output`). An early confirmation replaces the record of a node at once, so the block can be
 seen 1 or 2 delays into its slot. Measured from the slot in which a block was confirmed, at a count or early, all claims of
 `Combined/TodayOutput` stay as they are. Measured from the time when a reader saw it, two of them move, since it was seen
@@ -232,7 +239,7 @@ the slots between the two, and never beyond `k` slots.
   has passed this on, so it reaches the others by 3 delays (`Quick.Arrive`).
 
 **What users see, and recovery**, hold with the switch on too (`Slots/TodayRunCorrect`). The proof differs from the one
-without it in four places:
+without it in five places:
 
 - **The record** (`TodayRunRecord`). Today's `latestConfirmed` is, at every cut between two calls, the record of the node
   here (`record_at`). A call and a count renew both alike.
@@ -244,3 +251,6 @@ without it in four places:
 - **Recovery** (`TodayRunRecoveryEarly`). Before a run is healthy nothing is known of committees. So the others need to be few
   only from slot `g` on (`NodesRecover`, `Optimistic.Recovers`). And the lock that renews the chain may be an optimistic one
   of a slot that has just begun, which costs 2 delays in the bound of `InTime`. The heal point stays the same.
+- **The final ledger** (`engineFinalLive` in `TodayRunFinalProof`). Each early confirmation stores all locks where finality
+  then moves them. So the lock of the last count is still there when a node signs, if the leader's block fits what the node
+  knew at each of these moments (`new_lock` in `Check/NodesSign`). The latency is the same with the switch on or off.

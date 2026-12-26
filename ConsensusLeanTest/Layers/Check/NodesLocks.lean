@@ -226,26 +226,36 @@ theorem Rel.idle (hk : 1 ≤ k) (R : Rel k s st.locks S) {n : Past V B s} (hn : 
     · rintro ⟨h, hl⟩; exact ⟨(R.new L).2 ⟨h, by omega⟩, by omega⟩
   · exact ⟨fun h => h.elim, fun ⟨h, _⟩ => absurd (R.tags _ h).1 (by dsimp only; omega)⟩
 
+/-- The live locks of a node, in the words of the paper level. -/
+theorem Rel.live_eq (R : Rel k s st.locks S) (l : Limits B) : {L | ∃ i < s, (i, L) ∈ live st l (s + 1)} = (S.stored l).older ∧
+    (fun X => ∀ y ∈ live st l (s + 1), OneChain X y.2.block) = fun X => ∀ M ∈ (S.stored l).all, OneChain X M.block := by
+  have T := R.trimmed l
+  have hlast : ∀ {i L}, (i, L) ∈ live st l (s + 1) → s < L.last := by
+    rintro i L ⟨M, -, hl, e⟩
+    obtain rfl : L = _ := e
+    exact hl
+  have all := T.all (st := ⟨fun _ => none, live st l (s + 1)⟩)
+  exact ⟨Set.ext fun L => ⟨fun ⟨i, hi, h⟩ => (T.older L).2 ⟨⟨i, hi, h⟩, hlast h⟩, fun h => ((T.older L).1 h).1⟩, funext fun X => propext
+    ⟨fun h M hM => by obtain ⟨⟨i, hi⟩, -⟩ := (all M).1 hM; exact h _ hi, fun h y hy => h _ ((all y.2).2 ⟨⟨y.1, hy⟩, hlast hy⟩)⟩⟩
+
+/-- **What a count with a result writes**: the live locks, trimmed, and its new ones. -/
+theorem Rel.write_eq (R : Rel k s st.locks S) {n : Past V B s} {o : Note V B} {b : B} (h : o.result = some b)
+    (hW : ∀ H, (La k c committee).writes s (st.past s o) H = (La k c committee).writes s n H) :
+    ((keeper cnt committee k (La k c committee).writes).write st l s o : LockState B).locks = live st l (s + 1) ∪
+      {y | y.1 = s ∧ y.2 ∈ l.store {L ∈ Lock.backTo (fun X => ∀ M ∈ (S.stored l).all, OneChain X M.block) '' (La k c committee).writes s n (S.stored l).older | L.block ≠ ⊥}} := by
+  obtain ⟨e1, e2⟩ := R.live_eq l
+  change (if o.result = none then _ else live st l (s + 1) ∪ {y : Nat × Lock B | y.1 = s ∧ ∃ L ∈ {L ∈ Lock.backTo (fun X => ∀ y ∈ live st l (s + 1), OneChain X y.2.block) '' (La k c committee).writes s (st.past s o) {L | ∃ i < s, (i, L) ∈ live st l (s + 1)} | L.block ≠ ⊥}, y.2 = l.pull L L}) = _
+  rw [ite_eq_right (by rw [h]; exact Option.some_ne_none b), hW, e1, e2]
+  exact congrArg (_ ∪ ·) (Set.ext fun y => and_congr_right fun _ => ⟨fun ⟨L, h1, h2⟩ => ⟨L, h1, h2.symm⟩, fun ⟨L, h1, h2⟩ => ⟨L, h1, h2.symm⟩⟩)
+
 /-- **The count** with a result. -/
 theorem Rel.counted (hs : (La (B := B) k c committee).writes.Sound k) (R : Rel k s st.locks S) {n : Past V B s} {o : Note V B} {b : B} (h : o.result = some b)
     (hW : ∀ H, (La k c committee).writes s (st.past s o) H = (La k c committee).writes s n H) :
     Rel k (s + 1) ((keeper cnt committee k (La k c committee).writes).write st l s o : LockState B).locks (tally k c committee l s n (some b) S) := by
   classical
   have T := R.trimmed l
-  let T' : LockState B := ⟨fun _ => none, live st l (s + 1)⟩
-  have hlast : ∀ {i L}, (i, L) ∈ live st l (s + 1) → s < L.last := by
-    rintro i L ⟨M, -, hl, e⟩
-    obtain rfl : L = _ := e
-    exact hl
-  have e1 : {L | ∃ i < s, (i, L) ∈ live st l (s + 1)} = (S.stored l).older := Set.ext fun L =>
-    ⟨fun ⟨i, hi, h⟩ => (T.older L).2 ⟨⟨i, hi, h⟩, hlast h⟩, fun h => ((T.older L).1 h).1⟩
-  have e2 : (fun X => ∀ y ∈ live st l (s + 1), OneChain X y.2.block) = fun X => ∀ M ∈ (S.stored l).all, OneChain X M.block := funext fun X => propext
-    ⟨fun h M hM => by obtain ⟨⟨i, hi⟩, -⟩ := (T.all (st := T') M).1 hM; exact h _ hi, fun h y hy => h _ ((T.all (st := T') y.2).2 ⟨⟨y.1, hy⟩, hlast hy⟩)⟩
+  have e := R.write_eq (l := l) h hW
   set N := {L ∈ Lock.backTo (fun X => ∀ M ∈ (S.stored l).all, OneChain X M.block) '' (La k c committee).writes s n (S.stored l).older | L.block ≠ ⊥} with hN
-  have e : ((keeper cnt committee k (La k c committee).writes).write st l s o : LockState B).locks = live st l (s + 1) ∪ {y | y.1 = s ∧ y.2 ∈ l.store N} := by
-    change (if o.result = none then _ else live st l (s + 1) ∪ {y : Nat × Lock B | y.1 = s ∧ ∃ L ∈ {L ∈ Lock.backTo (fun X => ∀ y ∈ live st l (s + 1), OneChain X y.2.block) '' (La k c committee).writes s (st.past s o) {L | ∃ i < s, (i, L) ∈ live st l (s + 1)} | L.block ≠ ⊥}, y.2 = l.pull L L}) = _
-    rw [ite_eq_right (by rw [h]; exact Option.some_ne_none b), hW, e1, e2, ← hN]
-    refine congrArg (_ ∪ ·) (Set.ext fun y => and_congr_right fun _ => ⟨fun ⟨L, h1, h2⟩ => ⟨L, h1, h2.symm⟩, fun ⟨L, h1, h2⟩ => ⟨L, h1, h2.symm⟩⟩)
   have e' : tally k c committee l s n (some b) S = ⟨{L ∈ (S.stored l).older ∪ (S.stored l).recent ∪ l.store N | s + 2 ≤ L.last}, {L ∈ (S.stored l).new | s + 2 ≤ L.last}, ∅⟩ := by
     unfold tally
     dsimp only

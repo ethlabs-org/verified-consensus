@@ -172,7 +172,8 @@ features = ["fast-locks", "give-up", "finality", "limits", "walk", "two-proposer
 name = "today-optimistic"  # with optimistic confirmation
 above = ["today"]
 text = ["ConsensusLeanTest.Layers.Optimistic.Level"]
-obligations = ["ConsensusLeanTest.Layers.Optimistic.Obligations", "ConsensusLeanTest.Layers.Optimistic.Recovery", "ConsensusLeanTest.Layers.Optimistic.Output"]
+obligations = ["ConsensusLeanTest.Layers.Optimistic.Obligations", "ConsensusLeanTest.Layers.Optimistic.Recovery", "ConsensusLeanTest.Layers.Optimistic.Finality",
+  "ConsensusLeanTest.Layers.Optimistic.Output"]
 proof = []
 features = ["fast-locks", "give-up", "finality", "limits", "walk", "optimistic", "two-proposers"]
 

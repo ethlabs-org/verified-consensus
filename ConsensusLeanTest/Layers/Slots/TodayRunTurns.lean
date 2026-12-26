@@ -1,6 +1,7 @@
 module
 public import ConsensusLeanTest.Layers.Slots.TodayRunSigns
 public import ConsensusLeanTest.Layers.Slots.TodayRunRecovery
+import ConsensusLeanTest.Layers.Check.NodesSign
 import ConsensusLeanTest.Layers.Check.TodayCallsRun
 import ConsensusLeanTest.Layers.Check.TodayCallsSign
 import ConsensusLeanTest.Layers.Slots.TodayRunCalls
@@ -40,7 +41,7 @@ open Finality Layers.Today
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V} {S : Setup}
   {rho : Run (compiled (goldilocks S)) E} {hn : 1 ≤ Fintype.card V} {A : ContractAssumptions S}
-  {gst : Time} {s₀ : Nat}
+  {gst : Time} {s₀ : Nat} {on : Bool}
 
 omit [DecidableEq V] in
 /-- Before readers are ready, nobody has slept for four slots. -/
@@ -62,7 +63,7 @@ theorem awake_at (h : Healthy (shapeLeaders S) (goldilocksAdvert A) rho gst) {v 
   ⟨hh, h.2.1.2 v t h0 h1 hh⟩
 
 /-- Nobody restarts after that. -/
-theorem restarts_early (hc : Clean S rho)
+theorem restarts_early (hc : Clean S rho on)
     (h : Healthy (shapeLeaders S) (goldilocksAdvert A) rho gst) {v : V} {k : Nat}
     (hr : (simTraceAt S rho hn).RestartAt (rho.ownKey v) k) :
     (simTraceAt S rho hn).time k ≤ max gst 0 := by
@@ -73,7 +74,7 @@ theorem restarts_early (hc : Clean S rho)
     h.2.1.2 v u h1 (h2.le.trans hz) fun hf => hh (rho.faultyAt_mono h2.le hf)
 
 /-- So a deadline counts from the time when the network settles, or later. -/
-private theorem deadline_le (hc : Clean S rho)
+private theorem deadline_le (hc : Clean S rho on)
     (h : Healthy (shapeLeaders S) (goldilocksAdvert A) rho gst) (v : V) (k : Nat) {τ Δ b : Time}
     (h1 : τ ≤ b) (h2 : max gst 0 ≤ b) :
     (simTraceAt S rho hn).deadline (rho.ownKey v) k τ Δ ≤ b + Δ := by
@@ -102,19 +103,19 @@ private theorem deadline_le (hc : Clean S rho)
 variable [Ordered S rho hn] {c W η : Time}
 
 /-- **Who is honest is up.** -/
-theorem all_up (hc : Clean S rho) (h : Healthy (shapeLeaders S) (goldilocksAdvert A) rho gst)
+theorem all_up (hc : Clean S rho on) (h : Healthy (shapeLeaders S) (goldilocksAdvert A) rho gst)
     {s d : Nat} (h0 : max gst 0 ≤ time E (4 * s)) (h1 : time E (4 * s + d) ≤ rho.horizon) :
-    (run S rho hn c W η).honest ⊆ (run S rho hn c W η).upTo s d := fun v hv =>
+    (run S rho hn c W η on).honest ⊆ (run S rho hn c W η on).upTo s d := fun v hv =>
   (upTo_eq c W η hc (s := s) (d := d) h1).ge
     ⟨(awake_at h hv (h0.trans (time_le (by omega))) h1).1, fun _ h2 h3 =>
       (awake_at h hv (h0.trans h2) (le_trans h3 h1)).2⟩
 
 /-- **Everybody has a turn to sign** within today's gap. -/
-theorem turns (hc : Clean S rho) (h : Healthy (shapeLeaders S) (goldilocksAdvert A) rho gst)
-    {u : V} (hu : u ∈ (run S rho hn c W η).honest) {t D : Nat} (h0 : max gst 0 ≤ time E t)
+theorem turns (hc : Clean S rho on) (h : Healthy (shapeLeaders S) (goldilocksAdvert A) rho gst)
+    {u : V} (hu : u ∈ (run S rho hn c W η on).honest) {t D : Nat} (h0 : max gst 0 ≤ time E t)
     (hz : time E (t + A.signGap) ≤ rho.horizon) :
     ∃ t', t ≤ t' ∧ t' ≤ t + A.signGap ∧
-      (gadget S rho hn c W η A.signGap D).turn u t' := by
+      (gadget S rho hn c W η A.signGap D on).turn u t' := by
   have hv : rho.ExecutionValid := ⟨hc.valid, hc.signed⟩
   obtain ⟨τ, h1, h2, ⟨m, rfl⟩, h4⟩ := Obligations.signGapAt_of_assumptions A (pubOf E) hn
     (rho.ownKey u) (time E t) (time_nonneg t)
@@ -146,25 +147,53 @@ theorem turns (hc : Clean S rho) (h : Healthy (shapeLeaders S) (goldilocksAdvert
     exact absurd h1 (not_le.2 ((time_lt_succ m).trans_le (time_le (not_le.1 hlt)))), h5,
     _, ℓ, Compose.projAC_callAt.1 h9, h10, h11⟩
 
+/-- **The fast lock of the last count is still there when a node signs**, with either setting. -/
+private theorem still_locked (hV : (text S rho hn).Valid) (hf : (run S rho hn c W η on).Follows)
+    {u : V} {i j t : Nat} (h3 : 4 * j + 6 ≤ t) (h4 : t ≤ 4 * j + 9)
+    (hu : u ∈ (run S rho hn c W η on).upTo j 6)
+    (hu' : t = 4 * j + 9 → u ∈ (run S rho hn c W η on).upTo (j + 1) 5)
+    (hi : (run S rho hn c W η on).OwnFirst u t i) {C : Name S rho hn}
+    (hw : (locksOf on (run S rho hn c W η on)).writes u j C)
+    (hcr : ∀ t', 4 * j + 6 ≤ t' → t' ≤ t →
+      C ∈ (((run S rho hn c W η on).knows u t').limits (text S rho hn).record).cross)
+    (hcr' : C ∈ (((run S rho hn c W η on).within u t i).known.limits
+      (text S rho hn).record).cross)
+    (ho : 4 * j + 8 ≤ t →
+      (∀ l ∈ (locksOf on (run S rho hn c W η on)).early u (j + 2), C ∈ l.cross) ∧
+      Chain.Tolerated (fun _ A => A.ncard)
+      (fun s => ↑((today S rho c W η).committee s)) (j + 1)
+        ((run S rho hn c W η on).paper.view Chain.twoProposals u (j + 1)) C) :
+    ∃ L, (j, L) ∈ Node.LockState.locks ((run S rho hn c W η on).within u t i).locks ∧
+      L.kind = "fast" ∧ C ≤ L.block ∧ j + 2 ≤ L.last := by
+  have hk := (params (E := E) S hn).two_le_k
+  have hc2 := (params (E := E) S hn).two_le_c
+  cases on with
+  | false =>
+    obtain ⟨L, hL, hC⟩ := hw
+    exact TodayCalls.new_lock hf hV hk hc2 h3 h4 hu hu' hi hL hC hcr hcr' fun ht => (ho ht).2
+  | true =>
+    obtain ⟨L, hL, hC⟩ := hw
+    exact Optimistic.Link.new_lock hf hV hk hc2 h3 h4 hu hi hL hC hcr hcr' fun ht =>
+      ⟨fun w hw => (ho ht).1 _ ⟨w, hw, rfl⟩, (ho ht).2⟩
+
 /-- **At its turn a node signs for the block of its last fast lock**, or for a higher one. -/
-theorem highest (hc : Clean S rho) (hV : (text S rho hn).Valid)
-    (hf : (run S rho hn c W η).Follows)
+theorem highest (hc : Clean S rho on) (hV : (text S rho hn).Valid)
+    (hf : (run S rho hn c W η on).Follows)
     (h : Healthy (shapeLeaders S) (goldilocksAdvert A) rho gst)
     (hr : readyFrom (goldilocksAdvert A) rho gst ≤ time E (4 * s₀)) {G D z : Nat}
-    (hz : time E z ≤ rho.horizon) {u : V} (hu : u ∈ (run S rho hn c W η).honest) {t : Nat}
-    (h1 : 4 * s₀ ≤ t) (h2 : t ≤ z) (ht : (gadget S rho hn c W η G D).turn u t) {j : Nat}
-    (h3 : 4 * j + 6 ≤ t) (h4 : t ≤ 4 * j + 9) {L : Chain.Lock (Name S rho hn)}
-    (hL : L ∈ newLocks S.k S.c (fun s => ↑((today S rho c W η).committee s))
-      (fun v t => ((run S rho hn c W η).knows v t).limits (text S rho hn).record)
-      (paperParts S rho hn c W η) (run S rho hn c W η).paper u j) {C : Name S rho hn}
-    (hC : C ≤ L.block)
+    (hz : time E z ≤ rho.horizon) {u : V} (hu : u ∈ (run S rho hn c W η on).honest) {t : Nat}
+    (h1 : 4 * s₀ ≤ t) (h2 : t ≤ z) (ht : (gadget S rho hn c W η G D on).turn u t) {j : Nat}
+    (h3 : 4 * j + 6 ≤ t) (h4 : t ≤ 4 * j + 9) {C : Name S rho hn}
+    (hw : (locksOf on (run S rho hn c W η on)).writes u j C)
     (hcr : ∀ t', 4 * j + 6 ≤ t' → t' ≤ t →
-      C ∈ (((run S rho hn c W η).knows u t').limits (text S rho hn).record).cross)
-    (hcr' : C ∈ (((gadget S rho hn c W η G D).knows u t).limits (text S rho hn).record).cross)
-    (ho : 4 * j + 8 ≤ t → Chain.Tolerated (fun _ A => A.ncard)
+      C ∈ (((run S rho hn c W η on).knows u t').limits (text S rho hn).record).cross)
+    (hcr' : C ∈ (((gadget S rho hn c W η G D on).knows u t).limits (text S rho hn).record).cross)
+    (ho : 4 * j + 8 ≤ t →
+      (∀ l ∈ (locksOf on (run S rho hn c W η on)).early u (j + 2), C ∈ l.cross) ∧
+      Chain.Tolerated (fun _ A => A.ncard)
       (fun s => ↑((today S rho c W η).committee s)) (j + 1)
-        ((run S rho hn c W η).paper.view (paperParts S rho hn c W η).ballot u (j + 1)) C) :
-    ∃ X, (gadget S rho hn c W η G D).source u t = some X ∧ C ≤ X := by
+        ((run S rho hn c W η on).paper.view Chain.twoProposals u (j + 1)) C) :
+    ∃ X, (gadget S rho hn c W η G D on).source u t = some X ∧ C ≤ X := by
   have hv : rho.ExecutionValid := ⟨hc.valid, hc.signed⟩
   have hrun := simTraceAt_goldilocksRun S rho hn hv
   have hh := (time_le (E := E) h2).trans hz
@@ -172,11 +201,10 @@ theorem highest (hc : Clean S rho) (hV : (text S rho hn).Valid)
   obtain ⟨i, hi, e, hK, hS⟩ := knows_at (c := c) (W := W) (η := η) (G := G) (D := D) hc hk
   rw [e] at hcr' hK
   -- the lock is still there
-  obtain ⟨L', m1, m2, m3, m4⟩ := TodayCalls.new_lock hf hV (params (E := E) S hn).two_le_k
-    (params (E := E) S hn).two_le_c h3 h4
+  obtain ⟨L', m1, m2, m3, m4⟩ := still_locked hV hf h3 h4
     (all_up hc h (since_ready hr (by omega)) ((time_le h3).trans hh) hu)
     (fun e => all_up hc h (since_ready hr (by omega)) ((time_le (by omega)).trans hh) hu)
-    hi hL hC hcr hcr' ho
+    hi hw hcr hcr' ho
   have hroot := hcr'.1.trans m3
   have hlock := (hS.fast j L' hroot (by omega) m2).1 m1
   -- the engine's node at the cut
@@ -244,8 +272,8 @@ theorem highest (hc : Clean S rho) (hV : (text S rho hn).Valid)
     exact (hs.le Y hY.1 F (AC.deepest_mem hF).1.1.1).2 (hYZ.trans hZF)
 
 /-- **What a leader proposes is a block** that it takes at the start of the slot. -/
-theorem own_block (hc : Clean S rho) (hf : (run S rho hn c W η).Follows) {s : Nat} {p : V}
-    {Q : Chain.Proposal V (Name S rho hn)} (hQ : (p, Q) ∈ (run S rho hn c W η).leaders (s + 1)) :
+theorem own_block (hc : Clean S rho on) (hf : (run S rho hn c W η on).Follows) {s : Nat} {p : V}
+    {Q : Chain.Proposal V (Name S rho hn)} (hQ : (p, Q) ∈ (run S rho hn c W η on).leaders (s + 1)) :
     ∃ B k, B ∈ held S rho hn ∧ Q = proposal S rho hn ⟨B.root⟩ ∧ Q.block = ⟨B.root⟩ ∧
       B.slot = s + 1 ∧ (simTraceAt S rho hn).AcceptAt (rho.ownKey p) k B ∧
         (simTraceAt S rho hn).pos k ≠ 0 ∧ (simTraceAt S rho hn).time k = time E (4 * s + 4) := by
@@ -276,19 +304,19 @@ theorem own_block (hc : Clean S rho) (hf : (run S rho hn c W η).Follows) {s : N
 
 /-- **An honest leader's block has all votes** for the height of its parent that were signed as long
 before as today's slow messages may take. -/
-theorem carried (hc : Clean S rho) (hV : (text S rho hn).Valid)
-    (hf : (run S rho hn c W η).Follows)
+theorem carried (hc : Clean S rho on) (hV : (text S rho hn).Valid)
+    (hf : (run S rho hn c W η on).Follows)
     (h : Healthy (shapeLeaders S) (goldilocksAdvert A) rho gst)
     (hr : readyFrom (goldilocksAdvert A) rho gst ≤ time E (4 * s₀)) {G : Nat} {s : Nat}
     (hz : time E (4 * (s + 1)) ≤ rho.horizon) {p : V} {Q : Chain.Proposal V (Name S rho hn)}
-    (hQ : (p, Q) ∈ (run S rho hn c W η).leaders (s + 1)) {u : V}
-    (hu : u ∈ (run S rho hn c W η).honest) {t : Nat}
+    (hQ : (p, Q) ∈ (run S rho hn c W η on).leaders (s + 1)) {u : V}
+    (hu : u ∈ (run S rho hn c W η on).honest) {t : Nat}
     (ht : max t (4 * s₀) + (A.fgDelay + A.releaseGap) ≤ 4 * (s + 1))
     {x : FinalityVote (Name S rho hn)}
-    (hx : x ∈ (gadget S rho hn c W η G (A.fgDelay + A.releaseGap)).sends u t)
+    (hx : x ∈ (gadget S rho hn c W η G (A.fgDelay + A.releaseGap) on).sends u t)
     (hh : x.height = (text S rho hn).record.height Q.parent)
     (he : (text S rho hn).record.Enters Q.parent x.block) :
-    (u, x) ∈ (gadget S rho hn c W η G (A.fgDelay + A.releaseGap)).votes Q.block := by
+    (u, x) ∈ (gadget S rho hn c W η G (A.fgDelay + A.releaseGap) on).votes Q.block := by
   classical
   have hv : rho.ExecutionValid := ⟨hc.valid, hc.signed⟩
   have hrun := simTraceAt_goldilocksRun S rho hn hv

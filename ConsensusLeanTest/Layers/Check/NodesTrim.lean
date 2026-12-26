@@ -46,6 +46,7 @@ theorem trim_early : (trim r).early = r.early := by funext s; cases s <;> [rfl; 
 theorem trim_at : (trim r).at = r.at := by funext v t; unfold Run.at; rw [trim_voting, trim_state]
 theorem trim_paper : (trim r).paper = { r.paper with others := reached r } := by
   unfold TodayCalls.Run.paper; rw [trim_at, trim_early, trim_state, trim_voting]; rfl
+theorem trim_knows : (trim r).knows = r.knows := by unfold Run.knows; rw [trim_at]
 theorem trim_confirmed : confirmed (trim r) = confirmed r := by funext v t i; unfold confirmed; rw [trim_within]; rfl
 theorem trim_writes : writes (trim r) = writes r := by
   funext v s d; unfold writes untilVote; rw [trim_confirmed, trim_within]; rfl

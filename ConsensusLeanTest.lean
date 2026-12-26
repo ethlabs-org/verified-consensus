@@ -211,12 +211,14 @@ public import ConsensusLeanTest.Layers.Check.NodesPaper
 public import ConsensusLeanTest.Layers.Check.NodesRead
 public import ConsensusLeanTest.Layers.Check.NodesRecord
 public import ConsensusLeanTest.Layers.Check.NodesShown
+public import ConsensusLeanTest.Layers.Check.NodesSign
 public import ConsensusLeanTest.Layers.Check.NodesTrim
 public import ConsensusLeanTest.Layers.Check.NodesWrites
 public import ConsensusLeanTest.Layers.Check.Occurs
 public import ConsensusLeanTest.Layers.Check.Plain
 public import ConsensusLeanTest.Layers.Check.QuickChain
 public import ConsensusLeanTest.Layers.Check.QuickClaims
+public import ConsensusLeanTest.Layers.Check.QuickFinality
 public import ConsensusLeanTest.Layers.Check.QuickLive
 public import ConsensusLeanTest.Layers.Check.QuickOutage
 public import ConsensusLeanTest.Layers.Check.QuickOutput
@@ -346,6 +348,7 @@ public import ConsensusLeanTest.Layers.Node.Obligations
 public import ConsensusLeanTest.Layers.Node.ShortLocks
 public import ConsensusLeanTest.Layers.Node.SlowLocks
 public import ConsensusLeanTest.Layers.Node.Step
+public import ConsensusLeanTest.Layers.Optimistic.Finality
 public import ConsensusLeanTest.Layers.Optimistic.Level
 public import ConsensusLeanTest.Layers.Optimistic.Nodes
 public import ConsensusLeanTest.Layers.Optimistic.NodesGlue

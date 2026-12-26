@@ -430,6 +430,16 @@ theorem count_write (h : r.Follows) {v : V} {s : Nat} (hu : v ∈ r.upTo s 6) :
   rw [lim_id' (by omega)]
   exact e
 
+/-- What a node writes down of its counts is what the chain writes down, as far as its new locks depend on it. -/
+theorem count_past {v : V} {s : Nat} (F : Fit r v s) (h : r.Follows) (hu : v ∈ r.upTo s 6) (H : Set (Lock B)) :
+    (La k c committee).writes s (LockState.past (lks (r.within v (4 * s + 5) (len r v (4 * s + 5)))) s (r.paper.notes v s)) H = (La k c committee).writes s (fun i _ => r.paper.notes v i) H := by
+  refine (NodeToday.todayRecent V B _ committee k c s _ _ _ (by simp [LockState.past]) fun i h1 h2 h3 => ?_).symm
+  rcases h1.eq_or_lt with rfl | h1
+  · simp [LockState.past]
+  · simp only [LockState.past, ite_eq_right h1.ne]
+    rw [(until_count h F).2.2.1 hu]
+    exact (F.results i h1 (by omega) fun i' h4 h5 => h3 i' h4.le h5).symm
+
 /-- **The locks of a node are those of the paper level**, slot by slot. -/
 theorem fit (h : r.Follows) (hk : 1 ≤ k) (v : V) : ∀ s, Fit r v s := by
   classical
@@ -456,13 +466,7 @@ theorem fit (h : r.Follows) (hk : 1 ≤ k) (v : V) : ∀ s, Fit r v s := by
         · have e : ((keeper cnt committee k (La k c committee).writes).write st (lim r v (4 * s + 6)) s (r.paper.notes v s) : LockState B).locks = st.locks := ite_eq_left h0
           rw [e]
           exact R.idle hk h0
-        · refine R.counted hsound h0 fun H => ?_
-          refine (NodeToday.todayRecent V B _ committee k c s _ _ _ (by simp [LockState.past]) fun i h1 h2 h3 => ?_).symm
-          rcases h1.eq_or_lt with rfl | h1
-          · simp [LockState.past]
-          · simp only [LockState.past, ite_eq_right h1.ne]
-            rw [f1 hu]
-            exact (F.results i h1 (by omega) fun i' h4 h5 => h3 i' h4.le h5).symm
+        · exact R.counted hsound h0 fun H => count_past F h hu H
       · change (lk r v (4 * s + 6)).results i = _
         rw [e6r]
         dsimp only

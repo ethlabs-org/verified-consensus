@@ -10,8 +10,8 @@ Here it is, in the words of the certified statement. With it the runs of today's
 certified guarantees of the sleepy, the outage and the healthy situation (`EngineComplete`). The
 proof is in `TodayRunFinalProof`.
 
-As for the other ledgers, `Clean` leaves out runs with optimistic confirmation on. The latency is 3
-delays longer than the certified one, so that one advert (`ourAdvert`) serves all ledgers. By the
+It holds with optimistic confirmation on or off, as for the other ledgers. The latency is 3 delays
+longer than the certified one, so that one advert (`ourAdvert`) serves all ledgers. By the
 paper level 1 delay more would do (`Today.FinalityGrows`). -/
 
 namespace Consensus.Layers.Slots.TodayRun
@@ -26,8 +26,9 @@ variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V} (S : Setup)
 `X` slots a pattern of four leaders starts, `finalSlots` slots apart. The latency is
 `4 (X + 3 finalSlots) + 4` delays, and the certified one `4 (X + 3 finalSlots) + 1`. In both
 statements the delay in which a transaction spreads comes on top. -/
-def EngineFinalLive : Prop := ∀ (A : ContractAssumptions S) (X : (goldilocksAdvert A).Idx)
-  (gst : Time), Clean S rho → Healthy (shapeLeaders S) (goldilocksAdvert A) rho gst →
+def EngineFinalLive (on : Bool := false) : Prop := ∀ (A : ContractAssumptions S)
+  (X : (goldilocksAdvert A).Idx) (gst : Time), Clean S rho on →
+    Healthy (shapeLeaders S) (goldilocksAdvert A) rho gst →
     LedOn (shapeLeaders S) (goldilocksAdvert A) rho .final X
       (readyFrom (goldilocksAdvert A) rho gst) rho.horizon →
       (reads rho).TxLive (delays rho (goldilocksAdvert A).params.catchUp) .finalized

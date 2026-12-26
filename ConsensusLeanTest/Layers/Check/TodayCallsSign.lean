@@ -2,6 +2,7 @@ module
 public import ConsensusLeanTest.Layers.Check.TodayCallsRun
 public import ConsensusLeanTest.Layers.Check.TodayCallsStep
 public import ConsensusLeanTest.Layers.Combined.TodayFinality
+import ConsensusLeanTest.Layers.Check.TodayFinalityProof
 import ConsensusLeanTest.Layers.Slots.TodayRunKnown
 
 public section
@@ -117,16 +118,6 @@ section Locks
 variable {k c : Nat} {committee : Nat → Set V} {x : Text V B}
   {r : Run (goldilocks k c committee x)}
 
-/-- A block at or below a lock that can stay there bounds where the lock moves. -/
-private theorem le_highest {p : B → Prop} (ht : Chain.Tree B)
-    (hf : ∀ b : B, {a | a ≤ b}.Finite) {C X : B} (hC : C ≤ X) (hp : p C) :
-    C ≤ highestUpTo p X := by
-  have hex : ∃ Z, IsGreatest {D | D ≤ X ∧ p D} Z :=
-    greatest ((hf X).subset fun _ h => h.1) ⟨C, hC, hp⟩ fun a ha b hb => ht _ _ X ha.1 hb.1
-  unfold highestUpTo
-  rw [dite_eq_left hex]
-  exact hex.choose_spec.2 ⟨hC, hp⟩
-
 /-- **The fast lock of the last count is still there when a node signs.** -/
 theorem new_lock [Finite V] (h : r.Follows) (hx : x.Valid) (hk : 2 ≤ k) (hc : 2 ≤ c) {u : V}
     {j t i : Nat} (h1 : 4 * j + 6 ≤ t) (h2 : t ≤ 4 * j + 9) (hu : u ∈ r.upTo j 6)
@@ -184,7 +175,7 @@ theorem new_lock [Finite V] (h : r.Follows) (hx : x.Valid) (hk : 2 ≤ k) (hc : 
   have stay : ∀ {l : Framed.Limits B} {L L' : Lock B}, C ∈ l.cross → C ≤ L.block →
       C ≤ L'.block → L.kind = "fast" → L'.kind = "fast" →
         (l.pull L L').kind = "fast" ∧ C ≤ (l.pull L L').block := fun h1 h2 h3 h4 h5 => by
-    refine ⟨?_, le_highest tree hx.finite h2 (.inl ⟨h1, h3⟩)⟩
+    refine ⟨?_, Today.le_highestUpTo tree (hx.finite _) h2 (.inl ⟨h1, h3⟩)⟩
     change (if _ then _ else _) = _
     rw [ite_eq_left (h1.1.trans h2)]
     exact h5
@@ -201,7 +192,7 @@ theorem new_lock [Finite V] (h : r.Follows) (hx : x.Valid) (hk : 2 ≤ k) (hc : 
     · obtain ⟨k2, b2⟩ := stay (l := lim r u (4 * (j + 1) + 5)) (L := l.pull L L)
         (L' := givingUp (fun _ A => A.ncard) committee (j + 1)
           (r.paper.view twoProposals u (j + 1)) (l.pull L L)) hcr b1
-        (le_highest tree hx.finite b1 (ho' ht)) k1 k1
+        (Today.le_highestUpTo tree (hx.finite _) b1 (ho' ht)) k1 k1
       exact ⟨k2, b2, last⟩
   have calm : ∀ {a b : (goldilocks k c committee x).keeper.State},
       Calm (goldilocks k c committee x) a b →
