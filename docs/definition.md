@@ -17,9 +17,8 @@ the model what a correct protocol guarantees. Comments call these layers L0 and 
 - `GoldilocksCorrect` and `EpbsCorrect` (`Instances/<P>/Statements/Correct.lean`): the protocol is correct, with a fixed
   validator set and the stock quorum rule, `⌈2n/3⌉` signers.
 - `GoldilocksRegimesOccur` and `EpbsRegimesOccur` (same files): the assumptions of those two can be met. The Goldilocks one
-  covers the setups that have an assumption set `A` (below), at the leader windows that `A` admits. The sleepy guarantees
-  of `GoldilocksCorrect` need no `A`; for a setup without one, no certified statement says that their assumptions can be
-  met.
+  gives sleepy runs and outages for every setup, and healthy runs too for the setups that have an assumption set `A`
+  (below), at the leader windows that `A` admits.
 - `CutShort` (`Spec/Correct.lean`), for every protocol: a run cut short at time `b` is a run, and at the end of every time
   up to `b` every node reads the same in it.
 - `GoldilocksDynamicCorrect` (`Instances/Goldilocks/DynastyRule/Dynamic.lean`) and `EpbsDynamicCorrect`
@@ -124,13 +123,15 @@ this section says what the words mean.
 - **`txs`**, an argument of `AlwaysCorrect`, lists the transactions that an object contains or commits to. A reader has to
   check it for each protocol (`goldilocksTxs`, `epbsTxs`), because a list with too much weakens `noneInvented`.
 
-**The assumptions can be met.** `Occurs` asks for a run without a forgery or a collision in each regime, at every
-`ΔAC > 1`: once with the same validators faulty throughout, and once with a validator that is compromised while its
-transaction or read still matters. A transaction must be owed to somebody who never received it directly, or a stable read
-must be protected. The sleepy regime must also occur with very few honest validators awake. In the outage runs an honest
-validator must be asleep, a message between two honest validators must arrive only after the outage, and the protected
-stable read must contain a transaction that was submitted to an honest, awake validator. The message is late and not lost for good: after an outage the network owes
-ordinary messages again. `Params.Room` says how many validators this takes: five, at the fractions of both protocols.
+**The assumptions can be met.** `Occurs` asks for a run without a forgery or a collision in each regime (`SleepyOccurs`,
+its part without the healthy regime, only in the sleepy and outage regimes), at every `ΔAC > 1`: once with the same
+validators faulty throughout, and once with a validator that is compromised while its transaction or read still matters.
+A transaction must be owed to somebody who never received it directly, or a stable read must be protected. The sleepy
+regime must also occur with very few honest validators awake. In the outage runs an honest validator must be asleep, a
+message between two honest validators must arrive only after the outage, and the protected stable read must contain a
+transaction that was submitted to an honest, awake validator. The message is late and not lost for good: after an outage
+the network owes ordinary messages again. `Params.Room` says how many validators this takes: five, at the fractions of
+both protocols.
 
 ## The regimes
 
@@ -215,8 +216,8 @@ is 4 delays.
 Both are 0 by default. They enter `finalSlots = ⌈(4·fgSlots + R + G)/4⌉`, which is `fgSlots` by default. Goldilocks can
 also use deep blocks as a source for finality votes (`deepDepth`, off by default). Their depth must then satisfy
 `deep_final`, and it limits `X` (`DeepAdmits`). Like the timeout bound, these conditions concern only what is stated
-under `A`: the healthy guarantees and the runs that meet the assumptions. The sleepy guarantees hold at every timeout,
-every depth and every `X`. The file `Instances/Goldilocks/Statements/Correct.lean` explains each
+under `A`: the healthy guarantees and the healthy runs that meet their assumptions. The sleepy guarantees hold at every
+timeout, every depth and every `X`. The file `Instances/Goldilocks/Statements/Correct.lean` explains each
 number, and [`decisions.md`](decisions.md#contract-numbers) gives the reasons.
 
 `Params.OptimalFaultTolerance`, a part of both headlines, pins `θ`, `β` and `βK`. The definition itself admits other

@@ -27,9 +27,12 @@ def GoldilocksWith (M : Mechanism) (r : Nat) : Prop :=
     let L := goldilocksLeaders (withPolicy M S)
     let N := goldilocksHost (withPolicy M S)
     let W := views M N
+    let K₀ := goldilocksSleepyAdvert (withPolicy M S)
     (∀ pub hn, (N pub hn).CountsWith M) ∧
     Dynamic.AlwaysCorrect W (goldilocksTxs (withPolicy M S)) (1 / 3) ∧
-    Dynamic.SleepyCorrect L (goldilocksSleepyAdvert (withPolicy M S)) W ∧
+    Dynamic.SleepyCorrect L K₀ W ∧
+    (∀ (V : Type) [Fintype V] [DecidableEq V], K₀.params.Room (Fintype.card V) →
+      SleepyOccurs L K₀ (Dynamic.regimes L K₀ W) V) ∧
     ∀ A : ContractAssumptions (withPolicy M S),
       let K := goldilocksAdvert A
       let D := fun i => r * (4 * (K.params.latency .final i + 1))

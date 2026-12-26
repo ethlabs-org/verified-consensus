@@ -1,6 +1,7 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Statements.Correct
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.Family
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.SleepyNumbers
 public import ConsensusLean.Lemmas.Model.LeaderFacts
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.PreparationGap
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Endpoint.ReadSource
@@ -16,7 +17,7 @@ public section
 /-! # What the outage runs use of Goldilocks
 
 `compiled_leadersSend` and `compiled_readsLeaders`: the two facts of `Lemmas/Model/LeaderFacts` for
-the compiled chain shape. -/
+the compiled chain shape, the first at any advert with the sleepy numbers. -/
 
 namespace Consensus.Goldilocks
 open Model AsChainShape Shape Simulation Blocks Outages
@@ -24,8 +25,8 @@ open Model AsChainShape Shape Simulation Blocks Outages
 variable {S : Setup} {V : Type} [Fintype V] [DecidableEq V]
 
 /-- A ready proposer releases its block at the start of its slot and at no other time. -/
-theorem compiled_leadersSend (A : ContractAssumptions S) :
-    LeadersSend (shapeLeaders S) (goldilocksAdvert A) V := by
+theorem compiled_leadersSend {K : Advert} (hK : Obligations.SleepyNumbers S K.contract) :
+    LeadersSend (shapeLeaders S) K V := by
   unfold LeadersSend
   simp -zeta only [shapeLeaders_role, shapeLeaders_grid]
   intro E rho hv hc n k hn hk t h0 hh hr
@@ -33,8 +34,8 @@ theorem compiled_leadersSend (A : ContractAssumptions S) :
   have htn : t = (S.params (pubOf E) hV).ts n := by
     change (n : Int) * (4 * E.ΔAC) = 4 * E.ΔAC * (n : Int)
     ring
-  obtain ⟨j, P, hmem, hP, ht, hs, -⟩ := Obligations.Growing.duty_proposal_run_at S A V ⟨E, rho⟩ hV
-    hv hc (hold := 0) hn (htn.symm.trans_le hh)
+  obtain ⟨j, P, hmem, hP, ht, hs, -⟩ := Obligations.Growing.duty_proposal_at S V ⟨E, rho⟩ hV
+    hv hc (hK.catchUp_le ⟨E, rho⟩ hV) (hold := 0) hn (htn.symm.trans_le hh)
     ⟨⟨k, by dsimp only; rw [hk]; exact Finset.mem_singleton_self k⟩, fun k' hk' => by
       dsimp only at hk' ⊢
       rw [hk, Finset.mem_singleton] at hk'

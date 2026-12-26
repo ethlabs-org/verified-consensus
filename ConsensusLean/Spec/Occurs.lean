@@ -7,7 +7,8 @@ public import ConsensusLean.Spec.Problem.Activity
 /-! # The regimes occur
 
 `Occurs L K R V`: the regimes `R` are not empty. Runs without a forged signature or a hash collision
-exist in each, with static and with growing faults, and with a transaction or a read at stake. -/
+exist in each, with static and with growing faults, and with a transaction or a read at stake.
+`SleepyOccurs L K R V` is the part about the sleepy and outage regimes. -/
 
 namespace Consensus
 
@@ -71,12 +72,14 @@ def ReadsSomething (T : Time) (u : V) : Prop :=
 
 end Occurs
 
-/-- **The regimes occur** among the validators `V`: at every message delay above 1, every regime
-holds on some clean run, with a transaction or a read at stake (`TxLiveActive`, `SafeActive`,
-`OutageActive`). Each regime occurs both with a static adversary (`StaticFaults`) and with one that
+/-- **The sleepy and outage regimes occur** among the validators `V`: at every message delay above
+1, each holds on some clean run, with a transaction or a read at stake (`TxLiveActive`,
+`OutageActive`). Each occurs both with a static adversary (`StaticFaults`) and with one that
 compromises a validator while its transaction or its stable read is still owed protection
-(`GrowthActive`, and the last lines of `outageGrowth`). -/
-structure Occurs (L : Leaders F) (K : Advert) (R : Regimes F) (V : Type) [Fintype V]
+(`GrowthActive`, and the last lines of `outageGrowth`). `sleepy` and `sleepyGrowth` range over every
+capability. For the final one they show only that such runs exist, not that anything becomes
+final. -/
+structure SleepyOccurs (L : Leaders F) (K : Advert) (R : Regimes F) (V : Type) [Fintype V]
     [DecidableEq V] : Prop where
   sleepy : ∀ cap i (Δ : Time), 1 < Δ → ∃ (E : Env V) (rho : Run F E),
     CleanAt Δ rho ∧ StaticFaults rho.point ∧ SleepyLed L K R rho cap i ∧
@@ -93,18 +96,6 @@ structure Occurs (L : Leaders F) (K : Advert) (R : Regimes F) (V : Type) [Fintyp
         CleanAt Δ rho ∧ StaticFaults rho.point ∧ SleepyLed L K R rho cap i ∧
         rho.point.TxLiveActive (delays rho K.params.catchUp) 0
           (delays rho (K.params.latency cap i)) ∧ rho.point.AwakeAtMost k
-  /-- After the heal point a transaction is owed, two readers are ready together, and one of them is
-  ready again later. -/
-  healthy : ∀ cap i (Δ g : Time), 1 < Δ → 0 ≤ g →
-    ∃ (E : Env V) (rho : Run F E),
-      CleanAt Δ rho ∧ StaticFaults rho.point ∧ HealthyLed L K R rho cap i g ∧
-      rho.point.TxLiveActive (delays rho K.params.catchUp) (healFrom K rho cap i g)
-        (delays rho (K.params.latency cap i)) ∧
-      SafeActive (delays rho K.params.catchUp) (healFrom K rho cap i g) rho.point
-  healthyGrowth : ∀ cap i (Δ g : Time), 1 < Δ → 0 ≤ g →
-    ∃ (E : Env V) (rho : Run F E), CleanAt Δ rho ∧ HealthyLed L K R rho cap i g ∧
-      GrowthActive (delays rho K.params.catchUp) (healFrom K rho cap i g)
-        (delays rho (K.params.latency cap i)) rho.point
   /-- An outage armed as late as wished, in which a message is late. Before it, `u` is ready and, if
   the protocol has a stable output, reads a submitted transaction as stable. -/
   outage : ∀ (Δ : Time) (k : Nat), 1 < Δ →
@@ -121,6 +112,24 @@ structure Occurs (L : Leaders F) (K : Advert) (R : Regimes F) (V : Type) [Fintyp
       LateMessage rho b₀ b₁ ∧ ReadsSomething K rho T u ∧ T < κ ∧ u ∈ rho.point.faultyAt κ ∧
       ∃ w t, b₁ + delays rho K.params.recovery ≤ t ∧ κ ≤ t ∧ t ≤ rho.horizon ∧
         rho.point.Ready (delays rho K.params.catchUp) w t
+
+/-- **The regimes occur** among the validators `V`: the sleepy and outage regimes (`SleepyOccurs`),
+and in the same way the healthy one, with a transaction and a read at stake (`TxLiveActive`,
+`SafeActive`). -/
+structure Occurs (L : Leaders F) (K : Advert) (R : Regimes F) (V : Type) [Fintype V]
+    [DecidableEq V] : Prop extends SleepyOccurs L K R V where
+  /-- After the heal point a transaction is owed, two readers are ready together, and one of them is
+  ready again later. -/
+  healthy : ∀ cap i (Δ g : Time), 1 < Δ → 0 ≤ g →
+    ∃ (E : Env V) (rho : Run F E),
+      CleanAt Δ rho ∧ StaticFaults rho.point ∧ HealthyLed L K R rho cap i g ∧
+      rho.point.TxLiveActive (delays rho K.params.catchUp) (healFrom K rho cap i g)
+        (delays rho (K.params.latency cap i)) ∧
+      SafeActive (delays rho K.params.catchUp) (healFrom K rho cap i g) rho.point
+  healthyGrowth : ∀ cap i (Δ g : Time), 1 < Δ → 0 ≤ g →
+    ∃ (E : Env V) (rho : Run F E), CleanAt Δ rho ∧ HealthyLed L K R rho cap i g ∧
+      GrowthActive (delays rho K.params.catchUp) (healFrom K rho cap i g)
+        (delays rho (K.params.latency cap i)) rho.point
 
 end Consensus
 

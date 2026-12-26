@@ -209,18 +209,16 @@ nothing changes, and one validator at most is faulty. -/
 section Occurs
 open Model
 
-/-- If quiet clean runs in the regimes of a fixed validator set are in the regimes `R`, then `R`
-occurs. -/
-theorem occurs_of_quiet (F : ChainShapeFamily O Info) {L : Leaders (compiled F)} (hL : L.Observes)
-    {K : Advert} (ha : K.params.Admissible) (hf : ProgressFits K.contract F)
+/-- If quiet clean runs in the sleepy regime of a fixed validator set are in that of `R`, then the
+sleepy and outage regimes of `R` occur, the outage ones from their witnesses. -/
+theorem sleepyOccurs_of_quiet (F : ChainShapeFamily O Info) {L : Leaders (compiled F)}
+    (hL : L.Observes) {K : Advert} (ha : K.params.Admissible) (hf : ProgressFits K.contract F)
     (ht : ProgressTolerant O K.contract) (V : Type) [Fintype V] [DecidableEq V]
     (hP : L.progress V = shapeProgress F V) (hn : K.params.Room (Fintype.card V))
     {R : Regimes (compiled F)}
-    (healthy : ∀ {E : Env V} (rho : Model.Run (compiled F) E) g, Quiet rho → rho.ExecutionValid →
-      ¬ rho.HashCollision → Healthy L K rho g → R.healthy rho g)
     (sleepy : ∀ {E : Env V} (rho : Model.Run (compiled F) E), Quiet rho → rho.ExecutionValid →
       ¬ rho.HashCollision → Sleepy L K rho → R.sleepy rho)
-    (outages : OutagesOccur L K R V) : Occurs L K R V where
+    (outages : OutagesOccur L K R V) : SleepyOccurs L K R V where
   sleepy cap i Δ h₁ := by
     obtain ⟨⟨E, rho⟩, q, ⟨⟨hv, hc, hst⟩, hA⟩, ⟨hs, hp, hl⟩, -⟩ :=
       quiet_sleepy F K.contract V ha hn hf cap i Δ h₁
@@ -243,6 +241,19 @@ theorem occurs_of_quiet (F : ChainShapeFamily O Info) {L : Leaders (compiled F)}
     exact ⟨E, rho, ⟨hA, hv.toStructuralValid, hv.unforged, hc⟩,
       hst, ⟨sleepy rho q hv hc ((sleepy_iff hL rho).1 hs), hp⟩, hl,
       hw⟩
+  outage := outages.outage
+  outageGrowth := outages.outageGrowth
+
+/-- If moreover the healthy ones among them are in the healthy regime of `R`, all of `R` occurs. -/
+theorem occurs_of_quiet (F : ChainShapeFamily O Info) {L : Leaders (compiled F)} (hL : L.Observes)
+    {K : Advert} (ha : K.params.Admissible) (hf : ProgressFits K.contract F)
+    (V : Type) [Fintype V] [DecidableEq V]
+    (hP : L.progress V = shapeProgress F V) (hn : K.params.Room (Fintype.card V))
+    {R : Regimes (compiled F)}
+    (healthy : ∀ {E : Env V} (rho : Model.Run (compiled F) E) g, Quiet rho → rho.ExecutionValid →
+      ¬ rho.HashCollision → Healthy L K rho g → R.healthy rho g)
+    (sleepy : SleepyOccurs L K R V) : Occurs L K R V where
+  toSleepyOccurs := sleepy
   healthy cap i Δ g h₁ _ := by
     obtain ⟨⟨E, rho⟩, q, ⟨⟨hv, hc, hst⟩, hA⟩, ⟨he, hs, hp, hl⟩, hg, -⟩ :=
       quiet_healthy F K.contract V ha hn hf cap i Δ g h₁
@@ -261,8 +272,6 @@ theorem occurs_of_quiet (F : ChainShapeFamily O Info) {L : Leaders (compiled F)}
       healthy rho g q hv hc ((healthy_iff hL rho g).1 ⟨he.psync le_rfl h₁, hs,
         he.slowWithin le_rfl h₁, hcs⟩),
       hp⟩, hg⟩
-  outage := outages.outage
-  outageGrowth := outages.outageGrowth
 
 end Occurs
 
