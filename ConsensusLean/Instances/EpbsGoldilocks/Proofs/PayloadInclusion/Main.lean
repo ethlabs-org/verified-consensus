@@ -6,6 +6,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.StockStatements
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Continuation
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Continuation.Regime
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadInclusion.Sleepy
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadInclusion.Submitted
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.NonFraming
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Reductions.Read
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.Genesis
@@ -34,6 +35,15 @@ Let a proposer be ready at its slot start, honest one delay later, and carry its
   every honest member holds the payload. The next proposer may be faulty, and may sign two blocks.
 * The confirmed ledger of each such reader, from the same time on, lists every transaction of the
   payload (`payload_txs_mem_readAt`).
+* So it lists every transaction that was submitted to an honest, awake validator more than one delay
+  before the slot start (`submitted_confirmed_sleepy`, `submitted_confirmed_handover`,
+  `submitted_confirmed_healthy`): the proposer's payload is its mempool.
+
+The last step goes through the payload. In this model a beacon block also carries transactions in
+its own `input`, and the proofs of the certified liveness statements use that shorter route, which
+needs no payload committee. The route here is the one that would survive if beacon blocks carried no
+transactions. How often such a block comes is an open premise: it depends on the rule that picks
+proposers and on the bids of other builders.
 
 The sleepy and the healthy theorems take the regimes of the certified statements; `Handover` is the
 regime of `Milestones/Continuation`. The healthy and the hand-over theorems hold from the heal point
@@ -116,24 +126,27 @@ private theorem convictedBelow_of_faults (hv : rho.ExecutionValid) {α : ℚ}
   obtain ⟨m, hm⟩ := released ho' hs'
   exact releases_not_conflict rho hv hk hm hcf
 
+omit [DecidableEq V] in
+/-- The heal point is after the ready point. -/
+private theorem readyFrom_le_healFrom (ht : 3 * ep.fgSlots ≤ ep.timeout) (g : Time) (X : ℕ+) :
+    readyFrom (epbsAdvert ep) rho g ≤ healFrom (epbsAdvert ep) rho .available X g := by
+  have hΔ := E.ΔAC_pos
+  have hk := resetCoeff_fits ep X .available ht
+  have hc : (20 : Time) ≤ ((epbsContract ep).params.heal .available X : Time) := by
+    exact_mod_cast (by omega : 20 ≤ (epbsContract ep).params.heal .available X)
+  have hm := mul_le_mul_of_nonneg_right hc hΔ.le
+  have h1 : (1 : Time) ≤ E.ΔAC := hΔ
+  change max g 0 + 19 * E.ΔAC + 1 ≤
+    max g 0 + ((epbsContract ep).params.heal .available X : Time) * E.ΔAC
+  linarith
+
 /-- **A healthy run hands over at its horizon**, if the heal point is within it. -/
 theorem handover_of_healthy [ep.Stock] (ht : 3 * ep.fgSlots ≤ ep.timeout)
     (hv : rho.ExecutionValid) {g : Time}
     (h : Healthy (epbsLeaders ep) (epbsAdvert ep) rho g) {X : ℕ+}
     (hheal : healFrom (epbsAdvert ep) rho .available X g ≤ rho.horizon) :
     Handover (epbsLeaders ep) (epbsAdvert ep) rho g rho.horizon := by
-  have hΔ := E.ΔAC_pos
-  have hr : readyFrom (epbsAdvert ep) rho g ≤ rho.horizon := by
-    refine le_trans ?_ hheal
-    have hk := resetCoeff_fits ep X .available ht
-    have hc : (20 : Time) ≤ ((epbsContract ep).params.heal .available X : Time) := by
-      exact_mod_cast (by omega : 20 ≤ (epbsContract ep).params.heal .available X)
-    have hm := mul_le_mul_of_nonneg_right hc hΔ.le
-    have h1 : (1 : Time) ≤ E.ΔAC := hΔ
-    change max g 0 + 19 * E.ΔAC + 1 ≤
-      max g 0 + ((epbsContract ep).params.heal .available X : Time) * E.ΔAC
-    linarith
-  exact Handover.of_healthy h hr
+  exact Handover.of_healthy h ((readyFrom_le_healFrom ht g X).trans hheal)
     (by change (1 / 3 : ℚ) ≤ 1 - 1 / 2; norm_num) (by change (1 / 2 : ℚ) ≤ 1 - 1 / 2; norm_num)
     (by change (1 / 2 : ℚ) ≤ 1 / 2; norm_num) (convictedBelow_of_faults hv h.2.1.1)
 
@@ -219,6 +232,78 @@ theorem payload_confirmed_healthy [ep.Stock] (ht : 3 * ep.fgSlots ≤ ep.timeout
   have hheal : healFrom (epbsAdvert ep) rho .available X g ≤ rho.horizon := hs.trans hready.2.1
   exact payload_confirmed_handover ht hv hnc (handover_of_healthy ht hv h hheal) le_rfl hheal hled
     hB hs hready
+
+/-! ### A submitted transaction reaches the ledger through the payload -/
+
+/-- **In a sleepy run, a submitted transaction is in every ready ledger** from ten delays after the
+slot start of `B` on, for a self-built `B` whose slot starts more than one delay after the
+submission. -/
+theorem submitted_confirmed_sleepy [ep.Stock] (hv : rho.ExecutionValid)
+    (hnc : ¬ rho.HashCollision) (h : Sleepy (epbsLeaders ep) (epbsAdvert ep) rho) {x : Tx}
+    {s : Time} {i : Nat} {B : Beacon (Fintype.card V)} {y : V} {u : Time} :
+    let r : (epbsSystem ep V).Run := ⟨E, rho⟩
+    rho.point.SubmittedToSome x s → s + E.ΔAC < 4 * E.ΔAC * B.slot → Proposed ep r i B →
+      ReadyRead ep r (rho.key B.proposer) (4 * E.ΔAC * B.slot) →
+      rho.point.HonestAt (rho.key B.proposer) (4 * E.ΔAC * B.slot + E.ΔAC) →
+      B.acPayload.bid.builder = B.proposer → PayloadCommittee r B →
+      4 * E.ΔAC * B.slot + 10 * E.ΔAC ≤ u → ReadyRead ep r y u →
+      x ∈ ((epbsSystem ep V).trace r).readAt .confirmed y u := by
+  intro r hx hs hB hready hhold hown hc hu hy
+  have hsl := (sleepy_iff (F := epbsFamily ep) (K := epbsAdvert ep) epbsLeaders_observes rho).2 h
+  have hclean : CleanRun r := ⟨hv, hnc⟩
+  refine submitted_mem_readAt_of_full hclean hsl.1 hx ⟨hB, hhold⟩ ?_ hs hready hown hy
+    (payload_confirmed_sleepy hv hnc h hB hready hhold hown hc hu hy)
+  obtain ⟨-, τ, h0, hτ, -⟩ := hx
+  exact (by linarith : (0 : Time) + E.ΔAC ≤ s + E.ΔAC).trans_lt hs
+
+/-- **The same from the heal point on in a run that hands over within its horizon.** The transaction
+may be older than the heal point. -/
+theorem submitted_confirmed_handover [ep.Stock] (ht : 3 * ep.fgSlots ≤ ep.timeout)
+    (hv : rho.ExecutionValid) (hnc : ¬ rho.HashCollision) {g T : Time}
+    (h : Handover (epbsLeaders ep) (epbsAdvert ep) rho g T) (hT : T ≤ rho.horizon) {X : ℕ+}
+    (hheal : healFrom (epbsAdvert ep) rho .available X g ≤ T)
+    (hled : LedOn (epbsLeaders ep) (epbsAdvert ep) rho .available X
+      (readyFrom (epbsAdvert ep) rho g) (healFrom (epbsAdvert ep) rho .available X g)) {x : Tx}
+    {s : Time} {i : Nat} {B : Beacon (Fintype.card V)} {y : V} {u : Time} :
+    let r : (epbsSystem ep V).Run := ⟨E, rho⟩
+    rho.point.SubmittedToSome x s → s + E.ΔAC < 4 * E.ΔAC * B.slot → Proposed ep r i B →
+      healFrom (epbsAdvert ep) rho .available X g ≤ 4 * E.ΔAC * B.slot →
+      ReadyRead ep r (rho.key B.proposer) (4 * E.ΔAC * B.slot) →
+      rho.point.HonestAt (rho.key B.proposer) (4 * E.ΔAC * B.slot + E.ΔAC) →
+      B.acPayload.bid.builder = B.proposer → PayloadCommittee r B →
+      4 * E.ΔAC * B.slot + 10 * E.ΔAC ≤ u → ReadyRead ep r y u →
+      x ∈ ((epbsSystem ep V).trace r).readAt .confirmed y u := by
+  intro r hx hs hB hBg hready hhold hown hc hu hy
+  have hclean : CleanRun r := ⟨hv, hnc⟩
+  have hsync : ((epbsSystem ep V).log r).PSync r.2.point g :=
+    (sysOf_delivers_iff (F := epbsFamily ep) rho _ _).2 h.sync
+  refine submitted_mem_readAt_of_full hclean hsync hx ⟨hB, hhold⟩ ?_ hs hready hown hy
+    (payload_confirmed_handover ht hv hnc h hT hheal hled hB hBg hready hhold hown hc hu hy)
+  have hΔ := E.ΔAC_pos
+  have h1 := (readyFrom_le_healFrom (rho := rho) ht g X).trans hBg
+  change max g 0 + 19 * E.ΔAC + 1 ≤ _ at h1
+  change g + E.ΔAC < 4 * E.ΔAC * B.slot
+  linarith [le_max_left g 0]
+
+/-- **The same from the heal point on in a healthy run.** -/
+theorem submitted_confirmed_healthy [ep.Stock] (ht : 3 * ep.fgSlots ≤ ep.timeout)
+    (hv : rho.ExecutionValid) (hnc : ¬ rho.HashCollision) {g : Time}
+    (h : Healthy (epbsLeaders ep) (epbsAdvert ep) rho g) {X : ℕ+}
+    (hled : LedOn (epbsLeaders ep) (epbsAdvert ep) rho .available X
+      (readyFrom (epbsAdvert ep) rho g) (healFrom (epbsAdvert ep) rho .available X g)) {x : Tx}
+    {s : Time} {i : Nat} {B : Beacon (Fintype.card V)} {y : V} {u : Time} :
+    let r : (epbsSystem ep V).Run := ⟨E, rho⟩
+    rho.point.SubmittedToSome x s → s + E.ΔAC < 4 * E.ΔAC * B.slot → Proposed ep r i B →
+      healFrom (epbsAdvert ep) rho .available X g ≤ 4 * E.ΔAC * B.slot →
+      ReadyRead ep r (rho.key B.proposer) (4 * E.ΔAC * B.slot) →
+      rho.point.HonestAt (rho.key B.proposer) (4 * E.ΔAC * B.slot + E.ΔAC) →
+      B.acPayload.bid.builder = B.proposer → PayloadCommittee r B →
+      4 * E.ΔAC * B.slot + 10 * E.ΔAC ≤ u → ReadyRead ep r y u →
+      x ∈ ((epbsSystem ep V).trace r).readAt .confirmed y u := by
+  intro r hx hs hB hBg hready
+  have hheal : healFrom (epbsAdvert ep) rho .available X g ≤ rho.horizon := hBg.trans hready.2.1
+  exact submitted_confirmed_handover ht hv hnc (handover_of_healthy ht hv h hheal) le_rfl hheal hled
+    hx hs hB hBg hready
 
 end Consensus.EpbsGoldilocks
 
