@@ -230,6 +230,35 @@ private theorem vote_early (x : V) (X : B) :
   · exact early_twice
 
 omit [Fintype V] [DecidableEq V] in
+/-- A call that makes a node vote settles its vote, and does nothing after that. -/
+private theorem take_settles (d : TodayCalls.Call V B) (h0 : m.voted ≠ s + 1)
+    (h1 : (m.take (4 * s + 5) d).voted = s + 1) :
+    ∃ m' : TodayCalls.State P, m.take (4 * s + 5) d = m'.settle s := by
+  have key : ∀ m : TodayCalls.State P, m.voted ≠ s + 1 →
+      (m.tryEarly (4 * s + 5)).voted = s + 1 →
+        ∃ m' : TodayCalls.State P, m.tryEarly (4 * s + 5) = m'.settle s := by
+    intro m h0 h1
+    unfold TodayCalls.State.tryEarly at h1 ⊢
+    dsimp only at h1 ⊢
+    rw [show (4 * s + 5) / 4 - 1 = s by omega] at h1 ⊢
+    split_ifs at h1 ⊢
+    · exact ⟨m, rfl⟩
+    · exact absurd h1 h0
+  unfold TodayCalls.State.take at h1 ⊢
+  cases d with
+  | restart => exact absurd h1 (Nat.succ_ne_zero s).symm
+  | block b =>
+    dsimp only at h1 ⊢
+    split_ifs at h1 ⊢
+    · exact absurd h1 h0
+    · exact key _ h0 h1
+  | vote s' x X =>
+    dsimp only at h1 ⊢
+    split_ifs at h1 ⊢
+    · exact key _ h0 h1
+    · exact key _ h0 h1
+
+omit [Fintype V] [DecidableEq V] in
 /-- **A node's own votes** change only the votes that it has. -/
 private theorem fold_own (l : List (TodayCalls.Call V B))
     (hl : ∀ c ∈ l, ∃ s x X, c = .vote s x X ∧ (T % 4 = 1 → 5 ≤ T → s ≠ T / 4 - 1)) :
@@ -361,7 +390,7 @@ private theorem optimistic_off (hc : Clean S rho) (A : ACState (params (E := E) 
 omit [Ordered S rho hn] in
 /-- **The state in which a node votes** is that before the call, with its locks moved. After the
 call, only its own vote is new. -/
-private theorem cast_facts (hc : Clean S rho) {y : Fin (Fintype.card V)}
+theorem cast_state (hc : Clean S rho) {y : Fin (Fintype.card V)}
     {ℓ : ACLabel (goldilocksNode (params (E := E) S hn))}
     (hℓ : (simTraceAt S rho hn).CallAt y k (.ac ℓ)) :
     ∀ e ∈ ℓ.emits,
@@ -370,7 +399,8 @@ private theorem cast_facts (hc : Clean S rho) {y : Fin (Fintype.card V)}
       let A := ((simTraceAt S rho hn).state y k).ac
       let A' := ((simTraceAt S rho hn).state y (k + 1)).ac
       (e.msg.slot = sp.slot t ∧ t ≤ sp.ts (sp.slot t) + sp.Δ ∧ A.votedSlot ≠ sp.slot t) ∧
-        (e.readPoint.votedSlot = sp.slot t ∧ e.readPoint.saved = A.saved) ∧
+        (e.readPoint.votedSlot = sp.slot t ∧ e.readPoint.saved = A.saved ∧ ∃ W, 0 < sp.slot t →
+          e.readPoint.locks = unlock sp A.locks ℓ.frame t ((sp.slot t : Int) - 1) W) ∧
         A'.votedSlot = sp.slot t ∧ A'.locks = e.readPoint.locks ∧
         A'.saved = e.readPoint.saved ∧ A'.blockStamp = e.readPoint.blockStamp ∧
         A'.restartTime = e.readPoint.restartTime := by
@@ -380,7 +410,8 @@ private theorem cast_facts (hc : Clean S rho) {y : Fin (Fintype.card V)}
       let r := tryVote sp y A Φ t
       ∀ e ∈ r.2, (e.msg.slot = sp.slot t ∧ t ≤ sp.ts (sp.slot t) + sp.Δ ∧
           A.votedSlot ≠ sp.slot t) ∧
-        (e.readPoint.votedSlot = sp.slot t ∧ e.readPoint.saved = A.saved) ∧
+        (e.readPoint.votedSlot = sp.slot t ∧ e.readPoint.saved = A.saved ∧ ∃ W, 0 < sp.slot t →
+          e.readPoint.locks = unlock sp A.locks Φ t ((sp.slot t : Int) - 1) W) ∧
         r.1.votedSlot = sp.slot t ∧ r.1.locks = e.readPoint.locks ∧
         r.1.saved = e.readPoint.saved ∧ r.1.blockStamp = e.readPoint.blockStamp ∧
         r.1.restartTime = e.readPoint.restartTime := by
@@ -389,17 +420,21 @@ private theorem cast_facts (hc : Clean S rho) {y : Fin (Fintype.card V)}
     refine tryVote_ind (P := fun r => ∀ e ∈ r.2, (e.msg.slot = (params (E := E) S hn).slot t ∧
         t ≤ (params (E := E) S hn).ts ((params (E := E) S hn).slot t) + (params (E := E) S hn).Δ ∧
           A.votedSlot ≠ (params (E := E) S hn).slot t) ∧
-        (e.readPoint.votedSlot = (params (E := E) S hn).slot t ∧ e.readPoint.saved = A.saved) ∧
+        (e.readPoint.votedSlot = (params (E := E) S hn).slot t ∧ e.readPoint.saved = A.saved ∧
+          ∃ W, 0 < (params (E := E) S hn).slot t → e.readPoint.locks =
+            unlock (params (E := E) S hn) A.locks Φ t (((params (E := E) S hn).slot t : Int) - 1)
+              W) ∧
         r.1.votedSlot = (params (E := E) S hn).slot t ∧ r.1.locks = e.readPoint.locks ∧
         r.1.saved = e.readPoint.saved ∧ r.1.blockStamp = e.readPoint.blockStamp ∧
         r.1.restartTime = e.readPoint.restartTime)
       (fun _ h => absurd h List.not_mem_nil) (fun _ _ _ _ _ h => absurd h List.not_mem_nil)
-      fun L _ hv _ e he => ?_
+      fun L hL hv _ e he => ?_
     obtain rfl := List.mem_singleton.1 he
     have hs : (votePoint (params (E := E) S hn) L A ((params (E := E) S hn).slot t)).saved =
         A.saved := by rw [votePoint_eq]; split <;> rfl
     rw [ownVote_readPoint, ownVote_msg, optimistic_off hc, admitVote_state]
-    exact ⟨⟨rfl, hv.time_le, hv.not_voted⟩, ⟨votePoint_votedSlot .., hs⟩, votePoint_votedSlot ..,
+    exact ⟨⟨rfl, hv.time_le, hv.not_voted⟩, ⟨votePoint_votedSlot .., hs, _,
+      fun h => (votePoint_locks ..).trans ((ite_eq_left h).trans hL)⟩, votePoint_votedSlot ..,
       rfl, rfl, rfl, rfl⟩
   obtain ⟨-, h, -⟩ := ac_cut hc hℓ
   have h1 : ((goldilocksNode (params (E := E) S hn)).step y ((simTraceAt S rho hn).state y k).ac
@@ -425,6 +460,7 @@ private theorem cast_facts (hc : Clean S rho) {y : Fin (Fintype.card V)}
     have := key _ _ _ e he
     rwa [show (admitVote (params (E := E) S hn) A t x).votedSlot = A.votedSlot by
       rw [admitVote_state], show (admitVote (params (E := E) S hn) A t x).saved = A.saved by
+      rw [admitVote_state], show (admitVote (params (E := E) S hn) A t x).locks = A.locks by
       rw [admitVote_state]] at this
   | block B =>
     have q : (goldilocksNode (params (E := E) S hn)).step y A ℓ.frame t (.block B) =
@@ -457,7 +493,7 @@ private theorem own_calls (hc : Clean S rho) {y : Fin (Fintype.card V)}
   intro d hd
   obtain ⟨e, he, rfl⟩ := List.mem_map.1 hd
   refine ⟨_, _, _, rfl, fun h1 h2 => ?_⟩
-  rw [(cast_facts hc hℓ e he).1.1, hT.slot (S := S) (hn := hn)
+  rw [(cast_state hc hℓ e he).1.1, hT.slot (S := S) (hn := hn)
     (simTraceAt_time_nonneg S rho hn hc.valid k)]
   omega
 
@@ -586,7 +622,7 @@ private theorem block_early {m : TodayCalls.State (protocol S rho hn c W η)}
   exact early_twice
 
 omit [Ordered S rho hn] in
-private theorem own_eq (hc : Clean S rho) {B : Blk (params (E := E) S hn)}
+theorem own_eq (hc : Clean S rho) {B : Blk (params (E := E) S hn)}
     (hB : (simTraceAt S rho hn).AcceptAt (rho.ownKey v) k B)
     (hp : (simTraceAt S rho hn).pos k ≠ 0) (ht : (simTraceAt S rho hn).time k = time E T) :
     own S rho hn v T = some ⟨B.root⟩ := by
@@ -786,7 +822,7 @@ private theorem not_past {n : NodeState (goldilocksNode (params (E := E) S hn))}
 
 omit [Ordered S rho hn] in
 /-- A vote in slot `s + 1` is cast in the first delay of the slot, or right at its end. -/
-private theorem vote_time (hc : Clean S rho) {y : Fin (Fintype.card V)}
+theorem vote_time (hc : Clean S rho) {y : Fin (Fintype.card V)}
     {ℓ : ACLabel (goldilocksNode (params (E := E) S hn))}
     (hℓ : (simTraceAt S rho hn).CallAt y k (.ac ℓ)) {e : _} (he : e ∈ ℓ.emits) {s : Nat}
     (hes : e.msg.slot = s + 1) :
@@ -794,7 +830,7 @@ private theorem vote_time (hc : Clean S rho) {y : Fin (Fintype.card V)}
       ∃ T, (T = 4 * s + 4 ∨ T = 4 * s + 5 ∧ (simTraceAt S rho hn).time k = time E T) ∧
         Within E (T + 1) ((simTraceAt S rho hn).time k) := by
   have h0 := simTraceAt_time_nonneg S rho hn hc.valid k
-  obtain ⟨f1, f2, -⟩ := (cast_facts hc hℓ e he).1
+  obtain ⟨f1, f2, -⟩ := (cast_state hc hℓ e he).1
   have hs := f1.symm.trans hes
   refine ⟨hs, ?_⟩
   obtain ⟨T, hT⟩ := exists_within (E := E) h0
@@ -853,9 +889,11 @@ private theorem voting_at (hc : Clean S rho) (hs : StartAgrees S rho hn)
       Agree c W η ((simTraceAt S rho hn).state (rho.ownKey v) b) T m →
         (m.take T d).tryEarly T = m.take T d ∧
           SameVotes rho hn e.readPoint.entries (m.take T d).votes) :
-    Agree c W η { (simTraceAt S rho hn).state (rho.ownKey v) k with ac := e.readPoint }
-      (4 * s + 5) ((run S rho hn c W η).voting v s) := by
-  obtain ⟨⟨f1, -, f3⟩, ⟨f4, -⟩, f5, f6, f7, f8, f9⟩ := cast_facts hc hℓ e he
+    (∃ m : TodayCalls.State (protocol S rho hn c W η),
+        (run S rho hn c W η).voting v s = m.settle s) ∧
+      Agree c W η { (simTraceAt S rho hn).state (rho.ownKey v) k with ac := e.readPoint }
+        (4 * s + 5) ((run S rho hn c W η).voting v s) := by
+  obtain ⟨⟨f1, -, f3⟩, ⟨f4, -⟩, f5, f6, f7, f8, f9⟩ := cast_state hc hℓ e he
   obtain ⟨-, -, hj⟩ := emits_read hc hℓ e he
   obtain ⟨hslot, T, hT, hw⟩ := vote_time hc hℓ he hes
   have hkr : ¬ (simTraceAt S rho hn).RestartAt (rho.ownKey v) k := by
@@ -915,18 +953,22 @@ private theorem voting_at (hc : Clean S rho) (hs : StartAgrees S rho hn)
         (not_lt.2 ((le_max_right _ _).trans h1))
   rw [hl, hup _ ib ik, List.append_assoc, List.cons_append] at hstep
   rw [voting_early hstep hnp hvd]
+  refine ⟨take_settles _ (fun h => hnp (.inl h)) hvd, ?_⟩
   refine agree_reading h2 rfl (ac_cut hc hℓ).2.2 f8 f9 f6 d2 (fun s' => ?_) le_rfl fun i hi => ?_
   · rw [f4, hslot]
     exact ⟨fun h => by have := hvd.symm.trans h; omega, fun h => hvd.trans (by omega)⟩
   · exact f7 ▸ h2.locks.results i hi
 
-private theorem voting (hc : Clean S rho) (hs : StartAgrees S rho hn)
+/-- **When a node votes**, the node here has just settled its vote, and the nodes agree. -/
+theorem voting (hc : Clean S rho) (hs : StartAgrees S rho hn)
     (ho : CallsAgree S rho hn) {s : Nat}
     {ℓ : ACLabel (goldilocksNode (params (E := E) S hn))}
     (hℓ : (simTraceAt S rho hn).CallAt (rho.ownKey v) k (.ac ℓ)) {e : _} (he : e ∈ ℓ.emits)
     (hes : e.msg.slot = s + 1) :
-    Agree c W η { (simTraceAt S rho hn).state (rho.ownKey v) k with ac := e.readPoint }
-      (4 * s + 5) ((run S rho hn c W η).voting v s) := by
+    (∃ m : TodayCalls.State (protocol S rho hn c W η),
+        (run S rho hn c W η).voting v s = m.settle s) ∧
+      Agree c W η { (simTraceAt S rho hn).state (rho.ownKey v) k with ac := e.readPoint }
+        (4 * s + 5) ((run S rho hn c W η).voting v s) := by
   have h0 := simTraceAt_time_nonneg S rho hn hc.valid k
   obtain ⟨r1, -, hjn⟩ := emits_read hc hℓ e he
   have hacc : ∀ {j B}, (simTraceAt S rho hn).AcceptAt (rho.ownKey v) j B →
@@ -947,7 +989,7 @@ private theorem voting (hc : Clean S rho) (hs : StartAgrees S rho hn)
     rw [upToCut_in h, took_other fun B hB => absurd (hℓ.2.symm.trans hB) (by simp)]
   rcases hno with ht | ⟨x, hx⟩ | ⟨B, hB⟩
   · -- at the tick
-    obtain ⟨⟨f1, -, f3⟩, ⟨f4, f4'⟩, f5, f6, f7, f8, f9⟩ := cast_facts hc hℓ e he
+    obtain ⟨⟨f1, -, f3⟩, ⟨f4, f4', -⟩, f5, f6, f7, f8, f9⟩ := cast_state hc hℓ e he
     obtain ⟨hslot, T, hT, hw⟩ := vote_time hc hℓ he hes
     obtain ⟨q, hq⟩ := tick_time hc hℓ ht
     obtain rfl : q = T := by
@@ -987,6 +1029,7 @@ private theorem voting (hc : Clean S rho) (hs : StartAgrees S rho hn)
         exact hnp (.inr (by
           by_contra h'
           exact h ⟨by omega, by omega⟩))
+    refine ⟨⟨_, hact⟩, ?_⟩
     refine agree_reading h rfl (ac_cut hc hℓ).2.2 f8 f9 f6 ?_ (fun s' => ?_) (by omega)
       fun i hi => ?_
     · rw [hact, r1, ht]
@@ -1056,7 +1099,7 @@ theorem readsAgree (hs : StartAgrees S rho hn) (ho : CallsAgree S rho hn) :
     ReadsAgree S rho hn where
   proposing _ _ _ hc _ _ _ _ hℓ ht hT := proposing hc hs ho hℓ ht hT
   counting _ _ _ hc _ _ _ _ hℓ ht hT := counting hc hs ho hℓ ht hT
-  voting _ _ _ hc _ _ _ _ hℓ _ he hes := voting hc hs ho hℓ he hes
+  voting _ _ _ hc _ _ _ _ hℓ _ he hes := (voting hc hs ho hℓ he hes).2
   signing _ _ _ hc _ _ _ _ hℓ ht hT := signing hc hs ho hℓ ht hT
 
 end Consensus.Layers.Slots.TodayRun

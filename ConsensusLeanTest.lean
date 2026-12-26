@@ -322,6 +322,7 @@ public import ConsensusLeanTest.Layers.Slots.TodayRun
 public import ConsensusLeanTest.Layers.Slots.TodayRunAll
 public import ConsensusLeanTest.Layers.Slots.TodayRunBlocks
 public import ConsensusLeanTest.Layers.Slots.TodayRunCalls
+public import ConsensusLeanTest.Layers.Slots.TodayRunEngine
 public import ConsensusLeanTest.Layers.Slots.TodayRunHeads
 public import ConsensusLeanTest.Layers.Slots.TodayRunKnown
 public import ConsensusLeanTest.Layers.Slots.TodayRunLocks

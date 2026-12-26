@@ -314,7 +314,7 @@ private theorem offers_iff (hh : Holds S rho hn n T) (hk : SameKnown n m.known)
 
 omit [DecidableEq V] [Ordered S rho hn] in
 /-- A vote of slot `s` in the words of the chain. -/
-private theorem mem_ballot {D : Set (Vote (Fintype.card V))} (hD : ∀ y ∈ D, y.slot = s) (x : V)
+theorem mem_ballot {D : Set (Vote (Fintype.card V))} (hD : ∀ y ∈ D, y.slot = s) (x : V)
     (X : Name S rho hn) : (x, X) ∈ ballotOf S rho hn '' D ↔
       (⟨rho.ownKey x, s, X.root⟩ : Vote (Fintype.card V)) ∈ D := by
   constructor
