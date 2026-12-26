@@ -19,8 +19,8 @@ namespace Run
 
 variable (r : Run V B) (P : Parts V B)
 
-/-- Nobody was locked against `C` in a slot before `s`. -/
-def Uncontested (s : Nat) (C : B) : Prop := ∀ u, ∀ t < s, ∀ X ∈ r.locks P u t, OneChain C X
+/-- Nobody held a lock against `C` in a slot before `s`. -/
+def Uncontested (s : Nat) (C : B) : Prop := ∀ u, ∀ t < s, ∀ X ∈ P.holds r u t, OneChain C X
 
 /-- **A reading of the results and heads of a run.** Two things can set them apart from the highest
 block with a majority. A node takes no result and no head below its `floor`, which may have no
@@ -33,8 +33,8 @@ structure Reading where
   floor : V → Nat → B
   clear : Nat → B → Prop
   /-- The floor is part of an earlier lock. -/
-  fromLock : ∀ v s, floor v s = ⊥ ∨ ∃ u, ∃ t < s, ∃ X ∈ r.locks P u t, floor v s ≤ X
-  /-- What nobody was locked against is clear. -/
+  fromLock : ∀ v s, floor v s = ⊥ ∨ ∃ u, ∃ t < s, ∃ X ∈ P.holds r u t, floor v s ≤ X
+  /-- What nobody held a lock against is clear. -/
   isClear : ∀ s C, r.Uncontested P s C → clear s C
   /-- What a result extends has a majority, or lies below the floor. -/
   sound : ∀ v s R C, r.result v s = some R → C ≤ R →
@@ -68,10 +68,10 @@ def Reading.HeadsAgree {r : Run V B} {P : Parts V B} (q : r.Reading P) (s : Nat)
       ∀ L L' : Set B, (∀ X ∈ L, Has X) → (∀ X ∈ L', Has X) →
         ∀ H ∈ P.heads p s L votes, ∀ H' ∈ P.heads w s L' (r.view P.ballot w s), H = H'
 
-/-- **All earlier locks are followed**: every lock that anybody held up to slot `s + 1` is extended
+/-- **All earlier locks are followed**: every lock that anybody held up to slot `s` is extended
 by all votes of slot `s`. From a good start the chain gives this for every slot. Where finality
 limits the chain, this is why heads agree. -/
-def LocksFollowed (s : Nat) : Prop := ∀ u, ∀ t ≤ s + 1, ∀ X ∈ r.locks P u t,
+def LocksFollowed (s : Nat) : Prop := ∀ u, ∀ t ≤ s, ∀ X ∈ P.holds r u t,
   (r.outcome P).AllVoteFor s X
 
 end Run

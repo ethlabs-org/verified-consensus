@@ -47,7 +47,7 @@ def LocksStay : Prop := ∀ (V B : Type) [PartialOrder B] [OrderBot B] (P : Part
   (r : Run V B) (k life : Nat), life ≤ k → r.Reading P → r.Counted P → r.Steady P k →
     r.Covered P k life → Balloting P.ballot → r.Follows P →
       ∀ m e v s C, (r.outcome P).Outage k life m e → s + k + 1 ≤ m → r.Confirms P v s C →
-        ∀ s', (r.outcome P).GoodFrom e s' → ∀ u, ∀ t ≤ s' + 1, ∀ X ∈ r.locks P u t, OneChain C X
+        ∀ s', (r.outcome P).GoodFrom e s' → ∀ u, ∀ t ≤ s' + 1, ∀ X ∈ r.mayBind P u t, OneChain C X
 
 /-! ## From the laws of rules to those of all locks -/
 

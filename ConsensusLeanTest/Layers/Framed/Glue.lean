@@ -34,7 +34,7 @@ theorem locks_finite {P : Parts V B} {r : Run V B}
     · exact (fin R).subset fun X ⟨R', hR, hX⟩ => Option.some.inj hR ▸ hX
   refine ((Set.finite_singleton ⊥).union ((Set.finite_Iio s).biUnion fun j _ =>
     Set.finite_iUnion fun u => h u j)).subset fun X hX => ?_
-  rcases hl v s votes X hX with h | ⟨j, hj, u, hu⟩
+  rcases hl v s X (Or.inr ⟨votes, hX⟩) with h | ⟨j, hj, u, hu⟩
   · exact Or.inl h
   · exact Or.inr (Set.mem_biUnion hj (Set.mem_iUnion.2 ⟨u, hu⟩))
 
@@ -44,9 +44,9 @@ theorem final_on {f : Record V B} {justified : B → Option (Nat × B)} {K : V �
     {P : Parts V B} {r : Run V B} {honest : Set V} (hf : f.Rules (twoThirds V B))
     (ht : Tied f justified K P r honest) (hq : 3 * honestᶜ.ncard < 2 * Nat.card V)
     (law : Lawful (fun v s => (K v s).limits f) P r) {C : B} {n : Nat}
-    (stay : ∀ u, ∀ t < n, ∀ X ∈ r.locks P u t, OneChain C X) {u : V} {t : Nat} (htn : t ≤ n) {b : B}
+    (stay : ∀ u, ∀ t < n, ∀ X ∈ P.holds r u t, OneChain C X) {u : V} {t : Nat} (htn : t ≤ n) {b : B}
     (hb : b ∈ (K u t).chains) {p : Nat × B} (hp : f.final b = some p) : OneChain C p.2 := by
-  have below : ∀ {x i X}, i < n → X ∈ r.locks P x i → p.2 ≤ X → OneChain C p.2 := fun hi hX h =>
+  have below : ∀ {x i X}, i < n → X ∈ P.holds r x i → p.2 ≤ X → OneChain C p.2 := fun hi hX h =>
     (stay _ _ hi _ hX).elim (fun h' => hf.tree _ _ _ h' h) fun h' => Or.inr (h.trans h')
   obtain ⟨x, hx, hh⟩ : ∃ x ∈ honest, (x, p) ∈ f.leaving b := by
     by_contra hn
@@ -95,8 +95,8 @@ theorem LimitsWork.claims (w : LimitsWork) (h : ChainWorks) {size : Nat → Set 
   have surv : outages → (r.outcome P).Survives k k := fun ho =>
     h.outage V B P r k k le_rfl q c (lasts ho).1 (lasts ho).2 hb hr
   refine ⟨s1, surv, fun ho m' e v s C O hsm hX n hn u t htn b' hb' p => final_on hf ht hq law
-    (fun u t h' => h.stay V B P r k k le_rfl q c (lasts ho).1 (lasts ho).2 hb hr m' e v s C O hsm hX
-      n hn u t (Nat.le_of_lt_succ h')) htn hb',
+    (fun u t h' X hX' => h.stay V B P r k k le_rfl q c (lasts ho).1 (lasts ho).2 hb hr m' e v s C O
+      hsm hX n hn u t (Nat.le_of_lt_succ h') X (Or.inl hX')) htn hb',
     fun few => ?_⟩
   have reach := w.reach V B f justified K P r honest hf ht few
   have hd := fun v s votes => w.heads V B size rank (Φ v (s + 1)) (P.binds r v s votes) s votes hi

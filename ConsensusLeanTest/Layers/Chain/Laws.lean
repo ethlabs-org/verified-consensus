@@ -39,29 +39,32 @@ variable (r : Run V B) (P : Parts V B)
 
 /-! ## All locks together -/
 
+/-- The blocks on which `v` holds a lock in slot `s`, and what any votes make of them. -/
+def mayBind (v : V) (s : Nat) : Set B := {X | X ∈ P.holds r v s ∨ ∃ votes, X ∈ P.binds r v s votes}
+
 /-- **`X` can be locked after slot `j`**: a result of slot `j`, of any node, extends it. -/
 def Found (j : Nat) (X : B) : Prop := ∃ u R, r.result u j = some R ∧ X ≤ R
 
 /-- **`X` is fair in slot `j`**: it is on one chain with every `C` for which all voters have voted
 in the slots after some `a` up to `j`, if one of these slots was on time and is one of the last `k`,
-and no lock that was held up to slot `j + 1` is against `C`. -/
+and no lock that was held up to slot `j` is against `C`. -/
 def Fair (k j : Nat) (X : B) : Prop := ∀ a C, (∀ i, a < i → i ≤ j → (r.outcome P).AllVoteFor i C) →
-  (∃ i, a < i ∧ i ≤ j ∧ j < i + k ∧ r.OnTime P.size i) → r.Uncontested P (j + 2) C → OneChain C X
+  (∃ i, a < i ∧ i ≤ j ∧ j < i + k ∧ r.OnTime P.size i) → r.Uncontested P (j + 1) C → OneChain C X
 
 /-- **The locks that bind one vote** are on one chain. A node needs this to have a head. -/
 def Together : Prop := ∀ v s votes, ∀ X ∈ P.binds r v s votes, ∀ Y ∈ P.binds r v s votes,
   OneChain X Y
 
 /-- **Every lock rests on a result** of an earlier slot. This is enough from a good start. -/
-def Resting : Prop := ∀ v s votes, ∀ X ∈ P.binds r v s votes, X = ⊥ ∨ ∃ j < s, r.Found j X
+def Resting : Prop := ∀ v s, ∀ X ∈ r.mayBind P v s, X = ⊥ ∨ ∃ j < s, r.Found j X
 
 /-- **For recovery**: every lock rests on results of `k` slots in a row, and binds for `k` slots at
 most after the last of them. So it has met every lock that somebody can still hold. -/
-def Rooted (k : Nat) : Prop := ∀ v s votes, ∀ X ∈ P.binds r v s votes, ∃ j < s, s < j + k ∧
+def Rooted (k : Nat) : Prop := ∀ v s, ∀ X ∈ r.mayBind P v s, ∃ j < s, s < j + k ∧
   Past.Rests (j := j) (fun i _ => r.notes v i) k X
 
 /-- **For outages**: every lock rests on a result, and was fair in its slot. -/
-def Steady (k : Nat) : Prop := ∀ v s votes, ∀ X ∈ P.binds r v s votes, X = ⊥ ∨
+def Steady (k : Nat) : Prop := ∀ v s, ∀ X ∈ r.mayBind P v s, X = ⊥ ∨
   ∃ j < s, r.Found j X ∧ r.Fair P k j X
 
 /-- **For outages: some lock stays.** If the results of a node in `k` slots up to `m` extend `C`, it

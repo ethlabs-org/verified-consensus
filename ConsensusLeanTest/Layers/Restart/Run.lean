@@ -32,11 +32,13 @@ namespace Run
 variable {P : Node.Parts V B} (r : Run P)
 
 /-- The parts of the chain, with the locks that the keepers hold. A node that votes or proposes in
-slot `s + 1` has not yet counted slot `s`. -/
+slot `s + 1` has not yet counted slot `s`. Votes only move locks, so a node holds what would bind it
+without any votes. -/
 def parts : Chain.Parts V B where
   toCount := byMajority P.size
   ballot := P.ballot
   binds _ v s votes := P.keeper.binds (r.state v s) s votes
+  holds _ v s := P.keeper.binds (r.state v s) s ∅
 
 /-- **The rules**: those of the chain, with the locks that the keeper holds, and the steps of the
 keeper. -/

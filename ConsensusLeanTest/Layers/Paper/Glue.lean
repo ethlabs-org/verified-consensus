@@ -17,7 +17,7 @@ theorem slowStay (h : ChainWorks) (hl : SlowLocks) (hf : SlowFair) {V B : Type} 
     (hc : Counts size) (hb : Balloting b) (r : Run V B) :
     let P := simple size { writes := slowLocks k } b
     r.Follows P → ∀ m e v s C, (r.outcome P).Outage k k m e → s + k + 1 ≤ m → r.Confirms P v s C →
-      ∀ s', (r.outcome P).GoodFrom e s' → ∀ u, ∀ t ≤ s' + 1, ∀ X ∈ r.locks P u t,
+      ∀ s', (r.outcome P).GoodFrom e s' → ∀ u, ∀ t ≤ s' + 1, ∀ X ∈ r.mayBind P u t,
         OneChain C X := by
   intro P hr
   obtain ⟨l1, -, l3⟩ := hl V B k

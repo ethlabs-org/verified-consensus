@@ -84,6 +84,9 @@ structure Parts (V B : Type) extends Count V B where
   /-- `binds r v s votes`: the blocks that bind the vote of node `v` in slot `s + 1` when it uses
   these `votes` of slot `s`. -/
   binds : Run V B → V → Nat → Votes V B → Set B
+  /-- `holds r v s`: the blocks on which node `v` holds a lock in slot `s`, before its vote in slot
+  `s + 1` moves them. -/
+  holds : Run V B → V → Nat → Set B
 
 /-- **Counting by majority**: confirmed is what more than half support, and the head is the highest
 such block that fits the locks. -/
@@ -96,6 +99,7 @@ def Count.with (c : Count V B) (Λ : Locks V B) (b : Ballot V B) : Parts V B whe
   toCount := c
   ballot := b
   binds r v s votes := Lock.block '' Λ.moved v s votes (Λ.held v (r.notes v) (r.used b v) s)
+  holds r v s := Lock.block '' Λ.held v (r.notes v) (r.used b v) s
 
 /-- A level that counts by majority. -/
 abbrev simple (size : Nat → Set V → Nat) (Λ : Locks V B) (b : Ballot V B) : Parts V B :=

@@ -524,22 +524,19 @@ theorem tied (c : T.Checks) : Tied T.record T.justified T.K T.P T.run {v | v ≠
     obtain ⟨h1, h2⟩ := c.signs _ (min_le_right _ _) v b hb u hu h (Nat.lt_succ_of_le (c.high b u h X hX)) X hX
     have lt : T.cast u h X < s := by omega
     have e : T.ix (T.cast u h X) = T.cast u h X := min_eq_left (by omega)
-    refine ⟨_, lt, ?_⟩
     rcases h2 with h2 | ⟨h2, h3⟩
-    · exact Or.inr (by change X ≤ T.root (T.ix _) u; rw [e]; exact h2)
+    · exact ⟨_, lt, Or.inr (by change X ≤ T.root (T.ix _) u; rw [e]; exact h2)⟩
     · obtain ⟨j, hj⟩ : ∃ j, T.cast u h X = j + 1 := ⟨T.cast u h X - 1, by omega⟩
-      rw [hj] at h3 e ⊢
+      rw [hj] at h3 e
       have ej : T.ix j = j := min_eq_left (by have := e ▸ min_le_right (j + 1) T.N; omega)
-      rcases (start_ok c hu j).1 with h | h
-      · refine Or.inr (h3.trans ?_)
-        rw [Nat.add_sub_cancel, ← ej, h, ej]
+      rcases (start_ok c hu j).1 with h | ⟨_, ⟨L, hL, rfl⟩, h⟩
+      · refine ⟨_, lt, Or.inr (h3.trans ?_)⟩
+        rw [Nat.add_sub_cancel, ← ej, h, hj]
         exact le_rfl
-      · refine Or.inl ⟨_, ?_, h3⟩
-        rw [Nat.add_sub_cancel, ← ej]
-        change _ ∈ T.P.binds T.run u (T.ix j) (T.run.used oneProposal u (T.ix j))
-        rw [used_eq c hu, ej]
-        rw [ej] at h
-        exact h
+      · -- the lock that bound its vote in the slot of the cast was held in the slot before
+        refine ⟨j, by omega, Or.inl ⟨L.block, ⟨L, hL, rfl⟩, h3.trans ?_⟩⟩
+        rw [Nat.add_sub_cancel, ← ej, ← h]
+        exact highestUpTo_le _ _
 
 theorem runs (c : T.Checks) : Runs 2 2 com T.rank T.run T.record T.justified T.K {v | v ≠ 0} where
   ranks a b h := c.ranks a b h

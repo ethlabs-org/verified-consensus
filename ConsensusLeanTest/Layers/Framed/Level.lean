@@ -39,10 +39,11 @@ structure Tied (f : Record V B) (justified : B → Option (Nat × B)) (K : V →
   root : ∀ v s, (K v s).root = ⊥ ∨ ∃ b ∈ (K v s).chains, ∃ h, f.final b = some (h, (K v s).root)
   /-- Its justified pair comes from a chain that it knows. -/
   pair : ∀ v s p, (K v s).justified = some p → ∃ b ∈ (K v s).chains, justified b = some p
-  /-- **Honest validators vote to leave a height only with a block below one of their locks**, or
-  below their root. A vote that a node knows in slot `s` was cast in an earlier slot. -/
+  /-- **Honest validators vote to leave a height only with a block on which they hold a lock**, or
+  one below it or below their root. A vote that a node knows in slot `s` was cast in an earlier
+  slot, maybe with a new lock that binds no vote before slot `s`. -/
   signed : ∀ v s, ∀ b ∈ (K v s).chains, ∀ h T, ∀ u ∈ honest, (u, h, T) ∈ f.leaving b →
-    ∃ t < s, (∃ X ∈ r.locks P u t, T ≤ X) ∨ T ≤ (K u t).root
+    ∃ t < s, (∃ X ∈ P.holds r u t, T ≤ X) ∨ T ≤ (K u t).root
 
 /-- **Finality never leaves the confirmed chain**, on any chain that somebody knows, also through an
 outage of fewer than `k` slots, and after it as long as the slots are good. -/

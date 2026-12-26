@@ -69,7 +69,7 @@ theorem walkHeads : WalkHeads := by
       · exact Set.finite_empty.subset fun X ⟨R, hR, _⟩ => Option.some_ne_none R hR.symm
       · exact (fin R).subset fun X ⟨R', hR, hX⟩ => Option.some.inj hR ▸ hX
     refine ((Set.finite_singleton ⊥).union ((Set.finite_Iio s).biUnion fun j _ => Set.finite_iUnion fun u => h u j)).subset fun X hX => ?_
-    rcases hl v s votes X hX with h | ⟨j, hj, u, hu⟩
+    rcases hl v s X (Or.inr ⟨votes, hX⟩) with h | ⟨j, hj, u, hu⟩
     · exact Or.inl h
     · exact Or.inr (Set.mem_biUnion hj (Set.mem_iUnion.2 ⟨u, hu⟩))
   obtain ⟨X, hX⟩ := greatest (flock.insert ⊥) ⟨_, Or.inl rfl⟩ (by

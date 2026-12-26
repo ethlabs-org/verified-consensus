@@ -31,7 +31,7 @@ theorem honest_in {V B : Type} [Finite V] {honest : Set V} {S : Set V} {T : B} (
 theorem fromFinality : FromFinality := by
   intro V B _ _ _ f justified K P r honest hf h he
   -- a root is part of an earlier lock
-  have root : ∀ s v, (K v s).root = ⊥ ∨ ∃ u, ∃ t < s, ∃ X ∈ r.locks P u t, (K v s).root ≤ X := by
+  have root : ∀ s v, (K v s).root = ⊥ ∨ ∃ u, ∃ t < s, ∃ X ∈ P.holds r u t, (K v s).root ≤ X := by
     intro s
     induction s using Nat.strong_induction_on with
     | _ s ih =>
@@ -46,7 +46,7 @@ theorem fromFinality : FromFinality := by
       · exact Or.inr ⟨u', t', ht'.trans ht, X, hX, hT.trans hX'⟩
   -- a block with two thirds on a known chain is part of an earlier lock
   have signed : ∀ {v s b e T}, b ∈ (K v s).chains → Record.Passed (twoThirds V B) (f.leaving b) (e, T) →
-      T = ⊥ ∨ ∃ u, ∃ t < s, ∃ X ∈ r.locks P u t, T ≤ X := by
+      T = ⊥ ∨ ∃ u, ∃ t < s, ∃ X ∈ P.holds r u t, T ≤ X := by
     intro v s b e T hb hq
     obtain ⟨u, hu, hv⟩ := honest_in hq he
     obtain ⟨t, ht, ⟨X, hX, hT⟩ | hT⟩ := h.signed v s b hb e _ u hu hv
@@ -54,7 +54,7 @@ theorem fromFinality : FromFinality := by
     · rcases root t u with h0 | ⟨u', t', ht', X, hX, hX'⟩
       · exact Or.inl (le_bot_iff.1 (h0 ▸ hT))
       · exact Or.inr ⟨u', t', ht'.trans ht, X, hX, hT.trans hX'⟩
-  have one : ∀ {s C T}, r.Uncontested P s C → (T = ⊥ ∨ ∃ u, ∃ t < s, ∃ X ∈ r.locks P u t, T ≤ X) → OneChain C T := by
+  have one : ∀ {s C T}, r.Uncontested P s C → (T = ⊥ ∨ ∃ u, ∃ t < s, ∃ X ∈ P.holds r u t, T ≤ X) → OneChain C T := by
     rintro s C T hC (rfl | ⟨u, t, ht, X, hX, hT⟩)
     · exact Or.inr bot_le
     · exact (hC u t ht X hX).elim (fun h => hf.tree _ _ _ h hT) fun h => Or.inr (hT.trans h)
@@ -88,7 +88,7 @@ theorem fromFinality : FromFinality := by
         omega
       exact ⟨c, ⟨hc, hr.trans hCc, Or.inl hmax⟩, hCc⟩
   · have hCs : C ∈ (K v (s + 1)).chains := seen (Nat.lt_succ_self s) hv
-    have below : ∀ {T}, (T = ⊥ ∨ ∃ u, ∃ t < s + 1, ∃ X ∈ r.locks P u t, T ≤ X) → T ≤ C := by
+    have below : ∀ {T}, (T = ⊥ ∨ ∃ u, ∃ t < s + 1, ∃ X ∈ P.holds r u t, T ≤ X) → T ≤ C := by
       rintro T (rfl | ⟨u, t, ht, X, hX, hT⟩)
       · exact bot_le
       · exact hT.trans (hC u t (by omega) X hX)
@@ -181,7 +181,7 @@ theorem framedAgree : FramedAgree := by
         rw [Majority, Set.not_nonempty_iff_eq_empty.1 hn, hc.empty] at hC; omega
       exact Set.mem_iUnion.2 ⟨x, hx⟩
   obtain ⟨M, hM, top⟩ := greatest finMaj ⟨_, h0⟩ fun C hC D hD => share hc ht hC hD
-  have hMl : ∀ u, ∀ t ≤ s, ∀ Y ∈ r.locks P u t, Y ≤ M := fun u t h3 Y hY => top (maj (hl u t (by omega) Y hY))
+  have hMl : ∀ u, ∀ t ≤ s, ∀ Y ∈ P.holds r u t, Y ≤ M := fun u t h3 Y hY => top (maj (hl u t (by omega) Y hY))
   obtain ⟨x, Y, hY, hMY, hx⟩ := supporter hc hM
   have hXM : X ≤ M := top (hX.1.elim (fun h => h ▸ h0) (hL X))
   have hXM' : X' ≤ M := top (hX'.1.elim (fun h => h ▸ h0') (hL' X'))
