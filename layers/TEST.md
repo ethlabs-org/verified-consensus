@@ -112,6 +112,34 @@ Be strict: an obligation that quantifies over features moves the work into its p
 *general* and *again*, give the reason in one sentence that names the step of the argument. The proofs at paper
 level (`PaperProof.lean`) and of today's model (`ConsensusLean/Instances`, `docs/goldilocks-mapping.md`) are the evidence.
 
+## Part D. Two rules of today's Goldilocks, and the way to it
+
+This part comes after the two unannounced extensions. The simple levels must one day be connected to the certified
+model (`ConsensusLean/Instances/Goldilocks`), and two of its rules fit none of the first designs. Work as in Part C:
+text, claims, obligations and glue, one commit each, edits counted. Proofs are welcome only where they settle whether
+a claim holds. A reader of G1 must not meet any of it.
+
+- **D1. Finality and the chain limit each other.** Today each call of the available chain reads a frame
+  (`Spec/Frame.lean`): the finalized block, the accepted blocks above it, and the blocks on which a head may stop.
+  Add to G3: a node has, in each slot, a finalized block and a set of allowed blocks, which finality determines and
+  which can differ between nodes. Results lie at or above the finalized block. The head is an allowed block. A lock
+  moves back to its highest ancestor that is allowed or is not above the finalized block. In the other direction,
+  finality votes for blocks that the chain gives it, as in G3.
+  *Claims:* those of G3. Name what the chain needs of the allowed blocks, such as "a block that all voters vote for
+  stays allowed", as laws; and say which of these laws follow from the rules of finality, and which are assumptions on
+  the run. Nothing may be assumed that is as strong as the claim.
+- **D2. Today's count, and the walk.** For the head, a validator that voted twice counts for *every* block
+  (`headScore`). For the result, it counts for none (`confirmationScore`). Two conflicting blocks can then both have a
+  majority for the head, so the head is not "the highest block with a majority". It is found by a walk: start at the
+  highest lock, or at the finalized block, and go to the child with the greatest score as long as that child has a
+  majority, with ties broken by a fixed order (`getHead`).
+  *Claims:* those of G1. Say which laws of the simple rule still hold, and whether both rules are members of one
+  family.
+- **D3. The way to today's model**, on paper only. Name the level that a run of today's certified Goldilocks would map
+  to: which features it has, how its slots, blocks, votes, results and locks are read off `NodeState` and the engine's
+  run, and which features are still missing. For each rule of that level, name the fact in `ConsensusLean/Instances`
+  that would give it, or say that there is none. At most one page.
+
 ## What to report
 
 1. **Reading:** `layers/measure.py read`: the code lines and files that a reader of the generic layer, of G1 and of
