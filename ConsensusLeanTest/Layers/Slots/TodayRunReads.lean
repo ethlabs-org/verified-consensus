@@ -117,7 +117,7 @@ variable [Ordered S rho hn] {c W η : Time}
   {m : TodayCalls.State (protocol S rho hn c W η)} {T s : Nat}
 
 omit [DecidableEq V] [Ordered S rho hn] in
-private theorem ts_eq (s : Nat) (d : Nat) :
+theorem ts_eq (s : Nat) (d : Nat) :
     (params (E := E) S hn).ts s + d * E.ΔAC = time E (4 * s + d) := by
   change 4 * E.ΔAC * ((s : Nat) : Int) + _ = _
   unfold time
@@ -512,7 +512,7 @@ variable {P : Goldilocks.Params} {A : NodeAC P} {proposer : Nat → Fin P.n}
   {tr : RunTrace A} {ini : Fin P.n → A.State} {y : Fin P.n} {k : Nat} {ℓ : ACLabel A}
 
 /-- The tick of the chain part starts the tick of the node. -/
-private theorem tick_start (h : Goldilocks.Node.LocalRun proposer dg H sg tr ini) (hy : y ∈ H)
+theorem tick_start (h : Goldilocks.Node.LocalRun proposer dg H sg tr ini) (hy : y ∈ H)
     (hℓ : tr.CallAt y k (.ac ℓ)) (ht : ℓ.call = .tick) :
     tr.TickAt proposer dg y k (tr.time k) := by
   obtain ⟨j, e, i, hg, rfl, hi⟩ := Compose.call_in_group h hy hℓ
@@ -523,7 +523,7 @@ private theorem tick_start (h : Goldilocks.Node.LocalRun proposer dg H sg tr ini
   exact ⟨x, f, hg⟩
 
 /-- A node proposes right after the tick of the chain part. -/
-private theorem proposal_start (h : Goldilocks.Node.LocalRun proposer dg H sg tr ini) (hy : y ∈ H)
+theorem proposal_start (h : Goldilocks.Node.LocalRun proposer dg H sg tr ini) (hy : y ∈ H)
     (hℓ : tr.CallAt y k (.ac ℓ)) (ht : ℓ.call = .proposal) :
     ∃ j, k = j + 1 ∧ tr.time j = tr.time k ∧ ∃ ℓ', tr.CallAt y j (.ac ℓ') ∧ ℓ'.call = .tick := by
   obtain ⟨j, e, i, hg, rfl, hi⟩ := Compose.call_in_group h hy hℓ
@@ -585,7 +585,7 @@ private theorem declared_accept (hc : Clean S rho) {A : Blk (params (E := E) S h
       exact mem_voteViewList_fst.2 (mem_voteViewList_snd.1 hv).1
 
 /-- A tick at the start of a slot does nothing. -/
-private theorem tick_idle {sp : ACParams} {FGP : Type} (y : Fin sp.n) (A : ACState sp.n)
+theorem tick_idle {sp : ACParams} {FGP : Type} (y : Fin sp.n) (A : ACState sp.n)
     (Φ : Frm sp.n FGP) {t : Time} (ht : t = sp.ts (sp.slot t)) : (acOnTick sp y A Φ t).1 = A := by
   have hd := sp.toParams.hΔ
   rw [acOnTick_state_eq_phases]
@@ -649,7 +649,7 @@ theorem holds_before (hc : Clean S rho)
     (simTraceAt_time_mono S rho hn hc.valid hj.le).trans_lt hT
 
 /-- The cuts of a node at the time of its tick, before the tick, are restarts. -/
-private theorem restart_of_tick (hc : Clean S rho)
+theorem restart_of_tick (hc : Clean S rho)
     {ℓ : ACLabel (goldilocksNode (params (E := E) S hn))}
     (hℓ : (simTraceAt S rho hn).CallAt y k (.ac ℓ)) (ht : ℓ.call = .tick) {j : Nat} (hj : j < k)
     (hx : (simTraceAt S rho hn).IsCall y j)
@@ -808,7 +808,7 @@ theorem holds_received (hc : Clean S rho)
 
 /-- The state in which a node casts a vote has the votes and times that it looked at, and the node
 takes part. -/
-private theorem emits_read (hc : Clean S rho)
+theorem emits_read (hc : Clean S rho)
     {ℓ : ACLabel (goldilocksNode (params (E := E) S hn))}
     (hℓ : (simTraceAt S rho hn).CallAt y k (.ac ℓ)) :
     ∀ e ∈ ℓ.emits,
@@ -868,7 +868,7 @@ private theorem emits_read (hc : Clean S rho)
 
 omit [DecidableEq V] in
 /-- A node that takes part in slot `s + 1` had its last restart by the start of slot `s`. -/
-private theorem joined_iff_restart {A : ACState (params (E := E) S hn).n} {t : Time} {s : Nat}
+theorem joined_iff_restart {A : ACState (params (E := E) S hn).n} {t : Time} {s : Nat}
     (hs : (params (E := E) S hn).slot t = s + 1) : joined (params (E := E) S hn) A t ↔
       A.restartTime ≤ (time E (4 * s) : WithBot Time) := by
   unfold joined

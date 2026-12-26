@@ -46,7 +46,7 @@ section Handlers
 variable {sp : ACParams} {FGP : Type}
 
 /-- The votes that a call offers to the pools: the one that comes in, and those that it casts. -/
-private def votesOf (c : (goldilocksNode sp).Call) (l : List (goldilocksNode sp).Em) :
+@[expose] def votesOf (c : (goldilocksNode sp).Call) (l : List (goldilocksNode sp).Em) :
     List (Vote sp.n) :=
   (match c with | .message x => [x] | _ => []) ++ l.map (·.msg)
 
@@ -73,7 +73,7 @@ private theorem foldl_congr (t : Time) (l : List (Vote sp.n)) :
   | cons v l ih => exact fun h => ih (admit_congr h t v)
 
 /-- **What a call does to votes and times**, if it is not a restart. -/
-private theorem step_votes (self : Fin sp.n) (A : ACState sp.n) (Φ : (goldilocksNode sp).Frm)
+theorem step_votes (self : Fin sp.n) (A : ACState sp.n) (Φ : (goldilocksNode sp).Frm)
     (t : Time) (c : (goldilocksNode sp).Call) (hc : c ≠ .restart) :
     let r := (goldilocksNode sp).step self A Φ t c
     r.1.entries = ((votesOf c r.2).foldl (admitVote sp · t ·) A).entries ∧
@@ -313,7 +313,7 @@ theorem SameVotes.twice (h : SameVotes rho hn A.entries votes) (hp : Pools A t)
 
 variable [Ordered S rho hn] {c W η : Time} (m : TodayCalls.State (protocol S rho hn c W η))
 
-private theorem tryEarly_eq {P : TodayCalls.Parts V (Name S rho hn)} (m : TodayCalls.State P)
+theorem tryEarly_eq {P : TodayCalls.Parts V (Name S rho hn)} (m : TodayCalls.State P)
     (T : Nat) : ∃ v l, m.tryEarly T = { m with voted := v, locks := l } := by
   unfold TodayCalls.State.tryEarly
   dsimp only
@@ -339,7 +339,7 @@ private theorem take_vote {P : TodayCalls.Parts V (Name S rho hn)} (m : TodayCal
 variable {m}
 
 /-- **One vote.** Both sides take it, or both drop it. -/
-private theorem SameVotes.admit (h0 : 0 ≤ t) (hT : Within E T t) (hp : Pools A t)
+theorem SameVotes.admit (h0 : 0 ≤ t) (hT : Within E T t) (hp : Pools A t)
     (h : SameVotes rho hn A.entries m.votes) (v : Vote (Fintype.card V)) :
     SameVotes rho hn (admitVote (params (E := E) S hn) A t v).entries
       (m.take T (voteCall S rho hn v)).votes := by
@@ -743,7 +743,7 @@ structure SameTimes (c W η : Time) (n : NodeState (goldilocksNode (params (E :=
 variable {c W η : Time} {v : V} {T k : Nat} {B : Blk (params (E := E) S hn)}
   {m : TodayCalls.State (protocol S rho hn c W η)}
 
-private theorem act_eq {P : TodayCalls.Parts V (Name S rho hn)} (m : TodayCalls.State P) (T : Nat) :
+theorem act_eq {P : TodayCalls.Parts V (Name S rho hn)} (m : TodayCalls.State P) (T : Nat) :
     ∃ v l r, m.act T = { m with voted := v, locks := l, result := r } := by
   unfold TodayCalls.State.act
   split_ifs
@@ -751,7 +751,7 @@ private theorem act_eq {P : TodayCalls.Parts V (Name S rho hn)} (m : TodayCalls.
 
 omit [Ordered S rho hn] in
 /-- The calls of a cut of the chain part, but for a restart, are its votes. -/
-private theorem callsOf_ac {ℓ : ACLabel (goldilocksNode (params (E := E) S hn))}
+theorem callsOf_ac {ℓ : ACLabel (goldilocksNode (params (E := E) S hn))}
     (hℓ : (simTraceAt S rho hn).label k = some (.ac ℓ)) (hr : ℓ.call ≠ .restart) :
     callsOf S rho hn k = (votesOf ℓ.call ℓ.emits).map (voteCall S rho hn) := by
   unfold callsOf votesOf
