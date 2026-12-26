@@ -225,7 +225,7 @@ theorem Within.unique {T T' : Nat} {t : Time} (h : Within E T t) (h' : Within E 
   le_antisymm (h.le_iff.2 h'.2) (h'.le_iff.2 h.2)
 
 omit [Fintype V] [DecidableEq V] in
-private theorem exists_within {t : Time} (h0 : 0 ≤ t) : ∃ T, Within E T t := by
+theorem exists_within {t : Time} (h0 : 0 ≤ t) : ∃ T, Within E T t := by
   have hd := E.ΔAC_pos
   have h1 := Int.emod_add_mul_ediv t E.ΔAC
   have h2 := Int.emod_nonneg t hd.ne'
@@ -495,7 +495,7 @@ private theorem ac_start : ∃ f, ((simTraceAt S rho hn).state y 0).ac =
 
 /-- **The pools of a node** hold votes of their slot, which came before now. -/
 theorem pools (hc : Clean S rho) (i : Nat) {t : Time}
-    (h1 : ∀ j < i, (simTraceAt S rho hn).time j ≤ t) :
+    (h1 : ∀ j < i, (simTraceAt S rho hn).IsCall y j → (simTraceAt S rho hn).time j ≤ t) :
     Pools ((simTraceAt S rho hn).state y i).ac t := by
   induction i with
   | zero =>
@@ -518,11 +518,11 @@ theorem pools (hc : Clean S rho) (i : Nat) {t : Time}
         ((simTraceAt S rho hn).time i) ℓ.call hr).1
       rw [h2] at hs
       exact (ih.foldl (simTraceAt_time_nonneg S rho hn hc.valid i)
-        (h1 i i.lt_succ_self) _).congr hs
+        (h1 i i.lt_succ_self ⟨_, hℓ⟩) _).congr hs
 
 /-- The last restart was before now. -/
 theorem restart_le (hc : Clean S rho) (i : Nat) {t : Time}
-    (h1 : ∀ j < i, (simTraceAt S rho hn).time j ≤ t) :
+    (h1 : ∀ j < i, (simTraceAt S rho hn).IsCall y j → (simTraceAt S rho hn).time j ≤ t) :
     ((simTraceAt S rho hn).state y i).ac.restartTime ≤ (t : WithBot Time) := by
   induction i with
   | zero =>
@@ -540,8 +540,37 @@ theorem restart_le (hc : Clean S rho) (i : Nat) {t : Time}
     rw [e]
     by_cases hr : ℓ.call = .restart
     · rw [hr]
-      exact WithBot.coe_le_coe.2 (h1 i i.lt_succ_self)
+      exact WithBot.coe_le_coe.2 (h1 i i.lt_succ_self ⟨_, hℓ⟩)
     · rwa [(step_votes y _ ℓ.frame _ ℓ.call hr).2.1]
+
+/-- After a restart, the last restart is not before it. -/
+theorem restart_ge (hc : Clean S rho) {j i : Nat} (hj : (simTraceAt S rho hn).RestartAt y j)
+    (hji : j < i) : ((simTraceAt S rho hn).time j : WithBot Time) ≤
+      ((simTraceAt S rho hn).state y i).ac.restartTime := by
+  have key : ∀ {k ℓ}, (simTraceAt S rho hn).CallAt y k (.ac ℓ) → ℓ.call = .restart →
+      ((simTraceAt S rho hn).state y (k + 1)).ac.restartTime =
+        ((simTraceAt S rho hn).time k : WithBot Time) := by
+    intro k ℓ hℓ hr
+    obtain ⟨-, h2, -⟩ := ac_cut hc hℓ
+    rw [hr] at h2
+    obtain ⟨e, -⟩ := Prod.mk.inj h2
+    rw [← e]
+  induction i, hji using Nat.le_induction with
+  | base =>
+    obtain ⟨ℓ, hℓ, hr⟩ := hj
+    exact (key hℓ hr).ge
+  | succ i hi ih =>
+    by_cases hx : ∃ ℓ, (simTraceAt S rho hn).CallAt y i (.ac ℓ)
+    swap
+    · rwa [ac_same hc fun ℓ hℓ => hx ⟨ℓ, hℓ⟩]
+    obtain ⟨ℓ, hℓ⟩ := hx
+    by_cases hr : ℓ.call = .restart
+    · rw [key hℓ hr]
+      exact WithBot.coe_le_coe.2 (simTraceAt_time_mono S rho hn hc.valid (Nat.le_of_succ_le hi))
+    · have hs := (step_votes y ((simTraceAt S rho hn).state y i).ac ℓ.frame
+        ((simTraceAt S rho hn).time i) ℓ.call hr).2.1
+      rw [(ac_cut hc hℓ).2.1] at hs
+      exact ih.trans_eq hs.symm
 
 /-- The cut after one that accepts a block hands the block to the chain part. -/
 theorem accept_next (hc : Clean S rho) {B : Blk (params (E := E) S hn)}
@@ -583,7 +612,7 @@ private theorem frame_accept {P : Goldilocks.Params} {ACP : Type} {acp₀ : ACP}
   · exact (congrFun (congrFun hA' _) _).mp h.2.1
 
 /-- A block is accepted when its slot has started. -/
-private theorem start_le (hc : Clean S rho) {A : Blk (params (E := E) S hn)}
+theorem start_le (hc : Clean S rho) {A : Blk (params (E := E) S hn)}
     (ha : (simTraceAt S rho hn).AcceptAt y k A) :
     time E (4 * A.slot) ≤ (simTraceAt S rho hn).time k := by
   have h := (simTraceAt_cutLaw S rho hn hc.valid _ _ _ ha).1
@@ -597,7 +626,7 @@ private theorem start_le (hc : Clean S rho) {A : Blk (params (E := E) S hn)}
 /-- **A block of the frame has a time before now, and after the start of its slot**, unless the node
 has just accepted it, and the chain part gets it next. -/
 theorem stamps (hc : Clean S rho) (i : Nat) {t : Time}
-    (h1 : ∀ j < i, (simTraceAt S rho hn).time j ≤ t) :
+    (h1 : ∀ j < i, (simTraceAt S rho hn).IsCall y j → (simTraceAt S rho hn).time j ≤ t) :
     ∀ A ∈ ((simTraceAt S rho hn).state y i).fg.toFrame.tree,
       (((simTraceAt S rho hn).state y i).ac.blockStamp A.root ≤ ETime.of t ∧
         (A.root = S.genesisRoot ∨ ETime.of (time E (4 * A.slot)) ≤
@@ -624,10 +653,9 @@ theorem stamps (hc : Clean S rho) (i : Nat) {t : Time}
     rw [ite_eq_left hg]
     exact bot_le
   | succ i ih =>
-    have ih' := ih (t := (simTraceAt S rho hn).time i) fun j hj =>
+    have ih' := ih (t := (simTraceAt S rho hn).time i) fun j hj _ =>
       simTraceAt_time_mono S rho hn hc.valid (Nat.le_of_lt hj)
     have ih := ih fun j hj => h1 j (hj.trans i.lt_succ_self)
-    have hi := h1 i i.lt_succ_self
     by_cases ha : ∃ B, (simTraceAt S rho hn).AcceptAt y i B
     · obtain ⟨B, ha⟩ := ha
       have hno : ∀ ℓ, ¬ (simTraceAt S rho hn).CallAt y i (.ac ℓ) := fun ℓ hℓ =>
@@ -664,7 +692,8 @@ theorem stamps (hc : Clean S rho) (i : Nat) {t : Time}
       obtain ⟨ℓ', hℓ', hb, -⟩ := accept_next hc hj
       cases Option.some.inj (hℓ.2.symm.trans hℓ'.2)
       exact hne A hb rfl
-    have hti : ETime.of ((simTraceAt S rho hn).time i) ≤ ETime.of t := etime_le.2 hi
+    have hti : ETime.of ((simTraceAt S rho hn).time i) ≤ ETime.of t :=
+      etime_le.2 (h1 i i.lt_succ_self ⟨_, hℓ⟩)
     have hstart : A.root = S.genesisRoot ∨ ETime.of (time E (4 * A.slot)) ≤
         ETime.of ((simTraceAt S rho hn).time i) := by
       rcases ih' A hA with ⟨q1, q2⟩ | ⟨j, rfl, hj⟩
@@ -762,7 +791,7 @@ private theorem times_call (hc : Clean S rho)
         n.blockStamp = ((simTraceAt S rho hn).state (rho.ownKey v) k).ac.blockStamp) := by
   obtain ⟨-, h2, -⟩ := ac_cut hc hℓ
   have hp := pools hc k (y := rho.ownKey v) (hn := hn)
-    fun j hj => simTraceAt_time_mono S rho hn hc.valid (Nat.le_of_lt hj)
+    fun j hj _ => simTraceAt_time_mono S rho hn hc.valid (Nat.le_of_lt hj)
   obtain ⟨s1, s2, s3, s4⟩ := step_votes (rho.ownKey v)
     ((simTraceAt S rho hn).state (rho.ownKey v) k).ac ℓ.frame
       ((simTraceAt S rho hn).time k) ℓ.call hr
@@ -876,12 +905,12 @@ theorem times_other (hc : Clean S rho) (hT : InStep S rho hn v T k)
     · refine (h.came _ ha hra T' ?_).2 (lt_of_le_of_lt ?_ ht)
       · rcases h.since with ⟨e, -⟩ | ⟨t, e, h1, -⟩
         · omega
-        · have h3 := e ▸ restart_le (y := rho.ownKey v) hc k hle
+        · have h3 := e ▸ restart_le (y := rho.ownKey v) hc k fun j hj _ => hle j hj
           have h4 := WithBot.coe_le_coe.1 h3
           have h5 := time_succ (E := E) T
           have := time_lt (E := E) (T := m.since) (T' := T + 1) (by linarith)
           omega
-      · refine ((stamps hc k hle A ⟨hA, hFA⟩).resolve_right ?_).1
+      · refine ((stamps hc k (fun j hj _ => hle j hj) A ⟨hA, hFA⟩).resolve_right ?_).1
         rintro ⟨j, rfl, hj⟩
         obtain ⟨ℓ', hℓ', hb', -⟩ := accept_next hc hj
         cases Option.some.inj (hℓ.2.symm.trans hℓ'.2)
