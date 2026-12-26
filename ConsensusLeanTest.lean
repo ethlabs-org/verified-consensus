@@ -174,6 +174,8 @@ public import ConsensusLeanTest.Layers.Chain.Laws
 public import ConsensusLeanTest.Layers.Chain.Move
 public import ConsensusLeanTest.Layers.Chain.Obligations
 public import ConsensusLeanTest.Layers.Chain.Outcomes
+public import ConsensusLeanTest.Layers.Chain.Output
+public import ConsensusLeanTest.Layers.Chain.OutputGlue
 public import ConsensusLeanTest.Layers.Chain.Problem
 public import ConsensusLeanTest.Layers.Chain.ProblemGlue
 public import ConsensusLeanTest.Layers.Chain.Reading
@@ -201,6 +203,8 @@ public import ConsensusLeanTest.Layers.Check.TodayLocks
 public import ConsensusLeanTest.Layers.Check.TodayNode
 public import ConsensusLeanTest.Layers.Check.TodayNodeRun
 public import ConsensusLeanTest.Layers.Check.TodayNodeStep
+public import ConsensusLeanTest.Layers.Check.TodayOutput
+public import ConsensusLeanTest.Layers.Check.TodayOutputRuns
 public import ConsensusLeanTest.Layers.Check.TodayRecovery
 public import ConsensusLeanTest.Layers.Check.TodayRenewal
 public import ConsensusLeanTest.Layers.Check.TodayRuns
@@ -224,6 +228,8 @@ public import ConsensusLeanTest.Layers.Combined.TodayNode
 public import ConsensusLeanTest.Layers.Combined.TodayNodeGlue
 public import ConsensusLeanTest.Layers.Combined.TodayNodeStep
 public import ConsensusLeanTest.Layers.Combined.TodayObligations
+public import ConsensusLeanTest.Layers.Combined.TodayOutput
+public import ConsensusLeanTest.Layers.Combined.TodayOutputGlue
 public import ConsensusLeanTest.Layers.Combined.TodayRecovery
 public import ConsensusLeanTest.Layers.Epbs.Blocks
 public import ConsensusLeanTest.Layers.Epbs.Glue

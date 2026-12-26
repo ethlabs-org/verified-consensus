@@ -29,7 +29,8 @@ namespace Consensus.Layers.Framed
 open Chain Finality
 
 /-- **The laws of limits.** They name no finality. "Nobody holds a lock against `C`" always means
-locks of earlier slots, so the laws can be used slot by slot. -/
+locks of slots before `s`, and the laws then hold until the votes of slot `s` are there, 2 delays
+after its start. So they can be used slot by slot. -/
 structure Lawful {V B : Type} [PartialOrder B] [OrderBot B] (Φ : V → Nat → Limits B)
     (P : Parts V B) (r : Run V B) : Prop where
   /-- The root is part of a lock that somebody held in an earlier slot. -/
@@ -38,14 +39,14 @@ structure Lawful {V B : Type} [PartialOrder B] [OrderBot B] (Φ : V → Nat → 
   /-- A block that `v` had, or that was at or below its root, keeps fitting its limits as long as
   nobody holds a lock against it. **It fits them also among the blocks of some `D` only**, if it is
   in `D` with all blocks below it, and so is every lock of earlier slots that the root allows. -/
-  stays : ∀ v s, ∀ d ≤ 2, ∀ t ≤ 4 * s + d, ∀ C, C ∈ r.has v t ∨ C ≤ (Φ v t).root →
+  stays : ∀ v s, ∀ t' ≤ 4 * s + 2, ∀ t ≤ t', ∀ C, C ∈ r.has v t ∨ C ≤ (Φ v t).root →
     r.Uncontested P s C → ∀ D : Set B, (∀ b ∈ D, ∀ a ≤ b, a ∈ D) → C ∈ D →
-      (∀ u, ∀ t < s, ∀ X ∈ P.holds r u t, (Φ v (4 * s + d)).root ≤ X → X ∈ D) →
-        ((Φ v (4 * s + d)).inside D).Fits C
+      (∀ u, ∀ t < s, ∀ X ∈ P.holds r u t, (Φ v t').root ≤ X → X ∈ D) →
+        ((Φ v t').inside D).Fits C
   /-- **Above all locks nothing is off limits**: if a block extends every lock of earlier slots, the
   head of a node may stop there as soon as the node has it. -/
-  free : ∀ v s, ∀ d ≤ 2, ∀ C ∈ r.has v (4 * s + d), (∀ u, ∀ t < s, ∀ X ∈ P.holds r u t, X ≤ C) →
-    C ∈ (Φ v (4 * s + d)).stop
+  free : ∀ v s, ∀ t ≤ 4 * s + 2, ∀ C ∈ r.has v t, (∀ u, ∀ i < s, ∀ X ∈ P.holds r u i, X ≤ C) →
+    C ∈ (Φ v t).stop
 
 /-- **What a vote domain must have**: the blocks from before the freeze, those up to a proposal, and
 with each block all below. -/

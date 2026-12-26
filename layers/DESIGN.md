@@ -99,8 +99,7 @@ this moment comes in a healthy run is a theorem of today's library, and the link
 
 In this order:
 
-1. Today's output, the common part of a stored record and the head (`layers/OUTPUT.md`), and optimistic confirmation
-   (`layers/OPTIMISTIC.md`).
+1. Optimistic confirmation: its proofs (`layers/OPTIMISTIC.md`). What users see at any time is proved (`layers/OUTPUT.md`).
 2. The step from today's engine (`layers/TODAY.md`), in two halves: from nodes with messages to `Combined/Today`, and from
    the engine to such nodes. What the network and the nodes give is proved (`Slots`).
 3. Make the simplest level shorter. It has grown to about 300 lines of code, against rule 9, because the core that all levels

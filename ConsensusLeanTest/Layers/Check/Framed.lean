@@ -62,9 +62,8 @@ theorem fromFinality : FromFinality := by
   have hpair : ∀ {v t p}, (K v t).justified = some p → ∃ b ∈ (K v t).chains, justified b = some p := fun {v t p} hp => by
     rw [h.same]; exact h.pair v t p hp
   have hfin : ∀ v t, (K v t).chains.Finite := fun v t => h.same v t ▸ h.knows.finite v t
-  refine ⟨fun v s => root _ s le_rfl v, fun v s d hd i his C hC held D hD hCD hlocks => ?_, fun v s d hd C hC hv => ?_⟩
-  · set t := 4 * s + d
-    -- a block of `D` where the head may stop
+  refine ⟨fun v s => root _ s le_rfl v, fun v s t hts i his C hC held D hD hCD hlocks => ?_, fun v s t hts C hC hv => ?_⟩
+  · -- a block of `D` where the head may stop
     suffices h : ((K v t).limits f).root ≤ C → ∃ W ∈ ((K v t).limits f).stop, W ∈ D ∧ C ≤ W from
       (one held (root t s (by omega) v)).symm.imp (fun hr => ⟨hr, let ⟨W, h1, h2, h3⟩ := h hr; ⟨W, ⟨h1, fun _ => h2⟩, h3⟩⟩) id
     intro hr
@@ -72,7 +71,6 @@ theorem fromFinality : FromFinality := by
       rintro T hCT (rfl | ⟨u, i, hi, X, hX, hT⟩)
       · exact le_bot_iff.1 hCT ▸ hCD
       · exact hD X (hlocks u i hi X hX ((hr.trans hCT).trans hT)) T hT
-    have hts : t ≤ 4 * s + 2 := by omega
     have hCs : C ∈ (K v t).chains := by
       rw [h.same]
       refine grow v i t his ?_
@@ -113,9 +111,7 @@ theorem fromFinality : FromFinality := by
         refine ⟨J, ⟨hbelow hb hJb, hr.trans hCJ, Or.inr ⟨fun c' hc' => (hmax c' hc').trans (by omega), fun J' hJ' => ?_⟩⟩, inD hCJ (signed hts hb hq), hCJ⟩
         rw [hhJ, hJ] at hJ'
         exact (Prod.mk.inj (Option.some.inj hJ')).2.ge
-  · set t := 4 * s + d
-    have hts : t ≤ 4 * s + 2 := by omega
-    have hCs : C ∈ (K v t).chains := h.same v t ▸ hC
+  · have hCs : C ∈ (K v t).chains := h.same v t ▸ hC
     have below : ∀ {T}, (T = ⊥ ∨ ∃ u, ∃ t < s, ∃ X ∈ P.holds r u t, T ≤ X) → T ≤ C := by
       rintro T (rfl | ⟨u, t, ht, X, hX, hT⟩)
       · exact bot_le
@@ -212,8 +208,8 @@ theorem clearReads {V B : Type} [PartialOrder B] [OrderBot B] {size : Nat → Se
     fun v s R C hR hC => ?_, fun s v hv C hC held hl => (h.results s v hv C).1 ⟨C, le_rfl, hl, hC⟩, fun v s R hR => ?_, fun v s => Or.inl rfl,
     fun v s L S H ⟨X, hX, hw, _⟩ => ⟨forHead_root.symm.le.trans ((hX.2 (Or.inl rfl)).trans (walk_le hw)), fun Y hY => (hX.2 (Or.inr hY)).trans (walk_le hw)⟩, fun s v C S hS L H ⟨X, hX, hw, he⟩ hC hCL held => ?_⟩, rfl, fun _ _ _ => Or.inl⟩
   · rintro v s rfl hv
-    refine ⟨fun d hd hCv => all (law.stays v (s + 1) d hd _ le_rfl C (Or.inl hCv) hu _ (fun _ _ _ _ => trivial) trivial fun _ _ _ _ _ _ => trivial), fun hr ⟨W, hW, hCW⟩ => ?_⟩
-    exact law.stays v (s + 1) 1 (by omega) (4 * s + 5) (by omega) C (Or.inl (hk.below v _ W (h.stores v _ _ (by omega) hW) C hCW)) hu _ (hd.below v s)
+    refine ⟨fun d hd hCv => all (law.stays v (s + 1) _ (by omega) _ le_rfl C (Or.inl hCv) hu _ (fun _ _ _ _ => trivial) trivial fun _ _ _ _ _ _ => trivial), fun hr ⟨W, hW, hCW⟩ => ?_⟩
+    exact law.stays v (s + 1) (4 * s + 5) (by omega) _ le_rfl C (Or.inl (hk.below v _ W (h.stores v _ _ (by omega) hW) C hCW)) hu _ (hd.below v s)
       (hd.below v s W (hd.frozen v s hW) C hCW) fun u t ht X hX hR => let ⟨W, hW, hXW⟩ := hr u t (by omega) X hX hR; hd.below v s W (hd.frozen v s hW) X hXW
   · obtain ⟨D, h1, -, h2⟩ := (h.results s v (awake_of h hR) C).2 ⟨R, hR, hC⟩
     exact majority_mono hc h1 h2
@@ -337,7 +333,7 @@ theorem framedReads : FramedReads := by
     reaches := fun s v C S hS L H hH hC hX h => q.reaches s v C S hS L H hH hC hX (q.isClear _ _ h) }, rfl⟩
 
 theorem framedAgree : FramedAgree := fun V B _ _ _ size rank Φ dom Λ b r hc hd hk hf h law q _ s hs hl =>
-  agree_core hc hd hk hf h q hs fun v d hd D hD hall => law.free v (s + 1) d (by omega) D hD fun u t ht X hX => hall X (hl u t (by omega) X hX)
+  agree_core hc hd hk hf h q hs fun v d hd D hD hall => law.free v (s + 1) _ (by omega) D hD fun u t ht X hX => hall X (hl u t (by omega) X hX)
 
 section
 variable {V B : Type} [PartialOrder B] [OrderBot B] {l : Limits B} {L L' : Lock B}
@@ -360,7 +356,7 @@ theorem limitsMove : LimitsMove := by
       have hv := awake_of hr hR
       · obtain ⟨D, hD, -, hm⟩ := (hr.results i v hv C).2 ⟨R, hR, hCR⟩
         obtain ⟨x, Y, hY, hDY⟩ := voter hc hm
-        exact inside_univ (L := Φ v (4 * (s + 1) + d)) ▸ law.stays v (s + 1) d h2 (4 * i + 2) (by omega) C (Or.inl (hk.below _ _ Y hY.2.1 C (hD.trans hDY))) hu _ (fun _ _ _ _ => trivial) trivial fun _ _ _ _ _ _ => trivial
+        exact inside_univ (L := Φ v (4 * (s + 1) + d)) ▸ law.stays v (s + 1) _ (by omega) (4 * i + 2) (by omega) C (Or.inl (hk.below _ _ Y hY.2.1 C (hD.trans hDY))) hu _ (fun _ _ _ _ => trivial) trivial fun _ _ _ _ _ _ => trivial
     subst hL
     refine ⟨fun hR hall => ?_, fun hR => pull_eq (fits 2 le_rfl (hR.imp fun i h => ⟨h.1, by omega, h.2⟩)) (k2 hR).ge⟩
     unfold Locks.within Run.used

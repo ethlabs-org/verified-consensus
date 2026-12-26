@@ -157,7 +157,15 @@ above = ["today"]
 text = ["ConsensusLeanTest.Layers.Combined.TodayNode"]
 obligations = ["ConsensusLeanTest.Layers.Combined.TodayNodeStep"]
 proof = ["ConsensusLeanTest.Layers.Combined.TodayNodeGlue"]
-features = ["fast-locks", "give-up", "finality", "limits", "walk"]
+features = ["fast-locks", "give-up", "finality", "limits", "walk", "two-proposers"]
+
+[[level]]
+name = "today-output"  # what users see of it at any time
+above = ["today"]
+text = ["ConsensusLeanTest.Layers.Combined.TodayOutput"]
+obligations = []
+proof = ["ConsensusLeanTest.Layers.Chain.OutputGlue", "ConsensusLeanTest.Layers.Combined.TodayOutputGlue"]
+features = ["fast-locks", "give-up", "finality", "limits", "walk", "two-proposers"]
 
 [[level]]
 name = "today-optimistic"  # a design: its obligations are not proved
