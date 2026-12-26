@@ -13,7 +13,7 @@ open Chain Paper
 
 theorem claims (h : ChainWorks) (hn : WeightsCount) (hl : SlowLocks) (hf : SlowFair)
     (ho : OneProposal) {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {k : Nat} :
-    Claims V B k := fun w => slowClaims h hl hf (hn V w) (ho V B).1 fun _ => (ho V B).2
+    Claims V B k := fun w => slowClaims h hl hf (hn V w) (ho V B).1 fun s _ => (ho V B).2 s
 
 end Consensus.Layers.Weights
 end

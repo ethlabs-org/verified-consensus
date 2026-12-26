@@ -105,14 +105,16 @@ end LockRule
 
 /-! ## Moving locks -/
 
-/-- Locks move down only. -/
-def Locks.Lowers (Λ : Locks V B) : Prop := ∀ v s votes X, Λ.moves v s votes X ≤ X
+/-- Locks move down only, and bind for as long as before. -/
+def Locks.Lowers (Λ : Locks V B) : Prop := ∀ v s votes L,
+  (Λ.moves v s votes L).block ≤ L.block ∧ (Λ.moves v s votes L).last = L.last
 
 /-- For outages, on a run: **a lock on `C` stays where it is** in slot `s + 1`, if an earlier result
 of the node extends `C`, all voters of slot `s` voted for it, and nobody was locked against it. -/
 def Locks.Keeps (Λ : Locks V B) (r : Run V B) (P : Parts V B) : Prop := ∀ v s C,
   (∃ i < s, ∃ R, r.result v i = some R ∧ C ≤ R) → (r.outcome P).AllVoteFor s C →
-    r.Uncontested P (s + 1) C → Λ.moves v s (r.used P.ballot v s) C = C
+    r.Uncontested P (s + 1) C → ∀ L : Lock B, L.block = C →
+      (Λ.moves v s (r.used P.ballot v s) L).block = C
 
 /-! ## What follows from counting -/
 
@@ -137,8 +139,8 @@ structure Counted : Prop where
 /-- `Live`, for the slots in which voters go along with a proposer that has their head, and that
 meet a condition `agree`. -/
 def LiveIf (agree : Nat → Prop) (life g : Nat) : Prop :=
-  ∀ s p Q, (r.outcome P).Settled life g s → r.OnlyLeader s p Q → P.ballot.Smooth (s + 1) →
-    agree s → ∀ v ∈ r.awake (s + 1), r.Confirms P v (s + 1) Q.block
+  ∀ s p Q, (r.outcome P).Settled life g s → r.Good P.size (s + 1) → r.OnlyLeader s p Q →
+    P.ballot.Smooth (s + 1) → agree s → ∀ v ∈ r.awake (s + 1), r.Confirms P v (s + 1) Q.block
 
 end Run
 

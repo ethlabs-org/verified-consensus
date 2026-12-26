@@ -20,7 +20,7 @@ theorem fair {V B : Type} [PartialOrder B] [OrderBot B] {ρ : LockRule V B} {r :
 theorem shortClaims (h : ChainWorks) (hl : SlowLocks) (hf : SlowFair) (hw : ShorterWorks)
     {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {size : Nat → Set V → Nat}
     {b : Ballot V B} {k l : Nat} (hk : l ≤ k) (hc : Counts size) (hb : Balloting b)
-    {progress : Prop} (hs : progress → ∀ s, b.Smooth s) (r : Run V B) :
+    {progress : Nat → Prop} (hs : ∀ s, progress s → b.Smooth s) (r : Run V B) :
     let P := simple size { writes := (slowLocks k).upTo l } b
     r.Follows P → (r.outcome P).Guarantees k l (progress := progress) := by
   intro P hr
@@ -35,7 +35,7 @@ theorem shortClaims (h : ChainWorks) (hl : SlowLocks) (hf : SlowFair) (hw : Shor
 theorem claims (h : ChainWorks) (hn : NumbersCount) (hl : SlowLocks) (hf : SlowFair)
     (hw : ShorterWorks) (ho : OneProposal) {V B : Type} [Finite V] [PartialOrder B] [OrderBot B]
     {k l : Nat} (hk : l ≤ k) : Claims V B k l :=
-  shortClaims h hl hf hw hk (hn V) (ho V B).1 fun _ => (ho V B).2
+  shortClaims h hl hf hw hk (hn V) (ho V B).1 fun s _ => (ho V B).2 s
 
 end Consensus.Layers.ShortLocks
 end

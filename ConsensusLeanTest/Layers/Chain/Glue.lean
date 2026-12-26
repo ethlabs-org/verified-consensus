@@ -77,7 +77,7 @@ omit [Finite V] [OrderBot B] in
 /-- Locks that do not move stay where they are. -/
 theorem still (ρ : LockRule V B) : ({ writes := ρ } : Locks V B).Lowers ∧
     ∀ (r : Run V B) P, ({ writes := ρ } : Locks V B).Keeps r P :=
-  ⟨fun _ _ _ _ => le_rfl, fun _ _ _ _ _ _ _ _ => rfl⟩
+  ⟨fun _ _ _ _ => ⟨le_rfl, rfl⟩, fun _ _ _ _ _ _ _ _ _ h => h⟩
 
 /-! ## The claims of a level that counts by majority -/
 
@@ -93,15 +93,15 @@ theorem ChainWorks.fromStart (h : ChainWorks) (hc : Counts size) (hl : Λ.writes
   have ⟨h1, h2⟩ := h.start V B _ r life q c l.resting hb hr
   { heads := h.heads V B _ r rfl hc c l.together l.resting
     safe := fun _ hg => hg.elim (fun h => h ▸ h1) False.elim
-    live := fun _ hg _ => hg.elim
-      (fun h => h ▸ fun s p Q h3 h4 => h2 s p Q h3 h4 (hs _) fun _ => a s) False.elim
+    live := fun _ hg => hg.elim
+      (fun h => h ▸ fun s p Q h3 h4 h5 _ => h2 s p Q h3 h4 h5 (hs _) fun _ => a s) False.elim
     survives := ho }
 
 /-- **What a level with recovery gets**, for locks that rest on `life` results in a row. Progress
-may have a condition, under which voters go along with the proposer. -/
+may have a condition on a slot, under which its voters go along with the proposer. -/
 theorem ChainWorks.again (h : ChainWorks) (hc : Counts size) (hl : Λ.writes.Sound life)
-    (hm : Λ.Lowers) (ho : Λ.writes.Rooted life) (hb : Balloting b) {progress : Prop}
-    (hs : progress → ∀ s, b.Smooth s) (hr : r.Follows (simple size Λ b))
+    (hm : Λ.Lowers) (ho : Λ.writes.Rooted life) (hb : Balloting b) {progress : Nat → Prop}
+    (hs : ∀ s, progress s → b.Smooth s) (hr : r.Follows (simple size Λ b))
     (hv : (r.outcome (simple size Λ b)).Survives k life) :
     (r.outcome (simple size Λ b)).Guarantees k life (progress := progress) :=
   have c := h.counting V B _ r hc hr
@@ -110,16 +110,17 @@ theorem ChainWorks.again (h : ChainWorks) (hc : Counts size) (hl : Λ.writes.Sou
   have w := h.recovery V B _ r life q p c l.resting (l.rooted ho) hb hr
   { heads := h.heads V B _ r rfl hc c l.together l.resting
     safe := fun g _ => (w g).1
-    live := fun g _ hp s p Q h3 h4 => (w g).2 s p Q h3 h4 (hs hp _) (a s)
+    live := fun g _ s p Q h3 h4 h5 hp => (w g).2 s p Q h3 h4 h5 (hs _ hp) (a s)
     survives := fun _ => hv }
 
-/-- The output survives an outage, and no lock is ever against it. -/
+/-- The output survives an outage, and no lock is against it. -/
 theorem ChainWorks.through (h : ChainWorks) (hk : life ≤ k) (hc : Counts size)
     (hl : Λ.writes.Sound k) (hm : Λ.Lowers) (hf : Λ.writes.Fair r (simple size Λ b) k)
     (ha : Λ.writes.Covers k life) (hs : Λ.Keeps r (simple size Λ b)) (hb : Balloting b)
     (hr : r.Follows (simple size Λ b)) : let P := simple size Λ b
       (r.outcome P).Survives k life ∧ ∀ m e v s C, (r.outcome P).Outage k life m e →
-        s + k + 1 ≤ m → r.Confirms P v s C → ∀ u t, ∀ X ∈ r.locks P u t, OneChain C X :=
+        s + k + 1 ≤ m → r.Confirms P v s C → ∀ s', (r.outcome P).GoodFrom e s' →
+          ∀ u, ∀ t ≤ s' + 1, ∀ X ∈ r.locks P u t, OneChain C X :=
   have c := h.counting V B _ r hc hr
   have ⟨q, _⟩ := h.reads V B _ r rfl c hr
   have l := h.holding V B (byMajority size) Λ b r k hr.tree hl hm

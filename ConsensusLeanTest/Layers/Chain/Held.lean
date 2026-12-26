@@ -35,9 +35,9 @@ abbrev LockRule (V B : Type) := (j : Nat) → Past V B j → (held : Set (Lock B
 /-- The locks of a level. -/
 structure Locks (V B : Type) where
   writes : LockRule V B
-  /-- `moves v s votes X`: where node `v` moves a lock on `X` when it votes in slot `s + 1` with
-  these votes of slot `s`. By default locks do not move. -/
-  moves : V → Nat → Votes V B → B → B := fun _ _ _ X => X
+  /-- `moves v s votes L`: what becomes of lock `L` when node `v` votes in slot `s + 1` with these
+  votes of slot `s`. By default locks stay as they are. -/
+  moves : V → Nat → Votes V B → Lock B → Lock B := fun _ _ _ L => L
 
 namespace Locks
 
@@ -45,7 +45,7 @@ variable (Λ : Locks V B)
 
 /-- The locks `H` of node `v`, moved when it votes in slot `s + 1` with these votes of slot `s`. -/
 def moved (v : V) (s : Nat) (votes : Votes V B) (H : Set (Lock B)) : Set (Lock B) :=
-  (fun L => { L with block := Λ.moves v s votes L.block }) '' H
+  Λ.moves v s votes '' H
 
 /-- **The locks that node `v` holds** just before it votes in slot `s + 1`. With this vote it moves
 them, for good. After that it knows the result of slot `s` and writes new locks. Then it drops those

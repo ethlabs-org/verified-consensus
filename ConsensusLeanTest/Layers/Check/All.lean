@@ -4,10 +4,12 @@ public import ConsensusLeanTest.Layers.Check.GiveUp
 public import ConsensusLeanTest.Layers.Check.Nodes
 public import ConsensusLeanTest.Layers.Check.Rest
 public import ConsensusLeanTest.Layers.Check.Restart
+public import ConsensusLeanTest.Layers.Check.TodayLocks
 public import ConsensusLeanTest.Layers.Check.Walk
 public import ConsensusLeanTest.Layers.Combined.FastWeightsGlue
 public import ConsensusLeanTest.Layers.Combined.FullGlue
 public import ConsensusLeanTest.Layers.Combined.NodeWeightsGlue
+public import ConsensusLeanTest.Layers.Combined.TodayLocksGlue
 public import ConsensusLeanTest.Layers.Epbs.Glue
 public import ConsensusLeanTest.Layers.Finality.Glue
 public import ConsensusLeanTest.Layers.ShortLocks.Glue
@@ -69,6 +71,14 @@ theorem two_ok : TwoProposers.Claims V B k :=
 theorem fastWeights_ok (hc : c ≤ k) : FastWeights.Claims V B k c :=
   FastWeights.claims fastWorks chainWorks Weights.weightsCount slowLocks_ok slowFair
     oneProposalOk hc
+
+theorem todayLocks_ok (size : Nat → Set V → Nat) (committee : Nat → Set V) (hc : Counts size) :
+    let Λ : Locks V B := Today.locks size committee k c
+    Λ.writes.Sound k ∧ Λ.Lowers ∧ Λ.writes.Covers k k ∧ ∀ (P : Parts V B) (r : Run V B),
+      P.size = size → r.Follows P → (∀ s, 2 * size s (r.others s) < size s (committee s)) →
+        r.Reading P → Λ.writes.Fair r P k ∧ Λ.Keeps r P :=
+  Today.locks_laws (V := V) (B := B) chainWorks fastWorks addsUpWithin slowLocks_ok slowFair
+    GiveUp.givingUpLowers GiveUp.givingUpKeeps size committee k c hc
 
 theorem full_ok (hl : l ≤ k) : Full.Claims V B k l :=
   Full.claims chainWorks Weights.weightsCount slowLocks_ok slowFair ShortLocks.shorterWorks

@@ -20,7 +20,7 @@ theorem claims (h : NodesWork) (hc : ChainWorks) (hK : ShortKept) (hn : WeightsC
   intro w r hr
   obtain ⟨h1, h2⟩ := h.down (hn V w) (hK V B k l hk) fin hr
   exact h2.guarantees
-    (shortClaims hc hl hf hw hk (hn V w) (ho V B).1 (fun _ => (ho V B).2) _ h1)
+    (shortClaims hc hl hf hw hk (hn V w) (ho V B).1 (fun s _ => (ho V B).2 s) _ h1)
 
 end Consensus.Layers.NodeWeights
 end

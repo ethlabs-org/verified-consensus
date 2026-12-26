@@ -22,7 +22,7 @@ theorem claims (h : ChainWorks) (hn : NumbersCount) (hl : SlowLocks) (hf : SlowF
   obtain ⟨q, p, -⟩ := h.reads V _ _ r rfl c hr
   have l := h.holding V _ (byMajority fun _ A => A.ncard) { writes := slowLocks k }
     (payloadBallot has) r k hr.tree l1 (still _).1
-  exact ⟨slowClaims h hl hf (hn V) b1 (fun hs s => b2 s (hs s)) r hr,
+  exact ⟨slowClaims h hl hf (hn V) b1 b2 r hr,
     hi V B onPayload k has r q p hr c l.resting (l.rooted l2)⟩
 
 end Consensus.Layers.Epbs

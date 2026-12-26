@@ -37,12 +37,15 @@ theorem safe {r : Runs} {g : Nat} {t₀ : Int} (hc : Plain (o r)) (hs : (o r).Sa
       fun C hC D hD => (hs i u C (h₀ i hi) hC).2.2 j v D (h₀ j hj) hD
   · intro C hC
     rcases hij.lt_or_eq with h | rfl
-    · exact (hs i v C (h₀ i hi) hC).2.1 j h v ((slot_of (s := j) rfl) ▸ hv.2 : v ∈ (o r).awake j)
+    · have hj : t₀ ≤ 4 * j + 6 := le_trans (show t₀ ≤ 4 * i + 6 from hi) (by omega)
+      exact (hs i v C (h₀ i hi) hC).2.1 j h (h₀ j hj) v
+        ((slot_of (s := j) rfl) ▸ hv.2 : v ∈ (o r).awake j)
     · exact hC
 
 /-- Liveness in the words of the generic problem: an item is in within `i + 1` slots. -/
 theorem live {r : Runs} {g i : Nat} {t₀ : Int} (hc : Plain (o r)) (hI : Includes o I r)
-    (hs : (o r).Safe life g) (hl : (o r).Live life g)
+    (hs : (o r).Safe life g) {progress : Nat → Prop} (hl : (o r).Live life g progress)
+    (ha : ∀ s, progress s)
     (h₀ : ∀ s : Nat, t₀ ≤ 4 * s + 6 → (o r).Settled life g s) (hp : 0 ≤ t₀)
     (luck : ∀ s, ∃ j ≤ i, ∃ p Q, (o r).onlyLeader (s + j) p Q) :
     ((system Rules o I).shown r).Live (fun v s => {C | (o r).confirms v s C}) t₀
@@ -55,47 +58,51 @@ theorem live {r : Runs} {g i : Nat} {t₀ : Int} (hc : Plain (o r)) (hI : Includ
   obtain ⟨j, hj, p, Q, hQ⟩ := luck ((max t t₀) / 4).toNat
   set s := ((max t t₀) / 4).toNat + j with hsdef
   have hset : (o r).Settled life g s := h₀ s (by omega)
+  have good : ∀ i : Nat, s ≤ i → (o r).good i := fun i hi =>
+    (h₀ i (by omega)).1 i (hset.2.1.trans hi) le_rfl
   obtain ⟨s₀, u, hs₀, hu, hxu⟩ := hx
-  have hin : I.holds Q.block x := hI s p Q hQ (hset.1 s hset.2.1) s₀ (by omega) u hu x hxu
+  have hin : I.holds Q.block x := hI s p Q hQ (good s le_rfl) s₀ (by omega) u hu x hxu
   have hv' : v ∈ (o r).awake ((t' - 6) / 4).toNat := hv.2
   refine ⟨Q.block, ?_, hin⟩
   change (o r).confirms v ((t' - 6) / 4).toNat Q.block
   have hle : s + 1 ≤ ((t' - 6) / 4).toNat := by omega
   rcases hle.lt_or_eq with h | h
-  · obtain ⟨w, hw⟩ := hc.someone (s + 1) (hset.1 _ (by have := hset.2.1; omega))
-    exact (hs (s + 1) w _ (h₀ (s + 1) (by omega)) (hl s p Q hset hQ w hw)).2.1 _ h v hv'
-  · exact h ▸ hl s p Q hset hQ v (h ▸ hv')
+  · obtain ⟨w, hw⟩ := hc.someone (s + 1) (good _ (by omega))
+    have hw := hl s p Q hset (good _ (by omega)) hQ (ha _) w hw
+    exact (hs (s + 1) w _ (h₀ (s + 1) (by omega)) hw).2.1 _ h (h₀ _ (by omega)) v hv'
+  · exact h ▸ hl s p Q hset (good _ (by omega)) hQ (ha _) v (h ▸ hv')
 
 /-- **The guarantees of a level solve the generic problem**, with the conditions that the level
 names for progress and for outages. -/
-theorem solves {recovers progress outages : Prop} (hc : ∀ r, Rules r → Plain (o r))
-    (h : ∀ r, Rules r → (o r).Guarantees k life recovers progress outages) (hp : progress)
+theorem solves {recovers outages : Prop} {progress : Nat → Prop} (hc : ∀ r, Rules r → Plain (o r))
+    (h : ∀ r, Rules r → (o r).Guarantees k life recovers progress outages) (hp : ∀ s, progress s)
     (ho : outages) : Solves Rules o I k life recovers := by
   have healed : ∀ (r : Runs) (i : Nat) (g : Int), (pace life).healed (system Rules o I) r i g =
       max g 0 + (8 * life + 8) := fun r i g => by
     simp [Pace.healed, System.delays, system, pace]
   have settled : ∀ r g, Healthy o r g → ∀ s : Nat, max g 0 + (8 * life + 8 : Int) ≤ 4 * s + 6 →
       (o r).Settled life ((max g 0 + 3) / 4).toNat s := fun r g h s hs =>
-    ⟨fun i hi => h i (by omega), by omega, Or.inr (by omega)⟩
+    ⟨fun i hi _ => h i (by omega), by omega, Or.inr (by omega)⟩
   refine ⟨fun f hf r hr => Or.inr ?_, fun f hf r hr => Or.inr ?_, fun hrec f hf r hr => Or.inr ?_,
     fun hrec f hf r hr => Or.inr ?_⟩ <;> obtain rfl := Option.some.inj hf <;>
     obtain ⟨hr, hI⟩ := hr <;> have G := h r hr
   · have h₀ : Sleepy o r → ∀ s : Nat, (0 : Int) ≤ 4 * s + 6 → (o r).Settled life 0 s :=
-      fun h s _ => ⟨fun i _ => h i, by omega, Or.inl rfl⟩
+      fun h s _ => ⟨fun i _ _ => h i, by omega, Or.inl rfl⟩
     exact ⟨fun h => safe (hc r hr) (G.safe 0 (Or.inl rfl)) (h₀ h), fun i h hL =>
-      live (hc r hr) hI (G.safe 0 (Or.inl rfl)) (G.live 0 (Or.inl rfl) hp) (h₀ h) le_rfl hL⟩
-  · intro T b₀ b₁ ⟨m, e, O, hT, _, he⟩ v hv t ht _ u hu C hC
+      live (hc r hr) hI (G.safe 0 (Or.inl rfl)) (G.live 0 (Or.inl rfl)) hp (h₀ h) le_rfl hL⟩
+  · intro T b₀ b₁ ⟨m, e, O, hg, hT, _, he⟩ v hv t ht _ u hu C hC
     have hb : (system Rules o I).delays r 0 = 0 := by simp [System.delays]
     rw [he, hb] at ht
     have h6 : (6 : Int) ≤ T := hv.1
     have l : ∀ t, ((system Rules o I).shown r).last t = ((t - 6) / 4).toNat := fun _ => rfl
-    exact (G.survives ho m e v _ C O (by rw [l]; omega) hC).2.1 _ (by rw [l]; omega) u hu.2
+    exact (G.survives ho m e v _ C O (by rw [l]; omega) hC).2.1 _ (by rw [l]; omega)
+      (fun i hi _ => hg i hi) u hu.2
   · intro i g h _
     erw [healed]
     exact safe (hc r hr) (G.safe _ (Or.inr hrec)) (settled r g h)
   · intro i g h hL
     erw [healed]
-    exact live (hc r hr) hI (G.safe _ (Or.inr hrec)) (G.live _ (Or.inr hrec) hp) (settled r g h)
+    exact live (hc r hr) hI (G.safe _ (Or.inr hrec)) (G.live _ (Or.inr hrec)) hp (settled r g h)
       (by omega) hL
 
 /-! ## The situations occur -/
@@ -135,8 +142,8 @@ theorem Witness.occurs {r : Runs} (w : Witness Rules o I r) (hl : 1 ≤ life)
     fun i _ _ s => ⟨0, Nat.zero_le i, w.led s⟩
   obtain ⟨u, v, huv, hw⟩ := w.pair
   refine ⟨fun i => ⟨r, clean, w.good, lucky i _ _, ?_⟩, ⟨r, 6, 4 * (k + 1 : Nat) + 6,
-    4 * (k + 2 : Nat) + 6, clean, ⟨k + 1, k + 2, ⟨fun i _ => w.good i, fun i _ => w.good i,
-      ⟨by omega, by omega⟩, fun s _ _ x hx i _ _ => w.voters s x hx i⟩, by push_cast; omega, rfl,
+    4 * (k + 2 : Nat) + 6, clean, ⟨k + 1, k + 2, ⟨fun i _ => w.good i, ⟨by omega, by omega⟩,
+      fun s _ _ x hx i _ _ => w.voters s x hx i⟩, fun i _ => w.good i, by push_cast; omega, rfl,
       rfl⟩, by omega, ⟨u, le_rfl, (hw 0).1⟩, 4 * (k + 2 : Nat) + 6, u, ?_, trivial, by omega, ?_⟩,
     fun _ i g _ => ⟨r, clean, fun s _ => w.good s, lucky i _ _, ?_, ?_⟩⟩
   · simpa [System.delays, system] using w.owed 0 ((pace life).latency i + 1)

@@ -104,26 +104,33 @@ theorem good {s : Nat} (h : r.Good s) : (ofPaper r).Good (goldilocks V B k).size
   majority := h.majority
 
 theorem settled {g s : Nat} (h : r.Settled k g s) :
-    ((ofPaper r).outcome (goldilocks V B k)).Settled k g s :=
-  ⟨fun i hi => good (h.1 i hi), h.2⟩
+    ∀ s' ≥ s, ((ofPaper r).outcome (goldilocks V B k)).Settled k g s' := fun s' hs' =>
+  ⟨fun i hi _ => good (h.1 i hi), h.2.1.trans hs', h.2.2.imp id fun h => h.trans (by omega)⟩
 
 /-- **The claims here give the earlier claims.** -/
 theorem anchor (h : Claims V B k) (hr : r.Follows k) : r.Safe k ∧ r.Live k ∧ r.Survives k := by
   obtain ⟨-, h1, h2, h3⟩ := h _ (follows hr)
   refine ⟨fun g s v C hs hC => ?_, fun g s p Q hs hl v hv => ?_, fun m e v s C O hs hC => ?_⟩
-  · obtain ⟨a, b, c⟩ := h1 g (Or.inr trivial) s v C (settled hs) (confirms.2 hC)
-    exact ⟨a, fun s' hs' w hw => confirms.1 (b s' hs' w hw),
-      fun s' v' C' hs' hC' => c s' v' C' (settled hs') (confirms.2 hC')⟩
-  · refine confirms.1 (h2 g (Or.inr trivial) trivial s p (proposal Q) (settled hs) ⟨?_, ?_⟩ v hv)
+  · obtain ⟨a, b, c⟩ := h1 g (Or.inr trivial) s v C (settled hs s le_rfl) (confirms.2 hC)
+    refine ⟨fun s' hs' => ?_, fun s' hs' w hw => confirms.1 (b s' hs' (settled hs s' hs'.le) w hw),
+      fun s' v' C' hs' hC' => c s' v' C' (settled hs' s' le_rfl) (confirms.2 hC')⟩
+    obtain ⟨t, rfl⟩ : ∃ t, s' = t + 1 := ⟨s' - 1, by omega⟩
+    exact a t (by omega) (settled hs t (by omega))
+  · refine confirms.1 (h2 g (Or.inr trivial) s p (proposal Q) (settled hs s le_rfl)
+      (good (hs.1 (s + 1) (Nat.le_succ_of_le hs.2.1))) ⟨?_, ?_⟩ trivial v hv)
     · ext x
       simp [ofPaper, hl]
     · rintro w hw _ ⟨Q', hQ', rfl⟩
       obtain rfl := Option.some.inj (((hs.1 s hs.2.1).proposal p Q hl w hw).symm.trans hQ')
       rfl
-  · obtain ⟨a, b, c⟩ := h3 trivial m e v s C ⟨fun i hi => good (O.before i hi),
-      fun i hi => good (O.after i hi), O.short, O.stayed⟩ hs (confirms.2 hC)
-    exact ⟨a, fun s' hs' w hw => confirms.1 (b s' hs' w hw),
+  · obtain ⟨a, b, c⟩ := h3 trivial m e v s C ⟨fun i hi => good (O.before i hi), O.short,
+      O.stayed⟩ hs (confirms.2 hC)
+    have after : ∀ s', ((ofPaper r).outcome (goldilocks V B k)).GoodFrom e s' :=
+      fun _ i hi _ => good (O.after i hi)
+    refine ⟨fun s' hs' => ?_, fun s' hs' w hw => confirms.1 (b s' hs' (after s') w hw),
       fun w hw s' h4 h5 D hD => c w hw s' h4 h5 D (confirms.2 hD)⟩
+    obtain ⟨t, rfl⟩ : ∃ t, s' = t + 1 := ⟨s' - 1, by omega⟩
+    exact a t (by omega) (after t)
 
 end Consensus.Layers.Paper
 end
