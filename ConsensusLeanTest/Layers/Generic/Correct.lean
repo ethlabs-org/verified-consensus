@@ -10,15 +10,17 @@ that fit (`System.Always`, `System.Promises`), and gives no numbers for the othe
 
 A `System` is a protocol in its world: the runs that can happen and what users see of each. The
 guarantees hold in certain situations. A situation speaks about the network, the faults, who is
-awake and who was drawn for which duty, never about what the protocol did. For the full execution
-model all of them are fixed in `Model`, except the draw, which a family of protocols describes.
+awake and who was drawn for which duty, never about what the protocol did. A small protocol says
+itself what its situations are. For protocols that run on Ethereum, `Model` fixes them once, except
+the draw.
 
 **When a claim says something.** A guarantee about a ledger that does not exist holds for nothing.
 So a claim also says that the protocol serves the ledger (`System.Serves`), and which ledgers it
 serves does not depend on the run (`System.read`). The luck that a claim asks for is a condition on
 the draw of the run (`System.draw`), not on the run. And a claim says that each of its situations
-occurs, on a run with a reader and with something at stake (`GoesOn.Occurs`, `LiveAgain.Occurs`,
-`Lasts.Occurs`).
+occurs, on a run with a reader and with something that is owed or to be protected (`GoesOn.Occurs`,
+`LiveAgain.Occurs`, `Lasts.Occurs`). Only `LiveAgain.Occurs` asks for reads that can be compared,
+which safety is about.
 
 **What a reader has to check.** All this rests on the `System`, and no definition here can tell
 whether it is an honest description of the protocol. A reader checks that `draw` holds nothing that
@@ -164,8 +166,8 @@ def Lasts.Occurs (S : System V L Item) (outage : S.Run → (T b₀ b₁ : Int) �
 
 /-- **A run cut short is a run.** For every run and every time `b` that it reaches there is a run
 that follows the rules and ends at `b`, in which every node reads the same at the end of every time
-up to `b`. So if cryptography fails only after `b`, the guarantees can be applied to the shorter
-run, wherever their own assumptions hold in it. -/
+up to `b`. If cryptography has not failed in the shorter run, the guarantees can be applied to it,
+wherever their own assumptions hold in it. This definition does not say that it has not failed. -/
 def System.CutShort (S : System V L Item) : Prop :=
   ∀ r, S.Rules r → ∀ b, 0 ≤ b → (S.shown r).lasts b → ∃ r', S.Rules r' ∧
     (∀ t, (S.shown r').lasts t ↔ t ≤ b) ∧ ∀ s f, S.read s = some f → ∀ v t, t ≤ b →
