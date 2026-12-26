@@ -73,9 +73,11 @@ noncomputable def count (j : Nat) : State P :=
 def wake (t : Nat) : State P := ⟨∅, ∅, ∅, t, none, ∅, P.keeper.restart n.locks⟩
 
 /-- The votes of slot `s` that node `v` uses in slot `s + 1`: those that it had after 3 delays, and
-those that it takes from a proposal and has by now. -/
+those that it takes from a proposal. It takes a vote only if it has it by now, or has seen two other
+votes of the same sender. -/
 def view (v : V) (s : Nat) : Votes V B :=
-  by' n.last 3 ∪ (by' n.last 5 ∩ P.ballot.takes (s + 1) v n.proposals)
+  by' n.last 3 ∪ {x ∈ P.ballot.takes (s + 1) v n.proposals |
+    x ∈ by' n.last 5 ∨ x.1 ∈ votedTwice (by' n.last 5)}
 
 /-- **What a node does at time `t`** when the messages `M` arrive: at the start of a slot it turns
 to it. One delay later it settles which votes of the slot before it uses. Another delay later it

@@ -1,5 +1,6 @@
 module
 public import ConsensusLean.Spec.Problem.Regimes
+public import ConsensusLeanTest.Layers.Chain.Votes
 
 @[expose] public section
 
@@ -80,8 +81,9 @@ def seen (v : V) (s d : Nat) : Set (V × B) :=
 structure Good (s : Nat) : Prop where
   /-- Votes cast 1 delay after the start have arrived after 2. -/
   arrive : ∀ x ∈ w.voters s, ∀ v ∈ w.awake s, (x, w.vote s x) ∈ w.seen v s 2
-  /-- What one awake node has, all have a delay later. -/
-  relay : ∀ v ∈ w.awake s, ∀ u ∈ w.awake s, ∀ d, 2 ≤ d → d ≤ 5 → w.seen v s d ⊆ w.seen u s (d + 1)
+  /-- What one awake node has, all have a delay later, or two other votes of the same sender. -/
+  relay : ∀ v ∈ w.awake s, ∀ u ∈ w.awake s, ∀ d, 2 ≤ d → d ≤ 5 →
+    Chain.Backed (w.seen v s d) (w.seen u s (d + 1))
   /-- The next slot's honest proposals arrive within a delay. -/
   proposal : ∀ x ∈ w.proposed (s + 1), ∀ v ∈ w.awake s,
     w.log.Held w.point v x.2 (w.time (s + 1) 1 - 1)

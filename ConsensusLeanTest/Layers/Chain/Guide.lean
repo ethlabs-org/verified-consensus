@@ -46,9 +46,6 @@ def IsEnd (start : Set B) (H : B) : Prop :=
 
 end Guide
 
-/-- The validators that voted for two blocks. -/
-def votedTwice (votes : Votes V B) : Set V := {v | ∃ X Y, (v, X) ∈ votes ∧ (v, Y) ∈ votes ∧ X ≠ Y}
-
 /-- What counts for `C` as a head: its supporters, and all who voted twice. So two conflicting
 blocks can both have more than half. -/
 def score (size : Nat → Set V → Nat) (s : Nat) (votes : Votes V B) (C : B) : Nat :=
@@ -66,10 +63,10 @@ def bySupport (size : Nat → Set V → Nat) (rank : B → Nat) (s : Nat) (votes
 
 /-- What is assumed of the blocks that a node has: they are finitely many, and with each vote that
 the node counts, it has the block voted for and all blocks below that. -/
-structure Knows (r : Run V B) (known : V → Nat → Set B) : Prop where
+structure Knows (r : Run V B) (b : Ballot V B) (known : V → Nat → Set B) : Prop where
   finite : ∀ v s, (known v s).Finite
   below : ∀ v s, ∀ b ∈ known v s, ∀ a ≤ b, a ∈ known v s
-  voted : ∀ v s x X, (x, X) ∈ r.seen v s 5 → X ∈ known v (s + 1)
+  voted : ∀ v s x X, (x, X) ∈ r.knownVotes b v s → X ∈ known v (s + 1)
 
 end Consensus.Layers.Chain
 end

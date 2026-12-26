@@ -32,7 +32,7 @@ structure Tied (f : Record V B) (justified : B → Option (Nat × B)) (K : V →
   justifies : ∀ b h J, justified b = some (h, J) → J ≤ b ∧ f.height J = h ∧
     Record.Passed (twoThirds V B) (f.leaving b) (h, J)
   /-- What a node knows of blocks. It forgets none, also when it sleeps. -/
-  knows : Knows r fun v s => (K v s).chains
+  knows : Knows r P.ballot fun v s => (K v s).chains
   genesis : ∀ v s, ⊥ ∈ (K v s).chains
   keeps : ∀ v s s', s ≤ s' → (K v s).chains ⊆ (K v s').chains
   /-- Its root is finalized on a chain that it knows. Which one it takes is left open. -/

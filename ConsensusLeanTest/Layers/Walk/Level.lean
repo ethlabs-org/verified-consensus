@@ -21,7 +21,7 @@ noncomputable def goldilocks (k : Nat) (rank : B → Nat) (known : V → Nat →
 /-- **What is claimed**: the same as at the paper level. No two blocks have the same `rank`. -/
 def Claims (k : Nat) : Prop := ∀ (rank : B → Nat) (known : V → Nat → Set B) (r : Run V B),
   let P := goldilocks V B k rank known
-  rank.Injective → Knows r known → r.Follows P →
+  rank.Injective → Knows r P.ballot known → r.Follows P →
     (r.outcome P).Guarantees k k
 
 end Consensus.Layers.Walk

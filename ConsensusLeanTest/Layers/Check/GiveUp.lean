@@ -25,7 +25,7 @@ theorem tolerated_of_all {V B : Type} [PartialOrder B] [OrderBot B] {P : Parts V
   have hsub : opponents (r.used P.ballot v s) C ∩ K s ⊆ r.others s := by
     rintro x ⟨hx, -⟩
     have gen : ∀ X, (x, X) ∈ r.used P.ballot v s → (x ∈ r.voters s ∨ x ∈ r.others s) ∧
-        (x ∈ r.voters s → X = r.vote s x) := fun X hX => h.genuine v _ 5 x X (view_le h hX.2 hX.1)
+        (x ∈ r.voters s → X = r.vote s x) := fun X hX => genuine_of h (view_le h hX.2) hX.1
     rcases hx with ⟨X, hX, hn⟩ | ⟨X, Y, hX, hY, hn⟩
     · exact (gen X hX).1.resolve_left fun hv => hn (Or.inr (((gen X hX).2 hv).symm ▸ hall x hv))
     · exact (gen X hX).1.resolve_left fun hv => hn (((gen X hX).2 hv).trans ((gen Y hY).2 hv).symm)
@@ -183,7 +183,13 @@ theorem note_eq (k i : Nat) {v : Fin 5} (hv : v < 4) : (run k).notes v i = ⟨vo
   exact congrArg _ (ite_eq_left hv)
 
 theorem view_eq (k : Nat) (v : Fin 5) (s : Nat) : (run k).view oneProposal v s = votes k s v :=
-  Set.union_eq_self_of_subset_right fun _ hx => hx.1
+  Set.union_eq_self_of_subset_right fun _ ⟨⟨_, hQ, hx⟩, _⟩ => by
+    have hQ := hQ.superset (Set.mem_singleton _)
+    simp only [run] at hQ
+    split at hQ
+    · obtain rfl := hQ
+      exact hx.elim
+    · exact hQ.elim
 
 theorem used_eq (k : Nat) {v : Fin 5} (hv : v < 4) (s : Nat) : (run k).used oneProposal v s = votes k s v :=
   (used_view (P := simple count { writes := slowLocks k } oneProposal) (show v ∈ (run k).awake s from hv)).trans (view_eq k v s)
@@ -319,7 +325,7 @@ theorem follows (hk : 2 ≤ k) (hP : Fits k c Λ) :
 theorem good (hs : P.size = count) {s : Nat} (h : k < s) : (run k).Good P.size s where
   arrive x hx v _ := ite_eq_left ⟨hx, fun ha => by have := ha.2; omega⟩
   relay v _ w _ _ _ _ := by
-    intro x hx
+    refine backed_of fun x hx => ?_
     have hx : (if x.1 < 4 ∧ (apart k s → camp x.1 = camp v) then some (vote k s x.1) else none) = some x.2 := hx
     have ha : ¬ apart k s := fun ha => by have := ha.2; omega
     simp only [ha, false_imp_iff, and_true] at hx

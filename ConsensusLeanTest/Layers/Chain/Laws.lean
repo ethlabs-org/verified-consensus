@@ -129,7 +129,7 @@ structure Counted : Prop where
   one : ∀ s S (C D : B), Majority P.size s S S C → Majority P.size s S S D → OneChain C D
   /-- In a good slot, a block that all voters support has a majority in every later view. -/
   all : ∀ s C, r.Good P.size s → (r.outcome P).AllVoteFor s C → ∀ v ∈ r.awake s, ∀ w d E S,
-    r.seen v s 2 ⊆ E → S ⊆ r.seen w s d → Majority P.size s E S C
+    r.seen v s 2 ⊆ E → Backed S (r.seen w s d) → Majority P.size s E S C
   /-- In a good slot, a majority that one node counts at the end is one for every voter of the next
   slot. -/
   passed : ∀ s C, r.Good P.size s → ∀ v ∈ r.awake s,

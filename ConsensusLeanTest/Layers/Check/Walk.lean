@@ -23,26 +23,30 @@ open Chain Relation
 
 theorem walkReads : WalkReads := by
   intro V B _ _ size rank known Λ b r P hc hk h
-  have sees : ∀ {v s} {S : Votes V B}, S ⊆ r.seen v s 5 → ∀ {C}, Majority size s S S C → ∀ D ≤ C, D ∈ known v (s + 1) := by
+  have sees : ∀ {v s} {S : Votes V B}, S ⊆ r.knownVotes b v s → ∀ {C}, Majority size s S S C → ∀ D ≤ C, D ∈ known v (s + 1) := by
     intro v s S hS C hC D hD
     obtain ⟨x, X, hX, hCX⟩ := voter hc hC
     exact hk.below _ _ X (hk.voted v s x X (hS hX)) D (hD.trans hCX)
   refine ⟨⟨fun _ _ => ⊥, fun _ _ => True, fun _ _ => Or.inl rfl, fun _ _ _ => trivial, fun v s R C hR hC => ?_, fun s v hv C hC _ => (h.results s v hv C).1 hC,
-    fun v s L S H ⟨X, hX, hw, _⟩ Y hY => (hX.2 (Or.inr hY)).trans (walk_le hw), fun s v hv S hS L H ⟨X, hX, hw, he⟩ C hC hCL _ => ?_⟩, ⟨fun _ _ => rfl, fun _ _ => trivial⟩, ?_⟩
+    fun v s L S H ⟨X, hX, hw, _⟩ Y hY => (hX.2 (Or.inr hY)).trans (walk_le hw), fun s v hv L H ⟨X, hX, hw, he⟩ C hC hCL _ => ?_⟩, ⟨fun _ _ => rfl, fun _ _ => trivial⟩, ?_⟩
   · by_cases hv : v ∈ r.awake s
     · exact Or.inl ((h.results s v hv C).2 ⟨R, hR, hC⟩)
     · exact absurd ((h.asleep s v hv).symm.trans hR).symm (Option.some_ne_none R)
   · have : OneChain C X := hX.1.elim (fun h => h ▸ Or.inr bot_le) (hCL X)
     exact this.elim (·.trans (walk_le hw)) fun hle => walk_le
-      (walkPasses V B size rank _ _ s S X C H hc h.tree (hk.finite v _) hle hC (fun D _ hD => sees hS hC D hD) hw he).2
-  · intro s v hv w hw S hS hS' _ Has h0 _ _ L L' hL hL' H ⟨X, hX, h1, h2⟩ H' ⟨X', hX', h1', h2'⟩
+      (walkPasses V B size rank _ _ s _ X C H hc h.tree (hk.finite v _) hle hC (fun D _ hD => sees Set.subset_union_right hC D hD) hw he).2
+  · intro s v hv w hw S al _ Has h0 _ _ L L' hL hL' H ⟨X, hX, h1, h2⟩ H' ⟨X', hX', h1', h2'⟩
+    change ReflTransGen (byScore _ _ _ _ _ _).Step X' H' at h1'
+    change (byScore _ _ _ _ _ _).children H' = ∅ at h2'
+    rw [← al.byScore] at h1' h2'
+    have hS : S ⊆ r.knownVotes b v s := (h.keeps s v hv 4 5 (by omega)).trans Set.subset_union_left
     have mX : Majority size s S S X := hX.1.elim (fun h => h ▸ h0) (hL X)
     have mX' : Majority size s S S X' := hX'.1.elim (fun h => h ▸ h0) (hL' X')
     obtain ⟨C, hC, h3, h4⟩ : ∃ C, Majority size s S S C ∧ X ≤ C ∧ X' ≤ C := (share hc h.tree mX mX').elim (fun h => ⟨X', mX', h, le_rfl⟩) fun h => ⟨X, mX, le_rfl, h⟩
     refine walksMeet V B size rank (known v (s + 1)) (known w (s + 1)) Set.univ Set.univ s S X X' C H H' hc h.tree (hk.finite v _) (hk.finite w _) h3 h4 hC (fun D _ hD => sees hS hC D hD)
-      (fun D _ hD => sees hS' hC D hD) trivial trivial (fun D _ hD => ?_) h1 h2 h1' h2'
+      (fun D _ hD => sees Set.subset_union_right (al.majority ▸ hC) D hD) trivial trivial (fun D _ hD => ?_) h1 h2 h1' h2'
     -- those that voted twice are fewer than half, so somebody else voted for `D`
-    obtain ⟨x, ⟨Y, hY, hDY⟩, -⟩ : (support S S D).Nonempty := by
+    obtain ⟨x, ⟨Y, hY, hDY⟩, ho⟩ : (support S S D).Nonempty := by
       by_contra hn
       have a5 := score_eq (s := s) (votes := S) hc D
       rw [Set.not_nonempty_iff_eq_empty.1 hn, hc.empty] at a5
@@ -53,7 +57,7 @@ theorem walkReads : WalkReads := by
       change score size s S C ≤ _ at a7
       omega
     have k1 : D ∈ known v (s + 1) := hk.below _ _ Y (hk.voted v s x Y (hS hY)) D hDY
-    have k2 : D ∈ known w (s + 1) := hk.below _ _ Y (hk.voted w s x Y (hS' hY)) D hDY
+    have k2 : D ∈ known w (s + 1) := hk.below _ _ Y (hk.voted w s x Y (Or.inr ((al.2 x (once_iff.2 ho) Y).1 hY))) D hDY
     exact ⟨⟨fun _ => k2, fun _ => k1⟩, fun _ => trivial, fun _ => trivial⟩
 
 theorem walkHeads : WalkHeads := by

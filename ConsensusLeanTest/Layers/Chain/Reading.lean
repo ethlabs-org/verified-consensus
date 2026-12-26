@@ -45,8 +45,9 @@ structure Reading where
   /-- A head extends the locks that the node has, whatever they are. -/
   aboveLocks : ∀ v s L votes, ∀ H ∈ P.heads v s L votes, ∀ X ∈ L, X ≤ H
   /-- A head extends every clear block that has a majority and fits the locks. -/
-  reaches : ∀ s, ∀ v ∈ r.awake s, ∀ votes ⊆ r.seen v s 5, ∀ L, ∀ H ∈ P.heads v s L votes,
-    ∀ C, Majority P.size s votes votes C → (∀ X ∈ L, OneChain C X) → clear (s + 1) C → C ≤ H
+  reaches : ∀ s, ∀ v ∈ r.awake s, let votes := r.view P.ballot v s
+    ∀ L, ∀ H ∈ P.heads v s L votes, ∀ C, Majority P.size s votes votes C →
+      (∀ X ∈ L, OneChain C X) → clear (s + 1) C → C ≤ H
 
 /-- **Nothing sets results and heads apart.** Recovery needs this: there an old lock that has
 expired must not matter any more. -/
@@ -54,16 +55,18 @@ structure Reading.Plain {r : Run V B} {P : Parts V B} (q : r.Reading P) : Prop w
   floor : ∀ v s, q.floor v s = ⊥
   clear : ∀ s C, q.clear s C
 
-/-- **Heads agree** in slot `s + 1`: two nodes that use the same votes find the same head. This is
-owed only if the votes of all voters are among them, a majority of them is behind all locks and both
-floors, and every block with a majority is clear. The chain gives this in a good slot. The rest is
-for a level to show: nodes may know different blocks, or have different limits. -/
+/-- **Heads agree** in slot `s + 1`: a proposer `p` and a voter `w` find the same head if their
+votes count the same. This is owed only if the votes of all voters are among them, a majority of
+them is behind all locks and both floors, and every block with a majority is clear. The chain gives
+this in a good slot. The rest is for a level to show: nodes may know different blocks, or have
+different limits. -/
 def Reading.HeadsAgree {r : Run V B} {P : Parts V B} (q : r.Reading P) (s : Nat) : Prop :=
-  ∀ v ∈ r.awake s, ∀ w ∈ r.awake s, ∀ votes, votes ⊆ r.seen v s 5 → votes ⊆ r.seen w s 5 →
-    (∀ x ∈ r.voters s, (x, r.vote s x) ∈ votes) → let Has := Majority P.size s votes votes
-    Has (q.floor v (s + 1)) → Has (q.floor w (s + 1)) → (∀ C, Has C → q.clear (s + 1) C) →
+  ∀ p ∈ r.awake s, ∀ w ∈ r.awake s, let votes := r.seen p s 4
+    Alike votes (r.view P.ballot w s) → (∀ x ∈ r.voters s, (x, r.vote s x) ∈ votes) →
+    let Has := Majority P.size s votes votes
+    Has (q.floor p (s + 1)) → Has (q.floor w (s + 1)) → (∀ C, Has C → q.clear (s + 1) C) →
       ∀ L L' : Set B, (∀ X ∈ L, Has X) → (∀ X ∈ L', Has X) →
-        ∀ H ∈ P.heads v s L votes, ∀ H' ∈ P.heads w s L' votes, H = H'
+        ∀ H ∈ P.heads p s L votes, ∀ H' ∈ P.heads w s L' (r.view P.ballot w s), H = H'
 
 /-- **All earlier locks are followed**: every lock that anybody held up to slot `s + 1` is extended
 by all votes of slot `s`. From a good start the chain gives this for every slot. Where finality

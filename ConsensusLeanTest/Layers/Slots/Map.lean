@@ -30,9 +30,9 @@ structure Sends : Prop where
   /-- A voter sends its vote 1 delay into the slot. -/
   casts : ∀ s, ∀ x ∈ w.voters s, w.log.sent x (w.ballot s x (w.vote s x)) (w.time s 1)
   /-- Nodes pass on votes: what an awake node has before `d` delays into the slot, it has sent by
-  then. -/
-  forwards : ∀ s, ∀ v ∈ w.awake s, ∀ d, 2 ≤ d → d ≤ 5 → ∀ x ∈ w.seen v s d,
-    ∃ t ≤ w.time s d, w.log.sent v (w.ballot s x.1 x.2) t
+  then, or two other votes of the same sender. Today a node keeps no third vote. -/
+  forwards : ∀ s, ∀ v ∈ w.awake s, ∀ d, 2 ≤ d → d ≤ 5 →
+    Chain.Backed (w.seen v s d) {x | ∃ t ≤ w.time s d, w.log.sent v (w.ballot s x.1 x.2) t}
   /-- A proposer is honest and sends its proposal at the start of the slot. -/
   proposes : ∀ s, ∀ x ∈ w.proposed s,
     w.point.HonestAt x.1 (w.time s 0) ∧ w.log.sent x.1 x.2 (w.time s 0)

@@ -18,14 +18,15 @@ structure Lawful {V B : Type} [PartialOrder B] [OrderBot B] (Φ : V → Nat → 
     (P : Parts V B) (r : Run V B) : Prop where
   /-- The root is part of a lock that somebody held in an earlier slot. -/
   root : ∀ v s, (Φ v s).root = ⊥ ∨ ∃ u, ∃ t < s, ∃ X ∈ r.locks P u t, (Φ v s).root ≤ X
-  /-- A block that `v` saw a vote for, or that was at or below its root, keeps fitting its limits as
-  long as nobody holds a lock against it. -/
-  stays : ∀ v i s C, i < s → ((∃ x X, (x, X) ∈ r.seen v i 5 ∧ C ≤ X) ∨ C ≤ (Φ v (i + 1)).root) →
-    r.Uncontested P s C → (Φ v s).Fits C
+  /-- A block that `v` knew a vote for, or that was at or below its root, keeps fitting its limits
+  as long as nobody holds a lock against it. -/
+  stays : ∀ v i s C, i < s →
+    ((∃ x X, (x, X) ∈ r.knownVotes P.ballot v i ∧ C ≤ X) ∨ C ≤ (Φ v (i + 1)).root) →
+      r.Uncontested P s C → (Φ v s).Fits C
   /-- **Above all locks nothing is off limits**: if a block extends every lock of earlier slots, the
-  head of a node may stop there as soon as the node saw a vote for it. -/
+  head of a node may stop there as soon as the node knows a vote for it. -/
   free : ∀ v s C, (∀ u, ∀ t ≤ s, ∀ X ∈ r.locks P u t, X ≤ C) →
-    (∃ x X, (x, X) ∈ r.seen v s 5 ∧ C ≤ X) → C ∈ (Φ v (s + 1)).stop
+    (∃ x X, (x, X) ∈ r.knownVotes P.ballot v s ∧ C ≤ X) → C ∈ (Φ v (s + 1)).stop
 
 /-- **Finality gives the laws.** -/
 def FromFinality : Prop := ∀ (V B : Type) [Finite V] [PartialOrder B] [OrderBot B] (f : Record V B)

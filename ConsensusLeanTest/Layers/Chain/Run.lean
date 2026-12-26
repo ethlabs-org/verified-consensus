@@ -50,9 +50,14 @@ namespace Run
 variable (r : Run V B)
 
 /-- The votes of slot `s` that `v` uses to vote in slot `s + 1`: those it had after 3 delays, and
-those that it takes from a proposal and has by now. -/
+those that it takes from a proposal. It takes a vote only if it has it by now, or has seen two other
+votes of the same sender. -/
 def view (b : Ballot V B) (v : V) (s : Nat) : Votes V B :=
-  r.seen v s 3 ∪ (r.seen v s 5 ∩ b.takes (s + 1) v (r.received (s + 1) v))
+  r.seen v s 3 ∪ {x ∈ b.takes (s + 1) v (r.received (s + 1) v) |
+    x ∈ r.seen v s 5 ∨ x.1 ∈ votedTwice (r.seen v s 5)}
+
+/-- All votes of slot `s` that `v` knows of when it votes in slot `s + 1`. -/
+def knownVotes (b : Ballot V B) (v : V) (s : Nat) : Votes V B := r.seen v s 5 ∪ r.view b v s
 
 /-- What a node wrote down about each slot. -/
 def notes (v : V) (s : Nat) : Note V B := ⟨r.seen v s 2, r.seen v s 6, r.result v s⟩
@@ -108,8 +113,9 @@ assumed, neither about messages nor about how many vote. -/
 structure Good (size : Nat → Set V → Nat) (s : Nat) : Prop where
   /-- Votes cast 1 delay after the start have arrived after 2. -/
   arrive : ∀ x ∈ r.voters s, ∀ v ∈ r.awake s, (x, r.vote s x) ∈ r.seen v s 2
-  /-- What one awake node has, all have a delay later. -/
-  relay : ∀ v ∈ r.awake s, ∀ w ∈ r.awake s, ∀ d, 2 ≤ d → d ≤ 5 → r.seen v s d ⊆ r.seen w s (d + 1)
+  /-- What one awake node has, all have a delay later, or two other votes of the same sender. -/
+  relay : ∀ v ∈ r.awake s, ∀ w ∈ r.awake s, ∀ d, 2 ≤ d → d ≤ 5 →
+    Backed (r.seen v s d) (r.seen w s (d + 1))
   /-- The next slot's honest proposals arrive. -/
   proposal : ∀ x ∈ r.leaders (s + 1), ∀ v ∈ r.awake s, x.2 ∈ r.received (s + 1) v
   /-- The voters outnumber the others. -/

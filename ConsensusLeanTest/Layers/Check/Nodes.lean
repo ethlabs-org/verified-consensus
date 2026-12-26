@@ -335,13 +335,15 @@ theorem locks_first (h : r.Follows) (v : V) : ∀ t ≤ 2, (r.state v t).locks =
 
 theorem outcomesAgree : OutcomesAgree := by
   intro V B _ _ P r h
-  refine ⟨fun s hs => ⟨fun x hx v hv => ?_, fun v hv w hw d h1 h2 x hx => ?_, fun x hx v hv => ?_, hs.majority⟩,
+  refine ⟨fun s hs => ⟨fun x hx v hv => ?_, fun v hv w hw d h1 h2 => ?_, fun x hx v hv => ?_, hs.majority⟩,
     rfl, rfl, rfl, fun v s C => ?_, fun s p Q hs hl => ⟨hl.1, fun v hv Q' hQ' => ?_⟩, fun v s hh hv => ?_⟩
   · obtain ⟨t, h1, h2, h3⟩ := hs.votes x hx v hv
     exact ⟨t, h1, h2, hv t h1 (by omega), h3⟩
-  · obtain ⟨t, h3, h4, -, h5⟩ := hx
-    obtain ⟨t', h6, h7, h8⟩ := hs.relay v hv w hw _ _ t h3 (by omega) h5
-    exact ⟨t', h6, by omega, hw t' h6 (by omega), h8⟩
+  · have e : ∀ {u}, u ∈ r.awake s → ∀ d ≤ 6, r.paper.seen u s d = r.got u s (4 * s + d) := fun hu d hd =>
+      Set.ext fun y => ⟨fun ⟨t, h3, h4, _, h5⟩ => ⟨t, h3, h4, h5⟩, fun ⟨t, h3, h4, h5⟩ => ⟨t, h3, h4, hu t h3 (by omega), h5⟩⟩
+    change Backed (r.paper.seen v s d) (r.paper.seen w s (d + 1))
+    rw [e hv d (by omega), e hw (d + 1) (by omega)]
+    exact hs.relay v hv w hw _ (by omega) (by omega)
   · obtain ⟨t, h1, h2, h3⟩ := hs.proposals x hx v hv
     have H := holds h v (4 * (s + 1) + 1) (hv _ (by omega) (by omega))
     have h0 := since_le H (t := 4 * s) (by omega) (fun t h1 h2 => hv t h1 (by omega))
