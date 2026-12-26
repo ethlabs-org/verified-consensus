@@ -12,7 +12,8 @@ has a switch for it (`Parts.early`), and `Nodes` gives the check and the lock ke
 states what is claimed of nodes with the switch on, and what is assumed of their runs. The step from paper
 (`NodesStep.QuickNodesRun`) is proved (`Check/NodesPaper`), and so are the claims for nodes (`optimisticNodes_ok`). A run
 meets all assumptions while both nodes confirm a block early (`Check/NodesConfirm`). It ends before the count of that slot.
-Recovery and what users see are not stated for nodes yet. The link to today's engine has the switch off.
+Nodes recover too (`NodesRecovery`). What users see is not stated for nodes yet. The link to today's engine has the switch
+off.
 
 ## Today's rule
 

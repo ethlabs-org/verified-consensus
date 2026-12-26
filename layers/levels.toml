@@ -179,7 +179,7 @@ features = ["fast-locks", "give-up", "finality", "limits", "walk", "optimistic",
 name = "today-optimistic-node"
 above = ["today-optimistic"]
 text = ["ConsensusLeanTest.Layers.Optimistic.NodesLevel"]
-obligations = ["ConsensusLeanTest.Layers.Optimistic.NodesStep"]
+obligations = ["ConsensusLeanTest.Layers.Optimistic.NodesStep", "ConsensusLeanTest.Layers.Optimistic.NodesRecovery"]
 proof = ["ConsensusLeanTest.Layers.Optimistic.NodesGlue"]
 features = ["fast-locks", "give-up", "finality", "limits", "walk", "optimistic", "two-proposers"]
 
