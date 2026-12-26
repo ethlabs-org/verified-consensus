@@ -155,21 +155,31 @@ structure Placed (slot : B → Nat) (r : Run V (Place onPayload)) (f : Record V 
   justified : ∀ X h J, justified X = some (h, J) → J.payload = .open
   leaving : ∀ X u h T, (u, h, T) ∈ f.leaving X → T.payload = .open
 
-/-- **A run of the level.** -/
-structure Runs (k c : Nat) (committee : Nat → Set V) (slot rank : B → Nat)
+/-- **The rules for a run**, for a chain with protocol `G`. `locked` says which locks a node can use
+for finality at a time. -/
+structure RunsOf (G : Parts V (Place onPayload))
+    (locked : V → (time : Nat) → Place onPayload → Prop) (slot rank : B → Nat)
     (r : Run V (Place onPayload)) (P : V → Nat → Nat → PayloadVotes V B)
     (f : Record V (Place onPayload))
     (justified : Place onPayload → Option (Nat × Place onPayload))
     (K : V → Nat → Known (Place onPayload)) (honest : Set V) : Prop where
   ranks : rank.Injective
-  chain : r.Follows (protocol slot rank k c committee (fun v t => (K v t).limits f) r P)
+  chain : r.Follows G
   placed : Placed slot r f justified
   /-- An awake node forgets no vote of a payload committee until it has voted in the next slot. -/
   keeps : ∀ s d', d' ≤ 5 → ∀ v ∈ r.up s d', ∀ d ≤ d', P v s d ⊆ P v s d'
   finality : f.Rules (twoThirds V (Place onPayload))
-  tied : Tied f justified K
-    ((protocol slot rank k c committee (fun v t => (K v t).limits f) r P).locked r) r honest
+  tied : Tied f justified K locked r honest
   enough : 3 * honestᶜ.ncard < 2 * Nat.card V
+
+/-- **A run of the level.** -/
+abbrev Runs (k c : Nat) (committee : Nat → Set V) (slot rank : B → Nat)
+    (r : Run V (Place onPayload)) (P : V → Nat → Nat → PayloadVotes V B)
+    (f : Record V (Place onPayload))
+    (justified : Place onPayload → Option (Nat × Place onPayload))
+    (K : V → Nat → Known (Place onPayload)) (honest : Set V) : Prop :=
+  let G := protocol slot rank k c committee (fun v t => (K v t).limits f) r P
+  RunsOf G (G.locked r) slot rank r P f justified K honest
 
 /-! ## The claims -/
 
@@ -179,11 +189,16 @@ def Passed (r : Run V (Place onPayload)) (P : V → Nat → Nat → PayloadVotes
   ∀ d, 3 ≤ d → d ≤ 4 → ∀ v ∈ r.up s d, ∀ w ∈ r.up s (d + 1),
     (d = 4 → w ∉ r.early (s + 1)) → Backed (P v s d) (P w s (d + 1))
 
-/-- **The outcome.** For progress the votes of the payload committee have to go round too. Safety,
-outages and finality ask nothing of them. -/
-def outcome (G : Parts V (Place onPayload)) (r : Run V (Place onPayload))
+/-- **The outcome `o` of the chain, for ePBS.** For progress the votes of the payload committee have
+to go round too. Safety, outages and finality ask nothing of them. -/
+def heeding (o : Outcome V (Place onPayload)) (r : Run V (Place onPayload))
     (P : V → Nat → Nat → PayloadVotes V B) : Outcome V (Place onPayload) :=
-  { r.outcome G with onlyLeader := fun s p Q => r.OnlyLeader s p Q ∧ Passed r P s }
+  { o with onlyLeader := fun s p Q => o.onlyLeader s p Q ∧ Passed r P s }
+
+/-- **The outcome of the level.** -/
+abbrev outcome (G : Parts V (Place onPayload)) (r : Run V (Place onPayload))
+    (P : V → Nat → Nat → PayloadVotes V B) : Outcome V (Place onPayload) :=
+  heeding (r.outcome G) r P
 
 /-- **A payload gets in**, from a good start. Nothing is claimed about recovery, as in
 `Framed.Guarantees`. Slots `s + 1` and `s + 2` each have a sole honest proposer. When the second one
@@ -191,8 +206,8 @@ proposes, it has the payload of the first block `a`, and of the payload committe
 it that the payload came than not. Then it builds on the payload, and every awake node confirms the
 payload one slot after the block. -/
 def PayloadIn (G : Parts V (Place onPayload)) (r : Run V (Place onPayload))
-    (P : V → Nat → Nat → PayloadVotes V B) : Prop :=
-  let o := outcome G r P
+    (P : V → Nat → Nat → PayloadVotes V B) (o : Outcome V (Place onPayload) := outcome G r P) :
+    Prop :=
   ∀ s p Q p' Q' a, o.GoodFrom 0 (s + 2) → o.onlyLeader s p Q →
     o.onlyLeader (s + 1) p' Q' → Q.block = ⟨a, .open⟩ → ready r P p' (s + 1) (4 * (s + 1) + 4) a →
       Q'.parent = ⟨a, .paid⟩ ∧ ∀ v ∈ r.awake (s + 2), r.Confirms G v (s + 2) ⟨a, .paid⟩

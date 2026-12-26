@@ -265,6 +265,7 @@ public import ConsensusLeanTest.Layers.Combined.TodayCallsRecoveryProof
 public import ConsensusLeanTest.Layers.Combined.TodayCallsStep
 public import ConsensusLeanTest.Layers.Combined.TodayEpbs
 public import ConsensusLeanTest.Layers.Combined.TodayEpbsMembers
+public import ConsensusLeanTest.Layers.Combined.TodayEpbsQuick
 public import ConsensusLeanTest.Layers.Combined.TodayGlue
 public import ConsensusLeanTest.Layers.Combined.TodayLocks
 public import ConsensusLeanTest.Layers.Combined.TodayLocksGlue

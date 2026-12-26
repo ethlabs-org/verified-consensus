@@ -43,33 +43,39 @@ structure Between (f : Record V B) (justified : B → Option (Nat × B)) (K : V 
   root : N.root = ⊥ ∨ ∃ b ∈ N.chains, ∃ h, f.final b = some (h, N.root)
   pair : ∀ p, N.justified = some p → ∃ b ∈ N.chains, justified b = some p
 
-/-- **A run of the level.** Beside early confirmations, all is as in `Today.Runs`. -/
-structure Runs (k c : Nat) (committee : Nat → Set V) (rank : B → Nat) (r : Run V B)
-    (f : Record V B) (justified : B → Option (Nat × B)) (K : V → Nat → Known B) (honest : Set V)
-    (q : Quick V B) : Prop where
-  ranks : rank.Injective
-  chain : r.Follows (goldilocks k c committee rank (fun v t => (K v t).limits f) r.domain q)
-  quick : let count := fun (_ : Nat) (A : Set V) => A.ncard
-    q.Rule (Today.locks count committee k c) (fun v t => (K v t).limits f) (addsUp k c) count
-      committee twoProposals r
+/-- **What a node knows when it confirms early, and what it signs then**, for a chain with any
+protocol `P`. -/
+structure Timed (P : Parts V B) (q : Quick V B) (r : Run V B) (f : Record V B)
+    (justified : B → Option (Nat × B)) (K : V → Nat → Known B) (honest : Set V) : Prop where
   /-- **At each write a node goes by what it knows then**: after the start of the slot, and at most
   1 delay into it for the writes before its vote, and 2 delays for the others. A vote is resolved if
   the node has its block, and this block extends its root. -/
   moments : ∀ v s d, d = 1 ∨ d = 2 → ∀ w ∈ q v s d, ∃ N,
     Between f justified K r v (4 * s) (4 * s + d) N ∧ w.limits = N.limits f ∧
       w.votes.resolved = {x ∈ w.votes.all | x.2 ∈ N.chains ∧ N.root ≤ x.2}
-  finality : f.Rules (twoThirds V B)
-  tied : Tied f justified K
-    (q.locked (goldilocks k c committee rank (fun v t => (K v t).limits f) r.domain q) r) r honest
   /-- **An honest validator votes to finalize a block only when a chain has justified it.** When it
   signs, at time `t'`, it knows a chain `b'` with enough votes to leave the height with this block.
   The honest ones among them were signed before `t'`, each as `Framed.Tied.signed` says. Nobody else
   need know this chain yet, nor need the signer have known it when it voted for a head. -/
-  finalizes : let P := goldilocks k c committee rank (fun v t => (K v t).limits f) r.domain q
-    ∀ v t, ∀ b ∈ r.has v t, ∀ h T, ∀ u ∈ honest, (u, h, T) ∈ f.finalizing b →
-      ∃ t' < t, ∃ b', Record.Passed (twoThirds V B) (f.leaving b') (h, T) ∧
-        ∀ x ∈ honest, (x, h, T) ∈ f.leaving b' →
-          ∃ t'' < t', ∃ w, q.locked P r w t'' T ∨ T ≤ (K w t'').root
+  finalizes : ∀ v t, ∀ b ∈ r.has v t, ∀ h T, ∀ u ∈ honest, (u, h, T) ∈ f.finalizing b →
+    ∃ t' < t, ∃ b', Record.Passed (twoThirds V B) (f.leaving b') (h, T) ∧
+      ∀ x ∈ honest, (x, h, T) ∈ f.leaving b' →
+        ∃ t'' < t', ∃ w, q.locked P r w t'' T ∨ T ≤ (K w t'').root
+
+/-- **A run of the level.** Beside early confirmations, all is as in `Today.Runs`. -/
+structure Runs (k c : Nat) (committee : Nat → Set V) (rank : B → Nat) (r : Run V B)
+    (f : Record V B) (justified : B → Option (Nat × B)) (K : V → Nat → Known B) (honest : Set V)
+    (q : Quick V B) : Prop extends
+    Timed (goldilocks k c committee rank (fun v t => (K v t).limits f) r.domain q) q r f justified K
+      honest where
+  ranks : rank.Injective
+  chain : r.Follows (goldilocks k c committee rank (fun v t => (K v t).limits f) r.domain q)
+  quick : let count := fun (_ : Nat) (A : Set V) => A.ncard
+    q.Rule (Today.locks count committee k c) (fun v t => (K v t).limits f) (addsUp k c) count
+      committee twoProposals r
+  finality : f.Rules (twoThirds V B)
+  tied : Tied f justified K
+    (q.locked (goldilocks k c committee rank (fun v t => (K v t).limits f) r.domain q) r) r honest
   enough : 3 * honestᶜ.ncard < 2 * Nat.card V
 
 /-- **What is claimed**, if the others are fewer than half of the committee in every slot: all that

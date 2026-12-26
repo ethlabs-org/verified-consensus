@@ -44,14 +44,20 @@ section Rules
 variable (slot rank : B → Nat) (Φ : V → Nat → Limits (Place onPayload))
   (r : Run V (Place onPayload)) (P : V → Nat → Nat → PayloadVotes V B)
 
+/-- As `bound`, for the only block of slot `s` that `v` has at this time. A member looks a delay
+later than a voter, and can have got another proposal since. -/
+def boundAt (v : V) (s time : Nat) (b : B) : Prop :=
+  ∃ c, {d | slot d = s ∧ (⟨d, .open⟩ : Place onPayload) ∈ r.has v time} = {c} ∧
+    (⟨b, .paid⟩ : Place onPayload) ≤ ⟨c, .open⟩
+
 /-- **A member of slot `s` takes the payload of `b`**, given votes of slot `s`. An older block is
 settled as in `Settles`. For the block of slot `s - 1` votes need no majority. If as many are for
-the payload as against it, the committee of that slot decides, counted as by a voter. -/
+the payload as against it, the committee of that slot decides, counted as by a voter (`boundAt`). -/
 def Weighs (v : V) (s : Nat) (S : Look V (Place onPayload)) (b : B) : Prop :=
   let g := plain rank Set.univ Set.univ s S
   (slot b + 1 = s → g.score ⟨b, .missed⟩ < g.score ⟨b, .paid⟩ ∨
     g.score ⟨b, .missed⟩ = g.score ⟨b, .paid⟩ ∧
-      Says (bound r v (s - 1) b) (P v (s - 1) 3) (P v (s - 1) 6) b) ∧
+      Says (boundAt slot r v s S.time b) (P v (s - 1) 3) (P v (s - 1) 6) b) ∧
   (slot b + 1 ≠ s → g.counts ⟨b, .paid⟩ ∧ g.score ⟨b, .missed⟩ ≤ g.score ⟨b, .paid⟩)
 
 /-- **The head of a member** 2 delays after the start of slot `s`. The walk starts at its highest
@@ -98,8 +104,8 @@ have a sole honest proposer, and the payload committee of slot `s + 1` works. If
 have the payload of the first block `a` when they vote, the second proposer builds on this payload,
 and every awake node confirms it one slot after the block. -/
 def TimelyIn (G : Parts V (Place onPayload)) (r : Run V (Place onPayload))
-    (P : V → Nat → Nat → PayloadVotes V B) (M : Members V B) : Prop :=
-  let o := outcome G r P
+    (P : V → Nat → Nat → PayloadVotes V B) (M : Members V B)
+    (o : Outcome V (Place onPayload) := outcome G r P) : Prop :=
   ∀ s p Q p' Q' a, o.GoodFrom 0 (s + 2) → o.onlyLeader s p Q → o.onlyLeader (s + 1) p' Q' →
     Q.block = ⟨a, .open⟩ → Works r P M (s + 1) →
       (∀ v ∈ M.honest (s + 1), ⟨a, .paid⟩ ∈ r.has v (4 * (s + 1) + 2)) →

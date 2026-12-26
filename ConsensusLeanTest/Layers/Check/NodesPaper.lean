@@ -439,8 +439,9 @@ open Chain Node TodayCalls
 confirmation on paper**, with the same outcome. -/
 theorem quickNodesRun : QuickNodesRun := by
   intro V B _ _ _ k c committee x r finals hk hc hx h ha hq
-  refine ⟨⟨hx.ranks, Link.follows hx h (by omega), Link.rule hx h ha (by omega), fun v s d _ w hw => Link.moments_ok v s d w hw, hx.rules,
-    Link.tied hx h ha hk hc hq, Link.finalizes hx h ha hk hc hq, hq⟩, Link.refines hx h hk hc, fun v t => ?_⟩
+  refine ⟨⟨⟨fun v s d _ w hw => Link.moments_ok v s d w hw, Link.finalizes hx h ha hk hc hq⟩, hx.ranks,
+    Link.follows hx h (by omega), Link.rule hx h ha (by omega), hx.rules, Link.tied hx h ha hk hc hq, hq⟩,
+    Link.refines hx h hk hc, fun v t => ?_⟩
   change _ ⊆ (r.at v (t + 1)).known.chains
   by_cases h1 : t % 4 = 1
   · rw [at_id (by omega)]; exact (later_state v (Nat.le_succ t)).1.grows.1
