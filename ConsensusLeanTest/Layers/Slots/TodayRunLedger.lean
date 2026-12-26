@@ -1,0 +1,120 @@
+module
+public import ConsensusLeanTest.Layers.Slots.TodayRunRecoveryLive
+import ConsensusLeanTest.Layers.Slots.TodayAdmits
+import ConsensusLeanTest.Layers.Slots.TodayBlocks
+import ConsensusLeanTest.Layers.Slots.TodayRunBlocks
+import ConsensusLeanTest.Layers.Slots.TodayRunHeads
+import ConsensusLeanTest.Layers.Slots.TodayRunLocks
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.LockStore.Requirements
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.State
+import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.Sleepy
+import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Chains
+import ConsensusLean.Lemmas.Blocks.Facts
+import ConsensusLean.Lemmas.Shape.Trace
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Frame
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Invariant
+
+public section
+
+/-! # From the block that a node outputs to the ledger that a user reads
+
+A user reads the transactions on the chain of the output block, at the time of the node's last
+event. So a transaction on the chain of the block is in the ledger (`mem_read`), and a longer chain
+gives a longer ledger (`read_mono`). Nothing here depends on how the block is found. -/
+
+namespace Consensus.Layers.Slots.TodayRun
+
+open Consensus Model Shape Blocks Goldilocks Goldilocks.AsChainShape Goldilocks.Simulation
+
+variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V} {S : Setup}
+  {rho : Run (compiled (goldilocks S)) E} {hn : 1 ≤ Fintype.card V}
+
+/-- **The block that node `v` outputs** after `i` events of the run. -/
+noncomputable def outputAt (S : Setup) (rho : Run (compiled (goldilocks S)) E)
+    (hn : 1 ≤ Fintype.card V) (v : V) (i : Nat) : Blk (params (E := E) S hn) :=
+  let st := Simulation.stateAt S rho hn v i
+  (goldilocksNode (params (E := E) S hn)).confirmed st.node.ac (Node.frame st.node) st.now
+
+theorem outputAt_eq (v : V) (i : Nat) :
+    outputAt S rho hn v i =
+      let st := Simulation.stateAt S rho hn v i
+      (goldilocksNode (params (E := E) S hn)).confirmed st.node.ac (Node.frame st.node) st.now := by
+  rfl
+
+/-- A user reads the ledger of the chain of this block. -/
+private theorem read_eq (v : V) (i : Nat) :
+    (reads rho).read .confirmed v i =
+      ledgerOf (chainTo (Simulation.stateAt S rho hn v i).node.fg.blocks
+        ((outputAt S rho hn v i).slot + 1) (outputAt S rho hn v i)) := by
+  refine (congrArg (fun tr : Consensus.Trace V Tx _ => tr.read .confirmed v i)
+    (ledgerTrace rho)).trans ?_
+  rw [Consensus.Trace.map_eq]
+  exact congrArg ledgerOf (read_eq_out S rho hn .confirmed v i)
+
+/-- The store of an honest node, and the output in it. -/
+private theorem output_mem (hc : Clean S rho) {v : V} {i : Nat} (hi : i ≤ rho.events.length)
+    (hh : rho.point.HonestAt v (rho.cutTime i)) :
+    let st := (Simulation.stateAt S rho hn v i).node
+    st = (simTraceAt S rho hn).state (rho.ownKey v) (cutMap S rho hn i) ∧
+      (∀ k < cutMap S rho hn i, (simTraceAt S rho hn).time k ≤ rho.cutTime i) ∧
+        0 ≤ rho.cutTime i ∧ outputAt S rho hn v i ∈ st.fg.tree := by
+  have hst := simTraceAt_state_all S rho hn hc.valid v i hi
+  have hv : rho.ExecutionValid := ⟨hc.valid, hc.signed⟩
+  have h0 : 0 ≤ rho.cutTime i :=
+    let ⟨h1, h2⟩ := Obligations.now_bounds_cut S rho hn hv v hi
+    h1.trans h2
+  have hbe : ∀ k < cutMap S rho hn i, (simTraceAt S rho hn).time k ≤ rho.cutTime i :=
+    fun k hk => time_le_of_lt_cutMap S rho hn hc.valid hi hk
+  refine ⟨hst, hbe, h0, ?_⟩
+  have hr := reachable hc h0 hbe (mem_honest S rho hh)
+  rw [← hst] at hr
+  exact (AC.acConfirmed_lower (Store.frame_realization _ _ _ _ hr) _ _).1.1
+
+/-- **A longer chain gives a longer ledger.** -/
+theorem read_mono [Ordered S rho hn] (hc : Clean S rho) {u v : V} {i j : Nat}
+    (hi : i ≤ rho.events.length) (hj : j ≤ rho.events.length)
+    (hu : rho.point.HonestAt u (rho.cutTime i)) (hv : rho.point.HonestAt v (rho.cutTime j))
+    (h : (⟨(outputAt S rho hn u i).root⟩ : Name S rho hn) ≤ ⟨(outputAt S rho hn v j).root⟩) :
+    (reads rho).read .confirmed u i <+: (reads rho).read .confirmed v j := by
+  obtain ⟨e₁, b₁, z₁, m₁⟩ := output_mem (hn := hn) hc hi hu
+  obtain ⟨e₂, b₂, z₂, m₂⟩ := output_mem (hn := hn) hc hj hv
+  rw [read_eq (hn := hn), read_eq (hn := hn)]
+  refine ledgerOf_prefix ?_
+  rw [e₁] at m₁ ⊢
+  rw [e₂] at m₂ ⊢
+  have s₁ : ((simTraceAt S rho hn).state (rho.ownKey u) (cutMap S rho hn i)).fg.tree ⊆
+      held S rho hn := fun B hB => ⟨_, _, _, z₁, b₁, mem_honest S rho hu, hB⟩
+  have s₂ : ((simTraceAt S rho hn).state (rho.ownKey v) (cutMap S rho hn j)).fg.tree ⊆
+      held S rho hn := fun B hB => ⟨_, _, _, z₂, b₂, mem_honest S rho hv, hB⟩
+  obtain ⟨A, hA, e, hAB⟩ := (below_iff hc z₂ b₂ (mem_honest S rho hv) m₂).1 h
+  obtain rfl := (coherent hc).1 (s₂ hA) (s₁ m₁) e
+  exact chainTo_prefix_of_anc (reachable hc z₁ b₁ (mem_honest S rho hu))
+    (reachable hc z₂ b₂ (mem_honest S rho hv)) (coherent hc) s₁ s₂ m₁ m₂ (hAB.mono s₂)
+
+/-- **A transaction on the chain of the output is in the ledger.** -/
+theorem mem_read (hc : Clean S rho) {v : V} {i : Nat} (hi : i ≤ rho.events.length)
+    (hh : rho.point.HonestAt v (rho.cutTime i)) {x : Tx}
+    (hx : HoldsTx S rho hn ⟨(outputAt S rho hn v i).root⟩ x) :
+    x ∈ (reads rho).read .confirmed v i := by
+  obtain ⟨e, b, z, m⟩ := output_mem (hn := hn) hc hi hh
+  obtain ⟨a, B, hab, ⟨hB, hBa⟩, hx⟩ := hx
+  rw [read_eq (hn := hn), mem_ledgerOf]
+  rw [e] at m ⊢
+  have hr := reachable hc z b (mem_honest S rho hh)
+  have s : ((simTraceAt S rho hn).state (rho.ownKey v) (cutMap S rho hn i)).fg.tree ⊆
+      held S rho hn := fun B hB => ⟨_, _, _, z, b, mem_honest S rho hh, hB⟩
+  obtain ⟨A, hA, e', hAB⟩ := (below_iff hc z b (mem_honest S rho hh) m).1 hab
+  obtain rfl := (coherent hc).1 (s hA) hB (e'.trans hBa.symm)
+  refine ⟨headerOf _ A, (chainTo_prefix hr hAB).subset ?_, hx⟩
+  rw [chainTo_succ_eq, ite_eq_right fun hg => ?_]
+  · exact List.mem_append_right _ (List.mem_singleton_self _)
+  -- genesis holds no transaction
+  obtain ⟨-, ht, hgen, -⟩ := Store.accepted_tree _ _ _ _ hr
+  rw [ht.1 hA hgen hg] at hx
+  have h0 : decodeTxs 0 = [] := by
+    have := decode_encodeTxs []
+    rwa [show encodeTxs [] = 0 from Encodable.encode_list_nil] at this
+  exact absurd (h0 ▸ hx : x ∈ ([] : List Tx)) List.not_mem_nil
+
+end Consensus.Layers.Slots.TodayRun
+end

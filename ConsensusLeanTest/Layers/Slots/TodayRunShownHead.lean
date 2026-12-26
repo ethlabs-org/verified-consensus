@@ -12,18 +12,21 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Agree.MergedOpponents
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Core
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Count
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.ViewFacts
+import ConsensusLean.Lemmas.Tactic.Linarith
 
 public section
 
 /-! # The head of today's node when a user asks
 
-A user can ask at any time, also between two delays. Today's node then walks from its highest live
-lock along the votes of the last slot whose votes are due (`latestView`), in its whole tree.
+A user can ask at any time, also between two delays, and between two events of one time. Today's
+node then walks from its highest live lock along the votes of the last slot whose votes are due
+(`latestView`), in its whole tree.
 
 * `head_extends` is about the walk alone: it goes to a block with a majority if finality does not
   rule out the block, and no live lock is against it. It asks nothing about the votes' slot or about
   what else is in the lock store.
 * `readAt` gives the state that a user reads as one of the run of nodes, between two calls.
+* `locks_voted` is about the live locks in such a state: everybody voted for them.
 * `head_has` puts them together: today's head extends all that everybody voted for in the slot
   whose votes give it (`TodayCalls.Reads`).
 * `shown_iff` says what the output is made of. -/
@@ -146,49 +149,129 @@ end Output
 
 /-! ## The state that a user reads -/
 
-/-- **The state that a user reads at time `τ`**, in step `t + 1`: that of today's trace at cut `k`,
-which is the one of the node here after `i` calls of the step. -/
-structure ReadAt (c Y η : Time) (v : V) (τ : Time) (t k i : Nat) : Prop where
-  cut : k = cutMap S rho hn ((reads rho).endCut τ)
+/-- **A state between two calls**: that of today's trace at cut `k`, which is the one of the node
+here after `i` calls of step `t + 1`. The node has ticked at time `t` and not at time `t + 1`. A
+user can read it also just before a tick, when other nodes act first at that time. -/
+structure ReadAt (c Y η : Time) (v : V) (t k i : Nat) : Prop where
   calls : i = (upToCut S rho hn v (t + 1) k).length
-  node : (Today.stateAt S rho v τ hn).node = (simTraceAt S rho hn).state (rho.ownKey v) k
-  before : ∀ j < k, (simTraceAt S rho hn).time j ≤ τ
-  after : ∀ j ≥ k, (simTraceAt S rho hn).IsCall (rho.ownKey v) j → τ < (simTraceAt S rho hn).time j
+  ticks : ∀ j ℓ T, (simTraceAt S rho hn).CallAt (rho.ownKey v) j (.ac ℓ) → ℓ.call = .tick →
+    (simTraceAt S rho hn).time j = time E T → (j < k ↔ T ≤ t)
+  early : ∀ j < k, (simTraceAt S rho hn).IsCall (rho.ownKey v) j →
+    (simTraceAt S rho hn).time j < time E (t + 1)
+  apart : ¬ Between S rho hn (rho.ownKey v) k
+  honest : ∃ σ, 0 ≤ σ ∧ (∀ j < k, (simTraceAt S rho hn).time j ≤ σ) ∧ rho.point.HonestAt v σ
   agree : Agree c Y η ((simTraceAt S rho hn).state (rho.ownKey v) k) (t + 1)
     ((run S rho hn c Y η).within v t i)
 
-/-- There is such a state if the node does not restart just when the step begins. -/
-theorem readAt (hc : Clean S rho) (c Y η : Time) {v : V} {τ : Time} {t : Nat}
-    (h1 : time E t ≤ τ) (h2 : τ < time E (t + 1))
-    (hr : ∀ k, (simTraceAt S rho hn).RestartAt (rho.ownKey v) k →
-      (simTraceAt S rho hn).time k ≠ time E t) :
-    ∃ k i, ReadAt (S := S) (rho := rho) (hn := hn) c Y η v τ t k i := by
-  have h0 := (time_nonneg (E := E) t).trans h1
-  have hI : (reads rho).endCut τ ≤ rho.events.length := Nat.findGreatest_le _
-  obtain ⟨k, hk⟩ : ∃ k, k = cutMap S rho hn ((reads rho).endCut τ) := ⟨_, rfl⟩
-  have hbe : ∀ j < k, (simTraceAt S rho hn).time j ≤ τ := fun j hj =>
-    (time_le_of_lt_cutMap S rho hn hc.valid hI (hk ▸ hj)).trans (cutTime_endCut_le S rho h0)
-  have haf : ∀ j ≥ k, (simTraceAt S rho hn).IsCall (rho.ownKey v) j →
-      τ < (simTraceAt S rho hn).time j := by
-    rintro j hj ⟨l, hl⟩
-    by_contra h
-    exact absurd (lt_cutMap_endCut S rho hn (by rw [← simTraceAt_eq, hl.2]; exact nofun)
-      (not_lt.1 h)) (not_lt.2 (hk ▸ hj))
+/-- What the node knows of blocks and of finality is what its frame says. -/
+theorem ReadAt.sees (hc : Clean S rho) {c Y η : Time} {v : V} {t k i : Nat}
+    (h : ReadAt (S := S) (rho := rho) (hn := hn) c Y η v t k i) :
+    Sees S rho hn ((simTraceAt S rho hn).state (rho.ownKey v) k).fg.toFrame
+      ((run S rho hn c Y η).within v t i).known :=
+  let ⟨_, h0, h1, h2⟩ := h.honest
+  TodayRun.sees hc h0 h1 (mem_honest S rho h2) h.agree.known
+
+omit [Ordered S rho hn] in
+/-- A call for a block comes after another cut of the same event. -/
+private theorem not_between (hc : Clean S rho) {y : Fin (Fintype.card V)} {k : Nat}
+    (hk : (simTraceAt S rho hn).IsCall y k → (simTraceAt S rho hn).pos k = 0) :
+    ¬ Between S rho hn y k := by
+  rintro ⟨j, B, rfl, hj⟩
+  obtain ⟨ℓ, hℓ, hb, -⟩ := accept_next hc hj
+  have h0 := simTraceAt_time_nonneg S rho hn hc.valid (j + 1)
+  have hrun := ((simTraceAt_goldilocksRun S rho hn ⟨hc.valid, hc.signed⟩).upTo h0).toLocalRun
+  obtain ⟨q, e, d, hg, hq, hd⟩ := Compose.call_in_group hrun
+    (simTraceAt_call_honest S rho hn hc.valid hℓ) ((Trace.upTo_callAt _).2 ⟨le_rfl, hℓ⟩)
+  obtain ⟨d', rfl, -⟩ := (Compose.stock_eventPairing (tr := (simTraceAt S rho hn).upTo _)
+    (proposer := _) (dg := _)).block_prev _ q _ e d ℓ B hd hb
+  have h1 := (hg.2.1 _ (List.getElem?_eq_some_iff.1 hd).1).2.2.2.1
+  rw [← hq] at h1
+  exact absurd (h1.symm.trans (hk ⟨_, hℓ⟩)) (Nat.succ_ne_zero _)
+
+/-- **Every state between two events of the run is such a state**, if the node was awake at the last
+time of a tick, `T`, and did not restart then. It is of step `T + 1` once the node has ticked, and
+of the step before until then. -/
+theorem readAt (hc : Clean S rho) (c Y η : Time) {v : V} {σ : Time} {T k : Nat}
+    (h1 : time E T ≤ σ) (h2 : σ < time E (T + 1)) (hh : rho.point.HonestAt v σ)
+    (hz : σ ≤ rho.horizon) (ha : E.awake v (time E T) = true)
+    (hr : ∀ j, (simTraceAt S rho hn).RestartAt (rho.ownKey v) j →
+      (simTraceAt S rho hn).time j ≠ time E T)
+    (hbe : ∀ j < k, (simTraceAt S rho hn).time j ≤ σ)
+    (haf : ∀ j ≥ k, (simTraceAt S rho hn).IsCall (rho.ownKey v) j →
+      σ ≤ (simTraceAt S rho hn).time j)
+    (hpos : (simTraceAt S rho hn).IsCall (rho.ownKey v) k → (simTraceAt S rho hn).pos k = 0)
+    (hT : 0 < T) :
+    ∃ t i, (t = T ∨ T = t + 1 ∧ σ = time E T) ∧
+      ReadAt (S := S) (rho := rho) (hn := hn) c Y η v t k i := by
+  have hap := not_between hc hpos
+  have h0 := (time_nonneg (E := E) T).trans h1
+  obtain ⟨j₀, ℓ₀, hℓ₀, hc₀, ht₀⟩ := exists_tick (S := S) (hn := hn) hc
+    (fun hf => hh (rho.point.faultyAt_mono h1 hf)) ha (h1.trans hz)
+  have hbef := fun {j} => before_of_lt_tick (j := j) hc hℓ₀ hc₀ ht₀
+  -- the last tick was at time `t`, and nothing has happened at time `t + 1`
+  obtain ⟨t, hct, hlast, hnext⟩ : ∃ t, (t = T ∨ T = t + 1 ∧ σ = time E T) ∧
+      (∀ j ℓ T, (simTraceAt S rho hn).CallAt (rho.ownKey v) j (.ac ℓ) → ℓ.call = .tick →
+        (simTraceAt S rho hn).time j = time E T → (j < k ↔ T ≤ t)) ∧
+      (∀ j < k, (simTraceAt S rho hn).IsCall (rho.ownKey v) j →
+        (simTraceAt S rho hn).time j < time E (t + 1)) ∧
+      ∀ j ≥ k, (simTraceAt S rho hn).IsCall (rho.ownKey v) j →
+        ¬ Before S rho hn (rho.ownKey v) t j := by
+    by_cases hj : j₀ < k
+    · refine ⟨T, .inl rfl, fun j ℓ T' hℓ hcall ht => ⟨fun h => ?_, fun h => ?_⟩,
+        fun j hj' _ => (hbe j hj').trans_lt h2, fun j hj' hcj hb => ?_⟩
+      · exact Nat.lt_succ_iff.1 (time_lt ((ht.symm.trans_le (hbe j h)).trans_lt h2))
+      · rcases h.lt_or_eq with h | rfl
+        · by_contra hn
+          have h3 := (h1.trans (haf j (not_lt.1 hn) ⟨_, hℓ⟩)).trans_eq ht
+          have := time_lt (h3.trans_lt (time_lt_succ T'))
+          omega
+        · exact tick_unique hc hℓ hcall hℓ₀ hc₀ (ht.trans ht₀.symm) ▸ hj
+      · have := (hbef hcj).1 hb
+        omega
+    · have hσ : σ = time E T := le_antisymm (ht₀ ▸ haf j₀ (not_lt.1 hj) ⟨_, hℓ₀⟩) h1
+      obtain ⟨t, rfl⟩ : ∃ t, T = t + 1 := ⟨T - 1, by omega⟩
+      have hlt : ∀ j < k, (simTraceAt S rho hn).IsCall (rho.ownKey v) j →
+          (simTraceAt S rho hn).time j < time E (t + 1) := fun j hj' hcj =>
+        ((hbe j hj').trans_eq hσ).lt_of_ne fun he =>
+          hr j (restart_of_tick hc hℓ₀ hc₀ (by omega) hcj (he.trans ht₀.symm)) he
+      refine ⟨t, .inr ⟨rfl, hσ⟩, fun j ℓ T' hℓ hcall ht => ⟨fun h => ?_, fun h => ?_⟩, hlt,
+        fun j hj' hcj hb => ?_⟩
+      · exact Nat.lt_succ_iff.1 (time_lt (ht ▸ hlt j h ⟨_, hℓ⟩))
+      · by_contra hn
+        have h3 := (hσ.symm.trans_le (haf j (not_lt.1 hn) ⟨_, hℓ⟩)).trans_eq ht
+        have := time_lt (h3.trans_lt (time_lt_succ T'))
+        omega
+      · have h3 := hσ.symm.trans_le (haf j hj' hcj)
+        have h4 := time_lt_succ (E := E) t
+        rcases hb with hb | ⟨hb, -⟩ <;> linarith
   have h := agree_within (c := c) (W := Y) (η := η) (b := k) hc (callsAgree S rho hn)
     (agree_pre hc (startAgrees S rho hn) (callsAgree S rho hn) t)
-    (fun j hj _ => .inl ((hbe j hj).trans_lt h2)) (by
-      rintro j hj hcj (h | ⟨h, hr'⟩)
-      · exact absurd (h1.trans_lt (haf j hj hcj)) (not_lt.2 h.le)
-      · exact hr j hr' h)
-    (fun j ℓ hℓ _ he => by
-      by_contra hj
-      exact absurd (haf j (not_lt.1 hj) ⟨_, hℓ⟩) (not_lt.2 (he ▸ h1))) (by
-      rintro ⟨j, B, e, hj⟩
-      obtain ⟨ℓ, hℓ, -, ht⟩ := accept_next hc hj
-      exact absurd (haf (j + 1) e.le ⟨_, hℓ⟩) (not_lt.2 (ht ▸ hbe j (by omega))))
+    (fun j hj hcj => .inl (hnext.1 j hj hcj)) hnext.2
+    (fun j ℓ hℓ hcall he => (hlast j ℓ t hℓ hcall he).2 le_rfl) hap
   rw [fold_within hc] at h
-  exact ⟨k, _, hk, rfl, by rw [today_stateAt, simTraceAt_state_all S rho hn hc.valid v _ hI, hk],
-    hbe, haf, h⟩
+  exact ⟨t, _, hct, rfl, hlast, hnext.1, hap, ⟨σ, h0, hbe, hh⟩, h⟩
+
+/-! ## Locks -/
+
+/-- **Everybody voted for a lock that is still live**, in the last slot whose votes are due. This
+is all that the head needs of the locks. -/
+theorem locks_voted (hc : Clean S rho) {c Y η : Time} {v : V} {t k i g : Nat}
+    (hR : ReadAt (S := S) (rho := rho) (hn := hn) c Y η v t k i)
+    (H : TodayCalls.Reads (run S rho hn c Y η) g (slotAt t))
+    (hup : v ∈ (run S rho hn c Y η).upTo (slotAt t - 1) 6)
+    (hups : ∀ i, g ≤ i → i < slotAt t → v ∈ (run S rho hn c Y η).upTo i 5) :
+    let n := (simTraceAt S rho hn).state (rho.ownKey v) k
+    ∀ l ∈ n.ac.locks, t / 4 ≤ l.expiry → ∀ B ∈ n.fg.toFrame.tree, B.root = l.block →
+      (run S rho hn c Y η).outcome.AllVoteFor (slotAt t) ⟨B.root⟩ := by
+  intro n l hl he B hB e
+  have hs := hR.sees hc
+  rw [e]
+  by_cases hb : (⟨l.block⟩ : Name S rho hn) = ⊥
+  · rw [hb]
+    exact fun _ _ => bot_le
+  obtain ⟨j, L, h3, h4, h5⟩ := lock_of hR.agree hl (by rwa [Nat.add_sub_cancel]) hb
+    (e ▸ (hs.le _ hs.ok.rooted.1 B hB).2 (hs.ok.rooted.2 B hB))
+  exact fun y hy => h5.trans (H.locks v hup hups t i rfl L ⟨j, h3, h4 ▸ he⟩ y hy)
 
 /-! ## The head -/
 
@@ -278,17 +361,19 @@ theorem slot_le_of_has (hc : Clean S rho) (hV : (text S rho hn).Valid) {c Y η :
   have h := time_lt (((start_le hc hB).trans hq).trans_lt (time_lt_succ (t' + 1)))
   omega
 
-/-- **Today's head extends what everybody voted for** in the slot whose votes give it, whenever a
-user asks. -/
+/-- **Today's head extends what everybody voted for** in the slot whose votes give it, in every
+state between two calls. The clock `τ` of the node is in the step. Of the locks it only matters that
+everybody voted for the live ones (`locks_voted`). -/
 theorem head_has (hc : Clean S rho) (hV : (text S rho hn).Valid) {c Y η : Time} {v : V}
     {τ : Time} {t k i g : Nat}
     (h1 : time E t ≤ τ) (h2 : τ < time E (t + 1)) (ht : 2 ≤ t)
-    (hh : rho.point.HonestAt v τ) (hR : ReadAt (S := S) (rho := rho) (hn := hn) c Y η v τ t k i)
+    (hR : ReadAt (S := S) (rho := rho) (hn := hn) c Y η v t k i)
     (H : TodayCalls.Reads (run S rho hn c Y η) g (slotAt t))
     (hup : v ∈ (run S rho hn c Y η).upTo (slotAt t) 2)
-    (hup' : v ∈ (run S rho hn c Y η).upTo (slotAt t - 1) 6)
-    (hups : ∀ i, g ≤ i → i < slotAt t → v ∈ (run S rho hn c Y η).upTo i 5)
     (hno : ∀ τ, 4 * slotAt t + 2 < τ → .restart ∉ (run S rho hn c Y η).calls v τ)
+    (hl : let n := (simTraceAt S rho hn).state (rho.ownKey v) k
+      ∀ l ∈ n.ac.locks, t / 4 ≤ l.expiry → ∀ B ∈ n.fg.toFrame.tree, B.root = l.block →
+        (run S rho hn c Y η).outcome.AllVoteFor (slotAt t) ⟨B.root⟩)
     {C : Name S rho hn} (hC : (run S rho hn c Y η).outcome.AllVoteFor (slotAt t) C) :
     let n := (simTraceAt S rho hn).state (rho.ownKey v) k
     C ≤ headOf S rho hn n.ac n.fg.toFrame τ := by
@@ -297,27 +382,21 @@ theorem head_has (hc : Clean S rho) (hV : (text S rho hn).Valid) {c Y η : Time}
   have hsl := hw.slot (S := S) (hn := hn) h0
   rw [Nat.add_sub_cancel] at hsl
   obtain ⟨t1, t2⟩ : 4 * slotAt t + 2 ≤ t ∧ t ≤ 4 * slotAt t + 5 := by unfold slotAt; omega
-  have hs := sees hc h0 hR.before (mem_honest S rho hh) hR.agree.known
+  have hs := hR.sees hc
   have hag := hR.agree
-  have hpool := SameVotes.pool (T := t + 1) hag.seen.votes (pools hc k fun j hj _ => hR.before j hj)
-    hw
-  have hstamp := stamps hc k (y := rho.ownKey v) (t := τ) fun j hj _ => hR.before j hj
-  have hacc : ∀ j B, k = j + 1 → ¬ (simTraceAt S rho hn).AcceptAt (rho.ownKey v) j B := by
-    intro j B e hj
-    obtain ⟨ℓ, hℓ, -, ht⟩ := accept_next hc hj
-    exact absurd (hR.after (j + 1) e.le ⟨_, hℓ⟩) (not_lt.2 (ht ▸ hR.before j (by omega)))
+  -- all calls came before the end of the step
+  have hlt : ∀ j < k, (simTraceAt S rho hn).IsCall (rho.ownKey v) j →
+      (simTraceAt S rho hn).time j ≤ time E (t + 1) - 1 := fun j hj hcj =>
+    Int.le_sub_one_of_lt (hR.early j hj hcj)
+  have hw' : Within E (t + 1) (time E (t + 1) - 1) :=
+    ⟨by rw [time_step]; exact Int.le_sub_one_of_lt (time_lt_succ t),
+      Int.sub_one_lt_of_le le_rfl⟩
+  have hpool := SameVotes.pool (T := t + 1) hag.seen.votes (pools hc k hlt) hw'
+  have hstamp := stamps hc k (y := rho.ownKey v) hlt
   have hF : ∀ l ∈ ((simTraceAt S rho hn).state (rho.ownKey v) k).ac.locks,
       AC.Lock.LiveAt (par E S hn) l τ → ∀ B ∈ ((simTraceAt S rho hn).state (rho.ownKey v)
-        k).fg.toFrame.tree, B.root = l.block → OneChain C ⟨B.root⟩ := by
-    intro l hl hlive B hB e
-    by_cases hb : (⟨l.block⟩ : Name S rho hn) = ⊥
-    · exact .inr (by rw [e, hb]; exact bot_le)
-    have he : t / 4 ≤ l.expiry := hsl.symm.trans_le hlive
-    obtain ⟨j, L, h3, h4, h5⟩ := lock_of hag hl (by rwa [Nat.add_sub_cancel]) hb
-      (e ▸ (hs.le _ hs.ok.rooted.1 B hB).2 (hs.ok.rooted.2 B hB))
-    have hL := H.locks v hup' hups t i rfl L ⟨j, h3, h4 ▸ he⟩
-    rw [e]
-    exact H.one _ _ hC fun y hy => h5.trans (hL y hy)
+        k).fg.toFrame.tree, B.root = l.block → OneChain C ⟨B.root⟩ :=
+    fun l h3 hlive B hB e => H.one _ _ hC (hl l h3 (hsl.symm.trans_le hlive) B hB e)
   -- the root is followed, and so below the head
   have hhd : AC.acHead (par E S hn) ((simTraceAt S rho hn).state (rho.ownKey v) k).ac
       ((simTraceAt S rho hn).state (rho.ownKey v) k).fg.toFrame τ ∈ _ :=
@@ -333,9 +412,10 @@ theorem head_has (hc : Clean S rho) (hV : (text S rho hn).Valid) {c Y η : Time}
   rw [latest_eq h1 h2 ht]
   dsimp only
   obtain ⟨L, hL, hsub, hmL⟩ := by
-    refine latest_majority hs (pools hc k fun j hj _ => hR.before j hj)
-      (fun B hB => ((hstamp B hB).resolve_right fun ⟨j, e, hj⟩ => hacc j B e hj).1.trans_lt
-        (WithBot.coe_lt_coe.2 (WithTop.coe_lt_top τ))) (s := slotAt t) (fun x X => ?_) ?_ hm
+    refine latest_majority hs (pools hc k hlt)
+      (fun B hB => ((hstamp B hB).resolve_right fun ⟨j, e, hj⟩ =>
+        hR.apart ⟨j, B, e, hj⟩).1.trans_lt
+        (WithBot.coe_lt_coe.2 (WithTop.coe_lt_top _))) (s := slotAt t) (fun x X => ?_) ?_ hm
     · refine Iff.trans ⟨fun ⟨a, ha⟩ => ⟨a, ?_, ha⟩, fun ⟨a, _, ha⟩ => ⟨a, ha⟩⟩ (hpool _ x X)
       exact (((TodayCalls.fine (r := run S rho hn c Y η) v t).2 i).votes _ _ ha).1
     · rintro ⟨x, X⟩ ⟨⟨a, ha, -⟩, h4, h5⟩

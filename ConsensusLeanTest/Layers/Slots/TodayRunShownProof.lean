@@ -13,6 +13,7 @@ import ConsensusLeanTest.Layers.Slots.TodayRunOutput
 import ConsensusLeanTest.Layers.Slots.TodayRunRecoveryLiveProof
 import ConsensusLeanTest.Layers.Slots.TodayRunRecoveryProof
 import ConsensusLeanTest.Layers.Slots.TodayVoting
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Engine.ReadPoint
 import ConsensusLean.Lemmas.Tactic.Linarith
 
 public section
@@ -20,7 +21,8 @@ public section
 /-! # What users see once today's engine has recovered: the proof
 
 The output is the common part of two blocks: the head, and the record, or the root if the record is
-not in the tree (`shown_iff`). A user who asks at time `τ` gets the head for the votes of slot `j`.
+not in the tree (`shown_iff`). A user can ask in any state between two events (`Asks`), and gets the
+head for the votes of some slot `j`.
 Let the slots before `j` be good since the chain recovered in slot `a < j`. Then:
 
 * **The head** extends all that everybody voted for in slot `j` (`Healed.head`).
@@ -249,7 +251,23 @@ end Record
 
 /-! ## What a user reads -/
 
-/-- **A user asks at time `τ`**, in slot `j`: from 2 delays after its start until its count. -/
+/-- **What node `v` shows** at cut `k`, when its clock says `τ`. -/
+noncomputable def tip (S : Setup) (rho : Run (compiled (goldilocks S)) E)
+    (hn : 1 ≤ Fintype.card V) (v : V) (k : Nat) (τ : Time) : Name S rho hn :=
+  let n := (simTraceAt S rho hn).state (rho.ownKey v) k
+  ⟨(AC.acConfirmed (par E S hn) n.ac n.fg.toFrame τ).root⟩
+
+/-- After event `i` of the run this is today's output for the state of the node. -/
+theorem tip_eq (hc : Clean S rho) {v : V} {i : Nat} (hi : i ≤ rho.events.length) (τ : Time) :
+    tip S rho hn v (cutMap S rho hn i) τ =
+      let n := (Simulation.stateAt S rho hn v i).node
+      ⟨((goldilocksNode (params (E := E) S hn)).confirmed n.ac (Node.frame n) τ).root⟩ := by
+  unfold tip
+  rw [simTraceAt_state_all S rho hn hc.valid v i hi]
+  rfl
+
+/-- **A user asks node `v`** between two calls, at cut `k`, when the clock of the node says `τ`.
+This is in slot `j`: from 2 delays after its start until its count. -/
 structure Asks (S : Setup) (rho : Run (compiled (goldilocks S)) E)
     (hn : 1 ≤ Fintype.card V) [Ordered S rho hn] (c W : Time) (v : V) (τ : Time) (t j k i : Nat) :
     Prop where
@@ -258,7 +276,7 @@ structure Asks (S : Setup) (rho : Run (compiled (goldilocks S)) E)
   slot : 4 * j + 2 ≤ t ∧ t ≤ 4 * j + 5
   honest : rho.point.HonestAt v τ
   reached : τ ≤ rho.horizon
-  read : ReadAt (S := S) (rho := rho) (hn := hn) c W 0 v τ t k i
+  read : ReadAt (S := S) (rho := rho) (hn := hn) c W 0 v t k i
 
 namespace Healed
 
@@ -271,8 +289,7 @@ include H R
 private theorem sees_at : Sees S rho hn
     ((simTraceAt S rho hn).state (rho.ownKey v) k).fg.toFrame
       ((run S rho hn c W 0).within v t i).known :=
-  sees H.clean ((time_nonneg (E := E) t).trans R.low) R.read.before (mem_honest S rho R.honest)
-    R.read.agree.known
+  R.read.sees H.clean
 
 /-- The node is up until the user asks. -/
 private theorem up_at {s d : Nat} (hs : g ≤ s) (hd : 4 * s + d ≤ t) :
@@ -320,9 +337,10 @@ private theorem head (hj : a < j) {C : Name S rho hn}
   obtain ⟨t1, t2⟩ := R.slot
   have hg := H.start
   obtain rfl : j = slotAt t := by unfold slotAt; omega
-  exact head_has H.clean H.valid R.low R.high (by omega) R.honest R.read (H.reads_at R hj)
-    (H.up_at R (by omega) (by omega)) (H.up_at R (by omega) (by omega))
-    (fun i h1 h2 => H.up_at R h1 (by omega)) (fun τ h => H.calm_at hj h v) hC
+  exact head_has H.clean H.valid R.low R.high (by omega) R.read (H.reads_at R hj)
+    (H.up_at R (by omega) (by omega)) (fun τ h => H.calm_at hj h v)
+    (locks_voted H.clean R.read (H.reads_at R hj) (H.up_at R (by omega) (by omega))
+      fun i h1 h2 => H.up_at R h1 (by omega)) hC
 
 omit H R in
 /-- What the node knows at the end of an earlier step, it knows when the user asks. -/
@@ -332,8 +350,20 @@ private theorem grows_at {T : Nat} (hT : T ≤ t) :
   ((TodayCalls.later_state (r := run S rho hn c W 0) v hT).1.trans hT
     (TodayCalls.later_within (r := run S rho hn c W 0) v t (Nat.zero_le i)).1).grows
 
+/-- A later state is not of an earlier step. -/
+private theorem step_le (hj : a < j) {τ' : Time} {t' j' k' i' : Nat} (hkk : k ≤ k')
+    (R' : Asks S rho hn c W v τ' t' j' k' i') : t ≤ t' := by
+  have := R.slot
+  have := H.start
+  obtain ⟨d, rfl⟩ : ∃ d, t = 4 * j + d := ⟨t - 4 * j, by omega⟩
+  obtain ⟨h1, h2, h3⟩ := (H.up_at R (s := j) (d := d) (by omega) le_rfl).1 (4 * j + d) (by omega)
+    le_rfl
+  obtain ⟨q, ℓ, hℓ, hcall, ht⟩ := exists_tick (S := S) (hn := hn) H.clean h1 h2 h3
+  exact (R'.read.ticks q ℓ _ hℓ hcall ht).1
+    (((R.read.ticks q ℓ _ hℓ hcall ht).2 le_rfl).trans_le hkk)
+
 /-- Until the next count the record that counts keeps what everybody voted for. -/
-private theorem kept_later (hj : a < j) {τ' : Time} {t' k' i' : Nat} (hτ : τ ≤ τ')
+private theorem kept_later (hj : a < j) {τ' : Time} {t' k' i' : Nat} (hkk : k ≤ k')
     (R' : Asks S rho hn c W v τ' t' j k' i') {X : Name S rho hn}
     (hX : (run S rho hn c W 0).outcome.AllVoteFor j X)
     (h : let n := (simTraceAt S rho hn).state (rho.ownKey v) k
@@ -343,10 +373,7 @@ private theorem kept_later (hj : a < j) {τ' : Time} {t' k' i' : Nat} (hτ : τ 
   dsimp only at h ⊢
   obtain ⟨t1, t2⟩ := R.slot
   obtain ⟨t3, t4⟩ := R'.slot
-  have htt : t ≤ t' := Nat.lt_succ_iff.1 (time_lt ((R.low.trans hτ).trans_lt R'.high))
-  have hkk : k ≤ k' := by
-    rw [R.read.cut, R'.read.cut]
-    exact cutMap_mono S rho hn (Nat.findGreatest_mono_left (fun _ h => h.trans hτ) _)
+  have htt := H.step_le R hj hkk R'
   have hg : TodayCalls.Grows ((run S rho hn c W 0).within v t i).known
       ((run S rho hn c W 0).within v t' i').known := by
     rcases htt.lt_or_eq with h1 | rfl
@@ -360,9 +387,9 @@ private theorem kept_later (hj : a < j) {τ' : Time} {t' k' i' : Nat} (hτ : τ 
       rw [R.read.calls, R'.read.calls, hl, List.length_append]
       exact Nat.le_add_right _ _
   have hrec := record_eq H.clean (y := rho.ownKey v) hkk fun j₀ h1 h2 s B hB => by
-    obtain ⟨ℓ, hℓ, -⟩ := hB.tick
-    have h3 := time_lt ((R.low.trans_lt (R.read.after j₀ h1 ⟨_, hℓ⟩)).trans_eq hB.time)
-    have h4 := time_lt (hB.time.symm.trans_le (R'.read.before j₀ h2) |>.trans_lt R'.high)
+    obtain ⟨ℓ, hℓ, hcall⟩ := hB.tick
+    have h3 := mt (R.read.ticks j₀ ℓ _ hℓ hcall hB.time).2 h1.not_gt
+    have h4 := (R'.read.ticks j₀ ℓ _ hℓ hcall hB.time).1 h2
     omega
   have hs := H.sees_at R
   have hs' := H.sees_at R'
@@ -401,10 +428,7 @@ private theorem kept (hj : a < j) {X : Name S rho hn}
     ((H.reads_at R hj).root v t i t2)
   have hup := H.up_at R (s := q) (d := 6) (by omega) (by omega)
   obtain ⟨k₀, ℓ, hℓ, hcall, ht, hjn⟩ := counted hc H.follows hup
-  have hk : k₀ < k := by
-    by_contra h
-    exact absurd (R.read.after k₀ (not_lt.1 h) ⟨_, hℓ⟩)
-      (not_lt.2 (ht ▸ (time_le (by omega)).trans R.low))
+  have hk : k₀ < k := (R.read.ticks k₀ ℓ _ hℓ hcall ht).2 (by omega)
   obtain ⟨-, hres, hkn, hconf⟩ := count_at (c := c) (W := W) (η := 0) hc hℓ hcall ht hjn
   have hgr := grows_at (S := S) (rho := rho) (hn := hn) (c := c) (W := W) (v := v) (i := i)
     (T := 4 * q + 6) (t := t) (by omega)
@@ -423,9 +447,9 @@ private theorem kept (hj : a < j) {X : Name S rho hn}
     have h3 := simTraceAt_time_mono S rho hn hc.valid (Nat.le_of_lt h1)
     rw [ht, hB.time] at h3
     have h3 := time_lt (h3.trans_lt (time_lt_succ _))
-    have h4 := time_lt (hB.time.symm.trans_le (R.read.before j₀ h2) |>.trans_lt R.high)
-    obtain rfl : s = q := by omega
     obtain ⟨ℓ', hℓ', hcall'⟩ := hB.tick
+    have h4 := (R.read.ticks j₀ ℓ' _ hℓ' hcall' hB.time).1 h2
+    obtain rfl : s = q := by omega
     have := tick_unique hc hℓ hcall hℓ' hcall' (ht.trans hB.time.symm)
     omega
   have hs₀ := sees hc (simTraceAt_time_nonneg S rho hn hc.valid k₀)
@@ -468,9 +492,9 @@ private theorem source :
     rcases recorded H.clean (rho.ownKey v) k with h | ⟨j₀, h1, s, B, hB, e'⟩
     · exact .inl ((Name.ext (e.trans h) : (⟨D.root⟩ : Name S rho hn) = ⊥).trans_le bot_le)
     have e : (⟨D.root⟩ : Name S rho hn) = ⟨B.root⟩ := Name.ext (e.trans e'.symm)
-    have h4 := time_lt (hB.time.symm.trans_le (R.read.before j₀ h1) |>.trans_lt R.high)
     have := R.slot
     obtain ⟨ℓ, hℓ, hcall⟩ := id hB.tick
+    have h4 := (R.read.ticks j₀ ℓ _ hℓ hcall hB.time).1 h1
     obtain ⟨-, -, hkn, -⟩ := count_at (c := c) (W := W) (η := 0) H.clean hℓ hcall hB.time hB.joined
     refine .inr ⟨s, by omega, ?_⟩
     change _ ∧ (⟨D.root⟩ : Name S rho hn) ∈ _
@@ -479,31 +503,24 @@ private theorem source :
       (hkn.chains _).2 ⟨B, (AC.deepest_mem hB.result).1.1.1, rfl⟩⟩
 
 /-- What the output is made of. -/
-private theorem shown_at (C : Name S rho hn) :
+private theorem tip_iff (C : Name S rho hn) :
     let n := (simTraceAt S rho hn).state (rho.ownKey v) k
-    C ≤ shown S rho hn v τ ↔
-      C ≤ keptOf S rho hn n.ac n.fg.toFrame ∧ C ≤ headOf S rho hn n.ac n.fg.toFrame τ := by
-  intro n
-  have e : shown S rho hn v τ =
-      ⟨(AC.acConfirmed (par E S hn) n.ac n.fg.toFrame τ).root⟩ := by
-    unfold shown
-    rw [R.read.node]
-    rfl
-  rw [e]
-  exact shown_iff (H.sees_at R) C
+    C ≤ tip S rho hn v k τ ↔
+      C ≤ keptOf S rho hn n.ac n.fg.toFrame ∧ C ≤ headOf S rho hn n.ac n.fg.toFrame τ :=
+  shown_iff (H.sees_at R) C
 
 /-- **The output has what all votes extend** and the node confirmed in its last count. -/
 private theorem shows (hj : a < j) {C : Name S rho hn}
     (hC : (run S rho hn c W 0).outcome.AllVoteFor j C)
-    (h : (run S rho hn c W 0).outcome.confirms v (j - 1) C) : C ≤ shown S rho hn v τ :=
-  (H.shown_at R C).2 ⟨H.kept R hj h, H.head R hj hC⟩
+    (h : (run S rho hn c W 0).outcome.confirms v (j - 1) C) : C ≤ tip S rho hn v k τ :=
+  (H.tip_iff R C).2 ⟨H.kept R hj h, H.head R hj hC⟩
 
 /-- **Everybody votes for what the node shows**, once the node has confirmed a block that is newer
 than slot `a` in its last count: no record is older then. -/
 private theorem voted (hj : a < j) {Q : Name S rho hn} (hQ : a < (text S rho hn).slot Q)
     (h : (run S rho hn c W 0).outcome.confirms v (j - 1) Q) :
-    (run S rho hn c W 0).outcome.AllVoteFor j (shown S rho hn v τ) := by
-  have hle := ((H.shown_at R _).1 le_rfl).1
+    (run S rho hn c W 0).outcome.AllVoteFor j (tip S rho hn v k τ) := by
+  have hle := ((H.tip_iff R _).1 le_rfl).1
   rcases H.source R with hr | ⟨s, hs, hc, hin⟩
   · exact fun y hy => (hle.trans hr).trans ((H.reads_at R hj).root v t i R.slot.2 y hy)
   rcases Nat.lt_or_ge s a with hsa | hsa
@@ -516,8 +533,8 @@ private theorem voted (hj : a < j) {Q : Name S rho hn} (hQ : a < (text S rho hn)
 omit R in
 /-- What a node shows in one slot, every node shows in a later one. -/
 private theorem later (hj : a < j) (hC : (run S rho hn c W 0).outcome.AllVoteFor j
-    (shown S rho hn v τ)) {u : V} {τ' : Time} {t' j' k' i' : Nat} (hjj : j < j')
-    (R' : Asks S rho hn c W u τ' t' j' k' i') : shown S rho hn v τ ≤ shown S rho hn u τ' := by
+    (tip S rho hn v k τ)) {u : V} {τ' : Time} {t' j' k' i' : Nat} (hjj : j < j')
+    (R' : Asks S rho hn c W u τ' t' j' k' i') : tip S rho hn v k τ ≤ tip S rho hn u k' τ' := by
   have hg := H.start
   obtain ⟨m, rfl⟩ : ∃ m, j' = m + 1 := ⟨j' - 1, by omega⟩
   have up : ∀ s, a ≤ s → s ≤ m → u ∈ (run S rho hn c W 0).outcome.awake s := fun s h1 h2 =>
@@ -531,19 +548,83 @@ private theorem later (hj : a < j) (hC : (run S rho hn c W 0).outcome.AllVoteFor
   · exact hconf
 
 omit R in
-/-- A user can ask at any time. -/
+/-- **From the count of slot `p` on, everybody votes for what a node shows**, if every node has then
+confirmed a block that is newer than slot `a`. -/
+theorem settled {p : Nat} (hp : a < p) {Q : Name S rho hn}
+    (hQ : a < (text S rho hn).slot Q)
+    (h : ∀ n ≥ p, time E (4 * n + 6) ≤ rho.horizon → ∀ v ∈ (run S rho hn c W 0).outcome.awake n,
+      (run S rho hn c W 0).outcome.confirms v n Q)
+    (R : Asks S rho hn c W v τ t j k i) (hj : p < j) :
+    (run S rho hn c W 0).outcome.AllVoteFor j (tip S rho hn v k τ) := by
+  have := H.start
+  have := R.slot
+  exact H.voted R (by omega) hQ (h _ (by omega) (((time_le (by omega)).trans R.low).trans R.reached)
+    v (H.up_at R (by omega) (by omega)))
+
+omit R in
+/-- **Two outputs are on one chain** if everybody votes for them. -/
+theorem compatible (hj : a < j) (hC : (run S rho hn c W 0).outcome.AllVoteFor j
+    (tip S rho hn v k τ)) (R : Asks S rho hn c W v τ t j k i) {u : V} {τ' : Time}
+    {t' j' k' i' : Nat} (hj' : a < j') (hC' : (run S rho hn c W 0).outcome.AllVoteFor j'
+      (tip S rho hn u k' τ')) (R' : Asks S rho hn c W u τ' t' j' k' i') :
+    OneChain (tip S rho hn v k τ) (tip S rho hn u k' τ') := by
+  rcases Nat.lt_trichotomy j j' with h | rfl | h
+  · exact .inl (H.later hj hC h R')
+  · exact (H.reads_at R hj).one _ _ hC hC'
+  · exact .inr (H.later hj' hC' h R)
+
+/-- **The output of a node only grows.** -/
+theorem grows (hj : a < j) (hC : (run S rho hn c W 0).outcome.AllVoteFor j
+    (tip S rho hn v k τ)) {τ' : Time} {t' j' k' i' : Nat} (hkk : k ≤ k')
+    (R' : Asks S rho hn c W v τ' t' j' k' i') : tip S rho hn v k τ ≤ tip S rho hn v k' τ' := by
+  have := H.step_le R hj hkk R'
+  have := R.slot
+  have := R'.slot
+  rcases (by omega : j ≤ j').lt_or_eq with h | rfl
+  · exact H.later hj hC h R'
+  · exact (H.tip_iff R' _).2 ⟨H.kept_later R hj hkk R' hC ((H.tip_iff R _).1 le_rfl).1,
+      H.head R' hj hC⟩
+
+omit R in
+/-- **A user can ask at any time**, and then gets what the node shows at the end of this time. -/
 private theorem asks {m : Nat} (hm : g ≤ m) (hτ : time E (4 * m + 2) ≤ τ) (hz : τ ≤ rho.horizon)
-    (hh : rho.point.HonestAt v τ) : ∃ t j k i, m ≤ j ∧ Asks S rho hn c W v τ t j k i := by
+    (hh : rho.point.HonestAt v τ) :
+    ∃ t j i, m ≤ j ∧ shown S rho hn v τ =
+      tip S rho hn v (cutMap S rho hn ((Consensus.reads rho).endCut τ)) τ ∧
+        Asks S rho hn c W v τ t j (cutMap S rho hn ((Consensus.reads rho).endCut τ)) i := by
+  have hc := H.clean
   obtain ⟨T, hT⟩ := exists_within (E := E) ((time_nonneg _).trans hτ)
   have hm2 := time_lt (hτ.trans_lt hT.2)
-  obtain ⟨t, rfl⟩ : ∃ t, T = t + 1 := ⟨T - 1, by omega⟩
-  have hlow : time E t ≤ τ := time_step (E := E) t ▸ hT.1
-  obtain ⟨k, i, hR⟩ := readAt (hn := hn) H.clean c W 0 (v := v) hlow hT.2 fun q hq e => by
-    have h1 := H.calm v q hq
-    rw [e] at h1
-    have := time_lt (h1.trans_lt (time_lt_succ _))
-    omega
-  exact ⟨t, (t - 2) / 4, k, i, by omega, hlow, hT.2, by omega, hh, hz, hR⟩
+  obtain ⟨T, rfl⟩ : ∃ t, T = t + 1 := ⟨T - 1, by omega⟩
+  have hlow : time E T ≤ τ := time_step (E := E) T ▸ hT.1
+  have h0 := (time_nonneg (E := E) T).trans hlow
+  have hI : (Consensus.reads rho).endCut τ ≤ rho.events.length := Nat.findGreatest_le _
+  have haf : ∀ j ≥ cutMap S rho hn ((Consensus.reads rho).endCut τ),
+      (simTraceAt S rho hn).IsCall (rho.ownKey v) j → τ < (simTraceAt S rho hn).time j := by
+    rintro j hj ⟨l, hl⟩
+    by_contra h
+    exact absurd (lt_cutMap_endCut S rho hn (by rw [← simTraceAt_eq, hl.2]; exact nofun)
+      (not_lt.1 h)) (not_lt.2 hj)
+  obtain ⟨d, hd⟩ : ∃ d, T = 4 * m + d := ⟨T - 4 * m, by omega⟩
+  obtain ⟨u1, u2, u3⟩ := (H.up v m d hm (hd ▸ hlow.trans hz) (hd ▸ fun hf =>
+    hh (rho.point.faultyAt_mono hlow hf))).1 (4 * m + d) (by omega) le_rfl
+  rw [← hd] at u1 u2 u3
+  obtain ⟨t, i, ht, hR⟩ := readAt (hn := hn) hc c W 0 (v := v) hlow hT.2 hh hz u2 (fun q hq e => by
+      have h1 := H.calm v q hq
+      rw [e] at h1
+      have := time_lt (h1.trans_lt (time_lt_succ _))
+      omega)
+    (fun j hj => (time_le_of_lt_cutMap S rho hn hc.valid hI hj).trans (cutTime_endCut_le S rho h0))
+    (fun j hj hcj => (haf j hj hcj).le)
+    (Goldilocks.Obligations.Growing.cutMap_boundary S rho hn _ _) (by omega)
+  -- the node has ticked
+  obtain rfl : t = T := ht.resolve_right fun ⟨h1, h2⟩ => by
+    obtain ⟨q, ℓ, hℓ, hcall, hq⟩ := exists_tick (S := S) (hn := hn) hc u1 u2 u3
+    have h3 := mt (hR.ticks q ℓ _ hℓ hcall hq).1 (by omega)
+    exact absurd (haf q (not_lt.1 h3) ⟨_, hℓ⟩) (not_lt.2 (hq.trans h2.symm).le)
+  refine ⟨t, (t - 2) / 4, i, by omega, ?_, hlow, hT.2, by omega, hh, hz, hR⟩
+  unfold shown
+  rw [today_stateAt, tip_eq hc hI]
 
 omit R in
 /-- **The output is safe** once every node has confirmed a block that is newer than slot `a`. -/
@@ -551,40 +632,27 @@ theorem shownSafe {p : Nat} (hp : a < p) {Q : Name S rho hn} (hQ : a < (text S r
     (h : ∀ n ≥ p, time E (4 * n + 6) ≤ rho.horizon → ∀ v ∈ (run S rho hn c W 0).outcome.awake n,
       (run S rho hn c W 0).outcome.confirms v n Q) : ShownSafe S rho hn (time E (4 * p + 6)) := by
   have hg := H.start
-  -- a user who asks from then on gets what everybody votes for
-  have ask : ∀ v τ, time E (4 * p + 6) ≤ τ → τ ≤ rho.horizon → rho.point.HonestAt v τ →
-      ∃ t j k i, a < j ∧ Asks S rho hn c W v τ t j k i ∧
-        (run S rho hn c W 0).outcome.AllVoteFor j (shown S rho hn v τ) := by
-    intro v τ h1 h2 h3
-    obtain ⟨t, j, k, i, hj, R⟩ := H.asks (m := p + 1) (by omega) h1 h2 h3
-    refine ⟨t, j, k, i, by omega, R, H.voted R (by omega) hQ (h _ (by omega) ?_ v ?_)⟩
-    · exact ((time_le (by have := R.slot; omega)).trans R.low).trans h2
-    · exact H.up_at R (by omega) (by have := R.slot; omega)
   constructor
   · intro u v τ τ' h1 h2 h3 h4 h5 h6
-    obtain ⟨t, j, k, i, hj, R, hC⟩ := ask u τ h1 h3 h5
-    obtain ⟨t', j', k', i', hj', R', hC'⟩ := ask v τ' h2 h4 h6
-    rcases Nat.lt_trichotomy j j' with h | rfl | h
-    · exact .inl (H.later hj hC h R')
-    · exact (H.reads_at R hj).one _ _ hC hC'
-    · exact .inr (H.later hj' hC' h R)
+    obtain ⟨t, j, i, hj, e, R⟩ := H.asks (m := p + 1) (by omega) h1 h3 h5
+    obtain ⟨t', j', i', hj', e', R'⟩ := H.asks (m := p + 1) (by omega) h2 h4 h6
+    rw [e, e']
+    exact H.compatible (by omega) (H.settled hp hQ h R hj) R (by omega)
+      (H.settled hp hQ h R' hj') R'
   · intro v τ τ' h1 h2 h3 h4
     have hh : rho.point.HonestAt v τ := fun hf => h4 (rho.point.faultyAt_mono h2 hf)
-    obtain ⟨t, j, k, i, hj, R, hC⟩ := ask v τ h1 (h2.trans h3) hh
-    obtain ⟨t', j', k', i', hj', R', -⟩ := ask v τ' (h1.trans h2) h3 h4
-    have htt := time_lt ((R.low.trans h2).trans_lt R'.high)
-    have := R.slot
-    have := R'.slot
-    rcases (by omega : j ≤ j').lt_or_eq with h | rfl
-    · exact H.later hj hC h R'
-    · exact (H.shown_at R' _).2 ⟨H.kept_later R hj h2 R' hC ((H.shown_at R _).1 le_rfl).1,
-        H.head R' hj hC⟩
+    obtain ⟨t, j, i, hj, e, R⟩ := H.asks (m := p + 1) (by omega) h1 (h2.trans h3) hh
+    obtain ⟨t', j', i', hj', e', R'⟩ := H.asks (m := p + 1) (by omega) (h1.trans h2) h3 h4
+    rw [e, e']
+    exact H.grows R (by omega) (H.settled hp hQ h R hj)
+      (cutMap_mono S rho hn (show (Consensus.reads rho).endCut τ ≤ (Consensus.reads rho).endCut τ'
+        from Nat.findGreatest_mono_left (fun _ h => le_trans h h2) _)) R'
   · intro u v τ τ' h1 h2 h3 h4 h5
     have h6 : τ ≤ τ' := by
       have := E.ΔAC_pos
       linarith
-    obtain ⟨t, j, k, i, hj, R, hC⟩ := ask u τ h1 (h6.trans h3) h4
-    obtain ⟨t', j', k', i', hj', R', -⟩ := ask v τ' (h1.trans h6) h3 h5
+    obtain ⟨t, j, i, hj, e, R⟩ := H.asks (m := p + 1) (by omega) h1 (h6.trans h3) h4
+    obtain ⟨t', j', i', hj', e', R'⟩ := H.asks (m := p + 1) (by omega) (h1.trans h6) h3 h5
     have htt : time E (t + 4) < time E (t' + 1) := by
       have e : time E (t + 4) = time E t + 4 * E.ΔAC := by
         unfold time
@@ -596,27 +664,40 @@ theorem shownSafe {p : Nat} (hp : a < p) {Q : Name S rho hn} (hQ : a < (text S r
     have := time_lt htt
     have := R.slot
     have := R'.slot
-    exact H.later hj hC (by omega) R'
+    rw [e, e']
+    exact H.later (by omega) (H.settled hp hQ h R hj) (by omega) R'
 
 end Healed
 
 /-! ## The two claims -/
 
-/-- **What users see is safe by the heal point.** -/
-theorem engineShownSafe : EngineShownSafe S rho hn := by
-  intro A X gst s₀ hc h
+/-- **By the heal point every node has confirmed a new block**, from the count of some slot `p`
+on. -/
+theorem settles {A : ContractAssumptions S} {X : (goldilocksAdvert A).Idx} {gst : Time} {s₀ : Nat}
+    (hc : Clean S rho) (h : LedRun S rho A X gst s₀) :
+    ∃ _ : Ordered S rho hn, ∃ a p,
+      4 * p ≤ 4 * s₀ + 32 * S.k + 44 * (X.1 : Nat) + 24 * S.δt + 5 * A.signGap + 50 ∧
+        time E (4 * p + 7) ≤ healFrom (goldilocksAdvert A) rho .available X gst ∧ a < p ∧
+          Healed S rho hn (delays rho (goldilocksAdvert A).params.catchUp) (4 * E.ΔAC) s₀ a ∧
+            ∃ Q, a < (text S rho hn).slot Q ∧ ∀ n ≥ p, time E (4 * n + 6) ≤ rho.horizon →
+              ∀ v ∈ (healthyRun S rho hn A (4 * E.ΔAC)).outcome.awake n,
+                (healthyRun S rho hn A (4 * E.ΔAC)).outcome.confirms v n Q := by
   obtain ⟨o, a, ha, hrec, H⟩ := healed (hn := hn) hc (W := 4 * E.ΔAC) le_rfl h
   -- the slots up to `a + X` are over by the heal point
-  have hheal : time E (4 * (a + (X.1 : Nat)) + 6) ≤
-      healFrom (goldilocksAdvert A) rho .available X gst := by
-    have := ha.1
-    exact (time_le (by omega)).trans (by_heal h le_rfl)
+  have h0 := ha.1
+  have hheal : time E (4 * (a + (X.1 : Nat)) + 7) ≤
+      healFrom (goldilocksAdvert A) rho .available X gst :=
+    (time_le (by omega)).trans (by_heal h le_rfl)
   obtain ⟨Q, h1, h2, -, h3⟩ := new_block hc le_rfl h h.led h.reached H.start hrec H.good
     (s := a) le_rfl ((time_le (by omega)).trans hheal)
     ((time_le (by omega)).trans (hheal.trans h.reached))
-  refine ⟨o, (text S rho hn).slot Q, ?_, (time_le (by omega)).trans hheal, H.shownSafe h1 h1 h3⟩
-  have := ha.1
-  omega
+  exact ⟨o, a, (text S rho hn).slot Q, by omega, (time_le (by omega)).trans hheal, h1, H, Q, h1, h3⟩
+
+/-- **What users see is safe by the heal point.** -/
+theorem engineShownSafe : EngineShownSafe S rho hn := by
+  intro A X gst s₀ hc h
+  obtain ⟨o, a, p, h1, h2, h3, H, Q, h4, h5⟩ := settles (hn := hn) hc h
+  exact ⟨o, p, h1, (time_le (by omega)).trans h2, H.shownSafe h3 h4 h5⟩
 
 /-- **Users see their transactions within a bounded time.** -/
 theorem engineShownLive : EngineShownLive S rho hn := by
@@ -626,13 +707,13 @@ theorem engineShownLive : EngineShownLive S rho hn := by
   obtain ⟨b, h4, h5, h6, h7⟩ := new_block hc le_rfl h hled le_rfl H.start hrec H.good hs
     ((time_le (by omega)).trans (h1.trans h2)) ((time_le (by omega)).trans (h1.trans h2))
   have hg := H.start
-  obtain ⟨t, j, k, i, hj, R⟩ := H.asks (m := s + (X.1 : Nat) + 1) (by omega) h1 h2 h3
+  obtain ⟨t, j, i, hj, e, R⟩ := H.asks (m := s + (X.1 : Nat) + 1) (by omega) h1 h2 h3
   have hsl := R.slot
   have hconf := h7 (j - 1) (by omega) (((time_le (by omega)).trans R.low).trans h2) v
     (H.up_at R (by omega) (by omega))
   have hb := H.shows R (by omega) (H.follows_at R (by omega) (by omega) (by omega) hconf) hconf
   obtain ⟨a', B, h8, h9, h10⟩ := h6 x hx
-  exact ⟨a', B, (show (a' : Name S rho hn) ≤ b from h8).trans hb, h9, h10⟩
+  exact ⟨a', B, (show (a' : Name S rho hn) ≤ b from h8).trans (hb.trans_eq e.symm), h9, h10⟩
 
 end Consensus.Layers.Slots.TodayRun
 
