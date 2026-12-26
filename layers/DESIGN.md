@@ -62,6 +62,13 @@ problem layer, the votes and the finality gadget. Nobody should bend the voting 
 8. Obligations are named propositions in their own files, and proofs import statements only. **A link between levels counts
    once it is proved.** Hand checks missed errors in two of the three prototypes.
 9. G1, the simplest level, stays below about 200 lines of code, and meets no feature that it does not have.
+10. **Each claim is written once.** The guarantees of a voting chain are one definition with named fields, and a level gives
+    its numbers and conditions. "The same as at the paper level" in a comment must mean the same definition.
+11. **Each contract exists once, about one run.** No second version for a special case beside the first.
+12. A function that works for any rule imports no particular feature. A level's file starts by naming its features.
+
+Three checks keep this from decaying, and run in CI once the core has settled: no statement or design file imports a proof;
+the size of G1 and the features it can reach (`layers/measure.py read`); and no rule or claim whose body appears twice.
 
 ## The gate
 
