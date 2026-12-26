@@ -52,7 +52,7 @@ theorem ownChecked : OwnChecked := fun V σ high h v s hs t h1 h2 => by
   have a1 := h.later v s t (4 * s + 6) h2
   have a2 := h.settled v s hs
   have a3 := h.grows v (4 * s) t h1
-  have a4 := h.near v s t
+  have a4 := (h.near v s t).2
   exact ⟨by omega, by omega⟩
 
 /-! ## The head of a proposer and of a voter -/

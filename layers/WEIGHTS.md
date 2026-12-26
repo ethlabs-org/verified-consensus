@@ -63,9 +63,13 @@ neighbours. If the next voter is at most one dynasty away:
 * From then on the nodes need not agree. All honest voters are above the block, so it is enough that they outweigh the
   others under each dynasty in use.
 
-That nodes are at most one dynasty apart is an assumption. The specification argues for it under conditions, and no
-rule ensures it. If it fails, a split of the votes can again be won by one side at one node and by the other side at
-another.
+That nodes are at most one dynasty apart is an assumption in the specification, argued there under conditions on
+finality. **Messages alone are enough**, together with the skip rule (`TodayWalks.CloseByMessages`, proved). A node
+that counts a slot knew its dynasty at the start of the slot. One delay later the voters know it too, so they are at
+most one behind. And what a voter knows when it votes, the node knows when it counts, so the voter is at most one
+ahead. This needs that the first block of a dynasty reaches all awake nodes within one delay, also if its proposer
+signed two blocks or if it is not above their finalized block. If it does not, a split of the votes can be won by one
+side at one node and by the other side at another.
 
 ### What it does not cover
 
@@ -95,8 +99,8 @@ Without this a node could confirm a block against its own vote.
 
 ## What is proved and what is open
 
-`Combined/TodayWeights` has one weighting per slot at all nodes, `Combined/TodaySteps` lets nodes differ by one step. The
-claims of both levels are proved. In the second, progress has the condition that the voters count the slot before as
-its proposer did; the second walk of the specification is to replace it. That nodes are at most one step apart is part
-of what makes a slot good there, and is proved nowhere. Recovery, the output that users see, and optimistic
-confirmation have no version with weights.
+`Combined/TodayWeights` has one weighting per slot at all nodes, `Combined/TodaySteps` lets nodes differ by one step.
+The claims of both levels are proved. In the second, progress has the condition that the voters count the slot before
+as its proposer did; `Combined/TodayWalks` states the claims with the second walk in its place, not proved yet. That
+nodes are at most one step apart is part of what makes a slot good there. Recovery, the output that users see, and
+optimistic confirmation have no version with weights.

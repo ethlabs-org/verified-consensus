@@ -191,6 +191,14 @@ obligations = []
 proof = ["ConsensusLeanTest.Layers.Check.TodayStepsClaims"]
 features = ["fast-locks", "give-up", "finality", "limits", "walk", "two-proposers", "weights", "validator-set"]
 
+[[level]]
+name = "today-walks"  # a voter that misses the proposal walks a second time
+above = ["today-steps"]
+text = ["ConsensusLeanTest.Layers.Combined.TodayWalks"]
+obligations = []
+proof = []
+features = ["fast-locks", "give-up", "finality", "limits", "walk", "two-proposers", "weights", "validator-set"]
+
 [[detail]]
 level = "generic"
 modules = ["ConsensusLeanTest.Layers.Generic.Model"]

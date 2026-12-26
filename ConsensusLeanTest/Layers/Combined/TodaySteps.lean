@@ -159,7 +159,7 @@ has not started in the slot.
   held then. -/
 structure ByBlocks (σ : Steps V) (high : V → (time : Nat) → Nat) : Prop where
   grows : ∀ v t t', t ≤ t' → high v t ≤ high v t'
-  near : ∀ v s t, high v t ≤ σ.step v s t + 1
+  near : ∀ v s t, σ.step v s t ≤ high v t ∧ high v t ≤ σ.step v s t + 1
   later : ∀ v s t t', t ≤ t' → σ.step v s t ≤ σ.step v s t'
   settled : ∀ v s, σ.settled v s → σ.step v s (4 * s + 6) ≤ high v (4 * s)
 
