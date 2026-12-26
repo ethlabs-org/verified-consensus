@@ -547,14 +547,12 @@ theorem schema_profile :
 
 /-- Rejection: at no setup and contract is the family a BFT protocol. -/
 theorem not_obligationsAs_bft (S : Setup) (K : Contract ProgressReq) :
-    ¬ ShapeObligationsOnAs .bft (goldilocks { S with vote := AsChainShape.stock }) K
-      (fun _ p => p.ConstantFaults) :=
+    ¬ ShapeObligationsAs .bft (goldilocks { S with vote := AsChainShape.stock }) K :=
   fun h => schema_profile.2.1 h.1
 
 /-- Rejection: at no setup and contract is the family an available protocol. -/
 theorem not_obligationsAs_available (S : Setup) (K : Contract ProgressReq) :
-    ¬ ShapeObligationsOnAs .available (goldilocks { S with vote := AsChainShape.stock }) K
-      (fun _ p => p.ConstantFaults) :=
+    ¬ ShapeObligationsAs .available (goldilocks { S with vote := AsChainShape.stock }) K :=
   fun h => schema_profile.2.2 h.1
 
 end Consensus.Goldilocks.Obligations.Test.Contract

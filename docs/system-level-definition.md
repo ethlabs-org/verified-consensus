@@ -83,9 +83,9 @@ adds a label for the set of ledgers that a protocol provides (`Milestones/Profil
 `bft` for final only, `available` for available and stable. The label adds no claim. The Goldilocks endpoint is
 `ShapeObligationsAs .ebbAndFlow`.
 
-`Milestones/Review.lean` states five generic results of this kind, among them `ObligationsSufficient`, which has the type
+`Milestones/Review.lean` states four generic results of this kind, among them `ObligationsSufficient`, which has the type
 of `ShapeObligations.correct`. `Solution.lean` proves them, and `ConsensusLeanTest/ReviewAxioms.lean` pins their types and
-axioms. At constant faults, `ObligationsSufficientOn` is the statement for the static adversary.
+axioms.
 
 **Examples.** `ConsensusLeanTest/Shape/{Bft,Tendermint}.lean` hold contract numbers for a final-only protocol and prove
 that the numbers are acceptable. They define no protocol and prove nothing about one.

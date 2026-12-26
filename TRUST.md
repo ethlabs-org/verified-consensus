@@ -83,7 +83,7 @@ blocks. It is proved but not certified: check.sh step 3b gates its axioms.
 `GoldilocksCorrect` uses `MeetsObligations`, which says that the node, written as a chain shape, meets a list of
 obligations, and `ObligationsSufficient`, which says that every such shape is correct in the older, system-level sense.
 `GoldilocksCorrect` states correctness directly, and the comparator checks its whole proof, so its reader needs neither
-([`docs/system-level-definition.md`](docs/system-level-definition.md) explains both). `ObligationsSufficient` and four more
+([`docs/system-level-definition.md`](docs/system-level-definition.md) explains both). `ObligationsSufficient` and three more
 generic statements are in `ConsensusLean/Milestones/Review.lean`. `Solution` proves them, but they are not comparator
 roots, no snapshot holds their text, and a change needs no read-back. `ReviewGuard.checkComplete` requires every non-proof
 constant of that module (generated matchers exempt) to have a review pair, and `ConsensusLeanTest/ReviewAxioms.lean`
