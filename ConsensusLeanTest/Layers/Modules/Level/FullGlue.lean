@@ -20,7 +20,8 @@ theorem claims (head : Chain.HeadExists) (start : Chain.SafeFromStart)
   have back : D.locks.Backed l := (Slow.backed (k := k) (by omega)).upTo
   have safe := fun r : CoLed D => (start V B D l hD back r.chain r.follows
     (.simple hD r.follows)).1.or
-    (again V B _ _ k l (by omega) hk hD back Slow.rooted.upTo r.chain r.follows)
+    (again V B D k l (by omega) hk hD back Slow.rooted.upTo r.chain r.follows
+      (.simple hD r.follows) (.simple hD r.follows))
   exact offers head survives hD (by omega) hk ((Slow.sound fits steady (by omega) hD).upTo hk)
     (Slow.covers.upTo hk) (·.follows) safe fun r =>
       progress V B D _ hD r (safe r) (.simple hD r.follows)

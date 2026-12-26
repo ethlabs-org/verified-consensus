@@ -52,13 +52,12 @@ def SafeFromStart : Prop := ∀ (V B : Type) [Finite V] [PartialOrder B] [OrderB
   (D : Design V B) (l : Nat), (∀ s, Measure (D.size s)) → D.locks.Backed l →
   ∀ r : Run V B, r.Follows D → ∀ ρ : r.Reading D, r.SafeIn (fromStart D) ∧ ρ.Quiet (fromStart D)
 
-/-- **Safety after an outage**, with simple results and heads, for locks that rest on `k` results in
-a row and last at most `k` slots. -/
-def SafeAgain : Prop := ∀ (V B : Type) [Finite V] [PartialOrder B] [OrderBot B]
-  (size : Nat → Set V → Nat) (ρ : LockRule V B) (k l : Nat), 1 ≤ l → l ≤ k →
-  (∀ s, Measure (size s)) → ρ.Backed l → ρ.Rooted k →
-  let D : Design V B := .simple size ρ
-  ∀ r : Run V B, r.Follows D → r.SafeIn (healed D (k + l - 2))
+/-- **Safety after an outage**, for locks that rest on `k` results in a row and last at most `k`
+slots, if nothing sets results and heads apart from the simple ones. -/
+def SafeAgain : Prop := ∀ (V B : Type) [Finite V] [PartialOrder B] [OrderBot B] (D : Design V B)
+  (k l : Nat), 1 ≤ l → l ≤ k → (∀ s, Measure (D.size s)) → D.locks.Backed l →
+  D.locks.Rooted k → ∀ r : Run V B, r.Follows D → ∀ ρ : r.Reading D, ρ.Plain →
+    r.SafeIn (healed D (k + l - 2))
 
 /-- **Survival of outages**, for locks that cover them and are steady. -/
 def SurvivesOutage : Prop := ∀ (V B : Type) [Finite V] [PartialOrder B] [OrderBot B]

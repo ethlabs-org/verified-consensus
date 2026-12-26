@@ -186,3 +186,14 @@ features = ["finality", "frames"]
 [[feature]]
 name = "frames"
 modules = ["ConsensusLeanTest.Layers.Modules.Feature.Frames"]
+
+[[level]]
+name = "D2-walk"
+text = ["ConsensusLeanTest.Layers.Modules.Level.Walking"]
+obligations = ["ConsensusLeanTest.Layers.Modules.Chain.Obligations", "ConsensusLeanTest.Layers.Modules.Feature.SlowLocksObligations", "ConsensusLeanTest.Layers.Modules.Feature.ProposalsObligations", "ConsensusLeanTest.Layers.Modules.Feature.WalkObligations"]
+proof = ["ConsensusLeanTest.Layers.Modules.Chain.Glue", "ConsensusLeanTest.Layers.Modules.Chain.ReadingGlue", "ConsensusLeanTest.Layers.Modules.Feature.SlowLocksGlue", "ConsensusLeanTest.Layers.Modules.Feature.WalkGlue", "ConsensusLeanTest.Layers.Modules.Level.WalkingGlue"]
+features = ["walk"]
+
+[[feature]]
+name = "walk"
+modules = ["ConsensusLeanTest.Layers.Modules.Feature.Walk"]

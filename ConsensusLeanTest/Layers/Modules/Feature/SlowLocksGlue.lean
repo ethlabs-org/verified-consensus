@@ -37,7 +37,8 @@ theorem safe (start : Chain.SafeFromStart) (again : Chain.SafeAgain) (hk : 2 ≤
     (hr : r.Follows (.simple size (slow k))) :
     r.SafeIn (recovering (.simple size (slow k)) (2 * k - 2)) :=
   (start V B _ k hD (backed (by omega)) r hr (.simple hD hr)).1.or <| by
-    have := again V B size (slow k) k k (by omega) le_rfl hD (backed (by omega)) rooted r hr
+    have := again V B (.simple size (slow k)) k k (by omega) le_rfl hD (backed (by omega)) rooted
+      r hr (.simple hD hr) (.simple hD hr)
     rwa [← Nat.two_mul] at this
 
 /-- Survival of outages, with any way to count. -/

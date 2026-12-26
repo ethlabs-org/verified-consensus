@@ -43,5 +43,10 @@ structure Run.Reading.Quiet {r : Run V B} {D : Design V B} (ρ : r.Reading D)
   floors : ∀ g s, p r g s → ∀ v, r.AllVoteFor s (ρ.floor v (s + 1))
   clear : ∀ g s, p r g s → ∀ C, (∀ X, r.AllVoteFor s X → OneChain C X) → ρ.clear (s + 1) C
 
+/-- Nothing ever sets results and heads apart. -/
+structure Run.Reading.Plain {r : Run V B} {D : Design V B} (ρ : r.Reading D) : Prop where
+  floor : ∀ v s, ρ.floor v s = ⊥
+  clear : ∀ s C, ρ.clear s C
+
 end Consensus.Layers.Modules
 end

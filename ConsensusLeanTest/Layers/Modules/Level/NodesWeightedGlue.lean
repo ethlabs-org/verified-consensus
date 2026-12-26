@@ -41,7 +41,8 @@ theorem claims (start : Chain.SafeFromStart) (again : Chain.SafeAgain)
   have sound := (Slow.sound fits steady (by omega) hD (D := D)).upTo hk
   have safe := fun r : Led D => (start V B D l hD back r.chain r.follows
     (.simple hD r.follows)).1.or
-    (again V B _ _ k l (by omega) hk hD back Slow.rooted.upTo r.chain r.follows)
+    (again V B D k l (by omega) hk hD back Slow.rooted.upTo r.chain r.follows
+      (.simple hD r.follows) (.simple hD r.follows))
   have short : D.locks.Fits l := fun r v tree h => sound.fits r v tree fun i s Y hY =>
     ⟨(h i s Y hY).1.trans (by omega), (h i s Y hY).2⟩
   have rooted : D.locks.Rooted k := Slow.rooted.upTo

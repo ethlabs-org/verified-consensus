@@ -75,9 +75,15 @@ def simple (hs : ∀ s, Measure (size s)) (h : r.Follows (.simple size ρ)) :
     have hw := (hm w (Or.inr rfl)).2
     exact (le hv hw h1 h2).antisymm (le hw hv h2 h1)
 
+theorem Plain.simple (hs : ∀ s, Measure (size s)) (h : r.Follows (.simple size ρ)) :
+    (Reading.simple hs h).Plain := ⟨fun _ _ => rfl, fun _ _ => trivial⟩
+
+theorem Plain.quiet {D : Design V B} {q : r.Reading D} (h : q.Plain)
+    (p : Run V B → Nat → Nat → Prop) : q.Quiet p :=
+  ⟨fun _ s _ v _ _ => h.floor v (s + 1) ▸ bot_le, fun _ _ _ _ _ => h.clear _ _⟩
+
 theorem Quiet.simple (hs : ∀ s, Measure (size s)) (h : r.Follows (.simple size ρ))
-    (p : Run V B → Nat → Nat → Prop) : (Reading.simple hs h).Quiet p :=
-  ⟨fun _ _ _ _ _ _ => bot_le, fun _ _ _ _ _ => trivial⟩
+    (p : Run V B → Nat → Nat → Prop) : (Reading.simple hs h).Quiet p := (Plain.simple hs h).quiet p
 
 end Run.Reading
 
