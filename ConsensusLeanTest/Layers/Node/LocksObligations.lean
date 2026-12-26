@@ -22,15 +22,15 @@ def Recent {V B : Type} (ρ : LockRule V B) (k : Nat) : Prop := ∀ j (n n' : Pa
 /-- **Locks can move at any time**: they bind for as long as before, stay when the node used no
 votes, and moving twice with the same votes is moving once. The keeper has moved its locks when the
 node confirms, and a node that sleeps does not move them. -/
-structure Movable {V B : Type} (moves : Nat → Votes V B → Lock B → Lock B) : Prop where
+structure Movable {V B : Type} (moves : Nat → Look V B → Lock B → Lock B) : Prop where
   last : ∀ s votes L, (moves s votes L).last = L.last
-  idle : ∀ s L, moves s ∅ L = L
+  idle : ∀ s votes L, votes.all = ∅ → votes.resolved = ∅ → moves s votes L = L
   twice : ∀ s votes L, moves s votes (moves s votes L) = moves s votes L
 
 /-- **The keeper keeps the locks**, through sleep and restarts. -/
 def LocksKept : Prop := ∀ (V B : Type) [PartialOrder B] (k : Nat) (ρ : LockRule V B)
-  (moves : Nat → Votes V B → Lock B → Lock B), ρ.Sound k → Recent ρ k → Movable moves →
-    (lockKeeper k ρ moves).Keeps ⟨ρ, fun _ => moves⟩
+  (moves : Nat → Look V B → Lock B → Lock B), ρ.Sound k → Recent ρ k → Movable moves →
+    (lockKeeper k ρ moves).Keeps { writes := ρ, moves := fun _ => moves }
 
 end Consensus.Layers.Node
 end

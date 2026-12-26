@@ -16,21 +16,21 @@ open Chain
 
 /-- The keeper after the slots before `s`: its live locks are those that are held, and it knows
 every result since the last gap. -/
-structure Knows {V B : Type} (k : Nat) (Λ : Locks V B) (v : V) (n : Nat → Note V B) (used : Nat → Votes V B) (s : Nat) (st : LockState B) : Prop where
+structure Knows {V B : Type} (k : Nat) (Λ : Locks V B) (v : V) (n : Nat → Note V B) (used : Nat → Look V B) (s : Nat) (st : LockState B) : Prop where
   held : st.before s = Λ.held v n used s
   old : ∀ x ∈ st.locks, x.1 < s
   results : ∀ i < s, s ≤ i + k → (∀ i' < s, i < i' → (n i').result ≠ none) → st.results i = (n i).result
 
 theorem locksKept : LocksKept := by
   intro V B _ k ρ moves hS hR hM v n used turn hon
-  let Λ : Locks V B := ⟨ρ, fun _ => moves⟩
+  let Λ : Locks V B := { writes := ρ, moves := fun _ => moves }
+  have left : ∀ s S H, Λ.left v s S H = Λ.moved v s S H := fun _ _ _ => Set.image_id' _
   -- a slot that is not counted changes nothing
   have idle : ∀ s, turn s ≠ .counts → Λ.held v n used (s + 1) = {L ∈ Λ.held v n used s | s + 2 ≤ L.last} := by
     intro s hs
     obtain ⟨h1, h2⟩ := hon s hs
-    have e : Λ.moved v s (used s) (Λ.held v n used s) = Λ.held v n used s := by
-      rw [h2]
-      exact (Set.image_congr fun L _ => hM.idle s L).trans (Set.image_id' _)
+    have e : Λ.left v s (used s) (Λ.held v n used s) = Λ.held v n used s :=
+      (Set.image_id' _).trans ((Set.image_congr fun L _ => hM.idle s _ L h2.1 h2.2).trans (Set.image_id' _))
     rw [Locks.held]
     simp only [e]
     ext L
@@ -84,7 +84,9 @@ theorem locksKept : LocksKept := by
           · simp only [LockState.past, ite_eq_right h1.ne]
             exact (ih.results i h1 (by omega) fun i' h4 h5 => h3 i' h4.le h5).symm
         refine ⟨?_, ?_, fun i hi hk hn => ?_⟩
-        · change _ = {L ∈ Λ.moved v s (used s) (Λ.held v n used s) ∪ ρ s (fun i _ => n i) (Λ.moved v s (used s) (Λ.held v n used s)) | s + 2 ≤ L.last}
+        · rw [Locks.held]
+          simp only [left]
+          change _ = {L ∈ Λ.moved v s (used s) (Λ.held v n used s) ∪ ρ s (fun i _ => n i) (Λ.moved v s (used s) (Λ.held v n used s)) | s + 2 ≤ L.last}
           rw [← hw]
           ext L
           constructor
@@ -111,7 +113,7 @@ theorem locksKept : LocksKept := by
     rw [← (key s).held]
     rfl
   refine ⟨now, ?_⟩
-  rw [← now]
+  rw [left, ← now]
   rw [Keeper.after]
   split
   · set st := (lockKeeper k ρ moves).after n used turn s
@@ -171,9 +173,11 @@ theorem todayRecent : TodayRecent := by
 
 theorem givingUpMovable : GivingUpMovable := by
   intro V B _ _ size committee hc some
-  refine ⟨fun _ _ _ => rfl, fun s L => ?_, fun s votes L => ?_⟩
-  · have h : Tolerated size committee s ∅ L.block := by
-      have : opponents (∅ : Votes V B) L.block = ∅ := Set.eq_empty_of_forall_notMem fun v h => by
+  refine ⟨fun _ _ _ => rfl, fun s S L h1 h2 => ?_, fun s votes L => ?_⟩
+  · have h : Tolerated size committee s S L.block := by
+      have : opponents S L.block = ∅ := Set.eq_empty_of_forall_notMem fun v h => by
+        unfold opponents votedTwice at h
+        rw [h1, h2] at h
         rcases h with ⟨_, h, _⟩ | ⟨_, _, h, _⟩ <;> exact h
       unfold Tolerated
       rw [this, Set.empty_inter, hc.empty]

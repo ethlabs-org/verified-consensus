@@ -85,7 +85,7 @@ def seen (v : Fin 5) (s : Nat) : Votes (Fin 5) Blk :=
     3 ≤ x.1 ∧ (x.1 = 4 → p.late s → v = 0) ∧ x.2 = off}
 
 /-- The proposal of slot `s + 1`, by node 0. -/
-def next (s : Nat) : Proposal (Fin 5) Blk := ⟨on (p.block s + 1), on (p.block s), p.seen 0 s⟩
+def next (s : Nat) : Proposal (Fin 5) Blk := ⟨on (p.block s + 1), on (p.block s), full (p.seen 0 s) (4 * s + 4)⟩
 
 open Classical in
 /-- The highest block with a majority. -/
@@ -98,6 +98,8 @@ noncomputable def run : Run (Fin 5) Blk where
   awake _ := {v | v < 3}
   vote s _ := on (p.block s)
   seen v s _ := p.seen v s
+  has _ _ := Set.univ
+  early _ := ∅
   result v s := if v < 3 then some (p.top s) else none
   received s _ := {Q | 1 ≤ s ∧ p.block s = p.block (s - 1) + 1 ∧ Q = p.next (s - 1)}
   leaders s := {x | 1 ≤ s ∧ p.block s = p.block (s - 1) + 1 ∧ x = (0, p.next (s - 1))}
@@ -220,9 +222,12 @@ theorem lock_iff {v : Fin 5} (hv : v < 3) {s S X} : X ∈ (Paper.goldilocks (Fin
   · rintro ⟨j, hj, h1, h2, h3⟩
     exact ⟨j, hj, ⟨"slow", X, j + k⟩, ⟨rfl, ⟨h2, fun i hi hk => ⟨_, res i, h3 i hi hk⟩⟩, rfl⟩, h1, rfl⟩
 
+theorem vetoes_eq {v s} : (Paper.goldilocks (Fin 5) Blk k).vetoes p.run v s = (Paper.goldilocks (Fin 5) Blk k).binds p.run v s (p.run.used oneProposal v s) :=
+  congrArg (Lock.block '' ·) (Set.image_id' _)
+
 /-- **The head** is the block of the honest nodes, in a lost slot because of the locks. -/
-theorem head (w : p.Works k) {v : Fin 5} (hv : v < 3) (s : Nat) :
-    p.run.Head (Paper.goldilocks (Fin 5) Blk k) v s (p.seen v s) (on (p.block s)) := by
+theorem head (w : p.Works k) {v : Fin 5} (hv : v < 3) (s t : Nat) :
+    p.run.Head (Paper.goldilocks (Fin 5) Blk k) v s (full (p.seen v s) t) (on (p.block s)) := by
   refine ⟨fun X hX => ?_, fun C hC hX => ?_, ?_⟩
   · obtain ⟨j, hj, _, h2, h3⟩ := (lock_iff hv).1 hX
     obtain ⟨i, hi, hk, hn⟩ := w.window j h2
@@ -254,9 +259,10 @@ theorem same {s : Nat} (h1 : ¬ p.lost s) (h2 : ¬ p.late s) (v u : Fin 5) : p.s
   ext x
   simp [seen, h1, h2]
 
-theorem view_eq (w : p.Works k) (v : Fin 5) (s : Nat) : p.run.view oneProposal v s = p.seen v s := by
-  refine Set.union_eq_self_of_subset_right ?_
-  rintro x ⟨⟨Q, hQ, hx⟩, -⟩
+theorem view_eq (w : p.Works k) (v : Fin 5) (s : Nat) : p.run.view oneProposal v s = full (p.seen v s) (4 * s + 5) := by
+  rw [view_full (fun _ _ => rfl) (among_one (V := Fin 5) (B := Blk)) fun Q hQ => by rw [hQ.2.2]; rfl]
+  refine congrArg (full · _) (Set.union_eq_self_of_subset_right ?_)
+  rintro _ ⟨⟨Q, x⟩, ⟨hQ, hx, -⟩, rfl⟩
   obtain ⟨-, h1, rfl⟩ := hQ.superset (Set.mem_singleton Q)
   have h1 : p.block (s + 1) = p.block s + 1 := h1
   rcases w.step s with h | ⟨_, h2, h3⟩
@@ -270,8 +276,11 @@ theorem follows (w : p.Works k) : p.run.Follows (Paper.goldilocks (Fin 5) Blk k)
   start _ _ := congrArg on w.start
   genuine v s d x X hX := ⟨(lt_or_ge x 3).imp id id, fun hx => (hX.resolve_right fun h => absurd hx (not_lt.2 h.1)).2.2⟩
   keeps _ _ _ _ _ _ := le_rfl
+  stores _ _ _ _ := le_rfl
+  climbs _ _ _ _ := le_rfl
   joined _ := le_rfl
   results s v hv C := by
+    rw [look_full fun _ _ => rfl, look_full fun _ _ => rfl]
     refine (majority_iff w hv s C).trans ?_
     change _ ↔ ∃ R, (if v < 3 then some (p.top s) else none) = some R ∧ C ≤ R
     rw [ite_eq_left (show v < 3 from hv)]
@@ -281,7 +290,7 @@ theorem follows (w : p.Works k) : p.run.Follows (Paper.goldilocks (Fin 5) Blk k)
     obtain ⟨-, -, rfl⟩ := hQ
     exact lt_of_le_not_ge (on_le.2 (Nat.le_succ _)) fun h => absurd (on_le.1 h) (Nat.not_succ_le_self _)
   votes s v hv := by
-    refine ⟨on (p.block s), (view_eq w v s).symm ▸ head w hv s, ?_⟩
+    refine ⟨on (p.block s), (view_eq w v s).symm ▸ head w hv s _, ?_, fun h => h.elim⟩
     by_cases h : p.block (s + 1) = p.block s + 1
     · exact Or.inl ⟨p.next s, Set.ext fun Q => ⟨fun h => h.2.2, fun h' => ⟨by omega, h, h'⟩⟩, rfl, congrArg on h⟩
     · refine Or.inr ⟨fun Q hQ => absurd (hQ.superset (Set.mem_singleton Q)).2.1 h, congrArg on ?_⟩
@@ -289,19 +298,21 @@ theorem follows (w : p.Works k) : p.run.Follows (Paper.goldilocks (Fin 5) Blk k)
   proposes s q Q hl := by
     obtain ⟨-, -, h⟩ := hl
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj h
-    exact ⟨show (0 : Fin 5) < 3 by decide, rfl, _, head w (by decide) s, rfl⟩
+    exact ⟨show (0 : Fin 5) < 3 by decide, lt_of_le_not_ge (on_le.2 (Nat.le_succ _)) fun h => absurd (on_le.1 h) (Nat.not_succ_le_self _),
+      (look_full (r := p.run) fun _ _ => rfl).symm, _, head w (by decide) s _, rfl⟩
 
-theorem time {s : Nat} (h : ¬ p.lost s) : p.run.OnTime (fun _ A => A.ncard) s where
+theorem time {s : Nat} (h : ¬ p.lost s) : p.run.OnTime (Paper.goldilocks (Fin 5) Blk k).toCount s where
+  blocks _ _ _ _ _ := trivial
   arrive _ hx _ _ := Or.inl ⟨hx, fun h' => absurd h' h, rfl⟩
   majority := by
     change ({v | 3 ≤ v} : Set (Fin 5)).ncard < ({v | v < 3} : Set (Fin 5)).ncard
     rw [three, two]
     decide
 
-theorem good {s : Nat} (h1 : ¬ p.lost s) (h2 : ¬ p.late s) : p.run.Good (fun _ A => A.ncard) s where
+theorem good {s : Nat} (h1 : ¬ p.lost s) (h2 : ¬ p.late s) : p.run.Good (Paper.goldilocks (Fin 5) Blk k).toCount s where
   toOnTime := time h1
-  relay v _ u _ _ _ _ := backed_of (same h1 h2 v u).le
-  proposal _ hx _ _ := ⟨hx.1, hx.2.1, congrArg Prod.snd hx.2.2⟩
+  relay v _ u _ _ _ _ _ := ⟨backed_of (same h1 h2 v u).le, fun _ _ _ => trivial⟩
+  proposal _ hx _ _ _ _ := ⟨hx.1, hx.2.1, congrArg Prod.snd hx.2.2⟩
 
 theorem led {s : Nat} (h : p.block (s + 1) = p.block s + 1) : p.run.OnlyLeader s 0 (p.next s) :=
   ⟨Set.ext fun _ => ⟨fun h => h.2.2, fun h' => ⟨Nat.succ_pos s, h, h'⟩⟩, fun _ _ _ hQ => hQ.2.2⟩
@@ -399,9 +410,9 @@ theorem outage_occurs {k : Nat} (hk : 2 ≤ k) : ∃ (r : Run (Fin 5) Blk) (C D 
   have zero : (0 : Fin 5) < 3 := by decide
   have one : (1 : Fin 5) < 3 := by decide
   have lost : ∀ {s}, k + 2 < s → s < k + 2 + k → (outage k).lost s := fun h1 h2 => ⟨h1, by omega⟩
-  have fine : ∀ {s}, s < k + 2 ∨ k + 2 + k ≤ s → (outage k).run.Good (fun _ A => A.ncard) s := fun {s} h =>
+  have fine : ∀ {s}, s < k + 2 ∨ k + 2 + k ≤ s → (outage k).run.Good (Paper.goldilocks (Fin 5) Blk k).toCount s := fun {s} h =>
     Plan.good (fun h' => by have h' : k + 2 < s ∧ s < 2 * k + 2 := h'; omega) (fun h' => by have h' : s = k + 2 := h'; omega)
-  have bad : ∀ {s}, k + 2 < s → s < k + 2 + k → ¬ (outage k).run.OnTime (fun _ A => A.ncard) s := fun h1 h2 h => by
+  have bad : ∀ {s}, k + 2 < s → s < k + 2 + k → ¬ (outage k).run.OnTime (Paper.goldilocks (Fin 5) Blk k).toCount s := fun h1 h2 h => by
     rcases h.arrive 1 one 0 zero with ⟨_, h, _⟩ | ⟨h, _⟩
     · exact absurd (h (lost h1 h2)) (show ¬ (1 : Fin 5) = 0 by decide)
     · exact absurd h (show ¬ (3 : Fin 5) ≤ 1 by decide)
@@ -410,12 +421,12 @@ theorem outage_occurs {k : Nat} (hk : 2 ≤ k) : ∃ (r : Run (Fin 5) Blk) (C D 
     ⟨k + 2, k + 2 + k, O, fun i hi => fine (Or.inr hi), by push_cast; omega, by push_cast; rfl, by push_cast; rfl⟩, ⟨⟨on 1, ?_, le_rfl⟩, fun X hX => ?_⟩, by omega, on_le.2 le_rfl, conflict le_rfl, fun s h1 h2 h => ?_, fun s h1 h2 => ⟨bad h1 h2, fun v hv => ⟨hv, ?_, ?_, fun H => ?_, congrArg on (b _ (by omega) (by omega))⟩⟩⟩
   · refine (Plan.result_eq zero 1).trans (congrArg some ?_)
     rw [Plan.top, ite_eq_right fun h => by have h : k + 2 < 1 ∧ _ := h; omega, b 1 le_rfl (by omega)]
-  · obtain ⟨j, hj, h1, h2, _⟩ := (Plan.lock_iff zero).1 hX
+  · obtain ⟨j, hj, h1, h2, _⟩ := (Plan.lock_iff zero).1 (Plan.vetoes_eq ▸ hX)
     have hj : j < 1 := hj
     omega
   · rcases h1.eq_or_lt with rfl | h1
     · -- the vote of validator 4 reaches node 0 only
-      rcases h.relay 0 zero 1 one 5 (by omega) le_rfl 4 off (Or.inr ⟨by decide, fun _ _ => rfl, rfl⟩) with h | ⟨X, Y, hX, hY, hn⟩
+      rcases (h.relay 0 zero 1 one 5 (by omega) le_rfl (by omega)).1 4 off (Or.inr ⟨by decide, fun _ _ => rfl, rfl⟩) with h | ⟨X, Y, hX, hY, hn⟩
       · rcases h with ⟨h, _⟩ | ⟨_, h, _⟩
         · exact absurd h (by decide)
         · exact absurd (h rfl rfl) (by decide)

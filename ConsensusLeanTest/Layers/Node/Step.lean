@@ -16,13 +16,15 @@ variable {V B : Type} [PartialOrder B] [OrderBot B] {P : Parts V B}
 
 open Classical in
 /-- **The run of the chain in a run of the nodes.** What a node has seen are the messages that
-arrived while it was up, forgotten or not. -/
+arrived while it was up, forgotten or not. It has all blocks, and votes 1 delay into a slot. -/
 noncomputable def Run.paper (r : Run P) : Chain.Run V B where
   voters := r.voters
   others := r.others
   awake := r.awake
   vote := r.vote
   seen v s d := {x | ∃ t, 4 * s ≤ t ∧ t ≤ 4 * s + d ∧ r.up v t ∧ .vote s x.1 x.2 ∈ r.arrives v t}
+  has _ _ := Set.univ
+  early _ := ∅
   result v s := if v ∈ r.awake s then (r.state v (4 * s + 6)).result else none
   received s v := (r.state v (4 * s + 1)).proposals
   leaders := r.leaders

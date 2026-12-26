@@ -18,7 +18,7 @@ theorem claims (h : NodesWork) (hc : ChainWorks) (hK : ShortKept) (hn : WeightsC
     [SemilatticeInf B] [OrderBot B] (fin : ∀ X : B, ({Y | Y ≤ X} : Set B).Finite) {k l : Nat}
     (hk : l ≤ k) : Claims V B k l := by
   intro w r hr
-  obtain ⟨h1, h2⟩ := h.down (hn V w) (hK V B k l hk) fin hr
+  obtain ⟨h1, h2⟩ := h.down (hn V w) (ho V B).1 (hK V B k l hk) fin hr
   exact h2.guarantees
     (shortClaims hc hl hf hw hk (hn V w) (ho V B).1 (fun s _ => (ho V B).2 s) _ h1)
 

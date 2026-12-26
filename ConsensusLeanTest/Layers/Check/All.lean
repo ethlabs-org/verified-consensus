@@ -94,7 +94,7 @@ theorem nodeToday_ok (fin : ∀ X : B, ({Y | Y ≤ X} : Set B).Finite) : NodeTod
 
 theorem today_ok : Today.Claims V B k c :=
   Today.claims Framed.limitsWork chainWorks fastWorks addsUpWithin numbersCount slowLocks_ok
-    slowFair oneProposalOk GiveUp.givingUpLowers GiveUp.givingUpKeeps
+    slowFair TwoProposers.twoProposalsOk GiveUp.givingUpLowers GiveUp.givingUpKeeps
 
 theorem full_ok (hl : l ≤ k) : Full.Claims V B k l :=
   Full.claims chainWorks Weights.weightsCount slowLocks_ok slowFair ShortLocks.shorterWorks
@@ -108,7 +108,7 @@ theorem restart_ok : Restart.Claims V B k :=
   Restart.claims Restart.restartsFollow Node.slowKept V B k (Paper.claimed V B k)
 
 theorem node_ok (fin : ∀ X : B, ({Y | Y ≤ X} : Set B).Finite) : Node.Claims V B k :=
-  Node.claims nodesWork numbersCount V B fin k restart_ok
+  Node.claims nodesWork numbersCount oneProposalOk V B fin k restart_ok
 
 theorem nodeWeights_ok (fin : ∀ X : B, ({Y | Y ≤ X} : Set B).Finite) (hl : l ≤ k) :
     NodeWeights.Claims V B k l :=

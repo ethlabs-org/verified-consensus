@@ -16,12 +16,12 @@ open Chain
 
 /-- **A run of the nodes is a run in slots.** -/
 def NodesFollow : Prop := ∀ (V B : Type) [Finite V] [PartialOrder B] [OrderBot B] (P : Parts V B)
-  (r : Run P), Counts P.size → (∀ X : B, ({Y | Y ≤ X} : Set B).Finite) → r.Follows →
-    r.slots.Follows
+  (r : Run P), Counts P.size → Balloting P.ballot →
+    (∀ X : B, ({Y | Y ≤ X} : Set B).Finite) → r.Follows → r.slots.Follows
 
 /-- **The outcome is the same**, and a good slot of the network is a good slot of the chain. -/
 def OutcomesAgree : Prop := ∀ (V B : Type) [PartialOrder B] [OrderBot B] (P : Parts V B)
-  (r : Run P), r.Follows → r.outcome.Refines r.slots.outcome
+  (r : Run P), Balloting P.ballot → r.Follows → r.outcome.Refines r.slots.outcome
 
 end Consensus.Layers.Node
 end

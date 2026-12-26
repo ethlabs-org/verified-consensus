@@ -10,7 +10,8 @@ What a node holds, what it does with a message, and when it votes, proposes and 
 the votes of the current and the last slot, each with the delay at which it arrived, the proposals
 of the current slot, its last result, and its locks. Everything else it has forgotten.
 
-Time is counted in message delays from 0, and a slot lasts 4. How votes are counted, how locks are
+Every node has every block, so all votes are resolved. Time is counted in message delays from 0, and
+a slot lasts 4. How votes are counted, how locks are
 kept and what is done with proposals is left open (`Parts`). -/
 
 namespace Consensus.Layers.Node
@@ -37,7 +38,7 @@ structure State (P : Parts V B) where
   /-- What it found in the last slot that it counted. -/
   result : Option B
   /-- The votes of the last slot that it uses in the current one. -/
-  used : Votes V B
+  used : Look V B
   locks : P.keeper.State
 
 /-- The votes that had arrived after `d` delays. -/
@@ -70,14 +71,14 @@ noncomputable def count (j : Nat) : State P :=
   { n with result := (n.note j).result, locks := P.keeper.step n.locks j n.used (n.note j) }
 
 /-- The node restarts at time `t`. It has nothing but what the lock keeper saves. -/
-def wake (t : Nat) : State P := ⟨∅, ∅, ∅, t, none, ∅, P.keeper.restart n.locks⟩
+def wake (t : Nat) : State P := ⟨∅, ∅, ∅, t, none, full ∅ t, P.keeper.restart n.locks⟩
 
 /-- The votes of slot `s` that node `v` uses in slot `s + 1`: those that it had after 3 delays, and
 those that it takes from a proposal. It takes a vote only if it has it by now, or has seen two other
 votes of the same sender. -/
-def view (v : V) (s : Nat) : Votes V B :=
-  by' n.last 3 ∪ {x ∈ P.ballot.takes (s + 1) v n.proposals |
-    x ∈ by' n.last 5 ∨ x.1 ∈ votedTwice (by' n.last 5)}
+def view (v : V) (s : Nat) : Look V B :=
+  full (by' n.last 3 ∪ {x | (∃ Q ∈ P.ballot.takes (s + 1) v n.proposals, x ∈ Q.votes.all) ∧
+    (x ∈ by' n.last 5 ∨ x.1 ∈ votedTwice (by' n.last 5))}) (4 * s + 5)
 
 /-- **What a node does at time `t`** when the messages `M` arrive: at the start of a slot it turns
 to it. One delay later it settles which votes of the slot before it uses. Another delay later it
@@ -96,7 +97,7 @@ def MayVote (v : V) (s : Nat) (X : B) : Prop :=
 /-- **Proposing**, at the start of slot `s + 1`: on the head, with all votes of slot `s` that the
 node has. -/
 def MayPropose (v : V) (s : Nat) (Q : Proposal V B) : Prop :=
-  Q.votes = by' n.last 4 ∧ Q.parent < Q.block ∧
+  Q.votes = full (by' n.last 4) (4 * s + 4) ∧ Q.parent < Q.block ∧
     ∃ H, IsHead P.size (P.keeper.binds n.locks s Q.votes) s Q.votes H ∧
       P.ballot.builds (s + 1) v H Q.parent
 

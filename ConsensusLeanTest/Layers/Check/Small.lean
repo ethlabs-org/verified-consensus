@@ -67,7 +67,7 @@ theorem le_withPayload (has : Set B) (H : Place onPayload) : H ≤ withPayload h
   · exact le_rfl
 theorem payloadBallot_ok : PayloadBallot := by
   intro V B _ _ onPayload has
-  refine ⟨⟨fun s v S H X hS h => ?_, fun s v Q => ?_⟩, fun s hs p v H Q X h1 h2 => ?_⟩
+  refine ⟨⟨fun _ _ _ _ h => h ▸ le_withPayload _ _, fun s v S H X hS h => ?_, fun _ _ S _ hQ => hQ.superset rfl, fun s v Q => ?_⟩, fun s hs p v H Q X h1 h2 => ?_⟩
   · rcases h with ⟨Q, rfl, hQ, rfl⟩ | ⟨_, rfl⟩
     · exact (le_withPayload _ H).trans (hQ ▸ (hS Q rfl).le)
     · exact le_withPayload _ H

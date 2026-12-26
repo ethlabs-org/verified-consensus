@@ -14,7 +14,7 @@ It takes the votes listed in a proposal only if it received exactly one. It vote
 proposal that sits on its head, and for its head if there is none. If both sit on it, either will
 do. A proposer builds on its head. -/
 def twoProposals : Ballot V B where
-  takes _ _ S := {x | ∃ Q, S = {Q} ∧ x ∈ Q.votes}
+  takes _ _ S := {Q | S = {Q}}
   builds _ _ H X := X = H
   picks _ _ S H X := (∃ Q ∈ S, Q.parent = H ∧ X = Q.block) ∨ (∀ Q ∈ S, Q.parent ≠ H) ∧ X = H
 

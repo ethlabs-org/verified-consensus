@@ -565,12 +565,15 @@ end Consensus.Layers.Simplex
 set_option linter.style.whitespace false
 set_option linter.style.longLine false
 
-/-- info: 'Consensus.Layers.Simplex.neverBack' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'Consensus.Layers.Simplex.neverBack' depends on axioms: [propext, Classical.choice,
+Quot.sound] -/
 #guard_msgs in #print axioms Consensus.Layers.Simplex.neverBack
 
-/-- info: 'Consensus.Layers.Simplex.live' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'Consensus.Layers.Simplex.live' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
 #guard_msgs in #print axioms Consensus.Layers.Simplex.live
 
-/-- info: 'Consensus.Layers.Simplex.claim' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'Consensus.Layers.Simplex.claim' depends on axioms: [propext, Classical.choice,
+Quot.sound] -/
 #guard_msgs in #print axioms Consensus.Layers.Simplex.claim
 end

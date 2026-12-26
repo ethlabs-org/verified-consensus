@@ -2,6 +2,7 @@ module
 public import ConsensusLeanTest.Layers.Combined.TodayLocksGlue
 public import ConsensusLeanTest.Layers.Combined.TodayObligations
 public import ConsensusLeanTest.Layers.Framed.Glue
+public import ConsensusLeanTest.Layers.TwoProposers.Obligations
 
 public section
 
@@ -9,10 +10,10 @@ public section
 
 namespace Consensus.Layers.Today
 
-open Chain Framed Paper FastLocks GiveUp
+open Chain Framed Paper FastLocks GiveUp TwoProposers
 
 theorem claims (w : LimitsWork) (h : ChainWorks) (f : FastWorks) (ha : AddsUpWithin)
-    (hn : NumbersCount) (hl : SlowLocks) (hF : SlowFair) (ho : OneProposal) (hg : GivingUpLowers)
+    (hn : NumbersCount) (hl : SlowLocks) (hF : SlowFair) (ho : TwoProposals) (hg : GivingUpLowers)
     (hk : GivingUpKeeps) {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {k c : Nat} :
     Claims V B k c := by
   intro committee rank r g justified K honest R

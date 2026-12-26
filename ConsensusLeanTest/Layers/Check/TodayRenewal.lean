@@ -106,9 +106,8 @@ def tab : Tab Blk where
     | _ => some x3
   root _ _ := g
   chains s v X := match X with
-    | g => true | x => if v = 3 then 4 ≤ s else 1 ≤ s | y => if v = 3 then 1 ≤ s else 4 ≤ s | x2 => 7 ≤ s | x3 => 10 ≤ s
-  just s _ := match s with
-    | 0 => none | 1 | 2 | 3 | 4 | 5 | 6 => some (1, g) | 7 | 8 | 9 => some (2, x) | _ => some (3, x2)
+    | g => true | x => if v = 3 then 8 ≤ s else 2 ≤ s | y => if v = 3 then 2 ≤ s else 7 ≤ s | x2 => 14 ≤ s | x3 => 20 ≤ s
+  just s _ := if s < 2 then none else if s < 14 then some (1, g) else if s < 20 then some (2, x) else some (3, x2)
   got s v := match s with
     | 1 => if v = 3 then some (y, g) else some (x, g)
     | 7 => some (x2, x)
@@ -138,6 +137,21 @@ def tab : Tab Blk where
     | 4 => five g g g g y X
     | 5 => five g g g g y X
     | 6 => five g g g g g X
+    | 7 => five g x x2 x2 g X
+    | 8 => five g x x2 x2 g X
+    | 9 => five g x x2 x3 g X
+    | 10 => five g x x2 x3 g X
+    | 11 => five g x x2 x3 g X
+    | 12 => five g x x2 x3 g X
+    | _ => five g x x2 x3 g X
+  trim s v X := match s with
+    | 0 => if v = 3 then five g g g g y X else five g x x x g X
+    | 1 => if v = 3 then five g g g g y X else five g x x x g X
+    | 2 => if v = 3 then five g g g g y X else five g x x x y X
+    | 3 => five g x x x y X
+    | 4 => five g x x x y X
+    | 5 => five g x x x y X
+    | 6 => five g x x2 x2 g X
     | 7 => five g x x2 x2 g X
     | 8 => five g x x2 x2 g X
     | 9 => five g x x2 x3 g X
@@ -206,6 +220,7 @@ theorem checks : tab.Checks where
     simp only [tab, decide_eq_true_eq] at hh ⊢
     revert hh; cases b <;> rintro (⟨h1, rfl, -⟩ | ⟨h1, rfl, -⟩ | ⟨h1, rfl, -⟩) <;> revert h1 <;> decide
   slots := by decide +kernel
+  voted := by decide +kernel
   known := by decide +kernel
   starts := by decide +kernel
   listed := by decide +kernel
@@ -217,15 +232,15 @@ theorem offend : 3 * {v | tab.record.Offends v}.ncard < Nat.card N4 := by
     Set.eq_empty_iff_forall_notMem.2 fun v ⟨_, _, _, _, _, _, h1, _⟩ => Bool.false_ne_true h1
   rw [h, Set.ncard_empty]; simp
 
-theorem good {s : Nat} (hs : 4 ≤ s) : tab.run.Good tab.P.size s := by
-  refine Tab.good ?_
+theorem good {s : Nat} (hs : 4 ≤ s) : tab.run.Good tab.P.toCount s := by
+  refine Tab.good checks ?_
   have h : ∀ q ≤ tab.N, 4 ≤ q → tab.GoodAt q (min (q + 1) tab.N) := by decide +kernel
   have := h (tab.ix s) (min_le_right _ _) (by change 4 ≤ min s 13; omega)
   rwa [show min (tab.ix s + 1) tab.N = tab.ix (s + 1) by change min (min s 13 + 1) 13 = min (s + 1) 13; omega] at this
 
 /-- In slot 8 every node holds a lock on `x2`. -/
 theorem lock_x2 {u : N4} (hu : u ≠ 0) : ∃ X ∈ tab.P.holds tab.run u 8, x2 ≤ X := by
-  rcases (start_ok checks hu 8).1 with h | ⟨_, ⟨L, hL, rfl⟩, h⟩
+  rcases (start_ok checks hu 8 (t := 37) rfl).1 with h | ⟨_, ⟨L, hL, rfl⟩, h⟩
   · exact absurd h (by revert u; decide +kernel)
   · refine ⟨L.block, ⟨L, hL, rfl⟩, ?_⟩
     have e : ∀ u : N4, u ≠ 0 → tab.start (tab.ix 8) u = x2 := by decide +kernel
@@ -236,7 +251,7 @@ theorem renewed : Renewed tab.record tab.K tab.P tab.run {v | v ≠ 0} 2 4 2 8 w
   good _ h _ := good h
   stayed _ _ _ hv _ _ _ := hv
   fresh := by
-    intro v s b hb h X hh u hu hX
+    intro v t b hb h X hh u hu hX
     have hX : tab.leaving b u h X = true := hX
     simp only [tab, decide_eq_true_eq] at hX
     obtain ⟨rfl, rfl⟩ : b = x3 ∧ X = x2 := by
@@ -244,9 +259,9 @@ theorem renewed : Renewed tab.record tab.K tab.P tab.run {v | v ≠ 0} 2 4 2 8 w
       · omega
       · omega
       · exact ⟨h1, h2⟩
-    have hs : 10 ≤ tab.ix s := of_decide_eq_true hb
-    have : tab.ix s ≤ s := min_le_left _ _
-    exact ⟨8, by omega, by omega, Or.inl (lock_x2 hu)⟩
+    have hs : 20 ≤ tab.jx (t / 2) := of_decide_eq_true hb
+    have : tab.jx (t / 2) ≤ t / 2 := min_le_left _ _
+    exact ⟨34, by omega, by omega, Or.inl ⟨by omega, lock_x2 hu⟩⟩
   raised := let ⟨X, hX, h⟩ := lock_x2 (u := 1) (by decide); ⟨1, X, hX, (by decide : 2 < tab.height x2).trans_le (checks.fixed.2.2.2.2.2.2.1 _ _ h)⟩
 
 end Third

@@ -4,6 +4,7 @@ public import ConsensusLeanTest.Layers.Combined.TodayLocks
 public import ConsensusLeanTest.Layers.Framed.Level
 public import ConsensusLeanTest.Layers.Node.KeeperWith
 public import ConsensusLeanTest.Layers.Node.Machine
+public import ConsensusLeanTest.Layers.TwoProposers.Ballot
 
 @[expose] public section
 
@@ -13,8 +14,8 @@ Nodes with messages and blocks, today's locks, limits from finality, and today's
 given no limits. It reads them off the blocks that it has, each time that it proposes, votes or
 counts. Votes are counted by number.
 
-Left out: optimistic locks, weights, and that a voter walks only over blocks that it had early
-enough or that a proposal brought. -/
+Left out: optimistic locks, weights, that a node may vote early for a proposal, and that a voter
+walks only over blocks that it had early enough or that a proposal brought. -/
 
 namespace Consensus.Layers.TodayNode
 
@@ -59,13 +60,9 @@ noncomputable def learn (x : Text V B) (K : Known B) (b : B) : Known B :=
 
 /-! ## A node -/
 
-/-- A proposal also says for which of its votes the proposer has the block. -/
-structure Offer (V B : Type) extends Proposal V B where
-  backed : Votes V B
-
 inductive Msg (V B : Type) where
   | vote (s : Nat) (x : V) (X : B)
-  | offer (s : Nat) (Q : Offer V B)
+  | offer (s : Nat) (Q : Proposal V B)
 
 /-- The parts of the level. -/
 structure Parts (V B : Type) where
@@ -77,12 +74,12 @@ structure State (P : Parts V B) where
   /-- The votes of the current slot and of the last, each with its delay after the slot's start. -/
   current : Set ((V × B) × Nat)
   last : Set ((V × B) × Nat)
-  offers : Set (Offer V B)
+  offers : Set (Proposal V B)
   /-- The node has been awake since this time. -/
   since : Nat
   result : Option B
   /-- The votes of the last slot that it uses in the current one. -/
-  used : Ballots V B
+  used : Look V B
   locks : P.keeper.State
   /-- Its blocks, and what it knows of finality from them. -/
   known : Known B
@@ -98,9 +95,10 @@ def limits : Limits B := n.known.limits P.text.record
 
 /-- The votes of the last slot, `s`, that the node had after `d` delays, and those of them whose
 block it had by then too. -/
-def had (s d : Nat) : Ballots V B where
+def had (s d : Nat) : Look V B where
   all := by' n.last d
-  backed := {x ∈ by' n.last d | x.2 ∈ n.known.chains ∧ n.came x.2 ≤ 4 * s + d}
+  resolved := {x ∈ by' n.last d | x.2 ∈ n.known.chains ∧ n.came x.2 ≤ 4 * s + d}
+  time := 4 * s + d
 
 def turn : State P := { n with last := n.current, current := ∅, offers := ∅ }
 
@@ -118,25 +116,24 @@ def hear (s d : Nat) (M : Set (Msg V B)) : State P :=
     offers := n.offers ∪ {Q | .offer s Q ∈ M} }
 
 /-- The proposals that count: the node has their block. -/
-def open' : Set (Offer V B) := {Q ∈ n.offers | Q.block ∈ n.known.chains}
+def open' : Set (Proposal V B) := {Q ∈ n.offers | Q.block ∈ n.known.chains}
 
 /-- **The votes of slot `s` that the node uses in slot `s + 1`**: those that it had after 3 delays,
 and those that the only proposal lists, if it has the vote or has seen two others of its sender. A
 listed vote supports a block only if the proposer had the block and the node has it too. -/
-def view (s : Nat) : Ballots V B :=
-  let taken := {x | ∃ Q, n.open' = {Q} ∧ x ∈ Q.votes ∧
+def view (s : Nat) : Look V B :=
+  let taken := {x | ∃ Q, n.open' = {Q} ∧ x ∈ Q.votes.all ∧
     (x ∈ by' n.last 5 ∨ x.1 ∈ votedTwice (by' n.last 5))}
   { all := (n.had s 3).all ∪ taken
-    backed := (n.had s 3).backed ∪
-      {x ∈ taken | ∃ Q, n.open' = {Q} ∧ x ∈ Q.backed ∧ x.2 ∈ n.known.chains} }
+    resolved := (n.had s 3).resolved ∪
+      {x ∈ taken | ∃ Q, n.open' = {Q} ∧ x ∈ Q.votes.resolved ∧ x.2 ∈ n.known.chains}
+    time := 4 * s + 5 }
 
 /-- **The head** for these votes, from the highest of these locks: today's walk inside the limits.
 Who voted twice counts for every block. -/
-def IsHead (locks : Set B) (S : Ballots V B) (H : B) : Prop :=
+def IsHead (s : Nat) (locks : Set B) (S : Look V B) (H : B) : Prop :=
   let l := n.limits
-  let score := fun C => (votedTwice S.all ∪ support S.backed S.all C).ncard
-  (⟨l.cross, l.stop, fun C => (heard S.all).ncard < 2 * score C, score, P.text.rank⟩ :
-    Guide B).IsEnd (insert l.root locks) H
+  (byScore (fun _ A => A.ncard) P.text.rank l.cross l.stop s S).IsEnd (insert l.root locks) H
 
 /-- Before it votes in slot `s + 1`, the node settles its votes and moves its locks, for good. -/
 def settle (s : Nat) : State P :=
@@ -146,7 +143,7 @@ open Classical in
 /-- **The count of slot `j`**: the highest block at or above the root with a majority, or the root.
 Support must have come within 2 delays, with its block, and all votes heard within 6 count. -/
 noncomputable def count (j : Nat) : State P :=
-  let early := (n.had j 2).backed
+  let early := (n.had j 2).resolved
   let all := (n.had j 6).all
   let found := {C | C ≤ n.limits.root ∨ ∃ D, C ≤ D ∧ n.limits.root ≤ D ∧
     Majority (fun _ A => A.ncard) j early all D}
@@ -157,7 +154,7 @@ noncomputable def count (j : Nat) : State P :=
 
 /-- **A restart** loses the votes and the results. It keeps the blocks and the locks. -/
 def wake (t : Nat) : State P :=
-  ⟨∅, ∅, ∅, t, none, ⟨∅, ∅⟩, P.keeper.restart n.locks, n.known, n.came⟩
+  ⟨∅, ∅, ∅, t, none, full ∅ t, P.keeper.restart n.locks, n.known, n.came⟩
 
 open Classical in
 /-- **What a node does at time `t`.** One delay into a slot it settles, and another delay later it
@@ -170,15 +167,15 @@ noncomputable def act (t : Nat) (bs : List B) (M : Set (Msg V B)) : State P :=
     else if t % 4 = 2 then n.count (t / 4 - 1) else n
   else n
 
-/-- **Voting** in slot `s + 1`, once it has settled: for the only proposal if it sits on the head,
-and else for the head. -/
-def MayVote (v : V) (s : Nat) (X : B) : Prop := ∃ H, n.IsHead (P.keeper.binds n.locks s) n.used H ∧
-  oneProposal.picks (s + 1) v (Offer.toProposal '' n.open') H X
+/-- **Voting** in slot `s + 1`, once it has settled: for a proposal that sits on the head, and for
+the head if there is none. -/
+def MayVote (v : V) (s : Nat) (X : B) : Prop :=
+  ∃ H, n.IsHead s (P.keeper.binds n.locks s) n.used H ∧ twoProposals.picks (s + 1) v (n.open') H X
 
 /-- **Proposing** in slot `s + 1`, with all votes that it has. Its locks move only for this. -/
-def MayPropose (s : Nat) (Q : Offer V B) : Prop :=
-  Q.votes = (n.had s 4).all ∧ Q.backed = (n.had s 4).backed ∧ Q.parent < Q.block ∧
-    n.IsHead (P.keeper.binds (P.keeper.move n.locks n.limits s (n.had s 4)) s) (n.had s 4) Q.parent
+def MayPropose (s : Nat) (Q : Proposal V B) : Prop :=
+  Q.votes = n.had s 4 ∧ Q.parent < Q.block ∧ let locks := P.keeper.move n.locks n.limits s Q.votes
+    n.IsHead s (P.keeper.binds locks s) Q.votes Q.parent
 
 /-- **Confirming**, after the count of slot `s`: what the result extends and no lock is against. -/
 def Confirms (s : Nat) (C : B) : Prop :=
@@ -204,7 +201,7 @@ structure Run (P : Parts V B) where
   voters : Nat → Set V
   others : Nat → Set V
   vote : Nat → V → B
-  leaders : Nat → Set (V × Offer V B)
+  leaders : Nat → Set (V × Proposal V B)
   /-- The votes for finality that a node signs at a time. -/
   signs : V → Nat → Set (Nat × B)
   /-- **The network**: the blocks, in their order, and the messages that reach a node at a time. -/
@@ -220,7 +217,7 @@ variable {P : Parts V B} (r : Run P)
 def awake (s : Nat) : Set V := {v | ∀ t, 4 * s ≤ t → t ≤ 4 * s + 6 → r.up v t}
 
 /-- A node that has nothing but genesis. -/
-def fresh : State P := ⟨∅, ∅, ∅, 0, none, ⟨∅, ∅⟩, P.keeper.init, ⟨{⊥}, ⊥, none⟩, fun _ => 0⟩
+def fresh : State P := ⟨∅, ∅, ∅, 0, none, full ∅ 0, P.keeper.init, ⟨{⊥}, ⊥, none⟩, fun _ => 0⟩
 
 /-- **The rules**, first those that each node follows itself. -/
 structure Follows : Prop where
@@ -248,25 +245,36 @@ structure Follows : Prop where
 
 /-- The votes of slot `s` that node `v` had after `d` delays, for `d` up to 6: they are read off
 its state at the end of these delays. -/
-def got (v : V) (s d : Nat) : Ballots V B :=
+def got (v : V) (s d : Nat) : Look V B :=
   let n := r.state v (4 * s + d)
-  if d < 4 then
-    ⟨by' n.current d, {x ∈ by' n.current d | x.2 ∈ n.known.chains}⟩ else n.had s d
+  if d < 4 then ⟨by' n.current d, {x ∈ by' n.current d | x.2 ∈ n.known.chains}, 4 * s + d⟩
+  else n.had s d
 
-/-- **A slot on time.** The votes arrive, with their blocks. -/
+/-- **A slot on time.** -/
 structure OnTime (s : Nat) : Prop where
-  votes : ∀ x ∈ r.voters s, ∀ v ∈ r.awake s, (x, r.vote s x) ∈ (r.got v s 2).backed
+  /-- The votes arrive. -/
+  votes : ∀ x ∈ r.voters s, ∀ v ∈ r.awake s, (x, r.vote s x) ∈ (r.got v s 2).all
+  /-- And so do their blocks, unless the node's root is against them. -/
+  blocks : ∀ x ∈ r.voters s, ∀ v ∈ r.awake s, let K := (r.state v (4 * s + 2)).known
+    K.root ≤ r.vote s x → r.vote s x ∈ K.chains
   majority : (r.others s).ncard < (r.voters s).ncard
 
-/-- **A good slot**, from its votes to its count. -/
+/-- **A good slot**, from its votes to its count. No node need get a block that its root is
+against, so a slot can be good although a node lacks an old side branch, or has a root that
+conflicts with that of another node. -/
 structure Good (s : Nat) : Prop extends r.OnTime s where
-  /-- What one node has, all have a delay later: blocks, and votes or two others of the sender. -/
-  blocks : ∀ v ∈ r.awake s, ∀ w ∈ r.awake s, ∀ d, 2 ≤ d → d ≤ 5 →
-    (r.state v (4 * s + d)).known.chains ⊆ (r.state w (4 * s + d + 1)).known.chains
+  /-- The blocks that one awake node has, all have a delay later, unless their root is against
+  it. -/
+  relayed : ∀ v ∈ r.awake s, ∀ w ∈ r.awake s, ∀ d, 2 ≤ d → d ≤ 5 →
+    ∀ b ∈ (r.state v (4 * s + d)).known.chains, let K := (r.state w (4 * s + d + 1)).known
+      K.root ≤ b → b ∈ K.chains
+  /-- And votes, or two others of the same sender. -/
   relay : ∀ v ∈ r.awake s, ∀ w ∈ r.awake s, ∀ d, 2 ≤ d → d ≤ 5 →
     Backed (r.got v s d).all (r.got w s (d + 1)).all
-  proposals : ∀ x ∈ r.leaders (s + 1), ∀ v ∈ r.awake s,
-    x.2 ∈ (r.state v (4 * (s + 1) + 1)).open'
+  /-- The next slot's honest proposals are there within a delay, unless the node's root is against
+  their block. -/
+  proposals : ∀ x ∈ r.leaders (s + 1), ∀ v ∈ r.awake s, let n := r.state v (4 * (s + 1) + 1)
+    n.known.root ≤ x.2.block → x.2 ∈ n.open'
 
 /-- The outcome. -/
 def outcome : Outcome V B where
@@ -276,10 +284,10 @@ def outcome : Outcome V B where
   voters := r.voters
   vote := r.vote
   confirms v s C := v ∈ r.awake s ∧ (r.state v (4 * s + 6)).Confirms s C
-  onlyLeader s p Q := ∃ Q', Q'.toProposal = Q ∧ r.leaders (s + 1) = {(p, Q')} ∧
-    ∀ v ∈ r.awake s, (r.state v (4 * (s + 1) + 1)).open' ⊆ {Q'}
+  onlyLeader s p Q := r.leaders (s + 1) = {(p, Q)} ∧
+    ∀ v ∈ r.awake s, (r.state v (4 * (s + 1) + 1)).open' ⊆ {Q}
   hasHead v s := v ∈ r.awake s → ∃ H, let n := r.state v (4 * (s + 1) + 1)
-    n.IsHead (P.keeper.binds n.locks s) n.used H
+    n.IsHead s (P.keeper.binds n.locks s) n.used H
 
 /-- **Finality never leaves the confirmed chain**, on any chain that a node has, also through an
 outage, and after it as long as the slots are good. -/

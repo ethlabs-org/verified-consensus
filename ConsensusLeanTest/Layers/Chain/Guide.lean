@@ -48,25 +48,25 @@ end Guide
 
 /-- What counts for `C` as a head: its supporters, and all who voted twice. So two conflicting
 blocks can both have more than half. -/
-def score (size : Nat → Set V → Nat) (s : Nat) (votes : Votes V B) (C : B) : Nat :=
-  size s (votedTwice votes ∪ support votes votes C)
+def score (size : Nat → Set V → Nat) (s : Nat) (S : Look V B) (C : B) : Nat :=
+  size s (votedTwice S.all ∪ support S.resolved S.all C)
 
 /-- **Today's walk** for given votes of slot `s`: enough is more than half of those heard from. -/
 def byScore (size : Nat → Set V → Nat) (rank : B → Nat) (cross stop : Set B) (s : Nat)
-    (votes : Votes V B) : Guide B :=
-  ⟨cross, stop, fun D => size s (heard votes) < 2 * score size s votes D, score size s votes, rank⟩
+    (S : Look V B) : Guide B :=
+  ⟨cross, stop, fun D => size s (heard S.all) < 2 * score size s S D, score size s S, rank⟩
 
 /-- **The walk of the simple head**: who voted twice counts for no block, and the walk may cross all
 blocks and stop anywhere. -/
-def bySupport (size : Nat → Set V → Nat) (rank : B → Nat) (s : Nat) (votes : Votes V B) : Guide B :=
-  ⟨Set.univ, Set.univ, Majority size s votes votes, fun C => size s (support votes votes C), rank⟩
+def bySupport (size : Nat → Set V → Nat) (rank : B → Nat) (s : Nat) (S : Look V B) : Guide B :=
+  ⟨Set.univ, Set.univ, Majority size s S.resolved S.all,
+    fun C => size s (support S.resolved S.all C), rank⟩
 
-/-- What is assumed of the blocks that a node has: they are finitely many, and with each vote that
-the node counts, it has the block voted for and all blocks below that. -/
-structure Knows (r : Run V B) (b : Ballot V B) (known : V → Nat → Set B) : Prop where
-  finite : ∀ v s, (known v s).Finite
-  below : ∀ v s, ∀ b ∈ known v s, ∀ a ≤ b, a ∈ known v s
-  voted : ∀ v s x X, (x, X) ∈ r.knownVotes b v s → X ∈ known v (s + 1)
+/-- What is assumed of the blocks that a node has: they are finitely many, and with each block it
+has all blocks below. -/
+structure Knows (has : V → Nat → Set B) : Prop where
+  finite : ∀ v t, (has v t).Finite
+  below : ∀ v t, ∀ b ∈ has v t, ∀ a ≤ b, a ∈ has v t
 
 end Consensus.Layers.Chain
 end

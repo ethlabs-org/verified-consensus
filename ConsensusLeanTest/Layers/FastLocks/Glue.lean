@@ -22,10 +22,11 @@ variable {V B : Type} [Finite V] [PartialOrder B] [OrderBot B]
 fast locks within `k` slots. All levels with fast locks get their claims from here. -/
 theorem FastWorks.claims (f : FastWorks) (h : ChainWorks) (hl : SlowLocks) (hf : SlowFair)
     {size : Nat → Set V → Nat} {b : Ballot V B} {committee : Nat → Set V}
-    {last : Nat → Set (Lock B) → Nat} {k : Nat} {moves : V → Nat → Votes V B → Lock B → Lock B}
+    {last : Nat → Set (Lock B) → Nat} {k : Nat} {moves : V → Nat → Look V B → Lock B → Lock B}
     (hc : Counts size) (hlast : ∀ j H, last j H ≤ j + k) (hb : Balloting b)
     (hs : ∀ s, b.Smooth s) (r : Run V B) :
-    let Λ : Locks V B := ⟨(slowLocks k).and (fastLocks size committee last), moves⟩
+    let Λ : Locks V B := 
+      { writes := (slowLocks k).and (fastLocks size committee last), moves := moves }
     let P := simple size Λ b
     let few := ∀ s, 2 * size s (r.others s) < size s (committee s)
     Λ.Lowers → (few → r.Follows P → Λ.Keeps r P) → r.Follows P →

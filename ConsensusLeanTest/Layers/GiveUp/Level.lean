@@ -18,7 +18,7 @@ opposes it. -/
 noncomputable def goldilocks (k c : Nat) (committee : Nat → Set V) : Parts V B :=
   let count := fun (_ : Nat) (A : Set V) => A.ncard
   let locks := (slowLocks k).and (fastLocks count committee fun j _ => j + c)
-  simple count ⟨locks, fun _ => givingUp count committee⟩ oneProposal
+  simple count { writes := locks, moves := fun _ => givingUp count committee } oneProposal
 
 /-- **What is claimed**: the same as with fast locks that stay. -/
 def Claims (k c : Nat) : Prop := ∀ (committee : Nat → Set V) (r : Run V B),
@@ -35,20 +35,21 @@ slot that a slow lock from before slot `k + 1` can bind in both protocols. -/
 def NotFaster : Prop := ∀ k c, 2 ≤ k → ∃ (V B : Type) (_ : Finite V) (_ : PartialOrder B)
   (_ : OrderBot B) (committee : Nat → Set V) (r : Run V B),
     r.Follows (goldilocks V B k c committee) ∧ r.Follows (FastLocks.goldilocks V B k c committee) ∧
-      (∀ s > k, r.Good (goldilocks V B k c committee).size s) ∧
+      (∀ s > k, r.Good (goldilocks V B k c committee).toCount s) ∧
       (∀ s, 2 * (r.others s).ncard < (committee s).ncard) ∧
       ∃ v ∈ r.voters (2 * k), ∃ w ∈ r.voters (2 * k),
         ¬ OneChain (r.vote (2 * k) v) (r.vote (2 * k) w)
 
 /-- **They do if everybody takes a side.** If all members of the committee are heard, and nobody
 votes for a common ancestor of `C` and `D`, then `C` and `D` cannot both be tolerated unless they
-are on one chain. So of two camps with conflicting locks, one gives up at the first good slot. A
-member that is silent or votes for a common ancestor can keep both alive, as in `NotFaster`. -/
+are on one chain. All votes must be resolved. So of two camps with conflicting locks, one gives up
+at the first good slot. A member that is silent or votes for a common ancestor can keep both alive,
+as in `NotFaster`. -/
 def FasterIfAllTakeSides : Prop := ∀ (V B : Type) [Finite V] [PartialOrder B] (committee : Set V)
-  (votes : Votes V B) (C D : B), Tree B → committee ⊆ heard votes →
-    (∀ v X, (v, X) ∈ votes → ¬ (X ≤ C ∧ X ≤ D)) →
-      Tolerated (fun _ A => A.ncard) (fun _ => committee) 0 votes C →
-        Tolerated (fun _ A => A.ncard) (fun _ => committee) 0 votes D → OneChain C D
+  (S : Look V B) (C D : B), Tree B → S.resolved = S.all → committee ⊆ heard S.all →
+    (∀ v X, (v, X) ∈ S.all → ¬ (X ≤ C ∧ X ≤ D)) →
+      Tolerated (fun _ A => A.ncard) (fun _ => committee) 0 S C →
+        Tolerated (fun _ A => A.ncard) (fun _ => committee) 0 S D → OneChain C D
 
 end Consensus.Layers.GiveUp
 end

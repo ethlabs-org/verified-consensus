@@ -38,7 +38,8 @@ def parts : Chain.Parts V B where
   toCount := byMajority P.size
   ballot := P.ballot
   binds _ v s votes := P.keeper.binds (r.state v s) s votes
-  holds _ v s := P.keeper.binds (r.state v s) s ∅
+  vetoes _ v s := P.keeper.binds (r.state v (s + 1)) s (r.used P.ballot v s)
+  holds _ v s := P.keeper.binds (r.state v s) s (full ∅ (4 * s + 2))
 
 /-- **The rules**: those of the chain, with the locks that the keeper holds, and the steps of the
 keeper. -/
@@ -54,16 +55,7 @@ structure Follows : Prop where
   sleeps : ∀ s, ∀ v ∉ r.awake s, v ∉ r.restarts s → r.state v (s + 1) = r.state v s
 
 /-- The outcome. A node confirms with the locks that it has after its count of the slot. -/
-def outcome : Outcome V B where
-  good := r.Good P.size
-  onTime := r.OnTime P.size
-  awake := r.awake
-  voters := r.voters
-  vote := r.vote
-  confirms v s C := (∃ R, r.result v s = some R ∧ C ≤ R) ∧
-    ∀ X ∈ P.keeper.binds (r.state v (s + 1)) s (r.used P.ballot v s), OneChain C X
-  onlyLeader := r.OnlyLeader
-  hasHead v s := ∀ votes, ∃ H, r.toRun.Head r.parts v s votes H
+def outcome : Outcome V B := r.toRun.outcome r.parts
 
 end Run
 

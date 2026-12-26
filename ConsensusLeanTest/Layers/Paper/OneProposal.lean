@@ -13,7 +13,7 @@ variable {V B : Type}
 there. It votes for the proposal if this sits on its head, and else for its head. A proposer builds
 on its head. -/
 def oneProposal : Ballot V B where
-  takes _ _ S := {x | ∃ Q, S = {Q} ∧ x ∈ Q.votes}
+  takes _ _ S := {Q | S = {Q}}
   builds _ _ H X := X = H
   picks _ _ S H X := (∃ Q, S = {Q} ∧ Q.parent = H ∧ X = Q.block) ∨
     (∀ Q, S = {Q} → Q.parent ≠ H) ∧ X = H

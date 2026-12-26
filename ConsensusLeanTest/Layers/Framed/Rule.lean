@@ -51,33 +51,38 @@ def Known.limits (K : Known B) (f : Record V B) : Limits B where
 
 /-! ## The parts of the chain that change -/
 
-variable [OrderBot B] (size : Nat → Set V → Nat) (rank : B → Nat) (Φ : V → Nat → Limits B)
+variable [OrderBot B] (size : Nat → Set V → Nat) (rank : B → Nat)
+  (Φ : V → (time : Nat) → Limits B)
 
-/-- **Counting inside limits.** The votes of slot `s` are counted and used in slot `s + 1`, so the
-limits are those of that slot.
+/-- **Counting inside limits.** A node reads its limits anew each time it acts: when it proposes,
+when it votes, and when it counts slot `s`, 6 delays after its start.
 * **The result** is the highest block at or above the root that has a majority, or the root itself
 if there is none.
 * **The head** is found by today's walk, from the highest lock or the root, over blocks that may be
 crossed. It goes on without a majority until it may stop. -/
 def byWalkIn : Count V B where
   size := size
-  finds v s early all := {C | C ≤ (Φ v (s + 1)).root ∨
-    ∃ D, C ≤ D ∧ (Φ v (s + 1)).root ≤ D ∧ Majority size s early all D}
-  heads v s locks votes := {H | (byScore size rank (Φ v (s + 1)).cross (Φ v (s + 1)).stop s
-    votes).IsEnd (insert (Φ v (s + 1)).root locks) H}
+  finds v s early all := {C | C ≤ (Φ v (4 * s + 6)).root ∨
+    ∃ D, C ≤ D ∧ (Φ v (4 * s + 6)).root ≤ D ∧ Majority size s early all D}
+  heads v s locks S := {H | (byScore size rank (Φ v S.time).cross (Φ v S.time).stop s S).IsEnd
+    (insert (Φ v S.time).root locks) H}
+  root v t := (Φ v t).root
 
 open Classical in
-/-- **Locks move back** to the highest block that may be crossed, after any other move that they
-make, or to the root if there is none. A lock that the root has passed binds nothing any more. It
-gets another name, so that no rule counts it. The locks may be of any rules. -/
+/-- **A lock inside limits**: `L'` is where lock `L` would be without them. It goes to the highest
+block up to there that may be crossed, or to the root if there is none. A lock that the root has
+passed binds nothing any more. It gets another name, so that no rule counts it. -/
+noncomputable def Limits.pull (l : Limits B) (L L' : Lock B) : Lock B where
+  kind := if l.root ≤ L.block then L'.kind else "passed"
+  block := highestUpTo (fun C => C ∈ l.cross ∧ C ≤ L'.block ∨ C ≤ l.root) L.block
+  last := L'.last
+
+/-- **Locks inside limits**, for locks of any rules: when a node votes, its locks move back after
+any other move that they make, and again when it counts. -/
 noncomputable def _root_.Consensus.Layers.Chain.Locks.within (Λ : Locks V B) : Locks V B where
   writes := Λ.writes
-  moves v s votes L :=
-    let l := Φ v (s + 1)
-    let L' := Λ.moves v s votes L
-    { kind := if l.root ≤ L.block then L'.kind else "passed"
-      block := highestUpTo (fun C => C ∈ l.cross ∧ C ≤ L'.block ∨ C ≤ l.root) L.block
-      last := L'.last }
+  moves v s S L := (Φ v S.time).pull L (Λ.moves v s S L)
+  trims v s L := (Φ v (4 * s + 6)).pull L (Λ.trims v s L)
 
 end Consensus.Layers.Framed
 end

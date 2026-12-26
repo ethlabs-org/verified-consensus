@@ -1,6 +1,7 @@
 module
 public import ConsensusLeanTest.Layers.Check.Move
 public import ConsensusLeanTest.Layers.Combined.TodayObligations
+public import ConsensusLeanTest.Layers.Check.Chain
 import Mathlib.Data.Fintype.Card
 import Mathlib.Data.Set.Card
 
@@ -10,7 +11,11 @@ import Mathlib.Data.Set.Card
 
 Not part of the design and not measured. A run with four validators is given by finite tables, and
 `Tab.runs` turns checks that Lean can compute into the rules. Validator 0 is faulty, the others are
-always awake. All tables are constant from slot `N` on. -/
+always awake. All tables are constant from slot `N` on.
+
+What a node knows changes twice in a slot, so there are two rows for it: row `2 * s` is for the
+first two delays of slot `s`, and row `2 * s + 1` for the last two. A node uses the votes of slot
+`q` with the blocks of row `2 * q + 1`, votes in row `2 * q + 2` and counts in row `2 * q + 3`. -/
 
 set_option linter.style.longLine false
 set_option linter.unusedSectionVars false
@@ -23,7 +28,7 @@ open Chain Finality Framed Relation
 
 abbrev N4 := Fin 4
 
-/-- The tables. The first number is a slot. -/
+/-- The tables. The first number is a slot, or a row in `root`, `chains` and `just`. -/
 structure Tab (B : Type) where
   N : Nat
   vote : Nat → N4 → B
@@ -40,6 +45,8 @@ structure Tab (B : Type) where
   /-- With the votes of a slot: where giving up and the limits move a lock, and the walk. -/
   give : Nat → N4 → B → B
   move : Nat → N4 → B → B
+  /-- Where the limits move a lock when the node counts the slot. -/
+  trim : Nat → N4 → B → B
   start : Nat → N4 → B
   mid : Nat → N4 → B
   head : Nat → N4 → B
@@ -48,7 +55,7 @@ structure Tab (B : Type) where
   justified : B → Option (Nat × B)
   leaving : B → N4 → Nat → B → Bool
   finalizing : B → N4 → Nat → B → Bool
-  /-- The slot in which a vote to leave a height was cast. -/
+  /-- The slot, 2 delays into which a vote to leave a height was cast. -/
   cast : N4 → Nat → B → Nat
   rank : B → Nat
 
@@ -56,6 +63,8 @@ namespace Tab
 variable {B : Type} [PartialOrder B] [OrderBot B] [Fintype B] [DecidableEq B] [DecidableRel (α := B) (· ≤ ·)] (T : Tab B)
 
 abbrev ix (s : Nat) : Nat := min s T.N
+/-- The row, capped. -/
+abbrev jx (h : Nat) : Nat := min h (2 * T.N + 1)
 noncomputable abbrev count (_ : Nat) (A : Set N4) : Nat := A.ncard
 def V (v : N4) (s : Nat) : Votes N4 B := {x | T.sees (T.ix s) v x.1 x.2 = true}
 
@@ -65,9 +74,11 @@ def run : Run N4 B where
   awake _ := {v | v ≠ 0}
   vote s v := T.vote (T.ix s) v
   seen v s _ := T.V v s
+  has v t := {b | T.chains (T.jx (t / 2)) v b = true}
+  early _ := ∅
   result v s := if v = 0 then none else some (T.res (T.ix s) v)
-  received s v := {Q | ∃ b p, T.got (T.ix s) v = some (b, p) ∧ Q = ⟨b, p, T.V 1 (s - 1)⟩}
-  leaders s := {x | T.leads (T.ix s) = true ∧ ∃ b p, T.got (T.ix s) 1 = some (b, p) ∧ x = (1, ⟨b, p, T.V 1 (s - 1)⟩)}
+  received s v := {Q | ∃ b p, T.got (T.ix s) v = some (b, p) ∧ Q = ⟨b, p, full (T.V 1 (s - 1)) (4 * (s - 1) + 4)⟩}
+  leaders s := {x | T.leads (T.ix s) = true ∧ ∃ b p, T.got (T.ix s) 1 = some (b, p) ∧ x = (1, ⟨b, p, full (T.V 1 (s - 1)) (4 * (s - 1) + 4)⟩)}
 
 def record : Record N4 B where
   height := T.height
@@ -75,11 +86,11 @@ def record : Record N4 B where
   leaving b := {x | T.leaving b x.1 x.2.1 x.2.2 = true}
   finalizing b := {x | T.finalizing b x.1 x.2.1 x.2.2 = true}
 
-def K (v : N4) (s : Nat) : Known B := ⟨{b | T.chains (T.ix s) v b = true}, T.root (T.ix s) v, T.just (T.ix s) v⟩
-def L (v : N4) (s : Nat) : Limits B := (T.K v s).limits T.record
+def K (v : N4) (t : Nat) : Known B := ⟨{b | T.chains (T.jx (t / 2)) v b = true}, T.root (T.jx (t / 2)) v, T.just (T.jx (t / 2)) v⟩
+def L (v : N4) (t : Nat) : Limits B := (T.K v t).limits T.record
 abbrev com (_ : Nat) : Set N4 := Set.univ
-noncomputable abbrev P : Parts N4 B := goldilocks 2 2 com T.rank fun v s => (T.K v s).limits T.record
-noncomputable abbrev Λ : Locks N4 B := (locks count com 2 2).within fun v s => (T.K v s).limits T.record
+noncomputable abbrev P : Parts N4 B := goldilocks 2 2 com T.rank fun v t => (T.K v t).limits T.record
+noncomputable abbrev Λ : Locks N4 B := (locks count com 2 2).within fun v t => (T.K v t).limits T.record
 
 /-! ### What can be computed -/
 
@@ -123,7 +134,7 @@ instance (a p q v X) : Decidable (T.Cand a p q v X) := by unfold Cand; infer_ins
 def Half (q : Nat) (v : N4) (X : B) : Prop := X ≤ T.res q v ∧ 4 ≤ 2 * card (T.Sup q v X)
 instance (q v X) : Decidable (T.Half q v X) := by unfold Half; infer_instance
 
-/-! What depends on one slot `q` and the next one, `n`. -/
+/-! What depends on one slot `q` and the next one, `n`. The limits are those of a row. -/
 
 def SRes (q n : Nat) (v : N4) : Prop := ∀ C, (C ≤ T.root n v ∨ ∃ D, C ≤ D ∧ T.root n v ≤ D ∧ T.Maj q v D) ↔ C ≤ T.res q v
 instance (q n v) : Decidable (T.SRes q n v) := by unfold SRes; infer_instance
@@ -134,6 +145,9 @@ instance (q v) : Decidable (T.SGive q v) := by unfold SGive; infer_instance
 def SMove (q n : Nat) (v : N4) : Prop := ∀ X, T.move q v X ≤ X ∧ (T.Cross n v (T.move q v X) ∧ T.move q v X ≤ T.give q v X ∨ T.move q v X ≤ T.root n v) ∧
   ∀ C, C ≤ X → (T.Cross n v C ∧ C ≤ T.give q v X ∨ C ≤ T.root n v) → C ≤ T.move q v X
 instance (q n v) : Decidable (T.SMove q n v) := by unfold SMove; infer_instance
+def STrim (q n : Nat) (v : N4) : Prop := ∀ X, T.trim q v X ≤ X ∧ (T.Cross n v (T.trim q v X) ∧ T.trim q v X ≤ X ∨ T.trim q v X ≤ T.root n v) ∧
+  ∀ C, C ≤ X → (T.Cross n v C ∧ C ≤ X ∨ C ≤ T.root n v) → C ≤ T.trim q v X
+instance (q n v) : Decidable (T.STrim q n v) := by unfold STrim; infer_instance
 def SWalk (q n : Nat) (v : N4) : Prop := T.start q v = T.head q v ∨ T.Step q n v (T.start q v) (T.head q v) ∨
     T.Step q n v (T.start q v) (T.mid q v) ∧ T.Step q n v (T.mid q v) (T.head q v)
 instance (q n v) : Decidable (T.SWalk q n v) := by unfold SWalk; infer_instance
@@ -142,15 +156,17 @@ instance (q n v) : Decidable (T.SEnd q n v) := by unfold SEnd; infer_instance
 def SVote (q n : Nat) (v : N4) : Prop := (T.got n v = none → T.vote n v = T.head q v) ∧
   (∀ b p, T.got n v = some (b, p) → p = T.head q v ∧ T.vote n v = b ∨ p ≠ T.head q v ∧ T.vote n v = T.head q v)
 instance (q n v) : Decidable (T.SVote q n v) := by unfold SVote; infer_instance
-abbrev Slot (q n : Nat) : Prop := ∀ v : N4, v ≠ 0 →
-  T.SRes q n v ∧ T.SFast q v ∧ T.SGive q v ∧ T.SMove q n v ∧ T.SWalk q n v ∧ T.SEnd q n v ∧ T.SVote q n v
+/-- With `m` the row of the vote and `c` that of the count. -/
+abbrev Slot (q n m c : Nat) : Prop := ∀ v : N4, v ≠ 0 →
+  T.SRes q c v ∧ T.SFast q v ∧ T.SGive q v ∧ T.SMove q m v ∧ T.SWalk q m v ∧ T.SEnd q m v ∧ T.SVote q n v ∧ T.STrim q c v
 
-/-- The start of the walk. The slots are `s - 3` to `s + 1`, and `a` says how many are real. -/
+/-- The start of the walk. The slots are `s - 3` to `s`, `a` says how many are real, and
+`n` is the row of the vote. -/
 def Starts (a p3 p2 p1 q n : Nat) : Prop := ∀ v : N4, v ≠ 0 →
   T.root n v ≤ T.start q v ∧ (1 ≤ a → ∀ Y, T.Cand (decide (2 ≤ a)) p2 p1 v Y → T.move q v Y ≤ T.start q v) ∧
   (T.start q v = T.root n v ∨ 1 ≤ a ∧ ∃ Y, T.move q v Y = T.start q v ∧ (T.Slow (decide (2 ≤ a)) p2 p1 v Y ∨
     T.fast p1 v = some Y)) ∧
-  (2 ≤ a → ∀ Y, T.fast p1 v = some Y → ∀ M, T.Cand (decide (3 ≤ a)) p3 p2 v M → (Y ≤ T.move p1 v M ∨ T.move p1 v M ≤ Y))
+  (2 ≤ a → ∀ Y, T.fast p1 v = some Y → ∀ M, T.Cand (decide (3 ≤ a)) p3 p2 v M → (Y ≤ T.trim p1 v (T.move p1 v M) ∨ T.trim p1 v (T.move p1 v M) ≤ Y))
 instance (a p3 p2 p1 q n) : Decidable (T.Starts a p3 p2 p1 q n) := by unfold Starts; infer_instance
 
 /-! What does not depend on two slots. -/
@@ -172,19 +188,19 @@ def F7 : Prop := ∀ a b, a ≤ b → T.height a ≤ T.height b
 instance : Decidable T.F7 := by unfold F7; infer_instance
 def F8 : Prop := ∀ b, ∀ p ∈ T.justified b, p.2 ≤ b ∧ T.height p.2 = p.1 ∧ 8 ≤ 3 * card fun v => T.leaving b v p.1 p.2 = true
 instance : Decidable T.F8 := by unfold F8; infer_instance
-def F9 : Prop := ∀ q ≤ T.N, ∀ v, T.chains q v ⊥ = true ∧ (∀ b, T.chains q v b = true → ∀ a ≤ b, T.chains q v a = true) ∧
+def F9 : Prop := ∀ q ≤ 2 * T.N + 1, ∀ v, T.chains q v ⊥ = true ∧ (∀ b, T.chains q v b = true → ∀ a ≤ b, T.chains q v a = true) ∧
     (T.root q v = ⊥ ∨ ∃ b, T.chains q v b = true ∧ (T.final b).map Prod.snd = some (T.root q v)) ∧
     (∀ p ∈ T.just q v, ∃ b, T.chains q v b = true ∧ T.justified b = some p)
 instance : Decidable T.F9 := by unfold F9; infer_instance
 abbrev Fixed : Prop := T.F1 ∧ T.F2 ∧ T.F3 ∧ T.F4 ∧ T.F5 ∧ T.F6 ∧ T.F7 ∧ T.F8 ∧ T.F9
 
-/-- Votes to leave a height were cast in an earlier slot, for a block below a lock or the root. -/
-def Sig1 (q : Nat) (u : N4) (h : Nat) (X : B) : Prop := T.cast u h X < q ∧
-  (X ≤ T.root (T.cast u h X) u ∨ 1 ≤ T.cast u h X ∧ X ≤ T.start (T.cast u h X - 1) u)
+/-- Votes to leave a height were cast before row `q`, for a block below a fast lock or the root. -/
+def Sig1 (q : Nat) (u : N4) (h : Nat) (X : B) : Prop := 2 * T.cast u h X + 1 < q ∧
+  (X ≤ T.root (2 * T.cast u h X + 1) u ∨ 1 ≤ T.cast u h X ∧ ∃ Y, T.fast (T.cast u h X - 1) u = some Y ∧ X ≤ Y)
 instance (q u h X) : Decidable (T.Sig1 q u h X) := by unfold Sig1; infer_instance
 def Sig2 (q : Nat) (b : B) : Prop := ∀ u : N4, u ≠ 0 → ∀ h, h < T.height b + 1 → ∀ X, T.leaving b u h X = true → T.Sig1 q u h X
 instance (q b) : Decidable (T.Sig2 q b) := by unfold Sig2; infer_instance
-def Signs : Prop := ∀ q ≤ T.N, ∀ v b, T.chains q v b = true → T.Sig2 q b
+def Signs : Prop := ∀ q ≤ 2 * T.N + 1, ∀ v b, T.chains q v b = true → T.Sig2 q b
 instance : Decidable T.Signs := by unfold Signs; infer_instance
 
 /-- All checks. -/
@@ -192,10 +208,12 @@ structure Checks : Prop where
   fixed : T.Fixed
   signs : T.Signs
   high : ∀ b u h X, T.leaving b u h X = true → h ≤ T.height b
-  slots : ∀ q ≤ T.N, T.Slot q (min (q + 1) T.N)
-  known : ∀ q ≤ T.N, ∀ v, (∀ x X, T.sees q v x X = true → T.chains (min (q + 1) T.N) v X = true) ∧
-    ∀ b, T.chains q v b = true → T.chains (min (q + 1) T.N) v b = true
-  starts : ∀ s ≤ T.N + 3, T.Starts (min s 3) (T.ix (s - 3)) (T.ix (s - 2)) (T.ix (s - 1)) (T.ix s) (T.ix (s + 1))
+  slots : ∀ q ≤ T.N, T.Slot q (min (q + 1) T.N) (T.jx (2 * q + 2)) (T.jx (2 * q + 3))
+  /-- A node has the blocks of all votes that it sees. -/
+  voted : ∀ q ≤ T.N, ∀ v x X, T.sees q v x X = true → T.chains (2 * q + 1) v X = true
+  known : ∀ q ≤ 2 * T.N + 1, ∀ v, T.root q v ≤ T.root (T.jx (q + 1)) v ∧
+    ∀ b, T.chains q v b = true → T.chains (T.jx (q + 1)) v b = true
+  starts : ∀ s ≤ T.N + 3, T.Starts (min s 3) (T.ix (s - 3)) (T.ix (s - 2)) (T.ix (s - 1)) (T.ix s) (T.jx (2 * s + 2))
   /-- If a node saw a validator vote twice, it saw all votes of it that node 1 lists. -/
   listed : ∀ q ≤ T.N, ∀ v x X, T.sees q 1 x X = true → T.Twice q v x → T.sees q v x X = true
   ranks : ∀ a b, T.rank a = T.rank b → a = b
@@ -203,61 +221,64 @@ structure Checks : Prop where
 
 variable {T}
 
-theorem Checks.slot (c : T.Checks) (s : Nat) : T.Slot (T.ix s) (T.ix (s + 1)) := by
+theorem Checks.slot (c : T.Checks) (s : Nat) : T.Slot (T.ix s) (T.ix (s + 1)) (T.jx (2 * s + 2)) (T.jx (2 * s + 3)) := by
   have h := c.slots (T.ix s) (min_le_right _ _)
   have e : min (T.ix s + 1) T.N = T.ix (s + 1) := by unfold ix; omega
-  rwa [e] at h
+  have e' : T.jx (2 * T.ix s + 2) = T.jx (2 * s + 2) := by unfold ix jx; omega
+  have e'' : T.jx (2 * T.ix s + 3) = T.jx (2 * s + 3) := by unfold ix jx; omega
+  rwa [e, e', e''] at h
 
-theorem Checks.starts' (c : T.Checks) (s : Nat) : T.Starts (min s 3) (T.ix (s - 3)) (T.ix (s - 2)) (T.ix (s - 1)) (T.ix s) (T.ix (s + 1)) := by
+theorem Checks.starts' (c : T.Checks) (s : Nat) : T.Starts (min s 3) (T.ix (s - 3)) (T.ix (s - 2)) (T.ix (s - 1)) (T.ix s) (T.jx (2 * s + 2)) := by
   rcases Nat.lt_or_ge s (T.N + 4) with h | h
   · exact c.starts s (by omega)
   · have := c.starts (T.N + 3) le_rfl
     rw [show T.ix (s - 3) = T.ix (T.N + 3 - 3) by unfold ix; omega, show T.ix (s - 2) = T.ix (T.N + 3 - 2) by unfold ix; omega,
       show T.ix (s - 1) = T.ix (T.N + 3 - 1) by unfold ix; omega, show T.ix s = T.ix (T.N + 3) by unfold ix; omega,
-      show T.ix (s + 1) = T.ix (T.N + 3 + 1) by unfold ix; omega, show min s 3 = min (T.N + 3) 3 by omega]
+      show T.jx (2 * s + 2) = T.jx (2 * (T.N + 3) + 2) by unfold jx; omega, show min s 3 = min (T.N + 3) 3 by omega]
     exact this
 
-theorem Checks.voted (c : T.Checks) (s v x X) (h : T.sees (T.ix s) v x X = true) : T.chains (T.ix (s + 1)) v X = true := by
-  have h' := c.known (T.ix s) (min_le_right _ _) v
-  have e : min (T.ix s + 1) T.N = T.ix (s + 1) := by unfold ix; omega
-  rw [e] at h'
-  exact h'.1 x X h
-theorem Checks.grow (c : T.Checks) (s v b) (h : T.chains (T.ix s) v b = true) : T.chains (T.ix (s + 1)) v b = true := by
-  have h' := c.known (T.ix s) (min_le_right _ _) v
-  have e : min (T.ix s + 1) T.N = T.ix (s + 1) := by unfold ix; omega
-  rw [e] at h'
-  exact h'.2 b h
+theorem Checks.grow (c : T.Checks) (v) {h h' : Nat} (hh : h ≤ h') : T.root (T.jx h) v ≤ T.root (T.jx h') v ∧
+    ∀ b, T.chains (T.jx h) v b = true → T.chains (T.jx h') v b = true := by
+  induction h', hh using Nat.le_induction with
+  | base => exact ⟨le_rfl, fun _ h => h⟩
+  | succ h' _ ih =>
+    have h1 := c.known (T.jx h') (min_le_right _ _) v
+    rw [show T.jx (T.jx h' + 1) = T.jx (h' + 1) by unfold jx; omega] at h1
+    exact ⟨ih.1.trans h1.1, fun b hb => h1.2 b (ih.2 b hb)⟩
+theorem Checks.has (c : T.Checks) {s v x X t} (h : T.sees (T.ix s) v x X = true) (ht : 4 * s + 2 ≤ t) : X ∈ T.run.has v t := by
+  have h1 := c.voted _ (min_le_right _ _) v x X h
+  rw [show 2 * T.ix s + 1 = T.jx (2 * s + 1) by unfold ix jx; omega] at h1
+  exact (c.grow v (show 2 * s + 1 ≤ t / 2 by omega)).2 X h1
+/-- All votes are resolved. -/
+theorem look_eq (c : T.Checks) (v s) {d} (hd : 2 ≤ d) : T.run.look v s d = full (T.V v s) (4 * s + d) :=
+  congrArg (fun S => (⟨T.V v s, S, 4 * s + d⟩ : Look N4 B)) (Set.ext fun _ => ⟨fun h => h.1, fun h => ⟨h, c.has h (by omega)⟩⟩)
 
 theorem maj_iff {s v C} (n : Nat) : Majority count n (T.V v s) (T.V v s) C ↔ T.Maj (T.ix s) v C := by
   unfold Majority Maj hrd count
   rw [← ncard_eq, ← ncard_eq]
   exact Iff.rfl
 
-theorem score_eq' {s v C} (n : Nat) : score count n (T.V v s) C = T.sc (T.ix s) v C := by
+theorem score_eq' {s v C t} (n : Nat) : score count n (full (T.V v s) t) C = T.sc (T.ix s) v C := by
   unfold sc
   rw [← ncard_eq]
   exact rfl
 
-theorem tol_iff {s v C} (n : Nat) : Tolerated count com n (T.V v s) C ↔ T.Tol (T.ix s) v C := by
+theorem tol_iff {s v C t} (n : Nat) : Tolerated count com n (full (T.V v s) t) C ↔ T.Tol (T.ix s) v C := by
   unfold Tolerated Tol count
   rw [Set.inter_univ, Set.ncard_univ, ← ncard_eq]
   simp only [Nat.card_eq_fintype_card, Fintype.card_fin]
   exact Iff.rfl
 
-theorem stop_iff {n v C} : C ∈ (T.L v n).stop ↔ T.Stop (T.ix n) v C := Iff.rfl
-theorem cross_iff {n v C} : C ∈ (T.L v n).cross ↔ T.Cross (T.ix n) v C := Iff.rfl
-theorem fit_iff {n v C} : (T.L v n).Fits C ↔ T.Fit (T.ix n) v C := Iff.rfl
+noncomputable abbrev guide (T : Tab B) (s t : Nat) (v : N4) : Guide B := byScore count T.rank (T.L v t).cross (T.L v t).stop s (full (T.V v s) t)
 
-noncomputable abbrev guide (T : Tab B) (s : Nat) (v : N4) : Guide B := byScore count T.rank (T.L v (s + 1)).cross (T.L v (s + 1)).stop s (T.V v s)
-
-theorem child_iff {s v H D} : D ∈ (T.guide s v).children H ↔ T.Child (T.ix s) (T.ix (s + 1)) v H D := by
-  have e : ((T.guide s v).counts D) ↔ T.hrd (T.ix s) v < 2 * T.sc (T.ix s) v D := by
-    change (heard (T.V v s)).ncard < 2 * score count s (T.V v s) D ↔ _
+theorem child_iff {s t v H D} : D ∈ (T.guide s t v).children H ↔ T.Child (T.ix s) (T.jx (t / 2)) v H D := by
+  have e : ((T.guide s t v).counts D) ↔ T.hrd (T.ix s) v < 2 * T.sc (T.ix s) v D := by
+    change (heard (T.V v s)).ncard < 2 * score count s (full (T.V v s) t) D ↔ _
     rw [score_eq', hrd, ← ncard_eq]; exact Iff.rfl
   exact and_congr Iff.rfl (and_congr Iff.rfl (imp_congr Iff.rfl e))
 
-theorem step_iff {s v H D} : (T.guide s v).Step H D ↔ T.Step (T.ix s) (T.ix (s + 1)) v H D := by
-  have e : ∀ X, (T.guide s v).score X = T.sc (T.ix s) v X := fun X => score_eq' s
+theorem step_iff {s t v H D} : (T.guide s t v).Step H D ↔ T.Step (T.ix s) (T.jx (t / 2)) v H D := by
+  have e : ∀ X, (T.guide s t v).score X = T.sc (T.ix s) v X := fun X => score_eq' s
   unfold Guide.Step Step
   simp only [child_iff, e]
   exact Iff.rfl
@@ -268,37 +289,44 @@ theorem highestUpTo_is {p : B → Prop} {X Y : B} (h : Y ≤ X ∧ p Y ∧ ∀ C
   rw [dite_eq_left ⟨Y, hY⟩]
   exact IsGreatest.unique (Exists.choose_spec (⟨Y, hY⟩ : ∃ C, IsGreatest {C | C ≤ X ∧ p C} C)) hY
 
-theorem give_eq (c : T.Checks) {s v} (hv : v ≠ 0) (L : Lock B) : givingUp count com s (T.V v s) L = { L with block := T.give (T.ix s) v L.block } := by
+theorem give_eq (c : T.Checks) {s v t} (hv : v ≠ 0) (L : Lock B) : givingUp count com s (full (T.V v s) t) L = { L with block := T.give (T.ix s) v L.block } := by
   obtain ⟨-, -, h, -⟩ := c.slot s v hv
   exact congrArg (fun X => ({ L with block := X } : Lock B)) (highestUpTo_is ⟨(h L.block).1, (tol_iff s).2 (h L.block).2.1, fun C hC ht => (h L.block).2.2 C hC ((tol_iff s).1 ht)⟩)
 
-theorem move_eq (c : T.Checks) {s v} (hv : v ≠ 0) (L : Lock B) : (T.Λ.moves v s (T.V v s) L).block = T.move (T.ix s) v L.block := by
-  change highestUpTo (fun C => C ∈ (T.L v (s + 1)).cross ∧ C ≤ (givingUp count com s (T.V v s) L).block ∨ C ≤ (T.L v (s + 1)).root) L.block = _
+theorem move_eq (c : T.Checks) {s v t} (hv : v ≠ 0) (ht : t / 2 = 2 * s + 2) (L : Lock B) : (T.Λ.moves v s (full (T.V v s) t) L).block = T.move (T.ix s) v L.block := by
+  change highestUpTo (fun C => C ∈ (T.L v t).cross ∧ C ≤ (givingUp count com s (full (T.V v s) t) L).block ∨ C ≤ (T.L v t).root) L.block = _
   rw [give_eq c hv]
   obtain ⟨-, -, -, h, -⟩ := c.slot s v hv
+  rw [← ht] at h
   exact highestUpTo_is (h L.block)
 
-theorem move_last {s} {v : N4} {S} (L : Lock B) : (T.Λ.moves v s S L).last = L.last := rfl
+theorem trim_eq (c : T.Checks) {s v} (hv : v ≠ 0) (L : Lock B) : (T.Λ.trims v s L).block = T.trim (T.ix s) v L.block := by
+  obtain ⟨-, -, -, -, -, -, -, h⟩ := c.slot s v hv
+  rw [show 2 * s + 3 = (4 * s + 6) / 2 by omega] at h
+  exact highestUpTo_is (h L.block)
 
-theorem view_eq (c : T.Checks) (v s) : T.run.view oneProposal v s = T.V v s := by
-  refine Set.union_eq_self_of_subset_right ?_
-  rintro ⟨x, X⟩ ⟨⟨Q, hQ, hx⟩, h | h⟩
-  · exact h
-  · have hQ : Q ∈ T.run.received (s + 1) v := hQ ▸ rfl
-    obtain ⟨b, p, -, rfl⟩ := hQ
-    exact c.listed _ (min_le_right _ _) v x X hx h
-theorem known_eq (c : T.Checks) (v s) : T.run.knownVotes oneProposal v s = T.V v s := by
-  rw [Run.knownVotes, view_eq c]; exact Set.union_self _
-theorem used_eq (c : T.Checks) {v : N4} (hv : v ≠ 0) (s) : T.run.used oneProposal v s = T.V v s := by
-  ext x
-  change x ∈ T.run.view oneProposal v s ∧ v ≠ 0 ↔ _
-  rw [view_eq c]
-  exact ⟨fun h => h.1, fun h => ⟨h, hv⟩⟩
+theorem view_eq (c : T.Checks) (v s) : T.run.view twoProposals v s = full (T.V v s) (4 * s + 5) := by
+  have sub : Prod.snd '' T.run.taken twoProposals v s ⊆ T.V v s := by
+    rintro _ ⟨⟨Q, x, X⟩, ⟨hQ, hx, h⟩, rfl⟩
+    rcases h with h | h
+    · exact h
+    · have hQ : T.run.received (s + 1) v = {Q} := hQ
+      have hQ : Q ∈ T.run.received (s + 1) v := by rw [hQ]; rfl
+      obtain ⟨b, p, -, rfl⟩ := hQ
+      exact c.listed _ (min_le_right _ _) v x X hx h
+  unfold Run.view
+  rw [look_eq c v s (by omega)]
+  exact congrArg₂ (fun S S' => (⟨S, S', 4 * s + 5⟩ : Look N4 B)) (Set.union_eq_self_of_subset_right sub)
+    (Set.union_eq_self_of_subset_right ((Set.image_mono fun _ h => h.1).trans sub))
+theorem used_eq (c : T.Checks) {v : N4} (hv : v ≠ 0) (s) : T.run.used twoProposals v s = full (T.V v s) (4 * s + 5) :=
+  (used_view (P := T.P) (show v ∈ T.run.awake s from hv)).trans (view_eq c v s)
+theorem notes_eq (c : T.Checks) (v s) : T.run.notes v s = ⟨T.V v s, T.V v s, T.run.result v s⟩ := by
+  unfold Run.notes; rw [look_eq c v s le_rfl, look_eq c v s (by omega)]; rfl
 
 /-! ### Locks -/
 
 abbrev cand (T : Tab B) (j : Nat) (v : N4) (X : B) : Prop := T.Cand (decide (1 ≤ j)) (T.ix (j - 1)) (T.ix j) v X
-noncomputable abbrev held (T : Tab B) (v : N4) (s : Nat) : Set (Lock B) := T.Λ.held v (T.run.notes v) (T.run.used oneProposal v) s
+noncomputable abbrev held (T : Tab B) (v : N4) (s : Nat) : Set (Lock B) := T.Λ.held v (T.run.notes v) (T.run.used twoProposals v) s
 
 theorem adds {j : Nat} {H : Set (Lock B)} (h : ∀ L ∈ H, L.last = j + 1) : addsUp 2 2 j H = j + 2 := by
   classical
@@ -331,12 +359,13 @@ theorem rests_iff {v : N4} (hv : v ≠ 0) {j X} : Past.Rests (j := j) (fun i _ =
     · exact h2
     · exact h3
 
-theorem half_iff {v : N4} (hv : v ≠ 0) {j X} : X ∈ HalfSupport count com j (T.run.notes v j) ↔ T.Half (T.ix j) v X := by
+theorem half_iff (c : T.Checks) {v : N4} (hv : v ≠ 0) {j X} : X ∈ HalfSupport count com j (T.run.notes v j) ↔ T.Half (T.ix j) v X := by
   have e : count j (com j) ≤ 2 * count j (support (T.V v j) (T.V v j) X) ↔ 4 ≤ 2 * card (T.Sup (T.ix j) v X) := by
     unfold count com
     rw [Set.ncard_univ, ← ncard_eq]
     simp only [Nat.card_eq_fintype_card, Fintype.card_fin]
     exact Iff.rfl
+  rw [notes_eq c]
   refine and_congr ⟨?_, fun h => ⟨_, ite_eq_right hv, h⟩⟩ e
   rintro ⟨R, hR, h⟩
   change (if v = 0 then none else some _) = _ at hR
@@ -349,18 +378,18 @@ theorem fast_iff (c : T.Checks) {v : N4} (hv : v ≠ 0) {j X} {H : Set (Lock B)}
   obtain ⟨-, ⟨h1, h2⟩, -⟩ := c.slot j v hv
   constructor
   · intro ⟨h0, h3, h4⟩
-    obtain ⟨Y, hY, hX⟩ := (h2 X ((half_iff hv).1 h3.1)).resolve_left h0
-    rw [hY, le_antisymm (h4 ⟨(half_iff hv).2 (h1 Y hY).1, hH Y hY⟩) hX]
+    obtain ⟨Y, hY, hX⟩ := (h2 X ((half_iff c hv).1 h3.1)).resolve_left h0
+    rw [hY, le_antisymm (h4 ⟨(half_iff c hv).2 (h1 Y hY).1, hH Y hY⟩) hX]
   · intro h
-    refine ⟨(h1 X h).2, ⟨(half_iff hv).2 (h1 X h).1, hH X h⟩, fun Y hY => ?_⟩
-    rcases h2 Y ((half_iff hv).1 hY.1) with rfl | ⟨Z, hZ, hYZ⟩
+    refine ⟨(h1 X h).2, ⟨(half_iff c hv).2 (h1 X h).1, hH X h⟩, fun Y hY => ?_⟩
+    rcases h2 Y ((half_iff c hv).1 hY.1) with rfl | ⟨Z, hZ, hYZ⟩
     · exact bot_le
     · rw [h] at hZ; cases hZ
       exact hYZ
 
 /-- The fast block of a slot is on one chain with all locks that were held, after they moved. -/
 theorem compat (c : T.Checks) {v : N4} (hv : v ≠ 0) {j X} (h : T.fast (T.ix (j + 1)) v = some X) {M} (hM : T.cand j v M) :
-    OneChain X (T.move (T.ix (j + 1)) v M) := by
+    OneChain X (T.trim (T.ix (j + 1)) v (T.move (T.ix (j + 1)) v M)) := by
   obtain ⟨-, -, -, h4⟩ := c.starts' (j + 2) v hv
   refine h4 (by omega) X h M ?_
   rw [show decide (3 ≤ min (j + 2) 3) = decide (1 ≤ j) by congr 1; apply propext; omega]
@@ -371,11 +400,11 @@ theorem held_cand (c : T.Checks) {v : N4} (hv : v ≠ 0) : ∀ s, ∀ L ∈ T.he
   induction s with
   | zero => exact fun L hL => hL.elim
   | succ s ih =>
-    have old : ∀ M ∈ T.Λ.moved v s (T.run.used oneProposal v s) (T.held v s), M.last = s + 1 ∧
-        ∃ j Y, s = j + 1 ∧ T.cand j v Y ∧ M.block = T.move (T.ix s) v Y := by
-      rintro _ ⟨M, hM, rfl⟩
+    have old : ∀ M ∈ T.Λ.left v s (T.run.used twoProposals v s) (T.held v s), M.last = s + 1 ∧
+        ∃ j Y, s = j + 1 ∧ T.cand j v Y ∧ M.block = T.trim (T.ix s) v (T.move (T.ix s) v Y) := by
+      rintro _ ⟨_, ⟨M, hM, rfl⟩, rfl⟩
       obtain ⟨j, rfl, h, h'⟩ := ih M hM
-      exact ⟨h, j, _, rfl, h', by rw [used_eq c hv, move_eq c hv]⟩
+      exact ⟨h, j, _, rfl, h', by rw [used_eq c hv, trim_eq c hv, move_eq c hv (by omega)]⟩
     rintro L ⟨hL | hL, hs⟩
     · have := (old L hL).1
       have hs : s + 2 ≤ L.last := hs
@@ -388,36 +417,37 @@ theorem held_cand (c : T.Checks) {v : N4} (hv : v ≠ 0) : ∀ s, ∀ L ∈ T.he
         rw [h2]
         exact compat c hv hX h1
 
-theorem moved_cand (c : T.Checks) {v : N4} (hv : v ≠ 0) {s : Nat} {M : Lock B} (hM : M ∈ T.Λ.moved v s (T.run.used oneProposal v s) (T.held v s)) :
-    ∃ j Y, s = j + 1 ∧ T.cand j v Y ∧ M.block = T.move (T.ix s) v Y ∧ M.last = s + 1 := by
-  obtain ⟨M', hM', rfl⟩ := hM
+theorem left_cand (c : T.Checks) {v : N4} (hv : v ≠ 0) {s : Nat} {M : Lock B} (hM : M ∈ T.Λ.left v s (T.run.used twoProposals v s) (T.held v s)) :
+    ∃ j Y, s = j + 1 ∧ T.cand j v Y ∧ M.block = T.trim (T.ix s) v (T.move (T.ix s) v Y) ∧ M.last = s + 1 := by
+  obtain ⟨_, ⟨M', hM', rfl⟩, rfl⟩ := hM
   obtain ⟨j, rfl, h1, h2⟩ := held_cand c hv s M' hM'
   refine ⟨j, _, rfl, h2, ?_, h1⟩
-  rw [used_eq c hv, move_eq c hv]
+  rw [used_eq c hv, trim_eq c hv, move_eq c hv (by omega)]
 
 theorem slow_held {v : N4} (hv : v ≠ 0) {j X} (h : T.Slow (decide (1 ≤ j)) (T.ix (j - 1)) (T.ix j) v X) :
     (⟨"slow", X, j + 2⟩ : Lock B) ∈ T.held v (j + 1) := ⟨Or.inr (Or.inl ⟨rfl, (rests_iff hv).2 h, rfl⟩), le_rfl⟩
 
 theorem fast_held (c : T.Checks) {v : N4} (hv : v ≠ 0) {j X} (h : T.fast (T.ix j) v = some X) :
     (⟨"fast", X, j + 2⟩ : Lock B) ∈ T.held v (j + 1) := by
-  have := (fast_iff c hv (H := T.Λ.moved v j (T.run.used oneProposal v j) (T.held v j)) fun X hX M hM => ?_).2 h
+  have := (fast_iff c hv (H := T.Λ.left v j (T.run.used twoProposals v j) (T.held v j)) fun X hX M hM => ?_).2 h
   · refine ⟨Or.inr (Or.inr ⟨rfl, this.1, (adds fun M hM => ?_).symm, this.2⟩), le_rfl⟩
-    obtain ⟨i, Y, rfl, -, -, h3⟩ := moved_cand c hv hM
+    obtain ⟨i, Y, rfl, -, -, h3⟩ := left_cand c hv hM
     exact h3
-  · obtain ⟨i, Y, rfl, h1, h2, -⟩ := moved_cand c hv hM
+  · obtain ⟨i, Y, rfl, h1, h2, -⟩ := left_cand c hv hM
     rw [h2]
     exact compat c hv hX h1
 
-theorem start_ok (c : T.Checks) {v : N4} (hv : v ≠ 0) (s : Nat) :
-    IsGreatest (insert (T.root (T.ix (s + 1)) v) (T.P.binds T.run v s (T.V v s))) (T.start (T.ix s) v) := by
+theorem start_ok (c : T.Checks) {v : N4} (hv : v ≠ 0) (s : Nat) {t : Nat} (ht : t / 2 = 2 * s + 2) :
+    IsGreatest (insert (T.root (T.jx (t / 2)) v) (T.P.binds T.run v s (full (T.V v s) t))) (T.start (T.ix s) v) := by
   obtain ⟨h1, h2, h3, -⟩ := c.starts' s v hv
-  have mem : ∀ X, X ∈ T.P.binds T.run v s (T.V v s) ↔ ∃ L ∈ T.held v s, T.move (T.ix s) v L.block = X := by
+  rw [← ht] at h1 h3
+  have mem : ∀ X, X ∈ T.P.binds T.run v s (full (T.V v s) t) ↔ ∃ L ∈ T.held v s, T.move (T.ix s) v L.block = X := by
     intro X
     constructor
     · rintro ⟨_, ⟨L, hL, rfl⟩, rfl⟩
-      exact ⟨L, hL, (move_eq c hv _).symm⟩
+      exact ⟨L, hL, (move_eq c hv ht _).symm⟩
     · rintro ⟨L, hL, rfl⟩
-      exact ⟨_, ⟨L, hL, rfl⟩, move_eq c hv _⟩
+      exact ⟨_, ⟨L, hL, rfl⟩, move_eq c hv ht _⟩
   constructor
   · refine h3.imp id fun ⟨ha, Y, hY, h⟩ => (mem _).2 ?_
     obtain ⟨j, rfl⟩ : ∃ j, s = j + 1 := ⟨s - 1, by omega⟩
@@ -434,9 +464,10 @@ theorem start_ok (c : T.Checks) {v : N4} (hv : v ≠ 0) (s : Nat) :
       rw [show decide (2 ≤ min (j + 1) 3) = decide (1 ≤ j) by congr 1; apply propext; omega]
       exact h
 
-theorem head_ok (c : T.Checks) {v : N4} (hv : v ≠ 0) (s : Nat) : T.run.Head T.P v s (T.V v s) (T.head (T.ix s) v) := by
+theorem head_ok (c : T.Checks) {v : N4} (hv : v ≠ 0) (s : Nat) {t : Nat} (ht : t / 2 = 2 * s + 2) : T.run.Head T.P v s (full (T.V v s) t) (T.head (T.ix s) v) := by
   obtain ⟨-, -, -, -, h, h', -⟩ := c.slot s v hv
-  refine ⟨_, start_ok c hv s, ?_, Set.eq_empty_iff_forall_notMem.2 fun D hD => h' D (child_iff.1 hD)⟩
+  rw [← ht] at h h'
+  refine ⟨_, start_ok c hv s ht, ?_, Set.eq_empty_iff_forall_notMem.2 fun D hD => h' D (child_iff.1 hD)⟩
   rcases h with h | h | ⟨h1, h2⟩
   · rw [h]
   · exact .single (step_iff.2 h)
@@ -453,9 +484,13 @@ theorem follows (c : T.Checks) : T.run.Follows T.P where
     · exact Or.inr hx
     · exact Or.inl hx
   keeps _ _ _ _ _ _ := subset_rfl
+  stores v t t' ht := (c.grow v (by omega)).2
+  climbs v t t' ht := (c.grow v (by omega)).1
   joined _ := subset_rfl
   results s v hv C := by
     obtain ⟨h, -⟩ := c.slot s v hv
+    rw [show 2 * s + 3 = (4 * s + 6) / 2 by omega] at h
+    rw [look_eq c v s le_rfl, look_eq c v s (by omega)]
     refine ((or_congr Iff.rfl (exists_congr fun D => and_congr Iff.rfl (and_congr Iff.rfl (maj_iff s)))).trans (h C)).trans ?_
     exact ⟨fun h => ⟨_, ite_eq_right hv, h⟩, fun ⟨R, hR, h⟩ => by
       change (if v = 0 then none else some _) = _ at hR
@@ -465,27 +500,27 @@ theorem follows (c : T.Checks) : T.run.Follows T.P where
     rintro s v _ ⟨b, p, h, rfl⟩
     exact c.fixed.2.2.2.1 _ (min_le_right _ _) v _ h
   votes s v hv := by
-    refine ⟨T.head (T.ix s) v, by rw [show T.P.ballot = oneProposal from rfl, view_eq c]; exact head_ok c hv s, ?_⟩
-    obtain ⟨-, -, -, -, -, -, h, h'⟩ := c.slot s v hv
-    change (∃ Q, T.run.received (s + 1) v = {Q} ∧ Q.parent = _ ∧ _) ∨ _
+    refine ⟨T.head (T.ix s) v, by rw [show T.P.ballot = twoProposals from rfl, view_eq c]; exact head_ok c hv s (by omega), ?_, fun h => h.elim⟩
+    obtain ⟨-, -, -, -, -, -, ⟨h, h'⟩, -⟩ := c.slot s v hv
+    change (∃ Q ∈ T.run.received (s + 1) v, Q.parent = _ ∧ _) ∨ _
     rcases hg : T.got (T.ix (s + 1)) v with _ | ⟨b, p⟩
     · refine Or.inr ⟨fun Q hQ => ?_, h hg⟩
-      obtain ⟨b, p, h1, -⟩ := hQ.superset (Set.mem_singleton Q)
+      obtain ⟨b, p, h1, -⟩ := hQ
       rw [hg] at h1; cases h1
     · replace h := h' b p hg
-      have e : T.run.received (s + 1) v = {⟨b, p, T.V 1 s⟩} := by
+      have e : T.run.received (s + 1) v = {⟨b, p, full (T.V 1 s) (4 * s + 4)⟩} := by
         ext Q
         constructor
         · rintro ⟨b', p', h', rfl⟩; rw [hg] at h'; cases h'; rfl
         · rintro rfl; exact ⟨b, p, hg, rfl⟩
       rcases h with ⟨h1, h2⟩ | ⟨h1, h2⟩
-      · exact Or.inl ⟨_, e, h1, h2⟩
-      · exact Or.inr ⟨fun Q hQ => by rw [← Set.singleton_injective (e.symm.trans hQ)]; exact h1, h2⟩
+      · exact Or.inl ⟨⟨b, p, full (T.V 1 s) (4 * s + 4)⟩, by rw [e]; rfl, h1, h2⟩
+      · exact Or.inr ⟨fun Q hQ => by rw [e] at hQ; rw [Set.mem_singleton_iff.1 hQ]; exact h1, h2⟩
   proposes := by
     rintro s p Q ⟨hl, b, q, h, e⟩
     cases e
     obtain ⟨h1, h3, h2⟩ := c.fixed.2.2.1 _ (min_le_right _ _) hl b q h
-    refine ⟨by change (1 : N4) ≠ 0; decide, rfl, _, head_ok c (by decide) s, ?_⟩
+    refine ⟨by change (1 : N4) ≠ 0; decide, c.fixed.2.2.2.1 _ (min_le_right _ _) 1 _ h, (look_eq c 1 s (by omega)).symm, _, head_ok c (by decide) s (by omega), ?_⟩
     change q = _
     rw [h2, show T.ix (s + 1) - 1 = T.ix s by unfold ix at *; omega]
 
@@ -507,36 +542,30 @@ theorem tied (c : T.Checks) : Tied T.record T.justified T.K T.P T.run {v | v ≠
   justifies b h J hJ := by
     obtain ⟨h1, h2, h3⟩ := c.fixed.2.2.2.2.2.2.2.1 b (h, J) hJ
     exact ⟨h1, h2, two (fun v => T.leaving b v h J = true) J h3⟩
+  same _ _ := rfl
   knows := {
     finite := fun _ _ => Set.toFinite _
-    below := fun v s b hb a ha => (c.fixed.2.2.2.2.2.2.2.2 _ (min_le_right _ _) v).2.1 b hb a ha
-    voted := fun v s x X hX => c.voted s v x X (by have := hX; rw [show T.P.ballot = oneProposal from rfl, known_eq c] at this; exact this) }
+    below := fun v s b hb a ha => (c.fixed.2.2.2.2.2.2.2.2 _ (min_le_right _ _) v).2.1 b hb a ha }
   genesis v s := (c.fixed.2.2.2.2.2.2.2.2 _ (min_le_right _ _) v).1
-  keeps v s s' h := by
-    induction s', h using Nat.le_induction with
-    | base => exact subset_rfl
-    | succ s' _ ih => exact ih.trans fun b hb => c.grow s' v b hb
   root v s := (c.fixed.2.2.2.2.2.2.2.2 _ (min_le_right _ _) v).2.2.1.imp id fun ⟨b, hb, h⟩ => by
     obtain ⟨⟨e, X⟩, h1, h2⟩ := Option.map_eq_some_iff.1 h
     exact ⟨b, hb, e, h1.trans (congrArg (fun Y => some (e, Y)) h2)⟩
   pair v s p hp := (c.fixed.2.2.2.2.2.2.2.2 _ (min_le_right _ _) v).2.2.2 p hp
   signed v s b hb h X u hu hX := by
     obtain ⟨h1, h2⟩ := c.signs _ (min_le_right _ _) v b hb u hu h (Nat.lt_succ_of_le (c.high b u h X hX)) X hX
-    have lt : T.cast u h X < s := by omega
-    have e : T.ix (T.cast u h X) = T.cast u h X := min_eq_left (by omega)
-    rcases h2 with h2 | ⟨h2, h3⟩
-    · exact ⟨_, lt, Or.inr (by change X ≤ T.root (T.ix _) u; rw [e]; exact h2)⟩
+    have lt : 4 * T.cast u h X + 2 < s := by omega
+    refine ⟨_, lt, ?_⟩
+    rcases h2 with h2 | ⟨h2, Y, h3, h4⟩
+    · refine Or.inr ?_
+      change X ≤ T.root (T.jx ((4 * T.cast u h X + 2) / 2)) u
+      rw [show T.jx ((4 * T.cast u h X + 2) / 2) = 2 * T.cast u h X + 1 by unfold jx; omega]
+      exact h2
     · obtain ⟨j, hj⟩ : ∃ j, T.cast u h X = j + 1 := ⟨T.cast u h X - 1, by omega⟩
-      rw [hj] at h3 e
-      have ej : T.ix j = j := min_eq_left (by have := e ▸ min_le_right (j + 1) T.N; omega)
-      rcases (start_ok c hu j).1 with h | ⟨_, ⟨L, hL, rfl⟩, h⟩
-      · refine ⟨_, lt, Or.inr (h3.trans ?_)⟩
-        rw [Nat.add_sub_cancel, ← ej, h, hj]
-        exact le_rfl
-      · -- the lock that bound its vote in the slot of the cast was held in the slot before
-        refine ⟨j, by omega, Or.inl ⟨L.block, ⟨L, hL, rfl⟩, h3.trans ?_⟩⟩
-        rw [Nat.add_sub_cancel, ← ej, ← h]
-        exact highestUpTo_le _ _
+      rw [hj] at h3 h1 ⊢
+      rw [Nat.add_sub_cancel, show j = T.ix j by unfold ix; omega] at h3
+      refine Or.inl ⟨by omega, Y, ⟨⟨"fast", Y, j + 2⟩, ?_, rfl⟩, h4⟩
+      rw [show (4 * (j + 1) + 2 - 2) / 4 = j + 1 by omega]
+      exact fast_held c hu h3
 
 theorem runs (c : T.Checks) : Runs 2 2 com T.rank T.run T.record T.justified T.K {v | v ≠ 0} where
   ranks a b h := c.ranks a b h
@@ -551,32 +580,42 @@ theorem few : FewOthers com T.run := fun s => by
   change 2 * ({0} : Set N4).ncard < (Set.univ : Set N4).ncard
   rw [Set.ncard_singleton, Set.ncard_univ]; simp
 
+/-- In a row, all nodes have the same blocks. -/
+def Shared (h : Nat) : Prop := ∀ v : N4, v ≠ 0 → ∀ w : N4, w ≠ 0 → ∀ b, T.chains h v b = true → T.chains h w b = true
+instance (h) : Decidable (T.Shared h) := by unfold Shared; infer_instance
 /-- What makes a slot good. -/
 def GoodAt (q n : Nat) : Prop := (∀ v : N4, v ≠ 0 → ∀ x : N4, x ≠ 0 → T.sees q v x (T.vote q x) = true) ∧
   (∀ v : N4, v ≠ 0 → ∀ w : N4, w ≠ 0 → ∀ x X, T.sees q v x X = true → T.sees q w x X = true) ∧
-  (T.leads n = true → ∀ v : N4, v ≠ 0 → T.got n v = T.got n 1)
+  (T.leads n = true → ∀ v : N4, v ≠ 0 → T.got n v = T.got n 1) ∧
+  ∀ h ≤ 2 * T.N + 1, 2 * q + 1 ≤ h → T.Shared h
 instance (q n) : Decidable (T.GoodAt q n) := by unfold GoodAt; infer_instance
 
-theorem good {s : Nat} (h : T.GoodAt (T.ix s) (T.ix (s + 1))) : T.run.Good T.P.size s where
+theorem good (c : T.Checks) {s : Nat} (h : T.GoodAt (T.ix s) (T.ix (s + 1))) : T.run.Good T.P.toCount s where
   arrive x hx v hv := h.1 v hv x hx
-  relay v hv w hw _ _ _ x X hx := Or.inl (h.2.1 v hv w hw x X hx)
+  blocks x hx v hv _ := c.has (h.1 v hv x hx) le_rfl
+  relay v hv w hw d hd _ _ := ⟨fun x X hx => Or.inl (h.2.1 v hv w hw x X hx), fun b hb _ =>
+    (c.grow w (show (4 * s + d) / 2 ≤ (4 * s + (d + 1)) / 2 by omega)).2 b (h.2.2.2 _ (min_le_right _ _) (by change 2 * min s T.N + 1 ≤ min ((4 * s + d) / 2) (2 * T.N + 1); omega) v hv w hw b hb)⟩
   proposal := by
-    rintro _ ⟨hl, b, p, hg, rfl⟩ v hv
-    exact ⟨b, p, (h.2.2 hl v hv).trans hg, rfl⟩
+    rintro _ ⟨hl, b, p, hg, rfl⟩ v hv - -
+    exact ⟨b, p, (h.2.2.1 hl v hv).trans hg, rfl⟩
   majority := by
     change ({0} : Set N4).ncard < {v : N4 | v ≠ 0}.ncard
     rw [Set.ncard_singleton, ncard_eq]; decide
 
 theorem locks_le (c : T.Checks) {v : N4} (hv : v ≠ 0) (s : Nat) : ∀ X ∈ T.run.locks T.P v (s + 1), X ≤ T.start (T.ix s) v := by
   intro X hX
-  change X ∈ T.P.binds T.run v s (T.run.used oneProposal v s) at hX
+  change X ∈ T.P.binds T.run v s (T.run.used twoProposals v s) at hX
   rw [used_eq c hv] at hX
-  exact (start_ok c hv s).2 (Or.inr hX)
+  exact (start_ok c hv s (by omega)).2 (Or.inr hX)
 
 /-- What a node confirms: what its result extends, if its locks lie below. -/
 theorem confirms (c : T.Checks) {v : N4} (hv : v ≠ 0) {s : Nat} {C : B} (h : C ≤ T.res (T.ix s) v) (h' : T.start (T.ix s) v ≤ C) :
     T.run.Confirms T.P v s C :=
-  ⟨⟨_, ite_eq_right hv, h⟩, fun X hX => Or.inr ((locks_le c hv s X hX).trans h')⟩
+by
+  refine ⟨⟨_, ite_eq_right hv, h⟩, fun X hX => Or.inr ?_⟩
+  obtain ⟨_, ⟨_, ⟨L, hL, rfl⟩, rfl⟩, rfl⟩ := hX
+  exact (highestUpTo_le _ _).trans ((locks_le c hv s _ ⟨_, ⟨L, hL, rfl⟩, rfl⟩).trans h')
+
 
 end Tab
 
@@ -648,10 +687,10 @@ def tab : Tab Blk where
     | 5 => if v = 3 then none else some d
     | 6 => some b
     | _ => some d
-  root s v := if 4 ≤ s ∧ v ≠ 2 then a else g
-  chains s _ X := match X with
-    | g => true | a => 2 ≤ s | b => 4 ≤ s | _ => 6 ≤ s
-  just s _ := if 4 ≤ s then some (2, a) else none
+  root h v := if 7 ≤ h ∧ v ≠ 2 then a else g
+  chains h _ X := match X with
+    | g => true | a => 3 ≤ h | b => 7 ≤ h | _ => 11 ≤ h
+  just h _ := if 7 ≤ h then some (2, a) else none
   got s v := match s with
     | 1 => some (a, g)
     | 3 => some (b, a)
@@ -660,6 +699,7 @@ def tab : Tab Blk where
   leads s := s = 1 ∨ s = 3
   give := give
   move s v X := cap s (give s v X)
+  trim s _ X := cap (s + 1) X
   start s v := match s with
     | 0 => g | 1 => g | 2 => a | 3 => a | 4 => b | 5 => b
     | 6 => if v = 3 then a else b
@@ -675,7 +715,7 @@ def tab : Tab Blk where
   justified X := match X with | g => none | a => some (1, g) | _ => some (2, a)
   leaving b' u h X := u ≠ 0 ∧ (a ≤ b' ∧ h = 1 ∧ X = g ∨ b ≤ b' ∧ h = 2 ∧ X = a)
   finalizing b' u h X := u ≠ 0 ∧ b ≤ b' ∧ h = 2 ∧ X = a
-  cast _ h _ := if h = 1 then 0 else 3
+  cast _ h _ := if h = 1 then 0 else 2
   rank X := match X with | g => 0 | a => 1 | b => 2 | d => 3 | e => 4
 
 theorem checks : tab.Checks where
@@ -686,6 +726,7 @@ theorem checks : tab.Checks where
     simp only [tab, decide_eq_true_eq] at hh ⊢
     revert hh; cases x <;> rintro ⟨-, ⟨h1, rfl, -⟩ | ⟨h1, rfl, -⟩⟩ <;> revert h1 <;> decide
   slots := by decide +kernel
+  voted := by decide +kernel
   known := by decide +kernel
   starts := by decide +kernel
   listed := by decide +kernel
@@ -753,14 +794,9 @@ def tab : Tab Blk where
   sees s v x X := if split s then (if v = 3 then (x = 0 ∨ x = 3) ∧ X = b else x ≠ 3 ∧ X = a) else x ≠ 0 ∧ X = vote s x
   res s v := vote s v
   fast s v := if s = 0 then none else some (vote s v)
-  root s v := if 5 ≤ s ∨ s = 4 ∧ v ≠ 3 then a else g
-  chains s v X := match s with
-    | 0 => X = g | 1 => X = g
-    | 2 => X = g ∨ X = side v | 3 => X = g ∨ X = side v
-    | _ => true
-  just s _ := match s with
-    | 0 => none | 1 => none | 2 => some (1, g) | 3 => some (1, g)
-    | _ => some (2, a)
+  root h v := if 10 ≤ h ∨ 8 ≤ h ∧ v ≠ 3 then a else g
+  chains h v X := X = g ∨ 3 ≤ h ∧ X = side v ∨ 8 ≤ h
+  just h _ := if h < 3 then none else if h < 8 then some (1, g) else some (2, a)
   got s v := match s with
     | 1 => some (side v, g)
     | 4 => some (c, a)
@@ -768,6 +804,7 @@ def tab : Tab Blk where
   leads s := s = 4
   give := give
   move s v X := cap s v (give s v X)
+  trim s v X := cap (if s < 3 then 1 else 3) v X
   start s v := match s with
     | 0 => g | 1 => g
     | 2 => side v
@@ -794,6 +831,7 @@ theorem checks : tab.Checks where
     simp only [tab, decide_eq_true_eq] at hh ⊢
     revert hh; cases x <;> rintro (⟨-, h1, rfl, -⟩ | ⟨-, h1, rfl, -⟩) <;> revert h1 <;> decide
   slots := by decide +kernel
+  voted := by decide +kernel
   known := by decide +kernel
   starts := by decide +kernel
   listed := by decide +kernel
@@ -815,16 +853,16 @@ open Tab
 theorem allAct : AllAct := by
   let T := First.tab
   have c : T.Checks := First.checks
-  have good : ∀ s, s ≠ 5 → T.run.Good T.P.size s := by
+  have good : ∀ s, s ≠ 5 → T.run.Good T.P.toCount s := by
     intro s hs
-    refine Tab.good ?_
+    refine Tab.good c ?_
     have h : ∀ q ≤ T.N, q ≠ 5 → T.GoodAt q (min (q + 1) T.N) := by decide +kernel
     have := h (T.ix s) (min_le_right _ _) (by change min s 8 ≠ 5; omega)
     rwa [show min (T.ix s + 1) T.N = T.ix (s + 1) by change min (min s 8 + 1) 8 = min (s + 1) 8; omega] at this
   refine ⟨N4, First.Blk, inferInstance, inferInstance, inferInstance, 2, 2, com, T.rank, T.run, T.record, T.justified, T.K, {v | v ≠ 0},
-    runs c, fun _ => Set.toFinite _, few, First.offend, ?_, ⟨1, 4, .b, (by decide +kernel : T.chains 4 1 .b = true), 2, .a, by decide, by decide +kernel⟩, ?_, ?_, ?_, ?_⟩
+    runs c, fun _ => Set.toFinite _, few, First.offend, ?_, ⟨1, 16, .b, (by decide +kernel : T.chains 8 1 .b = true), 2, .a, by decide, by decide +kernel⟩, ?_, ?_, ?_, ?_⟩
   · refine ⟨4, 6, 0, ⟨fun i hi => good i (by omega), (good 4 (by omega)).toOnTime, by omega, le_rfl, fun _ _ _ v hv _ _ _ => hv⟩, fun i hi => good i (by omega), by omega,
-      1, ⟨.a, .g, T.V 1 0⟩, ⟨?_, ?_⟩, 1, (by decide : (1 : N4) ≠ 0), by decide, ?_⟩
+      1, ⟨.a, .g, full (T.V 1 0) 4⟩, ⟨?_, ?_⟩, 1, (by decide : (1 : N4) ≠ 0), by decide, ?_⟩
     · ext x
       constructor
       · rintro ⟨-, b, p, h, rfl⟩
@@ -835,19 +873,20 @@ theorem allAct : AllAct := by
       have h : some (First.Blk.a, First.Blk.g) = some (b, p) := h
       cases h; rfl
     · exact Tab.confirms c (by decide) (by decide +kernel) (by decide +kernel)
-  · refine ⟨4, 1, (by decide : (1 : N4) ≠ 0), 2, (by decide : (2 : N4) ≠ 0), fun h => ?_⟩
-    have h : T.root 4 1 = T.root 4 2 := congrArg Limits.root h
+  · refine ⟨3, 1, (by decide : (1 : N4) ≠ 0), 2, (by decide : (2 : N4) ≠ 0), fun h => ?_⟩
+    have h : T.root 8 1 = T.root 8 2 := congrArg Limits.root h
     exact absurd h (by decide +kernel)
   · refine ⟨5, 3, (by decide : (3 : N4) ≠ 0), rfl, by decide +kernel, fun h => ?_⟩
+    rw [look_eq c 3 5 le_rfl, look_eq c 3 5 (by omega)] at h
     exact absurd ((maj_iff 5).1 h) (by decide +kernel)
   · refine ⟨6, 1, (by decide : (1 : N4) ≠ 0), _, fast_held c (j := 5) (X := .d) (by decide) (by decide +kernel), rfl, ?_⟩
-    change (givingUp count com 6 (T.run.used oneProposal 1 6) ⟨"fast", First.Blk.d, 7⟩).block ≠ .d
+    change (givingUp count com 6 (T.run.used twoProposals 1 6) ⟨"fast", First.Blk.d, 7⟩).block ≠ .d
     rw [used_eq c (by decide), give_eq c (by decide)]
     decide +kernel
   · refine ⟨5, 3, (by decide : (3 : N4) ≠ 0), .e, ?_, by decide +kernel, fun h => ?_, fun h => ?_, by decide +kernel⟩
-    · rw [show T.P.ballot = oneProposal from rfl, view_eq c]
-      exact head_ok c (by decide) 5
-    · rw [show T.P.ballot = oneProposal from rfl, view_eq c] at h
+    · rw [show T.P.ballot = twoProposals from rfl, view_eq c]
+      exact head_ok c (by decide) 5 (by omega)
+    · rw [show T.P.ballot = twoProposals from rfl, view_eq c] at h
       exact absurd ((maj_iff 5).1 h) (by decide +kernel)
     · exact absurd (locks_le c (by decide) 5 _ h) (by decide +kernel)
 
@@ -855,20 +894,20 @@ theorem limitsAct : LimitsAct := by
   let T := Second.tab
   have c : T.Checks := Second.checks
   refine ⟨N4, Second.Blk, inferInstance, inferInstance, inferInstance, 2, 2, com, T.rank, T.run, T.record, T.justified, T.K, {v | v ≠ 0},
-    runs c, few, Second.offend, 3, 3, (by decide : (3 : N4) ≠ 0), ⟨.c, (by decide +kernel : T.chains 4 3 .c = true), 2, .a, by decide, by decide +kernel⟩,
+    runs c, few, Second.offend, 3, 3, (by decide : (3 : N4) ≠ 0), ⟨.c, (by decide +kernel : T.chains 8 3 .c = true), 2, .a, by decide, by decide +kernel⟩,
     ⟨1, (by decide : (1 : N4) ≠ 0), fun h => ?_⟩, ⟨_, fast_held c (j := 2) (X := .b) (by decide) (by decide +kernel), ?_, ?_⟩,
-    ⟨.a, ?_, by decide +kernel, fun h => ?_, fun h => ?_, by decide +kernel⟩, .c, by decide, fun s hs => ⟨Tab.good ?_, fun w hw => ?_⟩⟩
-  · have h : T.root 4 3 = T.root 4 1 := congrArg Limits.root h
+    ⟨.a, ?_, by decide +kernel, fun h => ?_, fun h => ?_, by decide +kernel⟩, .c, by decide, fun s hs => ⟨Tab.good c ?_, fun w hw => ?_⟩⟩
+  · have h : T.root 8 3 = T.root 8 1 := congrArg Limits.root h
     exact absurd h (by decide +kernel)
-  · change givingUp count com 3 (T.run.used oneProposal 3 3) (⟨"fast", Second.Blk.b, 4⟩ : Lock Second.Blk) = _
+  · change givingUp count com 3 (T.run.used twoProposals 3 3) (⟨"fast", Second.Blk.b, 4⟩ : Lock Second.Blk) = _
     rw [used_eq c (by decide), give_eq c (by decide)]
     exact congrArg (fun X => (⟨"fast", X, 4⟩ : Lock Second.Blk)) (by decide +kernel : T.give (T.ix 3) 3 .b = .b)
-  · change (T.Λ.moves 3 3 (T.run.used oneProposal 3 3) ⟨"fast", Second.Blk.b, 4⟩).block ≠ .b
-    rw [used_eq c (by decide), move_eq c (by decide)]
+  · change (T.Λ.moves 3 3 (T.run.used twoProposals 3 3) ⟨"fast", Second.Blk.b, 4⟩).block ≠ .b
+    rw [used_eq c (by decide), move_eq c (by decide) (by omega)]
     decide +kernel
-  · rw [show T.P.ballot = oneProposal from rfl, view_eq c]
-    exact head_ok c (by decide) 3
-  · rw [show T.P.ballot = oneProposal from rfl, view_eq c] at h
+  · rw [show T.P.ballot = twoProposals from rfl, view_eq c]
+    exact head_ok c (by decide) 3 (by omega)
+  · rw [show T.P.ballot = twoProposals from rfl, view_eq c] at h
     exact absurd ((maj_iff 3).1 h) (by decide +kernel)
   · exact absurd (locks_le c (by decide) 3 _ h) (by decide +kernel)
   · have h : ∀ q ≤ T.N, 4 ≤ q → T.GoodAt q (min (q + 1) T.N) := by decide +kernel

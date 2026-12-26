@@ -35,26 +35,32 @@ abbrev LockRule (V B : Type) := (j : Nat) → Past V B j → (held : Set (Lock B
 /-- The locks of a level. -/
 structure Locks (V B : Type) where
   writes : LockRule V B
-  /-- `moves v s votes L`: what becomes of lock `L` when node `v` votes in slot `s + 1` with these
-  votes of slot `s`. By default locks stay as they are. -/
-  moves : V → Nat → Votes V B → Lock B → Lock B := fun _ _ _ L => L
+  /-- `moves v s S L`: what becomes of lock `L` when node `v` votes in slot `s + 1` with these votes
+  `S` of slot `s`. By default locks stay as they are. -/
+  moves : V → Nat → Look V B → Lock B → Lock B := fun _ _ _ L => L
+  /-- `trims v s L`: what becomes of lock `L` when node `v` counts slot `s`. -/
+  trims : V → Nat → Lock B → Lock B := fun _ _ L => L
 
 namespace Locks
 
 variable (Λ : Locks V B)
 
 /-- The locks `H` of node `v`, moved when it votes in slot `s + 1` with these votes of slot `s`. -/
-def moved (v : V) (s : Nat) (votes : Votes V B) (H : Set (Lock B)) : Set (Lock B) :=
-  Λ.moves v s votes '' H
+def moved (v : V) (s : Nat) (S : Look V B) (H : Set (Lock B)) : Set (Lock B) :=
+  Λ.moves v s S '' H
+
+/-- These locks when the node has counted slot `s`, before it writes new ones. -/
+def left (v : V) (s : Nat) (S : Look V B) (H : Set (Lock B)) : Set (Lock B) :=
+  Λ.trims v s '' Λ.moved v s S H
 
 /-- **The locks that node `v` holds** just before it votes in slot `s + 1`. With this vote it moves
-them, for good. After that it knows the result of slot `s` and writes new locks. Then it drops those
-that bind no vote after slot `s + 1`. `notes` is what it wrote down, and `used s` are the votes of
-slot `s` that it used. -/
-def held (v : V) (notes : Nat → Note V B) (used : Nat → Votes V B) : Nat → Set (Lock B)
+them, for good. When it counts slot `s` it moves them once more, and writes new locks. Then it drops
+those that bind no vote after slot `s + 1`. `notes` is what it wrote down, and `used s` are the
+votes of slot `s` that it used. -/
+def held (v : V) (notes : Nat → Note V B) (used : Nat → Look V B) : Nat → Set (Lock B)
   | 0 => ∅
   | s + 1 =>
-    let H := Λ.moved v s (used s) (held v notes used s)
+    let H := Λ.left v s (used s) (held v notes used s)
     {L ∈ H ∪ Λ.writes s (fun i _ => notes i) H | s + 2 ≤ L.last}
 
 end Locks

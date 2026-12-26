@@ -32,9 +32,11 @@ def run : Run (Fin 3) Fork where
   awake _ := {v | v ≠ 2}
   vote s _ := good s
   seen v s _ := votes v s
+  has _ _ := Set.univ
+  early _ := ∅
   result v s := if v ≠ 2 then some (good s) else none
-  received s _ := {Q | s = 1 ∧ Q = ⟨a, g, votes 0 0⟩}
-  leaders s := {x | s = 1 ∧ x = (0, ⟨a, g, votes 0 0⟩)}
+  received s _ := {Q | s = 1 ∧ Q = ⟨a, g, full (votes 0 0) 4⟩}
+  leaders s := {x | s = 1 ∧ x = (0, ⟨a, g, full (votes 0 0) 4⟩)}
 
 theorem twice (v : Fin 3) (s : Nat) : (2 : Fin 3) ∈ votedTwice (votes v s) :=
   ⟨a, if v = 1 then b else g, Or.inr ⟨rfl, Or.inl rfl⟩, Or.inr ⟨rfl, Or.inr rfl⟩, by split <;> decide⟩
@@ -74,20 +76,26 @@ theorem locks_le (k : Nat) {v s S X} (hX : X ∈ (Paper.goldilocks (Fin 3) Fork 
   · exact hLR.trans (Option.some.inj hR ▸ good_mono hj.le)
   · exact absurd hR.symm (Option.some_ne_none R)
 
-theorem head (k : Nat) {v s} {S : Votes (Fin 3) Fork} (hS : Alike (votes v s) S) : run.Head (Paper.goldilocks (Fin 3) Fork k) v s S (good s) := by
-  have m : ∀ C, Majority (fun _ A => A.ncard) s S S C ↔ C ≤ good s := fun C => by rw [← hS.majority]; exact majority_iff v s C
+theorem head (k : Nat) {v s} {S : Look (Fin 3) Fork} {t : Nat} (hS : Alike Set.univ (full (votes v s) t) S) : run.Head (Paper.goldilocks (Fin 3) Fork k) v s S (good s) := by
+  have m : ∀ C, Majority (fun _ A => A.ncard) s S.resolved S.all C ↔ C ≤ good s := fun C => (hS.majority fun _ _ => trivial).symm.trans (majority_iff v s C)
   exact ⟨fun X hX => locks_le k hX, fun C hC _ => (m C).1 hC, Or.inr (Or.inr ((m _).2 le_rfl))⟩
 
-theorem view_alike (b : Ballot (Fin 3) Fork) (v s) : Alike (votes v s) (run.view b v s) :=
-  alike_of Set.subset_union_left ((backed_of le_rfl).union fun _ _ hx => hx.2)
+theorem view_alike (v s) : Alike Set.univ (full (votes v s) (4 * s + 3)) (run.view oneProposal v s) := by
+  rw [view_full (fun _ _ => rfl) (among_one (V := Fin 3) (B := Fork)) fun Q hQ => by rw [hQ.2]; rfl]
+  have h := alike_of (S := votes v s) (S' := votes v s ∪ Prod.snd '' run.taken oneProposal v s) Set.subset_union_left
+    ((backed_of le_rfl).union (by rintro x X ⟨y, ⟨_, _, hy⟩, he⟩; rw [he] at hy; exact hy))
+  exact ⟨h.1, fun x hx X => ⟨h.2 x hx X, fun _ => h.2 x hx X⟩⟩
 
 theorem follows (k : Nat) : run.Follows (Paper.goldilocks (Fin 3) Fork k) where
   tree := by unfold Tree OneChain; decide
   start _ _ := rfl
   genuine v s d x X hX := ⟨(ne_or_eq x 2).imp id fun h => h, fun hx => (hX.resolve_right fun h => hx h.1).2⟩
   keeps _ _ _ _ _ _ := le_rfl
+  stores _ _ _ _ := le_rfl
+  climbs _ _ _ _ := le_rfl
   joined _ := le_rfl
   results s v hv C := by
+    rw [look_full fun _ _ => rfl, look_full fun _ _ => rfl]
     refine (majority_iff v s C).trans ?_
     change _ ↔ ∃ R, (if v ≠ 2 then some (good s) else none) = some R ∧ C ≤ R
     rw [ite_eq_left (show v ≠ 2 from hv)]
@@ -95,9 +103,9 @@ theorem follows (k : Nat) : run.Follows (Paper.goldilocks (Fin 3) Fork k) where
   asleep _ _ hv := ite_eq_right hv
   onParent s v Q hQ := by rw [hQ.2]; decide
   votes s v hv := by
-    refine ⟨good s, head k (view_alike _ v s), ?_⟩
+    refine ⟨good s, head k (view_alike v s), ?_, fun h => h.elim⟩
     rcases Nat.eq_zero_or_pos s with rfl | hs
-    · exact Or.inl ⟨⟨a, g, votes 0 0⟩, Set.ext fun Q => ⟨fun h => h.2, fun h => ⟨rfl, h⟩⟩, rfl, rfl⟩
+    · exact Or.inl ⟨⟨a, g, full (votes 0 0) 4⟩, Set.ext fun Q => ⟨fun h => h.2, fun h => ⟨rfl, h⟩⟩, rfl, rfl⟩
     · refine Or.inr ⟨fun Q hQ => ?_, ?_⟩
       · have := (hQ.superset (Set.mem_singleton Q)).1
         omega
@@ -108,14 +116,15 @@ theorem follows (k : Nat) : run.Follows (Paper.goldilocks (Fin 3) Fork k) where
     obtain ⟨h1, h2⟩ := hl
     obtain rfl : s = 0 := by omega
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj h2
-    exact ⟨show (0 : Fin 3) ≠ 2 by decide, rfl, g, head k (s := 0) (v := 0) ⟨rfl, fun _ _ _ => Iff.rfl⟩, rfl⟩
+    exact ⟨show (0 : Fin 3) ≠ 2 by decide, by decide, (look_full (r := run) (v := 0) (s := 0) (d := 4) fun _ _ => rfl).symm, g, head k (s := 0) (v := 0) (t := 4) ⟨rfl, fun _ _ _ => ⟨Iff.rfl, fun _ => Iff.rfl⟩⟩, rfl⟩
 
-theorem is_good (s : Nat) : run.Good (fun _ A => A.ncard) s where
+theorem is_good (k s : Nat) : run.Good (Paper.goldilocks (Fin 3) Fork k).toCount s where
   arrive _ hx _ _ := Or.inl ⟨hx, rfl⟩
-  relay v _ w _ _ _ _ := fun x X (hX : (x, X) ∈ votes v s) => hX.imp Or.inl fun h => by
+  blocks _ _ _ _ _ := trivial
+  relay v _ w _ _ _ _ _ := ⟨fun x X (hX : (x, X) ∈ votes v s) => hX.imp Or.inl fun h => by
     obtain rfl : x = 2 := h.1
-    exact twice w s
-  proposal x hx v _ := ⟨hx.1, by rw [hx.2]⟩
+    exact twice w s, fun _ _ _ => trivial⟩
+  proposal x hx v _ _ _ := ⟨hx.1, by rw [hx.2]⟩
   majority := by
     change ({2} : Set (Fin 3)).ncard < ({v | v ≠ 2} : Set (Fin 3)).ncard
     rw [honest_two, Set.ncard_singleton]
@@ -125,9 +134,9 @@ theorem is_good (s : Nat) : run.Good (fun _ A => A.ncard) s where
 good, although in every slot each of the two honest nodes has a vote that the other never gets. The
 proposer of slot 1 lists such a vote, and both nodes vote for its block. -/
 theorem third_vote (k : Nat) : ∃ r : Run (Fin 3) Fork, let P := Paper.goldilocks (Fin 3) Fork k
-    r.Follows P ∧ (∀ s, r.Good P.size s) ∧ 0 ∈ r.awake 0 ∧ 1 ∈ r.awake 0 ∧
+    r.Follows P ∧ (∀ s, r.Good P.toCount s) ∧ 0 ∈ r.awake 0 ∧ 1 ∈ r.awake 0 ∧
       (∀ s, (∃ x ∈ r.seen 0 s 2, ∀ d, x ∉ r.seen 1 s d) ∧ ∃ x ∈ r.seen 1 s 2, ∀ d, x ∉ r.seen 0 s d) ∧
-        ∃ Q, r.OnlyLeader 0 0 Q ∧ (∃ x ∈ Q.votes, ∀ d, x ∉ r.seen 1 0 d) ∧ ∀ v ∈ r.voters 1, r.vote 1 v = Q.block := by
+        ∃ Q, r.OnlyLeader 0 0 Q ∧ (∃ x ∈ Q.votes.all, ∀ d, x ∉ r.seen 1 0 d) ∧ ∀ v ∈ r.voters 1, r.vote 1 v = Q.block := by
   have one : ∀ s, ((2 : Fin 3), g) ∉ votes 1 s := fun s h => by
     rcases h with ⟨h, _⟩ | ⟨_, h | h⟩
     · exact h rfl
@@ -138,9 +147,9 @@ theorem third_vote (k : Nat) : ∃ r : Run (Fin 3) Fork, let P := Paper.goldiloc
     · exact h rfl
     · exact absurd h (by decide)
     · exact absurd h (by decide)
-  exact ⟨run, follows k, is_good, show (0 : Fin 3) ≠ 2 by decide, show (1 : Fin 3) ≠ 2 by decide, fun s =>
+  exact ⟨run, follows k, is_good k, show (0 : Fin 3) ≠ 2 by decide, show (1 : Fin 3) ≠ 2 by decide, fun s =>
     ⟨⟨(2, g), Or.inr ⟨rfl, Or.inr rfl⟩, fun _ => one s⟩, ⟨(2, b), Or.inr ⟨rfl, Or.inr rfl⟩, fun _ => zero s⟩⟩,
-    ⟨a, g, votes 0 0⟩, ⟨Set.ext fun x => ⟨fun h => h.2, fun h => ⟨rfl, h⟩⟩, fun v _ Q hQ => hQ.2⟩,
+    ⟨a, g, full (votes 0 0) 4⟩, ⟨Set.ext fun x => ⟨fun h => h.2, fun h => ⟨rfl, h⟩⟩, fun v _ Q hQ => hQ.2⟩,
     ⟨(2, g), Or.inr ⟨rfl, Or.inr rfl⟩, fun _ => one 0⟩, fun _ _ => rfl⟩
 
 end Consensus.Layers.ThirdVote

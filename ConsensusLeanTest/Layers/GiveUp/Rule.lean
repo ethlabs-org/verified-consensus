@@ -12,20 +12,21 @@ namespace Consensus.Layers.Chain
 
 variable {V B : Type} [PartialOrder B]
 
-/-- The validators that oppose `C`: a vote of theirs conflicts with `C`, or they voted twice. -/
-def opponents (votes : Votes V B) (C : B) : Set V :=
-  {v | (∃ X, (v, X) ∈ votes ∧ ¬ OneChain X C) ∨ ∃ X Y, (v, X) ∈ votes ∧ (v, Y) ∈ votes ∧ X ≠ Y}
+/-- The validators that oppose `C`: a resolved vote of theirs conflicts with `C`, or they voted
+twice. -/
+def opponents (S : Look V B) (C : B) : Set V :=
+  {v | (∃ X, (v, X) ∈ S.resolved ∧ ¬ OneChain X C) ∨ v ∈ votedTwice S.all}
 
 /-- Less than half of the committee of slot `s` opposes `C`. -/
-def Tolerated (size : Nat → Set V → Nat) (committee : Nat → Set V) (s : Nat) (votes : Votes V B)
+def Tolerated (size : Nat → Set V → Nat) (committee : Nat → Set V) (s : Nat) (S : Look V B)
     (C : B) : Prop :=
-  2 * size s (opponents votes C ∩ committee s) < size s (committee s)
+  2 * size s (opponents S C ∩ committee s) < size s (committee s)
 
 /-- **Giving up locks**: with the votes that it uses, a node moves each lock back to the highest
 tolerated block, or to genesis if there is none. -/
 noncomputable def givingUp [OrderBot B] (size : Nat → Set V → Nat) (committee : Nat → Set V) :
-    Nat → Votes V B → Lock B → Lock B :=
-  fun s votes => Lock.backTo (Tolerated size committee s votes)
+    Nat → Look V B → Lock B → Lock B :=
+  fun s S => Lock.backTo (Tolerated size committee s S)
 
 end Consensus.Layers.Chain
 end

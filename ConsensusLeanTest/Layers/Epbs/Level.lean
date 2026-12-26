@@ -26,7 +26,7 @@ noncomputable def withPayload (has : Set B) (H : Place onPayload) : Place onPayl
 /-- **Proposals under ePBS.** As for one proposal, but from the head with its payload. `has s v` are
 the payloads that `v` has when it votes or proposes in slot `s`. -/
 def payloadBallot (has : Nat → V → Set B) : Ballot V (Place onPayload) where
-  takes _ _ S := {x | ∃ Q, S = {Q} ∧ x ∈ Q.votes}
+  takes _ _ S := {Q | S = {Q}}
   builds s v H X := X = withPayload (has s v) H
   picks s v S H X := (∃ Q, S = {Q} ∧ Q.parent = withPayload (has s v) H ∧ X = Q.block) ∨
     (∀ Q, S = {Q} → Q.parent ≠ withPayload (has s v) H) ∧ X = withPayload (has s v) H

@@ -16,7 +16,7 @@ open Chain Finality
 
 variable {V B : Type} [PartialOrder B] [OrderBot B]
 
-/-- **The protocol of the chain**, given the limits `Φ v s` of each node in each slot. -/
+/-- **The protocol of the chain**, given the limits `Φ v t` of each node at each time. -/
 noncomputable def goldilocks (k : Nat) (rank : B → Nat) (Φ : V → Nat → Limits B) : Parts V B :=
   let Λ : Locks V B := { writes := slowLocks k }
   (byWalkIn (fun _ A => A.ncard) rank Φ).with (Λ.within Φ) oneProposal
@@ -31,30 +31,30 @@ structure Tied (f : Record V B) (justified : B → Option (Nat × B)) (K : V →
   height with it. -/
   justifies : ∀ b h J, justified b = some (h, J) → J ≤ b ∧ f.height J = h ∧
     Record.Passed (twoThirds V B) (f.leaving b) (h, J)
-  /-- What a node knows of blocks. It forgets none, also when it sleeps. -/
-  knows : Knows r P.ballot fun v s => (K v s).chains
-  genesis : ∀ v s, ⊥ ∈ (K v s).chains
-  keeps : ∀ v s s', s ≤ s' → (K v s).chains ⊆ (K v s').chains
+  /-- The chains that a node knows are those of its blocks. -/
+  same : ∀ v t, (K v t).chains = r.has v t
+  knows : Knows r.has
+  genesis : ∀ v t, ⊥ ∈ r.has v t
   /-- Its root is finalized on a chain that it knows. Which one it takes is left open. -/
-  root : ∀ v s, (K v s).root = ⊥ ∨ ∃ b ∈ (K v s).chains, ∃ h, f.final b = some (h, (K v s).root)
+  root : ∀ v t, (K v t).root = ⊥ ∨ ∃ b ∈ r.has v t, ∃ h, f.final b = some (h, (K v t).root)
   /-- Its justified pair comes from a chain that it knows. -/
-  pair : ∀ v s p, (K v s).justified = some p → ∃ b ∈ (K v s).chains, justified b = some p
+  pair : ∀ v t p, (K v t).justified = some p → ∃ b ∈ r.has v t, justified b = some p
   /-- **Honest validators vote to leave a height only with a block on which they hold a lock**, or
-  one below it or below their root. A vote that a node knows in slot `s` was cast in an earlier
-  slot, maybe with a new lock that binds no vote before slot `s`. -/
-  signed : ∀ v s, ∀ b ∈ (K v s).chains, ∀ h T, ∀ u ∈ honest, (u, h, T) ∈ f.leaving b →
-    ∃ t < s, (∃ X ∈ P.holds r u t, T ≤ X) ∨ T ≤ (K u t).root
+  one below it or below their root, and they do so before the vote is on a chain. A node holds the
+  locks of slot `s` from 2 delays into slot `s` until 1 delay into the next. -/
+  signed : ∀ v t, ∀ b ∈ r.has v t, ∀ h T, ∀ u ∈ honest, (u, h, T) ∈ f.leaving b →
+    ∃ t' < t, (2 ≤ t' ∧ ∃ X ∈ P.holds r u ((t' - 2) / 4), T ≤ X) ∨ T ≤ (K u t').root
 
 /-- **Finality never leaves the confirmed chain**, on any chain that somebody knows, also through an
 outage of fewer than `k` slots, and after it as long as the slots are good. -/
-def FinalStays (f : Record V B) (K : V → Nat → Known B) (P : Parts V B) (r : Run V B) (k : Nat) :
-    Prop := ∀ m e v s C, (r.outcome P).Outage k k m e → s + k + 1 ≤ m → r.Confirms P v s C →
-  ∀ n, (r.outcome P).GoodFrom e n → ∀ u, ∀ t ≤ n + 2, ∀ b ∈ (K u t).chains, ∀ p,
-    f.final b = some p → OneChain C p.2
+def FinalStays (f : Record V B) (P : Parts V B) (r : Run V B) (k : Nat) : Prop :=
+  ∀ m e v s C, (r.outcome P).Outage k k m e → s + k + 1 ≤ m → r.Confirms P v s C →
+    ∀ n, (r.outcome P).GoodFrom e n → ∀ u, ∀ t ≤ 4 * n + 10, ∀ b ∈ r.has u t, ∀ p,
+      f.final b = some p → OneChain C p.2
 
 /-- **A head is a block where it may stop.** -/
 def HeadsStop (Φ : V → Nat → Limits B) (P : Parts V B) (r : Run V B) : Prop :=
-  ∀ v s votes H, r.Head P v s votes H → H ∈ (Φ v (s + 1)).stop
+  ∀ v s S H, r.Head P v s S H → H ∈ (Φ v S.time).stop
 
 /-- **The guarantees of a chain in limits**, if the locks survive outages under the condition
 `outages`. Safety, survival and agreement with finality hold with any number of offenders. The rest
@@ -68,7 +68,7 @@ structure Guarantees (f : Record V B) (K : V → Nat → Known B) (P : Parts V B
     (k : Nat) (outages : Prop := True) : Prop where
   safe : (r.outcome P).Safe k 0
   survives : outages → (r.outcome P).Survives k k
-  final : outages → FinalStays f K P r k
+  final : outages → FinalStays f P r k
   all : 3 * {v | f.Offends v}.ncard < Nat.card V →
     (r.outcome P).Guarantees k k (recovers := False) (outages := outages) ∧
       HeadsStop (fun v s => (K v s).limits f) P r

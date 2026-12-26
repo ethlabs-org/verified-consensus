@@ -44,7 +44,7 @@ structure Follows : Prop where
   tree : Tree B
   /-- A node starts with nothing. -/
   first : ∀ v, r.state v 0 =
-    (State.wake ⟨∅, ∅, ∅, 0, none, ∅, P.keeper.init⟩ 0).act v 0 (r.arrives v 0)
+    (State.wake ⟨∅, ∅, ∅, 0, none, full ∅ 0, P.keeper.init⟩ 0).act v 0 (r.arrives v 0)
   /-- **The steps.** -/
   next : ∀ v t, r.up v t → r.up v (t + 1) →
     r.state v (t + 1) = (r.state v t).act v (t + 1) (r.arrives v (t + 1))
@@ -54,8 +54,10 @@ structure Follows : Prop where
   /-- Only members vote, and signatures are not forged. -/
   genuine : ∀ v t s x X, .vote s x X ∈ r.arrives v t →
     (x ∈ r.voters s ∨ x ∈ r.others s) ∧ (x ∈ r.voters s → X = r.vote s x)
-  /-- A proposal is a new block on its parent. -/
-  onParent : ∀ v t s Q, .proposal s Q ∈ r.arrives v t → Q.parent < Q.block
+  /-- A proposal is a new block on its parent. Every node has every block, so the votes that it
+  lists are resolved. -/
+  onParent : ∀ v t s Q, .proposal s Q ∈ r.arrives v t → Q.parent < Q.block ∧
+    Q.votes.resolved = Q.votes.all
   start : ∀ v ∈ r.voters 0, r.vote 0 v = ⊥
   /-- A voter was up since the start of the slot before, and votes from what it holds. -/
   votes : ∀ s, ∀ v ∈ r.voters (s + 1), v ∈ r.awake s ∧
@@ -95,7 +97,7 @@ def outcome : Outcome V B where
   confirms v s C := v ∈ r.awake s ∧ (r.state v (4 * s + 6)).Confirms s C
   onlyLeader s p Q := r.leaders (s + 1) = {(p, Q)} ∧ ∀ v ∈ r.awake s, ∀ t Q', t ≤ 4 * (s + 1) + 1 →
     .proposal (s + 1) Q' ∈ r.arrives v t → Q' = Q
-  hasHead v s := v ∈ r.awake s → ∀ votes, ∃ H,
+  hasHead v s := v ∈ r.awake s → ∀ votes : Look V B, votes.resolved ⊆ votes.all → ∃ H,
     IsHead P.size (P.keeper.binds (r.state v (4 * (s + 1) + 1)).locks s votes) s votes H
 
 end Run

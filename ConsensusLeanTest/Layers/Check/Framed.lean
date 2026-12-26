@@ -1,5 +1,5 @@
 module
-public import ConsensusLeanTest.Layers.Check.Guide
+public import ConsensusLeanTest.Layers.Check.Walk
 public import ConsensusLeanTest.Layers.Check.Move
 public import ConsensusLeanTest.Layers.Framed.Glue
 import Mathlib.Data.Set.Finite.Lattice
@@ -29,82 +29,92 @@ theorem honest_in {V B : Type} [Finite V] {honest : Set V} {S : Set V} {T : B} (
   omega
 
 theorem fromFinality : FromFinality := by
-  intro V B _ _ _ f justified K P r honest hf h he
-  -- a root is part of an earlier lock
-  have root : ∀ s v, (K v s).root = ⊥ ∨ ∃ u, ∃ t < s, ∃ X ∈ P.holds r u t, (K v s).root ≤ X := by
-    intro s
-    induction s using Nat.strong_induction_on with
-    | _ s ih =>
-    intro v
-    rcases h.root v s with h0 | ⟨b, hb, e, hr⟩
-    · exact Or.inl h0
-    obtain ⟨u, hu, hv⟩ := honest_in (hf.finalize b e _ hr).2.2.2.1 he
-    obtain ⟨t, ht, ⟨X, hX, hT⟩ | hT⟩ := h.signed v s b hb e _ u hu hv
-    · exact Or.inr ⟨u, t, ht, X, hX, hT⟩
-    · rcases ih t ht u with h0 | ⟨u', t', ht', X, hX, hX'⟩
-      · exact Or.inl (le_bot_iff.1 (h0 ▸ hT))
-      · exact Or.inr ⟨u', t', ht'.trans ht, X, hX, hT.trans hX'⟩
-  -- a block with two thirds on a known chain is part of an earlier lock
-  have signed : ∀ {v s b e T}, b ∈ (K v s).chains → Record.Passed (twoThirds V B) (f.leaving b) (e, T) →
-      T = ⊥ ∨ ∃ u, ∃ t < s, ∃ X ∈ P.holds r u t, T ≤ X := by
-    intro v s b e T hb hq
+  intro V B _ _ _ f justified K P r honest hf h he grow h0
+  -- what an honest validator signed is part of an earlier lock, if its earlier roots are
+  have held : ∀ {v t s b e T}, t ≤ 4 * s + 2 → b ∈ r.has v t → Record.Passed (twoThirds V B) (f.leaving b) (e, T) →
+      (∀ t' < t, ∀ u, (K u t').root = ⊥ ∨ ∃ u', ∃ i < s, ∃ X ∈ P.holds r u' i, (K u t').root ≤ X) → T = ⊥ ∨ ∃ u, ∃ i < s, ∃ X ∈ P.holds r u i, T ≤ X := by
+    intro v t s b e T hts hb hq ih
     obtain ⟨u, hu, hv⟩ := honest_in hq he
-    obtain ⟨t, ht, ⟨X, hX, hT⟩ | hT⟩ := h.signed v s b hb e _ u hu hv
-    · exact Or.inr ⟨u, t, ht, X, hX, hT⟩
-    · rcases root t u with h0 | ⟨u', t', ht', X, hX, hX'⟩
+    obtain ⟨t', ht', ⟨h2, X, hX, hT⟩ | hT⟩ := h.signed v t b hb e _ u hu hv
+    · exact Or.inr ⟨u, _, by omega, X, hX, hT⟩
+    · rcases ih t' ht' u with h0 | ⟨u', i, hi, X, hX, hX'⟩
       · exact Or.inl (le_bot_iff.1 (h0 ▸ hT))
-      · exact Or.inr ⟨u', t', ht'.trans ht, X, hX, hT.trans hX'⟩
+      · exact Or.inr ⟨u', i, hi, X, hX, hT.trans hX'⟩
+  -- a root is part of an earlier lock
+  have root : ∀ t s, t ≤ 4 * s + 2 → ∀ v, (K v t).root = ⊥ ∨ ∃ u, ∃ i < s, ∃ X ∈ P.holds r u i, (K v t).root ≤ X := by
+    intro t
+    induction t using Nat.strong_induction_on with
+    | _ t ih =>
+    intro s hts v
+    rcases h.root v t with h0 | ⟨b, hb, e, hr⟩
+    · exact Or.inl h0
+    · exact held hts hb (hf.finalize b e _ hr).2.2.2.1 fun t' ht' => ih t' ht' s (by omega)
+  -- a block with two thirds on a known chain is part of an earlier lock
+  have signed : ∀ {v t s b e T}, t ≤ 4 * s + 2 → b ∈ (K v t).chains → Record.Passed (twoThirds V B) (f.leaving b) (e, T) →
+      T = ⊥ ∨ ∃ u, ∃ i < s, ∃ X ∈ P.holds r u i, T ≤ X := fun {v t s b e T} hts hb hq =>
+    held hts (h.same v t ▸ hb) hq fun t' ht' => root t' s (by omega)
   have one : ∀ {s C T}, r.Uncontested P s C → (T = ⊥ ∨ ∃ u, ∃ t < s, ∃ X ∈ P.holds r u t, T ≤ X) → OneChain C T := by
     rintro s C T hC (rfl | ⟨u, t, ht, X, hX, hT⟩)
     · exact Or.inr bot_le
     · exact (hC u t ht X hX).elim (fun h => hf.tree _ _ _ h hT) fun h => Or.inr (hT.trans h)
-  have seen : ∀ {v i s C}, i < s → (∃ x X, (x, X) ∈ r.knownVotes P.ballot v i ∧ C ≤ X) → C ∈ (K v s).chains := fun {v i s C} his ⟨x, X, hX, hC⟩ =>
-    h.knows.below v s X (h.keeps v (i + 1) s his (h.knows.voted v i x X hX)) C hC
-  refine ⟨fun v s => root s v, fun v i s C his hC held => ?_, fun v s C hC hv => ?_⟩
-  · have hCs : C ∈ (K v s).chains := by
+  have hbelow : ∀ {v t b a}, b ∈ (K v t).chains → a ≤ b → a ∈ (K v t).chains := fun {v t b a} hb hab => by
+    rw [h.same] at hb ⊢; exact h.knows.below v t b hb a hab
+  have hpair : ∀ {v t p}, (K v t).justified = some p → ∃ b ∈ (K v t).chains, justified b = some p := fun {v t p} hp => by
+    rw [h.same]; exact h.pair v t p hp
+  have hfin : ∀ v t, (K v t).chains.Finite := fun v t => h.same v t ▸ h.knows.finite v t
+  refine ⟨fun v s => root _ s le_rfl v, fun v s d hd i his C hC held => ?_, fun v s d hd C hC hv => ?_⟩
+  · set t := 4 * s + d
+    have hts : t ≤ 4 * s + 2 := by omega
+    have hCs : C ∈ (K v t).chains := by
+      rw [h.same]
+      refine grow v i t his ?_
       rcases hC with hC | hC
-      · exact seen his hC
-      · refine h.knows.below v s (K v (i + 1)).root (h.keeps v (i + 1) s his ?_) C hC
-        rcases h.root v (i + 1) with h2 | ⟨b, h2, e, h3⟩
+      · exact hC
+      · refine h.knows.below v i (K v i).root ?_ C hC
+        rcases h.root v i with h2 | ⟨b, h2, e, h3⟩
         · rw [h2]; exact h.genesis v _
         · exact h.knows.below v _ b h2 _ (hf.finalize b e _ h3).2.2.1
-    refine (one held (root s v)).symm.imp (fun hr => ⟨hr, ?_⟩) id
-    obtain ⟨c, hc, hmax⟩ := Set.exists_max_image _ f.height (h.knows.finite v s) ⟨_, hCs⟩
+    refine (one held (root t s hts v)).symm.imp (fun hr => ⟨hr, ?_⟩) id
+    obtain ⟨c, hc, hmax⟩ := Set.exists_max_image _ f.height (hfin v t) ⟨_, hCs⟩
     by_cases hh : f.height c ≤ f.height C + 1
-    · have all : ∀ c' ∈ (K v s).chains, f.height c' ≤ f.height C + 1 := fun c' hc' => (hmax c' hc').trans hh
-      by_cases hJ : ∀ J, (K v s).justified = some (f.height C, J) → J ≤ C
+    · have all : ∀ c' ∈ (K v t).chains, f.height c' ≤ f.height C + 1 := fun c' hc' => (hmax c' hc').trans hh
+      by_cases hJ : ∀ J, (K v t).justified = some (f.height C, J) → J ≤ C
       · exact ⟨C, ⟨hCs, hr, Or.inr ⟨all, hJ⟩⟩, le_rfl⟩
       · push Not at hJ
         obtain ⟨J, hJ, hn⟩ := hJ
-        obtain ⟨b, hb, hbJ⟩ := h.pair v s _ hJ
+        obtain ⟨b, hb, hbJ⟩ := hpair hJ
         obtain ⟨hJb, hhJ, hq⟩ := h.justifies b _ J hbJ
-        have hCJ := (one held (signed hb hq)).resolve_right hn
-        refine ⟨J, ⟨h.knows.below v s b hb J hJb, hr.trans hCJ, Or.inr ⟨fun c' hc' => hhJ ▸ all c' hc', fun J' hJ' => ?_⟩⟩, hCJ⟩
+        have hCJ := (one held (signed hts hb hq)).resolve_right hn
+        refine ⟨J, ⟨hbelow hb hJb, hr.trans hCJ, Or.inr ⟨fun c' hc' => hhJ ▸ all c' hc', fun J' hJ' => ?_⟩⟩, hCJ⟩
         rw [hhJ, hJ] at hJ'
         exact (Prod.mk.inj (Option.some.inj hJ')).2.ge
     · obtain ⟨T, hT, hhT, hq⟩ := hf.leave c (f.height C + 1) (by omega) (by omega)
-      have hCc : C ≤ c := (one held (signed hc hq)).elim (·.trans hT) fun h3 => by
+      have hCc : C ≤ c := (one held (signed hts hc hq)).elim (·.trans hT) fun h3 => by
         have := h.grows _ _ h3
         omega
       exact ⟨c, ⟨hc, hr.trans hCc, Or.inl hmax⟩, hCc⟩
-  · have hCs : C ∈ (K v (s + 1)).chains := seen (Nat.lt_succ_self s) hv
-    have below : ∀ {T}, (T = ⊥ ∨ ∃ u, ∃ t < s + 1, ∃ X ∈ P.holds r u t, T ≤ X) → T ≤ C := by
+  · set t := 4 * s + d
+    have hts : t ≤ 4 * s + 2 := by omega
+    have hCs : C ∈ (K v t).chains := h.same v t ▸ hC
+    have below : ∀ {T}, (T = ⊥ ∨ ∃ u, ∃ t < s, ∃ X ∈ P.holds r u t, T ≤ X) → T ≤ C := by
       rintro T (rfl | ⟨u, t, ht, X, hX, hT⟩)
       · exact bot_le
-      · exact hT.trans (hC u t (by omega) X hX)
-    refine ⟨hCs, below (root (s + 1) v), Or.inr ⟨fun c hc => ?_, fun J hJ => ?_⟩⟩
+      · exact hT.trans (hv u t ht X hX)
+    refine ⟨hCs, below (root t s hts v), Or.inr ⟨fun c hc => ?_, fun J hJ => ?_⟩⟩
     · by_contra hh
       obtain ⟨T, hT, hhT, hq⟩ := hf.leave c (f.height C + 1) (by omega) (by omega)
-      have := h.grows _ _ (below (signed hc hq))
+      have := h.grows _ _ (below (signed hts hc hq))
       omega
-    · obtain ⟨b, hb, hbJ⟩ := h.pair v (s + 1) _ hJ
-      exact below (signed hb (h.justifies b _ J hbJ).2.2)
+    · obtain ⟨b, hb, hbJ⟩ := hpair hJ
+      exact below (signed hts hb (h.justifies b _ J hbJ).2.2)
 
 theorem rootInReach : RootInReach := by
   intro V B _ _ _ f justified K P r honest hf h hoff v s
   obtain ⟨c, hc, hmax⟩ := Set.exists_max_image _ f.height (h.knows.finite v s) ⟨_, h.genesis v s⟩
+  have hc' : c ∈ (K v s).chains := h.same v s ▸ hc
+  have hmax' : ∀ b ∈ (K v s).chains, f.height b ≤ f.height c := fun b hb => hmax b (h.same v s ▸ hb)
   refine ⟨le_rfl, ?_⟩
-  suffices hle : (K v s).root ≤ c from ⟨c, ⟨hc, hle, Or.inl hmax⟩, hle⟩
+  suffices hle : (K v s).root ≤ c from ⟨c, ⟨hc', hle, Or.inl hmax'⟩, hle⟩
   rcases h.root v s with h0 | ⟨b, hb, e, hr⟩
   · exact h0 ▸ bot_le
   obtain ⟨h3, h4, h5, -, h6⟩ := hf.finalize b e _ hr
@@ -126,91 +136,93 @@ theorem cross_between {C D : B} (hC : C ∈ L.cross) (h : L.root ≤ D) (hD : D 
   ⟨h, hC.2.imp fun _ hW => ⟨hW.1, hD.trans hW.2⟩⟩
 end
 
-theorem framedReads : FramedReads := by
-  intro V B _ _ size rank Φ Λ b r P hc ht hf h law
-  have rootOne : ∀ {v s C}, r.Uncontested P s C → OneChain C (Φ v s).root := by
-    intro v s C hC
+/-! ## What opens the definition of results and heads
+
+Only the three theorems `clearReads`, `agree_core` and `framedHeads` do so. -/
+
+/-- A block is on one chain with every root until a node has counted the slot before, and fits the limits of each node that has it. -/
+@[expose] def Clear {V B : Type} [PartialOrder B] (Φ : V → Nat → Limits B) (r : Run V B) (s : Nat) (C : B) : Prop :=
+  (∀ v, OneChain C (Φ v (4 * s + 2)).root) ∧ ∀ v i, s = i + 1 → v ∈ r.awake i → ∀ d ≤ 2, C ∈ r.has v (4 * s + d) → (Φ v (4 * s + d)).Fits C
+
+/-- **The reading with the fewest blocks set apart.** It says nothing of locks, so it is of use after a disturbance too. -/
+theorem clearReads {V B : Type} [PartialOrder B] [OrderBot B] {size : Nat → Set V → Nat} {rank : B → Nat} {Φ : V → Nat → Limits B}
+    {Λ : Locks V B} {b : Ballot V B} {r : Run V B} (hc : Counts size) (hk : Knows r.has) (hf : ∀ v t, (Φ v t).cross.Finite)
+    (h : r.Follows ((byWalkIn size rank Φ).with Λ b)) (law : Lawful Φ ((byWalkIn size rank Φ).with Λ b) r) :
+    ∃ q : r.Reading ((byWalkIn size rank Φ).with Λ b), q.clear = Clear Φ r := by
+  set P := (byWalkIn size rank Φ).with Λ b
+  have ht := h.tree
+  have rootOne : ∀ {v s t C}, t ≤ 4 * s + 2 → r.Uncontested P s C → OneChain C (Φ v t).root := by
+    intro v s t C hts hC
+    refine one_down (X := C) ht ?_ le_rfl (h.climbs v t _ hts)
     rcases law.root v s with h0 | ⟨u, t, h1, X, hX, h2⟩
-    · exact h0 ▸ Or.inr bot_le
+    · exact Or.inr (h0.le.trans bot_le)
     · exact (hC u t h1 X hX).elim (fun h => ht _ _ _ h h2) fun h => Or.inr (h2.trans h)
-  refine ⟨⟨fun v s => (Φ v s).root, r.Uncontested P, law.root, fun _ _ h => h, fun v s R C hR hC => ?_, fun s v hv C hC held => ?_,
-    fun v s L S H ⟨X, hX, hw, _⟩ Y hY => (hX.2 (Or.inr hY)).trans (walk_le hw), fun s v hv L H ⟨X, hX, hw, he⟩ C hC hCL held => ?_⟩, rfl, rfl⟩
-  · by_cases hv : v ∈ r.awake s
-    · rcases (h.results s v hv C).2 ⟨R, hR, hC⟩ with h1 | ⟨D, h1, -, h2⟩
-      · exact Or.inr h1
-      · exact Or.inl (majority_mono hc h1 h2)
-    · exact absurd ((h.asleep s v hv).symm.trans hR).symm (Option.some_ne_none R)
-  · exact (h.results s v hv C).1 ((rootOne held).imp id fun h => ⟨C, le_rfl, h, hC⟩)
+  refine ⟨⟨Clear Φ r, law.root, fun s C hC => ⟨fun v => rootOne le_rfl hC, fun v i _ _ d hd hCv => law.stays v s d hd _ le_rfl C (Or.inl hCv) hC⟩, fun v s R C hR hC => ?_, fun s v hv C hC held => ?_, fun s v hv C hC => (h.results s v hv C).1 (Or.inl hC.le),
+    fun v s L S H ⟨X, hX, hw, _⟩ => ⟨(hX.2 (Or.inl rfl)).trans (walk_le hw), fun Y hY => (hX.2 (Or.inr hY)).trans (walk_le hw)⟩, fun s v hv S hS L H ⟨X, hX, hw, he⟩ C hC hCL held => ?_⟩, rfl⟩
+  · rcases (h.results s v (awake_of h hR) C).2 ⟨R, hR, hC⟩ with h1 | ⟨D, h1, -, h2⟩
+    · exact Or.inr h1
+    · exact Or.inl (majority_mono hc h1 h2)
+  · exact (h.results s v hv C).1 ((held.1 v).imp id fun h => ⟨C, le_rfl, h, hC⟩)
   · obtain ⟨x, Y, hY, hCY⟩ := voter hc hC
-    have hRX : (Φ v (s + 1)).root ≤ X := hX.2 (Or.inl rfl)
-    have one : OneChain C X := hX.1.elim (fun h => h ▸ rootOne held) (hCL X)
+    have hsub : S.resolved ⊆ S.all := by rcases hS with rfl | rfl; exacts [look_sub, view_sub]
+    obtain ⟨d, hd, hSt⟩ : ∃ d ≤ 2, S.time = 4 * (s + 1) + d := by
+      rcases hS with rfl | rfl
+      exacts [⟨0, by omega, rfl⟩, ⟨1, by omega, rfl⟩]
+    have hRX : (Φ v S.time).root ≤ X := hX.2 (Or.inl rfl)
+    have one : OneChain C X := hX.1.elim (fun e => e ▸ one_down ht (held.1 v) le_rfl (h.climbs v _ _ (by omega))) (hCL X)
     refine one.elim (·.trans (walk_le hw)) fun hle => ?_
-    rcases law.stays v s (s + 1) C (Nat.lt_succ_self s) (Or.inl ⟨x, Y, Or.inr hY, hCY⟩) held with hin | hin
-    · exact walk_le (walkPasses V B size rank _ _ s _ X C H hc ht (hf v _) hle hC
+    have hin := held.2 v s rfl hv d hd (hSt ▸ Walk.sees h hk hS hY hCY)
+    rw [← hSt] at hin
+    rcases hin with hin | hin
+    · exact walk_le (walkPasses V B size rank _ _ s _ X C H hsub hc ht (hf v _) hle hC
         (fun D h1 h2 => cross_between hin (hRX.trans h1.le) h2) hw he).2
     · exact (hin.trans hRX).trans (walk_le hw)
 
-theorem framedAgree : FramedAgree := by
-  intro V B _ _ _ size rank Φ Λ b r P hc fin hf h law q hqf hqc s hs hl v hv w hw S al hall Has h0 h0' hclear L L' hL hL' H ⟨X, hX, h1, h2⟩ H' ⟨X', hX', h1', h2'⟩
+/-- **Heads agree** if a node may stop at every block that it has and that extends all that everybody voted for. -/
+theorem agree_core {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {size : Nat → Set V → Nat} {rank : B → Nat} {Φ : V → Nat → Limits B}
+    {Λ : Locks V B} {b : Ballot V B} {r : Run V B} (hc : Counts size) (hk : Knows r.has) (hf : ∀ v t, (Φ v t).cross.Finite)
+    (h : r.Follows ((byWalkIn size rank Φ).with Λ b)) (q : r.Reading ((byWalkIn size rank Φ).with Λ b)) {s : Nat} (hs : r.Good (byWalkIn size rank Φ) s)
+    (free : ∀ v, ∀ d ≤ 1, ∀ D ∈ r.has v (4 * (s + 1) + d), (∀ X, (r.outcome ((byWalkIn size rank Φ).with Λ b)).AllVoteFor s X → X ≤ D) →
+      D ∈ (Φ v (4 * (s + 1) + d)).stop) : q.HeadsAgree s := by
+  set P := (byWalkIn size rank Φ).with Λ b
+  intro v hv w hw S root root' al hall Has h0 h0' hclear L L' hL hL' H ⟨X, hX, h1, h2⟩ H' ⟨X', hX', h1', h2'⟩
   have ht := h.tree
-  have hS : S ⊆ r.seen v s 5 := h.keeps s v hv 4 5 (by omega)
-  change ReflTransGen (byScore _ _ _ _ _ _).Step X' H' at h1'
-  change (byScore _ _ _ _ _ _).children H' = ∅ at h2'
-  rw [← al.byScore] at h1' h2'
-  rw [hqf] at h0 h0'
+  have hS : S.all ⊆ r.seen v s 5 := h.keeps s v hv 4 5 (by omega)
   -- what all voters vote for has a majority
   have maj : ∀ {C}, (r.outcome P).AllVoteFor s C → Has C := by
     intro C hC
-    have a1 := hc.mono s (r.voters s) (support S S C) fun x hx => ⟨⟨_, hall x hx, hC x hx⟩, fun Y Z hY hZ =>
+    have a1 := hc.mono s (r.voters s) (support S.resolved S.all C) fun x hx => ⟨⟨_, hall x hx, hC x hx⟩, fun Y Z hY hZ =>
       ((h.genuine v s 5 x Y (hS hY)).2 hx).trans ((h.genuine v s 5 x Z (hS hZ)).2 hx).symm⟩
-    have a2 := hc.mono s (heard S) (r.voters s ∪ r.others s) fun x ⟨Y, hY⟩ => (h.genuine v s 5 x Y (hS hY)).1
+    have a2 := hc.mono s (heard S.all) (r.voters s ∪ r.others s) fun x ⟨Y, hY⟩ => (h.genuine v s 5 x Y (hS hY)).1
     have a3 := hc.union s (r.voters s) (r.others s)
-    have a4 := hs.majority
-    change size s (heard S) < 2 * size s (support S S C)
+    have a4 : size s (r.others s) < size s (r.voters s) := hs.majority
+    change size s (heard S.all) < 2 * size s (support S.resolved S.all C)
     omega
   -- the highest block with a majority
-  have finMaj : {C | Has C}.Finite := by
-    refine (Set.finite_iUnion (f := fun x : V => {C | x ∈ support S S C}) fun x => ?_).subset fun C hC => ?_
-    · by_cases hx : ∃ Y, (x, Y) ∈ S
-      · obtain ⟨Y, hY⟩ := hx
-        exact (fin v s x Y (hS hY)).subset fun C ⟨⟨Z, hZ, hCZ⟩, hone⟩ => hone Z Y hZ hY ▸ hCZ
-      · exact Set.finite_empty.subset fun C ⟨⟨Y, hY, _⟩, _⟩ => hx ⟨Y, hY⟩
-    · obtain ⟨x, hx⟩ : (support S S C).Nonempty := by
-        by_contra hn
-        have hC : Majority size s S S C := hC
-        rw [Majority, Set.not_nonempty_iff_eq_empty.1 hn, hc.empty] at hC; omega
-      exact Set.mem_iUnion.2 ⟨x, hx⟩
-  obtain ⟨M, hM, top⟩ := greatest finMaj ⟨_, h0⟩ fun C hC D hD => share hc ht hC hD
-  have hMl : ∀ u, ∀ t ≤ s, ∀ Y ∈ P.holds r u t, Y ≤ M := fun u t h3 Y hY => top (maj (hl u t (by omega) Y hY))
+  have finMaj : {C | Has C}.Finite := (hk.finite v S.time).subset fun C hC =>
+    have ⟨_, _, hY, hCY⟩ := voter hc hC
+    Walk.sees h hk (Or.inl rfl) hY hCY
+  obtain ⟨M, hM, top⟩ := greatest finMaj ⟨_, h0⟩ fun C hC D hD => share look_sub hc ht hC hD
   obtain ⟨x, Y, hY, hMY, hx⟩ := supporter hc hM
   have hXM : X ≤ M := top (hX.1.elim (fun h => h ▸ h0) (hL X))
   have hXM' : X' ≤ M := top (hX'.1.elim (fun h => h ▸ h0') (hL' X'))
+  have hT : ∀ {D}, M ≤ D → root ≤ D ∧ root' ≤ D := fun h3 => ⟨(top h0).trans h3, (top h0').trans h3⟩
   -- from `M` on, each block with a vote is a place to stop
-  have stop : ∀ {D}, M ≤ D → (∃ x Y, (x, Y) ∈ S ∧ D ≤ Y ∧ x ∉ votedTwice S) → D ∈ (Φ v (s + 1)).stop ∧ D ∈ (Φ w (s + 1)).stop := fun hD ⟨x, Y, hY, hDY, hx⟩ =>
-    ⟨law.free v s _ (fun u t h3 Z hZ => (hMl u t h3 Z hZ).trans hD) ⟨x, Y, Or.inl (hS hY), hDY⟩,
-      law.free w s _ (fun u t h3 Z hZ => (hMl u t h3 Z hZ).trans hD) ⟨x, Y, Or.inr ((al.2 x hx Y).1 hY), hDY⟩⟩
-  have hR : (Φ v (s + 1)).root ≤ X := hX.2 (Or.inl rfl)
-  have hR' : (Φ w (s + 1)).root ≤ X' := hX'.2 (Or.inl rfl)
+  have stop : ∀ {D}, M ≤ D → (∃ x Y, (x, Y) ∈ S.resolved ∧ D ≤ Y ∧ x ∉ votedTwice S.all) → D ∈ (Φ v S.time).stop ∧ D ∈ (Φ w (r.view P.ballot w s).time).stop := fun hD ⟨x, Y, hY, hDY, hx⟩ =>
+    ⟨free v 0 (by omega) _ (Walk.sees h hk (Or.inl rfl) hY hDY) fun Z hZ => (top (maj hZ)).trans hD,
+      free w 1 le_rfl _ (Walk.sees h hk (Or.inr rfl) (((al.2 x hx Y).2 (hT (hD.trans hDY))).1 hY) hDY) fun Z hZ => (top (maj hZ)).trans hD⟩
+  have hR : root ≤ X := hX.2 (Or.inl rfl)
+  have hR' : root' ≤ X' := hX'.2 (Or.inl rfl)
   have hMs := stop le_rfl ⟨x, Y, hY, hMY, hx⟩
-  refine walksMeet V B size rank _ _ _ _ s S X X' M H H' hc ht (hf v _) (hf w _) hXM hXM' hM
+  refine walksMeet V B size rank _ _ _ _ s S _ X X' M H H' look_sub view_sub ⟨al.1, fun x hx X => ⟨(al.2 x hx X).1, fun h3 => (al.2 x hx X).2 (hT h3)⟩⟩ hc ht (hf v _) (hf w _) hXM hXM' hM
     (fun D h3 h4 => ⟨hR.trans h3.le, M, hMs.1, h4⟩) (fun D h3 h4 => ⟨hR'.trans h3.le, M, hMs.2, h4⟩) hMs.1 hMs.2 (fun D h3 hD => ?_) h1 h2 h1' h2'
-  obtain ⟨x, ⟨Y, hY, hDY⟩, ho⟩ : (support S S D).Nonempty := by
-    by_contra hn
-    have a5 := score_eq (s := s) (votes := S) hc D
-    rw [Set.not_nonempty_iff_eq_empty.1 hn, hc.empty] at a5
-    have a6 := score_eq (s := s) (votes := S) hc M
-    have a7 := hc.mono s (votedTwice S ∪ support S S M) (heard S) (by rintro x (⟨X, _, hX, _⟩ | ⟨⟨X, hX, _⟩, _⟩) <;> exact ⟨X, hX⟩)
-    have hD : size s (heard S) < 2 * score size s S D := hD
-    have hM : size s (heard S) < 2 * size s (support S S M) := hM
-    change score size s S M ≤ _ at a7
-    omega
-  have hDs := stop h3.le ⟨x, Y, hY, hDY, once_iff.2 ho⟩
-  have c1 : D ∈ (Φ v (s + 1)).cross := ⟨(hR.trans hXM).trans h3.le, D, hDs.1, le_rfl⟩
-  have c2 : D ∈ (Φ w (s + 1)).cross := ⟨(hR'.trans hXM').trans h3.le, D, hDs.2, le_rfl⟩
+  have hDs := stop h3.le (Walk.counted_vote look_sub hc hM hD)
+  have c1 : D ∈ (Φ v S.time).cross := ⟨(hT h3.le).1, D, hDs.1, le_rfl⟩
+  have c2 : D ∈ (Φ w (r.view P.ballot w s).time).cross := ⟨(hT h3.le).2, D, hDs.2, le_rfl⟩
   exact ⟨⟨fun _ => c2, fun _ => c1⟩, fun _ => hDs.1, fun _ => hDs.2⟩
 
 theorem framedHeads : FramedHeads := by
-  intro V B _ _ size rank L locks s votes hr hf hroot hfit IsHead
+  intro V B _ _ size rank L locks s S hr hf hroot hfit IsHead
   have way : ∀ D ∈ L.cross, ∃ W ∈ L.stop, D ≤ W ∧ ∀ E, D ≤ E → E ≤ W → E ∈ L.cross := fun D ⟨h1, W, h2, h3⟩ =>
     ⟨W, h2, h3, fun E h4 h5 => ⟨h1.trans h4, W, h2, h5⟩⟩
   have start : ∀ {X}, IsGreatest (insert L.root locks) X → X ∈ L.cross := by
@@ -223,29 +235,52 @@ theorem framedHeads : FramedHeads := by
       have key : ∀ X ∈ locks, OneChain L.root X := fun X hX => (hfit X hX).elim (fun h => Or.inl h.1) Or.inr
       rintro X (rfl | hX) Y (rfl | hY)
       exacts [Or.inl le_rfl, key Y hY, (key X hX).symm, ho X hX Y hY])
-    obtain ⟨H, h1, h2, -, -⟩ := walkEnds B (byScore size rank L.cross L.stop s votes) X hf hr (start hX) way
+    obtain ⟨H, h1, h2, -, -⟩ := walkEnds B (byScore size rank L.cross L.stop s S) X hf hr (start hX) way
     exact ⟨H, X, hX, h1, h2⟩
-  · obtain ⟨H', h1, h2, h3, -⟩ := walkEnds B (byScore size rank L.cross L.stop s votes) X hf hr (start hX) way
+  · obtain ⟨H', h1, h2, h3, -⟩ := walkEnds B (byScore size rank L.cross L.stop s S) X hf hr (start hX) way
     exact ends_unique hw h1 he h2 (fun _ _ => rfl) (fun _ _ _ => Iff.rfl) ▸ h3
+
+/-! ## What rests on them -/
+
+theorem framedReads : FramedReads := by
+  intro V B _ _ size rank Φ Λ b r P hc hk hf h law
+  obtain ⟨q, -⟩ := clearReads hc hk hf h law
+  exact ⟨{ q with
+    clear := r.Uncontested P
+    isClear := fun _ _ h => h
+    complete := fun s v hv C hC h => q.complete s v hv C hC (q.isClear _ _ h)
+    reaches := fun s v hv S hS L H hH C hC hX h => q.reaches s v hv S hS L H hH C hC hX (q.isClear _ _ h) }, rfl⟩
+
+theorem framedAgree : FramedAgree := fun V B _ _ _ size rank Φ Λ b r hc hk hf h law q _ s hs hl =>
+  agree_core hc hk hf h q hs fun v d hd D hD hall => law.free v (s + 1) d (by omega) D hD fun u t ht X hX => hall X (hl u t (by omega) X hX)
+
+section
+variable {V B : Type} [PartialOrder B] [OrderBot B] {l : Limits B} {L L' : Lock B}
+theorem pull_le : (l.pull L L').block ≤ L.block ∧ (l.pull L L').last = L'.last := ⟨highestUpTo_le _ _, rfl⟩
+theorem pull_fits : l.Fits (l.pull L L').block :=
+  (highestUpTo_stays (stays := fun C => C ∈ l.cross ∧ C ≤ L'.block ∨ C ≤ l.root) (Or.inr bot_le) L.block).imp (·.1) id
+theorem pull_eq (h : l.Fits L.block) (h' : L.block ≤ L'.block) : (l.pull L L').block = L.block :=
+  highestUpTo_eq (h.imp (⟨·, h'⟩) id)
+end
 
 theorem limitsMove : LimitsMove := by
   intro V B _ _ size rank Λ Φ b r hc
-  refine ⟨fun h v s S L => ⟨highestUpTo_le _ _, (h v s S L).2⟩, ?_, fun hr law hK v s C hC hall hu L hL => ?_⟩
+  refine ⟨fun h => ⟨fun v s S L => ⟨pull_le.1, (h.1 v s S L).2⟩, fun v s L => ⟨pull_le.1, (h.2 v s L).2⟩⟩, ?_, fun hr hk law hK v s C hC hall hu L hL => ?_⟩
   · rintro v s S _ ⟨_, ⟨L, _, rfl⟩, rfl⟩
-    exact (highestUpTo_stays (stays := fun C => C ∈ (Φ v (s + 1)).cross ∧ C ≤ (Λ.moves v s S L).block ∨ C ≤ (Φ v (s + 1)).root)
-      (Or.inr bot_le) L.block).imp (·.1) id
-  · refine (highestUpTo_eq ?_).trans hL
-    rw [hL, hK v s C hC hall hu L hL]
-    suffices h : (Φ v (s + 1)).Fits C from h.imp (⟨·, le_rfl⟩) id
-    obtain ⟨i, hi, R, hR, hCR⟩ := hC
-    refine law.stays v i (s + 1) C (by omega) ?_ hu
-    have hv : v ∈ r.awake i := by
-      by_contra hv
-      exact Option.some_ne_none R (hR.symm.trans (hr.asleep i v hv))
-    rcases (hr.results i v hv C).2 ⟨R, hR, hCR⟩ with h | ⟨D, hD, -, hm⟩
-    · exact Or.inr h
-    · obtain ⟨x, Y, hY, hDY⟩ := voter hc hm
-      exact Or.inl ⟨x, Y, Or.inl (hr.keeps i v hv 2 5 (by omega) hY), hD.trans hDY⟩
+    exact pull_fits
+  · obtain ⟨k1, k2⟩ := hK v s C hC hall hu L hL
+    have fits : ∀ d, 1 ≤ d → d ≤ 2 → (Φ v (4 * (s + 1) + d)).Fits C := by
+      intro d h1 h2
+      obtain ⟨i, hi, R, hR, hCR⟩ := hC
+      have hv := awake_of hr hR
+      rcases (hr.results i v hv C).2 ⟨R, hR, hCR⟩ with h | ⟨D, hD, -, hm⟩
+      · exact law.stays v (s + 1) d h2 (4 * i + 6) (by omega) C (Or.inr h) hu
+      · obtain ⟨x, Y, hY, hDY⟩ := voter hc hm
+        exact law.stays v (s + 1) d h2 (4 * i + 2) (by omega) C (Or.inl (hk.below _ _ Y hY.2 C (hD.trans hDY))) hu
+    subst hL
+    refine ⟨?_, pull_eq (fits 2 (by omega) le_rfl) k2.ge⟩
+    unfold Locks.within Run.used
+    exact pull_eq (fits 1 le_rfl (by omega)) k1.ge
 
 theorem limitsWork : LimitsWork := ⟨fromFinality, rootInReach, framedReads, framedAgree, framedHeads, limitsMove⟩
 

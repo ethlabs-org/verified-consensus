@@ -35,7 +35,7 @@ def LockState.before (st : LockState B) (s : Nat) : Set (Lock B) :=
 `j` it moves its locks with the votes that the node used, and drops those that have expired. Then it
 writes new ones by the rule, from what it still knows. It drops results that are `k` slots old. A
 restart loses the results and keeps the locks. -/
-def lockKeeper (k : Nat) (writes : LockRule V B) (moves : Nat → Votes V B → Lock B → Lock B) :
+def lockKeeper (k : Nat) (writes : LockRule V B) (moves : Nat → Look V B → Lock B → Lock B) :
     Keeper V B where
   State := LockState B
   init := ⟨fun _ => none, ∅⟩

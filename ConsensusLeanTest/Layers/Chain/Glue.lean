@@ -42,7 +42,7 @@ theorem LockRule.Covers.and {ρ : LockRule V B} (h : ρ.Covers k life) (ρ' : Lo
 omit [Finite V] [PartialOrder B] [OrderBot B] in
 /-- Locks that do not move are held as they were written, if the rule does not look at them. -/
 theorem held_still {ρ : LockRule V B} (hρ : ∀ j n H, ρ j n H = ρ j n ∅) (v : V)
-    (n : Nat → Note V B) (used : Nat → Votes V B) (s : Nat) :
+    (n : Nat → Note V B) (used : Nat → Look V B) (s : Nat) :
     ({ writes := ρ } : Locks V B).held v n used s =
       {L | ∃ j < s, L ∈ ρ j (fun i _ => n i) ∅ ∧ s < L.last} := by
   induction s with
@@ -50,7 +50,7 @@ theorem held_still {ρ : LockRule V B} (hρ : ∀ j n H, ρ j n H = ρ j n ∅) 
   | succ s ih =>
     ext L
     rw [Locks.held]
-    simp only [Locks.moved, Set.image_id', hρ s _ _]
+    simp only [Locks.left, Locks.moved, Set.image_id', hρ s _ _]
     rw [ih]
     constructor
     · rintro ⟨⟨j, h1, h2, -⟩ | h, h3⟩
@@ -64,7 +64,7 @@ theorem held_still {ρ : LockRule V B} (hρ : ∀ j n H, ρ j n H = ρ j n ∅) 
 omit [Finite V] [PartialOrder B] [OrderBot B] in
 /-- What binds a node then. -/
 theorem binds_still {ρ : LockRule V B} (hρ : ∀ j n H, ρ j n H = ρ j n ∅) {v : V}
-    {n : Nat → Note V B} {used : Nat → Votes V B} {s : Nat} {votes : Votes V B} {X : B} :
+    {n : Nat → Note V B} {used : Nat → Look V B} {s : Nat} {votes : Look V B} {X : B} :
     X ∈ Lock.block '' ({ writes := ρ } : Locks V B).moved v s votes
       (({ writes := ρ } : Locks V B).held v n used s) ↔
         ∃ j < s, ∃ L ∈ ρ j (fun i _ => n i) ∅, s < L.last ∧ L.block = X := by
@@ -77,7 +77,8 @@ omit [Finite V] [OrderBot B] in
 /-- Locks that do not move stay where they are. -/
 theorem still (ρ : LockRule V B) : ({ writes := ρ } : Locks V B).Lowers ∧
     ∀ (r : Run V B) P, ({ writes := ρ } : Locks V B).Keeps r P :=
-  ⟨fun _ _ _ _ => ⟨le_rfl, rfl⟩, fun _ _ _ _ _ _ _ _ _ h => h⟩
+  ⟨⟨fun _ _ _ _ => ⟨le_rfl, rfl⟩, fun _ _ _ => ⟨le_rfl, rfl⟩⟩,
+    fun _ _ _ _ _ _ _ _ _ h => ⟨h, h⟩⟩
 
 /-! ## The claims of a level that counts by majority -/
 

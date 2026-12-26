@@ -21,61 +21,73 @@ namespace Consensus.Layers.Walk
 
 open Chain Relation
 
+/-- With the block of a vote that it uses, a node has all blocks below. -/
+theorem sees {V B : Type} [PartialOrder B] [OrderBot B] {P : Parts V B} {r : Run V B} (h : r.Follows P) (hk : Knows r.has) {v s} {S : Look V B}
+    (hS : S = r.look v s 4 ∨ S = r.view P.ballot v s) {x X} (hX : (x, X) ∈ S.resolved) {D} (hD : D ≤ X) : D ∈ r.has v S.time := by
+  refine hk.below _ _ X ?_ D hD
+  rcases hS with rfl | rfl
+  · exact hX.2
+  · rcases hX with hX | ⟨_, ⟨_, _, hX⟩, he⟩
+    · exact h.stores v _ _ (by change 4 * s + 3 ≤ 4 * s + 5; omega) hX.2
+    · rw [he] at hX; exact hX
+
+/-- A block for which enough votes count, above one with a majority of single votes, has a vote. -/
+theorem counted_vote {V B : Type} [PartialOrder B] {size : Nat → Set V → Nat} {s : Nat} {S : Look V B} (hsub : S.resolved ⊆ S.all) (hc : Counts size) {C D : B}
+    (hC : Majority size s S.resolved S.all C) (hD : size s (heard S.all) < 2 * score size s S D) : ∃ x X, (x, X) ∈ S.resolved ∧ D ≤ X ∧ x ∉ votedTwice S.all := by
+  obtain ⟨x, ⟨X, hX, h⟩, ho⟩ : (support S.resolved S.all D).Nonempty := by
+    by_contra hn
+    have a5 := score_eq (s := s) (S := S) hc D
+    rw [Set.not_nonempty_iff_eq_empty.1 hn, hc.empty] at a5
+    have a6 := score_eq (s := s) (S := S) hc C
+    have a7 := hc.mono s (votedTwice S.all ∪ support S.resolved S.all C) (heard S.all) (by
+      rintro x (⟨X, _, hX, _⟩ | ⟨⟨X, hX, _⟩, _⟩)
+      exacts [⟨X, hX⟩, ⟨X, hsub hX⟩])
+    unfold Majority at hC
+    change score size s S C ≤ _ at a7
+    omega
+  exact ⟨x, X, hX, h, once_iff.2 ho⟩
+
 theorem walkReads : WalkReads := by
-  intro V B _ _ size rank known Λ b r P hc hk h
-  have sees : ∀ {v s} {S : Votes V B}, S ⊆ r.knownVotes b v s → ∀ {C}, Majority size s S S C → ∀ D ≤ C, D ∈ known v (s + 1) := by
-    intro v s S hS C hC D hD
-    obtain ⟨x, X, hX, hCX⟩ := voter hc hC
-    exact hk.below _ _ X (hk.voted v s x X (hS hX)) D (hD.trans hCX)
-  refine ⟨⟨fun _ _ => ⊥, fun _ _ => True, fun _ _ => Or.inl rfl, fun _ _ _ => trivial, fun v s R C hR hC => ?_, fun s v hv C hC _ => (h.results s v hv C).1 hC,
-    fun v s L S H ⟨X, hX, hw, _⟩ Y hY => (hX.2 (Or.inr hY)).trans (walk_le hw), fun s v hv L H ⟨X, hX, hw, he⟩ C hC hCL _ => ?_⟩, ⟨fun _ _ => rfl, fun _ _ => trivial⟩, ?_⟩
-  · by_cases hv : v ∈ r.awake s
-    · exact Or.inl ((h.results s v hv C).2 ⟨R, hR, hC⟩)
-    · exact absurd ((h.asleep s v hv).symm.trans hR).symm (Option.some_ne_none R)
+  intro V B _ _ size rank Λ b r P hc hk h
+  refine ⟨⟨fun _ _ => True, fun _ _ => Or.inl rfl, fun _ _ _ => trivial, fun v s R C hR hC => ?_, fun s v hv C hC _ => (h.results s v hv C).1 hC,
+    fun _ _ _ _ hC => absurd hC not_lt_bot, fun v s L S H ⟨X, hX, hw, _⟩ => ⟨bot_le, fun Y hY => (hX.2 (Or.inr hY)).trans (walk_le hw)⟩, fun s v hv S hS L H ⟨X, hX, hw, he⟩ C hC hCL _ => ?_⟩,
+    ⟨fun _ _ => rfl, fun _ _ => trivial⟩, ?_⟩
+  · exact Or.inl ((h.results s v (awake_of h hR) C).2 ⟨R, hR, hC⟩)
   · have : OneChain C X := hX.1.elim (fun h => h ▸ Or.inr bot_le) (hCL X)
+    have hsub : S.resolved ⊆ S.all := by rcases hS with rfl | rfl; exacts [look_sub, view_sub]
+    obtain ⟨x, Y, hY, hCY⟩ := voter hc hC
     exact this.elim (·.trans (walk_le hw)) fun hle => walk_le
-      (walkPasses V B size rank _ _ s _ X C H hc h.tree (hk.finite v _) hle hC (fun D _ hD => sees Set.subset_union_right hC D hD) hw he).2
-  · intro s v hv w hw S al _ Has h0 _ _ L L' hL hL' H ⟨X, hX, h1, h2⟩ H' ⟨X', hX', h1', h2'⟩
-    change ReflTransGen (byScore _ _ _ _ _ _).Step X' H' at h1'
-    change (byScore _ _ _ _ _ _).children H' = ∅ at h2'
-    rw [← al.byScore] at h1' h2'
-    have hS : S ⊆ r.knownVotes b v s := (h.keeps s v hv 4 5 (by omega)).trans Set.subset_union_left
-    have mX : Majority size s S S X := hX.1.elim (fun h => h ▸ h0) (hL X)
-    have mX' : Majority size s S S X' := hX'.1.elim (fun h => h ▸ h0) (hL' X')
-    obtain ⟨C, hC, h3, h4⟩ : ∃ C, Majority size s S S C ∧ X ≤ C ∧ X' ≤ C := (share hc h.tree mX mX').elim (fun h => ⟨X', mX', h, le_rfl⟩) fun h => ⟨X, mX, le_rfl, h⟩
-    refine walksMeet V B size rank (known v (s + 1)) (known w (s + 1)) Set.univ Set.univ s S X X' C H H' hc h.tree (hk.finite v _) (hk.finite w _) h3 h4 hC (fun D _ hD => sees hS hC D hD)
-      (fun D _ hD => sees Set.subset_union_right (al.majority ▸ hC) D hD) trivial trivial (fun D _ hD => ?_) h1 h2 h1' h2'
-    -- those that voted twice are fewer than half, so somebody else voted for `D`
-    obtain ⟨x, ⟨Y, hY, hDY⟩, ho⟩ : (support S S D).Nonempty := by
-      by_contra hn
-      have a5 := score_eq (s := s) (votes := S) hc D
-      rw [Set.not_nonempty_iff_eq_empty.1 hn, hc.empty] at a5
-      have a6 := score_eq (s := s) (votes := S) hc C
-      have a7 := hc.mono s (votedTwice S ∪ support S S C) (heard S) (by rintro x (⟨X, _, hX, _⟩ | ⟨⟨X, hX, _⟩, _⟩) <;> exact ⟨X, hX⟩)
-      have hD : size s (heard S) < 2 * score size s S D := hD
-      unfold Majority at hC
-      change score size s S C ≤ _ at a7
-      omega
-    have k1 : D ∈ known v (s + 1) := hk.below _ _ Y (hk.voted v s x Y (hS hY)) D hDY
-    have k2 : D ∈ known w (s + 1) := hk.below _ _ Y (hk.voted w s x Y (Or.inr ((al.2 x (once_iff.2 ho) Y).1 hY))) D hDY
-    exact ⟨⟨fun _ => k2, fun _ => k1⟩, fun _ => trivial, fun _ => trivial⟩
+      (walkPasses V B size rank _ _ s _ X C H hsub hc h.tree (hk.finite v _) hle hC (fun D _ hD => sees h hk hS hY (hD.trans hCY)) hw he).2
+  · intro s v hv w hw S _ _ al _ Has h0 _ _ L L' hL hL' H ⟨X, hX, h1, h2⟩ H' ⟨X', hX', h1', h2'⟩
+    have mX : Has X := hX.1.elim (fun h => h ▸ h0) (hL X)
+    have mX' : Has X' := hX'.1.elim (fun h => h ▸ h0) (hL' X')
+    obtain ⟨C, hC, h3, h4⟩ : ∃ C, Has C ∧ X ≤ C ∧ X' ≤ C := (share look_sub hc h.tree mX mX').elim (fun h => ⟨X', mX', h, le_rfl⟩) fun h => ⟨X, mX, le_rfl, h⟩
+    -- both have a block that a resolved vote of one is for
+    have both : ∀ {x Y D}, (x, Y) ∈ S.resolved → x ∉ votedTwice S.all → D ≤ Y → D ∈ r.has v S.time ∧ D ∈ r.has w (r.view P.ballot w s).time := fun {x Y D} hY hx hD =>
+      ⟨sees h hk (Or.inl rfl) hY hD, sees h hk (Or.inr rfl) (((al.2 x hx Y).2 ⟨bot_le, bot_le⟩).1 hY) hD⟩
+    obtain ⟨x, Y, hY, hCY, hx⟩ := supporter hc hC
+    refine walksMeet V B size rank _ _ Set.univ Set.univ s S _ X X' C H H' look_sub view_sub ⟨al.1, fun x hx X => ⟨(al.2 x hx X).1, fun _ => (al.2 x hx X).2 ⟨bot_le, bot_le⟩⟩⟩
+      hc h.tree (hk.finite v _) (hk.finite w _) h3 h4 hC (fun D _ hD => (both hY hx (hD.trans hCY)).1)
+      (fun D _ hD => (both hY hx (hD.trans hCY)).2) trivial trivial (fun D _ hD => ?_) h1 h2 h1' h2'
+    obtain ⟨x, Y, hY, hDY, hx⟩ := counted_vote look_sub hc hC hD
+    exact ⟨⟨fun _ => (both hY hx hDY).2, fun _ => (both hY hx hDY).1⟩, fun _ => trivial, fun _ => trivial⟩
 
 theorem walkHeads : WalkHeads := by
   classical
-  intro V B _ _ _ size rank known Λ b r P hi hk ht hl fin v s votes
-  have flock : (P.binds r v s votes).Finite := by
+  intro V B _ _ _ size rank Λ b r P hi hk ht hl fin v s S _
+  have flock : (P.binds r v s S).Finite := by
     have h : ∀ u j, {X | ∃ R, r.result u j = some R ∧ X ≤ R}.Finite := fun u j => by
       rcases r.result u j with _ | R
       · exact Set.finite_empty.subset fun X ⟨R, hR, _⟩ => Option.some_ne_none R hR.symm
       · exact (fin R).subset fun X ⟨R', hR, hX⟩ => Option.some.inj hR ▸ hX
     refine ((Set.finite_singleton ⊥).union ((Set.finite_Iio s).biUnion fun j _ => Set.finite_iUnion fun u => h u j)).subset fun X hX => ?_
-    rcases hl v s X (Or.inr ⟨votes, hX⟩) with h | ⟨j, hj, u, hu⟩
+    rcases hl v s X (Or.inr (Or.inl ⟨S, hX⟩)) with h | ⟨j, hj, u, hu⟩
     · exact Or.inl h
     · exact Or.inr (Set.mem_biUnion hj (Set.mem_iUnion.2 ⟨u, hu⟩))
   obtain ⟨X, hX⟩ := greatest (flock.insert ⊥) ⟨_, Or.inl rfl⟩ (by
     rintro X (rfl | hX) Y (rfl | hY)
-    exacts [Or.inl le_rfl, Or.inl bot_le, Or.inr bot_le, ht v s votes X hX Y hY])
-  obtain ⟨H, h1, h2⟩ := ends (g := byScore size rank (known v (s + 1)) Set.univ s votes) (hk.finite v _) hi X
+    exacts [Or.inl le_rfl, Or.inl bot_le, Or.inr bot_le, ht v s S X hX Y hY])
+  obtain ⟨H, h1, h2⟩ := ends (g := byScore size rank (r.has v S.time) Set.univ s S) (hk.finite v _) hi X
   exact ⟨H, X, hX, h1, h2⟩
 
 end Consensus.Layers.Walk

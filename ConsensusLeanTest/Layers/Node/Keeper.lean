@@ -18,9 +18,9 @@ structure Keeper (V B : Type) where
   State : Type
   init : State
   /-- What binds the vote in slot `s + 1`, if the node uses these votes of slot `s`. -/
-  binds : State → (s : Nat) → (votes : Votes V B) → Set B
+  binds : State → (s : Nat) → (votes : Look V B) → Set B
   /-- The step for slot `j`. -/
-  step : State → (j : Nat) → (used : Votes V B) → Note V B → State
+  step : State → (j : Nat) → (used : Look V B) → Note V B → State
   /-- What a restart leaves. -/
   restart : State → State
   restart_init : restart init = init

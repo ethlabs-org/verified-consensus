@@ -40,7 +40,7 @@ theorem agrees [OrderBot B] (h : ChainWorks) (hn : Paper.NumbersCount) (hl : Pap
     | zero => exact hX.elim
     | succ t =>
       exact Paper.slowStay h hl hF (hn V) (ho V B).1 r hr m e v s C O hs hC n hg u t (by omega) X
-        (Or.inr ⟨_, hX⟩)
+        (Or.inr (Or.inl ⟨_, hX⟩))
   by_contra hn
   have := Set.ncard_le_ncard (s := S) (t := honestᶜ) (fun x hx hh => hn ⟨x, hx, hh⟩)
     (Set.toFinite _)

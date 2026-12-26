@@ -51,7 +51,7 @@ between, since today's restart keeps locks and drops votes and results (`restart
 4. Optimistic confirmation: a second time in the slot at which locks are written and output is given.
 5. The output. Today it is the common part of a stored record and the head (`acConfirmed`), and not the result of a slot. This
    changes `Confirms`, so every level.
-6. Votes for blocks that a node does not have. They count as heard today, and are missing in `Knows`.
+6. Done: votes for blocks that a node does not have (`Look`). They count as heard and support nothing.
 
 The largest gap is not a feature but the exact place of locks: today's lemmas bound a lock from above, and the level computes
 it. I would weaken the level's rule to "some block that ..." before proving more about today's model.

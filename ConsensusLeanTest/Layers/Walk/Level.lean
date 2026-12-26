@@ -15,13 +15,13 @@ open Chain
 variable (V B : Type) [PartialOrder B] [OrderBot B]
 
 /-- **The protocol**: as `Paper.goldilocks`, with today's rule for the head. -/
-noncomputable def goldilocks (k : Nat) (rank : B → Nat) (known : V → Nat → Set B) : Parts V B :=
-  (byWalk (fun _ A => A.ncard) rank known).with { writes := slowLocks k } oneProposal
+noncomputable def goldilocks (k : Nat) (rank : B → Nat) (has : V → Nat → Set B) : Parts V B :=
+  (byWalk (fun _ A => A.ncard) rank has).with { writes := slowLocks k } oneProposal
 
 /-- **What is claimed**: the same as at the paper level. No two blocks have the same `rank`. -/
-def Claims (k : Nat) : Prop := ∀ (rank : B → Nat) (known : V → Nat → Set B) (r : Run V B),
-  let P := goldilocks V B k rank known
-  rank.Injective → Knows r P.ballot known → r.Follows P →
+def Claims (k : Nat) : Prop := ∀ (rank : B → Nat) (r : Run V B),
+  let P := goldilocks V B k rank r.has
+  rank.Injective → Knows r.has → r.Follows P →
     (r.outcome P).Guarantees k k
 
 end Consensus.Layers.Walk
