@@ -37,7 +37,7 @@ structure Runs (k c : Nat) (committee : Nat → Set V) (rank : B → Nat) (r : R
   enough : 3 * honestᶜ.ncard < 2 * Nat.card V
 
 /-- **What is claimed**: the guarantees of a chain in limits. The output survives an outage if the
-others are few. As in `FastLocks` and `Framed`, nothing is claimed about recovery. -/
+others are few. Recovery asks for more than good slots: `TodayRecovery` states it. -/
 def Claims (V B : Type) [PartialOrder B] [OrderBot B] (k c : Nat) : Prop :=
   ∀ (committee : Nat → Set V) (rank : B → Nat) (r : Run V B) (f : Record V B)
     (justified : B → Option (Nat × B)) (K : V → Nat → Known B) (honest : Set V),
