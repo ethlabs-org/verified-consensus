@@ -174,8 +174,11 @@ public import ConsensusLeanTest.Layers.Steps.Chain.ProblemGlue
 public import ConsensusLeanTest.Layers.Steps.Chain.Run
 public import ConsensusLeanTest.Layers.Steps.Chain.Votes
 public import ConsensusLeanTest.Layers.Steps.Chain.Weight
+public import ConsensusLeanTest.Layers.Steps.Check.All
 public import ConsensusLeanTest.Layers.Steps.Check.Chain
+public import ConsensusLeanTest.Layers.Steps.Check.Fast
 public import ConsensusLeanTest.Layers.Steps.Check.Nodes
+public import ConsensusLeanTest.Layers.Steps.Check.Rest
 public import ConsensusLeanTest.Layers.Steps.Check.Small
 public import ConsensusLeanTest.Layers.Steps.Combined.FastWeights
 public import ConsensusLeanTest.Layers.Steps.Combined.FastWeightsGlue

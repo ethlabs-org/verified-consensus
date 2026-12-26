@@ -114,6 +114,36 @@ theorem follow0 (h : r.Follows P) (c : r.Counted P) (hl : Locking P.locks life) 
     · exact results_chain h c (hs j (by omega)) hR hR' hX hMR
     · exact (all_result h c (hs j (by omega)) (ihj i hij j hij (by omega) hR' hMR) hR hX).symm
 
+/-- **Voters vote for the proposal of a sole leader**, and for nothing beyond it. -/
+theorem exact_vote (h : r.Follows P) (c : r.Counted P) (hb : Balloting P.ballot) {s : Nat} (hg : r.Good P s)
+    (L : ∀ v, ∀ X ∈ r.locks P v (s+1), (r.outcome P).AllVoteFor s X) {p : V} {Q : Proposal V B}
+    (ho : r.OnlyLeader s p Q) (hsm : P.ballot.Smooth (s+1)) : ∀ w ∈ r.voters (s+1), r.vote (s+1) w = Q.block := by
+  obtain ⟨hlead, honly⟩ := ho
+  obtain ⟨hp, hD, H, hH, hbd⟩ := h.proposes s p Q (hlead ▸ rfl)
+  have lockMaj : ∀ {w X}, X ∈ r.locks P w (s+1) → Majority P.size s (r.seen p s 4) (r.seen p s 4) X := fun hX =>
+    c.all s _ hg (L _ _ hX) p hp p 4 _ (h.keeps s p hp 2 4 (by omega)) le_rfl
+  rw [hD] at hH
+  have headLe : ∀ {w w' H H'}, r.Head P w s (r.seen p s 4) H → r.Head P w' s (r.seen p s 4) H' → H ≤ H' := by
+    intro w w' H H' h1 h2
+    have : H = ⊥ ∨ Majority P.size s (r.seen p s 4) (r.seen p s 4) H := h1.isOne.imp_right fun h => h.elim lockMaj id
+    rcases this with rfl | hm
+    · exact bot_le
+    · exact h2.aboveMajorities H hm fun X hX => c.one s _ _ _ hm (lockMaj hX)
+  intro w hw
+  have hws := h.joined s hw
+  have hrec : r.received (s+1) w = {Q} := (honly w hws).antisymm (Set.singleton_subset_iff.2
+    (hg.proposal (p, Q) (hlead ▸ rfl) w hws))
+  have hview : r.view P w s = r.seen p s 4 := by
+    unfold Run.view
+    rw [hrec, hb.takes, hD]
+    exact (Set.union_subset (hg.relay w hws p hp 3 (by omega) (by omega)) fun x hx => hx.2).antisymm
+      fun x hx => Or.inr ⟨hg.relay p hp w hws 4 (by omega) (by omega) hx, hx⟩
+  obtain ⟨H', hH', hpk⟩ := h.votes s w hw
+  rw [hview] at hH'
+  obtain rfl := (headLe hH hH').antisymm (headLe hH' hH)
+  rw [hrec] at hpk
+  exact hsm p w H Q _ hbd hpk
+
 /-- the claims from "what is confirmed at s ≥ .. is followed, and every lock held in the relevant
 slots is followed". -/
 theorem safe_live (h : r.Follows P) (c : r.Counted P) (hb : Balloting P.ballot) {g : Nat}
@@ -137,33 +167,10 @@ theorem safe_live (h : r.Follows P) (c : r.Counted P) (hb : Balloting P.ballot) 
     rcases le_total s s' with hle | hle
     · exact key hs hle hR hC hR' hC'
     · exact (key hs' hle hR' hC' hR hC).symm
-  · intro s p Q hs ⟨hlead, honly⟩ hsm v hv
-    obtain ⟨hp, hD, H, hH, hbd⟩ := h.proposes s p Q (hlead ▸ rfl)
+  · intro s p Q hs ho hsm v hv
     have hg := gd hs s le_rfl
-    have lockMaj : ∀ {w X}, X ∈ r.locks P w (s+1) → Majority P.size s (r.seen p s 4) (r.seen p s 4) X := fun hX =>
-      c.all s _ hg (L s hs s le_rfl _ _ hX) p hp p 4 _ (h.keeps s p hp 2 4 (by omega)) le_rfl
-    rw [hD] at hH
-    have headLe : ∀ {w w' H H'}, r.Head P w s (r.seen p s 4) H → r.Head P w' s (r.seen p s 4) H' → H ≤ H' := by
-      intro w w' H H' h1 h2
-      have : H = ⊥ ∨ Majority P.size s (r.seen p s 4) (r.seen p s 4) H := h1.isOne.imp_right fun h => h.elim lockMaj id
-      rcases this with rfl | hm
-      · exact bot_le
-      · exact h2.aboveMajorities H hm fun X hX => c.one s _ _ _ hm (lockMaj hX)
-    have all : (r.outcome P).AllVoteFor (s+1) Q.block := by
-      intro w hw
-      have hws := h.joined s hw
-      have hrec : r.received (s+1) w = {Q} := (honly w hws).antisymm (Set.singleton_subset_iff.2
-        (hg.proposal (p, Q) (hlead ▸ rfl) w hws))
-      have hview : r.view P w s = r.seen p s 4 := by
-        unfold Run.view
-        rw [hrec, hb.takes, hD]
-        exact (Set.union_subset (hg.relay w hws p hp 3 (by omega) (by omega)) fun x hx => hx.2).antisymm
-          fun x hx => Or.inr ⟨hg.relay p hp w hws 4 (by omega) (by omega) hx, hx⟩
-      obtain ⟨H', hH', hpk⟩ := h.votes s w hw
-      rw [hview] at hH'
-      obtain rfl := (headLe hH hH').antisymm (headLe hH' hH)
-      rw [hrec] at hpk
-      exact (hsm p w H Q _ hbd hpk).ge
+    have all : (r.outcome P).AllVoteFor (s+1) Q.block := fun w hw =>
+      (exact_vote h c hb hg (fun w X hX => L s hs s le_rfl w X hX) ho hsm w hw).ge
     have hg1 := gd hs (s+1) (by omega)
     exact ⟨c.found _ _ hg1 all v hv, fun X hX => both hg1 all (L s hs (s+1) (by omega) v X hX) hv⟩
 
@@ -195,6 +202,18 @@ theorem lock_followed (h : r.Follows P) (c : r.Counted P) (hr : Rooted P.locks l
     · exact all_result h c (hs i (by omega) (by omega)) (ih i (by omega) (fun i' h1 h2 => hs i' h1 (by omega)) hji) hR hMR
     · obtain ⟨R', hR', hXR⟩ := hX i (by omega) hij
       exact results_chain h c (hs i (by omega) (by omega)) hR' hR hXR hMR
+
+/-- In a settled run every lock that somebody holds is followed. -/
+theorem locks_followed (h : r.Follows P) (c : r.Counted P) (hl : Locking P.locks life) (hr : Rooted P.locks life)
+    (hb : Balloting P.ballot) {g s : Nat} (hs : (r.outcome P).Settled life g s) :
+    ∀ t ≥ s, ∀ v, ∀ X ∈ r.locks P v (t+1), (r.outcome P).AllVoteFor t X := by
+  intro t ht v X hX
+  obtain ⟨hs, h1, h2⟩ := hs
+  rcases Nat.eq_zero_or_pos g with rfl | hg0
+  · obtain ⟨j, h1, h2, R, hR, hXR⟩ := hl.rests _ _ X hX
+    exact follow0 h c hl hb (n := t) (fun i _ => hs i (by omega)) j t (by omega) le_rfl hR hXR
+  · obtain ⟨j, h3, h4, h5, hw⟩ := hr _ _ X hX
+    exact lock_followed h c hr hb (g := g) (fun i h _ => hs i h) (by omega) (by omega) (by omega) hw
 
 theorem recoveryWorks : RecoveryWorks := by
   intro V B _ _ _ P r life c hl hr hb h g
