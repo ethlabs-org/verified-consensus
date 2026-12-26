@@ -35,7 +35,7 @@ A wrapper holds the wrapper of the parent, and that one the wrapper of its paren
 genesis. Genesis has no wrapper, and every node has it from the start.
 
 `TodaySends`, `TodayUnforged` and `TodayProposes` say that the nodes owe what the map asks. They
-are stated here and not proved. -/
+are stated here. `TodayProof` proves them clause by clause, as far as it has come. -/
 
 namespace Consensus.Layers.Slots
 

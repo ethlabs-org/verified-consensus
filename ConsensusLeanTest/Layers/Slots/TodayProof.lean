@@ -3,6 +3,8 @@ public import ConsensusLeanTest.Layers.Slots.Today
 import ConsensusLean.Lemmas.Model.Accepted
 import ConsensusLean.Lemmas.Model.Candidates
 import ConsensusLean.Lemmas.Model.Objects
+import ConsensusLean.Lemmas.Model.Invented
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.VoteForwardRelease
 
 public section
 
@@ -10,16 +12,18 @@ public section
 
 Clause by clause, what `TodaySends` and `TodayUnforged` ask of a run of today's engine.
 
-Proved here: no message of today's forms is slow (`today_fastVotes`, `today_fastBlocks`,
-`today_fastProposals`), a proposer is honest and sends a wrapper at the start of its slot
-(`today_proposes`), and nobody receives a message of an honest node before it is sent
-(`today_received`). The last one holds for any protocol of the execution model
-(`releases_before`): it is what the absence of forged signatures says of an object that its sender
-signed. -/
+Proved here, of `Sends`: no message of today's forms is slow (`today_fastVotes`,
+`today_fastBlocks`, `today_fastProposals`), a proposer is honest and sends a wrapper at the start of
+its slot (`today_proposes`), and what is in a pool was sent on (`today_forwards`). Of `Unforged`:
+nobody receives a message of an honest node before it is sent (`today_received`), which holds for
+any protocol of the execution model (`releases_before`).
+
+Open: `casts`, `admits`, `timely`, `takes` and `hands` of `Sends`, `genuine` of `Unforged`, and
+`TodayProposes`. -/
 
 namespace Consensus.Layers.Slots
 
-open Consensus Model Shape Blocks Goldilocks Goldilocks.AsChainShape
+open Consensus Model Shape Blocks Goldilocks Goldilocks.AsChainShape Goldilocks.Simulation
 
 section Model
 
@@ -118,6 +122,96 @@ theorem today_fastProposals (s : Nat) (x : V × Today.Message S E)
     (hx : x ∈ (today S rho c W η).proposed s) : ¬ (today S rho c W η).log.slow x.2 := by
   obtain ⟨-, -, b, hb⟩ := today_proposes S rho c W η s x hx
   exact today_fastBlocks S rho c W η x.2 b hb
+
+/-! ## What is in a pool was sent on -/
+
+variable (hn : 1 ≤ Fintype.card V)
+
+/-- Today's state at a time is the engine's state at the last cut of that time. -/
+theorem today_stateAt (v : V) (t : Time) :
+    Today.stateAt S rho v t hn = Simulation.stateAt S rho hn v ((reads rho).endCut t) :=
+  (stateAt_eq S rho hn v _).symm
+
+/-- A node starts with empty pools. -/
+theorem pool_zero (v : V) (σ : Nat) : (Simulation.stateAt S rho hn v 0).node.ac.pool σ = [] := by
+  rw [stateAt_zero]
+  change (S.vote.installVote (rho.holds v) (AC.ACState.initial _)).pool σ = []
+  unfold VoteBinding.installVote
+  cases S.vote.participationKind <;> rfl
+
+omit [DecidableEq V] in
+/-- A restart empties the pools. -/
+theorem pool_restart (k : Fin (Fintype.card V)) (st : State (S.params (pubOf E) hn) S.vote)
+    (t : Time) (σ : Nat) : (restore k st t).node.ac.pool σ = [] := by
+  change (AC.acRestart _ k st.node.ac _ t).1.pool σ = []
+  rfl
+
+/-- A vote in a pool entered it at some event. -/
+theorem pool_entered (v : V) (m : AC.Vote (Fintype.card V)) :
+    ∀ i, m ∈ (Simulation.stateAt S rho hn v i).node.ac.pool m.slot →
+      ∃ j < i, m ∉ (Simulation.stateAt S rho hn v j).node.ac.pool m.slot ∧
+        m ∈ (Simulation.stateAt S rho hn v (j + 1)).node.ac.pool m.slot
+  | 0, h => by
+    rw [pool_zero] at h
+    exact absurd h List.not_mem_nil
+  | i + 1, h => by
+    by_cases hi : m ∈ (Simulation.stateAt S rho hn v i).node.ac.pool m.slot
+    · obtain ⟨j, hj, h'⟩ := pool_entered v m i hi
+      exact ⟨j, by omega, h'⟩
+    · exact ⟨i, by omega, hi, h⟩
+
+/-- **A vote enters a pool at a tick or a delivery of the node, and that event releases an
+envelope around the vote**, signed by the node and stamped with the time. -/
+theorem pool_entry_released (hv : rho.ExecutionValid) {v : V} {m : AC.Vote (Fintype.card V)}
+    {j : Nat} (hold : m ∉ (Simulation.stateAt S rho hn v j).node.ac.pool m.slot)
+    (hnew : m ∈ (Simulation.stateAt S rho hn v (j + 1)).node.ac.pool m.slot) :
+    ∃ t, rho.SendsAt v j t ∧ (.mk (.signed (rho.ownKey v) .poll)
+      (.data (.voteForward t (encodeVote m))) [voteObj m] : Today.Message S E) ∈
+        rho.releasesAt j := by
+  cases he : rho.events[j]? with
+  | none =>
+    rw [stateAt_succ_none S rho hn v he] at hnew
+    exact absurd hnew hold
+  | some e =>
+    by_cases hne : e.node = v
+    · cases e with
+      | tick u t =>
+        obtain rfl : u = v := hne
+        exact ⟨t, Or.inl he, tick_pool_insertion_released_at S rho hn hv he m hold hnew⟩
+      | deliver u o t =>
+        obtain rfl : u = v := hne
+        exact ⟨t, Or.inr ⟨o, he⟩, delivery_pool_insertion_released_at S rho hn hv he m hold hnew⟩
+      | restart u t =>
+        obtain rfl : u = v := hne
+        rw [Simulation.stateAt_restart S rho hn u he, pool_restart] at hnew
+        exact absurd hnew List.not_mem_nil
+    · rw [state_of_other S rho hn v j e he hne] at hnew
+      exact absurd hnew hold
+
+omit hn in
+/-- An event before the last cut of a time is at that time or earlier. -/
+theorem time_le_of_lt_endCut (hs : rho.StructuralValid) {t : Time} {j : Nat}
+    (hj : j < (reads rho).endCut t) {e : Event V (Today.Message S E)}
+    (he : rho.events[j]? = some e) : e.time ≤ t := by
+  have hcut : rho.cutTime ((reads rho).endCut t) ≤ t :=
+    Nat.findGreatest_of_ne_zero (P := fun i => rho.cutTime i ≤ t) rfl (by omega)
+  exact (Run.time_le_cutTime hs (Nat.findGreatest_le _) hj he).trans hcut
+
+omit hn in
+/-- **`Sends.forwards` today**: what is in a pool, the node sent on in an envelope when it entered.
+It holds of every node, awake or not. -/
+theorem today_forwards (hv : rho.ExecutionValid) (s : Nat) (v : V) (d : Nat) (x : V × Nat)
+    (hx : x ∈ (today S rho c W η).seen v s d) :
+    ∃ m t, (today S rho c W η).carries m s x.1 x.2 ∧ t ≤ (today S rho c W η).time s d ∧
+      (today S rho c W η).log.sent v m t := by
+  obtain ⟨hn, hx⟩ := hx
+  rw [today_stateAt] at hx
+  obtain ⟨j, hj, hold, hnew⟩ := pool_entered S rho hn v ⟨rho.ownKey x.1, s, x.2⟩ _ hx
+  obtain ⟨t, hs, hrel⟩ := pool_entry_released S rho hn hv hold hnew
+  obtain ⟨e, he, rfl⟩ := sendsAt_event hs
+  refine ⟨_, e.time, Or.inr ⟨rho.ownKey v, e.time, rfl⟩, ?_, j, hs, hrel⟩
+  exact (time_le_of_lt_endCut S rho hv.toStructuralValid hj he).trans
+    (Int.sub_le_self _ (by norm_num))
 
 end Today
 
