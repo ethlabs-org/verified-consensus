@@ -11,7 +11,12 @@ that fit (`System.Always`, `System.Promises`), and gives no numbers for the othe
 A `System` is a protocol in its world: the runs that can happen and what users see of each. The
 guarantees hold in certain situations. A situation speaks about the network, the faults, who is
 awake and who was drawn for which duty, never about what the protocol did. For the full execution
-model all of them are fixed in `Model`, except the draw, which a family of protocols describes. -/
+model all of them are fixed in `Model`, except the draw, which a family of protocols describes.
+
+**A protocol cannot empty its claims.** Three things see to that. Which ledgers it serves does not
+depend on the run (`System.read`). The luck that it asks for is a condition on the draw of the run
+(`System.draw`), not on the run. And each situation has to occur, on a run with a reader, an item
+that is owed and enough time (`GoesOn.Occurs`, `LiveAgain.Occurs`, `Lasts.Occurs`). -/
 
 namespace Consensus.Layers
 
@@ -23,11 +28,18 @@ structure System (V L Item : Type) where
   shown : Run → Shown V L Item
   /-- Cryptography failed in the run. -/
   broken : Run → Prop
+  /-- What a node reads at a moment of a run, for each ledger that the protocol serves. Which
+  ledgers it serves is the same on every run. -/
+  read : Service → Option (Run → V → Nat → L)
+  /-- What luck may depend on: who is faulty, who is awake and who was drawn for which duty. It
+  holds nothing that nodes did. -/
+  Draw : Type
+  draw : Run → Draw
 
 /-- The draw of duties from time `a` until `b`, or until the run ends, allows progress at pace `i`.
 It is `True` for a protocol that needs no luck. -/
 abbrev Luck {V L Item : Type} (S : System V L Item) (Idx : Type) :=
-  S.Run → (i : Idx) → (a : Int) → (b : Option Int) → Prop
+  S.Draw → (i : Idx) → (a : Int) → (b : Option Int) → Prop
 
 /-- How fast a ledger is, in message delays, for each index `i` of the draw. -/
 structure Pace (Idx : Type) where
@@ -59,19 +71,20 @@ those awake are honest. An item is owed one message delay and the latency after 
 structure GoesOn (sleepy : S.Run → Prop) (lucky : Luck S Idx) (p : Pace Idx) (r : S.Run)
     (f : V → Nat → L) : Prop where
   safe : sleepy r → (S.shown r).Safe f 0
-  live : ∀ i, sleepy r → lucky r i 0 none → (S.shown r).Live f 0 (S.delays r (p.latency i + 1))
+  live : ∀ i, sleepy r → lucky (S.draw r) i 0 none →
+    (S.shown r).Live f 0 (S.delays r (p.latency i + 1))
 
 /-- **It is safe again after any disturbance.** In a run that is `healthy` from `g` on, messages
 arrive in time from `g` on, few nodes are faulty, and all honest ones are awake. -/
 def SafeAgain (healthy : S.Run → (g : Int) → Prop) (lucky : Luck S Idx) (p : Pace Idx) (r : S.Run)
     (f : V → Nat → L) : Prop :=
-  ∀ i g, healthy r g → lucky r i (p.started S r g) (some (p.healed S r i g)) →
+  ∀ i g, healthy r g → lucky (S.draw r) i (p.started S r g) (some (p.healed S r i g)) →
     (S.shown r).Safe f (p.healed S r i g)
 
 /-- **It is live again after any disturbance.** -/
 def LiveAgain (healthy : S.Run → (g : Int) → Prop) (lucky : Luck S Idx) (p : Pace Idx) (r : S.Run)
     (f : V → Nat → L) : Prop :=
-  ∀ i g, healthy r g → lucky r i (p.started S r g) none →
+  ∀ i g, healthy r g → lucky (S.draw r) i (p.started S r g) none →
     (S.shown r).Live f (p.healed S r i g) (S.delays r (p.latency i + 1))
 
 /-- **It lasts through an outage.** Between `b₀` and `b₁` no message need arrive, and `T` is long
@@ -80,7 +93,7 @@ one if there is no other, from `recovery` delays after the outage on. -/
 def Lasts (outage : S.Run → (T b₀ b₁ : Int) → Prop) (recovery : Nat) (r : S.Run)
     (f : V → Nat → L) : Prop :=
   ∀ T b₀ b₁, outage r T b₀ b₁ →
-    (S.shown r).Kept f (((S.shown r).read .available).getD f) T (b₁ + S.delays r recovery)
+    (S.shown r).Kept f (((S.read .available).map (· r)).getD f) T (b₁ + S.delays r recovery)
 
 /-- **It is never taken back**: an honest node's reads only grow, and a conflict convicts
 validators. -/
@@ -93,7 +106,7 @@ structure NeverBack (Convict : S.Run → V → Nat → V → Nat → Prop) (r : 
 
 /-- The ledger for service `s`, if the protocol has one, has the guarantee `G` on every run. -/
 def System.Always (S : System V L Item) (s : Service) (G : S.Run → (V → Nat → L) → Prop) : Prop :=
-  ∀ r, S.Rules r → ∀ f, (S.shown r).read s = some f → G r f
+  ∀ f, S.read s = some f → ∀ r, S.Rules r → G r (f r)
 
 /-- The same, except on runs in which cryptography failed. -/
 def System.Promises (S : System V L Item) (s : Service) (G : S.Run → (V → Nat → L) → Prop) : Prop :=
@@ -102,16 +115,38 @@ def System.Promises (S : System V L Item) (s : Service) (G : S.Run → (V → Na
 /-- **The ledgers fit together**, on every run: each is below the next one that the protocol serves
 (final, stable, available), and none lists an item twice. -/
 structure Fit (S : System V L Item) : Prop where
-  nested : ∀ r, S.Rules r → ∀ c c' f g, (c = .final ∧ c' ≠ .final ∨ c = .stable ∧ c' = .available) →
-    (S.shown r).read c = some f → (S.shown r).read c' = some g → (S.shown r).Nested f g
-  distinct : ∀ r, S.Rules r → ∀ c f, (S.shown r).read c = some f → ∀ v i, (S.shown r).occurs i →
-    (S.shown r).honest v ((S.shown r).time i) → (S.shown r).ledgers.distinct (f v i)
+  nested : ∀ c c' f g, (c = .final ∧ c' ≠ .final ∨ c = .stable ∧ c' = .available) →
+    S.read c = some f → S.read c' = some g → ∀ r, S.Rules r → (S.shown r).Nested (f r) (g r)
+  distinct : ∀ c f, S.read c = some f → ∀ r, S.Rules r → ∀ v i, (S.shown r).occurs i →
+    (S.shown r).honest v ((S.shown r).time i) → (S.shown r).ledgers.distinct (f r v i)
 
-/-- **The situation occurs**: some run in which cryptography holds is in it, with `stake` at stake.
-Without this a claim about the situation may be empty. -/
-def Occurs (S : System V L Item) (situation : S.Run → Prop) (stake : Shown V L Item → Prop) :
-    Prop :=
-  ∃ r, S.Rules r ∧ ¬ S.broken r ∧ situation r ∧ stake (S.shown r)
+/-! ## The situations occur
+
+Without these a claim may be empty. Each asks for a run that follows the rules, in which
+cryptography holds and something is at stake (`Shown.Owed`, `Shown.Compared`, `Shown.Protected`). -/
+
+/-- The run follows the rules, and cryptography holds in it. -/
+def System.Clean (S : System V L Item) (r : S.Run) : Prop := S.Rules r ∧ ¬ S.broken r
+
+/-- **A sleepy run occurs** that is lucky at pace `i`, with an item owed. -/
+def GoesOn.Occurs (S : System V L Item) (sleepy : S.Run → Prop) (lucky : Luck S Idx)
+    (p : Pace Idx) (i : Idx) : Prop :=
+  ∃ r, S.Clean r ∧ sleepy r ∧ lucky (S.draw r) i 0 none ∧
+    (S.shown r).Owed 0 (S.delays r (p.latency i + 1))
+
+/-- **A run that is healthy from `g` occurs**, lucky at pace `i`. After it has recovered an item is
+owed and readers can be compared. -/
+def LiveAgain.Occurs (S : System V L Item) (healthy : S.Run → (g : Int) → Prop)
+    (lucky : Luck S Idx) (p : Pace Idx) (i : Idx) (g : Int) : Prop :=
+  ∃ r, S.Clean r ∧ healthy r g ∧ lucky (S.draw r) i (p.started S r g) none ∧
+    (S.shown r).Owed (p.healed S r i g) (S.delays r (p.latency i + 1)) ∧
+    (S.shown r).Compared (p.healed S r i g)
+
+/-- **An outage occurs**, with a read to protect before it and a reader after it. -/
+def Lasts.Occurs (S : System V L Item) (outage : S.Run → (T b₀ b₁ : Int) → Prop)
+    (recovery : Nat) : Prop :=
+  ∃ r T b₀ b₁, S.Clean r ∧ outage r T b₀ b₁ ∧ b₀ < b₁ ∧
+    (S.shown r).Protected T (b₁ + S.delays r recovery)
 
 end Consensus.Layers
 end

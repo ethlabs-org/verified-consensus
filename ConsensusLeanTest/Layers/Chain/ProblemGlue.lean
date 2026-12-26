@@ -75,8 +75,8 @@ theorem solves (hc : ∀ r, Rules r → Plain (o r)) (hs : ∀ r, Rules r → �
   have settled : ∀ r g, Healthy o r g → ∀ s : Nat, max g 0 + (8 * life + 8 : Int) ≤ 4 * s + 6 →
       (o r).Settled life ((max g 0 + 3) / 4).toNat s := fun r g h s hs =>
     ⟨fun i hi => h i (by omega), by omega, Or.inr (by omega)⟩
-  refine ⟨fun r hr f hf => Or.inr ?_, fun r hr f hf => Or.inr ?_, fun r hr f hf => Or.inr ?_,
-    fun r hr f hf => Or.inr ?_⟩ <;> obtain rfl := Option.some.inj hf
+  refine ⟨fun f hf r hr => Or.inr ?_, fun f hf r hr => Or.inr ?_, fun f hf r hr => Or.inr ?_,
+    fun f hf r hr => Or.inr ?_⟩ <;> obtain rfl := Option.some.inj hf
   · have h₀ : Sleepy o r → ∀ s : Nat, (0 : Int) ≤ 4 * s + 6 → (o r).Settled life 0 s :=
       fun h s _ => ⟨fun i _ => h i, by omega, Or.inl rfl⟩
     exact ⟨fun h => safe (hc r hr) (hs r hr 0) (h₀ h), fun i h hL =>

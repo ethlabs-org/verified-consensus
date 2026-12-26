@@ -10,7 +10,8 @@ A protocol that runs in today's execution model (`Spec/Model`) is a `System`. Th
 users see of such a run, and the situations: the network, the faults and who is awake. The protocol
 gives numbers. What a situation also needs of the draw of duties, such as an honest proposer now and
 then, is not fixed here, since not every protocol has slots or committees. A family of protocols
-gives it as a `Draw`, which sees who is honest, who is awake and who was drawn, and nothing else. -/
+gives it as a `Draw`, which sees who is honest, who is awake and who was drawn, and nothing else:
+not what was submitted, sent or read. -/
 
 namespace Consensus.Layers.Model
 
@@ -28,6 +29,33 @@ def cap : Service → Capability
 /-- Transactions in order, compared by prefix. -/
 def txs : Ledgers Ledger Tx := ⟨(· <+: ·), fun l x => x ∈ l, List.Nodup⟩
 
+/-! ## What the draw of duties has to give -/
+
+/-- What a condition on the draw may look at: who is faulty and who is awake, and who was drawn
+for each role. -/
+structure Drawn (F : ProtocolFamily O) (E : Env V) where
+  point : EnvPoint V
+  key : Fin (Fintype.card V) ≃ V
+  sel : (protoOf F E).Role → Finset (Fin (Fintype.card V))
+
+/-- The draw of a run: its faults, who is awake, and who was drawn. What was submitted is left
+out. -/
+def drawn (rho : Run F E) : Drawn F E :=
+  ⟨{ rho.point with submit := fun _ _ => [] }, rho.key, rho.sel⟩
+
+/-- **What a family of protocols needs of the draw**, in each situation, and to make progress. It
+is stated for every set of validators and every environment. -/
+structure Draw (F : ProtocolFamily O) (Idx : Type) where
+  sleepy : ∀ {V : Type} [Fintype V] [DecidableEq V] {E : Env V}, Drawn F E → Prop
+  outage : ∀ {V : Type} [Fintype V] [DecidableEq V] {E : Env V}, Drawn F E → Prop
+  healthy : ∀ {V : Type} [Fintype V] [DecidableEq V] {E : Env V}, (g : Int) → Drawn F E → Prop
+  lucky : ∀ {V : Type} [Fintype V] [DecidableEq V] {E : Env V},
+    Idx → (a : Int) → (b : Option Int) → Drawn F E → Prop
+
+/-- No condition: for protocols in which everybody has the same duties. -/
+def Draw.any (F : ProtocolFamily O) (Idx : Type) : Draw F Idx :=
+  ⟨fun _ => True, fun _ => True, fun _ _ => True, fun _ _ _ _ => True⟩
+
 /-- **The system of a protocol**, for readers that need `c` message delays to catch up. -/
 def system (F : ProtocolFamily O) (E : Env V) (c : Nat) : System V Ledger Tx where
   Run := Run F E
@@ -42,36 +70,14 @@ def system (F : ProtocolFamily O) (E : Env V) (c : Nat) : System V Ledger Tx whe
       delay := E.ΔAC
       honest := rho.point.HonestAt
       ready := rho.point.Ready (c * E.ΔAC)
-      offered := rho.point.SubmittedToSome
-      read := fun s => (O.output (cap s)).map rho.readIdx }
+      offered := rho.point.SubmittedToSome }
+  read s := (O.output (cap s)).map fun g (rho : Run F E) => rho.readIdx g
+  Draw := Drawn F E
+  draw := drawn
 
-/-! ## What the draw of duties has to give -/
-
-/-- What a condition on the draw may look at: the environment, and who was drawn for each role. -/
-structure Drawn (F : ProtocolFamily O) where
-  {V : Type}
-  [fintype : Fintype V]
-  [decEq : DecidableEq V]
-  {E : Env V}
-  point : EnvPoint V
-  key : Fin (Fintype.card V) ≃ V
-  sel : (protoOf F E).Role → Finset (Fin (Fintype.card V))
-
-attribute [instance] Drawn.fintype Drawn.decEq
-
-/-- The draw of a run. -/
-def drawn (rho : Run F E) : Drawn F := ⟨rho.point, rho.key, rho.sel⟩
-
-/-- **What a family of protocols needs of the draw**, in each situation, and to make progress. -/
-structure Draw (F : ProtocolFamily O) (Idx : Type) where
-  sleepy : Drawn F → Prop
-  outage : Drawn F → Prop
-  healthy : (g : Int) → Drawn F → Prop
-  lucky : Idx → (a : Int) → (b : Option Int) → Drawn F → Prop
-
-/-- No condition: for protocols in which everybody has the same duties. -/
-def Draw.any (F : ProtocolFamily O) (Idx : Type) : Draw F Idx :=
-  ⟨fun _ => True, fun _ => True, fun _ _ => True, fun _ _ _ _ => True⟩
+/-- The ledger of a service, on a run. -/
+theorem read_eq (c : Nat) (s : Service) : (system F E c).read s =
+    (O.output (cap s)).map fun g (rho : Run F E) => rho.readIdx g := rfl
 
 /-! ## The situations -/
 
@@ -130,7 +136,7 @@ def Outage (a : SleepyNumbers) (n : OutageNumbers) (rho : Run F E) (T b₀ b₁ 
     D.outage (drawn rho)
 
 /-- The draw allows progress. -/
-def lucky (c : Nat) : Luck (system F E c) Idx := fun rho i a b => D.lucky i a b (drawn rho)
+def lucky (c : Nat) : Luck (system F E c) Idx := fun d i a b => D.lucky i a b d
 
 /-! ## Guarantees that need messages and keys to be stated -/
 
@@ -170,23 +176,41 @@ structure Numbers where
   /-- A conflict of final ledgers convicts this fraction of the validators. -/
   convicted : ℚ
 
-/-- **A protocol with an available, a stable and a final ledger is correct.** For each ledger, `D`
-says what it needs of the draw and `p` how fast it is. `list` says which transactions an object
-lists. A protocol with other ledgers claims other lines. -/
-structure Correct (F : ProtocolFamily O) (D : Service → Draw F Idx) (p : Service → Pace Idx)
-    (n : Numbers) (list : ∀ pub, (F pub).Object → List Tx) (E : Env V) : Prop where
-  goesOn : ∀ s, s ≠ .final → (system F E n.sleepy.catchUp).Promises s
-    (GoesOn (Sleepy (D s) n.sleepy) (lucky (D s) n.sleepy.catchUp) (p s))
-  safeAgain : ∀ s, s ≠ .final → (system F E n.sleepy.catchUp).Promises s
-    (SafeAgain (Healthy (D s) n.healthy) (lucky (D s) n.sleepy.catchUp) (p s))
-  liveAgain : ∀ s, (system F E n.sleepy.catchUp).Promises s
-    (LiveAgain (Healthy (D s) n.healthy) (lucky (D s) n.sleepy.catchUp) (p s))
-  lasts : (system F E n.sleepy.catchUp).Promises .stable
-    (Lasts (Outage (D .stable) n.sleepy n.outage) n.recovery)
-  neverBack : (system F E n.sleepy.catchUp).Always .final (NeverBack (Convict n.convicted))
-  fit : Fit (system F E n.sleepy.catchUp)
-  noneInvented : ∀ rho : Run F E, rho.StructuralValid → NoneInvented (list _) rho
+/-- **The situations** in which the guarantees are given, and what convicts. They are fixed below
+for a fixed validator set, and in `ModelChanging` for one that changes. A protocol chooses neither:
+it gives numbers, and a `Draw`. -/
+structure Situations (F : ProtocolFamily O) (E : Env V) where
+  sleepy : Service → Run F E → Prop
+  healthy : Service → Run F E → Int → Prop
+  outage : Run F E → (T b₀ b₁ : Int) → Prop
+  convict : Run F E → V → Nat → V → Nat → Prop
+
+/-- **A protocol with an available, a stable and a final ledger keeps its guarantees** in the
+situations `X`. For each ledger, `D` says what progress needs of the draw and `p` how fast it is.
+Readers need `c` message delays to catch up. `list` says which transactions an object lists. A
+protocol with other ledgers claims other lines. -/
+structure Keeps (X : Situations F E) (D : Service → Draw F Idx) (p : Service → Pace Idx)
+    (c recovery : Nat) (list : (protoOf F E).Object → List Tx) : Prop where
+  goesOn : ∀ s, s ≠ .final → (system F E c).Promises s
+    (GoesOn (X.sleepy s) (lucky (D s) c) (p s))
+  safeAgain : ∀ s, s ≠ .final → (system F E c).Promises s
+    (SafeAgain (X.healthy s) (lucky (D s) c) (p s))
+  liveAgain : ∀ s, (system F E c).Promises s (LiveAgain (X.healthy s) (lucky (D s) c) (p s))
+  lasts : (system F E c).Promises .stable (Lasts X.outage recovery)
+  neverBack : (system F E c).Always .final (NeverBack X.convict)
+  fit : Fit (system F E c)
+  noneInvented : ∀ rho : Run F E, rho.StructuralValid → NoneInvented list rho
   nobodyFramed : ∀ rho : Run F E, rho.StructuralValid → NobodyFramed rho
+
+/-- The situations of a protocol with a fixed validator set. -/
+def fixed (D : Service → Draw F Idx) (n : Numbers) (E : Env V) : Situations F E :=
+  ⟨fun s => Sleepy (D s) n.sleepy, fun s => Healthy (D s) n.healthy,
+    Outage (D .stable) n.sleepy n.outage, Convict n.convicted⟩
+
+/-- **A protocol with a fixed validator set is correct.** -/
+def Correct (F : ProtocolFamily O) (D : Service → Draw F Idx) (p : Service → Pace Idx)
+    (n : Numbers) (list : ∀ pub, (F pub).Object → List Tx) (E : Env V) : Prop :=
+  Keeps (fixed D n E) D p n.sleepy.catchUp n.recovery (list _)
 
 end Consensus.Layers.Model
 end

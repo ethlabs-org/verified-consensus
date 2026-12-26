@@ -17,20 +17,22 @@ open Consensus.Model Blocks
 variable {O : OutputSchema} {F : ProtocolFamily O}
 
 /-- The members of the watched committee at `t`. -/
-def watched (L : Leaders F) (d : Drawn F) (t : Time) : Finset d.V :=
-  (L.committee (pubOf d.E) t).elim Finset.univ fun r => (d.sel r).map d.key.toEmbedding
+def watched (L : Leaders F) {V : Type} [Fintype V] {E : Env V} (d : Drawn F E) (t : Time) :
+    Finset V :=
+  (L.committee (pubOf E) t).elim Finset.univ fun r => (d.sel r).map d.key.toEmbedding
 
 /-- **Slots, leaders and committees, as a condition on the draw.** -/
 def slots (L : Leaders F) (K : Advert) (c : Capability) : Draw F K.Idx where
-  sleepy d := d.point.CommitteeSleepyOn (watched L d) K.params.θ 0 (K.params.catchUp * d.E.ΔAC)
-    (K.params.committeeAhead * d.E.ΔAC) 0 d.point.horizon
-  outage d := ∀ δ, 0 ≤ δ → δ ≤ K.params.η * d.E.ΔAC →
+  sleepy {_ _ _ E} d := d.point.CommitteeSleepyOn (watched L d) K.params.θ 0
+    (K.params.catchUp * E.ΔAC) (K.params.committeeAhead * E.ΔAC) 0 d.point.horizon
+  outage {_ _ _ E} d := ∀ δ, 0 ≤ δ → δ ≤ K.params.η * E.ΔAC →
     d.point.CommitteeSleepyOn (fun t => watched L d (max 0 (t - δ))) K.params.θ
-      (K.params.η * d.E.ΔAC) (max (K.params.catchUp * d.E.ΔAC) (K.params.η * d.E.ΔAC - 1))
-      (K.params.committeeAhead * d.E.ΔAC) 0 d.point.horizon
-  healthy g d := d.point.CommitteeHealthyOn (watched L d) K.params.βK (max g 0) d.point.horizon
-  lucky i a b d := PatternRecurrence d.point d.key (fun s => d.sel (L.role (pubOf d.E) s))
-    (L.grid (pubOf d.E)) (K.progress c i) (K.params.catchUp * d.E.ΔAC) a (b.getD d.point.horizon)
+      (K.params.η * E.ΔAC) (max (K.params.catchUp * E.ΔAC) (K.params.η * E.ΔAC - 1))
+      (K.params.committeeAhead * E.ΔAC) 0 d.point.horizon
+  healthy {_ _ _ _} g d :=
+    d.point.CommitteeHealthyOn (watched L d) K.params.βK (max g 0) d.point.horizon
+  lucky {_ _ _ E} i a b d := PatternRecurrence d.point d.key (fun s => d.sel (L.role (pubOf E) s))
+    (L.grid (pubOf E)) (K.progress c i) (K.params.catchUp * E.ΔAC) a (b.getD d.point.horizon)
 
 /-- The pace of one ledger. -/
 def pace (K : Advert) (c : Capability) : Pace K.Idx :=
@@ -73,7 +75,7 @@ def svc : Capability → Service
 theorem cap_svc (c : Capability) : cap (svc c) = c := by cases c <;> rfl
 
 theorem read_svc {c : Capability} {n : Nat} {g : O.Id} (h : O.output c = some g) :
-    ((system F E n).shown rho).read (svc c) = some (rho.readIdx g) := by
+    (system F E n).read (svc c) = some fun rho => rho.readIdx g := by
   simp [system, cap_svc, h]
 
 theorem live_iff {c : Nat} {g : O.Id} {t₀ : Int} {D : Nat} :
@@ -106,6 +108,7 @@ theorem convict_iff {α : ℚ} {u v : V} {i j : Nat} : Convict α rho u i v j �
 
 variable {L : Leaders F} {K : Advert} {c : Capability} {α : ℚ}
 
+omit [DecidableEq V] in
 theorem watched_eq : watched L (drawn rho) = committee L rho := by
   funext t
   change (L.committee (pubOf E) t).elim Finset.univ (fun r => (rho.sel r).map rho.key.toEmbedding)
@@ -137,10 +140,15 @@ theorem kept_iff {n : Nat} {f g : O.Id} {T t₀ : Int} :
       (reads rho).ProtectedReadyFrom (n * E.ΔAC) f g T t₀ :=
   ⟨fun h v hv t h1 h2 w hw => h v hv t h1 h2 w hw, fun h v hv t h1 h2 w hw => h v hv t h1 h2 w hw⟩
 
-theorem getD_read {n : Nat} {g : O.Id} : (((system F E n).shown rho).read .available).getD
+theorem getD_read {n : Nat} {g : O.Id} : (((system F E n).read .available).map (· rho)).getD
     (rho.readIdx g) = rho.readIdx ((O.output .available).getD g) := by
   simp only [system, cap]
   cases O.output .available <;> rfl
+
+/-- Luck is today's pattern of honest leaders. -/
+theorem lucky_iff {n : Nat} {i : K.Idx} {a : Int} {b : Option Int} :
+    lucky (slots L K c) n ((system F E n).draw rho) i a b ↔
+      LedOn L K rho c i a (b.getD rho.horizon) := Iff.rfl
 
 end Proof
 
@@ -148,74 +156,122 @@ theorem ne_final {s : Service} (h : s ≠ .final) : cap s ≠ .final := by cases
 
 theorem svc_ne {c : Capability} (h : c ≠ .final) : svc c ≠ .final := by cases c <;> simp_all [svc]
 
-/-- **The new definition says exactly what the certified one says.** -/
-theorem same (list : ∀ pub, (F pub).Object → List Tx) (α : ℚ) : AllCorrect L K list α ↔
-    AlwaysCorrect F list α ∧ SleepyCorrect L K ∧ HealthyCorrect L K := by
+section Keeps
+
+variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V} {L : Leaders F} {K : Advert}
+  {X : Situations F E} {sl : Run F E → Prop} {out : Run F E → Time → Time → Time → Prop}
+  {he : Run F E → Time → Prop} {acc : Run F E → O.Id → Prop}
+  {list : (protoOf F E).Object → List Tx}
+
+/-- **The guarantees in given situations are today's**, run by run, once the situations are
+today's regimes and what convicts is today's accountability. For a fixed and for a changing set. -/
+theorem keeps_iff (hs : ∀ s rho, X.sleepy s rho ↔ sl rho)
+    (hh : ∀ s rho g, X.healthy s rho g ↔ he rho g)
+    (ho : ∀ rho T b₀ b₁, X.outage rho T b₀ b₁ ↔ out rho T b₀ b₁)
+    (hc : ∀ (rho : Run F E) g, rho.StructuralValid →
+      ((∀ u v i j, i ≤ rho.events.length → j ≤ rho.events.length →
+        rho.point.HonestAt u (rho.cutTime i) → rho.point.HonestAt v (rho.cutTime j) →
+        Compatible (rho.readIdx g u i) (rho.readIdx g v j) ∨ X.convict rho u i v j) ↔
+      (acc rho g ∨ rho.HashCollision))) :
+    Keeps X (fun s => slots L K (cap s)) (fun s => pace K (cap s)) K.params.catchUp
+      K.params.recovery list ↔
+    ∀ rho : Run F E, rho.StructuralValid → AlwaysRun rho list (acc rho) ∧
+      (SleepyRun L K rho (sl rho) (out rho) ∨ rho.Forgery ∨ rho.HashCollision) ∧
+      (HealthyRun L K rho (he rho) ∨ rho.Forgery ∨ rho.HashCollision) := by
   constructor
-  · intro h
-    refine ⟨fun V _ _ E rho hr => ?_, fun V _ _ E rho hr => or_iff_not_imp_right.2 fun hb => ?_,
-      fun V _ _ E rho hr => or_iff_not_imp_right.2 fun hb => ?_⟩ <;> have h := h V E
+  · intro h rho hr
+    refine ⟨?_, or_iff_not_imp_right.2 fun hb => ?_, or_iff_not_imp_right.2 fun hb => ?_⟩
     · refine ⟨fun c₁ c₂ g₁ g₂ hc h₁ h₂ v i hi hv => ?_, fun g hg v i j hi hij hj hu hv => ?_,
         fun c g hg v i hi hv => ?_, (h.noneInvented rho hr).imp_left fun h c g hg => ?_,
         fun g hg => ?_, h.nobodyFramed rho hr⟩
-      · exact h.fit.nested rho hr (svc c₁) (svc c₂) _ _ (by cases c₁ <;> cases c₂ <;> simp_all
-          [svc, Capability.rank]) (read_svc h₁) (read_svc h₂) v i hi hv
-      · exact (h.neverBack rho hr _ (read_svc hg)).grows v i j hi.1 hi.2 hij hj.1 hj.2 hu hv
-      · exact h.fit.distinct rho hr (svc c) _ (read_svc hg) v i hi hv
+      · exact h.fit.nested (svc c₁) (svc c₂) _ _ (by cases c₁ <;> cases c₂ <;> simp_all
+          [svc, Capability.rank]) (read_svc h₁) (read_svc h₂) rho hr v i hi hv
+      · exact (h.neverBack _ (read_svc hg) rho hr).grows v i j hi.1 hi.2 hij hj.1 hj.2 hu hv
+      · exact h.fit.distinct (svc c) _ (read_svc hg) rho hr v i hi hv
       · exact h (svc c) g (by rwa [cap_svc])
-      · by_cases hc : rho.HashCollision
-        · exact Or.inr hc
-        · exact Or.inl fun u v i j hi hj hu hv => ((h.neverBack rho hr _ (read_svc
-            hg)).accountable u v i j hi.1 hj.1 hu hv).imp_right fun h =>
-              (convict_iff.1 h).resolve_right hc
-    · refine ⟨fun c g hc hg hs => ?_, fun c g hc hg i hs hl => ?_, fun g hg T b₀ b₁ ho => ?_⟩
-      · exact safe_iff.1 (((h.goesOn _ (svc_ne hc) rho hr _ (read_svc hg)).resolve_left hb).safe
-          (sleepy_iff.2 hs))
-      · have := ((h.goesOn _ (svc_ne hc) rho hr _ (read_svc hg)).resolve_left hb).live i
-          (sleepy_iff.2 hs)
+      · exact (hc rho g hr).1 fun u v i j hi hj hu hv =>
+          (h.neverBack _ (read_svc hg) rho hr).accountable u v i j hi hj hu hv
+    · refine ⟨fun c g hc hg hs' => ?_, fun c g hc hg i hs' hl => ?_, fun g hg T b₀ b₁ ho' => ?_⟩
+      · exact safe_iff.1 (((h.goesOn _ (svc_ne hc) _ (read_svc hg) rho hr).resolve_left hb).safe
+          ((hs _ rho).2 hs'))
+      · have := ((h.goesOn _ (svc_ne hc) _ (read_svc hg) rho hr).resolve_left hb).live i
+          ((hs _ rho).2 hs')
         rw [cap_svc] at this
         exact live_iff.1 (this hl)
-      · have := (h.lasts rho hr _ (read_svc (c := .stable) hg)).resolve_left hb T b₀ b₁
-          (outage_iff.2 ho)
+      · have := (h.lasts _ (read_svc (c := .stable) hg) rho hr).resolve_left hb T b₀ b₁
+          ((ho rho T b₀ b₁).2 ho')
         erw [getD_read] at this
         exact kept_iff.1 this
-    · refine ⟨fun c g hg i gst hh hl => ?_, fun c g hc hg i gst hh hl => ?_⟩
-      · have := (h.liveAgain _ rho hr _ (read_svc hg)).resolve_left hb i gst (healthy_iff.2 hh)
+    · refine ⟨fun c g hg i gst hh' hl => ?_, fun c g hc hg i gst hh' hl => ?_⟩
+      · have := (h.liveAgain _ _ (read_svc hg) rho hr).resolve_left hb i gst ((hh _ rho gst).2 hh')
         rw [cap_svc] at this
         exact live_iff.1 (this hl)
-      · have := (h.safeAgain _ (svc_ne hc) rho hr _ (read_svc hg)).resolve_left hb i gst
-          (healthy_iff.2 hh)
+      · have := (h.safeAgain _ (svc_ne hc) _ (read_svc hg) rho hr).resolve_left hb i gst
+          ((hh _ rho gst).2 hh')
         rw [cap_svc] at this
         exact safe_iff.1 (this hl)
-  · intro ⟨hA, hS, hH⟩ V _ _ E
-    refine ⟨fun s hs rho hr f hf => ?_, fun s hs rho hr f hf => ?_, fun s rho hr f hf => ?_,
-      fun rho hr f hf => ?_, fun rho hr f hf => ?_, ⟨fun rho hr c c' f g hc hf hg v i hi hv => ?_,
-      fun rho hr c f hf v i hi hv => ?_⟩, fun rho hr => (hA V E rho hr).noneInvented.imp_left
-        fun h s g hg => h (cap s) g hg, fun rho hr => (hA V E rho hr).nonFraming⟩ <;>
+  · intro h
+    refine ⟨fun s hs' f hf rho hr => ?_, fun s hs' f hf rho hr => ?_, fun s f hf rho hr => ?_,
+      fun f hf rho hr => ?_, fun f hf rho hr => ?_, ⟨fun c c' f g hc' hf hg rho hr v i hi hv => ?_,
+      fun c f hf rho hr v i hi hv => ?_⟩, fun rho hr => (h rho hr).1.noneInvented.imp_left
+        fun h s g hg => h (cap s) g hg, fun rho hr => (h rho hr).1.nonFraming⟩ <;>
       obtain ⟨g₁, h₁, rfl⟩ := Option.map_eq_some_iff.1 hf
     · refine or_iff_not_imp_left.2 fun hb => ?_
-      have h := (hS V E rho hr).resolve_right hb
-      exact ⟨fun h' => safe_iff.2 (h.sleepySafe _ _ (ne_final hs) h₁ (sleepy_iff.1 h')),
-        fun i h' hl => live_iff.2 (h.sleepyLive _ _ (ne_final hs) h₁ i (sleepy_iff.1 h') hl)⟩
-    · exact or_iff_not_imp_left.2 fun hb i gst hh hl => safe_iff.2
-        (((hH V E rho hr).resolve_right hb).healedSafe _ _ (ne_final hs) h₁ i gst
-          (healthy_iff.1 hh) hl)
-    · exact or_iff_not_imp_left.2 fun hb i gst hh hl => live_iff.2
-        (((hH V E rho hr).resolve_right hb).healthyLive _ _ h₁ i gst (healthy_iff.1 hh) hl)
-    · refine or_iff_not_imp_left.2 fun hb T b₀ b₁ ho => ?_
+      have h' := (h rho hr).2.1.resolve_right hb
+      exact ⟨fun hx => safe_iff.2 (h'.sleepySafe _ _ (ne_final hs') h₁ ((hs _ rho).1 hx)),
+        fun i hx hl => live_iff.2 (h'.sleepyLive _ _ (ne_final hs') h₁ i ((hs _ rho).1 hx) hl)⟩
+    · exact or_iff_not_imp_left.2 fun hb i gst hx hl => safe_iff.2
+        (((h rho hr).2.2.resolve_right hb).healedSafe _ _ (ne_final hs') h₁ i gst
+          ((hh _ rho gst).1 hx) hl)
+    · exact or_iff_not_imp_left.2 fun hb i gst hx hl => live_iff.2
+        (((h rho hr).2.2.resolve_right hb).healthyLive _ _ h₁ i gst ((hh _ rho gst).1 hx) hl)
+    · refine or_iff_not_imp_left.2 fun hb T b₀ b₁ hx => ?_
       erw [getD_read]
-      exact kept_iff.2 (((hS V E rho hr).resolve_right hb).persists _ h₁ T b₀ b₁
-        (outage_iff.1 ho))
-    · refine ⟨fun v i j h1 h2 hij h3 h4 => (hA V E rho hr).finalMonotone _ h₁ v i j ⟨h1, h2⟩ hij
+      exact kept_iff.2 (((h rho hr).2.1.resolve_right hb).persists _ h₁ T b₀ b₁
+        ((ho rho T b₀ b₁).1 hx))
+    · refine ⟨fun v i j h1 h2 hij h3 h4 => (h rho hr).1.finalMonotone _ h₁ v i j ⟨h1, h2⟩ hij
         ⟨h3, h4⟩, fun u v i j hi hj hu hv => ?_⟩
-      rcases (hA V E rho hr).finalAccountable _ h₁ with h | h
-      · exact (h u v i j ⟨hi, cutTime_nonneg hr i⟩ ⟨hj, cutTime_nonneg hr j⟩ hu hv).imp_right
-          fun h => convict_iff.2 (Or.inl h)
-      · exact Or.inr (Or.inr h)
+      exact (hc rho g₁ hr).2 ((h rho hr).1.finalAccountable _ h₁) u v i j hi hj hu hv
     · obtain ⟨g₂, h₂, rfl⟩ := Option.map_eq_some_iff.1 hg
-      exact (hA V E rho hr).nested (cap c) (cap c') g₁ g₂ (by cases c <;> cases c' <;> simp_all
+      exact (h rho hr).1.nested (cap c) (cap c') g₁ g₂ (by cases c <;> cases c' <;> simp_all
         [cap, Capability.rank]) h₁ h₂ v i hi hv
-    · exact (hA V E rho hr).noRepeats (cap c) g₁ h₁ v i hi hv
+    · exact (h rho hr).1.noRepeats (cap c) g₁ h₁ v i hi hv
+
+/-- What convicts for a fixed set is today's accountability. -/
+theorem convict_fixed {α : ℚ} (rho : Run F E) (g : O.Id) (hr : rho.StructuralValid) :
+    (∀ u v i j, i ≤ rho.events.length → j ≤ rho.events.length →
+      rho.point.HonestAt u (rho.cutTime i) → rho.point.HonestAt v (rho.cutTime j) →
+      Compatible (rho.readIdx g u i) (rho.readIdx g v j) ∨ Convict α rho u i v j) ↔
+    (Accountable α rho g ∨ rho.HashCollision) := by
+  constructor
+  · intro h
+    by_cases hc : rho.HashCollision
+    · exact Or.inr hc
+    · exact Or.inl fun u v i j hi hj hu hv => (h u v i j hi.1 hj.1 hu hv).imp_right fun h =>
+        (convict_iff.1 h).resolve_right hc
+  · rintro (h | h) u v i j hi hj hu hv
+    · exact (h u v i j ⟨hi, cutTime_nonneg hr i⟩ ⟨hj, cutTime_nonneg hr j⟩ hu hv).imp_right
+        fun h => convict_iff.2 (Or.inl h)
+    · exact Or.inr (Or.inr h)
+
+end Keeps
+
+/-- **The new definition says exactly what the certified one says.** -/
+theorem same (list : ∀ pub, (F pub).Object → List Tx) (α : ℚ) : AllCorrect L K list α ↔
+    AlwaysCorrect F list α ∧ SleepyCorrect L K ∧ HealthyCorrect L K := by
+  have key : ∀ (V : Type) [Fintype V] [DecidableEq V] (E : Env V),
+      Correct F (fun s => slots L K (cap s)) (fun s => pace K (cap s)) (numbers K α) list E ↔
+      ∀ rho : Run F E, rho.StructuralValid → AlwaysRun rho (list _) (Accountable α rho) ∧
+        (SleepyRun L K rho (Consensus.Sleepy L K rho) (Consensus.Outage L K rho) ∨ rho.Forgery ∨
+          rho.HashCollision) ∧
+        (HealthyRun L K rho (Consensus.Healthy L K rho) ∨ rho.Forgery ∨ rho.HashCollision) :=
+    fun V _ _ E => keeps_iff (fun _ _ => sleepy_iff) (fun _ _ _ => healthy_iff)
+      (fun _ _ _ _ => outage_iff) convict_fixed
+  exact ⟨fun h => ⟨fun V _ _ E rho hr => ((key V E).1 (h V E) rho hr).1,
+      fun V _ _ E rho hr => ((key V E).1 (h V E) rho hr).2.1,
+      fun V _ _ E rho hr => ((key V E).1 (h V E) rho hr).2.2⟩,
+    fun ⟨hA, hS, hH⟩ V _ _ E => (key V E).2 fun rho hr =>
+      ⟨hA V E rho hr, hS V E rho hr, hH V E rho hr⟩⟩
 
 end Consensus.Layers.Model
 end

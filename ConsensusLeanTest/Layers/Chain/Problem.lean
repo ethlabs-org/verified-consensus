@@ -29,10 +29,12 @@ def system (Rules : Runs → Prop) (o : Runs → Outcome V B) : System V (Set B)
       delay := 1
       honest := fun v t => 6 ≤ t ∧ v ∈ (o r).awake ((t - 6) / 4).toNat
       ready := fun v t => 6 ≤ t ∧ v ∈ (o r).awake ((t - 6) / 4).toNat
-      offered := fun x t => ∀ s p Q, (o r).onlyLeader s p Q → t ≤ 4 * (s + 1) → Q.block ∈ x
-      read := fun
-        | .final => none
-        | _ => some fun v s => {C | (o r).confirms v s C} }
+      offered := fun x t => ∀ s p Q, (o r).onlyLeader s p Q → t ≤ 4 * (s + 1) → Q.block ∈ x }
+  read := fun
+    | .final => none
+    | _ => some fun r v s => {C | (o r).confirms v s C}
+  Draw := Nat → Prop
+  draw r := fun s => ∃ p Q, (o r).onlyLeader s p Q
 
 variable {Rules : Runs → Prop} {o : Runs → Outcome V B}
 
@@ -43,9 +45,9 @@ def Sleepy (o : Runs → Outcome V B) (r : Runs) : Prop := ∀ s, (o r).good s
 def Healthy (o : Runs → Outcome V B) (r : Runs) (g : Int) : Prop :=
   ∀ s : Nat, g ≤ 4 * s → (o r).good s
 
-/-- Of any `i + 1` slots in a row, one has a sole proposer that is honest and awake. -/
-def Lucky : Luck (system Rules o) Nat := fun r i _ _ =>
-  ∀ s, ∃ j ≤ i, ∃ p Q, (o r).onlyLeader (s + j) p Q
+/-- Of any `i + 1` slots in a row, one has a sole proposer that is honest and awake. The draw of a
+run says which slots have one. -/
+def Lucky : Luck (system Rules o) Nat := fun led i _ _ => ∀ s, ∃ j ≤ i, led (s + j)
 
 /-- An outage after slot `m` and before slot `e`. The time `T` is at least `k + 1` slots earlier. -/
 def Out (o : Runs → Outcome V B) (k life : Nat) (r : Runs) (T b₀ b₁ : Int) : Prop :=

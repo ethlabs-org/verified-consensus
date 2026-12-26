@@ -7,7 +7,12 @@ public import ConsensusLeanTest.Layers.Chain.Votes
 
 Finality uses no clock and no network assumption. A chain, named by its last block, goes through
 heights 1, 2, 3, and so on. Validators vote to leave a height with a block, and to finalize it. When
-the votes for a block are enough is left open (`enough`). -/
+the votes for a block are enough is left open (`enough`).
+
+Today there are two kinds of votes to leave a height: target votes and timeouts. Both name the block
+with which the chain entered the height, and a height is left only with enough of them together, so
+both count as `leaving` here. Left out is what sets them apart: only target votes can justify a
+block, and a height that justifies nothing is left only after some time. -/
 
 namespace Consensus.Layers.Finality
 

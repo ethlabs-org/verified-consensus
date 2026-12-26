@@ -146,27 +146,32 @@ def system (V B Tx : Type) [PartialOrder B] [OrderBot B] : System V (Set B) Tx w
       delay := r.delay
       honest := fun v _ => v ∉ r.faulty
       ready := fun v _ => v ∉ r.faulty
-      offered := fun x t => 0 ≤ t ∧ ∃ v ∉ r.faulty, x ∈ r.known v t.toNat
-      read := fun
-        | .final => some fun v i => {a | ∃ b, a ≤ b ∧ Finalized r.chain (r.votes v i) b}
-        | _ => none }
+      offered := fun x t => 0 ≤ t ∧ ∃ v ∉ r.faulty, x ∈ r.known v t.toNat }
+  read := fun
+    | .final => some fun r v i => {a | ∃ b, a ≤ b ∧ Finalized r.chain (r.votes v i) b}
+    | _ => none
+  Draw := (Nat → V) × Set V
+  draw r := (r.leader, r.faulty)
 
 /-- Fewer than a third is faulty, and the network delivers from `g` on. -/
 def Healthy (r : Run V B Tx) (g : Int) : Prop :=
   3 * r.faulty.ncard < Nat.card V ∧ r.DeliversFrom g.toNat
 
 /-- Of any `i + 1` leaders in a row one is honest. With `i` the number of faulty validators this
-always holds when the leaders take turns. -/
-def Lucky : Luck (system V B Tx) Nat := fun r i _ _ => ∀ h, ∃ j ≤ i, r.leader (h + j) ∉ r.faulty
+always holds when the leaders take turns. The draw of a run is its leaders and its faulty
+validators. -/
+def Lucky : Luck (system V B Tx) Nat := fun d i _ _ => ∀ h, ∃ j ≤ i, d.1 (h + j) ∉ d.2
 
 /-- An iteration with a faulty leader costs up to 5 delays. -/
 def pace : Pace Nat := ⟨fun i => 5 * i + 10, fun _ => 1, 0⟩
 
 /-- **The claim.** Conflicting final ledgers convict a third of the validators, on every run. And
-once the network delivers, transactions become final. Nothing is said about other ledgers. -/
+once the network delivers, transactions become final. Nothing is said about other ledgers. The
+situation occurs at every pace and from every time. -/
 def Claim (V B Tx : Type) [PartialOrder B] [OrderBot B] : Prop :=
   (system V B Tx).Always .final (NeverBack Convict) ∧
-    (system V B Tx).Promises .final (LiveAgain Healthy Lucky pace)
+    (system V B Tx).Promises .final (LiveAgain Healthy Lucky pace) ∧
+    ∀ i g, 0 ≤ g → LiveAgain.Occurs (system V B Tx) Healthy Lucky pace i g
 
 end Consensus.Layers.Simplex
 end

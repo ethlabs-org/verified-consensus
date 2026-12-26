@@ -26,7 +26,8 @@ structure Ledgers (L Item : Type) where
 /-- One of two ledgers continues the other. -/
 def Ledgers.Agree {L Item : Type} (K : Ledgers L Item) (a b : L) : Prop := K.below a b ∨ K.below b a
 
-/-- **What users see of a run.** It is a sequence of moments, each at a time. -/
+/-- **What users see of a run**, besides the ledgers. It is a sequence of moments, each at a
+time. -/
 structure Shown (V L Item : Type) where
   ledgers : Ledgers L Item
   /-- The run has this moment. -/
@@ -43,8 +44,6 @@ structure Shown (V L Item : Type) where
   ready : V → Int → Prop
   /-- An honest and awake node was asked by this time to get the item in. -/
   offered : Item → Int → Prop
-  /-- What a node reads at a moment, for each ledger that the protocol serves. -/
-  read : Service → Option (V → Nat → L)
 
 namespace Shown
 
@@ -85,6 +84,24 @@ that what these two have seen convicts enough validators. -/
 def Accountable (Convict : V → Nat → V → Nat → Prop) (f : V → Nat → L) : Prop :=
   ∀ u v i j, w.occurs i → w.occurs j → w.honest u (w.time i) → w.honest v (w.time j) →
     w.ledgers.Agree (f u i) (f v j) ∨ Convict u i v j
+
+/-! ## What is at stake
+
+A guarantee says something only on a run in which its premises are met. These are the premises: a
+reader, an item that is owed, and enough time. -/
+
+/-- **An item is owed**, for `Live f t₀ D`: it was offered, and a reader is ready when it is due. -/
+def Owed (t₀ D : Int) : Prop :=
+  ∃ x t t' v, w.offered x t ∧ max t t₀ + D ≤ t' ∧ w.lasts t' ∧ w.ready v t'
+
+/-- **Readers can be compared**, for `Safe f t₀`: after `t₀` two of them are ready at one time, and
+one of them again later. -/
+def Compared (t₀ : Int) : Prop :=
+  ∃ u v t t', u ≠ v ∧ t₀ < t ∧ t < t' ∧ w.lasts t' ∧ w.ready u t ∧ w.ready v t ∧ w.ready u t'
+
+/-- **A read is protected**, for `Kept f g T t₀`: a reader is ready at `T`, and one from `t₀` on. -/
+def Protected (T t₀ : Int) : Prop :=
+  (∃ v, w.ready v T) ∧ ∃ t u, t₀ ≤ t ∧ w.lasts t ∧ w.ready u t
 
 end Shown
 

@@ -12,22 +12,28 @@ public import Mathlib.Order.Interval.Finset.Nat
 
 Not Goldilocks. In a slot nobody, one or several validators may make a block. An honest one builds
 on the longest chain it knows. A block is confirmed when `depth` blocks are on top of it. There are
-no votes, no committees and no quorums. Safety rests on a condition on who was drawn. -/
+no votes, no committees and no quorums. Safety rests on a condition on who was drawn.
+
+Left out: what a block may hold. The run gives each node the transactions that it wants in, and
+every honest block has them; so nothing is said about repeated or invented transactions. -/
 
 namespace Consensus.Layers.LongestChain
 
 variable {V B : Type} [PartialOrder B] [OrderBot B]
 
+/-- **The draw of a run**: the honest and awake validators with the right to each slot, and the
+number of rights of the others. One right can give several blocks. -/
+structure Drawn (V : Type) where
+  makers : Nat → Set V
+  others : Nat → Nat
+
 /-- What happens. The blocks are given: `⊥` is genesis and `a ≤ b` says that `b` extends `a`. -/
-structure Run (V B : Type) where
+structure Run (V B : Type) extends Drawn V where
   height : B → Nat
   /-- Honest nodes that are awake in the slot. -/
   awake : Nat → Set V
   /-- The blocks that honest validators make in the slot, each with its maker. -/
   made : Nat → Set (V × B)
-  /-- The blocks that others make with the right to a slot. One right can give several blocks, so
-  these are the rights, not the blocks. -/
-  others : Nat → Nat
   /-- The slot of a block. -/
   slot : B → Nat
   /-- The blocks that a node knows at the start of a slot. -/
@@ -50,18 +56,19 @@ structure Follows (r : Run V B) : Prop where
   /-- A node changes only to a longer chain. -/
   stays : ∀ s, ∀ v ∈ r.awake s, v ∈ r.awake (s + 1) → r.height (r.tip v (s + 1)) =
     r.height (r.tip v s) → r.tip v (s + 1) = r.tip v s
-  /-- **Making a block**: on the tip. -/
-  builds : ∀ s v b, (v, b) ∈ r.made s → v ∈ r.awake s ∧ r.slot b = s ∧ r.tip v s ⋖ b
+  /-- **Making a block**: who has the right makes one block, on the tip. -/
+  makes : ∀ s, ∀ v ∈ r.makers s, v ∈ r.awake s ∧ ∃ b, ∀ b', (v, b') ∈ r.made s ↔ b' = b
+  builds : ∀ s v b, (v, b) ∈ r.made s → v ∈ r.makers s ∧ r.slot b = s ∧ r.tip v s ⋖ b
   /-- Every other block of a slot uses one of the others' rights to it. The same right may be used
   on two chains. -/
   rights : ∀ s b, r.slot b = s → 1 ≤ s → (∃ v, (v, b) ∈ r.made s) ∨ 0 < r.others s
 
-/-- The slots from `a` to `b` in which exactly one block was made, by an honest validator. -/
-noncomputable def lone (r : Run V B) (a b : Nat) : Nat :=
-  {s | a ≤ s ∧ s ≤ b ∧ (r.made s).ncard = 1 ∧ r.others s = 0}.ncard
+/-- The slots from `a` to `b` with one right only, of an honest and awake validator. -/
+noncomputable def lone (d : Drawn V) (a b : Nat) : Nat :=
+  {s | a ≤ s ∧ s ≤ b ∧ (d.makers s).ncard = 1 ∧ d.others s = 0}.ncard
 
 /-- The rights of the others in the slots from `a` to `b`. -/
-def rights (r : Run V B) (a b : Nat) : Nat := ∑ s ∈ Finset.Icc a b, r.others s
+def rights (d : Drawn V) (a b : Nat) : Nat := ∑ s ∈ Finset.Icc a b, d.others s
 
 /-- **The named condition for safety.** Every node knows all blocks of honest nodes a slot later.
 And whenever at least `depth` blocks can be made in a stretch of slots, the slots with a lone honest
@@ -71,8 +78,8 @@ side by side for ever. -/
 def Sleepy (depth : Nat) (r : Run V B) : Prop :=
   (∀ s, ∀ v ∈ r.awake s, ∀ u ∈ r.awake (s + 1),
     r.known v s ⊆ r.known u (s + 1) ∧ ∀ b, (v, b) ∈ r.made s → b ∈ r.known u (s + 1)) ∧
-  ∀ a b, depth ≤ {s | a ≤ s ∧ s ≤ b ∧ (r.made s).Nonempty}.ncard + rights r a b →
-    2 * rights r a b < lone r a b
+  ∀ a b, depth ≤ {s | a ≤ s ∧ s ≤ b ∧ (r.makers s).Nonempty}.ncard + rights r.toDrawn a b →
+    2 * rights r.toDrawn a b < lone r.toDrawn a b
 
 /-- **The system.** A ledger is the set of the blocks that are `depth` below the tip. What has to
 get in is any block that honest nodes keep building on: here, transactions `Tx` that every honest
@@ -92,21 +99,28 @@ def system (V B Tx : Type) [PartialOrder B] [OrderBot B] (txs : B → Set Tx) (d
       delay := 1
       honest := fun v t => v ∈ r.1.1.awake t.toNat
       ready := fun v t => v ∈ r.1.1.awake t.toNat
-      offered := fun x t => 0 ≤ t ∧ ∀ s, t.toNat ≤ s → ∀ v ∈ r.1.1.awake s, x ∈ r.1.2 v s
-      read := fun
-        | .available => some fun v s =>
-            {b | b ≤ r.1.1.tip v s ∧ r.1.1.height b + depth ≤ r.1.1.height (r.1.1.tip v s)}
-        | _ => none }
+      offered := fun x t => 0 ≤ t ∧ ∀ s, t.toNat ≤ s → ∀ v ∈ r.1.1.awake s, x ∈ r.1.2 v s }
+  read := fun
+    | .available => some fun r v s =>
+        {b | b ≤ r.1.1.tip v s ∧ r.1.1.height b + depth ≤ r.1.1.height (r.1.1.tip v s)}
+    | _ => none
+  Draw := Drawn V
+  draw r := r.1.1.toDrawn
 
 /-- In any `i + 1` slots in a row the lone honest blocks are `2 · depth` more than twice the others'
 rights. -/
 def Lucky {Tx : Type} {txs : B → Set Tx} (depth : Nat) : Luck (system V B Tx txs depth) Nat :=
-  fun r i _ _ => ∀ a, 2 * rights r.1.1 a (a + i) + 2 * depth < lone r.1.1 a (a + i)
+  fun d i _ _ => ∀ a, 2 * rights d a (a + i) + 2 * depth < lone d a (a + i)
 
-/-- **The claim.** Nothing is said about recovery, an outage or finality. -/
+/-- A transaction is in within `i + 1` slots. -/
+def pace : Pace Nat := ⟨fun i => i + 1, fun _ => 0, 0⟩
+
+/-- **The claim.** Nothing is said about recovery, an outage or finality. The situation occurs at
+every pace. -/
 def Claim (V B Tx : Type) [PartialOrder B] [OrderBot B] (txs : B → Set Tx) (depth : Nat) : Prop :=
   (system V B Tx txs depth).Promises .available
-    (GoesOn (fun r => Sleepy depth r.1.1) (Lucky depth) ⟨fun i => i + 1, fun _ => 0, 0⟩)
+      (GoesOn (fun r => Sleepy depth r.1.1) (Lucky depth) pace) ∧
+    ∀ i, GoesOn.Occurs (system V B Tx txs depth) (fun r => Sleepy depth r.1.1) (Lucky depth) pace i
 
 end Consensus.Layers.LongestChain
 end

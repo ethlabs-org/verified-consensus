@@ -19,7 +19,7 @@ between, since today's restart keeps locks and drops votes and results (`restart
 | `result v s` | `saved s` right after the update (`saved_result`, `saved_after_update`) |
 | own locks | the live `locks` of the state at the vote's read point |
 | `Φ v s` | the frame of the call: `final = F`, `allowed` from `viableHeads` |
-| finality record `f` | the chain states `σ` of the FG store, with timeouts left out |
+| finality record `f` | the chain states `σ` of the FG store. `leaving` are the votes in `prog`: for the target, and timeouts that name the entry |
 
 **The rules, and what would give them.**
 
@@ -34,16 +34,16 @@ between, since today's restart keeps locks and drops votes and results (`restart
 | `votes`, `proposes` | `tryVote_cast`, `voteBranchAt_spec`; for the proposal by definition of `acProposal` |
 | `Good` | `sync_projection` with `SyncAC` for messages and blocks. That voters outnumber the others is a premise of each setting |
 | heads agree in a good slot | `proposer_voters_agree`, `isBest_transfer` |
-| `Reads`: `final` | `finalized_monotone`, `accepted_finality_cached`. That it is the highest finalized block of the node's chains: none |
-| `Reads`: `allowed` | **does not hold.** `IsViable` also admits one height less, unless a justified block forbids it |
+| `Known`: `root` | `finalized_monotone`, `accepted_finality_cached`. That it is the highest finalized block of the node's chains: none |
+| `Known.limits` | `IsViable`, with one height of slack and the justified block |
 | `fromLocks`, `inTime` | `attest_source` and `att_unforgeable` give the source and the time. With deep sources the source is below the anchor and need not be a lock |
-| `KeepsUp` | a premise today too: (K2) `heightLead` in `Compose.Clean`. `vote_viable_of_root_at` uses it |
-| two thirds for a height | the chain states count through `quorum`. A height can also be left by a timeout: no rule for it |
+| `Lawful` | proved from the rules of finality (`Check/Framed`), in place of the premise (K2) `heightLead` in `Compose.Clean` |
+| two thirds for a height | `FGParams.certified`, field `leaves`: a height is left by a quorum for its entry, also by a timeout (`timesOut`) |
 
 **What the level still lacks.** In the order in which I would add them:
 
-1. The height rule with timeouts, one height of slack and the justified block. `Reads.allowed` must change, or become a
-   law instead of a definition.
+1. Done in `Framed`: the height rule with one height of slack and the justified block. Left out: only target votes can justify
+   a block, and a height that justifies nothing is left only after some time.
 2. A head that must go on to an allowed block. Today the walk continues without a majority until it reaches a viable head,
    and votes stay inside the blocks received before the freeze (`voteDomain`).
 3. The expiry of fast locks. Today it adds up over earlier fast locks (`fastExpiry`), so `Writer.life` must depend on the

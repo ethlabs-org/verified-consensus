@@ -72,22 +72,22 @@ variable {DS : System V L' Item'} {AS : System V L Item} {s : Service}
 
 /-- **A promise carries over a step**, if on each run the ledger comes from a simple one and the
 guarantee does too. -/
-theorem Step.promises (T : Step DS AS) (h : ∀ r, DS.Rules r → ¬ DS.broken r → ∀ f',
-    (DS.shown r).read s = some f' → ∃ f, (AS.shown (T.run r)).read s = some f ∧
-      (G (T.run r) f → G' r f')) (hA : AS.Promises s G) : DS.Promises s G' := by
-  intro r hr f' hf'
+theorem Step.promises (T : Step DS AS) (h : ∀ f', DS.read s = some f' → ∃ f, AS.read s = some f ∧
+    ∀ r, DS.Rules r → ¬ DS.broken r → G (T.run r) (f (T.run r)) → G' r (f' r))
+    (hA : AS.Promises s G) : DS.Promises s G' := by
+  intro f' hf' r hr
   by_cases hb : DS.broken r
   · exact Or.inl hb
-  · obtain ⟨f, hf, hG⟩ := h r hr hb f' hf'
+  · obtain ⟨f, hf, hG⟩ := h f' hf'
     obtain ⟨h1, h2⟩ := T.rules r hr hb
-    exact Or.inr (hG ((hA _ h1 f hf).resolve_left h2))
+    exact Or.inr (hG r hr hb ((hA f hf _ h1).resolve_left h2))
 
 /-- The same for what holds on every run. -/
-theorem Step.always (T : Step DS AS) (hT : T.OnEveryRun) (h : ∀ r, DS.Rules r → ∀ f',
-    (DS.shown r).read s = some f' → ∃ f, (AS.shown (T.run r)).read s = some f ∧
-      (G (T.run r) f → G' r f')) (hA : AS.Always s G) : DS.Always s G' := fun r hr f' hf' =>
-  let ⟨f, hf, hG⟩ := h r hr f' hf'
-  hG (hA _ (hT r hr) f hf)
+theorem Step.always (T : Step DS AS) (hT : T.OnEveryRun) (h : ∀ f', DS.read s = some f' →
+    ∃ f, AS.read s = some f ∧ ∀ r, DS.Rules r → G (T.run r) (f (T.run r)) → G' r (f' r))
+    (hA : AS.Always s G) : DS.Always s G' := fun f' hf' r hr =>
+  let ⟨f, hf, hG⟩ := h f' hf'
+  hG r hr (hA f hf _ (hT r hr))
 
 end Consensus.Layers
 end
