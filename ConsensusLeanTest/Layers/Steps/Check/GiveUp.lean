@@ -93,7 +93,7 @@ theorem heldLocking : HeldLocking := by
 theorem heldBacked : HeldBacked := by
   intro V B _ _ _ P r K k c hc h hcd hck ho m e O v s Y ⟨j, hY⟩
   obtain ⟨X, h1, rfl, hw⟩ := mem_held.1 hY
-  have hle := movedTo_anti (size := P.size) (K := K) (n := r.notes P v) j X (Nat.zero_le (s - (j + 1)))
+  have hle := movedTo_anti (size := P.size) (K := K) (n := r.notes P.ballot v) j X (Nat.zero_le (s - (j + 1)))
   have base : ∃ j', j' = j ∧ j' + 2 ≤ s ∧ s ≤ j' + k ∧ (∃ R, r.result v j' = some R ∧ X ≤ R) ∧
       (m < j' → ∃ i, m ≤ i ∧ i ≤ j' ∧ ∀ C, (r.outcome P).AllVoteFor i C → OneChain C X) := by
     have h0 := O.short
@@ -122,9 +122,9 @@ theorem heldArmed : HeldArmed := by
   intro V B _ _ _ P r K k c hP hc h ho v m C hk hR s h1 h2 hall
   rw [Run.locks, hP]
   refine ⟨m, mem_held.2 ⟨C, h1, (movedTo_eq fun i hi => ?_).symm, Or.inl ⟨h2, hk, hR⟩⟩⟩
-  have hsub : opponents (r.notes P v (m + 1 + i)).used C ∩ K (m + 1 + i) ⊆ r.others (m + 1 + i) := by
+  have hsub : opponents (r.notes P.ballot v (m + 1 + i)).used C ∩ K (m + 1 + i) ⊆ r.others (m + 1 + i) := by
     rintro x ⟨hx, -⟩
-    have gen : ∀ X, (x, X) ∈ (r.notes P v (m + 1 + i)).used → (x ∈ r.voters (m + 1 + i) ∨ x ∈ r.others (m + 1 + i)) ∧
+    have gen : ∀ X, (x, X) ∈ (r.notes P.ballot v (m + 1 + i)).used → (x ∈ r.voters (m + 1 + i) ∨ x ∈ r.others (m + 1 + i)) ∧
         (x ∈ r.voters (m + 1 + i) → X = r.vote (m + 1 + i) x) := fun X hX => h.genuine v _ 5 x X (view_le h hX.1 hX.2)
     rcases hx with ⟨X, hX, hn⟩ | ⟨X, Y, hX, hY, hn⟩
     · exact (gen X hX).1.resolve_left fun hv => hn (Or.inr (((gen X hX).2 hv).symm ▸ hall _ (by omega) (by omega) x hv))
@@ -336,13 +336,13 @@ theorem fits_held (k c : Nat) : Fits k (heldLocks count (fun _ => Set.univ) k c)
 
 variable {k : Nat} {P : Parts (Fin 5) Blk}
 
-theorem view_eq (v : Fin 5) (s : Nat) : (run k).view P v s = votes k s v :=
+theorem view_eq (v : Fin 5) (s : Nat) : (run k).view P.ballot v s = votes k s v :=
   Set.union_eq_self_of_subset_right fun _ hx => hx.1
 
-theorem mine {v : Fin 5} (hv : v < 4) (s : Nat) : Mine k v ((run k).notesFor P v s ((run k).view P v s)) := by
+theorem mine {v : Fin 5} (hv : v < 4) (s : Nat) : Mine k v ((run k).notesFor P.ballot v s ((run k).view P.ballot v s)) := by
   rw [notesFor_view (show v ∈ (run k).awake s from hv)]
   refine ⟨fun _ => rfl, fun _ => rfl, fun i => ?_, fun i => ite_eq_left hv⟩
-  change {x | v < 4 ∧ x ∈ (run k).view P v i} = _
+  change {x | v < 4 ∧ x ∈ (run k).view P.ballot v i} = _
   rw [view_eq]
   ext x
   exact ⟨fun h => h.2, fun h => ⟨hv, h⟩⟩
@@ -351,9 +351,9 @@ theorem camp_ne (v : Fin 5) : ¬ camp v ≤ Blk.g := by revert v; decide
 
 /-- The head of a node: genesis in slot 1, its camp's block until slot `2 * k`, and then genesis. -/
 theorem head (hP : Fits k P.locks) (hs : P.size = count) {v : Fin 5} (hv : v < 4) (s : Nat) :
-    (run k).Head P v s ((run k).view P v s) (if 1 ≤ s ∧ s < 2 * k then camp v else .g) := by
+    (run k).Head P v s ((run k).view P.ballot v s) (if 1 ≤ s ∧ s < 2 * k then camp v else .g) := by
   have hm := mine (k := k) (P := P) hv s
-  have maj : ∀ C, Majority P.size s ((run k).view P v s) ((run k).view P v s) C ↔ C ≤ if apart k s then camp v else .g := by
+  have maj : ∀ C, Majority P.size s ((run k).view P.ballot v s) ((run k).view P.ballot v s) C ↔ C ≤ if apart k s then camp v else .g := by
     intro C; rw [view_eq, hs]; exact majority_iff k s v C
   by_cases h : 1 ≤ s ∧ s < 2 * k
   · rw [ite_eq_left h]
@@ -415,7 +415,7 @@ theorem follows (hk : 2 ≤ k) (hP : Fits k P.locks) (hs : P.size = count) (hb :
         · rw [ite_eq_right h, ite_eq_right fun h' => h ⟨h0, by have := h'.2; omega⟩]
   proposes _ _ _ h := absurd h (Set.notMem_empty _)
 
-theorem good (hs : P.size = count) {s : Nat} (h : k < s) : (run k).Good P s where
+theorem good (hs : P.size = count) {s : Nat} (h : k < s) : (run k).Good P.size s where
   arrive x hx v _ := ite_eq_left ⟨hx, fun ha => by have := ha.2; omega⟩
   relay v _ w _ _ _ _ := by
     intro x hx

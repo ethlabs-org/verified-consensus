@@ -57,21 +57,21 @@ structure Counted : Prop where
   /-- Two majorities in one set of votes are on one chain. -/
   one : ∀ s S (C D : B), Majority P.size s S S C → Majority P.size s S S D → OneChain C D
   /-- In a good slot, a block that all voters support has a majority in every later view. -/
-  all : ∀ s C, r.Good P s → (r.outcome P).AllVoteFor s C → ∀ v ∈ r.awake s, ∀ w d S,
+  all : ∀ s C, r.Good P.size s → (r.outcome P).AllVoteFor s C → ∀ v ∈ r.awake s, ∀ w d S,
     r.seen v s 2 ⊆ S → S ⊆ r.seen w s d → Majority P.size s S S C
   /-- In a good slot, such a block is in every result. -/
-  found : ∀ s C, r.Good P s → (r.outcome P).AllVoteFor s C → ∀ v ∈ r.awake s,
+  found : ∀ s C, r.Good P.size s → (r.outcome P).AllVoteFor s C → ∀ v ∈ r.awake s,
     ∃ R, r.result v s = some R ∧ C ≤ R
   /-- In a good slot, what one node found has a majority for every voter of the next slot. -/
-  passed : ∀ s v R C, r.Good P s → r.result v s = some R → C ≤ R → ∀ w ∈ r.awake s,
-    Majority P.size s (r.view P w s) (r.view P w s) C
+  passed : ∀ s v R C, r.Good P.size s → r.result v s = some R → C ≤ R → ∀ w ∈ r.awake s,
+    Majority P.size s (r.view P.ballot w s) (r.view P.ballot w s) C
 
 /-- **Fourth contract, for outages, on one run.** It is about any lock rule, also if it is only a
 part of the one that `P` uses, and `hold` is how long its locks bind. A lock that was written in
 slot `j` during or after an outage cannot conflict with what all voters voted for in some slot from
 `m` to `j`. -/
 def Backed (locks : (Nat → Note V B) → Nat → Set B) (k hold life : Nat) : Prop :=
-  ∀ m e, (r.outcome P).Outage k life m e → ∀ v s, ∀ X ∈ locks (r.notes P v) s,
+  ∀ m e, (r.outcome P).Outage k life m e → ∀ v s, ∀ X ∈ locks (r.notes P.ballot v) s,
     ∃ j, j + 2 ≤ s ∧ s ≤ j + hold ∧ (∃ R, r.result v j = some R ∧ X ≤ R) ∧
       (m < j → ∃ i, m ≤ i ∧ i ≤ j ∧ ∀ C, (r.outcome P).AllVoteFor i C → OneChain C X)
 

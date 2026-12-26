@@ -29,10 +29,17 @@ obligations = ["ConsensusLeanTest.Layers.Steps.Paper.Obligations", "ConsensusLea
 proof = ["ConsensusLeanTest.Layers.Steps.Chain.Glue", "ConsensusLeanTest.Layers.Steps.Chain.ProblemGlue", "ConsensusLeanTest.Layers.Steps.Paper.Glue"]
 
 [[level]]
-name = "node"  # G2, on top of the obligations of G1
+name = "restart"  # S2, between G1 and G2: nodes that sleep and restart, without messages
+text = ["ConsensusLeanTest.Layers.Steps.Restart.Level"]
+obligations = ["ConsensusLeanTest.Layers.Steps.Restart.Obligations"]
+proof = ["ConsensusLeanTest.Layers.Steps.Chain.Outcomes", "ConsensusLeanTest.Layers.Steps.Restart.Glue"]
+
+[[level]]
+name = "node"  # G2, on top of the obligations of the level with restarts
+above = ["restart"]
 text = ["ConsensusLeanTest.Layers.Steps.Node.Level"]
 obligations = ["ConsensusLeanTest.Layers.Steps.Node.Obligations"]
-proof = ["ConsensusLeanTest.Layers.Steps.Chain.Outcomes", "ConsensusLeanTest.Layers.Steps.Node.Glue"]
+proof = ["ConsensusLeanTest.Layers.Steps.Node.Glue"]
 
 [[level]]
 name = "finality"  # G3, on top of G1
@@ -99,7 +106,7 @@ features = ["weights", "lifetime", "two-proposers"]
 
 [[level]]
 name = "node-weights"
-above = ["node"]
+above = ["node", "restart"]
 text = ["ConsensusLeanTest.Layers.Steps.Combined.NodeWeights"]
 obligations = ["ConsensusLeanTest.Layers.Steps.Combined.NodeWeightsObligations"]
 proof = ["ConsensusLeanTest.Layers.Steps.Combined.NodeWeightsGlue"]
@@ -134,7 +141,11 @@ modules = ["ConsensusLeanTest.Layers.Steps.ValidatorSet.Level"]
 
 [[detail]]
 level = "node"
-modules = ["ConsensusLeanTest.Layers.Steps.Node.Machine", "ConsensusLeanTest.Layers.Steps.Node.Network", "ConsensusLeanTest.Layers.Steps.Node.SlowLocks", "ConsensusLeanTest.Layers.Steps.Node.Step"]
+modules = ["ConsensusLeanTest.Layers.Steps.Node.Machine", "ConsensusLeanTest.Layers.Steps.Node.Network", "ConsensusLeanTest.Layers.Steps.Node.Step"]
+
+[[detail]]
+level = "restart"
+modules = ["ConsensusLeanTest.Layers.Steps.Restart.Run", "ConsensusLeanTest.Layers.Steps.Restart.Level", "ConsensusLeanTest.Layers.Steps.Restart.Step", "ConsensusLeanTest.Layers.Steps.Node.Keeper", "ConsensusLeanTest.Layers.Steps.Node.SlowLocks"]
 
 [[feature]]
 name = "fast-locks"

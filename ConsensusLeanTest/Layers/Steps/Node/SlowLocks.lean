@@ -1,5 +1,5 @@
 module
-public import ConsensusLeanTest.Layers.Steps.Node.Machine
+public import ConsensusLeanTest.Layers.Steps.Node.Keeper
 public import Mathlib.Order.Lattice
 
 @[expose] public section
@@ -26,7 +26,9 @@ structure SlowState (B : Type) where
 
 /-- **The keeper of slow locks.** At the end of slot `j` it drops results that are `k` slots old,
 and locks that bind no vote after slot `j`. If it now holds results of `k` slots in a row, it writes
-a lock on their last common block. A lock of slot `i` binds votes in slots `i + 2` to `i + k`. -/
+a lock on their last common block. A restart
+loses the results and keeps the locks. A lock of slot `i` binds votes in slots `i + 2` to `i + k`.
+-/
 def slowKeeper (k : Nat) : Keeper V B where
   State := SlowState B
   init := ⟨[], []⟩
@@ -35,6 +37,9 @@ def slowKeeper (k : Nat) : Keeper V B where
     let locks := st.locks.filter fun x => j < x.1 + k
     ⟨results, if results.length = k then (j, common (results.map (·.2))) :: locks else locks⟩
   binds st s := {X | ∃ x ∈ st.locks, x.1 + 2 ≤ s ∧ s ≤ x.1 + k ∧ X ≤ x.2}
+  restart st := { st with results := [] }
+  restart_init := rfl
+  restart_twice _ := rfl
 
 end Consensus.Layers.Steps.Node
 end

@@ -54,6 +54,13 @@ theorem survives (h : o.Refines o') (ho : o'.Survives k life) : o.Survives k lif
     (h.confirms ..).2 (h2 s' hs' w (h.awake ▸ hw)),
     fun w hw s' a b D hD => h3 w (h.awake ▸ hw) s' a b D ((h.confirms ..).1 hD)⟩
 
+omit [PartialOrder B] in
+/-- Two steps make a step. -/
+theorem trans {o'' : Outcome V B} (h : o.Refines o') (h' : o'.Refines o'') : o.Refines o'' :=
+  ⟨fun s hs => h'.good s (h.good s hs), h.awake.trans h'.awake, h.voters.trans h'.voters,
+    h.vote.trans h'.vote, fun v s C => (h.confirms v s C).trans (h'.confirms v s C),
+    fun s p Q hs hl => h'.onlyLeader s p Q (h.good s hs) (h.onlyLeader s p Q hs hl)⟩
+
 end Outcome.Refines
 
 end Consensus.Layers.Steps.Chain

@@ -180,6 +180,7 @@ public import ConsensusLeanTest.Layers.Steps.Check.Fast
 public import ConsensusLeanTest.Layers.Steps.Check.GiveUp
 public import ConsensusLeanTest.Layers.Steps.Check.Nodes
 public import ConsensusLeanTest.Layers.Steps.Check.Rest
+public import ConsensusLeanTest.Layers.Steps.Check.Restart
 public import ConsensusLeanTest.Layers.Steps.Check.Small
 public import ConsensusLeanTest.Layers.Steps.Combined.FastWeights
 public import ConsensusLeanTest.Layers.Steps.Combined.FastWeightsGlue
@@ -214,6 +215,7 @@ public import ConsensusLeanTest.Layers.Steps.GiveUp.Rule
 public import ConsensusLeanTest.Layers.Steps.Neutral.LongestChain
 public import ConsensusLeanTest.Layers.Steps.Neutral.Simplex
 public import ConsensusLeanTest.Layers.Steps.Node.Glue
+public import ConsensusLeanTest.Layers.Steps.Node.Keeper
 public import ConsensusLeanTest.Layers.Steps.Node.Level
 public import ConsensusLeanTest.Layers.Steps.Node.Machine
 public import ConsensusLeanTest.Layers.Steps.Node.Network
@@ -227,6 +229,11 @@ public import ConsensusLeanTest.Layers.Steps.Paper.Level
 public import ConsensusLeanTest.Layers.Steps.Paper.Obligations
 public import ConsensusLeanTest.Layers.Steps.Paper.OneProposal
 public import ConsensusLeanTest.Layers.Steps.Paper.SlowLocks
+public import ConsensusLeanTest.Layers.Steps.Restart.Glue
+public import ConsensusLeanTest.Layers.Steps.Restart.Level
+public import ConsensusLeanTest.Layers.Steps.Restart.Obligations
+public import ConsensusLeanTest.Layers.Steps.Restart.Run
+public import ConsensusLeanTest.Layers.Steps.Restart.Step
 public import ConsensusLeanTest.Layers.Steps.ShortLocks.Glue
 public import ConsensusLeanTest.Layers.Steps.ShortLocks.Level
 public import ConsensusLeanTest.Layers.Steps.ShortLocks.Obligations

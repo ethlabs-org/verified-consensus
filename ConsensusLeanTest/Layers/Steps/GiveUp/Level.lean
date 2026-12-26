@@ -34,7 +34,7 @@ slot that a slow lock from before slot `k + 1` can bind in both protocols. -/
 def NotFaster : Prop := ∀ k c, 2 ≤ k → ∃ (V B : Type) (_ : Finite V) (_ : PartialOrder B)
   (_ : OrderBot B) (committee : Nat → Set V) (r : Run V B),
     r.Follows (goldilocks V B k c committee) ∧ r.Follows (FastLocks.goldilocks V B k c committee) ∧
-      (∀ s > k, r.Good (goldilocks V B k c committee) s) ∧
+      (∀ s > k, r.Good (goldilocks V B k c committee).size s) ∧
       (∀ s, 2 * (r.others s).ncard < (committee s).ncard) ∧
       ∃ v ∈ r.voters (2 * k), ∃ w ∈ r.voters (2 * k),
         ¬ OneChain (r.vote (2 * k) v) (r.vote (2 * k) w)

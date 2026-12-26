@@ -228,11 +228,9 @@ theorem before_count (h : r.Follows) {v : V} {s : Nat} (hv : v ∈ r.awake s) :
   have h0 := since_le H (t := 4 * s) (by omega) (fun t h1 h2 => hv t h1 (by omega))
   exact ⟨h0, (h.next v (4 * s + 5) (hv _ (by omega) (by omega)) (hv _ (by omega) (by omega))).trans (act_count _ _ _ _ h0)⟩
 
-variable {locks : (Nat → Note V B) → Nat → Set B}
-
 /-- The votes that a node uses in the next slot are those of the chain. -/
 theorem used_eq (h : r.Follows) {v : V} {s : Nat} (hv : v ∈ r.awake s) :
-    (r.state v (4 * s + 5)).used = r.paper.view ⟨P.size, locks, P.ballot⟩ v s := by
+    (r.state v (4 * s + 5)).used = r.paper.view P.ballot v s := by
   have H := holds h v (4 * s + 5) (hv _ (by omega) (by omega))
   rw [show (4 * s + 5) / 4 = s + 1 by omega, show (4 * s + 5) % 4 = 1 by omega] at H
   have e : ∀ d ≤ 5, by' (r.state v (4 * s + 5)).last d = r.paper.seen v s d := fun d hd =>
@@ -246,7 +244,7 @@ theorem used_eq (h : r.Follows) {v : V} {s : Nat} (hv : v ∈ r.awake s) :
 open Classical in
 /-- The note that a node writes is the note of the chain. -/
 theorem note_eq (h : r.Follows) {v : V} {s : Nat} (hv : v ∈ r.awake s) :
-    ((r.state v (4 * s + 5)).hear (s + 1) 2 (r.arrives v (4 * s + 6))).note s = r.paper.notes ⟨P.size, locks, P.ballot⟩ v s := by
+    ((r.state v (4 * s + 5)).hear (s + 1) 2 (r.arrives v (4 * s + 6))).note s = r.paper.notes P.ballot v s := by
   obtain ⟨h0, h1⟩ := before_count h hv
   have H := holds h v (4 * s + 6) (hv _ (by omega) (by omega))
   have e : 4 * s + 6 = 4 * (s + 1) + 2 := by omega
@@ -257,101 +255,86 @@ theorem note_eq (h : r.Follows) {v : V} {s : Nat} (hv : v ∈ r.awake s) :
     have := last_eq H' (d' := d) (by omega) (fun t h1 h2 => hv t h1 (by omega))
     rw [h1] at this
     exact this
-  have hr : (r.paper.notes ⟨P.size, locks, P.ballot⟩ v s).result = (((r.state v (4 * s + 5)).hear (s + 1) 2 (r.arrives v (4 * s + 6))).note s).result := by
+  have hr : (r.paper.notes P.ballot v s).result = (((r.state v (4 * s + 5)).hear (s + 1) 2 (r.arrives v (4 * s + 6))).note s).result := by
     change (if v ∈ r.awake s then (r.state v (4 * s + 6)).result else none) = _
     rw [ite_eq_left hv, h1]
     rfl
   have hu : (((r.state v (4 * s + 5)).hear (s + 1) 2 (r.arrives v (4 * s + 6))).note s).used =
-      (r.paper.notes ⟨P.size, locks, P.ballot⟩ v s).used := by
-    change (r.state v (4 * s + 5)).used = {x | v ∈ r.awake s ∧ x ∈ r.paper.view ⟨P.size, locks, P.ballot⟩ v s}
-    rw [used_eq (locks := locks) h hv]
+      (r.paper.notes P.ballot v s).used := by
+    change (r.state v (4 * s + 5)).used = {x | v ∈ r.awake s ∧ x ∈ r.paper.view P.ballot v s}
+    rw [used_eq h hv]
     ext x
     exact ⟨fun hx => ⟨hv, hx⟩, fun hx => hx.2⟩
   have : ∀ n m : Note V B, n.early = m.early → n.all = m.all → n.result = m.result → n.used = m.used → n = m := by
     rintro ⟨⟩ ⟨⟩ rfl rfl rfl rfl; rfl
   exact this _ _ (hl 2 (by omega)) (hl 6 le_rfl) hr.symm hu
 
-open Classical in
-/-- **The keeper has taken the steps of the slots that the node counted.** -/
-theorem locks_after (h : r.Follows) (v : V) : ∀ t, (r.state v t).locks =
-    P.keeper.after (r.paper.notes ⟨P.size, locks, P.ballot⟩ v) (fun i => decide (v ∈ r.awake i)) (if t % 4 < 2 then t / 4 - 1 else t / 4) := by
-  intro t
-  induction t with
-  | zero =>
-    rw [h.first v, act_idle _ _ _ _ (by omega)]
-    rfl
-  | succ t ih =>
-    by_cases hc : (t + 1) % 4 = 2 ∧ 1 ≤ (t + 1) / 4
-    · obtain ⟨s, rfl⟩ : ∃ s, t = 4 * s + 5 := ⟨(t + 1) / 4 - 1, by omega⟩
-      have e1 : (if (4 * s + 5) % 4 < 2 then (4 * s + 5) / 4 - 1 else (4 * s + 5) / 4) = s := by
-        rw [ite_eq_left (by omega)]; omega
-      have e2 : (if (4 * s + 5 + 1) % 4 < 2 then (4 * s + 5 + 1) / 4 - 1 else (4 * s + 5 + 1) / 4) = s + 1 := by
-        rw [ite_eq_right (by omega)]; omega
-      rw [e1] at ih
-      rw [e2, Keeper.after]
-      by_cases hv : v ∈ r.awake s
-      · rw [ite_eq_left (decide_eq_true hv), (before_count h hv).2, ← ih, ← note_eq h hv]
-        rfl
-      · rw [ite_eq_right (by simpa using hv), ← ih]
-        by_cases hu : r.up v (4 * s + 5 + 1)
-        · by_cases hup : r.up v (4 * s + 5)
-          · rw [h.next v _ hup hu, act_idle]
-            intro _ _ hle
-            have H := holds h v _ hup
-            refine hv fun t h1 h2 => ?_
-            rcases h2.lt_or_eq with h2 | rfl
-            · exact H.up t (by omega) (by omega)
-            · exact hu
-          · rw [h.wakes v _ hup hu, act_idle]
-            · rfl
-            · intro _ _ hle
-              change 4 * s + 5 + 1 ≤ _ at hle
-              omega
-        · rw [h.sleeps v _ hu]
-    · have e : (if (t + 1) % 4 < 2 then (t + 1) / 4 - 1 else (t + 1) / 4) = if t % 4 < 2 then t / 4 - 1 else t / 4 := by
-        split <;> split <;> omega
-      rw [e, ← ih]
-      by_cases hu : r.up v (t + 1)
-      · by_cases hup : r.up v t
-        · rw [h.next v _ hup hu, act_idle _ _ _ _ fun h1 h2 => absurd ⟨h1, h2⟩ hc]
-        · rw [h.wakes v _ hup hu, act_idle _ _ _ _ fun h1 h2 => absurd ⟨h1, h2⟩ hc]
-          rfl
-      · rw [h.sleeps v _ hu]
+/-- A step without a count leaves the locks, except for a restart. -/
+theorem locks_quiet (h : r.Follows) (v : V) (t : Nat)
+    (hc : (t + 1) % 4 = 2 → 1 ≤ (t + 1) / 4 → v ∉ r.awake ((t + 1) / 4 - 1)) :
+    (r.up v (t + 1) ∧ ¬ r.up v t → (r.state v (t + 1)).locks = P.keeper.restart (r.state v t).locks) ∧
+      (¬ (r.up v (t + 1) ∧ ¬ r.up v t) → (r.state v (t + 1)).locks = (r.state v t).locks) := by
+  by_cases hu : r.up v (t + 1)
+  · by_cases hup : r.up v t
+    · refine ⟨fun h' => absurd hup h'.2, fun _ => ?_⟩
+      rw [h.next v _ hup hu, act_idle]
+      intro h1 h2 hle
+      have H := holds h v _ hup
+      refine hc h1 h2 fun t' h3 h4 => ?_
+      rcases (show t' ≤ t + 1 by omega).lt_or_eq with h5 | rfl
+      · exact H.up t' (by omega) (by omega)
+      · exact hu
+    · refine ⟨fun _ => ?_, fun h' => absurd ⟨hu, hup⟩ h'⟩
+      rw [h.wakes v _ hup hu, act_idle]
+      · rfl
+      · intro h1 h2 hle
+        change t + 1 ≤ _ at hle
+        omega
+  · exact ⟨fun h' => absurd h'.1 hu, fun _ => by rw [h.sleeps v _ hu]⟩
 
-/-- The blocks that bind a node are the locks of the chain. -/
-theorem binds_eq (h : r.Follows) (hK : P.keeper.Keeps locks) (v : V) {s t : Nat}
-    (h1 : s - 1 ≤ if t % 4 < 2 then t / 4 - 1 else t / 4) (h2 : (if t % 4 < 2 then t / 4 - 1 else t / 4) ≤ s) :
-    P.keeper.binds (r.state v t).locks s = locks (r.paper.notes ⟨P.size, locks, P.ballot⟩ v) s := by
-  classical
-  rw [locks_after h v t]
-  refine hK _ _ (fun i hi => ?_) s _ h1 h2
-  change (if v ∈ r.awake i then _ else none) = none
-  exact ite_eq_right (by simpa using hi)
-
-/-- The steps of the slots before `i` read the notes of these slots only. -/
-theorem after_congr (K : Keeper V B) {n n' : Nat → Note V B} {on : Nat → Bool} : ∀ {i}, (∀ j < i, n j = n' j) →
-    K.after n on i = K.after n' on i
+/-- A node that is awake in a slot has the same locks until it counts the slot. -/
+theorem locks_awake (h : r.Follows) {v : V} {s : Nat} (hv : v ∈ r.awake s) : ∀ d ≤ 3,
+    (r.state v (4 * s + 2 + d)).locks = (r.state v (4 * s + 2)).locks
   | 0, _ => rfl
-  | i + 1, h => by
-    rw [Keeper.after, Keeper.after, after_congr K fun j hj => h j (by omega), h i (by omega)]
+  | d + 1, hd => by
+    rw [← locks_awake h hv d (by omega)]
+    exact (locks_quiet h v (4 * s + 2 + d) (by omega)).2 fun h' => h'.2 (hv _ (by omega) (by omega))
 
-/-- The same for a node that uses other votes for a proposal: they are of a slot not yet counted. -/
-theorem binds_for (h : r.Follows) (hK : P.keeper.Keeps locks) (v : V) {s d : Nat} (hd : d ≤ 1) (S : Votes V B) :
-    P.keeper.binds (r.state v (4 * (s + 1) + d)).locks (s + 1) =
-      locks (r.paper.notesFor ⟨P.size, locks, P.ballot⟩ v s S) (s + 1) := by
-  classical
-  have e : (if (4 * (s + 1) + d) % 4 < 2 then (4 * (s + 1) + d) / 4 - 1 else (4 * (s + 1) + d) / 4) = s := by
-    rw [ite_eq_left (by omega)]; omega
-  rw [locks_after (locks := locks) h v, e, after_congr P.keeper (n' := r.paper.notesFor ⟨P.size, locks, P.ballot⟩ v s S)]
-  · refine hK _ _ (fun i hi => ?_) (s + 1) _ (by omega) (by omega)
-    change (if v ∈ r.awake i then _ else none) = none
-    exact ite_eq_right (by simpa using hi)
-  · intro j hj
-    unfold Run.notesFor
-    rw [ite_eq_right (by omega)]
+/-- Between two counts a node that is not awake keeps its locks, or restarts. -/
+theorem locks_asleep (h : r.Follows) {v : V} {s : Nat} (hv : v ∉ r.awake s) : ∀ d ≤ 4,
+    ((∃ t, 4 * s + 2 ≤ t ∧ t < 4 * s + 2 + d ∧ ¬ r.up v t ∧ r.up v (t + 1)) →
+      (r.state v (4 * s + 2 + d)).locks = P.keeper.restart (r.state v (4 * s + 2)).locks) ∧
+    ((¬ ∃ t, 4 * s + 2 ≤ t ∧ t < 4 * s + 2 + d ∧ ¬ r.up v t ∧ r.up v (t + 1)) →
+      (r.state v (4 * s + 2 + d)).locks = (r.state v (4 * s + 2)).locks)
+  | 0, _ => ⟨fun ⟨t, h1, h2, _⟩ => by omega, fun _ => rfl⟩
+  | d + 1, hd => by
+    obtain ⟨i1, i2⟩ := locks_asleep h hv d (by omega)
+    obtain ⟨q1, q2⟩ := locks_quiet h v (4 * s + 2 + d) (by
+      intro h1 h2
+      rwa [show (4 * s + 2 + d + 1) / 4 - 1 = s by omega])
+    by_cases hw : r.up v (4 * s + 2 + d + 1) ∧ ¬ r.up v (4 * s + 2 + d)
+    · refine ⟨fun _ => ?_, fun hn => absurd ⟨_, by omega, by omega, hw.2, hw.1⟩ hn⟩
+      refine (q1 hw).trans ?_
+      by_cases hb : ∃ t, 4 * s + 2 ≤ t ∧ t < 4 * s + 2 + d ∧ ¬ r.up v t ∧ r.up v (t + 1)
+      · rw [i1 hb, P.keeper.restart_twice]
+      · rw [i2 hb]
+    · refine ⟨fun ⟨t, h1, h2, h3, h4⟩ => (q2 hw).trans (i1 ⟨t, h1, ?_, h3, h4⟩), fun hn => (q2 hw).trans
+        (i2 fun ⟨t, h1, h2, h3⟩ => hn ⟨t, h1, by omega, h3⟩)⟩
+      rcases (show t ≤ 4 * s + 2 + d by omega).lt_or_eq with h5 | rfl
+      · exact h5
+      · exact absurd ⟨h4, h3⟩ hw
+
+/-- Nothing is locked before the first count. -/
+theorem locks_first (h : r.Follows) (v : V) : ∀ t ≤ 2, (r.state v t).locks = P.keeper.init
+  | 0, _ => by rw [h.first v, act_idle _ _ _ _ (by omega)]; exact P.keeper.restart_init
+  | t + 1, ht => by
+    obtain ⟨q1, q2⟩ := locks_quiet h v t (by omega)
+    by_cases hw : r.up v (t + 1) ∧ ¬ r.up v t
+    · rw [q1 hw, locks_first h v t (by omega), P.keeper.restart_init]
+    · rw [q2 hw, locks_first h v t (by omega)]
 
 theorem outcomesAgree : OutcomesAgree := by
-  intro V B _ _ P locks r hK h
+  intro V B _ _ P r h
   refine ⟨fun s hs => ⟨fun x hx v hv => ?_, fun v hv w hw d h1 h2 x hx => ?_, fun x hx v hv => ?_, hs.majority⟩,
     rfl, rfl, rfl, fun v s C => ?_, fun s p Q hs hl => ⟨hl.1, fun v hv Q' hQ' => ?_⟩⟩
   · obtain ⟨t, h1, h2, h3⟩ := hs.votes x hx v hv
@@ -365,18 +348,14 @@ theorem outcomesAgree : OutcomesAgree := by
     refine (H.proposals _).2 ⟨t - 4 * (s + 1), by omega, by omega, ?_⟩
     rw [show (4 * (s + 1) + 1) / 4 = s + 1 by omega, show 4 * (s + 1) + (t - 4 * (s + 1)) = t by omega]
     exact h3
-  · have e : v ∈ r.awake s → P.keeper.binds (r.state v (4 * s + 6)).locks (s + 1) = locks (r.paper.notes ⟨P.size, locks, P.ballot⟩ v) (s + 1) := fun _ =>
-      binds_eq h hK v (by rw [ite_eq_right (by omega)]; omega) (by rw [ite_eq_right (by omega)]; omega)
-    constructor
+  · constructor
     · rintro ⟨hv, ⟨R, hR, hC⟩, hX⟩
-      refine ⟨⟨R, (ite_eq_left hv).trans hR, hC⟩, fun X hx => hX X ?_⟩
-      rw [e hv]; exact hx
+      exact ⟨⟨R, (ite_eq_left hv).trans hR, hC⟩, hX⟩
     · rintro ⟨⟨R, hR, hC⟩, hX⟩
       have hv : v ∈ r.awake s := by
         by_contra hv
         exact Option.some_ne_none R (hR.symm.trans (ite_eq_right hv))
-      refine ⟨hv, ⟨R, (ite_eq_left hv).symm.trans hR, hC⟩, fun X hx => hX X ?_⟩
-      rw [e hv] at hx; exact hx
+      exact ⟨hv, ⟨R, (ite_eq_left hv).symm.trans hR, hC⟩, hX⟩
   · have H := holds h v (4 * (s + 1) + 1) (hv _ (by omega) (by omega))
     obtain ⟨a, h1, -, h3⟩ := (H.proposals _).1 hQ'
     rw [show (4 * (s + 1) + 1) / 4 = s + 1 by omega] at h3
@@ -432,22 +411,39 @@ theorem greatest [Finite V] {size : Nat → Set V → Nat} (hc : Counts size) (h
   exact (ht _ _ X hCX (hv X Y (hES hX) (hES hY) ▸ hDY)).elim id fun h => hR.2 hD h
 
 theorem nodesFollow : NodesFollow := by
-  intro V B _ _ _ P locks r hc hK fin h
+  intro V B _ _ _ P r hc fin h
   have awake4 : ∀ {v s}, v ∈ r.awake s → ∀ {d}, d ≤ 1 → Holds r v (s + 1) d (r.state v (4 * (s + 1) + d)) := by
     intro v s hv d hd
     have := holds h v (4 * (s + 1) + d) (hv _ (by omega) (by omega))
     rwa [show (4 * (s + 1) + d) / 4 = s + 1 by omega, show (4 * (s + 1) + d) % 4 = d by omega] at this
-  have lk : ∀ {v s d} S, d ≤ 1 → P.keeper.binds (r.state v (4 * (s + 1) + d)).locks (s + 1) = locks (r.paper.notesFor ⟨P.size, locks, P.ballot⟩ v s S) (s + 1) :=
-    fun {v s d} S hd => binds_for h hK v hd S
+  have lk : ∀ {v s d}, v ∈ r.awake s → d ≤ 1 → (r.state v (4 * (s + 1) + d)).locks = (r.state v (4 * s + 2)).locks :=
+    fun {v s d} hv hd => by
+      rw [show 4 * (s + 1) + d = 4 * s + 2 + (2 + d) by omega]
+      exact locks_awake h hv _ (by omega)
+  refine ⟨?_, fun s v ⟨t, h1, h2, h3, h4⟩ hv => h3 (hv t (by omega) (by omega)), fun v => locks_first h v 2 le_rfl,
+    fun s v hv => ?_, fun s v hv => ?_, fun s v hv hn => ?_⟩
+  rotate_left
+  · change (r.state v (4 * s + 6)).locks = _
+    have hn := note_eq h hv
+    have hl := locks_awake h hv 3 le_rfl
+    rw [(before_count h hv).2]
+    change P.keeper.step (r.state v (4 * s + 2 + 3)).locks s _ = _
+    rw [hl, hn]
+    rfl
+  · obtain ⟨t, h1, h2, h3⟩ := id hv
+    exact (locks_asleep h (fun hv' => h3.1 (hv' t (by omega) (by omega))) 4 le_rfl).1 ⟨t, h1, by omega, h3⟩
+  · exact (locks_asleep h hv 4 le_rfl).2 fun ⟨t, h1, h2, h3⟩ => hn ⟨t, h1, by omega, h3⟩
   refine ⟨h.tree, h.start, ?_, ?_, fun s v hv => (h.votes s v hv).1, ?_, fun s v hv => ite_eq_right hv, ?_, ?_, ?_⟩
   · rintro v s d x X ⟨t, _, _, _, ht⟩
     exact h.genuine v t s x X ht
   · rintro s v _ d d' hd x ⟨t, h1, h2, h3⟩
     exact ⟨t, h1, by omega, h3⟩
   · intro s v hv C
-    have hn := note_eq (locks := locks) h hv
+    have hn := note_eq h hv
     have hsub : r.paper.seen v s 2 ⊆ r.paper.seen v s 6 := fun x ⟨t, h1, h2, h3⟩ => ⟨t, h1, by omega, h3⟩
-    have hr : r.paper.result v s = (r.paper.notes ⟨P.size, locks, P.ballot⟩ v s).result := rfl
+    have hr : r.paper.result v s = (r.paper.notes P.ballot v s).result := rfl
+    change Majority P.size s (r.paper.seen v s 2) (r.paper.seen v s 6) C ↔
+      ∃ R, r.paper.result v s = some R ∧ C ≤ R
     rw [hr, ← hn]
     have e2 : by' ((r.state v (4 * s + 5)).hear (s + 1) 2 (r.arrives v (4 * s + 6))).last 2 = r.paper.seen v s 2 := congrArg Note.early hn
     have e6 : by' ((r.state v (4 * s + 5)).hear (s + 1) 2 (r.arrives v (4 * s + 6))).last 6 = r.paper.seen v s 6 := congrArg Note.all hn
@@ -475,12 +471,12 @@ theorem nodesFollow : NodesFollow := by
     refine ⟨H, ?_, hp⟩
     have e : ∀ d ≤ 5, by' (r.state v (4 * (s + 1) + 1)).last d = r.paper.seen v s d := fun d hd =>
       last_eq (awake4 hva le_rfl) (by omega) (fun t h1 h2 => hva t h1 (by omega))
-    rw [State.view, e 3 (by omega), e 5 le_rfl, lk _ le_rfl] at hH
+    rw [State.view, e 3 (by omega), e 5 le_rfl, lk hva le_rfl] at hH
     exact hH
   · intro s p Q hl
     obtain ⟨hpa, hv, _, H, hH, hb⟩ := h.proposes s p Q hl
     refine ⟨hpa, hv.trans (last_eq (d := 0) (awake4 hpa (by omega)) (by omega) (fun t h1 h2 => hpa t h1 (by omega))), H, ?_, hb⟩
-    have := lk (v := p) (s := s) (d := 0) Q.votes (by omega)
+    have := lk (v := p) (s := s) (d := 0) hpa (by omega)
     rw [show 4 * (s + 1) + 0 = 4 * (s + 1) by omega] at this
     rw [this] at hH
     exact hH

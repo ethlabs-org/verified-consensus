@@ -1,6 +1,6 @@
 module
 public import ConsensusLeanTest.Layers.Steps.Node.ShortLocks
-public import ConsensusLeanTest.Layers.Steps.Node.Step
+public import ConsensusLeanTest.Layers.Steps.Restart.Step
 public import ConsensusLeanTest.Layers.Steps.ShortLocks.Rule
 
 @[expose] public section

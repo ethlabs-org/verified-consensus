@@ -42,7 +42,8 @@ theorem received_eq {s : Nat} {v : V} {Q : Proposal V B} :
     simp [h]
 
 omit [OrderBot B] in
-theorem view_eq (v : V) (s : Nat) : (ofPaper r).view (goldilocks V B k) v s = r.view v s := by
+theorem view_eq (v : V) (s : Nat) :
+    (ofPaper r).view (goldilocks V B k).ballot v s = r.view v s := by
   refine congrArg (r.seen v s 3 ∪ ·) (Set.ext fun x => and_congr_right fun _ => ?_)
   constructor
   · rintro ⟨Q, hQ, hx⟩
@@ -81,7 +82,7 @@ theorem follows (h : r.Follows k) : (ofPaper r).Follows (goldilocks V B k) where
     exact ⟨h1, h2, _, head h3, rfl⟩
 
 omit [OrderBot B] in
-theorem good {s : Nat} (h : r.Good s) : (ofPaper r).Good (goldilocks V B k) s where
+theorem good {s : Nat} (h : r.Good s) : (ofPaper r).Good (goldilocks V B k).size s where
   arrive := h.arrive
   relay := h.relay
   proposal := by

@@ -1,14 +1,12 @@
 module
-public import ConsensusLeanTest.Layers.Steps.Chain.Run
 public import ConsensusLeanTest.Layers.Steps.Node.Network
+public import ConsensusLeanTest.Layers.Steps.Restart.Run
 
 @[expose] public section
 
-/-! # The step from nodes to the paper level
+/-! # The step from nodes with messages to nodes that restart
 
-`Run.paper` reads a run of the chain off a run of the nodes, and `Keeper.Keeps` says when a lock
-keeper knows the same locks as a rule of the paper level. The latter is about the keeper alone,
-without a network. -/
+`Run.slots` reads a run in slots off a run of the network. -/
 
 namespace Consensus.Layers.Steps.Node
 
@@ -29,17 +27,12 @@ noncomputable def Run.paper (r : Run P) : Chain.Run V B where
   received s v := (r.state v (4 * s + 1)).proposals
   leaders := r.leaders
 
-/-- The state of a keeper after the slots before `i`. It takes a step only in the slots `on`. -/
-def Keeper.after (K : Keeper V B) (n : Nat → Note V B) (on : Nat → Bool) : Nat → K.State
-  | 0 => K.init
-  | i + 1 => if on i then K.step (K.after n on i) i (n i) else K.after n on i
-
-/-- **A keeper keeps the locks of a rule**: for the vote in slot `s` it has taken the steps of the
-slots before `s - 1`, and then knows exactly the locks that the rule gives. One more step, which it
-has taken when it confirms, does not change them. -/
-def Keeper.Keeps (K : Keeper V B) (locks : (Nat → Note V B) → Nat → Set B) : Prop :=
-  ∀ n on, (∀ i, on i = false → (n i).result = none) →
-    ∀ s i, s - 1 ≤ i → i ≤ s → K.binds (K.after n on i) s = locks n s
+/-- **The run in slots.** Slot `s` is counted at time `4 * s + 6`, and slot `s - 1` at time
+`4 * s + 2`. A node restarts in the slot if it wakes up after the second and up to the first. -/
+noncomputable def Run.slots (r : Run P) : Restart.Run P where
+  toRun := r.paper
+  restarts s := {v | ∃ t, 4 * s + 2 ≤ t ∧ t ≤ 4 * s + 5 ∧ ¬ r.up v t ∧ r.up v (t + 1)}
+  state v s := (r.state v (4 * s + 2)).locks
 
 end Consensus.Layers.Steps.Node
 end

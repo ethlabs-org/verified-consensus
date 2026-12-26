@@ -2,7 +2,7 @@ module
 public import ConsensusLeanTest.Layers.Steps.Check.Fast
 public import ConsensusLeanTest.Layers.Steps.Check.Small
 public import ConsensusLeanTest.Layers.Steps.Combined.NodeWeightsObligations
-public import ConsensusLeanTest.Layers.Steps.Node.Obligations
+public import ConsensusLeanTest.Layers.Steps.Restart.Obligations
 public import ConsensusLeanTest.Layers.Steps.ShortLocks.Obligations
 public import ConsensusLeanTest.Layers.Steps.TwoProposers.Obligations
 public import ConsensusLeanTest.Layers.Steps.Weights.Obligations
@@ -83,10 +83,10 @@ theorem le_common {X : B} : ∀ {L : List B}, L ≠ [] → (X ≤ common L ↔ �
 
 /-- What the keeper holds after the slots before `i`: each result of the last `k` slots before the
 last step, and each lock that still binds. -/
-structure Kept (k l : Nat) (n : Nat → Note V B) (on : Nat → Bool) (i : Nat) (st : SlowState B) : Prop where
+structure Kept (k l : Nat) (n : Nat → Note V B) (i : Nat) (st : SlowState B) : Prop where
   sorted : (st.results.map (·.1)).Pairwise (· > ·)
   sound : ∀ x ∈ st.results, x.1 < i ∧ (n x.1).result = some x.2
-  full : ∀ j R, j < i → (n j).result = some R → i ≤ j + k → (j, R) ∈ st.results
+  full : ∀ j R, j < i → (n j).result = some R → i ≤ j + k → (∀ j', j < j' → j' < i → (n j').result ≠ none) → (j, R) ∈ st.results
   locks : ∀ x ∈ st.locks, x.1 < i ∧ k ≤ x.1 + 1 ∧ ∀ X, X ≤ x.2 ↔ ∀ j, x.1 < j + k → j ≤ x.1 → ∃ R, (n j).result = some R ∧ X ≤ R
   held : ∀ j, j < i → i ≤ j + l → k ≤ j + 1 → (∀ j', j < j' + k → j' ≤ j → ∃ R, (n j').result = some R) →
     ∃ x ∈ st.locks, x.1 = j
@@ -115,28 +115,39 @@ theorem length_eq {k j : Nat} {L : List Nat} (hs : L.Pairwise (· > ·)) (hw : �
   rw [← List.toFinset_card_of_nodup hn, heq, Nat.card_Icc]
   omega
 
-theorem kept (k l : Nat) (n : Nat → Note V B) (on : Nat → Bool) (hon : ∀ i, on i = false → (n i).result = none) (_ : l ≤ k) (hk : 1 ≤ k) :
-    ∀ i, Kept k l n on i ((shortKeeper k l).after n on i) := by
+theorem kept (k l : Nat) (n : Nat → Note V B) (turn : Nat → Turn) (hon : ∀ i, turn i ≠ .counts → (n i).result = none) (_ : l ≤ k) (hk : 1 ≤ k) :
+    ∀ i, Kept k l n i ((shortKeeper k l).after n turn i) := by
   intro i
   induction i with
   | zero => exact ⟨List.Pairwise.nil, by simp [Keeper.after, shortKeeper], by omega, by simp [Keeper.after, shortKeeper], by omega⟩
   | succ i ih =>
     rw [Keeper.after]
-    by_cases ho : on i = true
-    swap
-    · rw [ite_eq_right ho]
-      have h0 := hon i (by simpa using ho)
-      refine ⟨ih.sorted, fun x hx => ⟨(ih.sound x hx).1.trans (Nat.lt_succ_self i), (ih.sound x hx).2⟩, fun j R h1 h2 h3 => ?_,
-        fun x hx => ⟨(ih.locks x hx).1.trans (Nat.lt_succ_self i), (ih.locks x hx).2⟩, fun j h1 h2 h3 h4 => ?_⟩
+    -- a slot that the node does not count: the results may be lost, and the locks stay
+    have skip : turn i ≠ .counts → ∀ st' : SlowState B, st'.locks = ((shortKeeper k l).after n turn i).locks →
+        (st'.results = ((shortKeeper k l).after n turn i).results ∨ st'.results = []) → Kept k l n (i + 1) st' := by
+      intro ho st' hl hr
+      have h0 := hon i ho
+      refine ⟨?_, fun x hx => ?_, fun j R h1 h2 h3 h4 => ?_,
+        fun x hx => ⟨(ih.locks x (hl ▸ hx)).1.trans (Nat.lt_succ_self i), (ih.locks x (hl ▸ hx)).2⟩, fun j h1 h2 h3 h4 => ?_⟩
+      · rcases hr with hr | hr <;> rw [hr]
+        · exact ih.sorted
+        · exact List.Pairwise.nil
+      · rcases hr with hr | hr <;> rw [hr] at hx
+        · exact ⟨(ih.sound x hx).1.trans (Nat.lt_succ_self i), (ih.sound x hx).2⟩
+        · exact absurd hx (by simp)
       · rcases Nat.lt_succ_iff_lt_or_eq.1 h1 with h | rfl
-        · exact ih.full j R h h2 (by omega)
+        · exact absurd h0 (h4 i h (Nat.lt_succ_self i))
         · rw [h0] at h2; exact absurd h2 (by simp)
       · rcases Nat.lt_succ_iff_lt_or_eq.1 h1 with h | rfl
-        · exact ih.held j h (by omega) h3 h4
+        · rw [hl]; exact ih.held j h (by omega) h3 h4
         · obtain ⟨R, hR⟩ := h4 j (by omega) le_rfl
           rw [h0] at hR; exact absurd hR (by simp)
-    · rw [ite_eq_left ho]
-      set st := (shortKeeper k l).after n on i with hst
+    cases ho : turn i with
+    | restarts => exact skip (by simp [ho]) _ rfl (Or.inr rfl)
+    | sleeps => exact skip (by simp [ho]) _ rfl (Or.inl rfl)
+    | counts =>
+      dsimp only
+      set st := (shortKeeper k l).after n turn i with hst
       set res : List (Nat × B) := ((n i).result.toList.map fun R => (i, R)) ++ st.results.filter (fun x => i < x.1 + k) with hres
       set old : List (Nat × B) := st.locks.filter (fun x => i < x.1 + l) with hold
       have hstep : (shortKeeper k l).step st i (n i) = ⟨res, if res.length = k then (i, common (res.map (·.2))) :: old else old⟩ := rfl
@@ -154,9 +165,9 @@ theorem kept (k l : Nat) (n : Nat → Note V B) (on : Nat → Bool) (hon : ∀ i
         rcases (mres x).1 hx with ⟨h1, h2⟩ | ⟨h1, h2⟩
         · exact ⟨by omega, h1 ▸ h2⟩
         · exact ⟨(ih.sound x h1).1.trans (Nat.lt_succ_self i), (ih.sound x h1).2⟩
-      have full : ∀ j R, j < i + 1 → (n j).result = some R → i + 1 ≤ j + k → (j, R) ∈ res := fun j R h1 h2 h3 => by
+      have full : ∀ j R, j < i + 1 → (n j).result = some R → i + 1 ≤ j + k → (∀ j', j < j' → j' < i + 1 → (n j').result ≠ none) → (j, R) ∈ res := fun j R h1 h2 h3 h4 => by
         rcases Nat.lt_succ_iff_lt_or_eq.1 h1 with h | rfl
-        · exact (mres _).2 (Or.inr ⟨ih.full j R h h2 (by omega), by simpa using h3⟩)
+        · exact (mres _).2 (Or.inr ⟨ih.full j R h h2 (by omega) fun j' a b => h4 j' a (by omega), by simpa using h3⟩)
         · exact (mres _).2 (Or.inl ⟨rfl, h2⟩)
       have sorted : (res.map (·.1)).Pairwise (· > ·) := by
         rw [hres, List.map_append, List.pairwise_append]
@@ -205,17 +216,19 @@ theorem kept (k l : Nat) (n : Nat → Note V B) (on : Nat → Bool) (hon : ∀ i
         · have hlen : res.length = k := by
             have := length_eq sorted win h3 (fun j' a b => by
               obtain ⟨R, hR⟩ := h4 j' a b
-              exact List.mem_map_of_mem (full j' R (by omega) hR (by omega)))
+              exact List.mem_map_of_mem (full j' R (by omega) hR (by omega) fun j'' c d => by
+                obtain ⟨R', hR'⟩ := h4 j'' (by omega) (by omega)
+                rw [hR']; exact Option.some_ne_none R'))
             simpa using this
           rw [ite_eq_left hlen]
           exact ⟨_, List.mem_cons_self, rfl⟩
 
 theorem shortKept : NodeWeights.ShortKept := by
-  intro V B _ _ k l hk n on hon s i h1 h2
+  intro V B _ _ k l hk n turn hon s i h1 h2
   rcases Nat.eq_zero_or_pos k with rfl | hk1
   · ext X
     exact ⟨fun ⟨x, _, h3, h4, _⟩ => by omega, fun ⟨j, h3, h4, _⟩ => by omega⟩
-  have H := kept k l n on hon hk hk1 i
+  have H := kept k l n turn hon hk hk1 i
   ext X
   constructor
   · rintro ⟨x, hx, h3, h4, hX⟩
@@ -225,7 +238,7 @@ theorem shortKept : NodeWeights.ShortKept := by
     obtain ⟨x, hx, rfl⟩ := H.held j (by omega) (by omega) h5 (fun j' a b => let ⟨R, hR, _⟩ := hw j' a b; ⟨R, hR⟩)
     exact ⟨x, hx, h3, h4, ((H.locks x hx).2.2 X).2 hw⟩
 
-theorem slowKept : SlowKept := fun V B _ _ k => shortKept V B k k le_rfl
+theorem slowKept : Restart.SlowKept := fun V B _ _ k => shortKept V B k k le_rfl
 end Node
 
 open Epbs in
@@ -234,9 +247,9 @@ theorem Epbs.payloadsGetIn : PayloadsGetIn := by
   obtain ⟨hb, hsm⟩ := payloadBallot_ok V B onPayload has
   obtain ⟨hl, hr, -⟩ := Paper.slowLocks V (Place onPayload) k h.tree
   have hg0 := hs.2.1
-  have g0 : r.Good (goldilocks k has) s := hs.1 s hg0
-  have g1 : r.Good (goldilocks k has) (s + 1) := hs.1 (s + 1) (by omega)
-  have g2 : r.Good (goldilocks k has) (s + 2) := hs.1 (s + 2) (by omega)
+  have g0 : r.Good (goldilocks k has).size s := hs.1 s hg0
+  have g1 : r.Good (goldilocks k has).size (s + 1) := hs.1 (s + 1) (by omega)
+  have g2 : r.Good (goldilocks k has).size (s + 2) := hs.1 (s + 2) (by omega)
   have L := locks_followed (P := goldilocks k has) h c hl hr hb hs
   have ex := exact_vote (P := goldilocks k has) h c hb g0 (fun w S X hX => L s le_rfl w _ (fun _ => rfl) X hX) ho (hsm (s + 1) hsame)
   have some1 : (r.voters (s + 1)).Nonempty :=
@@ -255,7 +268,7 @@ theorem Epbs.payloadsGetIn : PayloadsGetIn := by
       · exact bot_le
       · exact locks1 w H hX
       · by_contra hn
-        let S := r.view (goldilocks k has) w (s + 1)
+        let S := r.view (goldilocks k has).ballot w (s + 1)
         have hno : ∀ y ∈ support S S H, y ∉ r.voters (s + 1) := by
           rintro y ⟨⟨Y, hY, hHY⟩, -⟩ hyv
           have h4 := (h.genuine w (s + 1) 5 y Y (view_le h hwa hY)).2 hyv

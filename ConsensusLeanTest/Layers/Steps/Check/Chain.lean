@@ -20,11 +20,11 @@ variable {V B : Type} [PartialOrder B] [OrderBot B] {P : Parts V B} {r : Run V B
 open Run
 theorem size_union_le {size : Nat → Set V → Nat} (h : Counts size) (s A A') : size s (A ∪ A') ≤ size s A + size s A' := by
   have := h.union s A A'; omega
-theorem view_le (h : r.Follows P) {v s} (hv : v ∈ r.awake s) : r.view P v s ⊆ r.seen v s 5 :=
+theorem view_le (h : r.Follows P) {v s} (hv : v ∈ r.awake s) : r.view P.ballot v s ⊆ r.seen v s 5 :=
   Set.union_subset (h.keeps s v hv 3 5 (by omega)) fun _ hx => hx.1
 theorem countingWorks : CountingWorks := by
   intro V B _ _ _ P r hc h
-  have all : ∀ s C, r.Good P s → (r.outcome P).AllVoteFor s C → ∀ v ∈ r.awake s, ∀ w d (E S : Votes V B),
+  have all : ∀ s C, r.Good P.size s → (r.outcome P).AllVoteFor s C → ∀ v ∈ r.awake s, ∀ w d (E S : Votes V B),
     r.seen v s 2 ⊆ E → S ⊆ r.seen w s d → Majority P.size s E S C := by
     intro s C hs hC v hv w d E S h2 h6
     have s1 : r.voters s ⊆ support E S C := fun x hx =>
@@ -64,32 +64,31 @@ theorem countingWorks : CountingWorks := by
 
 theorem awake_of (h : r.Follows P) {s v R} (hR : r.result v s = some R) : v ∈ r.awake s := by
   by_contra hv; rw [h.asleep s v hv] at hR; exact Option.some_ne_none R hR.symm
-theorem results_chain (h : r.Follows P) (c : r.Counted P) {s} (hs : r.Good P s) {v w R R' C D}
+theorem results_chain (h : r.Follows P) (c : r.Counted P) {s} (hs : r.Good P.size s) {v w R R' C D}
     (hR : r.result v s = some R) (hR' : r.result w s = some R') (hC : C ≤ R) (hD : D ≤ R') : OneChain C D :=
   have hw := awake_of h hR'
   c.one s _ C D (c.passed s v R C hs hR hC w hw) (c.passed s w R' D hs hR' hD w hw)
-theorem all_result (h : r.Follows P) (c : r.Counted P) {s} (hs : r.Good P s) {C D R} (hC : (r.outcome P).AllVoteFor s C)
+theorem all_result (h : r.Follows P) (c : r.Counted P) {s} (hs : r.Good P.size s) {C D R} (hC : (r.outcome P).AllVoteFor s C)
     {v} (hR : r.result v s = some R) (hD : D ≤ R) : OneChain C D := by
   obtain ⟨R', hR', hCR⟩ := c.found s C hs hC v (awake_of h hR)
   obtain rfl := Option.some.inj (hR'.symm.trans hR)
   exact h.tree _ _ _ hCR hD
 /-- A node that votes has the head that its own notes give. -/
-theorem notesFor_view {v s} (hv : v ∈ r.awake s) : r.notesFor P v s (r.view P v s) = r.notes P v := by
+theorem notesFor_view {v s} (hv : v ∈ r.awake s) : r.notesFor P.ballot v s (r.view P.ballot v s) = r.notes P.ballot v := by
   funext i
   unfold Run.notesFor
   split
   · rename_i h; subst h
     simp [Run.notes, hv]
   · rfl
-theorem notesFor_result {v s i} {S : Votes V B} : (r.notesFor P v s S i).result = r.result v i := rfl
+theorem notesFor_result {v s i} {S : Votes V B} : (r.notesFor P.ballot v s S i).result = r.result v i := rfl
 theorem voter_head (h : r.Follows P) {s v} (hv : v ∈ r.voters (s+1)) :
-    ∃ H, IsHead P.size (r.locks P v (s+1)) s (r.view P v s) H ∧ P.ballot.picks (s+1) v (r.received (s+1) v) H (r.vote (s+1) v) := by
+    ∃ H, IsHead P.size (r.locks P v (s+1)) s (r.view P.ballot v s) H ∧ P.ballot.picks (s+1) v (r.received (s+1) v) H (r.vote (s+1) v) := by
   obtain ⟨H, hH, hp⟩ := h.votes s v hv
-  unfold Run.Head at hH
   rw [notesFor_view (h.joined s hv)] at hH
   exact ⟨H, hH, hp⟩
 theorem vote_majority (h : r.Follows P) (hb : Balloting P.ballot) {s v} (hv : v ∈ r.voters (s+1)) {C}
-    (hC : Majority P.size s (r.view P v s) (r.view P v s) C) (hX : ∀ X ∈ r.locks P v (s+1), OneChain C X) :
+    (hC : Majority P.size s (r.view P.ballot v s) (r.view P.ballot v s) C) (hX : ∀ X ∈ r.locks P v (s+1), OneChain C X) :
     C ≤ r.vote (s+1) v := by
   obtain ⟨H, hH, hp⟩ := voter_head h hv
   exact (hH.aboveMajorities C hC hX).trans (hb.up _ _ _ _ _ (h.onParent _ _) hp)
@@ -98,13 +97,13 @@ theorem vote_locks (h : r.Follows P) (hb : Balloting P.ballot) {s v} (hv : v ∈
   obtain ⟨H, hH, hp⟩ := voter_head h hv
   exact (hH.aboveLocks X hX).trans (hb.up _ _ _ _ _ (h.onParent _ _) hp)
 /-- the vote after a good slot -/
-theorem maj_next (h : r.Follows P) (c : r.Counted P) {t C v} (ht : r.Good P t) (hC : (r.outcome P).AllVoteFor t C)
-    (hv : v ∈ r.awake t) : Majority P.size t (r.view P v t) (r.view P v t) C :=
+theorem maj_next (h : r.Follows P) (c : r.Counted P) {t C v} (ht : r.Good P.size t) (hC : (r.outcome P).AllVoteFor t C)
+    (hv : v ∈ r.awake t) : Majority P.size t (r.view P.ballot v t) (r.view P.ballot v t) C :=
   c.all t C ht hC v hv v 5 _ ((h.keeps t v hv 2 3 (by omega)).trans Set.subset_union_left) (view_le h hv)
 
 /-- g = 0: whatever is in a result is followed. -/
 theorem follow0 (h : r.Follows P) (c : r.Counted P) (hl : Locking P.locks life) (hb : Balloting P.ballot)
-    {n : Nat} (hs : ∀ i < n, r.Good P i) : ∀ j s, j < s → s ≤ n → ∀ {u R X}, r.result u j = some R → X ≤ R →
+    {n : Nat} (hs : ∀ i < n, r.Good P.size i) : ∀ j s, j < s → s ≤ n → ∀ {u R X}, r.result u j = some R → X ≤ R →
       (r.outcome P).AllVoteFor s X := by
   intro j
   induction j using Nat.strong_induction_on with
@@ -130,12 +129,12 @@ theorem follow0 (h : r.Follows P) (c : r.Counted P) (hl : Locking P.locks life) 
     · exact (all_result h c (hs j (by omega)) (ihj i hij j hij (by omega) hR' hMR) hR hX).symm
 
 /-- **Voters vote for the proposal of a sole leader**, and for nothing beyond it. -/
-theorem exact_vote (h : r.Follows P) (c : r.Counted P) (hb : Balloting P.ballot) {s : Nat} (hg : r.Good P s)
-    (L : ∀ v S, ∀ X ∈ P.locks (r.notesFor P v s S) (s+1), (r.outcome P).AllVoteFor s X) {p : V} {Q : Proposal V B}
+theorem exact_vote (h : r.Follows P) (c : r.Counted P) (hb : Balloting P.ballot) {s : Nat} (hg : r.Good P.size s)
+    (L : ∀ v S, ∀ X ∈ P.locks (r.notesFor P.ballot v s S) (s+1), (r.outcome P).AllVoteFor s X) {p : V} {Q : Proposal V B}
     (ho : r.OnlyLeader s p Q) (hsm : P.ballot.Smooth (s+1)) : ∀ w ∈ r.voters (s+1), r.vote (s+1) w = Q.block := by
   obtain ⟨hlead, honly⟩ := ho
   obtain ⟨hp, hD, H, hH, hbd⟩ := h.proposes s p Q (hlead ▸ rfl)
-  have lockMaj : ∀ {w S X}, X ∈ P.locks (r.notesFor P w s S) (s+1) → Majority P.size s (r.seen p s 4) (r.seen p s 4) X := fun hX =>
+  have lockMaj : ∀ {w S X}, X ∈ P.locks (r.notesFor P.ballot w s S) (s+1) → Majority P.size s (r.seen p s 4) (r.seen p s 4) X := fun hX =>
     c.all s _ hg (L _ _ _ hX) p hp p 4 _ (h.keeps s p hp 2 4 (by omega)) le_rfl
   rw [hD] at hH
   have headLe : ∀ {w w' H H'}, r.Head P w s (r.seen p s 4) H → r.Head P w' s (r.seen p s 4) H' → H ≤ H' := by
@@ -148,7 +147,7 @@ theorem exact_vote (h : r.Follows P) (c : r.Counted P) (hb : Balloting P.ballot)
   have hws := h.joined s hw
   have hrec : r.received (s+1) w = {Q} := (honly w hws).antisymm (Set.singleton_subset_iff.2
     (hg.proposal (p, Q) (hlead ▸ rfl) w hws))
-  have hview : r.view P w s = r.seen p s 4 := by
+  have hview : r.view P.ballot w s = r.seen p s 4 := by
     unfold Run.view
     rw [hrec, hb.takes, hD]
     exact (Set.union_subset (hg.relay w hws p hp 3 (by omega) (by omega)) fun x hx => hx.2).antisymm
@@ -165,8 +164,8 @@ theorem safe_live (h : r.Follows P) (c : r.Counted P) (hb : Balloting P.ballot) 
     (F : ∀ s, (r.outcome P).Settled life g s → ∀ {u R X}, r.result u s = some R → X ≤ R → ∀ s' > s, (r.outcome P).AllVoteFor s' X)
     (L : ∀ s, (r.outcome P).Settled life g s → ∀ t ≥ s, ∀ v n, (∀ i, (n i).result = r.result v i) → ∀ X ∈ P.locks n (t+1), (r.outcome P).AllVoteFor t X) :
     (r.outcome P).Safe life g ∧ r.LiveIfSmooth P life g := by
-  have gd : ∀ {s}, (r.outcome P).Settled life g s → ∀ s' ≥ s, r.Good P s' := fun hs s' h' => hs.1 s' (hs.2.1.trans h')
-  have both : ∀ {t C D v}, r.Good P t → (r.outcome P).AllVoteFor t C → (r.outcome P).AllVoteFor t D → v ∈ r.awake t → OneChain C D :=
+  have gd : ∀ {s}, (r.outcome P).Settled life g s → ∀ s' ≥ s, r.Good P.size s' := fun hs s' h' => hs.1 s' (hs.2.1.trans h')
+  have both : ∀ {t C D v}, r.Good P.size t → (r.outcome P).AllVoteFor t C → (r.outcome P).AllVoteFor t D → v ∈ r.awake t → OneChain C D :=
     fun {t C D v} ht hC hD hv => c.one t _ C D (c.all t C ht hC v hv v 2 _ le_rfl le_rfl) (c.all t D ht hD v hv v 2 _ le_rfl le_rfl)
   constructor
   · intro s v C hs ⟨⟨R, hR, hC⟩, _⟩
@@ -197,7 +196,7 @@ theorem startWorks : StartWorks := by
   exact follow0 h c hl hb (n := t) (fun i _ => hs.1 i (by omega)) j t (by omega) le_rfl hR hXR
 
 theorem lock_followed (h : r.Follows P) (c : r.Counted P) (hr : Rooted P.locks life) (hb : Balloting P.ballot)
-    {g j s : Nat} (hs : ∀ i, g ≤ i → i < s → r.Good P i) (hg : g + life ≤ j + 1) (hjs : j < s) (h1 : 1 ≤ life) {u X}
+    {g j s : Nat} (hs : ∀ i, g ≤ i → i < s → r.Good P.size i) (hg : g + life ≤ j + 1) (hjs : j < s) (h1 : 1 ≤ life) {u X}
     (hX : ∀ i, j < i + life → i ≤ j → ∃ R, r.result u i = some R ∧ X ≤ R) : (r.outcome P).AllVoteFor s X := by
   induction s using Nat.strong_induction_on with
   | _ s ih =>
@@ -305,14 +304,14 @@ theorem headsExist : HeadsExist := by
         have hC : Majority P.size s votes votes C := hC
         rw [Majority, Set.not_nonempty_iff_eq_empty.1 hn, hc.empty] at hC; omega
       exact Set.mem_iUnion.2 ⟨v, hv⟩
-  have flock : (P.locks (r.notesFor P v s votes) (s+1)).Finite := by
+  have flock : (P.locks (r.notesFor P.ballot v s votes) (s+1)).Finite := by
     refine ((Set.finite_Iio (s+1)).biUnion (t := fun j => {X | ∃ R, r.result v j = some R ∧ X ≤ R}) fun j _ => ?_).subset fun X hX => ?_
     · rcases r.result v j with _ | R
       · exact Set.finite_empty.subset fun X ⟨R, hR, _⟩ => Option.some_ne_none R hR.symm
       · exact (fin R).subset fun X ⟨R', hR, hX⟩ => Option.some.inj hR ▸ hX
     · obtain ⟨j, h1, h2, hw⟩ := hl.rests _ _ X hX
       exact Set.mem_biUnion (Set.mem_Iio.2 (by omega : j < s+1)) hw
-  let S : Set B := {⊥} ∪ P.locks (r.notesFor P v s votes) (s+1) ∪ {C | Majority P.size s votes votes C ∧ ∀ X ∈ P.locks (r.notesFor P v s votes) (s+1), OneChain C X}
+  let S : Set B := {⊥} ∪ P.locks (r.notesFor P.ballot v s votes) (s+1) ∪ {C | Majority P.size s votes votes C ∧ ∀ X ∈ P.locks (r.notesFor P.ballot v s votes) (s+1), OneChain C X}
   have hS : S.Finite := ((Set.finite_singleton _).union flock).union (fmaj.subset fun C hC => hC.1)
   obtain ⟨H, hH⟩ := hS.exists_maximal ⟨⊥, Or.inl (Or.inl rfl)⟩
   have top : ∀ X ∈ S, OneChain X H → X ≤ H := fun X hX h => h.elim id fun h => hH.2 hX h

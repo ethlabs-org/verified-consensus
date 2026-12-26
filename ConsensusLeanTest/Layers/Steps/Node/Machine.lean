@@ -1,5 +1,5 @@
 module
-public import ConsensusLeanTest.Layers.Steps.Chain.Votes
+public import ConsensusLeanTest.Layers.Steps.Node.Keeper
 public import Mathlib.Order.Bounds.Defs
 
 @[expose] public section
@@ -18,22 +18,6 @@ namespace Consensus.Layers.Steps.Node
 open Chain
 
 variable {V B : Type} [PartialOrder B] [OrderBot B]
-
-/-- **A lock keeper**: a small machine inside the node. At the end of the count of each slot it
-takes a step with what the node wrote down, and it tells which blocks bind the node's vote in a
-slot. -/
-structure Keeper (V B : Type) where
-  State : Type
-  init : State
-  /-- The step for slot `j`. -/
-  step : State → (j : Nat) → Note V B → State
-  binds : State → (s : Nat) → Set B
-
-/-- The three parts of a level. -/
-structure Parts (V B : Type) where
-  size : Nat → Set V → Nat
-  keeper : Keeper V B
-  ballot : Ballot V B
 
 /-- Messages. A vote names its slot, its sender and its block. -/
 inductive Msg (V B : Type) where
@@ -86,8 +70,8 @@ noncomputable def note (j : Nat) : Note V B :=
 noncomputable def count (j : Nat) : State P :=
   { n with result := (n.note j).result, locks := P.keeper.step n.locks j (n.note j) }
 
-/-- The node wakes up at time `t`. It has nothing but its locks. -/
-def wake (t : Nat) : State P := ⟨∅, ∅, ∅, t, none, ∅, n.locks⟩
+/-- The node restarts at time `t`. It has nothing but what the lock keeper saves. -/
+def wake (t : Nat) : State P := ⟨∅, ∅, ∅, t, none, ∅, P.keeper.restart n.locks⟩
 
 /-- The votes of slot `s` that node `v` uses in slot `s + 1`: those that it had after 3 delays, and
 those that it takes from a proposal and has by now. -/

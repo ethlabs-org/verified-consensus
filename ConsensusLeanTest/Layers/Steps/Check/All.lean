@@ -1,6 +1,7 @@
 module
 public import ConsensusLeanTest.Layers.Steps.Check.Nodes
 public import ConsensusLeanTest.Layers.Steps.Check.Rest
+public import ConsensusLeanTest.Layers.Steps.Check.Restart
 public import ConsensusLeanTest.Layers.Steps.Combined.FastWeightsGlue
 public import ConsensusLeanTest.Layers.Steps.Combined.FullGlue
 public import ConsensusLeanTest.Layers.Steps.Combined.NodeWeightsGlue
@@ -27,7 +28,8 @@ theorem chainWorks : ChainWorks :=
 
 theorem fastWorks : FastWorks := ⟨fastLocking, fastBacked⟩
 
-theorem nodesWork : Node.NodesWork := ⟨Node.nodesFollow, Node.outcomesAgree⟩
+theorem nodesWork : Node.NodesWork :=
+  ⟨Node.nodesFollow, Node.outcomesAgree, Restart.restartsFollow⟩
 
 section
 
@@ -71,8 +73,11 @@ end
 
 variable {V B : Type} [Finite V] [SemilatticeInf B] [OrderBot B] {k l : Nat}
 
+theorem restart_ok : Restart.Claims V B k :=
+  Restart.claims Restart.restartsFollow Node.slowKept V B k (Paper.claimed V B k)
+
 theorem node_ok (fin : ∀ X : B, ({Y | Y ≤ X} : Set B).Finite) : Node.Claims V B k :=
-  Node.claims nodesWork Node.slowKept numbersCount V B fin k (Paper.claimed V B k)
+  Node.claims nodesWork numbersCount V B fin k restart_ok
 
 theorem nodeWeights_ok (fin : ∀ X : B, ({Y | Y ≤ X} : Set B).Finite) (hl : l ≤ k) :
     NodeWeights.Claims V B k l :=

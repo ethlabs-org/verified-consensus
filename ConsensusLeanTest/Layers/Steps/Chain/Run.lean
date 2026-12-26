@@ -55,30 +55,26 @@ structure Run (V B : Type) where
 
 namespace Run
 
-variable (r : Run V B) (P : Parts V B)
+variable (r : Run V B)
 
 /-- The votes of slot `s` that `v` uses to vote in slot `s + 1`: those it had after 3 delays, and
 those that it takes from a proposal and has by now. -/
-def view (v : V) (s : Nat) : Votes V B :=
-  r.seen v s 3 ∪ (r.seen v s 5 ∩ P.ballot.takes (s + 1) v (r.received (s + 1) v))
+def view (b : Ballot V B) (v : V) (s : Nat) : Votes V B :=
+  r.seen v s 3 ∪ (r.seen v s 5 ∩ b.takes (s + 1) v (r.received (s + 1) v))
 
 /-- What a node wrote down about each slot. A node that slept used no votes. -/
-def notes (v : V) (s : Nat) : Note V B :=
-  ⟨r.seen v s 2, r.seen v s 6, r.result v s, {x | v ∈ r.awake s ∧ x ∈ r.view P v s}⟩
+def notes (b : Ballot V B) (v : V) (s : Nat) : Note V B :=
+  ⟨r.seen v s 2, r.seen v s 6, r.result v s, {x | v ∈ r.awake s ∧ x ∈ r.view b v s}⟩
 
 /-- The same, if the node uses these `votes` of slot `s`. A proposer does, for its own proposal. -/
-def notesFor (v : V) (s : Nat) (votes : Votes V B) (i : Nat) : Note V B :=
-  { r.notes P v i with used := if i = s then votes else (r.notes P v i).used }
+def notesFor (b : Ballot V B) (v : V) (s : Nat) (votes : Votes V B) (i : Nat) : Note V B :=
+  { r.notes b v i with used := if i = s then votes else (r.notes b v i).used }
 
-/-- The blocks that bind the vote of `v` in slot `s`. -/
-def locks (v : V) (s : Nat) : Set B := P.locks (r.notes P v) s
-
-/-- The head of node `v` in slot `s + 1`, given votes of slot `s`. -/
-abbrev Head (v : V) (s : Nat) (votes : Votes V B) (H : B) : Prop :=
-  IsHead P.size (P.locks (r.notesFor P v s votes) (s + 1)) s votes H
-
-/-- **The rules of the protocol.** They hold in every slot, whatever the network does. -/
-structure Follows : Prop where
+/-- **The rules of the protocol**, for given counting, locks and ballot. They hold in every slot,
+whatever the network does. `binds v s votes` are the blocks that bind node `v` in slot `s + 1` when
+it uses these `votes` of slot `s`. -/
+structure Rules (size : Nat → Set V → Nat) (b : Ballot V B) (binds : V → Nat → Votes V B → Set B) :
+    Prop where
   tree : Tree B
   /-- All vote for genesis in slot 0. -/
   start : ∀ v ∈ r.voters 0, r.vote 0 v = ⊥
@@ -92,22 +88,23 @@ structure Follows : Prop where
   /-- **The result** of a slot is the highest block with a majority, if there is one. Support must
   have come within 2 delays, and all votes heard within 6 count. -/
   results : ∀ s, ∀ v ∈ r.awake s, ∀ C,
-    Majority P.size s (r.seen v s 2) (r.seen v s 6) C ↔ ∃ R, r.result v s = some R ∧ C ≤ R
+    Majority size s (r.seen v s 2) (r.seen v s 6) C ↔ ∃ R, r.result v s = some R ∧ C ≤ R
   /-- A node that slept has no result. -/
   asleep : ∀ s, ∀ v ∉ r.awake s, r.result v s = none
   /-- A proposal is a new block on its parent. -/
   onParent : ∀ s v, ∀ Q ∈ r.received s v, Q.parent < Q.block
   /-- **Voting**: from the head, as the ballot says. -/
-  votes : ∀ s, ∀ v ∈ r.voters (s + 1), ∃ H, r.Head P v s (r.view P v s) H ∧
-    P.ballot.picks (s + 1) v (r.received (s + 1) v) H (r.vote (s + 1) v)
+  votes : ∀ s, ∀ v ∈ r.voters (s + 1), ∃ H,
+    IsHead size (binds v s (r.view b v s)) s (r.view b v s) H ∧
+      b.picks (s + 1) v (r.received (s + 1) v) H (r.vote (s + 1) v)
   /-- **Proposing**: an honest proposer builds on its head, and lists the votes it has seen. -/
   proposes : ∀ s p Q, (p, Q) ∈ r.leaders (s + 1) → p ∈ r.awake s ∧ Q.votes = r.seen p s 4 ∧
-    ∃ H, r.Head P p s Q.votes H ∧ P.ballot.builds (s + 1) p H Q.parent
+    ∃ H, IsHead size (binds p s Q.votes) s Q.votes H ∧ b.builds (s + 1) p H Q.parent
 
 /-- **A good slot**: the network delivers within one delay, from the votes of the slot until its
 confirmation in the next slot, and voters outnumber the others. About the other slots nothing is
 assumed, neither about messages nor about how many vote. -/
-structure Good (s : Nat) : Prop where
+structure Good (size : Nat → Set V → Nat) (s : Nat) : Prop where
   /-- Votes cast 1 delay after the start have arrived after 2. -/
   arrive : ∀ x ∈ r.voters s, ∀ v ∈ r.awake s, (x, r.vote s x) ∈ r.seen v s 2
   /-- What one awake node has, all have a delay later. -/
@@ -115,7 +112,20 @@ structure Good (s : Nat) : Prop where
   /-- The next slot's honest proposals arrive. -/
   proposal : ∀ x ∈ r.leaders (s + 1), ∀ v ∈ r.awake s, x.2 ∈ r.received (s + 1) v
   /-- The voters outnumber the others. -/
-  majority : P.size s (r.others s) < P.size s (r.voters s)
+  majority : size s (r.others s) < size s (r.voters s)
+
+variable (P : Parts V B)
+
+/-- The blocks that bind the vote of `v` in slot `s`. -/
+def locks (v : V) (s : Nat) : Set B := P.locks (r.notes P.ballot v) s
+
+/-- The rules, with locks computed from what a node wrote down. -/
+abbrev Follows : Prop := r.Rules P.size P.ballot fun v s votes =>
+  P.locks (r.notesFor P.ballot v s votes) (s + 1)
+
+/-- The head of node `v` in slot `s + 1`, given votes of slot `s`. -/
+abbrev Head (v : V) (s : Nat) (votes : Votes V B) (H : B) : Prop :=
+  IsHead P.size (P.locks (r.notesFor P.ballot v s votes) (s + 1)) s votes H
 
 /-- **The output.** Node `v` confirms `C` in slot `s` if its result extends `C`, and `C` is on one
 chain with its locks. So a node outputs nothing against a lock, but it keeps the result. -/
@@ -128,7 +138,7 @@ def OnlyLeader (s : Nat) (p : V) (Q : Proposal V B) : Prop :=
 
 /-- The outcome, about which the claims are made. -/
 def outcome : Outcome V B :=
-  ⟨r.Good P, r.awake, r.voters, r.vote, r.Confirms P, r.OnlyLeader⟩
+  ⟨r.Good P.size, r.awake, r.voters, r.vote, r.Confirms P, r.OnlyLeader⟩
 
 /-- **The rules can be followed**: whatever votes a node has, it has a head. Every block has
 finitely many ancestors. -/

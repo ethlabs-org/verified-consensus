@@ -21,6 +21,9 @@ def shortKeeper (k l : Nat) : Keeper V B where
     let locks := st.locks.filter fun x => j < x.1 + l
     ⟨results, if results.length = k then (j, common (results.map (·.2))) :: locks else locks⟩
   binds st s := {X | ∃ x ∈ st.locks, x.1 + 2 ≤ s ∧ s ≤ x.1 + l ∧ X ≤ x.2}
+  restart st := { st with results := [] }
+  restart_init := rfl
+  restart_twice _ := rfl
 
 end Consensus.Layers.Steps.Node
 end
