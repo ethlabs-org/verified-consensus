@@ -70,14 +70,16 @@ noncomputable def lone (d : Drawn V) (a b : Nat) : Nat :=
 /-- The rights of the others in the slots from `a` to `b`. -/
 def rights (d : Drawn V) (a b : Nat) : Nat := ∑ s ∈ Finset.Icc a b, d.others s
 
-/-- **The named condition for safety.** Every node knows all blocks of honest nodes a slot later.
+/-- **The named condition for safety.** What an honest and awake node knows or makes in a slot,
+every node that is awake in a later slot knows then. The next slot alone is not enough: a node that
+sleeps through one slot could otherwise wake up knowing only genesis.
 And whenever at least `depth` blocks can be made in a stretch of slots, the slots with a lone honest
 block are more than twice the others' rights. Twice, because one right can serve two chains: with a
 lone honest block in two of every three slots, and the others in the third, two chains can grow
 side by side for ever. -/
 def Sleepy (depth : Nat) (r : Run V B) : Prop :=
-  (∀ s, ∀ v ∈ r.awake s, ∀ u ∈ r.awake (s + 1),
-    r.known v s ⊆ r.known u (s + 1) ∧ ∀ b, (v, b) ∈ r.made s → b ∈ r.known u (s + 1)) ∧
+  (∀ s t, s < t → ∀ v ∈ r.awake s, ∀ u ∈ r.awake t,
+    r.known v s ⊆ r.known u t ∧ ∀ b, (v, b) ∈ r.made s → b ∈ r.known u t) ∧
   ∀ a b, depth ≤ {s | a ≤ s ∧ s ≤ b ∧ (r.makers s).Nonempty}.ncard + rights r.toDrawn a b →
     2 * rights r.toDrawn a b < lone r.toDrawn a b
 
@@ -115,12 +117,14 @@ def Lucky {Tx : Type} {txs : B → Set Tx} (depth : Nat) : Luck (system V B Tx t
 /-- A transaction is in within `i + 1` slots. -/
 def pace : Pace Nat := ⟨fun i => i + 1, fun _ => 0, 0⟩
 
-/-- **The claim.** Nothing is said about recovery, an outage or finality. The situation occurs at
-every pace. -/
+/-- **The claim**, for `depth ≥ 1`. Nothing is said about recovery, an outage or finality. The
+situation occurs at every pace above `2 * depth`. No run is lucky at any other pace: nobody can make
+a block in slot 0, so the `i + 1` slots from there have at most `i` lone blocks. -/
 def Claim (V B Tx : Type) [PartialOrder B] [OrderBot B] (txs : B → Set Tx) (depth : Nat) : Prop :=
-  (system V B Tx txs depth).Promises .available
+  1 ≤ depth → (system V B Tx txs depth).Promises .available
       (GoesOn (fun r => Sleepy depth r.1.1) (Lucky depth) pace) ∧
-    ∀ i, GoesOn.Occurs (system V B Tx txs depth) (fun r => Sleepy depth r.1.1) (Lucky depth) pace i
+    ∀ i, 2 * depth < i →
+      GoesOn.Occurs (system V B Tx txs depth) (fun r => Sleepy depth r.1.1) (Lucky depth) pace i
 
 end Consensus.Layers.LongestChain
 end
