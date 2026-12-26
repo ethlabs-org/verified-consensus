@@ -227,6 +227,8 @@ public import ConsensusLeanTest.Layers.Modules.Node.Link
 public import ConsensusLeanTest.Layers.Modules.Node.Obligations
 public import ConsensusLeanTest.Layers.Modules.Node.Program
 public import ConsensusLeanTest.Layers.Modules.Node.Run
+public import ConsensusLeanTest.Layers.Modules.Proofs.Chain
+public import ConsensusLeanTest.Layers.Modules.Proofs.Heads
 public import ConsensusLeanTest.Layers.Modules.Slots.Draws
 public import ConsensusLeanTest.Layers.Modules.Slots.Today
 public import ConsensusLeanTest.MilestoneAxioms
