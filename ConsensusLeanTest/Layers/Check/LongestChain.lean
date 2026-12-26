@@ -472,7 +472,7 @@ theorem live {txs : B → Set Tx} {depth i : Nat} (r : (system V B Tx txs depth)
   obtain ⟨b, hb, ⟨w, hw⟩, hsb, hdeep⟩ :=
     h.exists_deep hs.heard hs.2 (hl (s + 1)) (t := t'.toNat) (by omega) hv
   have hwa := (h.makes _ w (h.builds _ w b hw).1).1
-  obtain ⟨a, ha, hxa⟩ := hi _ w b hw x ((hs.1 s _ hsb u hu w hwa).2.2 hx)
+  obtain ⟨a, ha, hxa⟩ := hi.2 _ w b hw x ((hs.1 s _ hsb u hu w hwa).2.2 hx)
   exact ⟨a, ⟨ha.trans hb, (Nat.add_le_add_right (h.height_le ha) _).trans hdeep⟩, hxa⟩
 
 /-- **The guarantee**, for all types and every depth. -/
@@ -559,7 +559,7 @@ theorem occurs {depth i : Nat} (hd : 1 ≤ depth) (hi : 2 * depth < i) :
   have hr (a b : Nat) : rights steady.toDrawn a b = 0 := Finset.sum_eq_zero fun _ _ => rfl
   refine ⟨(steady, ⟨fun _ _ => Set.univ, fun _ _ => Set.univ⟩), ⟨⟨steady_follows, ?_⟩, not_false⟩,
     ⟨?_, ?_⟩, ?_, ?_⟩
-  · intro s v b h x _
+  · refine ⟨fun _ _ _ => subset_rfl, fun s v b h x _ => ?_⟩
     obtain ⟨rfl, hs⟩ : b = s ∧ 1 ≤ s := h
     exact ⟨b, le_rfl, hs⟩
   · intro s t hst v _ u _
@@ -755,7 +755,7 @@ theorem follows : Follows contest where
     · exact .inl ⟨decide (s = 1), h, hs, h2, by simp⟩
 
 theorem includes : Includes txs contest order := by
-  intro s v b h x _
+  refine ⟨fun s v _ x h => Or.inl h, fun s v b h x _ => ?_⟩
   obtain ⟨h₀, h₁, h₂, h₃⟩ := mem_made.mp h
   have := slot_eq b; have := b.2
   by_cases h1 : s = 1

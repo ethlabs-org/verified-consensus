@@ -82,7 +82,8 @@ structure Follows : Prop where
   delay_pos : 0 < r.delay
   genesis : r.chain.height ⊥ = 0
   /-- Signatures are not forged, and nothing is forgotten. Votes take time: a vote is seen only
-  after it was signed. Otherwise a run could finish every iteration at once. -/
+  after it was signed, also by the validator itself. Otherwise a run could finish every iteration at
+  once. -/
   genuine : ∀ v t u x, u ∉ r.faulty → (u, x) ∈ r.votes v t → ∃ t' < t, r.signs u x t'
   keeps : ∀ v t t', t ≤ t' → r.votes v t ⊆ r.votes v t' ∧ r.blocks v t ⊆ r.blocks v t' ∧
     r.known v t ⊆ r.known v t'
@@ -94,6 +95,9 @@ structure Follows : Prop where
   seen was proposed by that leader before. -/
   authentic : ∀ v t b, r.leader (r.chain.height b) ∉ r.faulty → b ∈ r.blocks v t →
     ∃ t' < t, r.proposes (r.leader (r.chain.height b)) b t'
+  /-- Honest validators propose only as leaders, when they start the iteration of the block. -/
+  proposeOnTime : ∀ v ∉ r.faulty, ∀ b t, r.proposes v b t →
+    r.leader (r.chain.height b) = v ∧ r.Starts v (r.chain.height b) t
   /-- An honest leader proposes one block for its iteration. -/
   proposeOnce : ∀ v ∉ r.faulty, ∀ a b t t', r.proposes v a t → r.proposes v b t' →
     r.chain.height a = r.chain.height b → a = b
@@ -173,16 +177,17 @@ validators.
 This asks for luck from the first iteration on, and not only from the time that `Luck` is given.
 Iterations have no fixed times, and a run can still be in its first one when the network recovers.
 So the draw does not say which iterations come after that time. -/
-def Lucky : Luck (system V B Tx) Nat := fun d i _ _ => ∀ h, ∃ j ≤ i, d.1 (h + j) ∉ d.2
+def Lucky : Luck (system V B Tx) Nat := fun d i _ _ => ∀ h, 1 ≤ h → ∃ j ≤ i, d.1 (h + j) ∉ d.2
 
-/-- An item is final within `5 * i + 11` delays: the latency, and one more delay that `LiveAgain`
-adds. This is not tight. Once all have started an iteration, it ends within 4 delays, whoever leads
-it. -/
+/-- An item is final within `5 * i + 11` delays after it was offered, or after the run has recovered
+if that is later: the latency, and one more delay that `LiveAgain` adds. This is not tight. Once
+all have started an iteration, it ends within 4 delays, whoever leads it. -/
 def pace : Pace Nat := ⟨fun i => 5 * i + 10, fun _ => 1, 0⟩
 
 /-- **The claim.** Conflicting final ledgers convict a third of the validators, on every run. And
-once the network delivers, transactions become final. There is a final ledger, and nothing is said
-about others. The situation occurs at every pace and from every time. -/
+once the network delivers, transactions become final, if fewer than a third of the validators are
+faulty (`Healthy`) and honest leaders come often enough (`Lucky`). There is a final ledger, and
+nothing is said about others. The situation occurs at every pace and from every time. -/
 def Claim (V B Tx : Type) [PartialOrder B] [OrderBot B] : Prop :=
   (system V B Tx).Serves .final ∧
     (system V B Tx).Always .final (NeverBack Convict) ∧

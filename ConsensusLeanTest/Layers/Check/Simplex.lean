@@ -366,7 +366,7 @@ theorem live : (system V B Tx).Promises .final (LiveAgain Healthy Lucky pace) :=
     have h2 := h1 z hz
     rw [Nat.sub_add_cancel hm1] at h2
     exact reached_mono hr (by omega) h2
-  obtain ⟨j, hj, hL⟩ := luck m
+  obtain ⟨j, hj, hL⟩ := luck m hm1
   have hfirst : ∃ σ, ∃ z ∉ r.faulty, r.Reached z σ (m + j) :=
     ⟨_, v, hv, next_many hr hF hd (by omega) all j v hv⟩
   have hσ := Nat.find_min' hfirst ⟨v, hv, next_many hr hF hd (by omega) all j v hv⟩
@@ -418,7 +418,7 @@ noncomputable def steady : Run V Nat Tx where
     | .block b => 1 ≤ b ∧ t = 2 * b - 1
     | .skip _ => False
     | .final h => 1 ≤ h ∧ t = 2 * h
-  proposes _ b t := 1 ≤ b ∧ t = 2 * b - 2
+  proposes v b t := v = Classical.arbitrary V ∧ 1 ≤ b ∧ t = 2 * b - 2
   known _ _ := Set.univ
 
 private theorem quorum_const (P : Prop) : 2 * Nat.card V ≤ 3 * {_v : V | P}.ncard ↔ P := by
@@ -491,13 +491,14 @@ theorem steady_follows : (steady V Tx).Follows where
     | block b => exact ⟨hq.1, hq.2.trans h⟩
     | skip h => exact hq
     | final h' => exact ⟨hq.1, hq.2.trans h⟩
-  propose v _ h t _ hs := by
+  propose v _ h t hl hs := by
     obtain ⟨h1, rfl⟩ := steady_starts.1 hs
-    exact ⟨h, ⟨h1, rfl⟩, rfl, steady_stands h1 le_rfl, fun x _ => ⟨h, le_rfl, trivial⟩⟩
+    exact ⟨h, ⟨hl.symm, h1, rfl⟩, rfl, steady_stands h1 le_rfl, fun x _ => ⟨h, le_rfl, trivial⟩⟩
   authentic v t b _ hb := by
     obtain ⟨h1, h2⟩ := hb
     change 2 * b - 1 ≤ t at h2
-    exact ⟨2 * b - 2, by omega, h1, rfl⟩
+    exact ⟨2 * b - 2, by omega, rfl, h1, rfl⟩
+  proposeOnTime v _ b t h := ⟨h.1.symm, steady_starts.2 h.2⟩
   proposeOnce _ _ _ _ _ _ _ _ h := h
   voteOnce _ _ _ _ _ _ _ _ h := h
   voteStands v _ b t h := ⟨⟨h.1, h.2.ge⟩, steady_stands h.1 (by have := h.2; omega)⟩
@@ -519,7 +520,7 @@ theorem steady_follows : (steady V Tx).Follows where
 
 theorem steady_healthy (g : Int) : Healthy (steady V Tx) g := by
   refine ⟨?_, fun u _ x t hs v _ => ?_, fun u _ v _ t => ⟨fun q hq => ?_, fun _ h => h⟩,
-    fun u _ b t hp v _ => ⟨hp.1, ?_⟩⟩
+    fun u _ b t hp v _ => ⟨hp.2.1, ?_⟩⟩
   · change 3 * (∅ : Set V).ncard < _
     rw [Set.ncard_empty]
     exact Nat.card_pos
@@ -550,7 +551,7 @@ theorem occurs [Finite V] [Nontrivial V] [Nonempty Tx] (i : Nat) (g : Int) :
   obtain ⟨x⟩ := ‹Nonempty Tx›
   obtain ⟨u, v, huv⟩ := exists_pair_ne V
   exact ⟨steady V Tx, ⟨steady_follows, not_false⟩, steady_healthy g,
-    fun _ => ⟨0, Nat.zero_le _, Set.notMem_empty _⟩,
+    fun _ _ => ⟨0, Nat.zero_le _, Set.notMem_empty _⟩,
     ⟨x, 0, _, u, ⟨le_rfl, u, Set.notMem_empty _, trivial⟩, le_rfl, trivial, Set.notMem_empty _⟩,
     ⟨u, v, _, _, huv, lt_add_one _, lt_add_one _, trivial, Set.notMem_empty _, Set.notMem_empty _,
       Set.notMem_empty _⟩⟩

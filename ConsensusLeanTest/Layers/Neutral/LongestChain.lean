@@ -70,13 +70,16 @@ structure Intake (V Tx : Type) where
   /-- The transactions that users gave a node by the start of the slot. They count if the node was
   awake then (`offered`, `Sleepy`). -/
   asked : V → Nat → Set Tx
-  /-- The transactions that a node has at the start of the slot, from users or from other nodes. -/
+  /-- The transactions that a node has had by the start of the slot, from users or from other nodes.
+  Those that are in a block already still count, so a node may drop them from its pool. -/
   has : V → Nat → Set Tx
 
-/-- **The rule of inclusion.** An honest block, or a block below it, holds every transaction that
-its maker has at the start of the slot. -/
+/-- **The rule of inclusion.** An awake node has what users gave it. And an honest block, or a block
+below it, holds every transaction that its maker has had by the start of the slot. So blocks have no
+limit on their size. -/
 def Includes {Tx : Type} (txs : B → Set Tx) (r : Run V B) (I : Intake V Tx) : Prop :=
-  ∀ s v b, (v, b) ∈ r.made s → ∀ x ∈ I.has v s, ∃ a ≤ b, x ∈ txs a
+  (∀ s, ∀ v ∈ r.awake s, I.asked v s ⊆ I.has v s) ∧
+    ∀ s v b, (v, b) ∈ r.made s → ∀ x ∈ I.has v s, ∃ a ≤ b, x ∈ txs a
 
 /-- The slots from `a` to `b` with one right only, of an honest and awake validator. -/
 noncomputable def lone (d : Drawn V) (a b : Nat) : Nat :=
