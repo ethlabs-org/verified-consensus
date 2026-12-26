@@ -76,6 +76,13 @@ obligations = ["ConsensusLeanTest.Layers.Steps.ShortLocks.Obligations"]
 proof = ["ConsensusLeanTest.Layers.Steps.ShortLocks.Glue"]
 features = ["lifetime"]
 
+[[level]]
+name = "two-proposers"
+text = ["ConsensusLeanTest.Layers.Steps.TwoProposers.Level"]
+obligations = ["ConsensusLeanTest.Layers.Steps.TwoProposers.Obligations"]
+proof = ["ConsensusLeanTest.Layers.Steps.TwoProposers.Glue"]
+features = ["two-proposers"]
+
 [[detail]]
 level = "generic"
 modules = ["ConsensusLeanTest.Layers.Steps.Generic.Model"]
@@ -111,3 +118,7 @@ modules = ["ConsensusLeanTest.Layers.Steps.Weights.Level"]
 [[feature]]
 name = "lifetime"
 modules = ["ConsensusLeanTest.Layers.Steps.ShortLocks.Rule", "ConsensusLeanTest.Layers.Steps.ShortLocks.Level"]
+
+[[feature]]
+name = "two-proposers"
+modules = ["ConsensusLeanTest.Layers.Steps.TwoProposers.Ballot", "ConsensusLeanTest.Layers.Steps.TwoProposers.Level"]

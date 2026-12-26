@@ -215,6 +215,10 @@ public import ConsensusLeanTest.Layers.Steps.ShortLocks.Glue
 public import ConsensusLeanTest.Layers.Steps.ShortLocks.Level
 public import ConsensusLeanTest.Layers.Steps.ShortLocks.Obligations
 public import ConsensusLeanTest.Layers.Steps.ShortLocks.Rule
+public import ConsensusLeanTest.Layers.Steps.TwoProposers.Ballot
+public import ConsensusLeanTest.Layers.Steps.TwoProposers.Glue
+public import ConsensusLeanTest.Layers.Steps.TwoProposers.Level
+public import ConsensusLeanTest.Layers.Steps.TwoProposers.Obligations
 public import ConsensusLeanTest.Layers.Steps.ValidatorSet.Glue
 public import ConsensusLeanTest.Layers.Steps.ValidatorSet.Level
 public import ConsensusLeanTest.Layers.Steps.ValidatorSet.Obligations
