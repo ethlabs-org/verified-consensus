@@ -188,7 +188,8 @@ theorem result_exists (tree : ∀ a b c : B, a ≤ c → b ≤ c → OneChain a 
   exact (tree _ _ _ h1 h2).elim id fun h => hR.2 hD h
 
 /-- **A node always has a head**, on real block trees, where every block has finitely many
-ancestors. Its locks and votes determine it, so the voting rule can be followed. No rule is assumed. -/
+ancestors. Its locks and votes determine it, so the voting rule can be followed. No rule is
+assumed. -/
 theorem head_exists (tree : ∀ a b c : B, a ≤ c → b ≤ c → OneChain a b)
     (fin : ∀ X : B, {Y | Y ≤ X}.Finite) (v : V) (s : Nat) (votes : Votes V B) :
     ∃ H, r.Head k v s votes H := by
