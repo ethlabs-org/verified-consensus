@@ -195,7 +195,7 @@ theorem etime_le {s t : Time} : ETime.of s ≤ ETime.of t ↔ s ≤ t := by
   time E T - E.ΔAC ≤ t ∧ t < time E T
 
 omit [Fintype V] [DecidableEq V] in
-theorem time_succ (T : Nat) : time E (T + 1) - E.ΔAC = time E T := by
+theorem time_step (T : Nat) : time E (T + 1) - E.ΔAC = time E T := by
   unfold time
   push_cast
   ring
@@ -206,16 +206,16 @@ theorem time_lt {T T' : Nat} (h : time E T < time E T') : T < T' := by
   exact_mod_cast h
 
 omit [Fintype V] [DecidableEq V] in
-theorem time_mono {T T' : Nat} (h : T ≤ T') : time E T ≤ time E T' :=
+theorem time_le {T T' : Nat} (h : T ≤ T') : time E T ≤ time E T' :=
   mul_le_mul_of_nonneg_right (by exact_mod_cast h) E.ΔAC_pos.le
 
 omit [Fintype V] [DecidableEq V] in
 /-- A time before the tick of `T'` is in a step up to `T'`. -/
 theorem Within.le_iff {T T' : Nat} {t : Time} (h : Within E T t) :
     T ≤ T' ↔ t < time E T' := by
-  refine ⟨fun hT => h.2.trans_le (time_mono hT), fun ht => ?_⟩
+  refine ⟨fun hT => h.2.trans_le (time_le hT), fun ht => ?_⟩
   have h1 : time E T < time E (T' + 1) := by
-    have := time_succ (E := E) T'
+    have := time_step (E := E) T'
     linarith [h.1]
   exact Nat.lt_succ_iff.1 (time_lt h1)
 
@@ -232,7 +232,7 @@ theorem exists_within {t : Time} (h0 : 0 ≤ t) : ∃ T, Within E T t := by
   have h3 := Int.emod_lt_of_pos t hd
   have h4 : 0 ≤ t / E.ΔAC := Int.ediv_nonneg h0 hd.le
   refine ⟨(t / E.ΔAC).toNat + 1, ?_, ?_⟩
-  · rw [time_succ, time, Int.toNat_of_nonneg h4]
+  · rw [time_step, time, Int.toNat_of_nonneg h4]
     linarith [mul_comm (t / E.ΔAC) E.ΔAC]
   · rw [time]
     push_cast
@@ -811,8 +811,8 @@ theorem times_tick (hc : Clean S rho) {ℓ : ACLabel (goldilocksNode (params (E 
       ((callsOf S rho hn k).foldl (TodayCalls.State.take (T + 1)) (m.act T)) := by
   obtain ⟨u, l, r, e⟩ := act_eq m T
   have hT : Within E (T + 1) ((simTraceAt S rho hn).time k) := by
-    refine ⟨(time_succ T).le.trans he.ge, he.trans_lt ?_⟩
-    have := time_succ (E := E) T
+    refine ⟨(time_step T).le.trans he.ge, he.trans_lt ?_⟩
+    have := time_step (E := E) T
     linarith [E.ΔAC_pos]
   obtain ⟨g1, g2, g3, g4, s2, -, s4⟩ := times_call hc hℓ (by rw [ht]; exact nofun) hT
     (m := m.act T) (by rw [e]; exact h.votes)
@@ -897,7 +897,7 @@ theorem times_other (hc : Clean S rho) (hT : InStep S rho hn v T k)
     have ht : ETime.of ((simTraceAt S rho hn).time k) < ETime.of (time E T') :=
       etime_lt.2 (hw.2.trans_lt (lt_of_not_ge fun hh => by
         have : time E T' < time E (T + 1) := hh.trans_lt (by
-          have := time_succ (E := E) T
+          have := time_step (E := E) T
           linarith [E.ΔAC_pos])
         have := time_lt this
         omega))
@@ -907,7 +907,7 @@ theorem times_other (hc : Clean S rho) (hT : InStep S rho hn v T k)
         · omega
         · have h3 := e ▸ restart_le (y := rho.ownKey v) hc k fun j hj _ => hle j hj
           have h4 := WithBot.coe_le_coe.1 h3
-          have h5 := time_succ (E := E) T
+          have h5 := time_step (E := E) T
           have := time_lt (E := E) (T := m.since) (T' := T + 1) (by linarith)
           omega
       · refine ((stamps hc k (fun j hj _ => hle j hj) A ⟨hA, hFA⟩).resolve_right ?_).1

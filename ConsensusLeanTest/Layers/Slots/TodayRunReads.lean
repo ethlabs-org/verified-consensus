@@ -162,7 +162,7 @@ private theorem votes_iff (hh : Holds S rho hn n T) (hm : SameTimes c W η n m) 
   constructor
   · rintro ⟨T', hle, hT'⟩
     obtain ⟨t', ht', h1, h2⟩ := (hm.votes s x X T').1 hT'
-    exact ⟨List.mem_map_of_mem (f := Prod.fst) ht', t', ht', h2.trans_le (time_mono hle)⟩
+    exact ⟨List.mem_map_of_mem (f := Prod.fst) ht', t', ht', h2.trans_le (time_le hle)⟩
   · rintro ⟨-, t', ht', hlt⟩
     obtain ⟨T', hT'⟩ := exists_within (E := E) (hp.1 s _ ht').2.1
     exact ⟨T', hT'.le_iff.2 hlt, (hm.votes s x X T').2 ⟨t', ht', hT'⟩⟩
@@ -712,8 +712,8 @@ theorem holds_proposal (hc : Clean S rho)
     refine (congrArg Prod.fst h2).symm.trans (tick_idle _ _ _ ?_)
     have hw : Within E (4 * s + 1) ((simTraceAt S rho hn).time j) := by
       rw [he]
-      exact ⟨(time_succ _).le, (time_mono (E := E) (Nat.le_succ _)).lt_of_ne fun h => by
-        have := time_succ (E := E) (4 * s)
+      exact ⟨(time_step _).le, (time_le (E := E) (Nat.le_succ _)).lt_of_ne fun h => by
+        have := time_step (E := E) (4 * s)
         linarith [E.ΔAC_pos]⟩
     rw [hw.slot (S := S) (hn := hn) (simTraceAt_time_nonneg S rho hn hc.valid j), he,
       show (4 * s + 1 - 1) / 4 = s by omega]
@@ -907,8 +907,8 @@ theorem joined_iff {n : NodeState (goldilocksNode (params (E := E) S hn))}
   · rw [e, e']
     exact iff_of_true (Nat.zero_le _) bot_le
   · rw [e, WithBot.coe_le_coe]
-    refine ⟨fun h => h2.trans (time_mono h), fun h => ?_⟩
-    have := time_succ (E := E) (4 * s)
+    refine ⟨fun h => h2.trans (time_le h), fun h => ?_⟩
+    have := time_step (E := E) (4 * s)
     exact Nat.lt_succ_iff.1 (time_lt (E := E) (by linarith))
 
 end Cuts
