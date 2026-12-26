@@ -13,11 +13,12 @@ protocol with slots of 4 message delays. It knows no node state: what a vote is,
 carry it and which votes a node has admitted are given, and so are the messages that bring a block,
 the blocks that a node has taken and those that it still takes.
 
-Slot `s` starts at time `4·Δ·s`. Votes are cast 1 delay into the slot, and it is counted 6 delays
-into it, which is 2 delays into the next. Who votes in a slot is read 2 delays into it, when the
-votes have arrived: the committee members that are ready then. A voter of slot `s + 1` is read at
-the moment when slot `s` is counted, so with a catch-up of 6 delays it was awake through slot `s`
-(`Map`, `Joined`).
+Slot `s` starts at time `4·Δ·s`. Votes are cast 1 delay into the slot or earlier, and it is counted
+6 delays into it, which is 2 delays into the next. Who votes in a slot is read off the messages:
+the committee members that have sent their vote 1 delay into it. Today's conditions count the
+members that are ready 2 delays into the slot. All of them vote (`Sends.casts`), so there are at
+least as many voters. A voter may fall asleep right after its vote, so what a slot gives is said of
+the nodes that are awake for long enough (`up`), as in the chain.
 
 `Map` states what today's situations give in these words, and what the nodes owe for it. -/
 
@@ -70,21 +71,48 @@ def committee (s : Nat) : Finset V := w.watched (w.time s 2)
 /-- The world as the slot counts it: who turns faulty within the look-ahead is faulty already. -/
 def view (s : Nat) : EnvPoint V := w.point.retain (w.point.lookAhead w.ahead (w.time s 2))
 
-/-- **The voters** of a slot: the members that are ready 2 delays into it. -/
-noncomputable def voters (s : Nat) : Finset V :=
+/-- The members that are ready 2 delays into the slot. Today's conditions count them. -/
+noncomputable def ready (s : Nat) : Finset V :=
   (w.view s).readyAt w.catchUp (w.time s 2) ∩ w.committee s
 
+/-- Validator `x` sends its vote of slot `s` at time `t`. -/
+def Votes (s : Nat) (x : V) (t : Time) : Prop :=
+  ∃ m, w.carries m s x (w.vote s x) ∧ w.log.sent x m t
+
+open Classical in
+/-- **The voters** of a slot: the members that have sent their vote 1 delay into it and stay
+honest. With a look-back only those of them count that have been awake for the catch-up until the
+slot started: a node that slept longer may not hold the locks. -/
+noncomputable def voters (s : Nat) : Finset V :=
+  (w.committee s).filter fun x => (w.view s).HonestAt x (w.time s 2) ∧
+    (∃ t ≤ w.time s 1, w.Votes s x t) ∧
+    (w.back ≤ 0 ∨ w.point.AwakeOnClosed x (max 0 (w.time s 2 - w.catchUp - 1)) (w.time s 0))
+
+omit [Fintype V] [DecidableEq V] in
+open Classical in
+/-- What a voter is. -/
+theorem mem_voters {s : Nat} {x : V} : x ∈ w.voters s ↔
+    x ∈ w.committee s ∧ (w.view s).HonestAt x (w.time s 2) ∧ (∃ t ≤ w.time s 1, w.Votes s x t) ∧
+      (w.back ≤ 0 ∨ w.point.AwakeOnClosed x (max 0 (w.time s 2 - w.catchUp - 1)) (w.time s 0)) := by
+  unfold voters
+  exact Finset.mem_filter
+
 /-- **The others**: the faulty members, and with a look-back also the members that were awake
-within it and are not ready. -/
+within it and are no voters. -/
 noncomputable def others (s : Nat) : Finset V :=
   if w.back ≤ 0 then (w.view s).faultyAt (w.time s 2) ∩ w.committee s
   else (((w.view s).readyAt w.catchUp (w.time s 2) ∪
     (w.view s).awakeIn (max 0 (w.time s 2 - w.back)) (w.time s 2) ∪
     (w.view s).faultyAt (w.time s 2)) ∩ w.committee s) \ w.voters s
 
+/-- `up s d`: the nodes that are honest `d` delays into slot `s` and awake from its start until
+then (`Chain.Run.up`). After 4 delays a node may propose in the next slot, after 5 it votes there,
+and after 6 it counts slot `s`. -/
+def up (s d : Nat) : Set V :=
+  {v | w.point.HonestAt v (w.time s d) ∧ w.point.AwakeOnClosed v (w.time s 0) (w.time s d)}
+
 /-- **Awake in a slot**: honest when it is counted, and awake from its start until then. -/
-def awake (s : Nat) : Set V :=
-  {v | w.point.HonestAt v (w.time s 6) ∧ w.point.AwakeOnClosed v (w.time s 0) (w.time s 6)}
+def awake (s : Nat) : Set V := w.up s 6
 
 /-- **A message that nodes pass on**: it carries a vote or brings a block. Today such a message
 bears the signature of the node that sends it. -/
@@ -103,32 +131,32 @@ def has (v : V) (s : Nat) : Set Tx := {x | w.log.TxHeld v x (w.time s 0)}
 /-- **A slot on time**, in the words of the chain (`Chain.Run.OnTime`, counting by number). -/
 structure OnTime (s : Nat) : Prop where
   /-- Votes cast 1 delay after the start are admitted after 2. -/
-  arrive : ∀ x ∈ w.voters s, ∀ v ∈ w.awake s, (x, w.vote s x) ∈ w.seen v s 2
+  arrive : ∀ x ∈ w.voters s, ∀ v ∈ w.up s 2, (x, w.vote s x) ∈ w.seen v s 2
   /-- So is the block that each of these votes is for, unless the node's root is against it. A
   vote supports a block only at a node that has the block. -/
-  block : ∀ x ∈ w.voters s, ∀ v ∈ w.awake s, w.vote s x ∈ w.rooted v (w.time s 2 - 1) →
+  block : ∀ x ∈ w.voters s, ∀ v ∈ w.up s 2, w.vote s x ∈ w.rooted v (w.time s 2 - 1) →
     w.vote s x ∈ w.taken v (w.time s 2 - 1)
   /-- The voters outnumber the others. -/
   majority : (w.others s).card < (w.voters s).card
 
-/-- **A good slot**, in the words of the chain (`Chain.Run.Good`). -/
+/-- **A good slot**, in the words of the chain (`Chain.Run.Good`). Each part names the nodes that
+it is about, so it holds too for a node that then falls asleep. -/
 structure Good (s : Nat) : Prop extends w.OnTime s where
-  /-- What one awake node has admitted, all have a delay later, or two other votes of the same
+  /-- What one node has admitted, all have a delay later, or two other votes of the same
   validator. -/
-  relay : ∀ v ∈ w.awake s, ∀ u ∈ w.awake s, ∀ d, 2 ≤ d → d ≤ 5 →
+  relay : ∀ d, 2 ≤ d → d ≤ 5 → ∀ v ∈ w.up s d, ∀ u ∈ w.up s (d + 1),
     Chain.Backed (w.seen v s d) (w.seen u s (d + 1))
-  /-- The blocks that one awake node has, all have a delay later, unless their root is against
-  it. -/
-  blocks : ∀ v ∈ w.awake s, ∀ u ∈ w.awake s, ∀ d, 2 ≤ d → d ≤ 5 →
+  /-- The blocks that one node has, all have a delay later, unless their root is against it. -/
+  blocks : ∀ d, 2 ≤ d → d ≤ 5 → ∀ v ∈ w.up s d, ∀ u ∈ w.up s (d + 1),
     ∀ b ∈ w.taken v (w.time s d - 1), b ∈ w.rooted u (w.time s (d + 1) - 1) →
       b ∈ w.taken u (w.time s (d + 1) - 1)
   /-- The blocks for which voters of earlier slots voted are there after 3 delays, unless the node's
   root is against them. -/
-  earlier : ∀ i < s, ∀ x ∈ w.voters i, ∀ v ∈ w.awake s, w.vote i x ∈ w.rooted v (w.time s 3 - 1) →
+  earlier : ∀ i < s, ∀ x ∈ w.voters i, ∀ v ∈ w.up s 3, w.vote i x ∈ w.rooted v (w.time s 3 - 1) →
     w.vote i x ∈ w.taken v (w.time s 3 - 1)
   /-- The block of each honest proposal of the next slot is there within a delay, unless the
   node's root is against it. -/
-  proposal : ∀ x ∈ w.proposed (s + 1), ∀ v ∈ w.awake s, ∀ b, w.brings x.2 b →
+  proposal : ∀ x ∈ w.proposed (s + 1), ∀ v ∈ w.up s 5, ∀ b, w.brings x.2 b →
     b ∈ w.rooted v (w.time (s + 1) 1 - 1) → b ∈ w.taken v (w.time (s + 1) 1 - 1)
 
 end World

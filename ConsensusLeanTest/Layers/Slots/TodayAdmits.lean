@@ -30,11 +30,11 @@ theorem lt_endCut {i : Nat} {e : Event V (Today.Message S E)} (he : rho.events[i
     (Nat.succ_le_of_lt (List.getElem?_eq_some_iff.mp he).1)
     (by simp only [Run.cutTime, he]; exact hD)
 
-/-- **An awake node does not restart** after an event of its own in the slot that is not a restart,
-up to a cut before the count. -/
-theorem no_restart_awake (hs : rho.StructuralValid) {s : Nat} {v : V}
-    (hva : v ∈ (today S rho c W η).awake s) {a I : Nat} (hI : I ≤ rho.events.length)
-    (hcut : rho.cutTime I ≤ (today S rho c W η).time s 6)
+/-- **A node that stays awake does not restart** after an event of its own in the slot that is not
+a restart, up to a cut before it may fall asleep. -/
+theorem no_restart_awake (hs : rho.StructuralValid) {s d : Nat} {v : V}
+    (hva : v ∈ (today S rho c W η).up s d) {a I : Nat} (hI : I ≤ rho.events.length)
+    (hcut : rho.cutTime I ≤ (today S rho c W η).time s d)
     {ev : Event V (Today.Message S E)} (hev : rho.events[a]? = some ev) (hph : ev.phase ≠ 0)
     (h0 : (today S rho c W η).time s 0 ≤ ev.time) :
     ∀ j, a ≤ j → j < I → ∀ t, rho.events[j]? ≠ some (.restart v t) := by
@@ -48,7 +48,7 @@ theorem no_restart_awake (hs : rho.StructuralValid) {s : Nat} {v : V}
     rcases Simulation.keyLe_of_lt S rho hs hev hej hja with h | ⟨-, h⟩
     · exact h
     · exact absurd (Nat.le_zero.1 h) hph
-  have htI : t ≤ (today S rho c W η).time s 6 := (Run.time_le_cutTime hs hI hjI hej).trans hcut
+  have htI : t ≤ (today S rho c W η).time s d := (Run.time_le_cutTime hs hI hjI hej).trans hcut
   have ht2 : ev.time ≤ t - 1 := Int.le_sub_one_of_lt ht1
   obtain ⟨-, -, hw⟩ := hs.restart_at_wake v t (List.mem_of_getElem? hej)
   have h : E.awake v (t - 1) = true := hva.2 (t - 1) (by linarith) (by linarith)
@@ -99,11 +99,12 @@ theorem pool_slot_eq (hv : rho.ExecutionValid) (hcoll : ¬ rho.HashCollision) {v
   rw [prefix_state S rho hn hv (le_refl I) hI hvh] at h
   exact h
 
-/-- **A vote that an awake node processes in its window is in its pool before the count**, or
-two votes of its validator are. -/
-theorem held_of_process (hv : rho.ExecutionValid) (hcoll : ¬ rho.HashCollision) {s : Nat} {v : V}
-    (hva : v ∈ (today S rho c W η).awake s) {I : Nat} (hI : I ≤ rho.events.length)
-    (hcut : rho.cutTime I ≤ (today S rho c W η).time s 6 - 1) {a k : Nat}
+/-- **A vote that a node processes in its window is in its pool as long as the node stays awake**,
+up to the count, or two votes of its validator are. -/
+theorem held_of_process (hv : rho.ExecutionValid) (hcoll : ¬ rho.HashCollision) {s d : Nat}
+    (h6 : d ≤ 6) {v : V}
+    (hva : v ∈ (today S rho c W η).up s d) {I : Nat} (hI : I ≤ rho.events.length)
+    (hcut : rho.cutTime I ≤ (today S rho c W η).time s d - 1) {a k : Nat}
     {ev : Event V (Today.Message S E)} (hev : rho.events[a]? = some ev) (hph : ev.phase ≠ 0)
     (haI : a < I) (hlo : cutMap S rho hn a ≤ k) (hhi : k < cutMap S rho hn (a + 1))
     (htk : (simTraceAt S rho hn).time k = ev.time)
@@ -139,6 +140,7 @@ theorem held_of_process (hv : rho.ExecutionValid) (hcoll : ¬ rho.HashCollision)
     rw [ts_eq_time S rho c W η hn, (today S rho c W η).time_next, (today S rho c W η).time_next]
       at h3
     have := (today S rho c W η).time_mono s (show 6 ≤ 0 + 4 + 4 by omega)
+    have := (today S rho c W η).time_mono s h6
     linarith
   have hsub := prefix_pool_le S rho hn hv hI hvh (hlo.trans (Nat.le_succ k))
     ((Nat.succ_le_of_lt hhi).trans (cutMap_mono S rho hn (Nat.succ_le_of_lt haI)))
@@ -173,10 +175,10 @@ theorem cast_not_restart (hv : rho.ExecutionValid) {v : V} {a k : Nat} {t : Time
   exact List.not_mem_nil hemit
 
 omit hn in
-/-- **`Sends.admits` today**: a vote that an awake node sends or gets between the start of its slot
-and the count is admitted, unless two votes of that validator are admitted. -/
-theorem today_admits (hv : rho.ExecutionValid) (hcoll : ¬ rho.HashCollision) (s : Nat) (v : V)
-    (hva : v ∈ (today S rho c W η).awake s) (d : Nat) (h6 : d ≤ 6) (m : Today.Message S E)
+/-- **`Sends.admits` today**: a vote that a node sends or gets between the start of its slot and
+the count is admitted, if the node stays awake, unless two votes of that validator are admitted. -/
+theorem today_admits (hv : rho.ExecutionValid) (hcoll : ¬ rho.HashCollision) (s d : Nat)
+    (h6 : d ≤ 6) (v : V) (hva : v ∈ (today S rho c W η).up s d) (m : Today.Message S E)
     (x : V) (X : Nat) (t : Time) (hc : (today S rho c W η).carries m s x X)
     (h0 : (today S rho c W η).time s 0 ≤ t) (ht : t ≤ (today S rho c W η).time s d - 1)
     (hsr : (today S rho c W η).log.sent v m t ∨ (today S rho c W η).log.recv v m t) :
@@ -227,7 +229,7 @@ theorem today_admits (hv : rho.ExecutionValid) (hcoll : ¬ rho.HashCollision) (s
           | restart w u =>
             obtain rfl : w = x := hnode
             exact cast_not_restart S rho hn hv hev hlo hhi ⟨ℓ, hcall, hemit⟩
-        exact held_of_process S rho c W η hn hv hcoll hva hI (by linarith) hev hph
+        exact held_of_process S rho c W η hn hv hcoll h6 hva hI (by linarith) hev hph
           (lt_endCut S rho hev (by rw [← htk]; linarith)) hlo hhi htk hev0
           (m := ⟨rho.ownKey x, s, X⟩) rfl ⟨ℓ, hcall, Or.inr ⟨e, hemit, he⟩⟩
       · obtain ⟨i, hsi, hrel⟩ := hsent
@@ -252,7 +254,7 @@ theorem today_admits (hv : rho.ExecutionValid) (hcoll : ¬ rho.HashCollision) (s
           rcases hc with rfl | ⟨k, τ, rfl⟩
           · exact Or.inl rfl
           · exact Or.inr ⟨k, τ, rfl⟩)
-      exact held_of_process S rho c W η hn hv hcoll hva hI (by linarith) he (Nat.succ_ne_zero 1)
+      exact held_of_process S rho c W η hn hv hcoll h6 hva hI (by linarith) he (Nat.succ_ne_zero 1)
         (lt_endCut S rho he ht) hlo hhi htk h0 rfl hp
   rcases key with h | ⟨a, ha, b, hb, hab, hav, hbv⟩
   · refine Or.inl ⟨hn, ?_⟩

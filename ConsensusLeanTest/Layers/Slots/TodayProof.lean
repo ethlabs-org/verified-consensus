@@ -330,7 +330,7 @@ omit hn in
 node has admitted only its vote by then. -/
 theorem today_genuine (hv : rho.ExecutionValid) (hcoll : ¬ rho.HashCollision) (s : Nat) (x : V)
     (hx : (today S rho c W η).point.HonestAt x ((today S rho c W η).time s 2)) (v : V)
-    (hva : v ∈ (today S rho c W η).awake s) (X : Nat)
+    (hva : v ∈ (today S rho c W η).up s 2) (X : Nat)
     (hX : (x, X) ∈ (today S rho c W η).seen v s 2) : X = (today S rho c W η).vote s x := by
   obtain ⟨hn, hm⟩ := hX
   rw [today_stateAt] at hm

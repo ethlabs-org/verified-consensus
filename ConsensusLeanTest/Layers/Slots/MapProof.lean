@@ -8,7 +8,7 @@ public section
 
 /-! # Today's situations give good slots
 
-The proofs of `Joined`, `SleepyGood`, `SleepyReaches`, `HealthyGood`, `HealthyStays` and
+The proofs of `Joined`, `Members`, `SleepyGood`, `SleepyReaches`, `HealthyGood`, `HealthyStays` and
 `OutageMapped`. A network that is prompt over a slot (`Prompt`) gives the three parts of a good slot
 that are about messages (`onTime_of_prompt`, `good_of_prompt`): it brings a message to a node, and
 the node admits the vote it carries, because the message came within the slot's window (`admitted`),
@@ -84,14 +84,17 @@ theorem sent_before (hU : w.Unforged) {m : M} (hm : w.Passes m) {v u : V} {t t' 
       exact ⟨v, t₀, hs0, honest_mono h0 hvt, h0⟩
     · exact ⟨v, t, hsent, hv, le_of_not_ge fun hle => hvt (honest_mono hle hv)⟩
 
-/-- A node that is awake in a slot is honest and awake for the delay after `d` delays into it. -/
-theorem awake_window {s d : Nat} {v : V} (hv : v ∈ w.awake s) (hd : d + 1 ≤ 6) :
-    w.time s d + w.point.env.ΔAC - 1 ≤ w.time s 6 ∧
+/-- Who is awake for long was awake for less (`Chain.Run.Follows.before`). -/
+theorem up_mono {s d d' : Nat} (h : d ≤ d') : w.up s d' ⊆ w.up s d := fun _ hv =>
+  ⟨honest_mono (w.time_mono s h) hv.1, fun u hu hu' => hv.2 u hu (hu'.trans (w.time_mono s h))⟩
+
+/-- A node that is up for `d + 1` delays is honest and awake for the delay after `d` delays. -/
+theorem up_window {s d : Nat} {v : V} (hv : v ∈ w.up s (d + 1)) :
+    w.time s d + w.point.env.ΔAC - 1 ≤ w.time s (d + 1) ∧
       w.point.HonestAt v (w.time s d + w.point.env.ΔAC - 1) ∧
       w.point.AwakeOnClosed v (w.time s d) (w.time s d + w.point.env.ΔAC - 1) := by
-  have h1 : w.time s d + w.point.env.ΔAC - 1 ≤ w.time s 6 := by
-    have := w.time_mono s hd
-    rw [w.time_succ] at this
+  have h1 : w.time s d + w.point.env.ΔAC - 1 ≤ w.time s (d + 1) := by
+    rw [w.time_succ]
     linarith
   exact ⟨h1, honest_mono h1 hv.1, fun u hu hu' =>
     hv.2 u ((w.time_mono s (Nat.zero_le d)).trans hu) (hu'.trans h1)⟩
@@ -99,45 +102,80 @@ theorem awake_window {s d : Nat} {v : V} (hv : v ∈ w.awake s) (hd : d + 1 ≤ 
 /-- **In a sleepy run transactions reach everybody.** -/
 theorem sleepyReaches : w.SleepyReaches := by
   intro hsync s hh s₀ hs v x ⟨τ, h1, h2, hv, ha, hx⟩ u hu
-  obtain ⟨b1, b2, b3⟩ := awake_window hu (d := 0) (by omega)
+  obtain ⟨b1, b2, b3⟩ := up_window (up_mono (show 0 + 1 ≤ 4 by omega) hu)
+  have b0 : w.time s 0 + w.point.env.ΔAC - 1 ≤ w.point.horizon :=
+    (b1.trans (w.time_mono s (by omega))).trans hh
   have hτ : τ ≤ w.time s 0 := h2.le.trans (w.time_le hs 0)
   have h := hsync.txs v x τ ((w.time_nonneg s₀ 0).trans h1) hv ha hx u (w.time s 0) hτ
   simp only [max_eq_left (w.time_nonneg s 0)] at h
-  obtain ⟨τ', h0, hle, hin⟩ := h (b1.trans hh) (b1.trans hh) b2 b3
+  obtain ⟨τ', h0, hle, hin⟩ := h b0 b0 b2 b3
   refine ⟨τ', h0, hle.trans ?_, hin⟩
   have := w.time_mono s (show 1 ≤ 4 by omega)
   rw [w.time_succ] at this
   rw [w.time_next]
   linarith
 
-variable [Fintype V] [DecidableEq V]
+/-- What a voter is. -/
+theorem voter_spec {s : Nat} {x : V} (hx : x ∈ w.voters s) :
+    x ∈ w.committee s ∧ (w.view s).HonestAt x (w.time s 2) ∧
+      (∃ t ≤ w.time s 1, w.Votes s x t) ∧ (w.back ≤ 0 ∨
+        w.point.AwakeOnClosed x (max 0 (w.time s 2 - w.catchUp - 1)) (w.time s 0)) :=
+  w.mem_voters.1 hx
+
+/-- Who is honest in the view of a slot is honest as far as the look-ahead reaches. -/
+theorem view_honest {s : Nat} {x : V} (hx : (w.view s).HonestAt x (w.time s 2)) {t : Time}
+    (ht : t ≤ w.time s 2 + w.ahead) (hh : t ≤ w.point.horizon) : w.point.HonestAt x t :=
+  honest_mono (t' := w.point.lookAhead w.ahead (w.time s 2)) (le_min ht hh) hx
 
 /-- A voter is honest 2 delays into its slot. -/
-theorem voter_honest (ha : 0 ≤ w.ahead) {s : Nat} (hh : w.time s 6 ≤ w.point.horizon) {x : V}
-    (hx : x ∈ w.voters s) : w.point.HonestAt x (w.time s 2) := by
-  have hr : (w.view s).Ready w.catchUp x (w.time s 2) := by
-    have := (Finset.mem_inter.1 hx).1
-    simpa [EnvPoint.readyAt] using this
-  refine honest_mono (t' := w.point.lookAhead w.ahead (w.time s 2)) (le_min ?_ ?_) hr.1
-  · linarith
-  · exact (w.time_mono s (by omega)).trans hh
+theorem voter_honest (ha : 0 ≤ w.ahead) {s : Nat} (hh : w.time s 2 ≤ w.point.horizon) {x : V}
+    (hx : x ∈ w.voters s) : w.point.HonestAt x (w.time s 2) :=
+  view_honest (voter_spec hx).2.1 (by linarith) hh
 
-/-- **A vote that arrives is admitted.** If an awake node has a message that an honest node sent
-and that carries a vote of the slot, it has admitted the vote, or two votes of that validator. The
-node got the message within the slot: nobody receives it before the sender sent it or turned
-faulty, and the sender sent it within the slot. -/
+/-- A voter has sent its vote 1 delay into the slot, honest, with the block that it votes for. -/
+theorem voter_cast (hV : w.Voting) (ha : 0 ≤ w.ahead) {s : Nat} (hh : w.time s 2 ≤ w.point.horizon)
+    {x : V} (hx : x ∈ w.voters s) : ∃ t ≤ w.time s 1, w.Votes s x t ∧ w.point.HonestAt x t ∧
+      w.vote s x ∈ w.taken x t ∧ ∀ i, s ≤ i + 1 → w.point.AwakeOnClosed x (w.time i 0) t := by
+  obtain ⟨t, ht, hvt⟩ := (voter_spec hx).2.2.1
+  have h12 := w.time_mono s (show 1 ≤ 2 by omega)
+  have hxt := honest_mono (ht.trans h12) (voter_honest ha hh hx)
+  obtain ⟨t', ht', hvt', h1, -, hb, haw⟩ := hV.cast s x t hvt hxt
+  exact ⟨t', h1, hvt', honest_mono ht' hxt, hb, haw⟩
+
+/-- **Who votes in a slot was awake from the start of the one before**, until it voted. -/
+theorem joined : w.Joined := by
+  intro ha hV s hh v hv
+  obtain ⟨t, ht, hvt, hvh, -, haw⟩ := voter_cast hV ha hh hv
+  refine ⟨t, ?_, hvt, hvh, haw s le_rfl⟩
+  rw [show w.time s 5 = w.time (s + 1) 1 from (w.time_next s 1).symm]
+  exact ht
+
+variable [Fintype V] [DecidableEq V]
+
+/-- **Every ready member is a voter**, in a slot that the run reaches: it votes. -/
+theorem ready_subset (hS : w.Sends) {s : Nat} (hh : w.time s 2 ≤ w.point.horizon) :
+    w.ready s ⊆ w.voters s := by
+  intro x hx
+  obtain ⟨m, t, hc, ht, hsent, -⟩ := hS.casts s hh x hx
+  obtain ⟨hr, hK⟩ := Finset.mem_inter.1 hx
+  have hr : (w.view s).Ready w.catchUp x (w.time s 2) := by
+    simpa [EnvPoint.readyAt] using hr
+  refine w.mem_voters.2 ⟨hK, hr.1, ⟨t, ht, m, hc, hsent⟩, Or.inr fun u hu hu' => ?_⟩
+  exact hr.2 u hu (hu'.trans (w.time_mono s (Nat.zero_le 2)))
+
+/-- **A vote that arrives is admitted.** If a node that stays awake has a message that an honest
+node sent and that carries a vote of the slot, it has admitted the vote, or two votes of that
+validator. The node got the message within the slot: nobody receives it before the sender sent it
+or turned faulty, and the sender sent it within the slot. -/
 theorem admitted (hS : w.Sends) (hU : w.Unforged) {s d : Nat} (h2 : 2 ≤ d) (h6 : d ≤ 6) {v u x : V}
     {m : M} {X : B} {t : Time} (hc : w.carries m s x X) (hsent : w.log.sent v m t)
-    (hv : w.point.HonestAt v t) (hu : u ∈ w.awake s)
+    (hv : w.point.HonestAt v t) (hu : u ∈ w.up s d)
     (hheld : w.log.Held w.point u m (w.time s d - 1)) :
     (x, X) ∈ w.seen u s d ∨ x ∈ Chain.votedTwice (w.seen u s d) := by
   obtain ⟨t', ht', hsr, -⟩ := hheld
-  have hu' : w.point.HonestAt u t' := by
-    refine honest_mono ?_ hu.1
-    have := w.time_mono s h6
-    linarith
+  have hu' : w.point.HonestAt u t' := honest_mono (by linarith) hu.1
   obtain ⟨v', t₀, hs0, hv0, h0⟩ := sent_before hU (Or.inl ⟨s, x, X, hc⟩) hsent hv hsr hu'
-  exact hS.admits s u hu d h2 h6 m x X t' hc ((hS.timely s m x X v' t₀ hc hs0 hv0).trans h0) ht'
+  exact hS.admits s d h2 h6 u hu m x X t' hc ((hS.timely s m x X v' t₀ hc hs0 hv0).trans h0) ht'
     hsr
 
 /-- **A block that arrives is taken.** If an honest node has a message that an honest node sent and
@@ -169,71 +207,62 @@ theorem passed (hS : w.Sends) (hU : w.Unforged) {lo hi : Time} (hp : w.Prompt lo
 
 /-- **A slot is on time** if the network is prompt while its votes travel, and its voters outnumber
 the others. -/
-theorem onTime_of_prompt (hS : w.Sends) (hU : w.Unforged) (ha : 0 ≤ w.ahead) {lo hi : Time}
-    (hp : w.Prompt lo hi) {s : Nat} (hlo : lo ≤ w.time s 1) (hhi : w.time s 2 - 1 ≤ hi)
-    (hh : w.time s 6 ≤ w.point.horizon) (hm : (w.others s).card < (w.voters s).card) :
-    w.OnTime s := by
+theorem onTime_of_prompt (hS : w.Sends) (hU : w.Unforged) (hV : w.Voting) (ha : 0 ≤ w.ahead)
+    {lo hi : Time} (hp : w.Prompt lo hi) {s : Nat} (hlo : lo ≤ w.time s 1)
+    (hhi : w.time s 2 - 1 ≤ hi) (hh : w.time s 2 ≤ w.point.horizon)
+    (hm : (w.others s).card < (w.voters s).card) : w.OnTime s := by
   have e := w.time_succ s 1
-  have h2h := (w.time_mono s (show 2 ≤ 6 by omega)).trans hh
   refine ⟨fun x hx v hv => ?_, fun x hx v hv hr => ?_, hm⟩
-  · obtain ⟨-, h2, h3⟩ := awake_window hv (d := 1) (by omega)
-    obtain ⟨m, t, hc, ht, hsent, -⟩ := hS.casts s h2h x hx
+  · obtain ⟨-, h2, h3⟩ := up_window hv
+    obtain ⟨t, ht, ⟨m, hc, hsent⟩, hx1, -, -⟩ := voter_cast hV ha hh hx
     have hx2 := voter_honest ha hh hx
-    have hx1 := honest_mono (ht.trans (w.time_mono s (show 1 ≤ 2 by omega))) hx2
     have hheld := hp x v m _ _ hsent hx1 (hS.fastVotes _ _ _ _ hc) ht hlo (by linarith) h2 h3
     rw [← e] at hheld
     rcases admitted hS hU le_rfl (by omega) hc hsent hx1 hv hheld with h | ⟨X, Y, hX, hY, hne⟩
     · exact h
     · exact absurd ((hU.genuine s x hx2 v hv X hX).trans (hU.genuine s x hx2 v hv Y hY).symm) hne
-  · obtain ⟨-, h2, h3⟩ := awake_window hv (d := 1) (by omega)
-    obtain ⟨m, t, -, ht, -, hb⟩ := hS.casts s h2h x hx
+  · obtain ⟨-, h2, h3⟩ := up_window hv
+    obtain ⟨t, ht, -, hxt, hb, -⟩ := voter_cast hV ha hh hx
     rw [e] at hr ⊢
-    have hxt := honest_mono (ht.trans (w.time_mono s (show 1 ≤ 2 by omega)))
-      (voter_honest ha hh hx)
     exact passed hS hU hp hxt hb ht hlo (by linarith) h2 h3 hr
 
 /-- **A slot is good** if the network is prompt from its votes to its count, and its voters
 outnumber the others. -/
-theorem good_of_prompt (hS : w.Sends) (hU : w.Unforged) (ha : 0 ≤ w.ahead) {lo hi : Time}
-    (hp : w.Prompt lo hi) {s : Nat} (hlo : lo ≤ w.time s 1) (hhi : w.time s 6 - 1 ≤ hi)
-    (hh : w.time s 6 ≤ w.point.horizon) (hm : (w.others s).card < (w.voters s).card) :
+theorem good_of_prompt (hS : w.Sends) (hU : w.Unforged) (hV : w.Voting) (ha : 0 ≤ w.ahead)
+    {lo hi : Time} (hp : w.Prompt lo hi) {s : Nat} (hlo : lo ≤ w.time s 1)
+    (hhi : w.time s 6 - 1 ≤ hi) (hh : w.time s 6 ≤ w.point.horizon)
+    (hm : (w.others s).card < (w.voters s).card) :
     w.Good s := by
   have hlo' : ∀ d, 1 ≤ d → lo ≤ w.time s d := fun d hd => hlo.trans (w.time_mono s hd)
   have hhi' : ∀ d, d + 1 ≤ 6 → w.time s d + w.point.env.ΔAC - 1 ≤ hi := fun d hd => by
     have := w.time_mono s hd
     rw [w.time_succ] at this
     linarith
-  refine ⟨onTime_of_prompt hS hU ha hp hlo ?_ hh hm, fun v hv u hu d h2 h5 x X hx => ?_,
-    fun v hv u hu d h2 h5 b hb hr => ?_, fun i hi x hx v hv hr => ?_, fun x hx v hv b hb hr => ?_⟩
-  · have := w.time_mono s (show 2 ≤ 6 by omega)
-    linarith
-  · obtain ⟨m, t, hc, ht, hsent⟩ := hS.forwards s v hv d h2 h5 (x, X) hx
-    obtain ⟨-, h2', h3⟩ := awake_window hu (d := d) (by omega)
-    have hvt := honest_mono (ht.trans (w.time_mono s (by omega))) hv.1
+  have h26 := w.time_mono s (show 2 ≤ 6 by omega)
+  refine ⟨onTime_of_prompt hS hU hV ha hp hlo (by linarith) (h26.trans hh) hm,
+    fun d h2 h5 v hv u hu x X hx => ?_, fun d h2 h5 v hv u hu b hb hr => ?_,
+    fun i hi x hx v hv hr => ?_, fun x hx v hv b hb hr => ?_⟩
+  · obtain ⟨m, t, hc, ht, hsent⟩ := hS.forwards s d h2 h5 v hv (x, X) hx
+    obtain ⟨-, h2', h3⟩ := up_window hu
+    have hvt := honest_mono ht hv.1
     have hheld := hp v u m _ _ hsent hvt (hS.fastVotes _ _ _ _ hc) ht (hlo' d (by omega))
       (hhi' d (by omega)) h2' h3
     rw [← w.time_succ s d] at hheld
     exact admitted hS hU (by omega) (by omega) hc hsent hvt hu hheld
-  · obtain ⟨-, h2', h3⟩ := awake_window hu (d := d) (by omega)
+  · obtain ⟨-, h2', h3⟩ := up_window hu
     rw [w.time_succ s d] at hr ⊢
-    have hvt : w.point.HonestAt v (w.time s d - 1) := by
-      refine honest_mono ?_ hv.1
-      have := w.time_mono s (show d ≤ 6 by omega)
-      linarith
+    have hvt : w.point.HonestAt v (w.time s d - 1) := honest_mono (by linarith) hv.1
     exact passed hS hU hp hvt hb (by linarith : w.time s d - 1 ≤ w.time s d)
       (hlo' d (by omega)) (hhi' d (by omega)) h2' h3 hr
   · -- the voter had the block when it voted, and passed it on
-    obtain ⟨-, h2, h3⟩ := awake_window hv (d := 2) (by omega)
+    obtain ⟨-, h2, h3⟩ := up_window hv
     have his : w.time i 2 ≤ w.time s 2 := w.time_le hi.le 2
-    obtain ⟨m, t, -, ht, -, hb⟩ := hS.casts i
-      (his.trans ((w.time_mono s (by omega)).trans hh)) x hx
-    have hxt := honest_mono (ht.trans (w.time_mono i (show 1 ≤ 2 by omega)))
-      (voter_honest ha ((w.time_le hi.le 6).trans hh) hx)
+    obtain ⟨t, ht, -, hxt, hb, -⟩ := voter_cast hV ha (his.trans (h26.trans hh)) hx
     rw [w.time_succ s 2] at hr ⊢
     exact passed hS hU hp hxt hb ((ht.trans (w.time_mono i (by omega))).trans his)
       (hlo' 2 (by omega)) (hhi' 2 (by omega)) h2 h3 hr
   · obtain ⟨hq, hsent, -⟩ := hS.proposes (s + 1) x hx
-    obtain ⟨-, h2, h3⟩ := awake_window hv (d := 4) (by omega)
+    obtain ⟨-, h2, h3⟩ := up_window hv
     have e : w.time (s + 1) 1 = w.time s 4 + w.point.env.ΔAC := by rw [w.time_next, w.time_succ]
     have e0 : w.time (s + 1) 0 = w.time s 4 := w.time_next s 0
     rw [e] at hr ⊢
@@ -248,12 +277,14 @@ theorem count_le {s : Nat} (hh : w.time s 6 ≤ w.point.horizon) :
 
 /-- **A sleepy run has only good slots.** -/
 theorem sleepyGood : w.SleepyGood := by
-  intro θ hθ hb ha hS hU hsync hcomm s hh hK
-  refine good_of_prompt hS hU ha (prompt_of_psync hsync) (w.time_nonneg s 1) (count_le hh) hh ?_
-  have h := hcomm (w.time s 2) (w.time_nonneg _ _) ((w.time_mono s (by omega)).trans hh) hK
+  intro θ hθ hb ha hS hU hV hsync hcomm s hh hK
+  refine good_of_prompt hS hU hV ha (prompt_of_psync hsync) (w.time_nonneg s 1) (count_le hh) hh ?_
+  have h2h : w.time s 2 ≤ w.point.horizon := (w.time_mono s (by omega)).trans hh
+  have h := hcomm (w.time s 2) (w.time_nonneg _ _) h2h hK
   simp only [le_refl, ite_true] at h
   unfold others
   simp only [hb, ite_true]
+  refine lt_of_lt_of_le ?_ (Finset.card_le_card (ready_subset hS h2h))
   change ((w.view s).faultyAt (w.time s 2) ∩ w.committee s).card <
     ((w.view s).readyAt w.catchUp (w.time s 2) ∩ w.committee s).card
   have h' : θ * ((((w.view s).readyAt w.catchUp (w.time s 2) ∩ w.committee s).card : ℚ) +
@@ -272,9 +303,9 @@ theorem sleepyGood : w.SleepyGood := by
 /-- **A run that is healthy from `g` has good slots.** The others are among the members that are
 ever faulty, and every other member votes, since it is awake from `g` on. -/
 theorem healthyGood : w.HealthyGood := by
-  intro β βK g hβ hb ha hc hS hU hsync hH hcomm s hs hh hK
+  intro β βK g hβ hb ha hc hS hU hV hsync hH hcomm s hs hh hK
   have hg0 : max g 0 ≤ w.time s 0 := by linarith
-  refine good_of_prompt hS hU ha (prompt_of_psync hsync)
+  refine good_of_prompt hS hU hV ha (prompt_of_psync hsync)
     (((le_max_left g 0).trans hg0).trans (w.time_mono s (Nat.zero_le 1))) (count_le hh) hh ?_
   have h2h : w.time s 2 ≤ w.point.horizon := (w.time_mono s (by omega)).trans hh
   have h02 := w.time_mono s (show 0 ≤ 2 by omega)
@@ -288,7 +319,7 @@ theorem healthyGood : w.HealthyGood := by
   have hv : w.committee s \ w.point.faultyAt w.point.horizon ⊆ w.voters s := by
     intro v hv
     obtain ⟨hK', hF'⟩ := Finset.mem_sdiff.1 hv
-    refine Finset.mem_inter.2 ⟨?_, hK'⟩
+    refine ready_subset hS h2h (Finset.mem_inter.2 ⟨?_, hK'⟩)
     have hr : (w.view s).Ready w.catchUp v (w.time s 2) := by
       refine ⟨fun hn => hF' (w.point.faultyAt_mono hl hn), fun u hu hu' => ?_⟩
       refine hH.2 v u ?_ (hu'.trans h2h)
@@ -314,12 +345,12 @@ omit [DecidableEq V] in
 /-- **In a healthy run nobody wakes up late.** -/
 theorem healthyStays : w.HealthyStays := by
   intro β g hH i s hi his hh v hv
-  have h6 : w.time i 6 ≤ w.time s 6 := by
+  have h5 : w.time i 5 ≤ w.time s 4 := by
     unfold time
-    exact mul_le_mul_of_nonneg_right (by exact_mod_cast (by omega : 4 * i + 6 ≤ 4 * s + 6))
+    exact mul_le_mul_of_nonneg_right (by exact_mod_cast (by omega : 4 * i + 5 ≤ 4 * s + 4))
       w.point.env.ΔAC_pos.le
-  have hv' := honest_mono h6 hv.1
-  exact ⟨hv', fun t h1 h2 => hH.2 v t (hi.trans h1) (h2.trans (h6.trans hh)) (honest_mono h2 hv')⟩
+  have hv' := honest_mono h5 hv.1
+  exact ⟨hv', fun t h1 h2 => hH.2 v t (hi.trans h1) (h2.trans (h5.trans hh)) (honest_mono h2 hv')⟩
 
 omit [Fintype V] in
 /-- If a set has more than half of a set that contains it, the rest is smaller than it, and
@@ -337,7 +368,7 @@ private theorem outnumber {θ : ℚ} (hθ : 1 / 2 ≤ θ) {U R K : Finset V} (hR
 /-- With a look-back, today's committee condition says that the voters outnumber the others, and
 that the others are fewer than half of the committee. Of the committees that the condition covers,
 only the one of the moment is used. -/
-theorem outnumbered {θ : ℚ} (hθ : 1 / 2 ≤ θ) (hb : 0 < w.back)
+theorem outnumbered (hS : w.Sends) {θ : ℚ} (hθ : 1 / 2 ≤ θ) (hb : 0 < w.back)
     (hcomm : ∀ δ, 0 ≤ δ → δ ≤ w.back →
       w.point.CommitteeSleepyOn (fun t => w.watched (max 0 (t - δ))) θ w.back w.catchUp w.ahead 0
         w.point.horizon) {s : Nat} (hh : w.time s 2 ≤ w.point.horizon)
@@ -345,47 +376,100 @@ theorem outnumbered {θ : ℚ} (hθ : 1 / 2 ≤ θ) (hb : 0 < w.back)
     (w.others s).card < (w.voters s).card ∧ 2 * (w.others s).card < (w.committee s).card := by
   have h := hcomm 0 le_rfl hb.le (w.time s 2) (w.time_nonneg _ _) hh
   simp only [sub_zero, max_eq_right (w.time_nonneg s 2), not_le.2 hb, ↓reduceIte] at h
-  unfold others
-  simp only [not_le.2 hb, ↓reduceIte]
-  exact outnumber hθ (Finset.inter_subset_inter_right
+  have key := outnumber hθ (Finset.inter_subset_inter_right
     (Finset.subset_union_left.trans Finset.subset_union_left)) Finset.inter_subset_right (h hK)
+  have hsub := ready_subset hS hh
+  have hle : (w.others s).card ≤ ((((w.view s).readyAt w.catchUp (w.time s 2) ∪
+      (w.view s).awakeIn (max 0 (w.time s 2 - w.back)) (w.time s 2) ∪
+      (w.view s).faultyAt (w.time s 2)) ∩ w.committee s) \
+      ((w.view s).readyAt w.catchUp (w.time s 2) ∩ w.committee s)).card := by
+    unfold others
+    simp only [not_le.2 hb, ↓reduceIte]
+    exact Finset.card_le_card (Finset.sdiff_subset_sdiff subset_rfl hsub)
+  have hge := Finset.card_le_card hsub
+  exact ⟨lt_of_le_of_lt hle (lt_of_lt_of_le key.1 hge),
+    lt_of_le_of_lt (Nat.mul_le_mul_left 2 hle) key.2⟩
 
 /-- **An outage of the network is an outage of the chain.** -/
 theorem outageMapped (k life : Nat) : w.OutageMapped k life := by
-  intro θ b₀ b₁ hθ hb ha hS hU hnet hcomm hK hc m e hl hme hel hb₀ hb₁
+  intro θ b₀ b₁ hθ hb ha hS hU hV hnet hcomm hK hc m e hl hme hel hb₀ hb₁
   have maj := fun s (hs : w.time s 6 ≤ w.point.horizon) =>
-    outnumbered hθ hb hcomm ((w.time_mono s (show 2 ≤ 6 by omega)).trans hs) (hK s hs)
+    outnumbered hS hθ hb hcomm ((w.time_mono s (show 2 ≤ 6 by omega)).trans hs) (hK s hs)
   have next : ∀ i, w.time (i + 1) 2 = w.time i 6 := fun i => w.time_next i 2
   refine ⟨⟨fun i hi hh => ?_, fun hh => ?_, fun i hi hh => ?_, ⟨hme, hel⟩, hl,
-    fun s hms hse hh v hv i hik him => ?_⟩, fun s hs => (maj s hs).2⟩
-  · refine good_of_prompt hS hU ha (prompt_of_syncUntil hnet.1) (w.time_nonneg i 1)
+    fun s hms hse hh v hv i hik him his => ?_⟩, fun s hs => (maj s hs).2⟩
+  · refine good_of_prompt hS hU hV ha (prompt_of_syncUntil hnet.1) (w.time_nonneg i 1)
       (le_min ?_ (count_le hh)) hh (maj i hh).1
     have := w.time_le (show i + 1 ≤ m from hi) 2
     rw [next] at this
     linarith
-  · refine onTime_of_prompt hS hU ha (prompt_of_syncUntil hnet.1) (w.time_nonneg m 1)
-      (le_min (by linarith) ?_) hh (maj m hh).1
-    have := w.time_mono m (show 2 ≤ 6 by omega)
+  · have h26 := w.time_mono m (show 2 ≤ 6 by omega)
+    refine onTime_of_prompt hS hU hV ha (prompt_of_syncUntil hnet.1) (w.time_nonneg m 1)
+      (le_min (by linarith) ?_) (h26.trans hh) (maj m hh).1
     linarith
-  · exact good_of_prompt hS hU ha (prompt_of_psync hnet.2) (hb₁.trans (w.time_le hi 1))
+  · exact good_of_prompt hS hU hV ha (prompt_of_psync hnet.2) (hb₁.trans (w.time_le hi 1))
       (count_le hh) hh (maj i hh).1
-  · have hr : (w.view s).Ready w.catchUp v (w.time s 2) := by
-      have := (Finset.mem_inter.1 hv).1
-      simpa [EnvPoint.readyAt] using this
-    have h6 : w.time i 6 ≤ w.time s 2 := by
-      have := w.time_le (show i + 1 ≤ s by omega) 2
-      rw [next] at this
-      exact this
+  · obtain ⟨-, hvh, -, hlong⟩ := voter_spec hv
+    have hlong := hlong.resolve_left (not_le.2 hb)
+    have h60 : w.time i 6 ≤ w.time s 0 := by
+      unfold time
+      exact Int.mul_le_mul_of_nonneg_right
+        (by exact_mod_cast (by omega : 4 * i + 6 ≤ 4 * s + 0)) w.point.env.ΔAC_pos.le
+    have h02 := w.time_mono s (show 0 ≤ 2 by omega)
     have hlen : w.time s 2 ≤
         w.time i 0 + ((4 * (k + life) + 2 : Nat) : Time) * w.point.env.ΔAC := by
       unfold time
       rw [← add_mul]
       refine Int.mul_le_mul_of_nonneg_right ?_ w.point.env.ΔAC_pos.le
       exact_mod_cast (by omega : 4 * s + 2 ≤ 4 * i + 0 + (4 * (k + life) + 2))
-    refine ⟨honest_mono (t' := w.point.lookAhead w.ahead (w.time s 2))
-      (h6.trans (le_min (by linarith) hh)) hr.1,
-      fun u hu hu' => hr.2 u (max_le ((w.time_nonneg i 0).trans hu) ?_) (hu'.trans h6)⟩
+    refine ⟨view_honest hvh (by linarith) ((h60.trans h02).trans hh),
+      fun u hu hu' => hlong u (max_le ((w.time_nonneg i 0).trans hu) ?_) (hu'.trans h60)⟩
     linarith
+
+/-- **Only members vote.** -/
+theorem members : w.Members := by
+  intro ha hb hS hV s hh d hd v hv x X hx
+  have hK := hV.member s d hd v hv x X hx
+  have h26 := w.time_mono s (show 2 ≤ 6 by omega)
+  have hd6 := w.time_mono s hd
+  have hΔ := w.point.env.ΔAC_pos
+  have e6 : w.time s 6 = w.time s 2 + 4 * w.point.env.ΔAC := by
+    unfold time
+    push_cast
+    ring
+  have e0 : w.time s 2 = w.time s 0 + 2 * w.point.env.ΔAC := by
+    unfold time
+    push_cast
+    ring
+  have e1 : w.time s 2 = w.time s 1 + w.point.env.ΔAC := w.time_succ s 1
+  by_cases hf : (w.view s).HonestAt x (w.time s 2)
+  · -- an honest validator: it has sent its vote 1 delay into the slot
+    have hxd : w.point.HonestAt x (w.time s d) := view_honest hf (by linarith) (hd6.trans hh)
+    obtain ⟨-, t, ht, hvt⟩ := hV.own s d hd v hv x X hx hxd
+    obtain ⟨t', -, ⟨m, hc, hsent⟩, h1, haw, -, -⟩ := hV.cast s x t hvt (honest_mono ht hxd)
+    have hxt' : w.point.HonestAt x t' :=
+      view_honest hf (by linarith) ((by linarith : t' ≤ w.time s 6).trans hh)
+    by_cases hlong : w.back ≤ 0 ∨
+        w.point.AwakeOnClosed x (max 0 (w.time s 2 - w.catchUp - 1)) (w.time s 0)
+    · left
+      exact w.mem_voters.2 ⟨hK, hf, ⟨t', h1, m, hc, hsent⟩, hlong⟩
+    · right
+      have hb0 : ¬ w.back ≤ 0 := fun h => hlong (Or.inl h)
+      have hb2 := hb.resolve_left hb0
+      have h0 := hS.timely s m x (w.vote s x) x t' hc hsent hxt'
+      unfold others
+      simp only [hb0, ↓reduceIte]
+      refine Finset.mem_sdiff.2 ⟨Finset.mem_inter.2 ⟨Finset.mem_union_left _
+        (Finset.mem_union_right _ ?_), hK⟩, fun hvo => hlong (voter_spec hvo).2.2.2⟩
+      simp only [EnvPoint.awakeIn, Finset.mem_filter, Finset.mem_univ, true_and]
+      exact ⟨t', max_le ((w.time_nonneg s 0).trans h0) (by linarith), by linarith, hf, haw⟩
+  · right
+    have hx' : x ∈ (w.view s).faultyAt (w.time s 2) := not_not.1 hf
+    unfold others
+    split_ifs with hb0
+    · exact Finset.mem_inter.2 ⟨hx', hK⟩
+    · exact Finset.mem_sdiff.2 ⟨Finset.mem_inter.2 ⟨Finset.mem_union_right _ hx', hK⟩,
+        fun hvo => hf (voter_spec hvo).2.1⟩
 
 end Consensus.Layers.Slots.World
 end

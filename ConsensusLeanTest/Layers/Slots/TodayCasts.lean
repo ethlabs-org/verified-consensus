@@ -220,12 +220,12 @@ theorem watched_selected (hs : rho.StructuralValid) {s : Nat} {x : V}
     exact hy
 
 omit hn in
-/-- **`Sends.casts` today**: a voter of a slot that the run reaches has sent its vote 1 delay into
-the slot, and has the block that it votes for. -/
+/-- **`Sends.casts` today**: a member that is ready 2 delays into a slot that the run reaches has
+sent its vote 1 delay into the slot, and has the block that it votes for. -/
 theorem today_casts (hv : rho.ExecutionValid) (hcoll : ¬ rho.HashCollision) (hW : 0 ≤ W)
     (hc6 : 6 * E.ΔAC ≤ c) (s : Nat)
     (hh : (today S rho c W η).time s 2 ≤ (today S rho c W η).point.horizon) (x : V)
-    (hx : x ∈ (today S rho c W η).voters s) :
+    (hx : x ∈ (today S rho c W η).ready s) :
     ∃ m t, (today S rho c W η).carries m s x ((today S rho c W η).vote s x) ∧
       t ≤ (today S rho c W η).time s 1 ∧ (today S rho c W η).log.sent x m t ∧
       (today S rho c W η).vote s x ∈ (today S rho c W η).taken x t := by

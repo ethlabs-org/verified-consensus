@@ -40,9 +40,9 @@ stamped no earlier than its block's slot and its parent's wrapper. The block tha
 is the one the engine reads off the block object, whose root is the digest of its header. The wire
 does not carry the root, so the form of the message alone would not tell which block it brings.
 
-`TodaySends`, `TodayUnforged` and `TodayProposes` say that the nodes owe what the map asks. They
-are stated here and proved: `todaySends` in `TodayBlocks`, `todayUnforged` in `TodayProof` and
-`todayProposes` in `TodayProposes`. -/
+`TodaySends`, `TodayUnforged`, `TodayVoting` and `TodayProposes` say that the nodes owe what the
+map asks. They are stated here. Proved are `todaySends` in `TodayBlocks`, `todayUnforged` in
+`TodayProof` and `todayProposes` in `TodayProposes`. `TodayVoting` is open. -/
 
 namespace Consensus.Layers.Slots
 
@@ -160,6 +160,16 @@ def TodayUnforged : Prop :=
     (rho : Run (compiled (goldilocks S)) E) (catchUp ahead back : Time),
     rho.StructuralValid → ¬ rho.Forgery → ¬ rho.HashCollision →
     (today S rho catchUp ahead back).Unforged
+
+/-- **Today's votes tell of their voters what the map asks**, on every run that follows the rules,
+without a forged signature and without two observed headers of one digest. A node votes only once
+it has joined, which is when it has not restarted since the slot before began, and it restarts
+whenever it wakes up. -/
+def TodayVoting : Prop :=
+  ∀ (V : Type) [Fintype V] [DecidableEq V] (E : Env V) (S : Setup)
+    (rho : Run (compiled (goldilocks S)) E) (catchUp ahead back : Time),
+    rho.StructuralValid → ¬ rho.Forgery → ¬ rho.HashCollision →
+    (today S rho catchUp ahead back).Voting
 
 /-- **Today's leaders propose**, on every run that follows the rules, without a forged signature
 and without two observed headers of one digest, if a ready node has been awake for 4 delays. The

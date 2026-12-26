@@ -217,8 +217,8 @@ theorem todaySends : TodaySends := by
   have hv : rho.ExecutionValid := ⟨hs, hf⟩
   exact
     { casts := today_casts S rho c W η hv hc hW h6
-      admits := fun s v hva d _ hd m x X t => today_admits S rho c W η hv hc s v hva d hd m x X t
-      forwards := fun s v _ d _ _ x => today_forwards S rho c W η hv s v d x
+      admits := fun s d _ hd v hva m x X t => today_admits S rho c W η hv hc s d hd v hva m x X t
+      forwards := fun s d _ _ v _ x => today_forwards S rho c W η hv s v d x
       timely := fun s m x X v t hca hsent _ => today_timely S rho c W η hv hc s m x X v t hca hsent
       takes := today_takes S rho c W η hv hc
       hands := today_hands S rho c W η hv
