@@ -130,3 +130,10 @@ name = "e6"
 text = ["ConsensusLeanTest.Layers.BlankSlate.Levels.E6"]
 proof = ["ConsensusLeanTest.Layers.BlankSlate.Levels.E6Glue"]
 features = ["weights", "lifetime", "two-proposers"]
+
+[[level]]
+name = "e7"
+text = ["ConsensusLeanTest.Layers.BlankSlate.Levels.E7"]
+proof = ["ConsensusLeanTest.Layers.BlankSlate.Levels.E7Glue"]
+features = ["weights", "lifetime"]
+above = ["g2"]
