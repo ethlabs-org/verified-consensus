@@ -27,12 +27,18 @@ constant of this project. It fails if a reached constant is a Goldilocks-AC cons
 reached name that is not in the environment, on a module that declares no theorem, and on an
 unused `allowed` entry or one whose own cone holds another Goldilocks-AC constant.
 
-Controls, so that a broken walk cannot pass: the Goldilocks instance `held_atts_safe_at` must
-reach Goldilocks-AC constants, and the cone of every theorem of the module whose name is not
-internal (auxiliary and private theorems are skipped) must be strictly larger than its cone
-without theorem values, so imported proofs are walked. Where the two are equal, the control
-compares them again with the constants below the packages included. A root that is not a theorem
-has its value walked in both modes, so this control does not apply to it. -/
+Controls, so that a broken walk cannot pass:
+* The walk stopped nowhere early and left out no proof. For every project constant that it reached,
+  a second pass collects the constants of its type and value with Lean's own
+  `ConstantInfo.getUsedConstantsAsSet`, and each of them must be reached too.
+* The environment holds the proofs. Without them, imported theorems are axioms, and this project has
+  none, so the guard fails on a project axiom that it reaches.
+* The cone of every theorem of the module whose name is not internal (auxiliary and private
+  theorems are skipped) must be strictly larger than its cone without theorem values. The one
+  exception is `VoteLatencyAt.attests`: it is a field of a structure, so its value adds no project
+  constant, and its two cones must differ with the constants below the packages included. The
+  guard fails if the exception is not needed.
+* The Goldilocks instance `held_atts_safe_at` must reach Goldilocks-AC constants. -/
 
 open Lean Meta
 
@@ -116,6 +122,13 @@ meta def check (mod : Name) (allowed : List Name) (control : Name × Name) : Met
       if isGoldilocksACConst n then
         if allowed.contains n then used := used.insert n
         else throwError "{t} reaches the Goldilocks-AC constant {n}: {path parent t n}"
+      let some i := env.getModuleIdxFor? n | continue
+      unless env.header.moduleNames[i]!.getRoot == `ConsensusLean do continue
+      let some ci := env.find? n | continue
+      if let .axiomInfo _ := ci then throwError "control: the proof or value of {n} is not loaded"
+      for d in ci.getUsedConstantsAsSet do
+        unless parent.contains d do
+          throwError "control: the walk from {t} reached {n} but not {d}, which {n} uses"
   for a in allowed do
     unless used.contains a do throwError "allowed entry {a} is reached by no leaf: remove it"
     let parent := cone env a
@@ -127,7 +140,9 @@ meta def check (mod : Name) (allowed : List Name) (control : Name × Name) : Met
   for t in theorems do
     let grows (packages : Bool) :=
       (cone env t (packages := packages)).size > (cone env t false packages).size
-    unless grows false || grows true do
+    let field := t == ``Consensus.Goldilocks.Generic.VoteLatencyAt.attests
+    if field && grows false then throwError "control: {t} needs no exception: remove it"
+    unless grows field do
       throwError "control: the cone of {t} is its cone without theorem values: \
         proofs are not walked"
 
