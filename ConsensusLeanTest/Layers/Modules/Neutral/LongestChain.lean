@@ -54,9 +54,10 @@ structure Follows (txs : B → Set X) (known : Nat → Set X) : Prop where
 def lone : Set Nat := {s | s ∉ r.evil ∧ ∃ v, r.makers s = {v}}
 
 /-- **Luck**: in every stretch of slots in which `k` slots have a faulty maker or are lone, the lone
-ones are more. It speaks of the draw only. -/
+ones are more than twice as many. A faulty maker can add a block to each of two chains in one slot,
+so more lone slots than faulty ones would not be enough. It speaks of the draw only. -/
 def Lucky : Prop := ∀ a b, k ≤ ((r.evil ∪ r.lone) ∩ Set.Ico a b).ncard →
-  (r.evil ∩ Set.Ico a b).ncard < (r.lone ∩ Set.Ico a b).ncard
+  2 * (r.evil ∩ Set.Ico a b).ncard < (r.lone ∩ Set.Ico a b).ncard
 
 /-- **The output**: what is `k` blocks deep. -/
 def Confirms (v : V) (s : Nat) (x : B) : Prop :=
