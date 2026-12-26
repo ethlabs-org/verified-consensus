@@ -9,8 +9,9 @@
    (`engineRuns`).
 
 The claims speak of good slots and of what nodes confirm. A good slot of today's network is a good slot of this run
-(`goodRead`), and `Slots/Map` says which of today's situations give good slots. What users see (`OutputsRead`) is not proved
-yet.
+(`goodRead`), and `Slots/Map` says which of today's situations give good slots. What users see
+is at any time at or below something that the node confirmed, and never less than its finalized block (`outputsRead`,
+`output_root`).
 
 ## One call here is one call of a handler today
 
@@ -68,7 +69,7 @@ these (`simTraceAt_goldilocksRun`). So the run of nodes is read off this list, n
 | D `ReadsAgree`, `EngineRuns` | nodes vote, propose and sign by the rules | A, B, C | `simTrace_cut_origin`, `released_vote_cast`, `createAtt_some`, `todaySigns` |
 | E `GoodRead`, `OutputsRead` | which slots are good, what users see | D | `TodayCasts`, `World.Good.sent`, `TodayRooted`, `layers/OUTPUT.md` |
 
-All are proved except `OutputsRead`. B is the largest. It splits into the three parts of `Agree`: blocks and finality (`SameKnown`), votes and times
+All are proved. B is the largest. It splits into the three parts of `Agree`: blocks and finality (`SameKnown`), votes and times
 (`SameSeen`), locks and results (`SameLocks`).
 
 ## What stays out, as a condition on the run (`Clean`)

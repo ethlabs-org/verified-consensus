@@ -4,10 +4,11 @@ public import ConsensusLeanTest.Layers.Slots.TodayRun
 
 @[expose] public section
 
-/-! # Still to be proved: a run of today's engine is a run of nodes
+/-! # A run of today's engine is a run of nodes: the statements
 
-`EngineRuns` is the statement, for the run that `TodayRun` reads off. It follows from four pieces
-that do not need each other, and a fifth that puts them together:
+`EngineRuns` is the statement, for the run that `TodayRun` reads off. All statements here are
+proved, in the files `TodayRun*` beside this one. `EngineRuns` follows from four pieces that do not
+need each other, and a fifth that puts them together:
 
 * `Blocks`: the names of blocks form a valid tree with finality data.
 * `CallsAgree`: one call of a handler does to a node today what it does here.
