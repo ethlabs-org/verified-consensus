@@ -183,6 +183,14 @@ obligations = ["ConsensusLeanTest.Layers.Combined.TodayWeightsObligations"]
 proof = ["ConsensusLeanTest.Layers.Combined.TodayWeightsGlue"]
 features = ["fast-locks", "give-up", "finality", "limits", "walk", "two-proposers", "weights", "validator-set"]
 
+[[level]]
+name = "today-steps"  # nodes that count one slot by different weights
+above = ["today-weights"]
+text = ["ConsensusLeanTest.Layers.Combined.TodaySteps"]
+obligations = []
+proof = []
+features = ["fast-locks", "give-up", "finality", "limits", "walk", "two-proposers", "weights", "validator-set"]
+
 [[detail]]
 level = "generic"
 modules = ["ConsensusLeanTest.Layers.Generic.Model"]

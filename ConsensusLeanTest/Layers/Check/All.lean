@@ -19,6 +19,7 @@ public import ConsensusLeanTest.Layers.Check.TodayOutputRuns
 public import ConsensusLeanTest.Layers.Check.TodayRecovery
 public import ConsensusLeanTest.Layers.Check.TodayRenewal
 public import ConsensusLeanTest.Layers.Check.TodayRuns
+public import ConsensusLeanTest.Layers.Check.TodaySteps
 public import ConsensusLeanTest.Layers.Check.TodayWeights
 public import ConsensusLeanTest.Layers.Check.Walk
 public import ConsensusLeanTest.Layers.Combined.FastWeightsGlue
