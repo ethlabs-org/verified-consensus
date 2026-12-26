@@ -226,7 +226,7 @@ theorem out_eq_canonical (r : (epbsSystem ep V).Run) (v : V) (i : Nat) (o : Outp
     simp [L, canonicalTxs, hd, hpay]
   · simp [canonicalTxs, hs]
 
-private theorem out_finalized_eq (r : (epbsSystem ep V).Run) (v : V) (i : Nat) :
+theorem out_finalized_eq (r : (epbsSystem ep V).Run) (v : V) (i : Nat) :
     Family.out (Reads.atCut r v i) .finalized =
       ((Family.chain (Reads.atCut r v i) .finalized).flatMap canonicalTxs).eraseDups := by
   apply out_eq_canonical r v i .finalized ⟨(Reads.atCut r v i).node.fg.F.root, .pending⟩ rfl

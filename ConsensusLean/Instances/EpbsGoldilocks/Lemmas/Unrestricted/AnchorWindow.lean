@@ -1,5 +1,4 @@
 module
-public import ConsensusLean.Instances.EpbsGoldilocks.TableHost
 public import ConsensusLean.Instances.EpbsGoldilocks.Statements.Correct
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.RegimeProofs
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockRun
@@ -11,13 +10,13 @@ import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Invariant
 
 public section
 
-/-! # The final window of ePBS, as a changing validator set needs it
+/-! # The final window of ePBS
 
 `AnchorWindow` is what the healthy proofs show about four anchors, for any quorum rule.
 `anchor_slot` finds the slot of the first anchor after a query. -/
 
 namespace Consensus.EpbsGoldilocks
-open Model Blocks Goldilocks Goldilocks.TableRule
+open Model Blocks Goldilocks
 
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V]
 
