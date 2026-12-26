@@ -204,6 +204,8 @@ public import ConsensusLeanTest.Layers.Modules.Level.FastWeighted
 public import ConsensusLeanTest.Layers.Modules.Level.FastWeightedGlue
 public import ConsensusLeanTest.Layers.Modules.Level.Final
 public import ConsensusLeanTest.Layers.Modules.Level.FinalGlue
+public import ConsensusLeanTest.Layers.Modules.Level.Full
+public import ConsensusLeanTest.Layers.Modules.Level.FullGlue
 public import ConsensusLeanTest.Layers.Modules.Level.Nodes
 public import ConsensusLeanTest.Layers.Modules.Level.NodesGlue
 public import ConsensusLeanTest.Layers.Modules.Level.NodesObligations
