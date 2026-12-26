@@ -30,9 +30,10 @@ variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V} (S : Setup)
   (rho : Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
 
 /-- **A healthy run with leaders**, with the premises of `TodayRenews`: the run is healthy from
-`gst` on, and in every `X` slots in a row an honest validator leads, from the time when readers are
-ready until the heal point, which the run reaches. Slot `s₀` is the first that starts when readers
-are ready. -/
+`gst` on. In every `X` slots in a row there is one for which every key that is selected to propose
+is honest and ready, and still honest a delay later. This holds from the time when readers are ready
+until the heal point, which the run reaches. Slot `s₀` is the first that starts when readers are
+ready. -/
 structure LedRun (A : ContractAssumptions S) (X : (goldilocksAdvert A).Idx) (gst : Time)
     (s₀ : Nat) : Prop where
   healthy : Healthy (shapeLeaders S) (goldilocksAdvert A) rho gst
@@ -77,8 +78,10 @@ def FewOffend : Prop := ∀ [Ordered S rho hn] (A : ContractAssumptions S) (gst 
 which on it is safe and live, and all slots that the run reaches are good. No premise speaks of good
 slots, locks or heights.
 
-`Live` is about slots with a sole honest leader. It is not said here that such a slot comes: `LedOn`
-gives an honest leader in every `X` slots, and that it is the only one is not stated. -/
+**Narrower than today's certified statement:** `Clean` leaves out the healthy runs with optimistic
+confirmation on, which the certified statement covers. And `Live` is about proposals, not yet about
+transactions: it says that the block of a sole honest leader gets confirmed. That such leaders come,
+and with them the transactions of users, is `EngineLive` in `TodayRunRecoveryLive`. -/
 def EngineRecovers : Prop := ∀ (A : ContractAssumptions S) (X : (goldilocksAdvert A).Idx)
   (gst W : Time) (s₀ : Nat), Clean S rho → 4 * E.ΔAC ≤ W → LedRun S rho A X gst s₀ →
     ∃ _ : Ordered S rho hn, let r := healthyRun S rho hn A W

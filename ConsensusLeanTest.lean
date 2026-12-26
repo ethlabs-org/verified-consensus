@@ -346,6 +346,8 @@ public import ConsensusLeanTest.Layers.Slots.TodayRunOrder
 public import ConsensusLeanTest.Layers.Slots.TodayRunOutput
 public import ConsensusLeanTest.Layers.Slots.TodayRunReads
 public import ConsensusLeanTest.Layers.Slots.TodayRunRecovery
+public import ConsensusLeanTest.Layers.Slots.TodayRunRecoveryLive
+public import ConsensusLeanTest.Layers.Slots.TodayRunRecoveryLiveProof
 public import ConsensusLeanTest.Layers.Slots.TodayRunRecoveryProof
 public import ConsensusLeanTest.Layers.Slots.TodayRunResults
 public import ConsensusLeanTest.Layers.Slots.TodayRunSeen

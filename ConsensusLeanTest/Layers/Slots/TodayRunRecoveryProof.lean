@@ -440,13 +440,16 @@ theorem engineRenews : EngineRenews S rho hn := fun _ _ _ _ _ hc hW h =>
   let ⟨H, a, _, h⟩ := renews hc hW h
   ⟨H, a, h⟩
 
-/-- **A healthy run of today's engine recovers in time.** -/
-theorem engineRecovers : EngineRecovers S rho hn := by
-  intro A X gst W s₀ hc hW h
+/-- **A healthy run of today's engine recovers in time**, in a slot that is not before `s₀`. -/
+theorem recovers_from {A : ContractAssumptions S} {X : (goldilocksAdvert A).Idx} {gst W : Time}
+    {s₀ : Nat} (hc : Clean S rho) (hW : 4 * E.ΔAC ≤ W) (h : LedRun S rho A X gst s₀) :
+    ∃ _ : Ordered S rho hn, let r := healthyRun S rho hn A W
+      ∃ a ≥ s₀, InTime S rho A X gst s₀ a ∧ r.Recovered a ∧
+        ∀ s ≥ a, time E (4 * s + 6) ≤ rho.horizon → r.outcome.good s := by
   obtain ⟨o, hv, hf, -⟩ := engineRuns (S := S) (rho := rho) (hn := hn) _ W 0 hc hW (.inl le_rfl)
   obtain ⟨H, a, hs, ha, hren⟩ := renews (hn := hn) hc hW h
   obtain ⟨h1, h2⟩ := fewOffend A gst W hc h.healthy
-  refine ⟨o, a, ha, TodayCalls.recovers _ _ _ s₀ H a (params (E := E) S hn).two_le_k
+  refine ⟨o, a, hs, ha, TodayCalls.recovers _ _ _ s₀ H a (params (E := E) S hn).two_le_k
     (params (E := E) S hn).two_le_c hv hf h2 ?_ h1 hren,
       fun s hs' hz => healthyGood A X gst W s₀ hc hW h s (hs.trans hs') hz⟩
   rintro s x (hx | hx)
@@ -455,6 +458,11 @@ theorem engineRecovers : EngineRecovers S rho hn := by
     unfold World.others at hx
     rw [ite_eq_left (show World.back (today S rho _ W 0) ≤ 0 from le_rfl)] at hx
     exact (Finset.mem_inter.1 hx).2
+
+/-- **A healthy run of today's engine recovers in time.** -/
+theorem engineRecovers : EngineRecovers S rho hn := fun _ _ _ _ _ hc hW h =>
+  let ⟨o, a, _, h⟩ := recovers_from hc hW h
+  ⟨o, a, h⟩
 
 end Consensus.Layers.Slots.TodayRun
 

@@ -57,6 +57,12 @@ The reset comes from `Generic.exists_reset_within`. Its premises, in words:
 
 `HealthyRun.healedSafe` has the same premises 1 to 3, so the paper level asks for nothing that today does not.
 
+## What users get from it
+
+`EngineLive` (`Slots/TodayRunRecoveryLive`, proved): after recovery, what users gave to awake honest nodes by the start of
+slot `s` is on the chain of a block that every awake node confirms from the count of slot `s + X` on, so within `4X + 10`
+delays. This is about what nodes confirm. What they show in between is not covered yet.
+
 ## How long it takes
 
 With `k` the lock window and `X` the gap between leaders, `todayRenews` gives
