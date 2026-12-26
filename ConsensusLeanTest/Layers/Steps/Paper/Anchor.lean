@@ -90,7 +90,8 @@ theorem good {s : Nat} (h : r.Good s) : (ofPaper r).Good (goldilocks V B k) s wh
   majority := h.majority
 
 omit [OrderBot B] in
-theorem settled {g s : Nat} (h : r.Settled k g s) : (ofPaper r).Settled (goldilocks V B k) k g s :=
+theorem settled {g s : Nat} (h : r.Settled k g s) :
+    ((ofPaper r).outcome (goldilocks V B k)).Settled k g s :=
   ⟨fun i hi => good (h.1 i hi), h.2⟩
 
 /-- **The claims here give the earlier claims.** -/

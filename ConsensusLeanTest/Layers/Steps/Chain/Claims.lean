@@ -1,0 +1,82 @@
+module
+public import ConsensusLeanTest.Layers.Steps.Chain.Votes
+
+@[expose] public section
+
+/-! # What is claimed of an available chain
+
+The claims speak of the outcome of a run: who voted for what, who was awake, what each node
+confirmed, and which slots were good. They do not depend on how nodes work, so every level states
+them with the same words.
+
+They use two numbers. After `k` results in a row that extend a block, a node is locked on it, and
+the lock binds until `life` slots after the last of these results. -/
+
+namespace Consensus.Layers.Steps.Chain
+
+variable {V B : Type} [PartialOrder B]
+
+/-- The outcome of a run, slot by slot. -/
+structure Outcome (V B : Type) where
+  /-- The network and the committee were good in the slot. -/
+  good : Nat → Prop
+  /-- The honest nodes awake from the start of the slot until it is confirmed. -/
+  awake : Nat → Set V
+  /-- The committee members of the slot that vote as the protocol says. -/
+  voters : Nat → Set V
+  /-- The vote of a voter. -/
+  vote : Nat → V → B
+  /-- The node confirms the block in the slot. -/
+  confirms : V → Nat → B → Prop
+  /-- `onlyLeader s p Q`: slot `s + 1` has one proposer only, `p`, honest and awake, and it proposes
+  `Q`. -/
+  onlyLeader : Nat → V → Proposal V B → Prop
+
+namespace Outcome
+
+variable (o : Outcome V B)
+
+/-- All voters of slot `s` vote for extensions of `C`. The `others` may vote for anything. -/
+def AllVoteFor (s : Nat) (C : B) : Prop := ∀ v ∈ o.voters s, C ≤ o.vote s v
+
+/-- From slot `g` on all slots are good, and slot `s` is late enough: if the run did not start well
+(`g > 0`), locks from before `g` need time to expire. -/
+def Settled (life g s : Nat) : Prop :=
+  (∀ i, g ≤ i → o.good i) ∧ g ≤ s ∧ (g = 0 ∨ g + 2 * life ≤ s + 2)
+
+/-- **Safety from `g` on**: later voters vote for extensions of what a node confirms, every awake
+node confirms it in all later slots, and any two confirmed blocks are on one chain. With `g = 0`
+this is sleepy safety. With `g` the first good slot after an outage it is recovery. -/
+def Safe (life g : Nat) : Prop := ∀ s v C, o.Settled life g s → o.confirms v s C →
+  (∀ s' > s, o.AllVoteFor s' C) ∧ (∀ s' > s, ∀ w ∈ o.awake s', o.confirms w s' C) ∧
+    ∀ s' v' C', o.Settled life g s' → o.confirms v' s' C' → OneChain C C'
+
+/-- **Progress from `g` on**: in a slot whose only proposer is honest and awake, every awake node
+confirms its new block. How often that happens is not part of the model. -/
+def Live (life g : Nat) : Prop := ∀ s p Q, o.Settled life g s → o.onlyLeader s p Q →
+  ∀ v ∈ o.awake (s + 1), o.confirms v (s + 1) Q.block
+
+/-- **An outage** in the slots strictly between `m` and `e`, fewer than `life` in number. All other
+slots are good, and since `m` is, the proposal of slot `m + 1` still arrives. Whoever counts as a
+voter from slot `m + 1` to slot `e` was awake in the slots `m - k` to `m`, and so holds the locks.
+Other honest members that vote then count among `others`. -/
+structure Outage (k life m e : Nat) : Prop where
+  before : ∀ i ≤ m, o.good i
+  after : ∀ i, e ≤ i → o.good i
+  short : m < e ∧ e ≤ m + life
+  stayed : ∀ s, m < s → s ≤ e → ∀ v ∈ o.voters s, ∀ i, m ≤ i + k → i ≤ m → v ∈ o.awake i
+
+/-- **The output survives an outage.** Let a node confirm `C` at least `k + 1` slots before it. Then
+later voters vote for extensions of `C`, also during the outage. From slot `e` on, every awake node
+confirms `C` in every slot. And during the outage, a node that was awake before it confirms nothing
+that conflicts with `C`. -/
+def Survives (k life : Nat) : Prop :=
+  ∀ m e v s C, o.Outage k life m e → s + k + 1 ≤ m → o.confirms v s C →
+    (∀ s' > s, o.AllVoteFor s' C) ∧ (∀ s' ≥ e, ∀ w ∈ o.awake s', o.confirms w s' C) ∧
+      ∀ w, (∀ i, m ≤ i + k → i ≤ m → w ∈ o.awake i) → ∀ s', m < s' → s' < e →
+        ∀ D, o.confirms w s' D → OneChain C D
+
+end Outcome
+
+end Consensus.Layers.Steps.Chain
+end

@@ -22,6 +22,39 @@ text = ["ConsensusLeanTest.Layers.Steps.Neutral.Simplex"]
 name = "longest-chain"
 text = ["ConsensusLeanTest.Layers.Steps.Neutral.LongestChain"]
 
+[[level]]
+name = "paper"  # G1
+text = ["ConsensusLeanTest.Layers.Steps.Paper.Level"]
+obligations = ["ConsensusLeanTest.Layers.Steps.Paper.Obligations", "ConsensusLeanTest.Layers.Steps.Chain.Obligations"]
+proof = ["ConsensusLeanTest.Layers.Steps.Chain.Glue", "ConsensusLeanTest.Layers.Steps.Chain.ProblemGlue", "ConsensusLeanTest.Layers.Steps.Paper.Glue"]
+
+[[level]]
+name = "node"  # G2, on top of the obligations of G1
+text = ["ConsensusLeanTest.Layers.Steps.Node.Level"]
+obligations = ["ConsensusLeanTest.Layers.Steps.Node.Obligations"]
+proof = ["ConsensusLeanTest.Layers.Steps.Chain.Outcomes", "ConsensusLeanTest.Layers.Steps.Node.Glue"]
+
+[[level]]
+name = "finality"  # G3, on top of G1
+text = ["ConsensusLeanTest.Layers.Steps.Finality.Level"]
+obligations = ["ConsensusLeanTest.Layers.Steps.Finality.Obligations"]
+proof = ["ConsensusLeanTest.Layers.Steps.Finality.Glue"]
+features = ["finality"]
+
+[[level]]
+name = "epbs"  # G4, with the chain and the slow locks of G1
+text = ["ConsensusLeanTest.Layers.Steps.Epbs.Level"]
+obligations = ["ConsensusLeanTest.Layers.Steps.Epbs.Obligations"]
+proof = ["ConsensusLeanTest.Layers.Steps.Epbs.Glue"]
+features = ["epbs"]
+
+[[level]]
+name = "validator-set"  # G5, with ConflictShows of G3
+text = ["ConsensusLeanTest.Layers.Steps.ValidatorSet.Level"]
+obligations = ["ConsensusLeanTest.Layers.Steps.ValidatorSet.Obligations"]
+proof = ["ConsensusLeanTest.Layers.Steps.ValidatorSet.Glue"]
+features = ["finality", "validator-set"]
+
 [[detail]]
 level = "generic"
 modules = ["ConsensusLeanTest.Layers.Steps.Generic.Model"]
@@ -30,8 +63,18 @@ modules = ["ConsensusLeanTest.Layers.Steps.Generic.Model"]
 level = "generic-changing"
 modules = ["ConsensusLeanTest.Layers.Steps.Generic.ModelChanging"]
 
-[[level]]
-name = "paper"              # G1
-text = ["ConsensusLeanTest.Layers.Steps.Paper.Level"]
-obligations = ["ConsensusLeanTest.Layers.Steps.Paper.Obligations", "ConsensusLeanTest.Layers.Steps.Chain.Obligations"]
-proof = ["ConsensusLeanTest.Layers.Steps.Chain.Glue", "ConsensusLeanTest.Layers.Steps.Paper.Glue"]
+[[feature]]
+name = "finality"
+modules = ["ConsensusLeanTest.Layers.Steps.Finality.Gadget", "ConsensusLeanTest.Layers.Steps.Finality.Level"]
+
+[[feature]]
+name = "epbs"
+modules = ["ConsensusLeanTest.Layers.Steps.Epbs.Blocks", "ConsensusLeanTest.Layers.Steps.Epbs.Level"]
+
+[[feature]]
+name = "validator-set"
+modules = ["ConsensusLeanTest.Layers.Steps.ValidatorSet.Level", "ConsensusLeanTest.Layers.Steps.Chain.Weight"]
+
+[[detail]]
+level = "node"
+modules = ["ConsensusLeanTest.Layers.Steps.Node.Machine", "ConsensusLeanTest.Layers.Steps.Node.Network", "ConsensusLeanTest.Layers.Steps.Node.SlowLocks"]

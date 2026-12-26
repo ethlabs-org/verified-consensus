@@ -55,25 +55,27 @@ variable (r : Run V B) (P : Parts V B)
 /-- **What counting gives on a run.** All other proofs use these four facts and no numbers. -/
 structure Counted : Prop where
   /-- Two majorities in one set of votes are on one chain. -/
-  one : ∀ s S C D, P.Majority s S S C → P.Majority s S S D → OneChain C D
+  one : ∀ s S (C D : B), Majority P.size s S S C → Majority P.size s S S D → OneChain C D
   /-- In a good slot, a block that all voters support has a majority in every later view. -/
-  all : ∀ s C, r.Good P s → r.AllVoteFor s C → ∀ v ∈ r.awake s, ∀ w d S,
-    r.seen v s 2 ⊆ S → S ⊆ r.seen w s d → P.Majority s S S C
+  all : ∀ s C, r.Good P s → (r.outcome P).AllVoteFor s C → ∀ v ∈ r.awake s, ∀ w d S,
+    r.seen v s 2 ⊆ S → S ⊆ r.seen w s d → Majority P.size s S S C
   /-- In a good slot, such a block is in every result. -/
-  found : ∀ s C, r.Good P s → r.AllVoteFor s C → ∀ v ∈ r.awake s, ∃ R, r.result v s = some R ∧ C ≤ R
+  found : ∀ s C, r.Good P s → (r.outcome P).AllVoteFor s C → ∀ v ∈ r.awake s,
+    ∃ R, r.result v s = some R ∧ C ≤ R
   /-- In a good slot, what one node found has a majority for every voter of the next slot. -/
   passed : ∀ s v R C, r.Good P s → r.result v s = some R → C ≤ R → ∀ w ∈ r.awake s,
-    P.Majority s (r.view P w s) (r.view P w s) C
+    Majority P.size s (r.view P w s) (r.view P w s) C
 
 /-- **Fourth contract, for outages, on one run.** A lock that was written in slot `j` during or
 after an outage cannot conflict with what all voters voted for in some slot from `m` to `j`. -/
-def Backed (k life : Nat) : Prop := ∀ m e, r.Outage P k life m e → ∀ v s, ∀ X ∈ r.locks P v s,
-  ∃ j, j + 2 ≤ s ∧ s ≤ j + life ∧ (∃ R, r.result v j = some R ∧ X ≤ R) ∧
-    (m < j → ∃ i, m ≤ i ∧ i ≤ j ∧ ∀ C, r.AllVoteFor i C → OneChain C X)
+def Backed (k life : Nat) : Prop := ∀ m e, (r.outcome P).Outage k life m e →
+  ∀ v s, ∀ X ∈ r.locks P v s, ∃ j, j + 2 ≤ s ∧ s ≤ j + life ∧ (∃ R, r.result v j = some R ∧ X ≤ R) ∧
+    (m < j → ∃ i, m ≤ i ∧ i ≤ j ∧ ∀ C, (r.outcome P).AllVoteFor i C → OneChain C X)
 
 /-- `Live`, for the slots in which voters go along with a proposer that has their head. -/
-def LiveIfSmooth (life g : Nat) : Prop := ∀ s p Q, r.Settled P life g s → r.OnlyLeader s p Q →
-  P.ballot.Smooth (s + 1) → ∀ v ∈ r.awake (s + 1), r.Confirms P v (s + 1) Q.block
+def LiveIfSmooth (life g : Nat) : Prop :=
+  ∀ s p Q, (r.outcome P).Settled life g s → r.OnlyLeader s p Q → P.ballot.Smooth (s + 1) →
+    ∀ v ∈ r.awake (s + 1), r.Confirms P v (s + 1) Q.block
 
 end Run
 

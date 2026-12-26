@@ -19,17 +19,20 @@ def HeadsExist : Prop := ∀ (V B : Type) [Finite V] [PartialOrder B] [OrderBot 
 /-- **From a good start** the chain is safe and live. -/
 def StartWorks : Prop := ∀ (V B : Type) [Finite V] [PartialOrder B] [OrderBot B] (P : Parts V B)
   (r : Run V B) (life : Nat), r.Counted P → Locking P.locks life → Balloting P.ballot →
-    r.Follows P → r.Safe P life 0 ∧ r.LiveIfSmooth P life 0
+    r.Follows P →
+      (r.outcome P).Safe life 0 ∧ r.LiveIfSmooth P life 0
 
 /-- **After a disturbance** it is safe and live again, once old locks have expired. -/
 def RecoveryWorks : Prop := ∀ (V B : Type) [Finite V] [PartialOrder B] [OrderBot B] (P : Parts V B)
   (r : Run V B) (life : Nat), r.Counted P → Locking P.locks life → Rooted P.locks life →
-    Balloting P.ballot → r.Follows P → ∀ g, r.Safe P life g ∧ r.LiveIfSmooth P life g
+    Balloting P.ballot → r.Follows P →
+      ∀ g, (r.outcome P).Safe life g ∧ r.LiveIfSmooth P life g
 
 /-- **Through an outage** the output survives. -/
 def OutageWorks : Prop := ∀ (V B : Type) [Finite V] [PartialOrder B] [OrderBot B] (P : Parts V B)
   (r : Run V B) (k life : Nat), life ≤ k → r.Counted P → Locking P.locks life →
-    Arms P.locks k life → r.Backed P k life → Balloting P.ballot → r.Follows P → r.Survives P k life
+    Arms P.locks k life → r.Backed P k life → Balloting P.ballot → r.Follows P →
+      (r.outcome P).Survives k life
 
 end Consensus.Layers.Steps.Chain
 end

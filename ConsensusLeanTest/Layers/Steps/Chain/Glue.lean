@@ -1,5 +1,6 @@
 module
 public import ConsensusLeanTest.Layers.Steps.Chain.Obligations
+public import ConsensusLeanTest.Layers.Steps.Chain.ProblemGlue
 
 public section
 
@@ -21,7 +22,7 @@ variable {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {P : Parts V B} {
 /-- Heads, and safety and progress from a good start. -/
 theorem ChainWorks.fromStart (h : ChainWorks) (hc : Counts P.size) (hl : Locking P.locks life)
     (hb : Balloting P.ballot) (hs : ∀ s, P.ballot.Smooth s) (hr : r.Follows P) :
-    r.HasHeads P ∧ r.Safe P life 0 ∧ r.Live P life 0 :=
+    r.HasHeads P ∧ (r.outcome P).Safe life 0 ∧ (r.outcome P).Live life 0 :=
   have c := h.counting V B P r hc hr
   have ⟨h1, h2⟩ := h.start V B P r life c hl hb hr
   ⟨h.heads V B P r life hc c hl hr, h1, fun s p Q h3 h4 => h2 s p Q h3 h4 (hs _)⟩
@@ -29,15 +30,28 @@ theorem ChainWorks.fromStart (h : ChainWorks) (hc : Counts P.size) (hl : Locking
 /-- Safety and progress after a disturbance. -/
 theorem ChainWorks.again (h : ChainWorks) (hc : Counts P.size) (hl : Locking P.locks life)
     (ho : Rooted P.locks life) (hb : Balloting P.ballot) (hs : ∀ s, P.ballot.Smooth s)
-    (hr : r.Follows P) : (∀ g, r.Safe P life g) ∧ ∀ g, r.Live P life g :=
+    (hr : r.Follows P) : (∀ g, (r.outcome P).Safe life g) ∧ ∀ g, (r.outcome P).Live life g :=
   have h := h.recovery V B P r life (h.counting V B P r hc hr) hl ho hb hr
   ⟨fun g => (h g).1, fun g s p Q h3 h4 => (h g).2 s p Q h3 h4 (hs _)⟩
 
 /-- The output survives an outage. -/
 theorem ChainWorks.through (h : ChainWorks) (hk : life ≤ k) (hc : Counts P.size)
     (hl : Locking P.locks life) (ha : Arms P.locks k life) (hB : r.Backed P k life)
-    (hb : Balloting P.ballot) (hr : r.Follows P) : r.Survives P k life :=
+    (hb : Balloting P.ballot) (hr : r.Follows P) : (r.outcome P).Survives k life :=
   h.outage V B P r k life hk (h.counting V B P r hc hr) hl ha hB hb hr
+
+omit [Finite V] in
+/-- The two plain facts that the generic problem needs besides the claims. -/
+theorem Run.plain (hc : Counts P.size) (hr : r.Follows P) : Plain (r.outcome P) where
+  closed := fun v s C D ⟨⟨R, hR, hC⟩, hX⟩ hD => ⟨⟨R, hR, hD.trans hC⟩, fun X hx =>
+    (hX X hx).elim (fun h => Or.inl (hD.trans h)) fun h => hr.tree _ _ _ hD h⟩
+  someone s hs := by
+    obtain ⟨v, hv⟩ : (r.voters (s + 1)).Nonempty := by
+      by_contra hn
+      have h : P.size (s + 1) (r.others (s + 1)) < P.size (s + 1) (r.voters (s + 1)) := hs.majority
+      rw [Set.not_nonempty_iff_eq_empty.1 hn, hc.empty] at h
+      omega
+    exact ⟨v, hr.joined s hv⟩
 
 end Consensus.Layers.Steps.Chain
 end
