@@ -36,17 +36,17 @@ is `honestKeysAt` (the keys uncompromised at each time).
 namespace Consensus.Goldilocks.Obligations.Growing
 open AsChainShape Simulation
 open Blocks Shape
-variable {S : Setup} {A : ContractAssumptions S} {V : Type} [Fintype V] [DecidableEq V]
+variable {S : Setup} {L : Contract ProgressReq} {V : Type} [Fintype V] [DecidableEq V]
 
 /-- A call of the trace is at or before the engine horizon. -/
-theorem OutageQueryAt.call_le_horizon (Q : OutageQueryAt S A V) {y : Fin (Fintype.card V)}
+theorem OutageQueryAt.call_le_horizon (Q : OutageQueryAt S L V) {y : Fin (Fintype.card V)}
     {j : Nat} (hj : Q.trace.IsCall y j) : Q.trace.time j ≤ Q.run.2.horizon := by
   obtain ⟨l, hl⟩ := hj
   exact simTraceAt_labelled_time_le S Q.run.2 Q.hn Q.valid (by rw [hl.2]; simp)
 
 /-- **Pre-outage service through the start**, saturating at the finite engine horizon: only
 labelled recipient cuts require service. -/
-theorem outage_pre_service_at (Q : OutageQueryAt S A V) :
+theorem outage_pre_service_at (Q : OutageQueryAt S L V) :
     Compose.Growing.SleepyServiceBefore Q.trace Q.keys Q.params.Δ Q.start := by
   let b := min Q.start Q.run.2.horizon
   have h0 : Q.run.2.log.SyncUntil Q.run.2.point Q.start :=
@@ -70,11 +70,11 @@ theorem outage_pre_service_at (Q : OutageQueryAt S A V) :
 
 /-- PSync from the outage's stop on the engine log. -/
 private theorem outage_psync_at
-    (Q : OutageQueryAt S A V) : Q.run.2.log.PSync Q.run.2.point Q.stop :=
+    (Q : OutageQueryAt S L V) : Q.run.2.log.PSync Q.run.2.point Q.stop :=
   (Model.sysOf_delivers_iff _ _ _).mp Q.outage.net.2
 
 /-- Post-stop service on the query's canonical node trace. -/
-theorem outage_postStopService_at (Q : OutageQueryAt S A V) :
+theorem outage_postStopService_at (Q : OutageQueryAt S L V) :
     Generic.PostStopService Q.trace Q.keys Q.stop :=
   postStopService_of_psync_at S Q.run.2 Q.hn Q.valid
     (noCollRun_simTraceAt S Q.run.2 Q.hn Q.valid Q.noCollision) (outage_psync_at Q)

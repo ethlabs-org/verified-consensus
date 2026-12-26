@@ -70,7 +70,7 @@ theorem confirmedQuery_applies {V : Type} [Fintype V] [DecidableEq V]
     (hb : t + ((K (Ss S) (As S A)).params.latency cap idx : Time) * r.1.ΔAC ≤ r.2.horizon)
     (hr : ∃ v, r.2.point.Ready ((Sys (goldilocks (Ss S)) V).cDur (K (Ss S) (As S A)) r) v
       (t + ((K (Ss S) (As S A)).params.latency cap idx : Time) * r.1.ΔAC)) :
-    ∃ Q : ConfirmedQueryAt (Ss S) (As S A) V, Q.run = r ∧ Q.cap = cap ∧ Q.index = idx ∧
+    ∃ Q : ConfirmedQueryAt (Ss S) (K (Ss S) (As S A)) V, Q.run = r ∧ Q.cap = cap ∧ Q.index = idx ∧
       Q.gst = gst ∧ Q.query = t :=
   ⟨⟨r, hn, cap, hcap, idx, gst, t, hv, hc, hb, hr⟩,
     rfl, rfl, rfl, rfl, rfl⟩
@@ -96,7 +96,8 @@ theorem outageQuery_applies {V : Type} [Fintype V] [DecidableEq V]
     (hc : ¬ r.2.HashCollision)
     (ho : (Sys (goldilocks (Ss S)) V).Outage
       (shapeProgress (goldilocks (Ss S)) V).toExternal (K (Ss S) (As S A)) T b₀ b₁ r) :
-    ∃ Q : OutageQueryAt (Ss S) (As S A) V, Q.run = r ∧ Q.T = T ∧ Q.start = b₀ ∧ Q.stop = b₁ :=
+    ∃ Q : OutageQueryAt (Ss S) (K (Ss S) (As S A)) V, Q.run = r ∧ Q.T = T ∧ Q.start = b₀ ∧
+      Q.stop = b₁ :=
   ⟨⟨r, hn, T, b₀, b₁, hv, hc, ho⟩, rfl, rfl, rfl, rfl⟩
 
 /-! ## The two-validator healthy run at `K (Ss S) (As S A)` -/
@@ -165,7 +166,8 @@ theorem healthyPreparation_fit [S.Stock] (H : Time) (hH : 0 ≤ H) :
 with horizon `healT + latency·Δ`, `.available`, index 1, GST 0, query time `healT` (the heal
 point). -/
 theorem confirmedQuery_healthy :
-    ∃ Q : ConfirmedQueryAt (Ss S) (As S A) (Fin 2), Q.run.1 = (point (horizonT S A)).env ∧
+    ∃ Q : ConfirmedQueryAt (Ss S) (K (Ss S) (As S A)) (Fin 2),
+      Q.run.1 = (point (horizonT S A)).env ∧
       Q.run.2.point = point (horizonT S A) ∧ Q.run.2.sel = sel S (horizonT S A) ∧
       Q.cap = .available ∧ Q.index
         = ⟨1, (As S A).deepAdmits_one⟩ ∧ Q.gst = 0 ∧ Q.query = healT S A ∧
@@ -176,7 +178,7 @@ theorem confirmedQuery_healthy :
     healthy_run_K S A (horizonT S A) (horizonT_nonneg S A)
   subst hE
   have hhor : rho.horizon = horizonT S A := congrArg EnvPoint.horizon hp
-  let Q : ConfirmedQueryAt (Ss S) (As S A) (Fin 2) := ⟨⟨_, rho⟩, one_le_card, .available,
+  let Q : ConfirmedQueryAt (Ss S) (K (Ss S) (As S A)) (Fin 2) := ⟨⟨_, rho⟩, one_le_card, .available,
     Or.inl rfl, ⟨1, (As S A).deepAdmits_one⟩, 0, healT S A, hv, hc,
     by rw [hhor]; change healT S A + _ * 2 ≤ horizonT S A; exact le_rfl,
     ⟨0, by change rho.point.Ready _ _ _; rw [hp]; exact point_ready _ _ _ _⟩⟩
@@ -186,8 +188,8 @@ theorem confirmedQuery_healthy :
 proposer with its duty in the window after the query, still honest through its hold). The
 readiness start is the Healthy `ready`, before the query by the reset fit. -/
 theorem confirmedQuery_producer [S.Stock] :
-    ∃ Q : ConfirmedQueryAt (Ss S) (As S A) (Fin 2),
-      Nonempty (ConfirmedProducerSlotAt (Ss S) (As S A) (Fin 2) Q) := by
+    ∃ Q : ConfirmedQueryAt (Ss S) (K (Ss S) (As S A)) (Fin 2),
+      Nonempty (ConfirmedProducerSlotAt (Ss S) (K (Ss S) (As S A)) (Fin 2) Q) := by
   obtain ⟨Q, hE, hp, hs, hc, hi, hg, hq, hh⟩ := confirmedQuery_healthy S A
   obtain ⟨P, hPr, -, hPi, hPg, -⟩ := healthyPreparationQuery_applies S A Q.run Q.hn .available
     (Or.inl rfl) ⟨1, (As S A).deepAdmits_one⟩ 0 Q.valid Q.noCollision hh
@@ -214,7 +216,7 @@ theorem confirmedQuery_producer [S.Stock] :
       change (0 : Time) ≤ ((K (Ss S) (As S A)).params.catchUp : Time) * Q.run.1.ΔAC
       have := Q.run.1.ΔAC_pos; positivity
     simp only [max_self]; linarith
-  refine ⟨Q, confirmed_query_slot_at (Ss S) (As S A) (Fin 2) Q
+  refine ⟨Q, confirmed_query_slot_at (Ss S) _ (Fin 2) (sleepyNumbers _ _) Q
     (ready := (Sys (goldilocks (Ss S)) (Fin 2)).ready (K (Ss S) (As S A)) 0 Q.run) ?_ ?_⟩
   · rw [hc, hi]; exact healthy_run_prog S A hp hs _ _
   · rw [max_eq_left h0, hq, ← hheal, ← hready]; exact hlt
@@ -232,7 +234,7 @@ theorem no_confirmedQuery_short :
         ⟨1, (As S A).deepAdmits_one⟩
         ((Sys (goldilocks (Ss S)) (Fin 2)).ready (K (Ss S) (As S A)) 0 r)
         r.2.horizon r ∧
-      ∀ Q : ConfirmedQueryAt (Ss S) (As S A) (Fin 2), Q.run = r → Q.cap = .available →
+      ∀ Q : ConfirmedQueryAt (Ss S) (K (Ss S) (As S A)) (Fin 2), Q.run = r → Q.cap = .available →
         Q.index = ⟨1, (As S A).deepAdmits_one⟩ → healT S A ≤ Q.query → False := by
   have hH : 0 ≤ healT S A := by positivity
   obtain ⟨⟨E, rho⟩, hE, hp, hs, hv, hc, hh⟩ := healthy_run_K S A (healT S A) hH
@@ -256,7 +258,7 @@ theorem healthyPreparationQuery_not_final {V : Type} [Fintype V] [DecidableEq V]
 /-- (a) An `OutageQueryAt` at `K (Ss S) (As S A)`: the outage witness of
 `Shape.regimes_realizable` for the obligations contract on five validators, at `Δ = 2`,
 armed at `T ≥ 0`. -/
-theorem outageQuery_witness : ∃ Q : OutageQueryAt (Ss S) (As S A) (Fin 5), 0 ≤ Q.T := by
+theorem outageQuery_witness : ∃ Q : OutageQueryAt (Ss S) (K (Ss S) (As S A)) (Fin 5), 0 ≤ Q.T := by
   obtain ⟨r, T, b₀, b₁, ⟨⟨hv, hc, -, -, -⟩, -⟩, ho, -, -⟩ :=
     (Shape.regimes_realizable (goldilocks (Ss S)) (K (Ss S) (As S A))
       (meetsObligations_admissible (Ss S) (As S A))
@@ -270,7 +272,7 @@ theorem outageQuery_witness : ∃ Q : OutageQueryAt (Ss S) (As S A) (Fin 5), 0 �
 
 /-- The lag `4k + 6` of an outage query is the node lag `(4k + 6)Δ`. -/
 theorem outageQuery_node_lag {V : Type} [Fintype V] [DecidableEq V]
-    (Q : OutageQueryAt (Ss S) (As S A) V) :
+    (Q : OutageQueryAt (Ss S) (K (Ss S) (As S A)) V) :
     Q.T + (4 * Q.params.k + 6) * Q.params.Δ ≤ Q.start := by
   obtain ⟨⟨-, hlag, -, -⟩, -⟩ := Q.outage
   change Q.T + ((4 * S.k + 6 : Nat) : Int) * Q.run.1.ΔAC ≤ Q.start at hlag
@@ -279,7 +281,7 @@ theorem outageQuery_node_lag {V : Type} [Fintype V] [DecidableEq V]
   linarith
 
 /-- (a) Non-vacuous: `outageQuery_node_lag` on that query, `T + (4k + 6)Δ ≤ b₀`. -/
-theorem outageQuery_lag : ∃ Q : OutageQueryAt (Ss S) (As S A) (Fin 5),
+theorem outageQuery_lag : ∃ Q : OutageQueryAt (Ss S) (K (Ss S) (As S A)) (Fin 5),
     Q.T + (4 * Q.params.k + 6) * Q.params.Δ ≤ Q.start := by
   obtain ⟨Q, -⟩ := outageQuery_witness S A
   exact ⟨Q, outageQuery_node_lag S A Q⟩
@@ -287,7 +289,7 @@ theorem outageQuery_lag : ∃ Q : OutageQueryAt (Ss S) (As S A) (Fin 5),
 /-- (r) No outage query starts before the arming lag: every `OutageQueryAt` has
 `(4k + 6)Δ ≤ b₀` (`T ≥ 0`), so a run whose outage starts earlier is the run of none. -/
 theorem outageQuery_start_ge {V : Type} [Fintype V] [DecidableEq V]
-    (Q : OutageQueryAt (Ss S) (As S A) V) :
+    (Q : OutageQueryAt (Ss S) (K (Ss S) (As S A)) V) :
     (4 * Q.params.k + 6) * Q.params.Δ ≤ Q.start := by
   have h := outageQuery_node_lag S A Q
   have hT : 0 ≤ Q.T := Q.outage.1.1

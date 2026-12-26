@@ -72,21 +72,24 @@ def AdmissibleProposal (M : RunMap rho payload) (K : Contract ProgressReq)
     rho.point.Ready ((Sys F V).cDur K ⟨E, rho⟩)
       (M.validator B.proposer) (M.trace.time k)
 
-/-- Same-query production from `sleepy_query_producer_at`, from the start
-and from a heal point. Advertised readiness is retained jointly with the
-selected proposal; arbitrary locally ready proposals need not be admissible.
-Collision freedom is used only in the collision-excused liveness reductions. -/
+/-- Same-query production from `sleepy_query_producer_at`, from the start of the run. Advertised
+readiness is retained jointly with the selected proposal; arbitrary locally ready proposals need not
+be admissible. Collision freedom is used only in the collision-excused liveness reductions. -/
+def SleepyProposalWitness (M : RunMap rho payload) (K : Contract ProgressReq)
+    {fgHold : Time} (C : ACCorrectLocal A M.signer fgHold) : Prop :=
+  rho.ExecutionValid → ¬ rho.HashCollision → ∀ cap idx t,
+  (cap = .available ∨ cap = .stable) →
+  (Sys F V).prog (shapeProgress F V) K cap idx 0 rho.horizon ⟨E, rho⟩ →
+  0 ≤ t → t + (K.params.latency cap idx : Time) * E.ΔAC ≤ rho.horizon →
+  (∃ v, rho.point.Ready ((Sys F V).cDur K ⟨E, rho⟩) v
+    (t + (K.params.latency cap idx : Time) * E.ΔAC)) →
+  ∃ B k, t < M.trace.time k ∧ ReadyProposal M.trace M.honest C.catchUp C.hold B k ∧
+    M.trace.time k + C.margin ≤ t + (K.params.latency cap idx : Time) * E.ΔAC ∧
+    AdmissibleProposal M K C B k
+
+/-- `SleepyProposalWitness` from a heal point. -/
 structure ProposalWitnessRefinement (M : RunMap rho payload) (K : Contract ProgressReq)
     {fgHold : Time} (C : ACCorrectLocal A M.signer fgHold) : Prop where
-  sleepy : rho.ExecutionValid → ¬ rho.HashCollision → ∀ cap idx t,
-    (cap = .available ∨ cap = .stable) →
-    (Sys F V).prog (shapeProgress F V) K cap idx 0 rho.horizon ⟨E, rho⟩ →
-    0 ≤ t → t + (K.params.latency cap idx : Time) * E.ΔAC ≤ rho.horizon →
-    (∃ v, rho.point.Ready ((Sys F V).cDur K ⟨E, rho⟩) v
-      (t + (K.params.latency cap idx : Time) * E.ΔAC)) →
-    ∃ B k, t < M.trace.time k ∧ ReadyProposal M.trace M.honest C.catchUp C.hold B k ∧
-      M.trace.time k + C.margin ≤ t + (K.params.latency cap idx : Time) * E.ΔAC ∧
-      AdmissibleProposal M K C B k
   healthy : rho.ExecutionValid → ¬ rho.HashCollision → ∀ cap idx gst t,
     (cap = .available ∨ cap = .stable) →
     (Sys F V).prog (shapeProgress F V) K cap idx ((Sys F V).ready K gst ⟨E, rho⟩)
