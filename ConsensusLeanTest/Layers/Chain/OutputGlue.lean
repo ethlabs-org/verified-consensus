@@ -36,14 +36,14 @@ include h
 theorem stays {v : V} {t t' : Nat} {C : B} (hC : C ≤ d.kept v t) (ht : t ≤ t')
     (hs : slotAt t = slotAt t') (hr : OneChain C (d.root v t')) : C ≤ d.kept v t' := by
   have hroot : d.root v t' ≤ d.kept v t' := root_le_orRoot _ _ _
-  rcases orRoot_cases (d.has v t) (d.root v t) (d.record v (slotAt t)) with ⟨h1, e⟩ | ⟨-, e⟩ <;>
+  rcases orRoot_cases (d.has v t) (d.root v t) (d.record v t) with ⟨h1, e⟩ | ⟨-, e⟩ <;>
     rw [kept, e] at hC
-  · rcases orRoot_cases (d.has v t') (d.root v t') (d.record v (slotAt t')) with ⟨-, e'⟩ | ⟨h2, -⟩
-    · rw [kept, e', ← hs]
+  · rcases orRoot_cases (d.has v t') (d.root v t') (d.record v t') with ⟨-, e'⟩ | ⟨h2, -⟩
+    · rw [kept, e', ← h.same v t t' hs]
       exact hC
     · refine (hr.resolve_right fun h3 => h2 ⟨h.grows v t t' ht ?_, ?_⟩).trans hroot
-      · rw [← hs]; exact h1.1
-      · rw [← hs]; exact h3.trans hC
+      · rw [← h.same v t t' hs]; exact h1.1
+      · rw [← h.same v t t' hs]; exact h3.trans hC
   · exact (hC.trans (h.climbs v t t' ht)).trans hroot
 
 /-- What a node confirmed in its last count is in the record that counts. -/
@@ -125,7 +125,7 @@ theorem safe_of (hh : d.Heads o life g) {first : Nat}
     exact h.counted hn (hh.counts n C hset (all u t C h1 h2 h3 h4 n (by omega) hset) v hv)
       (h.one (h7.1 _ h7.2.1 le_rfl) ha (hh.roots v t' h7))
   refine fun u t C h1 h2 h3 h4 => ⟨fun v t' C' h5 h6 h7 h8 => ?_, fun t' h5 h6 h7 => ?_,
-    later u t C h1 h2 h3 h4⟩
+    fun v t' h5 => later u t C h1 h2 h3 h4 v t' (h.next ▸ h5)⟩
   · rcases le_total (slotAt t) (slotAt t') with a | a
     · exact h.one (h7.1 _ h7.2.1 le_rfl) (all u t C h1 h2 h3 h4 _ a h7)
         (all v t' C' h5 h6 h7 h8 _ le_rfl h7)
@@ -152,9 +152,9 @@ theorem follows (hs : o.Safe life g) {u : V} {j m : Nat} {C : B} (hj : j < m)
 /-- **From a good start the output is safe at all times.** -/
 theorem safe_start (hh : d.Heads o life 0) (hs : o.Safe life 0) : d.Safe o life 0 0 := by
   refine h.safe_of hh fun u t _ _ h3 C hC => ?_
-  rcases orRoot_cases (d.has u t) (d.root u t) (d.record u (slotAt t)) with ⟨-, e⟩ | ⟨-, e⟩ <;>
+  rcases orRoot_cases (d.has u t) (d.root u t) (d.record u t) with ⟨-, e⟩ | ⟨-, e⟩ <;>
     rw [kept, e] at hC
-  · rcases h.stored u (slotAt t) with e | ⟨j, hj, hc⟩
+  · rcases h.stored u t with e | ⟨j, hj, hc⟩
     · exact Or.inl (hC.trans (e.le.trans bot_le))
     · exact Or.inr (follows hs hj ⟨fun i a b => h3.1 i a (by omega), Nat.zero_le j, Or.inl rfl⟩
         (h.closed _ _ _ _ hc hC))
@@ -176,9 +176,9 @@ theorem safe_fresh (hh : d.Heads o life g) (hs : o.Safe life g) {X : B}
     rw [hn]
     refine (hs n u X (set n (by omega) le_rfl) conf).1 n le_rfl (set n (by omega) le_rfl)
   have got := h.counted hn conf (h.one (h3.1 _ h3.2.1 le_rfl) hv (hh.roots u t h3))
-  rcases orRoot_cases (d.has u t) (d.root u t) (d.record u (slotAt t)) with ⟨-, e⟩ | ⟨-, e⟩ <;>
+  rcases orRoot_cases (d.has u t) (d.root u t) (d.record u t) with ⟨-, e⟩ | ⟨-, e⟩ <;>
     rw [kept, e] at hC got
-  · rcases h.stored u (slotAt t) with e | ⟨j, hj, hc⟩
+  · rcases h.stored u t with e | ⟨j, hj, hc⟩
     · exact Or.inl (hC.trans (e.le.trans bot_le))
     · -- so its record was confirmed after the disturbance
       exact Or.inr (follows hs hj (set j (hnew u j (h.closed _ _ _ _ hc got)) (by omega))
@@ -200,22 +200,23 @@ theorem fresh_of_leader {progress : Nat → Prop} (hl : o.Live life g progress) 
 theorem survives (ht : d.Through o k life) (hs : o.Safe life 0) (hv : o.Survives k life) :
     d.Survives o k life := by
   intro m e u t₀ C O h1 h2
+  rw [h.next] at h1
   have short := O.short
   -- the block was confirmed early enough
   obtain h3 | ⟨w, s, h3, h4⟩ : C = ⊥ ∨ ∃ w s, s + k + 1 ≤ m ∧ o.confirms w s C := by
-    rcases orRoot_cases (d.has u t₀) (d.root u t₀) (d.record u (slotAt t₀)) with ⟨-, a⟩ | ⟨-, a⟩ <;>
+    rcases orRoot_cases (d.has u t₀) (d.root u t₀) (d.record u t₀) with ⟨-, a⟩ | ⟨-, a⟩ <;>
       have h2 := h2.1 <;> rw [kept, a] at h2
-    · rcases h.stored u (slotAt t₀) with b | ⟨j, hj, hc⟩
+    · rcases h.stored u t₀ with b | ⟨j, hj, hc⟩
       · exact Or.inl (le_bot_iff.1 (b ▸ h2))
       · exact Or.inr ⟨u, j, by omega, h.closed _ _ _ _ hc h2⟩
     · rcases ht.roots u t₀ with b | ⟨w, j, hj, hc⟩
       · exact Or.inl (le_bot_iff.1 (b ▸ h2))
       · exact Or.inr ⟨w, j, by omega, h.closed _ _ _ _ hc h2⟩
   · subst h3
-    exact ⟨fun v t _ _ _ => ⟨bot_le, bot_le⟩, fun v _ t _ _ D _ => Or.inl bot_le⟩
+    exact ⟨fun v t _ _ _ => ⟨bot_le, bot_le⟩, fun v _ t _ _ _ D _ => Or.inl bot_le⟩
   obtain ⟨-, s2, s3⟩ := hv m e w s C O h3 h4
   refine ⟨fun v t h5 h6 h7 => ⟨?_, ht.voted m e w s C O h3 h4 v t h5 h6 h7⟩,
-    fun v ha t h5 h6 D hD => ?_⟩
+    fun v ha t h5 h6 _ D hD => ?_⟩
   · obtain ⟨n, hn⟩ : ∃ n, slotAt t = n + 1 := ⟨slotAt t - 1, by omega⟩
     have hv : v ∈ o.awake n := by simpa [hn] using h.reader v t h7 (by omega)
     exact h.counted hn (s2 n (by omega) (fun i a b => h6 i a (by omega)) v hv)
@@ -226,9 +227,9 @@ theorem survives (ht : d.Through o k life) (hs : o.Safe life 0) (hv : o.Survives
       ⟨fun j _ b => O.before j (by omega), Nat.zero_le i, Or.inl rfl⟩
     have part : ∀ {E}, OneChain C E → D ≤ E → OneChain C D := fun hc hD =>
       hc.elim (fun a => h.tree _ _ _ a hD) fun a => Or.inr (hD.trans a)
-    rcases orRoot_cases (d.has v t) (d.root v t) (d.record v (slotAt t)) with ⟨-, a⟩ | ⟨-, a⟩ <;>
+    rcases orRoot_cases (d.has v t) (d.root v t) (d.record v t) with ⟨-, a⟩ | ⟨-, a⟩ <;>
       rw [kept, a] at hD
-    · rcases h.stored v (slotAt t) with b | ⟨j, hj, hc⟩
+    · rcases h.stored v t with b | ⟨j, hj, hc⟩
       · exact Or.inr ((hD.trans b.le).trans bot_le)
       · rcases Nat.lt_or_ge j m with c | c
         · exact part ((hs s w C (before s (by omega)) h4).2.2 j v _ (before j c) hc) hD
@@ -275,7 +276,17 @@ theorem Run.display_rules {r : Run V B} {P : Parts V B} (hc : Counts P.size) (hr
     rw [e, hc.empty] at h
     omega
   reader _ _ h := h.2
-  stored := r.record_confirmed P
+  stored v t := by
+    change (if t = 4 * slotAt t + 5 then r.record P v (slotAt t) else r.record P v (slotAt t)) = ⊥ ∨
+      ∃ j < slotAt t, (r.outcome P).confirms v j
+        (if t = 4 * slotAt t + 5 then r.record P v (slotAt t) else r.record P v (slotAt t))
+    rw [ite_self]
+    exact r.record_confirmed P v (slotAt t)
+  same v t t' h := by
+    change (if t = 4 * slotAt t + 5 then r.record P v (slotAt t) else r.record P v (slotAt t)) =
+      if t' = 4 * slotAt t' + 5 then r.record P v (slotAt t') else r.record P v (slotAt t')
+    rw [ite_self, ite_self, h]
+  next := rfl
   grows := hr.stores
   climbs := hr.climbs
   above := above
@@ -287,8 +298,9 @@ theorem Run.display_rules {r : Run V B} {P : Parts V B} (hc : Counts P.size) (hr
       by_contra hv
       exact Option.some_ne_none R (hres.symm.trans (hr.asleep s v hv))
     have e : slotAt (4 * s + 6) = s + 1 := by unfold slotAt; omega
-    change C ≤ orRoot (r.has v (4 * s + 6)) (P.root v (4 * s + 6)) (r.record P v _)
-    rw [e, Run.record, hres]
+    change C ≤ orRoot (r.has v (4 * s + 6)) (P.root v (4 * s + 6)) (if _ then r.record P v _ else
+      r.record P v _)
+    rw [ite_self, e, Run.record, hres]
     dsimp only
     split
     · rename_i h

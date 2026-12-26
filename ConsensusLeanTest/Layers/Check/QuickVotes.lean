@@ -14,7 +14,7 @@ set_option linter.unusedSectionVars false
 
 namespace Consensus.Layers.Optimistic
 
-open Chain Relation
+open Chain Framed Relation
 
 section
 variable {V B : Type} [PartialOrder B] [OrderBot B] {size : Nat → Set V → Nat} {committee : Nat → Set V} {s : Nat}
@@ -152,33 +152,51 @@ theorem twice_others (h : r.Follows P) {S : Votes V B} {s : Nat} (hS : ∀ x X, 
   have hv : x ∉ r.voters s := fun hv => hn ((g.2 hv).trans ((h.genuine w s d' x Y hY).2 hv).symm)
   exact ⟨g.1.resolve_left hv, hv⟩
 
+/-- What the rule says about the votes of one write. -/
+@[expose] def Genuine (r : Run V B) (s : Nat) (w : Write V B) : Prop := w.votes.resolved ⊆ w.votes.all ∧
+  ∀ x X, (x, X) ∈ w.votes.all → (x ∈ r.voters s ∨ x ∈ r.others s) ∧ (x ∈ r.voters s → X = r.vote s x)
+
 /-- One of the voters is behind a block that three quarters back. -/
-theorem quarters_voter (hc : Counts size) (h : r.Follows P) {s v d t C} (hf : 2 * size s (r.others s \ r.voters s) < size s (committee s)) (hC : ThreeQuarters size committee s (r.look v s d t) C) :
-    ∃ x ∈ r.voters s, C ≤ r.vote s x ∧ (x, r.vote s x) ∈ r.seen v s d := by
+theorem quarters_voter (hc : Counts size) {s C} {w : Write V B} (hw : Genuine r s w) (hf : 2 * size s (r.others s \ r.voters s) < size s (committee s)) (hC : ThreeQuarters size committee s w.votes C) :
+    ∃ x ∈ r.voters s, C ≤ r.vote s x ∧ (x, r.vote s x) ∈ w.votes.all := by
   by_contra hn
   push Not at hn
-  have := hc.mono s (backers (r.look v s d t) C ∩ committee s) (r.others s \ r.voters s) fun x ⟨⟨X, hX, hCX⟩, _⟩ => by
-    have g := h.genuine v s d x X hX.1
-    have hv : x ∉ r.voters s := fun hv => hn x hv (g.2 hv ▸ hCX) (g.2 hv ▸ hX.1)
+  have := hc.mono s (backers w.votes C ∩ committee s) (r.others s \ r.voters s) fun x ⟨⟨X, hX, hCX⟩, _⟩ => by
+    have g := hw.2 x X (hw.1 hX)
+    have hv : x ∉ r.voters s := fun hv => hn x hv (g.2 hv ▸ hCX) (g.2 hv ▸ hw.1 hX)
     exact ⟨g.1.resolve_left hv, hv⟩
   unfold ThreeQuarters at hC
   omega
 
+/-- What the test says about each write, whatever locks the node has. -/
+theorem allowed {last : Nat → Set (Lock B) → Nat} {s : Nat} : ∀ {ws : List (Write V B)} {S : Stock B}, S.AllowsAll size committee last s ws → ∀ w ∈ ws, w.limits.root ≤ w.block ∧ ThreeQuarters size committee s w.votes w.block
+  | [], _, _, _, hw => by cases hw
+  | _ :: _, _, h, w, hw => (List.mem_cons.1 hw).elim (fun e => e ▸ ⟨h.1.1, h.1.2.1⟩) (allowed h.2 w)
+
+theorem quick_allowed {last : Nat → Set (Lock B) → Nat} {Φ : V → Nat → Limits B} {Λ : Locks V B} {q : Quick V B} {b : Ballot V B} (R : q.Rule Λ Φ last size committee b r) {v s} :
+    ∀ w ∈ q.all v (s + 1), w.limits.root ≤ w.block ∧ ThreeQuarters size committee (s + 1) w.votes w.block := fun w hw =>
+  (List.mem_append.1 hw).elim (allowed (R.may v s).1 w) (allowed (R.may v s).2 w)
+
 theorem quickSound : QuickSound := by
-  intro V B _ _ size committee last fits c Λ Λ₀ q b r hc h R s hf
+  intro V B _ _ size committee last Φ c Λ q b r hc h R s hf
   cases s with
-  | zero => exact ⟨fun v w L hL => (R.start v 2 ▸ hL : L ∈ (∅ : Set _)).elim, fun v L hL => (R.start v 2 ▸ hL : L ∈ (∅ : Set _)).elim⟩
+  | zero =>
+    have e : ∀ v, q.all v 0 = [] := fun v => by unfold Quick.all; rw [R.start, R.start]; rfl
+    exact ⟨fun v _ w hw => (List.not_mem_nil (e v ▸ hw)).elim, fun v w hw => (List.not_mem_nil (e v ▸ hw)).elim⟩
   | succ s =>
-    refine ⟨fun v w L hL M hM => ?_, fun v L hL => ?_⟩
-    · obtain ⟨-, -, ⟨t, -, -, hC⟩, -⟩ := R.may v s 2 (Or.inr rfl) L hL
-      obtain ⟨-, -, ⟨t', -, -, hC'⟩, -⟩ := R.may w s 2 (Or.inr rfl) M hM
-      refine threeQuartersMeet V B size committee (s + 1) _ _ _ _ hc h.tree ?_ hC hC'
-      have h1 := hc.mono (s + 1) (votedTwice ((r.look v (s + 1) 2 t).resolved ∪ (r.look w (s + 1) 2 t').resolved) ∩ committee (s + 1)) (r.others (s + 1) \ r.voters (s + 1))
-        (Set.inter_subset_left.trans (twice_others h fun x X hX => hX.elim (fun h => ⟨v, 2, h.1⟩) fun h => ⟨w, 2, h.1⟩))
+    refine ⟨fun v v' w hw w' hw' => ?_, fun v w hw => ?_⟩
+    · have g := R.genuine v _ w hw
+      have g' := R.genuine v' _ w' hw'
+      refine threeQuartersMeet V B size committee (s + 1) _ _ _ _ hc h.tree ?_ (quick_allowed R w hw).2 (quick_allowed R w' hw').2
+      have h1 := hc.mono (s + 1) (votedTwice (w.votes.resolved ∪ w'.votes.resolved) ∩ committee (s + 1)) (r.others (s + 1) \ r.voters (s + 1)) (by
+        rintro x ⟨⟨X, Y, hX, hY, hn⟩, -⟩
+        have G : ∀ {Z}, (x, Z) ∈ w.votes.resolved ∪ w'.votes.resolved → (x ∈ r.voters (s + 1) ∨ x ∈ r.others (s + 1)) ∧ (x ∈ r.voters (s + 1) → Z = r.vote (s + 1) x) :=
+          fun hZ => hZ.elim (fun h => g.2 _ _ (g.1 h)) fun h => g'.2 _ _ (g'.1 h)
+        have hv : x ∉ r.voters (s + 1) := fun hv => hn (((G hX).2 hv).trans ((G hY).2 hv).symm)
+        exact ⟨(G hX).1.resolve_left hv, hv⟩)
       unfold FewTwice
       omega
-    · obtain ⟨-, -, ⟨t, -, -, hC⟩, -⟩ := R.may v s 2 (Or.inr rfl) L hL
-      obtain ⟨x, h1, h2, -⟩ := quarters_voter hc h hf hC
+    · obtain ⟨x, h1, h2, -⟩ := quarters_voter hc (R.genuine v _ w hw) hf (quick_allowed R w hw).2
       exact ⟨x, h1, h2⟩
 
 theorem onTimeFew : OnTimeFew := by

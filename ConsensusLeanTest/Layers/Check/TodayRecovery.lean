@@ -400,10 +400,7 @@ theorem recovers_after {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {k 
     let P := goldilocks k c committee rank (fun v t => (K v t).limits f) r.domain
     Runs k c committee rank r f justified K honest → (∀ s, r.voters s ∪ r.others s ⊆ committee s) →
       3 * {v | f.Offends v}.ncard < Nat.card V → Renewed f P r g H a →
-        ((r.outcome P).Safe 1 a ∧ (r.outcome P).Live 1 a ∧
-          ∀ v s C, (r.outcome P).Settled 1 a s → r.Confirms P v s C →
-            ∀ n, (r.outcome P).GoodFrom a n → ∀ u, ∀ t ≤ 4 * n + 10, ∀ b ∈ r.has u t, ∀ p,
-              f.final b = some p → OneChain C p.2) ∧ 0 < a ∧ ∀ s, (r.outcome P).Settled 1 a s → After P r f K g s := by
+        Recovered f P r a ∧ 0 < a ∧ ∀ s, (r.outcome P).Settled 1 a s → After P r f K g s := by
   intro P hruns hmem hfew hren
   have S : Setting k c g H committee rank r f justified K honest := ⟨hruns, hmem, hfew, hren.stayed, hren.old⟩
   have tied := S.runs.tied

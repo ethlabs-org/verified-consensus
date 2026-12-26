@@ -8,7 +8,7 @@ public import ConsensusLeanTest.Layers.Optimistic.Level
 /-! # Why optimistic confirmation is sound, and what it does
 
 First come the laws of three quarters, which are about counting only. Then what they give on a run,
-and last the examples. All of it is proved in `Check/QuickVotes`, `QuickRuns` and `QuickSame`. -/
+and last the examples. -/
 
 namespace Consensus.Layers.Optimistic
 
@@ -56,21 +56,21 @@ def ThreeQuartersTight : Prop := ∃ (V B : Type) (_ : Finite V) (_ : PartialOrd
 section
 variable {V B : Type} [PartialOrder B] [OrderBot B]
 
-/-- **All optimistic locks of a slot are on one chain**, of all nodes, and one of the voters is
-behind each of them. This is what the laws of locks need of them, in place of a result. -/
+/-- **All that is confirmed early in a slot is on one chain**, at all nodes, and one of the voters
+is behind each such block. This is what the laws of locks need, in place of a result. -/
 structure Quick.Sound (q : Quick V B) (r : Run V B) (s : Nat) : Prop where
-  one : ∀ v w, ∀ L ∈ q v s 2, ∀ M ∈ q w s 2, OneChain L.block M.block
-  voted : ∀ v, ∀ L ∈ q v s 2, ∃ x ∈ r.voters s, L.block ≤ r.vote s x
+  one : ∀ v v', ∀ w ∈ q.all v s, ∀ w' ∈ q.all v' s, OneChain w.block w'.block
+  voted : ∀ v, ∀ w ∈ q.all v s, ∃ x ∈ r.voters s, w.block ≤ r.vote s x
 
 end
 
 /-- It holds in every slot in which fewer than half of the committee are faulty: others that are no
 voters. -/
 def QuickSound : Prop := ∀ (V B : Type) [PartialOrder B] [OrderBot B] (size : Nat → Set V → Nat)
-  (committee : Nat → Set V) (last : Nat → Set (Lock B) → Nat) (fits : V → Nat → B → Prop)
-  (c : Count V B) (Λ Λ₀ : Locks V B) (q : Quick V B) (b : Ballot V B) (r : Run V B),
-    Counts size → r.Follows (c.withQuick Λ Λ₀ q b) →
-      q.Rule Λ Λ₀ size committee last fits b r →
+  (committee : Nat → Set V) (last : Nat → Set (Lock B) → Nat) (Φ : V → Nat → Limits B)
+  (c : Count V B) (Λ : Locks V B) (q : Quick V B) (b : Ballot V B) (r : Run V B),
+    Counts size → r.Follows (c.withQuick Λ Φ last q b) →
+      q.Rule Λ Φ last size committee b r →
         ∀ s, 2 * size s (r.others s \ r.voters s) < size s (committee s) → Quick.Sound q r s
 
 /-- A slot on time is such a slot, since voters outnumber the others and both are members. -/
@@ -79,15 +79,16 @@ def OnTimeFew : Prop := ∀ (V B : Type) [PartialOrder B] [OrderBot B] (P : Part
     ∀ s, r.OnTime P.toCount s →
       2 * P.size s (r.others s \ r.voters s) < P.size s (committee s)
 
-/-- **Without optimistic locks nothing changes**: the level is then `Combined.Today`. So the feature
-restates no part of it. -/
+/-- **Without early confirmations nothing changes**: the level is then `Combined.Today`. So the
+feature restates no part of it. The locks at a count agree for a node that did not sleep through the
+vote. Only such a node counts. -/
 def NoneIsToday : Prop := ∀ (V B : Type) [Finite V] [PartialOrder B] [OrderBot B] (k c : Nat)
   (committee : Nat → Set V) (rank : B → Nat) (r : Run V B) (Φ : V → Nat → Limits B)
   (dom : V → Nat → Set B), Tree B →
-    let P := goldilocks k c committee rank Φ dom fun _ _ _ => ∅
+    let P := goldilocks k c committee rank Φ dom fun _ _ _ => []
     let P' := Today.goldilocks k c committee rank Φ dom
     ∀ v s, P.holds r v s \ {⊥} = P'.holds r v s \ {⊥} ∧
-      P.vetoes r v s \ {⊥} = P'.vetoes r v s \ {⊥} ∧
+      (v ∈ r.up s 5 → P.vetoes r v s \ {⊥} = P'.vetoes r v s \ {⊥}) ∧
         ∀ S, P.binds r v s S \ {⊥} = P'.binds r v s S \ {⊥}
 
 /-! ## The examples -/
@@ -103,7 +104,7 @@ def CountStopsBelow : Prop := ∃ (V B : Type) (_ : Finite V) (_ : PartialOrder 
   (justified : B → Option (Nat × B)) (K : V → Nat → Known B) (honest : Set V) (q : Quick V B),
     let P := goldilocks k c committee rank (fun v t => (K v t).limits f) r.domain q
     2 ≤ k ∧ Runs k c committee rank r f justified K honest q ∧ Today.FewOthers committee r ∧
-      (∀ i, r.Good P.toCount i) ∧ ∃ s v C, v ∈ r.awake s ∧ q.Shows v s C ∧
+      (∀ i, (q.outcome P r).good i) ∧ ∃ s v C, v ∈ r.awake s ∧ q.Shows v s C ∧
         (∀ w ∈ r.awake s, ¬ r.Confirms P w s C) ∧
         (∃ x ∈ r.voters s, ¬ OneChain C (r.vote s x)) ∧
         (r.outcome P).AllVoteFor (s + 1) C ∧ ∀ w ∈ r.awake (s + 1), r.Confirms P w (s + 1) C
@@ -111,17 +112,20 @@ def CountStopsBelow : Prop := ∃ (V B : Type) (_ : Finite V) (_ : PartialOrder 
 /-- **The lock matters**, two slots later. In the next slot a node still has the votes on which the
 lock rests, and they lead its walk to the block anyway. But let the votes of that next slot be lost.
 There is a run with few others in which a node then votes for the block because of its optimistic
-lock only: from its other locks the walk ends against the block. -/
+lock only: with the locks that it would hold without its early confirmations of that slot (`q'`),
+there is a head for it, and each such head is against the block. -/
 def LockMatters : Prop := ∃ (V B : Type) (_ : Finite V) (_ : PartialOrder B) (_ : OrderBot B)
   (k c : Nat) (committee : Nat → Set V) (rank : B → Nat) (r : Run V B) (f : Record V B)
   (justified : B → Option (Nat × B)) (K : V → Nat → Known B) (honest : Set V) (q : Quick V B),
     let P := goldilocks k c committee rank (fun v t => (K v t).limits f) r.domain q
     2 ≤ k ∧ Runs k c committee rank r f justified K honest q ∧ Today.FewOthers committee r ∧
-      ∃ s, (∀ i ≤ s, r.Good P.toCount i) ∧ ∃ v ∈ r.voters (s + 2), ∃ L ∈ q v s 2,
-        L.block ≤ r.vote (s + 2) v ∧
+      ∃ s, (∀ i ≤ s, (q.outcome P r).good i) ∧ ∃ v ∈ r.voters (s + 2), ∃ w ∈ q.all v s,
+        w.block ≤ r.vote (s + 2) v ∧
           let S := r.view P.ballot v (s + 1)
-          ∀ H ∈ P.heads v (s + 1) {X ∈ P.binds r v (s + 1) S | ¬ L.block ≤ X} S,
-            ¬ OneChain H L.block
+          ∀ q' : Quick V B, (∀ d, q' v s d = []) → (∀ i ≠ s, ∀ d, q' v i d = q v i d) →
+            let P' := goldilocks k c committee rank (fun v t => (K v t).limits f) r.domain q'
+            (∃ H, r.Head P' v (s + 1) S H) ∧
+              ∀ H, r.Head P' v (s + 1) S H → ¬ OneChain H w.block
 
 end Consensus.Layers.Optimistic
 end

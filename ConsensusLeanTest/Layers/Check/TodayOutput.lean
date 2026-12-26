@@ -396,7 +396,7 @@ theorem outputThere {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {k c :
     · change Y ∈ (if r.result v m = none then _ else _) at hY
       rw [ite_eq_right (by rw [hR]; exact Option.some_ne_none R)] at hY
       exact one_down h.tree (h3 Y hY) h1 le_rfl
-  obtain ⟨H, hH⟩ := (framedHeads V B (fun _ A => A.ncard) rank (Φ v t) Set.univ (locksAt r P Φ v t) (slotAt t) (r.look v (slotAt t) (t - 4 * slotAt t) t) hr.ranks (hf v t)
+  obtain ⟨H, hH⟩ := (framedHeads V B (fun _ A => A.ncard) rank (Φ v t) Set.univ (highestUpTo (Φ v t).Fits '' liveAt r P v t) (slotAt t) (r.look v (slotAt t) (t - 4 * slotAt t) t) hr.ranks (hf v t)
     (rootInReach V B f justified K _ r honest hr.finality hr.tied few v t) (fun W hW => hW.2.1) (by
       rintro _ ⟨X, -, rfl⟩
       exact highestUpTo_stays (stays := (Φ v t).Fits) (Or.inr bot_le) X)).1 (by

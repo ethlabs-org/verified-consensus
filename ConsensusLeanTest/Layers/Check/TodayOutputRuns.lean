@@ -481,7 +481,7 @@ theorem offend : 3 * {v | record.Offends v}.ncard < Nat.card N5 := by
 theorem head_genesis : HeadAt rank run P Φ 1 10 false := by
   refine ⟨false, ?_, Or.inl rfl⟩
   rw [show slotAt 10 = 2 from rfl, look_eq 1 2 _ _ (by omega)]
-  have h := walk_end (v := 1) (s := 2) (t := 10) (dom := Set.univ) (L := locksAt run P Φ 1 10) ?_ trivial (fun _ => trivial) (by omega)
+  have h := walk_end (v := 1) (s := 2) (t := 10) (dom := Set.univ) (L := (highestUpTo (Φ 1 10).Fits '' liveAt run P 1 10)) ?_ trivial (fun _ => trivial) (by omega)
   · change (let L := forHead Φ (fun _ _ => Set.univ) 1 2 10; (byScore _ rank L.cross L.stop _ _).IsEnd (insert L.root _) _)
     rw [forHead_univ]
     rw [inside_univ] at h

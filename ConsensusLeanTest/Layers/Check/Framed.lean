@@ -31,6 +31,57 @@ theorem honest_in {V B : Type} [Finite V] {honest : Set V} {S : Set V} {T : B} (
 /-- Some node held a lock on `T`, or on a block above it, before time `t`. -/
 @[expose] def Old {V B : Type} (locked : V → Nat → B → Prop) (t : Nat) (T : B) : Prop := ∃ t' < t, ∃ w, locked w t' T
 
+/-- **What a node knows does not rule out `C`**, also among the blocks of `D` only, if `C` is on one chain with all that enough validators signed for on
+the chains that it knows. `S` are blocks among which these lie. -/
+theorem fitsKnown {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {f : Record V B} {justified : B → Option (Nat × B)} {N : Known B} {S : B → Prop} (hf : f.Rules (twoThirds V B))
+    (grows : ∀ a b, a ≤ b → f.height a ≤ f.height b) (justifies : ∀ b h J, justified b = some (h, J) → J ≤ b ∧ f.height J = h ∧ Record.Passed (twoThirds V B) (f.leaving b) (h, J))
+    (fin : N.chains.Finite) (below : ∀ b ∈ N.chains, ∀ a ≤ b, a ∈ N.chains) (root : N.root = ⊥ ∨ S N.root) (pair : ∀ p, N.justified = some p → ∃ b ∈ N.chains, justified b = some p)
+    (signed : ∀ b ∈ N.chains, ∀ e T, Record.Passed (twoThirds V B) (f.leaving b) (e, T) → T = ⊥ ∨ S T) {C : B} (hCs : C ∈ N.chains) (hC : ∀ T, S T → OneChain C T) {D : Set B} (hCD : C ∈ D)
+    (hD : ∀ T, S T → N.root ≤ T → T ∈ D) : ((N.limits f).inside D).Fits C := by
+  have one : ∀ {T}, (T = ⊥ ∨ S T) → OneChain C T := by
+    rintro T (rfl | hT)
+    · exact Or.inr bot_le
+    · exact hC T hT
+  -- a block of `D` where the head may stop
+  suffices h : (N.limits f).root ≤ C → ∃ W ∈ (N.limits f).stop, W ∈ D ∧ C ≤ W from
+    (one root).symm.imp (fun hr => ⟨hr, let ⟨W, h1, h2, h3⟩ := h hr; ⟨W, ⟨h1, fun _ => h2⟩, h3⟩⟩) id
+  intro hr
+  have inD : ∀ {T}, C ≤ T → (T = ⊥ ∨ S T) → T ∈ D := by
+    rintro T hCT (rfl | hT)
+    · exact le_bot_iff.1 hCT ▸ hCD
+    · exact hD T hT (hr.trans hCT)
+  obtain ⟨c, hc, hmax⟩ := Set.exists_max_image _ f.height (fin) ⟨_, hCs⟩
+  by_cases hh : f.height c ≤ f.height C + 1
+  · have all : ∀ c' ∈ N.chains, f.height c' ≤ f.height C + 1 := fun c' hc' => (hmax c' hc').trans hh
+    by_cases hJ : ∀ J, N.justified = some (f.height C, J) → J ≤ C
+    · exact ⟨C, ⟨hCs, hr, Or.inr ⟨all, hJ⟩⟩, hCD, le_rfl⟩
+    · push Not at hJ
+      obtain ⟨J, hJ, hn⟩ := hJ
+      obtain ⟨b, hb, hbJ⟩ := pair _ hJ
+      obtain ⟨hJb, hhJ, hq⟩ := justifies b _ J hbJ
+      have hCJ := (one (signed _ hb _ _ hq)).resolve_right hn
+      refine ⟨J, ⟨below _ hb _ hJb, hr.trans hCJ, Or.inr ⟨fun c' hc' => hhJ ▸ all c' hc', fun J' hJ' => ?_⟩⟩, inD hCJ (signed _ hb _ _ hq), hCJ⟩
+      rw [hhJ, hJ] at hJ'
+      exact (Prod.mk.inj (Option.some.inj hJ')).2.ge
+  · -- the block with which the highest chain left the height before
+    obtain ⟨T, hT, hhT, hq⟩ := hf.leave c (f.height c - 1) (by omega) (by omega)
+    have hsT := signed _ hc _ _ hq
+    have hCT := (one hsT).resolve_right fun h3 => by
+      have := grows _ _ h3
+      omega
+    by_cases hJ : ∀ J, N.justified = some (f.height T, J) → J ≤ T
+    · exact ⟨T, ⟨below _ hc _ hT, hr.trans hCT, Or.inr ⟨fun c' hc' => (hmax c' hc').trans (by omega), hJ⟩⟩, inD hCT hsT, hCT⟩
+    · push Not at hJ
+      obtain ⟨J, hJ, -⟩ := hJ
+      obtain ⟨b, hb, hbJ⟩ := pair _ hJ
+      obtain ⟨hJb, hhJ, hq⟩ := justifies b _ J hbJ
+      have hCJ := (one (signed _ hb _ _ hq)).resolve_right fun h3 => by
+        have := grows _ _ h3
+        omega
+      refine ⟨J, ⟨below _ hb _ hJb, hr.trans hCJ, Or.inr ⟨fun c' hc' => (hmax c' hc').trans (by omega), fun J' hJ' => ?_⟩⟩, inD hCJ (signed _ hb _ _ hq), hCJ⟩
+      rw [hhJ, hJ] at hJ'
+      exact (Prod.mk.inj (Option.some.inj hJ')).2.ge
+
 /-- **What finality gives, at any time and for any way to hold locks.** -/
 theorem lawAt {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {f : Record V B} {justified : B → Option (Nat × B)} {K : V → Nat → Known B} {locked : V → Nat → B → Prop} {r : Run V B}
     {honest : Set V} (hf : f.Rules (twoThirds V B)) (h : Tied f justified K locked r honest) (he : 3 * honestᶜ.ncard < 2 * Nat.card V) (down : ∀ w t T T', T ≤ T' → locked w t T' → locked w t T)
@@ -72,15 +123,7 @@ theorem lawAt {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {f : Record 
     rw [h.same]; exact h.pair v t p hp
   have hfin : ∀ v t, (K v t).chains.Finite := fun v t => h.same v t ▸ h.knows.finite v t
   refine ⟨fun v t b e T hb hq => held hb hq fun t' _ => root t', fun v t => root t v, fun v t i his C hC held D hD hCD hlocks => ?_, fun v t C hC hv => ?_⟩
-  · -- a block of `D` where the head may stop
-    suffices h : ((K v t).limits f).root ≤ C → ∃ W ∈ ((K v t).limits f).stop, W ∈ D ∧ C ≤ W from
-      (one held (root t v)).symm.imp (fun hr => ⟨hr, let ⟨W, h1, h2, h3⟩ := h hr; ⟨W, ⟨h1, fun _ => h2⟩, h3⟩⟩) id
-    intro hr
-    have inD : ∀ {T}, C ≤ T → (T = ⊥ ∨ Old locked t T) → T ∈ D := by
-      rintro T hCT (rfl | hT)
-      · exact le_bot_iff.1 hCT ▸ hCD
-      · exact hlocks T hT (hr.trans hCT)
-    have hCs : C ∈ (K v t).chains := by
+  · have hCs : C ∈ (K v t).chains := by
       rw [h.same]
       refine grow v i t his ?_
       rcases hC with hC | hC
@@ -89,37 +132,7 @@ theorem lawAt {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {f : Record 
         rcases h.root v i with h2 | ⟨b, h2, e, h3⟩
         · rw [h2]; exact h.genesis v _
         · exact h.knows.below v _ b h2 _ (hf.finalize b e _ h3).2.2.1
-    obtain ⟨c, hc, hmax⟩ := Set.exists_max_image _ f.height (hfin v t) ⟨_, hCs⟩
-    by_cases hh : f.height c ≤ f.height C + 1
-    · have all : ∀ c' ∈ (K v t).chains, f.height c' ≤ f.height C + 1 := fun c' hc' => (hmax c' hc').trans hh
-      by_cases hJ : ∀ J, (K v t).justified = some (f.height C, J) → J ≤ C
-      · exact ⟨C, ⟨hCs, hr, Or.inr ⟨all, hJ⟩⟩, hCD, le_rfl⟩
-      · push Not at hJ
-        obtain ⟨J, hJ, hn⟩ := hJ
-        obtain ⟨b, hb, hbJ⟩ := hpair hJ
-        obtain ⟨hJb, hhJ, hq⟩ := h.justifies b _ J hbJ
-        have hCJ := (one held (signed hb hq)).resolve_right hn
-        refine ⟨J, ⟨hbelow hb hJb, hr.trans hCJ, Or.inr ⟨fun c' hc' => hhJ ▸ all c' hc', fun J' hJ' => ?_⟩⟩, inD hCJ (signed hb hq), hCJ⟩
-        rw [hhJ, hJ] at hJ'
-        exact (Prod.mk.inj (Option.some.inj hJ')).2.ge
-    · -- the block with which the highest chain left the height before
-      obtain ⟨T, hT, hhT, hq⟩ := hf.leave c (f.height c - 1) (by omega) (by omega)
-      have hsT := signed hc hq
-      have hCT := (one held hsT).resolve_right fun h3 => by
-        have := h.grows _ _ h3
-        omega
-      by_cases hJ : ∀ J, (K v t).justified = some (f.height T, J) → J ≤ T
-      · exact ⟨T, ⟨hbelow hc hT, hr.trans hCT, Or.inr ⟨fun c' hc' => (hmax c' hc').trans (by omega), hJ⟩⟩, inD hCT hsT, hCT⟩
-      · push Not at hJ
-        obtain ⟨J, hJ, -⟩ := hJ
-        obtain ⟨b, hb, hbJ⟩ := hpair hJ
-        obtain ⟨hJb, hhJ, hq⟩ := h.justifies b _ J hbJ
-        have hCJ := (one held (signed hb hq)).resolve_right fun h3 => by
-          have := h.grows _ _ h3
-          omega
-        refine ⟨J, ⟨hbelow hb hJb, hr.trans hCJ, Or.inr ⟨fun c' hc' => (hmax c' hc').trans (by omega), fun J' hJ' => ?_⟩⟩, inD hCJ (signed hb hq), hCJ⟩
-        rw [hhJ, hJ] at hJ'
-        exact (Prod.mk.inj (Option.some.inj hJ')).2.ge
+    exact fitsKnown hf h.grows h.justifies (hfin v t) (fun b hb a ha => hbelow hb ha) (root t v) (fun p => hpair) (fun b hb e T => signed hb) hCs held hCD hlocks
   · have hCs : C ∈ (K v t).chains := h.same v t ▸ hC
     have below : ∀ {T}, (T = ⊥ ∨ Old locked t T) → T ≤ C := by
       rintro T (rfl | hT)

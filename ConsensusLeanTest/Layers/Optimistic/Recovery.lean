@@ -1,0 +1,48 @@
+module
+public import ConsensusLeanTest.Layers.Combined.TodayRecovery
+public import ConsensusLeanTest.Layers.Optimistic.Level
+
+@[expose] public section
+
+/-! # Recovery with optimistic confirmation: the statement
+
+The chain is renewed as in `Combined/TodayRecovery`, by a lock on a block above all old ones. The
+lock can now be an optimistic one of the same slot. Then a third reason makes the block firm: three
+quarters of the slot voted for it. -/
+
+namespace Consensus.Layers.Optimistic
+
+open Chain Finality Framed
+
+variable {V B : Type} [PartialOrder B] [OrderBot B]
+
+/-- **Recovery.** Once the chain is renewed in slot `a`, all that `Today.Recovers` claims holds from
+this slot on, and what is shown early is safe. It is fast one slot later: until the vote of slot
+`a + 1` a node may keep an old lock against the renewed chain, and then it need not write a new
+one. -/
+def Recovers (V B : Type) [PartialOrder B] [OrderBot B] (k c : Nat) : Prop :=
+  ∀ (committee : Nat → Set V) (rank : B → Nat) (r : Run V B) (f : Record V B)
+    (justified : B → Option (Nat × B)) (K : V → Nat → Known B) (honest : Set V) (q : Quick V B)
+    (g H a : Nat),
+      let P := goldilocks k c committee rank (fun v t => (K v t).limits f) r.domain q
+      let o := q.outcome P r
+      Runs k c committee rank r f justified K honest q → Today.FewOthers committee r →
+        3 * {v | f.Offends v}.ncard < Nat.card V → Today.Renewed f P r g H a (o := o) →
+          Today.Recovered f P r a (o := o) ∧ q.Safe o 1 a ∧ q.Live P.size committee o 1 (a + 1)
+
+/-- **An optimistic lock can renew the chain before any count does.** There is a run with a bad slot
+before `g` and good slots from then on, in which the chain is renewed in slot `a`, but no result of
+an earlier slot is above height `H`. -/
+def RenewedEarly : Prop := ∃ (V B : Type) (_ : Finite V) (_ : PartialOrder B) (_ : OrderBot B)
+  (k c : Nat) (committee : Nat → Set V) (rank : B → Nat) (r : Run V B) (f : Record V B)
+  (justified : B → Option (Nat × B)) (K : V → Nat → Known B) (honest : Set V) (q : Quick V B)
+  (g H a : Nat),
+    let P := goldilocks k c committee rank (fun v t => (K v t).limits f) r.domain q
+    let o := q.outcome P r
+    2 ≤ k ∧ Runs k c committee rank r f justified K honest q ∧ Today.FewOthers committee r ∧
+      3 * {v | f.Offends v}.ncard < Nat.card V ∧ Today.Renewed f P r g H a (o := o) ∧
+        (∀ i ≥ g, o.good i) ∧ (∃ i < g, ¬ o.good i) ∧
+          ∀ i < a, ∀ v R, r.result v i = some R → f.height R ≤ H
+
+end Consensus.Layers.Optimistic
+end

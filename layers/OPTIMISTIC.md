@@ -7,8 +7,8 @@ of any other level reads nothing new.
 It is on by default today, so `Combined/Today` does not cover the runs of the default setup without it. The texts are in
 `ConsensusLeanTest/Layers/Optimistic`: the rule and its claims (`Rule`), today's Goldilocks with it (`Level`), and the
 statements about counting and the examples (`Obligations`). **All of them are proved** (`Check/Quick*`), with no `sorry`.
-Recovery after a disturbance is not claimed for this level. The model of nodes (`TodayCalls`) and the link to today's
-engine have optimistic confirmation switched off.
+Recovery after a disturbance (`Recovery`) and what users see (`Output`) are stated, but not proved yet. The model of nodes
+(`TodayCalls`) and the link to today's engine have optimistic confirmation switched off.
 
 **The level does not cover all runs of today yet.** It looks at a node 1 and 2 delays into the slot, and today a node writes
 these locks at any moment in between. So it leaves out a node that writes a lock and restarts in the same slot, limits that
@@ -24,23 +24,29 @@ It outputs the block and writes a fast lock on it. The count of slot `s` comes 4
 
 Seen from the count of slot `s`, an optimistic lock is one more fast lock of slot `s`. The core already treats new locks as
 today treats this one: the votes of slot `s` do not move it, and its expiry adds up over locks of earlier slots only. So it
-can join the others at the count. Only what it does before that is new:
+can join the others at the count. Only what it does before that is new.
+
+**A write is a moment of its own.** Today a node checks after every message, so it writes at any time within the 2 delays,
+often several times, and may sleep or restart right after. A run of the level lists these writes (`Write`), each with the
+votes that the node had and with its limits then. All that a write does is read off there: the test, the last slot of the
+new lock, the locks that stop it, and where the node stores all its locks. `Quick.stock` follows the locks of a node through
+the slot: writes, vote, writes, count.
 
 | When | What the optimistic lock of slot `s` does |
 | --- | --- |
-| when it is written | the node stores all its locks where its limits move them |
+| when it is written | the node stores all its locks where its limits move them at this moment, for good |
 | 1 delay into slot `s` | the node can sign for finality with it |
 | count of slot `s - 1`, 2 delays into slot `s` | stops an output against it, and a new lock against it moves back |
 | vote of slot `s` | binds it, if the lock was written before the node voted |
 | vote and proposal of slot `s + 1` | binds them; the limits of finality move it, votes do not |
 | count of slot `s` | stops outputs and other locks against it, then joins the locks, also if there is no result |
 
-`Count.withQuick` and `Quick.locked` add this to the parts of any level, and `Quick.Rule` says when such locks are written.
-They are data of the run with a rule, like votes and results.
+`Count.withQuick` and `Quick.locked` add this to the parts of any level with limits, and `Quick.Rule` says when a node
+writes. The writes are data of the run with a rule, like votes and results.
 
-**It costs other levels almost nothing.** The core does not change. One text of the levels with finality did: `Framed.Tied`
-now takes who holds a lock at which time, instead of the parts of the level. This level adds 129 lines of code. `NoneIsToday` states that without optimistic locks the level is
-`Combined/Today`, so nothing is restated.
+**It costs other levels almost nothing.** The core does not change. Two texts of the levels with finality did: `Framed.Tied`
+takes who holds a lock at which time, instead of the parts of the level, and `Framed.Guarantees` can take another outcome.
+`NoneIsToday` states that without early confirmations the level is `Combined/Today`, so nothing is restated.
 
 **It needs today's head.** The simple head counts single votes only. With it the rule would be unsound: a node cannot know
 yet who will vote twice, and later the block may have too few single votes left. In today's walk, who voted twice counts for
@@ -62,15 +68,16 @@ every slot (`FewOthers`), as today's committee conditions do. It matters in the 
 can write an optimistic lock just before it votes. If the faulty members had three quarters of the committee, they alone
 could move it off the chain.
 
-**Several optimistic locks in one slot** are on one chain and expire together. A node can lock a block and then a later one.
-The lower lock adds nothing.
+**Several optimistic locks in one slot** are on one chain. A node can lock a block and then a later one. The expiry of each
+counts from the locks of earlier slots that are live at its write, so they do not add up. They need not expire together: if
+the root passes an older fast lock between two writes, the second lock can end before the first.
 
 **An optimistic lock and one from the count** are never against each other, since the later one gives way. Their expiry
 counts locks of earlier slots only, so a slot never adds its time twice.
 
 **Votes need an order.** If many voters of a slot vote early, a node can write an optimistic lock before its own vote. Two
 such votes must not rest on each other. Time rules this out, but the paper level has no time inside a slot for it. So
-`Quick.Rule.order` says it.
+`Quick.Rule.order` says it, for the votes that a node had at its writes before its own vote.
 
 ## What is claimed
 
@@ -83,6 +90,22 @@ such votes must not rest on each other. Time rules this out, but the paper level
 
 **Not claimed: that the count of the same slot confirms the block.** It leaves out who voted twice, so it can stop below.
 The next count confirms it. That is why today an optimistic output does not change the saved result.
+
+**Recovery** (`Recovery`, stated only). Once the chain is renewed in slot `a`, all holds that `Today.Recovers` claims, and what
+is shown early is safe. The lock that renews it can be an optimistic one of slot `a` itself, before any count found a block
+above the old ones (`RenewedEarly`). Early output is fast from slot `a + 1` on.
+
+**What users see** (`Output`, stated only). An early confirmation replaces the record of a node at once, so the block can be
+seen 1 or 2 delays into its slot. Measured from the slot in which a block was confirmed, at a count or early, all claims of
+`Combined/TodayOutput` stay as they are. Measured from the time when a reader saw it, two of them move, since it was seen
+earlier (`Display.next`):
+
+- Others see it from the count of the *next* slot on. Without early confirmations they see it as soon as they are asked in
+  the next slot. In the example below, node 1 shows `B` 2 delays into slot `s`, and after the count of slot `s` nobody else
+  does (`OthersLater`).
+- A block seen during an outage is in keeping with what was confirmed before only up to votes of the last slot `e` of the
+  outage. An early confirmation of slot `e + 1` can be against it, 1 delay into that slot. The run: the outage has full
+  length, slot `e` is bad too, so all locks have expired, and the voters of slot `e + 1` slept before the outage.
 
 ## An example in which it matters
 
@@ -127,28 +150,32 @@ quarters of the committee backed it in this slot (`Carried`). Two such blocks ar
 
 **Finality can use the lock at once.** If many vote early, a node can write the lock and sign for finality with it 1 delay
 into the slot, when others are still to vote, maybe against it. No finalized block can rest on this vote before the count of
-the slot before. An honest validator votes to finalize a block only when a chain has justified it (`Runs.finalizes`). So a
+the slot before. An honest validator votes to finalize a block only when a chain that it knows has justified it, with votes
+from before (`Runs.finalizes`). So a
 finalized block rests on votes that are older by one round. The heights that a node knows can already rest on the new lock at
 this count. That does no harm: all votes of the slot extend what was fixed before, and one of these votes is behind the
 lock.
 
-**A writer may fall asleep right after writing.** It passed on the votes that it had, so in a good slot they reach the others
-(`Runs.reaches`). Its lock is kept.
+**A writer may fall asleep or restart right after writing.** It passed on the votes that it had, so in a good slot they
+reach the others. `Run.Good` does not say this, since it speaks of nodes that stay awake. So a slot is good at this level only
+if it holds too (`Quick.Arrive`, `Quick.outcome`). The lock is kept, also through a restart.
 
 ## What the statements leave out
 
-- Of all looks at the votes within a slot, only two are kept: just before the vote, and at the end of the time.
-- Any node may write optimistic locks, also one that woke up just before. Today it must be joined. So the level has more
-  runs, not fewer. Only a node that is awake from the slot before until 2 delays into the slot *must* write one.
-- **A difference in time**: when a node writes an optimistic lock, today it stores its other locks where its limits of that
-  moment move them. Here it uses its limits 1 delay into the slot, when it votes, and then those 2 delays into it, at the
-  count. The limits can change only within these two delays.
+- The level does not say that what a node knows grows from one write to the next, nor that a write takes the highest block
+  that passes. So it has more runs, not fewer.
+- Any node may write, also one that woke up just before. Today it must be joined. Only a node that is awake from the slot
+  before until 2 delays into the slot *must* write.
 - A node signs for finality at full delays, as today. A lock that is written between two of them can be used at the next.
-- A block that finality rules out is output early today, but not locked. Here the output is the locked block. The tip that
-  today shows never goes beyond the head, so users see no difference in a good slot.
+- A node can sign 1 delay into the slot also with a lock that it writes later in the slot. These are more runs too.
 
 ## What the link to today's engine will have to show
 
-- `Runs.reaches`. `Slots/World.Good.sent` gives it for all that an honest node has sent within the first 2 delays.
+- `Quick.Arrive` in good slots. `Slots/World.Good.sent` gives it for all that an honest node has sent within the first 2
+  delays.
+- `Runs.moments`: what a node knows at a write lies between what it knows at the start of the slot and 1 or 2 delays later.
+- **The votes of a write were in the node's pool**, and it had passed them on. The level does not ask for this. It has runs
+  in which a write names votes that the node never got, and `Quick.Arrive` rules them out only in good slots.
 - `Runs.finalizes`. Today's `finalityPair` names the last justified block or a pending one, both justified on the chain that
-  the validator signs for.
+  the validator signs for. It knows this chain when it signs, so the honest votes on it were signed at least one delay
+  before.

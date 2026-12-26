@@ -1,6 +1,5 @@
 module
-public import ConsensusLeanTest.Layers.Chain.Move
-public import ConsensusLeanTest.Layers.Chain.Run
+public import ConsensusLeanTest.Layers.Framed.Rule
 public import Mathlib.Order.Cover
 
 @[expose] public section
@@ -11,24 +10,34 @@ A node need not wait for the count. As soon as three quarters of the committee o
 for a block, it outputs the block and writes a fast lock on it. This can happen until 2 delays into
 the slot, 4 delays before the count.
 
-The core stays as it is. At the count of its slot an optimistic lock joins the others, and from then
-on it is held like any fast lock. New is only what it does before that:
+**Each time is a moment of its own.** Other levels look at a node when it votes and when it counts.
+Here it can write in between, any number of times, and may sleep or restart right after. So a run
+says for each `Write` which votes the node had then, and what finality told it. The test, the last
+slot of the lock, and where all locks move are read at this moment.
 
-* it binds the vote of the next slot, which does not move it, and also the vote of its own slot, if
-  it was written before the node voted;
-* no other lock and no output goes against it, at the count of its slot and at that of the slot
-  before, which comes 2 delays into its slot.
-
-`q v s d` are the optimistic locks that node `v` has written `d` delays after the start of slot `s`.
-Only two moments matter: `d = 1` stands for "just before it votes in slot `s`", for its votes and
-blocks too, and `d = 2` is the end of the time in which it writes them. -/
+A node keeps three kinds of locks apart, its `Stock`. The vote of slot `s + 1` gives up locks of
+earlier slots only, and leaves the optimistic ones of slot `s` and of slot `s + 1` in place. -/
 
 namespace Consensus.Layers.Chain
 
+open Framed
+
 variable {V B : Type} [PartialOrder B] [OrderBot B]
 
-/-- The optimistic locks of all nodes in a run. -/
-abbrev Quick (V B : Type) := V → (slot : Nat) → (delays : Nat) → Set (Lock B)
+/-- **A node confirms `block` early.** `votes` are the votes of the slot that it has at this moment,
+and `limits` its limits. For a node that falls asleep soon after, a run may name votes here that it
+never got. This only allows more runs. -/
+structure Write (V B : Type) where
+  block : B
+  votes : Look V B
+  limits : Limits B
+
+/-- What the nodes confirm early. `q v s 1` are the writes of node `v` in slot `s` before its vote,
+in their order, and `q v s 2` those from its vote until 2 delays into the slot. -/
+abbrev Quick (V B : Type) := V → (slot : Nat) → (delays : Nat) → List (Write V B)
+
+/-- All writes of a slot. -/
+def Quick.all (q : Quick V B) (v : V) (s : Nat) : List (Write V B) := q v s 1 ++ q v s 2
 
 /-- Those who have a resolved vote for `C`. Who voted twice counts too. -/
 def backers (S : Look V B) (C : B) : Set V := {v | ∃ X, (v, X) ∈ S.resolved ∧ C ≤ X}
@@ -38,109 +47,173 @@ def ThreeQuarters (size : Nat → Set V → Nat) (committee : Nat → Set V) (s 
     (C : B) : Prop :=
   3 * size s (committee s) ≤ 4 * size s (backers S C ∩ committee s)
 
+/-! ## The locks of a node within a slot -/
+
+/-- Locks where these limits move them. -/
+noncomputable def _root_.Consensus.Layers.Framed.Limits.store (l : Limits B) (H : Set (Lock B)) :
+    Set (Lock B) :=
+  (fun L => l.pull L L) '' H
+
+/-- The locks of a node in slot `s + 1`. -/
+structure Stock (B : Type) where
+  /-- Those that it wrote before slot `s`, and at the count of slot `s - 1`. -/
+  older : Set (Lock B)
+  /-- The optimistic ones of slot `s`. -/
+  recent : Set (Lock B)
+  /-- The optimistic ones of slot `s + 1`. -/
+  new : Set (Lock B)
+
+namespace Stock
+
+def all (S : Stock B) : Set (Lock B) := S.older ∪ S.recent ∪ S.new
+
+/-- All locks, where these limits move them. -/
+noncomputable def stored (S : Stock B) (l : Limits B) : Stock B :=
+  ⟨l.store S.older, l.store S.recent, l.store S.new⟩
+
+/-- **A write in slot `s`.** The node stores all its locks where its limits move them now, the new
+one too. `last s H` is the last slot in which a new lock of slot `s` binds votes, if `H` are the
+locks of earlier slots. -/
+noncomputable def write (last : Nat → Set (Lock B) → Nat) (s : Nat) (S : Stock B) (w : Write V B) :
+    Stock B :=
+  let T := S.stored w.limits
+  { T with new := T.new ∪ w.limits.store {⟨"fast", w.block, last s (T.older ∪ T.recent)⟩} }
+
+/-- **When a node may confirm a block early**: the block extends its root, three quarters of the
+committee back it, and no lock is against it, where the limits move the locks now. -/
+def Allows (size : Nat → Set V → Nat) (committee : Nat → Set V) (s : Nat) (S : Stock B)
+    (w : Write V B) : Prop :=
+  w.limits.root ≤ w.block ∧ ThreeQuarters size committee s w.votes w.block ∧
+    ∀ M ∈ (S.stored w.limits).all, OneChain w.block M.block
+
+/-- Each of these writes is allowed when it comes. -/
+def AllowsAll (size : Nat → Set V → Nat) (committee : Nat → Set V)
+    (last : Nat → Set (Lock B) → Nat) (s : Nat) : Stock B → List (Write V B) → Prop
+  | _, [] => True
+  | S, w :: ws => S.Allows size committee s w ∧
+      AllowsAll size committee last s (S.write last s w) ws
+
+end Stock
+
 /-! ## The level with these locks -/
 
-variable (Λ Λ₀ : Locks V B) (q : Quick V B)
+section
+variable (Λ : Locks V B) (Φ : V → (time : Nat) → Limits B) (last : Nat → Set (Lock B) → Nat)
+  (q : Quick V B)
+
+/-- The locks after the writes of slot `s + 1` before the vote. -/
+noncomputable def Quick.ready (v : V) (s : Nat) (S : Stock B) : Stock B :=
+  (q v (s + 1) 1).foldl (Stock.write last (s + 1)) S
+
+/-- What a vote in slot `s + 1` with these votes of slot `s` makes of the locks: older ones move by
+their rule, and all move by the limits. -/
+noncomputable def Stock.voted (v : V) (s : Nat) (S : Stock B) (L : Look V B) : Stock B where
+  older := (Λ.within Φ).moved v s L S.older
+  recent := (Φ v L.time).store S.recent
+  new := (Φ v L.time).store S.new
 
 open Classical in
-/-- When a node writes an optimistic lock, it stores all its locks where its limits then move them.
-Here this counts from its last vote on. -/
-noncomputable def Quick.storing : Locks V B where
-  writes := Λ.writes
-  moves v s S L :=
-    if (q v (s + 1) 2).Nonempty then Λ.trims v s (Λ.moves v s S L) else Λ.moves v s S L
-  trims := Λ.trims
+/-- The locks just before node `v` writes in slot `s + 1` after its vote. A node that sleeps through
+the vote leaves them where they are. -/
+noncomputable def Quick.after (b : Ballot V B) (r : Run V B) (v : V) (s : Nat) (S : Stock B) :
+    Stock B :=
+  if v ∈ r.up s 5 then (q.ready last v s S).voted Λ Φ v s (r.used b v s) else q.ready last v s S
 
-/-- The locks of `Λ`, for a node `v` that did `D` and has the optimistic locks `q v` beside them.
-`Λ₀` says what else can move an optimistic lock until the count of its slot: the limits of a node do
-so, but votes do not. When the node counts slot `j`, it adds the optimistic locks of slot `j`, also
-if it finds no result. All other new locks move back to where no lock that the node has is against
-them, and no optimistic lock of slot `j + 1` either. If there is a result, `Locks.held` then trims
-all of them. -/
-noncomputable def Quick.beside (v : V) (D : Diary V B) : Locks V B where
-  writes j n H :=
-    let own := (q.storing Λ₀).next v D j (q v j 2)
-    let fits := fun X => ∀ E ∈ H ∪ Λ₀.trims v j '' own ∪ q v (j + 1) 2, OneChain X E.block
-    own ∪ {L ∈ Lock.backTo fits '' Λ.writes j n H | L.block ≠ ⊥}
-  moves := (q.storing Λ).moves
-  trims := Λ.trims
+open Classical in
+/-- What becomes of the locks `S` of node `v` in slot `s + 1`, until it has counted slot `s`: by its
+writes, its vote, its last writes, and the count.
 
-/-- What node `v` did, if it has the optimistic locks `q v`. A node can write one just before its
-vote of slot `s + 1` and then sleep through the vote. It has stored its locks anew then too. -/
-def Quick.diary (v : V) (D : Diary V B) : Diary V B where
-  notes := D.notes
-  used := D.used
-  settles s := D.settles s ∨ (q v (s + 1) 2).Nonempty
+If the count has a result, the node stores all locks where its limits then move them. It writes the
+new ones on the highest blocks that no lock is against, not even an optimistic one of the slot that
+has begun. -/
+noncomputable def Quick.counted (b : Ballot V B) (r : Run V B) (v : V) (s : Nat) (S : Stock B) :
+    Stock B :=
+  let S := (q v (s + 1) 2).foldl (Stock.write last (s + 1)) (q.after Λ Φ last b r v s S)
+  let l := Φ v (4 * s + 6)
+  let T := if r.result v s = none then S else S.stored l
+  let fits := fun X => ∀ M ∈ T.all, OneChain X M.block
+  let new := {L ∈ Lock.backTo fits '' Λ.writes s (fun i _ => r.notes v i) T.older | L.block ≠ ⊥}
+  ⟨T.older ∪ T.recent ∪ l.store new, T.new, ∅⟩
 
-/-- The locks that node `v` holds just before it votes in slot `s + 1`, without the optimistic locks
-of slot `s`. -/
-noncomputable def Quick.held (b : Ballot V B) (r : Run V B) (v : V) (s : Nat) :
-    Set (Lock B) :=
-  let D := q.diary v (r.diary b v)
-  (q.beside Λ Λ₀ v D).held v D s
+/-- **The locks of node `v`** from 2 delays after the start of slot `s` until it writes in slot
+`s + 1`, but for those that bind no vote of a later slot. -/
+noncomputable def Quick.stock (b : Ballot V B) (r : Run V B) (v : V) : (s : Nat) → Stock B
+  | 0 => ⟨∅, ∅, ∅⟩
+  | s + 1 =>
+    let T := q.counted Λ Φ last b r v s (Quick.stock b r v s)
+    ⟨{L ∈ T.older | s + 2 ≤ L.last}, {L ∈ T.recent | s + 2 ≤ L.last}, ∅⟩
 
-/-- **The level with locks `Λ` and optimistic locks `q`.** They bind votes and stop outputs from the
-moment when they are written. `holds r v s` has those of slot `s`, since what a node holds in slot
-`s` counts from 2 delays into it. For finality they count earlier (`Quick.locked`). -/
+/-- **The level with locks `Λ` inside limits `Φ`, and early confirmations `q`.** A voter has written
+locks in its slot already, and a proposer has not. All locks of a node stop what it outputs. -/
 noncomputable def Count.withQuick (c : Count V B) (b : Ballot V B) : Parts V B where
   toCount := c
   ballot := b
-  binds r v s S := Lock.block '' (Λ.moved v s S (q.held Λ Λ₀ b r v s) ∪
-    Λ₀.moved v s S (q v s 2 ∪ {L ∈ q v (s + 1) 1 | S.time = 4 * s + 5}))
-  vetoes r v s := Lock.block '' (Λ.left v s (r.used b v s) (q.held Λ Λ₀ b r v s) ∪
-    Λ₀.left v s (r.used b v s) (q v s 2) ∪ Λ₀.trims v s '' q v (s + 1) 2)
-  holds r v s := Lock.block '' (q.held Λ Λ₀ b r v s ∪ q v s 2)
+  binds r v s L :=
+    let S := q.stock Λ Φ last b r v s
+    Lock.block '' ((if L.time = 4 * s + 5 then q.ready last v s S else S).voted Λ Φ v s L).all
+  vetoes r v s := Lock.block '' (((q v (s + 1) 2).foldl (Stock.write last (s + 1))
+    (q.after Λ Φ last b r v s (q.stock Λ Φ last b r v s))).stored (Φ v (4 * s + 6))).all
+  holds r v s := Lock.block '' (q.stock Λ Φ last b r v s).all
 
-/-! ## When a node writes them -/
+/-! ## When a node writes -/
 
-/-- **The rule for optimistic locks.** `last s H` is the last slot in which such a lock of slot `s`
-binds votes, if `H` are the locks of earlier slots. `fits v t` are the blocks that node `v` may lock
-at time `t`.
-
-A node looks again after every message, and may write several locks in one slot, each higher than
-the one before. So `may` says what holds for each of them, and `must` that the last one is high
-enough. -/
-structure Quick.Rule (size : Nat → Set V → Nat) (committee : Nat → Set V)
-    (last : Nat → Set (Lock B) → Nat) (fits : V → Nat → B → Prop) (b : Ballot V B) (r : Run V B) :
-    Prop where
+/-- **The rule for early confirmations.** -/
+structure Quick.Rule (size : Nat → Set V → Nat) (committee : Nat → Set V) (b : Ballot V B)
+    (r : Run V B) : Prop where
   /-- Only members of the committee vote. -/
   members : ∀ s, r.voters s ∪ r.others s ⊆ committee s
   /-- A proposal is directly on its parent: no block is between the two. -/
   direct : ∀ s v, ∀ Q ∈ r.received s v, Q.parent ⋖ Q.block
   /-- There are none in slot 0. -/
-  start : ∀ v d, q v 0 d = ∅
-  grows : ∀ v s, q v s 1 ⊆ q v s 2
-  /-- Three quarters back the block of each lock, as the node reads their votes when it writes it:
-  its root may move on later. The block is against no other optimistic lock of the slot, and against
-  no lock that the node held when it wrote it. With its vote the node has moved those of earlier
-  slots. -/
-  may : ∀ v s d, d = 1 ∨ d = 2 → ∀ L ∈ q v (s + 1) d,
-    let older := q.held Λ Λ₀ b r v s
-    let recent := q v s 2
-    let S := r.used b v s
-    L.kind = "fast" ∧ L.last = last (s + 1) (older ∪ recent) ∧
-      (∃ t, 4 * (s + 1) ≤ t ∧ t ≤ 4 * (s + 1) + d ∧
-        ThreeQuarters size committee (s + 1) (r.look v (s + 1) d t) L.block) ∧
-      (∀ M ∈ q v (s + 1) d, OneChain L.block M.block) ∧
-      ∀ M ∈ if d = 1 then Λ₀.moved v s S (older ∪ recent) else
-        Λ.left v s S older ∪ Λ₀.left v s S recent, OneChain L.block M.block
-  /-- A block that three quarters back is locked, or a later one, if the node is awake from the slot
-  before until 2 delays into this one, if it may lock the block, and if no lock of an earlier slot
-  is against it, nor another block that three quarters backed at some moment before. -/
-  must : ∀ v s d, d = 1 ∨ d = 2 → v ∈ r.awake s → v ∈ r.up (s + 1) 2 → ∀ C,
-    let passes := fun t => ThreeQuarters size committee (s + 1) (r.look v (s + 1) d t)
-    passes (4 * (s + 1) + d) C → fits v (4 * (s + 1) + d) C →
-      (∀ M ∈ q.held Λ Λ₀ b r v s ∪ q v s 2, OneChain C M.block) →
-        (∀ C', passes (4 * (s + 1)) C' → OneChain C C') → ∃ L ∈ q v (s + 1) d, C ≤ L.block
-  /-- **Votes have an order**: a voter that has another's vote before it votes comes later. Else two
-  voters of one slot could each be bound by a lock that rests on the vote of the other. -/
-  order : ∀ s, ∃ place : V → Nat, ∀ v ∈ r.voters s, ∀ x ∈ r.voters s,
-    (x, r.vote s x) ∈ r.seen v s 1 → place x < place v
+  start : ∀ v d, q v 0 d = []
+  /-- The votes at each write are votes of the slot, and a voter votes once. -/
+  genuine : ∀ v s, ∀ w ∈ q.all v s, w.votes.resolved ⊆ w.votes.all ∧
+    ∀ x X, (x, X) ∈ w.votes.all →
+      (x ∈ r.voters s ∨ x ∈ r.others s) ∧ (x ∈ r.voters s → X = r.vote s x)
+  /-- A node that stays awake still has these votes. A restart loses them. -/
+  own : ∀ v s d, v ∈ r.up s d → ∀ w ∈ q v s d, w.votes.all ⊆ r.seen v s d
+  /-- Every write is allowed when it comes. -/
+  may : ∀ v s, let S := q.stock Λ Φ last b r v s
+    S.AllowsAll size committee last (s + 1) (q v (s + 1) 1) ∧
+      (q.after Λ Φ last b r v s S).AllowsAll size committee last (s + 1) (q v (s + 1) 2)
+  /-- A block that three quarters back 2 delays into the slot is confirmed early, or one above it,
+  if the node is awake since the slot before, if no lock that it had when the slot began is against
+  the block, and if no other block that it confirmed early in this slot is. -/
+  must : ∀ v s, v ∈ r.awake s → v ∈ r.up (s + 1) 2 → ∀ C,
+    (Φ v (4 * (s + 1) + 2)).root ≤ C →
+      ThreeQuarters size committee (s + 1) (r.look v (s + 1) 2 (4 * (s + 1) + 2)) C →
+        (∀ M ∈ (q.stock Λ Φ last b r v s).all, OneChain C M.block) →
+          (∀ w ∈ q.all v (s + 1), OneChain C w.block) → ∃ w ∈ q.all v (s + 1), C ≤ w.block
+  /-- **Votes have an order**: a voter that has another's vote when it writes before its own vote
+  comes later. Else two voters of one slot could each be bound by a lock that rests on the vote of
+  the other. -/
+  order : ∀ s, ∃ place : V → Nat, ∀ v ∈ r.voters s, ∀ w ∈ q v s 1, ∀ x ∈ r.voters s,
+    (x, r.vote s x) ∈ w.votes.all → place x < place v
+
+end
+
+/-- **What nodes had when they wrote in slot `s` reaches the others** 3 delays into the slot: votes,
+or two others of the same sender, and the blocks of the votes, unless a root is against them. This
+is so in a good slot, also if a writer then sleeps or restarts, since it passed on what it got. But
+`Run.Good` says it only of nodes that stay awake. -/
+def Quick.Arrive (q : Quick V B) (r : Run V B) (s : Nat) : Prop :=
+  ∀ v, ∀ w ∈ q.all v s, ∀ u ∈ r.up s 3, Backed w.votes.all (r.seen u s 3) ∧
+    ∀ x ∈ w.votes.resolved, r.root u (4 * s + 3) ≤ x.2 → x.2 ∈ r.has u (4 * s + 3)
+
+/-- **The outcome of a run with early confirmations.** A slot counts as good only if what the
+writers had reaches the others. -/
+def Quick.outcome (q : Quick V B) (P : Parts V B) (r : Run V B) : Outcome V B :=
+  { r.outcome P with good := fun s => r.Good P.toCount s ∧ q.Arrive r s }
 
 /-! ## What is claimed -/
 
-/-- **The optimistic output.** Node `v` shows `C` already 2 delays into slot `s`. -/
-def Quick.Shows (v : V) (s : Nat) (C : B) : Prop := ∃ L ∈ q v s 2, C ≤ L.block
+section
+variable (q : Quick V B)
+
+/-- **The early output.** Before 2 delays into slot `s` are over, a block of node `v` that extends
+`C` passed the test. This is not yet what its users see: if finality rules the block out, today's
+node shows less, and it may fall asleep before. -/
+def Quick.Shows (v : V) (s : Nat) (C : B) : Prop := ∃ w ∈ q.all v s, C ≤ w.block
 
 /-- **What is shown early is safe from `g` on**, as long as the slots stay good. All later voters
 vote for extensions of it, and every awake node confirms it from the next slot on. It is on one
@@ -169,6 +242,8 @@ any node, during the outage and after it, as long as the slots from `e` on are g
 def Quick.Survives (o : Outcome V B) (k life : Nat) : Prop :=
   ∀ m e v s C, o.Outage k life m e → s + k + 1 ≤ m → o.confirms v s C →
     ∀ s' > s, (∀ i, e ≤ i → i < s' → o.good i) → ∀ w D, q.Shows w s' D → OneChain C D
+
+end
 
 end Consensus.Layers.Chain
 end

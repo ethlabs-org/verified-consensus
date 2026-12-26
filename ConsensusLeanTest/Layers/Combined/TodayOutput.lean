@@ -35,22 +35,24 @@ def liveAt (r : Run V B) (P : Parts V B) (v : V) (t : Nat) : Set B :=
   {X | if t = 4 * s + 5 then X ∈ r.locks P v (s + 1) else
     X ∈ P.holds r v s ∨ t < 4 * s + 4 ∧ X ∈ beforeCount r P v s}
 
-/-- These locks, moved back to where the limits of that time allow them. The walk starts there. -/
-noncomputable def locksAt (r : Run V B) (P : Parts V B) (Φ : V → Nat → Limits B) (v : V) (t : Nat) :
-    Set B :=
-  highestUpTo (Φ v t).Fits '' liveAt r P v t
-
-/-- **The head that a node computes at time `t`**: the end `H₀` of today's walk from these locks,
-over all votes that it has of slot `slotAt t`. A vote domain plays no part here.
+/-- **The head that a node computes at time `t`** if its live locks are on the blocks `live`. This
+is the end `H₀` of today's walk from these blocks, moved back to where the limits of that time allow
+them, over all votes that the node has of slot `slotAt t`. A vote domain plays no part here.
 
 From there today's walk takes one step more, to a block of the current slot, although nobody has
 voted for it yet. Such a block is right above `H₀`, and nothing is above it. The paper level does
 not know the slot of a block, so here the step may go to any block right above `H₀`. -/
-def HeadAt (rank : B → Nat) (r : Run V B) (P : Parts V B) (Φ : V → Nat → Limits B) (v : V) (t : Nat)
-    (H : B) : Prop :=
+def HeadFrom (rank : B → Nat) (r : Run V B) (Φ : V → Nat → Limits B) (live : Set B) (v : V)
+    (t : Nat) (H : B) : Prop :=
   let s := slotAt t
-  ∃ H₀ ∈ (byWalkIn (fun _ A => A.ncard) rank Φ fun _ _ => Set.univ).heads v s (locksAt r P Φ v t)
-    (r.look v s (t - 4 * s) t), H = H₀ ∨ H₀ ⋖ H ∧ H ∈ (Φ v t).cross
+  ∃ H₀ ∈ (byWalkIn (fun _ A => A.ncard) rank Φ fun _ _ => Set.univ).heads v s
+    (highestUpTo (Φ v t).Fits '' live) (r.look v s (t - 4 * s) t),
+      H = H₀ ∨ H₀ ⋖ H ∧ H ∈ (Φ v t).cross
+
+/-- The head of a node of this level at time `t`. -/
+def HeadAt (rank : B → Nat) (r : Run V B) (P : Parts V B) (Φ : V → Nat → Limits B) (v : V)
+    (t : Nat) (H : B) : Prop :=
+  HeadFrom rank r Φ (liveAt r P v t) v t H
 
 /-- Every reader has such a head at every time. -/
 def Heads (rank : B → Nat) (r : Run V B) (P : Parts V B) (Φ : V → Nat → Limits B)
@@ -93,9 +95,8 @@ def OutputClaims (V B : Type) [PartialOrder B] [OrderBot B] (k c : Nat) : Prop :
       let d := r.display P head
       Runs k c committee rank r f justified K honest →
         Heads rank r P Φ head →
-          d.Safe (r.outcome P) k 0 0 ∧ d.HasAll (r.outcome P) k 0 ∧
-            (3 * {v | f.Offends v}.ncard < Nat.card V → d.Live (r.outcome P) k 0) ∧
-              (FewOthers committee r → d.Survives (r.outcome P) k k)
+          d.Guarantees (r.outcome P) k k (few := 3 * {v | f.Offends v}.ncard < Nat.card V)
+            (outages := FewOthers committee r)
 
 /-- **Recovery of the output**: once the chain is renewed in slot `a`, the output has all that is
 confirmed, and is live. It is safe from the first *new* block on, one that all nodes confirm and
@@ -115,8 +116,7 @@ def OutputRecovers (V B : Type) [PartialOrder B] [OrderBot B] (k c : Nat) : Prop
         Heads rank r P Φ head →
           (∀ s, r.voters s ∪ r.others s ⊆ committee s) →
             3 * {v | f.Offends v}.ncard < Nat.card V → Renewed f P r g H a →
-              d.HasAll (r.outcome P) 1 a ∧ d.Live (r.outcome P) 1 a ∧
-                ∀ p X, (r.outcome P).Fresh 1 a p X → d.Safe (r.outcome P) 1 a (p + 1)
+              d.Recovered (r.outcome P) a
 
 /-! ## Where the output is less than what was confirmed -/
 

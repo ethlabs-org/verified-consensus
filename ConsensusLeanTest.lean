@@ -289,6 +289,8 @@ public import ConsensusLeanTest.Layers.Node.SlowLocks
 public import ConsensusLeanTest.Layers.Node.Step
 public import ConsensusLeanTest.Layers.Optimistic.Level
 public import ConsensusLeanTest.Layers.Optimistic.Obligations
+public import ConsensusLeanTest.Layers.Optimistic.Output
+public import ConsensusLeanTest.Layers.Optimistic.Recovery
 public import ConsensusLeanTest.Layers.Optimistic.Rule
 public import ConsensusLeanTest.Layers.Paper.Anchor
 public import ConsensusLeanTest.Layers.Paper.Core

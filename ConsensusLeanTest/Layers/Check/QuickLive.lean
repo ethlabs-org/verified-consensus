@@ -21,13 +21,14 @@ open Chain Finality Framed Relation
 section
 variable {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {k c : Nat} {committee : Nat → Set V} {rank : B → Nat} {Φ : V → Nat → Limits B} {dom : V → Nat → Set B} {q : Quick V B} {r : Run V B}
 set_option quotPrecheck false
-local notation "P" => goldilocks k c committee rank Φ dom q
+local notation "P" => wide k c committee rank Φ dom q
 local notation "All" => (Outcome.AllVoteFor (Run.outcome r P))
+local notation "Out" => (Quick.outcome q P r)
 
 namespace Slot
 variable {s : Nat} (T : Slot k c committee rank Φ dom q r s)
 include T
-local notation "Car" => Carried (goldilocks k c committee rank Φ dom q) q r s
+local notation "Car" => Carried (wide k c committee rank Φ dom q) q r s
 
 /-- **Voters vote for the proposal of a sole leader**, and for nothing beyond it. -/
 theorem leader {p : V} {Q : Proposal V B} (ho : r.OnlyLeader s p Q) : ∀ w ∈ r.voters (s + 1), r.vote (s + 1) w = Q.block := by
@@ -131,7 +132,7 @@ theorem leader {p : V} {Q : Proposal V B} (ho : r.OnlyLeader s p Q) : ∀ w ∈ 
     · rcases binds_from hX' with ⟨Y, hY, h3⟩ | ⟨-, E, hE, h3⟩
       · exact (h3.trans (low (T.holds_carried le_rfl hY))).trans hZQ
       · obtain ⟨x, hx, h4, h5⟩ := T.early_voter hE
-        exact (h3.trans h4).trans (ih _ (hplace w hw x hx h5) x hx rfl).le
+        exact (h3.trans h4).trans (ih _ (hplace w hw E hE x hx h5) x hx rfl).le
   have cr' : ∀ E, X' < E → E ≤ Z → E ∈ ((Φ w (4 * s + 5)).inside (dom w s)).cross := fun E h3 h4 => ⟨(hX'.2 (Or.inl rfl)).trans h3.le, Z, hZd, h4⟩
   have agree : X' ≤ H → H' = H := by
     intro hXH
@@ -182,9 +183,9 @@ namespace Given
 variable (G : Given k c committee rank Φ dom q r)
 include G
 
-theorem live : (r.outcome P).Live k 0 := by
+theorem live : (Out).Live k 0 := by
   intro s p Q hs ho _ s' h1 h2 v hv
-  have g : ∀ i ≤ s', r.Good (P).toCount i := fun i hi => (Nat.lt_or_ge s i).elim (fun h => h2 i h hi) fun h => hs.1 i (Nat.zero_le i) h
+  have g : ∀ i ≤ s', (Out).good i := fun i hi => (Nat.lt_or_ge s i).elim (fun h => h2 i h hi) fun h => hs.1 i (Nat.zero_le i) h
   have h3 : All (s + 1) Q.block := fun w hw => ((G.slot fun i hi => g i (by omega)).leader ho w hw).ge
   refine (G.slot g).confirms ?_ hv
   rcases Nat.lt_or_ge (s + 1) s' with h4 | h4
@@ -193,7 +194,7 @@ theorem live : (r.outcome P).Live k 0 := by
   · obtain rfl : s' = s + 1 := by omega
     exact h3
 
-theorem quick_live : q.Live count committee (r.outcome P) k 0 := by
+theorem quick_live : q.Live count committee (Out) k 0 := by
   intro s p Q hs hon ho hq v hv hv'
   have T := G.slot fun i => hs.1 i (Nat.zero_le i)
   have h := G.chain
@@ -208,13 +209,13 @@ theorem quick_live : q.Live count committee (r.outcome P) k 0 := by
     have h2 := Set.ncard_le_ncard (s := r.voters (s + 1) ∩ committee (s + 1)) (t := backers (r.look v (s + 1) 2 (4 * (s + 1) + 2)) Q.block ∩ committee (s + 1))
       (fun x ⟨hx, hc⟩ => ⟨⟨_, ⟨hon.arrive x hx v hv2, there x hx, (h.roots v _).le.trans (hr.trans (exact' x hx).ge)⟩, (exact' x hx).ge⟩, hc⟩) (Set.toFinite _)
     exact hq.trans (Nat.mul_le_mul_left 4 h2)
-  have fits : (Φ v (4 * (s + 1) + 2)).Fits Q.block := by
-    refine G.late v (s + 1) _ le_rfl _ le_rfl Q.block (exact' x₀ hx₀ ▸ there x₀ hx₀) (fun u i hi X hX => Or.inr (low (T.holds_carried (by omega) hX))) fun w M hM => ?_
-    obtain ⟨x, hx, h2⟩ := (G.sound (s + 1)).voted w M hM
+  refine G.rule.must v s hv hv2 Q.block hr passes (fun M hM => ?_) fun w hw => ?_
+  · obtain (hM | hM) | hM := hM
+    · exact Or.inr (low (T.holds_carried le_rfl (stock_holds (Or.inl hM))))
+    · exact Or.inr (low (T.holds_carried le_rfl (stock_holds (Or.inr hM))))
+    · rw [stock_new] at hM; exact hM.elim
+  · obtain ⟨x, hx, h2⟩ := (G.sound (s + 1)).voted v w hw
     exact Or.inr (h2.trans (exact' x hx).le)
-  exact G.rule.must v s 2 (Or.inr rfl) hv hv2 Q.block passes fits (fun M hM => Or.inr (low (T.holds_carried le_rfl ⟨M, hM, rfl⟩))) fun C' hC' =>
-    have ⟨x, hx, h2, _⟩ := quarters_voter G.counts h (G.few' _) hC'
-    Or.inr (h2.trans (exact' x hx).le)
 end Given
 end
 
