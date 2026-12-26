@@ -286,7 +286,7 @@ theorem held_two [Finite V] (h : r.Follows) (hk : 2 ≤ k) (hc : 2 ≤ c) (u : V
       exact absurd this hu
 
 /-- A node confirms nothing on its own vote alone. -/
-theorem own_none {finals : V → Nat → Set (Nat × B)} (ha : Assumed r finals) {u : V} {s i : Nat} (ho : r.OwnFirst u (4 * s + 4) (i + 1)) : confirmed r u (4 * s + 4) i = none := by
+theorem own_none {finals : V → Nat → Set (Nat × B)} (ha : Assumed r committee finals) {u : V} {s i : Nat} (ho : r.OwnFirst u (4 * s + 4) (i + 1)) : confirmed r u (4 * s + 4) i = none := by
   refine Option.eq_none_iff_forall_ne_some.2 fun w hw => ?_
   obtain ⟨-, -, -, -, hp⟩ := confirmed_is hw
   rw [show (4 * s + 4 + 1) / 4 = s + 1 by omega] at hp
@@ -306,7 +306,7 @@ theorem own_none {finals : V → Nat → Set (Nat × B)} (ha : Assumed r finals)
   omega
 
 /-- **A lock that a node may sign with was held on paper.** -/
-theorem held_sign [Finite V] {finals : V → Nat → Set (Nat × B)} (h : r.Follows) (ha : Assumed r finals) (hk : 2 ≤ k) (hc : 2 ≤ c) {u : V} {t i : Nat} (ho : r.OwnFirst u t i) :
+theorem held_sign [Finite V] {finals : V → Nat → Set (Nat × B)} (h : r.Follows) (ha : Assumed r committee finals) (hk : 2 ≤ k) (hc : 2 ≤ c) {u : V} {t i : Nat} (ho : r.OwnFirst u t i) :
     ∀ y ∈ (lks (r.within u t i)).locks, t / 4 ≤ y.2.last → Held r t y.2.block := by
   rw [within_min]
   have ho : r.OwnFirst u t (min i (len r u t)) := fun a ha => ho a (List.take_subset_take_left _ (Nat.min_le_left ..) ha)
@@ -354,7 +354,7 @@ theorem held_sign [Finite V] {finals : V → Nat → Set (Nat × B)} (h : r.Foll
 
 /-- **An honest validator votes to leave a height with a block below a lock of the chain**, of this
 time or before. If it signs for its root, honest votes for the root are older still. -/
-theorem signed_at [Finite V] {finals : V → Nat → Set (Nat × B)} (hx : x.Valid) (h : r.Follows) (ha : Assumed r finals) (hk : 2 ≤ k) (hc : 2 ≤ c) (hq : 3 * r.honestᶜ.ncard < 2 * Nat.card V) :
+theorem signed_at [Finite V] {finals : V → Nat → Set (Nat × B)} (hx : x.Valid) (h : r.Follows) (ha : Assumed r committee finals) (hk : 2 ≤ k) (hc : 2 ≤ c) (hq : 3 * r.honestᶜ.ncard < 2 * Nat.card V) :
     ∀ t, ∀ u ∈ r.honest, ∀ e T, (e, T) ∈ r.signs u t → Held r t T ∨ T ≤ ⊥ := by
   intro t
   induction t using Nat.strong_induction_on with
@@ -374,7 +374,7 @@ theorem signed_at [Finite V] {finals : V → Nat → Set (Nat × B)} (hx : x.Val
     exact (ih t₂ (by omega) u' hu' _ _ h6).imp (fun h7 => h7.mono (by omega) hT) hT.trans
 
 /-- What honest validators sign is on a chain only later. -/
-theorem before_block [Finite V] {finals : V → Nat → Set (Nat × B)} (hx : x.Valid) (h : r.Follows) (ha : Assumed r finals) (hk : 2 ≤ k) (hc : 2 ≤ c) (hq : 3 * r.honestᶜ.ncard < 2 * Nat.card V)
+theorem before_block [Finite V] {finals : V → Nat → Set (Nat × B)} (hx : x.Valid) (h : r.Follows) (ha : Assumed r committee finals) (hk : 2 ≤ k) (hc : 2 ≤ c) (hq : 3 * r.honestᶜ.ncard < 2 * Nat.card V)
     {v : V} {t : Nat} {b : B} (hb : b = ⊥ ∨ ∃ τ ≤ t, r.own v τ = some b ∨ .block b ∈ r.calls v τ) {e : Nat} {T : B} {u : V} (hu : u ∈ r.honest) (hl : (u, e, T) ∈ x.record.leaving b) :
     ∃ t' < t, ∃ w, (writes r).locked (Pq r) r.paper w t' T ∨ T ≤ (r.knows w t').root := by
   rcases hb with rfl | ⟨τ, h1, h2⟩
@@ -384,7 +384,7 @@ theorem before_block [Finite V] {finals : V → Nat → Set (Nat × B)} (hx : x.
   · exact ⟨t', by omega, w, Or.inl h5⟩
   · exact ⟨0, by omega, u, Or.inr (h5.trans bot_le)⟩
 
-theorem tied [Finite V] {finals : V → Nat → Set (Nat × B)} (hx : x.Valid) (h : r.Follows) (ha : Assumed r finals) (hk : 2 ≤ k) (hc : 2 ≤ c) (hq : 3 * r.honestᶜ.ncard < 2 * Nat.card V) :
+theorem tied [Finite V] {finals : V → Nat → Set (Nat × B)} (hx : x.Valid) (h : r.Follows) (ha : Assumed r committee finals) (hk : 2 ≤ k) (hc : 2 ≤ c) (hq : 3 * r.honestᶜ.ncard < 2 * Nat.card V) :
     Tied x.record x.justified r.knows ((writes r).locked (Pq r) r.paper) r.paper r.honest where
   grows := hx.grows
   justifies := hx.justifies
@@ -395,12 +395,12 @@ theorem tied [Finite V] {finals : V → Nat → Set (Nat × B)} (hx : x.Valid) (
   pair := fun v t => (at_fine v t).sane.pair
   signed := fun v t _ hb _ _ _ hu hl => before_block hx h ha hk hc hq (from_blocks (at_fine v t) hb) hu hl
 
-theorem finalizes [Finite V] {finals : V → Nat → Set (Nat × B)} (hx : x.Valid) (h : r.Follows) (ha : Assumed r finals) (hk : 2 ≤ k) (hc : 2 ≤ c) (hq : 3 * r.honestᶜ.ncard < 2 * Nat.card V)
+theorem finalizes [Finite V] {finals : V → Nat → Set (Nat × B)} (hx : x.Valid) (h : r.Follows) (ha : Assumed r committee finals) (hk : 2 ≤ k) (hc : 2 ≤ c) (hq : 3 * r.honestᶜ.ncard < 2 * Nat.card V)
     (v : V) (t : Nat) (b : B) (hb : b ∈ r.paper.has v t) (e : Nat) (T : B) (u : V) (hu : u ∈ r.honest) (hl : (u, e, T) ∈ x.record.finalizing b) :
     ∃ t' < t, ∃ b', Record.Passed (twoThirds V B) (x.record.leaving b') (e, T) ∧ ∀ y ∈ r.honest, (y, e, T) ∈ x.record.leaving b' →
       ∃ t'' < t', ∃ w, (writes r).locked (Pq r) r.paper w t'' T ∨ T ≤ (r.knows w t'').root := by
   rcases from_blocks (at_fine v t) hb with rfl | ⟨τ, h1, h2⟩
-  · rw [ha.genesis] at hl; exact hl.elim
+  · exact (ha.genesis.subset hl).elim
   obtain ⟨t₁, h3, h4⟩ := ha.unforged v τ b h2 u hu _ hl
   obtain ⟨i, ho, b', hb', hp⟩ := ha.justified u hu t₁ _ h4
   exact ⟨t₁, by omega, b', hp, fun y hy hl' => before_block hx h ha hk hc hq (signing_blocks ho hb') hy hl'⟩
@@ -420,7 +420,7 @@ theorem refines [Finite V] (hx : x.Valid) (h : r.Follows) (hk : 2 ≤ k) (hc : 2
     obtain ⟨H, hH⟩ := hh (r.paper.view twoProposals v s) view_sub
     exact ⟨H, (vote_head h (by omega) hv).2 hH⟩
 
-theorem rule [Finite V] {finals : V → Nat → Set (Nat × B)} (hx : x.Valid) (h : r.Follows) (ha : Assumed r finals) (hk : 1 ≤ k) :
+theorem rule [Finite V] {finals : V → Nat → Set (Nat × B)} (hx : x.Valid) (h : r.Follows) (ha : Assumed r committee finals) (hk : 1 ≤ k) :
     (writes r).Rule (La k c committee) (lim r) (addsUp k c) cnt committee twoProposals r.paper where
   members := ha.members
   direct := direct_ok hx ha

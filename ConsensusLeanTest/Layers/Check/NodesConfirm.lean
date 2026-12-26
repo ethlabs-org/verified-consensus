@@ -435,7 +435,7 @@ theorem follows_run : run.Follows where
     · exact ⟨3, by omega, rfl, hp⟩
     · exact absurd h (by decide)
 
-theorem assumed : Assumed run finals where
+theorem assumed : Assumed run (fun _ => Set.univ) finals where
   members := fun _ _ _ => Set.mem_univ _
   many := fun _ => by rw [Set.ncard_univ]; simp
   direct := by
@@ -469,7 +469,7 @@ theorem assumed : Assumed run finals where
 it early, and both sign to finalize a block. -/
 theorem confirmOccurs : ∃ (V B : Type) (_ : Finite V) (_ : PartialOrder B) (_ : OrderBot B) (k c : Nat) (committee : Nat → Set V) (x : Text V B)
     (r : TodayCalls.Run (nodes k c committee x)) (finals : V → Nat → Set (Nat × B)),
-    2 ≤ k ∧ 2 ≤ c ∧ x.Valid ∧ r.Follows ∧ Assumed r finals ∧ 3 * r.honestᶜ.ncard < 2 * Nat.card V ∧ (∀ s, 2 * (r.others s).ncard < (committee s).ncard) ∧
+    2 ≤ k ∧ 2 ≤ c ∧ x.Valid ∧ r.Follows ∧ Assumed r committee finals ∧ 3 * r.honestᶜ.ncard < 2 * Nat.card V ∧ (∀ s, 2 * (r.others s).ncard < (committee s).ncard) ∧
       ∃ p Q, (p, Q) ∈ r.leaders 1 ∧ Q.block ≠ ⊥ ∧ ∀ v, v ∈ r.voters 1 ∧ v ∈ r.early 1 ∧ (writes r).Shows v 1 Q.block ∧ ∃ t, (finals v t).Nonempty := by
   refine ⟨N2, Bl, inferInstance, inferInstance, inferInstance, 2, 2, fun _ => Set.univ, text, run, finals, le_rfl, le_rfl, valid, follows_run, assumed, ?_, fun s => ?_,
     0, text.proposal 1, rfl, (by decide : (1 : Bl) ≠ 0), fun v => ⟨Set.mem_univ v, ?_, ?_, 5, _, rfl, rfl⟩⟩

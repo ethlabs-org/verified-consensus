@@ -197,6 +197,10 @@ the slots between the two, and never beyond `k` slots.
 
 ## What the link to today's engine will have to show
 
+`Slots/TodayRunSwitch` states the link with the switch as a parameter (`EngineRunsWith`, `EngineClaims`, `GoodReadWith`).
+With the switch off this is what is proved today. With it on the claims follow from the link (`engineClaims_of`), and the
+link needs:
+
 - **At least two members in each committee** (`Assumed.many`). Today's setup asks for one only. Then the proposer's own vote
   is three quarters, and the node can lock its block and sign with the lock at the start of the slot, which is a moment that
   the paper level does not have. So the link needs a committee size of at least 2 when the switch is on.

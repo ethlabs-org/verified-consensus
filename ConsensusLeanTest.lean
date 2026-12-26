@@ -387,6 +387,7 @@ public import ConsensusLeanTest.Layers.Slots.TodayRunShown
 public import ConsensusLeanTest.Layers.Slots.TodayRunShownHead
 public import ConsensusLeanTest.Layers.Slots.TodayRunShownProof
 public import ConsensusLeanTest.Layers.Slots.TodayRunSteps
+public import ConsensusLeanTest.Layers.Slots.TodayRunSwitch
 public import ConsensusLeanTest.Layers.Slots.TodayRunView
 public import ConsensusLeanTest.Layers.Slots.TodayRunVote
 public import ConsensusLeanTest.Layers.Slots.TodayVoting

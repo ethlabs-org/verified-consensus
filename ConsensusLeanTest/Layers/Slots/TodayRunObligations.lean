@@ -28,13 +28,16 @@ variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V} (S : Setup)
   (rho : Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
 
 /-- **The runs that this is about**: they follow the rules, no signature is forged and no two
-observed headers have one digest. The quorums are today's, and optimistic confirmation is off. -/
-structure Clean : Prop where
+observed headers have one digest. The quorums are today's. Optimistic confirmation is `on` or off,
+and off if nothing is said. With it on, a single vote must not be three quarters of a committee
+(`Optimistic.Assumed.many`). -/
+structure Clean (on : Bool := false) : Prop where
   valid : rho.StructuralValid
   signed : ¬ rho.Forgery
   digests : ¬ rho.HashCollision
   quorum : S.Stock
-  optimistic : S.optimistic = false
+  optimistic : S.optimistic = on
+  many : on = true → 2 ≤ S.vote.committeeSize (pubOf E)
 
 /-! ## Blocks -/
 

@@ -2,6 +2,7 @@ module
 public import ConsensusLeanTest.Layers.Slots.TodayRunObligations
 import ConsensusLeanTest.Layers.Check.All
 import ConsensusLeanTest.Layers.Slots.TodayRunEngine
+public import ConsensusLeanTest.Layers.Slots.TodayRunSwitch
 
 public section
 
@@ -49,6 +50,27 @@ theorem engine_claims {V : Type} [Fintype V] [DecidableEq V] {E : Env V} (S : Se
   obtain ⟨o, hv, hf, hs⟩ := engineRuns (S := S) (rho := rho) (hn := hn) c W η hc hW hη
   exact ⟨o, claims_size (fun s => (Set.ncard_coe_finset _).trans (hs s).symm)
     (params (E := E) S hn).two_le_k (params (E := E) S hn).two_le_c hv hf⟩
+
+/-- **With either setting** the claims follow if runs of the engine are runs of nodes. -/
+theorem engineClaims_of {V : Type} [Fintype V] [DecidableEq V] {E : Env V} {S : Setup}
+    {rho : Run (compiled (goldilocks S)) E} {hn : 1 ≤ Fintype.card V} :
+    ∀ {on : Bool}, EngineRunsWith S rho hn on → EngineClaims S rho hn on
+  | false, h => fun c W η hc hW hη => by
+    obtain ⟨o, hv, hf, hs, -⟩ := h c W η hc hW hη
+    exact ⟨o, claims_size (fun s => (Set.ncard_coe_finset _).trans (hs s).symm)
+      (params (E := E) S hn).two_le_k (params (E := E) S hn).two_le_c hv hf⟩
+  | true, h => fun c W η hc hW hη => by
+    obtain ⟨o, hv, hf, hs, ha⟩ := h c W η hc hW hη
+    refine ⟨o, fun hq few => ?_⟩
+    exact optimisticNodes_ok _ _ _ _ (params (E := E) S hn).two_le_k
+      (params (E := E) S hn).two_le_c hv hf (ha rfl) hq fun s => by
+        rw [Set.ncard_coe_finset, ← hs s]
+        exact few s
+
+/-- Without optimistic confirmation this is what is proved. -/
+theorem engineClaims_off {V : Type} [Fintype V] [DecidableEq V] {E : Env V} {S : Setup}
+    {rho : Run (compiled (goldilocks S)) E} {hn : 1 ≤ Fintype.card V} :
+    EngineClaims S rho hn false := engineClaims_of (engineRunsWith_off S rho hn engineRuns)
 
 end Consensus.Layers.Slots.TodayRun
 end

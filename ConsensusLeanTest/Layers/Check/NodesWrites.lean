@@ -203,7 +203,7 @@ theorem own_ok (v : V) (s d : Nat) (hu : v ∈ r.paper.up s d) (w : Write V B) (
       exact ((later_within v t (show i + 1 ≤ len r v t from h2)).2 fun l _ _ => no_restart (hu.2 _ (by omega) (by omega))).keeps _
     exact h4.trans (((later_state v (show t + 1 ≤ 4 * s + 2 by omega)).2 fun τ a b => hu.2 τ (by omega) b).keeps s)
 
-theorem order_ok {finals : V → Nat → Set (Nat × B)} (ha : Assumed r finals) (s : Nat) : ∃ place : V → Nat, ∀ v ∈ r.voters s, ∀ w ∈ writes r v s 1, ∀ y ∈ r.voters s,
+theorem order_ok {finals : V → Nat → Set (Nat × B)} (ha : Assumed r committee finals) (s : Nat) : ∃ place : V → Nat, ∀ v ∈ r.voters s, ∀ w ∈ writes r v s 1, ∀ y ∈ r.voters s,
     (y, r.vote s y) ∈ w.votes.all → place y < place v := by
   obtain ⟨place, hp⟩ := ha.order s
   refine ⟨place, fun v hv w hw y hy hm => ?_⟩
@@ -217,7 +217,7 @@ theorem order_ok {finals : V → Nat → Set (Nat × B)} (ha : Assumed r finals)
   · exact absurd h4 (not_lt.2 h5)
   · exact hp v hv y hy _ (List.take_subset_take_left _ (Nat.succ_le_of_lt h1) h5)
 
-theorem direct_ok {finals : V → Nat → Set (Nat × B)} (hx : x.Valid) (ha : Assumed r finals) (s : Nat) (v : V) (Q : Proposal V B) (hQ : Q ∈ r.paper.received s v) : Q.parent ⋖ Q.block := by
+theorem direct_ok {finals : V → Nat → Set (Nat × B)} (hx : x.Valid) (ha : Assumed r committee finals) (s : Nat) (v : V) (Q : Proposal V B) (hQ : Q ∈ r.paper.received s v) : Q.parent ⋖ Q.block := by
   rcases s with _ | s
   · exact hQ.elim
   obtain ⟨b, ⟨-, -, h2⟩, rfl⟩ := hQ
@@ -316,7 +316,7 @@ def Full (committee : Nat → Set V) (s : Nat) (C : B) (n : TodayCalls.State (no
   3 * (committee (s + 1)).ncard ≤ 4 * ({u | ∃ X, (∃ a, ((u, X), a) ∈ n.votes (s + 1)) ∧ X ∈ n.known.chains ∧ C ≤ X} ∩ committee (s + 1)).ncard
 
 /-- **A node confirms a block, or one above it, when three quarters are in**, if nothing is against it. -/
-theorem must_ok [Finite V] {finals : V → Nat → Set (Nat × B)} (hx : x.Valid) (h : r.Follows) (ha : Assumed r finals) (hk : 1 ≤ k) {v : V} {s : Nat} (h1 : v ∈ r.paper.awake s) (h2 : v ∈ r.paper.up (s + 1) 2)
+theorem must_ok [Finite V] {finals : V → Nat → Set (Nat × B)} (hx : x.Valid) (h : r.Follows) (ha : Assumed r committee finals) (hk : 1 ≤ k) {v : V} {s : Nat} (h1 : v ∈ r.paper.awake s) (h2 : v ∈ r.paper.up (s + 1) 2)
     {C : B} (hroot : (lim r v (4 * (s + 1) + 2)).root ≤ C) (h3 : ThreeQuarters cnt committee (s + 1) (r.paper.look v (s + 1) 2 (4 * (s + 1) + 2)) C)
     (h4 : ∀ M ∈ (stk r v s).all, OneChain C M.block) (h5 : ∀ w ∈ (writes r).all v (s + 1), OneChain C w.block) : ∃ w ∈ (writes r).all v (s + 1), C ≤ w.block := by
   classical

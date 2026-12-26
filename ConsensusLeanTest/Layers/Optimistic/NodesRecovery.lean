@@ -34,7 +34,7 @@ slot on. -/
 def NodesRecover (V B : Type) [PartialOrder B] [OrderBot B] (k c : Nat) : Prop :=
   ∀ (committee : Nat → Set V) (x : Text V B) (r : TodayCalls.Run (nodes k c committee x))
     (finals : V → Nat → Set (Nat × B)) (g H a : Nat),
-    2 ≤ k → 2 ≤ c → x.Valid → r.Follows → Assumed r finals →
+    2 ≤ k → 2 ≤ c → x.Valid → r.Follows → Assumed r committee finals →
       3 * r.honestᶜ.ncard < 2 * Nat.card V →
         (∀ s, 2 * (r.others s).ncard < (committee s).ncard) →
           3 * {v | x.record.Offends v}.ncard < Nat.card V → NodesRenewed r g H a →

@@ -1,6 +1,6 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Interface
-public import ConsensusLeanTest.Layers.Combined.TodayCalls
+public import ConsensusLeanTest.Layers.Optimistic.Nodes
 public import ConsensusLeanTest.Layers.Slots.Today
 
 @[expose] public section
@@ -177,13 +177,14 @@ def signs (v : V) (T : Nat) : Set (Nat × Name S rho hn) :=
 
 variable [Ordered S rho hn] (c W η : Time)
 
-/-- The protocol of the run. Its committee is the one that today's regimes watch. -/
-noncomputable abbrev protocol : TodayCalls.Parts V (Name S rho hn) :=
-  TodayCalls.goldilocks S.k S.c (fun s => ↑((today S rho c W η).committee s)) (text S rho hn)
+/-- The protocol of the run, with optimistic confirmation if it is `on`. Its committee is the one
+that today's regimes watch. -/
+noncomputable abbrev protocol (on : Bool := false) : TodayCalls.Parts V (Name S rho hn) :=
+  Optimistic.nodesIf on S.k S.c (fun s => ↑((today S rho c W η).committee s)) (text S rho hn)
 
 /-- **The run of nodes in a run of today's engine.** Voters, others and leaders are those of the
 world that the situation gives. -/
-noncomputable def run : TodayCalls.Run (protocol S rho hn c W η) :=
+noncomputable def run (on : Bool := false) : TodayCalls.Run (protocol S rho hn c W η on) :=
   let w := today S rho c W η
   { honest := {v | v ∉ rho.faultyAt rho.horizon}
     up := fun v T => rho.point.HonestAt v (time E T) ∧ E.awake v (time E T) = true ∧

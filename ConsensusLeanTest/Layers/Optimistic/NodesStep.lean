@@ -18,7 +18,7 @@ has the same outcome, and knows what the nodes know, a delay later at most. -/
 def QuickNodesRun : Prop := ∀ (V B : Type) [Finite V] [PartialOrder B] [OrderBot B] (k c : Nat)
   (committee : Nat → Set V) (x : Text V B) (r : TodayCalls.Run (nodes k c committee x))
   (finals : V → Nat → Set (Nat × B)),
-    2 ≤ k → 2 ≤ c → x.Valid → r.Follows → Assumed r finals →
+    2 ≤ k → 2 ≤ c → x.Valid → r.Follows → Assumed r committee finals →
       3 * r.honestᶜ.ncard < 2 * Nat.card V →
         let P := goldilocks k c committee x.rank (fun v t => (r.knows v t).limits x.record)
           r.paper.domain (writes r)

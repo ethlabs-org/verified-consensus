@@ -38,7 +38,8 @@ noncomputable def confirmed (v : V) (t i : Nat) : Option (Write V B) :=
 open Classical in
 /-- How many calls of the first delay of slot `s` node `v` takes until it votes, with the one that
 makes it vote. These are all of them, if it does not vote early. -/
-noncomputable def untilVote (v : V) (s : Nat) : Nat :=
+noncomputable def untilVote {P : TodayCalls.Parts V B} (r : TodayCalls.Run P) (v : V) (s : Nat) :
+    Nat :=
   if h : ∃ i, (r.within v (4 * s) i).voted = s then Nat.find h else (r.step v (4 * s)).length
 
 /-- **The early confirmations of a run**, in the form of `Optimistic/Rule`. A node's own vote comes
@@ -60,7 +61,8 @@ noncomputable def outcome : Outcome V B :=
 
 /-- **What the rules of `TodayCalls` leave open.** `finals u t` are the votes to finalize a block
 that `u` signs at time `t`. In `Run.signs` are only the votes to leave a height. -/
-structure Assumed (finals : V → Nat → Set (Nat × B)) : Prop where
+structure Assumed {P : TodayCalls.Parts V B} (r : TodayCalls.Run P) (committee : Nat → Set V)
+    (finals : V → Nat → Set (Nat × B)) : Prop where
   /-- **Only members of the committee vote.** Today a node drops the vote of anybody else when it
   comes in. -/
   members : ∀ s, r.voters s ∪ r.others s ⊆ committee s
@@ -71,7 +73,7 @@ structure Assumed (finals : V → Nat → Set (Nat × B)) : Prop where
   many : ∀ s, 2 ≤ (committee s).ncard
   /-- **A block is directly on its parent.** Today a block names its parent, and all other blocks
   below it are below the parent. -/
-  direct : ∀ b ≠ ⊥, (x.proposal b).parent ⋖ b
+  direct : ∀ b ≠ ⊥, (P.text.proposal b).parent ⋖ b
   /-- **Votes have an order**: a voter that has another's vote when it votes comes later. Today
   all calls of all nodes happen one after the other, and a vote is cast before anybody gets it. -/
   order : ∀ s, ∃ place : V → Nat, ∀ v ∈ r.voters s, ∀ u ∈ r.voters s, ∀ X,
@@ -80,14 +82,15 @@ structure Assumed (finals : V → Nat → Set (Nat × B)) : Prop where
   Today it names the pair that its chain has justified last, or one that is still pending there, and
   a pair is pending only once it is justified. It has taken its own block of this time already. -/
   justified : ∀ u ∈ r.honest, ∀ t, ∀ p ∈ finals u t, ∃ i, r.OwnFirst u t i ∧
-    ∃ b ∈ (r.within u t i).known.chains, Record.Passed (twoThirds V B) (x.record.leaving b) p
+    ∃ b ∈ (r.within u t i).known.chains, Record.Passed (twoThirds V B)
+      (P.text.record.leaving b) p
   /-- **Such votes are not forged**, as `Follows.unforged` says of the others: a block brings one
   only after it was signed. -/
   unforged : ∀ v t b, r.own v t = some b ∨ .block b ∈ r.calls v t → ∀ u ∈ r.honest, ∀ p,
-    (u, p) ∈ x.record.finalizing b → ∃ t' < t, p ∈ finals u t'
+    (u, p) ∈ P.text.record.finalizing b → ∃ t' < t, p ∈ finals u t'
   /-- **Genesis brings no votes to finalize a block.** Every node has it from the start, so nobody
   can have signed them before. `Text.Valid.genesis` says this of votes to leave a height only. -/
-  genesis : x.record.finalizing ⊥ = ∅
+  genesis : P.text.record.finalizing ⊥ = ∅
 
 /-! ## What is claimed -/
 
@@ -100,7 +103,7 @@ def FinalStays (k : Nat) : Prop := ∀ m e v s C, (outcome r).Outage k k m e →
 def NodeClaims (V B : Type) [PartialOrder B] [OrderBot B] (k c : Nat) : Prop :=
   ∀ (committee : Nat → Set V) (x : Text V B) (r : TodayCalls.Run (nodes k c committee x))
     (finals : V → Nat → Set (Nat × B)),
-    2 ≤ k → 2 ≤ c → x.Valid → r.Follows → Assumed r finals →
+    2 ≤ k → 2 ≤ c → x.Valid → r.Follows → Assumed r committee finals →
       3 * r.honestᶜ.ncard < 2 * Nat.card V →
         (∀ s, 2 * (r.others s).ncard < (committee s).ncard) →
           let o := outcome r

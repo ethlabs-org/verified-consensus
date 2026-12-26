@@ -104,5 +104,13 @@ noncomputable def nodes (k c : Nat) (committee : Nat → Set V) (x : TodayCalls.
     keeper := keeper size committee k (Today.locks size committee k c).writes
     early := some (check (addsUp k c) size committee x.rank) }
 
+/-- **The protocol of a node with the switch.** For either value it is by definition one of the two,
+`nodes` or `TodayCalls.goldilocks`. -/
+noncomputable abbrev nodesIf (on : Bool) (k c : Nat) (committee : Nat → Set V)
+    (x : TodayCalls.Text V B) : TodayCalls.Parts V B :=
+  match on with
+  | true => nodes k c committee x
+  | false => TodayCalls.goldilocks k c committee x
+
 end Consensus.Layers.Optimistic
 end
