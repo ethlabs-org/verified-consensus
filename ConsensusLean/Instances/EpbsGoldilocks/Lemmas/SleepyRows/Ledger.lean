@@ -317,19 +317,6 @@ theorem onChain_of_runExtends (hclean : CleanRun r) {i : Nat} {B : Beacon (Finty
     ∃ status, OnChain ep r .confirmed v u B status :=
   (onChain_of_runExtends_status hclean hB hu h).imp fun _ h => h.2
 
-/-- The input of a positive-slot beacon on the confirmed chain is in the confirmed ledger. -/
-theorem mem_readAt_of_onChain {v : V} {u : Time} {B : Beacon (Fintype.card V)} {status : Status}
-    (hpos : 0 < B.slot) (h : OnChain ep r .confirmed v u B status) {x : Tx}
-    (hx : x ∈ Blocks.decodeTxs B.input) :
-    x ∈ ((epbsSystem ep V).trace r).readAt .confirmed v u := by
-  classical
-  change x ∈ (Family.out (localAt ep r v u) .confirmed)
-  unfold Family.out
-  rw [List.mem_eraseDups, List.mem_flatMap]
-  refine ⟨(B, status), h, ?_⟩
-  simp only [Nat.pos_iff_ne_zero.mp hpos, ↓reduceIte]
-  exact List.mem_append_left _ hx
-
 end Consensus.EpbsGoldilocks
 
 end

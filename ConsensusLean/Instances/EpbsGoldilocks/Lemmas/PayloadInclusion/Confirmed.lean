@@ -1,7 +1,7 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadInclusion.Line
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadInclusion.Majority
-public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.PayloadInclusion
+public import ConsensusLean.Instances.EpbsGoldilocks.Statements.Correct
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.Invariant
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadInclusion.Ballots
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadInclusion.Chain
@@ -143,16 +143,16 @@ theorem confirmed (h : GoodBlock r i B) (hr : SleepyReadInputs ep V) (sleepy : S
   · unfold updateTime; push_cast; linarith
 
 /-- **From ten delays after a good slot start on, every ready confirmed ledger lists every
-transaction that was available for the slot, in a payload.** -/
+transaction that was available for the slot.** -/
 theorem lists (h : GoodBlock r i B) (hr : SleepyReadInputs ep V) (sleepy : SleepyFrom r st)
     (svc : ACService r st.gst r.2.horizon) (hs : st.slot < B.slot) {x : Tx}
     (hx : Available r.2 x B.slot) {y : V} {u : Time}
     (hu : 4 * r.1.ΔAC * B.slot + 10 * r.1.ΔAC ≤ u) (hy : ReadyRead ep r y u) :
-    PayloadLists r .confirmed y u x := by
+    x ∈ ((epbsSystem ep V).trace r).readAt .confirmed y u := by
   have hclean := sleepy.clean
   obtain ⟨A, hA, h0, -, hxA, hz⟩ := h.builder.full hclean (h.honest hclean) h.pos.ne' h.binds hx
     (h.confirmed hr sleepy svc hs hu hy)
-  exact payload_lists_confirmed hclean hA h0 hy hz hxA
+  exact mem_confirmed_of_payload hclean hA h0 hy hz hxA
 
 end GoodBlock
 

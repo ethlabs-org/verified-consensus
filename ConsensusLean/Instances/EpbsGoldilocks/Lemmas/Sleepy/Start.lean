@@ -77,9 +77,6 @@ structure SleepyFrom (r : (epbsSystem ep V).Run) (s : Start) : Prop where
   clean : CleanRun r
   fail : FaultyShort r
   start : StartsAt r s
-  population : ((epbsSystem ep V).pt r).SleepyOn (epbsContract ep).params.θ
-    ((epbsSystem ep V).cDur (epbsContract ep) r) ((epbsSystem ep V).aheadDur (epbsContract ep) r)
-    (4 * r.1.ΔAC * s.slot) r.2.horizon
   committee : CommitteeSleepyFrom r (4 * r.1.ΔAC * s.slot)
 
 /-- **A read of a ready validator from the start on**: after the update of the start's slot, it

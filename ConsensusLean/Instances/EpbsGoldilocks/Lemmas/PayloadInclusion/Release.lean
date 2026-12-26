@@ -32,46 +32,6 @@ open Family Wire
 
 variable {ep : EpbsParams}
 
-/-- A proposal with the proposer's own bid commits to the node's input. -/
-private theorem proposal_self_digest {sp : Goldilocks.AC.ACParams} {A A' : State sp.n}
-    {Φ : Frame sp.n} {t : Time}
-    {d : Goldilocks.DutyHead sp.n (List (Goldilocks.FG.Att sp.n)) (Header sp.n)} {h : Header sp.n}
-    (hp : AC.proposal sp A Φ t = (A', some (d, h))) (hb : h.bid.builder = A.proposerKey) :
-    h.bid.digest = A.input := by
-  classical
-  unfold AC.proposal at hp
-  split at hp
-  · cases hp
-  rcases hW : AC.walk sp A Φ t true false with ⟨U, H, d₀⟩
-  rw [hW] at hp
-  dsimp only at hp
-  simp only [Prod.mk.injEq, Option.some.injEq] at hp
-  obtain ⟨-, -, rfl⟩ := hp
-  dsimp only at hb ⊢
-  cases ho : (A.offers.filter fun b =>
-      decide (b.slot = sp.slot t ∧ b.builder ≠ A.proposerKey)).head? with
-  | none => rfl
-  | some b =>
-    have hm := (List.mem_filter.mp (List.mem_of_mem_head? ho)).2
-    simp only [decide_eq_true_eq] at hm
-    rw [ho] at hb
-    exact absurd hb hm.2
-
-/-- An item that a proposal duty sends with the proposer's own bid commits to its input. -/
-private theorem propose_self_digest {p : Model.Public} {L : Local ep p} {s : Nat} {it : Item p.n}
-    {args : List (Object p.n)} (h : (Model.Msg.item it, args) ∈ (Family.act L (.propose s)).2)
-    (hk : L.node.ac.proposerKey = L.key) (hb : it.header.bid.builder = L.key) :
-    it.header.bid.digest = it.input := by
-  classical
-  simp only [Family.act] at h
-  split at h
-  · cases h
-  · rename_i d₀ d h₀ hp
-    obtain rfl := Model.Msg.item.inj (Prod.mk.inj (List.mem_singleton.mp h)).1
-    refine proposal_self_digest (sp := params L) (A := eraseState L.node.ac)
-      (Φ := eraseFrame (Goldilocks.Node.frame L.node)) (t := L.time) (d := d) (h := h₀)
-      (Prod.ext rfl hp) (hb.trans hk.symm)
-
 /-- **A quiet release has fired** when the node holds a block of its own for the slot of its
 clock, with its own bid. -/
 private theorem released_of_quiet {p : Model.Public} {L : Local ep p} (hq : QuietRelease L)
@@ -164,24 +124,7 @@ theorem ownEnvelope_held (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSystem 
     change eraseBlock E = B at hE
     rw [← hE]; exact eraseBlock_idem E
   rw [heB] at hheld
-  refine ⟨ownEnvelope B, ⟨hown.symm, rfl, rfl, ?_⟩, hheld hky.symm⟩
-  -- the bid of the proposal commits to the input
-  obtain ⟨-, o', ho', it, hm, ha, hbeq⟩ := hB.1
-  have hsl : it.slot = B.slot := (congrArg Goldilocks.Block.slot hbeq).symm
-  obtain ⟨-, ⟨args, hmem, -⟩, -, -, hQ⟩ := released_item_propose_read hs0 htick ho' hm
-  have hkeyL := hQ (fun U => OffersOk U ∧ U.key = B.proposer)
-    (fun U d h => ⟨h.1.act d, (congrArg Prod.fst (act_key_time U d)).trans h.2⟩)
-    (fun U o ds h => ⟨h.1.recordOwn o ds,
-      (congrArg Prod.fst (recordOwn_key_time U o ds)).trans h.2⟩)
-    (fun U u tx h => ⟨(offersOk_iff _).mpr ((offersOk_iff U).mp h.1), h.2⟩)
-    ⟨offersOk_atCut r y i, (atCut_key r y i).trans hky⟩
-  have hd := propose_self_digest hmem ((offersOk_iff _).mp hkeyL.1).1 (by
-    rw [hkeyL.2, ← hown]; exact congrArg (fun C => C.acPayload.bid.builder) hbeq.symm)
-  have h1 : B.acPayload.bid.digest = it.header.bid.digest :=
-    congrArg (fun C => C.acPayload.bid.digest) hbeq
-  have h2 : B.input = it.input := congrArg Goldilocks.Block.input hbeq
-  change B.input = _
-  rw [h1, h2, hd]
+  exact ⟨ownEnvelope B, ⟨hown.symm, rfl, rfl, rfl⟩, hheld hky.symm⟩
 
 /-- **An honest proposer that builds its own payload sends the envelope by the start of the
 slot.** -/

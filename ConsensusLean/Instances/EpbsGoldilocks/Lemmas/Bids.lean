@@ -158,10 +158,11 @@ private theorem Quiet.act {d : Nat} {L : Local ep p} (h : Quiet d L) (u : Duty) 
       · refine ⟨h, fun b cs hc => ?_⟩
         cases List.mem_singleton.1 hc
 
-/-- A proposal for which the proposer builds the payload itself commits to its own input. -/
+/-- A proposal for which the proposer builds the payload itself commits to all that it has. -/
 private theorem propose_self_bid {L : Local ep p} {s : Nat} {it : Item p.n} {cs}
     (h : (.item it, cs) ∈ (Family.act L (.propose s)).2)
-    (hb : it.header.bid.builder = L.node.ac.proposerKey) : it.header.bid.digest = it.input := by
+    (hb : it.header.bid.builder = L.node.ac.proposerKey) :
+    it.header.bid.digest = L.node.ac.input := by
   classical
   simp only [Family.act] at h
   split at h
@@ -268,7 +269,7 @@ theorem released_self_bid (rho : Model.Run (epbsFamily ep) E) {u : V} {j : Nat} 
     ⟨offersOk_atCut ⟨E, rho⟩ u j,
       FGProjection.RunCuts.key_stateBefore rho (Fintype.card_pos_iff.mpr ⟨u⟩) j u⟩
   exact (propose_self_bid hmem (hb.trans (hQ.2.symm.trans ((offersOk_iff _).1 hQ.1).1.symm))).trans
-    (released_item_input (r := ⟨E, rho⟩) hpos he ho hm)
+    (propose_read_input (r := ⟨E, rho⟩) j u _)
 
 end Consensus.EpbsGoldilocks
 end

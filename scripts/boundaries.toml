@@ -1578,7 +1578,7 @@ about = "untrusted milestone layer: the older headline of ePBS with dynasties"
 name = "Instances.EpbsGoldilocks.Milestones.TableRule"
 prefixes = ["ConsensusLean.Instances.EpbsGoldilocks.Milestones.TableRule"]
 expose = true
-allow = ["Instances.EpbsGoldilocks.Statements", "Instances.EpbsGoldilocks.TableHost"]
+allow = ["Instances.EpbsGoldilocks.DynastyCorrect"]
 about = "untrusted milestone layer: the certified ePBS headline with any mechanism in place of dynasties"
 
 [[layer]]

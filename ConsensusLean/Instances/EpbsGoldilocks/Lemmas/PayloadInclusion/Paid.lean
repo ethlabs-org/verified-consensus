@@ -30,7 +30,7 @@ variable {ep : EpbsParams}
 
 /-- The envelope that a self-building proposer releases for its block `C`. -/
 abbrev ownEnvelope {n : Nat} (C : Beacon n) : Envelope n :=
-  ⟨C.proposer, C.slot, C.root, C.input⟩
+  ⟨C.proposer, C.slot, C.root, C.acPayload.bid.digest⟩
 
 section Handlers
 

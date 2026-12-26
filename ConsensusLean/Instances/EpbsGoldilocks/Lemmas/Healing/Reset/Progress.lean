@@ -42,8 +42,7 @@ theorem exists_proposed_of_ready {s : Nat} {k : Fin (Fintype.card V)}
     (hs : 0 < s) (hk : k ∈ r.2.sel (.proposer s)) (hv : (epbsSystem ep V).Valid r)
     (hr : ReadyRead ep r (r.2.key k) (slotStart r s)) :
     ∃ i B, Proposed ep r i B ∧ B.proposer = k ∧ B.slot = s := by
-  obtain ⟨i, B, hB, hBk, hBs, -⟩ := ready_proposer_proposes hv hs hk hr
-  exact ⟨i, B, hB, hBk, hBs⟩
+  exact ready_proposer_proposes hv hs hk hr
 
 /-- A reset signature strictly after the snapshot is itself the real post-snapshot event
 required by the drain premise. -/

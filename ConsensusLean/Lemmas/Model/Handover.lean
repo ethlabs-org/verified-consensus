@@ -57,6 +57,45 @@ private theorem card_readyAt_retain_add_eq {c t D : Time} (htD : t ≤ D)
   have := Finset.card_le_card hsub
   omega
 
+/-- **An awake committee with an honest majority is sleepy**: where every honest validator is awake
+on the ready window, the ready members are those not compromised by the look-ahead, and at `θ ≤ ½`
+an honest majority of the committee is enough. -/
+theorem committeeSleepyOn_of_awake [DecidableEq V] {K : Time → Finset V} {θ : ℚ} (hθ : θ ≤ 1 / 2)
+    {c W a b : Time} (hW : 0 ≤ W) (hb : b ≤ p.horizon)
+    (h : ∀ t, a ≤ t → t ≤ b → (K t).Nonempty →
+      (∀ v u, max 0 (t - c - 1) ≤ u → u ≤ t → p.HonestAt v u → p.env.awake v u = true) ∧
+        2 * (p.faultyAt (p.lookAhead W t) ∩ K t).card < (K t).card) :
+    p.CommitteeSleepyOn K θ 0 c W a b := by
+  classical
+  intro t hat htb hne
+  obtain ⟨haw, hF⟩ := h t hat htb hne
+  set C := K t
+  set D := p.lookAhead W t
+  have htL : t ≤ D := le_min (le_add_of_nonneg_right hW) (htb.trans hb)
+  -- the ready members are the members not compromised by `D`
+  have hR : (p.retain D).readyAt c t ∩ C = C \ p.faultyAt D := by
+    ext v
+    simp only [readyAt, Finset.mem_inter, Finset.mem_filter, Finset.mem_univ, true_and,
+      Finset.mem_sdiff]
+    constructor
+    · rintro ⟨⟨hv, -⟩, hvC⟩
+      exact ⟨hvC, hv⟩
+    · rintro ⟨hvC, hv⟩
+      exact ⟨⟨hv, fun u hu hut => haw v u hu hut fun hf =>
+        hv (p.faultyAt_mono (hut.trans htL) hf)⟩, hvC⟩
+  have hsplit := Finset.card_sdiff_add_card_inter C (p.faultyAt D)
+  rw [Finset.inter_comm C (p.faultyAt D)] at hsplit
+  change (if (0 : Time) ≤ 0 then _ else _)
+  simp only [le_refl, ↓reduceIte]
+  change θ * ((((p.retain D).readyAt c t ∩ C).card + (p.faultyAt D ∩ C).card : Nat) : ℚ) <
+    (((p.retain D).readyAt c t ∩ C).card : ℚ)
+  rw [hR]
+  have hlt : ((p.faultyAt D ∩ C).card : ℚ) < ((C \ p.faultyAt D).card : ℚ) := by
+    exact_mod_cast (by omega : (p.faultyAt D ∩ C).card < (C \ p.faultyAt D).card)
+  push_cast
+  nlinarith [mul_le_mul_of_nonneg_right hθ (by positivity :
+    (0 : ℚ) ≤ ((C \ p.faultyAt D).card : ℚ) + ((p.faultyAt D ∩ C).card : ℚ))]
+
 end EnvPoint
 
 variable {O : OutputSchema} {F : ProtocolFamily O} {V : Type} [Fintype V] [DecidableEq V]
@@ -240,47 +279,21 @@ theorem Handover.committeeSleepyOn_from_ready (h : Handover L K rho g T)
   intro t ht htb hne
   rcases le_or_gt T t with hTt | htT
   · exact h.sleepyCommittee t hTt htb hne
-  set p := rho.point
-  set C := committee L rho t
-  set D := p.lookAhead (delays rho K.params.committeeAhead) t
   have hc0 := delays_nonneg rho K.params.catchUp
-  have hW0 := delays_nonneg rho K.params.committeeAhead
   have ht' : max g 0 + delays rho K.params.catchUp + 1 ≤ t := ht
-  have htL : t ≤ D := le_min (le_add_of_nonneg_right hW0) htb
-  -- the ready members are the members not compromised by `D`
-  have hR : (p.retain D).readyAt (delays rho K.params.catchUp) t ∩ C = C \ p.faultyAt D := by
-    ext v
-    simp only [EnvPoint.readyAt, Finset.mem_inter, Finset.mem_filter, Finset.mem_univ, true_and,
-      Finset.mem_sdiff]
-    constructor
-    · rintro ⟨⟨hv, -⟩, hvC⟩
-      exact ⟨hvC, hv⟩
-    · rintro ⟨hvC, hv⟩
-      refine ⟨⟨hv, fun u hu hut => h.healthy.2 v u ?_ (hut.trans htT.le) fun hf =>
-        hv (p.faultyAt_mono (hut.trans htL) hf)⟩, hvC⟩
-      linarith only [ht', hu, le_max_right 0 (t - delays rho K.params.catchUp - 1)]
-  -- the faulty members by `D` are fewer than half of the committee
-  have hF : 2 * (p.faultyAt D ∩ C).card < C.card := by
-    have h6 : delays rho K.params.committeeAhead ≤ delays rho 6 :=
-      mul_le_mul_of_nonneg_right (by exact_mod_cast hW) E.ΔAC_pos.le
-    have hLM : D ≤ min (t + delays rho 6) rho.horizon :=
-      min_le_min_right _ (by linarith only [h6])
-    refine lt_of_le_of_lt ?_ (h.crossing t (by linarith only [ht', hc0]) (le_min htT.le htb) hne)
-    exact Nat.mul_le_mul_left 2 (Finset.card_le_card
-      (Finset.inter_subset_inter_right (p.faultyAt_mono hLM)))
-  have hsplit := Finset.card_sdiff_add_card_inter C (p.faultyAt D)
-  rw [Finset.inter_comm C (p.faultyAt D)] at hsplit
-  change (if (0 : Time) ≤ 0 then _ else _)
-  simp only [le_refl, ↓reduceIte]
-  change K.params.θ * ((((p.retain D).readyAt (delays rho K.params.catchUp) t ∩ C).card +
-    (p.faultyAt D ∩ C).card : Nat) : ℚ) <
-      (((p.retain D).readyAt (delays rho K.params.catchUp) t ∩ C).card : ℚ)
-  rw [hR]
-  have hlt : ((p.faultyAt D ∩ C).card : ℚ) < ((C \ p.faultyAt D).card : ℚ) := by
-    exact_mod_cast (by omega : (p.faultyAt D ∩ C).card < (C \ p.faultyAt D).card)
-  push_cast
-  nlinarith [mul_le_mul_of_nonneg_right hθ (by positivity :
-    (0 : ℚ) ≤ ((C \ p.faultyAt D).card : ℚ) + ((p.faultyAt D ∩ C).card : ℚ))]
+  refine EnvPoint.committeeSleepyOn_of_awake hθ (delays_nonneg rho _) htb (fun s hs hst hne =>
+    ?_) t le_rfl le_rfl hne
+  obtain rfl : s = t := le_antisymm hst hs
+  refine ⟨fun v u hu hut hf => h.healthy.2 v u ?_ (hut.trans htT.le) hf, ?_⟩
+  · linarith only [ht', hu, le_max_right 0 (s - delays rho K.params.catchUp - 1)]
+  -- the faulty members by the look-ahead are fewer than half of the committee
+  have h6 : delays rho K.params.committeeAhead ≤ delays rho 6 :=
+    mul_le_mul_of_nonneg_right (by exact_mod_cast hW) E.ΔAC_pos.le
+  have hLM : rho.point.lookAhead (delays rho K.params.committeeAhead) s ≤
+      min (s + delays rho 6) rho.horizon := min_le_min_right _ (by linarith only [h6])
+  refine lt_of_le_of_lt ?_ (h.crossing s (by linarith only [ht', hc0]) (le_min htT.le htb) hne)
+  exact Nat.mul_le_mul_left 2 (Finset.card_le_card
+    (Finset.inter_subset_inter_right (rho.point.faultyAt_mono hLM)))
 
 /-- **Continuation from the healthy guarantees**: they cover the hand-overs at or after the horizon,
 so only runs that hand over within their horizon, without a forgery or a collision, remain. -/

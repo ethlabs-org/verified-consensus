@@ -98,7 +98,6 @@ theorem RunSleepy.fromGenesis (h : RunSleepy r) : SleepyFrom r (.genesis ep) whe
   clean := h.clean
   fail := h.fail
   start := startsAt_genesis h.clean
-  population := fun t h0 ht => h.sleepy.2.1 t (by simpa using h0) ht
   committee := fun t h0 ht => h.sleepy.2.2 t (by simpa using h0) ht
 
 end Consensus.EpbsGoldilocks

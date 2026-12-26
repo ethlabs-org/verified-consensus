@@ -43,13 +43,13 @@ theorem attestation_in_view {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsPar
   rfl
 
 /-- A held block other than genesis is the beacon of an item in the reader's view, signed by the
-block's proposer for its slot. -/
+block's proposer for its slot. Its input is the payload that it builds on. -/
 theorem block_in_view {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {E : Env V}
     (rho : Model.Run (epbsFamily ep) E) (hn : 0 < (pubOf E).n) {v : V} {i : Nat}
     {B : Beacon (Fintype.card V)} (hB : B ∈ (rho.stateBefore i v).st.node.fg.tree)
     (hp : B.parent.isSome) :
     ∃ o ∈ rho.ViewIdx v i, ∃ it, o.msg = .item it ∧ o.auth = .signed B.proposer (.proposer B.slot) ∧
-      B.input = it.input ∧ rho.signerOf o = some (rho.key B.proposer) := by
+      B.input = B.acPayload.parentPayload.getD 0 ∧ rho.signerOf o = some (rho.key B.proposer) := by
   rcases prov_iff.1 ((treeFrom_stateBefore rho (hn' := hn) i v).prov hB) with rfl |
     ⟨o, ho, it, hm, ha, hBi, -⟩
   · cases hp
@@ -58,7 +58,7 @@ theorem block_in_view {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {
     change auth = _ at ha
     subst auth
     rfl
-  refine ⟨o, ?_, it, hm, ha, congrArg (·.input) hBi, hs⟩
+  refine ⟨o, ?_, it, hm, ha, by rw [hBi]; rfl, hs⟩
   have H := allParts_iff.mp ((held_iff.mp (held_stateBefore rho i v)).1 o ho) o
     (by rw [Obj.parts_eq]; exact List.mem_cons_self)
   apply (rho.mem_viewIdx_iff).mpr

@@ -20,15 +20,6 @@ open Blocks Model
 
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V]
 
-/-- Positive-slot proposal input is the proposer's mempool at its execution tick. -/
-theorem proposed_input {r : (epbsSystem ep V).Run} {i B}
-    (hB : Proposed ep r i B) (hpos : 0 < B.slot) :
-    Blocks.decodeTxs B.input = mempool r.2.inbox (r.2.key B.proposer) (evtTime r i) := by
-  rw [proposed_time hB]
-  obtain ⟨htick, o, ho, it, hm, _, he⟩ := hB
-  have hin : B.input = it.input := congrArg (·.input) he
-  rw [hin, released_item_input hpos htick ho hm, decode_encodeTxs]
-
 set_option backward.isDefEq.respectTransparency false in
 theorem tx_mem_mempool_of_ready {r : (epbsSystem ep V).Run} {g first t : Time} {x : Tx} {v : V}
     (hs : ((epbsSystem ep V).log r).PSync r.2.point g) (hx : r.2.point.SubmittedToSome x first)
@@ -69,8 +60,7 @@ theorem nonfinal_proposal_window (r : (epbsSystem ep V).Run)
     (hd : first + (epbsSystem ep V).lat (epbsContract ep) cap X r ≤ deadline)
     (hh : deadline ≤ r.2.horizon) :
     ∃ i B, HonestProposal r i B ∧ 0 < B.slot ∧ first < evtTime r i ∧
-      ReadyRead ep r (r.2.key B.proposer) (evtTime r i) ∧ evtTime r i + 6 * r.1.ΔAC ≤ deadline ∧
-      Blocks.decodeTxs B.input = mempool r.2.inbox (r.2.key B.proposer) (evtTime r i) := by
+      ReadyRead ep r (r.2.key B.proposer) (evtTime r i) ∧ evtTime r i + 6 * r.1.ΔAC ≤ deadline := by
   have hcap' : cap ≠ .final := by rcases hcap with rfl | rfl <;> decide
   let G : TimeGrid := ⟨4 * r.1.ΔAC, Int.mul_pos (by decide) r.1.ΔAC_pos⟩
   let ρ : Recurrence := ⟨Pattern.single, X, 1⟩
@@ -120,7 +110,7 @@ theorem nonfinal_proposal_window (r : (epbsSystem ep V).Run)
     rw [one_mul, min_eq_left (show G.slotTime s + r.1.ΔAC ≤ r.2.horizon by linarith)] at hstay
     exact hstay
   exact ⟨i, B, hhonest, hBpos, by rwa [htime], by rwa [hkey, htime],
-    by rwa [htime], proposed_input hB hBpos⟩
+    by rwa [htime]⟩
 
 namespace Correct
 

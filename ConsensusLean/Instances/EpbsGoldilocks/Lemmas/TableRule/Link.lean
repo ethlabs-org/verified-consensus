@@ -11,6 +11,11 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.RunInvariants
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.BlockSlots
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LedgerPrefix
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.NodeStep
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayFrame
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Bids
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.ReadSource
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.OwnHeadProvenance
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockFrame
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Retained
@@ -165,14 +170,40 @@ theorem epbs_headFacts (hS : ep.quorum = M.quorum) (rho : Model.Run (epbsFamily 
 
 /-! ## Requests -/
 
-/-- Every held ancestor of the finalized block is on the finalized path of the read. -/
-private theorem on_final_path (r : (epbsSystem ep V).Run) (v : V) (i : Nat)
-    {B : Beacon (Fintype.card V)} (hB : B ∈ (Reads.atCut r v i).node.fg.tree)
-    (h : (Reads.atCut r v i).node.fg.Anc B (Reads.atCut r v i).node.fg.F) :
-    ∃ status, (eraseBlock B, status) ∈ Family.chain (Reads.atCut r v i) .finalized := by
+/-- **No node holds an envelope for genesis.** -/
+theorem held_envelope_root_ne (rho : Model.Run (epbsFamily ep) E) (v : V) (i : Nat) :
+    ∀ e, (rho.stateBefore i v).st.node.ac.holds e → e.root ≠ ep.genesisRoot := by
+  have hn : 0 < (pubOf E).n := Nat.zero_lt_of_lt (rho.ownKey v).isLt
+  have inv : NodeInv (ep := ep) (hn := hn) (rho.ownKey v) fun st =>
+      ∀ x ∈ st.ac.envelopes, x.1.root ≠ ep.genesisRoot := by
+    have call (st : NodeSt ep (pubOf E) hn) (t : Time) (c : (epbsAC (clock ep _ hn)).Call)
+        (h : ∀ x ∈ st.ac.envelopes, x.1.root ≠ ep.genesisRoot) :
+        ∀ x ∈ (Node.acCall (rho.ownKey v) st t c).1.ac.envelopes, x.1.root ≠ ep.genesisRoot :=
+      fun x hx => (AC.envelopes_step_new (sp := clock ep _ hn) st.ac (Node.frame st) t _ c x hx).elim
+        (h x) id
+    intro st st' hs h
+    cases hs with
+    | call t c => exact call st t c h
+    | block t B =>
+      unfold Node.onBlock
+      split
+      · exact h
+      split
+      · exact h
+      · exact call _ t _ h
+    | _ => exact h
+  rintro e ⟨u, hu⟩
+  exact inv.stateBefore (fun _ x hx => by cases hx) i _ hu
+
+/-- **A payload that a block of the finalized chain builds on is FULL on the finalized path.** -/
+private theorem full_on_final_path (r : (epbsSystem ep V).Run) (v : V) (i : Nat)
+    {A C : Beacon (Fintype.card V)} (hA : A ∈ (Reads.atCut r v i).node.fg.tree)
+    (hC : C ∈ (Reads.atCut r v i).node.fg.tree) (hb : ChildBinds A C .full)
+    (h : (Reads.atCut r v i).node.fg.Anc C (Reads.atCut r v i).node.fg.F) :
+    (eraseBlock A, .full) ∈ Family.chain (Reads.atCut r v i) .finalized := by
   let L := Reads.atCut r v i
   let Φ : Frame (Fintype.card V) := ⟨L.node.fg.tree, L.node.fg.F, ∅⟩
-  have hAnc : Φ.Anc B Φ.F := h
+  have hAnc : Φ.Anc C Φ.F := h
   obtain ⟨-, hBound, -, -⟩ := AC.nodeChain_iff.mp (Family.nodeChain_atCut r v i)
   have he := extends_pending_of_anc (Φ := eraseFrame Φ)
     (fun hp => by
@@ -182,13 +213,36 @@ private theorem on_final_path (r : (epbsSystem ep V).Run) (v : V) (i : Nat)
       | pending => exact hs.2.2.elim
       | full => exact Or.inr hs.2.2
       | empty => exact Or.inl hs.2.2) (anc_erase hAnc)
-  obtain ⟨status, -, hm⟩ := mem_refinedPath_of_extends (Φ := eraseFrame Φ)
+  obtain ⟨status, hs, hm⟩ := mem_refinedPath_of_extends (Φ := eraseFrame Φ)
     (fun _ ⟨C, hC, hEq⟩ => hEq ▸ eraseBlock_mem_retained r v i hC)
-    (Family.retained_headers r v i).2 ⟨B, hB, rfl⟩ he
-  exact ⟨status, hm⟩
+    (Family.retained_headers r v i).2 ⟨A, hA, rfl⟩
+    (.head (a := ⟨A.root, .full⟩) ⟨eraseBlock A, ⟨A, hA, rfl⟩, rfl,
+      .inr ⟨rfl, eraseBlock C, ⟨C, hC, rfl⟩, rfl, hb⟩⟩ he)
+  obtain rfl : Status.full = status := hs.resolve_left (by simp)
+  exact hm
+
+/-- **The input of a block after genesis is the payload that it builds on**: that of its parent, if
+it is not empty. -/
+private theorem input_binds (rho : Model.Run (epbsFamily ep) E) (hn : 1 ≤ (pubOf E).n) {v : V}
+    {i : Nat} {A C : Beacon (Fintype.card V)}
+    (hA : A ∈ (Reads.atCut (ep := ep) ⟨E, rho⟩ v i).node.fg.tree)
+    (hC : C ∈ (Reads.atCut (ep := ep) ⟨E, rho⟩ v i).node.fg.tree) (hp : C.parent = some A.root)
+    {x : Tx} (hx : x ∈ Blocks.decodeTxs C.input) :
+    ChildBinds A C .full ∧ x ∈ Blocks.decodeTxs A.acPayload.bid.digest := by
+  obtain ⟨-, -, -, -, -, hin, -⟩ := block_in_view rho hn (v := v) (i := i) hC
+    (Option.isSome_iff_exists.2 ⟨_, hp⟩)
+  obtain ⟨-, hb, -⟩ := AC.nodeChain_iff.mp (Family.nodeChain_atCut (ep := ep) ⟨E, rho⟩ v i)
+  obtain ⟨s, h1, h2, h3⟩ := boundTree_iff.mp hb C hC A hA hp
+  rw [hin] at hx
+  cases s with
+  | pending => exact h3.elim
+  | full => rw [show C.acPayload.parentPayload = _ from h3] at hx; exact ⟨⟨h1, h2, h3⟩, hx⟩
+  | empty =>
+    rw [show C.acPayload.parentPayload = none from h3] at hx
+    simp [Blocks.decodeTxs] at hx
 
 /-- **The final read contains every transaction of the finalized chain's inputs**
-(`RequestsKept.read`), on every run. -/
+(`RequestsKept.read`), on every run: they are those of the payloads that the chain builds on. -/
 theorem epbs_read (rho : Model.Run (epbsFamily ep) E) (hn : 1 ≤ (pubOf E).n)
     {g : epbsSchema.Id} (hg : epbsSchema.output .final = some g) (v : V) (i : Nat) :
     ∀ x ∈ txs (finalChain (nodeAt (epbsHost ep (pubOf E) hn) rho v i)), x ∈ rho.readIdx g v i := by
@@ -202,50 +256,26 @@ theorem epbs_read (rho : Model.Run (epbsFamily ep) E) (hn : 1 ≤ (pubOf E).n)
     (Store.cache_invariants _ _ _ _ hr).1 (d := c) (D := b) ⟨d, by
       change _ = finalChain (nodeAt (epbsHost ep (pubOf E) hn) rho v i)
       rw [hcd]; exact List.append_assoc c [b] d⟩
-  obtain ⟨s, hs⟩ := on_final_path ⟨E, rho⟩ v i hC hanc
-  have h0 : (eraseBlock C).slot ≠ 0 := by
-    have := (Store.accepted_tree _ _ _ _ hr).2.1.2 A hA C hC hp
-    change C.slot ≠ 0
-    omega
-  change x ∈ Family.out (Reads.atCut ⟨E, rho⟩ v i) .finalized
-  unfold Family.out
-  refine List.mem_eraseDups.2 (List.mem_flatMap.2 ⟨_, hs, ?_⟩)
-  dsimp only
-  split
-  · exact absurd ‹_› h0
-  · exact List.mem_append_left _ hxb
-
-/-- **An honest proposer makes up no transaction** (`RequestsKept.included`): a block of an honest
-proposer carries only what the proposer's own inbox gave it by the start of the block's slot. -/
-theorem epbs_included (rho : Model.Run (epbsFamily ep) E) (hn : 1 ≤ (pubOf E).n)
-    (hv : rho.ExecutionValid) :
-    let N := epbsHost ep (pubOf E) hn
-    ∀ v i, HonestCut rho v i → ∀ B, (nodeAt N rho v i).fg.blocks B.root = some B →
-      B.parent.isSome → ∀ k, k.val = B.proposer.val →
-        rho.point.HonestAt (rho.key k) (rho.cutTime i) → ∀ x ∈ Blocks.decodeTxs B.input,
-          ∃ s, 0 ≤ s ∧ s ≤ N.P.slotTime B.slot ∧ x ∈ rho.inbox (rho.key k) s := by
-  intro N v i hi B hB hp k hk hh x hx
-  obtain rfl : k = B.proposer := Fin.ext hk
-  obtain ⟨o, hview, it, hm, ha, hBin, hs⟩ := block_in_view rho hn hB hp
-  obtain ⟨j, -, t, hsend, hrel⟩ := rho.signed_seen_released hv hi.1 hview hh hs
-  obtain ⟨hpos, rfl, he⟩ := released_proposer_item_tick_at (r := ⟨E, rho⟩) hsend hrel hm ha
-  have hin := released_item_input (r := ⟨E, rho⟩) hpos he hrel hm
-  rw [hBin, hin, Blocks.decode_encodeTxs] at hx
-  unfold mempool at hx
-  split at hx
-  · cases hx
-  · rename_i h0
-    obtain ⟨s, hs, hx⟩ := List.mem_flatMap.1 hx
-    obtain ⟨m, hm, rfl⟩ : ∃ m ∈ List.range ((4 * E.ΔAC * B.slot : Time).toNat + 1),
-      s = (m : Time) := by simpa using hs
-    refine ⟨m, Int.natCast_nonneg m, ?_, hx⟩
-    change (m : Int) ≤ 4 * E.ΔAC * (B.slot : Int)
-    have := List.mem_range.1 hm
-    dsimp only [Time] at *
-    omega
+  obtain ⟨hbind, hxA⟩ := input_binds rho hn (v := v) (i := i) hA hC hp hxb
+  -- the parent is not genesis, for which nobody holds an envelope
+  have h0 : (eraseBlock A).slot ≠ 0 := by
+    obtain ⟨e, he, hb⟩ := full_parent_envelope_atCut ⟨E, rho⟩ v i hA hC hbind
+    have hg : A.root ≠ ep.genesisRoot := hb.2.2.1 ▸ held_envelope_root_ne rho v i e he
+    rcases FGProjection.Calls.prov_iff.1 ((FGProjection.Calls.treeFrom_stateBefore rho (hn' := hn) i
+      v).prov hA) with rfl | ⟨-, -, it, -, -, hAi, -⟩
+    · exact absurd rfl hg
+    · obtain ⟨Q, hQ, hQr⟩ := Store.parent_held hr hA (congrArg (·.parent) hAi)
+      have := (Store.accepted_tree _ _ _ _ hr).2.1.2 Q hQ A hA
+        ((congrArg (·.parent) hAi).trans (congrArg some hQr).symm)
+      change A.slot ≠ 0
+      omega
+  change x ∈ Family.out (Reads.atCut (ep := ep) ⟨E, rho⟩ v i) .finalized
+  rw [out_finalized_eq (ep := ep) ⟨E, rho⟩ v i]
+  exact List.mem_eraseDups.2 (List.mem_flatMap.2
+    ⟨_, full_on_final_path ⟨E, rho⟩ v i hA hC hbind hanc, mem_canonicalTxs_full h0 hxA⟩)
 
 /-- On a causal run with the eager relay, every transaction of an accepted chain was submitted by
-then. -/
+then: a builder pays with what it has. -/
 theorem epbs_submitted (rho : Model.Run (epbsFamily ep) E) (hn : 1 ≤ (pubOf E).n)
     (hv : rho.ExecutionValid) (hc : rho.Causal)
     (hrel : rho.relay = eagerRelay E rho.faultyAt rho.submit) {v : V} {i : Nat}
@@ -256,18 +286,41 @@ theorem epbs_submitted (rho : Model.Run (epbsFamily ep) E) (hn : 1 ≤ (pubOf E)
   obtain ⟨b, hb, hxb⟩ := List.mem_flatMap.1 hx
   obtain ⟨hr, -, -, -⟩ := AC.nodeChain_iff.mp (Family.nodeChain_atCut (ep := ep) ⟨E, rho⟩ v i)
   obtain ⟨d, d', hd⟩ := List.append_of_mem hb
-  obtain ⟨A, -, C, hC, hp, rfl, -, -⟩ := ProtocolBlocks.held_prefix hr hB (d := d) (D := b)
+  obtain ⟨A, hA, C, hC, hp, rfl, -, -⟩ := ProtocolBlocks.held_prefix hr hB (d := d) (D := b)
     ⟨d', by
       change _ = chainOf (nodeAt (epbsHost ep (pubOf E) hn) rho v i) B.root
       rw [hd]; exact List.append_assoc d [b] d'⟩
-  obtain ⟨o, ho, it, hm, hauth, hin, hs⟩ := block_in_view rho hn (v := v) (i := i) hC
-    (Option.isSome_iff_exists.2 ⟨_, hp⟩)
-  obtain ⟨j, t, hsend, hrel'⟩ := rho.released_of_causal hc ⟨v, i, hi.1, hi.2, ho⟩ hs
-  obtain ⟨hpos, rfl, he⟩ := released_proposer_item_tick_at (r := ⟨E, rho⟩) hsend hrel' hm hauth
-  change x ∈ Blocks.decodeTxs C.input at hxb
-  rw [hin, released_item_input (r := ⟨E, rho⟩) hpos he hrel' hm, Blocks.decode_encodeTxs] at hxb
-  obtain ⟨w, τ, hτ, hw⟩ := mempool_submitted_by rho hrel hxb
-  exact ⟨w, τ, hτ.trans (epbs_starts rho hn hv hi C hC), hw⟩
+  obtain ⟨-, hxA⟩ := input_binds rho hn (v := v) (i := i) hA hC hp hxb
+  -- the signer of the parent's bid had the transaction
+  rcases FGProjection.Calls.prov_iff.1 ((FGProjection.Calls.treeFrom_stateBefore rho (hn' := hn) i
+    v).prov hA) with rfl | ⟨o, ho, it, hm, hauth, hAi, -, hbid⟩
+  · change x ∈ Blocks.decodeTxs 0 at hxA
+    simp [Blocks.decodeTxs] at hxA
+  have hbe : A.acPayload.bid = it.header.bid := congrArg (·.acPayload.bid) hAi
+  have hview {x : Wire.Object (Fintype.card V)} (hx : x ∈ o.parts) : x ∈ rho.ViewIdx v i :=
+    part_in_view rho ho hx
+  have time {u : V} {j : Nat} {t : Time} (hs : rho.SendsAt u j t) (hji : j < i) :
+      t ≤ rho.cutTime i := by
+    have h := ((sysOf_laws epbsSchema (epbsFamily ep) V).trace ⟨E, rho⟩ hv).cutTime_mono (j + 1) i
+      hji hi.1
+    change rho.cutTime (j + 1) ≤ rho.cutTime i at h
+    rcases hs with he | ⟨_, he⟩ <;> simpa only [Run.cutTime, he, Event.time] using h
+  by_cases hself : A.acPayload.bid.builder = A.proposer
+  · have hsg : rho.signerOf o = some (rho.key A.proposer) := by
+      obtain ⟨auth, msg, carried⟩ := o
+      change auth = _ at hauth
+      subst auth
+      rfl
+    obtain ⟨j, hji, t, hsend, hrel'⟩ := rho.released_before_of_causal hc
+      (hview (Obj.Contains.refl o)) hsg
+    rw [hbe, released_self_bid rho hsend hrel' hm hauth (by
+      rw [← hbe, hself]; exact (rho.key.symm_apply_apply _).symm), Blocks.decode_encodeTxs] at hxA
+    obtain ⟨w, τ, hτ, hw⟩ := mempool_submitted_by rho hrel hxA
+    exact ⟨w, τ, hτ.trans (time hsend hji), hw⟩
+  · obtain ⟨j, hji, t, hsend, hrel'⟩ := rho.released_before_of_causal hc (hview (hbid hself)) rfl
+    rw [released_bid rho ⟨j, hsend, hrel'⟩ rfl, Blocks.decode_encodeTxs] at hxA
+    obtain ⟨w, τ, hτ, hw⟩ := mempool_submitted_by rho hrel hxA
+    exact ⟨w, τ, hτ.trans (time hsend hji), hw⟩
 
 end Consensus.EpbsGoldilocks
 end

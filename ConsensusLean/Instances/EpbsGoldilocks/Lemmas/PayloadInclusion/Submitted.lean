@@ -1,6 +1,6 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
-public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.PayloadInclusion
+public import ConsensusLean.Instances.EpbsGoldilocks.Statements.Correct
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Bids
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadInclusion.Release
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Reductions.Liveness

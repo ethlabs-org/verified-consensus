@@ -1,6 +1,7 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
-public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.PayloadInclusion
+public import ConsensusLean.Instances.EpbsGoldilocks.Statements.Correct
+public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Inclusion
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.Invariant
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Reductions.Safety
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.FrameHeaders
@@ -25,8 +26,8 @@ namespace Consensus.EpbsGoldilocks
 
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {r : (epbsSystem ep V).Run}
 
-theorem Accepted.honest (hv : (epbsSystem ep V).Valid r) {A : Beacon (Fintype.card V)}
-    (h : Accepted r.2 A) : A ∈ HonestBlocks r :=
+theorem BlockAccepted.honest (hv : (epbsSystem ep V).Valid r) {A : Beacon (Fintype.card V)}
+    (h : BlockAccepted r.2 A) : A ∈ HonestBlocks r :=
   let ⟨_, _, hi, hA⟩ := h
   honestBlocks_of_cut hv hi hA
 
@@ -80,13 +81,13 @@ theorem OnChainOf.full (hclean : CleanRun r) {x : Tx} {B : Beacon (Fintype.card 
 
 /-- **A confirmed payload puts its transactions in the confirmed ledger**: `y` is ready at `u` and
 its confirmed read then is at or above FULL of the honest block `B`. -/
-theorem payload_lists_confirmed (hclean : CleanRun r) {B : Beacon (Fintype.card V)}
+theorem mem_confirmed_of_payload (hclean : CleanRun r) {B : Beacon (Fintype.card V)}
     (hB : B ∈ HonestBlocks r) (hpos : B.slot ≠ 0) {y : V} {u : Time} (hy : ReadyRead ep r y u)
     (h : RunExtends r ⟨B.root, .full⟩ (confirmedRead r y u)) {x : Tx}
-    (hx : x ∈ Blocks.decodeTxs B.acPayload.bid.digest) : PayloadLists r .confirmed y u x := by
+    (hx : x ∈ Blocks.decodeTxs B.acPayload.bid.digest) :
+    x ∈ ((epbsSystem ep V).trace r).readAt .confirmed y u := by
   obtain ⟨s, hs, hon⟩ := onChain_of_honest hclean hB hy h
   obtain rfl : Status.full = s := hs.resolve_left (by simp)
-  refine ⟨?_, B, hpos, hon, hx⟩
   change x ∈ Family.out (Reads.atCut r y (((epbsSystem ep V).trace r).endCut u)) .confirmed
   rw [out_confirmed_eq, List.mem_eraseDups, List.mem_flatMap]
   exact ⟨(B, .full), hon, mem_canonicalTxs_full hpos hx⟩
