@@ -165,10 +165,12 @@ structure Placed (slot : B → Nat) (r : Run V (Place onPayload)) (f : Record V 
   start : ∀ v t, ∀ X ∈ r.has v t, X.block = ⊥ ∨ 4 * slot X.block < t
   /-- Who has a block can also go on without its payload. -/
   missed : ∀ v t b, ⟨b, .open⟩ ∈ r.has v t → ⟨b, .missed⟩ ∈ r.has v t
-  /-- A vote fits its slot. Any other is as good as one for a block that nobody has. -/
-  fits : ∀ v s d x X, (x, X) ∈ r.seen v s d → X.Fits slot s
+  /-- A vote for a place that some node ever has fits its slot. One that does not fit is as good as
+  one for a block that nobody has, and is read like this. -/
+  fits : ∀ v s d x X, (x, X) ∈ r.seen v s d → (∃ w t, X ∈ r.has w t) → X.Fits slot s
   /-- So does each vote that a proposal lists. -/
-  listed : ∀ s v, ∀ Q ∈ r.received (s + 1) v, ∀ x X, (x, X) ∈ Q.votes.all → X.Fits slot s
+  listed : ∀ s v, ∀ Q ∈ r.received (s + 1) v, ∀ x X, (x, X) ∈ Q.votes.all →
+    (∃ w t, X ∈ r.has w t) → X.Fits slot s
   /-- Finality speaks of blocks, not of payloads. -/
   height : ∀ X, f.height X = f.height ⟨X.block, .open⟩
   justified : ∀ X h J, justified X = some (h, J) → J.payload = .open

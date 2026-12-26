@@ -52,7 +52,7 @@ theorem root_chain {s C} (hu : r.Uncontested (lev slot rank k c committee f K r 
   · exact one_down R.chain.tree (hu u t h1 X hX) le_rfl h2
 
 /-- **A head extends each place that has a majority**, if no lock is against the place and it fits the limits. -/
-theorem takes {v s} {S : Look V (Place onPayload)} {C H : Place onPayload} (ht : S.time ≤ 4 * s + 6) (hsub : S.resolved ⊆ S.all) (hfit : ∀ x X, (x, X) ∈ S.all → X.Fits slot s) (hH : r.Head (lev slot rank k c committee f K r W) v s S H)
+theorem takes {v s} {S : Look V (Place onPayload)} {C H : Place onPayload} (ht : S.time ≤ 4 * s + 6) (hsub : S.resolved ⊆ S.all) (hfit : ∀ x X, (x, X) ∈ S.resolved → X.Fits slot s) (hH : r.Head (lev slot rank k c committee f K r W) v s S H)
     (hu : r.Uncontested (lev slot rank k c committee f K r W) (s + 1) C) (hm : Majority (ncards V) s S.resolved S.all C)
     (hin : (forHead (lim f K) (domain r) v s S.time).Fits C) : C ≤ H := by
   refine strong_takes R (Strong.majority hsub R.chain.tree) hsub hfit hH (fun X hX => ?_) ?_ hm hin

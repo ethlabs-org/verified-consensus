@@ -20,7 +20,7 @@ variable {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {onPayload : B �
   {K : V → Nat → Known (Place onPayload)} {honest : Set V} {locked : V → (time : Nat) → Place onPayload → Prop} {M : Members V B}
 
 /-- **A member takes the side that has a majority.** -/
-theorem weighs_side {v : V} {s : Nat} {S : Look V (Place onPayload)} (hsub : S.resolved ⊆ S.all) (ht : Chain.Tree B) (hs : StrictMono slot) (fits : ∀ x X, (x, X) ∈ S.all → X.Fits slot s)
+theorem weighs_side {v : V} {s : Nat} {S : Look V (Place onPayload)} (hsub : S.resolved ⊆ S.all) (ht : Chain.Tree B) (hs : StrictMono slot) (fits : ∀ x X, (x, X) ∈ S.resolved → X.Fits slot s)
     {D : Place onPayload} (hp : D.payload ≠ .open) (hm : Majority (fun _ A => A.ncard) s S.resolved S.all D) : D.payload = .paid ↔ Weighs slot rank r W v s S D.block := by
   obtain ⟨b, q⟩ := D
   cases q

@@ -121,7 +121,7 @@ theorem runs : Runs 2 2 com id id run said record (fun _ => none) K all quick wh
       rw [show x.2 = top s from h.2]
       exact has_top (by omega)
     finalizes := fun _ _ _ _ _ _ _ _ h => h.elim }
-  fits v s w hw x X hX := by
+  fits v s w hw x X hX _ := by
     obtain ⟨-, -, rfl⟩ := quick_mem hw
     rw [show X = top s from hX.2]
     exact ⟨le_rfl, by simp⟩

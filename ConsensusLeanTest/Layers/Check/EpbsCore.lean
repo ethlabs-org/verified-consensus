@@ -107,15 +107,15 @@ theorem same_stop {v t} {X Y : Place onPayload} (hX : X ∈ (lim f K v t).stop) 
   refine ⟨R.tied.same v t ▸ hY, h2.trans hXY, h3.imp (by rw [e]; exact id) fun ⟨h4, h5⟩ => ⟨by rw [e]; exact h4, fun J hJ => (h5 J (e ▸ hJ)).trans hXY⟩⟩
 
 omit [Finite V] in
-theorem look_fits {v s d t} : ∀ x X, (x, X) ∈ (r.look v s d t).all → X.Fits slot s := R.placed.fits v s d
+theorem look_fits {v s d t} : ∀ x X, (x, X) ∈ (r.look v s d t).resolved → X.Fits slot s := fun x X h => R.placed.fits v s d x X h.1 ⟨v, _, h.2.1⟩
 omit [Finite V] in
-theorem view_fits {v s} : ∀ x X, (x, X) ∈ (r.view (Bt slot rank f K r W) v s).all → X.Fits slot s := by
-  rintro x X (h | ⟨⟨Q, y⟩, ⟨h1, h2, -⟩, rfl⟩)
-  · exact R.placed.fits v s 3 x X h
-  · exact R.placed.listed s v Q (takes_among h1) x X h2
+theorem view_fits {v s} : ∀ x X, (x, X) ∈ (r.view (Bt slot rank f K r W) v s).resolved → X.Fits slot s := by
+  rintro x X (h | ⟨⟨Q, y⟩, ⟨⟨h1, h2, -⟩, -, h3, -⟩, rfl⟩)
+  · exact look_fits R x X h
+  · exact R.placed.listed s v Q (takes_among h1) x X h2 ⟨v, _, h3⟩
 
 /-- **A head extends each place with enough votes**, if no lock is against the place and it fits the limits. -/
-theorem strong_takes {v s} {S : Look V (Place onPayload)} {M : Place onPayload → Prop} (hM : Strong s S M) (hsub : S.resolved ⊆ S.all) (hfit : ∀ x X, (x, X) ∈ S.all → X.Fits slot s) {L : Set (Place onPayload)} {C H : Place onPayload}
+theorem strong_takes {v s} {S : Look V (Place onPayload)} {M : Place onPayload → Prop} (hM : Strong s S M) (hsub : S.resolved ⊆ S.all) (hfit : ∀ x X, (x, X) ∈ S.resolved → X.Fits slot s) {L : Set (Place onPayload)} {C H : Place onPayload}
     (hH : H ∈ (Ct slot rank f K r W).heads v s L S) (hL : ∀ X ∈ L, OneChain C X) (hr : OneChain C (lim f K v S.time).root) (hm : M C)
     (hin : (forHead (lim f K) (domain r) v s S.time).Fits C) : C ≤ H := by
   obtain ⟨X, hX, hwalk, hend⟩ := hH

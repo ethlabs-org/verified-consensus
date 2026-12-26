@@ -203,13 +203,13 @@ theorem Strong.majority {B : Type} [PartialOrder B] {S : Look V B} (hsub : S.res
   most h h' hne hm := Chain.most hsub (Paper.numbersCount V) ht h h' hne hm
 
 section
-variable {M : Place onPayload → Prop} (hM : Strong s S M) (hsub : S.resolved ⊆ S.all) (hs : StrictMono slot) (fits : ∀ x X, (x, X) ∈ S.all → X.Fits slot s)
+variable {M : Place onPayload → Prop} (hM : Strong s S M) (hsub : S.resolved ⊆ S.all) (hs : StrictMono slot) (fits : ∀ x X, (x, X) ∈ S.resolved → X.Fits slot s)
 include hM hsub hs fits
 
 /-- A side with enough votes is one of an earlier block. -/
 theorem strong_before {D : Place onPayload} (hp : D.payload ≠ .open) (hm : M D) : slot D.block < s := by
   obtain ⟨x, X, hX, hDX⟩ := hM.voter hm
-  have hf := fits x X (hsub hX)
+  have hf := fits x X hX
   rcases (block_le hDX).eq_or_lt with e | e
   · have := (same_block hDX e).resolve_left hp
     subst this
@@ -266,7 +266,7 @@ end
 
 /-! What this says of a majority. -/
 
-variable (hsub : S.resolved ⊆ S.all) (ht : Chain.Tree B) (hs : StrictMono slot) (fits : ∀ x X, (x, X) ∈ S.all → X.Fits slot s)
+variable (hsub : S.resolved ⊆ S.all) (ht : Chain.Tree B) (hs : StrictMono slot) (fits : ∀ x X, (x, X) ∈ S.resolved → X.Fits slot s)
 include hsub ht hs fits
 
 /-- Of two sides one of which has a majority, this one has the higher score. -/

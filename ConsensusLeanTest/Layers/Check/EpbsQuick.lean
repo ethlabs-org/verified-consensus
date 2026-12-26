@@ -59,7 +59,7 @@ theorem works : (way slot rank f K r W).Works k c committee (TodayEpbs.lim f K) 
     (fun v s L S H ⟨X, hX, hw, _⟩ => ⟨forHead_root.symm.le.trans ((hX.2 (Or.inl rfl)).trans (walk_le hw)), fun Y hY => (hX.2 (Or.inr hY)).trans (walk_le hw)⟩)
     fun v s L S hS H hH C hC hL hr hin => by
       have hsub : S.resolved ⊆ S.all := by rcases hS with rfl | rfl; exacts [look_sub, view_sub]
-      have hfit : ∀ x X, (x, X) ∈ S.all → X.Fits slot s := by rcases hS with rfl | rfl; exacts [look_fits (core R), view_fits (core R)]
+      have hfit : ∀ x X, (x, X) ∈ S.resolved → X.Fits slot s := by rcases hS with rfl | rfl; exacts [look_fits (core R), view_fits (core R)]
       exact strong_takes (core R) (Strong.majority hsub G.chain.tree) hsub hfit hH hL hr hC hin
   votes G s w hw :=
     have ⟨H, hH, hp⟩ := voter_head G.chain hw

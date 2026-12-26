@@ -260,8 +260,8 @@ theorem runs_any (F : Fair A W) (low : ∀ v s S, ∀ X ∈ binds (run A) v s S,
     proposal := fun s v Q hQ => by obtain ⟨h1, rfl⟩ := hQ; exact ⟨by change s - 1 + 1 = s; omega, rfl⟩
     start := fun _ _ X hX => hX.1
     missed := fun _ _ b hb => ⟨hb.1, fun h => by cases h⟩
-    fits := fun _ s _ _ X hX => by rw [show X = top s from hX.2]; exact ⟨le_rfl, by simp⟩
-    listed := fun s _ Q hQ _ X hX => by obtain ⟨-, rfl⟩ := hQ; rw [show X = top s from hX.2]; exact ⟨le_rfl, by simp⟩
+    fits := fun _ s _ _ X hX _ => by rw [show X = top s from hX.2]; exact ⟨le_rfl, by simp⟩
+    listed := fun s _ Q hQ _ X hX _ => by obtain ⟨-, rfl⟩ := hQ; rw [show X = top s from hX.2]; exact ⟨le_rfl, by simp⟩
     height := fun _ => rfl
     justified := fun _ _ _ h => by cases h
     leaving := fun _ _ _ _ h => h.elim }

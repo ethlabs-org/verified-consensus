@@ -224,8 +224,8 @@ theorem runs : Runs 2 2 com id id p.run p.mail record (fun _ => none) p.K half w
     proposal := fun s v Q hQ => by rw [(F.offer s Q hQ).2.2.1]; exact ⟨rfl, rfl⟩
     start := fun _ _ X hX => (F.sub hX).1
     missed := fun _ _ b hb => F.missed hb
-    fits := fun _ s _ _ X hX => by rw [show X = p.pick s from hX.2]; exact F.fits s
-    listed := fun s _ Q hQ _ X hX => by rw [(F.offer _ Q hQ).2.2.2.2] at hX; rw [show X = p.pick s from hX.2]; exact F.fits s
+    fits := fun _ s _ _ X hX _ => by rw [show X = p.pick s from hX.2]; exact F.fits s
+    listed := fun s _ Q hQ _ X hX _ => by rw [(F.offer _ Q hQ).2.2.2.2] at hX; rw [show X = p.pick s from hX.2]; exact F.fits s
     height := fun _ => rfl
     justified := fun _ _ _ h => by cases h
     leaving := fun _ _ _ _ h => h.elim }

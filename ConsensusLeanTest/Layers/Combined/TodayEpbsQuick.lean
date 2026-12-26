@@ -55,7 +55,8 @@ structure Runs (k c : Nat) (committee : Nat → Set V) (slot rank : B → Nat)
     r f justified K honest
   /-- A vote that a node has when it confirms early fits its slot, as in `Placed.fits`. That rule
   does not cover these votes, since the node may fall asleep and lose them. -/
-  fits : ∀ v s, ∀ w ∈ q.all v s, ∀ x X, (x, X) ∈ w.votes.all → X.Fits slot s
+  fits : ∀ v s, ∀ w ∈ q.all v s, ∀ x X, (x, X) ∈ w.votes.all →
+    (∃ u t, X ∈ r.has u t) → X.Fits slot s
 
 /-! ## The claims -/
 
