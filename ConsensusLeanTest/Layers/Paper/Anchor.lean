@@ -1,4 +1,5 @@
 module
+public import ConsensusLeanTest.Layers.Chain.Glue
 public import ConsensusLeanTest.Layers.Paper.Level
 public import ConsensusLeanTest.Refinement.Paper
 
@@ -51,8 +52,22 @@ theorem view_eq (v : V) (s : Nat) :
   · rintro ⟨Q', h, hx⟩
     exact ⟨_, received_eq.2 ⟨Q', h, rfl⟩, hx⟩
 
+/-- The locks are the same. -/
+theorem locked {v : V} {s : Nat} {S : Votes V B} {X : B} :
+    X ∈ (goldilocks V B k).binds (ofPaper r) v s S ↔ r.Locked k v (s + 1) X := by
+  refine (binds_still fun _ _ _ => rfl).trans ⟨?_, fun ⟨j, h1, h2, h3, h4⟩ => ?_⟩
+  · rintro ⟨j, h1, L, ⟨-, h2, h3⟩, h4, rfl⟩
+    exact ⟨j, by omega, by omega, h2.1, fun i h5 h6 => h2.2 i h6 h5⟩
+  · exact ⟨j, by omega, ⟨"slow", X, j + k⟩, ⟨rfl, ⟨h3, fun i h5 h6 => h4 i h6 h5⟩, rfl⟩, h2, rfl⟩
+
+theorem confirms {v : V} {s : Nat} {C : B} :
+    (ofPaper r).Confirms (goldilocks V B k) v s C ↔ r.Confirms k v s C :=
+  and_congr_right fun _ => ⟨fun h X hX => h X (locked.2 hX), fun h X hX => h X (locked.1 hX)⟩
+
 theorem head {v : V} {s : Nat} {S : Votes V B} {H : B} (h : r.Head k v (s + 1) S H) :
-    (ofPaper r).Head (goldilocks V B k) v s S H := ⟨h.1, h.2, h.3⟩
+    (ofPaper r).Head (goldilocks V B k) v s S H :=
+  ⟨fun X hX => h.1 X (locked.1 hX), fun C hC hX => h.2 C hC fun X h => hX X (locked.2 h),
+    h.3.imp id (·.imp_left locked.2)⟩
 
 /-- **The rules carry over.** -/
 theorem follows (h : r.Follows k) : (ofPaper r).Follows (goldilocks V B k) where
@@ -96,16 +111,19 @@ theorem settled {g s : Nat} (h : r.Settled k g s) :
 theorem anchor (h : Claims V B k) (hr : r.Follows k) : r.Safe k ∧ r.Live k ∧ r.Survives k := by
   obtain ⟨-, h1, h2, h3⟩ := h _ (follows hr)
   refine ⟨fun g s v C hs hC => ?_, fun g s p Q hs hl v hv => ?_, fun m e v s C O hs hC => ?_⟩
-  · obtain ⟨a, b, c⟩ := h1 g s v C (settled hs) hC
-    exact ⟨a, b, fun s' v' C' hs' hC' => c s' v' C' (settled hs') hC'⟩
-  · refine h2 g s p (proposal Q) (settled hs) ⟨?_, ?_⟩ v hv
+  · obtain ⟨a, b, c⟩ := h1 g s v C (settled hs) (confirms.2 hC)
+    exact ⟨a, fun s' hs' w hw => confirms.1 (b s' hs' w hw),
+      fun s' v' C' hs' hC' => c s' v' C' (settled hs') (confirms.2 hC')⟩
+  · refine confirms.1 (h2 g s p (proposal Q) (settled hs) ⟨?_, ?_⟩ v hv)
     · ext x
       simp [ofPaper, hl]
     · rintro w hw _ ⟨Q', hQ', rfl⟩
       obtain rfl := Option.some.inj (((hs.1 s hs.2.1).proposal p Q hl w hw).symm.trans hQ')
       rfl
-  · exact h3 m e v s C ⟨fun i hi => good (O.before i hi), fun i hi => good (O.after i hi), O.short,
-      O.stayed⟩ hs hC
+  · obtain ⟨a, b, c⟩ := h3 m e v s C ⟨fun i hi => good (O.before i hi),
+      fun i hi => good (O.after i hi), O.short, O.stayed⟩ hs (confirms.2 hC)
+    exact ⟨a, fun s' hs' w hw => confirms.1 (b s' hs' w hw),
+      fun w hw s' h4 h5 D hD => c w hw s' h4 h5 D (confirms.2 hD)⟩
 
 end Consensus.Layers.Paper
 end

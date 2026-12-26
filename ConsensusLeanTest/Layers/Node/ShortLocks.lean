@@ -16,11 +16,11 @@ slots, but a lock of slot `i` binds votes in slots `i + 2` to `i + l`, and is th
 def shortKeeper (k l : Nat) : Keeper V B where
   State := SlowState B
   init := ⟨[], []⟩
-  step st j n :=
+  step st j _ n :=
     let results := (n.result.toList.map fun R => (j, R)) ++ st.results.filter fun x => j < x.1 + k
     let locks := st.locks.filter fun x => j < x.1 + l
     ⟨results, if results.length = k then (j, common (results.map (·.2))) :: locks else locks⟩
-  binds st s := {X | ∃ x ∈ st.locks, x.1 + 2 ≤ s ∧ s ≤ x.1 + l ∧ X ≤ x.2}
+  binds st s _ := {X | ∃ x ∈ st.locks, x.1 < s ∧ s < x.1 + l ∧ X ≤ x.2}
   restart st := { st with results := [] }
   restart_init := rfl
   restart_twice _ := rfl

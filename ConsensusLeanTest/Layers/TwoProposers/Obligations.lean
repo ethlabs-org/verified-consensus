@@ -1,5 +1,5 @@
 module
-public import ConsensusLeanTest.Layers.Chain.Contracts
+public import ConsensusLeanTest.Layers.Chain.Laws
 public import ConsensusLeanTest.Layers.TwoProposers.Ballot
 
 @[expose] public section

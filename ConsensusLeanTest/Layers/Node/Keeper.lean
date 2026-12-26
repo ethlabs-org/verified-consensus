@@ -11,15 +11,16 @@ open Chain
 
 variable {V B : Type}
 
-/-- **A lock keeper**: a small machine inside the node. At the end of the count of each slot it
-takes a step with what the node wrote down, and it tells which blocks bind the node's vote in a
-slot. -/
+/-- **A lock keeper**: a small machine inside the node. It tells which blocks bind the node's vote.
+At the end of the count of each slot it takes a step, with the votes that the node used and with
+what it wrote down. -/
 structure Keeper (V B : Type) where
   State : Type
   init : State
+  /-- What binds the vote in slot `s + 1`, if the node uses these votes of slot `s`. -/
+  binds : State → (s : Nat) → (votes : Votes V B) → Set B
   /-- The step for slot `j`. -/
-  step : State → (j : Nat) → Note V B → State
-  binds : State → (s : Nat) → Set B
+  step : State → (j : Nat) → (used : Votes V B) → Note V B → State
   /-- What a restart leaves. -/
   restart : State → State
   restart_init : restart init = init

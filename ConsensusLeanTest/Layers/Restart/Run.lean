@@ -31,18 +31,23 @@ namespace Run
 
 variable {P : Node.Parts V B} (r : Run P)
 
+/-- The parts of the chain, with the locks that the keepers hold. A node that votes or proposes in
+slot `s + 1` has not yet counted slot `s`. -/
+def parts : Chain.Parts V B where
+  toCount := byMajority P.size
+  ballot := P.ballot
+  binds _ v s votes := P.keeper.binds (r.state v s) s votes
+
 /-- **The rules**: those of the chain, with the locks that the keeper holds, and the steps of the
 keeper. -/
 structure Follows : Prop where
-  /-- A node that votes or proposes in slot `s + 1` has not yet counted slot `s`. -/
-  chain : r.toRun.Rules (byMajority P.size) P.ballot fun v s _ =>
-    P.keeper.binds (r.state v s) (s + 1)
+  chain : r.toRun.Follows r.parts
   /-- A node takes part again from the first full slot after a restart. -/
   full : ∀ s, ∀ v ∈ r.restarts s, v ∉ r.awake s
   first : ∀ v, r.state v 0 = P.keeper.init
   /-- At the end of a full slot the keeper takes its step. -/
   counts : ∀ s, ∀ v ∈ r.awake s,
-    r.state v (s + 1) = P.keeper.step (r.state v s) s (r.notes P.ballot v s)
+    r.state v (s + 1) = P.keeper.step (r.state v s) s (r.used P.ballot v s) (r.notes v s)
   restart : ∀ s, ∀ v ∈ r.restarts s, r.state v (s + 1) = P.keeper.restart (r.state v s)
   sleeps : ∀ s, ∀ v ∉ r.awake s, v ∉ r.restarts s → r.state v (s + 1) = r.state v s
 
@@ -53,7 +58,7 @@ def outcome : Outcome V B where
   voters := r.voters
   vote := r.vote
   confirms v s C := (∃ R, r.result v s = some R ∧ C ≤ R) ∧
-    ∀ X ∈ P.keeper.binds (r.state v (s + 1)) (s + 1), OneChain C X
+    ∀ X ∈ P.keeper.binds (r.state v (s + 1)) s (r.used P.ballot v s), OneChain C X
   onlyLeader := r.OnlyLeader
 
 end Run

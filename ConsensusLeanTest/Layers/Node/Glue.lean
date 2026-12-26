@@ -23,11 +23,11 @@ structure NodesWork : Prop where
 /-- **A level of the nodes gets the claims of the paper level with the same parts**, once its keeper
 keeps the locks. -/
 theorem NodesWork.down (h : NodesWork) {V B : Type} [Finite V] [PartialOrder B] [OrderBot B]
-    {P : Parts V B} {locks : (Nat → Note V B) → Nat → Set B} (hc : Counts P.size)
-    (hK : P.keeper.Keeps locks) (fin : ∀ X : B, ({Y | Y ≤ X} : Set B).Finite) {r : Run P}
-    (hr : r.Follows) : r.paper.Follows (simple P.size locks P.ballot) ∧
-      r.outcome.Refines (r.paper.outcome (simple P.size locks P.ballot)) :=
-  have ⟨h1, h2⟩ := h.restart V B P locks r.slots hK (h.follow V B P r hc fin hr)
+    {P : Parts V B} {Λ : Locks V B} (hc : Counts P.size)
+    (hK : P.keeper.Keeps Λ) (fin : ∀ X : B, ({Y | Y ≤ X} : Set B).Finite) {r : Run P}
+    (hr : r.Follows) : r.paper.Follows (simple P.size Λ P.ballot) ∧
+      r.outcome.Refines (r.paper.outcome (simple P.size Λ P.ballot)) :=
+  have ⟨h1, h2⟩ := h.restart V B P Λ r.slots hK (h.follow V B P r hc fin hr)
   ⟨h1, (h.agree V B P r hr).trans h2⟩
 
 /-- **The claims at the node level**, from those at the level with restarts. -/

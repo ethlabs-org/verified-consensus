@@ -1,0 +1,146 @@
+module
+public import ConsensusLeanTest.Layers.Chain.Reading
+
+@[expose] public section
+
+/-! # What the proofs of the chain need to know of counting, locks and proposals
+
+A reader of the claims does not need this file. First come the laws of the parts that are not locks.
+Then come the laws of all locks together, on one run. They bound a lock from above and never say
+which block it is on, so another way to hold locks may have them too. Last come the laws of one lock
+rule. Each holds beside any other rules, and `ChainWorks` derives the laws of all locks from them.
+-/
+
+namespace Consensus.Layers.Chain
+
+variable {V B : Type} [PartialOrder B] [OrderBot B]
+
+/-! ## Counting and proposals -/
+
+/-- **Counting**: sizes add up. -/
+structure Counts (size : Nat → Set V → Nat) : Prop where
+  empty : ∀ s, size s ∅ = 0
+  mono : ∀ s A A', A ⊆ A' → size s A ≤ size s A'
+  union : ∀ s A A', size s (A ∪ A') + size s (A ∩ A') = size s A + size s A'
+
+/-- **What nodes do with proposals**: a vote never goes below the head, and from a single proposal
+the node takes the votes listed there. -/
+structure Balloting (b : Ballot V B) : Prop where
+  up : ∀ s v S H X, (∀ Q ∈ S, Q.parent < Q.block) → b.picks s v S H X → H ≤ X
+  takes : ∀ s v Q, b.takes s v {Q} = Q.votes
+
+/-- Voters with the proposer's head vote for its proposal, if it is the only one. -/
+def Ballot.Smooth (b : Ballot V B) (s : Nat) : Prop :=
+  ∀ p v H Q X, b.builds s p H Q.parent → b.picks s v {Q} H X → X = Q.block
+
+namespace Run
+
+variable (r : Run V B) (P : Parts V B)
+
+/-! ## All locks together -/
+
+/-- **`X` can be locked after slot `j`**: a result of slot `j`, of any node, extends it. -/
+def Found (j : Nat) (X : B) : Prop := ∃ u R, r.result u j = some R ∧ X ≤ R
+
+/-- **`X` is fair in slot `j`**: it is on one chain with every `C` for which all voters have voted
+in the slots after some `a` up to `j`, if one of these slots was good and is one of the last `k`,
+and no lock that was held up to slot `j + 1` is against `C`. -/
+def Fair (k j : Nat) (X : B) : Prop := ∀ a C, (∀ i, a < i → i ≤ j → (r.outcome P).AllVoteFor i C) →
+  (∃ i, a < i ∧ i ≤ j ∧ j < i + k ∧ r.Good P.size i) → r.Uncontested P (j + 2) C → OneChain C X
+
+/-- **The locks that bind one vote** are on one chain. A node needs this to have a head. -/
+def Together : Prop := ∀ v s votes, ∀ X ∈ P.binds r v s votes, ∀ Y ∈ P.binds r v s votes,
+  OneChain X Y
+
+/-- **Every lock rests on a result** of an earlier slot. This is enough from a good start. -/
+def Resting : Prop := ∀ v s votes, ∀ X ∈ P.binds r v s votes, X = ⊥ ∨ ∃ j < s, r.Found j X
+
+/-- **For recovery**: every lock rests on results of `k` slots in a row, and binds for `k` slots at
+most after the last of them. So it has met every lock that somebody can still hold. -/
+def Rooted (k : Nat) : Prop := ∀ v s votes, ∀ X ∈ P.binds r v s votes, ∃ j < s, s < j + k ∧
+  Past.Rests (j := j) (fun i _ => r.notes v i) k X
+
+/-- **For outages**: every lock rests on a result, and was fair in its slot. -/
+def Steady (k : Nat) : Prop := ∀ v s votes, ∀ X ∈ P.binds r v s votes, X = ⊥ ∨
+  ∃ j < s, r.Found j X ∧ r.Fair P k j X
+
+/-- **For outages: some lock stays.** If the results of a node in `k` slots up to `m` extend `C`, it
+has a lock on `C` or above in the slots `m + 2` to `m + l`, as long as all voters vote for `C` and
+nobody is locked against it. -/
+def Covered (k l : Nat) : Prop := ∀ v m C, Past.Rests (j := m) (fun i _ => r.notes v i) k C →
+  ∀ s, m < s → s < m + l → (∀ i, m < i → i ≤ s → (r.outcome P).AllVoteFor i C) →
+    r.Uncontested P (s + 1) C → ∃ X ∈ r.locks P v (s + 1), C ≤ X
+
+end Run
+
+/-! ## One lock rule beside any others -/
+
+namespace LockRule
+
+variable (ρ : LockRule V B)
+
+/-- **What every rule must do**, for locks that bind some vote: they bind for `k` slots at most,
+rest on the result of their slot, and fit every lock that the node still holds, if that one does so
+too. -/
+structure Sound (k : Nat) : Prop where
+  last : ∀ j n H, ∀ L ∈ ρ j n H, L.last ≤ j + k
+  rests : ∀ j n H, ∀ L ∈ ρ j n H, j + 2 ≤ L.last → ∃ R, (n j le_rfl).result = some R ∧ L.block ≤ R
+  fits : Tree B → ∀ j n H, (∀ M ∈ H, ∃ i, ∃ h : i < j, M.last ≤ i + k ∧
+    ∃ R, (n i h.le).result = some R ∧ M.block ≤ R) → ∀ L ∈ ρ j n H, ∀ M ∈ H, j + 2 ≤ M.last →
+      OneChain L.block M.block
+
+/-- For recovery: its locks rest on results of `k` slots in a row. -/
+def Rooted (k : Nat) : Prop := ∀ j n H, ∀ L ∈ ρ j n H, j + 2 ≤ L.last → n.Rests k L.block
+
+/-- For outages, on a run: a lock is fair in the slot after which it is written. -/
+def Fair (r : Run V B) (P : Parts V B) (k : Nat) : Prop := ∀ v j H,
+  ∀ L ∈ ρ j (fun i _ => r.notes v i) H, j + 2 ≤ L.last → r.Fair P k j L.block
+
+/-- For outages: results in `k` slots in a row give a lock that binds for `l` slots. One rule of a
+level must do this, and not each. -/
+def Covers (k l : Nat) : Prop := ∀ j n H X, n.Rests k X → ∃ L ∈ ρ j n H, L.block = X ∧
+  j + l ≤ L.last
+
+end LockRule
+
+/-! ## Moving locks -/
+
+/-- Locks move down only. -/
+def Locks.Lowers (Λ : Locks V B) : Prop := ∀ v s votes X, Λ.moves v s votes X ≤ X
+
+/-- For outages, on a run: **a lock on `C` stays where it is** in slot `s + 1`, if an earlier result
+of the node extends `C`, all voters of slot `s` voted for it, and nobody was locked against it. -/
+def Locks.Keeps (Λ : Locks V B) (r : Run V B) (P : Parts V B) : Prop := ∀ v s C,
+  (∃ i < s, ∃ R, r.result v i = some R ∧ C ≤ R) → (r.outcome P).AllVoteFor s C →
+    r.Uncontested P (s + 1) C → Λ.moves v s (r.used P.ballot v s) C = C
+
+/-! ## What follows from counting -/
+
+namespace Run
+
+variable (r : Run V B) (P : Parts V B)
+
+/-- **What counting gives on a run.** All other proofs use these facts and no numbers. -/
+structure Counted : Prop where
+  someone : ∀ s, r.Good P.size s → (r.voters s).Nonempty
+  /-- Two majorities in one set of votes are on one chain. -/
+  one : ∀ s S (C D : B), Majority P.size s S S C → Majority P.size s S S D → OneChain C D
+  /-- In a good slot, a block that all voters support has a majority in every later view. -/
+  all : ∀ s C, r.Good P.size s → (r.outcome P).AllVoteFor s C → ∀ v ∈ r.awake s, ∀ w d E S,
+    r.seen v s 2 ⊆ E → S ⊆ r.seen w s d → Majority P.size s E S C
+  /-- In a good slot, a majority that one node counts at the end is one for every voter of the next
+  slot. -/
+  passed : ∀ s C, r.Good P.size s → ∀ v ∈ r.awake s,
+    Majority P.size s (r.seen v s 2) (r.seen v s 6) C → ∀ w ∈ r.awake s,
+      Majority P.size s (r.view P.ballot w s) (r.view P.ballot w s) C
+
+/-- `Live`, for the slots in which voters go along with a proposer that has their head, and that
+meet a condition `agree`. -/
+def LiveIf (agree : Nat → Prop) (life g : Nat) : Prop :=
+  ∀ s p Q, (r.outcome P).Settled life g s → r.OnlyLeader s p Q → P.ballot.Smooth (s + 1) →
+    agree s → ∀ v ∈ r.awake (s + 1), r.Confirms P v (s + 1) Q.block
+
+end Run
+
+end Consensus.Layers.Chain
+end

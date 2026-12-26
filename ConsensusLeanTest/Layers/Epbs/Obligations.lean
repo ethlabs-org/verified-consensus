@@ -1,5 +1,5 @@
 module
-public import ConsensusLeanTest.Layers.Chain.Contracts
+public import ConsensusLeanTest.Layers.Chain.Laws
 public import ConsensusLeanTest.Layers.Epbs.Level
 
 @[expose] public section
@@ -18,9 +18,10 @@ def PayloadBallot : Prop := ∀ (V B : Type) [PartialOrder B] [OrderBot B] (onPa
 
 /-- Payloads that are revealed in time get in. -/
 def PayloadsGetIn : Prop := ∀ (V B : Type) [Finite V] [PartialOrder B] [OrderBot B]
-  (onPayload : B → Prop) (k : Nat) (has : Nat → V → Set B) (r : Run V (Place onPayload)),
-    r.Follows (goldilocks k has) → r.Counted (goldilocks k has) →
-      (∀ g, (r.outcome (goldilocks k has)).Safe k g) → PayloadIn r k has
+  (onPayload : B → Prop) (k : Nat) (has : Nat → V → Set B) (r : Run V (Place onPayload))
+  (q : r.Reading (goldilocks k has)), q.Plain → r.Follows (goldilocks k has) →
+    r.Counted (goldilocks k has) → r.Resting (goldilocks k has) → r.Rooted (goldilocks k has) k →
+      PayloadIn r k has
 
 end Consensus.Layers.Epbs
 end

@@ -10,12 +10,25 @@ namespace Consensus.Layers.Paper
 
 open Chain
 
-theorem claims (h : ChainWorks) (hn : NumbersCount) (hl : SlowLocks) (hB : SlowLocksBacked)
+/-- All claims for slow locks alone, with any way of counting and of proposing. -/
+theorem slowClaims (h : ChainWorks) (hl : SlowLocks) (hf : SlowFair) {V B : Type} [Finite V]
+    [PartialOrder B] [OrderBot B] {size : Nat → Set V → Nat} {b : Ballot V B} {k : Nat}
+    (hc : Counts size) (hb : Balloting b) (hs : ∀ s, b.Smooth s) (r : Run V B) :
+    let P := simple size { writes := slowLocks k } b
+    r.Follows P → r.HasHeads P ∧ (∀ g, (r.outcome P).Safe k g) ∧ (∀ g, (r.outcome P).Live k g) ∧
+      (r.outcome P).Survives k k := by
+  intro P hr
+  obtain ⟨l1, l2, l3⟩ := hl V B k
+  obtain ⟨m1, m2⟩ := still (slowLocks (V := V) (B := B) k)
+  have c := h.counting V B P r hc hr
+  obtain ⟨q, _⟩ := h.reads V B P r rfl c hr
+  obtain ⟨h1, h2⟩ := h.again hc l1 m1 l2 hb hs hr
+  exact ⟨(h.fromStart hc l1 m1 hb hs hr k).1, h1, h2,
+    h.through le_rfl hc l1 m1 (hf V B P r k q c hr) l3 (m2 r P) hb hr⟩
+
+theorem claims (h : ChainWorks) (hn : NumbersCount) (hl : SlowLocks) (hf : SlowFair)
     (ho : OneProposal) (V B : Type) [Finite V] [PartialOrder B] [OrderBot B] (k : Nat) :
-    Claims V B k := by
-  intro r hr
-  obtain ⟨l1, l2, l3⟩ := hl V B k hr.tree
-  exact h.all (hn V) l1 l2 l3 (hB V B _ r k hr) (ho V B).1 (ho V B).2 hr
+    Claims V B k := slowClaims h hl hf (hn V) (ho V B).1 (ho V B).2
 
 /-- **The paper level solves the generic problem**, with an available and a stable ledger. -/
 theorem problem {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {k : Nat}
