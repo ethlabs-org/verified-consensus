@@ -17,10 +17,9 @@ at the population binding `Ss S = { S with vote := AsChainShape.stock }`:
 and `Goldilocks/Refinement/Final`, these inhabit the structures at `K (Ss S) (As S A)` itself: the
 coefficients are defined, so no coefficient record is abstracted.
 
-The queries are over engine runs (`(Sys (goldilocks (Ss S)) V).Run`), so the node-level tick run of
-`Goldilocks/Runs/OneValidator/Run` does not apply; the runs are the existing engine witnesses: the
-two-validator run of `Goldilocks/Refinement/Sleepy` (`healthy_run`, Healthy from GST 0) and the
-outage witness of `Shape.regimes_realizable` at `K (Ss S) (As S A)` on five validators.
+The queries are over engine runs (`(Sys (goldilocks (Ss S)) V).Run`): the two-validator run of
+`Goldilocks/Refinement/Sleepy` (`healthy_run`, Healthy from GST 0) and the outage witness of
+`Shape.regimes_realizable` at `K (Ss S) (As S A)` on five validators.
 
 * (a) `confirmedQuery_healthy`, `healthyPreparationQuery_witness`, `outageQuery_witness`: each
   query is inhabited.
