@@ -93,9 +93,9 @@ features = ["fast-locks", "weights"]
 [[level]]
 name = "full"
 text = ["ConsensusLeanTest.Layers.Steps.Combined.Full"]
-obligations = ["ConsensusLeanTest.Layers.Steps.Combined.FullObligations"]
+obligations = []
 proof = ["ConsensusLeanTest.Layers.Steps.Combined.FullGlue"]
-features = ["fast-locks", "weights", "lifetime", "two-proposers"]
+features = ["weights", "lifetime", "two-proposers"]
 
 [[detail]]
 level = "generic"

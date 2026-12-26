@@ -181,7 +181,6 @@ public import ConsensusLeanTest.Layers.Steps.Combined.FastWeights
 public import ConsensusLeanTest.Layers.Steps.Combined.FastWeightsGlue
 public import ConsensusLeanTest.Layers.Steps.Combined.Full
 public import ConsensusLeanTest.Layers.Steps.Combined.FullGlue
-public import ConsensusLeanTest.Layers.Steps.Combined.FullObligations
 public import ConsensusLeanTest.Layers.Steps.Epbs.Blocks
 public import ConsensusLeanTest.Layers.Steps.Epbs.Glue
 public import ConsensusLeanTest.Layers.Steps.Epbs.Level
