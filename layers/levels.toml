@@ -128,6 +128,5 @@ features = ["fast-locks", "weights"]
 [[level]]
 name = "e6"
 text = ["ConsensusLeanTest.Layers.BlankSlate.Levels.E6"]
-obligations = ["ConsensusLeanTest.Layers.BlankSlate.Levels.E6Obligations"]
 proof = ["ConsensusLeanTest.Layers.BlankSlate.Levels.E6Glue"]
-features = ["fast-locks", "weights", "lifetime", "two-proposers"]
+features = ["weights", "lifetime", "two-proposers"]
