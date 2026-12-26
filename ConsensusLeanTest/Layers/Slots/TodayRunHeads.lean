@@ -160,8 +160,8 @@ structure Sees (S : Setup) (rho : Run (compiled (goldilocks S)) E) (hn : 1 ≤ F
   ok : FrameOK Φ
   root : K.root = ⟨Φ.F.root⟩
   chains : ∀ a, a ∈ K.chains ∧ K.root ≤ a ↔ ∃ A ∈ Φ.tree, A.root = a.root
-  below : ∀ B ∈ Φ.tree, ∀ a : Name S rho hn, K.root ≤ a → a ≤ ⟨B.root⟩ →
-    ∃ A ∈ Φ.tree, A.root = a.root
+  down : ∀ b ∈ K.chains, ∀ a ≤ b, a ∈ K.chains
+  total : ∀ b ∈ K.chains, ∀ a ≤ b, ∀ a' ≤ b, OneChain a a'
   le : ∀ A ∈ Φ.tree, ∀ B ∈ Φ.tree, (⟨A.root⟩ : Name S rho hn) ≤ ⟨B.root⟩ ↔ Φ.Anc A B
   stop : ∀ a, a ∈ (K.limits (text S rho hn).record).stop ↔ ∃ A ∈ Φ.viableHeads, A.root = a.root
   held : Φ.tree ⊆ TodayRun.held S rho hn
@@ -195,13 +195,23 @@ theorem sees (hc : Clean S rho) {y : Fin (Fintype.card V)} {i : Nat} {t : Time} 
     · rintro ⟨A, ⟨hA, hFA⟩, e⟩
       obtain rfl : (⟨A.root⟩ : Name S rho hn) = a := Name.ext e
       exact ⟨⟨A, hA, rfl⟩, (hle _ hF A hA).2 hFA⟩
-  refine ⟨Store.frame_realization _ _ _ _ hr, h.root, hch, fun B hB a hK ha => ?_,
+  refine ⟨Store.frame_realization _ _ _ _ hr, h.root, hch, fun b hb a hab => ?_,
+    fun b hb a hab a' hab' => ?_,
     fun A hA B hB => (hle A hA.1 B hB.1).trans
       ⟨fun hAB => Anc.restrict hA.2 hAB, fun hAB => hAB.mono fun _ h => h.1⟩,
     fun a => stop_iff hc h0 h1 h2 h a, fun _ hB => ⟨y, i, t, h0, h1, h2, hB.1⟩,
     fun B hB hp => ?_, ?_⟩
-  · obtain ⟨A, hA, e, -⟩ := (hbelow hB.1).1 ha
-    exact (hch a).1 ⟨(h.chains a).2 ⟨A, hA, e⟩, hK⟩
+  · obtain ⟨B, hB, e⟩ := (h.chains b).1 hb
+    obtain rfl : (⟨B.root⟩ : Name S rho hn) = b := Name.ext e
+    obtain ⟨A, hA, e, -⟩ := (hbelow hB).1 hab
+    exact (h.chains a).2 ⟨A, hA, e⟩
+  · obtain ⟨B, hB, e⟩ := (h.chains b).1 hb
+    obtain rfl : (⟨B.root⟩ : Name S rho hn) = b := Name.ext e
+    obtain ⟨A, hA, e, h1⟩ := (hbelow hB).1 hab
+    obtain rfl : (⟨A.root⟩ : Name S rho hn) = a := Name.ext e
+    obtain ⟨A', hA', e, h2⟩ := (hbelow hB).1 hab'
+    obtain rfl : (⟨A'.root⟩ : Name S rho hn) = a' := Name.ext e
+    exact (h1.total ht h2).imp (hle _ hA _ hA').2 (hle _ hA' _ hA).2
   · obtain rfl | ⟨X, -, hX⟩ := (Relation.ReflTransGen.cases_tail_iff _ _ _).1 (hall B hB.1)
     · rfl
     · exact absurd (hp.symm.trans hX.2.2) nofun
@@ -213,6 +223,10 @@ section Frame
 
 variable {Φ : TFrame E S hn}
   {K : Known (Name S rho hn)} {A B : TBlock E S hn}
+
+theorem Sees.below (h : Sees S rho hn Φ K) (hB : B ∈ Φ.tree) {a : Name S rho hn} (hK : K.root ≤ a)
+    (ha : a ≤ ⟨B.root⟩) : ∃ A ∈ Φ.tree, A.root = a.root :=
+  (h.chains a).1 ⟨h.down _ ((h.chains _).2 ⟨B, hB, rfl⟩).1 a ha, hK⟩
 
 theorem Sees.lt (h : Sees S rho hn Φ K) (hA : A ∈ Φ.tree) (hB : B ∈ Φ.tree)
     (hp : B.parent = some A.root) : (⟨A.root⟩ : Name S rho hn) < ⟨B.root⟩ := by
@@ -239,7 +253,7 @@ theorem Sees.covBy (h : Sees S rho hn Φ K) (hA : A ∈ Φ.tree) (hB : B ∈ Φ.
     · exact hp.trans (congrArg some (congrArg Name.root he).symm)
   · refine fun hp => ⟨h.lt hA hB hp, fun c hAc hcB => ?_⟩
     have hK : K.root ≤ ⟨A.root⟩ := ((h.chains ⟨A.root⟩).2 ⟨A, hA, rfl⟩).2
-    obtain ⟨C, hC, e⟩ := h.below B hB c (hK.trans hAc.le) hcB.le
+    obtain ⟨C, hC, e⟩ := h.below hB (hK.trans hAc.le) hcB.le
     obtain rfl : (⟨C.root⟩ : Name S rho hn) = c := Name.ext e
     obtain ⟨X, hX, hp', hCX⟩ := key hC hcB
     rw [h.ok.coherent.1 hX hA (Option.some.inj (hp'.symm.trans hp))] at hCX
@@ -636,7 +650,7 @@ theorem limits_same {Φ : TFrame E S hn} {K : Known (Name S rho hn)} (hs : Sees 
       obtain ⟨W, hW, e⟩ := (hs.stop X).1 hX
       obtain rfl : (⟨W.root⟩ : Name S rho hn) = X := Name.ext e
       have hWt := hs.ok.viableHeads_subset hW
-      obtain ⟨A, hA, e⟩ := hs.below W hWt a hK haX
+      obtain ⟨A, hA, e⟩ := hs.below hWt hK haX
       obtain rfl : (⟨A.root⟩ : Name S rho hn) = a := Name.ext e
       exact ⟨A, ⟨hA, hs.ok.rooted.2 A hA, W, hWt, hW, (hs.le A hA W hWt).1 haX⟩, rfl⟩
     · rintro ⟨A, ⟨hA, -, W, hWt, hW, hAW⟩, e⟩
@@ -706,7 +720,7 @@ theorem inside_same {Φ : TFrame E S hn} {K : Known (Name S rho hn)} (hs : Sees 
       obtain rfl : (⟨W.root⟩ : Name S rho hn) = X := Name.ext e
       have hWt := hs.ok.viableHeads_subset hW
       have hWD := (hmem hWt).2 hXD
-      obtain ⟨A, hA, e⟩ := hs.below W hWt a hK haX
+      obtain ⟨A, hA, e⟩ := hs.below hWt hK haX
       obtain rfl : (⟨A.root⟩ : Name S rho hn) = a := Name.ext e
       have hAW := (hs.le A hA W hWt).1 haX
       exact ⟨A, ⟨hdown hWD hAW, hs.ok.rooted.2 A hA, W, hWD, hW, hAW⟩, rfl⟩

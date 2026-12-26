@@ -51,6 +51,22 @@ theorem resolved_countView (A : AC.ACState (par E S hn).n) (Φ : TFrame E S hn) 
     split_ifs at h with hd
     exact hd
 
+/-- As many validators support a block. -/
+theorem support_card (hs : Sees S rho hn n.fg.toFrame m.known)
+    (hv : SameView j (countLook m j) (countView n.ac n.fg.toFrame j)) {B : TBlock E S hn}
+    (hB : B ∈ n.fg.toFrame.tree) :
+    (support (countLook m j).resolved (countLook m j).all (⟨B.root⟩ : Name S rho hn)).ncard =
+      AC.confirmationScore (par E S hn) n.ac n.fg.toFrame j B := by
+  rw [← ncard_keys (rho := rho)]
+  refine congrArg Set.ncard (Set.ext fun i => ?_)
+  constructor
+  · rintro ⟨x, hx, rfl⟩
+    exact (hv.supports hs (resolved_countView n.ac n.fg.toFrame j) hB x).1 hx
+  · intro hi
+    have e : rho.ownKey (rho.key i) = i := rho.key.symm_apply_apply i
+    exact ⟨rho.key i,
+      (hv.supports hs (resolved_countView n.ac n.fg.toFrame j) hB _).2 (e.symm ▸ hi), e⟩
+
 /-- **Blocks with a majority are the same.** -/
 theorem majority_iff (hs : Sees S rho hn n.fg.toFrame m.known)
     (hv : SameView j (countLook m j) (countView n.ac n.fg.toFrame j)) (D : Name S rho hn) :
@@ -62,20 +78,8 @@ theorem majority_iff (hs : Sees S rho hn n.fg.toFrame m.known)
       Majority (fun _ A => A.ncard) j (countLook m j).resolved (countLook m j).all
         (⟨B.root⟩ : Name S rho hn) ↔ (AC.voters {v | v ∈ n.ac.pool j}).ncard <
           2 * AC.confirmationScore (par E S hn) n.ac n.fg.toFrame j B := by
-    have h1 : (support (countLook m j).resolved (countLook m j).all
-        (⟨B.root⟩ : Name S rho hn)).ncard =
-          AC.confirmationScore (par E S hn) n.ac n.fg.toFrame j B := by
-      rw [← ncard_keys (rho := rho)]
-      refine congrArg Set.ncard (Set.ext fun i => ?_)
-      constructor
-      · rintro ⟨x, hx, rfl⟩
-        exact (hv.supports hs (resolved_countView n.ac n.fg.toFrame j) hB x).1 hx
-      · intro hi
-        have e : rho.ownKey (rho.key i) = i := rho.key.symm_apply_apply i
-        exact ⟨rho.key i,
-          (hv.supports hs (resolved_countView n.ac n.fg.toFrame j) hB _).2 (e.symm ▸ hi), e⟩
     change (heard _).ncard < 2 * (support _ _ _).ncard ↔ _
-    rw [h1, hv.heard_card]
+    rw [support_card hs hv hB, hv.heard_card]
     rfl
   constructor
   · rintro ⟨hK, hD⟩
@@ -86,7 +90,7 @@ theorem majority_iff (hs : Sees S rho hn n.fg.toFrame m.known)
       omega
     obtain ⟨H, hH, e⟩ := resolved_countView n.ac n.fg.toFrame j _ ((hv.resolved x X).1 hX)
     obtain rfl : (⟨H.root⟩ : Name S rho hn) = X := Name.ext e
-    obtain ⟨B, hB, e⟩ := hs.below H hH D hK hDX
+    obtain ⟨B, hB, e⟩ := hs.below hH hK hDX
     obtain rfl : (⟨B.root⟩ : Name S rho hn) = D := Name.ext e
     exact ⟨B, hB, rfl, (key hB).1 hD⟩
   · rintro ⟨B, hB, e, h⟩
