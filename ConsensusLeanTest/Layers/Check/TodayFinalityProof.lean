@@ -150,7 +150,7 @@ theorem grows : ∀ a b, a ≤ b → f.height a ≤ f.height b := G.set.runs.tie
 theorem tree : Tree B := G.set.tree
 theorem signing : Signing k c committee (proto k c committee rank K f r) r f justified K honest e (4 * g) z := G.grow.signing
 
-theorem awake {u i} (hu : u ∈ honest) (h1 : g ≤ i) (h2 : 4 * i + 6 ≤ z) : u ∈ r.awake i := G.signing.awake i (by omega) h2 hu
+theorem awake {u i} (hu : u ∈ honest) (h1 : g ≤ i) (h2 : 4 * i + 6 ≤ z) : u ∈ r.awake i := G.signing.awake i 6 (by omega) le_rfl h2 hu
 
 /-- **An honest vote names a marked block.** -/
 theorem sent {u t x} (hu : u ∈ honest) (hx : x ∈ e.sends u t) (hh : H < x.height) : Mark k committee r f t x.height x.block := by
@@ -159,14 +159,13 @@ theorem sent {u t x} (hu : u ∈ honest) (hx : x ∈ e.sends u t) (hh : H < x.he
   have hT : f.height x.block = x.height := e2.2.1.trans e1.symm
   have hne : ¬ x.block ≤ ⊥ := fun h => by have := G.grows _ _ h; have := G.set.old u ⊥ (ht.genesis _ _); omega
   refine ⟨hT, e2.first, ?_⟩
-  rcases e3 with ⟨h2, X', hX', h3⟩ | h3
+  rcases e3 with ⟨t', ht', h2, X', hX', h3⟩ | h3
   · obtain ⟨j, hj, -, h5⟩ := G.set.written (Or.inl hX')
     exact ⟨j, by omega, h5.down h3⟩
-  · have h4 := h3.trans (G.signing.knows u t).2.2.2
-    rcases ht.root u (t + 1) with h0 | ⟨b, hb, h', he⟩
-    · exact absurd (h0 ▸ h4) hne
+  · rcases ht.root u (t + 1) with h0 | ⟨b, hb, h', he⟩
+    · exact absurd (h0 ▸ h3) hne
     rcases G.set.passed_firm (t + 1) u b h' _ hb (G.set.runs.finality.finalize b h' _ he).2.2.2.1 with h0 | ⟨j, h8, h9⟩
-    exacts [absurd (h0 ▸ h4) hne, ⟨j, by omega, h9.down h4⟩]
+    exacts [absurd (h0 ▸ h3) hne, ⟨j, by omega, h9.down h3⟩]
 
 /-- A height is left only with a marked block. -/
 theorem passed {w t b h T} (hb : b ∈ r.has w (t + 1)) (hq : Record.Passed (twoThirds V B) (f.leaving b) (h, T)) (hh : H < h) : Mark k committee r f t h T := by
@@ -258,17 +257,17 @@ theorem writes {u j D} (hu : u ∈ honest) (hg : g ≤ j) (hj : j < n) (after : 
   omega
 
 /-- Fewer than half of the committee are against what all voters vote for. -/
-theorem tolerated {u j D} (hg : g ≤ j) (hj : j ≤ n) (hz : 4 * j + 6 ≤ z) (hu : u ∈ honest) (hD : (r.outcome (proto k c committee rank K f r)).AllVoteFor j D) :
+theorem tolerated {u j D} (hg : g ≤ j) (hj : j ≤ n) (hz : 4 * j + 5 ≤ z) (hu : u ∈ honest) (hD : (r.outcome (proto k c committee rank K f r)).AllVoteFor j D) :
     Tolerated (fun (_ : Nat) (A : Set V) => A.ncard) committee j (r.view (proto k c committee rank K f r).ballot u j) D := by
   have h := G.set.chain
-  have hv := h.before j 5 6 (by omega) (G.awake hu hg hz)
+  have hv := G.signing.awake j 5 (by omega) (by omega) hz hu
   have h1 : opponents (r.view (proto k c committee rank K f r).ballot u j) D ∩ committee j ⊆ r.others j \ r.voters j := by
     rintro x ⟨hx, hc⟩
     have hn : x ∉ r.voters j := fun hx' => by
       rcases hx with ⟨X, hX, hn⟩ | ⟨X, Y, hX, hY, hn⟩
       · exact hn (Or.inr ((genuine_of h (view_le h hv) (view_sub hX)).2 hx' ▸ hD x hx'))
       · exact hn (((genuine_of h (view_le h hv) hX).2 hx').trans ((genuine_of h (view_le h hv) hY).2 hx').symm)
-    exact ⟨(G.grow.full j hg hz hc).resolve_left hn, hn⟩
+    exact ⟨(G.grow.full j hg (by omega) hc).resolve_left hn, hn⟩
   have h2 := Set.ncard_le_ncard h1 (Set.toFinite _)
   have h3 := Set.ncard_le_ncard (G.grow.members j) (Set.toFinite _)
   rw [← Set.union_sdiff_self, Set.ncard_union_eq Set.disjoint_sdiff_right (Set.toFinite _) (Set.toFinite _)] at h3
@@ -294,13 +293,22 @@ theorem voted {i u D A} (hu : u ∈ honest) (hg : g ≤ i) (hin : 4 * i + 11 + e
   obtain ⟨L, hL, hDL⟩ := G.writes hu (by omega) (by omega) (after (j + 1) (by omega) (by omega)) aD aD' hh (low u (4 * j + 5) (by omega))
   obtain ⟨k1, k2, -, k4⟩ := G.signing.knows u t
   have gd := fun j' (hj : j' ≤ n) i (h1 : g ≤ i) (h2 : i < j') => G.good i h1 (by omega)
-  have hC : D ∈ (((e.knows u t).limits f).inside Set.univ).cross := by
-    refine G.set.crosses (G.set.fol (j + 1) (gd _ (by omega))) (w := u) (t := t + 1) (by omega) k2 (G.signing.below u t) (G.signing.pair u t) (k4.trans (low u t (by omega))) ?_ hh
-      (fun X hX => both h G.set.counted (G.good (j + 1) (by omega) (by omega)).toOnTime aD' hX) trivial fun _ _ _ => trivial
-    obtain ⟨W, hW, hDW⟩ := G.set.in_time (G.set.fol j (gd _ (by omega))) (G.good j (by omega) (by omega)) (h.before j 2 6 (by omega) (G.awake hu (by omega) (by omega))) hh aD
-    exact G.signing.below u t W (k1 (h.stores u _ _ (by omega) hW)) D hDW
-  rw [inside_univ] at hC
-  obtain ⟨X, hX, hDX⟩ := G.signing.highest u hu t (by omega) (by omega) h3 j hj1 hj2 L hL D hDL hC fun ht => G.tolerated (by omega) (by omega) (by omega) hu aD'
+  obtain ⟨W, hW, hDW⟩ := G.set.in_time (G.set.fol j (gd _ (by omega))) (G.good j (by omega) (by omega)) (h.before j 2 6 (by omega) (G.awake hu (by omega) (by omega))) hh aD
+  have one := fun X hX => both h G.set.counted (G.good (j + 1) (by omega) (by omega)).toOnTime aD' (D := X) hX
+  -- finality lets it cross `D` from the count on
+  have cross : ∀ {N : Known B}, N.chains ⊆ r.has u (t + 1) → (∀ b ∈ N.chains, ∀ a ≤ b, a ∈ N.chains) → (∀ p, N.justified = some p → ∃ b ∈ N.chains, justified b = some p) →
+      N.root ≤ D → D ∈ N.chains → D ∈ (N.limits f).cross := fun h1 h2 h3 h4 h5 => by
+    have := G.set.crosses (G.set.fol (j + 1) (gd _ (by omega))) (w := u) (t := t + 1) (by omega) h1 h2 h3 h4 h5 hh one (D := Set.univ) trivial fun _ _ _ => trivial
+    rwa [inside_univ] at this
+  have hC : D ∈ ((e.knows u t).limits f).cross := cross k2 (G.signing.below u t) (G.signing.pair u t) (k4.trans (low u t (by omega)))
+    (G.signing.below u t W (k1 (h.stores u _ _ (by omega) hW)) D hDW)
+  have fits : ∀ t', 4 * j + 6 ≤ t' → t' ≤ t → D ∈ ((K u t').limits f).cross := fun t' h5 h6 => by
+    have tied := G.set.runs.tied
+    obtain ⟨t', rfl⟩ : ∃ i, t' = i + 1 := ⟨t' - 1, by omega⟩
+    have same := tied.same u (t' + 1)
+    exact cross (same ▸ h.stores u _ _ (by omega)) (same ▸ tied.knows.below u _) (same ▸ tied.pair u _) (low u t' (by omega))
+      (same ▸ tied.knows.below u _ W (h.stores u _ _ (by omega) hW) D hDW)
+  obtain ⟨X, hX, hDX⟩ := G.signing.highest u hu t (by omega) (by omega) h3 j hj1 hj2 L hL D hDL fits hC fun ht => G.tolerated (by omega) (by omega) (by omega) hu aD'
   obtain ⟨T, hT⟩ := enters_some G.moves G.grows X
   have up := G.grows _ _ hDX
   have low' : ∀ {t' h' T'}, t' ≤ t → Mark k committee r f t' h' T' → H < h' → h' ≤ f.height D := fun ht m hh' => by

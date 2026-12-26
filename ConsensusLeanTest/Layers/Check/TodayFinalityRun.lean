@@ -344,14 +344,14 @@ theorem source {u t X} (h : e.source u t = some X) : t % 12 = 10 ∧ X = 3 * (t 
 theorem source_eq (u) {t} (h : t % 12 = 10) : e.source u t = some (3 * (t / 12) + 1) := ite_eq_left h
 
 theorem signing (z) : Signing 2 2 com P run record justified K Set.univ e 0 z where
-  awake _ _ _ := le_rfl
+  awake _ _ _ _ _ := le_rfl
   knows u t := ⟨le_rfl, fun _ h => le_trans h (hi_mono (Nat.le_succ t)), le_rfl, by
     have := hi_mono (show t ≤ t + 1 by omega); change root t ≤ root (t + 1); unfold root; omega⟩
   below _ _ _ hb _ ha := le_trans ha hb
   pair _ t _ h := ⟨hi t, le_refl (hi t), h⟩
   turns u _ t _ _ := ⟨t + (21 - t % 12) % 12 + 1 - 12 * ((21 - t % 12) % 12 / 11), by
     change _ ∧ _ ≤ t + 11 ∧ _ % 12 = 10; omega⟩
-  highest u _ t _ _ ht j h1 h2 L hL C hC _ _ := by
+  highest u _ t _ _ ht j h1 h2 L hL C hC _ _ _ := by
     have ht : t % 12 = 10 := ht
     refine ⟨_, source_eq u ht, le_trans hC ?_⟩
     obtain ⟨⟨R, hR, hLR⟩, -⟩ := hL.2.2.2.1.1
@@ -366,7 +366,7 @@ theorem signing (z) : Signing 2 2 com P run record justified K Set.univ e 0 z wh
     obtain ⟨h1, rfl⟩ := hx
     obtain ⟨X, h2, h3⟩ := holds (C := 3 * (t / 12))
     exact ⟨3 * (t / 12) + 1, le_hi (by omega), source_eq u h1, by change t / 12 + 1 = (3 * (t / 12) + 1) / 3 + 1; omega,
-      enters.2 (by change 3 * (t / 12) = _; omega), Or.inl ⟨by omega, X, by rwa [show (t - 2) / 4 = 3 * (t / 12) + 2 by omega], h3⟩⟩
+      enters.2 (by change 3 * (t / 12) = _; omega), Or.inl ⟨t, le_rfl, by omega, X, by rwa [show (t - 2) / 4 = 3 * (t / 12) + 2 by omega], h3⟩⟩
   timeout u _ t x hx h := by
     obtain ⟨-, rfl⟩ := hx
     cases h

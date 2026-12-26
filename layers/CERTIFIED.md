@@ -1,10 +1,10 @@
 # The layered proof next to the certified statement
 
-**Today's engine without optimistic confirmation has the certified guarantees of its available and stable output, and
-the proof goes through the layers** (`engineCorrect` in `Slots/TodayRunSleepyProof`). One number is worse: the latency
-is 3 delays longer. The certified statement is `GoldilocksCorrect` in
-`ConsensusLean/Instances/Goldilocks/Statements/Correct`, with its regimes in `ConsensusLean/Spec/Correct`. This note
-changes nothing there.
+**Today's engine without optimistic confirmation has the certified guarantees of the sleepy, the outage and the healthy
+situation, for all its ledgers, and the proof goes through the layers** (`engineComplete` in
+`Slots/TodayRunFinalProof`). One number is worse: the latency is 3 delays longer. The certified statement is
+`GoldilocksCorrect` in `ConsensusLean/Instances/Goldilocks/Statements/Correct`, with its regimes in
+`ConsensusLean/Spec/Correct`. This note changes nothing there.
 
 **So this promises nothing new about today's engine.** On the runs that it covers it is weaker than the certified
 statement. What is new is the proof, which goes through the levels of the layered model.
@@ -16,7 +16,7 @@ statement. What is new is the proof, which goes through the levels of the layere
 | `sleepySafe`: ready readers agree and never roll back | same |
 | `sleepyLive`: transactions get in | same, with the longer latency |
 | `persists`: what a ready node read before an outage stays | same |
-| `healthyLive`: transactions get in after the heal point | available and stable output, with the longer latency |
+| `healthyLive`: transactions get in after the heal point | same for all three ledgers, with the longer latency |
 | `healedSafe`: ready readers are safe after the heal point | same |
 
 The regimes and the conditions on leaders are the certified ones, `Sleepy`, `Outage`, `Healthy` and `LedOn`, with
@@ -26,10 +26,8 @@ the stock quorum.
 
 **Not covered:**
 
-- **Optimistic confirmation.** `Clean` asks that it is off. **It is on in the default `Setup`**, so `EngineCorrect` says
-  nothing about the default yet (`Slots/TodayRunSwitch`, `layers/OPTIMISTIC.md`).
-- **The final ledger.** The level claims that finality never leaves the confirmed chain. That the final ledger grows is
-  not claimed, and so `healthyLive` is missing for it.
+- **Optimistic confirmation.** `Clean` asks that it is off. **It is on in the default `Setup`**, so `EngineComplete`
+  says nothing about the default yet (`Slots/TodayRunSwitch`, `layers/OPTIMISTIC.md`).
 - **`AlwaysRun`**, the guarantees on every run: no repeats, no invented transactions, the final ledger below
   the confirmed one, accountability, and that honest validators are not convicted. The levels prove accountability on
   paper, but not in these words.
@@ -47,6 +45,7 @@ of results that lock.
 | Number | Certified | Here |
 | --- | --- | --- |
 | latency, available and stable | `4 X + 6` | **`4 X + 9`** |
+| latency, final (`m` is `finalSlots`) | `4 (X + 3 m) + 1` | **`4 (X + 3 m) + 4`** |
 | longest outage | `4 k - 5` | same |
 | recovery after an outage | 9 | same |
 | arming lag before an outage | `4 k + 6` | same |
@@ -55,7 +54,8 @@ of results that lock.
 | heal point | from `goldilocksAdvert` | same |
 
 The 3 delays of latency come from the proof: it starts with the first slot that begins after the transaction was
-submitted.
+submitted. For the final ledger 1 delay more than today would do (`Combined/TodayFinality`). It has 3 so that one advert
+serves all ledgers.
 
 ## What the proof never uses
 
@@ -84,8 +84,8 @@ This is about `Sleepy` and `Outage`. `Healthy` has not been gone through in this
 
 The outage length `4 k - 5` and the recovery time 9 have no slack in this proof.
 
-That this proof does not use a premise does not show that the certified theorem holds without it. The final ledger and
-optimistic confirmation may need it.
+That this proof does not use a premise does not show that the certified theorem holds without it. The final ledger grows
+only in a healthy run, and that proof does use the slow messages. Optimistic confirmation may need more.
 
 ## Where the level asks for more than the regimes
 

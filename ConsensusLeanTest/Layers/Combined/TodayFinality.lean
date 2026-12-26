@@ -116,12 +116,10 @@ def newLocks (k c : Nat) (committee : Nat → Set V) (Φ : V → Nat → Limits 
   fastLocks size committee (addsUp k c) j (fun i _ => D.notes i)
     (Λ.trims v j '' Λ.next v D j (Λ.held v D j))
 
-/-- **The votes for finality of the honest validators**, from time `t₀` to time `z`. -/
-structure Signing (k c : Nat) (committee : Nat → Set V) (P : Parts V B) (r : Run V B)
-    (f : Record V B) (justified : B → Option (Nat × B)) (K : V → Nat → Known B) (honest : Set V)
-    (e : FinalityRun V B) (t₀ z : Nat) : Prop where
-  /-- Everybody honest is awake. -/
-  awake : ∀ s, t₀ ≤ 4 * s → 4 * s + 6 ≤ z → honest ⊆ r.awake s
+/-- **How honest validators sign**, on any network. -/
+structure SignedByRules (P : Parts V B) (r : Run V B) (f : Record V B)
+    (justified : B → Option (Nat × B)) (K : V → Nat → Known B) (honest : Set V)
+    (e : FinalityRun V B) : Prop where
   /-- It signs after it has taken its own block of this time, if any. -/
   knows : ∀ u t, r.has u t ⊆ (e.knows u t).chains ∧ (e.knows u t).chains ⊆ r.has u (t + 1) ∧
     (K u t).root ≤ (e.knows u t).root ∧ (e.knows u t).root ≤ (K u (t + 1)).root
@@ -129,26 +127,16 @@ structure Signing (k c : Nat) (committee : Nat → Set V) (P : Parts V B) (r : R
   below : ∀ u t, ∀ b ∈ (e.knows u t).chains, ∀ a ≤ b, a ∈ (e.knows u t).chains
   pair : ∀ u t p, (e.knows u t).justified = some p → ∃ b ∈ (e.knows u t).chains,
     justified b = some p
-  turns : ∀ u ∈ honest, ∀ t, t₀ ≤ t → t + e.wait ≤ z → ∃ t', t ≤ t' ∧ t' ≤ t + e.wait ∧ e.turn u t'
-  /-- **At its turn a validator signs for the highest block that a new fast lock holds.** So it
-  signs for a block at or above `C`, if its newest fast lock is, if `C` still fits what it knows,
-  and if the vote that it cast since then left the lock there. Slot `j` is the last that it has
-  counted. -/
-  highest : ∀ u ∈ honest, ∀ t, t₀ ≤ t → t ≤ z → e.turn u t → ∀ j, 4 * j + 6 ≤ t → t ≤ 4 * j + 9 →
-    ∀ L ∈ newLocks k c committee (fun v t => (K v t).limits f) P r u j, ∀ C ≤ L.block,
-      C ∈ ((e.knows u t).limits f).cross →
-        (t = 4 * j + 9 → Tolerated (fun _ A => A.ncard) committee (j + 1)
-          (r.view P.ballot u (j + 1)) C) → ∃ X, e.source u t = some X ∧ C ≤ X
   /-- **It votes to leave the height of its source**, now or before, with the block that brought the
   chain there. It does not if it has voted to finalize another block of this height. -/
   speaks : ∀ u ∈ honest, ∀ t X, e.source u t = some X → ∀ T, f.Enters X T →
     (∃ t' ≤ t, ∃ x ∈ e.sends u t', x.height = f.height X ∧ x.block = T) ∨
       ∃ t' < t, ∃ x ∈ e.sends u t', ∃ F ≠ T, x.final = some (f.height X, F)
-  /-- **It votes for its source only**, and then for a block on which it holds a lock, or for one
-  below its root (`Framed.Tied.signed`). -/
+  /-- **It votes for its source only**, and then for a block on which it holds or held a lock, or
+  for one below its root (`Framed.Tied.signed`). -/
   only : ∀ u ∈ honest, ∀ t, ∀ x ∈ e.sends u t, ∃ X ∈ (e.knows u t).chains, e.source u t = some X ∧
     x.height = f.height X ∧ f.Enters X x.block ∧
-      (P.locked r u t x.block ∨ x.block ≤ (e.knows u t).root)
+      ((∃ t' ≤ t, P.locked r u t' x.block) ∨ x.block ≤ (K u (t + 1)).root)
   /-- **A timeout is a second vote**: it voted for another block of this height before. -/
   timeout : ∀ u ∈ honest, ∀ t, ∀ x ∈ e.sends u t, x.timeout = true →
     ∃ t' < t, ∃ y ∈ e.sends u t', y.height = x.height ∧ y.block ≠ x.block
@@ -164,13 +152,33 @@ structure Signing (k c : Nat) (committee : Nat → Set V) (P : Parts V B) (r : R
   /-- **Nobody forges votes**: one on a chain that a node knows was signed before. -/
   signed : ∀ v t, ∀ b ∈ r.has v t, ∀ u ∈ honest, ∀ x, (u, x) ∈ e.votes b →
     ∃ t' < t, x ∈ e.sends u t'
+  /-- An honest leader proposes a block of its slot, right above the parent. -/
+  proposes : ∀ s p Q, (p, Q) ∈ r.leaders (s + 1) → Q.parent ⋖ Q.block
+
+/-- **The votes for finality of the honest validators**, from time `t₀` to time `z`: they sign by
+the rules, everybody has a turn soon, and votes arrive. -/
+structure Signing (k c : Nat) (committee : Nat → Set V) (P : Parts V B) (r : Run V B)
+    (f : Record V B) (justified : B → Option (Nat × B)) (K : V → Nat → Known B) (honest : Set V)
+    (e : FinalityRun V B) (t₀ z : Nat) : Prop
+    extends SignedByRules P r f justified K honest e where
+  /-- Everybody honest is awake. -/
+  awake : ∀ s d, t₀ ≤ 4 * s → d ≤ 6 → 4 * s + d ≤ z → honest ⊆ r.up s d
+  turns : ∀ u ∈ honest, ∀ t, t₀ ≤ t → t + e.wait ≤ z → ∃ t', t ≤ t' ∧ t' ≤ t + e.wait ∧ e.turn u t'
+  /-- **At its turn a validator signs for the highest block that a new fast lock holds.** So it
+  signs for a block at or above `C`, if its newest fast lock is, if `C` has fitted what it knows
+  since it wrote the lock, and if few oppose `C` in the votes that it used to vote since then. Slot
+  `j` is the last that it has counted. -/
+  highest : ∀ u ∈ honest, ∀ t, t₀ ≤ t → t ≤ z → e.turn u t → ∀ j, 4 * j + 6 ≤ t → t ≤ 4 * j + 9 →
+    ∀ L ∈ newLocks k c committee (fun v t => (K v t).limits f) P r u j, ∀ C ≤ L.block,
+      (∀ t', 4 * j + 6 ≤ t' → t' ≤ t → C ∈ ((K u t').limits f).cross) →
+        C ∈ ((e.knows u t).limits f).cross →
+        (4 * j + 8 ≤ t → Tolerated (fun _ A => A.ncard) committee (j + 1)
+          (r.view P.ballot u (j + 1)) C) → ∃ X, e.source u t = some X ∧ C ≤ X
   /-- **An honest leader puts all votes on the chain** that it has and that speak about the height
   of this chain. It has all that were signed long enough before. -/
   carried : ∀ s, 4 * (s + 1) ≤ z → ∀ p Q, (p, Q) ∈ r.leaders (s + 1) → ∀ u ∈ honest, ∀ t,
     max t t₀ + e.way ≤ 4 * (s + 1) → ∀ x ∈ e.sends u t, x.height = f.height Q.parent →
       f.Enters Q.parent x.block → (u, x) ∈ e.votes Q.block
-  /-- An honest leader proposes a block of its slot, right above the parent. -/
-  proposes : ∀ s p Q, (p, Q) ∈ r.leaders (s + 1) → Q.parent ⋖ Q.block
 
 /-! ## The claim -/
 
@@ -182,7 +190,7 @@ structure Growing (k c : Nat) (committee : Nat → Set V) (rank : B → Nat) (r 
     (e : FinalityRun V B) (g z : Nat) : Prop where
   runs : Runs k c committee rank r f justified K honest
   members : ∀ s, r.voters s ∪ r.others s ⊆ committee s
-  full : ∀ s ≥ g, 4 * s + 6 ≤ z → committee s ⊆ r.voters s ∪ r.others s
+  full : ∀ s ≥ g, 4 * s + 2 ≤ z → committee s ⊆ r.voters s ∪ r.others s
   few : 3 * {v | f.Offends v}.ncard < Nat.card V
   most : 3 * honestᶜ.ncard ≤ Nat.card V
   /-- The slot of a proposal is that of its leader. -/

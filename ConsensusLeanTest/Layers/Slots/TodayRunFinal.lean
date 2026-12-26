@@ -7,7 +7,8 @@ public import ConsensusLeanTest.Layers.Slots.TodayRunSleepy
 
 `EngineCorrect` leaves out one part of `HealthyRun`: that transactions reach the *final* ledger.
 Here it is, in the words of the certified statement. With it the runs of today's engine have all
-certified guarantees of the sleepy, the outage and the healthy situation (`EngineComplete`).
+certified guarantees of the sleepy, the outage and the healthy situation (`EngineComplete`). The
+proof is in `TodayRunFinalProof`.
 
 As for the other ledgers, `Clean` leaves out runs with optimistic confirmation on. The latency is 3
 delays longer than the certified one, so that one advert (`ourAdvert`) serves all ledgers. By the
@@ -34,8 +35,8 @@ def EngineFinalLive : Prop := ∀ (A : ContractAssumptions S) (X : (goldilocksAd
         (delays rho (4 * ((X.1 : Nat) + 3 * A.finalSlots) + 4))
 
 /-- **All certified guarantees of the sleepy, the outage and the healthy situation**, for all
-ledgers, with our latency. The theorem to prove is that every `Clean` run has them. Nothing of
-`AlwaysRun` is claimed. -/
+ledgers, with our latency. Every `Clean` run has them (`engineComplete`). Nothing of `AlwaysRun` is
+claimed. -/
 structure EngineComplete (A : ContractAssumptions S) : Prop where
   sleepy : SleepyRun (shapeLeaders S) (ourAdvert A) rho
     (Sleepy (shapeLeaders S) (ourAdvert A) rho) (Outage (shapeLeaders S) (ourAdvert A) rho)

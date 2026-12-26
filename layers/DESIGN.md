@@ -127,6 +127,6 @@ In this order:
 
 1. With optimistic confirmation on: what users see, for nodes and for today's engine, and recovery of the engine. The claims
    for the engine are proved for either setting (`layers/OPTIMISTIC.md`).
-2. What is left of the certified statement (`layers/CERTIFIED.md`): the growth of the final ledger. The available and the
-   stable output are done with optimistic confirmation off (`engineCorrect`).
+2. What is left of the certified statement (`layers/CERTIFIED.md`): `AlwaysRun`, the guarantees on every run. The sleepy,
+   the outage and the healthy situation are done for all ledgers with optimistic confirmation off (`engineComplete`).
 3. ePBS with optimistic confirmation (`Combined/TodayEpbsQuick`, stated), and the link to the ePBS engine.
