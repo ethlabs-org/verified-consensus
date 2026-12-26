@@ -1,5 +1,5 @@
 module
-public import ConsensusLeanTest.Layers.Slots.TodayRunObligations
+public import ConsensusLeanTest.Layers.Slots.TodayRunSwitch
 import ConsensusLeanTest.Layers.Slots.MapProof
 import ConsensusLeanTest.Layers.Slots.TodayRooted
 import ConsensusLeanTest.Layers.Slots.TodayRunCalls
@@ -11,7 +11,7 @@ public section
 
 /-! # A good slot of the world is a good slot of the run
 
-`goodRead`, the proof of `GoodRead`.
+`goodRead`, the proof of `GoodRead`, and `goodReadWith` for what early confirmations add to it.
 
 * **Who is up** (`upTo_eq`). A node that sleeps for a moment between two ticks restarts before the
   second, and the restart is a call. A node that stays awake does not restart.
@@ -454,11 +454,22 @@ theorem reads_world (hc : Clean S rho on) {s d : Nat} (h1 : 1 ≤ d) (h6 : d ≤
   · rw [h.known.root, ← hst] at ha
     exact rooted_of_below S rho hn hv hc.digests ht hh ha
 
+/-- **What a node had `d` delays into slot `s` has reached node `u`** a delay later: its votes of
+the slot, or two others of the same sender, and its blocks, unless a root is against them. -/
+private def Reached (r : TodayCalls.Run (protocol S rho hn c W η on)) (s d : Nat) (u : V)
+    (m : TodayCalls.State (protocol S rho hn c W η on)) : Prop :=
+  Chain.Backed {x | ∃ i, (x, i) ∈ m.votes s} (r.paper.seen u s (d + 1)) ∧
+    ∀ b ∈ m.known.chains, r.paper.root u (4 * s + (d + 1)) ≤ b →
+      b ∈ r.paper.has u (4 * s + (d + 1))
+
 end Source
 
-/-- **A good slot of the world is a good slot of the run.** -/
-theorem goodRead : GoodRead S rho hn on := by
-  intro _ c W η hc
+private theorem good_parts [Ordered S rho hn] (c W η : Time) (hc : Clean S rho on) :
+    let r := run S rho hn c W η on; let w := today S rho c W η
+    ∀ s, w.time s 6 ≤ rho.horizon → ((∀ d ≤ 6, r.upTo s d = w.up s d) ∧
+      (w.OnTime s → r.outcome.onTime s) ∧ (w.Good s → r.outcome.good s)) ∧
+        (w.Good s → ∀ d, 2 ≤ d → d ≤ 5 → ∀ v m, From r v (4 * s + d) m → ∀ u ∈ r.paper.up s (d + 1),
+          (d = 4 → u ∉ r.early (s + 1)) → Reached r s d u m) := by
   dsimp only
   intro s hz
   have hv : rho.ExecutionValid := ⟨hc.valid, hc.signed⟩
@@ -505,13 +516,16 @@ theorem goodRead : GoodRead S rho hn on := by
         (↑((today S rho c W η).voters s) : Set V).ncard
       rw [Set.ncard_coe_finset, Set.ncard_coe_finset]
       exact h.majority
-  refine ⟨hup, onTime, fun h => ⟨onTime h.toOnTime, ?_, ?_, ?_⟩⟩
-  · intro d h2 h5 v _ u hu hne
+  have relay (h : (today S rho c W η).Good s) : ∀ d, 2 ≤ d → d ≤ 5 → ∀ v m,
+      From (run S rho hn c W η on) v (4 * s + d) m →
+        ∀ u ∈ (run S rho hn c W η on).paper.up s (d + 1),
+          (d = 4 → u ∉ (run S rho hn c W η on).early (s + 1)) →
+            Reached (run S rho hn c W η on) s d u m := by
+    intro d h2 h5 v m hfrom u hu hne
     obtain ⟨u1, u2, u3, u4⟩ := reads (d + 1) (by omega) (by omega) u hu fun h => hne (by omega)
-    have hfrom := from_at (r := run S rho hn c W η on) (v := v) s d
     have hle : ∀ t < 4 * s + d, time E (t + 1) ≤ (today S rho c W η).time s d :=
       fun t ht => time_le (E := E) (Nat.succ_le_of_lt ht)
-    refine ⟨fun x X ⟨i, _, hx⟩ => ?_, fun b hb hr => ?_⟩
+    refine ⟨fun x X ⟨i, hx⟩ => ?_, fun b hb hr => ?_⟩
     · have twice : x ∈ Chain.votedTwice ((today S rho c W η).seen u s (d + 1)) →
           x ∈ Chain.votedTwice ((run S rho hn c W η on).paper.seen u s (d + 1)) :=
         fun ⟨Y, Z, h1, h2, h3⟩ => ⟨⟨Y⟩, ⟨Z⟩, (u2 _ _).2 h1, (u2 _ _).2 h2,
@@ -536,6 +550,11 @@ theorem goodRead : GoodRead S rho hn on := by
       rcases block_sent hc hs with h1 | ⟨m, t₀, h0, hm, hsent, hh⟩
       · exact h1 u _ fun hf => u1.1 (rho.point.faultyAt_mono (Int.sub_le_self _ (by norm_num)) hf)
       · exact (h.sent d h2 h5 v m t₀ hsent hh (h0.trans (hle t ht)) u u1).2 _ hm (u4 b hr)
+  refine ⟨⟨hup, onTime, fun h => ⟨onTime h.toOnTime, ?_, ?_, ?_⟩⟩, relay⟩
+  · intro d h2 h5 v _ u hu hne
+    obtain ⟨h1, h3⟩ := relay h d h2 h5 v _ (from_at (r := run S rho hn c W η on) (v := v) s d) u hu
+      hne
+    exact ⟨fun x X ⟨i, _, hx⟩ => h1 x X ⟨i, hx⟩, h3⟩
   · intro i hi x hx v hvu hr
     obtain ⟨h1, -, h2, h3⟩ := reads 3 (by omega) (by omega) v hvu nofun
     exact (h2 _).2 (h.earlier i hi x hx v h1 (h3 _ hr))
@@ -564,6 +583,54 @@ theorem goodRead : GoodRead S rho hn on := by
     · rw [hvot]
       exact hr
 
+/-- **A good slot of the world is a good slot of the run.** -/
+theorem goodRead : GoodRead S rho hn on := by
+  intro _ c W η hc
+  dsimp only
+  intro s hz
+  exact (good_parts c W η hc s hz).1
+
+/-- **The same with early confirmations**: what a node had when it confirmed a block early came to
+it in the first two delays of the slot, so it has reached the others 3 delays into the slot. -/
+theorem goodReadWith : GoodReadWith S rho hn on := by
+  cases on with
+  | false => exact goodRead
+  | true =>
+    intro o c W η hc
+    dsimp only
+    intro s hz
+    obtain ⟨⟨h1, h2, h3⟩, h4⟩ := good_parts (hn := hn) c W η hc s hz
+    refine ⟨h1, h2, fun h => ⟨h3 h, fun v w hw u hu => ?_⟩⟩
+    -- the state of a write
+    have key : ∀ t i, t ≤ 4 * s + 1 → (t + 1) / 4 = s →
+        Optimistic.confirmed (run S rho hn c W η true) v t i = some w →
+          Chain.Backed w.votes.all ((run S rho hn c W η true).paper.seen u s 3) ∧
+            ∀ x ∈ w.votes.resolved, (run S rho hn c W η true).paper.root u (4 * s + 3) ≤ x.2 →
+              x.2 ∈ (run S rho hn c W η true).paper.has u (4 * s + 3) := by
+      intro t i ht hs hw
+      have hf : From (run S rho hn c W η true) v (4 * s + 2)
+          ((run S rho hn c W η true).within v t (i + 1)) :=
+        (((from_state t).later t.le_succ).foldl _ fun d h => List.mem_of_mem_take h).later
+          (by omega)
+      obtain ⟨g1, g2⟩ := h4 h 2 le_rfl (by omega) v _ hf u hu (by omega)
+      unfold Optimistic.confirmed at hw
+      dsimp only at hw
+      split_ifs at hw
+      obtain ⟨C, -, rfl⟩ := Option.map_eq_some_iff.1 hw
+      dsimp only
+      rw [hs]
+      exact ⟨fun x X ⟨i, _, hx⟩ => g1 x X ⟨i, hx⟩, fun x hx => g2 _ hx.2.1.1⟩
+    unfold Chain.Quick.all Optimistic.writes at hw
+    simp only [↓reduceIte, OfNat.ofNat_ne_one] at hw
+    rcases List.mem_append.1 hw with hw | hw
+    · obtain ⟨i, -, hi⟩ := List.mem_filterMap.1 hw
+      exact key (4 * s) i (by omega) (by omega) hi
+    · rcases List.mem_append.1 hw with hw | hw
+      · obtain ⟨i, -, hi⟩ := List.mem_filterMap.1 hw
+        exact key (4 * s) i (by omega) (by omega) hi
+      · obtain ⟨i, -, hi⟩ := List.mem_filterMap.1 hw
+        exact key (4 * s + 1) i le_rfl (by omega) hi
+
 end Consensus.Layers.Slots.TodayRun
 
 set_option linter.style.whitespace false
@@ -571,4 +638,7 @@ set_option linter.style.longLine false
 
 /-- info: 'Consensus.Layers.Slots.TodayRun.goodRead' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Consensus.Layers.Slots.TodayRun.goodRead
+
+/-- info: 'Consensus.Layers.Slots.TodayRun.goodReadWith' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Consensus.Layers.Slots.TodayRun.goodReadWith
 end

@@ -12,8 +12,8 @@ has a switch for it (`Parts.early`), and `Nodes` gives the check and the lock ke
 states what is claimed of nodes with the switch on, and what is assumed of their runs. The step from paper
 (`NodesStep.QuickNodesRun`) is proved (`Check/NodesPaper`), and so are the claims for nodes (`optimisticNodes_ok`). A run
 meets all assumptions while both nodes confirm a block early (`Check/NodesConfirm`). It ends before the count of that slot.
-Nodes recover too (`NodesRecovery`). What users see is not stated for nodes yet. The link to today's engine has the switch
-off.
+Nodes recover too (`NodesRecovery`). What users see is not stated for nodes yet. **The link to today's engine holds with the
+switch on or off** (`engineRunsWith`, `goodReadWith`), and so do the claims for the engine (`engineClaims`).
 
 ## Today's rule
 
@@ -195,18 +195,23 @@ genesis stops nothing, but `fastExpiry` (`Locks.lean` beside it, lines 41 to 43)
 live fast lock of an earlier slot. So the next fast lock can bind longer than it would without it, by up to `c` slots less
 the slots between the two, and never beyond `k` slots.
 
-## What the link to today's engine will have to show
+## The link to today's engine
 
-`Slots/TodayRunSwitch` states the link with the switch as a parameter (`EngineRunsWith`, `EngineClaims`, `GoodReadWith`).
-With the switch off this is what is proved today. With it on the claims follow from the link (`engineClaims_of`), and the
-link needs:
+`Slots/TodayRunSwitch` states the link with the switch as a parameter `on` (`EngineRunsWith`, `EngineClaims`,
+`GoodReadWith`). It is proved for both settings by one proof, which splits only where the rules differ:
 
+- **Locks** (`Slots/TodayRunLocks`, `TodayRunCount`, `TodayRunCheck`). Both nodes confirm the same block early (`pick_same`).
+  At the count the rules read differently: a node here writes as if it had no lock of a running slot, and then moves each new
+  lock back to where no lock is against it. Today's node looks for that block at once. Both find the same block.
+- **Votes** (`TodayRunVote`, `TodayRunCalls`). Today's node takes its own vote within the call in which it votes. Here the vote
+  is the next call (`own_vote`), and it can complete the three quarters.
 - **At least two members in each committee** (`Assumed.many`). Today's setup asks for one only. Then the proposer's own vote
   is three quarters, and the node can lock its block and sign with the lock at the start of the slot, which is a moment that
-  the paper level does not have. So the link needs a committee size of at least 2 when the switch is on.
-- `Quick.Arrive` in good slots. `Slots/World.Good.sent` gives it for all that an honest node has sent within the first 2
-  delays.
-- `Assumed.order` and `Assumed.direct`: votes have an order, and a block is directly on its parent.
-- `Assumed.justified`. Today's `finalityPair` names the last justified block or a pending one, both justified on the chain that
-  the validator signs for. It knows this chain when it signs, so the honest votes on it were signed at least one delay
-  before.
+  the paper level does not have. So the link asks for a committee size of at least 2 when the switch is on (`Clean.many`).
+- **The other assumptions on nodes** (`TodayRunAssumed`). Votes are ordered by the cut at which they were cast. A validator
+  names a pair to finalize that is justified last on its chain, or pending there, and some block of its store has justified
+  each such pair.
+- **Good slots** (`TodayRunGood`). What a node has when it confirms a block early came in the first 2 delays of the slot, and it
+  has passed this on, so it reaches the others by 3 delays (`Quick.Arrive`).
+
+What users see, and recovery of the engine, are proved with the switch off only.

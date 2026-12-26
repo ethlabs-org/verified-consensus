@@ -372,6 +372,7 @@ public import ConsensusLeanTest.Layers.Slots.TodayRenewalProof
 public import ConsensusLeanTest.Layers.Slots.TodayRooted
 public import ConsensusLeanTest.Layers.Slots.TodayRun
 public import ConsensusLeanTest.Layers.Slots.TodayRunAll
+public import ConsensusLeanTest.Layers.Slots.TodayRunAssumed
 public import ConsensusLeanTest.Layers.Slots.TodayRunBlocks
 public import ConsensusLeanTest.Layers.Slots.TodayRunCalls
 public import ConsensusLeanTest.Layers.Slots.TodayRunCheck

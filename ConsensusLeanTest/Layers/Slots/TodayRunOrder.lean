@@ -437,12 +437,13 @@ theorem sleeps [Ordered S rho hn] (c W η : Time) (hc : Clean S rho on) (v : V) 
   · exact Or.inr ⟨l, hl⟩
 
 /-- **A block brings a finality vote of an honest validator only after the validator signed it.** -/
-theorem unforged [Ordered S rho hn] (c W η : Time) (hc : Clean S rho on) (v : V) (t : Nat)
+theorem att_signed [Ordered S rho hn] (c W η : Time) (hc : Clean S rho on) (v : V) (t : Nat)
     (b : Name S rho hn)
     (hb : (run S rho hn c W η on).own v t = some b ∨ .block b ∈ (run S rho hn c W η on).calls v t)
-    (u : V) (hu : u ∈ (run S rho hn c W η on).honest) (p : Nat × Name S rho hn)
-    (hp : (u, p) ∈ (text S rho hn).record.leaving b) :
-    ∃ t' < t, p ∈ (run S rho hn c W η on).signs u t' := by
+    (u : V) (hu : u ∈ (run S rho hn c W η on).honest) {a : FG.Att (Fintype.card V)}
+    (ha : a ∈ onChain S rho hn b) (hau : u = rho.key a.val) :
+    ∃ t' < t, ∃ j, (simTraceAt S rho hn).SignAt (rho.ownKey u) j a ∧
+      (simTraceAt S rho hn).time j = time E t' := by
   classical
   have hv : rho.ExecutionValid := ⟨hc.valid, hc.signed⟩
   have hs := hc.valid
@@ -489,8 +490,8 @@ theorem unforged [Ordered S rho hn] (c W η : Time) (hc : Clean S rho on) (v : V
   obtain ⟨hh, -, hhor⟩ := call_up S rho hn hv ⟨_, hacc⟩
   have hy := honest_key S rho hh
   -- the block with the vote, on the chain of this one
-  obtain ⟨a, ⟨b', X, hbelow, hX, haX⟩, hpa⟩ := hp
-  obtain ⟨hu', rfl⟩ := Prod.mk.inj hpa
+  obtain ⟨b', X, hbelow, hX, haX⟩ := ha
+  have hu' := hau
   have hav : ∀ {q}, (simTraceAt S rho hn).time q ≤ rho.horizon →
       a.val ∈ honestKeysAt S rho ((simTraceAt S rho hn).time q) := by
     intro q hq
@@ -534,10 +535,22 @@ theorem unforged [Ordered S rho hn] (c W η : Time) (hc : Clean S rho on) (v : V
     unfold time
     rw [Int.toNat_of_nonneg hm0]
     exact mul_comm _ _
-  refine ⟨m.toNat, lt_of_time_lt (E := E) (hT ▸ hjt), j, a, ?_, hT, rfl⟩
+  refine ⟨m.toNat, lt_of_time_lt (E := E) (hT ▸ hjt), j, ?_, hT⟩
   rw [hu']
   have e' : rho.ownKey (rho.key a.val) = a.val := rho.key.symm_apply_apply a.val
   rwa [e']
+
+/-- So it is with the votes to leave a height. -/
+theorem unforged [Ordered S rho hn] (c W η : Time) (hc : Clean S rho on) (v : V) (t : Nat)
+    (b : Name S rho hn)
+    (hb : (run S rho hn c W η on).own v t = some b ∨ .block b ∈ (run S rho hn c W η on).calls v t)
+    (u : V) (hu : u ∈ (run S rho hn c W η on).honest) (p : Nat × Name S rho hn)
+    (hp : (u, p) ∈ (text S rho hn).record.leaving b) :
+    ∃ t' < t, p ∈ (run S rho hn c W η on).signs u t' := by
+  obtain ⟨a, ha, hpa⟩ := hp
+  obtain ⟨hu', rfl⟩ := Prod.mk.inj hpa
+  obtain ⟨t', ht, j, hj, hjt⟩ := att_signed S rho hn c W η hc v t b hb u hu ha hu'
+  exact ⟨t', ht, j, a, hj, hjt, rfl⟩
 
 end Consensus.Layers.Slots.TodayRun
 end

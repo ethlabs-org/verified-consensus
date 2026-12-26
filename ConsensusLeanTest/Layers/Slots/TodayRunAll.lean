@@ -1,6 +1,7 @@
 module
 public import ConsensusLeanTest.Layers.Slots.TodayRunCalls
 public import ConsensusLeanTest.Layers.Slots.TodayRunSteps
+public import ConsensusLeanTest.Layers.Slots.TodayRunSwitch
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Actions
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Confirmation
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.TryVote
@@ -618,6 +619,29 @@ private theorem past_act {m : TodayCalls.State (protocol S rho hn c W η on)} {s
     by_contra h
     exact h1 ⟨by omega, by omega⟩
 
+omit [Ordered S rho hn] in
+/-- A vote among the calls of a step belongs to a cut. -/
+private theorem mem_upToCut {b s : Nat} {x : V} {X : Name S rho hn}
+    (h : .vote s x X ∈ upToCut S rho hn v T b) :
+    ∃ q < b, InStep S rho hn v T q ∧ .vote s x X ∈ callsOf S rho hn q := by
+  classical
+  obtain ⟨q, hq, h⟩ := List.mem_flatMap.1 h
+  obtain ⟨h1, h2⟩ := List.mem_filter.1 hq
+  refine ⟨q, List.mem_range.1 h1, of_decide_eq_true h2, ?_⟩
+  by_cases hB : ∃ B, (simTraceAt S rho hn).label q = some (.fg (.block B true))
+  · obtain ⟨B, hB⟩ := hB
+    rw [took_accept hB] at h
+    cases List.mem_singleton.1 h
+  · rwa [took_other fun B h => hB ⟨B, h⟩] at h
+
+/-- **What a node has when it votes at cut `k`**: a vote among its calls until then came at an
+earlier cut, or it is the one that makes the node vote. -/
+@[expose] def Until (S : Setup) (rho : Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
+    (v : V) (s k : Nat) (l : List (TodayCalls.Call V (Name S rho hn))) : Prop :=
+  ∀ x X, .vote s x X ∈ l → (simTraceAt S rho hn).MsgCallAt (rho.ownKey v) k
+      ⟨rho.ownKey x, s, X.root⟩ ∨
+    ∃ q < k, (simTraceAt S rho hn).node q = rho.ownKey v ∧ .vote s x X ∈ callsOf S rho hn q
+
 /-- **A vote that a call `d` sets off**, a vote or a block. `b` is the cut at which it comes in. -/
 private theorem voting_at (hc : Clean S rho on) (hs : StartAgrees S rho hn on)
     (ho : CallsAgree S rho hn on) {s b : Nat}
@@ -636,9 +660,13 @@ private theorem voting_at (hc : Clean S rho on) (hs : StartAgrees S rho hn on)
         d :: ℓ.emits.map fun e => voteCall S rho hn e.msg)
     (hd : ∀ T (m : TodayCalls.State (protocol S rho hn c W η on)), InStep S rho hn v T b →
       Agree c W η ((simTraceAt S rho hn).state (rho.ownKey v) b) T m →
-        Casts s ((simTraceAt S rho hn).state (rho.ownKey v) k) e.readPoint (m.take T d)) :
+        Casts s ((simTraceAt S rho hn).state (rho.ownKey v) k) e.readPoint (m.take T d))
+    (hdm : ∀ x X, d = .vote (s + 1) x X → (simTraceAt S rho hn).MsgCallAt (rho.ownKey v) k
+      ⟨rho.ownKey x, s + 1, X.root⟩) :
     Casts s ((simTraceAt S rho hn).state (rho.ownKey v) k) e.readPoint
-      ((run S rho hn c W η on).voting v s) := by
+      ((run S rho hn c W η on).voting v s) ∧
+        Until S rho hn v (s + 1) k (((run S rho hn c W η on).step v (4 * s + 4)).take
+          (Optimistic.untilVote (run S rho hn c W η on) v (s + 1))) := by
   obtain ⟨⟨f1, -, f3⟩, -⟩ := cast_state hc hℓ e he
   obtain ⟨-, -, hj⟩ := emits_read hc hℓ e he
   obtain ⟨hslot, T, hT, hw⟩ := vote_time hc hℓ he hes
@@ -694,8 +722,26 @@ private theorem voting_at (hc : Clean S rho on) (hs : StartAgrees S rho hn on)
       exact absurd (lt_cuts S rho hn (by rw [hl.2]; exact nofun))
         (not_lt.2 ((le_max_right _ _).trans h1))
   rw [hl, hup _ ib ik, List.append_assoc, List.cons_append] at hstep
-  rw [voting_early hstep hnp hvd]
-  exact hC
+  refine ⟨voting_early hstep hnp hvd ▸ hC, fun x X hx => ?_⟩
+  -- the calls until the one that makes it vote
+  have e1 : ((run S rho hn c W η on).within v (4 * (s + 1))
+      ((upToCut S rho hn v (4 * s + 4 + 1) b).length + 1)).voted = s + 1 := by
+    change TodayCalls.State.voted ((((run S rho hn c W η on).step v (4 * s + 4)).take _).foldl
+      (TodayCalls.State.take (4 * s + 4 + 1)) _) = _
+    rw [hstep, List.take_length_add_append, List.take_succ_cons, List.take_zero, List.foldl_append]
+    exact hvd
+  have hle : Optimistic.untilVote (run S rho hn c W η on) v (s + 1) ≤
+      (upToCut S rho hn v (4 * s + 4 + 1) b).length + 1 := by
+    classical
+    unfold Optimistic.untilVote
+    rw [dite_eq_left ⟨_, e1⟩]
+    exact Nat.find_min' _ e1
+  have hx := (List.take_prefix_take_left hle).subset hx
+  rw [hstep, List.take_length_add_append, List.take_succ_cons, List.take_zero] at hx
+  rcases List.mem_append.1 hx with hx | hx
+  · obtain ⟨q, hq, hin, hx⟩ := mem_upToCut hx
+    exact .inr ⟨q, hq.trans_le hbk, hin.1, hx⟩
+  · exact .inl (hdm x X (List.mem_singleton.1 hx).symm)
 
 /-- **When a node votes**, the node here has just settled its vote, and the nodes agree. -/
 theorem voting (hc : Clean S rho on) (hs : StartAgrees S rho hn on)
@@ -704,7 +750,9 @@ theorem voting (hc : Clean S rho on) (hs : StartAgrees S rho hn on)
     (hℓ : (simTraceAt S rho hn).CallAt (rho.ownKey v) k (.ac ℓ)) {e : _} (he : e ∈ ℓ.emits)
     (hes : e.msg.slot = s + 1) :
     Casts s ((simTraceAt S rho hn).state (rho.ownKey v) k) e.readPoint
-      ((run S rho hn c W η on).voting v s) := by
+      ((run S rho hn c W η on).voting v s) ∧
+        Until S rho hn v (s + 1) k (((run S rho hn c W η on).step v (4 * s + 4)).take
+          (Optimistic.untilVote (run S rho hn c W η on) v (s + 1))) := by
   have h0 := simTraceAt_time_nonneg S rho hn hc.valid k
   obtain ⟨-, -, hjn⟩ := emits_read hc hℓ e he
   have hacc : ∀ {j B}, (simTraceAt S rho hn).AcceptAt (rho.ownKey v) j B →
@@ -750,11 +798,39 @@ theorem voting (hc : Clean S rho on) (hs : StartAgrees S rho hn on)
     have hnp := not_past base hslot (by omega) hjn f3
     have hup := call_up S rho hn ⟨hc.valid, hc.signed⟩ ⟨_, hℓ⟩
     rw [hq] at hup
-    rw [voting_late hnp, state_up hup]
-    exact (vote_tick hc hℓ ht hq base).2.2 e he s hes
+    refine ⟨?_, fun x X hx => ?_⟩
+    · rw [voting_late hnp, state_up hup]
+      exact (vote_tick hc hℓ ht hq base).2.2 e he s hes
+    · -- all calls of the step come before the tick
+      have hx := List.mem_of_mem_take hx
+      have hx := (List.mem_append.1 hx).resolve_left fun h => by
+        obtain ⟨b, -, hb⟩ := List.mem_map.1 h
+        cases hb
+      obtain ⟨q, -, hin, hx⟩ := (mem_calls S rho hn).1 hx
+      refine .inr ⟨q, ?_, hin.1, hx⟩
+      by_contra hqk
+      have h1 := simTraceAt_time_mono S rho hn hc.valid (not_lt.1 hqk)
+      rcases (inStep_le S rho hn hin).lt_or_eq with h2 | h2
+      · rw [hq] at h1
+        exact absurd h1 (not_le.2 h2)
+      · -- only a restart comes at this time, and before the tick
+        have h3 := hin.2
+        split_ifs at h3 with hr
+        · obtain ⟨l, hl⟩ := callsOf_restart S rho hn hr
+          obtain ⟨ℓ', hℓ', hr'⟩ := id hr
+          rcases (not_lt.1 hqk).lt_or_eq with hlt | rfl
+          · have := (simTraceAt_goldilocksRun S rho hn ⟨hc.valid, hc.signed⟩)
+            obtain ⟨u, -, hu, -, hu'⟩ := this.sleep_of_restart _ q
+              (simTraceAt_call_honest S rho hn hc.valid hℓ') ⟨ℓ', hℓ', hr'⟩
+            have h4 := (hu' k hlt ⟨_, hℓ⟩).trans hu
+            rw [hq, h2] at h4
+            exact absurd h4 (lt_irrefl _)
+          · cases Option.some.inj (hℓ.2.symm.trans hℓ'.2)
+            exact absurd (ht.symm.trans hr') nofun
+        · exact absurd h2 h3.2.ne
   · -- a vote comes in
     refine voting_at hc hs ho hℓ he hes le_rfl rfl hℓ ?_ ?_ rfl
-      (d := voteCall S rho hn x) (fun T hT _ => ?_) fun T m hT h => ?_
+      (d := voteCall S rho hn x) (fun T hT _ => ?_) (fun T m hT h => ?_) fun x' X hd => ?_
     · rintro _ ⟨⟩
       rw [hx]
       exact ⟨nofun, nofun⟩
@@ -773,6 +849,11 @@ theorem voting (hc : Clean S rho on) (hs : StartAgrees S rho hn on)
           cases Option.some.inj (hℓ.2.symm.trans hℓ')
           rw [hx]
           exact ⟨nofun, nofun⟩) h).2.2 ℓ x hℓ.2 hx e he s hes
+    · refine ⟨ℓ, hℓ, ?_⟩
+      obtain ⟨x1, x2, x3⟩ := x
+      injection hd with h1 h2 h3
+      subst h1 h2 h3
+      rw [hx, show rho.ownKey (rho.key x1) = x1 from rho.key.symm_apply_apply x1]
   · -- a block comes in
     obtain ⟨j, B', rfl, hj⟩ := between_of_block hc hℓ hB
     obtain ⟨ℓ', hℓ', hb, ht⟩ := accept_next hc hj
@@ -780,7 +861,7 @@ theorem voting (hc : Clean S rho on) (hs : StartAgrees S rho hn on)
     cases hB.symm.trans hb
     have hac := ac_same hc (hacc hj)
     refine voting_at hc hs ho hℓ he hes j.le_succ ht.symm hj nofun ?_ hac.symm
-      (d := .block ⟨B.root⟩) (fun T hT hT' => ?_) fun T m hT h => ?_
+      (d := .block ⟨B.root⟩) (fun T hT hT' => ?_) (fun T m hT h => ?_) nofun
     · rintro ⟨i, B', rfl, hi⟩
       obtain ⟨ℓ', hℓ', -⟩ := accept_next hc hi
       exact hacc hj _ hℓ'
@@ -797,7 +878,7 @@ theorem readsAgree (hs : StartAgrees S rho hn on) (ho : CallsAgree S rho hn on) 
     ReadsAgree S rho hn on where
   proposing _ _ _ hc _ _ _ _ hℓ ht hT := proposing hc hs ho hℓ ht hT
   counting _ _ _ hc _ _ _ _ hℓ ht hT := counting hc hs ho hℓ ht hT
-  voting _ _ _ hc _ _ _ _ hℓ _ he hes := (voting hc hs ho hℓ he hes).agree
+  voting _ _ _ hc _ _ _ _ hℓ _ he hes := (voting hc hs ho hℓ he hes).1.agree
   signing _ _ _ hc _ _ _ _ hℓ ht hT := signing hc hs ho hℓ ht hT
 
 end Consensus.Layers.Slots.TodayRun

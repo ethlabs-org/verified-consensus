@@ -87,7 +87,7 @@ def GoodReadWith (on : Bool) : Prop := ∀ [Ordered S rho hn] (c W η : Time), C
   ∀ s, w.time s 6 ≤ rho.horizon → (∀ d ≤ 6, r.upTo s d = w.up s d) ∧
     (w.OnTime s → (outcomeOf on r).onTime s) ∧ (w.Good s → (outcomeOf on r).good s)
 
-/-! ## What is proved is the case without optimistic confirmation -/
+/-! ## The case without optimistic confirmation is what `TodayRunObligations` says -/
 
 theorem engineRunsWith_off (h : EngineRuns S rho hn) : EngineRunsWith S rho hn false :=
   fun c W η hc hW hη => by

@@ -1,7 +1,8 @@
 # The step from today's engine
 
 **The claims of today's Goldilocks on paper (`Combined/Today`) hold for every run of today's engine** (`engine_claims` in
-`Check/TodayEngine`), with optimistic confirmation off and stock quorums. Two steps give this, and both are proved:
+`Check/TodayEngine`), with stock quorums. This text is about runs without optimistic confirmation. With it the claims hold
+too (`engineClaims`, `layers/OPTIMISTIC.md`). Two steps give this, and both are proved:
 
 1. **Nodes to paper**: `NodesRun` in `Combined/TodayCallsStep`. A run of nodes gives a run on paper. So the
    claims hold for nodes (`todayCalls_ok`). An example run meets all their premises (`TodayCalls.Two.occurs`).
@@ -74,7 +75,7 @@ All are proved. B is the largest. It splits into the three parts of `Agree`: blo
 
 ## What stays out, as a condition on the run (`Clean`)
 
-- Optimistic confirmation is off, and quorums are today's `⌈2n/3⌉`.
+- Quorums are today's `⌈2n/3⌉`. Optimistic confirmation is off, or it is on and each committee has at least 2 members.
 - The run follows the rules, no signature is forged, and no two observed headers have one digest.
 - The honest validators of the finality rules are those never compromised in the run.
 - The voters are read with a look-ahead of 4 delays or more. With a look-back it is 2 delays or more.

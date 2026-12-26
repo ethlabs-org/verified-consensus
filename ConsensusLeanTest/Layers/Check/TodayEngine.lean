@@ -1,6 +1,7 @@
 module
 public import ConsensusLeanTest.Layers.Slots.TodayRunObligations
 import ConsensusLeanTest.Layers.Check.All
+import ConsensusLeanTest.Layers.Slots.TodayRunAssumed
 import ConsensusLeanTest.Layers.Slots.TodayRunEngine
 public import ConsensusLeanTest.Layers.Slots.TodayRunSwitch
 
@@ -12,9 +13,9 @@ Every run of today's engine, read as a run of nodes (`Slots/TodayRun`), keeps wh
 `Combined/TodayCalls` claims. This puts the two steps together: from the engine to nodes
 (`engineRuns`) and from nodes to the paper level (`todayCalls_ok`).
 
-The claims speak of good slots of this run and of what its nodes confirm. `GoodRead` and
-`OutputsRead` say what this means for the network and for users. Optimistic confirmation is off
-(`Clean`). -/
+The claims speak of good slots of this run and of what its nodes confirm. `GoodReadWith` says what
+this means for the network. `engineClaims` holds with optimistic confirmation on or off. What users
+see (`OutputsRead`) is proved for off only. -/
 
 namespace Consensus.Layers.Slots.TodayRun
 
@@ -70,10 +71,10 @@ theorem engineClaims_of {V : Type} [Fintype V] [DecidableEq V] {E : Env V} {S : 
         rw [Set.ncard_coe_finset, ← hs s]
         exact few s
 
-/-- Without optimistic confirmation this is what is proved. -/
-theorem engineClaims_off {V : Type} [Fintype V] [DecidableEq V] {E : Env V} {S : Setup}
-    {rho : Run (compiled (goldilocks S)) E} {hn : 1 ≤ Fintype.card V} :
-    EngineClaims S rho hn false := engineClaims_of (engineRunsWith_off S rho hn engineRuns)
+/-- **Today's engine keeps the claims, with optimistic confirmation on or off.** -/
+theorem engineClaims {V : Type} [Fintype V] [DecidableEq V] {E : Env V} {S : Setup}
+    {rho : Run (compiled (goldilocks S)) E} {hn : 1 ≤ Fintype.card V} {on : Bool} :
+    EngineClaims S rho hn on := engineClaims_of engineRunsWith
 
 end Consensus.Layers.Slots.TodayRun
 end

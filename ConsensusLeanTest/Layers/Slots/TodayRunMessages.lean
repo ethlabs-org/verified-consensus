@@ -34,7 +34,7 @@ theorem call_vote [Ordered S rho hn] (c W η : Time) (hc : Clean S rho on) {v x 
       (rho.point.HonestAt x ((simTraceAt S rho hn).time k) →
         ∃ j e, Compose.Growing.HVoteAt (simTraceAt S rho hn) (honestKeysAt S rho)
           (rho.ownKey x) j e ∧ e.msg = ⟨rho.ownKey x, s, X.root⟩ ∧
-          (simTraceAt S rho hn).time j ≤ (simTraceAt S rho hn).time k) := by
+          j ≤ k) := by
   have hv : rho.ExecutionValid := ⟨hc.valid, hc.signed⟩
   have hrun := simTraceAt_goldilocksRun S rho hn hv
   have hnc := noCollRun_simTraceAt S rho hn hc.valid hc.digests
@@ -92,7 +92,7 @@ theorem call_vote [Ordered S rho hn] (c W η : Time) (hc : Clean S rho on) {v x 
     · obtain ⟨j, hj, hem⟩ := hrun.msg_unforgeable _ k _ hy hm (mem_honest S rho hx)
       have hle := hrun.time_mono hj.le
       obtain ⟨e, he, hem⟩ := cast (fun hf => hx (rho.point.faultyAt_mono hle hf)) hem rfl
-      exact ⟨j, e, he, hem, hle⟩
+      exact ⟨j, e, he, hem, hj.le⟩
     · obtain ⟨ℓ, hcl, e, he, hem⟩ := id hm
       have h1 := (Compose.Growing.castAt_spec_at hrun hnc hy
         ⟨Compose.projAC_callAt.2 hcl, he⟩).1

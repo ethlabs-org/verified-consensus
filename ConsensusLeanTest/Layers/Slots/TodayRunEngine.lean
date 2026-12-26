@@ -182,7 +182,7 @@ section Clauses
 variable [Ordered S rho hn] {c W η : Time} {v : V} {T k s : Nat}
 
 /-- At a call, both nodes see the same blocks, if they know the same. -/
-private theorem sees_at (hc : Clean S rho on) {y : Fin (Fintype.card V)}
+theorem sees_at (hc : Clean S rho on) {y : Fin (Fintype.card V)}
     (hk : (simTraceAt S rho hn).IsCall y k) {K : Framed.Known (Name S rho hn)}
     (h : SameKnown ((simTraceAt S rho hn).state y k) K) :
     Sees S rho hn ((simTraceAt S rho hn).state y k).fg.toFrame K := by
@@ -292,7 +292,7 @@ variable [Ordered S rho hn] {c W η : Time} {v : V} {k s : Nat}
 
 omit [Ordered S rho hn] in
 /-- A voter cast its vote. -/
-private theorem cast_of_voter (hc : Clean S rho on) (hW : 0 ≤ W) {x : V}
+theorem cast_of_voter (hc : Clean S rho on) (hW : 0 ≤ W) {x : V}
     (hx : x ∈ (today S rho c W η).voters s) : ∃ k ℓ e,
       (simTraceAt S rho hn).CallAt (rho.ownKey x) k (.ac ℓ) ∧ e ∈ ℓ.emits ∧
         e.msg = ⟨rho.ownKey x, s, Today.vote S rho s x⟩ := by
@@ -358,7 +358,7 @@ private theorem votes (hc : Clean S rho on) (hW : 0 ≤ W)
         ((run S rho hn c W η on).vote (s + 1) v) := by
   obtain ⟨k, ℓ, e, hℓ, he, hem⟩ := cast_of_voter (hn := hn) hc hW hv
   have hes : e.msg.slot = s + 1 := congrArg Vote.slot hem
-  obtain ⟨-, A, hset⟩ := voting (c := c) (W := W) (η := η) hc (startAgrees S rho hn)
+  obtain ⟨⟨-, A, hset⟩, -⟩ := voting (c := c) (W := W) (η := η) hc (startAgrees S rho hn)
     (callsAgree S rho hn) hℓ he hes
   obtain ⟨-, ⟨f1, f2⟩, -⟩ := cast_state hc hℓ e he
   obtain ⟨hslot, T, hT, hw⟩ := vote_time hc hℓ he hes

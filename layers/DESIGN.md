@@ -107,8 +107,9 @@ today's certified statement.
 compared the level with today's specification rule by rule. It found four readings that put some of today's runs outside the
 level, and all four are fixed. This comparison was by reading, and it missed one: a voter whose head is a lock votes for this
 lock today, and not for a proposal on it that finality rules out. The level now has this
-rule too (`Count.enters`). The step from the engine proves that nothing else is left out: every run of today's engine without
-optimistic confirmation gives a run of the level (`engineRuns`, `NodesRun`, and together `Check/TodayEngine`).
+rule too (`Count.enters`). The step from the engine proves that nothing else is left out: every run of today's engine, with
+optimistic confirmation or without it, gives a run of the level (`engineRunsWith`, `NodesRun`, and together
+`Check/TodayEngine`).
 
 Weights are a level of their own (`Combined/TodayWeights`), with the same weights at all nodes for each slot. Optimistic
 confirmation is one too (`layers/OPTIMISTIC.md`). A node there writes optimistic locks at any moment, as today. The claims of
@@ -122,8 +123,8 @@ healthy run of today's engine this moment comes in time, so the engine recovers 
 
 In this order:
 
-1. Optimistic confirmation in the link to today's engine. The step from paper to nodes is proved,
-   and recovery of nodes too (`layers/OPTIMISTIC.md`). What users see with it is still to be stated for nodes.
+1. With optimistic confirmation on: what users see, for nodes and for today's engine, and recovery of the engine. The claims
+   for the engine are proved for either setting (`layers/OPTIMISTIC.md`).
 2. What is left of the certified statement (`layers/CERTIFIED.md`): the growth of the final ledger. The available and the
    stable output are done with optimistic confirmation off (`engineCorrect`).
-3. Weights that differ between nodes, and payloads on the combined level.
+3. ePBS with optimistic confirmation (`Combined/TodayEpbsQuick`, stated), and the link to the ePBS engine.

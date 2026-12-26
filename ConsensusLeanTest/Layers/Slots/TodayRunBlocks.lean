@@ -246,6 +246,36 @@ end Votes
 
 /-! ## All together -/
 
+/-- **There is no attestation on genesis.** -/
+theorem onChain_genesis (hc : Clean S rho on) : onChain S rho hn ⟨S.genesisRoot⟩ = ∅ := by
+  refine Set.eq_empty_of_forall_notMem ?_
+  rintro x ⟨a, A, ha, ⟨hA, e⟩, hx⟩
+  obtain ⟨st, hs, hA⟩ := store hc hA
+  rw [below_genesis hc ha] at e
+  rw [hs.genesis hc hA e] at hx
+  cases hx
+
+/-- **No block is between a block and its parent.** -/
+theorem parent_next (hc : Clean S rho on) {b a : Name S rho hn}
+    (h1 : Below S rho hn (proposal S rho hn b).parent a) (h2 : Below S rho hn a b) :
+    a = (proposal S rho hn b).parent ∨ a = b := by
+  have hpar : ∀ {A P : Blk (params (E := E) S hn)}, A.parent = some P.root →
+      (⟨A.parent.getD S.genesisRoot⟩ : Name S rho hn) = ⟨P.root⟩ := fun h => by rw [h]; rfl
+  unfold proposal at h1 ⊢
+  split_ifs at h1 ⊢ with h
+  · obtain ⟨hA, e⟩ := h.choose_spec
+    generalize h.choose = A at hA e h1 ⊢
+    obtain ⟨st, hs, hA⟩ := store hc hA
+    obtain ⟨C, hC, eC, hCA⟩ := (hs.below hc hA e).1 h2
+    rcases hCA.cases_tail with hg | ⟨P, hCP, hPA⟩
+    · exact .inr (Name.ext (eC.symm.trans ((congrArg Block.root hg).symm.trans e)))
+    · left
+      have eP := hpar hPA.2.2
+      dsimp only at h1 ⊢
+      rw [eP] at h1 ⊢
+      exact (ordered hc).antisymm _ _ ((hs.below hc hPA.1 rfl).2 ⟨C, hC, eC, hCP⟩) h1
+  · exact ((show Unknown b from h).below h2).symm
+
 omit [DecidableEq V] in
 private theorem pair_eq {n k r : Nat} {T : Name S rho hn}
     (h : (if 0 < n then some (n, (⟨r⟩ : Name S rho hn)) else none) = some (k, T)) :
@@ -330,11 +360,8 @@ theorem blocksValid : BlocksValid S rho hn on := by
     · exact (Set.toFinite {b, ⟨S.genesisRoot⟩}).subset fun a ha => hu.below ha
   · -- no votes on genesis
     refine Set.eq_empty_of_forall_notMem ?_
-    rintro _ ⟨x, ⟨a, A, ha, ⟨hA, e⟩, hx⟩, -⟩
-    obtain ⟨st, hs, hA⟩ := store hc hA
-    rw [below_genesis hc ha] at e
-    rw [hs.genesis hc hA e] at hx
-    cases hx
+    rintro _ ⟨x, hx, -⟩
+    exact absurd (onChain_genesis hc ▸ hx) (Set.notMem_empty x)
   · -- the slot of genesis
     classical
     change (if h : _ then _ else _) = 0
