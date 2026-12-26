@@ -71,19 +71,22 @@ def HealthyGood : Prop :=
     ∀ s, max g 0 + w.catchUp + 1 ≤ w.time s 0 → w.time s 6 ≤ w.point.horizon →
       (w.committee s).Nonempty → w.Good s
 
-/-- **An outage of the chain**, as far as the run reaches (`Chain.Outcome.Outage`): the slots up to
-`m` and from `e` on are good, and whoever votes from `m + 1` to `e` was awake in the `k + 1` slots
-up to `m`. -/
+/-- **An outage of the chain**, as far as the run reaches (`Chain.Outcome.Outage`): the slots
+before `m` and from `e` on are good, slot `m` is on time, and whoever votes from `m + 1` to `e` was
+awake in the `k + 1` slots up to `m`. -/
 structure Outage (k life m e : Nat) : Prop where
-  before : ∀ i ≤ m, w.time i 6 ≤ w.point.horizon → w.Good i
+  before : ∀ i < m, w.time i 6 ≤ w.point.horizon → w.Good i
+  last : w.time m 6 ≤ w.point.horizon → w.OnTime m
   after : ∀ i, e ≤ i → w.time i 6 ≤ w.point.horizon → w.Good i
   short : m < e ∧ e ≤ m + life
+  binds : 2 ≤ life
   stayed : ∀ s, m < s → s ≤ e → w.time s 2 ≤ w.point.horizon → ∀ v ∈ w.voters s,
     ∀ i, m ≤ i + k → i ≤ m → v ∈ w.awake i
 
-/-- **An outage of the network is an outage of the chain.** Slot `m` is the last that is counted
-before `b₀`, and slot `e` the first whose votes are cast after `b₁`. Whoever votes from `m + 1` to
-`e` was awake in the `k + 1` slots up to `m`, because the catch-up of the outage is that long. -/
+/-- **An outage of the network is an outage of the chain.** Slot `m` is the last whose
+votes have arrived before `b₀`, and slot `e` the first whose votes are cast after `b₁`. Whoever
+votes from `m + 1` to `e` was awake in the `k + 1` slots up to `m`, because the catch-up of the
+outage is that long. -/
 def OutageMapped (k life : Nat) : Prop :=
   ∀ (θ : ℚ) (b₀ b₁ : Time), 1 / 2 ≤ θ → 0 < w.back → 0 ≤ w.ahead →
     w.Sends → w.log.OutageNet w.point b₀ b₁ →
@@ -91,7 +94,7 @@ def OutageMapped (k life : Nat) : Prop :=
       w.back w.catchUp w.ahead 0 w.point.horizon) →
     (∀ s, w.time s 6 ≤ w.point.horizon → (w.committee s).Nonempty) →
     ((4 * (k + life) + 2 : Nat) : Time) * w.point.env.ΔAC ≤ w.catchUp →
-    ∀ m e, m < e → e ≤ m + life → w.time m 6 ≤ b₀ → b₁ ≤ w.time e 1 → w.Outage k life m e
+    ∀ m e, 2 ≤ life → m < e → e ≤ m + life → w.time m 2 ≤ b₀ → b₁ ≤ w.time e 1 → w.Outage k life m e
 
 end World
 

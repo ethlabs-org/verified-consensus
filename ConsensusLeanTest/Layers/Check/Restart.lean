@@ -44,7 +44,7 @@ theorem restartsFollow : RestartsFollow := by
     rw [← binds]
     exact hH
   refine ⟨⟨c.tree, c.start, c.genuine, c.keeps, c.joined, c.results, c.asleep, c.onParent, fun s v hv => ?_, fun s p Q hl => ?_⟩,
-    ⟨fun _ hs => hs, rfl, rfl, rfl, fun v s C => ?_, fun _ _ _ _ hl => hl, fun v s hh votes => ?_⟩⟩
+    ⟨fun _ hs => hs, fun _ hs => hs, rfl, rfl, rfl, fun v s C => ?_, fun _ _ _ _ hl => hl, fun v s hh votes => ?_⟩⟩
   · obtain ⟨H, hH, hp⟩ := c.votes s v hv
     exact ⟨H, head hH, hp⟩
   · obtain ⟨h1, h2, H, hH, hb⟩ := c.proposes s p Q hl

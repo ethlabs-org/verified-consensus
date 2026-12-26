@@ -24,6 +24,9 @@ variable {V B : Type} [PartialOrder B]
 structure Outcome (V B : Type) where
   /-- The network and the committee were good in the slot. -/
   good : Nat → Prop
+  /-- The votes of the slot arrived on time, and voters outnumbered the others. What came later may
+  be lost. Every good slot is like this. -/
+  onTime : Nat → Prop
   /-- The honest nodes awake from the start of the slot until it is confirmed. -/
   awake : Nat → Set V
   /-- The committee members of the slot that vote as the protocol says. -/
@@ -69,24 +72,28 @@ def Live (life g : Nat) (progress : Nat → Prop := fun _ => True) : Prop :=
   ∀ s p Q, o.Settled life g s → o.good (s + 1) → o.onlyLeader s p Q → progress (s + 1) →
     ∀ v ∈ o.awake (s + 1), o.confirms v (s + 1) Q.block
 
-/-- **An outage** in the slots strictly between `m` and `e`, fewer than `life` in number. All slots
-before are good, and since `m` is, the proposal of slot `m + 1` still arrives. Whoever counts as a
-voter from slot `m + 1` to slot `e` was awake in the slots `m - k` to `m`, and so holds the locks.
-Other honest members that vote then count among `others`. -/
+/-- **An outage** that starts late in slot `m`, after its votes have arrived, and lasts until slot
+`e`. So the slots before `m` are good, slot `m` is on time, and fewer than `life` slots in between
+may be lost altogether. Whoever counts as a voter from slot `m + 1` to slot `e` was awake in the
+slots `m - k` to `m`, and so holds the locks. Other honest members that vote then count among
+`others`. A lock binds no vote in the slot after the one for which it was written, so locks help
+only if `life` is at least 2. -/
 structure Outage (k life m e : Nat) : Prop where
-  before : ∀ i ≤ m, o.good i
+  before : ∀ i < m, o.good i
+  last : o.onTime m
   short : m < e ∧ e ≤ m + life
+  binds : 2 ≤ life
   stayed : ∀ s, m < s → s ≤ e → ∀ v ∈ o.voters s, ∀ i, m ≤ i + k → i ≤ m → v ∈ o.awake i
 
 /-- **The output survives an outage.** Let a node confirm `C` at least `k + 1` slots before it. Then
 later voters vote for extensions of `C`, also during the outage, and after it as long as the slots
-from `e` on are good. In these slots every awake node confirms `C`. And during the outage, a node
-that was awake before it confirms nothing that conflicts with `C`. -/
+from `e` on are good. In these slots every awake node confirms `C`. And from slot `m` until then, a
+node that was awake before the outage confirms nothing that conflicts with `C`. -/
 def Survives (k life : Nat) : Prop :=
   ∀ m e v s C, o.Outage k life m e → s + k + 1 ≤ m → o.confirms v s C →
     (∀ s' ≥ s, o.GoodFrom e s' → o.AllVoteFor (s' + 1) C) ∧
       (∀ s' ≥ e, o.GoodFrom e s' → ∀ w ∈ o.awake s', o.confirms w s' C) ∧
-      ∀ w, (∀ i, m ≤ i + k → i ≤ m → w ∈ o.awake i) → ∀ s', m < s' → s' < e →
+      ∀ w, (∀ i, m ≤ i + k → i ≤ m → w ∈ o.awake i) → ∀ s', m ≤ s' → s' < e →
         ∀ D, o.confirms w s' D → OneChain C D
 
 /-- **The guarantees of a voting chain.** All levels claim these, and a level only fills in its

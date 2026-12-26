@@ -87,18 +87,21 @@ def asked (v : V) (s : Nat) : Set Tx :=
 (`Chain.Intake.has`). -/
 def has (v : V) (s : Nat) : Set Tx := {x | w.log.TxHeld v x (w.time s 0)}
 
-/-- **A good slot**, in the words of the chain (`Chain.Run.Good`, counting by number). -/
-structure Good (s : Nat) : Prop where
+/-- **A slot on time**, in the words of the chain (`Chain.Run.OnTime`, counting by number). -/
+structure OnTime (s : Nat) : Prop where
   /-- Votes cast 1 delay after the start have arrived after 2. -/
   arrive : ∀ x ∈ w.voters s, ∀ v ∈ w.awake s, (x, w.vote s x) ∈ w.seen v s 2
+  /-- The voters outnumber the others. -/
+  majority : (w.others s).card < (w.voters s).card
+
+/-- **A good slot**, in the words of the chain (`Chain.Run.Good`). -/
+structure Good (s : Nat) : Prop extends w.OnTime s where
   /-- What one awake node has, all have a delay later, or two other votes of the same sender. -/
   relay : ∀ v ∈ w.awake s, ∀ u ∈ w.awake s, ∀ d, 2 ≤ d → d ≤ 5 →
     Chain.Backed (w.seen v s d) (w.seen u s (d + 1))
   /-- The next slot's honest proposals arrive within a delay. -/
   proposal : ∀ x ∈ w.proposed (s + 1), ∀ v ∈ w.awake s,
     w.log.Held w.point v x.2 (w.time (s + 1) 1 - 1)
-  /-- The voters outnumber the others. -/
-  majority : (w.others s).card < (w.voters s).card
 
 end World
 

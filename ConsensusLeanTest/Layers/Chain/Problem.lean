@@ -77,14 +77,25 @@ def Healthy (o : Runs → Outcome V B) (I : Intake V B Runs Item) (r : Runs) (g 
 run says which slots have one. -/
 def Lucky : Luck (system Rules o I) Nat := fun led i _ _ => ∀ s, ∃ j ≤ i, led (s + j)
 
-/-- An outage after slot `m` and before slot `e`, with good slots after it. The time `T` is at least
-`k + 1` slots earlier. -/
+/-- An outage from slot `m` to slot `e`, with good slots after it. The network may fail from the
+moment when the votes of slot `m` have arrived until those of slot `e` are cast. The time `T` is at
+least `k + 1` slots before slot `m` is confirmed. -/
 def Out (o : Runs → Outcome V B) (k life : Nat) (r : Runs) (T b₀ b₁ : Int) : Prop :=
   ∃ m e : Nat, (o r).Outage k life m e ∧ (∀ i ≥ e, (o r).good i) ∧
-    T + 4 * (k + 1) ≤ 4 * m + 6 ∧ b₀ = 4 * m + 6 ∧ b₁ = 4 * e + 6
+    T + 4 * (k + 1) ≤ 4 * m + 6 ∧ b₀ = 4 * m + 2 ∧ b₁ = 4 * e + 1
 
-/-- How fast the chain is. -/
-def pace (life : Nat) : Pace Nat := ⟨fun i => 4 * i + 12, fun _ => 8 * life + 8, 0⟩
+/-- **Every outage of at most `4 * life - 5` delays is covered**, whenever it starts, also between
+two delays: it lies in one of the outages above. These are today's numbers. What was read `4 * k +
+6` delays before the outage is early enough, and the first good slot is confirmed at most 9 delays
+after it. `Δ` is a delay in units of time. -/
+def Covers (k life : Nat) : Prop := ∀ Δ T b₀ b₁ : Int, 0 < Δ → 2 * Δ ≤ b₀ → b₀ ≤ b₁ →
+  T + (4 * k + 6) * Δ ≤ b₀ → b₁ ≤ b₀ + (4 * life - 5) * Δ →
+    ∃ m e : Nat, (4 * m + 2) * Δ ≤ b₀ ∧ b₁ ≤ (4 * e + 1) * Δ ∧ m < e ∧ e ≤ m + life ∧
+      T + 4 * (k + 1) * Δ ≤ (4 * m + 6) * Δ ∧ (4 * e + 6) * Δ ≤ b₁ + 9 * Δ
+
+/-- How fast the chain is. After an outage, the first good slot is confirmed 5 delays after its
+votes are cast. -/
+def pace (life : Nat) : Pace Nat := ⟨fun i => 4 * i + 12, fun _ => 8 * life + 8, 5⟩
 
 /-- **The answer to the generic problem**: the chain serves an available ledger, and a stable one
 that lasts through an outage. If the level `recovers`, the available ledger is safe and live again
@@ -92,7 +103,7 @@ after any disturbance. -/
 structure Solves (Rules : Runs → Prop) (o : Runs → Outcome V B) (I : Intake V B Runs Item)
     (k life : Nat) (recovers : Prop := True) : Prop where
   goesOn : (system Rules o I).Promises .available (GoesOn (Sleepy o I) Lucky (pace life))
-  lasts : (system Rules o I).Promises .stable (Lasts (Out o k life) 0)
+  lasts : (system Rules o I).Promises .stable (Lasts (Out o k life) 5)
   safeAgain : recovers →
     (system Rules o I).Promises .available (SafeAgain (Healthy o I) Lucky (pace life))
   liveAgain : recovers →
@@ -104,7 +115,7 @@ item is owed to a reader. Without this `Solves` may be empty. A level shows it b
 structure Occurs (Rules : Runs → Prop) (o : Runs → Outcome V B) (I : Intake V B Runs Item)
     (k life : Nat) (recovers : Prop := True) : Prop where
   goesOn : ∀ i, GoesOn.Occurs (system Rules o I) (Sleepy o I) Lucky (pace life) i
-  lasts : Lasts.Occurs (system Rules o I) (Out o k life) 0
+  lasts : Lasts.Occurs (system Rules o I) (Out o k life) 5
   liveAgain : recovers → ∀ i g, 0 ≤ g →
     LiveAgain.Occurs (system Rules o I) (Healthy o I) Lucky (pace life) i g
 

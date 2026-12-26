@@ -115,9 +115,9 @@ theorem settled {g s : Nat} (h : r.Settled k g s) :
 
 /-- **The claims here give the earlier claims.** -/
 theorem anchor (h : Claims V B k) (hn : NoThird r) (hr : r.Follows k) :
-    r.Safe k ∧ r.Live k ∧ r.Survives k := by
+    r.Safe k ∧ r.Live k ∧ (2 ≤ k → r.Survives k) := by
   obtain ⟨-, h1, h2, h3⟩ := h _ (follows hn hr)
-  refine ⟨fun g s v C hs hC => ?_, fun g s p Q hs hl v hv => ?_, fun m e v s C O hs hC => ?_⟩
+  refine ⟨fun g s v C hs hC => ?_, fun g s p Q hs hl v hv => ?_, fun hk m e v s C O hs hC => ?_⟩
   · obtain ⟨a, b, c⟩ := h1 g (Or.inr trivial) s v C (settled hs s le_rfl) (confirms.2 hC)
     refine ⟨fun s' hs' => ?_, fun s' hs' w hw => confirms.1 (b s' hs' (settled hs s' hs'.le) w hw),
       fun s' v' C' hs' hC' => c s' v' C' (settled hs' s' le_rfl) (confirms.2 hC')⟩
@@ -130,12 +130,13 @@ theorem anchor (h : Claims V B k) (hn : NoThird r) (hr : r.Follows k) :
     · rintro w hw _ ⟨Q', hQ', rfl⟩
       obtain rfl := Option.some.inj (((hs.1 s hs.2.1).proposal p Q hl w hw).symm.trans hQ')
       rfl
-  · obtain ⟨a, b, c⟩ := h3 trivial m e v s C ⟨fun i hi => good (O.before i hi), O.short,
+  · obtain ⟨a, b, c⟩ := h3 trivial m e v s C ⟨fun i hi => good (O.before i hi.le),
+      (good (O.before m le_rfl)).toOnTime, O.short, hk,
       O.stayed⟩ hs (confirms.2 hC)
     have after : ∀ s', ((ofPaper r).outcome (goldilocks V B k)).GoodFrom e s' :=
       fun _ i hi _ => good (O.after i hi)
     refine ⟨fun s' hs' => ?_, fun s' hs' w hw => confirms.1 (b s' hs' (after s') w hw),
-      fun w hw s' h4 h5 D hD => c w hw s' h4 h5 D (confirms.2 hD)⟩
+      fun w hw s' h4 h5 D hD => c w hw s' h4.le h5 D (confirms.2 hD)⟩
     obtain ⟨t, rfl⟩ : ∃ t, s' = t + 1 := ⟨s' - 1, by omega⟩
     exact a t (by omega) (after t)
 

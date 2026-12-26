@@ -335,10 +335,11 @@ theorem locks_first (h : r.Follows) (v : V) : ∀ t ≤ 2, (r.state v t).locks =
 
 theorem outcomesAgree : OutcomesAgree := by
   intro V B _ _ P r h
-  refine ⟨fun s hs => ⟨fun x hx v hv => ?_, fun v hv w hw d h1 h2 => ?_, fun x hx v hv => ?_, hs.majority⟩,
+  have time : ∀ s, r.OnTime s → r.paper.OnTime P.size s := fun s hs => ⟨fun x hx v hv =>
+    let ⟨t, h1, h2, h3⟩ := hs.votes x hx v hv
+    ⟨t, h1, h2, hv t h1 (by omega), h3⟩, hs.majority⟩
+  refine ⟨fun s hs => ⟨time s hs.toOnTime, fun v hv w hw d h1 h2 => ?_, fun x hx v hv => ?_⟩, time,
     rfl, rfl, rfl, fun v s C => ?_, fun s p Q hs hl => ⟨hl.1, fun v hv Q' hQ' => ?_⟩, fun v s hh hv => ?_⟩
-  · obtain ⟨t, h1, h2, h3⟩ := hs.votes x hx v hv
-    exact ⟨t, h1, h2, hv t h1 (by omega), h3⟩
   · have e : ∀ {u}, u ∈ r.awake s → ∀ d ≤ 6, r.paper.seen u s d = r.got u s (4 * s + d) := fun hu d hd =>
       Set.ext fun y => ⟨fun ⟨t, h3, h4, _, h5⟩ => ⟨t, h3, h4, h5⟩, fun ⟨t, h3, h4, h5⟩ => ⟨t, h3, h4, hu t h3 (by omega), h5⟩⟩
     change Backed (r.paper.seen v s d) (r.paper.seen w s (d + 1))

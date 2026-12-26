@@ -107,19 +107,22 @@ namespace Run
 
 variable (r : Run V B)
 
-/-- **A good slot**: the network delivers within one delay, from the votes of the slot until its
-confirmation in the next slot, and voters outnumber the others. About the other slots nothing is
-assumed, neither about messages nor about how many vote. -/
-structure Good (size : Nat → Set V → Nat) (s : Nat) : Prop where
+/-- **A slot on time**: its votes arrive, and voters outnumber the others. -/
+structure OnTime (size : Nat → Set V → Nat) (s : Nat) : Prop where
   /-- Votes cast 1 delay after the start have arrived after 2. -/
   arrive : ∀ x ∈ r.voters s, ∀ v ∈ r.awake s, (x, r.vote s x) ∈ r.seen v s 2
+  /-- The voters outnumber the others. -/
+  majority : size s (r.others s) < size s (r.voters s)
+
+/-- **A good slot**: it is on time, and the network goes on to deliver within one delay until the
+slot is confirmed in the next one. About the other slots nothing is assumed, neither about messages
+nor about how many vote. -/
+structure Good (size : Nat → Set V → Nat) (s : Nat) : Prop extends r.OnTime size s where
   /-- What one awake node has, all have a delay later, or two other votes of the same sender. -/
   relay : ∀ v ∈ r.awake s, ∀ w ∈ r.awake s, ∀ d, 2 ≤ d → d ≤ 5 →
     Backed (r.seen v s d) (r.seen w s (d + 1))
   /-- The next slot's honest proposals arrive. -/
   proposal : ∀ x ∈ r.leaders (s + 1), ∀ v ∈ r.awake s, x.2 ∈ r.received (s + 1) v
-  /-- The voters outnumber the others. -/
-  majority : size s (r.others s) < size s (r.voters s)
 
 variable (P : Parts V B)
 
@@ -170,7 +173,7 @@ def OnlyLeader (s : Nat) (p : V) (Q : Proposal V B) : Prop :=
 
 /-- The outcome, about which the claims are made. -/
 def outcome : Outcome V B :=
-  ⟨r.Good P.size, r.awake, r.voters, r.vote, r.Confirms P, r.OnlyLeader,
+  ⟨r.Good P.size, r.OnTime P.size, r.awake, r.voters, r.vote, r.Confirms P, r.OnlyLeader,
     fun v s => ∀ votes, ∃ H, r.Head P v s votes H⟩
 
 end Run

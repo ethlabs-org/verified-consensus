@@ -54,6 +54,7 @@ structure Follows : Prop where
 /-- The outcome. A node confirms with the locks that it has after its count of the slot. -/
 def outcome : Outcome V B where
   good := r.Good P.size
+  onTime := r.OnTime P.size
   awake := r.awake
   voters := r.voters
   vote := r.vote

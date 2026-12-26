@@ -77,7 +77,7 @@ theorem view_le (h : r.Follows P) {v s} (hv : v ∈ r.awake s) : Backed (r.view 
   (backed_of (h.keeps s v hv 3 5 (by omega))).union fun _ _ hx => hx.2
 theorem countingWorks : CountingWorks := by
   intro V B _ _ _ P r hc h
-  have all : ∀ s C, r.Good P.size s → (r.outcome P).AllVoteFor s C → ∀ v ∈ r.awake s, ∀ w d (E S : Votes V B),
+  have all : ∀ s C, r.OnTime P.size s → (r.outcome P).AllVoteFor s C → ∀ v ∈ r.awake s, ∀ w d (E S : Votes V B),
     r.seen v s 2 ⊆ E → Backed S (r.seen w s d) → Majority P.size s E S C := by
     intro s C hs hC v hv w d E S h2 h6
     have s1 : r.voters s ⊆ support E S C := fun x hx =>
@@ -99,7 +99,7 @@ theorem countingWorks : CountingWorks := by
     have h3 := hc.mono s _ _ h1
     have h4 := hc.mono s _ _ h2
     unfold Majority at hC ⊢; omega
-  refine ⟨fun s hs => ?_, fun s S C D hC hD => ?_, all, fun s C hs v hv hC w hw => ?_⟩
+  refine ⟨fun s hs => ?_, fun s S C D hC hD => ?_, all, fun s C v hv hC => ?_, fun s C hs v hv hC w hw => ?_⟩
   · by_contra hn
     have h := hs.majority
     rw [Set.not_nonempty_iff_eq_empty.1 hn, hc.empty] at h
@@ -113,6 +113,8 @@ theorem countingWorks : CountingWorks := by
       rw [Set.not_nonempty_iff_eq_empty.1 hn, hc.empty] at h1
       unfold Majority at hC hD; omega
     exact h.tree _ _ X hCX (hv X Y hX hY ▸ hDY)
+  · exact lift s _ _ _ C (backed_of ((h.keeps s v hv 2 3 (by omega)).trans Set.subset_union_left))
+      ((view_le h hv).trans (backed_of (h.keeps s v hv 5 6 (by omega)))) hC
   · exact lift s _ _ _ C ((hs.relay v hv w hw 2 le_rfl (by omega)).trans (backed_of Set.subset_union_left))
       ((view_le h hw).trans (hs.relay w hw v hv 5 (by omega) le_rfl)) hC
 
@@ -123,12 +125,12 @@ theorem used_view {v s} (hv : v ∈ r.awake s) : r.used P.ballot v s = r.view P.
 theorem one_down (ht : Tree B) {X X' Y Y' : B} (h : OneChain X X') (h1 : Y ≤ X) (h2 : Y' ≤ X') : OneChain Y Y' :=
   h.elim (fun h => ht _ _ X' (h1.trans h) h2) fun h => ht _ _ X h1 (h2.trans h)
 /-- What all voters voted for is on one chain. -/
-theorem both (h : r.Follows P) (c : r.Counted P) {s} (hs : r.Good P.size s) {C D} (hC : (r.outcome P).AllVoteFor s C)
+theorem both (h : r.Follows P) (c : r.Counted P) {s} (hs : r.OnTime P.size s) {C D} (hC : (r.outcome P).AllVoteFor s C)
     (hD : (r.outcome P).AllVoteFor s D) : OneChain C D :=
   let ⟨x, hx⟩ := c.someone s hs
   h.tree _ _ _ (hC x hx) (hD x hx)
 /-- the vote after a good slot -/
-theorem maj_next (h : r.Follows P) (c : r.Counted P) {t C v} (ht : r.Good P.size t) (hC : (r.outcome P).AllVoteFor t C)
+theorem maj_next (h : r.Follows P) (c : r.Counted P) {t C v} (ht : r.OnTime P.size t) (hC : (r.outcome P).AllVoteFor t C)
     (hv : v ∈ r.awake t) : Majority P.size t (r.view P.ballot v t) (r.view P.ballot v t) C :=
   c.all t C ht hC v hv v 5 _ _ ((h.keeps t v hv 2 3 (by omega)).trans Set.subset_union_left) (view_le h hv)
 /-- What a node found has a majority for all in the next slot, if its floor is followed. -/
@@ -138,7 +140,7 @@ theorem found_view (h : r.Follows P) (c : r.Counted P) (q : r.Reading P) {s} (hs
   obtain ⟨v, R, hR, hCR⟩ := hC
   have hv := awake_of h hR
   refine c.passed s C hs v hv ?_ w hw
-  exact (q.sound v s R C hR hCR).elim id fun hl => c.all s C hs (fun x hx => hl.trans (hf v x hx)) v hv v 6 _ _ le_rfl (backed_of le_rfl)
+  exact (q.sound v s R C hR hCR).elim id fun hl => c.all s C hs.toOnTime (fun x hx => hl.trans (hf v x hx)) v hv v 6 _ _ le_rfl (backed_of le_rfl)
 theorem voter_head (h : r.Follows P) {s v} (hv : v ∈ r.voters (s+1)) :
     ∃ H ∈ P.heads v s (r.locks P v (s+1)) (r.view P.ballot v s), P.ballot.picks (s+1) v (r.received (s+1) v) H (r.vote (s+1) v) := by
   obtain ⟨H, hH, hp⟩ := h.votes s v hv
@@ -183,11 +185,11 @@ theorem follow0 (h : r.Follows P) (c : r.Counted P) (q : r.Reading P) (hl : r.Re
   have hvt := h.joined t hv
   have hm : Majority P.size t (r.view P.ballot v t) (r.view P.ballot v t) X := by
     rcases Nat.lt_or_ge j t with hjt | hjt
-    · exact maj_next h c hgt (ih t (by omega) (fun i hi => hs i (by omega)) j hjt hX) hvt
+    · exact maj_next h c hgt.toOnTime (ih t (by omega) (fun i hi => hs i (by omega)) j hjt hX) hvt
     · obtain rfl : j = t := by omega
       exact found_view h c q hgt (floor_followed q fun u t' ht' => lk u t' (by omega)) hX hvt
-  exact vote_majority h q hb hv hm (fun M hM => c.one t _ _ _ hm (maj_next h c hgt (lk v _ le_rfl M hM) hvt))
-    (q.isClear _ _ fun u t' ht' M hM => c.one t _ _ _ hm (maj_next h c hgt (lk u t' (by omega) M hM) hvt))
+  exact vote_majority h q hb hv hm (fun M hM => c.one t _ _ _ hm (maj_next h c hgt.toOnTime (lk v _ le_rfl M hM) hvt))
+    (q.isClear _ _ fun u t' ht' M hM => c.one t _ _ _ hm (maj_next h c hgt.toOnTime (lk u t' (by omega) M hM) hvt))
 
 /-- In a run that was good so far, all voters have voted for every lock. -/
 theorem bind0 (h : r.Follows P) (c : r.Counted P) (q : r.Reading P) (hl : r.Resting P) (hb : Balloting P.ballot) {t : Nat}
@@ -222,7 +224,7 @@ theorem exact_vote (h : r.Follows P) (c : r.Counted P) (q : r.Reading P) (hb : B
     · exact (hg.relay w hws p hp 3 (by omega) (by omega)).union (backed_of fun x hx => hx.1)
   obtain ⟨H', hH', hpk⟩ := h.votes s w hw
   have maj : ∀ {X}, (r.outcome P).AllVoteFor s X → Majority P.size s (r.seen p s 4) (r.seen p s 4) X := fun hX =>
-    c.all s _ hg hX p hp p 4 _ _ (h.keeps s p hp 2 4 (by omega)) (backed_of le_rfl)
+    c.all s _ hg.toOnTime hX p hp p 4 _ _ (h.keeps s p hp 2 4 (by omega)) (backed_of le_rfl)
   obtain rfl := ha p hp w hws hview (fun x hx => h.keeps s p hp 2 4 (by omega) (hg.arrive x hx p hp)) (maj (Fl p)) (maj (Fl w))
     (fun C hC => Cl C fun X hX => c.one s _ _ _ hC (maj hX)) _ _ (fun X hX => maj (L p _ X hX)) (fun X hX => maj (L w _ X hX)) H hH H' hH'
   rw [hrec] at hpk
@@ -251,8 +253,8 @@ theorem safe_live (h : r.Follows P) (c : r.Counted P) (q : r.Reading P) (hb : Ba
   have conf : ∀ {t C v}, r.Good P.size t → (∀ v S, ∀ X ∈ P.binds r v t S, (r.outcome P).AllVoteFor t X) →
       (∀ C, (∀ X, (r.outcome P).AllVoteFor t X → OneChain C X) → q.clear (t+1) C) → (r.outcome P).AllVoteFor t C → v ∈ r.awake t → r.Confirms P v t C := by
     intro t C v hg hL hc hC hv
-    exact ⟨q.complete t v hv C (c.all t C hg hC v hv v 6 _ _ le_rfl (backed_of le_rfl)) (hc C fun X hX => both h c hg hC hX),
-      fun X hX => both h c hg hC (hL v _ X hX)⟩
+    exact ⟨q.complete t v hv C (c.all t C hg.toOnTime hC v hv v 6 _ _ le_rfl (backed_of le_rfl)) (hc C fun X hX => both h c hg.toOnTime hC hX),
+      fun X hX => both h c hg.toOnTime hC (hL v _ X hX)⟩
   constructor
   · intro s v C hs ⟨⟨R, hR, hC⟩, _⟩
     have key : ∀ {s s' v' C C' R'}, (r.outcome P).Settled life g s → (r.outcome P).Settled life g s' → s ≤ s' → r.Found s C →
@@ -262,7 +264,7 @@ theorem safe_live (h : r.Follows P) (c : r.Counted P) (q : r.Reading P) (hb : Ba
       have hw := awake_of h hR'
       have hm' := found_view h c q hg (Fl s' hst) ⟨v', R', hR', hC'⟩ hw
       rcases hle.lt_or_eq with hlt | rfl
-      · exact c.one s' _ _ _ (maj_next h c hg (F' hs hC s' hlt hst) hw) hm'
+      · exact c.one s' _ _ _ (maj_next h c hg.toOnTime (F' hs hC s' hlt hst) hw) hm'
       · exact c.one s _ _ _ (found_view h c q hg (Fl s hs) hC hw) hm'
     refine ⟨F s hs ⟨v, R, hR, hC⟩, fun s' hs' ht w hw => conf (gd ht) (L s' ht) (Cl s' ht) (F' hs ⟨v, R, hR, hC⟩ s' hs' ht) hw, ?_⟩
     intro s' v' C' hs' ⟨⟨R', hR', hC'⟩, _⟩
@@ -291,7 +293,7 @@ theorem exact_chain (h : r.Follows P) (c : r.Counted P) {q : r.Reading P} (p : q
 theorem all_exact (h : r.Follows P) (c : r.Counted P) {q : r.Reading P} (p : q.Plain) {s} (hs : r.Good P.size s) {C D} (hC : (r.outcome P).AllVoteFor s C)
     (hD : r.Found s D) : OneChain C D :=
   have hv := awake_of h hD.choose_spec.choose_spec.1
-  c.one s _ C D (maj_next h c hs hC hv) (found_view h c q hs (plain_floor p s) hD hv)
+  c.one s _ C D (maj_next h c hs.toOnTime hC hv) (found_view h c q hs (plain_floor p s) hD hv)
 
 theorem lock_followed (h : r.Follows P) (c : r.Counted P) {q : r.Reading P} (p : q.Plain) (hr : r.Rooted P life) (hb : Balloting P.ballot)
     {g j s : Nat} (hs : ∀ i, g ≤ i → i < s → r.Good P.size i) (hg : g + life ≤ j + 1) (hjs : j < s) (h1 : 1 ≤ life) {X}
@@ -305,7 +307,7 @@ theorem lock_followed (h : r.Follows P) (c : r.Counted P) {q : r.Reading P} (p :
   have hvt := h.joined t hv
   refine vote_majority h q hb hv ?_ (fun M hM => ?_) (p.clear _ _)
   · rcases Nat.lt_or_ge j t with hjt | hjt
-    · exact maj_next h c hgt (after t hjt le_rfl) hvt
+    · exact maj_next h c hgt.toOnTime (after t hjt le_rfl) hvt
     · obtain rfl : j = t := by omega
       exact found_view h c q hgt (plain_floor p j) (hX j le_rfl (by omega)) hvt
   · obtain ⟨i, h1, h2, h3, hw⟩ := hr v t _ M hM
@@ -344,12 +346,15 @@ theorem recoveryWorks : RecoveryWorks := by
     rcases Nat.lt_or_ge s t with hst | hst
     · obtain ⟨t, rfl⟩ : ∃ t', t = t' + 1 := ⟨t - 1, by omega⟩
       have := hs.2
-      exact maj_next h c hgt (ih t (by omega) (by omega) ⟨fun i h1 h2 => ht.1 i h1 (by omega), by omega, by omega⟩) hvt
+      exact maj_next h c hgt.toOnTime (ih t (by omega) (by omega) ⟨fun i h1 h2 => ht.1 i h1 (by omega), by omega, by omega⟩) hvt
     · obtain rfl : s = t := by omega
       exact found_view h c q hgt (plain_floor p s) hX hvt
-  exact vote_majority h q hb hv hm (fun M hM => c.one t _ _ _ hm (maj_next h c hgt (lf t ht v _ M hM) hvt)) (p.clear _ _)
+  exact vote_majority h q hb hv hm (fun M hM => c.one t _ _ _ hm (maj_next h c hgt.toOnTime (lf t ht v _ M hM) hvt)) (p.clear _ _)
 
 theorem Steady.resting {k} (hS : r.Steady P k) : r.Resting P := fun v s S X hX => (hS v s S X hX).imp_right fun ⟨j, h1, h2, _⟩ => ⟨j, h1, h2⟩
+
+theorem on {k m e : Nat} (O : (r.outcome P).Outage k life m e) {i : Nat} (h : i ≤ m) : r.OnTime P.size i :=
+  h.lt_or_eq.elim (fun h => (O.before i h).toOnTime) fun h => h ▸ O.last
 
 /-- **Every lock fits what was confirmed before an outage**, as long as voters vote for it. -/
 theorem locks_fit (h : r.Follows P) (c : r.Counted P) (q : r.Reading P) (hb : Balloting P.ballot)
@@ -370,39 +375,46 @@ theorem locks_fit (h : r.Follows P) (c : r.Counted P) (q : r.Reading P) (hb : Ba
   · refine hf s C (fun i a b => hw i a (by omega)) ?_ fun u t' ht' => ih t' (by omega) (by omega) u
     rcases Nat.lt_or_ge m j with hmj | hjm
     · rcases Nat.lt_or_ge j e with hje | hej
-      · exact ⟨m, hsm, hmj.le, by omega, O.before m le_rfl⟩
-      · exact ⟨j, hsj, le_rfl, by omega, hg j hej (by omega)⟩
-    · exact ⟨j, hsj, le_rfl, by omega, O.before j hjm⟩
+      · exact ⟨m, hsm, hmj.le, by omega, O.last⟩
+      · exact ⟨j, hsj, le_rfl, by omega, (hg j hej (by omega)).toOnTime⟩
+    · exact ⟨j, hsj, le_rfl, by omega, on O hjm⟩
   · have f := follow0 h c q (Steady.resting hS) hb (s+1) (fun i _ => O.before i (by omega))
-    exact both h c (O.before (s+1) (by omega)) (f s (by omega) hC) (f j (by omega) hj)
+    exact both h c (on O hsm) (f s (by omega) hC) (f j (by omega) hj)
 
 theorem outage_core (h : r.Follows P) (c : r.Counted P) (q : r.Reading P) (hb : Balloting P.ballot) {k : Nat} (hk : life ≤ k) (hS : r.Steady P k)
     (ha : r.Covered P k life) {m e s : Nat} {C : B} (O : (r.outcome P).Outage k life m e) (hsm : s + k + 1 ≤ m) (hC : r.Found s C) :
     (∀ s' > s, (∀ i, e ≤ i → i < s' → r.Good P.size i) → (r.outcome P).AllVoteFor s' C) ∧ (∀ t, (∀ i, e ≤ i → i < t → r.Good P.size i) → ∀ t' ≤ t + 1, ∀ w, ∀ X ∈ r.locks P w t', OneChain C X) ∧
-      ∀ w, (∀ i, m ≤ i + k → i ≤ m → w ∈ r.awake i) → ∀ s', m + 2 ≤ s' → s' ≤ e → ∃ X ∈ r.locks P w s', C ≤ X := by
+      ∀ w, (∀ i, m ≤ i + k → i ≤ m → w ∈ r.awake i) → ∀ s', m + 1 ≤ s' → s' ≤ e → ∃ X ∈ r.locks P w s', C ≤ X := by
   have h0 := O.short
-  have early : ∀ i, s < i → i ≤ m + 1 → (r.outcome P).AllVoteFor i C := fun i h1 h2 =>
+  have early : ∀ i, s < i → i ≤ m → (r.outcome P).AllVoteFor i C := fun i h1 h2 =>
     follow0 h c q (Steady.resting hS) hb i (fun i' h => O.before i' (by omega)) s h1 hC
   have fit : ∀ t, (∀ i, e ≤ i → i < t → r.Good P.size i) → (∀ i, s < i → i < t → (r.outcome P).AllVoteFor i C) → ∀ t' ≤ t + 1, ∀ x, ∀ X ∈ r.locks P x t', OneChain C X :=
     fun t hg hw => locks_fit h c q hb hk hS O (by omega) hC hg hw
-  have armed : ∀ w, (∀ i, m ≤ i + k → i ≤ m → w ∈ r.awake i) → ∀ s', m + 2 ≤ s' → s' ≤ e → (∀ i, s < i → i < s' → (r.outcome P).AllVoteFor i C) → ∃ X ∈ r.locks P w s', C ≤ X := by
+  have armed : ∀ w, (∀ i, m ≤ i + k → i ≤ m → w ∈ r.awake i) → ∀ s', m + 1 ≤ s' → s' ≤ e → (∀ i, s < i → i < s' → (r.outcome P).AllVoteFor i C) → ∃ X ∈ r.locks P w s', C ≤ X := by
     intro w hw s' h1 h2 hall
     obtain ⟨t, rfl⟩ : ∃ t, s' = t + 1 := ⟨s' - 1, by omega⟩
-    refine ha w m C ⟨by omega, fun i h3 h4 => ?_⟩ t (by omega) (by omega) (fun i a b => hall i (by omega) (by omega)) fun x t' ht' => fit (t+1) (fun i a b => by omega) hall t' (by omega) x
+    have h9 := O.binds
+    -- in slot `m + 1` it is the lock written after slot `m - 1`, and from then on the one of slot `m`
+    obtain ⟨m', h5, h6, h7, h8⟩ : ∃ m', m' ≤ m ∧ m ≤ m' + 1 ∧ m' < t ∧ t < m' + life := by
+      rcases Nat.lt_or_ge m t with h | h
+      · exact ⟨m, le_rfl, by omega, h, by omega⟩
+      · exact ⟨m - 1, by omega, by omega, by omega, by omega⟩
+    refine ha w m' C ⟨by omega, fun i h3 h4 => ?_⟩ t h7 h8 (fun i a b => hall i (by omega) (by omega)) fun x t' ht' => fit (t+1) (fun i a b => by omega) hall t' (by omega) x
+    replace h3 := h3.trans h5
     have hwi := hw i (by omega) h3
-    exact q.complete i w hwi C (c.all i C (O.before i h3) (early i (by omega) (by omega)) w hwi w 6 _ _ le_rfl (backed_of le_rfl))
+    exact q.complete i w hwi C (c.all i C (on O h3) (early i (by omega) (by omega)) w hwi w 6 _ _ le_rfl (backed_of le_rfl))
       (q.isClear _ _ fun x t' ht' => fit i (fun i' a b => by omega) (fun i' a b => early i' a (by omega)) t' (by omega) x)
   have all : ∀ s' > s, (∀ i, e ≤ i → i < s' → r.Good P.size i) → (r.outcome P).AllVoteFor s' C := by
     intro s' hs' hg
     induction s' using Nat.strong_induction_on with
     | _ s' ih =>
-    rcases Nat.lt_or_ge (m + 1) s' with hm | hm
+    rcases Nat.lt_or_ge m s' with hm | hm
     swap; · exact early s' hs' hm
     obtain ⟨t, rfl⟩ : ∃ t, s' = t + 1 := ⟨s' - 1, by omega⟩
     have ih' : ∀ i, s < i → i < t + 1 → (r.outcome P).AllVoteFor i C := fun i h1 h2 => ih i h2 h1 fun i' a b => hg i' a (by omega)
     intro w hw
     rcases Nat.lt_or_ge e (t + 1) with he | he
-    · exact vote_majority h q hb hw (maj_next h c (hg t (by omega) (by omega)) (ih' t (by omega) (by omega)) (h.joined t hw)) (fit (t+1) hg ih' (t+1) (by omega) w)
+    · exact vote_majority h q hb hw (maj_next h c (hg t (by omega) (by omega)).toOnTime (ih' t (by omega) (by omega)) (h.joined t hw)) (fit (t+1) hg ih' (t+1) (by omega) w)
         (q.isClear _ _ fun x t' ht' => fit (t+1) hg ih' t' (by omega) x)
     · obtain ⟨X, hX, hCX⟩ := armed w (O.stayed (t+1) (by omega) he w hw) _ (by omega) he ih'
       exact hCX.trans (vote_locks h q hb hw hX)
@@ -415,7 +427,7 @@ theorem outageWorks : OutageWorks := by
   have h0 := O.short
   refine ⟨fun s' hs' hg => all _ (by omega) fun i h1 h2 => hg i h1 (by omega), fun s' hs' hg w hw => ?_, fun w hw s' h1 h2 D hD => ?_⟩
   · have fit := fine s' fun i h1 h2 => hg i h1 h2.le
-    exact ⟨q.complete s' w hw C (c.all s' C (hg s' hs' le_rfl) (all s' (by omega) fun i h1 h2 => hg i h1 h2.le) w hw w 6 _ _ le_rfl (backed_of le_rfl))
+    exact ⟨q.complete s' w hw C (c.all s' C (hg s' hs' le_rfl).toOnTime (all s' (by omega) fun i h1 h2 => hg i h1 h2.le) w hw w 6 _ _ le_rfl (backed_of le_rfl))
       (q.isClear _ _ fun x t' ht' => fit t' (by omega) x), fit _ le_rfl w⟩
   obtain ⟨X, hX, hCX⟩ := armed w hw (s'+1) (by omega) (by omega)
   exact one_down h.tree (Or.inl le_rfl : OneChain X X) hCX le_rfl |>.elim (fun hc => (hD.2 X hX).elim (fun h1 => h.tree _ _ X hCX h1) fun h1 => Or.inl (hCX.trans h1))
@@ -606,7 +618,7 @@ theorem slowFair : SlowFair := by
   have hC := hall i h1 h2
   have hv := awake_of h hR
   rcases q.sound v i R _ hR hXR with hm | hf
-  · exact c.one i _ _ _ (maj_next h c hg hC hv) (c.passed i _ hg v hv hm v hv)
+  · exact c.one i _ _ _ (maj_next h c hg hC hv) (c.own i _ v hv hm)
   · rcases q.fromLock v (i+1) with h0 | ⟨u, t, ht, X, hX', h4⟩
     · exact Or.inr ((hf.trans h0.le).trans bot_le)
     · exact one_down h.tree (hu u t (by omega) X hX') le_rfl (hf.trans h4)

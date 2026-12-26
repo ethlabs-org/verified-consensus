@@ -269,7 +269,7 @@ theorem Epbs.payloadsGetIn : PayloadsGetIn := by
     intro w hw
     have hwa := h.joined (s + 1) hw
     obtain ⟨H, hH, hp⟩ := voter_head h hw
-    have hge : Q.block ≤ H := (show IsHead _ _ _ _ _ from hH).aboveMajorities _ (maj_next h c g1 all1 hwa) fun X hX => Or.inr (locks1 w X hX)
+    have hge : Q.block ≤ H := (show IsHead _ _ _ _ _ from hH).aboveMajorities _ (maj_next h c g1.toOnTime all1 hwa) fun X hX => Or.inr (locks1 w X hX)
     have hle : H ≤ Q.block := by
       rcases (show IsHead _ _ _ _ _ from hH).isOne with rfl | hX | hm
       · exact bot_le
@@ -299,9 +299,9 @@ theorem Epbs.payloadsGetIn : PayloadsGetIn := by
       rw [hX, ← hw, ← hQ']
       exact this.le
     · exact (hX.trans hw).ge
-  refine ⟨q.complete (s + 2) v hv _ (c.all (s + 2) _ g2 all2 v hv v 6 _ _ le_rfl (backed_of le_rfl)) (pl.clear _ _), fun X hX => ?_⟩
-  exact c.one (s + 2) _ _ _ (c.all (s + 2) _ g2 all2 v hv v 2 _ _ le_rfl (backed_of le_rfl))
-    (c.all (s + 2) _ g2 (L (s + 2) (settled_next (settled_next hs g1) g2) v _ X hX) v hv v 2 _ _ le_rfl (backed_of le_rfl))
+  refine ⟨q.complete (s + 2) v hv _ (c.all (s + 2) _ g2.toOnTime all2 v hv v 6 _ _ le_rfl (backed_of le_rfl)) (pl.clear _ _), fun X hX => ?_⟩
+  exact c.one (s + 2) _ _ _ (c.all (s + 2) _ g2.toOnTime all2 v hv v 2 _ _ le_rfl (backed_of le_rfl))
+    (c.all (s + 2) _ g2.toOnTime (L (s + 2) (settled_next (settled_next hs g1) g2) v _ X hX) v hv v 2 _ _ le_rfl (backed_of le_rfl))
 
 end Consensus.Layers
 end

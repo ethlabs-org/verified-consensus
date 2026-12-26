@@ -43,10 +43,10 @@ variable (r : Run V B) (P : Parts V B)
 def Found (j : Nat) (X : B) : Prop := ∃ u R, r.result u j = some R ∧ X ≤ R
 
 /-- **`X` is fair in slot `j`**: it is on one chain with every `C` for which all voters have voted
-in the slots after some `a` up to `j`, if one of these slots was good and is one of the last `k`,
+in the slots after some `a` up to `j`, if one of these slots was on time and is one of the last `k`,
 and no lock that was held up to slot `j + 1` is against `C`. -/
 def Fair (k j : Nat) (X : B) : Prop := ∀ a C, (∀ i, a < i → i ≤ j → (r.outcome P).AllVoteFor i C) →
-  (∃ i, a < i ∧ i ≤ j ∧ j < i + k ∧ r.Good P.size i) → r.Uncontested P (j + 2) C → OneChain C X
+  (∃ i, a < i ∧ i ≤ j ∧ j < i + k ∧ r.OnTime P.size i) → r.Uncontested P (j + 2) C → OneChain C X
 
 /-- **The locks that bind one vote** are on one chain. A node needs this to have a head. -/
 def Together : Prop := ∀ v s votes, ∀ X ∈ P.binds r v s votes, ∀ Y ∈ P.binds r v s votes,
@@ -124,12 +124,15 @@ variable (r : Run V B) (P : Parts V B)
 
 /-- **What counting gives on a run.** All other proofs use these facts and no numbers. -/
 structure Counted : Prop where
-  someone : ∀ s, r.Good P.size s → (r.voters s).Nonempty
+  someone : ∀ s, r.OnTime P.size s → (r.voters s).Nonempty
   /-- Two majorities in one set of votes are on one chain. -/
   one : ∀ s S (C D : B), Majority P.size s S S C → Majority P.size s S S D → OneChain C D
-  /-- In a good slot, a block that all voters support has a majority in every later view. -/
-  all : ∀ s C, r.Good P.size s → (r.outcome P).AllVoteFor s C → ∀ v ∈ r.awake s, ∀ w d E S,
+  /-- In a slot on time, a block that all voters support has a majority in every later view. -/
+  all : ∀ s C, r.OnTime P.size s → (r.outcome P).AllVoteFor s C → ∀ v ∈ r.awake s, ∀ w d E S,
     r.seen v s 2 ⊆ E → Backed S (r.seen w s d) → Majority P.size s E S C
+  /-- A majority that a node counts at the end is one in its view too. -/
+  own : ∀ s C, ∀ v ∈ r.awake s, Majority P.size s (r.seen v s 2) (r.seen v s 6) C →
+    Majority P.size s (r.view P.ballot v s) (r.view P.ballot v s) C
   /-- In a good slot, a majority that one node counts at the end is one for every voter of the next
   slot. -/
   passed : ∀ s C, r.Good P.size s → ∀ v ∈ r.awake s,

@@ -67,11 +67,16 @@ structure Follows : Prop where
 def got (v : V) (s t : Nat) : Votes V B :=
   {x | ∃ t', 4 * s ≤ t' ∧ t' ≤ t ∧ .vote s x.1 x.2 ∈ r.arrives v t'}
 
-/-- **A good slot**, from its votes to its count in the next slot. -/
-structure Good (s : Nat) : Prop where
+/-- **A slot on time.** -/
+structure OnTime (s : Nat) : Prop where
   /-- The votes of slot `s`, cast one delay into it, arrive within one delay. -/
   votes : ∀ x ∈ r.voters s, ∀ v ∈ r.awake s, ∃ t, 4 * s ≤ t ∧ t ≤ 4 * s + 2 ∧
     .vote s x (r.vote s x) ∈ r.arrives v t
+  /-- The voters outnumber the others. -/
+  majority : P.size s (r.others s) < P.size s (r.voters s)
+
+/-- **A good slot**, from its votes to its count in the next slot. -/
+structure Good (s : Nat) : Prop extends r.OnTime s where
   /-- Nodes pass on votes: what one has, all have a delay later, or two other votes of the same
   sender. -/
   relay : ∀ v ∈ r.awake s, ∀ w ∈ r.awake s, ∀ t, 4 * s + 2 ≤ t → t ≤ 4 * s + 5 →
@@ -79,12 +84,11 @@ structure Good (s : Nat) : Prop where
   /-- The proposals of slot `s + 1`, sent at its start, arrive within one delay. -/
   proposals : ∀ x ∈ r.leaders (s + 1), ∀ v ∈ r.awake s, ∃ t, 4 * (s + 1) ≤ t ∧ t ≤ 4 * (s + 1) + 1 ∧
     .proposal (s + 1) x.2 ∈ r.arrives v t
-  /-- The voters outnumber the others. -/
-  majority : P.size s (r.others s) < P.size s (r.voters s)
 
 /-- The outcome. A node confirms in the state in which it has counted the slot. -/
 def outcome : Outcome V B where
   good := r.Good
+  onTime := r.OnTime
   awake := r.awake
   voters := r.voters
   vote := r.vote

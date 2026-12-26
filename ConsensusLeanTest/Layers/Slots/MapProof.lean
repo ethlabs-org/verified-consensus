@@ -116,12 +116,13 @@ theorem joined : w.Joined := by
 /-- **A sleepy run has only good slots.** -/
 theorem sleepyGood : w.SleepyGood := by
   intro θ hθ hb ha hS hsync hcomm s hh hK
-  refine ⟨fun x hx v hv => ?_, fun v hv u hu d h2 h5 => ?_, fun x hx v hv => ?_, ?_⟩
+  refine ⟨⟨fun x hx v hv => ?_, ?_⟩, fun v hv u hu d h2 h5 => ?_, fun x hx v hv => ?_⟩
   · obtain ⟨h1, h2, h3⟩ := awake_window hv (d := 1) (by omega)
     change w.log.Held w.point v (w.ballot s x (w.vote s x)) (w.time s 2 - 1)
     rw [w.time_succ]
     exact deliver hsync (hS.casts s x hx) (voter_honest ha hh hx) (hS.fastVotes _ _ _) le_rfl
       (w.time_nonneg _ _) (h1.trans hh) h2 h3
+  rotate_left
   · suffices h : ∀ x, (∃ t ≤ w.time s d, w.log.sent v (w.ballot s x.1 x.2) t) →
         x ∈ w.seen u s (d + 1) from fun x X hx => (hS.forwards s v hv d h2 h5 x X hx).imp (h _)
       fun ⟨Y, Z, hY, hZ, hn⟩ => ⟨Y, Z, h _ hY, h _ hZ, hn⟩

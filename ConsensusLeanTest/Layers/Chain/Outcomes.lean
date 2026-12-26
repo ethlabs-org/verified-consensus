@@ -16,6 +16,7 @@ variable {V B : Type} [PartialOrder B]
 /-- **What a step owes.** -/
 structure Outcome.Refines (o o' : Outcome V B) : Prop where
   good : ∀ s, o.good s → o'.good s
+  onTime : ∀ s, o.onTime s → o'.onTime s
   awake : o.awake = o'.awake
   voters : o.voters = o'.voters
   vote : o.vote = o'.vote
@@ -54,7 +55,7 @@ theorem live (h : o.Refines o') (ho : o'.Live life g progress) :
 theorem survives (h : o.Refines o') (ho : o'.Survives k life) : o.Survives k life := by
   intro m e v s C O hs hC
   obtain ⟨h1, h2, h3⟩ := ho m e v s C ⟨fun i hi => h.good i (O.before i hi),
-    O.short, h.voters ▸ h.awake ▸ O.stayed⟩ hs
+    h.onTime m O.last, O.short, O.binds, h.voters ▸ h.awake ▸ O.stayed⟩ hs
       ((h.confirms ..).1 hC)
   exact ⟨fun s' hs' ht => h.all.1 (h1 s' hs' (h.goodFrom ht)), fun s' hs' ht w hw =>
     (h.confirms ..).2 (h2 s' hs' (h.goodFrom ht) w (h.awake ▸ hw)),
@@ -72,8 +73,9 @@ theorem guarantees (h : o.Refines o') {recovers outages : Prop}
 omit [PartialOrder B] in
 /-- Two steps make a step. -/
 theorem trans {o'' : Outcome V B} (h : o.Refines o') (h' : o'.Refines o'') : o.Refines o'' :=
-  ⟨fun s hs => h'.good s (h.good s hs), h.awake.trans h'.awake, h.voters.trans h'.voters,
-    h.vote.trans h'.vote, fun v s C => (h.confirms v s C).trans (h'.confirms v s C),
+  ⟨fun s hs => h'.good s (h.good s hs), fun s hs => h'.onTime s (h.onTime s hs),
+    h.awake.trans h'.awake, h.voters.trans h'.voters, h.vote.trans h'.vote,
+    fun v s C => (h.confirms v s C).trans (h'.confirms v s C),
     fun s p Q hs hl => h'.onlyLeader s p Q (h.good s hs) (h.onlyLeader s p Q hs hl),
     fun v s hs => h.hasHead v s (h'.hasHead v s hs)⟩
 
