@@ -131,11 +131,11 @@ theorem SlottedConfirmation.optimistic (hv : (epbsSystem ep V).Valid r) {y : V} 
     (hj : evtTime r j < 4 * r.1.ΔAC * (s : Int) + 4 * r.1.ΔAC) :
     0 < s ∧ ∃ q ∈ Reads.talliesAt r y j, q.kind = .optimistic ∧ q.slot = s ∧
       Compat.Confirms (Family.params (Reads.atCut r y j)) q x := by
-  obtain ⟨hjl, q, hq, rfl, hc⟩ := hx.read hv
+  obtain ⟨-, q, hq, rfl, hc⟩ := hx.read hv
   rcases Compat.confirms_iff.mp hc with ⟨hk, -⟩ | ⟨hk, _, _, hsel⟩
   · obtain ⟨-, -, -, -, A, hreg, -⟩ := Family.regular_event hv y hq hk
     have ht : evtTime r j = 4 * r.1.ΔAC * ((q.slot + 1 : Nat) : Int) + 2 * r.1.ΔAC :=
-      (tally_frame_retained r.2 hv y j hjl q hq).1.symm.trans (AC.regTally_iff.mp hreg).1
+      (tally_frame_retained r.2 hv y j q hq).1.symm.trans (AC.regTally_iff.mp hreg).1
     push_cast at ht
     linarith [r.1.ΔAC_pos]
   · refine ⟨?_, q, hq, hk, rfl, hc⟩
@@ -365,7 +365,7 @@ theorem supporter_in_time (hk : 4 * r.1.ΔAC * m + 3 * r.1.ΔAC ≤ evtTime r k)
   obtain ⟨u, hu, hcs⟩ := hsup c hc
   have hcs' : c.slot = m := hcs.trans hqs
   have hτ : r.2.cutTime (j + 1) < 4 * r.1.ΔAC * m + 2 * r.1.ΔAC := by
-    rw [← (tally_frame_retained r.2 hv v j hj q hq).1, ← hqs]
+    rw [← (tally_frame_retained r.2 hv v j q hq).1, ← hqs]
     exact htime
   obtain ⟨e, he, hsend, -⟩ := pool_head_admitted hv hu
   have hej := evtTime_mono hv (show e ≤ j by omega) hj
@@ -385,7 +385,7 @@ theorem supporter_in_time (hk : 4 * r.1.ΔAC * m + 3 * r.1.ΔAC ≤ evtTime r k)
   have hcut : HonestCut r v (j + 1) := ⟨hj, hv₀⟩
   obtain ⟨⟨B, hB, hBr, hBs⟩, -, hfull⟩ :=
     (optReceipts_iff _ _ _).mp (optimistic_tally_receipts r hv hq) hopt c hc
-  obtain ⟨T, hT, rfl⟩ := (tally_frame_retained r.2 hv v j hj q hq).2 hB
+  obtain ⟨T, hT, rfl⟩ := (tally_frame_retained r.2 hv v j q hq).2 hB
   have hTH := honestBlocks_of_cut hv hcut hT
   have hTr : T.root = c.target.root := hBr
   have hD : max (r.2.cutTime (j + 1)) (4 * r.1.ΔAC * m + r.1.ΔAC) + r.1.ΔAC < t := by

@@ -191,7 +191,7 @@ theorem voter_view_supports_cast_in_frame (hv : (epbsSystem ep V).Valid r)
   have hsl : (params (Reads.atCut r v₂ i₂)).slot q₂.time = a.slot + 1 := by omega
   have hts := (ProtocolBlocks.ts_le_iff_le_slot (params (Reads.atCut r v₂ i₂))
     (show 0 ≤ q₂.time by
-      rw [(tally_frame_retained r.2 hv v₂ i₂ hl₂ q₂ hq₂).1]
+      rw [(tally_frame_retained r.2 hv v₂ i₂ q₂ hq₂).1]
       exact (evtTime_bounds hv hl₂).1) ((a.slot + 1 : Nat) : Int)).mpr (by rw [hsl])
   change 4 * r.1.ΔAC * ((a.slot + 1 : Nat) : Int) ≤ q₂.time at hts
   have hrs := restart_le_of_joined hv hnr₂ hWr hjoin

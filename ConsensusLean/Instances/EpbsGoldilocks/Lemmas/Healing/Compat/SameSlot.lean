@@ -114,7 +114,7 @@ theorem runExtends_of_tally (hv : (epbsSystem ep V).Valid r) {v : V} {i : Nat}
     {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r v i) {x y : Node}
     (h : Extends q.frame x y) : RunExtends r x y := by
   have hv' : r.2.ExecutionValid := hv
-  obtain ⟨-, htree⟩ := tally_frame_retained r.2 hv' v i hi q hq
+  obtain ⟨-, htree⟩ := tally_frame_retained r.2 hv' v i q hq
   have hsub := store_subset_honestBlocks hv (Nat.succ_le_of_lt hi) hvi
   have hreach := (AC.nodeChain_iff.mp (Family.nodeChain_atCut r v (i + 1))).1
   have hG := (Goldilocks.Store.accepted_tree _ _ _ _ hreach).2.2.1
@@ -218,7 +218,7 @@ theorem tallyRead_timing (hv : (epbsSystem ep V).Valid r) {v : V} {i : Nat}
       evtTime r i = 4 * r.1.ΔAC * q.slot + 6 * r.1.ΔAC ∧ ReadPooled r v i q) ∧
     (q.kind = .optimistic →
       4 * r.1.ΔAC * q.slot ≤ evtTime r i ∧ evtTime r i < 4 * r.1.ΔAC * q.slot + 2 * r.1.ΔAC) := by
-  have hqt : q.time = evtTime r i := (tally_frame_retained r.2 hv v i hi q hq).1
+  have hqt : q.time = evtTime r i := (tally_frame_retained r.2 hv v i q hq).1
   refine ⟨fun hk => ?_, fun hk => ?_⟩
   · obtain ⟨-, -, -, -, A, hReg, -, hPool, -, -⟩ := Family.regular_event hv v hq hk
     obtain ⟨htime, -, -, hSupport, hHeld, -⟩ := AC.regTally_iff.mp hReg

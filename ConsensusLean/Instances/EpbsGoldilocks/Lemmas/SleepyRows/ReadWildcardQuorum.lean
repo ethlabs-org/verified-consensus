@@ -69,7 +69,7 @@ theorem optimistic_supporter_atCut {ep : EpbsParams} {V : Type}
   have hxe := runExtends_of_tally hv hj hpost hq he
   obtain ⟨⟨B, hB, hBr, hBs, hBp⟩, ⟨C, w, hC, hCr⟩, hfull⟩ :=
     (optReceipts_iff _ _ _).mp (optimistic_tally_receipts r hv hq) hkind a ha
-  obtain ⟨Y, hY, rfl⟩ := (tally_frame_retained r.2 hv y j hj q hq).2 hB
+  obtain ⟨Y, hY, rfl⟩ := (tally_frame_retained r.2 hv y j q hq).2 hB
   have hYL := held_atCut_mono y hjk hY
   obtain ⟨X, ⟨hX, hFX⟩, hXr⟩ := hx
   have hr := (AC.nodeChain_iff.mp (Family.nodeChain_atCut r y k)).1

@@ -195,7 +195,7 @@ theorem admission_of_counted (hv : (epbsSystem ep V).Valid r)
   have hi : ja < r.2.events.length := emittedAt_lt_length hv ha
   have hvh : r.2.point.HonestAt (r.2.key a.signer) (r.2.cutTime (ja + 1)) := by
     obtain ⟨q₀, hq₀, -, hhon⟩ := emittedAt_iff.mp ha
-    exact (tally_frame_retained r.2 (show r.2.ExecutionValid from hv) _ ja hi q₀ hq₀).1 ▸ hhon
+    exact (tally_frame_retained r.2 (show r.2.ExecutionValid from hv) _ ja q₀ hq₀).1 ▸ hhon
   obtain ⟨P, j, u, hP, hs, hyj, hjT, hav, hu⟩ := admission_of_ready hv hSS (Nat.succ_le_of_lt hi)
     hvh (full_source_evidence hv hnc hB ha (runExtends_trans hBx hxa))
   exact ⟨P, _, j, u, hP, hs, hyj, hjT, hav, hu⟩

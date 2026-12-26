@@ -125,7 +125,7 @@ theorem deadlineOldTree_sleepy (mem : SleepyDeadlineFamily ep V DeadlineCastMem)
   · -- a slot-`k + 1` block above `X` is the proposal, whose parent the proposer held
     intro C hC hCs hXC
     have hCB := slot_succ_tree_unique r hv hk hB hq hh (ht ▸ hBP.2) C hC hCs
-    obtain ⟨C₀, -, rfl⟩ := (tally_frame_retained r.2 hv y j hjl q hq).2 hC
+    obtain ⟨C₀, -, rfl⟩ := (tally_frame_retained r.2 hv y j q hq).2 hC
     rw [eraseBlock_idem] at hCB
     subst hCB
     rcases (Goldilocks.Anc.mono hQH hXC).cases_tail with hXB | ⟨Y, hXY, hYB⟩

@@ -365,7 +365,7 @@ private theorem regular_holds_early (hv : (epbsSystem ep V).Valid r) {g b : Time
   obtain ⟨-, hjoin, hheld, _⟩ := AC.regTally_iff.mp hReg
   have ht := ((tallyRead_timing hv hj hq).1 hk).1
   have hslot : (Family.params (Reads.atCut r y j)).slot q.time = q.slot + 1 := by
-    rw [(tally_frame_retained r.2 hv y j hj q hq).1]
+    rw [(tally_frame_retained r.2 hv y j q hq).1]
     refine ProtocolBlocks.slot_of_mem _ (q.slot + 1) ?_ ?_
     · change 4 * r.1.ΔAC * ((q.slot + 1 : Nat) : Int) ≤ evtTime r j
       push_cast
@@ -1641,12 +1641,12 @@ theorem compatible_of_tally_at_cast (sleepy : SleepyFrom r st)
   have hv := sleepy.clean.1
   have hQ := List.mem_of_getElem? hQi
   have hq := List.mem_of_getElem? hqi
-  obtain ⟨⟨-, hj, -⟩, htime, -⟩ := head_cast_sends hv hQ hQa
+  obtain ⟨-, htime, -⟩ := head_cast_sends hv hQ hQa
   obtain rfl := emitted_signer_key hv hQ hQa
   have ha : EmittedAt r a j := emittedAt_iff.mpr ⟨Q, hQ, hQa, htime ▸ hy⟩
   rcases Compat.confirms_iff.mp hz with ⟨hk, hreg⟩ | ⟨hk, -⟩
   · exact compatible_of_regular_at_cast sleepy service votes hx hq hk hy hreg ha hs
-  · have hqt : q.time = evtTime r j := (tally_frame_retained r.2 hv _ j hj q hq).1
+  · have hqt : q.time = evtTime r j := (tally_frame_retained r.2 hv _ j q hq).1
     have hqs := (AC.optTally_iff.mp (Family.optimistic_event hv _ hq hk)).1
     rw [hqt, htime, (cast_times hv hQ hQa (by omega)).1] at hqs
     exact compatible_of_optimistic_before_cast sleepy votes hx hq hk (hqs ▸ hs) hy hz ha le_rfl

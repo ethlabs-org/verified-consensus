@@ -382,7 +382,7 @@ theorem deadline_prefix_of_drained [Nonempty V] (hv : (epbsSystem ep V).Valid r)
       rw [show L.node.fg = (Reads.atCut r w i).node.fg from proposalRead_fg_eq_atCut r w i k]
       rfl
     · right
-      have hlocks := Family.locks_proposalRead r hv rfl he
+      have hlocks := Family.locks_proposalRead r hv (v := w) (i := i) (s := k) rfl
       have hL : l ∈ Aₚ.locks := hlocks.symm ▸ hl
       have hsl := (AC.lockSlot_iff.mp (Family.lockSlot_proposalRead r hv rfl he).1).2 l hL
       have hExp : spₚ.slot p.time ≤ l.expiry := htp.symm ▸ hexp
@@ -448,7 +448,7 @@ theorem deadline_prefix_of_drained [Nonempty V] (hv : (epbsSystem ep V).Valid r)
         _ hapl hq hh hs hy hz hCS hapq
       rw [hQk]
       change l ∈ Aₚ.locks
-      exact (Family.locks_proposalRead r hv rfl he).symm ▸ hl
+      exact (Family.locks_proposalRead r hv rfl).symm ▸ hl
   exact deadline_prefix_of_cover hFrame.coherent.1 S E hS hE hCount
     (deadline_prefix_domain hA hqd hFrame hBound hQu hQV hLine hReady)
 

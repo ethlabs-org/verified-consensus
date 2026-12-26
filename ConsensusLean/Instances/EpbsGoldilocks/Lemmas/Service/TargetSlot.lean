@@ -99,7 +99,7 @@ private theorem emitted_target_slot (hv : (epbsSystem ep V).Valid r) {a : HeadVo
   obtain ⟨ev, hev, -⟩ := cast_event r hv hq hqa
   have hj : j < r.2.events.length := (List.getElem?_eq_some_iff.mp hev).1
   have hend : evtTime r j < 4 * r.1.ΔAC * (a.slot + 1 : Nat) := by push_cast; linarith
-  obtain ⟨hqt, hsub⟩ := tally_frame_retained r.2 hv v j hj q hq
+  obtain ⟨hqt, hsub⟩ := tally_frame_retained r.2 hv v j q hq
   obtain ⟨A, -, -, -, hs, -, -, -, -, -, -, -, -, ⟨self, e, he, hm⟩, -, -, -, -, -, hlocks, -⟩ :=
     walkInput_of_head_cast_locks_own hv hq hqa (hqt ▸ hhon)
   have hcut (i) (hi : i ≤ j + 1) := AC.lockSlot_iff.mp (Family.lockSlot_atCut r hv v
@@ -138,7 +138,7 @@ private theorem emitted_target_slot (hv : (epbsSystem ep V).Valid r) {a : HeadVo
     · obtain ⟨h₁, h₂⟩ := (hcut j j.le_succ).2 l₀ hl₀
       exact ⟨hls ▸ h₁, down hx (erased.mp (AC.refinedBelow_iff.mpr fun hp =>
         (h₂ hp).imp fun X hX => ⟨Family.fg_blocks_mono hv v j.le_succ hX.1, hX.2⟩))⟩
-    · obtain ⟨hqt', hsub'⟩ := tally_frame_retained r.2 hv v j hj q' hq'
+    · obtain ⟨hqt', hsub'⟩ := tally_frame_retained r.2 hv v j q' hq'
       obtain ⟨hreg, hopt⟩ := tallyRead_timing hv hj hq'
       have hle : 4 * r.1.ΔAC * (q'.slot : Int) ≤ evtTime r j := by
         rcases Compat.confirms_iff.mp hc with ⟨hk, -⟩ | ⟨hk, -⟩

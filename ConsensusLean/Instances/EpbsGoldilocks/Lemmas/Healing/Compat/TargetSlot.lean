@@ -401,7 +401,7 @@ theorem honestTargetSlot_of_run (hv : (epbsSystem ep V).Valid r)
   obtain ⟨ev, hev, -⟩ := cast_event r hv hq hqe
   have hj : j < r.2.events.length := (List.getElem?_eq_some_iff.mp hev).1
   have hv' : r.2.ExecutionValid := hv
-  have hqt := (tally_frame_retained r.2 hv' _ j hj q hq).1
+  have hqt := (tally_frame_retained r.2 hv' _ j q hq).1
   by_cases hres : ∃ t, r.2.events[j]? = some (.restart (r.2.key a.signer) t)
   · obtain ⟨t, he⟩ := hres
     obtain ⟨-, hn⟩ := Compat.atCut_succ_restart he

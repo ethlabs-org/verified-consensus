@@ -290,7 +290,7 @@ theorem slotStart_le_of_writtenBy (hv : (epbsSystem ep V).Valid r) {l : Lock} {n
     slotStart r l.slot ≤ evtTime r k := by
   obtain ⟨-, hkl, -, hq, hqs, -, hc, -⟩ := writtenBy_iff.mp hw
   have hqt : q.time = evtTime r k :=
-    (tally_frame_retained r.2 (show r.2.ExecutionValid from hv) v k hkl q hq).1
+    (tally_frame_retained r.2 (show r.2.ExecutionValid from hv) v k q hq).1
   rw [← hqs]
   rcases Compat.confirms_iff.mp hc with ⟨hr, _⟩ | ⟨ho, _⟩
   · obtain ⟨_, _, _, -, A, hA, _⟩ := Family.regular_event hv v hq hr
@@ -493,7 +493,7 @@ private theorem emitted_cast_witness (hh : CleanRun r) {i : Nat}
   have hv := hh.1
   have hi := emittedAt_lt_length hv ha
   obtain ⟨q, hq, hqa, hHon⟩ := emittedAt_iff.mp ha
-  obtain ⟨ht, hKeep⟩ := tally_frame_retained r.2 (show r.2.ExecutionValid from hv) _ i hi q hq
+  obtain ⟨ht, hKeep⟩ := tally_frame_retained r.2 (show r.2.ExecutionValid from hv) _ i q hq
   have hHon' : r.2.point.HonestAt (r.2.key a.signer) (evtTime r i) := by
     change r.2.point.HonestAt _ (r.2.cutTime (i + 1))
     exact ht ▸ hHon

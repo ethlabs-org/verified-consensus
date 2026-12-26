@@ -253,7 +253,7 @@ theorem olderEvent_cover_of_sleepy {i s : Nat} {C : Beacon (Fintype.card V)}
         obtain ⟨q, hq, -, -, -, -, hs', -, hc, -⟩ := optimistic_quorum_at_call hv he hℓ hu hsel
         exact ⟨q, hq, (hs'.trans hts.symm) ▸ hc⟩
     obtain ⟨q, hq, B, hB, -, hBr, hstatus⟩ := candidate
-    obtain ⟨D, hD, rfl⟩ := (tally_frame_retained r.2 hv y j hjl q hq).2 hB
+    obtain ⟨D, hD, rfl⟩ := (tally_frame_retained r.2 hv y j q hq).2 hB
     have hDr : D.root = x.root := hBr
     have hDs := hx.block_slot_le hrun hsvc hσ' hy (honestBlocks_of_cut hv hjc hD) hBr
     refine early_block_in_frame hC hs hjc htime hD hDr (hDs.trans ht)

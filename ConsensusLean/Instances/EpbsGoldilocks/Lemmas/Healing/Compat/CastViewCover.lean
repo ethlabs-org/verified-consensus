@@ -138,9 +138,9 @@ theorem statusCoverLater_of_prior (hv : (epbsSystem ep V).Valid r)
   obtain ⟨q₀, hq₀, hq₀e, hhon⟩ := emittedAt_iff.mp hc
   obtain ⟨ev, hev, -⟩ := cast_event r hv hq hqe
   have hi : j < r.2.events.length := (List.getElem?_eq_some_iff.mp hev).1
-  have hqt := (tally_frame_retained r.2 hv' _ j hi q hq).1
+  have hqt := (tally_frame_retained r.2 hv' _ j q hq).1
   have hvj : r.2.point.HonestAt (r.2.key c.signer) (r.2.cutTime (j + 1)) :=
-    (tally_frame_retained r.2 hv' _ j hi q₀ hq₀).1 ▸ hhon
+    (tally_frame_retained r.2 hv' _ j q₀ hq₀).1 ▸ hhon
   obtain ⟨A, hk, hslot, -, -, -, hWI, -⟩ := walkInput_of_head_cast r hv hq hqe
   obtain ⟨q', hq', -, hq's, -⟩ := walk_head_fields A q.frame q.time
   rw [hWI] at hq'

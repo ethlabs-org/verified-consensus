@@ -41,7 +41,7 @@ theorem highHeldLock_slot_floor (hv : (epbsSystem ep V).Valid r)
   have hj : j < r.2.events.length := hjn.trans_le hn
   have hvj : r.2.point.HonestAt v (r.2.cutTime (j + 1)) :=
     fun hf => hvn (r.2.point.faultyAt_mono (cutTime_le hv (by omega) hn) hf)
-  obtain ⟨hqt, hRet⟩ := tally_frame_retained r.2 (show r.2.ExecutionValid from hv) v j hj q hq
+  obtain ⟨hqt, hRet⟩ := tally_frame_retained r.2 (show r.2.ExecutionValid from hv) v j q hq
   have hc : Compat.Confirms (Family.params (Reads.atCut r v j)) q x := hx
   have hxB : ∃ B ∈ q.frame.tree, B.root = x.root := by
     rcases Compat.confirms_iff.mp hc with ⟨-, h⟩ | ⟨-, _, _, h⟩
@@ -112,7 +112,7 @@ theorem boundedHighSource_of_sibling_at_cast (hv : (epbsSystem ep V).Valid r)
     HighSourceLock r σ H l₀ j ∧ j ≤ r.2.events.length ∧ r.2.cutTime j ≤ z := by
   obtain ⟨q, hq, -, hHon⟩ := emittedAt_iff.mp hc
   have hj := emittedAt_lt_length hv hc
-  have hqt := (tally_frame_retained r.2 (show r.2.ExecutionValid from hv) _ j hj q hq).1
+  have hqt := (tally_frame_retained r.2 (show r.2.ExecutionValid from hv) _ j q hq).1
   have hle := cutTime_le hv (Nat.le_succ j) hj
   have hvj : r.2.point.HonestAt (r.2.key c.signer) (r.2.cutTime j) :=
     fun hf => (hqt ▸ hHon) (r.2.point.faultyAt_mono hle hf)
@@ -134,7 +134,7 @@ theorem statusCutSourceBy_resetHigh (hv : (epbsSystem ep V).Valid r)
   have hLhigh := (highSourceLock_iff.mp hL.1).2
   have hj := emittedAt_lt_length hv hc
   obtain ⟨q, hq, -, hHon⟩ := emittedAt_iff.mp hc
-  have hqt := (tally_frame_retained r.2 (show r.2.ExecutionValid from hv) _ j hj q hq).1
+  have hqt := (tally_frame_retained r.2 (show r.2.ExecutionValid from hv) _ j q hq).1
   have hvj : r.2.point.HonestAt (r.2.key c.signer) (r.2.cutTime (j + 1)) := hqt ▸ hHon
   have hvpre : r.2.point.HonestAt (r.2.key c.signer) (r.2.cutTime j) :=
     fun hf => hvj (r.2.point.faultyAt_mono (cutTime_le hv (Nat.le_succ j) hj) hf)
@@ -247,7 +247,7 @@ theorem statusLockNoSplit_of_sources_by_comp (hv : (epbsSystem ep V).Valid r)
       (∃ X ∈ Φ.tree, X.root = l₀.target.root)
   · obtain ⟨hmem, hLroot, h₀root⟩ := hLocal
     obtain ⟨q, hq, -, hHon⟩ := emittedAt_iff.mp hc
-    have hqt := (tally_frame_retained r.2 (show r.2.ExecutionValid from hv) _ j hi q hq).1
+    have hqt := (tally_frame_retained r.2 (show r.2.ExecutionValid from hv) _ j q hq).1
     have hvj : r.2.point.HonestAt (r.2.key c.signer) (r.2.cutTime j) :=
       fun hf => (hqt ▸ hHon) (r.2.point.faultyAt_mono (cutTime_le hv (Nat.le_succ j) hi) hf)
     have hnode := AC.nodeChain_iff.mp (Family.nodeChain_atCut r (r.2.key c.signer) j)
