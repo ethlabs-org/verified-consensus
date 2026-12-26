@@ -174,6 +174,7 @@ public import ConsensusLeanTest.Layers.Chain.Obligations
 public import ConsensusLeanTest.Layers.Chain.Outcomes
 public import ConsensusLeanTest.Layers.Chain.Problem
 public import ConsensusLeanTest.Layers.Chain.ProblemGlue
+public import ConsensusLeanTest.Layers.Chain.Reading
 public import ConsensusLeanTest.Layers.Chain.Run
 public import ConsensusLeanTest.Layers.Chain.Votes
 public import ConsensusLeanTest.Layers.Chain.Weight
