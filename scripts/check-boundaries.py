@@ -74,6 +74,11 @@ check-decls exemptions: a module with a `Proofs` component must be under
 `[checks].readback_paths` (the statement and spec files, whose commits review-boundary.sh requires to carry a
   `Fidelity read-back: PASS` line) is a non-empty list of trusted_paths entries, each naming a file or directory or the root file X.lean of a
   directory X.
+Claim files (`[checks].claims_prefix`, `claims_exempt`, optional): every module under the prefix whose file
+  `trusted_paths` covers (a claim file), except the exempt ones, imports only project modules whose files
+  `trusted_paths` covers (FAIL[claims]). The imported files are claim files or trusted themselves, so direct imports
+  suffice. Fails as config: a prefix with no claim file, and an exempt module that is no claim file or needs no
+  exemption.
 Protected surface (the inventory's 6th column; check.sh step 4's instance snapshots): every module of a default
   lib whose file `trusted_paths` covers and whose layer is not trusted. Every module of a `protected` layer must
   be in it, and none of a trusted layer.
@@ -94,7 +99,7 @@ Independence: each `[[independence]]` entry selects root modules (`surfaces`: th
   ePBS.
 Failure tags: FAIL[config] FAIL[layer] FAIL[milestone] FAIL[import] FAIL[entry] FAIL[umbrella]
   FAIL[import-all] FAIL[root] FAIL[root-import] FAIL[aggregate] FAIL[init] FAIL[base] FAIL[fixture]
-  FAIL[expose] FAIL[separate] FAIL[independence].
+  FAIL[expose] FAIL[separate] FAIL[independence] FAIL[claims].
 """
 import argparse, json, re, shutil, subprocess, sys, tempfile, tomllib
 from pathlib import Path
@@ -106,6 +111,7 @@ TOP_KEYS = REQUIRED_KEYS | {"exception", "tool_libs", "independence", "reuse"}
 CHECKS_KEYS = {"proofs_component_prefixes", "noconst_exempt", "theorems_mode", "review_axioms_module", "review_root",
                "challenge_module", "solution_module", "statements_module", "milestone_statements_modules",
                "extra_build_targets", "trusted_paths", "readback_paths", "protected_surfaces",
+               "claims_prefix", "claims_exempt",
                "canary_module", "canary_proof_edit", "canary_statement_edit", "doc_name_files", "name_index_module"}
 LIB_KEYS = {"name", "default", "test_driver", "root_lists_all", "separate"}
 LAYER_KEYS = {"name", "prefixes", "allow", "trusted", "protected", "surface", "sorry", "expose", "may_import_roots",
@@ -829,6 +835,23 @@ def check(tree, cfg_path, lakefile, parse=deps_json, inventory_out=None, graph_o
             for i in direct[m]:
                 if i in owner and i not in path:
                     path[i] = path[m] + [i]; todo.append(i)
+    if (prefix := cfg.get("checks", {}).get("claims_prefix")):  # claim files import only listed files
+        exempt = cfg["checks"].get("claims_exempt", [])
+        rel = {m: path_of[m].relative_to(tree).as_posix() for m in owner}
+        listed = {m for m, f in rel.items() if any(f == t or f.startswith(t + "/") for t in trusted_paths)}
+        claims = {m for m in listed if under(m, prefix)}
+        loose = {m: [i for i in direct[m] if i in owner and i not in listed] for m in sorted(claims)}
+        if not claims:
+            fails.append(f"FAIL[config] claims_prefix {prefix}: trusted_paths covers no module under it")
+        for m in exempt:
+            if m not in claims:
+                fails.append(f"FAIL[config] claims_exempt {m}: not a module under {prefix} that trusted_paths covers")
+            elif not loose[m]:
+                fails.append(f"FAIL[config] claims_exempt {m}: imports only files of trusted_paths: remove it")
+        for m, bad in loose.items():
+            for i in bad if m not in exempt else []:
+                fails.append(f"FAIL[claims] {m} imports {i}, whose file {rel[i]} is not in trusted_paths (list it, or "
+                             "import only the file that states the claim)")
     public, grew = {init}, True  # the init chain: modules reaching init_module through public imports
     while grew:
         grew = False

@@ -1745,6 +1745,21 @@ trusted_paths = ["ConsensusLean/Init.lean",
                   "ConsensusLeanTest/Layers/Chain/LockRule.lean",
                   "ConsensusLeanTest/Layers/Chain/Votes.lean",
                   "ConsensusLeanTest/Layers/Combined/Today.lean",
+                  "ConsensusLeanTest/Layers/Chain/Combine.lean",
+                  "ConsensusLeanTest/Layers/Chain/Guide.lean",
+                  "ConsensusLeanTest/Layers/Chain/Held.lean",
+                  "ConsensusLeanTest/Layers/Chain/Move.lean",
+                  "ConsensusLeanTest/Layers/Chain/Run.lean",
+                  "ConsensusLeanTest/Layers/Combined/TodayLocks.lean",
+                  "ConsensusLeanTest/Layers/FastLocks/AddsUp.lean",
+                  "ConsensusLeanTest/Layers/FastLocks/Rule.lean",
+                  "ConsensusLeanTest/Layers/Finality/Gadget.lean",
+                  "ConsensusLeanTest/Layers/Finality/Level.lean",
+                  "ConsensusLeanTest/Layers/Framed/Level.lean",
+                  "ConsensusLeanTest/Layers/Framed/Rule.lean",
+                  "ConsensusLeanTest/Layers/GiveUp/Rule.lean",
+                  "ConsensusLeanTest/Layers/Paper/Core.lean",
+                  "ConsensusLeanTest/Layers/TwoProposers/Ballot.lean",
                   "ConsensusLeanTest/Layers/Simplex/Level.lean",
                   "ConsensusLeanTest/Layers/LongestChain/Level.lean"]
 # The statement and spec files: the trusted_paths entries whose content defines what is proved. Every commit that
@@ -1780,8 +1795,28 @@ readback_paths = ["ConsensusLean/Spec.lean",
                   "ConsensusLeanTest/Layers/Chain/LockRule.lean",
                   "ConsensusLeanTest/Layers/Chain/Votes.lean",
                   "ConsensusLeanTest/Layers/Combined/Today.lean",
+                  "ConsensusLeanTest/Layers/Chain/Combine.lean",
+                  "ConsensusLeanTest/Layers/Chain/Guide.lean",
+                  "ConsensusLeanTest/Layers/Chain/Held.lean",
+                  "ConsensusLeanTest/Layers/Chain/Move.lean",
+                  "ConsensusLeanTest/Layers/Chain/Run.lean",
+                  "ConsensusLeanTest/Layers/Combined/TodayLocks.lean",
+                  "ConsensusLeanTest/Layers/FastLocks/AddsUp.lean",
+                  "ConsensusLeanTest/Layers/FastLocks/Rule.lean",
+                  "ConsensusLeanTest/Layers/Finality/Gadget.lean",
+                  "ConsensusLeanTest/Layers/Finality/Level.lean",
+                  "ConsensusLeanTest/Layers/Framed/Level.lean",
+                  "ConsensusLeanTest/Layers/Framed/Rule.lean",
+                  "ConsensusLeanTest/Layers/GiveUp/Rule.lean",
+                  "ConsensusLeanTest/Layers/Paper/Core.lean",
+                  "ConsensusLeanTest/Layers/TwoProposers/Ballot.lean",
                   "ConsensusLeanTest/Layers/Simplex/Level.lean",
                   "ConsensusLeanTest/Layers/LongestChain/Level.lean"]
+# The claim files of the layered model: a module under `claims_prefix` whose file trusted_paths covers imports only
+# project files that trusted_paths covers, so a claim cannot change its meaning through a file outside the list
+# (check-boundaries.py). `claims_exempt`: such modules that import proofs on purpose. Members proves its statements.
+claims_prefix = "ConsensusLeanTest.Layers"
+claims_exempt = ["ConsensusLeanTest.Layers.Members"]
 
 [[exception]]
 from = ["ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.ProposerNodeFloorGuard"]

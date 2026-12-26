@@ -3732,3 +3732,70 @@ modules = ["Fx.Main"]
 exclude = ["Fx.Dyn"]
 
 [checks]'''], ['''"Main", "Sol"]''', '''"Main", "Sol", "Growing", "Dyn"]''']]
+
+# Claim files (`claims_prefix`): a listed module under the prefix imports only project files that trusted_paths lists.
+
+# Passes: the claim and the rule that it imports are both listed.
+[ClaimsClosed]
+files."FxTest/Claims/A.lean" = "module\n\npublic import Fx.Spec.A\npublic import FxTest.Rule\n\ndef claim : Prop := rule\n"
+files."FxTest/Rule.lean" = "module\n\npublic import Fx.Init\n\ndef rule : Prop := True\n"
+edit."FxTest.lean" = [['public import FxTest.T', "public import FxTest.T\npublic import FxTest.Claims.A\npublic import FxTest.Rule"]]
+edit."boundaries.toml" = [['"Fx/Spec", "Fx/Statements"]', '''"Fx/Spec", "Fx/Statements", "FxTest/Claims/A.lean", "FxTest/Rule.lean"]
+claims_prefix = "FxTest.Claims"''']]
+
+# The rule is not listed: a change of it would change the claim unseen.
+[ClaimsLoose]
+expect = "FAIL[claims] FxTest.Claims.A imports FxTest.Rule, whose file FxTest/Rule.lean is not in trusted_paths"
+files."FxTest/Claims/A.lean" = "module\n\npublic import Fx.Spec.A\npublic import FxTest.Rule\n\ndef claim : Prop := rule\n"
+files."FxTest/Rule.lean" = "module\n\npublic import Fx.Init\n\ndef rule : Prop := True\n"
+edit."FxTest.lean" = [['public import FxTest.T', "public import FxTest.T\npublic import FxTest.Claims.A\npublic import FxTest.Rule"]]
+edit."boundaries.toml" = [['"Fx/Spec", "Fx/Statements"]', '''"Fx/Spec", "Fx/Statements", "FxTest/Claims/A.lean"]
+claims_prefix = "FxTest.Claims"''']]
+
+# No listed module under the prefix: the check would check nothing.
+[ClaimsUnlisted]
+expect = "FAIL[config] claims_prefix FxTest.Claims: trusted_paths covers no module under it"
+files."FxTest/Claims/A.lean" = "module\n\npublic import Fx.Spec.A\npublic import FxTest.Rule\n\ndef claim : Prop := rule\n"
+files."FxTest/Rule.lean" = "module\n\npublic import Fx.Init\n\ndef rule : Prop := True\n"
+edit."FxTest.lean" = [['public import FxTest.T', "public import FxTest.T\npublic import FxTest.Claims.A\npublic import FxTest.Rule"]]
+edit."boundaries.toml" = [['"Fx/Spec", "Fx/Statements"]', '''"Fx/Spec", "Fx/Statements", "FxTest/Rule.lean"]
+claims_prefix = "FxTest.Claims"''']]
+
+# Passes: ClaimsLoose with the module exempt.
+[ClaimsExempt]
+files."FxTest/Claims/A.lean" = "module\n\npublic import Fx.Spec.A\npublic import FxTest.Rule\n\ndef claim : Prop := rule\n"
+files."FxTest/Rule.lean" = "module\n\npublic import Fx.Init\n\ndef rule : Prop := True\n"
+edit."FxTest.lean" = [['public import FxTest.T', "public import FxTest.T\npublic import FxTest.Claims.A\npublic import FxTest.Rule"]]
+edit."boundaries.toml" = [['"Fx/Spec", "Fx/Statements"]', '''"Fx/Spec", "Fx/Statements", "FxTest/Claims/A.lean"]
+claims_prefix = "FxTest.Claims"
+claims_exempt = ["FxTest.Claims.A"]''']]
+
+# An exemption of another module does not help.
+[ClaimsExemptOther]
+expect = "FAIL[claims] FxTest.Claims.A imports FxTest.Rule"
+files."FxTest/Claims/A.lean" = "module\n\npublic import Fx.Spec.A\npublic import FxTest.Rule\n\ndef claim : Prop := rule\n"
+files."FxTest/Rule.lean" = "module\n\npublic import Fx.Init\n\ndef rule : Prop := True\n"
+edit."FxTest.lean" = [['public import FxTest.T', "public import FxTest.T\npublic import FxTest.Claims.A\npublic import FxTest.Rule"]]
+edit."boundaries.toml" = [['"Fx/Spec", "Fx/Statements"]', '''"Fx/Spec", "Fx/Statements", "FxTest/Claims/A.lean"]
+claims_prefix = "FxTest.Claims"
+claims_exempt = ["FxTest.T"]''']]
+
+# An exempt module must be a claim file.
+[ClaimsExemptNoClaim]
+expect = "FAIL[config] claims_exempt FxTest.T: not a module under FxTest.Claims that trusted_paths covers"
+files."FxTest/Claims/A.lean" = "module\n\npublic import Fx.Spec.A\npublic import FxTest.Rule\n\ndef claim : Prop := rule\n"
+files."FxTest/Rule.lean" = "module\n\npublic import Fx.Init\n\ndef rule : Prop := True\n"
+edit."FxTest.lean" = [['public import FxTest.T', "public import FxTest.T\npublic import FxTest.Claims.A\npublic import FxTest.Rule"]]
+edit."boundaries.toml" = [['"Fx/Spec", "Fx/Statements"]', '''"Fx/Spec", "Fx/Statements", "FxTest/Claims/A.lean", "FxTest/Rule.lean"]
+claims_prefix = "FxTest.Claims"
+claims_exempt = ["FxTest.T"]''']]
+
+# An exemption that is not needed is stale.
+[ClaimsExemptUnused]
+expect = "FAIL[config] claims_exempt FxTest.Claims.A: imports only files of trusted_paths: remove it"
+files."FxTest/Claims/A.lean" = "module\n\npublic import Fx.Spec.A\npublic import FxTest.Rule\n\ndef claim : Prop := rule\n"
+files."FxTest/Rule.lean" = "module\n\npublic import Fx.Init\n\ndef rule : Prop := True\n"
+edit."FxTest.lean" = [['public import FxTest.T', "public import FxTest.T\npublic import FxTest.Claims.A\npublic import FxTest.Rule"]]
+edit."boundaries.toml" = [['"Fx/Spec", "Fx/Statements"]', '''"Fx/Spec", "Fx/Statements", "FxTest/Claims/A.lean", "FxTest/Rule.lean"]
+claims_prefix = "FxTest.Claims"
+claims_exempt = ["FxTest.Claims.A"]''']]

@@ -33,7 +33,9 @@ duties have fixed times, and neither Simplex nor the longest chain fits it.
 - **A change of the problem layer has to work for all three.** It may not pass by a weaker claim of one of them, by a copy
   of a generic definition for one of them, or by an exception.
 - A change of a claim of any of the three is a change of a statement, and gets the same review: the files are listed in
-  `trusted_paths` and `readback_paths` of `scripts/boundaries.toml`, with all of `Generic/`.
+  `trusted_paths` and `readback_paths` of `scripts/boundaries.toml`, with all of `Generic/` and the files that the claims
+  import. `scripts/check-boundaries.py` fails if a listed file imports one that is not listed. Only `Members` may: it proves
+  its statements.
 - CI builds all three on every change. `scripts/check-boundaries.py` checks that the problem layer imports nothing else of the
   project, and that Simplex and the longest chain import only the problem layer (`only` under `[[independence]]`).
 - What CI cannot see: a new guarantee in the problem layer that only Goldilocks claims, or an edit of the check itself. Both

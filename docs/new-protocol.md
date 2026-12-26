@@ -94,7 +94,8 @@ not weaken the claim of that protocol, do not give it a copy of a generic defini
 
 A new protocol at paper level gets a folder of its own under `ConsensusLeanTest/Layers`, with the protocol and its claim in
 `Level` and the proof in `Proof`, and a theorem in `Members`. Give it an entry under `[[independence]]`, like that of Simplex,
-and add its `Level` to `trusted_paths` and `readback_paths`.
+and add its `Level`, with the files that it imports, to
+`trusted_paths` and `readback_paths`.
 
 ## Register the new folders
 
