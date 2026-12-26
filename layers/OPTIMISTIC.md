@@ -25,7 +25,7 @@ can join the others at the count. Only what it does before that is new:
 | count of slot `s - 1`, 2 delays into slot `s` | stops an output against it, and a new lock against it moves back |
 | vote of slot `s` | binds it, if the lock was written before the node voted |
 | vote and proposal of slot `s + 1` | binds them; the limits of finality move it, votes do not |
-| count of slot `s` | stops outputs and other locks against it, then joins the locks |
+| count of slot `s` | stops outputs and other locks against it, then joins the locks, also if there is no result |
 
 `Count.withQuick` adds these four things to the parts of any level, and `Quick.Rule` says when such locks are written.
 They are data of the run with a rule, like votes and results.
@@ -126,5 +126,7 @@ before.
 - Of all looks at the votes within a slot, only two are kept: just before the vote, and at the end of the time.
 - Any node may write optimistic locks, also one that woke up just before. Today it must be joined. So the level has more
   runs, not fewer.
+- When a node writes an optimistic lock, today it also stores where its limits move its other locks. Here it stores this only
+  with its vote and with a count that has a result.
 - A block that finality rules out is output early today, but not locked. Here the output is the locked block. The tip that
   today shows never goes beyond the head, so users see no difference in a good slot.

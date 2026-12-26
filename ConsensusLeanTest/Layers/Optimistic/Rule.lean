@@ -43,12 +43,13 @@ variable (Λ Λ₀ : Locks V B) (q : Quick V B)
 
 /-- The locks of `Λ`, for a node `v` that did `D` and has the optimistic locks `q v` beside them.
 `Λ₀` says what else can move an optimistic lock until the count of its slot: the limits of a node do
-so, but votes do not. When the node counts slot `j`, it adds the optimistic locks of slot `j`. All
-other new locks move back to where they are against no optimistic lock of slots `j` and `j + 1`. -/
+so, but votes do not. When the node counts slot `j`, it adds the optimistic locks of slot `j`, also
+if it finds no result. All other new locks move back to where they are against no optimistic lock of
+slots `j` and `j + 1`. If there is a result, `Locks.held` then trims all of them. -/
 noncomputable def Quick.beside (v : V) (D : Diary V B) : Locks V B where
   writes j n H :=
     let own := Λ₀.next v D j (q v j 2)
-    let fits := fun X => ∀ E ∈ own ∪ q v (j + 1) 2, OneChain X E.block
+    let fits := fun X => ∀ E ∈ Λ₀.trims v j '' own ∪ q v (j + 1) 2, OneChain X E.block
     own ∪ {L ∈ Lock.backTo fits '' Λ.writes j n H | L.block ≠ ⊥}
   moves := Λ.moves
   trims := Λ.trims
@@ -88,25 +89,28 @@ structure Quick.Rule (size : Nat → Set V → Nat) (committee : Nat → Set V)
   /-- There are none in slot 0. -/
   start : ∀ v d, q v 0 d = ∅
   grows : ∀ v s, q v s 1 ⊆ q v s 2
-  /-- Three quarters back the block of each lock. It is against no other optimistic lock of the
-  slot, and against no lock that the node held when it wrote it. With its vote the node has moved
-  those of earlier slots. -/
+  /-- Three quarters back the block of each lock, as the node reads their votes when it writes it:
+  its root may move on later. The block is against no other optimistic lock of the slot, and against
+  no lock that the node held when it wrote it. With its vote the node has moved those of earlier
+  slots. -/
   may : ∀ v s d, d = 1 ∨ d = 2 → ∀ L ∈ q v (s + 1) d,
     let older := q.held Λ Λ₀ b r v s
     let recent := q v s 2
     let S := r.used b v s
     L.kind = "fast" ∧ L.last = last (s + 1) (older ∪ recent) ∧
-      ThreeQuarters size committee (s + 1) (r.look v (s + 1) d) L.block ∧
+      (∃ t, 4 * (s + 1) ≤ t ∧ t ≤ 4 * (s + 1) + d ∧
+        ThreeQuarters size committee (s + 1) (r.look v (s + 1) d t) L.block) ∧
       (∀ M ∈ q v (s + 1) d, OneChain L.block M.block) ∧
       ∀ M ∈ if d = 1 then Λ₀.moved v s S (older ∪ recent) else
         Λ.left v s S older ∪ Λ₀.left v s S recent, OneChain L.block M.block
   /-- A block that three quarters back is locked, or a later one, if the node has been awake and may
-  lock the block, no lock of an earlier slot is against it, and neither is another such block. -/
-  must : ∀ v s d, d = 1 ∧ v ∈ r.settles s ∨ d = 2 ∧ v ∈ r.awake s → ∀ C,
-    let passes := ThreeQuarters size committee (s + 1) (r.look v (s + 1) d)
-    passes C → fits v (4 * (s + 1) + d) C →
+  lock the block, no lock of an earlier slot is against it, and neither is another block that three
+  quarters backed at some moment before. -/
+  must : ∀ v s d, d = 1 ∧ v ∈ r.up s 5 ∨ d = 2 ∧ v ∈ r.awake s → ∀ C,
+    let passes := fun t => ThreeQuarters size committee (s + 1) (r.look v (s + 1) d t)
+    passes (4 * (s + 1) + d) C → fits v (4 * (s + 1) + d) C →
       (∀ M ∈ q.held Λ Λ₀ b r v s ∪ q v s 2, OneChain C M.block) →
-        (∀ C', passes C' → OneChain C C') → ∃ L ∈ q v (s + 1) d, C ≤ L.block
+        (∀ C', passes (4 * (s + 1)) C' → OneChain C C') → ∃ L ∈ q v (s + 1) d, C ≤ L.block
   /-- **Votes have an order**: a voter that has another's vote before it votes comes later. Else two
   voters of one slot could each be bound by a lock that rests on the vote of the other. -/
   order : ∀ s, ∃ place : V → Nat, ∀ v ∈ r.voters s, ∀ x ∈ r.voters s,

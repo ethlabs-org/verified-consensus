@@ -23,11 +23,12 @@ variable {V B : Type} [PartialOrder B] [OrderBot B]
 /-- **The chain is renewed in slot `a`**, after a disturbance that ended before slot `g`. -/
 structure Renewed (f : Record V B) (P : Parts V B) (r : Run V B) (g H a : Nat) : Prop where
   good : (r.outcome P).GoodFrom g a
-  /-- As long as the slots stay good, whoever is awake was awake in all of them. This is asked of
-  all awake nodes, and not only of voters: a node that slept while the block of `raised` got its
-  lock may still hold a lock against it, and that would stop its output. -/
+  /-- As long as the slots stay good, whoever is awake now was awake for every vote since `g`. This
+  is asked of all awake nodes, and not only of voters: a node that slept while the block of `raised`
+  got its lock may still hold a lock against it, and that would stop its output. A node may miss the
+  count that comes after its vote. -/
   stayed : ∀ s, (∀ i, g ≤ i → i < s → r.Good P.toCount i) →
-    ∀ v ∈ r.awake s, ∀ i, g ≤ i → i < s → v ∈ r.awake i
+    ∀ v ∈ r.up s 4, ∀ i, g ≤ i → i < s → v ∈ r.up i 5
   /-- When the votes of slot `g` have arrived, no node has a block above height `H`. -/
   old : ∀ v, ∀ b ∈ r.has v (4 * g + 2), f.height b ≤ H
   /-- **In slot `a` a node holds a lock on a block above height `H`.** This is so once an honest

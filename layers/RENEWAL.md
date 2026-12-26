@@ -9,7 +9,7 @@ At the paper level alone nothing can be proved about when it happens, because it
 | Condition | Source today | Status |
 | --- | --- | --- |
 | `good`: good slots since `g` | `Spec/Correct.Healthy`, by `Slots/Map.HealthyGood` | proved for a world with slots |
-| `stayed`: who is awake was awake since `g` | `Healthy`, by `Slots/Map.HealthyStays` | proved for a world with slots |
+| `stayed`: who is awake was awake for all votes since `g` | `Healthy`, by `Slots/Map.HealthyStays` | proved for a world with slots, for nodes awake until the count |
 | `old`, `raised` | `Slots.Today.Renewed` | proved for today's runs (`todayRenews`) |
 | votes only below a lock or the root (`Tied.signed`) | `Slots.Today.Signed` | proved for all runs of today (`todaySigns`) |
 | fewer than a third offended | `Healthy` at `β = 1/3` | not written down |
@@ -31,8 +31,9 @@ given from the original ready time until the original heal point, and that cover
 still hold a lock against it, and would then output nothing. In a healthy run every honest validator is awake from the GST
 on, so an honest node that is awake in a good slot was awake in all good slots before.
 
-A node that was awake for the vote and slept before the count of a slot does not count as awake in it. So by `stayed` it
-is not awake in any later good slot, and its old locks stop no output. It may still have signed for finality, and
+Only the votes matter here. A node may vote and then sleep through the count: it has moved its locks with the vote, and
+without a count it writes no new ones. So `stayed` asks only that who is awake 4 delays into a slot, when it may propose,
+was awake for the vote after each earlier good slot. A node that sleeps earlier may still have signed for finality, and
 `Tied.signed` covers that.
 
 **Deep sources are covered**, if their depth admits `X`. A validator without a recent fast lock may then sign for an old
@@ -76,7 +77,7 @@ after the GST, so the paper level promises safety at least 35 delays earlier (`k
   slot before.
 * `Slots/World.Good` has the parts of a good slot that the paper level asks for, also the blocks of earlier votes
   (`earlier`). The run of the paper level is not built from it yet. It has to count a proposal as received only once its
-  block is there, and to say who was awake until the vote (`settles`).
+  block is there, and to say who was awake for how long (`Run.up`). `HealthyStays` then has to speak of `up` too.
 * `old` speaks of all nodes at the paper level, and today only of honest ones. No rule of the paper uses what a faulty node
   has, so the map may give it genesis only.
 * Optimistic confirmation, on by default, writes locks that the paper level does not have.

@@ -74,7 +74,7 @@ def tab : Tab Blk where
     | 1 | 2 => if v = 3 then X = y ∧ (u = 3 ∨ u = 0) else X = x ∧ (u = 1 ∨ u = 2)
     | 3 => X = y ∧ (u = 3 ∨ u = 0) ∨ v ≠ 3 ∧ X = x ∧ (if v = 1 then u = 1 else u = 2)
     | s => u ≠ 0 ∧ X = vote s u
-  res s v := match s with
+  res s v := some <| match s with
     | 0 => g
     | 1 => if v = 3 then y else x
     | 2 => if v = 3 then y else x
@@ -259,9 +259,9 @@ theorem renewalHappens : RenewalHappens := by
   refine ⟨N4, Third.Blk, inferInstance, inferInstance, inferInstance, 2, 2, com, Third.tab.rank, Third.tab.run, Third.tab.record, Third.tab.justified, Third.tab.K,
     {v | v ≠ 0}, 4, 2, 8, le_rfl, runs c, fun _ => Set.subset_univ _, Third.offend, Third.renewed, fun _ h => Third.good h,
     6, .y, .x2, by omega, by omega, (by decide : ¬ (Third.Blk.y ≤ .x2 ∨ Third.Blk.x2 ≤ .y)), ⟨1, (by decide : (1 : N4) ≠ 0), ?_⟩, ⟨1, (by decide : (1 : N4) ≠ 0)⟩, fun v hv => ?_⟩
-  · exact Tab.confirms c (by decide) (by decide +kernel) (by decide +kernel)
-  · have h : ∀ v : N4, v ≠ 0 → Third.Blk.x2 ≤ Third.tab.res (Third.tab.ix 7) v ∧ Third.tab.start (Third.tab.ix 7) v ≤ .x2 := by decide +kernel
-    exact Tab.confirms c hv (h v hv).1 (h v hv).2
+  · exact Tab.confirms c (by decide) (outputs (by decide) (by decide +kernel)) (by unfold OneChain; decide +kernel)
+  · have h : ∀ v : N4, v ≠ 0 → Third.tab.Res (Third.tab.ix 7) v .x2 ∧ Third.tab.start (Third.tab.ix 7) v ≤ .x2 := by decide +kernel
+    exact Tab.confirms c hv (outputs hv (h v hv).1) (Or.inr (h v hv).2)
 
 end Consensus.Layers.Today
 end
