@@ -1171,7 +1171,7 @@ theorem outputClaims : OutputClaims V B k c := by
   intro committee rank r f justified K honest q head Φ P o d hr few hh
   have G : Given k c committee rank (lim f K) r.domain q r := given hr few
   have D : Shown k c committee rank (lim f K) r.domain q r head k 0 0 := shown_start G (notes hr G) hh
-  exact ⟨⟨D.safe le_rfl fun u t C _ _ h3 h4 => D.src_of h3 h4.1 fun _ j hj _ => ⟨fun i a b => h3.1 i a (by omega), Nat.zero_le j, Or.inl rfl⟩, D.hasAll, fun _ => D.live', fun _ => D.survives⟩,
+  exact ⟨⟨D.safe le_rfl fun u t C _ _ h3 h4 => D.src_of h3 h4.1 fun _ j hj _ => ⟨fun i a b => h3.1 i a (by omega), Nat.zero_le j, Or.inl rfl⟩, D.hasAll, D.live', fun _ => D.survives⟩,
     fun v s C hs hC t h1 h2 h3 => D.atOnce hs (Nat.zero_le s) hC h1 h2 h3⟩
 end
 

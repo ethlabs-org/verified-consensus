@@ -108,9 +108,10 @@ def NodeClaims (V B : Type) [PartialOrder B] [OrderBot B] (k c : Nat) : Prop :=
         (∀ s, 2 * (r.others s).ncard < (committee s).ncard) →
           let o := outcome r
           let q := writes r
-          o.Safe k 0 ∧ o.Survives k k ∧ FinalStays r k ∧ q.Safe o k 0 ∧ q.Survives o k k ∧
-            (3 * {v | x.record.Offends v}.ncard < Nat.card V →
-              o.Guarantees k k (recovers := False) ∧ q.Live (fun _ A => A.ncard) committee o k 0)
+          o.Safe k 0 ∧ o.Live k 0 ∧ o.Survives k k ∧ FinalStays r k ∧
+            q.Safe o k 0 ∧ q.Live (fun _ A => A.ncard) committee o k 0 ∧ q.Survives o k k ∧
+              (3 * {v | x.record.Offends v}.ncard < Nat.card V →
+                (∀ X : B, ({Y | Y ≤ X} : Set B).Finite) → ∀ v s, o.hasHead v s)
 
 end Consensus.Layers.Optimistic
 end

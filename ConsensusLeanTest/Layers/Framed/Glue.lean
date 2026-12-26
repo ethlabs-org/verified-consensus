@@ -81,9 +81,8 @@ theorem LimitsWork.finish (w : LimitsWork) {size : V → Nat → Nat → Nat →
     (hh : ∀ v s, (r.outcome P).hasHead v s → o.hasHead v s) (safe : o.Safe k 0) (live : o.Live k 0)
     (surv : outages → o.Survives k k) (final : outages → FinalStays f P r k o) :
     Guarantees f K P r k outages frozen few o := by
-  refine ⟨safe, surv, final, fun off => ?_⟩
   set Φ := fun v t => (K v t).limits f
-  have h1 := fun v s (S : Look V B) => w.heads V B (size v s S.time) rank (Φ v S.time)
+  have h1 := fun off v s (S : Look V B) => w.heads V B (size v s S.time) rank (Φ v S.time)
     (if S.time = 4 * s + 5 then dom v s else Set.univ) (P.binds r v s S) s S hi (cross v _)
       (reach off v _) (fun W hW => hW.2.1) (fit v s S)
   have e : ∀ v s t, forHead Φ dom v s t =
@@ -104,13 +103,10 @@ theorem LimitsWork.finish (w : LimitsWork) {size : V → Nat → Nat → Nat →
           (insert L.root (P.binds r v s S)) H) ↔ _
       rw [e]
       exact Iff.rfl
-  exact ⟨{
-    heads := fun hf v s => hh v s fun S _ =>
-      have ⟨H, h2⟩ := (h1 v s S).1 (fin hf v s S) (one hf v s S)
-      ⟨H, hH.2 h2⟩
-    safe := fun _ hg => hg.elim (fun h => h ▸ safe) False.elim
-    live := fun _ hg => hg.elim (fun h => h ▸ live) False.elim
-    survives := surv }, fun v s S H h2 => ((h1 v s S).2 H (hH.1 h2)).imp_right fun ⟨h3, h4⟩ =>
+  exact ⟨safe, live, surv, final, fun off hf v s => hh v s fun S _ =>
+      have ⟨H, h2⟩ := (h1 off v s S).1 (fin hf v s S) (one hf v s S)
+      ⟨H, hH.2 h2⟩,
+    fun off v s S H h2 => ((h1 off v s S).2 H (hH.1 h2)).imp_right fun ⟨h3, h4⟩ =>
       ⟨hz ⟨v, s, fun h5 => h3 (by rw [h5, ite_self])⟩, h4⟩⟩
 
 /-- **A chain with any lock rules, whose limits come from finality**, whatever is `enough` for
@@ -210,8 +206,8 @@ theorem claims (w : LimitsWork) (h : ChainWorks) (hn : Paper.NumbersCount) (hl :
   have g := w.claims h (size := fun _ A => A.ncard) (hn V) hi l1 m1 (ho V B).1 (ho V B).2 hf hq True
     (w.domains V B P r hr ht.knows).2 hr ht fun _ q =>
       ⟨hF V B P r k q (h.counting V B P r (hn V) hr) hr, l3, m2 r P⟩
-  exact ⟨g.safe, g.survives, g.final, fun few => ⟨(g.all few).1, fun v s S H hH =>
-    ((g.all few).2 v s S H hH).imp_right fun ⟨⟨_, _, h⟩, _⟩ => absurd rfl h⟩⟩
+  exact ⟨g.safe, g.live, g.survives, g.final, g.heads, fun few v s S H hH =>
+    (g.stops few v s S H hH).imp_right fun ⟨⟨_, _, h⟩, _⟩ => absurd rfl h⟩
 
 end Consensus.Layers.Framed
 end

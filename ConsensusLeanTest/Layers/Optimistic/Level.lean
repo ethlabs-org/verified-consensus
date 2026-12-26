@@ -86,8 +86,7 @@ def Claims (V B : Type) [PartialOrder B] [OrderBot B] (k c : Nat) : Prop :=
       let o := q.outcome P r
       Runs k c committee rank r f justified K honest q → Today.FewOthers committee r →
         Guarantees f K P r k (frozen := True) (o := o) ∧
-          q.Safe o k 0 ∧ q.Survives o k k ∧
-            (3 * {v | f.Offends v}.ncard < Nat.card V → q.Live P.size committee o k 0)
+          q.Safe o k 0 ∧ q.Live P.size committee o k 0 ∧ q.Survives o k k
 
 end Consensus.Layers.Optimistic
 end

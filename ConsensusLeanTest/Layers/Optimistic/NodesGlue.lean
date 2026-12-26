@@ -47,12 +47,12 @@ theorem nodeClaims (h : QuickNodesRun) {V B : Type} [Finite V] [PartialOrder B] 
     {k c : Nat} (paper : Claims V B k c) : NodeClaims V B k c := by
   intro committee x r finals hk hc hx hr ha hq few o q
   obtain ⟨h1, h2, h3⟩ := h V B k c committee x r finals hk hc hx hr ha hq
-  obtain ⟨g, s, v, l⟩ := paper _ _ _ _ _ _ _ _ h1 few
+  obtain ⟨g, s, l, v⟩ := paper _ _ _ _ _ _ _ _ h1 few
   have out {m e : Nat} (O : o.Outage k k m e) : ((writes r).outcome _ r.paper).Outage k k m e :=
     ⟨fun i hi => h2.good i (O.before i hi), h2.onTime m O.last, O.short, O.binds,
       h2.voters ▸ h2.awake ▸ O.stayed⟩
-  refine ⟨h2.safe g.safe, h2.survives (g.survives trivial), ?_, quickSafe h2 s, ?_, fun ho =>
-    ⟨h2.guarantees (g.all ho).1, quickLive h2 (l ho)⟩⟩
+  refine ⟨h2.safe g.safe, h2.live g.live, h2.survives (g.survives trivial), ?_, quickSafe h2 s,
+    quickLive h2 l, ?_, fun ho fin v s => h2.hasHead v s (g.heads ho fin v s)⟩
   · exact fun m e v s C O hs hC n hn u => final_down h3
       (g.final trivial m e v s C (out O) hs ((h2.confirms ..).1 hC) n (h2.goodFrom hn) u)
   · exact fun m e v' s' C O hs hC i hi hg => v m e v' s' C (out O) hs ((h2.confirms ..).1 hC) i hi

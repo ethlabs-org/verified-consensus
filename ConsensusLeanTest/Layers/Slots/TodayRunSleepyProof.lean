@@ -57,7 +57,7 @@ theorem Based.shown {v : V} {τ : Time} {t j k i : Nat} (R : Asks S rho hn c W �
     (run S rho hn c W η).outcome.AllVoteFor j (tip S rho hn v k τ) := by
   have hk := (params (E := E) S hn).two_le_k
   have hC := (params (E := E) S hn).two_le_c
-  refine R.followed H (((TodayCalls.start_reads hk hC H.valid H.follows hq).1 j gd).1 v t
+  refine R.followed H ((TodayCalls.start_reads hk hC H.valid H.follows hq gd).1 v t
     R.reader.slot.2 i) fun s hs C hc _ _ => ?_
   have safe := (todayCalls_ok _ _ _ hk hC H.valid H.follows hq).1
   have := (safe s v C ⟨fun i _ h => gd i (by omega), Nat.zero_le _, .inl rfl⟩ hc).1 (j - 1)
@@ -71,8 +71,8 @@ theorem Based.sure
     Sure S rho hn c W η 0 0 ∧ Followed S rho hn c W η 0 := by
   have hk := (params (E := E) S hn).two_le_k
   have hC := (params (E := E) S hn).two_le_c
-  obtain ⟨start, live⟩ := TodayCalls.start_reads hk hC H.valid H.follows hq
-  have safe := (todayCalls_ok _ _ _ hk hC H.valid H.follows hq).1
+  have start {j} := TodayCalls.start_reads hk hC H.valid H.follows hq (j := j)
+  obtain ⟨safe, live, -⟩ := todayCalls_ok _ _ _ hk hC H.valid H.follows hq
   have gd {v τ t j k i} (R : Asks S rho hn c W η v τ t j k i) :
       ∀ i < j, (run S rho hn c W η).outcome.good i := fun i hi => good i (((time_le (by
         have := R.reader.slot
@@ -83,8 +83,8 @@ theorem Based.sure
   refine ⟨{ H with
     near := ⟨le_rfl, Nat.zero_le _⟩
     onTime := fun j _ => onTime j
-    roots := fun R _ => (start _ (gd R)).1 _ _ R.reader.slot.2 _
-    fits := fun R _ C hC' => (((start _ (gd R)).2 C hC').1 (onTime _
+    roots := fun R _ => (start (gd R)).1 _ _ R.reader.slot.2 _
+    fits := fun R _ C hC' => (((start (gd R)).2 C hC').1 (onTime _
       (((time_le R.reader.slot.1).trans R.low).trans R.reached))).fits _ _ _ R.reader
     counts := fun {v τ t j k i} R s _ hs C hC' => ?_
     votes := fun {v τ t j k i} R u s _ hs C hC' => ?_
@@ -93,8 +93,8 @@ theorem Based.sure
       induction i, h1 using Nat.le_induction with
       | base => exact fun _ => hC'
       | succ i _ ih => exact fun h2 =>
-          ((start i fun i' h => gd R i' (by omega)).2 C (ih (by omega))).2 (gd R i (by omega))
-    exact (((start (j - 1) fun i' h => gd R i' (by omega)).2 C (all _ (by omega) (by omega))).1
+          ((start fun i' h => gd R i' (by omega)).2 C (ih (by omega))).2 (gd R i (by omega))
+    exact (((start (j := j - 1) fun i' h => gd R i' (by omega)).2 C (all _ (by omega) (by omega))).1
       (gd R (j - 1) (by omega)).toOnTime).counts v (R.reader.last (by omega))
   · have := (safe s u C (settled R hs) hC').1 (j - 1) (by omega) (settled R (by omega))
     rwa [Nat.sub_add_cancel (by omega)] at this

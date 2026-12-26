@@ -18,7 +18,7 @@ theorem output_claims {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {k c
   have G := h committee rank r f justified K honest hr
   have R := Run.display_rules hc hr.chain f1 f2 (fun _ _ _ h => (Option.some.inj h).ge) f3
   exact ⟨R.safe_start f4 G.safe, R.hasAll f4 G.safe,
-    fun few => R.live f4 G.safe ((G.all few).1.live 0 (Or.inl rfl)),
+    R.live f4 G.safe G.live,
     fun few => R.survives (f5 few) G.safe (G.survives few)⟩
 
 end Consensus.Layers.Today

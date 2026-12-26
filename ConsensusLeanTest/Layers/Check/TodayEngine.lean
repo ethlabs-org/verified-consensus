@@ -27,26 +27,29 @@ private theorem claims_size {V B : Type} [Finite V] [PartialOrder B] [OrderBot B
     (hk : 2 ≤ k) (hc : 2 ≤ c) (hv : x.Valid) (hf : r.Follows)
     (hq : 3 * r.honestᶜ.ncard < 2 * Nat.card V) :
     let few := ∀ s, 2 * (r.others s).ncard < n
-    r.outcome.Safe k 0 ∧ (few → r.outcome.Survives k k ∧ r.FinalStays k) ∧
-      (3 * {v | x.record.Offends v}.ncard < Nat.card V →
-        r.outcome.Guarantees k k (recovers := False) (outages := few)) := by
+    r.outcome.Safe k 0 ∧ r.outcome.Live k 0 ∧
+      (few → r.outcome.Survives k k ∧ r.FinalStays k) ∧
+        (3 * {v | x.record.Offends v}.ncard < Nat.card V →
+          (∀ X : B, ({Y | Y ≤ X} : Set B).Finite) → ∀ v s, r.outcome.hasHead v s) := by
   have h := todayCalls_ok committee x r hk hc hv hf hq
   simp only [hn] at h
   exact h
 
-/-- **Today's engine keeps the claims**: from a good start the output is safe, and it survives an
-outage and agrees with finality if the others are fewer than half of each committee. With fewer than
-a third of offenders there is always a head, and the chain is live. More than a third of the
-validators must never be compromised in the run. -/
+/-- **Today's engine keeps the claims**: from a good start the output is safe and live, and it
+survives an outage and agrees with finality if the others are fewer than half of each committee.
+With fewer than a third of offenders there is always a head. More than a third of the validators
+must never be compromised in the run. -/
 theorem engine_claims {V : Type} [Fintype V] [DecidableEq V] {E : Env V} (S : Setup)
     (rho : Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V) (c W η : Time)
     (hc : Clean S rho) (hW : 4 * E.ΔAC ≤ W) (hη : η ≤ 0 ∨ 2 * E.ΔAC ≤ η) :
     ∃ _ : Ordered S rho hn, let r := run S rho hn c W η
       3 * r.honestᶜ.ncard < 2 * Nat.card V →
         let few := ∀ s, 2 * (r.others s).ncard < (params (E := E) S hn).committeeSize
-        r.outcome.Safe S.k 0 ∧ (few → r.outcome.Survives S.k S.k ∧ r.FinalStays S.k) ∧
-          (3 * {v | (text S rho hn).record.Offends v}.ncard < Nat.card V →
-            r.outcome.Guarantees S.k S.k (recovers := False) (outages := few)) := by
+        r.outcome.Safe S.k 0 ∧ r.outcome.Live S.k 0 ∧
+          (few → r.outcome.Survives S.k S.k ∧ r.FinalStays S.k) ∧
+            (3 * {v | (text S rho hn).record.Offends v}.ncard < Nat.card V →
+              (∀ X : Name S rho hn, ({Y | Y ≤ X} : Set _).Finite) →
+                ∀ v s, r.outcome.hasHead v s) := by
   obtain ⟨o, hv, hf, hs⟩ := engineRuns (S := S) (rho := rho) (hn := hn) c W η hc hW hη
   exact ⟨o, claims_size (fun s => (Set.ncard_coe_finset _).trans (hs s).symm)
     (params (E := E) S hn).two_le_k (params (E := E) S hn).two_le_c hv hf⟩

@@ -230,7 +230,7 @@ theorem claims {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {k c : Nat}
   obtain ⟨s1, s2⟩ := G.safe
   obtain ⟨o1, o2⟩ := G.survives
   refine ⟨limitsWork.finish (size := fun _ _ _ => count) hr.ranks (fun _ _ _ _ => rfl) (fun _ => trivial) hf (rootInReach V B f justified K _ r honest hr.finality hr.tied) G.binds_fit (fun _ => G.binds_one) G.binds_finite (fun _ _ => id)
-    s1 G.live (fun _ => o1) fun _ m e v s C O hsm hX n hn u t _ b hb p hF => ?_, s2, o2, fun _ => G.quick_live⟩
+    s1 G.live (fun _ => o1) fun _ m e v s C O hsm hX n hn u t _ b hb p hF => ?_, s2, G.quick_live, o2⟩
   obtain ⟨-, thr, -⟩ := G.outage O hsm hX
   rcases final u (n + 2) t (by omega) b hb p.1 p.2 hF with h0 | ⟨u, i, hi, X, hX, h1⟩
   · exact Or.inr (h0.le.trans bot_le)

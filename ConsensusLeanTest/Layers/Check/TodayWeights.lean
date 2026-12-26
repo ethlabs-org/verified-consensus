@@ -60,9 +60,8 @@ theorem weightOne : WeightOne := by
   refine ⟨hp, hr, hf, ho, fun h committee rank r f justified K honest R => ?_⟩
   have g := h _ sets committee rank r f justified K honest ((hr ..).2 R)
   rw [hp] at g
-  exact ⟨g.safe, fun x => g.survives ((hf ..).2 x), fun x => g.final ((hf ..).2 x), fun x => by
-    have := g.all (ho f x)
-    rwa [show FewOthers (fun _ => one) committee r = Today.FewOthers committee r from propext (hf ..)] at this⟩
+  exact ⟨g.safe, g.live, fun x => g.survives ((hf ..).2 x), fun x => g.final ((hf ..).2 x),
+    fun x => g.heads (ho f x), fun x => g.stops (ho f x)⟩
 
 /-- Two branches with two blocks each. -/
 structure Branches where

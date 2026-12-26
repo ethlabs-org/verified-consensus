@@ -171,13 +171,12 @@ def Survives (k life : Nat) : Prop :=
 
 end Display
 
-/-- **What is claimed of the output from a good start.** Its progress needs `few`, and surviving an
-outage needs `outages`. -/
+/-- **What is claimed of the output from a good start.** Surviving an outage needs `outages`. -/
 structure Display.Guarantees (d : Display V B) (o : Outcome V B) (k life : Nat)
-    (few outages : Prop) : Prop where
+    (outages : Prop) : Prop where
   safe : d.Safe o life 0 0
   hasAll : d.HasAll o life 0
-  live : few → d.Live o life 0
+  live : d.Live o life 0
   survives : outages → d.Survives o k life
 
 /-- **All nodes have a new record**: from slot `p` on every awake node confirms `X`, and nobody

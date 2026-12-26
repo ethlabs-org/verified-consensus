@@ -55,8 +55,8 @@ theorem claims (w : LimitsWork) (h : ChainWorks) (f : FastWorks) (ha : AddsUpWit
       no_dispute hn hd R.finality few.1 few.2 (i + 1) i (Nat.lt_succ_self i) b b' T T') _
     (w.domains V B _ r R.chain R.tied.knows).1 R.chain R.tied
       fun few q => have ⟨h1, h2⟩ := l4 _ r rfl R.chain few q; ⟨h1, l3, h2⟩
-  exact ⟨g.safe, g.survives, g.final, fun few => ⟨(g.all few).1, fun v s S H hH =>
-    ((g.all few).2 v s S H hH).imp_right (And.imp_left fun _ => trivial)⟩⟩
+  exact ⟨g.safe, g.live, g.survives, g.final, g.heads, fun few v s S H hH =>
+    (g.stops few v s S H hH).imp_right (And.imp_left fun _ => trivial)⟩
 
 /-- Of two conflicting finalized blocks, the chain of the higher one left the height of the lower
 one with another block. So there is a dispute, and also a lowest one. -/

@@ -326,7 +326,7 @@ theorem outage_reads (hk : 2 ≤ k) (hc : 2 ≤ c) (hx : x.Valid) (h : r.Follows
   have early : ∀ i, s ≤ i → i ≤ m → r.outcome.AllVoteFor i C := fun i h1 => by
     induction i, h1 using Nat.le_induction with
     | base => exact fun _ => hC
-    | succ i _ ih => exact fun h2 => (((start_reads hk hc hx h hq).1 i fun i' h3 =>
+    | succ i _ ih => exact fun h2 => ((start_reads hk hc hx h hq fun i' h3 =>
         O.before i' (by omega)).2 C (ih (by omega))).2 (O.before i (by omega))
   have O' : (r.paper.outcome (Pp k c committee x r)).Outage k k m e :=
     ⟨fun i hi => ref.good i (O.before i hi), ref.onTime m O.last, O.short, O.binds,

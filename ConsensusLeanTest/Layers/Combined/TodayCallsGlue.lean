@@ -14,8 +14,8 @@ theorem claims (h : NodesRun) {V B : Type} [Finite V] [PartialOrder B] [OrderBot
   intro committee x r hk hc hx hr hq few
   obtain ⟨h1, h2, h3⟩ := h V B k c committee x r hk hc hx hr hq
   have g := paper _ _ _ _ _ _ _ h1
-  refine ⟨h2.safe g.safe, fun hf => ⟨h2.survives (g.survives hf), ?_⟩,
-    fun ho => h2.guarantees (g.all ho).1⟩
+  refine ⟨h2.safe g.safe, h2.live g.live, fun hf => ⟨h2.survives (g.survives hf), ?_⟩,
+    fun ho fin v s => h2.hasHead v s (g.heads ho fin v s)⟩
   intro m e v s C O hs hC n hn u t ht b hb p hp
   have O' : (r.paper.outcome _).Outage k k m e := ⟨fun i hi => h2.good i (O.before i hi),
     h2.onTime m O.last, O.short, O.binds, h2.voters ▸ h2.awake ▸ O.stayed⟩

@@ -408,15 +408,16 @@ noncomputable def goldilocks (k c : Nat) (committee : Nat → Set V) (x : Text V
 
 /-- **What is claimed**: the same as on paper (`Today.Claims`), if more than a third of the
 validators are honest. The output survives an outage if the others are fewer than half of each
-committee. Heads and progress need fewer than a third of offenders. As today, `k` and `c` are at
+committee. That there is a head needs fewer than a third of offenders. As today, `k` and `c` are at
 least 2. -/
 def Claims (V B : Type) [PartialOrder B] [OrderBot B] (k c : Nat) : Prop :=
   ∀ (committee : Nat → Set V) (x : Text V B) (r : Run (goldilocks k c committee x)),
     2 ≤ k → 2 ≤ c → x.Valid → r.Follows → 3 * r.honestᶜ.ncard < 2 * Nat.card V →
       let few := ∀ s, 2 * (r.others s).ncard < (committee s).ncard
-      r.outcome.Safe k 0 ∧ (few → r.outcome.Survives k k ∧ r.FinalStays k) ∧
-        (3 * {v | x.record.Offends v}.ncard < Nat.card V →
-          r.outcome.Guarantees k k (recovers := False) (outages := few))
+      r.outcome.Safe k 0 ∧ r.outcome.Live k 0 ∧
+        (few → r.outcome.Survives k k ∧ r.FinalStays k) ∧
+          (3 * {v | x.record.Offends v}.ncard < Nat.card V →
+            (∀ X : B, ({Y | Y ≤ X} : Set B).Finite) → ∀ v s, r.outcome.hasHead v s)
 
 end Consensus.Layers.TodayCalls
 end

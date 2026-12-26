@@ -480,25 +480,23 @@ theorem guarantees : Guarantees f K (lev slot rank k c committee f K r W) r k (o
     h.tree (fun _ => (locks_ok (f := f) (K := K)).1) fun _ => (locks_ok (f := f) (K := K)).2.1
   obtain ⟨safe, live⟩ := starts R
   have out := fun few => have ⟨h1, h2⟩ := lasting R few; F.outage h le_rfl h1 h2
-  refine ⟨safe, fun few => (out few).1, fun few m e v s C O hsm hC n hn u t ht b hb p hp => ?_, fun off => ?_⟩
-  · exact final_on (n := n + 2) R.finality R.tied (honest_votes R.enough) h.climbs (lawful R)
+  have final : Today.FewOthers committee r → FinalStays f (lev slot rank k c committee f K r W) r k (outcome (lev slot rank k c committee f K r W) r W) := fun few m e v s C O hsm hC n hn u t ht b hb p hp =>
+    final_on (n := n + 2) R.finality R.tied (honest_votes R.enough) h.climbs (lawful R)
       (fun u t ht X hX => (out few).2 m e v s C O hsm hC n (fun i a b => hn i a (by omega)) u t (by omega) X (Or.inl hX)) (by omega) hb hp
   -- there is a head, and it is a block where it may stop
   have same : ∀ v s (S : Look V (Place onPayload)), forHead (lim f K) (domain r) v s S.time = (lim f K v S.time).inside (if S.time = 4 * s + 5 then domain r v s else Set.univ) := fun v s S => by
     unfold forHead; split
     · rfl
     · exact inside_univ.symm
-  have key := fun v s (S : Look V (Place onPayload)) => heads_of (L := lim f K v S.time) (D := if S.time = 4 * s + 5 then domain r v s else Set.univ) (locks := (lev slot rank k c committee f K r W).binds r v s S)
+  have key := fun off v s (S : Look V (Place onPayload)) => heads_of (L := lim f K v S.time) (D := if S.time = 4 * s + 5 then domain r v s else Set.univ) (locks := (lev slot rank k c committee f K r W).binds r v s S)
     (g := Go slot rank f K r W v s S) (congrArg Limits.cross (same v s S)) (congrArg Limits.stop (same v s S))
     (tells R.ranks (below_finite R)) (cross_finite R v _) (rootInReach V _ f justified K _ r honest R.finality R.tied off v _) (fun X hX => hX.2.1) (by rintro _ ⟨_, ⟨L, _, rfl⟩, rfl⟩; exact pull_fits)
   have root : ∀ v s (S : Look V (Place onPayload)), (forHead (lim f K) (domain r) v s S.time).root = (lim f K v S.time).root := fun _ _ _ => forHead_root
   have hH : ∀ {v s} {S : Look V (Place onPayload)} {H}, r.Head (lev slot rank k c committee f K r W) v s S H ↔ (Go slot rank f K r W v s S).IsEnd (insert (lim f K v S.time).root ((lev slot rank k c committee f K r W).binds r v s S)) H := by
     intro v s S H; rw [← root v s S]; exact Iff.rfl
-  exact ⟨{
-    heads := fun fin v s S _ => have ⟨H, h2⟩ := (key v s S).1 (locks_finite fin rest v s S) (tog v s S); ⟨H, hH.2 h2⟩
-    safe := fun _ hg => hg.elim (fun h => h ▸ safe) False.elim
-    live := fun _ hg => hg.elim (fun h => h ▸ live) False.elim
-    survives := fun few => (out few).1 }, fun v s S H h2 => ((key v s S).2 H (hH.1 h2)).imp_right fun h3 => ⟨trivial, h3.2⟩⟩
+  exact ⟨safe, live, fun few => (out few).1, final,
+    fun off fin v s S _ => have ⟨H, h2⟩ := (key off v s S).1 (locks_finite fin rest v s S) (tog v s S); ⟨H, hH.2 h2⟩,
+    fun off v s S H h2 => ((key off v s S).2 H (hH.1 h2)).imp_right fun h3 => ⟨trivial, h3.2⟩⟩
 
 theorem payloadIn : PayloadIn (lev slot rank k c committee f K r W) r W := by
   intro s p Q p' Q' a hg hl hl' hQ hready
@@ -567,7 +565,7 @@ theorem payloadIn : PayloadIn (lev slot rank k c committee f K r W) r W := by
 end
 
 theorem claimed (V B : Type) [Finite V] [PartialOrder B] [OrderBot B] (onPayload : B → Prop) (k c : Nat) : Claims V B onPayload k c :=
-  fun _ _ _ _ _ _ _ _ _ R => ⟨guarantees R, fun _ => payloadIn R⟩
+  fun _ _ _ _ _ _ _ _ _ R => ⟨guarantees R, payloadIn R⟩
 
 end Consensus.Layers.TodayEpbs
 end

@@ -82,8 +82,7 @@ def OutputClaims (V B : Type) [PartialOrder B] [OrderBot B] (k c : Nat) : Prop :
       let d := q.display r P head
       Runs k c committee rank r f justified K honest q → Today.FewOthers committee r →
         Heads k c committee rank r P Φ q head →
-          d.Guarantees (q.either o) k k (few := 3 * {v | f.Offends v}.ncard < Nat.card V)
-            (outages := True) ∧ q.AtOnce d o k 0
+          d.Guarantees (q.either o) k k (outages := True) ∧ q.AtOnce d o k 0
 
 /-- **Recovery of the output**, as `Today.OutputRecovers`. The first new block must be new for early
 confirmations too: nobody confirmed it before, not even early. A node shows its early confirmations

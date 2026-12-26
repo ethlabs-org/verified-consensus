@@ -15,10 +15,10 @@ follows from the certified statements, and no run of today's engine tests it.
 | All nodes count a slot with the same weights | safety, and with it all other claims about the chain | not ensured: a node that gets the first block of a dynasty late still counts by the one before. A check under the neighbours stands in, see below |
 | The others weigh less than half of the committee, in every slot | the output may not survive an outage, and finality may leave it | depends on the draw; one heavy faulty validator can break it in a slot |
 | No votes are enough for a block without an honest one | every claim about the chain: the faulty can then finalize what they like, and nodes follow | true with frozen weights; a long inactivity leak can break it on a branch that does not see the honest votes |
-| Two branches that leave one height share a weighting (`Overlap`) | only accountability, the existence of a head, and progress | true with frozen weights, not with the inactivity discount |
-| At each height the offenders weigh less than a third, in each weighting used there | the same three | an assumption, as today |
+| Two branches that leave one height share a weighting (`Overlap`) | only accountability and the existence of a head | true with frozen weights, not with the inactivity discount |
+| At each height the offenders weigh less than a third, in each weighting used there | the same two | an assumption, as today |
 
-Without the last two, safety, outages and the agreement of finality with the output still hold. `OverlapNeeded` is a
+Without the last two, safety, progress, outages and the agreement of finality with the output still hold. `OverlapNeeded` is a
 proved example for `Overlap`: nobody offends, and two conflicting blocks are final. The other rows are arguments by
 hand.
 
@@ -40,8 +40,8 @@ this open. Let the weight of any set of validators differ by at most `d` between
 total. Two quorums then share at least `W/3 - 5d/3`. (By hand, not proved in Lean.)
 
 * **Accountability** holds with that smaller number in place of a third.
-* **A head and progress** hold as long as the offenders weigh less than that number.
-* **Safety, outages and the agreement of finality with the output** do not change. They ask only for an honest vote in
+* **There is always a head** as long as the offenders weigh less than that number.
+* **Safety, progress, outages and the agreement of finality with the output** do not change. They ask only for an honest vote in
   each quorum, on each branch by itself.
 
 ## If nodes count one slot with different weights

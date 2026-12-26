@@ -95,8 +95,7 @@ def OutputClaims (V B : Type) [PartialOrder B] [OrderBot B] (k c : Nat) : Prop :
       let d := r.display P head
       Runs k c committee rank r f justified K honest →
         Heads rank r P Φ head →
-          d.Guarantees (r.outcome P) k k (few := 3 * {v | f.Offends v}.ncard < Nat.card V)
-            (outages := FewOthers committee r)
+          d.Guarantees (r.outcome P) k k (outages := FewOthers committee r)
 
 /-- **Recovery of the output**: once the chain is renewed in slot `a`, the output has all that is
 confirmed, and is live. It is safe from the first *new* block on, one that all nodes confirm and

@@ -208,8 +208,7 @@ def Claims (V B : Type) [PartialOrder B] [OrderBot B] (onPayload : B → Prop) (
       Runs k c committee slot rank r P f justified K honest →
         let G := protocol slot rank k c committee (fun v t => (K v t).limits f) r P
         Guarantees f K G r k (outages := Today.FewOthers committee r) (frozen := True)
-          (o := outcome G r P) ∧
-        (3 * {v | f.Offends v}.ncard < Nat.card V → PayloadIn G r P)
+          (o := outcome G r P) ∧ PayloadIn G r P
 
 /-- **The rules can be followed, and both ways to go on occur.** There is a run in which every slot
 is good, nobody is faulty and a new block comes in every slot. The payload of block `a` comes after

@@ -57,18 +57,20 @@ of its own slot just before it votes (`Optimistic.Claims`). -/
 def Keeps : (on : Bool) → TodayCalls.Run (protocol S rho hn c W η on) → Prop
   | false, r =>
     let few := ∀ s, 2 * (r.others s).ncard < (params (E := E) S hn).committeeSize
-    r.outcome.Safe S.k 0 ∧ (few → r.outcome.Survives S.k S.k ∧ r.FinalStays S.k) ∧
-      (3 * {v | (text S rho hn).record.Offends v}.ncard < Nat.card V →
-        r.outcome.Guarantees S.k S.k (recovers := False) (outages := few))
+    r.outcome.Safe S.k 0 ∧ r.outcome.Live S.k 0 ∧
+      (few → r.outcome.Survives S.k S.k ∧ r.FinalStays S.k) ∧
+        (3 * {v | (text S rho hn).record.Offends v}.ncard < Nat.card V →
+          (∀ X : Name S rho hn, ({Y | Y ≤ X} : Set _).Finite) → ∀ v s, r.outcome.hasHead v s)
   | true, r =>
     let o := Optimistic.outcome r
     let q := Optimistic.writes r
     (∀ s, 2 * (r.others s).ncard < (params (E := E) S hn).committeeSize) →
-      o.Safe S.k 0 ∧ o.Survives S.k S.k ∧ Optimistic.FinalStays r S.k ∧
-        q.Safe o S.k 0 ∧ q.Survives o S.k S.k ∧
-          (3 * {v | (text S rho hn).record.Offends v}.ncard < Nat.card V →
-            o.Guarantees S.k S.k (recovers := False) ∧
-              q.Live (fun _ A => A.ncard) (fun s => ↑((today S rho c W η).committee s)) o S.k 0)
+      o.Safe S.k 0 ∧ o.Live S.k 0 ∧ o.Survives S.k S.k ∧ Optimistic.FinalStays r S.k ∧
+        q.Safe o S.k 0 ∧
+          q.Live (fun _ A => A.ncard) (fun s => ↑((today S rho c W η).committee s)) o S.k 0 ∧
+            q.Survives o S.k S.k ∧
+              (3 * {v | (text S rho hn).record.Offends v}.ncard < Nat.card V →
+                (∀ X : Name S rho hn, ({Y | Y ≤ X} : Set _).Finite) → ∀ v s, o.hasHead v s)
 
 end Outcomes
 

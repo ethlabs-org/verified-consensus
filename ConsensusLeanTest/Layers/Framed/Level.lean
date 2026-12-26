@@ -68,10 +68,9 @@ def HeadsStop (Φ : V → Nat → Limits B) (P : Parts V B) (r : Run V B) (froze
   ∀ v s S H, r.Head P v s S H → H ∈ (Φ v S.time).stop ∨ frozen ∧ H ∈ P.binds r v s S
 
 /-- **The guarantees of a chain in limits**, if the locks survive outages under the condition
-`outages`. Safety, survival and agreement with finality hold with any number of offenders. The rest
-needs `few` of them, as said here fewer than a third: else two finalized blocks can rule each other
-out, and a node may have no head. `o` is the outcome of the run, for levels that ask more of a good
-slot.
+`outages`. All but the heads holds with any number of offenders. That there is a head, and where it
+may be, needs `few` of them, as said here fewer than a third: else two finalized blocks can rule
+each other out. `o` is the outcome of the run, for levels that ask more of a good slot.
 
 Nothing is claimed about recovery. Votes that honest validators cast in a disturbance can be put on
 a chain that turns up at any time later. Then a block that was confirmed in between may be ruled
@@ -81,11 +80,12 @@ structure Guarantees (f : Record V B) (K : V → Nat → Known B) (P : Parts V B
     (few : Prop := 3 * {v | f.Offends v}.ncard < Nat.card V)
     (o : Outcome V B := r.outcome P) : Prop where
   safe : o.Safe k 0
+  live : o.Live k 0
   survives : outages → o.Survives k k
   final : outages → FinalStays f P r k o
-  all : few →
-    o.Guarantees k k (recovers := False) (outages := outages) ∧
-      HeadsStop (fun v t => (K v t).limits f) P r frozen
+  /-- If every block has finitely many ancestors, there is always a head. -/
+  heads : few → (∀ X : B, ({Y | Y ≤ X} : Set B).Finite) → ∀ v s, o.hasHead v s
+  stops : few → HeadsStop (fun v t => (K v t).limits f) P r frozen
 
 /-- **What is claimed**, on every run of both parts with more than a third of the validators honest.
 `Finality.Accountable` holds as before, since it does not speak of the available chain. -/

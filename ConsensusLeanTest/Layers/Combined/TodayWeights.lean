@@ -23,8 +23,8 @@ that justifies `T` can also enter the next dynasty, and then the votes to finali
 one dynasty later. So `sets T` is not the pair, but the dynasty that all these counts share.
 
 Two branches can have different weights. Only two claims ask anything of that (`Overlap`): that
-offenders weigh a third if finality conflicts, and that there is always a head and progress. Safety
-asks only that no votes are enough without an honest one (`Runs.enough`), and this of each block
+offenders weigh a third if finality conflicts, and that there is always a head. Safety and progress
+ask only that no votes are enough without an honest one (`Runs.enough`), and this of each block
 alone. Survival of an outage and agreement of finality with the output ask for `FewOthers` too.
 
 **Safety is claimed only with one weighting per slot at all nodes.** How nodes may differ is the
