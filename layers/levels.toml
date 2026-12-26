@@ -96,3 +96,14 @@ features = ["weights"]
 [[feature]]
 name = "weights"
 modules = ["ConsensusLeanTest.Layers.BlankSlate.Voting.Weighted"]
+
+[[level]]
+name = "e3"
+text = ["ConsensusLeanTest.Layers.BlankSlate.Levels.E3"]
+obligations = ["ConsensusLeanTest.Layers.BlankSlate.Levels.E3Obligations"]
+proof = ["ConsensusLeanTest.Layers.BlankSlate.Levels.E3Glue"]
+features = ["lifetime"]
+
+[[feature]]
+name = "lifetime"
+modules = ["ConsensusLeanTest.Layers.BlankSlate.Voting.SlowFor"]
