@@ -1,24 +1,25 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Contract
-public import ConsensusLean.Instances.EpbsGoldilocks.TableHost
 public import ConsensusLean.Instances.EpbsGoldilocks.Statements.Correct
-public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.RegimeProofs
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.HealthyFacts
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.RunInvariants
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LedgerPrefix
 import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Certificates
+import ConsensusLean.Lemmas.Blocks.Facts
+import ConsensusLean.Lemmas.Problem.Facts.Regimes
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Invariant
 
 public section
 
-/-! # The final window of ePBS, as a changing validator set needs it
+/-! # The final window of ePBS
 
 `AnchorWindow` is what the healthy proofs show about four anchors, for any quorum rule.
 `anchor_slot` finds the slot of the first anchor after a query. -/
 
 namespace Consensus.EpbsGoldilocks
-open Model Blocks Goldilocks Goldilocks.TableRule
+open Model Blocks Goldilocks
 
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V]
 
@@ -72,6 +73,35 @@ theorem onChain_held {r : (epbsSystem ep V).Run} {y : V} {T : Time}
   obtain ⟨hr, -, -, -⟩ := AC.nodeChain_iff.mp (Family.nodeChain_atCut (ep := ep) r y
     (((epbsSystem ep V).trace r).endCut T))
   exact path_anc r y _ _ _ (Store.cache_invariants _ _ _ _ hr).1 _ h
+
+omit [DecidableEq V] in
+/-- The final pattern starts with an honest proposer, which is all that the available output asks
+for, once a final query fits in the run. -/
+theorem led_available {E : Env V} (rho : Model.Run (epbsFamily ep) E) {g : Time} {X : ℕ+}
+    (led : LedOn (epbsLeaders ep) (epbsAdvert ep) rho .final X (readyFrom (epbsAdvert ep) rho g)
+      rho.horizon)
+    (hb : healFrom (epbsAdvert ep) rho .final X g +
+      delays rho ((epbsAdvert ep).params.latency .final X) ≤ rho.horizon) :
+    LedOn (epbsLeaders ep) (epbsAdvert ep) rho .available X (readyFrom (epbsAdvert ep) rho g)
+      (healFrom (epbsAdvert ep) rho .available X g) := by
+  have hΔ := E.ΔAC_pos
+  let p : Pattern := ⟨[0, ep.fgSlots, 2 * ep.fgSlots, 3 * ep.fgSlots], by simp⟩
+  have led : PatternRecurrence rho.point rho.key (fun s => rho.sel (.proposer s))
+      ⟨4 * E.ΔAC, Int.mul_pos (by decide) hΔ⟩ ⟨p, X, 1⟩ (delays rho (epbsAdvert ep).params.catchUp)
+      (readyFrom (epbsAdvert ep) rho g) rho.horizon := led
+  refine (led.single_of_zero (by simp [p])).mono le_rfl ?_
+  rw [show min rho.horizon rho.point.horizon = rho.horizon from min_self _]
+  have hp : p.span = 3 * ep.fgSlots := by
+    simp only [Pattern.span, p, List.foldr_cons, List.foldr_nil]
+    omega
+  rw [hp]
+  change healFrom (epbsAdvert ep) rho .final X g ≤ rho.horizon - _ * (4 * E.ΔAC)
+  have hl : delays rho ((epbsAdvert ep).params.latency .final X) =
+      (↑(4 * ((X : Nat) + 3 * ep.fgSlots) + 1) : Time) * E.ΔAC := rfl
+  rw [hl] at hb
+  push_cast at hb ⊢
+  have h0 : (0 : Time) ≤ ((X : Nat) : Time) * E.ΔAC := mul_nonneg (Int.natCast_nonneg _) hΔ.le
+  linarith
 
 /-- **The first anchor after a query**: a query `q` from the heal point on, with a final latency
 left in the run, is followed by a slot whose four anchors are led by ready honest proposers, the

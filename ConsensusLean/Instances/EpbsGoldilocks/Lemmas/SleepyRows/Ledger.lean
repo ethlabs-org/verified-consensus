@@ -231,11 +231,14 @@ theorem extends_frame_of_run (hclean : CleanRun r) {v : V} {j : Nat} (hj : Hones
   have h1 := extends_store_of_run hclean hj ⟨eraseBlock Q, ⟨Q, hQ.1, rfl⟩, hZr⟩ h
   exact (extends_frame_of_store hclean hj hx h1.1).1
 
-/-- **Pending ancestry gives the exact proposal on the confirmed chain.** -/
-theorem onChain_of_runExtends (hclean : CleanRun r) {i : Nat} {B : Beacon (Fintype.card V)}
-    (hB : Proposed ep r i B) {v : V} {u : Time} (hu : ReadyRead ep r v u)
-    (h : RunExtends r ⟨B.root, .pending⟩ (confirmedRead r v u)) :
-    ∃ status, OnChain ep r .confirmed v u B status := by
+/-- **A node of an honest block below the confirmed read gives the exact block on the confirmed
+chain**, with the status of the node unless that is PENDING. `B` is the only honest block with its
+root. -/
+private theorem onChain_of_unique (hclean : CleanRun r) {B : Beacon (Fintype.card V)}
+    (hB : ∀ X ∈ HonestBlocks r, X.root = B.root → X = B) {v : V} {u : Time}
+    (hu : ReadyRead ep r v u) {s : Status}
+    (h : RunExtends r ⟨B.root, s⟩ (confirmedRead r v u)) :
+    ∃ status, (s = .pending ∨ s = status) ∧ OnChain ep r .confirmed v u B status := by
   classical
   have hv := hclean.1
   let j := ((epbsSystem ep V).trace r).endCut u
@@ -280,31 +283,39 @@ theorem onChain_of_runExtends (hclean : CleanRun r) {i : Nat} {B : Beacon (Finty
     exact ⟨Y, Family.frame_header_retained r v j Y hY, hYr⟩
   obtain ⟨C, hC, hext⟩ := h
   obtain ⟨hΨ, X, hX, hXr⟩ := extends_pullback (Φ := ⟨HonestBlocks r, C, ∅⟩) hSame hParent htip hext
+  obtain rfl := hB X (hT X hX) hXr
+  have hUnique := (Family.retained_headers r v j).2
+  exact mem_refinedPath_of_extends (Φ := Ψ) (blocks := blocks) (fun _ h => h) hUnique hX hΨ
+
+/-- **A node of an honest block below the confirmed read gives the block on the confirmed
+chain.** -/
+theorem onChain_of_honest (hclean : CleanRun r) {B : Beacon (Fintype.card V)}
+    (hB : B ∈ HonestBlocks r) {v : V} {u : Time} (hu : ReadyRead ep r v u) {s : Status}
+    (h : RunExtends r ⟨B.root, s⟩ (confirmedRead r v u)) :
+    ∃ status, (s = .pending ∨ s = status) ∧ OnChain ep r .confirmed v u B status :=
+  onChain_of_unique hclean (fun _ hX => honestBlocks_root_inj hclean hX hB) hu h
+
+/-- **A node of a proposal below the confirmed read gives the exact proposal on the confirmed
+chain**, with the status of the node unless that is PENDING. -/
+theorem onChain_of_runExtends_status (hclean : CleanRun r) {i : Nat}
+    {B : Beacon (Fintype.card V)} (hB : Proposed ep r i B) {v : V} {u : Time}
+    (hu : ReadyRead ep r v u) {s : Status}
+    (h : RunExtends r ⟨B.root, s⟩ (confirmedRead r v u)) :
+    ∃ status, (s = .pending ∨ s = status) ∧ OnChain ep r .confirmed v u B status := by
   have hBw : WireProposal ep r B := ⟨r.2.key B.proposer, 4 * r.1.ΔAC * B.slot, _,
     Or.inl ⟨i, Or.inl hB.1, hB.2.choose_spec.1⟩, _,
     by rw [Model.Obj.parts_eq]; exact List.mem_cons_self, hB.2.choose_spec.2⟩
-  have hXB : X = B := by
-    rcases honestBlock_cases (hT X hX) with hw | ⟨-, hg⟩
-    · exact Family.wire_proposal_unique r hv hclean.2 hw hBw hXr
-    · exact absurd (hXr.symm.trans hg) (wire_root_ne hBw)
-  subst hXB
-  have hUnique := (Family.retained_headers r v j).2
-  obtain ⟨status, -, hm⟩ := mem_refinedPath_of_extends (Φ := Ψ) (blocks := blocks)
-    (fun _ h => h) hUnique hX hΨ
-  exact ⟨status, hm⟩
+  refine onChain_of_unique hclean (fun X hX hXr => ?_) hu h
+  rcases honestBlock_cases hX with hw | ⟨-, hg⟩
+  · exact Family.wire_proposal_unique r hclean.1 hclean.2 hw hBw hXr
+  · exact absurd (hXr.symm.trans hg) (wire_root_ne hBw)
 
-/-- The input of a positive-slot beacon on the confirmed chain is in the confirmed ledger. -/
-theorem mem_readAt_of_onChain {v : V} {u : Time} {B : Beacon (Fintype.card V)} {status : Status}
-    (hpos : 0 < B.slot) (h : OnChain ep r .confirmed v u B status) {x : Tx}
-    (hx : x ∈ Blocks.decodeTxs B.input) :
-    x ∈ ((epbsSystem ep V).trace r).readAt .confirmed v u := by
-  classical
-  change x ∈ (Family.out (localAt ep r v u) .confirmed)
-  unfold Family.out
-  rw [List.mem_eraseDups, List.mem_flatMap]
-  refine ⟨(B, status), h, ?_⟩
-  simp only [Nat.pos_iff_ne_zero.mp hpos, ↓reduceIte]
-  exact List.mem_append_left _ hx
+/-- **Pending ancestry gives the exact proposal on the confirmed chain.** -/
+theorem onChain_of_runExtends (hclean : CleanRun r) {i : Nat} {B : Beacon (Fintype.card V)}
+    (hB : Proposed ep r i B) {v : V} {u : Time} (hu : ReadyRead ep r v u)
+    (h : RunExtends r ⟨B.root, .pending⟩ (confirmedRead r v u)) :
+    ∃ status, OnChain ep r .confirmed v u B status :=
+  (onChain_of_runExtends_status hclean hB hu h).imp fun _ h => h.2
 
 end Consensus.EpbsGoldilocks
 

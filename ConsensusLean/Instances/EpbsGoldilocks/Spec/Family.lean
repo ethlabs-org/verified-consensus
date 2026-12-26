@@ -74,7 +74,6 @@ def parentRoot (g : Nat) (ref : Option Nat) := ref.elim g (taggedRoot g)
 structure Item (n : Nat) where
   parent : Option Nat
   slot : Nat
-  input : Nat
   atts : List (Goldilocks.FG.Att n)
   header : Header n
   deriving Countable
@@ -185,9 +184,16 @@ def isFGAtt {n : Nat} : Object n → Prop
   | .mk .none (.data .forwarded) cs => cs ≠ [] ∧ ∀ c ∈ cs, IsFGAttObj c
   | o => IsFGAttObj o
 
-/-- ROOT identity depends only on signed item content, not the carrier's proof bundle. -/
+/-- ROOT identity depends only on signed item content, not the carrier's proof bundle.
+
+A beacon block carries no transactions of its own. Its `input` is the payload that it builds on:
+that of its parent if it binds the parent FULL, and the empty list if it binds it EMPTY. So the FG
+chain applies the requests in a payload at the first block that builds on it, as Gloas does
+(`process_parent_execution_payload`). The validator set of a block never depends on its own payload,
+or on one that the chain left out. -/
 def Item.beacon {n : Nat} (i : Item n) (g digest : Nat) (signer : Fin n) : Beacon n :=
-  ⟨taggedRoot g digest,some (parentRoot g i.parent),i.slot,signer,i.input,i.atts,
+  ⟨taggedRoot g digest,some (parentRoot g i.parent),i.slot,signer,
+    i.header.parentPayload.getD 0,i.atts,
     {i.header with paymentEvidence := []}⟩
 
 end Wire
@@ -403,7 +409,9 @@ noncomputable def release (L : Local ep p) : Local ep p :=
   | none => L
   | some B =>
     let b := B.acPayload.bid
-    let data := if B.proposer = L.key then B.input else (L.offered.lookup b).getD B.input
+    -- A proposer that builds for itself commits to its payload in the bid, and a payload is its own
+    -- digest. An outside builder has offered the payload.
+    let data := if B.proposer = L.key then b.digest else (L.offered.lookup b).getD b.digest
     let m : Candidate p.n := (.data (.ac (.envelope ⟨L.key,s,B.root,data⟩)), [])
     {L with released := b :: L.released, outbox := L.outbox ++ [m]}
 
@@ -462,7 +470,7 @@ noncomputable def act (L : Local ep p) (d : Duty) : Local ep p × List (Candidat
     | some (d,h) =>
       let evidence := AC.proposalEvidence (params L) (eraseState L.node.ac)
         (eraseFrame (Goldilocks.Node.frame L.node)) L.time
-      let i : Item p.n := ⟨parentRef ep.genesisRoot d.head.root,s,L.node.ac.input,
+      let i : Item p.n := ⟨parentRef ep.genesisRoot d.head.root,s,
         L.node.fg.proposalAttestations d.head,{h with paymentEvidence := evidence}⟩
       -- A FULL binding carries the parent's held binding envelope.
       let env := if h.parentPayload.isSome then
@@ -496,10 +504,11 @@ noncomputable def chain (L : Local ep p) : Output → List (Beacon p.n × Status
     refinedPath (L.node.ac.blocks.map Prod.fst) tip
 
 open Classical in
+/-- The ledger `o`: the transactions of the FULL payloads on its chain, each once. -/
 noncomputable def out (L : Local ep p) (o : Output) : Consensus.Ledger :=
-  ((chain L o).flatMap fun (B,s) => if B.slot = 0 then [] else Blocks.decodeTxs B.input ++
-    (if s = .full then (L.node.ac.envelopes.find? (fun e => decide (e.1.Binds B id))).toList.flatMap
-      (fun e => Blocks.decodeTxs e.1.payload) else [])).eraseDups
+  ((chain L o).flatMap fun (B,s) => if B.slot ≠ 0 ∧ s = .full then
+    (L.node.ac.envelopes.find? (fun e => decide (e.1.Binds B id))).toList.flatMap
+      (fun e => Blocks.decodeTxs e.1.payload) else []).eraseDups
 
 end Family
 

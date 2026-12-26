@@ -63,7 +63,7 @@ theorem SleepyFrom.restart (sleepy : SleepyFrom r st) (svc : ACService r st.gst 
       RunExtends r x ⟨B.root, .pending⟩ :=
     hvotes a₀ j₀ ha₀ has₀ ▸ sleepy.confirmed_le_vote svc hy hσ hx ha₀ (has₀ ▸ h)
   refine ⟨sleepy.clean, sleepy.fail, ⟨sleepy.start.gst.trans hsB, ?_, ?_, ?_, ?_, ?_⟩,
-    fun t h0 => sleepy.population t (hsB.trans h0), fun t h0 => sleepy.committee t (hsB.trans h0)⟩
+    fun t h0 => sleepy.committee t (hsB.trans h0)⟩
   · intro a j ha has
     have hBh := honestProposal_mem_honestBlocks (r := r) hv sleepy.clean.2 hB
       (proposed_slot_pos hB.1)

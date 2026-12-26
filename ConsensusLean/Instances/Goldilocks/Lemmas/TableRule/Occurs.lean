@@ -67,11 +67,12 @@ theorem weighted_sleepyOccurs (S : Setup) (M : Mechanism) (hS : S.quorum = M.quo
     (shapeLeaders_progress S V) hr
     (fun rho q hv _ h => ⟨h, fun hn => quiet_noFaultyQuorum (quiet_onlyZero hn q hv) q h2⟩)
     (outagesOccur_of ha hr h4 (compiled_leadersSend hK) compiled_readsLeaders
-      (fun E => exists_lead_selection (goldilocks S)
-        (fun pub s => congrFun (congrFun (shapeLeaders_role S) pub) s) E (fun _ => rfl) (by omega))
+      (fun E => canLead_of_committee (by omega) (exists_lead_selection (goldilocks S)
+        (fun pub s => congrFun (congrFun (shapeLeaders_role S) pub) s) E (fun _ => rfl) (by omega)))
       rfl rfl
-      (fun rho hv hc q => live (by change 1 ≤ Fintype.card V; omega) rho hv hc
-        (quiet_noFaultyQuorum (quiet_onlyZero _ (q rfl) hv) (q rfl) h2))
+      (fun rho hv hc q _ hs led cap g hcap hg i => live (by change 1 ≤ Fintype.card V; omega) rho
+        hv hc (quiet_noFaultyQuorum (quiet_onlyZero _ (q rfl) hv) (q rfl) h2) cap g hcap hg i hs
+        (led cap i))
       fun rho T b₀ b₁ hv _ q h =>
         ⟨h, fun hn => quiet_noFaultyQuorum (quiet_onlyZero hn q hv) q h2⟩)
 

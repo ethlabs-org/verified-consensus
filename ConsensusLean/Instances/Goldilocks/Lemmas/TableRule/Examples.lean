@@ -13,9 +13,9 @@ public section
 `changesOccur_of`: `ChangesOccur` holds at every host, for every policy that hands over and settles.
 Two runs show it. Everybody is awake on both, and messages arrive at once (`Shape.AwakeRun`).
 
-* **The deposit.** One validator is faulty from the start. Another proposes every block, and
-  deposits one unit at time zero. This run gives `deposit`, `sleepy` and `outage`. In the outage no
-  message is late.
+* **The deposit.** One validator proposes every block, and deposits one unit at time zero. Another
+  turns faulty once the deposit is applied. This run gives `deposit`, `sleepy` and `outage`. In the
+  outage no message is late.
 * **The mass exit.** A third of the validators exit at time zero. They stay honest until their exits
   are applied everywhere, and then all turn faulty. This run gives `exit` and `beyond`.
 
@@ -67,7 +67,7 @@ theorem weightsOf_deposit {n : Nat} {p : Fin n} (H : List Tx) (h : ∀ x ∈ H, 
 section Run
 variable {O : OutputSchema} {F : ProtocolFamily O} {V : Type} [Fintype V] [DecidableEq V]
   {E : Env V} {L : Leaders F} {K : Advert} {M : Mechanism} {r : Nat} {N : Host F (pubOf E)}
-  {rho : Run F E}
+  {rho : Run F E} {ℓ : K.Idx → Nat}
 
 theorem service_of_awake {X : Finset V} {κ : Time} (R : AwakeRun L K rho X κ)
     (hΔ : 1 < E.ΔAC) : HealthyService K rho 0 :=
@@ -91,7 +91,7 @@ private theorem noFaultyQuorum_of_below (hβ : K.params.β = 1 / 3)
 /-- Finality goes on: a node that is honest long enough after `t` has finalized a block of slot
 time `t` or later. -/
 private theorem fresh_block (awake : ∀ v t, E.awake v t = true) {i : K.Idx}
-    (rows : HealthyRows L K M N rho i 0) (service : HealthyService K rho 0)
+    (rows : HealthyRows L K M N ℓ rho i 0) (service : HealthyService K rho 0)
     (bound : FaultsBelow K M N rho)
     (led : LedOn L K rho .final i (readyFrom K rho 0) rho.horizon) {t : Time}
     (ht : healFrom K rho .final i 0 ≤ t) (h0 : 0 < t) {v : V} {j : Nat} (hv : HonestCut rho v j)
@@ -117,9 +117,10 @@ private theorem fresh_block (awake : ∀ v t, E.awake v t = true) {i : K.Idx}
 
 omit [DecidableEq V] in
 /-- By `appliedBy` the run has healed. -/
-theorem healed_by (rho : Run F E) (i : K.Idx) : healFrom K rho .final i 0 ≤ appliedBy r K E i := by
+theorem healed_by (rho : Run F E) (i : K.Idx) : healFrom K rho .final i 0 ≤
+    appliedBy r K ℓ E i := by
   have nn : ∀ n, 0 ≤ delays rho n := fun n => mul_nonneg (Int.natCast_nonneg n) E.ΔAC_pos.le
-  have h1 := nn (K.params.latency .final i)
+  have h1 := nn (ℓ i)
   have h2 := nn (settleBy r K i 0)
   have h3 := nn K.params.catchUp
   have h4 := E.ΔAC_pos
@@ -129,7 +130,7 @@ theorem healed_by (rho : Run F E) (i : K.Idx) : healFrom K rho .final i 0 ≤ ap
 /-- **What a node has finalized at `t` is continued**: four final latencies later it has accepted a
 block right after it. -/
 theorem next_accepted (awake : ∀ v t, E.awake v t = true) {i : K.Idx}
-    (rows : HealthyRows L K M N rho i 0) (facts : NodeFacts K M N rho) (hv : rho.ExecutionValid)
+    (rows : HealthyRows L K M N ℓ rho i 0) (facts : NodeFacts K M N rho) (hv : rho.ExecutionValid)
     (service : HealthyService K rho 0) (bound : FaultsBelow K M N rho)
     (led : LedOn L K rho .final i (readyFrom K rho 0) rho.horizon) {t : Time}
     (ht : healFrom K rho .final i 0 ≤ t) (h0 : 0 ≤ t) {v : V} {j l : Nat} (hj : HonestCut rho v j)
@@ -192,10 +193,10 @@ variable {O : OutputSchema} {F : ProtocolFamily O} {V : Type} [Fintype V] [Decid
 
 /-- What the examples use of a protocol on the runs of one environment. -/
 structure ExampleFacts (L : Leaders F) (K : Advert) (M : Mechanism) {E : Env V}
-    (N : Host F (pubOf E)) : Prop where
+    (N : Host F (pubOf E)) (ℓ : K.Idx → Nat) : Prop where
   node : ∀ rho : Run F E, rho.ExecutionValid → ¬ rho.HashCollision → NodeFacts K M N rho
   rows : ∀ rho : Run F E, rho.ExecutionValid → ¬ rho.HashCollision → ∀ i,
-    HealthyRows L K M N rho i 0
+    HealthyRows L K M N ℓ rho i 0
   /-- A run exists for every group size below half of the validators. -/
   runs : ∀ m, 2 * m < Fintype.card V → ∃ (key : Fin (Fintype.card V) ≃ V) (q : V) (X : Finset V),
     X.card = m ∧ q ∉ X ∧ ∀ (κ H : Time) (submit : V → Time → List Tx), 0 ≤ H →
@@ -208,6 +209,7 @@ structure ExampleFacts (L : Leaders F) (K : Advert) (M : Mechanism) {E : Env V}
       Accepted (nodeAt N rho v i) c → ∀ x ∈ txs c, ∃ w t, t ≤ rho.cutTime i ∧ x ∈ rho.submit w t
 
 variable {L : Leaders F} {K : Advert} {M : Mechanism} {r : Nat} {E : Env V} {N : Host F (pubOf E)}
+  {ℓ : K.Idx → Nat}
 
 /-- The numbers that the examples need. -/
 private structure Numbers (K : Advert) (E : Env V) : Prop where
@@ -222,7 +224,7 @@ theorem mem_txs_of_requests {n : Nat} {c : List (FGBlock n)} {x : Tx}
     (h : x ∈ requests c) : x ∈ txs c := (List.mem_filter.1 h).1
 
 /-- The requests of a node's head were submitted by then. -/
-theorem head_sent (A : ExampleFacts L K M N) {rho : Run F E} {X : Finset V} {κ : Time}
+theorem head_sent (A : ExampleFacts L K M N ℓ) {rho : Run F E} {X : Finset V} {κ : Time}
     (R : AwakeRun L K rho X κ) {v : V} {j : Nat} (h : HonestCut rho v j) :
     ∀ x ∈ requests (headAt N rho v j), ∃ w t, t ≤ rho.cutTime j ∧ x ∈ rho.submit w t := by
   intro x hx
@@ -231,7 +233,7 @@ theorem head_sent (A : ExampleFacts L K M N) {rho : Run F E} {X : Finset V} {κ 
   · exact A.sent rho R.valid R.causal R.relay v j _ h ha x (mem_txs_of_requests hx)
 
 /-- The requests of what a node has finalized were submitted by then. -/
-theorem final_sent (A : ExampleFacts L K M N) {rho : Run F E} {X : Finset V} {κ : Time}
+theorem final_sent (A : ExampleFacts L K M N ℓ) {rho : Run F E} {X : Finset V} {κ : Time}
     (R : AwakeRun L K rho X κ) {v : V} {j : Nat} (h : HonestCut rho v j) :
     ∀ x ∈ requests (finalChain (nodeAt N rho v j)), ∃ w t, t ≤ rho.cutTime j ∧
       x ∈ rho.submit w t := by
@@ -241,7 +243,7 @@ theorem final_sent (A : ExampleFacts L K M N) {rho : Run F E} {X : Finset V} {κ
 
 /-- **The deposit run.** -/
 private theorem deposit_run (one : 1 ≤ r) (hM : M.HandsOver) (settles : M.Settles r)
-    (A : ExampleFacts L K M N) (B : Numbers K E) (i : K.Idx) :
+    (A : ExampleFacts L K M N ℓ) (B : Numbers K E) (i : K.Idx) :
     ∃ rho : Run F E, rho.ExecutionValid ∧ ¬ rho.HashCollision ∧
       TakesEffect L K M (settleBy r K) N rho (fun k => ∃ a, 0 < a ∧ k = .deposit a) ∧
       Sleepy K rho ∧ NoFaultyQuorum M N rho ∧ TablesUsed M N rho rho.horizon ∧
@@ -249,7 +251,7 @@ private theorem deposit_run (one : 1 ≤ r) (hM : M.HandsOver) (settles : M.Sett
   have hsize := B.size
   obtain ⟨key, q, X, hXm, hq, run⟩ := A.runs 1 (by omega)
   have hΔ := E.ΔAC_pos
-  set T₀ := appliedBy r K E i with hT₀
+  set T₀ := appliedBy r K ℓ E i with hT₀
   have h0 : 0 ≤ T₀ := appliedBy_nonneg i
   have nn : ∀ n : Nat, 0 ≤ (n : Time) * E.ΔAC := fun n => mul_nonneg (Int.natCast_nonneg n) hΔ.le
   set T := T₀ + 1 + ((4 * (K.params.latency .final i + 1) : Nat) : Time) * E.ΔAC with hT
@@ -259,7 +261,7 @@ private theorem deposit_run (one : 1 ≤ r) (hM : M.HandsOver) (settles : M.Sett
   have hrec := nn K.params.recovery
   have hTH : T ≤ H := by linarith
   let x : Tx := depositTx (key.symm q)
-  obtain ⟨rho, R, hkey, hhor, hsub⟩ := run 0 H (fun v t => if v = q ∧ t = 0 then [x] else [])
+  obtain ⟨rho, R, hkey, hhor, hsub⟩ := run (T₀ + 1) H (fun v t => if v = q ∧ t = 0 then [x] else [])
     (by linarith)
   have hown : rho.ownKey q = key.symm q := congrArg (fun k => k.symm q) hkey
   have facts := A.node rho R.valid R.clean
@@ -314,8 +316,7 @@ private theorem deposit_run (one : 1 ≤ r) (hM : M.HandsOver) (settles : M.Sett
   have hTr : T ≤ rho.horizon := by rw [hhor]; exact hTH
   obtain
     ⟨k, hk, hkt, hreq, happ⟩ := applied one hM settles B.catchUp R.awake rows facts service bound
-      led hT₀H
-    (honest T₀)
+      led R.eager R.served R.causal hT₀H (by rw [R.faulty, ite_eq_right (by linarith)]) q
   obtain ⟨j, hj, hjt⟩ := cut_at R.valid h0 hT₀H (honest _) (R.awake q _)
   have hqj : HonestCut rho q j := ⟨hj, honest _⟩
   have hsome : (Valset.Request.decode (Fintype.card V) x).isSome := by
@@ -370,7 +371,7 @@ private theorem deposit_run (one : 1 ≤ r) (hM : M.HandsOver) (settles : M.Sett
 
 /-- **The mass exit.** -/
 private theorem exit_run (one : 1 ≤ r) (hM : M.HandsOver) (settles : M.Settles r)
-    (A : ExampleFacts L K M N) (B : Numbers K E) (i : K.Idx) :
+    (A : ExampleFacts L K M N ℓ) (B : Numbers K E) (i : K.Idx) :
     ∃ (rho : Run F E) (v : V) (j : Nat), rho.ExecutionValid ∧ ¬ rho.HashCollision ∧
       TakesEffect L K M (settleBy r K) N rho (· = .exit) ∧ HealthyService K rho 0 ∧
       FaultsBelow K M N rho ∧ LedOn L K rho .final i (readyFrom K rho 0) rho.horizon ∧
@@ -379,7 +380,7 @@ private theorem exit_run (one : 1 ≤ r) (hM : M.HandsOver) (settles : M.Settles
   have hsize := B.size
   obtain ⟨key, q, X, hXm, hq, run⟩ := A.runs ((Fintype.card V + 2) / 3) (by omega)
   have hΔ := E.ΔAC_pos
-  set T₀ := appliedBy r K E i with hT₀
+  set T₀ := appliedBy r K ℓ E i with hT₀
   have h0 : 0 ≤ T₀ := appliedBy_nonneg i
   have nn : ∀ n : Nat, 0 ≤ (n : Time) * E.ΔAC := fun n => mul_nonneg (Int.natCast_nonneg n) hΔ.le
   set T := T₀ + 1 + ((4 * (K.params.latency .final i + 1) : Nat) : Time) * E.ΔAC with hT
@@ -414,7 +415,7 @@ private theorem exit_run (one : 1 ≤ r) (hM : M.HandsOver) (settles : M.Settles
   have bound : FaultsBelow K M N rho :=
     faultsBelow_of_massExit one hM settles (X := X) B.catchUp
       (by rw [B.β]; norm_num) B.βK R.valid R.clean R.awake
-      (fun r h1 h2 => A.rows r h1 h2 i) A.node R.eager B.Δ
+      (fun r h1 h2 => A.rows r h1 h2 i) A.node R.eager R.served R.causal B.Δ
       (fun h => hq (by rw [h]; exact Finset.mem_univ q)) R.faulty (Int.lt_add_one_iff.2 le_rfl) hκh
       (R.led_until _ i _ _) submitted fun v k c hk hc y hy => by
         obtain ⟨w, t, -, h⟩ := A.sent rho R.valid R.causal R.relay v k c hk hc y
@@ -425,8 +426,7 @@ private theorem exit_run (one : 1 ≤ r) (hM : M.HandsOver) (settles : M.Settles
   have hT₀H : T₀ ≤ rho.horizon := by linarith
   obtain
     ⟨k, hk, hkt, hreq, happ⟩ := applied one hM settles B.catchUp R.awake rows facts service bound
-      led hT₀H
-    (honest T₀)
+      led R.eager R.served R.causal hT₀H (by rw [R.faulty, ite_eq_right (by linarith)]) q
   obtain ⟨j, hj, hjt⟩ := cut_at R.valid h0 hT₀H (honest _) (R.awake q _)
   have hqj : HonestCut rho q j := ⟨hj, honest _⟩
   obtain ⟨u, hu⟩ : X.Nonempty := Finset.card_pos.1 (by omega)
@@ -455,7 +455,7 @@ private theorem exit_run (one : 1 ≤ r) (hM : M.HandsOver) (settles : M.Settles
     · rw [weightsOf_exits H (hall H hH), weightsOf_exits H' fun y hy => hall H hH y (hp.subset hy),
         ite_eq_left hx, ite_eq_left (hp.subset hx)]
   have hheal : healFrom K rho .final i 0 ≤ T₀ := by
-    have h1 := nn (K.params.latency .final i)
+    have h1 := nn (ℓ i)
     have h2 := nn (settleBy r K i 0)
     have h3 := nn K.params.catchUp
     rw [hT₀, appliedBy_eq rho]
@@ -495,8 +495,8 @@ theorem changesOccur_of {M : Mechanism} {r : Nat} (one : 1 ≤ r) (hM : M.HandsO
     {N : ∀ pub : Public, 1 ≤ pub.n → Host F pub} {V : Type} [Fintype V] [DecidableEq V]
     (hn : 1 ≤ Fintype.card V) (hc : 1 ≤ K.params.catchUp) (hb : 1 ≤ K.params.budget)
     (hK : K.params.OptimalFaultTolerance) (h5 : 5 ≤ Fintype.card V)
-    (A : ∀ E : Env V, (∀ v t, E.awake v t = true) → 1 < E.ΔAC →
-      ExampleFacts L K M (N (pubOf E) hn)) : Split.ChangesOccur L K M (settleBy r K) N V hn := by
+    {ℓ : K.Idx → Nat} (A : ∀ E : Env V, (∀ v t, E.awake v t = true) → 1 < E.ΔAC →
+      ExampleFacts L K M (N (pubOf E) hn) ℓ) : Split.ChangesOccur L K M (settleBy r K) N V hn := by
   obtain ⟨i⟩ := K.idx_nonempty
   let E : Env V := ⟨2, by norm_num, fun _ _ => true⟩
   have h12 : (1 : Time) < 2 := by decide

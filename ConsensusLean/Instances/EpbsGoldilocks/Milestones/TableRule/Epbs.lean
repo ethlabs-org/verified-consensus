@@ -1,6 +1,5 @@
 module
-public import ConsensusLean.Instances.EpbsGoldilocks.Statements.Correct
-public import ConsensusLean.Instances.EpbsGoldilocks.TableHost
+public import ConsensusLean.Instances.EpbsGoldilocks.DynastyCorrect
 public import ConsensusLean.Instances.Goldilocks.TableRule.View
 
 @[expose] public section
@@ -29,10 +28,15 @@ def EpbsWith (M : Mechanism) (r : Nat) : Prop :=
     let W := views M N
     let D := fun i => r * (4 * (K.params.latency .final i + 1))
     (∀ pub hn, (N pub hn).CountsWith M) ∧ K.params.OptimalFaultTolerance ∧
-      Dynamic.AlwaysCorrect W (epbsTxs (withPolicy M ep)) (1 / 3) ∧ Dynamic.SleepyCorrect L K W ∧
+      Dynamic.AlwaysCorrect W (epbsTxs (withPolicy M ep)) (1 / 3) ∧
+      EpbsSleepyCorrect (withPolicy M ep) (Dynamic.regimes K W) ∧
       (∀ (V : Type) [Fintype V] [DecidableEq V], K.params.Room (Fintype.card V) →
         Occurs L K (Dynamic.regimes K W) V) ∧
-      (3 * ep.fgSlots ≤ ep.timeout → Dynamic.HealthyCorrect L K W D ∧
+      (3 * ep.fgSlots ≤ ep.timeout →
+        EpbsHealthyCorrect (withPolicy M ep) (Dynamic.regimes K W) ∧
+        (∀ (V : Type) [Fintype V] [DecidableEq V] (E : Env V)
+          (rho : Model.Run (epbsFamily (withPolicy M ep)) E), rho.StructuralValid →
+          EpbsRequestsRun W D rho ∨ rho.Forgery ∨ rho.HashCollision) ∧
         ∀ (V : Type) [Fintype V] [DecidableEq V], K.params.Room (Fintype.card V) →
           Dynamic.ChangesOccur L K W D V)
 

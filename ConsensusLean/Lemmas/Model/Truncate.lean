@@ -1,6 +1,7 @@
 module
 public import ConsensusLean.Lemmas.Model.View
 public import ConsensusLean.Lemmas.Model.Accepted
+public import ConsensusLean.Lemmas.Model.Canonical.Unforgeable
 public import ConsensusLean.Milestones.SysOf
 
 public section
@@ -281,6 +282,32 @@ theorem truncate_prefix (hv : rho.ExecutionValid) (b : Time) :
     have hiy' : iy ≤ rho.events.length := by omega
     exact ⟨x, y, hxy, ⟨ox, ⟨vx, ix, hix', hvx, hox⟩, hx⟩,
       ⟨oy, ⟨vy, iy, hiy', hvy, hoy⟩, hy⟩, hh⟩
+
+/-- The beginning of a run is causal, if what arrives in it was sent before. -/
+theorem truncate_causal (hv : rho.ExecutionValid) {b : Time}
+    (hc : ∀ i w o t, t ≤ b → rho.events[i]? = some (.deliver w o t) →
+      ∃ j v t', j < i ∧ rho.SendsAt v j t' ∧ o ∈ rho.releasesAt j) : (rho.truncate b).Causal := by
+  obtain ⟨ys, hs, -⟩ := rho.truncate_split hv.sorted b
+  rw [causal_iff]
+  intro i w o t hi
+  have hl := (List.getElem?_eq_some_iff.1 hi).1
+  have ht : t ≤ b := (mem_truncate_events.1 (List.mem_of_getElem? hi)).2
+  rw [truncate_getElem? hs hl] at hi
+  obtain ⟨j, v, t', hj, hse, ho⟩ := hc i w o t ht hi
+  exact ⟨j, v, t', hj, (truncate_sendsAt_iff hs (hj.trans hl)).2 hse,
+    by rwa [truncate_releasesAt hs (hj.trans hl)]⟩
+
+/-- What a tick sends still arrives within the time of the tick. -/
+theorem truncate_ticksServed (hv : rho.ExecutionValid) (h : rho.TicksServed) (b : Time) :
+    (rho.truncate b).TicksServed := by
+  obtain ⟨ys, hs, hys⟩ := rho.truncate_split hv.sorted b
+  rw [ticksServed_iff] at h ⊢
+  intro i v t hi o ho w hw ha
+  have hil := (List.getElem?_eq_some_iff.mp hi).1
+  have htb : t ≤ b := (mem_truncate_events.1 (List.mem_of_getElem? hi)).2
+  rw [truncate_getElem? hs hil] at hi
+  rw [truncate_releasesAt hs hil] at ho
+  exact (truncate_receives_iff hs hys htb).2 (h i v t hi o ho w hw ha)
 
 /-- Before a time after the horizon of the truncation, an eager log stays eager. -/
 theorem truncate_eagerFrom (hv : rho.ExecutionValid) {b g : Time} (hb : b ≤ rho.horizon)

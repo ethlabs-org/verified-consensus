@@ -622,7 +622,7 @@ theorem real_run_eager (F : ChainShapeFamily O Info) (p : EnvPoint V) (hp : 0 �
       rho.ExecutionValid ∧ ¬ rho.HashCollision ∧ CommLog.EagerFrom rho.point rho.log g ∧
         rho.Causal := by
   obtain ⟨hash, hinj⟩ := Countable.exists_injective_nat (protoOf (compiled F) p.env).Item
-  obtain ⟨events, hv, he, hc⟩ :=
+  obtain ⟨events, hv, he, hc, -⟩ :=
     Model.canonical_run_eager O (compiled F) V p.env p.faultyAt p.faultyAt_mono
       p.horizon hp key sel hsel p.submit hash g
   exact ⟨hash, events, hv,

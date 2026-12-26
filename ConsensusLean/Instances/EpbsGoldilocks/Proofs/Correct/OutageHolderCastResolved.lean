@@ -79,7 +79,7 @@ theorem holder_cast_resolved_at_read (hclean : CleanRun r) {b₁ : Time}
   have hFg : RunExtends r ⟨(Reads.atCut r y g).node.fg.F.root, .pending⟩ a :=
     (finalized_pending_runExtends hv hclean.2 hgK.le hcutK).trans hFK
   exact ⟨v, i, hE, hsg, hvm, (next_head_resolved hclean (post.toService _)
-    (hb.trans (by linarith)) hk hy hdu hud hjoin hgK hKl hKu hFg hFK hE hvm (hsg ▸ hhd) hva).1⟩
+    (hb.trans (by linarith)) hk hy hdu hud hjoin hgK.le hKl hKu hFg hFK hE hvm (hsg ▸ hhd) hva).1⟩
 
 end Consensus.EpbsGoldilocks
 

@@ -71,14 +71,14 @@ theorem goldilocks_correct : GoldilocksCorrect :=
 open Model AsChainShape Shape Outages in
 /-- What the outage runs use of Goldilocks (`Lemmas/Model/LeaderFacts`). -/
 theorem outage_facts {S : Setup} {K : Advert} (hK : Obligations.SleepyNumbers S K.contract)
-    (V : Type) [Fintype V] [DecidableEq V] (hV : 0 < Fintype.card V) :
+    (V : Type) [Fintype V] [DecidableEq V] (hV : 3 ≤ Fintype.card V) :
     LeadersSend (goldilocksLeaders S) K V ∧ ReadsLeaders (goldilocksLeaders S) V ∧
-      ∀ E : Env V, CanLead (goldilocksLeaders S) (pubOf E) :=
+      ∀ E : Env V, CanLead (goldilocksLeaders S) (fun _ _ => False) (pubOf E) :=
   (iff_compiled S fun _ L => LeadersSend L K V ∧ ReadsLeaders L V ∧
-      ∀ E : Env V, CanLead L (pubOf E)).2
-    ⟨compiled_leadersSend hK, compiled_readsLeaders, fun E => exists_lead_selection (goldilocks S)
-      (fun pub s => congrFun (congrFun (shapeLeaders_role S) pub) s) E
-      (fun _ => rfl) hV⟩
+      ∀ E : Env V, CanLead L (fun _ _ => False) (pubOf E)).2
+    ⟨compiled_leadersSend hK, compiled_readsLeaders, fun E => canLead_of_committee hV
+      (exists_lead_selection (goldilocks S)
+        (fun pub s => congrFun (congrFun (shapeLeaders_role S) pub) s) E (fun _ => rfl) (by omega))⟩
 
 open Model AsChainShape Shape Outages in
 /-- **The sleepy and outage regimes of Goldilocks occur**, at every advert with the sleepy
@@ -95,7 +95,7 @@ theorem sleepy_regimes_occur (S : Setup) [S.Stock] {K : Advert}
     (sleepyOccurs_of_quiet (goldilocks S) ha hf ht V
       (shapeLeaders_progress S V) hr fun _ _ _ _ h => h)
     (outagesOccur_of ha hr h4 h1 h2 h3 rfl rfl
-      ((Obligations.Growing.goldilocks_sleepyCorrect S hK).liveOn V []) fun _ _ _ _ _ _ _ h => h)
+      ((Obligations.Growing.goldilocks_sleepyCorrect S hK).liveOn _ V []) fun _ _ _ _ _ _ _ h => h)
 
 /-- **The regimes of Goldilocks occur**: the sleepy and outage ones for every setup, and all of them
 for every assumption set. -/

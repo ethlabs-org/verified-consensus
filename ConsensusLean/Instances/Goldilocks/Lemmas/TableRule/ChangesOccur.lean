@@ -25,14 +25,18 @@ theorem goldilocks_exampleFacts (hS : S.quorum = M.quorum) (hM : M.HandsOver)
     (A : ContractAssumptions S) (haw : ∀ v t, E.awake v t = true) (hΔ : 1 < E.ΔAC)
     (hn : 1 ≤ (pubOf E).n) (rows : ∀ rho : Model.Run (goldilocksFamily S) E,
       rho.ExecutionValid → ¬ rho.HashCollision → ∀ i, HealthyRows (goldilocksLeaders S)
-        (goldilocksAdvert A) M (goldilocksHost S (pubOf E) hn) rho i 0) :
-    ExampleFacts (goldilocksLeaders S) (goldilocksAdvert A) M (goldilocksHost S (pubOf E) hn) := by
+        (goldilocksAdvert A) M (goldilocksHost S (pubOf E) hn)
+        ((goldilocksAdvert A).params.latency .final) rho i 0) :
+    ExampleFacts (goldilocksLeaders S) (goldilocksAdvert A) M (goldilocksHost S (pubOf E) hn)
+      ((goldilocksAdvert A).params.latency .final) := by
   have ho : (goldilocksAdvert A).params.OptimalFaultTolerance :=
     Obligations.meetsObligations_optimalFaultTolerance S A
   revert rows
   exact of_compiled_led S (p := fun F L N => (∀ rho : Model.Run F E, rho.ExecutionValid →
-      ¬ rho.HashCollision → ∀ i, HealthyRows L (goldilocksAdvert A) M (N (pubOf E) hn) rho i 0) →
-    ExampleFacts L (goldilocksAdvert A) M (N (pubOf E) hn)) fun rows =>
+      ¬ rho.HashCollision → ∀ i, HealthyRows L (goldilocksAdvert A) M (N (pubOf E) hn)
+        ((goldilocksAdvert A).params.latency .final) rho i 0) →
+    ExampleFacts L (goldilocksAdvert A) M (N (pubOf E) hn)
+      ((goldilocksAdvert A).params.latency .final)) fun rows =>
     ⟨fun rho hv hc => (compiled_link rho hn hv hc).nodeFacts hM hv ho.β_eq.le (host_counts hS)
         (fun _ _ h => compiled_head rho hn hv hc h) fun _ _ h => compiled_starts rho hn hv h,
       rows, fun m hm => exists_awakeRun (goldilocks S)
@@ -50,7 +54,7 @@ theorem goldilocks_changesOccur (h1 : 1 ≤ r) (S : Setup) (hS : S.quorum = M.qu
     (rows : ∀ (E : Env V) (rho : Model.Run (goldilocksFamily S) E),
       rho.ExecutionValid → ¬ rho.HashCollision → ∀ i,
         HealthyRows (goldilocksLeaders S) (goldilocksAdvert A) M
-          (goldilocksHost S (pubOf E) hn) rho i 0) :
+          (goldilocksHost S (pubOf E) hn) ((goldilocksAdvert A).params.latency .final) rho i 0) :
     Split.ChangesOccur (goldilocksLeaders S) (goldilocksAdvert A) M
       (settleBy r (goldilocksAdvert A)) (goldilocksHost S) V hn := by
   have ha : (goldilocksAdvert A).params.Admissible :=

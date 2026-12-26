@@ -51,8 +51,7 @@ every file of a trusted or protected layer. Outside it, because no certified sta
 - the milestone statements of Goldilocks, with the node as a chain shape (`Instances/Goldilocks/{Milestones,Results}/`),
   and those that both protocols share (`ConsensusLean/ProtocolBlocks/Milestones/`);
 - the ePBS statements that are not certified (`Instances/EpbsGoldilocks/Milestones/`): those about payments, which are best
-  effort, those about inclusion and payloads, those with the system-level definition, and the older headline with
-  dynasties;
+  effort, those about inclusion and payloads, and those with the system-level definition;
 - all lemmas and proofs.
 
 Challenge certifies seven statements, the closed statements of the `milestone_statements_modules`:
@@ -61,8 +60,10 @@ Challenge certifies seven statements, the closed statements of the `milestone_st
   `GoldilocksCorrect` and its regimes `GoldilocksRegimesOccur`, at every vote binding with the stock FG quorum rule.
 - ePBS Goldilocks with a fixed validator set (`Instances/EpbsGoldilocks/Statements/Correct.lean`): `EpbsCorrect` and
   `EpbsRegimesOccur`, for every parameter set with the stock rule. Only the healthy guarantees need
-  `3 * ep.fgSlots ≤ ep.timeout`; `2 ≤ ep.fgSlots` is the standing bound of every `EpbsParams`. Liveness is met through
-  beacon blocks alone and promises nothing about payloads: it holds even if every payload is withheld.
+  `3 * ep.fgSlots ≤ ep.timeout`; `2 ≤ ep.fgSlots` is the standing bound of every `EpbsParams`. Transactions reach the
+  ledger only in payloads, so liveness assumes that good slots recur (`GoodSlotsOn`, in the same file). Safety does not.
+  `EpbsRegimesOccur` says nothing about good slots on healthy runs; that they occur is proved but not certified
+  (`EpbsGoodSlotsOccur`). Its outage runs do read a submitted transaction as stable.
 - `CutShort` (`Spec/Correct.lean`), for every protocol.
 - Both protocols while the validator set changes by dynasties: `GoldilocksDynamicCorrect`
   (`Instances/Goldilocks/DynastyRule/Dynamic.lean`) and `EpbsDynamicCorrect`
@@ -76,8 +77,8 @@ A reviewer of a fixed validator set reads none of the files for changing sets, a
 of the two statements about a changing set, and the present text of `GoldilocksCorrect`, have been reviewed by Claude
 models only; the other fixed-set statements also by a model of another vendor.
 
-An older form of the same two results, `GoldilocksDynastyCorrect` and `EpbsDynastyCorrect`, says a few things more about
-blocks. It is proved but not certified: check.sh step 3b gates its axioms.
+An older form of the Goldilocks result, `GoldilocksDynastyCorrect`, says a few things more about blocks. It is proved but
+not certified: check.sh step 3b gates its axioms.
 
 **What the proofs go through is not part of the claim.** The proof of the healthy guarantees of
 `GoldilocksCorrect` uses `MeetsObligations`, which says that the node, written as a chain shape, meets a list of

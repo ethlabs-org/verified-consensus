@@ -298,8 +298,14 @@ theorem epbs_rivalOutage (hq : ∀ gp, ep.quorum gp = .stock gp.n gp.hn)
     change (1 / 2 : ℚ) * (5 : Nat) < (5 : Nat) - 2 ∧
       1 < (1 / 3 : ℚ) * ((5 : Nat) - 1) ∧ 1 < (1 / 2 : ℚ) * ((5 : Nat) - 1)
     norm_num
-  exact exists_rivalOutage (epbs_rivalFacts h5 hn) Correct.admissible hroom (by omega)
-    Correct.sleepyCorrect Correct.leadersSend Correct.canLead rfl rfl rfl hΔ k
+  have a := Correct.admissible (ep := ep)
+  obtain ⟨E, rho, T, b₀, b₁, w, f, x, hT, h⟩ := exists_rivalOutage (K := epbsTxAdvert ep 1)
+    (epbs_rivalFacts h5 hn) ⟨a.catchUp_pos, a.θ_range, a.β_range, a.α_range, a.budget_pos⟩ hroom
+    (by omega) (Correct.liveOn (by omega) fun hv hc _ h => Correct.runSleepy_of_stock hv hc h)
+    (fun rho hv => (Correct.sleepyCorrect V _ rho hv).imp_left fun h => ⟨_, h.2 1⟩)
+    Correct.leadersSend (Correct.canLead (by omega)) rfl rfl rfl hΔ k
+  exact ⟨E, rho, T, b₀, b₁, w, f, x, hT, h.clean, h.outage, h.active, h.faulty, h.awake,
+    h.submitted, h.stable, h.carried, h.rival, h.late, h.notFinal, h.survives⟩
 
 end Consensus.EpbsGoldilocks
 end

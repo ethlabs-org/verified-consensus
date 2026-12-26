@@ -819,7 +819,7 @@ theorem origin_full_receipts (clean : CleanRun r)
 
 /-- Above the origin, the older-slot induction supplies the line of every honest predecessor
 ballot. Service makes those ballots countable in the successor's actual voter view. -/
-private theorem older_origin_view_certificate (sleepy : SleepyFrom r s₀)
+theorem older_origin_view_certificate (sleepy : SleepyFrom r s₀)
     (svc : ACService r s₀.gst r.2.horizon)
     {a : HeadVote (Fintype.card V)} {j : Nat} {x : Node} (hs : s₀.slot < a.slot)
     (onLine : ∀ c i, EmittedAt r c i → c.slot = a.slot - 1 → RunExtends r x c.target)

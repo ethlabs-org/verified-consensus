@@ -141,6 +141,56 @@ theorem canonical_eagerFrom (g : Time) (h0 : 0 ≤ rho.horizon) :
   rw [← rho.canonicalEvents_events g] at hdel
   exact List.mem_iff_getElem?.mp hdel
 
+/-- From GST `g` on, what a tick sends arrives within the time of the tick: the deliveries of a time
+come after its ticks. -/
+theorem canonical_ticksServed (h0 : 0 ≤ rho.horizon) :
+    (rho.withEvents (rho.canonicalEvents 0)).TicksServed := by
+  rw [ticksServed_iff]
+  intro i v t hi o ho w hw ha
+  have hm := List.mem_of_getElem? hi
+  rw [canonicalEvents_events] at hi hm
+  obtain ⟨ht0, hth⟩ := rho.canonical_in_horizon 0 h0 hm
+  change 0 ≤ t at ht0
+  change t ≤ rho.horizon at hth
+  have hn : t.toNat < rho.horizon.toNat + 1 := by
+    have := Int.toNat_le_toNat hth
+    omega
+  have htn : ((t.toNat : Nat) : Time) = t := Int.toNat_of_nonneg ht0
+  obtain ⟨tail, htail⟩ := rho.front_prefix 0 hn
+  have hfull := (rho.canonicalEvents_eq 0).trans htail
+  -- the tick is in the front of its time
+  have hfr : Event.tick v t ∈ rho.front (rho.stages 0 t.toNat) (t.toNat : Time) := by
+    obtain ⟨k, _, hk⟩ := (rho.mem_stages 0 _ _).mp (rho.canonicalEvents_eq 0 ▸ hm)
+    obtain rfl : t = (k : Time) := rho.layer_time 0 _ _ hk
+    simp only [layer_eq, List.mem_append, mem_wakeEvents, mem_tickEvents,
+      mem_deliveryEvents] at hk
+    simp only [front_eq, List.mem_append]
+    refine Or.inr ?_
+    rcases hk with (⟨u, _, _, _, h⟩ | ⟨u, hu, ha, h⟩) | ⟨_, u, _, _, p, _, h⟩
+    · cases h
+    · cases h
+      exact (rho.mem_tickEvents _ _).mpr ⟨v, by simpa using hu, by simpa using ha, by simp⟩
+    · cases h
+  obtain ⟨j, hj⟩ := List.mem_iff_getElem?.mp hfr
+  have hjl := (List.getElem?_eq_some_iff.mp hj).1
+  obtain rfl : j = i := by
+    have hnd : (rho.canonicalEvents 0).Nodup := rho.canonicalEvents_eq 0 ▸ rho.stages_nodup 0 _
+    refine (hnd.getElem?_inj (by rw [hfull, List.length_append]; omega)).mp ?_
+    rw [hi, hfull, List.getElem?_append_left hjl, hj]
+  have hfa := rho.withEvents_events (rho.front_accepted (rho.stages_accepted 0 t.toNat)
+    (t.toNat : Time))
+  have hpool : o ∈ rho.pool (rho.front (rho.stages 0 t.toNat) (t.toNat : Time)) := by
+    refine (rho.mem_pool _ o).mpr ⟨v, t, j, Or.inl (by rw [hfa]; exact hj), ?_⟩
+    rw [hfull, rho.releasesAt_append _ _ (hfa.symm ▸ hjl)] at ho
+    exact ho
+  have hdel : Event.deliver w o t ∈ rho.canonicalEvents 0 := by
+    apply rho.canonical_layer 0 t ht0 hth
+    simp only [layer_eq, List.mem_append]
+    exact Or.inr ((rho.mem_deliveryEvents 0 _ t _).mpr ⟨ht0, w, by simpa using hw, ha, o,
+      by simpa only [htn] using hpool, rfl⟩)
+  rw [← rho.canonicalEvents_events 0] at hdel
+  exact List.mem_iff_getElem?.mp hdel
+
 /-- No delivery before GST `g`. -/
 theorem canonical_quiet (g : Time) :
     ∀ w o t, (rho.withEvents (rho.canonicalEvents g)).receives w o t → g ≤ t := by

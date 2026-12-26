@@ -12,7 +12,7 @@ import ConsensusLean.Proofs.RegimesRealizable.Main
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.Adequate
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.Final
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.HealedSafe
-public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.HealthyLive
+public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.FinalWindow
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.Laws
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.Nested
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.NonFraming
@@ -23,7 +23,8 @@ import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.OutagePostWindow
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Regime
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.Persists
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.Realizable
-public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.SleepyLive
+public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.PayloadLive
+public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.SteadyLive
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.SleepySafe
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.OptimisticRun
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Reductions.FinalParent
@@ -59,6 +60,9 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.OwnHeld
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Net
 import ConsensusLean.Lemmas.Tactic.Linarith
 
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.StockFacts
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.StockStatements
+
 public section
 
 namespace Consensus.EpbsGoldilocks.Correct
@@ -67,48 +71,21 @@ variable {rh : Nat}
 
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V]
 
-/-- Assemble the restricted-system theorem once its remaining behaviour rows hold. -/
-theorem correct_of_rows (nonFraming : NonFraming ep V) (finalMonotone : FinalMonotone ep V)
-    (finalAccountable : FinalAccountable ep V) (healthyLive : HealthyLive ep V)
-    (sleepySafe : SleepySafe ep V) (sleepyLive : SleepyLive ep V) (healedSafe : HealedSafe ep V)
-    (persists : Persists ep V) : EpbsGoldilocksCorrect (V := V) ep := by
-  intro htimeout
-  have hfg := ep.two_le_fgSlots
-  exact ⟨⟨laws, contractAdmissible hfg htimeout, serves, nonFraming, nested, finalMonotone,
-    finalAccountable, healthyLive, sleepySafe, sleepyLive, healedSafe, persists⟩,
-    adequate, realizable hfg htimeout⟩
-
-/-- **ePBS Goldilocks is correct** (G4(a)). The healthy rows come from `HealthyRows`, the sleepy and
-outage rows from `OfflineRows`, on the network service of every valid run
-(`regimeService_of_valid`). -/
-theorem correct_of_valid [ep.Stock] : EpbsGoldilocksCorrect (V := V) ep := fun ht =>
-  correct_of_rows nonFraming finalMonotone finalAccountable
-    (healthyLive_of ht resetHealBudgetSupply healthyReadPoint localReadPoint)
-    (sleepySafe_of sleepyRowInputs)
-    (sleepyLive_of sleepyRowInputs sleepyReadInputs)
-    (healedSafe_of ht resetHealBudgetSupply
-      (fun r g rh a u z hc hd => heal_after_reset_of_drained r g rh a u z hc hd) healthyReadPoint)
-    (persists_of_outageReadPoint regimeService_of_valid
-      (outageReadPoint_of_joint outage_post_window_carry_and_lines)) ht
-
-open Model Blocks in
-/-- **The regime proofs of ePBS, for any quorum rule**, on every valid run without a hash collision
-when the FG timeout is at least three FG gaps. -/
-theorem regimeProofs (ht : 3 * ep.fgSlots ≤ ep.timeout) {E : Env V}
-    {rho : Model.Run (epbsFamily ep) E} (hn : 1 ≤ (Model.pubOf E).n) (hv : rho.ExecutionValid)
-    (hc : ¬ rho.HashCollision) : RegimeProofs ep V E hn rho where
-  healthyLive _ h _ _ hout _ hled := healthyLive_of_facts ht hv hc h hout hled
-  healedSafe _ h _ _ hcap hout _ hled := healedSafe_of_facts ht hv hc h hcap hout hled
-  anchorWindow _ h _ hled := anchorWindow_of_facts ht hv hc h hled
-  healedFrom _ h _ hled hh _ hs := healedFrom_of_facts ht hv hc h hled hh hs
-  sleepySafe hs hf _ _ hcap hout := sleepySafe_of_faultyFail hn hv hc hs hf hcap hout
-  sleepyLive hs hf _ _ hcap hout _ hled := sleepyLive_of_faultyFail hn hv hc hs hf hcap hout hled
-  persists _ _ _ ho hf _ hout := persists_of_faultyFail hn hv hc ho hf hout
-
 /-- The availability-free rows on the unrestricted system. -/
 theorem safety_unrestricted [ep.Stock] : EpbsSafetyUnrestricted (V := V) ep :=
   ⟨laws_unrestricted, nonFraming_unrestricted, nested_unrestricted, finalMonotone_unrestricted,
     finalAccountable_unrestricted⟩
+
+/-- **ePBS Goldilocks is safe whatever the builders do** (G4(a) without its liveness). The healthy
+rows come from `HealthyRows`, the sleepy and outage rows from `OfflineRows`, on the network service
+of every valid run (`regimeService_of_valid`). -/
+theorem safe_of_valid [ep.Stock] : EpbsGoldilocksSafe (V := V) ep := fun ht =>
+  ⟨contractAdmissible, serves, safety_unrestricted, sleepySafe_of sleepyRowInputs,
+    healedSafe_of ht resetHealBudgetSupply
+      (fun r g rh a u z hc hd => heal_after_reset_of_drained r g rh a u z hc hd) healthyReadPoint,
+    persists_of_outageReadPoint regimeService_of_valid
+      (outageReadPoint_of_joint outage_post_window_carry_and_lines),
+    adequate, realizable⟩
 
 /-! ### The headline, on single runs -/
 
@@ -117,23 +94,109 @@ theorem optimalFaultTolerance : (epbsAdvert ep).params.OptimalFaultTolerance := 
 
 theorem advert_contract : (epbsAdvert ep).contract = epbsContract ep := rfl
 
-/-- The sleepy guarantees of ePBS, at any timeout. -/
-theorem sleepyCorrect [ep.Stock] : SleepyCorrect (epbsLeaders ep) (epbsAdvert ep) := by
+section Regimes
+open Model Blocks Goldilocks FGProjection.RunCuts
+
+private theorem confirmed_of {cap : Capability} {out : Output} (hcap : cap ≠ .final)
+    (h : epbsSchema.output cap = some out) :
+    (cap = .available ∨ cap = .stable) ∧ out = .confirmed := by
+  cases cap
+  · exact ⟨.inl rfl, (Option.some.inj h).symm⟩
+  · exact ⟨.inr rfl, (Option.some.inj h).symm⟩
+  · exact (hcap rfl).elim
+
+/-- **The sleepy guarantees of ePBS**, at any timeout and quorum rule, for all sleepy and outage
+regimes that have the premises of the proofs. -/
+theorem sleepyCorrect_of {R : Regimes (epbsFamily ep)}
+    (sleepy : ∀ {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
+      {rho : Model.Run (epbsFamily ep) E}, 1 ≤ (pubOf E).n → rho.ExecutionValid →
+      ¬ rho.HashCollision → R.sleepy rho → RunSleepy (⟨E, rho⟩ : (epbsSystem ep V).Run))
+    (outage : ∀ {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
+      {rho : Model.Run (epbsFamily ep) E} (hn : 1 ≤ (pubOf E).n), rho.ExecutionValid →
+      ¬ rho.HashCollision → ∀ {T b₀ b₁}, R.outage rho T b₀ b₁ →
+      Outage (epbsAdvert ep) rho T b₀ b₁ ∧
+        FaultyFail (runTrace rho hn) (honestAt rho) rho.horizon) :
+    EpbsSleepyCorrect ep R := by
   intro V _ _ E rho hs
-  refine or_failure_of_valid hs (sleepyRun_of_rows ?_ ?_ ?_ rho)
-  · rw [← epbsLeaders_progress, advert_contract]
-    exact sleepySafe_of sleepyRowInputs
-  · rw [← epbsLeaders_progress, advert_contract]
-    exact sleepyLive_of sleepyRowInputs sleepyReadInputs
-  · rw [← epbsLeaders_progress, advert_contract]
-    exact persists_of_outageReadPoint regimeService_of_valid
-      (outageReadPoint_of_joint outage_post_window_carry_and_lines)
+  refine or_failure_of_valid hs fun hv hc => ?_
+  rcases Nat.eq_zero_or_pos (Fintype.card V) with h0 | hn
+  · have : IsEmpty V := Fintype.card_eq_zero_iff.1 h0
+    exact ⟨fun _ _ _ _ _ => ⟨fun u => isEmptyElim u, fun u => isEmptyElim u⟩, fun _ =>
+      ⟨fun _ _ _ _ _ => ⟨fun u => isEmptyElim u, fun u => isEmptyElim u⟩,
+        fun _ _ _ _ _ _ _ _ _ _ _ _ _ v => isEmptyElim v,
+        fun _ _ _ _ _ _ u => isEmptyElim u⟩⟩
+  have safe : ∀ cap g, cap ≠ .final → epbsSchema.output cap = some g → R.sleepy rho →
+      (reads rho).ReadySafe (delays rho (epbsAdvert ep).params.catchUp) g 0 := by
+    intro cap g hcap hg h
+    obtain ⟨-, rfl⟩ := confirmed_of hcap hg
+    exact readySafe_of_runSleepy sleepyRowInputs (sleepy hn hv hc h)
+  refine ⟨safe, fun N => ⟨fun cap g hcap hg h => safe cap g hcap hg h.1,
+    fun cap g hcap hg i h _ => ?_, fun g hg T b₀ b₁ h => ?_⟩⟩
+  · obtain ⟨hcap, rfl⟩ := confirmed_of hcap hg
+    have live := txLive_sleepy (sleepy hn hv hc h.1) h.2
+    rcases hcap with rfl | rfl <;> exact live
+  · obtain ⟨ho, hf⟩ := outage hn hv hc h
+    exact persists_of_faultyFail hn hv hc ho hf hg
+
+/-- **The healthy guarantees of ePBS**, at any quorum rule, if the timeout is at least three FG
+gaps, for every healthy regime that has the premises of the proofs. -/
+theorem healthyCorrect_of (ht : 3 * ep.fgSlots ≤ ep.timeout) {R : Regimes (epbsFamily ep)}
+    (healthy : ∀ {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
+      {rho : Model.Run (epbsFamily ep) E} (hn : 1 ≤ (pubOf E).n), rho.ExecutionValid →
+      ¬ rho.HashCollision → ∀ {g}, R.healthy rho g → HealthyFacts hn rho g) :
+    EpbsHealthyCorrect ep R := by
+  intro V _ _ E rho hs
+  refine or_failure_of_valid hs fun hv hc => ?_
+  rcases Nat.eq_zero_or_pos (Fintype.card V) with h0 | hn
+  · have : IsEmpty V := Fintype.card_eq_zero_iff.1 h0
+    exact ⟨fun _ _ _ _ _ _ _ _ => ⟨fun u => isEmptyElim u, fun u => isEmptyElim u⟩, fun _ =>
+      ⟨fun _ _ _ _ _ _ _ _ _ _ _ _ _ v => isEmptyElim v,
+        fun _ _ _ _ _ _ _ _ => ⟨fun u => isEmptyElim u, fun u => isEmptyElim u⟩⟩⟩
+  have safe : ∀ cap g, cap ≠ .final → epbsSchema.output cap = some g → ∀ X gst,
+      R.healthy rho gst →
+      LedOn (epbsLeaders ep) (epbsAdvert ep) rho cap X (readyFrom (epbsAdvert ep) rho gst)
+        (healFrom (epbsAdvert ep) rho cap X gst) →
+      (reads rho).ReadySafe (delays rho (epbsAdvert ep).params.catchUp) g
+        (healFrom (epbsAdvert ep) rho cap X gst) :=
+    fun cap g hcap hg X gst h led => healedSafe_of_facts ht hv hc (healthy hn hv hc h) hcap hg led
+  refine ⟨safe, fun N => ⟨fun cap g hg X gst h led => ?_,
+    fun cap g hcap hg X gst h led => safe cap g hcap hg X gst h.1 led⟩⟩
+  have run := runHealthy_of_facts hv hc (healthy hn hv hc h.1)
+  by_cases hcap : cap = .final
+  · subst hcap
+    obtain rfl : Output.finalized = g := Option.some.inj hg
+    exact txLive_final ht run h.2 led
+  · obtain ⟨hcap, rfl⟩ := confirmed_of hcap hg
+    have live := txLive_healthy ht run h.2 hcap led
+    rcases hcap with rfl | rfl <;> exact live
+
+/-- With the stock rule, a sleepy run has the premises of the sleepy proofs. -/
+theorem runSleepy_of_stock [ep.Stock] {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
+    {rho : Model.Run (epbsFamily ep) E} (hv : rho.ExecutionValid) (hc : ¬ rho.HashCollision)
+    (h : Sleepy (epbsAdvert ep) rho) : RunSleepy (⟨E, rho⟩ : (epbsSystem ep V).Run) :=
+  runSleepy_of_sleepy ⟨hv, hc⟩ (by
+    rw [epbsLeaders_progress]
+    exact (sleepy_iff (K := epbsAdvert ep) _).2 h)
+
+/-- The sleepy guarantees of ePBS, at any timeout. -/
+theorem sleepyCorrect [ep.Stock] :
+    EpbsSleepyCorrect ep (regimes (epbsAdvert ep)) :=
+  sleepyCorrect_of
+    (fun _ hv hc h => runSleepy_of_stock hv hc h)
+    (fun hn hv hc _ _ _ h => ⟨h, outage_faultyFail (r := ⟨_, _⟩) ⟨hv, hc⟩ (by
+      have h := (outage_iff (O := epbsSchema) (K := epbsAdvert ep) _ _ _ _).2 h
+      rw [← epbsLeaders_progress] at h
+      exact h) hn⟩)
 
 /-- The healthy guarantees of ePBS, if the timeout is at least three FG gaps. -/
 theorem healthyCorrect [ep.Stock] (ht : 3 * ep.fgSlots ≤ ep.timeout) :
-    HealthyCorrect (epbsLeaders ep) (epbsAdvert ep) :=
-  .of_system fun V _ _ => by
-    rw [← epbsLeaders_progress]; exact (correct_of_valid (V := V) (ep := ep) ht).behaviour
+    EpbsHealthyCorrect ep (regimes (epbsAdvert ep)) :=
+  healthyCorrect_of ht fun hn hv hc _ h => healthyFacts_iff_healthyFor.2
+    (healthyFor_of_healthy (r := ⟨_, _⟩) ⟨hv, hc⟩ (by
+      rw [epbsLeaders_progress]
+      exact (healthy_iff (K := epbsAdvert ep) _ _).2 h))
+
+end Regimes
 
 /-- **ePBS Goldilocks is correct**, on single runs. -/
 theorem correct_all : EpbsCorrect := by
@@ -147,7 +210,6 @@ open Outages in
 theorem regimes_occur : EpbsRegimesOccur := by
   intro ep V _ _ hq hr
   have : ep.Stock := ⟨hq⟩
-  have h5 := room_population (ep := ep) hr
   have real : Consensus.Realizable
       ((Model.sysOf epbsSchema (epbsFamily ep) V).withValid (QuietRun ep V))
       (((epbsLeaders ep).progress V).withValid (QuietRun ep V)) (epbsAdvert ep).contract := by
@@ -155,8 +217,7 @@ theorem regimes_occur : EpbsRegimesOccur := by
     exact realizable_quiet hr
   exact occurs_of_realizable_on (fun _ h => h.1) real
     (fun _ _ _ _ h => h) (fun _ _ _ h => h)
-    (outagesOccur_of admissible hr (by omega) leadersSend readsLeaders canLead rfl rfl
-      (sleepyCorrect.liveOn V []) fun _ _ _ _ _ _ _ h => h)
+    (outagesOccur hr (fun hv hc _ => runSleepy_of_stock hv hc) fun _ _ _ _ _ _ _ h => h)
 
 private theorem healthyCastFrame {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {i : Nat} {b : Beacon (Fintype.card V)}

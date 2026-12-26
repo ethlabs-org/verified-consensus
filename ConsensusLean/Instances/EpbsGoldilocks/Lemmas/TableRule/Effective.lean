@@ -1,17 +1,17 @@
 module
-public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.TableRule.AnchorWindow
+public import ConsensusLean.Instances.EpbsGoldilocks.TableHost
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.AnchorWindow
 public import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.Effective
 public import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.Requests
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.TableRule.FinalWindows
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.TableRule.HonestFinal
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.TableRule.Link
 import ConsensusLean.Lemmas.Tactic.Linarith
 
 public section
 
-/-! # Requests to ePBS are finalized and take effect
+/-! # Finalized requests to ePBS take effect
 
-Two facts about a healthy run are all that these rows need of the available chain and the messages:
+Two facts about a healthy run are all that this row needs of the available chain and the messages:
 its final window (`AnchorWindow`) and the healing of its proposals (`HealedFrom`). -/
 
 namespace Consensus.EpbsGoldilocks
@@ -19,17 +19,6 @@ open Model Goldilocks.TableRule
 
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   {X : ℕ+} {g : Time}
-
-/-- **Every request is finalized by the final deadline** (`SetCorrect.requested`), for any quorum
-rule. -/
-theorem epbs_requested (rho : Model.Run (epbsFamily ep) E) (hn : 1 ≤ (pubOf E).n)
-    (service : HealthyService (epbsAdvert ep) rho g)
-    (led : LedOn (epbsLeaders ep) (epbsAdvert ep) rho .final X (readyFrom (epbsAdvert ep) rho g)
-      rho.horizon)
-    (fin : AnchorWindow (ep := ep) ⟨E, rho⟩ g X) :
-    Requested (epbsAdvert ep) (epbsHost ep (pubOf E) hn) rho X g :=
-  requested_of_honestFinal rfl (by change 1 ≤ (19 : Nat); decide) service.1
-    (epbs_honestFinal rho hn led fin)
 
 section Policy
 variable {M : Mechanism} (hS : ep.quorum = M.quorum)

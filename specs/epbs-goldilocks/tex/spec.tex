@@ -309,7 +309,9 @@ Beacon and status scores both use the previous live HEAD batch before two
 delays and the current live batch thereafter.
 The final read ends at the finalized beacon,
 with a payload status only for its strict ancestors, one binding block later.
-Concatenate each beacon's input and each FULL envelope's transactions in chain
-order, suppressing duplicates. The FG receives only beacon roots.
+Concatenate each FULL envelope's transactions in chain order, suppressing
+duplicates. A beacon block carries no transactions of its own. Its FG input is
+the payload that it builds on, so a request to change the validator set counts
+from the first block that builds on its payload.
 
 \end{document}

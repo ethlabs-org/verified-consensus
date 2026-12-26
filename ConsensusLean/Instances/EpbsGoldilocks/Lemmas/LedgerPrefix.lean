@@ -188,8 +188,11 @@ private theorem envelope_of_path_full (r : (epbsSystem ep V).Run) (v : V) (i : N
     exact full_parent_envelope_atCut r v i (B := D) (C := E) hD hE hbind
 
 def canonicalTxs (x : Beacon n × Status) : List Tx :=
-  if x.1.slot = 0 then [] else Blocks.decodeTxs x.1.input ++
-    (if x.2 = .full then Blocks.decodeTxs x.1.acPayload.bid.digest else [])
+  if x.1.slot ≠ 0 ∧ x.2 = .full then Blocks.decodeTxs x.1.acPayload.bid.digest else []
+
+theorem mem_canonicalTxs_full {B : Beacon n} (hB : B.slot ≠ 0) {x : Tx}
+    (hx : x ∈ Blocks.decodeTxs B.acPayload.bid.digest) : x ∈ canonicalTxs (B, .full) := by
+  simp [canonicalTxs, hB, hx]
 
 theorem out_eq_canonical (r : (epbsSystem ep V).Run) (v : V) (i : Nat) (o : Output)
     (tip : Node)
@@ -222,7 +225,7 @@ theorem out_eq_canonical (r : (epbsSystem ep V).Run) (v : V) (i : Nat) (o : Outp
     simp [L, canonicalTxs, hd, hpay]
   · simp [canonicalTxs, hs]
 
-private theorem out_finalized_eq (r : (epbsSystem ep V).Run) (v : V) (i : Nat) :
+theorem out_finalized_eq (r : (epbsSystem ep V).Run) (v : V) (i : Nat) :
     Family.out (Reads.atCut r v i) .finalized =
       ((Family.chain (Reads.atCut r v i) .finalized).flatMap canonicalTxs).eraseDups := by
   apply out_eq_canonical r v i .finalized ⟨(Reads.atCut r v i).node.fg.F.root, .pending⟩ rfl
@@ -278,10 +281,7 @@ theorem compare_retained_paths (r : (epbsSystem ep V).Run) (v w : V) (j k : Nat)
 
 private theorem canonicalTxs_pending (B : Beacon n) (s : Status) :
     canonicalTxs (B, .pending) <+: canonicalTxs (B, s) := by
-  by_cases hz : B.slot = 0
-  · simp [canonicalTxs, hz]
-  · simp only [canonicalTxs, hz, ite_false, reduceCtorEq, List.append_nil]
-    exact List.prefix_append _ _
+  simp [canonicalTxs]
 
 private theorem eraseDups_prefix {l₁ l₂ : List Tx} (h : l₁ <+: l₂) :
     l₁.eraseDups <+: l₂.eraseDups := by

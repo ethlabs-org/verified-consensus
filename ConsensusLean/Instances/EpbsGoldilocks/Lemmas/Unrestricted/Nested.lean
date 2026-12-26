@@ -145,10 +145,9 @@ private theorem finalized_prefix {ep : EpbsParams} {V : Type} [Fintype V] [Decid
       exact h.choose_spec.1.1
     · exact .refl
   let txs (x : Beacon (Fintype.card V) × Status) : List Tx :=
-    if x.1.slot = 0 then [] else Blocks.decodeTxs x.1.input ++
-      (if x.2 = .full then
-        (L.node.ac.envelopes.find? (fun e => decide (e.1.Binds x.1 id))).toList.flatMap
-          (fun e => Blocks.decodeTxs e.1.payload) else [])
+    if x.1.slot ≠ 0 ∧ x.2 = .full then
+      (L.node.ac.envelopes.find? (fun e => decide (e.1.Binds x.1 id))).toList.flatMap
+        (fun e => Blocks.decodeTxs e.1.payload) else []
   apply eraseDups_prefix
   change (refinedPath (L.node.ac.blocks.map Prod.fst) ⟨Φ.F.root, .pending⟩).flatMap txs <+:
     (refinedPath (L.node.ac.blocks.map Prod.fst) _).flatMap txs
@@ -156,11 +155,7 @@ private theorem finalized_prefix {ep : EpbsParams} {V : Type} [Fintype V] [Decid
     collect_prefix_of_edge _ Φ (Family.retained_headers r v i).2
       (fun B hB => eraseBlock_mem_retained r v i hB.1) txs (by
         intro B s
-        by_cases hz : B.slot = 0
-        · simp [txs, hz]
-        · have hn : Status.pending ≠ Status.full := by decide
-          simp only [txs, hz, hn, ↓reduceIte, List.append_nil]
-          exact List.prefix_append _ _) h
+        simp [txs]) h
   generalize AC.refinedTip (Family.params L) L.node.ac Φ L.time = tip at he ⊢
   induction he with
   | refl => exact List.prefix_rfl

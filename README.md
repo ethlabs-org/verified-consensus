@@ -17,7 +17,7 @@ Machine-checked proofs, in [Lean 4](https://lean-lang.org), that two consensus p
 
 The seventh, `CutShort` ([`Spec/Correct.lean`](ConsensusLean/Spec/Correct.lean)), holds for every protocol: a run cut short is a run with the same reads. So if a signature is forged late in a run, the guarantees still apply to the part before it, wherever their assumptions hold in that part.
 
-The library proves more than this. Whatever is not in `Challenge.lean` is "proved, not certified": no reader of the seven statements needs it. For ePBS, no certified statement says that a payload arrives or is included: certified liveness is about transactions in beacon blocks, and holds even if every payload is withheld. Payload transactions that a validator does read are covered by the safety guarantees like any others.
+The library proves more than this. Whatever is not in `Challenge.lean` is "proved, not certified": no reader of the seven statements needs it. For ePBS, transactions and requests to join or leave reach the chain only in payloads, so certified liveness assumes that good slots recur (`GoodSlotsOn`): a builder that includes what is available, a payload that is out in time, an honest proposer and a payload committee with an honest majority. No safety guarantee assumes anything about builders.
 
 ## Read it in this order
 

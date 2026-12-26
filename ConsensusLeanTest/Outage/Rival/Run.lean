@@ -122,15 +122,17 @@ structure RivalFacts (L : Leaders F) (N : ∀ pub : Public, 1 ≤ pub.n → Host
         ∀ X ∈ tree j, X.root ≠ (N (pubOf E) hn).P.genesisRoot →
           X ∈ tree (i + 1) ∧ ¬ Goldilocks.Compatible (tree (i + 1)) X Y
 
-variable {L : Leaders F} {K : Advert} {N : ∀ pub : Public, 1 ≤ pub.n → Host F pub}
+variable {L : Leaders F} {K : Advert} {R : ∀ pub, (F pub).Role → Prop} {N : ∀ pub : Public, 1 ≤ pub.n → Host F pub}
   {hn : 1 ≤ Fintype.card V} {carries : ∀ E : Env V, (N (pubOf E) hn).A.Blk → Tx → Prop}
   {obj : ∀ E : Env V, Fin (Fintype.card V) → Slot → (protoOf F E).Object} {gs ga gf : O.Id}
 
 /-- **The run**, at every delay above 1 and armed as late as wished. -/
 theorem exists_rivalOutage (facts : RivalFacts L N hn carries obj gs gf)
     (ha : K.params.Admissible) (hroom : K.params.Room (Fintype.card V)) (h4 : 4 ≤ Fintype.card V)
-    (correct : SleepyCorrect L K) (send : LeadersSend L K V)
-    (lead : ∀ E : Env V, CanLead L (pubOf E)) (hgs : O.output .stable = some gs)
+    (live : LiveOn L K R V [1])
+    (correct : ∀ {E : Env V} (rho : Model.Run F E), rho.StructuralValid →
+      (∃ Q, SleepyRun L K rho Q (Outage K rho)) ∨ rho.Forgery ∨ rho.HashCollision)
+    (send : LeadersSend L K V) (lead : ∀ E : Env V, CanLead L R (pubOf E)) (hgs : O.output .stable = some gs)
     (hga : O.output .available = some ga) (hgf : O.output .final = some gf) {Δ : Time}
     (hΔ : 1 < Δ) (k : Nat) :
     ∃ (E : Env V) (rho : Model.Run F E) (T b₀ b₁ : Time) (w f : V) (x : Tx), (k : Time) * Δ ≤ T ∧
@@ -197,9 +199,11 @@ theorem exists_rivalOutage (facts : RivalFacts L N hn carries obj gs gf)
       _ _ h h'
   -- the stable read
   have hread : 0 ∈ (reads rho).readAt gs w T := by
-    refine S'.live ha hroom (correct.liveOn V [1]) (fun _ h => by cases h) (cap := .stable)
+    refine S'.live ha hroom live (fun _ h => by cases h) (cap := .stable)
       (by decide) hgs i (t := (k : Time) * Δ)
-      ⟨q, _, l1, le_rfl, ?_, haw q hq.2 _, ?_⟩ l1 le_rfl (by linarith) ?_ ?_ ?_
+      ⟨q, _, l1, le_rfl, ?_, haw q hq.2 _, ?_⟩ l1 le_rfl (by linarith) ?_
+      (.inl (by rw [show base.faultyAt = _ from congrArg EnvPoint.faultyAt hp]; simp))
+      (fun t ht v => ite_eq_right fun h => by linarith [h.1]) ?_ ?_
     · rw [hp]; exact fun h => hq.1 (Finset.mem_singleton.1 h)
     · rw [hp]; simp
     · rw [show base.horizon = _ from congrArg EnvPoint.horizon hp]; linarith
@@ -263,7 +267,7 @@ theorem exists_rivalOutage (facts : RivalFacts L N hn carries obj gs gf)
     linarith
   have hout : Outage K rho T b₀ b₁ :=
     S'.outage ha hroom ⟨hT0, hTb.le, by dsimp only [b₀, b₁]; linarith, le_rfl⟩
-  have live := (correct V E rho hv.toStructuralValid).resolve_right (not_or.2 ⟨hv.unforged, hc⟩)
+  obtain ⟨_, safe⟩ := (correct rho hv.toStructuralValid).resolve_right (not_or.2 ⟨hv.unforged, hc⟩)
   refine ⟨E, rho, T, b₀, b₁, w, f, 0, by dsimp only [T]; linarith, S'.cleanAt, hout,
     ⟨hT0, by linarith, hb1, ⟨w, hwr T⟩, ⟨s, b₀, le_rfl, by linarith, hon s hfs.symm _,
       (S'.awake s b₀).trans (by simp)⟩, ⟨w, rho.horizon, hh.ge, le_rfl, hwr _⟩⟩,
@@ -281,7 +285,7 @@ theorem exists_rivalOutage (facts : RivalFacts L N hn carries obj gs gf)
   · cases hgf.symm.trans hg
     exact facts.final rho hv f s hfs m silent v i hi
   · cases hga.symm.trans hg
-    have h := live.persists gs hgs T b₀ b₁ hout w (hwr T) t h1 h2 v h3
+    have h := safe.persists gs hgs T b₀ b₁ hout w (hwr T) t h1 h2 v h3
     rw [hga] at h
     exact h.subset hread
 

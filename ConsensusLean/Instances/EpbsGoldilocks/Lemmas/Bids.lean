@@ -8,6 +8,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.MsgAdmit
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.OffersBacked
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Proposal
 import ConsensusLean.Lemmas.Model.Candidates
+import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Lemmas.Model.Canonical.Unforgeable
 import ConsensusLean.Lemmas.Model.NodeInduction
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
@@ -102,15 +103,18 @@ private theorem Quiet.recordOwn {d : Nat} {L : Local ep p} (h : Quiet d L) (o : 
     (ds : List (Item p.n × Nat)) : Quiet d (Family.recordOwn L o ds) :=
   (quiet_inv d).recordAny h
 
-/-- A duty keeps the input and queues no bid. Only the offer duty signs one, and it is the input. -/
+/-- A duty keeps the input and queues no bid. Only the offer duty signs one, if the bid value is at
+most the collateral, and it is the input. -/
 private theorem Quiet.act {d : Nat} {L : Local ep p} (h : Quiet d L) (u : Duty) :
     Quiet d (Family.act L u).1 ∧
       ∀ b cs, ((.data (.ac (.bid b)), cs) : Candidate p.n) ∈ (Family.act L u).2 →
-        (∃ s, u = .offer s) ∧ b.digest = d := by
+        (∃ s, u = .offer s ∧ b.slot = s) ∧ b.digest = d ∧ ∃ k, ep.bidValue k ≤ ep.collateral k := by
   have drain {U : Local ep p} (hU : Quiet d U) :
       Quiet d ({ U with outbox := [], forwards := [] } : Local ep p) ∧
         ∀ b cs, ((.data (.ac (.bid b)), cs) : Candidate p.n) ∈
-          U.outbox ++ U.forwards.map forwardCandidate → (∃ s, u = .offer s) ∧ b.digest = d := by
+          U.outbox ++ U.forwards.map forwardCandidate →
+            (∃ s, u = .offer s ∧ b.slot = s) ∧ b.digest = d ∧
+              ∃ k, ep.bidValue k ≤ ep.collateral k := by
     refine ⟨⟨hU.1, fun _ _ => List.not_mem_nil⟩, fun b cs hc => ?_⟩
     rcases List.mem_append.1 hc with hc | hc
     · exact absurd hc (hU.2 b cs)
@@ -140,9 +144,10 @@ private theorem Quiet.act {d : Nat} {L : Local ep p} (h : Quiet d L) (u : Duty) 
   | offer s =>
     simp only [Family.act]
     split
-    · refine ⟨h, fun b cs hc => ?_⟩
+    · rename_i hk
+      refine ⟨h, fun b cs hc => ?_⟩
       cases List.mem_singleton.1 hc
-      exact ⟨⟨s, rfl⟩, h.1⟩
+      exact ⟨⟨s, rfl, rfl⟩, h.1, _, hk⟩
     · exact ⟨h, fun b cs hc => by cases hc⟩
   | attest =>
     simp only [Family.act]
@@ -155,10 +160,11 @@ private theorem Quiet.act {d : Nat} {L : Local ep p} (h : Quiet d L) (u : Duty) 
       · refine ⟨h, fun b cs hc => ?_⟩
         cases List.mem_singleton.1 hc
 
-/-- A proposal for which the proposer builds the payload itself commits to its own input. -/
+/-- A proposal for which the proposer builds the payload itself commits to all that it has. -/
 private theorem propose_self_bid {L : Local ep p} {s : Nat} {it : Item p.n} {cs}
     (h : (.item it, cs) ∈ (Family.act L (.propose s)).2)
-    (hb : it.header.bid.builder = L.node.ac.proposerKey) : it.header.bid.digest = it.input := by
+    (hb : it.header.bid.builder = L.node.ac.proposerKey) :
+    it.header.bid.digest = L.node.ac.input := by
   classical
   simp only [Family.act] at h
   split at h
@@ -198,10 +204,13 @@ private theorem noBid_stateBefore (rho : Model.Run (epbsFamily ep) E) (v : V) (i
   · exact (rho.deliver_invariant (Quiet (rho.stateBefore i v).st.node.ac.input) _ _ _ _
       (fun _ u _ hU => act hU u) (fun _ o hs _ hU => hU.recordOwn o hs) ⟨rfl, h⟩).2
 
-/-- **A bid that a node releases is its mempool.** -/
-theorem released_bid (rho : Model.Run (epbsFamily ep) E) {u : V} {t : Time}
+/-- A bid that a node releases is its mempool, some validator can afford to bid, and the bid is for
+the next slot, sent in the middle of a slot. -/
+private theorem released_bid_facts (rho : Model.Run (epbsFamily ep) E) {u : V} {t : Time}
     {o : Wire.Object (Fintype.card V)} (hr : rho.releases u o t) {b : Bid (Fintype.card V)}
-    (hm : o.msg = .data (.ac (.bid b))) : b.digest = Blocks.encodeTxs (mempool rho.inbox u t) := by
+    (hm : o.msg = .data (.ac (.bid b))) : b.digest = Blocks.encodeTxs (mempool rho.inbox u t) ∧
+      (∃ k, ep.bidValue k ≤ ep.collateral k) ∧ t % (4 * E.ΔAC) = 2 * E.ΔAC ∧
+        b.slot = (t / (4 * E.ΔAC)).toNat + 1 := by
   obtain ⟨auth, msg, cs⟩ := o
   change msg = _ at hm
   subst hm
@@ -216,11 +225,25 @@ theorem released_bid (rho : Model.Run (epbsFamily ep) E) {u : V} {t : Time}
     cases hw
     exact hc'
   rcases rho.releases_provenance hr with ⟨i, -, hd | hg⟩ | ⟨i, q, -, hd | hg⟩
-  · obtain ⟨d, -, st, hst, hc⟩ := (rho.dutyCandidate_iff).1 hd
+  · obtain ⟨d, hdt, st, hst, hc⟩ := (rho.dutyCandidate_iff).1 hd
     have hQ : Quiet (Blocks.encodeTxs (mempool rho.inbox u t)) st :=
       hst.invariant (Quiet _) ⟨rfl, noBid_stateBefore rho u i⟩ (fun _ d _ h => act h d)
         fun _ o hs h => h.recordOwn o hs
-    exact ((hQ.act d).2 b cs (candidate hc)).2
+    obtain ⟨⟨s, rfl, hs⟩, hdig, hk⟩ := (hQ.act d).2 b cs (candidate hc)
+    refine ⟨hdig, hk, ?_⟩
+    change Duty.offer s ∈ [Duty.tick t] ++
+      (if t > 0 ∧ t % (4 * E.ΔAC) = 0 then [.propose (t / (4 * E.ΔAC)).toNat] else []) ++
+      (if t % (4 * E.ΔAC) = 2 * E.ΔAC then [.offer ((t / (4 * E.ΔAC)).toNat + 1)] else []) ++
+      [.receive t, .release, .attest, .retry] at hdt
+    simp only [List.mem_append] at hdt
+    rcases hdt with ((h | h) | h) | h
+    · simp at h
+    · split at h <;> simp at h
+    · split at h
+      · rename_i ht
+        exact ⟨ht, hs.trans (Duty.offer.inj (List.mem_singleton.1 h))⟩
+      · cases h
+    · simp at h
   · obtain ⟨⟨m, cs'⟩, hmem, he⟩ := (mem_gossipCandidates).1 hg
     cases he
     cases mem_ite_nil hmem
@@ -228,12 +251,38 @@ theorem released_bid (rho : Model.Run (epbsFamily ep) E) {u : V} {t : Time}
     have hQ : Quiet (rho.stateBefore i u).st.node.ac.input st :=
       hst.invariant (Quiet _) ⟨rfl, noBid_stateBefore rho u i⟩ (fun _ d _ h => act h d)
         fun _ o hs h => h.recordOwn o hs
-    obtain ⟨⟨s, rfl⟩, -⟩ := (hQ.act d).2 b cs (candidate hc)
+    obtain ⟨⟨s, rfl, -⟩, -⟩ := (hQ.act d).2 b cs (candidate hc)
     change Duty.offer s ∈ [Duty.receive t, .release] at hdt
     simp at hdt
   · obtain ⟨⟨m, cs'⟩, hmem, he⟩ := (mem_gossipCandidates).1 hg
     cases he
     cases mem_ite_nil hmem
+
+/-- **A bid that a node releases is its mempool.** -/
+theorem released_bid (rho : Model.Run (epbsFamily ep) E) {u : V} {t : Time}
+    {o : Wire.Object (Fintype.card V)} (hr : rho.releases u o t) {b : Bid (Fintype.card V)}
+    (hm : o.msg = .data (.ac (.bid b))) : b.digest = Blocks.encodeTxs (mempool rho.inbox u t) :=
+  (released_bid_facts rho hr hm).1
+
+/-- **A node releases a bid only if some bid value is at most its collateral.** -/
+theorem released_bid_afforded (rho : Model.Run (epbsFamily ep) E) {u : V} {t : Time}
+    {o : Wire.Object (Fintype.card V)} (hr : rho.releases u o t) {b : Bid (Fintype.card V)}
+    (hm : o.msg = .data (.ac (.bid b))) : ∃ k, ep.bidValue k ≤ ep.collateral k :=
+  (released_bid_facts rho hr hm).2.1
+
+/-- **A node bids for the next slot, in the middle of a slot.** -/
+theorem released_bid_time (rho : Model.Run (epbsFamily ep) E) {u : V} {t : Time}
+    {o : Wire.Object (Fintype.card V)} (hr : rho.releases u o t) {b : Bid (Fintype.card V)}
+    (hm : o.msg = .data (.ac (.bid b))) (h0 : 0 ≤ t) :
+    t + 2 * E.ΔAC = 4 * E.ΔAC * b.slot := by
+  obtain ⟨-, -, h1, h2⟩ := released_bid_facts rho hr hm
+  have hΔ := E.ΔAC_pos
+  have h3 := Int.mul_ediv_add_emod t (4 * E.ΔAC)
+  have h4 : 0 ≤ t / (4 * E.ΔAC) := Int.ediv_nonneg h0 (by linarith)
+  rw [h2]
+  push_cast
+  rw [Int.toNat_of_nonneg h4]
+  linarith
 
 /-- **A payload that a proposer builds itself is its mempool.** -/
 theorem released_self_bid (rho : Model.Run (epbsFamily ep) E) {u : V} {j : Nat} {t : Time}
@@ -252,7 +301,7 @@ theorem released_self_bid (rho : Model.Run (epbsFamily ep) E) {u : V} {j : Nat} 
     ⟨offersOk_atCut ⟨E, rho⟩ u j,
       FGProjection.RunCuts.key_stateBefore rho (Fintype.card_pos_iff.mpr ⟨u⟩) j u⟩
   exact (propose_self_bid hmem (hb.trans (hQ.2.symm.trans ((offersOk_iff _).1 hQ.1).1.symm))).trans
-    (released_item_input (r := ⟨E, rho⟩) hpos he ho hm)
+    (propose_read_input (r := ⟨E, rho⟩) j u _)
 
 end Consensus.EpbsGoldilocks
 end

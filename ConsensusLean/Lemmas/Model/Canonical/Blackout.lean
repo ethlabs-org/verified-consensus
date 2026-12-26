@@ -51,6 +51,10 @@ theorem Injects.none : rho.Injects fun _ _ => [] :=
 theorem blackout_point : (rho.blackout b₀ b₁ inj).point = rho.point := withEvents_point _ _
 
 omit [DecidableEq V] in
+theorem holdBack_eq_zero {e : Event V (protoOf F E).Object} (h : ¬ (b₀ ≤ e.time ∧ e.time < b₁)) :
+    holdBack b₀ b₁ e = 0 := ite_eq_right h
+
+omit [DecidableEq V] in
 theorem holdBack_nonneg (e : Event V (protoOf F E).Object) : 0 ≤ holdBack b₀ b₁ e := by
   unfold holdBack
   split_ifs with h

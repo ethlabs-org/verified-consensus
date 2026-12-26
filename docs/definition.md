@@ -180,9 +180,9 @@ heads.
 **The committee is an assumption, and the protocol names it.** Every regime bounds the faults in every nonempty committee
 it covers, and none asks for more than one member. A one-member committee selected after the GST is therefore a trusted
 party, which the fractions `θ`, `β` and `βK` do not show. The Goldilocks statements hold for every committee size, and the
-ePBS ones for every `headSeats > 0`. So read the size next to the fractions. Other committees, such as the one that votes
-on ePBS payloads, carry no assumption at all. That the watched committee is the one whose votes count is for the reader
-of the protocol to check.
+ePBS ones for every `headSeats > 0`. So read the size next to the fractions. No regime bounds the faults in another
+committee, such as the one that votes on ePBS payloads; for liveness, good slots do (below). That the
+watched committee is the one whose votes count is for the reader of the protocol to check.
 
 A duty returns each message with the role to sign it in (`act`). The engine signs it only if the key holds both the duty's
 role and that one. Goldilocks uses this to sign a late vote in the role of the vote's own slot.
@@ -206,8 +206,8 @@ is 4 delays.
 | outage look-back `η` | `12k + 7` | the same | stronger assumption |
 | outage `recovery` | 9 | 9 | weaker guarantee |
 | `heal`, all ledgers | `40k + 28δ_t + 44X + 75 + 5G` | `40k + 28·timeout + 44X + 75` | weaker guarantee |
-| `latency`, available and stable | `4X + 6` | the same | weaker guarantee |
-| `latency`, final | `4(X + 3·finalSlots) + 1` | `4(X + 3·fgSlots) + 1` | weaker guarantee |
+| `latency`, available and stable | `4X + 6` | `4N + 12`, if every `N` slots have a good one | weaker guarantee |
+| `latency`, final | `4(X + 3·finalSlots) + 1` | `4(N + X + 3·fgSlots) + 3`, likewise | weaker guarantee |
 | leaders, available and stable | one proposer | the same | |
 | leaders, final | four, `finalSlots` apart | four, `fgSlots` apart | |
 | timeout | `δ_t ≥ 3·finalSlots`, for the healthy guarantees | `timeout ≥ 3·fgSlots`, for the healthy guarantees | |
@@ -222,6 +222,23 @@ number, and [`decisions.md`](decisions.md#contract-numbers) gives the reasons.
 
 `Params.OptimalFaultTolerance`, a part of both headlines, pins `θ`, `β` and `βK`. The definition itself admits other
 fractions. The guarantees do not hide a bad number: a long healing time is still correct, so read the numbers too.
+
+### Good slots: what ePBS assumes about builders
+
+In ePBS transactions, and requests to join or leave, are only in payloads, which builders publish. So the liveness
+clauses assume one thing more than the regimes: **good slots recur** (`GoodSlotsOn`), one in every window of `N` slots.
+In a good slot (`GoodSlot`)
+
+- the proposer is honest and ready;
+- the builder is good: its payload has every transaction submitted more than three delays before the slot that the chain
+  lacks. The builder may be faulty, somebody else, or the proposer itself;
+- the payload is out in time: an honest node holds it one delay into the slot;
+- of the payload committee seats that can vote, more than half are honest and ready.
+
+All four have to come together in one slot. The safety clauses stand next to them without this assumption
+(`EpbsSleepyCorrect`, `EpbsHealthyCorrect`). With a changing validator set, a request counts from the first block that
+builds on its payload, so nobody is promised to leave while good slots do not recur; once finalized, a request takes effect
+whatever the builders do (`EpbsRequestsRun`).
 
 ## A changing validator set
 

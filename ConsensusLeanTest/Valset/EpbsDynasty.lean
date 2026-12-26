@@ -1,5 +1,5 @@
 module
-public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Dynasty.Headline
+public import ConsensusLean.Instances.EpbsGoldilocks.DynastyCorrect
 import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.Runs
 
 public section
@@ -9,7 +9,7 @@ public section
 namespace Consensus.EpbsGoldilocks
 open Model Goldilocks.DynastyRule
 
-/-- The ePBS node counts with dynasties in the ePBS headline. -/
+/-- The ePBS node counts with dynasties in the certified ePBS statement. -/
 theorem epbs_counts (ep : EpbsParams) (pub : Public) (hn : 1 ≤ pub.n) :
     let N := epbsHost (withDynasties ep) pub hn
     N.P.n = pub.n ∧ N.P.fg.quorum = dynasty.quorum N.P.fg :=

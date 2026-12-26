@@ -11,7 +11,11 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Spec.Family
 and Challenge scope"). `EpbsCorrect` gives guarantees on each run that follows the rules
 (`Spec/Correct`); `EpbsRegimesOccur` requires witness runs for each regime (`Spec/Occurs`). Both use
 `epbsLeaders` and `epbsAdvert`. This module holds no other closed statement, because every closed
-`Prop` of a milestone statements module is a comparator root. -/
+`Prop` of a milestone statements module is a comparator root.
+
+**Transactions depend on builders.** They reach the ledger only in payloads. So they get in only if
+good slots recur (`GoodSlotsOn`), a premise of its own next to the regimes of `Spec/Correct`. No
+safety guarantee needs it. -/
 
 namespace Consensus.EpbsGoldilocks
 open Blocks
@@ -41,24 +45,131 @@ def epbsAdvert (ep : EpbsParams) : Advert where
   progress := fun cap X => { gap := X, hold := 1, pattern := if cap = .final then
     ⟨[0, ep.fgSlots, 2 * ep.fgSlots, 3 * ep.fgSlots], by simp⟩ else Pattern.single }
 
+/-! ## Good slots -/
+
+section GoodSlots
+
+variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
+  (rho : Model.Run (epbsFamily ep) E)
+
+/-- `B` is a block that its proposer sent for slot `s`. -/
+def SentBlock (s : Slot) (B : Beacon (Fintype.card V)) : Prop :=
+  ∃ u t o it k, rho.releases u o t ∧ o.msg = .item it ∧ o.auth = .signed k (.proposer s) ∧
+    it.slot = s ∧ B = it.beacon ep.genesisRoot (rho.hash it) k
+
+/-- `v` is honest at the event cut `i`. -/
+def HonestBy (v : V) (i : Nat) : Prop :=
+  i ≤ rho.events.length ∧ rho.point.HonestAt v (rho.cutTime i)
+
+/-- `A` is a block that an honest node has accepted. -/
+def BlockAccepted (A : Beacon (Fintype.card V)) : Prop :=
+  ∃ v i, HonestBy rho v i ∧ (rho.stateBefore i v).st.node.fg.blocks A.root = some A
+
+/-- **`x` is in a payload on the chain that `B` extends**: in the payload of the parent, if `B`
+builds on that payload and not only on the block, or on the chain that the parent extends. A block
+names the payload that it builds on, and in this model a payload is its own digest. -/
+inductive OnChainOf (x : Tx) : Beacon (Fintype.card V) → Prop
+  | parent {A B} : BlockAccepted rho A → B.parent = some A.root →
+      B.acPayload.parentPayload = some A.acPayload.bid.digest →
+      x ∈ decodeTxs A.acPayload.bid.digest → OnChainOf x B
+  | earlier {A B} : BlockAccepted rho A → B.parent = some A.root → OnChainOf x A → OnChainOf x B
+
+/-- **`x` is available for slot `s`**: it was submitted to an honest, awake validator more than
+three delays before the slot. A builder bids two delays before the slot, and a transaction takes up
+to one delay to reach everybody. -/
+def Available (x : Tx) (s : Slot) : Prop :=
+  ∃ t, rho.point.SubmittedToSome x t ∧ t + 3 * E.ΔAC < 4 * E.ΔAC * s
+
+/-- **The builder of `B` is good**: its payload has every available transaction that the chain does
+not have yet. -/
+def GoodBuilder (B : Beacon (Fintype.card V)) : Prop :=
+  ∀ x, Available rho x B.slot → OnChainOf rho x B ∨ x ∈ decodeTxs B.acPayload.bid.digest
+
+/-- **The payload of `B` is out in time**: an honest node holds it one delay into the slot. -/
+def PayloadOut (B : Beacon (Fintype.card V)) : Prop :=
+  ∃ v i P, HonestBy rho v i ∧ rho.cutTime i ≤ 4 * E.ΔAC * B.slot + E.ΔAC ∧
+    (rho.stateBefore i v).st.node.ac.holds P ∧ P.Binds B id
+
+open Classical in
+/-- **More than half of the payload committee seats of slot `s` that can vote are honest and
+ready.** The committee votes two delays into the slot, and the votes are read by five delays into
+it. Only honest validators that sleep at the vote cannot vote. -/
+def PayloadCommittee (s : Slot) : Prop :=
+  let t : Time := 4 * E.ΔAC * s
+  let vote := rho.point.lookAhead (2 * E.ΔAC) t
+  let read := rho.point.lookAhead (5 * E.ΔAC) t
+  let K := rho.sel (.ptc s)
+  (K.filter fun k => rho.point.HonestAt (rho.key k) read → E.awake (rho.key k) vote = true).card <
+    2 * (K.filter fun k => rho.point.Ready (delays rho (epbsAdvert ep).params.catchUp) (rho.key k)
+      vote ∧ rho.point.HonestAt (rho.key k) read).card
+
+/-- **A good slot**: an honest, ready proposer whose block has a good builder, a payload that is out
+in time, and a good payload committee. -/
+def GoodSlot (s : Slot) : Prop :=
+  HonestReadyIn rho.point rho.key (fun s => rho.sel (.proposer s)) s
+      (delays rho (epbsAdvert ep).params.catchUp) (4 * E.ΔAC * s) (delays rho 1) ∧
+    (∀ B, SentBlock rho s B → GoodBuilder rho B ∧ PayloadOut rho B) ∧ PayloadCommittee rho s
+
+/-- **Good slots recur on `[a, b]`**: every window of `N` slots from `max a 0` on that ends by `b`
+and by the horizon has one, as in `PatternRecurrence`. -/
+def GoodSlotsOn (N : ℕ+) (a b : Time) : Prop :=
+  ∀ t, max a 0 ≤ t → t + delays rho (4 * N) ≤ b → t + delays rho (4 * N) ≤ rho.horizon →
+    ∃ s : Nat, t < 4 * E.ΔAC * s ∧ 4 * E.ΔAC * s ≤ t + delays rho (4 * N) ∧ GoodSlot rho s
+
+end GoodSlots
+
+/-- The numbers for transactions if every `N` slots have a good slot: those of `epbsAdvert`, with
+the wait for a good slot in the latency. A transaction is in the available ledger after `4 N + 12`
+delays, and in the final one after `4 (N + X + 3 fgSlots) + 3`. -/
+def epbsTxAdvert (ep : EpbsParams) (N : ℕ+) : Advert where
+  Idx := ℕ+
+  idx_nonempty := inferInstance
+  params := { (epbsAdvert ep).params with
+    latency := fun cap (X : ℕ+) => if cap = .final then 4 * ((N : Nat) + X + 3 * ep.fgSlots) + 3
+      else 4 * (N : Nat) + 12 }
+  progress := (epbsAdvert ep).progress
+
+/-- **ePBS is correct when sleepy**, at the sleepy and outage regimes of `R`: ready readers agree
+and never roll back, whatever the builders do; and the guarantees of `SleepyRun` hold if good slots
+recur, for which only its liveness clause needs them. Or cryptography failed. -/
+def EpbsSleepyCorrect (ep : EpbsParams) (R : Regimes (epbsFamily ep)) : Prop :=
+  ∀ (V : Type) [Fintype V] [DecidableEq V] (E : Env V) (rho : Model.Run (epbsFamily ep) E),
+    rho.StructuralValid →
+    ((∀ cap g, cap ≠ .final → epbsSchema.output cap = some g → R.sleepy rho →
+        (reads rho).ReadySafe (delays rho (epbsAdvert ep).params.catchUp) g 0) ∧
+      ∀ N, SleepyRun (epbsLeaders ep) (epbsTxAdvert ep N) rho
+        (R.sleepy rho ∧ GoodSlotsOn rho N 0 rho.horizon) (R.outage rho)) ∨
+    rho.Forgery ∨ rho.HashCollision
+
+/-- **ePBS is correct when healthy**, at the healthy regime of `R`: ready readers are safe from the
+heal point on, whatever the builders do; and the guarantees of `HealthyRun` hold if good slots
+recur, for which only its liveness clause needs them. Or cryptography failed. -/
+def EpbsHealthyCorrect (ep : EpbsParams) (R : Regimes (epbsFamily ep)) : Prop :=
+  ∀ (V : Type) [Fintype V] [DecidableEq V] (E : Env V) (rho : Model.Run (epbsFamily ep) E),
+    rho.StructuralValid →
+    let K := epbsAdvert ep
+    ((∀ cap g, cap ≠ .final → epbsSchema.output cap = some g → ∀ X gst, R.healthy rho gst →
+        LedOn (epbsLeaders ep) K rho cap X (readyFrom K rho gst) (healFrom K rho cap X gst) →
+        (reads rho).ReadySafe (delays rho K.params.catchUp) g (healFrom K rho cap X gst)) ∧
+      ∀ N, HealthyRun (epbsLeaders ep) (epbsTxAdvert ep N) rho fun gst =>
+        R.healthy rho gst ∧ GoodSlotsOn rho N (readyFrom K rho gst) rho.horizon) ∨
+    rho.Forgery ∨ rho.HashCollision
+
 /-- The transactions in an ePBS object, decoded as the ledger decodes them (`Family.out`):
 
 * a beacon block of a slot after 0 (the ledger skips slot 0), signed in the proposer role of its own
-  slot, lists those of its input and, if its proposer builds the payload itself, those of the
-  payload that it commits to;
+  slot, lists those of the payload that it commits to, if its proposer builds that payload itself;
 * a bid, signed by its builder in the builder role, lists those of the payload that it commits to;
 * all other objects list none.
 
-A block with another builder's bid lists only its input. The node refuses the block unless it
+A block with another builder's bid lists none. The node refuses the block unless it
 carries the matching bid signed by that builder. That signed bid lists the payload transactions. The
 model takes a payload as its own digest, so the digest in a bid is the payload that it commits to.
 An envelope lists none, although it contains a payload: a payload reaches the ledger only if a
 block's bid commits to it, and that bid is in one of the two objects above. -/
 def epbsTxs (ep : EpbsParams) (pub : Model.Public) : (epbsFamily ep pub).Object → List Tx
   | .mk (.signed k (.proposer s)) (.item it) _ =>
-      if s ≠ 0 ∧ it.slot = s then decodeTxs it.input ++
-        if it.header.bid.builder = k then decodeTxs it.header.bid.digest else []
-      else []
+      if s ≠ 0 ∧ it.slot = s ∧ it.header.bid.builder = k then decodeTxs it.header.bid.digest else []
   | .mk (.signed k .builder) (.data (.ac (.bid b))) _ =>
       if b.builder = k then decodeTxs b.digest else []
   | _ => []
@@ -68,26 +179,29 @@ output), and for every parameter set that counts FG quorums with the stock rule:
 
 * it is always correct (`AlwaysRun`): among other things, conflicting final reads convict a third of
   the validators, or honest nodes saw a hash collision;
-* it is correct when sleepy, at the numbers and leader patterns of `epbsAdvert`: a sleepy majority;
+* it is correct when sleepy, with a sleepy majority: safe whatever the builders do, and live if good
+  slots recur;
 * it is correct when healthy, with fewer than a third of all validators and fewer than half of
   every nonempty HEAD committee faulty, if the timeout is at least three times the number of FG
-  slots.
+  slots: again safe whatever the builders do, and live if good slots recur.
 
 For the reader to judge: the catch-up is 19 delays, and the outage budget `4k − 5` is positive at
 every `k ≥ 2`.
 
-Liveness is about transactions submitted to honest, awake nodes, and beacon blocks alone provide it.
-It promises nothing about payloads: it holds even if every payload is withheld. -/
+Liveness is about transactions submitted to honest, awake nodes. **It needs builders**: if every
+payload is withheld, or voted down by a payload committee with a faulty majority, no transaction
+gets in, and no regime excludes that. -/
 def EpbsCorrect : Prop :=
   (∀ c, (epbsSchema.output c).isSome) ∧
   ∀ ep : EpbsParams, (∀ gp, ep.quorum gp = .stock gp.n gp.hn) →
     AlwaysCorrect (epbsFamily ep) (epbsTxs ep) (1 / 3) ∧
     (epbsAdvert ep).params.OptimalFaultTolerance ∧
-    SleepyCorrect (epbsLeaders ep) (epbsAdvert ep) ∧
-    (3 * ep.fgSlots ≤ ep.timeout → HealthyCorrect (epbsLeaders ep) (epbsAdvert ep))
+    EpbsSleepyCorrect ep (regimes (epbsAdvert ep)) ∧
+    (3 * ep.fgSlots ≤ ep.timeout →
+      EpbsHealthyCorrect ep (regimes (epbsAdvert ep)))
 
-/-- **The regimes of `EpbsCorrect` occur**, whatever the timeout, with enough validators for the
-fractions (`Params.Room`; here at least five). -/
+/-- **The regimes of `EpbsCorrect` occur**, whatever the timeout. This is about the regimes alone:
+it does not say that good slots recur on such a run. -/
 def EpbsRegimesOccur : Prop :=
   ∀ (ep : EpbsParams) (V : Type) [Fintype V] [DecidableEq V],
     (∀ gp, ep.quorum gp = .stock gp.n gp.hn) → (epbsAdvert ep).params.Room (Fintype.card V) →

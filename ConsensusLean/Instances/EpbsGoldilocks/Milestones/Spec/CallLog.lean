@@ -186,7 +186,7 @@ noncomputable def actLog (L : Local ep p) (d : Duty) :
     | some (choice,h) =>
       let evidence := AC.proposalEvidence (params L) (eraseState L.node.ac)
         (eraseFrame (Goldilocks.Node.frame L.node)) L.time
-      let i : Item p.n := ⟨parentRef ep.genesisRoot choice.head.root,s,L.node.ac.input,
+      let i : Item p.n := ⟨parentRef ep.genesisRoot choice.head.root,s,
         L.node.fg.proposalAttestations choice.head,{h with paymentEvidence := evidence}⟩
       let env := if h.parentPayload.isSome then
         (L.node.ac.envelopes.find? fun e => decide (e.1.Binds choice.head id)).map Prod.fst

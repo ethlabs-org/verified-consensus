@@ -6,7 +6,7 @@ are conditional economic milestones and are not correctness assumptions.
 
 | Reference | Rule or read | Statement |
 | --- | --- | --- |
-| G4(a) | Direct family on every valid run; recurrence requires a ready proposer at every offset, not a successful proposal | `Consensus.EpbsGoldilocks.EpbsGoldilocksCorrect`; certified headline `Consensus.EpbsGoldilocks.EpbsCorrect` (the guarantees on every run and the sleepy ones for every parameter set with the stock rule; the healthy ones if `3 · fgSlots ≤ timeout`), with its regimes `Consensus.EpbsGoldilocks.EpbsRegimesOccur`; with a changing validator set the certified `Consensus.EpbsGoldilocks.EpbsDynamicCorrect` and its older form `Consensus.EpbsGoldilocks.EpbsDynastyCorrect`, proved but not certified. Liveness is met through beacon-block inputs alone: it promises nothing about payloads and holds even if every payload is withheld |
+| G4(a) | Direct family on every valid run; recurrence requires a ready proposer at every offset, not a successful proposal | `Consensus.EpbsGoldilocks.EpbsGoldilocksSafe` for safety; certified headline `Consensus.EpbsGoldilocks.EpbsCorrect` (the guarantees on every run and the sleepy ones for every parameter set with the stock rule; the healthy ones if `3 · fgSlots ≤ timeout`), with its regimes `Consensus.EpbsGoldilocks.EpbsRegimesOccur`; with a changing validator set the certified `Consensus.EpbsGoldilocks.EpbsDynamicCorrect`. Transactions and requests to join or leave get in only through payloads, if good slots recur (`Consensus.EpbsGoldilocks.GoodSlotsOn`); requests are in `Consensus.EpbsGoldilocks.EpbsRequestsRun`. That good slots occur is `Consensus.EpbsGoldilocks.EpbsGoodSlotsOccur`, proved but not certified |
 | G4(b) | Refined beacon read with its bound parent status: every drain-covered Healthy read from 6Δ, Sleepy at 6Δ, optimistic before 2Δ. If an honest node holds the binding envelope by Δ, FULL at 10Δ or optimistically before 6Δ under the respective next-slot premises | `Consensus.EpbsGoldilocks.HonestProposalIncludedConfirmed` |
 | G4(c) | G4(a), G4(b) and payment erasure; no PTC participation floor | `Consensus.EpbsGoldilocks.OracleBoundedPtcImmunity` |
 | G4(c), erasure | Erase payment evidence but retain the root; AC actions commute and FG projection, confirmed block and head are unchanged | `Consensus.EpbsGoldilocks.PaymentNonInterference` |
@@ -17,8 +17,8 @@ are conditional economic milestones and are not correctness assumptions.
 | G2 | Synchronous builder ingress below the release threshold and erased HEAD keys: no signed payload or debit on either ledger | `Consensus.EpbsGoldilocks.WaitingNoReleaseNoCharge` |
 | G3 | A solvent header bid, bounded C1 ingress and a timely canonical carrier opportunity in s+1 or s+2 imply carrier extension. Each honest read from 14Δ gives one proposer credit if the FG drain for s+1 (the slot after the original proposal) holds through that read. Under the message rules it promises little until `AlignedStart`'s `seen` clause is restricted to objects the node handled (a signed object recorded even though refused can keep `AlignedStart` false at later slots, when two nodes ready at slot start differ on it); whoever revives payments must fix that first. | `Consensus.EpbsGoldilocks.HonestProposerPaid` |
 
-G4(a) is proved without premises as `Consensus.EpbsGoldilocks.Correct.correct_of_valid`: its network
-service premise holds of every valid run (`Consensus.EpbsGoldilocks.regimeService_of_valid`). It is certified
+The safety part of G4(a) is proved without premises as `Consensus.EpbsGoldilocks.Correct.safe_of_valid`: its network
+service premise holds of every valid run (`Consensus.EpbsGoldilocks.regimeService_of_valid`). With liveness it is certified
 by the comparator as `Consensus.EpbsGoldilocks.EpbsCorrect` (`Challenge.lean`).
 
 One side property is outside these claims: what a healed run keeps when validators fall asleep or are

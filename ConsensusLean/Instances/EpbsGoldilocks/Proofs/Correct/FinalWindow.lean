@@ -20,7 +20,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadReceipt
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudget
 import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Invariant
 
-/-! # Healthy liveness: ingress, a timely anchor, and the output-specific read -/
+/-! # The final window of a healthy run: four anchors finalize the first one -/
 
 public section
 
@@ -204,136 +204,6 @@ theorem anchorWindow_of_steps {r : (epbsSystem ep V).Run} {g : Time} {X : ℕ+}
   obtain ⟨j', call, ht⟩ := final_relay_call run hrelay hDT ready'
   exact final_read_of_window run hAdr hd hda hDstart (final_anchor_ne_genesis (by omega) hda)
     (by omega) call ht (ht.symm ▸ hDd) (ht.symm ▸ hDT) ready' anc height
-
-set_option backward.isDefEq.respectTransparency false in
-/-- **Transactions reach every output of a healthy run**, for any quorum rule. -/
-theorem txLive_of_runHealthy (htimeout : 3 * ep.fgSlots ≤ ep.timeout)
-    (reset : AnyRule.ResetHealBudgetSupply ep V) (healthy : AnyRule.HealthyReadPoint ep V)
-    (localRead : LocalReadPoint ep V) {r : (epbsSystem ep V).Run} {g : Time} (run : RunHealthy r g)
-    {cap : Capability} {out : Output} (hout : epbsSchema.output cap = some out) {X : ℕ+}
-    (hp : (epbsSystem ep V).prog (epbsProgress ep V) (epbsContract ep) cap X
-      ((epbsSystem ep V).ready (epbsContract ep) g r) r.2.horizon r) :
-    ((epbsSystem ep V).trace r).TxLive ((epbsSystem ep V).cDur (epbsContract ep) r) out
-      ((epbsSystem ep V).heal (epbsContract ep) cap X g r)
-      ((epbsSystem ep V).lat (epbsContract ep) cap X r) := by
-  have clean := run.clean
-  have hv := clean.1
-  intro x t d hx hd hh v hv'
-  let S := epbsSystem ep V
-  let K := epbsContract ep
-  let heal := S.heal K cap X g r
-  let first := max t heal
-  have hΔ := r.1.ΔAC_pos
-  have hK : max g 0 + 19 * r.1.ΔAC + 1 ≤ heal := by
-    change max g 0 + 19 * r.1.ΔAC + 1 ≤ max g 0 +
-      (↑(40 * ep.k + 28 * ep.timeout + 44 * (X : Nat) + 75) : Time) * r.1.ΔAC
-    have hΔ1 : (1 : Time) ≤ r.1.ΔAC := hΔ
-    have hcoef : (20 : Time) ≤ (↑(40 * ep.k + 28 * ep.timeout + 44 * (X : Nat) + 75) : Time) :=
-      Int.ofNat_le.mpr (show (20 : Nat) ≤ 40 * ep.k + 28 * ep.timeout + 44 * (X : Nat) + 75 by
-        omega)
-    linarith [mul_le_mul_of_nonneg_right hcoef hΔ.le]
-  have hfirst : max (S.ready K g r) 0 ≤ first := by
-    have hheal : 0 ≤ heal := by linarith [le_max_right g 0]
-    exact (max_le (by exact hK) hheal).trans (le_max_right t heal)
-  have hlat : 0 ≤ S.lat K cap X r := mul_nonneg (Int.natCast_nonneg _) hΔ.le
-  change first + r.1.ΔAC + S.lat K cap X r ≤ d at hd
-  change d ≤ r.2.horizon at hh
-  have henv : r.2.point.env.ΔAC = r.1.ΔAC := rfl
-  have hvread : ReadyRead ep r v d := ⟨by linarith [le_max_right g 0, le_max_right t heal], hh, hv'⟩
-  have hgh : g ≤ first := by linarith [le_max_left g 0, le_max_right t heal]
-  have hx' : r.2.point.SubmittedToSome x first := by
-    obtain ⟨w, u, hu, hut, hhon, haw, hm⟩ := hx
-    exact ⟨w, u, hu, hut.trans (le_max_left t heal), hhon, haw, hm⟩
-  by_cases hf : cap = .final
-  · subst cap
-    have ho : out = .finalized := (Option.some.inj hout).symm
-    subst out
-    let G : TimeGrid := ⟨4 * r.1.ΔAC, Int.mul_pos (by decide) hΔ⟩
-    let p : Pattern := ⟨[0, ep.fgSlots, 2*ep.fgSlots, 3*ep.fgSlots], by simp⟩
-    have hprog := hp
-    change PatternRecurrence r.2.point r.2.key (fun s => r.2.sel (.proposer s)) G
-      ⟨p, X, 1⟩ (S.cDur K r) (S.ready K g r) r.2.horizon at hprog
-    have hgrid (j : Nat) : G.slotTime j = slotStart r j := by
-      simp only [TimeGrid.slotTime, G, slotStart, mul_comm (↑j : Time) (4 * r.1.ΔAC)]
-    have hlen : (⟨p, X, 1⟩ : Recurrence).len = (X : Nat) + 3*ep.fgSlots := by
-      simp only [Recurrence.len, Pattern.span, p, List.foldr_cons, List.foldr_nil]
-      omega
-    have hbound :
-        first + r.1.ΔAC + (↑((X : Nat) + 3*ep.fgSlots) : Time)*G.slotLen + r.1.ΔAC ≤ d := by
-      change first + r.1.ΔAC + (↑(4*((X : Nat) + 3*ep.fgSlots) + 1) : Time)*r.1.ΔAC ≤ d at hd
-      change first + r.1.ΔAC + (↑((X : Nat) + 3*ep.fgSlots) : Time)*(4*r.1.ΔAC) + r.1.ΔAC ≤ d
-      push_cast at hd ⊢
-      linarith only [hd]
-    have hfit :
-        first + r.1.ΔAC + (↑(⟨p, X, 1⟩ : Recurrence).len : Time)*G.slotLen ≤ r.2.horizon := by
-      rw [hlen]
-      linarith
-    obtain ⟨s, hgt, hle, hgood⟩ := hprog (first+r.1.ΔAC) (by linarith) hfit hfit
-    have hslot : 0 < s := by
-      apply Nat.pos_of_ne_zero
-      intro he
-      rw [he, hgrid, slotStart, Nat.cast_zero, mul_zero] at hgt
-      linarith [le_max_right g 0, le_max_right t heal]
-    have hlast : slotStart r (s+3*ep.fgSlots) + r.1.ΔAC ≤ d := by
-      rw [hgrid] at hle
-      simp only [slotStart, G] at hle ⊢
-      change first + r.1.ΔAC + (↑((X : Nat) + 3*ep.fgSlots) : Time)*(4*r.1.ΔAC) +
-        r.1.ΔAC ≤ d at hbound
-      push_cast at hbound ⊢
-      linarith only [hle, hbound]
-    rw [hgrid] at hgt
-    obtain ⟨i, B, -, -, hB', hBs, -, -, _, hready, -, hread⟩ :=
-      anchorWindow_iff.1 (healthy.finalized r g X htimeout run hp) s hslot
-        (by linarith [le_max_right t heal]) (hlast.trans hh)
-        (by intro j hj; simpa only [hgrid, Nat.cast_one, one_mul, henv] using hgood j hj)
-    have hB := hB'.1
-    obtain ⟨status, hm⟩ := hread d hlast hh v hvread
-    have ht : evtTime r i = slotStart r s := by rw [proposed_time hB, hBs]; rfl
-    have hBpos : 0 < B.slot := hBs ▸ hslot
-    apply tx_mem_readAt_of_onChain (B := eraseBlock B) hBpos hm
-    change x ∈ decodeTxs B.input
-    rw [proposed_input hB hBpos, ht]
-    exact tx_mem_mempool_of_ready run.healthy.sync hx' hgh hgt hready
-  · have hcap : cap = .available ∨ cap = .stable := by cases cap <;> simp_all
-    have ho : out = .confirmed := by
-      rcases hcap with rfl | rfl <;> exact (Option.some.inj hout).symm
-    subst out
-    have hh' : heal ≤ r.2.horizon := by linarith [le_max_right t heal]
-    have hprogress : S.prog (epbsProgress ep V) K cap X (S.ready K g r) heal r :=
-      (epbsProgress ep V).mono le_rfl hh' hp
-    obtain ⟨a, _, _, _, hdrained, _, j, C, hC, hCs, _, _, hCb⟩ :=
-      reset r g cap X hcap htimeout run _ (run.healthy.resetBound clean (v := v) (t := d)
-        ((resetCut_le_heal htimeout X cap).trans (by linarith [le_max_right t heal])) hvread.2.2.1)
-        hprogress hh'
-    obtain ⟨i, B, hB, hpos, ht, hready, hmargin, hinput⟩ :=
-      nonfinal_proposal_window r hcap X hv hp
-        (hfirst.trans (le_add_of_nonneg_right hΔ.le)) hd hh
-    have htime : evtTime r i = slotStart r B.slot := proposed_time hB.1
-    have hslot : C.slot ≤ B.slot := by
-      apply Nat.le_of_not_gt
-      intro hlt
-      have h := mul_lt_mul_of_pos_left (Int.ofNat_lt.mpr hlt)
-        (show (0 : Time) < 4*r.1.ΔAC by linarith)
-      change slotStart r B.slot < slotStart r C.slot at h
-      change slotStart r C.slot + 6*r.1.ΔAC + 2 ≤ heal at hCb
-      linarith [le_max_right t heal]
-    have hdr := hdrained B.slot d (hCs.trans hslot) (by linarith) hh
-    have he := healthy.proposal r g _ a i B d clean hB hready hdr
-      (by linarith [le_max_right t heal]) v d hmargin le_rfl hvread
-    obtain ⟨status, hm⟩ := confirmed_proposal_onChain localRead clean hB.1 hvread he
-    apply tx_mem_readAt_of_onChain hpos hm
-    rw [hinput]
-    exact tx_mem_mempool_of_ready run.healthy.sync hx' hgh ht hready
-
-/-- **Healthy liveness at the stock rule** (`healthyLive`). -/
-theorem healthyLive_of [ep.Stock] (htimeout : 3 * ep.fgSlots ≤ ep.timeout)
-    (reset : AnyRule.ResetHealBudgetSupply ep V) (healthy : AnyRule.HealthyReadPoint ep V)
-    (localRead : LocalReadPoint ep V) : HealthyLive ep V := by
-  intro cap out hout X g r hv ⟨hs, hp⟩
-  by_cases hc : (epbsSystem ep V).Excuse r
-  · exact Or.inr hc
-  · exact Or.inl (txLive_of_runHealthy htimeout reset healthy localRead
-      (runHealthy_of_healthy ⟨hv, hc⟩ hs) hout hp)
 
 end Correct
 end Consensus.EpbsGoldilocks

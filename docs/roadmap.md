@@ -20,9 +20,8 @@ is, with a passing `full` workflow run of that commit.
 | Correct while the validator set changes by dynasties | `Consensus.Goldilocks.GoldilocksDynamicCorrect` | `Consensus.EpbsGoldilocks.EpbsDynamicCorrect` |
 | A run cut short is a run | `Consensus.CutShort`, for every protocol | |
 
-An older form of the statements about a changing validator set,
-`Consensus.Goldilocks.DynastyRule.GoldilocksDynastyCorrect` and `Consensus.EpbsGoldilocks.EpbsDynastyCorrect`, is proved but
-not certified. Everything below is proved and not certified, unless it says otherwise.
+An older form of the Goldilocks statement about a changing validator set,
+`Consensus.Goldilocks.DynastyRule.GoldilocksDynastyCorrect`, is proved but not certified. Everything below is proved and not certified, unless it says otherwise.
 
 ## Chain shapes and the execution model
 
@@ -61,10 +60,11 @@ the mapping.
 
 | Milestone | Statement | Milestone theorem | Status |
 |---|---|---|---|
-| G4(a) correctness, with the network service premise proved from the run model (`Consensus.EpbsGoldilocks.regimeService_of_valid`: the healthy, sleepy, outage and admission fields), plus the guarantees on every run and the sleepy ones at any timeout | `Consensus.EpbsGoldilocks.EpbsGoldilocksCorrect`, `Consensus.EpbsGoldilocks.EpbsCorrect` | `Consensus.EpbsGoldilocks.Correct.correct_of_valid`, `Consensus.EpbsGoldilocks.epbsCorrect` | proved (standard axioms); certified in `Solution` (`Challenge.lean`, `comparator.json`) |
+| G4(a) correctness, with the network service premise proved from the run model (`Consensus.EpbsGoldilocks.regimeService_of_valid`: the healthy, sleepy, outage and admission fields), plus the guarantees on every run and the sleepy ones at any timeout; liveness if good slots recur | `Consensus.EpbsGoldilocks.EpbsGoldilocksSafe`, `Consensus.EpbsGoldilocks.EpbsCorrect` | `Consensus.EpbsGoldilocks.Correct.safe_of_valid`, `Consensus.EpbsGoldilocks.epbsCorrect` | proved (standard axioms); certified in `Solution` (`Challenge.lean`, `comparator.json`) |
 | G4(b) the four reads of an honest proposal: the regular and optimistic beacon reads, the optimistic FULL read and the regular FULL read | `Consensus.EpbsGoldilocks.HonestProposalIncludedConfirmed` | `Consensus.EpbsGoldilocks.honestProposalIncludedConfirmed` | proved (standard axioms) |
 | G4(c) G4(a), G4(b) and payment non-interference, with no PTC participation floor | `Consensus.EpbsGoldilocks.OracleBoundedPtcImmunity` | `Consensus.EpbsGoldilocks.oracleBoundedPtcImmunity` | proved (standard axioms) |
-| Continuation after healing (`Milestones/Statements/Continuation`, untrusted side property, not part of correctness): the Goldilocks row above for ePBS, for every parameter set with the stock quorum rule whose timeout is at least three times the FG slots, with no premise on builders or on the payload timeliness committee; the hand-over regime occurs among at least five validators, at any timeout | `Consensus.EpbsGoldilocks.EpbsContinues`, `Consensus.EpbsGoldilocks.EpbsHandoverOccurs` | `Consensus.EpbsGoldilocks.epbs_continues`, `Consensus.EpbsGoldilocks.epbs_handover_occurs` | proved (standard axioms; lemma, not certified; pinned by `ConsensusLeanTest/MilestoneAxioms`) |
+| Good slots occur (`Milestones/Statements/GoodSlots`, untrusted): for every parameter set with the stock quorum rule, wherever the regimes have room, one run is sleepy, healthy from time 0 and has a good slot in every three slots, with a transaction owed | `Consensus.EpbsGoldilocks.EpbsGoodSlotsOccur` | `Consensus.EpbsGoldilocks.epbs_goodSlots_occur` | proved (standard axioms; lemma, not certified; pinned by `ConsensusLeanTest/MilestoneAxioms`) |
+| Continuation after healing (`Milestones/Statements/Continuation`, untrusted side property, not part of correctness): the Goldilocks row above for ePBS, for every parameter set with the stock quorum rule whose timeout is at least three times the FG slots, safe with no premise on builders or on the payload timeliness committee, live if good slots recur; the hand-over regime occurs among at least five validators, at any timeout | `Consensus.EpbsGoldilocks.EpbsContinues`, `Consensus.EpbsGoldilocks.EpbsHandoverOccurs` | `Consensus.EpbsGoldilocks.epbs_continues`, `Consensus.EpbsGoldilocks.epbs_handover_occurs` | proved (standard axioms; lemma, not certified; pinned by `ConsensusLeanTest/MilestoneAxioms`) |
 
 ## Shape examples
 

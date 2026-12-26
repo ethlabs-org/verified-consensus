@@ -1,7 +1,6 @@
 module
 public import ConsensusLeanTest.Valset.Joins
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.TableRule.Assembly
-import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.Main
+import ConsensusLean.Instances.EpbsGoldilocks.Proofs.TableRule.Requests
 import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.ContractDefs
 import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.ChangesOccur
 import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.View
@@ -61,13 +60,14 @@ private theorem tested_of_height {M : Mechanism} {P : Params} {a : List (FGBlock
 theorem leaves_of {O : OutputSchema} {F : ProtocolFamily O} {V : Type} [Fintype V] [DecidableEq V]
     {L : Leaders F} {K : Advert} {M : Mechanism} {r : Nat} {E : Env V}
     {N : ∀ pub : Public, 1 ≤ pub.n → Host F pub} (hn : 1 ≤ (pubOf E).n) (one : 1 ≤ r)
-    (hM : M.HandsOver) (settles : M.Settles r) (A : ExampleFacts L K M (N (pubOf E) hn))
+    (hM : M.HandsOver) (settles : M.Settles r) {ℓ : K.Idx → Nat}
+    (A : ExampleFacts L K M (N (pubOf E) hn) ℓ)
     (hc : 1 ≤ K.params.catchUp) (hβ : 0 < K.params.β) (hβK : 0 < K.params.βK) (hΔ : 1 < E.ΔAC)
     (h5 : 5 ≤ Fintype.card V) {D : Time} (hD : 0 ≤ D) :
     ∃ rho : Run F E, Leaves K (views M N) rho D := by
   obtain ⟨i⟩ := K.idx_nonempty
   obtain ⟨key, q, X, hXm, hq, run⟩ := A.runs ((Fintype.card V + 2) / 3) (by omega)
-  set T₀ := appliedBy r K E i with hT₀
+  set T₀ := appliedBy r K ℓ E i with hT₀
   have h0 : 0 ≤ T₀ := appliedBy_nonneg i
   set W : Time := ((4 * (K.params.latency .final i + 1) : Nat) : Time) * E.ΔAC with hW
   have hW0 : 0 ≤ W := mul_nonneg (Int.natCast_nonneg _) E.ΔAC_pos.le
@@ -98,7 +98,7 @@ theorem leaves_of {O : OutputSchema} {F : ProtocolFamily O} {V : Type} [Fintype 
       exact List.mem_map.2 ⟨u, Finset.mem_toList.2 hu, rfl⟩⟩
   have bound : FaultsBelow K M (N (pubOf E) hn) rho :=
     faultsBelow_of_massExit one hM settles (X := X) hc hβ hβK R.valid R.clean R.awake
-      (fun r h1 h2 => A.rows r h1 h2 i) A.node R.eager hΔ
+      (fun r h1 h2 => A.rows r h1 h2 i) A.node R.eager R.served R.causal hΔ
       (fun h => hq (by rw [h]; exact Finset.mem_univ q)) R.faulty (Int.lt_add_one_iff.2 le_rfl)
       (by rw [hhor]; linarith) (R.led_until _ i _ _) submitted fun v k c hk hc y hy => by
         obtain ⟨w, t, -, h⟩ := A.sent rho R.valid R.causal R.relay v k c hk hc y
@@ -203,8 +203,7 @@ theorem epbs_leaves {M : Mechanism} {r : Nat} (one : 1 ≤ r) (hM : M.HandsOver)
   generalize EpbsGoldilocks.withPolicy M ep = ep' at ht' hS ⊢
   let E : Env V := ⟨2, by decide, fun _ _ => true⟩
   have A := EpbsGoldilocks.epbs_exampleFacts (E := E) hM hS (fun _ _ => rfl) one_lt_two hn
-    fun rho hv hc i => EpbsGoldilocks.epbs_healthyRows hS hM ht' hn rho hv hc
-      (EpbsGoldilocks.Correct.regimeProofs ht' hn hv hc) i 0
+    fun rho hv hc i => EpbsGoldilocks.epbs_healthyRows hS hM ht' hn rho hv hc i 0
   have hβ : (0 : ℚ) < 1 / 3 := by norm_num
   exact ⟨E, leaves_of (N := EpbsGoldilocks.epbsHost ep') hn one hM settles A
     (by change 1 ≤ (19 : Nat); decide) hβ (show (0 : ℚ) < 1 / 2 by norm_num) one_lt_two h5 hD⟩

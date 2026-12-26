@@ -17,6 +17,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Compose.Main
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Continuation.Main
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.Main
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Dynasty.Main
+public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.GoodSlots.Main
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.HeadViability.Main
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.LaterProposalRejectsUnavailableFull.Main
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.NextProposalFullAvailable.Main
@@ -143,10 +144,10 @@ theorem Consensus.Goldilocks.DynastyRule.goldilocksDynastyCorrect_statement :
     Consensus.Goldilocks.DynastyRule.GoldilocksDynastyCorrect :=
   Consensus.Goldilocks.DynastyRule.goldilocksDynastyCorrect
 
-/-- ePBS Goldilocks with a changing validator set is correct: the older form. -/
-theorem Consensus.EpbsGoldilocks.epbsDynastyCorrect_statement :
-    Consensus.EpbsGoldilocks.EpbsDynastyCorrect :=
-  Consensus.EpbsGoldilocks.epbsDynastyCorrect
+/-- Good slots, on which the liveness of ePBS rests, occur. -/
+theorem Consensus.EpbsGoldilocks.epbs_goodSlots_occur_statement :
+    Consensus.EpbsGoldilocks.EpbsGoodSlotsOccur :=
+  Consensus.EpbsGoldilocks.epbs_goodSlots_occur
 
 /-- Goldilocks continues after healing. -/
 theorem Consensus.Goldilocks.goldilocks_continues_statement :
@@ -281,8 +282,8 @@ info: 'Consensus.Goldilocks.Healing.Growing.cacheAcceptance' depends on axioms: 
 #guard_msgs in #print axioms Consensus.EpbsGoldilocks.Correct.finalAccountable
 
 -- ePBS Goldilocks G4(a), correctness with the network service premise proved.
-/-- info: 'Consensus.EpbsGoldilocks.Correct.correct_of_valid' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Consensus.EpbsGoldilocks.Correct.correct_of_valid
+/-- info: 'Consensus.EpbsGoldilocks.Correct.safe_of_valid' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Consensus.EpbsGoldilocks.Correct.safe_of_valid
 
 -- ePBS Goldilocks G4(b), the four reads of an honest proposal.
 /-- info: 'Consensus.EpbsGoldilocks.honestProposalIncludedConfirmed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -307,8 +308,8 @@ info: 'Consensus.EpbsGoldilocks.laterProposalRejectsUnavailableFull' depends on 
 
 /-- info: 'Consensus.Goldilocks.DynastyRule.goldilocksDynastyCorrect' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Consensus.Goldilocks.DynastyRule.goldilocksDynastyCorrect
-/-- info: 'Consensus.EpbsGoldilocks.epbsDynastyCorrect' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Consensus.EpbsGoldilocks.epbsDynastyCorrect
+/-- info: 'Consensus.EpbsGoldilocks.epbs_goodSlots_occur' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Consensus.EpbsGoldilocks.epbs_goodSlots_occur
 
 /-- info: 'Consensus.Goldilocks.TableRule.weighted_badProposer' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Consensus.Goldilocks.TableRule.weighted_badProposer

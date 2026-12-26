@@ -115,16 +115,20 @@ processes its own envelope on release like a received one. Tick precedes same-ti
 an inherited FULL requires the payload to have been received strictly before timeout. Origin
 HEAD remains PENDING. G4 and G5 assume no availability oracle on HEAD or PTC tallies.
 
-\paragraph{G4(a): EpbsGoldilocksCorrect.}
+\paragraph{G4(a): EpbsCorrect.}
 The direct L1 family meets L0 correctness on every valid execution,
 including adequacy and active realizability. Use Sleepy $1/2$,
 Healthy $<1/3$, committee $<1/2$, accountability $1/3$, stock bounded outage and
 recovery and growing-fault lookahead five. Keep $k,c,f\ge2$: the slow window~$k$, the fast
 increment~$c$ and the FG delay in slots $f=\mathrm{fgSlots}$, independent of each other.
 For Healthy correctness require timeout at least $3f$. Keep hold one and final offsets
-$[0,f,2f,3f]$. Nonfinal progress
-requires recurring preselected honest ready proposers at singleton offsets, not
-observed successful proposals or PTC majorities.
+$[0,f,2f,3f]$. Transactions get in if every window of $N$ slots has a good
+slot: an honest ready proposer; a builder whose payload has every transaction
+available three delays before the slot that the chain lacks; that payload held by
+an honest node by $t+\Delta$; and more than half of the PTC seats that can vote
+honest and ready. The confirmed ledger lists a transaction after $4N+12$ delays,
+the final one after $4(N+X+3f)+3$, where the final pattern recurs with gap $X$.
+Safety needs no builder, no payload and no PTC.
 The progress reader obeys monotonicity, shrinking and
 submission independence. No extra ready hold or consecutive honest pair is assumed.
 
@@ -146,7 +150,7 @@ promises no external payload.
 
 \paragraph{G4(c): OracleBoundedPtcImmunity.}
 For every admitted PTC behaviour (including silence or total corruption) and arbitrary
-payment evidence, the G4 behaviour and inclusion table still hold under their regimes on every valid
+payment evidence, the safety of G4(a) and the inclusion table still hold under their regimes on every valid
 execution. No PTC participation
 floor, fast hop, economic fault bound or forward-secure HEAD keys are required.
 Erasing payment evidence while keeping beacon roots commutes with the AC actions and

@@ -781,13 +781,16 @@ example := ``Consensus.Goldilocks.AsChainShape.VoteBinding.installVote
 example := ``Consensus.Goldilocks.AC.CommitteeDict.BindsSel
 
 /-! ## ePBS Goldilocks statements (docs/epbs-goldilocks-mapping.md) -/
-example := ``Consensus.EpbsGoldilocks.EpbsGoldilocksCorrect
+example := ``Consensus.EpbsGoldilocks.EpbsGoldilocksSafe
 example := ``Consensus.EpbsGoldilocks.EpbsCorrect
 example := ``Consensus.EpbsGoldilocks.epbsCorrect
 example := ``Consensus.EpbsGoldilocks.EpbsRegimesOccur
 example := ``Consensus.EpbsGoldilocks.regimesOccur
 example := ``Consensus.EpbsGoldilocks.EpbsDynamicCorrect
-example := ``Consensus.EpbsGoldilocks.EpbsDynastyCorrect
+example := ``Consensus.EpbsGoldilocks.EpbsRequestsRun
+example := ``Consensus.EpbsGoldilocks.GoodSlotsOn
+example := ``Consensus.EpbsGoldilocks.EpbsGoodSlotsOccur
+example := ``Consensus.EpbsGoldilocks.epbs_goodSlots_occur
 example := ``Consensus.EpbsGoldilocks.HonestProposalIncludedConfirmed
 example := ``Consensus.EpbsGoldilocks.OracleBoundedPtcImmunity
 example := ``Consensus.EpbsGoldilocks.PaymentNonInterference
@@ -814,7 +817,7 @@ example := ``Consensus.EpbsGoldilocks.Correct.optimisticBeacon
 example := ``Consensus.EpbsGoldilocks.Batch.optimisticFull
 example := ``Consensus.EpbsGoldilocks.Batch.regularFull
 example := ``Consensus.EpbsGoldilocks.Correct.Laws
-example := ``Consensus.EpbsGoldilocks.Correct.correct_of_valid
+example := ``Consensus.EpbsGoldilocks.Correct.safe_of_valid
 example := ``Consensus.EpbsGoldilocks.regimeService_of_valid
 example := ``Consensus.EpbsGoldilocks.Correct.Serves
 example := ``Consensus.EpbsGoldilocks.Correct.ContractAdmissible

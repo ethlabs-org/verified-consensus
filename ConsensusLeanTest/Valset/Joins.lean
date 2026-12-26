@@ -3,8 +3,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.JointRule.Main
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.TableRule.ChangesOccur
 public import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.Examples
 public import ConsensusLean.Instances.Goldilocks.Proofs.JointRule.Main
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.TableRule.Assembly
-import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.Main
+import ConsensusLean.Instances.EpbsGoldilocks.Proofs.TableRule.Requests
 import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Rotation
 import ConsensusLean.Instances.Goldilocks.Lemmas.JointRule.Handover
 import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.ContractDefs
@@ -123,13 +122,14 @@ def Joins {O : OutputSchema} {F : ProtocolFamily O} {V : Type} [Fintype V] [Deci
 theorem joins_of {O : OutputSchema} {F : ProtocolFamily O} {V : Type} [Fintype V] [DecidableEq V]
     {L : Leaders F} {K : Advert} {M : Mechanism} {r : Nat} {E : Env V}
     {N : ∀ pub : Public, 1 ≤ pub.n → Host F pub} (hn : 1 ≤ (pubOf E).n) (one : 1 ≤ r)
-    (hM : M.HandsOver) (settles : M.Settles r) (A : ExampleFacts L K M (N (pubOf E) hn))
+    (hM : M.HandsOver) (settles : M.Settles r) {ℓ : K.Idx → Nat}
+    (A : ExampleFacts L K M (N (pubOf E) hn) ℓ)
     (hc : 1 ≤ K.params.catchUp) (hβ : 0 < K.params.β) (hΔ : 1 < E.ΔAC)
     (h2 : 2 ≤ Fintype.card V) : ∃ rho : Run F E, Joins K (views M N) rho := by
   obtain ⟨i⟩ := K.idx_nonempty
   obtain ⟨key, q, X, hX, -, run⟩ := A.runs 0 (by omega)
   obtain rfl := Finset.card_eq_zero.1 hX
-  set T₀ := appliedBy r K E i with hT₀
+  set T₀ := appliedBy r K ℓ E i with hT₀
   have h0 : 0 ≤ T₀ := appliedBy_nonneg i
   set W : Time := ((4 * (K.params.latency .final i + 1) : Nat) : Time) * E.ΔAC with hW
   have hW0 : 0 ≤ W := mul_nonneg (Int.natCast_nonneg _) E.ΔAC_pos.le
@@ -284,8 +284,7 @@ theorem epbs_joins {M : Mechanism} {r : Nat} (one : 1 ≤ r) (hM : M.HandsOver)
   generalize EpbsGoldilocks.withPolicy M ep = ep' at ht' hS ⊢
   let E : Env V := ⟨2, by decide, fun _ _ => true⟩
   have A := EpbsGoldilocks.epbs_exampleFacts (E := E) hM hS (fun _ _ => rfl) one_lt_two hn
-    fun rho hv hc i => EpbsGoldilocks.epbs_healthyRows hS hM ht' hn rho hv hc
-      (EpbsGoldilocks.Correct.regimeProofs ht' hn hv hc) i 0
+    fun rho hv hc i => EpbsGoldilocks.epbs_healthyRows hS hM ht' hn rho hv hc i 0
   have hβ : (0 : ℚ) < 1 / 3 := by norm_num
   exact ⟨E, joins_of (N := EpbsGoldilocks.epbsHost ep') hn one hM settles A
     (by change 1 ≤ (19 : Nat); decide) hβ one_lt_two h2⟩

@@ -1,5 +1,5 @@
 module
-public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.RegimeProofs
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.HealthyFacts
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Inputs
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.DeadlineCastSubset
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Regime
@@ -18,7 +18,6 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.Realizable
 import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.OutagePostWindow
 import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.OutageReaderAssembly
 import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.Persists
-import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.SleepyLive
 import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.SleepySafe
 import ConsensusLean.Lemmas.Model.OneRun
 
@@ -26,9 +25,9 @@ public section
 
 /-! # The sleepy and outage rows of ePBS, for any quorum rule
 
-The fields `sleepySafe`, `sleepyLive` and `persists` of `RegimeProofs`, on every valid run without a
-hash collision. The one fact about the quorum rule is `FaultyFail`: the faulty validators alone
-never pass a certificate that an honest node accepts. -/
+Sleepy safety and persistence through an outage, on every valid run without a hash
+collision. The one fact about the quorum rule is `FaultyFail`: the faulty validators alone never pass
+a certificate that an honest node accepts. -/
 
 namespace Consensus.EpbsGoldilocks.Correct
 open Model Blocks Goldilocks FGProjection.RunCuts
@@ -60,7 +59,8 @@ private theorem confirmed_of_nonfinal {cap : Capability} {out : Output} (hcap : 
   · exact ⟨.inr rfl, (Option.some.inj h).symm⟩
   · exact (hcap rfl).elim
 
-private theorem runSleepy_of_facts (hn : 1 ≤ (pubOf E).n) (hv : rho.ExecutionValid)
+/-- The premises of the sleepy proofs. -/
+theorem runSleepy_of_facts (hn : 1 ≤ (pubOf E).n) (hv : rho.ExecutionValid)
     (hc : ¬ rho.HashCollision) (hs : Sleepy (epbsAdvert ep) rho)
     (hf : FaultyFail (runTrace rho hn) (honestAt rho) rho.horizon) :
     RunSleepy (⟨E, rho⟩ : (epbsSystem ep V).Run) := by
@@ -68,7 +68,7 @@ private theorem runSleepy_of_facts (hn : 1 ≤ (pubOf E).n) (hv : rho.ExecutionV
   have h := (sleepy_iff (O := epbsSchema) (K := epbsAdvert ep) rho).2 hs
   exact ⟨⟨hv, hc⟩, faultyShort_iff.2 fun _ => hf, h⟩
 
-/-- **Sleepy safety** (`RegimeProofs.sleepySafe`): ready readers agree and never roll back. -/
+/-- **Sleepy safety**: ready readers agree and never roll back. -/
 theorem sleepySafe_of_faultyFail (hn : 1 ≤ (pubOf E).n) (hv : rho.ExecutionValid)
     (hc : ¬ rho.HashCollision) (hs : Sleepy (epbsAdvert ep) rho)
     (hf : FaultyFail (runTrace rho hn) (honestAt rho) rho.horizon)
@@ -78,22 +78,7 @@ theorem sleepySafe_of_faultyFail (hn : 1 ≤ (pubOf E).n) (hv : rho.ExecutionVal
   obtain ⟨-, rfl⟩ := confirmed_of_nonfinal hcap hout
   exact readySafe_of_runSleepy sleepyRowInputs (runSleepy_of_facts hn hv hc hs hf)
 
-/-- **Sleepy liveness** (`RegimeProofs.sleepyLive`): transactions reach the available and stable
-outputs. -/
-theorem sleepyLive_of_faultyFail (hn : 1 ≤ (pubOf E).n) (hv : rho.ExecutionValid)
-    (hc : ¬ rho.HashCollision) (hs : Sleepy (epbsAdvert ep) rho)
-    (hf : FaultyFail (runTrace rho hn) (honestAt rho) rho.horizon)
-    {cap : Capability} {out : Output} (hcap : cap ≠ .final)
-    (hout : epbsSchema.output cap = some out) {X : ℕ+}
-    (hled : LedOn (epbsLeaders ep) (epbsAdvert ep) rho cap X 0 rho.horizon) :
-    (reads rho).TxLive (delays rho (epbsAdvert ep).params.catchUp) out 0
-      (delays rho ((epbsAdvert ep).params.latency cap X)) := by
-  obtain ⟨hcap', rfl⟩ := confirmed_of_nonfinal hcap hout
-  refine txLive_of_runSleepy sleepyRowInputs sleepyReadInputs
-    (runSleepy_of_facts hn hv hc hs hf) hcap' ?_
-  rcases hcap' with rfl | rfl <;> exact hled
-
-/-- **Outage persistence** (`RegimeProofs.persists`): a stable read from before the outage is a
+/-- **Outage persistence**: a stable read from before the outage is a
 prefix of every ready read after recovery. -/
 theorem persists_of_faultyFail (hn : 1 ≤ (pubOf E).n) (hv : rho.ExecutionValid)
     (hc : ¬ rho.HashCollision) {T b₀ b₁ : Time}

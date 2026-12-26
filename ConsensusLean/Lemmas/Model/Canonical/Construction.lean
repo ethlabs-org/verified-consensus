@@ -91,7 +91,8 @@ theorem canonical_run_eager (O : OutputSchema) (F : ProtocolFamily O) (V : Type)
     ∃ events : List (Event V (protoOf F E).Object),
       let rho := Run.mk (F := F) (E := E) faultyAt hmono horizon events key sel submit
         (eagerRelay E faultyAt submit) hash
-      rho.ExecutionValid ∧ CommLog.EagerFrom rho.point rho.log g ∧ rho.Causal := by
+      rho.ExecutionValid ∧ CommLog.EagerFrom rho.point rho.log g ∧ rho.Causal ∧
+        (g = 0 → rho.TicksServed) := by
   classical
   let base := Run.mk (F := F) (E := E) faultyAt hmono horizon [] key sel submit
     (eagerRelay E faultyAt submit) hash
@@ -105,7 +106,7 @@ theorem canonical_run_eager (O : OutputSchema) (F : ProtocolFamily O) (V : Type)
     ⟨by rw [Run.withEvents_point]; exact base.canonical_eagerFrom g hh, base.canonical_quiet g,
     Run.eagerTxDelivery_iff.mp <|
       eagerRelay_txs (base.withEvents (base.canonicalEvents g)) (by rw [Run.withEvents_eq])⟩,
-    base.canonical_causal g⟩
+    base.canonical_causal g, fun hg => hg ▸ base.canonical_ticksServed hh⟩
 
 /-- The canonical execution with some relay (`canonical_run_eager` names it). -/
 theorem canonical_run_from_causal (O : OutputSchema) (F : ProtocolFamily O) (V : Type) [Fintype V]
@@ -118,9 +119,9 @@ theorem canonical_run_from_causal (O : OutputSchema) (F : ProtocolFamily O) (V :
     ∃ (relay : V → Time → List Tx) (events : List (Event V (protoOf F E).Object)),
       let rho := Run.mk (F := F) (E := E) faultyAt hmono horizon events key sel submit relay hash
       rho.ExecutionValid ∧ CommLog.EagerFrom rho.point rho.log g ∧ rho.Causal := by
-  obtain ⟨events, h⟩ := canonical_run_eager O F V E faultyAt hmono horizon hh key sel hsel submit
-    hash g
-  exact ⟨_, events, h⟩
+  obtain ⟨events, hv, he, hc, -⟩ := canonical_run_eager O F V E faultyAt hmono horizon hh key sel
+    hsel submit hash g
+  exact ⟨_, events, hv, he, hc⟩
 
 /-- Every PKI, admissible selection, submission function, hash and
 GST `g` admits a valid run whose log is eager from `g`
