@@ -8,14 +8,14 @@ public section
 
 /-! # Today's situations give good slots
 
-The proofs of `Joined`, `SleepyGood`, `SleepyReaches`, `HealthyGood` and `OutageMapped`. A network
-that is prompt over a slot (`Prompt`) gives the three parts of a good slot that are about messages
-(`onTime_of_prompt`, `good_of_prompt`): it brings a message to a node, and the node admits the vote
-it carries, because the message came within the slot's window (`admitted`), and the block it
-brings (`took`). Today's network
-conditions are prompt: synchrony from `g` after `g`, and the network of an outage up to its start
-and from its end. The clause for transactions gives `SleepyReaches`. The fourth part, that the
-voters outnumber the others, is the committee condition of each situation. -/
+The proofs of `Joined`, `SleepyGood`, `SleepyReaches`, `HealthyGood`, `HealthyStays` and
+`OutageMapped`. A network that is prompt over a slot (`Prompt`) gives the three parts of a good slot
+that are about messages (`onTime_of_prompt`, `good_of_prompt`): it brings a message to a node, and
+the node admits the vote it carries, because the message came within the slot's window (`admitted`),
+and the block it brings (`took`). Today's network conditions are prompt: synchrony from `g` after
+`g`, and the network of an outage up to its start and from its end. The clause for transactions
+gives `SleepyReaches`. The fourth part, that the voters outnumber the others, is the committee
+condition of each situation. -/
 
 namespace Consensus.Layers.Slots.World
 
@@ -291,6 +291,17 @@ theorem healthyGood : w.HealthyGood := by
   have := Finset.card_le_card ho
   have := Finset.card_le_card hv
   omega
+
+omit [DecidableEq V] in
+/-- **In a healthy run nobody wakes up late.** -/
+theorem healthyStays : w.HealthyStays := by
+  intro β g hH i s hi his hh v hv
+  have h6 : w.time i 6 ≤ w.time s 6 := by
+    unfold time
+    exact mul_le_mul_of_nonneg_right (by exact_mod_cast (by omega : 4 * i + 6 ≤ 4 * s + 6))
+      w.point.env.ΔAC_pos.le
+  have hv' := honest_mono h6 hv.1
+  exact ⟨hv', fun t h1 h2 => hH.2 v t (hi.trans h1) (h2.trans (h6.trans hh)) (honest_mono h2 hv')⟩
 
 omit [Fintype V] in
 /-- If a set has more than half of a set that contains it, the rest is smaller than it, and

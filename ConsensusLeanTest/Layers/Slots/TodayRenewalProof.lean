@@ -21,15 +21,17 @@ import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.ProtocolBlocks.Lemmas.Compose.Run.Groups
 import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.HealingCut
 import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Chains
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Invariant
 
 public section
 
 /-! # A healthy run of today's Goldilocks is renewed in time: the proof
 
 Today's library shows that the first honest vote above the old heights comes in time
-(`reset_premises_of_proposal_gap_at`). It is used here with a later start of the healthy time, slot
-`s₀ + 2 * k - 4`, so that the votes that it counts as new are new for the paper level as well. The
-leaders are those of the original healthy time: the heal point leaves room for the delay. -/
+(`reset_premises_of_proposal_gap_at`). It takes as old what a node had up to 3 slots after the start
+of the healthy time. Here that must reach the end of slot `s₀`, so the start is put at slot
+`s₀ - 2`. The leaders are those of the original healthy time: the heal point leaves room for the
+delay. -/
 
 set_option linter.style.longLine false
 
@@ -111,6 +113,11 @@ end Sign
 
 /-! ## The renewal -/
 
+theorem todaySigns : TodaySigns := by
+  intro V _ _ E S rho hn hv hnc y i att hy hs
+  obtain ⟨C, -, ⟨T, hT, hTr, hTh, hTC⟩, -, hlock, -⟩ := sign_source (simTraceAt_goldilocksRun S rho hn hv) (noCollRun_simTraceAt S rho hn hv hnc) hy hs
+  exact ⟨T, hT, hTr, hTh, hlock.imp (fun ⟨D, hD, hCD⟩ => ⟨D, hD, hTC.trans hCD⟩) fun h => hTC.trans h⟩
+
 theorem todayRenews : TodayRenews := by
   intro V _ _ E S A rho hn X gst s₀ hq hv hnc L K ready heal start hh hled hhor hs1 hs2
   have : S.Stock := ⟨hq⟩
@@ -118,24 +125,24 @@ theorem todayRenews : TodayRenews := by
   have hΔ : 0 < E.ΔAC := E.ΔAC_pos
   let sp := S.params (pubOf E) hn
   -- the later start of the healthy time
-  obtain ⟨m, hm⟩ : ∃ m, m + 4 = s₀ + 2 * S.k := ⟨s₀ + 2 * S.k - 4, by omega⟩
-  let g : Time := 4 * E.ΔAC * (m : Time)
-  have hg0 : 0 ≤ g := by positivity
-  have hm' : (m : Time) + 4 = (s₀ : Time) + 2 * (S.k : Time) := by exact_mod_cast hm
-  have hgs : g = start + (8 * (S.k : Time) - 16) * E.ΔAC := by
-    change 4 * E.ΔAC * (m : Time) = 4 * E.ΔAC * (s₀ : Time) + _
-    rw [show (m : Time) = (s₀ : Time) + 2 * (S.k : Time) - 4 by linarith]; ring
   have hready : ready = max gst 0 + 19 * E.ΔAC + 1 := by
     change max gst 0 + (((contract_coefficients S A).catchUp : Nat) : Time) * E.ΔAC + 1 = _
     rw [Obligations.contract_coefficients_catchUp, Obligations.contract_catchUp_val]; rfl
+  have hmax : 0 ≤ max gst 0 := le_max_right _ _
+  obtain ⟨m, hm⟩ : ∃ m, m + 2 = s₀ := by
+    refine ⟨s₀ - 2, Nat.sub_add_cancel ?_⟩
+    by_contra h
+    have h : (s₀ : Time) ≤ 1 := by exact_mod_cast (by omega : s₀ ≤ 1)
+    have : start ≤ 4 * E.ΔAC * 1 := mul_le_mul_of_nonneg_left h (by linarith)
+    linarith
+  let g : Time := 4 * E.ΔAC * (m : Time)
+  have hg0 : 0 ≤ g := by positivity
+  have hgs : g = start - 8 * E.ΔAC := by
+    change 4 * E.ΔAC * (m : Time) = 4 * E.ΔAC * (s₀ : Time) - _
+    rw [← hm]; push_cast; ring
   have hheal : heal = max gst 0 + (19 + (healMargin S A X.1 : Time)) * E.ΔAC := by
     change max gst 0 + ((contract_heal S A .available X.1 : Nat) : Time) * E.ΔAC = _
     rw [Obligations.contract_heal_val, Obligations.contract_catchUp_val]; push_cast; ring
-  have hmax : 0 ≤ max gst 0 := le_max_right _ _
-  have hkΔ : 4 * E.ΔAC ≤ (8 * (S.k : Time) - 12) * E.ΔAC := by
-    have : (2 : Time) ≤ (S.k : Time) := by exact_mod_cast hk
-    exact mul_le_mul_of_nonneg_right (by linarith) hΔ.le
-  have hsg : start ≤ g := by rw [hgs]; linarith
   have hgst : gst ≤ g := by linarith [le_max_left gst 0]
   have hgb : Goldilocks.AC.gbar g = g := max_eq_left hg0
   have h' := healthy_later (g' := g) hgst hh
@@ -159,10 +166,10 @@ theorem todayRenews : TodayRenews := by
   have hM : (healMargin S A X.1 : Time) = 40 * (S.k : Time) + 44 * ((X.1 : Nat) : Time) + 28 * (S.δt : Time) + 56 + 5 * (A.signGap : Time) := by
     rw [Obligations.healMargin_val, Obligations.healthyDrainLen_val]; push_cast; ring
   have hB : Q.ready + (Obligations.healthyResetCoeff S X.1 : Time) * E.ΔAC + 5 * (0 + (A.signGap : Time) * E.ΔAC) =
-      start + (40 * (S.k : Time) + 40 * ((X.1 : Nat) : Time) + 24 * (S.δt : Time) + 5 * (A.signGap : Time) + 43) * E.ΔAC + 1 := by
+      start + (32 * (S.k : Time) + 40 * ((X.1 : Nat) : Time) + 24 * (S.δt : Time) + 5 * (A.signGap : Time) + 51) * E.ΔAC + 1 := by
     rw [hQr, hR, hgs]; ring
-  have hfit : start + (40 * (S.k : Time) + 40 * ((X.1 : Nat) : Time) + 24 * (S.δt : Time) + 5 * (A.signGap : Time) + 43) * E.ΔAC + 1 ≤ heal := by
-    have h1 : 0 ≤ (4 * ((X.1 : Nat) : Time) + 4 * (S.δt : Time) - 28) * E.ΔAC := mul_nonneg (by linarith) hΔ.le
+  have hfit : start + (32 * (S.k : Time) + 40 * ((X.1 : Nat) : Time) + 24 * (S.δt : Time) + 5 * (A.signGap : Time) + 51) * E.ΔAC + 1 ≤ heal := by
+    have h1 : 0 ≤ (8 * (S.k : Time) + 4 * ((X.1 : Nat) : Time) + 4 * (S.δt : Time) - 28) * E.ΔAC := mul_nonneg (by linarith) hΔ.le
     rw [hheal, hM]
     linarith [Int.add_one_le_iff.2 hΔ]
   have hrun := simTraceAt_goldilocksRun S rho hn hv
@@ -205,21 +212,18 @@ theorem todayRenews : TodayRenews := by
       push_cast
       change 4 * E.ΔAC * (m : Time) < _
       linarith
-  have new : ∀ {t}, Goldilocks.Healing.cutZ sp.toParams g < t → s₀ + 2 * sp.k ≤ sp.slot t + 1 := by
-    intro t ht
-    rw [ProtocolBlocks.cutZ_eq, hslot] at ht
-    have h0 : 0 ≤ t := (show (0 : Time) ≤ sp.ts (m + 3 : Nat) by change 0 ≤ 4 * E.ΔAC * (((m + 3 : Nat) : Int) : Time); positivity).trans ht.le
-    have := (Goldilocks.AC.ts_le_iff_le_slot sp h0 _).1 ht.le
-    change s₀ + 2 * S.k ≤ _
+  have cut : ∀ {t}, sp.slot t ≤ s₀ → 0 ≤ t → t ≤ Goldilocks.Healing.cutZ sp.toParams g := by
+    intro t ht h0
+    rw [ProtocolBlocks.cutZ_eq, hslot]
+    by_contra hlt
+    have := (Goldilocks.AC.ts_le_iff_le_slot sp h0 _).1 (not_le.1 hlt).le
     omega
   obtain ⟨⟨y, i, att, hy, hsig, hatt, hti⟩, -⟩ := hpr.reset
   have hy' : y ∈ honestKeysAt S rho ((simTraceAt S rho hn).time i) := hrun.antitone (le_max_right _ _) hy
-  have hcut := Goldilocks.Healing.Growing.cutZ_lt_of_signAt hrun.toLocalRun hy' hsig hatt.ge
-  refine ⟨Goldilocks.Healing.Growing.HZ (simTraceAt S rho hn) (honestKeysAt S rho) g, a, ⟨fun y i att hy hsig hatt => ?_, new (hti ▸ hcut), y, i, hy', hti, ?_⟩, hab.trans hbound,
+  refine ⟨Goldilocks.Healing.Growing.HZ (simTraceAt S rho hn) (honestKeysAt S rho) g, a, ⟨fun y i t h0 hy hle ht D hD => ?_, y, i, hy', hti, ?_⟩, hab.trans hbound,
     (hab.trans_eq hB).trans_eq (by push_cast; rfl)⟩
-  · obtain ⟨C, -, ⟨T, hT, hTr, hTh, hTC⟩, -, hlock, -⟩ := sign_source hrun hnc' hy hsig
-    exact ⟨new (Goldilocks.Healing.Growing.cutZ_lt_of_signAt hrun.toLocalRun hy hsig hatt), T, hT, hTr, hTh,
-      hlock.imp (fun ⟨D, hD, hCD⟩ => ⟨D, hD, hTC.trans hCD⟩) fun h => hTC.trans h⟩
+  · obtain ⟨jZ, hZ, -⟩ := hpr.snapshot
+    exact ((Goldilocks.Store.cache_invariants _ _ _ _ (Goldilocks.Growing.LocalRun.reachable_at hrun.toLocalRun h0 hle hy)).2.2.2.2.1 D hD).trans (Goldilocks.Healing.Growing.hmax_le_HZ hZ h0 (cut ht h0) hle hy)
   · obtain ⟨C, -, -, hCh, -, j, ell, ht, hto, hfg, hlocks, hfr⟩ := sign_source hrun hnc' hy' hsig
     -- no block this high is old enough to be a deep source yet
     have hquar : Goldilocks.Healing.Growing.ResetPremisesUpTo.InQuarantine sp g ((simTraceAt S rho hn).time j) := by

@@ -13,6 +13,7 @@ What each of today's situations gives the chain, as named propositions:
 | `Sleepy`: `PSync 0`, the committee condition | `SleepyGood` | every slot is good |
 | `Sleepy`: `PSync 0` | `SleepyReaches` | what users gave a node reaches the others |
 | `Healthy`: `PSync g`, few faulty, all awake | `HealthyGood` | good slots, a catch-up after `g` |
+| `Healthy`: all awake | `HealthyStays` | who is awake was awake in all good slots before |
 | `Outage`: `OutageNet`, the conditions with look-back | `OutageMapped` | an outage of the chain |
 | a leader that is ready | `Proposes` | it proposes |
 
@@ -108,6 +109,12 @@ def HealthyGood : Prop :=
     w.point.CommitteeHealthyOn w.watched βK (max g 0) w.point.horizon →
     ∀ s, max g 0 + w.catchUp + 1 ≤ w.time s 0 → w.time s 6 ≤ w.point.horizon →
       (w.committee s).Nonempty → w.Good s
+
+/-- **In a healthy run nobody wakes up late**: from `g` on, who is awake in a slot was awake in
+every earlier one, since all honest validators are awake. So no node has slept in a good slot. -/
+def HealthyStays : Prop :=
+  ∀ (β : ℚ) (g : Time), w.point.HealthyOn β g w.point.horizon →
+    ∀ i s, max g 0 ≤ w.time i 0 → i ≤ s → w.time s 6 ≤ w.point.horizon → w.awake s ⊆ w.awake i
 
 /-- **A leader proposes.** In a slot after the first that the run reaches, a validator that is
 selected to propose, and is ready when the slot starts, proposes. This is not part of `Sends`: it

@@ -261,7 +261,7 @@ theorem Epbs.payloadsGetIn : PayloadsGetIn := by
   have g1 : r.Good (goldilocks k has).toCount (s + 1) := hgs (s + 1) (by omega) (by omega)
   have g2 : r.Good (goldilocks k has).toCount (s + 2) := hgs (s + 2) (by omega) le_rfl
   have L := fun t ht => locks_followed (P := goldilocks k has) (g := g) (s := t) h c pl hl hr hb ht
-  have ex := exact_vote (P := goldilocks k has) h c q' hb g0 (ha s) (L s hs) (plain_root p' s) (fun _ _ => p'.clear _ _) ho (hsm (s + 1) hsame)
+  have ex := exact_vote (P := goldilocks k has) h c q' hb g0 (ha s) (fun v _ => L s hs v) (plain_root p' s) (fun _ _ => p'.clear _ _) ho (hsm (s + 1) hsame)
   have some1 : (r.voters (s + 1)).Nonempty :=
     Set.nonempty_of_ncard_ne_zero (Nat.ne_of_gt ((Nat.zero_le _).trans_lt g1.majority))
   obtain ⟨x, hx⟩ := some1

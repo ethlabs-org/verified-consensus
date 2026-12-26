@@ -9,26 +9,30 @@ At the paper level alone nothing can be proved about when it happens, because it
 | Condition | Source today | Status |
 | --- | --- | --- |
 | `good`: good slots since `g` | `Spec/Correct.Healthy`, by `Slots/Map.HealthyGood` | proved for a world with slots |
-| `stayed`: voters were awake since `g` | `Healthy`: all honest validators are awake from the GST on | not written down |
-| `later`, `fresh`, `raised` | `Slots.Today.Renewed` | proved for today's runs (`todayRenews`) |
+| `stayed`: who is awake was awake since `g` | `Healthy`, by `Slots/Map.HealthyStays` | proved for a world with slots |
+| `old`, `raised` | `Slots.Today.Renewed` | proved for today's runs (`todayRenews`) |
+| votes only below a lock or the root (`Tied.signed`) | `Slots.Today.Signed` | proved for all runs of today (`todaySigns`) |
 | fewer than a third offended | `Healthy` at `β = 1/3` | not written down |
 
-`H` is today's `H_z` (`Healing.Growing.HZ`): the greatest height that an honest node knew by the cut
-`c_z = t_{slot(GST) + 3}`. An honest vote above `H_z` was signed after the cut (`cutZ_lt_of_signAt`). By the *reset* `a`
-the first honest validator has signed a vote for height `H_z + 1` (`Healing.Growing.IsReset`), and it did so with the
-block of a live fast lock. That lock is `raised`.
+`H` is today's `H_z` (`Healing.Growing.HZ`): the greatest height that an honest node had by the cut
+`c_z = t_{slot(GST) + 3}`. By the *reset* `a` the first honest validator has signed a vote for height `H_z + 1`
+(`Healing.Growing.IsReset`), and it did so with the block of a live fast lock. That lock is `raised`.
 
-The paper level needs votes from slot `g + 2k - 2` on, and the cut is only three slots after the GST. So the proof uses
-today's theorems with a later GST, the start of slot `s₀ + 2k - 4`, where `s₀` is the first slot that starts when readers
-are ready. A run that is healthy from one time on is healthy from any later one.
+**No lock from before slot `g` matters.** A node finds only a block that it has. So a lock above `H` rests on slots from
+`g` on, and an honest vote above `H` was signed for such a lock. How long old locks last plays no part, and the chain is
+safe from slot `a` on.
 
-**The leaders suffice.** They are given from the original ready time until the original heal point. Seen from the original
-GST, the later one costs up to `8k + 7` delays, and `contract_heal` leaves `8k + 4δ_t + 4X + 16` after the reset bound. The
-proof uses `reset_premises_of_proposal_gap_at`, which needs leaders until that bound. `healthy_preparation_reset_at` asks
-for them until the later heal point, which they need not reach.
+**The start is moved.** No node may have a block above `H` before the votes of slot `g` have arrived. For `g = s₀`, the
+first slot that starts when readers are ready, the cut must come after slot `s₀`. So the proof uses today's theorems with
+a GST at the start of slot `s₀ - 2`. A run that is healthy from one time on is healthy from any later one. The leaders are
+given from the original ready time until the original heal point, and that covers the whole search.
+
+**Nobody wakes up late.** `stayed` is about all awake nodes. A node that slept while the block of `raised` got its lock may
+still hold a lock against it, and would then output nothing. In a healthy run every honest validator is awake from the GST
+on, so an honest node that is awake in a good slot was awake in all good slots before.
 
 **Deep sources are covered**, if their depth admits `X`. A validator without a recent fast lock may then sign for an old
-block. That block is at or below its highest live lock or its finalized block, so `fresh` holds. When the first vote above
+block. That block is at or below its highest live lock or its finalized block, so `Signed` holds. When the first vote above
 `H` is signed, no block that high is old enough yet, so `raised` holds too.
 
 ## What today's theorem needs
@@ -51,18 +55,21 @@ The reset comes from `Generic.exists_reset_within`. Its premises, in words:
 
 With `k` the lock window and `X` the gap between leaders, `todayRenews` gives
 
-    a ≤ start of slot s₀ + (40k + 40X + 24δ_t + 5G + 43)·Δ + 1
+    a ≤ start of slot s₀ + (32k + 40X + 24δ_t + 5G + 51)·Δ + 1
 
-That is `10k + 10X + 6δ_t + 11` slots after `s₀`, plus `5G/4` for the wait to sign. For `k = 2`, `X = 1`, `δ_t = 6` and
-`G = 0` this is 77 slots, and `s₀` starts less than 6 slots after the GST. It is a bound for the worst case. The claims
+That is `8k + 10X + 6δ_t + 13` slots after `s₀`, plus `5G/4` for the wait to sign. For `k = 2`, `X = 1`, `δ_t = 6` and
+`G = 0` this is 75 slots, and `s₀` starts less than 6 slots after the GST. It is a bound for the worst case. The claims
 paper reports at most 38 delays, about 10 slots, in its simulations (HR.3).
 
-The paper level then waits `2k - 2` slots more until it is safe again (`Settled`). Today's proof waits `2k + 5` slots
-(`goldilocks_heal_after_reset`), because it speaks of proposals and of nodes that catch up.
+The paper level is safe from slot `a` on. Counted from the GST, with up to 4 delays until the next slot starts and 6 until
+it is counted, that is `32k + 40X + 24δ_t + 5G + 84` delays. Today's heal point is `40k + 44X + 28δ_t + 5G + 75` delays
+after the GST, so the paper level promises safety at least 35 delays earlier (`k ≥ 2`, `X ≥ 1`, `δ_t ≥ 6`).
 
 ## What the link still has to show
 
 * An honest vote on a chain was signed by its validator: today's `held_att_signed`.
 * Today's heights, locks and finalized blocks are the paper's. A vote signed before the count of its slot belongs to the
-  slot before. `todayRenews` leaves one slot of room for this.
+  slot before.
+* `old` speaks of all nodes at the paper level, and today only of honest ones. No rule of the paper uses what a faulty node
+  has, so the map may give it genesis only.
 * Optimistic confirmation, on by default, writes locks that the paper level does not have.

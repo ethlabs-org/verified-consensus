@@ -246,22 +246,10 @@ theorem lock_x2 {u : N4} (hu : u ≠ 0) : ∃ X ∈ tab.P.holds tab.run u 8, x2 
     have e : ∀ u : N4, u ≠ 0 → tab.start (tab.ix 8) u = x2 := by decide +kernel
     exact ((e u hu).symm.trans h.symm).le.trans (highestUpTo_le _ _)
 
-theorem renewed : Renewed tab.record tab.K tab.P tab.run {v | v ≠ 0} 2 4 2 8 where
-  later := by omega
+theorem renewed : Renewed tab.record tab.P tab.run 4 2 8 where
   good _ h _ := good h
   stayed _ _ _ hv _ _ _ := hv
-  fresh := by
-    intro v t b hb h X hh u hu hX
-    have hX : tab.leaving b u h X = true := hX
-    simp only [tab, decide_eq_true_eq] at hX
-    obtain ⟨rfl, rfl⟩ : b = x3 ∧ X = x2 := by
-      rcases hX with ⟨-, rfl, -⟩ | ⟨-, rfl, -⟩ | ⟨h1, -, h2⟩
-      · omega
-      · omega
-      · exact ⟨h1, h2⟩
-    have hs : 20 ≤ tab.jx (t / 2) := of_decide_eq_true hb
-    have : tab.jx (t / 2) ≤ t / 2 := min_le_left _ _
-    exact ⟨34, by omega, by omega, Or.inl ⟨by omega, lock_x2 hu⟩⟩
+  old := by change ∀ v b, tab.chains 9 v b = true → tab.height b ≤ 2; decide +kernel
   raised := let ⟨X, hX, h⟩ := lock_x2 (u := 1) (by decide); ⟨1, X, hX, (by decide : 2 < tab.height x2).trans_le (checks.fixed.2.2.2.2.2.2.1 _ _ h)⟩
 
 end Third

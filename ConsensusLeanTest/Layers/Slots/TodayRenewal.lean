@@ -14,11 +14,12 @@ A run of today's engine is read as a trace of node states (`simTraceAt`): each c
 one call of one node, at a time. The run is one of `compiled (goldilocks S)`, which is the family of
 the headline (`goldilocksFamily_eq`).
 
-| `Renewed` at the paper level | Here |
+| At the paper level | Here |
 | --- | --- |
 | an honest vote to leave height `h` with `T` | `SignAt`: an attestation for `(h, T)` |
 | the locks that a node holds | `Locked`: its live locks, moved back to what finality allows |
 | its root | its finalized block, `F` of its store |
+| the blocks that it has | the tree of its store |
 | the height of a block | the height of its state in the store of the node |
 
 Not said here: that an attestation of an honest validator on a chain was signed by it. Today's
@@ -47,33 +48,44 @@ noncomputable def height (y : Fin sp.n) (i : Nat) (D : Blk sp) : Nat :=
 /-- **The chain is renewed at time `a`**, after a disturbance that ended before slot `s₀`.
 `honest t` are the validators that are honest at time `t`. -/
 structure Renewed (honest : Time → Set (Fin sp.n)) (s₀ H : Nat) (a : Time) : Prop where
-  /-- **Above height `H` there are only new votes.** They were signed in slot `s₀ + 2 * k - 1` or
-  later, for a block at or below a lock that the signer held then, or its finalized block. -/
-  fresh : ∀ y i att, y ∈ honest (tr.time i) → tr.SignAt y i att → H < att.h →
-    s₀ + 2 * sp.k ≤ sp.slot (tr.time i) + 1 ∧ ∃ T ∈ (tr.state y i).fg.tree, T.root = att.T ∧
-      height tr y i T = att.h ∧ ((∃ D, Locked tr y i D ∧ (tr.state y i).fg.Anc T D) ∨
-        (tr.state y i).fg.Anc T (tr.state y i).fg.F)
-  /-- By then all locks from before slot `s₀` have expired, and those that rest on a slot before
-  it. -/
-  later : s₀ + 2 * sp.k ≤ sp.slot a + 1
+  /-- **Until slot `s₀` is over, no node had a block above height `H`.** The state of `y` before cut
+  `i` is what it had at time `t`, if all earlier cuts are at `t` or before. -/
+  old : ∀ y i t, 0 ≤ t → y ∈ honest t → (∀ j < i, tr.time j ≤ t) → sp.slot t ≤ s₀ →
+    ∀ D ∈ (tr.state y i).fg.tree, height tr y i D ≤ H
   /-- **A node holds a lock on a block above height `H`.** -/
   raised : ∃ y i, y ∈ honest (tr.time i) ∧ tr.time i = a ∧ ∃ D, Locked tr y i D ∧
     H < height tr y i D
+
+/-- **Honest validators sign only for what they hold** (`Framed.Tied.signed`): for a block of the
+height that they leave, which is at or below a lock that they hold then, or their finalized
+block. -/
+def Signed (honest : Time → Set (Fin sp.n)) : Prop :=
+  ∀ y i att, y ∈ honest (tr.time i) → tr.SignAt y i att →
+    ∃ T ∈ (tr.state y i).fg.tree, T.root = att.T ∧ height tr y i T = att.h ∧
+      ((∃ D, Locked tr y i D ∧ (tr.state y i).fg.Anc T D) ∨
+        (tr.state y i).fg.Anc T (tr.state y i).fg.F)
 
 end Trace
 
 end Today
 
+/-- **In every run honest validators sign only for what they hold**, whatever the network does.
+Setups with deep sources are covered: a validator without a recent fast lock may sign for an old
+block, and that block is at or below its highest live lock or, without one, its finalized block. -/
+def TodaySigns : Prop :=
+  ∀ (V : Type) [Fintype V] [DecidableEq V] (E : Env V) (S : Setup)
+    (rho : Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V),
+      rho.ExecutionValid → ¬ rho.HashCollision →
+        Today.Signed (simTraceAt S rho hn) (honestKeysAt S rho)
+
 /-- **A healthy run is renewed in time.** The premises are those of `HealthyRun.healedSafe`: the run
 is healthy from `gst` on, and in every `X` slots in a row an honest validator leads, from the time
 when readers are ready until the heal point. Slot `s₀` is the first that starts when they are ready.
-By the heal point, and at most `40 k + 40 X + 24 δt + 5 G + 43` message delays after the start of
+By the heal point, and at most `32 k + 40 X + 24 δt + 5 G + 51` message delays after the start of
 slot `s₀`, the chain is renewed. `G` is the longest wait of a validator for its turn to sign.
 
-Setups with deep sources are covered, if their depth admits `X` (`DeepAdmits`, part of the index). A
-validator without a recent fast lock may then sign for an old block. That block is at or below its
-highest live lock or, without one, its finalized block, so `fresh` still holds. For `raised`, no
-block above height `H` is old enough yet when the first vote above `H` is signed. -/
+Setups with deep sources are covered, if their depth admits `X` (`DeepAdmits`, part of the index):
+no block above height `H` is old enough yet when the first vote above `H` is signed. -/
 def TodayRenews : Prop :=
   ∀ (V : Type) [Fintype V] [DecidableEq V] (E : Env V) (S : Setup) (A : ContractAssumptions S)
     (rho : Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
@@ -87,7 +99,7 @@ def TodayRenews : Prop :=
       Healthy L K rho gst → LedOn L K rho .available X ready heal → heal ≤ rho.horizon →
         ready ≤ start → start < ready + 4 * E.ΔAC →
           ∃ (H : Nat) (a : Time), Today.Renewed (simTraceAt S rho hn) (honestKeysAt S rho) s₀ H a ∧
-            a ≤ heal ∧ a ≤ start + ((40 * S.k + 40 * (X.1 : Nat) + 24 * S.δt + 5 * A.signGap + 43 :
+            a ≤ heal ∧ a ≤ start + ((32 * S.k + 40 * (X.1 : Nat) + 24 * S.δt + 5 * A.signGap + 51 :
               Nat) : Time) * E.ΔAC + 1
 
 end Consensus.Layers.Slots
