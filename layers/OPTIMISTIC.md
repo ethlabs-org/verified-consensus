@@ -1,12 +1,14 @@
-# Optimistic confirmation at the paper level: the design
+# Optimistic confirmation at the paper level
 
 **It is a part of the voting chain, and the core does not change.** A node still votes once per slot and holds its locks as
 before. An optimistic lock is a fast lock of its slot that binds a little earlier. So no new family is needed, and a reader
 of any other level reads nothing new.
 
-It is on by default today, so `Combined/Today` does not cover the runs of the default setup without it. The statements
-compile and nothing is proved. They are in `ConsensusLeanTest/Layers/Optimistic`: the rule and its claims (`Rule`), today's
-Goldilocks with it (`Level`), and what is to be proved (`Obligations`).
+It is on by default today, so `Combined/Today` does not cover the runs of the default setup without it. The texts are in
+`ConsensusLeanTest/Layers/Optimistic`: the rule and its claims (`Rule`), today's Goldilocks with it (`Level`), and the
+statements about counting and the examples (`Obligations`). **All of them are proved** (`Check/Quick*`), with no `sorry`.
+Recovery after a disturbance is not claimed for this level. The model of nodes (`TodayCalls`) and the link to today's
+engine have optimistic confirmation switched off.
 
 ## Today's rule
 
@@ -22,16 +24,18 @@ can join the others at the count. Only what it does before that is new:
 
 | When | What the optimistic lock of slot `s` does |
 | --- | --- |
+| when it is written | the node stores all its locks where its limits move them |
+| 1 delay into slot `s` | the node can sign for finality with it |
 | count of slot `s - 1`, 2 delays into slot `s` | stops an output against it, and a new lock against it moves back |
 | vote of slot `s` | binds it, if the lock was written before the node voted |
 | vote and proposal of slot `s + 1` | binds them; the limits of finality move it, votes do not |
 | count of slot `s` | stops outputs and other locks against it, then joins the locks, also if there is no result |
 
-`Count.withQuick` adds these four things to the parts of any level, and `Quick.Rule` says when such locks are written.
+`Count.withQuick` and `Quick.locked` add this to the parts of any level, and `Quick.Rule` says when such locks are written.
 They are data of the run with a rule, like votes and results.
 
-**It costs other levels nothing.** No existing Lean file of the levels changes, and none of them has more to read. This level
-adds 107 lines of code to the 584 of `Combined/Today`. `NoneIsToday` states that without optimistic locks the level is
+**It costs other levels almost nothing.** The core does not change. One text of the levels with finality did: `Framed.Tied`
+now takes who holds a lock at which time, instead of the parts of the level. This level adds 129 lines of code. `NoneIsToday` states that without optimistic locks the level is
 `Combined/Today`, so nothing is restated.
 
 **It needs today's head.** The simple head counts single votes only. With it the rule would be unsound: a node cannot know
@@ -49,8 +53,10 @@ Let fewer than half of the committee be faulty.
    against it has at most a quarter.
 3. **No smaller share will do** (`ThreeQuartersTight`). With one vote fewer, two blocks against each other can both have it.
 
-On a slot on time the condition holds by itself: voters outnumber the others, and all are members. In an outage it is the
-condition that `Combined/Today` already has (`FewOthers`).
+On a slot on time the condition holds by itself: voters outnumber the others, and all are members. The claims ask for it in
+every slot (`FewOthers`), as today's committee conditions do. It matters in the slot after the last good one. There a voter
+can write an optimistic lock just before it votes. If the faulty members had three quarters of the committee, they alone
+could move it off the chain.
 
 **Several optimistic locks in one slot** are on one chain and expire together. A node can lock a block and then a later one.
 The lower lock adds nothing.
@@ -105,28 +111,41 @@ of eight are too few to give it up.
 - **OI**, optimistic inclusion, is `Quick.Live`.
 - The planned equality of two optimistic confirmations of one slot is false, as the notes say. They are on one chain.
 
-## What the proofs will need
+## How the proof goes
 
-The first two points change contracts that all levels share. Readers of claims do not see these, but proofs do.
+A block is *fixed* in a slot if a result of the slot extends it, or an optimistic lock of it does. In a good run all later
+votes extend it (`Check/QuickChain`, `follow`). Two things are harder than without optimistic locks.
 
-1. **Locks that rest on no result.** `Resting` and `Steady` say that each lock rests on a result. They need a second case:
-   three quarters of a slot voted for the block.
-2. **Heads that reach a block without a majority of single votes.** `Reading.reaches` needs the same second case. A level
-   with the simple head has no such blocks, so nothing changes there.
-3. **Locks that not all votes of their own slot follow.** Up to a quarter of the honest votes of slot `s` can be against an
-   optimistic lock of slot `s`. An honest validator can sign for finality with this lock at once, so a finalized block may
-   have such votes against it too. `RootsFollowed` asks for more and has to be weakened. **This is the hardest point.**
-4. **Locks that differ by node.** `HoldingWorks` is about one set of rules for all nodes.
+**Not all votes of its own slot follow an optimistic lock.** Up to a quarter of the committee can be honest voters that voted
+against it. In `Combined/Today` all votes of a slot extend every root that a node has until the count. Here a root can rest
+on an optimistic lock of the same slot. So the proof uses less: for each root, all votes of the slot extend it, or three
+quarters of the committee backed it in this slot (`Carried`). Two such blocks are on one chain, and that is enough.
 
-Recovery gets a third reason why a block is firm. Three quarters are more than half, so nodes give up locks against it as
-before.
+**Finality can use the lock at once.** If many vote early, a node can write the lock and sign for finality with it 1 delay
+into the slot, when others are still to vote, maybe against it. No finalized block can rest on this vote before the count of
+the slot before. An honest validator votes to finalize a block only when a chain has justified it (`Runs.finalizes`). So a
+finalized block rests on votes that are older by one round. The heights that a node knows can already rest on the new lock at
+this count. That does no harm: all votes of the slot extend what was fixed before, and one of these votes is behind the
+lock.
+
+**A writer may fall asleep right after writing.** It passed on the votes that it had, so in a good slot they reach the others
+(`Runs.reaches`). Its lock is kept.
 
 ## What the statements leave out
 
 - Of all looks at the votes within a slot, only two are kept: just before the vote, and at the end of the time.
 - Any node may write optimistic locks, also one that woke up just before. Today it must be joined. So the level has more
-  runs, not fewer.
-- When a node writes an optimistic lock, today it also stores where its limits move its other locks. Here it stores this only
-  with its vote and with a count that has a result.
+  runs, not fewer. Only a node that is awake from the slot before until 2 delays into the slot *must* write one.
+- **A difference in time**: when a node writes an optimistic lock, today it stores its other locks where its limits of that
+  moment move them. Here it uses its limits 1 delay into the slot, when it votes, and then those 2 delays into it, at the
+  count. The limits can change only within these two delays.
+- A node signs for finality at full delays, as today. A lock that is written between two of them can be used at the next.
 - A block that finality rules out is output early today, but not locked. Here the output is the locked block. The tip that
   today shows never goes beyond the head, so users see no difference in a good slot.
+
+## What the link to today's engine will have to show
+
+- `Runs.reaches`. `Slots/World.Good.sent` says this for the count, 6 delays into the slot. Here it is needed 3 delays into it,
+  before the next vote, for what was sent in the first 2.
+- `Runs.finalizes`. Today's `finalityPair` names the last justified block or a pending one, both justified on the chain that
+  the validator signs for.

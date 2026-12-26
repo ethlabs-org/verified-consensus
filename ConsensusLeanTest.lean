@@ -201,6 +201,7 @@ public import ConsensusLeanTest.Layers.Check.QuickClaims
 public import ConsensusLeanTest.Layers.Check.QuickLive
 public import ConsensusLeanTest.Layers.Check.QuickOutage
 public import ConsensusLeanTest.Layers.Check.QuickRuns
+public import ConsensusLeanTest.Layers.Check.QuickSame
 public import ConsensusLeanTest.Layers.Check.QuickVotes
 public import ConsensusLeanTest.Layers.Check.Rest
 public import ConsensusLeanTest.Layers.Check.Restart

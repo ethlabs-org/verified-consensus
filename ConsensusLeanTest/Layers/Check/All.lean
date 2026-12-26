@@ -6,6 +6,7 @@ public import ConsensusLeanTest.Layers.Check.Keeper
 public import ConsensusLeanTest.Layers.Check.Nodes
 public import ConsensusLeanTest.Layers.Check.Occurs
 public import ConsensusLeanTest.Layers.Check.Plain
+public import ConsensusLeanTest.Layers.Check.QuickSame
 public import ConsensusLeanTest.Layers.Check.Rest
 public import ConsensusLeanTest.Layers.Check.Restart
 public import ConsensusLeanTest.Layers.Check.ThirdVote
@@ -116,6 +117,9 @@ theorem todayOutput_ok : Today.OutputClaims V B k c :=
 
 /-- Today's Goldilocks, as nodes run it. -/
 theorem todayCalls_ok : TodayCalls.Claims V B k c := TodayCalls.claims TodayCalls.nodesRun today_ok
+
+/-- Today's Goldilocks with optimistic confirmation. -/
+theorem optimistic_ok : Optimistic.Claims V B k c := Optimistic.claims
 
 theorem full_ok (hl : l ≤ k) : Full.Claims V B k l :=
   Full.claims Plain.specialCase chainWorks Weights.weightsCount slowLocks_ok slowFair

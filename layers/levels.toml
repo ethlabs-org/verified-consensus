@@ -168,7 +168,7 @@ proof = ["ConsensusLeanTest.Layers.Chain.OutputGlue", "ConsensusLeanTest.Layers.
 features = ["fast-locks", "give-up", "finality", "limits", "walk", "two-proposers"]
 
 [[level]]
-name = "today-optimistic"  # a design: its obligations are not proved
+name = "today-optimistic"  # with optimistic confirmation
 above = ["today"]
 text = ["ConsensusLeanTest.Layers.Optimistic.Level"]
 obligations = ["ConsensusLeanTest.Layers.Optimistic.Obligations"]

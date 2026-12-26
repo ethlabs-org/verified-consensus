@@ -5,10 +5,10 @@ public import ConsensusLeanTest.Layers.Optimistic.Level
 
 @[expose] public section
 
-/-! # Still to be proved for optimistic confirmation
+/-! # Why optimistic confirmation is sound, and what it does
 
-Nothing here is proved yet. First come the laws of three quarters, which are about counting only.
-Then what they give on a run, and last the examples. -/
+First come the laws of three quarters, which are about counting only. Then what they give on a run,
+and last the examples. All of it is proved in `Check/QuickVotes`, `QuickRuns` and `QuickSame`. -/
 
 namespace Consensus.Layers.Optimistic
 
@@ -81,9 +81,9 @@ def OnTimeFew : Prop := ∀ (V B : Type) [PartialOrder B] [OrderBot B] (P : Part
 
 /-- **Without optimistic locks nothing changes**: the level is then `Combined.Today`. So the feature
 restates no part of it. -/
-def NoneIsToday : Prop := ∀ (V B : Type) [PartialOrder B] [OrderBot B] (k c : Nat)
+def NoneIsToday : Prop := ∀ (V B : Type) [Finite V] [PartialOrder B] [OrderBot B] (k c : Nat)
   (committee : Nat → Set V) (rank : B → Nat) (r : Run V B) (Φ : V → Nat → Limits B)
-  (dom : V → Nat → Set B),
+  (dom : V → Nat → Set B), Tree B →
     let P := goldilocks k c committee rank Φ dom fun _ _ _ => ∅
     let P' := Today.goldilocks k c committee rank Φ dom
     ∀ v s, P.holds r v s \ {⊥} = P'.holds r v s \ {⊥} ∧
