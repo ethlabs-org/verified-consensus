@@ -1,4 +1,5 @@
 module
+public import ConsensusLeanTest.Layers.Check.Asleep
 public import ConsensusLeanTest.Layers.Check.Framed
 public import ConsensusLeanTest.Layers.Check.GiveUp
 public import ConsensusLeanTest.Layers.Check.Keeper
@@ -8,6 +9,7 @@ public import ConsensusLeanTest.Layers.Check.Rest
 public import ConsensusLeanTest.Layers.Check.Restart
 public import ConsensusLeanTest.Layers.Check.ThirdVote
 public import ConsensusLeanTest.Layers.Check.TodayLocks
+public import ConsensusLeanTest.Layers.Check.TodayNodeStep
 public import ConsensusLeanTest.Layers.Check.TodayRecovery
 public import ConsensusLeanTest.Layers.Check.TodayRenewal
 public import ConsensusLeanTest.Layers.Check.TodayRuns
@@ -95,6 +97,9 @@ theorem nodeToday_ok (fin : ∀ X : B, ({Y | Y ≤ X} : Set B).Finite) : NodeTod
 theorem today_ok : Today.Claims V B k c :=
   Today.claims Framed.limitsWork chainWorks fastWorks addsUpWithin numbersCount slowLocks_ok
     slowFair TwoProposers.twoProposalsOk GiveUp.givingUpLowers GiveUp.givingUpKeeps
+
+/-- Today's Goldilocks, as nodes run it. -/
+theorem todayNode_ok : TodayNode.Claims V B k c := TodayNode.claims TodayNode.nodesRun today_ok
 
 theorem full_ok (hl : l ≤ k) : Full.Claims V B k l :=
   Full.claims chainWorks Weights.weightsCount slowLocks_ok slowFair ShortLocks.shorterWorks

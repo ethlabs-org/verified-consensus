@@ -181,6 +181,7 @@ public import ConsensusLeanTest.Layers.Chain.Run
 public import ConsensusLeanTest.Layers.Chain.Votes
 public import ConsensusLeanTest.Layers.Chain.Weight
 public import ConsensusLeanTest.Layers.Check.All
+public import ConsensusLeanTest.Layers.Check.Asleep
 public import ConsensusLeanTest.Layers.Check.Chain
 public import ConsensusLeanTest.Layers.Check.Fast
 public import ConsensusLeanTest.Layers.Check.Framed
@@ -198,6 +199,8 @@ public import ConsensusLeanTest.Layers.Check.Small
 public import ConsensusLeanTest.Layers.Check.ThirdVote
 public import ConsensusLeanTest.Layers.Check.TodayLocks
 public import ConsensusLeanTest.Layers.Check.TodayNode
+public import ConsensusLeanTest.Layers.Check.TodayNodeRun
+public import ConsensusLeanTest.Layers.Check.TodayNodeStep
 public import ConsensusLeanTest.Layers.Check.TodayRecovery
 public import ConsensusLeanTest.Layers.Check.TodayRenewal
 public import ConsensusLeanTest.Layers.Check.TodayRuns

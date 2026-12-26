@@ -1,10 +1,12 @@
 module
 public import ConsensusLeanTest.Layers.Check.Chain
-public import ConsensusLeanTest.Layers.Check.Move
+public import ConsensusLeanTest.Layers.Check.Framed
+public import ConsensusLeanTest.Layers.Check.Keeper
+public import ConsensusLeanTest.Layers.Check.Rest
 public import ConsensusLeanTest.Layers.Combined.TodayNodeGlue
 import Mathlib.Data.Set.Finite.Lattice
 
-public section
+@[expose] public section
 
 /-! # A check of the step from nodes to today's Goldilocks on paper
 
@@ -79,12 +81,12 @@ structure Got (t : Nat) (bs : List B) (n n' : State P) : Prop where
   old : ∀ b ∈ n.known.chains, n'.came b = n.came b
   new : ∀ b ∈ n'.known.chains, b ∉ n.known.chains → n'.came b = t
   same : n'.current = n.current ∧ n'.last = n.last ∧ n'.offers = n.offers ∧ n'.since = n.since ∧ n'.result = n.result ∧ n'.used = n.used ∧
-    n'.voted = n.voted ∧ n'.locks = n.locks
+    n'.voted = n.voted ∧ n'.locks = n.locks ∧ n'.atStart = n.atStart
 
 theorem getBlocks_ok (t : Nat) (bs : List B) (n : State P) (h : Sane P.text n.known) : Got t bs n (n.getBlocks t bs) := by
   classical
   induction bs generalizing n with
-  | nil => exact ⟨h, .refl _, fun b hb => Or.inl hb, fun _ _ => rfl, fun b hb hn => absurd hb hn, ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩⟩
+  | nil => exact ⟨h, .refl _, fun b hb => Or.inl hb, fun _ _ => rfl, fun b hb hn => absurd hb hn, ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩⟩
   | cons b bs ih =>
     obtain ⟨h1, h2, h3⟩ := learn_ok P.text h b
     set m : State P := { n with
@@ -127,7 +129,7 @@ theorem before_since (n : State P) (t bs M) (h : Sane P.text n.known) : (before 
   rw [(before_got n t bs h).same.2.2.2.1]; split <;> rfl
 
 /-- Acting leaves what was heard and learned. -/
-def SameView (n n' : State P) : Prop := n'.current = n.current ∧ n'.last = n.last ∧ n'.offers = n.offers ∧ n'.since = n.since ∧ n'.known = n.known ∧ n'.came = n.came
+def SameView (n n' : State P) : Prop := n'.current = n.current ∧ n'.last = n.last ∧ n'.offers = n.offers ∧ n'.since = n.since ∧ n'.known = n.known ∧ n'.came = n.came ∧ n'.atStart = n.atStart
 
 theorem act_eq (n : State P) (t bs M) (h : Sane P.text n.known) :
     (¬ Joined n t ∧ n.act t bs M = before n t bs M) ∨ (Joined n t ∧ (
@@ -164,9 +166,9 @@ theorem act_eq (n : State P) (t bs M) (h : Sane P.text n.known) :
   · exact Or.inl ⟨hj, ite_eq_right hj⟩
 
 theorem act_view (n : State P) (t bs M) (h : Sane P.text n.known) : SameView (before n t bs M) (n.act t bs M) := by
-  have r : ∀ m : State P, SameView m m := fun _ => ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
+  have r : ∀ m : State P, SameView m m := fun _ => ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
   rcases act_eq n t bs M h with ⟨-, e⟩ | ⟨-, ⟨-, -, e⟩ | ⟨-, -, e⟩ | ⟨-, -, e⟩ | ⟨-, -, e⟩ | ⟨-, e⟩ | ⟨-, e⟩⟩ <;> rw [e] <;>
-    first | exact r _ | exact ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
+    first | exact r _ | exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
 
 /-! ### A run -/
 
@@ -197,7 +199,7 @@ theorem act_known (n : State P) (t bs M) (h : Sane P.text n.known) : let n' := n
     Sane P.text n'.known ∧ Grows n.known n'.known ∧ (∀ b ∈ n'.known.chains, b ∈ n.known.chains ∨ b ∈ bs) ∧
       (∀ b ∈ n.known.chains, n'.came b = n.came b) ∧ ∀ b ∈ n'.known.chains, b ∉ n.known.chains → n'.came b = t := by
   intro n'
-  obtain ⟨-, -, -, -, e1, e2⟩ := act_view n t bs M h
+  obtain ⟨-, -, -, -, e1, e2, -⟩ := act_view n t bs M h
   have g := before_got n t bs h
   obtain ⟨t1, t2, -, -⟩ := turned n t
   change Sane _ (n.act t bs M).known ∧ _

@@ -83,6 +83,9 @@ structure State (P : Parts V B) where
   /-- It has voted in the current slot, or would have as a member of the committee. -/
   voted : Prop
   locks : P.keeper.State
+  /-- Its locks at the start of the current slot. A node proposes before it votes, so it goes by
+  these. -/
+  atStart : P.keeper.State
   /-- Its blocks, and what it knows of finality from them. -/
   known : Known B
   /-- When it got each block. -/
@@ -104,7 +107,8 @@ def had (s d time : Nat) : Look V B where
     n.known.root ≤ x.2}
   time := time
 
-def turn : State P := { n with last := n.current, current := ∅, offers := ∅, voted := False }
+def turn : State P :=
+  { n with last := n.current, current := ∅, offers := ∅, voted := False, atStart := n.locks }
 
 open Classical in
 /-- The node gets blocks at time `t`, one after the other. -/
@@ -172,7 +176,8 @@ noncomputable def count (j : Nat) : State P :=
 
 /-- **A restart** loses the votes and the results. It keeps the blocks and the locks. -/
 def wake (t : Nat) : State P :=
-  ⟨∅, ∅, ∅, t, none, full ∅ t, False, P.keeper.restart n.locks, n.known, n.came⟩
+  let locks := P.keeper.restart n.locks
+  ⟨∅, ∅, ∅, t, none, full ∅ t, False, locks, locks, n.known, n.came⟩
 
 open Classical in
 /-- **What a node does at time `t`**, if it was awake since the slot before began. At the start of a
@@ -195,7 +200,7 @@ def MayVote (v : V) (s : Nat) (X : B) : Prop :=
 /-- **Proposing** in slot `s + 1`, with all votes that it has. Its locks move only for this. -/
 def MayPropose (s : Nat) (Q : Proposal V B) : Prop :=
   Q.votes = n.had s 4 (4 * s + 4) ∧ Q.parent < Q.block ∧
-    let locks := P.keeper.move n.locks n.limits s Q.votes
+    let locks := P.keeper.move n.atStart n.limits s Q.votes
     IsHead P n.limits s (P.keeper.binds locks s) Q.votes Q.parent
 
 /-- **Confirming**, after the count of slot `s`: what the result extends and no lock is against. A
@@ -249,7 +254,7 @@ noncomputable def voteTime (v : V) (s : Nat) : Nat :=
 
 /-- A node that has nothing but genesis. -/
 def fresh : State P :=
-  ⟨∅, ∅, ∅, 0, none, full ∅ 0, False, P.keeper.init, ⟨{⊥}, ⊥, none⟩, fun _ => 0⟩
+  ⟨∅, ∅, ∅, 0, none, full ∅ 0, False, P.keeper.init, P.keeper.init, ⟨{⊥}, ⊥, none⟩, fun _ => 0⟩
 
 /-- **The rules**, first those that each node follows itself. -/
 structure Follows : Prop where
@@ -322,7 +327,7 @@ def outcome : Outcome V B where
   vote := r.vote
   confirms v s C := v ∈ r.awake s ∧ (r.state v (4 * s + 6)).Confirms s C
   onlyLeader s p Q := r.leaders (s + 1) = {(p, Q)} ∧
-    ∀ v ∈ r.upTo s (4 * s + 5), (r.state v (4 * (s + 1) + 1)).open' ⊆ {Q}
+    ∀ v ∈ r.upTo s (4 * s + 4), (r.state v (4 * (s + 1) + 1)).open' ⊆ {Q}
   hasHead v s := v ∈ r.upTo s (r.voteTime v s) → ∃ H, (r.state v (r.voteTime v s)).IsVoteHead s H
 
 /-- **Finality never leaves the confirmed chain**, on any chain that a node has, also through an
