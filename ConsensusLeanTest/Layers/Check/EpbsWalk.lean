@@ -187,13 +187,28 @@ theorem tells_more (hr : rank.Injective) (fin : ∀ D ∈ cross, ({Y | Y ≤ D} 
 
 theorem tells (hr : rank.Injective) (fin : ∀ D ∈ cross, ({Y | Y ≤ D} : Set (Place onPayload)).Finite) : (settling slot rank n T cross stop s S).Tells := tells_more (slot := slot) (n := n) hr fin _
 
-variable (hsub : S.resolved ⊆ S.all) (ht : Chain.Tree B) (hs : StrictMono slot) (fits : ∀ x X, (x, X) ∈ S.all → X.Fits slot s)
-include hsub ht hs fits
+/-- **Enough votes** `M` for a block, so that a walk has to pass it: more than half by the count of the walk, and more than for any other child of the block before it. -/
+structure Strong {B : Type} [PartialOrder B] (s : Nat) (S : Look V B) (M : B → Prop) : Prop where
+  mono : ∀ {C D}, C ≤ D → M D → M C
+  voter : ∀ {C}, M C → ∃ x X, (x, X) ∈ S.resolved ∧ C ≤ X
+  enough : ∀ {C}, M C → (heard S.all).ncard < 2 * score (fun _ A => A.ncard) s S C
+  most : ∀ {H D D'}, H ⋖ D → H ⋖ D' → D' ≠ D → M D → score (fun _ A => A.ncard) s S D' < score (fun _ A => A.ncard) s S D
 
-omit ht in
-/-- A side with a majority is one of an earlier block. -/
-theorem side_before {D : Place onPayload} (hp : D.payload ≠ .open) (hm : Majority (fun _ A => A.ncard) s S.resolved S.all D) : slot D.block < s := by
-  obtain ⟨x, X, hX, hDX⟩ := voter (Paper.numbersCount V) hm
+omit [PartialOrder B] [OrderBot B] in
+/-- A majority is enough. -/
+theorem Strong.majority {B : Type} [PartialOrder B] {S : Look V B} (hsub : S.resolved ⊆ S.all) (ht : Chain.Tree B) : Strong s S (Majority (fun _ A => A.ncard) s S.resolved S.all) where
+  mono := majority_mono (Paper.numbersCount V)
+  voter := Chain.voter (Paper.numbersCount V)
+  enough := enough_of (Paper.numbersCount V)
+  most h h' hne hm := Chain.most hsub (Paper.numbersCount V) ht h h' hne hm
+
+section
+variable {M : Place onPayload → Prop} (hM : Strong s S M) (hsub : S.resolved ⊆ S.all) (hs : StrictMono slot) (fits : ∀ x X, (x, X) ∈ S.all → X.Fits slot s)
+include hM hsub hs fits
+
+/-- A side with enough votes is one of an earlier block. -/
+theorem strong_before {D : Place onPayload} (hp : D.payload ≠ .open) (hm : M D) : slot D.block < s := by
+  obtain ⟨x, X, hX, hDX⟩ := hM.voter hm
   have hf := fits x X (hsub hX)
   rcases (block_le hDX).eq_or_lt with e | e
   · have := (same_block hDX e).resolve_left hp
@@ -201,63 +216,74 @@ theorem side_before {D : Place onPayload} (hp : D.payload ≠ .open) (hm : Major
     exact lt_of_le_of_ne hf.1 fun h => hp (hf.2 h)
   · exact (hs e).trans_le hf.1
 
-/-- Of two sides one of which has a majority, this one has the higher score. -/
-theorem side_most {b : B} {q q' : Payload} (hq : q ≠ .open) (hq' : q' ≠ .open) (hne : q' ≠ q) (hm : Majority (fun _ A => A.ncard) s S.resolved S.all (⟨b, q⟩ : Place onPayload)) :
-    score (fun _ A => A.ncard) s S (⟨b, q'⟩ : Place onPayload) < score (fun _ A => A.ncard) s S (⟨b, q⟩ : Place onPayload) :=
-  most hsub (Paper.numbersCount V) (tree ht) (open_cover hq) (open_cover hq') (fun h => hne (congrArg Place.payload h)) hm
-
-/-- **A side with a majority is the one that the walk takes.** -/
-theorem majority_side {D : Place onPayload} (hp : D.payload ≠ .open) (hm : Majority (fun _ A => A.ncard) s S.resolved S.all D) :
+/-- **A side with enough votes is the one that the walk takes.** -/
+theorem strong_side {D : Place onPayload} (hp : D.payload ≠ .open) (hm : M D) :
     slot D.block < s ∧ (D.payload = .paid ↔ Settles slot rank came v s S D.block) := by
-  have hc := Paper.numbersCount V
-  have hlt := side_before hsub hs fits hp hm
-  refine ⟨hlt, ?_⟩
+  have hlt := strong_before hM hsub hs fits hp hm
   have hb : ∀ {p}, p ≠ .open → (⟨D.block, .open⟩ : Place onPayload) ⋖ ⟨D.block, p⟩ := open_cover
-  constructor
-  · intro h
-    have e : D = ⟨D.block, .paid⟩ := Place.ext rfl h
+  refine ⟨hlt, fun h => ?_, fun h => ?_⟩
+  · have e : D = ⟨D.block, .paid⟩ := Place.ext rfl h
     rw [e] at hm
-    refine ⟨fun h => absurd h hlt.ne, fun _ => ⟨?_, (most hsub hc (tree ht) (hb (by decide)) (hb (by decide)) (by simp) hm).le⟩⟩
-    exact enough_of hc hm
-  · intro h
-    by_contra h1
+    exact ⟨fun h => absurd h hlt.ne, fun _ => ⟨hM.enough hm, (hM.most (hb (by decide)) (hb (by decide)) (by simp) hm).le⟩⟩
+  · by_contra h1
     have e : D = ⟨D.block, .missed⟩ := Place.ext rfl (by revert hp h1; cases D.payload <;> simp)
     rw [e] at hm
-    exact absurd (h.2 hlt.ne).2 (most hsub hc (tree ht) (hb (by decide)) (hb (by decide)) (by simp) hm).not_ge
+    exact absurd (h.2 hlt.ne).2 (hM.most (hb (by decide)) (hb (by decide)) (by simp) hm).not_ge
 
-/-- **A walk passes every place with a majority**, if it may cross all places below it and takes each side that has one. It may enter others too. -/
-theorem passes_more (c : Place onPayload → Prop) (hc' : ∀ D, (settling slot rank n T cross stop s S).counts D → c D) {X C H : Place onPayload} (hn : s ≤ n) (hT : ∀ D : Place onPayload, D.payload ≠ .open → Majority (fun _ A => A.ncard) s S.resolved S.all D → (D.payload = .paid ↔ T D.block)) (fin : ∀ D ∈ cross, ({Y | Y ≤ D} : Set (Place onPayload)).Finite) (hX : X ≤ C)
-    (hC : Majority (fun _ A => A.ncard) s S.resolved S.all C) (hk : ∀ D, X < D → D ≤ C → D ∈ cross) :
+/-- **A walk passes every place with enough votes**, if it may cross all places below it and takes each side that has them. It may enter others too. -/
+theorem strong_more (c : Place onPayload → Prop) (hc' : ∀ D, (settling slot rank n T cross stop s S).counts D → c D) {X C H : Place onPayload} (hn : s ≤ n) (hT : ∀ D : Place onPayload, D.payload ≠ .open → M D → (D.payload = .paid ↔ T D.block)) (fin : ∀ D ∈ cross, ({Y | Y ≤ D} : Set (Place onPayload)).Finite) (hX : X ≤ C)
+    (hC : M C) (hk : ∀ D, X < D → D ≤ C → D ∈ cross) :
     let w : Guide (Place onPayload) := { settling slot rank n T cross stop s S with counts := c }
     ReflTransGen w.Step X H → w.children H = ∅ → ReflTransGen w.Step X C ∧ ReflTransGen w.Step C H := by
   intro w h he
-  have hc := Paper.numbersCount V
   refine passes (fun Y hY hlt => ?_) h he hX
   obtain ⟨D, hcov, hDC⟩ := cover ((fin C (hk C (hY.trans_lt hlt) le_rfl)).subset fun D (h : Y < D ∧ D ≤ C) => h.2) hlt
   have hD := hk D (hY.trans_lt hcov.1) hDC
-  have hm := majority_mono hc hDC hC
+  have hm := hM.mono hDC hC
   refine ⟨D, hDC, ?_⟩
   by_cases hp : D.payload = .open
-  · refine ⟨⟨hcov, hD, fun _ => hc' _ ((open_counts hp).2 (enough_of hc hm))⟩, fun D' hD' hne => Or.inl ?_⟩
+  · refine ⟨⟨hcov, hD, fun _ => hc' _ ((open_counts hp).2 (hM.enough hm))⟩, fun D' hD' hne => Or.inl ?_⟩
     · have hp' : D'.payload = .open := by
         by_contra h'
         exact (from_open' hcov (is_open (from_open hD'.1 h')).2 (fin D hD)).1 hp
       change (settling slot rank n T cross stop s S).score D' < (settling slot rank n T cross stop s S).score D
       rw [open_score hp, open_score hp']
-      exact most hsub hc (tree ht) hcov hD'.1 hne hm
-  · have h1 := (side_before hsub hs fits hp hm).trans_le hn
+      exact hM.most hcov hD'.1 hne hm
+  · have h1 := (strong_before hM hsub hs fits hp hm).trans_le hn
     have h2 := hT D hp hm
     have hY := from_open hcov hp
     refine ⟨⟨hcov, hD, fun _ => hc' _ ((side_counts hp).2 h1)⟩, fun D' hD' hne => Or.inl ?_⟩
     obtain ⟨h3, h4⟩ := from_open' hD'.1 (is_open hY).2 (fin D' hD'.2.1)
     exact other_side (slot := slot) (n := n) hp h3 (h4.trans ((is_open hY).1)) hne h2
 
+/-- **The walk passes every place with enough votes**, if it may cross all places below it. -/
+theorem strong_all {X C H : Place onPayload} (fin : ∀ D ∈ cross, ({Y | Y ≤ D} : Set (Place onPayload)).Finite) (hX : X ≤ C)
+    (hC : M C) (hk : ∀ D, X < D → D ≤ C → D ∈ cross) :
+    let w := guide slot rank came v cross stop s S
+    ReflTransGen w.Step X H → w.children H = ∅ → ReflTransGen w.Step X C ∧ ReflTransGen w.Step C H :=
+  strong_more hM hsub hs fits _ (fun _ h => h) (Nat.le_succ s) (fun _ hp hm => (strong_side hM hsub hs fits hp hm).2) fin hX hC hk
+end
+
+/-! What this says of a majority. -/
+
+variable (hsub : S.resolved ⊆ S.all) (ht : Chain.Tree B) (hs : StrictMono slot) (fits : ∀ x X, (x, X) ∈ S.all → X.Fits slot s)
+include hsub ht hs fits
+
+/-- Of two sides one of which has a majority, this one has the higher score. -/
+theorem side_most {b : B} {q q' : Payload} (hq : q ≠ .open) (hq' : q' ≠ .open) (hne : q' ≠ q) (hm : Majority (fun _ A => A.ncard) s S.resolved S.all (⟨b, q⟩ : Place onPayload)) :
+    score (fun _ A => A.ncard) s S (⟨b, q'⟩ : Place onPayload) < score (fun _ A => A.ncard) s S (⟨b, q⟩ : Place onPayload) :=
+  (Strong.majority hsub (tree ht)).most (open_cover hq) (open_cover hq') (fun h => hne (congrArg Place.payload h)) hm
+theorem passes_more (c : Place onPayload → Prop) (hc' : ∀ D, (settling slot rank n T cross stop s S).counts D → c D) {X C H : Place onPayload} (hn : s ≤ n) (hT : ∀ D : Place onPayload, D.payload ≠ .open → Majority (fun _ A => A.ncard) s S.resolved S.all D → (D.payload = .paid ↔ T D.block)) (fin : ∀ D ∈ cross, ({Y | Y ≤ D} : Set (Place onPayload)).Finite) (hX : X ≤ C)
+    (hC : Majority (fun _ A => A.ncard) s S.resolved S.all C) (hk : ∀ D, X < D → D ≤ C → D ∈ cross) :
+    let w : Guide (Place onPayload) := { settling slot rank n T cross stop s S with counts := c }
+    ReflTransGen w.Step X H → w.children H = ∅ → ReflTransGen w.Step X C ∧ ReflTransGen w.Step C H :=
+  strong_more (Strong.majority hsub (tree ht)) hsub hs fits c hc' hn hT fin hX hC hk
 /-- **The walk passes every place with a majority**, if it may cross all places below it. -/
 theorem passes_all {X C H : Place onPayload} (fin : ∀ D ∈ cross, ({Y | Y ≤ D} : Set (Place onPayload)).Finite) (hX : X ≤ C)
     (hC : Majority (fun _ A => A.ncard) s S.resolved S.all C) (hk : ∀ D, X < D → D ≤ C → D ∈ cross) :
     let w := guide slot rank came v cross stop s S
     ReflTransGen w.Step X H → w.children H = ∅ → ReflTransGen w.Step X C ∧ ReflTransGen w.Step C H :=
-  passes_more hsub ht hs fits _ (fun _ h => h) (Nat.le_succ s) (fun _ hp hm => (majority_side hsub ht hs fits hp hm).2) fin hX hC hk
+  strong_all (Strong.majority hsub (tree ht)) hsub hs fits fin hX hC hk
 end
 
 section

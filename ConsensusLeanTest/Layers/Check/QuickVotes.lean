@@ -100,6 +100,43 @@ theorem Heavy.alike {T : Set B} {S S' : Look V B} (al : Alike T S S') {C : B} (h
   rwa [← al.1, ← al.support hT]
 end
 
+section
+variable {V B : Type} [PartialOrder B] [OrderBot B] {size : Nat → Set V → Nat} {committee : Nat → Set V} {s : Nat} {S : Look V B}
+
+/-- Such a block has more than half by the count of a walk. -/
+theorem Heavy.enough (hc : Counts size) (hsub : S.resolved ⊆ S.all) (hh : heard S.all ⊆ committee s) (htw : FewTwice size committee s S.all) {D : B} (hD : Heavy size committee s S D) :
+    3 * size s (committee s) ≤ 4 * score size s S D ∧ size s (heard S.all) < 2 * score size s S D := by
+  have e : (votedTwice S.all ∪ support S.resolved S.all D) ⊆ heard S.all := by
+    rintro x (⟨X, _, hX, _⟩ | ⟨⟨X, hX, _⟩, _⟩)
+    exacts [⟨X, hX⟩, ⟨X, hsub hX⟩]
+  unfold Heavy at hD
+  rw [Set.inter_eq_left.2 (e.trans hh)] at hD
+  have hD : 3 * size s (committee s) ≤ 4 * score size s S D := hD
+  have h1 := hc.mono s _ _ hh
+  have h2 := hc.mono s (votedTwice S.all ∩ committee s) (committee s) Set.inter_subset_right
+  unfold FewTwice at htw
+  exact ⟨hD, by omega⟩
+/-- And more than any other child of the block before it. -/
+theorem Heavy.most (hc : Counts size) (hsub : S.resolved ⊆ S.all) (ht : Tree B) (hh : heard S.all ⊆ committee s) (htw : FewTwice size committee s S.all) {H D D' : B} (hcov : H ⋖ D) (hcov' : H ⋖ D') (hne : D' ≠ D)
+    (hD : Heavy size committee s S D) : score size s S D' < score size s S D := by
+  have hD := (hD.enough hc hsub hh htw).1
+  have e : ∀ E : B, (votedTwice S.all ∪ support S.resolved S.all E) ⊆ heard S.all := by
+    rintro E x (⟨X, _, hX, _⟩ | ⟨⟨X, hX, _⟩, _⟩)
+    exacts [⟨X, hX⟩, ⟨X, hsub hX⟩]
+  have htw' : 2 * size s (votedTwice S.all) < size s (committee s) := by
+    unfold FewTwice at htw
+    rwa [Set.inter_eq_left.2 (fun x hx => hh (by obtain ⟨X, _, hX, _⟩ := hx; exact ⟨X, hX⟩))] at htw
+  have h2 := score_eq (s := s) (S := S) hc D
+  have h3 := score_eq (s := s) (S := S) hc D'
+  have h4 := hc.union s (support S.resolved S.all D) (support S.resolved S.all D')
+  rw [apart hsub ht hcov hcov' hne, hc.empty] at h4
+  have h5 := hc.union s (votedTwice S.all) (support S.resolved S.all D ∪ support S.resolved S.all D')
+  rw [Set.inter_union_distrib_left, twice_once, twice_once, Set.empty_union, hc.empty] at h5
+  have h6 := hc.mono s (votedTwice S.all ∪ (support S.resolved S.all D ∪ support S.resolved S.all D')) (committee s)
+    (Set.union_subset ((Set.subset_union_left.trans (e D)).trans hh) (Set.union_subset ((Set.subset_union_right.trans (e D)).trans hh) ((Set.subset_union_right.trans (e D')).trans hh)))
+  omega
+end
+
 /-- The walk passes `C`, and goes on from there. -/
 theorem heavy_passes {V B : Type} [PartialOrder B] [OrderBot B] {size : Nat → Set V → Nat} {committee : Nat → Set V} {rank : B → Nat} {cross stop : Set B} {s : Nat} {S : Look V B} {X C H : B}
     (hsub : S.resolved ⊆ S.all) (hc : Counts size) (ht : Tree B) (hf : cross.Finite) (hX : X ≤ C) (hh : heard S.all ⊆ committee s) (htw : FewTwice size committee s S.all)
@@ -109,30 +146,7 @@ theorem heavy_passes {V B : Type} [PartialOrder B] [OrderBot B] {size : Nat → 
   refine passes (fun Y hY hlt => ?_) h he hX
   obtain ⟨D, hcov, hDC⟩ := cover (hf.subset fun D (h : Y < D ∧ D ≤ C) => hk D (hY.trans_lt h.1) h.2) hlt
   have hD := hC.mono hc hDC
-  have e : ∀ E : B, (votedTwice S.all ∪ support S.resolved S.all E) ⊆ heard S.all := by
-    rintro E x (⟨X, _, hX, _⟩ | ⟨⟨X, hX, _⟩, _⟩)
-    exacts [⟨X, hX⟩, ⟨X, hsub hX⟩]
-  have com : ∀ E : B, size s ((votedTwice S.all ∪ support S.resolved S.all E) ∩ committee s) = score size s S E := fun E => by
-    rw [Set.inter_eq_left.2 ((e E).trans hh)]; rfl
-  unfold Heavy at hD
-  rw [com] at hD
-  have h1 := hc.mono s _ _ hh
-  have htw' : 2 * size s (votedTwice S.all) < size s (committee s) := by
-    unfold FewTwice at htw
-    rwa [Set.inter_eq_left.2 (fun x hx => hh (by obtain ⟨X, _, hX, _⟩ := hx; exact ⟨X, hX⟩))] at htw
-  refine ⟨D, hDC, ⟨hcov, hk D (hY.trans_lt hcov.1) hDC, fun _ => ?_⟩, fun D' hD' hne => Or.inl ?_⟩
-  · change size s (heard S.all) < 2 * score size s S D
-    omega
-  · change score size s S D' < score size s S D
-    have h2 := score_eq (s := s) (S := S) hc D
-    have h3 := score_eq (s := s) (S := S) hc D'
-    have h4 := hc.union s (support S.resolved S.all D) (support S.resolved S.all D')
-    rw [apart hsub ht hcov hD'.1 hne, hc.empty] at h4
-    have h5 := hc.union s (votedTwice S.all) (support S.resolved S.all D ∪ support S.resolved S.all D')
-    rw [Set.inter_union_distrib_left, twice_once, twice_once, Set.empty_union, hc.empty] at h5
-    have h6 := hc.mono s (votedTwice S.all ∪ (support S.resolved S.all D ∪ support S.resolved S.all D')) (committee s)
-      (Set.union_subset ((Set.subset_union_left.trans (e D)).trans hh) (Set.union_subset ((Set.subset_union_right.trans (e D)).trans hh) ((Set.subset_union_right.trans (e D')).trans hh)))
-    omega
+  exact ⟨D, hDC, ⟨hcov, hk D (hY.trans_lt hcov.1) hDC, fun _ => (hD.enough hc hsub hh htw).2⟩, fun D' hD' hne => Or.inl (hD.most hc hsub ht hh htw hcov hD'.1 hne)⟩
 
 theorem walkPassesThem : WalkPassesThem := by
   intro V B _ _ size committee rank cross stop s S X C H w hsub hc ht hf hX hh htw hC hk h he

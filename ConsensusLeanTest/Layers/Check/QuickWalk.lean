@@ -37,24 +37,10 @@ theorem walk_leader {s : Nat} (T : Round k c committee rank Φ dom q r s) {p : V
   rw [show forHead Φ dom p s (r.look p s 4 (4 * s + 4)).time = Φ p (4 * s + 4) from forHead_propose] at hX h1 h2
   set S := r.look p s 4 (4 * s + 4)
   have hl : heard S.all ⊆ committee s ∧ FewTwice count committee s S.all := T.looked (show Backed _ (r.seen p s 4) from backed_of le_rfl)
-  -- blocks with enough votes at the proposer
-  let Has : B → Prop := fun C => Majority count s S.resolved S.all C ∨ Heavy count committee s S C
-  have has : ∀ {C}, Carried (wide k c committee rank Φ dom q) q r s C → (Φ p (4 * s + 4)).root ≤ C → Has C := by
-    intro C hC hr
-    rcases hC with hC | hC
-    · exact Or.inl (T.counted.all s C T.good.toOnTime hC p (h.before s 2 4 (by omega) hp) (4 * s + 4) (by omega) (fun x hx => hr.trans (hC x hx)) p 4 _ _ (resolved_mono h hp (by omega) (by omega) le_rfl) (backed_of le_rfl))
-    · exact Or.inr (T.quick_heavy hC (h.before s 3 4 (by omega) hp) (by omega) hr (resolved_mono h hp (by omega) (by omega) le_rfl) (h.keeps s 4 (by omega) p hp 3 (by omega)))
-  have single : ∀ {C}, Has C → ∃ x Y, (x, Y) ∈ S.resolved ∧ C ≤ Y ∧ x ∉ votedTwice S.all := fun hC => hC.elim (Chain.supporter hc) fun hC => hC.supporter hc hl.2
-  have one : ∀ {C E}, Has C → Has E → OneChain C E := fun hC hE => hC.elim
-    (fun hC => hE.elim (share look_sub hc ht hC) fun hE => (Heavy.majority hc ht look_sub hl.1 hE hC).symm)
-    fun hC => hE.elim (Heavy.majority hc ht look_sub hl.1 hC) (Heavy.one hc ht look_sub hl.2 hC)
-  obtain ⟨Z, ⟨hZ, hrZ⟩, top⟩ := greatest (S := {C | Has C ∧ (Φ p (4 * s + 4)).root ≤ C}) ((T.knows.finite p (4 * s + 4)).subset fun C hC =>
-      have ⟨_, _, hY, hCY, _⟩ := single hC.1
-      T.knows.below p _ _ hY.2.1 C hCY) ⟨_, has (T.root _ _ (by omega)) le_rfl, le_rfl⟩ fun C hC E hE => one hC.1 hE.1
-  have low : ∀ {C}, Carried (wide k c committee rank Φ dom q) q r s C → C ≤ Z := fun hC => (T.carried_one hC (T.root p (4 * s + 4) (by omega))).elim (·.trans hrZ) fun hr => top ⟨has hC hr, hr⟩
-  -- the proposer passes the highest of them
-  have free : ∀ {v t E}, t ≤ 4 * (s + 1) + 1 → E ∈ r.has v t → Z ≤ E → E ∈ (Φ v t).stop := fun ht hE hZE => T.free _ _ ht _ hE fun X hX => (low hX).trans hZE
-  have hZp : Z ∈ r.has p (4 * s + 4) := let ⟨_, _, hY, hCY, _⟩ := single hZ; T.knows.below p _ _ hY.2.1 Z hCY
+  obtain ⟨Z, hZ, hrZ, low, single, free⟩ := T.top hp
+  have low : ∀ {C}, Carried (wide k c committee rank Φ dom q) q r s C → C ≤ Z := fun {C} => low C
+  have free : ∀ {v t E}, t ≤ 4 * (s + 1) + 1 → E ∈ r.has v t → Z ≤ E → E ∈ (Φ v t).stop := fun ht => free _ _ ht _
+  have hZp : Z ∈ r.has p (4 * s + 4) := let ⟨_, _, hY, hCY, _⟩ := single; T.knows.below p _ _ hY.2.1 Z hCY
   have hXZ : X ≤ Z := by
     rcases hX.1 with rfl | hX
     · exact hrZ
@@ -91,22 +77,8 @@ theorem walk_leader {s : Nat} (T : Round k c committee rank Φ dom q r s) {p : V
   have stop : ∀ {E}, Z ≤ E → (∃ x Y, (x, Y) ∈ S.resolved ∧ E ≤ Y ∧ x ∉ votedTwice S.all) → E ∈ (Φ p (4 * s + 4)).stop ∧ E ∈ (Φ w (4 * s + 5)).stop := fun hE ⟨x, Y, hY, hEY, hx⟩ =>
     ⟨free (by omega) (T.knows.below p _ _ hY.2.1 _ hEY) hE, free (by omega) (Walk.sees h T.knows (Or.inr rfl) (((alZ.2 x hx Y).2 (hE.trans hEY)).1 hY) hEY) hE⟩
   have near : ∀ {E : B}, E ≤ Q.block → E ∈ dom w s := fun h3 => hd.proposed w s Q hQr _ h3
-  have voted : ∀ {E}, (byScore count rank (Φ p (4 * s + 4)).cross (Φ p (4 * s + 4)).stop s S).counts E → ∃ x Y, (x, Y) ∈ S.resolved ∧ E ≤ Y ∧ x ∉ votedTwice S.all := by
-    intro E hE
-    by_contra hn
-    -- otherwise only those who voted twice count, and they are fewer than the voters
-    have e : support S.resolved S.all E = ∅ := Set.eq_empty_iff_forall_notMem.2 fun x ⟨⟨Y, hY, h3⟩, h4⟩ => hn ⟨x, Y, hY, h3, once_iff.2 h4⟩
-    have h3 : count s (heard S.all) < 2 * score count s S E := hE
-    rw [score_eq hc, e, hc.empty] at h3
-    have h4 : votedTwice S.all ⊆ r.others s \ r.voters s := twice_others h fun x X hX => ⟨p, 4, hX⟩
-    have h5 := hc.union s (votedTwice S.all) (r.voters s)
-    rw [show votedTwice S.all ∩ r.voters s = ∅ from Set.eq_empty_iff_forall_notMem.2 fun x hx => (h4 hx.1).2 hx.2, hc.empty] at h5
-    have h6 := hc.mono s (votedTwice S.all ∪ r.voters s) (heard S.all) (Set.union_subset (fun x ⟨X, _, hX, _⟩ => ⟨X, hX⟩) fun x hx =>
-      ⟨_, h.keeps s 4 (by omega) p hp 2 (by omega) (T.good.arrive x hx p (h.before s 2 4 (by omega) hp))⟩)
-    have h7 := hc.mono s _ _ (h4.trans Set.sdiff_subset)
-    have h8 : count s (r.others s) < count s (r.voters s) := T.good.majority
-    omega
-  have hZs' := stop le_rfl (single hZ)
+  have voted : ∀ {E}, (byScore count rank (Φ p (4 * s + 4)).cross (Φ p (4 * s + 4)).stop s S).counts E → ∃ x Y, (x, Y) ∈ S.resolved ∧ E ≤ Y ∧ x ∉ votedTwice S.all := fun hE => Walk.good_vote hc h T.good.toOnTime hp hE
+  have hZs' := stop le_rfl (single)
   have hZd : Z ∈ ((Φ w (4 * s + 5)).inside (dom w s)).stop := ⟨hZs'.2, fun _ => near hZQ⟩
   have in' : ∀ {E}, E ∈ (Φ w (4 * s + 5)).stop → E ∈ dom w s → E ∈ ((Φ w (4 * s + 5)).inside (dom w s)).stop := fun h3 h4 => ⟨h3, fun _ => h4⟩
   obtain ⟨a1, a2⟩ := walkAlong (cross' := ((Φ w (4 * s + 5)).inside (dom w s)).cross) (stop' := ((Φ w (4 * s + 5)).inside (dom w s)).stop) alZ hZs hZd (fun E h3 hE => by

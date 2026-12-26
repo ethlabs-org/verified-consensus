@@ -257,8 +257,35 @@ end Turn
 
 namespace Round
 variable {s : Nat} (T : Round k c committee way Φ dom q r s)
-include T works
+include T
 
+omit works in
+/-- **The highest block with enough votes at a proposer**: half of single votes, or three quarters of the committee. All that is carried is part of it, and a node may stop at each block after it. -/
+theorem top {p : V} (hp : p ∈ r.up s 4) : let S := r.look p s 4 (4 * s + 4)
+    ∃ Z, (Majority Optimistic.count s S.resolved S.all Z ∨ Heavy Optimistic.count committee s S Z) ∧ (Φ p (4 * s + 4)).root ≤ Z ∧ (∀ C, Carried (wider k c committee way Φ dom q) q r s C → C ≤ Z) ∧
+      (∃ x Y, (x, Y) ∈ S.resolved ∧ Z ≤ Y ∧ x ∉ votedTwice S.all) ∧ ∀ v, ∀ t ≤ 4 * (s + 1) + 1, ∀ E ∈ r.has v t, Z ≤ E → E ∈ (Φ v t).stop := by
+  have h := T.chain
+  have hc := T.counts
+  have ht := h.tree
+  intro S
+  have hl : heard S.all ⊆ committee s ∧ FewTwice Optimistic.count committee s S.all := T.looked (show Backed _ (r.seen p s 4) from backed_of le_rfl)
+  let Has : B → Prop := fun C => Majority Optimistic.count s S.resolved S.all C ∨ Heavy Optimistic.count committee s S C
+  have has : ∀ {C}, Carried (wider k c committee way Φ dom q) q r s C → (Φ p (4 * s + 4)).root ≤ C → Has C := by
+    intro C hC hr
+    rcases hC with hC | hC
+    · exact Or.inl (T.counted.all s C T.good.toOnTime hC p (h.before s 2 4 (by omega) hp) (4 * s + 4) (by omega) (fun x hx => hr.trans (hC x hx)) p 4 _ _ (resolved_mono h hp (by omega) (by omega) le_rfl) (backed_of le_rfl))
+    · exact Or.inr (T.quick_heavy hC (h.before s 3 4 (by omega) hp) (by omega) hr (resolved_mono h hp (by omega) (by omega) le_rfl) (h.keeps s 4 (by omega) p hp 3 (by omega)))
+  have single : ∀ {C}, Has C → ∃ x Y, (x, Y) ∈ S.resolved ∧ C ≤ Y ∧ x ∉ votedTwice S.all := fun hC => hC.elim (Chain.supporter hc) fun hC => hC.supporter hc hl.2
+  have one : ∀ {C E}, Has C → Has E → OneChain C E := fun hC hE => hC.elim
+    (fun hC => hE.elim (share look_sub hc ht hC) fun hE => (Heavy.majority hc ht look_sub hl.1 hE hC).symm)
+    fun hC => hE.elim (Heavy.majority hc ht look_sub hl.1 hC) (Heavy.one hc ht look_sub hl.2 hC)
+  obtain ⟨Z, ⟨hZ, hrZ⟩, top⟩ := greatest (S := {C | Has C ∧ (Φ p (4 * s + 4)).root ≤ C}) ((T.knows.finite p (4 * s + 4)).subset fun C hC =>
+      have ⟨_, _, hY, hCY, _⟩ := single hC.1
+      T.knows.below p _ _ hY.2.1 C hCY) ⟨_, has (T.root _ _ (by omega)) le_rfl, le_rfl⟩ fun C hC E hE => one hC.1 hE.1
+  have low : ∀ {C}, Carried (wider k c committee way Φ dom q) q r s C → C ≤ Z := fun hC => (T.carried_one hC (T.root p (4 * s + 4) (by omega))).elim (·.trans hrZ) fun hr => top ⟨has hC hr, hr⟩
+  exact ⟨Z, hZ, hrZ, fun _ => low, single hZ, fun v t ht E hE hZE => T.free _ _ ht _ hE fun X hX => (low hX).trans hZE⟩
+
+include works
 theorem solid {C} (hC : Carried (wider k c committee way Φ dom q) q r s C ∨ r.Found s C) : ∀ X, Carried (wider k c committee way Φ dom q) q r s X → OneChain C X := fun _ hX => hC.elim (fun h => T.carried_one h hX) fun h => T.found_carried h hX
 
 /-- **All votes of the next slot extend it.** -/

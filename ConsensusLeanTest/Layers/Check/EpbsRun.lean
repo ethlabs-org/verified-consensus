@@ -173,16 +173,19 @@ theorem settles (F : Fair A W) (v s) {t : Nat} : Settles id id (ready (run A) W)
 
 /-! ## The head -/
 
-theorem head (F : Fair A W) (v s) {t : Nat} (h4 : 4 * s + 4 ≤ t) (h5 : t ≤ 4 * s + 5) : (run A).Head (P A W) v s (full (votes A s) t) (side s) := by
+/-- The levels in which nodes hold any locks. -/
+noncomputable abbrev Any (A : Set N4) (W : Mail N4 Nat) (binds : Run N4 Pl → N4 → Nat → Look N4 Pl → Set Pl) (vetoes holds : Run N4 Pl → N4 → Nat → Set Pl) : Parts N4 Pl := On id id record K (run A) W binds vetoes holds
+
+theorem head (F : Fair A W) (v s) {t : Nat} (h4 : 4 * s + 4 ≤ t) (h5 : t ≤ 4 * s + 5) {L : Set Pl} (hL : ∀ X ∈ L, X ≤ top s) : side s ∈ (Ct id id record K (run A) W).heads v s L (full (votes A s) t) := by
   set g := Go id id record K (run A) W v s (full (votes A s) t) with hg
   have cr : g.cross = (forHead (lim record K) (domain (run A)) v s t).cross := rfl
   have sD : side s ∈ Has t := has_side (by omega)
   have fits : ∀ (x : N4) X, (x, X) ∈ votes A s → X.Fits id s := fun x X hX => by rw [show X = top s from hX.2]; exact ⟨le_rfl, by simp⟩
   have fin : ∀ D ∈ g.cross, ({Y | Y ≤ D} : Set Pl).Finite := fun D hD => (has_finite t).subset fun Y hY => has_below D (cross_in (cr ▸ hD)) Y hY
-  have low : ∀ X ∈ insert (forHead (lim record K) (domain (run A)) v s t).root ((P A W).binds (run A) v s (full (votes A s) t)), X ≤ top s := by
+  have low : ∀ X ∈ insert (forHead (lim record K) (domain (run A)) v s t).root L, X ≤ top s := by
     rintro X (rfl | hX)
     · rw [forHead_root]; exact bot_le
-    · exact locks_low (W := W) (Or.inr (Or.inl ⟨_, hX⟩))
+    · exact hL X hX
   obtain ⟨X, hX⟩ := greatest ((((has_finite (4 * s + 1)).subset fun Y (hY : Y ≤ top s) => has_below _ (has_top (by omega)) Y hY)).subset low) ⟨_, Or.inl rfl⟩ fun X hX Y hY => ptree X Y _ (low X hX) (low Y hY)
   have fcross : g.cross.Finite := (has_finite t).subset fun D hD => cross_in (cr ▸ hD)
   obtain ⟨H, h1, h2⟩ := ends (g := g) fcross (tells (fun _ _ h => h) fin) X
@@ -200,12 +203,16 @@ theorem head (F : Fair A W) (v s) {t : Nat} (h4 : 4 * s + 4 ≤ t) (h5 : t ≤ 4
     rw [twice_none, support_eq] at h8
     simp [hle] at h8
 
-theorem open_mem (v s) : makes A s ∈ (run A).open (P A W) v s := by
+section
+variable {binds : Run N4 Pl → N4 → Nat → Look N4 Pl → Set Pl} {vetoes holds : Run N4 Pl → N4 → Nat → Set Pl}
+
+theorem open_mem (v s) : makes A s ∈ (run A).open (Any A W binds vetoes holds) v s := by
   refine ⟨⟨by omega, rfl⟩, ?_⟩
   exact crosses (has_top (by omega)) (Or.inl ⟨has_top (by omega), Or.inr ⟨makes A s, ⟨by omega, rfl⟩, le_rfl⟩⟩) le_rfl
 
 open Classical in
-theorem follows (F : Fair A W) : (run A).Follows (P A W) where
+/-- The run follows the rules, if no lock is beyond the block of the slot. -/
+theorem follows (F : Fair A W) (low : ∀ v s S, ∀ X ∈ binds (run A) v s S, X ≤ top s) : (run A).Follows (Any A W binds vetoes holds) where
   tree := ptree
   start _ _ := rfl
   genuine _ _ _ _ _ h := ⟨Or.inl h.1, fun _ => h.2⟩
@@ -229,14 +236,14 @@ theorem follows (F : Fair A W) : (run A).Follows (P A W) where
     exact has_top (by omega)
   votes s v _ := by
     refine ⟨side s, ?_, Or.inl ⟨makes A s, open_mem v s, rfl, rfl⟩, fun h => h.elim⟩
-    rw [show (run A).view (P A W).ballot v s = (run A).view (taking W.lone) v s from rfl, view_eq]
-    exact head F v s (by omega) le_rfl
+    rw [show (run A).view (Any A W binds vetoes holds).ballot v s = (run A).view (taking W.lone) v s from rfl, view_eq]
+    exact head F v s (by omega) le_rfl (low v s _)
   proposes s p Q h := by
     obtain ⟨-, h⟩ := h
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj h
-    exact ⟨F.zero, side_top s, (look_eq _ _ _ _ (by omega)).symm, side s, head F _ s le_rfl (by omega), rfl⟩
+    exact ⟨F.zero, side_top s, (look_eq _ _ _ _ (by omega)).symm, side s, head F _ s le_rfl (by omega) (low _ s _), rfl⟩
 
-theorem good (F : Fair A W) (s) : (run A).Good (P A W).toCount s where
+theorem good (F : Fair A W) (s) : (run A).Good (Ct id id record K (run A) W) s where
   arrive _ hx _ _ := ⟨hx, rfl⟩
   blocks _ _ _ _ _ := has_top (by omega)
   majority := by change (∅ : Set N4).ncard < A.ncard; rw [Set.ncard_empty]; exact size_pos F.zero
@@ -244,9 +251,9 @@ theorem good (F : Fair A W) (s) : (run A).Good (P A W).toCount s where
   earlier i _ _ _ _ _ _ := has_top (by omega)
   proposal x hx _ _ _ _ := ⟨hx.1, congrArg Prod.snd hx.2⟩
 
-theorem runs (F : Fair A W) : Runs 2 2 com id id (run A) W record (fun _ => none) K A where
+theorem runs_any (F : Fair A W) (low : ∀ v s S, ∀ X ∈ binds (run A) v s S, X ≤ top s) {locked : N4 → Nat → Pl → Prop} : RunsOf (Any A W binds vetoes holds) locked id id (run A) W record (fun _ => none) K A where
   ranks := fun _ _ h => h
-  chain := follows F
+  chain := follows F low
   placed := {
     genesis := rfl
     later := fun _ _ h => h
@@ -270,6 +277,9 @@ theorem runs (F : Fair A W) : Runs 2 2 com id id (run A) W record (fun _ => none
     pair := fun _ _ _ h => by cases h
     signed := fun _ _ _ _ _ _ _ _ h => h.elim }
   enough := by rw [show Nat.card N4 = 4 by simp]; exact F.most
+end
+
+theorem runs (F : Fair A W) : Runs 2 2 com id id (run A) W record (fun _ => none) K A := runs_any F fun _ _ _ _ hX => locks_low (Or.inr (Or.inl ⟨_, hX⟩))
 
 theorem leads (F : Fair A W) (s) : (outcome (P A W) (run A) W).onlyLeader s 0 (makes A s) :=
   ⟨⟨Set.ext fun _ => ⟨fun h => h.2, fun h => ⟨by omega, h⟩⟩, fun _ _ _ h => h.2⟩, fun d _ _ v _ w _ _ => backed_of ((F.keeps v s d (d + 1) (by omega)).trans (F.same v w s (d + 1)).le), fun v _ => F.lone v _⟩

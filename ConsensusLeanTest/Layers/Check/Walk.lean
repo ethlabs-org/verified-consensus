@@ -47,6 +47,26 @@ theorem counted_vote {V B : Type} [PartialOrder B] {size : Nat → Set V → Nat
     omega
   exact ⟨x, X, hX, h, once_iff.2 ho⟩
 
+/-- In a good slot a block for which enough votes count at a proposer has a vote, whatever else has one: those who voted twice alone are too few. -/
+theorem good_vote {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {P : Parts V B} {r : Run V B} (hc : Counts P.size) (h : r.Follows P) {s : Nat} (hs : r.OnTime P.toCount s) {p : V} (hp : p ∈ r.up s 4) {D : B}
+    (hD : P.size s (heard (r.look p s 4 (4 * s + 4)).all) < 2 * score P.size s (r.look p s 4 (4 * s + 4)) D) :
+    ∃ x X, (x, X) ∈ (r.look p s 4 (4 * s + 4)).resolved ∧ D ≤ X ∧ x ∉ votedTwice (r.look p s 4 (4 * s + 4)).all := by
+  set S := r.look p s 4 (4 * s + 4)
+  by_contra hn
+  have e : support S.resolved S.all D = ∅ := Set.eq_empty_iff_forall_notMem.2 fun x ⟨⟨Y, hY, h3⟩, h4⟩ => hn ⟨x, Y, hY, h3, once_iff.2 h4⟩
+  rw [score_eq hc, e, hc.empty] at hD
+  have h4 : votedTwice S.all ⊆ r.others s \ r.voters s := fun x ⟨X, Y, hX, hY, hne⟩ =>
+    have g := h.genuine p s 4 x X hX
+    have hv : x ∉ r.voters s := fun hv => hne ((g.2 hv).trans ((h.genuine p s 4 x Y hY).2 hv).symm)
+    ⟨g.1.resolve_left hv, hv⟩
+  have h5 := hc.union s (votedTwice S.all) (r.voters s)
+  rw [show votedTwice S.all ∩ r.voters s = ∅ from Set.eq_empty_iff_forall_notMem.2 fun x hx => (h4 hx.1).2 hx.2, hc.empty] at h5
+  have h6 := hc.mono s (votedTwice S.all ∪ r.voters s) (heard S.all) (Set.union_subset (fun x ⟨X, _, hX, _⟩ => ⟨X, hX⟩) fun x hx =>
+    ⟨_, h.keeps s 4 (by omega) p hp 2 (by omega) (hs.arrive x hx p (h.before s 2 4 (by omega) hp))⟩)
+  have h7 := hc.mono s _ _ (h4.trans Set.sdiff_subset)
+  have h8 := hs.majority
+  omega
+
 theorem walkReads : WalkReads := by
   intro V B _ _ size rank Λ b r P hc hk h
   refine ⟨⟨fun _ _ => True, fun _ _ _ => True, fun _ _ => Or.inl rfl, fun _ _ _ => trivial, fun _ _ _ _ _ _ => trivial, fun v s R C hR hC => ?_, fun s v hv C hC _ _ => (h.results s v hv C).1 hC,
