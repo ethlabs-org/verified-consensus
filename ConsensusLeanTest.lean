@@ -370,6 +370,15 @@ public import ConsensusLeanTest.Layers.ShortLocks.Obligations
 public import ConsensusLeanTest.Layers.ShortLocks.Rule
 public import ConsensusLeanTest.Layers.Simplex.Level
 public import ConsensusLeanTest.Layers.Simplex.Proof
+public import ConsensusLeanTest.Layers.Slots.EpbsHeads
+public import ConsensusLeanTest.Layers.Slots.EpbsLocks
+public import ConsensusLeanTest.Layers.Slots.EpbsMoment
+public import ConsensusLeanTest.Layers.Slots.EpbsPayload
+public import ConsensusLeanTest.Layers.Slots.EpbsResults
+public import ConsensusLeanTest.Layers.Slots.EpbsSees
+public import ConsensusLeanTest.Layers.Slots.EpbsVoter
+public import ConsensusLeanTest.Layers.Slots.EpbsVotes
+public import ConsensusLeanTest.Layers.Slots.EpbsWalk
 public import ConsensusLeanTest.Layers.Slots.Map
 public import ConsensusLeanTest.Layers.Slots.MapProof
 public import ConsensusLeanTest.Layers.Slots.Today
