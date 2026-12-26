@@ -1,7 +1,7 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.Split
 public import ConsensusLean.Instances.EpbsGoldilocks.TableHost
-public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.RegimeProofs
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.HealthyFacts
 public import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.MassExit
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.AnchorWindow
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.TableRule.ChangesOccur

@@ -30,12 +30,19 @@ section Run
 variable {O : OutputSchema} {F : ProtocolFamily O} {V : Type} [Fintype V] [DecidableEq V]
   {E : Env V}
 
-/-- The healthy rows that the examples use, at one index and one GST: requests are finalized, and
+/-- The healthy rows that the examples use, at one index and one GST: requests are finalized `ℓ`
+delays after they reach everybody, as long as everybody is honest and awake and nothing is late, and
 final blocks are fresh. Both are proved for every valid run, before any example. -/
 structure HealthyRows (L : Leaders F) (K : Advert) (M : Mechanism) (N : Host F (pubOf E))
-    (rho : Run F E) (i : K.Idx) (gst : Time) : Prop where
+    (ℓ : K.Idx → Nat) (rho : Run F E) (i : K.Idx) (gst : Time) : Prop where
   requested : HealthyService L K rho gst → FaultsBelow K M N rho →
-    LedOn L K rho .final i (readyFrom K rho gst) rho.horizon → Requested K N rho i gst
+    LedOn L K rho .final i (readyFrom K rho gst) rho.horizon →
+    rho.log.EagerFrom rho.point 0 → rho.TicksServed → (∀ v t, E.awake v t = true) →
+      ∀ x t t', rho.point.SubmittedToSome x t →
+        (Valset.Request.decode (Fintype.card V) x).isSome →
+        max t (healFrom K rho .final i gst) + E.ΔAC + delays rho (ℓ i) ≤ t' → t' ≤ rho.horizon →
+        rho.faultyAt t' = ∅ → ∀ v,
+          x ∈ requests (finalChain (nodeAt N rho v ((reads rho).endCut t')))
   fresh : HealthyService L K rho gst → FaultsBelow K M N rho →
     LedOn L K rho .final i (readyFrom K rho gst) rho.horizon →
       ∃ D R, D < 4 * (K.params.latency .final i + 1) ∧
@@ -103,22 +110,22 @@ theorem TraceLink.nodeFacts {K : Advert} {M : Mechanism} (hM : M.HandsOver) {N :
     cases this
     exact slots v j h B hB
 
-/-- When everything submitted at time zero is applied: the final latency, then the deadline of the
-policy and catch-up, all counted from the heal point after GST zero. -/
-def appliedBy (r : Nat) (K : Advert) (E : Env V) (i : K.Idx) : Time :=
-  ((K.params.heal .final i + 1 + K.params.latency .final i + settleBy r K i 0 +
+/-- When everything submitted at time zero is applied: the latency `ℓ` of requests, then the deadline
+of the policy and catch-up, all counted from the heal point after GST zero. -/
+def appliedBy (r : Nat) (K : Advert) (ℓ : K.Idx → Nat) (E : Env V) (i : K.Idx) : Time :=
+  ((K.params.heal .final i + 1 + ℓ i + settleBy r K i 0 +
     K.params.catchUp : Nat) : Time) * E.ΔAC
 
 variable {L : Leaders F} {K : Advert} {M : Mechanism} {r : Nat} {N : Host F (pubOf E)}
-  {rho : Run F E}
+  {rho : Run F E} {ℓ : K.Idx → Nat}
 
 omit [Fintype V] [DecidableEq V] in
-theorem appliedBy_nonneg (i : K.Idx) : 0 ≤ appliedBy r K E i :=
+theorem appliedBy_nonneg (i : K.Idx) : 0 ≤ appliedBy r K ℓ E i :=
   mul_nonneg (Int.natCast_nonneg _) E.ΔAC_pos.le
 
 omit [DecidableEq V] in
-theorem appliedBy_eq (rho : Run F E) (i : K.Idx) : appliedBy r K E i =
-    healFrom K rho .final i 0 + E.ΔAC + delays rho (K.params.latency .final i) +
+theorem appliedBy_eq (rho : Run F E) (i : K.Idx) : appliedBy r K ℓ E i =
+    healFrom K rho .final i 0 + E.ΔAC + delays rho (ℓ i) +
       delays rho (settleBy r K i 0) + delays rho K.params.catchUp := by
   unfold appliedBy healFrom delays
   rw [max_self]
@@ -141,38 +148,40 @@ what an honest node has finalized starts with those requests. -/
 theorem applied_from {s : Time} (hs : 0 ≤ s) (one : 1 ≤ r) (hM : M.HandsOver)
     (settles : M.Settles r) (hc : 1 ≤ K.params.catchUp)
     (awake : ∀ v t, E.awake v t = true) {i : K.Idx}
-    (rows : HealthyRows L K M N rho i 0) (facts : NodeFacts K M N rho)
+    (rows : HealthyRows L K M N ℓ rho i 0) (facts : NodeFacts K M N rho)
     (service : HealthyService L K rho 0) (bound : FaultsBelow K M N rho)
     (led : LedOn L K rho .final i (readyFrom K rho 0) rho.horizon)
-    (late : s + appliedBy r K E i ≤ rho.horizon) {w : V}
-    (hw : w ∉ rho.faultyAt (s + appliedBy r K E i)) :
+    (eager : rho.log.EagerFrom rho.point 0) (served : rho.TicksServed)
+    (late : s + appliedBy r K ℓ E i ≤ rho.horizon)
+    (calm : rho.faultyAt (s + appliedBy r K ℓ E i) = ∅) (w : V) :
     ∃ k, HonestCut rho w k ∧
-      takesEffect K M (settleBy r K) N rho i 0 w k ≤ s + appliedBy r K E i ∧
+      takesEffect K M (settleBy r K) N rho i 0 w k ≤ s + appliedBy r K ℓ E i ∧
       (∀ x, rho.point.SubmittedToSome x s →
         (Valset.Request.decode (Fintype.card V) x).isSome →
           x ∈ requests (finalChain (nodeAt N rho w k))) ∧
-      ∀ v j, HonestCut rho v j → s + appliedBy r K E i ≤ rho.cutTime j → ∀ h,
+      ∀ v j, HonestCut rho v j → s + appliedBy r K ℓ E i ≤ rho.cutTime j → ∀ h,
         finalChain (nodeAt N rho v j) <+: h → M.run N.P.fg h ≠ none →
         tablesOf M N h ≠ [] ∧ ∀ H ∈ tablesOf M N h,
           requests (finalChain (nodeAt N rho w k)) <+: H := by
   have hΔ := E.ΔAC_pos
+  have hw : w ∉ rho.faultyAt (s + appliedBy r K ℓ E i) := by rw [calm]; exact Finset.notMem_empty _
   have pos : ∀ n, 0 ≤ delays rho n := fun n => mul_nonneg (Int.natCast_nonneg n) hΔ.le
   have hh0 : 0 ≤ healFrom K rho .final i 0 := add_nonneg (le_max_right _ _) (pos _)
-  set t := s + healFrom K rho .final i 0 + E.ΔAC + delays rho (K.params.latency .final i) with ht
-  have hsum : s + appliedBy r K E i =
+  set t := s + healFrom K rho .final i 0 + E.ΔAC + delays rho (ℓ i) with ht
+  have hsum : s + appliedBy r K ℓ E i =
       t + delays rho (settleBy r K i 0) + delays rho K.params.catchUp := by
     rw [appliedBy_eq rho i]; ring
-  have h1 := pos (K.params.latency .final i)
+  have h1 := pos (ℓ i)
   have h2 := pos (settleBy r K i 0)
   have h3 := pos K.params.catchUp
   have ht0 : 0 ≤ t := by linarith
-  have hta : t ≤ s + appliedBy r K E i := by linarith
+  have hta : t ≤ s + appliedBy r K ℓ E i := by linarith
   have honest : rho.point.HonestAt w t := fun hf => hw (rho.faultyAt_mono hta hf)
   have hct : rho.cutTime ((reads rho).endCut t) ≤ t :=
     Nat.findGreatest_spec (P := fun j => rho.cutTime j ≤ t) (Nat.zero_le _) ht0
   have hwt : HonestCut rho w ((reads rho).endCut t) := honestCut_endCut ht0 honest
   have hle : takesEffect K M (settleBy r K) N rho i 0 w ((reads rho).endCut t) ≤
-      s + appliedBy r K E i := by
+      s + appliedBy r K ℓ E i := by
     change max (rho.cutTime _) (healFrom K rho .final i 0) + delays rho (settleBy r K i 0) +
       delays rho K.params.catchUp ≤ _
     have : max (rho.cutTime ((reads rho).endCut t)) (healFrom K rho .final i 0) ≤ t :=
@@ -181,31 +190,34 @@ theorem applied_from {s : Time} (hs : 0 ≤ s) (one : 1 ≤ r) (hM : M.HandsOver
   obtain ⟨D, R, hD, hR, row⟩ := rows.fresh service bound led
   refine
     ⟨_, hwt, hle, fun x hx hd => ?_, fun v j hvj hj h hh hq => ⟨tables_ne_nil hM.forward hq, ?_⟩⟩
-  · exact requested_iff.1 (rows.requested service bound led) x s t hx hd
+  · exact rows.requested service bound led eager served awake x s t hx hd
       (by have : max s (healFrom K rho .final i 0) ≤ s + healFrom K rho .final i 0 :=
             max_le (by linarith) (by linarith)
-          linarith) (hta.trans late) w ⟨honest, fun _ _ _ => awake _ _⟩
+          linarith) (hta.trans late)
+      (Finset.subset_empty.1 (calm ▸ rho.faultyAt_mono hta)) w
   · exact effective_of_final one settles hc hD hR row facts.final bound facts.head hwt hvj.1
       ⟨hvj.2, fun _ _ _ => awake _ _⟩ (hle.trans hj) hh hq
 
 /-- `applied_from` for the requests submitted at time zero. -/
 theorem applied (one : 1 ≤ r) (hM : M.HandsOver) (settles : M.Settles r) (hc : 1 ≤ K.params.catchUp)
     (awake : ∀ v t, E.awake v t = true) {i : K.Idx}
-    (rows : HealthyRows L K M N rho i 0) (facts : NodeFacts K M N rho)
+    (rows : HealthyRows L K M N ℓ rho i 0) (facts : NodeFacts K M N rho)
     (service : HealthyService L K rho 0) (bound : FaultsBelow K M N rho)
     (led : LedOn L K rho .final i (readyFrom K rho 0) rho.horizon)
-    (late : appliedBy r K E i ≤ rho.horizon) {w : V} (hw : w ∉ rho.faultyAt (appliedBy r K E i)) :
+    (eager : rho.log.EagerFrom rho.point 0) (served : rho.TicksServed)
+    (late : appliedBy r K ℓ E i ≤ rho.horizon) (calm : rho.faultyAt (appliedBy r K ℓ E i) = ∅)
+    (w : V) :
     ∃ k, HonestCut rho w k ∧
-      takesEffect K M (settleBy r K) N rho i 0 w k ≤ appliedBy r K E i ∧
+      takesEffect K M (settleBy r K) N rho i 0 w k ≤ appliedBy r K ℓ E i ∧
       (∀ x, rho.point.SubmittedToSome x 0 →
         (Valset.Request.decode (Fintype.card V) x).isSome →
           x ∈ requests (finalChain (nodeAt N rho w k))) ∧
-      ∀ v j, HonestCut rho v j → appliedBy r K E i ≤ rho.cutTime j → ∀ h,
+      ∀ v j, HonestCut rho v j → appliedBy r K ℓ E i ≤ rho.cutTime j → ∀ h,
         finalChain (nodeAt N rho v j) <+: h → M.run N.P.fg h ≠ none →
         tablesOf M N h ≠ [] ∧ ∀ H ∈ tablesOf M N h,
           requests (finalChain (nodeAt N rho w k)) <+: H := by
   have h := applied_from (s := 0) le_rfl one hM settles hc awake rows facts service bound led
-    (by rwa [zero_add]) (by rwa [zero_add])
+    eager served (by rwa [zero_add]) (by rwa [zero_add]) w
   simpa only [zero_add] using h
 
 omit [DecidableEq V] in
@@ -225,11 +237,11 @@ theorem faultsBelow_of_massExit (one : 1 ≤ r) (hM : M.HandsOver) (settles : M.
     (hc : 1 ≤ K.params.catchUp)
     (hβ : 0 < K.params.β) (hβK : 0 < K.params.βK) (hv : rho.ExecutionValid)
     (hnc : ¬ rho.HashCollision) (awake : ∀ v t, E.awake v t = true) {i : K.Idx}
-    (rows : ∀ rho : Run F E, rho.ExecutionValid → ¬ rho.HashCollision → HealthyRows L K M N rho i 0)
+    (rows : ∀ rho : Run F E, rho.ExecutionValid → ¬ rho.HashCollision → HealthyRows L K M N ℓ rho i 0)
     (facts : ∀ rho : Run F E, rho.ExecutionValid → ¬ rho.HashCollision → NodeFacts K M N rho)
-    (eager : rho.log.EagerFrom rho.point 0) (hΔ : 1 < E.ΔAC)
+    (eager : rho.log.EagerFrom rho.point 0) (served : rho.TicksServed) (hΔ : 1 < E.ΔAC)
     {X : Finset V} (hX : X ≠ Finset.univ) {κ : Time}
-    (faulty : ∀ t, rho.faultyAt t = if κ ≤ t then X else ∅) (hκ : appliedBy r K E i < κ)
+    (faulty : ∀ t, rho.faultyAt t = if κ ≤ t then X else ∅) (hκ : appliedBy r K ℓ E i < κ)
     (hκh : κ ≤ rho.horizon)
     (led : LedOn L K (rho.truncate (κ - 1)) .final i (readyFrom K (rho.truncate (κ - 1)) 0)
       (rho.truncate (κ - 1)).horizon)
@@ -243,7 +255,7 @@ theorem faultsBelow_of_massExit (one : 1 ≤ r) (hM : M.HandsOver) (settles : M.
     congrArg (fun k : Fin (Fintype.card V) ≃ V => k.symm v) (rho.truncate_key _)
   have pos : ∀ n, 0 ≤ delays rho n := fun n => mul_nonneg (Int.natCast_nonneg n) E.ΔAC_pos.le
   have hκ0 : 0 ≤ κ - 1 := by
-    have h0 := appliedBy_nonneg (r := r) (K := K) (E := E) i
+    have h0 := appliedBy_nonneg (r := r) (K := K) (ℓ := ℓ) (E := E) i
     linarith [Int.add_one_le_iff.2 (h0.trans_lt hκ)]
   have hb : κ - 1 ≤ rho.horizon := by linarith
   obtain ⟨ys, hs, hys⟩ := rho.truncate_split hv.sorted (κ - 1)
@@ -270,8 +282,9 @@ theorem faultsBelow_of_massExit (one : 1 ≤ r) (hM : M.HandsOver) (settles : M.
     push Not at h
     exact hX (Finset.eq_univ_of_forall h)
   have facts' := facts rho' hv' hnc'
+  have eager' := Model.Run.truncate_eagerFrom hv hb eager
+  have served' := Model.Run.truncate_ticksServed hv served (κ - 1)
   have service' : HealthyService L K rho' 0 := by
-    have eager' := Model.Run.truncate_eagerFrom hv hb eager
     refine ⟨eager'.psync le_rfl hΔ, fun v t _ _ _ => awake v t, eager'.slowWithin le_rfl hΔ,
       fun t _ _ hC => ?_⟩
     have e : rho'.point.faultyAt rho'.horizon = ∅ := by
@@ -292,10 +305,10 @@ theorem faultsBelow_of_massExit (one : 1 ≤ r) (hM : M.HandsOver) (settles : M.
       (fun v h => absurd h.1 (by omega))
   have hw' : ∀ t ≤ κ - 1, w ∉ rho'.faultyAt t := fun t ht => by
     rw [efaulty, none' _ ht]; exact Finset.notMem_empty _
-  have hκ1 : appliedBy r K E i ≤ κ - 1 := Int.le_sub_one_of_lt hκ
+  have hκ1 : appliedBy r K ℓ E i ≤ κ - 1 := Int.le_sub_one_of_lt hκ
   obtain ⟨k, -, -, hP, h₀⟩ := applied one hM settles hc awake
     (rows rho' hv' hnc') facts' service' bound'
-    led (hκ1.trans ehor.ge) (hw' _ hκ1)
+    led eager' served' (hκ1.trans ehor.ge) (by rw [efaulty, none' _ hκ1]) w
   -- the last cut of the truncated run is at its horizon
   have hend : κ - 1 ≤ rho'.cutTime rho'.events.length := by
     obtain ⟨j, hj, e⟩ := cut_at hv' (hκ0.trans ehor.ge) le_rfl (hw' _ ehor.le) (awake w _)

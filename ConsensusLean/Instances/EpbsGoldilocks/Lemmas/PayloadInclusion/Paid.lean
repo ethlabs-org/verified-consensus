@@ -20,7 +20,7 @@ public section
 
 The builder release of a node notes a bid as released and queues the envelope in one step. A queued
 envelope is signed and sent by the duty that drains the queue, in the same event. So at every cut,
-a node holds the envelope of each of its own blocks whose bid it has noted (`paid_atCut`). -/
+a node holds the envelope for each of its bids that it has noted (`paid_atCut`). -/
 
 namespace Consensus.EpbsGoldilocks
 
@@ -28,9 +28,9 @@ open Family Wire CallLog
 
 variable {ep : EpbsParams}
 
-/-- The envelope that a self-building proposer releases for its block `C`. -/
-abbrev ownEnvelope {n : Nat} (C : Beacon n) : Envelope n :=
-  ⟨C.proposer, C.slot, C.root, C.acPayload.bid.digest⟩
+/-- The envelope that the builder of the block `C` releases. -/
+abbrev paidEnvelope {n : Nat} (C : Beacon n) : Envelope n :=
+  ⟨C.acPayload.bid.builder, C.slot, C.root, C.acPayload.bid.digest⟩
 
 section Handlers
 
@@ -39,12 +39,14 @@ variable {p : Model.Public}
 /-- The queue entry of an envelope. -/
 private abbrev cand (P : Envelope p.n) : Candidate p.n := (.data (.ac (.envelope P)), [])
 
-/-- **Every noted bid is paid**: it is the bid of a held block, and if the node proposed that block
-itself, its envelope is queued or satisfies `Old`. -/
+/-- **Every noted bid is paid**: it is the node's own bid, in a held block, whose envelope is queued
+or satisfies `Old`. What the node has offered, it knows. -/
 private def Paid (k : Fin p.n) (Old : Envelope p.n → Prop) (L : Local ep p) : Prop :=
-  L.key = k ∧ Headers L ∧ ∀ b ∈ L.released, ∃ e ∈ L.node.ac.blocks,
-    e.1.acPayload.bid = b ∧ e.1.parent.isSome ∧
-      (e.1.proposer = k → cand (ownEnvelope e.1) ∈ L.outbox ∨ Old (ownEnvelope e.1))
+  L.key = k ∧ (Headers L ∧ ∀ e ∈ L.offered, e.2 = e.1.digest) ∧
+    ∀ b ∈ L.released, ∃ e ∈ L.node.ac.blocks,
+      e.1.acPayload.bid = b ∧ e.1.parent.isSome ∧
+        e.1.acPayload.bid.builder = k ∧
+          (cand (paidEnvelope e.1) ∈ L.outbox ∨ Old (paidEnvelope e.1))
 
 private theorem erase_of_headers {L : Local ep p} (h : Headers L) :
     ∀ e ∈ L.node.ac.blocks, eraseBlock e.1 = e.1 := by
@@ -115,49 +117,67 @@ private theorem ingest_released (L : Local ep p) (o : Object p.n) (ds) :
   ingest_ind (Q := fun U => U.released = L.released) rfl (fun _ _ _ _ _ => rfl) (fun _ _ => rfl)
     (fun _ _ _ _ _ _ => rfl) (fun _ _ _ _ _ _ _ => rfl) (fun _ _ _ _ _ _ _ => rfl)
 
+private theorem ingest_offered (L : Local ep p) (o : Object p.n) (ds) :
+    (Family.ingest L o ds).offered = L.offered :=
+  ingest_ind (Q := fun U => U.offered = L.offered) rfl (fun _ _ _ _ _ => rfl) (fun _ _ => rfl)
+    (fun _ _ _ _ _ _ => rfl) (fun _ _ _ _ _ _ _ => rfl) (fun _ _ _ _ _ _ _ => rfl)
+
 variable {k : Fin p.n} {Old : Envelope p.n → Prop} {L U : Local ep p}
 
 private theorem Paid.grow (h : Paid k Old L) (hk : U.key = L.key) (hh : Headers U)
-    (hr : U.released = L.released)
+    (hd : ∀ e ∈ U.offered, e.2 = e.1.digest) (hr : U.released = L.released)
     (hb : ∀ e ∈ L.node.ac.blocks, eraseBlock e.1 = e.1 → e ∈ U.node.ac.blocks)
     (ho : ∀ c ∈ L.outbox, c ∈ U.outbox) : Paid k Old U := by
-  refine ⟨hk.trans h.1, hh, fun b hb' => ?_⟩
-  obtain ⟨e, he, h1, h2, h3⟩ := h.2.2 b (hr ▸ hb')
-  exact ⟨e, hb e he (erase_of_headers h.2.1 e he), h1, h2, fun hp => (h3 hp).imp_left (ho _)⟩
+  refine ⟨hk.trans h.1, ⟨hh, hd⟩, fun b hb' => ?_⟩
+  obtain ⟨e, he, h1, h2, h3, h4⟩ := h.2.2 b (hr ▸ hb')
+  exact ⟨e, hb e he (erase_of_headers h.2.1.1 e he), h1, h2, h3, h4.imp_left (ho _)⟩
 
 private theorem Paid.same (h : Paid k Old L) (hk : U.key = L.key) (hr : U.released = L.released)
     (hb : U.node.ac.blocks = L.node.ac.blocks) (hf : U.node.fg = L.node.fg)
-    (ho : U.outbox = L.outbox) : Paid k Old U :=
-  h.grow hk (h.2.1.of_eq hb hf) hr (fun _ he _ => hb ▸ he) fun _ hc => ho ▸ hc
+    (ho : U.outbox = L.outbox) (hd : U.offered = L.offered) : Paid k Old U :=
+  h.grow hk (h.2.1.1.of_eq hb hf) (hd ▸ h.2.1.2) hr (fun _ he _ => hb ▸ he) fun _ hc => ho ▸ hc
 
 private theorem Paid.ingest (h : Paid k Old L) (o : Object p.n) (ds) :
     Paid k Old (Family.ingest L o ds) :=
-  h.grow (congrArg Prod.fst (ingest_key_time L o ds)) (h.2.1.ingest o ds) (ingest_released L o ds)
+  h.grow (congrArg Prod.fst (ingest_key_time L o ds)) (h.2.1.1.ingest o ds)
+    (ingest_offered L o ds ▸ h.2.1.2) (ingest_released L o ds)
     (fun _ he hE => (keep_inv hE).ingest he trivial) (fun c hc => (queue_inv c).ingest hc trivial)
 
 private theorem Paid.release (h : Paid k Old L) : Paid k Old (Family.release L) := by
   classical
-  have hh := h.2.1.release
+  have hh := h.2.1.1.release
   revert hh
   unfold Family.release
   dsimp only
   split
-  · exact fun hh => ⟨h.1, hh, h.2.2⟩
+  · exact fun hh => ⟨h.1, ⟨hh, h.2.1.2⟩, h.2.2⟩
   · rename_i B hB
     intro hh
-    refine ⟨h.1, hh, fun b hb => ?_⟩
+    refine ⟨h.1, ⟨hh, h.2.1.2⟩, fun b hb => ?_⟩
     rcases List.mem_cons.mp hb with rfl | hb
     · split at hB
       · cases hB
       obtain ⟨hm, hp⟩ := List.mem_filter.mp (List.mem_of_find?_eq_some hB)
       obtain ⟨e, he, rfl⟩ := List.mem_map.mp hm
-      simp only [Bool.and_eq_true, beq_iff_eq] at hp
-      refine ⟨e, he, rfl, hp.2, fun hq => Or.inl (List.mem_append_right _ ?_)⟩
-      have hq' : e.1.proposer = L.key := hq.trans h.1.symm
+      simp only [Bool.and_eq_true] at hp
+      have hk : e.1.acPayload.bid.builder = L.key := eq_of_beq (α := Fin p.n) hp.1.1
+      have hs : e.1.slot = (params L).slot L.time := eq_of_beq hp.1.2
+      refine ⟨e, he, rfl, hp.2, hk.trans h.1, Or.inl (List.mem_append_right _ ?_)⟩
       refine List.mem_singleton.mpr ?_
-      simp only [hq', ↓reduceIte, ← hp.1.2, ownEnvelope]
-    · obtain ⟨e, he, h1, h2, h3⟩ := h.2.2 b hb
-      exact ⟨e, he, h1, h2, fun hp => (h3 hp).imp_left (List.mem_append_left _)⟩
+      have hdata : (if e.1.proposer = L.key then e.1.acPayload.bid.digest else
+          (L.offered.lookup e.1.acPayload.bid).getD e.1.acPayload.bid.digest) =
+            e.1.acPayload.bid.digest := by
+        split
+        · rfl
+        cases hl : L.offered.lookup e.1.acPayload.bid with
+        | none => rfl
+        | some d =>
+          obtain ⟨l₁, l₂, hle, -⟩ := List.lookup_eq_some_iff.1 hl
+          exact h.2.1.2 _ (hle ▸ List.mem_append_right _ List.mem_cons_self)
+      exact congrArg cand ((Envelope.mk.injEq ..).mpr
+        ⟨hk, hs, rfl, hdata.symm.trans (by congr)⟩)
+    · obtain ⟨e, he, h1, h2, h3, h4⟩ := h.2.2 b hb
+      exact ⟨e, he, h1, h2, h3, h4.imp_left (List.mem_append_left _)⟩
 
 private theorem Paid.retry (j : Nat) (h : Paid k Old L) : Paid k Old (Family.retry j L) := by
   classical
@@ -169,32 +189,33 @@ private theorem Paid.retry (j : Nat) (h : Paid k Old L) : Paid k Old (Family.ret
     · exact h
     · rename_i e _
       exact ih (((h.same (U := {L with pending := L.pending.erase e}) rfl rfl rfl rfl
-        rfl).ingest _ _).release)
+        rfl rfl).ingest _ _).release)
 
 private theorem Paid.process (h : Paid k Old L) (o : Object p.n) (ds) :
     Paid k Old (Family.process L o ds) := by
   unfold Family.process
-  have hn : Paid k Old (noteProposals L o.parts ds) := h.same rfl rfl rfl rfl rfl
+  have hn : Paid k Old (noteProposals L o.parts ds) := h.same rfl rfl rfl rfl rfl rfl
   exact List.foldlRecOn (motive := Paid k Old) _ _ hn fun _ hU x _ =>
     ((hU.ingest x ds).release).retry _
 
 private theorem Paid.recordOwn (h : Paid k Old L) (o : Object p.n) (ds) :
     Paid k Old (Family.recordOwn L o ds) :=
   recordOwn_ind
-    ((h.same (U := noteProposals L [o] ds) rfl rfl rfl rfl rfl).ingest o ds) (fun _ h => h.release)
+    ((h.same (U := noteProposals L [o] ds) rfl rfl rfl rfl rfl rfl).ingest o ds)
+    (fun _ h => h.release)
     (fun j _ h => h.retry j)
 
 private theorem Paid.drain (h : Paid k Old L) :
     Paid k (fun P => Old P ∨ cand P ∈ L.outbox) {L with outbox := [], forwards := []} :=
-  ⟨h.1, h.2.1.of_eq rfl rfl, fun b hb => by
-    obtain ⟨e, he, h1, h2, h3⟩ := h.2.2 b hb
-    exact ⟨e, he, h1, h2, fun hp => Or.inr (h3 hp).symm⟩⟩
+  ⟨h.1, ⟨h.2.1.1.of_eq rfl rfl, h.2.1.2⟩, fun b hb => by
+    obtain ⟨e, he, h1, h2, h3, h4⟩ := h.2.2 b hb
+    exact ⟨e, he, h1, h2, h3, Or.inr h4.symm⟩⟩
 
 private theorem Paid.imp {New : Envelope p.n → Prop} (h : Paid k Old L)
     (hi : ∀ P, P.signer = k → Old P → New P) : Paid k New L :=
   ⟨h.1, h.2.1, fun b hb => by
-    obtain ⟨e, he, h1, h2, h3⟩ := h.2.2 b hb
-    exact ⟨e, he, h1, h2, fun hp => (h3 hp).imp_right (hi _ hp)⟩⟩
+    obtain ⟨e, he, h1, h2, h3, h4⟩ := h.2.2 b hb
+    exact ⟨e, he, h1, h2, h3, h4.imp_right (hi _ h3)⟩⟩
 
 /-- **A duty** keeps the noted bids paid: a queued envelope is among the candidates of a duty that
 drains the queue. -/
@@ -203,8 +224,9 @@ private theorem Paid.act (h : Paid k Old L) (d : Duty) :
       (Family.act L d).1 := by
   classical
   have own (hr : (Family.act L d).1.released = L.released)
-      (ho : (Family.act L d).1.outbox = L.outbox) (hd : OwnDuty d) :=
-    (h.grow (congrArg Prod.fst (act_key_time L d)) (h.2.1.act d) hr
+      (ho : (Family.act L d).1.outbox = L.outbox)
+      (hf : ∀ e ∈ (Family.act L d).1.offered, e.2 = e.1.digest) (hd : OwnDuty d) :=
+    (h.grow (congrArg Prod.fst (act_key_time L d)) (h.2.1.1.act d) hf hr
       (fun e he hE => (keep_inv hE).ownDuty he hd) (fun c hc => ho ▸ hc)).imp
       (New := fun P => Old P ∨ cand P ∈ (Family.act L d).2 ∧ (∀ s, d ≠ .propose s) ∧ d ≠ .attest)
       fun _ _ => Or.inl
@@ -221,7 +243,7 @@ private theorem Paid.act (h : Paid k Old L) (d : Duty) :
   | receive t =>
     exact dr (List.foldlRecOn (motive := Paid k Old) L.inbox
       (fun u (e : Object p.n × List (Item p.n × Nat)) => Family.process u e.1 e.2)
-      (b := {L with time := t, inbox := []}) (h.same rfl rfl rfl rfl rfl)
+      (b := {L with time := t, inbox := []}) (h.same rfl rfl rfl rfl rfl rfl)
       fun _ hU e _ => hU.process e.1 e.2) rfl
       ⟨nofun, nofun⟩
   | tick t =>
@@ -229,15 +251,21 @@ private theorem Paid.act (h : Paid k Old L) (d : Duty) :
       [(Goldilocks.Node.acCall L.key L.node t .tick).2])
     have hb : U.node.ac.blocks = L.node.ac.blocks :=
       (AC.step_blocks (params L) L.key L.node.ac (Goldilocks.Node.frame L.node) t .tick
-        nofun).trans (congrArg State.blocks h.2.1.eraseState_eq)
-    exact dr (U := U) (h.grow rfl (h.2.1.of_eq hb rfl) rfl (fun e he _ => hb ▸ he)
+        nofun).trans (congrArg State.blocks h.2.1.1.eraseState_eq)
+    exact dr (U := U) (h.grow rfl (h.2.1.1.of_eq hb rfl) h.2.1.2 rfl (fun e he _ => hb ▸ he)
       (fun c hc => List.mem_append_left _ hc)) rfl ⟨nofun, nofun⟩
   | propose s =>
-    refine own ?_ ?_ (.inl ⟨s, rfl⟩) <;> (simp only [Family.act]; split <;> rfl)
+    refine own ?_ ?_ ?_ (.inl ⟨s, rfl⟩) <;> simp only [Family.act] <;> split
+    exacts [rfl, rfl, rfl, rfl, h.2.1.2, h.2.1.2]
   | offer s =>
-    refine own ?_ ?_ (.inr (.inl ⟨s, rfl⟩)) <;> (simp only [Family.act]; split <;> rfl)
+    refine own ?_ ?_ ?_ (.inr (.inl ⟨s, rfl⟩)) <;> simp only [Family.act] <;> split
+    exacts [rfl, rfl, rfl, rfl, List.forall_mem_cons.2 ⟨rfl, h.2.1.2⟩, h.2.1.2]
   | attest =>
-    refine own ?_ ?_ (.inr (.inr rfl)) <;>
+    have hf : (Family.act L .attest).1.offered = L.offered := by
+      simp only [Family.act]; split; · rfl
+      split; · rfl
+      split <;> rfl
+    refine own ?_ ?_ (hf ▸ h.2.1.2) (.inr (.inr rfl)) <;>
       (simp only [Family.act]; split; · rfl
        split; · rfl
        split <;> rfl)
@@ -320,23 +348,23 @@ theorem heldBlock_signed {y : V} {i : Nat} (hh : Headers (Reads.atCut r y i))
     unfold taggedRoot
     split <;> omega
 
-/-- **At every cut, a node holds its own envelope for each of its own blocks whose bid it has
-noted as released.** -/
+/-- **At every cut, a node holds its envelope for each bid that it has noted as released.** -/
 theorem paid_atCut (hv : (epbsSystem ep V).Valid r) (y : V) {i : Nat}
     (hi : i ≤ r.2.events.length) : ∀ b ∈ (Reads.atCut r y i).released,
       ∃ e ∈ (Reads.atCut r y i).node.ac.blocks, e.1.acPayload.bid = b ∧ e.1.parent.isSome ∧
-        (e.1.proposer = r.2.ownKey y → (Reads.atCut r y i).node.ac.holds (ownEnvelope e.1)) := by
+        (Reads.atCut r y i).node.ac.holds (paidEnvelope e.1) := by
   have hvS : r.2.ExecutionValid := hv
   suffices h : ∀ i ≤ r.2.events.length, Paid (p := Model.pubOf r.1) (r.2.ownKey y)
       (fun P => (Reads.atCut r y i).node.ac.holds P) (Reads.atCut r y i) by
     intro b hb
-    obtain ⟨e, he, h1, h2, h3⟩ := (h i hi).2.2 b hb
-    refine ⟨e, he, h1, h2, fun hp => (h3 hp).resolve_left fun hc => ?_⟩
+    obtain ⟨e, he, h1, h2, -, h3⟩ := (h i hi).2.2 b hb
+    refine ⟨e, he, h1, h2, h3.resolve_left fun hc => ?_⟩
     rw [outbox_nil_atCut r hv y i] at hc
     cases hc
   intro i
   induction i with
-  | zero => exact fun _ => ⟨rfl, headers_atCut r y 0, fun _ h => by cases h⟩
+  | zero =>
+    exact fun _ => ⟨rfl, ⟨headers_atCut r y 0, fun _ h => by cases h⟩, fun _ h => by cases h⟩
   | succ i ih =>
     intro hi
     have h := ih (Nat.le_of_succ_le hi)
@@ -351,7 +379,7 @@ theorem paid_atCut (hv : (epbsSystem ep V).Valid r) (y : V) {i : Nat}
       · have hw : r.1.awake y t = true := hvS.tick_awake y t (List.mem_of_getElem? he)
         refine (((hind _).tick hw (fun _ _ => trivial)
           ((h.same (U := (Model.protoOf (epbsFamily ep) r.1).clock (Reads.atCut r y i) t
-            (Model.mempool r.2.inbox y t)) rfl rfl rfl rfl rfl).imp fun _ _ => Or.inl))).imp
+            (Model.mempool r.2.inbox y t)) rfl rfl rfl rfl rfl rfl).imp fun _ _ => Or.inl))).imp
             fun P _ => Or.imp_right ?_
         rintro (hP | hP)
         · refine ⟨⟨t, Or.inl he⟩, ?_⟩
@@ -361,7 +389,7 @@ theorem paid_atCut (hv : (epbsSystem ep V).Valid r) (y : V) {i : Nat}
       · refine (((hind _).deliver (fun _ _ => trivial)
           ((h.same (U := (Model.protoOf (epbsFamily ep) r.1).process (Reads.atCut r y i) o
             (Model.digests (P := Model.protoOf (epbsFamily ep) r.1) r.2.hash o)) rfl rfl rfl rfl
-            rfl).imp fun _ _ => Or.inl))).imp
+            rfl rfl).imp fun _ _ => Or.inl))).imp
             fun P _ => Or.imp_right ?_
         rintro (hP | hP)
         · refine ⟨⟨t, Or.inr ⟨o, he⟩⟩, ?_⟩
@@ -370,16 +398,16 @@ theorem paid_atCut (hv : (epbsSystem ep V).Valid r) (y : V) {i : Nat}
         · cases hP
       · exact (h.same (U := (restartLog r.2 (r.2.stateBefore i y) y t).1.st) rfl rfl
           (show (eraseState (Reads.atCut r y i).node.ac).blocks = _ from
-            congrArg State.blocks h.2.1.eraseState_eq) rfl hout.symm).imp
+            congrArg State.blocks h.2.1.1.eraseState_eq) rfl hout.symm rfl).imp
           fun _ _ => Or.inl
     refine ⟨hnext.1, hnext.2.1, fun b hb => ?_⟩
-    obtain ⟨e, he, h1, h2, h3⟩ := hnext.2.2 b hb
-    refine ⟨e, he, h1, h2, fun hp => (h3 hp).imp_right ?_⟩
+    obtain ⟨e, he, h1, h2, h3, h4⟩ := hnext.2.2 b hb
+    refine ⟨e, he, h1, h2, h3, h4.imp_right ?_⟩
     rintro (⟨u, hP⟩ | ⟨⟨t, ht⟩, hP⟩)
     · exact ⟨u, (envelope_step r.2 hv y i hi).1 hP⟩
     · refine event_holds_released_envelope r rfl ?_ ht hP ?_
       · rfl
-      · exact (heldBlock_signed hnext.2.1 he h2).2
+      · exact (heldBlock_signed hnext.2.1.1 he h2).2
 
 end Run
 

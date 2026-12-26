@@ -1,5 +1,5 @@
 module
-public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.RegimeProofs
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.HealthyFacts
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Outcome.CrossedParent
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Outcome.HealDrained
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Outcome.HealedReadCovers
@@ -12,7 +12,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.WindowHeldCar
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Regime
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.Realizable
 import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.HealedSafe
-import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.HealthyLive
+import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.FinalWindow
 import ConsensusLean.Instances.EpbsGoldilocks.Proofs.FGProjection.Main
 import ConsensusLean.Instances.EpbsGoldilocks.Proofs.LocalReadPoint.Main
 import ConsensusLean.Lemmas.Tactic.Linarith
@@ -23,8 +23,7 @@ public section
 
 /-! # The healthy rows of ePBS, for any quorum rule
 
-The fields `healthyLive`, `healedSafe`, `anchorWindow` and `healedFrom` of `RegimeProofs`, on every
-valid run without a hash collision, when the FG timeout is at least three FG gaps. The facts about
+Healed safety, the final windows and healed ancestry, on every valid run without a hash collision, when the FG timeout is at least three FG gaps. The facts about
 the quorum rule are `QuorumFacts`; no proof counts the faulty validators. -/
 
 namespace Consensus.EpbsGoldilocks.Correct
@@ -69,7 +68,8 @@ theorem healthyReadPoint : AnyRule.HealthyReadPoint ep V where
       finalCrossedParent_of_run (unan rh a).supply (finalOpeningOrigin r g a _).supply
       (fun u dr => heal_after_reset_of_drained r g rh a u _ run.clean dr) (line rh a).supply
 
-private theorem runHealthy_of_facts {hn : 1 ≤ (pubOf E).n} (hv : rho.ExecutionValid)
+/-- The premises of the healthy proofs. -/
+theorem runHealthy_of_facts {hn : 1 ≤ (pubOf E).n} (hv : rho.ExecutionValid)
     (hc : ¬ rho.HashCollision) {g : Time} (h : HealthyFacts hn rho g) :
     RunHealthy (⟨E, rho⟩ : (epbsSystem ep V).Run) g := ⟨⟨hv, hc⟩, healthyFacts_iff_healthyFor.1 h⟩
 
@@ -79,19 +79,7 @@ private theorem prog_of_ledOn {cap : Capability} {X : ℕ+} {a b : Time}
   rw [epbsLeaders_progress]
   exact h
 
-/-- **Healthy liveness** (`RegimeProofs.healthyLive`): transactions reach every output from the heal
-point on. -/
-theorem healthyLive_of_facts (ht : 3 * ep.fgSlots ≤ ep.timeout) {hn : 1 ≤ (pubOf E).n}
-    (hv : rho.ExecutionValid) (hc : ¬ rho.HashCollision) {g : Time} (h : HealthyFacts hn rho g)
-    {cap : Capability} {out : Output} (hout : epbsSchema.output cap = some out) {X : ℕ+}
-    (hled : LedOn (epbsLeaders ep) (epbsAdvert ep) rho cap X (readyFrom (epbsAdvert ep) rho g)
-      rho.horizon) :
-    (reads rho).TxLive (delays rho (epbsAdvert ep).params.catchUp) out
-      (healFrom (epbsAdvert ep) rho cap X g) (delays rho ((epbsAdvert ep).params.latency cap X)) :=
-  txLive_of_runHealthy ht resetHealBudgetSupply healthyReadPoint localReadPoint
-    (runHealthy_of_facts hv hc h) hout (prog_of_ledOn hled)
-
-/-- **Healed safety** (`RegimeProofs.healedSafe`): ready readers are safe from the heal point on. -/
+/-- **Healed safety**: ready readers are safe from the heal point on. -/
 theorem healedSafe_of_facts (ht : 3 * ep.fgSlots ≤ ep.timeout) {hn : 1 ≤ (pubOf E).n}
     (hv : rho.ExecutionValid) (hc : ¬ rho.HashCollision) {g : Time} (h : HealthyFacts hn rho g)
     {cap : Capability} {out : Output} (hcap : cap ≠ .final)
@@ -107,7 +95,7 @@ theorem healedSafe_of_facts (ht : 3 * ep.fgSlots ≤ ep.timeout) {hn : 1 ≤ (pu
     (fun r g rh a u z hc hd => heal_after_reset_of_drained r g rh a u z hc hd)
     healthyReadPoint (runHealthy_of_facts hv hc h) hcap' (prog_of_ledOn hled)
 
-/-- **The final windows** (`RegimeProofs.anchorWindow`): four anchors after the heal point finalize
+/-- **The final windows**: four anchors after the heal point finalize
 the first one. -/
 theorem anchorWindow_of_facts (ht : 3 * ep.fgSlots ≤ ep.timeout) {hn : 1 ≤ (pubOf E).n}
     (hv : rho.ExecutionValid) (hc : ¬ rho.HashCollision) {g : Time} (h : HealthyFacts hn rho g)
@@ -116,7 +104,7 @@ theorem anchorWindow_of_facts (ht : 3 * ep.fgSlots ≤ ep.timeout) {hn : 1 ≤ (
     AnchorWindow (ep := ep) ⟨E, rho⟩ g X :=
   healthyReadPoint.finalized _ g X ht (runHealthy_of_facts hv hc h) (prog_of_ledOn hled)
 
-/-- **Healed ancestry** (`RegimeProofs.healedFrom`): from the heal point on, honest proposals extend
+/-- **Healed ancestry**: from the heal point on, honest proposals extend
 one another. -/
 theorem healedFrom_of_facts (ht : 3 * ep.fgSlots ≤ ep.timeout) {hn : 1 ≤ (pubOf E).n}
     (hv : rho.ExecutionValid) (hc : ¬ rho.HashCollision) {g : Time} (h : HealthyFacts hn rho g)

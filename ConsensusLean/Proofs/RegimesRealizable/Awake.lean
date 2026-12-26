@@ -36,6 +36,7 @@ structure AwakeRun {F : ProtocolFamily O} {E : Env V} (L : Leaders F) (K : Adver
   causal : rho.Causal
   relay : rho.relay = Model.eagerRelay E rho.faultyAt rho.submit
   eager : rho.log.EagerFrom rho.point 0
+  served : rho.TicksServed
   awake : ∀ v t, E.awake v t = true
   faulty : ∀ t, rho.faultyAt t = if κ ≤ t then X else ∅
   committee : ∀ a b, rho.point.CommitteeHealthyOn (committee L rho) K.params.βK a b
@@ -195,7 +196,7 @@ theorem exists_awakeRun_of {F : ProtocolFamily O} {L : Leaders F} {K : Advert}
   refine ⟨key, q, X, hXm, hq, fun κ H submit hH => ?_⟩
   let p := awakePoint E X κ H submit
   obtain ⟨hash, hinj⟩ := Countable.exists_injective_nat (protoOf F E).Item
-  obtain ⟨events, hv, he, hcau⟩ := Model.canonical_run_eager O F V E p.faultyAt p.faultyAt_mono H hH
+  obtain ⟨events, hv, he, hcau, hser⟩ := Model.canonical_run_eager O F V E p.faultyAt p.faultyAt_mono H hH
     key sel hadm submit hash 0
   let rho := Model.Run.mk (F := F) (E := E) p.faultyAt p.faultyAt_mono H events key sel
     submit (Model.eagerRelay E p.faultyAt submit) hash
@@ -226,7 +227,7 @@ theorem exists_awakeRun_of {F : ProtocolFamily O} {L : Leaders F} {K : Advert}
       change p.Ready _ (key (key.symm q)) _ ∧ p.HonestAt (key (key.symm q)) _
       rw [Equiv.apply_symm_apply]
       exact ⟨⟨honest _, fun u _ _ => haw _ _⟩, honest _⟩
-  refine ⟨rho, ⟨hv, hnc, hcau, rfl, he, haw, fun _ => rfl, fun a b => ?_, ⟨he.psync le_rfl hΔ,
+  refine ⟨rho, ⟨hv, hnc, hcau, rfl, he, hser rfl, haw, fun _ => rfl, fun a b => ?_, ⟨he.psync le_rfl hΔ,
     ?_, ?_⟩, fun T b₀ b₁ hT => ⟨hT, ⟨he.syncUntil (Model.Run.log_sendsFromZero rho hv) le_rfl hΔ
       b₀, he.psync ?_ hΔ⟩, ?_, fun δ _ _ => ?_⟩, led, fun t i a b => ?_⟩, rfl, rfl, rfl⟩
   · rw [hcom, hK.βK_eq]

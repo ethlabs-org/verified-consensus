@@ -375,6 +375,8 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadInclusion.Lin
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadInclusion.Majority
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadInclusion.Member
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadInclusion.NextVotes
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadInclusion.Offered
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadInclusion.Outside
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadInclusion.Paid
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadInclusion.Read
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadInclusion.Release
@@ -573,11 +575,11 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Transfer.SplitDomain
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Transfer.SplitReady
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.AnchorWindow
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.FinalMonotone
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.HealthyFacts
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.Nested
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.NonFraming
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.Proposes
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.Realizable
-public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.RegimeProofs
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Dynasty.Headline
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.JointRule.Headline
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Spec.CallLog
@@ -612,8 +614,8 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.ConfirmedFullAncesto
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Continuation.Main
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.Adequate
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.Final
+public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.FinalWindow
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.HealedSafe
-public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.HealthyLive
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.HealthyRows
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.Laws
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.Main
@@ -648,7 +650,6 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.RestoredSlot
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.RestoredWalkReady
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.RestoredWalkStamps
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.RestoredWalkTiming
-public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.SleepyLive
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.SleepySafe
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Dynasty.Main
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.FGProjection.AttestOrder

@@ -10,8 +10,11 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadInclusion.Finalized
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Reductions.Read
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RunAncestry
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.Genesis
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Ledger
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Proposal
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Net
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.AnchorWindow
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.Realizable
 import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.HealthyRows
 import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.OfflineRows
 import ConsensusLean.Lemmas.Blocks.Facts
@@ -145,7 +148,7 @@ theorem txLive_healthy {cap : Capability} (hcap : cap = .available ∨ cap = .st
     linarith [le_max_right t (healFrom (epbsAdvert ep) rho cap X g)]
   obtain ⟨s, hs, sleepy, svc⟩ := exists_start_of_healthy resetHealBudgetSupply ht run hcap hy.1
     hd' hh (by
-      rw [epbsLeaders_progress]
+      rw [Correct.epbsLeaders_progress]
       exact Blocks.PatternRecurrence.mono hled le_rfl (hd'.trans hh))
   refine txLive_of_goodSlots run.clean.1 sleepy svc ?_ (hr0.trans hr)
     (by rw [max_eq_left hr0]; exact hr) hgood x t d hx hd hh y hy
@@ -196,7 +199,7 @@ theorem final_payload (hled : LedOn (epbsLeaders ep) (epbsAdvert ep) rho .final 
   -- the start before `B`, and the votes for its payload
   obtain ⟨st, hs, sleepy, svc⟩ := exists_start_of_healthy (cap := .available) (X := X)
     resetHealBudgetSupply ht run (.inl rfl) hy.1 (by change heal ≤ d; linarith) hh (by
-      rw [epbsLeaders_progress]
+      rw [Correct.epbsLeaders_progress]
       exact led_available rho hled (by change heal + L ≤ rho.horizon; linarith))
   change 4 * E.ΔAC * (st.slot : Time) + 6 * E.ΔAC + 2 ≤ heal at hs
   have hsB : st.slot < B.slot := by
@@ -215,12 +218,12 @@ theorem final_payload (hled : LedOn (epbsLeaders ep) (epbsAdvert ep) rho .final 
     exact_mod_cast lt_of_mul_lt_mul_left hqs (by linarith : (0 : Time) ≤ 4 * E.ΔAC)
   obtain ⟨j, A, -, -, hA, rfl, -, -, -, hready, -, hread⟩ :=
     anchorWindow_iff.1 (healthyReadPoint.finalized _ g X ht run
-      (by rw [epbsLeaders_progress]; exact hled)) s hs0
+      (by rw [Correct.epbsLeaders_progress]; exact hled)) s hs0
       (by change heal < 4 * E.ΔAC * (s : Time); linarith)
       (by change 4 * E.ΔAC * ((s + 3 * ep.fgSlots : Nat) : Time) + E.ΔAC ≤ rho.horizon; linarith)
       hduty
   have hmono : 4 * E.ΔAC * (A.slot : Time) ≤ 4 * E.ΔAC * ((A.slot + 3 * ep.fgSlots : Nat) : Time) :=
-    mul_le_mul_of_nonneg_left (by push_cast; omega) (by linarith)
+    mul_le_mul_of_nonneg_left (by exact_mod_cast Nat.le_add_right _ _) (by linarith)
   have hBA := line.le_proposal sleepyReadInputs hA hslot hslot hready
     (by change 4 * E.ΔAC * (A.slot : Time) + E.ΔAC ≤ rho.horizon; linarith)
   obtain ⟨status, hon⟩ := hread d

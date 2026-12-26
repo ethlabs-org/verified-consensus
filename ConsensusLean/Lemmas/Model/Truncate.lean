@@ -1,6 +1,7 @@
 module
 public import ConsensusLean.Lemmas.Model.View
 public import ConsensusLean.Lemmas.Model.Accepted
+public import ConsensusLean.Lemmas.Model.Canonical.Unforgeable
 public import ConsensusLean.Milestones.SysOf
 
 public section
@@ -281,6 +282,18 @@ theorem truncate_prefix (hv : rho.ExecutionValid) (b : Time) :
     have hiy' : iy ≤ rho.events.length := by omega
     exact ⟨x, y, hxy, ⟨ox, ⟨vx, ix, hix', hvx, hox⟩, hx⟩,
       ⟨oy, ⟨vy, iy, hiy', hvy, hoy⟩, hy⟩, hh⟩
+
+/-- What a tick sends still arrives within the time of the tick. -/
+theorem truncate_ticksServed (hv : rho.ExecutionValid) (h : rho.TicksServed) (b : Time) :
+    (rho.truncate b).TicksServed := by
+  obtain ⟨ys, hs, hys⟩ := rho.truncate_split hv.sorted b
+  rw [ticksServed_iff] at h ⊢
+  intro i v t hi o ho w hw ha
+  have hil := (List.getElem?_eq_some_iff.mp hi).1
+  have htb : t ≤ b := (mem_truncate_events.1 (List.mem_of_getElem? hi)).2
+  rw [truncate_getElem? hs hil] at hi
+  rw [truncate_releasesAt hs hil] at ho
+  exact (truncate_receives_iff hs hys htb).2 (h i v t hi o ho w hw ha)
 
 /-- Before a time after the horizon of the truncation, an eager log stays eager. -/
 theorem truncate_eagerFrom (hv : rho.ExecutionValid) {b g : Time} (hb : b ≤ rho.horizon)

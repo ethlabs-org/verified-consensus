@@ -124,7 +124,7 @@ theorem ownEnvelope_held (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSystem 
     change eraseBlock E = B at hE
     rw [← hE]; exact eraseBlock_idem E
   rw [heB] at hheld
-  exact ⟨ownEnvelope B, ⟨hown.symm, rfl, rfl, rfl⟩, hheld hky.symm⟩
+  exact ⟨paidEnvelope B, ⟨rfl, rfl, rfl, rfl⟩, hheld⟩
 
 /-- **An honest proposer that builds its own payload sends the envelope by the start of the
 slot.** -/
