@@ -392,15 +392,14 @@ private theorem rise_signs {g z : Time} (hrun : RunHealthy r g) (hnet : NetServi
   · have := hMn ht
     omega
 
-/-- **The bounded reset from progress through heal, and its drain budget.**
-`AnyRule.ResetHealBudgetSupply` from two premises: the conclusion of
-`acHealing_report_follow_of_window_warm` (`hrf`), and for every healthy run
-network service and no honest restart later than `max g 0`, both through any `z ≤ r.2.horizon`,
-and catch-up (`hservice`). On a healthy run with nonfinal progress through heal, an honest
-signature above the snapshot height, hence a reset strictly after the snapshot, occurs within the
-reset coefficient (stock `HealingEdges.lean:exists_reset_within`,
-`PreparationReset.lean:204–220`). -/
-theorem resetHealBudgetSupply_of_rise
+section Bounded
+
+/-! The two premises of the bounded reset: the conclusion of
+`acHealing_report_follow_of_window_warm` (`hrf`), and for every healthy run network service and no
+honest restart later than `max g 0`, both through any `z ≤ r.2.horizon`, and catch-up
+(`hservice`). -/
+
+variable
     (hrf : ∀ (r : (epbsSystem ep V).Run) g b, RunHealthy r g → NetService r g b →
       CatchRun r g (2 * r.1.ΔAC) → b ≤ r.2.horizon → ∀ s₀ N M top J,
       FrameWindow r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J →
@@ -420,10 +419,27 @@ theorem resetHealBudgetSupply_of_rise
     (hservice : ∀ (r : (epbsSystem ep V).Run) g z, RunHealthy r g → z ≤ r.2.horizon →
       NetService r g z ∧ CatchRun r g (2 * r.1.ΔAC) ∧
         ∀ y i, r.2.point.HonestAt y (evtTime r i) → RestartAt r y i → evtTime r i ≤ z →
-          evtTime r i ≤ max g 0) :
-    AnyRule.ResetHealBudgetSupply ep V :=
-  resetHealBudgetSupply_of_observed_reset (hservice := hservice) <| by
-  intro r g rh cap X hc h3fg hrun hbd S K heal hp hzh
+          evtTime r i ≤ max g 0)
+include hrf hservice
+
+/-- **The bounded reset.** If nonfinal progress lasts from the ready point to the reset bound, an
+honest signature above the snapshot height, hence a reset strictly after the snapshot, occurs within
+the reset coefficient (stock `HealingEdges.lean:exists_reset_within`,
+`PreparationReset.lean:204–220`). The progress may start earlier and last longer. -/
+theorem exists_reset_of_rise {g : Time} {rh : Nat} {cap : Capability} {X : ℕ+}
+    (hc : cap = .available ∨ cap = .stable) (h3fg : 3 * ep.fgSlots ≤ ep.timeout)
+    (hrun : RunHealthy r g) (hbd : ResetBound r g rh r.2.horizon) {ready stop : Time}
+    (hp : (epbsSystem ep V).prog (epbsProgress ep V) (epbsContract ep) cap X ready stop r)
+    (hle : ready ≤ (epbsSystem ep V).ready (epbsContract ep) g r)
+    (hTs : (epbsSystem ep V).ready (epbsContract ep) g r +
+      (resetCoeff ep X : Time) * r.1.ΔAC ≤ stop)
+    (hTz : (epbsSystem ep V).ready (epbsContract ep) g r +
+      (resetCoeff ep X : Time) * r.1.ΔAC ≤ r.2.horizon) :
+    ∃ a, IsResetAt r g rh a ∧ resetCut r g < a ∧
+      a ≤ (epbsSystem ep V).ready (epbsContract ep) g r +
+        (resetCoeff ep X : Time) * r.1.ΔAC := by
+  let S := epbsSystem ep V
+  let K := epbsContract ep
   have hclean := hrun.1
   have hv := hclean.1
   have laws := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv
@@ -431,20 +447,9 @@ theorem resetHealBudgetSupply_of_rise
   have hΔ1 : (1 : Time) ≤ r.1.ΔAC := hΔ
   have hfg2 := ep.two_le_fgSlots
   have hready : S.ready K g r = max g 0 + 19 * r.1.ΔAC + 1 := rfl
-  have hheal : heal = max g 0 + ((epbsContract ep).params.heal cap X : Time) * r.1.ΔAC := rfl
-  have hfit : ((19 + (resetCoeff ep X + 8 * ep.k + 4 * (X : Nat) + 34) + 3 : Nat) : Time) ≤
-      ((epbsContract ep).params.heal cap X : Time) := by
-    exact_mod_cast resetCoeff_fits ep X cap h3fg
-  push_cast at hfit
-  have hk0 : (0 : Time) ≤ (ep.k : Time) * r.1.ΔAC := mul_nonneg (Nat.cast_nonneg _) hΔ.le
-  have hX0 : (0 : Time) ≤ ((X : Nat) : Time) * r.1.ΔAC := mul_nonneg (Nat.cast_nonneg _) hΔ.le
   have hR0 : (0 : Time) ≤ (resetCoeff ep X : Time) * r.1.ΔAC :=
     mul_nonneg (Nat.cast_nonneg _) hΔ.le
-  have hTh : S.ready K g r + (resetCoeff ep X : Time) * r.1.ΔAC ≤ heal := by
-    rw [hready, hheal]
-    nlinarith only [mul_le_mul_of_nonneg_right hfit hΔ.le, hk0, hX0, hΔ1]
   set T := S.ready K g r + (resetCoeff ep X : Time) * r.1.ΔAC with hT
-  have hTz : T ≤ r.2.horizon := hTh.trans hzh
   obtain ⟨hnet, hcatch, hrest⟩ := hservice r g T hrun hTz
   obtain ⟨hcut, hcut2⟩ := resetCut_bounds (r := r) g
   have hczT : resetCut r g ≤ T := by linarith only [hcut2, hready, hR0, hΔ]
@@ -527,15 +532,36 @@ theorem resetHealBudgetSupply_of_rise
     (by linarith only [ha, hready, hΔ])
     (by
       have hr0 : 0 ≤ S.ready K g r := by linarith only [hready, le_max_right g 0, hΔ]
-      rw [max_eq_left hr0]
-      linarith only [ha, hΔ])
-    (by linarith only [hhiT, hTh])
+      exact max_le (by linarith only [hle, ha, hΔ]) (by linarith only [hr0, ha, hΔ]))
+    (hhiT.le.trans hTs)
     hhiT.le (n := nr key) (H := base) hs₀a.1.le hbud
     (by intro ht; simp only [nr]; split_ifs <;> omega)
     (by intro ht; simp only [nr]; split_ifs <;> omega)
   have hjT : evtTime r j ≤ T := hj.trans hhiT.le
   exact ⟨y, j, att, fun hf => hy (r.2.faultyAt_mono (max_le hczh (hjT.trans hTz)) hf), hs, hlt,
     hjT⟩
+
+/-- **The bounded reset and its drain budget**: `AnyRule.ResetHealBudgetSupply`, from progress
+through heal. -/
+theorem resetHealBudgetSupply_of_rise : AnyRule.ResetHealBudgetSupply ep V :=
+  resetHealBudgetSupply_of_observed_reset (hservice := hservice) <| by
+  intro r g rh cap X hc h3fg hrun hbd S K heal hp hzh
+  have hΔ : 0 < r.1.ΔAC := r.1.ΔAC_pos
+  have hfit : ((19 + (resetCoeff ep X + 8 * ep.k + 4 * (X : Nat) + 34) + 3 : Nat) : Time) ≤
+      ((epbsContract ep).params.heal cap X : Time) := by
+    exact_mod_cast resetCoeff_fits ep X cap h3fg
+  push_cast at hfit
+  have hΔ1 : (1 : Time) ≤ r.1.ΔAC := hΔ
+  have hk0 : (0 : Time) ≤ (ep.k : Time) * r.1.ΔAC := mul_nonneg (Nat.cast_nonneg _) hΔ.le
+  have hX0 : (0 : Time) ≤ ((X : Nat) : Time) * r.1.ΔAC := mul_nonneg (Nat.cast_nonneg _) hΔ.le
+  have hready : S.ready K g r = max g 0 + 19 * r.1.ΔAC + 1 := rfl
+  have hheal : heal = max g 0 + ((epbsContract ep).params.heal cap X : Time) * r.1.ΔAC := rfl
+  have hTh : S.ready K g r + (resetCoeff ep X : Time) * r.1.ΔAC ≤ heal := by
+    rw [hready, hheal]
+    nlinarith only [mul_le_mul_of_nonneg_right hfit hΔ.le, hk0, hX0, hΔ1]
+  exact exists_reset_of_rise hrf hservice hc h3fg hrun hbd hp le_rfl hTh (hTh.trans hzh)
+
+end Bounded
 
 end Consensus.EpbsGoldilocks
 
