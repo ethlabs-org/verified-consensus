@@ -36,7 +36,7 @@ theorem sleepyNumbers (S : Setup) (A : HealthyAssumptions S) : SleepyNumbers S (
   catchUp := rfl
   ahead := rfl
   committeeAhead := rfl
-  η := by change _ ≤ 12 * S.k + 7; omega
+  η := le_rfl
   lag := rfl
   budget := rfl
   recovery := rfl
@@ -48,7 +48,7 @@ theorem sleepyNumbers_every (S : Setup) :
   catchUp := rfl
   ahead := rfl
   committeeAhead := rfl
-  η := by change _ ≤ 12 * S.k + 7; omega
+  η := le_rfl
   lag := rfl
   budget := rfl
   recovery := rfl

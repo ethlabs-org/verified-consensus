@@ -60,7 +60,7 @@ theorem healthyContract_params_eq {S : Setup} (A : HealthyAssumptions S)
     (healthyContract A C).params =
       { Params.standard C.catchUp (4 * S.k + 6)
         (4 * S.k - 5) (fun cap X => C.heal cap X.1) (fun cap X => C.latency cap X.1) with
-        η := 12 * S.k + 7, recovery := 9,
+        η := 8 * S.k + 6, recovery := 9,
         slowDelay := A.fgDelay, ahead := 5, committeeAhead := 5 } := by rfl
 
 theorem healthyCoefficients_catchUp (S : Setup) (A : HealthyAssumptions S) :

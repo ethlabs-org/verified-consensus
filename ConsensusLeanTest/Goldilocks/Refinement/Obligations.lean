@@ -21,8 +21,8 @@ Labelled by kind (CONTRIBUTING "Statements"):
   (`assumptions_empty_of_deep_166`).
 * (b) The coefficients at those setups (phase 2, `Δp = Δe`): `contract_catchUp` is `19`
   (`catchUp_small`, `catchUp_large`); the outage look-back
-  `12k + 7` is the proof window `budget + 2·lag` and covers catch-up + 1 at every `k`
-  (`eta_covers_window`, `eta_k_two_five`); lag `4k + 6`, recovery `9`, budget `4k − 5`
+  `8k + 6` covers catch-up + 1 at every `k`
+  (`eta_covers_catchUp`, `eta_k_two_five`); lag `4k + 6`, recovery `9`, budget `4k − 5`
   (`outage_lag_recovery_budget`); heal `catchUp + M_f` on the rise-round route, `367` at
   `k = 2, δt = 6, X = 1` (`heal_val`).
   `contract_latency` takes its documented value (`4X + 6`, `4(X + 3c) + 1`) at each capability,
@@ -202,36 +202,32 @@ theorem catchUp_small : (contract_catchUp setupSmall assumptionsSmall : Nat) = 1
 theorem catchUp_large : (contract_catchUp setupLarge assumptionsLarge : Nat) = 19 :=
   rfl
 
-/-- (b) The outage look-back `η = 12k + 7` is exactly the proof window `budget + 2·lag`
-(`(4k − 5) + 2(4k + 6)`), and it covers the readers' catch-up `19`, so the outage catch-up
+/-- (b) The outage look-back `η = 8k + 6` covers the readers' catch-up `19`, so the outage catch-up
 `max cDur (η·Δ − 1)` is `η·Δ − 1` at every `k` and every `Δ ≥ 1`. -/
-theorem eta_covers_window (S : Setup) (A : ContractAssumptions S) :
-    (K S A).params.η = (K S A).params.budget + 2 * (K S A).params.lag ∧
-      (contract_catchUp S A : Nat) + 1 ≤ (K S A).params.η ∧
+theorem eta_covers_catchUp (S : Setup) (A : ContractAssumptions S) :
+    (contract_catchUp S A : Nat) + 1 ≤ (K S A).params.η ∧
       ∀ Δ : Time, 1 ≤ Δ →
         max (((K S A).params.catchUp : Time) * Δ) (((K S A).params.η : Time) * Δ - 1) =
           ((K S A).params.η : Time) * Δ - 1 := by
   have hk := S.two_le_k
-  have hη : ((K S A).params.η : Time) = 12 * (S.k : Int) + 7 := by
-    change ((12 * S.k + 7 : Nat) : Int) = _; push_cast; ring
+  have hη : ((K S A).params.η : Time) = 8 * (S.k : Int) + 6 := by
+    change ((8 * S.k + 6 : Nat) : Int) = _; push_cast; ring
   have hc : ((K S A).params.catchUp : Time) = 19 := by
     change ((contract_catchUp S A : Nat) : Int) = 19
     rfl
   have hk2 : (2 : Int) ≤ S.k := by exact_mod_cast hk
-  refine ⟨?_, ?_, fun Δ hΔ => max_eq_right ?_⟩
-  · change 12 * S.k + 7 = (4 * S.k - 5) + 2 * (4 * S.k + 6)
-    omega
-  · change 19 + 1 ≤ 12 * S.k + 7
+  refine ⟨?_, fun Δ hΔ => max_eq_right ?_⟩
+  · change 19 + 1 ≤ 8 * S.k + 6
     omega
   · rw [hη, hc]
     have : (0 : Time) ≤ ((S.k : Int) - 2) * Δ := mul_nonneg (by linarith) (by linarith)
     linarith
 
-/-- (b) The outage look-back `12k + 7` at `k = 2` and `k = 5`. -/
+/-- (b) The outage look-back `8k + 6` at `k = 2` and `k = 5`. -/
 theorem eta_k_two_five (S : Setup) (A : ContractAssumptions S) :
-    (S.k = 2 → (K S A).params.η = 31) ∧ (S.k = 5 → (K S A).params.η = 67) := by
+    (S.k = 2 → (K S A).params.η = 22) ∧ (S.k = 5 → (K S A).params.η = 46) := by
   refine ⟨fun hk => ?_, fun hk => ?_⟩ <;>
-    · change 12 * S.k + 7 = _
+    · change 8 * S.k + 6 = _
       rw [hk]
 
 /-- (b) The arming lag and recovery delay: lag `4k + 6` (`14` at `k = 2`), recovery `9`,
@@ -324,10 +320,10 @@ theorem fgSlots_two (X : ℕ+) :
   ⟨rfl, assumptionsSmall.healthy.six_le_δt, rfl, rfl,
     rfl, rfl⟩
 
-/-- (b) The outage contract's look-back `12k + 7` and budget `4k − 5`: at `k = 2`, `η = 31` and
+/-- (b) The outage contract's look-back `8k + 6` and budget `4k − 5`: at `k = 2`, `η = 22` and
 `budget = 3`. -/
 theorem outage_eta_budget :
-    (K setupSmall assumptionsSmall).params.η = 31 ∧
+    (K setupSmall assumptionsSmall).params.η = 22 ∧
       (K setupSmall assumptionsSmall).params.budget = 3 := ⟨rfl, rfl⟩
 
 /-- The assumptions at `setupRow` with FG gap `3` (`9 ≤ 30`). -/

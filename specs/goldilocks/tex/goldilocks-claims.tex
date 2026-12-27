@@ -2281,7 +2281,7 @@ Latency, available and stable & $4X+6$\\
 Latency, final & $4(X+3c')+1$\\
 Arming lag & $4k+6$\\
 Outage budget; recovery delay & $4k-5$; $9$\\
-Outage look-back $\eta$ & $12k+7$\\
+Outage look-back $\eta$ & $8k+6$\\
 Outage participation catch-up (duration) & $\max(19\Delta,\eta\Delta-1)$\\
 Population and committee look-aheads & $5$; $5$\\
 \hline
@@ -2296,8 +2296,9 @@ Outage participation is $\eta$-sleepy throughout the run, with the separate
 catch-up above; readers retain catch-up $19\Delta$. At each observation time~$t$,
 the committee inequality holds for every nonempty committee selected at
 $\max(0,t-\delta)$ for $0\leq\delta\leq\eta\Delta$, with faults charged at
-$\min(t+5\Delta,\mathrm{horizon})$. The look-back covers the proof window:
-$(4k-5)+2(4k+6)=12k+7$. Readiness uses the closed interval beginning at
+$\min(t+5\Delta,\mathrm{horizon})$. The look-back is the length of the proof window:
+with $j_0$ the last slot with $t_{j_0}+2\Delta\leq b_0$, the window runs from
+$t_{j_0-k}$ to $t_{j_0+k}+6\Delta$. Readiness uses the closed interval beginning at
 $\max(0,t-c_{\mathrm{out}}-1)$, so the separate catch-up covers that whole
 look-back without requiring every honest participant to remain awake.
 
@@ -2371,7 +2372,7 @@ requires being honest at~$d$.
   $T+(4k+6)\Delta\leq b_0\leq b_1\leq b_0+(4k-5)\Delta$; synchrony for
   deadlines up to~$b_0$ and partial synchrony with GST~$b_1$ (no delivery
   bound inside $[b_0,b_1)$); and, with the look-back duration
-  $\eta\Delta=(12k+7)\Delta$ and participation catch-up
+  $\eta\Delta=(8k+6)\Delta$ and participation catch-up
   $\max(C,\eta\Delta-1)$, at every $t\in[0,\mathit{horizon}]$ the validators
   ready at~$t$ with that catch-up are a strict majority of the union of
   themselves, the validators honest at~$d$ and awake at some time of

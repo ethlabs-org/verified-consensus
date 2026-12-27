@@ -227,7 +227,7 @@ is 4 delays.
 | `slowDelay` | `4·fgSlots − 6` | the same | weaker assumption |
 | outage `lag` | `4k + 6` | the same | stronger assumption |
 | outage `budget` | `4k − 5` | the same | longer outages are covered |
-| outage look-back `η` | `12k + 7` | the same | stronger assumption |
+| outage look-back `η` | `8k + 6` | the same | stronger assumption |
 | outage `recovery` | 9 | 9 | weaker guarantee |
 | `heal`, all ledgers | `40k + 28δ_t + 44X + 75 + 5G` | `40k + 28·timeout + 44X + 75` | weaker guarantee |
 | `latency`, available and stable | `4X + 6` | the same | weaker guarantee |

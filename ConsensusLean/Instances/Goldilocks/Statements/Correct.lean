@@ -67,7 +67,7 @@ def finalSlotsOf (fgSlots releaseGap signGap : Nat) : Nat :=
 (`4ΔAC` each): in the healthy regime FG attestations arrive within `fgDelay` message delays, the
 paper's `c_F ≤ fgSlots`; the timeout covers the final pattern's window (`finalWindow`), signing wait
 included. The final pattern is determined by these, not chosen by a caller; outer gaps never enter
-the timeout bound. The outage look-back is fixed at `η = 12k + 7`, independently of these timing
+the timeout bound. The outage look-back is fixed at `η = 8k + 6`, independently of these timing
 assumptions. -/
 structure ContractAssumptions (S : Setup) where
   fgSlots : Nat
@@ -182,9 +182,10 @@ numbers are `contract_catchUp`, `contract_heal` and `contract_latency`, and the 
 Outage numbers (slot `4ΔAC`; slow arming only):
 * arming lag `4k + 6`: the label before the outage label (`k + 1½` slots before `b₀`) is fully
   armed by `b₀`;
-* look-back `η = 12k + 7`: the proof window
-  `[b₀ − (4k+6)ΔAC, b₁ + (4k+6)ΔAC]` has length at most
-  `(budget + 2(4k+6))ΔAC = (12k+7)ΔAC`;
+* look-back `η = 8k + 6`: the length of the proof window. With `j₀` the outage label, the last slot
+  whose honest votes all arrive before the outage (`t_{j₀} + 2ΔAC ≤ b₀`), it runs from the start of
+  slot `j₀ − k` to `6ΔAC` after the start of slot `j₀ + k`, the last slot that can vote by a lock of
+  `j₀`;
 * outage participation catch-up `max (catchUp·ΔAC) (η·ΔAC − 1)`: readiness covers the whole
   look-back, since `Ready c` requires `c + 1` awake time units. Readers keep `catchUp·ΔAC`;
 * recovery delay `9`: enough for the restored votes of the locked validators to bring
@@ -208,7 +209,7 @@ def goldilocksAdvert {S : Setup} (A : ContractAssumptions S) : Advert where
   params := { Params.standard (catchUp := contract_catchUp S A) (lag := 4 * S.k + 6)
       (budget := 4 * S.k - 5) (heal := fun cap X => contract_heal S A cap X.1)
       (latency := fun cap X => contract_latency S A cap X.1) with
-    η := 12 * S.k + 7
+    η := 8 * S.k + 6
     recovery := 9
     slowDelay := A.fgDelay
     ahead := 5
@@ -229,7 +230,7 @@ def goldilocksSleepyAdvert (S : Setup) : Advert where
   idx_nonempty := inferInstance
   params := { Params.standard (Idx := ℕ+) 19 (4 * S.k + 6) (4 * S.k - 5) (fun _ _ => 0)
       (fun _ X => 4 * (X : Nat) + 6) with
-    η := 12 * S.k + 7, recovery := 9, ahead := 5, committeeAhead := 5 }
+    η := 8 * S.k + 6, recovery := 9, ahead := 5, committeeAhead := 5 }
   progress := fun _ X => { pattern := Pattern.single, gap := X, hold := 1 }
 
 /-- **Goldilocks is correct.** It provides all three ledgers (available and stable are one output),

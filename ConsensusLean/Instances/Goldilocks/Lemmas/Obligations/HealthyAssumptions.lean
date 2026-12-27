@@ -145,7 +145,7 @@ abbrev healthyAdvert {S : Setup} (A : HealthyAssumptions S) : Advert where
   params := { Params.standard (catchUp := healthyCatchUp S A) (lag := 4 * S.k + 6)
       (budget := 4 * S.k - 5) (heal := fun cap X => healthyHeal S A cap X.1)
       (latency := fun cap X => healthyLatency S A cap X.1) with
-    η := 12 * S.k + 7
+    η := 8 * S.k + 6
     recovery := 9
     slowDelay := A.fgDelay
     ahead := 5
@@ -163,7 +163,7 @@ abbrev healthyContract {S : Setup} (A : HealthyAssumptions S) (C : ContractCoeff
   params := { Params.standard (catchUp := C.catchUp) (lag := 4 * S.k + 6)
       (budget := 4 * S.k - 5) (heal := fun cap X => C.heal cap X.1)
       (latency := fun cap X => C.latency cap X.1) with
-    η := 12 * S.k + 7
+    η := 8 * S.k + 6
     recovery := 9
     slowDelay := A.fgDelay
     ahead := 5

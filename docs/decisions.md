@@ -372,13 +372,13 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
     so both get stronger; `Admissible` does not bound the heal, and the generic realizability witnesses give
     `SafeActive` from every start, so realizability is unaffected.
   - arming lag `4k + 6`: the label before the outage label (`k + 1½` slots before `b₀`) is fully armed by `b₀`.
-  - look-back `η = 12k + 7`: it covers the proof window, which starts at `t_{j₀ − k}` (the formation window of
+  - look-back `η = 8k + 6`: the length of the proof window, which starts at `t_{j₀ − k}` (the formation window of
     the arming lock) and ends at `t_{j₀ + k} + 6ΔAC`, the update of the last label whose votes can use the lock of
-    `j₀`. The window is `(8k + 6)ΔAC` long; the horizon only shortens it. The proofs use `8k + 6`
-    (`outage_window_numbers`), and a longer look-back asks for more (`EnvPoint.SleepyIn.lookBack_mono`).
+    `j₀` (`outage_window_numbers`); the horizon only shortens it. A longer look-back asks for more
+    (`EnvPoint.SleepyIn.lookBack_mono`).
   - outage participation catch-up `max cDur (η·ΔAC − 1)`: `Ready c` requires awake time throughout
     `[max 0 (t − c − 1), t]`, so readiness covers the full look-back. The `1` is one time unit, not one delay.
-    At the endpoint this catch-up is `(12k + 7)ΔAC − 1`, while readers and the other regimes keep `19ΔAC`.
+    At the endpoint this catch-up is `(8k + 6)ΔAC − 1`, while readers and the other regimes keep `19ΔAC`.
   - recovery delay `9`: enough for the restored votes of the locked validators to bring the confirmed read back
     above the record.
   - outage budget `4k − 5`: the bound of the obligations proof. The lock window keeps an unpolluted label for gaps
@@ -442,7 +442,7 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   somewhere in the look-back but not ready count against its participation bound. This supplies a continuously
   awake support set without requiring every honest participant to stay awake. `CorrectProtocol.persists` still
   protects every reader ready with `cDur` from `b₁ + recovery·Δ` (`ProtectedReadyFrom`).
-- **The Goldilocks outage regime uses `η = 12k + 7` and `θ = ½`.** The look-back covers the proof window and
+- **The Goldilocks outage regime uses `η = 8k + 6` and `θ = ½`.** The look-back covers the proof window and
   the participation catch-up makes its ready validators awake throughout that window (§"Contract numbers").
   Both look-aheads are `5`, so the population and committee inequalities use one retained view. At `η = 0`,
   the generic participation clauses reduce to plain sleepy with `cDur`; `Params.standard` keeps that default.

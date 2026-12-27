@@ -4,7 +4,6 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.ReadP
 public import ConsensusLean.ProtocolBlocks.Lemmas.Outage.Window
 import ConsensusLean.ProtocolBlocks.Lemmas.Outage.GateSlot
 import ConsensusLean.Lemmas.Problem.Facts.Regimes
-import ConsensusLean.Lemmas.Problem.LookBack
 import ConsensusLean.Lemmas.Tactic.Linarith
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Spec.CallLog
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Outcome.CallReplay
@@ -411,24 +410,24 @@ private theorem outage_opponents_lt_at (h : OutagePolicy r T b₀ b₁) (s : Nat
     linarith
   have hsel : max 0 (z - (z - u)) = u := by rw [sub_sub_cancel, max_eq_right hu]
   have hne' : ((r.2.sel (.c1 s)).map r.2.key.toEmbedding).Nonempty := hne.map
-  have hη_le : η ≤ (((epbsContract ep).params.η : Nat) : Time) * r.1.ΔAC := by
-    change (8 * (ep.k : Time) + 6) * Δ ≤ ((12 * ep.k + 7 : Nat) : Time) * Δ
-    exact mul_le_mul_of_nonneg_right (by push_cast; linarith [Int.natCast_nonneg ep.k]) hΔ.le
-  have hc0 : 0 ≤ c := (mul_nonneg (Int.natCast_nonneg _) hΔ.le).trans (le_max_left _ _)
-  have hcount := (h.2.2.2 (z - u) (sub_nonneg.mpr huz) (hδ.trans hη_le)).lookBack_mono
-    (η' := η) (c' := c) (show (0 : ℚ) ≤ 1 / 2 by norm_num) le_rfl hη hη_le hc0
-    (max_le_max_left _ (sub_le_sub_right hη_le 1))
+  have hη_eq : (((epbsContract ep).params.η : Nat) : Time) * r.1.ΔAC = η := by
+    change ((8 * ep.k + 6 : Nat) : Time) * Δ = η
+    push_cast
+    rfl
+  have hcount := h.2.2.2 (z - u) (sub_nonneg.mpr huz) (hη_eq.symm ▸ hδ)
   have hcount' := hcount z (hu.trans huz) hz (by
     change ((epbsProgress ep V).toExternal.selected r.1 (r.2.key, r.2.sel)
       (max 0 (z - (z - u)))).Nonempty
     rw [hsel]
     exact selected.symm ▸ hne')
+  change (if η ≤ 0 then _ else _) at hcount'
   dsimp only at hcount'
   have hK : (epbsProgress ep V).toExternal.selected ((epbsSystem ep V).pt r).env
       ((epbsProgress ep V).toExternal.ext r) u = _ := selected
   rw [ite_eq_right hη.not_ge, hsel, hK] at hcount'
   change ((epbsContract ep).params.θ * _ < _) at hcount'
-  rw [show (epbsContract ep).params.θ = 1 / 2 from rfl] at hcount'
+  have hη_eq' : ((epbsContract ep).params.η : Time) * ((epbsSystem ep V).pt r).env.ΔAC = η := hη_eq
+  rw [show (epbsContract ep).params.θ = 1 / 2 from rfl, hη_eq'] at hcount'
   exact EnvPoint.opponents_inter_lt_of_retain _ (show z ≤ r.2.point.lookAhead (5 * Δ) z from
     le_min (le_add_of_nonneg_right (by positivity)) hz) hcount'
 
