@@ -466,7 +466,7 @@ private theorem pending_below (hc : Clean S rho on) {y : Fin (Fintype.card V)}
 
 /-! ### The rules -/
 
-omit [DecidableEq V] [Ordered S rho hn] in
+omit [Ordered S rho hn] in
 private theorem vote_final {a : FG.Att (Fintype.card V)} {h : Nat} {F : Name S rho hn} :
     (voteOf S rho hn a).final = some (h, F) ↔ a.fin = some (h, F.root) := by
   unfold voteOf

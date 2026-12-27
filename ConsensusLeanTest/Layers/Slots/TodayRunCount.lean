@@ -866,7 +866,7 @@ theorem locks_count (hs : Sees S rho hn n.fg.toFrame m.known)
       C ∈ n.fg.toFrame.tree := fun C h => (AC.deepest_mem h).1.1
   have hres : ∀ i : Nat, (4 * j + 6 - 2) / 4 ≤ i + S.k →
       (if i = j then resultOf n j else if j < i + S.k then Node.LockState.results m.locks i
-        else none) = (A'.saved i).map (Name.mk (S := S) (rho := rho) (hn := hn)) := by
+        else none) = (A'.saved i).map (Name.mk (x := reading S rho hn)) := by
     intro i hi
     by_cases hij : i = j
     · subst hij

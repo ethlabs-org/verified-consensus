@@ -8,7 +8,6 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Run
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Schedule
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Trace
 import ConsensusLean.Lemmas.Tactic.Linarith
-import ConsensusLean.ProtocolBlocks.Lemmas.Common.Order
 import ConsensusLean.ProtocolBlocks.Lemmas.Compose.Run.Groups
 import ConsensusLean.ProtocolBlocks.Lemmas.Compose.Run.Handlers
 import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Invariants
@@ -118,11 +117,6 @@ private theorem accept_eq (hr : st.Reachable acp₀) (h : st.onBlock B = some st
   rw [e] at key ⊢
   exact key
 
-private theorem hj_lt (hr : st.Reachable acp₀) : st.hj < st.hmax := by
-  obtain ⟨-, -, -, ⟨A, hA, -, hj⟩, hmax, -⟩ := cache_invariants _ _ _ _ hr
-  obtain ⟨-, -, h, -⟩ := FG.chain_invariants _ _ _ (held_certified hr hA).1
-  exact hj ▸ h.trans_le (hmax A hA)
-
 private theorem J_root (hr : st.Reachable acp₀) (h0 : st.hj = 0) : st.J.root = P.genesisRoot := by
   obtain ⟨-, -, -, ⟨A, hA, hJ, hj⟩, -⟩ := cache_invariants _ _ _ _ hr
   exact hJ.symm.trans
@@ -137,113 +131,27 @@ variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V} {S : Setup}
 
 section Names
 
-variable [Ordered S rho hn] {st : Store (params (E := E) S hn).toParams (AC.Payload _)}
-
-/-- The names of the blocks of a store say what the store does. -/
-private structure Named (S : Setup) (rho : Run (compiled (goldilocks S)) E)
-    (hn : 1 ≤ Fintype.card V) [Ordered S rho hn]
-    (st : Store (params (E := E) S hn).toParams (AC.Payload _)) : Prop where
-  reachable : st.Reachable (goldilocksNode (params (E := E) S hn)).genesisPayload
-  below : ∀ B ∈ st.tree, ∀ a : Name S rho hn, a ≤ ⟨B.root⟩ ↔
-    ∃ A ∈ st.tree, A.root = a.root ∧ st.Anc A B
-  chain : ∀ A ∈ st.tree, chain S rho hn ⟨A.root⟩ = st.σ A.root
-
-private theorem named (hc : Clean S rho on) {y : Fin (Fintype.card V)} {i : Nat} {t : Time}
-    (h0 : 0 ≤ t) (h1 : ∀ k < i, (simTraceAt S rho hn).time k ≤ t)
-    (h2 : y ∈ honestKeysAt S rho t) : Named S rho hn ((simTraceAt S rho hn).state y i).fg :=
-  ⟨reachable hc h0 h1 h2, fun _ hB _ => below_iff hc h0 h1 h2 hB,
-    fun _ hA => chain_eq hc h0 h1 h2 hA⟩
-
-private theorem Named.inj (h : Named S rho hn st) {A B : Blk (params (E := E) S hn)}
-    (hA : A ∈ st.tree) (hB : B ∈ st.tree) (e : A.root = B.root) : A = B :=
-  (accepted_tree _ _ _ _ h.reachable).2.1.1 hA hB e
-
-private theorem Named.le (h : Named S rho hn st) {A B : Blk (params (E := E) S hn)}
-    (hA : A ∈ st.tree) (hB : B ∈ st.tree) :
-    (⟨A.root⟩ : Name S rho hn) ≤ ⟨B.root⟩ ↔ st.Anc A B := by
-  refine (h.below B hB _).trans ⟨?_, fun hAB => ⟨A, hA, rfl, hAB⟩⟩
-  rintro ⟨A', hA', e, hAB⟩
-  exact h.inj hA' hA e ▸ hAB
-
-private theorem Named.height (h : Named S rho hn st) {A : Blk (params (E := E) S hn)}
-    (hA : A ∈ st.tree) : (text S rho hn).record.height ⟨A.root⟩ = (st.σ A.root).h := by
-  change (TodayRun.chain S rho hn _).h = _
-  rw [h.chain A hA]
+variable {st : Store (params (E := E) S hn).toParams (AC.Payload _)}
 
 /-- Only genesis is below genesis. -/
-private theorem Named.genesis (h : Named S rho hn st) {A B : Blk (params (E := E) S hn)}
+private theorem genesis (h : (reading S rho hn).IsStore st) {A B : Blk (params (E := E) S hn)}
     (hA : A ∈ st.tree) (hB : B ∈ st.tree) (e : B.root = S.genesisRoot) (hAB : st.Anc A B) :
     A = B := by
-  obtain ⟨-, ht, hg, hall⟩ := accepted_tree _ _ _ _ h.reachable
-  obtain rfl := h.inj hB hg e
-  exact Anc.antisymm ht hAB (hall A hA)
-
-/-- The justified pair of a store, in names. -/
-private noncomputable abbrev pairOf (S : Setup) (rho : Run (compiled (goldilocks S)) E)
-    (hn : 1 ≤ Fintype.card V)
-    (st : Store (params (E := E) S hn).toParams (AC.Payload (params (E := E) S hn).n)) :
-    Option (Nat × Name S rho hn) := if 0 < st.hj then some (st.hj, ⟨st.J.root⟩) else none
+  obtain rfl := h.eq_genesis hB e
+  exact Anc.antisymm h.tree hAB (h.genesis_le hA)
 
 /-- What is left to show of `SameKnown`: the greatest height follows from the blocks. -/
-private theorem Named.known {n : NodeState (goldilocksNode (params (E := E) S hn))}
-    (h : Named S rho hn n.fg) {K : Framed.Known (Name S rho hn)}
+private theorem same_known [Ordered S rho hn] (hx : (reading S rho hn).Sound)
+    {n : NodeState (goldilocksNode (params (E := E) S hn))} (h : (reading S rho hn).IsStore n.fg)
+    {K : Framed.Known (Name S rho hn)}
     (chains : ∀ a, a ∈ K.chains ↔ ∃ A ∈ n.fg.tree, A.root = a.root)
-    (root : K.root = ⟨n.fg.F.root⟩) (justified : K.justified = pairOf S rho hn n.fg) :
+    (root : K.root = ⟨n.fg.F.root⟩) (justified : K.justified = Reading.pairOf _ n.fg) :
     SameKnown n K := by
-  obtain ⟨-, -, -, -, h1, ⟨B, hB, h2⟩, -⟩ := cache_invariants _ _ _ _ h.reachable
-  refine ⟨chains, root, justified, fun a ha => ?_, ⟨B.root⟩, (chains _).2 ⟨B, hB, rfl⟩,
-    (h.height hB).trans h2⟩
+  obtain ⟨h1, B, hB, h2⟩ := h.greatest hx
+  refine ⟨chains, root, justified, fun a ha => ?_, ⟨B.root⟩, (chains _).2 ⟨B, hB, rfl⟩, h2⟩
   obtain ⟨A, hA, e⟩ := (chains a).1 ha
   obtain rfl : (⟨A.root⟩ : Name S rho hn) = a := Name.ext e
-  exact (h.height hA).trans_le (h1 A hA)
-
-/-- The limits of a node with the blocks and the justified pair of a store stop the head at the
-viable blocks of the store. The root can be another. -/
-private theorem Named.stop (h : Named S rho hn st) {K : Framed.Known (Name S rho hn)}
-    (chains : ∀ a, a ∈ K.chains ↔ ∃ A ∈ st.tree, A.root = a.root)
-    (justified : K.justified = pairOf S rho hn st) (a : Name S rho hn) :
-    a ∈ (K.limits (text S rho hn).record).stop ↔
-      K.root ≤ a ∧ ∃ A ∈ st.tree, A.root = a.root ∧ st.IsViable A := by
-  obtain ⟨-, hJ, -, -, h1, ⟨B, hB, h2⟩, -⟩ := cache_invariants _ _ _ _ h.reachable
-  have hlt := hj_lt h.reachable
-  have max : ∀ m, (∀ c ∈ K.chains, (text S rho hn).record.height c ≤ m) ↔ st.hmax ≤ m := by
-    refine fun m => ⟨fun hm => ?_, fun hm c hc => ?_⟩
-    · exact h2 ▸ h.height hB ▸ hm _ ((chains _).2 ⟨B, hB, rfl⟩)
-    · obtain ⟨A, hA, e⟩ := (chains c).1 hc
-      obtain rfl : (⟨A.root⟩ : Name S rho hn) = c := Name.ext e
-      exact (h.height hA).trans_le ((h1 A hA).trans hm)
-  change (a ∈ K.chains ∧ K.root ≤ a ∧ (_ ∨ _ ∧ _)) ↔ _
-  rw [chains, max, max, justified]
-  constructor
-  · rintro ⟨⟨A, hA, e⟩, hK, hv⟩
-    obtain rfl : (⟨A.root⟩ : Name S rho hn) = a := Name.ext e
-    refine ⟨hK, A, hA, rfl, ?_⟩
-    rw [h.height hA] at hv
-    rcases hv with hv | ⟨hv, hj⟩
-    · exact .inl hv
-    by_cases hm : st.hmax ≤ (st.σ A.root).h
-    · exact .inl hm
-    refine .inr ⟨by omega, ?_⟩
-    by_cases hj1 : st.hj + 1 < st.hmax
-    · exact .inl hj1
-    have hj2 : st.hj = (st.σ A.root).h := by omega
-    refine .inr ((h.le hJ hA).1 (hj _ ?_))
-    have hpos := (FG.chain_invariants _ _ _ (held_certified h.reachable hA).1).1
-    rw [pairOf, ite_eq_left (by omega), hj2]
-  · rintro ⟨hK, A, hA, e, hv⟩
-    obtain rfl : (⟨A.root⟩ : Name S rho hn) = a := Name.ext e
-    refine ⟨⟨A, hA, rfl⟩, hK, ?_⟩
-    rw [h.height hA]
-    rcases hv with hv | ⟨hv, hj⟩
-    · exact .inl hv
-    refine .inr ⟨by omega, fun J hJ' => ?_⟩
-    unfold pairOf at hJ'
-    split_ifs at hJ' with h0
-    obtain ⟨-, rfl⟩ := Prod.mk.inj (Option.some.inj hJ')
-    have := (Prod.mk.inj (Option.some.inj hJ')).1
-    rcases hj with hj | hj
-    · omega
-    · exact (h.le hJ hA).2 hj
+  exact h1 A hA
 
 end Names
 
@@ -254,30 +162,20 @@ theorem stop_iff [Ordered S rho hn] (hc : Clean S rho on) {y : Fin (Fintype.card
     (h : SameKnown ((simTraceAt S rho hn).state y i) K) (a : Name S rho hn) :
     a ∈ (K.limits (text S rho hn).record).stop ↔
       ∃ A ∈ ((simTraceAt S rho hn).state y i).fg.toFrame.viableHeads, A.root = a.root := by
-  have g := named hc h0 h1 h2
+  have hx := sound (hn := hn) hc
+  have g := isStore hc h0 h1 h2
   have hF := (cache_invariants _ _ _ _ g.reachable).1
-  rw [g.stop h.chains h.justified, h.root]
+  refine (g.stop_iff hx h.chains h.justified a).trans ?_
+  rw [h.root]
   constructor
   · rintro ⟨hK, A, hA, e, hv⟩
     obtain rfl : (⟨A.root⟩ : Name S rho hn) = a := Name.ext e
-    exact ⟨A, ⟨hA, (g.le hF hA).1 hK, hv⟩, rfl⟩
+    exact ⟨A, ⟨hA, (g.le_iff hx hF hA).1 hK, hv⟩, rfl⟩
   · rintro ⟨A, ⟨hA, hFA, hv⟩, e⟩
     obtain rfl : (⟨A.root⟩ : Name S rho hn) = a := Name.ext e
-    exact ⟨(g.le hF hA).2 hFA, A, hA, rfl, hv⟩
+    exact ⟨(g.le_iff hx hF hA).2 hFA, A, hA, rfl, hv⟩
 
 /-! ## The start -/
-
-/-- Genesis has the initial chain state, also if no honest node held a block. -/
-private theorem chain_genesis (hc : Clean S rho on) : chain S rho hn ⟨S.genesisRoot⟩ =
-    FG.ChainState.init (params (E := E) S hn).toParams.fg := by
-  by_cases hex : ∃ st : Store (params (E := E) S hn).toParams (AC.Payload _), (∃ y i t, 0 ≤ t ∧
-      (∀ k < i, (simTraceAt S rho hn).time k ≤ t) ∧ y ∈ honestKeysAt S rho t ∧
-        st = ((simTraceAt S rho hn).state y i).fg) ∧ ∃ A ∈ st.tree, A.root = S.genesisRoot
-  · refine (dite_eq_left hex).trans ?_
-    obtain ⟨⟨y, i, t, h0, h1, h2, hst⟩, -⟩ := hex.choose_spec
-    exact (congrArg (fun s : Store _ _ => s.σ S.genesisRoot) hst).trans
-      (reachable hc h0 h1 h2).σ_genesis
-  · exact dite_eq_right hex
 
 /-- **The nodes start with the same blocks**, and know the same of finality. -/
 theorem known_start [Ordered S rho hn] (c W η : Time) (hc : Clean S rho on) (v : V) :
@@ -298,7 +196,7 @@ theorem known_start [Ordered S rho hn] (c W η : Time) (hc : Clean S rho on) (v 
       change (if A.root = _ then some _ else none) = some A at hA
       split_ifs at hA with hr
       exact Name.ext (ea.symm.trans hr)
-  have hh : (chain S rho hn ⊥).h = 1 := congrArg FG.ChainState.h (chain_genesis hc)
+  have hh : (chain S rho hn ⊥).h = 1 := congrArg FG.ChainState.h (Reading.chain_genesis (sound hc))
   refine ⟨?_, ?_, ?_, ?_⟩ <;> rw [e]
   · exact hmem
   · rfl
@@ -311,7 +209,7 @@ theorem known_start [Ordered S rho hn] (c W η : Time) (hc : Clean S rho on) (v 
 
 section Block
 
-variable [Ordered S rho hn] {v : V} {T k : Nat} {B : Blk (params (E := E) S hn)}
+variable {v : V} {T k : Nat} {B : Blk (params (E := E) S hn)}
 
 /-- What a cut that accepts a block does to the store. -/
 private theorem accept (hc : Clean S rho on)
@@ -319,8 +217,8 @@ private theorem accept (hc : Clean S rho on)
     B.slot ≤ (params (E := E) S hn).toParams.slotOf ((simTraceAt S rho hn).time k) ∧
       ((simTraceAt S rho hn).state (rho.ownKey v) k).fg.onBlock B =
         some ((simTraceAt S rho hn).state (rho.ownKey v) (k + 1)).fg ∧
-      Named S rho hn ((simTraceAt S rho hn).state (rho.ownKey v) k).fg ∧
-      Named S rho hn ((simTraceAt S rho hn).state (rho.ownKey v) (k + 1)).fg ∧
+      (reading S rho hn).IsStore ((simTraceAt S rho hn).state (rho.ownKey v) k).fg ∧
+      (reading S rho hn).IsStore ((simTraceAt S rho hn).state (rho.ownKey v) (k + 1)).fg ∧
       B ∈ held S rho hn := by
   have h := simTraceAt_cutLaw S rho hn hc.valid _ _ _ ha
   have h0 := simTraceAt_time_nonneg S rho hn hc.valid k
@@ -330,12 +228,11 @@ private theorem accept (hc : Clean S rho on)
     fun j hj => hm (Nat.lt_succ_iff.1 hj)
   rw [← Trace.state_succ_of_call _ ha] at h
   obtain ⟨hs, hB, -⟩ := h
-  have g := named hc h0 (fun j hj => h1 j (hj.trans k.lt_succ_self)) hy
-  refine ⟨hs, hB, g, named hc h0 h1 hy, rho.ownKey v, k + 1, _, h0, h1, hy, ?_⟩
+  have g := isStore hc h0 (fun j hj => h1 j (hj.trans k.lt_succ_self)) hy
+  refine ⟨hs, hB, g, isStore hc h0 h1 hy, rho.ownKey v, k + 1, _, h0, h1, hy, ?_⟩
   rw [(tree_grows _ _ _ _ g.reachable).1 B _ hB]
   exact .inl rfl
 
-omit [Ordered S rho hn] in
 /-- The slot of a name is that of its block. -/
 private theorem slot_eq (hc : Clean S rho on) (hB : B ∈ held S rho hn) :
     (text S rho hn).slot ⟨B.root⟩ = B.slot := by
@@ -365,6 +262,8 @@ private theorem slot_le (hc : Clean S rho on) (hT : InStep S rho hn v T k)
   have h6 : 4 * B.slot < T := by exact_mod_cast h5
   omega
 
+variable [Ordered S rho hn]
+
 /-- **A block that the engine accepts is not refused here.** -/
 theorem not_refuses (hc : Clean S rho on) (hT : InStep S rho hn v T k)
     (ha : (simTraceAt S rho hn).AcceptAt (rho.ownKey v) k B) {K : Framed.Known (Name S rho hn)}
@@ -380,11 +279,11 @@ theorem not_refuses (hc : Clean S rho on) (hT : InStep S rho hn v T k)
     rw [show A.root = B.root from e, hnew] at hA
     cases hA
   · refine hR fun a hlt => ?_
-    obtain ⟨A, hA, e, -⟩ := (g'.below B hB' a).1 hlt.le
+    obtain ⟨A, hA, e, -⟩ := (g'.below_iff (sound hc) hB').1 hlt.le
     rcases ht ▸ hA with rfl | hA
     · exact absurd (Name.ext e.symm) hlt.ne
     · exact (h.chains _).2 ⟨A, hA, e⟩
-  · exact hR (h.root ▸ (g'.le hF' hB').2 hF)
+  · exact hR (h.root ▸ (g'.le_iff (sound hc) hF' hB').2 hF)
   · rw [slot_eq hc hheld] at hR
     exact absurd (slot_le hc hT ha) (not_le.2 hR)
 
@@ -418,25 +317,26 @@ theorem known_learn (hc : Clean S rho on)
     (h : SameKnown ((simTraceAt S rho hn).state (rho.ownKey v) k) K) :
     SameKnown ((simTraceAt S rho hn).state (rho.ownKey v) (k + 1))
       (TodayCalls.learn (text S rho hn) K ⟨B.root⟩) := by
+  have hx := sound (hn := hn) hc
   obtain ⟨-, hB, g₀, g, -⟩ := accept hc ha
   have hchains := h.chains
   have hroot := h.root
-  have hjust : K.justified = pairOf S rho hn _ := h.justified
+  have hjust : K.justified = (reading S rho hn).pairOf _ := h.justified
   clear h
   generalize ((simTraceAt S rho hn).state (rho.ownKey v) k).fg = st at *
-  suffices H : ∀ st', st.onBlock B = some st' → Named S rho hn st' →
+  suffices H : ∀ st', st.onBlock B = some st' → (reading S rho hn).IsStore st' →
       let K' := TodayCalls.learn (text S rho hn) K ⟨B.root⟩
       (∀ a, a ∈ K'.chains ↔ ∃ A ∈ st'.tree, A.root = a.root) ∧ K'.root = ⟨st'.F.root⟩ ∧
-        K'.justified = pairOf S rho hn st' from
+        K'.justified = (reading S rho hn).pairOf st' from
     let ⟨h1, h2, h3⟩ := H _ hB g
-    g.known h1 h2 h3
+    same_known hx g h1 h2 h3
   clear hB g
   intro st' hB g K'
   obtain ⟨ht, -, -, X, hX, Y, hY, hXr, hYr, j1, j2, f1, f2⟩ := accept_eq g₀.reachable hB
   have hBt : B ∈ st'.tree := ht ▸ Set.mem_insert B _
   have hFt : st.F ∈ st'.tree :=
     ht ▸ Set.mem_insert_of_mem B (cache_invariants _ _ _ _ g₀.reachable).1
-  have hchain := g.chain B hBt
+  have hchain : chain S rho hn ⟨B.root⟩ = st'.σ B.root := g.chain_eq hx hBt
   have hins : ∀ a : Name S rho hn, a ∈ insert ⟨B.root⟩ K.chains ↔
       ∃ A ∈ st'.tree, A.root = a.root := by
     intro a
@@ -458,7 +358,7 @@ theorem known_learn (hc : Clean S rho on)
       (⟨(chain S rho hn _).F⟩ : Name S rho hn)) else none) = _
     rw [hchain, hYr]
   obtain ⟨-, -, -, i1, i2, -⟩ := FG.chain_invariants _ _ _ (held_certified g.reachable hBt).1
-  have hK' : K' = _ := learn_eq (text S rho hn) K ⟨B.root⟩ (pairOf S rho hn st') ?_ ?_
+  have hK' : K' = _ := learn_eq (text S rho hn) K ⟨B.root⟩ ((reading S rho hn).pairOf st') ?_ ?_
   rotate_left
   · -- the newer pair
     rintro ⟨p, hp, h1, h2⟩
@@ -466,18 +366,18 @@ theorem known_learn (hc : Clean S rho on)
     split_ifs at hp ⊢ with h0
     cases hp
     rw [hroot] at h1
-    obtain ⟨e1, e2⟩ := j1 ⟨(g.le hFt hX).1 h1, by
+    obtain ⟨e1, e2⟩ := j1 ⟨(g.le_iff hx hFt hX).1 h1, by
       by_cases h3 : 0 < st.hj
       · exact h2 (st.hj, ⟨st.J.root⟩) (hjust.trans (ite_eq_left h3))
       · exact .inl (by dsimp only; omega)⟩
-    rw [pairOf, e1, e2, ite_eq_left h0]
+    rw [Reading.pairOf, e1, e2, ite_eq_left h0]
   · -- the pair stays
     intro hC
     obtain ⟨e1, e2⟩ := j2 fun ⟨h1, h2⟩ => by
       by_cases h0 : 0 < (st'.σ B.root).hj
-      · refine hC ⟨_, hxj.trans (ite_eq_left h0), hroot ▸ (g.le hFt hX).2 h1, fun q hq => ?_⟩
+      · refine hC ⟨_, hxj.trans (ite_eq_left h0), hroot ▸ (g.le_iff hx hFt hX).2 h1, fun q hq => ?_⟩
         rw [hjust] at hq
-        unfold pairOf at hq
+        unfold Reading.pairOf at hq
         split_ifs at hq
         cases hq
         exact h2
@@ -487,20 +387,22 @@ theorem known_learn (hc : Clean S rho on)
         · dsimp only at h2 h3
           rw [J_root g₀.reachable (h2.trans h0), hXr, i1 h0] at h3
           exact lt_irrefl _ h3
-    rw [hjust, pairOf, pairOf, e1, e2]
+    rw [hjust, Reading.pairOf, Reading.pairOf, e1, e2]
   rw [hxf] at hK'
   by_cases h0 : 0 < (st'.σ B.root).hF
   swap
   · -- the chain of the block has finalized nothing
     rw [ite_eq_right h0] at hK'
-    have hF := f2 fun ⟨h1, h2, _⟩ => h2 (g.genesis hFt hY (hYr.trans (i2 (by omega))) h1)
+    have hF := f2 fun ⟨h1, h2, _⟩ => h2 (genesis g hFt hY (hYr.trans (i2 (by omega))) h1)
     rw [hK', hF]
     exact ⟨hins, hroot, rfl⟩
   rw [ite_eq_left h0] at hK'
   dsimp only at hK'
-  have hstop := g.stop (K := ⟨insert ⟨B.root⟩ K.chains, K.root, pairOf S rho hn st'⟩) hins rfl
-  have hq : (K.root < ⟨Y.root⟩ ∧ (∃ q, pairOf S rho hn st' = some q ∧ ⟨Y.root⟩ ≤ q.2) ∧
-      ∃ W ∈ ((⟨insert ⟨B.root⟩ K.chains, K.root, pairOf S rho hn st'⟩ :
+  have hstop := g.stop_iff hx
+    (K := ⟨insert ⟨B.root⟩ K.chains, K.root, (reading S rho hn).pairOf st'⟩) hins rfl
+  have hq : (K.root < ⟨Y.root⟩ ∧
+      (∃ q, (reading S rho hn).pairOf st' = some q ∧ ⟨Y.root⟩ ≤ q.2) ∧
+      ∃ W ∈ ((⟨insert ⟨B.root⟩ K.chains, K.root, (reading S rho hn).pairOf st'⟩ :
         Framed.Known (Name S rho hn)).limits (text S rho hn).record).stop, ⟨Y.root⟩ ≤ W) ↔
       st'.Anc st.F Y ∧ st.F ≠ Y ∧ st'.Anc Y st'.J ∧ st'.HasViableDescendant Y := by
     constructor
@@ -508,23 +410,23 @@ theorem known_learn (hc : Clean S rho on)
       rw [hroot] at h1
       obtain ⟨-, A, hA, e, hv⟩ := (hstop W).1 hW
       obtain rfl : (⟨A.root⟩ : Name S rho hn) = W := Name.ext e
-      unfold pairOf at hq
+      unfold Reading.pairOf at hq
       split_ifs at hq
       cases hq
-      exact ⟨(g.le hFt hY).1 h1.le, fun e => h1.ne (congrArg (Name.mk ·.root) e),
-        (g.le hY hJt).1 h2, A, hA, (g.le hY hA).1 h3, hv⟩
+      exact ⟨(g.le_iff hx hFt hY).1 h1.le, fun e => h1.ne (congrArg (Name.mk ·.root) e),
+        (g.le_iff hx hY hJt).1 h2, A, hA, (g.le_iff hx hY hA).1 h3, hv⟩
     · rintro ⟨h1, h2, h3, A, hA, h4, hv⟩
       have hlt : K.root < ⟨Y.root⟩ := by
         rw [hroot]
-        exact lt_of_le_of_ne ((g.le hFt hY).2 h1) fun e =>
+        exact lt_of_le_of_ne ((g.le_iff hx hFt hY).2 h1) fun e =>
           h2 (g.inj hFt hY (congrArg Name.root e))
       have h5 : 0 < st'.hj := by
         by_contra h5
         have hr := J_root g.reachable (Nat.eq_zero_of_not_pos h5)
-        obtain rfl := g.genesis hY hJt hr h3
-        exact h2 (g.genesis hFt hY hr h1)
-      have h6 := (g.le hY hA).2 h4
-      exact ⟨hlt, ⟨_, ite_eq_left h5, (g.le hY hJt).2 h3⟩, ⟨A.root⟩,
+        obtain rfl := genesis g hY hJt hr h3
+        exact h2 (genesis g hFt hY hr h1)
+      have h6 := (g.le_iff hx hY hA).2 h4
+      exact ⟨hlt, ⟨_, ite_eq_left h5, (g.le_iff hx hY hJt).2 h3⟩, ⟨A.root⟩,
         (hstop _).2 ⟨hlt.le.trans h6, A, hA, rfl, hv⟩, h6⟩
   by_cases h : st'.Anc st.F Y ∧ st.F ≠ Y ∧ st'.Anc Y st'.J ∧ st'.HasViableDescendant Y
   · rw [ite_eq_left (hq.2 h)] at hK'
@@ -686,12 +588,15 @@ end Consensus.Layers.Slots.TodayRun
 set_option linter.style.whitespace false
 set_option linter.style.longLine false
 
-/-- info: 'Consensus.Layers.Slots.TodayRun.known_start' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'Consensus.Layers.Slots.TodayRun.known_start' depends on axioms: [propext,
+Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Consensus.Layers.Slots.TodayRun.known_start
 
-/-- info: 'Consensus.Layers.Slots.TodayRun.known_block' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'Consensus.Layers.Slots.TodayRun.known_block' depends on axioms: [propext,
+Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Consensus.Layers.Slots.TodayRun.known_block
 
-/-- info: 'Consensus.Layers.Slots.TodayRun.known_tick' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'Consensus.Layers.Slots.TodayRun.known_tick' depends on axioms: [propext,
+Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Consensus.Layers.Slots.TodayRun.known_tick
 end

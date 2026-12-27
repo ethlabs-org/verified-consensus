@@ -361,7 +361,7 @@ private theorem quorum (hc : Clean S rho on) {c : List (FG.FGBlock (params (E :=
   refine decide_eq_true (?_ : (2 * Fintype.card V + 2) / 3 ≤ Q.card)
   omega
 
-omit [DecidableEq V] [Ordered S rho hn] in
+omit [Ordered S rho hn] in
 private theorem no_quorum {T : Name S rho hn} {A : Set V} (hA : ∀ u, u ∉ A) :
     ¬ twoThirds V (Name S rho hn) T A := by
   rw [Set.eq_empty_of_forall_notMem hA]
@@ -369,11 +369,21 @@ private theorem no_quorum {T : Name S rho hn} {A : Set V} (hA : ∀ u, u ∉ A) 
   rw [Set.ncard_empty, Nat.card_eq_fintype_card]
   omega
 
-omit [DecidableEq V] [Ordered S rho hn] in
+omit [Ordered S rho hn] in
 private theorem pair_iff {n k r : Nat} {T : Name S rho hn} :
     (if 0 < n then some (n, (⟨r⟩ : Name S rho hn)) else none) = some (k, T) ↔
       0 < n ∧ n = k ∧ ⟨r⟩ = T := by
   split_ifs with h <;> simp [h]
+
+omit [Ordered S rho hn] in
+private theorem justified_iff {b T : Name S rho hn} {k : Nat} :
+    (text S rho hn).justified b = some (k, T) ↔ 0 < (chain S rho hn b).hj ∧
+      (chain S rho hn b).hj = k ∧ ⟨(chain S rho hn b).J⟩ = T := pair_iff
+
+omit [Ordered S rho hn] in
+private theorem final_iff {b T : Name S rho hn} {k : Nat} :
+    (text S rho hn).record.final b = some (k, T) ↔ 0 < (chain S rho hn b).hF ∧
+      (chain S rho hn b).hF = k ∧ ⟨(chain S rho hn b).F⟩ = T := pair_iff
 
 /-- What a covering says: the upper block is one step above the lower, or no honest node had it. -/
 private theorem covers (hc : Clean S rho on) {a b : Name S rho hn} (h : a ⋖ b) :
@@ -499,23 +509,23 @@ theorem moves (hc : Clean S rho on) (hV : (text S rho hn).Valid)
       by_contra hlt
       have := (FG.FGParams.early_cross_justifies _ hU.step g1 (not_le.1 hlt)).1
       omega
-    · refine .inl ⟨pair_iff.2 ⟨by omega, e2, ?_⟩, fun h J hJ hh => ?_⟩
+    · refine .inl ⟨justified_iff.2 ⟨by omega, e2, ?_⟩, fun h J hJ hh => ?_⟩
       · rw [e1, eT]
-      · obtain ⟨h1, h2, -⟩ := pair_iff.1 hJ
+      · obtain ⟨h1, h2, -⟩ := justified_iff.1 hJ
         have hh : h + 1 = (chain S rho hn ⟨A.root⟩).h := hh
         have := FG.FGParams.previousHeightJustified_justify_finalizes _ hU.step
           ⟨h1, by omega⟩ e2
-        exact ⟨_, pair_iff.2 ⟨by omega, this.trans h2, rfl⟩⟩
+        exact ⟨_, final_iff.2 ⟨by omega, this.trans h2, rfl⟩⟩
   · -- finality does not go back
     refine along (P := fun a b => ∀ p, (text S rho hn).record.final a = some p →
       ∃ q, (text S rho hn).record.final b = some q ∧ p.1 ≤ q.1) (fun a p hp => ⟨p, hp, le_rfl⟩)
       fun a b c h hbc p hp => ?_
     obtain ⟨⟨q, Q⟩, hq, hpq⟩ := h p hp
-    obtain ⟨h1, h2, -⟩ := pair_iff.1 hq
+    obtain ⟨h1, h2, -⟩ := final_iff.1 hq
     rcases covers hc hbc with ⟨A, B, hU, rfl, rfl⟩ | ⟨rfl, hk⟩
     · obtain ⟨-, -, g3, -⟩ := FG.height_step _ _ _ _ _ hU.state hU.step
       exact ⟨((chain S rho hn ⟨B.root⟩).hF, ⟨(chain S rho hn ⟨B.root⟩).F⟩),
-        pair_iff.2 ⟨by omega, rfl, rfl⟩, by dsimp only at hpq ⊢; omega⟩
+        final_iff.2 ⟨by omega, rfl, rfl⟩, by dsimp only at hpq ⊢; omega⟩
     · rw [chain_bot hc] at h1
       exact absurd h1 (lt_irrefl 0)
   · -- a quorum of votes that are no timeouts
@@ -542,7 +552,7 @@ theorem moves (hc : Clean S rho on) (hV : (text S rho hn).Valid)
         rw [show rho.ownKey (rho.key y.val) = y.val from rho.key.symm_apply_apply _]
         refine ((FG.FGParams.tally_bits _ hU.step hA (bits hy)).2 h1
           (congrArg Name.root h2)).2.2 _ hp ?_
-        have h5 : y.fin.map _ = some _ := h4 _ _ (pair_iff.2 ⟨hb.1, rfl, rfl⟩) hb.2
+        have h5 : y.fin.map _ = some _ := h4 _ _ (justified_iff.2 ⟨hb.1, rfl, rfl⟩) hb.2
         obtain ⟨q, hq, e⟩ := Option.map_eq_some_iff.1 h5
         injection e with e1 e2
         exact hq.trans (congrArg some (Prod.ext e1 (congrArg Name.root e2)))
@@ -566,6 +576,7 @@ theorem moves (hc : Clean S rho on) (hV : (text S rho hn).Valid)
       injection e with e1 e2
       injection e2 with e2 e3
       rw [e1, show rho.ownKey (rho.key y.val) = y.val from rho.key.symm_apply_apply _]
+      have hy : y ∈ onChain S rho hn ⟨B.root⟩ := hy
       rw [hU.onChain hc] at hy
       exact ((FG.FGParams.tally_bits _ hU.step hA hy).2 e2.symm (congrArg Name.root e3).symm).1
     change (chain S rho hn _).h < (chain S rho hn _).h

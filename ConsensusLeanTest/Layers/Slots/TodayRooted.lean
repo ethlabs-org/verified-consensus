@@ -52,7 +52,8 @@ theorem rooted_of_below (hv : rho.ExecutionValid) (hc : ¬ rho.HashCollision) {v
       hU.1 hF ⟨u, t', ht', hu, hT.2.2.1⟩ h
     rw [hg]
     exact Anc.mono (fun X hX => ⟨u, t', ht', hu, hX⟩) (hT.2.2.2 B hBt)
-  · unfold held at hA hB' hAB
+  · change _ ∈ (simTraceAt S rho hn).HonestBlocksAt _ at hA hB'
+    change Goldilocks.Anc ((simTraceAt S rho hn).HonestBlocksAt _) _ _ at hAB
     rw [← blocks_eq S rho hn hv] at hA hB' hAB
     obtain rfl := hU.1 hA hF hAr
     obtain rfl := hU.1 hB' hB (hBr.trans hb.symm)

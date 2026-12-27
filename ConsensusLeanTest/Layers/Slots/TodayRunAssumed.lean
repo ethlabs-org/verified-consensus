@@ -1,15 +1,12 @@
 module
 public import ConsensusLeanTest.Layers.Slots.TodayRunSwitch
 import ConsensusLeanTest.Layers.Slots.MapProof
+import ConsensusLeanTest.Layers.Slots.TodayRunBlocks
 import ConsensusLeanTest.Layers.Slots.TodayRunCalls
 import ConsensusLeanTest.Layers.Slots.TodayRunEngine
 import ConsensusLeanTest.Layers.Slots.TodayRunMessages
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.Attest
 import ConsensusLean.Lemmas.Tactic.Linarith
-import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Chains
-import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Certificates
-import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Client
-import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Client
 
 public section
 
@@ -20,9 +17,8 @@ public section
 
 * `ordered_votes`: the place of a voter is the cut at which it cast its vote. What a node gets
   before it votes, or with the call that makes it vote, was cast at an earlier cut (`Until`).
-* `finals_justified`: today's node names the pair that the state at the entry of its chain has
-  justified last, or one that is pending there. The library says that some block of the store has
-  justified this pair last (`pending_justified`).
+* `finals_justified`: what a node finalizes, some chain that it has has justified
+  (`IsStore.signs_justified`).
 * `att_signed` says of votes to finalize too that they are not forged, and `parent_next` that a
   block is directly on its parent. -/
 
@@ -118,35 +114,11 @@ private theorem finals_justified [Ordered S rho hn] {c W η : Time} (hc : Clean 
   have hle := fun i (hi : i < j) => simTraceAt_time_mono S rho hn hc.valid (Nat.le_of_lt hi)
   have hyj := simTraceAt_call_honest S rho hn hc.valid hℓ
   have hs := sees_at hc ⟨_, hℓ⟩ hK
-  have hre := reachable hc h0 hle hyj
   rw [(ac_cut hc hℓ).1] at hsrc
   rw [hfg] at hatt
   obtain ⟨hCv, -⟩ := AC.toFG_source_below_lock_or_finalized hs.ok hsrc
-  obtain ⟨E₀, hE, hEr, -, hTh, -⟩ :=
-    Consensus.ProtocolBlocks.entry_of_createAtt hre hCv.1.1 hatt
-  have hpair := (FG.Record.createAtt_some hatt).2.2.2.2.1
-  rw [hfin, hTh] at hpair
-  -- a block whose chain has justified the pair last
-  obtain ⟨B, hB, h1, h2, h3⟩ : ∃ B ∈ ((simTraceAt S rho hn).state (rho.ownKey u) j).fg.tree,
-      0 < q.1 ∧ (((simTraceAt S rho hn).state (rho.ownKey u) j).fg.σ B.root).hj = q.1 ∧
-        (((simTraceAt S rho hn).state (rho.ownKey u) j).fg.σ B.root).J = q.2 := by
-    have hpair := hpair.symm
-    unfold FG.Record.finalityPair at hpair
-    split_ifs at hpair with hprev
-    · cases hpair
-      exact ⟨E₀, hE, hprev.1, rfl, rfl⟩
-    · rcases FG.Record.foldl_newest_mem_or_initial hpair with h' | h'
-      · cases h'
-      have hmem := (List.mem_filter.1 h').1
-      obtain ⟨B, hB, -, h2, h3⟩ := Consensus.ProtocolBlocks.pending_justified hre hE q hmem
-      have := (FG.chain_invariants _ _ _
-        (ProtocolBlocks.held_certified hre hE).1).2.2.2.2.2.2.2.1 q hmem
-      exact ⟨B, hB, by omega, h2, h3⟩
-  refine ⟨i, hi, ⟨B.root⟩, (hK.chains _).2 ⟨B, hB, rfl⟩, ?_⟩
-  obtain ⟨_, hval⟩ := blocksValid (hn := hn) hc
-  refine (hval.justifies ⟨B.root⟩ q.1 ⟨q.2⟩ ?_).2.2
-  change (if _ then some _ else none) = _
-  rw [chain_eq hc h0 hle hyj hB, h2, h3, ite_eq_left h1]
+  obtain ⟨B, hB, hj⟩ := (isStore hc h0 hle hyj).signs_justified (sound hc) hCv.1.1 hatt hfin
+  exact ⟨i, hi, ⟨B.root⟩, (hK.chains _).2 ⟨B, hB, rfl⟩, (Reading.justifies (sound hc) hj).2.2⟩
 
 /-! ## All together -/
 
@@ -197,6 +169,7 @@ end Consensus.Layers.Slots.TodayRun
 set_option linter.style.whitespace false
 set_option linter.style.longLine false
 
-/-- info: 'Consensus.Layers.Slots.TodayRun.engineRunsWith' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'Consensus.Layers.Slots.TodayRun.engineRunsWith' depends on axioms: [propext,
+Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Consensus.Layers.Slots.TodayRun.engineRunsWith
 end

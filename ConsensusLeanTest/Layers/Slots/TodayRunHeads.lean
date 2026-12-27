@@ -274,14 +274,14 @@ variable {Φ : TFrame E S hn}
     (W : AC.View (par E S hn).n) : Prop :=
   ∀ y ∈ W.support, ∃ H ∈ Φ.tree, H.root = y.head
 
-omit [Ordered S rho hn] [DecidableEq V] in
+omit [Ordered S rho hn] in
 /-- A vote of the slot, by the names of its voter and its block. -/
 private theorem vote_eq {y : AC.Vote (Fintype.card V)} (hy : y.slot = s) :
     (⟨rho.ownKey (rho.key y.val), s, (⟨y.head⟩ : Name S rho hn).root⟩ :
       AC.Vote (Fintype.card V)) = y := by
   rw [ownKey_key, ← hy]
 
-omit [Ordered S rho hn] [DecidableEq V] in
+omit [Ordered S rho hn] in
 theorem SameView.voters (h : SameView s L W) : rho.ownKey '' heard L.all = AC.voters W.votes := by
   ext i
   constructor
@@ -291,7 +291,7 @@ theorem SameView.voters (h : SameView s L W) : rho.ownKey '' heard L.all = AC.vo
     refine ⟨rho.key y.val, ⟨⟨y.head⟩, (h.all _ _).2 ?_⟩, ownKey_key ..⟩
     rwa [vote_eq (h.slot.1 y hy)]
 
-omit [Ordered S rho hn] [DecidableEq V] in
+omit [Ordered S rho hn] in
 theorem SameView.twice (h : SameView s L W) (x : V) :
     x ∈ votedTwice L.all ↔ rho.ownKey x ∈ AC.equivocators W.votes := by
   constructor
@@ -333,7 +333,7 @@ omit [Ordered S rho hn] [DecidableEq V] in
 theorem ncard_keys (A : Set V) : (rho.ownKey '' A).ncard = A.ncard :=
   Set.ncard_image_of_injective _ rho.key.symm.injective
 
-omit [Ordered S rho hn] [DecidableEq V] in
+omit [Ordered S rho hn] in
 theorem SameView.heard_card (h : SameView s L W) :
     (heard L.all).ncard = (AC.voters W.votes).ncard := by
   rw [← h.voters, ncard_keys]

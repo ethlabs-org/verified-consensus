@@ -271,7 +271,6 @@ section Votes
 variable {A : ACState (params (E := E) S hn).n} {t : Time} {T : Nat}
   {votes : Nat → Set ((V × Name S rho hn) × Nat)}
 
-omit [DecidableEq V] in
 /-- Up to now the two sides have the same votes. -/
 theorem SameVotes.pool (h : SameVotes rho hn A.entries votes) (hp : Pools A t)
     (hT : Within E T t) (s : Nat) (x : V) (X : Name S rho hn) :
@@ -287,7 +286,6 @@ theorem SameVotes.pool (h : SameVotes rho hn A.entries votes) (hp : Pools A t)
     obtain ⟨T', hT'⟩ := exists_within (E := E) h0
     exact ⟨T', hT'.le_iff.2 (hle.trans_lt hT.2), (h s x X T').2 ⟨t', ht', hT'⟩⟩
 
-omit [DecidableEq V] in
 /-- So they drop a third vote of a validator at the same time. -/
 theorem SameVotes.twice (h : SameVotes rho hn A.entries votes) (hp : Pools A t)
     (hT : Within E T t) (s : Nat) (x : V) :

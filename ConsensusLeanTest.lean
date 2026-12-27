@@ -396,6 +396,8 @@ public import ConsensusLeanTest.Layers.Slots.EpbsVotes
 public import ConsensusLeanTest.Layers.Slots.EpbsWalk
 public import ConsensusLeanTest.Layers.Slots.Map
 public import ConsensusLeanTest.Layers.Slots.MapProof
+public import ConsensusLeanTest.Layers.Slots.Names
+public import ConsensusLeanTest.Layers.Slots.NamesProof
 public import ConsensusLeanTest.Layers.Slots.Today
 public import ConsensusLeanTest.Layers.Slots.TodayAdmits
 public import ConsensusLeanTest.Layers.Slots.TodayBlocks
