@@ -63,11 +63,11 @@ def goldilocksACHealing (sp : ACParams)
 The durations are the contract's at `ΔAC = Δ`: catch-up `18Δ`, satisfying `18Δ + 1 ≤ 19Δ`
 against the contract's `19Δ`, look-aheads `5Δ`, proposer hold `Δ`, margin and latency `6Δ`
 (a proposal at `t_s` is confirmed by `t_s + 6Δ`), outage recovery `9Δ`, look-back
-`(12k + 7)Δ`, arming lag `(4k + 6)Δ` and budget `(4k − 5)Δ`; the participation threshold is
-`1/2`. The payload is the block input's transactions. Message service is fresh processing
-before the deadline or retained timestamped pool evidence
-(`AC.FamilyFacts.MessageServedBefore` on the AC projection). The release hold of `C` is
-`Rg·Δ` for a release gap `Rg` (`0` at the default). -/
+`(8k + 6)Δ` (the length of the outage window; the contract may ask for more), arming lag
+`(4k + 6)Δ` and budget `(4k − 5)Δ`; the participation threshold is `1/2`. The payload is the block
+input's transactions. Message service is fresh processing before the deadline or retained
+timestamped pool evidence (`AC.FamilyFacts.MessageServedBefore` on the AC projection). The release
+hold of `C` is `Rg·Δ` for a release gap `Rg` (`0` at the default). -/
 structure GoldilocksLocalData (sp : ACParams)
     {fgHold : Time} (C : ACCorrectLocal (goldilocksNode sp) (fun v => v.val) fgHold)
     (sign : Fin sp.n → Time → Bool := fun _ _ => true) (G : Nat := 0) (Rg : Nat := 0) :
@@ -81,7 +81,7 @@ structure GoldilocksLocalData (sp : ACParams)
   margin : C.margin = 6 * sp.Δ
   latency : C.latency = 6 * sp.Δ
   recovery : C.recovery = 9 * sp.Δ
-  outageEta : C.outageEta = ((12 * sp.k + 7 : Nat) : Time) * sp.Δ
+  outageEta : C.outageEta = ((8 * sp.k + 6 : Nat) : Time) * sp.Δ
   outageLag : C.outageLag = ((4 * sp.k + 6 : Nat) : Time) * sp.Δ
   outageBudget : C.outageBudget = ((4 * sp.k - 5 : Nat) : Time) * sp.Δ
   payload : C.payload = (fun B => {tx | tx ∈ Blocks.decodeTxs B.input})

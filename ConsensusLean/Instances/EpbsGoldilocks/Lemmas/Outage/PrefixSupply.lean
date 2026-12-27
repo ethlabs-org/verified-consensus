@@ -67,7 +67,7 @@ theorem outage_optimistic_committee_budget (hv : (epbsSystem ep V).Valid r)
   apply optimisticCommitteeBudget_iff.mpr
   intro s d _ hlo hh hhi hne
   have hΔ := r.1.ΔAC_pos
-  have hη : 0 ≤ (12 * (ep.k : Time) + 7) * r.1.ΔAC := by positivity
+  have hη : 0 ≤ (8 * (ep.k : Time) + 6) * r.1.ΔAC := by positivity
   convert outage_faulty_seats_lt hv (outage_signer_counts_in_slot hout s d hh hne
     ⟨hlo, by linarith⟩ ⟨max_le ((slot_nonneg s).trans hlo) (by linarith), le_rfl⟩).2
 
@@ -76,7 +76,7 @@ that deadline, and a holder at the observation was awake there since the precedi
 the cast needs. -/
 private theorem outage_vote_window {s : Nat} {d : Time}
     (hd : d ≤ 4 * r.1.ΔAC * s + 6 * r.1.ΔAC) (ht : 4 * r.1.ΔAC * s + r.1.ΔAC ≤ d) :
-    let η := (12 * (ep.k : Time) + 7) * r.1.ΔAC
+    let η := (8 * (ep.k : Time) + 6) * r.1.ΔAC
     let c := max ((epbsSystem ep V).cDur (epbsContract ep) r) (η - 1)
     let t := 4 * r.1.ΔAC * s + r.1.ΔAC
     (max 0 (d - η) ≤ t ∧ t ≤ d) ∧
@@ -120,7 +120,7 @@ private theorem outage_counted_casts (hv : (epbsSystem ep V).Valid r)
     (ht : 4 * r.1.ΔAC * s + r.1.ΔAC ≤ r.2.horizon)
     (hne : (r.2.sel (.c1 s)).Nonempty) :
     let d := min (4 * r.1.ΔAC * s + 6 * r.1.ΔAC) r.2.horizon
-    let η := (12 * (ep.k : Time) + 7) * r.1.ΔAC
+    let η := (8 * (ep.k : Time) + 6) * r.1.ΔAC
     let c := max ((epbsSystem ep V).cDur (epbsContract ep) r) (η - 1)
     let K := r.2.sel (.c1 s)
     let H := K.filter fun k => r.2.key k ∈ (r.2.point.retain d).readyAt c d
@@ -156,7 +156,7 @@ private theorem outage_participant_margin (hv : (epbsSystem ep V).Valid r)
     D.participants.card < 2 * (D.participants.filter fun k =>
       r.2.point.HonestAt (r.2.key k) d).card := by
   intro d hheld hemit
-  let η := (12 * (ep.k : Time) + 7) * r.1.ΔAC
+  let η := (8 * (ep.k : Time) + 6) * r.1.ΔAC
   let c := max ((epbsSystem ep V).cDur (epbsContract ep) r) (η - 1)
   let K := r.2.sel (.c1 s)
   let R := (r.2.point.retain d).readyAt c d

@@ -46,7 +46,7 @@ theorem restored_gate_holder_cast {r : (epbsSystem ep V).Run} (hv : (epbsSystem 
     {s : Nat} (hs : 1 ≤ s) {k : Fin (Fintype.card V)} (hk : k ∈ r.2.sel (.c1 s)) :
     let Δ := r.1.ΔAC
     let d := 4 * Δ * s + 6 * Δ
-    let η := (12 * (ep.k : Time) + 7) * Δ
+    let η := (8 * (ep.k : Time) + 6) * Δ
     let c := max ((epbsSystem ep V).cDur (epbsContract ep) r) (η - 1)
     d ≤ r.2.horizon → r.2.key k ∈ (r.2.point.retain d).readyAt c d →
     ∃ (i : Nat) (v : HeadVote (Fintype.card V)),

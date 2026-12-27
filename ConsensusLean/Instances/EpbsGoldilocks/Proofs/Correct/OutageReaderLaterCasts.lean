@@ -50,12 +50,12 @@ theorem outage_reader_later_of_dispatch {r : (epbsSystem ep V).Run}
     (hn : 0 < (Model.pubOf r.1).n)
     (first : ∀ (v : HeadVote (Fintype.card V)) (i : Nat) (d : Time), EmittedAt r v i →
       v.slot = outageRestoredLabel (clock ep (Model.pubOf r.1) hn) b₁ → evtTime r i ≤ d →
-      d ≤ r.2.horizon → max 0 (d - (12 * (ep.k : Time) + 7) * r.1.ΔAC) ≤
+      d ≤ r.2.horizon → max 0 (d - (8 * (ep.k : Time) + 6) * r.1.ΔAC) ≤
         outageWinStart (clock ep (Model.pubOf r.1) hn) b₀ r.2.horizon →
-      max 0 (d - (12 * (ep.k : Time) + 7) * r.1.ΔAC) ≤ 4 * r.1.ΔAC * v.slot →
+      max 0 (d - (8 * (ep.k : Time) + 6) * r.1.ΔAC) ≤ 4 * r.1.ΔAC * v.slot →
       r.2.key v.signer ∈ (r.2.point.retain d).readyAt
         (max ((epbsSystem ep V).cDur (epbsContract ep) r)
-          ((12 * (ep.k : Time) + 7) * r.1.ΔAC - 1)) d →
+          ((8 * (ep.k : Time) + 6) * r.1.ΔAC - 1)) d →
       RunExtends r (confirmedRead r x T) v.target)
     (carry : ∀ (v : HeadVote (Fintype.card V)) (i : Nat), EmittedAt r v i →
       (outageRestoredLabel (clock ep (Model.pubOf r.1) hn) b₁ < v.slot ∨
@@ -85,7 +85,7 @@ theorem outage_reader_later_of_dispatch {r : (epbsSystem ep V).Run}
     · exact (regular hk).1.le
     · linarith [(optimistic hk).2]
   have hqrest : b₁ ≤ 4 * r.1.ΔAC * q.slot + r.1.ΔAC := by linarith
-  have hlook : max 0 (evtTime r i - (12 * (ep.k : Time) + 7) * r.1.ΔAC) ≤
+  have hlook : max 0 (evtTime r i - (8 * (ep.k : Time) + 6) * r.1.ΔAC) ≤
       4 * r.1.ΔAC * q.slot := max_le (by positivity) (by nlinarith)
   obtain ⟨hT, hlag, hstop, hbud⟩ := hout.1
   change T + ((4 * ep.k + 6 : Nat) : Time) * r.1.ΔAC ≤ b₀ at hlag
@@ -96,7 +96,7 @@ theorem outage_reader_later_of_dispatch {r : (epbsSystem ep V).Run}
       (hbs : b.slot = q.slot) (hle : evtTime r i' ≤ evtTime r i)
       (hR : r.2.key b.signer ∈ (r.2.point.retain (evtTime r i)).readyAt
         (max ((epbsSystem ep V).cDur (epbsContract ep) r)
-          ((12 * (ep.k : Time) + 7) * r.1.ΔAC - 1)) (evtTime r i)) :
+          ((8 * (ep.k : Time) + 6) * r.1.ΔAC - 1)) (evtTime r i)) :
       RunExtends r (confirmedRead r x T) b.target := by
     rcases ((ProtocolBlocks.outageRestoredLabel_spec (sp := clock ep (Model.pubOf r.1) hn)
       hT hlag hstop hbud).2 q.slot hqrest).eq_or_lt with heq | hlt
@@ -114,7 +114,7 @@ theorem outage_reader_later_of_dispatch {r : (epbsSystem ep V).Run}
       (restored_regular_writer_of_casts clean hout post hs1 hyi hqT hk hcq hqrest hcast)
   -- a successful optimistic selection: a retained ready supporter in its three-quarter quorum
   obtain ⟨hquorum, hsupp⟩ := optimistic_quorum hk hcq
-  let η := (12 * (ep.k : Time) + 7) * r.1.ΔAC
+  let η := (8 * (ep.k : Time) + 6) * r.1.ΔAC
   let R := (r.2.point.retain (evtTime r i)).readyAt
     (max ((epbsSystem ep V).cDur (epbsContract ep) r) (η - 1)) (evtTime r i)
   let K := r.2.sel (.c1 q.slot)

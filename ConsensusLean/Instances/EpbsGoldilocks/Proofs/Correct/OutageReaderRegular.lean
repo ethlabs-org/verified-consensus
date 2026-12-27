@@ -38,7 +38,7 @@ theorem restored_regular_writer_of_casts {r : (epbsSystem ep V).Run} {T b₀ b�
     (hc : Compat.Confirms (Family.params (Reads.atCut r y j)) q x)
     (hrestore : b₁ ≤ 4 * r.1.ΔAC * q.slot + r.1.ΔAC) :
     let d := evtTime r j
-    let η := (12 * (ep.k : Time) + 7) * r.1.ΔAC
+    let η := (8 * (ep.k : Time) + 6) * r.1.ΔAC
     let c := max ((epbsSystem ep V).cDur (epbsContract ep) r) (η - 1)
     (∀ b i, EmittedAt r b i → b.slot = q.slot → evtTime r i ≤ d →
       r.2.key b.signer ∈ (r.2.point.retain d).readyAt c d → RunExtends r a b.target) →

@@ -615,7 +615,6 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.OutageReader
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.OutageReaderObligations
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.OutageReaderRegular
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.OutageReaderRegularGate
-public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.OutageReaderTiming
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.Persists
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.RestoredCastAnchor
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.RestoredEarlyTimingLow
@@ -1649,6 +1648,7 @@ public import ConsensusLean.Lemmas.Problem.Facts.Network
 public import ConsensusLean.Lemmas.Problem.Facts.Properties
 public import ConsensusLean.Lemmas.Problem.Facts.Regimes
 public import ConsensusLean.Lemmas.Problem.Facts.Transfer
+public import ConsensusLean.Lemmas.Problem.LookBack
 public import ConsensusLean.Lemmas.Problem.SleepyIn
 public import ConsensusLean.Lemmas.Shape.Payload
 public import ConsensusLean.Lemmas.Shape.Roles

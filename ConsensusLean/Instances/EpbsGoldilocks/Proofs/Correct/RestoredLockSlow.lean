@@ -66,7 +66,7 @@ private theorem good_gate_holder_stamped {r : (epbsSystem ep V).Run}
       Consumes use (evtTime r j) (.head b)) :
     let Δ := r.1.ΔAC
     let d := 4 * Δ * s + 6 * Δ
-    let η := (12 * (ep.k : Time) + 7) * Δ
+    let η := (8 * (ep.k : Time) + 6) * Δ
     let c := max ((epbsSystem ep V).cDur (epbsContract ep) r) (η - 1)
     let H := (r.2.sel (.c1 s)).filter (fun k => r.2.key k ∈ (r.2.point.retain d).readyAt c d)
     ∀ k ∈ H, ∃ b u, (b, u) ∈ (Reads.atCut r y j).node.ac.heads ∧ b.slot = s ∧ b.signer = k := by
@@ -123,7 +123,7 @@ private theorem regular_supporter_of_turnout {r : (epbsSystem ep V).Run} {T b₀
     (hq : q ∈ Reads.talliesAt r y j) (hk : q.kind = .regular)
     (hc : Compat.Confirms (Family.params (Reads.atCut r y j)) q x) :
     let d := evtTime r j
-    let η := (12 * (ep.k : Time) + 7) * r.1.ΔAC
+    let η := (8 * (ep.k : Time) + 6) * r.1.ΔAC
     let c := max ((epbsSystem ep V).cDur (epbsContract ep) r) (η - 1)
     let R := (r.2.point.retain d).readyAt c d
     ((r.2.sel (.c1 q.slot)).filter (fun k => r.2.key k ∈ R)) ⊆ q.heads.participants →

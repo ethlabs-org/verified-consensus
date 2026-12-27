@@ -4,7 +4,6 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.Persists
 public import ConsensusLean.ProtocolBlocks.Lemmas.Outage.Window
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Outage.Timing
 import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.OutageReaderFloors
-import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.OutageReaderTiming
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Outage.RestoredCarrier
 
 /-! Standalone proof targets for the remaining outage reader work. These are
@@ -25,12 +24,11 @@ theorem first_restored_cast_arming_lookback {r : (epbsSystem ep V).Run} {T b₀ 
     (horizon : 0 ≤ r.2.horizon) :
     let sp := clock ep (Model.pubOf r.1) hn
     let g : Time := 4 * r.1.ΔAC * outageRestoredLabel sp b₁ + 6 * r.1.ΔAC
-    let η := (12 * (ep.k : Time) + 7) * r.1.ΔAC
+    let η := (8 * (ep.k : Time) + 6) * r.1.ΔAC
     d ≤ g → d ≤ r.2.horizon → max 0 (d - η) ≤ outageWinStart sp b₀ r.2.horizon := by
   intro sp g η hgate hd
-  have hwin : d ≤ outageWinEnd sp b₁ r.2.horizon := by
-    rw [outageWinEnd_eq]
-    exact le_min (hgate.trans (outage_restored_gate_le_winEnd hout hn)) hd
+  have hwin : d ≤ outageWinEnd sp b₀ r.2.horizon :=
+    le_outageWinEnd (outage_restored_window hout hn).2.2.1 hgate hd
   exact (max_le_max_left 0 (sub_le_sub_right hwin η)).trans
     (outage_window_start_le hout hn horizon)
 

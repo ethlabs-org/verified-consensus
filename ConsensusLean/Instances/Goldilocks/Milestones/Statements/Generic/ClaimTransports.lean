@@ -223,10 +223,13 @@ structure OutageRecoveryBinding (M : RunMap rho payload) (K : Contract ProgressR
   /-- One fixed local duration matches the same run's advertised recovery duration. -/
   duration : C.recovery = (K.params.recovery : Time) * E.ΔAC
   threshold : C.θ = K.params.θ
+  threshold_nonneg : 0 ≤ C.θ
   catchUp : C.catchUp + 1 ≤ (Sys F V).cDur K ⟨E, rho⟩
   look : C.look = (Sys F V).aheadDur K ⟨E, rho⟩
   committeeLook : C.committeeLook = (Sys F V).committeeAheadDur K ⟨E, rho⟩
-  eta : C.outageEta = (K.params.η : Time) * E.ΔAC
+  /-- The proof may look back less far than the contract asks. -/
+  eta : C.outageEta ≤ (K.params.η : Time) * E.ΔAC
+  eta_pos : 0 < C.outageEta
   lag : C.outageLag = (K.params.lag : Time) * E.ΔAC
   budget : C.outageBudget = (K.params.budget : Time) * E.ΔAC
 

@@ -128,8 +128,8 @@ theorem outage_bounds_of_local
   obtain ⟨hrun, hpos, hsize, -⟩ := hrun
   have hη : sp.Δ ≤ C.outageEta := by
     rw [hC.outageEta]
-    have hcoeff : (1 : Time) ≤ ((12 * sp.k + 7 : Nat) : Time) := by
-      have : 1 ≤ 12 * sp.k + 7 := by omega
+    have hcoeff : (1 : Time) ≤ ((8 * sp.k + 6 : Nat) : Time) := by
+      have : 1 ≤ 8 * sp.k + 6 := by omega
       exact_mod_cast this
     linarith [mul_le_mul_of_nonneg_right hcoeff sp.toParams.hΔ.le]
   have hcatch : Regimes.catchUp sp ≤ C.catchUp := by

@@ -46,7 +46,6 @@ import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.OutagePreTallyLocks
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Outage.Arming
 import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.OutageReaderObligations
 import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.OutageReaderRegular
-import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.OutageReaderTiming
 import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.OutageReadPoint
 import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.RestoredNamedEntryHeld
 import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.RestoredSlotScored
@@ -106,7 +105,7 @@ private theorem restored_cast_cover_of_supported (hv : (epbsSystem ep V).Valid r
       W q.frame q.time false)
     (hpool : W.heads ⊆ (Reads.atCut r (r.2.key v.signer) (i + 1)).node.ac.heads) {P : Node} :
     let d := evtTime r i
-    let η := (12 * (ep.k : Time) + 7) * r.1.ΔAC
+    let η := (8 * (ep.k : Time) + 6) * r.1.ΔAC
     let c := max ((epbsSystem ep V).cDur (epbsContract ep) r) (η - 1)
     let H := (r.2.sel (.c1 s)).filter (fun k => r.2.key k ∈ (r.2.point.retain d).readyAt c d)
     (∀ k ∈ H, ∃ a ∈ q.heads.held, a.signer = k ∧ a ∈ q.heads.support ∧
@@ -246,7 +245,7 @@ private theorem RestoredCasts.holder {T b₀ b₁ : Time} {hn : 0 < (Model.pubOf
     (hs : outageRestoredLabel (clock ep (Model.pubOf r.1) hn) b₁ ≤ c.slot) (hmd : evtTime r m ≤ d)
     (gate : d ≤ 4 * r.1.ΔAC * c.slot + 6 * r.1.ΔAC) (hd : d ≤ r.2.horizon)
     (ready : r.2.key c.signer ∈ (r.2.point.retain d).readyAt
-      (max ((epbsSystem ep V).cDur (epbsContract ep) r) ((12 * (ep.k : Time) + 7) * r.1.ΔAC - 1))
+      (max ((epbsSystem ep V).cDur (epbsContract ep) r) ((8 * (ep.k : Time) + 6) * r.1.ΔAC - 1))
       d) : RunExtends r P c.target := by
   refine casts m hm c hc (hs.lt_or_eq.imp_right fun h => ⟨h.symm, fun u hu hum => ?_⟩)
   exact (outage_holder_awake_at_endpoint hn (first_restored_cast_arming_lookback hout hn
@@ -267,7 +266,7 @@ private theorem restored_cast_supported_paths (clean : CleanRun r)
     let y := r.2.key v.signer
     let sp := Family.params (Reads.atCut r y i)
     let d := evtTime r i
-    let η := (12 * (ep.k : Time) + 7) * r.1.ΔAC
+    let η := (8 * (ep.k : Time) + 6) * r.1.ΔAC
     let c := max ((epbsSystem ep V).cDur (epbsContract ep) r) (η - 1)
     let H := (r.2.sel (.c1 s)).filter (fun k => r.2.key k ∈ (r.2.point.retain d).readyAt c d)
     ∀ (p : Nat) (e : LogEntry sp) (ℓ : ACLabel (epbsAC sp)) (W : State sp.n),
@@ -455,7 +454,7 @@ private theorem restored_cast_extends (clean : CleanRun r) (hfail : FaultyShort 
   have floor' := acCall_frame_eq_replay log cut ▸ floor
   have carry (w c : HeadVote (Fintype.card V)) (k m : Nat) (hw : EmittedAt r w k)
       (hws : w.slot = u.slot + 1) (hc : EmittedAt r c m) (hcs : c.slot = u.slot) :
-      let η := (12 * (ep.k : Time) + 7) * r.1.ΔAC
+      let η := (8 * (ep.k : Time) + 6) * r.1.ΔAC
       let cc := max ((epbsSystem ep V).cDur (epbsContract ep) r) (η - 1)
       r.2.key c.signer ∈ (r.2.point.retain (evtTime r k)).readyAt cc (evtTime r k) →
       RunExtends r P c.target := by
@@ -503,7 +502,7 @@ theorem outage_post_window_carry_and_lines {r : (epbsSystem ep V).Run} {T b₀ b
   let j₁ := outageRestoredLabel sp b₁
   let a := confirmedRead r x T
   let w := outageWinStart sp b₀ r.2.horizon
-  let z := outageWinEnd sp b₁ r.2.horizon
+  let z := outageWinEnd sp b₀ r.2.horizon
   have hv := clean.1
   have hΔ := r.1.ΔAC_pos
   obtain ⟨_, _, _, _, hp, _, _, hPv⟩ := outage_origin_supporter hv hout pre origin
@@ -512,7 +511,6 @@ theorem outage_post_window_carry_and_lines {r : (epbsSystem ep V).Run} {T b₀ b
   obtain ⟨hT, lag, stopOrder, budget⟩ := outage_times hout
   have hb₀ : 0 ≤ b₀ := hT.trans ((le_add_of_nonneg_right (by positivity)).trans lag)
   obtain ⟨hσ, cover, expires, _⟩ := outage_restored_window hout hn
-  have gate := outage_restored_gate_le_winEnd hout hn
   have prefixCast {v : HeadVote (Fintype.card V)} {i : Nat} (hem : EmittedAt r v i)
       (stop : evtTime r i ≤ b₀) (hs : σ < v.slot) : RunExtends r P v.target := by
     obtain ⟨q, hq, hvq, hh⟩ := emittedAt_iff.mp hem
@@ -522,7 +520,7 @@ theorem outage_post_window_carry_and_lines {r : (epbsSystem ep V).Run} {T b₀ b
       (hs : v.slot ≤ j₁) (stop : b₀ < evtTime r i) (hz : evtTime r i ≤ z)
       (awake : r.2.point.AwakeOnClosed (r.2.key v.signer) w (evtTime r i))
       (honest : ∀ u ≤ evtTime r i, r.2.point.HonestAt (r.2.key v.signer) u)
-      (line : OutageHolderLine (r := r) hn T b₀ b₁ P i)
+      (line : OutageHolderLine (r := r) hn T b₀ P i)
       (fast : OutageLiveFastCompatible r P i) : RunExtends r P v.target := by
     by_cases hP : P = ⟨ep.genesisRoot, .pending⟩
     · rw [hP]
@@ -538,7 +536,7 @@ theorem outage_post_window_carry_and_lines {r : (epbsSystem ep V).Run} {T b₀ b
         q.frame = eraseFrame ℓ.frame → l ∈ e.acPost.locks →
         (∀ k ∈ e.acPre.locks, True → CompatibleNodes r P k.target) → CompatibleNodes r P l.target
   have all (n : Nat) : RestoredCasts r hn b₀ b₁ P n ∧
-      OutageHolderLine (r := r) hn T b₀ b₁ P n ∧ writers n := by
+      OutageHolderLine (r := r) hn T b₀ P n ∧ writers n := by
     induction n with
     | zero =>
       refine ⟨fun i hi => (Nat.not_lt_zero i hi).elim,
@@ -568,13 +566,13 @@ theorem outage_post_window_carry_and_lines {r : (epbsSystem ep V).Run} {T b₀ b
         obtain ⟨q, hq, hvq, hh⟩ := emittedAt_iff.mp hem
         obtain ⟨_, ht, _, hend⟩ := head_cast_sends hv hq hvq
         have hz : evtTime r i ≤ z := by
-          rw [show z = outageWinEnd sp b₁ r.2.horizon from rfl, outageWinEnd_eq]
-          refine le_min ?_ (evtTime_bounds hv (emittedAt_lt_length hv hem)).2
           rw [hslot] at hend
-          exact (hend.trans (by linarith)).trans gate
+          exact le_outageWinEnd expires (hend.trans (add_le_add_right
+            (show r.1.ΔAC ≤ 6 * r.1.ΔAC by linarith) _))
+            (evtTime_bounds hv (emittedAt_lt_length hv hem)).2
         exact arm hem hslot.le stop hz awake
           (fun u hu hf => (ht ▸ hh) (r.2.point.faultyAt_mono hu hf)) holder fast
-      have holders : OutageHolderLine (r := r) hn T b₀ b₁ P (n + 1) := by
+      have holders : OutageHolderLine (r := r) hn T b₀ P (n + 1) := by
         refine outageHolderLine_iff.mpr fun i hi v hem hR later hw hz => ?_
         rcases Nat.lt_or_eq_of_le (Nat.le_of_lt_succ hi) with h | rfl
         · exact holder.cast_extends h hem hR later hw hz
@@ -595,7 +593,7 @@ theorem outage_post_window_carry_and_lines {r : (epbsSystem ep V).Run} {T b₀ b
           intro later hw k hki b hbs hR hem
           exact holders.cast_extends (hki.trans_lt hi) hem hR (hbs ▸ later) (hbs ▸ hw)
             ((evtTime_mono hv hki hil).trans inWindow)
-        · exact outage_late_fast_writer_compatible clean hout hn written wf hf stop gate late
+        · exact outage_late_fast_writer_compatible clean hout hn written wf hf stop expires late
             (fun k hk b hem hslot => casts k (hk.trans_lt hi) b hem (Or.inl hslot))
       rcases Nat.lt_or_eq_of_le (Nat.le_of_lt_succ hi) with hi' | rfl
       · exact prevWriters stop (writtenBy_iff.mpr ⟨hi', hil, hy, qmem, qslot, hp, hconf, hpath⟩)

@@ -4,6 +4,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.ReadP
 public import ConsensusLean.ProtocolBlocks.Lemmas.Outage.Window
 import ConsensusLean.ProtocolBlocks.Lemmas.Outage.GateSlot
 import ConsensusLean.Lemmas.Problem.Facts.Regimes
+import ConsensusLean.Lemmas.Problem.LookBack
 import ConsensusLean.Lemmas.Tactic.Linarith
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Spec.CallLog
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Outcome.CallReplay
@@ -70,31 +71,31 @@ theorem outage_source_deadline (h : OutagePolicy r T b₀ b₁)
   obtain ⟨hT, hlag, hstop, hbud⟩ := outage_times h
   have hΔ := r.1.ΔAC_pos
   have hK : 0 ≤ (4 * (ep.k : Time)) * r.1.ΔAC := by positivity
-  have hb : T + r.1.ΔAC ≤ b₀ := by linarith
   have hTb : T ≤ b₀ := by linarith
-  have hTh : 0 ≤ r.2.horizon := hT.trans (hTb.trans horizon)
-  have hw := (outage_window_numbers (sp := sp) hT hlag hstop hbud hTh).2.1
+  have hw := (outage_window_numbers (sp := sp) hT hlag hstop hbud
+    (hT.trans (hTb.trans horizon))).2.1
+  obtain ⟨hg₁, hg₂⟩ := coverLabel_gates (sp := sp) (b₀ := b₀)
+    (show 2 * r.1.ΔAC ≤ b₀ by linarith)
+  have hts : sp.ts ((coverLabel sp b₀ : Int) - sp.k) =
+      sp.ts (coverLabel sp b₀) - (4 * (ep.k : Time)) * r.1.ΔAC := by
+    change 4 * r.1.ΔAC * ((coverLabel sp b₀ : Int) - ep.k) =
+      4 * r.1.ΔAC * (coverLabel sp b₀ : Int) - _
+    ring
+  change _ + 2 * r.1.ΔAC ≤ b₀ at hg₁
+  change b₀ < _ + 6 * r.1.ΔAC at hg₂
   have hTw : T ≤ w := by
     rw [show w = outageWinStart sp b₀ r.2.horizon from rfl, outageWinStart_eq]
-    exact le_min ((show T ≤ b₀ - (4 * sp.k + 6) * sp.Δ by exact le_sub_iff_add_le.mpr hlag).trans
-      (le_max_right _ _)) (hTb.trans horizon)
-  have hwb : w ≤ b₀ - sp.Δ := by
-    rw [show w = outageWinStart sp b₀ r.2.horizon from rfl, outageWinStart_eq]
-    apply (min_le_left _ _).trans
-    apply max_le <;> change _ ≤ b₀ - r.1.ΔAC
-    · linarith
-    · change b₀ - (4 * (ep.k : Time) + 6) * r.1.ΔAC ≤ b₀ - r.1.ΔAC
-      linarith
+    exact le_min (by rw [hts]; linarith) (hTb.trans horizon)
+  have hwb : w ≤ b₀ - r.1.ΔAC := hw.2.trans (by rw [hts]; linarith)
   rw [max_eq_right hTw]
-  refine ⟨hw.1, le_sub_iff_add_le.mp hwb, fun s hs => ?_⟩
-  exact add_le_add_left (hw.2.1.trans ((ts_le_iff sp).2 hs)) _
+  exact ⟨hw.1, le_sub_iff_add_le.mp hwb, fun s hs => add_le_add_left (outageWinStart_le hs) _⟩
 
 /-- The retained look-back covers the entire arming window. -/
 theorem outage_window_start_le (h : OutagePolicy r T b₀ b₁) (hn : 0 < (Model.pubOf r.1).n)
     (horizon : 0 ≤ r.2.horizon) :
     let sp := clock ep (Model.pubOf r.1) hn
-    let z := outageWinEnd sp b₁ r.2.horizon
-    max 0 (z - (12 * (ep.k : Time) + 7) * r.1.ΔAC) ≤ outageWinStart sp b₀ r.2.horizon := by
+    let z := outageWinEnd sp b₀ r.2.horizon
+    max 0 (z - (8 * (ep.k : Time) + 6) * r.1.ΔAC) ≤ outageWinStart sp b₀ r.2.horizon := by
   obtain ⟨hT, hlag, hstop, hbud⟩ := outage_times h
   exact (outage_window_numbers hT hlag hstop hbud horizon).2.2
 
@@ -102,7 +103,7 @@ theorem outage_window_start_le (h : OutagePolicy r T b₀ b₁) (hn : 0 < (Model
 It need not remain awake or honest until the end of the fixed arming window. -/
 theorem outage_holder_awake_at_endpoint (hn : 0 < (Model.pubOf r.1).n) {y : V} {d : Time} :
     let w := outageWinStart (clock ep (Model.pubOf r.1) hn) b₀ r.2.horizon
-    let η := (12 * (ep.k : Time) + 7) * r.1.ΔAC
+    let η := (8 * (ep.k : Time) + 6) * r.1.ΔAC
     let c := max ((epbsSystem ep V).cDur (epbsContract ep) r) (η - 1)
     max 0 (d - η) ≤ w → y ∈ (r.2.point.retain d).readyAt c d →
     r.2.point.AwakeOnClosed y w d ∧ ∀ u ≤ d, r.2.point.HonestAt y u := by
@@ -120,8 +121,8 @@ theorem outage_holder_window (h : OutagePolicy r T b₀ b₁) (hn : 0 < (Model.p
     (horizon : 0 ≤ r.2.horizon) {y : V} :
     let sp := clock ep (Model.pubOf r.1) hn
     let w := outageWinStart sp b₀ r.2.horizon
-    let z := outageWinEnd sp b₁ r.2.horizon
-    let η := (12 * (ep.k : Time) + 7) * r.1.ΔAC
+    let z := outageWinEnd sp b₀ r.2.horizon
+    let η := (8 * (ep.k : Time) + 6) * r.1.ΔAC
     let c := max ((epbsSystem ep V).cDur (epbsContract ep) r) (η - 1)
     y ∈ (r.2.point.retain z).readyAt c z →
     r.2.point.AwakeOnClosed y w z ∧ ∀ u ≤ z, r.2.point.HonestAt y u :=
@@ -194,12 +195,8 @@ theorem outage_holder_writer_slot (h : OutagePolicy r T b₀ b₁)
   have hK' : (2 : Time) ≤ ep.k := by exact_mod_cast hK
   have extra := mul_nonneg (show (0 : Time) ≤ 4 * (ep.k : Time) - 4 by linarith only [hK']) hΔ.le
   have hTprev : T < sp.ts (j₀ - 1 : Nat) := by linarith only [hlag, hgate', hprev, extra]
-  have hwprev : outageWinStart sp b₀ r.2.horizon ≤ sp.ts (j₀ - 1 : Nat) := by
-    rw [outageWinStart_eq]
-    apply (min_le_left _ _).trans
-    apply max_le (hT.trans hTprev.le)
-    change b₀ - (4 * (ep.k : Time) + 6) * sp.Δ ≤ sp.ts (j₀ - 1 : Nat)
-    linarith only [hgate', hprev, extra]
+  have hwprev : outageWinStart sp b₀ r.2.horizon ≤ sp.ts (j₀ - 1 : Nat) :=
+    outageWinStart_le (show (j₀ : Int) - ep.k ≤ (j₀ - 1 : Nat) by omega)
   by_cases he : s ≤ j₀ - 1 + ep.k
   · rw [show m = j₀ - 1 from ite_eq_left he]
     exact ⟨by omega, he, hTprev, hwprev, by linarith only [hprev, hgate, hstop]⟩
@@ -236,24 +233,14 @@ theorem outage_writer_vote_window (h : OutagePolicy r T b₀ b₁)
     (by simpa only [Goldilocks.AC.ACParams.ts, Nat.cast_zero, mul_zero] using hT)).2
   have hpos : 1 ≤ s := by omega
   have hts := (ts_le_iff sp).2 (show (s : Int) ≤ j₀ by exact_mod_cast hs)
-  refine ⟨hpos, ?_, (add_le_add_left hts _).trans hgate⟩
-  rw [outageWinStart_eq]
-  apply (min_le_left _ _).trans
-  apply max_le
-  · simp only [Goldilocks.AC.ACParams.ts]
-    positivity
-  have hsk : (j₀ : Int) ≤ ((s - 1 : Nat) : Int) + ep.k := by omega
-  have hgap := (ts_le_iff sp).2 hsk
-  change b₀ - (4 * (ep.k : Time) + 6) * sp.Δ ≤ sp.ts (s - 1 : Nat)
-  change b₀ < sp.ts j₀ + 6 * sp.Δ at hgate'
-  simp only [Goldilocks.AC.ACParams.ts, mul_add] at hgap hgate' ⊢
-  linarith only [hgap, hgate']
+  exact ⟨hpos, outageWinStart_le (show (j₀ : Int) - ep.k ≤ (s - 1 : Nat) by omega),
+    (add_le_add_left hts _).trans hgate⟩
 
 /-- Every row read by either slow writer comes from a strictly later label
 than the source origin, and its own regular call is still before the stop.
 The writer is awake by that row's slot start, not necessarily one slot earlier. -/
 theorem outage_saved_row_window (h : OutagePolicy r T b₀ b₁)
-    (hn : 0 < (Model.pubOf r.1).n) (horizon : b₀ ≤ r.2.horizon) {σ s q : Nat} :
+    (hn : 0 < (Model.pubOf r.1).n) {σ s q : Nat} :
     let sp := clock ep (Model.pubOf r.1) hn
     let j₀ := coverLabel sp b₀
     sp.ts σ ≤ T → j₀ - 1 ≤ s → s ≤ j₀ → (s : Int) - ep.k < q → q < s →
@@ -267,10 +254,7 @@ theorem outage_saved_row_window (h : OutagePolicy r T b₀ b₁)
   have hK := ep.two_le_k
   obtain ⟨hσ₀, hj₀⟩ : σ + ep.k < j₀ ∧ ep.k < j₀ := armed_label_lt (sp := sp) hT hlag hσ
   have hq : (j₀ : Int) - ep.k ≤ q := by omega
-  have hw := (outage_source_deadline h hn horizon).2.2 q hq
-  have hwq : outageWinStart sp b₀ r.2.horizon ≤ sp.ts q := by
-    have hw' := add_le_add_left (le_max_right T (outageWinStart sp b₀ r.2.horizon)) sp.Δ
-    exact le_of_add_le_add_right (hw'.trans hw)
+  have hwq : outageWinStart sp b₀ r.2.horizon ≤ sp.ts q := outageWinStart_le hq
   have hgate := (coverLabel_gates (sp := sp) (b₀ := b₀)
     (by linarith only [hT, hlag, hk, hΔ])).1
   have hqj := (ts_le_iff sp).2 (show (q : Int) + 1 ≤ j₀ by omega)
@@ -405,9 +389,9 @@ private theorem outage_opponents_lt_at (h : OutagePolicy r T b₀ b₁) (s : Nat
     (hz : z ≤ r.2.horizon) (hne : (r.2.sel (.c1 s)).Nonempty)
     (selected : (epbsProgress ep V).toExternal.selected r.1 (r.2.key, r.2.sel) u =
       (r.2.sel (.c1 s)).map r.2.key.toEmbedding)
-    (hvote : max 0 (z - (12 * (ep.k : Time) + 7) * r.1.ΔAC) ≤ u ∧ u ≤ z) :
+    (hvote : max 0 (z - (8 * (ep.k : Time) + 6) * r.1.ΔAC) ≤ u ∧ u ≤ z) :
     let p := r.2.point
-    let η := (12 * (ep.k : Time) + 7) * r.1.ΔAC
+    let η := (8 * (ep.k : Time) + 6) * r.1.ΔAC
     let c := max ((epbsSystem ep V).cDur (epbsContract ep) r) (η - 1)
     let K := (r.2.sel (.c1 s)).map r.2.key.toEmbedding
     let R := (p.retain z).readyAt c z
@@ -416,7 +400,7 @@ private theorem outage_opponents_lt_at (h : OutagePolicy r T b₀ b₁) (s : Nat
   classical
   dsimp only at hvote ⊢
   let Δ := r.1.ΔAC
-  let η := (12 * (ep.k : Time) + 7) * Δ
+  let η := (8 * (ep.k : Time) + 6) * Δ
   let c := max ((epbsSystem ep V).cDur (epbsContract ep) r) (η - 1)
   have hΔ : 0 < Δ := r.1.ΔAC_pos
   have hη : 0 < η := by dsimp only [η]; positivity
@@ -427,24 +411,24 @@ private theorem outage_opponents_lt_at (h : OutagePolicy r T b₀ b₁) (s : Nat
     linarith
   have hsel : max 0 (z - (z - u)) = u := by rw [sub_sub_cancel, max_eq_right hu]
   have hne' : ((r.2.sel (.c1 s)).map r.2.key.toEmbedding).Nonempty := hne.map
-  have hη_eq : (((epbsContract ep).params.η : Nat) : Time) * r.1.ΔAC = η := by
-    change ((12 * ep.k + 7 : Nat) : Time) * Δ = η
-    push_cast
-    rfl
-  have hcount := h.2.2.2 (z - u) (sub_nonneg.mpr huz) (hη_eq.symm ▸ hδ)
+  have hη_le : η ≤ (((epbsContract ep).params.η : Nat) : Time) * r.1.ΔAC := by
+    change (8 * (ep.k : Time) + 6) * Δ ≤ ((12 * ep.k + 7 : Nat) : Time) * Δ
+    exact mul_le_mul_of_nonneg_right (by push_cast; linarith [Int.natCast_nonneg ep.k]) hΔ.le
+  have hc0 : 0 ≤ c := (mul_nonneg (Int.natCast_nonneg _) hΔ.le).trans (le_max_left _ _)
+  have hcount := (h.2.2.2 (z - u) (sub_nonneg.mpr huz) (hδ.trans hη_le)).lookBack_mono
+    (η' := η) (c' := c) (show (0 : ℚ) ≤ 1 / 2 by norm_num) le_rfl hη hη_le hc0
+    (max_le_max_left _ (sub_le_sub_right hη_le 1))
   have hcount' := hcount z (hu.trans huz) hz (by
     change ((epbsProgress ep V).toExternal.selected r.1 (r.2.key, r.2.sel)
       (max 0 (z - (z - u)))).Nonempty
     rw [hsel]
     exact selected.symm ▸ hne')
-  change (if η ≤ 0 then _ else _) at hcount'
   dsimp only at hcount'
   have hK : (epbsProgress ep V).toExternal.selected ((epbsSystem ep V).pt r).env
       ((epbsProgress ep V).toExternal.ext r) u = _ := selected
   rw [ite_eq_right hη.not_ge, hsel, hK] at hcount'
   change ((epbsContract ep).params.θ * _ < _) at hcount'
-  have hη_eq' : ((epbsContract ep).params.η : Time) * ((epbsSystem ep V).pt r).env.ΔAC = η := hη_eq
-  rw [show (epbsContract ep).params.θ = 1 / 2 from rfl, hη_eq'] at hcount'
+  rw [show (epbsContract ep).params.θ = 1 / 2 from rfl] at hcount'
   exact EnvPoint.opponents_inter_lt_of_retain _ (show z ≤ r.2.point.lookAhead (5 * Δ) z from
     le_min (le_add_of_nonneg_right (by positivity)) hz) hcount'
 
@@ -452,9 +436,9 @@ private theorem outage_opponents_lt_at (h : OutagePolicy r T b₀ b₁) (s : Nat
 theorem outage_vote_opponents_lt (h : OutagePolicy r T b₀ b₁) (s : Nat) (z : Time)
     (hz : z ≤ r.2.horizon) (hne : (r.2.sel (.c1 s)).Nonempty)
     (hvote : let u : Time := 4 * r.1.ΔAC * s + r.1.ΔAC
-      max 0 (z - (12 * (ep.k : Time) + 7) * r.1.ΔAC) ≤ u ∧ u ≤ z) :
+      max 0 (z - (8 * (ep.k : Time) + 6) * r.1.ΔAC) ≤ u ∧ u ≤ z) :
     let p := r.2.point
-    let η := (12 * (ep.k : Time) + 7) * r.1.ΔAC
+    let η := (8 * (ep.k : Time) + 6) * r.1.ΔAC
     let c := max ((epbsSystem ep V).cDur (epbsContract ep) r) (η - 1)
     let K := (r.2.sel (.c1 s)).map r.2.key.toEmbedding
     let R := (p.retain z).readyAt c z
@@ -469,8 +453,8 @@ unlock threshold is measured against all assigned seats, not only participants. 
 theorem outage_signer_counts_in_slot (h : OutagePolicy r T b₀ b₁) (s : Nat) (z : Time)
     (hz : z ≤ r.2.horizon) (hne : (r.2.sel (.c1 s)).Nonempty)
     {u : Time} (hslot : 4 * r.1.ΔAC * s ≤ u ∧ u < 4 * r.1.ΔAC * s + 4 * r.1.ΔAC)
-    (hu : max 0 (z - (12 * (ep.k : Time) + 7) * r.1.ΔAC) ≤ u ∧ u ≤ z) :
-    let η := (12 * (ep.k : Time) + 7) * r.1.ΔAC
+    (hu : max 0 (z - (8 * (ep.k : Time) + 6) * r.1.ΔAC) ≤ u ∧ u ≤ z) :
+    let η := (8 * (ep.k : Time) + 6) * r.1.ΔAC
     let c := max ((epbsSystem ep V).cDur (epbsContract ep) r) (η - 1)
     let R := (r.2.point.retain z).readyAt c z
     let O := ((r.2.point.retain z).awakeIn (max 0 (z - η)) z \ R) ∪ r.2.point.faultyAt z
@@ -519,8 +503,8 @@ open Classical in
 theorem outage_vote_signer_counts (h : OutagePolicy r T b₀ b₁) (s : Nat) (z : Time)
     (hz : z ≤ r.2.horizon) (hne : (r.2.sel (.c1 s)).Nonempty)
     (hvote : let u : Time := 4 * r.1.ΔAC * s + r.1.ΔAC
-      max 0 (z - (12 * (ep.k : Time) + 7) * r.1.ΔAC) ≤ u ∧ u ≤ z) :
-    let η := (12 * (ep.k : Time) + 7) * r.1.ΔAC
+      max 0 (z - (8 * (ep.k : Time) + 6) * r.1.ΔAC) ≤ u ∧ u ≤ z) :
+    let η := (8 * (ep.k : Time) + 6) * r.1.ΔAC
     let c := max ((epbsSystem ep V).cDur (epbsContract ep) r) (η - 1)
     let R := (r.2.point.retain z).readyAt c z
     let O := ((r.2.point.retain z).awakeIn (max 0 (z - η)) z \ R) ∪ r.2.point.faultyAt z

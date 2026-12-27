@@ -398,9 +398,10 @@ theorem goldilocks_outageRecoveryBinding (S : Setup) {L : Contract ProgressReq}
       C'.outageBudget = C.outageBudget) ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
   have hΔ : (S.params (pubOf E) hn).Δ = E.ΔAC := rfl
   have h1 : (1 : Time) ≤ E.ΔAC := E.ΔAC_pos
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · rw [er, hr, hΔ, hL.recovery]; norm_num
   · rw [eθ, hθ, hL.θ]
+  · rw [eθ, hθ]; norm_num
   · change _ + 1 ≤ (L.params.catchUp : Time) * E.ΔAC
     rw [ec, hc, hΔ, hL.catchUp]
     push_cast
@@ -409,7 +410,9 @@ theorem goldilocks_outageRecoveryBinding (S : Setup) {L : Contract ProgressReq}
     rw [el, hl, hΔ, hL.ahead]; norm_num
   · change _ = (L.params.committeeAhead : Time) * E.ΔAC
     rw [ecl, hcl, hΔ, hL.committeeAhead]; norm_num
-  · rw [eη, hη, hΔ, hL.η]
+  · rw [eη, hη, hΔ]
+    exact mul_le_mul_of_nonneg_right (by exact_mod_cast hL.η) (by linarith)
+  · rw [eη, hη, hΔ]; positivity
   · rw [elag, hlag, hΔ, hL.lag]
   · rw [eb, hb, hΔ, hL.budget]
 

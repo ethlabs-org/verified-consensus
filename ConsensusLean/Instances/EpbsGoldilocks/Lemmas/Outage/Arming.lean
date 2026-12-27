@@ -717,7 +717,7 @@ theorem outage_saved_row_logged (hv : (epbsSystem ep V).Valid r)
     σ < q ∧ 0 < q ∧ 4 * r.1.ΔAC * q + 6 * r.1.ΔAC ≤ b₀ ∧
       ∃ i < j, ∃ e ℓ, RegularGate r y i q e ℓ := by
   intro sp hhor hσ hs₀ hs₁ hq₀ hq₁ awake honest
-  obtain ⟨hσq, hq, hw, hpre, hbefore⟩ := outage_saved_row_window hout hn hhor hσ hs₀ hs₁ hq₀ hq₁
+  obtain ⟨hσq, hq, hw, hpre, hbefore⟩ := outage_saved_row_window hout hn hσ hs₀ hs₁ hq₀ hq₁
   have hg : sp.ts q + 6 * sp.Δ < evtTime r j := (evtTime_of_getElem he).symm ▸ hbefore
   obtain ⟨i, e, ℓ, G⟩ := regular_gate_of_awake hv q le_rfl (hpre.trans hhor)
     (fun hf => honest (r.2.point.faultyAt_mono hg.le hf))

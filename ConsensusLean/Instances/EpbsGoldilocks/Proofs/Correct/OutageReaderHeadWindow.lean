@@ -146,10 +146,10 @@ theorem outageReaderHead_at_read {r : (epbsSystem ep V).Run}
       hc₂.trans_le (by push_cast; linarith))).1
   have hk : HonestCut r y k := honestCut_endCut hv hy.1 hy.2.2.1
   have hkt : r.2.cutTime k ≤ t := cutTime_endCut_le hv hy.1
-  let η := (12 * (ep.k : Time) + 7) * r.1.ΔAC
+  let η := (8 * (ep.k : Time) + 6) * r.1.ΔAC
   have hη : 11 * r.1.ΔAC ≤ η := by
     have hk : (2 : Time) ≤ ep.k := by exact_mod_cast ep.two_le_k
-    change 11 * r.1.ΔAC ≤ (12 * (ep.k : Time) + 7) * r.1.ΔAC
+    change 11 * r.1.ΔAC ≤ (8 * (ep.k : Time) + 6) * r.1.ΔAC
     nlinarith
   have hm₀ : 0 ≤ 4 * r.1.ΔAC * ((m + 1 : Nat) : Int) := by positivity
   obtain ⟨hcover, -⟩ := outage_declaration_signers (z := t) hv hk.1

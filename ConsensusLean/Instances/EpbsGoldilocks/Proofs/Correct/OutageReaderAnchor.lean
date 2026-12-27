@@ -31,7 +31,6 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelay
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayFrame
 import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.OutageReaderFloors
-import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.OutageReaderTiming
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.LocalPath
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Outage.PrefixSupply
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.TickRun
@@ -105,7 +104,7 @@ theorem OutageLines.holder_cast {r : (epbsSystem ep V).Run} {T b₀ b₁ : Time}
     {hn : 0 < (Model.pubOf r.1).n} (lines : OutageLines r hn T b₀ b₁ a)
     {v : HeadVote (Fintype.card V)} {i : Nat} {d : Time} (hem : EmittedAt r v i)
     (hs : outageRestoredLabel (clock ep (Model.pubOf r.1) hn) b₁ ≤ v.slot) (hid : evtTime r i ≤ d) :
-    let η := (12 * (ep.k : Time) + 7) * r.1.ΔAC
+    let η := (8 * (ep.k : Time) + 6) * r.1.ΔAC
     let c := max ((epbsSystem ep V).cDur (epbsContract ep) r) (η - 1)
     (v.slot = outageRestoredLabel (clock ep (Model.pubOf r.1) hn) b₁ →
       max 0 (d - η) ≤ outageWinStart (clock ep (Model.pubOf r.1) hn) b₀ r.2.horizon) →
@@ -136,7 +135,7 @@ theorem outage_reader_gate_cover_of_lines {r : (epbsSystem ep V).Run} {T b₀ b�
         Extends Φ a x' := by
   intro sp A Φ
   let d : Time := 4 * r.1.ΔAC * s + 6 * r.1.ΔAC
-  let η := (12 * (ep.k : Time) + 7) * r.1.ΔAC
+  let η := (8 * (ep.k : Time) + 6) * r.1.ΔAC
   let c := max ((epbsSystem ep V).cDur (epbsContract ep) r) (η - 1)
   let R := (r.2.point.retain d).readyAt c d
   let K := r.2.sel (.c1 s)

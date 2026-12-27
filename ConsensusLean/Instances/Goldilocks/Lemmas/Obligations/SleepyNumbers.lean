@@ -23,7 +23,8 @@ structure SleepyNumbers (S : Setup) (L : Contract ProgressReq) : Prop where
   catchUp : L.params.catchUp = 19
   ahead : L.params.ahead = 5
   committeeAhead : L.params.committeeAhead = 5
-  η : L.params.η = 12 * S.k + 7
+  /-- The look-back covers the outage window, which is `8k + 6` delays long. -/
+  η : 8 * S.k + 6 ≤ L.params.η
   lag : L.params.lag = 4 * S.k + 6
   budget : L.params.budget = 4 * S.k - 5
   recovery : L.params.recovery = 9
@@ -35,7 +36,7 @@ theorem sleepyNumbers (S : Setup) (A : HealthyAssumptions S) : SleepyNumbers S (
   catchUp := rfl
   ahead := rfl
   committeeAhead := rfl
-  η := rfl
+  η := by change _ ≤ 12 * S.k + 7; omega
   lag := rfl
   budget := rfl
   recovery := rfl
@@ -47,7 +48,7 @@ theorem sleepyNumbers_every (S : Setup) :
   catchUp := rfl
   ahead := rfl
   committeeAhead := rfl
-  η := rfl
+  η := by change _ ≤ 12 * S.k + 7; omega
   lag := rfl
   budget := rfl
   recovery := rfl

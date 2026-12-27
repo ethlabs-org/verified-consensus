@@ -372,9 +372,10 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
     so both get stronger; `Admissible` does not bound the heal, and the generic realizability witnesses give
     `SafeActive` from every start, so realizability is unaffected.
   - arming lag `4k + 6`: the label before the outage label (`k + 1½` slots before `b₀`) is fully armed by `b₀`.
-  - look-back `η = 12k + 7`: the proof window `[b₀ − (4k + 6)ΔAC, b₁ + (4k + 6)ΔAC]` starts by
-    `t_{j₀ − k}` (the formation window of the arming lock) and ends after the restored votes of labels up to
-    `j₀ + k`. Its length is at most `(budget + 2(4k + 6))ΔAC = (12k + 7)ΔAC`; clamping only shortens it.
+  - look-back `η = 12k + 7`: it covers the proof window, which starts at `t_{j₀ − k}` (the formation window of
+    the arming lock) and ends at `t_{j₀ + k} + 6ΔAC`, the update of the last label whose votes can use the lock of
+    `j₀`. The window is `(8k + 6)ΔAC` long; the horizon only shortens it. The proofs use `8k + 6`
+    (`outage_window_numbers`), and a longer look-back asks for more (`EnvPoint.SleepyIn.lookBack_mono`).
   - outage participation catch-up `max cDur (η·ΔAC − 1)`: `Ready c` requires awake time throughout
     `[max 0 (t − c − 1), t]`, so readiness covers the full look-back. The `1` is one time unit, not one delay.
     At the endpoint this catch-up is `(12k + 7)ΔAC − 1`, while readers and the other regimes keep `19ΔAC`.
@@ -389,8 +390,8 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
     (V), which went with the node-level regime rows.
   - committee look-back `η·ΔAC`: the participation bound at `t` holds in every nonempty committee selected
     at `s ∈ [max 0 (t − η·ΔAC), t]`. This supplies the proof's slot committees at a common observation time,
-    with a common ready set and fault charge. Reusing `η` avoids another parameter; `(8k + 3)ΔAC` suffices
-    to cover the proof's committee selection times, but is not used as a separate bound.
+    with a common ready set and fault charge. Reusing `η` avoids another parameter; the committees counted at the
+    window end are selected at most `(4k + 10)ΔAC` earlier, but this is not used as a separate bound.
   - committee look-ahead `5` (`committeeAhead`): a slot committee's support at `t_s + ΔAC` is charged with the
     faults up to the slot's confirmation update at `t_s + 6ΔAC`, as for the sleepy look-ahead. The outage
     clause uses this same look-ahead relative to the observation time, not the earlier selection time.

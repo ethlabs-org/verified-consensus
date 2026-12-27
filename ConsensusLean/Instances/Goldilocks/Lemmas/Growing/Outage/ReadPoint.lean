@@ -44,19 +44,16 @@ theorem goldilocks_outageReadPoint
     have hth : t ≤ p.horizon := hRy.1.2.2.2
     have hhor : 0 ≤ p.horizon := hRy.1.2.2.1.trans hth
     have hsh : b₀ ≤ p.horizon := by linarith
-    obtain ⟨hnum, ⟨ha0, haj, -⟩, hlook⟩ :=
+    obtain ⟨hnum, ⟨ha0, haj⟩, hlook⟩ :=
       outage_window_numbers (hor := p.horizon) hT hlag hb01 hbud hhor
     rw [← hη] at hlook
     set j₀ := Compose.coverLabel sp b₀
     set a := outageWinStart sp b₀ p.horizon
-    set z := outageWinEnd sp b₁ p.horizon
+    set z := outageWinEnd sp b₀ p.horizon
     set c := max C.catchUp (C.outageEta - 1)
-    have hzh : z ≤ p.horizon := outageWinEnd_le_horizon sp b₁ p.horizon
-    have hzdef : z = min (b₁ + (4 * sp.k + 6) * sp.Δ) p.horizon := outageWinEnd_eq sp b₁ _
-    have hz0 : 0 ≤ z := by
-      have : (0 : Time) ≤ (4 * sp.k + 6) * sp.Δ := by positivity
-      rw [hzdef]
-      exact le_min (by linarith) hhor
+    have hzh : z ≤ p.horizon := outageWinEnd_le_horizon sp b₀ p.horizon
+    have hz0 : 0 ≤ z := ProtocolBlocks.le_outageWinEnd (Nat.le_add_right _ _)
+      (add_nonneg (ts_natCast_nonneg _) (by positivity)) hhor
     have hBB := fun b (hb' : b ≤ p.horizon) => outage_bounds_of_local hC hrun hb hp hK hb'
     -- the holders and opponents at the window end
     have hclass : ∀ x u, a ≤ u → u ≤ z → x ∈ H z → tr.awake x u →

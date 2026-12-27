@@ -38,7 +38,6 @@ import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.OutageInteriorSlow
 import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.OutagePreTallyLocks
 import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.OutageReaderObligations
 import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.OutageReaderRegular
-import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.OutageReaderTiming
 import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.OutageReadPoint
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Tactic.Linarith
@@ -109,7 +108,7 @@ theorem restored_cast_prev_holder (hv : (epbsSystem ep V).Valid r)
     (slot : v.slot = s + 1) (hs : 1 ≤ s) {k : Fin (Fintype.card V)}
     (hk : k ∈ r.2.sel (.c1 s)) :
     let d := evtTime r i
-    let η := (12 * (ep.k : Time) + 7) * r.1.ΔAC
+    let η := (8 * (ep.k : Time) + 6) * r.1.ΔAC
     let c := max ((epbsSystem ep V).cDur (epbsContract ep) r) (η - 1)
     r.2.key k ∈ (r.2.point.retain d).readyAt c d →
     ∃ j a, j < i ∧ a.signer = k ∧ a.slot = s ∧ EmittedAt r a j ∧
@@ -137,7 +136,7 @@ theorem restored_cast_prev_holder (hv : (epbsSystem ep V).Valid r)
     have hc : η - 1 ≤ c := le_max_right _ _
     have hep : (2 : Time) ≤ ep.k := by exact_mod_cast ep.two_le_k
     have hη : 10 * Δ ≤ η := by
-      change 10 * Δ ≤ (12 * (ep.k : Time) + 7) * Δ
+      change 10 * Δ ≤ (8 * (ep.k : Time) + 6) * Δ
       nlinarith [mul_nonneg (sub_nonneg.mpr hep) hΔ.le]
     apply max_le (by positivity)
     rw [hs']
@@ -275,7 +274,7 @@ theorem restored_slot_scored {r : (epbsSystem ep V).Run} (clean : CleanRun r) {T
     {s : Nat} (restore : b₁ ≤ 4 * r.1.ΔAC * s + r.1.ΔAC) {P : Node}
     (carry : ∀ (w c : HeadVote (Fintype.card V)) (k m : Nat), EmittedAt r w k → w.slot = s + 1 →
       EmittedAt r c m → c.slot = s →
-      let η := (12 * (ep.k : Time) + 7) * r.1.ΔAC
+      let η := (8 * (ep.k : Time) + 6) * r.1.ΔAC
       let cc := max ((epbsSystem ep V).cDur (epbsContract ep) r) (η - 1)
       r.2.key c.signer ∈ (r.2.point.retain (evtTime r k)).readyAt cc (evtTime r k) →
       RunExtends r P c.target) :
@@ -289,7 +288,7 @@ theorem restored_slot_scored {r : (epbsSystem ep V).Run} (clean : CleanRun r) {T
   intro w k qw hq hqw slot honest
   have hv := clean.1
   let d := evtTime r k
-  let η := (12 * (ep.k : Time) + 7) * r.1.ΔAC
+  let η := (8 * (ep.k : Time) + 6) * r.1.ΔAC
   let cc := max ((epbsSystem ep V).cDur (epbsContract ep) r) (η - 1)
   let K := r.2.sel (.c1 s)
   let H := K.filter fun k' => r.2.key k' ∈ (r.2.point.retain d).readyAt cc d

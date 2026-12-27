@@ -321,7 +321,7 @@ theorem outage_reader_head_domain_of_read_cut
     let an := AC.anchor sp L.node.ac Φ L.time
     let hn : 0 < (Model.pubOf r.1).n := Fintype.card_pos_iff.mpr ⟨x⟩
     (∀ n ≤ r.2.events.length,
-      OutageHolderLine (r := r) hn T b₀ b₁ a n ∧ OutageLiveFastCompatible r a n) →
+      OutageHolderLine (r := r) hn T b₀ a n ∧ OutageLiveFastCompatible r a n) →
     OutageReaderStoredLocks r y t a →
     Extends Φ ⟨Φ.F.root, .pending⟩ a →
     (Extends Φ a an ∨ Extends Φ an a) ∧

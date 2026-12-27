@@ -96,7 +96,7 @@ theorem goldilocksACCorrectLocal_of_healing
       hold := sp.Δ
       recovery := 9 * sp.Δ
       θ := 1 / 2
-      outageEta := ((12 * sp.k + 7 : Nat) : Time) * sp.Δ
+      outageEta := ((8 * sp.k + 6 : Nat) : Time) * sp.Δ
       outageLag := ((4 * sp.k + 6 : Nat) : Time) * sp.Δ
       outageBudget := ((4 * sp.k - 5 : Nat) : Time) * sp.Δ
       committeeLook := 5 * sp.Δ
