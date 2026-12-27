@@ -21,15 +21,10 @@ AsChainShape and Obligations remain instance-side.
 
 ## Enforceable preparation, not completed separation
 
-check-boundaries.py rejects every actual ConsensusLean.Blocks module whose transitive
-project-import closure reaches ConsensusLean.Instances, including through generic intermediaries.
-The rule has no exception mechanism and does not stop at forwarding imports.
-Existing layer/visibility rules still apply; this adds no allowed layer edge or exemption.
-Positive graph fixtures cover foundational imports and component-prefix matching; negative
-fixtures cover direct and transitive instance dependencies. Existing fixture verdicts must stay unchanged.
-
-There are currently zero modules under `ConsensusLean.Blocks`; `ProtocolBlocks` is a different
-prefix and its imports are governed by the layer matrix. A future migration to `Blocks` must demonstrate a nonempty
+The layer matrix governs which `Instances` layers `ProtocolBlocks` may use, directly and through other
+modules. Most `ProtocolBlocks` modules still reach the shared Goldilocks vocabulary there, so no rule keeps them
+off `Instances` as a whole. No module lies under `ConsensusLean.Blocks`, and a module there would be in no layer,
+which fails. A future migration to `Blocks` must add the independence rule for it and demonstrate a nonempty
 dependency-closed block inventory, no backward Blocks → Instances forwarding, no cycles, exact
 module ownership/import effects, preserved replay leaf coverage and per-declaration trust metadata.
 Old forwarding paths may point toward Blocks; Blocks may not point back to them.
