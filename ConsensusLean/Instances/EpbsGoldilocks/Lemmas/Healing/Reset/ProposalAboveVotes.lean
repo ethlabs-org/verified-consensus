@@ -203,7 +203,7 @@ theorem proposal_above_of_prevSlot_votes_warm {g : Time} {s₀ N M : Nat} {top :
     (hW : FrameWindow r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J)
     (hg : max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀)
     {i : Nat} {C : Beacon (Fintype.card V)} (hC : HonestProposal r i C)
-    (hwarm : s₀ + 2 * ep.k ≤ C.slot) (hCN : C.slot ≤ N) {x : Node}
+    (hwarm : s₀ + ep.k ≤ C.slot) (hCN : C.slot ≤ N) {x : Node}
     (habove : ∀ a j, EmittedAt r a j → C.slot - 1 ≤ a.slot →
       r.2.cutTime (j + 1) ≤ slotStart r C.slot → RunExtends r x a.target)
     (hgeometry :

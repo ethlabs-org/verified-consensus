@@ -301,13 +301,14 @@ theorem reportFollow_of_heads_locks {g b : Time} {s₀ N M : Nat} {top : Prop}
     {J : Beacon (Fintype.card V)} (hh : RunHealthy r g) (hnet : NetService r g b)
     (hcatch : CatchRun r g (2 * r.1.ΔAC)) (hb : b ≤ r.2.horizon)
     (hW : FrameWindow r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J)
-    (hg : max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀) (hNb : slotStart r N + 2 * r.1.ΔAC ≤ b)
-    (hcasts : ∀ i B, HonestProposal r i B → s₀ + 2 * ep.k ≤ B.slot → B.slot + 1 ≤ N →
+    (hg : max g 0 + 4 * r.1.ΔAC + 4 * r.1.ΔAC * ep.k ≤ slotStart r s₀)
+    (hNb : slotStart r N + 2 * r.1.ΔAC ≤ b)
+    (hcasts : ∀ i B, HonestProposal r i B → s₀ + ep.k ≤ B.slot → B.slot + 1 ≤ N →
       HeadsTargetProposal r B)
-    (hlocks : ∀ i B, HonestProposal r i B → s₀ + 2 * ep.k ≤ B.slot → B.slot + 1 ≤ N →
+    (hlocks : ∀ i B, HonestProposal r i B → s₀ + ep.k ≤ B.slot → B.slot + 1 ≤ N →
       CloseStoredLocks r B)
     (carry : WindowFastCarry r g b s₀ N M top J) :
-    ∀ i B, HonestProposal r i B → s₀ + 2 * ep.k ≤ B.slot → B.slot + 1 ≤ N →
+    ∀ i B, HonestProposal r i B → s₀ + ep.k ≤ B.slot → B.slot + 1 ≤ N →
     ∀ y, r.2.point.HonestAt y (slotStart r (B.slot + 1) + 2 * r.1.ΔAC) →
     ∃ j p Φ E R, ReportEntry r y j p Φ E ∧ R ∈ Φ.tree ∧ eraseBlock R = E ∧
       R ∈ HonestBlocks r ∧ slotStart r B.slot ≤ evtTime r j ∧
@@ -320,13 +321,14 @@ theorem reportFollow_of_heads_locks {g b : Time} {s₀ N M : Nat} {top : Prop}
         Anc (HonestBlocks r) R D := by
   intro i B hB hwarm hBN y hy
   have hs : s₀ ≤ B.slot := by omega
+  have hg' := (warm_start hg).1
   obtain ⟨hΔ, hsB, hstep, hBN'⟩ := window_slot_times (r := r) hs hBN
   have hph : ProposalAcceptHeight r B := ⟨i, own_proposal_height_index_of_healthy hh hB⟩
   -- the same-reader midpoint: a report above `B` holding `B`'s fast lock
   obtain ⟨j, q, Φ, E, R, hrep, hR, hRE, hRH, hjt, hBR, -⟩ :=
-    same_reader_report_of_close_inputs hh (by linarith only [hg, hsB, hΔ])
+    same_reader_report_of_close_inputs hh (by linarith only [hg', hsB, hΔ])
       (by linarith only [hBN', hNb, hb]) hy fun j q e₀ e ℓ hj h₀ he _ _ => by
-    obtain ⟨e', expiry, h₀', hl, hexp⟩ := closeLock_of_proposalHeight hh hnet hb hW hg hNb hB hs
+    obtain ⟨e', expiry, h₀', hl, hexp⟩ := closeLock_of_proposalHeight hh hnet hb hW hg' hNb hB hs
       hBN hph (hcasts i B hB hwarm hBN) (hlocks i B hB hwarm hBN) hj hy
     obtain rfl : e' = e₀ := Option.some.inj (h₀'.symm.trans h₀)
     have hslot : (Family.params (Reads.atCut r y j)).slot (evtTime r j) = B.slot + 1 := by
@@ -334,7 +336,7 @@ theorem reportFollow_of_heads_locks {g b : Time} {s₀ N M : Nat} {top : Prop}
       refine ProtocolBlocks.slot_of_mem _ (B.slot + 1) (le_add_of_nonneg_right (by positivity)) ?_
       change _ < slotStart r (B.slot + 1 + 1)
       simp only [slotStart, Model.Event.time]; push_cast; linarith only [hΔ]
-    exact ⟨closeViable_at_of_proposalHeight hh hnet hW hg hNb hB hs hBN hph hj hy
+    exact ⟨closeViable_at_of_proposalHeight hh hnet hW hg' hNb hB hs hBN hph hj hy
       (List.getElem?_eq_some_iff.mp he).1, expiry, hl, by omega, by omega⟩
   refine ⟨j, q, Φ, E, R, hrep, hR, hRE, hRH, by linarith only [hjt, hstep, hΔ], hjt.le, hBR, ?_⟩
   intro w k hw e he ℓ hc hcall d h hd hk hkN

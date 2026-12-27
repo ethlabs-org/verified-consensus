@@ -28,7 +28,7 @@ def HealedFrom (u : Nat) (z : Time) := ∀ i j B C, HonestProposal r i B → Hon
   u ≤ B.slot → B.slot < C.slot → slotStart r C.slot + 6*r.1.ΔAC ≤ z →
   Goldilocks.Anc (HonestBlocks r) B C
 
-def resetCoeff (ep : EpbsParams) (X : Nat) := 16*(2*ep.k+X) + 16*(ep.timeout+X) + 48
+def resetCoeff (ep : EpbsParams) (X : Nat) := 20*ep.k + 16*X + 16*(ep.timeout+X) + 48
 
 /-- The sign-gap-zero reserve, in delays, fits the advertised heal coefficient even
 at the smallest allowed timeout. This does not claim existence of a reset. -/

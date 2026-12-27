@@ -35,27 +35,25 @@ theorem writtenAnyHeld_carry_warm {g : Time} {s₀ N M : Nat} {top : Prop}
     (hnet : NetService r g (slotStart r N + 2 * r.1.ΔAC))
     (hb : slotStart r N + 2 * r.1.ΔAC ≤ r.2.horizon)
     (hW : FrameWindow r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J)
-    (hg : max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀) :
-    ∀ l n, WrittenAnyHeld r (s₀ + ep.k) (slotStart r N + 2 * r.1.ΔAC) l n → ∀ a j,
+    (hg : max g 0 + 4 * r.1.ΔAC + 4 * r.1.ΔAC * ep.k ≤ slotStart r s₀) :
+    ∀ l n, WrittenAnyHeld r s₀ (slotStart r N + 2 * r.1.ΔAC) l n → ∀ a j,
       EmittedAt r a j → r.2.cutTime (j + 1) ≤ slotStart r N + 2 * r.1.ΔAC → l.slot < a.slot →
       BallotAbove r l.target.root a ∧ RunExtends r l.target a.target := by
   intro l n hl a j ha hjz hs
   let _ : Nonempty V := ⟨r.2.key a.signer⟩
-  let σ := s₀ + ep.k
   let z := slotStart r N + 2 * r.1.ΔAC
-  obtain ⟨hσ1, hgσ, -, hCH⟩ := windowFloor_at hh hg (Nat.le_add_right s₀ ep.k)
-  have hlo : slotStart r s₀ ≤ slotStart r σ := mul_le_mul_of_nonneg_left
-    (Int.ofNat_le.mpr (Nat.le_add_right s₀ ep.k)) (by have := r.1.ΔAC_pos; positivity)
-  have hQ : ∀ l n, WrittenAnyHeld r σ z l n → WrittenAny r σ z l n := fun _ _ h => h.1
-  have hAnc : ConfAnchorPendingNode r z (WrittenAnyHeld r σ z) := by
+  have hg' := (warm_start hg).1
+  obtain ⟨hσ1, hgσ, -, hCH⟩ := windowFloor_at hh hg' le_rfl
+  have hQ : ∀ l n, WrittenAnyHeld r s₀ z l n → WrittenAny r s₀ z l n := fun _ _ h => h.1
+  have hAnc : ConfAnchorPendingNode r z (WrittenAnyHeld r s₀ z) := by
     rw [confAnchorPendingNode_iff]
     rintro L m hL P hP hPr b i he hi hlt - hprior - q hq hqa aq dq hd hF
     exact pendingAnchor_of_writtenAnyHeld hh hnet hb hg hL hP hPr he hi hlt hprior hq hqa hd hF
   exact runExtends_of_writtenAnyIH hh.clean.1 hh.clean.2 hnet hb hh.healthy hσ1 hgσ hQ
     (fgAtCast_of_writtenAny hh.clean.1 hh.clean.2 hW hh.clean
-      hh.healthy.certsAgree hnet hb hh.healthy hσ1 hgσ hlo le_rfl hQ)
-    (confWalkDomainPending_of_writtenAny_warm hh hnet hb hW hσ1 hgσ hlo le_rfl hQ) hAnc
-    (statusCarryStepIH_of_writtenAny_warm hh hnet hb hW hg hQ
+      hh.healthy.certsAgree hnet hb hh.healthy hσ1 hgσ le_rfl le_rfl hQ)
+    (confWalkDomainPending_of_writtenAny_warm hh hnet hb hW hσ1 hgσ le_rfl le_rfl hQ) hAnc
+    (statusCarryStepIH_of_writtenAny_warm hh hnet hb hW hg' hQ
       (statusAnchorInputIH_writtenAnyHeld hh hnet hb hW hg)) l n hl a j ha hjz hs
 
 /-- Fast lock carry from an honest logged pre-state in a served warm window, without a seed. -/
@@ -75,9 +73,9 @@ theorem windowFastCarry_of_window_warm {g b : Time} {s₀ N M : Nat} {top : Prop
   have hj0 : 0 ≤ evtTime r j := by
     rw [evtTime_of_getElem (List.getElem?_eq_getElem hjlen)]
     exact (hv.in_horizon _ (List.getElem_mem hjlen)).1
-  have hsj : s₀ + 2 * ep.k ≤ sj := by
+  have hsj : s₀ + ep.k ≤ sj := by
     exact_mod_cast (ProtocolBlocks.ts_le_iff_le_slot (Family.params (Reads.atCut r y j))
-      hj0 (↑(s₀ + 2 * ep.k) : Int)).mp hjw
+      hj0 (↑(s₀ + ep.k) : Int)).mp hjw
   obtain ⟨_, ht0, _, _, _⟩ := proposal_call_read he' hcut hcall
   have hsk : sj + 2 ≤ s + 1 := by
     rw [← hslot]
@@ -95,7 +93,7 @@ theorem windowFastCarry_of_window_warm {g b : Time} {s₀ N M : Nat} {top : Prop
     ⟨fun x i m hx hm y j hy hc hj => hn.message x i m hx hm y j hy hc (hj.trans hNb),
       fun x i B hx hB y j hy hc hj => hn.block x i B hx hB y j hy hc (hj.trans hNb),
       fun x i a hx ha y j hy hc hj => hn.signedRow x i a hx ha y j hy hc (hj.trans hNb)⟩
-  have hWritten : WrittenAnyHeld r (s₀ + ep.k) z l (j + 1) :=
+  have hWritten : WrittenAnyHeld r s₀ z l (j + 1) :=
     ⟨writtenAny_of_writtenLock (writtenLock_of_entry hv hy he hl hf (by omega) hjhi),
       fun h => by simp [hf] at h⟩
   have hAbove : ∀ a i, EmittedAt r a i → a.slot = s → r.2.cutTime (i + 1) ≤ z →

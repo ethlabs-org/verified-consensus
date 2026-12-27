@@ -126,9 +126,9 @@ theorem heads_target_proposal_of_carries_at {g : Time} {s₀ N M : Nat} {top : P
     {J : Beacon (Fintype.card V)} (hh : RunHealthy r g)
     (hnet : NetService r g (slotStart r N + 2 * r.1.ΔAC))
     (hwindow : FrameWindow r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J)
-    (hg : max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀)
+    (hg : max g 0 + 4 * r.1.ΔAC + 4 * r.1.ΔAC * ep.k ≤ slotStart r s₀)
     {i : Nat} {Q : Beacon (Fintype.card V)}
-    (hQ : HonestProposal r i Q) (hmarg : s₀ + 2 * ep.k ≤ Q.slot) (hQN : Q.slot + 1 ≤ N)
+    (hQ : HonestProposal r i Q) (hmarg : s₀ + ep.k ≤ Q.slot) (hQN : Q.slot + 1 ≤ N)
     (hSlow : OlderSlowCarry r Q) (hFast : FastLocksComparable r Q)
     (hPrefix : DeadlinePrefixCallbacksAt r i Q)
     (hrest : ∀ (y : V) (j : Nat) (q : Tally (Fintype.card V)) (h : HeadVote (Fintype.card V)),
@@ -158,7 +158,7 @@ theorem heads_target_proposal_of_carries_at {g : Time} {s₀ N M : Nat} {top : P
   have hlo : slotStart r s₀ ≤ slotStart r Q.slot := hmono (by omega)
   have hhi : slotStart r Q.slot + r.1.ΔAC ≤ slotStart r N + 2 * r.1.ΔAC := by
     linarith only [hmono (show Q.slot ≤ N by omega), hΔ]
-  have hgQ : max g 0 + 4 * r.1.ΔAC ≤ slotStart r Q.slot := hg.trans hlo
+  have hgQ : max g 0 + 4 * r.1.ΔAC ≤ slotStart r Q.slot := (warm_start hg).1.trans hlo
   have hg0 : max g 0 ≤ slotStart r Q.slot := by linarith only [hgQ, hΔ]
   -- the proposer's read is ready: the catch-up (19 delays) has elapsed since GST by ts(Q.slot)
   have hQh : slotStart r Q.slot ≤ r.2.horizon := (hv.in_horizon _ (List.mem_of_getElem? hQ.1.1)).2
@@ -166,10 +166,12 @@ theorem heads_target_proposal_of_carries_at {g : Time} {s₀ N M : Nat} {top : P
     rw [proposed_evtTime hQ.1]
     have hyt := honestAt_of_le (le_add_of_nonneg_right hΔ.le) hQ.2
     have hmax : max g 0 + 19 * r.1.ΔAC + 1 ≤ slotStart r Q.slot := by
-      have h4 := hmono (show s₀ + 4 ≤ Q.slot by omega)
-      have h4' : slotStart r (s₀ + 4) = slotStart r s₀ + 16 * r.1.ΔAC := by
+      have h4 := hmono (show s₀ + 2 ≤ Q.slot by omega)
+      have h4' : slotStart r (s₀ + 2) = slotStart r s₀ + 8 * r.1.ΔAC := by
         unfold slotStart; push_cast; linarith
-      linarith only [hg, h4, h4', Int.add_one_le_of_lt hΔ]
+      have hk : r.1.ΔAC * 2 ≤ r.1.ΔAC * ep.k :=
+        mul_le_mul_of_nonneg_left (by exact_mod_cast hk2) hΔ.le
+      linarith only [hg, h4, h4', hk, Int.add_one_le_of_lt hΔ]
     refine readyRead_of_healthy hh.healthy.awake
       ⟨(le_max_right g 0).trans hg0, hQh, hyt, fun w hw hwt => ?_⟩ hmax
     exact le_antisymm hwt hw ▸ hh.healthy.awake _ _ hg0 hQh hyt

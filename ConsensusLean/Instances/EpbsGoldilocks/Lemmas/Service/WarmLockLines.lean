@@ -184,14 +184,14 @@ theorem storeLine_of_witnesses (hv : (epbsSystem ep V).Valid r)
 private theorem warm_honest_cast {g : Time} {s₀ N : Nat} (hh : RunHealthy r g)
     (hb : slotStart r N + 2 * r.1.ΔAC ≤ r.2.horizon)
     (hg : max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀) [Nonempty V] {s : Nat}
-    (hs : s₀ + ep.k ≤ s) (hsz : slotStart r s + 3 * r.1.ΔAC ≤ slotStart r N + 2 * r.1.ΔAC) :
+    (hs : s₀ ≤ s) (hsz : slotStart r s + 3 * r.1.ΔAC ≤ slotStart r N + 2 * r.1.ΔAC) :
     ∃ c jc, EmittedAt r c jc ∧ c.slot = s ∧
       r.2.cutTime (jc + 1) ≤ slotStart r N + 2 * r.1.ΔAC := by
   have hv := hh.clean.1
   have hΔ := r.1.ΔAC_pos
   have mono : Monotone (slotStart r) := fun _ _ h =>
     mul_le_mul_of_nonneg_left (Int.ofNat_le.mpr h) (by linarith only [hΔ])
-  obtain ⟨hσ1, hgσ, -, hCH⟩ := windowFloor_at (σ := s₀ + ep.k) hh hg (Nat.le_add_right _ _)
+  obtain ⟨hσ1, hgσ, -, hCH⟩ := windowFloor_at hh hg le_rfl
   have hsh : slotStart r s ≤ r.2.horizon := by linarith only [hsz, hb, hΔ]
   obtain ⟨k, hk, hkh⟩ := exists_honest_seat hv hCH hs hsh Fintype.card_pos
   obtain ⟨c, jc, hc, -, hcs⟩ := honest_seat_casts hv hb hh.healthy.awake s (by omega)
@@ -216,7 +216,7 @@ theorem windowLockLine_of_window_warm {g : Time} {s₀ N M : Nat} {top : Prop}
     (hW : FrameWindow r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J)
     (hg : max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀)
     {i : Nat} {Q : Beacon (Fintype.card V)} (hQ : HonestProposal r i Q) (hQN : Q.slot + 1 ≤ N)
-    (hwarm : s₀ + 2 * ep.k ≤ Q.slot) : WindowLockLine r i Q := by
+    (hwarm : s₀ + ep.k ≤ Q.slot) : WindowLockLine r i Q := by
   have hv := hh.clean.1
   have hnc := hh.clean.2
   have hΔ := r.1.ΔAC_pos
@@ -246,11 +246,11 @@ theorem windowLockLine_of_window_warm {g : Time} {s₀ N M : Nat} {top : Prop}
   have hyc : r.2.point.HonestAt y (r.2.cutTime i) := fun hf => hyi (r.2.point.faultyAt_mono
     (((Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv).cutTime_mono i (i + 1)
       (Nat.le_succ i) hil) hf)
-  -- the lock is written at floor `s₀ + k`
-  obtain ⟨hσ1, hgσ, -, hCH⟩ := windowFloor_at (σ := s₀ + ep.k) hh hg (Nat.le_add_right _ _)
-  have hσl : s₀ + ep.k ≤ l.slot := by omega
+  -- the lock is written at floor `s₀`
+  obtain ⟨hσ1, hgσ, -, hCH⟩ := windowFloor_at hh hg le_rfl
+  have hσl : s₀ ≤ l.slot := by omega
   obtain ⟨v₀, k₀, q₀, x₀, hW₀, hko₀, hfw₀⟩ := lock_writer_atCut_fast hv hn hwn hl
-  have hlW : WrittenAny r (s₀ + ep.k) z l n :=
+  have hlW : WrittenAny r s₀ z l n :=
     ⟨⟨v₀, k₀, q₀, x₀, hW₀, hko₀, hfw₀⟩, hσl, hn, hnt.le.trans hCz⟩
   have hw1 : ∃ W ∈ (fgBeforeCall r y i 0).toFrame.viableHeads,
       Goldilocks.Anc (HonestBlocks r) X W := by

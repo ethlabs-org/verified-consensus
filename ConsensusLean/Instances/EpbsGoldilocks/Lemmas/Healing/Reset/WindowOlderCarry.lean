@@ -42,13 +42,14 @@ theorem olderLock_below_proposal_warm {g : Time} {s₀ N M : Nat} {top : Prop}
     (hnet : NetService r g (slotStart r N + 2 * r.1.ΔAC))
     (hb : slotStart r N + 2 * r.1.ΔAC ≤ r.2.horizon)
     (hW : FrameWindow r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J)
-    (hg : max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀)
+    (hgk : max g 0 + 4 * r.1.ΔAC + 4 * r.1.ΔAC * ep.k ≤ slotStart r s₀)
     {i : Nat} {C : Beacon (Fintype.card V)} (hC : HonestProposal r i C)
-    (hwarm : s₀ + 2 * ep.k ≤ C.slot) (hCN : C.slot ≤ N)
+    (hwarm : s₀ + ep.k ≤ C.slot) (hCN : C.slot ≤ N)
     {v : V} {n : Nat} (hn : n ≤ r.2.events.length) (hvn : r.2.point.HonestAt v (r.2.cutTime n))
     (hnt : r.2.cutTime n < slotStart r C.slot) {l : Lock}
     (hl : l ∈ (Reads.atCut r v n).node.ac.locks) (hkl : C.slot - ep.k ≤ l.slot)
     (hl2 : l.slot + 2 ≤ C.slot) : RunExtends r l.target ⟨C.root, .pending⟩ := by
+  have hg := (warm_start hgk).1
   let z := slotStart r N + 2 * r.1.ΔAC
   let s := C.slot - 1
   let y := r.2.key C.proposer
@@ -69,13 +70,13 @@ theorem olderLock_below_proposal_warm {g : Time} {s₀ N M : Nat} {top : Prop}
   have hi := (isCall_of_log_index (List.getElem?_eq_some_iff.mp he).1).1
   have hcut : HonestCut r y i := ⟨hi.le, fun hf =>
     hy (r.2.point.faultyAt_mono (cutTime_le hv (Nat.le_succ i) hi) hf)⟩
-  obtain ⟨hσ, hgσ, hgσ', hCH⟩ := windowFloor_at hh hg (Nat.le_add_right s₀ ep.k)
+  obtain ⟨hσ, hgσ, hgσ', hCH⟩ := windowFloor_at hh hg le_rfl
   have hstep : slotStart r C.slot = slotStart r s + 4 * r.1.ΔAC := by
     conv_lhs => rw [show C.slot = s + 1 by dsimp [s]; omega]
     simp only [slotStart, Nat.cast_add, Nat.cast_one, mul_add, mul_one]
   have hsz : slotStart r s + 3 * r.1.ΔAC ≤ z := by linarith only [hstep, hCz, hΔ]
   have hsh : slotStart r s ≤ r.2.horizon := by linarith only [hsz, hb, hΔ]
-  have hs : s₀ + ep.k ≤ s := by dsimp [s]; omega
+  have hs : s₀ ≤ s := by dsimp [s]; omega
   obtain ⟨k, hk, hkh⟩ := exists_honest_seat hv hCH hs hsh Fintype.card_pos
   obtain ⟨c, jc, hc, -, hcs⟩ := honest_seat_casts hv hb hh.healthy.awake s
     (hσ.trans hs) (hgσ'.trans (mono (by dsimp [s]; omega))) hsz k hk hkh
@@ -85,7 +86,7 @@ theorem olderLock_below_proposal_warm {g : Time} {s₀ N M : Nat} {top : Prop}
     change r.2.cutTime (jc + 1) ≤ slotStart r s + r.1.ΔAC at ht
     linarith only [ht, hsz, hΔ]
   obtain ⟨w, j, q, x, hw, hko, hfw⟩ := lock_writer_atCut_fast hv hn hvn hl
-  have hWritten : WrittenAny r (s₀ + ep.k) z l n :=
+  have hWritten : WrittenAny r s₀ z l n :=
     ⟨⟨w, j, q, x, hw, hko, hfw⟩, by omega, hn, hnt.le.trans hCz⟩
   obtain ⟨⟨P, hP, hPr⟩, a, ja, hja, ha, has, -, habove, -⟩ :=
     writtenAny_counted hv hh.clean.2 hnet hb hh.healthy hσ hgσ hWritten
@@ -129,7 +130,7 @@ theorem olderLock_below_proposal_warm {g : Time} {s₀ N M : Nat} {top : Prop}
       exact ⟨W, hV, .refl, fun _ => Or.inl rfl⟩
   obtain ⟨W, hV, hPW, hRef⟩ := hwitness
   exact proposal_above_of_prevSlot_votes_warm hh hnet hb hW hg hC hwarm hCN
-    (fun a j ha hs hj => (writtenAnyHeld_carry_warm hh hnet hb hW hg l n
+    (fun a j ha hs hj => (writtenAnyHeld_carry_warm hh hnet hb hW hgk l n
       ⟨hWritten, fun _ => heldLock_iff.mpr ⟨v, hn, hvn, hl⟩⟩ a j ha (hj.trans hCz) (by omega)).2)
     (proposal_frame_or_floor_of_viable_witness hh.clean hpos hcut hP hPr hAge hPW hRef hV)
 

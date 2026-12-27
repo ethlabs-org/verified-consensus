@@ -17,7 +17,7 @@ import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Invariant
 
 /-! # The cast anchor of a written source in a warm window
 
-For the written locks of the warm floor `s₀ + k`, an honest HEAD cast above a lock records a walk
+For the written locks of the warm floor `s₀`, an honest HEAD cast above a lock records a walk
 anchor comparable with the lock (`walkAnchor_comparable_of_writtenAnyHeld`): with its target when
 the earlier ballots extend the target, and with its PENDING projection when they only have the
 lock's beacon below them (`pendingAnchor_of_writtenAnyHeld`, for `ConfAnchorPendingNode`). Both are
@@ -179,8 +179,8 @@ target, that the ballots after the source's slot and before the cast extend. Nee
 earlier-node carry nor earlier source lines. -/
 theorem walkAnchor_comparable_of_writtenAnyHeld {g z : Time} {s₀ : Nat}
     (hh : RunHealthy r g) (hn : NetService r g z) (hzH : z ≤ r.2.horizon)
-    (hg : max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀) {l : Lock} {n : Nat}
-    (hl : WrittenAnyHeld r (s₀ + ep.k) z l n) {x : Node} (hxr : x.root = l.target.root)
+    (hg : max g 0 + 4 * r.1.ΔAC + 4 * r.1.ΔAC * ep.k ≤ slotStart r s₀) {l : Lock} {n : Nat}
+    (hl : WrittenAnyHeld r s₀ z l n) {x : Node} (hxr : x.root = l.target.root)
     (hxl : RunExtends r x l.target) {a : HeadVote (Fintype.card V)} {j : Nat}
     (ha : EmittedAt r a j) (hjz : r.2.cutTime (j + 1) ≤ z) (hla : l.slot < a.slot)
     (hcarry : ∀ b j', j' < j → EmittedAt r b j' → l.slot < b.slot → RunExtends r x b.target)
@@ -196,9 +196,11 @@ theorem walkAnchor_comparable_of_writtenAnyHeld {g z : Time} {s₀ : Nat}
   have hk := ep.two_le_k
   have mono {u w : Nat} (h : u ≤ w) : slotStart r u ≤ slotStart r w :=
     mul_le_mul_of_nonneg_left (Int.ofNat_le.mpr h) (by linarith only [r.1.ΔAC_pos])
-  have hg0 : g ≤ slotStart r s₀ := by linarith only [hg, le_max_left g 0, r.1.ΔAC_pos]
-  have hgσ1 := hg0.trans (mono (show s₀ ≤ s₀ + ep.k - 1 by omega))
-  have hgσ := hg0.trans (mono (Nat.le_add_right s₀ ep.k))
+  obtain ⟨-, hks, hgk⟩ := warm_start hg
+  have hg0 : g ≤ slotStart r (s₀ - ep.k) := by
+    linarith only [hgk, le_max_left g 0, r.1.ΔAC_pos]
+  have hgσ1 := hg0.trans (mono (show s₀ - ep.k ≤ s₀ - 1 by omega))
+  have hgσ := hg0.trans (mono (Nat.sub_le s₀ ep.k))
   have hCH := committeeHonestHalf_of_healthy_gst hv hh.healthy hgσ
   -- the caster and its cast state with lock origins
   have hσl := hl.2.1
@@ -224,8 +226,8 @@ theorem walkAnchor_comparable_of_writtenAnyHeld {g z : Time} {s₀ : Nat}
     have has : a.slot = l.slot + 1 := by omega
     cases hfast : l.fast with
     | false =>
-      exact firstClip_heldSlow hh hn hg0 (hHeld hfast) hfast hσl hxl ha hjz has hcarry hq hqa hHon
-        hA hOrigins hF old hold hOld
+      exact firstClip_heldSlow hh hn hg0 (hHeld hfast) hfast (by omega) hxl ha hjz has hcarry
+        hq hqa hHon hA hOrigins hF old hold hOld
     | true =>
       obtain ⟨⟨v, k, p, y, hW, -, hFW⟩, -, hnl, hnz⟩ := hl
       have hpl := runExtends_in_cast hv hnc hq hqa hj hHon hxl ⟨B, hB, hBr⟩
@@ -252,8 +254,8 @@ theorem walkAnchor_comparable_of_writtenAnyHeld {g z : Time} {s₀ : Nat}
 or earlier-line premise. -/
 theorem pendingAnchor_of_writtenAnyHeld {g z : Time} {s₀ : Nat}
     (hh : RunHealthy r g) (hn : NetService r g z) (hzH : z ≤ r.2.horizon)
-    (hg : max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀) {l : Lock} {n : Nat}
-    (hl : WrittenAnyHeld r (s₀ + ep.k) z l n)
+    (hg : max g 0 + 4 * r.1.ΔAC + 4 * r.1.ΔAC * ep.k ≤ slotStart r s₀) {l : Lock} {n : Nat}
+    (hl : WrittenAnyHeld r s₀ z l n)
     {P : Beacon (Fintype.card V)} (hP : P ∈ HonestBlocks r) (hPr : P.root = l.target.root)
     {a : HeadVote (Fintype.card V)} {j : Nat} (ha : EmittedAt r a j)
     (hjz : r.2.cutTime (j + 1) ≤ z) (hla : l.slot < a.slot)

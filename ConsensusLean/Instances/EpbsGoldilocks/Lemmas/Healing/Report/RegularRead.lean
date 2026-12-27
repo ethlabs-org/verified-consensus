@@ -560,16 +560,18 @@ theorem acHealing_report_follow
     (heads : ∀ (r : (epbsSystem ep V).Run) g b, RunHealthy r g → NetService r g b →
       CatchRun r g (2 * r.1.ΔAC) → b ≤ r.2.horizon → ∀ s₀ N M top J,
       FrameWindow r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J →
-      max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀ → slotStart r N + 2 * r.1.ΔAC ≤ b →
-      ∀ i B, HonestProposal r i B → s₀ + 2 * ep.k ≤ B.slot → B.slot + 1 ≤ N →
+      max g 0 + 4 * r.1.ΔAC + 4 * r.1.ΔAC * ep.k ≤ slotStart r s₀ →
+      slotStart r N + 2 * r.1.ΔAC ≤ b →
+      ∀ i B, HonestProposal r i B → s₀ + ep.k ≤ B.slot → B.slot + 1 ≤ N →
         HeadsTargetProposal r B)
     (carry : ∀ (r : (epbsSystem ep V).Run) g b s₀ N M top J,
       WindowFastCarry r g b s₀ N M top J) :
     ∀ (r : (epbsSystem ep V).Run) g b, RunHealthy r g → NetService r g b →
       CatchRun r g (2 * r.1.ΔAC) → b ≤ r.2.horizon → ∀ s₀ N M top J,
       FrameWindow r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J →
-      max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀ → slotStart r N + 2 * r.1.ΔAC ≤ b →
-      ∀ i B, HonestProposal r i B → s₀ + 2 * ep.k ≤ B.slot → B.slot + 1 ≤ N →
+      max g 0 + 4 * r.1.ΔAC + 4 * r.1.ΔAC * ep.k ≤ slotStart r s₀ →
+      slotStart r N + 2 * r.1.ΔAC ≤ b →
+      ∀ i B, HonestProposal r i B → s₀ + ep.k ≤ B.slot → B.slot + 1 ≤ N →
       ∀ y, r.2.point.HonestAt y (slotStart r (B.slot + 1) + 2 * r.1.ΔAC) →
       ∃ j p Φ E R, ReportEntry r y j p Φ E ∧ R ∈ Φ.tree ∧ eraseBlock R = E ∧
         R ∈ HonestBlocks r ∧ slotStart r B.slot ≤ evtTime r j ∧
@@ -584,7 +586,8 @@ theorem acHealing_report_follow
   intro r g b hh hnet hcatch hb s₀ N M top J hW hg hNb
   have hcasts := heads r g b hh hnet hcatch hb s₀ N M top J hW hg hNb
   exact reportFollow_of_heads_locks hh hnet hcatch hb hW hg hNb hcasts
-    (fun i B hB hwarm hBN => closeStoredLocks_of_window_casts hh hnet hb hW hg hNb
+    (fun i B hB hwarm hBN => closeStoredLocks_of_window_casts hh hnet hb hW
+      (warm_start hg).1 hNb
       hB (by omega) hBN (hcasts i B hB hwarm hBN)) (carry r g b s₀ N M top J)
 
 end Consensus.EpbsGoldilocks

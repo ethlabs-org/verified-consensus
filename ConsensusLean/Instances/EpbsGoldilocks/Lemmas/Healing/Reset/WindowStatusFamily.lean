@@ -126,7 +126,7 @@ theorem warmHeldWitness_of_window {g : Time} {s₀ N M : Nat} {top : Prop}
     (hb : slotStart r N + 2 * r.1.ΔAC ≤ r.2.horizon)
     (hW : FrameWindow r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J)
     (hg : max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀)
-    {L : Lock} {n : Nat} (hL : WrittenAny r (s₀ + ep.k) (slotStart r N + 2 * r.1.ΔAC) L n)
+    {L : Lock} {n : Nat} (hL : WrittenAny r s₀ (slotStart r N + 2 * r.1.ΔAC) L n)
     (hst : L.target.status ≠ .pending)
     {c : HeadVote (Fintype.card V)} {j : Nat} (hc : EmittedAt r c j)
     (hjz : r.2.cutTime (j + 1) ≤ slotStart r N + 2 * r.1.ΔAC) (hlt : L.slot < c.slot) :
@@ -137,14 +137,14 @@ theorem warmHeldWitness_of_window {g : Time} {s₀ N M : Nat} {top : Prop}
       (RunExtends r L.target ⟨W.root, .pending⟩ ∨ W.root = L.target.root) := by
   have hv := hh.clean.1
   have : Nonempty V := ⟨r.2.key c.signer⟩
-  obtain ⟨hσ1, hgσ, hgσ', hCH⟩ := windowFloor_at hh hg (Nat.le_add_right s₀ ep.k)
+  obtain ⟨hσ1, hgσ, hgσ', hCH⟩ := windowFloor_at hh hg le_rfl
   obtain ⟨⟨P, hP, hPr⟩, b₀, i₀, hi₀, hb₀, hbs₀, hLb, -, -⟩ :=
     writtenAny_counted hv hh.clean.2 hnet hb hh.healthy hσ1 hgσ hL
   have hagree := hh.healthy.certsAgree
   have hΔ := r.1.ΔAC_pos
   have hmono : Monotone (slotStart r) := fun _ _ h =>
     mul_le_mul_of_nonneg_left (Int.ofNat_le.mpr h) (by positivity)
-  have hs₀L : s₀ ≤ L.slot := by have : s₀ + ep.k ≤ L.slot := hL.2.1; omega
+  have hs₀L : s₀ ≤ L.slot := hL.2.1
   obtain ⟨qb, hqb, hqbe, hbon⟩ := emittedAt_iff.mp hb₀
   have hia := (head_cast_sends hv hqb hqbe).2.1 ▸ hbon
   have hil := (hmono (hbs₀ ▸ hs₀L)).trans (emittedAt_time hv hb₀).1
@@ -179,7 +179,7 @@ theorem statusDomainInput_warmFloor {g : Time} {s₀ N M : Nat} {top : Prop}
     (hb : slotStart r N + 2 * r.1.ΔAC ≤ r.2.horizon)
     (hW : FrameWindow r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J)
     (hg : max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀)
-    {L : Lock} {n : Nat} (hL : WrittenAny r (s₀ + ep.k) (slotStart r N + 2 * r.1.ΔAC) L n)
+    {L : Lock} {n : Nat} (hL : WrittenAny r s₀ (slotStart r N + 2 * r.1.ΔAC) L n)
     (hst : L.target.status ≠ .pending)
     {c : HeadVote (Fintype.card V)} {j : Nat} (hc : EmittedAt r c j)
     (hjz : r.2.cutTime (j + 1) ≤ slotStart r N + 2 * r.1.ΔAC) (hlt : L.slot < c.slot)
@@ -205,7 +205,7 @@ theorem statusDomainInput_warmFloor {g : Time} {s₀ N M : Nat} {top : Prop}
   · exact windowStatus_domain_below_seed hh.clean hW hH hagree hq hqe hjh hlo hhi
       hkj hWk (by omega) hWs hroot hline hkt a d hd
   have : Nonempty V := ⟨v⟩
-  obtain ⟨hσ1, hgσ, hgσ', hCH⟩ := windowFloor_at hh hg (Nat.le_add_right s₀ ep.k)
+  obtain ⟨hσ1, hgσ, hgσ', hCH⟩ := windowFloor_at hh hg le_rfl
   obtain ⟨hC, hQg⟩ := writtenAny_refinedCounted hh hnet hb hσ1 hgσ
   obtain ⟨A, hA⟩ := castState_of_tally hv hq hqe
   obtain ⟨⟨-, hKeep, hEnv, hObs⟩, -, -, -, -, -, hWalk, -⟩ := castState_iff.mp hA
@@ -262,7 +262,7 @@ theorem statusFinalCase_warmFloor {g : Time} {s₀ N M : Nat} {top : Prop}
     (hb : slotStart r N + 2 * r.1.ΔAC ≤ r.2.horizon)
     (hW : FrameWindow r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J)
     (hg : max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀)
-    {L : Lock} {n : Nat} (hL : WrittenAny r (s₀ + ep.k) (slotStart r N + 2 * r.1.ΔAC) L n)
+    {L : Lock} {n : Nat} (hL : WrittenAny r s₀ (slotStart r N + 2 * r.1.ΔAC) L n)
     (hst : L.target.status ≠ .pending)
     {c : HeadVote (Fintype.card V)} {j : Nat} (hc : EmittedAt r c j)
     (hjz : r.2.cutTime (j + 1) ≤ slotStart r N + 2 * r.1.ΔAC) (hlt : L.slot < c.slot)

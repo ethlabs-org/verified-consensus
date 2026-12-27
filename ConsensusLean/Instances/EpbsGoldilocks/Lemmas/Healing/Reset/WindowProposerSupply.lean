@@ -86,10 +86,11 @@ theorem windowProposerCoverSupply_of_ballotAncestry {g b : Time} {s₀ N M : Nat
     {J : Beacon (Fintype.card V)}
     (ancestry : RunHealthy r g → NetService r g b → CatchRun r g (2 * r.1.ΔAC) → b ≤ r.2.horizon →
       FrameWindow r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J →
-      max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀ → slotStart r N + 2 * r.1.ΔAC ≤ b →
+      max g 0 + 4 * r.1.ΔAC + 4 * r.1.ΔAC * ep.k ≤ slotStart r s₀ →
+      slotStart r N + 2 * r.1.ΔAC ≤ b →
       ∀ y j (p : Nat) (e : LogEntry (Family.params (Reads.atCut r y j))),
         r.2.point.HonestAt y (evtTime r j) → (eventLog r y j)[p]? = some e →
-        slotStart r (s₀ + 2 * ep.k) ≤ evtTime r j → evtTime r j ≤ slotStart r N + 2 * r.1.ΔAC →
+        slotStart r (s₀ + ep.k) ≤ evtTime r j → evtTime r j ≤ slotStart r N + 2 * r.1.ΔAC →
         ∀ l ∈ e.acPre.locks, l.fast →
           (Family.params (Reads.atCut r y j)).slot (evtTime r j) ≤ l.slot + 2 →
           ∀ P ∈ HonestBlocks r, P.root = l.target.root →
@@ -126,7 +127,7 @@ theorem windowProposerCoverSupply_of_ballotAncestry {g b : Time} {s₀ N M : Nat
     exact (hv.in_horizon _ (List.getElem_mem hj)).1
   have hsj : s₀ ≤ sj := by
     exact_mod_cast (ProtocolBlocks.ts_le_iff_le_slot (Family.params (Reads.atCut r y j)) hj0 s₀).mp
-      ((hmono (show s₀ ≤ s₀ + 2 * ep.k by omega)).trans hjw)
+      ((hmono (show s₀ ≤ s₀ + ep.k by omega)).trans hjw)
   have hsk : sj + 2 ≤ sk := by
     have hgap : (Family.params (Reads.atCut r w k)).ts ((sj + 2 : Nat) : Int) ≤ evtTime r k := hk
     exact_mod_cast (ProtocolBlocks.ts_le_iff_le_slot (Family.params (Reads.atCut r w k)) ht0.le
@@ -141,7 +142,7 @@ theorem windowProposerCoverSupply_of_ballotAncestry {g b : Time} {s₀ N M : Nat
     exact (Int.mul_ediv_cancel' (Int.dvd_of_emod_eq_zero htm)).symm
   have hgs : g ≤ slotStart r (s - 1) := by
     have hs₀ := hmono (show s₀ ≤ s - 1 by omega)
-    linarith only [hs₀, hg, le_max_left g 0, hΔ]
+    linarith only [hs₀, (warm_start hg).1, le_max_left g 0, hΔ]
   have hz : evtTime r k ≤ b := by linarith only [hkN, hNb, hΔ]
   obtain ⟨habove, hFB⟩ := ancestry hh hn hc hb hW hg hNb y j p e hy he hjw hjhi l hl hf hs
     P hP hPr w k q e' ℓ hw he' hcut hcall hk hkN hfloor hviable s hslot

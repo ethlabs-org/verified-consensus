@@ -56,11 +56,12 @@ theorem heads_target_proposal_of_frameWindow_warm {g : Time} {s₀ N M : Nat}
     (hnet : NetService r g (slotStart r N + 2 * r.1.ΔAC))
     (hbH : slotStart r N + 2 * r.1.ΔAC ≤ r.2.horizon)
     (hW : FrameWindow r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J)
-    (hg : max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀)
+    (hg : max g 0 + 4 * r.1.ΔAC + 4 * r.1.ΔAC * ep.k ≤ slotStart r s₀)
     {i : Nat} {Q : Beacon (Fintype.card V)}
-    (hQ : HonestProposal r i Q) (hwarm : s₀ + 2 * ep.k ≤ Q.slot) (hQN : Q.slot + 1 ≤ N) :
+    (hQ : HonestProposal r i Q) (hwarm : s₀ + ep.k ≤ Q.slot) (hQN : Q.slot + 1 ≤ N) :
     HeadsTargetProposal r Q := by
   have hQN' : Q.slot ≤ N := by omega
+  have hg' := (warm_start hg).1
   have hk2 := ep.two_le_k
   have hmono {u v : Nat} (huv : u ≤ v) : slotStart r u ≤ slotStart r v :=
     mul_le_mul_of_nonneg_left (Int.ofNat_le.mpr huv) (by linarith only [r.1.ΔAC_pos])
@@ -68,8 +69,8 @@ theorem heads_target_proposal_of_frameWindow_warm {g : Time} {s₀ N M : Nat}
     proposerNodeFloorPrev_of_window hh hW hQ (by omega) (hmono (by omega))
       (by linarith only [hmono hQN', r.1.ΔAC_pos])
   have hNext := nextSlotFastCarry_iff.mp <|
-    nextSlotFastCarry_of_window_warm_nodeFloor hh hnet hg le_rfl hQ hwarm hQN hFB
-      (windowLockLine_of_window_warm hh hnet hbH hW hg hQ hQN hwarm)
+    nextSlotFastCarry_of_window_warm_nodeFloor hh hnet hg' le_rfl hQ hwarm hQN hFB
+      (windowLockLine_of_window_warm hh hnet hbH hW hg' hQ hQN hwarm)
   have hX1 l n hw (hheld : l.fast = false → _) a j ha hjz hs :=
     (writtenAnyHeld_carry_warm hh hnet hbH hW hg l n
       ⟨hw, fun hf => heldLock_iff.mpr (hheld hf)⟩ a j ha hjz hs).2
@@ -85,9 +86,9 @@ theorem heads_target_proposal_of_frameWindow_warm {g : Time} {s₀ N M : Nat}
             (by omega))))
     (deadlinePrefixCallbacksAt_iff.mpr fun k hk y j q h hq hqh hhs hy ht p hp hpk A ap aq dp dq hA
       hCS hpd hqd hFrame hBound hQu hQV hReady =>
-      deadline_prefix_of_frameWindow_warm_at hh hn run hnet hbH hg hX1 hQ hk hQN' hwarm hq hqh hhs
+      deadline_prefix_of_frameWindow_warm_at hh hn run hnet hbH hg' hX1 hQ hk hQN' hwarm hq hqh hhs
         hy ht hp hpk hA hCS hpd hqd hFrame hBound hQu hQV hReady)
-    (olderSplitReady_of_window hh hnet hbH hg hQ hwarm hQN)
+    (olderSplitReady_of_window hh hnet hbH hg' hQ hwarm hQN)
 
 /-- **Main's healing report input**: `acHealing_report_follow` with the HEAD targets from
 `heads_target_proposal_of_frameWindow_warm`. The projected FG run of a clean run (`run`) is a
@@ -105,8 +106,9 @@ theorem acHealing_report_follow_of_window_warm
     ∀ (r : (epbsSystem ep V).Run) g b, RunHealthy r g → NetService r g b →
       CatchRun r g (2 * r.1.ΔAC) → b ≤ r.2.horizon → ∀ s₀ N M top J,
       FrameWindow r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J →
-      max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀ → slotStart r N + 2 * r.1.ΔAC ≤ b →
-      ∀ i B, HonestProposal r i B → s₀ + 2 * ep.k ≤ B.slot → B.slot + 1 ≤ N →
+      max g 0 + 4 * r.1.ΔAC + 4 * r.1.ΔAC * ep.k ≤ slotStart r s₀ →
+      slotStart r N + 2 * r.1.ΔAC ≤ b →
+      ∀ i B, HonestProposal r i B → s₀ + ep.k ≤ B.slot → B.slot + 1 ≤ N →
       ∀ y, r.2.point.HonestAt y (slotStart r (B.slot + 1) + 2 * r.1.ΔAC) →
       ∃ j p Φ E R, ReportEntry r y j p Φ E ∧ R ∈ Φ.tree ∧ eraseBlock R = E ∧
         R ∈ HonestBlocks r ∧ slotStart r B.slot ≤ evtTime r j ∧

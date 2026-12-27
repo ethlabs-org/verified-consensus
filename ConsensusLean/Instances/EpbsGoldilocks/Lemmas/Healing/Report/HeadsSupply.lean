@@ -104,7 +104,7 @@ theorem olderReady_of_warm {g z : Time} {s₀ N : Nat}
     (by omega) hq hA hRH hQ.1 hQs (hs.trans hQs) hyP hzP (hgk'.trans hle) hrs hAwake hC hG
 
 /-- **The window path's older-split readiness** (item 10's older FULL readiness). In report_follow's
-frame window, with a warm honest proposal `Q` (`s₀ + 2k ≤ Q.slot`, `Q.slot + 1 ≤ N`): at every
+frame window, with a warm honest proposal `Q` (`s₀ + k ≤ Q.slot`, `Q.slot + 1 ≤ N`): at every
 honest deadline cast of `Q`'s slot, every older split `C` (slot below `k`) on `Q`'s line bound EMPTY
 towards `Q`, FULL in the cast domain and passing `OlderFullWins`, is ready at `Q`'s proposal read
 (`olderReady_of_warm`). -/
@@ -113,7 +113,7 @@ theorem olderSplitReady_of_window {g : Time} {s₀ N : Nat} (hh : RunHealthy r g
     (hbH : slotStart r N + 2 * r.1.ΔAC ≤ r.2.horizon)
     (hg : max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀)
     {i : Nat} {Q : Beacon (Fintype.card V)}
-    (hQ : HonestProposal r i Q) (hmarg : s₀ + 2 * ep.k ≤ Q.slot) (hQN : Q.slot + 1 ≤ N) :
+    (hQ : HonestProposal r i Q) (hmarg : s₀ + ep.k ≤ Q.slot) (hQN : Q.slot + 1 ≤ N) :
     ∀ (y : V) (j : Nat) (q : Tally (Fintype.card V)) (h : HeadVote (Fintype.card V)),
       q ∈ Reads.talliesAt r y j → q.emittedHead = some h → h.slot = Q.slot →
       q.time = slotStart r Q.slot + r.1.ΔAC → r.2.point.HonestAt y q.time →

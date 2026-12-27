@@ -32,7 +32,7 @@ theorem statusCarryStepIH_of_writtenAny_warm {g : Time} {s₀ N M : Nat} {top : 
     (hW : FrameWindow r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J)
     (hg : max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀)
     {Q : Lock → Nat → Prop}
-    (hQ : ∀ l n, Q l n → WrittenAny r (s₀ + ep.k) (slotStart r N + 2 * r.1.ΔAC) l n)
+    (hQ : ∀ l n, Q l n → WrittenAny r s₀ (slotStart r N + 2 * r.1.ΔAC) l n)
     (hA : StatusAnchorInputIH r Q (slotStart r N + 2 * r.1.ΔAC)) :
     StatusCarryStepIH r Q (slotStart r N + 2 * r.1.ΔAC) := by
   have hv := hh.clean.1
@@ -40,12 +40,11 @@ theorem statusCarryStepIH_of_writtenAny_warm {g : Time} {s₀ N M : Nat} {top : 
   have hΔ := r.1.ΔAC_pos
   have hk2 := ep.two_le_k
   set z := slotStart r N + 2 * r.1.ΔAC with hzdef
-  set σ := s₀ + ep.k with hσdef
   rw [statusCarryStepIH_iff]
   intro L n hLQ hst c j hc hjz hlt hab P hP hPr hroots hprev hnode hprior
   have hL := hQ L n hLQ
   have : Nonempty V := ⟨r.2.key c.signer⟩
-  obtain ⟨hσ1, hgσ, -, hCH⟩ := windowFloor_at (σ := σ) hh hg (Nat.le_add_right s₀ ep.k)
+  obtain ⟨hσ1, hgσ, -, hCH⟩ := windowFloor_at hh hg le_rfl
   have hC : RefinedCountedBefore r Q :=
     refinedCountedBefore_iff.mpr fun l n hl => by
       obtain ⟨hR, a, j, hj, ha, has, hla, -⟩ :=
@@ -76,7 +75,7 @@ theorem statusCarryStepIH_of_writtenAny_warm {g : Time} {s₀ N M : Nat} {top : 
         (statusFirstCover_writtenAny hv hnc hnet hb hh.healthy hσ1 hgσ) L n hL hst c j hc hjz
         h1 hab
     · have hgL : g ≤ 4 * r.1.ΔAC * L.slot :=
-        hgσ.trans (mul_le_mul_of_nonneg_left (by exact_mod_cast (show σ - 1 ≤ L.slot by
+        hgσ.trans (mul_le_mul_of_nonneg_left (by exact_mod_cast (show s₀ - 1 ≤ L.slot by
           have := hL.2.1; omega)) (by linarith only [hΔ]))
       exact statusCoverLater_of_prior hv hnc hh.healthy hnet hb hLQ hgL hst hc hjz (by omega) hprev
         hprior

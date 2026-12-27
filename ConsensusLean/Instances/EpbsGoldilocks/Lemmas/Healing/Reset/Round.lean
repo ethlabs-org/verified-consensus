@@ -298,17 +298,18 @@ private theorem rise_signs {g z : Time} (hrun : RunHealthy r g) (hnet : NetServi
     (hz : z ≤ r.2.horizon) (hfgT : ep.fgSlots ≤ ep.timeout) (h3 : 3 ≤ ep.timeout)
     (hrf : ∀ s₀ N M top J,
       FrameWindow r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J →
-      max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀ → slotStart r N + 2 * r.1.ΔAC ≤ z →
-      ∀ i B, HonestProposal r i B → s₀ + 2 * ep.k ≤ B.slot → B.slot + 1 ≤ N →
+      max g 0 + 4 * r.1.ΔAC + 4 * r.1.ΔAC * ep.k ≤ slotStart r s₀ →
+      slotStart r N + 2 * r.1.ΔAC ≤ z →
+      ∀ i B, HonestProposal r i B → s₀ + ep.k ≤ B.slot → B.slot + 1 ≤ N →
       ∀ y, r.2.point.HonestAt y (slotStart r (B.slot + 1) + 2 * r.1.ΔAC) →
         FollowedReport r N B y)
     {cap : Capability} (hc : cap = .available ∨ cap = .stable) {X : ℕ+} {ready stop : Time}
     (hp : (epbsSystem ep V).prog (epbsProgress ep V) (epbsContract ep) cap X ready stop r)
     {a hi : Time} {M : Nat} {top : Prop} {J : Beacon (Fintype.card V)}
-    (hW : FrameWindow r a hi M top J) (hga : max g 0 + 4 * r.1.ΔAC ≤ a)
+    (hW : FrameWindow r a hi M top J) (hga : max g 0 + 4 * r.1.ΔAC + 4 * r.1.ΔAC * ep.k ≤ a)
     (hra : max ready 0 ≤ a) (hhis : hi ≤ stop) (hhiz : hi ≤ z) {s₀ n H : Nat}
     (hs₀ : a ≤ slotStart r s₀)
-    (hbud : slotStart r (s₀ + 2 * ep.k + X + n * (ep.timeout + X) + 1) + 2 * r.1.ΔAC ≤ hi)
+    (hbud : slotStart r (s₀ + ep.k + X + n * (ep.timeout + X) + 1) + 2 * r.1.ΔAC ≤ hi)
     (hMn : ¬ top → H + 2 ≤ M + n) (htop : top → H + 1 ≤ M + n) :
     ∃ y j att, r.2.point.HonestAt y r.2.horizon ∧ SignAt r y j att ∧ H < att.h ∧
       evtTime r j ≤ hi := by
@@ -317,7 +318,9 @@ private theorem rise_signs {g z : Time} (hrun : RunHealthy r g) (hnet : NetServi
   have hΔ : 0 < r.1.ΔAC := r.1.ΔAC_pos
   have hzh : hi ≤ r.2.horizon := hhiz.trans hz
   have hk2 := ep.two_le_k
-  set L := s₀ + 2 * ep.k + X + n * (ep.timeout + X) + 1 with hL
+  have hga' : max g 0 + 4 * r.1.ΔAC ≤ a := by
+    linarith only [hga, mul_nonneg hΔ.le (Int.natCast_nonneg ep.k)]
+  set L := s₀ + ep.k + X + n * (ep.timeout + X) + 1 with hL
   have hclose {s : Nat} (h : s ≤ L) : slotStart r s + 2 * r.1.ΔAC ≤ hi := by
     linarith only [slotStart_le_iff (r := r).mpr h, hbud]
   have hopen {s : Nat} (h : s₀ ≤ s) : a ≤ slotStart r s := hs₀.trans (slotStart_le_iff.mpr h)
@@ -330,14 +333,14 @@ private theorem rise_signs {g z : Time} (hrun : RunHealthy r g) (hnet : NetServi
     exact honest_proposal_from hc hv hp (by linarith only [hra, hs₀, h1, h2, hΔ])
       (by linarith only [hclose huL, hhis, hΔ]) (by linarith only [hclose huL, hzh, hΔ])
   -- a proposal already above `H` makes a horizon-honest reporter sign above `H`
-  have finish : ∀ i B h, HonestProposal r i B → OwnHeight r i B h → s₀ + 2 * ep.k ≤ B.slot →
+  have finish : ∀ i B h, HonestProposal r i B → OwnHeight r i B h → s₀ + ep.k ≤ B.slot →
       B.slot + 1 ≤ L → H + 1 ≤ h → ∃ y j att, r.2.point.HonestAt y r.2.horizon ∧
         SignAt r y j att ∧ H < att.h ∧ evtTime r j ≤ hi := by
     intro i B h hB hBh hwarm hBL hhigh
     have : Nonempty V := ⟨r.2.key B.proposer⟩
     obtain ⟨v, -, hvh⟩ := exists_honest_seat hv
       (committeeHonestHalf_of_healthy_gst hv hrun.healthy (σ := s₀)
-        (show g ≤ slotStart r s₀ by linarith only [le_max_left g 0, hga, hs₀, hΔ])) le_rfl
+        (show g ≤ slotStart r s₀ by linarith only [le_max_left g 0, hga', hs₀, hΔ])) le_rfl
       (show slotStart r s₀ ≤ _ by
         linarith only [hclose (show s₀ ≤ L by omega), hzh, hΔ]) (Fin.pos B.proposer)
     have hcl := hclose hBL
@@ -356,7 +359,7 @@ private theorem rise_signs {g z : Time} (hrun : RunHealthy r g) (hnet : NetServi
     obtain ⟨k, hk, att, hs, hatt⟩ := report_signs_at_height hrep hRst hRE (hhigh.trans hle)
     exact ⟨r.2.key v, k, att, hvh, hs, hatt, (evtTime_mono hv hk hjl).trans (hjhi.trans hcl)⟩
   -- each round lifts the height by one
-  have iter : ∀ m i B h, HonestProposal r i B → OwnHeight r i B h → s₀ + 2 * ep.k ≤ B.slot →
+  have iter : ∀ m i B h, HonestProposal r i B → OwnHeight r i B h → s₀ + ep.k ≤ B.slot →
       B.slot + m * (ep.timeout + X) + 1 ≤ L → H + 1 ≤ h + m →
       ∃ y j att, r.2.point.HonestAt y r.2.horizon ∧ SignAt r y j att ∧ H < att.h ∧
         evtTime r j ≤ hi := by
@@ -376,10 +379,10 @@ private theorem rise_signs {g z : Time} (hrun : RunHealthy r g) (hnet : NetServi
       have := round_of_warm hrun hnet hfgT hW hB hBh hBa (hclose (by omega))
         (hrf s₀ Y.slot M top J (hW.mono hs₀ hYN) (hga.trans hs₀) (hYN.trans hhiz) i B hB hwarm
           (by omega)) hY hYh hY1 (by omega) le_rfl (by linarith only [hYN, hhiz, hΔ])
-        (by linarith only [hga, hBa, hΔ])
+        (by linarith only [hga', hBa, hΔ])
       exact ih k Y h' hY hYh (by omega) (by omega) (by omega)
   -- the honest opening after the warm-up
-  obtain ⟨i, B, hB, hB1, hB2⟩ := next (u := s₀ + 2 * ep.k) (by omega) (by omega)
+  obtain ⟨i, B, hB, hB1, hB2⟩ := next (u := s₀ + ep.k) (by omega) (by omega)
   obtain ⟨h, hBh⟩ := exists_ownHeight hrun hB
   refine iter n i B h hB hBh hB1 (by omega) ?_
   obtain ⟨-, p, hpl, -, -, h1, h2⟩ := hBh
@@ -405,8 +408,9 @@ theorem resetHealBudgetSupply_of_rise
     (hrf : ∀ (r : (epbsSystem ep V).Run) g b, RunHealthy r g → NetService r g b →
       CatchRun r g (2 * r.1.ΔAC) → b ≤ r.2.horizon → ∀ s₀ N M top J,
       FrameWindow r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J →
-      max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀ → slotStart r N + 2 * r.1.ΔAC ≤ b →
-      ∀ i B, HonestProposal r i B → s₀ + 2 * ep.k ≤ B.slot → B.slot + 1 ≤ N →
+      max g 0 + 4 * r.1.ΔAC + 4 * r.1.ΔAC * ep.k ≤ slotStart r s₀ →
+      slotStart r N + 2 * r.1.ΔAC ≤ b →
+      ∀ i B, HonestProposal r i B → s₀ + ep.k ≤ B.slot → B.slot + 1 ≤ N →
       ∀ y, r.2.point.HonestAt y (slotStart r (B.slot + 1) + 2 * r.1.ΔAC) →
       ∃ j p Φ E R, ReportEntry r y j p Φ E ∧ R ∈ Φ.tree ∧ eraseBlock R = E ∧
         R ∈ HonestBlocks r ∧ slotStart r B.slot ≤ evtTime r j ∧
@@ -459,7 +463,7 @@ theorem resetHealBudgetSupply_of_rise
   -- otherwise the frame is constant on one of four key windows
   set base := rh with hbase
   let ρ : Nat := ep.timeout + X
-  let L0 : Nat := 2 * ep.k + X + 2
+  let L0 : Nat := ep.k + X + 2
   let nr : Nat → Nat := fun key =>
     if key = 2 * base then 2 else if key = 2 * base + 3 then 0 else 1
   let len : Nat → Time := fun key => 4 * r.1.ΔAC * ((L0 + nr key * ρ : Nat) : Time) +
@@ -472,7 +476,10 @@ theorem resetHealBudgetSupply_of_rise
     obtain ⟨j, hj, hres, rfl⟩ := lastRestart_some hw
     have hji : evtTime r j ≤ evtTime r i := laws.cutTime_mono (j + 1) (i + 1) (by omega) hi.1
     exact hrest y j (fun hf => hy (r.2.faultyAt_mono hji hf)) hres (hji.trans hiz)
-  have hsum : S.ready K g r + ∑ j ∈ Finset.range 4, (len (2 * base + j) + r.1.ΔAC) < T := by
+  have hkΔ : 0 ≤ r.1.ΔAC * (ep.k : Time) := mul_nonneg hΔ.le (Int.natCast_nonneg _)
+  -- the search starts `k` slots after `ready`
+  set lo := S.ready K g r + 4 * r.1.ΔAC * ep.k with hlo
+  have hsum : lo + ∑ j ∈ Finset.range 4, (len (2 * base + j) + r.1.ΔAC) < T := by
     have h0 : nr (2 * base + 0) = 2 := by simp [nr]
     have h1 : nr (2 * base + 1) = 1 := by simp [nr]
     have h2 : nr (2 * base + 2) = 1 := by simp [nr]
@@ -482,16 +489,16 @@ theorem resetHealBudgetSupply_of_rise
       have : 6 ≤ ρ := by simp only [ρ]; omega
       exact_mod_cast this
     have hcoef : (resetCoeff ep X : Time) =
-        16 * (2 * (ep.k : Time) + (X : Nat)) + 16 * ((ep.timeout : Time) + (X : Nat)) + 48 := by
+        20 * (ep.k : Time) + 16 * (X : Nat) + 16 * ((ep.timeout : Time) + (X : Nat)) + 48 := by
       unfold resetCoeff; push_cast; ring
     have hρd : (ρ : Time) = (ep.timeout : Time) + (X : Nat) := by simp only [ρ]; push_cast; ring
-    rw [hT, hcoef]
+    rw [hlo, hT, hcoef]
     simp only [L0]
     push_cast
     rw [hρd] at hρ ⊢
     nlinarith only [hΔ1, mul_le_mul_of_nonneg_right hρ hΔ.le]
-  have hrz : max g 0 + 2 * r.1.ΔAC ≤ S.ready K g r := by linarith only [hready, hΔ]
-  have hrc : resetCut r g + r.1.ΔAC ≤ S.ready K g r := by linarith only [hready, hcut2, hΔ]
+  have hrz : max g 0 + 2 * r.1.ΔAC ≤ lo := by linarith only [hready, hΔ, hkΔ, hlo]
+  have hrc : resetCut r g + r.1.ΔAC ≤ lo := by linarith only [hready, hcut2, hΔ, hkΔ, hlo]
   obtain ⟨key, hk1, hk2, a, ha, hak, J, hW⟩ := hbd.exists_frameWindow hclean
     hrun.healthy.certsAgree hnet hcatch hcut hn hrz hrc hrest' len hlen hsum
   have hpart : ∑ j ∈ Finset.range (key - 2 * base + 1), (len (2 * base + j) + r.1.ΔAC) ≤
@@ -500,7 +507,7 @@ theorem resetHealBudgetSupply_of_rise
       (fun j _ _ => add_nonneg (hlen _) hΔ.le)
   have hhiT : a + len key < T := by linarith only [hak, hpart, hsum]
   -- the first slot of the window
-  have ha0 : 0 ≤ a := by linarith only [ha, hready, le_max_right g 0, hΔ]
+  have ha0 : 0 ≤ a := by linarith only [ha, hready, le_max_right g 0, hΔ, hkΔ, hlo]
   have hL : (0 : Time) < 4 * r.1.ΔAC := by linarith only [hΔ]
   have hq : 0 ≤ a / (4 * r.1.ΔAC) := Int.ediv_nonneg ha0 hL.le
   have hmod := Int.emod_lt_of_pos a hL
@@ -513,10 +520,10 @@ theorem resetHealBudgetSupply_of_rise
     push_cast
     rw [Int.toNat_of_nonneg hq]
     constructor <;> nlinarith only [hmod, hmod₀, hdiv]
-  have hbud : slotStart r (s₀ + 2 * ep.k + X + nr key * (ep.timeout + X) + 1) +
+  have hbud : slotStart r (s₀ + ep.k + X + nr key * (ep.timeout + X) + 1) +
       2 * r.1.ΔAC ≤ a + len key := by
-    have he : slotStart r (s₀ + 2 * ep.k + X + nr key * (ep.timeout + X) + 1) =
-        slotStart r s₀ + 4 * r.1.ΔAC * ((2 * ep.k + X + nr key * (ep.timeout + X) + 1 : Nat) :
+    have he : slotStart r (s₀ + ep.k + X + nr key * (ep.timeout + X) + 1) =
+        slotStart r s₀ + 4 * r.1.ΔAC * ((ep.k + X + nr key * (ep.timeout + X) + 1 : Nat) :
           Time) := by
       simp only [slotStart]; push_cast; ring
     rw [he]
@@ -525,11 +532,11 @@ theorem resetHealBudgetSupply_of_rise
     nlinarith only [hs₀a.2]
   obtain ⟨y, j, att, hy, hs, hlt, hj⟩ := rise_signs hrun hnet hTz (by omega) (by omega)
     (hrf r g T hrun hnet hcatch hTz) hc hp hW
-    (by linarith only [ha, hready, hΔ])
+    (by linarith only [ha, hready, hΔ, hkΔ, hlo])
     (by
       have hr0 : 0 ≤ S.ready K g r := by linarith only [hready, le_max_right g 0, hΔ]
       rw [max_eq_left hr0]
-      linarith only [ha, hΔ])
+      linarith only [ha, hΔ, hkΔ, hlo])
     (by linarith only [hhiT, hTh])
     hhiT.le (n := nr key) (H := base) hs₀a.1.le hbud
     (by intro ht; simp only [nr]; split_ifs <;> omega)

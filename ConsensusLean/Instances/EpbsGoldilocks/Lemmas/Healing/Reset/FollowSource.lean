@@ -156,9 +156,9 @@ def WindowFastCarry (r : (epbsSystem ep V).Run) (g b : Time) (s₀ N M : Nat) (t
     (J : Beacon (Fintype.card V)) : Prop :=
   RunHealthy r g → NetService r g b → CatchRun r g (2 * r.1.ΔAC) → b ≤ r.2.horizon →
   FrameWindow r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J →
-  max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀ → slotStart r N + 2 * r.1.ΔAC ≤ b →
+  max g 0 + 4 * r.1.ΔAC + 4 * r.1.ΔAC * ep.k ≤ slotStart r s₀ → slotStart r N + 2 * r.1.ΔAC ≤ b →
   ∀ y j p e, r.2.point.HonestAt y (evtTime r j) → (eventLog r y j)[p]? = some e →
-  slotStart r (s₀ + 2 * ep.k) ≤ evtTime r j → evtTime r j ≤ slotStart r N + 2 * r.1.ΔAC →
+  slotStart r (s₀ + ep.k) ≤ evtTime r j → evtTime r j ≤ slotStart r N + 2 * r.1.ΔAC →
   ∀ l ∈ AC.live (Family.params (Reads.atCut r y j)) (eraseState e.acPre)
     (eraseFrame (fgBeforeCall r y j p).toFrame) (evtTime r j), l.fast →
   (Family.params (Reads.atCut r y j)).slot (evtTime r j) ≤ l.slot + 2 →
@@ -591,7 +591,7 @@ private theorem windowFastLock_viable_descendant {g hi : Time} {s₀ M : Nat} {t
     (hwindow : FrameWindow r (slotStart r s₀) hi M top J)
     {y : V} {j p : Nat} (hy : r.2.point.HonestAt y (evtTime r j))
     {e : LogEntry (Family.params (Reads.atCut r y j))} (he : (eventLog r y j)[p]? = some e)
-    (hjw : slotStart r (s₀ + 2 * ep.k) ≤ evtTime r j) (hjhi : evtTime r j ≤ hi)
+    (hjw : slotStart r (s₀ + ep.k) ≤ evtTime r j) (hjhi : evtTime r j ≤ hi)
     {l : Lock} (hl : l ∈ e.acPre.locks) (hf : l.fast = true)
     (hs : (Family.params (Reads.atCut r y j)).slot (evtTime r j) ≤ l.slot + 2)
     {P : Beacon (Fintype.card V)} (hP : P ∈ HonestBlocks r) (hPr : P.root = l.target.root) :
@@ -607,8 +607,8 @@ private theorem windowFastLock_viable_descendant {g hi : Time} {s₀ M : Nat} {t
   have hj := (isCall_of_log_index (List.getElem?_eq_some_iff.mp he).1).1
   have hjH := evtTime_bounds hv hj
   have hts := ProtocolBlocks.ts_le_iff_le_slot (Family.params (Reads.atCut r y j)) hjH.1
-  have hsw : s₀ + 2 * ep.k ≤ (Family.params (Reads.atCut r y j)).slot (evtTime r j) := by
-    exact_mod_cast (hts (s₀ + 2 * ep.k : Nat)).mp hjw
+  have hsw : s₀ + ep.k ≤ (Family.params (Reads.atCut r y j)).slot (evtTime r j) := by
+    exact_mod_cast (hts (s₀ + ep.k : Nat)).mp hjw
   have hk := ep.two_le_k
   obtain ⟨v, k, q, x, hw, hfast⟩ := entry_fastLock_writer hv hy he hl hf
   have hkj := (writtenBy_iff.mp hw).1
@@ -637,7 +637,7 @@ private theorem windowFastLock_floor_or_held_descendant {g b : Time} {s₀ N M :
     (hg : max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀) (hNb : slotStart r N + 2 * r.1.ΔAC ≤ b)
     {y : V} {j p : Nat} (hy : r.2.point.HonestAt y (evtTime r j))
     {e : LogEntry (Family.params (Reads.atCut r y j))} (he : (eventLog r y j)[p]? = some e)
-    (hjw : slotStart r (s₀ + 2 * ep.k) ≤ evtTime r j)
+    (hjw : slotStart r (s₀ + ep.k) ≤ evtTime r j)
     (hjhi : evtTime r j ≤ slotStart r N + 2 * r.1.ΔAC)
     {l : Lock} (hl : l ∈ e.acPre.locks) (hf : l.fast = true)
     (hs : (Family.params (Reads.atCut r y j)).slot (evtTime r j) ≤ l.slot + 2)
@@ -781,10 +781,10 @@ def WindowProposerCoverSupply (r : (epbsSystem ep V).Run) (g b : Time) (s₀ N M
     (top : Prop) (J : Beacon (Fintype.card V)) : Prop :=
   RunHealthy r g → NetService r g b → CatchRun r g (2 * r.1.ΔAC) → b ≤ r.2.horizon →
   FrameWindow r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J →
-  max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀ → slotStart r N + 2 * r.1.ΔAC ≤ b →
+  max g 0 + 4 * r.1.ΔAC + 4 * r.1.ΔAC * ep.k ≤ slotStart r s₀ → slotStart r N + 2 * r.1.ΔAC ≤ b →
   ∀ y j (p : Nat) (e : LogEntry (Family.params (Reads.atCut r y j))),
   r.2.point.HonestAt y (evtTime r j) → (eventLog r y j)[p]? = some e →
-  slotStart r (s₀ + 2 * ep.k) ≤ evtTime r j → evtTime r j ≤ slotStart r N + 2 * r.1.ΔAC →
+  slotStart r (s₀ + ep.k) ≤ evtTime r j → evtTime r j ≤ slotStart r N + 2 * r.1.ΔAC →
   ∀ (l : Lock), l ∈ e.acPre.locks → l.fast →
   (Family.params (Reads.atCut r y j)).slot (evtTime r j) ≤ l.slot + 2 →
   ∀ P ∈ HonestBlocks r, P.root = l.target.root →
@@ -803,10 +803,10 @@ theorem windowProposerCoverSupply_iff {g b : Time} {s₀ N M : Nat} {top : Prop}
     {J : Beacon (Fintype.card V)} : WindowProposerCoverSupply r g b s₀ N M top J ↔
   RunHealthy r g → NetService r g b → CatchRun r g (2 * r.1.ΔAC) → b ≤ r.2.horizon →
   FrameWindow r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J →
-  max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀ → slotStart r N + 2 * r.1.ΔAC ≤ b →
+  max g 0 + 4 * r.1.ΔAC + 4 * r.1.ΔAC * ep.k ≤ slotStart r s₀ → slotStart r N + 2 * r.1.ΔAC ≤ b →
   ∀ y j (p : Nat) (e : LogEntry (Family.params (Reads.atCut r y j))),
   r.2.point.HonestAt y (evtTime r j) → (eventLog r y j)[p]? = some e →
-  slotStart r (s₀ + 2 * ep.k) ≤ evtTime r j → evtTime r j ≤ slotStart r N + 2 * r.1.ΔAC →
+  slotStart r (s₀ + ep.k) ≤ evtTime r j → evtTime r j ≤ slotStart r N + 2 * r.1.ΔAC →
   ∀ (l : Lock), l ∈ e.acPre.locks → l.fast →
   (Family.params (Reads.atCut r y j)).slot (evtTime r j) ≤ l.slot + 2 →
   ∀ P ∈ HonestBlocks r, P.root = l.target.root →
@@ -851,13 +851,14 @@ theorem windowFastCarry_of_proposerCover {g b : Time} {s₀ N M : Nat} {top : Pr
   · exact proposal_head_of_report_below_floor hv hw he' hcut hfr hfloor hd
   have hfloor' : ¬ Anc (HonestBlocks r) P (fgBeforeCall r w k q).F := fun h =>
     hfloor (hfr.symm ▸ h)
-  obtain ⟨D, hD, hPD, hline⟩ := (windowFastLock_floor_or_held_descendant hh hn hW hg hNb hy he hjw
+  obtain ⟨D, hD, hPD, hline⟩ := (windowFastLock_floor_or_held_descendant hh hn hW
+    (warm_start hg).1 hNb hy he hjw
     hjhi hl hf hs (hsub hP) hPr hq hw hk hkN).resolve_left hfloor'
   have hmono {u v : Nat} (huv : u ≤ v) : slotStart r u ≤ slotStart r v :=
     mul_le_mul_of_nonneg_left (Int.ofNat_le.mpr huv) (by linarith only [r.1.ΔAC_pos])
   have hsj : s₀ ≤ (Family.params (Reads.atCut r y j)).slot (evtTime r j) := by
     exact_mod_cast (ProtocolBlocks.ts_le_iff_le_slot (Family.params (Reads.atCut r y j))
-      (evtTime_bounds hv hj).1 s₀).mp ((hmono (show s₀ ≤ s₀ + 2 * ep.k by omega)).trans hjw)
+      (evtTime_bounds hv hj).1 s₀).mp ((hmono (show s₀ ≤ s₀ + ep.k by omega)).trans hjw)
   obtain ⟨_, hFD, hFD', hDom⟩ := fgAtCall_of_frameWindow hW hh.1 hline hh.healthy.certsAgree hq hw
     ((hmono (by omega)).trans hk) (by linarith only [hkN, r.1.ΔAC_pos]) hD
   have hr := reachable_fgBeforeCall (r := r) w k q
@@ -883,8 +884,9 @@ theorem followAboveFinality_of_carry {g b : Time} {s₀ N M : Nat} {top : Prop}
     (hrun : RunHealthy r g) (hnet : NetService r g b) (hcatch : CatchRun r g (2 * r.1.ΔAC))
     (hb : b ≤ r.2.horizon)
     (hW : FrameWindow r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J)
-    (hg : max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀) (hNb : slotStart r N + 2 * r.1.ΔAC ≤ b)
-    {s : Nat} (hwarm : s₀ + 2 * ep.k ≤ s) (hsN : s + 1 ≤ N)
+    (hg : max g 0 + 4 * r.1.ΔAC + 4 * r.1.ΔAC * ep.k ≤ slotStart r s₀)
+    (hNb : slotStart r N + 2 * r.1.ΔAC ≤ b)
+    {s : Nat} (hwarm : s₀ + ep.k ≤ s) (hsN : s + 1 ≤ N)
     {y : V} {j p : Nat} {Φ : Frame (Fintype.card V)} {E R : Beacon (Fintype.card V)}
     (hy : r.2.point.HonestAt y (evtTime r j))
     (hjt : evtTime r j = slotStart r (s + 1) + 2 * r.1.ΔAC)
@@ -914,7 +916,7 @@ theorem followAboveFinality_of_carry {g b : Time} {s₀ N M : Nat} {top : Prop}
   have hmono {u v : Nat} (huv : u ≤ v) : slotStart r u ≤ slotStart r v :=
     mul_le_mul_of_nonneg_left (Int.ofNat_le.mpr huv) (by linarith only [hΔ])
   obtain ⟨D, hD, hDd, hDH, hLD⟩ := carry hrun hnet hcatch hb hW hg hNb y j p e' hy he'
-    (by linarith only [hjt, hmono (show s₀ + 2 * ep.k ≤ s + 1 by omega), hΔ])
+    (by linarith only [hjt, hmono (show s₀ + ep.k ≤ s + 1 by omega), hΔ])
     (by linarith only [hjt, hmono hsN]) l (hfr ▸ hl) hlf hls L (hsub hL) hLr w k q e ℓ hw he hc
     hcall (acCall_frame_eq_replay he hc) d h hd (hslot ▸ hk) hkN
   exact ⟨D, hD, hDd, hDH, (hRL.mono hsub).trans hLD⟩

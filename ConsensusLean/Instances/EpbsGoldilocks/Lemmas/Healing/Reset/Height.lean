@@ -89,6 +89,23 @@ theorem resetPremisesUpTo_iff {a z : Time} :
   ⟨fun ⟨h1, h2, h3, h4, h5, h6⟩ => ⟨h1, isReset_iff.1 h2, h3, h4, h5, h6⟩,
     fun ⟨h1, h2, h3, h4, h5, h6⟩ => ⟨h1, isReset_iff.2 h2, h3, h4, h5, h6⟩⟩
 
+/-- A start `k` slots after the first good slot is itself good, and so is the slot `k` before it:
+the slow window of a lock from the start on is after the GST. -/
+theorem warm_start {s₀ : Nat} (hg : max g 0 + 4 * r.1.ΔAC + 4 * r.1.ΔAC * ep.k ≤ slotStart r s₀) :
+    max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀ ∧ ep.k ≤ s₀ ∧
+      max g 0 + 4 * r.1.ΔAC ≤ slotStart r (s₀ - ep.k) := by
+  have hΔ : 0 < 4 * r.1.ΔAC := by linarith [r.1.ΔAC_pos]
+  have hk : 0 ≤ 4 * r.1.ΔAC * (ep.k : Time) := mul_nonneg hΔ.le (Int.natCast_nonneg _)
+  have hle : ep.k ≤ s₀ := by
+    by_contra! h
+    have := mul_le_mul_of_nonneg_left (Int.ofNat_le.mpr h.le) hΔ.le
+    unfold slotStart at hg
+    linarith [le_max_right g 0]
+  refine ⟨by linarith, hle, ?_⟩
+  unfold slotStart at hg ⊢
+  rw [Nat.cast_sub hle, mul_sub]
+  linarith
+
 theorem resetCut_nonneg : 0 ≤ resetCut r g :=
   mul_nonneg (mul_nonneg (by decide) r.1.ΔAC_pos.le) (Int.natCast_nonneg _)
 

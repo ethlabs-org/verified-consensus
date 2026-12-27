@@ -224,7 +224,7 @@ theorem nextSlotFastCarry_of_window_warm_nodeFloor {g b : Time} {s₀ N : Nat}
     (hh : RunHealthy r g) (hnet : NetService r g b)
     (hg : max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀) (hNb : slotStart r N + 2 * r.1.ΔAC ≤ b)
     {i : Nat} {Q : Beacon (Fintype.card V)} (hQ : HonestProposal r i Q)
-    (hmargin : s₀ + 2 * ep.k ≤ Q.slot) (hQN : Q.slot + 1 ≤ N)
+    (hmargin : s₀ + ep.k ≤ Q.slot) (hQN : Q.slot + 1 ≤ N)
     (hFB : ProposerNodeFloorPrev r i Q) (hLine : WindowLockLine r i Q) :
     NextSlotFastCarry r Q := by
   have hv := hh.clean.1

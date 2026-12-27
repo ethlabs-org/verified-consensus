@@ -32,9 +32,9 @@ import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Invariant
 
 /-! # The deadline prefix at a warm proposal, without a seed
 
-The deadline prefix callbacks at an honest proposal `Q` of a frame window with `s₀ + 2k ≤ Q.slot`
-(`deadline_prefix_of_frameWindow_warm_at`), with a seed's floor `B.slot` replaced by `s₀ + k`: a
-lock live at `Q` has slot at least `Q.slot − k ≥ s₀ + k`. The carry of the written locks of that
+The deadline prefix callbacks at an honest proposal `Q` of a frame window with `s₀ + k ≤ Q.slot`
+(`deadline_prefix_of_frameWindow_warm_at`), with a seed's floor `B.slot` replaced by `s₀`: a
+lock live at `Q` has slot at least `Q.slot − k ≥ s₀`. The carry of the written locks of that
 floor is a premise (`hX1`: later honest ballots extend each written lock's target;
 `writtenAnyHeld_carry_warm` supplies it). -/
 
@@ -197,13 +197,13 @@ theorem deadline_prefix_of_frameWindow_warm_at {g : Time} {s₀ N : Nat}
     (hnet : NetService r g (slotStart r N + 2 * r.1.ΔAC))
     (hb : slotStart r N + 2 * r.1.ΔAC ≤ r.2.horizon)
     (hg : max g 0 + 4 * r.1.ΔAC ≤ slotStart r s₀)
-    (hX1 : ∀ l n, WrittenAny r (s₀ + ep.k) (slotStart r N + 2 * r.1.ΔAC) l n →
+    (hX1 : ∀ l n, WrittenAny r s₀ (slotStart r N + 2 * r.1.ΔAC) l n →
       (l.fast = false → ∃ v, n ≤ r.2.events.length ∧ r.2.point.HonestAt v (r.2.cutTime n) ∧
         l ∈ (Reads.atCut r v n).node.ac.locks) → ∀ a j,
       EmittedAt r a j → r.2.cutTime (j + 1) ≤ slotStart r N + 2 * r.1.ΔAC → l.slot < a.slot →
       RunExtends r l.target a.target)
     {i k : Nat} {Q : Beacon (Fintype.card V)} (hQ : HonestProposal r i Q) (hQk : Q.slot = k + 1)
-    (hQN : Q.slot ≤ N) (hwarm : s₀ + 2 * ep.k ≤ Q.slot)
+    (hQN : Q.slot ≤ N) (hwarm : s₀ + ep.k ≤ Q.slot)
     {y : V} {j : Nat} {q : Tally (Fintype.card V)} {h : HeadVote (Fintype.card V)}
     (hq : q ∈ Reads.talliesAt r y j) (hqh : q.emittedHead = some h) (hhs : h.slot = Q.slot)
     (hy : r.2.point.HonestAt y q.time) (ht : q.time = slotStart r Q.slot + r.1.ΔAC)
@@ -274,9 +274,9 @@ theorem deadline_prefix_of_frameWindow_warm_at {g : Time} {s₀ N : Nat}
       (∀ x ∈ S, 1 < (q.heads.held.filter fun a => a.signer = x).card → x ∈ E) ∧
       q.heads.participants.card + E.card < 2 * S.card := by
     rcases Nat.lt_or_eq_of_le hLk with hlt | hLk
-    · -- an older lock: a written lock of floor `s₀ + k`, extended by every honest slot-`k` HEAD
+    · -- an older lock: a written lock of floor `s₀`, extended by every honest slot-`k` HEAD
       obtain ⟨v₀, k₀, q₀, x₀, hW₀, hko₀, hfw₀⟩ := lock_writer_atCut_fast hv hcut.1 hcut.2 hL
-      have hLW : WrittenAny r (s₀ + ep.k) (slotStart r N + 2 * r.1.ΔAC) L i :=
+      have hLW : WrittenAny r s₀ (slotStart r N + 2 * r.1.ΔAC) L i :=
         ⟨⟨v₀, k₀, q₀, x₀, hW₀, hko₀, hfw₀⟩, by omega, hcut.1, by linarith⟩
       obtain ⟨S, hcount, hS⟩ := deadline_prefix_honest_cover_of_service hv hh.clean.2 hh.healthy
         hnet hb hq hqh hy (hhs.trans hQk) (by linarith) (by omega) (by linarith) hCS hapq
