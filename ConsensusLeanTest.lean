@@ -450,6 +450,7 @@ public import ConsensusLeanTest.Layers.Slots.EpbsSees
 public import ConsensusLeanTest.Layers.Slots.EpbsSent
 public import ConsensusLeanTest.Layers.Slots.EpbsSettled
 public import ConsensusLeanTest.Layers.Slots.EpbsShownObligations
+public import ConsensusLeanTest.Layers.Slots.EpbsShows
 public import ConsensusLeanTest.Layers.Slots.EpbsSigns
 public import ConsensusLeanTest.Layers.Slots.EpbsSituations
 public import ConsensusLeanTest.Layers.Slots.EpbsSole

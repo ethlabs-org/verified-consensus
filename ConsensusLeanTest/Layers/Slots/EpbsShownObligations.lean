@@ -12,7 +12,6 @@ confirm, at a count or early. This file connects the two.
 
 * `ShownRead`: what is shown is the common part of record and head on places, as for any level
   (`Chain/Output`). So a payload can be shown, and so can the decision to go on without one.
-* `RecordRead`: the record is always a place that the node confirmed at a count, or early.
 * `EngineShows`: the claims about an output hold for it, with the same definitions as for today's
   Goldilocks (`Display.Guarantees`, `Quick.AtOnce`), whenever slots are good.
 * `LedgerRead`: the ledger that users read follows from the place that is shown, and grows with it.
@@ -29,7 +28,7 @@ proof has to go through:
   payload committee settles a tie about the payload of the slot before, counted as by a voter.
 * **There is no vote domain**, so it can go to a block that came too late for a vote.
 
-Nothing here is proved yet. -/
+`ShownRead` and `EngineShows` are proved in `EpbsShows`, `EngineSleepyCorrect` is not yet. -/
 
 namespace Consensus.Layers.Slots.EpbsRun
 
@@ -86,24 +85,18 @@ def ShownRead : Prop := Clean r → ∀ v i, i ≤ r.2.events.length →
   r.2.point.HonestAt v (r.2.cutTime i) →
     IsGreatest {C | (display r).Shows v i C} (shown r v i)
 
-/-- **Every record was confirmed**, whatever the network does: it is genesis, or a place that the
-node confirmed at a count that was due by then, or one that it confirmed early in a slot that had
-begun. A count confirms nothing against a lock of the node. Locks whose last slot has begun stop it
-too, and so do optimistic ones of this slot, in the engine as in the level. -/
-def RecordRead : Prop := ∀ c W η : Time, Clean r → 4 * r.1.ΔAC ≤ W →
-  (η ≤ 0 ∨ 2 * r.1.ΔAC ≤ η) → ∀ v i, i ≤ r.2.events.length →
-    r.2.point.HonestAt v (r.2.cutTime i) →
-      let X := (display r).record v i
-      X = ⊥ ∨ (∃ s, time r (4 * s + 6) ≤ r.2.cutTime i ∧ (outcome r c W η).confirms v s X) ∨
-        ∃ s, time r (4 * s) ≤ r.2.cutTime i ∧ ∃ w ∈ (quick r).all v s, w.block = X
-
 /-- **What users see is safe and has all that was confirmed**, from a good start. These are the
 claims of `Chain/Output`, where confirmed means at a count or early:
 * any two readers see places on one chain, and a reader keeps what it saw;
 * what one reader sees, every reader sees from the count of the next slot on;
 * a reader sees what it confirmed, and from 2 delays into the slot on what it confirmed early;
 * it sees the block of a sole honest proposer from the count of its slot on;
-* what was seen `k` slots before an outage is seen again after it.
+* what one reader saw `k` slots before an outage, every reader sees after it, and during it no
+  reader that was awake before it sees anything against it.
+
+**The claim about an outage is for readers**, unlike `Display.Survives`. A node that has not yet
+acted at a time still shows what it showed before, though another node may have acted already.
+Nobody asks it then. The certified guarantee is about ready readers too.
 
 All of them ask that the slots are good up to the one whose votes give the head. That others can see
 an early confirmation only after the count of the next slot is so in Goldilocks too
@@ -112,9 +105,17 @@ def EngineShows : Prop := ∀ c W η : Time, Clean r → 4 * r.1.ΔAC ≤ W →
   (η ≤ 0 ∨ 2 * r.1.ΔAC ≤ η) → 3 * (honest r)ᶜ.ncard < 2 * Nat.card V →
     Today.FewOthers (committee r c W η) (heardRun r c W η) →
       let o := outcome r c W η
-      (display r).Guarantees ((quick r).either o) ep.k ep.k (outages := True) ∧
-        ∀ v s C, o.Settled ep.k 0 s → (quick r).Shows v s C → ∀ i, s ≤ (display r).slot i →
-          (display r).reads v i → o.Settled ep.k 0 ((display r).slot i) → (display r).Shows v i C
+      let o' := (quick r).either o
+      let d := display r
+      d.Guarantees o' ep.k ep.k (outages := False) ∧
+        (∀ m e u i C, o'.Outage ep.k ep.k m e → d.next i + ep.k ≤ m →
+          d.reads u i → d.Shows u i C →
+            (∀ v j, e < d.slot j → o'.GoodFrom e (d.slot j) → d.reads v j → d.Shows v j C) ∧
+              ∀ v, (∀ s, m ≤ s + ep.k → s ≤ m → v ∈ o'.awake s) →
+                ∀ j, m < d.slot j → d.slot j ≤ e → d.next j ≤ e + 1 → d.reads v j →
+                  ∀ D, d.Shows v j D → OneChain C D) ∧
+          ∀ v s C, o.Settled ep.k 0 s → (quick r).Shows v s C → ∀ i, s ≤ d.slot i →
+            d.reads v i → o.Settled ep.k 0 (d.slot i) → d.Shows v i C
 
 /-- **The ledger follows the place that is shown.** A place gives one ledger, at whatever node, and
 a higher place gives a longer one: a block adds its input, and its payload counts only where the

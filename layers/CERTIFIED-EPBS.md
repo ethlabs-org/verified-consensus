@@ -1,9 +1,10 @@
 # Today's ePBS through the levels, next to the certified statement
 
 **A clean run of today's ePBS engine is a run of the paper level** (`engineRuns` in `Slots/EpbsEngine`), for the level
-with optimistic confirmation (`Combined/TodayEpbsQuick`). This is proved, and so is one of the two ends: which situations
-give the level good slots (`Slots/EpbsGoodObligations`). The other end, what users see, is only stated so far
-(`Slots/EpbsShownObligations`). Until it is proved, nothing here promises a certified guarantee.
+with optimistic confirmation (`Combined/TodayEpbsQuick`). This is proved, and so are both ends: which situations give
+the level good slots (`Slots/EpbsGoodObligations`), and that users see what the level shows (`Slots/EpbsShows`). The
+last step is only stated so far: from there to the ledgers and transactions of the certified words. Until it is proved,
+nothing here promises a certified guarantee.
 
 The certified statement is `EpbsCorrect` in `ConsensusLean/Instances/EpbsGoldilocks/Statements/Correct`, with its regimes
 in `ConsensusLean/Spec/Correct`. This note changes nothing there.
@@ -64,8 +65,9 @@ read. The final ledger grows only in healthy runs, so it waits for this.
 
 ## What users see, and where ePBS differs from Goldilocks
 
-A node shows the common part of its record and its head. The record is always a place that the node confirmed at a count or
-early (`RecordRead`), so safety comes from the claims of the level. That all of it is shown comes from the head.
+A node shows the common part of its record and its head (`ShownRead`). After every event the engine is as the level says
+(`asksRead`), so what users see is safe and live by the claims of the level (`EngineShows`, proved in `Slots/EpbsShows`).
+In an outage these claims are for readers: a node that has not yet acted at a time shows what it showed before.
 
 - **Locks count through their last slot.** At a count they stop a result, in the engine as in the level, also those that
   bind no vote any more. The head starts from them too.
