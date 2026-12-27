@@ -269,10 +269,12 @@ theorem start_proposer (hc : Clean r) (c W η : Time) {v : V} {s : Nat} (hu : v 
     (one.given (Reading.tree (sound hc)) _ _ _ _)
   exact ⟨X, by rw [hT, hlim]; exact hX, by rw [hviews]; exact e⟩
 
-/-- **Right after the count** an awake node has the locks of the level. -/
+/-- **Right after the count** an awake node has the locks of the level, and those that the level writes at this count are locks of this slot. -/
 theorem count_state (hc : Clean r) (c W η : Time) {v : V} {s : Nat} (hu : v ∈ (run r c W η).awake s) (i) :
     let m := atTick r v (4 * s + 6)
-    Counted { m with ac := AC.regular (params r) { m.ac with input := i } m.fg.toFrame (time r (4 * s + 6)) s } s (after r c W η v s) := by
+    Counted { m with ac := AC.regular (params r) { m.ac with input := i } m.fg.toFrame (time r (4 * s + 6)) s } s (after r c W η v s) ∧ ∀ X, (run r c W η).result v s = some X →
+      ∀ M ∈ newly (params r) (limits r v (4 * s + 6)) (committee r c W η) s (fun i _ => (run r c W η).notes v i) (full r c W η v s), M.kind = "fast" → m.root ≤ M.block →
+        ∃ L ∈ (AC.regular (params r) { m.ac with input := i } m.fg.toFrame (time r (4 * s + 6)) s).locks, L.slot = s ∧ L.fast = true ∧ node Slots.Name.root M.block = L.target ∧ M.last = L.expiry ∧ L.expiry = AC.fastExpiry (params r) { m.ac with input := i } m.fg.toFrame (time r (4 * s + 6)) s := by
   intro m
   have hv := hc.exec
   have hΔ := r.1.ΔAC_pos
@@ -285,7 +287,7 @@ theorem count_state (hc : Clean r) (c W η : Time) {v : V} {s : Nat} (hu : v ∈
   rcases hx : Confirmation.getConfirmation m.fg.toFrame s (EpbsRules.counts (params r) m.ac m.fg.toFrame s) with _ | x
   · rw [hx] at hres
     rw [after_none hres]
-    exact K.skip.mono (regular_none (sp := params r) (A := { m.ac with input := i }) hx) subset_rfl le_rfl
+    exact ⟨K.skip.mono (regular_none (sp := params r) (A := { m.ac with input := i }) hx) subset_rfl le_rfl, fun X hX => by rw [hres] at hX; cases hX⟩
   rw [hx] at hres
   have hsome : (run r c W η).result v s = some (spot r x) := hres
   rw [after_some hsome]
@@ -296,8 +298,8 @@ theorem count_state (hc : Clean r) (c W η : Time) {v : V} {s : Nat} (hu : v ∈
     rfl
   have hS := count_votes hc c W η (s := s) hh fun u a b => haw u ((time_mono (by omega)).trans a) b
   rw [hlim]
-  refine g.count hc (c := c) (W := W) (η := η) hslot (S := full r c W η v s) K (L := ⟨(run r c W η).seen v s 6, ((run r c W η).look v s 2 (4 * s + 6)).resolved, 4 * s + 6⟩) hS hx (fun i _ => (run r c W η).notes v i)
-    (by unfold Chain.Run.notes; rw [hsome]) (fun j hj => (saved_neg hv v hj _).1) (fun j hj => ?_) fun j w hw => saved_in hv v hw
+  refine (fun h => ⟨h.1, fun _ _ => h.2⟩) (g.count hc (c := c) (W := W) (η := η) hslot (S := full r c W η v s) K (L := ⟨(run r c W η).seen v s 6, ((run r c W η).look v s 2 (4 * s + 6)).resolved, 4 * s + 6⟩) hS hx (fun i _ => (run r c W η).notes v i)
+    (by unfold Chain.Run.notes; rw [hsome]) (fun j hj => (saved_neg hv v hj _).1) (fun j hj => ?_) fun j w hw => saved_in hv v hw)
   refine result_eq hv c W η List.countP_le_length fun k hk h => ?_
   refine absurd ((lt_cut hv h).2 (.inl ?_)) (not_lt.2 hk)
   exact mul_lt_mul_of_pos_right (by exact_mod_cast (by omega : 4 * j + 6 < 4 * s + 6)) hΔ
@@ -318,7 +320,7 @@ theorem start_member (hc : Clean r) (c W η : Time) {v : V} {s : Nat} (hu : v �
   have hslot : (params r).slot t = s + 1 := (slot_count (r := r) s).1
   have hat : EpbsRun.at r v (4 * (s + 1) + 2) = m := at_eq (by omega)
   have hlim : limits r v (4 * (s + 1) + 2) = m.known.limits (record r) := congrArg (fun m : Moment r => m.known.limits (record r)) hat
-  obtain ⟨K, one⟩ := count_state hc c W η hu i
+  obtain ⟨⟨K, one⟩, -⟩ := count_state hc c W η hu i
   set S := (run r c W η).look v (s + 1) 2 (4 * (s + 1) + 2) with hSdef
   have hlook : S = ⟨m.heads (s + 1), {x ∈ m.heads (s + 1) | x.2 ∈ m.has ∧ m.root ≤ x.2}, 4 * (s + 1) + 2⟩ := by
     change (⟨(EpbsRun.at r v (4 * (s + 1) + 2)).heads (s + 1), {x ∈ (EpbsRun.at r v (4 * (s + 1) + 2)).heads (s + 1) | x.2 ∈ (EpbsRun.at r v (4 * (s + 1) + 2)).has ∧ (EpbsRun.at r v (4 * (s + 1) + 2)).root ≤ x.2}, _⟩ : Look V (Spot r)) = _

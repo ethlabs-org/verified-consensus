@@ -168,6 +168,15 @@ private theorem in_chain (hc : Clean r) {st} (hs : (reading r).IsStore st) {A : 
   obtain rfl : B' = B := (sound hc).coherent.1 (hs.sub hB') h2 (e.trans h3.symm)
   exact ⟨_, hB', h4⟩
 
+/-- **Nobody forges votes for finality**: one on a chain that a node knows was signed at an earlier step. -/
+theorem vote_signed (hc : Clean r) (ho : (honest r).Nonempty) {v : V} {t : Nat} {b : Spot r} (hb : b ∈ (EpbsRun.at r v t).has) {y : Goldilocks.FG.Att (Fintype.card V)} (hy : y ∈ Reading.onChain b.block) (hu : r.2.key y.val ∈ honest r) :
+    ∃ n < t, ∃ l, r.2.events[l]? = some (.tick (r.2.key y.val) (time r n)) ∧ SignAt r (r.2.key y.val) l y := by
+  obtain ⟨A, hA, eA, -⟩ := hb
+  rw [← show (⟨A.root⟩ : Name r) = b.block from Slots.Name.ext eA] at hy
+  obtain ⟨_, g⟩ := good_any hc ho v t
+  obtain ⟨B, hB, hyB⟩ := in_chain hc g.isStore hA hy
+  exact signed_at hc hB hyB hu
+
 /-! ## What a node signs for -/
 
 /-- **What a node reads when it signs.** Right before, in the same event, it looks for a block to sign for. It finds a block `E` below a lock that has not run out, and its root is below this lock too. What it signs follows from the chain state of `E`. -/
@@ -231,13 +240,10 @@ private theorem sign_locked (hc : Clean r) {v : V} {k n : Nat} {a : Goldilocks.F
 /-- **Votes to leave a height come from locks**, and were signed before they are on a chain (`Framed.Tied.signed`). -/
 theorem signed (hc : Clean r) (ho : (honest r).Nonempty) : ∀ v t, ∀ b ∈ (run r c W η).has v t, ∀ h T, ∀ u ∈ honest r, (u, h, T) ∈ (record r).leaving b →
     ∃ t' < t, ∃ w, (quick r).locked G (run r c W η) w t' T ∨ T ≤ (knows r w t').root := by
-  rintro v t b ⟨A, hA, eA, -⟩ h T u hu ⟨p, ⟨y, hy, rfl⟩, e⟩
+  rintro v t b hb h T u hu ⟨p, ⟨y, hy, rfl⟩, e⟩
   obtain ⟨rfl, e1⟩ := Prod.mk.inj e
   obtain ⟨rfl, rfl⟩ := Prod.mk.inj e1
-  rw [← show (⟨A.root⟩ : Name r) = b.block from Slots.Name.ext eA] at hy
-  obtain ⟨_, g⟩ := good_any hc ho v t
-  obtain ⟨B, hB, hyB⟩ := in_chain hc g.isStore hA hy
-  obtain ⟨n, hn, l, hev, hs⟩ := signed_at hc hB hyB hu
+  obtain ⟨n, hn, l, hev, hs⟩ := vote_signed hc ho hb hy hu
   obtain ⟨t', ht', h⟩ := sign_locked lock hc hs hev
   exact ⟨t', ht'.trans_lt hn, h⟩
 
@@ -245,19 +251,16 @@ theorem signed (hc : Clean r) (ho : (honest r).Nonempty) : ∀ v t, ∀ b ∈ (r
 theorem finalizes (hc : Clean r) (ho : (honest r).Nonempty) : ∀ v t, ∀ b ∈ (run r c W η).has v t, ∀ h T, ∀ u ∈ honest r, (u, h, T) ∈ (record r).finalizing b →
     ∃ t' < t, ∃ b', Finality.Record.Passed (Finality.twoThirds V (Spot r)) ((record r).leaving b') (h, T) ∧ ∀ x ∈ honest r, (x, h, T) ∈ (record r).leaving b' →
       ∃ t'' < t', ∃ w, (quick r).locked G (run r c W η) w t'' T ∨ T ≤ (knows r w t'').root := by
-  rintro v t b ⟨A, hA, eA, -⟩ h T u hu ⟨p, ⟨y, hy, q, hq, rfl⟩, e⟩
+  rintro v t b hb h T u hu ⟨p, ⟨y, hy, q, hq, rfl⟩, e⟩
   obtain ⟨rfl, e1⟩ := Prod.mk.inj e
   obtain ⟨rfl, rfl⟩ := Prod.mk.inj e1
-  rw [← show (⟨A.root⟩ : Name r) = b.block from Slots.Name.ext eA] at hy
-  obtain ⟨_, g⟩ := good_any hc ho v t
-  obtain ⟨B, hB, hyB⟩ := in_chain hc g.isStore hA hy
-  obtain ⟨n, hn, l, hev, hs⟩ := signed_at hc hB hyB hu
+  obtain ⟨n, hn, l, hev, hs⟩ := vote_signed hc ho hb hy hu
   -- the chain that the signer went by
   obtain ⟨j, e, ℓ, E, he, hl, hcall, hE, ⟨Λ, i, Λ', hat⟩, -⟩ := sign_reads hc hs
   obtain ⟨-, -, -, -, -, hhon⟩ := call_event hc.exec he
   have hl' := (List.getElem?_eq_some_iff.1 hev).1
   have hst := isStore_before hc hl' hhon j
-  obtain ⟨A', hA', hj⟩ := hst.signs_justified (sound hc) hE hat hq
+  obtain ⟨A', hA', -, hj⟩ := hst.signs_justified (sound hc) hE hat hq
   refine ⟨n, hn, ⟨⟨A'.root⟩, .open⟩, ((tied_of c W η hc ho (signed lock hc ho)).justifies ⟨⟨A'.root⟩, .open⟩ _ _ (congrArg (Option.map onSpot) hj)).2.2, ?_⟩
   rintro x hx ⟨p', ⟨y', hy', rfl⟩, e'⟩
   obtain ⟨rfl, e1'⟩ := Prod.mk.inj e'

@@ -117,7 +117,7 @@ private theorem finals_justified [Ordered S rho hn] {c W η : Time} (hc : Clean 
   rw [(ac_cut hc hℓ).1] at hsrc
   rw [hfg] at hatt
   obtain ⟨hCv, -⟩ := AC.toFG_source_below_lock_or_finalized hs.ok hsrc
-  obtain ⟨B, hB, hj⟩ := (isStore hc h0 hle hyj).signs_justified (sound hc) hCv.1.1 hatt hfin
+  obtain ⟨B, hB, -, hj⟩ := (isStore hc h0 hle hyj).signs_justified (sound hc) hCv.1.1 hatt hfin
   exact ⟨i, hi, ⟨B.root⟩, (hK.chains _).2 ⟨B, hB, rfl⟩, (Reading.justifies (sound hc) hj).2.2⟩
 
 /-! ## All together -/

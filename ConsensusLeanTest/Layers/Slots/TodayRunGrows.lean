@@ -1,6 +1,7 @@
 module
 public import ConsensusLeanTest.Layers.Slots.TodayRunTurns
 import ConsensusLeanTest.Layers.Check.TodayCallsNewest
+import ConsensusLeanTest.Layers.Slots.MapFull
 import ConsensusLeanTest.Layers.Slots.MapProof
 import ConsensusLeanTest.Layers.Slots.TodayRunEngine
 import ConsensusLeanTest.Layers.Slots.TodayRunHeads
@@ -15,32 +16,6 @@ public section
 `growing` puts together what is proved of its messages, its state transition and its signatures. New
 here is only that voters are more than half of a committee: in a healthy run each member is ready,
 and then it votes, or it is faulty and counts among the others (`World.healthyFull`). -/
-
-namespace Consensus.Layers.Slots.World
-
-variable {V M B : Type} {w : World V M B} [Fintype V] [DecidableEq V]
-
-/-- **In a healthy run each committee member votes, or counts among the others.** -/
-theorem healthyFull {β : ℚ} {g : Time} (hb : w.back ≤ 0) (ha : 0 ≤ w.ahead) (hS : w.Sends)
-    (hH : w.point.HealthyOn β g w.point.horizon) {s : Nat}
-    (hs : max g 0 + w.catchUp + 1 ≤ w.time s 0) (hz : w.time s 2 ≤ w.point.horizon) :
-    w.committee s ⊆ w.voters s ∪ w.others s := by
-  intro x hx
-  have h02 := w.time_mono s (show 0 ≤ 2 by omega)
-  by_cases hF : (w.view s).HonestAt x (w.time s 2)
-  · refine Finset.mem_union_left _ (ready_subset hS hz (Finset.mem_inter.2 ⟨?_, hx⟩))
-    have hr : (w.view s).Ready w.catchUp x (w.time s 2) := by
-      refine ⟨hF, fun u hu hu' => hH.2 x u ?_ (hu'.trans hz)
-        (view_honest hF (hu'.trans (by linarith)) (hu'.trans hz))⟩
-      have := le_max_right 0 (w.time s 2 - w.catchUp - 1)
-      linarith
-    simpa [EnvPoint.readyAt] using hr
-  · refine Finset.mem_union_right _ ?_
-    unfold others
-    rw [ite_eq_left hb]
-    exact Finset.mem_inter.2 ⟨not_not.1 hF, hx⟩
-
-end Consensus.Layers.Slots.World
 
 namespace Consensus.Layers.Slots.TodayRun
 
@@ -83,10 +58,12 @@ theorem growing (hc : Clean S rho on) (hW : 4 * E.ΔAC ≤ W)
     have full := World.healthyFull
       (w := today S rho (delays rho (goldilocksAdvert A).params.catchUp) W 0) le_rfl
       (by change 0 ≤ W; linarith)
-      (todaySends V E S rho _ W 0 hc.valid hc.signed hc.digests (by linarith) (by
+      (World.ready_subset (todaySends V E S rho _ W 0 hc.valid hc.signed hc.digests
+        (by linarith) (by
           change 6 * E.ΔAC ≤ ((19 : Nat) : Time) * E.ΔAC
           push_cast
-          linarith)) h.2.1 (hr.trans (time_le (E := E) (by omega : 4 * s₀ ≤ 4 * s + 0)))
+          linarith)) (le_z hsz))
+      h.2.1 (hr.trans (time_le (E := E) (by omega : 4 * s₀ ≤ 4 * s + 0)))
       (le_z hsz)
     have h1 : ((today S rho c W 0).committee s).card ≤ ((today S rho c W 0).voters s).card +
         ((today S rho c W 0).others s).card :=

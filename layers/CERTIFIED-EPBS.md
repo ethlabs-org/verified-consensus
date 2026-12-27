@@ -4,8 +4,9 @@
 with optimistic confirmation (`Combined/TodayEpbsQuick`). This is proved, and so is which situations give the level good
 slots (`Slots/EpbsGoodObligations`), and what users see (`Slots/EpbsShownObligations`). **From this follow the certified
 guarantees for the available and the stable output**, with our numbers: in the sleepy and the outage situation
-(`engineSleepyCorrect` in `Slots/EpbsCorrect`), and in the healthy one (`Slots/EpbsHealthyProof`). What the certified
-statement says of the final ledger on every run holds too (`engineAlways` in `Slots/EpbsAlwaysProof`).
+(`engineSleepyCorrect` in `Slots/EpbsCorrect`), and in the healthy one, there for the final output too
+(`engineHealthyCorrect` in `Slots/EpbsRunFinalProof`). What the certified statement says of the final ledger on every run
+holds as well (`engineAlways` in `Slots/EpbsAlwaysProof`).
 
 The certified statement is `EpbsCorrect` in `ConsensusLean/Instances/EpbsGoldilocks/Statements/Correct`, with its regimes
 in `ConsensusLean/Spec/Correct`. This note changes nothing there.
@@ -22,7 +23,7 @@ in `ConsensusLean/Spec/Correct`. This note changes nothing there.
 | the regimes occur, `EpbsRegimesOccur` | `EngineOccurs`: a clean run in each situation | proved |
 | the ledger read by users, `out .confirmed` | `shown`, a block and what is decided about its payload; a higher place gives a longer ledger (`LedgerRead`) | proved |
 | `sleepySafe`, `sleepyLive`, `persists` | `EngineSleepyCorrect` | proved |
-| `healthyLive`, `healedSafe` | `EngineHealthyLive`, `EngineHealedSafe` in `Slots/EpbsHealthy`, for the available and the stable output | proved |
+| `healthyLive`, `healedSafe` | `EngineHealthyCorrect` in `Slots/EpbsRunFinal`, for all outputs | proved |
 | `nested`, `finalMonotone`, `finalAccountable` of `AlwaysRun` | `EngineAlways` in `Slots/EpbsAlways`, for every clean run | proved |
 | `noRepeats`, `noneInvented`, `nonFraming` of `AlwaysRun` | none: they are about messages and keys, of which the levels say nothing | not covered |
 
@@ -46,6 +47,7 @@ All are in message delays. `X` is the longest gap in slots between leaders, and 
 | Number | Certified | Here |
 | --- | --- | --- |
 | latency, available and stable | `4 X + 6` | **`4 X + 9`** |
+| latency, final | `4 (X + 3 fgSlots) + 1` | **`4 (X + 3 fgSlots) + 4`** |
 | longest outage | `4 k - 5` | same |
 | recovery after an outage | 9 | same |
 | arming lag before an outage | `4 k + 6` | same |
@@ -62,7 +64,7 @@ payloads get in (`PayloadsReturn`). Both are proved, and so is that every health
 renewed in time (`engineRenews`, `engineRecovers` in `Slots/EpbsRunRecoveryProof`). What users see recovers too, at
 every moment (`OutputRecovers` in `Combined/TodayEpbsOutput`, proved in `Check/EpbsOutput`). The engine is such
 a run at moments (`asksRead` in `Slots/EpbsAsksRead`). So the certified guarantees hold from the certified heal
-point on (`Slots/EpbsHealthyProof`). The growth of the final ledger is not proved yet.
+point on (`Slots/EpbsHealthyProof`).
 
 ## The final ledger
 
@@ -75,7 +77,12 @@ a node shows above it (`finalRead` in `Slots/EpbsAlwaysProof`). With this the th
 - **Accountable:** two finalized blocks that are not on one chain convict a third of the validators
   (`Finality.accountable_on`). The chains that the two readers have are evidence enough.
 
-They hold whatever the network does (`engineAlways`). The certified ones hold also with a forged signature, `nested` and
+**It grows** in a healthy run with four leaders, `fgSlots` slots apart: the block of the first is final at every node that has
+the block of the last. On paper this is `TodayEpbsQuick.FinalityGrows`, with the same proof as for Goldilocks. The engine
+meets its conditions (`growing` in `Slots/EpbsGrowing`), so transactions reach the final ledger (`engineFinalLive`). Nothing
+is asked of payloads: a leader brings the transactions in its block.
+
+The three guarantees above hold whatever the network does (`engineAlways`). The certified ones hold also with a forged signature, `nested` and
 `finalMonotone` even with a hash collision. `Clean` leaves such runs out.
 
 ## What users see, and where ePBS differs from Goldilocks

@@ -484,9 +484,13 @@ noncomputable abbrev tallied (sp : Goldilocks.AC.ACParams) (l : Limits (Place on
   let T := S.stored l
   ⟨T.older ∪ T.recent ∪ {L ∈ Chain.Lock.backTo (fun X => ∀ M ∈ T.all, OneChain X M.block) '' (Today.locks (fun _ A => A.ncard) committee sp.k sp.c).writes n p T.older | L.block ≠ ⊥}, T.new, ∅⟩
 
+/-- The locks that the level writes at the count of slot `n`, if there is a result. -/
+@[expose] def newly (sp : Goldilocks.AC.ACParams) (l : Limits (Place onPayload)) (committee : Nat → Set V) (n : Nat) (p : Past V (Place onPayload) n) (S : Stock (Place onPayload)) : Set (Chain.Lock (Place onPayload)) :=
+  {L ∈ Chain.Lock.backTo (fun X => ∀ M ∈ (S.stored l).all, OneChain X M.block) '' (Today.locks (fun _ A => A.ncard) committee sp.k sp.c).writes n p (S.stored l).older | L.block ≠ ⊥}
+
 include hi hv in
 /-- **When the node counts slot `n`**, the level writes the same locks. The node has the results of
-the last slots, and `X₀` is that of slot `n`. -/
+the last slots, and `X₀` is that of slot `n`. A new fast lock of the level is one of the node. -/
 theorem Stocked.regular (fin : ∀ X : Place onPayload, ({Y | Y ≤ X} : Set (Place onPayload)).Finite) (T : Stocked name has l.root A.locks n (sp.slot t) S)
     (one : ∀ L ∈ (S.stored l).all, ∀ M ∈ (S.stored l).all, OneChain L.block M.block)
     (ht : sp.slot t = n + 1) (v : SameVotes name who Φ W (counts sp A Φ n) place) (hf : Fit Φ n (counts sp A Φ n)) (hs : (committee n).ncard = sp.committeeSize)
@@ -495,7 +499,8 @@ theorem Stocked.regular (fin : ∀ X : Place onPayload, ({Y | Y ≤ X} : Set (Pl
     (none' : ∀ j : Int, j < 0 → A.saved j = none)
     (some' : ∀ j, ∀ hj : j < n, ∀ w, A.saved (j : Int) = some w → ∃ Y, (p j hj.le).result = some Y ∧ node name Y = w)
     (some'' : ∀ j, ∀ hj : j < n, ∀ Y, (p j hj.le).result = some Y → A.saved (j : Int) = some (node name Y) ∧ Y.block ∈ has) :
-    Stocked name has l.root (AC.regular sp A Φ t n).locks (n + 1) (sp.slot t) (tallied sp l committee n p S) := by
+    Stocked name has l.root (AC.regular sp A Φ t n).locks (n + 1) (sp.slot t) (tallied sp l committee n p S) ∧
+      ∀ M ∈ newly sp l committee n p S, M.kind = "fast" → l.root ≤ M.block → ∃ L ∈ (AC.regular sp A Φ t n).locks, L.slot = n ∧ L.fast = true ∧ node name M.block = L.target ∧ M.last = L.expiry ∧ L.expiry = AC.fastExpiry sp A Φ t n := by
   classical
   have T' := T.live h hi hv
   obtain ⟨top, htop, htopi, etop⟩ := T.anchor h hi one
@@ -646,6 +651,15 @@ theorem Stocked.regular (fin : ∀ X : Place onPayload, ({Y | Y ≤ X} : Set (Pl
     · exact .inl hL
   have keep : ∀ {L}, L ∈ AC.live sp A Φ t → L ∈ (AC.regular sp A Φ t n).locks := fun hL => by rw [regular_new e]; exact List.mem_append_right _ hL
   have lt : ∀ {i}, i ≤ n → compare i (n + 1) = .lt := fun hi => Nat.compare_eq_lt.2 (Nat.lt_succ_of_le hi)
+  refine ⟨?_, fun M hM hk hr => ?_⟩
+  swap
+  · obtain ⟨L, hL, h1, X, h2, -, h3, h4⟩ := new2 M hM hr
+    obtain ⟨h5, h6⟩ := h4 hk
+    refine ⟨L, hL, h1, h5, h6 ▸ h2, h3, h3.symm.trans ?_⟩
+    obtain ⟨⟨N, hN, rfl⟩, -⟩ := hM
+    rcases hN with ⟨h7, -⟩ | ⟨-, -, h7, -⟩
+    · exact absurd (h7.symm.trans hk) (by decide)
+    · exact h7.trans hx
   constructor
   · intro L hL
     rcases mem L hL with hL | ⟨h1, -, M, -, h2, h3, -⟩

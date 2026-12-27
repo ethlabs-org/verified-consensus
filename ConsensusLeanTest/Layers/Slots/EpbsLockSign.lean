@@ -187,7 +187,7 @@ theorem counted_held (hc : Clean r) {i : Nat} (hi : r.2.events[i]? = some (Model
     have hu : v ∈ (run r c W η).awake s := .inl ⟨⟨hh, haw⟩, by
       have := (Family.cutTime_succ_mem hv (List.getElem?_eq_some_iff.1 hi).1).2
       rwa [show r.2.cutTime (i + 1) = _ from evtTime_of_getElem hi] at this⟩
-    obtain ⟨M, hM, e, h1, -⟩ := (count_state hc c W η hu x₀).1.here L hL hx X hX hr
+    obtain ⟨M, hM, e, h1, -⟩ := (count_state hc c W η hu x₀).1.1.here L hL hx X hX hr
     have hM' : M ∈ (after r c W η v s).older ∨ M ∈ (after r c W η v s).recent := by
       rcases part_all.2 ⟨_, hM⟩ with (h | h) | h
       · exact .inl h

@@ -257,7 +257,7 @@ theorem counted_from (hc : Clean r) {c W η : Time} {v : V} {s : Nat} (K : Track
   have key := g.count hc (c := c) (W := W) (η := η) hs (S := full r c W η v s) K' (L := ⟨(run r c W η).seen v s 6, ((run r c W η).look v s 2 (4 * s + 6)).resolved, 4 * s + 6⟩) hS hx (fun i _ => (run r c W η).notes v i)
     (by unfold Chain.Run.notes; rw [hsome]) (fun j hj => (saved_neg hv v hj i).1) (fun j hj => ?_) fun j w hw => ?_
   · rw [hlim]
-    exact key.mono (hlast.trans (first_call.trans (tl1 hj))) hL.1 hL.2
+    exact key.1.mono (hlast.trans (first_call.trans (tl1 hj))) hL.1 hL.2
   · refine result_eq hv c W η hil.le fun k hk h => ?_
     have h1 := evtTime_mono hv hk (List.getElem?_eq_some_iff.1 h).1
     rw [hti, show evtTime r k = _ from evtTime_of_getElem h] at h1

@@ -1,5 +1,6 @@
 module
 public import ConsensusLeanTest.Layers.Slots.EpbsHealthy
+public import ConsensusLeanTest.Layers.Slots.EpbsRunRecovery
 import ConsensusLeanTest.Layers.Check.DisplaySame
 import ConsensusLeanTest.Layers.Check.EpbsOutput
 import ConsensusLeanTest.Layers.Slots.EpbsAsksRead
@@ -77,7 +78,7 @@ private theorem healed (hc : Clean r) {X : ℕ+} {gst : Time} {s₀ : Nat} (h : 
 
 omit [Nonempty V] in
 /-- A healthy run with leaders until the heal point, in the words of `LedRun`. -/
-private theorem ledRun {X : ℕ+} {gst : Time} (ht : 3 * ep.fgSlots ≤ ep.timeout) (h : Healthy (epbsLeaders ep) (epbsAdvert ep) r.2 gst)
+theorem ledRun {X : ℕ+} {gst : Time} (ht : 3 * ep.fgSlots ≤ ep.timeout) (h : Healthy (epbsLeaders ep) (epbsAdvert ep) r.2 gst)
     (hled : LedOn (epbsLeaders ep) (epbsAdvert ep) r.2 .available X (readyFrom (epbsAdvert ep) r.2 gst) (healFrom (epbsAdvert ep) r.2 .available X gst))
     (hr : healFrom (epbsAdvert ep) r.2 .available X gst ≤ r.2.horizon) : ∃ s₀, LedRun r X gst s₀ := by
   have h0 : 0 ≤ readyFrom (epbsAdvert ep) r.2 gst := by

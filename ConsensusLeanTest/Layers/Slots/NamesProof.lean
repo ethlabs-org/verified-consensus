@@ -500,29 +500,30 @@ theorem signs_lowest (hx : x.Sound) (hs : x.IsStore st) (hB : B ∈ st.tree) {Λ
   exact (hs.le_iff hx hT' hA).2 hTA
 
 omit [Ordered x] in
-/-- **A validator votes to finalize only what a chain that it has justified**, with enough votes to
-leave the height. -/
+/-- **A validator votes to finalize only what the chain that it signs for has justified**, with
+enough votes to leave the height. -/
 theorem signs_justified (hx : x.Sound) (hs : x.IsStore st) (hB : B ∈ st.tree) {Λ Λ' : FG.Record}
     {v : Fin x.P.n} {y : FG.Att x.P.n}
     (h : Λ.createAtt v (st.σ (st.σ B.root).Th) = some (y, Λ')) {q : Nat × Nat}
-    (hq : y.fin = some q) : ∃ A ∈ st.tree, justified (⟨A.root⟩ : Name x) = some (q.1, ⟨q.2⟩) := by
-  obtain ⟨E, hE, -, -, hTh, -⟩ := entry_of_createAtt hs.reachable hB h
+    (hq : y.fin = some q) : ∃ A ∈ st.tree, st.Anc A B ∧
+      justified (⟨A.root⟩ : Name x) = some (q.1, ⟨q.2⟩) := by
+  obtain ⟨E, hE, -, hEB, hTh, -⟩ := entry_of_createAtt hs.reachable hB h
   have hpair := ((FG.Record.createAtt_some h).2.2.2.2.1.symm.trans hq)
   rw [hTh] at hpair
-  obtain ⟨A, hA, h1, h2, h3⟩ : ∃ A ∈ st.tree,
-      0 < q.1 ∧ (st.σ A.root).hj = q.1 ∧ (st.σ A.root).J = q.2 := by
+  obtain ⟨A, hA, hAE, h1, h2, h3⟩ : ∃ A ∈ st.tree,
+      st.Anc A E ∧ 0 < q.1 ∧ (st.σ A.root).hj = q.1 ∧ (st.σ A.root).J = q.2 := by
     unfold FG.Record.finalityPair at hpair
     split_ifs at hpair with hprev
     · cases hpair
-      exact ⟨E, hE, hprev.1, rfl, rfl⟩
+      exact ⟨E, hE, .refl, hprev.1, rfl, rfl⟩
     · rcases FG.Record.foldl_newest_mem_or_initial hpair with h' | h'
       · cases h'
       have hmem := (List.mem_filter.1 h').1
-      obtain ⟨A, hA, -, h2, h3⟩ := ProtocolBlocks.pending_justified hs.reachable hE q hmem
+      obtain ⟨A, hA, hAE, h2, h3⟩ := ProtocolBlocks.pending_justified hs.reachable hE q hmem
       have := (FG.chain_invariants _ _ _
         (held_certified hs.reachable hE).1).2.2.2.2.2.2.2.1 q hmem
-      exact ⟨A, hA, by omega, h2, h3⟩
-  refine ⟨A, hA, ?_⟩
+      exact ⟨A, hA, hAE, by omega, h2, h3⟩
+  refine ⟨A, hA, hAE.trans hEB, ?_⟩
   unfold justified
   rw [hs.chain_eq hx hA, h2, h3, ite_eq_left h1]
 

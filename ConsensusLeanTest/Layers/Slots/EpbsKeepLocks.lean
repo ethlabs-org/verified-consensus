@@ -157,7 +157,8 @@ theorem Good.count (hc : Clean r) (h : Good t m) (ht : (params r).slot t = s + 1
     (e : Confirmation.getConfirmation m.fg.toFrame s (EpbsRules.counts (params r) m.ac m.fg.toFrame s) = some x) (p : Past V (Spot r) s) (hp : p s le_rfl = ⟨L.resolved, L.all, some (spot r x)⟩)
     (none' : ∀ j : Int, j < 0 → m.ac.saved j = none) (same : ∀ j, ∀ hj : j < s, (p j hj.le).result = (m.ac.saved (j : Int)).map (spot r))
     (here : ∀ j : Nat, ∀ w, m.ac.saved (j : Int) = some w → ∃ A ∈ m.fg.tree, A.root = w.root) :
-    Counted { m with ac := AC.regular (params r) m.ac m.fg.toFrame t s } s (tallied (params r) (m.known.limits (record r)) (committee r c W η) s p S) := by
+    Counted { m with ac := AC.regular (params r) m.ac m.fg.toFrame t s } s (tallied (params r) (m.known.limits (record r)) (committee r c W η) s p S) ∧
+      ∀ M ∈ newly (params r) (m.known.limits (record r)) (committee r c W η) s p S, M.kind = "fast" → m.root ≤ M.block → ∃ L ∈ (AC.regular (params r) m.ac m.fg.toFrame t s).locks, L.slot = s ∧ L.fast = true ∧ node Slots.Name.root M.block = L.target ∧ M.last = L.expiry ∧ L.expiry = AC.fastExpiry (params r) m.ac m.fg.toFrame t s := by
   obtain ⟨T, one⟩ := K
   have ex : node Slots.Name.root (spot r x) = x := node_spot x
   have hf : Fit m.fg.toFrame s (EpbsRules.counts (params r) m.ac m.fg.toFrame s) := fit_view (sp := params r) (Φ := m.fg.toFrame) m.ac s (Goldilocks.AC.ETime.of ((params r).ts s + 2 * (params r).Δ)) (h.sees hc).ok.coherent.1
@@ -172,7 +173,7 @@ theorem Good.count (hc : Clean r) (h : Good t m) (ht : (params r).slot t = s + 1
   have key := Stocked.regular (sp := params r) (A := m.ac) (t := t) (committee := committee r c W η) (h.sees hc) (h.inFrame hc) (h.root_cross hc) (finite_below hc) (ht.symm ▸ T) one' ht v
     hf (committee_card hc.exec c W η s) gen (X₀ := spot r x) (e.trans (congrArg some ex.symm)) p hp none' some' some''
   rw [ht] at key
-  exact ⟨key, two⟩
+  exact ⟨⟨key.1, two⟩, key.2⟩
 
 end Consensus.Layers.Slots.EpbsRun
 end

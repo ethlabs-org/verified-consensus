@@ -210,55 +210,49 @@ theorem readySafe (hc : Clean r) {o : Outcome V (Spot r)} {life g first : Nat} (
   ∀ s ≥ a, time r (4 * (s + X) + 1) ≤ z → ∃ n p Q, s ≤ n ∧ n < s + X ∧ (outcome r c W η).onlyLeader n p Q ∧ slot Q.block.block = n + 1 ∧
     ∀ x, r.2.point.SubmittedToSome x (time r (4 * s)) → ∃ k B, Proposed ep r k B ∧ 0 < B.slot ∧ Q.block = ⟨⟨B.root⟩, .open⟩ ∧ x ∈ decodeTxs B.input
 
-/-- **The leaders of today's progress condition do this** in a synchronous run in which the votes of the payload committees go round. -/
-theorem brings (hc : Clean r) {cap : Capability} (hcap : cap ≠ .final) {X : ℕ+} {gst start z W η : Time} {a : Nat} (hs : r.2.log.PSync r.2.point gst) (hg : gst ≤ time r (4 * a))
-    (hled : LedOn (epbsLeaders ep) (epbsAdvert ep) r.2 cap X start z) (hst : start ≤ time r (4 * a)) (hz : z ≤ r.2.horizon)
-    (passed : ∀ s ≥ a, time r (4 * s + 2) ≤ r.2.horizon → Passed (heardRun r (catchUp r) W η) (mail r) s) : Brings r (catchUp r) W η X a z := by
-  have hv := hc.exec
-  have hΔ := r.1.ΔAC_pos
-  intro s has hh
-  let G : TimeGrid := ⟨4 * r.1.ΔAC, Int.mul_pos (by decide) hΔ⟩
-  have hrec : PatternRecurrence r.2.point r.2.key (fun s => r.2.sel (.proposer s)) G ⟨Pattern.single, X, 1⟩ (catchUp r) start z := by
-    cases cap with
-    | final => exact absurd rfl hcap
-    | available => exact hled
-    | stable => exact hled
+/-- **Whoever is selected for slot `n + 1` is honest and ready** when it starts, and honest a delay later. -/
+def LedIn (r : (epbsSystem ep V).Run) (n : Nat) : Prop :=
+  HonestReadyIn r.2.point r.2.key (fun s => r.2.sel (.proposer s)) (n + 1) (catchUp r) (time r (4 * (n + 1))) (((1 : Nat) : Time) * r.1.ΔAC)
+
+omit [Nonempty V] [Ordered r] in
+/-- **The leaders of today's progress condition**, in slots: a pattern starts in the next `X` slots after a time. -/
+theorem leaders_come {cap : Capability} {X : (epbsAdvert ep).Idx} {start z t : Time} (hled : LedOn (epbsLeaders ep) (epbsAdvert ep) r.2 cap X start z) (hz : z ≤ r.2.horizon) (h0 : max start 0 ≤ t)
+    (ht : t + (((epbsAdvert ep).progress cap X).len : Time) * (4 * r.1.ΔAC) ≤ z) :
+    ∃ n, t < time r (4 * (n + 1)) ∧ time r (4 * (n + 1)) ≤ t + ((X.1 : Nat) : Time) * (4 * r.1.ΔAC) ∧ ∀ j ∈ ((epbsAdvert ep).progress cap X).pattern.offsets, LedIn r (n + j) := by
+  let G : TimeGrid := ⟨4 * r.1.ΔAC, Int.mul_pos (by decide) r.1.ΔAC_pos⟩
+  have hrec : PatternRecurrence r.2.point r.2.key (fun s => r.2.sel (.proposer s)) G ((epbsAdvert ep).progress cap X) (catchUp r) start z := hled
   have et : ∀ j : Nat, G.slotTime j = time r (4 * j) := fun j => by
     change (j : Time) * (4 * r.1.ΔAC) = ((4 * j : Nat) : Time) * r.1.ΔAC
     push_cast
     ring
-  have el : time r (4 * s) + (((⟨Pattern.single, X, 1⟩ : Recurrence).len : Nat) : Time) * G.slotLen = time r (4 * (s + X)) := by
-    rw [show (⟨Pattern.single, X, 1⟩ : Recurrence).len = X by simp [Recurrence.len, Pattern.single, Pattern.span]]
-    change ((4 * s : Nat) : Time) * r.1.ΔAC + ((X : Nat) : Time) * (4 * r.1.ΔAC) = ((4 * (s + X) : Nat) : Time) * r.1.ΔAC
-    push_cast
-    ring
-  have h4 : time r (4 * a) ≤ time r (4 * s) := time_mono (by omega)
-  have hz' : time r (4 * (s + X)) ≤ z := (time_mono (Nat.le_succ _)).trans hh
-  obtain ⟨u, h1, h2, h3⟩ := hrec (time r (4 * s)) (max_le (hst.trans h4) (time_nonneg _)) (el.trans_le hz') (el.trans_le (hz'.trans hz))
-  have h2 : G.slotTime u ≤ time r (4 * (s + X)) := h2.trans (le_of_eq (by
-    change ((4 * s : Nat) : Time) * r.1.ΔAC + ((X : Nat) : Time) * (4 * r.1.ΔAC) = ((4 * (s + X) : Nat) : Time) * r.1.ΔAC
-    push_cast
-    ring))
+  obtain ⟨u, h1, h2, h3⟩ := hrec t h0 ht (ht.trans hz)
   rw [et] at h1 h2
-  have h5 := lt_of_time h1
-  have h6 := lt_of_time (h2.trans_lt (time_lt (Nat.lt_succ_self _)))
-  obtain ⟨n, rfl⟩ : ∃ n : Nat, u = n + 1 := Nat.exists_eq_succ_of_ne_zero (by omega)
-  obtain ⟨⟨k, hk⟩, hpick⟩ := h3 0 (List.mem_singleton_self 0)
+  obtain ⟨n, rfl⟩ : ∃ n : Nat, u = n + 1 := Nat.exists_eq_succ_of_ne_zero (by
+    rintro rfl
+    have := (le_max_right start 0).trans_lt (h0.trans_lt h1)
+    simp [time] at this)
+  refine ⟨n, h1, h2, fun j hj => ?_⟩
+  have h3 := h3 j hj
+  rw [et, show n + 1 + j = n + j + 1 from Nat.add_right_comm n 1 j] at h3
+  exact h3
+
+/-- **Such a leader is the only one** in a synchronous run in which the votes of the payload committees go round, and its block has all transactions that users gave to an honest node more than a delay before. -/
+theorem leads_at (hc : Clean r) {gst W η : Time} {n : Nat} (hs : r.2.log.PSync r.2.point gst) (hg : gst + r.1.ΔAC < time r (4 * (n + 1))) (hlast : time r (4 * (n + 1) + 1) ≤ r.2.horizon) (h : LedIn r n)
+    (passed : Passed (heardRun r (catchUp r) W η) (mail r) n) : ∃ p Q, (outcome r (catchUp r) W η).onlyLeader n p Q ∧ slot Q.block.block = n + 1 ∧
+      ∃ k B, Proposed ep r k B ∧ B ∈ HonestBlocks r ∧ 0 < B.slot ∧ Q.block = ⟨⟨B.root⟩, .open⟩ ∧ ∀ x t, t + r.1.ΔAC < time r (4 * (n + 1)) → r.2.point.SubmittedToSome x t → x ∈ decodeTxs B.input := by
+  have hΔ := r.1.ΔAC_pos
+  obtain ⟨⟨k, hk⟩, hpick⟩ := h
   obtain ⟨hready, hhon⟩ := hpick k hk
-  rw [Nat.add_zero] at hk hready hhon
-  rw [et] at hready hhon
-  have hlast : time r (4 * (n + 1) + 1) ≤ r.2.horizon := (time_mono (by omega)).trans (hh.trans hz)
   have hhon : r.2.point.HonestAt (r.2.key k) (time r (4 * (n + 1) + 1)) := by
     have h : r.2.point.HonestAt (r.2.key k) (min (time r (4 * (n + 1)) + ((1 : Nat) : Time) * r.1.ΔAC) r.2.horizon) := hhon
     rwa [← time_add, min_eq_left hlast] at h
   have hkk : r.2.ownKey (r.2.key k) = k := r.2.key.symm_apply_apply k
   have c19 : catchUp r = 19 * r.1.ΔAC := rfl
-  obtain ⟨Q, hQ⟩ := (leaderRead (r := r)) (catchUp r) W η hc (by linarith) n (r.2.key k) (show r.2.ownKey (r.2.key k) ∈ r.2.sel (.proposer (n + 1)) by rw [hkk]; exact hk) hready hlast hhon
-    (passed n (by omega) ((time_mono (by omega)).trans hlast))
+  obtain ⟨Q, hQ⟩ := (leaderRead (r := r)) (catchUp r) W η hc (by linarith) n (r.2.key k) (show r.2.ownKey (r.2.key k) ∈ r.2.sel (.proposer (n + 1)) by rw [hkk]; exact hk) hready hlast hhon passed
   have hl : (r.2.key k, Q) ∈ (run r (catchUp r) W η).leaders (n + 1) := (show (run r (catchUp r) W η).leaders (n + 1) = {(r.2.key k, Q)} from hQ.1.1) ▸ rfl
   obtain ⟨i, o, it, he, -, -, hB, hsl, -, hprop, hQe⟩ := leader_block hc _ _ _ hl
   have hb : Q.block = ⟨⟨(it.beacon ep.genesisRoot (r.2.hash it) (r.2.ownKey (r.2.key k))).root⟩, .open⟩ := by rw [hQe, proposal_eq hc hB]
-  refine ⟨n, _, Q, by omega, by omega, hQ, by rw [hb]; exact (slot_eq hc ⟨hB, rfl⟩).trans hsl, fun x hx => ⟨i, _, hprop, hsl ▸ Nat.succ_pos n, hb, ?_⟩⟩
+  refine ⟨_, Q, hQ, by rw [hb]; exact (slot_eq hc ⟨hB, rfl⟩).trans hsl, i, _, hprop, hB, hsl ▸ Nat.succ_pos n, hb, fun x t ht ⟨v, τ, b0, b1, b2⟩ => ?_⟩
   have hti : evtTime r i = time r (4 * (n + 1)) := (evtTime_of_getElem he).trans (by
     change 4 * r.1.ΔAC * ((n + 1 : Nat) : Time) = ((4 * (n + 1) : Nat) : Time) * r.1.ΔAC
     push_cast
@@ -266,11 +260,31 @@ theorem brings (hc : Clean r) {cap : Capability} (hcap : cap ≠ .final) {X : �
   rw [proposed_input hprop (hsl ▸ Nat.succ_pos n), hti]
   have hkey : r.2.key (it.beacon ep.genesisRoot (r.2.hash it) (r.2.ownKey (r.2.key k))).proposer = r.2.key k := r.2.key.apply_symm_apply _
   rw [hkey]
-  refine tx_mem_mempool_of_ready ((sysOf_delivers_iff r.2 _ _).2 hs) hx (hg.trans h4) ?_ ⟨time_nonneg _, (time_mono (Nat.le_succ _)).trans hlast, hready⟩
-  have h7 : time r (4 * s + 2) ≤ time r (4 * (n + 1)) := time_mono (by omega)
-  rw [time_add] at h7
-  push_cast at h7
-  linarith
+  exact tx_mem_mempool_of_ready ((sysOf_delivers_iff r.2 _ _).2 hs) (first := max t gst) ⟨v, τ, b0, b1.trans (le_max_left _ _), b2⟩ (le_max_right _ _) (by rcases max_cases t gst with ⟨h, -⟩ | ⟨h, -⟩ <;> rw [h] <;> assumption) ⟨time_nonneg _, (time_mono (Nat.le_succ _)).trans hlast, hready⟩
+
+/-- **The leaders of today's progress condition do this** in a synchronous run in which the votes of the payload committees go round. -/
+theorem brings (hc : Clean r) {cap : Capability} (hcap : cap ≠ .final) {X : ℕ+} {gst start z W η : Time} {a : Nat} (hs : r.2.log.PSync r.2.point gst) (hg : gst ≤ time r (4 * a))
+    (hled : LedOn (epbsLeaders ep) (epbsAdvert ep) r.2 cap X start z) (hst : start ≤ time r (4 * a)) (hz : z ≤ r.2.horizon)
+    (passed : ∀ s ≥ a, time r (4 * s + 2) ≤ r.2.horizon → Passed (heardRun r (catchUp r) W η) (mail r) s) : Brings r (catchUp r) W η X a z := by
+  intro s has hh
+  have h4 : time r (4 * a) ≤ time r (4 * s) := time_mono (by omega)
+  have el : time r (4 * s) + (((X : Nat) : Time)) * (4 * r.1.ΔAC) = time r (4 * (s + X)) := by unfold time; push_cast; ring
+  have ep' : (epbsAdvert ep).progress cap X = ⟨Pattern.single, X, 1⟩ := by
+    change (⟨if cap = .final then _ else _, X, 1⟩ : Recurrence) = _
+    rw [ite_eq_right hcap]
+  have hlen : ((epbsAdvert ep).progress cap X).len = X := by rw [ep']; simp [Recurrence.len, Pattern.single, Pattern.span]
+  obtain ⟨n, h1, h2, h3⟩ := leaders_come hled hz (t := time r (4 * s)) (max_le (hst.trans h4) (time_nonneg _)) (by
+    rw [hlen, el]
+    exact (time_mono (Nat.le_succ _)).trans hh)
+  have h2 : time r (4 * (n + 1)) ≤ time r (4 * (s + X)) := h2.trans_eq el
+  have h5 := lt_of_time h1
+  have h6 := lt_of_time (h2.trans_lt (time_lt (Nat.lt_succ_self _)))
+  have h7 : time r (4 * s) + r.1.ΔAC < time r (4 * (n + 1)) := by
+    have h7 : time r (4 * s + 1) < time r (4 * (n + 1)) := time_lt (by omega)
+    rwa [time_add, Nat.cast_one, one_mul] at h7
+  have hlast : time r (4 * (n + 1) + 1) ≤ r.2.horizon := (time_mono (by omega)).trans (hh.trans hz)
+  obtain ⟨p, Q, a1, a2, k, B, a3, -, a4, a5, a6⟩ := leads_at (W := W) (η := η) hc hs (by linarith) hlast (h3 0 (by rw [ep']; exact List.mem_singleton_self 0)) (passed n (by omega) ((time_mono (by omega)).trans hlast))
+  exact ⟨n, p, Q, by omega, by omega, a1, a2, fun x hx => ⟨k, B, a3, a4, a5, a6 x _ h7 hx⟩⟩
 
 /-- **Transactions reach every ready user** within `4 X + 9` delays from time `t₀` on, after the delay in which a transaction spreads, if the output is live and leaders come. -/
 theorem txLive (hc : Clean r) {W η : Time} {life g X a : Nat} (H : (display r).Live ((quick r).either (outcome r (catchUp r) W η)) life g) (B : Brings r (catchUp r) W η X a r.2.horizon)

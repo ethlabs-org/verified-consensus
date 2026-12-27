@@ -26,7 +26,7 @@ variable {V B : Type} [PartialOrder B] [OrderBot B] {x : Text V B}
 
 /-- **What is used of few offenders**: no chain leaves the height of a finalized block with another
 one. -/
-def Undisputed (x : Text V B) : Prop := ∀ b b' h T T', x.record.final b = some (h, T) →
+@[expose] def Undisputed (x : Text V B) : Prop := ∀ b b' h T T', x.record.final b = some (h, T) →
   Record.Passed (twoThirds V B) (x.record.leaving b') (h, T') → T = T'
 
 /-- **What a node knows**, if it goes by the newest finalized block. -/
