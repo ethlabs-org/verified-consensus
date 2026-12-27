@@ -138,7 +138,8 @@ theorem goldilocks_report_follow {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     (hp : Premises tr H cm βK proposer dg (fun v => v.val) g ΔF b hold)
     (hframe : FrameWindow tr H (sp.toParams.slotTime s₀)
       (shiftDelay sp.toParams G (sp.toParams.slotTime N + 2 * sp.toParams.Δ)) M isTop J)
-    (hm : gbar g + 4 * sp.toParams.Δ ≤ sp.toParams.slotTime s₀) (hwarm : s₀ + 2 * sp.k ≤ u)
+    (hm : gbar g + 4 * sp.toParams.Δ + 4 * (sp.k : Time) * sp.toParams.Δ ≤
+      sp.toParams.slotTime s₀) (hwarm : s₀ + sp.k ≤ u)
     (hN : u + 1 ≤ N)
     (hmb : shiftDelay sp.toParams G (sp.toParams.slotTime N + 2 * sp.toParams.Δ) ≤ b)
     (hB : HonestProposal tr H proposer u z kB B) :
@@ -157,6 +158,11 @@ theorem goldilocks_report_follow {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     rfl
   obtain ⟨hz, hdes, hP, hPs⟩ := hB
   rw [hts] at hz hm
+  have hkΔ : 0 ≤ 4 * (sp.k : Time) * sp.Δ :=
+    mul_nonneg (by positivity) sp.toParams.hΔ.le
+  have hslow : gbar g ≤ sp.ts ((s₀ : Int) - sp.k) := by
+    simp only [ACParams.ts] at hm ⊢
+    linarith [sp.toParams.hΔ]
   rw [ProtocolBlocks.shiftDelay_eq_add, hts] at hy
   rw [hts, hts] at hframe
   rw [hts] at hmb
@@ -176,7 +182,7 @@ theorem goldilocks_report_follow {cm : Time → Finset (Fin sp.n)} {βK : ℚ}
     Shadow.PU.Growing.proposal_report_follow_delayed_at (hframe.mono le_rfl hmax) hr hp.noColl
       ⟨hp.sync.message, hp.sync.block, hp.sync.relay⟩
       hp.awake hp.quorum.agree
-      hp.catchUp hp.noRestart hm hwarm hN (hmax.trans hmb) hz hdes hP hPs
+      hp.catchUp hp.noRestart (by linarith) hslow hwarm hN (hmax.trans hmb) hz hdes hP hPs
       hcal hgap ht₀ hy hK
   refine ⟨i, R, hyi, (reportAt_iff_toFGAt hr hyi).mpr ⟨ell, hto⟩, (hts u).symm ▸ hlo,
     by rw [ProtocolBlocks.shiftDelay_eq_add, hts]; exact hhi, hPR, ?_⟩
@@ -192,7 +198,7 @@ theorem goldilocks_ac_healing {Rg : Nat} (hgap : SignGapAt sp.toParams sign G 0)
     goldilocksACHealing sp sign G Rg := by
   let O : ACHealing (goldilocksNode sp) (fun v => v.val)
       (goldilocksRunInterface sp sign) ((Rg : Time) * sp.Δ) :=
-    { warmup := 2 * sp.k
+    { warmup := sp.k
       follow := 3 + (G + 3) / 4
       reportDelay := G
       drain := 2 * sp.k + 5

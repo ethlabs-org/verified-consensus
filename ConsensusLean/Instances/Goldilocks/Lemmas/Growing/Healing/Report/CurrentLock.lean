@@ -54,19 +54,20 @@ variable {g b : Time} {s₀ p M : Nat} {isTop : Prop}
     (hawake : ∀ y t, y ∈ H t → gbar g ≤ t → t ≤ b → tr.awake y t)
     (hf : CertsAgree tr H b)
     (hcatch : CatchRun tr H g (2 * sp.Δ)) (hnr : NoRestartAfter tr H (gbar g))
-    (hm : gbar g + 4 * sp.Δ ≤ sp.ts s₀) (hsp : s₀ ≤ p) (hp0 : 0 < p)
+    (hm : gbar g + 4 * sp.Δ ≤ sp.ts s₀)
+    (hslow : gbar g ≤ sp.ts ((s₀ : Int) - sp.k)) (hsp : s₀ ≤ p) (hp0 : 0 < p)
     (hpb : sp.ts p + sp.Δ ≤ b)
     {z : Fin sp.n} (hz : z ∈ H (sp.ts p + sp.Δ)) (hdes : z = proposer p)
     {kP : Nat} (hP : tr.ProposesAt z kP P) (hPs : P.slot = p)
     {y : Fin sp.n} {i : Nat} (hy : y ∈ H (tr.time i))
     {ell : ACLabel (goldilocksNode sp)} {e : AC.Em sp (List (FG.Att sp.n))}
     (hc : AC.CastAt tr.projAC y i ell e) (hes : e.msg.slot = p)
-    (hmargin : s₀ + 2 * sp.k ≤ p)
+    (hmargin : s₀ + sp.k ≤ p)
     {l : AC.Lock} (hl : l ∈ e.readPoint.locks) (hlive : p ≤ l.slot + sp.k)
     {B : AC.Blk sp.n (List (FG.Att sp.n))} (hB : B ∈ ell.frame.tree)
     (hBr : B.root = l.block) (hK : CommitteeHalfUpTo tr H K g b)
 
-include hframe hrun hnc hsvc hawake hf hcatch hnr hm hsp hp0 hpb hz hdes hP hPs
+include hframe hrun hnc hsvc hawake hf hcatch hnr hm hslow hsp hp0 hpb hz hdes hP hPs
   hy hc hes hmargin hl hlive hB hBr hK
 
 /-- Older lock passage assembled from regular propagation and the writer's viable witness. -/
@@ -121,7 +122,7 @@ private theorem older_lock_prefix_transfer_primed (holder : l.slot < p) :
       rcases horigin with ⟨_, _, _, hu, _⟩ | ⟨_, _, hu, _⟩ <;> exact hu.2.2.1
     have hgap : l.slot + 2 ≤ p := Compose.ts_add_two_le ((ht.symm.trans_le hat).trans hhigh)
     exact hCD.trans (((Healing.PU.regular_later_heads_at hframe hrun hnc hsvc hawake hf hcatch hnr
-      (by omega) (by omega) hm hgap hpb hya horigin hK p (by omega) le_rfl).2 hgap
+      (by omega) hm hslow hgap hpb hya horigin hK p (by omega) le_rfl).2 hgap
       _ ip ellp hzip hcp hcallp hip d pay hpay).trans hHP)
   have hts : sp.ts s₀ ≤ sp.ts l.slot := (AC.ts_le_iff sp).2 (by omega)
   exact hCD.trans (((Shadow.PU.Growing.optimistic_later_heads_at hrun hnc hsvc hawake hf hcatch hnr
@@ -149,7 +150,7 @@ theorem current_lock_passage_of_regular_base_primed_at' :
     rw [hes] at hs hop ht
     exact Or.inr ⟨hs, a, hai, D, CV, hya, hop, ht, hCD⟩
   · exact Or.inl (older_lock_prefix_transfer_primed hframe hrun hnc hsvc hawake hf
-      hcatch hnr hm hsp hp0 hpb hz hdes hP hPs hy hc hes hmargin hl hlive hB hBr hK
+      hcatch hnr hm hslow hsp hp0 hpb hz hdes hP hPs hy hc hes hmargin hl hlive hB hBr hK
       (Nat.lt_of_not_ge hcurrent))
 
 end Passage

@@ -43,12 +43,12 @@ def GoldilocksHealingData (sp : ACParams)
     (O : ACHealing (goldilocksNode sp) (fun v => v.val) R hold)
     (sign : Fin sp.n → Time → Bool := fun _ _ => true) (G : Nat := 0) : Prop :=
   GoldilocksRunData sp R sign ∧
-    O.warmup = 2 * sp.k ∧ O.follow = 3 + (G + 3) / 4 ∧ O.reportDelay = G ∧ O.drain = 2 * sp.k + 5 ∧
+    O.warmup = sp.k ∧ O.follow = 3 + (G + 3) / 4 ∧ O.reportDelay = G ∧ O.drain = 2 * sp.k + 5 ∧
     O.ResetAdmissible = ResetInBudget sp.toParams sp.deepDepth O.drain
 
 /-- Committee-indexed Goldilocks healing supplier, proved for the canonical committee-start
 interface by `goldilocks_ac_healing` in `Lemmas/Growing/Healing/Supply/Fields.lean`.
-Its witness has `warmup = 2 * sp.k`, `follow = 3 + (G + 3) / 4`, `reportDelay = G`,
+Its witness has `warmup = sp.k`, `follow = 3 + (G + 3) / 4`, `reportDelay = G`,
 and `drain = 2 * sp.k + 5`, at the release hold `Rg·Δ` of a release gap `Rg`. This
 supplies healing only, not `ACCorrectLocal` or the endpoint. The theorem takes the calendar's
 signing gap `G` and the timeout bound `follow ≤ δ_t`; the service-delay inequality alone does not

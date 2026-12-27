@@ -67,7 +67,8 @@ theorem toFG_later_proposal_head_after_at
     (hawake : ∀ y t, y ∈ H t → gbar g ≤ t → t ≤ b → tr.awake y t)
     (hf : CertsAgree tr H b)
     (hcatch : CatchRun tr H g (2 * sp.Δ)) (hnr : NoRestartAfter tr H (gbar g))
-    (hm : gbar g + 4 * sp.Δ ≤ sp.ts s₀) (hwarm : s₀ + 2 * sp.k ≤ u)
+    (hm : gbar g + 4 * sp.Δ ≤ sp.ts s₀)
+    (hslow : gbar g ≤ sp.ts ((s₀ : Int) - sp.k)) (hwarm : s₀ + sp.k ≤ u)
     (hmb : sp.ts N + sp.Δ ≤ b)
     {y : Fin sp.n} {i : Nat} (hy : y ∈ H (tr.time i))
     {ell : ACLabel (goldilocksNode sp)} (hto : AC.ToFGAt tr.projAC y i ell R)
@@ -113,7 +114,7 @@ theorem toFG_later_proposal_head_after_at
       by_contra hn
       linarith [hts (show r ≤ j + 1 by omega), AC.ts_succ j (sp := sp), hrun.time_mono hai.le]
     exact (Healing.PU.regular_later_heads_at hframe hrun hnc hsvc hawake hf hcatch hnr
-      (by omega) (by omega) hm (by omega) hmb hya ho hK r (by omega) hrN).2 hjr
+      (by omega) hm hslow (by omega) hmb hya ho hK r (by omega) hrN).2 hjr
       z c ellp hz hcp hcall hti d pay hd
   obtain ⟨a, hai, j, ellw, D, CV, hya, ha, hD, hfast, hRA⟩ | hRF |
       ⟨a, hai, j, D, hya, hslow, hij, hRD⟩ :=
@@ -154,7 +155,8 @@ theorem proposal_report_follow_delayed_at
     (hawake : ∀ y t, y ∈ H t → gbar g ≤ t → t ≤ b → tr.awake y t)
     (hf : CertsAgree tr H b)
     (hcatch : CatchRun tr H g (2 * sp.Δ)) (hnr : NoRestartAfter tr H (gbar g))
-    (hm : gbar g + 4 * sp.Δ ≤ sp.ts s₀) (hwarm : s₀ + 2 * sp.k ≤ u)
+    (hm : gbar g + 4 * sp.Δ ≤ sp.ts s₀)
+    (hslow : gbar g ≤ sp.ts ((s₀ : Int) - sp.k)) (hwarm : s₀ + sp.k ≤ u)
     (hN : u + 1 ≤ N)
     (hmb : max (sp.ts N + 2 * sp.Δ) (sp.ts (u + 1 : Nat) + 2 * sp.Δ + (G : Time) * sp.Δ) ≤ b)
     {z : Fin sp.n} (hz : z ∈ H (sp.ts u + sp.Δ)) (hdes : z = proposer u)
@@ -183,7 +185,7 @@ theorem proposal_report_follow_delayed_at
   have hyt := hrun.antitone htr hy
   have hun := Healing.Growing.Shadow.honest_vote_heads_eq_at
     (hframe.mono le_rfl (le_max_of_le_left (by linarith)))
-    hrun hnc hsvc hawake hf hcatch hnr hm hwarm (by linarith) hz hdes hP hPs hK
+    hrun hnc hsvc hawake hf hcatch hnr hm hslow hwarm (by linarith) hz hdes hP hPs hK
   -- a joined report call at the signing time has a candidate above `P`
   obtain ⟨i, ell, hc, hcall, hti, B, hB, hPB⟩ : ∃ i ell,
       tr.projAC.CallAt y i ell ∧ ell.call = .toFG ∧ tr.time i = t' ∧
@@ -214,7 +216,7 @@ theorem proposal_report_follow_delayed_at
       obtain ⟨k, ell, hc, hcall, rfl⟩ := Healing.toFG_call_of_signing_tick hj
       exact ⟨j + k, ell, hc, hcall, rfl,
         Healing.Growing.toFG_candidate_pre_within_primed_at' hframe hrun hnc hsvc hawake hf
-          hcatch hnr hm hwarm hmb hz hdes hP hPs hun hK hyt hc hlt (le_max_of_le_right htr)⟩
+          hcatch hnr hm hslow hwarm hmb hz hdes hP hPs hun hK hyt hc hlt (le_max_of_le_right htr)⟩
   subst hti
   have hjoin := Healing.Growing.joined_of_restart_le_at hrun hnc hyt (u := u) (by linarith)
     (fun q _ hyq hq => (hnr y q hyq hq).trans (by linarith)) rfl
@@ -235,8 +237,8 @@ theorem proposal_report_follow_delayed_at
     push_cast at htr ⊢
     linarith
   exact toFG_later_proposal_head_after_at (hframe.mono le_rfl (le_max_of_le_left (by linarith)))
-    hrun hnc hsvc hawake hf hcatch hnr hm hwarm (by linarith) hyr hR hPs hPR hrx hxN hw hcp hcallp
-    htc hd hK
+    hrun hnc hsvc hawake hf hcatch hnr hm hslow hwarm (by linarith) hyr hR hPs hPR hrx hxN hw hcp
+    hcallp htc hd hK
 
 end Consensus.Goldilocks.Shadow.PU.Growing
 

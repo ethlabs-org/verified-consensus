@@ -60,7 +60,8 @@ theorem reset_premises_of_proposal_gap_at
     (hgap : SignGapAt Q.params.toParams sign Gs 0)
     (hδG : 3 + (Gs + 3) / 4 ≤ Q.params.toParams.fg.δt)
     (hbudget : 5 * d + 1 + (5 * (Gs : Time) + 8) * Q.params.Δ ≤
-      (12 * (S.δt : Time) + 12 * ((Q.index : Nat) : Time) + 5 * (A.signGap : Time)) * Q.params.Δ)
+      (12 * (S.k : Time) + 12 * (S.δt : Time) + 12 * ((Q.index : Nat) : Time) +
+        5 * (A.signGap : Time)) * Q.params.Δ)
     (hBb : Q.ready + (healthyResetCoeff S Q.index : Time) * Q.params.Δ +
       5 * (d + (Gs : Time) * Q.params.Δ) ≤ Q.bound)
     (hgp : ∀ s₀ N : Nat, Q.ready + 4 * Q.params.Δ ≤ Q.params.ts s₀ →
@@ -95,10 +96,11 @@ theorem reset_premises_of_proposal_gap_at
     at hcz
   rw [max_eq_left hr0] at hcz
   have hGD : (0 : Time) ≤ (Gs : Time) * Q.params.Δ := by positivity
-  have hLD : (0 : Time) ≤ (healthyDrainLen S Q.index : Time) * Q.params.Δ := by positivity
+  have hkD : (0 : Time) ≤ (S.k : Time) * Q.params.Δ := by positivity
+  have hXD : (0 : Time) ≤ ((Q.index : Nat) : Time) * Q.params.Δ := by positivity
   have hδD : (0 : Time) ≤ ((S.δt : Time) + ((Q.index : Nat) : Time)) * Q.params.Δ := by positivity
   have hRD : (healthyResetCoeff S Q.index : Time) * Q.params.Δ =
-      16 * ((healthyDrainLen S Q.index : Time) * Q.params.Δ) +
+      20 * ((S.k : Time) * Q.params.Δ) + 16 * (((Q.index : Nat) : Time) * Q.params.Δ) +
         16 * (((S.δt : Time) + ((Q.index : Nat) : Time)) * Q.params.Δ) + 40 * Q.params.Δ := by
     rw [healthyResetCoeff_val]; push_cast; ring
   have hH : (Q.keys Q.bound).Nonempty := honestKeys_nonempty_of_committee hcf hβ
@@ -127,8 +129,8 @@ theorem reset_premises_of_proposal_gap_at
     ((ProtocolBlocks.timeout_grid_equation _ hgrid).mpr hs.timeoutDelay)
     (ProtocolBlocks.slotLen_of_grid hgrid)
     ⟨j, hj, hjt⟩ hH
-  -- the supplier's four-attempt bound is within the reset coefficient
-  have hB4 : Q.ready + (16 * (healthyDrainLen S Q.index : Time) +
+  -- the supplier's four-attempt bound, started `k` slots after `ready`, is within the coefficient
+  have hB4 : Q.ready + 4 * (S.k : Time) * Q.params.Δ + (16 * ((S.k + Q.index : Nat) : Time) +
       16 * ((Q.params.toParams.δt + (Q.index : Nat) - 1 : Nat) : Time) + 52) * Q.params.Δ +
       4 * (d + (Gs : Time) * Q.params.Δ) ≤
       Q.ready + (healthyResetCoeff S Q.index : Time) * Q.params.Δ +
@@ -138,15 +140,17 @@ theorem reset_premises_of_proposal_gap_at
       have := Q.index.1.pos
       rw [Nat.cast_sub (by omega)]; push_cast; rfl
     rw [hρ, hRD]
+    push_cast
     linarith
   obtain ⟨a, ha, hab⟩ := Generic.exists_reset_within O (Gp := (Q.index : Nat))
-    (L := healthyDrainLen S Q.index) hβ hgrid hRun hPr hlat hd0 (by rw [hG]; exact htimeout)
-    Q.index.1.pos (by rw [hW, healthyDrainLen_val]; change 2 * S.k + _ ≤ 2 * S.k + _ + 1; omega)
-    (by linarith) hcz
+    (L := S.k + Q.index) (r := Q.ready + 4 * (S.k : Time) * Q.params.Δ) hβ hgrid hRun hPr hlat
+    hd0 (by rw [hG]; exact htimeout)
+    Q.index.1.pos (by rw [hW]; exact Nat.le_succ _)
+    (by rw [hW]; change _ + 4 * (S.k : Time) * _ ≤ _; linarith) (by linarith)
     (fun s₀ N hs₀ hN => by
       rw [Q.params.slotTime_eq] at hs₀
       rw [hG, Q.params.slotTime_eq] at hN
-      exact hgp s₀ N hs₀ (hN.trans_le hB4))
+      exact hgp s₀ N ((by linarith : _ ≤ _).trans hs₀) (hN.trans_le hB4))
     (by rw [hG]; exact hB4.trans hBb)
   rw [hG] at hab
   replace hab := hab.trans hB4
@@ -158,7 +162,7 @@ theorem reset_premises_of_proposal_gap_at
     (Healing.Growing.noRestartUpTo_iff.mpr hs.noRestart) hH
     hpos (.of_faults (hfacts hs.noColl) hpos hβ hcf) (fun D hD => ?_) (hcover a)⟩
   have hadm := mul_le_mul_of_nonneg_right (Nat.cast_le (α := Time).2 (Q.index.2 D hD)) hΔ.le
-  rw [healthyMargin_val] at hadm
+  rw [healthyMargin_val, healthyDrainLen_val] at hadm
   have hsa := (AC.ts_le_iff_le_slot Q.params ha0 _).2 le_rfl
   have hdr : Healing.drainTime Q.params a = Q.params.ts (Q.params.slot a : Int) +
       8 * ((S.k : Time) * Q.params.Δ) + 20 * Q.params.Δ := by
@@ -221,6 +225,7 @@ theorem final_reset_premises_of_shared_within_at
     (by
       have hδ6 : (6 : Time) ≤ S.δt := by exact_mod_cast A.six_le_δt
       have hX1 : (1 : Time) ≤ (Q.index.1 : Nat) := by exact_mod_cast Q.index.1.pos
+      have hk0 : (0 : Time) ≤ (S.k : Time) * Q.params.Δ := by positivity
       linarith [mul_le_mul_of_nonneg_right hδ6 hD.le, mul_le_mul_of_nonneg_right hX1 hD.le])
     hBh
     (fun s₀ N hs₀ hN x₀ hx₀ hxN => by

@@ -360,13 +360,13 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
     route's heal bound on the key-dependent rise-round route at `λ = 2Δ` (the closed-form reset bound
     `ready + healthyResetCoeff·Δ + 5(d + GΔ)`, using `final_reset_bounds_within` at effective latency
     `d + GΔ`, which covers the four-attempt bound
-    `(16 L_drain + 16(δ_t + X − 1) + 52)Δ + 4(d + GΔ)` of `Generic.exists_reset_within`, where `d`
+    `(4k + 16(k + X) + 16(δ_t + X − 1) + 52)Δ + 4(d + GΔ)` of `Generic.exists_reset_within`, where `d`
     is the raw vote latency; the nonfinal route pays `4GΔ` on both sides. The test
     `Obligations.Test.Contract.heal_val` checks the identity
     `(16 L_drain + 8k + 28δ_t + 28X + 46)·Δ + 5λ + 5GΔ − 2 = healMargin·Δ − 2`),
     which gives a lower heal than the earlier five-window frame route; the untrusted reset coefficient
-    `healthyResetCoeff = 16 L_drain + 16(δ_t + X) + 40` moves with it, and
-    `M_f` also covers the nonfinal reset reserve for `δ_t ≥ 6` (`healthyMargin_ge_reset`, slack `12δ_t + 8X − 13 + 5G`). A
+    `healthyResetCoeff = 20k + 16X + 16(δ_t + X) + 40` moves with it, and
+    `M_f` also covers the nonfinal reset reserve for `δ_t ≥ 6` (`healthyMargin_ge_reset`, slack `12k + 12δ_t + 8X − 13 + 5G`). A
     smaller heal makes `healthyLive` and `healedSafe` hold from earlier and shortens `healedSafe`'s progress window,
     so both get stronger; `Admissible` does not bound the heal, and the generic realizability witnesses give
     `SafeActive` from every start, so realizability is unaffected.

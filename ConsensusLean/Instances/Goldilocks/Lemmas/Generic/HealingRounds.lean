@@ -153,7 +153,8 @@ theorem reset_of_high_proposal_within_of_healing {hold : Time}
     (hβ : βK ≤ 1 / 2) (hframe : SlotWindowWithin tr H O.reportDelay s₀ N M isTop J)
     (hrun : runs.Run cm proposer dg H tr) (hP : Premises tr H cm βK proposer dg sg g ΔF b hold)
     (hlat : VoteLatencyAt tr H D)
-    (hm : gbar g + 4 * P.Δ ≤ P.slotTime s₀) (hwarm : s₀ + O.warmup ≤ u) (hN : u + 1 ≤ N)
+    (hm : gbar g + 4 * P.Δ + 4 * (O.warmup : Time) * P.Δ ≤ P.slotTime s₀)
+    (hwarm : s₀ + O.warmup ≤ u) (hN : u + 1 ≤ N)
     (hmb : shiftDelay P O.reportDelay (P.slotTime N + 2 * P.Δ) ≤ b)
     (hDb : shiftDelay P O.reportDelay (P.slotTime (u + 1) + 2 * P.Δ) + D ≤ b)
     (hz : z ∈ H (P.slotTime u + P.Δ)) (hdes : z = proposer u) (hB : tr.ProposesAt z kB B)
@@ -265,6 +266,7 @@ theorem round_of_warm_at_of_healing {hold : Time} (O : ACHealing A sg runs hold)
   have hdF := hP.sync.deltaF
   have hmono := P.slotTime_strictMono.monotone
   have hbudget : 0 ≤ (O.reportDelay : Time) * P.Δ := by positivity
+  have hwΔ : 0 ≤ 4 * (O.warmup : Time) * P.Δ := by positivity
   have hδ2 : 2 ≤ P.δt := by
     by_contra h1
     have h := hrd 0

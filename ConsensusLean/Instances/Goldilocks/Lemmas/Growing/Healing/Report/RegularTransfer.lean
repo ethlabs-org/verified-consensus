@@ -153,7 +153,10 @@ private theorem vote_extends_slow_lock (hsl : AC.SlowLockAt tr.projAC x c s D)
 
 end Transfer
 
-/-- V-B8 over the fixed-maximum shadow window; the stock-window version remains open. -/
+/-- **The heads after a regular write in a frame window**: the honest votes of every slot after a
+fast or slow lock of slot `s ≥ s₀` extend its selection, and so do the honest proposals from slot
+`s + 2` on. The slow window of the lock may start before the frame window, but not before `ḡ`:
+results of one slot are compatible across a change of the maximum height. -/
 theorem regular_later_heads_at
     {g b : Time} {s₀ s N M : Nat} {isTop : Prop}
     {J D : AC.Blk sp.n (List (FG.Att sp.n))}
@@ -165,8 +168,8 @@ theorem regular_later_heads_at
     (hf : CertsAgree tr H b)
     (hcatch : Healing.Growing.CatchRun tr H g (2 * sp.Δ))
     (hnr : Healing.Growing.NoRestartAfter tr H (gbar g))
-    (hwarm : s₀ + sp.k ≤ s) (hs₀ : s₀ ≤ s - 1)
-    (hm : gbar g + 4 * sp.Δ ≤ sp.ts s₀) (hsN : s + 2 ≤ N)
+    (hs₀ : s₀ ≤ s) (hm : gbar g + 4 * sp.Δ ≤ sp.ts s₀)
+    (hslow : gbar g ≤ sp.ts ((s₀ : Int) - sp.k)) (hsN : s + 2 ≤ N)
     (hmb : sp.ts N + sp.Δ ≤ b)
     {x : Fin sp.n} {c : Nat} (hx : x ∈ H (tr.time c))
     (horigin : (∃ CV, AC.FastUpdateAt tr.projAC x c s D CV) ∨
@@ -183,9 +186,7 @@ theorem regular_later_heads_at
     (AC.ts_le_iff sp).mpr (by exact_mod_cast hab)
   have hstep (a : Nat) : sp.ts (a + 1 : Nat) = sp.ts a + 4 * sp.Δ := AC.ts_succ a
   have h6 : sp.ts s + 6 * sp.Δ ≤ sp.ts N + sp.Δ := by linarith [hts hsN, hstep s, hstep (s + 1)]
-  have hs₀s : s₀ ≤ s := by omega
-  have hts₀ := hts hs₀s
-  have hts₁ := hts hs₀
+  have hts₀ := hts hs₀
   have hgs : gbar g ≤ sp.ts s := by linarith
   obtain ⟨C, CV, hres, hcs, hDC, htransfer⟩ : ∃ C CV, AC.ResultAt tr.projAC x c s C CV ∧
       tr.time c = sp.ts s + 6 * sp.Δ ∧ Anc (tr.HonestBlocksAt H) D C ∧
@@ -208,10 +209,10 @@ theorem regular_later_heads_at
       refine ⟨C, _, ⟨ell, hu, hconf, rfl⟩, hu.2.2.1, (AC.deepest_mem hsel).1.1.2.2.mono
         (Compose.Growing.frameIn_at hrun hnc hx hu.1).2, fun y i ℓ e hy hc hs hib hFD hv ih => ?_⟩
       rw [← Compose.Growing.frame_of_projAC_at hrun hy hc.1] at hFD
-      have hslow := (AC.ts_le_iff sp).mpr (show (s₀ : Int) ≤ (s : Int) - sp.k + 1 by omega)
+      have hts := (AC.ts_le_iff sp).mpr (show (s₀ : Int) - sp.k ≤ (s : Int) - sp.k + 1 by omega)
       exact vote_extends_slow_lock hrun hnc hsvc hcatch hnr hK hgs hx hy hc hs
         (hib.trans (h6.trans hmb)) hFD hv (fun z k hki hz e he hs => ih z k e hki hz he hs) hsl
-        (hu.2.2.1.trans_le (h6.trans hmb)) (by linarith)
+        (hu.2.2.1.trans_le (h6.trans hmb)) (hslow.trans hts)
   -- an honest supporter of the result, voting in slot `s` on a block `Q` above `D`
   obtain ⟨z, q, hz, -, e, ⟨ell, hc⟩, -, hes, Q, hQU, hQr, hCQ⟩ :=
     Healing.Growing.KernelProof.result_honest_supporter_before_at hrun hnc hsvc hawake hcatch hnr

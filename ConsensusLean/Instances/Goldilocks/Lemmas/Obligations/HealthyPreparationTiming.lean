@@ -91,8 +91,7 @@ theorem healthy_preparation_timing_within (run : (Sys (goldilocks S) V).Run)
     exact_mod_cast healthyCatchUp_ge_sleepy S A
   have hkk : (sp.k : Time) = S.k := rfl
   have hR0 : (24 : Time) ≤ healthyResetCoeff S index := by
-    rw [healthyResetCoeff_val]; push_cast
-    linarith only [Nat.cast_nonneg (α := Time) (healthyDrainLen S index)]
+    exact_mod_cast (show 24 ≤ healthyResetCoeff S index by rw [healthyResetCoeff_val]; omega)
   have hX0 : (0 : Time) ≤ ((index : Nat) : Time) := Nat.cast_nonneg _
   have hr0 : 0 ≤ ready := by
     rw [hready]

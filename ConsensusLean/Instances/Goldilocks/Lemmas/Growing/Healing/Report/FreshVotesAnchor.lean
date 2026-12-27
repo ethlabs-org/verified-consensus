@@ -33,14 +33,15 @@ theorem read_locks_below_of_earlier_heads_at
     (hawake : ∀ y t, y ∈ H t → gbar g ≤ t → t ≤ b → tr.awake y t)
     (hf : CertsAgree tr H b)
     (hcatch : CatchRun tr H g (2 * sp.Δ)) (hnr : NoRestartAfter tr H (gbar g))
-    (hm : gbar g + 4 * sp.Δ ≤ sp.ts s₀) (hsp : s₀ ≤ p) (hp0 : 0 < p)
+    (hm : gbar g + 4 * sp.Δ ≤ sp.ts s₀)
+    (hslow : gbar g ≤ sp.ts ((s₀ : Int) - sp.k)) (hsp : s₀ ≤ p) (hp0 : 0 < p)
     (hpb : sp.ts p + sp.Δ ≤ b)
     {z : Fin sp.n} (hz : z ∈ H (sp.ts p + sp.Δ)) (hdes : z = proposer p)
     {kP : Nat} (hP : tr.ProposesAt z kP P) (hPs : P.slot = p)
     {y : Fin sp.n} {i : Nat} (hy : y ∈ H (tr.time i))
     {ell : ACLabel (goldilocksNode sp)} {e : AC.Em sp (List (FG.Att sp.n))}
     (hc : AC.CastAt tr.projAC y i ell e) (hes : e.msg.slot = p)
-    (hmargin : s₀ + 2 * sp.k ≤ p)
+    (hmargin : s₀ + sp.k ≤ p)
     (hIH : ∀ x j ev, j < i → x ∈ H (tr.time j) → AC.VoteAt tr.projAC x j ev →
       ev.msg.slot = p → ev.msg.head = P.root)
     {l : AC.Lock} (hl : l ∈ e.readPoint.locks) (hlive : p ≤ l.slot + sp.k)
@@ -48,7 +49,7 @@ theorem read_locks_below_of_earlier_heads_at
     (hBr : B.root = l.block) (hK : CommitteeHalfUpTo tr H K g b) :
     Anc (tr.HonestBlocksAt H) B P := by
   obtain ⟨_, hdom, hpass⟩ := KernelProof.current_lock_passage_of_regular_base_primed_at'
-    hframe hrun hnc hsvc hawake hf hcatch hnr hm hsp hp0 hpb hz hdes hP hPs hy hc hes
+    hframe hrun hnc hsvc hawake hf hcatch hnr hm hslow hsp hp0 hpb hz hdes hP hPs hy hc hes
     hmargin hl hlive hB hBr hK
   rcases hpass with h | ⟨hs, _⟩
   · exact h
@@ -78,14 +79,15 @@ theorem vote_anchor_below_of_earlier_heads_at
     (hawake : ∀ y t, y ∈ H t → gbar g ≤ t → t ≤ b → tr.awake y t)
     (hf : CertsAgree tr H b)
     (hcatch : CatchRun tr H g (2 * sp.Δ)) (hnr : NoRestartAfter tr H (gbar g))
-    (hm : gbar g + 4 * sp.Δ ≤ sp.ts s₀) (hsp : s₀ ≤ p) (hp0 : 0 < p)
+    (hm : gbar g + 4 * sp.Δ ≤ sp.ts s₀)
+    (hslow : gbar g ≤ sp.ts ((s₀ : Int) - sp.k)) (hsp : s₀ ≤ p) (hp0 : 0 < p)
     (hpb : sp.ts p + sp.Δ ≤ b)
     {z : Fin sp.n} (hz : z ∈ H (sp.ts p + sp.Δ)) (hdes : z = proposer p)
     {kP : Nat} (hP : tr.ProposesAt z kP P) (hPs : P.slot = p)
     {y : Fin sp.n} {i : Nat} (hy : y ∈ H (tr.time i))
     {ell : ACLabel (goldilocksNode sp)} {e : AC.Em sp (List (FG.Att sp.n))}
     (hc : AC.CastAt tr.projAC y i ell e) (hes : e.msg.slot = p)
-    (hmargin : s₀ + 2 * sp.k ≤ p)
+    (hmargin : s₀ + sp.k ≤ p)
     (hIH : ∀ x j ev, j < i → x ∈ H (tr.time j) → AC.VoteAt tr.projAC x j ev →
       ev.msg.slot = p → ev.msg.head = P.root) (hK : CommitteeHalfUpTo tr H K g b) :
     Anc (tr.HonestBlocksAt H) (AC.getAnchor sp e.readPoint ell.frame (tr.time i)) P := by
@@ -103,7 +105,7 @@ theorem vote_anchor_below_of_earlier_heads_at
       (AC.castAt_readPoint_locksWF hr hrun.vstart hy (AC.upTo_castAt.mpr ⟨le_rfl, hc⟩)) hB
     have hslot := (Compose.Growing.castAt_spec_at hrun hnc hy hc).2.1
     have hB₀P := read_locks_below_of_earlier_heads_at hframe hrun hnc hsvc hawake hf hcatch
-      hnr hm hsp hp0 hpb hz hdes hP hPs hy hc hes hmargin hIH hl
+      hnr hm hslow hsp hp0 hpb hz hdes hP hPs hy hc hes hmargin hIH hl
       (by rw [← hes, hslot]; exact hlive) hB₀ hB₀r hK
     exact (Anc.mono hPhi.2 (AC.viableAncestor_anc hPhi.1 hB₀).2).trans hB₀P
   rcases AC.getAnchor_mem_union (Φ := ell.frame) e.readPoint (tr.time i) with h | h

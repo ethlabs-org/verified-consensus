@@ -163,6 +163,8 @@ def ResetInBudget (P : Params) (budget : Option Nat) (drain : Nat) (g a : Time) 
 The premises are read at release hold `hold` (default `0`). -/
 structure ACHealing (A : NodeAC P) (sg : A.Msg → Fin P.n) (runs : ACRun A sg)
     (hold : Time := 0) where
+  /-- Slots from the start of a constant frame until honest nodes report an honest proposal. The
+  frame itself starts at least as many slots after `ḡ` (`report_follow`). -/
   warmup : Nat
   follow : Nat
   reportDelay : Nat
@@ -193,7 +195,7 @@ structure ACHealing (A : NodeAC P) (sg : A.Msg → Fin P.n) (runs : ACRun A sg)
     runs.Run cm proposer dg H tr → Premises tr H cm βK proposer dg sg g ΔF b hold →
     FrameWindow tr H (P.slotTime s₀)
       (shiftDelay P reportDelay (P.slotTime N + 2 * P.Δ)) M isTop J →
-    gbar g + 4 * P.Δ ≤ P.slotTime s₀ → s₀ + warmup ≤ u →
+    gbar g + 4 * P.Δ + 4 * (warmup : Time) * P.Δ ≤ P.slotTime s₀ → s₀ + warmup ≤ u →
     u + 1 ≤ N → shiftDelay P reportDelay (P.slotTime N + 2 * P.Δ) ≤ b →
     HonestProposal tr H proposer u z kB B →
     ∀ y, y ∈ H (shiftDelay P reportDelay (P.slotTime (u + 1) + 2 * P.Δ)) →

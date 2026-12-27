@@ -64,7 +64,7 @@ theorem healthyHeal_ge_reset_signGap {S : Setup} (A : HealthyAssumptions S)
     (cap : Capability) (X : ℕ+) :
     (healthyCatchUp S A : Nat) + (healthyResetCoeff S X + 8 * S.k + 4 * (X : Nat) + 34) + 3 +
       5 * A.signGap ≤ healthyHeal S A cap X := by
-  rw [healthyHeal_val, healthyMargin_val, healthyResetCoeff_val]
+  rw [healthyHeal_val, healthyMargin_val, healthyResetCoeff_val, healthyDrainLen_val]
   have := A.six_le_δt
   omega
 

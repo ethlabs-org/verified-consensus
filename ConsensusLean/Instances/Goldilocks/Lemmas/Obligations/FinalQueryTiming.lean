@@ -25,7 +25,7 @@ that of growing faults use them alike:
   in every slot window `[x₀, x₀ + X)` inside `[s₀, N]`, a slot `x > 0` with `t_x ≤ horizon` whose
   designated proposer duty is honest and ready;
 * `final_reset_bounds_within`: the ready scalar, the snapshot fit, the reset bound
-  `B = ready + (16 L_drain + 16δ_t + 16X + 40)·Δ + 5d` between `ready + 4Δ` and the horizon, the
+  `B = ready + (20k + 16δ_t + 32X + 40)·Δ + 5d` between `ready + 4Δ` and the horizon, the
   horizon of every gap window that the reset frame reads (the final latency pays for it), and the
   placement (H3) of every reset `0 ≤ a ≤ B` at `u_min = slot a + 2k + 5`. The coefficient input is
   the final heal margin. -/
@@ -262,7 +262,6 @@ theorem final_reset_bounds_within (run : (Sys (goldilocks S) V).Run)
           ((((index : Nat) + S.δt : Nat) : Time)) * G.slotLen ≤ query + G.slotLen := by
   intro sp ready B G
   let X : Nat := (index : Nat)
-  set Ld : Nat := healthyDrainLen S index with hLddef
   set D := sp.Δ with hDdef
   have hD : 0 < D := sp.toParams.hΔ
   have hDe : D = run.1.ΔAC := rfl
@@ -291,16 +290,16 @@ theorem final_reset_bounds_within (run : (Sys (goldilocks S) V).Run)
   have hheal : max gst 0 + ((K S A).params.heal .final index : Time) * run.1.ΔAC +
       5 * (L : Time) * run.1.ΔAC ≤ query + 5 * (A.signGap : Time) * run.1.ΔAC := hmature
   have hbud : ((healthyCatchUp S A : Nat) : Time) +
-      (16 * (Ld : Time) + 8 * S.k + 28 * S.δt + 28 * X + 56) + 5 * (A.signGap : Time) ≤
+      (40 * (S.k : Time) + 28 * S.δt + 44 * X + 56) + 5 * (A.signGap : Time) ≤
       ((K S A).params.heal .final index : Time) := by
     have h : (healthyCatchUp S A : Nat) +
-        (16 * healthyDrainLen S index + 8 * S.k + 28 * S.δt + 28 * (index : Nat) + 56) +
+        (40 * S.k + 28 * S.δt + 44 * (index : Nat) + 56) +
         5 * A.signGap ≤ healthyHeal S A .final index := by
-      rw [healthyHeal_val, healthyMargin_val]; omega
+      rw [healthyHeal_val, healthyMargin_val, healthyDrainLen_val]; omega
     have he : (K S A).params.heal .final index = healthyHeal S A .final index := rfl
     rw [he]
     exact_mod_cast h
-  set Mf : Time := 16 * (Ld : Time) + 8 * S.k + 28 * S.δt + 28 * X + 56 with hMf
+  set Mf : Time := 40 * (S.k : Time) + 28 * S.δt + 44 * X + 56 with hMf
   have hq : ready + Mf * D + 5 * (L : Time) * D - 1 ≤ query := by
     have h1 := mul_le_mul_of_nonneg_right hbud (zero_le_one.trans hd)
     rw [hready, hDe]; linarith only [h1, hheal]
@@ -308,12 +307,12 @@ theorem final_reset_bounds_within (run : (Sys (goldilocks S) V).Run)
     linarith only [hbounded, (mul_nonneg (Nat.cast_nonneg _) (zero_le_one.trans hd) :
       (0 : Time) ≤ ((K S A).params.latency .final index : Time) * run.1.ΔAC)]
   -- the reset bound `B`
-  have hBeq : B = ready + (16 * (Ld : Time) + 16 * S.δt + 16 * X + 40) * D + 5 * d := by
+  have hBeq : B = ready + (20 * (S.k : Time) + 16 * S.δt + 32 * X + 40) * D + 5 * d := by
     change ready + (healthyResetCoeff S index : Time) * D + 5 * d = _
     rw [healthyResetCoeff_val]; push_cast; ring
   have hX1 : (1 : Time) ≤ X := by exact_mod_cast index.1.pos
-  have hLd0 : (0 : Time) ≤ Ld := Nat.cast_nonneg _
-  have hslack : 0 ≤ 8 * (S.δt + X : Time) * D := by positivity
+  have hk0 : (0 : Time) ≤ S.k := Nat.cast_nonneg _
+  have hslack : 0 ≤ (12 * S.k + 8 * S.δt + 8 * X : Time) * D := by positivity
   -- the final latency pays for the span of the last gap window
   have hBc : B + 4 * (A.span : Time) * D ≤ run.2.horizon := by
     have hl : 4 * (A.span : Time) * D ≤
@@ -324,11 +323,11 @@ theorem final_reset_bounds_within (run : (Sys (goldilocks S) V).Run)
       push_cast
       linarith only [Nat.cast_nonneg (α := Time) (index.1 : Nat)]
     have hdL' : d ≤ (L : Time) * D := hDe.symm ▸ hdL
-    have hf : (16 * (Ld : Time) + 16 * S.δt + 16 * X + 40) * D + D ≤ Mf * D := by
+    have hf : (20 * (S.k : Time) + 16 * S.δt + 32 * X + 40) * D + D ≤ Mf * D := by
       rw [← add_one_mul]
       refine mul_le_mul_of_nonneg_right ?_ hD.le
       rw [hMf]
-      linarith only [Nat.cast_nonneg (α := Time) S.k, Nat.cast_nonneg (α := Time) S.δt,
+      linarith only [hk0, Nat.cast_nonneg (α := Time) S.δt,
         Nat.cast_nonneg (α := Time) X]
     have h1D : (1 : Time) ≤ D := hD
     rw [hBeq]
@@ -337,8 +336,8 @@ theorem final_reset_bounds_within (run : (Sys (goldilocks S) V).Run)
     linarith only [hBc, mul_nonneg (mul_nonneg (by decide : (0 : Time) ≤ 4)
       (Nat.cast_nonneg (α := Time) A.span)) hD.le]
   have h4B : ready + 4 * D ≤ B := by
-    have : (4 : Time) * D ≤ (16 * (Ld : Time) + 16 * S.δt + 16 * X + 40) * D :=
-      mul_le_mul_of_nonneg_right (by linarith only [hLd0, hX1, Nat.cast_nonneg (α := Time) S.δt])
+    have : (4 : Time) * D ≤ (20 * (S.k : Time) + 16 * S.δt + 32 * X + 40) * D :=
+      mul_le_mul_of_nonneg_right (by linarith only [hk0, hX1, Nat.cast_nonneg (α := Time) S.δt])
         hD.le
     rw [hBeq]; linarith only [this, hd0]
   -- the horizon of the gap windows that the reset frame reads
@@ -363,12 +362,12 @@ theorem final_reset_bounds_within (run : (Sys (goldilocks S) V).Run)
   · have : (4 * (X : Time) + 4 * S.δt) * D ≤ Mf * D := by
       apply mul_le_mul_of_nonneg_right _ hD.le
       rw [hMf]
-      linarith only [hLd0, Nat.cast_nonneg (α := Time) S.k, Nat.cast_nonneg (α := Time) S.δt,
+      linarith only [hk0, Nat.cast_nonneg (α := Time) S.δt,
         Nat.cast_nonneg (α := Time) X]
     have h1D : (1 : Time) ≤ D := hD
     have hL : 0 ≤ 5 * (L : Time) * D := mul_nonneg (by positivity) hD.le
     linarith only [this, hq, h1D, hL]
-  · have : (16 * (Ld : Time) + 16 * S.δt + 16 * X + 40) * D + 4 * D * (2 * S.k + 5) +
+  · have : (20 * (S.k : Time) + 16 * S.δt + 32 * X + 40) * D + 4 * D * (2 * S.k + 5) +
         (X + S.δt) * (4 * D) - 4 * D ≤ Mf * D := by rw [hMf]; linear_combination hslack
     rw [hBeq] at hab
     have hdL' : d ≤ (L : Time) * D := hDe.symm ▸ hdL

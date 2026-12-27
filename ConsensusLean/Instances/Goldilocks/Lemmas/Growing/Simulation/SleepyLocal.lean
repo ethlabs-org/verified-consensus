@@ -42,7 +42,7 @@ theorem goldilocksACCorrectLocal_every :
     goldilocksACCorrectLocal sp sign 0 (4 * sp.toParams.δt) :=
   goldilocksACCorrectLocal_of_healing
     ⟨goldilocksRunInterface sp sign,
-      { warmup := 2 * sp.k
+      { warmup := sp.k
         follow := 3 + (0 + 3) / 4
         reportDelay := 0
         drain := 2 * sp.k + 5

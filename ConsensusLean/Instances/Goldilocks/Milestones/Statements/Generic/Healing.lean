@@ -82,7 +82,8 @@ def round_of_warm_at (O : ACHealing A sg runs hold) : Prop :=
     runs.Run cm proposer dg H tr → Premises tr H cm βK proposer dg sg g ΔF b hold →
     (∀ s, shiftDelay P O.reportDelay (P.slotTime (s + 1) + 2 * P.Δ) + ΔF ≤
       P.slotTime (s + P.δt)) →
-    gbar g + 4 * P.Δ ≤ P.slotTime s₀ → s₀ ≤ u → s₀ + O.warmup ≤ u → O.follow ≤ P.δt →
+    gbar g + 4 * P.Δ + 4 * (O.warmup : Time) * P.Δ ≤ P.slotTime s₀ → s₀ ≤ u →
+    s₀ + O.warmup ≤ u → O.follow ≤ P.δt →
     u + P.δt ≤ x → x ≤ N → shiftDelay P O.reportDelay (P.slotTime N + 2 * P.Δ) ≤ b → T ≤ b →
     NoAdvance tr H g T → shiftDelay P O.reportDelay (P.slotTime (u + 1) + 2 * P.Δ) < T →
     z ∈ H (P.slotTime u + P.Δ) → z = proposer u → tr.ProposesAt z kB B → B.slot = u →

@@ -39,9 +39,10 @@ premises for `H` with restarts bounded only up to `b` (`NoRestartUpTo`). With
 consumer apply the bundled leaves on the truncation.
 
 `exists_reset_within`: a premised run whose honest sets are truncated after the horizon `b`
-resets by `r + (16 L + 16ρ + 52)Δ + 4(D + GΔ)`, from any real start `r` past `c_z`, under vote
+resets by `r + (16 L + 16ρ + 52)Δ + 4(D + GΔ)`, from any real start `r` past `c_z` and
+`W = O.warmup` slots after `ḡ`, under vote
 latency `D`, report delay `G = O.reportDelay`, proposal gap `Gp`, drain length `L` with
-`W + Gp ≤ L + 1` (`W = O.warmup`) and rise round `ρ = δt + Gp - 1`, on the four-delay slot grid.
+`W + Gp ≤ L + 1` and rise round `ρ = δt + Gp - 1`, on the four-delay slot grid.
 
 Without an advance before the bound there is no high signing (`reset_or_noAdvance`), so honest
 `h_max` is in `[HZ, HZ + 1]` from `r + 4Δ` (leaf 2) and the key `frameKey` takes at most four
@@ -243,7 +244,8 @@ theorem rise_reset_rounds_within_of {hold : Time} (O : ACHealing A sg runs hold)
     (hlat : VoteLatencyAt tr H D)
     (hsp : ∀ s, shiftDelay P O.reportDelay (P.slotTime (s + 1) + 2 * P.Δ) + ΔF ≤
       P.slotTime (s + P.δt))
-    (hm : gbar g + 4 * P.Δ ≤ P.slotTime s₀) (hfol : O.follow ≤ P.δt) (hG : 1 ≤ Gp)
+    (hm : gbar g + 4 * P.Δ + 4 * (O.warmup : Time) * P.Δ ≤ P.slotTime s₀)
+    (hfol : O.follow ≤ P.δt) (hG : 1 ≤ Gp)
     (hgp : ProposalGap tr H proposer Gp s₀ N)
     (hmb : shiftDelay P O.reportDelay (P.slotTime N + 2 * P.Δ) ≤ b)
     (hTb : T ≤ b) (hna : NoAdvance tr H g T) :
@@ -480,7 +482,7 @@ theorem exists_reset_within {hold : Time} (O : ACHealing A sg runs hold)
     (hlat : VoteLatencyAt tr H D) (hD : 0 ≤ D)
     (hΔF : 6 * P.Δ + (D + (O.reportDelay : Time) * P.Δ) + ΔF ≤ 4 * P.Δ * (P.δt : Time))
     (hG : 1 ≤ Gp) (hL : O.warmup + Gp ≤ L + 1)
-    (hgr : gbar g ≤ r) (hcz : cutZ P g + P.Δ + 1 ≤ r + 4 * P.Δ)
+    (hgr : gbar g + 4 * (O.warmup : Time) * P.Δ ≤ r) (hcz : cutZ P g + P.Δ + 1 ≤ r + 4 * P.Δ)
     (hgp : ∀ s₀ N : Nat, r + 4 * P.Δ ≤ P.slotTime s₀ →
       P.slotTime N + 2 * P.Δ < r + (16 * (L : Time) + 16 * ((P.δt + Gp - 1 : Nat) : Time) + 52) *
         P.Δ + 4 * (D + (O.reportDelay : Time) * P.Δ) →
@@ -500,6 +502,7 @@ theorem exists_reset_within {hold : Time} (O : ACHealing A sg runs hold)
   have hlat' := voteLatency_truncH O hrun hnc hlat b
   have hΔ : (1 : Time) ≤ P.Δ := P.hΔ
   have hGΔ : (0 : Time) ≤ (O.reportDelay : Time) * P.Δ := by positivity
+  have hwΔ : 0 ≤ 4 * (O.warmup : Time) * P.Δ := by positivity
   set ρ : Nat := P.δt + Gp - 1 with hρ
   let lo := r + 4 * P.Δ
   have hczlo : cutZ P g ≤ lo := by linarith

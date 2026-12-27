@@ -29,7 +29,8 @@ theorem honest_vote_heads_eq_at
     (hawake : ∀ y t, y ∈ H t → gbar g ≤ t → t ≤ b → tr.awake y t)
     (hf : CertsAgree tr H b)
     (hcatch : CatchRun tr H g (2 * sp.Δ)) (hnr : NoRestartAfter tr H (gbar g))
-    (hm : gbar g + 4 * sp.Δ ≤ sp.ts s₀) (hwarm : s₀ + 2 * sp.k ≤ u)
+    (hm : gbar g + 4 * sp.Δ ≤ sp.ts s₀)
+    (hslow : gbar g ≤ sp.ts ((s₀ : Int) - sp.k)) (hwarm : s₀ + sp.k ≤ u)
     (hmb : sp.ts u + sp.Δ ≤ b)
     {z : Fin sp.n} (hz : z ∈ H (sp.ts u + sp.Δ)) (hdes : z = proposer u)
     {kP : Nat} (hP : tr.ProposesAt z kP P) (hPs : P.slot = u)
@@ -60,13 +61,13 @@ theorem honest_vote_heads_eq_at
     obtain ⟨hvP, hPv⟩ := KernelProof.proposal_viable_at_cast_primed_at' hframe hrun hnc hsvc hf hnr
       (by linarith [sp.toParams.hΔ]) hsp (by omega) hmb hz rfl hP hPs hy hcast hes
     have haP := vote_anchor_below_of_earlier_heads_at hframe hrun hnc hsvc hawake hf hcatch
-      hnr hm hsp (by omega) hmb hz rfl hP hPs hy hcast hes hwarm
+      hnr hm hslow hsp (by omega) hmb hz rfl hP hPs hy hcast hes hwarm
       (fun x j ev hji hx hv hs => ih j hji x ev hx hv hs) hK
     apply vote_head_eq_of_start_prefix_at hframe hrun hnc hsvc hf hcatch hnr hms hsp
       hz rfl hP hPs hcp hcall hip hpay hpayload hparent hy hcast hes hhigh
       (hhigh.trans hmb) hPv haP
     exact fun haS => proposal_start_prefix_at hframe hrun hnc hsvc hawake hf hcatch hnr
-      hm (by omega) hwarm hmb hz rfl hcp hcall hip hpay hparent hy hcast hes hPv hvP haS
+      hm hslow (by omega) hwarm hmb hz rfl hcp hcall hip hpay hparent hy hcast hes hPv hvP haS
       hK
 
 end Consensus.Goldilocks.Healing.Growing.Shadow

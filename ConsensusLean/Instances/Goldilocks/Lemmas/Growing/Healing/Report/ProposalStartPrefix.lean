@@ -36,12 +36,13 @@ private theorem proposal_lock_prefix_cases_window_at
     (hf : CertsAgree tr H b)
     (hcatch : CatchRun tr H g (2 * sp.Δ)) (hnr : NoRestartAfter tr H (gbar g))
     (hm : gbar g + 4 * sp.Δ ≤ sp.ts s₀)
+    (hslow : gbar g ≤ sp.ts ((s₀ : Int) - sp.k))
     (hmb : sp.ts (s + 1 : Nat) + sp.Δ ≤ b)
     {z : Fin sp.n} {i : Nat} (hz : z ∈ H (tr.time i))
     {ell : ACLabel (goldilocksNode sp)} (hc : tr.projAC.CallAt z i ell)
     (hti : tr.time i = sp.ts (s + 1 : Nat))
     {l : AC.Lock} (hl : l ∈ AC.liveLocks sp (tr.projAC.state z i).locks ell.frame (tr.time i))
-    (hwarm : s₀ + sp.k ≤ l.slot) (hpred : s₀ ≤ l.slot - 1) (hold : l.slot < s + 1)
+    (hs₀ : s₀ ≤ l.slot) (hold : l.slot < s + 1)
     (hB : B ∈ ell.frame.tree) (hBr : B.root = l.block) (hXB : ell.frame.Anc X B)
     (hK : CommitteeHalfUpTo tr H K g b) :
     (∀ y j e, y ∈ H (tr.time j) → AC.VoteAt tr.projAC y j e → e.msg.slot = s →
@@ -65,7 +66,7 @@ private theorem proposal_lock_prefix_cases_window_at
       Compose.ts_add_two_le (sp := sp) (by linarith [hrun.time_mono hai.le])
     intro y j e hy hv hs
     obtain ⟨R, hR, hRr, hDR⟩ := (Healing.PU.regular_later_heads_at hframe hrun hnc hsvc hawake hf
-      hcatch hnr hwarm hpred hm hgap hmb hza ho hK s (by omega) (by omega)).1 y j e hy hv hs
+      hcatch hnr hs₀ hm hslow hgap hmb hza ho hK s (by omega) (by omega)).1 y j e hy hv hs
     exact ⟨R, hR, hRr, (hXA.trans hAD).trans hDR⟩
   rcases ho with hfast | hslow | ⟨CV, hop⟩
   · exact Or.inl (hregular (Or.inl hfast))
@@ -90,8 +91,9 @@ theorem proposal_start_prefix_at {s₀ s M : Nat}
     (hawake : ∀ y t, y ∈ H t → gbar g ≤ t → t ≤ b → tr.awake y t)
     (hf : CertsAgree tr H b)
     (hcatch : CatchRun tr H g (2 * sp.Δ)) (hnr : NoRestartAfter tr H (gbar g))
-    (hm : gbar g + 4 * sp.Δ ≤ sp.ts s₀) (hk : 0 < sp.k)
-    (hmargin : s₀ + 2 * sp.k ≤ s + 1)
+    (hm : gbar g + 4 * sp.Δ ≤ sp.ts s₀)
+    (hslow : gbar g ≤ sp.ts ((s₀ : Int) - sp.k)) (hk : 0 < sp.k)
+    (hmargin : s₀ + sp.k ≤ s + 1)
     (hmb : sp.ts (s + 1 : Nat) + sp.Δ ≤ b)
     {z : Fin sp.n} (hz : z ∈ H (sp.ts (s + 1 : Nat) + sp.Δ))
     (hdes : z = proposer (s + 1)) {ip : Nat}
@@ -136,7 +138,7 @@ theorem proposal_start_prefix_at {s₀ s M : Nat}
       (AC.getHead_mem hPhi (fun X hX => hX.1.1) _ _ _ _)
   subst hdes
   rcases actual_proposal_start_live_origin_at hrun hnc (by linarith) (hphi.trans hmb) (by omega)
-    (by omega : s₀ + sp.k ≤ s + 1) hz' hcp hcall hti hpay hK with
+    hmargin hz' hcp hcall hti hpay hK with
     he | ⟨l, hl, _, hold, B, hB, hBr, hSB⟩
   · exact hroot (he ▸ .refl)
   have hlive : s + 1 ≤ l.slot + sp.k := by
@@ -145,7 +147,7 @@ theorem proposal_start_prefix_at {s₀ s M : Nat}
     rw [Compose.Growing.projAC_upTo_state hrun le_rfl] at hwf
     exact AC.proposal_slot (tr := tr.projAC) hti ▸ hwf.slot_le_of_live hl
   rcases proposal_lock_prefix_cases_window_at hframe hrun hnc hsvc hawake hf hcatch
-    hnr hm hmb hz' hcp hti hl (by omega) (by omega) hold hB hBr hSB
+    hnr hm hslow hmb hz' hcp hti hl (by omega) hold hB hBr hSB
     hK with hheads | ⟨a, _, D, CV, hza, hop, hSD⟩
   · exact Core.honest_prefix_of_finality_before_at hrun hnc hsvc hawake hcatch hnr
       (hm.trans hts) hmb hheads hy hc hes hSv haS hK

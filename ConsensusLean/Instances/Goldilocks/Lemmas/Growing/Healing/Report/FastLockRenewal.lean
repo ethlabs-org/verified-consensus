@@ -470,7 +470,8 @@ theorem toFG_candidate_pre_within_primed_at' {K : AC.CommitteeDict sp.n}
     (hawake : ∀ y t, y ∈ H t → gbar g ≤ t → t ≤ b → tr.awake y t)
     (hf : CertsAgree tr H b)
     (hcatch : CatchRun tr H g (2 * sp.Δ)) (hnr : NoRestartAfter tr H (gbar g))
-    (hm : gbar g + 4 * sp.Δ ≤ sp.ts s₀) (hwarm : s₀ + 2 * sp.k ≤ u) (hhib : hi ≤ b)
+    (hm : gbar g + 4 * sp.Δ ≤ sp.ts s₀)
+    (hslow : gbar g ≤ sp.ts ((s₀ : Int) - sp.k)) (hwarm : s₀ + sp.k ≤ u) (hhib : hi ≤ b)
     {z : Fin sp.n} (hz : z ∈ H (sp.ts u + sp.Δ)) (hdes : z = proposer u)
     {kP : Nat} (hP : tr.ProposesAt z kP P) (hPs : P.slot = u)
     (hun : ∀ x j e, x ∈ H (tr.time j) → AC.VoteAt tr.projAC x j e →
@@ -532,7 +533,7 @@ theorem toFG_candidate_pre_within_primed_at' {K : AC.CommitteeDict sp.n}
         (by linarith) hs
     · obtain ⟨W, hW, hWr, hDW⟩ := (Healing.PU.regular_later_heads_at
         (hframe.mono le_rfl hmhi) hrun hnc hsvc hawake hf hcatch hnr
-        (by omega) (by omega) hm hum (hmhi.trans hhib) hy₀ (Or.inl ⟨CV₀, hfu₀⟩) hK
+        (by omega) hm hslow hum (hmhi.trans hhib) hy₀ (Or.inl ⟨CV₀, hfu₀⟩) hK
         m (by omega) le_rfl).1 x k e hx hv hs
       exact ⟨W, hW, hWr, hPD₀.trans hDW⟩
   -- the lock of the last completed renewal is still a candidate
