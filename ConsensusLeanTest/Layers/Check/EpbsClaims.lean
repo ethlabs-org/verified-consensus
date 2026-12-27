@@ -1,6 +1,7 @@
 module
 public import ConsensusLeanTest.Layers.Check.ChainFacts
 public import ConsensusLeanTest.Layers.Check.EpbsPayload
+public import ConsensusLeanTest.Layers.Combined.TodayEpbsMembers
 public import ConsensusLeanTest.Layers.Check.Fast
 public import ConsensusLeanTest.Layers.Check.Framed
 public import ConsensusLeanTest.Layers.Check.GiveUp
@@ -281,6 +282,40 @@ theorem guarantees : Guarantees f K (lev slot rank k c committee f K r W) r k (o
       (fun u t ht X hX => (out few).2 m e v s C O hsm hC n (fun i a b => hn i a (by omega)) u t (by omega) X (Or.inl hX)) (by omega) hb hp
   have key := fun off v s (S : Look V (Place onPayload)) => heads_on R off (v := v) (s := s) (S := S) (L := (lev slot rank k c committee f K r W).binds r v s S) (by rintro _ ⟨_, ⟨L, _, rfl⟩, rfl⟩; exact pull_fits)
   exact ⟨safe, live, fun few => (out few).1, final, fun off fin v s S _ => (key off v s S).1 (locks_finite fin rest v s S) (tog v s S), fun off v s S H h2 => ((key off v s S).2 H h2).imp_right fun h3 => ⟨trivial, h3⟩⟩
+
+omit R in
+/-- What binds a member of slot `s + 1` rests on a lock that it held before the vote of this slot, or on its result of slot `s`. -/
+theorem member_from {v s S X} (hX : X ∈ memberLocks k c committee (lim f K) (lev slot rank k c committee f K r W).ballot r v (s + 1) S) :
+    (∃ Y ∈ (lev slot rank k c committee f K r W).holds r v s, X ≤ Y) ∨ r.Found s X := by
+  have hm := (locks_ok (k := k) (c := c) (committee := committee) (f := f) (K := K)).2.1
+  obtain ⟨_, ⟨L, ⟨hL, hl⟩, rfl⟩, rfl⟩ := hX
+  have h0 := (hm.1 v (s + 1) S L).1
+  obtain ⟨M, hM, h1, h2⟩ := stored_from hm L hL
+  rcases hM with hM | hM
+  · obtain ⟨N, hN, h3, -⟩ := next_from hm M hM
+    exact Or.inl ⟨_, ⟨N, hN, rfl⟩, h0.trans (h1.trans h3)⟩
+  · refine Or.inr ?_
+    obtain ⟨T, hT, h3⟩ : ∃ T, r.result v s = some T ∧ M.block ≤ T := by
+      rcases hM with ⟨-, hM, h4⟩ | ⟨-, -, -, hM⟩
+      · exact hM.2 s le_rfl (by omega)
+      · exact hM.1.1.1
+    exact ⟨v, T, hT, h0.trans (h1.trans h3)⟩
+
+/-- **In a good slot nothing binds a member beyond the block of a sole honest proposer.** -/
+theorem member_low {s p Q a} (hg : (outcome (lev slot rank k c committee f K r W) r W).GoodFrom 0 (s + 1)) (hl : (outcome (lev slot rank k c committee f K r W) r W).onlyLeader s p Q) (hQ : Q.block = ⟨a, .open⟩) :
+    ∀ v S, ∀ X ∈ memberLocks k c committee (lim f K) (lev slot rank k c committee f K r W).ballot r v (s + 1) S, X ≤ ⟨a, .open⟩ := by
+  intro v S X hX
+  have h := R.chain
+  obtain ⟨-, rest, -⟩ := holds_each (lev slot rank k c committee f K r W).toCount (fun _ => (Today.locks (ncards V) committee k c).within (lim f K)) (lev slot rank k c committee f K r W).ballot r k (fun _ _ => True) (fun _ _ _ => trivial)
+    h.tree (fun _ => (locks_ok (f := f) (K := K)).1) fun _ => (locks_ok (f := f) (K := K)).2.1
+  have good : ∀ i < s + 1, r.Good (lev slot rank k c committee f K r W).toCount i := fun i hi => hg i (Nat.zero_le _) (by omega)
+  have foll : ∀ t ≤ s + 1, r.LocksFollowed (lev slot rank k c committee f K r W) t := fun t ht u t' ht' X hX =>
+    (facts R).bind h rest (fun i hi => hg i (Nat.zero_le _) (by omega)) ht' X (Or.inl hX)
+  obtain ⟨x, hx⟩ := (counted R).someone _ (hg (s + 1) (Nat.zero_le _) le_rfl).toOnTime
+  refine le_trans (?_ : X ≤ r.vote (s + 1) x) ((exact_vote R (hg s (Nat.zero_le _) (by omega)) (foll s (by omega)) hl x hx).trans hQ).le
+  rcases member_from hX with ⟨Y, hY, h1⟩ | h1
+  · exact h1.trans (foll (s + 1) le_rfl v s (Nat.le_succ s) Y hY x hx)
+  · exact (facts R).follow h rest (s + 1) good s (Nat.lt_succ_self s) h1 x hx
 
 /-- What all vote for in the slot of a sole honest proposer. -/
 theorem agreed {s p Q a} (hg : (outcome (lev slot rank k c committee f K r W) r W).GoodFrom 0 (s + 1)) (hl : (outcome (lev slot rank k c committee f K r W) r W).onlyLeader s p Q) (hQ : Q.block = ⟨a, .open⟩) :

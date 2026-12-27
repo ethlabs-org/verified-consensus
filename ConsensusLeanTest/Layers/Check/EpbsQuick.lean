@@ -108,6 +108,56 @@ theorem start (few : Today.FewOthers committee r) : Given k c committee (way slo
       ∀ v s t, t ≤ 4 * s + 2 → ∀ b ∈ r.has v t, ∀ h T, f.final b = some (h, T) → T = ⊥ ∨ ∃ u, ∃ i < s, ∃ X ∈ (wid slot rank k c committee f K r W q).holds r u i, T ≤ X :=
   given_of (way := way slot rank f K r W) (committee := committee) (dom := TodayEpbs.domain r) (k := k) (c := c) (q := q) (K := K) (f := f) R.chain.chain R.quick R.timed R.chain.finality R.chain.tied R.chain.enough (dom_ok (core R)) (lo := 0) (fun s => (Nat.zero_le _).trans_lt (few s)) fun s _ => few s
 
+omit R in
+/-- What binds a member of slot `s + 1` rests on a lock that it held before the vote of this slot, on its result of slot `s`, or on a block that it confirmed early in slot `s + 1`. -/
+theorem member_from {v s S X} (hX : X ∈ memberLocks k c committee (TodayEpbs.lim f K) (lev slot rank k c committee f K r W q).ballot r q v (s + 1) S) :
+    (∃ Y ∈ (wid slot rank k c committee f K r W q).holds r v s, X ≤ Y) ∨ r.Found s X ∨ Quickly q (s + 1) X := by
+  classical
+  obtain ⟨L, ⟨hL, hl⟩, rfl⟩ := hX
+  obtain ⟨k1, k2, k3⟩ := kept_from (b := (lev slot rank k c committee f K r W q).ballot) (k := k) (c := c) (committee := committee) (Φ := TodayEpbs.lim f K) (q := q) (r := r) (v := v) (s := s)
+  have low := (Today.today_lowers (k := k) (c := c) (committee := committee) (Φ := TodayEpbs.lim f K)).1 v (s + 1) S
+  rcases hL with (hL | hL) | hL
+  · obtain ⟨M, hM, rfl⟩ := hL
+    have h0 := (low M).1
+    have hl : s + 1 ≤ M.last := (low M).2 ▸ hl
+    rcases hM with (hM | hM) | hM
+    · obtain ⟨N, hN, h1, -⟩ := k1 M hM
+      obtain ⟨N', hN', h2, -⟩ := count_older N hN
+      exact Or.inl ⟨_, way_stock_holds (Or.inl hN'), h0.trans (h1.trans h2)⟩
+    · obtain ⟨N, hN, h1, -⟩ := k2 M hM
+      obtain ⟨N', hN', h2, -⟩ := count_recent N hN
+      exact Or.inl ⟨_, way_stock_holds (Or.inr hN'), h0.trans (h1.trans h2)⟩
+    · obtain ⟨_, ⟨⟨N, hN, rfl⟩, -⟩, h1, h2⟩ := store_from hM
+      have h3 : N.block ∈ {Y | ∃ T, r.result v s = some T ∧ Y ≤ T} := by
+        have h2 : M.last = N.last := h2
+        rcases hN with ⟨-, hN, h4⟩ | ⟨-, -, -, hN⟩
+        · exact hN.2 s le_rfl (by omega)
+        · exact hN.1.1.1
+      obtain ⟨T, hT, h3⟩ := h3
+      exact Or.inr (Or.inl ⟨v, T, hT, h0.trans (h1.trans ((highestUpTo_le _ _).trans h3))⟩)
+  · obtain ⟨M, hM, h0, -⟩ := store_from hL
+    obtain ⟨N, hN, h1, -⟩ := k3 M hM
+    obtain ⟨w, hw, h2, -⟩ := count_new N hN
+    exact Or.inr (Or.inr ⟨v, w, hw, h0.trans (h1.trans h2)⟩)
+  · obtain ⟨M, hM, -⟩ := store_from hL
+    exact hM.elim
+
+/-- **In a good slot nothing binds a member beyond the block of a sole honest proposer.** -/
+theorem member_low (few : Today.FewOthers committee r) {s p Q a} (hg : (heeding (q.outcome (lev slot rank k c committee f K r W q) r) r W).GoodFrom 0 (s + 1)) (hl : (heeding (q.outcome (lev slot rank k c committee f K r W q) r) r W).onlyLeader s p Q) (hQ : Q.block = ⟨a, .open⟩) :
+    ∀ v S, ∀ X ∈ memberLocks k c committee (TodayEpbs.lim f K) (lev slot rank k c committee f K r W q).ballot r q v (s + 1) S, X ≤ ⟨a, .open⟩ := by
+  intro v S X hX
+  have := works R
+  have G := (start R few).1
+  have good : ∀ i ≤ s + 1, (q.outcome (wid slot rank k c committee f K r W q) r).good i := fun i hi => hg i (Nat.zero_le i) hi
+  have T₀ := G.slot (s := s) fun i hi => good i (by omega)
+  have T := G.slot good
+  have all : ∀ w ∈ r.voters (s + 1), r.vote (s + 1) w = ⟨a, .open⟩ := fun w hw => ((works R).leader s T₀.asRound p Q hl w hw).trans hQ
+  have below : ∀ {X}, Carried (wid slot rank k c committee f K r W q) q r (s + 1) X → X ≤ ⟨a, .open⟩ := fun hX => have ⟨x, hx, h1⟩ := T.behind hX; h1.trans (all x hx).le
+  rcases member_from hX with ⟨Y, hY, h1⟩ | h1 | h1
+  · exact h1.trans (below (T.holds_carried (Nat.le_succ s) hY))
+  · exact below (Or.inl (T.before s (Nat.lt_succ_self s) X (Or.inl h1)))
+  · exact below (Or.inr h1)
+
 /-- What all vote for in the slot of a sole honest proposer. -/
 theorem agreed (few : Today.FewOthers committee r) {s p Q a} (hg : (heeding (q.outcome (lev slot rank k c committee f K r W q) r) r W).GoodFrom 0 (s + 1)) (hl : (heeding (q.outcome (lev slot rank k c committee f K r W q) r) r W).onlyLeader s p Q) (hQ : Q.block = ⟨a, .open⟩) :
     Agreed slot rank f K r W (lev slot rank k c committee f K r W q).binds (s + 1) a := by
@@ -166,9 +216,9 @@ theorem claimed (V B : Type) [Finite V] [PartialOrder B] [OrderBot B] (onPayload
 
 /-- **And those of the payload committee.** -/
 theorem memberClaimed (V B : Type) [Finite V] [PartialOrder B] [OrderBot B] (onPayload : B → Prop) (k c : Nat) : MemberClaims V B onPayload k c :=
-  fun _ _ _ _ _ _ _ _ _ _ _ R few hM => ⟨fun s _ _ _ hg hl hQ => (agreed R few hg hl hQ).tells (core R) rfl hM (Nat.succ_pos s),
+  fun _ _ _ _ _ _ _ _ _ _ _ R few hM => ⟨fun s _ _ _ hg hl hQ => (agreed R few hg hl hQ).tells (core R) (member_low R few hg hl hQ) hM (Nat.succ_pos s),
     fun s p Q p' Q' a hg hl hl' hQ hW hhas => payloadIn R few s p Q p' Q' a hg hl hl' hQ
-      ((agreed R few (fun i a b => hg i a (by omega)) hl hQ).ready (core R) rfl hM (Nat.succ_pos s) (R.chain.chain.proposes (s + 1) p' Q' (hl'.1.1 ▸ rfl)).1 hW hhas)⟩
+      ((agreed R few (fun i a b => hg i a (by omega)) hl hQ).ready (core R) (member_low R few (fun i a b => hg i a (by omega)) hl hQ) hM (Nat.succ_pos s) (R.chain.chain.proposes (s + 1) p' Q' (hl'.1.1 ▸ rfl)).1 hW hhas)⟩
 
 end Consensus.Layers.TodayEpbsQuick
 end

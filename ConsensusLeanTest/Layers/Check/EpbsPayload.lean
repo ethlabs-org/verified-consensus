@@ -96,14 +96,14 @@ theorem Agreed.payload {p Q} (hl : r.OnlyLeader s p Q) (hready : ready r W p s (
       omega
 
 /-- **A member finds the block.** -/
-theorem Agreed.member {v} (hv : v ∈ r.up s 2) {H} (hH : Finds slot rank (lim f K) r W (On slot rank f K r W binds vetoes holds) v s H) : H = ⟨a, .open⟩ := by
+theorem Agreed.member {locks : V → Nat → Look V (Place onPayload) → Set (Place onPayload)} {v} (hl : ∀ S, ∀ X ∈ locks v s S, X ≤ ⟨a, .open⟩) (hv : v ∈ r.up s 2) {H} (hH : Finds slot rank (lim f K) r W locks v s H) : H = ⟨a, .open⟩ := by
   have h := R.chain
   have hm := A.majority R hv le_rfl (by omega)
   have hstop := A.stop R hv le_rfl (by omega)
   have fin : ∀ D ∈ (lim f K v (4 * s + 2)).cross, ({Y | Y ≤ D} : Set (Place onPayload)).Finite := fun D hD =>
     (R.tied.knows.finite v _).subset fun Y hY => R.tied.knows.below v _ D (cross_has R hD) Y hY
   obtain ⟨X, hX, h1, h2⟩ := hH
-  have hXa : X ≤ ⟨a, .open⟩ := hX.1.elim (fun e => e ▸ hstop.2.1) (A.low v _ (Nat.add_le_add_left (by omega) _) X)
+  have hXa : X ≤ ⟨a, .open⟩ := hX.1.elim (fun e => e ▸ hstop.2.1) (hl _ X)
   have hR : (lim f K v (4 * s + 2)).root ≤ X := hX.2 (Or.inl rfl)
   obtain ⟨-, walk⟩ := passes_more look_sub (tree_of h.tree) R.placed.later (look_fits R) _ (fun _ h => Or.inl h) le_rfl (fun D hp hm => weighs_side look_sub (tree_of h.tree) R.placed.later (look_fits R) hp hm)
     fin hXa hm (fun D h3 h4 => ⟨hR.trans h3.le, _, hstop, h4⟩) h1 h2
@@ -115,22 +115,22 @@ theorem Agreed.member {v} (hv : v ∈ r.up s 2) {H} (hH : Finds slot rank (lim f
     exact absurd this (lt_irrefl _)
 
 /-- So members vote on this block. -/
-theorem Agreed.tells {P : Parts V (Place onPayload)} (hP : P.binds = binds) (hM : Reports slot rank (lim f K) r W P M) (h0 : 0 < s) : ∀ v ∈ M.honest s, (M.tells s v).1 = a ∧ ((M.tells s v).2 = true ↔ ⟨a, .paid⟩ ∈ r.has v (4 * s + 2)) := by
+theorem Agreed.tells {locks : V → Nat → Look V (Place onPayload) → Set (Place onPayload)} (hl : ∀ v S, ∀ X ∈ locks v s S, X ≤ ⟨a, .open⟩) (hM : Reports slot rank (lim f K) r W locks M) (h0 : 0 < s) : ∀ v ∈ M.honest s, (M.tells s v).1 = a ∧ ((M.tells s v).2 = true ↔ ⟨a, .paid⟩ ∈ r.has v (4 * s + 2)) := by
   obtain ⟨n, rfl⟩ : ∃ n, s = n + 1 := ⟨s - 1, by omega⟩
   intro v hv
   obtain ⟨H, hH, h1, h2⟩ := hM.votes n v hv
-  obtain rfl := A.member R (hM.awake n hv).2 (by unfold Finds at hH ⊢; rw [hP] at hH; exact hH)
+  obtain rfl := A.member R (hl v) (hM.awake n hv).2 hH
   exact ⟨h1, h2⟩
 
 /-- **The next proposer is ready for a payload that its committee saw in time.** -/
-theorem Agreed.ready {P : Parts V (Place onPayload)} (hP : P.binds = binds) (hM : Reports slot rank (lim f K) r W P M) (h0 : 0 < s) {p} (hp : p ∈ r.up s 4) (hW : Works r W M s)
+theorem Agreed.ready {locks : V → Nat → Look V (Place onPayload) → Set (Place onPayload)} (hl : ∀ v S, ∀ X ∈ locks v s S, X ≤ ⟨a, .open⟩) (hM : Reports slot rank (lim f K) r W locks M) (h0 : 0 < s) {p} (hp : p ∈ r.up s 4) (hW : Works r W M s)
     (hhas : ∀ v ∈ M.honest s, ⟨a, .paid⟩ ∈ r.has v (4 * s + 2)) : TodayEpbs.ready r W p s (4 * s + 4) a := by
   have h := R.chain
   have hawake : ∀ x ∈ M.honest s, x ∈ r.up s 2 := fun x hx => by
     obtain ⟨n, rfl⟩ : ∃ n, s = n + 1 := ⟨s - 1, by omega⟩
     exact (hM.awake n hx).2
   have told : ∀ x ∈ M.honest s, M.tells s x = (a, true) := fun x hx =>
-    have ⟨h1, h2⟩ := A.tells R hP hM h0 x hx
+    have ⟨h1, h2⟩ := A.tells R hl hM h0 x hx
     Prod.ext h1 (h2.2 (hhas x hx))
   obtain ⟨x, hx⟩ : (M.honest s).Nonempty := Set.nonempty_of_ncard_ne_zero (Nat.ne_of_gt ((Nat.zero_le _).trans_lt hW.1))
   have hroot : (lim f K p (4 * s + 3)).root ≤ ⟨a, .paid⟩ := (A.roots p _ (by omega)).trans (open_le.2 le_rfl)

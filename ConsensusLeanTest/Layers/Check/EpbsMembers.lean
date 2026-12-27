@@ -21,12 +21,12 @@ section
 variable (R : Runs k c committee slot rank r W f justified K honest)
 include R
 
-theorem membersAgree (hM : Reports slot rank (lim f K) r W (lev slot rank k c committee f K r W) M) : MembersAgree (outcome (lev slot rank k c committee f K r W) r W) r M :=
-  fun s _ _ _ hg hl hQ => (agreed R hg hl hQ).tells R rfl hM (Nat.succ_pos s)
+theorem membersAgree (hM : Reports slot rank (lim f K) r W (memberLocks k c committee (lim f K) (lev slot rank k c committee f K r W).ballot r) M) : MembersAgree (outcome (lev slot rank k c committee f K r W) r W) r M :=
+  fun s _ _ _ hg hl hQ => (agreed R hg hl hQ).tells R (member_low R hg hl hQ) hM (Nat.succ_pos s)
 
-theorem timelyIn (hM : Reports slot rank (lim f K) r W (lev slot rank k c committee f K r W) M) : TimelyIn (lev slot rank k c committee f K r W) r W M :=
+theorem timelyIn (hM : Reports slot rank (lim f K) r W (memberLocks k c committee (lim f K) (lev slot rank k c committee f K r W).ballot r) M) : TimelyIn (lev slot rank k c committee f K r W) r W M :=
   fun s p Q p' Q' a hg hl hl' hQ hW hhas => payloadIn R s p Q p' Q' a hg hl hl' hQ
-    ((agreed R (fun i a b => hg i a (by omega)) hl hQ).ready R rfl hM (Nat.succ_pos s) (R.chain.proposes (s + 1) p' Q' (hl'.1.1 ▸ rfl)).1 hW hhas)
+    ((agreed R (fun i a b => hg i a (by omega)) hl hQ).ready R (member_low R (fun i a b => hg i a (by omega)) hl hQ) hM (Nat.succ_pos s) (R.chain.proposes (s + 1) p' Q' (hl'.1.1 ▸ rfl)).1 hW hhas)
 
 end
 

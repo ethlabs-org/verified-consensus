@@ -40,7 +40,9 @@ def EngineRuns : Prop := ∀ c W η : Time, Clean r → 4 * r.1.ΔAC ≤ W → (
       (quick r)
     TodayEpbsQuick.Runs ep.k ep.c (committee r c W η) slot Name.root R (mail r) (record r) justified
         (knows r) (honest r) (quick r) ∧
-      Reports slot Name.root Φ R (mail r) G (members r c W η) ∧
+      Reports slot Name.root Φ R (mail r)
+          (TodayEpbsQuick.memberLocks ep.k ep.c (committee r c W η) Φ G.ballot R (quick r))
+          (members r c W η) ∧
         ∀ s, (params r).committeeSize = (committee r c W η s).ncard
 
 end Consensus.Layers.Slots.EpbsRun

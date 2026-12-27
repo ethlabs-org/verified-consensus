@@ -124,17 +124,18 @@ theorem proposer_head (M : Moment sp name slot who A Φ t l S D place (m + 1) m 
     omega
 
 /-- **A member of the payload committee has one head here, and it is that of today's node.** -/
-theorem member_head (r : Run V (Place onPayload)) (P : Mail V B) (G : Parts V (Place onPayload))
+theorem member_head (r : Run V (Place onPayload)) (P : Mail V B)
+    (locksOf : V → Nat → Look V (Place onPayload) → Set (Place onPayload))
     (Ψ : V → Nat → Limits (Place onPayload)) {v : V}
     (M : Moment sp name slot who A Φ t (Ψ v (4 * k + 2)) (r.look v k 2 (4 * k + 2)) D place k k
-      (G.binds r v k (r.look v k 2 (4 * k + 2))) X)
+      (locksOf v k (r.look v k 2 (4 * k + 2))) X)
     (hD : D = A.headView Φ k ⊤)
     (bnd : ∀ c, ∀ C ∈ Φ.tree, C.root = name c → C.slot + 1 = k →
       (boundAt slot r P v k (4 * k + 2) c ↔ AC.fullBound sp A Φ k C))
     (mail : SameMail name who Φ A.ptc (k - 1) (Goldilocks.AC.freeze sp k) (P v (k - 1) 3)
       (P v (k - 1) 6) cast) :
     ∃ H, node name H = (AC.walk sp A Φ t false true).2.1 ∧ ∀ Y,
-      Finds slot name Ψ r P G v k Y ↔ Y = H := by
+      Finds slot name Ψ r P locksOf v k Y ↔ Y = H := by
   classical
   subst hD
   have e : (AC.walk sp A Φ t false true).2.1 = headWalk Φ (node name X) k

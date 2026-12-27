@@ -186,7 +186,7 @@ theorem late_fair : late.Fair where
   others _ := ∅
   tells s _ := (seen s, false)
 
-theorem late_reports : Reports id id (lim record late.K) late.run late.mail late.G lateMembers where
+theorem late_reports : Reports id id (lim record late.K) late.run late.mail (memberLocks 2 2 com (lim record late.K) late.G.ballot late.run) lateMembers where
   awake _ _ h := ⟨h, h⟩
   votes s v _ := by
     refine ⟨if s = 0 then top 1 else ⟨0, .missed⟩, ?_, ?_, ?_⟩

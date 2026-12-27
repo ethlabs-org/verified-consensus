@@ -58,6 +58,19 @@ structure Runs (k c : Nat) (committee : Nat → Set V) (slot rank : B → Nat)
   fits : ∀ v s, ∀ w ∈ q.all v s, ∀ x X, (x, X) ∈ w.votes.all →
     (∃ u t, X ∈ r.has u t) → X.Fits slot s
 
+/-- **What binds a member of the payload committee** of slot `s + 1`: as in `TodayEpbs.memberLocks`,
+the locks that a node has right after its count of slot `s` and that last through its slot, moved
+with the votes that it uses. Its optimistic locks of slot `s + 1` are among them. -/
+noncomputable def memberLocks (k c : Nat) (committee : Nat → Set V)
+    (Φ : V → Nat → Limits (Place onPayload)) (b : Ballot V (Place onPayload))
+    (r : Run V (Place onPayload)) (q : Quick V (Place onPayload)) :
+    V → (slot : Nat) → Look V (Place onPayload) → Set (Place onPayload)
+  | _, 0, _ => ∅
+  | v, s + 1, S =>
+    let Λ := Today.locks (fun _ A => A.ncard) committee k c
+    let T := q.counted Λ Φ (addsUp k c) b r v s (q.stock Λ Φ (addsUp k c) b r v s)
+    Lock.block '' {L ∈ (T.voted Λ Φ v (s + 1) S).all | s + 1 ≤ L.last}
+
 /-! ## The claims -/
 
 /-- **What is claimed**, if the others are fewer than half of the committee in every slot: all that
@@ -87,7 +100,8 @@ def MemberClaims (V B : Type) [PartialOrder B] [OrderBot B] (onPayload : B → P
       let G := protocol slot rank k c committee Φ r P q
       let o := heeding (q.outcome G r) r P
       Runs k c committee slot rank r P f justified K honest q → Today.FewOthers committee r →
-        Reports slot rank Φ r P G M → MembersAgree o r M ∧ TimelyIn G r P M (o := o)
+        Reports slot rank Φ r P (memberLocks k c committee Φ G.ballot r q) M →
+          MembersAgree o r M ∧ TimelyIn G r P M (o := o)
 
 /-- **A payload can be seen early.** There is a run in which every slot is good, and in some slot
 `s + 1` all nodes confirm the payload of the block `a` of slot `s` early. No count did so before. -/

@@ -248,7 +248,8 @@ theorem confirms (v) (hv : v ∈ half) (s) : p.run.Confirms p.G v s (p.pick s) :
 /-- **The head of a member.** It passes the place that all vote for, and goes on to `H`. -/
 theorem finds {v s} {H : Pl} (more : ∀ X, let g := entering id (s + 1) (settling id id (s + 1) (Weighs id id p.run p.mail v (s + 1) (full (p.votes (s + 1)) (4 * (s + 1) + 2))) (lim record p.K v (4 * (s + 1) + 2)).cross (lim record p.K v (4 * (s + 1) + 2)).stop (s + 1) (full (p.votes (s + 1)) (4 * (s + 1) + 2)))
       ReflTransGen g.Step X (p.pick (s + 1)) → ReflTransGen g.Step X H ∧ g.children H = ∅) :
-    Finds id id (lim record p.K) p.run p.mail p.G v (s + 1) H := by
+    Finds id id (lim record p.K) p.run p.mail (memberLocks 2 2 com (lim record p.K) p.G.ballot p.run) v (s + 1) H := by
+  classical
   unfold Finds
   rw [look_eq F v (s + 1) 2 _ (by omega)]
   set S := full (p.votes (s + 1)) (4 * (s + 1) + 2)
@@ -256,10 +257,13 @@ theorem finds {v s} {H : Pl} (more : ∀ X, let g := entering id (s + 1) (settli
   have here : p.pick (s + 1) ∈ (lim record p.K v (4 * (s + 1) + 2)).stop := stop_eq v _ ▸ has_pick F (by omega)
   have crs : ∀ {Y : Pl}, Y ≤ p.pick (s + 1) → Y ∈ (lim record p.K v (4 * (s + 1) + 2)).cross := fun hY => ⟨bot_le, _, here, hY⟩
   have fin : ∀ D ∈ (lim record p.K v (4 * (s + 1) + 2)).cross, ({Y | Y ≤ D} : Set Pl).Finite := fun D hD => (finite F _).subset fun Y hY => F.below D (cross_in F hD) Y hY
-  have low : ∀ X ∈ insert (lim record p.K v (4 * (s + 1) + 2)).root (p.G.binds p.run v (s + 1) S), X ≤ p.pick (s + 1) := by
+  have low : ∀ X ∈ insert (lim record p.K v (4 * (s + 1) + 2)).root (memberLocks 2 2 com (lim record p.K) p.G.ballot p.run v (s + 1) S), X ≤ p.pick (s + 1) := by
     rintro X (rfl | hX)
     · exact bot_le
-    · exact locks_low F (Or.inr (Or.inl ⟨_, hX⟩))
+    · rcases member_from hX with ⟨Y, hY, h1⟩ | ⟨u, Y, hY, h1⟩
+      · exact h1.trans ((locks_low F (Or.inl hY)).trans (pick_mono F (Nat.le_succ s)))
+      · obtain rfl : p.pick s = Y := by change (if u ∈ half then some (p.pick s) else none) = some Y at hY; split at hY; exacts [Option.some.inj hY, by cases hY]
+        exact h1.trans (pick_mono F (Nat.le_succ s))
   obtain ⟨X, hX⟩ := greatest ((((finite F (4 * (s + 1) + 1)).subset fun Y (hY : Y ≤ p.pick (s + 1)) => F.below _ (has_pick F le_rfl) Y hY)).subset low) ⟨_, Or.inl rfl⟩ fun X hX Y hY => ptree X Y _ (low X hX) (low Y hY)
   have lin : Chain.Tree Nat := fun a b _ _ _ => le_total a b
   obtain ⟨H', h1, h2⟩ := ends (g := entering id (s + 1) (settling id id (s + 1) (Weighs id id p.run p.mail v (s + 1) S) (lim record p.K v (4 * (s + 1) + 2)).cross (lim record p.K v (4 * (s + 1) + 2)).stop (s + 1) S))

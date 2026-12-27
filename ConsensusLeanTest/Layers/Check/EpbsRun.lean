@@ -408,7 +408,8 @@ theorem not_said {v s} (h : Came s) : ¬ Says False (split v s 3) (split v s 5) 
   tells s _ := (s, decide (Came s))
 
 /-- The head of a member is the block of its slot. -/
-theorem finds (F : Fair A W) (v s) : Finds id id (lim record K) (run A) W (P A W) v (s + 1) (top (s + 1)) := by
+theorem finds (F : Fair A W) (v s) : Finds id id (lim record K) (run A) W (memberLocks 2 2 com (lim record K) (P A W).ballot (run A)) v (s + 1) (top (s + 1)) := by
+  classical
   unfold Finds
   rw [look_eq v (s + 1) 2 _ (by omega)]
   set S := full (votes A (s + 1)) (4 * (s + 1) + 2)
@@ -417,10 +418,13 @@ theorem finds (F : Fair A W) (v s) : Finds id id (lim record K) (run A) W (P A W
   have crs : ∀ {Y : Pl}, Y ≤ top (s + 1) → Y ∈ (lim record K v (4 * (s + 1) + 2)).cross := fun hY => ⟨bot_le, _, here, hY⟩
   have crs' : ∀ {Y : Pl}, Y ∈ (lim record K v (4 * (s + 1) + 2)).cross → Y ∈ Has (4 * (s + 1) + 2) := fun ⟨_, Z, hZ, hY⟩ => has_below Z hZ.1 _ hY
   have fin : ∀ D ∈ (lim record K v (4 * (s + 1) + 2)).cross, ({Y | Y ≤ D} : Set Pl).Finite := fun D hD => (has_finite _).subset fun Y hY => has_below D (crs' hD) Y hY
-  have low : ∀ X ∈ insert (lim record K v (4 * (s + 1) + 2)).root ((P A W).binds (run A) v (s + 1) S), X ≤ top (s + 1) := by
+  have low : ∀ X ∈ insert (lim record K v (4 * (s + 1) + 2)).root (memberLocks 2 2 com (lim record K) (P A W).ballot (run A) v (s + 1) S), X ≤ top (s + 1) := by
     rintro X (rfl | hX)
     · exact bot_le
-    · exact locks_low (W := W) (Or.inr (Or.inl ⟨_, hX⟩))
+    · rcases member_from hX with ⟨Y, hY, h1⟩ | ⟨u, Y, hY, h1⟩
+      · exact h1.trans ((locks_low (W := W) (Or.inl hY)).trans (top_mono (Nat.le_succ s)))
+      · obtain rfl : top s = Y := by change (if u ∈ A then some (top s) else none) = some Y at hY; split at hY; exacts [Option.some.inj hY, by cases hY]
+        exact h1.trans (top_mono (Nat.le_succ s))
   obtain ⟨X, hX⟩ := greatest ((((has_finite (4 * (s + 1) + 1)).subset fun Y (hY : Y ≤ top (s + 1)) => has_below _ (has_top (by omega)) Y hY)).subset low) ⟨_, Or.inl rfl⟩ fun X hX Y hY => ptree X Y _ (low X hX) (low Y hY)
   have lin : Chain.Tree Nat := fun a b _ _ _ => le_total a b
   obtain ⟨H, h1, h2⟩ := ends (g := entering id (s + 1) (settling id id (s + 1) (Weighs id id (run A) W v (s + 1) S) (lim record K v (4 * (s + 1) + 2)).cross (lim record K v (4 * (s + 1) + 2)).stop (s + 1) S))
@@ -432,7 +436,7 @@ theorem finds (F : Fair A W) (v s) : Finds id id (lim record K) (run A) W (P A W
   rw [show D.block = s + 1 from hb] at h4
   exact absurd h4 (lt_irrefl _)
 
-theorem reports : Reports id id (lim record K) (run half) split (P half split) members where
+theorem reports : Reports id id (lim record K) (run half) split (memberLocks 2 2 com (lim record K) (P half split).ballot (run half)) members where
   awake _ _ h := ⟨h, h⟩
   votes s v _ := by
     refine ⟨top (s + 1), finds fair_split v s, rfl, ?_⟩

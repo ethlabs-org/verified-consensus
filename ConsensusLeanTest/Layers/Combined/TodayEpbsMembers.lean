@@ -18,6 +18,10 @@ in**, and no longer because the committee is assumed to say so.
   many, which is so without votes, the committee of the slot before decides (`Weighs`).
 * **What it says**: whether it has the payload of this block now.
 
+**Its locks** are those that it has right after the count (`memberLocks`). A lock binds through its
+last slot, and a member acts in the slot after the one that it has counted. So a lock whose last
+slot this is still binds the member. It binds no vote any more, since that of this slot is cast.
+
 **Why members agree on the block.** They look at votes that have just been cast. If a slot has a
 sole honest proposer, all voters voted for its block, and in a good slot these votes are there after
 2 delays. So nothing is asked of what members knew before.
@@ -38,6 +42,26 @@ structure Members (V B : Type) where
   others : Nat → Set V
   /-- The vote of an honest member: a block, and whether its payload came. -/
   tells : Nat → V → B × Bool
+
+/-! ## The locks of a member -/
+
+/-- **The locks of a node right after it has counted slot `s`**, those that still bind in slot
+`s + 1`. `Locks.held` keeps only those that bind a later vote. -/
+noncomputable def afterCount {A : Type} (Λ : Locks V A) (v : V) (D : Diary V A) (s : Nat) :
+    Set (Lock A) :=
+  let H := Λ.next v D s (Λ.held v D s)
+  {L ∈ Λ.stored v D s (H ∪ Λ.writes s (fun i _ => D.notes i) (Λ.trims v s '' H)) | s + 1 ≤ L.last}
+
+/-- **What binds a member** of slot `s + 1` that uses these votes of its slot: they move its locks,
+as with a vote. `b` says what nodes do with proposals. -/
+noncomputable def memberLocks (k c : Nat) (committee : Nat → Set V)
+    (Φ : V → Nat → Limits (Place onPayload)) (b : Ballot V (Place onPayload))
+    (r : Run V (Place onPayload)) :
+    V → (slot : Nat) → Look V (Place onPayload) → Set (Place onPayload)
+  | _, 0, _ => ∅
+  | v, s + 1, S =>
+    let Λ := (Today.locks (fun _ A => A.ncard) committee k c).within Φ
+    Lock.block '' Λ.moved v (s + 1) S (afterCount Λ v (r.diary b v) s)
 
 section Rules
 
@@ -65,19 +89,22 @@ def entering (s : Nat) (g : Guide (Place onPayload)) : Guide (Place onPayload) :
   { g with counts := fun D => g.counts D ∨ slot D.block = s ∧ D.payload = .open }
 
 /-- **The head of a member** 2 delays after the start of slot `s`. The walk starts at its highest
-lock, as for a vote. `G` is the protocol of the chain. -/
-def Finds (G : Parts V (Place onPayload)) (v : V) (s : Nat) (H : Place onPayload) : Prop :=
+lock, as for a vote. `locks` are those of members. -/
+def Finds (locks : V → Nat → Look V (Place onPayload) → Set (Place onPayload)) (v : V) (s : Nat)
+    (H : Place onPayload) : Prop :=
   let S := r.look v s 2 (4 * s + 2)
   let L := Φ v (4 * s + 2)
   (entering slot s (settling slot rank s (Weighs slot rank r P v s S) L.cross L.stop s S)).IsEnd
-    (insert L.root (G.binds r v s S)) H
+    (insert L.root (locks v s S)) H
 
 /-- **The rules of the payload committee**, from slot 1 on. `P v s d` are its votes of slot `s` that
 `v` has after `d` delays. -/
-structure Reports (G : Parts V (Place onPayload)) (M : Members V B) : Prop where
+structure Reports
+    (locks : V → Nat → Look V (Place onPayload) → Set (Place onPayload)) (M : Members V B) :
+    Prop where
   /-- An honest member has counted the slot before. -/
   awake : ∀ s, M.honest (s + 1) ⊆ r.awake s ∩ r.up (s + 1) 2
-  votes : ∀ s, ∀ v ∈ M.honest (s + 1), ∃ H, Finds slot rank Φ r P G v (s + 1) H ∧
+  votes : ∀ s, ∀ v ∈ M.honest (s + 1), ∃ H, Finds slot rank Φ r P locks v (s + 1) H ∧
     (M.tells (s + 1) v).1 = H.block ∧
       ((M.tells (s + 1) v).2 = true ↔ ⟨H.block, .paid⟩ ∈ r.has v (4 * (s + 1) + 2))
   /-- Only members vote, and an honest one votes once. -/
@@ -124,7 +151,8 @@ def MemberClaims (V B : Type) [PartialOrder B] [OrderBot B] (onPayload : B → P
     (K : V → Nat → Known (Place onPayload)) (honest : Set V) (M : Members V B),
       let Φ := fun v t => (K v t).limits f
       let G := protocol slot rank k c committee Φ r P
-      Runs k c committee slot rank r P f justified K honest → Reports slot rank Φ r P G M →
+      Runs k c committee slot rank r P f justified K honest →
+        Reports slot rank Φ r P (memberLocks k c committee Φ G.ballot r) M →
         MembersAgree (outcome G r P) r M ∧ TimelyIn G r P M
 
 /-- **The rule for late votes and for members that vote twice decides.** There is a run in which
@@ -143,7 +171,8 @@ def RuleActs : Prop := ∃ (V B : Type) (_ : Finite V) (_ : PartialOrder B) (_ :
     let Φ := fun v t => (K v t).limits f
     let G := protocol slot rank 2 2 committee Φ r P
     let o := outcome G r P
-    Runs 2 2 committee slot rank r P f justified K honest ∧ Reports slot rank Φ r P G M ∧
+    Runs 2 2 committee slot rank r P f justified K honest ∧
+    Reports slot rank Φ r P (memberLocks 2 2 committee Φ G.ballot r) M ∧
     (∀ s, o.good s ∧ ∃ p Q, o.onlyLeader s p Q) ∧ ∃ s p Q a, ∃ w ∈ r.voters (s + 1),
       o.onlyLeader s p Q ∧ slot a = s ∧ Q.parent = ⟨a, .paid⟩ ∧
       (∃ x ∈ votedTwice (P w s 5), x ∉ votedTwice (P w s 3)) ∧
@@ -161,7 +190,8 @@ def LateSeen : Prop := ∃ (V B : Type) (_ : Finite V) (_ : PartialOrder B) (_ :
   (K : V → Nat → Known (Place onPayload)) (honest : Set V) (M : Members V B),
     let Φ := fun v t => (K v t).limits f
     let G := protocol slot rank 2 2 committee Φ r P
-    Runs 2 2 committee slot rank r P f justified K honest ∧ Reports slot rank Φ r P G M ∧
+    Runs 2 2 committee slot rank r P f justified K honest ∧
+    Reports slot rank Φ r P (memberLocks 2 2 committee Φ G.ballot r) M ∧
     (∀ s, (outcome G r P).good s) ∧ ∃ s b, slot b = s ∧ (r.voters s).Nonempty ∧
       (∀ v ∈ r.voters s, ⟨b, .open⟩ ∉ r.has v (4 * s + 1) ∧ r.vote s v < ⟨b, .open⟩) ∧
       (M.honest s).Nonempty ∧ ∀ v ∈ M.honest s, (M.tells s v).1 = b
