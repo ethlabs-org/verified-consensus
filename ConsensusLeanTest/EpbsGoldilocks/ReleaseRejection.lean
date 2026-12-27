@@ -114,7 +114,7 @@ theorem no_release_46_44_10 :
 signing it and 16 PTC keys voting NO on it. The release and payment counts are met, every node
 takes EMPTY at slot 2, and the slot-2 carrier `C` (root 2) with the 100 signatures as payment
 evidence charges the builder once on the canonical chain `(B, EMPTY), (C, PENDING)`. -/
-theorem empty_without_fast_hop (Φ : Frame 100) (anchor : Node) (heads : Declaration 100 Node)
+theorem empty_without_fast_hop (Φ : Frame 100)
     (viable : Node → Prop) (signed : Envelope 100 → Prop) (digest : Nat → Nat)
     (hEmpty : viable ⟨1, .empty⟩)
     (opening : Fin 100 → Int) :
@@ -128,7 +128,7 @@ theorem empty_without_fast_hop (Φ : Frame 100) (anchor : Node) (heads : Declara
       [(B, .empty), (C, .pending)]
     releaseSignal B univ (fun _ => True) votes.held ∧
       paymentCount 100 ≤ (exactSigners B univ (fun _ => True) votes.held).card ∧
-      chooseStatus Φ anchor 2 B heads ptc viable signed digest ⟨∅, ∅⟩ = .empty ∧
+      chooseStatus Φ 2 B ⟨∅, ∅⟩ ptc viable signed digest = .empty ∧
       L.spent = {B.acPayload.bid} ∧ L.balance 1 = opening 1 - 5 ∧
       L.balance 0 = opening 0 + 5 := by
   intro B C votes pool ptc evidence L

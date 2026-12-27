@@ -114,7 +114,7 @@ theorem processOne_pool_insertion_queued {sp : AC.ACParams}
     split_ifs at hnew ⊢ <;> exact onBlock_pool_insertion_queued st B m hold hnew
   · simp only [AsChainShape.processOne_eq, h] at hnew ⊢
     exact onMessage_pool_insertion_queued st o v m hold hnew
-  · simp only [AsChainShape.processOne_eq, h, relayIf, ↓reduceIte] at hnew
+  · simp only [AsChainShape.processOne_eq, h] at hnew
     exact False.elim (hold hnew)
 
 /-- Recursive delivery processing cannot insert a vote without queueing its envelope. -/
@@ -212,6 +212,7 @@ private theorem voteStamped_process {sp : AC.ACParams}
     (h : VoteQueueStamped t st) : VoteQueueStamped t (process st o hs) := by
   apply voteStamped_of_origin t st _ h (process_now st o hs)
   intro q hq
+  rw [process_eq] at hq
   exact foldl_processOne_voteForward_stamp hs (delivered hs st o) st q.1
     q.2.1 q.2.2 hq
 

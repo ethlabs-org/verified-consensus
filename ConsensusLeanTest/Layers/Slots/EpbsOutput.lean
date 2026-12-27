@@ -78,10 +78,10 @@ theorem tip_is (h : Sees name slot A.holds A.sampled Φ l) {E H : Place onPayloa
     exact hr
 
 /-- A walk that starts at a block of the slot stays there, whatever the votes are. -/
-theorem walk_slot {C : Beacon sp.n} {s : Nat} (hs : s ≤ C.slot) (a : Node) (H D' : Declaration sp.n Node) (ptc : Beacon sp.n → PtcCount sp.n) (dom : Node → Prop) (signed : Envelope sp.n → Prop) (f : Nat) :
-    headWalk Φ a s H ptc D' dom signed id f C .pending = ⟨C.root, .pending⟩ := by
+theorem walk_slot {C : Beacon sp.n} {s : Nat} (hs : s ≤ C.slot) (D' : Declaration sp.n Node) (ptc : Beacon sp.n → PtcCount sp.n) (dom : Node → Prop) (signed : Envelope sp.n → Prop) (f : Nat) :
+    headWalk Φ s D' ptc dom signed id f C .pending = ⟨C.root, .pending⟩ := by
   classical
-  have h1 : chooseStatus Φ a s C H (ptc C) dom signed id D' = .pending := ite_eq_left hs
+  have h1 : chooseStatus Φ s C D' (ptc C) dom signed id = .pending := ite_eq_left hs
   cases f with
   | zero =>
     unfold headWalk
@@ -160,7 +160,7 @@ theorem output_head (h : Sees name slot A.holds A.sampled Φ l) (hk : sp.slot t 
   obtain ⟨hB, eB⟩ := AC.beacon_spec sp Φ (x := node name X) hXi
   obtain ⟨Z, hZi, h1, h2, h3⟩ := w.walk v (m := sp.slot t) rfl (strict := False)
     (c := fun E => (settling slot name (sp.slot t) (TodayEpbsQuick.Pays slot name tie (sp.slot t) S) (only name l fun _ => True).cross (only name l fun _ => True).stop (sp.slot t) S).counts E ∨ slot E.block = sp.slot t ∧ E.payload = .open)
-    (fun E => or_congr Iff.rfl (and_iff_right not_false).symm) (node name X) (AC.views sp A Φ t false) _ X _ hB eB
+    (fun E => or_congr Iff.rfl (and_iff_right not_false).symm) _ X _ hB eB
       (Set.ncard_le_ncard (fun _ h => h.1) h.ok.finite)
   rw [hF] at h1 h2
   refine ⟨Z, ?_, hZi, tie, X, hX, h1, h2⟩

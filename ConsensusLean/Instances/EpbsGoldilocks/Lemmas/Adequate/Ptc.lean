@@ -312,11 +312,9 @@ private theorem new_tally (ρ : Run (epbsFamily ep) E) (hv : ρ.ExecutionValid)
     List.take_length] at hq
   exact hnew q (List.mem_reverse.mp hq)
 
--- Callers pass `hi`, which the proof does not need.
-set_option linter.unusedVariables false in
 /-- A tally's frame need not survive pruning, but its blocks stay in the local FG store. -/
 theorem tally_frame_retained (ρ : Run (epbsFamily ep) E) (hv : ρ.ExecutionValid)
-    (v : V) (i : Nat) (hi : i < ρ.events.length) (q : Tally (Fintype.card V))
+    (v : V) (i : Nat) (q : Tally (Fintype.card V))
     (hq : q ∈ Reads.talliesAt ⟨E, ρ⟩ v i) :
     q.time = ρ.cutTime (i+1) ∧
       q.frame.tree ⊆ eraseBlock '' (Reads.atCut ⟨E, ρ⟩ v (i+1)).node.fg.tree :=

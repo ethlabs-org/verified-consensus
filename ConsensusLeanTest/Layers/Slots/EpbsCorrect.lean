@@ -54,7 +54,7 @@ private theorem shown_start [Ordered r] (hc : Clean r) (ho : (honest r).Nonempty
   exacts [hrec, hroot]
 
 /-- **Ready users read a safe ledger in a sleepy run.** -/
-theorem sleepySafe (hc : Clean r) (h : Sleepy (epbsLeaders ep) (epbsAdvert ep) r.2) : (reads r.2).ReadySafe (catchUp r) .confirmed 0 := by
+theorem sleepySafe (hc : Clean r) (h : Sleepy (epbsAdvert ep) r.2) : (reads r.2).ReadySafe (catchUp r) .confirmed 0 := by
   obtain ⟨hn, _, few, fine⟩ := engineSleepyGood hc h
   have hW : 4 * r.1.ΔAC ≤ lookAhead r := by linarith [r.1.ΔAC_pos, show lookAhead r = 5 * r.1.ΔAC from rfl]
   rcases lt_or_ge r.2.horizon (time r 2) with h2 | h2
@@ -70,7 +70,7 @@ theorem sleepySafe (hc : Clean r) (h : Sleepy (epbsLeaders ep) (epbsAdvert ep) r
   · exact (time_mono (by omega)).trans (slot_reached hc hr h0)
 
 /-- **Transactions get in in a sleepy run.** -/
-theorem sleepyLive (hc : Clean r) {cap : Capability} (hcap : cap ≠ .final) (X : ℕ+) (h : Sleepy (epbsLeaders ep) (epbsAdvert ep) r.2) (hled : LedOn (epbsLeaders ep) (epbsAdvert ep) r.2 cap X 0 r.2.horizon) :
+theorem sleepyLive (hc : Clean r) {cap : Capability} (hcap : cap ≠ .final) (X : ℕ+) (h : Sleepy (epbsAdvert ep) r.2) (hled : LedOn (epbsLeaders ep) (epbsAdvert ep) r.2 cap X 0 r.2.horizon) :
     (reads r.2).TxLive (catchUp r) .confirmed 0 (delays r.2 (4 * X + 9)) := by
   obtain ⟨hn, _, few, fine⟩ := engineSleepyGood hc h
   have hW : 4 * r.1.ΔAC ≤ lookAhead r := by linarith [r.1.ΔAC_pos, show lookAhead r = 5 * r.1.ΔAC from rfl]

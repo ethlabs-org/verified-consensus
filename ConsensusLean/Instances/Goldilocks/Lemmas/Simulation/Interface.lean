@@ -25,8 +25,8 @@ kept)** and **G1.5, evidence binding**, over the Goldilocks shape of `AsChainSha
   it carries, a restart is a restart group) or no cut (a tick at a non-public time, a dropped
   object); every labelled node cut belongs to an engine event; awake agrees up to the spec's horizon
   clamp. The engine releases what the node sends: an own block at its proposal time, a vote or an
-  attestation at its emission or signing time (`ReleasedFrom`), an accepted block or a received
-  attestation in a relay wrapper at the admission time (`RelayedFrom`), and an admitted or own vote
+  attestation at its emission or signing time (`ReleasedFrom`), an accepted block in a relay
+  wrapper at the admission time (`RelayedFrom`), and an admitted or own vote
   in a signed, admission-stamped `.voteForward` envelope in that event (`vote_forwarded`). These
   obligations include the horizon and do not depend on a future awake time.
 * **Reads** (`ReadIsOut`): the chain trace reads the shape's outputs of the node state at the

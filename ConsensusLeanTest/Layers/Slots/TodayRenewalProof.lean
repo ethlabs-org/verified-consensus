@@ -59,8 +59,8 @@ theorem psync_later (hg : g ≤ g') (h : L.PSync p g) : L.PSync p g' := by
   simp only [e] at this
   exact this h1 h2 h3 fun u hu => h4 u ((le_max_left _ _).trans hu)
 
-theorem healthy_later {V : Type} [Fintype V] [DecidableEq V] {E : Env V} {O : OutputSchema} {F : ProtocolFamily O} {L : Leaders F} {K : Advert}
-    {rho : Run F E} {g g' : Time} (hg : g ≤ g') (h : Healthy L K rho g) : Healthy L K rho g' :=
+theorem healthy_later {V : Type} [Fintype V] [DecidableEq V] {E : Env V} {O : OutputSchema} {F : ProtocolFamily O} {K : Advert}
+    {rho : Run F E} {g g' : Time} (hg : g ≤ g') (h : Healthy K rho g) : Healthy K rho g' :=
   have h0 : max g 0 ≤ max g' 0 := max_le_max_right 0 hg
   ⟨psync_later hg h.1, ⟨h.2.1.1, fun v t ht => h.2.1.2 v t (h0.trans ht)⟩, arrives_later hg h.2.2.1, fun t ht => h.2.2.2 t (h0.trans ht)⟩
 
@@ -126,8 +126,8 @@ theorem todayRenews : TodayRenews := by
   let sp := S.params (pubOf E) hn
   -- the later start of the healthy time
   have hready : ready = max gst 0 + 19 * E.ΔAC + 1 := by
-    change max gst 0 + (((contract_coefficients S A).catchUp : Nat) : Time) * E.ΔAC + 1 = _
-    rw [Obligations.contract_coefficients_catchUp, Obligations.contract_catchUp_val]; rfl
+    change max gst 0 + ((contract_catchUp S A : Nat) : Time) * E.ΔAC + 1 = _
+    rw [Obligations.contract_catchUp_val]; rfl
   have hmax : 0 ≤ max gst 0 := le_max_right _ _
   obtain ⟨m, hm⟩ : ∃ m, m + 2 = s₀ := by
     refine ⟨s₀ - 2, Nat.sub_add_cancel ?_⟩
@@ -153,11 +153,11 @@ theorem todayRenews : TodayRenews := by
       healthy := .of_healthyOn (run := ⟨E, rho⟩) hβ hn hv le_rfl ((Model.sysOf_delivers_iff rho _ _).2 h'.1) h'.2.1
         ((Model.sysOf_slowWithin_iff rho _ _).2 h'.2.2.1) (by
           have com := h'.2.2.2
-          rw [← selected_eq (shapeLeaders_observes S) rho] at com
+          rw [← selected_eq rho] at com
           exact com) }
   have hQr : Q.ready = g + 19 * E.ΔAC + 1 := by
-    change max g 0 + (((contract_coefficients S A).catchUp : Nat) : Time) * E.ΔAC + 1 = _
-    rw [Obligations.contract_coefficients_catchUp, Obligations.contract_catchUp_val, max_eq_left hg0]; rfl
+    change max g 0 + ((contract_catchUp S A : Nat) : Time) * E.ΔAC + 1 = _
+    rw [Obligations.contract_catchUp_val, max_eq_left hg0]; rfl
   -- the bound on the reset, in message delays
   have hδ : (6 : Time) ≤ (S.δt : Time) := by exact_mod_cast A.six_le_δt
   have hX : (1 : Time) ≤ ((X.1 : Nat) : Time) := by exact_mod_cast X.1.pos

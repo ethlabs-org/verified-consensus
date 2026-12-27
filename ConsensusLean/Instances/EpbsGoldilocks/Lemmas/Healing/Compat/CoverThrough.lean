@@ -71,7 +71,7 @@ theorem walk_through_of_cover {q : Tally sp.n} {A : State sp.n}
   -- The status toward a refined node below `y` is elected at an older split.
   have status : ∀ B : Beacon sp.n, B ∈ q.frame.tree → ∀ st : Status, st ≠ .pending →
       Extends q.frame ⟨B.root, st⟩ y → dq ⟨B.root, st⟩ → B.slot + 2 ≤ sp.slot q.time →
-      chooseStatus q.frame aq (sp.slot q.time) B q.heads
+      chooseStatus q.frame (sp.slot q.time) B q.heads
         (AC.splitCount sp A q.frame (sp.slot q.time) false B) dq A.holds id = st := by
     intro B hB st hst hBy hd hs
     have hst' : st = if decide (st = .full) then .full else .empty := by

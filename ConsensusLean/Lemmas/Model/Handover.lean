@@ -72,8 +72,8 @@ private theorem le_deadline {D : Time} (hD : 0 < D) (g a : Time) : a ≤ max a g
 
 /-- **A hand-over at or after the horizon is the healthy regime**: faults only grow, and the
 windows that start at `max g 0` end at the horizon. -/
-theorem Handover.healthy_past (h : Handover L K rho g T) (hT : rho.horizon ≤ T) :
-    Healthy L K rho g := by
+theorem Handover.healthy_past (h : Handover K rho g T) (hT : rho.horizon ≤ T) :
+    Healthy K rho g := by
   obtain ⟨hf, haw⟩ := h.healthy
   refine ⟨h.sync, ⟨lt_of_le_of_lt ?_ hf, fun v t hg ht => haw v t hg (ht.trans hT)⟩,
     fun v o t hs hv hr w a hta _ hh hw ha =>
@@ -84,16 +84,16 @@ theorem Handover.healthy_past (h : Handover L K rho g T) (hT : rho.horizon ≤ T
       (Finset.inter_subset_inter_right (rho.point.faultyAt_mono hT))
 
 /-- **The run up to the hand-over is healthy.** -/
-theorem Handover.healthy_upTo (hL : L.Observes) (hv : rho.ExecutionValid)
-    (h : Handover L K rho g T) (hT : T ≤ rho.horizon) : Healthy L K (rho.upTo T) g := by
+theorem Handover.healthy_upTo (hv : rho.ExecutionValid)
+    (h : Handover K rho g T) (hT : T ≤ rho.horizon) : Healthy K (rho.upTo T) g := by
   have he : rho.upTo T = rho.truncate T := (rho.truncate_eq T).symm
   have hag := (rho.truncate_prefix hv T).2.2.1
   rw [← he] at hag
-  refine (healthy_iff hL (rho.upTo T) g).1 ?_
+  refine (healthy_iff (rho.upTo T) g).1 ?_
   have hs := (sysOf_delivers_iff (F := F) rho _ _).2 h.sync
   have hslow := (sysOf_arrives_iff (F := F) rho (sysOf_log_slow rho) _ _).2 h.slow
   have hc : (sysExternal O F V).selected E ((rho.upTo T).key, (rho.upTo T).sel) =
-      committee L rho := (selected_eq hL (rho.upTo T)).trans rfl
+      committee rho := (selected_eq (rho.upTo T)).trans rfl
   refine ⟨?_, h.healthy, ?_, ?_⟩
   · exact CommLog.Delivers.prefix (hs.reindex (fun _ => le_rfl) (fun _ => rfl) hT) hag hT
       (le_deadline E.ΔAC_pos g)
@@ -110,7 +110,7 @@ theorem Handover.healthy_upTo (hL : L.Observes) (hv : rho.ExecutionValid)
 awake, on the ready window of `t`, which lies in `[max g 0, T]`: so the ready validators and the
 retained faults make up all validators at `t`. At `T` they make up at most all validators, the
 faults at the look-ahead of `t` are at most those at the look-ahead of `T`, and `θ ≤ 1`. -/
-theorem Handover.sleepyOn_from_ready (h : Handover L K rho g T) (hT : T ≤ rho.horizon)
+theorem Handover.sleepyOn_from_ready (h : Handover K rho g T) (hT : T ≤ rho.horizon)
     (hθ : K.params.θ ≤ 1) :
     rho.point.SleepyOn K.params.θ (delays rho K.params.catchUp) (delays rho K.params.ahead)
       (readyFrom K rho g) rho.horizon := by
@@ -154,16 +154,16 @@ at most six delays. At `t ∈ [readyFrom g, T)` every member of the committee se
 not compromised by the look-ahead of `t` is honest, hence awake, on the ready window of `t`, which
 lies in `[max g 0, T]`: so the ready members and the retained faulty members make up the
 committee, and the faulty ones are fewer than half of it by the bound on crossing committees. -/
-theorem Handover.committeeSleepyOn_from_ready (h : Handover L K rho g T)
+theorem Handover.committeeSleepyOn_from_ready (h : Handover K rho g T)
     (hθ : K.params.θ ≤ 1 / 2) (hW : K.params.committeeAhead ≤ 6) :
-    rho.point.CommitteeSleepyOn (committee L rho) K.params.θ 0 (delays rho K.params.catchUp)
+    rho.point.CommitteeSleepyOn (committee rho) K.params.θ 0 (delays rho K.params.catchUp)
       (delays rho K.params.committeeAhead) (readyFrom K rho g) rho.horizon := by
   classical
   intro t ht htb hne
   rcases le_or_gt T t with hTt | htT
   · exact h.sleepyCommittee t hTt htb hne
   set p := rho.point
-  set C := committee L rho t
+  set C := committee rho t
   set D := p.lookAhead (delays rho K.params.committeeAhead) t
   have hc0 := delays_nonneg rho K.params.catchUp
   have hW0 := delays_nonneg rho K.params.committeeAhead
@@ -208,13 +208,13 @@ theorem Handover.committeeSleepyOn_from_ready (h : Handover L K rho g T)
 so only runs that hand over within their horizon, without a forgery or a collision, remain. -/
 theorem Continues.of_healthy {L : Leaders F} {K : Advert} (healthy : HealthyCorrect L K)
     (safe : ∀ {V : Type} [Fintype V] [DecidableEq V] {E : Env V} {rho : Run F E},
-      rho.ExecutionValid → ¬ rho.HashCollision → ∀ {g T : Time}, Handover L K rho g T →
+      rho.ExecutionValid → ¬ rho.HashCollision → ∀ {g T : Time}, Handover K rho g T →
       T ≤ rho.horizon → ∀ {cap : Capability}, cap ≠ .final → ∀ {out : O.Id},
       O.output cap = some out → ∀ {i : K.Idx}, healFrom K rho cap i g ≤ T →
       LedOn L K rho cap i (readyFrom K rho g) (healFrom K rho cap i g) →
         (reads rho).ReadySafe (delays rho K.params.catchUp) out (healFrom K rho cap i g))
     (live : ∀ {V : Type} [Fintype V] [DecidableEq V] {E : Env V} {rho : Run F E},
-      rho.ExecutionValid → ¬ rho.HashCollision → ∀ {g T : Time}, Handover L K rho g T →
+      rho.ExecutionValid → ¬ rho.HashCollision → ∀ {g T : Time}, Handover K rho g T →
       T ≤ rho.horizon → ∀ {cap : Capability}, cap ≠ .final → ∀ {out : O.Id},
       O.output cap = some out → ∀ {i : K.Idx}, healFrom K rho cap i g ≤ T →
       LedOn L K rho cap i (readyFrom K rho g) rho.horizon →

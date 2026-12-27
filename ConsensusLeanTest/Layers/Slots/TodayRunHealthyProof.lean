@@ -22,7 +22,7 @@ variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V} {S : Setup}
 
 /-- A healthy run with leaders until the heal point, in the words of `LedRun`. -/
 private theorem ledRun {A : ContractAssumptions S} {X : (goldilocksAdvert A).Idx} {gst : Time}
-    (h : Healthy (shapeLeaders S) (goldilocksAdvert A) rho gst)
+    (h : Healthy (goldilocksAdvert A) rho gst)
     (hled : LedOn (shapeLeaders S) (goldilocksAdvert A) rho .available X
       (readyFrom (goldilocksAdvert A) rho gst) (healFrom (goldilocksAdvert A) rho .available X gst))
     (hr : healFrom (goldilocksAdvert A) rho .available X gst ≤ rho.horizon) :
@@ -52,8 +52,8 @@ theorem same_cap {A : ContractAssumptions S} {cap : Capability}
 
 omit [DecidableEq V] in
 /-- The catch-up of 19 delays is more than a user needs to be able to ask. -/
-theorem catch_up {A : ContractAssumptions S} :
-    11 * E.ΔAC ≤ delays rho (goldilocksAdvert A).params.catchUp := by
+theorem catch_up :
+    11 * E.ΔAC ≤ delays rho (goldilocksSleepyAdvert S).params.catchUp := by
   change 11 * E.ΔAC ≤ ((19 : Nat) : Time) * E.ΔAC
   have := E.ΔAC_pos
   push_cast

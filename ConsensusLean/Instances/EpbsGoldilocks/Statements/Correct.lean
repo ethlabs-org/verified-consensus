@@ -16,29 +16,14 @@ and Challenge scope"). `EpbsCorrect` gives guarantees on each run that follows t
 namespace Consensus.EpbsGoldilocks
 open Blocks
 
-/-- The stock four-delay contract, indexed by positive outer gap. Only final progress needs
-four anchors spaced by the FG delay; available and stable progress need a singleton. -/
-def epbsContract (ep : EpbsParams) : Contract ProgressReq where
-  Idx := ℕ+
-  idx_nonempty := inferInstance
-  params := { Params.standard (Idx := ℕ+) 19 (4 * ep.k + 6) (4 * ep.k - 5)
-    (fun _ X => 40 * ep.k + 28 * ep.timeout + 44 * (X : Nat) + 75)
-    (fun cap X => if cap = .final then 4 * ((X : Nat) + 3 * ep.fgSlots) + 1
-      else 4 * (X : Nat) + 6) with
-    η := 12 * ep.k + 7, recovery := 9, slowDelay := ep.fgDelay, ahead := 5,
-    committeeAhead := 5 }
-  progress := fun cap X => .recur { gap := X, hold := 1, pattern := if cap = .final then
-    ⟨[0, ep.fgSlots, 2 * ep.fgSlots, 3 * ep.fgSlots], by simp⟩ else Pattern.single }
-
-/-- Slots of four delays, each led by its proposer role; the regimes watch the slot's C1 committee,
-the seats that cast HEAD votes. -/
+/-- Slots of four delays, each led by its proposer role. The regimes watch the slot's C1 committee,
+the seats that cast HEAD votes (`participationRole` of `epbsFamily`). -/
 def epbsLeaders (ep : EpbsParams) : Model.Leaders (epbsFamily ep) where
   grid pub := ⟨4 * pub.ΔAC, Int.mul_pos (by decide) pub.ΔAC_pos⟩
   role _ s := Role.proposer s
-  committee pub t := some (.c1 (t / (4 * pub.ΔAC)).toNat)
 
-/-- What ePBS Goldilocks advertises: the numbers of `epbsContract ep` and its leader patterns, at
-every outer gap of `X ≥ 1` slots. The pattern is one proposer for the available and stable
+/-- What ePBS Goldilocks advertises: its numbers and its leader patterns, at every outer gap of
+`X ≥ 1` slots. The pattern is one proposer for the available and stable
 outputs, and four proposers `fgSlots` apart for the final one. A pattern starts within every `X`
 slots: every window that opens inside the stretch a claim names and still fits in it, the
 pattern's span included, has a start slot from which the whole pattern is led by honest ready
@@ -47,7 +32,12 @@ if that is earlier. -/
 def epbsAdvert (ep : EpbsParams) : Advert where
   Idx := ℕ+
   idx_nonempty := inferInstance
-  params := (epbsContract ep).params
+  params := { Params.standard (Idx := ℕ+) 19 (4 * ep.k + 6) (4 * ep.k - 5)
+    (fun _ X => 40 * ep.k + 28 * ep.timeout + 44 * (X : Nat) + 75)
+    (fun cap X => if cap = .final then 4 * ((X : Nat) + 3 * ep.fgSlots) + 1
+      else 4 * (X : Nat) + 6) with
+    η := 12 * ep.k + 7, recovery := 9, slowDelay := ep.fgDelay, ahead := 5,
+    committeeAhead := 5 }
   progress := fun cap X => { gap := X, hold := 1, pattern := if cap = .final then
     ⟨[0, ep.fgSlots, 2 * ep.fgSlots, 3 * ep.fgSlots], by simp⟩ else Pattern.single }
 
@@ -83,9 +73,8 @@ output), and for every parameter set that counts FG quorums with the stock rule:
   every nonempty HEAD committee faulty, if the timeout is at least three times the number of FG
   slots.
 
-The numbers are admissible (`Params.Admissible`), which the statement does not repeat: the fractions
-are the optimal ones, the catch-up is 19 delays, and the outage budget `4k − 5` is positive at every
-`k ≥ 2`.
+For the reader to judge: the catch-up is 19 delays, and the outage budget `4k − 5` is positive at
+every `k ≥ 2`.
 
 Liveness is about transactions submitted to honest, awake nodes, and beacon blocks alone provide it.
 It promises nothing about payloads: it holds even if every payload is withheld. -/
@@ -97,11 +86,12 @@ def EpbsCorrect : Prop :=
     SleepyCorrect (epbsLeaders ep) (epbsAdvert ep) ∧
     (3 * ep.fgSlots ≤ ep.timeout → HealthyCorrect (epbsLeaders ep) (epbsAdvert ep))
 
-/-- **The regimes of `EpbsCorrect` occur**, whatever the timeout. -/
+/-- **The regimes of `EpbsCorrect` occur**, whatever the timeout, with enough validators for the
+fractions (`Params.Room`; here at least five). -/
 def EpbsRegimesOccur : Prop :=
   ∀ (ep : EpbsParams) (V : Type) [Fintype V] [DecidableEq V],
     (∀ gp, ep.quorum gp = .stock gp.n gp.hn) → (epbsAdvert ep).params.Room (Fintype.card V) →
-      Occurs (epbsLeaders ep) (epbsAdvert ep) (regimes (epbsLeaders ep) (epbsAdvert ep)) V
+      Occurs (epbsLeaders ep) (epbsAdvert ep) (regimes (epbsAdvert ep)) V
 
 end Consensus.EpbsGoldilocks
 

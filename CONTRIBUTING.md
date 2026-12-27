@@ -39,10 +39,11 @@ Each statement comes with:
    the Lean read back into prose (best by a reader who did not write the statement) and compared with the
    reference. Check quantifier order, strict versus non-strict bounds, and empty inputs
    (no validators, empty windows, zero thresholds).
-3. **Witnesses** in `ConsensusLeanTest/`, each labelled by kind: (a) the hypotheses are jointly satisfiable;
-   (b) an existential reachability example (e.g. one finalizing run with an admissible adversary); (c) only
-   when a threshold is claimed to be necessary, a counterexample just beyond it. One witness does not show
-   progress against every adversary.
+3. **Witnesses** for a certified statement, in `ConsensusLeanTest/`, each labelled by kind: (a) the hypotheses
+   are jointly satisfiable; (b) an existential reachability example (e.g. one finalizing run with an admissible
+   adversary); (c) only when a threshold is claimed to be necessary, a counterexample just beyond it. One witness does not
+   show progress against every adversary. A statement that is proved but not certified needs none: mark it "proved, no
+   example" in the mapping.
 4. **For the first slice of an instance, one finite model** that states every bound (validators, slots,
    messages, history, scheduler) and what is checked (bounded safety, reachability or bounded liveness), checked
    by exhaustive `decide`. Random testing (Plausible) is not a model check.

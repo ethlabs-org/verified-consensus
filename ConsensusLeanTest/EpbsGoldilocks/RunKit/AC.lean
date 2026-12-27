@@ -667,15 +667,15 @@ theorem locks_step {A : State sp.n} (h : A.locks = []) {Φ : Frame sp.n} {t : Ti
 /-! ## The proposal's parent status -/
 
 /-- A head walk ends FULL only at its given status or at a FULL node of its domain. -/
-theorem headWalk_full {Φ : Frame n} {anchor : Node} {slot : Nat} {heads : Declaration n Node}
+theorem headWalk_full {Φ : Frame n} {slot : Nat}
     {ptc : Beacon n → PtcCount n} {bv : Declaration n Node} {dom : Node → Prop}
     {signed : Envelope n → Prop} {digest : Nat → Nat} :
-    ∀ fuel B init, (headWalk Φ anchor slot heads ptc bv dom signed digest fuel B init).status =
+    ∀ fuel B init, (headWalk Φ slot bv ptc dom signed digest fuel B init).status =
       .full → init = .full ∨
-        dom ⟨(headWalk Φ anchor slot heads ptc bv dom signed digest fuel B init).root, .full⟩ := by
+        dom ⟨(headWalk Φ slot bv ptc dom signed digest fuel B init).root, .full⟩ := by
   classical
   have here : ∀ (B : Beacon n) init, (if init = .pending then
-      chooseStatus Φ anchor slot B heads (ptc B) dom signed digest bv else init) = .full →
+      chooseStatus Φ slot B bv (ptc B) dom signed digest else init) = .full →
       init = .full ∨ dom ⟨B.root, .full⟩ := by
     intro B init h
     split at h
@@ -690,12 +690,12 @@ theorem headWalk_full {Φ : Frame n} {anchor : Node} {slot : Nat} {heads : Decla
     dsimp only at h ⊢
     by_cases hc : ∃ C, (C ∈ Φ.tree ∧ dom ⟨C.root, .pending⟩ ∧
         ChildBinds B C (if init = .pending then
-          chooseStatus Φ anchor slot B heads (ptc B) dom signed digest bv else init) ∧
+          chooseStatus Φ slot B bv (ptc B) dom signed digest else init) ∧
         (B ∉ Φ.viableHeads ∨ C.slot = slot ∨
           bv.participants.card < 2 * bv.score (Extends Φ ⟨C.root, .pending⟩) true)) ∧
         ∀ D, (D ∈ Φ.tree ∧ dom ⟨D.root, .pending⟩ ∧
           ChildBinds B D (if init = .pending then
-            chooseStatus Φ anchor slot B heads (ptc B) dom signed digest bv else init) ∧
+            chooseStatus Φ slot B bv (ptc B) dom signed digest else init) ∧
           (B ∉ Φ.viableHeads ∨ D.slot = slot ∨
             bv.participants.card < 2 * bv.score (Extends Φ ⟨D.root, .pending⟩) true)) →
           bv.score (Extends Φ ⟨D.root, .pending⟩) true <

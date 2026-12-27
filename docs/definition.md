@@ -16,7 +16,9 @@ the model what a correct protocol guarantees. Comments call these layers L0 and 
 
 - `GoldilocksCorrect` and `EpbsCorrect` (`Instances/<P>/Statements/Correct.lean`): the protocol is correct, with a fixed
   validator set and the stock quorum rule, `⌈2n/3⌉` signers.
-- `GoldilocksRegimesOccur` and `EpbsRegimesOccur` (same files): the assumptions of those two can be met.
+- `GoldilocksRegimesOccur` and `EpbsRegimesOccur` (same files): the assumptions of those two can be met. The Goldilocks one
+  gives sleepy runs and outages for every setup, and healthy runs too for the setups that have an assumption set `A`
+  (below), at the leader windows that `A` admits.
 - `CutShort` (`Spec/Correct.lean`), for every protocol: a run cut short at time `b` is a run, and at the end of every time
   up to `b` every node reads the same in it.
 - `GoldilocksDynamicCorrect` (`Instances/Goldilocks/DynastyRule/Dynamic.lean`) and `EpbsDynamicCorrect`
@@ -29,18 +31,19 @@ def GoldilocksCorrect : Prop :=
   (∀ c, (schema.output c).isSome) ∧
   ∀ S : Setup, (∀ gp, S.quorum gp = .stock gp.n gp.hn) →
     AlwaysCorrect (goldilocksFamily S) (goldilocksTxs S) (1 / 3) ∧
+    SleepyCorrect (goldilocksLeaders S) (goldilocksSleepyAdvert S) ∧
     ∀ A : ContractAssumptions S,
       (goldilocksAdvert A).params.OptimalFaultTolerance ∧
-      SleepyCorrect (goldilocksLeaders S) (goldilocksAdvert A) ∧
       HealthyCorrect (goldilocksLeaders S) (goldilocksAdvert A)
 ```
 
 It says that Goldilocks provides all three ledgers and is correct at every setup `S` with the stock rule. `S` holds the
 protocol's parameters, among them the voting committee: everybody, or one per slot. `goldilocksFamily S` is the node as a
-protocol of the model, `goldilocksLeaders S` names its slots, proposers and committees, and `goldilocksAdvert A` holds its
-numbers ([below](#the-numbers-of-the-two-protocols)). `A` collects the timing assumptions. `EpbsCorrect` has the same
-form over one parameter set `ep`. Its only timing assumption, `3·fgSlots ≤ timeout`, is asked only for the healthy
-guarantees.
+protocol of the model, `goldilocksLeaders S` names its slots and proposers, and `goldilocksAdvert A` holds its
+numbers ([below](#the-numbers-of-the-two-protocols)). `A` collects the timing assumptions. The sleepy guarantees need
+none: their numbers, `goldilocksSleepyAdvert S`, are the same ones and depend on `S` alone. `EpbsCorrect` has the same
+form over one parameter set `ep`. Its only timing assumption, `3·fgSlots ≤ timeout`, is likewise asked only for
+the healthy guarantees.
 
 ## Reading order: the trusted files
 
@@ -56,13 +59,13 @@ collects imports.
 5. `ConsensusLean/Spec/Problem/Regimes.lean`: the numbers a protocol advertises (`Params`), and the participation and fault bounds.
 6. `ConsensusLean/Spec/Problem/Activity.lean`: when a sample run really tests a claim.
 7. `ConsensusLean/Spec/Model/Objects.lean`: a message: who signed it and in which role, what it says, and what it carries.
-8. `ConsensusLean/Spec/Model/Protocol.lean`: what a protocol supplies: roles, selections, duties, handlers, outputs and the slashing rule.
+8. `ConsensusLean/Spec/Model/Protocol.lean`: what a protocol supplies: roles, selections, the committee that the assumptions are about, duties, handlers, outputs and the slashing rule.
 9. `ConsensusLean/Spec/Model/Run.lean`: a run, and the engine that runs the protocol on it.
 10. `ConsensusLean/Spec/Model/Conditions.lean`: the rules every run follows (`StructuralValid`), and what a forged signature is.
-11. `ConsensusLean/Spec/Model/System.lean`: when a validator is slashable, and what a hash collision is.
+11. `ConsensusLean/Spec/Model/Evidence.lean`: when a validator is slashable, and what a hash collision is.
 12. `ConsensusLean/Spec/Blocks/TimeGrid.lean`: slots of a fixed length.
 13. `ConsensusLean/Spec/Blocks/Progress.lean`: honest leaders at a pattern of slots that keeps recurring.
-14. `ConsensusLean/Spec/Model/Leaders.lean`: which role leads each slot, and which committee the assumptions are about.
+14. `ConsensusLean/Spec/Model/Leaders.lean`: which role leads each slot.
 15. `ConsensusLean/Spec/Correct.lean`: **the guarantees**, the regimes they assume, and `CutShort`.
 16. `ConsensusLean/Spec/Occurs.lean`: that the regimes can be met, on runs where something is at stake.
 17. `ConsensusLean/ProtocolBlocks/Spec/Blocks.lean`: the block format of slot-based protocols, and how a chain is read as a ledger.
@@ -120,12 +123,15 @@ this section says what the words mean.
 - **`txs`**, an argument of `AlwaysCorrect`, lists the transactions that an object contains or commits to. A reader has to
   check it for each protocol (`goldilocksTxs`, `epbsTxs`), because a list with too much weakens `noneInvented`.
 
-**The assumptions can be met.** `Occurs` asks for a run without a forgery or a collision in each regime, at every
-`ΔAC > 1`: once with the same validators faulty throughout, and once with a validator that is compromised while its
-transaction or read still matters. A transaction must be owed to somebody who never received it directly, or a stable read
-must be protected. The sleepy regime must also occur with very few honest validators awake. In the outage runs an honest
-validator must be asleep, but no message need be lost, and the protected read may be empty. `Params.Room` says how many
-validators this takes: five, at the fractions of both protocols.
+**The assumptions can be met.** `Occurs` asks for a run without a forgery or a collision in each regime (`SleepyOccurs`,
+its part without the healthy regime, only in the sleepy and outage regimes), at every `ΔAC > 1`: once with the same
+validators faulty throughout, and once with a validator that is compromised while its transaction or read still matters.
+A transaction must be owed to somebody who never received it directly, or a stable read must be protected. The sleepy
+regime must also occur with very few honest validators awake. In the outage runs an honest validator must be asleep, a
+message between two honest validators must arrive only after the outage, and the protected stable read must contain a
+transaction that was submitted to an honest, awake validator. The message is late and not lost for good: after an outage
+the network owes ordinary messages again. `Params.Room` says how many validators this takes: five, at the fractions of
+both protocols.
 
 ## The regimes
 
@@ -142,10 +148,34 @@ Three points are easy to miss.
 - **Faults are counted later than participation.** A signature made at `t` can be used some delays later. If its signer
   were compromised in between, it could count twice, as support and as a fault. So the bounds take the faults of the later
   time and drop those validators from the support (`EnvPoint.retain`).
-- **An outage does not ask that anybody in particular stays awake.** Validators may fall asleep during it. After it, the
-  healthy guarantees apply with `g = b₁` if their other assumptions hold.
+- **An outage does not ask that anybody in particular stays awake.** Validators may fall asleep during it.
 - **Healthy means that every honest validator is awake**, not only two thirds. Liveness with sleeping validators is the
   subject of the sleepy regime.
+
+### Recovery after asynchrony
+
+**One guarantee covers recovery after any period of asynchrony**, however long it lasted: `healedSafe`. It assumes the
+healthy regime from some time `g` on. The network is synchronous again and slow messages arrive in time. Fewer than `β·n`
+validators and fewer than `βK` of each committee are faulty, and all others are awake. A validator that stays offline can
+be counted as faulty. The leader pattern must recur until the heal point, which is `heal` delays after `max g 0`: in both
+protocols `40k + 28·timeout + 44X + 75` delays, plus `5G` in Goldilocks. The timeout must be at least `3·fgSlots`, in
+Goldilocks `3·finalSlots` ([the numbers](#the-numbers-of-the-two-protocols)).
+
+From the heal point on, ready readers of available and stable are safe, whatever happened before. This says nothing about
+earlier reads: a block confirmed before the heal point may still be rolled back, unless it is final or `persists` protects
+it. If the leaders keep recurring, `healthyLive` adds liveness from the same point.
+
+An outage is only one way to get there: after it, the network is synchronous from `g = b₁`, and the healthy guarantees
+apply if their other assumptions hold. **Only `persists` is specific to outages.** It protects what a ready node read as
+stable at least `lag` delays before the outage, from `recovery` delays after its end. It assumes the `Outage` regime, not
+the healthy one.
+
+**If too few validators return, recovery is not guaranteed.** With a third or more of all validators faulty or offline,
+or half or more of a committee, no certified guarantee says that new confirmations are safe after asynchrony: they may be
+rolled back. If enough validators return later, `g` is the time from which every honest validator is awake and the
+network is on time. The final ledger never rolls back, and `persists` keeps its own terms. A related open point is O.1 in the
+[claims paper](../specs/goldilocks/tex/goldilocks-claims.tex) ("O.1: recovery after GST"): how soon finality gets past
+what an asynchronous period left behind. It assumes the healthy regime, so it does not cover this case either.
 
 ### The network rule
 
@@ -166,10 +196,10 @@ with `PSync b₁`.
 
 ### Committees (`participationRole`) and signing roles (`act`)
 
-A protocol may count participation inside a committee as well as among all validators. `Leaders.committee` names the
-role whose holders the regimes watch at each time, and `Protocol.participationRole` repeats that role for the older
-definition and the proofs; neither the engine nor a certified statement reads it. In Goldilocks it is the voting
-committee of the slot, if the setup has one. In ePBS it is the committee that votes for heads.
+A protocol may count participation inside a committee as well as among all validators. `Protocol.participationRole`
+names the role whose holders the regimes watch at each time. It is part of the assumptions; the engine does not read it.
+In Goldilocks it is the voting committee of the slot, if the setup has one. In ePBS it is the committee that votes for
+heads.
 
 **The committee is an assumption, and the protocol names it.** Every regime bounds the faults in every nonempty committee
 it covers, and none asks for more than one member. A one-member committee selected after the GST is therefore a trusted
@@ -184,7 +214,7 @@ role and that one. Goldilocks uses this to sign a late vote in the role of the v
 ## The numbers of the two protocols
 
 The assumptions depend on what a protocol chooses: its numbers (`Params`) and leader patterns, the watched committee
-(`Leaders.committee`), how each role is selected (`selSpec`), and which messages may be slow (`slow`). For Goldilocks,
+(`participationRole`), how each role is selected (`selSpec`), and which messages may be slow (`slow`). For Goldilocks,
 `ContractAssumptions` adds bounds on the signing and release schedules. All durations are multiples of `ΔAC`. `k ≥ 2` is
 the lock window in slots, `X` the leader window in slots, and `fgSlots ≥ 2` the delay of finality votes in slots. A slot
 is 4 delays.
@@ -204,12 +234,14 @@ is 4 delays.
 | `latency`, final | `4(X + 3·finalSlots) + 1` | `4(X + 3·fgSlots) + 1` | weaker guarantee |
 | leaders, available and stable | one proposer | the same | |
 | leaders, final | four, `finalSlots` apart | four, `fgSlots` apart | |
-| timeout | `δ_t ≥ 3·finalSlots` | `timeout ≥ 3·fgSlots`, for the healthy guarantees | |
+| timeout | `δ_t ≥ 3·finalSlots`, for the healthy guarantees | `timeout ≥ 3·fgSlots`, for the healthy guarantees | |
 
 `G` and `R` bound how long a Goldilocks validator may wait for its turn to sign a finality vote, and then to release it.
 Both are 0 by default. They enter `finalSlots = ⌈(4·fgSlots + R + G)/4⌉`, which is `fgSlots` by default. Goldilocks can
 also use deep blocks as a source for finality votes (`deepDepth`, off by default). Their depth must then satisfy
-`deep_final`, and it limits `X` (`DeepAdmits`). The file `Instances/Goldilocks/Statements/Correct.lean` explains each
+`deep_final`, and it limits `X` (`DeepAdmits`). Like the timeout bound, these conditions concern only what is stated
+under `A`: the healthy guarantees and the healthy runs that meet their assumptions. The sleepy guarantees hold at every
+timeout, every depth and every `X`. The file `Instances/Goldilocks/Statements/Correct.lean` explains each
 number, and [`decisions.md`](decisions.md#contract-numbers) gives the reasons.
 
 `Params.OptimalFaultTolerance`, a part of both headlines, pins `θ`, `β` and `βK`. The definition itself admits other
@@ -268,8 +300,8 @@ world.
 
 ## Scope
 
-- **One GST and one outage per run.** A run after an outage counts as a run with GST `b₁`, and `CutShort` covers the time
-  before a later asynchrony. Runs with several outages, judged as a whole, are out of scope.
+- **One GST and one outage per run.** After any asynchrony, a run counts as one whose GST is the end of the asynchrony,
+  and `CutShort` covers the time before a later one. Runs with several outages, judged as a whole, are out of scope.
 - **No recovery from compromise,** no delay before one takes effect, and no forward-secure keys.
 - **Equal weights in the available chain.** Only finality votes can be weighed by stake.
 - **`ΔAC` is known to the protocol,** and nothing is promised about being faster when the network is.

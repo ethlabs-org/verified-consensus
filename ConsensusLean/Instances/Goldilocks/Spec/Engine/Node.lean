@@ -10,8 +10,8 @@ public import Mathlib.Tactic.Ring
 /-! # The Goldilocks node that the engine runs
 
 The node of `Spec/Node` over `goldilocksAC`, with what the execution model needs around it: its
-queues of messages to send, its reading of received objects, and its steps (`nodeOps`).
-`goldilocksFamily` (`Family.lean`) puts these steps into a `Model.Protocol`. Decisions
+queues of messages to send, its reading of received objects, and its steps. `goldilocksFamily`
+(`Family.lean`) puts these steps into a `Model.Protocol`. Decisions
 (`docs/decisions.md` §"Goldilocks model choices"):
 
 * **Digest.** The engine hashes the header; the node's digest is `dgOf hash g`
@@ -45,9 +45,10 @@ queues of messages to send, its reading of received objects, and its steps (`nod
   update, and releases them at the end of its batch, after the batch's other candidates. The pool
   is in admission order, which can differ from signing order and from release order. Votes never
   wait for held attestations.
-* **Relay.** A newly accepted block or an attestation is relayed at the gossip of its event as
-  a carried object of an unsigned `.relay` wrapper; a delivery's emission and relay leave at the
-  delivery's own time (`Model.Run.deliver`), as the spec's relay rule sends them.
+* **Relay.** A newly accepted block, and an attestation that the pool did not hold before the
+  delivery, is relayed at the gossip of its event as a carried object of an unsigned `.relay`
+  wrapper; a delivery's emission and relay leave at the delivery's own time (`Model.Run.deliver`),
+  as the spec's relay rule sends them.
   Fresh vote insertions instead queue `.voteForward` envelopes, signed by the admitting node
   and stamped with its admission time. The envelope carries the canonical vote, which recursive
   delivery visits again. Restart stamping does not create vote envelopes.
@@ -243,7 +244,8 @@ noncomputable def nodeAdapter (sp : ACParams)
     else { st with node, held := st.held ++ [a] }
   sign := sign
 
-/-- Processing a delivered object: its `delivered` objects one by one through `processOne`. -/
+/-- Processing a delivered object: its `delivered` objects one by one through `processOne`, then
+the relay of the attestations among them that the pool did not hold before the delivery. -/
 noncomputable def process
     (st : State sp (binding := binding))
     (o : Wire sp.n (binding := binding)) (hs : List (Header Info × Nat)) :
@@ -342,27 +344,12 @@ noncomputable def restore (k : Fin sp.n)
   NodeAsChainShape.restore (nodeAdapter sp binding) k d t
 
 variable (sp) in
-/-- The Goldilocks engine operations at fixed protocol parameters and voting roles. -/
-noncomputable def nodeOps (binding : VoteBinding)
-    (sign : Fin sp.n → Time → Bool := fun _ _ => true)
-    (release : Fin sp.n → Time → Bool := fun _ _ => true) :
-    NodeAsChainShape.Ops sp.n binding.Kind Info Body Out (State sp binding) where
-  init k holds := ⟨k, Node.initWith (goldilocksNode sp)
-    (binding.installVote holds (goldilocksNode sp).initial),
+/-- The state of validator `k` before its first tick: the initial node state, with the vote
+permission that the binding derives from the roles it holds. -/
+noncomputable def initState (binding : VoteBinding) (k : Fin sp.n)
+    (holds : ShapeRole binding.Kind → Bool) : State sp binding :=
+  ⟨k, Node.initWith (goldilocksNode sp) (binding.installVote holds (goldilocksNode sp).initial),
     0, [], [], false, fun _ => none, [], [], [], false⟩
-  clock st t := { st with now := t, ticked := false }
-  propose := propose
-  pollPropose st _ := ({ nodeTick st sign with ticked := true }, none)
-  poll st t := poll st t release
-  pollBatch st t := pollBatch st t release
-  gossip st _ :=
-    match st.relayBuf with
-    | [] => []
-    | cs => [(.data .relay, cs)]
-  process := process
-  recordOwn := recordOwn
-  restore := restore
-  out g st := outOf st.node st.now g
 
 /-! ## The parameters -/
 

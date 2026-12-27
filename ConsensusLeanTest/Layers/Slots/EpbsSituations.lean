@@ -8,6 +8,7 @@ import ConsensusLeanTest.Layers.Slots.EpbsMessages
 import ConsensusLeanTest.Layers.Slots.EpbsReady
 import ConsensusLeanTest.Layers.Slots.EpbsRuns
 import ConsensusLeanTest.Layers.Slots.MapProof
+import ConsensusLean.Lemmas.Problem.SleepyIn
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 import ConsensusLean.Lemmas.Tactic.Linarith
@@ -87,7 +88,7 @@ private theorem heard_vote (hc : Clean r) {s : Nat} {x : V} (hx : x ∈ (heardRu
   exact came hc c W η hy ht hs
 
 /-- **The others are few in every slot**, under today's condition on committees. -/
-private theorem few_heard (hc : Clean r) (hW : 4 * r.1.ΔAC ≤ W) (hη : η ≤ 0 ∨ 2 * r.1.ΔAC ≤ η) (hcomm : r.2.point.CommitteeSleepyOn (epbsToday r c W η).watched (1 / 2) η c W 0 r.2.horizon) :
+private theorem few_heard (hc : Clean r) (hW : 4 * r.1.ΔAC ≤ W) (hη : η ≤ 0 ∨ 2 * r.1.ΔAC ≤ η) (hcomm : r.2.point.SleepyIn (epbsToday r c W η).watched (1 / 2) η c W 0 r.2.horizon) :
     Today.FewOthers (committee r c W η) (heardRun r c W η) := by
   intro s
   change _ < (↑((epbsToday r c W η).committee s) : Set V).ncard
@@ -127,13 +128,14 @@ private theorem reached {T h : Time} (hT : T ≤ h) : T - 1 ≤ h := by linarith
 /-- **A sleepy run has only good slots.** -/
 theorem engineSleepyGood : EngineSleepyGood r := by
   rintro hc ⟨hs, hp, hK⟩
+  replace hp := EnvPoint.sleepyIn_univ_iff.1 hp
   have hΔ := r.1.ΔAC_pos
   have hn : 3 * (honest r)ᶜ.ncard < 2 * Nat.card V := by
     refine more_honest (World.few_faulty (p := r.2.point) (c := delays r.2 (epbsAdvert ep).params.catchUp) (W := delays r.2 (epbsAdvert ep).params.ahead)
       (mul_nonneg (Int.natCast_nonneg _) hΔ.le) Finset.subset_union_left Finset.subset_union_right (lt_of_le_of_lt (mul_le_mul_of_nonneg_left ?_ (by norm_num)) (hp r.2.horizon hc.valid.horizon_nonneg le_rfl)))
     exact_mod_cast Finset.card_union_le _ _
   obtain ⟨o, F⟩ := heardRuns (engineRuns r) (catchUp r) (lookAhead r) 0 hc ahead (.inl le_rfl) hn
-  have hK : r.2.point.CommitteeSleepyOn (epbsToday r (catchUp r) (lookAhead r) 0).watched (1 / 2) 0 (catchUp r) (lookAhead r) 0 r.2.horizon := hK
+  have hK : r.2.point.SleepyIn (epbsToday r (catchUp r) (lookAhead r) 0).watched (1 / 2) 0 (catchUp r) (lookAhead r) 0 r.2.horizon := hK
   refine ⟨hn, o, ?_⟩
   dsimp only
   refine ⟨few_heard hc ahead (.inl le_rfl) hK, fun s hh => fine_slot (fun _ _ => reached) hc F ahead (.inl le_rfl) (prompt_of_psync hs) (time_nonneg _) hh ?_⟩
@@ -210,6 +212,7 @@ private theorem outage_slots {k : Nat} (hk : 2 ≤ k) {b₀ b₁ : Time} (h0 : t
 /-- **An outage of the network is an outage of the level.** -/
 theorem engineOutageGood : EngineOutageGood r := by
   rintro T b₀ b₁ hc ⟨⟨hT0, hT, h01, hb⟩, hnet, hp, hK⟩
+  replace hp := EnvPoint.sleepyIn_univ_iff_eta.1 hp
   have hΔ := r.1.ΔAC_pos
   have hk := ep.two_le_k
   have hT : T + ((4 * ep.k + 6 : Nat) : Time) * r.1.ΔAC ≤ b₀ := hT
@@ -236,8 +239,8 @@ theorem engineOutageGood : EngineOutageGood r := by
   obtain ⟨o, F⟩ := heardRuns (engineRuns r) (longCatchUp r) (lookAhead r) (lookBack r) hc ahead (.inr hb2) hn
   have ho := honest_nonempty hn
   let w := epbsToday r (longCatchUp r) (lookAhead r) (lookBack r)
-  have hK : ∀ δ, 0 ≤ δ → δ ≤ lookBack r → r.2.point.CommitteeSleepyOn (fun t => w.watched (max 0 (t - δ))) (1 / 2) (lookBack r) (longCatchUp r) (lookAhead r) 0 r.2.horizon := hK
-  have hK0 : r.2.point.CommitteeSleepyOn w.watched (1 / 2) (lookBack r) (longCatchUp r) (lookAhead r) 0 r.2.horizon := fun t h0 h1 => by
+  have hK : ∀ δ, 0 ≤ δ → δ ≤ lookBack r → r.2.point.SleepyIn (fun t => w.watched (max 0 (t - δ))) (1 / 2) (lookBack r) (longCatchUp r) (lookAhead r) 0 r.2.horizon := hK
+  have hK0 : r.2.point.SleepyIn w.watched (1 / 2) (lookBack r) (longCatchUp r) (lookAhead r) 0 r.2.horizon := fun t h0 h1 => by
     have h := hK 0 le_rfl hbpos.le t h0 h1
     dsimp only at h
     rw [sub_zero, max_eq_right h0] at h

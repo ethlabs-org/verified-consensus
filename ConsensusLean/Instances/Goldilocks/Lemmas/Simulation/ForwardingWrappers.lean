@@ -354,8 +354,7 @@ private theorem pendingReady_processOne {sp : AC.ACParams}
   · unfold Node.onMessage Node.acCall apply
     dsimp only
     exact hr
-  · unfold relayIf Node.onAttestation apply
-    simp only [↓reduceIte]
+  · unfold Node.onAttestation apply
     exact hr
   · exact hr
 
@@ -377,8 +376,6 @@ private theorem wrappersAccounted_processOne {sp : AC.ACParams}
     exact h
   · rename_i a ha'
     have h := wrappersAccounted_apply prior st none (Node.onAttestation st.node a) ha
-    unfold relayIf
-    simp only [↓reduceIte]
     exact h
   · exact ha
 
@@ -407,6 +404,7 @@ theorem pendingReady_process {sp : AC.ACParams}
       exact ih _ (wrappersAccounted_processOne _ st hs c ha)
         (pendingReady_processOne seen st hs c ha hr (hh c List.mem_cons_self))
         (fun d hd => hh d (List.mem_cons_of_mem c hd))
+  rw [process_eq]
   exact hf _ st ha hr fun c hc => ho c (mem_delivered hs hc)
 
 /-- Own recording preserves readiness provided the actual decoded own block is held.
@@ -731,10 +729,19 @@ theorem wrappersCover_processOne {sp : AC.ACParams}
   · exact h
   · rename_i a _
     obtain ⟨atts, he⟩ := Store.onAttestation_eq st.node.fg a
-    simpa only [WrappersCover, ne_eq, relayIf, ↓reduceIte, apply, Node.onAttestation, he,
+    simpa only [WrappersCover, ne_eq, apply, Node.onAttestation, he,
       List.foldl_cons, List.foldl_nil, not_and_self, decide_false, List.flatMap_cons,
       List.flatMap_nil, List.append_nil, List.dedup_nil, List.filter_nil, List.map_nil] using h
   · exact h
+
+private theorem wrappersCover_process {sp : AC.ACParams}
+    (st : State sp binding) o hs (h : WrappersCover st) : WrappersCover (process st o hs) := by
+  rw [process_eq]
+  suffices WrappersCover ((delivered hs st o).foldl (processOne hs) st) from this
+  generalize delivered hs st o = os
+  induction os generalizing st with
+  | nil => exact h
+  | cons x xs ih => exact ih _ (wrappersCover_processOne st x _ h)
 
 private theorem wrappersCover_fgUpdate {sp : AC.ACParams}
     {release : Fin sp.n → Time → Bool}
@@ -803,14 +810,6 @@ theorem stateAt_wrappersCover {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   · rw [stateAt_eq] at ih
     apply deliver_pres S rho hn WrappersCover wrappersCover_poll
       (fun st m cs hs h => wrappersCover_recordOwn st _ hs h)
-    have hf : ∀ (xs : List (Wire (Fintype.card V) S.vote))
-        (st : State (S.params (pubOf E) hn) S.vote),
-        WrappersCover st →
-          WrappersCover (xs.foldl (processOne (digests rho.hash o)) st) := by
-      intro xs
-      induction xs with
-      | nil => exact fun _ h => h
-      | cons x xs hx => exact fun st h => hx _ (wrappersCover_processOne st x _ h)
-    exact hf _ _ ih
+    exact wrappersCover_process _ o _ ih
 
 end Consensus.Goldilocks.Simulation

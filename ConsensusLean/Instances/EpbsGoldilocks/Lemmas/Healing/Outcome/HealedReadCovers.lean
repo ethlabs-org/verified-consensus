@@ -287,7 +287,7 @@ private theorem opening_slot_le_of_confirmed_descendant (clean : CleanRun r)
       exact ⟨C, hC, hr⟩
     · exact AC.select_rooted hs
   obtain ⟨C, hC, hCr⟩ := root
-  obtain ⟨X, hX, rfl⟩ := (tally_frame_retained r.2 clean.1 y e he t ht).2 hC
+  obtain ⟨X, hX, rfl⟩ := (tally_frame_retained r.2 clean.1 y e t ht).2 hC
   have hXH := store_subset_honestBlocks clean.1 (Nat.succ_le_of_lt he) hon hX
   have hs := ((honest_anc_of_runExtends clean.1 clean.2 path hB rfl hXH hCr).slot_le
     (honestBlocks_coherent clean)).1

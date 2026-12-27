@@ -110,7 +110,7 @@ noncomputable def longCatchUp : Time := max (catchUp r) (lookBack r - 1)
 /-- **A sleepy run has only good slots**, and the others are few in every slot. The first part is
 what `EngineRuns` asks for besides `Clean`. -/
 def EngineSleepyGood : Prop :=
-  Clean r → Sleepy (epbsLeaders ep) (epbsAdvert ep) r.2 →
+  Clean r → Sleepy (epbsAdvert ep) r.2 →
     3 * (honest r)ᶜ.ncard < 2 * Nat.card V ∧ ∃ _ : Ordered r,
       let c := catchUp r
       let W := lookAhead r
@@ -121,7 +121,7 @@ def EngineSleepyGood : Prop :=
 before it, and slot `e` the first whose votes are cast after it. All other slots that the run
 reaches are good, and the others are few throughout, also during the outage. -/
 def EngineOutageGood : Prop := ∀ T b₀ b₁ : Time,
-  Clean r → Outage (epbsLeaders ep) (epbsAdvert ep) r.2 T b₀ b₁ →
+  Clean r → Outage (epbsAdvert ep) r.2 T b₀ b₁ →
     3 * (honest r)ᶜ.ncard < 2 * Nat.card V ∧ ∃ _ : Ordered r,
       let c := longCatchUp r
       let W := lookAhead r
@@ -137,7 +137,7 @@ others in each slot that starts after GST. Before that nothing is known. So `Tod
 which asks for a good start, does not follow from this. `TodayEpbsQuick.Recovers` can use it, once
 the run is known to be renewed. -/
 def EngineHealthyGood : Prop := ∀ g : Time,
-  Clean r → Healthy (epbsLeaders ep) (epbsAdvert ep) r.2 g →
+  Clean r → Healthy (epbsAdvert ep) r.2 g →
     3 * (honest r)ᶜ.ncard < Nat.card V ∧ ∃ _ : Ordered r,
       let c := catchUp r
       let W := lookAhead r
@@ -170,13 +170,13 @@ def EngineOccurs : Prop := ∀ (ep : EpbsParams) (V : Type) [Fintype V] [Decidab
       let L := epbsLeaders ep
       let K := epbsAdvert ep
       (∀ cap i, ∃ r : (epbsSystem ep V).Run, r.1.ΔAC = Δ ∧ Clean r ∧ StaticFaults r.2.point ∧
-        Sleepy L K r.2 ∧ LedOn L K r.2 cap i 0 r.2.horizon) ∧
+        Sleepy K r.2 ∧ LedOn L K r.2 cap i 0 r.2.horizon) ∧
       (∀ cap i g, 0 ≤ g → ∃ r : (epbsSystem ep V).Run, r.1.ΔAC = Δ ∧ Clean r ∧
-        StaticFaults r.2.point ∧ Healthy L K r.2 g ∧
+        StaticFaults r.2.point ∧ Healthy K r.2 g ∧
           LedOn L K r.2 cap i (readyFrom K r.2 g) r.2.horizon ∧
             SafeActive (delays r.2 K.params.catchUp) (healFrom K r.2 cap i g) r.2.point) ∧
       ∃ (r : (epbsSystem ep V).Run) (T b₀ b₁ : Time), r.1.ΔAC = Δ ∧ Clean r ∧
-        StaticFaults r.2.point ∧ Outage L K r.2 T b₀ b₁ ∧
+        StaticFaults r.2.point ∧ Outage K r.2 T b₀ b₁ ∧
           OutageActive (delays r.2 K.params.catchUp) (delays r.2 K.params.recovery) T b₀ b₁
             r.2.point
 

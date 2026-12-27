@@ -1,6 +1,5 @@
 module
 public import ConsensusLean.Milestones.Shape.Obligations
-public import ConsensusLean.Milestones.OnRuns
 public import ConsensusLean.Milestones.Active
 public import ConsensusLean.Milestones.Served
 
@@ -8,16 +7,15 @@ public import ConsensusLean.Milestones.Served
 
 /-! # The review statements
 
-Five generic statements about chain shapes and the execution model, as `Prop` definitions; no
+Four generic statements about chain shapes and the execution model, as `Prop` definitions; no
 theorem lives here. They are proved, not certified: no statement of `Challenge.lean` reads them, and
 the comparator does not check them. Each body is exactly the type of an existing theorem (binder for
 binder), and `Solution.lean` proves each one by that theorem. `ConsensusLeanTest/ReviewAxioms.lean`
 checks that each definition's body is alpha-equal to its theorem's type, and pins the axioms.
 
 `ObligationsSufficient` is the main one: with it, `MeetsObligations` leads to
-correctness. `ObligationsSufficientOn` is its form on a class of runs (at constant faults, the
-static adversary); `RegimesRealizable`, `LogFaithful` and `HeldIffServed` are secondary statements
-that `CorrectProtocol` does not imply. -/
+correctness. `RegimesRealizable`, `LogFaithful` and `HeldIffServed` are secondary statements that
+`CorrectProtocol` does not imply. -/
 
 namespace Consensus.Review
 
@@ -31,19 +29,6 @@ def ObligationsSufficient : Prop :=
     {F : ChainShapeFamily O Info} {K : Contract ProgressReq}, ShapeObligations F K →
     ∀ (V : Type) [Fintype V] [DecidableEq V],
       CorrectProtocol (sysOf O (compiled F) V) (shapeProgress F V) K
-
-/-- **The review statement on a class of runs.** For every predicate `Q` on environment points,
-every shape instance that meets its obligations on the runs whose point satisfies `Q`
-(`ShapeObligationsOn`) is a correct protocol on those runs (`CorrectProtocolOn`: the property table
-there, with the adequacy and realizability of the whole system) for every finite validator type. At
-`Q = fun _ p => p.ConstantFaults` it implies the review statement of the static adversary at full
-strength, plus the adequacy and realizability (growth witnesses included) of the whole growing-fault
-system. Exactly the type of `Consensus.Shape.ShapeObligationsOn.correct`. -/
-def ObligationsSufficientOn : Prop :=
-  ∀ {O : OutputSchema} {Info : Type} [DecidableEq Info] [Countable Info]
-    {F : ChainShapeFamily O Info} {K : Contract ProgressReq} (Q : ∀ V : Type, EnvPoint V → Prop),
-    ShapeObligationsOn F K Q → ∀ (V : Type) [Fintype V] [DecidableEq V],
-      CorrectProtocolOn (sysOf O (compiled F) V) (shapeProgress F V) K (Q V)
 
 /-- L2 beyond `CorrectProtocol`: with a validator count satisfying `Params.Room`,
 a family whose progress fits its skeleton and

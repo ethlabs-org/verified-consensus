@@ -173,7 +173,7 @@ theorem statusAnchorGood_of_locks (hv : (epbsSystem ep V).Valid r) {Q : Lock →
   obtain ⟨B, hB, hBr⟩ := hBf
   obtain ⟨q₀, hq₀, -, hhon⟩ := emittedAt_iff.mp hc
   have hi : j < r.2.events.length := emittedAt_lt_length hv hc
-  have hqt := (tally_frame_retained r.2 (show r.2.ExecutionValid from hv) _ j hi q₀ hq₀).1
+  have hqt := (tally_frame_retained r.2 (show r.2.ExecutionValid from hv) _ j q₀ hq₀).1
   have hvh : r.2.point.HonestAt (r.2.key c.signer) (r.2.cutTime (j + 1)) := hqt ▸ hhon
   obtain ⟨st, hr, hbd, hf, -, hhi, -, -⟩ := Family.castStore_in_cut hq hqe
   obtain ⟨A, hcs, hinj, hWI, hnp, hlocks⟩ := hP _ j q c hq hqe hvh

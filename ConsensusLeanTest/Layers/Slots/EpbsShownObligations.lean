@@ -14,7 +14,7 @@ confirm, at a count or early. This file connects the two.
   (`Chain/Output`). So a payload can be shown, and so can the decision to go on without one.
 * `EngineShows`: the claims about an output hold for it, with the same definitions as for today's
   Goldilocks (`Display.Guarantees`, `Quick.AtOnce`), whenever slots are good.
-* `LedgerRead`: a higher place gives a longer ledger.
+* `LedgerRead`: a place that extends another gives a ledger that extends the other one.
 * `EngineSleepyCorrect`: so the certified guarantees of the sleepy and the outage situation hold.
 
 **The head** is read off today's node. It differs from the head of a voter in three ways, which a
@@ -118,8 +118,9 @@ def EngineShows : Prop := ∀ c W η : Time, Clean r → 4 * r.1.ΔAC ≤ W →
           ∀ v s C, o.Settled ep.k 0 s → (quick r).Shows v s C → ∀ i, s ≤ d.slot i →
             d.reads v i → o.Settled ep.k 0 (d.slot i) → d.Shows v i C
 
-/-- **The ledger follows the place that is shown**: a higher place gives a longer ledger, whoever
-shows it and when. So the same place gives the same ledger. -/
+/-- **The ledger follows the place that is shown**: if one place extends another, its ledger extends
+the other one, or is the same, whoever shows them and when. So the same place gives the same
+ledger. -/
 def LedgerRead : Prop := Clean r → ∀ u v i j, i ≤ r.2.events.length → j ≤ r.2.events.length →
   r.2.point.HonestAt u (r.2.cutTime i) → r.2.point.HonestAt v (r.2.cutTime j) →
     shown r u i ≤ shown r v j →
@@ -147,8 +148,8 @@ They are about transactions, and so they hold even if every payload is withheld.
 certified statement is not claimed here: the healthy situation is in `EpbsHealthy`, and `AlwaysRun`
 is about the final ledger, transactions and keys. -/
 def EngineSleepyCorrect : Prop := Clean r →
-  SleepyRun (epbsLeaders ep) (ourAdvert ep) r.2 (Sleepy (epbsLeaders ep) (ourAdvert ep) r.2)
-    (Outage (epbsLeaders ep) (ourAdvert ep) r.2)
+  SleepyRun (epbsLeaders ep) (ourAdvert ep) r.2 (Sleepy (ourAdvert ep) r.2)
+    (Outage (ourAdvert ep) r.2)
 
 end Consensus.Layers.Slots.EpbsRun
 end

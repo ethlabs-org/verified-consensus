@@ -113,7 +113,7 @@ theorem deadline_prefix_same_slot_cover {g z : Time} (hHealthy : RunHealthy r g)
     fun hf => hQ.2 (r.2.point.faultyAt_mono
       (hti.trans (Int.le_add_of_nonneg_right hΔ.le)) hf)
   have hStart : slotStart r Q.slot = 4 * r.1.ΔAC * (k + 1 : Nat) := by rw [hQs]; rfl
-  have hlCut := (Family.locks_proposalRead r hv hStart he) ▸ hl
+  have hlCut := Family.locks_proposalRead r hv hStart ▸ hl
   obtain ⟨w, e, p, a, hW, -⟩ := lock_writer_atCut hv hi.le hProposer hlCut
   refine deadline_prefix_early_writer_cover hHealthy hnet hzH hCH (hls ▸ hσ) (hls ▸ hg)
     hW ?_ hxl hq hh (by omega) hy hz hCS hx

@@ -164,8 +164,8 @@ theorem voter_head (M : Moment sp name slot who A Φ t l S D place (m + 1) m loc
   subst hD
   rw [M.inside_eq N.dom]
   set F := Goes sp A Φ (m + 1) (false = true) (false = true) with hF
-  have e : (AC.walk sp A Φ t false).2.1 = headWalk Φ (node name X) (m + 1)
-      (AC.views sp A Φ t false) (AC.splitCount sp A Φ (m + 1) false) (AC.views sp A Φ t false)
+  have e : (AC.walk sp A Φ t false).2.1 = headWalk Φ (m + 1)
+      (AC.views sp A Φ t false) (AC.splitCount sp A Φ (m + 1) false)
       (crosses sp A Φ (m + 1) (node name X) (false = true) (false = true)) A.holds id Φ.tree.ncard
         (AC.beacon sp Φ (node name X)) (node name X).status := by
     rw [M.start]
@@ -228,8 +228,8 @@ theorem voter_head (M : Moment sp name slot who A Φ t l S D place (m + 1) m loc
     obtain ⟨Z, hZi, h1, h2, h3⟩ := w.walk M.votes (m := m) rfl (strict := True)
       (c := (settling slot name (m + 1) (Settles slot name (ready r P) v m S) (only name l F).cross
         (only name l F).stop m S).counts)
-      (fun E => ⟨.inl, fun h => h.elim id fun h => absurd trivial h.1⟩) (node name X)
-      (AC.views sp A Φ t false) _ X _ hB eB (Set.ncard_le_ncard (fun _ h => h.1) h.ok.finite)
+      (fun E => ⟨.inl, fun h => h.elim id fun h => absurd trivial h.1⟩)
+      _ X _ hB eB (Set.ncard_le_ncard (fun _ h => h.1) h.ok.finite)
     refine ⟨Z, fun Y => end_iff M.highest h1 h2 Y, ?_⟩
     rcases h3 with ⟨h3, h4⟩ | ⟨-, c, E, hE, eE, hsl, h3, hcov, hcr⟩
     swap
@@ -311,8 +311,8 @@ theorem voter_head (M : Moment sp name slot who A Φ t l S D place (m + 1) m loc
     have ends := SameWay.walk_stops (A := A) (D := AC.views sp A Φ t false) (k := m + 1)
       (ptc := AC.splitCount sp A Φ (m + 1) false)
       (dom := crosses sp A Φ (m + 1) (node name X) (false = true) (false = true))
-      (C := AC.beacon sp Φ (node name X)) (st := (node name X).status) (node name X)
-      (AC.views sp A Φ t false) (fun E hE h1 h2 => by
+      (C := AC.beacon sp Φ (node name X)) (st := (node name X).status)
+      (fun E hE h1 h2 => by
         obtain ⟨c, hc⟩ := h.named E hE
         have h3 := h1.1.resolve_right fun h3 => h3.2.1 rfl
         have h4 := (M.frozen_iff (Y := ⟨c, .open⟩)).1 (by
@@ -399,7 +399,7 @@ theorem voter_head (M : Moment sp name slot who A Φ t l S D place (m + 1) m loc
         rcases hs with hs | ⟨hs, -⟩
         · cases hs
         · obtain ⟨p, h3, h4, -⟩ := hs rfl
-          exact ⟨p, h3, h4⟩) (node name X) (AC.views sp A Φ t false)
+          exact ⟨p, h3, h4⟩)
     rw [← hq, eB] at e
     have sides : ∀ E ∈ g'.children X, E.payload ≠ .open ∧ E.block = X.block ∧
         E ∈ l.cross ∧ C.slot < m + 1 := by

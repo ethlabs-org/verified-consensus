@@ -31,7 +31,7 @@ leaders come until the end of the run: in every `X` slots a pattern of four lead
 top. -/
 def EngineFinalLive : Prop := ∀ (X : (epbsAdvert ep).Idx) (gst : Time),
   Clean r → 3 * ep.fgSlots ≤ ep.timeout →
-    Healthy (epbsLeaders ep) (epbsAdvert ep) r.2 gst →
+    Healthy (epbsAdvert ep) r.2 gst →
       LedOn (epbsLeaders ep) (epbsAdvert ep) r.2 .final X (readyFrom (epbsAdvert ep) r.2 gst)
         r.2.horizon →
         (reads r.2).TxLive (delays r.2 (epbsAdvert ep).params.catchUp) .finalized
@@ -41,7 +41,7 @@ def EngineFinalLive : Prop := ∀ (X : (epbsAdvert ep).Idx) (gst : Time),
 /-- **The certified guarantees of the healthy situation**, for all ledgers, with our latency. -/
 def EngineHealthyCorrect : Prop := Clean r → 3 * ep.fgSlots ≤ ep.timeout →
   HealthyRun (epbsLeaders ep) (ourAdvert ep) r.2
-    (Healthy (epbsLeaders ep) (ourAdvert ep) r.2)
+    (Healthy (ourAdvert ep) r.2)
 
 end Consensus.Layers.Slots.EpbsRun
 end

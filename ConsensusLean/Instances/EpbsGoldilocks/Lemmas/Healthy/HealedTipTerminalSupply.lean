@@ -102,7 +102,6 @@ private theorem record_resolved_slot_lt (hclean : CleanRun r) {y : V} {j₀ q s 
   have hv := hclean.1
   have hrm := (AC.nodeChain_iff.mp (Family.nodeChain_atCut r y m)).1
   have hinj := (Goldilocks.Store.accepted_tree _ _ _ _ hrm).2.1.1
-  have hjl : j₀ < r.2.events.length := hS.event_lt_length
   obtain ⟨e, he, ℓ, hc, h⟩ := slottedConfirmation_iff.mp hS
   obtain ⟨B, hBerase, hBr, hBs⟩ : ∃ B : Beacon (Fintype.card V),
       (∃ B₀ ∈ (Reads.atCut r y (j₀ + 1)).node.fg.tree, B = eraseBlock B₀) ∧ B.root = c.root ∧
@@ -111,7 +110,7 @@ private theorem record_resolved_slot_lt (hclean : CleanRun r) {y : V} {j₀ q s 
     · obtain ⟨B, hB, -, hBr, hst⟩ := (Confirmation.deepest_spec hsel).1.1
       have hqT : q' ∈ Reads.talliesAt r y j₀ :=
         (mem_talliesAt_iff hv).mpr ⟨q, e, he, by rw [tallyDelta_eq]; exact hq'⟩
-      obtain ⟨B₀, hB₀, rfl⟩ := (tally_frame_retained r.2 hv y j₀ hjl q' hqT).2 hB
+      obtain ⟨B₀, hB₀, rfl⟩ := (tally_frame_retained r.2 hv y j₀ q' hqT).2 hB
       exact ⟨_, ⟨B₀, hB₀, rfl⟩, hBr,
         hqs ▸ hst.resolve_left hres⟩
     · unfold Confirmation.optimisticSelect at hsel

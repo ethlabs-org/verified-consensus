@@ -81,8 +81,8 @@ theorem score_of_count_cover (V : Declaration n Node) (p q : Node → Prop)
   omega
 
 /-- **The older split elects the carried status.** -/
-theorem chooseStatus_of_carried_cover {a : Node} {s : Nat} {B : Beacon n}
-    {H V : Declaration n Node} {ptc : PtcCount n} {dom : Node → Prop}
+theorem chooseStatus_of_carried_cover {s : Nat} {B : Beacon n}
+    {V : Declaration n Node} {ptc : PtcCount n} {dom : Node → Prop}
     {held : Envelope n → Prop} (hs : B.slot + 2 ≤ s) (full : Bool) (S K : Finset (Fin n))
     (hSK : S ⊆ K) (hVK : V.participants ⊆ K)
     (hCarry : ∀ i ∈ S, 1 < (V.held.filter fun v => v.signer = i).card ∨
@@ -92,7 +92,7 @@ theorem chooseStatus_of_carried_cover {a : Node} {s : Nat} {B : Beacon n}
     (hDom : dom ⟨B.root, if full then .full else .empty⟩)
     (hMargin : K.card + (S.filter fun i => 1 < (V.held.filter fun v => v.signer = i).card).card
       < 2 * S.card) :
-    chooseStatus Φ a s B H ptc dom held id V = if full then .full else .empty := by
+    chooseStatus Φ s B V ptc dom held id = if full then .full else .empty := by
   unfold chooseStatus
   rw [ite_eq_right_of_eq_false _ _ (eq_false (by omega)),
     ite_eq_right_of_eq_false _ _ (eq_false (by omega))]
@@ -108,14 +108,14 @@ theorem chooseStatus_of_carried_cover {a : Node} {s : Nat} {B : Beacon n}
     simp [ForkChoice.olderStatus, hDom, Nat.not_le_of_lt h.2]
 
 /-- **A walk that elects `st` at `B` ends at or above `⟨B, st⟩`.** -/
-theorem headWalk_status_at {a : Node} {s : Nat} {H V : Declaration n Node}
+theorem headWalk_status_at {s : Nat} {V : Declaration n Node}
     {P : Beacon n → PtcCount n} {dom : Node → Prop} {held : Envelope n → Prop} {B : Beacon n}
-    (hB : B ∈ Φ.tree) {st : Status} (hst : chooseStatus Φ a s B H (P B) dom held id V = st)
+    (hB : B ∈ Φ.tree) {st : Status} (hst : chooseStatus Φ s B V (P B) dom held id = st)
     (fuel : Nat) :
-    Extends Φ ⟨B.root, st⟩ (headWalk Φ a s H P V dom held id fuel B .pending) := by
+    Extends Φ ⟨B.root, st⟩ (headWalk Φ s V P dom held id fuel B .pending) := by
   classical
   let status : Status := if (Status.pending : Status) = .pending then
-    chooseStatus Φ a s B H (P B) dom held id V else .pending
+    chooseStatus Φ s B V (P B) dom held id else .pending
   have hs : status = st := (ite_eq_left_of_eq_true _ _ (eq_true rfl)).trans hst
   cases fuel with
   | zero =>
@@ -130,14 +130,14 @@ theorem headWalk_status_at {a : Node} {s : Nat} {H V : Declaration n Node}
     change Extends Φ ⟨B.root, st⟩
       (if h : ∃ C, eligible C ∧ ∀ D, eligible D → score D < score C ∨
           (score D = score C ∧ C.root ≤ D.root) then
-        headWalk Φ a s H P V dom held id k h.choose .pending else ⟨B.root, status⟩)
+        headWalk Φ s V P dom held id k h.choose .pending else ⟨B.root, status⟩)
     split
     · rename_i h
       have hC := h.choose_spec.1
       have hbind : ChildBinds B h.choose st := hs ▸ hC.2.2.1
       have hstep : Extends Φ ⟨B.root, st⟩ ⟨h.choose.root, .pending⟩ :=
         .single ⟨B, hB, rfl, Or.inr ⟨rfl, h.choose, hC.1, rfl, hbind⟩⟩
-      exact hstep.trans (headWalk_extends a s H V P dom held k _ .pending hC.1)
+      exact hstep.trans (headWalk_extends s V P dom held k _ .pending hC.1)
     · rw [hs]
 
 private theorem pred_unique (hRoot : Set.InjOn (fun B : Beacon n => B.root) Φ.tree)
@@ -193,13 +193,13 @@ private theorem slot_lt_of_extends_ne (hRoot : Set.InjOn (fun B : Beacon n => B.
 /-- **A walk that passes `B` from below elects `B`'s status there.** If the walk starts at a
 node `⟨X, i⟩` not above `⟨B, PENDING⟩` and ends above `⟨B, PENDING⟩`, it visits `B` undecided,
 so its output extends `⟨B, chooseStatus …⟩`. -/
-theorem headWalk_through (hRoot : Set.InjOn (fun B : Beacon n => B.root) Φ.tree) {a : Node}
-    {s : Nat} {H V : Declaration n Node} {P : Beacon n → PtcCount n} {dom : Node → Prop}
+theorem headWalk_through (hRoot : Set.InjOn (fun B : Beacon n => B.root) Φ.tree)
+    {s : Nat} {V : Declaration n Node} {P : Beacon n → PtcCount n} {dom : Node → Prop}
     {held : Envelope n → Prop} {B : Beacon n} (hB : B ∈ Φ.tree) (fuel : Nat) (X : Beacon n)
     (i : Status) (hX : X ∈ Φ.tree) (hbelow : ¬ Extends Φ ⟨B.root, .pending⟩ ⟨X.root, i⟩)
-    (hpass : Extends Φ ⟨B.root, .pending⟩ (headWalk Φ a s H P V dom held id fuel X i)) :
-    Extends Φ ⟨B.root, chooseStatus Φ a s B H (P B) dom held id V⟩
-      (headWalk Φ a s H P V dom held id fuel X i) := by
+    (hpass : Extends Φ ⟨B.root, .pending⟩ (headWalk Φ s V P dom held id fuel X i)) :
+    Extends Φ ⟨B.root, chooseStatus Φ s B V (P B) dom held id⟩
+      (headWalk Φ s V P dom held id fuel X i) := by
   classical
   have hXB : X.root ≠ B.root := fun he => hbelow (by
     rw [he]
@@ -210,7 +210,7 @@ theorem headWalk_through (hRoot : Set.InjOn (fun B : Beacon n => B.root) Φ.tree
     rcases extends_total hRoot hx hb with h | h
     · exact slot_lt_of_extends_ne hRoot hX hB h hXB
     · exact (hbelow h).elim
-  let status := if i = .pending then chooseStatus Φ a s X H (P X) dom held id V else i
+  let status := if i = .pending then chooseStatus Φ s X V (P X) dom held id else i
   have hs : Extends Φ ⟨X.root, i⟩ ⟨X.root, status⟩ :=
     split_extends hX _ _ (fun h => ite_eq_right h)
   -- the walk cannot stop at `X`
@@ -224,10 +224,10 @@ theorem headWalk_through (hRoot : Set.InjOn (fun B : Beacon n => B.root) Φ.tree
     let score (C : Beacon n) := V.score (Extends Φ ⟨C.root, .pending⟩) true
     let eligible (C : Beacon n) := C ∈ Φ.tree ∧ dom ⟨C.root, .pending⟩ ∧
       ChildBinds X C status ∧ (X ∉ Φ.viableHeads ∨ C.slot = s ∨ V.participants.card < 2 * score C)
-    have hw : headWalk Φ a s H P V dom held id (k + 1) X i =
+    have hw : headWalk Φ s V P dom held id (k + 1) X i =
         if h : ∃ C, eligible C ∧ ∀ D, eligible D → score D < score C ∨
           (score D = score C ∧ C.root ≤ D.root) then
-        headWalk Φ a s H P V dom held id k h.choose .pending else ⟨X.root, status⟩ := by
+        headWalk Φ s V P dom held id k h.choose .pending else ⟨X.root, status⟩ := by
       rw [headWalk]
     rw [hw] at hpass ⊢
     by_cases h : ∃ C, eligible C ∧ ∀ D, eligible D → score D < score C ∨
@@ -240,8 +240,8 @@ theorem headWalk_through (hRoot : Set.InjOn (fun B : Beacon n => B.root) Φ.tree
       · obtain rfl : h.choose = B := hRoot hC.1 hB hCB
         exact headWalk_status_at hB rfl k
       · refine headWalk_through hRoot hB k _ _ hC.1 (fun hp => ?_) hpass
-        have hx : Extends Φ ⟨X.root, i⟩ (headWalk Φ a s H P V dom held id k h.choose .pending) :=
-          (hs.tail hedge).trans (headWalk_extends a s H V P dom held k _ .pending hC.1)
+        have hx : Extends Φ ⟨X.root, i⟩ (headWalk Φ s V P dom held id k h.choose .pending) :=
+          (hs.tail hedge).trans (headWalk_extends s V P dom held k _ .pending hC.1)
         have hlt := below _ hx hpass
         rcases hp.cases_tail with he | ⟨c, hc, hce⟩
         · exact hCB (congrArg Node.root he)

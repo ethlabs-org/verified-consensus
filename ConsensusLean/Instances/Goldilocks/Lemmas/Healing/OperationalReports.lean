@@ -3,6 +3,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Confirmation
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.ConfirmationLocks
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Run.Goldilocks
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Run.Projection
+public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.AC.Candidates
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.AC.Confirmation
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.FastExpiry
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Carry

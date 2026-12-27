@@ -83,7 +83,7 @@ theorem proposerLocks_comparable (hv : (epbsSystem ep V).Valid r)
     exact h.2
   -- The proposer's lock is held at the cut before its event, of slot exactly `s`.
   have hl' : l ∈ (Reads.atCut r v i).node.ac.locks := by
-    rw [← Family.locks_proposalRead r hv ht he]; exact hl
+    rw [← Family.locks_proposalRead r hv ht]; exact hl
   have hsl : (Family.params L).slot t = s + 1 := by
     rw [ht]; exact Family.slot_slotStart L s
   have hlub := ((AC.lockSlot_iff.mp (Family.lockSlot_proposalRead r hv ht he).1).2 l hl).1

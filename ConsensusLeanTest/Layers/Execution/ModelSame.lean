@@ -2,6 +2,7 @@ module
 public import ConsensusLeanTest.Layers.Execution.Model
 public import ConsensusLean.Spec.Occurs
 public import ConsensusLeanTest.Layers.Execution.ModelOccurs
+public import ConsensusLean.Milestones.SysOf
 import ConsensusLean.Lemmas.Model.Alone
 import ConsensusLean.Lemmas.Model.SysLog
 import ConsensusLean.Lemmas.Model.Truncate
@@ -37,20 +38,19 @@ open Consensus.Model Blocks
 variable {O : OutputSchema} {F : ProtocolFamily O}
 
 /-- The members of the watched committee at `t`. -/
-def watched (L : Leaders F) {V : Type} [Fintype V] {E : Env V} (d : Drawn F E) (t : Time) :
-    Finset V :=
-  (L.committee (pubOf E) t).elim Finset.univ fun r => (d.sel r).map d.key.toEmbedding
+def watched {V : Type} [Fintype V] {E : Env V} (d : Drawn F E) (t : Time) : Finset V :=
+  ((protoOf F E).participationRole t).elim Finset.univ fun r => (d.sel r).map d.key.toEmbedding
 
 /-- **Slots, leaders and committees, as a condition on the draw.** -/
 def slots (L : Leaders F) (K : Advert) (c : Capability) : Draw F K.Idx where
-  sleepy {_ _ _ E} d := d.point.CommitteeSleepyOn (watched L d) K.params.θ 0
+  sleepy {_ _ _ E} d := d.point.SleepyIn (watched d) K.params.θ 0
     (K.params.catchUp * E.ΔAC) (K.params.committeeAhead * E.ΔAC) 0 d.point.horizon
   outage {_ _ _ E} d := ∀ δ, 0 ≤ δ → δ ≤ K.params.η * E.ΔAC →
-    d.point.CommitteeSleepyOn (fun t => watched L d (max 0 (t - δ))) K.params.θ
+    d.point.SleepyIn (fun t => watched d (max 0 (t - δ))) K.params.θ
       (K.params.η * E.ΔAC) (max (K.params.catchUp * E.ΔAC) (K.params.η * E.ΔAC - 1))
       (K.params.committeeAhead * E.ΔAC) 0 d.point.horizon
   healthy {_ _ _ _} g d :=
-    d.point.CommitteeHealthyOn (watched L d) K.params.βK (max g 0) d.point.horizon
+    d.point.CommitteeHealthyOn (watched d) K.params.βK (max g 0) d.point.horizon
   lucky {_ _ _ E} i a b d := PatternRecurrence d.point d.key (fun s => d.sel (L.role (pubOf E) s))
     (L.grid (pubOf E)) (K.progress c i) (K.params.catchUp * E.ΔAC) a b
   part h ha hb t ht h1 h2 := h t ((max_le_max_right 0 ha).trans ht) (h1.trans hb) h2
@@ -155,28 +155,28 @@ theorem convict_iff {α : ℚ} {u v : V} {i j : Nat} : Convict α rho u i v j �
 variable {L : Leaders F} {K : Advert} {c : Capability} {α : ℚ}
 
 omit [DecidableEq V] in
-theorem watched_eq : watched L (drawn rho) = committee L rho := by
+theorem watched_eq : watched (drawn rho) = committee rho := by
   funext t
-  change (L.committee (pubOf E) t).elim Finset.univ (fun r => (rho.sel r).map rho.key.toEmbedding)
-    = _
+  change ((protoOf F E).participationRole t).elim Finset.univ
+    (fun r => (rho.sel r).map rho.key.toEmbedding) = _
   unfold committee
-  cases L.committee (pubOf E) t <;> rfl
+  cases (protoOf F E).participationRole t <;> rfl
 
 theorem sleepy_iff : Sleepy (slots L K c) (numbers K α).sleepy rho ↔
-    Consensus.Sleepy L K rho := by
+    Consensus.Sleepy K rho := by
   unfold Sleepy Consensus.Sleepy
   rw [← watched_eq]
   rfl
 
 theorem healthy_iff {g : Int} : Healthy (slots L K c) (numbers K α).healthy rho g ↔
-    Consensus.Healthy L K rho g := by
+    Consensus.Healthy K rho g := by
   unfold Healthy Consensus.Healthy
   rw [← watched_eq]
   rfl
 
 theorem outage_iff {T b₀ b₁ : Int} : Outage (slots L K c) (numbers K α).sleepy
     (numbers K α).outage rho T b₀ b₁ ↔
-      Consensus.Outage L K rho T b₀ b₁ := by
+      Consensus.Outage K rho T b₀ b₁ := by
   unfold Outage Consensus.Outage
   rw [← watched_eq]
   rfl
@@ -350,60 +350,50 @@ theorem ready_upTo {W c t : Int} (hh : b ≤ rho.horizon) :
   · refine Finset.mem_union_left _ (mem.2 ⟨h, ?_⟩)
     exact (mem.1 ((Finset.mem_union.1 hv).resolve_right fun h' => h (hf h'))).2
 
-/-- A sleepy run stays sleepy if it is cut short. This needs a share that is not negative. -/
-theorem sleepy_upTo (hθ : 0 ≤ K.params.θ) (hv : rho.ExecutionValid) (hh : b ≤ rho.horizon)
-    (h : Consensus.Sleepy L K rho) : Consensus.Sleepy L K (rho.upTo b) := by
+/-- Participation without a look-back stays as it is if the run is cut short. This needs a share
+that is not negative. -/
+theorem sleepyIn_upTo {S : Int → Finset V} {θ : ℚ} {c W : Int} (hθ : 0 ≤ θ) (hh : b ≤ rho.horizon)
+    (h : rho.point.SleepyIn S θ 0 c W 0 rho.horizon) :
+    (rho.upTo b).point.SleepyIn S θ 0 c W 0 b := by
   classical
-  have dis {p : EnvPoint V} {c t : Int} : Disjoint (p.readyAt c t) (p.faultyAt t) := by
-    refine Finset.disjoint_left.2 fun v h1 h2 => ?_
-    simp only [EnvPoint.readyAt, Finset.mem_filter] at h1
-    exact h1.2.1 h2
-  refine ⟨psync_upTo hv hh h.1, fun t h1 h2 => ?_, fun t h1 h2 hne => ?_⟩
-  · obtain ⟨hr, hu⟩ := ready_upTo (rho := rho) (W := delays rho K.params.ahead)
-      (c := delays rho K.params.catchUp) (t := t) hh
-    have h3 := h.2.1 t h1 (h2.trans hh)
-    have h4 := Finset.card_le_card hu
-    rw [Finset.card_union_of_disjoint dis, Finset.card_union_of_disjoint dis] at h4
-    refine lt_of_le_of_lt (mul_le_mul_of_nonneg_left (by exact_mod_cast h4) hθ)
-      (lt_of_lt_of_le h3 ?_)
-    exact_mod_cast Finset.card_le_card hr
-  · obtain ⟨hr, hu⟩ := ready_upTo (rho := rho) (W := delays rho K.params.committeeAhead)
-      (c := delays rho K.params.catchUp) (t := t) hh
-    have h3 := h.2.2 t h1 (h2.trans hh) hne
-    rw [ite_eq_left le_rfl] at h3 ⊢
-    have h4 := Finset.card_le_card (Finset.inter_subset_inter_right (u := committee L rho t) hu)
-    rw [Finset.union_inter_distrib_right, Finset.union_inter_distrib_right,
-      Finset.card_union_of_disjoint (dis.mono Finset.inter_subset_left Finset.inter_subset_left),
-      Finset.card_union_of_disjoint (dis.mono Finset.inter_subset_left Finset.inter_subset_left)]
-      at h4
-    refine lt_of_le_of_lt (mul_le_mul_of_nonneg_left (by exact_mod_cast h4) hθ)
-      (lt_of_lt_of_le h3 ?_)
-    exact_mod_cast Finset.card_le_card (Finset.inter_subset_inter_right hr)
+  intro t h1 h2 hne
+  obtain ⟨hr, hu⟩ := ready_upTo (rho := rho) (W := W) (c := c) (t := t) hh
+  have h3 := h t h1 (h2.trans hh) hne
+  dsimp only at h3 ⊢
+  rw [ite_eq_left le_rfl, Finset.union_empty] at h3 ⊢
+  refine lt_of_le_of_lt (mul_le_mul_of_nonneg_left ?_ hθ) (lt_of_lt_of_le h3 ?_)
+  · exact_mod_cast Finset.card_le_card (Finset.inter_subset_inter_right hu)
+  · exact_mod_cast Finset.card_le_card (Finset.inter_subset_inter_right hr)
+
+/-- A sleepy run stays sleepy if it is cut short. -/
+theorem sleepy_upTo (hθ : 0 ≤ K.params.θ) (hv : rho.ExecutionValid) (hh : b ≤ rho.horizon)
+    (h : Consensus.Sleepy K rho) : Consensus.Sleepy K (rho.upTo b) :=
+  ⟨psync_upTo hv hh h.1, sleepyIn_upTo hθ hh h.2.1, sleepyIn_upTo hθ hh h.2.2⟩
 
 theorem committeeHealthy_upTo {g : Int} (hh : b ≤ rho.horizon)
-    (h : rho.point.CommitteeHealthyOn (committee L rho) K.params.βK g rho.horizon) :
-    (rho.upTo b).point.CommitteeHealthyOn (committee L (rho.upTo b)) K.params.βK g b := by
+    (h : rho.point.CommitteeHealthyOn (committee rho) K.params.βK g rho.horizon) :
+    (rho.upTo b).point.CommitteeHealthyOn (committee (rho.upTo b)) K.params.βK g b := by
   intro t h1 h2 hne
   refine lt_of_le_of_lt ?_ (h t h1 (h2.trans hh) hne)
   exact_mod_cast Finset.card_le_card
     (Finset.inter_subset_inter_right (rho.point.faultyAt_mono hh))
 
 theorem healthy_upTo {g : Int} (hv : rho.ExecutionValid) (hh : b ≤ rho.horizon)
-    (h : Consensus.Healthy L K rho g) : Consensus.Healthy L K (rho.upTo b) g := by
+    (h : Consensus.Healthy K rho g) : Consensus.Healthy K (rho.upTo b) g := by
   classical
   refine ⟨psync_upTo hv hh h.1, healthyOn_upTo hh h.2.1, slow_upTo hv hh
     (mul_pos (by exact_mod_cast K.params.slowDelay.pos) E.ΔAC_pos) h.2.2.1,
     committeeHealthy_upTo hh h.2.2.2⟩
 
-theorem outage_order {T b₀ b₁ : Int} (h : Consensus.Outage L K rho T b₀ b₁) : T ≤ b₁ := by
+theorem outage_order {T b₀ b₁ : Int} (h : Consensus.Outage K rho T b₀ b₁) : T ≤ b₁ := by
   have h1 : (0 : Int) ≤ (K.params.lag : Int) * E.ΔAC :=
     mul_nonneg (Nat.cast_nonneg _) E.ΔAC_pos.le
   exact (le_add_of_nonneg_right h1).trans (h.1.2.1.trans h.1.2.2.1)
 
 /-- An outage in a run is one in the run cut at its end. -/
 theorem outage_end {T b₀ b₁ : Int} (hv : rho.ExecutionValid)
-    (h : Consensus.Outage L K rho T b₀ b₁) :
-    Consensus.Outage L K (rho.upTo rho.horizon) T b₀ b₁ :=
+    (h : Consensus.Outage K rho T b₀ b₁) :
+    Consensus.Outage K (rho.upTo rho.horizon) T b₀ b₁ :=
   ⟨h.1, ⟨delivers_upTo hv le_rfl (fun a => by
     have : (0 : Int) < E.ΔAC := E.ΔAC_pos
     change a ≤ a + E.ΔAC - 1
@@ -577,9 +567,9 @@ theorem same (hθ : 0 ≤ K.params.θ) (list : ∀ pub, (F pub).Object → List 
   have key : ∀ (V : Type) [Fintype V] [DecidableEq V] (E : Env V),
       Correct F (fun s => slots L K (cap s)) (fun s => pace K (cap s)) (numbers K α) list E ↔
       ∀ rho : Run F E, rho.StructuralValid → AlwaysRun rho (list _) (Accountable α rho) ∧
-        (SleepyRun L K rho (Consensus.Sleepy L K rho) (Consensus.Outage L K rho) ∨ rho.Forgery ∨
+        (SleepyRun L K rho (Consensus.Sleepy K rho) (Consensus.Outage K rho) ∨ rho.Forgery ∨
           rho.HashCollision) ∧
-        (HealthyRun L K rho (Consensus.Healthy L K rho) ∨ rho.Forgery ∨ rho.HashCollision) :=
+        (HealthyRun L K rho (Consensus.Healthy K rho) ∨ rho.Forgery ∨ rho.HashCollision) :=
     fun V _ _ E => keeps_iff (fun _ _ hv _ hh h => sleepy_upTo hθ hv hh h)
       (fun _ _ _ hv _ hh h => healthy_upTo hv hh h)
       (fun _ _ _ _ hv h => ⟨outage_order h, outage_end hv h⟩) (fun _ _ => sleepy_iff)
@@ -599,12 +589,16 @@ theorem forall_cap {P : Capability → Prop} : (∀ s : Service, P (cap s)) ↔ 
 /-- **The situations occur exactly as the certified statement says.** -/
 theorem occurs_same (V : Type) [Fintype V] [DecidableEq V] (α : ℚ) :
     Occurs F (fun s => slots L K (cap s)) (fun s => pace K (cap s)) (numbers K α) V ↔
-      Consensus.Occurs L K (regimes L K) V := by
+      Consensus.Occurs L K (regimes K) V := by
   constructor
   · intro h
-    refine ⟨forall_cap.1 fun s i Δ hΔ => ?_, forall_cap.1 fun s i Δ hΔ => ?_,
-      forall_cap.1 fun s hs ho k hk hθ => ?_, forall_cap.1 fun s i Δ g hΔ hg => ?_,
-      forall_cap.1 fun s i Δ g hΔ hg => ?_, fun Δ k hΔ => ?_, fun Δ k hΔ => ?_⟩
+    refine { sleepy := forall_cap.1 fun s i Δ hΔ => ?_
+             sleepyGrowth := forall_cap.1 fun s i Δ hΔ => ?_
+             fewAwake := forall_cap.1 fun s hs ho k hk hθ => ?_
+             outage := fun Δ k hΔ => ?_
+             outageGrowth := fun Δ k hΔ => ?_
+             healthy := forall_cap.1 fun s i Δ g hΔ hg => ?_
+             healthyGrowth := forall_cap.1 fun s i Δ g hΔ hg => ?_ }
     · obtain ⟨E, rho, hc, hst, hs, hl, hx⟩ := h.sleepy s i Δ hΔ
       exact ⟨E, rho, hc, hst, ⟨sleepy_iff.1 hs, hl⟩, hx⟩
     · obtain ⟨E, rho, hc, hs, hl, hx⟩ := h.sleepyGrowth s i Δ hΔ
@@ -613,14 +607,14 @@ theorem occurs_same (V : Type) [Fintype V] [DecidableEq V] (α : ℚ) :
       refine ⟨i, fun Δ hΔ => ?_⟩
       obtain ⟨E, rho, hc, hst, hs, hl, hx⟩ := hi Δ hΔ
       exact ⟨E, rho, hc, hst, ⟨sleepy_iff.1 hs, hl⟩, hx⟩
+    · obtain ⟨E, rho, T, b₀, b₁, u, hc, hst, ho, hx⟩ := h.outage Δ k hΔ
+      exact ⟨E, rho, T, b₀, b₁, u, hc, hst, outage_iff.1 ho, hx⟩
+    · obtain ⟨E, rho, T, b₀, b₁, u, κ, hc, ho, hx⟩ := h.outageGrowth Δ k hΔ
+      exact ⟨E, rho, T, b₀, b₁, u, κ, hc, outage_iff.1 ho, hx⟩
     · obtain ⟨E, rho, hc, hst, he, hh, hl, hx⟩ := h.healthy s i Δ g hΔ hg
       exact ⟨E, rho, hc, hst, ⟨he, healthy_iff.1 hh, hl⟩, hx⟩
     · obtain ⟨E, rho, hc, he, hh, hl, hx⟩ := h.healthyGrowth s i Δ g hΔ hg
       exact ⟨E, rho, hc, ⟨he, healthy_iff.1 hh, hl⟩, hx⟩
-    · obtain ⟨E, rho, T, b₀, b₁, hc, hst, ho, hx⟩ := h.outage Δ k hΔ
-      exact ⟨E, rho, T, b₀, b₁, hc, hst, outage_iff.1 ho, hx⟩
-    · obtain ⟨E, rho, T, b₀, b₁, u, κ, hc, ho, hx⟩ := h.outageGrowth Δ k hΔ
-      exact ⟨E, rho, T, b₀, b₁, u, κ, hc, outage_iff.1 ho, hx⟩
   · intro h
     refine ⟨fun s i Δ hΔ => ?_, fun s i Δ hΔ => ?_, fun s hs ho k hk hθ => ?_,
       fun s i Δ g hΔ hg => ?_, fun s i Δ g hΔ hg => ?_, fun Δ k hΔ => ?_, fun Δ k hΔ => ?_⟩
@@ -636,8 +630,8 @@ theorem occurs_same (V : Type) [Fintype V] [DecidableEq V] (α : ℚ) :
       exact ⟨E, rho, hc, hst, he, healthy_iff.2 hh, hl, hx⟩
     · obtain ⟨E, rho, hc, ⟨he, hh, hl⟩, hx⟩ := h.healthyGrowth (cap s) i Δ g hΔ hg
       exact ⟨E, rho, hc, he, healthy_iff.2 hh, hl, hx⟩
-    · obtain ⟨E, rho, T, b₀, b₁, hc, hst, ho, hx⟩ := h.outage Δ k hΔ
-      exact ⟨E, rho, T, b₀, b₁, hc, hst, outage_iff.2 ho, hx⟩
+    · obtain ⟨E, rho, T, b₀, b₁, u, hc, hst, ho, hx⟩ := h.outage Δ k hΔ
+      exact ⟨E, rho, T, b₀, b₁, u, hc, hst, outage_iff.2 ho, hx⟩
     · obtain ⟨E, rho, T, b₀, b₁, u, κ, hc, ho, hx⟩ := h.outageGrowth Δ k hΔ
       exact ⟨E, rho, T, b₀, b₁, u, κ, hc, outage_iff.2 ho, hx⟩
 

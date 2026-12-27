@@ -11,13 +11,17 @@ surface. Names and bodies are unchanged.
 
 A chain's chain state (`FGParams.chainState`) is the fold of `stateTransition` from
 `ChainState.init`; a failed assertion makes the fold `none` (the block is refused). `roots` and
-`chainAtts` are its blocks' roots and attestations. -/
+`chainAtts` are its blocks' roots and attestations. `q` counts the signers that the stock
+quorum rule asks for. -/
 
 namespace Consensus.Goldilocks.FG
 
 namespace FGParams
 
 variable (gp : FGParams)
+
+/-- The count of the stock quorum rule, `q = ⌈2n/3⌉`. The transition reads the rule, not `q`. -/
+def q : Nat := (2 * gp.n + 2) / 3
 
 /-- The chain state after a chain (oldest first), or `none` if a block is refused. -/
 def chainState (c : List (FGBlock gp.n)) : Option (ChainState gp.n) :=

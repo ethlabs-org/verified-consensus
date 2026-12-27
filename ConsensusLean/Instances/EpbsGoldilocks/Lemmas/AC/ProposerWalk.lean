@@ -22,12 +22,12 @@ namespace Consensus.EpbsGoldilocks
 variable {n : Nat} {Φ : Frame n}
 
 /-- **A walk started at a PENDING beacon node is at or below the status its split selects.** -/
-theorem headWalk_pending_status (a : Node) (s : Nat) (H V : Declaration n Node)
+theorem headWalk_pending_status (s : Nat) (V : Declaration n Node)
     (P : Beacon n → PtcCount n) (dom : Node → Prop) (held : Envelope n → Prop) (fuel : Nat)
     {B : Beacon n} (hB : B ∈ Φ.tree) :
-    Extends Φ ⟨B.root, chooseStatus Φ a s B H (P B) dom held id V⟩
-      (headWalk Φ a s H P V dom held id fuel B .pending) := by
-  simpa only [ite_true] using headWalk_extends_status a s H V P dom held fuel B .pending hB
+    Extends Φ ⟨B.root, chooseStatus Φ s B V (P B) dom held id⟩
+      (headWalk Φ s V P dom held id fuel B .pending) := by
+  simpa only [ite_true] using headWalk_extends_status s V P dom held fuel B .pending hB
 
 /-- A split node is reached from its own beacon only from PENDING or from itself. -/
 theorem status_of_extends_same (hTree : Φ.tree.Finite)
@@ -54,8 +54,8 @@ every node on the line to `⟨b, st⟩` is in the walk domain, and `b` is older 
 two slots older when `st` is not PENDING, so every split on the way, `b`'s included, is an older
 split (no PTC count is read). -/
 theorem headWalk_cover_node (hTree : Φ.tree.Finite)
-    (hRoot : Set.InjOn (fun B : Beacon sp.n => B.root) Φ.tree) {a : Node} {s : Nat}
-    {H V : Declaration sp.n Node} {P : Beacon sp.n → PtcCount sp.n} {dom : Node → Prop}
+    (hRoot : Set.InjOn (fun B : Beacon sp.n => B.root) Φ.tree) {s : Nat}
+    {V : Declaration sp.n Node} {P : Beacon sp.n → PtcCount sp.n} {dom : Node → Prop}
     {held : Envelope sp.n → Prop} {b : Beacon sp.n} (hb : b ∈ Φ.tree) (hbs : b.slot < s)
     {st : Status} (hst : st ≠ .pending → b.slot + 1 < s) (S : Finset (Fin sp.n))
     (hS : ∀ k ∈ S, k ∈ V.participants ∧
@@ -66,7 +66,7 @@ theorem headWalk_cover_node (hTree : Φ.tree.Finite)
     (hDom : ∀ x, Extends Φ x ⟨b.root, st⟩ → dom x)
     {B : Beacon sp.n} {i : Status} (hB : B ∈ Φ.tree)
     (hpath : Extends Φ ⟨B.root, i⟩ ⟨b.root, st⟩) :
-    Extends Φ ⟨b.root, st⟩ (headWalk Φ a s H P V dom held id Φ.tree.ncard B i) := by
+    Extends Φ ⟨b.root, st⟩ (headWalk Φ s V P dom held id Φ.tree.ncard B i) := by
   classical
   have hpart : V.participants.card < 2 * S.card := by
     have hsub : V.participants ⊆ (V.participants.filter fun k => k ∉ S ∨
@@ -88,7 +88,7 @@ theorem headWalk_cover_node (hTree : Φ.tree.Finite)
   have split : ∀ B, B ∈ Φ.tree → B.slot + 1 < s → ∀ st', st' ≠ .pending →
       Extends Φ ⟨B.root, st'⟩ ⟨b.root, st⟩ →
       (∀ u, u ≠ .pending → u ≠ st' → ¬ Extends Φ ⟨b.root, st⟩ ⟨B.root, u⟩) →
-      chooseStatus Φ a s B H (P B) dom held id V = st' := by
+      chooseStatus Φ s B V (P B) dom held id = st' := by
     intro B hB hBs st' hst' hline hbelow
     have hoff {u : Status} (hu : u ≠ .pending) (hne : u ≠ st') :
         ¬ Extends Φ ⟨B.root, u⟩ ⟨b.root, st⟩ :=
@@ -207,7 +207,7 @@ theorem walk_proposer_cover (hTree : Φ.tree.Finite)
   rcases hAnchor with h | h
   · refine h.trans ?_
     nth_rewrite 1 [← ha]
-    exact headWalk_extends _ _ _ _ _ _ _ _ _ _ hB
+    exact headWalk_extends _ _ _ _ _ _ _ _ hB
   · rw [← ha] at h
     exact headWalk_cover_node hTree hRoot hb hbs hst S hS hCount
       (fun x hx => ⟨Or.inl ⟨hDom x hx, trivial⟩, trivial⟩) hB h

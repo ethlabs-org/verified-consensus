@@ -1,6 +1,6 @@
 module
 public import ConsensusLean.Milestones.Shape.Compile
-public import ConsensusLean.Spec.Model.System
+public import ConsensusLean.Spec.Model.Evidence
 public import ConsensusLean.Milestones.SysOf
 
 @[expose] public section

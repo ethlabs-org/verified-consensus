@@ -200,7 +200,7 @@ theorem statusFirstCount_of_parts (hv : (epbsSystem ep V).Valid r)
     have hi : j < r.2.events.length := emittedAt_lt_length hv hc
     have hvh : r.2.point.HonestAt (r.2.key c.signer) (r.2.cutTime (j + 1)) := by
       obtain ⟨q₀, hq₀, -, hhon⟩ := emittedAt_iff.mp hc
-      exact (tally_frame_retained r.2 (show r.2.ExecutionValid from hv) _ j hi q₀ hq₀).1 ▸ hhon
+      exact (tally_frame_retained r.2 (show r.2.ExecutionValid from hv) _ j q₀ hq₀).1 ▸ hhon
     have hsub := store_subset_honestBlocks hv (Nat.succ_le_of_lt hi) hvh
     obtain ⟨st, hr, -, hst, -, hStore, -⟩ := Family.castStore_of_cast hq hqe
     obtain ⟨B', hB', hB'r⟩ := hBf

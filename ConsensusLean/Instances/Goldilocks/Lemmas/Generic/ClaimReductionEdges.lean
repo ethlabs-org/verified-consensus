@@ -80,7 +80,7 @@ variable {M : RunMap rho payload} {fgHold : Time} {L : ACCorrectLocal A M.signer
   {K : Contract ProgressReq} {D : OutagePolicy M} {R : StoredReadContext M}
 
 /-- Honest ancestry of two blocks held at honest cuts is a prefix of their chains. -/
-private theorem held_prefix (h : LocalClaimSuppliers M L K D R) (hv : rho.ExecutionValid)
+private theorem held_prefix (h : SleepyClaimSuppliers M L K D R) (hv : rho.ExecutionValid)
     (hc : ¬ rho.HashCollision) {u v : V} {i j : Nat} (hi : i ≤ rho.events.length)
     (hj : j ≤ rho.events.length) (hu : rho.point.HonestAt u (rho.cutTime i))
     (hv' : rho.point.HonestAt v (rho.cutTime j)) {X Y : A.Blk}
@@ -100,7 +100,7 @@ private theorem held_prefix (h : LocalClaimSuppliers M L K D R) (hv : rho.Execut
     _ _ hX hY hXY
 
 /-- An honest ancestor of a block held at an honest cut is in that block's chain. -/
-private theorem header_mem (h : LocalClaimSuppliers M L K D R) (hv : rho.ExecutionValid)
+private theorem header_mem (h : SleepyClaimSuppliers M L K D R) (hv : rho.ExecutionValid)
     (hc : ¬ rho.HashCollision) {v : V} {i : Nat} (hi : i ≤ rho.events.length)
     (hh : rho.point.HonestAt v (rho.cutTime i)) {X Y : A.Blk}
     (hY : Y ∈ (M.trace.state (M.validator.symm v) (M.cut i)).fg.tree)
@@ -146,10 +146,10 @@ theorem finalAccountabilityReduction (hv : rho.ExecutionValid)
       (M.trace.finalizedAt (M.validator.symm v) (M.cut j))
   · left
     rcases hcomp with hanc | hanc
-    · exact Or.inl (held_prefix h hv hc hi.1 hj.1 hu hv'
+    · exact Or.inl (held_prefix h.toSleepyClaimSuppliers hv hc hi.1 hj.1 hu hv'
         (h.honestChains.finalized_held hv u i hi.1 hu)
         (h.honestChains.finalized_held hv v j hj.1 hv') hanc)
-    · exact Or.inr (held_prefix h hv hc hj.1 hi.1 hv' hu
+    · exact Or.inr (held_prefix h.toSleepyClaimSuppliers hv hc hj.1 hi.1 hv' hu
         (h.honestChains.finalized_held hv v j hj.1 hv')
         (h.honestChains.finalized_held hv u i hi.1 hu) hanc)
   · right
@@ -197,7 +197,7 @@ durations from `OutageRecoveryBinding`, and both ready read points from
 `StoredReadTransport.end_read` at the local catch-up `C.catchUp ≤ cDur`. Their honest ancestry
 gives a chain prefix (`ReadRepresentation.ancestor_prefix`), with both tips held
 (`LocalReadPoint.held`). -/
-theorem persistenceReduction (hv : rho.ExecutionValid) (h : LocalClaimSuppliers M L K D R)
+theorem persistenceReduction (hv : rho.ExecutionValid) (h : SleepyClaimSuppliers M L K D R)
     (g : O.Id) (hg : O.output .stable = some g) (T b₀ b₁ : Time)
     (hout : (Sys F V).Outage (shapeProgress F V).toExternal K T b₀ b₁ ⟨E, rho⟩)
     (hfail : FaultyFail M.trace M.honest rho.horizon) :
@@ -335,12 +335,12 @@ theorem healedSafetyReduction (hcf : CommitteeHalfFit K) (hv : rho.ExecutionVali
       (hmono hpu) (hmono hpv) hbu hbv)
     rw [← h.storedRead.source_tip, ← h.storedRead.source_tip] at hcomp
     rcases hcomp with hXY | hXY
-    · exact Or.inl (held_prefix h hv hc hi.1 hj.1 hu.1 hv'.1 hmu hmv hXY)
-    · exact Or.inr (held_prefix h hv hc hj.1 hi.1 hv'.1 hu.1 hmv hmu hXY)
+    · exact Or.inl (held_prefix h.toSleepyClaimSuppliers hv hc hi.1 hj.1 hu.1 hv'.1 hmu hmv hXY)
+    · exact Or.inr (held_prefix h.toSleepyClaimSuppliers hv hc hj.1 hi.1 hv'.1 hu.1 hmv hmu hXY)
   · obtain ⟨-, -, -, hri, hmi⟩ := hread v i hi hvi
     obtain ⟨-, -, -, hrj, hmj⟩ := hread v j hj hvj
     rw [hri, hrj]
-    exact held_prefix h hv hc hi.1 hj.1 hvi.1 hvj.1 hmi hmj
+    exact held_prefix h.toSleepyClaimSuppliers hv hc hi.1 hj.1 hvi.1 hvj.1 hmi hmj
       (h.healedAncestry hv hc cap idx gst hcap hH hprog hheal0 hb v i j hi hij hj hvi hvj
         (h.storedRead.now_bound hv v j hj.1 hvj.1))
 
@@ -469,7 +469,7 @@ theorem healthyLivenessReduction (hcf : CommitteeHalfFit K) (hv : rho.ExecutionV
     change M.header (W.block 0) ∈
       (F (Model.pubOf E)).out g (rho.stateBefore ((chainTrace rho).endCut D) w).st.1
     rw [M.output_eq g w _ hi, M.state_eq w _ hi hh, h.reads.finalized_tip g hg]
-    exact header_mem h hv hc hi hh hFt hF hroot
+    exact header_mem h.toSleepyClaimSuppliers hv hc hi hh hFt hF hroot
   have hcap : cap = .available ∨ cap = .stable := by
     cases cap
     · exact Or.inl rfl
@@ -501,7 +501,8 @@ theorem healthyLivenessReduction (hcf : CommitteeHalfFit K) (hv : rho.ExecutionV
     (by linarith [h.deadlines.latency_le_margin]) (hmono hp) hbd hlt
   have hCt := h.localRead.held _ _ _ _ _ hrun _ _ _ _ hp.1
   rw [end_read_output_eq h.storedRead hv hgtip hc0 hD0 htD hwr]
-  exact header_mem h hv hc (Nat.findGreatest_le _) (honest_endCut hD0 hwr) hCt hanc hroot
+  exact header_mem h.toSleepyClaimSuppliers hv hc (Nat.findGreatest_le _) (honest_endCut hD0 hwr)
+    hCt hanc hroot
 
 end HealthyLivenessProof
 
@@ -509,7 +510,7 @@ section SleepyReductions
 
 private theorem sleepy_windows {M : RunMap rho payload} {K : Contract ProgressReq}
     {fgHold : Time} {C : ACCorrectLocal A M.signer fgHold} (hw : SleepyWindowSupply M K C)
-    (hf : ClaimDeadlineFit M K C) (hv : rho.ExecutionValid)
+    (hf : OutageRecoveryBinding M K C) (hv : rho.ExecutionValid)
     (hs : (Sys F V).Sleepy (shapeProgress F V).toExternal K ⟨E, rho⟩) :
     ∃ p, RunPointBinding M.trace M.honest p ∧
       SleepyLayer1.CommitteeWindow C p M.committee rho.horizon := by
@@ -520,7 +521,7 @@ private theorem sleepy_windows {M : RunMap rho payload} {K : Contract ProgressRe
     SleepyLayer1.committee_transport M C p rho.horizon _ _ hb.ge hc rfl h0 h1 (hw hv hs)⟩
 
 /-- Bounded explicit-read sleepy safety, preserving the original collision excuse. -/
-theorem sleepy_safety_reduction (hv : rho.ExecutionValid) (h : LocalClaimSuppliers M L K D R)
+theorem sleepy_safety_reduction (hv : rho.ExecutionValid) (h : SleepyClaimSuppliers M L K D R)
     (cap : Capability) (g : O.Id) (hcap : cap = .available ∨ cap = .stable)
     (hg : O.output cap = some g)
     (hs : (Sys F V).Sleepy (shapeProgress F V).toExternal K ⟨E, rho⟩)
@@ -531,7 +532,7 @@ theorem sleepy_safety_reduction (hv : rho.ExecutionValid) (h : LocalClaimSupplie
   left
   have hrun := h.run.run hv
   have hnc := h.run.no_collision hv hcollision
-  obtain ⟨p, hp, hK⟩ := sleepy_windows h.sleepyWindows h.deadlines hv hs
+  obtain ⟨p, hp, hK⟩ := sleepy_windows h.sleepyWindows h.recovery hv hs
   have hsafe := h.sleepyRead E.ΔAC rho.horizon p le_rfl hrun hnc hp
     (h.regime.sleepy hv hcollision hs) hK hfail
   have htip : ∀ st t, M.tip g st t = A.confirmed st.ac (Node.frame st) t := by
@@ -548,7 +549,7 @@ theorem sleepy_safety_reduction (hv : rho.ExecutionValid) (h : LocalClaimSupplie
     apply h.storedRead.ready_point hv L.catchUp L.durations.2.1 v i hi
     refine ⟨hr.1, fun u hu hut => hr.2 u ?_ hut⟩
     apply le_trans (max_le_max_left 0 ?_) hu
-    have hc := h.deadlines.catchUp
+    have hc := h.recovery.catchUp
     change L.catchUp + 1 ≤ (Sys F V).cDur K ⟨E, rho⟩ at hc
     linarith
   have chainPrefix {u v i j} (hi : i ≤ rho.events.length) (hj : j ≤ rho.events.length)
@@ -585,7 +586,7 @@ theorem sleepy_safety_reduction (hv : rho.ExecutionValid) (h : LocalClaimSupplie
     exact chainPrefix hi.1 hj.1 hvi hvj ha
 
 /-- Reader-conditional proposal liveness from the jointly admissible witness. -/
-theorem sleepy_liveness_reduction (hv : rho.ExecutionValid) (h : LocalClaimSuppliers M L K D R)
+theorem sleepy_liveness_reduction (hv : rho.ExecutionValid) (h : SleepyClaimSuppliers M L K D R)
     (cap : Capability) (g : O.Id) (hcap : cap = .available ∨ cap = .stable)
     (hg : O.output cap = some g) (idx : K.Idx)
     (hs : (Sys F V).Sleepy (shapeProgress F V).toExternal K ⟨E, rho⟩)
@@ -598,14 +599,14 @@ theorem sleepy_liveness_reduction (hv : rho.ExecutionValid) (h : LocalClaimSuppl
   left
   have hrun := h.run.run hv
   have hnc := h.run.no_collision hv hcollision
-  obtain ⟨p, hp, hK⟩ := sleepy_windows h.sleepyWindows h.deadlines hv hs
+  obtain ⟨p, hp, hK⟩ := sleepy_windows h.sleepyWindows h.recovery hv hs
   have htip : ∀ st t, M.tip g st t = A.confirmed st.ac (Node.frame st) t := by
     rcases hcap with rfl | rfl
     · exact M.available_tip g hg
     · exact h.reads.confirmed_tip g hg
   intro t ht hb hr
   obtain ⟨X, k, htk, hP, hmargin, hnonroot, hk, hhold, hready⟩ :=
-    h.proposalWitness.sleepy hv hcollision cap idx t hcap hprog ht hb hr
+    h.sleepyWitness hv hcollision cap idx t hcap hprog ht hb hr
   refine ⟨M.trace.time k, M.keyIndex X.proposer, M.header X, htk, ?_,
     h.progress.proposal X k hP.1 hP.2.1.1, ?_⟩
   · rw [M.key_eq]
@@ -617,7 +618,7 @@ theorem sleepy_liveness_reduction (hv : rho.ExecutionValid) (h : LocalClaimSuppl
     have hvlocal : rho.point.Ready L.catchUp v d := by
       refine ⟨hvready.1, fun u hu hut => hvready.2 u ?_ hut⟩
       apply le_trans (max_le_max_left 0 ?_) hu
-      have hc := h.deadlines.catchUp
+      have hc := h.recovery.catchUp
       change L.catchUp + 1 ≤ (Sys F V).cDur K ⟨E, rho⟩ at hc
       linarith
     obtain ⟨_, hstrict, hreader, hboundary⟩ :=
@@ -668,10 +669,12 @@ theorem meetsObligations_of_local (F : ChainShapeFamily O Info) (K : Contract Pr
   · exact finalMonotoneChainEdge hL.chains hL.honestChains hv g hg
   · exact finalAccountabilityReduction hv hL hK.accountability hK.accountableFraction g hg
   · exact healthyLivenessReduction hcf hv hL cap g hg idx gst (hK.healthy gst hs.1) hs.2
-  · exact sleepy_safety_reduction hv hL cap g hcap hg hs (hK.sleepy hv hs)
-  · exact sleepy_liveness_reduction hv hL cap g hcap hg idx hs.1 (hK.sleepy hv hs.1) hs.2
+  · exact sleepy_safety_reduction hv hL.toSleepyClaimSuppliers cap g hcap hg hs (hK.sleepy hv hs)
+  · exact sleepy_liveness_reduction hv hL.toSleepyClaimSuppliers cap g hcap hg idx hs.1
+      (hK.sleepy hv hs.1) hs.2
   · exact healedSafetyReduction hcf hv hL cap g hcap hg idx gst (hK.healthy gst hs.1) hs.2
-  · exact persistenceReduction hv hL g hg T b₀ b₁ hs (hK.outage hv T b₀ b₁ hs)
+  · exact persistenceReduction hv hL.toSleepyClaimSuppliers g hg T b₀ b₁ hs
+      (hK.outage hv T b₀ b₁ hs)
 
 end Capstone
 

@@ -237,7 +237,7 @@ with all that is below it.
 The first leader and the timeout are the time in which the chain leaves the heights of the
 disturbance, by a timeout if need be. After that the claim holds for every such `s`. The waits are
 those of today's certified proof: `m` slots pay for the count, the turn and the way of a vote, and
-three times `m` slots are not enough for a timeout. -/
+three times `m` slots are at most a timeout. -/
 def Finalizes (o : Outcome V B) (r : Run V B) (K : V → Nat → Known B) (e : FinalityRun V B)
     (g a z : Nat) : Prop :=
   ∀ (s₁ s m : Nat) (p₁ : V) (Q₁ : Proposal V B) (p : Fin 4 → V) (Q : Fin 4 → Proposal V B),

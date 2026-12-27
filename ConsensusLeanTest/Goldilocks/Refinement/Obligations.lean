@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.Goldilocks.Milestones.Contract
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.ContractDefs
 public import ConsensusLean.Proofs.RegimesRealizable.Main
 public import Solution
@@ -122,8 +123,9 @@ theorem assumptions_iff (S : Setup) : S.sign = (fun _ _ _ => true) →
           44 * (3 * ((6 + (4 * 2 - 6) + 0 + 0 + 3) / 4) + 2) ≤ 4 * D) := by
   intro hsign hrelease
   refine ⟨fun ⟨A⟩ => ⟨A.six_le_δt, fun D hD => ?_⟩, fun h => ⟨?_⟩⟩
-  · have := A.deep_final D hD
+  · have h := A.deep_final D hD
     have := A.two_le_fgSlots
+    unfold finalSlotsOf at h
     omega
   exact {
     fgSlots := 2
@@ -132,7 +134,7 @@ theorem assumptions_iff (S : Setup) : S.sign = (fun _ _ _ => true) →
       obtain ⟨t', h1, h2, h3⟩ := stock_sign_liveness pub y t ht
       exact ⟨t', h1, h2, h3, by rw [hsign]⟩
     release_liveness := fun pub y t _ => ⟨t, le_rfl, by simp, by rw [hrelease]⟩
-    timeout := by simpa using h.1
+    timeout := by simpa [finalSlotsOf] using h.1
     deep_final := h.2 }
 
 /-- (a) Rejection: an always-false signing calendar admits no contract assumptions. -/
@@ -157,12 +159,17 @@ theorem assumptions_iff_calendar (S : Setup) : Nonempty (ContractAssumptions S) 
       ∀ D, S.deepDepth = some D →
         40 * S.k + 28 * S.δt + 67 + 5 * G +
           44 * (3 * ((6 + (4 * c - 6) + R + G + 3) / 4) + 2) ≤ 4 * D := by
+  have e {c G R : Nat} (hc : 2 ≤ c) :
+      (6 + (4 * c - 6) + R + G + 3) / 4 = finalSlotsOf c R G := by unfold finalSlotsOf; omega
   constructor
   · rintro ⟨A⟩
-    exact ⟨A.fgSlots, A.signGap, A.releaseGap, A.two_le_fgSlots, A.sign_liveness,
-      A.release_liveness, A.timeout, A.deep_final⟩
-  · rintro ⟨c, G, R, hc, hs, hr, ht, hd⟩
-    exact ⟨⟨c, hc, G, hs, R, hr, ht, hd⟩⟩
+    refine ⟨A.fgSlots, A.signGap, A.releaseGap, A.two_le_fgSlots, A.sign_liveness,
+      A.release_liveness, ?_⟩
+    rw [e A.two_le_fgSlots]
+    exact ⟨A.timeout, A.deep_final⟩
+  · rintro ⟨c, G, R, hc, hs, hr, h⟩
+    rw [e hc] at h
+    exact ⟨⟨c, hc, G, hs, R, hr, h.1, h.2⟩⟩
 
 /-- (a) Rejection: a timeout of five is not admitted. -/
 theorem assumptions_empty_of_timeout (S : Setup) (h : S.δt = 5) :
@@ -183,6 +190,7 @@ theorem assumptions_empty_of_deep_166 (S : Setup) (hk : S.k = 2) (hδ : S.δt = 
   ⟨fun A => by
     have h := A.deep_final 166 hD
     have := A.two_le_fgSlots
+    unfold finalSlotsOf at h
     rw [hk, hδ] at h
     omega⟩
 
@@ -374,8 +382,18 @@ theorem fgSlots_ten (X : ℕ+) :
 theorem timeout_rejects_gap (S : Setup) (h : S.δt = 29) :
     ¬ ∃ A : ContractAssumptions S, A.fgSlots = 10 := by
   rintro ⟨A, hA⟩
-  have := A.timeout
+  have h := A.timeout
+  unfold finalSlotsOf at h
   omega
+
+/-- (a) At `δt = 5` no assumption set exists, and `regimesOccur` still gives sleepy and outage runs
+on five validators. -/
+theorem occurs_without_assumptions (S : Setup) (h : S.δt = 5)
+    (hq : ∀ gp, S.quorum gp = .stock gp.n gp.hn) : IsEmpty (ContractAssumptions S) ∧
+    SleepyOccurs (goldilocksLeaders S) (goldilocksSleepyAdvert S)
+      (regimes (goldilocksSleepyAdvert S)) (Fin 5) :=
+  ⟨⟨fun A => by have := A.six_le_δt; omega⟩, (Consensus.Goldilocks.regimesOccur S (Fin 5) hq).1
+    ((Params.OptimalFaultTolerance.room_iff ⟨rfl, rfl, rfl⟩ _).2 (by decide))⟩
 
 /-- (a) The active witnesses of the endpoint's contract at `setupSmall`, `assumptionsSmall` on five
 validators: sleepy, healthy, sleepy-stress, outage and bad-proposer runs exist
@@ -393,8 +411,8 @@ theorem meetsObligations_realizable_small :
 `regimesOccur` gives runs in every regime. -/
 theorem goldilocksCorrect_occurs_small :
     Occurs (goldilocksLeaders setupSmall) (goldilocksAdvert assumptionsSmall)
-      (regimes (goldilocksLeaders setupSmall) (goldilocksAdvert assumptionsSmall)) (Fin 5) :=
-  Consensus.Goldilocks.regimesOccur setupSmall assumptionsSmall (Fin 5) (fun _ => rfl)
+      (regimes (goldilocksAdvert assumptionsSmall)) (Fin 5) :=
+  (Consensus.Goldilocks.regimesOccur setupSmall (Fin 5) fun _ => rfl).2 assumptionsSmall
     (((meetsObligations_optimalFaultTolerance setupSmall assumptionsSmall).room_iff _).mpr
       (by decide))
 
@@ -403,14 +421,14 @@ signature was forged and no collision was seen, so the sleepy guarantees hold. -
 theorem sleepyCorrect_without_failure :
     ∃ (E : Env (Fin 5)) (rho : Model.Run (goldilocksFamily setupSmall) E),
       rho.StructuralValid ∧ ¬ rho.Forgery ∧ ¬ rho.HashCollision ∧
-      Sleepy (goldilocksLeaders setupSmall) (goldilocksAdvert assumptionsSmall) rho ∧
-      SleepyRun (goldilocksLeaders setupSmall) (goldilocksAdvert assumptionsSmall) rho
-        (Sleepy (goldilocksLeaders setupSmall) (goldilocksAdvert assumptionsSmall) rho)
-        (Outage (goldilocksLeaders setupSmall) (goldilocksAdvert assumptionsSmall) rho) := by
+      Sleepy (goldilocksSleepyAdvert setupSmall) rho ∧
+      SleepyRun (goldilocksLeaders setupSmall) (goldilocksSleepyAdvert setupSmall) rho
+        (Sleepy (goldilocksSleepyAdvert setupSmall) rho)
+        (Outage (goldilocksSleepyAdvert setupSmall) rho) := by
   obtain ⟨E, rho, ⟨-, hs, hf, hc⟩, -, ⟨h, -⟩, -⟩ := goldilocksCorrect_occurs_small.sleepy
     .available ⟨1, assumptionsSmall.deepAdmits_one⟩ 2 (by decide)
-  exact ⟨E, rho, hs, hf, hc, h, (((Consensus.Goldilocks.goldilocksCorrect.2 setupSmall
-    (fun _ => rfl)).2 assumptionsSmall).2.1 (Fin 5) E rho hs).resolve_right (not_or.2 ⟨hf, hc⟩)⟩
+  exact ⟨E, rho, hs, hf, hc, h, ((Consensus.Goldilocks.goldilocksCorrect.2 setupSmall
+    (fun _ => rfl)).2.1 (Fin 5) E rho hs).resolve_right (not_or.2 ⟨hf, hc⟩)⟩
 
 /-! ## The outage and sleepy rows at every vote binding
 
@@ -529,14 +547,12 @@ theorem schema_profile :
 
 /-- Rejection: at no setup and contract is the family a BFT protocol. -/
 theorem not_obligationsAs_bft (S : Setup) (K : Contract ProgressReq) :
-    ¬ ShapeObligationsOnAs .bft (goldilocks { S with vote := AsChainShape.stock }) K
-      (fun _ p => p.ConstantFaults) :=
+    ¬ ShapeObligationsAs .bft (goldilocks { S with vote := AsChainShape.stock }) K :=
   fun h => schema_profile.2.1 h.1
 
 /-- Rejection: at no setup and contract is the family an available protocol. -/
 theorem not_obligationsAs_available (S : Setup) (K : Contract ProgressReq) :
-    ¬ ShapeObligationsOnAs .available (goldilocks { S with vote := AsChainShape.stock }) K
-      (fun _ p => p.ConstantFaults) :=
+    ¬ ShapeObligationsAs .available (goldilocks { S with vote := AsChainShape.stock }) K :=
   fun h => schema_profile.2.2 h.1
 
 end Consensus.Goldilocks.Obligations.Test.Contract

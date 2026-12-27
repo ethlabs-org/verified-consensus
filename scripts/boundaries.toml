@@ -730,7 +730,8 @@ about = "the certified Goldilocks statements"
 
 [[layer]]
 name = "Instances.Goldilocks.Milestones.Statements.Obligations"
-prefixes = ["ConsensusLean.Instances.Goldilocks.Milestones.Statements.Obligations"]
+prefixes = ["ConsensusLean.Instances.Goldilocks.Milestones.Contract",
+            "ConsensusLean.Instances.Goldilocks.Milestones.Statements.Obligations"]
 expose = true
 allow = ["Instances.Goldilocks.Statements", "Instances.Goldilocks.AsChainShape"]
 about = "untrusted milestone layer: the node meets the obligations of a chain shape (simulation vocabulary is proof-side)"
@@ -786,7 +787,8 @@ about = "untrusted milestone layer: the generic AC interface (any AC), A.Reachab
 
 [[layer]]
 name = "Instances.Goldilocks.Milestones.Spec.GoldilocksAC"
-prefixes = ["ConsensusLean.Instances.Goldilocks.Milestones.Spec.AC.Committee",
+prefixes = ["ConsensusLean.Instances.Goldilocks.Milestones.Spec.AC.Candidates",
+            "ConsensusLean.Instances.Goldilocks.Milestones.Spec.AC.Committee",
             "ConsensusLean.Instances.Goldilocks.Milestones.Spec.AC.CommitteeRun",
             "ConsensusLean.Instances.Goldilocks.Milestones.Spec.AC.Confirmation",
             "ConsensusLean.Instances.Goldilocks.Milestones.Spec.AC.Events",
@@ -1478,7 +1480,7 @@ about = "the mechanism dynasties and the headline of Goldilocks with dynasties"
 name = "Instances.Goldilocks.Milestones.TableRule"
 prefixes = ["ConsensusLean.Instances.Goldilocks.Milestones.TableRule"]
 expose = true
-allow = ["Instances.Goldilocks.Statements", "Instances.Goldilocks.TableRule"]
+allow = ["Instances.Goldilocks.Statements", "Instances.Goldilocks.TableRule", "Milestones"]
 about = "untrusted milestone layer: the certified Goldilocks headline with any mechanism in place of dynasties; the older statement for any mechanism, its property table, weak subjectivity"
 
 [[layer]]

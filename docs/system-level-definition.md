@@ -17,11 +17,10 @@ Paths are under `ConsensusLean/`.
 | The node meets the obligations of a chain shape | `MeetsObligations`, proved by `meets_obligations` | none |
 | The system-level rows follow | `ShapeObligations.correct` (`Main.lean`) | `sleepySafe_of`, `healthyLive_of` and the like (`Instances/EpbsGoldilocks/Proofs/Correct/`) |
 | The compiled shape is the protocol of the headline | `correct_iff_compiled` (`Instances/Goldilocks/Lemmas/Obligations/Family.lean`) | none |
-| The rows hold on single runs | `SleepyCorrect.of_system`, `HealthyCorrect.of_system`, `occurs_of_realizable` (`Lemmas/Model/OneRun.lean`) | `sleepyRun_of_rows`, `HealthyCorrect.of_system`, `occurs_of_realizable_on` (same file) |
+| The rows hold on single runs | `SleepyCorrect.of_system`, `HealthyCorrect.of_system`, `occurs_of_realizable` (`Lemmas/Model/OneRun.lean`; the outage fields of `Occurs` ask for more than the rows and are proved apart, `OutagesOccur`) | `sleepyRun_of_rows`, `HealthyCorrect.of_system`, `occurs_of_realizable_on` (same file) |
 | The guarantees on every run | `goldilocks_always` | `epbs_always` |
 
-The step to single runs needs leaders that name the committee the protocol declares (`Leaders.Observes`), which holds for
-both protocols by definition. The guarantees on every run do not go through systems, because `CorrectProtocol` covers
+The guarantees on every run do not go through systems, because `CorrectProtocol` covers
 only runs without a forged signature. It also says nothing about repeated or invented transactions. The proofs for a
 changing validator set share the lemmas below these rows, not `CorrectProtocol` itself.
 
@@ -56,7 +55,7 @@ protected stable read: `persists` and `nested` make both prefixes of one read.
 
 ## Progress requirements
 
-`Contract ProgressReq` allows two kinds of requirement (`Spec/Blocks/Progress.lean`). `Milestones/Progress.lean` and
+`Contract ProgressReq` allows two kinds of requirement (`Milestones/Progress.lean`). That file and
 `Milestones/Shape/ProgressFit.lean` add when a requirement is acceptable (`ProgressFits`, `ProgressTolerant`).
 
 - `.recur ρ` is the leader pattern of the certified definition. It needs one leader per slot, chosen by the run. Some
@@ -84,9 +83,9 @@ adds a label for the set of ledgers that a protocol provides (`Milestones/Profil
 `bft` for final only, `available` for available and stable. The label adds no claim. The Goldilocks endpoint is
 `ShapeObligationsAs .ebbAndFlow`.
 
-`Milestones/Review.lean` states five generic results of this kind, among them `ObligationsSufficient`, which has the type
+`Milestones/Review.lean` states four generic results of this kind, among them `ObligationsSufficient`, which has the type
 of `ShapeObligations.correct`. `Solution.lean` proves them, and `ConsensusLeanTest/ReviewAxioms.lean` pins their types and
-axioms. At constant faults, `ObligationsSufficientOn` is the statement for the static adversary.
+axioms.
 
 **Examples.** `ConsensusLeanTest/Shape/{Bft,Tendermint}.lean` hold contract numbers for a final-only protocol and prove
 that the numbers are acceptable. They define no protocol and prove nothing about one.

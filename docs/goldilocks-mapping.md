@@ -42,8 +42,8 @@ Common and Frame claims are proof-side definitions in `Lemmas/Common/Claims` and
 | `Consensus.Goldilocks.Regimes.Growing.always_statements` (the six growing rows of `Milestones/Statements/Regimes/Growing`) | `Milestones/Statements/Regimes/Growing` | R.7, R.8 | Regimes | proved (lemma) |
 | `Consensus.Goldilocks.Regimes.Growing.GrowSleepy` | `Results/Statements/SleepyGrowth` | R.2, strict growth under growing faults at a committee (R.2's inclusion `Regimes.Growing.IncludeSleepy` is a lemma it reads) | Regimes | proved (lemma) |
 | `Consensus.Goldilocks.Regimes.Growing.OptimisticInclusion` | `Results/Statements/OptimisticInclusion` | OI, optimistic inclusion at a committee with an adversary of at most a quarter (internal; not a target row, not in Challenge, Solution or the obligations; proof `Regimes.Growing.optimistic_inclusion` in `Proofs/Growing/OptimisticInclusion/Main`) | Regimes | proved (lemma) |
-| `Consensus.Goldilocks.GoldilocksCorrect` (always, when sleepy, when healthy) | `Statements/Correct` | CLAIMS §"The certified rows"; the sleepy and healthy guarantees from `MeetsObligations` with `ObligationsSufficient`, those on every run from the rules of a run | Obligations | proved in Solution |
-| `Consensus.Goldilocks.GoldilocksRegimesOccur` | `Statements/Correct` | CLAIMS §"The certified rows"; from `RegimesRealizable` | Obligations | proved in Solution |
+| `Consensus.Goldilocks.GoldilocksCorrect` (always, when sleepy, when healthy) | `Statements/Correct` | CLAIMS §"The certified rows"; the healthy guarantees from `MeetsObligations` with `ObligationsSufficient`, the sleepy ones for every setup from `goldilocks_sleepyCorrect`, those on every run from the rules of a run | Obligations | proved in Solution |
+| `Consensus.Goldilocks.GoldilocksRegimesOccur` | `Statements/Correct` | CLAIMS §"The certified rows"; the sleepy and outage regimes for every setup, the healthy one for every assumption set; from `RegimesRealizable`, the outage fields from the runs of `Proofs/RegimesRealizable/LateOutage` (`Consensus.OutagesOccur`) | Obligations | proved in Solution |
 | `Consensus.Goldilocks.MeetsObligations` (Ebb-and-Flow obligations) | `Milestones/Statements/Obligations` | CLAIMS §"The obligations endpoint" | Obligations | proved (lemma) |
 | `Consensus.Goldilocks.GoldilocksDynamicCorrect` | `DynastyRule/Dynamic` | none (a changing validator set) | — | proved in Solution |
 | `Consensus.Goldilocks.DynastyRule.GoldilocksDynastyCorrect` | `Milestones/DynastyRule/Headline` | none (a changing validator set; the older form, with facts about blocks) | — | proved (not certified) |
@@ -139,11 +139,10 @@ Not transcribed: F.5 (schema), which is Mathlib's `WellFounded.induction`; F.2's
 (the AC's fork choice defines it where it is used); F.3's "a root determines the whole chain of its block" (a
 consequence of `DigestDeterminesBlock` along parent edges, stated where a store needs it). F.3 needs valid roots and
 `B.proposer = C.proposer` (the claims state both), because composition.tex
-digests `(parent root, slot, attestations, AC payload)` without the proposer (in a run, a block delivered to an honest node has its slot's proposer by the run law
+digests `(parent root, slot, input, attestations, AC payload)` without the proposer (in a run, a block delivered to an honest node has its slot's proposer by the run law
 `LocalRun.proposerCredential`; the model's `state_transition` does not assert it, `docs/decisions.md`
 §"Goldilocks model choices"); its collision-freedom is about the two blocks' contents, not the whole digest. `Block.input : Nat` is the engine's header input
-(`encodeTxs mempool`), which the spec folds into the AC payload (the AC fixes its payload's encoding): it is
-digested, compared by F.3 and `NoCollOn`, written by the proposer's tick and read by no handler
+(`encodeTxs mempool`), the spec's `B.input`: it is digested, compared by F.3 and `NoCollOn`, written by the proposer's tick and read by no handler
 (`docs/decisions.md` §"Goldilocks model choices"). `Frame` and composition.tex both carry `F` in the frame
 tuple as its sole root. `FrameOK` adds "roots injective on the tree", which
 `fg_on_block`'s duplicate-root test gives. The sequence statements of G0.3 (frame) assume that the trees lie in
@@ -192,7 +191,10 @@ stated: G0.3's "a block that leaves `Φ.tree` never returns" (it is `FrameNeverR
 `AcceptIsFrameStep`, with `U` the union of the trees, by `AcceptedTree`, `TreeGrows` and `FrameRealization`);
 G0.1 (store)'s "does not depend on the node, the arrival order or the time" (it follows from `ChainStateOfChain`
 under NoColl in F.3's form, and is stated with part 2, where two stores meet); G1.9 (b) (stated under growing faults as `Healing.Growing.CacheAcceptance`, Healing, at every acceptance by a node honest at its cut); G1.10's C1.1 scope (a)–(c) (Compose), and `Sync` over FG traces (with the statements that need it).
-Witnesses in `ConsensusLeanTest/Goldilocks/FGStore/Statements.lean`, kind (a): `init_reachable`, `accepts_b₁`, `idle_localRun`, `relay_localRun`.
+Witnesses in `ConsensusLeanTest/Goldilocks/FGStore/`, on one-validator traces: `Service.lean` and `Entry.lean` (G1.6, G1.7,
+G1.9 (a)), `QuorumFree.lean` (G1.10) and `CrossingRejection.lean` (G1.8 (a)); for G1.4, two runs with a faulty validator in
+`ConsensusLeanTest/Goldilocks/FG/`, `Faulty.lean` and `FaultyFinalization.lean`. Proved, no example: all of part 1
+(`FGStoreLocal`) and G1.8 (b).
 
 ## ACBase
 
@@ -314,7 +316,7 @@ Modelling choices:
   its validator, and every vote a node admits is forwarded.
 
 Witness in `ConsensusLeanTest/Goldilocks/AC/Base.lean`, kind (a): `acRun_one_tick` (the hypothesis `ACRun` is
-satisfiable).
+satisfiable). Proved, no example: A1.1 to A1.5 and A1.8.
 
 ## Compose/AnyAC
 
@@ -423,9 +425,8 @@ Modelling choices:
   (awake on `[max(g, 0), ∞)`) forces an infinite run, and so does `Sleepy` (`f < h_t` at every slot's times needs
   `h_t > 0` forever); finite prefixes satisfy `Sync[a, b]` and `GST(g)` but neither regime. This is the intended
   reading (runs are `Nat`-indexed traces of the protocol running for ever, a tick at every public time); the kind
-  (a) witnesses `periodicRun_localRun` with `periodicRun_healthy` (`ConsensusLeanTest/Goldilocks/Run/Statements.lean`, an infinite
-  periodic `Node.LocalRun` on which `Healthy(0)` holds) and `tickRun_sleepy` (`ConsensusLeanTest/Goldilocks/Persist/Premises.lean`,
-  the one-validator Goldilocks tick run, on which `Sleepy` holds) show that neither regime is vacuous against the clamp.
+  (a) witness `periodicRun_localRun` with `periodicRun_healthy` (`ConsensusLeanTest/Goldilocks/Run/Statements.lean`, an infinite
+  periodic `Node.LocalRun` on which `Healthy(0)` holds) shows this for `Healthy(0)`; `Sleepy` has no example.
 - **`GST(g)`'s "as if sent at `g`"** is read for the deadline only: an object sent at `τ < g` has deadline
   `max(g, w_y) + Δ'`, and its delivery lower bound stays `τ` (it may be delivered before `g`).
 - **Admissibility** (claims §"Runs"): unforgeability is a run law, not a node fact. The AC interface has no signer,
@@ -461,8 +462,8 @@ Witnesses in `ConsensusLeanTest/Goldilocks/Run/Statements.lean`: on `rootAC`, ki
 `Node.LocalRun` is satisfiable: one tick at time `0`, the two AC cuts `tickCuts_eq`); on `idleAC` (`rootAC` with
 `ac_proposal = ⊥`), kind (a) `periodicRun_localRun`, `periodicRun_healthy` (an infinite
 periodic `Node.LocalRun`, a tick at every time, on which `Healthy(0)` holds: the regime premise is
-satisfiable together with the awake clamp; `Sleepy` is witnessed by `tickRun_sleepy` on the one-validator tick run). The regime witness is over an AC that never proposes, not over
-`GoldilocksRun`; a `Sleepy`/`Healthy` run of the AC itself is left to the Healing/Regimes milestone.
+satisfiable together with the awake clamp). The regime witness is over an AC that never proposes, not over
+`GoldilocksRun`; no test has a `Sleepy` or `Healthy` run of the AC itself.
 
 ## Service
 
@@ -547,10 +548,8 @@ Modelling choices:
   the reset’s existence (HR.3, H.3 (a)) and C1.2’s window proposal can fail.
 - **Witnesses** (`ConsensusLeanTest/Goldilocks/Healing/Statements`): kind (a) for `Catch` and `NoRestartAfter`
   with the run laws, and for `Healthy(0)` with `Catch` and `NoRestartAfter` on the
-  infinite periodic `idleAC` run; arithmetic checks of `C_HS`, HR.3's bound and `T_heal`. The premises over a
-  Goldilocks trace are witnessed on the one-validator infinite tick run (`n = 1`, `f = 0`: consistent, not met with
-  faults): `ConsensusLeanTest/Goldilocks/Runs/OneValidator/Premises` (`tickRun_goldilocksRun`, `tickRun_healthy`, `tickRun_catch`,
-  `tickRun_hsShared`, `tickRun_propPlus`) and `ConsensusLeanTest/Goldilocks/Healing/TickRun` (`healing_premises`).
+  infinite periodic `idleAC` run; arithmetic checks of `C_HS`, HR.3's bound and `T_heal`. `HSShared` and
+  `PropPlus` have no example.
 - **Whole-run statements and MeetsObligations**: `Healthy(g)` (`HealthyRun`, `Spec/Run/GenericPremises`) keeps every honest
   validator awake on `[max(g, 0), ∞)`, and a run's awake function lies in its horizon (`Node.LocalRun.awake_in_horizon`),
   so a run satisfying `Healthy(g)` with an honest validator is infinite. The trace of a model run is clamped to
@@ -641,14 +640,12 @@ Modelling choices:
 - **`outputValid`**: the model's `Linked`/`PosIncreasing`/`Provenant` read as the output's chain in the node's tree
   linked to genesis with each block's root its digest (`RootOk`, for `Linked`), slots increasing, and each block
   accepted by the node with the slot's proposer (seen in a proposal role, for `Provenant`).
-- **Witnesses** (`ConsensusLeanTest/Goldilocks/Runs/OneValidator/Premises`): the one-validator tick run (`n = 1`, `f = 0`, `Δ = 1`,
-  awake and ticking at every time) is a `GoldilocksRun` (kind (a), `tickRun_goldilocksRun`) with `Sync` for every
-  window, `Healthy(g)`, `Catch(κ)` and the HS shared premises (kind (a)), with a ready proposal at every slot `≥ 1`
-  (`tickRun_readyProposal`) and `Prop⁺(G_p)` for `G_p ≥ 4Δ` (`tickRun_propPlus`). In
-  `ConsensusLeanTest/Goldilocks/Runs/OneValidator/Run` (the run computed tick by tick in `ConsensusLeanTest/Goldilocks/Runs/OneValidator/Chain`, `ConsensusLeanTest/Goldilocks/Runs/OneValidator/Ticks`):
-  `Inv(t₀)` holds for every `t₀` (`tickRun_inv`; `Geo` is
-  not exercised and fails on this run). `n = 1` shows the premises consistent,
-  not met with faults (a faulty witness is a follow-up). R.7 and R.8 have no premise beyond the run laws (and `NoColl`, `f < 2q − n` where
+- **No example on a run of this node.** No test shows that the premises of `IncludeSleepy`, `GrowSleepy` and
+  `OptimisticInclusion` (all three take `SleepyRunAt`), or `HSShared` and `PropPlus`, hold together. `Healthy(0)` has
+  the periodic run above, whose available chain never proposes. The certified `Occurs` does not fill this gap. Its runs
+  meet the regimes of the network model, and the simulation makes each of them a `Growing.GoldilocksRun`
+  (`simTraceAt_goldilocksRun`), but these traces end at the horizon, while `SleepyRunAt` and `HealthyRun` need awake
+  nodes forever. R.7 and R.8 have no premise beyond the run laws (and `NoColl`, `f < 2q − n` where
   stated).
 
 ## AsChainShape, Simulation and Obligations
@@ -688,7 +685,7 @@ scope").
 | NoColl | CLAIMS §Premises (`NoColl`); F.3 | tagged roots make `GenesisFresh` unconditional; **`NoColl` transport**: a valid engine run with no observed hash collision gives `NoCollRun` over its canonical trace, not arbitrary simulation witnesses; the engine run and provenance suppliers it uses are proved (no `sorry` remains under `Lemmas/Simulation`) | Simulation | `Consensus.Goldilocks.Simulation.GenesisFresh`, `Consensus.Goldilocks.Simulation.noCollRun_simTraceAt` |
 | G1.5 | CLAIMS G1.5 (targets `nonFraming`, `finalized_accountable`) | (a) `conflicts` holds exactly of the canonical objects of two `slashable` attestations; (b) every attestation carried by a block held by a node honest at its engine cut is in that node's view as its canonical object; (c) in a valid run whose canonical trace has `NoCollRun` (from no observed collision, `noCollRun_simTraceAt`), two finalized reads of nodes each honest at its own engine cut are compatible or at least `2q − n` validators are slashable on the two views together (the run-level G1.3; the evidence is the two whole views, as in the generic L0 `convicts`, so (c) is weaker than G1.5, which takes the attestations included on the two chains; a chain-restricted form would be a separate statement); `nonFraming` is the generic `System.NonFraming` of the compiled family (Lemmas `sysOf_nonFraming`) | Simulation | `Consensus.Goldilocks.Simulation.ConflictsIff`, `Consensus.Goldilocks.Simulation.held_att_in_view_at`, `Consensus.Goldilocks.Simulation.final_accountable_at` |
 | — | CLAIMS §"The obligations endpoint" | **Goldilocks meets the obligations** (proved, not certified): every setup with the stock quorum rule (at its vote binding) and assumption set meets `ShapeObligationsAs .ebbAndFlow` on every run, growing faults included, with adequacy and growth realizability. The assumptions (`ContractAssumptions`) are `fgSlots ≥ 2` and, with signing and release gaps 0 and deep sources off, `3·fgSlots ≤ δ_t`; in general signing and release waits are bounded by gaps `G` and `R`, the timeout is `3·finalSlots ≤ δ_t` with `finalSlots = ⌈(4·fgSlots + R + G)/4⌉`, and with deep sources on the depth meets `deep_final`. Available and stable alias `confirmed`; `Consensus.Goldilocks.Obligations.schema_matches_ebbAndFlow` checks the exact profile. The contract keeps the standard thresholds, `ahead = 5`, `η = 12k + 7`, proposer `hold = 1`, arming lag `4k + 6`, outage budget `4k − 5`, recovery delay `9`, catch-up `19`, committee look-ahead `5`, and the established latency and heal bounds. `Consensus.Goldilocks.Obligations.Test.Contract.meetsObligations_realizable_small` instantiates the endpoint at a small population-binding setup and supplies its active regimes on five validators; `Consensus.Goldilocks.Obligations.Test.Contract.not_obligationsAs_bft` and `Consensus.Goldilocks.Obligations.Test.Contract.not_obligationsAs_available` reject the other profiles even on constant faults | Obligations | `Consensus.Goldilocks.finalWindow`, `Consensus.Goldilocks.ContractAssumptions`, `Consensus.Goldilocks.ContractCoefficients`, `Consensus.Goldilocks.goldilocksContract`, `Consensus.Goldilocks.contract_coefficients`, `Consensus.Goldilocks.MeetsObligations`, `Consensus.Goldilocks.Growing.meets_obligations` |
-| — | CLAIMS §"The certified rows"; review statement `ObligationsSufficient` | **Goldilocks is correct**: every setup with the stock quorum rule is always correct, and at every assumption set correct when sleepy and when healthy, with `OptimalFaultTolerance`. The sleepy and healthy guarantees come from `MeetsObligations` with `ShapeObligations.correct`; the guarantees on every run are proved from the rules of a run. It is the certified headline | Obligations | `Consensus.Goldilocks.GoldilocksCorrect`, `Consensus.Goldilocks.goldilocksCorrect` |
+| — | CLAIMS §"The certified rows"; review statement `ObligationsSufficient` | **Goldilocks is correct**: every setup with the stock quorum rule is always correct and correct when sleepy, and at every assumption set correct when healthy, with `OptimalFaultTolerance`. The healthy guarantees come from `MeetsObligations` with `ShapeObligations.correct`; the sleepy ones need no timing assumption (`goldilocks_sleepyCorrect`); the guarantees on every run are proved from the rules of a run. It is the certified headline | Obligations | `Consensus.Goldilocks.GoldilocksCorrect`, `Consensus.Goldilocks.goldilocksCorrect` |
 
 Modelling choices (`docs/decisions.md` §"Goldilocks model choices", the entries on the chain shape, the simulation and the obligations):
 

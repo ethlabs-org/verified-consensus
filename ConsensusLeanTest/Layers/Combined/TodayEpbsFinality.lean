@@ -44,8 +44,9 @@ noncomputable def signerLocks (slot rank : B → Nat) (k c : Nat) (committee : N
     early := fun v s => {l | ∃ w ∈ q.all v s, l = w.limits}
     ballot := b }
 
-/-- **Finality keeps growing** once the chain is renewed, as `Optimistic.FinalityGrows`. A leader's
-block is final at every node that has the block of the leader `3 m` slots later. -/
+/-- **Finality keeps growing** once the chain is renewed, as `Optimistic.FinalityGrows`. After a
+first leader and a timeout, let four leaders come, `m` slots apart. The block of the first of them
+is final at every node that has the block of the last (`Today.Finalizes`). -/
 def FinalityGrows (V B : Type) [PartialOrder B] [OrderBot B] (onPayload : B → Prop) (k c : Nat) :
     Prop :=
   ∀ (committee : Nat → Set V) (slot rank : B → Nat) (r : Run V (Place onPayload))

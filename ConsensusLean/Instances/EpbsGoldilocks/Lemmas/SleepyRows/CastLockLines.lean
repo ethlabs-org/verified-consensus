@@ -60,18 +60,17 @@ variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSyst
 private theorem regular_read_time (hv : (epbsSystem ep V).Valid r) {v : V} {n : Nat}
     {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r v n) (hk : q.kind = .regular) :
     evtTime r n = 4 * r.1.ΔAC * (q.slot : Int) + 6 * r.1.ΔAC := by
-  have hnl := (Family.sends_of_talliesAt hv hq).lt_length
   obtain ⟨-, -, -, -, A, hreg, -⟩ := Family.regular_event hv v hq hk
   have hT : q.time = 4 * r.1.ΔAC * ((q.slot + 1 : Nat) : Int) + 2 * r.1.ΔAC :=
     (AC.regTally_iff.mp hreg).1
-  rw [(tally_frame_retained r.2 hv v n hnl q hq).1] at hT
+  rw [(tally_frame_retained r.2 hv v n q hq).1] at hT
   change evtTime r n = _ at hT
   rw [hT]; push_cast; ring
 
 /-- **A confirming read in the first two delays of slot `c` reads slot `c` or later**: an
 optimistic read reads its own slot, and a regular read of slot `s` is at `ts(s + 1) + 2Δ`. -/
 private theorem read_slot_ge (hv : (epbsSystem ep V).Valid r) {v : V} {n c : Nat}
-    (hnl : n < r.2.events.length) {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r v n)
+    {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r v n)
     {x : Node} (hc : Compat.Confirms (Family.params (Reads.atCut r v n)) q x)
     (hlo : slotStart r c ≤ evtTime r n) (hhi : evtTime r n < slotStart r c + 2 * r.1.ΔAC) :
     c ≤ q.slot := by
@@ -91,7 +90,7 @@ private theorem read_slot_ge (hv : (epbsSystem ep V).Valid r) {v : V} {n c : Nat
       linarith
   · have h2 : q.time < 4 * r.1.ΔAC * (q.slot : Int) + 2 * r.1.ΔAC :=
       (AC.optTally_iff.mp (Family.optimistic_event hv v hq hk)).2.1
-    rw [(tally_frame_retained r.2 hv v n hnl q hq).1] at h2
+    rw [(tally_frame_retained r.2 hv v n q hq).1] at h2
     change evtTime r n < _ at h2
     have := mul_le_mul_of_nonneg_left hlc' (by linarith : (0 : Int) ≤ 4 * r.1.ΔAC)
     linarith
@@ -119,7 +118,7 @@ private theorem locks_carried_since (hv : (epbsSystem ep V).Valid r) (v : V) {n�
         (hs₁ ▸ hlc)
       exact ⟨l₀, h₀, hf₀.trans hf₁, hs₀.trans hs₁, hx.trans (hx₀.mono (store_grows_atCut_succ v))⟩
     · obtain ⟨hlo, hhi⟩ := hT n hn (by omega)
-      have := read_slot_ge hv hnl ((mem_talliesAt_of_append hqs).mpr hq) hc hlo hhi
+      have := read_slot_ge hv ((mem_talliesAt_of_append hqs).mpr hq) hc hlo hhi
       omega
 
 /-- Extension in an honest cut's store is extension in the run. -/
@@ -157,7 +156,7 @@ private theorem olderCastLock_below (hv : (epbsSystem ep V).Valid r)
   rcases (castLocks_iff.mp hCL).2 l hl with ⟨l₀, hl₀, hs₀, hf₀, he₀, hx₀⟩ |
       ⟨q', hq', hqs', -, ⟨x, hc, -⟩, -, -⟩
   swap
-  · have := read_slot_ge hv hjl hq' hc hlo hhi
+  · have := read_slot_ge hv hq' hc hlo hhi
     omega
   -- the last cut before `ts(Q.slot)`
   let n₀ := Nat.findGreatest (fun n => r.2.cutTime n < slotStart r Q.slot) j
@@ -340,7 +339,7 @@ theorem castLockLines (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSystem ep 
   obtain ⟨l, hl, hexp, hroot, hkl, hline | hF⟩ := castLive_source hk
   swap
   · exact hF.trans (anchored_of_bound (deadline_cast_frame_ok hv hq hh).rooted.2
-      (cast_frame_bound hv hq hh) ⟨Q, hMem, rfl⟩)
+      (cast_frame_bound hv hq) ⟨Q, hMem, rfl⟩)
   -- no lock of the witness is of a later slot
   have hle : l.slot ≤ Q.slot := by
     have hLS := Family.lockSlot_atCut r hv y hjl.le Q.slot fun m hm e' he' _ _ => by

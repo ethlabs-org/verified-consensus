@@ -23,7 +23,7 @@ open Consensus.Model (pubOf)
 variable {V : Type} [Fintype V] [DecidableEq V]
 
 /-- The outage regime supplies pre-outage recipient service and post-stop service. -/
-theorem goldilocks_outageServiceSupply (S : Setup) (A : ContractAssumptions S) {E : Env V}
+theorem goldilocks_outageServiceSupply (S : Setup) (L : Contract ProgressReq) {E : Env V}
     (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
     (hv : rho.ExecutionValid)
     {fgHold : Time} (C : ACCorrectLocal (goldilocksNode (S.params (pubOf E) hn))
@@ -31,12 +31,12 @@ theorem goldilocks_outageServiceSupply (S : Setup) (A : ContractAssumptions S) {
     {sign : Fin (S.params (pubOf E) hn).n → Time → Bool} {G : Nat}
     {Rg : Nat} (hC : GoldilocksLocalData (S.params (pubOf E) hn) C sign G Rg)
     (hsg : (fun v => v.val) = (goldilocksRunMap S rho hn hv).signer) :
-    OutageServiceSupply (goldilocksRunMap S rho hn hv) (K S A) (hsg ▸ C) := by
+    OutageServiceSupply (goldilocksRunMap S rho hn hv) L (hsg ▸ C) := by
   classical
   have es := Generic.ACCorrectLocal.cast_signer hsg C (fun _ C' => C'.served = C.served) rfl
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, hserved⟩ := hC
   intro hv' hc T b₀ b₁ hout
-  let Q : Growing.OutageQueryAt S A V :=
+  let Q : Growing.OutageQueryAt S L V :=
     { run := ⟨E, rho⟩, hn := hn, T := T, start := b₀, stop := b₁,
       valid := hv', noCollision := hc, outage := hout }
   have hrun := simTraceAt_goldilocksRun S rho hn hv'
@@ -72,7 +72,7 @@ theorem goldilocks_claimDeadlineFit (S : Setup) (A : ContractAssumptions S) {E :
     exact ⟨hc.trans hC.catchUp, hl.trans hC.latency,
       hm.trans hC.margin⟩
   refine ⟨?_, by rw [hdata.2.1, hdata.2.2], ?_⟩
-  · exact (goldilocks_outageRecoveryBinding S A hn
+  · exact (goldilocks_outageRecoveryBinding S (sleepyNumbers S A) hn
       (goldilocksRunMap S rho hn hv) C hC hsg).catchUp
   · intro cap idx gst _
     rw [hdata.2.2]
@@ -99,9 +99,9 @@ theorem goldilocks_accountableFractionFit (S : Setup) (A : ContractAssumptions S
     exact_mod_cast hq
   linarith
 
-private theorem query_proposal_witness (S : Setup) (A : ContractAssumptions S)
-    (Q : Growing.ConfirmedQueryAt S A V) {ready : Time}
-    (hp : (Sys (goldilocks S) V).prog (shapeProgress (goldilocks S) V) (K S A)
+private theorem query_proposal_witness (S : Setup) {L : Contract ProgressReq}
+    (hL : SleepyNumbers S L) (Q : Growing.ConfirmedQueryAt S L V) {ready : Time}
+    (hp : (Sys (goldilocks S) V).prog (shapeProgress (goldilocks S) V) L
       Q.cap Q.index ready Q.run.2.horizon Q.run)
     (hq : max ready 0 ≤ Q.query) :
     ∃ B k, Q.query < Q.trace.time k ∧
@@ -110,15 +110,15 @@ private theorem query_proposal_witness (S : Setup) (A : ContractAssumptions S)
       B.root ≠ Q.params.genesisRoot ∧ 0 ≤ Q.trace.time k ∧
       Q.trace.time k + Q.params.Δ ≤ Q.run.2.horizon ∧
       Q.run.2.point.Ready Q.duration (Q.run.2.key B.proposer) (Q.trace.time k) := by
-  obtain ⟨P, hm, hh⟩ := Growing.sleepy_query_producer_at S A V Q hp hq
+  obtain ⟨P, hm, hh⟩ := Growing.sleepy_query_producer_at S L V hL Q hp hq
   have hrun := simTraceAt_goldilocksRun S Q.run.2 Q.hn Q.valid
   have ht0 := hrun.time_nonneg P.cut
   have hacc := (RunTrace.upTo_acceptAt Q.trace).mpr ⟨le_rfl, P.accepted⟩
   have hroot := (Compose.accept_facts (hrun.upTo ht0).toLocalRun P.ready.1 hacc).2.2.2
   have hth : Q.trace.time P.cut ≤ Q.run.2.horizon := P.bounded.trans Q.bounded
   refine ⟨P.block, P.cut, P.fresh,
-    ⟨P.proposal, Growing.confirmed_ready_mono_at S A V Q
-      (Growing.confirmed_duration_supply_at S A V Q) P.ready, hh⟩,
+    ⟨P.proposal, Growing.confirmed_ready_mono_at S L V Q
+      (Growing.confirmed_duration_supply_at S L V hL Q) P.ready, hh⟩,
     hm, hroot, ht0, ?_, ?_⟩
   · have hd := Q.params.toParams.hΔ.le
     linarith [Q.bounded]
@@ -129,6 +129,32 @@ private theorem query_proposal_witness (S : Setup) (A : ContractAssumptions S)
       have h := P.ready.2 u hu hut
       rw [simTraceAt_awake_iff S Q.run.2 Q.hn, awakeAt_iff S Q.run.2 Q.hn] at h
       exact h.1
+
+/-- In a sleepy run the selected proposal retains the readiness and hold needed by the claim
+consumer. -/
+theorem goldilocks_sleepyProposalWitness (S : Setup) {L : Contract ProgressReq}
+    (hL : SleepyNumbers S L) {E : Env V}
+    (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
+    (hv : rho.ExecutionValid)
+    {fgHold : Time} (C : ACCorrectLocal (goldilocksNode (S.params (pubOf E) hn))
+      (fun v => v.val) fgHold)
+    {sign : Fin (S.params (pubOf E) hn).n → Time → Bool} {G : Nat}
+    {Rg : Nat} (hC : GoldilocksLocalData (S.params (pubOf E) hn) C sign G Rg)
+    (hsg : (fun v => v.val) = (goldilocksRunMap S rho hn hv).signer) :
+    SleepyProposalWitness (goldilocksRunMap S rho hn hv) L (hsg ▸ C) := by
+  obtain ⟨hcatch, hmargin, hhold⟩ := Generic.ACCorrectLocal.cast_signer hsg C
+    (fun _ C' => C'.catchUp = C.catchUp ∧ C'.margin = C.margin ∧ C'.hold = C.hold) ⟨rfl, rfl, rfl⟩
+  have hc := hcatch.trans hC.catchUp
+  have hh := hhold.trans hC.hold
+  have hm := hmargin.trans hC.margin
+  intro hv' hnc cap idx t hcap hp ht hb hr
+  let Q : Growing.ConfirmedQueryAt S L V :=
+    { run := ⟨E, rho⟩, hn := hn, cap := cap, nonfinal := hcap, index := idx,
+      gst := 0, query := t, valid := hv', noCollision := hnc,
+      bounded := hb, reader := hr }
+  simpa only [goldilocksRunMap_trace, goldilocksRunMap_honest,
+    AdmissibleProposal, goldilocksRunMap_validator, hc, hh, hm] using
+    query_proposal_witness S hL Q hp (by simpa using ht)
 
 /-- The selected proposal retains the readiness and hold needed by the claim consumer. -/
 theorem goldilocks_proposalWitnessRefinement (S : Setup) (A : ContractAssumptions S) {E : Env V}
@@ -146,16 +172,8 @@ theorem goldilocks_proposalWitnessRefinement (S : Setup) (A : ContractAssumption
   have hh := hhold.trans hC.hold
   have hm := hmargin.trans hC.margin
   constructor
-  · intro hv' hnc cap idx t hcap hp ht hb hr
-    let Q : Growing.ConfirmedQueryAt S A V :=
-      { run := ⟨E, rho⟩, hn := hn, cap := cap, nonfinal := hcap, index := idx,
-        gst := 0, query := t, valid := hv', noCollision := hnc,
-        bounded := hb, reader := hr }
-    simpa only [goldilocksRunMap_trace, goldilocksRunMap_honest,
-      AdmissibleProposal, goldilocksRunMap_validator, hc, hh, hm] using
-      query_proposal_witness S A Q hp (by simpa using ht)
   · intro hv' hnc cap idx gst t hcap hp ht hb hr
-    let Q : Growing.ConfirmedQueryAt S A V :=
+    let Q : Growing.ConfirmedQueryAt S (K S A) V :=
       { run := ⟨E, rho⟩, hn := hn, cap := cap, nonfinal := hcap, index := idx,
         gst := gst, query := t, valid := hv', noCollision := hnc,
         bounded := hb, reader := hr }
@@ -173,7 +191,7 @@ theorem goldilocks_proposalWitnessRefinement (S : Setup) (A : ContractAssumption
       linarith [le_max_right gst 0]
     simpa only [goldilocksRunMap_trace, goldilocksRunMap_honest,
       AdmissibleProposal, goldilocksRunMap_validator, hc, hh, hm] using
-      query_proposal_witness S A Q hp (max_le (hready.trans ht) ht0)
+      query_proposal_witness S (sleepyNumbers S A) Q hp (max_le (hready.trans ht) ht0)
 
 /-- An honest node proposal is the same honest proposal in the engine run. -/
 theorem goldilocks_proposalProgressTransport (S : Setup) {E : Env V}

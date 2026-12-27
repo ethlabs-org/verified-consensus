@@ -16,7 +16,7 @@ list of block headers (`chainTrace`), so the statement is on the compiled chain 
 `goldilocksFamily` (`goldilocksFamily_eq`). -/
 
 namespace Consensus.Goldilocks.TableRule
-open Model AsChainShape Shape Simulation
+open Model AsChainShape Shape Simulation Obligations
 
 /-- **Ready nodes agree on blocks**, and a ready node never replaces a block, in the available and
 the stable output: throughout a sleepy run, and from the heal point on in a healthy run. Both
@@ -28,7 +28,7 @@ theorem compiled_blockAgreement {M : Mechanism} (S : Setup) (hS : S.quorum = M.q
     (hg : schema.output cap = some g) :
     let L := shapeLeaders S
     let K := goldilocksAdvert A
-    let R := weighted L K M (compiledHost S)
+    let R := weighted K M (compiledHost S)
     (R.sleepy rho →
       (chainTrace rho).ReadySafe (delays rho K.params.catchUp) g 0 ∨ rho.HashCollision) ∧
     ∀ i gst, R.healthy rho gst →
@@ -40,9 +40,10 @@ theorem compiled_blockAgreement {M : Mechanism} (S : Setup) (hS : S.quorum = M.q
   · exact ⟨fun _ => Or.inr hcol, fun _ _ _ _ => Or.inr hcol⟩
   have hcap : cap = .available ∨ cap = .stable := by cases cap <;> simp_all
   refine ⟨fun hs => ?_, fun i gst hh led => ?_⟩
-  · have hsys := (sleepy_iff (K := K) (shapeLeaders_observes _) rho).2 hs.1
-    rw [shapeLeaders_progress] at hsys
-    exact Obligations.Growing.sleepySafe_of_faultyFail _ A rho hn hv cap g hcap hg hsys
+  · have : Nonempty V := Fintype.card_pos_iff.1 hn
+    have hsys := (sleepy_iff (K := K) rho).2 hs.1
+    exact Obligations.Growing.sleepySafe_of_faultyFail _ (sleepyNumbers S A) rho hn hv cap g hcap hg
+      hsys
       (compiled_faultyFail S hS rho hn hv hcol (hs.2 hn) rho.horizon)
   · exact Obligations.Growing.healedSafe_of_facts _ A rho hn hv cap g hcap hg i gst
       (compiled_healthyFacts hS hM A rho hn hv hcol hh.1 (hh.2 hn)) (prog_of_led led)

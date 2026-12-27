@@ -149,7 +149,7 @@ private theorem firstClip_heldSlow {g z : Time} {s₀ : Nat} (hh : RunHealthy r 
       exfalso
       obtain ⟨-, -, -, hp, hps, -, hc, -⟩ := writtenBy_iff.mp hw
       have hat := (emittedAt_time hv ha).1
-      have hpt := (tally_frame_retained r.2 hv _ i hj p hp).1
+      have hpt := (tally_frame_retained r.2 hv _ i p hp).1
       have hΔ := r.1.ΔAC_pos
       have hm := mul_le_mul_of_nonneg_left (show (p.slot : Int) + 2 ≤ a.slot by omega)
         (show 0 ≤ 4 * r.1.ΔAC by positivity)

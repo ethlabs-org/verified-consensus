@@ -195,7 +195,11 @@ theorem engineFinalLive : EngineFinalLive S rho on := by
   have hn : 1 ≤ Fintype.card V := Fintype.card_pos_iff.2 ⟨v⟩
   have hΔ := E.ΔAC_pos
   have hX : 1 ≤ (X.1 : Nat) := X.1.pos
-  have hmdef : A.finalSlots = (6 + (A.fgDelay : Nat) + A.releaseGap + A.signGap + 3) / 4 := rfl
+  have hmdef : A.finalSlots = (6 + (A.fgDelay : Nat) + A.releaseGap + A.signGap + 3) / 4 := by
+    have := A.two_le_fgSlots
+    change A.fgSlots + (A.releaseGap + A.signGap + 3) / 4 =
+      (6 + (4 * A.fgSlots - 6) + _ + _ + 3) / 4
+    omega
   have hfg := A.fgDelay.pos
   have hmt : 3 * A.finalSlots ≤ S.δt := A.finalSlots_eq ▸ A.timeout_releaseFinalSlots
   set m := A.finalSlots with hm
@@ -245,7 +249,7 @@ theorem engineFinalLive : EngineFinalLive S rho on := by
     have hle : time E (4 * (a + (X.1 : Nat))) ≤ heal := by
       rw [show 4 * (a + (X.1 : Nat)) = 4 * s₀ + (4 * (a + (X.1 : Nat)) - 4 * s₀) by omega]
       exact in_time L.first (by omega)
-    obtain ⟨n₁, b1, b2, b3⟩ := leaders_come L.led L.reached (t := time E (4 * a))
+    obtain ⟨n₁, b1, b2, b3⟩ := leaders_come (X := (X.1 : Nat)) L.led L.reached (t := time E (4 * a))
       (max_le (L.ready.trans (time_le (by omega))) (time_nonneg _)) (e.trans_le hle)
     rw [e] at b2
     have b1 := time_lt b1
@@ -261,7 +265,8 @@ theorem engineFinalLive : EngineFinalLive S rho on := by
   have hs₀ : time E (4 * s₀) ≤ heal := in_time (n := 0) L.first (Nat.zero_le _)
   have h0 := (time_nonneg (E := E) (4 * s₀)).trans hs₀
   have hΔ1 : 1 ≤ E.ΔAC := hΔ
-  obtain ⟨n, c1, c2, c3⟩ := leaders_come hled le_rfl (t := max t heal + E.ΔAC - 1)
+  obtain ⟨n, c1, c2, c3⟩ := leaders_come (X := (X.1 : Nat)) hled le_rfl
+    (t := max t heal + E.ΔAC - 1)
     (max_le (by linarith [L.ready]) (by linarith)) (by
       rw [e2]
       push_cast at p2 ht ⊢

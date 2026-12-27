@@ -52,14 +52,13 @@ def FrameIn (U : Set A.Blk) (Φ : A.Frm) : Prop := FrameOK Φ ∧ Φ.tree ⊆ U
 
 /-- The call law (claims C0.5 (a), (b)) for the call `c` at time `t` with frame `Φ'`, after a
 call with frame `Φ`: the frame is well formed and in `U`; it is the previous frame,
-except that `ac_on_block(Φ', B)` is called exactly with `Φ ⊑_B Φ'`; a message passes the AC's
-wire checks; a block passes `ac_valid_payload` and is not of a future slot. (A block passed to
-`ac_on_block` is in `Φ'.tree ⊆ U` by the frame step.) -/
+except that `ac_on_block(Φ', B)` is called exactly with `Φ ⊑_B Φ'`; a block passes
+`ac_valid_payload` and is not of a future slot. (A block passed to `ac_on_block` is in
+`Φ'.tree ⊆ U` by the frame step.) -/
 def CallOK (U : Set A.Blk) (Φ : A.Frm) (t : Time) (c : A.Call) (Φ' : A.Frm) : Prop :=
   A.FrameIn U Φ' ∧
     match c with
     | .block B => FrameStep Φ B Φ' ∧ A.validPayload B ∧ B.slot ≤ P.slotOf t
-    | .message m => Φ' = Φ ∧ A.validMsg m
     | _ => Φ' = Φ
 
 /-- `s` is reachable at validator `self` inside `U`, with `Φ` the frame of the last call (the

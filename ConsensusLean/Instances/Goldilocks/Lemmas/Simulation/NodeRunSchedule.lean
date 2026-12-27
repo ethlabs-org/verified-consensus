@@ -503,7 +503,6 @@ private theorem block_source {y : Fin (Fintype.card V)} {j : Nat} {t : Time} {b 
 theorem wire
     (hcodec : ∀ {h atts payload}, e.codec.decode h = some (atts, payload) →
       e.codec.encode atts payload = h)
-    (hmsg : ∀ {w m}, e.codec.message w = some m → A.validMsg m)
     (hatt : ∀ {w a}, e.codec.attestation w = some a → a.WellFormed)
     (hown : ∀ (v : V) i t, rho.events[i]? = some (.tick v t) →
       ∀ a ∈ admitsAt e rho v i, a.WellFormed)
@@ -513,14 +512,7 @@ theorem wire
   cases ev with
   | tick x fgDue => trivial
   | restart => trivial
-  | message m =>
-    obtain ⟨_, v, _, _, w, _, _, hc⟩ | ⟨a, h, -⟩ := delivery_group_source e rho hg rfl
-    swap
-    · cases h
-    apply hmsg (w := w)
-    unfold canonEvent at hc
-    split at hc <;> cases hc
-    assumption
+  | message m => trivial
   | attestation a =>
     obtain ⟨_, _, _, _, w, _, _, hc⟩ | ⟨a', h, n, v, hn', ha⟩ :=
       delivery_group_source e rho hg rfl

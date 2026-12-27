@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Contract
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Continuation
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.StockStatements
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Continuation.Reads
@@ -29,7 +30,7 @@ variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
 `ContinuedRun`): transactions get in from the heal point through the horizon. -/
 theorem handover_txLive [ep.Stock] (ht : 3 * ep.fgSlots ≤ ep.timeout) (hv : rho.ExecutionValid)
     (hc : ¬ rho.HashCollision) {g T : Time}
-    (h : Handover (epbsLeaders ep) (epbsAdvert ep) rho g T) (hT : T ≤ rho.horizon)
+    (h : Handover (epbsAdvert ep) rho g T) (hT : T ≤ rho.horizon)
     {cap : Capability} (hcap : cap ≠ .final) {out : epbsSchema.Id}
     (hout : epbsSchema.output cap = some out) {X : ℕ+}
     (hheal : healFrom (epbsAdvert ep) rho cap X g ≤ T)

@@ -30,7 +30,7 @@ theorem engineOccurs : EngineOccurs := by
     exact ⟨⟨E, rho⟩, (clean h1).1, (clean h1).2, h2, h3, h4⟩
   · obtain ⟨E, rho, h1, h2, ⟨-, h3, h4⟩, -, h5⟩ := occ.healthy cap i Δ g hΔ hg
     exact ⟨⟨E, rho⟩, (clean h1).1, (clean h1).2, h2, h3, h4, h5⟩
-  · obtain ⟨E, rho, T, b₀, b₁, h1, h2, h3, -, h4⟩ := occ.outage Δ 0 hΔ
+  · obtain ⟨E, rho, T, b₀, b₁, -, h1, h2, h3, -, h4, -⟩ := occ.outage Δ 0 hΔ
     exact ⟨⟨E, rho⟩, T, b₀, b₁, (clean h1).1, (clean h1).2, h2, h3, h4⟩
 
 end Consensus.Layers.Slots.EpbsRun

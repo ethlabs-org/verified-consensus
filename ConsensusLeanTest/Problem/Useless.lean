@@ -24,7 +24,7 @@ variable {O : OutputSchema} {F : ProtocolFamily O} {cap : Capability} {g : O.Id}
 to a ready node, which reads nothing. -/
 theorem silent_rejected (hg : O.output cap = some g) (silent : ∀ pub st, (F pub).out g st = [])
     (L : Leaders F) (K : Advert) (V : Type) [Fintype V] [DecidableEq V] :
-    ¬ (HealthyCorrect L K ∧ Occurs L K (regimes L K) V) := by
+    ¬ (HealthyCorrect L K ∧ Occurs L K (regimes K) V) := by
   rintro ⟨correct, occurs⟩
   obtain ⟨i⟩ := K.idx_nonempty
   obtain ⟨E, rho, ⟨-, hv, hf, hc⟩, -, ⟨-, hh, hl⟩,

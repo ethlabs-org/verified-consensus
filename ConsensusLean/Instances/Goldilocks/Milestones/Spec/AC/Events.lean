@@ -1,5 +1,6 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.AC.Premises
+public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.AC.Candidates
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.AC.Confirmation
 
 @[expose] public section

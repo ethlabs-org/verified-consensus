@@ -153,11 +153,11 @@ theorem by_heal {X : ℕ+} {gst : Time} {s₀ n : Nat} (h : LedRun r X gst s₀)
 
 omit [Nonempty V] in
 /-- A healthy run in the words of the library. -/
-theorem run_healthy (hc : Clean r) {g : Time} (h : Healthy (epbsLeaders ep) (epbsAdvert ep) r.2 g) : RunHealthy r g := by
+theorem run_healthy (hc : Clean r) {g : Time} (h : Healthy (epbsAdvert ep) r.2 g) : RunHealthy r g := by
   have : ep.Stock := ⟨hc.quorum⟩
   refine runHealthy_of_healthy ⟨hc.exec, hc.digests⟩ ⟨(sysOf_delivers_iff r.2 _ _).2 h.1, h.2.1, (sysOf_slowWithin_iff r.2 _ _).2 h.2.2.1, ?_⟩
   have com := h.2.2.2
-  rw [← selected_eq (show (epbsLeaders ep).Observes from fun _ _ => rfl) r.2] at com
+  rw [← selected_eq r.2] at com
   exact com
 
 omit [Nonempty V] in
@@ -190,7 +190,7 @@ private theorem first_sign (hc : Clean r) {X : ℕ+} {gst : Time} {s₀ : Nat} (
   have hg0 : 0 ≤ slotStart r m := by unfold slotStart; positivity
   have hg : gst ≤ slotStart r m := by linarith [le_max_left gst 0]
   -- the run is healthy from slot `m` on too
-  have h' : Healthy (epbsLeaders ep) (epbsAdvert ep) r.2 (slotStart r m) := healthy_later hg h.healthy
+  have h' : Healthy (epbsAdvert ep) r.2 (slotStart r m) := healthy_later hg h.healthy
   have run := run_healthy hc h'
   have hcut : resetCut r (slotStart r m) = time r (4 * (m + 2) + 4) := by
     unfold resetCut

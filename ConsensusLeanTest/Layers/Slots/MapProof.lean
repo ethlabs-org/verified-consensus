@@ -3,6 +3,7 @@ public import ConsensusLeanTest.Layers.Slots.Map
 public import Mathlib.Data.Set.Card
 import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.Ring
+import ConsensusLean.Lemmas.Problem.SleepyIn
 import ConsensusLean.Lemmas.Tactic.Linarith
 
 public section
@@ -297,10 +298,10 @@ theorem reach_le {s : Nat} : ∀ d ≤ 6, w.time s d ≤ w.point.horizon →
 delays. -/
 theorem sleepy_majority {θ : ℚ} (hθ : 1 / 2 ≤ θ) (hb : w.back ≤ 0)
     (hS : ∀ s, w.time s 2 ≤ w.point.horizon → w.ready s ⊆ w.voters s)
-    (hcomm : w.point.CommitteeSleepyOn w.watched θ 0 w.catchUp w.ahead 0 w.point.horizon) {s : Nat}
+    (hcomm : w.point.SleepyIn w.watched θ 0 w.catchUp w.ahead 0 w.point.horizon) {s : Nat}
     (h2h : w.time s 2 ≤ w.point.horizon) (hK : (w.committee s).Nonempty) :
     (w.others s).card < (w.voters s).card := by
-  have h := hcomm (w.time s 2) (w.time_nonneg _ _) h2h hK
+  have h := EnvPoint.sleepyIn_iff_committee.1 hcomm (w.time s 2) (w.time_nonneg _ _) h2h hK
   simp only [le_refl, ite_true] at h
   unfold others
   simp only [hb, ite_true]
@@ -330,7 +331,7 @@ theorem sleepyGood : w.SleepyGood := by
 before the slot is counted. -/
 theorem sleepyOnTime {θ : ℚ} (hθ : 1 / 2 ≤ θ) (hb : w.back ≤ 0) (ha : 0 ≤ w.ahead) (hS : w.Sends)
     (hU : w.Unforged) (hV : w.Voting) (hsync : w.log.PSync w.point 0)
-    (hcomm : w.point.CommitteeSleepyOn w.watched θ 0 w.catchUp w.ahead 0 w.point.horizon) {s : Nat}
+    (hcomm : w.point.SleepyIn w.watched θ 0 w.catchUp w.ahead 0 w.point.horizon) {s : Nat}
     (h2h : w.time s 2 ≤ w.point.horizon) (hK : (w.committee s).Nonempty) : w.OnTime s :=
   onTime_of_prompt hS hU hV ha (prompt_of_psync hsync) (w.time_nonneg s 1) (by linarith) h2h
     (sleepy_majority hθ hb (fun _ => ready_subset hS) hcomm h2h hK)
@@ -416,7 +417,7 @@ only the one of the moment is used. -/
 theorem outnumbered (hS : ∀ s, w.time s 2 ≤ w.point.horizon → w.ready s ⊆ w.voters s)
     {θ : ℚ} (hθ : 1 / 2 ≤ θ) (hb : 0 < w.back)
     (hcomm : ∀ δ, 0 ≤ δ → δ ≤ w.back →
-      w.point.CommitteeSleepyOn (fun t => w.watched (max 0 (t - δ))) θ w.back w.catchUp w.ahead 0
+      w.point.SleepyIn (fun t => w.watched (max 0 (t - δ))) θ w.back w.catchUp w.ahead 0
         w.point.horizon) {s : Nat} (hh : w.time s 2 ≤ w.point.horizon)
     (hK : (w.committee s).Nonempty) :
     (w.others s).card < (w.voters s).card ∧ 2 * (w.others s).card < (w.committee s).card := by
@@ -488,7 +489,7 @@ the run. If the validator was still honest then, it was awake when it sent this 
 the run the condition on committees is used at its last moment. -/
 theorem few_of_cast (hW : 4 * w.point.env.ΔAC ≤ w.ahead)
     (hη : w.back ≤ 0 ∨ 2 * w.point.env.ΔAC ≤ w.back)
-    (hcomm : w.point.CommitteeSleepyOn w.watched (1 / 2) w.back w.catchUp w.ahead 0 w.point.horizon)
+    (hcomm : w.point.SleepyIn w.watched (1 / 2) w.back w.catchUp w.ahead 0 w.point.horizon)
     {s : Nat} (same : ∀ t, w.time s 0 ≤ t → t ≤ w.time s 2 → w.watched t = w.committee s)
     (hK : 0 < (w.committee s).card) {N : Set V}
     (cast : ∀ x ∈ N, x ∈ w.committee s ∧ x ∈ w.others s ∧
@@ -581,21 +582,12 @@ theorem few_of_cast (hW : 4 * w.point.env.ΔAC ≤ w.ahead)
       · rw [← hq]
         exact u5
   -- so they are part of the rest of the committee
-  let U : Finset V := (if w.back ≤ 0 then q.readyAt w.catchUp h ∪ q.faultyAt h else
-    q.readyAt w.catchUp h ∪ q.awakeIn (max 0 (h - w.back)) h ∪ q.faultyAt h) ∩ w.committee s
+  let U : Finset V := (q.readyAt w.catchUp h ∪
+    (if w.back ≤ 0 then ∅ else q.awakeIn (max 0 (h - w.back)) h) ∪ q.faultyAt h) ∩ w.committee s
   have hU : (1 / 2 : ℚ) * (U.card : ℚ) <
-      ((q.readyAt w.catchUp h ∩ w.committee s).card : ℚ) := by
-    dsimp only [U]
-    split_ifs at hcond ⊢ with hb
-    · refine lt_of_le_of_lt (mul_le_mul_of_nonneg_left ?_ (by norm_num)) hcond
-      rw [Finset.union_inter_distrib_right]
-      exact_mod_cast Finset.card_union_le _ _
-    · exact hcond
-  have hRU : q.readyAt w.catchUp h ∩ w.committee s ⊆ U := by
-    refine Finset.inter_subset_inter_right ?_
-    split_ifs
-    · exact Finset.subset_union_left
-    · exact Finset.subset_union_left.trans Finset.subset_union_left
+      ((q.readyAt w.catchUp h ∩ w.committee s).card : ℚ) := hcond
+  have hRU : q.readyAt w.catchUp h ∩ w.committee s ⊆ U :=
+    Finset.inter_subset_inter_right (Finset.subset_union_left.trans Finset.subset_union_left)
   have key := (World.outnumber le_rfl hRU Finset.inter_subset_right hU).2
   refine lt_of_le_of_lt (Nat.mul_le_mul_left 2 ?_) key
   rw [← Set.ncard_coe_finset]
@@ -603,11 +595,9 @@ theorem few_of_cast (hW : 4 * w.point.env.ΔAC ≤ w.ahead)
   obtain ⟨h1, h2⟩ := ready_voter x hx
   refine Finset.mem_coe.2 (Finset.mem_sdiff.2 ⟨Finset.mem_inter.2 ⟨?_, (cast x hx).1⟩,
     fun h => h1 (Finset.mem_inter.1 h).1⟩)
-  split_ifs with hb
-  · exact Finset.mem_union_right _ (h2.resolve_right fun h => absurd h.1 (not_lt.2 hb))
-  · rcases h2 with h2 | h2
-    · exact Finset.mem_union_right _ h2
-    · exact Finset.mem_union_left _ (Finset.mem_union_right _ h2.2)
+  rcases h2 with h2 | ⟨hb, h2⟩
+  · exact Finset.mem_union_right _ h2
+  · exact Finset.mem_union_left _ (Finset.mem_union_right _ (by rwa [ite_eq_right (not_le.2 hb)]))
 
 /-- **The same in a healthy run**, from the slots on that begin after its start. The others are
 members that are faulty in the end. -/

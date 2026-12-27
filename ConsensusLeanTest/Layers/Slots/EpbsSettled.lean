@@ -47,8 +47,8 @@ private theorem held (h : Extendable A Φ) {B : Beacon sp.n} (hB : B ∈ Φ.tree
     obtain ⟨P, h1, h2, -⟩ := hr rfl
     exact ⟨P, h1, h2⟩
 
-private theorem choose_settles (h : Extendable A Φ) {B : Beacon sp.n} (hB : B ∈ Φ.viableTree Φ.tree) {a : Node} {s : Nat} (hs : B.slot < s) {dom : Node → Prop} (hd : ∀ x, dom x ↔ AC.domain sp A Φ Φ.tree x)
-    {D L : Declaration sp.n Node} {pc : PtcCount sp.n} : chooseStatus Φ a s B D pc dom A.holds id L ≠ .pending := by
+private theorem choose_settles (h : Extendable A Φ) {B : Beacon sp.n} (hB : B ∈ Φ.viableTree Φ.tree) {s : Nat} (hs : B.slot < s) {dom : Node → Prop} (hd : ∀ x, dom x ↔ AC.domain sp A Φ Φ.tree x)
+    {L : Declaration sp.n Node} {pc : PtcCount sp.n} : chooseStatus Φ s B L pc dom A.holds id ≠ .pending := by
   classical
   have h1 := side h hB
   have h2 := held h hB.1
@@ -72,12 +72,12 @@ private theorem choose_settles (h : Extendable A Φ) {B : Beacon sp.n} (hB : B �
       · rw [ite_eq_left he]; nofun
       · exact absurd ⟨⟨h1.resolve_left he, .inl he⟩, .inl he⟩ hn
 
-private theorem walk_settles (h : Extendable A Φ) {a : Node} {s : Nat} (hs : ∀ B ∈ Φ.tree, B.slot < s) {dom : Node → Prop} (hd : ∀ x, dom x ↔ AC.domain sp A Φ Φ.tree x)
-    {D L : Declaration sp.n Node} {pc : Beacon sp.n → PtcCount sp.n} (fuel : Nat) : ∀ (B : Beacon sp.n) (x : Status), x ≠ .pending ∨ B ∈ Φ.viableTree Φ.tree →
-      (headWalk Φ a s D pc L dom A.holds id fuel B x).status ≠ .pending := by
+private theorem walk_settles (h : Extendable A Φ) {s : Nat} (hs : ∀ B ∈ Φ.tree, B.slot < s) {dom : Node → Prop} (hd : ∀ x, dom x ↔ AC.domain sp A Φ Φ.tree x)
+    {L : Declaration sp.n Node} {pc : Beacon sp.n → PtcCount sp.n} (fuel : Nat) : ∀ (B : Beacon sp.n) (x : Status), x ≠ .pending ∨ B ∈ Φ.viableTree Φ.tree →
+      (headWalk Φ s L pc dom A.holds id fuel B x).status ≠ .pending := by
   classical
   have here : ∀ (B : Beacon sp.n) (x : Status), x ≠ .pending ∨ B ∈ Φ.viableTree Φ.tree →
-      (if x = .pending then chooseStatus Φ a s B D (pc B) dom A.holds id L else x) ≠ .pending := by
+      (if x = .pending then chooseStatus Φ s B L (pc B) dom A.holds id else x) ≠ .pending := by
     intro B x hx
     split
     · rename_i e
@@ -91,7 +91,7 @@ private theorem walk_settles (h : Extendable A Φ) {a : Node} {s : Nat} (hs : �
     have hh := here B x hx
     unfold headWalk
     dsimp only
-    generalize (if x = .pending then chooseStatus Φ a s B D (pc B) dom A.holds id L else x) = y at hh ⊢
+    generalize (if x = .pending then chooseStatus Φ s B L (pc B) dom A.holds id else x) = y at hh ⊢
     split
     · rename_i hc
       refine ih _ _ (.inr ?_)

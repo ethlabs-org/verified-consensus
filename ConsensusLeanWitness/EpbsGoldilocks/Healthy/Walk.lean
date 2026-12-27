@@ -172,11 +172,11 @@ def chooseStatusC (A : State sp.n) (c : List (Beacon sp.n)) (_hr : List Nat) (sl
     if fullEligible ∧ (¬viable ⟨B.root, .empty⟩ ∨ e ≤ f) then .full
     else if viable ⟨B.root, .empty⟩ then .empty else .pending
 
-theorem Chain.chooseStatus_eq (hc : Chain c) (A : State sp.n) (anchor : Node) (slot : Nat)
-    (B : Beacon sp.n) (heads : Declaration sp.n Node) (ptc : PtcCount sp.n)
+theorem Chain.chooseStatus_eq (hc : Chain c) (A : State sp.n) (slot : Nat)
+    (B : Beacon sp.n) (ptc : PtcCount sp.n)
     {viable : Node → Prop} (vc : Node → Prop) [DecidablePred vc] (hv : ∀ x, viable x ↔ vc x)
     (votes : Declaration sp.n Node) :
-    chooseStatus (chainFrame c F hr) anchor slot B heads ptc viable A.holds id votes =
+    chooseStatus (chainFrame c F hr) slot B votes ptc viable A.holds id =
       chooseStatusC A c hr slot B ptc vc votes := by
   have hv' : viable = vc := funext fun x => propext (hv x)
   subst hv'
@@ -231,11 +231,11 @@ theorem next_mem {B C : Beacon sp.n} (h : nextC c B = some C) :
     C ∈ c ∧ C.parent = some B.root :=
   ⟨List.mem_of_find?_eq_some h, by simpa using List.find?_some h⟩
 
-theorem Chain.headWalk_eq (hc : Chain c) (A : State sp.n) (anchor : Node) (slot : Nat)
-    (heads : Declaration sp.n Node) (ptc : Beacon sp.n → PtcCount sp.n) (bv : Declaration sp.n Node)
+theorem Chain.headWalk_eq (hc : Chain c) (A : State sp.n) (slot : Nat)
+    (ptc : Beacon sp.n → PtcCount sp.n) (bv : Declaration sp.n Node)
     {dom : Node → Prop} (dc : Node → Prop) [DecidablePred dc] (hd : ∀ x, dom x ↔ dc x) :
     ∀ fuel B initial, B ∈ c →
-      headWalk (chainFrame c F hr) anchor slot heads ptc bv dom A.holds id fuel B initial =
+      headWalk (chainFrame c F hr) slot bv ptc dom A.holds id fuel B initial =
         headWalkC A c hr slot ptc bv dc fuel B initial := by
   have hd' : dom = dc := funext fun x => propext (hd x)
   subst hd'
@@ -244,11 +244,11 @@ theorem Chain.headWalk_eq (hc : Chain c) (A : State sp.n) (anchor : Node) (slot 
   | zero =>
     intro B initial _
     unfold headWalk headWalkC
-    rw [hc.chooseStatus_eq A anchor slot B heads (ptc B) _ (fun _ => Iff.rfl)]
+    rw [hc.chooseStatus_eq A slot B (ptc B) _ (fun _ => Iff.rfl)]
   | succ k ih =>
     intro B initial hB
     rw [headWalk, headWalkC]
-    rw [hc.chooseStatus_eq A anchor slot B heads (ptc B) _ (fun _ => Iff.rfl)]
+    rw [hc.chooseStatus_eq A slot B (ptc B) _ (fun _ => Iff.rfl)]
     dsimp only
     generalize (if initial = .pending then chooseStatusC A c hr slot B (ptc B) dom bv
       else initial) = st
@@ -549,7 +549,7 @@ theorem Rooted.walk_eq (hc : Rooted c F) (A : State sp.n) (t : Time) (proposer a
       else viewsC sp A c t proposer) = if atPtc = true then headViewC A c (sp.slot t) ⊤
       else viewsC sp A c t proposer := by rw [headView_eq]
   rw [hl, hc.unlock_eq, hc.anchor_eq, beacon_eq hc.chain, beacon_eq hc.chain,
-    hc.chain.headWalk_eq A _ _ _ _ _ (walkDomC sp A c F hr t proposer atPtc _)
+    hc.chain.headWalk_eq A _ _ _ (walkDomC sp A c F hr t proposer atPtc _)
       (hc.walkDom_iff A t proposer atPtc _) _ _ _ (beaconC_mem hc.mem _), splitCount_eq,
     hc.chain.recordedPtc_eq]
 

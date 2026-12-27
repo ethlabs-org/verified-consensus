@@ -185,8 +185,8 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
 - **What an object carries guards its release.** The engine releases a candidate only when everything it carries is
   already in the closure of what the node has seen. There is no second release policy: a
   protocol with a release rule of its own applies it in `act` or `gossip`, before it hands the engine a candidate.
-  This narrows the class of protocols and chain shapes, and so the five review statements that quantify
-  over it (`ObligationsSufficient`, `ObligationsSufficientOn`, `RegimesRealizable`, `LogFaithful`, `HeldIffServed`).
+  This narrows the class of protocols and chain shapes, and so the four review statements that quantify
+  over it (`ObligationsSufficient`, `RegimesRealizable`, `LogFaithful`, `HeldIffServed`).
   `LogFaithful` and `HeldIffServed` lose the field but no behaviour, since a protocol can filter its own candidates;
   the others lose the chain shapes whose rule reads the engine-written `input`, which a shape's own steps cannot see.
   Goldilocks and ePBS need no such rule. Goldilocks's child forwarding
@@ -229,8 +229,15 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   refused by the FG and is not forwarded (composition.tex §"Model"). A vote is forwarded, in a signed envelope
   stamped with its admission time, exactly when a call other than a restart newly inserts it into the pool; the
   restart forwards nothing (`SendOrAdmit`). A vote the restart drops is
-  forwarded again when it is re-admitted, as a fresh admission. The attestations of an accepted block get actual
-  attestation calls; its declared head votes are not objects and get no call. Block-before-payload preserves the block handler's
+  forwarded again when it is re-admitted, as a fresh admission. An attestation is forwarded, as an object of its own,
+  exactly when the pool did not hold it before the delivery (`newAttestations`); the pool never drops one, so a node
+  forwards each attestation in at most one delivery (`attestation_relayed_once`,
+  `ConsensusLeanTest/Goldilocks/Refinement/AttestationForwarding`). In a healthy run that is enough: an attestation
+  that one node receives is in the pool of every honest node within the slow delay, counted from the receipt or from GST
+  if that is later (`received_attestation_reaches_healthy`, same file). The test reads the pool from before the delivery,
+  since an accepted block's own call already puts its attestations there: against the current pool they would travel
+  only inside the block, and a node that refuses the block might never get them. The attestations of an accepted block
+  get actual attestation calls; its declared head votes are not objects and get no call. Block-before-payload preserves the block handler's
   priority (including any vote it emits); the later message handlers use the resulting state. The one-vote
   invariant applies to arbitrary same-time object lists, so one delivery poll still drains the emitted vote.
 - **Finite observation coverage is separate from labelled action coverage.** `Trace.observationHorizon` defaults to
@@ -263,7 +270,8 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   signer were compromised in between and signed a conflicting object. Every participation budget is therefore the
   static count on the view retained through the consumption horizon (`EnvPoint.retain`, `lookAhead`): support at
   `t` counts only validators still honest then, against the faults of then. The windows are contract numbers.
-  Larger windows are stronger premises, and `Params.Admissible` leaves them unbounded, like `catchUp`.
+  Larger windows are stronger premises, and the certified definition does not bound them. Nor does
+  `Params.Admissible`, which only the older definition in `Milestones/System` uses.
 - **Scopes.** A read made while honest stays protected after its reader is compromised: reader predicates are
   evaluated at each cut's time. A release, or a transaction submitted to a node honest and awake at the
   submission, stays owed by the network after its sender or recipient is compromised (persistent network
@@ -284,10 +292,9 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   The healthy budget needs no window: it is the bound at the horizon, and claims through a time `b` need only the
   faults by `b` (prefix closure). Increasing a window, or adding a premise, after the
   statements land is a statement correction, raised with a counterexample.
-- **The static adversary keeps full strength.** `ShapeObligationsOn`, `CorrectProtocolOn` and
-  `Review.ObligationsSufficientOn` state the obligations and correctness on a class of runs. At constant faults
-  they are the static statements, so negative tests are also stated there. The growing-fault statements are
-  additional. Challenge certifies the Goldilocks headline under growing faults (`GoldilocksCorrect`,
+- **The static adversary has no statement of its own.** Correctness is stated for growing faults, and constant faults
+  are a special case. The regimes occur with constant faults too (`StaticFaults`, `Spec/Occurs`).
+  Challenge certifies the Goldilocks headline under growing faults (`GoldilocksCorrect`,
   `Statements/Correct`), proved by `Instances/Goldilocks/Proofs/Growing/Obligations`.
   Each growing-fault milestone is a milestone of its own, `Instances/Goldilocks/Proofs/Growing/<M>`, entered
   through its `Main`.
@@ -337,7 +344,7 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   release gaps 0 the timeout bound is `3·fgSlots ≤ δ_t`. In general the two waits are bounded by `G` and `R`
   (`sign_liveness`, `release_liveness`), the timeout is `3·finalSlots ≤ δ_t` with
   `finalSlots = ⌈(4·fgSlots + R + G)/4⌉` (`ContractAssumptions.finalSlots`), and with deep sources on the depth
-  meets `deep_final`. The contract (`goldilocksContract`) sets `slowDelay := 4·fgSlots − 6`, so in healthy
+  meets `deep_final`. `goldilocksAdvert` sets `slowDelay := 4·fgSlots − 6`, so in healthy
   runs the FG attestations of a round arrive within `fgSlots` slots (the paper's `c_F ≤ fgSlots`).
 - **All time numbers are `ΔAC`-coefficients**, the node and the engine delay alike (`Δ_p = Δ_e` under half-open
   delivery). Current values:
@@ -529,9 +536,8 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   `input : Nat`, the digest is over `(parent, slot, input, FG payload, AC payload)`, and the node's tick event
   carries the input (`Node.Event.tick x`; `mkBlock` writes it; the AC never reads it). Rejected: the input through
   the AC payload via `ACInterface.proposal`, which changes the generic AC interface, the AC payload pair and every
-  proved AC file; the field leaves the AC and FG-store lemmas (generic in the block type) intact. The spec folds the
-  input into the AC payload (`specs/goldilocks/tex/shared/composition.tex`: the AC fixes the encoding of its
-  payload); the mapping records the field as that encoding.
+  proved AC file; the field leaves the AC and FG-store lemmas (generic in the block type) intact. The spec has
+  the same field (`specs/goldilocks/tex/shared/composition.tex` §"Blocks").
 - **The proposer schedule is not runtime data.** The runtime `Params` and `FGParams` have no proposer schedule:
   since a node accepts only what selected keys signed (`Run.accepts`), `Store`, `NodeState` and `ACInterface` need not
   know the selected identity. The schedule is passed separately to node tick/proposal semantics and to the
@@ -944,7 +950,7 @@ recorded reason says so. The rules are in `specs/epbs-goldilocks/tex/spec.tex`.
   `GoldilocksRegimesOccur` and `EpbsRegimesOccur`, `CutShort`, and in a last section of their own `GoldilocksDynamicCorrect` and
   `EpbsDynamicCorrect`, for a validator set that changes. Every closed
   `Prop` of a module in `milestone_statements_modules` is a root, and there is no other.
-  The review statements of `Milestones/Review` (`ObligationsSufficient`, `ObligationsSufficientOn`, `RegimesRealizable`,
+  The review statements of `Milestones/Review` (`ObligationsSufficient`, `RegimesRealizable`,
   `LogFaithful`, `HeldIffServed`) are proved in `Solution` and pinned by `ConsensusLeanTest/ReviewAxioms`, but are not
   roots and not trusted surface: a reader of a headline does not need them. The other ePBS claims (G4(b), G4(c), G5, economics) stay proved
   lemmas.
@@ -970,8 +976,6 @@ recorded reason says so. The rules are in `specs/epbs-goldilocks/tex/spec.tex`.
   of the headline still goes through it, and `ConsensusLeanTest/MilestoneAxioms.lean` pins its type and axioms.
 - **The headline is stated for growing faults.** No constant-fault form of `GoldilocksCorrect` or `MeetsObligations` is
   stated, and the realizability witness of `MeetsObligations` reads that statement directly.
-  `Review.ObligationsSufficientOn` states correctness on a class of runs, which the constant-fault rejection tests
-  use.
 - **`AsChainShape` keeps its `stock` defaults.** The API of `Spec/Engine` and `Milestones/AsChainShape` defaults its vote binding to
   `stock` at its optional vote-binding parameters (the section variables of `Spec/Engine/{Wire,Node}` and of `AsChainShape`, and the
   named defaults). The certified statements state their binding
@@ -979,11 +983,12 @@ recorded reason says so. The rules are in `specs/epbs-goldilocks/tex/spec.tex`.
   arbitrary-binding result; the explicit binding protects those roots, not an arbitrary caller that omits the binding. No change to the defaults
   is planned: removing them is a separate trusted API migration that needs maintainer approval.
 - **The headline statement `GoldilocksCorrect`** is certified: for every setup
-  with the stock quorum rule, the Goldilocks family is always correct, and for every assumption set it has the optimal
-  fault-tolerance fractions and is correct when sleepy and when healthy, at the numbers of `goldilocksAdvert A`. The
-  regime guarantees come from `MeetsObligations` and `Review.ObligationsSufficient`; the guarantees on every run are
-  proved from the rules of a run (`Proofs/Always`). The headline states correctness and optimality in one place, so a
-  reader need not compose statements.
+  with the stock quorum rule, the Goldilocks family is always correct and is correct when sleepy, at the numbers of
+  `goldilocksSleepyAdvert S`, and for every assumption set it has the optimal fault-tolerance fractions and is correct
+  when healthy, at the numbers of `goldilocksAdvert A`. The healthy guarantees come from `MeetsObligations` and
+  `Review.ObligationsSufficient`; the guarantees on every run are proved from the rules of a run (`Proofs/Always`), and
+  the sleepy ones without a timing assumption (`Lemmas/Growing/Obligations/SleepyRows`). The headline states correctness
+  and optimality in one place, so a reader need not compose statements.
 - **The statements about a changing validator set name no Goldilocks node.** `Spec/Dynamic/Correct` reads a protocol only
   through a `SetView`: the steps that it takes by counting finality votes, and the sets that decide each step. The steps
   are needed. A view of the sets alone cannot say when a set was last used, so a validator that has exited would be
@@ -999,12 +1004,12 @@ recorded reason says so. The rules are in `specs/epbs-goldilocks/tex/spec.tex`.
   `RunTable` (`Milestones/TableRule/RunTable`), which no certified statement uses; `RunTable.of_groups` derives it from
   `AlwaysRun`, `SleepyRun` and `HealthyRun` on every run without a forged signature.
 - **Non-framing is the protocol's obligation; the engine has no slashing protection.** `releaseAll` checks only
-  carried objects. `ShapeObligations` (and `ShapeObligationsOn`) require `GuardIdleAlways F`:
+  carried objects. `ShapeObligations` requires `GuardIdleAlways F`:
   on every valid run of the compiled family no candidate fails `protects` (`Run.GuardIdle`, `Milestones/Guard`),
   so honest code never signs an object that conflicts with itself or with an own-signed object its node has seen;
   `sysOf_nonFraming` derives the `nonFraming` row from it. The statement speaks of candidates before release, since
-  a statement about released objects would hold by an engine filter alone. The obligation is unrestricted in
-  `ShapeObligationsOn`, like admissibility: it is a property of honest code, not of the environment point.
+  a statement about released objects would hold by an engine filter alone. The obligation is a property
+  of honest code, not of the environment point.
   `RegimesRealizable` needs no such premise: realizability asks for no conviction-free
   run (`coverage` no longer states one). Goldilocks discharges the obligation with `Simulation.guardIdle` (the FG
   record `Λ`, G0.5), so `GoldilocksCorrect` needs no separate guard conjunct. This removes the earlier model

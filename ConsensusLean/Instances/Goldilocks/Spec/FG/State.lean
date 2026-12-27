@@ -7,7 +7,7 @@ public import ConsensusLean.Instances.Goldilocks.Spec.Common.Attestation
 
 The finality gadget of the Goldilocks spec as pure functions of a chain
 (`specs/goldilocks/tex/shared/fg.tex` §"Attestations and chain state",
-Figure "FG: state transition"; loose BJ). Blocks are seen through
+Figure "FG: state transition"). Blocks are seen through
 `FGBlock`: their root, slot, proposer, attestations and input; the instance computes the
 root as the digest of the block, and a chain lists the blocks from genesis, so the
 parent links are implicit. Validators are `Fin n`. Which signers are a quorum is a parameter, the
@@ -38,9 +38,6 @@ structure FGParams where
 namespace FGParams
 
 variable (gp : FGParams)
-
-/-- The count of the stock quorum rule, `q = ⌈2n/3⌉`. The transition reads the rule, not `q`. -/
-def q : Nat := (2 * gp.n + 2) / 3
 
 /-- The FG window `K_W = 1`: keep only the newest pending pair. -/
 def KW : Nat := 1
@@ -161,7 +158,7 @@ def finalizePrune (σ : ChainState n) : ChainState n :=
     | none => σ
   { σ₁ with pending := σ₁.pending.filter (fun p => σ₁.hF < p.1) }
 
-/-- The loose-BJ justification test, read after the finality step: a target quorum,
+/-- The justification test, read after the finality step: a target quorum,
 and at a height whose previous height is justified a finalized predecessor. -/
 def justifies (σ : ChainState n) : Prop :=
   Q σ.target ∧ (¬ σ.previousHeightJustified ∨ σ.hF = σ.hj)

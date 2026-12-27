@@ -72,7 +72,7 @@ def DeadlinePrefixCallbacksAt (r : (epbsSystem ep V).Run) (i : Nat) (Q : Beacon 
   let sp := Family.params (Reads.atCut r y j)
   (∀ C D st, C ∈ q.frame.tree → D ∈ q.frame.tree → ChildBinds C D st →
     Extends q.frame aq ⟨C.root, st⟩ → Extends q.frame ⟨D.root, .pending⟩ ap →
-    chooseStatus q.frame aq (sp.slot q.time) C q.heads
+    chooseStatus q.frame (sp.slot q.time) C q.heads
       (AC.splitCount sp A q.frame (sp.slot q.time) false C) dq A.holds id = st) ∧
   (∀ C D st, C ∈ q.frame.tree → D ∈ q.frame.tree → ChildBinds C D st →
     Extends q.frame aq ⟨C.root, st⟩ → Extends q.frame ⟨D.root, .pending⟩ ap →
@@ -81,7 +81,7 @@ def DeadlinePrefixCallbacksAt (r : (epbsSystem ep V).Run) (i : Nat) (Q : Beacon 
       q.heads.participants.card < 2 * score D) ∧
     ∀ E ∈ q.frame.tree, ChildBinds C E st → E ≠ D → score E < score D) ∧
   (∀ C ∈ q.frame.tree, ap.root = C.root → ap.status ≠ .pending →
-    chooseStatus q.frame aq (sp.slot q.time) C q.heads
+    chooseStatus q.frame (sp.slot q.time) C q.heads
       (AC.splitCount sp A q.frame (sp.slot q.time) false C) dq A.holds id = ap.status)
 
 theorem deadlinePrefixCallbacksAt_iff {i : Nat} {Q : Beacon (Fintype.card V)} :
@@ -105,7 +105,7 @@ theorem deadlinePrefixCallbacksAt_iff {i : Nat} {Q : Beacon (Fintype.card V)} :
     let sp := Family.params (Reads.atCut r y j)
     (∀ C D st, C ∈ q.frame.tree → D ∈ q.frame.tree → ChildBinds C D st →
       Extends q.frame aq ⟨C.root, st⟩ → Extends q.frame ⟨D.root, .pending⟩ ap →
-      chooseStatus q.frame aq (sp.slot q.time) C q.heads
+      chooseStatus q.frame (sp.slot q.time) C q.heads
         (AC.splitCount sp A q.frame (sp.slot q.time) false C) dq A.holds id = st) ∧
     (∀ C D st, C ∈ q.frame.tree → D ∈ q.frame.tree → ChildBinds C D st →
       Extends q.frame aq ⟨C.root, st⟩ → Extends q.frame ⟨D.root, .pending⟩ ap →
@@ -114,7 +114,7 @@ theorem deadlinePrefixCallbacksAt_iff {i : Nat} {Q : Beacon (Fintype.card V)} :
         q.heads.participants.card < 2 * score D) ∧
       ∀ E ∈ q.frame.tree, ChildBinds C E st → E ≠ D → score E < score D) ∧
     (∀ C ∈ q.frame.tree, ap.root = C.root → ap.status ≠ .pending →
-      chooseStatus q.frame aq (sp.slot q.time) C q.heads
+      chooseStatus q.frame (sp.slot q.time) C q.heads
         (AC.splitCount sp A q.frame (sp.slot q.time) false C) dq A.holds id = ap.status) :=
   Iff.rfl
 
@@ -225,7 +225,7 @@ theorem heads_target_proposal_of_carries_at {g : Time} {s₀ N M : Nat} {top : P
             (hjt.trans ht).le hRecA hMem
         obtain ⟨hSt', hCh, hEnd⟩ := deadlinePrefixCallbacksAt_iff.mp hPrefix k hk y j q h hq hh'
           hs hy ht p hp hpk A ap aq dp dq hA hCS hPd hQd hFQ
-          (cast_frame_bound hv hq hh') hQuA hBV (hReady A hLower.2.2.1 hLower.2.2.2)
+          (cast_frame_bound hv hq) hQuA hBV (hReady A hLower.2.2.1 hLower.2.2.2)
         obtain ⟨hFresh, hEmpty⟩ := deadline_split_callbacks hv (relayed_of_valid hh.clean.1).1
           (relayed_of_valid hh.clean.1).2 hnet hQ hk
           (hgk'.trans (le_add_of_nonneg_right (by linarith only [hΔ])))

@@ -52,7 +52,7 @@ theorem LaterRead.slot_pos {y : V} {i k j₀ q s : Nat} (h : LaterRead r s₀ y 
   obtain ⟨e, he, ℓ, hℓ, ⟨Q, hQ, -, hQs, hsel⟩ | ⟨hs, U, -, hsel⟩⟩ :=
     slottedConfirmation_iff.mp h.selected
   · obtain ⟨B, hB, -, hBr, hst⟩ := (Confirmation.deepest_spec hsel).1.1
-    obtain ⟨D, hD, rfl⟩ := (tally_frame_retained r.2 hv y j₀ hj1.1 Q
+    obtain ⟨D, hD, rfl⟩ := (tally_frame_retained r.2 hv y j₀ Q
       ((mem_talliesAt_iff hv).mpr ⟨q, e, he, tallyDelta_eq e ▸ hQ⟩)).2 hB
     have hD0 : D.slot ≤ 0 := h.selected.block_slot_le h.run h.service h.slot_le h.honest
       (honestBlocks_of_cut hv hj1 hD) hBr

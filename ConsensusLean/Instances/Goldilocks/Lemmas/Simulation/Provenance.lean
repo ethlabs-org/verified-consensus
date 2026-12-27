@@ -113,6 +113,7 @@ private theorem process_record {sp : AC.ACParams}
     (st : State sp binding) (o : Wire sp.n binding) (hs : List (Header Info × Nat)) :
     (process st o hs).node.record = st.node.record := by
   rw [process_eq]
+  dsimp only
   generalize delivered hs st o = os
   induction os generalizing st with
   | nil => rfl
@@ -124,6 +125,7 @@ private theorem process_reachable {sp : AC.ACParams}
     (h : st.node.fg.Reachable (goldilocksNode sp).genesisPayload) :
     (process st o hs).node.fg.Reachable (goldilocksNode sp).genesisPayload := by
   rw [process_eq]
+  dsimp only
   generalize delivered hs st o = os
   induction os generalizing st with
   | nil => exact h
@@ -397,6 +399,7 @@ private theorem process_att {sp : AC.ACParams}
         (a : WireAtt) :
     Body.att a ∈ (process st o hs).outbox ↔ Body.att a ∈ st.outbox := by
   rw [process_eq]
+  dsimp only
   generalize delivered hs st o = os
   induction os generalizing st with
   | nil => rfl

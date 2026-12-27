@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Contract
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Correct
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Problem.Facts.Regimes

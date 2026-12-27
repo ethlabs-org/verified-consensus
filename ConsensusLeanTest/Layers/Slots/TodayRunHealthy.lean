@@ -29,7 +29,7 @@ variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V} (S : Setup)
 `HealthyRun.healedSafe`: any two reads are compatible, and what one node shows only grows. -/
 def EngineHealedSafe (on : Bool := false) : Prop := ∀ (A : ContractAssumptions S) (cap : Capability)
   (X : (goldilocksAdvert A).Idx) (gst : Time), cap ≠ .final → Clean S rho on →
-    Healthy (shapeLeaders S) (goldilocksAdvert A) rho gst →
+    Healthy (goldilocksAdvert A) rho gst →
       LedOn (shapeLeaders S) (goldilocksAdvert A) rho cap X
         (readyFrom (goldilocksAdvert A) rho gst) (healFrom (goldilocksAdvert A) rho cap X gst) →
         (reads rho).ReadySafe (delays rho (goldilocksAdvert A).params.catchUp) .confirmed
@@ -41,7 +41,7 @@ instead of `4 X + 6`. In both statements the delay in which a transaction spread
 def EngineHealthyLive (on : Bool := false) : Prop := ∀ (A : ContractAssumptions S)
   (cap : Capability)
   (X : (goldilocksAdvert A).Idx) (gst : Time), cap ≠ .final → Clean S rho on →
-    Healthy (shapeLeaders S) (goldilocksAdvert A) rho gst →
+    Healthy (goldilocksAdvert A) rho gst →
       LedOn (shapeLeaders S) (goldilocksAdvert A) rho cap X
         (readyFrom (goldilocksAdvert A) rho gst) rho.horizon →
         (reads rho).TxLive (delays rho (goldilocksAdvert A).params.catchUp) .confirmed

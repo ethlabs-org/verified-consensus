@@ -117,7 +117,7 @@ theorem censoring_progress_rejected (v : V) (π : Prog) (c s e : Time)
 /-- A progress reader that never holds: not good when the contract's `Room` condition holds. -/
 theorem false_progress_not_correct (hX : ∀ π c s e p x, ¬ X.holds π c s e p x)
     (hn : K.params.Room (Fintype.card V)) :
-    ¬ CorrectProtocolOn S X K (fun p => p.ConstantFaults) := by
+    ¬ CorrectProtocol S X K := by
   intro h
   obtain ⟨i⟩ := K.idx_nonempty
   obtain ⟨r, -, -, hp, -⟩ := (h.realizable hn).sleepy .available i 2 (by norm_num)

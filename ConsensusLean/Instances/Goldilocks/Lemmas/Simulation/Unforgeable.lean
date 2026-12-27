@@ -174,9 +174,12 @@ private theorem release_origin (hv : rho.ExecutionValid)
         change (pollPre (process ((rho.stateBefore i v).st.1 hn) x
           (Model.digests rho.hash x)) (S.release (pubOf E))).outbox.head? = some b at hb
         rw [← stateAt_eq S rho hn v i, pollPre_eq, hf] at hb
+        replace hb := List.mem_of_mem_head? hb
+        simp only [Bool.false_eq_true, ↓reduceIte] at hb
+        rw [process_outbox_eq (stateAt S rho hn v i) x (Model.digests rho.hash x)] at hb
         rcases process_outbox_source (runProposer S rho hn) (digestOf S rho)
           (Model.digests rho.hash x) t i _ (stateAt S rho hn v i) 0
-          hnow _ (List.mem_of_mem_head? hb) with hb | ⟨r, hr, ℓ, hl, em, hem, rfl⟩
+          hnow _ hb with hb | ⟨r, hr, ℓ, hl, em, hem, rfl⟩
         · simp [hnil] at hb
         · rw [self_eq_ownKey S rho hn v i] at hr
           obtain ⟨k, hk, hcall, -⟩ := call_of_mem_eventCuts S rho hn he

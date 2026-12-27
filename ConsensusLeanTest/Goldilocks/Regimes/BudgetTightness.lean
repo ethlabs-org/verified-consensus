@@ -5,7 +5,7 @@ import ConsensusLean.Lemmas.Tactic.Linarith
 
 /-! # Rejection test: the outage budget `4k − 4` breaks the restored-label bound
 
-The outage budget (`goldilocksContract`, `Statements/Correct.lean`: `4k − 5`)
+The outage budget (`goldilocksAdvert`, `Statements/Correct.lean`: `4k − 5`)
 bounds the outage length: `b₁ − b₀ ≤ budget · Δ`. The lock-safety arithmetic
 needs the end of the outage before the restored-label bound of the cover label `j₀ = coverLabel b₀`:
 `b₁ ≤ t_{j₀+k} + Δ`, so that the first restored label (the least `r` with `b₁ ≤ t_r + Δ`) is at

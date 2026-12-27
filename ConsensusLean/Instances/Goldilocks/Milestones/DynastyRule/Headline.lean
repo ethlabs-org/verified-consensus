@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Milestones.SysOf
 public import ConsensusLean.Instances.Goldilocks.DynastyRule.Dynamic
 public import ConsensusLean.Instances.Goldilocks.Milestones.TableRule.Statement
 

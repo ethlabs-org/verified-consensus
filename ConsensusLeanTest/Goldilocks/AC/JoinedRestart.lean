@@ -6,9 +6,9 @@ public import ConsensusLeanTest.Goldilocks.AC.Base
 /-! # Witnesses for F.1 (c) `JoinedAwake` and A0.7 `JoinedKeepsVotes` over a restart
 
 Both statements quantify over the restarts of a node that is joined after a call. The existing
-runs do not meet that quantifier with content: the tick run and the asleep run have no restart,
-and in `Goldilocks/Compose/Restart` the restart is the node's first cut, so the pools it erases are
-empty (A0.7's conclusion is vacuous there). Here the node holds a vote when it restarts.
+runs do not meet that quantifier with content: the one-tick runs have no restart, and in
+`Goldilocks/Compose/Restart` the restart is the node's first cut, so the pools it erases are empty
+(A0.7's conclusion is vacuous there). Here the node holds a vote when it restarts.
 
 On `Goldilocks/AC/Base`'s parameters (one validator `v0`, `Δ = 1`, `t_s = 4s`, `k = c = 2`, the
 genesis frame `Φ₀` inside `{genesis}`), the AC trace `trJR` (each post-state the call's literal
@@ -186,7 +186,7 @@ theorem localRun_JR : ACLocalRun GA1 Set.univ ({g} : Set (Blk sp1.n Unit)) trJR 
   frameLaw := fun y _ i ℓ h => by
     rcases trJR_label h.2 with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
     · exact Or.inl ⟨fun k _ hk => absurd hk (Nat.not_lt_zero k), Φ₀, ⟨rfl, rfl, rfl, rfl, rfl⟩,
-        frameIn_Φ₀, frameIn_Φ₀, rfl, trivial⟩
+        frameIn_Φ₀, frameIn_Φ₀, rfl⟩
     · exact Or.inr ⟨0, ℓ0, by decide, trJR_callAt rfl, fun k hk hk' => absurd hk' (by omega),
         frameIn_Φ₀, rfl⟩
     · exact Or.inr ⟨1, ℓ1, by decide, trJR_callAt rfl, fun k hk hk' => absurd hk' (by omega),

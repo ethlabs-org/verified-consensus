@@ -2,7 +2,8 @@ module
 public import ConsensusLeanTest.Outage.Rival.Run
 public import ConsensusLean.Instances.EpbsGoldilocks.Statements.Correct
 public import ConsensusLean.Instances.EpbsGoldilocks.TableHost
-import all ConsensusLeanTest.Outage.Epbs
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.LeaderFacts
+import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.Main
 import all ConsensusLean.Instances.EpbsGoldilocks.Lemmas.ReadSource
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.BlockService
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.TableRule.Link
@@ -297,8 +298,8 @@ theorem epbs_rivalOutage (hq : ∀ gp, ep.quorum gp = .stock gp.n gp.hn)
     change (1 / 2 : ℚ) * (5 : Nat) < (5 : Nat) - 2 ∧
       1 < (1 / 3 : ℚ) * ((5 : Nat) - 1) ∧ 1 < (1 / 2 : ℚ) * ((5 : Nat) - 1)
     norm_num
-  exact exists_rivalOutage (epbs_rivalFacts h5 hn) admissible hroom (by omega)
-    Correct.sleepyCorrect leadersSend canLead rfl rfl rfl hΔ k
+  exact exists_rivalOutage (epbs_rivalFacts h5 hn) Correct.admissible hroom (by omega)
+    Correct.sleepyCorrect Correct.leadersSend Correct.canLead rfl rfl rfl hΔ k
 
 end Consensus.EpbsGoldilocks
 end

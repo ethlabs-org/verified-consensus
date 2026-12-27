@@ -1,13 +1,20 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Spec.AC
 public import ConsensusLean.Instances.Goldilocks.Spec.Node.Handlers
-public import ConsensusLean.Spec.Model.System
+public import ConsensusLean.Spec.Model.Evidence
 public import ConsensusLean.ProtocolBlocks.Spec.Blocks
 public import Mathlib.Tactic.DeriveCountable
 public import Mathlib.Logic.Equiv.List
 public import Mathlib.Data.Finset.Sort
 
 @[expose] public section
+
+/-! # The ePBS node as a protocol of the model
+
+What a node signs in which role and when, what each message carries, how a node processes a delivery
+(a block waits here for its parent), when a builder releases its payload, and which transactions a
+node reads. `epbsFamily` at the end packs these for the model; its rules for the chain are in `AC`,
+its finality gadget is that of Goldilocks. -/
 
 namespace Consensus.EpbsGoldilocks
 

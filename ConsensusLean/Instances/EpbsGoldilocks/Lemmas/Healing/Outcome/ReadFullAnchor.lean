@@ -54,11 +54,11 @@ theorem outputHead_full_of_cover {sp : Goldilocks.AC.ACParams} {A : State sp.n}
   have hb := AC.beacon_spec (sp := sp) (Φ := Φ) (x := a) (by rw [ha]; exact ⟨X, hX, rfl⟩)
   have hbX : AC.beacon sp Φ a = X :=
     hRoot hb.1 hX (show _ = _ from hb.2.trans (by rw [ha]))
-  have hout : AC.outputHead sp A Φ t = headWalk Φ a (sp.slot t) (AC.views sp A Φ t false)
-      (AC.splitCount sp A Φ (sp.slot t) false) W (AC.domain sp A Φ Φ.tree) A.holds id
+  have hout : AC.outputHead sp A Φ t = headWalk Φ (sp.slot t) W
+      (AC.splitCount sp A Φ (sp.slot t) false) (AC.domain sp A Φ Φ.tree) A.holds id
       Φ.tree.ncard (AC.beacon sp Φ a) a.status := rfl
-  have hstat : chooseStatus Φ a (sp.slot t) X (AC.views sp A Φ t false)
-      (AC.splitCount sp A Φ (sp.slot t) false X) (AC.domain sp A Φ Φ.tree) A.holds id W
+  have hstat : chooseStatus Φ (sp.slot t) X W
+      (AC.splitCount sp A Φ (sp.slot t) false X) (AC.domain sp A Φ Φ.tree) A.holds id
       = .full := by
     by_cases hold : X.slot + 1 < sp.slot t
     · exact chooseStatus_of_carried_cover (by omega) true S K hSK hVK hCarry hexcl hdom hMargin

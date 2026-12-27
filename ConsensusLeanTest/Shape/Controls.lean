@@ -1,7 +1,6 @@
 module
 public import ConsensusLean.Proofs.RegimesRealizable.Main
 public import ConsensusLean.Milestones.Shape.Obligations
-public import ConsensusLean.Milestones.OnRuns
 public import ConsensusLeanTest.Shape.Bft
 import ConsensusLean.Main
 import ConsensusLean.Lemmas.Tactic.Linarith
@@ -242,19 +241,19 @@ theorem ctrl_realizable : Realizable S X ctrlK :=
 into the read of an honest node; the control family's reads are empty. So `ctrl_realizable`, a
 realizability certificate, is not acceptance. -/
 theorem ctrl_not_obligations (K : Contract ProgressReq) :
-    ¬ ShapeObligationsOn ctrlFamily K (fun _ p => p.ConstantFaults) := by
+    ¬ ShapeObligations ctrlFamily K := by
   intro h
   obtain ⟨i⟩ := K.idx_nonempty
   obtain ⟨n, hn⟩ := h.admissible.exists_room
-  have hc := h.correct _ (Fin n)
+  have hc := h.correct (Fin n)
   obtain ⟨r, ⟨hw, _⟩, ⟨_, hH, hp, ha⟩, _⟩ :=
     (hc.realizable (by simpa using hn)).healthy .available i 2 0
       (by norm_num) le_rfl
   rcases hc.behaviour.healthyLive .available _ rfl i 0 r
-      ⟨hw.1, hw.2.2.1⟩ ⟨hH, hp⟩ with hl | he
+      hw.1 ⟨hH, hp⟩ with hl | he
   · obtain ⟨x, u, w, t, t', _, _, _, _, _, _, hx⟩ := hl.served ha
     simp [Trace.readAt, sysOf, Model.Run.readIdx, Model.protoOf, compiled, ctrlFamily,
-      ctrlShape, compile, ledgerOf, System.restrict] at hx
+      ctrlShape, compile, ledgerOf] at hx
   · exact hw.2.1 he
 
 /-- **Outage control**: `T = 2 < b₀ = 6 < b₁ = 8` (at `Δ = 2`), honest `key 2` always

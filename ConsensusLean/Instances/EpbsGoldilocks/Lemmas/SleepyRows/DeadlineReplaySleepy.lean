@@ -183,7 +183,7 @@ theorem deadline_prefix_of_nodeCover (hv : (epbsSystem ep V).Valid r)
     let sp := Family.params (Reads.atCut r y j)
     (∀ C D st, C ∈ q.frame.tree → D ∈ q.frame.tree → ChildBinds C D st →
       Extends q.frame aq ⟨C.root, st⟩ → Extends q.frame ⟨D.root, .pending⟩ ap →
-      chooseStatus q.frame aq (sp.slot q.time) C q.heads
+      chooseStatus q.frame (sp.slot q.time) C q.heads
         (AC.splitCount sp A q.frame (sp.slot q.time) false C) dq A.holds id = st) ∧
     (∀ C D st, C ∈ q.frame.tree → D ∈ q.frame.tree → ChildBinds C D st →
       Extends q.frame aq ⟨C.root, st⟩ → Extends q.frame ⟨D.root, .pending⟩ ap →
@@ -192,7 +192,7 @@ theorem deadline_prefix_of_nodeCover (hv : (epbsSystem ep V).Valid r)
         q.heads.participants.card < 2 * score D) ∧
       ∀ E ∈ q.frame.tree, ChildBinds C E st → E ≠ D → score E < score D) ∧
     (∀ C ∈ q.frame.tree, ap.root = C.root → ap.status ≠ .pending →
-      chooseStatus q.frame aq (sp.slot q.time) C q.heads
+      chooseStatus q.frame (sp.slot q.time) C q.heads
         (AC.splitCount sp A q.frame (sp.slot q.time) false C) dq A.holds id = ap.status) := by
   intro sp
   by_cases hapq : ∃ X ∈ q.frame.tree, X.root = ap.root
@@ -233,7 +233,7 @@ theorem proposer_anchor_anchored {i k : Nat} {Q : Beacon (Fintype.card V)}
   have hP := proposed_read_walkInput r hQk hQ.1 hp hpk
   obtain ⟨-, hfrp, htp, -, -, -⟩ := proposed_read_walk r hQk hQ.1 hp hpk
   obtain ⟨-, hap, -, -⟩ := proposer_walk_head_eq hP hpd
-  have hlocksP := locks_proposalRead (ep := ep) r hv rfl hev
+  have hlocksP := locks_proposalRead (ep := ep) r hv (v := w) (i := i) (s := k) rfl
   -- the proposer's finalized root is anchored
   have hFr : p.frame.F.root = (Reads.atCut r w i).node.fg.F.root := by
     rw [deadline_proposer_frame_eq hQ.1 hQk hp hpk]; rfl

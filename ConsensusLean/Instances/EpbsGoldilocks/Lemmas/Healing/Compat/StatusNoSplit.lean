@@ -172,8 +172,7 @@ theorem castEvent_read (hv : (epbsSystem ep V).Valid r) {c : HeadVote (Fintype.c
     (hq' : q' ∈ Reads.talliesAt r (r.2.key c.signer) j) {x : Node}
     (hx : Compat.Confirms (Family.params (Reads.atCut r (r.2.key c.signer) j)) q' x) :
     q'.kind = .optimistic ∧ q'.slot = c.slot := by
-  have hi : j < r.2.events.length := emittedAt_lt_length hv hc
-  have hqt := (tally_frame_retained r.2 (show r.2.ExecutionValid from hv) _ j hi q' hq').1
+  have hqt := (tally_frame_retained r.2 (show r.2.ExecutionValid from hv) _ j q' hq').1
   obtain ⟨hlo, hhi⟩ := emittedAt_time hv hc
   have hΔ : 0 < r.1.ΔAC := r.1.ΔAC_pos
   rcases Compat.confirms_iff.mp hx with ⟨hk, -⟩ | ⟨hk, -⟩
@@ -195,7 +194,7 @@ theorem castEvent_read (hv : (epbsSystem ep V).Valid r) {c : HeadVote (Fintype.c
     obtain ⟨hs, -⟩ := AC.optTally_iff.mp (Family.optimistic_event hv _ hq' hk)
     obtain ⟨q, hq, hqe, -⟩ := emittedAt_iff.mp hc
     obtain ⟨-, -, hcs, -⟩ := walkInput_of_head_cast r hv hq hqe
-    have hqt₀ := (tally_frame_retained r.2 (show r.2.ExecutionValid from hv) _ j hi q hq).1
+    have hqt₀ := (tally_frame_retained r.2 (show r.2.ExecutionValid from hv) _ j q hq).1
     rw [hs, hcs, hqt, hqt₀]
 
 /-- **Named input: an optimistic confirmation has a three-quarter quorum of supporters**
@@ -238,7 +237,7 @@ theorem statusEventSupport_of_quorum (hv : (epbsSystem ep V).Valid r)
   obtain ⟨hlo, -⟩ := emittedAt_time hv hc
   have hvh : r.2.point.HonestAt (r.2.key c.signer) (r.2.cutTime (j + 1)) := by
     obtain ⟨q₀, hq₀, -, hhon⟩ := emittedAt_iff.mp hc
-    have hqt := (tally_frame_retained r.2 (show r.2.ExecutionValid from hv) _ j hi q₀ hq₀).1
+    have hqt := (tally_frame_retained r.2 (show r.2.ExecutionValid from hv) _ j q₀ hq₀).1
     exact hqt ▸ hhon
   obtain ⟨b, j', hj', hbe, hbs, hxb, hbq, -⟩ := optimistic_supporter_emitted hv hi hvh hq' hk
     hjH (hqs ▸ committeeHonestHalf_iff.mp hF c.slot (by have := hσ L n hL; omega)

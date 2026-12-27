@@ -484,6 +484,19 @@ private theorem process_fold_obs (L : e.OpLaws due) (pr : Nat → Fin (Fintype.c
     refine ⟨?_, hs'.trans hself, ht'.trans hnow, hd'.trans hdue⟩
     rw [List.foldl_cons, List.foldl_cons, hn', hself, hnow, hnode]
 
+/-- Queuing objects for relay keeps the node, the key, the clock and the duty flag. -/
+private theorem relay_fold_obs (L : e.OpLaws due)
+    (xs : List (ShapeObj (Fintype.card V) e.skel.Kind I e.Body)) (st : e.State hn) :
+    let r := xs.foldl (fun st o => e.adapter.relayIf st True o) st
+    e.adapter.node r = e.adapter.node st ∧ e.adapter.self r = e.adapter.self st ∧
+      e.adapter.now r = e.adapter.now st ∧ due r = due st := by
+  induction xs generalizing st with
+  | nil => exact ⟨rfl, rfl, rfl, rfl⟩
+  | cons w ws ih =>
+    obtain ⟨h1, h2, h3, h4⟩ := L.relayIf_obs st True w
+    obtain ⟨k1, k2, k3, k4⟩ := ih (e.adapter.relayIf st True w)
+    exact ⟨k1.trans h1, k2.trans h2, k3.trans h3, k4.trans h4⟩
+
 theorem restore_obs (L : e.OpLaws due) (k : Fin (Fintype.card V))
     (st : e.State hn) (t : Time) :
     let d := e.adapter
@@ -517,8 +530,12 @@ theorem process_pres (L : e.OpLaws due) (st : e.State hn)
       due r = due st := by
   dsimp only
   rw [L.process_eq]
-  exact (process_fold_obs L (fun _ => e.adapter.self st) (fun _ _ _ _ _ => 0) _
-    hs (delivered _ e.adapter hs st o) st).2
+  obtain ⟨-, h1, h2, h3⟩ := relay_fold_obs L (newAttestations e.codec hs (e.adapter.node st).fg.atts
+    (delivered e.codec e.adapter hs st o))
+    ((delivered e.codec e.adapter hs st o).foldl (processOne e.codec e.adapter hs) st)
+  obtain ⟨-, k1, k2, k3⟩ := process_fold_obs L (fun _ => e.adapter.self st) (fun _ _ _ _ _ => 0) _
+    hs (delivered _ e.adapter hs st o) st
+  exact ⟨h1.trans k1, h2.trans k2, h3.trans k3⟩
 
 theorem propose_pres (L : e.OpLaws due) (st : e.State hn) (s : Slot) :
     let r := ((e.ops hn).propose st s).1
@@ -962,6 +979,7 @@ theorem delivery_process [DecidableEq V] (L : e.OpLaws due)
       (Model.digests rho.hash o)) = deliveryPost e rho v t i o := by
   rw [process_stateAt L, deliveryPost_eq]
   dsimp only [NodeAsChainShape.process]
+  rw [(relay_fold_obs L _ _).1]
   have h := (process_fold_obs L (runProposer rho hn) (digestOf e rho) e.codec
     (Model.digests rho.hash o)
     (delivered e.codec e.adapter (Model.digests rho.hash o) (stateAt e rho v i)

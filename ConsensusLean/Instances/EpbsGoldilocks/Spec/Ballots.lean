@@ -115,8 +115,10 @@ open Classical in
 noncomputable def Declaration.participants (d : Declaration n α) := d.held.image Ballot.signer
 
 open Classical in
-/-- A direct positive needs resolved support and no conflicting held signature. Only fork
-choice on an older split gives wildcard credit to a conflicting signer. -/
+/-- How many signers support `positive`. A signer with one held vote does if that vote is
+resolved and its target is positive. A signer with two or more counts only with `wildcard`, and then
+for every target. Fork choice sets `wildcard` at every status split and in the descent between
+blocks; confirmation does not. -/
 noncomputable def Declaration.score (d : Declaration n α) (positive : α → Prop)
     (wildcard : Bool := false) : Nat :=
   ((d.participants).filter fun i =>

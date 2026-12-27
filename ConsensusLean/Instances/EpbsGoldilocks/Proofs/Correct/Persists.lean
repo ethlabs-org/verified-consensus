@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Contract
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AttestDuty
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.StockFacts
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimeStatements
@@ -312,7 +313,7 @@ private theorem outage_post_stop_writer_window {r : (epbsSystem ep V).Run} {T b�
       evtTime r j ≤ sp.ts q.slot + 6 * sp.Δ := by
   intro sp
   obtain ⟨_, hj, _, hq, _, _, hconfirm, _⟩ := writtenBy_iff.mp written
-  have ht : q.time = evtTime r j := (tally_frame_retained r.2 hv y j hj q hq).1
+  have ht : q.time = evtTime r j := (tally_frame_retained r.2 hv y j q hq).1
   have hΔ := r.1.ΔAC_pos
   let S : Time := 4 * r.1.ΔAC * q.slot
   have phase : (q.kind = .regular ∧ evtTime r j = S + 6 * r.1.ΔAC) ∨

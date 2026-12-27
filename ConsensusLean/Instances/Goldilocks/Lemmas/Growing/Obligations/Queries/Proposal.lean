@@ -15,11 +15,11 @@ namespace Consensus.Goldilocks.Obligations.Growing
 open AsChainShape Simulation
 open Blocks Shape
 
-variable {S : Setup} {A : ContractAssumptions S} {V : Type} [Fintype V] [DecidableEq V]
+variable {S : Setup} {L : Contract ProgressReq} {V : Type} [Fintype V] [DecidableEq V]
 
 /-- Actual production at a finite cut by a proposer ready there, not an eligible schedule slot
 alone. Acceptance is explicit: release alone does not imply local acceptance. -/
-structure ConfirmedProposalAt (Q : ConfirmedQueryAt S A V) where
+structure ConfirmedProposalAt (Q : ConfirmedQueryAt S L V) where
   block : AC.Blk Q.params.n (List (FG.Att Q.params.n))
   cut : Nat
   proposal : Q.trace.ProposesAt block.proposer cut block

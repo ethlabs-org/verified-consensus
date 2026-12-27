@@ -97,7 +97,7 @@ theorem slowCarry_higherCastLock_comparable (hv : (epbsSystem ep V).Valid r)
     have hEq : q.slot = b.slot := by
       have h := (AC.optTally_iff.mp (optimistic_event hv v hq hopt)).1
       obtain ⟨_, -, hs, -, -⟩ := walkInput_of_head_cast r hv hQ hQb
-      rw [(tally_frame_retained r.2 hv v j hj q hq).1, hcut, ← hs] at h
+      rw [(tally_frame_retained r.2 hv v j q hq).1, hcut, ← hs] at h
       exact h
     have hFb := committeeHonestHalf_iff.mp hF b.slot le_rfl ((emittedAt_time hv hb).1.trans hjH)
     obtain ⟨a, k, hk, ha, has, hxa, haS, hah⟩ :=

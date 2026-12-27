@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Contract
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.Persists
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.SleepyService
 import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.OutageReadPoint
@@ -131,7 +132,7 @@ private theorem regular_supporter_of_turnout {r : (epbsSystem ep V).Run} {T b₀
   intro d η c R turnout
   have hv := clean.1
   obtain ⟨hj, _, _, _, A, reg, _, post, _, _⟩ := Family.regular_event hv y hq hk
-  have ht := (tally_frame_retained r.2 hv y j hj q hq).1
+  have ht := (tally_frame_retained r.2 hv y j q hq).1
   have hphase := (AC.regTally_iff.mp reg).1
   change q.time = 4 * r.1.ΔAC * (q.slot + 1 : Nat) + 2 * r.1.ΔAC at hphase
   push_cast at hphase

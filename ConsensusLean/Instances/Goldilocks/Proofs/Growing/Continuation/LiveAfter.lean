@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.Goldilocks.Milestones.Contract
 public import ConsensusLean.Milestones.Continuation
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.Family
 public import ConsensusLean.Instances.Goldilocks.Statements.Correct
@@ -51,7 +52,7 @@ part of `continuedLive` for the deadlines `t'` with `T < t'`. -/
 theorem handover_live_after (S : Setup) [S.Stock] (A : ContractAssumptions S) {V : Type} [Fintype V]
     [DecidableEq V] {E : Env V} {rho : Model.Run (compiled (goldilocks S)) E}
     (hv : rho.ExecutionValid) (hx : ¬ rho.HashCollision) {gst T : Time}
-    (hh : Handover (shapeLeaders S) (goldilocksAdvert A) rho gst T)
+    (hh : Handover (goldilocksAdvert A) rho gst T)
     {cap : Capability} (hcap : cap = .available ∨ cap = .stable) {g : schema.Id}
     (hg : schema.output cap = some g) {i : (goldilocksAdvert A).Idx}
     (hhT : healFrom (goldilocksAdvert A) rho cap i gst ≤ T)
@@ -132,7 +133,7 @@ theorem handover_live_after (S : Setup) [S.Stock] (A : ContractAssumptions S) {V
       (fun _ ht _ => Obligations.Growing.mem_voteK_iff_selected S rho hn hv ht)
       (Obligations.Growing.voteK_nonempty S rho hn hv) hθ.ge
       (by change 8 * E.ΔAC ≤ Sy.cDur K ⟨E, rho⟩ + 1; rw [hcD]; linarith)
-      hW.ge le_rfl (selected_eq (shapeLeaders_observes S) rho ▸
+      hW.ge le_rfl (selected_eq rho ▸
         hh.committeeSleepyOn_from_ready hθ.le (by change 5 ≤ 6; decide)) hσr
       (le_max_of_le_left ((hσr.trans hrT).trans hTh))
   -- the certificate facts: fewer than half faulty, and conviction below a third on held chains
@@ -147,7 +148,7 @@ theorem handover_live_after (S : Setup) [S.Stock] (A : ContractAssumptions S) {V
     (by rw [Obligations.contract_catchUp_val]; norm_num) (psync_of_sys hsync)
     (gst_le_heal K rho cap i gst) ?_ x t t' hsub hdt hTt hth v hv'
   intro q hq hTq hqh hrq
-  let Q : Obligations.Growing.ConfirmedQueryAt S A V :=
+  let Q : Obligations.Growing.ConfirmedQueryAt S K V :=
     ⟨⟨E, rho⟩, hn, cap, hcap, i, gst, q, hv,
       hx, hqh, hrq⟩
   have hqb : Q.deadline ≤ rho.horizon := hqh

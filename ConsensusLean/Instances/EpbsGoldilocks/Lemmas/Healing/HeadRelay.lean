@@ -484,7 +484,7 @@ theorem optimistic_supporters_relayed' {V : Type} [Fintype V] [DecidableEq V] {e
   -- the stamp is at most the read's event time
   obtain ⟨e, he, -, hue⟩ := (poolInv_iff.mp (poolInv hv v₁ (i₁ + 1))).2.2 _ hau
   have hue := hue.trans (evtTime_mono hv (Nat.le_of_lt_succ he) hl₁)
-  rw [← show q₁.time = evtTime r i₁ from (tally_frame_retained r.2 hv v₁ i₁ hl₁ q₁ hq₁).1] at hue
+  rw [← show q₁.time = evtTime r i₁ from (tally_frame_retained r.2 hv v₁ i₁ q₁ hq₁).1] at hue
   exact regular_read_holds hv hnet hl₁ hh₁ hau (hue.trans_lt hlt) has hq₂ hk₂ hs₂ hh₂ hg hdz
 
 open Family in
@@ -534,7 +534,7 @@ theorem cast_target_relayed {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsPar
   -- the caster's frame block of the target is `D`, bound by an envelope it held
   obtain ⟨-, -, hfr, -⟩ := mem_talliesAt hv hq ha
   obtain ⟨B, hB, hBr, p, hp, hpb⟩ := AC.fullReady_iff.mp hfr (cast_frame_F_mem r hv hq ha) hfull
-  obtain ⟨D', hD', rfl⟩ := (tally_frame_retained r.2 hv x j hjl q hq).2 hB
+  obtain ⟨D', hD', rfl⟩ := (tally_frame_retained r.2 hv x j q hq).2 hB
   obtain rfl : D' = D := Option.some.inj ((show (Reads.atCut r x (j + 1)).node.fg.blocks D'.root =
     some D' from hD').symm.trans ((congrArg _ (hBr.trans hDr.symm)).trans hD))
   obtain ⟨i, hi, hs⟩ := envelope_admitted hv x hp

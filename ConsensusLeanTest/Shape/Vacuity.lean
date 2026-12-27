@@ -2,7 +2,7 @@ module
 public import ConsensusLeanTest.Shape.Realizable
 public import ConsensusLeanTest.Fixtures.Common
 public import ConsensusLeanTest.Problem.Regimes
-public import ConsensusLean.Milestones.OnRuns
+public import ConsensusLean.Milestones.Shape.Obligations
 import ConsensusLean.Lemmas.Tactic.Linarith
 @[expose] public section
 
@@ -297,7 +297,7 @@ def noService (stable : Bool) : OutputSchema :=
 whatever its claims. -/
 theorem noService_not_obligations (b : Bool) (F : ChainShapeFamily (noService b) Info)
     (K : Contract ProgressReq) :
-    ¬ ShapeObligationsOn F K (fun _ p => p.ConstantFaults) := by
+    ¬ ShapeObligations F K := by
   intro h
   rcases h.serves with h | h <;> simp [noService] at h
 

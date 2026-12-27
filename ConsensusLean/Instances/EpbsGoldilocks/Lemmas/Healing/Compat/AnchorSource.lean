@@ -89,7 +89,7 @@ theorem proposer_anchor_source (hv : (epbsSystem ep V).Valid r) {i : Nat}
   obtain ⟨hreach, hb, -, -⟩ := AC.nodeChain_iff.mp hchain
   have hAnch := AC.erase_anchored (st := L.node.fg) hb
   have hlocks : A.locks = (Reads.atCut r v i).node.ac.locks :=
-    Family.locks_proposalRead r hv ht he
+    Family.locks_proposalRead r hv ht
   rcases AC.anchor_source (A := A) (Φ := Φ) (t := t) hAnch (AC.views sp A Φ t true)
       (sp.slot t - 1) with h | ⟨l₀, hl₀, hexp, hr, hap⟩
   · exact Or.inl h

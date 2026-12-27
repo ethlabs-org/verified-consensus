@@ -262,16 +262,16 @@ theorem unvetoed_root (u : Time) (hs : sp.slot u = 12) (x : Node)
 
 /-- **Successors.** With `f` a wildcard on both sides and a strict PTC YES majority for `b`, the
 slot-12 walk from `(P, PENDING)` reaches `(b, FULL)`. -/
-theorem successor_walk_full (a : Node) (heads votes : Declaration sp.n Node)
+theorem successor_walk_full (votes : Declaration sp.n Node)
     (ptc : PtcCount sp.n) (dom : Node → Prop) (signed : Envelope sp.n → Prop)
     (hv : votes.held = {w2 sp, w1 sp}) (hF : dom ⟨1, .full⟩) (hB : dom ⟨3, .pending⟩)
     (hBF : dom ⟨3, .full⟩) (hHeld : FullHeld signed id (Bb sp))
     (hPtc : directMajority (Bb sp) ptc) (k : Nat) :
-    headWalk (Φ sp) a 12 heads (fun _ => ptc) votes dom signed id (k + 2)
+    headWalk (Φ sp) 12 votes (fun _ => ptc) dom signed id (k + 2)
       (P sp) .pending = ⟨3, .full⟩ := by
   have hne : w2 sp ≠ w1 sp := by simp [w1, w2]
   have sc (p : Node → Prop) : votes.score p true = 1 := score_pair hv hne rfl p
-  have hstP : chooseStatus (Φ sp) a 12 (P sp) heads ptc dom signed id votes = .full := by
+  have hstP : chooseStatus (Φ sp) 12 (P sp) votes ptc dom signed id = .full := by
     unfold chooseStatus
     rw [ite_eq_right (show ¬ 12 ≤ (P sp).slot by simp [P]),
       ite_eq_right (show ¬ 12 = (P sp).slot + 1 by simp [P])]
@@ -279,7 +279,7 @@ theorem successor_walk_full (a : Node) (heads votes : Declaration sp.n Node)
     dsimp only
     rw [ite_eq_left ⟨⟨hF, Or.inr (by rw [sc]; simp [Declaration.participants, hv, w1, w2])⟩,
       Or.inr (by rw [sc, sc])⟩]
-  have hstB : chooseStatus (Φ sp) a 12 (Bb sp) heads ptc dom signed id votes = .full := by
+  have hstB : chooseStatus (Φ sp) 12 (Bb sp) votes ptc dom signed id = .full := by
     unfold chooseStatus
     rw [ite_eq_right (show ¬ 12 ≤ (Bb sp).slot by simp [Bb]),
       ite_eq_left (show 12 = (Bb sp).slot + 1 by simp [Bb])]
@@ -291,7 +291,7 @@ theorem successor_walk_full (a : Node) (heads votes : Declaration sp.n Node)
   rw [headWalk]
   dsimp only
   generalize hg : @ite _ (Status.pending = Status.pending) _
-    (chooseStatus (Φ sp) a 12 (P sp) heads ptc dom signed id votes) Status.pending = st
+    (chooseStatus (Φ sp) 12 (P sp) votes ptc dom signed id) Status.pending = st
   rw [ite_eq_left rfl, hstP] at hg
   subst hg
   split
@@ -300,7 +300,7 @@ theorem successor_walk_full (a : Node) (heads votes : Declaration sp.n Node)
     rw [(parent sp (Or.inl rfl) hC hb.1).2, headWalk]
     dsimp only
     generalize hg : @ite _ (Status.pending = Status.pending) _
-      (chooseStatus (Φ sp) a 12 (Bb sp) heads ptc dom signed id votes) Status.pending = st
+      (chooseStatus (Φ sp) 12 (Bb sp) votes ptc dom signed id) Status.pending = st
     rw [ite_eq_left rfl, hstB] at hg
     subst hg
     split

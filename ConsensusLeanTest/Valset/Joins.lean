@@ -108,9 +108,9 @@ theorem weightsOf_other {n : Nat} {o p : Fin n} (hp : p ≠ o) (H : List Tx)
 by sets which all give `o` no weight, and later one that is decided by sets which all give it
 weight. -/
 def Joins {O : OutputSchema} {F : ProtocolFamily O} {V : Type} [Fintype V] [DecidableEq V]
-    {E : Env V} (L : Leaders F) (K : Advert) (W : ∀ pub, Dynamic.SetView F pub) (rho : Run F E) :
+    {E : Env V} (K : Advert) (W : ∀ pub, Dynamic.SetView F pub) (rho : Run F E) :
     Prop :=
-  Dynamic.Clean rho ∧ (Dynamic.regimes L K W).healthy rho 0 ∧
+  Dynamic.Clean rho ∧ (Dynamic.regimes K W).healthy rho 0 ∧
     ∃ (v o : V) (i j : Nat) (s s' : (W (pubOf E)).Step), rho.cutTime i < rho.cutTime j ∧
       Dynamic.HonestCut rho v i ∧ (W (pubOf E)).taken (Dynamic.stateAt rho v i) s ∧
       (W (pubOf E)).sets s ≠ [] ∧ (∀ H ∈ (W (pubOf E)).sets s,
@@ -125,7 +125,7 @@ theorem joins_of {O : OutputSchema} {F : ProtocolFamily O} {V : Type} [Fintype V
     {N : ∀ pub : Public, 1 ≤ pub.n → Host F pub} (hn : 1 ≤ (pubOf E).n) (one : 1 ≤ r)
     (hM : M.HandsOver) (settles : M.Settles r) (A : ExampleFacts L K M (N (pubOf E) hn))
     (hc : 1 ≤ K.params.catchUp) (hβ : 0 < K.params.β) (hΔ : 1 < E.ΔAC)
-    (h2 : 2 ≤ Fintype.card V) : ∃ rho : Run F E, Joins L K (views M N) rho := by
+    (h2 : 2 ≤ Fintype.card V) : ∃ rho : Run F E, Joins K (views M N) rho := by
   obtain ⟨i⟩ := K.idx_nonempty
   obtain ⟨key, q, X, hX, -, run⟩ := A.runs 0 (by omega)
   obtain rfl := Finset.card_eq_zero.1 hX
@@ -263,8 +263,7 @@ theorem goldilocks_joins {M : Mechanism} {r : Nat} (one : 1 ≤ r) (hM : M.Hands
     (settles : M.Settles r) (S : Setup) (A : ContractAssumptions (withPolicy M S)) (V : Type)
     [Fintype V] [DecidableEq V] (h2 : 2 ≤ Fintype.card V) :
     ∃ (E : Env V) (rho : Run (goldilocksFamily (withPolicy M S)) E),
-      Joins (goldilocksLeaders (withPolicy M S)) (goldilocksAdvert A)
-        (views M (goldilocksHost (withPolicy M S))) rho := by
+      Joins (goldilocksAdvert A) (views M (goldilocksHost (withPolicy M S))) rho := by
   have hn : 1 ≤ Fintype.card V := by omega
   have ha := Obligations.meetsObligations_admissible (withPolicy M S) A
   exact ⟨⟨2, by decide, fun _ _ => true⟩, joins_of hn one hM settles
@@ -276,8 +275,7 @@ theorem epbs_joins {M : Mechanism} {r : Nat} (one : 1 ≤ r) (hM : M.HandsOver)
     (settles : M.Settles r) (ep : EpbsGoldilocks.EpbsParams) (ht : 3 * ep.fgSlots ≤ ep.timeout)
     (V : Type) [Fintype V] [DecidableEq V] (h2 : 2 ≤ Fintype.card V) :
     ∃ (E : Env V) (rho : Run (EpbsGoldilocks.epbsFamily (EpbsGoldilocks.withPolicy M ep)) E),
-      Joins (EpbsGoldilocks.epbsLeaders (EpbsGoldilocks.withPolicy M ep))
-        (EpbsGoldilocks.epbsAdvert (EpbsGoldilocks.withPolicy M ep))
+      Joins (EpbsGoldilocks.epbsAdvert (EpbsGoldilocks.withPolicy M ep))
         (views M (EpbsGoldilocks.epbsHost (EpbsGoldilocks.withPolicy M ep))) rho := by
   have hn : 1 ≤ Fintype.card V := by omega
   have ht' : 3 * (EpbsGoldilocks.withPolicy M ep).fgSlots ≤

@@ -56,7 +56,7 @@ theorem since_ready (h : readyFrom (goldilocksAdvert A) rho gst ≤ time E (4 * 
   linarith
 
 /-- **Who is honest is awake** once the network has settled. -/
-theorem awake_at (h : Healthy (shapeLeaders S) (goldilocksAdvert A) rho gst) {v : V}
+theorem awake_at (h : Healthy (goldilocksAdvert A) rho gst) {v : V}
     (hv : v ∉ rho.faultyAt rho.horizon) {t : Time} (h0 : max gst 0 ≤ t) (h1 : t ≤ rho.horizon) :
     rho.point.HonestAt v t ∧ E.awake v t = true :=
   have hh : rho.point.HonestAt v t := fun hf => hv (rho.faultyAt_mono h1 hf)
@@ -64,7 +64,7 @@ theorem awake_at (h : Healthy (shapeLeaders S) (goldilocksAdvert A) rho gst) {v 
 
 /-- Nobody restarts after that. -/
 theorem restarts_early (hc : Clean S rho on)
-    (h : Healthy (shapeLeaders S) (goldilocksAdvert A) rho gst) {v : V} {k : Nat}
+    (h : Healthy (goldilocksAdvert A) rho gst) {v : V} {k : Nat}
     (hr : (simTraceAt S rho hn).RestartAt (rho.ownKey v) k) :
     (simTraceAt S rho hn).time k ≤ max gst 0 := by
   by_contra hlt
@@ -75,7 +75,7 @@ theorem restarts_early (hc : Clean S rho on)
 
 /-- So a deadline counts from the time when the network settles, or later. -/
 private theorem deadline_le (hc : Clean S rho on)
-    (h : Healthy (shapeLeaders S) (goldilocksAdvert A) rho gst) (v : V) (k : Nat) {τ Δ b : Time}
+    (h : Healthy (goldilocksAdvert A) rho gst) (v : V) (k : Nat) {τ Δ b : Time}
     (h1 : τ ≤ b) (h2 : max gst 0 ≤ b) :
     (simTraceAt S rho hn).deadline (rho.ownKey v) k τ Δ ≤ b + Δ := by
   classical
@@ -103,7 +103,7 @@ private theorem deadline_le (hc : Clean S rho on)
 variable [Ordered S rho hn] {c W η : Time}
 
 /-- **Who is honest is up.** -/
-theorem all_up (hc : Clean S rho on) (h : Healthy (shapeLeaders S) (goldilocksAdvert A) rho gst)
+theorem all_up (hc : Clean S rho on) (h : Healthy (goldilocksAdvert A) rho gst)
     {s d : Nat} (h0 : max gst 0 ≤ time E (4 * s)) (h1 : time E (4 * s + d) ≤ rho.horizon) :
     (run S rho hn c W η on).honest ⊆ (run S rho hn c W η on).upTo s d := fun v hv =>
   (upTo_eq c W η hc (s := s) (d := d) h1).ge
@@ -111,7 +111,7 @@ theorem all_up (hc : Clean S rho on) (h : Healthy (shapeLeaders S) (goldilocksAd
       (awake_at h hv (h0.trans h2) (le_trans h3 h1)).2⟩
 
 /-- **Everybody has a turn to sign** within today's gap. -/
-theorem turns (hc : Clean S rho on) (h : Healthy (shapeLeaders S) (goldilocksAdvert A) rho gst)
+theorem turns (hc : Clean S rho on) (h : Healthy (goldilocksAdvert A) rho gst)
     {u : V} (hu : u ∈ (run S rho hn c W η on).honest) {t D : Nat} (h0 : max gst 0 ≤ time E t)
     (hz : time E (t + A.signGap) ≤ rho.horizon) :
     ∃ t', t ≤ t' ∧ t' ≤ t + A.signGap ∧
@@ -179,7 +179,7 @@ private theorem still_locked (hV : (text S rho hn).Valid) (hf : (run S rho hn c 
 /-- **At its turn a node signs for the block of its last fast lock**, or for a higher one. -/
 theorem highest (hc : Clean S rho on) (hV : (text S rho hn).Valid)
     (hf : (run S rho hn c W η on).Follows)
-    (h : Healthy (shapeLeaders S) (goldilocksAdvert A) rho gst)
+    (h : Healthy (goldilocksAdvert A) rho gst)
     (hr : readyFrom (goldilocksAdvert A) rho gst ≤ time E (4 * s₀)) {G D z : Nat}
     (hz : time E z ≤ rho.horizon) {u : V} (hu : u ∈ (run S rho hn c W η on).honest) {t : Nat}
     (h1 : 4 * s₀ ≤ t) (h2 : t ≤ z) (ht : (gadget S rho hn c W η G D on).turn u t) {j : Nat}
@@ -306,7 +306,7 @@ theorem own_block (hc : Clean S rho on) (hf : (run S rho hn c W η on).Follows) 
 before as today's slow messages may take. -/
 theorem carried (hc : Clean S rho on) (hV : (text S rho hn).Valid)
     (hf : (run S rho hn c W η on).Follows)
-    (h : Healthy (shapeLeaders S) (goldilocksAdvert A) rho gst)
+    (h : Healthy (goldilocksAdvert A) rho gst)
     (hr : readyFrom (goldilocksAdvert A) rho gst ≤ time E (4 * s₀)) {G : Nat} {s : Nat}
     (hz : time E (4 * (s + 1)) ≤ rho.horizon) {p : V} {Q : Chain.Proposal V (Name S rho hn)}
     (hQ : (p, Q) ∈ (run S rho hn c W η on).leaders (s + 1)) {u : V}

@@ -128,7 +128,7 @@ private theorem cast_frame_honest (hv : (epbsSystem ep V).Valid r) {y : V} {j : 
       (Reads.atCut r y (j + 1)).node.fg.tree ⊆ HonestBlocks r := by
   obtain ⟨ev, hevj, -⟩ := cast_event r hv hq hh
   have hjl := (List.getElem?_eq_some_iff.mp hevj).1
-  obtain ⟨htq, hsub⟩ := tally_frame_retained r.2 hv y j hjl q hq
+  obtain ⟨htq, hsub⟩ := tally_frame_retained r.2 hv y j q hq
   refine ⟨fun Z hZ => ?_, store_subset_honestBlocks hv hjl (htq ▸ hy)⟩
   obtain ⟨Z', hZ', rfl⟩ := hsub hZ
   rwa [erase_of_tree hZ']

@@ -249,7 +249,7 @@ theorem full_source_evidence (hv : (epbsSystem ep V).Valid r)
   · obtain ⟨A, self, e, he', hem, hEnv, hObs⟩ := head_cast_payload_at_next_cut r hv hq hqe
     obtain ⟨B, hB, htar, _⟩ := tryHead_full_source _ A q.frame q.time self e he' hem
       (congrArg Node.status he).symm
-    obtain ⟨P', hP', rfl⟩ := (tally_frame_retained r.2 hv _ i hil q hq).2 hB
+    obtain ⟨P', hP', rfl⟩ := (tally_frame_retained r.2 hv _ i q hq).2 hB
     have hP'P := hcoh.1 (mem_heldBlocks.mpr ⟨_, _, hP'⟩) (honestBlocks_subset_held hP)
       (congrArg Node.root (htar.symm.trans he.symm))
     subst P'
@@ -359,7 +359,7 @@ theorem full_source_sampled_before_freeze_of_service (hv : (epbsSystem ep V).Val
     change evtTime r j ≤ r.2.cutTime k at hm
     exact (hkt.trans_le hds).not_ge hm
   have hcoh := heldBlocks_coherent hv hnc
-  obtain ⟨P', hP', rfl⟩ := (tally_frame_retained r.2 hv y j hjl q hq).2 hC'
+  obtain ⟨P', hP', rfl⟩ := (tally_frame_retained r.2 hv y j q hq).2 hC'
   have hEq : P' = P := hcoh.1 (mem_heldBlocks.mpr ⟨_, _, hP'⟩) (honestBlocks_subset_held hP)
     (hCr.trans hPr.symm)
   subst P'
@@ -462,7 +462,7 @@ theorem status_checks_at_cast (hv : (epbsSystem ep V).Valid r)
   obtain ⟨hslot, hfreeze, -⟩ := cast_times hv hq hqe (by omega)
   have hjl := emittedAt_lt_length hv hc
   have hHon := cast_honest hv hc
-  obtain ⟨B₀, hB₀, he⟩ := (tally_frame_retained r.2 hv _ j hjl q hq).2 hB
+  obtain ⟨B₀, hB₀, he⟩ := (tally_frame_retained r.2 hv _ j q hq).2 hB
   have hB₀H := store_subset_honestBlocks hv hjl hHon hB₀
   have hr₀ : B₀.root = L.target.root := (congrArg (fun X : Beacon _ => X.root) he).trans hBr
   have hs₀ := congrArg (fun X : Beacon _ => X.slot) he

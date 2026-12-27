@@ -7,6 +7,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Service.I
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Engine.Transport
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Engine.Reads
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.NonfinalSuppliers
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.SleepyNumbers
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.UpTo
 import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.QuerySlot
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Chain
@@ -79,30 +80,24 @@ theorem proposesAt_designated_at {ini} (hrun : Growing.GoldilocksRun proposer dg
 
 end Node
 
-variable (S : Setup) (A : ContractAssumptions S) (V : Type) [Fintype V] [DecidableEq V]
+variable (S : Setup) (L : Contract ProgressReq) (V : Type) [Fintype V] [DecidableEq V]
 
 /-- Readiness at a larger duration is readiness at a smaller one. -/
-theorem confirmed_ready_mono_at (Q : ConfirmedQueryAt S A V) {c d : Time} (hcd : c ≤ d) {y t}
+theorem confirmed_ready_mono_at (Q : ConfirmedQueryAt S L V) {c d : Time} (hcd : c ≤ d) {y t}
     (h : Regimes.Growing.ReadyAt Q.trace Q.keys d y t) :
     Regimes.Growing.ReadyAt Q.trace Q.keys c y t := by
   refine ⟨h.1, fun τ hlo hhi => h.2 τ ?_ hhi⟩
   exact (max_le_max_left 0 (sub_le_sub_right (sub_le_sub_left hcd t) 1)).trans hlo
 
 /-- The query's readiness duration covers the node catch-up. -/
-theorem confirmed_duration_supply_at (Q : ConfirmedQueryAt S A V) :
-    Regimes.catchUp Q.params ≤ Q.duration := by
-  have hc : (19 : Time) ≤ (contract_catchUp S A : Nat) := by
-    exact_mod_cast contract_catchUp_ge_sleepy S A
-  have hd : (1 : Time) ≤ Q.run.1.ΔAC := Q.run.1.ΔAC_pos
-  simp only [ConfirmedQueryAt.duration, System.cDur,
-    Params.standard, contract_coefficients_catchUp]
-  change 18 * Q.run.1.ΔAC ≤ (contract_catchUp S A : Nat) * Q.run.1.ΔAC
-  linarith [mul_le_mul_of_nonneg_right hc (zero_le_one.trans hd)]
+theorem confirmed_duration_supply_at (hL : SleepyNumbers S L) (Q : ConfirmedQueryAt S L V) :
+    Regimes.catchUp Q.params ≤ Q.duration :=
+  hL.catchUp_le Q.run Q.hn
 
 /-- A slot selected by the recurrence: after the query, its proposal margin `6Δ` before the
 deadline, its proposer ready at the slot time with the query's duration and still honest `Δ`
 later. -/
-structure ConfirmedProducerSlotAt (Q : ConfirmedQueryAt S A V) where
+structure ConfirmedProducerSlotAt (Q : ConfirmedQueryAt S L V) where
   slot : Nat
   positive : 1 ≤ slot
   fresh : Q.query < Q.params.ts slot
@@ -114,12 +109,12 @@ structure ConfirmedProducerSlotAt (Q : ConfirmedQueryAt S A V) where
 
 /-- Recurrence/grid selection after an explicit readiness start, at the exact readiness
 duration, with the proposer's hold. -/
-theorem confirmed_query_slot_at (Q : ConfirmedQueryAt S A V) {ready : Time}
+theorem confirmed_query_slot_at (hL : SleepyNumbers S L) (Q : ConfirmedQueryAt S L V) {ready : Time}
     (hprogress : (Sys (goldilocks S) V).prog
-      (shapeProgress (goldilocks S) V) (K S A)
+      (shapeProgress (goldilocks S) V) L
       Q.cap Q.index ready Q.run.2.horizon Q.run)
-    (hquery : max ready 0 ≤ Q.query) : Nonempty (ConfirmedProducerSlotAt S A V Q) := by
-  obtain ⟨s, hs1, hlo, hmargin, hts0, htsh, hR, hH⟩ := nonfinal_query_slot S A V Q.run Q.hn
+    (hquery : max ready 0 ≤ Q.query) : Nonempty (ConfirmedProducerSlotAt S L V Q) := by
+  obtain ⟨s, hs1, hlo, hmargin, hts0, htsh, hR, hH⟩ := nonfinal_query_slot S hL V Q.run Q.hn
     Q.nonfinal Q.index Q.bounded hprogress hquery
   have hnode := ready_transport_at S Q.run.2 Q.hn Q.valid hts0 htsh hR
   have hkey : Q.run.2.ownKey (Q.run.2.key (runProposer S Q.run.2 Q.hn s)) =
@@ -132,21 +127,21 @@ theorem confirmed_query_slot_at (Q : ConfirmedQueryAt S A V) {ready : Time}
   exact ⟨⟨s, hs1, hlo, hmargin, hnode, hhold⟩⟩
 
 /-- The selected slot's actual canonical proposal event, at the slot time. -/
-theorem confirmed_slot_event_at (Q : ConfirmedQueryAt S A V)
-    (W : ConfirmedProducerSlotAt S A V Q) :
+theorem confirmed_slot_event_at (hL : SleepyNumbers S L) (Q : ConfirmedQueryAt S L V)
+    (W : ConfirmedProducerSlotAt S L V Q) :
     ∃ (B : AC.Blk Q.params.n (List (FG.Att Q.params.n))) (k : Nat),
       B.proposer = runProposer S Q.run.2 Q.hn W.slot ∧
       Q.trace.ProposesAt B.proposer k B ∧ Q.trace.time k = Q.params.ts W.slot := by
   obtain ⟨k, B, hp, ht⟩ := Regimes.Growing.ready_proposer_proposes_at
     (simTraceAt_goldilocksRun S Q.run.2 Q.hn Q.valid)
     (noCollRun_simTraceAt S Q.run.2 Q.hn Q.valid Q.noCollision)
-    W.positive (confirmed_ready_mono_at S A V Q (confirmed_duration_supply_at S A V Q) W.ready)
+    W.positive (confirmed_ready_mono_at S L V Q (confirmed_duration_supply_at S L V hL Q) W.ready)
   exact ⟨B, k, hp.2.1, hp.2.1 ▸ hp, ht⟩
 
 /-- Coverage of a confirmed proposal at every ready read at the deadline is the engine payload
 obligation: a proposal after the query by a key ready then, in every ready engine read at the
 deadline. -/
-theorem confirmed_payload_projection_at (Q : ConfirmedQueryAt S A V)
+theorem confirmed_payload_projection_at (Q : ConfirmedQueryAt S L V)
     (h0 : 0 ≤ Q.query) (P : ConfirmedProposalAt Q)
     (coverage : ∀ y j, Regimes.Growing.ReadyAt Q.trace Q.keys Q.duration y Q.deadline →
       Regimes.CutAfter Q.trace j Q.deadline →

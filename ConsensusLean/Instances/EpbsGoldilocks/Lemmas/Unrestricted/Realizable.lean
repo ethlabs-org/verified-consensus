@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Contract
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Correct
 public import ConsensusLean.Instances.EpbsGoldilocks.Statements.Correct
 public import ConsensusLean.Lemmas.Model.OneRun
@@ -16,9 +17,6 @@ namespace Consensus.EpbsGoldilocks.Correct
 open Blocks Model
 
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams}
-
-/-- The leaders name the committee the protocol declares. -/
-theorem epbsLeaders_observes : (epbsLeaders ep).Observes := fun _ _ => rfl
 
 theorem epbsLeaders_progress : epbsProgress ep V = (epbsLeaders ep).progress V :=
   Model.Leaders.progress_eq fun π _ _ _ _ _ => by cases π <;> rfl

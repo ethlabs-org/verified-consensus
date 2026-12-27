@@ -151,7 +151,7 @@ theorem firstTransfer_sameSlot_common (hv : (epbsSystem ep V).Valid r)
       obtain ⟨-, -, -, -, A₂, hR, -⟩ := Family.regular_event hv w₀ hq₀ hkr
       have htime := (AC.regTally_iff.mp hR).1
       change q₀.time = 4 * r.1.ΔAC * ((q₀.slot + 1 : Nat) : Int) + 2 * r.1.ΔAC at htime
-      have ht₀ := (tally_frame_retained r.2 (show r.2.ExecutionValid from hv) w₀ j₀ hj₀l q₀
+      have ht₀ := (tally_frame_retained r.2 (show r.2.ExecutionValid from hv) w₀ j₀ q₀
         hq₀).1
       have hle : r.2.cutTime (j₀ + 1) ≤ r.2.cutTime (j + 1) := cutTime_le hv (by omega) hjl1
       have hsl : q₀.slot + 1 = a.slot := by omega
@@ -323,7 +323,7 @@ theorem firstTransferLocks_of_writers (hv : (epbsSystem ep V).Valid r)
     exact nodesComparable_of_common hv hnc hPd (runExtends_trans (toRun hx₀) hl₀d)
   · -- a read of the carried lock's slot is not in the cast event
     exfalso
-    have ht := (tally_frame_retained r.2 (show r.2.ExecutionValid from hv) _ j (by omega) q''
+    have ht := (tally_frame_retained r.2 (show r.2.ExecutionValid from hv) _ j q''
       hq'').1
     have hsl : q''.slot + 1 = a.slot := by omega
     change r.2.cutTime (j + 1) ≤ _ at hhi

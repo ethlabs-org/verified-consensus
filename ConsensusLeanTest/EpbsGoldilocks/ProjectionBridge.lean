@@ -80,7 +80,7 @@ def HeadWalkBridge : Prop :=
   (∀ v ∈ V.held, v.slot = batch ∧ ∃ u, (v, u) ∈ A.heads) →
   StatusVotes Φ (↑V.held : Set (HeadVote sp.n)) → FullVotesHeld Φ A →
   NextSlotFullMajority Φ slot ptc D → FullDescentSupported Φ slot V D fullDescentParents →
-  (headWalk Φ ⟨B.root, initial⟩ slot V ptc V D A.holds id Φ.tree.ncard B initial).root =
+  (headWalk Φ slot V ptc D A.holds id Φ.tree.ncard B initial).root =
     (getHead sp stock Ψ t T W batch).root
 
 private abbrev params : ACParams where
@@ -225,7 +225,7 @@ private theorem frame_card : frame.tree.ncard = 3 := by
   simp
 
 private theorem epbs_walk :
-    headWalk frame ⟨0, .pending⟩ 3 view emptyCount view domain state.holds id
+    headWalk frame 3 view emptyCount domain state.holds id
       frame.tree.ncard p .pending = ⟨1, .empty⟩ := by
   classical
   have hp : p ∈ frame.tree := by simp [frame]
@@ -240,12 +240,12 @@ private theorem epbs_walk :
       rcases he with ⟨hn, _⟩ | ⟨_, C, hC, _, hc⟩
       · contradiction
       · exact no_empty_child hp hC hc
-  have splitP : chooseStatus frame ⟨0, .pending⟩ 3 p view (emptyCount p) domain
-      state.holds id view = .full := by
+  have splitP : chooseStatus frame 3 p view (emptyCount p) domain
+      state.holds id = .full := by
     rw [chooseStatus_of_two_le (by decide)]
     simp [ForkChoice.olderStatus, in_domain hp, participants_view, score_view, pp, pe]
-  have splitB : chooseStatus frame ⟨0, .pending⟩ 3 b view (emptyCount b) domain
-      state.holds id view = .empty :=
+  have splitB : chooseStatus frame 3 b view (emptyCount b) domain
+      state.holds id = .empty :=
     (chooseStatus_of_two_le (by decide)).trans older_b_empty
   have only {C : Beacon 1} (hC : Child frame 3 view domain p .full C) : C = b := by
     have h := hC.2.2.1.1
@@ -424,7 +424,7 @@ theorem older_full_walk_diverges :
     A.locks = [] ∧ S.locks = ∅ ∧
     (∀ s, S.entries s = (A.heads.filter fun e => e.1.slot = s).map
       fun (v, t) => (⟨v.signer, v.slot, v.target.root⟩, t)) ∧
-    headWalk Φ ⟨Φ.F.root, .pending⟩ 3 V emptyCount V (AC.domain sp A Φ Φ.tree) A.holds id
+    headWalk Φ 3 V emptyCount (AC.domain sp A Φ Φ.tree) A.holds id
       Φ.tree.ncard Φ.F .pending = ⟨1, .empty⟩ ∧
     (Goldilocks.AC.acHead sp S Ψ 12).root = 2 := by
   refine ⟨params, frame, state, stockState, stockBlock, by decide, frame_ok,
@@ -626,8 +626,8 @@ private def carriedStock : ACState 1 :=
 private abbrev carriedDomain := AC.domain params carriedState frame frame.tree
 
 private theorem carried_epbs_walk :
-    headWalk frame ⟨1, .pending⟩ 3 (carriedState.headView frame 2 ⊤) emptyCount
-      (carriedState.headView frame 2 ⊤) carriedDomain carriedState.holds id
+    headWalk frame 3 (carriedState.headView frame 2 ⊤)
+      emptyCount carriedDomain carriedState.holds id
       frame.tree.ncard b .pending = ⟨1, .empty⟩ := by
   classical
   have hb : b ∈ frame.tree := by simp [frame]
@@ -637,11 +637,11 @@ private theorem carried_epbs_walk :
   let V := carriedState.headView frame 2 ⊤
   have hV : V = ⟨∅, ∅⟩ := by
     simp [V, State.headView, Pool.read, carriedState, show originVote.slot ≠ 2 by decide]
-  have hs : chooseStatus frame ⟨1, .pending⟩ 3 b V (emptyCount b) carriedDomain
+  have hs : chooseStatus frame 3 b V (emptyCount b) carriedDomain
       carriedState.holds id = .empty := by
     rw [chooseStatus_of_two_le (by decide), hV]
     simp [ForkChoice.olderStatus, hd, Declaration.participants, Declaration.score]
-  change headWalk frame ⟨1, .pending⟩ 3 V emptyCount V carriedDomain carriedState.holds id
+  change headWalk frame 3 V emptyCount carriedDomain carriedState.holds id
     frame.tree.ncard b .pending = _
   rw [frame_card, headWalk]
   simp only [↓reduceIte, hs]
@@ -734,7 +734,7 @@ theorem carried_pending_walk_diverges :
       fun (v, t) => (⟨v.signer, v.slot, v.target.root⟩, t)) ∧
     (⟨⟨B.root, .pending⟩, 1, true, 3⟩ : Lock) ∈ A.locks ∧
     D ⟨B.root, .pending⟩ ∧ Goldilocks.AC.getAnchor sp S Ψ 12 = project B ∧
-    headWalk Φ ⟨B.root, .pending⟩ 3 V P V D A.holds id Φ.tree.ncard B .pending = ⟨1, .empty⟩ ∧
+    headWalk Φ 3 V P D A.holds id Φ.tree.ncard B .pending = ⟨1, .empty⟩ ∧
     (Goldilocks.AC.acHead sp S Ψ 12).root = 2 := by
   have hb : b ∈ frame.tree := by simp [frame]
   refine ⟨params, frame, carriedState, carriedStock, stockBlock, b, by decide, frame_ok,

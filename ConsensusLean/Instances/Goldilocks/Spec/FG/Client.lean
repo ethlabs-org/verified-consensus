@@ -5,10 +5,9 @@ public import ConsensusLean.Instances.Goldilocks.Spec.FG.State
 
 /-! # Goldilocks FG: validator client and slashing conditions
 
-The validator client of fg.tex §"Validator client" with loose BJ (the
-finality pair is read from the entry state of the source), and the slashing
-conditions of fg.tex §"Slashing conditions". The client's input is the entry state
-`σe = Σ.σ[T_c]` of its source (`fg_attest`): its height is the source's height `h_c`
+The validator client of fg.tex §"Validator client" (the finality pair is read from the entry state
+of the source), and the slashing conditions of fg.tex §"Slashing conditions". The client's input is
+the entry state `σe = Σ.σ[T_c]` of its source (`fg_attest`): its height is the source's height `h_c`
 and its `Th` is `T_c` itself, so the height pair names `(σe.h, σe.Th)`.
 
 This module holds only what the Challenge statements reach; `Record.run`, a client run, is in
@@ -88,7 +87,7 @@ def createAtt {n : Nat} (Λ : Record) (v : Fin n) (σe : ChainState n) :
 
 end Record
 
-/-- E1 (weakened): the finality pair `(h, T)` of `a` meets a height pair of `b` at
+/-- E1: the finality pair `(h, T)` of `a` meets a height pair of `b` at
 height `h` that names another block, as a timeout or a target vote. -/
 def e1 {n : Nat} (a b : Att n) : Prop := ∃ p ∈ a.fin.toList, b.h = p.1 ∧ b.T ≠ p.2
 
@@ -99,7 +98,11 @@ instance {n : Nat} (a b : Att n) : Decidable (e1 a b) :=
 def e2 {n : Nat} (a b : Att n) : Prop :=
   a.h = b.h ∧ a.timeout = false ∧ b.timeout = false ∧ a.T ≠ b.T
 
-/-- Two attestations of one validator are slashable (they can be the same one). -/
+/-- Two attestations of one validator are slashable (they can be the same one).
+
+Two finality pairs for different blocks at one height are not slashable by themselves. That is safe:
+a block is finalized at a height only after a quorum of target votes justified it there. With two
+such blocks, the validators in both quorums, at least a third under the stock rule, violate E2. -/
 def slashable {n : Nat} (a b : Att n) : Prop := a.val = b.val ∧ (e1 a b ∨ e1 b a ∨ e2 a b)
 
 instance {n : Nat} (a b : Att n) : Decidable (e2 a b) :=

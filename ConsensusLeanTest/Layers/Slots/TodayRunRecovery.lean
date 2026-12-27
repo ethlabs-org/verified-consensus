@@ -37,7 +37,7 @@ until the heal point, which the run reaches. Slot `s₀` is the first that start
 ready. -/
 structure LedRun (A : ContractAssumptions S) (X : (goldilocksAdvert A).Idx) (gst : Time)
     (s₀ : Nat) : Prop where
-  healthy : Healthy (shapeLeaders S) (goldilocksAdvert A) rho gst
+  healthy : Healthy (goldilocksAdvert A) rho gst
   led : LedOn (shapeLeaders S) (goldilocksAdvert A) rho .available X
     (readyFrom (goldilocksAdvert A) rho gst) (healFrom (goldilocksAdvert A) rho .available X gst)
   reached : healFrom (goldilocksAdvert A) rho .available X gst ≤ rho.horizon
@@ -98,7 +98,7 @@ def EngineRenews (on : Bool := false) : Prop := ∀ [Ordered S rho hn] (A : Cont
 /-- **Few validators offend in a healthy run**, and more than a third stay honest. -/
 def FewOffend (on : Bool := false) : Prop := ∀ [Ordered S rho hn] (A : ContractAssumptions S)
   (gst W : Time),
-  Clean S rho on → Healthy (shapeLeaders S) (goldilocksAdvert A) rho gst →
+  Clean S rho on → Healthy (goldilocksAdvert A) rho gst →
     3 * {v | (text S rho hn).record.Offends v}.ncard < Nat.card V ∧
       3 * (healthyRun S rho hn A W on).honestᶜ.ncard < 2 * Nat.card V
 

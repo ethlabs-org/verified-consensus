@@ -252,7 +252,7 @@ theorem statusCarry_at_cast (hv : (epbsSystem ep V).Valid r)
   obtain ⟨q, hq, hqe, hhon⟩ := emittedAt_iff.mp hc
   obtain ⟨ev, hev, -⟩ := cast_event r hv hq hqe
   have hi : j < r.2.events.length := (List.getElem?_eq_some_iff.mp hev).1
-  have hqt := (tally_frame_retained r.2 (show r.2.ExecutionValid from hv) _ j hi q hq).1
+  have hqt := (tally_frame_retained r.2 (show r.2.ExecutionValid from hv) _ j q hq).1
   obtain ⟨st, hr, hb, hsub, hfr⟩ := hFS _ j q c hq hqe (hqt ▸ hhon)
   obtain ⟨A, ⟨-, -, hEnv, hObs⟩, -, hslot, -, -, hinj, hWI, -, -, -, -, ⟨self, e, he, hem⟩, -⟩ :=
     walkInput_of_head_cast_lower r hv hq hqe

@@ -72,8 +72,7 @@ noncomputable def goldilocksFamily (S : Setup) : ProtocolFamily schema := fun pu
       (if h : 0 < (t / slotLen).toNat ∧ t % slotLen = 0 then [.propose _ h.1] else []) ++
       [.poll t.toNat, .poll t.toNat]
     deliverDuties := fun t => if t < 0 then [] else [.poll t.toNat]
-    init := fun k holds =>
-      (fun hn => (nodeOps (S.params pub hn) S.vote (S.sign pub) (S.release pub)).init k holds, [])
+    init := fun k holds => (fun hn => initState (S.params pub hn) S.vote k holds, [])
     clock := fun st t txs => (fun hn => { st.1 hn with now := t, ticked := false }, txs)
     act := fun st d => match d with
       | .propose s _ =>
@@ -103,7 +102,6 @@ noncomputable def goldilocksFamily (S : Setup) : ProtocolFamily schema := fun pu
 def goldilocksLeaders (S : Setup) : Leaders (goldilocksFamily S) where
   grid pub := ⟨4 * pub.ΔAC, mul_pos (by decide) pub.ΔAC_pos⟩
   role _ s := ShapeRole.proposer s
-  committee pub t := S.vote.participationKind.map (.duty (t / (4 * pub.ΔAC)).toNat)
 
 /-- The transactions in a Goldilocks object: those of a block that is signed in the proposer role of
 its own slot, decoded as the ledger decodes them (`ledgerOf`). All other objects list none. -/

@@ -53,30 +53,30 @@ theorem runCommittee_ncard (hv : rho.ExecutionValid) (s : Nat) :
   exact Obligations.Growing.voteK_ncard S rho hn hv s
 
 /-- **The canonical trace is a run of the shared run interface** at the run committee, from
-execution validity and the contract's calendar bound. -/
-theorem goldilocksRunInterface_run_at (A : ContractAssumptions S) (hv : rho.ExecutionValid) :
+execution validity. -/
+theorem goldilocksRunInterface_run_at (hv : rho.ExecutionValid) :
     (Generic.goldilocksRunInterface (S.params (pubOf E) hn)
-      (S.sign (pubOf E)) A.signGap).Run (runCommittee S rho hn)
+      (S.sign (pubOf E))).Run (runCommittee S rho hn)
       (runProposer S rho hn) (digestOf S rho) (honestKeysAt S rho) (simTraceAt S rho hn) := by
   apply (Generic.goldilocksRunInterface_run_iff _).2
   refine ⟨simIni_eq_runStart S rho hn hv ▸ simTraceAt_goldilocksRun S rho hn hv,
     S.committeeSize_pos (pubOf E) hn, runCommittee_ncard S rho hn hv,
     runCommittee_facts S rho hn hv,
-    simTraceAt_signCalendar S rho hn _, Obligations.signGapAt_of_assumptions A (pubOf E) hn⟩
+    simTraceAt_signCalendar S rho hn _⟩
 
 /-- **The run map transports the engine run to the shared run interface**: its trace is a run of
 `goldilocksRunInterface`, read at the run map's signer (`goldilocksRunMap_signer`), at its
 committee and calendar (`goldilocksRunInterface_run_at`), and collision-free when the engine run
 has no hash collision. -/
-theorem goldilocksRunMap_transport (A : ContractAssumptions S) (hv : rho.ExecutionValid) :
+theorem goldilocksRunMap_transport (hv : rho.ExecutionValid) :
     Generic.GrowingRunTransport (goldilocksRunMap S rho hn hv)
       ((goldilocksRunMap_signer S rho hn hv).symm ▸
         Generic.goldilocksRunInterface (S.params (pubOf E) hn)
-          (S.sign (pubOf E)) A.signGap) where
+          (S.sign (pubOf E))) where
   run hv' := by
     rw [Generic.ACRun.cast_run, goldilocksRunMap_committee, goldilocksRunMap_proposer,
       goldilocksRunMap_digest, goldilocksRunMap_honest, goldilocksRunMap_trace]
-    exact goldilocksRunInterface_run_at S rho hn A hv'
+    exact goldilocksRunInterface_run_at S rho hn hv'
   no_collision hv' hc := by
     rw [goldilocksRunMap_digest, goldilocksRunMap_trace]
     exact noCollRun_simTraceAt S rho hn hv' hc

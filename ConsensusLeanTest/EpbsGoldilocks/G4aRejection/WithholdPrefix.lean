@@ -107,11 +107,11 @@ theorem parent_ΦY {B C : Beacon sp.n} (hB : B ∈ (ΦY sp).tree) (hC : C ∈ (�
 
 /-- At a beacon without children the walk returns its root with the chosen status. -/
 theorem headWalk_leaf_eq {n : Nat} {Φ : Frame n} {B : Beacon n}
-    (hB : ∀ C ∈ Φ.tree, C.parent ≠ some B.root) (a : Node) (s : Nat)
-    (heads votes : Declaration n Node) (ptc : Beacon n → PtcCount n) (dom : Node → Prop)
+    (hB : ∀ C ∈ Φ.tree, C.parent ≠ some B.root) (s : Nat)
+    (votes : Declaration n Node) (ptc : Beacon n → PtcCount n) (dom : Node → Prop)
     (signed : Envelope n → Prop) (fuel : Nat) (st : Status) :
-    headWalk Φ a s heads ptc votes dom signed id fuel B st =
-      ⟨B.root, if st = .pending then chooseStatus Φ a s B heads (ptc B) dom signed id votes
+    headWalk Φ s votes ptc dom signed id fuel B st =
+      ⟨B.root, if st = .pending then chooseStatus Φ s B votes (ptc B) dom signed id
         else st⟩ := by
   cases fuel with
   | zero => rw [headWalk]
@@ -323,10 +323,10 @@ theorem unlock_A3 (u : Time) (hs : sp.slot u = 3) (V : Declaration sp.n Node) :
 
 /-- From `(G, EMPTY)` at slot 3 the walk enters `Y1` by the current-slot clause and stops at
 its origin, whatever the votes. -/
-theorem headWalk_G_Y1 (a : Node) (heads votes : Declaration sp.n Node)
+theorem headWalk_G_Y1 (votes : Declaration sp.n Node)
     (ptc : Beacon sp.n → PtcCount sp.n) (dom : Node → Prop) (signed : Envelope sp.n → Prop)
     (hY : dom y1P) :
-    headWalk (ΦY sp) a 3 heads ptc votes dom signed id (1 + 1) (G sp) .empty = y1P := by
+    headWalk (ΦY sp) 3 votes ptc dom signed id (1 + 1) (G sp) .empty = y1P := by
   classical
   rw [headWalk]
   dsimp only
@@ -366,7 +366,7 @@ theorem walk_slot3 (t : Time) (hs : sp.slot t = 3) :
     split_ifs
     · exact Or.inr rfl
     · exact ⟨Or.inr rfl, Or.inr ⟨Y1 sp, Or.inr rfl, rfl, Relation.ReflTransGen.refl⟩⟩
-  exact headWalk_G_Y1 sp _ _ _ _ _ _ ⟨Or.inl ⟨⟨Y1 sp, Y1_viable sp _ (hYin _), rfl, Or.inl rfl⟩,
+  exact headWalk_G_Y1 sp _ _ _ _ ⟨Or.inl ⟨⟨Y1 sp, Y1_viable sp _ (hYin _), rfl, Or.inl rfl⟩,
     Or.inr (Or.inl (by simp [y1P]))⟩, Or.inr (Or.inr (Or.inl fun _ _ _ hx => by simp [y1P] at hx))⟩
 
 /-- Node 1 on receipt of seat 0's slot-3 vote (node 0 holds the same pool after its own vote). -/
@@ -603,13 +603,13 @@ theorem beacon_g6 : AC.beacon sp (ΦXY sp) ⟨(ΦXY sp).F.root, .pending⟩ = G 
 /-- From `(G, PENDING)` at slot 6, with seat 2's slot-5 origin vote on `X0` as the whole batch,
 genesis takes EMPTY and the walk descends into `X0`, the strict-majority child of the viable head
 `G`; `Y1` has no vote and is not of the current slot. -/
-theorem headWalk_G_X0 (a : Node) (heads votes : Declaration sp.n Node)
+theorem headWalk_G_X0 (votes : Declaration sp.n Node)
     (ptc : Beacon sp.n → PtcCount sp.n) (dom : Node → Prop) (signed : Envelope sp.n → Prop)
     (hv : votes.held = {v5 sp}) (hs : v5 sp ∈ votes.support) (hF : ¬ dom ⟨0, .full⟩)
     (hE : dom ⟨0, .empty⟩) (hX : dom ⟨5, .pending⟩) (k : Nat) :
-    (headWalk (ΦXY sp) a 6 heads ptc votes dom signed id (k + 1) (G sp) .pending).root = 5 := by
+    (headWalk (ΦXY sp) 6 votes ptc dom signed id (k + 1) (G sp) .pending).root = 5 := by
   classical
-  have hst : chooseStatus (ΦXY sp) a 6 (G sp) heads (ptc (G sp)) dom signed id votes = .empty := by
+  have hst : chooseStatus (ΦXY sp) 6 (G sp) votes (ptc (G sp)) dom signed id = .empty := by
     unfold chooseStatus
     rw [ite_eq_right (show ¬ 6 ≤ (G sp).slot by simp [G]),
       ite_eq_right (show ¬ 6 = (G sp).slot + 1 by simp [G])]
@@ -642,7 +642,7 @@ theorem headWalk_G_X0 (a : Node) (heads votes : Declaration sp.n Node)
         · rw [hsY, hpart] at hm; omega
       · exact h1
     rw [hX0]
-    exact headWalk_leaf hleaf _ _ _ _ _ _ _ _ _
+    exact headWalk_leaf hleaf _ _ _ _ _ _ _
   · rename_i h
     refine (h ⟨X0 sp, ⟨Or.inr (Or.inr rfl), hX, ⟨rfl, by simp [G, X0], rfl⟩, Or.inr (Or.inr ?_)⟩,
       fun D hD => ?_⟩).elim
@@ -691,7 +691,7 @@ theorem walk_slot6 (t : Time) (hs : sp.slot t = 6) :
       rw [show (ΦXY sp).tree = {G sp, Y1 sp, X0 sp} from rfl,
         Set.ncard_insert_of_notMem (by simp [G, Y1, X0]), Set.ncard_pair (by simp [Y1, X0])]]
   obtain ⟨hv, hsu⟩ := view5 sp
-  refine headWalk_G_X0 sp _ _ _ _ _ _ (by rw [views6 sp t hs]; exact hv)
+  refine headWalk_G_X0 sp _ _ _ _ (by rw [views6 sp t hs]; exact hv)
     (by rw [views6 sp t hs]; exact hsu) (fun h => ?_)
     ⟨Or.inl ⟨⟨G sp, ?_, rfl, Or.inr ⟨fun h => by simp at h, Or.inl (Or.inl rfl)⟩⟩,
       Or.inr (Or.inl (by simp))⟩, Or.inr (Or.inr (Or.inl (freshE sp _ _)))⟩

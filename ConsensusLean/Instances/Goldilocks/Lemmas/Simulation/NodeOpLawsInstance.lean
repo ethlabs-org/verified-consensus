@@ -175,6 +175,7 @@ open Model (pubOf)
 private theorem process_ticked {sp binding} (st : State sp binding) o hs :
     (AsChainShape.process st o hs).ticked = st.ticked := by
   rw [process_eq]
+  dsimp only
   generalize delivered hs st o = os
   suffices ∀ st', st'.ticked = st.ticked →
       (os.foldl (processOne hs) st').ticked = st.ticked from this st rfl

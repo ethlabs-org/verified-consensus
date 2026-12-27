@@ -52,7 +52,10 @@ theorem epbs_with (hM : M.HandsOver) (one : 1 ≤ r) (settles : M.Settles r) : E
       accountable_view rfl fun hn => (h' V hn E rho hs).finalAccountable g hg,
       requestsRead_view fun hn g hg => Or.inl fun v i _ => epbs_read rho hn hg v i⟩,
     fun V _ _ E rho hs => ?_, fun V _ _ hr =>
-      occurs_view (room_pos hr) (epbs_weighted_occurs (withPolicy M ep) M V hr),
+      occurs_view (room_pos hr) (epbs_weighted_occurs (withPolicy M ep) M V hr
+        fun hn {E} rho hv hc hf hs _ _ hcap hg _ led =>
+          Correct.sleepyLive_of_faultyFail hn hv hc hs
+            (epbs_faultyFail (M := M) rfl rho hn hv hc hf _) hcap hg led),
     fun ht => ?_⟩
   · rcases Nat.eq_zero_or_pos (Fintype.card V) with h0 | hn
     · have : IsEmpty V := Fintype.card_eq_zero_iff.1 h0

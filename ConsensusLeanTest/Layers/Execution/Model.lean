@@ -1,6 +1,7 @@
 module
 public import ConsensusLeanTest.Layers.Generic.Correct
-public import ConsensusLean.Spec.Model.System
+public import ConsensusLean.Spec.Model.Evidence
+public import ConsensusLean.Spec.Problem.Regimes
 
 @[expose] public section
 
@@ -130,9 +131,8 @@ structure SleepyNumbers where
 time. -/
 def Sleepy (n : SleepyNumbers) (rho : Run F E) : Prop :=
   rho.log.PSync rho.point 0 ∧
-    (∀ t, 0 ≤ t → t ≤ rho.horizon →
-      (rho.point.retain (rho.point.lookAhead (n.ahead * E.ΔAC) t)).ReadyAbove n.share
-        (n.catchUp * E.ΔAC) t) ∧
+    rho.point.SleepyIn (fun _ => Finset.univ) n.share 0 (n.catchUp * E.ΔAC) (n.ahead * E.ΔAC) 0
+      rho.horizon ∧
     D.sleepy (drawn rho)
 
 /-- What a healthy run allows. -/
@@ -164,9 +164,8 @@ on. Participation is sleepy throughout, with the look-back. -/
 def Outage (a : SleepyNumbers) (n : OutageNumbers) (rho : Run F E) (T b₀ b₁ : Int) : Prop :=
   (0 ≤ T ∧ T + n.lag * E.ΔAC ≤ b₀ ∧ b₀ ≤ b₁ ∧ b₁ ≤ b₀ + n.budget * E.ΔAC) ∧
     rho.log.OutageNet rho.point b₀ b₁ ∧
-    (∀ t, 0 ≤ t → t ≤ rho.horizon →
-      (rho.point.retain (rho.point.lookAhead (a.ahead * E.ΔAC) t)).EtaReadyAbove a.share
-        (n.lookBack * E.ΔAC) (max (a.catchUp * E.ΔAC) (n.lookBack * E.ΔAC - 1)) t) ∧
+    rho.point.SleepyIn (fun _ => Finset.univ) a.share (n.lookBack * E.ΔAC)
+      (max (a.catchUp * E.ΔAC) (n.lookBack * E.ΔAC - 1)) (a.ahead * E.ΔAC) 0 rho.horizon ∧
     D.outage (drawn rho)
 
 /-- The draw allows progress. -/

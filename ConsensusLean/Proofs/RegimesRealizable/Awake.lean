@@ -4,6 +4,7 @@ public import ConsensusLean.Proofs.RegimesRealizable.Placement
 public import ConsensusLean.Lemmas.Model.OneRun
 public import ConsensusLean.Lemmas.Model.Truncate
 import ConsensusLean.Lemmas.Problem.Facts.Network
+import ConsensusLean.Lemmas.Problem.SleepyIn
 import ConsensusLean.Lemmas.Tactic.Linarith
 
 public section
@@ -38,9 +39,9 @@ structure AwakeRun {F : ProtocolFamily O} {E : Env V} (L : Leaders F) (K : Adver
   eager : rho.log.EagerFrom rho.point 0
   awake : ∀ v t, E.awake v t = true
   faulty : ∀ t, rho.faultyAt t = if κ ≤ t then X else ∅
-  committee : ∀ a b, rho.point.CommitteeHealthyOn (committee L rho) K.params.βK a b
-  sleepy : Sleepy L K rho
-  outage : ∀ T b₀ b₁, OutageTimes K.params E.ΔAC T b₀ b₁ → Outage L K rho T b₀ b₁
+  committee : ∀ a b, rho.point.CommitteeHealthyOn (committee rho) K.params.βK a b
+  sleepy : Sleepy K rho
+  outage : ∀ T b₀ b₁, OutageTimes K.params E.ΔAC T b₀ b₁ → Outage K rho T b₀ b₁
   led : ∀ i a b, LedOn L K rho .final i a b
   led_until : ∀ t i a b, LedOn L K (rho.truncate t) .final i a b
 
@@ -183,7 +184,7 @@ theorem exists_awakeRun_of {F : ProtocolFamily O} {L : Leaders F} {K : Advert}
     (hK : K.params.OptimalFaultTolerance) {E : Env V} (haw : ∀ v t, E.awake v t = true)
     (hΔ : 1 < E.ΔAC) (D : Finset (Fin (Fintype.card V)))
     (hsel : ∀ q, ∃ sel, (protoOf F E).SelAdmits sel ∧ (∀ s, sel (L.role (pubOf E) s) = {q}) ∧
-      ∀ t, (L.committee (pubOf E) t).elim Finset.univ sel = D) {m : Nat}
+      ∀ t, ((protoOf F E).participationRole t).elim Finset.univ sel = D) {m : Nat}
     (hm : 2 * m < Fintype.card V) : ∃ (key : Fin (Fintype.card V) ≃ V) (q : V) (X : Finset V),
       X.card = m ∧ q ∉ X ∧ ∀ (κ H : Time) (submit : V → Time → List Tx), 0 ≤ H →
         ∃ rho : Model.Run F E, AwakeRun L K rho X κ ∧ rho.key = key ∧
@@ -201,11 +202,11 @@ theorem exists_awakeRun_of {F : ProtocolFamily O} {L : Leaders F} {K : Advert}
     submit (Model.eagerRelay E p.faultyAt submit) hash
   have hnc : ¬ rho.HashCollision :=
     Model.Run.not_hashCollision_of_injective (Model.Run.injectiveHash_iff.mpr hinj)
-  have hcom : committee L rho = fun _ => C := by
+  have hcom : committee rho = fun _ => C := by
     funext t
     have h := hC t
     unfold committee
-    cases hr : L.committee (pubOf E) t with
+    cases hr : (protoOf F E).participationRole t with
     | none =>
       rw [hr] at h
       change _ = D.map key.toEmbedding
@@ -238,15 +239,16 @@ theorem exists_awakeRun_of {F : ProtocolFamily O} {L : Leaders F} {K : Advert}
       exact_mod_cast (lt_of_le_of_lt (Nat.mul_le_mul_left 2 h1) h2)
     linarith
   · rw [hK.θ_eq]
-    exact point_sleepy haw (by omega) _ _ _ _
+    exact (point_sleepy haw (by omega) _ _ _ _).sleepyIn
   · rw [hcom, hK.θ_eq]
-    exact point_committee haw hXC _ _ _ (mul_nonneg (Int.natCast_nonneg _) E.ΔAC_pos.le)
+    exact EnvPoint.sleepyIn_iff_committee.2 <| point_committee haw hXC _ _ _
+      (mul_nonneg (Int.natCast_nonneg _) E.ΔAC_pos.le)
   · have := mul_nonneg (Int.natCast_nonneg K.params.lag) E.ΔAC_pos.le
     linarith [hT.1, hT.2.1, hT.2.2.1]
   · rw [hK.θ_eq]
-    exact point_eta haw (by omega) _ _ _ _ _
+    exact (point_eta haw (by omega) _ _ _ _ _).sleepyIn
   · rw [hcom, hK.θ_eq]
-    exact point_committee haw hXC _ _ _
+    exact EnvPoint.sleepyIn_iff_committee.2 <| point_committee haw hXC _ _ _
       (le_max_of_le_left (mul_nonneg (Int.natCast_nonneg _) E.ΔAC_pos.le))
   · rw [Model.Run.truncate_eq]
     exact patternRecurrence_of_all fun s j _ => by
@@ -273,25 +275,24 @@ omit [DecidableEq V] in
 /-- A chain-shape protocol can have one committee at all times and any validator as the proposer of
 all slots. -/
 theorem exists_lead_selection {Info : Type} [DecidableEq Info] [Countable Info]
-    (F : ChainShapeFamily O Info) {L : Leaders (compiled F)} (hL : L.Observes)
+    (F : ChainShapeFamily O Info) {L : Leaders (compiled F)}
     (hR : ∀ pub s, L.role pub s = ShapeRole.proposer s) (E : Env V)
     (hF : ∀ s, (F (pubOf E)).skel.proposerSel s = .sized 1) (hV : 0 < Fintype.card V) :
     ∃ D : Finset (Fin (Fintype.card V)), ∀ q, ∃ sel, (protoOf (compiled F) E).SelAdmits sel ∧
       (∀ s, sel (L.role (pubOf E) s) = {q}) ∧
-      ∀ t, (L.committee (pubOf E) t).elim Finset.univ sel = D := by
+      ∀ t, ((protoOf (compiled F) E).participationRole t).elim Finset.univ sel = D := by
   classical
   let z : Fin (Fintype.card V) := ⟨0, hV⟩
   refine ⟨placedCommittee F E z, fun q =>
     ⟨placeSel F E (fun _ => false) z q, placeSel_admits F _ _ _ _ hF, fun s => ?_, fun t => ?_⟩⟩
   · rw [hR, placeSel_proposer]; rfl
-  · rw [hL]
-    exact Finset.map_injective (Fintype.equivFin V).symm.toEmbedding
+  · exact Finset.map_injective (Fintype.equivFin V).symm.toEmbedding
       ((selected_elim (F := compiled F) E (_, placeSel F E (fun _ => false) z q) t).symm.trans
         (placeSel_selected F E (fun _ => false) z q (Fintype.equivFin V).symm t))
 
 /-- `exists_awakeRun_of` for chain-shape protocols. -/
 theorem exists_awakeRun {Info : Type} [DecidableEq Info] [Countable Info]
-    (F : ChainShapeFamily O Info) {L : Leaders (compiled F)} (hL : L.Observes)
+    (F : ChainShapeFamily O Info) {L : Leaders (compiled F)}
     (hR : ∀ pub s, L.role pub s = ShapeRole.proposer s) {K : Advert}
     (hK : K.params.OptimalFaultTolerance) (hf : ProgressFits K.contract F) {E : Env V}
     (haw : ∀ v t, E.awake v t = true) (hΔ : 1 < E.ΔAC) {m : Nat}
@@ -300,7 +301,7 @@ theorem exists_awakeRun {Info : Type} [DecidableEq Info] [Countable Info]
         ∃ rho : Model.Run (compiled F) E, AwakeRun L K rho X κ ∧ rho.key = key ∧
           rho.horizon = H ∧ rho.submit = submit := by
   obtain ⟨i⟩ := K.idx_nonempty
-  obtain ⟨D, hD⟩ := exists_lead_selection F hL hR E (hf .final i (pubOf E)) (by omega)
+  obtain ⟨D, hD⟩ := exists_lead_selection F hR E (hf .final i (pubOf E)) (by omega)
   exact exists_awakeRun_of hK haw hΔ D hD hm
 
 end Consensus.Shape

@@ -76,6 +76,7 @@ theorem processOne_held hs (st : State sp binding) o :
 /-- A delivery keeps the held queue. -/
 theorem process_held (st : State sp binding) o hs : (process st o hs).held = st.held := by
   rw [process_eq]
+  dsimp only
   generalize delivered hs st o = os
   suffices ∀ st', st'.held = st.held → (os.foldl (processOne hs) st').held = st.held from
     this st rfl

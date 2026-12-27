@@ -44,7 +44,7 @@ theorem one_way_ready_splits (sp : Goldilocks.AC.ACParams) (B : Beacon sp.n) :
       latestConfirmed := ⟨B.root,.pending⟩, proposerKey := k, envelopes := [(e,0)] }
     let Y := {P with observations := [(payloadId B,0)]}
     let ptc : PtcCount sp.n := ⟨⟨B.root,B.acPayload.bid.digest,true⟩,{k},1⟩
-    let pick := fun (A : State sp.n) => chooseStatus Φ ⟨B.root,.pending⟩ (B.slot+1) B
+    let pick := fun (A : State sp.n) => chooseStatus Φ (B.slot+1) B
       ⟨∅,∅⟩ ptc (AC.domain sp A Φ Φ.tree) A.holds id
     FullHeld P.holds id B ∧ ¬ ReadyPayload B P.holds P.sampled id ∧
       ReadyPayload B Y.holds Y.sampled id ∧ directMajority B ptc ∧
@@ -83,7 +83,7 @@ theorem off_path_empty_splits (sp : Goldilocks.AC.ACParams) (b : Beacon sp.n) :
     let A : State sp.n := {latestConfirmed := ⟨0,.pending⟩, proposerKey := b.proposer}
     let slice : Set (Beacon sp.n) := {G,C}
     let dom := AC.domain sp A Φ
-    let pick := fun S => chooseStatus Φ ⟨0,.pending⟩ 2 B ⟨∅,∅⟩ ⟨⟨1,0,true⟩,∅,0⟩ (dom S) A.holds id
+    let pick := fun S => chooseStatus Φ 2 B ⟨∅,∅⟩ ⟨⟨1,0,true⟩,∅,0⟩ (dom S) A.holds id
     ¬ ReadyPayload B A.holds A.sampled id ∧ ¬ dom Φ.tree ⟨1,.full⟩ ∧ ¬ dom slice ⟨1,.full⟩ ∧
       pick Φ.tree = .empty ∧ pick slice = .pending := by
   classical

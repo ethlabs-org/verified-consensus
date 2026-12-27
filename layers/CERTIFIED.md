@@ -26,7 +26,9 @@ The last three hold on every clean run, whatever the network does (`engineAlways
 `finalAccountable` the chains that the two readers have are evidence enough (`Finality.accountable_on`).
 
 The regimes and the conditions on leaders are the certified ones, `Sleepy`, `Outage`, `Healthy` and `LedOn`, with
-`ourAdvert` in place of `goldilocksAdvert`. The two differ only in the latency. The runs are those of the certified
+`ourSleepyAdvert` in place of `goldilocksSleepyAdvert`, and `ourAdvert` in place of `goldilocksAdvert`. They differ only
+in the latency. As in the certified statement, the sleepy and the outage guarantees hold at every stock setup and for
+every gap between leaders (`engineSleepyCorrect`). Only the healthy ones need `ContractAssumptions`. The runs are those of the certified
 family (`goldilocksFamily_eq`). Both sides leave out runs with a forged signature or a hash collision, and both ask for
 the stock quorum.
 
@@ -39,10 +41,11 @@ the stock quorum.
   is repeated (`noRepeats`) or invented (`noneInvented`), and honest validators are not convicted (`nonFraming`). The
   library proves them without any level, so a second proof would show nothing about the levels.
 
-**The situations occur** (`engineOccurs` in `Slots/TodayRunOccurs`). For every stock setup, with optimistic confirmation
-on only if committees have at least two members, there is a clean run of each kind, among any validators that are enough for the fractions. The runs come from the
-certified `GoldilocksRegimesOccur`. In the healthy one two users can be compared after the heal point, and in the one
-with an outage somebody can read before and after it. That a transaction falls due within our longer latency is not shown.
+**The situations occur** (`engineSleepyOccurs` and `engineOccurs` in `Slots/TodayRunOccurs`). For every stock setup,
+with optimistic confirmation on only if committees have at least two members, there is a clean run of each kind, among
+any validators that are enough for the fractions. The runs come from the certified `GoldilocksRegimesOccur`. In the
+healthy one two users can be compared after the heal point, and in the one with an outage somebody can read before and
+after it. That a transaction falls due within our longer latency is not shown.
 
 ## Our numbers
 

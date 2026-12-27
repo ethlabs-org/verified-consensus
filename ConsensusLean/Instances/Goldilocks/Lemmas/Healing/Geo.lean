@@ -83,7 +83,6 @@ theorem stamp_origin {ini} (h : ACLocalRun (AC.goldilocksAC sp FGP) H U tr ini)
       split_ifs with hg
       · exact Or.inl hg
       · exact Or.inr ⟨i, le_rfl, ℓ, hc, hX, rfl⟩
-    | message m => rw [hoth (fun _ => by simp) (by simp)]; exact hpre X (hok.2.1 ▸ hX)
     | _ => rw [hoth (fun _ => by simp) (by simp)]; exact hpre X (hok.2 ▸ hX)
 
 /-- The anchor of a walk is in the viable tree of the whole frame tree when `fc_root` is: it is

@@ -25,12 +25,12 @@ theorem parentRef_eq_stock (g r : Nat) : Wire.parentRef g r =
 /-- Even with an envelope and a viable FULL child, zero PTC votes at the direct split
 select EMPTY. A current-slot beacon child needs no stock head score. -/
 theorem zero_head_tie (sp : Goldilocks.AC.ACParams) (B : Beacon sp.n)
-    (Φ : Frame sp.n) (a : Node)
+    (Φ : Frame sp.n)
     (signed : Envelope sp.n → Prop) (viable : Node → Prop)
     (hEmpty : viable ⟨B.root, .empty⟩)
     (Ψ : Goldilocks.AC.Frm sp.n Unit) (t : Time) (V : Goldilocks.AC.View sp.n)
     (C : Goldilocks.AC.Blk sp.n Unit) (hslot : C.slot = sp.slot t) :
-    chooseStatus Φ a (B.slot + 1) B ⟨∅, ∅⟩ (emptyCount B) viable signed id = .empty ∧
+    chooseStatus Φ (B.slot + 1) B ⟨∅, ∅⟩ (emptyCount B) viable signed id = .empty ∧
       Goldilocks.AC.headEligible sp Ψ t V B.slot C := by
   classical
   exact ⟨by simp [chooseStatus, hEmpty, directMajority, emptyCount, PtcCount.score,
@@ -159,7 +159,7 @@ abbrev Child {n : Nat} (Φ : Frame n) (slot : Nat) (V : Declaration n Node)
 /-- Equal projected eligible children and wildcard scores at each step give equal walks
 from corresponding anchors. Root injectivity reconciles the two root-order tie tests. -/
 theorem headWalk_prepared {sp : Goldilocks.AC.ACParams} {FGP : Type} (Φ : Frame sp.n)
-    (a : Node) (t : Time) (heads votes : Declaration sp.n Node) (ptc : Beacon sp.n → PtcCount sp.n)
+    (t : Time) (votes : Declaration sp.n Node) (ptc : Beacon sp.n → PtcCount sp.n)
     (domain : Node → Prop) (signed : Envelope sp.n → Prop) (digest : Nat → Nat)
     (Ψ : Goldilocks.AC.Frm sp.n FGP) (A : Goldilocks.AC.ACState sp.n)
     (T : Set (Goldilocks.AC.Blk sp.n FGP)) (V : Goldilocks.AC.View sp.n) (s : Int)
@@ -170,12 +170,12 @@ theorem headWalk_prepared {sp : Goldilocks.AC.ACParams} {FGP : Type} (Φ : Frame
       Goldilocks.AC.headScore sp Ψ V s (project C))
     (children : ∀ B ∈ Φ.tree, ∀ initial : Status, initial ≠ .empty →
       let st := if initial = .pending then
-        chooseStatus Φ a (sp.slot t) B heads (ptc B) domain signed digest votes else initial
+        chooseStatus Φ (sp.slot t) B votes (ptc B) domain signed digest else initial
       project '' {C | Child Φ (sp.slot t) votes domain B st C} =
         {D | D ∈ T ∧ D.parent = some (project B).root ∧ Goldilocks.AC.headEligible sp Ψ t V s D})
     (B : Beacon sp.n) (hB : B ∈ Φ.tree) (ha : project B = Goldilocks.AC.getAnchor sp A Ψ t)
     (initial : Status) (hi : initial ≠ .empty) :
-    (headWalk Φ a (sp.slot t) heads ptc votes domain signed digest Φ.tree.ncard B initial).root =
+    (headWalk Φ (sp.slot t) votes ptc domain signed digest Φ.tree.ncard B initial).root =
       (Goldilocks.AC.getHead sp A Ψ t T V s).root := by
   classical
   unfold Goldilocks.AC.getHead
@@ -189,7 +189,7 @@ theorem headWalk_prepared {sp : Goldilocks.AC.ACParams} {FGP : Type} (Φ : Frame
     dsimp only
     have hc := children B hB initial hi
     generalize hs : (if initial = .pending then
-      chooseStatus Φ a (sp.slot t) B heads (ptc B) domain signed digest votes else initial) =
+      chooseStatus Φ (sp.slot t) B votes (ptc B) domain signed digest else initial) =
         st at hc ⊢
     split <;> rename_i hev <;> split <;> rename_i hsv
     · obtain ⟨C, hC, hproj⟩ := hc.symm.subset hsv.choose_spec.1

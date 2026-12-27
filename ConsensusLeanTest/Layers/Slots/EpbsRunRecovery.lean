@@ -45,7 +45,7 @@ reaches. The timeout is the certified one. Slot `s₀` is the first that starts 
 ready. -/
 structure LedRun (X : ℕ+) (gst : Time) (s₀ : Nat) : Prop where
   timeout : 3 * ep.fgSlots ≤ ep.timeout
-  healthy : Healthy (epbsLeaders ep) (epbsAdvert ep) r.2 gst
+  healthy : Healthy (epbsAdvert ep) r.2 gst
   led : LedOn (epbsLeaders ep) (epbsAdvert ep) r.2 .available X (readyFrom (epbsAdvert ep) r.2 gst)
     (healFrom (epbsAdvert ep) r.2 .available X gst)
   reached : healFrom (epbsAdvert ep) r.2 .available X gst ≤ r.2.horizon
@@ -68,7 +68,7 @@ def EngineRenews : Prop := ∀ (X : ℕ+) (gst : Time) (s₀ : Nat),
 
 /-- **Few validators offend in a healthy run**: an honest validator never does. -/
 def FewOffend : Prop := ∀ gst : Time, Clean r →
-  Healthy (epbsLeaders ep) (epbsAdvert ep) r.2 gst →
+  Healthy (epbsAdvert ep) r.2 gst →
     3 * {v | (record r).Offends v}.ncard < Nat.card V
 
 /-- **A healthy run of today's ePBS engine recovers in time.** By the heal point there is a slot `a`

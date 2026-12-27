@@ -36,6 +36,9 @@ has one, defined by naming fields of its state, and its headline is stated at it
 * If everybody exits, no set has weight, and the healthy guarantees claim nothing.
 * A set is the genesis set with a list of requests applied in order, and a quorum is two thirds of
   the weight. A protocol that splits a request over time, or uses another threshold, does not fit.
+* At genesis every possible validator has weight one (`Valset.genesis`). A deposit therefore adds to
+  the weight of somebody who starts in the set, or brings back somebody who has exited; nobody joins
+  from outside.
 * A third of the weight can be a single validator.
 * Accountability names one set that helped to decide a step on each side of a conflict. A protocol
   in which the two sides can have no such set in common does not fit.
@@ -126,17 +129,17 @@ def HealthyService (g : Time) : Prop :=
   rho.log.PSync rho.point g ∧
     (∀ v t, max g 0 ≤ t → t ≤ rho.horizon → rho.point.HonestAt v t → E.awake v t = true) ∧
     rho.log.SlowWithin rho.point (delays rho K.params.slowDelay) g ∧
-    rho.point.CommitteeHealthyOn (committee L rho) K.params.βK (max g 0) rho.horizon
+    rho.point.CommitteeHealthyOn (committee rho) K.params.βK (max g 0) rho.horizon
 
 end Run
 
 /-- The regimes of a fixed validator set, with faults bounded by weight. Sleepy and outage still
 count all validators, those that exited included. -/
-def regimes {O : OutputSchema} {F : ProtocolFamily O} (L : Leaders F) (K : Advert)
+def regimes {O : OutputSchema} {F : ProtocolFamily O} (K : Advert)
     (W : ∀ pub, SetView F pub) : Regimes F where
-  healthy {_} _ _ {E} rho g := HealthyService L K rho g ∧ FaultsBelow K (W (pubOf E)) rho
-  sleepy {_} _ _ {E} rho := Sleepy L K rho ∧ NoFaultyQuorum (W (pubOf E)) rho
-  outage {_} _ _ {E} rho T b₀ b₁ := Outage L K rho T b₀ b₁ ∧ NoFaultyQuorum (W (pubOf E)) rho
+  healthy {_} _ _ {E} rho g := HealthyService K rho g ∧ FaultsBelow K (W (pubOf E)) rho
+  sleepy {_} _ _ {E} rho := Sleepy K rho ∧ NoFaultyQuorum (W (pubOf E)) rho
+  outage {_} _ _ {E} rho T b₀ b₁ := Outage K rho T b₀ b₁ ∧ NoFaultyQuorum (W (pubOf E)) rho
 
 section Run
 variable {O : OutputSchema} {F : ProtocolFamily O} {V : Type} [Fintype V] [DecidableEq V]
@@ -154,7 +157,7 @@ def RequestsRead : Prop :=
 structure RequestsRun : Prop where
   /-- Every request submitted to an honest awake node is finalized by every ready node by the
   deadline of the final output. -/
-  finalized : ∀ i gst, (regimes L K W).healthy rho gst →
+  finalized : ∀ i gst, (regimes K W).healthy rho gst →
     LedOn L K rho .final i (readyFrom K rho gst) rho.horizon →
     ∀ x t t', rho.point.SubmittedToSome x t →
       (Valset.Request.decode (Fintype.card V) x).isSome →
@@ -164,7 +167,7 @@ structure RequestsRun : Prop where
   /-- Every finalized request takes effect: `D i` delays and a catch-up after an honest node has
   finalized some requests, or after the heal point, every set that decides a next step of a ready
   node applies them all, in order and before any other. There is a next step, and it has a set. -/
-  effective : ∀ i gst, (regimes L K W).healthy rho gst →
+  effective : ∀ i gst, (regimes K W).healthy rho gst →
     LedOn L K rho .final i (readyFrom K rho gst) rho.horizon →
     ∀ u k v j, HonestCut rho u k → j ≤ rho.events.length →
       rho.point.Ready (delays rho K.params.catchUp) v (rho.cutTime j) →
@@ -190,14 +193,14 @@ def AlwaysCorrect (W : ∀ pub, SetView F pub) (txs : ∀ pub, (F pub).Object �
 /-- **Correct when sleepy**, or cryptography failed. -/
 def SleepyCorrect (L : Leaders F) (K : Advert) (W : ∀ pub, SetView F pub) : Prop :=
   ∀ (V : Type) [Fintype V] [DecidableEq V] (E : Env V) (rho : Run F E), rho.StructuralValid →
-    SleepyRun L K rho ((regimes L K W).sleepy rho) ((regimes L K W).outage rho) ∨
+    SleepyRun L K rho ((regimes K W).sleepy rho) ((regimes K W).outage rho) ∨
       rho.Forgery ∨ rho.HashCollision
 
 /-- **Correct when healthy**, with requests in effect after `D` delays, or cryptography failed. -/
 def HealthyCorrect (L : Leaders F) (K : Advert) (W : ∀ pub, SetView F pub) (D : K.Idx → Nat) :
     Prop :=
   ∀ (V : Type) [Fintype V] [DecidableEq V] (E : Env V) (rho : Run F E), rho.StructuralValid →
-    HealthyRun L K rho ((regimes L K W).healthy rho) ∧ RequestsRun L K W D rho ∨
+    HealthyRun L K rho ((regimes K W).healthy rho) ∧ RequestsRun L K W D rho ∨
       rho.Forgery ∨ rho.HashCollision
 
 end Correct
@@ -216,7 +219,7 @@ finalized after the requests `pre`, and at some cut past its deadline all sets t
 step of a ready node apply `pre`, then `x`, and give its owner the weight that these requests
 give. -/
 def TakesEffect (rho : Run F E) (P : Valset.RequestKind → Prop) : Prop :=
-  ∃ i gst u k v j pre x post o, (regimes L K W).healthy rho gst ∧
+  ∃ i gst u k v j pre x post o, (regimes K W).healthy rho gst ∧
     LedOn L K rho .final i (readyFrom K rho gst) rho.horizon ∧ HonestCut rho u k ∧
     (W (pubOf E)).requests (stateAt rho u k) = pre ++ x :: post ∧
     Valset.Request.decode (Fintype.card V) x = some o ∧ P o.kind ∧
@@ -245,11 +248,11 @@ structure ChangesOccur (V : Type) [Fintype V] [DecidableEq V] : Prop where
     TakesEffect L K W D rho fun k => ∃ a, 0 < a ∧ k = .deposit a
   exit : ∃ (E : Env V) (rho : Run F E), Clean rho ∧ TakesEffect L K W D rho (· = .exit)
   sleepy : ∃ (E : Env V) (rho : Run F E), Clean rho ∧
-    (regimes L K W).sleepy rho ∧ ChangedSetsUsed W rho rho.horizon
+    (regimes K W).sleepy rho ∧ ChangedSetsUsed W rho rho.horizon
   outage : ∃ (E : Env V) (rho : Run F E) (T b₀ b₁ : Time), Clean rho ∧
-    (regimes L K W).outage rho T b₀ b₁ ∧ ChangedSetsUsed W rho T
+    (regimes K W).outage rho T b₀ b₁ ∧ ChangedSetsUsed W rho T
   beyond : ∃ (E : Env V) (rho : Run F E) (i : K.Idx) (g : Time) (v : V) (j : Nat),
-    Clean rho ∧ (regimes L K W).healthy rho g ∧
+    Clean rho ∧ (regimes K W).healthy rho g ∧
       LedOn L K rho .final i (readyFrom K rho g) rho.horizon ∧
       (∃ s, FirstTaken (W (pubOf E)) rho v j s) ∧
       healFrom K rho .final i g ≤ rho.cutTime (j + 1) ∧

@@ -36,8 +36,8 @@ variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V} {rho : Run F E} {c :
 
 theorem healthyChanging_iff {g : Int} :
     HealthyChanging (W (pubOf E)) rho (slots L K c) (numbers K α).healthy g ↔
-      (Dynamic.regimes L K W).healthy rho g := by
-  change _ ↔ Dynamic.HealthyService L K rho g ∧ Dynamic.FaultsBelow K (W (pubOf E)) rho
+      (Dynamic.regimes K W).healthy rho g := by
+  change _ ↔ Dynamic.HealthyService K rho g ∧ Dynamic.FaultsBelow K (W (pubOf E)) rho
   unfold HealthyChanging Dynamic.HealthyService
   rw [← watched_eq]
   rfl
@@ -104,7 +104,7 @@ theorem firstTaken_upTo (hv : rho.ExecutionValid) {b : Int} {v : V} {i : Nat} {s
 
 theorem sleepyChanging_upTo (hθ : 0 ≤ K.params.θ) (rho : Run F E) (b : Int)
     (hv : rho.ExecutionValid) (_ : 0 ≤ b) (hh : b ≤ rho.horizon)
-    (h : (Dynamic.regimes L K W).sleepy rho) : (Dynamic.regimes L K W).sleepy (rho.upTo b) :=
+    (h : (Dynamic.regimes K W).sleepy rho) : (Dynamic.regimes K W).sleepy (rho.upTo b) :=
   ⟨sleepy_upTo hθ hv hh h.1, fun v i s hs => by
     obtain ⟨h1, h2⟩ := firstTaken_upTo hv hs
     rw [h2]
@@ -112,8 +112,8 @@ theorem sleepyChanging_upTo (hθ : 0 ≤ K.params.θ) (rho : Run F E) (b : Int)
 
 theorem healthyChanging_upTo (rho : Run F E) (b : Int) (g : Int)
     (hv : rho.ExecutionValid) (_ : 0 ≤ b) (hh : b ≤ rho.horizon)
-    (h : (Dynamic.regimes L K W).healthy rho g) :
-    (Dynamic.regimes L K W).healthy (rho.upTo b) g := by
+    (h : (Dynamic.regimes K W).healthy rho g) :
+    (Dynamic.regimes K W).healthy (rho.upTo b) g := by
   obtain ⟨⟨h1, h2, h3, h4⟩, h5⟩ := h
   refine ⟨⟨psync_upTo hv hh h1, fun v t a c => h2 v t a (c.trans hh), slow_upTo hv hh
     (mul_pos (by exact_mod_cast K.params.slowDelay.pos) E.ΔAC_pos) h3,
@@ -164,7 +164,7 @@ theorem requestsRun_iff {lag : K.Idx → Nat} :
     refine or_iff_not_imp_right.2 fun hb => ?_
     have hv : rho.ExecutionValid := ⟨hr, (not_or.1 hb).1⟩
     have hb' := upTo_clean hr (not_or.1 hb) hr.horizon_nonneg le_rfl
-    have whole {gst : Int} (hh : (Dynamic.regimes L K W).healthy rho gst) :
+    have whole {gst : Int} (hh : (Dynamic.regimes K W).healthy rho gst) :
         Upto (fun rho => HealthyChanging (W (pubOf E)) rho (slots L K .final)
           (numbers K α).healthy gst) rho rho.horizon :=
       ⟨hr.horizon_nonneg, le_rfl,
@@ -182,7 +182,7 @@ theorem requestsRun_iff {lag : K.Idx → Nat} :
           (Upto fun rho => HealthyChanging (W (pubOf E)) rho (slots L K .final)
             (numbers K α).healthy g) rho t) :
         b ≤ rho.horizon ∧ Dynamic.RequestsRun L K W lag (rho.upTo b) ∧
-          (Dynamic.regimes L K W).healthy (rho.upTo b) g := by
+          (Dynamic.regimes K W).healthy (rho.upTo b) g := by
       obtain ⟨⟨h1, h2, h3⟩, hb⟩ := hh
       have hr' := upTo_structural hr h1 h2
       have hv' : (rho.upTo t).ExecutionValid := ⟨hr', (not_or.1 hb).1⟩
@@ -226,9 +226,9 @@ theorem sameChanging (hθ : 0 ≤ K.params.θ) (lag : K.Idx → Nat)
         (list (pubOf E)) ↔
       ∀ rho : Run F E, rho.StructuralValid →
         AlwaysRun rho (list _) (Dynamic.WeightAccountable (W (pubOf E)) rho α) ∧
-        (SleepyRun L K rho ((Dynamic.regimes L K W).sleepy rho)
-          ((Dynamic.regimes L K W).outage rho) ∨ rho.Forgery ∨ rho.HashCollision) ∧
-        (HealthyRun L K rho ((Dynamic.regimes L K W).healthy rho) ∨ rho.Forgery ∨
+        (SleepyRun L K rho ((Dynamic.regimes K W).sleepy rho)
+          ((Dynamic.regimes K W).outage rho) ∨ rho.Forgery ∨ rho.HashCollision) ∧
+        (HealthyRun L K rho ((Dynamic.regimes K W).healthy rho) ∨ rho.Forgery ∨
           rho.HashCollision) :=
     fun V _ _ E => keeps_iff (sleepyChanging_upTo hθ) healthyChanging_upTo
       (fun _ _ _ _ hv h => ⟨outage_order h.1, outage_end hv h.1, noQuorum_upTo hv h.2⟩)

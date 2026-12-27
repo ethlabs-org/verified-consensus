@@ -307,7 +307,7 @@ theorem walk_eq (proposer atPtc : Bool) (hk : sp.slot t = k) :
     let V := AC.views sp A Φ t proposer
     let latest := if atPtc then A.headView Φ k ⊤ else V
     let a := AC.anchor sp (AC.unlock sp A Φ t latest (if atPtc then k else k - 1)) Φ t
-    (AC.walk sp A Φ t proposer atPtc).2.1 = headWalk Φ a k V (AC.splitCount sp A Φ k proposer) latest
+    (AC.walk sp A Φ t proposer atPtc).2.1 = headWalk Φ k latest (AC.splitCount sp A Φ k proposer)
       (crosses sp A Φ k a (proposer = true) (atPtc = true)) A.holds id Φ.tree.ncard
         (AC.beacon sp Φ a) a.status := by
   subst hk

@@ -29,7 +29,7 @@ theorem proposerLocks_comparable_of_sleepy {i s : Nat} {C : Beacon (Fintype.card
   have hrun := hC.run
   have hcut := (hC.reader hs).cut
   change l ∈ (proposerRead r i C).node.ac.locks at hl
-  rw [Family.locks_proposalRead r hrun.clean.1 (s := s) (by rw [hs]) hC.proposed.1] at hl
+  rw [Family.locks_proposalRead r hrun.clean.1 (s := s) (by rw [hs])] at hl
   obtain ⟨c, hc, hlc⟩ := hrun.live_lock_from hcut (t := 4 * r.1.ΔAC * C.slot)
     (Start.past_iff.mpr (.inr (slotStart_le (Nat.succ_le_of_lt hC.after)))) hl (by
       rw [hs, Family.slot_slotStart, ← hs]

@@ -97,8 +97,8 @@ theorem proposer_head (M : Moment sp name slot who A Φ t l S D place (m + 1) m 
       (TodayEpbs.guide slot name (ready r P) v l.cross l.stop m S).IsEnd (insert l.root locks) Y ↔
         Y = H := by
   subst hD
-  have e : (AC.walk sp A Φ t true).2.1 = headWalk Φ (node name X) (m + 1)
-      (AC.views sp A Φ t true) (AC.splitCount sp A Φ (m + 1) true) (AC.views sp A Φ t true)
+  have e : (AC.walk sp A Φ t true).2.1 = headWalk Φ (m + 1)
+      (AC.views sp A Φ t true) (AC.splitCount sp A Φ (m + 1) true)
       (crosses sp A Φ (m + 1) (node name X) (true = true) (false = true)) A.holds id Φ.tree.ncard
         (AC.beacon sp Φ (node name X)) (node name X).status := by
     rw [M.start]
@@ -116,7 +116,7 @@ theorem proposer_head (M : Moment sp name slot who A Φ t l S D place (m + 1) m 
   obtain ⟨hB, eB⟩ := M.beacon_start
   obtain ⟨Z, -, h1, h2, h3⟩ := w.walk M.votes (m := m) rfl (strict := True)
     (c := (settling slot name (m + 1) (Settles slot name (ready r P) v m S) l.cross l.stop m S).counts)
-    (fun E => ⟨.inl, fun h => h.elim id fun h => absurd trivial h.1⟩) (node name X) _ _ X _ hB eB (Set.ncard_le_ncard (fun _ h => h.1) M.sees.ok.finite)
+    (fun E => ⟨.inl, fun h => h.elim id fun h => absurd trivial h.1⟩) _ X _ hB eB (Set.ncard_le_ncard (fun _ h => h.1) M.sees.ok.finite)
   rw [M.goes_free (.inl rfl)] at h1 h2
   rcases h3 with ⟨h3, -⟩ | ⟨-, -, E, hE, -, h3, -⟩
   · exact ⟨Z, (e.trans h3).symm, fun Y => end_iff M.highest h1 h2 Y⟩
@@ -138,8 +138,8 @@ theorem member_head (r : Run V (Place onPayload)) (P : Mail V B)
       Finds slot name Ψ r P locksOf v k Y ↔ Y = H := by
   classical
   subst hD
-  have e : (AC.walk sp A Φ t false true).2.1 = headWalk Φ (node name X) k
-      (AC.views sp A Φ t false) (AC.splitCount sp A Φ k false) (A.headView Φ k ⊤)
+  have e : (AC.walk sp A Φ t false true).2.1 = headWalk Φ k
+      (A.headView Φ k ⊤) (AC.splitCount sp A Φ k false)
       (crosses sp A Φ k (node name X) (false = true) (true = true)) A.holds id Φ.tree.ncard
         (AC.beacon sp Φ (node name X)) (node name X).status := by
     rw [M.start]
@@ -180,7 +180,7 @@ theorem member_head (r : Run V (Place onPayload)) (P : Mail V B)
   obtain ⟨Z, -, h1, h2, h3⟩ := w.walk M.votes (m := k) rfl (strict := False)
     (c := fun E => (settling slot name k (Weighs slot name r P v k (r.look v k 2 (4 * k + 2)))
       (Ψ v (4 * k + 2)).cross (Ψ v (4 * k + 2)).stop k (r.look v k 2 (4 * k + 2))).counts E ∨ slot E.block = k ∧ E.payload = .open)
-    (fun E => or_congr Iff.rfl (and_iff_right not_false).symm) (node name X) (AC.views sp A Φ t false) _ X _ hB eB
+    (fun E => or_congr Iff.rfl (and_iff_right not_false).symm) _ X _ hB eB
       (Set.ncard_le_ncard (fun _ h => h.1) M.sees.ok.finite)
   rw [M.goes_free (.inr rfl)] at h1 h2
   rcases h3 with ⟨h3, -⟩ | ⟨h3, -⟩

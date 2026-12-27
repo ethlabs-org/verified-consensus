@@ -48,36 +48,36 @@ theorem _root_.Consensus.Goldilocks.Compose.Growing.CommitteeFacts.truncH
 
 /-- The shared Goldilocks run interface, starting each node with its committee permission. -/
 noncomputable def goldilocksRunInterface (sp : ACParams)
-    (sign : Fin sp.n → Time → Bool := fun _ _ => true) (G : Nat := 0) :
+    (sign : Fin sp.n → Time → Bool := fun _ _ => true) :
     ACRun (goldilocksNode sp) (fun v => v.val) where
   Run cm proposer dg H tr := Growing.GoldilocksRun proposer dg H tr
     (AC.committeeStart sp.genesisRoot (dictOfTime sp cm)) ∧
     0 < sp.committeeSize ∧
     (∀ s, ((dictOfTime sp cm).committee s).ncard = sp.committeeSize) ∧
     (Compose.NoCollRun dg tr → Compose.Growing.CommitteeFacts tr H (dictOfTime sp cm)) ∧
-    tr.SignCalendarAt proposer dg H sign ∧ SignGapAt sp.toParams sign G 0
+    tr.SignCalendarAt proposer dg H sign
   start cm := AC.committeeStart sp.genesisRoot (dictOfTime sp cm)
   run_local h := h.1.toLocalRun
   run_requirements h y := Compose.requirements_from sp (h.1.vstart y)
   run_root h := h.1.genesis_root_ok
   run_truncH h b := ⟨goldilocksRun_truncH h.1 b, h.2.1, h.2.2.1,
     (fun hnc => (h.2.2.2.1 hnc).truncH b),
-    (fun y j t x fgDue hy hg => h.2.2.2.2.1 y j t x fgDue hy.1 hg), h.2.2.2.2.2⟩
+    fun y j t x fgDue hy hg => h.2.2.2.2 y j t x fgDue hy.1 hg⟩
 
 /-- The run projection uses the committee-indexed initial AC states. -/
 theorem goldilocksRunInterface_run_iff (cm : Time → Finset (Fin sp.n))
-    {sign : Fin sp.n → Time → Bool} {G : Nat} :
-    (goldilocksRunInterface sp sign G).Run cm proposer dg H tr ↔
+    {sign : Fin sp.n → Time → Bool} :
+    (goldilocksRunInterface sp sign).Run cm proposer dg H tr ↔
       Growing.GoldilocksRun proposer dg H tr
         (AC.committeeStart sp.genesisRoot (dictOfTime sp cm)) ∧
       0 < sp.committeeSize ∧
       (∀ s, ((dictOfTime sp cm).committee s).ncard = sp.committeeSize) ∧
       (Compose.NoCollRun dg tr → Compose.Growing.CommitteeFacts tr H (dictOfTime sp cm)) ∧
-      tr.SignCalendarAt proposer dg H sign ∧ SignGapAt sp.toParams sign G 0 := by rfl
+      tr.SignCalendarAt proposer dg H sign := by rfl
 
 /-- The shared run interface has the exact Goldilocks run and start equations. -/
-theorem goldilocksRunInterface_data {sign : Fin sp.n → Time → Bool} {G : Nat} :
-    GoldilocksRunData sp (goldilocksRunInterface sp sign G) sign G := by
+theorem goldilocksRunInterface_data {sign : Fin sp.n → Time → Bool} :
+    GoldilocksRunData sp (goldilocksRunInterface sp sign) sign := by
   exact ⟨rfl, rfl⟩
 
 end Consensus.Goldilocks.Generic

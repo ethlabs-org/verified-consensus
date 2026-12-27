@@ -262,7 +262,7 @@ theorem outage_walk_extends_of_armed_lock {sp : Goldilocks.AC.ACParams} {A : Sta
   dsimp only
   refine ha.trans ?_
   conv_lhs => rw [← he]
-  exact headWalk_extends anchorNode _ _ _ _ _ _ _ _ _ hBe.1
+  exact headWalk_extends _ _ _ _ _ _ _ _ hBe.1
 
 open Classical in
 /-- A walk above a protected node cannot retreat below it. An early emission
@@ -1174,7 +1174,7 @@ theorem head_tally_target_source (hv : (epbsSystem ep V).Valid r)
   obtain ⟨A, self, em, hem, hm, _, _⟩ := head_cast_payload_at_next_cut r hv hq hvq
   obtain ⟨C, hC, hCr⟩ :=
     tryHead_target_root A _ _ self (cast_frame_F_mem r hv hq hvq) em hem v hm
-  obtain ⟨B, hB, rfl⟩ := (tally_frame_retained r.2 hv x i hi q hq).2 hC
+  obtain ⟨B, hB, rfl⟩ := (tally_frame_retained r.2 hv x i q hq).2 hC
   refine ⟨B, hB, honestBlocks_of_cut hv ⟨hi, hx⟩ hB, hC, hCr, ?_⟩
   rcases Family.tree_first x hB with hg | ⟨k, hk, hnot, hnew⟩
   · exact Or.inl hg

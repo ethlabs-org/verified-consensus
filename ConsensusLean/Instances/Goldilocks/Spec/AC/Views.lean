@@ -135,7 +135,10 @@ def equivocators (votes : Set (Vote n)) : Set (Fin n) :=
 itself, or two distinct votes of its validator (a proof that it equivocated). A pool vote was
 either received, and then its signer is in its slot's committee (`Model.Run.accepts`), or
 admitted locally under the node's own voting permission. So a counted declaration's validator is
-a member of its slot's committee: membership is never tested on the declaration. -/
+a member of its slot's committee: membership is never tested on the declaration.
+In the second case nobody need have signed `x`. If the two votes came after the vote freeze and `x`
+is the validator's only vote in the merged view, `x` counts as an ordinary vote. This gives a faulty
+validator nothing new, since it could have signed `x`. -/
 def ShouldCountDeclaredVote (A : ACState sp.n) (x : Vote sp.n) : Prop :=
   x ∈ A.poolAt x.slot ∨ x.val ∈ equivocators {y | y ∈ A.poolAt x.slot}
 

@@ -1,5 +1,5 @@
 module
-public import ConsensusLean.Spec.Model.System
+public import ConsensusLean.Spec.Model.Evidence
 import ConsensusLean.Lemmas.Model.Objects
 
 public section

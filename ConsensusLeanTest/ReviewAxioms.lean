@@ -6,8 +6,7 @@ public meta import ConsensusLeanTest.ReviewGuard
 
 /-! # Review pins
 
-Pinned by the build, pattern of verified-consensus `scripts/ReviewAxioms.lean` (compiled instead of
-parsed):
+Pinned by the build:
 * each review statement of `ConsensusLean/Milestones/Review.lean` is *the* type of its source
   theorem: a `run_meta` (`Consensus.ReviewGuard.check`, shared with the negative fixtures) throws
   unless the statement's body is alpha-equal (`Expr` `==`) to the theorem's type with the same
@@ -33,7 +32,6 @@ open Lean Meta
 run_meta do
   let pairs := [
     (``Consensus.Review.ObligationsSufficient, ``Consensus.Shape.ShapeObligations.correct),
-    (``Consensus.Review.ObligationsSufficientOn, ``Consensus.Shape.ShapeObligationsOn.correct),
     (``Consensus.Review.RegimesRealizable, ``Consensus.Shape.regimes_realizable),
     (``Consensus.Review.LogFaithful, ``Consensus.Model.sysOf_log_faithful),
     (``Consensus.Review.HeldIffServed, ``Consensus.Model.Run.held_iff_served)]
@@ -44,9 +42,6 @@ run_meta do
 
 /-- info: 'Consensus.Review.obligationsSufficient' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Consensus.Review.obligationsSufficient
-
-/-- info: 'Consensus.Review.obligationsSufficientOn' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Consensus.Review.obligationsSufficientOn
 
 /-- info: 'Consensus.Review.regimesRealizable' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Consensus.Review.regimesRealizable
@@ -84,9 +79,6 @@ run_meta do
 
 /-- info: 'Consensus.Shape.ShapeObligations.correct' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Consensus.Shape.ShapeObligations.correct
-
-/-- info: 'Consensus.Shape.ShapeObligationsOn.correct' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Consensus.Shape.ShapeObligationsOn.correct
 
 /-- info: 'Consensus.Shape.regimes_realizable' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Consensus.Shape.regimes_realizable

@@ -20,8 +20,8 @@ What each of today's situations gives the chain, as named propositions:
 | an honest proposal that a node has | `OnParent` | the node has its block |
 
 `Sends` and `Voting` are what the nodes owe for it, and `Unforged` what signatures give. Today's
-condition on all validators (`SleepyOn`) is not used: the chain counts inside the committee only.
-`MapProof` proves all of it. -/
+condition on all validators (`SleepyIn` with all of them) is not used: the chain counts inside the
+committee only. `MapProof` proves all of it. -/
 
 namespace Consensus.Layers.Slots
 
@@ -124,7 +124,7 @@ the run ends is good. -/
 def SleepyGood : Prop :=
   ∀ θ : ℚ, 1 / 2 ≤ θ → w.back ≤ 0 → 0 ≤ w.ahead → w.Sends → w.Unforged → w.Voting →
     w.log.PSync w.point 0 →
-    w.point.CommitteeSleepyOn w.watched θ 0 w.catchUp w.ahead 0 w.point.horizon →
+    w.point.SleepyIn w.watched θ 0 w.catchUp w.ahead 0 w.point.horizon →
     ∀ s, w.time s 2 ≤ w.point.horizon → (w.committee s).Nonempty → w.Good s
 
 /-- **In a sleepy run transactions reach everybody** (`Chain.Reaches`): what users gave some node
@@ -194,7 +194,7 @@ look-back they include every member that was awake within it and does not vote. 
 def OutageMapped (k life : Nat) : Prop :=
   ∀ (θ : ℚ) (b₀ b₁ : Time), 1 / 2 ≤ θ → 0 < w.back → 0 ≤ w.ahead →
     w.Sends → w.Unforged → w.Voting → w.log.OutageNet w.point b₀ b₁ →
-    (∀ δ, 0 ≤ δ → δ ≤ w.back → w.point.CommitteeSleepyOn (fun t => w.watched (max 0 (t - δ))) θ
+    (∀ δ, 0 ≤ δ → δ ≤ w.back → w.point.SleepyIn (fun t => w.watched (max 0 (t - δ))) θ
       w.back w.catchUp w.ahead 0 w.point.horizon) →
     (∀ s, w.time s 2 ≤ w.point.horizon → (w.committee s).Nonempty) →
     ((4 * (k + life) + 2 : Nat) : Time) * w.point.env.ΔAC ≤ w.catchUp →

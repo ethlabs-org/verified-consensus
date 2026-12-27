@@ -63,7 +63,7 @@ theorem ready_reads (hc : Clean r) {v : V} {t : Time} (h0 : 0 ≤ t) (ht : t ≤
   linarith
 
 /-- **What a ready user read before an outage stays.** -/
-theorem persists_of (hc : Clean r) {T b₀ b₁ : Time} (h : Consensus.Outage (epbsLeaders ep) (epbsAdvert ep) r.2 T b₀ b₁) :
+theorem persists_of (hc : Clean r) {T b₀ b₁ : Time} (h : Consensus.Outage (epbsAdvert ep) r.2 T b₀ b₁) :
     (reads r.2).ProtectedReadyFrom (catchUp r) .confirmed .confirmed T (b₁ + 9 * r.1.ΔAC) := by
   intro v hv t ht hz w hw
   have hx := hc.exec

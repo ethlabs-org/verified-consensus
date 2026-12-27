@@ -1,5 +1,5 @@
 module
-public import ConsensusLean.Spec.Model.System
+public import ConsensusLean.Spec.Model.Evidence
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.AC.Committee
 
 /-! # Instance committee binding to the run's role selection

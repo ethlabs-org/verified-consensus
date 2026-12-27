@@ -9,8 +9,7 @@ public import ConsensusLean.Instances.Goldilocks.Spec.Node.Handlers
 
 The node supplies FG and AC transitions. The protocol supplies the wire format, signing roles
 and publication queues. The encoder shares the handler dispatch and delivery order,
-without assuming any AC message type or that the chosen polls suffice to release the emissions.
-`Ops` lists the steps of the resulting engine node. -/
+without assuming any AC message type or that the chosen polls suffice to release the emissions. -/
 
 namespace Consensus.Goldilocks.NodeAsChainShape
 
@@ -113,7 +112,8 @@ def BlockShaped : ShapeObj P.n K I B → Prop
 variable [DecidableEq I] (C : WireCodec A K I B) (D : Adapter A K I B S)
 
 open Classical in
-/-- Dispatch a single receipt. Relay a block only on new acceptance, and relay attestations. -/
+/-- Dispatch a single receipt. Relay a block only on new acceptance; `process` relays the
+attestations. -/
 noncomputable def processOne (hs : List (Header I × Nat)) (st : S) (o : ShapeObj P.n K I B) : S :=
   match canonEvent C hs o with
   | some (.block b) =>
@@ -123,7 +123,7 @@ noncomputable def processOne (hs : List (Header I × Nat)) (st : S) (o : ShapeOb
   | some (.message m) =>
       D.applyCuts st (some o) (Node.onMessage (D.self st) (D.node st) (D.now st) m)
   | some (.attestation a) =>
-      D.relayIf (D.applyCuts st none (Node.onAttestation (D.node st) a)) True o
+      D.applyCuts st none (Node.onAttestation (D.node st) a)
   | _ => st
 
 /-- Stop descending through a malformed, too early or FG-refused block. -/
@@ -156,9 +156,21 @@ end
 noncomputable def delivered (hs : List (Header I × Nat)) (st : S) (o : ShapeObj P.n K I B) :
     List (ShapeObj P.n K I B) := (visit C D hs st o).1
 
-/-- Apply the delivered objects' calls in order. -/
+open Classical in
+/-- The attestations among the processed objects `os` that are not in `before`, one copy of each.
+`before` is the pool before the delivery: an accepted block puts its attestations into the pool
+before they are visited, so against the current pool they would look old, and a node that refuses
+the block might never get them. -/
+noncomputable def newAttestations (hs : List (Header I × Nat)) (before : List (FG.Att P.n))
+    (os : List (ShapeObj P.n K I B)) : List (ShapeObj P.n K I B) :=
+  os.dedup.filter fun o => ∃ a, canonEvent C hs o = some (.attestation a) ∧ a ∉ before
+
+/-- Apply the delivered objects' calls in order, then relay the attestations that were not in the
+pool before the delivery. -/
 noncomputable def process (st : S) (o : ShapeObj P.n K I B) (hs : List (Header I × Nat)) : S :=
-  (delivered C D hs st o).foldl (processOne C D hs) st
+  let os := delivered C D hs st o
+  (newAttestations C hs (D.node st).fg.atts os).foldl (fun st o => D.relayIf st True o)
+    (os.foldl (processOne C D hs) st)
 
 open Classical in
 /-- Call the node's public tick and set the FG duty from the signing calendar. -/
@@ -217,20 +229,6 @@ noncomputable def chainTo {Payload : Type} (header : NodeBlock P Payload → Hea
         (match b.parent.bind blocks with
           | some bp => chainTo header blocks fuel bp
           | none => []) ++ [header b]
-
-/-- Shape operations with a fixed wire type and an explicit state type. -/
-structure Ops (n : Nat) (K I B O State : Type) where
-  init : Fin n → (ShapeRole K → Bool) → State
-  clock : State → Time → State
-  propose : State → Slot → State × Option (ParentRef × I × List (ShapeObj n K I B))
-  pollPropose : State → Time → State × Option (ParentRef × Nat × I × List (ShapeObj n K I B))
-  poll : State → Time → State × Option (B × List (ShapeObj n K I B))
-  pollBatch : State → Time → State × List (B × List (ShapeObj n K I B))
-  gossip : State → Time → List (Msg (Header I) B × List (ShapeObj n K I B))
-  process : State → ShapeObj n K I B → List (Header I × Nat) → State
-  recordOwn : State → ShapeObj n K I B → List (Header I × Nat) → State
-  restore : Fin n → State → Time → State
-  out : O → State → Chain I
 
 end Consensus.Goldilocks.NodeAsChainShape
 

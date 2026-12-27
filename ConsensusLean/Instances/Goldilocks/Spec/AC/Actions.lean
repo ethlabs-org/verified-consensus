@@ -108,34 +108,22 @@ noncomputable def acProposal (A : ACState sp.n) (Φ : Frm sp.n FGP) (t : Time) :
     let H := getHead sp A₁ Φ t (Φ.viableTree Φ.tree) V (s - 1)
     (A, some (⟨H, getAnchor sp A₁ Φ t, Φ.tree⟩, p))
 
-/-- The candidates of `ac_to_fg`: the blocks of the full viable tree under a live fast lock of
-slot `slot(t) − 2` or later. -/
-def toFGCandidates (A : ACState sp.n) (Φ : Frm sp.n FGP) (t : Time) : Set (Blk sp.n FGP) :=
-  {B | B ∈ Φ.viableTree Φ.tree ∧
-    ∃ l ∈ liveLocks sp A.locks Φ t, l.block = B.root ∧ l.fast = true ∧ sp.slot t ≤ l.slot + 2}
-
-/-- The deep candidates of `ac_to_fg` at depth `D` under the anchor `a`: the blocks of the full
-viable tree at or below `a` (`a` itself included), other than genesis, whose stamp (the time the
-node accepted them, or its last restart) is at most `t_{slot(t) − D}`. So a lock that is not fast
-is never a fast candidate, but its block (or one below it) can be a deep candidate. A restart
-re-stamps every held block other than genesis at the restart time, so a node has no deep
-candidate for at least `D` slots after each restart; one that restarts more often than every `D`
-slots never has one. Genesis is excluded by its own conjunct, whatever its stamp (`−∞` in the
-initial state, kept by a restart, which stamps only non-genesis roots of the tree). -/
-def toFGDeepCandidates (D : Nat) (a : Blk sp.n FGP) (A : ACState sp.n) (Φ : Frm sp.n FGP)
-    (t : Time) : Set (Blk sp.n FGP) :=
-  {B | B ∈ Φ.viableTree Φ.tree ∧ Φ.Anc B a ∧ B.root ≠ sp.genesisRoot ∧
-    A.blockStamp B.root ≤ ETime.of (sp.ts ((sp.slot t : Int) - D))}
-
 open Classical in
-/-- The block `ac_to_fg` considers: the deepest fast-lock candidate; with deep sources on
-(`deepDepth = some D`) and no fast-lock candidate, the deepest deep candidate at or below
-`getAnchor`, the highest live lock or `Φ.F` when no lock is live, including the anchor itself
-when eligible (none for at least `D` slots after a restart, see `toFGDeepCandidates`).
-With `deepDepth = none` it is the deepest fast-lock candidate. On well-formed frames one
-nonempty-full-viable-tree guard suffices for both paths: projected lock endpoints and in-frame
-ancestors of the actual anchor are then viable. The exposed candidate sets retain their
-viability predicates, including for arbitrary frames and arbitrary deep anchors. -/
+/-- The block `ac_to_fg` considers; none when the full viable tree is empty.
+
+A fast candidate is a block of the tree that is named by a live fast lock of slot `slot(t) − 2` or
+later. The result is the deepest one. With deep sources on (`deepDepth = some D`) and no fast
+candidate, it is the deepest deep candidate: a block of the tree at or below `getAnchor` (the
+highest live lock, or `Φ.F` when no lock is live; the anchor itself included), other than genesis,
+whose stamp (the time the node accepted it, or its last restart) is at most `t_{slot(t) − D}`. So a
+lock that is not fast is never a fast candidate, but its block (or one below it) can be a deep
+candidate. A restart re-stamps every held block other than genesis at the restart time, so a node
+has no deep candidate for at least `D` slots after each restart; one that restarts more often than
+every `D` slots never has one. Genesis is excluded by its own conjunct, whatever its stamp (`−∞` in
+the initial state, kept by a restart, which stamps only non-genesis roots of the tree).
+
+On well-formed frames one nonempty-full-viable-tree guard suffices for both paths: projected lock
+endpoints and in-frame ancestors of the actual anchor are then viable. -/
 noncomputable def fgSource (A : ACState sp.n) (Φ : Frm sp.n FGP) (t : Time) :
     Option (Blk sp.n FGP) :=
   if ¬ (Φ.viableTree Φ.tree).Nonempty then none

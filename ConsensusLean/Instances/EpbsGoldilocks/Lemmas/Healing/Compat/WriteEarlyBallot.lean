@@ -107,7 +107,7 @@ theorem write_early_ballot (hclean : CleanRun r) (hearly : EarlyCastSlot r)
     rw [htsE, hΔE] at hdl
     exact lt_of_le_of_lt hbtime hdl
   obtain ⟨T, hT, hTr, hTs⟩ := earlyCastSlot_iff.mp hearly _ jb qb b hqb hqba hlt
-  obtain ⟨T', hT', hT'T⟩ := (tally_frame_retained r.2 hv _ jb hjbl qb hqb).2 hT
+  obtain ⟨T', hT', hT'T⟩ := (tally_frame_retained r.2 hv _ jb qb hqb).2 hT
   have hT'r : T'.root = b.target.root := by
     have h := congrArg (fun X : Beacon (Fintype.card V) => X.root) hT'T
     exact h.trans hTr

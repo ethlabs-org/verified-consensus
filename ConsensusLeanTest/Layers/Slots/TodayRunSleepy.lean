@@ -38,45 +38,57 @@ noncomputable def ourAdvert {S : Setup} (A : ContractAssumptions S) : Advert :=
     params := { (goldilocksAdvert A).params with
       latency := fun cap X => (goldilocksAdvert A).params.latency cap X + 3 } }
 
+/-- The same for sleepy runs and outages, for which the certified numbers rest on no assumption
+about finality: every gap `X` between leaders is allowed. -/
+def ourSleepyAdvert (S : Setup) : Advert :=
+  { goldilocksSleepyAdvert S with
+    params := { (goldilocksSleepyAdvert S).params with
+      latency := fun cap X => (goldilocksSleepyAdvert S).params.latency cap X + 3 } }
+
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V} (S : Setup)
   (rho : Run (compiled (goldilocks S)) E)
 
 /-- **Users who are ready read a safe ledger in a sleepy run**, after every event, as in
 `SleepyRun.sleepySafe`. -/
-def EngineSleepySafe (on : Bool := false) : Prop := ∀ A : ContractAssumptions S, Clean S rho on →
-  Sleepy (shapeLeaders S) (goldilocksAdvert A) rho →
-    (reads rho).ReadySafe (delays rho (goldilocksAdvert A).params.catchUp) .confirmed 0
+def EngineSleepySafe (on : Bool := false) : Prop := Clean S rho on →
+  Sleepy (goldilocksSleepyAdvert S) rho →
+    (reads rho).ReadySafe (delays rho (goldilocksSleepyAdvert S).params.catchUp) .confirmed 0
 
 /-- **Transactions get in in a sleepy run**, as in `SleepyRun.sleepyLive`, with a latency of
 `4 X + 9`. -/
-def EngineSleepyLive (on : Bool := false) : Prop := ∀ (A : ContractAssumptions S) (cap : Capability)
-  (X : (goldilocksAdvert A).Idx), cap ≠ .final → Clean S rho on →
-    Sleepy (shapeLeaders S) (goldilocksAdvert A) rho →
-      LedOn (shapeLeaders S) (goldilocksAdvert A) rho cap X 0 rho.horizon →
-        (reads rho).TxLive (delays rho (goldilocksAdvert A).params.catchUp) .confirmed 0
-          (delays rho (4 * (X.1 : Nat) + 9))
+def EngineSleepyLive (on : Bool := false) : Prop := ∀ (cap : Capability) (X : ℕ+),
+  cap ≠ .final → Clean S rho on →
+    Sleepy (goldilocksSleepyAdvert S) rho →
+      LedOn (shapeLeaders S) (goldilocksSleepyAdvert S) rho cap X 0 rho.horizon →
+        (reads rho).TxLive (delays rho (goldilocksSleepyAdvert S).params.catchUp) .confirmed 0
+          (delays rho (4 * (X : Nat) + 9))
 
 /-- **What a ready user read before an outage stays**, as in `SleepyRun.persists`: every ready user
 reads it from 9 delays after the outage on. -/
-def EnginePersists (on : Bool := false) : Prop := ∀ (A : ContractAssumptions S)
-  (T b₀ b₁ : Time), Clean S rho on →
-  Outage (shapeLeaders S) (goldilocksAdvert A) rho T b₀ b₁ →
-    (reads rho).ProtectedReadyFrom (delays rho (goldilocksAdvert A).params.catchUp) .confirmed
-      .confirmed T (b₁ + delays rho (goldilocksAdvert A).params.recovery)
+def EnginePersists (on : Bool := false) : Prop := ∀ T b₀ b₁ : Time,
+  Clean S rho on →
+  Outage (goldilocksSleepyAdvert S) rho T b₀ b₁ →
+    (reads rho).ProtectedReadyFrom (delays rho (goldilocksSleepyAdvert S).params.catchUp) .confirmed
+      .confirmed T (b₁ + delays rho (goldilocksSleepyAdvert S).params.recovery)
+
+/-- **The certified guarantees of the sleepy and the outage situation**, with our latency. As in the
+certified statement they ask nothing of the setup's finality delays or its timeout. -/
+def EngineSleepyCorrect : Prop :=
+  SleepyRun (shapeLeaders S) (ourSleepyAdvert S) rho
+    (Sleepy (ourSleepyAdvert S) rho) (Outage (ourSleepyAdvert S) rho)
 
 /-- **The certified sleepy and healthy guarantees of today's available and stable output**: those of
 `SleepyRun`, and those of `HealthyRun` for all but the final ledger. The theorem `engineCorrect`
 proves this for every `Clean` run. -/
 structure EngineCorrect (A : ContractAssumptions S) : Prop where
-  sleepy : SleepyRun (shapeLeaders S) (ourAdvert A) rho
-    (Sleepy (shapeLeaders S) (ourAdvert A) rho) (Outage (shapeLeaders S) (ourAdvert A) rho)
+  sleepy : EngineSleepyCorrect S rho
   healthyLive : ∀ cap g, cap ≠ .final → schema.output cap = some g → ∀ i gst,
-    Healthy (shapeLeaders S) (ourAdvert A) rho gst →
+    Healthy (ourAdvert A) rho gst →
       LedOn (shapeLeaders S) (ourAdvert A) rho cap i (readyFrom (ourAdvert A) rho gst) rho.horizon →
         (reads rho).TxLive (delays rho (ourAdvert A).params.catchUp) g
           (healFrom (ourAdvert A) rho cap i gst) (delays rho ((ourAdvert A).params.latency cap i))
   healedSafe : ∀ cap g, cap ≠ .final → schema.output cap = some g → ∀ i gst,
-    Healthy (shapeLeaders S) (ourAdvert A) rho gst →
+    Healthy (ourAdvert A) rho gst →
       LedOn (shapeLeaders S) (ourAdvert A) rho cap i (readyFrom (ourAdvert A) rho gst)
         (healFrom (ourAdvert A) rho cap i gst) →
         (reads rho).ReadySafe (delays rho (ourAdvert A).params.catchUp) g

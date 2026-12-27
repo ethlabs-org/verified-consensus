@@ -75,9 +75,9 @@ structure Protocol (pub : Public) (Out : Type) : Type 1 where
   admissible set of keys. -/
   selSpec : Role → SelSpec pub.n
   role : Duty → Role
-  /-- The signing population whose participation is observed at time `t`.
-  `none` observes the whole population; `some r` observes the actual selection
-  of role `r`. This public query cannot inspect state, faults or awake profiles. -/
+  /-- The role whose holders the regimes watch at time `t`, besides all validators (`none`: only all
+  validators). The engine does not read it: it is part of the assumptions, and a public query that
+  cannot inspect state, faults or who is awake. -/
   participationRole : Time → Option Role := fun _ => none
   /-- The duties due at a time, in the order the engine runs them (one after
   the other, each from the state the previous one left). -/

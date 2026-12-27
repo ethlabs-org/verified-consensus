@@ -3,13 +3,14 @@ public import ConsensusLeanTest.Outage.Rival.Run
 public import ConsensusLean.Instances.Goldilocks.Milestones.TableRule.Statement
 public import ConsensusLean.Instances.Goldilocks.TableRule.Host
 public import ConsensusLean.Instances.Goldilocks.Statements.Correct
-import all ConsensusLeanTest.Outage.Goldilocks
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.LeaderFacts
 import ConsensusLeanTest.Outage.Rival.Accept
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Endpoint.ReadSource
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.State
 import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.ContractDefs
 import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.GoldilocksLink
-import ConsensusLean.Instances.Goldilocks.Proofs.Growing.Obligations.Main
+import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.SleepyNumbers
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.SleepyRows
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Problem.Facts.Regimes
 import ConsensusLean.Lemmas.Tactic.Linarith
@@ -117,11 +118,12 @@ private theorem compiled_rival [S.Stock] (A : ContractAssumptions S) (h5 : Finty
   have hroom : (goldilocksAdvert A).params.Room (Fintype.card V) :=
     (Obligations.meetsObligations_optimalFaultTolerance S A).room_iff _ |>.2 (by omega)
   have lead : ∀ E : Env V, CanLead (shapeLeaders S) (pubOf E) := fun E =>
-    exists_lead_selection (goldilocks S) (shapeLeaders_observes S)
+    exists_lead_selection (goldilocks S)
       (fun pub s => congrFun (congrFun (shapeLeaders_role S) pub) s) E
       (Obligations.meetsObligations_progressFits S A .final ⟨1, A.deepAdmits_one⟩ (pubOf E)) hn
   exact exists_rivalOutage (compiled_rivalFacts h5 hn) (Obligations.meetsObligations_admissible S A)
-    hroom (by omega) correct (compiled_leadersSend A) lead rfl rfl rfl hΔ k
+    hroom (by omega) correct (compiled_leadersSend (K := goldilocksAdvert A)
+    (Obligations.sleepyNumbers S A)) lead rfl rfl rfl hΔ k
 
 /-- **In a Goldilocks outage an honest node holds a block of the faulty leader that conflicts with
 the block of a stable transaction, and every ready node still reads the transaction after
@@ -140,7 +142,7 @@ theorem goldilocks_rivalOutage (S : Setup) (hq : ∀ gp, S.quorum gp = .stock gp
       RivalOutage L (goldilocksAdvert A) (N (pubOf E) hn) (fun X x => x ∈ decodeTxs X.input) Δ rho
         T b₀ b₁ w f x)
     (fun correct => compiled_rival A h5 hn correct hΔ k)
-    ((Growing.goldilocks_correct.2 S hq).2 A).2.1
+    (Obligations.Growing.goldilocks_sleepyCorrect S (Obligations.sleepyNumbers S A))
 
 end Consensus.Goldilocks
 end

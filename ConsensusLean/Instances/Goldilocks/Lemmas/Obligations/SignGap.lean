@@ -27,13 +27,15 @@ open Consensus.Model (Public)
 theorem _root_.Consensus.Goldilocks.ContractAssumptions.finalSlots_eq {S : Setup}
     (A : ContractAssumptions S) :
     A.finalSlots = releaseFinalSlots A.fgSlots A.releaseGap A.signGap := by
-  rw [ContractAssumptions.finalSlots, A.fgDelay_val, releaseFinalSlots_eq]
+  have := A.two_le_fgSlots
+  rw [ContractAssumptions.finalSlots, finalSlotsOf, releaseFinalSlots_eq]
+  omega
 
 /-- The timeout of the assumption set, `3·c′ ≤ δ_t`. -/
 theorem _root_.Consensus.Goldilocks.ContractAssumptions.timeout_releaseFinalSlots {S : Setup}
     (A : ContractAssumptions S) :
     3 * releaseFinalSlots A.fgSlots A.releaseGap A.signGap ≤ S.δt := by
-  rw [releaseFinalSlots_eq]
+  rw [← A.finalSlots_eq]
   exact A.timeout
 
 /-- The timeout pays the FG delay, the release wait and the signing wait:

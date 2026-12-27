@@ -56,7 +56,7 @@ theorem root_newest (hc : Clean r) (ho : (honest r).Nonempty) (few : 3 * {v | (r
 
 omit [Ordered r] in
 /-- **Everybody honest is awake** after GST. -/
-theorem all_up (c W η : Time) {gst : Time} (h : Healthy (epbsLeaders ep) (epbsAdvert ep) r.2 gst) {s d : Nat} (hg : max gst 0 ≤ time r (4 * s)) (hz : time r (4 * s + d) ≤ r.2.horizon) : honest r ⊆ (run r c W η).up s d := by
+theorem all_up (c W η : Time) {gst : Time} (h : Healthy (epbsAdvert ep) r.2 gst) {s d : Nat} (hg : max gst 0 ≤ time r (4 * s)) (hz : time r (4 * s + d) ≤ r.2.horizon) : honest r ⊆ (run r c W η).up s d := by
   intro u hu
   have ho : ∀ {τ}, τ ≤ r.2.horizon → r.2.point.HonestAt u τ := fun hτ hf => hu (r.2.faultyAt_mono hτ hf)
   refine .inl ⟨⟨ho hz, fun τ a b => ?_⟩, hz⟩
@@ -65,7 +65,7 @@ theorem all_up (c W η : Time) {gst : Time} (h : Healthy (epbsLeaders ep) (epbsA
 
 omit [Ordered r] in
 /-- **Everybody honest looks for a block to sign for at every full delay** after GST. -/
-theorem turns (hc : Clean r) {gst : Time} (h : Healthy (epbsLeaders ep) (epbsAdvert ep) r.2 gst) {u : V} (hu : u ∈ honest r) {t : Nat} (hg : max gst 0 ≤ time r t) (hz : time r t ≤ r.2.horizon) : (votes r).turn u t := by
+theorem turns (hc : Clean r) {gst : Time} (h : Healthy (epbsAdvert ep) r.2 gst) {u : V} (hu : u ∈ honest r) {t : Nat} (hg : max gst 0 ≤ time r t) (hz : time r t ≤ r.2.horizon) : (votes r).turn u t := by
   have hx : r.2.ExecutionValid := hc.exec
   have ho : r.2.point.HonestAt u (time r t) := fun hf => hu (r.2.faultyAt_mono hz hf)
   obtain ⟨k, hk⟩ := List.mem_iff_getElem?.1 (hx.tick_total u _ (time_nonneg t) hz ho (h.2.1.2 u _ hg hz ho))

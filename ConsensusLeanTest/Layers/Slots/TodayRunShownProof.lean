@@ -372,7 +372,7 @@ theorem brings_healed [Ordered S rho hn] {on : Bool} {A : ContractAssumptions S}
     Brings S rho hn (delays rho (goldilocksAdvert A).params.catchUp) W 0 a (X.1 : Nat) z
       on := by
   have h0 := h.ready.trans (time_le (E := E) (Nat.mul_le_mul_left 4 H.start))
-  refine brings H.clean H.valid h.healthy.1 ?_ hled h0 hz
+  refine brings (X := X.1) H.clean H.valid h.healthy.1 ?_ hled h0 hz
   have h1 : max gst 0 + ((19 : Nat) : Time) * E.ΔAC + 1 ≤ _ := h0
   have := Int.mul_nonneg (Int.natCast_nonneg 19) E.ΔAC_pos.le
   linarith [le_max_left gst 0]

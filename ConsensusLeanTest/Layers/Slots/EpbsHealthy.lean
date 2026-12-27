@@ -12,7 +12,8 @@ and with the numbers of the certified statement, but for two things:
 
 * `Clean` leaves out runs in which a forged signature or a hash collision occurs, as the certified
   statement does. It also leaves out committees of a single member.
-* Transactions take up to `4 X + 10` delays from their submission, and there up to `4 X + 7`.
+* Transactions take up to `4 X + 10` delays from their submission or from the heal point, whichever
+  is later, and there up to `4 X + 7`.
 
 The timeout is at least three times the number of FG slots, as in the certified statement. Nothing
 is asked of payloads: both hold even if every payload is withheld.
@@ -32,8 +33,8 @@ variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] [Nonempty V]
 /-! ## The link -/
 
 /-- **After each event today's nodes are as the level says**, whatever the network does. There are
-moments, one for each number of events, and heads, that fit the level. They ask the same readers at
-the same steps as the engine's display, and show them the same.
+moments, one for each number of events, and heads, that fit the level. They ask the same readers in
+the same slots as the engine's display, and show them the same.
 
 The last clause is about readers only. When two nodes act at the same time, their events come one
 after the other. In between, the second still shows what it showed before, and nobody asks it. -/
@@ -54,7 +55,7 @@ def AsksRead : Prop := ∀ [Ordered r] (c W η : Time), Clean r → 4 * r.1.ΔAC
 about reads after every event. -/
 def EngineHealedSafe : Prop := ∀ (cap : Capability) (X : (epbsAdvert ep).Idx) (gst : Time),
   cap ≠ .final → Clean r → 3 * ep.fgSlots ≤ ep.timeout →
-    Healthy (epbsLeaders ep) (epbsAdvert ep) r.2 gst →
+    Healthy (epbsAdvert ep) r.2 gst →
       LedOn (epbsLeaders ep) (epbsAdvert ep) r.2 cap X (readyFrom (epbsAdvert ep) r.2 gst)
         (healFrom (epbsAdvert ep) r.2 cap X gst) →
         (reads r.2).ReadySafe (delays r.2 (epbsAdvert ep).params.catchUp) .confirmed
@@ -65,7 +66,7 @@ def EngineHealedSafe : Prop := ∀ (cap : Capability) (X : (epbsAdvert ep).Idx) 
 instead of `4 X + 6`. In both statements the delay in which a transaction spreads comes on top. -/
 def EngineHealthyLive : Prop := ∀ (cap : Capability) (X : (epbsAdvert ep).Idx) (gst : Time),
   cap ≠ .final → Clean r → 3 * ep.fgSlots ≤ ep.timeout →
-    Healthy (epbsLeaders ep) (epbsAdvert ep) r.2 gst →
+    Healthy (epbsAdvert ep) r.2 gst →
       LedOn (epbsLeaders ep) (epbsAdvert ep) r.2 cap X (readyFrom (epbsAdvert ep) r.2 gst)
         r.2.horizon →
         (reads r.2).TxLive (delays r.2 (epbsAdvert ep).params.catchUp) .confirmed

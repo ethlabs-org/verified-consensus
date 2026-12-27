@@ -78,7 +78,7 @@ theorem outage_inputs_of_local {sign : Fin sp.n → Time → Bool} {G : Nat}
       (∀ x k, tr.IsCall x k → tr.time k ≤ p.horizon) ∧
       SleepyServiceBefore tr H sp.Δ b₀ := by
   rw [hC.healing.1.1] at hrun
-  obtain ⟨hrun, -, -, hfacts, -, -⟩ := hrun
+  obtain ⟨hrun, -, -, hfacts, -⟩ := hrun
   refine ⟨⟨_, hrun⟩, hfacts hnc, ?_, ?_⟩
   · intro x k hk
     obtain ⟨ℓ, _, hl⟩ := hk

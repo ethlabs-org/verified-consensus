@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Milestones.System
 public import ConsensusLean.Spec.Problem.Basic
 import ConsensusLean.Lemmas.Tactic.Linarith
 

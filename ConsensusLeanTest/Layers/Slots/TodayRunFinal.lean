@@ -28,7 +28,7 @@ variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V} (S : Setup)
 statements the delay in which a transaction spreads comes on top. -/
 def EngineFinalLive (on : Bool := false) : Prop := ∀ (A : ContractAssumptions S)
   (X : (goldilocksAdvert A).Idx) (gst : Time), Clean S rho on →
-    Healthy (shapeLeaders S) (goldilocksAdvert A) rho gst →
+    Healthy (goldilocksAdvert A) rho gst →
     LedOn (shapeLeaders S) (goldilocksAdvert A) rho .final X
       (readyFrom (goldilocksAdvert A) rho gst) rho.horizon →
       (reads rho).TxLive (delays rho (goldilocksAdvert A).params.catchUp) .finalized
@@ -39,10 +39,9 @@ def EngineFinalLive (on : Bool := false) : Prop := ∀ (A : ContractAssumptions 
 ledgers, with our latency. Every `Clean` run has them (`engineComplete`). Nothing of `AlwaysRun` is
 claimed. -/
 structure EngineComplete (A : ContractAssumptions S) : Prop where
-  sleepy : SleepyRun (shapeLeaders S) (ourAdvert A) rho
-    (Sleepy (shapeLeaders S) (ourAdvert A) rho) (Outage (shapeLeaders S) (ourAdvert A) rho)
+  sleepy : EngineSleepyCorrect S rho
   healthy : HealthyRun (shapeLeaders S) (ourAdvert A) rho
-    (Healthy (shapeLeaders S) (ourAdvert A) rho)
+    (Healthy (ourAdvert A) rho)
 
 end Consensus.Layers.Slots.TodayRun
 end

@@ -5,6 +5,14 @@ public import ConsensusLean.Instances.Goldilocks.Spec.Node.State
 
 @[expose] public section
 
+/-! # The ePBS available chain
+
+The parameters, the state of a node and its actions: receive a vote, bid or envelope, vote for the
+head, vote as a payload committee member, confirm, write and unlock locks, propose, and read the
+confirmed tip. `epbsAC` packs them as the available chain of the Goldilocks node, which supplies the
+finality gadget. `Message` and the times of the actions (`tick`) are here. `Family` has the roles,
+the wire objects, the duties and the release of payloads. -/
+
 namespace Consensus.EpbsGoldilocks
 
 /-- Parameters independent of the run's public delay, population and external selections. -/
@@ -216,6 +224,17 @@ noncomputable def recordedPtc (s : Nat) (proposer : Bool) (a H : Node) : Option 
   else none
 
 open Classical in
+/-- The head walk of a voter, of a proposer (`proposer`) or of a payload committee member (`atPtc`).
+It counts the votes `latest`: a voter's merged view, or a proposer's whole pool, of the previous
+slot, or a committee member's pool of the current slot. It first unlocks against these votes, then
+walks from the anchor of the remaining locks.
+
+Let `S` be the blocks that a voter received before the freeze or that a proposal of the slot
+extends. If some block of `S` is viable, the voter walks only through `S`, and enters FULL only if
+it received the payload before the freeze or such a proposal builds on it. Whether or not one is
+viable, it enters FULL of a block of the previous slot only if `freshFullReady` holds or it cannot
+enter EMPTY there. `start` keeps the status of an anchor outside `S`. The result is the state with
+the new locks, the head, and the head as the duty reads it. -/
 noncomputable def walk (proposer : Bool) (atPtc := false) :=
   let V := views sp A Φ t proposer
   let s := sp.slot t
@@ -233,7 +252,7 @@ noncomputable def walk (proposer : Bool) (atPtc := false) :=
     beacon sp Φ a ∉ Φ.viableTree S ∧ domain sp A Φ Φ.tree x
   let inDomain := fun x => (frozen x ∨ start x) ∧ (proposer ∨ atPtc ∨
     freshFullReady sp A Φ s x ∨ (frozen x ∧ x.status = .full ∧ ¬ domain sp A Φ S ⟨x.root,.empty⟩))
-  let H := headWalk Φ a s V (splitCount sp A Φ s proposer) latest inDomain A.holds id Φ.tree.ncard
+  let H := headWalk Φ s latest (splitCount sp A Φ s proposer) inDomain A.holds id Φ.tree.ncard
     (beacon sp Φ a) a.status
   let q : Tally sp.n := ⟨if proposer then .proposer else .voter,Φ,t,s-1,V,
     recordedPtc sp A Φ s proposer a H,none,
@@ -363,10 +382,9 @@ noncomputable def proposal :=
 current HEAD batch at the support cutoff. No eligible status leaves PENDING. -/
 noncomputable def outputHead : Node :=
   let s := sp.slot t
-  let V := views sp A Φ t false
   let latest := if sp.ts s + 2 * sp.Δ ≤ t then A.headView Φ s ⊤ else views sp A Φ t true
   let a := anchor sp A Φ t
-  headWalk Φ a s V (splitCount sp A Φ s false) latest (domain sp A Φ Φ.tree) A.holds id Φ.tree.ncard
+  headWalk Φ s latest (splitCount sp A Φ s false) (domain sp A Φ Φ.tree) A.holds id Φ.tree.ncard
     (beacon sp Φ a) a.status
 
 noncomputable def refinedTip : Node :=
@@ -393,7 +411,6 @@ noncomputable def epbsAC (sp : Goldilocks.AC.ACParams) : Goldilocks.NodeAC sp.to
   let h : Header sp.n := ⟨none,⟨0,key,0,0⟩,⟨∅,∅⟩,[]⟩
   { State := State sp.n, Msg := Message sp.n, Payload := Header sp.n
     validPayload := fun B => B.slot = B.acPayload.bid.slot ∧ B.acPayload.paymentEvidence = []
-    validMsg := fun _ => True
     holdsMsg := fun A m => match m with
       | .head v => ∃ t, (v,t) ∈ A.heads
       | .ptc v => ∃ t, (v,t) ∈ A.ptc

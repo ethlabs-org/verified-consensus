@@ -25,10 +25,9 @@ of the validator at every time `t ≥ 0`, the initial node state throughout):
   clamp `awake_in_horizon` and the tick laws together;
 * (a) `periodicRun_healthy`: `Healthy(0)` holds on it, so that regime premise of
   `Spec/Run/GenericPremises` is satisfiable by a `Node.LocalRun` (it forces an infinite run,
-  through `awake_in_horizon`; `Sleepy` is met on the one-validator tick run,
-  `Goldilocks/Persist/Premises`' `tickRun_sleepy`). The witness is over an AC that never proposes,
+  through `awake_in_horizon`). The witness is over an AC that never proposes,
   not over `GoldilocksRun`: a `Sleepy` or `Healthy` run of the AC itself would carry its
-  proposals and votes, a larger witness left to the Healing/Regimes milestone. -/
+  proposals and votes, and no test has one. -/
 
 namespace Consensus.Goldilocks.Compose.Test
 

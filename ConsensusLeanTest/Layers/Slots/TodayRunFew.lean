@@ -50,7 +50,7 @@ private theorem watched_same {s : Nat} {t : Time} (h1 : (today S rho c W η).tim
 /-- **Fewer than half of a committee vote without being voters**, as far as this reaches anybody. -/
 theorem few_reached (hc : Clean S rho true) (hW : 4 * E.ΔAC ≤ W)
     (hη : η ≤ 0 ∨ 2 * E.ΔAC ≤ η)
-    (hcomm : rho.point.CommitteeSleepyOn (Today.watched S rho) (1 / 2) η c W 0 rho.horizon)
+    (hcomm : rho.point.SleepyIn (Today.watched S rho) (1 / 2) η c W 0 rho.horizon)
     (hK : ∀ s, 0 < ((today S rho c W η).committee s).card) (s : Nat) :
     2 * (Optimistic.Link.reached (run S rho hn c W η true) s).ncard <
       (↑((today S rho c W η).committee s) : Set V).ncard := by

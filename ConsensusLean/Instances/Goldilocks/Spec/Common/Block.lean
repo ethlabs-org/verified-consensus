@@ -8,8 +8,7 @@ public import ConsensusLean.Init
 A block of the Goldilocks node (`specs/goldilocks/tex/shared/composition.tex`
 §"Blocks"): root, parent (named by root; genesis has none), slot, proposer, the FG payload,
 the AC payload and the input, the encoded transactions the engine writes into every header
-(`Consensus.Blocks.Header.input`): the spec folds it into the AC payload ("the AC
-fixes the encoding of its payload"), the Lean keeps it as its own field so that the engine's
+(`Consensus.Blocks.Header.input`). It is a field of its own so that the engine's
 header, hashed with its input, is a block of this type (the refinement, `docs/decisions.md`
 §"Goldilocks model choices"). No handler reads it.
 The block is parametric in both payload types (`FGP`, `ACP`), so that the AC side never names
@@ -36,8 +35,7 @@ structure Block (n : Nat) (FGP ACP : Type) where
   slot : Nat
   /-- The proposer index. -/
   proposer : Fin n
-  /-- The input: the encoded transactions (the engine's header field; part of the AC payload in
-  the spec's reading, never read by a handler). -/
+  /-- The input: the encoded transactions (the engine's header field, never read by a handler). -/
   input : Nat
   /-- The FG payload (for the node: the attestation list). -/
   fgPayload : FGP

@@ -188,10 +188,10 @@ theorem slowLock_runExtends_proposal_of_ballotCarry
         (mul_le_mul_of_nonneg_left (by exact_mod_cast Nat.sub_le l.slot 1) (by linarith))
       obtain ⟨v, jr, R, x, hjrz, hRead, hLx⟩ := slowSource_regularRead_by hv hl hm hf
       obtain ⟨-, -, hR, hReg, hRs, -⟩ := regularRead_iff.mp hRead
-      obtain ⟨hjr, -, -, -, A, hRT, -⟩ := Family.regular_event hv v hR hReg
+      obtain ⟨-, -, -, -, A, hRT, -⟩ := Family.regular_event hv v hR hReg
       have htR := (AC.regTally_iff.mp hRT).1
       have hRz : 4 * r.1.ΔAC * l.slot + 3 * r.1.ΔAC ≤ z := by
-        have ht := (tally_frame_retained r.2 hv v jr hjr R hR).1
+        have ht := (tally_frame_retained r.2 hv v jr R hR).1
         rw [hRs, ht] at htR
         change r.2.cutTime (jr + 1) = 4 * r.1.ΔAC * ((l.slot + 1 : Nat) : Int) + 2 * r.1.ΔAC at htR
         push_cast at htR

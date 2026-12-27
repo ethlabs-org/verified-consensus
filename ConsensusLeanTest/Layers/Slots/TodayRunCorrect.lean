@@ -107,20 +107,24 @@ private theorem our_latency (A : ContractAssumptions S) {cap : Capability}
   | final => exact absurd rfl h
   | _ => rfl
 
+/-- **Every clean run of today's engine keeps the certified guarantees of the sleepy and the outage
+situation**, with our latency, at every setup. -/
+theorem engineSleepyCorrect (hc : Clean S rho on) : EngineSleepyCorrect S rho where
+  sleepySafe cap g h hg hs := by
+    rw [one_output h hg]
+    exact engineSleepySafe hc hs
+  sleepyLive cap g h hg i hs hled := by
+    rw [one_output h hg]
+    exact engineSleepyLive cap i h hc hs hled
+  persists g hg T b₀ b₁ h := by
+    rw [one_output (cap := .stable) nofun hg]
+    exact enginePersists T b₀ b₁ hc h
+
 /-- **Every clean run of today's engine keeps the certified guarantees** of its available and stable
 output, with our latency and with either setting of optimistic confirmation. -/
 theorem engineCorrect (A : ContractAssumptions S) (hc : Clean S rho on) :
     EngineCorrect S rho A where
-  sleepy :=
-    { sleepySafe := fun cap g h hg hs => by
-        rw [one_output h hg]
-        exact engineSleepySafe A hc hs
-      sleepyLive := fun cap g h hg i hs hled => by
-        rw [one_output h hg, our_latency A i h]
-        exact engineSleepyLive A cap i h hc hs hled
-      persists := fun g hg T b₀ b₁ h => by
-        rw [one_output (cap := .stable) nofun hg]
-        exact enginePersists A T b₀ b₁ hc h }
+  sleepy := engineSleepyCorrect hc
   healthyLive cap g h hg i gst hh hled := by
     rw [one_output h hg, our_latency A i h]
     exact engineHealthyLive A cap i gst h hc hh hled
@@ -132,6 +136,9 @@ end Consensus.Layers.Slots.TodayRun
 
 set_option linter.style.whitespace false
 set_option linter.style.longLine false
+
+/-- info: 'Consensus.Layers.Slots.TodayRun.engineSleepyCorrect' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Consensus.Layers.Slots.TodayRun.engineSleepyCorrect
 
 /-- info: 'Consensus.Layers.Slots.TodayRun.engineCorrect' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Consensus.Layers.Slots.TodayRun.engineCorrect

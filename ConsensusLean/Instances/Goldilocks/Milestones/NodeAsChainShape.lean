@@ -6,7 +6,7 @@ public import ConsensusLean.Instances.Goldilocks.Spec.Engine.Adapter
 
 /-! # A node as a chain shape
 
-Puts the steps of an engine node (`Ops`, `Spec/Engine/Adapter`) into a `ChainShape`. -/
+`Ops` lists the steps of an engine node; this file puts them into a `ChainShape`. -/
 
 namespace Consensus.Goldilocks.NodeAsChainShape
 
@@ -14,6 +14,20 @@ open Blocks Shape
 open Model (Public Msg)
 
 variable {K I B O : Type} [DecidableEq I]
+
+/-- Shape operations with a fixed wire type and an explicit state type. -/
+structure Ops (n : Nat) (K I B O State : Type) where
+  init : Fin n → (ShapeRole K → Bool) → State
+  clock : State → Time → State
+  propose : State → Slot → State × Option (ParentRef × I × List (ShapeObj n K I B))
+  pollPropose : State → Time → State × Option (ParentRef × Nat × I × List (ShapeObj n K I B))
+  poll : State → Time → State × Option (B × List (ShapeObj n K I B))
+  pollBatch : State → Time → State × List (B × List (ShapeObj n K I B))
+  gossip : State → Time → List (Msg (Header I) B × List (ShapeObj n K I B))
+  process : State → ShapeObj n K I B → List (Header I × Nat) → State
+  recordOwn : State → ShapeObj n K I B → List (Header I × Nat) → State
+  restore : Fin n → State → Time → State
+  out : O → State → Chain I
 
 /-- Assemble a polling and slot-proposing chain shape. -/
 def shape {pub : Public} [Countable I] [DecidableEq B] (k : Skeleton pub.n)

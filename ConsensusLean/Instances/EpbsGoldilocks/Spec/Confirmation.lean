@@ -3,11 +3,19 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Spec.ForkChoice
 
 @[expose] public section
 
+/-! # ePBS confirmation
+
+Which refined node (a block, or a block with a status) the HEAD votes of one slot confirm: regularly
+the deepest one with a strict majority of the slot's voters, optimistically the deepest one with
+three quarters of the committee. `AC.regular` and `AC.optimistic` write the record and the locks.
+See `specs/epbs-goldilocks/tex/spec.tex` §Confirmation. -/
+
 namespace Consensus.EpbsGoldilocks.Confirmation
 
 variable {n : Nat}
 
-/-- Candidates in the frame. C3 excludes origin status children but not their beacon. -/
+/-- Candidates in the frame. A block of slot `s` counts only without a status: the
+votes of its own slot do not choose one. -/
 def Candidate (Φ : Frame n) (s : Nat) (x : Node) : Prop :=
   ∃ B ∈ Φ.tree, Φ.Anc Φ.F B ∧ B.root = x.root ∧ (x.status = .pending ∨ B.slot < s)
 

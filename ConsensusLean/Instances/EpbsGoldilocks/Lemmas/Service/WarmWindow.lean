@@ -165,7 +165,7 @@ private theorem proposer_anchor_run (hh : CleanRun r) {i k : Nat} {Q : Beacon (F
     rw [← htp] at hwalk
     refine hline hapR ?_
     erw [hwalk]
-    simpa only [hbr] using headWalk_extends ap _ _ _ _ dp _ _ _ ap.status hb
+    simpa only [hbr] using headWalk_extends _ _ _ dp _ _ _ ap.status hb
   · have hsrc := proposer_anchor_source hv hQ.1 hpos hcut.2
     dsimp only at hsrc
     rw [hQk] at hsrc
@@ -223,7 +223,7 @@ theorem deadline_prefix_of_frameWindow_warm_at {g : Time} {s₀ N : Nat}
     let sp := Family.params (Reads.atCut r y j)
     (∀ C D st, C ∈ q.frame.tree → D ∈ q.frame.tree → ChildBinds C D st →
       Extends q.frame aq ⟨C.root, st⟩ → Extends q.frame ⟨D.root, .pending⟩ ap →
-      chooseStatus q.frame aq (sp.slot q.time) C q.heads
+      chooseStatus q.frame (sp.slot q.time) C q.heads
         (AC.splitCount sp A q.frame (sp.slot q.time) false C) dq A.holds id = st) ∧
     (∀ C D st, C ∈ q.frame.tree → D ∈ q.frame.tree → ChildBinds C D st →
       Extends q.frame aq ⟨C.root, st⟩ → Extends q.frame ⟨D.root, .pending⟩ ap →
@@ -232,7 +232,7 @@ theorem deadline_prefix_of_frameWindow_warm_at {g : Time} {s₀ N : Nat}
         q.heads.participants.card < 2 * score D) ∧
       ∀ E ∈ q.frame.tree, ChildBinds C E st → E ≠ D → score E < score D) ∧
     (∀ C ∈ q.frame.tree, ap.root = C.root → ap.status ≠ .pending →
-      chooseStatus q.frame aq (sp.slot q.time) C q.heads
+      chooseStatus q.frame (sp.slot q.time) C q.heads
         (AC.splitCount sp A q.frame (sp.slot q.time) false C) dq A.holds id = ap.status) := by
   intro sp
   have hv := hh.clean.1
@@ -265,7 +265,7 @@ theorem deadline_prefix_of_frameWindow_warm_at {g : Time} {s₀ N : Nat}
   have hev : r.2.events[i]? =
       some (.tick (r.2.key Q.proposer) (4 * r.1.ΔAC * (k + 1 : Nat))) := hQk ▸ hQ.1.1
   have hLk := ((AC.lockSlot_iff.mp (Family.lockSlot_proposalRead (ep := ep) r hv rfl hev).1).2 L
-    ((locks_proposalRead (ep := ep) r hv rfl hev).symm ▸ hL)).1
+    ((locks_proposalRead (ep := ep) r hv rfl).symm ▸ hL)).1
   obtain ⟨S, E, hS, hE, hCount⟩ : ∃ S E : Finset (Fin (Fintype.card V)),
       (∀ x ∈ S, x ∈ q.heads.participants ∧
         (1 < (q.heads.held.filter fun a => a.signer = x).card ∨
@@ -301,7 +301,7 @@ theorem deadline_prefix_of_frameWindow_warm_at {g : Time} {s₀ N : Nat}
         hhs hy (by linarith) hCS hapq
       change L ∈ (proposalRead ep r i (r.2.key Q.proposer) (slotStart r Q.slot)).node.ac.locks
       have hStart : slotStart r Q.slot = 4 * r.1.ΔAC * (k + 1 : Nat) := by rw [hQk]; rfl
-      rwa [Family.locks_proposalRead r hv hStart hQ.1.1]
+      rwa [Family.locks_proposalRead r hv hStart]
   obtain ⟨ev, hevj, hevt⟩ := cast_event r hv hq hqh
   have hjt : r.2.cutTime (j + 1) = q.time := by simpa only [Model.Run.cutTime, hevj] using hevt
   have hLine : Extends q.frame ap ⟨Q.root, .pending⟩ :=

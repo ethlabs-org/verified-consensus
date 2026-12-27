@@ -37,6 +37,55 @@ open Consensus.Model (pubOf)
 
 variable {V : Type} [Fintype V] [DecidableEq V]
 
+/-- **The sleepy suppliers of a valid Goldilocks run**, for every setup, every contract with the
+sleepy numbers and any local supplier at its data equations. -/
+theorem goldilocks_sleepyClaimSuppliers (S : Setup) {L : Contract ProgressReq}
+    (hL : SleepyNumbers S L) {E : Env V}
+    (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
+    (hv : rho.ExecutionValid)
+    {fgHold : Time} (C : ACCorrectLocal (goldilocksNode (S.params (pubOf E) hn))
+      (fun v => v.val) fgHold) {G Rg : Nat}
+    (hdata : GoldilocksLocalData (S.params (pubOf E) hn) C (S.sign (pubOf E)) G Rg) :
+    SleepyClaimSuppliers (goldilocksRunMap S rho hn hv)
+      ((goldilocksRunMap_signer S rho hn hv).symm ▸ C) L
+      (goldilocksOutagePolicy S rho hn hv) (goldilocksStoredReadContext S rho hn hv) := by
+  have hsg := (goldilocksRunMap_signer S rho hn hv).symm
+  have hcast := fun (Q : ∀ s, ACCorrectLocal (goldilocksNode (S.params (pubOf E) hn))
+      s fgHold → Prop) (h : Q _ C) => ACCorrectLocal.cast_signer hsg C Q h
+  have hΔ : (S.params (pubOf E) hn).Δ = E.ΔAC := rfl
+  have hfields := hcast (fun _ C => C.θ = 1 / 2 ∧ C.committeeLook = 5 * E.ΔAC)
+    ⟨hdata.θ, hΔ ▸ hdata.committeeLook⟩
+  exact
+  { run :=
+      { run := fun hv' => by
+          rw [hcast (fun _ C' => C'.run.Run = C.run.Run) rfl, hdata.healing.1.1,
+            goldilocksRunMap_committee, goldilocksRunMap_proposer, goldilocksRunMap_digest,
+            goldilocksRunMap_honest, goldilocksRunMap_trace]
+          exact (goldilocksRunInterface_run_iff _).1 (goldilocksRunInterface_run_at S rho hn hv')
+        no_collision := (goldilocksRunMap_transport S rho hn hv).no_collision }
+    regime := goldilocks_regimeTransport S hL rho hn hv C hdata hsg
+    reads := goldilocksRunMap_readRepresentation S rho hn hv
+    honestReads := goldilocksRunMap_honestReadTransport S rho hn hv
+    coherent := goldilocksRunMap_coherent S rho hn hv
+    engineRead := goldilocksRunMap_engineReadPoint S rho hn hv
+    localRead := hcast (fun _ C => LocalReadPoint C) (goldilocks_localReadPoint C hdata.healing.1)
+    sleepyProposal := goldilocksRunMap_proposal_coverage S rho hn hv C hdata
+    sleepyRead := goldilocksRunMap_readSafety S rho hn hv C hdata
+    sleepyWindows := goldilocks_sleepy_window_supply S E rho hn hv L _
+      (hfields.1.trans hL.θ.symm) (by rw [hfields.1]; norm_num) (by rw [hfields.1]; norm_num)
+      (by
+        rw [hfields.2]
+        change _ = (L.params.committeeAhead : Time) * E.ΔAC
+        rw [hL.committeeAhead]; norm_num)
+    outageRead := hcast (fun _ C => OutageReadPoint C) (goldilocks_outageReadPoint C hdata)
+    progress := goldilocks_proposalProgressTransport S rho hn hv
+    sleepyWitness := goldilocks_sleepyProposalWitness S hL rho hn hv C hdata hsg
+    outage := goldilocks_outageTransport S rho hn hv L
+    recovery := goldilocks_outageRecoveryBinding S hL hn _ C hdata hsg
+    outageService := goldilocks_outageServiceSupply S L rho hn hv C hdata hsg
+    resilience := goldilocksRunMap_resilienceTipTransport S rho hn hv
+    storedRead := goldilocksRunMap_storedReadTransport S rho hn hv }
+
 /-- **The suppliers of a valid Goldilocks run**, for any quorum rule and any local supplier at its
 data equations. -/
 theorem goldilocks_localClaimSuppliers (S : Setup) (A : ContractAssumptions S) {E : Env V}
@@ -70,36 +119,16 @@ theorem goldilocks_localClaimSuppliers (S : Setup) (A : ContractAssumptions S) {
     change 13 ≤ (contract_heal S A cap idx : Nat)
     omega
   exact
-  { run :=
-      { run := fun hv' => by
-          rw [hcast (fun _ C' => C'.run.Run = C.run.Run) rfl, hdata.healing.1.1,
-            goldilocksRunMap_committee, goldilocksRunMap_proposer, goldilocksRunMap_digest,
-            goldilocksRunMap_honest, goldilocksRunMap_trace]
-          exact (goldilocksRunInterface_run_iff _).1 (goldilocksRunInterface_run_at S rho hn A hv')
-        no_collision := (goldilocksRunMap_transport S rho hn A hv).no_collision }
-    regime := goldilocks_regimeTransport S A rho hn hv C hdata hsg
+  { goldilocks_sleepyClaimSuppliers S (sleepyNumbers S A) rho hn hv C hdata with
     outputValidity := goldilocksRunMap_outputValidity S rho hn hv
-    reads := goldilocksRunMap_readRepresentation S rho hn hv
-    honestReads := goldilocksRunMap_honestReadTransport S rho hn hv
     chains := by
       rw [show (goldilocksRunMap S rho hn hv).chain =
           fun st B => blocksTo st.fg.blocks (B.slot + 1) B from
         funext₂ (goldilocksRunMap_chain S rho hn hv), goldilocksRunMap_header]
       exact goldilocks_chainRepresentation _
     honestChains := goldilocksRunMap_honestChainReads S rho hn hv
-    coherent := goldilocksRunMap_coherent S rho hn hv
-    engineRead := goldilocksRunMap_engineReadPoint S rho hn hv
-    localRead := hcast (fun _ C => LocalReadPoint C) (goldilocks_localReadPoint C hdata.healing.1)
-    sleepyProposal := goldilocksRunMap_proposal_coverage S rho hn hv C hdata
-    sleepyRead := goldilocksRunMap_readSafety S rho hn hv C hdata
-    sleepyWindows := goldilocks_sleepy_window_supply
-      S E rho hn hv (K S A) _
-      (hfields.1.trans hθK.symm) (by rw [hfields.1]; norm_num) (by rw [hfields.1]; norm_num)
-      (by rw [hfields.2.2.1]; change _ = ((5 : Nat) : Time) * E.ΔAC; norm_num)
     healthyRead := hcast (fun _ C => HealthyReadPoint C) (goldilocks_healthyReadPoint C hdata)
-    outageRead := hcast (fun _ C => OutageReadPoint C) (goldilocks_outageReadPoint C hdata)
     deadlines := goldilocks_claimDeadlineFit S A rho hn hv C hdata hsg
-    progress := goldilocks_proposalProgressTransport S rho hn hv
     proposalWitness := goldilocks_proposalWitnessRefinement S A rho hn hv C hdata hsg
     deadlinePremises := by
       rw [hdata.fgHold_eq]
@@ -109,17 +138,12 @@ theorem goldilocks_localClaimSuppliers (S : Setup) (A : ContractAssumptions S) {
       rw [hfields.2.2.2.1, hfields.2.2.2.2]
       exact goldilocks_finalWindowSupply S A rho hn hv
     finalReads := goldilocks_finalReadTransport S rho hn hv _
-    outage := goldilocks_outageTransport S rho hn hv (K S A)
-    recovery := goldilocks_outageRecoveryBinding S A hn _ C hdata hsg
-    outageService := goldilocks_outageServiceSupply S A rho hn hv C hdata hsg
-    resilience := goldilocksRunMap_resilienceTipTransport S rho hn hv
     preparation := by
       rw [hdata.fgHold_eq]
       exact goldilocks_preparation_premises_supply S rho hn hv (K S A) hgap
         (by norm_num [Params.standard]) hfgR
         (fun cap idx _ => hheal cap idx)
     resetBudget := goldilocks_resetHealBudgetSupply S A rho hn hv C hdata hsg
-    storedRead := goldilocksRunMap_storedReadTransport S rho hn hv
     healedAncestry := goldilocks_healedReadAncestry S A rho hn hv }
 
 /-- What the stock rule adds: the bounds on the number of faulty validators give the facts about the

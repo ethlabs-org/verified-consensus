@@ -27,33 +27,33 @@ open Blocks Shape
 variable (S : Setup) (A : ContractAssumptions S) (V : Type) [Fintype V] [DecidableEq V]
 
 /-- A nonfinal liveness query: a valid, collision-free run, a query time, and a ready reader at the
-deadline `query + latency·ΔAC ≤ horizon`. It names no regime: each proof takes the bounds and the
-progress that it needs as premises of its own, so one query serves the sleepy, the healthy and the
-hand-over case. -/
-structure ConfirmedQueryAt (S : Setup) (A : ContractAssumptions S) (V : Type)
+deadline `query + latency·ΔAC ≤ horizon` of the contract `L`. It names no regime: each proof takes
+the bounds and the progress that it needs as premises of its own, so one query serves the sleepy,
+the healthy and the hand-over case. -/
+structure ConfirmedQueryAt (S : Setup) (L : Contract ProgressReq) (V : Type)
     [Fintype V] [DecidableEq V] where
   run : (Sys (goldilocks S) V).Run
   hn : 1 ≤ Fintype.card V
   cap : Capability
   nonfinal : cap = .available ∨ cap = .stable
-  index : (K S A).Idx
+  index : L.Idx
   gst : Time
   query : Time
   valid : (Sys (goldilocks S) V).Valid run
   noCollision : ¬ run.2.HashCollision
-  bounded : query + ((K S A).params.latency cap index : Time) * run.1.ΔAC ≤ run.2.horizon
-  reader : ∃ v, run.2.point.Ready ((Sys (goldilocks S) V).cDur (K S A) run) v
-    (query + ((K S A).params.latency cap index : Time) * run.1.ΔAC)
+  bounded : query + (L.params.latency cap index : Time) * run.1.ΔAC ≤ run.2.horizon
+  reader : ∃ v, run.2.point.Ready ((Sys (goldilocks S) V).cDur L run) v
+    (query + (L.params.latency cap index : Time) * run.1.ΔAC)
 
 namespace ConfirmedQueryAt
-variable {S : Setup} {A : ContractAssumptions S} {V}
-abbrev params (Q : ConfirmedQueryAt S A V) := S.params (Model.pubOf Q.run.1) Q.hn
-noncomputable abbrev trace (Q : ConfirmedQueryAt S A V) := simTraceAt S Q.run.2 Q.hn
-noncomputable abbrev keys (Q : ConfirmedQueryAt S A V) := honestKeysAt S Q.run.2
-noncomputable abbrev duration (Q : ConfirmedQueryAt S A V) :=
-  (Sys (goldilocks S) V).cDur (K S A) Q.run
-noncomputable abbrev deadline (Q : ConfirmedQueryAt S A V) : Time :=
-  Q.query + ((K S A).params.latency Q.cap Q.index : Time) * Q.run.1.ΔAC
+variable {S : Setup} {L : Contract ProgressReq} {V}
+abbrev params (Q : ConfirmedQueryAt S L V) := S.params (Model.pubOf Q.run.1) Q.hn
+noncomputable abbrev trace (Q : ConfirmedQueryAt S L V) := simTraceAt S Q.run.2 Q.hn
+noncomputable abbrev keys (Q : ConfirmedQueryAt S L V) := honestKeysAt S Q.run.2
+noncomputable abbrev duration (Q : ConfirmedQueryAt S L V) :=
+  (Sys (goldilocks S) V).cDur L Q.run
+noncomputable abbrev deadline (Q : ConfirmedQueryAt S L V) : Time :=
+  Q.query + (L.params.latency Q.cap Q.index : Time) * Q.run.1.ΔAC
 end ConfirmedQueryAt
 
 /-- A final liveness query: a valid, collision-free healthy run with final progress from
@@ -113,7 +113,7 @@ end HealthyPreparationQueryAt
 
 /-- **An outage query under growing faults**: a valid collision-free run with its outage
 premise. -/
-structure OutageQueryAt (S : Setup) (A : ContractAssumptions S) (V : Type)
+structure OutageQueryAt (S : Setup) (L : Contract ProgressReq) (V : Type)
     [Fintype V] [DecidableEq V] where
   run : (Sys (goldilocks S) V).Run
   hn : 1 ≤ Fintype.card V
@@ -123,15 +123,15 @@ structure OutageQueryAt (S : Setup) (A : ContractAssumptions S) (V : Type)
   valid : (Sys (goldilocks S) V).Valid run
   noCollision : ¬ run.2.HashCollision
   outage : (Sys (goldilocks S) V).Outage
-    (shapeProgress (goldilocks S) V).toExternal (K S A) T start stop run
+    (shapeProgress (goldilocks S) V).toExternal L T start stop run
 
-variable {S A V}
+variable {V}
 
 namespace OutageQueryAt
-variable {S : Setup} {A : ContractAssumptions S}
-abbrev params (Q : OutageQueryAt S A V) := S.params (Model.pubOf Q.run.1) Q.hn
-noncomputable abbrev trace (Q : OutageQueryAt S A V) := simTraceAt S Q.run.2 Q.hn
-noncomputable abbrev keys (Q : OutageQueryAt S A V) := honestKeysAt S Q.run.2
+variable {S : Setup} {L : Contract ProgressReq}
+abbrev params (Q : OutageQueryAt S L V) := S.params (Model.pubOf Q.run.1) Q.hn
+noncomputable abbrev trace (Q : OutageQueryAt S L V) := simTraceAt S Q.run.2 Q.hn
+noncomputable abbrev keys (Q : OutageQueryAt S L V) := honestKeysAt S Q.run.2
 end OutageQueryAt
 
 end Consensus.Goldilocks.Obligations.Growing

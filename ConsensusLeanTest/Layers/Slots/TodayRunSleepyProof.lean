@@ -12,6 +12,7 @@ import ConsensusLeanTest.Layers.Slots.TodayRunGood
 import ConsensusLeanTest.Layers.Slots.TodayRunRecoveryProof
 import ConsensusLeanTest.Layers.Slots.TodayRunVote
 import ConsensusLeanTest.Layers.Slots.TodayVoting
+import ConsensusLean.Lemmas.Problem.SleepyIn
 import ConsensusLean.Lemmas.Tactic.Linarith
 
 public section
@@ -141,20 +142,22 @@ theorem someone {on : Bool} (hc : Clean S rho on) (c W η : Time) (s : Nat) :
 /-! ## Sleepy runs -/
 
 /-- **A sleepy run is sure from its start.** -/
-theorem sleepy_sure (A : ContractAssumptions S) (hc : Clean S rho)
-    (h : Sleepy (shapeLeaders S) (goldilocksAdvert A) rho) :
-    ∃ _ : Ordered S rho hn, let c := delays rho (goldilocksAdvert A).params.catchUp
+theorem sleepy_sure (hc : Clean S rho)
+    (h : Sleepy (goldilocksSleepyAdvert S) rho) :
+    ∃ _ : Ordered S rho hn, let c := delays rho (goldilocksSleepyAdvert S).params.catchUp
       Sure S rho hn c (5 * E.ΔAC) 0 0 0 ∧ Followed S rho hn c (5 * E.ΔAC) 0 0 := by
   have hΔ := E.ΔAC_pos
   obtain ⟨hs, hp, hK⟩ := h
-  obtain ⟨o, H⟩ := based (hn := hn) (c := delays rho (goldilocksAdvert A).params.catchUp)
+  have : Nonempty V := Fintype.card_pos_iff.1 hn
+  replace hp := EnvPoint.sleepyIn_univ_iff.1 hp
+  obtain ⟨o, H⟩ := based (hn := hn) (c := delays rho (goldilocksSleepyAdvert S).params.catchUp)
     (W := 5 * E.ΔAC) (η := 0) hc (by linarith) (.inl le_rfl)
-  obtain ⟨h1, h2, h3⟩ := owed (c := delays rho (goldilocksAdvert A).params.catchUp)
-    (W := 5 * E.ΔAC) (η := 0) hc (by linarith) (by linarith [catch_up (rho := rho) (A := A)])
+  obtain ⟨h1, h2, h3⟩ := owed (c := delays rho (goldilocksSleepyAdvert S).params.catchUp)
+    (W := 5 * E.ΔAC) (η := 0) hc (by linarith) (by linarith [catch_up (rho := rho)])
   rw [watched_eq] at hK
   refine ⟨o, H.sure (more_honest ?_) (fun s hz => ?_) fun s hz => ?_⟩
-  · refine few_faulty (c := delays rho (goldilocksAdvert A).params.catchUp)
-      (W := delays rho (goldilocksAdvert A).params.ahead)
+  · refine few_faulty (c := delays rho (goldilocksSleepyAdvert S).params.catchUp)
+      (W := delays rho (goldilocksSleepyAdvert S).params.ahead)
       (Int.mul_nonneg (Int.natCast_nonneg _) hΔ.le) Finset.subset_union_left
       Finset.subset_union_right (lt_of_le_of_lt (mul_le_mul_of_nonneg_left ?_ (by norm_num))
         (hp rho.horizon hc.valid.horizon_nonneg le_rfl))
@@ -168,21 +171,21 @@ theorem sleepy_sure (A : ContractAssumptions S) (hc : Clean S rho)
 
 /-- **Users who are ready read a safe ledger in a sleepy run.** -/
 theorem engineSleepySafe_off : EngineSleepySafe S rho := by
-  intro A hc h
+  intro hc h
   have safe : ∀ _ : V, (Consensus.reads rho).ReadySafe
-      (delays rho (goldilocksAdvert A).params.catchUp) .confirmed 0 := fun v => by
+      (delays rho (goldilocksSleepyAdvert S).params.catchUp) .confirmed 0 := fun v => by
     have hn : 1 ≤ Fintype.card V := Fintype.card_pos_iff.2 ⟨v⟩
-    obtain ⟨o, H, F⟩ := sleepy_sure (hn := hn) A hc h
+    obtain ⟨o, H, F⟩ := sleepy_sure (hn := hn) hc h
     exact (H.steady F le_rfl).readySafe catch_up (.inl rfl)
   exact ⟨fun u => (safe u).1 u, fun v => (safe v).2 v⟩
 
 /-- **Transactions get in in a sleepy run.** -/
 theorem engineSleepyLive_off : EngineSleepyLive S rho := by
-  intro A cap X hcap hc h hled x t t' hx ht hz v hv
+  intro cap X hcap hc h hled x t t' hx ht hz v hv
   have hn : 1 ≤ Fintype.card V := Fintype.card_pos_iff.2 ⟨v⟩
-  obtain ⟨o, H, -⟩ := sleepy_sure (hn := hn) A hc h
+  obtain ⟨o, H, -⟩ := sleepy_sure (hn := hn) hc h
   exact H.served.txLive (brings hc H.valid h.1 (time_nonneg _)
-    ((same_cap (S := S) (rho := rho) (A := A) (X := X) 0 hcap).1 _ _ hled) (time_nonneg _) le_rfl)
+    hled (time_nonneg _) le_rfl)
       catch_up (by unfold time; simp) x t t' hx ht hz v hv
 
 /-! ## An outage -/
@@ -279,7 +282,7 @@ theorem outage_slots {k : Nat} (hk : 2 ≤ k) {b₀ b₁ : Time} (h0 : time E 2 
 
 /-- **What a ready user read before an outage stays.** -/
 theorem enginePersists_off : EnginePersists S rho := by
-  intro A T b₀ b₁ hc h v hv t ht hz w hw
+  intro T b₀ b₁ hc h v hv t ht hz w hw
   have hn : 1 ≤ Fintype.card V := Fintype.card_pos_iff.2 ⟨v⟩
   have hΔ := E.ΔAC_pos
   have hk := S.two_le_k
@@ -292,7 +295,7 @@ theorem enginePersists_off : EnginePersists S rho := by
   have hTt : T ≤ t := by
     have := Int.mul_nonneg (Int.natCast_nonneg (4 * S.k + 6)) hΔ.le
     linarith
-  have h19 : 0 ≤ delays rho (goldilocksAdvert A).params.catchUp :=
+  have h19 : 0 ≤ delays rho (goldilocksSleepyAdvert S).params.catchUp :=
     Int.mul_nonneg (Int.natCast_nonneg _) hΔ.le
   have hIT : (Consensus.reads rho).endCut T ≤ rho.events.length := Nat.findGreatest_le _
   have hIt : (Consensus.reads rho).endCut t ≤ rho.events.length := Nat.findGreatest_le _
@@ -300,8 +303,8 @@ theorem enginePersists_off : EnginePersists S rho := by
     fun hf => hv.1 (rho.point.faultyAt_mono (cutTime_endCut_le S rho h0) hf)
   have hht : rho.point.HonestAt w (rho.cutTime ((Consensus.reads rho).endCut t)) :=
     fun hf => hw.1 (rho.point.faultyAt_mono (cutTime_endCut_le S rho (h0.trans hTt)) hf)
-  let η := delays rho (goldilocksAdvert A).params.η
-  let c := max (delays rho (goldilocksAdvert A).params.catchUp) (η - 1)
+  let η := delays rho (goldilocksSleepyAdvert S).params.η
+  let c := max (delays rho (goldilocksSleepyAdvert S).params.catchUp) (η - 1)
   have hη : η = ((12 * S.k + 7 : Nat) : Time) * E.ΔAC := rfl
   have hη2 : 31 * E.ΔAC ≤ η := by
     rw [hη]
@@ -315,7 +318,7 @@ theorem enginePersists_off : EnginePersists S rho := by
     exact bot_le
   rw [outputAt_end hc h0 h19 (hTt.trans hz) hv, outputAt_end hc (h0.trans hTt) h19 hz hw]
   obtain ⟨h1, h2, h3⟩ := owed (c := c) (W := 5 * E.ΔAC) (η := η) hc (by linarith)
-    ((by linarith [catch_up (rho := rho) (A := A)] : _ ≤ _).trans (le_max_left _ _))
+    ((by linarith [catch_up (rho := rho)] : _ ≤ _).trans (le_max_left _ _))
   -- the steps in which the two users ask
   obtain ⟨T₀, hT₀⟩ := exists_within (E := E) h0
   have h5 := time_lt (h4.trans_lt hT₀.2)
@@ -340,7 +343,7 @@ theorem enginePersists_off : EnginePersists S rho := by
   have reach : ∀ q ≤ T₁, time E q ≤ rho.horizon := fun q hq => ((time_le hq).trans hT₁').trans hz
   -- the outage of the network is one of the chain
   have hη0 : 0 < η := by linarith
-  have committee : ∀ δ, 0 ≤ δ → δ ≤ η → rho.point.CommitteeSleepyOn
+  have committee : ∀ δ, 0 ≤ δ → δ ≤ η → rho.point.SleepyIn
       (fun t => Today.watched S rho (max 0 (t - δ))) (1 / 2) η c (5 * E.ΔAC) 0 rho.horizon := by
     have := hK
     rw [watched_eq] at this
@@ -370,7 +373,8 @@ theorem enginePersists_off : EnginePersists S rho := by
         ((goodRead c (5 * E.ΔAC) η hc i (reach _ (by omega))).1 6 le_rfl (reach _ (by omega))).ge
           (O.stayed s h8 h9 (reach _ (by omega)) x hx i h10 h11 h12) }
   have hq := more_honest (hn := hn) (on := false) (c := c) (W := 5 * E.ΔAC) (η := η) (by
-    have := hp rho.horizon hc.valid.horizon_nonneg le_rfl
+    have : Nonempty V := Fintype.card_pos_iff.1 hn
+    have := EnvPoint.sleepyIn_univ_iff_eta.1 hp rho.horizon hc.valid.horizon_nonneg le_rfl
     unfold EnvPoint.EtaReadyAbove at this
     rw [ite_eq_right (not_le.2 hη0)] at this
     exact few_faulty (Int.mul_nonneg (Int.natCast_nonneg _) hΔ.le)

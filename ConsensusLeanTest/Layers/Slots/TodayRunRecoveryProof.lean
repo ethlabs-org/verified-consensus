@@ -58,11 +58,11 @@ theorem committee_pos : 0 < (params (E := E) S hn).committeeSize := by
 
 omit [DecidableEq V] in
 /-- The committee of today's regimes is the one that the world watches. -/
-theorem watched_eq : committee (shapeLeaders S) rho = Today.watched S rho := by
+theorem watched_eq : committee rho = Today.watched S rho := by
   funext t
   unfold committee Today.watched
-  rw [show (shapeLeaders S).committee (pubOf E) t = S.vote.participationKind.map fun k =>
-    ShapeRole.duty (t / (4 * E.ΔAC)).toNat k from shapeLeaders_observes S _ _]
+  rw [show (protoOf (compiled (goldilocks S)) E).participationRole t =
+    S.vote.participationKind.map fun k => ShapeRole.duty (t / (4 * E.ΔAC)).toNat k from rfl]
   cases S.vote.participationKind <;> rfl
 
 /-- **The slots of a healthy run are good.** -/

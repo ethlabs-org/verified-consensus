@@ -27,9 +27,6 @@ namespace Consensus.Review
 
 theorem obligationsSufficient : ObligationsSufficient := @Consensus.Shape.ShapeObligations.correct
 
-theorem obligationsSufficientOn : ObligationsSufficientOn :=
-  @Consensus.Shape.ShapeObligationsOn.correct
-
 theorem regimesRealizable : RegimesRealizable := @Consensus.Shape.regimes_realizable
 
 theorem logFaithful : LogFaithful := @Consensus.Model.sysOf_log_faithful

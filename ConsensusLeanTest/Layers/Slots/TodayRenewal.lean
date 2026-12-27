@@ -96,7 +96,7 @@ def TodayRenews : Prop :=
       let ready := readyFrom K rho gst
       let heal := healFrom K rho .available X gst
       let start : Time := 4 * E.ΔAC * s₀
-      Healthy L K rho gst → LedOn L K rho .available X ready heal → heal ≤ rho.horizon →
+      Healthy K rho gst → LedOn L K rho .available X ready heal → heal ≤ rho.horizon →
         ready ≤ start → start < ready + 4 * E.ΔAC →
           ∃ (H : Nat) (a : Time), Today.Renewed (simTraceAt S rho hn) (honestKeysAt S rho) s₀ H a ∧
             a ≤ heal ∧ a ≤ start + ((32 * S.k + 40 * (X.1 : Nat) + 24 * S.δt + 5 * A.signGap + 51 :

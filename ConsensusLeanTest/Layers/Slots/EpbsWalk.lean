@@ -60,8 +60,8 @@ theorem choose {k : Nat} {c : B} {C : Beacon sp.n} {ptc : PtcCount sp.n} {dom : 
     (hp : dom ⟨C.root, .full⟩ ↔ (⟨c, .paid⟩ : Place onPayload) ∈ cross ∧
       (fresh ∨ (⟨c, .missed⟩ : Place onPayload) ∉ cross))
     (hT : C.slot < k → (⟨c, .paid⟩ : Place onPayload) ∈ cross → (paid ↔ fresh ∧ Picks Φ k D ptc C))
-    (held : dom ⟨C.root, .full⟩ → FullHeld A.holds id C) (a : Node) (H : Declaration sp.n Node) :
-    ∃ q : Payload, status q = chooseStatus Φ a k C H ptc dom A.holds id D ∧
+    (held : dom ⟨C.root, .full⟩ → FullHeld A.holds id C) :
+    ∃ q : Payload, status q = chooseStatus Φ k C D ptc dom A.holds id ∧
       (q = .open → k ≤ C.slot ∨ (⟨c, .paid⟩ : Place onPayload) ∉ cross ∧
         (⟨c, .missed⟩ : Place onPayload) ∉ cross) ∧
       (q ≠ .open → C.slot < k ∧ (⟨c, q⟩ : Place onPayload) ∈ cross ∧
@@ -181,10 +181,10 @@ theorem stop_iff {X : Place onPayload} (hX : X ∈ (only name l F).cross) {C : B
     · exact hs (status_full.2 hp)
 
 /-- Today's node goes no further than a block of the current slot. -/
-theorem walk_own {C : Beacon sp.n} (hs : k ≤ C.slot) (a : Node) (H : Declaration sp.n Node)
-    (f : Nat) : headWalk Φ a k H ptc D dom A.holds id f C .pending = ⟨C.root, .pending⟩ := by
+theorem walk_own {C : Beacon sp.n} (hs : k ≤ C.slot)
+    (f : Nat) : headWalk Φ k D ptc dom A.holds id f C .pending = ⟨C.root, .pending⟩ := by
   classical
-  have h1 : chooseStatus Φ a k C H (ptc C) dom A.holds id D = .pending := ite_eq_left hs
+  have h1 : chooseStatus Φ k C D (ptc C) dom A.holds id = .pending := ite_eq_left hs
   cases f with
   | zero =>
     unfold headWalk
@@ -196,10 +196,10 @@ theorem walk_own {C : Beacon sp.n} (hs : k ≤ C.slot) (a : Node) (H : Declarati
 
 omit w in
 /-- Where today's walk finds no next block, it settles the payload and ends. -/
-theorem walk_stops {C : Beacon sp.n} {st : Status} (a : Node) (H : Declaration sp.n Node)
+theorem walk_stops {C : Beacon sp.n} {st : Status}
     (h : ∀ E ∈ Φ.tree, dom ⟨E.root, .pending⟩ → E.parent ≠ some C.root)
-    (f : Nat) : headWalk Φ a k H ptc D dom A.holds id f C st = ⟨C.root, if st = .pending then
-      chooseStatus Φ a k C H (ptc C) dom A.holds id D else st⟩ := by
+    (f : Nat) : headWalk Φ k D ptc dom A.holds id f C st = ⟨C.root, if st = .pending then
+      chooseStatus Φ k C D (ptc C) dom A.holds id else st⟩ := by
   classical
   cases f with
   | zero => rfl
@@ -216,12 +216,12 @@ theorem walk [Finite V] [OrderBot B] (v : SameVotes name who Φ S D place) {m : 
     {strict : Prop} {c : Place onPayload → Prop}
     (hc : ∀ E, c E ↔ (settling slot name k T (only name l F).cross (only name l F).stop m S).counts E
       ∨ ¬ strict ∧ slot E.block = k ∧ E.payload = .open)
-    (a : Node) (H : Declaration sp.n Node) :
+    :
     let g : Guide (Place onPayload) :=
       { settling slot name k T (only name l F).cross (only name l F).stop m S with counts := c }
     ∀ (f : Nat) (X : Place onPayload) (C : Beacon sp.n), C ∈ Φ.tree → C.root = name X.block →
       {E ∈ Φ.tree | C.slot < E.slot}.ncard ≤ f →
-      let R := headWalk Φ a k H ptc D dom A.holds id f C (status X.payload)
+      let R := headWalk Φ k D ptc dom A.holds id f C (status X.payload)
       ∃ Z, In name Φ Z ∧ ReflTransGen g.Step X Z ∧ g.children Z = ∅ ∧
         (R = node name Z ∧ (strict → ∀ E ∈ Φ.tree, dom ⟨E.root, .pending⟩ → E.slot = k →
             ∀ e, E.root = name e → ¬ Z ⋖ ⟨e, .open⟩) ∨
@@ -251,7 +251,7 @@ theorem walk [Finite V] [OrderBot B] (v : SameVotes name who Φ S D place) {m : 
   -- the block above is settled first
   have settle : ∀ (X : Place onPayload) (C : Beacon sp.n), C ∈ Φ.tree → C.root = name X.block →
       ∃ q : Payload, status q = (if status X.payload = .pending then
-          chooseStatus Φ a k C H (ptc C) dom A.holds id D else status X.payload) ∧
+          chooseStatus Φ k C D (ptc C) dom A.holds id else status X.payload) ∧
         ReflTransGen g.Step X ⟨X.block, q⟩ ∧ (q = .open → g.children ⟨X.block, q⟩ = ∅) := by
     intro X C hC eC
     by_cases hp : X.payload = .open
@@ -260,7 +260,7 @@ theorem walk [Finite V] [OrderBot B] (v : SameVotes name who Φ S D place) {m : 
         fun h1 => absurd h1 hp⟩
     rw [ite_eq_left (status_pending.2 hp)]
     obtain ⟨q, hq, h1, h2⟩ := choose (A := A) (w.missed _ C hC eC) (w.pays _ C hC eC)
-      (w.settles _ C hC eC) (fun hd => w.held hC eC ((w.pays _ C hC eC).1 hd).1) a H
+      (w.settles _ C hC eC) (fun hd => w.held hC eC ((w.pays _ C hC eC).1 hd).1)
     have eX : X = ⟨X.block, .open⟩ := Place.ext rfl hp
     -- above a block come its two sides
     have sides : ∀ E ∈ g.children X, E.payload ≠ .open ∧ E.block = X.block := by
@@ -379,7 +379,7 @@ theorem walk [Finite V] [OrderBot B] (v : SameVotes name who Φ S D place) {m : 
         D.score (Extends Φ ⟨G.root, .pending⟩) true < D.score (Extends Φ ⟨E.root, .pending⟩) true ∨
           D.score (Extends Φ ⟨G.root, .pending⟩) true = D.score (Extends Φ ⟨E.root, .pending⟩) true ∧
             E.root ≤ G.root then
-        headWalk Φ a k H ptc D dom A.holds id f hb.choose .pending else ⟨C.root, status q⟩ := by
+        headWalk Φ k D ptc dom A.holds id f hb.choose .pending else ⟨C.root, status q⟩ := by
       unfold R
       conv_lhs => unfold headWalk
       dsimp only
@@ -438,7 +438,7 @@ theorem walk [Finite V] [OrderBot B] (v : SameVotes name who Φ S D place) {m : 
       have hsl : E.slot = k := (hEc.resolve_left fun h3 => h3 hv).resolve_right hnc.1.not_gt
       have hstrict : strict := by_contra fun h3 => hnc.2 h3 hsl
       refine ⟨⟨X.block, q⟩, ⟨C, hC, eC⟩, h1, Set.eq_empty_iff_forall_notMem.2 fun G hG => ?_,
-        .inr ⟨hstrict, e, E, hEt, he.symm, hsl, by rw [hR]; exact w.walk_own hsl.ge a H f, hcov, hcr⟩⟩
+        .inr ⟨hstrict, e, E, hEt, he.symm, hsl, by rw [hR]; exact w.walk_own hsl.ge f, hcov, hcr⟩⟩
       obtain ⟨hp, M, hM, eM⟩ := mem_next (X := ⟨X.block, q⟩) hC eC hq0 hG
       have h3 := hG.2.2 hst
       rw [show g.counts G ↔ c G from Iff.rfl, show G = ⟨G.block, .open⟩ from Place.ext rfl hp,

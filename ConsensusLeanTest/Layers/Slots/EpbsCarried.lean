@@ -54,7 +54,7 @@ private theorem put_in {i : Nat} {B : Beacon (Fintype.card V)} (hB : Proposed ep
   exact List.mem_filter.2 ⟨ha, decide_eq_true ⟨hval, hnot⟩⟩
 
 /-- **A leader's block has all votes** for the height of its parent that were signed `fgDelay` delays before. -/
-theorem carried (hc : Clean r) (c W η : Time) {gst : Time} (h : Healthy (epbsLeaders ep) (epbsAdvert ep) r.2 gst) {s₀ s : Nat} (hg : max gst 0 ≤ time r (4 * s₀)) (hz : time r (4 * (s + 1)) ≤ r.2.horizon) {p : V} {Q : Chain.Proposal V (Spot r)}
+theorem carried (hc : Clean r) (c W η : Time) {gst : Time} (h : Healthy (epbsAdvert ep) r.2 gst) {s₀ s : Nat} (hg : max gst 0 ≤ time r (4 * s₀)) (hz : time r (4 * (s + 1)) ≤ r.2.horizon) {p : V} {Q : Chain.Proposal V (Spot r)}
     (hQ : (p, Q) ∈ (run r c W η).leaders (s + 1)) {u : V} (hu : u ∈ honest r) {t : Nat} (ht : max t (4 * s₀) + ep.fgDelay ≤ 4 * (s + 1)) {x : Today.FinalityVote (Spot r)} (hx : x ∈ (votes r).sends u t)
     (hh : x.height = (record r).height Q.parent) (he : (record r).Enters Q.parent x.block) : (u, x) ∈ (votes r).votes Q.block := by
   have hv := hc.exec

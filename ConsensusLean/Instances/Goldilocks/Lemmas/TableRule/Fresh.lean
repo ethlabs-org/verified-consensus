@@ -241,14 +241,14 @@ theorem TraceLink.finalAnchors {N : Host F (pubOf E)} {rho : Run F E} {hn : N.P.
 
 /-- **`FreshFinal` from windows and chaining**, on a healthy run: the block that answers a query
 comes one delay before the final latency, and is finalized one delay after a second one. -/
-theorem TraceLink.freshFinal_of_windows {K : Advert} {L' : Leaders F} {N : Host F (pubOf E)}
+theorem TraceLink.freshFinal_of_windows {K : Advert} {N : Host F (pubOf E)}
     {rho : Run F E} {hn : N.P.n = Fintype.card V} {tr : RunTrace N.A}
     {H : Time → Set (Fin N.P.n)} {U : Set N.A.Blk} {cut : Nat → Nat}
     (L : TraceLink N rho hn tr H U cut) (hv : rho.ExecutionValid)
     (hQ : N.P.fg.quorum = M.quorum N.P.fg) {i : K.Idx} {gst : Time}
     (hl : 1 ≤ K.params.latency .final i)
     (hheal : readyFrom K rho gst ≤ healFrom K rho .final i gst)
-    (service : HealthyService L' K rho gst) {good : N.A.Blk → Prop}
+    (service : HealthyService K rho gst) {good : N.A.Blk → Prop}
     (chained : healFrom K rho .final i gst + delays rho (K.params.latency .final i) ≤ rho.horizon →
       Chained N rho (healFrom K rho .final i gst) good)
     (window : FinalWindows (delays rho K.params.catchUp) N rho (healFrom K rho .final i gst)

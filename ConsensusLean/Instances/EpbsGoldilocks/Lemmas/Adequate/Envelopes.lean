@@ -288,12 +288,10 @@ private theorem receipts_event {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep 
     (.of_eq rfl rfl) (fun _ => .of_eq rfl rfl) (fun _ => .of_eq rfl rfl)
     (fun _ _ _ _ _ => trivial) (.of_eq rfl rfl)
 
--- Callers pass `hi`, which the proof does not need.
-set_option linter.unusedVariables false in
 /-- Envelope receipt stamps persist through each event. Newly added receipts have exactly
 the event time, including those added by processing the sender's own release. -/
 theorem envelope_step (ρ : Run (epbsFamily ep) E) (hv : ρ.ExecutionValid)
-    (v : V) (i : Nat) (hi : i < ρ.events.length) :
+    (v : V) (i : Nat) :
     let before := (Reads.atCut ⟨E, ρ⟩ v i).node.ac.envelopes
     let after := (Reads.atCut ⟨E, ρ⟩ v (i + 1)).node.ac.envelopes
     before ⊆ after ∧ ∀ x ∈ after, x ∈ before ∨ x.2 = ρ.cutTime (i + 1) :=
@@ -306,7 +304,7 @@ theorem envelope_mono (ρ : Run (epbsFamily ep) E) (hv : ρ.ExecutionValid) (v :
     (Reads.atCut ⟨E, ρ⟩ v i).node.ac.envelopes ⊆ (Reads.atCut ⟨E, ρ⟩ v j).node.ac.envelopes := by
   induction hij with
   | refl => exact fun _ hx => hx
-  | step _ ih => exact fun _ hx => (envelope_step ρ hv v _ hj).1 (ih (Nat.le_of_succ_le hj) hx)
+  | step _ ih => exact fun _ hx => (envelope_step ρ hv v _).1 (ih (Nat.le_of_succ_le hj) hx)
 
 /-- A durable receipt can be traced back to the cut at its exact stamp. -/
 theorem envelope_receipt_cut (ρ : Run (epbsFamily ep) E) (hv : ρ.ExecutionValid) (v : V)
@@ -316,7 +314,7 @@ theorem envelope_receipt_cut (ρ : Run (epbsFamily ep) E) (hv : ρ.ExecutionVali
   induction j with
   | zero => exact (List.not_mem_nil hx).elim
   | succ j ih =>
-    rcases (envelope_step ρ hv v j hj).2 x hx with hx' | ht
+    rcases (envelope_step ρ hv v j).2 x hx with hx' | ht
     · obtain ⟨i, hi, hh⟩ := ih (by omega) hx'
       exact ⟨i, hi.trans (Nat.le_succ j), hh⟩
     · exact ⟨j + 1, le_rfl, ht.symm, hx⟩

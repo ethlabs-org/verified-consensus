@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.Goldilocks.Milestones.Contract
 public import ConsensusLeanTest.Blocks.Basic
 public import ConsensusLeanTest.Fixtures.Common
 public import ConsensusLeanTest.Shape.Controls
@@ -6,7 +7,6 @@ public import ConsensusLeanTest.Gaps
 public import ConsensusLeanTest.Goldilocks.Refinement.Obligations
 public import ConsensusLeanTest.Goldilocks.Refinement.Simulation
 public import ConsensusLeanTest.Goldilocks.Regimes.ProposerHold
-public import ConsensusLeanTest.Goldilocks.Run.LateRelease
 public import ConsensusLeanTest.Problem.Continuation
 public import ConsensusLeanTest.Problem.CorrectProtocol
 public import ConsensusLeanTest.Shape.Leaks
@@ -40,7 +40,6 @@ the docs that check.sh step 12 checks against this file (`doc_name_files` in
 /-! ## Endpoints -/
 
 example := ``Consensus.Review.ObligationsSufficient
-example := ``Consensus.Review.ObligationsSufficientOn
 example := ``Consensus.Review.RegimesRealizable
 example := ``Consensus.Review.LogFaithful
 example := ``Consensus.Review.HeldIffServed
@@ -48,6 +47,7 @@ example := ``Consensus.CutShort
 example := ``Consensus.Model.Run.Forgery
 example := ``Consensus.cutShort
 example := ``Consensus.Goldilocks.GoldilocksRegimesOccur
+example := ``Consensus.OutagesOccur
 example := ``Consensus.Goldilocks.regimesOccur
 example := ``Consensus.Goldilocks.GoldilocksDynamicCorrect
 example := ``Consensus.Goldilocks.DynastyRule.GoldilocksDynastyCorrect
@@ -58,12 +58,10 @@ example := ``Consensus.Goldilocks.Obligations.Test.Contract.committeeOne_selecte
 example := ``Consensus.Goldilocks.Obligations.Test.Contract.committeeOne_outage_witness
 example := ``Consensus.Goldilocks.Obligations.Test.Contract.committeeOne_sleepy_witness
 example := ``Consensus.Review.obligationsSufficient
-example := ``Consensus.Review.obligationsSufficientOn
 example := ``Consensus.Review.regimesRealizable
 example := ``Consensus.Review.logFaithful
 example := ``Consensus.Review.heldIffServed
 example := ``Consensus.Shape.ShapeObligations.correct
-example := ``Consensus.Shape.ShapeObligationsOn.correct
 example := ``Consensus.Shape.ShapeObligations.activeService
 example := ``Consensus.Shape.refinement
 example := ``Consensus.Shape.regimes_realizable
@@ -553,10 +551,6 @@ example := ``Consensus.Goldilocks.Compose.NodeStatements
 example := ``Consensus.Goldilocks.Compose.ComposeNodeStatements
 
 /-! ## Goldilocks Persist (a milestone PR appends here only) -/
-
-example := ``Consensus.Goldilocks.Witness.LateRelease.release_gap_one
-example := ``Consensus.Goldilocks.Witness.LateRelease.denied_proposal_omits_held
-example := ``Consensus.Goldilocks.Witness.LateRelease.stock_signing_batch
 
 example := ``Consensus.Goldilocks.RunTrace
 example := ``Consensus.Goldilocks.RunTrace.IsCall

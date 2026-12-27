@@ -155,7 +155,7 @@ theorem reqHeads_clean_rejection : ¬ ac1.ReqHeads := by
       rcases mem hm with rfl | rfl
       · cases st <;> simp_all [ChildBinds, B, fullChild]
       · exact fun h => (lt_irrefl _) h.2.1
-    have hc : chooseStatus Φ ⟨G1.root, .pending⟩ (sp1.slot 8) G1 V
+    have hc : chooseStatus Φ (sp1.slot 8) G1 V
         (AC.splitCount sp1 A Φ (sp1.slot 8) true G1)
         (fun x => (AC.domain sp1 A Φ Φ.tree x ∧ True ∨ x.root = G1.root ∧ x.status ≠ .pending ∧
           G1 ∉ Goldilocks.Frame.viableTree Φ Φ.tree ∧ AC.domain sp1 A Φ Φ.tree x) ∧ True)

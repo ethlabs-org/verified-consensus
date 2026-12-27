@@ -225,7 +225,7 @@ theorem supporter_resolved_at_proposal (hv : (epbsSystem ep V).Valid r)
   set y := r.2.key C.proposer
   -- the read is before `ts(s) + 2Δ`
   obtain ⟨-, hlt, -⟩ := AC.optTally_iff.mp (optimistic_event hv v₁ hq hk)
-  have hqt : q.time = evtTime r j₁ := (tally_frame_retained r.2 hv v₁ j₁ hj₁ q hq).1
+  have hqt : q.time = evtTime r j₁ := (tally_frame_retained r.2 hv v₁ j₁ q hq).1
   have hearly : evtTime r j₁ < 4 * r.1.ΔAC * s + 2 * r.1.ΔAC := by
     rw [← hqt, ← hqs]; exact hlt
   obtain ⟨⟨B₁, hB₁, hB₁r, hB₁s, hB₁p⟩, ⟨Bx, ux, hx, hBxr⟩, hfull⟩ :=
@@ -241,7 +241,7 @@ theorem supporter_resolved_at_proposal (hv : (epbsSystem ep V).Valid r)
   rw [her] at hDr
   -- the writer's frame block of the target is `D` up to erasure
   have hcoh := heldBlocks_coherent hv hnc
-  obtain ⟨X, hX, rfl⟩ := (tally_frame_retained r.2 hv v₁ j₁ hj₁ q hq).2 hB₁
+  obtain ⟨X, hX, rfl⟩ := (tally_frame_retained r.2 hv v₁ j₁ q hq).2 hB₁
   have hXD : X = D := hcoh.1 (FGProjection.RunCuts.mem_heldBlocks.mpr ⟨_, _, hX⟩)
     (honestBlocks_subset_held hDH) (hB₁r.trans hDr.symm)
   subst hXD
@@ -410,7 +410,7 @@ theorem proposer_quorum_cover (hv : (epbsSystem ep V).Valid r)
     rw [hsl] at this
     exact this
   -- the writer's read is early
-  have hqt : q.time = evtTime r j₁ := (tally_frame_retained r.2 hv v₁ j₁ hj₁ q hq).1
+  have hqt : q.time = evtTime r j₁ := (tally_frame_retained r.2 hv v₁ j₁ q hq).1
   obtain ⟨-, hlt, hpool⟩ := AC.optTally_iff.mp (optimistic_event hv v₁ hq hk)
   have hearly : evtTime r j₁ < 4 * r.1.ΔAC * s + 2 * r.1.ΔAC := by
     rw [← hqt, ← hqs]; exact hlt
