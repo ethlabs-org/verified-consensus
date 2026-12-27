@@ -1,7 +1,7 @@
 # Cases of `scripts/check-boundaries.py --self-test` (check.sh step 2 self-test). Each case is a copy of
 # Good/ (header-only modules, never built) with edits: `delete` (paths), `files` (path = new content) and
 # `edit` (path = [[old, new], ...], each old text matching exactly once). `expect`: the start of one finding
-# the case must produce; a case without it must pass.
+# the case must produce; a case without it must pass. `only`: the case must produce no other finding.
 
 [Good]
 protected = []
@@ -432,12 +432,23 @@ edit."boundaries.toml" = [['''prefixes = ["Fx.Init"]
 allow = []''', '''prefixes = ["Fx.Init"]
 allow = ["Spec"]''']]
 
+# A cycle leaves no closure: Statements, which reaches Init through Spec only, must not become a second finding.
+[LayerCycleStops]
+expect = "FAIL[config] layer cycle"
+only = true
+edit."boundaries.toml" = [['''prefixes = ["Fx.Init"]
+allow = []''', '''prefixes = ["Fx.Init"]
+allow = ["Spec"]'''], ['''prefixes = ["Fx.Statements"]
+allow = ["Init", "ToMathlib", "Spec"]''', '''prefixes = ["Fx.Statements"]
+allow = ["ToMathlib", "Spec"]''']]
+
 # `allow` lists direct edges: Lemmas reaches Init through Statements without listing it.
 [AllowIsTransitive]
 edit."boundaries.toml" = [['allow = ["Init", "ToMathlib", "Spec", "Statements"]', 'allow = ["ToMathlib", "Spec", "Statements"]']]
 
 [TrustedAllowsUntrusted]
 expect = "FAIL[config] trusted layer Statements allows the untrusted layer Lemmas"
+only = true
 edit."boundaries.toml" = [['''prefixes = ["Fx.Statements"]
 allow = ["Init", "ToMathlib", "Spec"]''', '''prefixes = ["Fx.Statements"]
 allow = ["Init", "ToMathlib", "Spec", "Lemmas"]''']]

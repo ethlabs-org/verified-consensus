@@ -29,6 +29,8 @@ Layers: every module except a generated root is in exactly one `[[layer]]`: that
   `allow` lists the layers directly below a layer; the lists are acyclic. A module may import the listed layers and
   every layer they allow, transitively (the closure is computed here), so the direct rule bounds the whole import
   closure. `--closure-base REV` prints the layer pairs gained and lost against REV's configuration (a report).
+  A wrong `allow` entry (no such layer, an untrusted layer below a trusted one, a cycle) stops the check, since
+  it can cause thousands of later findings; other findings show once it is fixed.
   A trusted layer allows only trusted layers; a `protected` layer only trusted and protected ones. `sorry = true`
   (where check.sh lets unfinished proofs stay) is allowed only on an untrusted layer whose every prefix is in a
   default library and has a `Lemmas` or `Proofs` component. Every directory `<parent>.<M>` under a
@@ -409,12 +411,17 @@ def check(tree, cfg_path, lakefile, parse=deps_json, inventory_out=None, graph_o
     for p, q in listed.items():
         if owner_of[p] == owner_of[q]:
             fails.append(f"FAIL[config] prefix {p} (layer {owner_of[p]}) is redundant: {q} already puts it there")
-    allow = {n: set(l["allow"]) for n, l in layers.items()}
+    trusted = {n for n, l in layers.items() if l.get("trusted") is True}
+    allow, wrong = {n: set(l["allow"]) for n, l in layers.items()}, []
     for n, a in allow.items():
         for x in sorted(a):
             if x not in layers or x == n:
-                fails.append(f"FAIL[config] layer {n}: allow entry {x} is not another layer")
+                wrong.append(f"FAIL[config] layer {n}: allow entry {x} is not another layer")
+            elif n in trusted and x not in trusted:
+                wrong.append(f"FAIL[config] trusted layer {n} allows the untrusted layer {x}")
         allow[n] = {x for x in a if x in layers and x != n}
+    if wrong:  # stop here: these can cause thousands of findings below
+        return fails + wrong
     state = {}
     def cyclic(n, stack):
         if state.get(n) == 1:
@@ -426,12 +433,9 @@ def check(tree, cfg_path, lakefile, parse=deps_json, inventory_out=None, graph_o
         hit = any(cyclic(x, stack + [n]) for x in sorted(allow[n]))
         state[n] = 2
         return hit
-    if not any([cyclic(n, []) for n in layers]):
-        allow = closure(allow)
-    trusted = {n for n, l in layers.items() if l.get("trusted") is True}
-    for n in sorted(trusted):
-        for x in sorted(allow[n] - trusted):
-            fails.append(f"FAIL[config] trusted layer {n} allows the untrusted layer {x}")
+    if any([cyclic(n, []) for n in layers]):
+        return fails  # no closure: every indirect import would be a finding
+    allow = closure(allow)
     protected = {n for n, l in layers.items() if l.get("protected") is True}
     for n in sorted(protected):  # the protected surface's closure stays inside it (docs/decisions.md §"Trusted surface and Challenge scope")
         for x in sorted(allow[n] - trusted - protected):
@@ -824,7 +828,7 @@ def check(tree, cfg_path, lakefile, parse=deps_json, inventory_out=None, graph_o
 
 def self_test(fixtures):
     """Every case of <fixtures>/cases.toml: a copy of <fixtures>/Good with the case's edits must fail with a
-    finding that starts with `expect` (or pass, without `expect`); with `protected`, the inventory's protected
+    finding that starts with `expect` (or pass, without `expect`), and no other with `only`; with `protected`, the inventory's protected
     surface (6th column) must be exactly that list; with `surfaces` (module = surface), its 7th column for those
     modules. One lean --deps-json call for all cases."""
     fixtures = Path(fixtures)
@@ -837,7 +841,7 @@ def self_test(fixtures):
         for case, c in cases.items():
             d = work / case
             shutil.copytree(fixtures / "Good", d)
-            for k in sorted(set(c) - {"expect", "files", "edit", "delete", "protected", "surfaces"}):
+            for k in sorted(set(c) - {"expect", "only", "files", "edit", "delete", "protected", "surfaces"}):
                 print(f"FAIL self-test {case}: unknown key {k}"); ok = False
             for rel in c.get("delete", []):
                 (d / rel).unlink()
@@ -859,6 +863,7 @@ def self_test(fixtures):
             inv = work / f"{case}.inventory.tsv"
             fails = check(d, d / "boundaries.toml", d / "lakefile.toml", parse=parse, inventory_out=inv)
             good = (not fails) if tag is None else any(f.startswith(tag) for f in fails)
+            good &= len(fails) == 1 or not c.get("only")
             print(f"{'ok  ' if good else 'FAIL'} self-test {case}: expected {tag or 'pass'}, got {fails or 'pass'}")
             ok &= good
             if "protected" in c:

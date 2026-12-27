@@ -280,12 +280,12 @@ compute_changes() {
     echo "        running --fast on everything$( ((scripts_changed)) && echo ', with the self-tests (a script or fixture changed)')"
     return 0
   fi
-  # Only the graph is used here (step 2 reports the findings); it is written whenever the imports parse.
+  # Only the graph is used here (step 2 reports the findings); it is missing if the configuration is wrong or the imports do not parse.
   python3 -I scripts/check-boundaries.py --config "$CFG" --lakefile lakefile.toml --graph-out "$WORK/graph.tsv" \
     --inventory-out "$WORK/changes-inventory.tsv" >/dev/null 2>&1 || true
   if [[ ! -s "$WORK/graph.tsv" ]]; then
     mode=fast
-    echo "  NOTE  no import graph (lean --deps-json failed; step 2 shows why): running --fast on everything"
+    echo "  NOTE  no import graph (step 2 shows why): running --fast on everything"
     return 0
   fi
   # cone: the changed modules and every module importing one, transitively; lib: a library with a module
