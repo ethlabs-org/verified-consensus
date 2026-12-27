@@ -211,7 +211,7 @@ theorem three {s : Nat} (hs : s ≠ 0) (t) : ThreeQuarters count com s (full (W 
   rw [show backers (full (W s) t) (blk s) = Set.univ from Set.eq_univ_of_forall fun _ => ⟨blk s, ⟨hs, rfl⟩, le_rfl⟩, Set.inter_univ, four]
   omega
 
-theorem rule : quick.Rule (Today.locks count com 2 3) Φ (addsUp 2 3) count com twoProposals run where
+theorem rule : quick.Rule (Today.locks count com 2 3) Φ (Fresh.fast 2 3) count com twoProposals run where
   members _ := Set.subset_univ _
   direct := by rintro s v _ ⟨rfl, rfl⟩; exact cov
   start _ _ := ite_eq_right fun h => h.1 rfl

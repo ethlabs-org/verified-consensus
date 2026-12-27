@@ -24,9 +24,9 @@ noncomputable abbrev lk (r : TodayCalls.Run (nodes k c committee x)) (v : V) (t 
 /-- What a node confirms at the calls from `a` to `i` of step `t + 1`. -/
 noncomputable abbrev seg (r : TodayCalls.Run (nodes k c committee x)) (v : V) (t a i : Nat) : List (Write V B) := ((List.range i).drop a).filterMap (confirmed r v t)
 /-- The locks on paper. -/
-noncomputable abbrev stk (r : TodayCalls.Run (nodes k c committee x)) : V → Nat → Stock B := (writes r).stock (La k c committee) (lim r) (addsUp k c) twoProposals r.paper
-noncomputable abbrev aft (r : TodayCalls.Run (nodes k c committee x)) (v : V) (s : Nat) : Stock B := (writes r).after (La k c committee) (lim r) (addsUp k c) twoProposals r.paper v s (stk r v s)
-noncomputable abbrev rdy (r : TodayCalls.Run (nodes k c committee x)) (v : V) (s : Nat) : Stock B := (writes r).ready (addsUp k c) v s (stk r v s)
+noncomputable abbrev stk (r : TodayCalls.Run (nodes k c committee x)) : V → Nat → Stock B := (writes r).stock (La k c committee) (lim r) (Fresh.fast k c) twoProposals r.paper
+noncomputable abbrev aft (r : TodayCalls.Run (nodes k c committee x)) (v : V) (s : Nat) : Stock B := (writes r).after (La k c committee) (lim r) (Fresh.fast k c) twoProposals r.paper v s (stk r v s)
+noncomputable abbrev rdy (r : TodayCalls.Run (nodes k c committee x)) (v : V) (s : Nat) : Stock B := (writes r).ready (Fresh.fast k c) v s (stk r v s)
 
 /-! ### One call -/
 
@@ -141,7 +141,7 @@ theorem seg_self {v : V} {t a : Nat} : seg r v t a a = [] := by unfold seg; rw [
 theorem calls_rel {v : V} {t s a : Nat} {S : Stock B} {Q : Prop} (ht : t + 1 = 4 * s + 5 ∨ t + 1 = 4 * s + 6) (hQ : Q → .restart ∉ r.step v t)
     (R : Rel k s (lks (r.within v t a)).locks S) : ∀ i, a ≤ i → i ≤ len r v t →
       (∀ j, a ≤ j → j < i → ∀ d s', (r.step v t)[j]? = some d → Goes (got (t + 1) (r.within v t j) d) (t + 1) s' → r.within v t (j + 1) = (got (t + 1) (r.within v t j) d).settle s' → False) →
-      Rel k s (lks (r.within v t i)).locks ((seg r v t a i).foldl (Stock.write (addsUp k c) (s + 1)) S) ∧ S.AllowsAll cnt committee (addsUp k c) (s + 1) (seg r v t a i) ∧
+      Rel k s (lks (r.within v t i)).locks ((seg r v t a i).foldl (Stock.write (Fresh.fast k c) (s + 1)) S) ∧ S.AllowsAll cnt committee (Fresh.fast k c) (s + 1) (seg r v t a i) ∧
         Res Q (lks (r.within v t a)) (lks (r.within v t i)) := by
   intro i hai
   induction i, hai using Nat.le_induction with
@@ -263,10 +263,10 @@ structure Fit (r : TodayCalls.Run (nodes k c committee x)) (v : V) (s : Nat) : P
 
 /-- **Until the vote of slot `s + 1`.** -/
 theorem until_vote (h : r.Follows) {v : V} {s : Nat} (F : Fit r v s) :
-    (stk r v s).AllowsAll cnt committee (addsUp k c) (s + 1) (writes r v (s + 1) 1) ∧
+    (stk r v s).AllowsAll cnt committee (Fresh.fast k c) (s + 1) (writes r v (s + 1) 1) ∧
     (v ∈ r.paper.up s 5 → ∃ m : TodayCalls.State (nodes k c committee x), SameView m (r.voting v s) ∧ r.voting v s = m.settle s ∧ (v ∈ r.early (s + 1) → Goes m (4 * s + 5) s) ∧ Rel k s (lks m).locks (rdy r v s)) ∧
-    Rel k s (lk r v (4 * s + 5)).locks ((seg r v (4 * s + 4) (untilVote r v (s + 1)) (len r v (4 * s + 4))).foldl (Stock.write (addsUp k c) (s + 1)) (aft r v s)) ∧
-    (aft r v s).AllowsAll cnt committee (addsUp k c) (s + 1) (seg r v (4 * s + 4) (untilVote r v (s + 1)) (len r v (4 * s + 4))) ∧
+    Rel k s (lk r v (4 * s + 5)).locks ((seg r v (4 * s + 4) (untilVote r v (s + 1)) (len r v (4 * s + 4))).foldl (Stock.write (Fresh.fast k c) (s + 1)) (aft r v s)) ∧
+    (aft r v s).AllowsAll cnt committee (Fresh.fast k c) (s + 1) (seg r v (4 * s + 4) (untilVote r v (s + 1)) (len r v (4 * s + 4))) ∧
     Res (v ∈ r.upTo s 6) (lk r v (4 * s + 2)) (lk r v (4 * s + 5)) := by
   classical
   -- up to the slot
@@ -314,7 +314,7 @@ theorem until_vote (h : r.Follows) {v : V} {s : Nat} (F : Fit r v s) :
       have := hg'.time
       change s' + 1 = s + 1; omega
     obtain ⟨g1, g2, g3⟩ := call_locks ed e1
-    have Rm : Rel k s (lks m).locks (rdy r v s) ∧ (stk r v s).AllowsAll cnt committee (addsUp k c) (s + 1) (writes r v (s + 1) 1) := by
+    have Rm : Rel k s (lks m).locks (rdy r v s) ∧ (stk r v s).AllowsAll cnt committee (Fresh.fast k c) (s + 1) (writes r v (s + 1) 1) := by
       change Rel k s _ ((writes r v (s + 1) 1).foldl _ _) ∧ _
       rw [writes_one hn hi, seg_succ (Nat.zero_le i), List.foldl_append, allowsAll_append]
       have hs : (4 * s + 4 + 1) / 4 = s + 1 := by omega
@@ -348,7 +348,7 @@ theorem until_vote (h : r.Follows) {v : V} {s : Nat} (F : Fit r v s) :
       have := hg'.time
       change s' + 1 = s + 1; omega
     rw [hn, seg_self, writes_one hn le_rfl]
-    have eR : rdy r v s = (seg r v (4 * s + 4) 0 (len r v (4 * s + 4))).foldl (Stock.write (addsUp k c) (s + 1)) (stk r v s) := by
+    have eR : rdy r v s = (seg r v (4 * s + 4) 0 (len r v (4 * s + 4))).foldl (Stock.write (Fresh.fast k c) (s + 1)) (stk r v s) := by
       change (writes r v (s + 1) 1).foldl _ _ = _; rw [writes_one hn le_rfl]
     rw [← eR] at c1
     by_cases hu : v ∈ r.paper.up s 5
@@ -379,9 +379,9 @@ theorem until_vote (h : r.Follows) {v : V} {s : Nat} (F : Fit r v s) :
       exact ⟨c2, fun h' => absurd h' hu, c1, trivial, res0.trans c3⟩
 
 /-- **Until the count.** -/
-noncomputable abbrev atc (r : TodayCalls.Run (nodes k c committee x)) (v : V) (s : Nat) : Stock B := (writes r v (s + 1) 2).foldl (Stock.write (addsUp k c) (s + 1)) (aft r v s)
+noncomputable abbrev atc (r : TodayCalls.Run (nodes k c committee x)) (v : V) (s : Nat) : Stock B := (writes r v (s + 1) 2).foldl (Stock.write (Fresh.fast k c) (s + 1)) (aft r v s)
 theorem until_count (h : r.Follows) {v : V} {s : Nat} (F : Fit r v s) :
-    Rel k s (lks (r.within v (4 * s + 5) (len r v (4 * s + 5)))).locks (atc r v s) ∧ (aft r v s).AllowsAll cnt committee (addsUp k c) (s + 1) (writes r v (s + 1) 2) ∧
+    Rel k s (lks (r.within v (4 * s + 5) (len r v (4 * s + 5)))).locks (atc r v s) ∧ (aft r v s).AllowsAll cnt committee (Fresh.fast k c) (s + 1) (writes r v (s + 1) 2) ∧
       Res (v ∈ r.upTo s 6) (lk r v (4 * s + 2)) (lks (r.within v (4 * s + 5) (len r v (4 * s + 5)))) := by
   obtain ⟨-, -, a1, a2, a3⟩ := until_vote h F
   obtain ⟨b1, b2, b3⟩ := calls_rel (r := r) (v := v) (a := 0) (Q := v ∈ r.upTo s 6) (Or.inr rfl) (fun hu => no_restart' hu (by omega) (by omega)) a1 (len r v (4 * s + 5)) (Nat.zero_le _) le_rfl
@@ -504,7 +504,7 @@ theorem fit (h : r.Follows) (hk : 1 ≤ k) (v : V) : ∀ s, Fit r v s := by
 
 /-- **Each early confirmation was allowed when it came.** -/
 theorem may_ok (h : r.Follows) (hk : 1 ≤ k) (v : V) (s : Nat) :
-    (stk r v s).AllowsAll cnt committee (addsUp k c) (s + 1) (writes r v (s + 1) 1) ∧ (aft r v s).AllowsAll cnt committee (addsUp k c) (s + 1) (writes r v (s + 1) 2) :=
+    (stk r v s).AllowsAll cnt committee (Fresh.fast k c) (s + 1) (writes r v (s + 1) 1) ∧ (aft r v s).AllowsAll cnt committee (Fresh.fast k c) (s + 1) (writes r v (s + 1) 2) :=
   ⟨(until_vote h (fit h hk v s)).1, (until_count h (fit h hk v s)).2.1⟩
 
 end Consensus.Layers.Optimistic.Link

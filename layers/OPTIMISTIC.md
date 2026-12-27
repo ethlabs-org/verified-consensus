@@ -74,6 +74,10 @@ could move it off the chain.
 counts from the locks of earlier slots that are live at its write, so they do not add up. They need not expire together: if
 the root passes an older fast lock between two writes, the second lock can end before the first.
 
+**In ePBS a new lock is not moved when it is written** (`Fresh.moved`), whether it is optimistic or from the count. The
+node moves all its other locks then, and the new one when it next stores its locks. A vote, a check and a count still move all
+of them first. So the claims and their proofs are the same.
+
 **An optimistic lock and one from the count** are never against each other, since the later one gives way. Their expiry
 counts locks of earlier slots only, so a slot never adds its time twice.
 

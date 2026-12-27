@@ -15,6 +15,10 @@ confirmations and what is claimed of them are those of the feature, on places.
 * the block before, with or without its payload. The votes of slot `s` settle this. So users can see
   a payload 2 delays into the next slot, and not only at its count, 4 delays later.
 
+**A new lock stays where it is written** (`fresh`), and moves when the node next stores its locks.
+So a lock on a place that the limits do not let a head cross now can bind there when they do later.
+This is the rule of ePBS Goldilocks. In Goldilocks a new lock moves at once.
+
 One rule is about ePBS and the feature together: a vote that counts at an early confirmation fits
 its slot too (`Runs.fits`). -/
 
@@ -30,6 +34,9 @@ noncomputable abbrev votes (slot rank : B → Nat) (Φ : V → Nat → Limits (P
     Ballot V (Place onPayload) :=
   ballot slot rank (ready r P) Φ P.lone (r.view (taking P.lone))
 
+/-- New locks last as long as today's, and do not move when they are written. -/
+noncomputable abbrev fresh (k c : Nat) : Fresh B := .fast k c (moved := false)
+
 /-- **The protocol**: that of `Combined/TodayEpbs` with the early confirmations `q`. An optimistic
 lock expires like any fast lock. -/
 noncomputable def protocol (slot rank : B → Nat) (k c : Nat) (committee : Nat → Set V)
@@ -37,7 +44,7 @@ noncomputable def protocol (slot rank : B → Nat) (k c : Nat) (committee : Nat 
     (P : Mail V B) (q : Quick V (Place onPayload)) :
     Parts V (Place onPayload) :=
   (count slot rank (ready r P) Φ (domain r)).withQuick
-    (Today.locks (fun _ A => A.ncard) committee k c) Φ (addsUp k c) q (votes slot rank Φ r P)
+    (Today.locks (fun _ A => A.ncard) committee k c) Φ (fresh k c) q (votes slot rank Φ r P)
 
 /-- **A run of the level.** -/
 structure Runs (k c : Nat) (committee : Nat → Set V) (slot rank : B → Nat)
@@ -49,7 +56,7 @@ structure Runs (k c : Nat) (committee : Nat → Set V) (slot rank : B → Nat)
   chain : let G := protocol slot rank k c committee (fun v t => (K v t).limits f) r P q
     RunsOf G (q.locked G r) slot rank r P f justified K honest
   quick : let size := fun (_ : Nat) (A : Set V) => A.ncard
-    q.Rule (Today.locks size committee k c) (fun v t => (K v t).limits f) (addsUp k c) size
+    q.Rule (Today.locks size committee k c) (fun v t => (K v t).limits f) (fresh k c) size
       committee (votes slot rank (fun v t => (K v t).limits f) r P) r
   timed : Optimistic.Timed (protocol slot rank k c committee (fun v t => (K v t).limits f) r P q) q
     r f justified K honest
@@ -68,7 +75,7 @@ noncomputable def memberLocks (k c : Nat) (committee : Nat → Set V)
   | _, 0, _ => ∅
   | v, s + 1, S =>
     let Λ := Today.locks (fun _ A => A.ncard) committee k c
-    let T := q.counted Λ Φ (addsUp k c) b r v s (q.stock Λ Φ (addsUp k c) b r v s)
+    let T := q.counted Λ Φ (fresh k c) b r v s (q.stock Λ Φ (fresh k c) b r v s)
     Lock.block '' {L ∈ (T.voted Λ Φ v (s + 1) S).all | s + 1 ≤ L.last}
 
 /-! ## The claims -/

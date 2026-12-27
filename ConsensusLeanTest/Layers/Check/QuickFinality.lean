@@ -68,8 +68,8 @@ theorem writes_quick {lo : Nat} (R : Round k c committee rank (lim f K) r.domain
   change ∃ L ∈ newLocks k c committee (lim f K) q r u i, D ≤ L.block
   unfold newLocks
   dsimp only
-  set T := (((q u (i + 1) 2).foldl (Stock.write (addsUp k c) (i + 1)) (q.after (Today.locks count committee k c) (lim f K) (addsUp k c) twoProposals r u i
-    (q.stock (Today.locks count committee k c) (lim f K) (addsUp k c) twoProposals r u i))).stored (lim f K u (4 * i + 6)))
+  set T := (((q u (i + 1) 2).foldl (Stock.write (Fresh.fast k c) (i + 1)) (q.after (Today.locks count committee k c) (lim f K) (Fresh.fast k c) twoProposals r u i
+    (q.stock (Today.locks count committee k c) (lim f K) (Fresh.fast k c) twoProposals r u i))).stored (lim f K u (4 * i + 6)))
   -- no lock at the count is against it
   have one : ∀ L ∈ T.all, OneChain D L.block := fun L hL => by
     rcases R.vetoes u hu L.block ⟨L, hL, rfl⟩ with h1 | ⟨E, hE, h1⟩

@@ -53,12 +53,12 @@ theorem moves_kind {v s S} (L : Lock B) : ((Locks.within Φ (Today.locks (B := B
 theorem trims_kind {v s} (L : Lock B) : ((Locks.within Φ (Today.locks (B := B) count committee k c)).trims v s L).kind = "fast" → L.kind = "fast" := fun h => pull_kind h
 
 /-- What a vote makes of the older locks is what `Locks.next` says. -/
-theorem count_next {v s} : ((atCount k c committee Φ ((fun _ _ _ => [] : Quick V B)) r) v s).older = (Locks.within Φ (Today.locks (B := B) count committee k c)).next v (r.diary twoProposals v) s ((Quick.stock (Today.locks count committee k c) Φ (addsUp k c) ((fun _ _ _ => [] : Quick V B)) twoProposals r) v s).older := by
+theorem count_next {v s} : ((atCount k c committee Φ ((fun _ _ _ => [] : Quick V B)) r) v s).older = (Locks.within Φ (Today.locks (B := B) count committee k c)).next v (r.diary twoProposals v) s ((Quick.stock (Today.locks count committee k c) Φ (Fresh.fast k c) ((fun _ _ _ => [] : Quick V B)) twoProposals r) v s).older := by
   classical
   change (if v ∈ r.up s 5 then _ else _ : Stock B).older = if v ∈ r.up s 5 then _ else _
   split <;> rfl
 
-theorem held_same [Finite V] (ht : Tree B) (v : V) : ∀ s, ((Quick.stock (Today.locks count committee k c) Φ (addsUp k c) ((fun _ _ _ => [] : Quick V B)) twoProposals r) v s).recent = ∅ ∧ Same ((Quick.stock (Today.locks count committee k c) Φ (addsUp k c) ((fun _ _ _ => [] : Quick V B)) twoProposals r) v s).older ((Locks.within Φ (Today.locks (B := B) count committee k c)).held v (r.diary twoProposals v) s) := by
+theorem held_same [Finite V] (ht : Tree B) (v : V) : ∀ s, ((Quick.stock (Today.locks count committee k c) Φ (Fresh.fast k c) ((fun _ _ _ => [] : Quick V B)) twoProposals r) v s).recent = ∅ ∧ Same ((Quick.stock (Today.locks count committee k c) Φ (Fresh.fast k c) ((fun _ _ _ => [] : Quick V B)) twoProposals r) v s).older ((Locks.within Φ (Today.locks (B := B) count committee k c)).held v (r.diary twoProposals v) s) := by
   classical
   have low := Today.today_lowers (k := k) (c := c) (committee := committee) (Φ := Φ)
   have sound := Today.today_sound (k := k) (c := c) (committee := committee) (Φ := Φ)
@@ -80,9 +80,10 @@ theorem held_same [Finite V] (ht : Tree B) (v : V) : ∀ s, ((Quick.stock (Today
     have e2 : ((kept k c committee Φ ((fun _ _ _ => [] : Quick V B)) r) v s).new = ∅ := Set.eq_empty_iff_forall_notMem.2 fun L hL => let ⟨M, hM, _⟩ := kept_from.2.2 L hL; let ⟨_, hw, _⟩ := count_new M hM; List.not_mem_nil hw
     let F : B → Prop := fun X => ∀ E ∈ ((kept k c committee Φ ((fun _ _ _ => [] : Quick V B)) r) v s).all, OneChain X E.block
     -- what the node has after the count
-    have eA : ((Quick.stock (Today.locks count committee k c) Φ (addsUp k c) ((fun _ _ _ => [] : Quick V B)) twoProposals r) v (s + 1)).older = {L ∈ ((kept k c committee Φ ((fun _ _ _ => [] : Quick V B)) r) v s).older ∪ (Φ v (4 * s + 6)).store {L ∈ Lock.backTo F '' (Today.locks count committee k c).writes s (fun i _ => r.notes v i) ((kept k c committee Φ ((fun _ _ _ => [] : Quick V B)) r) v s).older | L.block ≠ ⊥} | s + 2 ≤ L.last} := by
+    have eA : ((Quick.stock (Today.locks count committee k c) Φ (Fresh.fast k c) ((fun _ _ _ => [] : Quick V B)) twoProposals r) v (s + 1)).older = {L ∈ ((kept k c committee Φ ((fun _ _ _ => [] : Quick V B)) r) v s).older ∪ (Φ v (4 * s + 6)).store {L ∈ Lock.backTo F '' (Today.locks count committee k c).writes s (fun i _ => r.notes v i) ((kept k c committee Φ ((fun _ _ _ => [] : Quick V B)) r) v s).older | L.block ≠ ⊥} | s + 2 ≤ L.last} := by
       change {L ∈ ((kept k c committee Φ ((fun _ _ _ => [] : Quick V B)) r) v s).older ∪ ((kept k c committee Φ ((fun _ _ _ => [] : Quick V B)) r) v s).recent ∪ _ | _} = _
       rw [e1, Set.union_empty]
+      rfl
     rw [eA]
     by_cases h0 : r.result v s = Option.none
     · -- without a result nothing is written
@@ -156,7 +157,7 @@ theorem noneIsToday : NoneIsToday := by
   intro V B _ _ _ k c committee rank r Φ dom ht P P' v s
   obtain ⟨h0, h⟩ := held_same (k := k) (c := c) (committee := committee) (Φ := Φ) (r := r) ht v s
   have low := Today.today_lowers (k := k) (c := c) (committee := committee) (Φ := Φ)
-  set S₀ := Quick.stock (Today.locks count committee k c) Φ (addsUp k c) (fun _ _ _ => []) twoProposals r v s with hS
+  set S₀ := Quick.stock (Today.locks count committee k c) Φ (Fresh.fast k c) (fun _ _ _ => []) twoProposals r v s with hS
   have hn : S₀.new = ∅ := stock_new v s
   refine ⟨?_, fun hv => ?_, fun S => ?_⟩
   · change Lock.block '' (S₀.older ∪ S₀.recent ∪ S₀.new) \ {⊥} = _
@@ -179,8 +180,8 @@ theorem noneIsToday : NoneIsToday := by
     rfl
   · have h1 := h.image (g := ((Today.locks count committee k c).within Φ).moves v s S) (fun L => (low.1 _ _ _ _).1) moves_kind
     refine Eq.trans ?_ h1.blocks
-    have e : (if S.time = 4 * s + 5 then Quick.ready (addsUp k c) (fun _ _ _ => []) v s S₀ else S₀) = S₀ := by split <;> rfl
-    change Lock.block '' ((if S.time = 4 * s + 5 then Quick.ready (addsUp k c) (fun _ _ _ => []) v s S₀ else S₀).voted (Today.locks count committee k c) Φ v s S).all \ {⊥} = _
+    have e : (if S.time = 4 * s + 5 then Quick.ready (Fresh.fast k c) (fun _ _ _ => []) v s S₀ else S₀) = S₀ := by split <;> rfl
+    change Lock.block '' ((if S.time = 4 * s + 5 then Quick.ready (Fresh.fast k c) (fun _ _ _ => []) v s S₀ else S₀).voted (Today.locks count committee k c) Φ v s S).all \ {⊥} = _
     rw [e]
     change Lock.block '' (_ ∪ (Φ v S.time).store S₀.recent ∪ (Φ v S.time).store S₀.new) \ {⊥} = _
     rw [h0, hn]

@@ -1,4 +1,5 @@
 module
+public import ConsensusLeanTest.Layers.FastLocks.AddsUp
 public import ConsensusLeanTest.Layers.Framed.Rule
 public import Mathlib.Order.Cover
 
@@ -54,6 +55,24 @@ noncomputable def _root_.Consensus.Layers.Framed.Limits.store (l : Limits B) (H 
     Set (Lock B) :=
   (fun L => l.pull L L) '' H
 
+/-- **How a node writes a new lock.** -/
+structure Fresh (B : Type) where
+  /-- `last s H` is the last slot in which a new lock of slot `s` binds votes, if `H` are the locks
+  of earlier slots. -/
+  last : Nat → Set (Lock B) → Nat
+  /-- The new lock moves when it is written, like the locks that the node has. If not, it first
+  moves when the node next stores its locks. -/
+  moved : Bool := true
+
+/-- **Today's fast locks**, by `addsUp`. An early one expires like any other. -/
+noncomputable abbrev Fresh.fast (k c : Nat) (moved : Bool := true) : Fresh B := ⟨addsUp k c, moved⟩
+
+/-- New locks as the node writes them. -/
+noncomputable def Fresh.put (e : Fresh B) (l : Limits B) (H : Set (Lock B)) : Set (Lock B) :=
+  match e.moved with
+  | true => l.store H
+  | false => H
+
 /-- The locks of a node in slot `s + 1`. -/
 structure Stock (B : Type) where
   /-- Those that it wrote before slot `s`, and at the count of slot `s - 1`. -/
@@ -71,13 +90,11 @@ def all (S : Stock B) : Set (Lock B) := S.older ∪ S.recent ∪ S.new
 noncomputable def stored (S : Stock B) (l : Limits B) : Stock B :=
   ⟨l.store S.older, l.store S.recent, l.store S.new⟩
 
-/-- **A write in slot `s`.** The node stores all its locks where its limits move them now, the new
-one too. `last s H` is the last slot in which a new lock of slot `s` binds votes, if `H` are the
-locks of earlier slots. -/
-noncomputable def write (last : Nat → Set (Lock B) → Nat) (s : Nat) (S : Stock B) (w : Write V B) :
-    Stock B :=
+/-- **A write in slot `s`.** The node stores all its locks where its limits move them now, and adds
+the new one. -/
+noncomputable def write (e : Fresh B) (s : Nat) (S : Stock B) (w : Write V B) : Stock B :=
   let T := S.stored w.limits
-  { T with new := T.new ∪ w.limits.store {⟨"fast", w.block, last s (T.older ∪ T.recent)⟩} }
+  { T with new := T.new ∪ e.put w.limits {⟨"fast", w.block, e.last s (T.older ∪ T.recent)⟩} }
 
 /-- **When a node may confirm a block early**: the block extends its root, three quarters of the
 committee back it, and no lock is against it, where the limits move the locks now. -/
@@ -88,22 +105,21 @@ def Allows (size : Nat → Set V → Nat) (committee : Nat → Set V) (s : Nat) 
 
 /-- Each of these writes is allowed when it comes. -/
 def AllowsAll (size : Nat → Set V → Nat) (committee : Nat → Set V)
-    (last : Nat → Set (Lock B) → Nat) (s : Nat) : Stock B → List (Write V B) → Prop
+    (e : Fresh B) (s : Nat) : Stock B → List (Write V B) → Prop
   | _, [] => True
   | S, w :: ws => S.Allows size committee s w ∧
-      AllowsAll size committee last s (S.write last s w) ws
+      AllowsAll size committee e s (S.write e s w) ws
 
 end Stock
 
 /-! ## The level with these locks -/
 
 section
-variable (Λ : Locks V B) (Φ : V → (time : Nat) → Limits B) (last : Nat → Set (Lock B) → Nat)
-  (q : Quick V B)
+variable (Λ : Locks V B) (Φ : V → (time : Nat) → Limits B) (e : Fresh B) (q : Quick V B)
 
 /-- The locks after the writes of slot `s + 1` before the vote. -/
 noncomputable def Quick.ready (v : V) (s : Nat) (S : Stock B) : Stock B :=
-  (q v (s + 1) 1).foldl (Stock.write last (s + 1)) S
+  (q v (s + 1) 1).foldl (Stock.write e (s + 1)) S
 
 /-- What a vote in slot `s + 1` with these votes of slot `s` makes of the locks: older ones move by
 their rule, and all move by the limits. -/
@@ -117,30 +133,30 @@ open Classical in
 the vote leaves them where they are. -/
 noncomputable def Quick.after (b : Ballot V B) (r : Run V B) (v : V) (s : Nat) (S : Stock B) :
     Stock B :=
-  if v ∈ r.up s 5 then (q.ready last v s S).voted Λ Φ v s (r.used b v s) else q.ready last v s S
+  if v ∈ r.up s 5 then (q.ready e v s S).voted Λ Φ v s (r.used b v s) else q.ready e v s S
 
 open Classical in
 /-- What becomes of the locks `S` of node `v` in slot `s + 1`, until it has counted slot `s`: by its
 writes, its vote, its last writes, and the count.
 
-If the count has a result, the node stores all locks where its limits then move them. It writes the
-new ones on the highest blocks that no lock is against, not even an optimistic one of the slot that
+If the count has a result, the node stores its locks where its limits then move them. It writes new
+ones on the highest blocks that no lock is against, not even an optimistic one of the slot that
 has begun. -/
 noncomputable def Quick.counted (b : Ballot V B) (r : Run V B) (v : V) (s : Nat) (S : Stock B) :
     Stock B :=
-  let S := (q v (s + 1) 2).foldl (Stock.write last (s + 1)) (q.after Λ Φ last b r v s S)
+  let S := (q v (s + 1) 2).foldl (Stock.write e (s + 1)) (q.after Λ Φ e b r v s S)
   let l := Φ v (4 * s + 6)
   let T := if r.result v s = none then S else S.stored l
   let fits := fun X => ∀ M ∈ T.all, OneChain X M.block
   let new := {L ∈ Lock.backTo fits '' Λ.writes s (fun i _ => r.notes v i) T.older | L.block ≠ ⊥}
-  ⟨T.older ∪ T.recent ∪ l.store new, T.new, ∅⟩
+  ⟨T.older ∪ T.recent ∪ e.put l new, T.new, ∅⟩
 
 /-- **The locks of node `v`** from 2 delays after the start of slot `s` until it writes in slot
 `s + 1`, but for those that bind no vote of a later slot. -/
 noncomputable def Quick.stock (b : Ballot V B) (r : Run V B) (v : V) : (s : Nat) → Stock B
   | 0 => ⟨∅, ∅, ∅⟩
   | s + 1 =>
-    let T := q.counted Λ Φ last b r v s (Quick.stock b r v s)
+    let T := q.counted Λ Φ e b r v s (Quick.stock b r v s)
     ⟨{L ∈ T.older | s + 2 ≤ L.last}, {L ∈ T.recent | s + 2 ≤ L.last}, ∅⟩
 
 /-- **The level with locks `Λ` inside limits `Φ`, and early confirmations `q`.** A voter has written
@@ -149,11 +165,11 @@ noncomputable def Count.withQuick (c : Count V B) (b : Ballot V B) : Parts V B w
   toCount := c
   ballot := b
   binds r v s L :=
-    let S := q.stock Λ Φ last b r v s
-    Lock.block '' ((if L.time = 4 * s + 5 then q.ready last v s S else S).voted Λ Φ v s L).all
-  vetoes r v s := Lock.block '' (((q v (s + 1) 2).foldl (Stock.write last (s + 1))
-    (q.after Λ Φ last b r v s (q.stock Λ Φ last b r v s))).stored (Φ v (4 * s + 6))).all
-  holds r v s := Lock.block '' (q.stock Λ Φ last b r v s).all
+    let S := q.stock Λ Φ e b r v s
+    Lock.block '' ((if L.time = 4 * s + 5 then q.ready e v s S else S).voted Λ Φ v s L).all
+  vetoes r v s := Lock.block '' (((q v (s + 1) 2).foldl (Stock.write e (s + 1))
+    (q.after Λ Φ e b r v s (q.stock Λ Φ e b r v s))).stored (Φ v (4 * s + 6))).all
+  holds r v s := Lock.block '' (q.stock Λ Φ e b r v s).all
 
 /-! ## When a node writes -/
 
@@ -173,16 +189,16 @@ structure Quick.Rule (size : Nat → Set V → Nat) (committee : Nat → Set V) 
   /-- A node that stays awake still has these votes. A restart loses them. -/
   own : ∀ v s d, v ∈ r.up s d → ∀ w ∈ q v s d, w.votes.all ⊆ r.seen v s d
   /-- Every write is allowed when it comes. -/
-  may : ∀ v s, let S := q.stock Λ Φ last b r v s
-    S.AllowsAll size committee last (s + 1) (q v (s + 1) 1) ∧
-      (q.after Λ Φ last b r v s S).AllowsAll size committee last (s + 1) (q v (s + 1) 2)
+  may : ∀ v s, let S := q.stock Λ Φ e b r v s
+    S.AllowsAll size committee e (s + 1) (q v (s + 1) 1) ∧
+      (q.after Λ Φ e b r v s S).AllowsAll size committee e (s + 1) (q v (s + 1) 2)
   /-- A block that three quarters back 2 delays into the slot is confirmed early, or one above it,
   if the node is awake since the slot before, if no lock that it had when the slot began is against
   the block, and if no other block that it confirmed early in this slot is. -/
   must : ∀ v s, v ∈ r.awake s → v ∈ r.up (s + 1) 2 → ∀ C,
     (Φ v (4 * (s + 1) + 2)).root ≤ C →
       ThreeQuarters size committee (s + 1) (r.look v (s + 1) 2 (4 * (s + 1) + 2)) C →
-        (∀ M ∈ (q.stock Λ Φ last b r v s).all, OneChain C M.block) →
+        (∀ M ∈ (q.stock Λ Φ e b r v s).all, OneChain C M.block) →
           (∀ w ∈ q.all v (s + 1), OneChain C w.block) → ∃ w ∈ q.all v (s + 1), C ≤ w.block
   /-- **Votes have an order**: a voter that has another's vote when it writes before its own vote
   comes later. Else two voters of one slot could each be bound by a lock that rests on the vote of

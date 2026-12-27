@@ -67,10 +67,10 @@ end
 /-- It holds in every slot in which fewer than half of the committee are faulty: others that are no
 voters. -/
 def QuickSound : Prop := ∀ (V B : Type) [PartialOrder B] [OrderBot B] (size : Nat → Set V → Nat)
-  (committee : Nat → Set V) (last : Nat → Set (Lock B) → Nat) (Φ : V → Nat → Limits B)
+  (committee : Nat → Set V) (e : Fresh B) (Φ : V → Nat → Limits B)
   (c : Count V B) (Λ : Locks V B) (q : Quick V B) (b : Ballot V B) (r : Run V B),
-    Counts size → r.Follows (c.withQuick Λ Φ last q b) →
-      q.Rule Λ Φ last size committee b r →
+    Counts size → r.Follows (c.withQuick Λ Φ e q b) →
+      q.Rule Λ Φ e size committee b r →
         ∀ s, 2 * size s (r.others s \ r.voters s) < size s (committee s) → Quick.Sound q r s
 
 /-- A slot on time is such a slot, since voters outnumber the others and both are members. -/

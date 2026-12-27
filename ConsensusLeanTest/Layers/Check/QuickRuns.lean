@@ -194,7 +194,7 @@ theorem cap_ge {s v} (hs : s ≠ 0) : (if l then g else b) ≤ cap l s v := by
   cases l
   · exact le_rfl
   · exact Or.inl rfl
-theorem lock_cap {v s} : ∀ L ∈ (Quick.stock (Today.locks count com 2 2) Φ (addsUp 2 2) (quick l) twoProposals (run l) v s).older, L.block ≤ cap l s v := by
+theorem lock_cap {v s} : ∀ L ∈ (Quick.stock (Today.locks count com 2 2) Φ (Fresh.fast 2 2) (quick l) twoProposals (run l) v s).older, L.block ≤ cap l s v := by
   intro L hL
   obtain ⟨h0, j, hj, ⟨w, hw, h1, H, h2⟩ | ⟨H, N, hN, h1, h2, h3⟩⟩ := (stock_own s).1 L hL
   · obtain ⟨rfl, rfl, rfl⟩ := quick_all l hw
@@ -296,9 +296,9 @@ theorem lock_there : b ∈ (P true).binds (run true) 0 2 (full (V true 0 2 3) 13
     exact key (min s 3) (by omega) h
   have none' : ∀ s d, quick true 0 (s + 2) d = [] := fun s d => ite_eq_right (by omega)
   -- in slot 1 it is an optimistic one
-  obtain ⟨L, hL, hb, hl⟩ : ∃ L ∈ (Quick.stock (Today.locks count com 2 2) Φ (addsUp 2 2) (quick true) twoProposals (run true) 0 1).recent, L.block = b ∧ L.last = 3 := by
+  obtain ⟨L, hL, hb, hl⟩ : ∃ L ∈ (Quick.stock (Today.locks count com 2 2) Φ (Fresh.fast 2 2) (quick true) twoProposals (run true) 0 1).recent, L.block = b ∧ L.last = 3 := by
     classical
-    set A := Quick.after (Today.locks count com 2 2) Φ (addsUp 2 2) (quick true) twoProposals (run true) 0 0 ⟨∅, ∅, ∅⟩ with hA
+    set A := Quick.after (Today.locks count com 2 2) Φ (Fresh.fast 2 2) (quick true) twoProposals (run true) 0 0 ⟨∅, ∅, ∅⟩ with hA
     have e1 : A.older = ∅ := Set.eq_empty_iff_forall_notMem.2 fun L hL => let ⟨_, h, _⟩ := after_older L hL; h
     have e2 : A.recent = ∅ := Set.eq_empty_iff_forall_notMem.2 fun L hL => let ⟨_, h, _⟩ := after_recent L hL; h
     set T := A.stored (Φ 0 6)
@@ -315,7 +315,7 @@ theorem lock_there : b ∈ (P true).binds (run true) 0 2 (full (V true 0 2 3) 13
     rw [ite_eq_right (some' 0 (by omega))]
     exact ⟨M, hM, rfl⟩
   -- it joins the others at the count of slot 1
-  obtain ⟨L, hL, hb⟩ : ∃ L ∈ (Quick.stock (Today.locks count com 2 2) Φ (addsUp 2 2) (quick true) twoProposals (run true) 0 2).older, L.block = b := by
+  obtain ⟨L, hL, hb⟩ : ∃ L ∈ (Quick.stock (Today.locks count com 2 2) Φ (Fresh.fast 2 2) (quick true) twoProposals (run true) 0 2).older, L.block = b := by
     classical
     have hM : (Φ 0 9).pull L L ∈ (atCount 2 2 com Φ (quick true) (run true) 0 1).recent := by
       unfold atCount
@@ -332,8 +332,8 @@ theorem lock_there : b ∈ (P true).binds (run true) 0 2 (full (V true 0 2 3) 13
     unfold kept
     rw [ite_eq_right (some' 1 le_rfl)]
     exact ⟨_, hM, rfl⟩
-  have hL : L ∈ (if (13 : Nat) = 4 * 2 + 5 then Quick.ready (addsUp 2 2) (quick true) 0 2 (Quick.stock (Today.locks count com 2 2) Φ (addsUp 2 2) (quick true) twoProposals (run true) 0 2)
-      else Quick.stock (Today.locks count com 2 2) Φ (addsUp 2 2) (quick true) twoProposals (run true) 0 2).older := by
+  have hL : L ∈ (if (13 : Nat) = 4 * 2 + 5 then Quick.ready (Fresh.fast 2 2) (quick true) 0 2 (Quick.stock (Today.locks count com 2 2) Φ (Fresh.fast 2 2) (quick true) twoProposals (run true) 0 2)
+      else Quick.stock (Today.locks count com 2 2) Φ (Fresh.fast 2 2) (quick true) twoProposals (run true) 0 2).older := by
     rw [ite_eq_left rfl]
     unfold Quick.ready
     rw [show quick true 0 (2 + 1) 1 = [] from none' 1 1]
@@ -471,7 +471,7 @@ theorem early_three : ThreeQuarters count com 1 (early l).votes b := by
   have key : ∀ l, 3 * 8 ≤ 4 * card fun x => ∃ X, S l 1 0 2 x X = true ∧ b ≤ X := by decide +kernel
   exact key l
 
-theorem rule : (quick l).Rule (Today.locks count com 2 2) Φ (addsUp 2 2) count com twoProposals (run l) where
+theorem rule : (quick l).Rule (Today.locks count com 2 2) Φ (Fresh.fast 2 2) count com twoProposals (run l) where
   members _ := Set.subset_univ _
   direct := by rintro s v _ ⟨rfl, rfl⟩; exact cov v
   start v d := ite_eq_right (by omega)
@@ -486,7 +486,7 @@ theorem rule : (quick l).Rule (Today.locks count com 2 2) Φ (addsUp 2 2) count 
     refine ⟨by rw [h1]; trivial, ?_⟩
     by_cases h : v = 0 ∧ s = 0
     · obtain ⟨rfl, rfl⟩ := h
-      refine (⟨⟨bot_le, early_three l, fun M hM => ?_⟩, trivial⟩ : Stock.AllowsAll count com (addsUp 2 2) 1 _ [early l])
+      refine (⟨⟨bot_le, early_three l, fun M hM => ?_⟩, trivial⟩ : Stock.AllowsAll count com (Fresh.fast 2 2) 1 _ [early l])
       obtain (hM | hM) | hM := hM <;> obtain ⟨L, hL, -⟩ := store_from hM
       · obtain ⟨_, h, _⟩ := after_older L hL; exact h.elim
       · obtain ⟨_, h, _⟩ := after_recent L hL; exact h.elim

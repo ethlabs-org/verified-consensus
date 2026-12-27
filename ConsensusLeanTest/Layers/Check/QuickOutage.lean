@@ -48,19 +48,19 @@ theorem trim_keeps {v s C} (hu : r.Uncontested (wider k c committee way Φ dom q
 
 /-- A lock on `C` stays at the writes before a vote and at the vote. -/
 theorem after_keep {v s C} (hu : r.Uncontested (wider k c committee way Φ dom q) (s + 1) C) (hR : ∃ i < s, ∃ R, r.result v i = some R ∧ C ≤ R) (hC : (Outcome.AllVoteFor (Run.outcome r (wider k c committee way Φ dom q))) s C) {S : Stock B} {L : Lock B} (hL : L ∈ S.older) (hb : L.block = C) :
-    ∃ M ∈ ((Quick.after (Today.locks count committee k c) Φ (addsUp k c) q way.ballot r) v s S).older, M.block = C ∧ M.last = L.last := by
+    ∃ M ∈ ((Quick.after (Today.locks count committee k c) Φ (Fresh.fast k c way.moved) q way.ballot r) v s S).older, M.block = C ∧ M.last = L.last := by
   classical
   have has : C ∈ r.has v (4 * (s + 1)) := let ⟨i, hi, R, hR, hCR⟩ := hR; G.chain.stores v _ _ (by omega) (G.result_known hR hCR)
-  obtain ⟨M, hM, h1, h2⟩ := writes_keep (last := addsUp k c) (s := s + 1) (ws := q v (s + 1) 1) hL fun w hw => hb ▸ G.earlyFits v s w hw C has hu
+  obtain ⟨M, hM, h1, h2⟩ := writes_keep (e := Fresh.fast k c way.moved) (s := s + 1) (ws := q v (s + 1) 1) hL fun w hw => hb ▸ G.earlyFits v s w hw C has hu
   change ∃ M ∈ (if v ∈ r.up s 5 then _ else _ : Stock B).older, _
   split
   · exact ⟨_, ⟨M, hM, rfl⟩, G.move_keeps hu (h1.trans hb) hR hC, ((Today.today_lowers (k := k) (c := c) (committee := committee) (Φ := Φ)).1 _ _ _ _).2.trans h2⟩
   · exact ⟨M, hM, h1.trans hb, h2⟩
 /-- And at the writes after it. -/
 theorem late_keep {v s C} (hu : r.Uncontested (wider k c committee way Φ dom q) (s + 1) C) (hq : ∀ u, ∀ w ∈ q.all u (s + 1), OneChain C w.block) (hR : ∃ i < s, ∃ R, r.result v i = some R ∧ C ≤ R) {S : Stock B} {L : Lock B} (hL : L ∈ S.older) (hb : L.block = C) :
-    ∃ M ∈ ((q v (s + 1) 2).foldl (Stock.write (addsUp k c) (s + 1)) S).older, M.block = C ∧ M.last = L.last := by
+    ∃ M ∈ ((q v (s + 1) 2).foldl (Stock.write (Fresh.fast k c way.moved) (s + 1)) S).older, M.block = C ∧ M.last = L.last := by
   have has : C ∈ r.has v (4 * (s + 1)) := let ⟨i, hi, R, hR, hCR⟩ := hR; G.chain.stores v _ _ (by omega) (G.result_known hR hCR)
-  obtain ⟨M, hM, h1, h2⟩ := writes_keep (last := addsUp k c) (s := s + 1) (ws := q v (s + 1) 2) hL fun w hw => hb ▸ G.lateFits v s w hw C has hu hq
+  obtain ⟨M, hM, h1, h2⟩ := writes_keep (e := Fresh.fast k c way.moved) (s := s + 1) (ws := q v (s + 1) 2) hL fun w hw => hb ▸ G.lateFits v s w hw C has hu hq
   exact ⟨M, hM, h1.trans hb, h2⟩
 
 /-- What the proof about an outage goes by: `C` was fixed in slot `s₀`, early enough, and voters have voted for it until slot `w`. -/
@@ -140,7 +140,7 @@ theorem voted : ∀ t < w, ∀ u, ∀ X ∈ (wider k c committee way Φ dom q).h
   exact voted_mono (hV.imp (fun h => le_bot_iff.1 (h1.trans h.le)) fun ⟨i, a, x, b, h⟩ => ⟨i, a, x, b, h1.trans h⟩) hj.le
 
 /-- **A lock on `C` stays**, if the results of a node in `k` slots in a row extend `C`. -/
-theorem stay (hC : C ≠ ⊥) {n u} (hn : s₀ ≤ n) (hR : Past.Rests (j := n) (fun i _ => r.notes u i) k C) : ∀ t, n < t → t < n + k → t < w → ∃ L ∈ ((Quick.stock (Today.locks count committee k c) Φ (addsUp k c) q way.ballot r) u t).older, L.block = C ∧ n + k ≤ L.last := by
+theorem stay (hC : C ≠ ⊥) {n u} (hn : s₀ ≤ n) (hR : Past.Rests (j := n) (fun i _ => r.notes u i) k C) : ∀ t, n < t → t < n + k → t < w → ∃ L ∈ ((Quick.stock (Today.locks count committee k c) Φ (Fresh.fast k c way.moved) q way.ballot r) u t).older, L.block = C ∧ n + k ≤ L.last := by
   classical
   have hk := O.outage.binds
   have hres : ∀ t, n < t → ∃ i < t, ∃ R, r.result u i = some R ∧ C ≤ R := fun t ht => ⟨n, ht, hR.2 n le_rfl (by omega)⟩
@@ -158,15 +158,15 @@ theorem stay (hC : C ≠ ⊥) {n u} (hn : s₀ ≤ n) (hR : Past.Rests (j := n) 
       have hu : r.Uncontested (wider k c committee way Φ dom q) (t + 1) C := O.uncontested (by omega)
       obtain ⟨M, hM, hb', hl'⟩ := G.after_keep hu (hres t h) (O.votes t (by omega) (by omega)) hL hb
       obtain ⟨N, hN, hb'', hl''⟩ := G.late_keep hu (quick h3) (hres t h) hM hb'
-      obtain ⟨N', hN', hb₃, hl₃⟩ : ∃ N' ∈ (keptBy way.ballot k c committee Φ q r u t).older, N'.block = C ∧ N'.last = N.last := by
+      obtain ⟨N', hN', hb₃, hl₃⟩ : ∃ N' ∈ (keptBy way.ballot way.moved k c committee Φ q r u t).older, N'.block = C ∧ N'.last = N.last := by
         unfold keptBy
         split
         · exact ⟨N, hN, hb'', rfl⟩
         · obtain ⟨N', h5, h6, h7⟩ := store_keeps hN (hb'' ▸ fits h.le h3)
           exact ⟨N', h5, h6.trans hb'', h7⟩
       exact ⟨N', ⟨Or.inl (Or.inl hN'), by omega⟩, hb₃, by omega⟩
-    · obtain ⟨N, hN, hb, hl⟩ := G.laws.1 n (fun i _ => r.notes u i) (keptBy way.ballot k c committee Φ q r u n).older C hR
-      have fits' : ∀ M ∈ (keptBy way.ballot k c committee Φ q r u n).all, OneChain C M.block := by
+    · obtain ⟨N, hN, hb, hl⟩ := G.laws.1 n (fun i _ => r.notes u i) (keptBy way.ballot way.moved k c committee Φ q r u n).older C hR
+      have fits' : ∀ M ∈ (keptBy way.ballot way.moved k c committee Φ q r u n).all, OneChain C M.block := by
         obtain ⟨k1, k2, k3⟩ := kept_from (k := k) (c := c) (committee := committee) (Φ := Φ) (q := q) (r := r) (v := u) (s := n)
         rintro M ((hM | hM) | hM)
         · obtain ⟨M', hM', h4, -⟩ := k1 M hM
@@ -178,9 +178,9 @@ theorem stay (hC : C ≠ ⊥) {n u} (hn : s₀ ≤ n) (hR : Past.Rests (j := n) 
         · obtain ⟨M', hM', h4, -⟩ := k3 M hM
           obtain ⟨w', hw, h5, -⟩ := count_new M' hM'
           exact one_down G.chain.tree (quick h3 u w' hw) le_rfl (h4.trans h5)
-      have e := backTo_eq (stays := fun X => ∀ M ∈ (keptBy way.ballot k c committee Φ q r u n).all, OneChain X M.block) (hb.symm ▸ fits')
-      obtain ⟨L, hL, hb', hl'⟩ := store_keeps (l := Φ u (4 * n + 6)) (H := {L ∈ Lock.backTo (fun X => ∀ M ∈ (keptBy way.ballot k c committee Φ q r u n).all, OneChain X M.block) ''
-        (Today.locks count committee k c).writes n (fun i _ => r.notes u i) (keptBy way.ballot k c committee Φ q r u n).older | L.block ≠ ⊥}) ⟨⟨N, hN, rfl⟩, by rw [e, hb]; exact hC⟩ (by rw [e, hb]; exact fits le_rfl h3)
+      have e := backTo_eq (stays := fun X => ∀ M ∈ (keptBy way.ballot way.moved k c committee Φ q r u n).all, OneChain X M.block) (hb.symm ▸ fits')
+      obtain ⟨L, hL, hb', hl'⟩ := put_keeps (e := Fresh.fast k c way.moved) (l := Φ u (4 * n + 6)) (H := {L ∈ Lock.backTo (fun X => ∀ M ∈ (keptBy way.ballot way.moved k c committee Φ q r u n).all, OneChain X M.block) ''
+        (Today.locks count committee k c).writes n (fun i _ => r.notes u i) (keptBy way.ballot way.moved k c committee Φ q r u n).older | L.block ≠ ⊥}) ⟨⟨N, hN, rfl⟩, by rw [e, hb]; exact hC⟩ (by rw [e, hb]; exact fits le_rfl h3)
       have h5 : L.last = N.last := hl'
       exact ⟨L, ⟨Or.inr hL, by omega⟩, (hb'.trans e).trans hb, by omega⟩
 end Through
@@ -208,7 +208,7 @@ theorem outage_solid {m e s₀ C} (O : (Quick.outcome q (wider k c committee way
   have hbot : C = ⊥ → ∀ {X : B}, C ≤ X := fun e _ => e.le.trans bot_le
   -- what holds the nodes that were awake before the outage
   have armed : ∀ u t, (∀ i, m ≤ i + k → i ≤ m → i < t → u ∈ r.awake i) → m ≤ t → t < e → (∀ i, s₀ < i → i ≤ t → (Outcome.AllVoteFor (Run.outcome r (wider k c committee way Φ dom q))) i C) →
-      C ≤ (Φ u (4 * (t + 1))).root ∨ (∃ L ∈ ((Quick.after (Today.locks count committee k c) Φ (addsUp k c) q way.ballot r) u t ((Quick.stock (Today.locks count committee k c) Φ (addsUp k c) q way.ballot r) u t)).older, L.block = C) ∧ ∃ i < t, ∃ R, r.result u i = some R ∧ C ≤ R := by
+      C ≤ (Φ u (4 * (t + 1))).root ∨ (∃ L ∈ ((Quick.after (Today.locks count committee k c) Φ (Fresh.fast k c way.moved) q way.ballot r) u t ((Quick.stock (Today.locks count committee k c) Φ (Fresh.fast k c way.moved) q way.ballot r) u t)).older, L.block = C) ∧ ∃ i < t, ∃ R, r.result u i = some R ∧ C ≤ R := by
     intro u t hu h1 h2 hall
     by_cases hC0 : C = ⊥
     · exact Or.inl (hbot hC0)

@@ -38,7 +38,7 @@ variable {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {onPayload : B �
 
 /-- The way of ePBS. -/
 noncomputable abbrev way (slot rank : B → Nat) (f : Record V (Place onPayload)) (K : V → Nat → Known (Place onPayload)) (r : Run V (Place onPayload)) (W : Mail V B) : Way V (Place onPayload) :=
-  ⟨fun Φ dom => (TodayEpbs.count slot rank (ready r W) Φ dom).heads, Bt slot rank f K r W, fun r s p Q => r.OnlyLeader s p Q ∧ Passed r W s ∧ ∀ v ∈ r.voters (s + 1), W.lone v (4 * s + 5)⟩
+  ⟨fun Φ dom => (TodayEpbs.count slot rank (ready r W) Φ dom).heads, Bt slot rank f K r W, fun r s p Q => r.OnlyLeader s p Q ∧ Passed r W s ∧ ∀ v ∈ r.voters (s + 1), W.lone v (4 * s + 5), false⟩
 /-- The level. -/
 noncomputable abbrev lev (slot rank : B → Nat) (k c : Nat) (committee : Nat → Set V) (f : Record V (Place onPayload)) (K : V → Nat → Known (Place onPayload)) (r : Run V (Place onPayload)) (W : Mail V B) (q : Quick V (Place onPayload)) :
     Parts V (Place onPayload) := protocol slot rank k c committee (TodayEpbs.lim f K) r W q
@@ -127,7 +127,7 @@ theorem member_from {v s S X} (hX : X ∈ memberLocks k c committee (TodayEpbs.l
     · obtain ⟨N, hN, h1, -⟩ := k2 M hM
       obtain ⟨N', hN', h2, -⟩ := count_recent N hN
       exact Or.inl ⟨_, way_stock_holds (Or.inr hN'), h0.trans (h1.trans h2)⟩
-    · obtain ⟨_, ⟨⟨N, hN, rfl⟩, -⟩, h1, h2⟩ := store_from hM
+    · obtain ⟨_, ⟨⟨N, hN, rfl⟩, -⟩, h1, h2⟩ := put_from hM
       have h3 : N.block ∈ {Y | ∃ T, r.result v s = some T ∧ Y ≤ T} := by
         have h2 : M.last = N.last := h2
         rcases hN with ⟨-, hN, h4⟩ | ⟨-, -, -, hN⟩

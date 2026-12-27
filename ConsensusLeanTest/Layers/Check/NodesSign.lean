@@ -156,7 +156,7 @@ theorem new_lock [Finite V] (h : r.Follows) (hx : x.Valid) (hk : 2 ≤ k) (hc : 
 /-- The locks of a run do not depend on who the others are. -/
 theorem locks_others {rank : B → Nat} {f : Record V B} {K : V → Nat → Known B} {q : Quick V B} {R : Chain.Run V B} {o : Nat → Set V} :
     signerLocks k c committee rank f K q { R with others := o } = signerLocks k c committee rank f K q R := by
-  have e : ∀ Φ v s, q.stock (La k c committee) Φ (addsUp k c) twoProposals { R with others := o } v s = q.stock (La k c committee) Φ (addsUp k c) twoProposals R v s := by
+  have e : ∀ Φ v s, q.stock (La k c committee) Φ (Fresh.fast k c) twoProposals { R with others := o } v s = q.stock (La k c committee) Φ (Fresh.fast k c) twoProposals R v s := by
     intro Φ v s
     induction s with
     | zero => rfl
@@ -165,13 +165,13 @@ theorem locks_others {rank : B → Nat} {f : Record V B} {K : V → Nat → Know
       rw [ih]
       rfl
   have hold : ∀ v t T, (signerLocks k c committee rank f K q { R with others := o }).holds v t T = (signerLocks k c committee rank f K q R).holds v t T := fun v t T => by
-    change ((_ ∧ ∃ X ∈ Lock.block '' (q.stock (La k c committee) _ (addsUp k c) twoProposals { R with others := o } v _).all, _) ∨ _) = _
+    change ((_ ∧ ∃ X ∈ Lock.block '' (q.stock (La k c committee) _ (Fresh.fast k c) twoProposals { R with others := o } v _).all, _) ∨ _) = _
     rw [e]
     rfl
   have write : ∀ v j, newLocks k c committee (fun v t => (K v t).limits f) q { R with others := o } v j = newLocks k c committee (fun v t => (K v t).limits f) q R v j := fun v j => by
     unfold newLocks
     dsimp only
-    rw [show q.stock (Today.locks (fun _ A => A.ncard) committee k c) _ (addsUp k c) twoProposals { R with others := o } v j = _ from e _ v j]
+    rw [show q.stock (Today.locks (fun _ A => A.ncard) committee k c) _ (Fresh.fast k c) twoProposals { R with others := o } v j = _ from e _ v j]
     rfl
   exact congrArg₂ (fun a b => (⟨a, b, _⟩ : Today.SignerLocks V B)) (funext fun v => funext fun t => funext fun T => hold v t T)
     (funext fun v => funext fun j => funext fun C => congrArg (fun S : Set (Lock B) => ∃ L ∈ S, C ≤ L.block) (write v j))

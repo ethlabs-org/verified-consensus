@@ -30,12 +30,12 @@ noncomputable def newLocks (k c : Nat) (committee : Nat → Set V) (Φ : V → N
     (q : Quick V B) (r : Run V B) (v : V) (j : Nat) : Set (Lock B) :=
   let size := fun (_ : Nat) (A : Set V) => A.ncard
   let Λ := locks size committee k c
-  let last := addsUp k c
-  let T := ((q v (j + 1) 2).foldl (Stock.write last (j + 1))
-    (q.after Λ Φ last twoProposals r v j (q.stock Λ Φ last twoProposals r v j))).stored
+  let e := Fresh.fast k c
+  let T := ((q v (j + 1) 2).foldl (Stock.write e (j + 1))
+    (q.after Λ Φ e twoProposals r v j (q.stock Λ Φ e twoProposals r v j))).stored
       (Φ v (4 * j + 6))
   {L ∈ Lock.backTo (fun X => ∀ M ∈ T.all, OneChain X M.block) ''
-    fastLocks size committee last j (fun i _ => r.notes v i) T.older | L.block ≠ ⊥}
+    fastLocks size committee e.last j (fun i _ => r.notes v i) T.older | L.block ≠ ⊥}
 
 /-- **The locks of this level**, for signing. -/
 noncomputable def signerLocks (k c : Nat) (committee : Nat → Set V) (rank : B → Nat)

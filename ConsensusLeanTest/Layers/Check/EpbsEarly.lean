@@ -77,7 +77,7 @@ theorem backed_top (s) : ThreeQuarters (ncards N4) com s (full (voted s) (4 * s 
   change 3 * (Set.univ : Set N4).ncard ≤ 4 * (Set.univ : Set N4).ncard
   omega
 
-theorem rule : quick.Rule (Today.locks (ncards N4) com 2 2) (TodayEpbs.lim record K) (addsUp 2 2) (ncards N4) com (votes id id (TodayEpbs.lim record K) run said) run where
+theorem rule : quick.Rule (Today.locks (ncards N4) com 2 2) (TodayEpbs.lim record K) (fresh 2 2) (ncards N4) com (votes id id (TodayEpbs.lim record K) run said) run where
   members _ := Set.subset_univ _
   direct s v Q hQ := by
     obtain ⟨-, rfl⟩ := hQ

@@ -183,11 +183,11 @@ theorem quarters_voter (hc : Counts size) {s C} {w : Write V B} (hw : Genuine r 
   omega
 
 /-- What the test says about each write, whatever locks the node has. -/
-theorem allowed {last : Nat → Set (Lock B) → Nat} {s : Nat} : ∀ {ws : List (Write V B)} {S : Stock B}, S.AllowsAll size committee last s ws → ∀ w ∈ ws, w.limits.root ≤ w.block ∧ ThreeQuarters size committee s w.votes w.block
+theorem allowed {e : Fresh B} {s : Nat} : ∀ {ws : List (Write V B)} {S : Stock B}, S.AllowsAll size committee e s ws → ∀ w ∈ ws, w.limits.root ≤ w.block ∧ ThreeQuarters size committee s w.votes w.block
   | [], _, _, _, hw => by cases hw
   | _ :: _, _, h, w, hw => (List.mem_cons.1 hw).elim (fun e => e ▸ ⟨h.1.1, h.1.2.1⟩) (allowed h.2 w)
 
-theorem quick_allowed {last : Nat → Set (Lock B) → Nat} {Φ : V → Nat → Limits B} {Λ : Locks V B} {q : Quick V B} {b : Ballot V B} (R : q.Rule Λ Φ last size committee b r) {v s} :
+theorem quick_allowed {e : Fresh B} {Φ : V → Nat → Limits B} {Λ : Locks V B} {q : Quick V B} {b : Ballot V B} (R : q.Rule Λ Φ e size committee b r) {v s} :
     ∀ w ∈ q.all v (s + 1), w.limits.root ≤ w.block ∧ ThreeQuarters size committee (s + 1) w.votes w.block := fun w hw =>
   (List.mem_append.1 hw).elim (allowed (R.may v s).1 w) (allowed (R.may v s).2 w)
 

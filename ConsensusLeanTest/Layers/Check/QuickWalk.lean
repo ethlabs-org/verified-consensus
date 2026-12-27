@@ -20,7 +20,7 @@ variable {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {k c : Nat} {comm
 /-! What the locks rest on, for the walk of today. -/
 
 theorem holds_fixed {v s X} (hX : X ∈ (wide k c committee rank Φ dom q).holds r v s) : (∃ j < s, Fixed q r j X) ∨ Quickly q s X := way_holds_fixed hX
-theorem stock_holds {v s} {L : Lock B} (hL : L ∈ ((Quick.stock (Today.locks count committee k c) Φ (addsUp k c) q twoProposals r) v s).older ∨ L ∈ ((Quick.stock (Today.locks count committee k c) Φ (addsUp k c) q twoProposals r) v s).recent) : L.block ∈ (wide k c committee rank Φ dom q).holds r v s := way_stock_holds hL
+theorem stock_holds {v s} {L : Lock B} (hL : L ∈ ((Quick.stock (Today.locks count committee k c) Φ (Fresh.fast k c) q twoProposals r) v s).older ∨ L ∈ ((Quick.stock (Today.locks count committee k c) Φ (Fresh.fast k c) q twoProposals r) v s).recent) : L.block ∈ (wide k c committee rank Φ dom q).holds r v s := way_stock_holds hL
 theorem binds_from {v s S X} (hX : X ∈ (wide k c committee rank Φ dom q).binds r v s S) : (∃ Y ∈ (wide k c committee rank Φ dom q).holds r v s, X ≤ Y) ∨ S.time = 4 * s + 5 ∧ ∃ w ∈ q v (s + 1) 1, X ≤ w.block := way_binds_from hX
 theorem vetoes_from {v s X} (hX : X ∈ (wide k c committee rank Φ dom q).vetoes r v s) : (∃ Y ∈ (wide k c committee rank Φ dom q).holds r v s, X ≤ Y) ∨ ∃ w ∈ q.all v (s + 1), X ≤ w.block := way_vetoes_from hX
 

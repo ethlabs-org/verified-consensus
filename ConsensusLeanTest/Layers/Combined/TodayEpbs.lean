@@ -19,7 +19,10 @@ are used as they are, on the places of `Epbs/Blocks`. What changes:
   (`Mail.lone`). The voter takes no votes from it, and does not take the payload for its sake.
 * **A voter** never leaves the payload of an older block open (`ballot`).
 
-The rules are those of the Lean specification of ePBS Goldilocks.
+The rules are those of the Lean specification of ePBS Goldilocks, but for two things. This level has
+no optimistic confirmation, and it moves a new lock when it is written, as `Combined/Today` does.
+So no engine runs it: ePBS has no switch for optimistic confirmation. `Combined/TodayEpbsQuick` has
+the rules that its nodes run.
 
 Left out: builders, bids and payments, and whether a payload is valid. How the payload committee
 votes is in `Combined/TodayEpbsMembers`. -/

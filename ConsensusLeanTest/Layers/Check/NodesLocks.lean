@@ -97,7 +97,7 @@ theorem pick_deepest (h : pick cnt committee rank st l (s + 1) W = some C) : Dee
 
 /-- **The check** writes what the paper level writes, when it may. -/
 theorem Rel.checked (R : Rel k s st.locks S) (h : pick cnt committee rank st l (s + 1) W = some C) :
-    Rel k s (check (addsUp k c) cnt committee rank st l (s + 1) W).locks (S.write (addsUp k c) (s + 1) ⟨C, W, l⟩) ∧ S.Allows cnt committee (s + 1) ⟨C, W, l⟩ := by
+    Rel k s (check (addsUp k c) cnt committee rank st l (s + 1) W).locks (S.write (Fresh.fast k c) (s + 1) ⟨C, W, l⟩) ∧ S.Allows cnt committee (s + 1) ⟨C, W, l⟩ := by
   obtain ⟨⟨h1, h2, h3⟩, -⟩ := pick_deepest h
   have T := R.trimmed l
   refine ⟨?_, h1, h2, fun M hM => ?_⟩
@@ -291,8 +291,8 @@ theorem Rel.counted (hs : (La (B := B) k c committee).writes.Sound k) (R : Rel k
 
 /-! ### Writes in a row -/
 
-theorem allowsAll_append {size : Nat → Set V → Nat} {last : Nat → Set (Lock B) → Nat} : ∀ {ws ws' : List (Write V B)} {S : Stock B},
-    S.AllowsAll size committee last s (ws ++ ws') ↔ S.AllowsAll size committee last s ws ∧ (ws.foldl (Stock.write last s) S).AllowsAll size committee last s ws'
+theorem allowsAll_append {size : Nat → Set V → Nat} {e : Fresh B} : ∀ {ws ws' : List (Write V B)} {S : Stock B},
+    S.AllowsAll size committee e s (ws ++ ws') ↔ S.AllowsAll size committee e s ws ∧ (ws.foldl (Stock.write e s) S).AllowsAll size committee e s ws'
   | [], _, _ => ⟨fun h => ⟨trivial, h⟩, And.right⟩
   | _ :: _, _, _ => (and_congr_right fun _ => allowsAll_append).trans and_assoc.symm
 end

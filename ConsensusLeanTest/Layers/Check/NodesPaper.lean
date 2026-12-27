@@ -426,7 +426,7 @@ theorem refines [Finite V] (hx : x.Valid) (h : r.Follows) (hk : 2 ≤ k) (hc : 2
     exact ⟨H, (vote_head h (by omega) hv).2 hH⟩
 
 theorem rule [Finite V] {finals : V → Nat → Set (Nat × B)} (hx : x.Valid) (h : r.Follows) (ha : Assumed r committee finals) (hk : 1 ≤ k) :
-    (writes r).Rule (La k c committee) (lim r) (addsUp k c) cnt committee twoProposals r.paper where
+    (writes r).Rule (La k c committee) (lim r) (Fresh.fast k c) cnt committee twoProposals r.paper where
   members := ha.members
   direct := direct_ok hx ha
   start := start_ok

@@ -38,18 +38,18 @@ theorem stored_below {S : Stock B} {l : Limits B} : ∀ L ∈ (S.stored l).all, 
   all_of (fun _ h => let ⟨M, h1, h2, _⟩ := store_from h; ⟨M, h1, h2⟩) (fun _ h => let ⟨M, h1, h2, _⟩ := store_from h; ⟨M, h1, h2⟩) fun _ h => let ⟨M, h1, h2, _⟩ := store_from h; ⟨M, h1, h2⟩
 
 omit [Finite V] in
-theorem One.writes (ht : Tree B) {size : Nat → Set V → Nat} {last : Nat → Set (Lock B) → Nat} {s : Nat} : ∀ {ws : List (Write V B)} {S : Stock B}, One S → S.AllowsAll size committee last s ws → One (ws.foldl (Stock.write last s) S)
+theorem One.writes (ht : Tree B) {size : Nat → Set V → Nat} {e : Fresh B} {s : Nat} : ∀ {ws : List (Write V B)} {S : Stock B}, One S → S.AllowsAll size committee e s ws → One (ws.foldl (Stock.write e s) S)
   | [], _, h, _ => h
   | w :: ws, S, h, ⟨h1, h2⟩ => by
-    refine One.writes ht (ws := ws) (S := S.write last s w) ?_ h2
+    refine One.writes ht (ws := ws) (S := S.write e s w) ?_ h2
     have h3 := h.down ht (stored_below (l := w.limits))
     -- the new lock is on one chain with the others
-    have new : ∀ L ∈ (S.write last s w).all, L ∈ (S.stored w.limits).all ∨ L.block ≤ w.block := by
+    have new : ∀ L ∈ (S.write e s w).all, L ∈ (S.stored w.limits).all ∨ L.block ≤ w.block := by
       rintro L ((hL | hL) | hL | hL)
       · exact Or.inl (Or.inl (Or.inl hL))
       · exact Or.inl (Or.inl (Or.inr hL))
       · exact Or.inl (Or.inr hL)
-      · obtain ⟨_, rfl, h4, -⟩ := store_from hL
+      · obtain ⟨_, rfl, h4, -⟩ := put_from hL
         exact Or.inr h4
     intro L hL M hM
     rcases new L hL with hL | hL <;> rcases new M hM with hM | hM
@@ -66,8 +66,8 @@ namespace Given
 variable {lo : Nat} (G : Given k c committee way Φ dom q r lo)
 include G
 
-theorem ready_one {v s} (h : One ((Quick.stock (Today.locks count committee k c) Φ (addsUp k c) q way.ballot r) v s)) : One (q.ready (addsUp k c) v s ((Quick.stock (Today.locks count committee k c) Φ (addsUp k c) q way.ballot r) v s)) := h.writes G.chain.tree (G.rule.may v s).1
-theorem after_one {v s} (h : One ((Quick.stock (Today.locks count committee k c) Φ (addsUp k c) q way.ballot r) v s)) : One ((Quick.after (Today.locks count committee k c) Φ (addsUp k c) q way.ballot r) v s ((Quick.stock (Today.locks count committee k c) Φ (addsUp k c) q way.ballot r) v s)) := by
+theorem ready_one {v s} (h : One ((Quick.stock (Today.locks count committee k c) Φ (Fresh.fast k c way.moved) q way.ballot r) v s)) : One (q.ready (Fresh.fast k c way.moved) v s ((Quick.stock (Today.locks count committee k c) Φ (Fresh.fast k c way.moved) q way.ballot r) v s)) := h.writes G.chain.tree (G.rule.may v s).1
+theorem after_one {v s} (h : One ((Quick.stock (Today.locks count committee k c) Φ (Fresh.fast k c way.moved) q way.ballot r) v s)) : One ((Quick.after (Today.locks count committee k c) Φ (Fresh.fast k c way.moved) q way.ballot r) v s ((Quick.stock (Today.locks count committee k c) Φ (Fresh.fast k c way.moved) q way.ballot r) v s)) := by
   classical
   change One (if v ∈ r.up s 5 then _ else _)
   split
@@ -75,26 +75,26 @@ theorem after_one {v s} (h : One ((Quick.stock (Today.locks count committee k c)
   · exact G.ready_one h
 
 /-- **The locks of a node are on one chain**, in any run. -/
-theorem stock_one (v : V) : ∀ s, One ((Quick.stock (Today.locks count committee k c) Φ (addsUp k c) q way.ballot r) v s) := by
+theorem stock_one (v : V) : ∀ s, One ((Quick.stock (Today.locks count committee k c) Φ (Fresh.fast k c way.moved) q way.ballot r) v s) := by
   intro s
   have ht := G.chain.tree
   induction s with
   | zero => rintro L ((hL | hL) | hL) <;> exact hL.elim
   | succ s ih =>
-    have h1 : One (atCountBy way.ballot k c committee Φ q r v s) := (G.after_one ih).writes ht (G.rule.may v s).2
-    have h2 : One (keptBy way.ballot k c committee Φ q r v s) := by
+    have h1 : One (atCountBy way.ballot way.moved k c committee Φ q r v s) := (G.after_one ih).writes ht (G.rule.may v s).2
+    have h2 : One (keptBy way.ballot way.moved k c committee Φ q r v s) := by
       unfold keptBy
       split
       · exact h1
       · exact h1.down ht stored_below
     -- a lock after the count is one of these, or a new one that is against none of them
-    have cases' : ∀ L ∈ ((Quick.stock (Today.locks count committee k c) Φ (addsUp k c) q way.ballot r) v (s + 1)).all, L ∈ (keptBy way.ballot k c committee Φ q r v s).all ∨ ∃ R N, r.result v s = some R ∧ L.block ≤ N ∧ N ≤ R ∧ ∀ M ∈ (keptBy way.ballot k c committee Φ q r v s).all, OneChain N M.block := by
+    have cases' : ∀ L ∈ ((Quick.stock (Today.locks count committee k c) Φ (Fresh.fast k c way.moved) q way.ballot r) v (s + 1)).all, L ∈ (keptBy way.ballot way.moved k c committee Φ q r v s).all ∨ ∃ R N, r.result v s = some R ∧ L.block ≤ N ∧ N ≤ R ∧ ∀ M ∈ (keptBy way.ballot way.moved k c committee Φ q r v s).all, OneChain N M.block := by
       obtain ⟨s1, s2⟩ := stock_succ (k := k) (c := c) (committee := committee) (Φ := Φ) (q := q) (r := r) (v := v) (s := s)
       rintro L ((hL | hL) | hL)
       · obtain ⟨hl, hL | ⟨N, hN, h3, h4⟩⟩ := s1 L hL
         · exact Or.inl (Or.inl hL)
         · obtain ⟨R, hR, h5⟩ := (Today.today_sound (Φ := Φ)).rests _ _ _ N hN (by omega)
-          exact Or.inr ⟨R, _, hR, h3, (highestUpTo_le _ _).trans h5, highestUpTo_stays (stays := fun X => ∀ M ∈ (keptBy way.ballot k c committee Φ q r v s).all, OneChain X M.block) (fun _ _ => Or.inl bot_le) N.block⟩
+          exact Or.inr ⟨R, _, hR, h3, (highestUpTo_le _ _).trans h5, highestUpTo_stays (stays := fun X => ∀ M ∈ (keptBy way.ballot way.moved k c committee Φ q r v s).all, OneChain X M.block) (fun _ _ => Or.inl bot_le) N.block⟩
       · exact Or.inl (Or.inr (s2 L hL).2)
       · exact hL.elim
     intro L hL M hM
@@ -108,7 +108,7 @@ theorem stock_one (v : V) : ∀ s, One ((Quick.stock (Today.locks count committe
 /-- And so are those that bind a vote, whatever votes the node uses. -/
 theorem binds_one (v : V) (s : Nat) (S : Look V B) : ∀ X ∈ (wider k c committee way Φ dom q).binds r v s S, ∀ Y ∈ (wider k c committee way Φ dom q).binds r v s S, OneChain X Y := by
   classical
-  have h : One ((if S.time = 4 * s + 5 then q.ready (addsUp k c) v s ((Quick.stock (Today.locks count committee k c) Φ (addsUp k c) q way.ballot r) v s) else (Quick.stock (Today.locks count committee k c) Φ (addsUp k c) q way.ballot r) v s).voted (Today.locks count committee k c) Φ v s S) := by
+  have h : One ((if S.time = 4 * s + 5 then q.ready (Fresh.fast k c way.moved) v s ((Quick.stock (Today.locks count committee k c) Φ (Fresh.fast k c way.moved) q way.ballot r) v s) else (Quick.stock (Today.locks count committee k c) Φ (Fresh.fast k c way.moved) q way.ballot r) v s).voted (Today.locks count committee k c) Φ v s S) := by
     refine One.down G.chain.tree ?_ voted_below
     split
     · exact G.ready_one (G.stock_one v s)
@@ -177,7 +177,7 @@ variable {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {k c : Nat} {comm
   {f : Record V B} {justified : B → Option (Nat × B)} {K : V → Nat → Known B} {honest : Set V}
 
 /-- **What finality and the rules give**, for any way: all that the proofs start from, and that a finalized block rests on a lock that is older by one vote. -/
-theorem given_of (chain : r.Follows (level k c committee way (fun v t => (K v t).limits f) dom q)) (rule : q.Rule (Today.locks count committee k c) (fun v t => (K v t).limits f) (addsUp k c) count committee way.ballot r)
+theorem given_of (chain : r.Follows (level k c committee way (fun v t => (K v t).limits f) dom q)) (rule : q.Rule (Today.locks count committee k c) (fun v t => (K v t).limits f) (Fresh.fast k c way.moved) count committee way.ballot r)
     (timed : Timed (level k c committee way (fun v t => (K v t).limits f) dom q) q r f justified K honest) (fin : f.Rules (twoThirds V B)) (tied : Tied f justified K (q.locked (level k c committee way (fun v t => (K v t).limits f) dom q) r) r honest)
     (enough : 3 * honestᶜ.ncard < 2 * Nat.card V) (hd : Domain r dom) {lo : Nat} (peopled : ∀ s, 0 < (committee s).ncard) (few : ∀ s ≥ lo, 2 * (r.others s).ncard < (committee s).ncard) :
     Given k c committee way (fun v t => (K v t).limits f) dom q r lo ∧

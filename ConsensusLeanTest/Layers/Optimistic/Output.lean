@@ -48,12 +48,13 @@ count, locks that bind no vote of a later slot are live until this slot is over.
 def liveAt (k c : Nat) (committee : Nat → Set V) (Φ : V → Nat → Limits B) (q : Quick V B)
     (r : Run V B) (P : Parts V B) (v : V) (t : Nat) : Set B :=
   let Λ := Today.locks (fun _ A => A.ncard) committee k c
-  let stock := q.stock Λ Φ (addsUp k c) twoProposals r v
+  let e := Fresh.fast k c
+  let stock := q.stock Λ Φ e twoProposals r v
   {X | match slotAt t with
     | 0 => t = 5 ∧ X ∈ r.locks P v 1
     | s + 1 => if t = 4 * s + 9 then X ∈ r.locks P v (s + 2) else
         X ∈ Lock.block '' if t < 4 * s + 8
-          then {L ∈ (q.counted Λ Φ (addsUp k c) twoProposals r v s (stock s)).all | s + 1 ≤ L.last}
+          then {L ∈ (q.counted Λ Φ e twoProposals r v s (stock s)).all | s + 1 ≤ L.last}
           else (stock (s + 1)).all}
 
 /-- Every reader has at every time the head that its node computes. -/

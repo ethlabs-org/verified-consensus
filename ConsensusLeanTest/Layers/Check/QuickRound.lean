@@ -312,7 +312,7 @@ theorem confirms {v C} (hC : (r.outcome (wider k c committee way Φ dom q)).AllV
 /-- **The block of a sole honest proposer is confirmed early** by nodes whose locks are carried. -/
 theorem fast {p : V} {Q : Proposal V B} (ho : way.leads r s p Q) (hon : r.OnTime ((wider k c committee way Φ dom q)).toCount (s + 1))
     (hq : 3 * count (s + 1) (committee (s + 1)) ≤ 4 * count (s + 1) (r.voters (s + 1) ∩ committee (s + 1))) {v : V} (hv : v ∈ r.awake s) (hv' : v ∈ r.awake (s + 1))
-    (held : ∀ M ∈ (Quick.stock (Today.locks count committee k c) Φ (addsUp k c) q way.ballot r v s).all, Carried (wider k c committee way Φ dom q) q r s M.block) : q.Shows v (s + 1) Q.block := by
+    (held : ∀ M ∈ (Quick.stock (Today.locks count committee k c) Φ (Fresh.fast k c way.moved) q way.ballot r v s).all, Carried (wider k c committee way Φ dom q) q r s M.block) : q.Shows v (s + 1) Q.block := by
   have h := T.chain
   have exact' : ∀ w ∈ r.voters (s + 1), r.vote (s + 1) w = Q.block := works.leader s T p Q ho
   obtain ⟨x₀, hx₀⟩ := T.counted.someone _ hon

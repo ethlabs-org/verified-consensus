@@ -22,7 +22,7 @@ optimistic lock expires like any fast lock. -/
 noncomputable def goldilocks (k c : Nat) (committee : Nat → Set V) (rank : B → Nat)
     (Φ : V → Nat → Limits B) (dom : V → Nat → Set B) (q : Quick V B) : Parts V B :=
   let count := fun (_ : Nat) (A : Set V) => A.ncard
-  (byWalkIn count rank Φ dom).withQuick (Today.locks count committee k c) Φ (addsUp k c) q
+  (byWalkIn count rank Φ dom).withQuick (Today.locks count committee k c) Φ (Fresh.fast k c) q
     twoProposals
 
 /-- **At a time node `w` holds a lock** on `T` or on a block above it, also an optimistic one. A
@@ -71,7 +71,7 @@ structure Runs (k c : Nat) (committee : Nat → Set V) (rank : B → Nat) (r : R
   ranks : rank.Injective
   chain : r.Follows (goldilocks k c committee rank (fun v t => (K v t).limits f) r.domain q)
   quick : let count := fun (_ : Nat) (A : Set V) => A.ncard
-    q.Rule (Today.locks count committee k c) (fun v t => (K v t).limits f) (addsUp k c) count
+    q.Rule (Today.locks count committee k c) (fun v t => (K v t).limits f) (Fresh.fast k c) count
       committee twoProposals r
   finality : f.Rules (twoThirds V B)
   tied : Tied f justified K
