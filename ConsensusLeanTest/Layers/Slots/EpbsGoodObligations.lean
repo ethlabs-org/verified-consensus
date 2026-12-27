@@ -43,13 +43,15 @@ variable [Ordered r] (c W η : Time)
 noncomputable abbrev bounds (v : V) (t : Nat) : Framed.Limits (Spot r) :=
   (knows r v t).limits (record r)
 
-/-- **The run, with only those others whose vote reaches a node.** The level asks that the others
-are few in every slot, also in those after the end of the run, of which today's conditions say
-nothing. No other vote changes what a node does. -/
+/-- **The run, with only those others whose vote reaches a node**, at any moment of the run. The
+level asks that the others are few in every slot, also in those after the end of the run, of which
+today's conditions say nothing. No other vote changes what a node does or shows. -/
 noncomputable def heardRun : Chain.Run V (Spot r) :=
   let R := run r c W η
   { R with others := fun s => {x ∈ R.others s | ∃ X, (∃ v d, (x, X) ∈ R.seen v s d) ∨
-      ∃ v, ∃ w ∈ (quick r).all v s, (x, X) ∈ w.votes.all} }
+      (∃ v, ∃ w ∈ (quick r).all v s, (x, X) ∈ w.votes.all) ∨ ∃ v, ∃ i ≤ r.2.events.length,
+        let N := (Reads.atCut r v i).node
+        (x, X) ∈ (⟨N.ac, N.fg⟩ : Moment r).heads s} }
 
 /-- The protocol of the level, for this run. -/
 noncomputable abbrev parts : Chain.Parts V (Spot r) :=

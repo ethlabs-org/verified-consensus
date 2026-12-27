@@ -77,12 +77,13 @@ private theorem heard_vote (hc : Clean r) {s : Nat} {x : V} (hx : x ∈ (heardRu
   obtain ⟨hx, X, h⟩ := hx
   refine ⟨in_committee c W η s (.inr hx), hx, ?_⟩
   obtain ⟨v, i, y, t, hy, ht, hs, rfl⟩ : ∃ v i y t, (y, t) ∈ ((Reads.atCut r v i).node.ac : State (Fintype.card V)).heads ∧ t < time r (4 * s + 6) ∧ y.slot = s ∧ r.2.key y.signer = x := by
-    rcases h with ⟨v, d, y, t, hy, ht, hs, e⟩ | ⟨v, w, hw, h⟩
+    rcases h with ⟨v, d, y, t, hy, ht, hs, e⟩ | ⟨v, w, hw, h⟩ | ⟨v, i, -, y, t, hy, ht, hs, e⟩
     · obtain ⟨k, -, -, hy⟩ := (arrived_at hc.exec v _).1 _ hy
       exact ⟨v, k + 1, y, t, hy, ht, hs, (Prod.mk.inj e).1.symm⟩
     · obtain ⟨d, k, m, z, -, -, -, hin, -, -, rfl⟩ := quick_facts hw
       obtain ⟨y, t, hy, ht, hs, e⟩ := h
       exact ⟨v, k + 1, y, t, (check_in hc.exec hin).2.2.1 hy, ht, hs, (Prod.mk.inj e).1.symm⟩
+    · exact ⟨v, i, y, t, hy, ht, hs, (Prod.mk.inj e).1.symm⟩
   exact came hc c W η hy ht hs
 
 /-- **The others are few in every slot**, under today's condition on committees. -/

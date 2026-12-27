@@ -146,7 +146,8 @@ theorem heardRuns : HeardRuns r := by
           direct := q.direct
           start := q.start
           genuine := fun v s w hw => ⟨(q.genuine v s w hw).1, fun x X h =>
-            ⟨((q.genuine v s w hw).2 x X h).1.imp_right fun ho => ⟨ho, X, .inr ⟨v, w, hw, h⟩⟩,
+            ⟨((q.genuine v s w hw).2 x X h).1.imp_right
+                fun ho => ⟨ho, X, .inr (.inl ⟨v, w, hw, h⟩)⟩,
               ((q.genuine v s w hw).2 x X h).2⟩⟩
           own := q.own
           may := fun v s => by

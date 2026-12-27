@@ -161,12 +161,12 @@ theorem count_call (hc : Clean r) {v : V} {s i : Nat} (hi : r.2.events[i]? = som
     have : False := (p.calls he hcut).elim (fun h' => h'.2 h) fun ⟨B, h'⟩ => by rw [h] at h'; cases h'
     exact this.elim
 
-/-- **The count of slot `s`**: the node then has the locks of the level. -/
-theorem counted_at (hc : Clean r) {c W η : Time} {v : V} {s : Nat} (K : Tracks (cutAt r v (cut r (4 * s + 6))) s (full r c W η v s)) : Counted (cutAt r v (cut r (4 * (s + 1 + 1)))) s (after r c W η v s) := by
+/-- **The count of slot `s`**: once it is done the node has the locks of the level, until the slot is over. -/
+theorem counted_from (hc : Clean r) {c W η : Time} {v : V} {s : Nat} (K : Tracks (cutAt r v (cut r (4 * s + 6))) s (full r c W η v s)) {n : Nat} (h1 : cut r (4 * s + 6) ≤ n) (h2 : n ≤ cut r (4 * (s + 1 + 1)))
+    (done : ∀ l : Nat, n ≤ l → r.2.events[l]? ≠ some (Model.Event.tick v (time r (4 * s + 6)))) : Counted (cutAt r v n) s (after r c W η v s) := by
   classical
   have hv := hc.exec
   have hΔ := r.1.ΔAC_pos
-  have hcd : cut r (4 * s + 6) ≤ cut r (4 * (s + 1 + 1)) := cut_le (time_mono (by omega))
   by_cases ht : ∃ i : Nat, r.2.events[i]? = some (Model.Event.tick v (time r (4 * s + 6)))
   swap
   · -- it does not count
@@ -174,12 +174,12 @@ theorem counted_at (hc : Clean r) {c W η : Time} {v : V} {s : Nat} (K : Tracks 
     have hres : (run r c W η).result v s = none := by
       rw [result_eq hv c W η (le_refl r.2.events.length) fun k _ => hn k, saved_early hv fun k _ => hn k]; rfl
     rw [after_none hres]
-    exact K.skip.mono (locks_until hc v le_rfl (fun l _ => hn l) _ hcd le_rfl) (cut_later hc v hcd).1 (cut_later hc v hcd).2
+    exact K.skip.mono (locks_until hc v le_rfl (fun l _ => hn l) _ h1 h2) (cut_later hc v h1).1 (cut_later hc v h1).2
   obtain ⟨i, hi⟩ := ht
   have hil := (List.getElem?_eq_some_iff.1 hi).1
   have hti : evtTime r i = time r (4 * s + 6) := evtTime_of_getElem hi
   have hci : cut r (4 * s + 6) ≤ i := not_lt.1 fun h => ((lt_cut hv hi).1 h).elim (lt_irrefl _) fun h => absurd h.2 Nat.one_ne_zero
-  have hid : i < cut r (4 * (s + 1 + 1)) := (lt_cut hv hi).2 (.inl (mul_lt_mul_of_pos_right (by exact_mod_cast (by omega : 4 * s + 6 < 4 * (s + 1 + 1))) hΔ))
+  have hid : i < n := not_le.1 fun h => done i h hi
   have hsame := atTick_eq hv hi
   have only : ∀ l : Nat, i + 1 ≤ l → r.2.events[l]? ≠ some (Model.Event.tick v (time r (4 * s + 6))) := fun l hl h => by
     have hll := (List.getElem?_eq_some_iff.1 h).1
@@ -218,7 +218,7 @@ theorem counted_at (hc : Clean r) {c W η : Time} {v : V} {s : Nat} (K : Tracks 
     · rw [ite_eq_right hj]
       exact (congrFun (ite_eq_right fun h => hj h.1) _).trans old
   have hres : (run r c W η).result v s = (savedAt r v (i + 1) s).map (spot r) := result_eq hv c W η hil fun k hk => only k hk
-  have hlast := locks_until hc v (hci.trans (Nat.le_succ i)) only (cut r (4 * (s + 1 + 1))) hid le_rfl
+  have hlast := locks_until hc v (hci.trans (Nat.le_succ i)) only n hid h2
   have K' : Tracks (cutAt r v i) s (full r c W η v s) := by
     unfold cutAt at K ⊢; rw [hsame]; exact K
   have hL := cut_later hc v hid.le
@@ -263,6 +263,13 @@ theorem counted_at (hc : Clean r) {c W η : Time} {v : V} {s : Nat} (K : Tracks 
     rw [hti, show evtTime r k = _ from evtTime_of_getElem h] at h1
     exact absurd h1 (not_le.2 (mul_lt_mul_of_pos_right (by exact_mod_cast (by omega : 4 * j + 6 < 4 * s + 6)) hΔ))
   · exact saved_in hv v hw
+
+/-- So it has them when the next slot begins. -/
+theorem counted_at (hc : Clean r) {c W η : Time} {v : V} {s : Nat} (K : Tracks (cutAt r v (cut r (4 * s + 6))) s (full r c W η v s)) : Counted (cutAt r v (cut r (4 * (s + 1 + 1)))) s (after r c W η v s) :=
+  counted_from hc K (cut_le (time_mono (by omega))) le_rfl fun l hl h => by
+    have := (event_between (T' := 0) hc.exec h Nat.one_ne_zero).1 hl
+    rw [show evtTime r l = _ from evtTime_of_getElem h] at this
+    exact absurd this (not_le.2 (mul_lt_mul_of_pos_right (by exact_mod_cast (by omega : 4 * s + 6 < 4 * (s + 1 + 1))) r.1.ΔAC_pos))
 
 /-! ## From slot to slot -/
 
