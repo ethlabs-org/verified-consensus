@@ -2,9 +2,9 @@
 
 **A clean run of today's ePBS engine is a run of the paper level** (`engineRuns` in `Slots/EpbsEngine`), for the level
 with optimistic confirmation (`Combined/TodayEpbsQuick`). This is proved, and so is which situations give the level good
-slots (`Slots/EpbsGoodObligations`), and what users see (`Slots/EpbsShownObligations`). From this follow the certified
-guarantees of a healthy run (`Slots/EpbsHealthy`), with our numbers. Those of the sleepy and the outage situation
-(`EngineSleepyCorrect`) are only stated so far.
+slots (`Slots/EpbsGoodObligations`), and what users see (`Slots/EpbsShownObligations`). **From this follow the certified
+guarantees for the available and the stable output**, with our numbers: in the sleepy and the outage situation
+(`engineSleepyCorrect` in `Slots/EpbsCorrect`), and in the healthy one (`Slots/EpbsHealthyProof`).
 
 The certified statement is `EpbsCorrect` in `ConsensusLean/Instances/EpbsGoldilocks/Statements/Correct`, with its regimes
 in `ConsensusLean/Spec/Correct`. This note changes nothing there.
@@ -20,7 +20,7 @@ in `ConsensusLean/Spec/Correct`. This note changes nothing there.
 | a leader of `LedOn` | `LeaderRead`: the sole honest proposer of its slot, `Outcome.onlyLeader` | proved |
 | the regimes occur, `EpbsRegimesOccur` | `EngineOccurs`: a clean run in each situation | proved |
 | the ledger read by users, `out .confirmed` | `shown`, a block and what is decided about its payload; a higher place gives a longer ledger (`LedgerRead`) | proved |
-| `sleepySafe`, `sleepyLive`, `persists` | `EngineSleepyCorrect` | stated; `persists` is proved (`Slots/EpbsPersists`) |
+| `sleepySafe`, `sleepyLive`, `persists` | `EngineSleepyCorrect` | proved |
 | `healthyLive`, `healedSafe` | `EngineHealthyLive`, `EngineHealedSafe` in `Slots/EpbsHealthy`, for the available and the stable output | proved |
 | `AlwaysRun` | none | not part of this piece |
 

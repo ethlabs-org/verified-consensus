@@ -401,6 +401,7 @@ public import ConsensusLeanTest.Layers.Slots.EpbsCarry
 public import ConsensusLeanTest.Layers.Slots.EpbsCasts
 public import ConsensusLeanTest.Layers.Slots.EpbsCheck
 public import ConsensusLeanTest.Layers.Slots.EpbsClock
+public import ConsensusLeanTest.Layers.Slots.EpbsCorrect
 public import ConsensusLeanTest.Layers.Slots.EpbsCounts
 public import ConsensusLeanTest.Layers.Slots.EpbsEngine
 public import ConsensusLeanTest.Layers.Slots.EpbsFine
