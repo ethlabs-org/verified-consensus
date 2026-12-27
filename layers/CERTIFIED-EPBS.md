@@ -20,7 +20,7 @@ in `ConsensusLean/Spec/Correct`. This note changes nothing there.
 | a leader of `LedOn` | `LeaderRead`: the sole honest proposer of its slot, `Outcome.onlyLeader` | proved |
 | the regimes occur, `EpbsRegimesOccur` | `EngineOccurs`: a clean run in each situation | proved |
 | the ledger read by users, `out .confirmed` | `shown`, a block and what is decided about its payload; the ledger follows from it (`LedgerRead`) | stated |
-| `sleepySafe`, `sleepyLive`, `persists` | `EngineSleepyCorrect` | stated |
+| `sleepySafe`, `sleepyLive`, `persists` | `EngineSleepyCorrect` | stated; `persists` is proved from `LedgerRead` (`Slots/EpbsPersists`) |
 | `healthyLive`, `healedSafe` | `EngineRecovers`: by the certified heal point the level is safe and live again, for what nodes confirm | proved, but **missing for what users see** (below) |
 | `AlwaysRun` | none | not part of this piece |
 

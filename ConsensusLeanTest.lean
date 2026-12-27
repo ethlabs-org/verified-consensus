@@ -429,6 +429,7 @@ public import ConsensusLeanTest.Layers.Slots.EpbsOutput
 public import ConsensusLeanTest.Layers.Slots.EpbsOwn
 public import ConsensusLeanTest.Layers.Slots.EpbsPath
 public import ConsensusLeanTest.Layers.Slots.EpbsPayload
+public import ConsensusLeanTest.Layers.Slots.EpbsPersists
 public import ConsensusLeanTest.Layers.Slots.EpbsPlaces
 public import ConsensusLeanTest.Layers.Slots.EpbsProg
 public import ConsensusLeanTest.Layers.Slots.EpbsProgCall

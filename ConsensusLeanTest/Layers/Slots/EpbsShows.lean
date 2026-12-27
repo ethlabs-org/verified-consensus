@@ -29,32 +29,54 @@ open Consensus EpbsGoldilocks CallLog Chain Epbs Framed TodayEpbs EpbsRules
 
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {r : (epbsSystem ep V).Run} [Nonempty V]
 
+/-- The state of an honest node after `i` events is in order, at the time of the last one. -/
+private theorem good_now (hc : Clean r) {v : V} {i : Nat} (hi : i ≤ r.2.events.length) (hh : r.2.point.HonestAt v (r.2.cutTime i)) : Good (r.2.cutTime i) (cutAt r v i) :=
+  good_atCut hc.exec hi (cutTime_pos hc.exec hi) (fun _ hk => (event_side hc.exec hi (hk.trans_le hi)).1 hk) hh
+
+/-- The head that a node shows is one of its blocks, above its root. -/
+private theorem head_in [Ordered r] (hc : Clean r) {v : V} {i : Nat} (hi : i ≤ r.2.events.length) (hh : r.2.point.HonestAt v (r.2.cutTime i)) : In Slots.Name.root (cutAt r v i).fg.toFrame (headThen r v i) := by
+  have g := good_now hc hi hh
+  set A := (cutAt r v i).ac
+  set Φ := (cutAt r v i).fg.toFrame
+  set t := (Reads.atCut r v i).time
+  have hF : Φ.F ∈ Φ.tree := ⟨(Goldilocks.Store.cache_invariants _ _ _ _ g.fine.reach).1, .refl⟩
+  have h1 := outputHead_extends_anchor (sp := params r) (A := A) (t := t) hF
+  rw [← node_spot (r := r) (AC.anchor (params r) A Φ t)] at h1
+  obtain ⟨Y, h2, h3, -⟩ := ((g.sees hc).extends_node (X := spot r (AC.anchor (params r) A Φ t)) (AC.anchor_root (sp := params r) (A := A) (t := t) hF)).1 h1
+  change In Slots.Name.root Φ (spot r (AC.outputHead (params r) A Φ t))
+  rwa [← h2, spot_node]
+
 /-- **What is shown is the common part** of the record and the head. -/
 theorem shownRead [Ordered r] : ShownRead r := by
   classical
   intro hc v i hi hh
-  have hv := hc.exec
-  have g : Good (r.2.cutTime i) (cutAt r v i) := good_atCut hv hi (cutTime_pos hv hi) (fun k hk => (event_side hv hi (hk.trans_le hi)).1 hk) hh
-  have S := g.sees hc
+  have g := good_now hc hi hh
   have F := g.inFrame hc
-  set A := (cutAt r v i).ac with hA
-  set Φ := (cutAt r v i).fg.toFrame with hΦ
-  set t := (Reads.atCut r v i).time with ht
-  have hF : Φ.F ∈ Φ.tree := ⟨(Goldilocks.Store.cache_invariants _ _ _ _ g.fine.reach).1, .refl⟩
+  set A := (cutAt r v i).ac
+  set Φ := (cutAt r v i).fg.toFrame
+  set t := (Reads.atCut r v i).time
   have e1 : headThen r v i = spot r (AC.outputHead (params r) A Φ t) := rfl
   have e2 : shown r v i = spot r (AC.refinedTip (params r) A Φ t) := rfl
-  have hHi : In Slots.Name.root Φ (headThen r v i) := by
-    have h1 := outputHead_extends_anchor (sp := params r) (A := A) (t := t) hF
-    rw [← node_spot (r := r) (AC.anchor (params r) A Φ t)] at h1
-    obtain ⟨Y, h2, h3, -⟩ := (S.extends_node (X := spot r (AC.anchor (params r) A Φ t)) (AC.anchor_root (sp := params r) (A := A) (t := t) hF)).1 h1
-    rwa [e1, ← h2, spot_node]
-  obtain ⟨T, h1, h2⟩ := tip_is (sp := params r) (t := t) S (E := spot r A.latestConfirmed) (H := headThen r v i) (R := (display r).kept v i) (node_spot _) (by rw [e1, node_spot]) hHi (by
+  obtain ⟨T, h1, h2⟩ := tip_is (sp := params r) (t := t) (g.sees hc) (E := spot r A.latestConfirmed) (H := headThen r v i) (R := (display r).kept v i) (node_spot _) (by rw [e1, node_spot]) (head_in hc hi hh) (by
     have key : In Slots.Name.root Φ (spot r A.latestConfirmed) ↔ InTree ((display r).has v i) ((display r).root v i) ((display r).record v i) := F _
     by_cases h : In Slots.Name.root Φ (spot r A.latestConfirmed)
     · exact .inl ⟨ite_eq_left (key.1 h), h⟩
     · exact .inr ⟨ite_eq_right (mt key.2 h), h⟩)
   rw [e2, ← h1, spot_node]
   exact h2
+
+/-- It is one of the blocks of the node. -/
+theorem shown_has [Ordered r] (hc : Clean r) {v : V} {i : Nat} (hi : i ≤ r.2.events.length) (hh : r.2.point.HonestAt v (r.2.cutTime i)) : shown r v i ∈ (display r).has v i := by
+  have S := (good_now hc hi hh).sees hc
+  have h := head_in hc hi hh
+  have h1 := shownRead hc v i hi hh
+  have h2 : (display r).root v i ≤ (display r).kept v i := by
+    unfold Chain.Display.kept orRoot
+    split
+    · rename_i h3; exact h3.2
+    · exact le_rfl
+  obtain ⟨C, hC, e⟩ := S.down h h1.1.2 (block_le (h1.2 ⟨h2, S.root_le h⟩))
+  exact ⟨C, hC.1, e⟩
 
 /-- **What users see** is safe and has all that was confirmed, from a good start. -/
 theorem engineShows [Ordered r] : EngineShows r := by
