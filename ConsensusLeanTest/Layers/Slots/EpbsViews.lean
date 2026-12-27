@@ -260,6 +260,8 @@ structure Early (r : (epbsSystem ep V).Run) (v : V) (s : Nat) (m : Moment r) (k 
   start : EpbsRun.time r (4 * s) ≤ evtTime r k
   before : evtTime r k < EpbsRun.time r (4 * s + 1)
   cut : cut r (4 * s) ≤ k
+  fresh : e.acPre.voted ≠ (s : Int)
+  noted : e.acPost.voted = (s : Int)
   honest : r.2.point.HonestAt v (evtTime r k)
   awake : ∀ u, EpbsRun.time r (4 * (s - 1)) ≤ u → u ≤ evtTime r k → r.1.awake v u = true
 
@@ -293,7 +295,7 @@ theorem early_of (hv : (epbsSystem ep V).Valid r) {v : V} {s : Nat} {m : Moment 
     refine le_of_eq_of_le ?_ h
     change ((4 * s : Nat) : Int) * r.1.ΔAC = 4 * r.1.ΔAC * (s : Int)
     push_cast; ring
-  refine ⟨k, j, e, ℓ, hj, hl, hr, em, hs, hslot, hts, hlt, not_lt.1 fun h => ?_, hh, ?_⟩
+  refine ⟨k, j, e, ℓ, hj, hl, hr, em, hs, hslot, hts, hlt, not_lt.1 fun h => ?_, h1, h2, hh, ?_⟩
   · have h := (lt_cut hv hev).1 h
     rw [ht] at h
     rcases h with h | ⟨-, h⟩
