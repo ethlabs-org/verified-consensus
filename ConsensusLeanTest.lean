@@ -391,11 +391,13 @@ public import ConsensusLeanTest.Layers.Slots.EpbsMoment
 public import ConsensusLeanTest.Layers.Slots.EpbsMoments
 public import ConsensusLeanTest.Layers.Slots.EpbsPath
 public import ConsensusLeanTest.Layers.Slots.EpbsPayload
+public import ConsensusLeanTest.Layers.Slots.EpbsProposals
 public import ConsensusLeanTest.Layers.Slots.EpbsResults
 public import ConsensusLeanTest.Layers.Slots.EpbsRun
 public import ConsensusLeanTest.Layers.Slots.EpbsRunObligations
 public import ConsensusLeanTest.Layers.Slots.EpbsSees
 public import ConsensusLeanTest.Layers.Slots.EpbsSent
+public import ConsensusLeanTest.Layers.Slots.EpbsSettled
 public import ConsensusLeanTest.Layers.Slots.EpbsSound
 public import ConsensusLeanTest.Layers.Slots.EpbsStep
 public import ConsensusLeanTest.Layers.Slots.EpbsStock
@@ -408,6 +410,7 @@ public import ConsensusLeanTest.Layers.Slots.Map
 public import ConsensusLeanTest.Layers.Slots.MapProof
 public import ConsensusLeanTest.Layers.Slots.Names
 public import ConsensusLeanTest.Layers.Slots.NamesProof
+public import ConsensusLeanTest.Layers.Slots.StoreViable
 public import ConsensusLeanTest.Layers.Slots.Today
 public import ConsensusLeanTest.Layers.Slots.TodayAdmits
 public import ConsensusLeanTest.Layers.Slots.TodayBlocks
