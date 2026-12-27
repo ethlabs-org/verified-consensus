@@ -393,10 +393,12 @@ public import ConsensusLeanTest.Layers.Slots.EpbsRun
 public import ConsensusLeanTest.Layers.Slots.EpbsRunObligations
 public import ConsensusLeanTest.Layers.Slots.EpbsSees
 public import ConsensusLeanTest.Layers.Slots.EpbsStep
+public import ConsensusLeanTest.Layers.Slots.EpbsStock
 public import ConsensusLeanTest.Layers.Slots.EpbsToday
 public import ConsensusLeanTest.Layers.Slots.EpbsVoter
 public import ConsensusLeanTest.Layers.Slots.EpbsVotes
 public import ConsensusLeanTest.Layers.Slots.EpbsWalk
+public import ConsensusLeanTest.Layers.Slots.EpbsWrites
 public import ConsensusLeanTest.Layers.Slots.Map
 public import ConsensusLeanTest.Layers.Slots.MapProof
 public import ConsensusLeanTest.Layers.Slots.Names

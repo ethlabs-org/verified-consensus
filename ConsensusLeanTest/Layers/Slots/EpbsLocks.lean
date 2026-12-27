@@ -188,8 +188,37 @@ theorem dest_eq (h : Sees name slot A.holds A.sampled Φ l) (v : SameVotes name 
       obtain ⟨h2, -, h3⟩ := (key C (hp _ h1)).1 h1
       exact absurd (hr ▸ few_down h.tree h2 h3) hf
 
-/-- **What is left after `unlock`.** Older locks, which are those of slots before `batch`, are given
-up as far as half of the committee opposes them. -/
+/-- **What `unlock` writes.** Older locks, which are those of slots before `batch`, are given up as
+far as half of the committee opposes them. The others move as in `live`. -/
+theorem unlock_iff (h : Sees name slot A.holds A.sampled Φ l)
+    (v : SameVotes name who Φ S D place) (hc : heard S.all ⊆ committee m)
+    (hs : (committee m).ncard = sp.committeeSize) {L' : EpbsGoldilocks.Lock} :
+    L' ∈ (AC.unlock sp A Φ t D batch).locks ↔ ∃ L ∈ A.locks, sp.slot t ≤ L.expiry ∧
+      ∃ X Y Z : Place onPayload, In name Φ X ∧ node name X = L.target ∧
+        IsGreatest {C | C ∈ l.cross ∧ C ≤ X} Y ∧
+          (L.slot < batch ∧ Dest l committee m S Y Z ∨ batch ≤ L.slot ∧ Z = Y) ∧
+            L' = { L with target := node name Z } := by
+  classical
+  unfold AC.unlock
+  dsimp only
+  rw [List.mem_map]
+  constructor
+  · rintro ⟨L₀, h0, rfl⟩
+    obtain ⟨L, hL, hs', X, Y, hX, eX, hY, rfl⟩ := (live_iff h).1 h0
+    have hYi := h.cross_in hY.1.1
+    by_cases hb : L.slot < batch
+    · obtain ⟨Z, hZ⟩ := dest_exists (committee := committee) (m := m) (S := S) h hYi
+      refine ⟨L, hL, hs', X, Y, Z, hX, eX, hY, .inl ⟨hb, hZ⟩, ?_⟩
+      rw [ite_eq_left hb, dest_eq h v hc hs hYi hZ]
+    · exact ⟨L, hL, hs', X, Y, Y, hX, eX, hY, .inr ⟨not_lt.1 hb, rfl⟩, ite_eq_right hb⟩
+  · rintro ⟨L, hL, hs', X, Y, Z, hX, eX, hY, hZ, rfl⟩
+    refine ⟨{ L with target := node name Y }, (live_iff h).2 ⟨L, hL, hs', X, Y, hX, eX, hY, rfl⟩, ?_⟩
+    have hYi := h.cross_in hY.1.1
+    rcases hZ with ⟨hb, hZ⟩ | ⟨hb, rfl⟩
+    · rw [ite_eq_left hb, dest_eq h v hc hs hYi hZ]
+    · exact ite_eq_right hb.not_gt
+
+/-- **What is left after `unlock`** is all of this. -/
 theorem unlock_live (h : Sees name slot A.holds A.sampled Φ l)
     (v : SameVotes name who Φ S D place) (hc : heard S.all ⊆ committee m)
     (hs : (committee m).ncard = sp.committeeSize) {L' : EpbsGoldilocks.Lock} :
@@ -198,34 +227,9 @@ theorem unlock_live (h : Sees name slot A.holds A.sampled Φ l)
         IsGreatest {C | C ∈ l.cross ∧ C ≤ X} Y ∧
           (L.slot < batch ∧ Dest l committee m S Y Z ∨ batch ≤ L.slot ∧ Z = Y) ∧
             L' = { L with target := node name Z } := by
-  classical
   have h' : Sees name slot (AC.unlock sp A Φ t D batch).holds (AC.unlock sp A Φ t D batch).sampled
     Φ l := h
-  -- how `unlock` moves a live lock
-  have move : ∀ L₁, L₁ ∈ (AC.unlock sp A Φ t D batch).locks ↔ ∃ L ∈ A.locks,
-      sp.slot t ≤ L.expiry ∧ ∃ X Y Z : Place onPayload, In name Φ X ∧ node name X = L.target ∧
-        IsGreatest {C | C ∈ l.cross ∧ C ≤ X} Y ∧
-          (L.slot < batch ∧ Dest l committee m S Y Z ∨ batch ≤ L.slot ∧ Z = Y) ∧
-            L₁ = { L with target := node name Z } := by
-    intro L₁
-    unfold AC.unlock
-    dsimp only
-    rw [List.mem_map]
-    constructor
-    · rintro ⟨L₀, h0, rfl⟩
-      obtain ⟨L, hL, hs', X, Y, hX, eX, hY, rfl⟩ := (live_iff h).1 h0
-      have hYi := h.cross_in hY.1.1
-      by_cases hb : L.slot < batch
-      · obtain ⟨Z, hZ⟩ := dest_exists (committee := committee) (m := m) (S := S) h hYi
-        refine ⟨L, hL, hs', X, Y, Z, hX, eX, hY, .inl ⟨hb, hZ⟩, ?_⟩
-        rw [ite_eq_left hb, dest_eq h v hc hs hYi hZ]
-      · exact ⟨L, hL, hs', X, Y, Y, hX, eX, hY, .inr ⟨not_lt.1 hb, rfl⟩, ite_eq_right hb⟩
-    · rintro ⟨L, hL, hs', X, Y, Z, hX, eX, hY, hZ, rfl⟩
-      refine ⟨{ L with target := node name Y }, (live_iff h).2 ⟨L, hL, hs', X, Y, hX, eX, hY, rfl⟩, ?_⟩
-      have hYi := h.cross_in hY.1.1
-      rcases hZ with ⟨hb, hZ⟩ | ⟨hb, rfl⟩
-      · rw [ite_eq_left hb, dest_eq h v hc hs hYi hZ]
-      · exact ite_eq_right hb.not_gt
+  have move : ∀ L₁, _ ↔ _ := fun L₁ => unlock_iff (batch := batch) (t := t) h v hc hs (L' := L₁)
   -- the place it moves to may be crossed, so `live` leaves it there
   have stay : ∀ {L : EpbsGoldilocks.Lock} {X Y Z : Place onPayload},
       IsGreatest {C | C ∈ l.cross ∧ C ≤ X} Y →
@@ -298,29 +302,34 @@ end Level
 /-! ## Where the walk starts -/
 
 /-- **The same locks**: `old` are the locks of the level that a vote can move, and `new` the others.
-Today's node may hold more, which are expired or not on its frame. -/
+Today's node may hold more, which are expired or not on its frame. And the level may hold more below
+a lock of the node: it writes a slow lock on each place that the results extend, and the node only on
+the highest one. -/
 structure SameLocks (name : B → Nat) (Φ : Frame sp.n) (l : Limits (Place onPayload))
     (locks : List EpbsGoldilocks.Lock) (k batch : Nat)
     (old new : Set (Chain.Lock (Place onPayload))) : Prop where
   here : ∀ L ∈ locks, k ≤ L.expiry → (∃ C ∈ Φ.tree, C.root = L.target.root) →
     ∃ M, node name M.block = L.target ∧ (L.slot < batch ∧ M ∈ old ∨ batch ≤ L.slot ∧ M ∈ new)
-  older : ∀ M ∈ old, l.root ≤ M.block → In name Φ M.block ∧
-    ∃ L ∈ locks, k ≤ L.expiry ∧ L.slot < batch ∧ node name M.block = L.target
-  newer : ∀ M ∈ new, l.root ≤ M.block → In name Φ M.block ∧
-    ∃ L ∈ locks, k ≤ L.expiry ∧ batch ≤ L.slot ∧ node name M.block = L.target
+  older : ∀ M ∈ old, l.root ≤ M.block → ∃ X, M.block ≤ X ∧ In name Φ X ∧
+    ∃ L ∈ locks, k ≤ L.expiry ∧ L.slot < batch ∧ node name X = L.target
+  newer : ∀ M ∈ new, l.root ≤ M.block → ∃ X, M.block ≤ X ∧ In name Φ X ∧
+    ∃ L ∈ locks, k ≤ L.expiry ∧ batch ≤ L.slot ∧ node name X = L.target
   finite : ∀ M ∈ old, ({Y | Y ≤ M.block} : Set (Place onPayload)).Finite
 
 omit [Finite V] [OrderBot B] in
-/-- The anchor of today's node is the highest of its live locks, or the root. -/
+/-- The anchor of today's node is the highest of its live locks, or the root. `T` can have places
+below a live lock too. -/
 theorem anchor_is (h : Sees name slot A.holds A.sampled Φ l) {T : Set (Place onPayload)}
-    (h1 : ∀ Z ∈ T, Z ≤ l.root ∨ ∃ L ∈ AC.live sp A Φ t, node name Z = L.target)
+    (h1 : ∀ Z ∈ T, Z ≤ l.root ∨ ∃ L ∈ AC.live sp A Φ t, ∃ X, Z ≤ X ∧ node name X = L.target)
     (h2 : ∀ L ∈ AC.live sp A Φ t, ∃ Z ∈ T, node name Z = L.target)
     (one : ∀ Y ∈ T, ∀ Z ∈ T, l.root ≤ Y → l.root ≤ Z → OneChain Y Z) :
     ∃ X, IsGreatest (insert l.root T) X ∧ In name Φ X ∧ node name X = AC.anchor sp A Φ t := by
-  have hin : ∀ Z ∈ T, l.root ≤ Z → In name Φ Z := fun Z hZ hr => (h1 Z hZ).elim
-    (fun h3 => le_antisymm hr h3 ▸ h.root_in) fun ⟨L, hL, e⟩ =>
-      let ⟨C, hC, e'⟩ := AC.live_root hL
+  have live_in : ∀ {L} {Z : Place onPayload}, L ∈ AC.live sp A Φ t → node name Z = L.target → In name Φ Z :=
+    fun hL e => let ⟨C, hC, e'⟩ := AC.live_root hL
       ⟨C, hC, e'.trans (congrArg Node.root e.symm)⟩
+  have hin : ∀ Z ∈ T, l.root ≤ Z → In name Φ Z := fun Z hZ hr => (h1 Z hZ).elim
+    (fun h3 => le_antisymm hr h3 ▸ h.root_in) fun ⟨L, hL, X, h3, e⟩ =>
+      h.down (live_in hL e) h3 (block_le hr)
   obtain ⟨X, hX⟩ := greatest (S := {Z ∈ insert l.root T | l.root ≤ Z})
     (h.finite.subset fun Z hZ => hZ.1.elim (fun e => e ▸ h.root_in) fun h3 => hin Z h3 hZ.2)
     ⟨l.root, .inl rfl, le_rfl⟩ fun Y hY Z hZ => by
@@ -334,8 +343,10 @@ theorem anchor_is (h : Sees name slot A.holds A.sampled Φ l) {T : Set (Place on
   · by_cases hr : l.root ≤ Z
     · exact hX.2 ⟨hZ, hr⟩
     · exact hZ.elim (fun e => absurd e.ge hr) fun h3 => (h1 Z h3).elim (·.trans hX.1.2)
-        fun ⟨L, hL, e⟩ => absurd (h.root_le (let ⟨C, hC, e'⟩ := AC.live_root hL
-          ⟨C, hC, e'.trans (congrArg Node.root e.symm)⟩)) hr
+        fun ⟨L, hL, Y, h4, e⟩ =>
+          let ⟨Y', hY', e'⟩ := h2 L hL
+          have h5 : Y' = Y := h.node_inj (e'.trans e.symm)
+          h4.trans (hX.2 ⟨.inr (h5 ▸ hY'), h.root_le (live_in hL e)⟩)
   -- every live lock is up to `X`
   have up : ∀ L ∈ AC.live sp A Φ t, Extends Φ L.target (node name X) := fun L hL => by
     obtain ⟨Z, hZ, e⟩ := h2 L hL
@@ -358,7 +369,7 @@ theorem anchor_is (h : Sees name slot A.holds A.sampled Φ l) {T : Set (Place on
         ⟨C, hC, e'.trans (congrArg Node.root e.symm)⟩
       rw [← h3, ← e, ← h.root]
       exact (h.extends_iff h.root_in hZi).2 (h.root_le hZi)
-  · rcases h1 X h3 with h4 | ⟨L, hL, e⟩
+  · rcases h1 X h3 with h4 | ⟨L, hL, Y, h4, e⟩
     · obtain rfl := le_antisymm h4 hX.1.2
       rcases AC.anchor_cases (sp := sp) (A := A) (Φ := Φ) (t := t) with h3 | ⟨L, hL, h3⟩
       · rw [h3, ← h.root]
@@ -367,7 +378,10 @@ theorem anchor_is (h : Sees name slot A.holds A.sampled Φ l) {T : Set (Place on
           ⟨C, hC, e'.trans (congrArg Node.root e.symm)⟩
         rw [← h3, ← e]
         exact (h.extends_iff h.root_in hZi).2 (h.root_le hZi)
-    · rw [e]
+    · obtain ⟨Y', hY', e'⟩ := h2 L hL
+      obtain rfl : Y' = Y := h.node_inj (e'.trans e.symm)
+      obtain rfl := h4.antisymm (hX.2 ⟨.inr hY', h.root_le (live_in hL e)⟩)
+      rw [e]
       exact AC.extends_anchor h.ok.finite h.ok.coherent.1 (fun L' hL' => .inr (e ▸ up L' hL')) hL .refl
 
 /-- **The walk of today's node starts at the highest lock of the level, or at the root.** The locks
@@ -401,15 +415,21 @@ theorem anchor_start (h : Sees name slot A.holds A.sampled Φ l)
         hC.1.trans h2
       obtain ⟨Y, hY⟩ := highest h1
       right
-    · obtain ⟨hX, L, h3, h4, h5, h6⟩ := hL.older M hM hr
+    · obtain ⟨X, hMX, hX, L, h3, h4, h5, h6⟩ := hL.older M hM hr
+      obtain ⟨Y', hY'⟩ := highest ⟨Y, hY.1.1, hY.1.2.trans hMX⟩
+      have hYY := hY'.2 ⟨hY.1.1, hY.1.2.trans hMX⟩
       obtain ⟨Z, hZ⟩ := dest_exists (committee := committee) (m := m) (S := S) h (h.cross_in hY.1.1)
+      obtain ⟨Z', hZ'⟩ := dest_exists (committee := committee) (m := m) (S := S) h (h.cross_in hY'.1.1)
       refine ⟨_, (unlock_live h v hc hs).2
-        ⟨L, h3, h4, M.block, Y, Z, hX, h6, hY, .inl ⟨h5, hZ⟩, rfl⟩, ?_⟩
+        ⟨L, h3, h4, X, Y', Z', hX, h6, hY', .inl ⟨h5, hZ'⟩, rfl⟩, Z', ?_, rfl⟩
       rw [pull_given h.tree (hL.finite M hM) hY hZ]
-    · obtain ⟨hX, L, h3, h4, h5, h6⟩ := hL.newer M hM hr
+      exact hZ'.2 ⟨hZ.1.1, hZ.1.2.1.trans hYY, hZ.1.2.2⟩
+    · obtain ⟨X, hMX, hX, L, h3, h4, h5, h6⟩ := hL.newer M hM hr
+      obtain ⟨Y', hY'⟩ := highest ⟨Y, hY.1.1, hY.1.2.trans hMX⟩
       refine ⟨_, (unlock_live h v hc hs).2
-        ⟨L, h3, h4, M.block, Y, Y, hX, h6, hY, .inr ⟨h5, rfl⟩, rfl⟩, ?_⟩
+        ⟨L, h3, h4, X, Y', Y', hX, h6, hY', .inr ⟨h5, rfl⟩, rfl⟩, Y', ?_, rfl⟩
       rw [pull_stored hY]
+      exact hY'.2 ⟨hY.1.1, hY.1.2.trans hMX⟩
   · intro L' hL'
     obtain ⟨L, h1, h2, X, Y, Z, hX, eX, hY, hZ, rfl⟩ := (unlock_live h v hc hs).1 hL'
     obtain ⟨M, h3, h4⟩ := hL.here L h1 h2 (let ⟨C, hC, e⟩ := hX
@@ -437,12 +457,15 @@ theorem anchor_stored (h : Sees name slot A.holds A.sampled Φ l)
     swap
     · exact .inl (pull_low _ fun C hC h2 => h1 ⟨C, hC, h2⟩)
     obtain ⟨C, hC, h2⟩ := h1
-    obtain ⟨Y, hY⟩ := greatest (S := {C | C ∈ l.cross ∧ C ≤ M.block})
-      (h.finite.subset fun C hC => h.cross_in hC.1) ⟨C, hC, h2⟩ fun C hC E hE =>
-        tree h.tree C E M.block hC.2 hE.2
-    obtain ⟨hX, L, h3, h4, -, h6⟩ := hL.newer M hM (hC.1.trans h2)
-    refine .inr ⟨_, (live_iff h).2 ⟨L, h3, h4, M.block, Y, hX, h6, hY, rfl⟩, ?_⟩
+    have highest : ∀ {X : Place onPayload}, C ≤ X → ∃ Y, IsGreatest {C | C ∈ l.cross ∧ C ≤ X} Y :=
+      fun {X} hX => greatest (h.finite.subset fun C hC => h.cross_in hC.1) ⟨C, hC, hX⟩
+        fun C hC E hE => tree h.tree C E X hC.2 hE.2
+    obtain ⟨Y, hY⟩ := highest h2
+    obtain ⟨X, hMX, hX, L, h3, h4, -, h6⟩ := hL.newer M hM (hC.1.trans h2)
+    obtain ⟨Y', hY'⟩ := highest (h2.trans hMX)
+    refine .inr ⟨_, (live_iff h).2 ⟨L, h3, h4, X, Y', hX, h6, hY', rfl⟩, Y', ?_, rfl⟩
     rw [pull_stored hY]
+    exact hY'.2 ⟨hY.1.1, hY.1.2.trans hMX⟩
   · intro L' hL'
     obtain ⟨L, h1, h2, X, Y, hX, eX, hY, rfl⟩ := (live_iff h).1 hL'
     obtain ⟨M, h3, h4⟩ := hL.here L h1 h2 (let ⟨C, hC, e⟩ := hX
