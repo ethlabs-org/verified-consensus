@@ -15,12 +15,12 @@ in `ConsensusLean/Spec/Correct`. This note changes nothing there.
 | `StructuralValid`, no `Forgery`, no `HashCollision` | `Clean`, with one condition more: at least two members in a HEAD committee | used |
 | `Sleepy` | `EngineSleepyGood`: every slot is good, and the others are few in every slot | proved |
 | `Outage` | `EngineOutageGood`: an outage of the level, `Outcome.Outage k k m e` | proved |
-| `Healthy` | `EngineHealthyGood`: good slots from the end of the catch-up on | proved, not enough yet (below) |
+| `Healthy` | `EngineHealthyGood`: good slots from the end of the catch-up on | proved |
 | a leader of `LedOn` | `LeaderRead`: the sole honest proposer of its slot, `Outcome.onlyLeader` | proved |
 | the regimes occur, `EpbsRegimesOccur` | `EngineOccurs`: a clean run in each situation | proved |
 | the ledger read by users, `out .confirmed` | `shown`, a block and what is decided about its payload; the ledger follows from it (`LedgerRead`) | stated |
 | `sleepySafe`, `sleepyLive`, `persists` | `EngineSleepyCorrect` | stated |
-| `healthyLive`, `healedSafe` | none | **missing** |
+| `healthyLive`, `healedSafe` | `EngineRecovers`: by the certified heal point the level is safe and live again, for what nodes confirm | proved, but **missing for what users see** (below) |
 | `AlwaysRun` | none | not part of this piece |
 
 ## Which premise gives what
@@ -55,8 +55,8 @@ All are in message delays. `X` is the longest gap in slots between leaders, and 
 After GST a run starts in any state, with old locks and old records. `TodayEpbsQuick.Claims` speaks only of runs with good
 slots from slot 0 on. For the others there is `TodayEpbsQuick.Recovers`, as Goldilocks has it: once a node holds a lock on
 a block above all heights that nodes knew when the good slots began, the chain is safe and live again, and payloads get in
-(`PayloadsReturn`). Both are proved. Still missing is that every healthy run of the engine is renewed in time, and that what
-users see recovers too. The final ledger grows only in healthy runs, so it waits for this.
+(`PayloadsReturn`). Both are proved, and so is that every healthy run of the engine with leaders is renewed in time
+(`engineRenews`, `engineRecovers` in `Slots/EpbsRunRecoveryProof`). Still missing is that what users see recovers too. The final ledger grows only in healthy runs, so it waits for this.
 
 ## What users see, and where ePBS differs from Goldilocks
 

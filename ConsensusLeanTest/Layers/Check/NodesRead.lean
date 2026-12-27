@@ -315,19 +315,6 @@ theorem tags (h : r.Follows) (hk : 1 ≤ k) (v : V) (s : Nat) : ∀ t i, (4 * s 
     · rw [e]; exact settle _ s' ih
     · omega
 
-omit [Finite V] in
-theorem addsUp_next (hk : 1 ≤ k) (hc : 1 ≤ c) {j n : Nat} {H : Set (Lock B)} (hH : ∀ L ∈ H, j ≤ L.last ∧ L.last ≤ n) : j + 1 ≤ addsUp k c j H := by
-  unfold addsUp
-  dsimp only
-  refine le_min (by omega) ?_
-  split
-  · next hE =>
-    obtain ⟨e, L, hL, h1, rfl⟩ := id hE
-    have := le_csSup (s := {e | ∃ L ∈ H, L.kind = "fast" ∧ e = L.last}) ⟨n, by rintro _ ⟨L, hL, -, rfl⟩; exact (hH L hL).2⟩ ⟨L, hL, h1, rfl⟩
-    have := (hH L hL).1
-    omega
-  · omega
-
 /-- **A node holds a lock on what it confirmed early**, until it counts the slot, if finality does not rule out the block at any
 moment until then. -/
 theorem own_lock (h : r.Follows) (hk : 2 ≤ k) (hc : 2 ≤ c) {v : V} {t₀ i₀ : Nat} {w : Write V B} (hw : confirmed r v t₀ i₀ = some w) :

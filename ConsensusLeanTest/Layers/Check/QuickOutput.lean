@@ -1,5 +1,5 @@
 module
-public import ConsensusLeanTest.Layers.Check.QuickRecovery
+public import ConsensusLeanTest.Layers.Check.QuickHeld
 public import ConsensusLeanTest.Layers.Optimistic.Output
 import Mathlib.Data.Set.Finite.Lattice
 import Mathlib.Data.Set.Finite.Lemmas
@@ -786,19 +786,6 @@ section
 variable {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {k c g H : Nat} {committee : Nat → Set V} {rank : B → Nat}
   {r : Run V B} {f : Record V B} {justified : B → Option (Nat × B)} {K : V → Nat → Known B} {honest : Set V} {q : Quick V B}
 
-/-- Among the votes of a write is one for a block that the node knows. -/
-theorem write_vote {lo : Nat} {Φ : V → Nat → Limits B} {dom : V → Nat → Set B} (G : Given k c committee rank Φ dom q r lo) {v s} {w : Write V B} (hw : w ∈ q.all v (s + 1)) : ∃ x ∈ w.votes.resolved, w.block ≤ x.2 := by
-  have h3 := (quick_allowed G.rule w hw).2
-  obtain ⟨x, Y, hY, hLY⟩ : (backers w.votes w.block).Nonempty := by
-    by_contra hn
-    unfold ThreeQuarters at h3
-    rw [Set.not_nonempty_iff_eq_empty.1 hn, Set.empty_inter] at h3
-    have h4 : 3 * (committee (s + 1)).ncard ≤ 4 * (∅ : Set V).ncard := h3
-    have := G.peopled (s + 1)
-    rw [Set.ncard_empty] at h4
-    omega
-  exact ⟨(x, Y), hY, hLY⟩
-
 theorem notes (hr : Ruled k c committee rank r.domain r f justified K honest q) {lo : Nat} (G : Given k c committee rank (lim f K) r.domain q r lo) : Notes (lim f K) q r := by
   refine ⟨hr.tied.genesis, fun v s d hd w hw => ?_, fun v s d hd w hw => ?_⟩
   · obtain ⟨M, hM, -, e⟩ := hr.moments v s d hd w hw
@@ -813,46 +800,6 @@ theorem notes (hr : Ruled k c committee rank r.domain r f justified K honest q) 
 end
 
 /-! ## After a renewal -/
-
-section
-variable {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {k c : Nat} {committee : Nat → Set V} {rank : B → Nat} {Φ : V → Nat → Limits B} {dom : V → Nat → Set B} {q : Quick V B} {r : Run V B}
-
-/-- A block that is carried is known at each write of the slot: among the votes is one for it. -/
-theorem Turn.write_knows {s lo : Nat} (T : Turn k c committee rank Φ dom q r s lo) {v X} {w : Write V B} (hw : w ∈ q.all v s) (hX : Carried (wide k c committee rank Φ dom q) q r s X) : ∃ x ∈ w.votes.resolved, X ≤ x.2 := by
-  obtain ⟨n, rfl⟩ := T.start ⟨v, w, hw, le_rfl⟩
-  have h3 := (quick_allowed T.rule w hw).2
-  have g := T.rule.genuine v _ w hw
-  rcases hX with hX | ⟨v', w', hw', hX⟩
-  · obtain ⟨x, hx, -, h⟩ := quarters_voter (r := r) T.counts (w := ⟨w.block, ⟨w.votes.resolved, w.votes.resolved, 0⟩, w.limits⟩) ⟨subset_rfl, fun x X h => g.2 x X (g.1 h)⟩ (T.few' _ T.from') h3
-    exact ⟨_, h, hX x hx⟩
-  · have h4 := (quick_allowed T.rule w' hw').2
-    have g' := T.rule.genuine v' _ w' hw'
-    have h5 := quarters_share T.counts h3 h4
-    obtain ⟨x, ⟨⟨⟨Y, hY, -⟩, ⟨Z, hZ, h7⟩⟩, -⟩, hn⟩ : ∃ x ∈ backers w.votes w.block ∩ backers w'.votes w'.block ∩ committee (n + 1), x ∉ r.others (n + 1) \ r.voters (n + 1) := by
-      by_contra hn
-      push Not at hn
-      have := T.counts.mono (n + 1) _ (r.others (n + 1) \ r.voters (n + 1)) fun x hx => hn x hx
-      have := T.few' (n + 1) T.from'
-      omega
-    have a := g.2 _ _ (g.1 hY)
-    have b := g'.2 _ _ (g'.1 hZ)
-    have hv : x ∈ r.voters (n + 1) := by_contra fun h => hn ⟨a.1.resolve_left h, h⟩
-    exact ⟨(x, Y), hY, hX.trans (h7.trans (((b.2 hv).trans (a.2 hv).symm).le))⟩
-
-/-- A new lock stays where it is through the writes, if none of them rules its block out. -/
-theorem writes_new_keep {e : Fresh B} {s : Nat} {D : B} : ∀ {ws : List (Write V B)} {S : Stock B}, ((∃ L ∈ S.new, L.block = D) ∨ ∃ w ∈ ws, w.block = D) → (∀ w ∈ ws, w.limits.Fits D) →
-    ∃ L ∈ (ws.foldl (Stock.write e s) S).new, L.block = D
-  | [], _, h, _ => h.elim id fun ⟨_, h, _⟩ => (List.not_mem_nil h).elim
-  | w :: ws, S, h, hf => by
-    have h0 := hf w List.mem_cons_self
-    refine writes_new_keep (ws := ws) (S := S.write e s w) ?_ fun w' h' => hf w' (List.mem_cons_of_mem _ h')
-    rcases h with ⟨L, hL, rfl⟩ | ⟨w', hw', rfl⟩
-    · obtain ⟨M, hM, h1, -⟩ := store_keeps hL h0
-      exact Or.inl ⟨M, Or.inl hM, h1⟩
-    · rcases List.mem_cons.1 hw' with rfl | hw'
-      · exact let ⟨M, hM, h1, _⟩ := put_keeps (e := e) (H := {⟨"fast", w'.block, _⟩}) rfl h0; Or.inl ⟨M, Or.inr hM, h1⟩
-      · exact Or.inr ⟨w', hw', rfl⟩
-end
 
 section
 variable {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {k c g H : Nat} {committee : Nat → Set V} {rank : B → Nat}

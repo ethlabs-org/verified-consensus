@@ -41,7 +41,7 @@ variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {r : (epbsSyst
 
 open Model Family FGProjection FGProjection.RunCuts FGProjection.Calls in
 /-- **Where a signature on a block comes from.** The node got it with an earlier event of its own, and before this the validator had released it. If this is the last event so far, something was delivered in it: in a tick a node takes no signature that it had not seen. -/
-private theorem att_from (hv : (epbsSystem ep V).Valid r) {v : V} {i : Nat} (_ : i ≤ r.2.events.length) {B : Beacon (Fintype.card V)} (hB : B ∈ (Reads.atCut r v i).node.fg.tree) {a : Goldilocks.FG.Att (Fintype.card V)}
+theorem att_from (hv : (epbsSystem ep V).Valid r) {v : V} {i : Nat} (_ : i ≤ r.2.events.length) {B : Beacon (Fintype.card V)} (hB : B ∈ (Reads.atCut r v i).node.fg.tree) {a : Goldilocks.FG.Att (Fintype.card V)}
     (ha : a ∈ B.fgPayload) (hu : r.2.key a.val ∉ r.2.faultyAt r.2.horizon) :
     ∃ l < i, ∃ ev, r.2.events[l]? = some ev ∧ ev.node = v ∧ (l + 1 = i → ∃ O τ, ev = .deliver v O τ) ∧
       ∃ l' ≤ l, ∃ t x, r.2.SendsAt (r.2.key a.val) l' t ∧ x ∈ r.2.releasesAt l' ∧ x.msg = .data (.fg a) := by
@@ -80,7 +80,7 @@ variable [Nonempty V]
 omit [Nonempty V] in
 open Model Family FGProjection in
 /-- **A node signs in a tick**, at a full delay. -/
-private theorem sign_tick (hv : (epbsSystem ep V).Valid r) {w : V} {l : Nat} {t : Time} {x} {a : Goldilocks.FG.Att (Fintype.card V)} (hs : r.2.SendsAt w l t) (hx : x ∈ r.2.releasesAt l) (hm : x.msg = .data (.fg a)) :
+theorem sign_tick (hv : (epbsSystem ep V).Valid r) {w : V} {l : Nat} {t : Time} {x} {a : Goldilocks.FG.Att (Fintype.card V)} (hs : r.2.SendsAt w l t) (hx : x ∈ r.2.releasesAt l) (hm : x.msg = .data (.fg a)) :
     ∃ n, r.2.events[l]? = some (.tick w (time r n)) ∧ SignAt r w l a := by
   obtain ⟨he, _, hawake, hsel, pre, post, hsplit, hatt⟩ := RunCuts.released_fg_attest r.2 hs hx hm
   obtain ⟨-, -, htime⟩ := nodeStepOn_tickPre r ((nodeLift_true _).on fun _ => True).toStep w he hawake trivial hsplit trivial

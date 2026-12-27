@@ -220,6 +220,7 @@ public import ConsensusLeanTest.Layers.Check.Plain
 public import ConsensusLeanTest.Layers.Check.QuickChain
 public import ConsensusLeanTest.Layers.Check.QuickClaims
 public import ConsensusLeanTest.Layers.Check.QuickFinality
+public import ConsensusLeanTest.Layers.Check.QuickHeld
 public import ConsensusLeanTest.Layers.Check.QuickLive
 public import ConsensusLeanTest.Layers.Check.QuickOutage
 public import ConsensusLeanTest.Layers.Check.QuickOutput
@@ -427,6 +428,8 @@ public import ConsensusLeanTest.Layers.Slots.EpbsReporting
 public import ConsensusLeanTest.Layers.Slots.EpbsResults
 public import ConsensusLeanTest.Layers.Slots.EpbsRun
 public import ConsensusLeanTest.Layers.Slots.EpbsRunObligations
+public import ConsensusLeanTest.Layers.Slots.EpbsRunRecovery
+public import ConsensusLeanTest.Layers.Slots.EpbsRunRecoveryProof
 public import ConsensusLeanTest.Layers.Slots.EpbsRuns
 public import ConsensusLeanTest.Layers.Slots.EpbsSaved
 public import ConsensusLeanTest.Layers.Slots.EpbsSees
