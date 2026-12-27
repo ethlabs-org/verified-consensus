@@ -34,7 +34,7 @@ public section
 /-! # The hand-over seed
 
 The healthy facts of a hand-over run up to the hand-over time `T`, packaged as the seed of the
-continued label induction. The reset `a` comes from the healed-safety query healthy up to `T`.
+continued label induction. The start `a` comes from the healed-safety query healthy up to `T`.
 The lock floor is `r = cleanLabel a + k + 2` and the origin floor is `r + k − 1 = cleanLabel a +
 2k + 1` (`Healing/Frontier/Defs`). A split slot `σ` has every vote of a slot `≤ σ + 1` cast by `T`
 and every vote of a later slot cast after the drain; the query's seed takes `σ = slot T − 2`.
@@ -46,7 +46,7 @@ the later member's origin; two of one label through their underlying origins.
 
 * `Compose.Growing.HandoverSeed`: the reset premises up to `T`, the catch-up, the timing of the
   split slot, the healed frontier `P`/`V` through slot `σ + 1` up to `T`, the high FG rows on the
-  family's chain, a reset seed held at every honest call from the reset on up to `T`, and the
+  family's chain, a reset seed held at every honest call from `t_{r−3}` on up to `T`, and the
   record cover from a time `t₁ ≤ T` on.
 * `Compose.Growing.HandoverSeed.of_reset`: the seed from bounded reset premises, the catch-up, the
   split-slot timing and the record cover.
@@ -61,7 +61,7 @@ open AC (ACParams Vote Payload)
 
 variable {sp : ACParams}
 
-/-- **The hand-over seed core**: the healthy facts up to `T` from the reset `a`, with the lock floor
+/-- **The hand-over seed core**: the healthy facts up to `T` from the start `a`, with the lock floor
 `r = cleanLabel a + k + 2`, the origin floor `r + k − 1`, and the split slot `σ`.
 
 * `reset`, `catchRun`: the reset premises up to `T` and the catch-up from GST.
@@ -73,7 +73,7 @@ variable {sp : ACParams}
 * `rows`: a high FG row signed up to `T` by a node honest then and at `c_z` names an entry of its
   store below a family member.
 * `seedHeld`: a high origin written up to `T` is in the frame of every honest call at a time in
-  `[t_{r−k−3}, T]` whose finalized block it extends (`t_{r−k−3} = t_{slot a + 2} ≥ a + Δ`). -/
+  `[t_{r−3}, T]` whose finalized block it extends (`t_{r−3} = t_{slot a + k + 2} ≥ a + 4kΔ + Δ`). -/
 structure HandoverCore (tr : GoldilocksTrace sp) (H : Time → Set (Fin sp.n))
     (proposer : Nat → Fin sp.n) (dg : Digest (List (FG.Att sp.n)) (Payload sp.n))
     (g T : Time) (r σ : Nat) : Prop where
@@ -90,7 +90,7 @@ structure HandoverCore (tr : GoldilocksTrace sp) (H : Time → Set (Fin sp.n))
       E.root = att.T ∧ Anc (tr.HonestBlocksAt H) E C
   seedHeld : ∃ x i j B, Healing.Growing.HighOrigin tr H g x i j B ∧ tr.time i ≤ T ∧
     ∀ y c (ell : ACLabel (goldilocksNode sp)), y ∈ H (tr.time c) → tr.projAC.CallAt y c ell →
-      sp.ts (r - sp.k - 3 : Nat) ≤ tr.time c → tr.time c ≤ T →
+      sp.ts (r - 3 : Nat) ≤ tr.time c → tr.time c ≤ T →
       Anc (tr.HonestBlocksAt H) ell.frame.F B → B ∈ ell.frame.tree
 
 /-- **The hand-over seed**: the core (`HandoverCore`) and `covered`: from a time `t₁ ≤ T` on, the
@@ -177,7 +177,7 @@ private theorem member_compatible
 the split-slot timing and the record cover give the seed: the frontier is the reset cluster's
 `P`/`V` rows for the healed family; the rows are `signed_row_lock_member_before_at`, the deep
 quarantine ending after the drain or after `T`; the held seed is `reset_seed_held_at_call_at`
-(`t_{slot a + 2} ≥ a + Δ`); the count start follows from `c_z < a`. -/
+(`t_{slot a + k + 2} ≥ a + 4kΔ + Δ`); the count start follows from `c_z < a`. -/
 theorem HandoverCore.of_reset {T : Time} {r σ : Nat}
     (hp : Healing.Growing.ResetPremisesUpTo tr H proposer dg g a T)
     (hr : r = Healing.cleanLabel sp a + sp.k + 2)
@@ -185,7 +185,7 @@ theorem HandoverCore.of_reset {T : Time} {r σ : Nat}
     HandoverCore tr H proposer dg g T r σ := by
   have hrun := hp.run
   have hΔ := sp.toParams.hΔ
-  have hca := hp.cutZ_lt_reset_at
+  have hca := hp.cutZ_lt_start_at
   have hgz := ProtocolBlocks.lt_cutZ sp g
   have ha0 : 0 ≤ a := by linarith [AC.gbar_nonneg g]
   have hsa : a < sp.ts ((sp.slot a : Int) + 1) := not_le.1 fun h => by
@@ -227,8 +227,8 @@ theorem HandoverCore.of_reset {T : Time} {r σ : Nat}
   · obtain ⟨v, q, l, S, hS, -, hqT, hheld⟩ := hp.reset_seed_held_at_call_at
     refine ⟨v, q, l, S, hS, hqT, fun y c ell hy hcall hc0 hcT hF =>
       hheld y c ell hy hcall ?_ hcT hF⟩
-    have h := hts (sp.slot a + 1) 1
-    rw [show sp.slot a + 1 + 1 = r - sp.k - 3 by rw [hr, Healing.cleanLabel_eq]; omega] at h
+    have h := hts (sp.slot a + 1) (sp.k + 1)
+    rw [show sp.slot a + 1 + (sp.k + 1) = r - 3 by rw [hr, Healing.cleanLabel_eq]; omega] at h
     rw [h] at hc0
     push_cast at hc0
     linarith

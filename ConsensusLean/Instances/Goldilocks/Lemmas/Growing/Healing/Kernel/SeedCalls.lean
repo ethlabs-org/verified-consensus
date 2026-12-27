@@ -23,16 +23,17 @@ variable {sp : ACParams} {law : OnBlockLaw sp.toParams (Payload sp.n)}
 theorem seed_time_call
     (run : Goldilocks.Growing.GoldilocksRunWith law labels proposer dg H tr ini)
     (calendar : TickCalendar labels) (seed : HandoverCore tr H g T r σ) {y : Fin sp.n}
-    (hy : y ∈ H (sp.ts (r - sp.k - 3 : Nat))) :
+    (hy : y ∈ H (sp.ts (r - 3 : Nat))) :
     ∃ c, ∃ ell : ACLabel (goldilocksNode sp), tr.projAC.CallAt y c ell ∧
-      tr.time c = sp.ts (r - sp.k - 3 : Nat) := by
+      tr.time c = sp.ts (r - 3 : Nat) := by
   obtain ⟨a, hca, hr⟩ := seed.reset
   obtain ⟨_, hqa, hga, hqd, hdT, _⟩ := handover_reset_timing hca hr seed.timing.1 seed.timing.2.1
   have hΔ := sp.toParams.hΔ
-  set q := sp.ts (r - sp.k - 3 : Nat) with hq
+  have hk : 0 ≤ 4 * (sp.k : Time) * sp.Δ := mul_nonneg (by positivity) hΔ.le
+  set q := sp.ts (r - 3 : Nat) with hq
   have hq0 : 0 ≤ q := by simp only [hq, ACParams.ts]; positivity
   have hpub : sp.toParams.IsPublic q :=
-    ⟨4 * ((r - sp.k - 3 : Nat) : Int), by rw [hq]; simp only [ACParams.ts]; ring⟩
+    ⟨4 * ((r - 3 : Nat) : Int), by rw [hq]; simp only [ACParams.ts]; ring⟩
   have hawake := seed.awake y q hy (by linarith) (by linarith)
   obtain ⟨j, x, due, hg⟩ := run.tick_of_awake y q hy hq0 hpub hawake
   have hm : false ∈ calendarCalls (labels y j q (.tick x due)) := by
@@ -50,7 +51,7 @@ theorem seeded_reader_called_at
     {y : Fin sp.n} {i : Nat} {t : Time} (hy : y ∈ H t)
     (ht : sp.ts (r + sp.k : Nat) ≤ t) (hti : t ≤ tr.time i) :
     ∃ c < i, ∃ ell : ACLabel (goldilocksNode sp), tr.projAC.CallAt y c ell ∧
-      sp.ts (r - sp.k - 3 : Nat) ≤ tr.time c := by
+      sp.ts (r - 3 : Nat) ≤ tr.time c := by
   obtain ⟨a, hca, hr⟩ := seed.reset
   obtain ⟨_, _, _, hqd, _⟩ := handover_reset_timing hca hr seed.timing.1 seed.timing.2.1
   obtain ⟨c, ell, hc, hct⟩ := seed_time_call run calendar seed
@@ -70,20 +71,20 @@ theorem held_seed_at_read
       tr.projAC.CallAt y c ell → ell.frame = Node.frame (tr.state y c))
     {B : (goldilocksNode sp).Blk}
     (held : ∀ y c (ell : ACLabel (goldilocksNode sp)), y ∈ H (tr.time c) →
-      tr.projAC.CallAt y c ell → sp.ts (r - sp.k - 3 : Nat) ≤ tr.time c →
+      tr.projAC.CallAt y c ell → sp.ts (r - 3 : Nat) ≤ tr.time c →
       tr.time c ≤ T → Anc (tr.HonestBlocksAt H) ell.frame.F B → B ∈ ell.frame.tree)
     {y : Fin sp.n} {i : Nat} {t : Time} (ht0 : 0 ≤ t) (htb : t ≤ b)
     (hi : ∀ k < i, tr.time k ≤ t) (hy : y ∈ H t)
     (hcall : ∃ c < i, ∃ ell : ACLabel (goldilocksNode sp), tr.projAC.CallAt y c ell ∧
-      sp.ts (r - sp.k - 3 : Nat) ≤ tr.time c)
+      sp.ts (r - 3 : Nat) ≤ tr.time c)
     (hFB : Anc (tr.HonestBlocksAt H) (tr.state y i).fg.F B) :
     B ∈ (tr.state y i).fg.tree ∧ ∃ c < i,
-      tr.time c = sp.ts (r - sp.k - 3 : Nat) ∧ B ∈ (tr.state y c).fg.tree := by
+      tr.time c = sp.ts (r - 3 : Nat) ∧ B ∈ (tr.state y c).fg.tree := by
   obtain ⟨a, hca, hr⟩ := seed.reset
   obtain ⟨_, _, _, hqd, hdT, _⟩ := handover_reset_timing hca hr seed.timing.1 seed.timing.2.1
   obtain ⟨c₀, hc₀i, ell₀, hc₀, hc₀t⟩ := hcall
   obtain ⟨c, hci, ell, hc, hct⟩ : ∃ c < i, ∃ ell : ACLabel (goldilocksNode sp),
-      tr.projAC.CallAt y c ell ∧ tr.time c = sp.ts (r - sp.k - 3 : Nat) := by
+      tr.projAC.CallAt y c ell ∧ tr.time c = sp.ts (r - 3 : Nat) := by
     rcases hc₀t.eq_or_lt with h | h
     · exact ⟨c₀, hc₀i, ell₀, hc₀, h.symm⟩
     · obtain ⟨c, ell, hc, hct⟩ := seed_time_call run calendar seed

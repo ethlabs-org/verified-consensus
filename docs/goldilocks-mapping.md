@@ -519,8 +519,10 @@ Modelling choices:
   supplies an honestly signed row on a held chain of height at least `H_z + 2`. `FaultyFail.left_row`
   also identifies its target when given the corresponding ancestor.
 - **HR.1 (c).** `Healing.Growing.IsReset` picks the earliest signing of height `H_z + 1` by a signer
-  honest through the later of the cut and signing. `ResetPremisesUpTo.cutZ_lt_reset_at` puts it after
-  `c_z`.
+  honest through the later of the cut and signing. `cutZ_lt_reset_of_snapshot_at` puts it after
+  `c_z`. The premises after the reset (`ResetPremisesUpTo`) count their floors from a start `a`, not from the reset:
+  `a` is after `c_z`, and the reset comes at most `k` slots after `a` (`ResetWithin`). Reason: a slow lock's
+  window only has to start after `c_z`, so the drain ends up to `k` slots earlier.
 - **HR.4's stored block** is the selected block after the move back of `add_locks` (`viable_ancestor` in the
   writing call's frame), as C1.1's "stored block after the move back"; (R2) is read after every cut of an honest
   node at a time `≥ a` (its states from its tick at `a` on), for the origins written at that cut or earlier. (R1)'s

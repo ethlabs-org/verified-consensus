@@ -20,11 +20,11 @@ open AC (ACParams Payload gbar)
 variable {sp : ACParams}
   (tr : GoldilocksTrace sp) (H : Time → Set (Fin sp.n))
 
-/-- The healed floors of the reset `a`: lock members from `cleanLabel a + k + 2`, origins from
+/-- The healed floors of the start `a`: lock members from `cleanLabel a + k + 2`, origins from
 `k − 1` labels later (the floors `(r, r + k − 1)` of `Continuation`). -/
 abbrev healedLockFloor (sp : ACParams) (a : Time) : Nat := cleanLabel sp a + sp.k + 2
 
-/-- The origin floor of the healed family of the reset `a`. -/
+/-- The origin floor of the healed family of the start `a`. -/
 abbrev healedOriginFloor (sp : ACParams) (a : Time) : Nat := healedLockFloor sp a + sp.k - 1
 
 /-- **The high-source cover through `b`** after the deep quarantine: the deep quarantine ends at
@@ -123,7 +123,8 @@ structure CommitteeHalfUpTo (tr : GoldilocksTrace sp) (H : Time → Set (Fin sp.
   cs2 : ∀ s : Nat, gbar g ≤ sp.ts s → sp.ts s ≤ b → ∀ d, 0 ≤ d → d ≤ b →
     2 * (K.committee s ∩ (H d)ᶜ).ncard < sp.committeeSize
 
-/-- A finite reset and service, with node honesty read separately at each cut. The service is the
+/-- A finite reset, a start `a` for its floors, and service, with node honesty read separately at
+each cut. The service is the
 AC part only, so a reset record has no FG delay and no release hold: the lemmas that count signed
 rows take `ResetService`, `HSSharedUpTo` or `Generic.Premises`. The slot committees are part of the
 record (`ResetPremisesUpTo.K`), with fewer than half of each faulty. -/
@@ -141,8 +142,8 @@ structure ResetPremisesUpTo (proposer : Nat → Fin sp.n)
   /-- A finality count names the block of every certificate that leaves its height, and two
   justifications of one height name one block. -/
   agree : CertsAgree tr H b
-  reset : IsReset tr H g a
-  reset_le : a ≤ b
+  /-- The reset comes at most `k` slots after the start `a` of the floors, by `b`. -/
+  reset : ResetWithin tr H (4 * (sp.k : Time) * sp.Δ) g b a
   snapshot : ∃ k, FirstCutAfter tr k (cutZ sp.toParams g) ∧ tr.time k ≤ b
   catchUp : CatchRun tr H g (2 * sp.Δ)
   noRestart : ∀ y k, y ∈ H (tr.time k) → tr.RestartAt y k →

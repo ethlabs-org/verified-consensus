@@ -50,8 +50,7 @@ theorem result_prefix_vote_domain_before_of_quarantine_at
       B ∈ ell.frame.viableTree (AC.voterBlockTree sp e.readPoint ell.frame e.msg.slot) := by
   have hm := hp.run.time_mono
   have hac := Compose.Growing.goldilocks_ac_projection_from hp.run hp.noColl
-  obtain ⟨v, d, m, S, hseed, hda, hdm⟩ := hp.reset_seed_at
-  have hdb := hda.trans hp.reset_le
+  obtain ⟨v, d, m, S, hseed, -, hdb, hdm⟩ := hp.reset_seed_at
   have hms : m < s := by rw [Healing.cleanLabel_eq] at hs; omega
   have hts : cutZ sp.toParams g ≤ sp.ts s :=
     (hp.cutZ_le_ts_of_highOrigin_at hseed).trans ((AC.ts_le_iff sp).mpr (by omega))

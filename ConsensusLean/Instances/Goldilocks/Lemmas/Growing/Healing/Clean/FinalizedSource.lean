@@ -72,8 +72,7 @@ theorem finalized_compatible_clean_source_at
         exact Compose.Growing.compatible_of_anc_left
           (Compose.Growing.honestBlocksAt_coherent hp.run hp.noColl)
           ((hFJ.mono hsub).trans hJC₀) (hc.s1 C₀ s₀ C s h₀ hCm)
-  · obtain ⟨v, q, u, D, ho, hqa, _⟩ := hp.reset_seed_at
-    have hqb := hqa.trans hp.reset_le
+  · obtain ⟨v, q, u, D, ho, -, hqb, _⟩ := hp.reset_seed_at
     have hFD := hp.low_finalized_below_origin_at ht hle hy htb (by omega) ho hqb
     rcases hp.clean_source_compatible_high_origin_at hx hC hs hrb ho hqb with h | h
     · exact AC.anc_total hU hFD h

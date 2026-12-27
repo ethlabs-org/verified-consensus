@@ -54,8 +54,7 @@ private theorem healthy_read_label_at (D : RepairSchedule tr H proposer dg g b)
   have hslot := (AC.ts_le_iff_le_slot sp ht0 _).mp ht
   obtain ⟨m, hm⟩ : ∃ m, sp.slot t = m + 1 := ⟨sp.slot t - 1, by omega⟩
   have ha0 : 0 ≤ D.resetTime := by
-    obtain ⟨⟨_, k, _, _, _, _, he⟩, _⟩ := D.reset.reset
-    exact he ▸ D.reset.run.time_nonneg k
+    linarith [D.reset.reset.cutZ_lt, ProtocolBlocks.lt_cutZ sp g, AC.gbar_nonneg g]
   have ha : D.resetTime < sp.ts m := lt_of_not_ge fun h => by
     have := (AC.ts_le_iff_le_slot sp ha0 _).mp h
     omega
@@ -129,7 +128,7 @@ theorem repair_read_context_at (D : RepairSchedule tr H proposer dg g b)
   obtain ⟨L, hL, haL, hLt⟩ := healthy_read_label_at D (tr.state y n).ac
     (Node.frame (tr.state y n)) ht0 hdrain
   obtain ⟨hw, hj⟩ := ready_implies_joined_at D.reset.run.toLocalRun hy ht0 hc hawake
-  have hca := D.reset.cutZ_lt_reset_at
+  have hca := D.reset.cutZ_lt_start_at
   obtain ⟨hsync, hcatch⟩ := D.reset.windows_at_reset_at ht0 htb
   have hgL : AC.gbar g ≤ sp.ts L := by
     have := ProtocolBlocks.lt_cutZ sp g

@@ -60,13 +60,14 @@ theorem reset_premises_of_proposal_gap_at
     (hgap : SignGapAt Q.params.toParams sign Gs 0)
     (hδG : 3 + (Gs + 3) / 4 ≤ Q.params.toParams.fg.δt)
     (hbudget : 5 * d + 1 + (5 * (Gs : Time) + 8) * Q.params.Δ ≤
-      (12 * (S.k : Time) + 12 * (S.δt : Time) + 12 * ((Q.index : Nat) : Time) +
+      (16 * (S.k : Time) + 12 * (S.δt : Time) + 12 * ((Q.index : Nat) : Time) +
         5 * (A.signGap : Time)) * Q.params.Δ)
-    (hBb : Q.ready + (healthyResetCoeff S Q.index : Time) * Q.params.Δ +
+    (hBb : Q.ready + ((healthyResetCoeff S Q.index : Time) + 4 * S.k) * Q.params.Δ +
       5 * (d + (Gs : Time) * Q.params.Δ) ≤ Q.bound)
     (hgp : ∀ s₀ N : Nat, Q.ready + 4 * Q.params.Δ ≤ Q.params.ts s₀ →
       Q.params.ts N + 2 * Q.params.Δ < Q.ready +
-        (healthyResetCoeff S Q.index : Time) * Q.params.Δ + 5 * (d + (Gs : Time) * Q.params.Δ) →
+        ((healthyResetCoeff S Q.index : Time) + 4 * S.k) * Q.params.Δ +
+        5 * (d + (Gs : Time) * Q.params.Δ) →
       Generic.ProposalGap Q.trace Q.keys (runProposer S Q.run.2 Q.hn) Q.index s₀ N)
     (hcover : ∀ a T, Healing.Growing.ResetPremisesUpTo Q.trace Q.keys
         (runProposer S Q.run.2 Q.hn) (digestOf S Q.run.2) Q.gst a T →
@@ -100,7 +101,7 @@ theorem reset_premises_of_proposal_gap_at
   have hXD : (0 : Time) ≤ ((Q.index : Nat) : Time) * Q.params.Δ := by positivity
   have hδD : (0 : Time) ≤ ((S.δt : Time) + ((Q.index : Nat) : Time)) * Q.params.Δ := by positivity
   have hRD : (healthyResetCoeff S Q.index : Time) * Q.params.Δ =
-      20 * ((S.k : Time) * Q.params.Δ) + 16 * (((Q.index : Nat) : Time) * Q.params.Δ) +
+      16 * ((S.k : Time) * Q.params.Δ) + 16 * (((Q.index : Nat) : Time) * Q.params.Δ) +
         16 * (((S.δt : Time) + ((Q.index : Nat) : Time)) * Q.params.Δ) + 40 * Q.params.Δ := by
     rw [healthyResetCoeff_val]; push_cast; ring
   have hH : (Q.keys Q.bound).Nonempty := honestKeys_nonempty_of_committee hcf hβ
@@ -133,16 +134,16 @@ theorem reset_premises_of_proposal_gap_at
   have hB4 : Q.ready + 4 * (S.k : Time) * Q.params.Δ + (16 * ((S.k + Q.index : Nat) : Time) +
       16 * ((Q.params.toParams.δt + (Q.index : Nat) - 1 : Nat) : Time) + 52) * Q.params.Δ +
       4 * (d + (Gs : Time) * Q.params.Δ) ≤
-      Q.ready + (healthyResetCoeff S Q.index : Time) * Q.params.Δ +
+      Q.ready + ((healthyResetCoeff S Q.index : Time) + 4 * S.k) * Q.params.Δ +
         5 * (d + (Gs : Time) * Q.params.Δ) := by
     have hρ : ((Q.params.toParams.δt + (Q.index : Nat) - 1 : Nat) : Time) =
         (S.δt : Time) + ((Q.index : Nat) : Time) - 1 := by
       have := Q.index.1.pos
       rw [Nat.cast_sub (by omega)]; push_cast; rfl
-    rw [hρ, hRD]
+    rw [hρ, add_mul (healthyResetCoeff S Q.index : Time), hRD]
     push_cast
     linarith
-  obtain ⟨a, ha, hab⟩ := Generic.exists_reset_within O (Gp := (Q.index : Nat))
+  obtain ⟨t, ht, htB⟩ := Generic.exists_reset_within O (Gp := (Q.index : Nat))
     (L := S.k + Q.index) (r := Q.ready + 4 * (S.k : Time) * Q.params.Δ) hβ hgrid hRun hPr hlat
     hd0 (by rw [hG]; exact htimeout)
     Q.index.1.pos (by rw [hW]; exact Nat.le_succ _)
@@ -152,13 +153,20 @@ theorem reset_premises_of_proposal_gap_at
       rw [hG, Q.params.slotTime_eq] at hN
       exact hgp s₀ N ((by linarith : _ ≤ _).trans hs₀) (hN.trans_le hB4))
     (by rw [hG]; exact hB4.trans hBb)
-  rw [hG] at hab
-  replace hab := hab.trans hB4
-  have ha0 : 0 ≤ a := by
-    obtain ⟨⟨_, k, _, _, _, _, hka⟩, _⟩ := ha
-    exact hka ▸ hrun.time_nonneg k
+  rw [hG] at htB
+  replace htB := htB.trans hB4
+  -- the floors start `k` slots before the reset, but after `c_z`
+  have hct := Healing.Growing.cutZ_lt_reset_of_snapshot_at hstart ht
+  let a := max (t - 4 * (S.k : Time) * Q.params.Δ) (Healing.cutZ Q.params.toParams Q.gst + 1)
+  have hta : t - 4 * (S.k : Time) * Q.params.Δ ≤ a := le_max_left _ _
+  have hca : Healing.cutZ Q.params.toParams Q.gst + 1 ≤ a := le_max_right _ _
+  have hat : a ≤ t := max_le (by linarith) hct
+  have hab : a ≤ Q.ready + (healthyResetCoeff S Q.index : Time) * Q.params.Δ +
+      5 * (d + (Gs : Time) * Q.params.Δ) := max_le (by linarith) (by linarith)
+  have ha0 : 0 ≤ a := by linarith [ProtocolBlocks.lt_cutZ Q.params Q.gst]
   refine ⟨a, ha0, hab, Healing.Growing.resetPremisesUpTo_of_reset_cover_at hstart hs.noColl
-    hs.sync.toAC hs.awake hs.faulty hs.agree ha ha0 (hab.trans hBb) ⟨j, hj, hjt⟩ hcatch
+    hs.sync.toAC hs.awake hs.faulty hs.agree ⟨hca, hat.trans (htB.trans hBb), t, ht,
+      sub_le_iff_le_add.mp hta, htB.trans hBb⟩ ⟨j, hj, hjt⟩ hcatch
     (Healing.Growing.noRestartUpTo_iff.mpr hs.noRestart) hH
     hpos (.of_faults (hfacts hs.noColl) hpos hβ hcf) (fun D hD => ?_) (hcover a)⟩
   have hadm := mul_le_mul_of_nonneg_right (Nat.cast_le (α := Time).2 (Q.index.2 D hD)) hΔ.le
@@ -234,7 +242,7 @@ theorem final_reset_premises_of_shared_within_at
       obtain ⟨k, P, hP, hk, -, -, hPs, -⟩ := final_duty_proposal_run_at S A V Q hx0 hxh hx
       exact ⟨x, hxl, hxr, by rw [Q.params.slotTime_eq]; exact hP.1, k, P, hk, hPs⟩)
     hcover
-  exact ⟨a, h, hplace a ha0 hab⟩
+  exact ⟨a, h, hplace a ha0 (by linarith)⟩
 
 end Consensus.Goldilocks.Obligations.Growing
 

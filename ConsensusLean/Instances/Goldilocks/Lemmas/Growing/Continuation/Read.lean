@@ -75,14 +75,14 @@ variable {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)} {H : Time → Set (Fi
   {ini : Fin sp.n → (goldilocksNode sp).State} {g : Time}
 
 /-- **The effective record is on the healed chain**: for a reader honest at a read point
-`t ∈ [t₁, b]` that has called from `t_{rL−k−3}` on before it, its `Σ.F` is on the healed chain
+`t ∈ [t₁, b]` that has called from `t_{rL−3}` on before it, its `Σ.F` is on the healed chain
 by the cache facts, and an origin of label `≥ rO`
 written before the read is a member of the family. -/
 theorem effective_record_on_healed_chain_at {rL rO : Nat} {t₁ b : Time}
     (hinv : SeededInvariant tr H g rL rO t₁ b) {y : Fin sp.n} {n : Nat} {t : Time}
     (ht₁ : t₁ ≤ t) (htb : t ≤ b) (hy : y ∈ H t) (hrp : Regimes.ReadPoint tr n t)
     (hcall : ∃ c < n, ∃ ell : ACLabel (goldilocksNode sp), tr.projAC.CallAt y c ell ∧
-      sp.ts (rL - sp.k - 3 : Nat) ≤ tr.time c) :
+      sp.ts (rL - 3 : Nat) ≤ tr.time c) :
     OnHealedChain tr H g rL rO
       ((AC.lookup (Node.frame (tr.state y n)) (tr.state y n).ac.latestConfirmed).getD
         (tr.state y n).fg.F) b := by
@@ -94,17 +94,17 @@ theorem effective_record_on_healed_chain_at {rL rO : Nat} {t₁ b : Time}
       (originWithin_iff.2 ⟨x, q, CV, hx, hqt.trans htb, hC⟩), hRC⟩
 
 /-- **Agreement of the effective records**: the effective records of two readers, each honest at
-a read point in `[t₁, b]` and having called from `t_{rL−k−3}` on before it, are compatible
+a read point in `[t₁, b]` and having called from `t_{rL−3}` on before it, are compatible
 inside the blocks held while honest. -/
 theorem seeded_records_compatible_at (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr) {rL rO : Nat} {t₁ b : Time}
     (hinv : SeededInvariant tr H g rL rO t₁ b) {y z : Fin sp.n} {i j : Nat} {t t' : Time}
     (ht₁ : t₁ ≤ t) (htb : t ≤ b) (hy : y ∈ H t) (hi : Regimes.ReadPoint tr i t)
     (hci : ∃ c < i, ∃ ell : ACLabel (goldilocksNode sp), tr.projAC.CallAt y c ell ∧
-      sp.ts (rL - sp.k - 3 : Nat) ≤ tr.time c)
+      sp.ts (rL - 3 : Nat) ≤ tr.time c)
     (ht₁' : t₁ ≤ t') (htb' : t' ≤ b) (hz : z ∈ H t') (hj : Regimes.ReadPoint tr j t')
     (hcj : ∃ c < j, ∃ ell : ACLabel (goldilocksNode sp), tr.projAC.CallAt z c ell ∧
-      sp.ts (rL - sp.k - 3 : Nat) ≤ tr.time c) :
+      sp.ts (rL - 3 : Nat) ≤ tr.time c) :
     Compatible (tr.HonestBlocksAt H)
       ((AC.lookup (Node.frame (tr.state y i)) (tr.state y i).ac.latestConfirmed).getD
         (tr.state y i).fg.F)
@@ -155,7 +155,7 @@ theorem seeded_effective_record_mono_at
     (hi : Regimes.ReadPoint tr i t) (hj : Regimes.ReadPoint tr j t') (hij : i ≤ j)
     (htt : t ≤ t') (ht₀ : t₀ ≤ t) (ht'b : t' ≤ b) (hy : y ∈ H t) (hy' : y ∈ H t')
     (hcall : ∃ c < i, ∃ ell : ACLabel (goldilocksNode sp), tr.projAC.CallAt y c ell ∧
-      sp.ts (rL - sp.k - 3 : Nat) ≤ tr.time c) :
+      sp.ts (rL - 3 : Nat) ≤ tr.time c) :
     Anc (tr.HonestBlocksAt H)
       ((AC.lookup (Node.frame (tr.state y i)) (tr.state y i).ac.latestConfirmed).getD
         (tr.state y i).fg.F)

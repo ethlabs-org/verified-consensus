@@ -133,11 +133,10 @@ theorem clean_optimistic_writer_candidate_interval_at
   have hframe := Compose.Growing.frame_of_projAC_at hrun hyq hcallq
   have hRq' : R ∈ (tr.state y q).fg.tree := (hframe ▸ hRq).1
   obtain ⟨v, r, l, S, hseed, hra, hrb, hdeliver⟩ := hp.reset_seed_held_at_call_at
-  have haq : a + sp.Δ ≤ tr.time q := by
-    have hnext : a < sp.ts (sp.slot a + 1 : Nat) := not_le.mp fun h => by
-      have := (AC.ts_le_iff_le_slot sp ((hrun.time_nonneg r).trans hra) _).mp h
-      omega
-    have hclean : sp.ts (sp.slot a + 1 + 1 : Nat) ≤ sp.ts s := (AC.ts_le_iff sp).mpr (by
+  have haq : a + 4 * (sp.k : Time) * sp.Δ + sp.Δ ≤ tr.time q := by
+    have hnext := ProtocolBlocks.add_window_lt_ts (sp := sp) (a := a) (by
+      linarith [hp.reset.cutZ_lt, ProtocolBlocks.lt_cutZ sp g, AC.gbar_nonneg g, sp.toParams.hΔ])
+    have hclean : sp.ts (sp.slot a + sp.k + 1 + 1 : Nat) ≤ sp.ts s := (AC.ts_le_iff sp).mpr (by
       rw [Healing.cleanLabel_eq] at hs
       omega)
     have htime : sp.ts s ≤ tr.time q := (AC.ts_le_iff_le_slot sp (hrun.time_nonneg q) s).mpr (by

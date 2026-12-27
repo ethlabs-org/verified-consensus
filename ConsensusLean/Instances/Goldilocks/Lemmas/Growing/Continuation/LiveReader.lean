@@ -60,7 +60,7 @@ theorem old_cover (hrun : Growing.GoldilocksRun proposer dg H tr ini) (hnc : NoC
   · exact ⟨O, seededOld_iff.2 (Or.inr ⟨x, k, CV, hx, hOp⟩), hCO⟩
 
 /-- **A seeded reader's finalized ancestry and viability for slot `s`**, for a reader honest
-at `t ∈ [t_{r+k}, t_s + Δ]` (earlier cuts at times `≤ t`) that has called from `t_{r−k−3}` on,
+at `t ∈ [t_{r+k}, t_s + Δ]` (earlier cuts at times `≤ t`) that has called from `t_{r−3}` on,
 whose high rows have sources below members of labels below `s` (`hlab`): `F` is below a member
 of `SeededOld s`, and every held block above all members of `SeededOld s` is viable. -/
 theorem seeded_reader_old
@@ -69,7 +69,7 @@ theorem seeded_reader_old
     (hs : σ + 1 ≤ s) {y : Fin sp.n} {i : Nat} {t : Time} (hdt : sp.ts (r + sp.k : Nat) ≤ t)
     (hi : ∀ k < i, tr.time k ≤ t) (hts : t ≤ sp.ts s + sp.Δ) (htb : t ≤ b) (hy : y ∈ H t)
     (hcall : ∃ c < i, ∃ ell : ACLabel (goldilocksNode sp), tr.projAC.CallAt y c ell ∧
-      sp.ts (r - sp.k - 3 : Nat) ≤ tr.time c)
+      sp.ts (r - 3 : Nat) ≤ tr.time c)
     (hlab : ∀ m < i, ∀ X, tr.AcceptAt y m X → ∀ a ∈ X.fgPayload,
       ∀ k < m, tr.SignAt a.val k a → a.val ∈ H (tr.time k) → ∀ c < k, ∀ C l O OV,
         HealedOrigin tr H g r (r + sp.k - 1) C l (tr.time k) →

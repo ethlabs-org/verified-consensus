@@ -17,8 +17,8 @@ since it reads only the contract `K S A` and the run's `ΔAC`:
   `ready + M·Δ + 2 ≤ heal`;
 * `healthy_preparation_timing_within`: with the reserve `ready + (R + 8k + 4X + 26)·Δ + 2 ≤ heal`
   (`R = healthyResetCoeff`), the base slot `w = slot(ready) + 1` has the base timing, and every
-  reset `0 ≤ a ≤ ready + R·Δ + r` with a seed label `l ≤ slot a` has its query lower bound at most
-  `ready + (R + 8k + 20)·Δ`. -/
+  start `0 ≤ a ≤ ready + R·Δ + r` with a seed label `l ≤ slot a + k` has its query lower bound at
+  most `ready + (R + 8k + 20)·Δ`. -/
 
 namespace Consensus.Goldilocks.Obligations
 open AsChainShape
@@ -57,10 +57,10 @@ theorem healthy_heal_margin {S' : Setup} (run : (Sys (goldilocks S') V).Run)
 /-- **The base slot and the query bound of a healthy preparation.** With the reserve
 `ready + (R + 8k + 4X + 26)·Δ + 2 ≤ heal` (`R = healthyResetCoeff`, `X` the index): the base slot
 `w = slot(ready) + 1` has `ready ≤ t_w`, `t_w + 6Δ ≤ heal`, `t_{w+2} ≤ heal`, `t_{w+k} ≤ heal`
-and `t_{w+2} + 6Δ ≤ heal`; and every reset `0 ≤ a ≤ ready + R·Δ + r` (`r = healthyResetSlack`)
-with a seed label `l ≤ slot a` has
+and `t_{w+2} + 6Δ ≤ heal`; and every start `0 ≤ a ≤ ready + R·Δ + r` (`r = healthyResetSlack`)
+with a seed label `l ≤ slot a + k` has
 `max(ready, drainTime a, t_w, ḡ + 4Δ, 0, t_{l+1}) ≤ ready + (R + 8k + 20)·Δ`.
-With `e ≥ 0` more of the heal budget, a reset up to `e` later still fits, `e` later. -/
+With `e ≥ 0` more of the heal budget, a start up to `e` later still fits, `e` later. -/
 theorem healthy_preparation_timing_within (run : (Sys (goldilocks S) V).Run)
     (hn : 1 ≤ Fintype.card V)
     (cap : Capability) (index : (K S A).Idx) (gst : Time) (e : Time) (he : 0 ≤ e)
@@ -76,7 +76,7 @@ theorem healthy_preparation_timing_within (run : (Sys (goldilocks S) V).Run)
       ∀ (a : Time) (l : Nat), 0 ≤ a →
         a ≤ ready + (healthyResetCoeff S index : Time) * sp.Δ + (healthyResetSlack S index : Time) +
           e →
-        l ≤ sp.slot a →
+        l ≤ sp.slot a + sp.k →
         max ready (max (Healing.drainTime sp a) (max (sp.ts w)
             (max (AC.gbar gst + 4 * sp.Δ) (max 0 (sp.ts (l + 1 : Nat)))))) ≤
           ready + ((healthyResetCoeff S index : Time) + 8 * (S.k : Time) + 20) * sp.Δ + e := by
@@ -128,8 +128,9 @@ theorem healthy_preparation_timing_within (run : (Sys (goldilocks S) V).Run)
     rw [Healing.drainTime_eq, show sp.slot a + 2 * sp.k + 5 = sp.slot a + (2 * S.k + 5) from rfl,
       hts]
     push_cast; linarith only [hsa]
-  have hseed : sp.ts (l + 1 : Nat) ≤ a + 4 * sp.Δ := by
-    have hl : ((l + 1 : Nat) : Int) ≤ (sp.slot a : Int) + 1 := by push_cast; omega
+  have hseed : sp.ts (l + 1 : Nat) ≤ a + 4 * ((S.k : Time) * sp.Δ) + 4 * sp.Δ := by
+    have hl : ((l + 1 : Nat) : Int) ≤ (sp.slot a : Int) + S.k + 1 := by
+      push_cast; change l ≤ sp.slot a + S.k at hla; omega
     have := mul_le_mul_of_nonneg_left hl (mul_nonneg zero_le_four hD0)
     simp only [AC.ACParams.ts] at hsa ⊢
     linarith only [this, hsa]

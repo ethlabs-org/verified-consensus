@@ -22,7 +22,7 @@ variable {sp : ACParams}
 
 /-- **`E` is below a stored high origin, or covered.** Either `E` is below a high origin `B` (a
 stored fast-lock write of a node honest at its write and at `c_z`) written by the horizon `b`, or
-the high-source cover through `b` holds and `E` is on the healed chain of the reset `a` at its
+the high-source cover through `b` holds and `E` is on the healed chain of the start `a` at its
 floors. The common form every widened high-origin contract takes. -/
 def HighOrCovered (tr : GoldilocksTrace sp) (H : Time → Set (Fin sp.n)) (g a b : Time)
     (E : AC.Blk sp.n (List (FG.Att sp.n))) : Prop :=
@@ -40,7 +40,7 @@ theorem highOrCovered_iff {tr : GoldilocksTrace sp} {H : Time → Set (Fin sp.n)
   Iff.rfl
 
 /-- **`E` is covered up to the label `m`**: the high-source cover through `b` holds and `E` is
-below a member of the healed family of the reset `a` (at its floors) of label at most `m`. The
+below a member of the healed family of the start `a` (at its floors) of label at most `m`. The
 label-bounded cover arm of a widened high-origin contract: S2 extends such a member by the honest
 votes of every slot after `m`. -/
 def CoveredUpTo (tr : GoldilocksTrace sp) (H : Time → Set (Fin sp.n)) (g a b : Time) (m : Nat)

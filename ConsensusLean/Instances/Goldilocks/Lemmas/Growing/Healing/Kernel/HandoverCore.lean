@@ -32,7 +32,7 @@ structure HandoverCore {sp : ACParams} (tr : GoldilocksTrace sp)
       E.root = att.T ∧ Anc (tr.HonestBlocksAt H) E C
   seedHeld : ∃ x i j B, Healing.Growing.HighOrigin tr H g x i j B ∧ tr.time i ≤ T ∧
     ∀ y c (ell : ACLabel (goldilocksNode sp)), y ∈ H (tr.time c) → tr.projAC.CallAt y c ell →
-      sp.ts (r - sp.k - 3 : Nat) ≤ tr.time c → tr.time c ≤ T →
+      sp.ts (r - 3 : Nat) ≤ tr.time c → tr.time c ≤ T →
       Anc (tr.HonestBlocksAt H) ell.frame.F B → B ∈ ell.frame.tree
 
 variable {sp : ACParams} {tr : GoldilocksTrace sp} {H : Time → Set (Fin sp.n)}
@@ -42,23 +42,20 @@ variable {sp : ACParams} {tr : GoldilocksTrace sp} {H : Time → Set (Fin sp.n)}
 theorem handover_reset_timing {a : Time} (hca : Healing.cutZ sp.toParams g < a)
     (hr : r = Healing.cleanLabel sp a + sp.k + 2)
     (hσT : sp.ts σ + 8 * sp.Δ ≤ T) (hrσ : r + sp.k ≤ σ + 1) :
-      r - sp.k - 3 = sp.slot a + 2 ∧
-      a + sp.Δ < sp.ts (r - sp.k - 3 : Nat) ∧ AC.gbar g < a ∧
-      sp.ts (r - sp.k - 3 : Nat) < sp.ts (r + sp.k : Nat) ∧ sp.ts (r + sp.k : Nat) ≤ T ∧
+      r - 3 = sp.slot a + sp.k + 2 ∧
+      a + 4 * (sp.k : Time) * sp.Δ + sp.Δ < sp.ts (r - 3 : Nat) ∧ AC.gbar g < a ∧
+      sp.ts (r - 3 : Nat) < sp.ts (r + sp.k : Nat) ∧ sp.ts (r + sp.k : Nat) ≤ T ∧
       Healing.drainTime sp a = sp.ts (r + sp.k : Nat) := by
   have hΔ := sp.toParams.hΔ
   have hgz := ProtocolBlocks.lt_cutZ sp g
   have ha0 : 0 ≤ a := by linarith [AC.gbar_nonneg g]
-  have hsa : a < sp.ts ((sp.slot a : Int) + 1) := not_le.1 fun h => by
-    have := (AC.ts_le_iff_le_slot sp ha0 _).1 h
-    omega
-  have hq : r - sp.k - 3 = sp.slot a + 2 := by rw [hr, Healing.cleanLabel_eq]; omega
+  have hsa := ProtocolBlocks.add_window_lt_ts (sp := sp) ha0
+  have hq : r - 3 = sp.slot a + sp.k + 2 := by rw [hr, Healing.cleanLabel_eq]; omega
   have hk := sp.two_le_k
   refine ⟨hq, ?_, by linarith, ?_, ?_, ?_⟩
   · rw [hq]
-    have : sp.ts ((sp.slot a + 2 : Nat) : Int) = sp.ts ((sp.slot a : Int) + 1) + 4 * sp.Δ := by
+    have : sp.ts (sp.slot a + sp.k + 2 : Nat) = sp.ts (sp.slot a + sp.k + 1 : Nat) + 4 * sp.Δ := by
       simp only [ACParams.ts]; push_cast; ring
-    rw [this]
     linarith
   · exact (AC.ts_lt_iff sp).mpr (by push_cast; omega)
   · have h1 : sp.ts (r + sp.k : Nat) ≤ sp.ts (σ + 1 : Nat) :=

@@ -24,7 +24,7 @@ variable {rh : Nat}
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSystem ep V).Run}
 
 /-- **A drained slot is `2k + 8` slots past the GST's slot** (stock: `clean_window_timing_at`,
-Goldilocks/Lemmas/Growing/Healing/Clean/Timing.lean:25-28, from `cutZ_lt_reset_at`): the reset's
+Goldilocks/Lemmas/Growing/Healing/Clean/Timing.lean:25-28, from `cutZ_lt_start_at`): the reset's
 signature is after the reset cut `ts(slot(max g 0) + 3)` (`ResetBound.cut_lt_reset`), and the
 drain time is the signature's slot plus `2k + 5`. -/
 theorem gstSlot_add_le_of_drained {g a : Time} {u : Nat} {z : Time}

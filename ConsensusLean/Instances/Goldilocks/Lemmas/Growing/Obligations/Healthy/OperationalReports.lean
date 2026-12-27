@@ -43,7 +43,7 @@ theorem restart_before_unanimous_slot_at
     {u : Nat} (hR : drainTime sp a ≤ sp.ts (u + 1 : Nat))
     {y : Fin sp.n} {r : Nat} (hy : y ∈ H (tr.time r)) (hr : tr.RestartAt y r)
     (hrb : tr.time r ≤ b) : tr.time r ≤ sp.ts ((u : Int) - 1) := by
-  have hca := hp.cutZ_lt_reset_at
+  have hca := hp.cutZ_lt_start_at
   have ha0 : 0 ≤ a := by
     have := ProtocolBlocks.lt_cutZ sp g
     have := AC.gbar_nonneg g

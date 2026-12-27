@@ -78,14 +78,14 @@ theorem SeededRun.gbar_le
   hS.seed.timing.2.2.trans (ts_le_ts hl)
 
 /-- A node honest at a time `t ≥ t_{r+k}`, read at or before cut `i` with `t ≤ time i`, has an AC
-call before `i` from `t_{r−k−3}` on. -/
+call before `i` from `t_{r−3}` on. -/
 theorem SeededRun.called
     (hS : SeededRun tr H proposer dg g T r σ t₁ b K (ini := ini))
     {y : Fin sp.n}
     {i : Nat} {t : Time} (hy : y ∈ H t) (ht : sp.ts (r + sp.k : Nat) ≤ t)
     (hti : t ≤ tr.time i) :
     ∃ c < i, ∃ ell : ACLabel (goldilocksNode sp), tr.projAC.CallAt y c ell ∧
-      sp.ts (r - sp.k - 3 : Nat) ≤ tr.time c :=
+      sp.ts (r - 3 : Nat) ≤ tr.time c :=
   seeded_reader_called_at hS.run hS.seed.toHandoverCore hy ht hti
 
 /-- **A live lock of a node honest at a cut at a time `≥ t_{r+k}` has label at least `r`**: its
@@ -152,7 +152,7 @@ variable {p : Fin sp.n} {s i : Nat} {ℓp : ACLabel (goldilocksNode sp)}
 
 /-- **The proposal walk of slot `s ≥ σ + 1` passes every member of the old family**, at a proposal
 at `t_s ∈ [t₁, b]` (`proposal_walk_passes_from`): the member is held or below `Σ.F`, viable or below
-`F` when held (`SeededInvariant.viable`, the proposer having called from `t_{r−k−3}`), supported at
+`F` when held (`SeededInvariant.viable`, the proposer having called from `t_{r−3}`), supported at
 slot `s − 1` (S2, or the optimistic origin), and compatible with every lock write of the slot of a
 live stored lock (a member after the drain, `SeededRun.live_label`).
 

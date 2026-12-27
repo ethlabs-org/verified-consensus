@@ -39,10 +39,10 @@ theorem healthy_preparation_initialize_late_at
       D.query + (4 * (Q.index : Time) + 14) * Q.params.Δ + 2 ≤ Q.heal := by
   obtain ⟨a, hreset, ha⟩ :=
     healthy_preparation_reset_at S A V Q hb hp hcal hgap hδG hGs hGsT hcover
-  obtain ⟨v, r, l, O, hO, hra, hla⟩ := hreset.reset_seed_at
-  obtain ⟨⟨_, k, _, _, _, _, hka⟩, _⟩ := hreset.reset
-  have ha0 : 0 ≤ a := hka ▸ hreset.run.time_nonneg k
+  obtain ⟨v, r, l, O, hO, hra, -, hla⟩ := hreset.reset_seed_at
   have hD0 : (0 : Time) ≤ Q.params.Δ := Q.params.toParams.hΔ.le
+  have ha0 : 0 ≤ a := by
+    linarith [hreset.reset.cutZ_lt, ProtocolBlocks.lt_cutZ Q.params Q.gst, AC.gbar_nonneg Q.gst]
   have hheal : (Sys (goldilocks S) V).heal (K S A) Q.cap Q.index Q.gst
       Q.run = Q.heal := rfl
   have hready : (Sys (goldilocks S) V).ready (K S A) Q.gst Q.run =

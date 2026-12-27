@@ -10,7 +10,7 @@ confirmations, locks and FG attestations can sit on conflicting branches. The co
 carries a frontier relative to two label floors instead: the healed family of
 `Lemmas/Growing/Sleepy/Node/Healed` (`HealedOrigin`, `OnHealedChain`, `HealedOriginsBelow`,
 `HealedVotesBelow`), with the lock floor `rL = cleanLabel a + k + 2` and the origin floor
-`rO = rL + k − 1 = cleanLabel a + 2k + 1` for the reset `a` (`Healing.cleanLabel`).
+`rO = rL + k − 1 = cleanLabel a + 2k + 1` for the start `a` of the floors (`Healing.cleanLabel`).
 
 * `HealedRecordCoverAt`: a record is the reader's finalized block, or an ancestor of an origin of
   label `≥ rO` written before the read.

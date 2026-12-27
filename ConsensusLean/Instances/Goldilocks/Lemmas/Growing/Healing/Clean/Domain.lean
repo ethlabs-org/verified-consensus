@@ -68,21 +68,12 @@ theorem clean_source_proposal_domain_before_at
     have hz := ProtocolBlocks.lt_cutZ sp g
     have := sp.toParams.hΔ
     linarith only [hcut, hz, this]
-  obtain ⟨v, q, m, S, hS, hqa, -⟩ := hp.reset_seed_at
-  have hqt : tr.time q < sp.ts u := by
-    have hau : sp.slot a < u := by
-      rw [drainTime_eq] at hR
-      have := (AC.ts_le_iff sp).mp hR
-      clear * - this; omega
-    by_contra h
-    have ha0 : 0 ≤ a := (hp.run.time_nonneg q).trans hqa
-    have := (AC.ts_le_iff_le_slot sp ha0 u).mp ((not_lt.mp h).trans hqa)
-    clear * - this hau; omega
+  obtain ⟨v, q, m, S, hS, hqb, -, hqt⟩ := hp.reset_seed_before_slot_at hR
   refine ProposalImpl.held_target_proposal_domain_before_covered_at hp hpH hci hti hib ?_ ?_ ?_
   · exact ProposalImpl.raw_writer_held_at_slot_start_at hp hx hpH hw hBC htiming hsu hci hti hib
   · exact ⟨v, q, m, S, hS, hqt,
       ProposalImpl.protected_source_compatible_high_origin_at hp hx hsource hs hrb hS
-        (hqa.trans hp.reset_le)⟩
+        hqb⟩
   · refine ResetPremisesUpTo.compatibleWithOrigins_iff.2 ⟨fun v q m O hqi ho => ?_, ?_⟩
     · exact ProposalImpl.protected_source_compatible_high_origin_at hp hx hsource hs hrb ho
         ((hm hqi.le).trans hib)

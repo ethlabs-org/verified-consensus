@@ -9,7 +9,7 @@ public section
 
 With deep FG sources on, the source of an honest `ac_to_fg` call need not sit below a *fast* lock:
 without a fast candidate it is a deep candidate below `getAnchor`, the deepest live lock block,
-fast or slow, or the finalized block when no live lock exists. After the drain of the reset `a`,
+fast or slow, or the finalized block when no live lock exists. After the drain of the start `a`,
 every live lock has label
 `≥ cleanLabel a + k + 2` (`drain_live_locks`), and a live lock block is below its holder's own lock
 write of the lock's slot (`lock_write_at`). So the lock write is a member of the healed family from
@@ -32,7 +32,7 @@ variable {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)} {H : Time → Set (Fi
   {tr : GoldilocksTrace sp} {proposer : Nat → Fin sp.n}
   {ini : Fin sp.n → (goldilocksNode sp).State} {g : Time}
 
-/-- **After the drain, a source is on the healed chain, fast or deep.** For the reset `a`, an
+/-- **After the drain, a source is on the healed chain, fast or deep.** For the start `a`, an
 honest `ac_to_fg` source `C` at a cut `i` at or after the drain `t_{clean(a)+k+3}` (`drainTime`),
 written at a time `≤ b`, is on the healed chain with the lock floor `cleanLabel a + k + 2` (any
 origin floor `rO`). A source below a live lock is below its holder's own lock write of a label

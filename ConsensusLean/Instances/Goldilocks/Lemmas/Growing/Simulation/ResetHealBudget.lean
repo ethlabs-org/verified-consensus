@@ -47,10 +47,11 @@ theorem goldilocks_resetHealBudgetSupply (S : Setup) (A : HealthyAssumptions S)
     (hsg : (fun v => v.val) = (goldilocksRunMap S rho hn hv).signer) :
     ResetHealBudgetSupply (goldilocksRunMap S rho hn hv) (K S A) (hsg ▸ C) := by
   classical
-  obtain ⟨hmargin, hdrainC, hdeepC⟩ := Generic.ACCorrectLocal.cast_signer hsg C
-    (fun _ C' => C'.margin = C.margin ∧ C'.healing.drain = C.healing.drain ∧
-      C'.healing.ResetAdmissible = C.healing.ResetAdmissible) ⟨rfl, rfl, rfl⟩
-  obtain ⟨-, -, -, -, hdrain, hdeep⟩ := hC.healing
+  obtain ⟨hmargin, hwC, hdrainC, hdeepC⟩ := Generic.ACCorrectLocal.cast_signer hsg C
+    (fun _ C' => C'.margin = C.margin ∧ C'.healing.warmup = C.healing.warmup ∧
+      C'.healing.drain = C.healing.drain ∧
+      C'.healing.ResetAdmissible = C.healing.ResetAdmissible) ⟨rfl, rfl, rfl, rfl⟩
+  obtain ⟨-, hw, -, -, hdrain, hdeep⟩ := hC.healing
   have hm := hC.margin
   intro hv' hnc cap idx gst hcap hH hp hhb
   rw [goldilocksRunMap_trace, goldilocksRunMap_honest, goldilocksRunMap_proposer]
@@ -89,7 +90,7 @@ theorem goldilocks_resetHealBudgetSupply (S : Setup) (A : HealthyAssumptions S)
   have hlow := D.lower
   simp only [max_le_iff] at hlow
   obtain ⟨-, hdq, -, -, -⟩ := hlow
-  have hcz := D.reset.cutZ_lt_reset_at
+  have hcz := D.reset.cutZ_lt_start_at
   have hgz := ProtocolBlocks.lt_cutZ (sp := sp) gst
   have ha0 : 0 ≤ D.resetTime := by
     have := AC.gbar_nonneg gst
@@ -149,7 +150,7 @@ theorem goldilocks_resetHealBudgetSupply (S : Setup) (A : HealthyAssumptions S)
     have := (AC.ts_le_iff sp).mp hfin
     have hk : (S.params (pubOf E) hn).k = sp.k := rfl
     omega
-  refine ⟨D.resetTime, D.reset.reset, D.reset.reset_le, hbudget, ?_, ?_, O.slot,
+  refine ⟨D.resetTime, by rw [hwC, hw]; exact D.reset.reset, hbudget, ?_, ?_, O.slot,
     runProposer S rho hn O.slot, O.cut, O.block, ?_, ?_, ?_, ?_,
     ⟨O.held, rfl, O.proposes, O.label⟩⟩
   · rw [hdt]

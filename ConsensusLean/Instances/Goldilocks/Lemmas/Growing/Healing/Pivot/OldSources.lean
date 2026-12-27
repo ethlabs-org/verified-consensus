@@ -84,7 +84,7 @@ theorem finalized_compatible_high_origin_at
 theorem finalized_below_high_origin_or_covered_before_at
     (hp : ResetPremisesUpTo tr H proposer dg g a b)
     {y : Fin sp.n} {k : Nat} (hy : y ∈ H (tr.time k))
-    (ha : a ≤ tr.time k) (hkb : tr.time k ≤ b) :
+    (ha : a + 4 * (sp.k : Time) * sp.Δ ≤ tr.time k) (hkb : tr.time k ≤ b) :
     (∃ x r l B, HighOrigin tr H g x r l B ∧ tr.time r ≤ tr.time k ∧ tr.time r ≤ b ∧
       Anc (tr.HonestBlocksAt H) (tr.state y k).fg.F B) ∨
       CoveredBefore tr H g a b (sp.slot (tr.time k)) k (tr.state y k).fg.F := by
@@ -97,15 +97,15 @@ theorem finalized_below_high_origin_or_covered_before_at
   · rcases hp.high_J_source_at ht hle hy hkb hh with ⟨v, r, l, B, hrk, ho, hJB⟩ | hcov
     · exact Or.inl ⟨v, r, l, B, ho, hle r hrk, (hle r hrk).trans hkb, hFJ.trans hJB⟩
     · exact Or.inr (hcov.of_anc hFJ)
-  obtain ⟨v, r, l, B, ho, hra, _⟩ := hp.reset_seed_at
-  exact Or.inl ⟨v, r, l, B, ho, hra.trans ha, hra.trans hp.reset_le,
-    hp.low_finalized_below_origin_at ht hle hy hkb (by omega) ho (hra.trans hp.reset_le)⟩
+  obtain ⟨v, r, l, B, ho, hra, hrb, _⟩ := hp.reset_seed_at
+  exact Or.inl ⟨v, r, l, B, ho, hra.trans ha, hrb,
+    hp.low_finalized_below_origin_at ht hle hy hkb (by omega) ho hrb⟩
 
 /-- The pre-cut finality source, forgetting the writer cut. -/
 theorem finalized_below_high_origin_or_covered_at
     (hp : ResetPremisesUpTo tr H proposer dg g a b)
     {y : Fin sp.n} {k : Nat} (hy : y ∈ H (tr.time k))
-    (ha : a ≤ tr.time k) (hkb : tr.time k ≤ b) :
+    (ha : a + 4 * (sp.k : Time) * sp.Δ ≤ tr.time k) (hkb : tr.time k ≤ b) :
     (∃ x r l B, HighOrigin tr H g x r l B ∧ tr.time r ≤ tr.time k ∧ tr.time r ≤ b ∧
       Anc (tr.HonestBlocksAt H) (tr.state y k).fg.F B) ∨
       CoveredUpTo tr H g a b (sp.slot (tr.time k)) (tr.state y k).fg.F :=

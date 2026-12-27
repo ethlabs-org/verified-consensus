@@ -70,14 +70,14 @@ theorem operational_update_selection_proof_at {b : Time}
     simpa only [sp.slotTime_eq, hPs, ACParams.ts] using hactual.2.2
   have hph : p ∈ H (tr.time k) := hp.run.antitone (by rw [hpk]; linarith) hhold
   have hPU := Compose.Growing.proposal_honest_at hp.run hp.noColl hph hactual
-  have hca := hp.cutZ_lt_reset_at
+  have hca := hp.cutZ_lt_start_at
   have ha0 : 0 ≤ a := by
     have := ProtocolBlocks.lt_cutZ sp g
     have := AC.gbar_nonneg g
     linarith
   have haR : a ≤ drainTime sp a := (Healing.lt_drainTime ha0).le
   have hFP := finalized_below_unanimous_at_update_at hp hPU hPs hu hun hgu hRnext hTb hy hup
-    (by rw [ht]; linarith [haR.trans hR])
+    (by rw [ht]; linarith [(ProtocolBlocks.add_window_le_drainTime ha0).trans hR])
   -- an honest member of the slot-`u` committee votes for `P`, which then reaches `y`
   obtain ⟨w, hwK, hw⟩ := hp.committee_honest_nonempty_at (s := u) (by linarith)
     (by linarith) (by linarith [AC.gbar_nonneg g]) hub

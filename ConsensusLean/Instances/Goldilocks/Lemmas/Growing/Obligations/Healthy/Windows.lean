@@ -73,7 +73,7 @@ theorem ResetPremisesUpTo.windows_at_reset_at {b : Time}
     SyncACWindowBefore (H t) ((tr.upTo t).HonestBlocks (H t)) a t (tr.projAC.upTo t) ∧
       CatchACWindowBefore (tr.projAC.upTo t) (H t) ((tr.upTo t).HonestBlocks (H t)) a
         (2 * sp.Δ) t := by
-  have hca := hp.cutZ_lt_reset_at
+  have hca := hp.cutZ_lt_start_at
   have hga : g ≤ a := by linarith [AC.le_gbar g, ProtocolBlocks.lt_cutZ sp g, sp.toParams.hΔ]
   exact ⟨sync_window_at_reset_at hp.run hp.sync hga ht0,
     catch_window_at_reset_at hp.run hp.sync hp.catchUp ht0 hca

@@ -57,6 +57,15 @@ def IsReset (g a : Time) : Prop :=
     ∀ y k att, y ∈ H (max (cutZ P g) (tr.time k)) → tr.SignAt y k att →
       att.h = HZ tr H g + 1 → a ≤ tr.time k
 
+/-- **A start for the floors after the reset**: a time `a` after `c_z`, with the reset at most `lag`
+after it and by `b`. A slow lock written just after the reset has its window from before the reset.
+The window has to start after `c_z`, not after the reset. So with `lag` as long as the window, the
+floors count from `a`, up to a window earlier than the reset. -/
+structure ResetWithin (lag g b a : Time) : Prop where
+  cutZ_lt : cutZ P g < a
+  le : a ≤ b
+  reset : ∃ t, IsReset tr H g t ∧ t ≤ a + lag ∧ t ≤ b
+
 /-- **`Catch(κ)` over a run** under growing faults: a block accepted at a time `< ḡ` by a node
 honest at its acceptance is accepted before `ḡ + κ` by every validator `y` honest at `ḡ + κ` whose
 `Σ.F` at `ḡ + κ` it extends. -/

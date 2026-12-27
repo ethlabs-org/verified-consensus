@@ -71,21 +71,18 @@ theorem resetPremisesUpTo_of_premises_budget
     {g ΔF a b hold : Time} (hβ : βK ≤ 1 / 2)
     (hrun : (goldilocksRunInterface sp sign).Run cm proposer dg H tr)
     (hp : Premises tr H cm βK proposer dg (fun v => v.val) g ΔF b hold)
-    (hr : Healing.Growing.IsReset tr H g a) (hab : a ≤ b)
+    (hr : Healing.Growing.ResetWithin tr H (4 * (sp.k : Time) * sp.Δ) g b a)
     (hbud : ResetInBudget sp.toParams sp.deepDepth (2 * sp.k + 5) g a) :
     Healing.Growing.ResetPremisesUpTo tr H proposer dg g a b := by
   have hrun' := (goldilocksRunInterface_run_iff cm).mp hrun
   have hΔ := sp.toParams.hΔ
-  have ha0 : 0 ≤ a := by
-    obtain ⟨⟨_, q, _, _, _, _, hqa⟩, _⟩ := hr
-    rw [← hqa]; exact hrun'.1.time_nonneg q
   have hsvc : Healing.Growing.ACResetService tr H g :=
     ⟨hp.sync.message, hp.sync.block, hp.sync.relay⟩
   have hhalf := Healing.Growing.CommitteeHalfUpTo.of_faults (hrun'.2.2.2.1 hp.noColl) hrun'.2.1 hβ
     hp.committee
   obtain ⟨hfail, -, hagree, -⟩ := hp.quorum
   refine Healing.Growing.resetPremisesUpTo_of_reset_cover_at hrun'.1 hp.noColl hsvc hp.awake
-    hfail hagree hr ha0 hab hp.snapshot hp.catchUp
+    hfail hagree hr hp.snapshot hp.catchUp
     (Healing.Growing.noRestartUpTo_iff.2 fun y q hy hq _ => hp.noRestart y q hy hq)
     hp.nonempty hrun'.2.1 hhalf (fun D hD => ?_)
     fun T hpT hT hd hTb => Healing.Growing.healthy_high_source_cover_at hpT hT hd hTb hsvc
@@ -126,10 +123,10 @@ theorem goldilocks_heal_after_reset {cm : Time → Finset (Fin sp.n)}
     {g ΔF a b hold : Time} (hβ : βK ≤ 1 / 2)
     (hrun : (goldilocksRunInterface sp sign).Run cm proposer dg H tr)
     (hp : Premises tr H cm βK proposer dg (fun v => v.val) g ΔF b hold)
-    (hr : Healing.Growing.IsReset tr H g a) (hab : a ≤ b)
+    (hr : Healing.Growing.ResetWithin tr H (4 * (sp.k : Time) * sp.Δ) g b a)
     (hbudget : ResetInBudget sp.toParams sp.deepDepth (2 * sp.k + 5) g a) :
     HealedFrom tr H proposer (sp.toParams.slotOf a + (2 * sp.k + 5)) b := by
-  have hq := resetPremisesUpTo_of_premises_budget hβ hrun hp hr hab hbudget
+  have hq := resetPremisesUpTo_of_premises_budget hβ hrun hp hr hbudget
   have hΔ : 0 < sp.Δ := sp.toParams.hΔ
   have hts (u : Nat) : sp.toParams.slotTime u = sp.ts u := by
     rw [sp.slotTime_eq]; simp [ACParams.ts]

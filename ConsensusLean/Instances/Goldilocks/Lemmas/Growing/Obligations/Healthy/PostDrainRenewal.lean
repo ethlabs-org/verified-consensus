@@ -60,17 +60,24 @@ private theorem member_supporter_before
     exact ⟨z, q, e, hqr.trans_lt hrk, hp.run.antitone (hp.run.time_mono hqr) hz, hv, hs,
       B, hB, hBr, hCO.trans hOB⟩
 
-/-- The reset, and so the reset cut, is by the slot `u` when its drain ends by `t_{u+1}`. -/
+/-- The reset, and so the reset cut, is by the slot `u` when the drain ends by `t_{u+1}`. -/
 private theorem reset_le_ts
     (hp : ResetPremisesUpTo tr H proposer dg g a b) {u : Nat}
-    (hR : drainTime sp a ≤ sp.ts (u + 1 : Nat)) : a ≤ sp.ts u := by
-  have hz := hp.cutZ_lt_reset_at
-  by_contra! h
-  have := (AC.ts_le_iff_le_slot sp (by linarith [ProtocolBlocks.lt_cutZ sp g, AC.gbar_nonneg g,
-    sp.toParams.hΔ]) _).1 h.le
+    (hR : drainTime sp a ≤ sp.ts (u + 1 : Nat)) : a + 4 * (sp.k : Time) * sp.Δ ≤ sp.ts u := by
+  have ha0 : 0 ≤ a := by
+    linarith [hp.reset.cutZ_lt, ProtocolBlocks.lt_cutZ sp g, AC.gbar_nonneg g, sp.toParams.hΔ]
+  refine (ProtocolBlocks.add_window_lt_ts ha0).le.trans ((AC.ts_le_iff sp).2 ?_)
   rw [drainTime_eq] at hR
   have := (AC.ts_le_iff sp).1 hR
+  push_cast at this ⊢
   omega
+
+/-- The reset cut is before the slot `u` when the drain ends by `t_{u+1}`. -/
+private theorem cutZ_lt_ts
+    (hp : ResetPremisesUpTo tr H proposer dg g a b) {u : Nat}
+    (hR : drainTime sp a ≤ sp.ts (u + 1 : Nat)) : cutZ sp.toParams g < sp.ts u :=
+  hp.reset.cutZ_lt.trans_le ((le_add_of_nonneg_right
+    (mul_nonneg (by positivity) sp.toParams.hΔ.le)).trans (reset_le_ts hp hR))
 
 /-! ### Under the reset premises, with no higher report by `T` -/
 
@@ -95,7 +102,7 @@ private theorem origins_compatible {k n : Nat} (hkb : ∀ q < k, tr.time q ≤ b
   have late {D s} (hD : HealedMemberBefore tr H g a b D s k) (hs : u ≤ s) :
       Compatible (tr.HonestBlocksAt H) P D := by
     obtain ⟨z, q, e, hqk, hz, hv, rfl, B, hB, hBr, hDB⟩ := member_supporter_before hp
-      (hp.cutZ_lt_reset_at.le.trans ((reset_le_ts hp hR).trans (Compose.ts_le_ts hs))) hD
+      ((cutZ_lt_ts hp hR).le.trans (Compose.ts_le_ts hs)) hD
     exact (Compose.Growing.compatible_of_voteCompat
       (Compose.Growing.honest_blocks_coherent hp.run hp.noColl) hB hBr hDB
       (hext z q e hqk hz hv hs).voteCompat).symm
@@ -255,7 +262,7 @@ private theorem fast_lock_renewal (hslot : P.slot = u) (hu : 0 < u) (hPg : P.roo
   have hstep := AC.ts_succ (sp := sp)
   have hur' := Compose.ts_le_ts (sp := sp) hur
   have hrb := hrT.trans hTb
-  have hcut := hp.cutZ_lt_reset_at.trans_le ((reset_le_ts hp hR).trans hur')
+  have hcut := (cutZ_lt_ts hp hR).trans_le hur'
   have hg := ProtocolBlocks.lt_cutZ sp g
   rw [ProtocolBlocks.cutZ_eq] at hcut hg
   have hgr := (AC.ts_lt_iff sp).1 hcut

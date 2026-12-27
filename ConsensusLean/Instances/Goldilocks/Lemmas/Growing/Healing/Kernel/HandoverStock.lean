@@ -18,7 +18,7 @@ theorem handoverCore_stock {sp : ACParams} {tr : GoldilocksTrace sp}
     (seed : Compose.Growing.HandoverCore tr H proposer dg g T r σ) :
     HandoverCore tr H g T r σ := by
   obtain ⟨a, hp, hr⟩ := seed.reset
-  exact ⟨⟨a, hp.cutZ_lt_reset_at, hr⟩, hp.awake, seed.catchRun, seed.timing,
+  exact ⟨⟨a, hp.cutZ_lt_start_at, hr⟩, hp.awake, seed.catchRun, seed.timing,
     seed.frontier, seed.rows, seed.seedHeld⟩
 
 end Consensus.Goldilocks.Compose.Growing.SleepyKernel

@@ -64,7 +64,8 @@ theorem finalized_compatible_before_update_at
       e.msg.slot = u → e.msg.head = P.root)
     (hgu : AC.gbar g + 4 * sp.Δ ≤ sp.ts u)
     (hR : drainTime sp a ≤ sp.ts (u + 1 : Nat)) (hTb : sp.ts u + 6 * sp.Δ ≤ b)
-    {y : Fin sp.n} {k : Nat} (hy : y ∈ H (tr.time k)) (ha : a ≤ tr.time k)
+    {y : Fin sp.n} {k : Nat} (hy : y ∈ H (tr.time k))
+    (ha : a + 4 * (sp.k : Time) * sp.Δ ≤ tr.time k)
     (ht : tr.time k ≤ sp.ts u + 6 * sp.Δ) :
     Compatible (tr.HonestBlocksAt H) (tr.state y k).fg.F P := by
   have hU := Compose.Growing.honest_blocks_coherent hp.run hp.noColl

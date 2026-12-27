@@ -152,7 +152,7 @@ Its earlier high origin or label-bounded healed member is passed by the proposal
 theorem finalized_below_later_proposal_head_at
     (hp : ResetPremisesUpTo tr H proposer dg g a b)
     {z p : Fin sp.n} {r i u : Nat} (hz : z ∈ H (tr.time r))
-    (ha : a ≤ tr.time r) (hpH : p ∈ H (tr.time i))
+    (ha : a + 4 * (sp.k : Time) * sp.Δ ≤ tr.time r) (hpH : p ∈ H (tr.time i))
     (hR : drainTime sp a ≤ sp.ts u)
     {ell : ACLabel (goldilocksNode sp)}
     {d : DutyHead sp.n (List (FG.Att sp.n)) (Payload sp.n)} {pay : Payload sp.n}

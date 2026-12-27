@@ -90,7 +90,7 @@ theorem drained_anchor_facts_at {g a b : Time}
   have hle1 : ∀ q < k + 1, tr.time q ≤ tr.time k := fun _ hq => hp.run.time_mono (by omega)
   have hAH : A ∈ tr.HonestBlocksAt H := ⟨_, k + 1, tr.time k, h0, hle1, hm, hAm⟩
   have hAs := honestProposalRun_slot_at hA
-  have hz := hp.cutZ_lt_reset_at
+  have hz := hp.cutZ_lt_start_at
   obtain ⟨hau, hgu⟩ := ProtocolBlocks.drained_anchor_slot hz hR
   have ha := Healing.lt_drainTime (sp := sp) (a := a) (by
     linarith [ProtocolBlocks.lt_cutZ sp g, AC.gbar_nonneg g, sp.toParams.hΔ])

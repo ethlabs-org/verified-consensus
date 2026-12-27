@@ -72,7 +72,7 @@ theorem healthy_preparation_reset_at
     linarith [mul_le_mul_of_nonneg_right hc hΔ.le]
   -- the heal coefficient pays the reset, the opening and the signing wait
   have hBh := healthy_heal_margin S A V Q.run Q.hn Q.cap Q.index Q.gst
-    (M := healthyResetCoeff S Q.index + 5 * Gs) (by omega)
+    (M := healthyResetCoeff S Q.index + 4 * S.k + 5 * Gs) (by omega)
   change Q.ready + _ * Q.params.Δ + 2 ≤ Q.heal at hBh
   push_cast at hBh
   have hr : (0 : Time) ≤ healthyResetSlack S Q.index := Nat.cast_nonneg _
@@ -86,11 +86,11 @@ theorem healthy_preparation_reset_at
       (simTraceAt_goldilocksRun S Q.run.2 Q.hn Q.valid).toLocalRun) htimeout hcal hgap hδG
     (by
       have hG' : 5 * Gs + 9 ≤
-          12 * S.k + 12 * S.δt + 12 * (Q.index : Nat) + 5 * A.signGap := by
+          16 * S.k + 12 * S.δt + 12 * (Q.index : Nat) + 5 * A.signGap := by
         rw [healthyHeal_val, healthyMargin_val, healthyResetCoeff_val, healthyDrainLen_val] at hGs
         omega
       have hG' : (5 * (Gs : Time) + 9) ≤
-          12 * (S.k : Time) + 12 * (S.δt : Time) + 12 * ((Q.index : Nat) : Time) +
+          16 * (S.k : Time) + 12 * (S.δt : Time) + 12 * ((Q.index : Nat) : Time) +
             5 * (A.signGap : Time) := by
         exact_mod_cast hG'
       linarith [mul_le_mul_of_nonneg_right hG' hΔ.le, Int.add_one_le_iff.2 hΔ])

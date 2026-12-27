@@ -29,10 +29,10 @@ the states read at times `t ∈ [t₁, b]`:
 * `sources`: every FG source from `t₁` on is on the healed chain, below the lock write of the live
   fast lock it is the viable ancestor of;
 * `viable`: S3 at full reads for every block on the healed chain;
-* `seedHeld`: the reset seed is in the frame of every honest call from `t_{rL−k−3}` through `b`
+* `seedHeld`: the reset seed is in the frame of every honest call from `t_{rL−3}` through `b`
   whose `Σ.F` it extends.
 
-`caches` and `viable` are read at states whose node has called from `t_{rL−k−3}` on before the
+`caches` and `viable` are read at states whose node has called from `t_{rL−3}` on before the
 read: a stale state from before the reset need not hold the reset seed, and its pre-reset `Σ.J`
 is then not compared with the family. A reader honest at a read point from `t_{r+k}` on, or at a
 vote cut after the split slot, has such a call (`seeded_reader_called_at`).
@@ -66,11 +66,11 @@ structure SeededInvariant (tr : GoldilocksTrace sp) (H : Time → Set (Fin sp.n)
       ((AC.lookup (Node.frame (tr.state y i)) (tr.state y i).ac.latestConfirmed).getD
         (tr.state y i).fg.F)
   /-- The finalized root `F` is on the healed chain and compatible with every member held in
-  the frame (state read at `t ∈ [t₁, b]`, of a node that has called from `t_{rL−k−3}` on
+  the frame (state read at `t ∈ [t₁, b]`, of a node that has called from `t_{rL−3}` on
   before the read). -/
   caches : ∀ y i t, t₁ ≤ t → (∀ k < i, tr.time k ≤ t) → t ≤ b → y ∈ H t →
     (∃ c < i, ∃ ell : ACLabel (goldilocksNode sp), tr.projAC.CallAt y c ell ∧
-      sp.ts (rL - sp.k - 3 : Nat) ≤ tr.time c) →
+      sp.ts (rL - 3 : Nat) ≤ tr.time c) →
     OnHealedChain tr H g rL rO (tr.state y i).fg.F b ∧
       ∀ C s, HealedOrigin tr H g rL rO C s b → C ∈ (Node.frame (tr.state y i)).tree →
         Compatible (tr.HonestBlocksAt H) (Node.frame (tr.state y i)).F C
@@ -83,19 +83,19 @@ structure SeededInvariant (tr : GoldilocksTrace sp) (H : Time → Set (Fin sp.n)
   sources : ∀ y i ℓ C, y ∈ H (tr.time i) → t₁ ≤ tr.time i → tr.time i ≤ b →
     AC.ToFGAt tr.projAC y i ℓ C → OnHealedChain tr H g rL rO C b
   /-- S3 (full reads): a block on the healed chain held in the frame (state read at
-  `t ∈ [t₁, b]`, of a node that has called from `t_{rL−k−3}` on before the read) is at or below
+  `t ∈ [t₁, b]`, of a node that has called from `t_{rL−3}` on before the read) is at or below
   `F` or in the full viable tree. -/
   viable : ∀ y i t, t₁ ≤ t → (∀ k < i, tr.time k ≤ t) → t ≤ b → y ∈ H t →
     (∃ c < i, ∃ ell : ACLabel (goldilocksNode sp), tr.projAC.CallAt y c ell ∧
-      sp.ts (rL - sp.k - 3 : Nat) ≤ tr.time c) →
+      sp.ts (rL - 3 : Nat) ≤ tr.time c) →
     ∀ C, OnHealedChain tr H g rL rO C b → C ∈ (Node.frame (tr.state y i)).tree →
       (Node.frame (tr.state y i)).Anc C (Node.frame (tr.state y i)).F ∨
         C ∈ (Node.frame (tr.state y i)).viableTree (Node.frame (tr.state y i)).tree
   /-- The reset seed: a high origin written by `b`, in the frame of every honest call at a time in
-  `[t_{rL−k−3}, b]` whose `Σ.F` it extends. -/
+  `[t_{rL−3}, b]` whose `Σ.F` it extends. -/
   seedHeld : ∃ x i j B, Healing.Growing.HighOrigin tr H g x i j B ∧ tr.time i ≤ b ∧
     ∀ y c (ell : ACLabel (goldilocksNode sp)), y ∈ H (tr.time c) →
-      tr.projAC.CallAt y c ell → sp.ts (rL - sp.k - 3 : Nat) ≤ tr.time c → tr.time c ≤ b →
+      tr.projAC.CallAt y c ell → sp.ts (rL - 3 : Nat) ≤ tr.time c → tr.time c ≤ b →
       Anc (tr.HonestBlocksAt H) ell.frame.F B → B ∈ ell.frame.tree
 
 variable {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)} {H : Time → Set (Fin sp.n)}

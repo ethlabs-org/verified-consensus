@@ -41,7 +41,7 @@ open AsChainShape Simulation Blocks Shape
 variable (S : Setup) (A : HealthyAssumptions S) (V : Type) [Fintype V] [DecidableEq V]
 
 /-- **The hand-over seed of a healed-safety query, with its record cover** healthy up to its bound
-`T`, with `0 ≤ heal ≤ T` and progress on `[ready, heal]`. The repair schedule supplies the reset `a`
+`T`, with `0 ≤ heal ≤ T` and progress on `[ready, heal]`. The repair schedule supplies the start `a`
 and the record cover from `t₀ = query + (4i + 6)Δ + 1` on; its reset premises are the
 preparation's. The lock floor
 is `r = cleanLabel a + k + 2` and the split slot is `σ = slot T − 2`, so

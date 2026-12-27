@@ -51,7 +51,7 @@ theorem healed_member_supporter_after_drain_at
     ∃ z q e, z ∈ H (tr.time q) ∧ AC.VoteAt tr.projAC z q e ∧
       tr.time q ≤ b ∧ e.msg.slot = j ∧ AC.VoteExtends (tr.HonestBlocksAt H) e.msg D := by
   apply healed_member_supporter_at hp ?_ hD
-  have hca := hp.cutZ_lt_reset_at
+  have hca := hp.cutZ_lt_start_at
   have ha0 : 0 ≤ a := by
     linarith [ProtocolBlocks.lt_cutZ sp g, AC.gbar_nonneg g, sp.toParams.hΔ]
   have ha : a < sp.ts ((sp.slot a : Int) + 1) := not_le.1 fun h => by

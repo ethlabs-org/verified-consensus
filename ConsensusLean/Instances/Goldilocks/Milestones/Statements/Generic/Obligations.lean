@@ -15,7 +15,7 @@ namespace Consensus.Goldilocks.Generic
 
 open AC (gbar)
 open Healing (FirstCutAfter cutZ)
-open Healing.Growing (HZ IsReset CatchRun NoRestartAfter)
+open Healing.Growing (HZ ResetWithin CatchRun NoRestartAfter)
 
 variable {P : Params} {A : NodeAC P}
 
@@ -204,11 +204,12 @@ structure ACHealing (A : NodeAC P) (sg : A.Msg → Fin P.n) (runs : ACRun A sg)
         Anc (tr.HonestBlocksAt H) B R ∧
         ∀ x, u + follow ≤ x → x ≤ N → ∀ w c d, w ∈ H (tr.time c) →
           ProposalHeadAt tr w c d → tr.time c = P.slotTime x → Anc (tr.HonestBlocksAt H) R d.head
-  /-- Honest proposals chain after the AC's drain bound. -/
+  /-- Honest proposals chain after the AC's drain bound, counted from a start at most `warmup` slots
+  before the reset. -/
   heal_after_reset : ∀ {cm proposer dg H tr} {βK : ℚ} {g ΔF a b : Time},
     βK ≤ 1 / 2 →
     runs.Run cm proposer dg H tr → Premises tr H cm βK proposer dg sg g ΔF b hold →
-    IsReset tr H g a → a ≤ b → ResetAdmissible g a →
+    ResetWithin tr H (4 * (warmup : Time) * P.Δ) g b a → ResetAdmissible g a →
     HealedFrom tr H proposer (P.slotOf a + drain) b
 
 end Consensus.Goldilocks.Generic

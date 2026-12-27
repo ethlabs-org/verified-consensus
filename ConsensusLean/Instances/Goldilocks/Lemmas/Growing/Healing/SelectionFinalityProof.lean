@@ -32,7 +32,7 @@ theorem finalized_below_unanimous_at_update_at
     (hTb : sp.ts u + 6 * sp.Δ ≤ b)
     {y : Fin sp.n} {j : Nat} (hy : y ∈ H (tr.time j))
     {ell : ACLabel (goldilocksNode sp)}
-    (hup : AC.UpdateAt tr.projAC y j u ell) (ha : a ≤ tr.time j) :
+    (hup : AC.UpdateAt tr.projAC y j u ell) (ha : a + 4 * (sp.k : Time) * sp.Δ ≤ tr.time j) :
     Anc (tr.HonestBlocksAt H) ell.frame.F P := by
   have hm := hp.run.time_mono
   have hd := hp.run.time_nonneg j

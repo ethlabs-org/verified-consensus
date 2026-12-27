@@ -1,6 +1,7 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Clean.SeedCall
 public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Regimes.Sleepy
+import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.Trivial
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Outcome.Supplier
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.Trees
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.UpTo
@@ -46,15 +47,13 @@ theorem reset_seed_held_at_read_at
   have hu0 := Compose.Growing.ts_natCast_nonneg (sp := sp) u
   have ht : 0 ≤ t := by linarith
   have ha0 : 0 ≤ a := by
-    linarith [hp.cutZ_lt_reset_at, ProtocolBlocks.lt_cutZ sp g, AC.gbar_nonneg g]
-  have hau : a + sp.Δ ≤ sp.ts u := by
-    have ha' : a < sp.ts ((sp.slot a : Int) + 1) := not_le.1 fun h => by
-      have := (AC.ts_le_iff_le_slot sp ha0 _).mp h
-      omega
+    linarith [hp.cutZ_lt_start_at, ProtocolBlocks.lt_cutZ sp g, AC.gbar_nonneg g]
+  have hau : a + 4 * (sp.k : Time) * sp.Δ + sp.Δ ≤ sp.ts u := by
+    have ha' := ProtocolBlocks.add_window_lt_ts (sp := sp) ha0
     rw [Healing.drainTime_eq] at hdrain
     have := (AC.ts_le_iff sp).mpr
-      (show (sp.slot a : Int) + 1 + 1 ≤ (sp.slot a + 2 * sp.k + 5 : Nat) by omega)
-    simp only [ACParams.ts] at this ha' hdrain ⊢
+      (show ((sp.slot a + sp.k + 1 + 1 : Nat) : Int) ≤ (sp.slot a + 2 * sp.k + 5 : Nat) by omega)
+    rw [AC.ts_succ] at this
     linarith
   obtain ⟨v, r, l, S, hS, hra, hrb, hheld⟩ := hp.reset_seed_held_at_call_at
   have hru : tr.time r < sp.ts u := by linarith

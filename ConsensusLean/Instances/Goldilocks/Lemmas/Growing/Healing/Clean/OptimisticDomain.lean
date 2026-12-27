@@ -64,8 +64,7 @@ theorem optimistic_vote_domain_before_of_quarantine_at
     (hp.gbar_le_ts_of_clean_at (by omega)) hop
   have hzq : z ∈ H (tr.time q) := hp.run.antitone (hm hqr) hz
   have hqb := (hm hqr).trans hrb
-  obtain ⟨v, d, m, S, hseed, hda, hma⟩ := hp.reset_seed_at
-  have hdb := hda.trans hp.reset_le
+  obtain ⟨v, d, m, S, hseed, -, hdb, hma⟩ := hp.reset_seed_at
   have hms : m < s := by rw [cleanLabel_eq] at hs; omega
   have hts := hp.clean_window_timing_at hs s (by have := sp.two_le_k; clear * - this; omega)
   apply KernelProof.held_target_vote_domain_before_of_quarantine_at hp hy hcast hib

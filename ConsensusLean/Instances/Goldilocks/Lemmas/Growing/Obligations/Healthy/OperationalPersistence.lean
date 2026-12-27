@@ -79,9 +79,10 @@ theorem report_below_later_duty_head
   · have hCF := hdeep.2.1.mono hΦU
     rw [Compose.Growing.frame_of_projAC_at hrun hz hto.1] at hCF
     have ha0 : 0 ≤ a := by
-      linarith [ProtocolBlocks.lt_cutZ sp g, AC.gbar_nonneg g, hp.cutZ_lt_reset_at]
+      linarith [ProtocolBlocks.lt_cutZ sp g, AC.gbar_nonneg g, hp.cutZ_lt_start_at]
     exact hCF.trans (hp.finalized_below_later_proposal_head_at hz
-      ((Healing.lt_drainTime (sp := sp) ha0).le.trans hR) hy hRv hci hcall hd hti hib (by linarith))
+      ((ProtocolBlocks.add_window_le_drainTime ha0).trans hR) hy hRv hci hcall hd hti hib
+      (by linarith))
   have hwf := Compose.locksWF_state (hrun.upTo hk0) (hnc.upTo _) hz r
   rw [RunTrace.upTo_state_of_le hrun.time_mono le_rfl,
     ← Compose.Growing.projAC_state_at hrun hz] at hwf
@@ -132,13 +133,14 @@ theorem UpTo.operational_proposal_below_later_parent_at
   have hDelta := sp.toParams.hΔ
   have hrun := hp.run
   have hnc := hp.noColl
-  have hca := hp.cutZ_lt_reset_at
+  have hca := hp.cutZ_lt_start_at
   obtain ⟨s, hus, hau, hgs, -, hjoin⟩ := Healing.post_drain_slot hca hR
   have hu : 0 < u := by omega
   have hgu : AC.gbar g + 4 * sp.Δ ≤ sp.ts u := by rw [hus, AC.ts_succ]; linarith
   have hjoin : sp.ts (sp.slot (AC.gbar g) + 1 : Nat) ≤ sp.ts u := by rw [hus]; linarith
-  have hau : a < sp.ts u := (Healing.lt_drainTime
-    (by linarith [ProtocolBlocks.lt_cutZ sp g, AC.gbar_nonneg g])).trans_le hR
+  have hk0 : 0 ≤ 4 * (sp.k : Time) * sp.Δ := mul_nonneg (by positivity) hDelta.le
+  have hau : a + 4 * (sp.k : Time) * sp.Δ ≤ sp.ts u := (ProtocolBlocks.add_window_le_drainTime
+    (by linarith [ProtocolBlocks.lt_cutZ sp g, AC.gbar_nonneg g])).trans hR
   have htk : tr.time k = sp.ts u := by
     rw [hactual.2.2, ← hPs, sp.slotTime_eq]; rfl
   have hpk : p ∈ H (tr.time k) := hrun.antitone (by

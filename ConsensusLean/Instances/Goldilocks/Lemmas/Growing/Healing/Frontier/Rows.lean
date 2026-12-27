@@ -74,7 +74,7 @@ above `F`, find a descendant at height `≥ h_max`, or one extending `J` when `h
 
 * `sleepyServiceFrom_of_reset`: the reset service with the catch-up is the sleepy service from `ḡ`.
 * `seeded_reader_called_at`: a reader honest at `t ≥ t_{r+k}`, read at or before cut `i` with
-  `t ≤ time i`, has an AC call before `i` at or after `t_{r−k−3}`.
+  `t ≤ time i`, has an AC call before `i` at or after `t_{r−3}`.
 * `rowsCovered_of`: the entries that the high rows of a reader name are below members
   (`RowsCovered`); `high_justification_member` and `high_crossing_member` are its two uses.
 * `seeded_caches_of`, `seeded_viable_of`: the cache facts and the full-read viability of the seeded
@@ -115,24 +115,24 @@ theorem sleepyServiceFrom_of_reset (hrun : Growing.GoldilocksRun proposer dg H t
 
 /-! ### Timing -/
 
-/-- The seed's reset, with its lock floor, the seed's call time `t_{r−k−3} = t_{slot a + 2}`
+/-- The seed's reset, with its lock floor, the seed's call time `t_{r−3} = t_{slot a + k + 2}`
 after GST and before `T`, and the drain `t_{r+k}` before `T`. -/
 private theorem HandoverCore.reset_timing {T : Time} {r σ : Nat}
     (hseed : HandoverCore tr H proposer dg g T r σ) :
     ∃ a, Healing.Growing.ResetPremisesUpTo tr H proposer dg g a T ∧
-      r = Healing.cleanLabel sp a + sp.k + 2 ∧ r - sp.k - 3 = sp.slot a + 2 ∧
-      a + sp.Δ < sp.ts (r - sp.k - 3 : Nat) ∧ AC.gbar g < a ∧
-      sp.ts (r - sp.k - 3 : Nat) < sp.ts (r + sp.k : Nat) ∧ sp.ts (r + sp.k : Nat) ≤ T ∧
+      r = Healing.cleanLabel sp a + sp.k + 2 ∧ r - 3 = sp.slot a + sp.k + 2 ∧
+      a + 4 * (sp.k : Time) * sp.Δ + sp.Δ < sp.ts (r - 3 : Nat) ∧ AC.gbar g < a ∧
+      sp.ts (r - 3 : Nat) < sp.ts (r + sp.k : Nat) ∧ sp.ts (r + sp.k : Nat) ≤ T ∧
       Healing.drainTime sp a = sp.ts (r + sp.k : Nat) := by
   obtain ⟨a, hp, hr⟩ := hseed.reset
   obtain ⟨hσT, hrσ, -⟩ := hseed.timing
-  exact ⟨a, hp, hr, SleepyKernel.handover_reset_timing hp.cutZ_lt_reset_at hr hσT hrσ⟩
+  exact ⟨a, hp, hr, SleepyKernel.handover_reset_timing hp.cutZ_lt_start_at hr hσT hrσ⟩
 
 /-! ### The reader's call from the seed's call time -/
 
 /-- **A reader honest at a time `t ≥ t_{r+k}`, read at or before cut `i` with `t ≤ time i`, has an
-AC call before `i` from `t_{r−k−3}` on.** The healthy prefix keeps the reader, honest at `t` and
-so at every earlier time, awake on `[ḡ, T]`; its tick at `t_{r−k−3} < t_{r+k} ≤ t` is a call, at a
+AC call before `i` from `t_{r−3}` on.** The healthy prefix keeps the reader, honest at `t` and
+so at every earlier time, awake on `[ḡ, T]`; its tick at `t_{r−3} < t_{r+k} ≤ t` is a call, at a
 cut before `i`. This covers a read point at `t ≥ t₁` and a vote cut of a slot after the split
 slot. -/
 theorem seeded_reader_called_at (hrun : Growing.GoldilocksRun proposer dg H tr ini) {T : Time}
@@ -141,7 +141,7 @@ theorem seeded_reader_called_at (hrun : Growing.GoldilocksRun proposer dg H tr i
       {i : Nat}
     {t : Time} (hy : y ∈ H t) (ht : sp.ts (r + sp.k : Nat) ≤ t) (hti : t ≤ tr.time i) :
     ∃ c < i, ∃ ell : ACLabel (goldilocksNode sp), tr.projAC.CallAt y c ell ∧
-      sp.ts (r - sp.k - 3 : Nat) ≤ tr.time c := by
+      sp.ts (r - 3 : Nat) ≤ tr.time c := by
   exact SleepyKernel.seeded_reader_called_at hrun stock_tickCalendar
     (SleepyKernel.handoverCore_stock hseed) hy ht hti
 
@@ -153,8 +153,8 @@ theorem HighOrigin.mem_tree (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hS : Healing.Growing.HighOrigin tr H g x q l S) : S ∈ (tr.state x q).fg.tree :=
   Healing.Growing.Outcome.high_origin_mem_at hrun hnc hS
 
-/-- **A low reader with a call from `t_{r−k−3}` on holds the reset seed `S`**, a high origin of a
-label `< r` written by `T`, with `Σ.F ⪯ S`: at the call at `t_{r−k−3}` before the read, `Σ.F` is
+/-- **A low reader with a call from `t_{r−3}` on holds the reset seed `S`**, a high origin of a
+label `< r` written by `T`, with `Σ.F ⪯ S`: at the call at `t_{r−3}` before the read, `Σ.F` is
 below `S` (finality only grows, and the current `Σ.F` is below `S`), so the seed's holding at
 calls puts `S` in the frame there; the tree only grows. -/
 theorem low_seed_held_upTo
@@ -165,19 +165,19 @@ theorem low_seed_held_upTo
       {i : Nat} {t : Time}
     (ht0 : 0 ≤ t) (hi : ∀ k < i, tr.time k ≤ t) (hy : y ∈ H t) (htb : t ≤ b)
     (hcall : ∃ c < i, ∃ ell : ACLabel (goldilocksNode sp), tr.projAC.CallAt y c ell ∧
-      sp.ts (r - sp.k - 3 : Nat) ≤ tr.time c)
+      sp.ts (r - 3 : Nat) ≤ tr.time c)
     (hlow : (tr.state y i).fg.hj ≤ Healing.Growing.HZ tr H g) :
     ∃ x q l S, Healing.Growing.HighOrigin tr H g x q l S ∧ tr.time q ≤ T ∧ l < r ∧
       Anc (tr.HonestBlocksAt H) (tr.state y i).fg.F S ∧ S ∈ (tr.state y i).fg.tree ∧
-      ∃ c < i, tr.time c = sp.ts (r - sp.k - 3 : Nat) ∧ S ∈ (tr.state y c).fg.tree := by
+      ∃ c < i, tr.time c = sp.ts (r - 3 : Nat) ∧ S ∈ (tr.state y c).fg.tree := by
   obtain ⟨a, hp, hr, hq, hqa, hga, hqd, hdT, -⟩ := hseed.reset_timing
   have hΔ := sp.toParams.hΔ
   obtain ⟨x, q, l, S, hS, hqa', hqT, hheld⟩ := hp.reset_seed_held_at_call_at
   have hlr : l < r := by
     obtain ⟨CV, -, D, -, hfl, -⟩ := hS.2.2.1
     have h1 := Healing.Growing.ProposalImpl.ts_le_of_fastLock_at hrun hfl
-    have h2 : a < sp.ts r := by
-      have := ts_le_ts (sp := sp) (show r - sp.k - 3 ≤ r by omega)
+    have h2 : a + 4 * (sp.k : Time) * sp.Δ < sp.ts r := by
+      have := ts_le_ts (sp := sp) (show r - 3 ≤ r by omega)
       linarith
     by_contra hge
     have := ts_le_ts (sp := sp) (show r ≤ l by omega)
@@ -344,7 +344,7 @@ theorem seeded_caches_of
     {y : Fin sp.n} {i : Nat} {t : Time} (ht0 : 0 ≤ t) (hi : ∀ k < i, tr.time k ≤ t)
     (htb : t ≤ b) (hy : y ∈ H t)
     (hcall : ∃ c < i, ∃ ell : ACLabel (goldilocksNode sp), tr.projAC.CallAt y c ell ∧
-      sp.ts (r - sp.k - 3 : Nat) ≤ tr.time c) :
+      sp.ts (r - 3 : Nat) ≤ tr.time c) :
     OnHealedChain tr H g r (r + sp.k - 1) (tr.state y i).fg.F b ∧
       ∀ C s, HealedOrigin tr H g r (r + sp.k - 1) C s b →
         C ∈ (Node.frame (tr.state y i)).tree →
@@ -373,7 +373,7 @@ theorem seeded_viable_of
     {y : Fin sp.n} {i : Nat} {t : Time} (ht0 : 0 ≤ t) (hi : ∀ k < i, tr.time k ≤ t)
     (htb : t ≤ b) (hy : y ∈ H t)
     (hcall : ∃ c < i, ∃ ell : ACLabel (goldilocksNode sp), tr.projAC.CallAt y c ell ∧
-      sp.ts (r - sp.k - 3 : Nat) ≤ tr.time c)
+      sp.ts (r - 3 : Nat) ≤ tr.time c)
     {C : AC.Blk sp.n (List (FG.Att sp.n))} (hC : OnHealedChain tr H g r (r + sp.k - 1) C b)
     (hCt : C ∈ (Node.frame (tr.state y i)).tree) :
     (Node.frame (tr.state y i)).Anc C (Node.frame (tr.state y i)).F ∨
@@ -605,7 +605,7 @@ theorem seeded_vote_frame_of
       obtain ⟨x, q, l, S, hS, hqT, hlr, hFS, hSy, c, hci, hct, hSc⟩ :=
         low_seed_held_upTo hrun hnc hseed hagree hTb hd hi hy hib hcall hlow
       have hct' : tr.time c < sp.ts s + 3 * sp.Δ := by
-        have := ts_le_ts (sp := sp) (show r - sp.k - 3 ≤ s by omega)
+        have := ts_le_ts (sp := sp) (show r - 3 ≤ s by omega)
         linarith
       have hSv := SleepyKernel.accepted_voter_tree_at (goldilocks_ac_projection_from hrun hnc) hy hc
         hes (mem_honestBlocksAt hrun hy hSy)

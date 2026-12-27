@@ -40,7 +40,7 @@ theorem resetPremisesUpTo_of_reset_at
     (hsvc : ACResetService tr H g)
     (hawake : ∀ y t, y ∈ H t → gbar g ≤ t → t ≤ b → tr.awake y t)
     (hfail : FaultyFail tr H b) (hagree : CertsAgree tr H b)
-    (hreset : IsReset tr H g a) (hab : a ≤ b)
+    (hreset : ResetWithin tr H (4 * (sp.k : Time) * sp.Δ) g b a)
     (hsnapshot : ∃ k, FirstCutAfter tr k (cutZ sp.toParams g) ∧ tr.time k ≤ b)
     (hcatch : CatchRun tr H g (2 * sp.Δ)) (hnr : NoRestartUpTo tr H (gbar g) b)
     (hH : (H b).Nonempty)
@@ -49,7 +49,7 @@ theorem resetPremisesUpTo_of_reset_at
       b ≤ cutZ sp.toParams g + 4 * D * sp.Δ ∨ HighSourceCover tr H g a b) :
     ResetPremisesUpTo tr H proposer dg g a b := by
   exact ⟨⟨K, hrun, hK⟩, hpos, hnc, hsvc, hawake, hfail, hagree,
-    hreset, hab, hsnapshot, hcatch, noRestartUpTo_iff.mp hnr, hH, hdeep⟩
+    hreset, hsnapshot, hcatch, noRestartUpTo_iff.mp hnr, hH, hdeep⟩
 
 end Consensus.Goldilocks.Healing.Growing
 

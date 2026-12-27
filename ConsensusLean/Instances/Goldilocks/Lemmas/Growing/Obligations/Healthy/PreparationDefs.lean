@@ -32,8 +32,8 @@ structure HealthyPreparationScheduleAt (Q : HealthyPreparationQueryAt S A V)
   seed : AC.Blk Q.params.n (List (FG.Att Q.params.n))
   seed_origin : Healing.Growing.HighOrigin Q.trace Q.keys Q.gst
     seedNode seedCut seedLabel seed
-  seed_time : Q.trace.time seedCut ≤ resetTime
-  seed_label : seedLabel ≤ Q.params.slot resetTime
+  seed_time : Q.trace.time seedCut ≤ resetTime + 4 * (Q.params.k : Time) * Q.params.Δ
+  seed_label : seedLabel ≤ Q.params.slot resetTime + Q.params.k
   query : Time
   lower : max Q.ready (max (Healing.drainTime Q.params resetTime)
     (max (Q.params.ts W.slot) (max (AC.gbar Q.gst + 4 * Q.params.Δ)

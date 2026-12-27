@@ -315,9 +315,9 @@ theorem healedSafetyReduction (hcf : CommitteeHalfFit K) (hv : rho.ExecutionVali
     obtain ⟨hpv, hbv, hnv, hrv, hmv⟩ := hread v j hj hv'
     rw [hru, hrv]
     have hP := h.preparation hv hc cap idx gst hcap hH hprog hb
-    obtain ⟨a, ha, hab, hbudget, -, -, s₁, z, k, X, hs₁, hgs₁, h6, hms₁, hX⟩ :=
+    obtain ⟨a, ha, hbudget, -, -, s₁, z, k, X, hs₁, hgs₁, h6, hms₁, hX⟩ :=
       h.resetBudget hv hc cap idx gst hcap hH hprog hb
-    have hheal := L.healing.heal_after_reset hcf hrun hP ha hab hbudget
+    have hheal := L.healing.heal_after_reset hcf hrun hP ha hbudget
     have hheal₁ : HealedFrom M.trace M.honest M.proposer s₁ rho.horizon :=
       fun s s' z z' k k' X X' hs => hheal s s' z z' k k' X X' (hs₁.trans hs)
     have hmono : ∀ {y i t}, ReadyReadPoint M.trace M.honest rho.horizon (c - 1) y i t →
@@ -329,7 +329,7 @@ theorem healedSafetyReduction (hcf : CommitteeHalfFit K) (hv : rho.ExecutionVali
       unfold AC.gbar at hgs₁
       linarith
     have hcomp := ((h.healthyRead.healed _ _ _ _ _ _ _ _ _ _ _ hcf
-      hrun hP ha hab hbudget hs₁ hheal₁ hg0).1
+      hrun hP ha hbudget hs₁ hheal₁ hg0).1
       ⟨z, k, X, hX⟩ h6 hgs₁ _ _ _ _ _ _
       (by have := hi.2; change heal ≤ rho.cutTime i at this; linarith)
       (by have := hj.2; change heal ≤ rho.cutTime j at this; linarith)
@@ -398,12 +398,12 @@ theorem healedFrom_heal (hcf : CommitteeHalfFit K) (hv : rho.ExecutionValid)
     (hb : (Sys F V).heal K cap idx gst ⟨E, rho⟩ ≤ rho.horizon) {s : Nat}
     (hs : (Sys F V).heal K cap idx gst ⟨E, rho⟩ ≤ P.slotTime s) :
     HealedFrom M.trace M.honest M.proposer s rho.horizon := by
-  obtain ⟨a, ha, hab, hbudget, -, hdrain, -⟩ := h.resetBudget hv hc cap idx gst hcap hH hprog hb
+  obtain ⟨a, ha, hbudget, -, hdrain, -⟩ := h.resetBudget hv hc cap idx gst hcap hH hprog hb
   have hle : P.slotOf a + L.healing.drain ≤ s :=
     P.slotTime_strictMono.le_iff_le.1 (by linarith [L.durations.2.2.1])
   intro s₁ s₂ z z' k k' X X' h1
   exact L.healing.heal_after_reset hcf (h.run.run hv)
-    (h.preparation hv hc cap idx gst hcap hH hprog hb) ha hab hbudget s₁ s₂ z z' k k' X X'
+    (h.preparation hv hc cap idx gst hcap hH hprog hb) ha hbudget s₁ s₂ z z' k k' X X'
     (hle.trans h1)
 
 /-- Healthy liveness. A hash collision is the claim's excuse. For a
@@ -480,7 +480,7 @@ theorem healthyLivenessReduction (hcf : CommitteeHalfFit K) (hv : rho.ExecutionV
   replace hprog := hprog hcap
   have hprog' := (shapeProgress F V).mono le_rfl hheal hprog
   have hP := h.preparation hv hc _ idx gst hcap hH hprog' hheal
-  obtain ⟨a, ha, hab, hbudget, -, hdrain, s₁, -, -, -, -, hgs₁, -, hms₁, -⟩ :=
+  obtain ⟨a, ha, hbudget, -, hdrain, s₁, -, -, -, -, hgs₁, -, hms₁, -⟩ :=
     h.resetBudget hv hc _ idx gst hcap hH hprog' hheal
   obtain ⟨X, k, htk, hXr, hkm, hroot, hk0, hkh, hkr⟩ :=
     h.proposalWitness.healthy hv hc _ idx gst t hcap hprog ht htD hex
@@ -496,7 +496,7 @@ theorem healthyLivenessReduction (hcf : CommitteeHalfFit K) (hv : rho.ExecutionV
   refine ⟨M.trace.time k, M.keyIndex X.proposer, M.header X, htk,
     by rw [M.key_eq]; exact hkr, h.progress.proposal _ _ hXr.1 hXr.2.1.1, fun w hwr => ?_⟩
   obtain ⟨-, hlt, hp, hbd⟩ := h.storedRead.end_read hv c hc0 w D hD0 htD hwr
-  have hanc := h.healthyRead.proposal _ _ _ _ _ _ _ _ _ _ heal hcf hrun hP ha hab hbudget
+  have hanc := h.healthyRead.proposal _ _ _ _ _ _ _ _ _ _ heal hcf hrun hP ha hbudget
     (h.deadlines.healthy_start _ idx gst hcap) X k _ _ D hXr hdX
     (by change AC.gbar gst + 4 * P.Δ ≤ P.slotTime s₁ at hgs₁; linarith) hk0
     (by linarith [hkh, L.durations.2.2.2.2]) hkh (by linarith)

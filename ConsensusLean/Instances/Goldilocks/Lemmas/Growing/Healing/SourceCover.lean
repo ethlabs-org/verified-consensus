@@ -41,16 +41,9 @@ theorem ResetPremisesUpTo.high_source_cover_at
     linarith [hc.drain_le D hD, sp.toParams.hΔ]
   have hz := hp.run.antitone (le_max_right _ _) hzz
   have ha0 : 0 ≤ a := by
-    linarith [ProtocolBlocks.lt_cutZ sp g, AC.gbar_nonneg g, hp.cutZ_lt_reset_at, sp.toParams.hΔ]
-  have haR : a ≤ drainTime sp a := by
-    have ha' : a < sp.ts ((sp.slot a : Int) + 1) := not_le.1 fun h => by
-      have := (AC.ts_le_iff_le_slot sp ha0 _).1 h
-      omega
-    apply ha'.le.trans
-    rw [drainTime_eq]
-    exact (AC.ts_le_iff sp).2 (by push_cast; omega)
+    linarith [ProtocolBlocks.lt_cutZ sp g, AC.gbar_nonneg g, hp.cutZ_lt_start_at, sp.toParams.hΔ]
   obtain hf | hf := ProposalImpl.finalized_below_high_origin_or_covered_at hp hz
-    (haR.trans hdrain) hrb
+    ((ProtocolBlocks.add_window_le_drainTime ha0).trans hdrain) hrb
   · obtain ⟨x, i, j, O, ho, _, hib, hFO⟩ := hf
     exact ⟨hc, Compose.Growing.deep_source_on_healed_chain_at hp.run hp.noColl hz hdrain hrb
       (Compose.Growing.onHealedChain_iff.2 ⟨O, j, .of_high hib ho, hFO⟩) hrep⟩

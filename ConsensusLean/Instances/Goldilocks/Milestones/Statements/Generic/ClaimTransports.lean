@@ -203,7 +203,8 @@ def ResetHealBudgetSupply (M : RunMap rho payload) (K : Contract ProgressReq)
   (Sys F V).prog (shapeProgress F V) K cap idx ((Sys F V).ready K gst ⟨E, rho⟩)
     ((Sys F V).heal K cap idx gst ⟨E, rho⟩) ⟨E, rho⟩ →
   (Sys F V).heal K cap idx gst ⟨E, rho⟩ ≤ rho.horizon →
-  ∃ a, Healing.Growing.IsReset M.trace M.honest gst a ∧ a ≤ rho.horizon ∧
+  ∃ a, Healing.Growing.ResetWithin M.trace M.honest (4 * (C.healing.warmup : Time) * P.Δ) gst
+      rho.horizon a ∧
     C.healing.ResetAdmissible gst a ∧
     max gst 0 ≤ P.slotTime (P.slotOf a + C.healing.drain) ∧
     P.slotTime (P.slotOf a + C.healing.drain) + C.margin + 1 ≤

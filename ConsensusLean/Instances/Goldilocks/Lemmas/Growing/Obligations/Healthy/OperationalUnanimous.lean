@@ -48,7 +48,7 @@ theorem operational_unanimous_at
     ∀ y j e, y ∈ H (tr.time j) → AC.VoteAt tr.projAC y j e → e.msg.slot = u →
       tr.time j ≤ b → e.msg.head = P.root := by
   have hDelta := sp.toParams.hΔ
-  obtain ⟨s, rfl, hu, hg, hgu, hjoin⟩ := post_drain_slot hp.cutZ_lt_reset_at hR
+  obtain ⟨s, rfl, hu, hg, hgu, hjoin⟩ := post_drain_slot hp.cutZ_lt_start_at hR
   obtain ⟨_, i, ellp, d, pay, hci, hcall, hd, hti, hPQ, _, _, hpay, _⟩ :=
     honestProposalRun_of_proposesAt_at hp.run hp.noColl hpH hdesignated hactual hPs
   rw [← hdesignated] at hci hd

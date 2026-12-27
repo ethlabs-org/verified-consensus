@@ -178,7 +178,8 @@ theorem finality_alternative_before_update_at
       e.msg.slot = u → e.msg.head = P.root)
     (hgu : AC.gbar g + 4 * sp.Δ ≤ sp.ts u) (hR : drainTime sp a ≤ sp.ts (u + 1 : Nat))
     (hTb : sp.ts u + 6 * sp.Δ ≤ b) {y : Fin sp.n} {k : Nat} (hy : y ∈ H (tr.time k))
-    (ha : a ≤ tr.time k) (ht : tr.time k ≤ sp.ts u + 6 * sp.Δ) :
+    (ha : a + 4 * (sp.k : Time) * sp.Δ ≤ tr.time k)
+    (ht : tr.time k ≤ sp.ts u + 6 * sp.Δ) :
     Anc (tr.HonestBlocksAt H) (tr.state y k).fg.F P ∨
       ∃ z r ell C, z ∈ H (max (cutZ sp.toParams g) (tr.time r)) ∧ r < k ∧
         AC.ToFGAt tr.projAC z r ell C ∧ tr.time r ≤ sp.ts u + 6 * sp.Δ ∧
@@ -231,9 +232,9 @@ theorem report_of_signTick_unanimous_at
   have hjb : tr.time j ≤ b := hjtime ▸ hTb
   have hRT : drainTime sp a ≤ sp.ts u + 6 * sp.Δ := by linarith
   have ha0 : 0 ≤ a := by
-    linarith [ProtocolBlocks.lt_cutZ sp g, AC.gbar_nonneg g, hp.cutZ_lt_reset_at]
+    linarith [ProtocolBlocks.lt_cutZ sp g, AC.gbar_nonneg g, hp.cutZ_lt_start_at]
   rcases finality_alternative_before_update_at hp hP hslot hu hun hgu hR hTb hyj
-      (hjtime ▸ (Healing.lt_drainTime ha0).le.trans hRT) hjtime.le with
+      (hjtime ▸ (ProtocolBlocks.add_window_le_drainTime ha0).trans hRT) hjtime.le with
     hFP | ⟨x, r, e, C, hx, _, hto, ht, hPC, hh⟩
   case inr => exact Or.inr ⟨x, r, e, C, hx, hto, ht, hPC, hh⟩
   rcases unanimous_viable_or_higher_report_at hp hP hslot hu hun hgu hR hTb hyj

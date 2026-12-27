@@ -358,15 +358,16 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   - heal `catchUp + M_f` (`contract_heal`), with `M_f = healMargin = 16 L_drain + 8k + 28δ_t + 28X + 56 + 5G` and
     `L_drain = 2k + X` (expanded `40k + 28δ_t + 44X + 56 + 5G`; heal `367` at `k = 2, X = 1, δ_t = 6, G = 0`). It is the final
     route's heal bound on the key-dependent rise-round route at `λ = 2Δ` (the closed-form reset bound
-    `ready + healthyResetCoeff·Δ + 5(d + GΔ)`, using `final_reset_bounds_within` at effective latency
+    `ready + (healthyResetCoeff + 4k)·Δ + 5(d + GΔ)`, using `final_reset_bounds_within` at effective latency
     `d + GΔ`, which covers the four-attempt bound
     `(4k + 16(k + X) + 16(δ_t + X − 1) + 52)Δ + 4(d + GΔ)` of `Generic.exists_reset_within`, where `d`
-    is the raw vote latency; the nonfinal route pays `4GΔ` on both sides. The test
+    is the raw vote latency; the nonfinal route pays `4GΔ` on both sides. The floors count
+    from a start `a` up to `k` slots before the reset, `ResetWithin`, so `a` is bounded without the `4k`. The test
     `Obligations.Test.Contract.heal_val` checks the identity
     `(16 L_drain + 8k + 28δ_t + 28X + 46)·Δ + 5λ + 5GΔ − 2 = healMargin·Δ − 2`),
     which gives a lower heal than the earlier five-window frame route; the untrusted reset coefficient
-    `healthyResetCoeff = 20k + 16X + 16(δ_t + X) + 40` moves with it, and
-    `M_f` also covers the nonfinal reset reserve for `δ_t ≥ 6` (`healthyMargin_ge_reset`, slack `12k + 12δ_t + 8X − 13 + 5G`). A
+    `healthyResetCoeff = 16k + 16X + 16(δ_t + X) + 40` moves with it, and
+    `M_f` also covers the nonfinal reset reserve for `δ_t ≥ 6` (`healthyMargin_ge_reset`, slack `16k + 12δ_t + 8X − 13 + 5G`). A
     smaller heal makes `healthyLive` and `healedSafe` hold from earlier and shortens `healedSafe`'s progress window,
     so both get stronger; `Admissible` does not bound the heal, and the generic realizability witnesses give
     `SafeActive` from every start, so realizability is unaffected.
@@ -423,9 +424,10 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   candidate of state height above `H_z` is excluded only until the end `c_z + 4DΔ` of the deep quarantine, after
   which a high source need not be a fast lock. `ACHealing` carries an abstract `ResetAdmissible : Time → Time → Prop`
   (default `fun _ _ => True`); `heal_after_reset`, `HealthyReadPoint.healed`, `HealthyReadPoint.proposal` and
-  `ResetHealBudgetSupply` take or provide this predicate at the same reset. `GoldilocksHealingData` pins the
+  `ResetHealBudgetSupply` take or provide this predicate at the same start `a` of `ResetWithin` (at most `warmup`
+  slots before the reset, and after `c_z`). `GoldilocksHealingData` pins the
   Goldilocks supplier by `O.ResetAdmissible = ResetInBudget sp.toParams sp.deepDepth O.drain`. `ResetInBudget`
-  stays in Generic: the slot after the reset's drain is at most the given depth in slots after `c_z`;
+  stays in Generic: the slot after the drain, counted from that start, is at most the given depth in slots after `c_z`;
   with `sp.deepDepth = none` the bound is vacuous.
   Origin and compatibility arguments stay in the concrete Goldilocks proof, not in the generic reset contract.
 
