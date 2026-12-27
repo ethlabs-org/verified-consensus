@@ -381,6 +381,7 @@ public import ConsensusLeanTest.Layers.ShortLocks.Obligations
 public import ConsensusLeanTest.Layers.ShortLocks.Rule
 public import ConsensusLeanTest.Layers.Simplex.Level
 public import ConsensusLeanTest.Layers.Simplex.Proof
+public import ConsensusLeanTest.Layers.Slots.EpbsFine
 public import ConsensusLeanTest.Layers.Slots.EpbsGrow
 public import ConsensusLeanTest.Layers.Slots.EpbsHeads
 public import ConsensusLeanTest.Layers.Slots.EpbsLocks
