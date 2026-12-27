@@ -405,6 +405,7 @@ public import ConsensusLeanTest.Layers.Slots.EpbsGood
 public import ConsensusLeanTest.Layers.Slots.EpbsGoodObligations
 public import ConsensusLeanTest.Layers.Slots.EpbsGrow
 public import ConsensusLeanTest.Layers.Slots.EpbsHeads
+public import ConsensusLeanTest.Layers.Slots.EpbsHealthy
 public import ConsensusLeanTest.Layers.Slots.EpbsHeard
 public import ConsensusLeanTest.Layers.Slots.EpbsKeepLocks
 public import ConsensusLeanTest.Layers.Slots.EpbsKeeps
