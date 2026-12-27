@@ -25,7 +25,7 @@ that of growing faults use them alike:
   in every slot window `[x₀, x₀ + X)` inside `[s₀, N]`, a slot `x > 0` with `t_x ≤ horizon` whose
   designated proposer duty is honest and ready;
 * `final_reset_bounds_within`: the ready scalar, the snapshot fit, the reset bound
-  `B = ready + (16 L_drain + 24δ_t + 24X + 40)·Δ + 5d` between `ready + 4Δ` and the horizon, the
+  `B = ready + (16 L_drain + 16δ_t + 16X + 40)·Δ + 5d` between `ready + 4Δ` and the horizon, the
   horizon of every gap window that the reset frame reads (the final latency pays for it), and the
   placement (H3) of every reset `0 ≤ a ≤ B` at `u_min = slot a + 2k + 5`. The coefficient input is
   the final heal margin. -/
@@ -308,11 +308,12 @@ theorem final_reset_bounds_within (run : (Sys (goldilocks S) V).Run)
     linarith only [hbounded, (mul_nonneg (Nat.cast_nonneg _) (zero_le_one.trans hd) :
       (0 : Time) ≤ ((K S A).params.latency .final index : Time) * run.1.ΔAC)]
   -- the reset bound `B`
-  have hBeq : B = ready + (16 * (Ld : Time) + 24 * S.δt + 24 * X + 40) * D + 5 * d := by
+  have hBeq : B = ready + (16 * (Ld : Time) + 16 * S.δt + 16 * X + 40) * D + 5 * d := by
     change ready + (healthyResetCoeff S index : Time) * D + 5 * d = _
     rw [healthyResetCoeff_val]; push_cast; ring
   have hX1 : (1 : Time) ≤ X := by exact_mod_cast index.1.pos
   have hLd0 : (0 : Time) ≤ Ld := Nat.cast_nonneg _
+  have hslack : 0 ≤ 8 * (S.δt + X : Time) * D := by positivity
   -- the final latency pays for the span of the last gap window
   have hBc : B + 4 * (A.span : Time) * D ≤ run.2.horizon := by
     have hl : 4 * (A.span : Time) * D ≤
@@ -323,7 +324,7 @@ theorem final_reset_bounds_within (run : (Sys (goldilocks S) V).Run)
       push_cast
       linarith only [Nat.cast_nonneg (α := Time) (index.1 : Nat)]
     have hdL' : d ≤ (L : Time) * D := hDe.symm ▸ hdL
-    have hf : (16 * (Ld : Time) + 24 * S.δt + 24 * X + 40) * D + D ≤ Mf * D := by
+    have hf : (16 * (Ld : Time) + 16 * S.δt + 16 * X + 40) * D + D ≤ Mf * D := by
       rw [← add_one_mul]
       refine mul_le_mul_of_nonneg_right ?_ hD.le
       rw [hMf]
@@ -336,7 +337,7 @@ theorem final_reset_bounds_within (run : (Sys (goldilocks S) V).Run)
     linarith only [hBc, mul_nonneg (mul_nonneg (by decide : (0 : Time) ≤ 4)
       (Nat.cast_nonneg (α := Time) A.span)) hD.le]
   have h4B : ready + 4 * D ≤ B := by
-    have : (4 : Time) * D ≤ (16 * (Ld : Time) + 24 * S.δt + 24 * X + 40) * D :=
+    have : (4 : Time) * D ≤ (16 * (Ld : Time) + 16 * S.δt + 16 * X + 40) * D :=
       mul_le_mul_of_nonneg_right (by linarith only [hLd0, hX1, Nat.cast_nonneg (α := Time) S.δt])
         hD.le
     rw [hBeq]; linarith only [this, hd0]
@@ -367,8 +368,8 @@ theorem final_reset_bounds_within (run : (Sys (goldilocks S) V).Run)
     have h1D : (1 : Time) ≤ D := hD
     have hL : 0 ≤ 5 * (L : Time) * D := mul_nonneg (by positivity) hD.le
     linarith only [this, hq, h1D, hL]
-  · have : (16 * (Ld : Time) + 24 * S.δt + 24 * X + 40) * D + 4 * D * (2 * S.k + 5) +
-        (X + S.δt) * (4 * D) - 4 * D = Mf * D := by rw [hMf]; ring
+  · have : (16 * (Ld : Time) + 16 * S.δt + 16 * X + 40) * D + 4 * D * (2 * S.k + 5) +
+        (X + S.δt) * (4 * D) - 4 * D ≤ Mf * D := by rw [hMf]; linear_combination hslack
     rw [hBeq] at hab
     have hdL' : d ≤ (L : Time) * D := hDe.symm ▸ hdL
     linarith only [this, hab, hseed, hq, hdL']

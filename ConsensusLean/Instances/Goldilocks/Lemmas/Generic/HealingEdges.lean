@@ -39,7 +39,7 @@ premises for `H` with restarts bounded only up to `b` (`NoRestartUpTo`). With
 consumer apply the bundled leaves on the truncation.
 
 `exists_reset_within`: a premised run whose honest sets are truncated after the horizon `b`
-resets by `r + (16 L + 24ρ + 52)Δ + 4(D + GΔ)`, from any real start `r` past `c_z`, under vote
+resets by `r + (16 L + 16ρ + 52)Δ + 4(D + GΔ)`, from any real start `r` past `c_z`, under vote
 latency `D`, report delay `G = O.reportDelay`, proposal gap `Gp`, drain length `L` with
 `W + Gp ≤ L + 1` (`W = O.warmup`) and rise round `ρ = δt + Gp - 1`, on the four-delay slot grid.
 
@@ -57,8 +57,8 @@ namespace Consensus.Goldilocks.Healing
 
 /-! ## The rise window
 
-The rise round count is the milestone `riseRounds`: from `h_max − 1` a warm proposal needs
-`r(v) = 2 − ⌊(v − 2HZ)/2⌋` rounds (`2, 2, 1, 1` on `v = 2HZ + j`). The window length is
+The rise round count is the milestone `riseRounds`: a warm proposal is at least at `h_max − 1`, and
+at `h_max` in a top frame, so it needs `2, 1, 1, 0` rounds on `v = 2HZ + j`. The window length is
 `len(v) = d + r(v)·ρ + s` (`riseLen`). The store-level key lag is
 `frameKey_lag_with`. -/
 
@@ -482,16 +482,16 @@ theorem exists_reset_within {hold : Time} (O : ACHealing A sg runs hold)
     (hG : 1 ≤ Gp) (hL : O.warmup + Gp ≤ L + 1)
     (hgr : gbar g ≤ r) (hcz : cutZ P g + P.Δ + 1 ≤ r + 4 * P.Δ)
     (hgp : ∀ s₀ N : Nat, r + 4 * P.Δ ≤ P.slotTime s₀ →
-      P.slotTime N + 2 * P.Δ < r + (16 * (L : Time) + 24 * ((P.δt + Gp - 1 : Nat) : Time) + 52) *
+      P.slotTime N + 2 * P.Δ < r + (16 * (L : Time) + 16 * ((P.δt + Gp - 1 : Nat) : Time) + 52) *
         P.Δ + 4 * (D + (O.reportDelay : Time) * P.Δ) →
       ProposalGap tr H proposer Gp s₀ N)
-    (hb : r + (16 * (L : Time) + 24 * ((P.δt + Gp - 1 : Nat) : Time) + 52) * P.Δ +
+    (hb : r + (16 * (L : Time) + 16 * ((P.δt + Gp - 1 : Nat) : Time) + 52) * P.Δ +
       4 * (D + (O.reportDelay : Time) * P.Δ) ≤ b) :
     ∃ a, IsReset tr H g a ∧
-      a ≤ r + (16 * (L : Time) + 24 * ((P.δt + Gp - 1 : Nat) : Time) + 52) * P.Δ +
+      a ≤ r + (16 * (L : Time) + 16 * ((P.δt + Gp - 1 : Nat) : Time) + 52) * P.Δ +
         4 * (D + (O.reportDelay : Time) * P.Δ) := by
   classical
-  set B := r + (16 * (L : Time) + 24 * ((P.δt + Gp - 1 : Nat) : Time) + 52) * P.Δ +
+  set B := r + (16 * (L : Time) + 16 * ((P.δt + Gp - 1 : Nat) : Time) + 52) * P.Δ +
     4 * (D + (O.reportDelay : Time) * P.Δ) with hBdef
   set H' := truncH H b
   have hrun' := runs.run_truncH hrun b
@@ -519,8 +519,12 @@ theorem exists_reset_within {hold : Time} (O : ACHealing A sg runs hold)
   have hlen : ∀ v, 0 ≤ len v := fun v =>
     Healing.riseLen_nonneg (by positivity) (by positivity) (by dsimp [slack]; linarith) _ v
   have hsum : lo + ∑ j ∈ Finset.range 4, (len (2 * HZ tr H' g + j) + 2 * P.Δ) = B - 4 := by
-    simp only [len, Finset.sum_range_succ, Finset.sum_range_zero, Healing.riseLen_eq, riseRounds,
-      Nat.add_sub_cancel_left]
+    have h0 : riseRounds (HZ tr H' g) (2 * HZ tr H' g + 0) = 2 := by unfold riseRounds; omega
+    have h1 : riseRounds (HZ tr H' g) (2 * HZ tr H' g + 1) = 1 := by unfold riseRounds; omega
+    have h2 : riseRounds (HZ tr H' g) (2 * HZ tr H' g + 2) = 1 := by unfold riseRounds; omega
+    have h3 : riseRounds (HZ tr H' g) (2 * HZ tr H' g + 3) = 0 := by unfold riseRounds; omega
+    simp only [len, Finset.sum_range_succ, Finset.sum_range_zero, Healing.riseLen_eq, h0, h1, h2,
+      h3]
     norm_num
     dsimp [lo, slack]
     rw [hBdef]

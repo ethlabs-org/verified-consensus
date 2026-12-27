@@ -60,7 +60,7 @@ theorem reset_premises_of_proposal_gap_at
     (hgap : SignGapAt Q.params.toParams sign Gs 0)
     (hδG : 3 + (Gs + 3) / 4 ≤ Q.params.toParams.fg.δt)
     (hbudget : 5 * d + 1 + (5 * (Gs : Time) + 8) * Q.params.Δ ≤
-      (4 * (S.δt : Time) + 4 * ((Q.index : Nat) : Time) + 5 * (A.signGap : Time)) * Q.params.Δ)
+      (12 * (S.δt : Time) + 12 * ((Q.index : Nat) : Time) + 5 * (A.signGap : Time)) * Q.params.Δ)
     (hBb : Q.ready + (healthyResetCoeff S Q.index : Time) * Q.params.Δ +
       5 * (d + (Gs : Time) * Q.params.Δ) ≤ Q.bound)
     (hgp : ∀ s₀ N : Nat, Q.ready + 4 * Q.params.Δ ≤ Q.params.ts s₀ →
@@ -99,7 +99,7 @@ theorem reset_premises_of_proposal_gap_at
   have hδD : (0 : Time) ≤ ((S.δt : Time) + ((Q.index : Nat) : Time)) * Q.params.Δ := by positivity
   have hRD : (healthyResetCoeff S Q.index : Time) * Q.params.Δ =
       16 * ((healthyDrainLen S Q.index : Time) * Q.params.Δ) +
-        24 * (((S.δt : Time) + ((Q.index : Nat) : Time)) * Q.params.Δ) + 40 * Q.params.Δ := by
+        16 * (((S.δt : Time) + ((Q.index : Nat) : Time)) * Q.params.Δ) + 40 * Q.params.Δ := by
     rw [healthyResetCoeff_val]; push_cast; ring
   have hH : (Q.keys Q.bound).Nonempty := honestKeys_nonempty_of_committee hcf hβ
     (show AC.gbar Q.gst ≤ Q.bound by linarith)
@@ -129,7 +129,7 @@ theorem reset_premises_of_proposal_gap_at
     ⟨j, hj, hjt⟩ hH
   -- the supplier's four-attempt bound is within the reset coefficient
   have hB4 : Q.ready + (16 * (healthyDrainLen S Q.index : Time) +
-      24 * ((Q.params.toParams.δt + (Q.index : Nat) - 1 : Nat) : Time) + 52) * Q.params.Δ +
+      16 * ((Q.params.toParams.δt + (Q.index : Nat) - 1 : Nat) : Time) + 52) * Q.params.Δ +
       4 * (d + (Gs : Time) * Q.params.Δ) ≤
       Q.ready + (healthyResetCoeff S Q.index : Time) * Q.params.Δ +
         5 * (d + (Gs : Time) * Q.params.Δ) := by

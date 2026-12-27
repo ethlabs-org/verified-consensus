@@ -482,7 +482,7 @@ theorem resetHealBudgetSupply_of_rise
       have : 6 ≤ ρ := by simp only [ρ]; omega
       exact_mod_cast this
     have hcoef : (resetCoeff ep X : Time) =
-        16 * (2 * (ep.k : Time) + (X : Nat)) + 24 * ((ep.timeout : Time) + (X : Nat)) + 40 := by
+        16 * (2 * (ep.k : Time) + (X : Nat)) + 16 * ((ep.timeout : Time) + (X : Nat)) + 48 := by
       unfold resetCoeff; push_cast; ring
     have hρd : (ρ : Time) = (ep.timeout : Time) + (X : Nat) := by simp only [ρ]; push_cast; ring
     rw [hT, hcoef]

@@ -525,10 +525,11 @@ variable {P : Params} {A : NodeAC P} {proposer : Nat → Fin P.n}
 open AC (gbar)
 open Healing.Growing (CatchRun)
 
-/-- Four-key arithmetic bounds the deficit below the maximum height minus one. -/
-theorem pred_add_riseRounds_of_key {HZ M j v : Nat}
-    (hkey : v = 2 * M + if M = j + 1 then 1 else 0) (hv : 2 * HZ ≤ v) :
-    HZ + 1 ≤ M - 1 + riseRounds HZ v := by
+/-- Four-key arithmetic bounds the deficit of a height that is at least the maximum height minus
+one and above the justified height. -/
+theorem succ_le_add_riseRounds_of_key {HZ M j v h : Nat}
+    (hkey : v = 2 * M + if M = j + 1 then 1 else 0) (hv : 2 * HZ ≤ v) (hM : M - 1 ≤ h)
+    (hj : j < h) : HZ + 1 ≤ h + riseRounds HZ v := by
   classical
   rw [riseRounds]
   split_ifs at hkey <;> omega

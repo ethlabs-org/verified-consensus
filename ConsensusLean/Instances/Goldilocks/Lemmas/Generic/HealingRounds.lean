@@ -29,7 +29,7 @@ Prop over `O` (Milestones/Statements/Generic/Healing.lean). The proofs read the 
 Leaves 8 and 9 (`rounds_le_warm_proposal_at_of_healing`, `report_kind_of_warm_at_of_healing`)
 are proved over any `ACHealing`: its `proposal_height` puts a warm honest proposal at or
 above `h_max − 1` and above `h_j` of its proposer. At a constant merged key `v ≥ 2HZ` the
-proposer's store has `HZ + 1 ≤ floor + r(v)` (`pred_add_riseRounds_of_key`); a report at
+proposal has a height `h` with `HZ + 1 ≤ h + r(v)` (`succ_le_add_riseRounds_of_key`); a report at
 the proposal's height above it is at or above the reader's floor, so above `h_j`, or at it
 with `J` below the report (`ACHealing.report_in_frame`).
 
@@ -88,15 +88,12 @@ theorem rounds_le_warm_proposal_at_of_healing {hold : Time} (O : ACHealing A sg 
     rounds_le_warm_proposal_at A sg O := by
   intro cm proposer dg H tr g af len u floor v kindJ J B z kB hrun hnc hwin hK hv hlo hhi hz
     hdes hB hBs hf hse
-  have hfl := (O.proposal_height hrun hnc hwin hz hdes hB hBs hlo hhi hf hse).1
+  obtain ⟨hfl, hj⟩ := O.proposal_height hrun hnc hwin hz hdes hB hBs hlo hhi hf hse
   have hrl := runs.run_local hrun
   have ht : tr.time kB = P.slotTime u := by rw [hB.2.2, hBs]
   have hzk : z ∈ H (tr.time kB) := ht ▸ hz
   have hkey := hK z kB hzk (ht ▸ hlo) (ht ▸ hhi)
-  have h := pred_add_riseRounds_of_key
-    (HZ := HZ tr H g) (M := (tr.state z kB).fg.hmax) (j := (tr.state z kB).fg.hj)
-    (by rw [← hkey, frameKey_eq]) hv
-  exact h.trans (Nat.add_le_add_right hfl _)
+  exact succ_le_add_riseRounds_of_key (by rw [← hkey, frameKey_eq]) hv hfl hj
 
 /-- Leaf 9: an equal-height report above a warm proposal is strictly above the reader's `h_j`.
 The supplier's proposal bounds transfer through report membership (`report_in_frame`); constant

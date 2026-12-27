@@ -30,8 +30,9 @@ theorem frameKey_eq (st : Store P A.Payload) :
     frameKey A st = 2 * st.hmax + if st.hmax = st.hj + 1 then 1 else 0 := by
   rfl
 
-/-- Remaining rise rounds at merged key v. -/
-def riseRounds (hz v : Nat) : Nat := 2 - (v - 2 * hz) / 2
+/-- Remaining rise rounds at merged key `v`: `2, 1, 1, 0` on `v = 2hz + j`. A warm proposal is at
+least at `h_max − 1`, and at `h_max` when the height below is justified (odd keys). -/
+def riseRounds (hz v : Nat) : Nat := 2 - (v + 1 - 2 * hz) / 2
 
 /-- Grid alignment contract, not a chosen alignment witness. Proved by `exists_slot_align_of_grid`
 (Lemmas/Generic/HealingLeaves). -/

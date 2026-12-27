@@ -13,10 +13,10 @@ head-height floor or exclude contests from the top case. The frame key is
 
 This is a milestone restatement, not an equivalence of the old and new premises.
 It excludes mixed contest(h)/gap(h+1) windows and top contest windows with varying
-`J`, while admitting same-maximum, common-`J` clean/contest toggles. Leaf 8's
-remaining-round bound is weaker in the two contest rows: 1 becomes 2 at the
-snapshot height, and 0 becomes 1 one height above it. Four keys suffice for the
-new arithmetic.
+`J`, while admitting same-maximum, common-`J` clean/contest toggles. Four keys
+suffice for the arithmetic, and the remaining rounds over them are 2, 1, 1, 0
+(`riseRounds`): when the height below the maximum is justified, a proposal
+already has the maximum height, so one round less remains.
 The heal margin follows the four-attempt real-time reset bound (§"Contract numbers").
 
 The reason is that constant floor and clean-root kind alone do not keep a
@@ -360,13 +360,13 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
     route's heal bound on the key-dependent rise-round route at `λ = 2Δ` (the closed-form reset bound
     `ready + healthyResetCoeff·Δ + 5(d + GΔ)`, using `final_reset_bounds_within` at effective latency
     `d + GΔ`, which covers the four-attempt bound
-    `(16 L_drain + 24(δ_t + X − 1) + 52)Δ + 4(d + GΔ)` of `Generic.exists_reset_within`, where `d`
+    `(16 L_drain + 16(δ_t + X − 1) + 52)Δ + 4(d + GΔ)` of `Generic.exists_reset_within`, where `d`
     is the raw vote latency; the nonfinal route pays `4GΔ` on both sides. The test
     `Obligations.Test.Contract.heal_val` checks the identity
     `(16 L_drain + 8k + 28δ_t + 28X + 46)·Δ + 5λ + 5GΔ − 2 = healMargin·Δ − 2`),
     which gives a lower heal than the earlier five-window frame route; the untrusted reset coefficient
-    `healthyResetCoeff = 16 L_drain + 24(δ_t + X) + 40` moves with it, and
-    `M_f` also covers the nonfinal reset reserve for `δ_t ≥ 6` (`healthyMargin_ge_reset`, slack `4δ_t − 13 + 5G`). A
+    `healthyResetCoeff = 16 L_drain + 16(δ_t + X) + 40` moves with it, and
+    `M_f` also covers the nonfinal reset reserve for `δ_t ≥ 6` (`healthyMargin_ge_reset`, slack `12δ_t + 8X − 13 + 5G`). A
     smaller heal makes `healthyLive` and `healedSafe` hold from earlier and shortens `healedSafe`'s progress window,
     so both get stronger; `Admissible` does not bound the heal, and the generic realizability witnesses give
     `SafeActive` from every start, so realizability is unaffected.
