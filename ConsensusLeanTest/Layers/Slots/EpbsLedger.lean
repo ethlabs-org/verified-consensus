@@ -29,24 +29,23 @@ private theorem good_honest (hc : Clean r) {v : V} {i : Nat} (h : HonestCut r v 
 
 variable [Ordered r]
 
-/-- **The order of places is ancestry** among the blocks that honest nodes held. The higher place is one of a block that an honest node has. -/
-theorem ancestry (hc : Clean r) {v : V} {i : Nat} (hi : HonestCut r v i) {x y : Node} (hy : ∃ B ∈ (Reads.atCut r v i).node.fg.tree, B.root = y.root) (hle : spot r x ≤ spot r y) : RunExtends r x y := by
+/-- **The order of places is ancestry** among the blocks that an honest node has, if the higher place is one of them. -/
+theorem ancestry_in (hc : Clean r) {v : V} {i : Nat} (hi : HonestCut r v i) {Ψ : Frame (Fintype.card V)} (hΨ : (Reads.atCut r v i).node.fg.tree ⊆ Ψ.tree) {x y : Node} (hy : ∃ B ∈ (Reads.atCut r v i).node.fg.tree, B.root = y.root) (hle : spot r x ≤ spot r y) : Extends Ψ x y := by
   have h := good_honest hc hi
   obtain ⟨D, hD, e⟩ := hy
-  refine ⟨D, h.honest hD, ?_⟩
   obtain ⟨b, q⟩ := y
   obtain rfl : D.root = b := e
   obtain ⟨a, p⟩ := x
-  suffices key : ∀ n, ∀ B ∈ (Reads.atCut r v i).node.fg.tree, B.slot = n → ∀ q, spot r ⟨a, p⟩ ≤ spot r ⟨B.root, q⟩ → Extends ⟨HonestBlocks r, D, ∅⟩ ⟨a, p⟩ ⟨B.root, q⟩ from key _ D hD rfl q hle
+  suffices key : ∀ n, ∀ B ∈ (Reads.atCut r v i).node.fg.tree, B.slot = n → ∀ q, spot r ⟨a, p⟩ ≤ spot r ⟨B.root, q⟩ → Extends Ψ ⟨a, p⟩ ⟨B.root, q⟩ from key _ D hD rfl q hle
   intro n
   induction n using Nat.strong_induction_on with
   | _ n ih =>
   rintro B hB rfl q hle
   -- from the block to a side of its payload
-  have split : ∀ q, Extends ⟨HonestBlocks r, D, ∅⟩ ⟨B.root, .pending⟩ ⟨B.root, q⟩ := fun q => by
+  have split : ∀ q, Extends Ψ ⟨B.root, .pending⟩ ⟨B.root, q⟩ := fun q => by
     by_cases hq : q = .pending
     · rw [hq]
-    · exact .single ⟨B, h.honest hB, rfl, .inl ⟨rfl, rfl, hq⟩⟩
+    · exact .single ⟨B, hΨ hB, rfl, .inl ⟨rfl, rfl, hq⟩⟩
   rcases hle with ⟨e, hp⟩ | ⟨hlt, hp⟩
   · obtain rfl : a = B.root := congrArg Slots.Name.root e
     by_cases hp0 : p = .pending
@@ -70,7 +69,7 @@ theorem ancestry (hc : Clean r) {v : V} {i : Nat} (hi : HonestCut r v i) {x y : 
     · refine ⟨.full, ?_, nofun, hPB.2.2, hs, e⟩
       rw [onPayload_iff hc (h.is hB), e]
       exact iff_of_true rfl rfl
-  refine ((ih P.slot hs P hP rfl s ?_).tail ⟨P, h.honest hP, rfl, .inr ⟨rfl, B, h.honest hB, rfl, hb⟩⟩).trans (split q)
+  refine ((ih P.slot hs P hP rfl s ?_).tail ⟨P, hΨ hP, rfl, .inr ⟨rfl, B, hΨ hB, rfl, hb⟩⟩).trans (split q)
   have hp : payload p = .open ∨ ∃ d, (⟨a⟩ : Name r) ⋖ d ∧ d ≤ ⟨B.root⟩ ∧ (onPayload d ↔ payload p = .paid) := hp
   have hle : (⟨a⟩ : Name r) ≤ ⟨P.root⟩ := (h.isStore.below_iff (sound hc) hP).2 ⟨A, hA, eA, hAP⟩
   rcases hle.eq_or_lt with e | hlt'
@@ -88,6 +87,11 @@ theorem ancestry (hc : Clean r) {v : V} {i : Nat} (hi : HonestCut r v i) {x y : 
     rcases h4.eq_or_lt with h5 | h5
     · exact h5.ge
     · exact absurd (h2.eq_or_lt.resolve_right (hcov.2 h5) ▸ hcov.1) (h1.2 hlt')
+
+/-- Ancestry among the blocks that honest nodes held. -/
+theorem ancestry (hc : Clean r) {v : V} {i : Nat} (hi : HonestCut r v i) {x y : Node} (hy : ∃ B ∈ (Reads.atCut r v i).node.fg.tree, B.root = y.root) (hle : spot r x ≤ spot r y) : RunExtends r x y :=
+  let ⟨D, hD, _⟩ := hy
+  ⟨D, (good_honest hc hi).honest hD, ancestry_in hc hi (Ψ := ⟨HonestBlocks r, D, ∅⟩) (good_honest hc hi).honest hy hle⟩
 
 /-- **A higher place gives a longer ledger**, also at another node. -/
 theorem read_mono (hc : Clean r) {u v : V} {i j : Nat} (hu : HonestCut r u i) (hv : HonestCut r v j) (h : shown r u i ≤ shown r v j) : (reads r.2).read Output.confirmed u i <+: (reads r.2).read Output.confirmed v j :=

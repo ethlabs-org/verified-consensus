@@ -4,7 +4,8 @@
 with optimistic confirmation (`Combined/TodayEpbsQuick`). This is proved, and so is which situations give the level good
 slots (`Slots/EpbsGoodObligations`), and what users see (`Slots/EpbsShownObligations`). **From this follow the certified
 guarantees for the available and the stable output**, with our numbers: in the sleepy and the outage situation
-(`engineSleepyCorrect` in `Slots/EpbsCorrect`), and in the healthy one (`Slots/EpbsHealthyProof`).
+(`engineSleepyCorrect` in `Slots/EpbsCorrect`), and in the healthy one (`Slots/EpbsHealthyProof`). What the certified
+statement says of the final ledger on every run holds too (`engineAlways` in `Slots/EpbsAlwaysProof`).
 
 The certified statement is `EpbsCorrect` in `ConsensusLean/Instances/EpbsGoldilocks/Statements/Correct`, with its regimes
 in `ConsensusLean/Spec/Correct`. This note changes nothing there.
@@ -22,7 +23,8 @@ in `ConsensusLean/Spec/Correct`. This note changes nothing there.
 | the ledger read by users, `out .confirmed` | `shown`, a block and what is decided about its payload; a higher place gives a longer ledger (`LedgerRead`) | proved |
 | `sleepySafe`, `sleepyLive`, `persists` | `EngineSleepyCorrect` | proved |
 | `healthyLive`, `healedSafe` | `EngineHealthyLive`, `EngineHealedSafe` in `Slots/EpbsHealthy`, for the available and the stable output | proved |
-| `AlwaysRun` | none | not part of this piece |
+| `nested`, `finalMonotone`, `finalAccountable` of `AlwaysRun` | `EngineAlways` in `Slots/EpbsAlways`, for every clean run | proved |
+| `noRepeats`, `noneInvented`, `nonFraming` of `AlwaysRun` | none: they are about messages and keys, of which the levels say nothing | not covered |
 
 ## Which premise gives what
 
@@ -61,6 +63,20 @@ renewed in time (`engineRenews`, `engineRecovers` in `Slots/EpbsRunRecoveryProof
 every moment (`OutputRecovers` in `Combined/TodayEpbsOutput`, proved in `Check/EpbsOutput`). The engine is such
 a run at moments (`asksRead` in `Slots/EpbsAsksRead`). So the certified guarantees hold from the certified heal
 point on (`Slots/EpbsHealthyProof`). The growth of the final ledger is not proved yet.
+
+## The final ledger
+
+**Finality is about blocks, not payloads.** A node finalizes a block with its payload still open, and the final ledger ends
+with what the block itself contains. A higher finalized block, at any node, gives a longer final ledger, and so does what
+a node shows above it (`finalRead` in `Slots/EpbsAlwaysProof`). With this the three guarantees follow from the levels:
+
+- **Nested:** what a node shows extends its finalized block.
+- **Monotone:** the finalized block of a node only climbs.
+- **Accountable:** two finalized blocks that are not on one chain convict a third of the validators
+  (`Finality.accountable_on`). The chains that the two readers have are evidence enough.
+
+They hold whatever the network does (`engineAlways`). The certified ones hold also with a forged signature, `nested` and
+`finalMonotone` even with a hash collision. `Clean` leaves such runs out.
 
 ## What users see, and where ePBS differs from Goldilocks
 

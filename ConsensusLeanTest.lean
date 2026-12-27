@@ -392,6 +392,8 @@ public import ConsensusLeanTest.Layers.ShortLocks.Rule
 public import ConsensusLeanTest.Layers.Simplex.Level
 public import ConsensusLeanTest.Layers.Simplex.Proof
 public import ConsensusLeanTest.Layers.Slots.EpbsAdds
+public import ConsensusLeanTest.Layers.Slots.EpbsAlways
+public import ConsensusLeanTest.Layers.Slots.EpbsAlwaysProof
 public import ConsensusLeanTest.Layers.Slots.EpbsAsks
 public import ConsensusLeanTest.Layers.Slots.EpbsAsksRead
 public import ConsensusLeanTest.Layers.Slots.EpbsBallots

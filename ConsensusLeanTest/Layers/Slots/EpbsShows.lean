@@ -65,17 +65,19 @@ theorem shownRead [Ordered r] : ShownRead r := by
   rw [e2, ← h1, spot_node]
   exact h2
 
+/-- It extends the root of the node. -/
+theorem root_shown [Ordered r] (hc : Clean r) {v : V} {i : Nat} (hi : i ≤ r.2.events.length) (hh : r.2.point.HonestAt v (r.2.cutTime i)) : (display r).root v i ≤ shown r v i := by
+  refine (shownRead hc v i hi hh).2 ⟨?_, ((good_now hc hi hh).sees hc).root_le (head_in hc hi hh)⟩
+  unfold Chain.Display.kept orRoot
+  split
+  · rename_i h; exact h.2
+  · exact le_rfl
+
 /-- It is one of the blocks of the node. -/
 theorem shown_has [Ordered r] (hc : Clean r) {v : V} {i : Nat} (hi : i ≤ r.2.events.length) (hh : r.2.point.HonestAt v (r.2.cutTime i)) : shown r v i ∈ (display r).has v i := by
   have S := (good_now hc hi hh).sees hc
   have h := head_in hc hi hh
-  have h1 := shownRead hc v i hi hh
-  have h2 : (display r).root v i ≤ (display r).kept v i := by
-    unfold Chain.Display.kept orRoot
-    split
-    · rename_i h3; exact h3.2
-    · exact le_rfl
-  obtain ⟨C, hC, e⟩ := S.down h h1.1.2 (block_le (h1.2 ⟨h2, S.root_le h⟩))
+  obtain ⟨C, hC, e⟩ := S.down h (shownRead hc v i hi hh).1.2 (block_le (root_shown hc hi hh))
   exact ⟨C, hC.1, e⟩
 
 /-- **What users see** is safe and has all that was confirmed, from a good start. -/
