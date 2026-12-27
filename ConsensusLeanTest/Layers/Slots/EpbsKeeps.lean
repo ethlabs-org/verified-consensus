@@ -241,6 +241,11 @@ theorem keeps (hv : (epbsSystem ep V).Valid r) {s : Nat} {v : V} : ∀ d', d' �
           rw [evtTime_of_getElem he]
           exact ((lt_cut hv he).1 hk).elim le_of_lt fun h => h.1.le
         exact ⟨fun x => h.1.1 x, fun x => h.2.1 x⟩
+
+/-- The same in the words of the run (`Chain.Run.Follows.keeps`). -/
+theorem seen_keeps (hv : (epbsSystem ep V).Valid r) {s d' : Nat} (h6 : d' ≤ 6) {v : V} (hu : v ∈ (run r c W η).up s d') {d : Nat} (hd : d ≤ d') : (run r c W η).seen v s d ⊆ (run r c W η).seen v s d' ∧ (mail r).votes v s d ⊆ (mail r).votes v s d' :=
+  have h := keeps c W η hv d' h6 hu d hd
+  ⟨fun _ ⟨y, t, hy, h'⟩ => ⟨y, t, h.1 hy, h'⟩, fun _ ⟨y, t, hy, h'⟩ => ⟨y, t, h.2 hy, h'⟩⟩
 end Up
 
 end Consensus.Layers.Slots.EpbsRun

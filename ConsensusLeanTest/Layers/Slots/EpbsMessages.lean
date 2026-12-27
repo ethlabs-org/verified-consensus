@@ -68,6 +68,16 @@ theorem seen_genuine [Ordered r] (hc : Clean r) (hW : 4 * r.1.ΔAC ≤ W) (hη :
   have h := held_genuine hc c W η hW hη (i := k + 1) hk (le_of_eq_of_le hkt ht.le) (.inl ⟨y, t, rfl, hy⟩) hs
   exact ⟨h.1, fun hx => congrArg (target r s) (h.2 hx).1.symm⟩
 
+/-- Voters and others are members of the committee (`Quick.Rule.members`). -/
+theorem in_committee [Ordered r] (s : Nat) : (run r c W η).voters s ∪ (run r c W η).others s ⊆ committee r c W η s := by
+  rintro x (hx | hx)
+  · exact (World.voter_spec hx).1
+  · have hx : x ∈ World.others _ s := hx
+    unfold World.others at hx
+    split_ifs at hx
+    · exact (Finset.mem_inter.1 hx).2
+    · exact (Finset.mem_inter.1 (Finset.mem_sdiff.1 hx).1).2
+
 /-- **Who votes in a slot was awake from the start of the one before until it voted** (`Chain.Run.Follows.joined`). -/
 theorem voter_up [Ordered r] (hc : Clean r) (hW : 4 * r.1.ΔAC ≤ W) (s : Nat) : (run r c W η).voters (s + 1) ⊆ (run r c W η).up s 5 := by
   intro x hx

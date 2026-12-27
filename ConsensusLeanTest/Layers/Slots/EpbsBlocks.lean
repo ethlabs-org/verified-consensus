@@ -285,8 +285,8 @@ theorem climbs (hc : Clean r) (ho : (honest r).Nonempty) (v : V) {T T' : Nat} (h
   obtain ⟨_, h2⟩ := good_any hc ho v T'
   exact (later hc.exec v h).root_le h2.honest (Goldilocks.Store.cache_invariants _ _ _ _ h2.fine.reach).1 (Goldilocks.Store.cache_invariants _ _ _ _ h1.fine.reach).1
 
-/-- **A proposal is a new block on its parent**, and comes with this block. -/
-theorem onParent (hc : Clean r) (ho : (honest r).Nonempty) (s : Nat) (v : V) : ∀ Q ∈ (run r c W η).received s v, Q.parent < Q.block ∧ Q.block ∈ (run r c W η).has v (4 * s + 1) := by
+/-- **A proposal is a new block directly on its parent** (also `Quick.Rule.direct`), and comes with this block. -/
+theorem onParent (hc : Clean r) (ho : (honest r).Nonempty) (s : Nat) (v : V) : ∀ Q ∈ (run r c W η).received s v, Q.parent ⋖ Q.block ∧ Q.block ∈ (run r c W η).has v (4 * s + 1) := by
   intro Q hQ
   obtain ⟨A, hA, hs, rfl⟩ := mem_offers hQ.1
   obtain ⟨_, h⟩ := good_any hc ho v (4 * s + 1)
@@ -299,9 +299,20 @@ theorem onParent (hc : Clean r) (ho : (honest r).Nonempty) (s : Nat) (v : V) : �
   have hcov : Reading.parent (⟨A.root⟩ : Name r) ⋖ ⟨A.root⟩ := ⟨hlt, fun a h1 h2 => (Reading.parent_next (sound hc) h1.le h2.le).elim (fun e => h1.ne e.symm) h2.ne⟩
   rw [Reading.parent_eq (sound hc) hA'] at hlt hcov
   rw [proposal_eq hc hA']
-  refine ⟨lt_of_le_of_ne (.inr ⟨hlt, .inr ⟨_, hcov, le_rfl, ?_⟩⟩) fun e => hlt.ne (congrArg Place.block e), A, hA.1, rfl, nofun⟩
-  rw [onPayload_iff hc (h.is hA.1)]
-  split <;> simp_all
+  let q : Payload := if A.acPayload.parentPayload.isSome then .paid else .missed
+  have hq : q ≠ .open := by dsimp only [q]; split <;> decide
+  have hle : (⟨⟨A.parent.getD ep.genesisRoot⟩, q⟩ : Spot r) ≤ ⟨⟨A.root⟩, .open⟩ := .inr ⟨hlt, .inr ⟨_, hcov, le_rfl, by
+    rw [onPayload_iff hc (h.is hA.1)]
+    dsimp only [q]
+    split <;> simp_all⟩⟩
+  refine ⟨⟨lt_of_le_of_ne hle fun e => hlt.ne (congrArg Place.block e), fun X h1 h2 => ?_⟩, A, hA.1, rfl, nofun⟩
+  -- a place in between is one of the parent, or of the block
+  rcases (TodayEpbs.block_le h1.le).eq_or_lt with e | e
+  · exact ((TodayEpbs.same_block h1.le e).elim hq fun e => h1.ne e)
+  · have e' := (TodayEpbs.block_le h2.le).eq_or_lt.resolve_right (hcov.2 e)
+    rcases TodayEpbs.same_block h2.le e' with h3 | h3
+    · exact h2.ne (Place.ext e' h3)
+    · exact h2.ne h3
 
 end Order
 
