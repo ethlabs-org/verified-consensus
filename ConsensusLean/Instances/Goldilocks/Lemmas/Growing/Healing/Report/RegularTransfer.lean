@@ -165,7 +165,7 @@ theorem regular_later_heads_at
     (hf : CertsAgree tr H b)
     (hcatch : Healing.Growing.CatchRun tr H g (2 * sp.Δ))
     (hnr : Healing.Growing.NoRestartAfter tr H (gbar g))
-    (hwarm : s₀ + sp.k ≤ s) (hpos : 0 < s) (hs₀ : s₀ ≤ s - 1)
+    (hwarm : s₀ + sp.k ≤ s) (hs₀ : s₀ ≤ s - 1)
     (hm : gbar g + 4 * sp.Δ ≤ sp.ts s₀) (hsN : s + 2 ≤ N)
     (hmb : sp.ts N + sp.Δ ≤ b)
     {x : Fin sp.n} {c : Nat} (hx : x ∈ H (tr.time c))
@@ -216,46 +216,26 @@ theorem regular_later_heads_at
   obtain ⟨z, q, hz, -, e, ⟨ell, hc⟩, -, hes, Q, hQU, hQr, hCQ⟩ :=
     Healing.Growing.KernelProof.result_honest_supporter_before_at hrun hnc hsvc hawake hcatch hnr
       (by linarith) hx hres (hcs.trans_le (h6.trans hmb)) hK
-  have hDQ := hDC.trans hCQ
   obtain ⟨hqt, htq⟩ := Compose.Growing.cast_time_at hrun hnc hz hc
   rw [hes] at hqt htq
   have hqhi : tr.time q ≤ sp.ts N + sp.Δ := by linarith
-  have hm₁ : gbar g + 4 * sp.Δ ≤ sp.ts (s - 1 : Nat) := by linarith
-  obtain ⟨Hd, hHd, hHdr, hclass⟩ := vote_head_classification_of_service_at hframe
-    hrun hnc hsvc hawake hf hcatch hnr hz hc hqhi (hqhi.trans hmb)
-    (hes ▸ hwarm) (hes ▸ hpos) (hes ▸ hs₀) (hes ▸ hm₁)
-    (by
-      rw [hes]; simp only [AC.freeze]
-      rw [show (s : Int) - 1 = ((s - 1 : Nat) : Int) by omega]
-      linarith) hK
-  obtain ⟨-, hsub⟩ := Compose.Growing.frameIn_at hrun hnc hz hc.1
-  obtain rfl : Hd = Q := (Compose.Growing.honestBlocksAt_coherent hrun hnc).1 (hsub hHd) hQU
-    (hHdr.trans hQr.symm)
-  rcases hclass with hv | ⟨hA, l, hl, hls, a, hai, D', CV', hza, hop, -, -, -, hQD⟩
-  · -- a viable head is a witness of the window
-    have hwindow := hframe.mono hts₀ le_rfl
-    have hQ := hHd
-    rw [Compose.Growing.frame_of_projAC_at hrun hz hc.1, Node.frame_eq, Store.toFrame_tree] at hQ
-    have hwit := Healing.Growing.early_witness_viable hrun hwindow hz hqt hqhi hc.1 hv.2
-    have hw := Healing.windowWitness_of_frameWindow hrun hnc hwindow hf hmb hz hQ.1 hwit
-    have hfin (y : Fin sp.n) (i : Nat) (hy : y ∈ H (tr.time i))
-        (hlo : sp.ts s ≤ tr.time i) (hhi : tr.time i ≤ sp.ts N + sp.Δ) :=
-      hwindow.finalized_below_descendant_at hrun hnc hy hz hz
-        hf (hhi.trans hmb) (hqhi.trans hmb) hlo hhi hQ.1 hwit hQ.1 .refl
-    have hbase := Healing.Growing.next_votes_of_windowWitness_at hrun hnc hsvc hawake
-      hcatch hgs (by linarith [hstep s]) hz (by linarith) hc.1 hHd
-      (hw.mono le_rfl h6) (fun y i hy hlo hhi => hfin y i hy hlo (hhi.trans h6)) hDQ htransfer
-    exact Shadow.PU.Growing.later_heads_of_windowWitness_at hrun hnc hsvc hawake
-      hcatch hnr hgs hmb hz (by linarith) hc.1 hHd hw hfin hDQ hbase hK
-  · -- the anchor is below the voter's own optimistic lock of slot `s`
-    intro r hrlo hrN
-    obtain ⟨hvotes, hheads⟩ := Shadow.PU.Growing.optimistic_supporter_later_heads_at hframe hrun hnc
-      hsvc hawake hf hcatch hnr hgs hs₀s (by omega) hmb
-      hz hza hc hes hA (hes ▸ hop) (hQD.mono hsub) hK r hrlo hrN
-    refine ⟨fun y i ev hy hv hesv => ?_, fun _ y i ell' hy hc' hcall hti d pay hd =>
-      hDQ.trans (hheads y i ell' hy hc' hcall hti d pay hd)⟩
-    obtain ⟨W, hW, hWr, hQW⟩ := hvotes y i ev hy hv hesv
-    exact ⟨W, hW, hWr, hDQ.trans hQW⟩
+  -- a viable head above that vote is a witness of the window
+  obtain ⟨W, hW, hvW, hDW⟩ := Healing.Growing.vote_viable_witness_at hrun hnc hf hz
+    (hqhi.trans hmb) hc ⟨Q, hQU, hQr, hDC.trans hCQ⟩
+  have hwindow := hframe.mono hts₀ le_rfl
+  have hQ := hW
+  rw [Compose.Growing.frame_of_projAC_at hrun hz hc.1, Node.frame_eq, Store.toFrame_tree] at hQ
+  have hwit := Healing.Growing.early_witness_viable hrun hwindow hz hqt hqhi hc.1 hvW
+  have hw := Healing.windowWitness_of_frameWindow hrun hnc hwindow hf hmb hz hQ.1 hwit
+  have hfin (y : Fin sp.n) (i : Nat) (hy : y ∈ H (tr.time i))
+      (hlo : sp.ts s ≤ tr.time i) (hhi : tr.time i ≤ sp.ts N + sp.Δ) :=
+    hwindow.finalized_below_descendant_at hrun hnc hy hz hz
+      hf (hhi.trans hmb) (hqhi.trans hmb) hlo hhi hQ.1 hwit hQ.1 .refl
+  have hbase := Healing.Growing.next_votes_of_windowWitness_at hrun hnc hsvc hawake
+    hcatch hgs (by linarith [hstep s]) hz (by linarith) hc.1 hW
+    (hw.mono le_rfl h6) (fun y i hy hlo hhi => hfin y i hy hlo (hhi.trans h6)) hDW htransfer
+  exact Shadow.PU.Growing.later_heads_of_windowWitness_at hrun hnc hsvc hawake
+    hcatch hnr hgs hmb hz (by linarith) hc.1 hW hw hfin hDW hbase hK
 
 end Consensus.Goldilocks.Healing.PU
 

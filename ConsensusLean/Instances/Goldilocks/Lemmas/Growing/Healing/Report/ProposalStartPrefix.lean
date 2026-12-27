@@ -23,7 +23,7 @@ variable {sp : ACParams}
   {proposer : Nat → Fin sp.n} {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)}
   {H : Time → Set (Fin sp.n)} {tr : GoldilocksTrace sp} {hold : Time}
 
-/-- A warm live lock is below the root, followed by votes, or from a current optimistic write. -/
+/-- A warm live lock is followed by votes, or from a current optimistic write. -/
 private theorem proposal_lock_prefix_cases_window_at
     {g b : Time} {s₀ s M : Nat} {isTop : Prop}
     {J X B : AC.Blk sp.n (List (FG.Att sp.n))}
@@ -41,12 +41,10 @@ private theorem proposal_lock_prefix_cases_window_at
     {ell : ACLabel (goldilocksNode sp)} (hc : tr.projAC.CallAt z i ell)
     (hti : tr.time i = sp.ts (s + 1 : Nat))
     {l : AC.Lock} (hl : l ∈ AC.liveLocks sp (tr.projAC.state z i).locks ell.frame (tr.time i))
-    (hwarm : s₀ + sp.k ≤ l.slot) (hpos : 0 < l.slot)
-    (hpred : s₀ ≤ l.slot - 1) (hold : l.slot < s + 1)
+    (hwarm : s₀ + sp.k ≤ l.slot) (hpred : s₀ ≤ l.slot - 1) (hold : l.slot < s + 1)
     (hB : B ∈ ell.frame.tree) (hBr : B.root = l.block) (hXB : ell.frame.Anc X B)
     (hK : CommitteeHalfUpTo tr H K g b) :
-    Anc (tr.HonestBlocksAt H) X ell.frame.F ∨
-      (∀ y j e, y ∈ H (tr.time j) → AC.VoteAt tr.projAC y j e → e.msg.slot = s →
+    (∀ y j e, y ∈ H (tr.time j) → AC.VoteAt tr.projAC y j e → e.msg.slot = s →
         AC.VoteExtends (tr.HonestBlocksAt H) e.msg X) ∨
       ∃ a < i, ∃ D CV, z ∈ H (tr.time a) ∧ AC.OptimisticLockAt tr.projAC z a s D CV ∧
         Anc (tr.HonestBlocksAt H) X D := by
@@ -67,26 +65,19 @@ private theorem proposal_lock_prefix_cases_window_at
       Compose.ts_add_two_le (sp := sp) (by linarith [hrun.time_mono hai.le])
     intro y j e hy hv hs
     obtain ⟨R, hR, hRr, hDR⟩ := (Healing.PU.regular_later_heads_at hframe hrun hnc hsvc hawake hf
-      hcatch hnr hwarm hpos hpred hm hgap hmb hza ho hK s (by omega) (by omega)).1 y j e hy hv hs
+      hcatch hnr hwarm hpred hm hgap hmb hza ho hK s (by omega) (by omega)).1 y j e hy hv hs
     exact ⟨R, hR, hRr, (hXA.trans hAD).trans hDR⟩
   rcases ho with hfast | hslow | ⟨CV, hop⟩
-  · exact Or.inr (Or.inl (hregular (Or.inl hfast)))
-  · exact Or.inr (Or.inl (hregular (Or.inr hslow)))
+  · exact Or.inl (hregular (Or.inl hfast))
+  · exact Or.inl (hregular (Or.inr hslow))
   by_cases hs : l.slot = s
-  · exact Or.inr (Or.inr ⟨a, hai, D, CV, hza, hs ▸ hop, hXA.trans hAD⟩)
+  · exact Or.inr ⟨a, hai, D, CV, hza, hs ▸ hop, hXA.trans hAD⟩
   have hts : sp.ts s₀ ≤ sp.ts l.slot := (AC.ts_le_iff sp).2 (by omega)
-  obtain ⟨hlo, hhi⟩ := Compose.Growing.optimistic_time_at hrun hop
-  rcases Frame.ancestorCandidate_iff.mp
-    (Frame.isViableAncestor_iff.mp (AC.viableAncestor_spec hW hD)).2.1 with hbelow | hAv
-  · exact Or.inl (KernelProof.unlocked_image_below_write_root_at hrun hnc hz hai.le ha hc
-      hXB hBA hbelow)
-  obtain ⟨Q, hQ, hvQ, hAQ⟩ := Frame.viableTree_witness hAv
-  refine Or.inr (Or.inl fun y j e hy hv hes => ?_)
-  obtain ⟨R, hR, hRr, hAR⟩ :=
-    (Consensus.Goldilocks.Shadow.PU.Growing.optimistic_later_heads_of_early_witness_at
-      hrun hnc hsvc hawake hf hcatch hnr (by linarith) hmb (hframe.mono hts le_rfl) hza hop hAD hza
-      hlo hhi ha hQ hvQ (Anc.mono hWU hAQ) hK s (by omega) (by omega)).1 y j e hy hv hes
-  exact ⟨R, hR, hRr, hXA.trans hAR⟩
+  refine Or.inl fun y j e hy hv hes => ?_
+  obtain ⟨R, hR, hRr, hDR⟩ := (Consensus.Goldilocks.Shadow.PU.Growing.optimistic_later_heads_at
+    hrun hnc hsvc hawake hf hcatch hnr (by linarith) hmb (hframe.mono hts le_rfl) hza hop
+    hK s (by omega) (by omega)).1 y j e hy hv hes
+  exact ⟨R, hR, hRr, (hXA.trans hAD).trans hDR⟩
 
 /-- Primed finality and the actual proposal's live lock put its start below the cast head. -/
 theorem proposal_start_prefix_at {s₀ s M : Nat}
@@ -154,9 +145,8 @@ theorem proposal_start_prefix_at {s₀ s M : Nat}
     rw [Compose.Growing.projAC_upTo_state hrun le_rfl] at hwf
     exact AC.proposal_slot (tr := tr.projAC) hti ▸ hwf.slot_le_of_live hl
   rcases proposal_lock_prefix_cases_window_at hframe hrun hnc hsvc hawake hf hcatch
-    hnr hm hmb hz' hcp hti hl (by omega) (by omega) (by omega) hold hB hBr hSB
-    hK with hbelow | hheads | ⟨a, _, D, CV, hza, hop, hSD⟩
-  · exact hroot hbelow
+    hnr hm hmb hz' hcp hti hl (by omega) (by omega) hold hB hBr hSB
+    hK with hheads | ⟨a, _, D, CV, hza, hop, hSD⟩
   · exact Core.honest_prefix_of_finality_before_at hrun hnc hsvc hawake hcatch hnr
       (hm.trans hts) hmb hheads hy hc hes hSv haS hK
   · exact KernelProof.optimistic_prefix_before_at hrun hnc hsvc hawake hcatch (by linarith)

@@ -532,7 +532,7 @@ theorem toFG_candidate_pre_within_primed_at' {K : AC.CommitteeDict sp.n}
         (by linarith) hs
     · obtain ⟨W, hW, hWr, hDW⟩ := (Healing.PU.regular_later_heads_at
         (hframe.mono le_rfl hmhi) hrun hnc hsvc hawake hf hcatch hnr
-        (by omega) (by omega) (by omega) hm hum (hmhi.trans hhib) hy₀ (Or.inl ⟨CV₀, hfu₀⟩) hK
+        (by omega) (by omega) hm hum (hmhi.trans hhib) hy₀ (Or.inl ⟨CV₀, hfu₀⟩) hK
         m (by omega) le_rfl).1 x k e hx hv hs
       exact ⟨W, hW, hWr, hPD₀.trans hDW⟩
   -- the lock of the last completed renewal is still a candidate

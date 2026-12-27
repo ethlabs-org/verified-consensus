@@ -121,19 +121,12 @@ private theorem older_lock_prefix_transfer_primed (holder : l.slot < p) :
       rcases horigin with ⟨_, _, _, hu, _⟩ | ⟨_, _, hu, _⟩ <;> exact hu.2.2.1
     have hgap : l.slot + 2 ≤ p := Compose.ts_add_two_le ((ht.symm.trans_le hat).trans hhigh)
     exact hCD.trans (((Healing.PU.regular_later_heads_at hframe hrun hnc hsvc hawake hf hcatch hnr
-      (by omega) (by omega) (by omega) hm hgap hpb hya horigin hK p (by omega) le_rfl).2 hgap
+      (by omega) (by omega) hm hgap hpb hya horigin hK p (by omega) le_rfl).2 hgap
       _ ip ellp hzip hcp hcallp hip d pay hpay).trans hHP)
   have hts : sp.ts s₀ ≤ sp.ts l.slot := (AC.ts_le_iff sp).2 (by omega)
-  obtain ⟨hlow, hearly⟩ := Compose.Growing.optimistic_time_at hrun hop
-  rcases Frame.ancestorCandidate_iff.mp
-    (Frame.isViableAncestor_iff.mp (AC.viableAncestor_spec hΦw hD)).2.1 with hbelow | hAv
-  · exact (unlocked_image_below_write_root_at hrun hnc hy hai.le ha hc.1 hCB hMA hbelow).trans
-      ((Frame.mem_viableTree_iff.mp hdomP).2.1.mono hsub)
-  · obtain ⟨Q, hQ, hvQ, hAQ⟩ := Frame.viableTree_witness hAv
-    exact (hCA.trans ((Shadow.PU.Growing.optimistic_later_heads_of_early_witness_at hrun hnc hsvc
-      hawake hf hcatch hnr (hm₀.trans hts) hpb (hframe.mono hts le_rfl) hya hop
-      ((AC.viableAncestor_anc hΦw hD).2.mono hsubw) hya hlow hearly ha hQ hvQ (hAQ.mono hsubw) hK p
-      (by omega) le_rfl).2 _ ip ellp hzip hcp hcallp hip d pay hpay)).trans hHP
+  exact hCD.trans (((Shadow.PU.Growing.optimistic_later_heads_at hrun hnc hsvc hawake hf hcatch hnr
+    (hm₀.trans hts) hpb (hframe.mono hts le_rfl) hya hop hK p (by omega) le_rfl).2 _ ip ellp hzip
+    hcp hcallp hip d pay hpay).trans hHP)
 
 /-- The stock passage conclusion over the shadow run and primed window. -/
 theorem current_lock_passage_of_regular_base_primed_at' :

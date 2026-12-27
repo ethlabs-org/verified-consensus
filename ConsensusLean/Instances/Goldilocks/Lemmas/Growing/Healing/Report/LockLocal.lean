@@ -16,7 +16,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Lift
 
 public section
 
-/-! # Local frame-root order before a lock reader's compromise
+/-! # The write of a live lock before its reader's compromise
 
 Only the receiving node's execution prefix is retained. Ancestry conclusions are
 lifted into the historical block universe, without retaining historical writers.
@@ -68,24 +68,6 @@ theorem live_lock_selection_origin_at
   · simpa only [RunTrace.upTo_projAC, AC.FastUpdateAt, AC.UpdateAt,
       AC.SlowLockAt, AC.OptimisticLockAt, AC.OptimisticPoint, hcall, hsa,
       Trace.upTo_time] using ho
-
-/-- A historical write below its frame root stays below the later local frame root. -/
-theorem unlocked_image_below_write_root_at
-    (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
-    (hnc : Compose.NoCollRun dg tr) {y : Fin sp.n} {a i : Nat}
-    (hy : y ∈ H (tr.time i)) (hai : a ≤ i)
-    {ellw ell : ACLabel (goldilocksNode sp)}
-    (hcw : tr.projAC.CallAt y a ellw) (hc : tr.projAC.CallAt y i ell)
-    {L B A : AC.Blk sp.n (List (FG.Att sp.n))}
-    (hLB : ell.frame.Anc L B) (hBA : Anc (tr.HonestBlocksAt H) B A)
-    (hroot : ellw.frame.Anc A ellw.frame.F) :
-    Anc (tr.HonestBlocksAt H) L ell.frame.F := by
-  have hy' := hrun.antitone (hrun.time_mono hai) hy
-  have hbound := (hLB.mono (Compose.Growing.frameIn_at hrun hnc hy hc).2).trans
-    (hBA.trans (hroot.mono (Compose.Growing.frameIn_at hrun hnc hy' hcw).2))
-  rw [Compose.Growing.frame_of_projAC_at hrun hy' hcw, Node.frame_eq, Store.toFrame_F] at hbound
-  rw [Compose.Growing.frame_of_projAC_at hrun hy hc, Node.frame_eq, Store.toFrame_F]
-  exact hbound.trans (Consensus.Goldilocks.Growing.LocalRun.finalized_mono hrun.toLocalRun hy hai)
 
 end Consensus.Goldilocks.Healing.Growing.KernelProof
 

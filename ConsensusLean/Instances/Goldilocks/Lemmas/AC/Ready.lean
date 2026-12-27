@@ -25,30 +25,6 @@ theorem readPoint_blockStamp_eq
   rw [post_of_castAt hr hy hc, AC.optimistic_blockStamp,
     AC.admitVote_blockStamp]
 
-/-- A block already held in an earlier frame has an early read-point stamp. The
-stamp cases include restart stamping; unique acceptance forbids a later overwrite. From starts up
-to the vote permission. -/
-theorem readPoint_blockStamp_lt_of_earlier_frame {ini}
-    (hr : ACLocalRun (goldilocksAC sp FGP) H U tr ini)
-    (hini : ∀ y, VoteStart sp.genesisRoot (ini y)) {y : Fin sp.n} (hy : y ∈ H)
-    {a i : Nat} {ell₀ ell : ACLabel (goldilocksAC sp FGP)}
-    (ha : tr.CallAt y a ell₀) {e : Em sp FGP} (hc : CastAt tr y i ell e)
-    {Q : Blk sp.n FGP} (hQa : Q ∈ ell₀.frame.tree) (hQi : Q ∈ ell.frame.tree)
-    (hat : tr.time a < freeze sp e.msg.slot)
-    (hrs : ∀ r ≤ i, tr.RestartAt y r → tr.time r < freeze sp e.msg.slot) :
-    e.readPoint.blockStamp Q.root < ETime.of (freeze sp e.msg.slot) := by
-  rw [readPoint_blockStamp_eq hr hy hc]
-  rcases stamp_cases sp hr hini hy i ell hc.1 Q hQi with
-    h | ⟨k, -, hk, h⟩ | ⟨r, hri, hrst, h⟩
-  · rw [h]; exact WithBot.bot_lt_coe _
-  · have hka : k ≤ a := by
-      by_contra hn
-      exact (accept_new sp hr hy hk).2 a (by omega) ell₀ ha hQa
-    rw [h]
-    exact WithBot.coe_lt_coe.mpr (WithTop.coe_lt_coe.mpr ((hr.time_mono hka).trans_lt hat))
-  · rw [h]
-    exact WithBot.coe_lt_coe.mpr (WithTop.coe_lt_coe.mpr (hrs r hri hrst))
-
 /-- An honest early vote names a block of its current slot. -/
 theorem cast_proposal
     {ini} (hr : ACLocalRun (goldilocksAC sp FGP) H U tr ini) {y : Fin sp.n}

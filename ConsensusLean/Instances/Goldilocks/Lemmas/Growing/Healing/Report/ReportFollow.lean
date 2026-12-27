@@ -113,7 +113,7 @@ theorem toFG_later_proposal_head_after_at
       by_contra hn
       linarith [hts (show r ≤ j + 1 by omega), AC.ts_succ j (sp := sp), hrun.time_mono hai.le]
     exact (Healing.PU.regular_later_heads_at hframe hrun hnc hsvc hawake hf hcatch hnr
-      (by omega) (by omega) (by omega) hm (by omega) hmb hya ho hK r (by omega) hrN).2 hjr
+      (by omega) (by omega) hm (by omega) hmb hya ho hK r (by omega) hrN).2 hjr
       z c ellp hz hcp hcall hti d pay hd
   obtain ⟨a, hai, j, ellw, D, CV, hya, ha, hD, hfast, hRA⟩ | hRF |
       ⟨a, hai, j, D, hya, hslow, hij, hRD⟩ :=
@@ -130,18 +130,10 @@ theorem toFG_later_proposal_head_after_at
     have hja := hslot hj.ge
     have hjr : j < r := by
       exact_mod_cast (AC.ts_lt_iff sp).1 (hja.trans_lt ((hrun.time_mono hai.le).trans_lt ht))
-    have hat := (AC.optimisticLockAt_spec (hac.upTo (hrun.time_nonneg a)) hya
-      ((AC.upTo_optimisticLockAt hrun.time_mono).mpr ⟨le_rfl, hopt⟩) (AC.CommitteeDict.full sp.n)
-      fun _ _ _ => AC.mem_full _ _).1
     have hs₀j := hts (show s₀ ≤ j by omega)
-    refine hRA.trans ?_
-    rcases Frame.ancestorCandidate_iff.mp
-      (Frame.isViableAncestor_iff.mp (AC.viableAncestor_spec hΦ.1 hD)).2.1 with hAF | hAv
-    · exact (hAF.mono hΦ.2).trans (hfin hya ha (hs₀j.trans hja) hai.le)
-    · obtain ⟨Q, hQ, hvQ, hAQ⟩ := Frame.viableTree_witness hAv
-      exact (optimistic_later_heads_of_early_witness_at hrun hnc hsvc hawake hf hcatch hnr
-        (by linarith) hmb (hframe.mono hs₀j le_rfl) hya hopt hAD hya hja hat ha hQ hvQ
-        (hAQ.mono hΦ.2) hK r hjr hrN).2 z c ellp hz hcp hcall hti d pay hd
+    exact (hRA.trans hAD).trans ((optimistic_later_heads_at hrun hnc hsvc hawake hf hcatch hnr
+      (by linarith) hmb (hframe.mono hs₀j le_rfl) hya hopt hK r hjr hrN).2 z c ellp hz hcp hcall
+      hti d pay hd)
   all_goals
     have hPi := (Anc.slot_le hac.localRun.coherent hPR).1.trans
       (Compose.Growing.frame_slot_le_at hrun hnc hy hto.1 R (AC.toFG_mem_frame hto.2.2))

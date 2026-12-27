@@ -55,30 +55,6 @@ private theorem getHead_viableHead {Φ : Frm sp.n FGP} (hΦ : FrameOK Φ) {dom :
   exact hΦ.coherent.1 (hΦ.viableHeads_subset hW') hEc.1
     (Option.some.inj (hp.symm.trans hEc.2.2)) ▸ hW'
 
-/-- The finite viable-tree walk of `getHead` reaches a viable head in its domain if its anchor has
-a viable descendant there; otherwise it stays at the anchor. -/
-theorem getHead_viable_dichotomy {Φ : Frm sp.n FGP} (hΦ : FrameOK Φ)
-    {dom : Set (Blk sp.n FGP)} (hdom : dom ⊆ Φ.tree)
-    (hdomA : ∀ B ∈ dom, ∀ X, Φ.Anc X B → X ∈ dom)
-    (A : ACState sp.n) (t : Time) (V : View sp.n) (σ : Int)
-    (ha : getAnchor sp A Φ t ∈ Φ.tree) (hroot : Φ.Anc Φ.F (getAnchor sp A Φ t)) :
-    let hasDesc := ∃ W ∈ dom, W ∈ Φ.viableHeads ∧ Φ.Anc (getAnchor sp A Φ t) W
-    (hasDesc → getHead sp A Φ t (Φ.viableTree dom) V σ ∈ dom ∧
-      getHead sp A Φ t (Φ.viableTree dom) V σ ∈ Φ.viableHeads) ∧
-    (¬hasDesc → getHead sp A Φ t (Φ.viableTree dom) V σ = getAnchor sp A Φ t) := by
-  refine ⟨fun ⟨W, hW, hv, hAW⟩ => getHead_viableHead hΦ hdom hdomA V σ
-    (Frame.mem_viableTree_iff.mpr ⟨hdomA W hW _ hAW, hroot, W, hW, hv, hAW⟩), fun hnone => ?_⟩
-  by_contra hne
-  rw [getHead_eq_ghost] at hne
-  -- a walk that moves ends in the viable tree, below a viable head
-  have h := anc_ghost (sp := sp) (Set.subset_insert (getAnchor sp A Φ t) (Φ.viableTree dom))
-    (score := headScore sp Φ V σ) (eligible := headEligible sp Φ t V σ) Φ.tree.ncard
-    (Set.mem_insert _ _)
-  obtain ⟨-, -, W, hW, hv, hEW⟩ :=
-    Frame.mem_viableTree_iff.mp ((Anc.mem h (Ne.symm hne)).2.resolve_left hne)
-  exact hnone ⟨W, hW, hv, (Goldilocks.Anc.mono
-    (Set.insert_subset ha (Frame.viableTree_subset.trans hdom)) h).trans hEW⟩
-
 /-- **A duty head is good** (requirement 1) when its walk starts at the anchor of a state with
 the lock invariant and runs over the viable tree of a domain closed under ancestors. -/
 private theorem headOK_of {U : Set (Blk sp.n FGP)} (hU : Coherent U)
