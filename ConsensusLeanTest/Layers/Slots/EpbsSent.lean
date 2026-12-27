@@ -43,7 +43,7 @@ section Sent
 variable {ep : EpbsParams} {p : Model.Public}
 
 /-- Each vote that waits to be sent was cast in the log. -/
-private def Waits (L₀ : Local ep p) (L : Local ep p) (ℓ : List (LogEntry (Family.params L₀))) : Prop :=
+@[expose] def Waits (L₀ : Local ep p) (L : Local ep p) (ℓ : List (LogEntry (Family.params L₀))) : Prop :=
   ∀ c ∈ L.outbox, ∀ m : Message p.n, Ballot m → c.1 = .data (.ac m) → CastIn (sp := Family.params L₀) ℓ m
 
 private theorem waits_publish {L₀ L : Local ep p} {ℓ : List (LogEntry (Family.params L₀))} (h : Waits L₀ L ℓ) (o : Option (Wire.Object p.n)) (g)
@@ -111,7 +111,7 @@ private theorem act_sends {L₀ L : Local ep p} {ℓ : List (LogEntry (Family.pa
 
 variable {V : Type} [Fintype V]
 
-private theorem sent_ind {E : Env V} (ρ : Model.Run (epbsFamily ep) E) (y : V) (nd₀ : EngineNode ep E) :
+theorem sent_ind {E : Env V} (ρ : Model.Run (epbsFamily ep) E) (y : V) (nd₀ : EngineNode ep E) :
     EventInd ρ y (fun _ => True) nd₀ fun nd R ℓ cs => Waits nd₀.st nd.st ℓ ∧
       ∀ o ∈ R ++ cs, ∀ m : Message (Model.pubOf E).n, Ballot m → o.msg = .data (.ac m) → CastIn (sp := Family.params nd₀.st) ℓ m := by
   have ind : EventInd ρ y (fun _ => True) nd₀ fun nd _ ℓ _ => Waits nd₀.st nd.st ℓ := (waits_inv nd₀.st _).eventInd ((digestsOk_iff _ _).mpr fun _ _ _ => trivial)
