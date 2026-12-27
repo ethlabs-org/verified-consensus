@@ -1,9 +1,9 @@
 # Today's ePBS through the levels, next to the certified statement
 
 **A clean run of today's ePBS engine is a run of the paper level** (`engineRuns` in `Slots/EpbsEngine`), for the level
-with optimistic confirmation (`Combined/TodayEpbsQuick`). This is proved. The two ends are only stated so far, in
-`Slots/EpbsGoodObligations` and `Slots/EpbsShownObligations`: which situations give the level good slots, and what users
-see. Until they are proved, nothing here promises a certified guarantee.
+with optimistic confirmation (`Combined/TodayEpbsQuick`). This is proved, and so is one of the two ends: which situations
+give the level good slots (`Slots/EpbsGoodObligations`). The other end, what users see, is only stated so far
+(`Slots/EpbsShownObligations`). Until it is proved, nothing here promises a certified guarantee.
 
 The certified statement is `EpbsCorrect` in `ConsensusLean/Instances/EpbsGoldilocks/Statements/Correct`, with its regimes
 in `ConsensusLean/Spec/Correct`. This note changes nothing there.
@@ -13,11 +13,11 @@ in `ConsensusLean/Spec/Correct`. This note changes nothing there.
 | Certified | Here | State |
 | --- | --- | --- |
 | `StructuralValid`, no `Forgery`, no `HashCollision` | `Clean`, with one condition more: at least two members in a HEAD committee | used |
-| `Sleepy` | `EngineSleepyGood`: every slot is good, and the others are few in every slot | stated |
-| `Outage` | `EngineOutageGood`: an outage of the level, `Outcome.Outage k k m e` | stated |
-| `Healthy` | `EngineHealthyGood`: good slots from the end of the catch-up on | stated, not enough yet (below) |
-| a leader of `LedOn` | `LeaderRead`: the sole honest proposer of its slot, `Outcome.onlyLeader` | stated |
-| the regimes occur, `EpbsRegimesOccur` | `EngineOccurs`: a clean run in each situation | stated |
+| `Sleepy` | `EngineSleepyGood`: every slot is good, and the others are few in every slot | proved |
+| `Outage` | `EngineOutageGood`: an outage of the level, `Outcome.Outage k k m e` | proved |
+| `Healthy` | `EngineHealthyGood`: good slots from the end of the catch-up on | proved, not enough yet (below) |
+| a leader of `LedOn` | `LeaderRead`: the sole honest proposer of its slot, `Outcome.onlyLeader` | proved |
+| the regimes occur, `EpbsRegimesOccur` | `EngineOccurs`: a clean run in each situation | proved |
 | the ledger read by users, `out .confirmed` | `shown`, a block and what is decided about its payload; the ledger follows from it (`LedgerRead`) | stated |
 | `sleepySafe`, `sleepyLive`, `persists` | `EngineSleepyCorrect` | stated |
 | `healthyLive`, `healedSafe` | none | **missing** |

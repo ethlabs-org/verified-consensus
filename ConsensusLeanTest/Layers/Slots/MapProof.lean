@@ -637,6 +637,37 @@ theorem few_of_healthy (hb : w.back ≤ 0) {a : Time}
   obtain ⟨h6, h7⟩ := Finset.mem_inter.1 hx
   exact Finset.mem_coe.2 (Finset.mem_inter.2 ⟨w.point.faultyAt_mono (min_le_right _ _) h6, h7⟩)
 
+omit [DecidableEq V] in
+/-- **Fewer than half are faulty at the end of a run**, if at that time the ready ones are more than
+half of a set that has them and the faulty ones. -/
+theorem few_faulty {p : EnvPoint V} {c W : Time} (hW : 0 ≤ W) {U : Finset V}
+    (h1 : (p.retain (p.lookAhead W p.horizon)).readyAt c p.horizon ⊆ U)
+    (h2 : (p.retain (p.lookAhead W p.horizon)).faultyAt p.horizon ⊆ U)
+    (h : (1 / 2 : ℚ) * (U.card : ℚ) <
+      ((p.retain (p.lookAhead W p.horizon)).readyAt c p.horizon).card) :
+    2 * (p.faultyAt p.horizon).card < Fintype.card V := by
+  classical
+  have e : (p.retain (p.lookAhead W p.horizon)).faultyAt p.horizon =
+      p.faultyAt p.horizon := by
+    change p.faultyAt (min (p.horizon + W) p.horizon) = _
+    rw [min_eq_right (by linarith)]
+  rw [e] at h2
+  generalize hR : (p.retain (p.lookAhead W p.horizon)).readyAt c p.horizon = R
+    at h h1
+  have hd : Disjoint R (p.faultyAt p.horizon) := by
+    refine Finset.disjoint_left.2 fun v hv hf => ?_
+    subst hR
+    have : (p.retain (p.lookAhead W p.horizon)).Ready c v p.horizon := by
+      simpa [EnvPoint.readyAt] using hv
+    exact this.1 (e ▸ hf)
+  have h3 := Finset.card_le_card (Finset.union_subset h1 h2)
+  have h4 : U.card < 2 * R.card := by
+    have : (U.card : ℚ) < 2 * R.card := by linarith
+    exact_mod_cast this
+  have := Finset.card_le_univ (R ∪ p.faultyAt p.horizon)
+  rw [Finset.card_union_of_disjoint hd] at h3 this
+  omega
+
 /-- **Only members vote.** -/
 theorem members : w.Members := by
   intro ha hb hS hV s hh d hd v hv x X hx

@@ -393,6 +393,7 @@ public import ConsensusLeanTest.Layers.Slots.EpbsCounts
 public import ConsensusLeanTest.Layers.Slots.EpbsEngine
 public import ConsensusLeanTest.Layers.Slots.EpbsFine
 public import ConsensusLeanTest.Layers.Slots.EpbsGenuine
+public import ConsensusLeanTest.Layers.Slots.EpbsGood
 public import ConsensusLeanTest.Layers.Slots.EpbsGoodObligations
 public import ConsensusLeanTest.Layers.Slots.EpbsGrow
 public import ConsensusLeanTest.Layers.Slots.EpbsHeads
@@ -420,6 +421,7 @@ public import ConsensusLeanTest.Layers.Slots.EpbsProgCall
 public import ConsensusLeanTest.Layers.Slots.EpbsProgRun
 public import ConsensusLeanTest.Layers.Slots.EpbsProposals
 public import ConsensusLeanTest.Layers.Slots.EpbsProposing
+public import ConsensusLeanTest.Layers.Slots.EpbsReady
 public import ConsensusLeanTest.Layers.Slots.EpbsRelay
 public import ConsensusLeanTest.Layers.Slots.EpbsReporting
 public import ConsensusLeanTest.Layers.Slots.EpbsResults
@@ -432,6 +434,8 @@ public import ConsensusLeanTest.Layers.Slots.EpbsSent
 public import ConsensusLeanTest.Layers.Slots.EpbsSettled
 public import ConsensusLeanTest.Layers.Slots.EpbsShownObligations
 public import ConsensusLeanTest.Layers.Slots.EpbsSigns
+public import ConsensusLeanTest.Layers.Slots.EpbsSituations
+public import ConsensusLeanTest.Layers.Slots.EpbsSole
 public import ConsensusLeanTest.Layers.Slots.EpbsSound
 public import ConsensusLeanTest.Layers.Slots.EpbsStep
 public import ConsensusLeanTest.Layers.Slots.EpbsStock

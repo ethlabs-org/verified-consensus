@@ -125,7 +125,7 @@ theorem within_at [Ordered r] (hc : Clean r) (v : V) (T : Nat) : ∃ i, Within r
     exact ((lt_cut hv he).1 hk).elim le_of_lt fun h => h.1.le
 
 omit [Nonempty V] in
-private theorem head_source (hv : (epbsSystem ep V).Valid r) {v : V} {i : Nat} {y : HeadVote (Fintype.card V)} {u : Time} (h : (y, u) ∈ (Reads.atCut r v i).node.ac.heads) :
+theorem head_source (hv : (epbsSystem ep V).Valid r) {v : V} {i : Nat} {y : HeadVote (Fintype.card V)} {u : Time} (h : (y, u) ∈ (Reads.atCut r v i).node.ac.heads) :
     ∃ j < i, SendOrAdmitAt r v j (.head y) ∧ u = evtTime r j := by
   obtain ⟨l, hl, h1, h2⟩ := exists_first_step (P := fun i => (y, u) ∈ (Reads.atCut r v i).node.ac.heads) (fun h => List.not_mem_nil h) h
   exact ⟨l, hl, Family.admitted_event hv v l h2 h1⟩

@@ -1,7 +1,6 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Statements.Correct
 public import ConsensusLeanTest.Layers.Slots.EpbsRunObligations
-public import ConsensusLeanTest.Layers.Slots.Map
 
 @[expose] public section
 
@@ -21,9 +20,11 @@ Here is what today's certified situations give of this, `Sleepy`, `Outage` and `
 | a sole honest proposer | a leader of `LedOn`: selected, ready, honest one delay later |
 | no voter gets a second block (`Mail.lone`) | the same leader, and no forged signature |
 
-`EngineSleepyGood`, `EngineOutageGood` and `EngineHealthyGood` put this together. The steps are
-`Owes`, `GoodRead`, `PassedRead`, `OutageRead`, `LeaderRead` and `HeardRuns`. The step from the
-network to slots is that of `Slots/Map`, which knows no protocol. Nothing here is proved yet. -/
+`EngineSleepyGood`, `EngineOutageGood` and `EngineHealthyGood` put this together. All of it is
+proved: `heardRuns` in `EpbsHeard`, `leaderRead` in `EpbsSole`, the three situations in
+`EpbsSituations`, and in `EpbsOccurs` that they occur. That a prompt network gives a good slot is in
+`EpbsGood`. It comes straight from what the library says about messages (`EpbsRelay`). So `Sends`
+and `Good` of `Slots/World` are not used for ePBS. -/
 
 namespace Consensus.Layers.Slots.EpbsRun
 
@@ -81,42 +82,12 @@ def HeardRuns : Prop := EngineRuns r → ∀ c W η : Time, Clean r → 4 * r.1.
   (η ≤ 0 ∨ 2 * r.1.ΔAC ≤ η) → 3 * (honest r)ᶜ.ncard < 2 * Nat.card V →
     ∃ _ : Ordered r, Follows r c W η
 
-/-- **What the nodes owe to the map** (`Slots/Map`): what honest nodes send, that nobody speaks for
-them, what a vote tells of its voter, and that a ready leader proposes. A payload that a node takes,
-it passes on like a block. The 6 delays of catch-up are what a node needs to vote. -/
-def Owes : Prop := ∀ c W η : Time, Clean r → 0 ≤ W → 6 * r.1.ΔAC ≤ c →
-  let w := epbsToday r c W η
-  w.Sends ∧ w.Unforged ∧ w.Voting ∧ w.Proposes
-
-/-- **A good slot of the world is a good slot of the run**, also for the early confirmations, if its
-votes are due before the run ends. -/
-def GoodRead : Prop := ∀ [Ordered r] (c W η : Time), Clean r →
-  let w := epbsToday r c W η
-  ∀ s, w.time s 2 ≤ r.2.horizon →
-    (w.OnTime s → (outcome r c W η).onTime s) ∧ (w.Good s → (outcome r c W η).good s)
-
-/-- **The votes of the payload committee go round** in a slot in which the network keeps its
-deadlines. It does so from 3 delays into the slot on after GST `g`, or until 1 delay into the next
-slot before the outage begins at `b`. No committee has to be large for this. -/
-def PassedRead : Prop := ∀ [Ordered r] (c W η : Time), Clean r →
-  let w := epbsToday r c W η
-  ∀ s, ((∃ g, r.2.log.PSync r.2.point g ∧ max g 0 ≤ w.time s 3) ∨
-      ∃ b, r.2.log.SyncUntil r.2.point b ∧ w.time s 5 ≤ b) →
-    Passed (heardRun r c W η) (mail r) s
-
-/-- **An outage of the world is an outage of the run**, if the first good slot after it is on time
-before the run ends. -/
-def OutageRead : Prop := ∀ [Ordered r] (c W η : Time), Clean r →
-  let w := epbsToday r c W η
-  ∀ m e, w.Outage ep.k ep.k m e → w.time e 2 ≤ r.2.horizon →
-    (outcome r c W η).Outage ep.k ep.k m e
-
 /-- **A leader of the certified pattern is a sole honest proposer** of the level. It is selected for
-slot `s + 1`, ready when the slot starts, and still honest one delay later, when others vote (`hold`
-in `epbsAdvert`). Only one validator is selected for a slot. So the honest proposer is the only one
-who can sign a block of it, and it signs one. Then no voter gets a second block, which is what
-`Mail.lone` asks. -/
-def LeaderRead : Prop := ∀ [Ordered r] (c W η : Time), Clean r → 6 * r.1.ΔAC ≤ c →
+slot `s + 1`, ready when the slot starts, after at least the certified catch-up of 19 delays, and
+still honest one delay later, when others vote (`hold` in `epbsAdvert`). Only one validator is
+selected for a slot. So the honest proposer is the only one who can sign a block of it, and it signs
+one. Then no voter gets a second block, which is what `Mail.lone` asks. -/
+def LeaderRead : Prop := ∀ [Ordered r] (c W η : Time), Clean r → 19 * r.1.ΔAC ≤ c →
   let w := epbsToday r c W η
   ∀ s p, p ∈ w.leader (s + 1) → r.2.point.Ready c p (w.time (s + 1) 0) →
     w.time (s + 1) 1 ≤ r.2.horizon → r.2.point.HonestAt p (w.time (s + 1) 1) →

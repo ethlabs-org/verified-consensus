@@ -15,7 +15,7 @@ node of the refined tree: a block, and what the vote says about its payload.
 | `carries` | the vote object, or an envelope that a node signs around it (`.messageForward`) |
 | `seen v s d` | the HEAD pool of `v` for slot `s`, after the events of the time before |
 | `taken v t` | the blocks in the store of `v`, and the payloads that it holds |
-| `brings` | a wrapper around a block, or the envelope of a payload, alone or wrapped |
+| `brings` | a wrapper that a node signs around a block, or around the envelope of a payload |
 | `rooted v t` | the blocks that extend the root of `v`, in the tree of all blocks |
 | `leader s` | the validators whose key is selected for the proposer role of slot `s` |
 | `proposed s` | the proposer's own wrapper around its block of the slot, released at its start |
@@ -55,12 +55,11 @@ def carriesMsg (m : Message r) (x : V) (a : EpbsGoldilocks.Message (Fintype.card
 
 /-- **A message brings a block or a payload.** A wrapper around a block holds, last, the object of
 the block, whose root is the digest that the engine computes. Before it comes the node's own wrapper
-of the parent. The envelope of a payload counts without a wrapper too: its builder sends it like
-this, and the wrapper only with its next event. -/
+of the parent. -/
 def brings (m : Message r) (X : Node) : Prop :=
-  if X.status = .full then ∃ p, (∃ B ∈ HonestBlocks r, B.root = X.root ∧ p.Binds B id) ∧
-      let o : Message r := Wire.acObj p.signer (.envelope p)
-      m = o ∨ ∃ k τ, m = .mk (.signed k .localDuty) (.data (.messageForward τ (.envelope p))) [o]
+  if X.status = .full then ∃ k τ p o, m = .mk (.signed k .localDuty)
+      (.data (.messageForward τ (.envelope p))) [o] ∧
+        ∃ B ∈ HonestBlocks r, B.root = X.root ∧ p.Binds B id
   else ∃ k τ cs o i, m = .mk (.signed k .localDuty) (.data (.forward τ)) cs ∧
     cs.getLast? = some o ∧ o.msg = .item i ∧ Wire.taggedRoot ep.genesisRoot (r.2.hash i) = X.root
 

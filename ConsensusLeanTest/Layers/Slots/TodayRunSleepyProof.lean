@@ -121,28 +121,8 @@ theorem few_faulty {c W : Time} (hW : 0 ≤ W) {U : Finset V}
     (h2 : (rho.point.retain (rho.point.lookAhead W rho.horizon)).faultyAt rho.horizon ⊆ U)
     (h : (1 / 2 : ℚ) * (U.card : ℚ) <
       ((rho.point.retain (rho.point.lookAhead W rho.horizon)).readyAt c rho.horizon).card) :
-    2 * (rho.faultyAt rho.horizon).card < Fintype.card V := by
-  classical
-  have e : (rho.point.retain (rho.point.lookAhead W rho.horizon)).faultyAt rho.horizon =
-      rho.faultyAt rho.horizon := by
-    change rho.faultyAt (min (rho.horizon + W) rho.horizon) = _
-    rw [min_eq_right (by linarith)]
-  rw [e] at h2
-  generalize hR : (rho.point.retain (rho.point.lookAhead W rho.horizon)).readyAt c rho.horizon = R
-    at h h1
-  have hd : Disjoint R (rho.faultyAt rho.horizon) := by
-    refine Finset.disjoint_left.2 fun v hv hf => ?_
-    subst hR
-    have : (rho.point.retain (rho.point.lookAhead W rho.horizon)).Ready c v rho.horizon := by
-      simpa [EnvPoint.readyAt] using hv
-    exact this.1 (e ▸ hf)
-  have h3 := Finset.card_le_card (Finset.union_subset h1 h2)
-  have h4 : U.card < 2 * R.card := by
-    have : (U.card : ℚ) < 2 * R.card := by linarith
-    exact_mod_cast this
-  have := Finset.card_le_univ (R ∪ rho.faultyAt rho.horizon)
-  rw [Finset.card_union_of_disjoint hd] at h3 this
-  omega
+    2 * (rho.faultyAt rho.horizon).card < Fintype.card V :=
+  World.few_faulty hW h1 h2 h
 
 /-- What the nodes owe to the world. -/
 theorem owed {on : Bool} (hc : Clean S rho on) {c W η : Time} (hW : 0 ≤ W) (h6 : 6 * E.ΔAC ≤ c) :
