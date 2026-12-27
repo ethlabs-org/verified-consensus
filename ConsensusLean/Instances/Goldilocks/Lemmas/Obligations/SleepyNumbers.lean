@@ -30,7 +30,7 @@ structure SleepyNumbers (S : Setup) (L : Contract ProgressReq) : Prop where
   progress : ∀ cap idx, (cap = .available ∨ cap = .stable) → ∃ X : ℕ+,
     L.progress cap idx = .recur ⟨Pattern.single, X, 1⟩ ∧ L.params.latency cap idx = 4 * X + 6
 
-theorem sleepyNumbers (S : Setup) (A : ContractAssumptions S) : SleepyNumbers S (K S A) where
+theorem sleepyNumbers (S : Setup) (A : HealthyAssumptions S) : SleepyNumbers S (K S A) where
   θ := rfl
   catchUp := rfl
   ahead := rfl

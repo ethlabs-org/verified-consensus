@@ -29,7 +29,7 @@ namespace Consensus.Goldilocks.Obligations.Growing
 
 open AsChainShape Simulation Blocks Shape
 
-variable {S : Setup} {A : ContractAssumptions S} {V : Type} [Fintype V] [DecidableEq V]
+variable {S : Setup} {A : HealthyAssumptions S} {V : Type} [Fintype V] [DecidableEq V]
 
 /-- Fewer than half of each slot committee of a healthy query's run is faulty. -/
 private theorem query_committeeHalf (Q : HealthyPreparationQueryAt S A V) :
@@ -38,7 +38,7 @@ private theorem query_committeeHalf (Q : HealthyPreparationQueryAt S A V) :
   .of_faults (runCommittee_facts S Q.run.2 Q.hn Q.valid
       (noCollRun_simTraceAt S Q.run.2 Q.hn Q.valid Q.noCollision))
     (S.committeeSize_pos (Model.pubOf Q.run.1) Q.hn)
-    (by rw [goldilocksContract_params_eq]; exact le_rfl)
+    (by rw [healthyContract_params_eq]; exact le_rfl)
     (committeeFaultsUpTo_of_healthyOn S Q.run.2 Q.hn Q.valid Q.healthy.committee)
 
 /-- **The high-source cover supplier of a healthy query**: for every reset record up to

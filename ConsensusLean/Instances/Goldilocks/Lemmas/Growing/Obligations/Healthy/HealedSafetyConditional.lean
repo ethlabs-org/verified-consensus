@@ -152,7 +152,7 @@ theorem read_source_of_healed_result_at
       .of_origin hs (Compose.Growing.originWithin_iff.mpr ⟨x, r, CV, hx, hrb, Or.inl hr⟩)
     exact Or.inr ⟨hv, hp.latest_votes_of_healed_at hC hRC hV htb hsL⟩
 
-variable (S : Setup) (A : ContractAssumptions S) (V : Type)
+variable (S : Setup) (A : HealthyAssumptions S) (V : Type)
   [Fintype V] [DecidableEq V]
 
 /-- A preparation schedule for the same query supplies a repair schedule with the very same
@@ -190,9 +190,9 @@ theorem healthy_repair_schedule_at
     (hcal : Q.trace.SignCalendarAt (runProposer S Q.run.2 Q.hn) (digestOf S Q.run.2) Q.keys sign)
     {Gs : Nat} (hgap : SignGapAt Q.params.toParams sign Gs 0)
     (hδG : 3 + (Gs + 3) / 4 ≤ Q.params.toParams.fg.δt)
-    (hGs : (contract_catchUp S A : Nat) +
+    (hGs : (healthyCatchUp S A : Nat) +
       (healthyResetCoeff S Q.index + 8 * S.k + 4 * (Q.index : Nat) + 34) + 3 + 5 * Gs ≤
-        contract_heal S A Q.cap Q.index)
+        healthyHeal S A Q.cap Q.index)
     (hGsT : 4 * A.fgSlots + A.releaseGap + Gs ≤ 4 * S.δt)
     (hcover : HealthyQueryCover S A V Q) :
     Nonempty (HealthyRepairScheduleAt S A V Q) := by

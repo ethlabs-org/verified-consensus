@@ -35,7 +35,7 @@ namespace Consensus.Goldilocks.Obligations.Growing
 
 open AsChainShape Simulation Blocks Shape
 
-variable (S : Setup) (A : ContractAssumptions S) (V : Type) [Fintype V] [DecidableEq V]
+variable (S : Setup) (A : HealthyAssumptions S) (V : Type) [Fintype V] [DecidableEq V]
 
 /-- **The healed-safety query of a hand-over run**, bounded at the hand-over time `T`: the healthy
 fields are the hand-over's partial synchrony, its health up to `T`, its slow messages and the
@@ -45,12 +45,12 @@ abbrev handoverQuery [S.Stock] (hn : 1 ≤ Fintype.card V)
     (hv : (Sys (goldilocks S) V).Valid r)
     (hx : ¬ (Sys (goldilocks S) V).Excuse r)
     {cap : Capability} (hcap : cap = .available ∨ cap = .stable) (i : (K S A).Idx) {g T : Time}
-    (hh : Handover (goldilocksAdvert A) r.2 g T)
+    (hh : Handover (healthyAdvert A) r.2 g T)
     (hTh : T ≤ ((Sys (goldilocks S) V).pt r).horizon) :
     HealthyPreparationQueryAt
         S A V := by
   exact ⟨r, hn, cap, hcap, i, g, T, hv, hx, hTh, .of_healthyOn
-    (by rw [goldilocksContract_params_eq]; norm_num [Params.standard]) hn hv hTh
+    (by rw [healthyContract_params_eq]; norm_num [Params.standard]) hn hv hTh
       ((Model.sysOf_delivers_iff _ _ _).2 hh.sync) hh.healthy
       ((Model.sysOf_arrives_iff _ (Model.sysOf_log_slow _) _ _).2 hh.slow)
       (by have h := hh.healthyCommittee
@@ -65,7 +65,7 @@ theorem handover_query_at [S.Stock] (hn : 1 ≤ Fintype.card V)
     (hv : (Sys (goldilocks S) V).Valid r)
     (hx : ¬ (Sys (goldilocks S) V).Excuse r)
     {cap : Capability} (hcap : cap = .available ∨ cap = .stable) {i : (K S A).Idx} {g T : Time}
-    (hh : Handover (goldilocksAdvert A) r.2 g T)
+    (hh : Handover (healthyAdvert A) r.2 g T)
     (hTh : T ≤ ((Sys (goldilocks S) V).pt r).horizon)
     (hT : (Sys (goldilocks S) V).heal (K S A) cap i g r ≤ T)
     (hp : (Sys (goldilocks S) V).prog

@@ -24,7 +24,7 @@ namespace Consensus.Goldilocks.Obligations.Growing
 open AsChainShape Simulation
 open Blocks Shape
 
-variable (S : Setup) (A : ContractAssumptions S) (V : Type) [Fintype V] [DecidableEq V]
+variable (S : Setup) (A : HealthyAssumptions S) (V : Type) [Fintype V] [DecidableEq V]
 
 /-- A nonfinal liveness query: a valid, collision-free run, a query time, and a ready reader at the
 deadline `query + latency·ΔAC ≤ horizon` of the contract `L`. It names no regime: each proof takes
@@ -56,8 +56,8 @@ noncomputable abbrev deadline (Q : ConfirmedQueryAt S L V) : Time :=
   Q.query + (L.params.latency Q.cap Q.index : Time) * Q.run.1.ΔAC
 end ConfirmedQueryAt
 
-/-- A final liveness query: a valid, collision-free healthy run with final progress from
-readiness, a query time at least the final heal point, and a ready reader at the deadline
+/-- A final liveness query: a valid, collision-free healthy run that is led in time from
+readiness on, a query time at least the final heal point, and a ready reader at the deadline
 `query + latency·ΔAC ≤ horizon`. -/
 structure FinalQueryAt where
   run : (Sys (goldilocks S) V).Run
@@ -68,8 +68,7 @@ structure FinalQueryAt where
   valid : (Sys (goldilocks S) V).Valid run
   noCollision : ¬ run.2.HashCollision
   healthy : HealthyRun (K S A) run hn gst run.2.horizon
-  progress : (Sys (goldilocks S) V).prog (shapeProgress (goldilocks S) V) (K S A) .final index
-    ((Sys (goldilocks S) V).ready (K S A) gst run) run.2.horizon run
+  led : FinalLed S A V run index gst
   mature : (Sys (goldilocks S) V).heal (K S A) .final index gst run ≤ query
   bounded : query + ((K S A).params.latency .final index : Time) * run.1.ΔAC ≤ run.2.horizon
   reader : ∃ v, run.2.point.Ready ((Sys (goldilocks S) V).cDur (K S A) run) v

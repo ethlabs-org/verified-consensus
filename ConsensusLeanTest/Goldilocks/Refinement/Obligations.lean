@@ -20,7 +20,7 @@ Labelled by kind (CONTRIBUTING "Statements"):
   depth `167` (`assumptions_deep_167`), and at `166` no setup with `k = 2, δt = 6` has any
   (`assumptions_empty_of_deep_166`).
 * (b) The coefficients at those setups (phase 2, `Δp = Δe`): `contract_catchUp` is `19`
-  (`catchUp_small`, `catchUp_large`; at every `k`, `contract_catchUp_val`); the outage look-back
+  (`catchUp_small`, `catchUp_large`); the outage look-back
   `12k + 7` is the proof window `budget + 2·lag` and covers catch-up + 1 at every `k`
   (`eta_covers_window`, `eta_k_two_five`); lag `4k + 6`, recovery `9`, budget `4k − 5`
   (`outage_lag_recovery_budget`); heal `catchUp + M_f` on the rise-round route, `367` at
@@ -34,7 +34,7 @@ Labelled by kind (CONTRIBUTING "Statements"):
   latency and bound at `fgSlots = 3` and `10`; `timeout_rejects_gap` rejects `fgSlots = 10` at
   `δt = 29`.
 
-`contract_heal` (`catchUp + healMargin`, `contract_heal_val`) is pinned by `heal_val`, which also
+`contract_heal` (`catchUp + healMargin`) is pinned by `heal_val`, which also
 checks `healMargin` as the rise-round route's heal bound at `λ = 2Δ`.
 
 * (a) The headline `GoldilocksCorrect` is not vacuous: `goldilocksCorrect_occurs_small`, and its
@@ -122,7 +122,7 @@ theorem assumptions_iff (S : Setup) : S.sign = (fun _ _ _ => true) →
         40 * S.k + 28 * S.δt + 67 + 5 * 0 +
           44 * (3 * ((6 + (4 * 2 - 6) + 0 + 0 + 3) / 4) + 2) ≤ 4 * D) := by
   intro hsign hrelease
-  refine ⟨fun ⟨A⟩ => ⟨A.six_le_δt, fun D hD => ?_⟩, fun h => ⟨?_⟩⟩
+  refine ⟨fun ⟨A⟩ => ⟨A.healthy.six_le_δt, fun D hD => ?_⟩, fun h => ⟨?_⟩⟩
   · have h := A.deep_final D hD
     have := A.two_le_fgSlots
     unfold finalSlotsOf at h
@@ -174,7 +174,7 @@ theorem assumptions_iff_calendar (S : Setup) : Nonempty (ContractAssumptions S) 
 /-- (a) Rejection: a timeout of five is not admitted. -/
 theorem assumptions_empty_of_timeout (S : Setup) (h : S.δt = 5) :
     IsEmpty (ContractAssumptions S) :=
-  ⟨fun A => by have := A.six_le_δt; omega⟩
+  ⟨fun A => by have := A.healthy.six_le_δt; omega⟩
 
 /-- (a) With deep sources at `k = 2`, `δt = 6`, the least admitted depth is `167`: the assumptions
 exist at `deepDepth = some 167` (stock signing and release). -/
@@ -196,11 +196,11 @@ theorem assumptions_empty_of_deep_166 (S : Setup) (hk : S.k = 2) (hδ : S.δt = 
 
 /-- (b) Catch-up is `19` at `k = 2`. -/
 theorem catchUp_small : (contract_catchUp setupSmall assumptionsSmall : Nat) = 19 :=
-  contract_catchUp_val _ _
+  rfl
 
 /-- (b) Catch-up is `19` at `k = 6`. -/
 theorem catchUp_large : (contract_catchUp setupLarge assumptionsLarge : Nat) = 19 :=
-  contract_catchUp_val _ _
+  rfl
 
 /-- (b) The outage look-back `η = 12k + 7` is exactly the proof window `budget + 2·lag`
 (`(4k − 5) + 2(4k + 6)`), and it covers the readers' catch-up `19`, so the outage catch-up
@@ -216,13 +216,12 @@ theorem eta_covers_window (S : Setup) (A : ContractAssumptions S) :
     change ((12 * S.k + 7 : Nat) : Int) = _; push_cast; ring
   have hc : ((K S A).params.catchUp : Time) = 19 := by
     change ((contract_catchUp S A : Nat) : Int) = 19
-    rw [contract_catchUp_val]; rfl
+    rfl
   have hk2 : (2 : Int) ≤ S.k := by exact_mod_cast hk
   refine ⟨?_, ?_, fun Δ hΔ => max_eq_right ?_⟩
   · change 12 * S.k + 7 = (4 * S.k - 5) + 2 * (4 * S.k + 6)
     omega
-  · rw [contract_catchUp_val]
-    change 19 + 1 ≤ 12 * S.k + 7
+  · change 19 + 1 ≤ 12 * S.k + 7
     omega
   · rw [hη, hc]
     have : (0 : Time) ≤ ((S.k : Int) - 2) * Δ := mul_nonneg (by linarith) (by linarith)
@@ -254,9 +253,8 @@ theorem heal_val (S : Setup) (A : ContractAssumptions S) (cap : Capability) (X :
         ((16 * healthyDrainLen S X + 8 * S.k + 28 * S.δt + 28 * (X : Nat) + 46 : Nat) : ℤ) * D +
             5 * (2 * D) + 5 * (A.signGap : ℤ) * D - 2 =
           (healMargin S A X : ℤ) * D - 2 := by
-  refine ⟨by rw [contract_heal_val, contract_catchUp_val], by rw [contract_heal_val]; rfl,
-    fun D => ?_⟩
-  rw [healMargin_val]
+  refine ⟨rfl, rfl, fun D => ?_⟩
+  unfold healMargin
   push_cast
   ring
 
@@ -269,7 +267,6 @@ theorem latency_small (X : ℕ+) :
     contract_latency setupSmall assumptionsSmall .available X = 4 * (X : Nat) + 6 ∧
       contract_latency setupSmall assumptionsSmall .stable X = 4 * (X : Nat) + 6 ∧
       contract_latency setupSmall assumptionsSmall .final X = 4 * (X : Nat) + 25 := by
-  rw [contract_latency_available, contract_latency_stable, contract_latency_final]
   change _ ∧ _ ∧ 4 * ((X : Nat) + 3 * 2) + 1 = _
   refine ⟨rfl, rfl, ?_⟩
   omega
@@ -280,7 +277,6 @@ theorem latency_large (X : ℕ+) :
     contract_latency setupLarge assumptionsLarge .available X = 4 * (X : Nat) + 6 ∧
       contract_latency setupLarge assumptionsLarge .stable X = 4 * (X : Nat) + 6 ∧
       contract_latency setupLarge assumptionsLarge .final X = 4 * (X : Nat) + 25 := by
-  rw [contract_latency_available, contract_latency_stable, contract_latency_final]
   change _ ∧ _ ∧ 4 * ((X : Nat) + 3 * 2) + 1 = _
   refine ⟨rfl, rfl, ?_⟩
   omega
@@ -290,26 +286,22 @@ theorem latency_one :
     contract_latency setupSmall assumptionsSmall .available 1 = 10 ∧
       contract_latency setupSmall assumptionsSmall .final 1 = 29 ∧
       contract_latency setupLarge assumptionsLarge .stable 1 = 10 ∧
-      contract_latency setupLarge assumptionsLarge .final 1 = 29 := by
-  rw [contract_latency_available, contract_latency_final, contract_latency_stable,
-    contract_latency_final]
-  exact ⟨rfl, rfl, rfl, rfl⟩
+      contract_latency setupLarge assumptionsLarge .final 1 = 29 :=
+  ⟨rfl, rfl, rfl, rfl⟩
 
 /-- (b) Both Sleepy margins hold at `k = 2, δt = 6`; catch-up meets the margin exactly. -/
 theorem sleepy_margins_small (idx : ℕ+) :
     19 ≤ (contract_catchUp setupSmall assumptionsSmall : Nat) ∧
       4 * (idx : Nat) + 6 ≤ contract_latency setupSmall assumptionsSmall .available idx ∧
       4 * (idx : Nat) + 6 ≤ contract_latency setupSmall assumptionsSmall .stable idx :=
-  ⟨contract_catchUp_ge_sleepy _ _, contract_latency_ge_sleepy _ _ _ _ (.inl rfl),
-    contract_latency_ge_sleepy _ _ _ _ (.inr rfl)⟩
+  ⟨le_rfl, le_rfl, le_rfl⟩
 
 /-- (b) Both Sleepy margins hold at `k = 6, δt = 8`. -/
 theorem sleepy_margins_large (idx : ℕ+) :
     19 ≤ (contract_catchUp setupLarge assumptionsLarge : Nat) ∧
       4 * (idx : Nat) + 6 ≤ contract_latency setupLarge assumptionsLarge .available idx ∧
       4 * (idx : Nat) + 6 ≤ contract_latency setupLarge assumptionsLarge .stable idx :=
-  ⟨contract_catchUp_ge_sleepy _ _, contract_latency_ge_sleepy _ _ _ _ (.inl rfl),
-    contract_latency_ge_sleepy _ _ _ _ (.inr rfl)⟩
+  ⟨le_rfl, le_rfl, le_rfl⟩
 
 /-- A setup with a long timeout, `k = 2`, `δt = 30`, admitting FG gaps up to `10`. -/
 noncomputable def setupRow : Setup where
@@ -329,8 +321,8 @@ theorem fgSlots_two (X : ℕ+) :
       (finalWindow assumptionsSmall).span = 6 ∧
       contract_latency setupSmall assumptionsSmall .final X = 4 * ((X : Nat) + 6) + 1 ∧
       (K setupSmall assumptionsSmall).params.slowDelay = 2 :=
-  ⟨rfl, assumptionsSmall.six_le_δt, by rw [finalWindow_offsets]; rfl, by rw [finalWindow_span]; rfl,
-    by rw [contract_latency_final]; rfl, rfl⟩
+  ⟨rfl, assumptionsSmall.healthy.six_le_δt, rfl, rfl,
+    rfl, rfl⟩
 
 /-- (b) The outage contract's look-back `12k + 7` and budget `4k − 5`: at `k = 2`, `η = 31` and
 `budget = 3`. -/
@@ -364,8 +356,8 @@ theorem fgSlots_three (X : ℕ+) :
       contract_latency setupRow assumptionsGapThree .final X = 4 * ((X : Nat) + 9) + 1 ∧
       contract_latency setupRow assumptionsGapThree .available X = 4 * (X : Nat) + 6 ∧
       (K setupRow assumptionsGapThree).params.slowDelay = 6 :=
-  ⟨by rw [finalWindow_offsets]; rfl, by rw [contract_latency_final]; rfl,
-    by rw [contract_latency_available], rfl⟩
+  ⟨rfl, rfl,
+    rfl, rfl⟩
 
 /-- (b) FG gap `10`: the window `[0, 10, 20, 30]` (span `30 = δt`), final latency `4(X + 30) + 1`;
 the nonfinal latency stays `4X + 6`; the slow delay is `34`. -/
@@ -375,8 +367,8 @@ theorem fgSlots_ten (X : ℕ+) :
       contract_latency setupRow assumptionsGapTen .final X = 4 * ((X : Nat) + 30) + 1 ∧
       contract_latency setupRow assumptionsGapTen .stable X = 4 * (X : Nat) + 6 ∧
       (K setupRow assumptionsGapTen).params.slowDelay = 34 :=
-  ⟨by rw [finalWindow_offsets]; rfl, by rw [finalWindow_span]; rfl,
-    by rw [contract_latency_final]; rfl, by rw [contract_latency_stable], rfl⟩
+  ⟨rfl, rfl,
+    rfl, rfl, rfl⟩
 
 /-- (a) Rejection: FG gap `10` is not admitted at `δt = 29` (`3·10 = 30`). -/
 theorem timeout_rejects_gap (S : Setup) (h : S.δt = 29) :
@@ -392,7 +384,8 @@ theorem occurs_without_assumptions (S : Setup) (h : S.δt = 5)
     (hq : ∀ gp, S.quorum gp = .stock gp.n gp.hn) : IsEmpty (ContractAssumptions S) ∧
     SleepyOccurs (goldilocksLeaders S) (goldilocksSleepyAdvert S)
       (regimes (goldilocksSleepyAdvert S)) (Fin 5) :=
-  ⟨⟨fun A => by have := A.six_le_δt; omega⟩, (Consensus.Goldilocks.regimesOccur S (Fin 5) hq).1
+  ⟨⟨fun A => by have := A.healthy.six_le_δt; omega⟩,
+    (Consensus.Goldilocks.regimesOccur S (Fin 5) hq).1
     ((Params.OptimalFaultTolerance.room_iff ⟨rfl, rfl, rfl⟩ _).2 (by decide))⟩
 
 /-- (a) The active witnesses of the endpoint's contract at `setupSmall`, `assumptionsSmall` on five

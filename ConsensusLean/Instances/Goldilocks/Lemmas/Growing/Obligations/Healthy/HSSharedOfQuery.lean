@@ -21,7 +21,7 @@ namespace Consensus.Goldilocks.Obligations.Growing
 open AsChainShape Simulation Obligations
 open Shape Blocks
 
-variable (S : Setup) (A : ContractAssumptions S) (V : Type) [Fintype V] [DecidableEq V]
+variable (S : Setup) (A : HealthyAssumptions S) (V : Type) [Fintype V] [DecidableEq V]
 
 /-- At the horizon the selected committee is nonempty and cannot be entirely faulty. -/
 theorem honestKeys_nonempty_of_committee {P : Goldilocks.Params} {H : Time → Set (Fin P.n)}
@@ -40,7 +40,7 @@ theorem honestKeys_nonempty_of_committee {P : Goldilocks.Params} {H : Time → S
 `Δ_F + R·Δ_AC` (`Δ_F = slowDur (K S A) E`), with the network's attestation service there
 (`signed_row_service_psync_at` at `A.release_liveness`), the rise timeout
 `6Δ + Δ_F + R·Δ ≤ 4Δ·δ_t` (`slowDur_delivery` and
-`ContractAssumptions.fgSlots_releaseGap_signGap_le`), and the digest of the run. -/
+`HealthyAssumptions.fgSlots_releaseGap_signGap_le`), and the digest of the run. -/
 theorem healthy_query_hsSharedUpTo_at (Q : HealthyPreparationQueryAt S A V) :
     Healing.Growing.HSSharedUpTo Q.trace Q.keys (digestOf S Q.run.2) Q.gst
       (slowDur (K S A) Q.run.1 + (A.releaseGap : Time) * Q.params.Δ) Q.bound

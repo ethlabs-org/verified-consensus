@@ -103,16 +103,16 @@ theorem compiled_quorumFacts (hS : S.quorum = M.quorum) (hM : M.HandsOver) {K : 
 /-- **The healthy regime of Goldilocks gives `HealthyFacts`**: the healthy service
 from GST `gst` and the bound on the tables in use, on a valid run without a hash collision. -/
 theorem compiled_healthyFacts (hS : S.quorum = M.quorum) (hM : M.HandsOver)
-    (A : ContractAssumptions S)
+    (A : HealthyAssumptions S)
     (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
     (hv : rho.ExecutionValid) (hc : ¬ rho.HashCollision) {gst : Time}
-    (service : HealthyService (goldilocksAdvert A) rho gst)
-    (bound : FaultsBelow (goldilocksAdvert A) M
+    (service : HealthyService (healthyAdvert A) rho gst)
+    (bound : FaultsBelow (healthyAdvert A) M
       (compiledHost S (pubOf E) hn) rho) :
     Generic.HealthyFacts (goldilocksRunMap S rho hn hv)
       (Obligations.K S A) gst := by
   obtain ⟨sync, awake, slow, com⟩ := service
-  have hβ : (goldilocksAdvert A).params.β ≤ 1 / 3 :=
+  have hβ : (healthyAdvert A).params.β ≤ 1 / 3 :=
     (Obligations.meetsObligations_optimalFaultTolerance S A).β_eq.le
   have q := compiled_quorumFacts hS hM hβ rho hn hv hc bound rho.horizon
   refine healthyFacts_iff.2 ⟨(Model.sysOf_delivers_iff rho _ _).2 sync, awake,

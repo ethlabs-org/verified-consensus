@@ -38,7 +38,7 @@ namespace Consensus.Goldilocks.Obligations.Growing
 
 open AsChainShape Simulation Blocks Shape
 
-variable (S : Setup) (A : ContractAssumptions S) (V : Type) [Fintype V] [DecidableEq V]
+variable (S : Setup) (A : HealthyAssumptions S) (V : Type) [Fintype V] [DecidableEq V]
 
 /-- **The hand-over seed of a healed-safety query, with its record cover** healthy up to its bound
 `T`, with `0 ≤ heal ≤ T` and progress on `[ready, heal]`. The repair schedule supplies the reset `a`
@@ -70,7 +70,7 @@ theorem handover_seed_cover_at
   obtain ⟨W, Dprep, hlate⟩ := healthy_preparation_initialize_late_at
     S A V Q h0 hb hp
     (simTraceAt_signCalendar S Q.run.2 Q.hn _) (Obligations.signGapAt_of_assumptions A _ _)
-    (Obligations.signGap_δt A) (Obligations.contract_heal_ge_reset_signGap A Q.cap Q.index)
+    (Obligations.signGap_δt A) (Obligations.healthyHeal_ge_reset_signGap A Q.cap Q.index)
     A.fgSlots_releaseGap_signGap_le hcover
   obtain ⟨D, -, hDq⟩ := healthy_repair_schedule_of_preparation_at
     S A V Q W Dprep

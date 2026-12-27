@@ -1,5 +1,5 @@
 module
-public import ConsensusLean.Instances.Goldilocks.Statements.Correct
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.HealthyAssumptions
 
 public section
 
@@ -7,7 +7,7 @@ public section
 
 Characterising lemmas of parameter-only coefficients, functions of the setup `S` and the index `X`
 alone, shared by the reset envelope (`Growing/Obligations/Healthy/PreparationReset`) and the heal
-coefficient, all fixed before any run, GST or reset is chosen. `healthyDrainLen` and `healMargin`
+coefficient, all fixed before any run, GST or reset is chosen. `healthyDrainLen` and `healthyMargin`
 are defined in the statement module `Statements/Correct` (the heal coefficient reads them);
 the envelope's `healthyResetCoeff` and `healthyResetSlack`, which no statement reads, are defined
 here.
@@ -20,10 +20,10 @@ here.
   same signing reserve on both sides. The final route uses `R·Δ + 5(d + GΔ)` to cover
   `(16 L_drain + 24(δ_t + X − 1) + 52)Δ + 4(d + GΔ)`, where `d` is the raw vote latency.
 * `healthyResetSlack S X = 0`: `r`.
-* `healMargin S A X = 16 L_drain + 8k + 28δ_t + 28X + 56 + 5G`: the heal margin, `G = A.signGap`,
-  `contract_heal = catchUp + M_f`, the final route's heal-bound margin on the key-dependent
+* `healthyMargin S A X = 16 L_drain + 8k + 28δ_t + 28X + 56 + 5G`: the heal margin, `G = A.signGap`,
+  `healthyHeal = catchUp + M_f`, the final route's heal-bound margin on the key-dependent
   rise-round route at `λ = 2Δ` (the test `Obligations.Test.Contract.heal_val`). It covers
-  the nonfinal reset reserve `R + 8k + 4X + 29 + r` when `δ_t ≥ 6` (`healMargin_ge_reset`, slack
+  the nonfinal reset reserve `R + 8k + 4X + 29 + r` when `δ_t ≥ 6` (`healthyMargin_ge_reset`, slack
   `4δ_t − 13 + 5G`). -/
 
 namespace Consensus.Goldilocks.Obligations
@@ -43,22 +43,22 @@ theorem healthyResetCoeff_val (S : Setup) (X : ℕ+) :
 
 theorem healthyResetSlack_val (S : Setup) (X : ℕ+) : healthyResetSlack S X = 0 := by rfl
 
-theorem healMargin_val (S : Setup) (A : ContractAssumptions S) (X : ℕ+) :
-    healMargin S A X =
+theorem healthyMargin_val (S : Setup) (A : HealthyAssumptions S) (X : ℕ+) :
+    healthyMargin S A X =
       16 * healthyDrainLen S X + 8 * S.k + 28 * S.δt + 28 * X + 56 + 5 * A.signGap := by rfl
 
 /-- `M_f` covers the nonfinal reset reserve `R + 8k + 4X + 29` when `δ_t ≥ 6` (slack
 `4δ_t − 13 + 5G`, where `G = A.signGap`), also when both sides pay `5L` for vote latency. -/
-private theorem healMargin_ge_reset_within (S : Setup) (A : ContractAssumptions S) (X : ℕ+)
+private theorem healthyMargin_ge_reset_within (S : Setup) (A : HealthyAssumptions S) (X : ℕ+)
     (hδ : 6 ≤ S.δt) (L : Nat) :
-    healthyResetCoeff S X + 8 * S.k + 4 * (X : Nat) + 29 + 5 * L ≤ healMargin S A X + 5 * L := by
-  rw [healMargin_val, healthyResetCoeff_val]
+    healthyResetCoeff S X + 8 * S.k + 4 * (X : Nat) + 29 + 5 * L ≤ healthyMargin S A X + 5 * L := by
+  rw [healthyMargin_val, healthyResetCoeff_val]
   omega
 
 /-- The same-tick nonfinal reset reserve. -/
-theorem healMargin_ge_reset (S : Setup) (A : ContractAssumptions S) (X : ℕ+) (hδ : 6 ≤ S.δt) :
-    healthyResetCoeff S X + 8 * S.k + 4 * (X : Nat) + 29 ≤ healMargin S A X := by
-  simpa only [mul_zero, add_zero] using healMargin_ge_reset_within S A X hδ 0
+theorem healthyMargin_ge_reset (S : Setup) (A : HealthyAssumptions S) (X : ℕ+) (hδ : 6 ≤ S.δt) :
+    healthyResetCoeff S X + 8 * S.k + 4 * (X : Nat) + 29 ≤ healthyMargin S A X := by
+  simpa only [mul_zero, add_zero] using healthyMargin_ge_reset_within S A X hδ 0
 
 end Consensus.Goldilocks.Obligations
 

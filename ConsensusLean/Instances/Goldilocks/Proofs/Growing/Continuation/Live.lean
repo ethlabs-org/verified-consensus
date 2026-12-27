@@ -22,19 +22,19 @@ open Blocks Shape
 
 /-- **Continued liveness of a run that hands over within its horizon** (the field `continuedLive` of
 `ContinuedRun`), on the compiled shape. -/
-theorem handover_txLive (S : Setup) [hS : S.Stock] (A : ContractAssumptions S) {V : Type}
+theorem handover_txLive (S : Setup) [hS : S.Stock] (A : HealthyAssumptions S) {V : Type}
     [Fintype V] [DecidableEq V] {E : Env V} {rho : Model.Run (compiled (goldilocks S)) E}
     (hv : rho.ExecutionValid) (hx : ¬ rho.HashCollision) {gst T : Time}
-    (hh : Handover (goldilocksAdvert A) rho gst T) (hT : T ≤ rho.horizon)
+    (hh : Handover (healthyAdvert A) rho gst T) (hT : T ≤ rho.horizon)
     {cap : Capability} (hcap : cap ≠ .final) {g : schema.Id} (hg : schema.output cap = some g)
-    {i : (goldilocksAdvert A).Idx} (hhT : healFrom (goldilocksAdvert A) rho cap i gst ≤ T)
-    (hp : LedOn (shapeLeaders S) (goldilocksAdvert A) rho cap i
-      (readyFrom (goldilocksAdvert A) rho gst) rho.horizon) :
-    (reads rho).TxLive (delays rho (goldilocksAdvert A).params.catchUp) g
-      (healFrom (goldilocksAdvert A) rho cap i gst)
-      (delays rho ((goldilocksAdvert A).params.latency cap i)) := by
+    {i : (healthyAdvert A).Idx} (hhT : healFrom (healthyAdvert A) rho cap i gst ≤ T)
+    (hp : LedOn (shapeLeaders S) (healthyAdvert A) rho cap i
+      (readyFrom (healthyAdvert A) rho gst) rho.horizon) :
+    (reads rho).TxLive (delays rho (healthyAdvert A).params.catchUp) g
+      (healFrom (healthyAdvert A) rho cap i gst)
+      (delays rho ((healthyAdvert A).params.latency cap i)) := by
   replace hcap : cap = .available ∨ cap = .stable := by cases cap <;> simp_all
-  have h0 : 0 ≤ healFrom (goldilocksAdvert A) rho cap i gst :=
+  have h0 : 0 ≤ healFrom (healthyAdvert A) rho cap i gst :=
     add_nonneg (le_max_right gst 0) (mul_nonneg (Nat.cast_nonneg _) E.ΔAC_pos.le)
   have hK := hh.healthyCommittee
   rw [← selected_eq rho] at hK

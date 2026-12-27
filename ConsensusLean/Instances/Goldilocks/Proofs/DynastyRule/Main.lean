@@ -20,7 +20,8 @@ theorem goldilocksDynamicCorrect : GoldilocksDynamicCorrect :=
 
 /-- **`GoldilocksDynastyCorrect` holds.** -/
 theorem DynastyRule.goldilocksDynastyCorrect : GoldilocksDynastyCorrect := fun S A =>
-  have h := goldilocks_split dynasty_handsOver (by decide) dynasty_settles (withDynasties S) rfl A
+  have h := goldilocks_split dynasty_handsOver (by decide) dynasty_settles (withDynasties S) rfl
+    A.healthy
   ⟨h.1.table, fun V _ _ hn E rho hv => h.2 V hn E rho hv.toStructuralValid⟩
 
 end Consensus.Goldilocks

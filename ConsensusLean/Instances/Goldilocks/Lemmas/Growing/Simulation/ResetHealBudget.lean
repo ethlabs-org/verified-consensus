@@ -36,7 +36,7 @@ variable {V : Type} [Fintype V] [DecidableEq V]
 /-- **The reset-heal budget at the advertised contract**, at any vote binding: the reset of the
 healthy preparation, its drain slot, and the honest opening of the preparation's repair
 schedule. -/
-theorem goldilocks_resetHealBudgetSupply (S : Setup) (A : ContractAssumptions S)
+theorem goldilocks_resetHealBudgetSupply (S : Setup) (A : HealthyAssumptions S)
     {E : Env V}
     (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
     (hv : rho.ExecutionValid)
@@ -74,7 +74,7 @@ theorem goldilocks_resetHealBudgetSupply (S : Setup) (A : ContractAssumptions S)
     positivity
   obtain ⟨W, Dprep, hlate⟩ := healthy_preparation_initialize_late_at S A V Q hheal0 hhb hp
     (simTraceAt_signCalendar S rho hn _) (Obligations.signGapAt_of_assumptions A _ _)
-    (Obligations.signGap_δt A) (Obligations.contract_heal_ge_reset_signGap A Q.cap Q.index)
+    (Obligations.signGap_δt A) (Obligations.healthyHeal_ge_reset_signGap A Q.cap Q.index)
     A.fgSlots_releaseGap_signGap_le fun _ _ hpT hT hd hTb =>
       Obligations.Growing.healthy_query_cover_at Q hpT hT hd hTb
   obtain ⟨D, -, hDq⟩ := healthy_repair_schedule_of_preparation_at S A V Q W Dprep
@@ -113,22 +113,22 @@ theorem goldilocks_resetHealBudgetSupply (S : Setup) (A : ContractAssumptions S)
   have hbudget : (hsg ▸ C).healing.ResetAdmissible gst D.resetTime := by
     rw [hdeepC, hdeep]
     intro m hm
-    have hadm : 11 + healMargin S A idx.1 ≤ 4 * m := idx.2 m hm
+    have hadm : 11 + healthyMargin S A idx.1 ≤ 4 * m := idx.2 m hm
     have h2 : Healing.drainTime sp D.resetTime + 6 * sp.Δ + 1 ≤ Q.heal := by
       linarith [mul_nonneg (zero_le_one.trans hX) hΔ.le]
-    have hHeal : Q.heal = max gst 0 + (19 + (healMargin S A idx.1 : Time)) * sp.Δ := by
+    have hHeal : Q.heal = max gst 0 + (19 + (healthyMargin S A idx.1 : Time)) * sp.Δ := by
       change max gst 0 + ((K S A).params.heal cap idx : Time) * E.ΔAC = _
       have hΔE : E.ΔAC = sp.Δ := rfl
       rw [hΔE]
-      change max gst 0 + ((contract_heal S A cap idx.1 : Nat) : Time) * sp.Δ = _
-      rw [contract_heal_val, contract_catchUp_val]
+      change max gst 0 + ((healthyHeal S A cap idx.1 : Nat) : Time) * sp.Δ = _
+      rw [healthyHeal_val, healthyCatchUp_val]
       push_cast
       ring
     have hcz' : sp.toParams.slotOf (Healing.cutZ sp.toParams gst) = sp.slot (AC.gbar gst) + 3 := by
       rw [ProtocolBlocks.cutZ_eq]
       exact AC.slot_of_mem sp _ le_rfl
         (by simp only [AC.ACParams.ts]; push_cast; linarith [sp.toParams.hΔ])
-    have hmΔ' : (11 + (healMargin S A idx.1 : Time)) ≤ 4 * (m : Time) := by exact_mod_cast hadm
+    have hmΔ' : (11 + (healthyMargin S A idx.1 : Time)) ≤ 4 * (m : Time) := by exact_mod_cast hadm
     rw [hcz', hslot, hdrain]
     have hcut : Healing.drainTime sp D.resetTime + 4 * sp.Δ ≤
         sp.ts (sp.slot (AC.gbar gst) + 3 + m : Nat) := by

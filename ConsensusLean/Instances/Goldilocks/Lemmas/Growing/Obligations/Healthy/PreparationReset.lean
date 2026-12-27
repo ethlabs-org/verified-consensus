@@ -16,7 +16,7 @@ namespace Consensus.Goldilocks.Obligations.Growing
 
 open AsChainShape Simulation Blocks Shape
 
-variable (S : Setup) (A : ContractAssumptions S) (V : Type) [Fintype V] [DecidableEq V]
+variable (S : Setup) (A : HealthyAssumptions S) (V : Type) [Fintype V] [DecidableEq V]
 
 /-- **A high-source cover supplier of a healthy query** (the `hcover` of
 `resetPremisesUpTo_of_reset_cover_at` at the query's bound): from every reset record up to `T` at
@@ -37,7 +37,7 @@ theorem healthy_preparation_reset_fit_at
       (healthyResetSlack S Q.index : Time) ≤ Q.heal := by
   have h := healthy_heal_margin S A V Q.run Q.hn Q.cap Q.index Q.gst
     (M := healthyResetCoeff S Q.index)
-    (by have := contract_heal_ge_reset S A Q.cap Q.index; omega)
+    (by have := healthyHeal_ge_reset S A Q.cap Q.index; omega)
   rw [healthyResetSlack_val, Nat.cast_zero]
   linarith
 
@@ -52,9 +52,9 @@ theorem healthy_preparation_reset_at
     (hcal : Q.trace.SignCalendarAt (runProposer S Q.run.2 Q.hn) (digestOf S Q.run.2) Q.keys sign)
     {Gs : Nat} (hgap : SignGapAt Q.params.toParams sign Gs 0)
     (hδG : 3 + (Gs + 3) / 4 ≤ Q.params.toParams.fg.δt)
-    (hGs : (contract_catchUp S A : Nat) +
+    (hGs : (healthyCatchUp S A : Nat) +
         (healthyResetCoeff S Q.index + 8 * S.k + 4 * (Q.index : Nat) + 34) + 3 + 5 * Gs ≤
-      contract_heal S A Q.cap Q.index)
+      healthyHeal S A Q.cap Q.index)
     (hGsT : 4 * A.fgSlots + A.releaseGap + Gs ≤ 4 * S.δt)
     (hcover : HealthyQueryCover S A V Q) :
     ∃ a, Healing.Growing.ResetPremisesUpTo Q.trace Q.keys
@@ -86,7 +86,7 @@ theorem healthy_preparation_reset_at
       (simTraceAt_goldilocksRun S Q.run.2 Q.hn Q.valid).toLocalRun) htimeout hcal hgap hδG
     (by
       have hG' : 5 * Gs + 9 ≤ 4 * S.δt + 4 * (Q.index : Nat) + 5 * A.signGap := by
-        rw [contract_heal_val, healMargin_val, healthyResetCoeff_val] at hGs
+        rw [healthyHeal_val, healthyMargin_val, healthyResetCoeff_val] at hGs
         omega
       have hG' : (5 * (Gs : Time) + 9) ≤
           4 * (S.δt : Time) + 4 * ((Q.index : Nat) : Time) + 5 * (A.signGap : Time) := by

@@ -185,8 +185,8 @@ theorem goldilocks_leaves {M : Mechanism} {r : Nat} (one : 1 ≤ r) (hM : M.Hand
   have ho := Obligations.meetsObligations_optimalFaultTolerance (withPolicy M S) A
   have ha := Obligations.meetsObligations_admissible (withPolicy M S) A
   exact ⟨⟨2, by decide, fun _ _ => true⟩, leaves_of hn one hM settles
-    (goldilocks_exampleFacts rfl hM A (fun _ _ => rfl) one_lt_two hn fun rho hv hc i =>
-      goldilocks_healthyRows hM rfl A hn rho hv hc i 0) ha.catchUp_pos ha.β_range.1
+    (goldilocks_exampleFacts rfl hM A.healthy (fun _ _ => rfl) one_lt_two hn fun rho hv hc i =>
+      goldilocks_healthyRows hM rfl A.healthy hn rho hv hc i 0) ha.catchUp_pos ha.β_range.1
     (lt_of_lt_of_eq (by norm_num : (0 : ℚ) < 1 / 2) ho.βK_eq.symm) one_lt_two h5 hD⟩
 
 /-- **Validators leave ePBS**, with every policy that hands over and settles. -/

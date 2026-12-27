@@ -26,8 +26,8 @@ Under growing faults, each node is honest at its own cut and the fault bound is 
 * `reset_premises_of_proposal_gap_at`: from the shared HS premises of a healthy query at a
   forwarding delay `ΔF` and a vote latency `d`, and its honest-proposer gaps, a reset `a` with its
   finite premises through the bound;
-* `final_reset_premises_of_shared_within_at`: for a final query with the pattern `[0, c, 2c, 3c]`,
-  `2 ≤ c` and `3c ≤ δ_t`, that reset through the horizon and the placement of the window.
+* `final_reset_premises_of_shared_within_at`: for a final query, that reset through the horizon and
+  the placement of the window.
 
 The reset bound, the horizon of the gap and the placement are the static
 `final_reset_bounds_within`, the duties of the gap the static `final_query_duty`. -/
@@ -37,7 +37,7 @@ open AsChainShape Simulation Obligations
 open Blocks Shape
 open AC (gbar)
 
-variable (S : Setup) (A : ContractAssumptions S) (V : Type) [Fintype V] [DecidableEq V]
+variable (S : Setup) (A : HealthyAssumptions S) (V : Type) [Fintype V] [DecidableEq V]
 
 /-- **The reset premises of a healthy query from its proposal gaps**: from the shared HS premises
 through the bound at a forwarding delay `ΔF` and the contract's release hold, a vote latency `d`, a
@@ -47,7 +47,7 @@ signing calendar of gap `Gs`, and the honest-proposer gap of the index in every 
 The reset is the healing supplier's real-time reset `Generic.exists_reset_within` at the
 canonical supplier `goldilocks_ac_healing`, on the honest sets truncated after the bound; the
 snapshot is the static `snapshot_of_awake` on the prefix through the bound. The drain of the reset
-ends before the deep quarantine (`DeepAdmits` of the index), as `hbudget` pays the waits. -/
+ends before the deep quarantine (`HealthyAdmits` of the index), as `hbudget` pays the waits. -/
 theorem reset_premises_of_proposal_gap_at
     (Q : HealthyPreparationQueryAt S A V) {ΔF d : Time} {Gs : Nat}
     (hs : Healing.Growing.HSSharedUpTo Q.trace Q.keys (digestOf S Q.run.2) Q.gst ΔF Q.bound
@@ -83,14 +83,14 @@ theorem reset_premises_of_proposal_gap_at
   have hcf := committeeFaultsUpTo_of_healthyOn S Q.run.2 Q.hn Q.valid Q.healthy.committee
   have hfacts := runCommittee_facts S Q.run.2 Q.hn Q.valid
   have hpos := S.committeeSize_pos (Model.pubOf Q.run.1) Q.hn
-  have hβ : (K S A).params.βK ≤ 1 / 2 := by rw [goldilocksContract_params_eq]; exact le_rfl
+  have hβ : (K S A).params.βK ≤ 1 / 2 := by rw [healthyContract_params_eq]; exact le_rfl
   have hready : Q.ready = AC.gbar Q.gst + 19 * Q.params.Δ + 1 := by
-    change max Q.gst 0 + (((contract_coefficients S A).catchUp : Nat) : Time) * Q.params.Δ + 1 = _
-    rw [contract_coefficients_catchUp, contract_catchUp_val]; rfl
+    change max Q.gst 0 + (((healthyCoefficients S A).catchUp : Nat) : Time) * Q.params.Δ + 1 = _
+    rw [healthyCoefficients_catchUp, healthyCatchUp_val]; rfl
   have hg0 := AC.gbar_nonneg Q.gst
   have hr0 : 0 ≤ Q.ready := by linarith
-  have hcz := cutZ_fit_of_catchUp A V (contract_coefficients S A)
-    (by rw [contract_coefficients_catchUp]; exact contract_catchUp_ge_sleepy S A) Q.run Q.hn Q.gst
+  have hcz := cutZ_fit_of_catchUp A V (healthyCoefficients S A)
+    (by rw [healthyCoefficients_catchUp]; exact healthyCatchUp_ge_sleepy S A) Q.run Q.hn Q.gst
   change Healing.cutZ Q.params.toParams Q.gst + Q.params.Δ + 1 ≤ max Q.ready 0 + 4 * Q.params.Δ
     at hcz
   rw [max_eq_left hr0] at hcz
@@ -158,7 +158,7 @@ theorem reset_premises_of_proposal_gap_at
     (Healing.Growing.noRestartUpTo_iff.mpr hs.noRestart) hH
     hpos (.of_faults (hfacts hs.noColl) hpos hβ hcf) (fun D hD => ?_) (hcover a)⟩
   have hadm := mul_le_mul_of_nonneg_right (Nat.cast_le (α := Time).2 (Q.index.2 D hD)) hΔ.le
-  rw [healMargin_val] at hadm
+  rw [healthyMargin_val] at hadm
   have hsa := (AC.ts_le_iff_le_slot Q.params ha0 _).2 le_rfl
   have hdr : Healing.drainTime Q.params a = Q.params.ts (Q.params.slot a : Int) +
       8 * ((S.k : Time) * Q.params.Δ) + 20 * Q.params.Δ := by
@@ -167,12 +167,11 @@ theorem reset_premises_of_proposal_gap_at
   push_cast at hadm
   linarith [ProtocolBlocks.lt_cutZ Q.params Q.gst]
 
-/-- **The reset premises and the placement of a final query, at a forwarding delay `ΔF` and a
-gap `c`**, under growing faults. -/
+/-- **The reset premises and the placement of a final query, at a forwarding delay `ΔF`**, under
+growing faults. -/
 theorem final_reset_premises_of_shared_within_at
     (Q : FinalQueryAt S A V)
-    {c : Nat} (hc2 : 2 ≤ c)
-    (h3c : 3 * c ≤ S.δt) (hpat : (finalWindow A).offsets = [0, c, 2 * c, 3 * c]) {ΔF : Time}
+    {ΔF : Time}
     (hs : Healing.Growing.HSSharedUpTo Q.trace Q.keys
       (digestOf S Q.run.2) Q.gst ΔF
       Q.run.2.horizon ((A.releaseGap : Time) * Q.params.Δ))
@@ -216,7 +215,7 @@ theorem final_reset_premises_of_shared_within_at
       (L := L + Gs) (by linarith)
       (by change _ ≤ _ * Q.params.Δ at hdL; change _ ≤ _ * Q.params.Δ; push_cast; linarith)
       (by change _ + _ * Q.params.Δ ≤ _ at hmature; change _ + _ * Q.params.Δ ≤ _ + _ * Q.params.Δ
-          push_cast; linarith) Q.bounded hc2 h3c
+          push_cast; linarith) Q.bounded
   obtain ⟨a, ha0, hab, h⟩ := reset_premises_of_proposal_gap_at S A V Q.toPreparation hs hd0 hlat
     htimeout hcal hgap hδG
     (by
@@ -226,7 +225,7 @@ theorem final_reset_premises_of_shared_within_at
     hBh
     (fun s₀ N hs₀ hN x₀ hx₀ hxN => by
       obtain ⟨x, hxl, hxr, hx0, hxh, hx⟩ := final_query_duty S A V Q.run Q.hn Q.index Q.gst
-        Q.progress hpat (by rw [max_eq_left hr0]; exact hs₀) (hgapN N hN) x₀ hx₀ hxN
+        Q.led (by rw [max_eq_left hr0]; exact hs₀) (hgapN N hN) x₀ hx₀ hxN
       obtain ⟨k, P, hP, hk, -, -, hPs, -⟩ := final_duty_proposal_run_at S A V Q hx0 hxh hx
       exact ⟨x, hxl, hxr, by rw [Q.params.slotTime_eq]; exact hP.1, k, P, hk, hPs⟩)
     hcover

@@ -1,5 +1,6 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Generic.EngineTransport
+public import ConsensusLean.Milestones.TimelyLeaders
 
 @[expose] public section
 
@@ -28,47 +29,52 @@ variable {P : Params} {A : NodeAC P} {O : OutputSchema} {Info : Type}
 instance fit, not a restriction on admissible correctness contracts. -/
 def CommitteeHalfFit (K : Contract ProgressReq) : Prop := K.params.βK ≤ 1 / 2
 
-/-- Four actual anchors with exact spacing and final publication slack. No constant-frame
-premise is hidden in this data. Acceptance, height and processing are supplied separately. -/
+/-- Honest anchors at slots that come in time (`TimelyLeaders`), and final publication slack.
+`leaders` holds the slots, counted from the first anchor, and `last` is the greatest one; the values
+of `block` and `cut` at other slots mean nothing. No constant-frame premise is hidden in this data.
+Acceptance, height and processing are supplied separately. -/
 structure FinalProductionWindow (M : RunMap rho payload) (catchUp hold : Time)
     (query deadline : Time) where
   start : Nat
+  leaders : Set Nat
   gap : Nat
   gap_two : 2 ≤ gap
-  gap_span : 3 * gap ≤ P.δt
-  block : Fin 4 → A.Blk
-  cut : Fin 4 → Nat
-  slots : ∀ a, (block a).slot = start + a.val * gap
-  proposals : ∀ a, M.trace.ProposesAt (block a).proposer (cut a) (block a)
-  ready : ∀ a, ReadyCut M.trace M.honest catchUp (block a).proposer (cut a)
-  honest_hold : ∀ a, (block a).proposer ∈ M.honest (M.trace.time (cut a) + hold)
+  timely : ProtocolBlocks.TimelyLeaders leaders gap P.δt
+  last : Nat
+  last_mem : last ∈ leaders
+  le_last : ∀ a ∈ leaders, a ≤ last
+  block : Nat → A.Blk
+  cut : Nat → Nat
+  slots : ∀ a ∈ leaders, (block a).slot = start + a
+  proposals : ∀ a ∈ leaders, M.trace.ProposesAt (block a).proposer (cut a) (block a)
+  ready : ∀ a ∈ leaders, ReadyCut M.trace M.honest catchUp (block a).proposer (cut a)
+  honest_hold : ∀ a ∈ leaders, (block a).proposer ∈ M.honest (M.trace.time (cut a) + hold)
   fresh : query < M.trace.time (cut 0)
-  ordered : StrictMono cut
-  bounded : ∀ a, M.trace.time (cut a) ≤ deadline
-  publication : M.trace.time (cut 3) + P.Δ ≤ deadline
+  bounded : ∀ a ∈ leaders, M.trace.time (cut a) ≤ deadline
+  publication : M.trace.time (cut last) + P.Δ ≤ deadline
 
-/-- Actual acceptance, chaining and three own-reader height increases of one selected
-window. This predicate is evidence to be supplied jointly with that window, not a law for
-arbitrary windows. FrameWindow is not manufactured. -/
+/-- Actual acceptance, chaining and the height increases of one selected window, between any two
+anchors at least `gap` slots apart. This predicate is evidence to be supplied jointly with that
+window, not a law for arbitrary windows. FrameWindow is not manufactured. -/
 def FinalHeightSupply (M : RunMap rho payload) (catchUp hold query deadline : Time)
     (W : FinalProductionWindow M catchUp hold query deadline) : Prop :=
-  (∀ a, M.trace.AcceptAt (W.block a).proposer (W.cut a) (W.block a)) ∧
-  (∀ a b, a ≤ b → Anc (M.trace.HonestBlocksAt M.honest) (W.block a) (W.block b)) ∧
-  ∀ a : Fin 3, ∃ z i j, z ∈ M.honest (M.trace.time i) ∧ z ∈ M.honest (M.trace.time j) ∧
-    W.block a.castSucc ∈ (M.trace.state z i).fg.tree ∧
-    W.block a.succ ∈ (M.trace.state z j).fg.tree ∧
-    ((M.trace.state z i).fg.σ (W.block a.castSucc).root).h + 1 ≤
-      ((M.trace.state z j).fg.σ (W.block a.succ).root).h
+  (∀ a ∈ W.leaders, M.trace.AcceptAt (W.block a).proposer (W.cut a) (W.block a)) ∧
+  (∀ a ∈ W.leaders, ∀ b ∈ W.leaders, a ≤ b →
+    Anc (M.trace.HonestBlocksAt M.honest) (W.block a) (W.block b)) ∧
+  ∀ a ∈ W.leaders, ∀ b ∈ W.leaders, a + W.gap ≤ b →
+    ∃ z i j, z ∈ M.honest (M.trace.time i) ∧ z ∈ M.honest (M.trace.time j) ∧
+      W.block a ∈ (M.trace.state z i).fg.tree ∧ W.block b ∈ (M.trace.state z j).fg.tree ∧
+      ((M.trace.state z i).fg.σ (W.block a).root).h + 1 ≤
+        ((M.trace.state z j).fg.σ (W.block b).root).h
 
-/-- All-form joint final production at the advertised query/deadline and actual FG delay.
-The same selected window has a non-genesis first anchor whose proposer is ready at its cut, and
-actual acceptance, chaining and height evidence. No gap or latency is enlarged here. -/
+/-- Joint final production at the advertised query/deadline and actual FG delay, on runs with the
+final premise `Led`: the leaders come often enough and in time. The same selected window has a
+non-genesis first anchor whose proposer is ready at its cut, and actual acceptance, chaining and
+height evidence. No gap or latency is enlarged here. -/
 def FinalWindowSupply (M : RunMap rho payload) (K : Contract ProgressReq)
-    (catchUp hold : Time) : Prop :=
+    (Led : K.Idx → Time → Prop) (catchUp hold : Time) : Prop :=
   rho.ExecutionValid → ¬ rho.HashCollision → ∀ idx g t,
-    HealthyFacts M K g →
-    (Sys F V).prog (shapeProgress F V) K .final idx ((Sys F V).ready K g ⟨E, rho⟩)
-      rho.horizon ⟨E, rho⟩ →
+    HealthyFacts M K g → Led idx g →
     (Sys F V).heal K .final idx g ⟨E, rho⟩ ≤ t →
     t + (K.params.latency .final idx : Time) * E.ΔAC ≤ rho.horizon →
     (∃ v, rho.point.Ready ((Sys F V).cDur K ⟨E, rho⟩) v

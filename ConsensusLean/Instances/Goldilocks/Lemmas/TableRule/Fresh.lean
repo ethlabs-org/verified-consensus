@@ -3,7 +3,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.Effective
 public import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.Link
 import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.Held
 import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Certificates
-import ConsensusLean.ProtocolBlocks.Lemmas.FG.FinalWindow
+public import ConsensusLean.ProtocolBlocks.Lemmas.FG.FinalWindow
 import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Chains
 import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.Replay
 import ConsensusLean.Lemmas.Tactic.Linarith
@@ -15,15 +15,16 @@ import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Invariants
 
 public section
 
-/-! # Fresh finality on a chain, from four anchors
+/-! # Fresh finality on a chain, from a window of anchors
 
-Three height steps within the timeout finalize the first anchor on the chain itself
-(`coverage_of_anchor_window`). So the block that makes the third step has what `FreshFinal` asks
+A window of honest anchors finalizes the first one on the chain itself, at three heights above it
+(`FinalizesAt`). So the block that makes the third step has what `FreshFinal` asks
 for (`fresh_of_anchors`). On a run, `FinalAnchors` is all that the healthy proofs still owe
 (`TraceLink.freshFinal`). -/
 
 namespace Consensus.Goldilocks.TableRule
 open FG DynastyRule
+open ProtocolBlocks (FinalizesAt finalizesAt_iff)
 
 variable {M : Mechanism} {P : Params} {ACP : Type} {acp₀ : ACP} {st : Store P ACP}
 
@@ -40,18 +41,19 @@ private theorem reaches {A B : NodeBlock P ACP} (h : st.Anc A B) {j : Nat}
       exact ⟨Y', hY', Z', hZ', hpar, h1, h2.tail hp, h3, h4⟩
     · exact ⟨Y, hp.1, Z, hp.2.1, hp.2.2, hAY.tail hp, .refl, by omega, hB⟩
 
-/-- **Fresh finality from anchors.** If the height grows by three from a held block `A` to a held
-block `B`, within the timeout, then the chain of `B` has a block `Z` that advances the height and at
+/-- **Fresh finality from anchors.** If the chain of a held block `B` finalizes `A` at three heights
+above it, then the chain of `B` has a block `Z` that advances the height and at
 which the chain has finalized `A` or a later block. -/
 theorem fresh_of_anchors (hQ : P.fg.quorum = M.quorum P.fg) (hr : st.Reachable acp₀)
     {A B : NodeBlock P ACP} (hAB : st.Anc A B) (hpos : 0 < A.slot)
-    (hadv : (st.σ A.root).h + 3 ≤ (st.σ B.root).h) (hsl : B.slot ≤ A.slot + P.fg.δt) :
+    (hfin : FinalizesAt st A B) :
     ∃ a Z p q, a ++ [Z] <+: (st.σ B.root).chain ∧ M.run P.fg a = some p ∧
       M.run P.fg (a ++ [Z]) = some q ∧ p.1.h < q.1.h ∧ 0 < q.1.hF ∧
       A.slot ≤ slotOf (a ++ [Z]) q.1.F ∧ Z.slot ≤ B.slot := by
+  obtain ⟨hadv, hcov⟩ := finalizesAt_iff.1 hfin
   obtain ⟨Y, hY, Z, hZ, hpar, hAZ, hZB, hlt, hle⟩ := reaches hAB (by omega) hadv
   have hZs := ProtocolBlocks.slot_le_of_anc hr hZB
-  obtain ⟨F, hF, hAF⟩ := ProtocolBlocks.coverage_of_anchor_window hr hZ hAZ hle (hZs.trans hsl)
+  obtain ⟨F, hF, hAF⟩ := hcov Z hZ hAZ hZB hle
   have hch := ProtocolBlocks.held_chain_step hr hY hZ hpar
   obtain ⟨p, hp, hpσ⟩ := held_run hQ hr hY
   obtain ⟨q, hq, hqσ⟩ := held_run hQ hr hZ
@@ -107,16 +109,16 @@ variable {O : OutputSchema} {F : ProtocolFamily O} {V : Type} [Fintype V] [Decid
 
 /-- **What the healthy proofs owe to a policy for `effective`**: from `heal` on, whatever the query
 time `t`, the finalized chain of a node that is ready `D + R` delays later contains the chain of a
-block `B` that an honest node held, and `B` closes a window of anchors: it is three heights above an
-ancestor `A`, within the timeout, `A` is proposed at `t` or later, and `B` at most `D` delays after
+block `B` that an honest node held, and `B` closes a window of anchors: its chain finalizes an
+ancestor `A` (`FinalizesAt`), `A` is proposed at `t` or later, and `B` at most `D` delays after
 `t`. -/
 def FinalAnchors (c : Time) (N : Host F (pubOf E)) (rho : Run F E) (heal : Time) (D R : Nat) :
     Prop :=
   ∀ v j t, j ≤ rho.events.length → rho.point.Ready c v (rho.cutTime j) → heal ≤ t →
     t + delays rho (D + R) ≤ rho.cutTime j →
     ∃ u k, HonestCut rho u k ∧ ∃ A, ∃ B ∈ (nodeAt N rho u k).fg.tree,
-      (nodeAt N rho u k).fg.Anc A B ∧ 0 < A.slot ∧ B.slot ≤ A.slot + N.P.fg.δt ∧
-      ((nodeAt N rho u k).fg.σ A.root).h + 3 ≤ ((nodeAt N rho u k).fg.σ B.root).h ∧
+      (nodeAt N rho u k).fg.Anc A B ∧ 0 < A.slot ∧
+      FinalizesAt (nodeAt N rho u k).fg A B ∧
       t ≤ N.P.slotTime A.slot ∧ N.P.slotTime B.slot ≤ t + delays rho D ∧
       ((nodeAt N rho u k).fg.σ B.root).chain <+: finalChain (nodeAt N rho v j)
 
@@ -127,15 +129,15 @@ theorem TraceLink.freshFinal {N : Host F (pubOf E)} {rho : Run F E} {hn : N.P.n 
     (hQ : N.P.fg.quorum = M.quorum N.P.fg) {c heal : Time} {D R : Nat}
     (h : FinalAnchors c N rho heal D R) : FreshFinal M c N rho heal D R := by
   refine freshFinal_iff.mpr fun v j t hj hr ht hle => ?_
-  obtain ⟨u, k, hu, A, B, -, hAB, hpos, hsl, hadv, hA, hBt, hch⟩ := h v j t hj hr ht hle
+  obtain ⟨u, k, hu, A, B, -, hAB, hpos, hfin, hA, hBt, hch⟩ := h v j t hj hr ht hle
   obtain ⟨a, Z, p, q, hpre, hp, hq, hh, hF, hs, hZ⟩ := fresh_of_anchors
-    hQ (L.holds hv hu).1 hAB hpos hadv hsl
+    hQ (L.holds hv hu).1 hAB hpos hfin
   have mono := N.P.slotTime_strictMono.monotone
   exact ⟨a, Z, p, q, hpre.trans hch, hp, hq, hh, hF, hA.trans (mono hs), (mono hZ).trans hBt⟩
 
 /-- **What a healthy proof shows about final liveness**, for a final latency of `l` delays: every
 query `q` from `heal` on has a window of two blocks `A` and `B` of a kind `good` (the proposals of
-honest nodes), `B` three heights above `A` and within the timeout. `A` comes six delays before the
+honest nodes), and the chain of `B` finalizes `A` (`FinalizesAt`). `A` comes six delays before the
 deadline `q + l`, and is on the finalized chain of every reader that is ready then. -/
 def FinalWindows (c : Time) (N : Host F (pubOf E)) (rho : Run F E) (heal : Time) (l : Nat)
     (good : N.A.Blk → Prop) : Prop :=
@@ -143,8 +145,8 @@ def FinalWindows (c : Time) (N : Host F (pubOf E)) (rho : Run F E) (heal : Time)
     (∃ v, rho.point.Ready c v (q + delays rho l)) →
     ∃ u k, HonestCut rho u k ∧ ∃ A ∈ (nodeAt N rho u k).fg.tree,
       ∃ B ∈ (nodeAt N rho u k).fg.tree, good A ∧ good B ∧
-      (nodeAt N rho u k).fg.Anc A B ∧ A.slot ≤ B.slot ∧ B.slot ≤ A.slot + N.P.fg.δt ∧
-      ((nodeAt N rho u k).fg.σ A.root).h + 3 ≤ ((nodeAt N rho u k).fg.σ B.root).h ∧
+      (nodeAt N rho u k).fg.Anc A B ∧ A.slot ≤ B.slot ∧
+      FinalizesAt (nodeAt N rho u k).fg A B ∧
       q < N.P.slotTime A.slot ∧ N.P.slotTime A.slot + 6 * E.ΔAC ≤ q + delays rho l ∧
       N.P.slotTime B.slot + E.ΔAC ≤ q + delays rho l ∧
       ∀ v, rho.point.Ready c v (q + delays rho l) →
@@ -157,8 +159,8 @@ theorem finalWindows_iff {c : Time} {N : Host F (pubOf E)} {rho : Run F E} {heal
       (∃ v, rho.point.Ready c v (q + delays rho l)) →
       ∃ u k, HonestCut rho u k ∧ ∃ A ∈ (nodeAt N rho u k).fg.tree,
         ∃ B ∈ (nodeAt N rho u k).fg.tree, good A ∧ good B ∧
-        (nodeAt N rho u k).fg.Anc A B ∧ A.slot ≤ B.slot ∧ B.slot ≤ A.slot + N.P.fg.δt ∧
-        ((nodeAt N rho u k).fg.σ A.root).h + 3 ≤ ((nodeAt N rho u k).fg.σ B.root).h ∧
+        (nodeAt N rho u k).fg.Anc A B ∧ A.slot ≤ B.slot ∧
+        FinalizesAt (nodeAt N rho u k).fg A B ∧
         q < N.P.slotTime A.slot ∧ N.P.slotTime A.slot + 6 * E.ΔAC ≤ q + delays rho l ∧
         N.P.slotTime B.slot + E.ΔAC ≤ q + delays rho l ∧
         ∀ v, rho.point.Ready c v (q + delays rho l) →
@@ -211,10 +213,10 @@ theorem TraceLink.finalAnchors {N : Host F (pubOf E)} {rho : Run F E} {hn : N.P.
     fun hs hf => hr.1 (rho.faultyAt_mono hs hf)
   have rd : ∀ {s}, heal ≤ s → s ≤ rho.cutTime j → rho.point.Ready c v s :=
     fun h1 h2 => ready v _ h1 (h2.trans hh) (honest h2)
-  obtain ⟨u, k, hu, A, hA, B, hB, gA, gB, hAB, hAs, hsl, hadv, hqA, -, hqB, -⟩ :=
+  obtain ⟨u, k, hu, A, hA, B, hB, gA, gB, hAB, hAs, hfin, hqA, -, hqB, -⟩ :=
     window t ht (by linarith) ⟨v, rd (by linarith) (by linarith)⟩
   -- the later query, one delay early, so that its read is before the cut `j`
-  obtain ⟨u', k', hu', A', hA', -, -, gA', -, -, -, -, -, hqA', hA6, -, hread⟩ :=
+  obtain ⟨u', k', hu', A', hA', -, -, gA', -, -, -, -, hqA', hA6, -, hread⟩ :=
     window (rho.cutTime j - delays rho l - E.ΔAC) (by linarith) (by linarith)
       ⟨v, rd (by linarith) (by linarith)⟩
   have mono := N.P.slotTime_strictMono
@@ -224,7 +226,7 @@ theorem TraceLink.finalAnchors {N : Host F (pubOf E)} {rho : Run F E} {hn : N.P.
     have h : A.slot = 0 := by omega
     rw [h, N.P.slotTime_zero] at hqA
     linarith
-  refine ⟨u, k, hu, A, B, hB, hAB, hpos, hsl, hadv, hqA.le, by rw [e2]; linarith, ?_⟩
+  refine ⟨u, k, hu, A, B, hB, hAB, hpos, hfin, hqA.le, by rw [e2]; linarith, ?_⟩
   have hcut : (reads rho).endCut (rho.cutTime j - delays rho l - E.ΔAC + delays rho l) ≤ j := by
     by_contra h
     push Not at h

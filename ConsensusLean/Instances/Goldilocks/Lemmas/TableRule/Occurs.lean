@@ -77,11 +77,11 @@ theorem weighted_sleepyOccurs (S : Setup) (M : Mechanism) (hS : S.quorum = M.quo
 
 /-- **The weighted regimes occur** wherever there is room, for every mechanism that the node counts
 with. -/
-theorem weighted_occurs (S : Setup) (A : ContractAssumptions S) (M : Mechanism)
+theorem weighted_occurs (S : Setup) (A : HealthyAssumptions S) (M : Mechanism)
     (hS : S.quorum = M.quorum) (V : Type) [Fintype V] [DecidableEq V]
-    (hr : (goldilocksAdvert A).params.Room (Fintype.card V)) :
+    (hr : (healthyAdvert A).params.Room (Fintype.card V)) :
     let L := goldilocksLeaders S
-    let K := goldilocksAdvert A
+    let K := healthyAdvert A
     Occurs L K (weighted K M (goldilocksHost S)) V := by
   intro L K
   have ha : K.params.Admissible := Obligations.meetsObligations_admissible S A
@@ -103,11 +103,11 @@ theorem weighted_occurs (S : Setup) (A : ContractAssumptions S) (M : Mechanism)
 healthy run in the weighted regime has a faulty proposer in every `gap` consecutive slots, while the
 leader pattern of `cap` recurs, a transaction is owed, and one whole window of the pattern lies
 between the first ready time and the horizon. -/
-theorem weighted_badProposer (S : Setup) (A : ContractAssumptions S) (M : Mechanism) (V : Type)
-    [Fintype V] [DecidableEq V] (hr : (goldilocksAdvert A).params.Room (Fintype.card V))
+theorem weighted_badProposer (S : Setup) (A : HealthyAssumptions S) (M : Mechanism) (V : Type)
+    [Fintype V] [DecidableEq V] (hr : (healthyAdvert A).params.Room (Fintype.card V))
     (cap : Capability) (Δ g : Time) (h₁ : 1 < Δ) :
     let L := goldilocksLeaders S
-    let K := goldilocksAdvert A
+    let K := healthyAdvert A
     ∃ (i : K.Idx) (E : Env V) (rho : Model.Run (goldilocksFamily S) E),
       CleanAt Δ rho ∧ StaticFaults rho.point ∧
       HealthyLed L K (weighted K M (goldilocksHost S)) rho cap i g ∧

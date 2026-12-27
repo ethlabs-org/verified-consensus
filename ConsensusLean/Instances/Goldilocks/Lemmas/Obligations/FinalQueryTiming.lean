@@ -1,9 +1,10 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Milestones.Contract
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.FinalWindowBase
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.ContractDefs
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.ResetCoefficients
 import ConsensusLean.Spec.Problem.Basic
 import ConsensusLean.ProtocolBlocks.Lemmas.Arithmetic.FinalWindow
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Outcome.Foundation
 import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.ProposerGap
 import ConsensusLean.Spec.Blocks.Progress
 import ConsensusLean.Lemmas.Blocks.Facts
@@ -20,12 +21,12 @@ A final query's progress, maturity and horizon bound are premises on its run, GS
 index only. The timing facts below are stated on these, so the final query of constant faults and
 that of growing faults use them alike:
 
-* `final_query_duty`: the final recurrence (`recurrence_gap` on the pattern `[0, c, 2c, 3c]`) gives,
+* `final_query_duty`: the final premise `FinalLed` (`recurrence_gap` on `LedInTime.single`) gives,
   in every slot window `[x₀, x₀ + X)` inside `[s₀, N]`, a slot `x > 0` with `t_x ≤ horizon` whose
   designated proposer duty is honest and ready;
 * `final_reset_bounds_within`: the ready scalar, the snapshot fit, the reset bound
   `B = ready + (16 L_drain + 24δ_t + 24X + 40)·Δ + 5d` between `ready + 4Δ` and the horizon, the
-  horizon of every gap window that the reset frame reads (`final_heal_horizon_fit_within`), and the
+  horizon of every gap window that the reset frame reads (the final latency pays for it), and the
   placement (H3) of every reset `0 ≤ a ≤ B` at `u_min = slot a + 2k + 5`. The coefficient input is
   the final heal margin. -/
 
@@ -35,7 +36,7 @@ open AsChainShape Simulation
 open Blocks Shape
 open AC (gbar)
 
-variable (S : Setup) (A : ContractAssumptions S) (V : Type) [Fintype V] [DecidableEq V]
+variable (S : Setup) (A : HealthyAssumptions S) (V : Type) [Fintype V] [DecidableEq V]
 
 /-- The grid of the run's family has the protocol slot times. -/
 private theorem grid_slotTime (run : (Sys (goldilocks S) V).Run)
@@ -56,39 +57,20 @@ private theorem grid_slotLen (run : (Sys (goldilocks S) V).Run)
   push_cast at h1
   linarith only [h1]
 
-/-- The final progress premise is the recurrence of the final pattern on the run's grid. -/
-private theorem final_recurrence {run : (Sys (goldilocks S) V).Run}
-    {index : (K S A).Idx}
-    {gst : Time}
-    (hprog : (Sys (goldilocks S) V).prog
-      (shapeProgress (goldilocks S) V)
-      (K S A) .final index
-      ((Sys (goldilocks S) V).ready (K S A) gst run) run.2.horizon run) :
-    PatternRecurrence run.2.point run.2.key
-      (fun s => run.2.sel (.proposer s))
-      (goldilocks S (Model.pubOf run.1)).skel.grid
-      ⟨finalWindow A, index, 1⟩ ((Sys (goldilocks S) V).cDur (K S A) run)
-      ((Sys (goldilocks S) V).ready (K S A) gst run) run.2.horizon := by
-  simpa only [System.prog, shapeProgress, shapeHolds, goldilocksContract, ↓reduceIte,
-    Model.sysExternal, System.pt, Sys, Model.sysOf, Model.Run.point] using hprog
-
-/-- **The honest-ready duties of a final query.** For the final pattern `[0, c, 2c, 3c]` (`hpat`,
-span `3c`), with `max ready 0 + 4Δ ≤ t_{s₀}` and `t_{N + 3c} ≤ horizon`, every slot window
+/-- **The honest-ready duties of a final query.** For windows of `A.span` slots,
+with `max ready 0 + 4Δ ≤ t_{s₀}` and `t_{N + span} ≤ horizon`, every slot window
 `[x₀, x₀ + X)` inside `[s₀, N]` has a slot `x > 0` with `t_x ≤ horizon` whose designated proposer
 duty is honest and ready for the catch-up duration, with the hold `Δ_AC`. -/
 theorem final_query_duty (run : (Sys (goldilocks S) V).Run)
     (hn : 1 ≤ Fintype.card V)
     (index : (K S A).Idx) (gst : Time)
-    (hprog : (Sys (goldilocks S) V).prog
-      (shapeProgress (goldilocks S) V)
-      (K S A) .final index
-      ((Sys (goldilocks S) V).ready (K S A) gst run) run.2.horizon run)
-    {c : Nat} (hpat : (finalWindow A).offsets = [0, c, 2 * c, 3 * c]) {s₀ N : Nat}
+    (hled : FinalLed S A V run index gst)
+    {s₀ N : Nat}
     (hs : max ((Sys (goldilocks S) V).ready (K S A) gst run) 0 +
         4 * (S.params (Model.pubOf run.1) hn).Δ ≤
       (S.params (Model.pubOf run.1) hn).ts s₀)
     (hN : (S.params (Model.pubOf run.1) hn).ts
-      (N + 3 * c : Nat) ≤ run.2.horizon) :
+      (N + A.span : Nat) ≤ run.2.horizon) :
     ∀ x₀, s₀ ≤ x₀ → x₀ + (index : Nat) ≤ N + 1 → ∃ x, x₀ ≤ x ∧ x < x₀ + (index : Nat) ∧
       0 < x ∧
       (S.params (Model.pubOf run.1) hn).ts x ≤
@@ -97,18 +79,25 @@ theorem final_query_duty (run : (Sys (goldilocks S) V).Run)
         ((Sys (goldilocks S) V).cDur (K S A) run)
         ((goldilocks S (Model.pubOf run.1)).skel.grid.slotTime x)
             run.2.point.env.ΔAC := by
-  have hrec := final_recurrence S A V hprog
-  have hspan : (goldilocks S (Model.pubOf run.1)).skel.grid.slotTime N +
-      (((⟨finalWindow A, index, 1⟩ : Recurrence).pattern.span : Nat) : Time) *
-        (goldilocks S (Model.pubOf run.1)).skel.grid.slotLen =
-      (S.params (Model.pubOf run.1) hn).ts
-        (N + 3 * c : Nat) := by
-    rw [← grid_slotTime S V run hn,
-      (goldilocks S (Model.pubOf run.1)).skel.grid.slotTime_add]
-    simp [finalWindow_span_of_offsets S A hpat]
-  have hgap := ProtocolBlocks.recurrence_gap hrec (by rw [hpat]; simp) (s₀ := s₀) (N := N)
+  have hrec := hled.single
+  have hstop : (goldilocks S (Model.pubOf run.1)).skel.grid.slotTime N ≤
+      min run.2.horizon run.2.point.horizon -
+        (A.span : Time) * (goldilocks S (Model.pubOf run.1)).skel.grid.slotLen := by
+    have e : min run.2.horizon run.2.point.horizon = run.2.horizon := min_self _
+    rw [← grid_slotTime S V run hn, (goldilocks S (Model.pubOf run.1)).skel.grid.slotTime_add]
+      at hN
+    rw [e]
+    linarith only [hN]
+  have hg0 := mul_nonneg (Nat.cast_nonneg (α := Time) A.span)
+    (goldilocks S (Model.pubOf run.1)).skel.grid.slotLen_pos.le
+  have e0 : ((Pattern.single.span : Nat) : Time) = 0 := rfl
+  have hgap := ProtocolBlocks.recurrence_gap hrec (List.mem_singleton.2 rfl) (s₀ := s₀) (N := N)
     (by rw [grid_slotLen S V run hn, grid_slotTime S V run hn]; exact hs)
-    (by rw [hspan]; exact hN) (by rw [hspan]; exact hN)
+    (by change _ + ((Pattern.single.span : Nat) : Time) * _ ≤ _
+        rw [e0, zero_mul, add_zero]; exact hstop)
+    (by change _ + ((Pattern.single.span : Nat) : Time) * _ ≤ _
+        rw [e0, zero_mul, add_zero]
+        exact hstop.trans ((sub_le_self _ hg0).trans (min_le_right _ _)))
   have hΔ :=
     (S.params (Model.pubOf run.1) hn).toParams.hΔ
   intro x₀ hx₀ hxN
@@ -127,30 +116,28 @@ theorem final_query_duty (run : (Sys (goldilocks S) V).Run)
     · exact h
   have hxts : (S.params (Model.pubOf run.1) hn).ts x ≤
       (S.params (Model.pubOf run.1) hn).ts
-        (N + 3 * c : Nat) :=
+        (N + A.span : Nat) :=
     (AC.ts_le_iff _).2 (by exact_mod_cast
-      (Nat.le_of_lt_succ (hxr.trans_le hxN)).trans (Nat.le_add_right N (3 * c)))
-  exact ⟨x, hxl, hxr, hx0, hxts.trans hN, by simpa using hx⟩
+      (Nat.le_of_lt_succ (hxr.trans_le hxN)).trans (Nat.le_add_right N A.span))
+  exact ⟨x, hxl, hxr, hx0, hxts.trans hN, by
+    change HonestReadyIn _ _ _ _ _ _ (((1 : Nat) : Time) * _) at hx
+    rwa [Nat.cast_one, one_mul] at hx⟩
 
-/-- **The slots of a final window.** For the final pattern `[0, c, 2c, 3c]` (`hpat`), the latency
-budget `hlat` of a span-`3c` window and the placement `hplace` of a reset `a` at
-`u_min = slot a + 2k + 5`, the two queries of the final recurrence (`two_query_placement`) give a
-seed slot `u > 0` and a window start `s₀ ≥ u + δt` with honest-ready duties at `u` and at the four
-anchors `s₀ + [0, c, 2c, 3c]` (each at a positive slot within the horizon): `t_u`, `t_{s₀}` and
-`t_{s₀ + 3c}` within the horizon, the drain of `a` before `t_u ≤ t_{s₀}`, `ḡ + 4Δ ≤ t_u`,
-`ḡ ≤ t_u + 6Δ`, `ḡ ≤ t_{s₀} + 6Δ`, the query before `t_{s₀}` and `t_{s₀ + 3c}`, and the slack
-`t_{s₀ + 3c} + Δ ≤ deadline`. -/
+/-- **The slots of a final window.** With the latency budget `hlat` of a window of `L = A.span`
+slots and the placement `hplace` of a reset `a` at `u_min = slot a + 2k + 5`, two queries of the
+final premise (`two_query_placement`) give a seed slot `u > 0` and a window start `s₀ ≥ u + δt`,
+with an honest-ready duty at `u` and leaders in time after `s₀` (each at a positive slot within the
+horizon): `t_u`, `t_{s₀}` and `t_{s₀ + L}` within the horizon, the drain of `a` before
+`t_u ≤ t_{s₀}`, `ḡ + 4Δ ≤ t_u`, `ḡ ≤ t_u + 6Δ`, `ḡ ≤ t_{s₀} + 6Δ`, the query before `t_{s₀}` and
+`t_{s₀ + L}`, and the slack `t_{s₀ + L} + Δ ≤ deadline`. -/
 theorem final_window_slots (run : (Sys (goldilocks S) V).Run)
     (hn : 1 ≤ Fintype.card V)
     (index : (K S A).Idx) (gst query : Time)
-    (hprog : (Sys (goldilocks S) V).prog
-      (shapeProgress (goldilocks S) V)
-      (K S A) .final index
-      ((Sys (goldilocks S) V).ready (K S A) gst run) run.2.horizon run)
+    (hled : FinalLed S A V run index gst)
     (hbounded : query + ((K S A).params.latency .final index : Time) * run.1.ΔAC ≤
       run.2.horizon)
-    {c : Nat} (hpat : (finalWindow A).offsets = [0, c, 2 * c, 3 * c]) {a : Time}
-    (hlat : query + 4 * ((index : Nat) + 3 * c) *
+    {a : Time}
+    (hlat : query + 4 * ((index : Nat) + A.span) *
         (S.params (Model.pubOf run.1) hn).Δ +
         (S.params (Model.pubOf run.1) hn).Δ ≤
       query + ((K S A).params.latency .final index : Time) * run.1.ΔAC)
@@ -165,30 +152,26 @@ theorem final_window_slots (run : (Sys (goldilocks S) V).Run)
       query + (goldilocks S (Model.pubOf run.1)).skel.grid.slotLen) :
     let sp := S.params (Model.pubOf run.1) hn
     let G := (goldilocks S (Model.pubOf run.1)).skel.grid
-    ∃ u s₀ : Nat, 0 < u ∧ u + sp.toParams.fg.δt ≤ s₀ ∧
+    ∃ (u s₀ : Nat) (O : Set Nat), ProtocolBlocks.TimelyLeaders O A.finalSlots S.δt ∧ 0 < u ∧
+      u + sp.toParams.fg.δt ≤ s₀ ∧
       HonestReadyIn run.2.point run.2.key (fun s => run.2.sel (.proposer s)) u
         ((Sys (goldilocks S) V).cDur (K S A) run)
         (G.slotTime u) run.2.point.env.ΔAC ∧
-      (∀ i : Fin 4, 0 < s₀ + ![0, c, 2 * c, 3 * c] i ∧
-        sp.ts (s₀ + ![0, c, 2 * c, 3 * c] i : Nat) ≤ run.2.horizon ∧
-        HonestReadyIn run.2.point run.2.key (fun s => run.2.sel (.proposer s))
-          (s₀ + ![0, c, 2 * c, 3 * c] i)
+      (∀ j ∈ O, (j ≤ A.span ∧ j + 1 ≠ A.span) ∧ 0 < s₀ + j ∧ sp.ts (s₀ + j : Nat) ≤ run.2.horizon ∧
+        HonestReadyIn run.2.point run.2.key (fun s => run.2.sel (.proposer s)) (s₀ + j)
           ((Sys (goldilocks S) V).cDur (K S A) run)
-          (G.slotTime (s₀ + ![0, c, 2 * c, 3 * c] i)) run.2.point.env.ΔAC) ∧
+          (G.slotTime (s₀ + j)) run.2.point.env.ΔAC) ∧
       sp.ts u ≤ run.2.horizon ∧ sp.ts s₀ ≤ run.2.horizon ∧
-      sp.ts (s₀ + 3 * c : Nat) ≤ run.2.horizon ∧
+      sp.ts (s₀ + A.span : Nat) ≤ run.2.horizon ∧
       Healing.drainTime sp a ≤ sp.ts u ∧ Healing.drainTime sp a ≤ sp.ts s₀ ∧
       gbar gst + 4 * sp.Δ ≤ sp.ts u ∧ gbar gst ≤ sp.ts u + 6 * sp.Δ ∧
-      gbar gst ≤ sp.ts s₀ + 6 * sp.Δ ∧ query < sp.ts s₀ ∧ query < sp.ts (s₀ + 3 * c : Nat) ∧
-      sp.ts (s₀ + 3 * c : Nat) + sp.Δ ≤
+      gbar gst ≤ sp.ts s₀ + 6 * sp.Δ ∧ query < sp.ts s₀ ∧ query < sp.ts (s₀ + A.span : Nat) ∧
+      sp.ts (s₀ + A.span : Nat) + sp.Δ ≤
         query + ((K S A).params.latency .final index : Time) * run.1.ΔAC := by
   intro sp G
   have hΔ : (0 : Time) < sp.Δ := sp.toParams.hΔ
-  have hspc := finalWindow_span_of_offsets (S := S) (A := A) hpat
-  have hrec := final_recurrence S A V hprog
-  have hlen : ((⟨finalWindow A, index, 1⟩ : Recurrence).len : Time) * G.slotLen =
-      4 * ((index : Nat) + 3 * c) * sp.Δ := by
-    simp only [Recurrence.len, hspc]
+  have hlen : (((index.1 : Nat) + A.span : Nat) : Time) * G.slotLen =
+      4 * ((index : Nat) + A.span) * sp.Δ := by
     change _ * (4 * run.1.ΔAC) = 4 * _ * run.1.ΔAC
     push_cast
     ring
@@ -207,13 +190,11 @@ theorem final_window_slots (run : (Sys (goldilocks S) V).Run)
     rw [max_eq_left (le_max_right _ _)]
     linarith only [this, hplace, h1]
   rw [max_eq_left (le_max_right _ _)] at hq
-  have hstop : query + ((⟨finalWindow A, index, 1⟩ : Recurrence).len : Time) * G.slotLen ≤
+  have hstop : query + (((index.1 : Nat) + A.span : Nat) : Time) * G.slotLen ≤
       run.2.horizon := by rw [hlen]; linarith only [hlat, hbounded, hΔ]
-  obtain ⟨u, s₀, humin, hu0, hus, hut₁, -, hdu, hs₀q, -, hspan, hds⟩ :=
-    ProtocolBlocks.two_query_placement (δt := S.δt) hrec
-      (by rw [hpat]; exact List.mem_cons_self) hplace hq hstop
-      hstop
-  rw [hlen, hspc, grid_slotTime S V run hn] at hspan
+  obtain ⟨u, s₀, humin, hu0, hus, hut₁, hdu, hs₀q, hspan, hds⟩ :=
+    ProtocolBlocks.two_query_placement hled hplace hq hstop hstop
+  rw [hlen, grid_slotTime S V run hn] at hspan
   rw [grid_slotTime S V run hn] at hs₀q
   -- the time glue
   have hRu : Healing.drainTime sp a ≤ sp.ts u := by
@@ -237,35 +218,28 @@ theorem final_window_slots (run : (Sys (goldilocks S) V).Run)
   have hts : ∀ m n : Nat, m ≤ n → sp.ts m ≤ sp.ts n := fun m n h =>
     (AC.ts_le_iff sp).2 (by exact_mod_cast h)
   have hu₀ : sp.ts u ≤ sp.ts s₀ := hts _ _ ((Nat.le_add_right _ _).trans hus')
-  have hb3 : sp.ts (s₀ + 3 * c : Nat) ≤ run.2.horizon := by
+  have hb3 : sp.ts (s₀ + A.span : Nat) ≤ run.2.horizon := by
     push_cast at hspan hlat ⊢; linarith only [hspan, hlat, hbounded, hΔ]
   have hb₀ : sp.ts s₀ ≤ run.2.horizon := (hts _ _ (Nat.le_add_right _ _)).trans hb3
-  have hoff : ∀ i : Fin 4, ![0, c, 2 * c, 3 * c] i ≤ 3 * c := by
-    intro i; fin_cases i
-    exacts [Nat.zero_le _, Nat.le_mul_of_pos_left c (by decide), Nat.mul_le_mul_right c (by decide),
-      le_rfl]
-  have hanc : ∀ i : Fin 4, 0 < s₀ + ![0, c, 2 * c, 3 * c] i ∧
-      sp.ts (s₀ + ![0, c, 2 * c, 3 * c] i : Nat) ≤ run.2.horizon ∧
-      HonestReadyIn run.2.point run.2.key (fun s => run.2.sel (.proposer s))
-        (s₀ + ![0, c, 2 * c, 3 * c] i)
-        ((Sys (goldilocks S) V).cDur (K S A) run)
-        (G.slotTime (s₀ + ![0, c, 2 * c, 3 * c] i)) run.2.point.env.ΔAC := fun i =>
-    ⟨Nat.lt_of_lt_of_le (Nat.lt_of_lt_of_le hu0 ((Nat.le_add_right _ _).trans hus'))
-      (Nat.le_add_right _ _), (hts _ _ (Nat.add_le_add_left (hoff i) _)).trans hb3,
-      by simpa using hds _ (by rw [hpat]; exact List.mem_ofFn.2 ⟨i, rfl⟩)⟩
-  have h3D : sp.ts (s₀ + 3 * c : Nat) + sp.Δ ≤
+  have e1 : (((1 : Nat) : Time) * run.2.point.env.ΔAC) = run.2.point.env.ΔAC := by
+    rw [Nat.cast_one, one_mul]
+  rw [e1] at hds hdu
+  have h3D : sp.ts (s₀ + A.span : Nat) + sp.Δ ≤
       query + ((K S A).params.latency .final index : Time) * run.1.ΔAC := by
     push_cast at hspan hlat ⊢; linarith only [hspan, hlat]
-  exact ⟨u, s₀, hu0, hus', by simpa using hdu, hanc, hu₀.trans hb₀, hb₀, hb3, hRu,
+  exact ⟨u, s₀, _, hds, hu0, hus', hdu, fun j hj =>
+    ⟨hj.1, Nat.lt_of_lt_of_le (Nat.lt_of_lt_of_le hu0 ((Nat.le_add_right _ _).trans hus'))
+      (Nat.le_add_right _ _), (hts _ _ (Nat.add_le_add_left hj.1.1 _)).trans hb3, hj.2⟩,
+    hu₀.trans hb₀, hb₀, hb3, hRu,
     hRu.trans hu₀, hgu, by linarith only [hgu, hΔ], by linarith only [hgu, hu₀, hΔ], hs₀q,
     hs₀q.trans_le (hts _ _ (Nat.le_add_right _ _)), h3D⟩
 
-/-- **The scalar bounds of a final reset.** For a final query at a gap `c` with `2 ≤ c` and
-`3c ≤ δ_t` (maturity `hmature`, the deadline within the horizon `hbounded`), with the reset bound
+/-- **The scalar bounds of a final reset.** For a final query
+(maturity `hmature`, the deadline within the horizon `hbounded`), with the reset bound
 `B = ready + RΔ + 5d` (`R = healthyResetCoeff`, `X` the index):
 `0 ≤ ready`, `ḡ ≤ ready`, the snapshot fit `c_z + Δ + 1 ≤ ready + 4Δ`, `ready + 4Δ ≤ B ≤
 horizon`; every gap window that the reset frame reads, `t_N + 2Δ < B`, ends within the horizon,
-`t_{N + 3c} ≤ horizon`; and every reset `0 ≤ a ≤ B` has the placement (H3) of the two queries at
+`t_{N + span} ≤ horizon`; and every reset `0 ≤ a ≤ B` has the placement (H3) of the two queries at
 `u_min = slot a + 2k + 5`. -/
 theorem final_reset_bounds_within (run : (Sys (goldilocks S) V).Run)
     (hn : 1 ≤ Fintype.card V)
@@ -275,15 +249,14 @@ theorem final_reset_bounds_within (run : (Sys (goldilocks S) V).Run)
       (Sys (goldilocks S) V).heal (K S A) .final index gst run +
         5 * (L : Time) * run.1.ΔAC ≤ query + 5 * (A.signGap : Time) * run.1.ΔAC)
     (hbounded : query + ((K S A).params.latency .final index : Time) * run.1.ΔAC ≤
-      run.2.horizon)
-    {c : Nat} (hc2 : 2 ≤ c) (h3c : 3 * c ≤ S.δt) :
+      run.2.horizon) :
     let sp := S.params (Model.pubOf run.1) hn
     let ready := (Sys (goldilocks S) V).ready (K S A) gst run
     let B := ready + (healthyResetCoeff S index : Time) * sp.Δ + 5 * d
     let G := (goldilocks S (Model.pubOf run.1)).skel.grid
     0 ≤ ready ∧ gbar gst ≤ ready ∧ Healing.cutZ sp.toParams gst + sp.Δ + 1 ≤ ready + 4 * sp.Δ ∧
       ready + 4 * sp.Δ ≤ B ∧ B ≤ run.2.horizon ∧
-      (∀ N : Nat, sp.ts N + 2 * sp.Δ < B → sp.ts (N + 3 * c : Nat) ≤ run.2.horizon) ∧
+      (∀ N : Nat, sp.ts N + 2 * sp.Δ < B → sp.ts (N + A.span : Nat) ≤ run.2.horizon) ∧
       ∀ a, 0 ≤ a → a ≤ B →
         max (max ready 0) (G.slotTime (sp.slot a + 2 * sp.k + 5) - 1) +
           ((((index : Nat) + S.δt : Nat) : Time)) * G.slotLen ≤ query + G.slotLen := by
@@ -296,10 +269,10 @@ theorem final_reset_bounds_within (run : (Sys (goldilocks S) V).Run)
   have hd : (1 : Time) ≤ run.1.ΔAC := run.1.ΔAC_pos
   have hδeq : sp.toParams.fg.δt = S.δt := rfl
   -- the ready scalar
-  have hready : ready = max gst 0 + ((contract_catchUp S A : Nat) : Time) * run.1.ΔAC + 1 := by
-    change max gst 0 + (((contract_coefficients S A).catchUp : Nat) : Time) * run.1.ΔAC + 1 = _
-    rw [contract_coefficients_catchUp]
-  have hcd : (0 : Time) ≤ ((contract_catchUp S A : Nat) : Time) * run.1.ΔAC :=
+  have hready : ready = max gst 0 + ((healthyCatchUp S A : Nat) : Time) * run.1.ΔAC + 1 := by
+    change max gst 0 + (((healthyCoefficients S A).catchUp : Nat) : Time) * run.1.ΔAC + 1 = _
+    rw [healthyCoefficients_catchUp]
+  have hcd : (0 : Time) ≤ ((healthyCatchUp S A : Nat) : Time) * run.1.ΔAC :=
     mul_nonneg (Nat.cast_nonneg _) (zero_le_one.trans hd)
   have hr0 : 0 ≤ ready := by
     rw [hready]; linarith only [le_max_right gst 0, hcd]
@@ -317,15 +290,14 @@ theorem final_reset_bounds_within (run : (Sys (goldilocks S) V).Run)
   -- heal and the coefficient budget, in node delays `D = Δe`
   have hheal : max gst 0 + ((K S A).params.heal .final index : Time) * run.1.ΔAC +
       5 * (L : Time) * run.1.ΔAC ≤ query + 5 * (A.signGap : Time) * run.1.ΔAC := hmature
-  have hbud : ((contract_catchUp S A : Nat) : Time) +
+  have hbud : ((healthyCatchUp S A : Nat) : Time) +
       (16 * (Ld : Time) + 8 * S.k + 28 * S.δt + 28 * X + 56) + 5 * (A.signGap : Time) ≤
       ((K S A).params.heal .final index : Time) := by
-    have h : (contract_catchUp S A : Nat) +
+    have h : (healthyCatchUp S A : Nat) +
         (16 * healthyDrainLen S index + 8 * S.k + 28 * S.δt + 28 * (index : Nat) + 56) +
-        5 * A.signGap ≤ contract_heal S A .final index := by
-      rw [contract_heal_val, healMargin_val]; omega
-    have he : (K S A).params.heal .final index = contract_heal S A .final index := by
-      simp only [Params.standard, contract_coefficients_heal]
+        5 * A.signGap ≤ healthyHeal S A .final index := by
+      rw [healthyHeal_val, healthyMargin_val]; omega
+    have he : (K S A).params.heal .final index = healthyHeal S A .final index := rfl
     rw [he]
     exact_mod_cast h
   set Mf : Time := 16 * (Ld : Time) + 8 * S.k + 28 * S.δt + 28 * X + 56 with hMf
@@ -341,27 +313,39 @@ theorem final_reset_bounds_within (run : (Sys (goldilocks S) V).Run)
     rw [healthyResetCoeff_val]; push_cast; ring
   have hX1 : (1 : Time) ≤ X := by exact_mod_cast index.1.pos
   have hLd0 : (0 : Time) ≤ Ld := Nat.cast_nonneg _
-  have hBc : B + (12 * (c : Time) - 2) * D ≤ run.2.horizon := by
-    have hfit := ProtocolBlocks.final_heal_horizon_fit_within (k := (S.k : Time))
-      (Ld := (Ld : Time)) hD
-      (Nat.cast_nonneg _) (Nat.cast_nonneg X)
-      (show 3 * (c : Time) ≤ (S.δt : Time) by exact_mod_cast h3c) (hDe.symm ▸ hdL)
-    rw [hBeq]; rw [hMf] at hq
-    linear_combination hfit + hq + hqh
-  have hc2' : (2 : Time) ≤ c := by exact_mod_cast hc2
+  -- the final latency pays for the span of the last gap window
+  have hBc : B + 4 * (A.span : Time) * D ≤ run.2.horizon := by
+    have hl : 4 * (A.span : Time) * D ≤
+        ((K S A).params.latency .final index : Time) * run.1.ΔAC := by
+      rw [← hDe]
+      refine mul_le_mul_of_nonneg_right ?_ hD.le
+      change 4 * (A.span : Time) ≤ ((4 * ((index.1 : Nat) + A.span) + 1 : Nat) : Time)
+      push_cast
+      linarith only [Nat.cast_nonneg (α := Time) (index.1 : Nat)]
+    have hdL' : d ≤ (L : Time) * D := hDe.symm ▸ hdL
+    have hf : (16 * (Ld : Time) + 24 * S.δt + 24 * X + 40) * D + D ≤ Mf * D := by
+      rw [← add_one_mul]
+      refine mul_le_mul_of_nonneg_right ?_ hD.le
+      rw [hMf]
+      linarith only [Nat.cast_nonneg (α := Time) S.k, Nat.cast_nonneg (α := Time) S.δt,
+        Nat.cast_nonneg (α := Time) X]
+    have h1D : (1 : Time) ≤ D := hD
+    rw [hBeq]
+    linarith only [hf, hq, hbounded, hl, hdL', h1D]
   have hBh : B ≤ run.2.horizon := by
-    linarith only [hBc, mul_nonneg (show (0 : Time) ≤ 12 * c - 2 by linarith only [hc2']) hD.le]
+    linarith only [hBc, mul_nonneg (mul_nonneg (by decide : (0 : Time) ≤ 4)
+      (Nat.cast_nonneg (α := Time) A.span)) hD.le]
   have h4B : ready + 4 * D ≤ B := by
     have : (4 : Time) * D ≤ (16 * (Ld : Time) + 24 * S.δt + 24 * X + 40) * D :=
       mul_le_mul_of_nonneg_right (by linarith only [hLd0, hX1, Nat.cast_nonneg (α := Time) S.δt])
         hD.le
     rw [hBeq]; linarith only [this, hd0]
   -- the horizon of the gap windows that the reset frame reads
-  have hgapN : ∀ N : Nat, sp.ts N + 2 * D < B → sp.ts (N + 3 * c : Nat) ≤ run.2.horizon := by
+  have hgapN : ∀ N : Nat, sp.ts N + 2 * D < B → sp.ts (N + A.span : Nat) ≤ run.2.horizon := by
     intro N hN
-    have : sp.ts (N + 3 * c : Nat) = sp.ts N + 12 * (c : Time) * D := by
+    have : sp.ts (N + A.span : Nat) = sp.ts N + 4 * (A.span : Time) * D := by
       simp only [AC.ACParams.ts]; push_cast; ring
-    rw [this]; linarith only [hN, hBc]
+    rw [this]; linarith only [hN, hBc, hD]
   refine ⟨hr0, hgr, hcz, h4B, hBh, hgapN, fun a ha0 hab => ?_⟩
   -- the placement (H3)
   have hsa : sp.ts (sp.slot a : Int) ≤ a := (AC.ts_le_iff_le_slot sp ha0 _).2 le_rfl

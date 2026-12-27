@@ -10,7 +10,7 @@ namespace Consensus.Goldilocks.Obligations.Growing
 
 open AsChainShape Simulation Blocks Shape
 
-variable (S : Setup) (A : ContractAssumptions S) (V : Type) [Fintype V] [DecidableEq V]
+variable (S : Setup) (A : HealthyAssumptions S) (V : Type) [Fintype V] [DecidableEq V]
 
 /-- The base slot's explicit service and expiry margins, at the original heal deadline. -/
 structure HealthyBaseTimingAt (Q : HealthyPreparationQueryAt S A V) where

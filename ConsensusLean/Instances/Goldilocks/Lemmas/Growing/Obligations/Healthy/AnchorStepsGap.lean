@@ -16,8 +16,8 @@ The growing form of `Obligations/AnchorStepsGap`. A height witness is an honest 
 honest at that cut's time; replay states of a block agree across independently honest holders
 (`Healing.Growing.σ_eq_honest_at`), so a height bound read at one holder is read at every other.
 
-The signing gap is paid at each report deadline. `anchorSteps_gap_delayed_at` links the four
-anchors at `s₀ + [0, c, 2c, 3c]` using the budget `6Δ + G·Δ + ΔF ≤ 4Δ·c`. -/
+The signing gap is paid at each report deadline. `anchorSteps_gap_delayed_at` links any two
+anchors of a window that are `c` slots apart, using the budget `6Δ + G·Δ + ΔF ≤ 4Δ·c`. -/
 
 namespace Consensus.Goldilocks.Obligations.Growing
 open AsChainShape Simulation
@@ -141,8 +141,10 @@ private theorem anchorStep_gap_delayed_at {g a b gS ΔF hold : Time}
       hlt
     omega
 
-/-- The three anchor steps with a signing-gap bound at each public anchor. Reports carry
-the calendar delay; the same-report rows have delay zero. -/
+/-- **The anchor steps of a window**: with a signing-gap bound at each public anchor, the height
+grows between any two honest anchors that are `c` slots apart. The anchors are above the first one
+(`hch`), so all of them are above the height of the reset. Reports carry the calendar delay; the
+same-report rows have delay zero. -/
 theorem anchorSteps_gap_delayed_at {g a b gS ΔF hold : Time}
     (hp : Healing.Growing.ResetPremisesUpTo tr H proposer dg g a b)
     (hpass : HonestPass tr H b)
@@ -151,46 +153,35 @@ theorem anchorSteps_gap_delayed_at {g a b gS ΔF hold : Time}
     (hhold : 0 ≤ hold)
     {c G : Nat} (hc2 : 2 ≤ c)
     (hdel : 6 * sp.Δ + G * sp.Δ + ΔF ≤ 4 * sp.Δ * c)
-    (hrelay : 7 * sp.Δ + G * sp.Δ ≤ 4 * sp.Δ * c) {s₀ : Nat}
-    (hgap : ∀ s, s₀ ≤ s → s ≤ s₀ + 2 * c →
+    (hrelay : 7 * sp.Δ + G * sp.Δ ≤ 4 * sp.Δ * c) {s₀ L : Nat}
+    (hgap : ∀ s, s₀ ≤ s → s ≤ s₀ + L →
       SignGapAt sp.toParams sign G (sp.ts s + 6 * sp.Δ))
-    {P : Fin 4 → AC.Blk sp.n (List (FG.Att sp.n))}
-    (hP : ∀ i, Healing.Growing.HonestProposalRun tr H proposer
-      (s₀ + ![0, c, 2 * c, 3 * c] i) (P i))
-    (hR : Healing.drainTime sp a ≤ sp.ts s₀) (hb : sp.ts (s₀ + 3 * c : Nat) ≤ b)
+    {O : Set Nat} (hL : ∀ i ∈ O, i ≤ L) {P : Nat → AC.Blk sp.n (List (FG.Att sp.n))}
+    (hP : ∀ i ∈ O, Healing.Growing.HonestProposalRun tr H proposer (s₀ + i) (P i))
+    (hch : ∀ i ∈ O, Anc (tr.HonestBlocksAt H) (P 0) (P i))
+    (hR : Healing.drainTime sp a ≤ sp.ts s₀) (hb : sp.ts (s₀ + L : Nat) ≤ b)
     (hgS : gbar gS ≤ sp.ts s₀ + 6 * sp.Δ)
     (hh₀ : ∃ y k, y ∈ H (tr.time k) ∧ P 0 ∈ (tr.state y k).fg.tree ∧
       Healing.Growing.HZ tr H g + 2 ≤ ((tr.state y k).fg.σ (P 0).root).h) :
-    ∀ i : Fin 3, AnchorStepAt tr H (P i.castSucc) (P i.succ) := by
+    ∀ i ∈ O, ∀ j ∈ O, i + c ≤ j → AnchorStepAt tr H (P i) (P j) := by
+  intro i hi j hj hij
   have hmono {m n : Nat} (h : m ≤ n) : sp.ts m ≤ sp.ts n := Compose.ts_le_ts h
-  have step {s t : Nat} {A X : AC.Blk sp.n (List (FG.Att sp.n))} (hs₀ : s₀ ≤ s)
-      (hs₂ : s ≤ s₀ + 2 * c) (hst : t = s + c)
-      (hA : Healing.Growing.HonestProposalRun tr H proposer s A)
-      (hX : Healing.Growing.HonestProposalRun tr H proposer t X)
-      (hh : ∃ y k, y ∈ H (tr.time k) ∧ A ∈ (tr.state y k).fg.tree ∧
-        Healing.Growing.HZ tr H g + 2 ≤ ((tr.state y k).fg.σ A.root).h) :
-      AnchorStepAt tr H A X := by
-    have hts := hst ▸ ts_add_gap (sp := sp) s c
-    exact anchorStep_gap_delayed_at hp hpass hcal hs hhold (by omega) (hgap s hs₀ hs₂)
-      (by linarith) (by linarith) hA hX (hR.trans (hmono hs₀)) ((hmono (by omega)).trans hb)
-      (by linarith [hmono hs₀]) hh
-  -- an anchor step carries the height bound to its later anchor
-  have next {A X : AC.Blk sp.n (List (FG.Att sp.n))} (h : AnchorStepAt tr H A X)
-      (hh : ∃ y k, y ∈ H (tr.time k) ∧ A ∈ (tr.state y k).fg.tree ∧
-        Healing.Growing.HZ tr H g + 2 ≤ ((tr.state y k).fg.σ A.root).h) :
-      ∃ y k, y ∈ H (tr.time k) ∧ X ∈ (tr.state y k).fg.tree ∧
-        Healing.Growing.HZ tr H g + 2 ≤ ((tr.state y k).fg.σ X.root).h := by
-    obtain ⟨z, j, j', hz, hz', hA, hX, hlt⟩ := anchorStepAt_iff.mp h
-    have := height_at_holder hp hz hA hh
-    exact ⟨z, j', hz', hX, by omega⟩
-  have st0 := step le_rfl (by omega) rfl (hP 0) (hP 1) hh₀
-  have h1 := next st0 hh₀
-  have st1 := step (s := s₀ + c) (t := s₀ + 2 * c) (by omega) (by omega) (by omega) (hP 1) (hP 2) h1
-  have st2 := step (s := s₀ + 2 * c) (t := s₀ + 3 * c) (by omega) le_rfl (by omega) (hP 2) (hP 3)
-    (next st1 h1)
-  intro i
-  fin_cases i
-  exacts [st0, st1, st2]
+  have h0 := hmono (Nat.le_add_right s₀ i)
+  have hjL := hL j hj
+  have hts : sp.ts (s₀ + i : Nat) + 4 * sp.Δ * c ≤ sp.ts (s₀ + j : Nat) :=
+    (ts_add_gap (sp := sp) (s₀ + i) c).ge.trans (hmono (by omega))
+  refine anchorStep_gap_delayed_at hp hpass hcal hs hhold (by omega)
+    (hgap _ (by omega) (by omega)) (by linarith) (by linarith) (hP i hi) (hP j hj) (hR.trans h0)
+    ((hmono (by omega)).trans hb) (by linarith) ?_
+  -- the proposer holds its block above the first anchor
+  obtain ⟨k, -, hm, ht, hm'⟩ := proposal_held_at hp.run hp.noColl (hP i hi)
+  have ht0 := hp.run.time_nonneg (k + 1)
+  have hle : ∀ q < k + 1, tr.time q ≤ tr.time (k + 1) := fun _ hq => hp.run.time_mono hq.le
+  have hm1 := ht ▸ hm
+  have h0m := Healing.Growing.mem_of_honest_anc_at hp.run hp.noColl ht0 hle hm1 (hch i hi) hm'
+  exact ⟨_, k + 1, hm1, hm', (height_at_holder hp hm1 h0m hh₀).trans
+    (Healing.h_le_of_store_anc (Healing.Growing.fg_reachable_at hp.run ht0 hle hm1)
+      (Healing.Growing.store_anc_of_honest_anc_at hp.run hp.noColl ht0 hle hm1 (hch i hi) hm'))⟩
 
 end Consensus.Goldilocks.Obligations.Growing
 

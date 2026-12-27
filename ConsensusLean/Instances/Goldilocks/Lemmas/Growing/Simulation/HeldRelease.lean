@@ -33,7 +33,7 @@ that `y` signs at trace index `k`, so `s := tr.time k`.
 
 * `release := S.release pub y` (the `Setup.release` field), `R := A.releaseGap`, `Δ := P.Δ`
   (`= pub.ΔAC`) and `t₀ := 0`; `hlive` is `ReleaseGapAt P release R 0` at `y`, which
-  `A.release_liveness` supplies (`ContractAssumptions`).
+  `A.release_liveness` supplies (`HealthyAssumptions`).
 * `awake := tr.awake y`; the start `e := max s g` (the run's `eff (tr.time k)`), with
   `0 ≤ s ≤ e`. Healthy runs supply `hawake` from `y` honest
   at `e + R·Δ` and awake from `g` on (`Interface.awake_to`).

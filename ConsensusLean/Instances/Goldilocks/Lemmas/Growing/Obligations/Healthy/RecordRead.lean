@@ -154,7 +154,7 @@ theorem repair_read_context_at (D : RepairSchedule tr H proposer dg g b)
 
 end Trace
 
-variable (S : Setup) (A : ContractAssumptions S) (V : Type) [Fintype V] [DecidableEq V]
+variable (S : Setup) (A : HealthyAssumptions S) (V : Type) [Fintype V] [DecidableEq V]
 
 /-- **The read context** of a ready engine reader from the heal point, at its read point within
 the query's bound. -/

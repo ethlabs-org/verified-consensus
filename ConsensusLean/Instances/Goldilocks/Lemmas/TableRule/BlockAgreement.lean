@@ -22,12 +22,12 @@ open Model AsChainShape Shape Simulation Obligations
 the stable output: throughout a sleepy run, and from the heal point on in a healthy run. Both
 regimes are those of the headline. -/
 theorem compiled_blockAgreement {M : Mechanism} (S : Setup) (hS : S.quorum = M.quorum)
-    (hM : M.HandsOver) (A : ContractAssumptions S) {V : Type} [Fintype V] [DecidableEq V]
+    (hM : M.HandsOver) (A : HealthyAssumptions S) {V : Type} [Fintype V] [DecidableEq V]
     {E : Env V} (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
     (hv : rho.ExecutionValid) (cap : Capability) (g : schema.Id) (hc : cap ≠ .final)
     (hg : schema.output cap = some g) :
     let L := shapeLeaders S
-    let K := goldilocksAdvert A
+    let K := healthyAdvert A
     let R := weighted K M (compiledHost S)
     (R.sleepy rho →
       (chainTrace rho).ReadySafe (delays rho K.params.catchUp) g 0 ∨ rho.HashCollision) ∧

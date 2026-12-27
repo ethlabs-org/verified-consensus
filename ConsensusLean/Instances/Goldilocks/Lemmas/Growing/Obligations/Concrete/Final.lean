@@ -25,7 +25,7 @@ public section
 
 /-! # The final window under growing faults (route A)
 
-A final query has a window of four honest anchors with its run premises and anchor steps
+A final query has a window of honest anchors with its run premises and anchor steps
 (`final_window_extract_at`), from the final reset premises and the duty → proposal adapter
 (`final_duty_proposal_run_at`). `Simulation.goldilocks_finalWindowSupply` reads it at the run
 map. -/
@@ -36,29 +36,26 @@ open AsChainShape Simulation Obligations
 open Blocks Shape
 open Consensus.Model (pubOf)
 
-variable (S : Setup) (A : ContractAssumptions S) (V : Type) [Fintype V] [DecidableEq V]
+variable (S : Setup) (A : HealthyAssumptions S) (V : Type) [Fintype V] [DecidableEq V]
 
 /-- The setup's calendar has signing gap `A.signGap` from every time `t₀ ≥ 0` of a final query. -/
 theorem final_signGap_at (Q : FinalQueryAt S A V) {t₀ : Time} (ht₀ : 0 ≤ t₀) :
     SignGapAt Q.params.toParams (S.sign (Model.pubOf Q.run.1)) A.signGap t₀ :=
   fun y t ht => signGapAt_of_assumptions A (Model.pubOf Q.run.1) Q.hn y t (ht₀.trans ht)
 
-/-- **Final-window extraction** (route A) under growing faults: a window of four honest anchors
-at the final gap `c′ = finalSlots` (the FG delay, the release wait `A.releaseGap` and the signing
-wait `A.signGap`; `release_final_delivery`), with its
-slack, its anchor run and its three anchor steps, on the setup's signing calendar, at the FG
-delay `Δ_F + R·Δ` and release hold `R·Δ` of the release gap `R = A.releaseGap`
-(`hsSharedUpTo_at`). -/
+/-- **Final-window extraction** (route A) under growing faults: a window of honest anchors
+that come in time, for the final gap `c′ = finalSlots` (the FG delay, the release wait
+`A.releaseGap` and the signing wait `A.signGap`; `release_final_delivery`), with its slack, its
+anchor run and its anchor steps, on the setup's signing calendar, at the FG delay `Δ_F + R·Δ` and
+release hold `R·Δ` of the release gap `R = A.releaseGap` (`hsSharedUpTo_at`). -/
 theorem final_window_extract_at
     (Q : FinalQueryAt S A V) :
     ∃ W : FinalWindowDataAt S A V Q,
-        Q.trace.time (W.cut 3) + Q.params.Δ ≤ Q.deadline ∧
+        Q.trace.time (W.cut W.last) + Q.params.Δ ≤ Q.deadline ∧
       W.AnchorRun ∧ W.AnchorSteps := by
   have hcal := simTraceAt_signCalendar S Q.run.2 Q.hn Q.keys
   have hΔ : (0 : Time) < Q.params.Δ := Q.params.toParams.hΔ
   have hfd := FinalQueryAt.slowDur_delivery_at Q
-  have hc2 : 2 ≤ A.finalSlots := by rw [A.finalSlots_eq]; exact two_le_releaseFinalSlots _ _ _
-  have h3c : 3 * A.finalSlots ≤ S.δt := by rw [A.finalSlots_eq]; exact A.timeout_releaseFinalSlots
   have h4 : ((4 * A.fgSlots - 6 : Nat) : Time) = 4 * (A.fgSlots : Time) - 6 := by
     exact_mod_cast Nat.cast_sub (R := Time) (show 6 ≤ 4 * A.fgSlots by linarith [A.two_le_fgSlots])
   have hT : 4 * (A.fgSlots : Time) + (A.releaseGap : Time) + (A.signGap : Time) ≤
@@ -77,8 +74,8 @@ theorem final_window_extract_at
     have := releaseFinalSlots_budget A.fgSlots A.releaseGap A.signGap
     have := A.two_le_fgSlots
     rw [A.finalSlots_eq]; omega
-  obtain ⟨a, hreset, hplace⟩ := final_reset_premises_of_shared_within_at S A V Q hc2 h3c
-    (finalWindow_offsets A) (FinalQueryAt.hsSharedUpTo_at Q) (d := 0) (L := 0) le_rfl
+  obtain ⟨a, hreset, hplace⟩ := final_reset_premises_of_shared_within_at S A V Q
+    (FinalQueryAt.hsSharedUpTo_at Q) (d := 0) (L := 0) le_rfl
     (by simp) (Gs := A.signGap) le_rfl (by simpa using Q.mature)
     (Generic.voteLatency_zero_from (simTraceAt_goldilocksRun S Q.run.2 Q.hn Q.valid).toLocalRun)
     (by linarith [mul_le_mul_of_nonneg_left hT hΔ.le])
@@ -93,8 +90,8 @@ theorem final_window_extract_at
       4 * Q.params.Δ * (A.finalSlots : Time) := by
     have : (7 : Time) + (A.signGap : Time) ≤ 4 * (A.finalSlots : Time) := by exact_mod_cast hb
     linarith [mul_le_mul_of_nonneg_left this hΔ.le]
-  obtain ⟨W, -, hslack, hrun, hsteps⟩ :=
-    final_window_extract_of_gap_delayed_at S A V Q hc2 h3c (finalWindow_offsets A)
+  obtain ⟨W, hslack, hrun, hsteps⟩ :=
+    final_window_extract_of_gap_delayed_at S A V Q
       (FinalQueryAt.hsSharedUpTo_at Q) hR hdel hrelay (final_latency_gap_at S A V Q)
       hreset hcal
       (fun s _ _ => final_signGap_at S A V Q (by

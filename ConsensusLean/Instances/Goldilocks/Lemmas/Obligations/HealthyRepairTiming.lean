@@ -22,7 +22,7 @@ namespace Consensus.Goldilocks.Obligations
 open AsChainShape
 open Blocks Shape
 
-variable (S : Setup) (A : ContractAssumptions S) (V : Type) [Fintype V] [DecidableEq V]
+variable (S : Setup) (A : HealthyAssumptions S) (V : Type) [Fintype V] [DecidableEq V]
 
 /-- **The duration and the canonical query of a repair schedule.** With `ready = ḡ + C·d + 1`
 and the catch-up `C ≥ 19`: `18Δ ≤ C·d`, and the query `max(ready, drainTime a)` of a reset `a`
@@ -37,13 +37,13 @@ theorem healthy_repair_lower (run : (Sys (goldilocks S) V).Run)
           (max (sp.ts (sp.slot a + 2 * sp.k + 4 : Nat)) (max (AC.gbar gst + 4 * sp.Δ) 0))) ≤
         max ready (Healing.drainTime sp a) := by
   intro sp ready
-  have hc : (19 : Time) ≤ (contract_catchUp S A : Nat) := by
-    exact_mod_cast contract_catchUp_ge_sleepy S A
+  have hc : (19 : Time) ≤ (healthyCatchUp S A : Nat) := by
+    exact_mod_cast healthyCatchUp_ge_sleepy S A
   have hd : (1 : Time) ≤ run.1.ΔAC := run.1.ΔAC_pos
   have hduration :
       18 * sp.Δ + 1 ≤ (Sys (goldilocks S) V).cDur (K S A) run := by
-    simp only [System.cDur, Params.standard, contract_coefficients_catchUp]
-    change 18 * run.1.ΔAC + 1 ≤ (contract_catchUp S A : Nat) * run.1.ΔAC
+    simp only [System.cDur, Params.standard]
+    change 18 * run.1.ΔAC + 1 ≤ (healthyCatchUp S A : Nat) * run.1.ΔAC
     linarith [mul_le_mul_of_nonneg_right hc (by linarith : (0 : Time) ≤ run.1.ΔAC)]
   have hΔ := sp.toParams.hΔ
   have hready : AC.gbar gst + 4 * sp.Δ ≤ ready := by

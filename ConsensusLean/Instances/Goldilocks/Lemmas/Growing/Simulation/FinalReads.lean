@@ -15,7 +15,7 @@ public section
 
 `goldilocks_finalReadTransport`: `FinalReadTransport` (its cache field) at the canonical run map
 and any local supplier. The last anchor's proposer covers the first anchor at its acceptance
-(`cacheCoverage_of_anchor_window_upTo_at`, from the supplied ancestry and height steps), and the
+(`cacheCoverage_of_timelyLeaders_upTo_at`, from the supplied ancestry and height steps), and the
 reader's finalized cache covers that block (`reader_cache_covers_at`) once a reader whose cache is
 below the last anchor accepts it before its read. That acceptance is read on the deadline
 premises, which hold on the honest sets truncated after the deadline: relay to the reader's first
@@ -44,10 +44,10 @@ theorem goldilocks_finalReadTransport (S : Setup) {E : Env V}
   have hΔ := sp.toParams.hΔ
   constructor
   · -- cache
-    intro βK gst query D W _ _ hP hacc hanc hheights y j t hDt hrr _ hft
-    have hx := (W.ready 3).1
-    have hcD := W.bounded 3
-    have hp3 := W.proposals 3
+    intro βK gst query D W _ _ hP ⟨hacc, hanc, hheights⟩ y j t hDt hrr _ hft
+    have hx := (W.ready _ W.last_mem).1
+    have hcD := W.bounded _ W.last_mem
+    have hp3 := W.proposals _ W.last_mem
     have hpD := W.publication
     rw [goldilocksRunMap_trace S rho hn hv, goldilocksRunMap_honest S rho hn hv,
       goldilocksRunMap_digest S rho hn hv, goldilocksRunMap_committee S rho hn hv,
@@ -60,23 +60,15 @@ theorem goldilocks_finalReadTransport (S : Setup) {E : Env V}
     set H := honestKeysAt S rho
     have hnc : Compose.NoCollRun (digestOf S rho) tr := hP.noColl
     -- the last anchor's proposer covers the first anchor at its acceptance
-    set x := (W.block 3).proposer
-    set c := W.cut 3
+    set x := (W.block W.last).proposer
+    set c := W.cut W.last
     have hc0 := hrun.time_nonneg c
     have hlc : ∀ q < c + 1, tr.time q ≤ tr.time c := fun q hq => hmono (by omega)
     obtain ⟨-, hBx, -⟩ := Obligations.Growing.accept_of_proposesAt_at hrun hnc hx hp3
-    have hsl : (W.block 3).slot ≤ (W.block 0).slot + sp.toParams.fg.δt := by
-      have h3 := W.slots 3
-      have h0 := W.slots 0
-      have hg3 : 3 * W.gap ≤ S.δt := W.gap_span
-      simp only [Fin.val_zero, Fin.isValue] at h0 h3
-      change (W.block 3).slot ≤ (W.block 0).slot + S.δt
-      rw [h3, h0]
-      change W.start + 3 * W.gap ≤ W.start + 0 * W.gap + S.δt
-      omega
-    obtain ⟨X, hX, hAX⟩ := Obligations.Growing.cacheCoverage_of_anchor_window_upTo_at hrun hnc
-      (fun i => hanc i 3 (Fin.le_last i))
-      (fun i => Obligations.Growing.anchorStepAt_iff.mpr (hheights i)) hsl hc0 hlc hx hBx
+    obtain ⟨X, hX, hAX⟩ := Obligations.Growing.cacheCoverage_of_timelyLeaders_upTo_at hrun hnc
+      W.timely (fun i hi => hanc i hi _ W.last_mem (W.le_last i hi))
+      (fun i hi j hj h => Obligations.Growing.anchorStepAt_iff.mpr (hheights i hi j hj h))
+      (fun i hi => by rw [W.slots i hi, W.slots 0 W.timely.first]; rfl) hc0 hlc hx hBx
     -- the reader, on the run's own honest sets
     obtain ⟨hyt, ⟨hle, htj⟩, ht0, -⟩ := hrr.1
     refine Obligations.Growing.reader_cache_covers_at hrun hnc hx hBx hX hAX (hcD.trans hDt) hle
@@ -84,7 +76,7 @@ theorem goldilocks_finalReadTransport (S : Setup) {E : Env V}
     -- a reader whose cache is below the last anchor accepts it on the deadline premises
     have hx' : x ∈ truncH H D (tr.time c) := ⟨hx, hcD⟩
     have hFm : ∀ m ≤ j,
-        Anc (tr.HonestBlocksAt (truncH H D)) (tr.state y m).fg.F (W.block 3) := by
+        Anc (tr.HonestBlocksAt (truncH H D)) (tr.state y m).fg.F (W.block W.last) := by
       intro m hm
       have hgrow : Anc (tr.HonestBlocksAt H) (tr.state y m).fg.F (tr.state y j).fg.F := by
         have h := (Compose.fg_grows (hrun.upTo ht0) hyt hm).2
@@ -101,7 +93,7 @@ theorem goldilocks_finalReadTransport (S : Setup) {E : Env V}
       have hgp : AC.gbar gst ≤ tr.time c + sp.toParams.Δ :=
         max_le (by linarith) (by linarith)
       have hpub : sp.toParams.IsPublic (tr.time c + sp.toParams.Δ) :=
-        ⟨4 * ((W.block 3).slot : Time) + 1, by rw [hts, hgrid]; ring⟩
+        ⟨4 * ((W.block W.last).slot : Time) + 1, by rw [hts, hgrid]; ring⟩
       obtain ⟨j₀, xt, fgDue, hne₀, hj₀, -⟩ := hrun.tick_of_awake y _ hyp (by linarith) hpub
         (hP.awake y _ ⟨hyp, hpD⟩ hgp hpD)
       obtain ⟨hn₀, ht₀, -, -, hl₀⟩ := hj₀ 0 (List.length_pos_iff.mpr hne₀)
@@ -124,14 +116,15 @@ theorem goldilocks_finalReadTransport (S : Setup) {E : Env V}
           exact max_eq_left (max_le hg hc0 : AC.gbar gst ≤ tr.time c)
         rwa [hm] at h
       have hFs : Anc (tr.HonestBlocksAt (truncH H D)) (tr.state y (Nat.find hex)).fg.F
-          (W.block 3) := by
+          (W.block W.last) := by
         rcases le_or_gt (Nat.find hex) j with h | h
         · exact hFm _ h
         · rw [Healing.state_eq_of_noCall h.le fun i hji hi hci =>
             Nat.find_min hex hi ⟨hci, hpD.trans (hDt.trans (htj.trans (hmono hji)))⟩]
           exact hFm j le_rfl
-      obtain ⟨k, hks, hak, hkt⟩ := hP.sync.relay x c (W.block 3) hx' (hacc 3) hg y (Nat.find hex)
-        ⟨by rw [hjs]; exact hyp, by rw [hjs]; exact hpD⟩ hcs (by rw [hjs]; exact hdl _ le_rfl) hFs
+      obtain ⟨k, hks, hak, hkt⟩ := hP.sync.relay x c (W.block W.last) hx' (hacc _ W.last_mem) hg
+        y (Nat.find hex) ⟨by rw [hjs]; exact hyp, by rw [hjs]; exact hpD⟩ hcs
+        (by rw [hjs]; exact hdl _ le_rfl) hFs
       refine ⟨k, ?_, hak⟩
       by_contra hkj
       have h1 := hmono (not_lt.mp hkj)
@@ -148,7 +141,7 @@ theorem goldilocks_finalReadTransport (S : Setup) {E : Env V}
         linarith
       obtain ⟨k, hk, hak, _⟩ := Healing.accept_before_snapshot (tr := tr)
         (show AC.gbar gst + 2 * sp.toParams.Δ ≤ tr.time j by linarith) fun q hq hfirst =>
-          hP.catchUp x c (W.block 3) hx' (hacc 3) hlt y q
+          hP.catchUp x c (W.block W.last) hx' (hacc _ W.last_mem) hlt y q
             ⟨hrun.antitone (hu.trans hDt) hyt, hu⟩ hfirst (hFm q hq)
       exact ⟨k, hk, hak⟩
 

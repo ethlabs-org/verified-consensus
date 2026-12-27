@@ -17,7 +17,7 @@ namespace Consensus.Goldilocks.Obligations.Growing
 
 open AsChainShape Simulation Blocks Shape
 
-variable (S : Setup) (A : ContractAssumptions S) (V : Type) [Fintype V] [DecidableEq V]
+variable (S : Setup) (A : HealthyAssumptions S) (V : Type) [Fintype V] [DecidableEq V]
 
 /-- **The repairing opening**: the progress recurrence on `[ready, heal]` supplies an actual
 opening of a proposer ready at its slot start and still honest `Δ` later, within the progress
@@ -38,7 +38,7 @@ theorem healthy_bounded_repairing_opening_at (Q : HealthyPreparationQueryAt S A 
       ⟨Pattern.single, Q.index, 1⟩
       ((Sys (goldilocks S) V).cDur (K S A) Q.run)
       Q.ready Q.heal := by
-    simpa only [System.prog, shapeProgress, shapeHolds, goldilocksContract, ite_eq_right hcap,
+    simpa only [System.prog, shapeProgress, shapeHolds, healthyContract, ite_eq_right hcap,
       Model.sysExternal, System.cDur, System.pt, Sys, Model.sysOf, Model.Run.point] using hp
   have hq0 : 0 ≤ D.query := (le_max_right _ _).trans ((le_max_right _ _).trans
     ((le_max_right _ _).trans ((le_max_right _ _).trans D.lower)))

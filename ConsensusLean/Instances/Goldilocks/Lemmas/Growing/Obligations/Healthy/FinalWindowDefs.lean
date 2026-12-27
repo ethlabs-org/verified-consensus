@@ -1,6 +1,5 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.RunCommittee
-public import Mathlib.Data.Fin.VecNotation
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Queries.Defs
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Retention.Defs
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Outcome.Foundation
@@ -34,7 +33,7 @@ theorem anchorStepAt_iff {tr : GoldilocksTrace sp} {H : Time → Set (Fin sp.n)}
         A ∈ (tr.state z j).fg.tree ∧ X ∈ (tr.state z j').fg.tree ∧
         ((tr.state z j).fg.σ A.root).h + 1 ≤ ((tr.state z j').fg.σ X.root).h := Iff.rfl
 
-variable (S : Setup) (A : ContractAssumptions S) (V : Type) [Fintype V] [DecidableEq V]
+variable (S : Setup) (A : HealthyAssumptions S) (V : Type) [Fintype V] [DecidableEq V]
 
 /-- The first seed slot after the reset's drain. -/
 noncomputable abbrev finalSeedMinAt (Q : FinalQueryAt S A V) (a : Time) : Nat :=
@@ -44,27 +43,32 @@ noncomputable abbrev finalSeedMinAt (Q : FinalQueryAt S A V) (a : Time) : Nat :=
 noncomputable abbrev finalGridAt (Q : FinalQueryAt S A V) : TimeGrid :=
   (goldilocks S (Model.pubOf Q.run.1)).skel.grid
 
-/-- Four actual honest anchors and processing of the last one by the original deadline. -/
+/-- Honest anchors at slots that come in time (`TimelyLeaders`), counted from the first one, and
+processing of the last one by the original deadline. Every slot is one of the window of `A.span`
+slots, and not its last but one. The values of `block` and `cut` at other slots mean nothing. -/
 structure FinalWindowDataAt (Q : FinalQueryAt S A V) where
   start : Nat
-  gap : Nat
-  gap_two : 2 ≤ gap
-  gap_span : 3 * gap ≤ S.δt
-  block : Fin 4 → AC.Blk Q.params.n (List (FG.Att Q.params.n))
-  cut : Fin 4 → Nat
-  slots : ∀ a, (block a).slot = start + (![0, gap, 2 * gap, 3 * gap] a)
-  proposals : ∀ a, Q.trace.ProposesAt (block a).proposer (cut a) (block a)
-  accepted : ∀ a, Q.trace.AcceptAt (block a).proposer (cut a) (block a)
-  ready : ∀ a, Regimes.Growing.ReadyAt Q.trace Q.keys
+  leaders : Set Nat
+  timely : ProtocolBlocks.TimelyLeaders leaders A.finalSlots S.δt
+  inside : ∀ a ∈ leaders, a ≤ A.span ∧ a + 1 ≠ A.span
+  last : Nat
+  last_mem : last ∈ leaders
+  le_last : ∀ a ∈ leaders, a ≤ last
+  block : Nat → AC.Blk Q.params.n (List (FG.Att Q.params.n))
+  cut : Nat → Nat
+  slots : ∀ a ∈ leaders, (block a).slot = start + a
+  proposals : ∀ a ∈ leaders, Q.trace.ProposesAt (block a).proposer (cut a) (block a)
+  accepted : ∀ a ∈ leaders, Q.trace.AcceptAt (block a).proposer (cut a) (block a)
+  ready : ∀ a ∈ leaders, Regimes.Growing.ReadyAt Q.trace Q.keys
     ((Sys (goldilocks S) V).cDur (K S A) Q.run) (block a).proposer
         (Q.trace.time (cut a))
   fresh : Q.query < Q.trace.time (cut 0)
-  ordered : StrictMono cut
-  bounded : ∀ a, Q.trace.time (cut a) ≤ Q.deadline
-  chain : ∀ a b, a ≤ b → Anc (Q.trace.HonestBlocksAt Q.keys) (block a) (block b)
+  bounded : ∀ a ∈ leaders, Q.trace.time (cut a) ≤ Q.deadline
+  chain : ∀ a ∈ leaders, ∀ b ∈ leaders, a ≤ b →
+    Anc (Q.trace.HonestBlocksAt Q.keys) (block a) (block b)
   carrierProcessed : ∀ y, Regimes.Growing.ReadyAt Q.trace Q.keys
     ((Sys (goldilocks S) V).cDur (K S A) Q.run) y Q.deadline →
-    ∃ j, Q.trace.BlockCallAt y j (block 3) ∧ Q.trace.time j ≤ Q.deadline
+    ∃ j, Q.trace.BlockCallAt y j (block last) ∧ Q.trace.time j ≤ Q.deadline
 
 namespace FinalWindowDataAt
 
@@ -76,27 +80,30 @@ def AnchorRun : Prop :=
     (dg : Digest (List (FG.Att Q.params.n)) (AC.Payload Q.params.n)) (g a b : Time),
     Healing.Growing.ResetPremisesUpTo Q.trace Q.keys proposer dg g a b ∧
     Healing.Growing.CatchRun Q.trace Q.keys g (2 * Q.params.Δ) ∧
-    (∀ i, Healing.Growing.HonestProposalRun Q.trace Q.keys proposer
-      (W.start + ![0, W.gap, 2 * W.gap, 3 * W.gap] i) (W.block i)) ∧
+    (∀ i ∈ W.leaders, Healing.Growing.HonestProposalRun Q.trace Q.keys proposer
+      (W.start + i) (W.block i)) ∧
     Healing.drainTime Q.params a ≤ Q.params.ts W.start ∧
-    Q.params.ts (W.start + 3 * W.gap) ≤ b
+    Q.params.ts (W.start + A.span) ≤ b
 
-/-- Three successive height steps, without freezing the honest set. -/
+/-- A height step between any two anchors that are at least `finalSlots` slots apart, without
+freezing the honest set. -/
 def AnchorSteps : Prop :=
-  ∀ i : Fin 3, AnchorStepAt Q.trace Q.keys (W.block i.castSucc) (W.block i.succ)
+  ∀ a ∈ W.leaders, ∀ b ∈ W.leaders, a + A.finalSlots ≤ b →
+    AnchorStepAt Q.trace Q.keys (W.block a) (W.block b)
 
 theorem anchorRun_iff : W.AnchorRun ↔
     ∃ (proposer : Nat → Fin Q.params.n)
       (dg : Digest (List (FG.Att Q.params.n)) (AC.Payload Q.params.n)) (g a b : Time),
       Healing.Growing.ResetPremisesUpTo Q.trace Q.keys proposer dg g a b ∧
       Healing.Growing.CatchRun Q.trace Q.keys g (2 * Q.params.Δ) ∧
-      (∀ i, Healing.Growing.HonestProposalRun Q.trace Q.keys proposer
-        (W.start + ![0, W.gap, 2 * W.gap, 3 * W.gap] i) (W.block i)) ∧
+      (∀ i ∈ W.leaders, Healing.Growing.HonestProposalRun Q.trace Q.keys proposer
+        (W.start + i) (W.block i)) ∧
       Healing.drainTime Q.params a ≤ Q.params.ts W.start ∧
-      Q.params.ts (W.start + 3 * W.gap) ≤ b := Iff.rfl
+      Q.params.ts (W.start + A.span) ≤ b := Iff.rfl
 
 theorem anchorSteps_iff : W.AnchorSteps ↔
-    ∀ i : Fin 3, AnchorStepAt Q.trace Q.keys (W.block i.castSucc) (W.block i.succ) := Iff.rfl
+    ∀ a ∈ W.leaders, ∀ b ∈ W.leaders, a + A.finalSlots ≤ b →
+    AnchorStepAt Q.trace Q.keys (W.block a) (W.block b) := Iff.rfl
 
 end FinalWindowDataAt
 

@@ -23,9 +23,10 @@ open AsChainShape Shape
 /-- **Goldilocks continues after healing.** -/
 theorem goldilocks_continues : GoldilocksContinues := fun S hq A =>
   have : S.Stock := ⟨hq⟩
-  (iff_compiled S fun _ L => Continues L (goldilocksAdvert A)).2
-    (.of_healthy ((iff_compiled S fun _ L => HealthyCorrect L (goldilocksAdvert A)).1
-      ((Growing.goldilocks_correct.2 S hq).2.2 A).2) (handover_readySafe S A) (handover_txLive S A))
+  (iff_compiled S fun _ L => Continues L (healthyAdvert A.healthy)).2
+    (.of_healthy ((iff_compiled S fun _ L => HealthyCorrect L (healthyAdvert A.healthy)).1
+      (Growing.goldilocks_healthyCorrect S hq A.healthy)) (handover_readySafe S A.healthy)
+      (handover_txLive S A.healthy))
 
 /-- **The hand-over regime of Goldilocks occurs** (`HandoverOccurs.of_causal`): a slot has one
 leader, the vote binding names one kind of committee, and slashing protection never fires. -/

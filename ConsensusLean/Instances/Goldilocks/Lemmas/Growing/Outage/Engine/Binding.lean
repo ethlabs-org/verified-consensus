@@ -89,7 +89,7 @@ theorem mem_voteK_iff_selected (hn : 1 ≤ Fintype.card V) (hv : rho.ExecutionVa
 
 end Run
 
-variable {S : Setup} {A : ContractAssumptions S}
+variable {S : Setup} {A : HealthyAssumptions S}
 
 end Consensus.Goldilocks.Obligations.Growing
 

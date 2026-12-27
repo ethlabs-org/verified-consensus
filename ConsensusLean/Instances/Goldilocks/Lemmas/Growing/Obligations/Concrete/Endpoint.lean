@@ -26,7 +26,7 @@ open AsChainShape Obligations Generic Simulation
 open Blocks Shape
 open Consensus.Model (pubOf)
 
-variable (S : Setup) (A : ContractAssumptions S)
+variable (S : Setup) (A : HealthyAssumptions S)
 
 /-- **Every valid run has its suppliers**, for any quorum rule. -/
 theorem localSuppliers {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
@@ -36,7 +36,7 @@ theorem localSuppliers {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
         (fun v => v.val) fgHold),
       GoldilocksLocalData (S.params (pubOf E) hn) C (S.sign (pubOf E)) A.signGap A.releaseGap ∧
       LocalClaimSuppliers (goldilocksRunMap S rho hn hv)
-        ((goldilocksRunMap_signer S rho hn hv).symm ▸ C) (K S A)
+        ((goldilocksRunMap_signer S rho hn hv).symm ▸ C) (K S A) (FinalLed S A V ⟨E, rho⟩)
         (goldilocksOutagePolicy S rho hn hv) (goldilocksStoredReadContext S rho hn hv) := by
   obtain ⟨C, hC⟩ := goldilocksACCorrectLocal_of_healing
     (goldilocks_ac_healing (sp := S.params (pubOf E) hn) (sign := S.sign (pubOf E))
@@ -60,7 +60,20 @@ theorem healthyLive_of_facts (cap : Capability) (g : schema.Id) (hg : schema.out
       ((K S A).params.latency cap idx) ∨ rho.HashCollision :=
   let ⟨_, _, _, h⟩ := localSuppliers S A rho hn hv
   healthyLivenessReduction (by norm_num [CommitteeHalfFit, Params.standard]) hv h cap g hg idx gst
-    hH hp
+    hH (by rintro rfl; exact finalLed_of_prog hp) fun _ => hp
+
+/-- **Healthy liveness of the final output on a run that is led in time**, for any quorum rule: the
+leaders of each window come in time, in any slots. -/
+theorem finalLive_of_ledInTime (g : schema.Id) (hg : schema.output .final = some g)
+    (idx : (K S A).Idx) (gst : Time)
+    (hH : HealthyFacts (goldilocksRunMap S rho hn hv) (K S A) gst)
+    (hled : FinalLed S A V ⟨E, rho⟩ idx gst) :
+    ProposalLiveReady rho ((Sys (goldilocks S) V).cDur (K S A) ⟨E, rho⟩) g
+      ((Sys (goldilocks S) V).heal (K S A) .final idx gst ⟨E, rho⟩)
+      ((K S A).params.latency .final idx) ∨ rho.HashCollision :=
+  let ⟨_, _, _, h⟩ := localSuppliers S A rho hn hv
+  healthyLivenessReduction (by norm_num [CommitteeHalfFit, Params.standard]) hv h .final g hg idx
+    gst hH (fun _ => hled) (by rintro (h | h) <;> cases h)
 
 /-- **Healed safety**, for any quorum rule. -/
 theorem healedSafe_of_facts (cap : Capability) (g : schema.Id)
@@ -141,13 +154,14 @@ theorem persists_of_faultyFail (g : schema.Id) (hg : schema.output .stable = som
 
 end EverySetup
 
-/-- **The obligations of `goldilocks S`** at the coefficients `contract_coefficients S A`, for every
+/-- **The obligations of `goldilocks S`** at the coefficients `healthyCoefficients S A`, for every
 setup with the stock quorum rule. -/
 theorem meetsObligations_growing [S.Stock] : ShapeObligations (goldilocks S) (K S A) :=
   meetsObligations_of_local _ _
     (fun V _ _ E rho hn hv =>
       let ⟨_, C, hC, h⟩ := localSuppliers S A rho hn hv
-      ⟨_, _, _, _, _, _, _, _, h, goldilocks_fixedSetSuppliers S A rho hn hv C hC⟩)
+      ⟨_, _, _, _, _, _, _, _, _, h, goldilocks_fixedSetSuppliers S A rho hn hv C hC,
+        fun _ _ => finalLed_of_prog⟩)
     (meetsObligations_admissible S A) (by simp [OutputSchema.Serves, schema])
     (meetsObligations_progressFits S A) (meetsObligations_progressTolerant S A)
     (fun _ _ _ r hv => Simulation.guardIdle S r.2 hv)

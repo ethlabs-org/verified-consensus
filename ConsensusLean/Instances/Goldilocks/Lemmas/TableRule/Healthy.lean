@@ -19,10 +19,10 @@ namespace Consensus.Goldilocks.TableRule
 open Model AsChainShape Shape Simulation
 
 /-- The leader pattern on `[a, b]`, as the rows for any quorum rule read it. -/
-theorem prog_of_led {S : Setup} {A : ContractAssumptions S} {V : Type} [Fintype V]
+theorem prog_of_led {S : Setup} {A : HealthyAssumptions S} {V : Type} [Fintype V]
     [DecidableEq V] {E : Env V} {rho : Model.Run (compiled (goldilocks S)) E} {cap : Capability}
-    {i : (goldilocksAdvert A).Idx} {a b : Time}
-    (led : LedOn (shapeLeaders S) (goldilocksAdvert A) rho cap i a b) :
+    {i : (healthyAdvert A).Idx} {a b : Time}
+    (led : LedOn (shapeLeaders S) (healthyAdvert A) rho cap i a b) :
     (Sys (goldilocks S) V).prog (shapeProgress (goldilocks S) V) (Obligations.K S A) cap i a b
       ⟨E, rho⟩ := by
   have hp : (Sys (goldilocks S) V).prog ((shapeLeaders S).progress V) (Obligations.K S A) cap i a b
@@ -32,22 +32,22 @@ theorem prog_of_led {S : Setup} {A : ContractAssumptions S} {V : Type} [Fintype 
 /-- **Healed safety** (`HealthyRun.healedSafe`), at the heal point of static Goldilocks. -/
 theorem goldilocks_healedSafe {M : Mechanism} (S : Setup) (hS : S.quorum = M.quorum)
     (hM : M.HandsOver)
-    (A : ContractAssumptions S) {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
+    (A : HealthyAssumptions S) {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
     (rho : Model.Run (goldilocksFamily S) E) (hv : rho.ExecutionValid)
     (cap : Capability) (g : schema.Id) (hcap : cap ≠ .final) (hg : schema.output cap = some g)
-    (i : (goldilocksAdvert A).Idx) (gst : Time)
-    (healthy : (weighted (goldilocksAdvert A) M
+    (i : (healthyAdvert A).Idx) (gst : Time)
+    (healthy : (weighted (healthyAdvert A) M
       (goldilocksHost S)).healthy rho gst)
-    (led : LedOn (goldilocksLeaders S) (goldilocksAdvert A) rho cap i
-      (readyFrom (goldilocksAdvert A) rho gst) (healFrom (goldilocksAdvert A) rho cap i gst)) :
-    (reads rho).ReadySafe (delays rho (goldilocksAdvert A).params.catchUp) g
-      (healFrom (goldilocksAdvert A) rho cap i gst) ∨ rho.HashCollision := by
+    (led : LedOn (goldilocksLeaders S) (healthyAdvert A) rho cap i
+      (readyFrom (healthyAdvert A) rho gst) (healFrom (healthyAdvert A) rho cap i gst)) :
+    (reads rho).ReadySafe (delays rho (healthyAdvert A).params.catchUp) g
+      (healFrom (healthyAdvert A) rho cap i gst) ∨ rho.HashCollision := by
   refine of_compiled_led S (p := fun F L N => ∀ rho : Model.Run F E,
-    rho.ExecutionValid → (weighted (goldilocksAdvert A) M N).healthy rho gst →
-    LedOn L (goldilocksAdvert A) rho cap i (readyFrom (goldilocksAdvert A) rho gst)
-      (healFrom (goldilocksAdvert A) rho cap i gst) →
-    (reads rho).ReadySafe (delays rho (goldilocksAdvert A).params.catchUp) g
-      (healFrom (goldilocksAdvert A) rho cap i gst) ∨ rho.HashCollision)
+    rho.ExecutionValid → (weighted (healthyAdvert A) M N).healthy rho gst →
+    LedOn L (healthyAdvert A) rho cap i (readyFrom (healthyAdvert A) rho gst)
+      (healFrom (healthyAdvert A) rho cap i gst) →
+    (reads rho).ReadySafe (delays rho (healthyAdvert A).params.catchUp) g
+      (healFrom (healthyAdvert A) rho cap i gst) ∨ rho.HashCollision)
     (fun rho hv healthy led => ?_) rho hv healthy led
   by_cases hc : rho.HashCollision
   · exact Or.inr hc
@@ -68,23 +68,23 @@ theorem goldilocks_healedSafe {M : Mechanism} (S : Setup) (hS : S.quorum = M.quo
 Goldilocks, for every output. -/
 theorem goldilocks_healthyLive {M : Mechanism} (S : Setup) (hS : S.quorum = M.quorum)
     (hM : M.HandsOver)
-    (A : ContractAssumptions S) {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
+    (A : HealthyAssumptions S) {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
     (rho : Model.Run (goldilocksFamily S) E) (hv : rho.ExecutionValid)
     (cap : Capability) (g : schema.Id) (hg : schema.output cap = some g)
-    (i : (goldilocksAdvert A).Idx) (gst : Time)
-    (healthy : (weighted (goldilocksAdvert A) M
+    (i : (healthyAdvert A).Idx) (gst : Time)
+    (healthy : (weighted (healthyAdvert A) M
       (goldilocksHost S)).healthy rho gst)
-    (led : LedOn (goldilocksLeaders S) (goldilocksAdvert A) rho cap i
-      (readyFrom (goldilocksAdvert A) rho gst) rho.horizon) :
-    (reads rho).TxLive (delays rho (goldilocksAdvert A).params.catchUp) g
-      (healFrom (goldilocksAdvert A) rho cap i gst)
-      (delays rho ((goldilocksAdvert A).params.latency cap i)) ∨ rho.HashCollision := by
+    (led : LedOn (goldilocksLeaders S) (healthyAdvert A) rho cap i
+      (readyFrom (healthyAdvert A) rho gst) rho.horizon) :
+    (reads rho).TxLive (delays rho (healthyAdvert A).params.catchUp) g
+      (healFrom (healthyAdvert A) rho cap i gst)
+      (delays rho ((healthyAdvert A).params.latency cap i)) ∨ rho.HashCollision := by
   refine of_compiled_led S (p := fun F L N => ∀ rho : Model.Run F E,
-    rho.ExecutionValid → (weighted (goldilocksAdvert A) M N).healthy rho gst →
-    LedOn L (goldilocksAdvert A) rho cap i (readyFrom (goldilocksAdvert A) rho gst) rho.horizon →
-    (reads rho).TxLive (delays rho (goldilocksAdvert A).params.catchUp) g
-      (healFrom (goldilocksAdvert A) rho cap i gst)
-      (delays rho ((goldilocksAdvert A).params.latency cap i)) ∨ rho.HashCollision)
+    rho.ExecutionValid → (weighted (healthyAdvert A) M N).healthy rho gst →
+    LedOn L (healthyAdvert A) rho cap i (readyFrom (healthyAdvert A) rho gst) rho.horizon →
+    (reads rho).TxLive (delays rho (healthyAdvert A).params.catchUp) g
+      (healFrom (healthyAdvert A) rho cap i gst)
+      (delays rho ((healthyAdvert A).params.latency cap i)) ∨ rho.HashCollision)
     (fun rho hv healthy led => ?_) rho hv healthy led
   by_cases hc : rho.HashCollision
   · exact Or.inr hc

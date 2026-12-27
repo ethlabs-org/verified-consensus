@@ -65,7 +65,7 @@ theorem record_below_anchor_of_stored_live_lock
         rfl⟩⟩
   exact hcover.trans ((AC.anc_getAnchor hΦ hchain).2 _ (Or.inl hmem))
 
-variable (S : Setup) (A : ContractAssumptions S) (V : Type)
+variable (S : Setup) (A : HealthyAssumptions S) (V : Type)
   [Fintype V] [DecidableEq V]
 
 end Consensus.Goldilocks.Obligations

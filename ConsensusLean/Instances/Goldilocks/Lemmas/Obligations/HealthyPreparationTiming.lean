@@ -24,7 +24,7 @@ namespace Consensus.Goldilocks.Obligations
 open AsChainShape
 open Blocks Shape
 
-variable (S : Setup) (A : ContractAssumptions S) (V : Type) [Fintype V] [DecidableEq V]
+variable (S : Setup) (A : HealthyAssumptions S) (V : Type) [Fintype V] [DecidableEq V]
 
 /-- **The heal margin over readiness.** With engine delay `d ≥ 1`, `Δ = d`,
 `ready = g₀ + C·d + 1` and `heal = g₀ + H·d`, a heal coefficient `H ≥ C + M + 3` gives
@@ -32,7 +32,7 @@ variable (S : Setup) (A : ContractAssumptions S) (V : Type) [Fintype V] [Decidab
 theorem healthy_heal_margin {S' : Setup} (run : (Sys (goldilocks S') V).Run)
     (hn : 1 ≤ Fintype.card V)
     (cap : Capability) (index : (K S A).Idx) (gst : Time) {M : Nat}
-    (hM : (contract_catchUp S A : Nat) + M + 3 ≤ contract_heal S A cap index) :
+    (hM : (healthyCatchUp S A : Nat) + M + 3 ≤ healthyHeal S A cap index) :
     (Sys (goldilocks S') V).ready (K S A) gst run +
         (M : Time) *
           (S'.params (Model.pubOf run.1) hn).Δ + 2 ≤
@@ -42,14 +42,14 @@ theorem healthy_heal_margin {S' : Setup} (run : (Sys (goldilocks S') V).Run)
       (S'.params (Model.pubOf run.1) hn).Δ =
         run.1.ΔAC := rfl
   have hready : (Sys (goldilocks S') V).ready (K S A) gst run =
-      max gst 0 + ((contract_catchUp S A : Nat) : Time) * run.1.ΔAC + 1 := by
-    change max gst 0 + (((contract_coefficients S A).catchUp : Nat) : Time) * run.1.ΔAC + 1 = _
-    rw [contract_coefficients_catchUp]
+      max gst 0 + ((healthyCatchUp S A : Nat) : Time) * run.1.ΔAC + 1 := by
+    change max gst 0 + (((healthyCoefficients S A).catchUp : Nat) : Time) * run.1.ΔAC + 1 = _
+    rw [healthyCoefficients_catchUp]
   have hheal : (Sys (goldilocks S') V).heal (K S A) cap index gst run =
-      max gst 0 + (contract_heal S A cap index : Time) * run.1.ΔAC := by
-    change max gst 0 + ((contract_coefficients S A).heal cap index : Time) * run.1.ΔAC = _
-    rw [contract_coefficients_heal]
-  have hH : ((contract_catchUp S A : Nat) : Time) + M + 3 ≤ (contract_heal S A cap index : Time) :=
+      max gst 0 + (healthyHeal S A cap index : Time) * run.1.ΔAC := by
+    change max gst 0 + ((healthyCoefficients S A).heal cap index : Time) * run.1.ΔAC = _
+    rw [healthyCoefficients_heal]
+  have hH : ((healthyCatchUp S A : Nat) : Time) + M + 3 ≤ (healthyHeal S A cap index : Time) :=
     by exact_mod_cast hM
   rw [hready, hheal, hΔ]
   linarith only [mul_le_mul_of_nonneg_right hH (zero_le_one.trans hd), hd]
@@ -84,11 +84,11 @@ theorem healthy_preparation_timing_within (run : (Sys (goldilocks S) V).Run)
   have hd : (1 : Time) ≤ run.1.ΔAC := run.1.ΔAC_pos
   have hD0 : (0 : Time) ≤ sp.Δ := zero_le_one.trans hd
   have hΔ : sp.Δ = run.1.ΔAC := rfl
-  have hready : ready = max gst 0 + ((contract_catchUp S A : Nat) : Time) * run.1.ΔAC + 1 := by
-    change max gst 0 + (((contract_coefficients S A).catchUp : Nat) : Time) * run.1.ΔAC + 1 = _
-    rw [contract_coefficients_catchUp]
-  have hC : (19 : Time) ≤ (contract_catchUp S A : Nat) := by
-    exact_mod_cast contract_catchUp_ge_sleepy S A
+  have hready : ready = max gst 0 + ((healthyCatchUp S A : Nat) : Time) * run.1.ΔAC + 1 := by
+    change max gst 0 + (((healthyCoefficients S A).catchUp : Nat) : Time) * run.1.ΔAC + 1 = _
+    rw [healthyCoefficients_catchUp]
+  have hC : (19 : Time) ≤ (healthyCatchUp S A : Nat) := by
+    exact_mod_cast healthyCatchUp_ge_sleepy S A
   have hkk : (sp.k : Time) = S.k := rfl
   have hR0 : (24 : Time) ≤ healthyResetCoeff S index := by
     rw [healthyResetCoeff_val]; push_cast

@@ -86,7 +86,7 @@ theorem healthyPreparationQuery_applies [S.Stock] {V : Type} [Fintype V] [Decida
     ∃ Q : HealthyPreparationQueryAt (Ss S) (As S A) V, Q.run = r ∧ Q.cap = cap ∧
       Q.index = idx ∧ Q.gst = gst ∧ Q.bound = r.2.horizon :=
   ⟨⟨r, hn, cap, hcap, idx, gst, r.2.horizon, hv, hc, le_rfl, .of_healthy
-    (by rw [goldilocksContract_params_eq]; norm_num [Params.standard])
+    (by norm_num [Params.standard])
       hn hv hh⟩, rfl, rfl, rfl, rfl, rfl⟩
 
 theorem outageQuery_applies {V : Type} [Fintype V] [DecidableEq V]
@@ -243,8 +243,8 @@ theorem no_confirmedQuery_short :
   refine ⟨⟨_, rho⟩, hv, hc, hh, healthy_run_prog S A hp hs _ _, fun Q hQ hc hi hq => ?_⟩
   have hb := Q.bounded
   rw [hc, hi, hQ] at hb
-  change _ + ((contract_latency S A .available 1 : Nat) : Time) * 2 ≤ rho.horizon at hb
-  rw [contract_latency_available, hhor] at hb
+  change _ + ((4 * ((1 : ℕ+) : Nat) + 6 : Nat) : Time) * 2 ≤ rho.horizon at hb
+  rw [hhor] at hb
   push_cast at hb
   linarith
 

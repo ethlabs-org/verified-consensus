@@ -34,17 +34,15 @@ public section
 
 /-! # The anchor route to window coverage, under growing faults
 
-The trace part of the route. Its store-level lemmas (`coverage_of_anchor_window` and its helpers)
-are in ProtocolBlocks/Lemmas/FG/FinalWindow.
+The trace part of the route. Its store-level lemmas (`finalizesAt_of_timelyLeaders` and its
+helpers) are in ProtocolBlocks/Lemmas/FG/FinalWindow.
 
-* `anchor_window_advance_at`: three anchor steps give `σ[P₀].h + 3 ≤ σ[P₃].h` at every store
-  holding the four anchors of a node honest at an observation time after the store's cuts;
-* `cacheCoverage_of_anchor_window_upTo_at`: for such a holder of `P₃`, with the four anchors
-  below `P₃` in the honest blocks, the block `F` of root `σ[P₃].F` is held and `P₀ ⪯ F` in the
-  honest blocks;
+* `cacheCoverage_of_timelyLeaders_upTo_at`: for a holder of a block `B` above the anchors of a
+  window whose leaders come in time, honest at an observation time after the store's cuts, the block
+  `F` of root `σ[B].F` is held and the first anchor is below it in the honest blocks;
 * `reader_cache_covers_at`: a reader honest at a read time at or after that holder's cut has
-  `P₀` below its finalized cache, once it accepts `P₃` before its read whenever its cache is below
-  `P₃`. -/
+  the first anchor below its finalized cache, once it accepts `B` before its read whenever its cache
+  is below `B`. -/
 
 namespace Consensus.Goldilocks.Obligations.Growing
 open AsChainShape Simulation
@@ -55,51 +53,37 @@ variable {sp : ACParams}
   {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)} {H : Time → Set (Fin sp.n)}
   {tr : GoldilocksTrace sp} {proposer : Nat → Fin sp.n}
 
-/-- **The anchor window advance** under growing faults. Three anchor steps `P i → P (i+1)` give
-`σ[P₀].h + 3 ≤ σ[P₃].h` at every store holding the four anchors of a node honest at an
-observation time `t` after the store's cuts. -/
-private theorem anchor_window_advance_at
+/-- **Window coverage from leaders that come in time**, under growing faults. Anchors `P j` at the
+slots `(P 0).slot + j` for `j ∈ O`, below `B` in the honest blocks, a height step between any two of
+them at least `c` slots apart, and `O` in time for the timeout. For a holder `y` of `B` at cut `k`,
+honest at an observation time `t` after its earlier cuts, the block `F` of root `σ[B].F` is held by
+`y` and `P 0 ⪯ F` in the honest blocks. -/
+theorem cacheCoverage_of_timelyLeaders_upTo_at
     {ini : Fin sp.n → (goldilocksNode sp).State}
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
-    (hnc : Compose.NoCollRun dg tr) {y : Fin sp.n} {k : Nat} {t : Time} (ht : 0 ≤ t)
-    (hle : ∀ q < k, tr.time q ≤ t) (hy : y ∈ H t)
-    {P : Fin 4 → AC.Blk sp.n (List (FG.Att sp.n))}
-    (hmem : ∀ i, P i ∈ (tr.state y k).fg.tree)
-    (hstep : ∀ i : Fin 3, AnchorStepAt tr H (P i.castSucc) (P i.succ)) :
-    ((tr.state y k).fg.σ (P 0).root).h + 3 ≤ ((tr.state y k).fg.σ (P 3).root).h := by
-  have key (i j : Fin 4) (h : AnchorStepAt tr H (P i) (P j)) :
-      ((tr.state y k).fg.σ (P i).root).h + 1 ≤ ((tr.state y k).fg.σ (P j).root).h := by
-    obtain ⟨z, m, m', hz, hz', hA, hX, hl⟩ := anchorStepAt_iff.mp h
-    rwa [Healing.Growing.σ_eq_honest_at hrun hnc ht hle hy (hrun.time_nonneg m)
-        (fun _ hq => hrun.time_mono hq.le) hz (hmem i) hA,
-      Healing.Growing.σ_eq_honest_at hrun hnc ht hle hy (hrun.time_nonneg m')
-        (fun _ hq => hrun.time_mono hq.le) hz' (hmem j) hX]
-  have h0 := key 0 1 (hstep 0)
-  have h1 := key 1 2 (hstep 1)
-  have h2 := key 2 3 (hstep 2)
-  omega
-
-/-- **Window coverage from an anchor window** under growing faults. Four anchors `P i` below
-`P 3` in the honest blocks, three anchor steps, and `(P 3).slot ≤ (P 0).slot + δt`. For a holder
-`y` of `P 3` at cut `k`, honest at an observation time `t` after its earlier cuts, the block `F` of
-root `σ[P₃].F` is held by `y` and `P₀ ⪯ F` in the honest blocks. -/
-theorem cacheCoverage_of_anchor_window_upTo_at
-    {ini : Fin sp.n → (goldilocksNode sp).State}
-    (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
-    (hnc : Compose.NoCollRun dg tr) {P : Fin 4 → AC.Blk sp.n (List (FG.Att sp.n))}
-    (hch : ∀ i, Anc (tr.HonestBlocksAt H) (P i) (P 3))
-    (hstep : ∀ i : Fin 3, AnchorStepAt tr H (P i.castSucc) (P i.succ))
-    (hsl : (P 3).slot ≤ (P 0).slot + sp.toParams.fg.δt) {y : Fin sp.n} {k : Nat} {t : Time}
+    (hnc : Compose.NoCollRun dg tr) {O : Set Nat} {c : Nat}
+    (hO : ProtocolBlocks.TimelyLeaders O c sp.toParams.fg.δt)
+    {P : Nat → AC.Blk sp.n (List (FG.Att sp.n))} {B : AC.Blk sp.n (List (FG.Att sp.n))}
+    (hch : ∀ i ∈ O, Anc (tr.HonestBlocksAt H) (P i) B)
+    (hstep : ∀ i ∈ O, ∀ j ∈ O, i + c ≤ j → AnchorStepAt tr H (P i) (P j))
+    (hsl : ∀ i ∈ O, (P i).slot = (P 0).slot + i) {y : Fin sp.n} {k : Nat} {t : Time}
     (ht : 0 ≤ t) (hle : ∀ q < k, tr.time q ≤ t) (hy : y ∈ H t)
-    (hB₃ : P 3 ∈ (tr.state y k).fg.tree) :
-    ∃ F, (tr.state y k).fg.blocks ((tr.state y k).fg.σ (P 3).root).F = some F ∧
+    (hB : B ∈ (tr.state y k).fg.tree) :
+    ∃ F, (tr.state y k).fg.blocks ((tr.state y k).fg.σ B.root).F = some F ∧
       Anc (tr.HonestBlocksAt H) (P 0) F := by
-  have hmem : ∀ i, P i ∈ (tr.state y k).fg.tree := fun i =>
-    Healing.Growing.mem_of_honest_anc_at hrun hnc ht hle hy (hch i) hB₃
-  obtain ⟨F, hF, hAF⟩ := ProtocolBlocks.coverage_of_anchor_window
-    (Healing.Growing.fg_reachable_at hrun ht hle hy) hB₃
-    (Healing.Growing.store_anc_of_honest_anc_at hrun hnc ht hle hy (hch 0) hB₃)
-    (anchor_window_advance_at hrun hnc ht hle hy hmem hstep) hsl
+  have hmem : ∀ i ∈ O, P i ∈ (tr.state y k).fg.tree := fun i hi =>
+    Healing.Growing.mem_of_honest_anc_at hrun hnc ht hle hy (hch i hi) hB
+  have hanc := fun i hi =>
+    Healing.Growing.store_anc_of_honest_anc_at hrun hnc ht hle hy (hch i hi) hB
+  have hr := Healing.Growing.fg_reachable_at hrun ht hle hy
+  obtain ⟨hadv, hcov⟩ := ProtocolBlocks.finalizesAt_iff.1
+    (ProtocolBlocks.finalizesAt_of_timelyLeaders hr hO hmem hanc hsl fun i hi j hj hij => by
+      obtain ⟨z, m, m', hz, hz', hA, hX, hl⟩ := anchorStepAt_iff.mp (hstep i hi j hj hij)
+      rwa [Healing.Growing.σ_eq_honest_at hrun hnc ht hle hy (hrun.time_nonneg m)
+          (fun _ hq => hrun.time_mono hq.le) hz (hmem i hi) hA,
+        Healing.Growing.σ_eq_honest_at hrun hnc ht hle hy (hrun.time_nonneg m')
+          (fun _ hq => hrun.time_mono hq.le) hz' (hmem j hj) hX])
+  obtain ⟨F, hF, hAF⟩ := hcov B hB (hanc 0 hO.first) .refl hadv
   exact ⟨F, hF, Healing.Growing.honest_anc_of_store_anc_at ht hle hy hAF⟩
 
 /-- **The reader's finalized cache covers a held window anchor** under growing faults. A holder

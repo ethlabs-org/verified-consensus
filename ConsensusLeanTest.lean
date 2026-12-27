@@ -116,6 +116,7 @@ public import ConsensusLeanTest.Goldilocks.Refinement.AttestationForwarding
 public import ConsensusLeanTest.Goldilocks.Refinement.Final
 public import ConsensusLeanTest.Goldilocks.Refinement.NonfinalQuery
 public import ConsensusLeanTest.Goldilocks.Refinement.Obligations
+public import ConsensusLeanTest.Goldilocks.Refinement.ShorterTimeout
 public import ConsensusLeanTest.Goldilocks.Refinement.Simulation
 public import ConsensusLeanTest.Goldilocks.Refinement.Sleepy
 public import ConsensusLeanTest.Goldilocks.Regimes.BudgetTightness

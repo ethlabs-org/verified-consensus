@@ -95,7 +95,8 @@ theorem epbs_finalWindows (ht : 3 * ep.fgSlots ≤ ep.timeout) {X : ℕ+} {g : T
     unfold slotStart; push_cast; ring
   have h6 : (2 : Time) * E.ΔAC ≤ (ep.fgSlots : Time) * E.ΔAC :=
     mul_le_mul_of_nonneg_right (by exact_mod_cast hf) hΔ.le
-  refine ⟨u, k, hu, B, hBt, D, hDt, ⟨i, hB⟩, ⟨l, hD⟩, hBD, by omega, ?_, hheight, ?_, ?_, ?_,
+  refine ⟨u, k, hu, B, hBt, D, hDt, ⟨i, hB⟩, ⟨l, hD⟩, hBD, by omega,
+    ProtocolBlocks.finalizesAt_of_anchor_window (L.holds hv hu).1 hheight ?_, ?_, ?_, ?_,
     fun v hv' => ?_⟩
   · change D.slot ≤ B.slot + ep.timeout
     omega

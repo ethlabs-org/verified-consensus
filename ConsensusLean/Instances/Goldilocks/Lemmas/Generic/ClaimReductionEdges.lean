@@ -77,7 +77,8 @@ theorem end_read_output_eq {M : RunMap rho payload} {R : StoredReadContext M}
 end StoredReads
 
 variable {M : RunMap rho payload} {fgHold : Time} {L : ACCorrectLocal A M.signer fgHold}
-  {K : Contract ProgressReq} {D : OutagePolicy M} {R : StoredReadContext M}
+  {K : Contract ProgressReq} {Led : K.Idx → Time → Prop} {D : OutagePolicy M}
+  {R : StoredReadContext M}
 
 /-- Honest ancestry of two blocks held at honest cuts is a prefix of their chains. -/
 private theorem held_prefix (h : SleepyClaimSuppliers M L K D R) (hv : rho.ExecutionValid)
@@ -126,7 +127,7 @@ finalized caches (`HonestChainReads`). Compatible caches give a chain prefix
 (`ActualReadAccountability`), which the readers' views hold (`chain_att_view`), and
 `α·n ≤ 2q − n` (`AccountableFractionFit`). -/
 theorem finalAccountabilityReduction (hv : rho.ExecutionValid)
-    (h : LocalClaimSuppliers M L K D R) (hacc : ActualReadAccountability M L.run)
+    (h : LocalClaimSuppliers M L K Led D R) (hacc : ActualReadAccountability M L.run)
     (hfit : AccountableFractionFit P K) (g : O.Id) (hg : O.output .final = some g) :
     (chainTrace rho).AccountablySafe rho.ViewIdx rho.Slashable K.params.α g 0 ∨
       rho.HashCollision := by
@@ -261,7 +262,7 @@ its store (`LocalReadPoint.held` at the stored read point of `StoredReadTranspor
   (`HealthyReadPoint.healed`): the stored reads are at `R.now ≥ cutTime − 1 ≥ heal − 1`.
 Honest ancestry of two held tips is a chain prefix (`ReadRepresentation.ancestor_prefix`). -/
 theorem healedSafetyReduction (hcf : CommitteeHalfFit K) (hv : rho.ExecutionValid)
-    (h : LocalClaimSuppliers M L K D R) (cap : Capability) (g : O.Id)
+    (h : LocalClaimSuppliers M L K Led D R) (cap : Capability) (g : O.Id)
     (hcap : cap = .available ∨ cap = .stable) (hg : O.output cap = some g) (idx : K.Idx)
     (gst : Time) (hH : HealthyFacts M K gst)
     (hprog : (Sys F V).prog (shapeProgress F V) K cap idx ((Sys F V).ready K gst ⟨E, rho⟩)
@@ -349,13 +350,12 @@ end HealedSafetyProof
 section HealthyLivenessProof
 
 /-- **A final window that every ready reader has finalized**: for a query `t` from the heal point
-on, four anchors proposed after `t`, whose heights grow, and the first anchor is on the finalized
+on, anchors proposed after `t`, whose heights grow, and the first anchor is on the finalized
 chain of every reader that is ready at the deadline. -/
 theorem finalWindow_read (hcf : CommitteeHalfFit K) (hv : rho.ExecutionValid)
-    (hc : ¬ rho.HashCollision) (h : LocalClaimSuppliers M L K D R) (idx : K.Idx) (gst : Time)
+    (hc : ¬ rho.HashCollision) (h : LocalClaimSuppliers M L K Led D R) (idx : K.Idx) (gst : Time)
     (hH : HealthyFacts M K gst)
-    (hprog : (Sys F V).prog (shapeProgress F V) K .final idx ((Sys F V).ready K gst ⟨E, rho⟩)
-      rho.horizon ⟨E, rho⟩) {t : Time} (ht : (Sys F V).heal K .final idx gst ⟨E, rho⟩ ≤ t)
+    (hled : Led idx gst) {t : Time} (ht : (Sys F V).heal K .final idx gst ⟨E, rho⟩ ≤ t)
     (htD : t + (K.params.latency .final idx : Time) * E.ΔAC ≤ rho.horizon)
     (hex : ∃ v, rho.point.Ready ((Sys F V).cDur K ⟨E, rho⟩) v
       (t + (K.params.latency .final idx : Time) * E.ΔAC)) :
@@ -373,9 +373,9 @@ theorem finalWindow_read (hcf : CommitteeHalfFit K) (hv : rho.ExecutionValid)
             (M.cut ((chainTrace rho).endCut
               (t + (K.params.latency .final idx : Time) * E.ΔAC)))) := by
   obtain ⟨W, hroot, hready0, hacc, hanc, hheights⟩ :=
-    h.finalWindow hv hc idx gst t hH hprog ht htD hex
+    h.finalWindow hv hc idx gst t hH hled ht htD hex
   refine ⟨W, hroot, hready0, ⟨hacc, hanc, hheights⟩, fun w hwr => ?_⟩
-  have hP := h.deadlinePremises hv hc idx gst t hH hprog ht htD hex
+  have hP := h.deadlinePremises hv hc idx gst t hH ht htD hex
   have hcu := h.deadlines.catchUp
   have hc0 : 0 ≤ (Sys F V).cDur K ⟨E, rho⟩ := by linarith [L.durations.2.1]
   have hD0 : 0 ≤ t + (K.params.latency .final idx : Time) * E.ΔAC := by
@@ -385,13 +385,13 @@ theorem finalWindow_read (hcf : CommitteeHalfFit K) (hv : rho.ExecutionValid)
     exact (h0.trans ht).trans (le_add_of_nonneg_right
       (mul_nonneg (Nat.cast_nonneg _) E.ΔAC_pos.le))
   obtain ⟨-, -, hp, hbd⟩ := h.storedRead.end_read hv _ hc0 w _ hD0 htD hwr
-  exact h.finalReads.cache _ gst t _ W hcf (h.run.run hv) hP hacc hanc hheights _ _ _ le_rfl
+  exact h.finalReads.cache _ gst t _ W hcf (h.run.run hv) hP ⟨hacc, hanc, hheights⟩ _ _ _ le_rfl
     ⟨hp.1, fun u hu hut => hp.2 u ((max_le_max le_rfl (by linarith)).trans hu) hut⟩ hbd
     (certsAgree_truncH_iff.1 hP.quorum.agree)
 
 /-- **Honest proposals after the heal point are on one chain**, except in the last six delays. -/
 theorem healedFrom_heal (hcf : CommitteeHalfFit K) (hv : rho.ExecutionValid)
-    (hc : ¬ rho.HashCollision) (h : LocalClaimSuppliers M L K D R) {cap : Capability}
+    (hc : ¬ rho.HashCollision) (h : LocalClaimSuppliers M L K Led D R) {cap : Capability}
     (hcap : cap = .available ∨ cap = .stable) (idx : K.Idx) (gst : Time) (hH : HealthyFacts M K gst)
     (hprog : (Sys F V).prog (shapeProgress F V) K cap idx ((Sys F V).ready K gst ⟨E, rho⟩)
       ((Sys F V).heal K cap idx gst ⟨E, rho⟩) ⟨E, rho⟩)
@@ -415,16 +415,17 @@ proposal witness is released after `t` by a proposer ready then, as an honest en
   `HealthyReadPoint.proposal` (L7) includes it in the confirmed read, with the premises
   (`PreparationPremisesSupply`) and the reset and its opening (`ResetHealBudgetSupply`) on
   `[ready, heal]`;
-- the final output: `FinalWindowSupply` selects the four-anchor window, and
+- the final output: `FinalWindowSupply` selects the window of honest anchors, and
   `FinalReadTransport` includes its first anchor in the finalized read, with the deadline
   premises (`DeadlinePremisesSupply`).
 The ancestor is held in the reader's store (`mem_of_honest_anc_at_from`), so its header is in
 the read (`ReadRepresentation.tip_in_chain` and `ancestor_prefix`). -/
 theorem healthyLivenessReduction (hcf : CommitteeHalfFit K) (hv : rho.ExecutionValid)
-    (h : LocalClaimSuppliers M L K D R) (cap : Capability) (g : O.Id)
+    (h : LocalClaimSuppliers M L K Led D R) (cap : Capability) (g : O.Id)
     (hg : O.output cap = some g) (idx : K.Idx) (gst : Time) (hH : HealthyFacts M K gst)
-    (hprog : (Sys F V).prog (shapeProgress F V) K cap idx ((Sys F V).ready K gst ⟨E, rho⟩)
-      rho.horizon ⟨E, rho⟩) :
+    (hled : cap = .final → Led idx gst)
+    (hprog : cap = .available ∨ cap = .stable → (Sys F V).prog (shapeProgress F V) K cap idx
+      ((Sys F V).ready K gst ⟨E, rho⟩) rho.horizon ⟨E, rho⟩) :
     ProposalLiveReady rho ((Sys F V).cDur K ⟨E, rho⟩) g ((Sys F V).heal K cap idx gst ⟨E, rho⟩)
       (K.params.latency cap idx) ∨ rho.HashCollision := by
   by_cases hc : rho.HashCollision
@@ -453,11 +454,11 @@ theorem healthyLivenessReduction (hcf : CommitteeHalfFit K) (hv : rho.ExecutionV
   by_cases hfin : cap = .final
   · subst hfin
     obtain ⟨W, hroot, hready0, -, hread⟩ :=
-      finalWindow_read hcf hv hc h idx gst hH hprog ht htD hex
-    have hy0 := (W.ready 0).1
+      finalWindow_read hcf hv hc h idx gst hH (hled rfl) ht htD hex
+    have hy0 := (W.ready 0 W.timely.first).1
     refine ⟨M.trace.time (W.cut 0), M.keyIndex (W.block 0).proposer, M.header (W.block 0),
       W.fresh, by rw [M.key_eq]; exact hready0,
-      h.progress.proposal _ _ (W.proposals 0) hy0, fun w hwr => ?_⟩
+      h.progress.proposal _ _ (W.proposals 0 W.timely.first) hy0, fun w hwr => ?_⟩
     have hi : (chainTrace rho).endCut D ≤ rho.events.length := Nat.findGreatest_le _
     have hh := honest_endCut hD0 hwr
     have hF := hread w hwr
@@ -476,6 +477,7 @@ theorem healthyLivenessReduction (hcf : CommitteeHalfFit K) (hv : rho.ExecutionV
     · exact Or.inr rfl
     · exact absurd rfl hfin
   have hheal : heal ≤ rho.horizon := ht.trans (htD'.trans htD)
+  replace hprog := hprog hcap
   have hprog' := (shapeProgress F V).mono le_rfl hheal hprog
   have hP := h.preparation hv hc _ idx gst hcap hH hprog' hheal
   obtain ⟨a, ha, hab, hbudget, -, hdrain, s₁, -, -, -, -, hgs₁, -, hms₁, -⟩ :=
@@ -644,7 +646,10 @@ theorem meetsObligations_of_local (F : ChainShapeFamily O Info) (K : Contract Pr
       1 ≤ Fintype.card V → rho.ExecutionValid →
         ∃ (P : Params) (A : NodeAC P) (payload : A.Blk → Set Nat) (M : RunMap rho payload)
           (fgHold : Time) (L : ACCorrectLocal A M.signer fgHold) (D : OutagePolicy M)
-          (R : StoredReadContext M), LocalClaimSuppliers M L K D R ∧ FixedSetSuppliers M L K)
+          (R : StoredReadContext M) (Led : K.Idx → Time → Prop),
+          LocalClaimSuppliers M L K Led D R ∧ FixedSetSuppliers M L K ∧
+          ∀ idx gst, (Sys F V).prog (shapeProgress F V) K .final idx
+            ((Sys F V).ready K gst ⟨E, rho⟩) rho.horizon ⟨E, rho⟩ → Led idx gst)
     (admissible : K.params.Admissible) (serves : O.Serves) (fits : ProgressFits K F)
     (tolerant : ProgressTolerant O K) (guardIdle : GuardIdleAlways F)
     (hcf : CommitteeHalfFit K) : ShapeObligations F K := by
@@ -663,12 +668,13 @@ theorem meetsObligations_of_local (F : ChainShapeFamily O Info) (K : Contract Pr
       sleepyLive := fun cap g hcap hg idx ⟨E, rho⟩ hv hs => ?_
       healedSafe := fun cap g hcap hg idx gst ⟨E, rho⟩ hv hs => ?_
       persists := fun g hg T b₀ b₁ ⟨E, rho⟩ hv hs => ?_ }
-  all_goals obtain ⟨P, A, payload, M, fgHold, L, D, R, hL, hK⟩ := h V E rho hn hv
+  all_goals obtain ⟨P, A, payload, M, fgHold, L, D, R, Led, hL, hK, hled⟩ := h V E rho hn hv
   · exact (outputValidityEdge_iff _).1 hL.outputValidity hL.reads hL.honestReads hv g
   · exact nestedChainEdge hL.chains hL.honestChains hv c₁ c₂ g₁ g₂ hc h₁ h₂
   · exact finalMonotoneChainEdge hL.chains hL.honestChains hv g hg
   · exact finalAccountabilityReduction hv hL hK.accountability hK.accountableFraction g hg
-  · exact healthyLivenessReduction hcf hv hL cap g hg idx gst (hK.healthy gst hs.1) hs.2
+  · exact healthyLivenessReduction hcf hv hL cap g hg idx gst (hK.healthy gst hs.1)
+      (by rintro rfl; exact hled idx gst hs.2) fun _ => hs.2
   · exact sleepy_safety_reduction hv hL.toSleepyClaimSuppliers cap g hcap hg hs (hK.sleepy hv hs)
   · exact sleepy_liveness_reduction hv hL.toSleepyClaimSuppliers cap g hcap hg idx hs.1
       (hK.sleepy hv hs.1) hs.2

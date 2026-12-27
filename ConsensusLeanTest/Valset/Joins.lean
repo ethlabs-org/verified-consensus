@@ -267,8 +267,9 @@ theorem goldilocks_joins {M : Mechanism} {r : Nat} (one : 1 ≤ r) (hM : M.Hands
   have hn : 1 ≤ Fintype.card V := by omega
   have ha := Obligations.meetsObligations_admissible (withPolicy M S) A
   exact ⟨⟨2, by decide, fun _ _ => true⟩, joins_of hn one hM settles
-    (goldilocks_exampleFacts rfl hM A (fun _ _ => rfl) one_lt_two hn fun rho hv hc i =>
-      goldilocks_healthyRows hM rfl A hn rho hv hc i 0) ha.catchUp_pos ha.β_range.1 one_lt_two h2⟩
+    (goldilocks_exampleFacts rfl hM A.healthy (fun _ _ => rfl) one_lt_two hn fun rho hv hc i =>
+      goldilocks_healthyRows hM rfl A.healthy hn rho hv hc i 0) ha.catchUp_pos ha.β_range.1
+    one_lt_two h2⟩
 
 /-- **A validator joins ePBS**, with every policy that hands over and settles. -/
 theorem epbs_joins {M : Mechanism} {r : Nat} (one : 1 ≤ r) (hM : M.HandsOver)

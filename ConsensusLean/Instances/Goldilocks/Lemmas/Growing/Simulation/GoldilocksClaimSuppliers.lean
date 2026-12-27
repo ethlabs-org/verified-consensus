@@ -88,7 +88,7 @@ theorem goldilocks_sleepyClaimSuppliers (S : Setup) {L : Contract ProgressReq}
 
 /-- **The suppliers of a valid Goldilocks run**, for any quorum rule and any local supplier at its
 data equations. -/
-theorem goldilocks_localClaimSuppliers (S : Setup) (A : ContractAssumptions S) {E : Env V}
+theorem goldilocks_localClaimSuppliers (S : Setup) (A : HealthyAssumptions S) {E : Env V}
     (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
     (hv : rho.ExecutionValid)
     {fgHold : Time} (C : ACCorrectLocal (goldilocksNode (S.params (pubOf E) hn))
@@ -96,7 +96,7 @@ theorem goldilocks_localClaimSuppliers (S : Setup) (A : ContractAssumptions S) {
     (hdata : GoldilocksLocalData (S.params (pubOf E) hn) C (S.sign (pubOf E))
       A.signGap A.releaseGap) :
     LocalClaimSuppliers (goldilocksRunMap S rho hn hv)
-      ((goldilocksRunMap_signer S rho hn hv).symm ▸ C) (K S A)
+      ((goldilocksRunMap_signer S rho hn hv).symm ▸ C) (K S A) (FinalLed S A V ⟨E, rho⟩)
       (goldilocksOutagePolicy S rho hn hv) (goldilocksStoredReadContext S rho hn hv) := by
   have hsg := (goldilocksRunMap_signer S rho hn hv).symm
   have hcast := fun (Q : ∀ s, ACCorrectLocal (goldilocksNode (S.params (pubOf E) hn))
@@ -115,8 +115,8 @@ theorem goldilocks_localClaimSuppliers (S : Setup) (A : ContractAssumptions S) {
     omega
   have hgap := releaseGapAt_of_assumptions A (pubOf E) hn
   have hheal : ∀ cap idx, 13 ≤ (K S A).params.heal cap idx := fun cap idx => by
-    have h1 := contract_heal_ge_reset S A cap idx
-    change 13 ≤ (contract_heal S A cap idx : Nat)
+    have h1 := healthyHeal_ge_reset S A cap idx
+    change 13 ≤ (healthyHeal S A cap idx : Nat)
     omega
   exact
   { goldilocks_sleepyClaimSuppliers S (sleepyNumbers S A) rho hn hv C hdata with
@@ -148,7 +148,7 @@ theorem goldilocks_localClaimSuppliers (S : Setup) (A : ContractAssumptions S) {
 
 /-- What the stock rule adds: the bounds on the number of faulty validators give the facts about the
 rule, and two quorums share a third of the validators. -/
-theorem goldilocks_fixedSetSuppliers (S : Setup) [S.Stock] (A : ContractAssumptions S) {E : Env V}
+theorem goldilocks_fixedSetSuppliers (S : Setup) [S.Stock] (A : HealthyAssumptions S) {E : Env V}
     (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
     (hv : rho.ExecutionValid)
     {fgHold : Time} (C : ACCorrectLocal (goldilocksNode (S.params (pubOf E) hn))

@@ -151,7 +151,7 @@ theorem goldilocks_deadlinePremisesSupply (hv : rho.ExecutionValid)
     (hheal : ∀ idx, 13 ≤ K.params.heal .final idx) :
     Generic.DeadlinePremisesSupply (goldilocksRunMap S rho hn hv) K ((R : Time) * E.ΔAC)
       ((K.params.slowDelay : Time) * E.ΔAC + (R : Time) * E.ΔAC) := by
-  intro _ hnc idx gst query hH _ hq hd _
+  intro _ hnc idx gst query hH hq hd _
   refine Generic.premises_restrict_truncH
     (goldilocks_premises_at S rho hn hv K hgap hβ hfg hnc hH hd ?_)
     (by rw [goldilocksRunMap_trace]; exact (simTraceAt_goldilocksRun S rho hn hv).time_mono)

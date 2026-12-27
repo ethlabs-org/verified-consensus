@@ -15,7 +15,7 @@ namespace Consensus.Goldilocks.Obligations.Growing
 
 open AsChainShape Simulation Blocks Shape
 
-variable (S : Setup) (A : ContractAssumptions S) (V : Type) [Fintype V] [DecidableEq V]
+variable (S : Setup) (A : HealthyAssumptions S) (V : Type) [Fintype V] [DecidableEq V]
 
 /-- A ready designated duty produces a proposal at its slot start, by a proposer ready there and
 honest through the duty's hold, for a readiness duration `c` that covers the catch-up. -/
@@ -106,7 +106,7 @@ theorem healthy_preparation_gap_at (run : (Sys (goldilocks S) V).Run)
   have hrec : PatternRecurrence run.2.point run.2.key
       (fun s => run.2.sel (.proposer s)) (goldilocks S (Model.pubOf run.1)).skel.grid
       ⟨Pattern.single, idx, 1⟩ ((Sys (goldilocks S) V).cDur (K S A) run) ready heal := by
-    simpa only [System.prog, shapeProgress, shapeHolds, goldilocksContract, ite_eq_right hcap',
+    simpa only [System.prog, shapeProgress, shapeHolds, healthyContract, ite_eq_right hcap',
       Model.sysExternal, System.pt, Sys, Model.sysOf, Model.Run.point] using hp
   have htime : ∀ s : Nat,
       (goldilocks S (Model.pubOf run.1)).skel.grid.slotTime s = sp.ts s := fun s => by

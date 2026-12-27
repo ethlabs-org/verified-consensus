@@ -47,14 +47,15 @@ structure SleepyClaimSuppliers {P : Params} {A : NodeAC P} {O : OutputSchema} {I
   resilience : ResilienceTipTransport M
   storedRead : StoredReadTransport M R
 
-/-- What one valid run supplies to all claims: `SleepyClaimSuppliers` and the healthy part. Nothing
+/-- What one valid run supplies to all claims: `SleepyClaimSuppliers` and the healthy part. `Led` is
+the final premise at an index and a GST. Nothing
 here depends on the quorum rule or bounds the faulty validators. -/
 structure LocalClaimSuppliers {P : Params} {A : NodeAC P} {O : OutputSchema} {Info : Type}
     [DecidableEq Info] [Countable Info] {F : ChainShapeFamily O Info}
     {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
     {rho : Model.Run (compiled F) E} {payload : A.Blk → Set Nat}
     (M : RunMap rho payload) {fgHold : Time} (C : ACCorrectLocal A M.signer fgHold)
-    (K : Contract ProgressReq)
+    (K : Contract ProgressReq) (Led : K.Idx → Time → Prop)
     (D : OutagePolicy M) (R : StoredReadContext M) : Prop
     extends SleepyClaimSuppliers M C K D R where
   /-- Output validity on valid executions, without a readiness or regime premise. -/
@@ -66,7 +67,7 @@ structure LocalClaimSuppliers {P : Params} {A : NodeAC P} {O : OutputSchema} {In
   proposalWitness : ProposalWitnessRefinement M K C
   deadlinePremises : DeadlinePremisesSupply M K fgHold
     ((K.params.slowDelay : Time) * E.ΔAC + fgHold)
-  finalWindow : FinalWindowSupply M K C.catchUp C.hold
+  finalWindow : FinalWindowSupply M K Led C.catchUp C.hold
   finalReads : FinalReadTransport M C ((K.params.slowDelay : Time) * E.ΔAC + fgHold)
   preparation : PreparationPremisesSupply M K fgHold ((K.params.slowDelay : Time) * E.ΔAC + fgHold)
   resetBudget : ResetHealBudgetSupply M K C

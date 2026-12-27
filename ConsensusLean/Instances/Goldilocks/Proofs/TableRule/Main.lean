@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.HealthyAssumptions
 public import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.Effective
 public import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.MassExit
 public import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.Split
@@ -31,10 +32,10 @@ variable {M : Mechanism} {r : Nat}
 
 /-- The two healthy rows that the examples use (`HealthyRows`), on every valid run. -/
 theorem goldilocks_healthyRows (hM : M.HandsOver) {S : Setup} (hS : S.quorum = M.quorum)
-    (A : ContractAssumptions S) {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
+    (A : HealthyAssumptions S) {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
     (hn : 1 ≤ (pubOf E).n) (rho : Model.Run (goldilocksFamily S) E) (hv : rho.ExecutionValid)
-    (hc : ¬ rho.HashCollision) (i : (goldilocksAdvert A).Idx) (gst : Time) :
-    HealthyRows (goldilocksLeaders S) (goldilocksAdvert A) M (goldilocksHost S (pubOf E) hn) rho i
+    (hc : ¬ rho.HashCollision) (i : (healthyAdvert A).Idx) (gst : Time) :
+    HealthyRows (goldilocksLeaders S) (healthyAdvert A) M (goldilocksHost S (pubOf E) hn) rho i
       gst where
   requested service bound led := (goldilocks_requested S hS hM E hn le_rfl rho hv rfl
     (goldilocks_healthyLive S hS hM A rho hv _ _ rfl i gst ⟨service, fun _ => bound⟩
@@ -45,9 +46,9 @@ theorem goldilocks_healthyRows (hM : M.HandsOver) {S : Setup} (hS : S.quorum = M
 /-- Goldilocks is correct, with the guarantees in the groups of a fixed validator
 set. -/
 theorem goldilocks_split (hM : M.HandsOver) (one : 1 ≤ r) (settles : M.Settles r) (S : Setup)
-    (hS : S.quorum = M.quorum) (A : ContractAssumptions S) :
+    (hS : S.quorum = M.quorum) (A : HealthyAssumptions S) :
     let L := goldilocksLeaders S
-    let K := goldilocksAdvert A
+    let K := healthyAdvert A
     let N := goldilocksHost S
     Split.Correct (goldilocksTxs S) L K M (settleBy r K) N ∧
     ∀ (V : Type) [Fintype V] [DecidableEq V] (hn : 1 ≤ Fintype.card V) (E : Env V)
@@ -56,7 +57,7 @@ theorem goldilocks_split (hM : M.HandsOver) (one : 1 ≤ r) (settles : M.Settles
         (SharedAccountable K M (N (Model.pubOf E) hn) rho g ∧
           ExactRead (N (Model.pubOf E) hn) rho g) ∨ rho.HashCollision := by
   have ho := Obligations.meetsObligations_optimalFaultTolerance S A
-  have hα : (goldilocksAdvert A).params.α ≤ 1 / 3 := le_rfl
+  have hα : (healthyAdvert A).params.α ≤ 1 / 3 := le_rfl
   refine ⟨⟨Obligations.meetsObligations_admissible S A, ho, rfl, hM.forward,
     fun pub hn => ⟨rfl, host_counts hS⟩, fun V _ _ hn => ⟨fun E rho hs => ?_,
       fun hr => ⟨weighted_occurs S A M hS V hr,
@@ -65,7 +66,7 @@ theorem goldilocks_split (hM : M.HandsOver) (one : 1 ≤ r) (settles : M.Settles
     fun V _ _ hn E rho hs g hg => goldilocks_shared_accountable S hS hM E hn hα rho hs hg⟩
   have hK := sleepyNumbers S A
   have acc := fun g hg => goldilocks_shared_accountable S hS hM E hn
-    (K := goldilocksAdvert A) (g := g) hα rho hs hg
+    (K := healthyAdvert A) (g := g) hα rho hs hg
   refine ⟨goldilocks_always rho hs fun g hg => (acc g hg).imp_left fun h => h.1.weight, {
     included := or_failure_of_valid hs fun hv _ => goldilocks_included _ E hn rho hv
     read := fun g hg => (acc g hg).imp_left fun h _ _ hi _ hx => h.2.mem hi hx },
@@ -129,7 +130,7 @@ theorem goldilocks_with (hM : M.HandsOver) (one : 1 ≤ r) (settles : M.Settles 
         (sleepyAdvert_fits _) (sleepyAdvert_tolerant _) V hr (by
           have := (sleepyAdvert_room _).1 hr; omega)), fun A => ?_⟩
   intro K D
-  obtain ⟨⟨-, ho, -, -, -, h⟩, -⟩ := goldilocks_split hM one settles (withPolicy M S) rfl A
+  obtain ⟨⟨-, ho, -, -, -, h⟩, -⟩ := goldilocks_split hM one settles (withPolicy M S) rfl A.healthy
   refine ⟨ho, fun V _ _ E rho hs => ?_, fun V _ _ hr => ?_⟩
   · rcases Nat.eq_zero_or_pos (Fintype.card V) with h0 | hn
     · have : IsEmpty V := Fintype.card_eq_zero_iff.1 h0

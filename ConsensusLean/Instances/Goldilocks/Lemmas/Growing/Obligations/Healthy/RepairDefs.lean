@@ -112,7 +112,7 @@ theorem recordCover_iff {cleanLabel : Nat} {y : Fin sp.n} {n : Nat} {t : Time}
 
 end Trace
 
-variable (S : Setup) (A : ContractAssumptions S) (V : Type) [Fintype V] [DecidableEq V]
+variable (S : Setup) (A : HealthyAssumptions S) (V : Type) [Fintype V] [DecidableEq V]
 
 /-- A query's repair schedule: the trace schedule at the query's canonical run, with its query
 after the query's readiness and the reset's drain, and a strict reserve before the heal point

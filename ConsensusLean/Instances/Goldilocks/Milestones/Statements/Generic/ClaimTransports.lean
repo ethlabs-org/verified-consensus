@@ -114,8 +114,6 @@ def DeadlinePremisesSupply (M : RunMap rho payload) (K : Contract ProgressReq) (
     (ΔF : Time) : Prop :=
   rho.ExecutionValid → ¬ rho.HashCollision → ∀ idx gst query,
     HealthyFacts M K gst →
-    (Sys F V).prog (shapeProgress F V) K .final idx ((Sys F V).ready K gst ⟨E, rho⟩)
-      rho.horizon ⟨E, rho⟩ →
     (Sys F V).heal K .final idx gst ⟨E, rho⟩ ≤ query →
     query + (K.params.latency .final idx : Time) * E.ΔAC ≤ rho.horizon →
     (∃ v, rho.point.Ready ((Sys F V).cDur K ⟨E, rho⟩) v
@@ -126,7 +124,7 @@ def DeadlinePremisesSupply (M : RunMap rho payload) (K : Contract ProgressReq) (
 
 /-- Actual-read cache bridge: the first anchor of a selected final window, with its acceptance,
 chaining and height evidence, is below the finalized block of every ready reader from the
-deadline on. Cache ancestry uses `cacheCoverage_of_anchor_window_upTo_at`.
+deadline on. Cache ancestry uses `cacheCoverage_of_timelyLeaders_upTo_at`.
 The cache's `Premises` are on the honest sets truncated after `deadline`, as
 `DeadlinePremisesSupply` returns them. Nobody is honest on that truncation after the
 deadline, since `truncH H b t = H t ∩ {t ≤ b}`, so a reader at `deadline ≤ t` keeps its
@@ -142,14 +140,7 @@ structure FinalReadTransport (M : RunMap rho payload) {fgHold : Time}
     C.run.Run M.committee M.proposer M.digest M.honest M.trace →
     Premises M.trace (truncH M.honest deadline) M.committee βK M.proposer M.digest M.signer gst
       ΔF deadline fgHold →
-    (∀ a, M.trace.AcceptAt (W.block a).proposer (W.cut a) (W.block a)) →
-    (∀ a b, a ≤ b → Anc (M.trace.HonestBlocksAt M.honest) (W.block a) (W.block b)) →
-    (∀ a : Fin 3, ∃ z i j, z ∈ M.honest (M.trace.time i) ∧
-      z ∈ M.honest (M.trace.time j) ∧
-      W.block a.castSucc ∈ (M.trace.state z i).fg.tree ∧
-      W.block a.succ ∈ (M.trace.state z j).fg.tree ∧
-      ((M.trace.state z i).fg.σ (W.block a.castSucc).root).h + 1 ≤
-        ((M.trace.state z j).fg.σ (W.block a.succ).root).h) →
+    FinalHeightSupply M C.catchUp C.hold query deadline W →
     ∀ y j t, deadline ≤ t →
     ReadyReadPoint M.trace M.honest rho.horizon C.catchUp y j t →
     ReadBoundary M.trace y j →

@@ -55,7 +55,7 @@ theorem goldilocks_outageServiceSupply (S : Setup) (L : Contract ProgressReq) {E
   exact (AC.FamilyFacts.messageServedBefore_iff_old ..).mpr h
 
 /-- The local read deadlines fit the endpoint contract. -/
-theorem goldilocks_claimDeadlineFit (S : Setup) (A : ContractAssumptions S) {E : Env V}
+theorem goldilocks_claimDeadlineFit (S : Setup) (A : HealthyAssumptions S) {E : Env V}
     (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
     (hv : rho.ExecutionValid)
     {fgHold : Time} (C : ACCorrectLocal (goldilocksNode (S.params (pubOf E) hn))
@@ -77,15 +77,15 @@ theorem goldilocks_claimDeadlineFit (S : Setup) (A : ContractAssumptions S) {E :
   · intro cap idx gst _
     rw [hdata.2.2]
     change max gst 0 + 6 * E.ΔAC ≤
-      max gst 0 + (contract_heal S A cap idx : Time) * E.ΔAC
-    have hh : (6 : Time) ≤ (contract_heal S A cap idx : Nat) := by
-      exact_mod_cast (show 6 ≤ contract_heal S A cap idx by
-        rw [contract_heal_val, contract_catchUp_val]; omega)
+      max gst 0 + (healthyHeal S A cap idx : Time) * E.ΔAC
+    have hh : (6 : Time) ≤ (healthyHeal S A cap idx : Nat) := by
+      exact_mod_cast (show 6 ≤ healthyHeal S A cap idx by
+        rw [healthyHeal_val, healthyCatchUp_val]; omega)
     exact add_le_add_right (mul_le_mul_of_nonneg_right hh E.ΔAC_pos.le) _
 
 omit [DecidableEq V] in
 /-- The endpoint contract's accountable fraction fits the stock FG threshold. -/
-theorem goldilocks_accountableFractionFit (S : Setup) (A : ContractAssumptions S) {E : Env V}
+theorem goldilocks_accountableFractionFit (S : Setup) (A : HealthyAssumptions S) {E : Env V}
     (hn : 1 ≤ Fintype.card V) :
     AccountableFractionFit (S.params (pubOf E) hn).toParams (K S A) := by
   change (1 / 3 : ℚ) * Fintype.card V ≤
@@ -157,7 +157,7 @@ theorem goldilocks_sleepyProposalWitness (S : Setup) {L : Contract ProgressReq}
     query_proposal_witness S hL Q hp (by simpa using ht)
 
 /-- The selected proposal retains the readiness and hold needed by the claim consumer. -/
-theorem goldilocks_proposalWitnessRefinement (S : Setup) (A : ContractAssumptions S) {E : Env V}
+theorem goldilocks_proposalWitnessRefinement (S : Setup) (A : HealthyAssumptions S) {E : Env V}
     (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
     (hv : rho.ExecutionValid)
     {fgHold : Time} (C : ACCorrectLocal (goldilocksNode (S.params (pubOf E) hn))
@@ -180,9 +180,9 @@ theorem goldilocks_proposalWitnessRefinement (S : Setup) (A : ContractAssumption
     have hready : (Sys (goldilocks S) V).ready (K S A) gst ⟨E, rho⟩ ≤
         (Sys (goldilocks S) V).heal (K S A) cap idx gst ⟨E, rho⟩ := by
       apply ProtocolBlocks.ready_le_heal E.ΔAC_pos
-      change ((contract_catchUp S A : Nat) : Time) + 1 ≤ (contract_heal S A cap idx : Nat)
-      exact_mod_cast (show contract_catchUp S A + 1 ≤ contract_heal S A cap idx by
-        rw [contract_heal_val, healMargin_val]; omega)
+      change ((healthyCatchUp S A : Nat) : Time) + 1 ≤ (healthyHeal S A cap idx : Nat)
+      exact_mod_cast (show healthyCatchUp S A + 1 ≤ healthyHeal S A cap idx by
+        rw [healthyHeal_val, healthyMargin_val]; omega)
     have ht0 : 0 ≤ t := by
       have := (goldilocks_claimDeadlineFit S A rho hn hv C hC hsg).healthy_start
         cap idx gst hcap

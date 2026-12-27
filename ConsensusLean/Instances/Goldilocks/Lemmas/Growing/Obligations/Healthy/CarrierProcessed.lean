@@ -19,7 +19,7 @@ namespace Consensus.Goldilocks.Obligations.Growing
 open AsChainShape Simulation Obligations
 open Blocks Shape
 
-variable (S : Setup) (A : ContractAssumptions S) (V : Type) [Fintype V] [DecidableEq V]
+variable (S : Setup) (A : HealthyAssumptions S) (V : Type) [Fintype V] [DecidableEq V]
 
 /-- **The carrier of an honest proposal is processed by the deadline**, under growing faults. -/
 theorem carrier_processed_of_honest_at (Q : FinalQueryAt S A V) :

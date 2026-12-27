@@ -366,7 +366,7 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
     `(16 L_drain + 8k + 28δ_t + 28X + 46)·Δ + 5λ + 5GΔ − 2 = healMargin·Δ − 2`),
     which gives a lower heal than the earlier five-window frame route; the untrusted reset coefficient
     `healthyResetCoeff = 16 L_drain + 24(δ_t + X) + 40` moves with it, and
-    `M_f` also covers the nonfinal reset reserve for `δ_t ≥ 6` (`healMargin_ge_reset`, slack `4δ_t − 13 + 5G`). A
+    `M_f` also covers the nonfinal reset reserve for `δ_t ≥ 6` (`healthyMargin_ge_reset`, slack `4δ_t − 13 + 5G`). A
     smaller heal makes `healthyLive` and `healedSafe` hold from earlier and shortens `healedSafe`'s progress window,
     so both get stronger; `Admissible` does not bound the heal, and the generic realizability witnesses give
     `SafeActive` from every start, so realizability is unaffected.
@@ -924,14 +924,30 @@ recorded reason says so. The rules are in `specs/epbs-goldilocks/tex/spec.tex`.
   proposers with a fixed internal span, repeated with any outer gap `X` that `DeepAdmits` allows (every
   `X ≥ 1` with deep sources off; `.recur`). `δ_t` may depend on the
   internal span, never on `X`; no local parameter may silently depend on `X`.
-- **Route A, four anchors.** `finalWindow A = [0, c, 2c, 3c]` at `c = finalSlots` (span `3c`), with the timeout
-  `3·finalSlots ≤ δ_t` (`ContractAssumptions`). With signing and release gaps 0, `c = fgSlots`: at `fgSlots = 2` the
-  window is `[0, 2, 4, 6]`. The window coverage comes from the anchor route
-  (`cacheCoverage_of_anchor_window_upTo_at`, `Lemmas/Growing/Obligations/Healthy/WindowAnchorRoute`): honest proposers
-  only at the four anchors, three anchor steps of `c`, and `P₃.slot ≤ P₀.slot + δ_t`. Only this coverage lemma needs
-  the span bound; the seed needs `δ_t ≥ 4`. `δ_t` is a fixed constant, independent of `X`; tolerance keeps
+- **Leaders that come in time.** The healthy proofs take `HealthyAssumptions`
+  (`Lemmas/Obligations/HealthyAssumptions`): how long a vote takes (`c = finalSlots`) and a final pattern whose honest
+  leaders come in time for `c` and `δ_t` (`TimelyLeaders`, `Milestones/TimelyLeaders`). Two steps of at least `c` slots
+  lead from the first leader to a slot `m`, and for every slot `e` up to `m` there is a leader `a ≥ e` and a leader
+  `b ≥ a + c` with `b < e + δ_t`. So a height entered at `e` gets its votes before it can time out, and the window may be
+  longer than the timeout. The healing proof needs `δ_t ≥ 6` besides, for the heal number.
+- **Two patterns.** The four leaders `[0, c, 2c, 3c]` come in time for `2c ≤ δ_t` (`VoteTiming.four`). Leaders at most
+  `g` slots apart up to `c`, repeated at `c` and at `2c` with a last one at `3c`, come in time for `c + g ≤ δ_t`
+  (`VoteTiming.repeating`). None of the repeated leaders may be in slot `c − 1`: at the end of the window that is slot
+  `3c − 1`, which the window leaves out (below). At `c = 10`: `δ_t = 20` with the four leaders, `δ_t = 16` with the
+  seven at `0, 6, 10, 16, 20, 26, 30`. The certified statement asks for more, `finalWindow A = [0, c, 2c, 3c]` with
+  `3·finalSlots ≤ δ_t` (`ContractAssumptions`), and is the case `ContractAssumptions.healthy`. With signing and
+  release gaps 0, `c = fgSlots`: at `fgSlots = 2` its window is `[0, 2, 4, 6]`.
+- **Leaders in any slots.** The final ledger needs no fixed pattern: `LedInTime` asks that every `X` slots have a start
+  from which the honest leaders of the next `L` slots, wherever they are, come in time
+  (`goldilocks_finalLive_of_ledInTime`). This is the premise for leaders drawn at random. A recurring pattern that
+  comes in time is a case of it (`PatternRecurrence.ledInTime`), and the proof reads only `LedInTime`.
+- **Two leaders in the last two slots.** The window leaves out a leader at `span − 1`: the run may end one delay after
+  the last slot, before both proposals are on one chain.
+- **Coverage.** The window coverage comes from the anchor route (`cacheCoverage_of_timelyLeaders_upTo_at`,
+  `Lemmas/Growing/Obligations/Healthy/WindowAnchorRoute`): honest proposers only at the leader slots, and an anchor step
+  between any two of them that are `c` slots apart. `δ_t` is a fixed constant, independent of `X`; tolerance keeps
   `X = span + 2` as an existential witness only, and every leaf stays valid for every admitted `X`. The row delay
-  enters only through the rise timeout `6Δ + ΔF ≤ 4Δ·δ_t`, paid by `3c ≤ δ_t`; the transport runs at the
+  enters only through the rise timeout `6Δ + ΔF ≤ 4Δ·δ_t`, paid by `c < δ_t`; the transport runs at the
   contract's slow delay `slowDur (K S A)` (`FinalQueryAt.hsSharedUpTo_at`).
 - **The good window requires inclusion only of current-entry attestations.** P5 of `Store.GoodWindow` (`Store.HonestProposal`
   and its growing copy) asks the honest proposal to include the pooled attestations for its parent's current entry

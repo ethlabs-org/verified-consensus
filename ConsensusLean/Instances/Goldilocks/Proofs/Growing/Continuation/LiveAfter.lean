@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.HealthyAssumptions
 public import ConsensusLean.Instances.Goldilocks.Milestones.Contract
 public import ConsensusLean.Milestones.Continuation
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.Family
@@ -49,22 +50,22 @@ open Blocks Shape
 
 /-- **Transactions get in by every deadline after the hand-over time**, on the compiled shape: the
 part of `continuedLive` for the deadlines `t'` with `T < t'`. -/
-theorem handover_live_after (S : Setup) [S.Stock] (A : ContractAssumptions S) {V : Type} [Fintype V]
+theorem handover_live_after (S : Setup) [S.Stock] (A : HealthyAssumptions S) {V : Type} [Fintype V]
     [DecidableEq V] {E : Env V} {rho : Model.Run (compiled (goldilocks S)) E}
     (hv : rho.ExecutionValid) (hx : ¬ rho.HashCollision) {gst T : Time}
-    (hh : Handover (goldilocksAdvert A) rho gst T)
+    (hh : Handover (healthyAdvert A) rho gst T)
     {cap : Capability} (hcap : cap = .available ∨ cap = .stable) {g : schema.Id}
-    (hg : schema.output cap = some g) {i : (goldilocksAdvert A).Idx}
-    (hhT : healFrom (goldilocksAdvert A) rho cap i gst ≤ T)
-    (hp : LedOn (shapeLeaders S) (goldilocksAdvert A) rho cap i
-      (readyFrom (goldilocksAdvert A) rho gst) rho.horizon) :
+    (hg : schema.output cap = some g) {i : (healthyAdvert A).Idx}
+    (hhT : healFrom (healthyAdvert A) rho cap i gst ≤ T)
+    (hp : LedOn (shapeLeaders S) (healthyAdvert A) rho cap i
+      (readyFrom (healthyAdvert A) rho gst) rho.horizon) :
     ∀ x t t', rho.point.SubmittedToSome x t →
-      max t (healFrom (goldilocksAdvert A) rho cap i gst) + E.ΔAC +
-        delays rho ((goldilocksAdvert A).params.latency cap i) ≤ t' → T < t' → t' ≤ rho.horizon →
-      ∀ v, rho.point.Ready (delays rho (goldilocksAdvert A).params.catchUp) v t' →
+      max t (healFrom (healthyAdvert A) rho cap i gst) + E.ΔAC +
+        delays rho ((healthyAdvert A).params.latency cap i) ≤ t' → T < t' → t' ≤ rho.horizon →
+      ∀ v, rho.point.Ready (delays rho (healthyAdvert A).params.catchUp) v t' →
         x ∈ (reads rho).readAt g v t' := by
   let Sy := Model.sysOf schema (compiled (goldilocks S)) V
-  let K := goldilocksContract A (contract_coefficients S A)
+  let K := healthyContract A (healthyCoefficients S A)
   replace hv : Sy.Valid ⟨E, rho⟩ := hv
   replace hx : ¬ Sy.Excuse ⟨E, rho⟩ := hx
   replace hp : Sy.prog (shapeProgress (goldilocks S) V) K cap i (Sy.ready K gst ⟨E, rho⟩)
@@ -80,9 +81,9 @@ theorem handover_live_after (S : Setup) [S.Stock] (A : ContractAssumptions S) {V
   have hTh : T ≤ rho.horizon := hTt.le.trans hth
   have hΔ : (1 : Time) ≤ E.ΔAC := E.ΔAC_pos
   have hcD : Sy.cDur K ⟨E, rho⟩ = 19 * E.ΔAC := by
-    simp only [Sy, K, System.cDur, Params.standard, Obligations.contract_coefficients_catchUp]
-    change ((contract_catchUp S A : Nat) : Time) * E.ΔAC = _
-    rw [Obligations.contract_catchUp_val]
+    simp only [Sy, K, System.cDur, Params.standard]
+    change ((healthyCatchUp S A : Nat) : Time) * E.ΔAC = _
+    rw [Obligations.healthyCatchUp_val]
     norm_num
   -- the seed, its read start `t₁` and the seeded invariant of the query bounded at `T`
   obtain ⟨h0, hb, hp'⟩ := Obligations.Growing.handover_query_at hn hv hx hcap hh hTh hhT
@@ -144,8 +145,8 @@ theorem handover_live_after (S : Setup) [S.Stock] (A : ContractAssumptions S) {V
   -- the payload bridge for the deadlines after `T`
   change _ ∈ (Sy.trace ⟨E, rho⟩).readAt _ v t'
   rw [show Sy.trace ⟨E, rho⟩ = _ from ledgerTrace rho, Trace.map_eq]
-  refine proposalLive_txLive_above (b := T + 1) hv (c₀ := contract_catchUp S A)
-    (by rw [Obligations.contract_catchUp_val]; norm_num) (psync_of_sys hsync)
+  refine proposalLive_txLive_above (b := T + 1) hv (c₀ := healthyCatchUp S A)
+    (by rw [Obligations.healthyCatchUp_val]; norm_num) (psync_of_sys hsync)
     (gst_le_heal K rho cap i gst) ?_ x t t' hsub hdt hTt hth v hv'
   intro q hq hTq hqh hrq
   let Q : Obligations.Growing.ConfirmedQueryAt S K V :=

@@ -47,7 +47,7 @@ variable {V : Type} [Fintype V] {p : EnvPoint V} {key : Fin (Fintype.card V) ≃
 
 end Gap
 
-variable (S : Setup) (A : ContractAssumptions S) (V : Type) [Fintype V] [DecidableEq V]
+variable (S : Setup) (A : HealthyAssumptions S) (V : Type) [Fintype V] [DecidableEq V]
 
 /-- The run catch-up duration covers the protocol catch-up `18 Δp`. -/
 theorem catchUp_le_cDur (run : (Sys (goldilocks S) V).Run)
@@ -56,10 +56,10 @@ theorem catchUp_le_cDur (run : (Sys (goldilocks S) V).Run)
         (Sys (goldilocks S) V).cDur (K S A) run := by
   have hd : (1 : Time) ≤ run.1.ΔAC := run.1.ΔAC_pos
   have hc : (19 : Time) ≤ ((K S A).params.catchUp : Time) := by
-    rw [goldilocksContract_params_eq]
-    change (19 : Time) ≤ ((contract_coefficients S A).catchUp : Nat)
-    rw [contract_coefficients_catchUp]
-    exact_mod_cast contract_catchUp_ge_sleepy S A
+    rw [healthyContract_params_eq]
+    change (19 : Time) ≤ ((healthyCoefficients S A).catchUp : Nat)
+    rw [healthyCoefficients_catchUp]
+    exact_mod_cast healthyCatchUp_ge_sleepy S A
   change 18 * run.1.ΔAC ≤ ((K S A).params.catchUp : Time) * run.1.ΔAC
   linarith [mul_le_mul_of_nonneg_right hc (zero_le_one.trans hd)]
 

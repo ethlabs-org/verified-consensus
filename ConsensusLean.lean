@@ -1358,11 +1358,11 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.AnchorStepsG
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.ContractDefs
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.Family
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.FinalQueryTiming
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.FinalWindowBase
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.ForwardingChain
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.ForwardingDecodeBase
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.HSSharedRun
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.HealedSafetyConditional
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.HealthyAssumptions
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.HealthyEffective
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.HealthyPreparationTiming
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.HealthyRecordGeometry
@@ -1561,6 +1561,7 @@ public import ConsensusLean.Instances.Goldilocks.Proofs.Growing.Continuation.Liv
 public import ConsensusLean.Instances.Goldilocks.Proofs.Growing.Continuation.LiveAfter
 public import ConsensusLean.Instances.Goldilocks.Proofs.Growing.Continuation.Main
 public import ConsensusLean.Instances.Goldilocks.Proofs.Growing.Continuation.Safe
+public import ConsensusLean.Instances.Goldilocks.Proofs.Growing.Obligations.LedInTime
 public import ConsensusLean.Instances.Goldilocks.Proofs.Growing.Obligations.Main
 public import ConsensusLean.Instances.Goldilocks.Proofs.Growing.OptimisticInclusion.Main
 public import ConsensusLean.Instances.Goldilocks.Proofs.Growing.SleepyGrowth.Main

@@ -1,4 +1,5 @@
 module
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.HealthyAssumptions
 public import ConsensusLean.Instances.Goldilocks.Milestones.Contract
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.TraceDefs
 public import ConsensusLean.Milestones.Continuation
@@ -55,18 +56,18 @@ open Blocks Shape
 
 /-- **Continued safety of a run that hands over within its horizon** (the field `continuedSafe` of
 `ContinuedRun`), on the compiled shape. -/
-theorem handover_readySafe (S : Setup) [S.Stock] (A : ContractAssumptions S) {V : Type} [Fintype V]
+theorem handover_readySafe (S : Setup) [S.Stock] (A : HealthyAssumptions S) {V : Type} [Fintype V]
     [DecidableEq V] {E : Env V} {rho : Model.Run (compiled (goldilocks S)) E}
     (hv : rho.ExecutionValid) (hx : ¬ rho.HashCollision) {gst T : Time}
-    (hh : Handover (goldilocksAdvert A) rho gst T) (hT : T ≤ rho.horizon)
+    (hh : Handover (healthyAdvert A) rho gst T) (hT : T ≤ rho.horizon)
     {cap : Capability} (hcap : cap ≠ .final) {g : schema.Id} (hg : schema.output cap = some g)
-    {i : (goldilocksAdvert A).Idx} (hhT : healFrom (goldilocksAdvert A) rho cap i gst ≤ T)
-    (hp : LedOn (shapeLeaders S) (goldilocksAdvert A) rho cap i
-      (readyFrom (goldilocksAdvert A) rho gst) (healFrom (goldilocksAdvert A) rho cap i gst)) :
-    (reads rho).ReadySafe (delays rho (goldilocksAdvert A).params.catchUp) g
-      (healFrom (goldilocksAdvert A) rho cap i gst) := by
+    {i : (healthyAdvert A).Idx} (hhT : healFrom (healthyAdvert A) rho cap i gst ≤ T)
+    (hp : LedOn (shapeLeaders S) (healthyAdvert A) rho cap i
+      (readyFrom (healthyAdvert A) rho gst) (healFrom (healthyAdvert A) rho cap i gst)) :
+    (reads rho).ReadySafe (delays rho (healthyAdvert A).params.catchUp) g
+      (healFrom (healthyAdvert A) rho cap i gst) := by
   let Sy := Model.sysOf schema (compiled (goldilocks S)) V
-  let K := goldilocksContract A (contract_coefficients S A)
+  let K := healthyContract A (healthyCoefficients S A)
   replace hv : Sy.Valid ⟨E, rho⟩ := hv
   replace hx : ¬ Sy.Excuse ⟨E, rho⟩ := hx
   replace hp : Sy.prog (shapeProgress (goldilocks S) V) K cap i (Sy.ready K gst ⟨E, rho⟩)
@@ -86,9 +87,9 @@ theorem handover_readySafe (S : Setup) [S.Stock] (A : ContractAssumptions S) {V 
   refine Trace.ReadySafe.map ledgerOf_prefix ?_
   have hΔ : (1 : Time) ≤ E.ΔAC := E.ΔAC_pos
   have hcD : Sy.cDur K ⟨E, rho⟩ = 19 * E.ΔAC := by
-    simp only [Sy, K, System.cDur, Params.standard, Obligations.contract_coefficients_catchUp]
-    change ((contract_catchUp S A : Nat) : Time) * E.ΔAC = _
-    rw [Obligations.contract_catchUp_val]
+    simp only [Sy, K, System.cDur, Params.standard]
+    change ((healthyCatchUp S A : Nat) : Time) * E.ΔAC = _
+    rw [Obligations.healthyCatchUp_val]
     norm_num
   -- the query bounded at `T`, its seed and seeded invariant
   obtain ⟨h0, hb, hp'⟩ := Obligations.Growing.handover_query_at hn hv hx hcap hh hT hhT hp

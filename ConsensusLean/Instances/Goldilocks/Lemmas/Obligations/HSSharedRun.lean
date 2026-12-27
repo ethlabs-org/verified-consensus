@@ -27,7 +27,7 @@ theorem slowDur_pos (K : Contract ProgressReq) (E : Env V) : 0 < slowDur K E :=
   mul_pos (by exact_mod_cast K.params.slowDelay.pos) E.ΔAC_pos
 
 /-- **The attestation delay of `K S A` in slots**: `6Δ + slowDur ≤ 4Δ·fgSlots`. -/
-theorem slowDur_delivery {S : Setup} (A : ContractAssumptions S) (E : Env V) :
+theorem slowDur_delivery {S : Setup} (A : HealthyAssumptions S) (E : Env V) :
     6 * E.ΔAC + slowDur (K S A) E ≤ 4 * E.ΔAC * (A.fgSlots : Time) := by
   have h : ((A.fgDelay : Nat) : Time) + 6 = 4 * (A.fgSlots : Time) := by
     have : (A.fgDelay : Nat) + 6 = 4 * A.fgSlots := by

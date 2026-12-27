@@ -11,7 +11,7 @@ namespace Consensus.Goldilocks.Obligations.Growing
 
 open AsChainShape Simulation Blocks Shape
 
-variable (S : Setup) (A : ContractAssumptions S) (V : Type) [Fintype V] [DecidableEq V]
+variable (S : Setup) (A : HealthyAssumptions S) (V : Type) [Fintype V] [DecidableEq V]
 
 /-- Healthy partial synchrony catches historical acceptances at the first snapshot after GST,
 given health through the snapshot node's publication window `[ḡ, ḡ + Δ − 1]`. Both the source and
