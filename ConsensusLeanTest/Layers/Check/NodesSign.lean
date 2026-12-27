@@ -86,7 +86,7 @@ theorem vote_keeps (h : r.Follows) {v : V} {s : Nat} (M : TodayCalls.State (node
 
 /-- **The fast lock of the last count is still there when a node signs.** -/
 theorem new_lock [Finite V] (h : r.Follows) (hx : x.Valid) (hk : 2 ≤ k) (hc : 2 ≤ c) {u : V} {j t i : Nat} (h1 : 4 * j + 6 ≤ t) (h2 : t ≤ 4 * j + 9) (hu : u ∈ r.upTo j 6) (ho : r.OwnFirst u t i) {L : Lock B}
-    (hL : L ∈ newLocks k c committee (TodayCalls.lim r) (writes r) r.paper u j) {C : B} (hC : C ≤ L.block) (hf : ∀ t', 4 * j + 6 ≤ t' → t' ≤ t → C ∈ (TodayCalls.lim r u t').cross) (hf' : C ∈ ((r.within u t i).known.limits x.record).cross)
+    (hL : L ∈ newLocks k c committee (TodayCalls.lim r) (.fast k c) twoProposals (writes r) r.paper u j) {C : B} (hC : C ≤ L.block) (hf : ∀ t', 4 * j + 6 ≤ t' → t' ≤ t → C ∈ (TodayCalls.lim r u t').cross) (hf' : C ∈ ((r.within u t i).known.limits x.record).cross)
     (hq : 4 * j + 8 ≤ t → (∀ w ∈ (writes r).all u (j + 2), C ∈ w.limits.cross) ∧ Tolerated cnt committee (j + 1) (r.paper.view twoProposals u (j + 1)) C) :
     ∃ L', (j, L') ∈ (lks (r.within u t i)).locks ∧ L'.kind = "fast" ∧ C ≤ L'.block ∧ j + 2 ≤ L'.last := by
   classical
@@ -168,12 +168,12 @@ theorem locks_others {rank : B → Nat} {f : Record V B} {K : V → Nat → Know
     change ((_ ∧ ∃ X ∈ Lock.block '' (q.stock (La k c committee) _ (Fresh.fast k c) twoProposals { R with others := o } v _).all, _) ∨ _) = _
     rw [e]
     rfl
-  have write : ∀ v j, newLocks k c committee (fun v t => (K v t).limits f) q { R with others := o } v j = newLocks k c committee (fun v t => (K v t).limits f) q R v j := fun v j => by
+  have write : ∀ v j, newLocks k c committee (fun v t => (K v t).limits f) (.fast k c) twoProposals q { R with others := o } v j = newLocks k c committee (fun v t => (K v t).limits f) (.fast k c) twoProposals q R v j := fun v j => by
     unfold newLocks
     dsimp only
     rw [show q.stock (Today.locks (fun _ A => A.ncard) committee k c) _ (Fresh.fast k c) twoProposals { R with others := o } v j = _ from e _ v j]
     rfl
-  exact congrArg₂ (fun a b => (⟨a, b, _⟩ : Today.SignerLocks V B)) (funext fun v => funext fun t => funext fun T => hold v t T)
+  exact congrArg₂ (fun a b => (⟨a, b, _, _⟩ : Today.SignerLocks V B)) (funext fun v => funext fun t => funext fun T => hold v t T)
     (funext fun v => funext fun j => funext fun C => congrArg (fun S : Set (Lock B) => ∃ L ∈ S, C ≤ L.block) (write v j))
 
 /-- **What moves finality in a run moves it with only those others whose vote reaches somebody.** -/

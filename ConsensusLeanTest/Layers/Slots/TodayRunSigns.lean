@@ -350,7 +350,7 @@ private theorem finds_attests (hc : Clean S rho on) {y : Fin (Fintype.card V)}
 
 /-- **What a signature names**: the height of the block that the node has found, and the block with
 which its chain came there. -/
-private theorem sign_names (hc : Clean S rho on) (hV : (text S rho hn).Valid)
+private theorem sign_names (hc : Clean S rho on)
     {a : FG.Att (Fintype.card V)} (hs : (simTraceAt S rho hn).SignAt (rho.ownKey u) k a)
     (ht : (simTraceAt S rho hn).time k = time E t) :
     ∃ C j, k = j + 1 ∧ Finds S rho hn (rho.ownKey u) j t C ∧
@@ -369,8 +369,8 @@ private theorem sign_names (hc : Clean S rho on) (hV : (text S rho hn).Valid)
     simpa using this
   obtain ⟨⟨a', Λ'⟩, h3, rfl⟩ := Option.map_eq_some_iff.1 h2
   obtain ⟨-, -, e1, e2, -⟩ := FG.Record.createAtt_some h3
-  have hX := (entry hc hV (⟨C.root⟩ : Name S rho hn)).1
-  have hT := (entry hc hV (⟨(chain S rho hn ⟨C.root⟩).Th⟩ : Name S rho hn)).1
+  have hX := (entry hc (⟨C.root⟩ : Name S rho hn)).1
+  have hT := (entry hc (⟨(chain S rho hn ⟨C.root⟩).Th⟩ : Name S rho hn)).1
   -- the entry is its own entry
   have e3 : (chain S rho hn ⟨(chain S rho hn ⟨C.root⟩).Th⟩).Th = (chain S rho hn ⟨C.root⟩).Th :=
     congrArg Name.root (first_one hT.first hX.first hT.2.1 (.inl hT.1))
@@ -540,7 +540,7 @@ theorem signedByRules (hc : Clean S rho on) (hV : (text S rho hn).Valid) (hW : 4
   have names : ∀ {u t x}, x ∈ sendsAt S rho hn u t → ∃ k a,
       (simTraceAt S rho hn).SignAt (rho.ownKey u) k a ∧
         (simTraceAt S rho hn).time k = time E t ∧ x = voteOf S rho hn a := fun hx => hx
-  have M := moves hc hV (e := gadget S rho hn c W η G D on) rfl rfl rfl
+  have M := moves hc (e := gadget S rho hn c W η G D on) rfl rfl rfl
   constructor
   · intro u t
     obtain ⟨m, e, -, g1, g2⟩ := known u t
@@ -558,10 +558,10 @@ theorem signedByRules (hc : Clean S rho on) (hV : (text S rho hn).Valid) (hW : 4
     intro u _ t X hX T hT
     obtain ⟨C, k, hF, rfl⟩ := (source_iff hc).1 hX
     have hT' : T = ⟨(chain S rho hn ⟨C.root⟩).Th⟩ :=
-      have h' := (entry hc hV (⟨C.root⟩ : Name S rho hn)).1
+      have h' := (entry hc (⟨C.root⟩ : Name S rho hn)).1
       first_one hT.first h'.first (hT.2.1.trans h'.2.1.symm) (hV.rules.tree _ _ _ hT.1 h'.1)
     obtain ⟨s, h1, h2, h3⟩ := finds_attests hc hF
-    have hTT := (entry hc hV T).1
+    have hTT := (entry hc T).1
     have e1 : (chain S rho hn T).Th = T.root :=
       congrArg Name.root (first_one hTT.first hT.first hTT.2.1 (.inl hTT.1))
     have e2 : (chain S rho hn T).h = (text S rho hn).record.height ⟨C.root⟩ := hT.2.1
@@ -589,7 +589,7 @@ theorem signedByRules (hc : Clean S rho on) (hV : (text S rho hn).Valid) (hW : 4
         exact ⟨t', ht'.le, _, hs, e3.trans e2, Name.ext (e4.trans e1)⟩
   · -- it signs for its source only
     rintro u hu t _ ⟨k, a, hs, ht, rfl⟩
-    obtain ⟨C, j, rfl, hF, h1, h2, -⟩ := sign_names hc hV hs ht
+    obtain ⟨C, j, rfl, hF, h1, h2, -⟩ := sign_names hc hs ht
     obtain ⟨ℓ, hL, -⟩ := id hF
     obtain ⟨i, -, -, hK, -⟩ := knows_at (c := c) (W := W) (η := η) (G := G) (D := D) hc hL
     refine ⟨⟨C.root⟩, (hK.chains _).2 ⟨C, (finds_held hc hF).1, rfl⟩,
@@ -602,7 +602,7 @@ theorem signedByRules (hc : Clean S rho on) (hV : (text S rho hn).Valid) (hW : 4
     · exact .inr (hTY.trans (TodayCalls.own_known hf hi).2.2)
   · -- a timeout is a second vote
     rintro u - t _ ⟨k, a, hs, ht, rfl⟩ hto
-    obtain ⟨C, j, rfl, hF, -, -, -, Λ', h3⟩ := sign_names hc hV hs ht
+    obtain ⟨C, j, rfl, hF, -, -, -, Λ', h3⟩ := sign_names hc hs ht
     obtain ⟨-, -, -, -, -, -, h4, -, h5⟩ := FG.Record.createAtt_some h3
     have hto : a.timeout = true := hto
     obtain ⟨R, hR⟩ := Option.ne_none_iff_exists'.1 fun h => by simp [h5.2 h] at hto
@@ -612,7 +612,7 @@ theorem signedByRules (hc : Clean S rho on) (hV : (text S rho hn).Valid) (hW : 4
     exact e2.symm.trans (congrArg Name.root e)
   · -- what it votes to finalize
     rintro u - t X hX _ ⟨k, a, hs, ht, rfl⟩ h J hJ hh
-    obtain ⟨C, j, rfl, hF, h1, h2, -, Λ', h3⟩ := sign_names hc hV hs ht
+    obtain ⟨C, j, rfl, hF, h1, h2, -, Λ', h3⟩ := sign_names hc hs ht
     obtain rfl := Option.some.inj (((source_iff hc).2 ⟨C, j, hF, rfl⟩).symm.trans hX)
     have hsame := justified_same M hV.grows _ _ _ le_rfl h2
     rw [hsame] at hJ
@@ -648,7 +648,7 @@ theorem signedByRules (hc : Clean S rho on) (hV : (text S rho hn).Valid) (hW : 4
       exact congrArg Name.root e
   · -- it votes to finalize only what is justified
     rintro u - t _ ⟨k, a, hs, ht, rfl⟩ ⟨h, J⟩ hp
-    obtain ⟨C, j, -, hF, h1, h2, e4, Λ', h3⟩ := sign_names hc hV hs ht
+    obtain ⟨C, j, -, hF, h1, h2, e4, Λ', h3⟩ := sign_names hc hs ht
     refine ⟨_, (source_iff hc).2 ⟨C, j, hF, rfl⟩, ?_⟩
     have hfin := (FG.Record.createAtt_some h3).2.2.2.2.1
     rw [vote_final.1 hp] at hfin
@@ -663,11 +663,13 @@ theorem signedByRules (hc : Clean S rho on) (hV : (text S rho hn).Valid) (hW : 4
   · -- a block is right above its parent
     intro s p Q hQ
     obtain ⟨-, ⟨h1, -, h2, -⟩, -⟩ := hf.proposes s p Q hQ
-    refine ⟨h2, fun a h3 h4 => ?_⟩
-    rw [h1] at h3
-    rcases parent_next hc h3.le h4.le with h | h
-    · exact h3.ne h.symm
-    · exact h4.ne h
+    have h5 : Q.parent ⋖ Q.block := by
+      refine ⟨h2, fun a h3 h4 => ?_⟩
+      rw [h1] at h3
+      rcases parent_next hc h3.le h4.le with h | h
+      · exact h3.ne h.symm
+      · exact h4.ne h
+    exact ⟨h5, slot_step hc h5⟩
 
 end Consensus.Layers.Slots.TodayRun
 end

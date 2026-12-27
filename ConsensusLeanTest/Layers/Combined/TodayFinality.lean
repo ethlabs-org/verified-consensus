@@ -82,7 +82,10 @@ def _root_.Consensus.Layers.Finality.Record.Enters (f : Record V B) (b T : B) : 
 structure Moves (f : Record V B) (justified : B → Option (Nat × B)) (e : FinalityRun V B) :
     Prop where
   finite : ∀ b : B, ({a | a ≤ b} : Set B).Finite
-  later : ∀ a b, a < b → e.slot a < e.slot b
+  /-- No block has an earlier slot than one below it. Two places of one block have the same slot in
+  ePBS, and then nothing moves from one to the other: the height stays. -/
+  later : ∀ a b, a < b → e.slot a ≤ e.slot b
+  rises : ∀ a b, a < b → f.height a < f.height b → e.slot a < e.slot b
   /-- The votes to leave a height are these. -/
   leaving : ∀ b u h T, (u, h, T) ∈ f.leaving b ↔
     ∃ x, (u, x) ∈ e.votes b ∧ x.height = h ∧ x.block = T
@@ -96,14 +99,15 @@ structure Moves (f : Record V B) (justified : B → Option (Nat × B)) (e : Fina
       justified b = justified a ∧ e.slot T + e.timeout ≤ e.slot b)
   /-- The height that is finalized never goes back. -/
   keeps : ∀ a b, a ≤ b → ∀ p, f.final a = some p → ∃ q, f.final b = some q ∧ p.1 ≤ q.1
-  /-- **Enough votes move the chain**, if none of them is a timeout, and if they also finalize what
-  the chain justified at the height before. -/
-  enough : ∀ a b, a ⋖ b → ∀ T, f.Enters a T →
+  /-- **Enough votes move the chain** when the next block counts them, if none of them is a timeout,
+  and if they also finalize what the chain justified at the height before. -/
+  enough : ∀ a b, a ⋖ b → e.slot a < e.slot b → ∀ T, f.Enters a T →
     twoThirds V B T {u | ∃ x, (u, x) ∈ e.votes b ∧ x.height = f.height a ∧ x.block = T ∧
       x.timeout = false ∧ ∀ h J, justified a = some (h, J) → h + 1 = f.height a →
         x.final = some (h, J)} → f.height a < f.height b
   /-- **After the timeout any votes for the height will do.** -/
-  timesOut : ∀ a b, a ⋖ b → ∀ T, f.Enters a T → e.slot T + e.timeout ≤ e.slot b →
+  timesOut : ∀ a b, a ⋖ b → e.slot a < e.slot b → ∀ T, f.Enters a T →
+    e.slot T + e.timeout ≤ e.slot b →
     twoThirds V B T {u | (u, f.height a, T) ∈ f.leaving b} → f.height a < f.height b
 
 /-! ## Who votes, and when -/
@@ -117,6 +121,8 @@ structure SignerLocks (V B : Type) where
   /-- What a node knew of finality when it confirmed a block early in a slot. It then stores all its
   locks where these limits move them. -/
   early : V → (slot : Nat) → Set (Limits B)
+  /-- What a voter does with proposals. Its votes can move its locks. -/
+  ballot : Ballot V B := twoProposals
 
 /-- **The fast locks that node `v` writes** when it counts slot `j`. -/
 def newLocks (k c : Nat) (committee : Nat → Set V) (Φ : V → Nat → Limits B) (P : Parts V B)
@@ -173,7 +179,8 @@ structure SignedByRules (locks : SignerLocks V B) (r : Run V B) (f : Record V B)
   signed : ∀ v t, ∀ b ∈ r.has v t, ∀ u ∈ honest, ∀ x, (u, x) ∈ e.votes b →
     ∃ t' < t, x ∈ e.sends u t'
   /-- An honest leader proposes a block of its slot, right above the parent. -/
-  proposes : ∀ s p Q, (p, Q) ∈ r.leaders (s + 1) → Q.parent ⋖ Q.block
+  proposes : ∀ s p Q, (p, Q) ∈ r.leaders (s + 1) →
+    Q.parent ⋖ Q.block ∧ e.slot Q.parent < e.slot Q.block
 
 /-- **The votes for finality of the honest validators**, from time `t₀` to time `z`: they sign by
 the rules, everybody has a turn soon, and votes arrive. -/
@@ -194,7 +201,7 @@ structure Signing (committee : Nat → Set V) (locks : SignerLocks V B) (r : Run
       (∀ t', 4 * j + 6 ≤ t' → t' ≤ t → C ∈ ((K u t').limits f).cross) →
         C ∈ ((e.knows u t).limits f).cross →
         (4 * j + 8 ≤ t → (∀ l ∈ locks.early u (j + 2), C ∈ l.cross) ∧
-          Tolerated (fun _ A => A.ncard) committee (j + 1) (r.view twoProposals u (j + 1)) C) →
+          Tolerated (fun _ A => A.ncard) committee (j + 1) (r.view locks.ballot u (j + 1)) C) →
         ∃ X, e.source u t = some X ∧ C ≤ X
   /-- **An honest leader puts all votes on the chain** that it has and that speak about the height
   of this chain. It has all that were signed long enough before. -/

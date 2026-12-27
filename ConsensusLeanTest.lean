@@ -192,6 +192,7 @@ public import ConsensusLeanTest.Layers.Check.EpbsAlike
 public import ConsensusLeanTest.Layers.Check.EpbsClaims
 public import ConsensusLeanTest.Layers.Check.EpbsCore
 public import ConsensusLeanTest.Layers.Check.EpbsEarly
+public import ConsensusLeanTest.Layers.Check.EpbsFinality
 public import ConsensusLeanTest.Layers.Check.EpbsLone
 public import ConsensusLeanTest.Layers.Check.EpbsMembers
 public import ConsensusLeanTest.Layers.Check.EpbsOutput
@@ -290,6 +291,7 @@ public import ConsensusLeanTest.Layers.Combined.TodayCallsRecovery
 public import ConsensusLeanTest.Layers.Combined.TodayCallsRecoveryProof
 public import ConsensusLeanTest.Layers.Combined.TodayCallsStep
 public import ConsensusLeanTest.Layers.Combined.TodayEpbs
+public import ConsensusLeanTest.Layers.Combined.TodayEpbsFinality
 public import ConsensusLeanTest.Layers.Combined.TodayEpbsMembers
 public import ConsensusLeanTest.Layers.Combined.TodayEpbsOutput
 public import ConsensusLeanTest.Layers.Combined.TodayEpbsQuick
@@ -391,6 +393,7 @@ public import ConsensusLeanTest.Layers.ShortLocks.Obligations
 public import ConsensusLeanTest.Layers.ShortLocks.Rule
 public import ConsensusLeanTest.Layers.Simplex.Level
 public import ConsensusLeanTest.Layers.Simplex.Proof
+public import ConsensusLeanTest.Layers.Slots.ChainMoves
 public import ConsensusLeanTest.Layers.Slots.EpbsAdds
 public import ConsensusLeanTest.Layers.Slots.EpbsAlways
 public import ConsensusLeanTest.Layers.Slots.EpbsAlwaysProof
@@ -449,6 +452,7 @@ public import ConsensusLeanTest.Layers.Slots.EpbsRelay
 public import ConsensusLeanTest.Layers.Slots.EpbsReporting
 public import ConsensusLeanTest.Layers.Slots.EpbsResults
 public import ConsensusLeanTest.Layers.Slots.EpbsRun
+public import ConsensusLeanTest.Layers.Slots.EpbsRunFinal
 public import ConsensusLeanTest.Layers.Slots.EpbsRunObligations
 public import ConsensusLeanTest.Layers.Slots.EpbsRunRecovery
 public import ConsensusLeanTest.Layers.Slots.EpbsRunRecoveryProof
@@ -478,6 +482,7 @@ public import ConsensusLeanTest.Layers.Slots.EpbsWrites
 public import ConsensusLeanTest.Layers.Slots.Map
 public import ConsensusLeanTest.Layers.Slots.MapProof
 public import ConsensusLeanTest.Layers.Slots.Names
+public import ConsensusLeanTest.Layers.Slots.NamesMoves
 public import ConsensusLeanTest.Layers.Slots.NamesProof
 public import ConsensusLeanTest.Layers.Slots.StoreViable
 public import ConsensusLeanTest.Layers.Slots.Today

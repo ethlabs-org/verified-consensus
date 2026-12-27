@@ -117,14 +117,14 @@ theorem growing (hc : Clean S rho on) (hW : 4 * E.ΔAC ≤ W)
     have h1 := (proposal_eq hc hB).1
     rw [show (⟨B.root⟩ : Name S rho hn) = ⊥ from Name.ext e, hV.genesis.2, hBs] at h1
     exact absurd h1 (Nat.succ_ne_zero s).symm
-  · exact moves hc hV rfl rfl rfl
+  · exact moves hc rfl rfl rfl
   · refine ⟨signedByRules hc hV hW hf _ _, ?_, ?_, ?_, ?_⟩
     · intro s d hs _ hd u hu
       exact .inl (all_up hc h (since_ready hr (by omega)) (le_z hd) hu)
     · intro u hu t ht htz
       exact turns hc h hu (since_ready hr (by omega)) (le_z htz)
     · intro u hu t ht htz htu j h1 h2 C hw hcr hcr' ho
-      exact highest hc hV hf h hr hz hu ht htz htu h1 h2 hw hcr hcr' ho
+      exact highest hc hV hf h hr hz hu ht htz htu h1 h2 hw hcr hcr' (by cases on <;> exact ho)
     · intro s hs p Q hQ u hu t ht x hx hh he
       exact carried hc hV hf h hr (le_z hs) hQ hu ht hx hh he
   · exact fun v t => (TodayCalls.newest hV few (final_justified hc) rfl r v t).1

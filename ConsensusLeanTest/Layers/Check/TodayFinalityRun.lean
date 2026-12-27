@@ -306,7 +306,8 @@ theorem runs : Runs 2 2 com id run record justified K Set.univ where
 
 theorem moves : Moves record justified e where
   finite b := Set.finite_Iic b
-  later _ _ h := h
+  later _ _ h := le_of_lt h
+  rises _ _ h _ := h
   leaving b u h T := Iff.rfl
   step a b hab T hT := by
     obtain rfl : a + 1 = b := Nat.covBy_iff_add_one_eq.1 hab
@@ -323,14 +324,14 @@ theorem moves : Moves record justified e where
     have h : a ≤ b := h
     obtain ⟨h1, rfl⟩ := final.1 hp
     exact ⟨_, final.2 ⟨by omega, rfl⟩, by dsimp only; omega⟩
-  enough a b hab T hT h := by
+  enough a b hab _ T hT h := by
     obtain rfl : a + 1 = b := Nat.covBy_iff_add_one_eq.1 hab
     obtain ⟨u, x, ⟨j, h1, h2⟩, h3, -⟩ := two.1 h
     have h2 : x = cast j := h2
     subst h2
     have h3 : j + 1 = a / 3 + 1 := h3
     change a / 3 + 1 < (a + 1) / 3 + 1; omega
-  timesOut a b hab T hT h _ := by
+  timesOut a b hab _ T hT h _ := by
     obtain rfl : a + 1 = b := Nat.covBy_iff_add_one_eq.1 hab
     obtain rfl := enters.1 hT
     have h : 3 * (a / 3) + 15 ≤ a + 1 := h
@@ -397,7 +398,7 @@ theorem signing (z) : Signing com locks run record justified K Set.univ e 0 z wh
   proposes s p Q hQ := by
     obtain ⟨-, hQ⟩ := hQ
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj hQ
-    exact Order.covBy_add_one _
+    exact ⟨Order.covBy_add_one _, Nat.lt_succ_self _⟩
 
 theorem growing (z) : Growing com locks run record justified K Set.univ e 0 z where
   members _ := Set.subset_univ _

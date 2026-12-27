@@ -380,7 +380,7 @@ theorem carried (hc : Clean S rho on) (hV : (text S rho hn).Valid)
         simpa using this
       exact own ha
   have e := chain_eq hc h0 hle hy hP
-  have hT := (entry hc hV (⟨P.root⟩ : Name S rho hn)).1
+  have hT := (entry hc (⟨P.root⟩ : Name S rho hn)).1
   obtain ⟨hBt, hPt, -, -, hplace⟩ :=
     Growing.LocalRun.proposal_rows_placed hrun.toLocalRun hnc hroot hq hy hX hpar hP
   rcases hplace a ⟨q, by omega, hproc⟩ (by rw [← e]; exact hh) (by

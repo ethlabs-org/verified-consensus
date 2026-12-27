@@ -36,6 +36,10 @@ theorem parent_of (M : Moves f justified e) {A b : B} (h : A < b) : ∃ a, A ≤
   obtain ⟨a, ha⟩ := hf.exists_maximal ⟨A, le_rfl, h⟩
   exact ⟨a, ha.prop.1, ha.prop.2, fun x h1 h2 => h1.not_ge (ha.2 ⟨ha.prop.1.trans h1.le, h2⟩ h1.le)⟩
 
+/-- Fewer blocks are below a lower block. -/
+theorem fewer (M : Moves f justified e) {a b : B} (h : a < b) : ({x | x ≤ a} : Set B).ncard < ({x | x ≤ b} : Set B).ncard :=
+  Set.ncard_lt_ncard ⟨fun _ hx => le_trans hx h.le, fun hs => h.not_ge (hs (le_refl b))⟩ (M.finite b)
+
 theorem enters_some (M : Moves f justified e) (hg : ∀ a b, a ≤ b → f.height a ≤ f.height b) (a : B) : ∃ T, f.Enters a T := by
   have hf : ({x | x ≤ a ∧ f.height x = f.height a} : Set B).Finite := (M.finite a).subset fun x hx => hx.1
   obtain ⟨T, h3⟩ := hf.exists_minimal ⟨a, le_rfl, rfl⟩
@@ -62,19 +66,19 @@ theorem enters_up {X Y T : B} (hXY : X ≤ Y) (hh : f.height X = f.height Y) (h 
   ⟨h.1.trans hXY, h.2.1.trans hh, fun a ha => (h.2.2 a ha).trans_eq hh⟩
 
 /-- What a chain has justified stays the same while it is at one height. -/
-theorem justified_same (M : Moves f justified e) (hg : ∀ a b, a ≤ b → f.height a ≤ f.height b) : ∀ n b T, e.slot b ≤ n → f.Enters b T → justified b = justified T := by
+theorem justified_same (M : Moves f justified e) (hg : ∀ a b, a ≤ b → f.height a ≤ f.height b) : ∀ n b T, ({x | x ≤ b} : Set B).ncard ≤ n → f.Enters b T → justified b = justified T := by
   intro n
   induction n with
   | zero =>
     intro b T hb h
     rcases h.1.eq_or_lt with rfl | hl
-    exacts [rfl, absurd (M.later _ _ hl) (by omega)]
+    exacts [rfl, absurd (fewer M hl) (by omega)]
   | succ n ih =>
     intro b T hb h
     rcases h.1.eq_or_lt with rfl | hl
     · rfl
     obtain ⟨a, h1, h2⟩ := parent_of M hl
-    have := M.later _ _ h2.1
+    have := fewer M h2.1
     have hh : f.height T = f.height a := (hg _ _ h1).antisymm ((hg _ _ h2.1.le).trans h.2.1.ge)
     have ha : f.Enters a T := ⟨h1, hh, fun x hx => (h.2.2 x hx).trans_eq (h.2.1.symm.trans hh)⟩
     rcases M.step a b h2 T ha with ⟨-, h3⟩ | ⟨h3, -⟩
@@ -83,7 +87,7 @@ theorem justified_same (M : Moves f justified e) (hg : ∀ a b, a ≤ b → f.he
 
 /-- **Three heights within a timeout finalize**: each is left by justifying a block, and the third justifies two in a row. -/
 theorem window (M : Moves f justified e) (ht : Tree B) (hg : ∀ a b, a ≤ b → f.height a ≤ f.height b) {A C : B} (hs : e.slot C ≤ e.slot A + e.timeout) :
-    ∀ n b, e.slot b ≤ n → A ≤ b → b ≤ C →
+    ∀ n b, ({x | x ≤ b} : Set B).ncard ≤ n → A ≤ b → b ≤ C →
       f.height b = f.height A ∨ (∃ T, f.Enters b T ∧ A < T) ∧ (f.height b = f.height A + 1 ∨ f.height b = f.height A + 2 ∧ ∃ J, justified b = some (f.height A + 1, J)) ∨
       f.height A + 3 ≤ f.height b ∧ ∃ p, f.final b = some p ∧ f.height A + 1 ≤ p.1 := by
   intro n
@@ -91,18 +95,18 @@ theorem window (M : Moves f justified e) (ht : Tree B) (hg : ∀ a b, a ≤ b �
   | zero =>
     intro b hb hA _
     rcases hA.eq_or_lt with rfl | h
-    exacts [Or.inl rfl, absurd (M.later _ _ h) (by omega)]
+    exacts [Or.inl rfl, absurd (fewer M h) (by omega)]
   | succ n ih =>
     intro b hb hA hC
     rcases hA.eq_or_lt with rfl | h
     · exact Or.inl rfl
     obtain ⟨a, h1, h2⟩ := parent_of M h
-    have hsl := M.later _ _ h2.1
+    have hsl := fewer M h2.1
     have old := ih a (by omega) h1 (h2.1.le.trans hC)
     obtain ⟨T, hT⟩ := enters_some M hg a
     have enters : f.height a < f.height b → f.Enters b b := fun hlt => ⟨le_rfl, rfl, fun x hx => (hg x a ((ht x a b hx.le h2.1.le).elim id fun h =>
       h.eq_or_lt.elim (fun h => h ▸ le_rfl) fun h => absurd hx (h2.2 h))).trans_lt hlt⟩
-    have hbC : e.slot b ≤ e.slot C := hC.eq_or_lt.elim (fun h => h ▸ le_rfl) fun h => (M.later _ _ h).le
+    have hbC : e.slot b ≤ e.slot C := hC.eq_or_lt.elim (fun h => h ▸ le_rfl) fun h => M.later _ _ h
     rcases M.step a b h2 T hT with ⟨e1, e2⟩ | ⟨e1, e2⟩
     · rcases old with o | ⟨⟨T', o1, o2⟩, o⟩ | ⟨o, p, hp, o1⟩
       · exact Or.inl (e1.trans o)
@@ -117,7 +121,7 @@ theorem window (M : Moves f justified e) (ht : Tree B) (hg : ∀ a b, a ≤ b �
           · exact Or.inr (Or.inl ⟨⟨b, enters (by omega), h⟩, Or.inr ⟨by omega, T', by rw [e2, o]⟩⟩)
           · obtain ⟨F, hF⟩ := e3 _ J hJ (by omega)
             exact Or.inr (Or.inr ⟨by omega, _, hF, le_rfl⟩)
-        · have := M.later _ _ o2
+        · have := M.rises _ _ o2 (by have := o1.2.1; rcases o with o | ⟨o, -⟩ <;> omega)
           omega
       · obtain ⟨q, hq, hpq⟩ := M.keeps a b h2.1.le p hp
         exact Or.inr (Or.inr ⟨by omega, q, hq, o1.trans hpq⟩)
@@ -152,7 +156,7 @@ structure Ground (committee : Nat → Set V) (locks : SignerLocks V B) (r : Run 
   /-- What all vote for a node has in time, and it writes a new lock there. -/
   there : ∀ i, a ≤ i → i ≤ n → ∀ v ∈ honest, ∀ D, H < f.height D → o.AllVoteFor i D → ∃ W ∈ r.has v (4 * i + 3), D ≤ W
   writes : ∀ i, a ≤ i → i < n → ∀ u ∈ honest, ∀ D, H < f.height D → o.AllVoteFor i D → o.AllVoteFor (i + 1) D → (K u (4 * i + 6)).root ≤ D → locks.writes u i D
-  tolerated : ∀ i, a ≤ i → i < n → ∀ u ∈ honest, ∀ D, o.AllVoteFor i D → Tolerated (fun _ A => A.ncard) committee i (r.view twoProposals u i) D
+  tolerated : ∀ i, a ≤ i → i < n → ∀ u ∈ honest, ∀ D, o.AllVoteFor i D → Tolerated (fun _ A => A.ncard) committee i (r.view locks.ballot u i) D
   /-- What a node knows when it confirms a block early. -/
   early : ∀ i u, ∀ l ∈ locks.early u i, ∃ N : Known B, l = N.limits f ∧ (r.has u (4 * i) ⊆ N.chains ∧ N.chains ⊆ r.has u (4 * i + 2)) ∧ (∀ b ∈ N.chains, ∀ a ≤ b, a ∈ N.chains) ∧
     N.root ≤ (K u (4 * i + 2)).root ∧ ∀ p, N.justified = some p → ∃ b ∈ N.chains, justified b = some p
@@ -311,7 +315,7 @@ theorem leaves {i D p Q} (ha : a ≤ i) (hw : 7 + e.wait + 4 * i ≤ 4 * n) (hin
   have hg := G.start
   have hn : a ≤ n := by omega
   have hA := G.leads n hn le_rfl p Q hQ'
-  have hAB := G.signing.proposes n p Q hQ
+  obtain ⟨hAB, hAB'⟩ := G.signing.proposes n p Q hQ
   have aN := hD n (by omega) le_rfl
   have hDQ : D < Q.block := lt_of_le_of_ne (hA D (G.all n D aN)) fun e => by rw [e] at hlt; omega
   have hDA : D ≤ Q.parent := (G.tree _ _ _ hDQ.le hAB.1.le).elim id fun h => h.eq_or_lt.elim (·.ge) fun h => absurd hDQ (hAB.2 h)
@@ -338,13 +342,13 @@ theorem leaves {i D p Q} (ha : a ≤ i) (hw : 7 + e.wait + 4 * i ≤ 4 * n) (hin
   -- a vote for this height names the same block
   have same : ∀ {u t x}, u ∈ honest → t ≤ 4 * n + 4 → x ∈ e.sends u t → x.height = f.height D → x.block = T := fun hu ht hx hh' =>
     G.unique hn (hh' ▸ G.sent hu hx (by omega)) hT.first hTh aT hh ht
-  have := G.moves.timesOut _ _ hAB T hT
+  have := G.moves.timesOut _ _ hAB hAB' T hT
   rcases hs with hs | hs
   swap
-  · have h5 : e.slot T ≤ e.slot D := hTD.eq_or_lt.elim (fun h => h ▸ le_rfl) fun h => (G.moves.later _ _ h).le
+  · have h5 : e.slot T ≤ e.slot D := hTD.eq_or_lt.elim (fun h => h ▸ le_rfl) fun h => G.moves.later _ _ h
     have := this (by omega) (two fun u hu => let ⟨_, _, x, _, h3, h4, h5⟩ := votes u hu; (G.moves.leaving _ _ _ _).2 ⟨x, h3, h4, h5⟩)
     omega
-  have := G.moves.enough _ _ hAB T hT (two fun u hu => ?_)
+  have := G.moves.enough _ _ hAB hAB' T hT (two fun u hu => ?_)
   · omega
   obtain ⟨t, h3, x, hx, h4, h5, h6⟩ := votes u hu
   refine ⟨x, h4, h5, h6, Bool.eq_false_iff.2 fun ht => ?_, fun h J hJ hh' => ?_⟩
@@ -528,7 +532,7 @@ theorem finalityGrows {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {k c
       one := fun i h1 h2 X D hX hD => both h S.counted (good i (by omega) h2).toOnTime hX hD
       all := fun _ _ hD => hD
       high := fun i h1 h2 => ⟨T₀, hT, fol i h2 j₀ (by omega) T₀ hT fT⟩
-      leads := fun i h1 h2 p Q hQ X hX => ((after i (settled i h1 h2)).leads p Q (hQ.1 ▸ rfl) X hX).trans (grow.signing.proposes i p Q (hQ.1 ▸ rfl)).1.le
+      leads := fun i h1 h2 p Q hQ X hX => ((after i (settled i h1 h2)).leads p Q (hQ.1 ▸ rfl) X hX).trans (grow.signing.proposes i p Q (hQ.1 ▸ rfl)).1.1.le
       exact := fun i h1 h2 p Q hQ => (after i (settled i h1 h2.le)).exact p Q hQ
       next := fun i h1 h2 D hD => by
         obtain ⟨u, hu⟩ := somebody
