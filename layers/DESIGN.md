@@ -130,4 +130,5 @@ In this order:
    ledgers (`engineComplete`), and so is what the levels say of every run (`engineAlways`).
 2. The two ends of the link to the ePBS engine. That a whole run of it is a run of the level is proved (`engineRuns` in
    `Slots/EpbsEngine`), and so are the claims of the level (`Combined/TodayEpbsQuick`). Open: which of the certified
-   situations give good slots, and that what users see is what the level confirms.
+   situations give good slots, and that what users see is what the level confirms. Both are stated
+   (`layers/CERTIFIED-EPBS.md`). The healthy situation also needs a claim about recovery at the level of ePBS.

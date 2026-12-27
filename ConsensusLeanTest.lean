@@ -391,6 +391,7 @@ public import ConsensusLeanTest.Layers.Slots.EpbsCounts
 public import ConsensusLeanTest.Layers.Slots.EpbsEngine
 public import ConsensusLeanTest.Layers.Slots.EpbsFine
 public import ConsensusLeanTest.Layers.Slots.EpbsGenuine
+public import ConsensusLeanTest.Layers.Slots.EpbsGoodObligations
 public import ConsensusLeanTest.Layers.Slots.EpbsGrow
 public import ConsensusLeanTest.Layers.Slots.EpbsHeads
 public import ConsensusLeanTest.Layers.Slots.EpbsKeepLocks
@@ -424,6 +425,7 @@ public import ConsensusLeanTest.Layers.Slots.EpbsSaved
 public import ConsensusLeanTest.Layers.Slots.EpbsSees
 public import ConsensusLeanTest.Layers.Slots.EpbsSent
 public import ConsensusLeanTest.Layers.Slots.EpbsSettled
+public import ConsensusLeanTest.Layers.Slots.EpbsShownObligations
 public import ConsensusLeanTest.Layers.Slots.EpbsSigns
 public import ConsensusLeanTest.Layers.Slots.EpbsSound
 public import ConsensusLeanTest.Layers.Slots.EpbsStep
