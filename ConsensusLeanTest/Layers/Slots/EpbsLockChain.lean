@@ -1,6 +1,7 @@
 module
 public import ConsensusLeanTest.Layers.Slots.EpbsLate
 public import ConsensusLeanTest.Layers.Slots.EpbsSaved
+import ConsensusLeanTest.Layers.Slots.EpbsCounts
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 import ConsensusLean.Lemmas.Tactic.Linarith
 import Mathlib.Tactic.Ring
@@ -49,13 +50,13 @@ noncomputable abbrev full (v : V) (s : Nat) : Stock (Spot r) :=
 end
 
 /-- **At the count of slot `s`** the node has these locks, and each write was allowed. -/
-theorem Prog.count (hc : Clean r) {c W η : Time} {v : V} {s : Nat} (P : Prog r c W η v s [] [] (cutAt r v (cut r (4 * (s + 1))))) :
+theorem Prog.count (hc : Clean r) {c W η : Time} {v : V} {s : Nat} (P : Prog r c W η v s [] [] [] (cutAt r v (cut r (4 * (s + 1))))) :
     Tracks (cutAt r v (cut r (4 * s + 6))) s (full r c W η v s) ∧ Allowed r c W η s (first r c W η v s) (quick r v (s + 1) 1) ∧
       Allowed r c W η s ((quick r).after (lockRule r c W η) (limits r) (TodayEpbsQuick.fresh ep.k ep.c) (uses r c W η) (run r c W η) v s (first r c W η v s)) (quick r v (s + 1) 2) := by
   classical
   have key := P.cuts hc (cut_le (time_mono (by omega))) (le_refl (cut r (4 * s + 6)))
   rw [done_all hc, done_all hc] at key
-  obtain ⟨h1, ⟨h2, h3, h4⟩ | ⟨h2, h3, h4, h5⟩⟩ := key
+  obtain ⟨⟨-, h1⟩, ⟨h2, h3, h4⟩ | ⟨h2, h3, h4, h5⟩⟩ := key
   · have e : (quick r).after (lockRule r c W η) (limits r) (TodayEpbsQuick.fresh ep.k ep.c) (uses r c W η) (run r c W η) v s (first r c W η v s) = writing r s (first r c W η v s) (quick r v (s + 1) 1) := ite_eq_right fun h => h2 (up_voted hc h)
     unfold full
     rw [e, h3]
@@ -124,7 +125,41 @@ theorem locks_until (hc : Clean r) (v : V) {s k : Nat} (h1 : cut r (4 * s + 6) �
   intro k' hk
   induction k', hk using Nat.le_induction with
   | base => exact fun _ => rfl
-  | succ k' hk ih => exact fun h2 => (locks_late hc v (h1.trans hk) (Nat.lt_of_succ_le h2) (hn k' hk)).trans (ih (Nat.le_of_succ_le h2))
+  | succ k' hk ih => exact fun h2 => (locks_late hc v (h1.trans hk) (Nat.lt_of_succ_le h2) (hn k' hk)).1.trans (ih (Nat.le_of_succ_le h2))
+
+omit [Ordered r] in
+/-- **The tick that counts slot `s`**: only its first call changes the locks. -/
+theorem count_call (hc : Clean r) {v : V} {s i : Nat} (hi : r.2.events[i]? = some (Model.Event.tick v (time r (4 * s + 6)))) :
+    ∃ x₀, let T := (AC.tick (params r) (withInput (Reads.atCut r v i).node x₀).ac (Reads.atCut r v i).node.fg.toFrame (time r (4 * s + 6)) (r.2.ownKey v)).1.locks
+      (Reads.atCut r v (i + 1)).node.ac.locks = T ∧ ∀ (j : Nat) e, (eventLog r v i)[j + 1]? = some e → (e.acPre : State (Fintype.card V)).locks = T := by
+  have hv := hc.exec
+  have hΔ := r.1.ΔAC_pos
+  have hil := (List.getElem?_eq_some_iff.1 hi).1
+  have hti : evtTime r i = time r (4 * s + 6) := evtTime_of_getElem hi
+  have e6 := (slot_count (r := r) s).2
+  have hh : r.2.point.HonestAt v (time r (4 * s + 6)) := (show r.2.ExecutionValid from hv).honest_only _ (List.mem_of_getElem? hi)
+  have h0 : 0 ≤ time r (4 * s + 6) := mul_nonneg (Int.natCast_nonneg _) hΔ.le
+  have hf : Fine (sp := params r) (time r (4 * s + 6)) (Reads.atCut r v i).node.ac (Reads.atCut r v i).node.fg := fine_atCut hv v i h0 fun _ hl _ => hti ▸ evtTime_mono hv hl.le hil
+  obtain ⟨x₀, ℓ', e0, p⟩ := event_path hv v hi rfl
+  refine ⟨x₀, ?_⟩
+  intro T
+  have hf' : Fine (sp := params r) (time r (4 * s + 6)) (withInput (Reads.atCut r v i).node x₀).ac (Reads.atCut r v i).node.fg := hf.quiet ⟨_, x₀, rfl⟩ fun _ h => h
+  have hth := event_thread hv v i
+  rw [e0] at hth
+  obtain ⟨-, -, hth⟩ := hth
+  have key := hth.through (fun _ z => z.1 = T) ?_ fun j e he hfg hI => ?_
+  · exact ⟨key.1, fun j e he => key.2 j e (by rw [e0] at he; exact he)⟩
+  · change (AC.tick (params r) (eraseState (withInput (Reads.atCut r v i).node x₀).ac) (eraseFrame (Reads.atCut r v i).node.fg.toFrame) (time r (4 * s + 6)) (r.2.ownKey v)).1.locks = _
+    exact congrArg₂ (fun A Φ => (AC.tick (params r) A Φ (time r (4 * s + 6)) (r.2.ownKey v)).1.locks) hf'.erased hf'.frame
+  · refine Eq.trans ?_ hI
+    rcases hcut : e.cut with a | ℓ
+    · exact congrArg Prod.fst (hfg fun a h => by rw [hcut] at h; cases h)
+    have he' : (eventLog r v i)[j + 1]? = some e := by rw [e0]; exact he
+    change e.acPost.locks = e.acPre.locks
+    rw [(good_call hc he' hcut (by rw [hti]; exact hh)).2.2.1, hti]
+    refine step_late (sp := params r) _ hΔ e6.symm.le _ fun h => ?_
+    have : False := (p.calls he hcut).elim (fun h' => h'.2 h) fun ⟨B, h'⟩ => by rw [h] at h'; cases h'
+    exact this.elim
 
 /-- **The count of slot `s`**: the node then has the locks of the level. -/
 theorem counted_at (hc : Clean r) {c W η : Time} {v : V} {s : Nat} (K : Tracks (cutAt r v (cut r (4 * s + 6))) s (full r c W η v s)) : Counted (cutAt r v (cut r (4 * (s + 1 + 1)))) s (after r c W η v s) := by
@@ -158,31 +193,13 @@ theorem counted_at (hc : Clean r) {c W η : Time} {v : V} {s : Nat} (K : Tracks 
   have hh : r.2.point.HonestAt v (time r (4 * s + 6)) := (show r.2.ExecutionValid from hv).honest_only _ (List.mem_of_getElem? hi)
   have h0 : 0 ≤ time r (4 * s + 6) := mul_nonneg (Int.natCast_nonneg _) hΔ.le
   have hf : Fine (sp := params r) (time r (4 * s + 6)) (Reads.atCut r v i).node.ac (Reads.atCut r v i).node.fg := fine_atCut hv v i h0 fun _ hl _ => hti ▸ evtTime_mono hv hl.le hil
-  obtain ⟨x₀, ℓ', e0, p⟩ := event_path hv v hi rfl
+  obtain ⟨x₀, first_call, -⟩ := count_call hc hi
   -- the state that the tick reads
   set A : State (Fintype.card V) := (withInput (Reads.atCut r v i).node x₀).ac with hA
   have hf' : Fine (sp := params r) (time r (4 * s + 6)) A (Reads.atCut r v i).node.fg := hf.quiet ⟨_, x₀, rfl⟩ fun _ h => h
   set Φ := (Reads.atCut r v i).node.fg.toFrame with hΦ
   set D := EpbsRules.counts (params r) A Φ s with hD
   have hjA : AC.joined (params r) A (time r (4 * s + 6)) ↔ AC.joined (params r) (Reads.atCut r v i).node.ac (time r (4 * s + 6)) := Iff.rfl
-  -- the locks after its first call stay
-  have first_call : (Reads.atCut r v (i + 1)).node.ac.locks = (AC.tick (params r) A Φ (time r (4 * s + 6)) (r.2.ownKey v)).1.locks := by
-    have hth := event_thread hv v i
-    rw [e0] at hth
-    obtain ⟨-, -, hth⟩ := hth
-    have h1 := hth.through (fun _ z => z.1 = (AC.tick (params r) A Φ (time r (4 * s + 6)) (r.2.ownKey v)).1.locks) ?_ fun j e he hfg hI => ?_
-    · exact h1
-    · change (AC.tick (params r) (eraseState A) (eraseFrame Φ) (time r (4 * s + 6)) (r.2.ownKey v)).1.locks = _
-      exact congrArg₂ (fun A Φ => (AC.tick (params r) A Φ (time r (4 * s + 6)) (r.2.ownKey v)).1.locks) hf'.erased hf'.frame
-    · refine Eq.trans ?_ hI
-      rcases hcut : e.cut with a | ℓ
-      · exact congrArg Prod.fst (hfg fun a h => by rw [hcut] at h; cases h)
-      have he' : (eventLog r v i)[j + 1]? = some e := by rw [e0]; exact he
-      change e.acPost.locks = e.acPre.locks
-      rw [(good_call hc he' hcut (by rw [hti]; exact hh)).2.2.1, hti]
-      refine step_late (sp := params r) _ hΔ e6.symm.le _ fun h => ?_
-      have : False := (p.calls he hcut).elim (fun h' => h'.2 h) fun ⟨B, h'⟩ => by rw [h] at h'; cases h'
-      exact this.elim
   obtain ⟨tl1, tl2⟩ := tick_locks A Φ (r.2.ownKey v) (sp := params r) hΔ e6 (by rw [hs]; omega)
   rw [hs, Nat.add_sub_cancel] at tl1
   have hsaved : savedAt r v (i + 1) s = if AC.joined (params r) A (time r (4 * s + 6)) then Confirmation.getConfirmation Φ s D else none := by
@@ -250,15 +267,15 @@ theorem counted_at (hc : Clean r) {c W η : Time} {v : V} {s : Nat} (K : Tracks 
 /-! ## From slot to slot -/
 
 /-- **Each slot begins with the locks of the level.** -/
-theorem begins (hc : Clean r) (c W η : Time) (v : V) : ∀ s, Prog r c W η v s [] [] (cutAt r v (cut r (4 * (s + 1)))) := by
+theorem begins (hc : Clean r) (c W η : Time) (v : V) : ∀ s, Prog r c W η v s [] [] [] (cutAt r v (cut r (4 * (s + 1)))) := by
   intro s
-  refine ⟨trivial, .inl ⟨(voted_before hc.exec v (s + 1) _ le_rfl).ne, rfl, ?_⟩⟩
+  refine ⟨⟨fun _ h => (List.not_mem_nil h).elim, trivial⟩, .inl ⟨(voted_before hc.exec v (s + 1) _ le_rfl).ne, rfl, ?_⟩⟩
   induction s with
   | zero =>
     have h : (cutAt r v (cut r (4 * (0 + 1)))).ac.locks = [] := locks_start hc v _ le_rfl
     exact ⟨h ▸ .init, fun A hA => (hA.elim (fun h => h.elim id id) id).elim⟩
   | succ s ih =>
-    have P : Prog r c W η v s [] [] (cutAt r v (cut r (4 * (s + 1)))) := ⟨trivial, .inl ⟨(voted_before hc.exec v (s + 1) _ le_rfl).ne, rfl, ih⟩⟩
+    have P : Prog r c W η v s [] [] [] (cutAt r v (cut r (4 * (s + 1)))) := ⟨⟨fun _ h => (List.not_mem_nil h).elim, trivial⟩, .inl ⟨(voted_before hc.exec v (s + 1) _ le_rfl).ne, rfl, ih⟩⟩
     exact (counted_at hc (P.count hc).1).next rfl
 
 /-- **Each early confirmation is allowed** when it comes. -/

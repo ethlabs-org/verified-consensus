@@ -128,5 +128,6 @@ In this order:
 1. What is left of the certified statement (`layers/CERTIFIED.md`): committees of a single member with optimistic
    confirmation on, and runs with a forged signature. The sleepy, the outage and the healthy situation are done for all
    ledgers (`engineComplete`), and so is what the levels say of every run (`engineAlways`).
-2. The link to the ePBS engine. For any single state of a node it is proved (`Slots/Epbs*`), for whole runs not yet. The
-   level with optimistic confirmation is proved (`Combined/TodayEpbsQuick`).
+2. The two ends of the link to the ePBS engine. That a whole run of it is a run of the level is proved (`engineRuns` in
+   `Slots/EpbsEngine`), and so are the claims of the level (`Combined/TodayEpbsQuick`). Open: which of the certified
+   situations give good slots, and that what users see is what the level confirms.

@@ -133,7 +133,8 @@ theorem vote_call (hc : Clean r) (c W η : Time) {v : V} {s k j : Nat} {e} {ℓ}
     (h1 : e.acPre.voted ≠ ((s + 1 : Nat) : Int)) (h2 : e.acPost.voted = ((s + 1 : Nat) : Int)) :
     let m : Moment r := { before r v k j with ac := taking (sp := params r) e.acPre (evtTime r k) ℓ.call }
     v ∈ (run r c W η).up s 5 ∧ limits r v (4 * s + 5) = m.known.limits (record r) ∧
-      EpbsRules.SameVotes Slots.Name.root r.2.key.symm m.fg.toFrame ((run r c W η).view (uses r c W η) v s) (AC.views (params r) m.ac m.fg.toFrame (evtTime r k) false) (target r s) := by
+      EpbsRules.SameVotes Slots.Name.root r.2.key.symm m.fg.toFrame ((run r c W η).view (uses r c W η) v s) (AC.views (params r) m.ac m.fg.toFrame (evtTime r k) false) (target r s) ∧
+        (∃ i, EpbsRun.at r v (4 * s + 5) = { m with ac := { m.ac with input := i } }) ∧ (params r).slot (evtTime r k) = s + 1 ∧ evtTime r k ≤ time r (4 * s + 5) := by
   intro m
   have hv := hc.exec
   have hΔ := r.1.ΔAC_pos
@@ -150,13 +151,14 @@ theorem vote_call (hc : Clean r) (c W η : Time) {v : V} {s k j : Nat} {e} {ℓ}
   have hb : ∀ S, (uses r c W η).takes (s + 1) v S = {Q | S = {Q} ∧ (mail r).lone v (4 * (s + 1) + 1)} := fun _ => rfl
   -- what it needs once the moments are the same
   have fin : v ∈ (run r c W η).up s 5 → (∃ i, EpbsRun.at r v (4 * s + 5) = { m with ac := { m.ac with input := i } }) → v ∈ (run r c W η).up s 5 ∧ limits r v (4 * s + 5) = m.known.limits (record r) ∧
-      EpbsRules.SameVotes Slots.Name.root r.2.key.symm m.fg.toFrame ((run r c W η).view (uses r c W η) v s) (AC.views (params r) m.ac m.fg.toFrame (evtTime r k) false) (target r s) := by
+      EpbsRules.SameVotes Slots.Name.root r.2.key.symm m.fg.toFrame ((run r c W η).view (uses r c W η) v s) (AC.views (params r) m.ac m.fg.toFrame (evtTime r k) false) (target r s) ∧
+        (∃ i, EpbsRun.at r v (4 * s + 5) = { m with ac := { m.ac with input := i } }) ∧ (params r).slot (evtTime r k) = s + 1 ∧ evtTime r k ≤ time r (4 * s + 5) := by
     rintro hu ⟨i, em⟩
     obtain ⟨t, ht, -, -, hS⟩ := vote_votes hc c W η hu hb
     rw [em] at hS
     have hS : EpbsRules.SameVotes Slots.Name.root r.2.key.symm m.fg.toFrame ((run r c W η).view (uses r c W η) v s) (AC.views (params r) m.ac m.fg.toFrame t false) (target r s) := hS
     rw [views_slot (sp := params r) (A := m.ac) (Φ := m.fg.toFrame) (ht.trans hs.symm)] at hS
-    exact ⟨hu, (congrArg (fun m : Moment r => m.known.limits (record r)) em).trans rfl, hS⟩
+    exact ⟨hu, (congrArg (fun m : Moment r => m.known.limits (record r)) em).trans rfl, hS, ⟨i, em⟩, hs, hle⟩
   have early_same : ∀ m', votingEarly r v (s + 1) m' → m' = m ∧ evtTime r k < time r (4 * s + 5) := by
     rintro m' ⟨k', j', e', ℓ', he', hl', a0, a1, a2, rfl⟩
     have hr' : ℓ'.call ≠ .restart := by

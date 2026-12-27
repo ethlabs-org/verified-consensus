@@ -74,9 +74,9 @@ theorem checks_eq (v : V) (k : Nat) : checks r v k = (List.range (eventLog r v k
 variable [Ordered r]
 
 /-- **A call** of slot `s + 1` before the count of slot `s` carries the node on. -/
-theorem Prog.call (hc : Clean r) {c W η : Time} {v : V} {s k j : Nat} {w₁ w₂ : List (Write V (Spot r))} {e} {ℓ} (he : (eventLog r v k)[j]? = some e) (hl : e.cut = .ac ℓ) (hr : ℓ.call ≠ .restart)
-    (hs : (params r).slot (evtTime r k) = s + 1) (hlt : evtTime r k < time r (4 * s + 6)) (P : Prog r c W η v s w₁ w₂ { before r v k j with ac := e.acPre }) :
-    Prog r c W η v s (w₁ ++ (atCall r v k j).filterMap (gives r (s + 1) 1 (evtTime r k))) (w₂ ++ (atCall r v k j).filterMap (gives r (s + 1) 2 (evtTime r k))) { before r v k j with ac := e.acPost } := by
+theorem Prog.call (hc : Clean r) {c W η : Time} {v : V} {s k j : Nat} {ms : List (Time × Moment r)} {w₁ w₂ : List (Write V (Spot r))} {e} {ℓ} (he : (eventLog r v k)[j]? = some e) (hl : e.cut = .ac ℓ) (hr : ℓ.call ≠ .restart)
+    (hs : (params r).slot (evtTime r k) = s + 1) (hlt : evtTime r k < time r (4 * s + 6)) (P : Prog r c W η v s ms w₁ w₂ { before r v k j with ac := e.acPre }) :
+    Prog r c W η v s (ms ++ (atCall r v k j).map (evtTime r k, ·)) (w₁ ++ (atCall r v k j).filterMap (gives r (s + 1) 1 (evtTime r k))) (w₂ ++ (atCall r v k j).filterMap (gives r (s + 1) 2 (evtTime r k))) { before r v k j with ac := e.acPost } := by
   have hv := hc.exec
   have hΔ := r.1.ΔAC_pos
   obtain ⟨hk, hnr, -⟩ := call_node hv he hl hr
@@ -88,7 +88,7 @@ theorem Prog.call (hc : Clean r) {c W η : Time} {v : V} {s k j : Nat} {w₁ w�
   have hΦ : eraseFrame ℓ.frame = m.fg.toFrame := hfr ▸ g.fine.frame
   have hlt' : t < time r (4 * (s + 1) + 6) := hlt.trans_le (time_mono (by omega))
   obtain ⟨b1, -, b3⟩ := taking_same (sp := params r) e.acPre t ℓ.call
-  have P1 : Prog r c W η v s w₁ w₂ m := P.mono b3 b1 subset_rfl le_rfl
+  have P1 : Prog r c W η v s ms w₁ w₂ m := P.mono b3 b1 subset_rfl le_rfl
   have hto := (event_steps hv v hnr).call_to h0 (fine_atCut hv v k h0 fun _ hi _ => evtTime_mono hv hi.le hk) he hl
   have seat := seated_atCut hv c W η v (k + 1) (Reads.atCut r v (k + 1)).node.fg
   have hE : ∀ x ∈ casting m t ℓ.emits, Seated c W η x := by
@@ -109,27 +109,27 @@ theorem Prog.call (hc : Clean r) {c W η : Time} {v : V} {s k j : Nat} {w₁ w�
     rw [hl]
     rfl
   -- a try to vote from the same pools
-  have tried : ∀ {A' : State (Fintype.card V)} {w₁' w₂' : List (Write V (Spot r))}, Good t ({ m with ac := A' } : Moment r) → A'.voted = A.voted → AC.views (params r) A' m.fg.toFrame t false = AC.views (params r) A m.fg.toFrame t false ∧ ({ m with ac := A' } : Moment r).known.limits (record r) = m.known.limits (record r) →
-      Prog r c W η v s w₁' w₂' { m with ac := A' } → (e.acPost = (AC.tryHead (params r) A' m.fg.toFrame t (r.2.ownKey v)).1 ∧ ℓ.emits = (AC.tryHead (params r) A' m.fg.toFrame t (r.2.ownKey v)).2) →
-        Prog r c W η v s (w₁' ++ (casting m t ℓ.emits).filterMap (gives r (s + 1) 1 t)) (w₂' ++ (casting m t ℓ.emits).filterMap (gives r (s + 1) 2 t)) { m with ac := e.acPost } := by
-    rintro A' w₁' w₂' g' hv' ⟨hview, hlim⟩ P' ⟨e1, e2⟩
+  have tried : ∀ {A' : State (Fintype.card V)} {ms' : List (Time × Moment r)} {w₁' w₂' : List (Write V (Spot r))}, Good t ({ m with ac := A' } : Moment r) → A'.voted = A.voted → AC.views (params r) A' m.fg.toFrame t false = AC.views (params r) A m.fg.toFrame t false ∧ ({ m with ac := A' } : Moment r).known.limits (record r) = m.known.limits (record r) →
+      Prog r c W η v s ms' w₁' w₂' { m with ac := A' } → (e.acPost = (AC.tryHead (params r) A' m.fg.toFrame t (r.2.ownKey v)).1 ∧ ℓ.emits = (AC.tryHead (params r) A' m.fg.toFrame t (r.2.ownKey v)).2) →
+        Prog r c W η v s (ms' ++ (casting m t ℓ.emits).map (t, ·)) (w₁' ++ (casting m t ℓ.emits).filterMap (gives r (s + 1) 1 t)) (w₂' ++ (casting m t ℓ.emits).filterMap (gives r (s + 1) 2 t)) { m with ac := e.acPost } := by
+    rintro A' ms' w₁' w₂' g' hv' ⟨hview, hlim⟩ P' ⟨e1, e2⟩
     have key := P'.try hc g' hs hlt' (k := r.2.ownKey v) (by rw [e2] at hE; exact hE) (view_seated hc c W η v s _) fun h1 h2 => by
       have h3 := vote_call hc c W η he hl hr (fun h => h1 (hv'.trans (b1.trans h))) (by rw [e1]; exact h2)
       refine ⟨h3.1, h3.2.1.trans hlim.symm, ?_⟩
       change EpbsRules.SameVotes _ _ _ _ (AC.views (params r) A' m.fg.toFrame t false) _
       rw [hview]
-      exact h3.2.2
+      exact h3.2.2.1
     rw [e1, e2]
     exact key
-  have still : e.acPost.locks = A.locks → e.acPost.voted = A.voted → ℓ.emits = [] → (match ℓ.call with | .message _ | .block _ => [m] | _ => []) = ([] : List (Moment r)) → Prog r c W η v s (w₁ ++ (atCall r v k j).filterMap (gives r (s + 1) 1 t)) (w₂ ++ (atCall r v k j).filterMap (gives r (s + 1) 2 t)) { m with ac := e.acPost } := by
+  have still : e.acPost.locks = A.locks → e.acPost.voted = A.voted → ℓ.emits = [] → (match ℓ.call with | .message _ | .block _ => [m] | _ => []) = ([] : List (Moment r)) → Prog r c W η v s (ms ++ (atCall r v k j).map (t, ·)) (w₁ ++ (atCall r v k j).filterMap (gives r (s + 1) 1 t)) (w₂ ++ (atCall r v k j).filterMap (gives r (s + 1) 2 t)) { m with ac := e.acPost } := by
     intro h1 h2 h3 h4
     rw [hacall, h3, h4]
-    change Prog r c W η v s (w₁ ++ []) (w₂ ++ []) _
-    rw [List.append_nil, List.append_nil]
+    change Prog r c W η v s (ms ++ []) (w₁ ++ []) (w₂ ++ []) _
+    rw [List.append_nil, List.append_nil, List.append_nil]
     exact P1.mono h1 h2 subset_rfl le_rfl
   -- a check, and then a try to vote
   have checked : (match ℓ.call with | .message _ | .block _ => [m] | _ => []) = [m] → (e.acPost = (AC.tryHead (params r) (AC.optimistic (params r) A m.fg.toFrame t) m.fg.toFrame t (r.2.ownKey v)).1 ∧ ℓ.emits = (AC.tryHead (params r) (AC.optimistic (params r) A m.fg.toFrame t) m.fg.toFrame t (r.2.ownKey v)).2) →
-      Prog r c W η v s (w₁ ++ (atCall r v k j).filterMap (gives r (s + 1) 1 t)) (w₂ ++ (atCall r v k j).filterMap (gives r (s + 1) 2 t)) { m with ac := e.acPost } := by
+      Prog r c W η v s (ms ++ (atCall r v k j).map (t, ·)) (w₁ ++ (atCall r v k j).filterMap (gives r (s + 1) 1 t)) (w₂ ++ (atCall r v k j).filterMap (gives r (s + 1) 2 t)) { m with ac := e.acPost } := by
     intro h1 h2
     have P2 := P1.optimistic hc g (seat.sub hto.1) hs hlt'
     have key := tried (g.votes (k := r.2.ownKey v) (.optimistic _)) (AC.optimistic_voted ..) (by
@@ -140,9 +140,9 @@ theorem Prog.call (hc : Clean r) {c W η : Time} {v : V} {s k j : Nat} {w₁ w�
       rw [List.filterMap_append]
       refine congrArg (· ++ _) ?_
       cases h : gives r (s + 1) d t m <;> simp [h]
-    rw [e, e, ← List.append_assoc, ← List.append_assoc]
+    rw [e, e, ← List.append_assoc, ← List.append_assoc, List.map_append, ← List.append_assoc]
     exact key
-  change Prog r c W η v s _ _ { m with ac := e.acPost }
+  change Prog r c W η v s _ _ _ { m with ac := e.acPost }
   rcases hcl : ℓ.call with _ | _ | _ | x | B | _
   · have e1 : e.acPost = (AC.tick (params r) A m.fg.toFrame t (r.2.ownKey v)).1 := by rw [hpost, hA, hcl, ← hΦ]; rfl
     have e2 : ℓ.emits = (AC.tick (params r) A m.fg.toFrame t (r.2.ownKey v)).2 := by rw [hem, hA, hcl, ← hΦ]; rfl

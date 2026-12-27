@@ -6,8 +6,9 @@ public import ConsensusLeanTest.Layers.Slots.EpbsRun
 /-! # A run of today's ePBS engine is a run of the paper level: the statement
 
 `EngineRuns` is the statement, for the run that `EpbsRun` reads off. With it the claims of
-`Combined/TodayEpbsQuick` hold in the engine, for its nodes and for its payload committees. Not
-stated here: which situations give good slots, and that what users see is what a node confirms. -/
+`Combined/TodayEpbsQuick` hold in the engine, for its nodes and for its payload committees. It is
+proved in `EpbsEngine`. Not stated here: which situations give good slots, and that what users see
+is what a node confirms. -/
 
 namespace Consensus.Layers.Slots.EpbsRun
 

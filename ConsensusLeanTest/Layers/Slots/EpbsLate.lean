@@ -180,8 +180,9 @@ theorem step_start (k : Fin sp.n) (h : sp.slot t = 0) (hA : A.locks = []) (c : (
   | restart => exact hA
 end
 
-/-- **Events after the count** leave the locks, until the next slot. -/
-theorem locks_late (hc : Clean r) (v : V) {s k : Nat} (h1 : cut r (4 * s + 6) ≤ k) (h2 : k < cut r (4 * (s + 1 + 1))) (hn : r.2.events[k]? ≠ some (.tick v (time r (4 * s + 6)))) : (Reads.atCut r v (k + 1)).node.ac.locks = (Reads.atCut r v k).node.ac.locks := by
+/-- **Events after the count** leave the locks, until the next slot, and each call finds them so. -/
+theorem locks_late (hc : Clean r) (v : V) {s k : Nat} (h1 : cut r (4 * s + 6) ≤ k) (h2 : k < cut r (4 * (s + 1 + 1))) (hn : r.2.events[k]? ≠ some (.tick v (time r (4 * s + 6)))) : (Reads.atCut r v (k + 1)).node.ac.locks = (Reads.atCut r v k).node.ac.locks ∧
+    ∀ (j : Nat) e, (eventLog r v k)[j]? = some e → (e.acPre : State (Fintype.card V)).locks = (Reads.atCut r v k).node.ac.locks := by
   have hv := hc.exec
   have e6 : ∀ t, (params r).slot t = s + 1 → (params r).ts ((params r).slot t) + 2 * (params r).Δ = time r (4 * s + 6) := fun t ht => by
     rw [ht]
@@ -212,28 +213,31 @@ theorem locks_late (hc : Clean r) (v : V) {s k : Nat} (h1 : cut r (4 * s + 6) �
     obtain rfl : w = v := hy
     exact ((event_path hv w hev rfl).calls he hcut).elim (fun h => absurd ht h.2) fun ⟨B, h⟩ => by rw [ht] at h; cases h
 
+/-- No event in slot 0 writes a lock. -/
+theorem start_late (hc : Clean r) (v : V) {k : Nat} (hk : k < cut r (4 * (0 + 1))) (h : (Reads.atCut r v k).node.ac.locks = []) : (Reads.atCut r v (k + 1)).node.ac.locks = [] ∧
+    ∀ (j : Nat) e, (eventLog r v k)[j]? = some e → (e.acPre : State (Fintype.card V)).locks = [] := by
+  have hv := hc.exec
+  refine (event_thread hv v k).through (fun _ z => z.1 = []) h fun j e he hfg hI => ?_
+  rcases hcut : e.cut with a | ℓ
+  · exact (congrArg Prod.fst (hfg fun a h => by rw [hcut] at h; cases h)).trans hI
+  obtain ⟨ev, hev, hy, hte, h0, hh⟩ := call_event hv he
+  change e.acPost.locks = []
+  rw [(good_call hc he hcut hh).2.2.1]
+  by_cases hr : ℓ.call = .restart
+  · rw [hr]; exact hI
+  obtain ⟨-, hnr, -⟩ := call_node hv he hcut hr
+  have hp : ev.phase ≠ 0 := by
+    cases ev with
+    | restart w t => obtain rfl : w = v := hy; exact (hnr t hev).elim
+    | _ => nofun
+  exact step_start (sp := params r) _ (slot_at (by unfold time; simpa using h0) ((event_between (T := 0) hv hev hp).2 hk)) hI _
+
 /-- **Before slot 1** a node has no locks. -/
 theorem locks_start (hc : Clean r) (v : V) : ∀ k ≤ cut r (4 * (0 + 1)), (Reads.atCut r v k).node.ac.locks = [] := by
-  have hv := hc.exec
   intro k
   induction k with
   | zero => exact fun _ => rfl
-  | succ k ih =>
-    intro hk
-    refine (event_thread hv v k).through (fun _ z => z.1 = []) (ih (Nat.le_of_succ_le hk)) fun j e he hfg hI => ?_
-    rcases hcut : e.cut with a | ℓ
-    · exact (congrArg Prod.fst (hfg fun a h => by rw [hcut] at h; cases h)).trans hI
-    obtain ⟨ev, hev, hy, hte, h0, hh⟩ := call_event hv he
-    change e.acPost.locks = []
-    rw [(good_call hc he hcut hh).2.2.1]
-    by_cases hr : ℓ.call = .restart
-    · rw [hr]; exact hI
-    obtain ⟨-, hnr, -⟩ := call_node hv he hcut hr
-    have hp : ev.phase ≠ 0 := by
-      cases ev with
-      | restart w t => obtain rfl : w = v := hy; exact (hnr t hev).elim
-      | _ => nofun
-    exact step_start (sp := params r) _ (slot_at (by unfold time; simpa using h0) ((event_between (T := 0) hv hev hp).2 (Nat.lt_of_succ_le hk))) hI _
+  | succ k ih => exact fun hk => (start_late hc v (Nat.lt_of_succ_le hk) (ih (Nat.le_of_succ_le hk))).1
 
 end Consensus.Layers.Slots.EpbsRun
 end
