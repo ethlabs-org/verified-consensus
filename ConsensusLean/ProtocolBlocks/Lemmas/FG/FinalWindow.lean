@@ -2,6 +2,7 @@ module
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.FG.Store.Handlers
 public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Healing.AC
 public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Healing.Run
+public import ConsensusLean.Milestones.TimelyLeaders
 public import ConsensusLean.ProtocolBlocks.Lemmas.Arithmetic.DrainTime
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.ProtocolBlocks.Lemmas.Common.Order
@@ -11,6 +12,7 @@ import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.HealingCut
 import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.Replay
 import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Invariant
 import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Certificates
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Chains
 import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Invariants
 import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Transition
 
@@ -396,6 +398,155 @@ theorem coverage_of_anchor_window (hr : st.Reachable acp₀) {A B₃ : NodeBlock
   obtain ⟨X, hX, hAX, hXB, hXh, hXT⟩ := first_crossing_of_anc hr hAB (by omega)
   exact finalized_covers_of_window'' hr hX hB₃ hXB Relation.ReflTransGen.refl (by omega)
     (anchor_window_hs hr hAX hXh hsl) (entry_anc_of_self hr hX hXT hAX)
+
+end
+
+/-! ## Leaders that come in time
+
+`TimelyLeaders O c δ` (`Milestones/TimelyLeaders`): each height is bounded by its own entry slot, so
+the whole window may be longer than the timeout. -/
+
+/-- More leaders do no harm. -/
+theorem TimelyLeaders.mono {O O' : Set Nat} {c δ : Nat} (h : TimelyLeaders O c δ) (hO : O ⊆ O') :
+    TimelyLeaders O' c δ := by
+  obtain ⟨h0, m₁, h1, m₂, h2, hc1, hc2, hs⟩ := h
+  refine ⟨hO h0, m₁, hO h1, m₂, hO h2, hc1, hc2, fun e he he' => ?_⟩
+  obtain ⟨a, ha, b, hb, h⟩ := hs e he he'
+  exact ⟨a, hO ha, b, hO hb, h⟩
+
+/-- **A repeating pattern comes in time.** `R` holds honest slots below `c`, with `0 ∈ R`, and from
+every slot up to `c` the next slot of `R`, or `c` itself, is less than `g` slots away. Then `R`,
+repeated at `c` and at `2c`, with a last leader at `3c`, comes in time for every timeout
+`δ ≥ c + g`. -/
+theorem timelyLeaders_repeat {R : Set Nat} {c g δ : Nat} (h0 : 0 ∈ R)
+    (hR : ∀ e, e ≤ c → ∃ a, (a ∈ R ∨ a = c) ∧ a ≤ c ∧ e ≤ a ∧ a < e + g) (hδ : c + g ≤ δ) :
+    TimelyLeaders
+      {j | j ∈ R ∨ (∃ i ∈ R, j = i + c) ∨ (∃ i ∈ R, j = i + 2 * c) ∨ j = 3 * c} c δ := by
+  refine ⟨.inl h0, c, .inr (.inl ⟨0, h0, by omega⟩), 2 * c, .inr (.inr (.inl ⟨0, h0, by omega⟩)),
+    le_rfl, by omega, fun e _ he => ?_⟩
+  rcases Nat.le_total e c with h | h
+  · obtain ⟨a, ha, hac, hea, hag⟩ := hR e h
+    refine ⟨a, ?_, a + c, ?_, hea, le_rfl, by omega⟩
+    · exact ha.elim .inl fun h => .inr (.inl ⟨0, h0, by omega⟩)
+    · exact .inr (ha.elim (fun h => .inl ⟨a, h, rfl⟩) fun h => .inr (.inl ⟨0, h0, by omega⟩))
+  · obtain ⟨a, ha, hac, hea, hag⟩ := hR (e - c) (by omega)
+    refine ⟨a + c, ?_, a + c + c, ?_, by omega, le_rfl, by omega⟩
+    · exact .inr (ha.elim (fun h => .inl ⟨a, h, rfl⟩) fun h => .inr (.inl ⟨0, h0, by omega⟩))
+    · exact .inr (.inr (ha.elim (fun h => .inl ⟨a, h, by omega⟩) fun h => .inr (by omega)))
+
+/-- **The four leaders at `0, c, 2c, 3c` come in time** for every timeout `δ ≥ 2c`. -/
+theorem timelyLeaders_four {c δ : Nat} (hc : 1 ≤ c) (hδ : 2 * c ≤ δ) :
+    TimelyLeaders {j | j ∈ [0, c, 2 * c, 3 * c]} c δ := by
+  refine (timelyLeaders_repeat (R := {0}) (g := c) rfl (fun e he => ?_) (by omega)).mono ?_
+  · rcases Nat.eq_zero_or_pos e with rfl | h
+    · exact ⟨0, .inl rfl, Nat.zero_le _, le_rfl, by omega⟩
+    · exact ⟨c, .inr rfl, le_rfl, he, by omega⟩
+  · rintro j (h | ⟨i, h, rfl⟩ | ⟨i, h, rfl⟩ | rfl)
+    · obtain rfl : j = 0 := h
+      simp
+    · obtain rfl : i = 0 := h
+      simp
+    · obtain rfl : i = 0 := h
+      simp
+    · simp
+
+section
+
+open Goldilocks.Store
+
+variable {P : Goldilocks.Params} {ACP : Type} {acp₀ : ACP} {st : Store P ACP}
+
+/-- On one chain, a block at or after the entry slot of a height has at least that height. -/
+private theorem height_le_of_ThSlot_le (hr : st.Reachable acp₀) {Z Q B : NodeBlock P ACP}
+    (hZ : st.Anc Z B) (hQ : st.Anc Q B) (hs : (st.σ Z.root).ThSlot ≤ Q.slot) :
+    (st.σ Z.root).h ≤ (st.σ Q.root).h := by
+  rcases Goldilocks.Anc.total (accepted_tree P ACP acp₀ st hr).2.1 hZ hQ with h | h
+  · exact Healing.h_le_of_store_anc hr h
+  · by_contra hlt
+    exact absurd (slot_lt_ThSlot_of_anc hr h (not_le.1 hlt)) (not_lt.2 hs)
+
+/-- On one chain, a height is entered at or before every block that has at least that height. -/
+private theorem ThSlot_le_of_height_le (hr : st.Reachable acp₀) {Z Q B : NodeBlock P ACP}
+    (hZm : Z ∈ st.tree) (hQm : Q ∈ st.tree) (hZ : st.Anc Z B) (hQ : st.Anc Q B)
+    (hh : (st.σ Z.root).h ≤ (st.σ Q.root).h) : (st.σ Z.root).ThSlot ≤ Q.slot := by
+  rcases Goldilocks.Anc.total (accepted_tree P ACP acp₀ st hr).2.1 hZ hQ with h | h
+  · exact (ThSlot_le_slot hr hZm).trans (slot_le_of_anc hr h)
+  · rw [ThSlot_eq_of_anc hr h (le_antisymm hh (Healing.h_le_of_store_anc hr h))]
+    exact ThSlot_le_slot hr hQm
+
+/-- **The chain of `B` finalizes `A` when it is three heights above it.** `B` is, and every block
+`Z` between them that is, has finalized `A` or a later block. -/
+def FinalizesAt (st : Store P ACP) (A B : NodeBlock P ACP) : Prop :=
+  (st.σ A.root).h + 3 ≤ (st.σ B.root).h ∧
+  ∀ Z ∈ st.tree, st.Anc A Z → st.Anc Z B → (st.σ A.root).h + 3 ≤ (st.σ Z.root).h →
+    ∃ F, st.blocks (st.σ Z.root).F = some F ∧ st.Anc A F
+
+theorem finalizesAt_iff {A B : NodeBlock P ACP} : FinalizesAt st A B ↔
+    (st.σ A.root).h + 3 ≤ (st.σ B.root).h ∧
+    ∀ Z ∈ st.tree, st.Anc A Z → st.Anc Z B → (st.σ A.root).h + 3 ≤ (st.σ Z.root).h →
+      ∃ F, st.blocks (st.σ Z.root).F = some F ∧ st.Anc A F := Iff.rfl
+
+/-- Three heights within the timeout finalize the first block. -/
+theorem finalizesAt_of_anchor_window (hr : st.Reachable acp₀) {A B : NodeBlock P ACP}
+    (hadv : (st.σ A.root).h + 3 ≤ (st.σ B.root).h) (hsl : B.slot ≤ A.slot + P.fg.δt) :
+    FinalizesAt st A B :=
+  ⟨hadv, fun _ hZ hAZ hZB h =>
+    coverage_of_anchor_window hr hZ hAZ h ((slot_le_of_anc hr hZB).trans hsl)⟩
+
+/-- **Leaders that come in time finalize the first one (store form).** In a reachable store, let the
+blocks `Q j`, for `j ∈ O`, be on the chain of a held `B` at the slots `(Q 0).slot + j`, let the
+height grow from `Q a` to `Q b` whenever `a + c ≤ b`, and let `O` come in time. Then the chain of
+`B` finalizes `Q 0`. -/
+theorem finalizesAt_of_timelyLeaders (hr : st.Reachable acp₀) {O : Set Nat} {c : Nat}
+    (hO : TimelyLeaders O c P.fg.δt) {Q : Nat → NodeBlock P ACP} {B : NodeBlock P ACP}
+    (hQ : ∀ j ∈ O, Q j ∈ st.tree) (hch : ∀ j ∈ O, st.Anc (Q j) B)
+    (hsl : ∀ j ∈ O, (Q j).slot = (Q 0).slot + j)
+    (hstep : ∀ a ∈ O, ∀ b ∈ O, a + c ≤ b →
+      (st.σ (Q a).root).h + 1 ≤ (st.σ (Q b).root).h) :
+    FinalizesAt st (Q 0) B := by
+  obtain ⟨h0, m₁, hm₁, m₂, hm₂, hc1, hc2, hs⟩ := hO
+  have hcoh := (accepted_tree P ACP acp₀ st hr).2.1
+  have hle {j : Nat} (hj : j ∈ O) : (st.σ (Q j).root).h ≤ (st.σ B.root).h :=
+    Healing.h_le_of_store_anc hr (hch j hj)
+  have h1 := hstep 0 h0 m₁ hm₁ (by omega)
+  have h2 := hstep m₁ hm₁ m₂ hm₂ hc2
+  -- the second height after `Q 0` is left before the end of the chain
+  refine ⟨?_, fun Z hZt hAZ hZB' hZh' => ?_⟩
+  · rcases Nat.eq_zero_or_pos m₂ with h | hpos
+    · subst h
+      obtain rfl : m₁ = 0 := by omega
+      omega
+    obtain ⟨a, ha, b, hb, hea, hab, -⟩ := hs m₂ hpos le_rfl
+    have := hstep a ha b hb hab
+    have := hle hb
+    have := height_le_of_ThSlot_le hr (hch m₂ hm₂) (hch a ha)
+      ((ThSlot_le_slot hr (hQ m₂ hm₂)).trans (by rw [hsl m₂ hm₂, hsl a ha]; omega))
+    omega
+  obtain ⟨X, hX, hAX, hXZ', hXh, hXT⟩ := first_crossing_of_anc hr hAZ (by omega)
+  refine finalized_covers_of_window'' hr hX hZt hXZ' Relation.ReflTransGen.refl (by omega)
+    (fun D hD Z hZ hpar hXZ hDZ hZh hDh => Or.inl ?_) (entry_anc_of_self hr hX hXT hAX)
+  have hDB := hDZ.trans hZB'
+  have hZD : st.Anc Z D := .single ⟨hZ, hD, hpar⟩
+  have hZB := hZD.trans hDB
+  -- the height of `Z` is entered after `Q 0` and at or before `Q m₂`
+  have hlo := slot_lt_ThSlot_of_anc hr (hAX.trans hXZ) (by omega)
+  have hhi := ThSlot_le_of_height_le hr hZ (hQ m₂ hm₂) hZB (hch m₂ hm₂) (by omega)
+  rw [hsl m₂ hm₂] at hhi
+  obtain ⟨a, ha, b, hb, hea, hab, hbδ⟩ :=
+    hs ((st.σ Z.root).ThSlot - (Q 0).slot) (by omega) (by omega)
+  -- `Q a` has the height of `Z`, so `Q b` is above it, and `D` comes no later than `Q b`
+  have h4 := height_le_of_ThSlot_le hr hZB (hch a ha) (by rw [hsl a ha]; omega)
+  have h5 := hstep a ha b hb hab
+  have hDb : D.slot ≤ (Q b).slot := by
+    rcases Goldilocks.Anc.total hcoh hDB (hch b hb) with h | h
+    · exact slot_le_of_anc hr h
+    · rcases Relation.ReflTransGen.cases_tail h with h | ⟨Y, hY, hYm, -, hYp⟩
+      · rw [h]
+      · obtain rfl : Y = Z := hcoh.1 hYm hZ (Option.some.inj (hYp.symm.trans hpar))
+        have := Healing.h_le_of_store_anc hr hY
+        omega
+  rw [hsl b hb] at hDb
+  omega
 
 end
 

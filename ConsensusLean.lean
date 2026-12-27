@@ -1672,6 +1672,7 @@ public import ConsensusLean.Milestones.Shape.Run
 public import ConsensusLean.Milestones.Shape.Shape
 public import ConsensusLean.Milestones.SysOf
 public import ConsensusLean.Milestones.System
+public import ConsensusLean.Milestones.TimelyLeaders
 public import ConsensusLean.Proofs.Behaviour.Main
 public import ConsensusLean.Proofs.Faithful.Main
 public import ConsensusLean.Proofs.RegimesRealizable.Awake
