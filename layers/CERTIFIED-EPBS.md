@@ -52,13 +52,13 @@ All are in message delays. `X` is the longest gap in slots between leaders, and 
 
 ## What is missing for the healthy situation
 
-After GST a run starts in any state, with old locks and old records. `TodayEpbsQuick.Claims` speaks only of runs with good
-slots from slot 0 on. For the others there is `TodayEpbsQuick.Recovers`, as Goldilocks has it: once a node holds a lock on
-a block above all heights that nodes knew when the good slots began, the chain is safe and live again, and payloads get in
-(`PayloadsReturn`). Both are proved, and so is that every healthy run of the engine with leaders is renewed in time
-(`engineRenews`, `engineRecovers` in `Slots/EpbsRunRecoveryProof`). Still missing is that what users see recovers too:
-it is stated for the level, at every moment (`OutputRecovers` in `Combined/TodayEpbsOutput`), and not proved yet. The
-final ledger grows only in healthy runs, so it waits for this.
+After GST a run starts in any state, with old locks and old records. `TodayEpbsQuick.Claims` speaks only of runs with
+good slots from slot 0 on. For the others there is `TodayEpbsQuick.Recovers`, as Goldilocks has it: once a node holds a
+lock on a block above all heights that nodes knew when the good slots began, the chain is safe and live again, and
+payloads get in (`PayloadsReturn`). Both are proved, and so is that every healthy run of the engine with leaders is
+renewed in time (`engineRenews`, `engineRecovers` in `Slots/EpbsRunRecoveryProof`). What users see recovers too, at
+every moment (`OutputRecovers` in `Combined/TodayEpbsOutput`, proved in `Check/EpbsOutput`). Still missing is that the
+engine is such a run at moments (`Asks`). The final ledger grows only in healthy runs, so it waits for this.
 
 ## What users see, and where ePBS differs from Goldilocks
 

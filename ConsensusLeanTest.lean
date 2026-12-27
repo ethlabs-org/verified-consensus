@@ -193,6 +193,7 @@ public import ConsensusLeanTest.Layers.Check.EpbsCore
 public import ConsensusLeanTest.Layers.Check.EpbsEarly
 public import ConsensusLeanTest.Layers.Check.EpbsLone
 public import ConsensusLeanTest.Layers.Check.EpbsMembers
+public import ConsensusLeanTest.Layers.Check.EpbsOutput
 public import ConsensusLeanTest.Layers.Check.EpbsPayload
 public import ConsensusLeanTest.Layers.Check.EpbsQuick
 public import ConsensusLeanTest.Layers.Check.EpbsRecovery
@@ -204,6 +205,7 @@ public import ConsensusLeanTest.Layers.Check.Framed
 public import ConsensusLeanTest.Layers.Check.GiveUp
 public import ConsensusLeanTest.Layers.Check.Guide
 public import ConsensusLeanTest.Layers.Check.Keeper
+public import ConsensusLeanTest.Layers.Check.MomentsSeen
 public import ConsensusLeanTest.Layers.Check.Move
 public import ConsensusLeanTest.Layers.Check.Nodes
 public import ConsensusLeanTest.Layers.Check.NodesConfirm
@@ -226,6 +228,7 @@ public import ConsensusLeanTest.Layers.Check.QuickLive
 public import ConsensusLeanTest.Layers.Check.QuickOutage
 public import ConsensusLeanTest.Layers.Check.QuickOutput
 public import ConsensusLeanTest.Layers.Check.QuickOutputRun
+public import ConsensusLeanTest.Layers.Check.QuickRecord
 public import ConsensusLeanTest.Layers.Check.QuickRecovery
 public import ConsensusLeanTest.Layers.Check.QuickRenewal
 public import ConsensusLeanTest.Layers.Check.QuickRound

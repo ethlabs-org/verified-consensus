@@ -27,9 +27,7 @@ carry the claims from full delays to the times between them.
 * `healedSafe` is `Display.Safe` from the first new block on. A block of a sole honest proposer
   after the renewal is one.
 * `healthyLive` is `Display.Live`: every reader sees the block of a sole honest proposer from the
-  count of its slot on. The transactions are in the block, so nothing is asked of payloads.
-
-Nothing here is proved yet. -/
+  count of its slot on. The transactions are in the block, so nothing is asked of payloads. -/
 
 namespace Consensus.Layers.TodayEpbsQuick
 
