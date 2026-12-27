@@ -1,9 +1,11 @@
 module
 public import ConsensusLeanTest.Layers.Slots.EpbsLocks
 public import ConsensusLeanTest.Layers.Slots.EpbsMoment
+import ConsensusLeanTest.Layers.Slots.EpbsStock
 public import ConsensusLeanTest.Layers.Combined.TodayEpbsOutput
 import ConsensusLeanTest.Layers.Check.EpbsWalk
 import ConsensusLeanTest.Layers.Check.Guide
+import ConsensusLeanTest.Layers.Check.Move
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Locks
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.ProposalReady
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Refined
@@ -75,14 +77,50 @@ theorem tip_is (h : Sees name slot A.holds A.sampled Φ l) {E H : Place onPayloa
     rw [none]
     exact hr
 
-/-- **The head that users see** is the one that the level lets a node compute, from its live locks and its votes `S`. -/
+/-- A walk that starts at a block of the slot stays there, whatever the votes are. -/
+theorem walk_slot {C : Beacon sp.n} {s : Nat} (hs : s ≤ C.slot) (a : Node) (H D' : Declaration sp.n Node) (ptc : Beacon sp.n → PtcCount sp.n) (dom : Node → Prop) (signed : Envelope sp.n → Prop) (f : Nat) :
+    headWalk Φ a s H ptc D' dom signed id f C .pending = ⟨C.root, .pending⟩ := by
+  classical
+  have h1 : chooseStatus Φ a s C H (ptc C) dom signed id D' = .pending := ite_eq_left hs
+  cases f with
+  | zero =>
+    unfold headWalk
+    simp only [ite_true, h1]
+  | succ f =>
+    unfold headWalk
+    simp only [ite_true, h1]
+    exact dite_eq_right fun ⟨E, ⟨_, _, hb, _⟩, _⟩ => hb.2.2.elim
+
+/-- **A head starts where the live locks go.** The level says it in two ways, which differ only for locks that the root has passed. -/
+theorem start_fits (h : Sees name slot A.holds A.sampled Φ l) (hv : l.root ∈ l.cross) {Ms : Set (Chain.Lock (Place onPayload))}
+    (hX : IsGreatest (insert l.root (Chain.Lock.block '' l.store Ms)) X) : IsGreatest (insert l.root (highestUpTo l.Fits '' (Chain.Lock.block '' Ms))) X := by
+  have key : ∀ M : Chain.Lock (Place onPayload), highestUpTo l.Fits M.block = (l.pull M M).block ∨ highestUpTo l.Fits M.block ≤ l.root ∧ (l.pull M M).block ≤ l.root := fun M => by
+    by_cases hr : l.root ≤ M.block
+    · obtain ⟨Y, hY⟩ := moves_to h hv hr
+      refine .inl ((highest_is ⟨⟨hY.1.2, .inl hY.1.1⟩, fun C hC => ?_⟩).trans (pull_stored hY).symm)
+      exact hC.2.elim (fun h1 => hY.2 ⟨h1, hC.1⟩) fun h1 => h1.trans hY.1.1.1
+    · have low : ∀ C ∈ l.cross, ¬ C ≤ M.block := fun C hC h1 => hr (hC.1.trans h1)
+      exact .inr ⟨(highestUpTo_stays (stays := l.Fits) (.inr bot_le) M.block).resolve_left fun h1 => low _ h1 (highestUpTo_le _ _), pull_low M low⟩
+  have hR : l.root ≤ X := hX.2 (.inl rfl)
+  constructor
+  · rcases hX.1 with h1 | ⟨_, ⟨M, hM, rfl⟩, h1⟩
+    · exact .inl h1
+    · rcases key M with h2 | ⟨-, h2⟩
+      · exact .inr ⟨_, ⟨M, hM, rfl⟩, h2.trans h1⟩
+      · exact .inl (le_antisymm (h1.symm.trans_le h2) hR)
+  · rintro _ (rfl | ⟨_, ⟨M, hM, rfl⟩, rfl⟩)
+    · exact hR
+    · rcases key M with h2 | ⟨h2, -⟩
+      · rw [h2]; exact hX.2 (.inr ⟨_, ⟨M, hM, rfl⟩, rfl⟩)
+      · exact h2.trans hR
+
+/-- **The head that users see** is the one that the level lets a node compute, from its live locks and its votes `S`. In slot 0 the engine uses no votes: the walk ends where it starts. -/
 theorem output_head (h : Sees name slot A.holds A.sampled Φ l) (hk : sp.slot t = k) (now : ∀ C ∈ Φ.tree, C.slot ≤ k) {live : Set (Place onPayload)}
     (hX : IsGreatest (insert l.root (highestUpTo l.Fits '' live)) X) (hXi : In name Φ X) (eX : node name X = AC.anchor sp A Φ t)
-    (v : SameVotes name who Φ S (if sp.ts k + 2 * sp.Δ ≤ t then A.headView Φ k ⊤ else AC.views sp A Φ t true) place) :
+    (hD : D = (if sp.ts k + 2 * sp.Δ ≤ t then A.headView Φ k ⊤ else AC.views sp A Φ t true) ∨ k = 0 ∧ X.payload = .open) (v : SameVotes name who Φ S D place) :
     ∃ H, node name H = AC.outputHead sp A Φ t ∧ In name Φ H ∧ ∃ tie, TodayEpbsQuick.HeadFrom slot name tie l live k S H := by
   classical
   subst hk
-  set D := (if sp.ts (sp.slot t) + 2 * sp.Δ ≤ t then A.headView Φ (sp.slot t) ⊤ else AC.views sp A Φ t true) with hD
   have hF : only (onPayload := onPayload) name l (fun _ => True) = l := only_all _ fun _ => trivial
   have cr : ∀ {c : B} {C : Beacon sp.n} (p : Payload), C.root = name c → (AC.domain sp A Φ Φ.tree ⟨C.root, status p⟩ ↔ (⟨c, p⟩ : Place onPayload) ∈ (only name l fun _ => True).cross) := fun {c C} p e => by
     rw [hF, h.cross_all]
@@ -127,10 +165,17 @@ theorem output_head (h : Sees name slot A.holds A.sampled Φ l) (hk : sp.slot t 
   rw [hF] at h1 h2
   refine ⟨Z, ?_, hZi, tie, X, hX, h1, h2⟩
   refine ((h3.resolve_right fun h => h.1).1.symm.trans ?_)
-  unfold AC.outputHead
-  dsimp only
-  rw [← eX]
-  rfl
+  rcases hD with rfl | ⟨h0, hp⟩
+  · unfold AC.outputHead
+    dsimp only
+    rw [← eX]
+    rfl
+  · have e1 : status X.payload = .pending := by rw [hp]; rfl
+    have e2 : (node name X).status = .pending := e1
+    have hs : sp.slot t ≤ (AC.beacon sp Φ (node name X)).slot := h0.le.trans (Nat.zero_le _)
+    unfold AC.outputHead
+    dsimp only
+    rw [← eX, e1, e2, walk_slot hs, walk_slot hs]
 
 end Consensus.Layers.Slots.EpbsRules
 end

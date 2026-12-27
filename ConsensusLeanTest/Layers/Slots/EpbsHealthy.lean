@@ -19,7 +19,7 @@ is asked of payloads: both hold even if every payload is withheld.
 
 **`AsksRead` is the link that they rest on**, besides `ShownRead` and `LedgerRead`: what the engine
 says after each event fits the paper level at moments (`TodayEpbsQuick.Asks`). It is no premise of
-the two statements. Nothing here is proved yet. -/
+the two statements. It is proved in `EpbsAsksRead`. The two statements are not proved yet. -/
 
 namespace Consensus.Layers.Slots.EpbsRun
 

@@ -391,12 +391,15 @@ public import ConsensusLeanTest.Layers.ShortLocks.Rule
 public import ConsensusLeanTest.Layers.Simplex.Level
 public import ConsensusLeanTest.Layers.Simplex.Proof
 public import ConsensusLeanTest.Layers.Slots.EpbsAdds
+public import ConsensusLeanTest.Layers.Slots.EpbsAsks
+public import ConsensusLeanTest.Layers.Slots.EpbsAsksRead
 public import ConsensusLeanTest.Layers.Slots.EpbsBallots
 public import ConsensusLeanTest.Layers.Slots.EpbsBlocks
 public import ConsensusLeanTest.Layers.Slots.EpbsCalls
 public import ConsensusLeanTest.Layers.Slots.EpbsCarry
 public import ConsensusLeanTest.Layers.Slots.EpbsCasts
 public import ConsensusLeanTest.Layers.Slots.EpbsCheck
+public import ConsensusLeanTest.Layers.Slots.EpbsClock
 public import ConsensusLeanTest.Layers.Slots.EpbsCounts
 public import ConsensusLeanTest.Layers.Slots.EpbsEngine
 public import ConsensusLeanTest.Layers.Slots.EpbsFine
@@ -405,6 +408,7 @@ public import ConsensusLeanTest.Layers.Slots.EpbsGood
 public import ConsensusLeanTest.Layers.Slots.EpbsGoodObligations
 public import ConsensusLeanTest.Layers.Slots.EpbsGrow
 public import ConsensusLeanTest.Layers.Slots.EpbsHeads
+public import ConsensusLeanTest.Layers.Slots.EpbsHeadsAt
 public import ConsensusLeanTest.Layers.Slots.EpbsHealthy
 public import ConsensusLeanTest.Layers.Slots.EpbsHeard
 public import ConsensusLeanTest.Layers.Slots.EpbsKeepLocks

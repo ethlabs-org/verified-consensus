@@ -481,6 +481,30 @@ theorem record_after (hc : Clean r) (c W η : Time) {v : V} {s k : Nat} (h1 : cu
     exact hE2
   · rw [ite_eq_right h3, ite_eq_right fun h => h3 (h.imp hveto.2 fun h => hr.2 (by rw [← hE2, ← hroot] at h; exact h))]
 
+/-- **In slot 0** a node keeps the record with which it began. -/
+theorem record_first (hc : Clean r) (v : V) : ∀ i ≤ cut r (4 * (0 + 1)), (Reads.atCut r v i).node.ac.latestConfirmed = (Reads.atCut r v 0).node.ac.latestConfirmed := by
+  have hv := hc.exec
+  intro i hi
+  have H : Carries v 0 (cut r (4 * (0 + 1))) fun _ (m : Moment r) => m.ac.latestConfirmed = (Reads.atCut r v 0).node.ac.latestConfirmed := by
+    refine ⟨fun l s' _ b h => ?_, fun _ _ _ e _ h => (congrArg Prod.fst e).trans h, fun _ l j e ℓ m a b C hm h => ?_, fun _ _ _ _ _ _ _ _ _ _ _ _ _ ⟨_, e⟩ h => by rw [e]; exact h⟩
+    · have := (event_between (T := 0) hv h Nat.one_ne_zero).2 b
+      rw [show evtTime r l = _ from evtTime_of_getElem h] at this
+      exact absurd this (not_lt.2 (time_mono (by omega)))
+    · refine (optimistic_record (C.good.finds_eq.symm.trans ?_ : _ = none)).trans h
+      by_contra hf
+      obtain ⟨x, hx⟩ := Option.ne_none_iff_exists'.1 hf
+      obtain ⟨-, hnr, -⟩ := call_node hv C.entry C.call C.move
+      obtain ⟨ev, hev, hy, -, h0, -⟩ := call_event hv C.entry
+      have hp : ev.phase ≠ 0 := by
+        cases ev with
+        | restart w t => obtain rfl : w = v := hy; exact (hnr t hev).elim
+        | _ => nofun
+      have h2 := (finds_some hx).2.1
+      rw [slot_at (r := r) (n := 0) (by unfold time; simpa using h0) ((event_between (T := 0) hv hev hp).2 b)] at h2
+      exact absurd h2 (lt_irrefl 0)
+  have key := H.cuts hc rfl (n := i) (by omega)
+  rwa [Nat.zero_add] at key
+
 /-! ## From slot to slot -/
 
 section
@@ -527,27 +551,7 @@ theorem record_start (hc : Clean r) (v : V) : ∀ s, spot r (Reads.atCut r v (cu
   intro s
   induction s with
   | zero =>
-    refine ⟨?_, R.chain.tied.genesis v _⟩
-    have H : Carries v 0 (cut r (4 * (0 + 1))) fun _ (m : Moment r) => m.ac.latestConfirmed = (Reads.atCut r v 0).node.ac.latestConfirmed := by
-      refine ⟨fun l s' _ b h => ?_, fun _ _ _ e _ h => (congrArg Prod.fst e).trans h, fun _ l j e ℓ m a b C hm h => ?_, fun _ _ _ _ _ _ _ _ _ _ _ _ _ ⟨_, e⟩ h => by rw [e]; exact h⟩
-      · have := (event_between (T := 0) hv h Nat.one_ne_zero).2 b
-        rw [show evtTime r l = _ from evtTime_of_getElem h] at this
-        exact absurd this (not_lt.2 (time_mono (by omega)))
-      · refine (optimistic_record (C.good.finds_eq.symm.trans ?_ : _ = none)).trans h
-        by_contra hf
-        obtain ⟨x, hx⟩ := Option.ne_none_iff_exists'.1 hf
-        obtain ⟨-, hnr, -⟩ := call_node hv C.entry C.call C.move
-        obtain ⟨ev, hev, hy, -, h0, -⟩ := call_event hv C.entry
-        have hp : ev.phase ≠ 0 := by
-          cases ev with
-          | restart w t => obtain rfl : w = v := hy; exact (hnr t hev).elim
-          | _ => nofun
-        have h2 := (finds_some hx).2.1
-        rw [slot_at (r := r) (n := 0) (by unfold time; simpa using h0) ((event_between (T := 0) hv hev hp).2 b)] at h2
-        exact absurd h2 (lt_irrefl 0)
-    have key := H.cuts hc rfl (n := cut r (4 * (0 + 1))) (by omega)
-    rw [Nat.zero_add] at key
-    exact (congrArg (spot r) key).trans rfl
+    exact ⟨(congrArg (spot r) (record_first hc v _ le_rfl)).trans rfl, R.chain.tied.genesis v _⟩
   | succ s ih =>
     obtain ⟨ih1, ih2⟩ := ih
     set Q := (run r c W η).record (level r c W η) v s ((quick r).renews (run r c W η)) with hQ

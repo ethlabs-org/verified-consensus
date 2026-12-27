@@ -2,6 +2,7 @@ module
 public import ConsensusLeanTest.Layers.Slots.EpbsGenuine
 public import ConsensusLeanTest.Layers.Slots.EpbsKeeps
 public import ConsensusLeanTest.Layers.Slots.EpbsBlocks
+public import ConsensusLeanTest.Layers.Slots.EpbsProgRun
 import ConsensusLeanTest.Layers.Slots.NamesProof
 import ConsensusLeanTest.Layers.Slots.EpbsCheck
 import ConsensusLeanTest.Layers.Slots.EpbsLockChain
@@ -102,16 +103,16 @@ end
 
 variable [Ordered r]
 
-/-- From a check to a later tick. -/
-theorem CheckAt.until (hc : Clean r) {v : V} {k j : Nat} {e ℓ} {m : Moment r} (C : CheckAt v k j e ℓ m) {T : Nat} (hk : k < cut r T) : m.has ⊆ (atTick r v T).has ∧ m.root ≤ (atTick r v T).root := by
+/-- From a check to any later cut. -/
+theorem CheckAt.upto (hc : Clean r) {v : V} {k j : Nat} {e ℓ} {m : Moment r} (C : CheckAt v k j e ℓ m) {n : Nat} (hk : k < n) : m.has ⊆ (cutAt r v n).has ∧ m.root ≤ (cutAt r v n).root := by
   have hv := hc.exec
   obtain ⟨ev, hev, -, -, -, hh⟩ := call_event hv C.entry
   obtain ⟨h1, h2⟩ := before_end hc (List.getElem?_eq_some_iff.1 hev).1 hh j
   have h3 := (call_kept hv C.entry C.call C.move).1
   have h4 := (cuts_add hv v (Nat.succ_le_of_lt hk)).1
   have h5 := (cut_later hc v (Nat.succ_le_of_lt hk))
-  have ht : m.fg.tree ⊆ (atTick r v T).fg.tree := by rw [C.store]; exact h1.trans h5.1
-  have hr : m.root ≤ (atTick r v T).root := by
+  have ht : m.fg.tree ⊆ (cutAt r v n).fg.tree := by rw [C.store]; exact h1.trans h5.1
+  have hr : m.root ≤ (cutAt r v n).root := by
     have h6 : m.root = (before r v k j).root := by unfold Moment.root; rw [C.store]
     rw [h6]; exact h2.trans h5.2
   refine ⟨has_sub ht (P := fun _ => True) ⟨?_, ?_, ?_⟩, hr⟩
@@ -121,6 +122,9 @@ theorem CheckAt.until (hc : Clean r) {v : V} {k j : Nat} {e ℓ} {m : Moment r} 
     rwa [C.votes.envelopes] at hx
   · refine ⟨fun x hx => h4.2.2.1 x (h3.2.2.1 x ?_), fun _ _ => .inr trivial⟩
     rwa [C.votes.observations] at hx
+
+/-- From a check to a later tick. -/
+theorem CheckAt.until (hc : Clean r) {v : V} {k j : Nat} {e ℓ} {m : Moment r} (C : CheckAt v k j e ℓ m) {T : Nat} (hk : k < cut r T) : m.has ⊆ (atTick r v T).has ∧ m.root ≤ (atTick r v T).root := C.upto hc hk
 
 /-- From an earlier tick to a check. -/
 theorem CheckAt.since (hc : Clean r) {v : V} {k j : Nat} {e ℓ} {m : Moment r} (C : CheckAt v k j e ℓ m) {T : Nat} (hk : cut r T ≤ k) : (atTick r v T).has ⊆ m.has ∧ (atTick r v T).root ≤ m.root := by

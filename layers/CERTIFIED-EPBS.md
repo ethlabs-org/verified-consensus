@@ -57,8 +57,10 @@ good slots from slot 0 on. For the others there is `TodayEpbsQuick.Recovers`, as
 lock on a block above all heights that nodes knew when the good slots began, the chain is safe and live again, and
 payloads get in (`PayloadsReturn`). Both are proved, and so is that every healthy run of the engine with leaders is
 renewed in time (`engineRenews`, `engineRecovers` in `Slots/EpbsRunRecoveryProof`). What users see recovers too, at
-every moment (`OutputRecovers` in `Combined/TodayEpbsOutput`, proved in `Check/EpbsOutput`). Still missing is that the
-engine is such a run at moments (`Asks`). The final ledger grows only in healthy runs, so it waits for this.
+every moment (`OutputRecovers` in `Combined/TodayEpbsOutput`, proved in `Check/EpbsOutput`). The engine is such a run at
+moments (`asksRead` in `Slots/EpbsAsksRead`). Still missing are the certified words for this, `EngineHealedSafe` and
+`EngineHealthyLive` in `Slots/EpbsHealthy`: they need the step from the place that is shown to the ledger that users
+read. The final ledger grows only in healthy runs, so it waits for this.
 
 ## What users see, and where ePBS differs from Goldilocks
 
