@@ -18,6 +18,9 @@ tasks), `docs/roadmap.md` (milestones and their status) and `docs/decisions.md` 
   A single-module build does **not** check downstream callers after an interface change: use
   `scripts/check-changed.sh` for that. Concurrent Lake invocations sharing one output directory are not
   established safe; do not do that.
+- **Fresh orb without a build** (no `.olean` files under `.lake/build/lib/lean/ConsensusLean`): run
+  `scripts/restore-build.sh` before the first `lake build`. It downloads main's CI build in about a minute; building
+  everything takes over 20 minutes on two cores. Setup cannot do this: an orb has no GitHub login until setup ends.
 - **Generated roots:** `ConsensusLean.lean` and `ConsensusLeanTest.lean` import every module of
   their library. Regenerate with `scripts/mk-roots.sh`, which exempts these import-only files from
   the length linter; `check-boundaries.py` fails on an unlisted file.

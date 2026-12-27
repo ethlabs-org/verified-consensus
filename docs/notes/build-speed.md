@@ -176,9 +176,9 @@ uploads each green main build's `.lake/build` as the artifact `lake-build` (abou
 kept 3 days), and `.agents/setup` runs `scripts/restore-build.sh` before its prebuild: it downloads the
 artifact of the newest green main run at or below the checkout's commit, so the prebuild rebuilds only
 what changed since. It needs `gh` with a token (the Actions API asks for one even for a public
-repository) or, without a `gh` login, Git's own credential for GitHub. Without either, or without a matching
-artifact, and with no earlier build in place, setup skips the prebuild and says so: from nothing it outlasts
-the 20-minute limit of setup on two cores.
+repository). Without it, or without a matching artifact, and with no earlier build in place, setup skips the
+prebuild and says so: from nothing it outlasts the 20-minute limit of setup on two cores. A new Amp orb signs in
+to GitHub only after setup, so there the agent runs `scripts/restore-build.sh` itself (`AGENTS.md`).
 Lake still checks every restored output against its trace: a `.lake/build` packed at another path
 (CI's checkout) restored here was up to date for all 1,756 jobs of the library, tests, `Solution`
 and `Challenge`. The nightly full tier must keep building with `LAKE_ARTIFACT_CACHE=false` (as

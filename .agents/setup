@@ -70,9 +70,9 @@ step "Lean toolchain $(cat lean-toolchain)"; timed install_toolchain
 # Clones the pinned packages of lake-manifest.json and downloads Mathlib's prebuilt oleans.
 step "Lake packages and Mathlib cache"; timed lake exe cache get
 # The project build of the newest green main run at or below HEAD (CI's `lake-build` artifact), so a snapshot
-# older than main rebuilds only the modules changed since, not the whole library. Optional: without access to
-# GitHub (which serves artifacts to signed-in users only; the script uses gh's login, else Git's credential) or a
-# matching artifact it restores nothing.
+# older than main rebuilds only the modules changed since, not the whole library. Optional: without a gh login
+# (GitHub serves artifacts to signed-in users only) or a matching artifact it restores nothing. An Amp orb signs in only
+# after setup, so there the agent restores the build later (AGENTS.md).
 step "Project build from CI (optional)"; timed optional scripts/restore-build.sh
 # Prebuild the default targets on top of an existing build, so the snapshot holds them. Never from nothing: on two
 # cores that takes more than the 20 minutes after which setup is stopped, and a stopped setup leaves no snapshot. A
