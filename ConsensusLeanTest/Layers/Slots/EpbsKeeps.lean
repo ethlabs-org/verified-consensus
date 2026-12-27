@@ -4,6 +4,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.BlockService
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.ProtocolBlocks.Lemmas.Common.Tree
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Invariant
 import Mathlib.Tactic.Ring
 
 public section
@@ -180,6 +181,27 @@ theorem later (hv : (epbsSystem ep V).Valid r) (v : V) {T T' : Nat} (h : T ≤ T
         exact (E.until hv (by omega)).1
       · rw [h2]
         exact ticks_later hv v (Nat.le_succ T')
+
+/-- The root of one store is below that of a later one. -/
+private theorem fg_root_le [Ordered r] {A A' : State (Fintype.card V)} {st st' : Goldilocks.Store (params r).toParams (Header (params r).n)} (h : (reading r).IsStore st) (h' : (reading r).IsStore st') (ha : st'.Anc st.F st'.F) :
+    (⟨A, st⟩ : Moment r).root ≤ (⟨A', st'⟩ : Moment r).root :=
+  open_le.2 (.inr (.inr ⟨st.F, st'.F, ⟨h.sub (Goldilocks.Store.cache_invariants _ _ _ _ h.reachable).1, rfl⟩, ⟨h'.sub (Goldilocks.Store.cache_invariants _ _ _ _ h'.reachable).1, rfl⟩, Goldilocks.Anc.mono h'.sub ha⟩))
+
+/-- **Inside an event** too the blocks grow and the root climbs. -/
+theorem before_later [Ordered r] (hc : Clean r) {v : V} {k : Nat} (hk : k < r.2.events.length) (hy : r.2.point.HonestAt v (evtTime r k)) {j j' : Nat} (h : j ≤ j') :
+    (before r v k j).fg.tree ⊆ (before r v k j').fg.tree ∧ (before r v k j).root ≤ (before r v k j').root := by
+  have h1 := fgBeforeCall_mono (r := r) v k h
+  rw [← before_fg v k j, ← before_fg v k j'] at h1
+  exact ⟨h1.1, fg_root_le (isStore_before hc hk hy j) (isStore_before hc hk hy j') h1.2⟩
+
+/-- And so they do from any call to the end of its event. -/
+theorem before_end [Ordered r] (hc : Clean r) {v : V} {k : Nat} (hk : k < r.2.events.length) (hy : r.2.point.HonestAt v (evtTime r k)) (j : Nat) :
+    let m : Moment r := ⟨(Reads.atCut r v (k + 1)).node.ac, (Reads.atCut r v (k + 1)).node.fg⟩
+    (before r v k j).fg.tree ⊆ m.fg.tree ∧ (before r v k j).root ≤ m.root := by
+  have h1 := fgBeforeCall_F_anc (r := r) v j (Nat.lt_succ_self k)
+  rw [← before_fg v k j] at h1
+  have h0 := (Family.cutTime_succ_mem hc.exec hk).1
+  exact ⟨h1.1, fg_root_le (isStore_before hc hk hy j) (isStore_atCut hk h0 (fun i hi => evtTime_mono hc.exec (Nat.le_of_lt_succ hi) hk) hy) h1.2⟩
 
 /-! ## Votes -/
 
