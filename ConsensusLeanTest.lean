@@ -410,6 +410,8 @@ public import ConsensusLeanTest.Layers.Slots.EpbsProg
 public import ConsensusLeanTest.Layers.Slots.EpbsProgCall
 public import ConsensusLeanTest.Layers.Slots.EpbsProgRun
 public import ConsensusLeanTest.Layers.Slots.EpbsProposals
+public import ConsensusLeanTest.Layers.Slots.EpbsProposing
+public import ConsensusLeanTest.Layers.Slots.EpbsReporting
 public import ConsensusLeanTest.Layers.Slots.EpbsResults
 public import ConsensusLeanTest.Layers.Slots.EpbsRun
 public import ConsensusLeanTest.Layers.Slots.EpbsRunObligations

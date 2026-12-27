@@ -80,7 +80,7 @@ theorem in_frame [Ordered r] (hc : Clean r) (h : Good t m) {A : Beacon (Fintype.
   ⟨hA, (h.isStore.le_iff (sound hc) (Goldilocks.Store.cache_invariants _ _ _ _ h.fine.reach).1 hA).1 hr⟩
 
 /-- **The payload votes of slot `s`** that a node goes by. -/
-theorem sameMail (hc : Clean r) (h : Good t m) {s : Nat} (ht : t < time r (4 * s + 6)) {cut : PayloadVotes V (Name r)} {T : Time}
+theorem sameMail (hc : Clean r) (h : Good t m) {s : Nat} (hb : ∀ x ∈ m.ac.ptc, x.2 < time r (4 * s + 6)) {cut : PayloadVotes V (Name r)} {T : Time}
     (hcut : cut = {x | ∃ y u, (y, u) ∈ m.ac.ptc ∧ u < T ∧ y.slot = s ∧ x = (r.2.key y.signer, reports r y.target)}) :
     EpbsRules.SameMail Slots.Name.root r.2.key.symm m.fg.toFrame m.ac.ptc s T cut (m.payloads s) (reports r) := by
   classical
@@ -111,7 +111,7 @@ theorem sameMail (hc : Clean r) (h : Good t m) {s : Nat} (ht : t < time r (4 * s
       obtain ⟨e1, e2⟩ := Prod.mk.inj e
       exact ⟨(z, u), hz, hs, who.1 e1.symm, e2.symm⟩
     · rintro ⟨⟨z, u⟩, hz, hs, e1, e2⟩
-      exact ⟨z, u, hz, (h.fine.ptc _ hz).1.trans_lt ht, hs, by rw [who.2 e1, ← e2]⟩
+      exact ⟨z, u, hz, hb _ hz, hs, by rw [who.2 e1, ← e2]⟩
   · rw [hcut]
     constructor
     · rintro ⟨z, u, hz, hu, hs, e⟩
@@ -290,7 +290,7 @@ theorem mail_voter (hc : Clean r) {v : V} {s : Nat} (hv : v ∈ (run r c W η).u
     EpbsRules.SameMail Slots.Name.root r.2.key.symm m.fg.toFrame m.ac.ptc s (freeze (params r) (s + 1)) ((mail r).votes v s 3) ((mail r).votes v s 5) (reports r) := by
   intro m
   obtain ⟨t, h, hslot, hle, q1, q2⟩ := vote_moment hc c W η hv
-  refine h.sameMail hc (hle.trans_lt (mul_lt_mul_of_pos_right (by push_cast; linarith) r.1.ΔAC_pos)) ?_
+  refine h.sameMail hc (fun x hx => (h.fine.ptc x hx).1.trans_lt (hle.trans_lt (mul_lt_mul_of_pos_right (by push_cast; linarith) r.1.ΔAC_pos))) ?_
   change (EpbsRun.at r v (4 * s + 3)).payloads s = _
   rw [at_eq (by omega), payloads_atTick hc.exec (by omega) q2, freeze_eq]
 end Voter
