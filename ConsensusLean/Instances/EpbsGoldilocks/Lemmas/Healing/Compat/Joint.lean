@@ -888,7 +888,8 @@ theorem HealthyFor.committeeHalf {g : Time} (hH : HealthyFor r g)
 theorem DrainedFrom.committeeHalf {g aR : Time} {u : Nat} {z : Time}
     (hD : DrainedFrom r g rh aR u z) (hv : (epbsSystem ep V).Valid r) {σ : Nat}
     (hg : g ≤ 4 * r.1.ΔAC * σ) : CommitteeHonestHalf r σ :=
-  have ⟨y, _⟩ := hD.reset.isReset.1
+  have ⟨_, hr, _⟩ := hD.reset.start.reset
+  have ⟨y, _⟩ := hr.1
   hD.healthy.committeeHalf hv y hg
 
 /-- `DrainedFrom.committeeHalf` from any slot after the slot of `g`. -/

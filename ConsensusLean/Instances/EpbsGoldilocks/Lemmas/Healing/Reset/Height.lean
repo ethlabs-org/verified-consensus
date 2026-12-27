@@ -66,11 +66,19 @@ structure IsResetAt (r : (epbsSystem ep V).Run) (g : Time) (h : Nat) (a : Time) 
   first : ∀ y k att, r.2.point.HonestAt y (max (resetCut r g) (evtTime r k)) → SignAt r y k att →
     att.h = h + 1 → a ≤ evtTime r k
 
-/-- `ResetPremisesUpTo` with `h` for the reset height. -/
+/-- **A start for the floors after the reset**: a time `a` after the reset cut, with the reset at
+most `k` slots after it and by `z`. A slow lock written just after the reset has its window from
+before the reset. The window has to start after the reset cut, not after the reset. So the floors
+count from `a`, up to `k` slots earlier than the reset. -/
+structure ResetWithin (r : (epbsSystem ep V).Run) (g : Time) (h : Nat) (a z : Time) : Prop where
+  cut_lt : resetCut r g < a
+  reset : ∃ t, IsResetAt r g h t ∧ t ≤ a + 4 * r.1.ΔAC * ep.k ∧ t ≤ z
+
+/-- `ResetPremisesUpTo` with `h` for the reset height and a start `a` in place of the reset. -/
 structure ResetPremisesAt (r : (epbsSystem ep V).Run) (g : Time) (h : Nat) (a z : Time) :
     Prop where
   net : NetService r g z
-  isReset : IsResetAt r g h a
+  start : ResetWithin r g h a z
   le : a ≤ z
   event : ∃ k < r.2.events.length, resetCut r g < evtTime r k ∧ evtTime r k ≤ z
   catchUp : CatchRun r g (2*r.1.ΔAC)
@@ -83,11 +91,36 @@ variable {r : (epbsSystem ep V).Run} {g : Time} {h : Nat}
 theorem isReset_iff {a : Time} : IsReset r g a ↔ IsResetAt r g (resetHeight r g) a :=
   ⟨fun h => ⟨h.1, h.2⟩, fun h => ⟨h.1, h.2⟩⟩
 
-/-- The trusted reset premises are the premises at the trusted height. -/
-theorem resetPremisesUpTo_iff {a z : Time} :
-    ResetPremisesUpTo ep r g a z ↔ ResetPremisesAt r g (resetHeight r g) a z :=
-  ⟨fun ⟨h1, h2, h3, h4, h5, h6⟩ => ⟨h1, isReset_iff.1 h2, h3, h4, h5, h6⟩,
-    fun ⟨h1, h2, h3, h4, h5, h6⟩ => ⟨h1, isReset_iff.2 h2, h3, h4, h5, h6⟩⟩
+/-- The trusted reset premises give the premises at the trusted height, with the reset itself as the
+start. -/
+theorem ResetPremisesAt.of_upTo {a z : Time} (ha : resetCut r g < a)
+    (hp : ResetPremisesUpTo ep r g a z) : ResetPremisesAt r g (resetHeight r g) a z :=
+  have ⟨h1, h2, h3, h4, h5, h6⟩ := hp
+  ⟨h1, ⟨ha, a, isReset_iff.1 h2, le_add_of_nonneg_right (mul_nonneg
+    (mul_nonneg (by decide) r.1.ΔAC_pos.le) (Int.natCast_nonneg _)), h3⟩, h3, h4, h5, h6⟩
+
+set_option linter.unusedSectionVars false in
+/-- A time at most `k` slots after `a` is in a slot at most `k` after `a`'s. -/
+theorem slot_le_of_within {a t : Time} (ha : 0 ≤ a) (ht : t ≤ a + 4 * r.1.ΔAC * ep.k) :
+    (t / (4 * r.1.ΔAC)).toNat ≤ (a / (4 * r.1.ΔAC)).toNat + ep.k := by
+  have hL : (0 : Time) < 4 * r.1.ΔAC := by linarith [r.1.ΔAC_pos]
+  have h := Int.ediv_le_ediv hL ht
+  rw [Int.add_mul_ediv_left _ _ hL.ne'] at h
+  refine Int.toNat_le.mpr (h.trans_eq ?_)
+  rw [Nat.cast_add, Int.toNat_of_nonneg (Int.ediv_nonneg ha hL.le)]
+
+/-- A time at most `k` slots after `a` is before the drain slot of `a`. -/
+theorem lt_drain_of_within {a t : Time} (ha : 0 ≤ a) (ht : t ≤ a + 4 * r.1.ΔAC * ep.k) :
+    t < slotStart r (drainTime ep r a) := by
+  have hL : (0 : Time) < 4 * r.1.ΔAC := by linarith [r.1.ΔAC_pos]
+  have h1 := Int.lt_ediv_add_one_mul_self a hL
+  have h2 := Int.toNat_of_nonneg (Int.ediv_nonneg ha hL.le)
+  have h3 : (4 * r.1.ΔAC) * ((a / (4 * r.1.ΔAC)).toNat + 1 + ep.k : Time) ≤
+      4 * r.1.ΔAC * (((a / (4 * r.1.ΔAC)).toNat + 2 * ep.k + 5 : Nat) : Time) :=
+    mul_le_mul_of_nonneg_left (by push_cast; linarith only [Int.natCast_nonneg ep.k]) hL.le
+  rw [h2] at h3
+  change t < 4 * r.1.ΔAC * (((a / (4 * r.1.ΔAC)).toNat + 2 * ep.k + 5 : Nat) : Time)
+  linarith
 
 /-- A start `k` slots after the first good slot is itself good, and so is the slot `k` before it:
 the slow window of a lock from the start on is after the GST. -/

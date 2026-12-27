@@ -124,7 +124,7 @@ theorem slowLock_runExtends_proposal_of_ballotCarry
       (by linarith))
   let _ : Nonempty V := ⟨r.2.key C.proposer⟩
   have hσreset : (g / (4 * r.1.ΔAC)).toNat + 2 ≤ σ := by
-    have ht := hd.bound.cut_lt_reset hd.reset.isReset
+    have ht := hd.reset.start.cut_lt
     rw [resetCut_eq] at ht
     have h := (Int.le_ediv_iff_mul_le (show 0 < 4 * r.1.ΔAC by positivity)).mpr
       ((mul_comm _ _).trans_le ht.le)

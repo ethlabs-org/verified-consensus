@@ -94,7 +94,8 @@ theorem finalAnchorSeed_of_suppliers {g a z : Time}
         v.slot = Q.slot → evtTime r k ≤ z → v.target = ⟨Q.root, .pending⟩) →
       max g 0 + 4 * r.1.ΔAC ≤ slotStart r Q.slot → slotStart r Q.slot + r.1.ΔAC ≤ z →
       ∀ x k att O, r.2.point.HonestAt x (max (resetCut r g) (evtTime r k)) →
-        SignAt r x k att → evtTime r k = a → evtTime r k < slotStart r Q.slot →
+        SignAt r x k att → evtTime r k ≤ a + 4 * r.1.ΔAC * ep.k →
+        evtTime r k < slotStart r Q.slot →
         O ∈ (Reads.atCut r x (k + 1)).node.fg.tree → O.root = att.T →
         ((Reads.atCut r x (k + 1)).node.fg.σ O.root).h = rh + 1 →
         Goldilocks.Anc (HonestBlocks r) O Q ∧
@@ -112,7 +113,8 @@ theorem finalAnchorSeed_of_suppliers {g a z : Time}
   have laws := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv
   have hΔ : 0 < r.1.ΔAC := r.1.ΔAC_pos
   have hfg2 := ep.two_le_fgSlots
-  obtain ⟨hfgT, -, hhealthy, ⟨hnet, hreset, -, -, -, hrest⟩, hdrain, hzh⟩ := id hQdr
+  obtain ⟨hfgT, -, hhealthy, ⟨hnet, hstart, -, -, -, hrest⟩, hdrain, hzh⟩ := id hQdr
+  obtain ⟨tR, hreset, htR, -⟩ := hstart.reset
   have hmono {u w : Nat} (h : u ≤ w) : slotStart r u ≤ slotStart r w :=
     mul_le_mul_of_nonneg_left (Int.ofNat_le.mpr h) (by linarith only [hΔ])
   have hQB : Q.slot < B.slot := by omega
@@ -161,11 +163,11 @@ theorem finalAnchorSeed_of_suppliers {g a z : Time}
   have hU := unan j Q run hQdr hQ hready (by linarith only [hQ2, hstep2, hBz', hΔ])
   obtain ⟨x0, k0, att0, O, hx0, hs0, hk0, hatt0, hO, hOr, hOh⟩ := reset_seed_at_signature hreset
   have hk0l : k0 < r.2.events.length := by obtain ⟨_, hk, _⟩ := hs0; exact hk
-  have haQ : a < slotStart r Q.slot :=
-    (slotStart_drain_bounds (hk0 ▸ hevt0 hk0l)).1.trans_le (hmono hdrain)
+  have haQ : tR < slotStart r Q.slot :=
+    (lt_drain_of_within (resetCut_nonneg.trans hstart.cut_lt.le) htR).trans_le (hmono hdrain)
   obtain ⟨-, horig⟩ := origin j Q run hQdr hQ hQHB hU hready
     (by linarith only [hQ2, hstep2, hBz', hΔ])
-    x0 k0 att0 O hx0 hs0 hk0 (hk0 ▸ haQ) hO hOr (hOh.trans hatt0)
+    x0 k0 att0 O hx0 hs0 (hk0.le.trans htR) (hk0 ▸ haQ) hO hOr (hOh.trans hatt0)
   have hQh : ∀ x k p, k < r.2.events.length → r.2.point.HonestAt x (evtTime r k) →
       evtTime r k ≤ z → Q ∈ (fgBeforeCall r x k p).tree →
       rh + 1 ≤ ((fgBeforeCall r x k p).σ Q.root).h := by

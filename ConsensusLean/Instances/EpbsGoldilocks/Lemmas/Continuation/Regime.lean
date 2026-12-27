@@ -99,7 +99,7 @@ theorem exists_start [ep.Stock] (reset : AnyRule.ResetHealBudgetSupply ep V)
     (fun y z i j hy hz => certsAgreeWith_of_convictedBelow (r := r) h.convicted hy hz)
     h0 hT hB hD hm hBT
   have hready : readyFrom (epbsAdvert ep) rho g + 4 * r.1.ΔAC ≤ slotStart r B.slot := by
-    have hcr := hbd.cut_lt_reset hreset
+    have hcr := hreset.cut_lt
     have hL : (0 : Time) < 4 * r.1.ΔAC := by linarith
     have hmod := Int.emod_lt_of_pos a hL
     have hdiv := Int.emod_add_mul_ediv a (4 * r.1.ΔAC)

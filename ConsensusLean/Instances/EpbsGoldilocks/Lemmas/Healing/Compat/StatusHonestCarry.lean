@@ -80,7 +80,7 @@ theorem honestCarry_of_slow_drained_resetHigh (hv : (epbsSystem ep V).Valid r)
     (hjz : ∀ c j, EmittedAt r c j → c.slot = s → r.2.cutTime (j + 1) ≤ z) :
     ∀ c j, EmittedAt r c j → c.slot = s →
       r.2.point.HonestAt (r.2.key c.signer) r.2.horizon → RunExtends r L.target c.target := by
-  have ha := hD.bound.cut_lt_reset hD.reset.isReset
+  have ha := hD.reset.start.cut_lt
   have hΔ : 0 < 4 * r.1.ΔAC := by linarith [r.1.ΔAC_pos]
   have hfloor : (g / (4 * r.1.ΔAC)).toNat + 2 ≤ σ := by
     have hq := Int.toNat_le_toNat (Int.ediv_le_ediv hΔ (le_max_left g 0))

@@ -148,7 +148,8 @@ theorem oldOriginBelowUnanimous_of_joint {g a z : Time}
         v.slot = Q.slot → evtTime r k ≤ z → v.target = ⟨Q.root, .pending⟩) →
       max g 0 + 4 * r.1.ΔAC ≤ slotStart r Q.slot → slotStart r Q.slot + r.1.ΔAC ≤ z →
       ∀ x k att O, r.2.point.HonestAt x (max (resetCut r g) (evtTime r k)) →
-        SignAt r x k att → evtTime r k = a → evtTime r k < slotStart r Q.slot →
+        SignAt r x k att → evtTime r k ≤ a + 4 * r.1.ΔAC * ep.k →
+        evtTime r k < slotStart r Q.slot →
         O ∈ (Reads.atCut r x (k + 1)).node.fg.tree → O.root = att.T →
         ((Reads.atCut r x (k + 1)).node.fg.σ O.root).h = rh + 1 →
         Goldilocks.Anc (HonestBlocks r) O Q ∧
@@ -181,7 +182,7 @@ theorem oldOriginBelowUnanimous_of_joint {g a z : Time}
   have hlQ : l.slot < Q.slot := by
     have hdr : drainTime ep r a ≤ Q.slot := hD.drain
     unfold drainTime at hdr
-    rw [hka] at hls
+    have := slot_le_of_within (resetCut_nonneg.trans hD.reset.start.cut_lt.le) hka
     omega
   -- an honest seat of the opening committee casts by the vote deadline
   have hn : 0 < Fintype.card V := Fin.pos Q.proposer

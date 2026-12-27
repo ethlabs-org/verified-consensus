@@ -4,6 +4,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimeStatements
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SignedMsgs
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Healing
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Shares
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Proposal
 
@@ -171,8 +172,7 @@ existence of a post-snapshot event by the reset. -/
 private theorem drainedFrom_of_reset_service {g a z : Time} {u : Nat}
     (hparam : ep.fgSlots ≤ ep.timeout)
     (hh : HealthyFor r g) (hbd : ResetBound r g rh r.2.horizon)
-    (ha : max g 0 + r.1.ΔAC ≤ a) (hr : IsResetAt r g rh a)
-    (hsnap : ∃ k < r.2.events.length, resetCut r g < evtTime r k ∧ evtTime r k ≤ a)
+    (ha : max g 0 + r.1.ΔAC ≤ a) {y₀ : Time} (hr : ResetWithin r g rh a y₀)
     (hs : NetService r g z) (hc : CatchRun r g (2 * r.1.ΔAC))
     (hn : ∀ y k, r.2.point.HonestAt y (evtTime r k) → RestartAt r y k → evtTime r k ≤ z →
       evtTime r k ≤ max g 0)
@@ -183,11 +183,13 @@ private theorem drainedFrom_of_reset_service {g a z : Time} {u : Nat}
   have hslot : slotStart r (drainTime ep r a) ≤ slotStart r u :=
     Int.mul_le_mul_of_nonneg_left (Int.ofNat_le.mpr hu) (by linarith only [hΔ])
   have hau := (slotStart_drain_bounds (r := r) ha₀).1.le.trans hslot
+  obtain ⟨hcut, t, ht, hta, -⟩ := hr
+  have htz := (lt_drain_of_within ha₀ hta).le.trans (hslot.trans hz)
   have haz := hau.trans hz
-  obtain ⟨k, hk, hkt, hka⟩ := hsnap
+  obtain ⟨k, hk, hkt, hkt'⟩ := post_snapshot_event_of_reset ht (hbd.cut_lt_reset ht)
   have hg : g ≤ slotStart r u - r.1.ΔAC := by linarith only [ha, le_max_left g 0, hau]
   exact ⟨hparam, hg, hh,
-    ⟨hs, hr, haz, ⟨k, hk, hkt, hka.trans haz⟩, hc, hn⟩, hu, hzh, hbd⟩
+    ⟨hs, ⟨hcut, t, ht, hta, htz⟩, haz, ⟨k, hk, hkt, hkt'.trans htz⟩, hc, hn⟩, hu, hzh, hbd⟩
 
 /-- The drain budget once supplied with an observed bounded reset and network service.
 The service input is through the run horizon, since callers may query any later cut. -/
@@ -199,25 +201,34 @@ theorem resetHealBudgetSupply_of_observed_reset
       let K := epbsContract ep
       let heal := S.heal K cap X g r
       S.prog (epbsProgress ep V) K cap X (S.ready K g r) heal r → heal ≤ r.2.horizon →
-      ∃ a, IsResetAt r g rh a ∧ resetCut r g < a ∧
-        a ≤ S.ready K g r + (resetCoeff ep X : Time) * r.1.ΔAC)
+      ∃ t, IsResetAt r g rh t ∧ resetCut r g < t ∧
+        t ≤ S.ready K g r + ((resetCoeff ep X : Time) + 4 * ep.k) * r.1.ΔAC)
     (hservice : ∀ (r : (epbsSystem ep V).Run) g z, RunHealthy r g → z ≤ r.2.horizon →
       NetService r g z ∧ CatchRun r g (2 * r.1.ΔAC) ∧
         ∀ y i, r.2.point.HonestAt y (evtTime r i) → RestartAt r y i → evtTime r i ≤ z →
           evtTime r i ≤ max g 0) : AnyRule.ResetHealBudgetSupply ep V := by
   intro r g cap X hc hparam hh rh hbd S K heal hp hzh
-  obtain ⟨a, hr, hafter, hab⟩ := hreset r g rh cap X hc hparam hh hbd hp hzh
-  have ha := (gst_delay_le_resetCut (r := r) g).trans hafter.le
-  have hsnap := post_snapshot_event_of_reset hr hafter
+  obtain ⟨t, ht, hafter, htb⟩ := hreset r g rh cap X hc hparam hh hbd hp hzh
   have hΔ := r.1.ΔAC_pos
+  -- the floors start `k` slots before the reset, but after the reset cut
+  let a := max (t - 4 * r.1.ΔAC * ep.k) (resetCut r g + 1)
+  have hcut : resetCut r g < a := Int.add_one_le_iff.mp (le_max_right _ _)
+  have hta : t ≤ a + 4 * r.1.ΔAC * ep.k := sub_le_iff_le_add.mp (le_max_left _ _)
+  have hready : S.ready K g r = max g 0 + 19 * r.1.ΔAC + 1 := rfl
+  have hab : a ≤ S.ready K g r + (resetCoeff ep X : Time) * r.1.ΔAC :=
+    max_le (by linarith only [htb]) (by
+      linarith only [hready, (resetCut_bounds (r := r) g).2, hΔ,
+        mul_nonneg (Int.natCast_nonneg (resetCoeff ep X)) hΔ.le])
+  have ha := (gst_delay_le_resetCut (r := r) g).trans hcut.le
   have ha₀ : 0 ≤ a := by linarith only [ha, le_max_right g 0, hΔ]
   obtain ⟨s, hs, hg, hread, hn, hready⟩ :=
     exists_ready_opening_slot hc hparam ha₀ hab hp hzh
   have hslot : slotStart r (drainTime ep r a) ≤ slotStart r s :=
     Int.mul_le_mul_of_nonneg_left (Int.ofNat_le.mpr hs) (by linarith only [hΔ])
   have hda := (slotStart_drain_bounds (r := r) ha₀).1
-  have har : a ≤ heal := by linarith only [hread, hslot, hda, hΔ]
-  obtain ⟨j, hj, hjc, hja⟩ := hsnap
+  have htr : t ≤ heal := by linarith only [hread, hslot, lt_drain_of_within ha₀ hta, hΔ]
+  have hr : ResetWithin r g rh a heal := ⟨hcut, t, ht, hta, htr⟩
+  obtain ⟨j, hj, hjc, hjt⟩ := post_snapshot_event_of_reset ht hafter
   obtain ⟨k, hk⟩ := hn
   obtain ⟨hkready, hkhonest⟩ := hready k hk
   have hlo : 0 ≤ slotStart r s := by linarith only [hg, le_max_right g 0, hΔ]
@@ -231,10 +242,10 @@ theorem resetHealBudgetSupply_of_observed_reset
   obtain ⟨i, B, hpB, hBk, hBs⟩ := exists_proposed_of_ready
     hspos hk hh.clean.1 ⟨hlo, hhi, hkready⟩
   have hB : HonestProposal r i B := ⟨hpB, by rwa [hBk, hBs]⟩
-  refine ⟨a, hr, hab, ⟨j, hj, hjc, hja.trans har⟩, ?_, ?_, i, B, hB, ?_⟩
+  refine ⟨a, hr, hab, ⟨j, hj, hjc, hjt.trans htr⟩, ?_, ?_, i, B, hB, ?_⟩
   · intro u z hu hz hbound
     obtain ⟨hnet, hcatch, hrestart⟩ := hservice r g z hh hbound
-    exact drainedFrom_of_reset_service (by omega) hh.healthy hbd ha hr ⟨j, hj, hjc, hja⟩
+    exact drainedFrom_of_reset_service (by omega) hh.healthy hbd ha hr
       hnet hcatch hrestart hu hz hbound
   · linarith only [hread, hslot]
   · rw [hBs]

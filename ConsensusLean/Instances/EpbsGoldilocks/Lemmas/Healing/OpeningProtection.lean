@@ -115,7 +115,7 @@ theorem drainedFrom_drainTime {g aR z : Time} {u : Nat} (hD : DrainedFrom r g rh
     DrainedFrom r g rh aR (drainTime ep r aR) z := by
   refine { hD with margin := ?_, drain := le_rfl }
   have hΔ := r.1.ΔAC_pos
-  have hcut := hD.bound.cut_lt_reset hD.reset.isReset
+  have hcut := hD.reset.start.cut_lt
   have hdrain := (slotStart_drain_bounds (ep := ep) (r := r) (resetCut_nonneg.trans hcut.le)).1
   have hg := g_le_ts_of_floor (g := max g 0) hΔ le_rfl
   change 4 * r.1.ΔAC * ((max g 0 / (4 * r.1.ΔAC)).toNat + 3 : Nat) < aR at hcut

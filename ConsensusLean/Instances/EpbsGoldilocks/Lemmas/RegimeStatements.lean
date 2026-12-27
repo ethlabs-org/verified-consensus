@@ -71,7 +71,7 @@ abbrev ResetHealBudgetSupply (ep : EpbsParams) (V : Type) [Fintype V] [Decidable
   let K := epbsContract ep
   let heal := S.heal K cap X g r
   S.prog (epbsProgress ep V) K cap X (S.ready K g r) heal r → heal ≤ r.2.horizon →
-  ∃ a, IsResetAt r g h a ∧ a ≤ S.ready K g r + (resetCoeff ep X : Time)*r.1.ΔAC ∧
+  ∃ a, ResetWithin r g h a heal ∧ a ≤ S.ready K g r + (resetCoeff ep X : Time)*r.1.ΔAC ∧
     (∃ k < r.2.events.length, resetCut r g < evtTime r k ∧ evtTime r k ≤ heal) ∧
     (∀ u z, drainTime ep r a ≤ u → slotStart r u ≤ z → z ≤ r.2.horizon →
       DrainedFrom r g h a u z) ∧

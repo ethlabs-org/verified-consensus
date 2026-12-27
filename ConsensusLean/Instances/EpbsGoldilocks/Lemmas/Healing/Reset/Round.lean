@@ -443,12 +443,12 @@ theorem resetHealBudgetSupply_of_rise
   push_cast at hfit
   have hk0 : (0 : Time) ≤ (ep.k : Time) * r.1.ΔAC := mul_nonneg (Nat.cast_nonneg _) hΔ.le
   have hX0 : (0 : Time) ≤ ((X : Nat) : Time) * r.1.ΔAC := mul_nonneg (Nat.cast_nonneg _) hΔ.le
-  have hR0 : (0 : Time) ≤ (resetCoeff ep X : Time) * r.1.ΔAC :=
-    mul_nonneg (Nat.cast_nonneg _) hΔ.le
-  have hTh : S.ready K g r + (resetCoeff ep X : Time) * r.1.ΔAC ≤ heal := by
+  have hR0 : (0 : Time) ≤ ((resetCoeff ep X : Time) + 4 * ep.k) * r.1.ΔAC :=
+    mul_nonneg (by positivity) hΔ.le
+  have hTh : S.ready K g r + ((resetCoeff ep X : Time) + 4 * ep.k) * r.1.ΔAC ≤ heal := by
     rw [hready, hheal]
     nlinarith only [mul_le_mul_of_nonneg_right hfit hΔ.le, hk0, hX0, hΔ1]
-  set T := S.ready K g r + (resetCoeff ep X : Time) * r.1.ΔAC with hT
+  set T := S.ready K g r + ((resetCoeff ep X : Time) + 4 * ep.k) * r.1.ΔAC with hT
   have hTz : T ≤ r.2.horizon := hTh.trans hzh
   obtain ⟨hnet, hcatch, hrest⟩ := hservice r g T hrun hTz
   obtain ⟨hcut, hcut2⟩ := resetCut_bounds (r := r) g
@@ -489,7 +489,7 @@ theorem resetHealBudgetSupply_of_rise
       have : 6 ≤ ρ := by simp only [ρ]; omega
       exact_mod_cast this
     have hcoef : (resetCoeff ep X : Time) =
-        20 * (ep.k : Time) + 16 * (X : Nat) + 16 * ((ep.timeout : Time) + (X : Nat)) + 48 := by
+        16 * (ep.k : Time) + 16 * (X : Nat) + 16 * ((ep.timeout : Time) + (X : Nat)) + 48 := by
       unfold resetCoeff; push_cast; ring
     have hρd : (ρ : Time) = (ep.timeout : Time) + (X : Nat) := by simp only [ρ]; push_cast; ring
     rw [hlo, hT, hcoef]

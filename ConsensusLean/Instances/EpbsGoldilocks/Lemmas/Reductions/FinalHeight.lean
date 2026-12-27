@@ -158,10 +158,7 @@ theorem final_opening_before_anchor (reset : AnyRule.ResetHealBudgetSupply ep V)
   have hprog := finalProg_to_available hp hs (hlast.trans hz)
   obtain ⟨a, ha, hab, _, hdr, _⟩ :=
     reset r g .available X (Or.inl rfl) htimeout run rh hbd hprog hzh
-  have ha0 : 0 ≤ a := by
-    obtain ⟨⟨_, i, _, _, ⟨_, hi, _⟩, _, rfl⟩, _⟩ := ha
-    exact ((Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r run.clean.1).cutTime_mono
-      0 (i + 1) (Nat.zero_le _) hi
+  have ha0 : 0 ≤ a := resetCut_nonneg.trans ha.cut_lt.le
   have hround : slotStart r (drainTime ep r a) ≤ a + (8 * (ep.k : Time) + 20) * Δ := by
     change L * (((a / L).toNat + 2 * ep.k + 5 : Nat) : Time) ≤ _
     push_cast
@@ -172,7 +169,7 @@ theorem final_opening_before_anchor (reset : AnyRule.ResetHealBudgetSupply ep V)
   let q := max (max ready 0) (slotStart r (drainTime ep r a) - 1)
   have hbudget : q + ((X : Nat) + ep.timeout : Nat) * L ≤ heal + L := by
     have hcoeff : (resetCoeff ep X : Time) =
-        20 * (ep.k : Time) + 16 * ep.timeout + 32 * (X : Nat) + 48 := by
+        16 * (ep.k : Time) + 16 * ep.timeout + 32 * (X : Nat) + 48 := by
       unfold resetCoeff
       push_cast
       ring
@@ -282,7 +279,8 @@ structure FinalOpeningOrigin (g : Time) (rh : Nat) (a z : Time) : Prop where
       v.slot = Q.slot → evtTime r k ≤ z → v.target = ⟨Q.root, .pending⟩) →
     max g 0 + 4 * r.1.ΔAC ≤ slotStart r Q.slot → slotStart r Q.slot + r.1.ΔAC ≤ z →
     ∀ x k att O, r.2.point.HonestAt x (max (resetCut r g) (evtTime r k)) →
-      SignAt r x k att → evtTime r k = a → evtTime r k < slotStart r Q.slot →
+      SignAt r x k att → evtTime r k ≤ a + 4 * r.1.ΔAC * ep.k →
+      evtTime r k < slotStart r Q.slot →
       O ∈ (Reads.atCut r x (k + 1)).node.fg.tree → O.root = att.T →
       ((Reads.atCut r x (k + 1)).node.fg.σ O.root).h = rh + 1 →
       Goldilocks.Anc (HonestBlocks r) O Q ∧

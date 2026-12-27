@@ -173,16 +173,6 @@ theorem resetBound_resetHeight [ep.Stock] (hv : (epbsSystem ep V).Valid r)
     exact ⟨x, _, resetCut_nonneg, le_rfl, hx, hxe⟩
   held := heldBelow_resetHeight
 
-/-- **The trusted premises give the parametric ones at the trusted height**, under the stock
-count. -/
-theorem resetPremisesAt_of_upTo [ep.Stock] (hv : (epbsSystem ep V).Valid r)
-    (hfault : (r.2.point.faultCount r.2.horizon : ℚ) < (1 / 3 : ℚ) * Fintype.card V)
-    {a z : Time} (hz : z ≤ r.2.horizon) (hp : ResetPremisesUpTo ep r g a z) :
-    ResetPremisesAt r g (resetHeight r g) a z ∧ ResetBound r g (resetHeight r g) r.2.horizon := by
-  obtain ⟨-, -, -, ⟨k, -, hk, hkz⟩, -⟩ := id hp
-  exact ⟨resetPremisesUpTo_iff.1 hp,
-    resetBound_resetHeight hv hfault ((hk.trans_le hkz).le.trans hz)⟩
-
 open Goldilocks FGProjection.RunCuts in
 private theorem held_atCut_of_served_accept {z t : Time} (hnet : NetService r g z)
     (hcatch : CatchRun r g (2 * r.1.ΔAC)) {x y k j B}
@@ -658,6 +648,16 @@ theorem ResetBound.cut_lt_reset {b : Time} (hbd : ResetBound r g h b) {a : Time}
   by_contra! hle
   have := hbd.signed_le (fun hf => hy (r.2.faultyAt_mono (le_max_left _ _) hf)) hs (hka ▸ hle)
   omega
+
+/-- **The trusted premises give the parametric ones at the trusted height**, under the stock
+count. -/
+theorem resetPremisesAt_of_upTo [ep.Stock] (hv : (epbsSystem ep V).Valid r)
+    (hfault : (r.2.point.faultCount r.2.horizon : ℚ) < (1 / 3 : ℚ) * Fintype.card V)
+    {a z : Time} (hz : z ≤ r.2.horizon) (hp : ResetPremisesUpTo ep r g a z) :
+    ResetPremisesAt r g (resetHeight r g) a z ∧ ResetBound r g (resetHeight r g) r.2.horizon := by
+  obtain ⟨-, hr, -, ⟨k, -, hk, hkz⟩, -⟩ := id hp
+  have hbd := resetBound_resetHeight hv hfault ((hk.trans_le hkz).le.trans hz)
+  exact ⟨.of_upTo (hbd.cut_lt_reset (isReset_iff.1 hr)) hp, hbd⟩
 
 end Consensus.EpbsGoldilocks
 

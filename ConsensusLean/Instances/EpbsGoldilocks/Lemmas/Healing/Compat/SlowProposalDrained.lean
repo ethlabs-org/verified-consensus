@@ -60,21 +60,17 @@ theorem slowLock_runExtends_proposal_of_drained [Nonempty V]
   -- the proposal is not the first event: the reset's signature comes before it
   obtain ⟨j, hij⟩ : ∃ j, i = j + 1 := by
     refine ⟨i - 1, ?_⟩
-    obtain ⟨-, k₀, -, -, ⟨-, hk₀, -⟩, -, hka⟩ := hD.reset.isReset.1
+    obtain ⟨tR, hr, htR, -⟩ := hD.reset.start.reset
+    obtain ⟨-, k₀, -, -, ⟨-, hk₀, -⟩, -, hka⟩ := hr.1
     by_contra hne
     have hi0 : i = 0 := by omega
     have hle : evtTime r i ≤ evtTime r k₀ :=
       cutTime_le hv (by omega) (Nat.succ_le_of_lt hk₀)
-    have hd : (0 : Int) < 4 * r.1.ΔAC := by positivity
-    have h0 : 0 ≤ aR := hka ▸ evtTime_nonneg hv k₀
-    have h1 := Int.lt_ediv_add_one_mul_self aR hd
-    have h2 := Int.toNat_of_nonneg (Int.ediv_nonneg h0 hd.le)
-    have h3 : ((aR / (4 * r.1.ΔAC)).toNat + 1 : Int) ≤ (Q.slot : Int) := by
-      exact_mod_cast (show (aR / (4 * r.1.ΔAC)).toNat + 1 ≤ Q.slot by omega)
-    rw [h2] at h3
+    have hlt := lt_drain_of_within (resetCut_nonneg.trans hD.reset.start.cut_lt.le) htR
+    have hdr : slotStart r (drainTime ep r aR) ≤ slotStart r Q.slot :=
+      mul_le_mul_of_nonneg_left (Int.ofNat_le.mpr (by unfold drainTime; omega)) (by positivity)
     rw [hti, hka] at hle
-    change 4 * r.1.ΔAC * (Q.slot : Int) ≤ aR at hle
-    nlinarith
+    exact absurd (hlt.trans_le hdr) (not_lt.mpr hle)
   have hseed := seedCarry_at_proposal hv hnc hD' hQ.1 hs hij hCH hcut hy hzi
   have hSrc : SourceLock r (Q.slot - ep.k) l n :=
     sourceLock_iff.mpr (Or.inr ⟨hn, v, hvn, hl, hσl⟩)

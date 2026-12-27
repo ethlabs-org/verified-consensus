@@ -681,7 +681,7 @@ theorem slowSource_window_after_gst {V : Type} [Fintype V] [DecidableEq V] {ep :
     (hD : DrainedFrom r g rh aR u z) (hσ : (aR / (4 * r.1.ΔAC)).toNat + ep.k + 5 ≤ σ)
     {l : Lock} {n q : Nat} (hl : SourceLock r σ l n) (hq : (l.slot : Int) - ep.k < q) :
     1 ≤ q ∧ g ≤ 4 * r.1.ΔAC * q := by
-  have ha := hD.bound.cut_lt_reset hD.reset.isReset
+  have ha := hD.reset.start.cut_lt
   let d := 4 * r.1.ΔAC
   have hd : 0 < d := Int.mul_pos (by decide) r.1.ΔAC_pos
   have hcut : d * ((g / d).toNat + 3 : Nat) ≤ aR := (resetCut_eq g).symm.trans_le ha.le

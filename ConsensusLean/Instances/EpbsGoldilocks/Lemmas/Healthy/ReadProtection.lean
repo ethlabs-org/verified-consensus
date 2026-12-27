@@ -763,7 +763,7 @@ theorem readyRead_batch_of_drained {g a z t : Time} {s : Nat} {y : V}
     mul_nonneg (mul_nonneg (by decide) r.1.ΔAC_pos.le) (Int.natCast_nonneg s)
   have hd := add_nonneg hslot (mul_nonneg (by decide) r.1.ΔAC_pos.le : (0 : Time) ≤ 6 * r.1.ΔAC)
   exact readyRead_earlier_of_healthy drained.healthy hd hdt ready
-    (batch_catchStart_of_drain (drained.bound.cut_lt_reset drained.reset.isReset).le drained.drain)
+    (batch_catchStart_of_drain drained.reset.start.cut_lt.le drained.drain)
 
 /-- End-of-time cuts preserve the order of query times, including equal deadlines. -/
 theorem read_endCut_le {d t : Time} (h : d ≤ t) :

@@ -28,7 +28,9 @@ def HealedFrom (u : Nat) (z : Time) := ∀ i j B C, HonestProposal r i B → Hon
   u ≤ B.slot → B.slot < C.slot → slotStart r C.slot + 6*r.1.ΔAC ≤ z →
   Goldilocks.Anc (HonestBlocks r) B C
 
-def resetCoeff (ep : EpbsParams) (X : Nat) := 20*ep.k + 16*X + 16*(ep.timeout+X) + 48
+/-- The proved bound, in delays, for the start of the floors after the reset. The reset itself comes
+at most `k` slots later (`ResetWithin`). -/
+def resetCoeff (ep : EpbsParams) (X : Nat) := 16*ep.k + 16*X + 16*(ep.timeout+X) + 48
 
 /-- The sign-gap-zero reserve, in delays, fits the advertised heal coefficient even
 at the smallest allowed timeout. This does not claim existence of a reset. -/

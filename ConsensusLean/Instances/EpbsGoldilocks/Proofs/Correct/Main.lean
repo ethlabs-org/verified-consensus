@@ -257,10 +257,12 @@ private theorem seedCarry_of_openingBallot {r : (epbsSystem ep V).Run}
     {c : HeadVote (Fintype.card V)} {k : Nat} (hc : EmittedAt r c k) (hcs : c.slot = b.slot)
     (hcr : c.target.root = b.root) (hcz : r.2.cutTime (k + 1) ≤ z) :
     SeedCarry r rh (b.slot - ep.k) b := by
-  obtain ⟨y, i, att, hy, hs, hah, hia⟩ := hD.reset.isReset.1
+  obtain ⟨tR, hr, htR, htz⟩ := hD.reset.start.reset
+  obtain ⟨y, i, att, hy, hs, hah, hia⟩ := hr.1
+  have htS := slot_le_of_within (resetCut_nonneg.trans hD.reset.start.cut_lt.le) htR
   obtain ⟨l, hL, hls, -⟩ := highLock_of_signAt hv hnc hD hs hy (by omega)
   have hi : i < r.2.events.length := by obtain ⟨_, hi, _⟩ := hs; exact hi
-  have hiz : evtTime r i ≤ z := hia ▸ hD.reset.le
+  have hiz : evtTime r i ≤ z := hia ▸ htz
   have hbz : slotStart r b.slot ≤ z := hcs ▸ (emittedAt_time hv hc).1.trans hcz
   have hd := hD.drain
   unfold drainTime at hd
@@ -297,11 +299,10 @@ theorem optimisticBeacon [ep.Stock] : Batch.OptimisticBeacon (V := V) ep := by
   have hA := attSourcedByLock_of_drained hv hnc hD
   have hseed := seedCarry_of_openingBallot hv hnc hD hK hc hcs hcr hcz
   have hti := proposed_evtTime hP
-  obtain ⟨q, hq, _, hqa⟩ := post_snapshot_event_of_reset hD.reset.isReset
-    (hD.bound.cut_lt_reset hD.reset.isReset)
-  have haR := (evtTime_nonneg hv q).trans hqa
-  have hbefore : aR < slotStart r b.slot :=
-    (slotStart_drain_bounds (r := r) (ep := ep) haR).1.trans_le
+  obtain ⟨tR, hr, htR, -⟩ := hD.reset.start.reset
+  obtain ⟨q, hq, _, hqa⟩ := post_snapshot_event_of_reset hr (hD.bound.cut_lt_reset hr)
+  have hbefore : tR < slotStart r b.slot :=
+    (lt_drain_of_within (resetCut_nonneg.trans hD.reset.start.cut_lt.le) htR).trans_le
       (mul_le_mul_of_nonneg_left (Int.ofNat_le.mpr hD.drain) (by positivity))
   have hqi : q < i := lt_of_evtTime_lt hv hq (hti.symm ▸ hqa.trans_lt hbefore)
   have hy : r.2.point.HonestAt (r.2.key b.proposer) (evtTime r i) := by

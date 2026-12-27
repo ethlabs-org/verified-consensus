@@ -24,14 +24,14 @@ variable {rh : Nat}
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSystem ep V).Run}
 
 /-- **A drained slot is `2k + 8` slots past the GST's slot** (stock: `clean_window_timing_at`,
-Goldilocks/Lemmas/Growing/Healing/Clean/Timing.lean:25-28, from `cutZ_lt_start_at`): the reset's
-signature is after the reset cut `ts(slot(max g 0) + 3)` (`ResetBound.cut_lt_reset`), and the
-drain time is the signature's slot plus `2k + 5`. -/
+Goldilocks/Lemmas/Growing/Healing/Clean/Timing.lean:25-28, from `cutZ_lt_start_at`): the start
+`a` of the floors is after the reset cut `ts(slot(max g 0) + 3)` (`ResetWithin.cut_lt`), and the
+drain time is the slot of `a` plus `2k + 5`. -/
 theorem gstSlot_add_le_of_drained {g a : Time} {u : Nat} {z : Time}
     (hD : DrainedFrom r g rh a u z) :
     ((max g 0) / (4 * r.1.ΔAC)).toNat + 2 * ep.k + 8 ≤ u := by
   have hdr := hD.drain
-  have hlt := hD.bound.cut_lt_reset hD.reset.isReset
+  have hlt := hD.reset.start.cut_lt
   have hΔ : 0 < r.1.ΔAC := r.1.ΔAC_pos
   have hL : (0 : Time) < 4 * r.1.ΔAC := by linarith
   set q := ((max g 0) / (4 * r.1.ΔAC)).toNat

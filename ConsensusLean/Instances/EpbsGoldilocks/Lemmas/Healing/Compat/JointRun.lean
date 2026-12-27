@@ -138,18 +138,20 @@ theorem honestTargetsOnLine_of_drained' (hv : (epbsSystem ep V).Valid r)
 /-! ### The seed: a high joint lock before the drain slot -/
 
 /-- **A high joint lock of slot below the drain slot** (the seed of H's reduction). The reset
-names an honest signature at height `H + 1` at time `a`, its signer honest at the later of the
-reset cut and `a` (`IsResetAt`). It is released at its tick (`signAt_released`) and sourced by a
-high joint lock of the attest-time state (`highLock_of_release`). That lock is held at a time before
-the start of slot `slot(a) + 1` (`lockSlot_lift`), so its slot is at most `slot(a)`, and
-`slot(a) < drainTime a ≤ u`. -/
+names an honest signature at height `H + 1` at a time `t ≤ a + 4kΔ`, its signer honest at the later
+of the reset cut and `t` (`IsResetAt`). It is released at its tick (`signAt_released`) and sourced
+by a high joint lock of the attest-time state (`highLock_of_release`). That lock is held at a time
+before the start of slot `slot(t) + 1` (`lockSlot_lift`), so its slot is at most `slot(a) + k`, and
+`slot(a) + k < drainTime a ≤ u`. -/
 theorem highSeed_of_drained_held (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r)
     {g aR : Time} {u : Nat} {z : Time} (hD : DrainedFrom r g rh aR u z) :
     ∃ l n, HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) rh l n ∧
       n ≤ r.2.events.length ∧ r.2.cutTime n ≤ z ∧
-      l.slot ≤ (aR / (4 * r.1.ΔAC)).toNat ∧ l.slot < u := by
-  obtain ⟨y, k, att, hy, hs, hah, hka⟩ := hD.reset.isReset.1
+      l.slot ≤ (aR / (4 * r.1.ΔAC)).toNat + ep.k ∧ l.slot < u := by
+  obtain ⟨tR, hr, htR, htz⟩ := hD.reset.start.reset
+  obtain ⟨y, k, att, hy, hs, hah, hka⟩ := hr.1
+  have htS := slot_le_of_within (resetCut_nonneg.trans hD.reset.start.cut_lt.le) htR
   obtain ⟨t, o, hsend, ho, hm⟩ := signAt_released hs
   have hkt {t' : Time} (he : r.2.events[k]? = some (.tick y t')) : evtTime r k = t' := by
     change r.2.cutTime (k + 1) = t'
@@ -157,15 +159,15 @@ theorem highSeed_of_drained_held (hv : (epbsSystem ep V).Valid r)
   obtain ⟨pre, post, hds, he, hw, l, hl, hQ, -⟩ :=
     highLock_of_release hv hnc (highSourceFloor_of hv hnc hD) hsend ho hm (by omega)
       fun he => hkt he ▸ hy
-  have hta : t = aR := (hkt he).symm.trans hka
+  have hta : t = tR := (hkt he).symm.trans hka
   have hjl : k < r.2.events.length := (List.getElem?_eq_some_iff.mp he).1
   refine ⟨l, k + 1, hQ, hjl, ?_, ?_⟩
   · change evtTime r k ≤ z
-    rw [hka]; exact hD.reset.le
-  suffices h : l.slot ≤ (aR / (4 * r.1.ΔAC)).toNat by
+    rw [hka]; exact htz
+  suffices h : l.slot ≤ (tR / (4 * r.1.ΔAC)).toNat by
     have hdr : drainTime ep r aR ≤ u := hD.drain
     unfold drainTime at hdr
-    exact ⟨h, by omega⟩
+    exact ⟨h.trans htS, by omega⟩
   have hev : r.2.events[k] = .tick y t :=
     Option.some.inj ((List.getElem?_eq_getElem hjl).symm.trans he)
   have h0 : 0 ≤ t := by
@@ -173,15 +175,15 @@ theorem highSeed_of_drained_held (hv : (epbsSystem ep V).Valid r)
     rw [hev] at h
     exact h.1
   have hd : (0 : Int) < 4 * r.1.ΔAC := Int.mul_pos (by decide) r.1.ΔAC_pos
-  have hts : t < 4 * r.1.ΔAC * ((aR / (4 * r.1.ΔAC)).toNat + 1 : Nat) := by
-    have h1 := Int.lt_ediv_add_one_mul_self aR hd
+  have hts : t < 4 * r.1.ΔAC * ((tR / (4 * r.1.ΔAC)).toNat + 1 : Nat) := by
+    have h1 := Int.lt_ediv_add_one_mul_self tR hd
     have h2 := Int.toNat_of_nonneg (Int.ediv_nonneg (hta ▸ h0) hd.le)
     push_cast
     rw [h2, hta]
     linarith
   -- every earlier event of `y` is no later than its tick at `t`
   have hT : ∀ j < k, ∀ e, r.2.events[j]? = some e → e.node = y → e.phase ≠ 0 →
-      e.time < 4 * r.1.ΔAC * ((aR / (4 * r.1.ΔAC)).toNat + 1 : Nat) := by
+      e.time < 4 * r.1.ΔAC * ((tR / (4 * r.1.ΔAC)).toNat + 1 : Nat) := by
     intro j hj e hje _ _
     have hv' : r.2.ExecutionValid := hv
     have hjl' : j < r.2.events.length := hj.trans hjl

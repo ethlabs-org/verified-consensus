@@ -50,12 +50,11 @@ variable {rh : Nat}
 
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSystem ep V).Run}
 
-/-- **The reset cut's slot is at least three slots before the reset signature's**: the reset
-signature is after the reset cut (`ResetBound.cut_lt_reset`), which is three slots after the
-GST's slot. -/
+/-- **The GST's slot is at least three slots before the slot of the start `aR` of the floors**: the
+start is after the reset cut (`ResetWithin.cut_lt`), which is three slots after the GST's slot. -/
 theorem drained_gstSlot_le {g aR : Time} {u : Nat} {z : Time} (hD : DrainedFrom r g rh aR u z) :
     (g / (4 * r.1.ΔAC)).toNat + 3 ≤ (aR / (4 * r.1.ΔAC)).toNat := by
-  have ha := hD.bound.cut_lt_reset hD.reset.isReset
+  have ha := hD.reset.start.cut_lt
   have hΔ : 0 < 4 * r.1.ΔAC := by linarith [r.1.ΔAC_pos]
   have hq := Int.toNat_le_toNat (Int.ediv_le_ediv hΔ (le_max_left g 0))
   change 4 * r.1.ΔAC * ((((max g 0) / (4 * r.1.ΔAC)).toNat + 3 : Nat) : Time) < aR at ha
@@ -64,7 +63,7 @@ theorem drained_gstSlot_le {g aR : Time} {u : Nat} {z : Time} (hD : DrainedFrom 
   rw [Int.toNat_natCast] at hd
   omega
 
-/-- **The drain slot is `2k + 5` slots after the reset signature's.** -/
+/-- **The drain slot is at least `2k + 5` slots after the slot of the start `aR` of the floors.** -/
 theorem drained_resetSlot_le {g aR : Time} {u : Nat} {z : Time} (hD : DrainedFrom r g rh aR u z) :
     (aR / (4 * r.1.ΔAC)).toNat + 2 * ep.k + 5 ≤ u :=
   hD.drain
@@ -171,10 +170,12 @@ theorem lock_carried_of_drained_held (hv : (epbsSystem ep V).Valid r) [Nonempty 
     -- the reset seed
     have hK := jointCarryStep_of_rowSources hv hnc (g := g) (rh := rh)
       (fun _ _ _ hD _ => castRowSources_of_drained hv hnc hD)
-    obtain ⟨y, i, att, hy, hs, hah, hia⟩ := hD.reset.isReset.1
+    obtain ⟨tR, hr, htR, htz⟩ := hD.reset.start.reset
+    obtain ⟨y, i, att, hy, hs, hah, hia⟩ := hr.1
+    have htS := slot_le_of_within (resetCut_nonneg.trans hD.reset.start.cut_lt.le) htR
     obtain ⟨l₀, hL₀, hl₀s, -⟩ := highLock_of_signAt hv hnc hD hs hy (by omega)
     have hi : i < r.2.events.length := by obtain ⟨_, hi, _⟩ := hs; exact hi
-    have hiz : evtTime r i ≤ z := hia ▸ hD.reset.le
+    have hiz : evtTime r i ≤ z := hia ▸ htz
     rw [hia] at hl₀s
     have hcarry := highCarry_of_drained hv hnc hD hK l₀ (i + 1) hL₀ hi hiz
     have hbind := honestChildBinds hv hnc

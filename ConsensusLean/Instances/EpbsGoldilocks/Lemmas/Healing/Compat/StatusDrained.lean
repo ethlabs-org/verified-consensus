@@ -177,7 +177,7 @@ theorem statusCarryStep_of_drained_resetHigh (hv : (epbsSystem ep V).Valid r)
       obtain ⟨v, j, q, x, hW, -, hFW⟩ := jointLock_writer_fast hv ((hSrc L n hL).joint_of_fast hf)
       exact ⟨v, j, q, x, hW, hFW⟩)
   have hH1 : 1 ≤ rh := by
-    obtain ⟨⟨y, i, _, hy, -⟩, -⟩ := hD.reset.isReset
+    obtain ⟨_, ⟨⟨y, i, _, hy, -⟩, -⟩, -⟩ := hD.reset.start.reset
     have hy' : r.2.point.HonestAt y (resetCut r g) :=
       fun hf => hy (r.2.point.faultyAt_mono (le_max_left _ (evtTime r i)) hf)
     exact Nat.one_le_of_lt ((ProtocolBlocks.hj_lt_hmax_of_reachable (reachable_atCut y _)).trans_le
