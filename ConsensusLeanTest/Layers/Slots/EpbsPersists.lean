@@ -1,6 +1,7 @@
 module
 public import ConsensusLeanTest.Layers.Slots.EpbsShownObligations
 import ConsensusLeanTest.Layers.Slots.EpbsClock
+import ConsensusLeanTest.Layers.Slots.EpbsLedger
 import ConsensusLeanTest.Layers.Slots.EpbsShows
 import ConsensusLeanTest.Layers.Slots.EpbsSituations
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.ReadCuts
@@ -15,8 +16,7 @@ public section
 /-! # What a ready user read before an outage stays
 
 * `ready_reads`: who is ready at a time ticks at this time, so it is asked at the end of it.
-* `persists_of`: what it reads before an outage every ready user reads from 9 delays after it on,
-  if the ledger follows the place that is shown (`LedgerRead`). -/
+* `persists_of`: what it reads before an outage every ready user reads from 9 delays after it on. -/
 
 set_option linter.style.longLine false
 
@@ -62,8 +62,8 @@ theorem ready_reads (hc : Clean r) {v : V} {t : Time} (h0 : 0 ≤ t) (ht : t ≤
   have h5 : catchUp r = 19 * r.1.ΔAC := rfl
   linarith
 
-/-- **What a ready user read before an outage stays**, if the ledger follows the place that is shown. -/
-theorem persists_of (hL : ∀ [Ordered r], LedgerRead r) (hc : Clean r) {T b₀ b₁ : Time} (h : Consensus.Outage (epbsLeaders ep) (epbsAdvert ep) r.2 T b₀ b₁) :
+/-- **What a ready user read before an outage stays.** -/
+theorem persists_of (hc : Clean r) {T b₀ b₁ : Time} (h : Consensus.Outage (epbsLeaders ep) (epbsAdvert ep) r.2 T b₀ b₁) :
     (reads r.2).ProtectedReadyFrom (catchUp r) .confirmed .confirmed T (b₁ + 9 * r.1.ΔAC) := by
   intro v hv t ht hz w hw
   have hx := hc.exec
@@ -102,9 +102,7 @@ theorem persists_of (hL : ∀ [Ordered r], LedgerRead r) (hc : Clean r) {T b₀ 
   have C₁ := shownRead hc w i₁ R₁.1 R₁.2.2.1
   have key := (S m e v i₀ _ ⟨O.before, O.last, O.short, O.binds, O.stayed⟩ (show step r i₀ / 4 + 1 + ep.k ≤ m by omega) R₀ C₀.1).1 w i₁ a3
     (fun i h1 h2 => (fine i (.inr h1) (reach _ (by have h2 : i ≤ slotAt (step r i₁) := h2; unfold slotAt at h2; omega))).1) R₁
-  obtain ⟨ledger, grow, same⟩ := hL hc
-  rw [same v i₀ R₀.1 R₀.2.2.1, same w i₁ R₁.1 R₁.2.2.1]
-  exact grow _ _ (C₁.2 key) ⟨w, i₁, R₁.1, shown_has hc R₁.1 R₁.2.2.1⟩
+  exact ledgerRead hc v w i₀ i₁ R₀.1 R₁.1 R₀.2.2.1 R₁.2.2.1 (C₁.2 key)
 
 end Consensus.Layers.Slots.EpbsRun
 end

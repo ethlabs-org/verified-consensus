@@ -159,7 +159,7 @@ theorem good_of_prompt (hc : Clean r) (F : Follows r c W η) (hW : 4 * r.1.ΔAC 
   · exact relayed (d := 2) hcut hc ho P (by omega) (by omega) (hg' 2 (by omega)) (T₀ := 4 * i + 1) (by omega) (voter_has hc ho hW hx) hu (fun h => absurd h (by decide)) hr
   · -- the proposal of the next slot
     obtain ⟨p, Q⟩ := x
-    obtain ⟨i, o, it, hev, -, -, hB, hBs, hA, rfl⟩ := leader_block hc c W η hx
+    obtain ⟨i, o, it, hev, -, -, hB, hBs, hA, -, rfl⟩ := leader_block hc c W η hx
     obtain ⟨u1, u2, u3⟩ := up_is (d := 5) hu fun _ => he
     have hat : EpbsRun.at r v (4 * s + 5) = atTick r v (4 * s + 5) := at_late (c := c) (W := W) (η := η) (by omega) (by omega) fun _ => he
     have hr : (EpbsRun.at r v (4 * s + 5)).root ≤ (proposal (⟨(it.beacon ep.genesisRoot (r.2.hash it) (r.2.ownKey p)).root⟩ : Name r)).block := hr

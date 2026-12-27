@@ -17,9 +17,9 @@ and with the numbers of the certified statement, but for two things:
 The timeout is at least three times the number of FG slots, as in the certified statement. Nothing
 is asked of payloads: both hold even if every payload is withheld.
 
-**`AsksRead` is the link that they rest on**, besides `ShownRead` and `LedgerRead`: what the engine
-says after each event fits the paper level at moments (`TodayEpbsQuick.Asks`). It is no premise of
-the two statements. It is proved in `EpbsAsksRead`. The two statements are not proved yet. -/
+**`AsksRead` is the link that they rest on**, besides `ShownRead`: what the engine says after each
+event fits the paper level at moments (`TodayEpbsQuick.Asks`). It is proved in `EpbsAsksRead`, and
+the two statements in `EpbsHealthyProof`. -/
 
 namespace Consensus.Layers.Slots.EpbsRun
 

@@ -139,7 +139,7 @@ private theorem time_add (m n : Nat) : time r (m + n) = time r m + (n : Time) * 
 
 omit [Nonempty V] in
 /-- **Slots up to the bound, and `X` more, are over by the heal point.** -/
-private theorem by_heal {X : ℕ+} {gst : Time} {s₀ n : Nat} (h : LedRun r X gst s₀) (hn : n ≤ 40 * ep.k + 28 * ep.timeout + 44 * (X : Nat) + 52) :
+theorem by_heal {X : ℕ+} {gst : Time} {s₀ n : Nat} (h : LedRun r X gst s₀) (hn : n ≤ 40 * ep.k + 28 * ep.timeout + 44 * (X : Nat) + 52) :
     time r (4 * s₀ + n) ≤ healFrom (epbsAdvert ep) r.2 .available X gst := by
   have hΔ := r.1.ΔAC_pos
   have h1 : time r (4 * s₀) < max gst 0 + 19 * r.1.ΔAC + 1 + 4 * r.1.ΔAC := h.first
@@ -233,7 +233,7 @@ private theorem first_sign (hc : Clean r) {X : ℕ+} {gst : Time} {s₀ : Nat} (
   exact hle.trans hB.le
 
 /-- **The run is renewed in time.** -/
-private theorem renews {X : ℕ+} {gst : Time} {s₀ : Nat} (hc : Clean r) (h : LedRun r X gst s₀) : ∃ _ : Ordered r,
+theorem renews {X : ℕ+} {gst : Time} {s₀ : Nat} (hc : Clean r) (h : LedRun r X gst s₀) : ∃ _ : Ordered r,
     TodayEpbsQuick.Runs ep.k ep.c (committee r (catchUp r) (lookAhead r) 0) slot Slots.Name.root (heardRun r (catchUp r) (lookAhead r) 0) (mail r) (record r) justified (knows r) (honest r) (quick r) ∧
     (∀ s, (committee r (catchUp r) (lookAhead r) 0 s).Nonempty) ∧ (∀ s ≥ s₀, 2 * ((heardRun r (catchUp r) (lookAhead r) 0).others s).ncard < (committee r (catchUp r) (lookAhead r) 0 s).ncard) ∧
     (∀ s ≥ s₀, time r (4 * s + 2) ≤ r.2.horizon → SlotFine r (catchUp r) (lookAhead r) 0 s) ∧

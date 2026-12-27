@@ -14,7 +14,7 @@ confirm, at a count or early. This file connects the two.
   (`Chain/Output`). So a payload can be shown, and so can the decision to go on without one.
 * `EngineShows`: the claims about an output hold for it, with the same definitions as for today's
   Goldilocks (`Display.Guarantees`, `Quick.AtOnce`), whenever slots are good.
-* `LedgerRead`: the ledger that users read follows from the place that is shown, and grows with it.
+* `LedgerRead`: a higher place gives a longer ledger.
 * `EngineSleepyCorrect`: so the certified guarantees of the sleepy and the outage situation hold.
 
 **The head** is read off today's node. It differs from the head of a voter in three ways, which a
@@ -28,7 +28,8 @@ proof has to go through:
   payload committee settles a tie about the payload of the slot before, counted as by a voter.
 * **There is no vote domain**, so it can go to a block that came too late for a vote.
 
-`ShownRead` and `EngineShows` are proved in `EpbsShows`, `EngineSleepyCorrect` is not yet. -/
+`ShownRead` and `EngineShows` are proved in `EpbsShows`, `LedgerRead` in `EpbsLedger`.
+`EngineSleepyCorrect` is not proved yet. -/
 
 namespace Consensus.Layers.Slots.EpbsRun
 
@@ -117,14 +118,12 @@ def EngineShows : Prop := ∀ c W η : Time, Clean r → 4 * r.1.ΔAC ≤ W →
           ∀ v s C, o.Settled ep.k 0 s → (quick r).Shows v s C → ∀ i, s ≤ d.slot i →
             d.reads v i → o.Settled ep.k 0 (d.slot i) → d.Shows v i C
 
-/-- **The ledger follows the place that is shown.** A place gives one ledger, at whatever node, and
-a higher place gives a longer one: a block adds its input, and its payload counts only where the
-place says that it came. -/
-def LedgerRead : Prop := Clean r → ∃ ledger : Spot r → Ledger,
-  (∀ C C', C ≤ C' → (∃ v i, i ≤ r.2.events.length ∧ C' ∈ (display r).has v i) →
-    ledger C <+: ledger C') ∧
-    ∀ v i, i ≤ r.2.events.length → r.2.point.HonestAt v (r.2.cutTime i) →
-      (reads r.2).read Output.confirmed v i = ledger (shown r v i)
+/-- **The ledger follows the place that is shown**: a higher place gives a longer ledger, whoever
+shows it and when. So the same place gives the same ledger. -/
+def LedgerRead : Prop := Clean r → ∀ u v i j, i ≤ r.2.events.length → j ≤ r.2.events.length →
+  r.2.point.HonestAt u (r.2.cutTime i) → r.2.point.HonestAt v (r.2.cutTime j) →
+    shown r u i ≤ shown r v j →
+      (reads r.2).read Output.confirmed u i <+: (reads r.2).read Output.confirmed v j
 
 end Steps
 

@@ -292,7 +292,7 @@ theorem leaderRead : LeaderRead r := by
     · intro h
       have hxs : r.2.ownKey x ∈ r.2.sel (.proposer (s + 1)) := by obtain ⟨m, b, ⟨h1, -⟩, -⟩ := h; exact h1
       obtain rfl : x = p := r.2.key.symm.injective (one_selected hc _ hxs hsel)
-      obtain ⟨i', o', it', hev, -, -, -, hBs', hA', rfl⟩ := leader_block hc c W η h
+      obtain ⟨i', o', it', hev, -, -, -, hBs', hA', -, rfl⟩ := leader_block hc c W η h
       have hil := (List.getElem?_eq_some_iff.1 hev).1
       have hle : evtTime r i' ≤ time r (4 * s + 5) := (evtTime_of_getElem hev).trans et |>.trans_le h45
       have G := good_atCut hv (i := i' + 1) hil (Family.cutTime_succ_mem hv hil).1 (fun l hl => evtTime_mono hv (Nat.le_of_lt_succ hl) hil) (honest hle)
