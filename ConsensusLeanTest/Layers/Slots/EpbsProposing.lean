@@ -38,7 +38,7 @@ variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] [Nonempty V] {
 theorem leader_block (hc : Clean r) (c W η : Time) [Ordered r] {p : V} {s : Nat} {Q : Proposal V (Spot r)} (h : (p, Q) ∈ (run r c W η).leaders (s + 1)) :
     ∃ i o it, r.2.events[i]? = some (.tick p (4 * r.1.ΔAC * (s + 1 : Nat))) ∧ o ∈ r.2.releasesAt i ∧ o.msg = .item it ∧
       let B := it.beacon ep.genesisRoot (r.2.hash it) (r.2.ownKey p)
-      B ∈ HonestBlocks r ∧ B.slot = s + 1 ∧ Q = proposal ⟨B.root⟩ := by
+      B ∈ HonestBlocks r ∧ B.slot = s + 1 ∧ AcceptAt r p i B ∧ Q = proposal ⟨B.root⟩ := by
   have hv := hc.exec
   obtain ⟨m, b, ⟨-, hh, hrel, τ, cs, o, it, hm, ho, ha, hi, hs⟩, hb, hQ⟩ := h
   change r.2.point.HonestAt p (((4 * (s + 1) : Nat) : Time) * r.1.ΔAC) at hh
@@ -72,10 +72,10 @@ theorem leader_block (hc : Clean r) (c W η : Time) [Ordered r] {p : V} {s : Nat
     · rw [ha]; change _ = Model.Auth.signed (r.2.ownKey p) (Role.proposer it.slot); rw [hs]
   have hacc := (proposed_own_accept hv hc.digests hprop (by change 0 < it.slot; omega)).1
   have hin := Family.accept_tree hv hacc
-  rw [show r.2.key (it.beacon ep.genesisRoot (r.2.hash it) (r.2.ownKey p)).proposer = p from r.2.key.apply_symm_apply p] at hin
+  rw [show r.2.key (it.beacon ep.genesisRoot (r.2.hash it) (r.2.ownKey p)).proposer = p from r.2.key.apply_symm_apply p] at hin hacc
   have hil := (List.getElem?_eq_some_iff.1 he).1
   have hpos := (Family.cutTime_succ_mem hv hil).1
-  refine ⟨i, o, it, he, hoi, hi, (isStore_atCut hil hpos (fun l hl => evtTime_mono hv (Nat.le_of_lt_succ hl) hil) ?_).sub hin, hs, ?_⟩
+  refine ⟨i, o, it, he, hoi, hi, (isStore_atCut hil hpos (fun l hl => evtTime_mono hv (Nat.le_of_lt_succ hl) hil) ?_).sub hin, hs, hacc, ?_⟩
   · change r.2.point.HonestAt p (evtTime r i)
     rw [evtTime_of_getElem he]
     exact hv.honest_only _ (List.mem_of_getElem? he)
@@ -97,7 +97,7 @@ theorem proposer_builds [Ordered r] (c W η : Time) (hc : Clean r) (ho : (honest
         (guide slot Slots.Name.root (TodayEpbs.ready R (mail r)) p L.cross L.stop s Q.votes).IsEnd (insert L.root T) Q.parent := by
   intro R m Φ L t
   have hv := hc.exec
-  obtain ⟨i, o, it, he, hoi, hm, hB, hs, rfl⟩ := leader_block hc c W η hQ
+  obtain ⟨i, o, it, he, hoi, hm, hB, hs, -, rfl⟩ := leader_block hc c W η hQ
   set B := it.beacon ep.genesisRoot (r.2.hash it) (r.2.ownKey p) with hBdef
   obtain ⟨hj, -, hpar, hst, hpay, hheads⟩ := proposal_holds hv he hoi hm
   have ht : 4 * r.1.ΔAC * ((s + 1 : Nat) : Int) = t := by change _ = ((4 * (s + 1) : Nat) : Int) * r.1.ΔAC; push_cast; ring

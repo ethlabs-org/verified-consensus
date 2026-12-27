@@ -399,7 +399,8 @@ theorem enginePersists_off : EnginePersists S rho := by
   have hC := H.shown hq R₀ fun i hi => good i (by omega) (.inl (by omega))
   obtain ⟨Z, hZ⟩ := exists_within (E := E) hc.valid.horizon_nonneg
   have h8 := time_lt ((reach _ le_rfl).trans_lt hZ.2)
-  have few : ∀ s ≤ (Z - 3) / 4, _ := fun s hs => (World.outnumbered h1 le_rfl hη0 committee (s := s)
+  have few : ∀ s ≤ (Z - 3) / 4, _ := fun s hs => (World.outnumbered
+    (fun _ => World.ready_subset h1) le_rfl hη0 committee (s := s)
     ((time_le (E := E) (by omega : 4 * s + 2 ≤ Z - 1)).trans (by
       have := hZ.1
       rwa [show Z = Z - 1 + 1 by omega, time_step] at this)) (hsome s)).2
@@ -417,7 +418,8 @@ theorem enginePersists_off : EnginePersists S rho := by
     refine onTimeRead hc hz' (World.onTime_of_prompt (w := today S rho c (5 * E.ΔAC) η) h1 h2 h3
       (by change 0 ≤ 5 * E.ΔAC; linarith) (World.prompt_of_psync hnet.2)
       (e1.trans (time_le (by omega))) ((Int.sub_lt_self _ one_pos).le.trans hz') hz'
-        (World.outnumbered h1 le_rfl hη0 committee hz' (hsome j)).1)
+        (World.outnumbered (fun _ => World.ready_subset h1) le_rfl hη0 committee hz'
+          (hsome j)).1)
   obtain ⟨a1, a2⟩ := after (by omega) le_rfl
   have a3 := (after (q := j - 1) (by omega) (by omega)).2
     (good _ (by omega) (.inr (by omega))).toOnTime

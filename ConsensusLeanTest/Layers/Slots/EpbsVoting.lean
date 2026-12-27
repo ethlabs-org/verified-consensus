@@ -156,7 +156,8 @@ theorem voter_votes [Ordered r] (hc : Clean r) (ho : (honest r).Nonempty) (hW : 
     let L := (limitsAt r v (4 * s + 5)).inside (domain R v s)
     ∃ H, (guide slot Slots.Name.root (TodayEpbs.ready R P) v L.cross L.stop s (R.view (TodayEpbs.taking P.lone) v s)).IsEnd (insert (limitsAt r v (4 * s + 5)).root T) H ∧
       (ballot slot Slots.Name.root (TodayEpbs.ready R P) (limitsAt r) P.lone (R.view (TodayEpbs.taking P.lone))).picks (s + 1) v {Q ∈ R.received (s + 1) v | Q.block ∈ L.cross} H (R.vote (s + 1) v) ∧
-        (v ∈ R.early (s + 1) → ∃ Q ∈ R.received (s + 1) v, R.vote (s + 1) v = Q.block) := by
+        (v ∈ R.early (s + 1) → ∃ Q ∈ R.received (s + 1) v, R.vote (s + 1) v = Q.block)  ∧
+          R.vote (s + 1) v ∈ R.has v (4 * s + 5) := by
   intro R P L
   have hv := voter_up c W η hc hW s hvo
   have h := C.good
@@ -203,7 +204,7 @@ theorem voter_votes [Ordered r] (hc : Clean r) (ho : (honest r).Nonempty) (hW : 
     rw [C.is] at h6
     change target r (s + 1) ((epbsToday r c W η).vote (s + 1) v) = Z
     rw [show (epbsToday r c W η).vote (s + 1) v = y.target from h6, target_fits hfit, h4, ← h2, spot_node]
-  refine ⟨H, (h1 H).2 rfl, hvote ▸ h3, fun he => ?_⟩
+  refine ⟨H, (h1 H).2 rfl, hvote ▸ h3, fun he => ?_, hvote ▸ hZ⟩
   rw [hvote]
   have h6 := h5 (by rw [hdl]; exact C.early he)
   have h6 : (AC.beacon (params r) (EpbsRun.at r v (4 * s + 5)).fg.toFrame (nodeOfSpot Z)).slot = (params r).slot t := by

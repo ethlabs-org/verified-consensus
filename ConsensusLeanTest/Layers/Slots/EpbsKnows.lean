@@ -35,6 +35,27 @@ theorem freeze_eq (s : Nat) : freeze (params r) (s + 1) = time r (4 * s + 3) := 
   change 4 * r.1.ΔAC * (((s + 1 : Nat) : Int) - 1) + 3 * r.1.ΔAC = _
   push_cast; ring
 
+/-- **Different votes of the payload committee stay different**, if no two headers have one digest. -/
+theorem reports_injective (hc : Clean r) : (reports r).Injective := by
+  classical
+  have no : ∀ {x y : Sample}, (∃ A ∈ HonestBlocks r, A.root = x.root ∧ A.acPayload.bid.digest = x.digest) → (⟨x.root⟩ : Name r) ≠ never r (Nat.pair (Nat.pair y.root y.digest) y.yes.toNat) := fun ⟨A, hA, e, _⟩ h' => never_ne hA _ (e.trans (congrArg Slots.Name.root h'))
+  rintro ⟨a, d, b⟩ ⟨a', d', b'⟩ e
+  unfold reports at e
+  split at e <;> rename_i h1 <;> split at e <;> rename_i h2 <;> obtain ⟨e1, e2⟩ := Prod.mk.inj e
+  · obtain ⟨A, hA, eA, dA⟩ := h1
+    obtain ⟨B, hB, eB, dB⟩ := h2
+    have e1 : a = a' := congrArg Slots.Name.root e1
+    obtain rfl := (sound hc).coherent.1 hA hB (eA.trans (e1.trans eB.symm))
+    exact Sample.mk.injEq .. ▸ ⟨e1, dA.symm.trans dB, e2⟩
+  · exact (no (y := ⟨a', d', b'⟩) h1 e1).elim
+  · exact (no (y := ⟨a, d, b⟩) h2 e1.symm).elim
+  · have := never_inj e1
+    obtain ⟨h3, h4⟩ := Nat.pair_eq_pair.1 this
+    obtain ⟨h5, h6⟩ := Nat.pair_eq_pair.1 h3
+    have h7 : b = b' := by cases b <;> cases b' <;> first | rfl | cases h4
+    dsimp only at h5 h6
+    rw [h5, h6, h7]
+
 namespace Good
 variable {t : Time} {m : Moment r}
 
@@ -85,25 +106,7 @@ theorem sameMail (hc : Clean r) (h : Good t m) {s : Nat} (hb : ∀ x ∈ m.ac.pt
     EpbsRules.SameMail Slots.Name.root r.2.key.symm m.fg.toFrame m.ac.ptc s T cut (m.payloads s) (reports r) := by
   classical
   have who : ∀ {y : PtcVote (Fintype.card V)} {x : V}, r.2.key y.signer = x ↔ y.signer = r.2.key.symm x := fun {y x} => ⟨fun h => by rw [← h, Equiv.symm_apply_apply], fun h => by rw [h, Equiv.apply_symm_apply]⟩
-  refine ⟨?_, fun c C hC eC => ?_, fun x y => ?_, fun x y => ?_⟩
-  · -- different votes stay different
-    have no : ∀ {x y : Sample}, (∃ A ∈ HonestBlocks r, A.root = x.root ∧ A.acPayload.bid.digest = x.digest) → (⟨x.root⟩ : Name r) ≠ never r (Nat.pair (Nat.pair y.root y.digest) y.yes.toNat) := fun ⟨A, hA, e, _⟩ h' => never_ne hA _ (e.trans (congrArg Slots.Name.root h'))
-    rintro ⟨a, d, b⟩ ⟨a', d', b'⟩ e
-    unfold reports at e
-    split at e <;> rename_i h1 <;> split at e <;> rename_i h2 <;> obtain ⟨e1, e2⟩ := Prod.mk.inj e
-    · obtain ⟨A, hA, eA, dA⟩ := h1
-      obtain ⟨B, hB, eB, dB⟩ := h2
-      have e1 : a = a' := congrArg Slots.Name.root e1
-      obtain rfl := (sound hc).coherent.1 hA hB (eA.trans (e1.trans eB.symm))
-      exact Sample.mk.injEq .. ▸ ⟨e1, dA.symm.trans dB, e2⟩
-    · exact (no (y := ⟨a', d', b'⟩) h1 e1).elim
-    · exact (no (y := ⟨a, d, b⟩) h2 e1.symm).elim
-    · have := never_inj e1
-      obtain ⟨h3, h4⟩ := Nat.pair_eq_pair.1 this
-      obtain ⟨h5, h6⟩ := Nat.pair_eq_pair.1 h3
-      have h7 : b = b' := by cases b <;> cases b' <;> first | rfl | cases h4
-      dsimp only at h5 h6
-      rw [h5, h6, h7]
+  refine ⟨reports_injective hc, fun c C hC eC => ?_, fun x y => ?_, fun x y => ?_⟩
   · have : ∃ A ∈ HonestBlocks r, A.root = C.root ∧ A.acPayload.bid.digest = C.acPayload.bid.digest := ⟨C, h.honest hC.1, rfl, rfl⟩
     exact (ite_eq_left this).trans (congrArg (·, true) (Slots.Name.ext eC))
   · constructor

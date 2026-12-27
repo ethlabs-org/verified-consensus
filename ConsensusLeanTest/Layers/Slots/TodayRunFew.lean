@@ -56,18 +56,10 @@ theorem few_reached (hc : Clean S rho true) (hW : 4 * E.ΔAC ≤ W)
       (↑((today S rho c W η).committee s) : Set V).ncard := by
   classical
   have hv : rho.ExecutionValid := ⟨hc.valid, hc.signed⟩
-  have hΔ := E.ΔAC_pos
-  have h02 : (today S rho c W η).time s 2 = (today S rho c W η).time s 0 + 2 * E.ΔAC := by
-    change ((4 * s + 2 : Nat) : Time) * E.ΔAC = ((4 * s + 0 : Nat) : Time) * E.ΔAC + _
-    push_cast
-    ring
   have h26 : time E (4 * s + 6) = (today S rho c W η).time s 2 + 4 * E.ΔAC := by
     change ((4 * s + 6 : Nat) : Time) * E.ΔAC = ((4 * s + 2 : Nat) : Time) * E.ΔAC + _
     push_cast
     ring
-  have h01 : (today S rho c W η).time s 1 = (today S rho c W η).time s 0 + E.ΔAC :=
-    (today S rho c W η).time_succ s 0
-  have h00 := (today S rho c W η).time_nonneg s 0
   rw [Set.ncard_coe_finset]
   -- a vote that reaches somebody does so within the run
   have cast : ∀ x ∈ Optimistic.Link.reached (run S rho hn c W η true) s,
@@ -92,112 +84,8 @@ theorem few_reached (hc : Clean S rho true) (hW : 4 * E.ΔAC ≤ W)
       exact ⟨_, h0, h1, simTraceAt_time_mono S rho hn hc.valid hj,
         ⟨Today.ballot S rho s x (Today.vote S rho s x), .inl rfl, hvote ▸ hrel⟩,
           hwin s (Nat.le_succ s) _ h0 le_rfl⟩
-  rcases (Optimistic.Link.reached (run S rho hn c W η true) s).eq_empty_or_nonempty with
-    he | ⟨y, hy⟩
-  · rw [he, Set.ncard_empty]
-    exact hK s
-  -- the moment at which the condition is used
-  have hz : (today S rho c W η).time s 0 ≤ rho.horizon :=
-    let ⟨_, _, _, h1, h2, _⟩ := cast y hy; h1.trans h2
-  let h := min ((today S rho c W η).time s 2) rho.horizon
-  have hh0 : (today S rho c W η).time s 0 ≤ h := le_min (by linarith) hz
-  have hh2 : h ≤ (today S rho c W η).time s 2 := min_le_left _ _
-  have hview : rho.point.lookAhead W ((today S rho c W η).time s 2) = rho.point.lookAhead W h := by
-    change min (_ + W) rho.horizon = min (min _ rho.horizon + W) rho.horizon
-    rcases le_total ((today S rho c W η).time s 2) rho.horizon with h' | h'
-    · rw [min_eq_left h']
-    · rw [min_eq_right h', min_eq_right (by linarith), min_eq_right (by linarith)]
-  have hcond := hcomm h (h00.trans hh0) (min_le_right _ _)
-  rw [watched_same hh0 hh2] at hcond
-  have hcond := hcond (Finset.card_pos.1 (hK s))
-  dsimp only at hcond
-  generalize hq : rho.point.retain (rho.point.lookAhead W h) = q at hcond
-  have hvw : (today S rho c W η).view s = q := by
-    rw [← hq, ← hview]
-    rfl
-  -- who is ready then is a voter, and voters are none of the others
-  have ready_voter : ∀ x ∈ Optimistic.Link.reached (run S rho hn c W η true) s,
-      x ∉ q.readyAt c h ∧ (x ∈ q.faultyAt h ∨ 0 < η ∧ x ∈ q.awakeIn (max 0 (h - η)) h) := by
-    intro x hx
-    obtain ⟨hKx, ho, τ, t1, t2, t3, hcast⟩ := cast x hx
-    have hnv : x ∉ (today S rho c W η).voters s ∧ (η ≤ 0 → x ∈ q.faultyAt h) := by
-      unfold World.others at ho
-      split_ifs at ho with hb
-      · rw [hvw] at ho
-        have ho : x ∈ q.faultyAt h := by
-          have := (Finset.mem_inter.1 ho).1
-          rw [← hq] at this ⊢
-          exact this
-        refine ⟨fun hvo => ?_, fun _ => ho⟩
-        have := (World.voter_spec hvo).2.1
-        rw [hvw] at this
-        rw [← hq] at this ho
-        exact this ho
-      · exact ⟨(Finset.mem_sdiff.1 ho).2, fun h => absurd h hb⟩
-    by_cases hf : x ∈ q.faultyAt h
-    · refine ⟨fun hr => ?_, .inl hf⟩
-      have hr : q.Ready c x h := by simpa [EnvPoint.readyAt] using hr
-      exact hr.1 hf
-    have hb : 0 < η := not_le.1 fun hb => hf (hnv.2 hb)
-    have hhon : rho.point.HonestAt x τ := fun hf' => hf (by
-      rw [← hq]
-      refine rho.point.faultyAt_mono (le_min ?_ t2) hf'
-      rcases le_total ((today S rho c W η).time s 2) rho.horizon with h' | h'
-      · rw [show h = _ from min_eq_left h']
-        linarith
-      · rw [show h = _ from min_eq_right h']
-        linarith)
-    obtain ⟨u, u1, u2, u3, u4, u5⟩ := hcast hhon
-    have uh : u ≤ h := le_min (by linarith) (u3.trans t2)
-    refine ⟨fun hr => hnv.1 ?_, .inr ⟨hb, ?_⟩⟩
-    · have hr : q.Ready c x h := by simpa [EnvPoint.readyAt] using hr
-      refine (today S rho c W η).mem_voters.2 ⟨hKx, ?_, ⟨u, u2, u4⟩, .inr fun a a1 a2 => ?_⟩
-      · rw [hvw]
-        intro h'
-        refine hf ?_
-        rw [← hq] at h' ⊢
-        exact h'
-      · have := hr.2 a ((max_le_max le_rfl ?_).trans a1) (a2.trans hh0)
-        · rw [← hq] at this
-          exact this
-        · change h - c - 1 ≤ (today S rho c W η).time s 2 - c - 1
-          linarith
-    · simp only [EnvPoint.awakeIn, Finset.mem_filter, Finset.mem_univ, true_and]
-      refine ⟨u, max_le (h00.trans u1) ?_, uh, fun h' => hf ?_, ?_⟩
-      · have := hη.resolve_left (not_le.2 hb)
-        linarith
-      · rw [← hq] at h' ⊢
-        exact h'
-      · rw [← hq]
-        exact u5
-  -- so they are part of the rest of the committee
-  let U : Finset V := (if η ≤ 0 then q.readyAt c h ∪ q.faultyAt h else
-    q.readyAt c h ∪ q.awakeIn (max 0 (h - η)) h ∪ q.faultyAt h) ∩ (today S rho c W η).committee s
-  have hU : (1 / 2 : ℚ) * (U.card : ℚ) <
-      ((q.readyAt c h ∩ (today S rho c W η).committee s).card : ℚ) := by
-    dsimp only [U]
-    split_ifs at hcond ⊢ with hb
-    · refine lt_of_le_of_lt (mul_le_mul_of_nonneg_left ?_ (by norm_num)) hcond
-      rw [Finset.union_inter_distrib_right]
-      exact_mod_cast Finset.card_union_le _ _
-    · exact hcond
-  have hRU : q.readyAt c h ∩ (today S rho c W η).committee s ⊆ U := by
-    refine Finset.inter_subset_inter_right ?_
-    split_ifs
-    · exact Finset.subset_union_left
-    · exact Finset.subset_union_left.trans Finset.subset_union_left
-  have key := (World.outnumber le_rfl hRU Finset.inter_subset_right hU).2
-  refine lt_of_le_of_lt (Nat.mul_le_mul_left 2 ?_) key
-  rw [← Set.ncard_coe_finset]
-  refine Set.ncard_le_ncard (fun x hx => ?_) (Set.toFinite _)
-  obtain ⟨h1, h2⟩ := ready_voter x hx
-  refine Finset.mem_coe.2 (Finset.mem_sdiff.2 ⟨Finset.mem_inter.2 ⟨?_, (cast x hx).1⟩,
-    fun h => h1 (Finset.mem_inter.1 h).1⟩)
-  split_ifs with hb
-  · exact Finset.mem_union_right _ (h2.resolve_right fun h => absurd h.1 (not_lt.2 hb))
-  · rcases h2 with h2 | h2
-    · exact Finset.mem_union_right _ h2
-    · exact Finset.mem_union_left _ (Finset.mem_union_right _ h2.2)
+  exact World.few_of_cast (w := today S rho c W η) hW hη hcomm (fun _ h h' => watched_same h h')
+    (hK s) cast
 
 /-- **The same in a healthy run**, from the slots on that begin after its start. The others are
 members that are faulty in the end. -/
@@ -209,38 +97,18 @@ theorem few_healthy (hc : Clean S rho true) {gst : Time}
       (↑((today S rho c W 0).committee s) : Set V).ncard := by
   classical
   rw [Set.ncard_coe_finset]
-  rcases (Optimistic.Link.reached (run S rho hn c W 0 true) s).eq_empty_or_nonempty with he | hne
-  · rw [he, Set.ncard_empty]
-    exact hK s
+  refine World.few_of_healthy (w := today S rho c W 0) le_rfl hcomm hs
+    (fun _ h h' => watched_same h h') (hK s) (fun _ hx => hx.1) ?_
   -- the slot begins before the run ends
-  obtain ⟨_, _, v, t, X, h1, h2, h3⟩ := hne
+  rintro ⟨_, _, v, t, X, h1, h2, h3⟩
   obtain ⟨q, -, hin, hq⟩ := (mem_calls S rho hn).1 h3
-  have hz : time E (4 * s) ≤ rho.horizon := by
-    refine le_trans ?_ (call_vote S rho hn c W 0 hc hin.1 hq).2.1
-    obtain ⟨t, rfl⟩ : ∃ t', t = t' + 1 := ⟨t - 1, by omega⟩
-    have h4 := hin.2
-    rw [time_step] at h4
-    refine (time_mono (by omega : 4 * s ≤ t)).trans ?_
-    split_ifs at h4
-    exacts [h4.1.le, h4.1]
-  have h := hcomm (time E (4 * s)) hs hz
-  have hw : Today.watched S rho (time E (4 * s)) = (today S rho c W 0).committee s :=
-    watched_same le_rfl ((today S rho c W 0).time_mono s (Nat.zero_le 2))
-  rw [hw] at h
-  have h := h (Finset.card_pos.1 (hK s))
-  have h5 : 2 * (rho.point.faultyAt rho.horizon ∩ (today S rho c W 0).committee s).card <
-      ((today S rho c W 0).committee s).card := by
-    have : (2 : ℚ) * (rho.point.faultyAt rho.horizon ∩ (today S rho c W 0).committee s).card <
-        ((today S rho c W 0).committee s).card := by linarith
-    exact_mod_cast this
-  refine lt_of_le_of_lt (Nat.mul_le_mul_left 2 ?_) h5
-  rw [← Set.ncard_coe_finset]
-  refine Set.ncard_le_ncard (fun x hx => ?_) (Set.toFinite _)
-  have hx : x ∈ (today S rho c W 0).others s := hx.1
-  unfold World.others at hx
-  rw [ite_eq_left (show (today S rho c W 0).back ≤ 0 from le_rfl)] at hx
-  obtain ⟨h6, h7⟩ := Finset.mem_inter.1 hx
-  exact Finset.mem_coe.2 (Finset.mem_inter.2 ⟨rho.point.faultyAt_mono (min_le_right _ _) h6, h7⟩)
+  refine le_trans ?_ (call_vote S rho hn c W 0 hc hin.1 hq).2.1
+  obtain ⟨t, rfl⟩ : ∃ t', t = t' + 1 := ⟨t - 1, by omega⟩
+  have h4 := hin.2
+  rw [time_step] at h4
+  refine (time_mono (by omega : 4 * s ≤ t)).trans ?_
+  split_ifs at h4
+  exacts [h4.1.le, h4.1]
 
 end Consensus.Layers.Slots.TodayRun
 end

@@ -1,5 +1,6 @@
 module
 public import ConsensusLeanTest.Layers.Slots.Map
+public import Mathlib.Data.Set.Card
 import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.Ring
 import ConsensusLean.Lemmas.Tactic.Linarith
@@ -294,7 +295,8 @@ theorem reach_le {s : Nat} : ∀ d ≤ 6, w.time s d ≤ w.point.horizon →
 
 /-- **In a sleepy run the voters outnumber the others**, in every slot that the run reaches for 2
 delays. -/
-theorem sleepy_majority {θ : ℚ} (hθ : 1 / 2 ≤ θ) (hb : w.back ≤ 0) (hS : w.Sends)
+theorem sleepy_majority {θ : ℚ} (hθ : 1 / 2 ≤ θ) (hb : w.back ≤ 0)
+    (hS : ∀ s, w.time s 2 ≤ w.point.horizon → w.ready s ⊆ w.voters s)
     (hcomm : w.point.CommitteeSleepyOn w.watched θ 0 w.catchUp w.ahead 0 w.point.horizon) {s : Nat}
     (h2h : w.time s 2 ≤ w.point.horizon) (hK : (w.committee s).Nonempty) :
     (w.others s).card < (w.voters s).card := by
@@ -302,7 +304,7 @@ theorem sleepy_majority {θ : ℚ} (hθ : 1 / 2 ≤ θ) (hb : w.back ≤ 0) (hS 
   simp only [le_refl, ite_true] at h
   unfold others
   simp only [hb, ite_true]
-  refine lt_of_lt_of_le ?_ (Finset.card_le_card (ready_subset hS h2h))
+  refine lt_of_lt_of_le ?_ (Finset.card_le_card (hS s h2h))
   change ((w.view s).faultyAt (w.time s 2) ∩ w.committee s).card <
     ((w.view s).readyAt w.catchUp (w.time s 2) ∩ w.committee s).card
   have h' : θ * ((((w.view s).readyAt w.catchUp (w.time s 2) ∩ w.committee s).card : ℚ) +
@@ -322,7 +324,7 @@ theorem sleepy_majority {θ : ℚ} (hθ : 1 / 2 ≤ θ) (hb : w.back ≤ 0) (hS 
 theorem sleepyGood : w.SleepyGood := by
   intro θ hθ hb ha hS hU hV hsync hcomm s hh hK
   exact good_of_prompt hS hU hV ha (prompt_of_psync hsync) (w.time_nonneg s 1) reach_le hh
-    (sleepy_majority hθ hb hS hcomm hh hK)
+    (sleepy_majority hθ hb (fun _ => ready_subset hS) hcomm hh hK)
 
 /-- **In a sleepy run a slot is on time as soon as its votes have arrived**, also if the run ends
 before the slot is counted. -/
@@ -331,16 +333,18 @@ theorem sleepyOnTime {θ : ℚ} (hθ : 1 / 2 ≤ θ) (hb : w.back ≤ 0) (ha : 0
     (hcomm : w.point.CommitteeSleepyOn w.watched θ 0 w.catchUp w.ahead 0 w.point.horizon) {s : Nat}
     (h2h : w.time s 2 ≤ w.point.horizon) (hK : (w.committee s).Nonempty) : w.OnTime s :=
   onTime_of_prompt hS hU hV ha (prompt_of_psync hsync) (w.time_nonneg s 1) (by linarith) h2h
-    (sleepy_majority hθ hb hS hcomm h2h hK)
+    (sleepy_majority hθ hb (fun _ => ready_subset hS) hcomm h2h hK)
 
-/-- **A run that is healthy from `g` has good slots.** The others are among the members that are
-ever faulty, and every other member votes, since it is awake from `g` on. -/
-theorem healthyGood : w.HealthyGood := by
-  intro β βK g hβ hb ha hc hS hU hV hsync hH hcomm s hs hh hK
+/-- **In a run that is healthy from `g` the voters outnumber the others**, from a catch-up after `g`
+on. The others are among the members that are ever faulty, and every other member votes, since it is
+awake from `g` on. -/
+theorem healthy_majority {β βK : ℚ} {g : Time} (hβ : βK ≤ 1 / 2) (hb : w.back ≤ 0)
+    (hc : 0 ≤ w.catchUp) (hS : ∀ s, w.time s 2 ≤ w.point.horizon → w.ready s ⊆ w.voters s)
+    (hH : w.point.HealthyOn β g w.point.horizon)
+    (hcomm : w.point.CommitteeHealthyOn w.watched βK (max g 0) w.point.horizon) {s : Nat}
+    (hs : max g 0 + w.catchUp + 1 ≤ w.time s 0) (h2h : w.time s 2 ≤ w.point.horizon)
+    (hK : (w.committee s).Nonempty) : (w.others s).card < (w.voters s).card := by
   have hg0 : max g 0 ≤ w.time s 0 := by linarith
-  refine good_of_prompt hS hU hV ha (prompt_of_psync hsync)
-    (((le_max_left g 0).trans hg0).trans (w.time_mono s (Nat.zero_le 1))) reach_le hh ?_
-  have h2h : w.time s 2 ≤ w.point.horizon := hh
   have h02 := w.time_mono s (show 0 ≤ 2 by omega)
   have hl : w.point.lookAhead w.ahead (w.time s 2) ≤ w.point.horizon := min_le_right _ _
   have ho : w.others s ⊆ w.committee s ∩ w.point.faultyAt w.point.horizon := by
@@ -352,7 +356,7 @@ theorem healthyGood : w.HealthyGood := by
   have hv : w.committee s \ w.point.faultyAt w.point.horizon ⊆ w.voters s := by
     intro v hv
     obtain ⟨hK', hF'⟩ := Finset.mem_sdiff.1 hv
-    refine ready_subset hS h2h (Finset.mem_inter.2 ⟨?_, hK'⟩)
+    refine hS s h2h (Finset.mem_inter.2 ⟨?_, hK'⟩)
     have hr : (w.view s).Ready w.catchUp v (w.time s 2) := by
       refine ⟨fun hn => hF' (w.point.faultyAt_mono hl hn), fun u hu hu' => ?_⟩
       refine hH.2 v u ?_ (hu'.trans h2h)
@@ -373,6 +377,14 @@ theorem healthyGood : w.HealthyGood := by
   have := Finset.card_le_card ho
   have := Finset.card_le_card hv
   omega
+
+/-- **A run that is healthy from `g` has good slots.** -/
+theorem healthyGood : w.HealthyGood := by
+  intro β βK g hβ hb ha hc hS hU hV hsync hH hcomm s hs hh hK
+  have hg0 : max g 0 ≤ w.time s 0 := by linarith
+  exact good_of_prompt hS hU hV ha (prompt_of_psync hsync)
+    (((le_max_left g 0).trans hg0).trans (w.time_mono s (Nat.zero_le 1))) reach_le hh
+    (healthy_majority hβ hb hc (fun _ => ready_subset hS) hH hcomm hs hh hK)
 
 omit [DecidableEq V] in
 /-- **In a healthy run nobody wakes up late.** -/
@@ -401,7 +413,8 @@ theorem outnumber {θ : ℚ} (hθ : 1 / 2 ≤ θ) {U R K : Finset V} (hR : R ⊆
 /-- With a look-back, today's committee condition says that the voters outnumber the others, and
 that the others are fewer than half of the committee. Of the committees that the condition covers,
 only the one of the moment is used. -/
-theorem outnumbered (hS : w.Sends) {θ : ℚ} (hθ : 1 / 2 ≤ θ) (hb : 0 < w.back)
+theorem outnumbered (hS : ∀ s, w.time s 2 ≤ w.point.horizon → w.ready s ⊆ w.voters s)
+    {θ : ℚ} (hθ : 1 / 2 ≤ θ) (hb : 0 < w.back)
     (hcomm : ∀ δ, 0 ≤ δ → δ ≤ w.back →
       w.point.CommitteeSleepyOn (fun t => w.watched (max 0 (t - δ))) θ w.back w.catchUp w.ahead 0
         w.point.horizon) {s : Nat} (hh : w.time s 2 ≤ w.point.horizon)
@@ -411,7 +424,7 @@ theorem outnumbered (hS : w.Sends) {θ : ℚ} (hθ : 1 / 2 ≤ θ) (hb : 0 < w.b
   simp only [sub_zero, max_eq_right (w.time_nonneg s 2), not_le.2 hb, ↓reduceIte] at h
   have key := outnumber hθ (Finset.inter_subset_inter_right
     (Finset.subset_union_left.trans Finset.subset_union_left)) Finset.inter_subset_right (h hK)
-  have hsub := ready_subset hS hh
+  have hsub := hS s hh
   have hle : (w.others s).card ≤ ((((w.view s).readyAt w.catchUp (w.time s 2) ∪
       (w.view s).awakeIn (max 0 (w.time s 2 - w.back)) (w.time s 2) ∪
       (w.view s).faultyAt (w.time s 2)) ∩ w.committee s) \
@@ -423,10 +436,35 @@ theorem outnumbered (hS : w.Sends) {θ : ℚ} (hθ : 1 / 2 ≤ θ) (hb : 0 < w.b
   exact ⟨lt_of_le_of_lt hle (lt_of_lt_of_le key.1 hge),
     lt_of_le_of_lt (Nat.mul_le_mul_left 2 hle) key.2⟩
 
+omit [Fintype V] [DecidableEq V] in
+/-- **Who votes during an outage was awake before it**: with a look-back a voter has been awake for
+the whole catch-up. -/
+theorem voter_stayed (ha : 0 ≤ w.ahead) (hb : 0 < w.back) {k life m s i : Nat}
+    (hc : ((4 * (k + life) + 2 : Nat) : Time) * w.point.env.ΔAC ≤ w.catchUp)
+    (hh : w.time s 2 ≤ w.point.horizon) {v : V} (hv : v ∈ w.voters s) (hse : s ≤ m + life)
+    (hik : m ≤ i + k) (_ : i ≤ m) (his : i + 1 < s) : v ∈ w.awake i := by
+  obtain ⟨-, hvh, -, hlong⟩ := voter_spec hv
+  have hlong := hlong.resolve_left (not_le.2 hb)
+  have h60 : w.time i 6 ≤ w.time s 0 := by
+    unfold time
+    exact Int.mul_le_mul_of_nonneg_right
+      (by exact_mod_cast (by omega : 4 * i + 6 ≤ 4 * s + 0)) w.point.env.ΔAC_pos.le
+  have h02 := w.time_mono s (show 0 ≤ 2 by omega)
+  have hlen : w.time s 2 ≤
+      w.time i 0 + ((4 * (k + life) + 2 : Nat) : Time) * w.point.env.ΔAC := by
+    unfold time
+    rw [← add_mul]
+    refine Int.mul_le_mul_of_nonneg_right ?_ w.point.env.ΔAC_pos.le
+    exact_mod_cast (by omega : 4 * s + 2 ≤ 4 * i + 0 + (4 * (k + life) + 2))
+  refine ⟨view_honest hvh (by linarith) ((h60.trans h02).trans hh),
+    fun u hu hu' => hlong u (max_le ((w.time_nonneg i 0).trans hu) ?_) (hu'.trans h60)⟩
+  linarith
+
 /-- **An outage of the network is an outage of the chain.** -/
 theorem outageMapped (k life : Nat) : w.OutageMapped k life := by
   intro θ b₀ b₁ hθ hb ha hS hU hV hnet hcomm hK hc m e hl hme hel hb₀ hb₁
-  have maj := fun s (hs : w.time s 2 ≤ w.point.horizon) => outnumbered hS hθ hb hcomm hs (hK s hs)
+  have maj := fun s (hs : w.time s 2 ≤ w.point.horizon) =>
+    outnumbered (fun _ => ready_subset hS) hθ hb hcomm hs (hK s hs)
   have next : ∀ i, w.time (i + 1) 2 = w.time i 6 := fun i => w.time_next i 2
   refine ⟨⟨fun i hi hh => ?_, fun hh => ?_, fun i hi hh => ?_, ⟨hme, hel⟩, hl,
     fun s hms hse hh v hv i hik him his => ?_⟩, fun s hs => (maj s hs).2⟩
@@ -440,22 +478,164 @@ theorem outageMapped (k life : Nat) : w.OutageMapped k life := by
       (le_min (by linarith) (by linarith)) hh (maj m hh).1
   · exact good_of_prompt hS hU hV ha (prompt_of_psync hnet.2) (hb₁.trans (w.time_le hi 1))
       reach_le hh (maj i hh).1
-  · obtain ⟨-, hvh, -, hlong⟩ := voter_spec hv
-    have hlong := hlong.resolve_left (not_le.2 hb)
-    have h60 : w.time i 6 ≤ w.time s 0 := by
-      unfold time
-      exact Int.mul_le_mul_of_nonneg_right
-        (by exact_mod_cast (by omega : 4 * i + 6 ≤ 4 * s + 0)) w.point.env.ΔAC_pos.le
-    have h02 := w.time_mono s (show 0 ≤ 2 by omega)
-    have hlen : w.time s 2 ≤
-        w.time i 0 + ((4 * (k + life) + 2 : Nat) : Time) * w.point.env.ΔAC := by
-      unfold time
-      rw [← add_mul]
-      refine Int.mul_le_mul_of_nonneg_right ?_ w.point.env.ΔAC_pos.le
-      exact_mod_cast (by omega : 4 * s + 2 ≤ 4 * i + 0 + (4 * (k + life) + 2))
-    refine ⟨view_honest hvh (by linarith) ((h60.trans h02).trans hh),
-      fun u hu hu' => hlong u (max_le ((w.time_nonneg i 0).trans hu) ?_) (hu'.trans h60)⟩
-    linarith
+  · exact voter_stayed (by linarith) hb hc hh hv (by omega) hik him his
+
+/-! ## Few others, also when the run ends -/
+
+/-- **Fewer than half of a committee vote without being voters**, as far as their votes count
+before the run ends. `N` are some of the others, each with a vote that somebody had at a time `τ` of
+the run. If the validator was still honest then, it was awake when it sent this vote. At the end of
+the run the condition on committees is used at its last moment. -/
+theorem few_of_cast (hW : 4 * w.point.env.ΔAC ≤ w.ahead)
+    (hη : w.back ≤ 0 ∨ 2 * w.point.env.ΔAC ≤ w.back)
+    (hcomm : w.point.CommitteeSleepyOn w.watched (1 / 2) w.back w.catchUp w.ahead 0 w.point.horizon)
+    {s : Nat} (same : ∀ t, w.time s 0 ≤ t → t ≤ w.time s 2 → w.watched t = w.committee s)
+    (hK : 0 < (w.committee s).card) {N : Set V}
+    (cast : ∀ x ∈ N, x ∈ w.committee s ∧ x ∈ w.others s ∧
+      ∃ τ, w.time s 0 ≤ τ ∧ τ ≤ w.point.horizon ∧ τ ≤ w.time s 2 + 4 * w.point.env.ΔAC ∧
+        (w.point.HonestAt x τ → ∃ u, w.time s 0 ≤ u ∧ u ≤ w.time s 1 ∧ u ≤ τ ∧ w.Votes s x u ∧
+          w.point.env.awake x u = true)) :
+    2 * N.ncard < (w.committee s).card := by
+  classical
+  have hΔ := w.point.env.ΔAC_pos
+  have h01 : w.time s 1 = w.time s 0 + w.point.env.ΔAC := w.time_succ s 0
+  have h02 : w.time s 2 = w.time s 0 + 2 * w.point.env.ΔAC := by
+    rw [w.time_succ s 1, h01]
+    ring
+  have h00 := w.time_nonneg s 0
+  rcases N.eq_empty_or_nonempty with he | ⟨y, hy⟩
+  · rw [he, Set.ncard_empty]
+    exact hK
+  -- the moment at which the condition is used
+  have hz : w.time s 0 ≤ w.point.horizon :=
+    let ⟨_, _, _, h1, h2, _⟩ := cast y hy; h1.trans h2
+  let h := min (w.time s 2) w.point.horizon
+  have hh0 : w.time s 0 ≤ h := le_min (by linarith) hz
+  have hh2 : h ≤ w.time s 2 := min_le_left _ _
+  have hview : w.point.lookAhead w.ahead (w.time s 2) = w.point.lookAhead w.ahead h := by
+    change min (_ + w.ahead) w.point.horizon = min (min _ w.point.horizon + w.ahead) w.point.horizon
+    rcases le_total (w.time s 2) w.point.horizon with h' | h'
+    · rw [min_eq_left h']
+    · rw [min_eq_right h', min_eq_right (by linarith), min_eq_right (by linarith)]
+  have hcond := hcomm h (h00.trans hh0) (min_le_right _ _)
+  rw [same h hh0 hh2] at hcond
+  have hcond := hcond (Finset.card_pos.1 hK)
+  dsimp only at hcond
+  generalize hq : w.point.retain (w.point.lookAhead w.ahead h) = q at hcond
+  have hvw : w.view s = q := by
+    rw [← hq, ← hview]
+    rfl
+  -- who is ready then is a voter, and voters are none of the others
+  have ready_voter : ∀ x ∈ N, x ∉ q.readyAt w.catchUp h ∧
+      (x ∈ q.faultyAt h ∨ 0 < w.back ∧ x ∈ q.awakeIn (max 0 (h - w.back)) h) := by
+    intro x hx
+    obtain ⟨hKx, ho, τ, t1, t2, t3, hcast⟩ := cast x hx
+    have hnv : x ∉ w.voters s ∧ (w.back ≤ 0 → x ∈ q.faultyAt h) := by
+      unfold World.others at ho
+      split_ifs at ho with hb
+      · rw [hvw] at ho
+        have ho : x ∈ q.faultyAt h := by
+          have := (Finset.mem_inter.1 ho).1
+          rw [← hq] at this ⊢
+          exact this
+        refine ⟨fun hvo => ?_, fun _ => ho⟩
+        have := (World.voter_spec hvo).2.1
+        rw [hvw] at this
+        rw [← hq] at this ho
+        exact this ho
+      · exact ⟨(Finset.mem_sdiff.1 ho).2, fun h => absurd h hb⟩
+    by_cases hf : x ∈ q.faultyAt h
+    · refine ⟨fun hr => ?_, .inl hf⟩
+      have hr : q.Ready w.catchUp x h := by simpa [EnvPoint.readyAt] using hr
+      exact hr.1 hf
+    have hb : 0 < w.back := not_le.1 fun hb => hf (hnv.2 hb)
+    have hhon : w.point.HonestAt x τ := fun hf' => hf (by
+      rw [← hq]
+      refine w.point.faultyAt_mono (le_min ?_ t2) hf'
+      rcases le_total (w.time s 2) w.point.horizon with h' | h'
+      · rw [show h = _ from min_eq_left h']
+        linarith
+      · rw [show h = _ from min_eq_right h']
+        linarith)
+    obtain ⟨u, u1, u2, u3, u4, u5⟩ := hcast hhon
+    have uh : u ≤ h := le_min (by linarith) (u3.trans t2)
+    refine ⟨fun hr => hnv.1 ?_, .inr ⟨hb, ?_⟩⟩
+    · have hr : q.Ready w.catchUp x h := by simpa [EnvPoint.readyAt] using hr
+      refine w.mem_voters.2 ⟨hKx, ?_, ⟨u, u2, u4⟩, .inr fun a a1 a2 => ?_⟩
+      · rw [hvw]
+        intro h'
+        refine hf ?_
+        rw [← hq] at h' ⊢
+        exact h'
+      · have := hr.2 a ((max_le_max le_rfl ?_).trans a1) (a2.trans hh0)
+        · rw [← hq] at this
+          exact this
+        · change h - w.catchUp - 1 ≤ w.time s 2 - w.catchUp - 1
+          linarith
+    · simp only [EnvPoint.awakeIn, Finset.mem_filter, Finset.mem_univ, true_and]
+      refine ⟨u, max_le (h00.trans u1) ?_, uh, fun h' => hf ?_, ?_⟩
+      · have := hη.resolve_left (not_le.2 hb)
+        linarith
+      · rw [← hq] at h' ⊢
+        exact h'
+      · rw [← hq]
+        exact u5
+  -- so they are part of the rest of the committee
+  let U : Finset V := (if w.back ≤ 0 then q.readyAt w.catchUp h ∪ q.faultyAt h else
+    q.readyAt w.catchUp h ∪ q.awakeIn (max 0 (h - w.back)) h ∪ q.faultyAt h) ∩ w.committee s
+  have hU : (1 / 2 : ℚ) * (U.card : ℚ) <
+      ((q.readyAt w.catchUp h ∩ w.committee s).card : ℚ) := by
+    dsimp only [U]
+    split_ifs at hcond ⊢ with hb
+    · refine lt_of_le_of_lt (mul_le_mul_of_nonneg_left ?_ (by norm_num)) hcond
+      rw [Finset.union_inter_distrib_right]
+      exact_mod_cast Finset.card_union_le _ _
+    · exact hcond
+  have hRU : q.readyAt w.catchUp h ∩ w.committee s ⊆ U := by
+    refine Finset.inter_subset_inter_right ?_
+    split_ifs
+    · exact Finset.subset_union_left
+    · exact Finset.subset_union_left.trans Finset.subset_union_left
+  have key := (World.outnumber le_rfl hRU Finset.inter_subset_right hU).2
+  refine lt_of_le_of_lt (Nat.mul_le_mul_left 2 ?_) key
+  rw [← Set.ncard_coe_finset]
+  refine Set.ncard_le_ncard (fun x hx => ?_) (Set.toFinite _)
+  obtain ⟨h1, h2⟩ := ready_voter x hx
+  refine Finset.mem_coe.2 (Finset.mem_sdiff.2 ⟨Finset.mem_inter.2 ⟨?_, (cast x hx).1⟩,
+    fun h => h1 (Finset.mem_inter.1 h).1⟩)
+  split_ifs with hb
+  · exact Finset.mem_union_right _ (h2.resolve_right fun h => absurd h.1 (not_lt.2 hb))
+  · rcases h2 with h2 | h2
+    · exact Finset.mem_union_right _ h2
+    · exact Finset.mem_union_left _ (Finset.mem_union_right _ h2.2)
+
+/-- **The same in a healthy run**, from the slots on that begin after its start. The others are
+members that are faulty in the end. -/
+theorem few_of_healthy (hb : w.back ≤ 0) {a : Time}
+    (hcomm : w.point.CommitteeHealthyOn w.watched (1 / 2) a w.point.horizon) {s : Nat}
+    (ha : a ≤ w.time s 0)
+    (same : ∀ t, w.time s 0 ≤ t → t ≤ w.time s 2 → w.watched t = w.committee s)
+    (hK : 0 < (w.committee s).card) {N : Set V} (hN : N ⊆ ↑(w.others s))
+    (hz : N.Nonempty → w.time s 0 ≤ w.point.horizon) : 2 * N.ncard < (w.committee s).card := by
+  classical
+  rcases N.eq_empty_or_nonempty with he | hne
+  · rw [he, Set.ncard_empty]
+    exact hK
+  have h := hcomm _ ha (hz hne)
+  rw [same _ le_rfl (w.time_mono s (Nat.zero_le 2))] at h
+  have h := h (Finset.card_pos.1 hK)
+  have h5 : 2 * (w.point.faultyAt w.point.horizon ∩ w.committee s).card < (w.committee s).card := by
+    have : (2 : ℚ) * (w.point.faultyAt w.point.horizon ∩ w.committee s).card <
+        (w.committee s).card := by linarith
+    exact_mod_cast this
+  refine lt_of_le_of_lt (Nat.mul_le_mul_left 2 ?_) h5
+  rw [← Set.ncard_coe_finset]
+  refine Set.ncard_le_ncard (fun x hx => ?_) (Set.toFinite _)
+  have hx := Finset.mem_coe.1 (hN hx)
+  unfold World.others at hx
+  rw [ite_eq_left hb] at hx
+  obtain ⟨h6, h7⟩ := Finset.mem_inter.1 hx
+  exact Finset.mem_coe.2 (Finset.mem_inter.2 ⟨w.point.faultyAt_mono (min_le_right _ _) h6, h7⟩)
 
 /-- **Only members vote.** -/
 theorem members : w.Members := by

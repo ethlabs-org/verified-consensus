@@ -88,7 +88,7 @@ theorem follows (hc : Clean r) (ho : (honest r).Nonempty) (hW : 4 * r.1.ΔAC ≤
   votes s v hv := by
     obtain ⟨t, A, x, y, k, C⟩ := cast_at hc c W η hW hv
     obtain ⟨X, hX, start⟩ := voter v s t A x y k (voter_up c W η hc hW s hv) C
-    obtain ⟨H, h1, h2, h3⟩ := voter_votes c W η hc ho hW hv C hX start
+    obtain ⟨H, h1, h2, h3, -⟩ := voter_votes c W η hc ho hW hv C hX start
     have hd : forHead (limitsAt r) (domain (run r c W η)) v s (4 * s + 5) = (limitsAt r v (4 * s + 5)).inside (domain (run r c W η) v s) := ite_eq_left rfl
     refine ⟨H, ?_, ?_, h3⟩
     · change (guide slot Slots.Name.root (TodayEpbs.ready (run r c W η) (mail r)) v (forHead (limitsAt r) (domain (run r c W η)) v s (4 * s + 5)).cross
