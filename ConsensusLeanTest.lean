@@ -195,6 +195,7 @@ public import ConsensusLeanTest.Layers.Check.EpbsLone
 public import ConsensusLeanTest.Layers.Check.EpbsMembers
 public import ConsensusLeanTest.Layers.Check.EpbsPayload
 public import ConsensusLeanTest.Layers.Check.EpbsQuick
+public import ConsensusLeanTest.Layers.Check.EpbsRecovery
 public import ConsensusLeanTest.Layers.Check.EpbsRun
 public import ConsensusLeanTest.Layers.Check.EpbsWalk
 public import ConsensusLeanTest.Layers.Check.Fast
@@ -285,6 +286,7 @@ public import ConsensusLeanTest.Layers.Combined.TodayCallsStep
 public import ConsensusLeanTest.Layers.Combined.TodayEpbs
 public import ConsensusLeanTest.Layers.Combined.TodayEpbsMembers
 public import ConsensusLeanTest.Layers.Combined.TodayEpbsQuick
+public import ConsensusLeanTest.Layers.Combined.TodayEpbsRecovery
 public import ConsensusLeanTest.Layers.Combined.TodayFinality
 public import ConsensusLeanTest.Layers.Combined.TodayGlue
 public import ConsensusLeanTest.Layers.Combined.TodayLocks

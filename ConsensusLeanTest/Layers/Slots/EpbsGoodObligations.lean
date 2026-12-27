@@ -160,9 +160,9 @@ def EngineOutageGood : Prop := ∀ T b₀ b₁ : Time,
           ∀ s, s < m ∨ e ≤ s → time r (4 * s + 2) ≤ r.2.horizon → SlotFine r c W η s
 
 /-- **A healthy run has good slots** from the first one that starts a catch-up after GST, and few
-others in each slot that starts after GST. Before that nothing is known. So the claims of
-`TodayEpbsQuick`, which ask for a good start, do not follow from this: that needs a claim about
-recovery, and ePBS has none at this level yet. -/
+others in each slot that starts after GST. Before that nothing is known. So `TodayEpbsQuick.Claims`,
+which asks for a good start, does not follow from this. `TodayEpbsQuick.Recovers` can use it, once
+the run is known to be renewed. -/
 def EngineHealthyGood : Prop := ∀ g : Time,
   Clean r → Healthy (epbsLeaders ep) (epbsAdvert ep) r.2 g →
     3 * (honest r)ᶜ.ncard < Nat.card V ∧ ∃ _ : Ordered r,

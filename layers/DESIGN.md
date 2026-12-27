@@ -131,4 +131,5 @@ In this order:
 2. The two ends of the link to the ePBS engine. That a whole run of it is a run of the level is proved (`engineRuns` in
    `Slots/EpbsEngine`), and so are the claims of the level (`Combined/TodayEpbsQuick`). Open: which of the certified
    situations give good slots, and that what users see is what the level confirms. Both are stated
-   (`layers/CERTIFIED-EPBS.md`). The healthy situation also needs a claim about recovery at the level of ePBS.
+   (`layers/CERTIFIED-EPBS.md`). For the healthy situation, recovery is proved at the level
+   (`Combined/TodayEpbsRecovery`), but not yet read off the engine.

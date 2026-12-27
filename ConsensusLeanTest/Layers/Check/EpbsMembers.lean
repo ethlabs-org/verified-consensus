@@ -25,7 +25,7 @@ theorem membersAgree (hM : Reports slot rank (lim f K) r W (memberLocks k c comm
   fun s _ _ _ hg hl hQ => (agreed R hg hl hQ).tells R (member_low R hg hl hQ) hM (Nat.succ_pos s)
 
 theorem timelyIn (hM : Reports slot rank (lim f K) r W (memberLocks k c committee (lim f K) (lev slot rank k c committee f K r W).ballot r) M) : TimelyIn (lev slot rank k c committee f K r W) r W M :=
-  fun s p Q p' Q' a hg hl hl' hQ hW hhas => payloadIn R s p Q p' Q' a hg hl hl' hQ
+  fun s p Q p' Q' a hg hl hl' hQ hW hhas => payloadIn R s p Q p' Q' a (Nat.zero_le s) hg hl hl' hQ
     ((agreed R (fun i a b => hg i a (by omega)) hl hQ).ready R (member_low R (fun i a b => hg i a (by omega)) hl hQ) hM (Nat.succ_pos s) (R.chain.proposes (s + 1) p' Q' (hl'.1.1 ▸ rfl)).1 hW hhas)
 
 end

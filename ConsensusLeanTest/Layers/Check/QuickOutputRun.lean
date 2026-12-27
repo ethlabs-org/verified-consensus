@@ -21,7 +21,7 @@ theorem othersLater : OthersLater := by
   have there := outputThere com rank (run false) Runs8.record _ K Set.univ (quick false) (runs false) (few false) (fun _ => Set.toFinite _) (by rw [off, Set.ncard_empty]; simp)
   choose head hh using there
   have G : Given 2 2 com rank (lim Runs8.record K) (run false).domain (quick false) (run false) := given (runs false) (few false)
-  have N := notes (runs false) G
+  have N := notes (runs false).ruled G
   have D : Shown 2 2 com rank (lim Runs8.record K) (run false).domain (quick false) (run false) head 2 0 0 := shown_start G N fun v t _ => hh v t
   have good : ∀ i, ((quick false).outcome (P false) (run false)).good i := fun i => good' false (Or.inl rfl)
   have st : ∀ s, ((quick false).outcome (P false) (run false)).Settled 2 0 s := fun s => ⟨fun i _ _ => good i, Nat.zero_le s, Or.inl rfl⟩

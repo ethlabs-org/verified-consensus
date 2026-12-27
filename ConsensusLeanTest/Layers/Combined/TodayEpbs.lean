@@ -227,15 +227,16 @@ abbrev outcome (G : Parts V (Place onPayload)) (r : Run V (Place onPayload))
     (P : Mail V B) : Outcome V (Place onPayload) :=
   heeding (r.outcome G) r P
 
-/-- **A payload gets in**, from a good start. Nothing is claimed about recovery, as in
-`Framed.Guarantees`. Slots `s + 1` and `s + 2` each have a sole honest proposer. When the second one
-proposes, it has the payload of the first block `a`, and of the payload committee more members told
-it that the payload came than not. Then it builds on the payload, and every awake node confirms the
-payload one slot after the block. -/
+/-- **A payload gets in** from slot `g` on, as long as the slots are good. With `g = 0` this is from
+a good start. After trouble it holds once the chain is renewed (`TodayEpbsQuick.PayloadsReturn`).
+Slots `s + 1` and `s + 2` each have a sole honest proposer. When the second one proposes, it has the
+payload of the first block `a`, and of the payload committee more members told it that the payload
+came than not. Then it builds on the payload, and every awake node confirms the payload one slot
+after the block. -/
 def PayloadIn (G : Parts V (Place onPayload)) (r : Run V (Place onPayload))
-    (P : Mail V B) (o : Outcome V (Place onPayload) := outcome G r P) :
+    (P : Mail V B) (o : Outcome V (Place onPayload) := outcome G r P) (g : Nat := 0) :
     Prop :=
-  ∀ s p Q p' Q' a, o.GoodFrom 0 (s + 2) → o.onlyLeader s p Q →
+  ∀ s p Q p' Q' a, g ≤ s → o.GoodFrom g (s + 2) → o.onlyLeader s p Q →
     o.onlyLeader (s + 1) p' Q' → Q.block = ⟨a, .open⟩ → ready r P p' (s + 1) (4 * (s + 1) + 4) a →
       Q'.parent = ⟨a, .paid⟩ ∧ ∀ v ∈ r.awake (s + 2), r.Confirms G v (s + 2) ⟨a, .paid⟩
 

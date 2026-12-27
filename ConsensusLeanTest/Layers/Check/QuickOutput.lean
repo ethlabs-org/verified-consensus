@@ -799,7 +799,7 @@ theorem write_vote {lo : Nat} {Φ : V → Nat → Limits B} {dom : V → Nat →
     omega
   exact ⟨(x, Y), hY, hLY⟩
 
-theorem notes (hr : Runs k c committee rank r f justified K honest q) {lo : Nat} (G : Given k c committee rank (lim f K) r.domain q r lo) : Notes (lim f K) q r := by
+theorem notes (hr : Ruled k c committee rank r.domain r f justified K honest q) {lo : Nat} (G : Given k c committee rank (lim f K) r.domain q r lo) : Notes (lim f K) q r := by
   refine ⟨hr.tied.genesis, fun v s d hd w hw => ?_, fun v s d hd w hw => ?_⟩
   · obtain ⟨M, hM, -, e⟩ := hr.moments v s d hd w hw
     have hw' : w ∈ q.all v s := List.mem_append.2 (hd.imp (by rintro rfl; exact hw) (by rintro rfl; exact hw))
@@ -859,11 +859,11 @@ variable {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {k c g H : Nat} {
   {r : Run V B} {f : Record V B} {justified : B → Option (Nat × B)} {K : V → Nat → Known B} {honest : Set V} {q : Quick V B}
 
 namespace Setting
-variable (S : Setting k c g H committee rank r f justified K honest q)
+variable (S : Setting k c g H committee rank r.domain r f justified K honest q)
 include S
 
 section
-variable {i : Nat} (T : Turn k c committee rank (lim f K) r.domain q r i g) (hF : Fol k c H committee rank r f K q i) {N : B} (hN : H < f.height N) (cN : Carried (wide k c committee rank (lim f K) r.domain q) q r i N)
+variable {i : Nat} (T : Turn k c committee rank (lim f K) r.domain q r i g) (hF : Fol k c H committee rank r.domain r f K q i) {N : B} (hN : H < f.height N) (cN : Carried (wide k c committee rank (lim f K) r.domain q) q r i N)
 include T hF hN cN
 
 /-- At any moment of the slot a node's limits allow each carried block that it knows, if it knows the block of the renewal. -/
@@ -940,12 +940,12 @@ theorem rounds_renewal (gd : ∀ i, g ≤ i → i ≤ a → (q.outcome (wide k c
   have next : ∀ {Y}, Carried (wide k c committee rank (lim f K) r.domain q) q r m Y ∨ r.Found m Y → Carried (wide k c committee rank (lim f K) r.domain q) q r (m + 1) Y := fun hY => Or.inl (Tm.next hY)
   refine ⟨fun L hL => ?_, fun L hL => ?_, fun R' hR => next (Or.inr ⟨v, R', hR, le_rfl⟩)⟩
   · -- an older lock at the vote before
-    have hF' : ∀ i, g ≤ i → i ≤ m → Fol k c H committee rank r f K q i := fun i _ h => S.fol i fun i' h1 h2 => good hm i' h1 (by omega)
+    have hF' : ∀ i, g ≤ i → i ≤ m → Fol k c H committee rank r.domain r f K q i := fun i _ h => S.fol i fun i' h1 h2 => good hm i' h1 (by omega)
     have hv5 := G.chain.before m 5 6 (by omega) hvm
     have aw : ∀ i, g ≤ i → i ≤ m → v ∈ r.up i 5 := fun i h1 h2 => h2.lt_or_eq.elim (S.stayed m (fun i h1 h2 => good hm i h1 h2.le) v (G.chain.before m 4 5 (by omega) hv5) i h1) fun h => h ▸ hv5
     have one := S.lock_one (by omega) hN.high hN.firm (good hm) hF' aw L hL
     obtain ⟨M, hM, h2, -⟩ := after_older L hL
-    obtain ⟨-, i, h3, -, h4⟩ := stock_firm hM
+    obtain ⟨-, i, h3, -, h4⟩ := stock_firm (way := Way.walk rank) hM
     refine next (Or.inl ?_)
     by_cases hh : H < f.height L.block
     · exact Or.inl (hF' m (by omega) le_rfl i h3 _ hh (h4.down h2))
@@ -971,7 +971,7 @@ theorem shown_renewal {head : V → Nat → B} (gd : ∀ i, g ≤ i → i ≤ a 
     obtain ⟨m, rfl⟩ := G.start ⟨v, w, hw, hC⟩
     have T := R _ hs
     have NN := notes S.runs G
-    have hF : Fol k c H committee rank r f K q (m + 1) := S.fol _ fun i h1 h2 => good hs i h1 h2.le
+    have hF : Fol k c H committee rank r.domain r f K q (m + 1) := S.fol _ fun i h1 h2 => good hs i h1 h2.le
     have cN : Carried (wide k c committee rank (lim f K) r.domain q) q r (m + 1) N := hN.time.elim (fun h => Or.inl (hF j h N hN.high hN.firm)) fun h => Or.inr h.2
     obtain ⟨X, hX, e⟩ := S.early_veto T.toTurn hF hN.high cN rfl hw
     subst e
@@ -989,8 +989,8 @@ end Setting
 /-- **Recovery of the output.** -/
 theorem outputRecovers : OutputRecovers V B k c := by
   intro committee rank r f justified K honest q head g H a Φ P o d hr some few hh off hren
-  have S : Setting k c g H committee rank r f justified K honest q := ⟨hr, given_from hr (fun s => (Set.ncard_pos (Set.toFinite _)).2 (some s)) few, off, hren.stayed, hren.old⟩
-  obtain ⟨j, N, hN⟩ := renewal_of hren.raised
+  have S : Setting k c g H committee rank r.domain r f justified K honest q := ⟨hr.ruled, given_from hr (fun s => (Set.ncard_pos (Set.toFinite _)).2 (some s)) few, off, hren.stayed, hren.old⟩
+  obtain ⟨j, N, hN⟩ := renewal_of (k := k) (c := c) (committee := committee) (way := Way.walk rank) (Φ := fun v t => (K v t).limits f) (dom := r.domain) (q := q) (r := r) (f := f) (H := H) hren.raised
   have D : Shown k c committee rank (lim f K) r.domain q r head 1 a (a + 1) g := S.shown_renewal hN hren.good hh
   refine ⟨⟨D.hasAll, D.live', fun p X hX => D.safe (by have := hX.1.2.1; omega) fun u t C h1 h2 h3 h4 => ?_⟩, fun v s C hs hC t h1 h2 h3 => ?_⟩
   · obtain ⟨hp, hall, hnew⟩ := hX
@@ -1209,7 +1209,7 @@ theorem outputThere : OutputThere V B k c := by
 theorem outputClaims : OutputClaims V B k c := by
   intro committee rank r f justified K honest q head Φ P o d hr few hh
   have G : Given k c committee rank (lim f K) r.domain q r := given hr few
-  have D : Shown k c committee rank (lim f K) r.domain q r head k 0 0 := shown_start G (notes hr G) hh
+  have D : Shown k c committee rank (lim f K) r.domain q r head k 0 0 := shown_start G (notes hr.ruled G) hh
   exact ⟨⟨D.safe le_rfl fun u t C _ _ h3 h4 => D.src_of h3 h4.1 fun _ j hj _ => ⟨fun i a b => h3.1 i a (by omega), Nat.zero_le j, Or.inl rfl⟩, D.hasAll, D.live', fun _ => D.survives⟩,
     fun v s C hs hC t h1 h2 h3 => D.atOnce hs (Nat.zero_le s) hC h1 h2 h3⟩
 end

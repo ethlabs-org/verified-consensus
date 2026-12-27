@@ -332,10 +332,10 @@ theorem agreed {s p Q a} (hg : (outcome (lev slot rank k c committee f K r W) r 
   exact ⟨hs, leader_slot R (hg s (Nat.zero_le _) (by omega)) (foll s (by omega)) hl hQ hx, all,
     fun v t ht => (h.climbs v _ (4 * (s + 1 + 1) + 2) (by omega)).trans (((facts R).roots (foll (s + 1) le_rfl) v x hx).trans (all x hx).le),
     fun v t ht hv => (lawful R).free v (s + 1 + 1) _ (by omega) _ hv fun u t ht X hX => below u t (by omega) X hX,
-    fun v S _ X hX => have ⟨Z, hZ, h3⟩ := binds_held hX; h3.trans (below v (s + 1) le_rfl Z hZ)⟩
+    fun v _ X hX => have ⟨Z, hZ, h3⟩ := binds_held hX; h3.trans (below v (s + 1) le_rfl Z hZ)⟩
 
 theorem payloadIn : PayloadIn (lev slot rank k c committee f K r W) r W := by
-  intro s p Q p' Q' a hg hl hl' hQ hready
+  intro s p Q p' Q' a _ hg hl hl' hQ hready
   have h := R.chain
   have good : ∀ i ≤ s + 2, r.Good (lev slot rank k c committee f K r W).toCount i := fun i hi => hg i (Nat.zero_le _) hi
   have hpaid := (agreed R (fun i a b => hg i a (by omega)) hl hQ).payload R hl'.1 hready

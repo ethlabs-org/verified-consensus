@@ -41,7 +41,7 @@ structure Agreed (slot rank : B → Nat) (f : Record V (Place onPayload)) (K : V
   votes : ∀ w ∈ r.voters s, r.vote s w = ⟨a, .open⟩
   roots : ∀ v, ∀ t ≤ 4 * s + 6, (lim f K v t).root ≤ ⟨a, .open⟩
   stops : ∀ v, ∀ t ≤ 4 * (s + 1) + 1, ⟨a, .open⟩ ∈ r.has v t → ⟨a, .open⟩ ∈ (lim f K v t).stop
-  low : ∀ v S, S.time ≤ 4 * s + 4 → ∀ X ∈ binds r v s S, X ≤ ⟨a, .open⟩
+  low : ∀ v ∈ r.up s 4, ∀ X ∈ binds r v s (r.look v s 4 (4 * s + 4)), X ≤ ⟨a, .open⟩
 
 section
 variable {binds : Run V (Place onPayload) → V → Nat → Look V (Place onPayload) → Set (Place onPayload)} {vetoes holds : Run V (Place onPayload) → V → Nat → Set (Place onPayload)}
@@ -71,7 +71,7 @@ theorem Agreed.payload {p Q} (hl : r.OnlyLeader s p Q) (hready : ready r W p s (
   have hmissed := hside (R.placed.missed p _ a (R.tied.same p _ ▸ hstop.1))
   obtain ⟨X, hX, h1, h2⟩ := hH
   have e1 : forHead (lim f K) (domain r) p s S.time = lim f K p (4 * s + 4) := forHead_propose
-  have hXa : X ≤ ⟨a, .open⟩ := hX.1.elim (fun e => by rw [e, e1]; exact hstop.2.1) (A.low p S le_rfl X)
+  have hXa : X ≤ ⟨a, .open⟩ := hX.1.elim (fun e => by rw [e, e1]; exact hstop.2.1) (A.low p hp X)
   have hR : (lim f K p (4 * s + 4)).root ≤ X := by have := hX.2 (Or.inl rfl); rwa [e1] at this
   obtain ⟨-, walk⟩ := strong_all (Strong.majority look_sub h.tree) look_sub R.placed.later (look_fits R) (below_finite R) hXa hm (fun D h3 h4 => by rw [e1]; exact ⟨hR.trans h3.le, _, hstop, h4⟩) h1 h2
   have hle : slot a ≤ s := A.new.le

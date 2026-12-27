@@ -84,7 +84,7 @@ section
 variable {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {k c : Nat} {committee : Nat → Set V} {rank : B → Nat} {r : Run V B} {f : Record V B} {justified : B → Option (Nat × B)} {K : V → Nat → Known B} {honest : Set V} {q : Quick V B} {e : Today.FinalityRun V B} {g H a j z : Nat} {N : B}
 
 /-- **From the renewal on leaders' blocks become final.** -/
-theorem Setting.finalizes (S : Setting k c g H committee rank r f justified K honest q) (hN : Setting.Renewal H k committee r f q a j N)
+theorem Setting.finalizes (S : Setting k c g H committee rank r.domain r f justified K honest q) (hN : Setting.Renewal H k committee r f q a j N)
     (grow : Today.Growing committee (signerLocks k c committee rank f K q r) r f justified K honest e g z) : Today.Finalizes (q.outcome (goldilocks k c committee rank (lim f K) r.domain q) r) r K e g a z := by
   have hr := S.runs
   have hgj := S.age hN.high hN.firm
@@ -97,12 +97,12 @@ theorem Setting.finalizes (S : Setting k c g H committee rank r f justified K ho
     lead fun n hz han hgood => ?_
   have good : ∀ i, g ≤ i → i ≤ n → (q.outcome (wide k c committee rank (lim f K) r.domain q) r).good i := hgood
   have R : ∀ i, a ≤ i → i ≤ n → Round k c committee rank (lim f K) r.domain q r i g := fun i h1 h2 => S.round hN h1 fun i' h3 h4 => good i' h3 (by omega)
-  have fol : ∀ i, i ≤ n → Fol k c H committee rank r f K q i := fun i h1 => S.fol i fun i' h2 h3 => good i' h2 (by omega)
+  have fol : ∀ i, i ≤ n → Fol k c H committee rank r.domain r f K q i := fun i h1 => S.fol i fun i' h2 h3 => good i' h2 (by omega)
   have awake : ∀ i, g ≤ i → i ≤ n → honest ⊆ r.up i 2 := fun i h1 h2 => grow.signing.awake i 2 (by omega) (by omega) (by omega)
   exact
     { grow, rules := hr.finality, tied := hr.tied, enough := hr.enough, stores := h.stores, time := hz, start := hgj.trans hja, low := bot
       down := fun w t T T' hT h => h.imp (fun ⟨h2, X, hX, h3⟩ => ⟨h2, X, hX, hT.trans h3⟩) fun ⟨h2, L, hL, h3⟩ => ⟨h2, L, hL, hT.trans h3⟩
-      held := fun i h1 h2 w t ht X hX h3 => S.rest_car (R i h1 h2).toTurn (fol i h2) (by omega) hX (locked_rest h3)
+      held := fun i h1 h2 w t ht X hX h3 => S.rest_car (R i h1 h2).toTurn (fol i h2) (by omega) hX (locked_rest (way := Way.walk rank) h3)
       one := fun i h1 h2 X D hX hD => (R i h1 h2).carried_one hX (Or.inl hD)
       all := fun _ _ hD => Or.inl hD
       high := fun i h1 h2 => ⟨N, hN.high, by
@@ -122,7 +122,7 @@ theorem Setting.finalizes (S : Setting k c g H committee rank r f justified K ho
         exact ⟨M, hl.trans e1, ⟨hM.blocks.1, hM.blocks.2.trans (h.stores u _ _ (by omega))⟩, hM.below, hM.climbs.2.trans ((h.climbs u (4 * i + d) (4 * i + 2) (by omega))), hM.pair⟩ }
 
 /-- **A sole leader's block extends all roots** until the next count. -/
-theorem Setting.root_leads (S : Setting k c g H committee rank r f justified K honest q) (hN : Setting.Renewal H k committee r f q a j N) {s : Nat} (has : a ≤ s)
+theorem Setting.root_leads (S : Setting k c g H committee rank r.domain r f justified K honest q) (hN : Setting.Renewal H k committee r f q a j N) {s : Nat} (has : a ≤ s)
     (good : (q.outcome (goldilocks k c committee rank (lim f K) r.domain q) r).GoodFrom g s) {p : V} {Q : Proposal V B} (hQ : (p, Q) ∈ r.leaders (s + 1)) (v : V) {t : Nat} (ht : t ≤ 4 * s + 6) : (K v t).root ≤ Q.parent :=
   have R := S.round hN has good
   walk_leads R hQ (R.root v t (by omega))
@@ -130,8 +130,8 @@ end
 
 theorem finalityGrows {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {k c : Nat} : FinalityGrows V B k c := by
   intro committee rank r f justified K honest q e g H a z P o hr some few grow hren
-  have S : Setting k c g H committee rank r f justified K honest q := ⟨hr, given_from hr (fun s => (Set.ncard_pos (Set.toFinite _)).2 (some s)) few, grow.few, hren.stayed, hren.old⟩
-  obtain ⟨j, N, hN⟩ := renewal_of hren.raised
+  have S : Setting k c g H committee rank r.domain r f justified K honest q := ⟨hr.ruled, given_from hr (fun s => (Set.ncard_pos (Set.toFinite _)).2 (some s)) few, grow.few, hren.stayed, hren.old⟩
+  obtain ⟨j, N, hN⟩ := renewal_of (k := k) (c := c) (committee := committee) (way := Way.walk rank) (Φ := fun v t => (K v t).limits f) (dom := r.domain) (q := q) (r := r) (f := f) (H := H) hren.raised
   exact S.finalizes hN grow
 
 end Consensus.Layers.Optimistic

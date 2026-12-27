@@ -141,8 +141,9 @@ every clean run:
 * what a ready node read before an outage, every ready node reads from 9 delays after it on.
 
 They are about transactions, and so they hold even if every payload is withheld. The other half of
-the certified statement is not claimed here: the healthy situation needs recovery, which no level of
-ePBS claims, and `AlwaysRun` is about the final ledger, transactions and keys. -/
+the certified statement is not claimed here: the healthy situation needs that the engine's run is
+renewed (`TodayEpbsQuick.Recovers`), and `AlwaysRun` is about the final ledger, transactions and
+keys. -/
 def EngineSleepyCorrect : Prop := Clean r →
   SleepyRun (epbsLeaders ep) (ourAdvert ep) r.2 (Sleepy (epbsLeaders ep) (ourAdvert ep) r.2)
     (Outage (epbsLeaders ep) (ourAdvert ep) r.2)

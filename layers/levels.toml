@@ -229,8 +229,8 @@ features = ["fast-locks", "give-up", "finality", "limits", "walk", "two-proposer
 name = "today-epbs-optimistic"
 above = ["today-epbs", "today-optimistic"]
 text = ["ConsensusLeanTest.Layers.Combined.TodayEpbsQuick"]
-obligations = []
-proof = ["ConsensusLeanTest.Layers.Check.EpbsQuick"]
+obligations = ["ConsensusLeanTest.Layers.Combined.TodayEpbsRecovery"]
+proof = ["ConsensusLeanTest.Layers.Check.EpbsQuick", "ConsensusLeanTest.Layers.Check.EpbsRecovery"]
 features = ["fast-locks", "give-up", "finality", "limits", "walk", "optimistic", "two-proposers", "epbs"]
 
 [[detail]]

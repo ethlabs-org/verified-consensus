@@ -70,7 +70,7 @@ theorem sure_start (hk : 2 ≤ k) (hc : 2 ≤ c) (hx : x.Valid) (h : r.Follows) 
     (few : ∀ s, 2 * (r.others s).ncard < (committee s).ncard) : Sure r k 0 0 := by
   obtain ⟨runs, -, -⟩ := quickNodesRun V B k c committee x r finals hk hc hx h ha hq
   have G := given runs few
-  have D : Rounds k c committee x.rank (TodayCalls.lim r) r.paper.domain (writes r) r.paper k 0 0 := rounds_start G (notes runs G)
+  have D : Rounds k c committee x.rank (TodayCalls.lim r) r.paper.domain (writes r) r.paper k 0 0 := rounds_start G (notes runs.ruled G)
   refine ⟨hx, h, ⟨hk, hc⟩, D, fun s hs v K hK hg _ C hC kn => ?_⟩
   have sl : Slot k c committee x.rank (TodayCalls.lim r) r.paper.domain (writes r) r.paper s := G.slot fun i h => hs.1 i (by omega) h
   have st : ∀ i ≤ s, (Oc r).Settled k 0 i := fun i hi => D.between ⟨fun j h1 h2 => hs.1 j h1 (by omega), le_rfl, Or.inl rfl⟩ hs (Nat.zero_le i) hi
@@ -152,7 +152,7 @@ theorem renewal_from {H a : Nat} (hf : r.Follows) (hk : 2 ≤ k) (hc : 2 ≤ c) 
     ∃ j N, Setting.Renewal H k committee r.paper x.record (writes r) a j N := by
   obtain ⟨v, t, ht, i, L, hL, hH⟩ := h
   rcases live_from hf hk hc hL with ⟨s, hs, M, hM, hle⟩ | ⟨w, hw, hle⟩
-  · obtain ⟨j, N, hN⟩ := renewal_of (rank := x.rank) (dom := r.paper.domain) (Φ := TodayCalls.lim r) (q := writes r) (r := r.paper) (f := x.record) (H := H) ⟨v, M.block, ⟨M, hM, rfl⟩, hH.trans_le (grows _ _ hle)⟩
+  · obtain ⟨j, N, hN⟩ := renewal_of (k := k) (c := c) (committee := committee) (way := Way.walk x.rank) (dom := r.paper.domain) (Φ := TodayCalls.lim r) (q := writes r) (r := r.paper) (f := x.record) (H := H) ⟨v, M.block, ⟨M, hM, rfl⟩, hH.trans_le (grows _ _ hle)⟩
     exact ⟨j, N, hN.mono (by omega)⟩
   · have h1 : Quickly (writes r) (t / 4) w.block := ⟨v, w, hw, le_rfl⟩
     exact ⟨t / 4, w.block, Setting.Renewal.mono ⟨hH.trans_le (grows _ _ hle), Or.inr h1, Or.inr ⟨rfl, h1⟩⟩ (by omega)⟩
@@ -161,9 +161,9 @@ theorem renewal_from {H a : Nat} (hf : r.Follows) (hk : 2 ≤ k) (hc : 2 ≤ c) 
 be gone by the next full delay, so this is not `Today.Renewed`. -/
 theorem renewed_paper {g H a : Nat} (hk : 2 ≤ k) (hc : 2 ≤ c) (hx : x.Valid) (h : r.Follows) (ha : Assumed r committee finals) (hq : 3 * r.honestᶜ.ncard < 2 * Nat.card V)
     (few : ∀ s ≥ g, 2 * (r.others s).ncard < (committee s).ncard) (hfew : 3 * {v | x.record.Offends v}.ncard < Nat.card V) (hren : NodesRenewed r g H a) :
-    Setting k c g H committee x.rank r.paper x.record x.justified r.knows r.honest (writes r) ∧ ∃ j N, Setting.Renewal H k committee r.paper x.record (writes r) a j N := by
+    Setting k c g H committee x.rank r.paper.domain r.paper x.record x.justified r.knows r.honest (writes r) ∧ ∃ j N, Setting.Renewal H k committee r.paper x.record (writes r) a j N := by
   obtain ⟨runs, -, -⟩ := quickNodesRun V B k c committee x r finals hk hc hx h ha hq
-  refine ⟨⟨runs, given_from runs (fun s => by have := ha.many s; omega) few, hfew, fun s hs v hv i h1 h2 => (hren.stayed s hs v (hv.resolve_right fun h => absurd h.1 (by decide)) i h1 h2).imp_right fun h => ⟨rfl, h⟩, fun v b hb => hren.old v b ?_⟩,
+  refine ⟨⟨runs.ruled, given_from runs (fun s => by have := ha.many s; omega) few, hfew, fun s hs v hv i h1 h2 => (hren.stayed s hs v (hv.resolve_right fun h => absurd h.1 (by decide)) i h1 h2).imp_right fun h => ⟨rfl, h⟩, fun v b hb => hren.old v b ?_⟩,
     renewal_from h hk hc runs.tied.grows hren.raised⟩
   change b ∈ (r.at v (4 * g + 2)).known.chains at hb
   rwa [at_id (by omega)] at hb
@@ -180,7 +180,7 @@ theorem sure_renewed {g H a : Nat} (hk : 2 ≤ k) (hc : 2 ≤ c) (hx : x.Valid) 
   refine ⟨⟨hx, h, ⟨hk, hc⟩, D, fun s hs v K hK hg all C hC kn => ?_⟩, hren.good a (hgj.trans hja) le_rfl⟩
   have good : ∀ i, g ≤ i → i ≤ s → (Oc r).good i := fun i h1 h2 => (Nat.le_total i a).elim (hren.good i h1) fun h => hs.1 i h h2
   have T := (D.round s hs).toTurn
-  have hF : Fol k c H committee x.rank r.paper x.record r.knows (writes r) s := S.fol _ fun i h1 h2 => good i h1 h2.le
+  have hF : Fol k c H committee x.rank r.paper.domain r.paper x.record r.knows (writes r) s := S.fol _ fun i h1 h2 => good i h1 h2.le
   have one : ∀ {C Y}, Knows' r s C → Knows' r s Y → OneChain C Y := fun h1 h2 => D.kn_one hs hs h1 h2
   have root : ∀ {C}, Knows' r s C → OneChain C K.root := fun h1 => one_down G.chain.tree (one h1 (D.root_kn hs le_rfl)) le_rfl hg.2
   have high : ∀ {C}, C ∈ K.chains → Knows' r s C → H < x.record.height C → (K.limits x.record).Fits C := fun hC kn hh => by
