@@ -164,7 +164,7 @@ theorem tick_event_saved (hv : (epbsSystem ep V).Valid r) {y : V} {k : Nat} {t :
   have h0 := (Family.cutTime_succ_mem hv hk).1
   have hf := fine_atCut hv y k h0 fun _ hi _ => evtTime_mono hv hi.le hk
   obtain ⟨x, ℓ, e0, p⟩ := event_path hv y he rfl
-  have hf' : Fine (sp := sp) (evtTime r k) (withInput N x).ac N.fg := hf.quiet ⟨_, x, rfl⟩
+  have hf' : Fine (sp := sp) (evtTime r k) (withInput N x).ac N.fg := hf.quiet ⟨_, x, rfl⟩ fun _ h => h
   have first : savedOf (Goldilocks.Node.acCall (r.2.ownKey y) (withInput N x) (evtTime r k) .tick).1 = S := by
     have h := tick_saved (sp := sp) (t := evtTime r k) (k := r.2.ownKey y) (eraseState (withInput N x).ac) (eraseFrame N.fg.toFrame)
     refine Eq.trans h ?_

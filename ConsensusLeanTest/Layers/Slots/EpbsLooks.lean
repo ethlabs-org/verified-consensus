@@ -114,43 +114,46 @@ theorem hasBy_top (h : Good t m) : m.hasBy ⊤ = m.has := by
     obtain ⟨P, ⟨w, hP⟩, hb, -⟩ := hp hX
     exact ⟨P, w, hP, of_lt_top _, hb⟩
 
+/-- **Which votes support something**, for today's node and the level. -/
+theorem supports [Ordered r] (hc : Clean r) (h : Good t m) {s : Nat} {y : HeadVote (Fintype.card V)} (hs : y.slot = s) {cut : ETime} :
+    m.ac.headStamp m.fg.toFrame y < cut ↔ target r s y.target ∈ m.hasBy cut ∧ m.root ≤ target r s y.target := by
+  have hF : m.fg.F ∈ m.fg.tree := (Goldilocks.Store.cache_invariants _ _ _ _ h.fine.reach).1
+  refine (AC.headStamp_lt_iff (n := Fintype.card V)).trans ?_
+  constructor
+  · rintro ⟨⟨B, hB, e, h1, h2⟩, ⟨C, u, hC, eC, hu⟩, hf⟩
+    have fit : Fitting r s y.target := ⟨B, h.honest hB.1, e, hs ▸ h1, fun e => h2 (e.trans hs.symm)⟩
+    rw [target_fits fit]
+    refine ⟨⟨C, u, hC, hu, eC, fun hp => ?_⟩, open_le.2 ?_⟩
+    · have hst : y.target.status = .full := by
+        rw [← status_payload y.target.status]
+        exact congrArg EpbsRules.status hp
+      obtain ⟨P, w, hP, hw, D, _, hD, eD, hb⟩ := hf hst
+      obtain rfl : C = D := h.fine.one (h.fine.blocks _ hC).1 (h.fine.blocks _ hD).1 (eC.trans eD.symm)
+      exact ⟨P, w, hP, hw, hb⟩
+    · have := (h.isStore.le_iff (sound hc) hF hB.1).2 hB.2
+      rwa [show (⟨B.root⟩ : Name r) = (spot r y.target).block from Slots.Name.ext e] at this
+  · rintro ⟨⟨A, u, hA, hu, e, hp⟩, hr⟩
+    have hAt := (h.fine.blocks _ hA).1
+    have fit : Fitting r s y.target := by
+      by_contra hn
+      obtain ⟨i, h', -⟩ := target_not hn
+      rw [h'] at e
+      exact never_ne (h.honest hAt) i e
+    rw [target_fits fit] at e hp hr
+    obtain ⟨B, hB, e1, h1, h2⟩ := fit
+    obtain rfl := (sound hc).coherent.1 hB (h.honest hAt) (e1.trans e.symm)
+    have hFB : m.fg.Anc m.fg.F B := (h.isStore.le_iff (sound hc) hF hAt).1 (by
+      rw [show (⟨B.root⟩ : Name r) = (spot r y.target).block from Slots.Name.ext e]; exact open_le.1 hr)
+    refine ⟨⟨B, ⟨hAt, hFB⟩, e, hs ▸ h1, fun e' => h2 (e'.trans hs)⟩, ⟨B, u, hA, e, hu⟩, fun hst => ?_⟩
+    obtain ⟨P, w, hP, hw, hb⟩ := hp (congrArg payload hst)
+    exact ⟨P, w, hP, hw, B, u, hA, e, hb⟩
+
 /-- **The votes of a node are those of the level**, with any cut. -/
 theorem sameVotes [Ordered r] (hc : Clean r) (h : Good t m) (s : Nat) (cut : ETime) (time : Nat) :
     EpbsRules.SameVotes Slots.Name.root r.2.key.symm m.fg.toFrame ⟨m.headsBy s cut, {x ∈ m.headsBy s cut | x.2 ∈ m.hasBy cut ∧ m.root ≤ x.2}, time⟩ (m.ac.headView m.fg.toFrame s cut) (target r s) := by
   have hF : m.fg.F ∈ m.fg.tree := (Goldilocks.Store.cache_invariants _ _ _ _ h.fine.reach).1
   have held : ∀ y, y ∈ (m.ac.headView m.fg.toFrame s cut).held ↔ ∃ u, (y, u) ∈ m.ac.heads ∧ y.slot = s ∧ ETime.of u < cut := fun y => AC.mem_read_held
-  -- which votes support something
-  have supp : ∀ y : HeadVote (Fintype.card V), y.slot = s → (m.ac.headStamp m.fg.toFrame y < cut ↔ target r s y.target ∈ m.hasBy cut ∧ m.root ≤ target r s y.target) := by
-    intro y hs
-    refine (AC.headStamp_lt_iff (n := Fintype.card V)).trans ?_
-    constructor
-    · rintro ⟨⟨B, hB, e, h1, h2⟩, ⟨C, u, hC, eC, hu⟩, hf⟩
-      have fit : Fitting r s y.target := ⟨B, h.honest hB.1, e, hs ▸ h1, fun e => h2 (e.trans hs.symm)⟩
-      rw [target_fits fit]
-      refine ⟨⟨C, u, hC, hu, eC, fun hp => ?_⟩, open_le.2 ?_⟩
-      · have hst : y.target.status = .full := by
-          rw [← status_payload y.target.status]
-          exact congrArg EpbsRules.status hp
-        obtain ⟨P, w, hP, hw, D, _, hD, eD, hb⟩ := hf hst
-        obtain rfl : C = D := h.fine.one (h.fine.blocks _ hC).1 (h.fine.blocks _ hD).1 (eC.trans eD.symm)
-        exact ⟨P, w, hP, hw, hb⟩
-      · have := (h.isStore.le_iff (sound hc) hF hB.1).2 hB.2
-        rwa [show (⟨B.root⟩ : Name r) = (spot r y.target).block from Slots.Name.ext e] at this
-    · rintro ⟨⟨A, u, hA, hu, e, hp⟩, hr⟩
-      have hAt := (h.fine.blocks _ hA).1
-      have fit : Fitting r s y.target := by
-        by_contra hn
-        obtain ⟨i, h', -⟩ := target_not hn
-        rw [h'] at e
-        exact never_ne (h.honest hAt) i e
-      rw [target_fits fit] at e hp hr
-      obtain ⟨B, hB, e1, h1, h2⟩ := fit
-      obtain rfl := (sound hc).coherent.1 hB (h.honest hAt) (e1.trans e.symm)
-      have hFB : m.fg.Anc m.fg.F B := (h.isStore.le_iff (sound hc) hF hAt).1 (by
-        rw [show (⟨B.root⟩ : Name r) = (spot r y.target).block from Slots.Name.ext e]; exact open_le.1 hr)
-      refine ⟨⟨B, ⟨hAt, hFB⟩, e, hs ▸ h1, fun e' => h2 (e'.trans hs)⟩, ⟨B, u, hA, e, hu⟩, fun hst => ?_⟩
-      obtain ⟨P, w, hP, hw, hb⟩ := hp (congrArg payload hst)
-      exact ⟨P, w, hP, hw, B, u, hA, e, hb⟩
+  have supp := fun y hs => h.supports hc (y := y) (s := s) hs (cut := cut)
   have sup : ∀ y, y ∈ (m.ac.headView m.fg.toFrame s cut).support ↔ y ∈ (m.ac.headView m.fg.toFrame s cut).held ∧ m.ac.headStamp m.fg.toFrame y < cut := fun y => AC.mem_read_support
   have all : ∀ x X, (x, X) ∈ m.headsBy s cut ↔ ∃ y ∈ (m.ac.headView m.fg.toFrame s cut).held, y.signer = r.2.key.symm x ∧ target r s y.target = X := by
     intro x X

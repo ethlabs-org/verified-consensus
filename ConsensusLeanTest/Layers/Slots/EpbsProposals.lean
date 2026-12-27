@@ -56,7 +56,7 @@ theorem proposal_reads (hv : (epbsSystem ep V).Valid r) {v : V} {i s : Nat} {t :
   have hout : P.outbox = [] := outbox_nil_atCut r hv v i
   have hts : t = (Family.params P).ts ((Family.params P).slot t) := by
     rw [show (Family.params P).slot t = s + 1 from ht ▸ slot_slotStart P s]; exact ht
-  have her : eraseState P.node.ac = P.node.ac := hfine.quiet (A' := P.node.ac) ⟨_, _, rfl⟩ |>.erased
+  have her : eraseState P.node.ac = P.node.ac := (hfine.quiet (A' := P.node.ac) ⟨_, _, rfl⟩ fun _ h => h).erased
   have hem : (epbsAC (Family.params P)).step P.key P.node.ac (Goldilocks.Node.frame P.node) t .tick = (P.node.ac, []) := by
     refine (AC.tick_slotStart _ _ _ hts : _ = (eraseState P.node.ac, [])).trans ?_
     rw [her]; rfl
@@ -135,7 +135,7 @@ theorem proposal_holds (hv : (epbsSystem ep V).Valid r) {v : V} {i s : Nat} (he 
   have hfine := fine_atCut hv v i (T := r.2.horizon) (show r.2.ExecutionValid from hv).toStructuralValid.horizon_nonneg fun k _ hk => (Family.cutTime_succ_mem hv hk).2
   obtain ⟨ht, ⟨cs, hact, -⟩, -⟩ := released_item_propose_read (Nat.succ_pos s) he ho hm
   obtain ⟨x, hx⟩ := proposal_reads hv (v := v) (i := i) (s := s) (t := 4 * r.1.ΔAC * (s + 1 : Nat)) rfl
-  have h' : Fine (sp := sp) r.2.horizon (withInput N x).ac N.fg := hfine.quiet ⟨_, x, rfl⟩
+  have h' : Fine (sp := sp) r.2.horizon (withInput N x).ac N.fg := hfine.quiet ⟨_, x, rfl⟩ fun _ h => h
   have key := sends_item (hn := card_pos v) (proposalRead ep r i v (4 * r.1.ΔAC * (s + 1 : Nat))) hx ht h'.erased hfine.frame (s + 1) it cs hact
   obtain ⟨h1, h2, h3, h4, h5⟩ := key
   have hw : (AC.walk sp (withInput N x).ac Φ (4 * r.1.ΔAC * (s + 1 : Nat)) true).2 = w.2 := walk_input (sp := sp) N.ac x Φ _

@@ -154,7 +154,7 @@ theorem event_adds (hv : (epbsSystem ep V).Valid r) (y : V) (k : Nat) :
     obtain rfl : evtTime r k = t := ht
     obtain ⟨x, ℓ, -, p⟩ := p
     have hP : ∀ u, u = evtTime r k → At r y k u := fun u e => ⟨_, he, hy, Nat.one_ne_zero, e.symm⟩
-    have hf' : Fine (sp := paramsOf r y) (evtTime r k) (withInput (Reads.atCut r y k).node x).ac (Reads.atCut r y k).node.fg := hf.quiet ⟨_, x, rfl⟩
+    have hf' : Fine (sp := paramsOf r y) (evtTime r k) (withInput (Reads.atCut r y k).node x).ac (Reads.atCut r y k).node.fg := hf.quiet ⟨_, x, rfl⟩ fun _ h => h
     have h1 := call_adds (ep := ep) (hn := card_pos y) (k := r.2.ownKey y) (t := evtTime r k) (N := withInput (Reads.atCut r y k).node x) hf'.plainState .tick nofun
     have h2 := p.adds h0 (fun h => h.1 rfl) (Fine.after (sp := paramsOf r y) hf' _ _ .tick nofun)
     exact ⟨(h1.1.trans h2.1).mono hP, fun _ => (h1.2.trans h2.2).mono hP⟩
@@ -241,7 +241,7 @@ theorem since_call (hv : (epbsSystem ep V).Valid r) {y : V} {T k j : Nat} (hk : 
     | tick w t =>
       obtain rfl : evtTime r k = t := ht
       obtain ⟨x, ℓ', e0, p⟩ := p
-      have hf' : Fine (sp := paramsOf r y) (evtTime r k) (withInput (Reads.atCut r y k).node x).ac (Reads.atCut r y k).node.fg := hf.quiet ⟨_, x, rfl⟩
+      have hf' : Fine (sp := paramsOf r y) (evtTime r k) (withInput (Reads.atCut r y k).node x).ac (Reads.atCut r y k).node.fg := hf.quiet ⟨_, x, rfl⟩ fun _ h => h
       rw [e0] at he
       rcases j with _ | j
       · obtain rfl := Option.some.inj he

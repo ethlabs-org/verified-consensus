@@ -45,7 +45,7 @@ theorem fine_atCut (hv : (epbsSystem ep V).Valid r) (y : V) (i : Nat) {T : Time}
       | tick w t =>
         obtain ⟨x, ℓ, -, p⟩ := p
         refine p.fine hpos (Fine.after (sp := clock ep (Model.pubOf r.1) (card_pos y)) (A := (withInput _ x).ac) ?_ _ _ .tick nofun)
-        exact h1.quiet ⟨_, x, rfl⟩
+        exact h1.quiet ⟨_, x, rfl⟩ fun _ h => h
       | deliver w o t => exact p.fine hpos h1
       | restart w t =>
         have h2 := Fine.after (sp := clock ep (Model.pubOf r.1) (card_pos y)) h1 (r.2.ownKey y) (Goldilocks.Node.frame (Reads.atCut r y i).node) .restart nofun
@@ -172,7 +172,7 @@ theorem call_entry (hv : (epbsSystem ep V).Valid r) {v : V} {k j : Nat} {e} {ℓ
   | tick w t =>
     obtain rfl : evtTime r k = t := ht
     obtain ⟨x, ℓ', e0, p⟩ := p
-    have h2 : Fine (sp := clock ep (Model.pubOf r.1) (card_pos v)) (evtTime r k) (withInput (Reads.atCut r v k).node x).ac (Reads.atCut r v k).node.fg := h1.quiet ⟨_, x, rfl⟩
+    have h2 : Fine (sp := clock ep (Model.pubOf r.1) (card_pos v)) (evtTime r k) (withInput (Reads.atCut r v k).node x).ac (Reads.atCut r v k).node.fg := h1.quiet ⟨_, x, rfl⟩ fun _ h => h
     rw [e0] at he ⊢
     rcases j with _ | j
     · obtain rfl := Option.some.inj he
