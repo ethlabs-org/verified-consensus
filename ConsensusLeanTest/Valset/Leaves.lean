@@ -53,8 +53,8 @@ private theorem tested_of_height {M : Mechanism} {P : Params} {a : List (FGBlock
   obtain rfl := List.singleton_inj.1 hb
   refine ⟨r, hr, Or.inr ?_⟩
   rcases hS with rfl | rfl
-  · exact Or.inl ((quorum_on (gp := P.fg) c _).1 hQ)
-  · exact Or.inr ((quorum_on (gp := P.fg) c _).1 hQ)
+  · exact Or.inl ((quorum_on (gp := P.fg) c _ _).1 hQ)
+  · exact Or.inr ((quorum_on (gp := P.fg) c _ _).1 hQ)
 
 /-- **Validators leave and the others keep finalizing**, at every host with the facts of
 `ExampleFacts`. -/
