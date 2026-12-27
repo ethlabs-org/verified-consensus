@@ -216,6 +216,8 @@ structure Votes {sp : Goldilocks.AC.ACParams} (k : Fin sp.n) (t : Time) (A : Sta
   head : Once (heads sp.n) k t A ℓ A'
   ptc : Once (samples sp.n) k t A ℓ A'
   own : ∀ m, CastIn ℓ m → MayCast k t A m
+  /-- It notes a vote only if it is up for long enough. -/
+  up : ∀ e ∈ ℓ, (e.acPost : State sp.n).voted ≠ (e.acPre : State sp.n).voted → AC.joined sp A t
 
 /-- Between restarts, the seats of a node and the time since when it is up stay. -/
 structure Both {sp : Goldilocks.AC.ACParams} (k : Fin sp.n) (t : Time) (A : State sp.n) (ℓ : List (LogEntry sp)) (A' : State sp.n) : Prop extends Votes k t A ℓ A' where
@@ -233,12 +235,17 @@ private theorem MayCast.congr {sp : Goldilocks.AC.ACParams} {k : Fin sp.n} {t : 
 namespace Both
 variable {sp : Goldilocks.AC.ACParams} {k : Fin sp.n} {t : Time} {A A' A'' : State sp.n} {ℓ ℓ' : List (LogEntry sp)}
 
-theorem quiet (h : (A'.voted, A'.sampledSlot, A'.mayHead, A'.mayPtc, A'.restartTime) = (A.voted, A.sampledSlot, A.mayHead, A.mayPtc, A.restartTime)) (hℓ : ∀ m, ¬ CastIn ℓ m) : Both k t A ℓ A' := by
+theorem quiet (h : (A'.voted, A'.sampledSlot, A'.mayHead, A'.mayPtc, A'.restartTime) = (A.voted, A.sampledSlot, A.mayHead, A.mayPtc, A.restartTime)) (hℓ : ∀ m, ¬ CastIn ℓ m)
+    (he : ∀ e ∈ ℓ, (e.acPost : State sp.n).voted = (e.acPre : State sp.n).voted) : Both k t A ℓ A' := by
   simp only [Prod.mk.injEq] at h
-  exact ⟨⟨.quiet h.1 hℓ, .quiet h.2.1 hℓ, fun m h => (hℓ m h).elim⟩, by simp only [h]⟩
+  exact ⟨⟨.quiet h.1 hℓ, .quiet h.2.1 hℓ, fun m h => (hℓ m h).elim, fun e h h' => (h' (he e h)).elim⟩, by simp only [h]⟩
 
 theorem append (h : Both k t A ℓ A') (h' : Both k t A' ℓ' A'') : Both k t A (ℓ ++ ℓ') A'' :=
-  ⟨⟨h.head.append h'.head, h.ptc.append h'.ptc, fun m hm => (castIn_append.1 hm).elim (h.own m) fun hm => (h'.own m hm).congr h.same⟩, h'.same.trans h.same⟩
+  ⟨⟨h.head.append h'.head, h.ptc.append h'.ptc, fun m hm => (castIn_append.1 hm).elim (h.own m) fun hm => (h'.own m hm).congr h.same, fun e he hn => (List.mem_append.1 he).elim (h.up e · hn) fun he => by
+    have := h'.up e he hn
+    have e3 : A'.restartTime = A.restartTime := congrArg (fun x => x.2.2) h.same
+    unfold AC.joined at this ⊢
+    rwa [e3] at this⟩, h'.same.trans h.same⟩
 
 private theorem taking_same (A : State sp.n) (t : Time) (c : (epbsAC sp).Call) : ((taking A t c).mayHead, (taking A t c).mayPtc, (taking A t c).restartTime) = (A.mayHead, A.mayPtc, A.restartTime) := by
   classical
@@ -267,7 +274,7 @@ theorem call (g) (N : Goldilocks.NodeState (epbsAC sp)) (c : (epbsAC sp).Call) (
     obtain ⟨e, he, rfl⟩ := key m hm
     obtain ⟨e', he', rfl⟩ := key m' hm'
     rw [short h.one he he']
-  refine ⟨⟨⟨h.voted, fun m hm hc => ?_, fun m m' _ _ => one m m'⟩, ⟨h.sampled, fun m hm hc => ?_, fun m m' _ _ => one m m'⟩, fun m hc => ?_⟩, ?_⟩
+  refine ⟨⟨⟨h.voted, fun m hm hc => ?_, fun m m' _ _ => one m m'⟩, ⟨h.sampled, fun m hm hc => ?_, fun m m' _ _ => one m m'⟩, fun m hc => ?_, fun e he hn => ?_⟩, ?_⟩
   · obtain ⟨v, rfl⟩ := hm
     obtain ⟨e, he, e1⟩ := key _ hc
     rcases h.casts e he with ⟨w, e2, hw⟩ | ⟨w, e2, hw⟩
@@ -284,6 +291,8 @@ theorem call (g) (N : Goldilocks.NodeState (epbsAC sp)) (c : (epbsAC sp).Call) (
       exact ⟨hw.signer, hw.slot, hw.slot ▸ hw.may, hw.slot ▸ hw.time, hw.joined⟩
     · obtain rfl := e1.symm.trans e2
       exact ⟨hw.signer, hw.slot, hw.slot ▸ hw.may, hw.slot ▸ hw.time, hw.joined⟩
+  · obtain rfl := List.mem_singleton.1 he
+    exact h.up hn
   · have o := step_votes k (A := N.ac) (Goldilocks.Node.frame N) t c hr
     rw [← taking_same N.ac t c, o.may.1, o.may.2, o.since]
 end Both
@@ -300,15 +309,15 @@ theorem Move.casts {may : (epbsAC (clock ep p hn)).Call → Prop} (hr : ¬ may .
   cases s with
   | quiet A hA =>
     obtain ⟨i, x, rfl⟩ := hA
-    exact .quiet rfl fun m h => Once.not_nil h
-  | record | attestation | refused => exact .quiet rfl (silent nofun)
+    exact .quiet rfl (fun m h => Once.not_nil h) fun _ h => (List.not_mem_nil h).elim
+  | record | attestation | refused => exact .quiet rfl (silent nofun) fun e he => by obtain rfl := List.mem_singleton.1 he; rfl
   | block g B fg hB hs hf =>
-    exact Both.append (ℓ := [_]) (A' := listed N.ac B) (.quiet rfl (silent nofun)) (.call (sp := clock ep p hn) g { N with ac := listed N.ac B, fg := fg } (.block B) nofun)
+    exact Both.append (ℓ := [_]) (A' := listed N.ac B) (.quiet rfl (silent nofun) fun e he => by obtain rfl := List.mem_singleton.1 he; rfl) (.call (sp := clock ep p hn) g { N with ac := listed N.ac B, fg := fg } (.block B) nofun)
   | call g c hb hc => exact .call (sp := clock ep p hn) g N c fun e => hr (e ▸ hc)
 
 theorem Path.casts {may : (epbsAC (clock ep p hn)).Call → Prop} (hr : ¬ may .restart) (s : Path may k t N ℓ N') : Both (sp := clock ep p hn) k t N.ac ℓ N'.ac := by
   induction s with
-  | refl => exact .quiet rfl fun m h => Once.not_nil h
+  | refl => exact .quiet rfl (fun m h => Once.not_nil h) fun _ h => (List.not_mem_nil h).elim
   | tail _ s ih => exact ih.append (s.casts hr)
 end
 
@@ -332,7 +341,7 @@ theorem event_casts (hv : (epbsSystem ep V).Valid r) (y : V) (k : Nat) :
       obtain rfl : evtTime r k = t := ht
       obtain ⟨x, ℓ, e, p⟩ := p
       rw [e]
-      have h1 : Both (sp := paramsOf r y) (r.2.ownKey y) (evtTime r k) (Reads.atCut r y k).node.ac [] (withInput (Reads.atCut r y k).node x).ac := .quiet rfl fun m h => Once.not_nil h
+      have h1 : Both (sp := paramsOf r y) (r.2.ownKey y) (evtTime r k) (Reads.atCut r y k).node.ac [] (withInput (Reads.atCut r y k).node x).ac := .quiet rfl (fun m h => Once.not_nil h) fun _ h => (List.not_mem_nil h).elim
       exact (h1.append (.call (sp := paramsOf r y) (.duty (.tick (evtTime r k))) (withInput (Reads.atCut r y k).node x) .tick nofun)).append (p.casts fun h => h.1 rfl) |>.toVotes
     | deliver w o t =>
       obtain rfl : evtTime r k = t := ht
@@ -347,10 +356,10 @@ theorem event_casts (hv : (epbsSystem ep V).Valid r) (y : V) (k : Nat) :
         cases ha; cases hx
       have hv : (Reads.atCut r y (k + 1)).node.ac.voted = (Reads.atCut r y k).node.ac.voted := (congrArg (fun M : NodeSt ep (Model.pubOf r.1) (card_pos y) => M.ac.voted) e').trans rfl
       have hs : (Reads.atCut r y (k + 1)).node.ac.sampledSlot = (Reads.atCut r y k).node.ac.sampledSlot := (congrArg (fun M : NodeSt ep (Model.pubOf r.1) (card_pos y) => M.ac.sampledSlot) e').trans rfl
-      exact ⟨.quiet hv hℓ, .quiet hs hℓ, fun m h => (hℓ m h).elim⟩
+      exact ⟨.quiet hv hℓ, .quiet hs hℓ, fun m h => (hℓ m h).elim, fun e he hn => (hn (by obtain rfl := List.mem_singleton.1 he; rfl)).elim⟩
   · have e := event_other (r := r) (y := y) (i := k) fun ev he h => hy ⟨ev, he, h⟩
     rw [e.1, e.2]
-    exact (Both.quiet rfl fun m h => Once.not_nil h).toVotes
+    exact (Both.quiet rfl (fun m h => Once.not_nil h) fun _ h => (List.not_mem_nil h).elim).toVotes
 
 private theorem noted_facts (hv : (epbsSystem ep V).Valid r) (y : V) (O : Office (paramsOf r y).n)
     (h : ∀ k, Once (sp := paramsOf r y) O (r.2.ownKey y) (evtTime r k) (Reads.atCut r y k).node.ac (eventLog r y k) (Reads.atCut r y (k + 1)).node.ac)

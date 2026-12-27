@@ -2,9 +2,11 @@ module
 public import ConsensusLeanTest.Layers.Slots.EpbsLooks
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.NetDeliver
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.RestartSince
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
-import ConsensusLeanTest.Layers.Slots.EpbsBallots
+public import ConsensusLeanTest.Layers.Slots.EpbsBallots
 import Mathlib.Tactic.Ring
 
 public section
@@ -212,8 +214,114 @@ end Good
 
 /-! ## In a run -/
 
-/-- **The moment at which a node votes** in slot `s + 1`, or would vote: it is in order, and the node has kept all since the freeze. -/
-theorem vote_moment (hc : Clean r) (c W η : Time) [Ordered r] {v : V} {s : Nat} (hv : v ∈ (epbsToday r c W η).up s 5) :
+/-- At a time the level reads a node in the call in which it votes early, if it does, and else before its tick. -/
+theorem at_cases (v : V) (T : Nat) : (T % 4 = 1 ∧ votingEarly r v (T / 4) (EpbsRun.at r v T)) ∨ (¬ (T % 4 = 1 ∧ ∃ m, votingEarly r v (T / 4) m) ∧ EpbsRun.at r v T = atTick r v T) := by
+  classical
+  by_cases h : T % 4 = 1 ∧ ∃ m, votingEarly r v (T / 4) m
+  · have e : EpbsRun.at r v T = h.2.choose := dite_eq_left h
+    exact .inl ⟨h.1, e ▸ h.2.choose_spec⟩
+  · exact .inr ⟨h, dite_eq_right h⟩
+
+omit [Nonempty V] in
+/-- A call is one of an event of its node, which is honest and up then. -/
+theorem call_event (hv : (epbsSystem ep V).Valid r) {v : V} {k j : Nat} {e} (he : (eventLog r v k)[j]? = some e) :
+    ∃ ev, r.2.events[k]? = some ev ∧ ev.node = v ∧ ev.time = evtTime r k ∧ 0 ≤ evtTime r k ∧ r.2.point.HonestAt v (evtTime r k) := by
+  by_cases hy : ∃ ev, r.2.events[k]? = some ev ∧ ev.node = v
+  · obtain ⟨ev, hev, hy⟩ := hy
+    have ht := evtTime_of_getElem hev
+    refine ⟨ev, hev, hy, ht.symm, (Family.cutTime_succ_mem hv (List.getElem?_eq_some_iff.1 hev).1).1, ?_⟩
+    rw [ht, ← hy]
+    exact (show r.2.ExecutionValid from hv).honest_only ev (List.mem_of_getElem? hev)
+  · rw [(event_other (r := r) (y := v) (i := k) fun ev he h => hy ⟨ev, he, h⟩).1] at he
+    cases he
+
+omit [Nonempty V] in
+/-- **Who may vote is up since the start of the slot before.** -/
+theorem joined_awake (hv : (epbsSystem ep V).Valid r) {v : V} {k : Nat} (hs : r.2.SendsAt v k (evtTime r k)) (hj : AC.joined (paramsOf r v) (Reads.atCut r v k).node.ac (evtTime r k)) :
+    ∀ u, EpbsRun.time r (4 * ((paramsOf r v).slot (evtTime r k) - 1)) ≤ u → u ≤ evtTime r k → r.1.awake v u = true := by
+  have hΔ := r.1.ΔAC_pos
+  have h0 : 0 ≤ EpbsRun.time r (4 * ((paramsOf r v).slot (evtTime r k) - 1)) := mul_nonneg (Int.natCast_nonneg _) hΔ.le
+  refine (awake_since_of_sends hv hs h0 fun i hi u hu => ?_).2
+  have h := WithBot.coe_le_coe.1 ((le_restartTime_atCut hv v k i hi u hu).trans hj)
+  refine h.trans ?_
+  change 4 * r.1.ΔAC * (((paramsOf r v).slot (evtTime r k) : Int) - 1) ≤ ((4 * ((paramsOf r v).slot (evtTime r k) - 1) : Nat) : Int) * r.1.ΔAC
+  have : ((paramsOf r v).slot (evtTime r k) : Int) - 1 ≤ (((paramsOf r v).slot (evtTime r k) - 1 : Nat) : Int) := by omega
+  push_cast at this ⊢
+  nlinarith
+
+/-- **An early vote**, and the call in which the node casts it. -/
+structure Early (r : (epbsSystem ep V).Run) (v : V) (s : Nat) (m : Moment r) (k j : Nat) (e : LogEntry (params r)) (ℓ) : Prop where
+  entry : (eventLog r v k)[j]? = some e
+  call : e.cut = .ac ℓ
+  move : ℓ.call ≠ .restart
+  is : m = { before r v k j with ac := taking e.acPre (evtTime r k) ℓ.call }
+  sends : r.2.SendsAt v k (evtTime r k)
+  slot : (params r).slot (evtTime r k) = s
+  start : EpbsRun.time r (4 * s) ≤ evtTime r k
+  before : evtTime r k < EpbsRun.time r (4 * s + 1)
+  cut : cut r (4 * s) ≤ k
+  honest : r.2.point.HonestAt v (evtTime r k)
+  awake : ∀ u, EpbsRun.time r (4 * (s - 1)) ≤ u → u ≤ evtTime r k → r.1.awake v u = true
+
+theorem early_of (hv : (epbsSystem ep V).Valid r) {v : V} {s : Nat} {m : Moment r} (h : votingEarly r v s m) : ∃ k j e ℓ, Early r v s m k j e ℓ := by
+  obtain ⟨k, j, e, ℓ, hj, hl, hlt, h1, h2, em⟩ := h
+  obtain ⟨ev, hev, hn, ht, h0, hh⟩ := call_event hv hj
+  obtain ⟨g, M, e1, -⟩ := call_entry hv hj hl
+  have hpost : (e.acPost : State _) = ((epbsAC (paramsOf r v)).step (r.2.ownKey v) M.ac (Goldilocks.Node.frame M) (evtTime r k) ℓ.call).1 := congrArg LogEntry.acPost e1
+  have hpre : (e.acPre : State _) = M.ac := congrArg LogEntry.acPre e1
+  have hslot : (params r).slot (evtTime r k) = s := by
+    have h := (step_casts (sp := paramsOf r v) (r.2.ownKey v) M.ac (Goldilocks.Node.frame M) (evtTime r k) ℓ.call).voted
+    rw [← hpost, ← hpre, h2] at h
+    exact_mod_cast (h.resolve_left (Ne.symm h1)).symm
+  have hr : ℓ.call ≠ .restart := by
+    intro hr
+    rw [hr] at hpost
+    exact h1 (h2 ▸ (congrArg State.voted hpre).trans (congrArg State.voted hpost).symm)
+  have hs : r.2.SendsAt v k (evtTime r k) := by
+    cases ev with
+    | tick w t => obtain rfl : w = v := hn; exact .inl (ht ▸ hev)
+    | deliver w o t => obtain rfl : w = v := hn; exact .inr ⟨o, ht ▸ hev⟩
+    | restart w t =>
+      obtain rfl : w = v := hn
+      have p := (event_path hv w hev rfl).1
+      rw [p] at hj
+      obtain rfl := List.mem_singleton.1 (List.mem_of_getElem? hj)
+      cases hl
+      exact (hr rfl).elim
+  have hts : EpbsRun.time r (4 * s) ≤ evtTime r k := by
+    have h := (ProtocolBlocks.ts_le_iff_le_slot (sp := params r) h0 (s : Int)).2 (by rw [hslot])
+    refine le_of_eq_of_le ?_ h
+    change ((4 * s : Nat) : Int) * r.1.ΔAC = 4 * r.1.ΔAC * (s : Int)
+    push_cast; ring
+  refine ⟨k, j, e, ℓ, hj, hl, hr, em, hs, hslot, hts, hlt, not_lt.1 fun h => ?_, hh, ?_⟩
+  · have h := (lt_cut hv hev).1 h
+    rw [ht] at h
+    rcases h with h | ⟨-, h⟩
+    · exact absurd hts (not_le.2 h)
+    · rcases hs with hs | ⟨o, hs⟩ <;> (rw [hs] at hev; cases hev; cases h)
+  · have hj := (event_casts hv v k).up e (List.mem_of_getElem? hj) (by rw [h2]; exact Ne.symm h1)
+    have := joined_awake hv hs hj
+    change ∀ u, EpbsRun.time r (4 * ((params r).slot (evtTime r k) - 1)) ≤ u → _ at this
+    rwa [hslot] at this
+
+omit [Nonempty V] in
+theorem time_mono {T T' : Nat} (h : T ≤ T') : time r T ≤ time r T' := mul_le_mul_of_nonneg_right (by exact_mod_cast h) r.1.ΔAC_pos.le
+
+/-- **Who is awake for long was awake for less.** Who votes early was awake since the start of the slot before. -/
+theorem up_mono [Ordered r] (c W η : Time) (hv : (epbsSystem ep V).Valid r) (s : Nat) {d d' : Nat} (h : d ≤ d') : (run r c W η).up s d' ⊆ (run r c W η).up s d := by
+  intro v hu
+  by_cases hd : d = d'
+  · exact hd ▸ hu
+  have hle : time r (4 * s + d) ≤ time r (4 * s + d') := time_mono (by omega)
+  rcases hu with ⟨⟨h1, h2⟩, h3⟩ | ⟨rfl, m, hm⟩
+  · exact .inl ⟨⟨fun hf => h1 (r.2.point.faultyAt_mono hle hf), fun u a b => h2 u a (b.trans hle)⟩, hle.trans h3⟩
+  · obtain ⟨k, j, e, ℓ, E⟩ := early_of hv hm
+    obtain ⟨ev, hev, -⟩ := call_event hv E.entry
+    have hk : time r (4 * s + d) ≤ evtTime r k := (time_mono (by omega)).trans E.start
+    exact .inl ⟨⟨fun hf => E.honest (r.2.point.faultyAt_mono hk hf), fun u a b => E.awake u a (b.trans hk)⟩, hk.trans (Family.cutTime_succ_mem hv (List.getElem?_eq_some_iff.1 hev).1).2⟩
+
+/-- **The moment at which a node votes** in slot `s + 1`, or would vote: it is in order, and the node has kept all since the freeze. A node that votes early may fall asleep right after. -/
+theorem vote_moment (hc : Clean r) (c W η : Time) [Ordered r] {v : V} {s : Nat} (hv : v ∈ (run r c W η).up s 5) :
     ∃ t, Good t (EpbsRun.at r v (4 * s + 5)) ∧ (params r).slot t = s + 1 ∧ t ≤ EpbsRun.time r (4 * s + 5) ∧
       Stores (n := Fintype.card V) (EpbsRun.time r (4 * s + 3) ≤ ·) (atTick r v (4 * s + 3)).ac (EpbsRun.at r v (4 * s + 5)).ac ∧ Pools (n := Fintype.card V) (EpbsRun.time r (4 * s + 3) ≤ ·) (atTick r v (4 * s + 3)).ac (EpbsRun.at r v (4 * s + 5)).ac := by
   have hx := hc.exec
@@ -224,43 +332,17 @@ theorem vote_moment (hc : Clean r) (c W η : Time) [Ordered r] {v : V} {s : Nat}
   have ets : (params r).ts ((s + 1 : Nat) : Int) = EpbsRun.time r (4 * s + 4) := by
     change 4 * r.1.ΔAC * ((s + 1 : Nat) : Int) = ((4 * s + 4 : Nat) : Int) * r.1.ΔAC
     push_cast; ring
-  obtain ⟨hh, haw⟩ : r.2.point.HonestAt v (EpbsRun.time r (4 * s + 5)) ∧ ∀ u, EpbsRun.time r (4 * s) ≤ u → u ≤ EpbsRun.time r (4 * s + 5) → r.1.awake v u = true := hv
-  by_cases he : ∃ m, votingEarly r v (s + 1) m
+  rcases at_cases (r := r) v (4 * s + 5) with ⟨-, he⟩ | ⟨hn, hat⟩
   · -- it votes early, in a call
-    have hat : votingEarly r v (s + 1) (EpbsRun.at r v (4 * s + 5)) := by
-      have h : (4 * s + 5) % 4 = 1 ∧ ∃ m, votingEarly r v ((4 * s + 5) / 4) m := ⟨by omega, by rwa [show (4 * s + 5) / 4 = s + 1 by omega]⟩
-      have e : EpbsRun.at r v (4 * s + 5) = h.2.choose := dite_eq_left h
-      have := h.2.choose_spec
-      rw [← e] at this
-      rwa [show (4 * s + 5) / 4 = s + 1 by omega] at this
-    obtain ⟨k, j, e, ℓ, hj, hl, hlt, h1, h2, em⟩ := hat
-    have hlt : evtTime r k < EpbsRun.time r (4 * s + 5) := by rwa [show 4 * (s + 1) + 1 = 4 * s + 5 by ring] at hlt
-    have hev : r.2.point.HonestAt v (evtTime r k) := fun hf => hh (r.2.point.faultyAt_mono hlt.le hf)
-    obtain ⟨hg, -, hpost, -⟩ := good_call hc hj hl hev
-    have hk : k < r.2.events.length := by
-      by_contra hk
-      rw [(event_other (r := r) (y := v) (i := k) fun ev he => absurd (List.getElem?_eq_some_iff.1 he).1 hk).1] at hj
-      cases hj
-    have h0 : 0 ≤ evtTime r k := (Family.cutTime_succ_mem hx hk).1
-    have hslot : (params r).slot (evtTime r k) = s + 1 := by
-      have h := (step_casts (sp := params r) (r.2.ownKey v) e.acPre ℓ.frame (evtTime r k) ℓ.call).voted
-      rw [← hpost, h2] at h
-      exact_mod_cast (h.resolve_left (Ne.symm h1)).symm
-    have hr : ℓ.call ≠ .restart := by
-      intro hr
-      rw [hr] at hpost
-      exact h1 (h2 ▸ (congrArg State.voted hpost).symm)
-    have hts : EpbsRun.time r (4 * s + 4) ≤ evtTime r k := ets ▸ (ProtocolBlocks.ts_le_iff_le_slot (sp := params r) h0 _).2 (by rw [hslot])
-    have hcut : cut r (4 * s + 3) ≤ k := not_lt.1 fun h => by
-      have he := List.getElem?_eq_getElem hk
-      have h := (lt_cut hx he).1 h
-      rw [← evtTime_of_getElem he] at h
-      rcases h with h | h <;> linarith [h]
-    obtain ⟨q1, q2⟩ := since_call hx hcut hj hl hr
-    rw [em]
-    exact ⟨_, hg, hslot, hlt.le, q1, q2 fun u a b => haw u (by linarith) (by linarith)⟩
+    obtain ⟨k, j, e, ℓ, E⟩ := early_of hx (s := s + 1) (by rwa [show (4 * s + 5) / 4 = s + 1 by omega] at he)
+    have hcut : cut r (4 * s + 3) ≤ k := (cut_le (by rw [show 4 * (s + 1) = 4 * s + 4 by ring]; linarith)).trans E.cut
+    have hlt : evtTime r k ≤ EpbsRun.time r (4 * s + 5) := E.before.le
+    obtain ⟨q1, q2⟩ := since_call hx hcut E.entry E.call E.move
+    rw [E.is]
+    exact ⟨_, (good_call hc E.entry E.call E.honest).1, E.slot, hlt, q1, q2 fun u a b => E.awake u ((time_mono (by omega)).trans a) b⟩
   · -- it votes after its tick
-    have hat : EpbsRun.at r v (4 * s + 5) = atTick r v (4 * s + 5) := dite_eq_right fun h => he (by have := h.2; rwa [show (4 * s + 5) / 4 = s + 1 by omega] at this)
+    obtain ⟨hh, haw⟩ : r.2.point.HonestAt v (EpbsRun.time r (4 * s + 5)) ∧ ∀ u, EpbsRun.time r (4 * s) ≤ u → u ≤ EpbsRun.time r (4 * s + 5) → r.1.awake v u = true :=
+      (hv.resolve_right fun ⟨_, hm⟩ => hn ⟨by omega, by rwa [show (4 * s + 5) / 4 = s + 1 by omega]⟩).1
     rw [hat]
     have hs := since_cut hx v (T := 4 * s + 3) (cut_le (show EpbsRun.time r (4 * s + 3) ≤ EpbsRun.time r (4 * s + 5) by linarith))
     refine ⟨_, good_atTick hx hh, ProtocolBlocks.slot_of_mem (params r) (s + 1) (by rw [ets]; linarith) (by
@@ -271,7 +353,7 @@ theorem vote_moment (hc : Clean r) (c W η : Time) [Ordered r] {v : V} {s : Nat}
     exact ((lt_cut hx he).1 hk).elim le_of_lt fun h => h.1.le
 
 /-- **The votes that a node uses when it votes** in slot `s + 1` are those of the level. `b` says what nodes do with proposals: they take votes from the only one. -/
-theorem vote_votes (hc : Clean r) (c W η : Time) [Ordered r] {v : V} {s : Nat} (hv : v ∈ (epbsToday r c W η).up s 5) {b : Chain.Ballot V (Spot r)}
+theorem vote_votes (hc : Clean r) (c W η : Time) [Ordered r] {v : V} {s : Nat} (hv : v ∈ (run r c W η).up s 5) {b : Chain.Ballot V (Spot r)}
     (hb : ∀ S, b.takes (s + 1) v S = {Q | S = {Q} ∧ (mail r).lone v (4 * (s + 1) + 1)}) : ∃ t, (params r).slot t = s + 1 ∧
       let m := EpbsRun.at r v (4 * s + 5)
       Good t m ∧ t ≤ EpbsRun.time r (4 * s + 5) ∧ EpbsRules.SameVotes Slots.Name.root r.2.key.symm m.fg.toFrame ((run r c W η).view b v s) (AC.views (params r) m.ac m.fg.toFrame t false) (target r s) := by
@@ -279,7 +361,7 @@ theorem vote_votes (hc : Clean r) (c W η : Time) [Ordered r] {v : V} {s : Nat} 
   refine ⟨t, hs, hg, ht, ?_⟩
   have hΔ : (0 : Int) < r.1.ΔAC := r.1.ΔAC_pos
   have hx := hc.exec
-  have hy : r.2.point.HonestAt v (EpbsRun.time r (4 * s + 3)) := fun hf => hv.1 (r.2.point.faultyAt_mono (mul_le_mul_of_nonneg_right (by push_cast; linarith) hΔ.le) hf)
+  have hy : r.2.point.HonestAt v (EpbsRun.time r (4 * s + 3)) := ((up_mono c W η hx s (by omega : 3 ≤ 5) hv).resolve_right fun h => absurd h.1 (by omega)).1.1
   have t6 : t < EpbsRun.time r (4 * s + 6) := ht.trans_lt (mul_lt_mul_of_pos_right (by push_cast; linarith) hΔ)
   have e3 : freeze (params r) (s + 1) = EpbsRun.time r (4 * s + 3) := by
     unfold freeze EpbsRun.time
