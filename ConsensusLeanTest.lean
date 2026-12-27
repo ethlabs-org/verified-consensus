@@ -383,6 +383,7 @@ public import ConsensusLeanTest.Layers.Simplex.Level
 public import ConsensusLeanTest.Layers.Simplex.Proof
 public import ConsensusLeanTest.Layers.Slots.EpbsBallots
 public import ConsensusLeanTest.Layers.Slots.EpbsCasts
+public import ConsensusLeanTest.Layers.Slots.EpbsCheck
 public import ConsensusLeanTest.Layers.Slots.EpbsFine
 public import ConsensusLeanTest.Layers.Slots.EpbsGrow
 public import ConsensusLeanTest.Layers.Slots.EpbsHeads
