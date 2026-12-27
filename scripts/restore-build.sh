@@ -7,9 +7,11 @@
 # runs are restored. The archive is unpacked next to .lake/build and swapped in by a rename only when complete, so
 # an interrupted download or unpack leaves the previous build (or none), never a half-restored one.
 #
-# Needs `gh` authenticated for the code repository (scripts/repos.toml; the Actions API needs a token even for a
-# public repository) and zstd. Missing tools fail clearly; callers may explicitly make restoration optional.
-# Without authentication or a matching artifact (docs-only pushes upload none), it exits 0 without restoring.
+# Needs `gh` with access to the code repository (scripts/repos.toml; the Actions API needs a token even for a public
+# repository) and zstd. Without a `gh` login it uses the credential that Git has for a github.com origin, as in an orb
+# during setup: only this script's `gh` calls get that token, and it is neither stored nor printed. Missing tools fail
+# clearly; callers may explicitly make restoration optional. Without any access or a matching artifact (docs-only
+# pushes upload none), it exits 0 without restoring.
 #
 # Usage: scripts/restore-build.sh [--force]   (--force: restore even when .lake/build is already up to date)
 set -euo pipefail
@@ -21,7 +23,16 @@ force=0
 
 command -v gh >/dev/null || { echo "restore-build: required tool gh not installed" >&2; exit 1; }
 command -v zstd >/dev/null || { echo "restore-build: required tool zstd not installed" >&2; exit 1; }
-gh auth status >/dev/null 2>&1 || skip "gh is not authenticated"
+if ! gh auth status >/dev/null 2>&1; then
+  origin="$(git remote get-url origin 2>/dev/null)" || origin=""
+  token=""
+  if [[ "$origin" == https://github.com/* ]]; then  # a credential for another host must not reach GitHub
+    token="$(printf 'url=%s\n\n' "$origin" | GIT_TERMINAL_PROMPT=0 GIT_ASKPASS=false timeout 20 git credential fill 2>/dev/null |
+      sed -n 's/^password=//p')" || token=""
+  fi
+  [[ -n "$token" ]] || skip "gh is not authenticated, and Git has no credential for github.com"
+  gh() { GH_TOKEN="$token" command gh "$@"; }
+fi
 repo="$(python3 -I -c 'import tomllib; print(tomllib.load(open("scripts/repos.toml", "rb"))["code"])')"
 head="$(git rev-parse HEAD)"
 
