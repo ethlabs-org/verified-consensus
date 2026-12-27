@@ -386,6 +386,7 @@ public import ConsensusLeanTest.Layers.Slots.EpbsGrow
 public import ConsensusLeanTest.Layers.Slots.EpbsHeads
 public import ConsensusLeanTest.Layers.Slots.EpbsLocks
 public import ConsensusLeanTest.Layers.Slots.EpbsMoment
+public import ConsensusLeanTest.Layers.Slots.EpbsMoments
 public import ConsensusLeanTest.Layers.Slots.EpbsPath
 public import ConsensusLeanTest.Layers.Slots.EpbsPayload
 public import ConsensusLeanTest.Layers.Slots.EpbsResults

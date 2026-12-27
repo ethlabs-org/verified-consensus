@@ -36,6 +36,8 @@ structure Fine {sp : Goldilocks.AC.ACParams} (T : Time) (A : State sp.n) (st : G
   envelopes : ∀ x ∈ A.envelopes, x.2 ≤ T ∧ x.1.root ≠ sp.genesisRoot ∧ ∃ u ≤ x.2, ((⟨x.1.slot, x.1.root, x.1.payload⟩ : SampleObs), u) ∈ A.observations
   /-- A block on a payload comes after this payload. -/
   ready : ∀ B ∈ st.tree, ∀ C ∈ st.tree, ChildBinds B C .full → ReadyPayload B A.holds A.sampled id
+  /-- A block says if it is on the payload of its parent. -/
+  pays : ∀ B ∈ st.tree, ∀ C ∈ st.tree, C.parent = some B.root → C.acPayload.parentPayload = none ∨ C.acPayload.parentPayload = some B.acPayload.bid.digest
   listed : ∀ B ∈ st.tree, B.root ≠ sp.genesisRoot → A.declarations B.root = declOf B
   heads : ∀ x ∈ A.heads, x.2 ≤ T ∧ x.1.slot ≤ sp.slot x.2
   ptc : ∀ x ∈ A.ptc, x.2 ≤ T ∧ x.1.slot ≤ sp.slot x.2
@@ -72,6 +74,7 @@ theorem votes {k : Fin sp.n} (h : Fine t A st) (hv : OwnVotes sp k t A A') : Fin
   observations := by rw [hv.observations]; exact h.observations
   envelopes := by rw [hv.envelopes, hv.observations]; exact h.envelopes
   ready := by unfold State.holds State.sampled; rw [hv.envelopes, hv.observations]; exact h.ready
+  pays := h.pays
   listed := by rw [hv.declarations]; exact h.listed
   heads x hx := (hv.heads.2 x hx).elim (h.heads x) fun ⟨a, _, b⟩ => ⟨a.le, by rw [a, b]⟩
   ptc x hx := (hv.ptc.2 x hx).elim (h.ptc x) fun ⟨a, _, b⟩ => ⟨a.le, by rw [a, b]⟩
@@ -107,11 +110,13 @@ theorem attestation (h : Fine t A st) (a : Goldilocks.FG.Att sp.n) : Fine t A (s
     noted := by rw [ht]; exact h.noted
     blocks := by rw [ht]; exact h.blocks
     ready := by rw [ht]; exact h.ready
+    pays := by rw [ht]; exact h.pays
     listed := by rw [ht]; exact h.listed }
 
 /-- **A new block keeps it.** -/
 theorem block (h : Fine t A st) (h0 : 0 ≤ t) {B : Beacon sp.n} (hf : st.onBlock B = some st') (hs : B.slot ≤ sp.slot t) (he : eraseBlock B = B)
-    (hp : ∃ ρ P, B.parent = some ρ ∧ st.blocks ρ = some P ∧ (B.acPayload.parentPayload = some P.acPayload.bid.digest → ReadyPayload P A.holds A.sampled id)) :
+    (hp : ∃ ρ P, B.parent = some ρ ∧ st.blocks ρ = some P ∧ (B.acPayload.parentPayload = none ∨ B.acPayload.parentPayload = some P.acPayload.bid.digest) ∧
+      (B.acPayload.parentPayload = some P.acPayload.bid.digest → ReadyPayload P A.holds A.sampled id)) :
     Fine t { A with declarations := Function.update A.declarations B.root (declOf B), blocks := (B, t) :: A.blocks } st' := by
   obtain ⟨hn, hb⟩ := store_onBlock_blocks hf
   have mem : ∀ C, C ∈ st'.tree ↔ C = B ∨ C ∈ st.tree := by
@@ -127,7 +132,7 @@ theorem block (h : Fine t A st) (h0 : 0 ≤ t) {B : Beacon sp.n} (hf : st.onBloc
     have : st.blocks C.root = some C := hC
     rw [e, hn] at this
     cases this
-  obtain ⟨ρ, P, hρ, hP, hr⟩ := hp
+  obtain ⟨ρ, P, hρ, hP, hq, hr⟩ := hp
   have hPt : P ∈ st.tree := by
     change st.blocks P.root = some P
     rw [h.keyed hP]; exact hP
@@ -156,6 +161,17 @@ theorem block (h : Fine t A st) (h0 : 0 ≤ t) {B : Beacon sp.n} (hf : st.onBloc
       · obtain ⟨Q, hQ, e⟩ := h.closed D hD _ hcd.1
         have : C ∈ st.tree := ((mem C).1 hC).resolve_left fun e' => new Q hQ (e' ▸ e)
         exact h.ready C this D hD hcd
+    pays := fun C hC D hD hcd => by
+      rcases (mem D).1 hD with rfl | hD
+      · have hC' : C ∈ st.tree := ((mem C).1 hC).resolve_left fun e => by
+          subst e
+          exact new P hPt (by rw [h.keyed hP]; exact Option.some.inj (hρ.symm.trans hcd))
+        have e : C = P := h.one hC' hPt (by rw [h.keyed hP]; exact Option.some.inj (hcd.symm.trans hρ))
+        subst e
+        exact hq
+      · obtain ⟨Q, hQ, e⟩ := h.closed D hD _ hcd
+        have : C ∈ st.tree := ((mem C).1 hC).resolve_left fun e' => new Q hQ (e' ▸ e)
+        exact h.pays C this D hD hcd
     listed := fun C hC hg => by
       rcases (mem C).1 hC with rfl | hC
       · exact Function.update_self ..
@@ -192,6 +208,7 @@ theorem start : Fine (sp := sp) 0 (epbsAC sp).initial (Goldilocks.Store.init (ep
     observations := nofun
     envelopes := nofun
     ready := fun B hB C hC h => by rw [(mem B).1 hB, (mem C).1 hC] at h; exact absurd h.2.1 (lt_irrefl _)
+    pays := fun B hB C hC h => by rw [(mem C).1 hC] at h; cases h
     listed := fun B hB h => absurd (by rw [(mem B).1 hB]; rfl) h
     heads := nofun
     ptc := nofun }
@@ -243,14 +260,16 @@ theorem Fine.after (h : Fine t A st) (k : Fin sp.n) (Φ) (c : (epbsAC sp).Call) 
 
 /-- With a block. -/
 theorem Fine.takes_block (h : Fine t A st) (h0 : 0 ≤ t) {B : Beacon sp.n} (hf : st.onBlock B = some st') (hs : B.slot ≤ sp.slot t) (he : eraseBlock B = B)
-    (hp : ∃ ρ P, B.parent = some ρ ∧ st.blocks ρ = some P ∧ (B.acPayload.parentPayload = some P.acPayload.bid.digest → ReadyPayload P A.holds A.sampled id)) :
+    (hp : ∃ ρ P, B.parent = some ρ ∧ st.blocks ρ = some P ∧ (B.acPayload.parentPayload = none ∨ B.acPayload.parentPayload = some P.acPayload.bid.digest) ∧
+      (B.acPayload.parentPayload = some P.acPayload.bid.digest → ReadyPayload P A.holds A.sampled id)) :
     Fine t (taking (sp := sp) (EpbsRun.listed A B) t (.block B)) st' := by
   unfold EpbsRun.listed
   rw [taking_block h (store_onBlock_blocks hf).1 he]
   exact h.block h0 hf hs he hp
 
 theorem Fine.after_block (h : Fine t A st) (h0 : 0 ≤ t) {B : Beacon sp.n} (hf : st.onBlock B = some st') (hs : B.slot ≤ sp.slot t) (he : eraseBlock B = B)
-    (hp : ∃ ρ P, B.parent = some ρ ∧ st.blocks ρ = some P ∧ (B.acPayload.parentPayload = some P.acPayload.bid.digest → ReadyPayload P A.holds A.sampled id)) (k : Fin sp.n) (Φ) :
+    (hp : ∃ ρ P, B.parent = some ρ ∧ st.blocks ρ = some P ∧ (B.acPayload.parentPayload = none ∨ B.acPayload.parentPayload = some P.acPayload.bid.digest) ∧
+      (B.acPayload.parentPayload = some P.acPayload.bid.digest → ReadyPayload P A.holds A.sampled id)) (k : Fin sp.n) (Φ) :
     Fine t ((epbsAC sp).step k (EpbsRun.listed A B) Φ t (.block B)).1 st' :=
   (h.takes_block h0 hf hs he hp).votes (step_votes k Φ t _ nofun)
 end Calls
@@ -271,12 +290,12 @@ theorem Move.fine {m : List (LogEntry (clock ep p hn))} (h0 : 0 ≤ t) (s : Move
   | attestation g a hw => exact ⟨h.attestation a, fun i e a hi hc => by rw [mem_one hi] at hc; cases hc⟩
   | refused g B hB hf => exact ⟨h.refused hB.fresh, fun i e a hi hc => by rw [mem_one hi] at hc; cases hc⟩
   | block g B fg hB hs hf =>
-    obtain ⟨ρ, P, h1, h2, -, h4⟩ := hB.parent
-    refine ⟨Fine.after_block (sp := clock ep p hn) h h0 hf hs hB.erased ⟨ρ, P, h1, h2, h4⟩ k _, fun i e a hi hc => ?_⟩
+    obtain ⟨ρ, P, h1, h2, h3, h4⟩ := hB.parent
+    refine ⟨Fine.after_block (sp := clock ep p hn) h h0 hf hs hB.erased ⟨ρ, P, h1, h2, h3, h4⟩ k _, fun i e a hi hc => ?_⟩
     rcases mem_two hi with rfl | rfl
     · cases hc
     · cases hc
-      exact ⟨g, _, rfl, rfl, rfl, fun _ => Fine.takes_block (sp := clock ep p hn) h h0 hf hs hB.erased ⟨ρ, P, h1, h2, h4⟩⟩
+      exact ⟨g, _, rfl, rfl, rfl, fun _ => Fine.takes_block (sp := clock ep p hn) h h0 hf hs hB.erased ⟨ρ, P, h1, h2, h3, h4⟩⟩
   | call g c hb hc =>
     refine ⟨Fine.after (sp := clock ep p hn) h k _ c hb, fun i e a hi hc => ?_⟩
     obtain rfl := mem_one hi
