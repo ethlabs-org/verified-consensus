@@ -286,6 +286,7 @@ public import ConsensusLeanTest.Layers.Combined.TodayCallsRecoveryProof
 public import ConsensusLeanTest.Layers.Combined.TodayCallsStep
 public import ConsensusLeanTest.Layers.Combined.TodayEpbs
 public import ConsensusLeanTest.Layers.Combined.TodayEpbsMembers
+public import ConsensusLeanTest.Layers.Combined.TodayEpbsOutput
 public import ConsensusLeanTest.Layers.Combined.TodayEpbsQuick
 public import ConsensusLeanTest.Layers.Combined.TodayEpbsRecovery
 public import ConsensusLeanTest.Layers.Combined.TodayFinality
@@ -353,6 +354,7 @@ public import ConsensusLeanTest.Layers.Node.SlowLocks
 public import ConsensusLeanTest.Layers.Node.Step
 public import ConsensusLeanTest.Layers.Optimistic.Finality
 public import ConsensusLeanTest.Layers.Optimistic.Level
+public import ConsensusLeanTest.Layers.Optimistic.Moments
 public import ConsensusLeanTest.Layers.Optimistic.Nodes
 public import ConsensusLeanTest.Layers.Optimistic.NodesGlue
 public import ConsensusLeanTest.Layers.Optimistic.NodesLevel
