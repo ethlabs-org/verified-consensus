@@ -392,6 +392,7 @@ public import ConsensusLeanTest.Layers.Slots.EpbsResults
 public import ConsensusLeanTest.Layers.Slots.EpbsRun
 public import ConsensusLeanTest.Layers.Slots.EpbsRunObligations
 public import ConsensusLeanTest.Layers.Slots.EpbsSees
+public import ConsensusLeanTest.Layers.Slots.EpbsSound
 public import ConsensusLeanTest.Layers.Slots.EpbsStep
 public import ConsensusLeanTest.Layers.Slots.EpbsStock
 public import ConsensusLeanTest.Layers.Slots.EpbsToday

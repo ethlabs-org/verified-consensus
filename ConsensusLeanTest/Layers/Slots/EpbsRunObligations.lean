@@ -36,11 +36,11 @@ def EngineRuns : Prop := ∀ c W η : Time, Clean r → 4 * r.1.ΔAC ≤ W → (
   3 * (honest r)ᶜ.ncard < 2 * Nat.card V → ∃ _ : Ordered r,
     let R := run r c W η
     let Φ := fun v t => (knows r v t).limits (record r)
-    let G := TodayEpbsQuick.protocol slot Name.root ep.k ep.c (committee r c W η) Φ R (mail r)
+    let G := TodayEpbsQuick.protocol slot Slots.Name.root ep.k ep.c (committee r c W η) Φ R (mail r)
       (quick r)
-    TodayEpbsQuick.Runs ep.k ep.c (committee r c W η) slot Name.root R (mail r) (record r) justified
-        (knows r) (honest r) (quick r) ∧
-      Reports slot Name.root Φ R (mail r)
+    TodayEpbsQuick.Runs ep.k ep.c (committee r c W η) slot Slots.Name.root R (mail r) (record r)
+        justified (knows r) (honest r) (quick r) ∧
+      Reports slot Slots.Name.root Φ R (mail r)
           (TodayEpbsQuick.memberLocks ep.k ep.c (committee r c W η) Φ G.ballot R (quick r))
           (members r c W η) ∧
         ∀ s, (params r).committeeSize = (committee r c W η s).ncard

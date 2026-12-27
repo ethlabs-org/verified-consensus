@@ -1,6 +1,7 @@
 module
 public import ConsensusLeanTest.Layers.Combined.TodayEpbsQuick
 public import ConsensusLeanTest.Layers.Slots.EpbsToday
+public import ConsensusLeanTest.Layers.Slots.Names
 
 @[expose] public section
 
@@ -45,36 +46,27 @@ abbrev params : Goldilocks.AC.ACParams := clock ep (Model.pubOf r.1) Fintype.car
 
 /-! ## Blocks -/
 
-/-- A block, by its root. The run is a parameter because it gives the order. -/
-@[ext] structure Name (r : (epbsSystem ep V).Run) where
-  root : Nat
+/-- **The blocks and stores of the run**. From them `Slots/Names` reads names, their order, and what
+chains record of finality. -/
+@[reducible] noncomputable def reading : Reading V where
+  P := (params r).toParams
+  Payload := Header (Fintype.card V)
+  genesisPayload := (epbsAC (params r)).genesisPayload
+  key := r.2.key
+  held := HonestBlocks r
+  stores := {st | ∃ y i t, i ≤ r.2.events.length ∧ 0 ≤ t ∧ (∀ k < i, evtTime r k ≤ t) ∧
+    r.2.point.HonestAt y t ∧ st = (Reads.atCut r y i).node.fg}
 
-variable {r} in
-/-- The name is that of this block, and some honest node held it. -/
-def Is (a : Name r) (A : Beacon (Fintype.card V)) : Prop := A ∈ HonestBlocks r ∧ A.root = a.root
+/-- A block, by its root. -/
+abbrev Name : Type := Slots.Name (reading r)
 
-variable {r} in
-/-- **The order of blocks**: ancestry, and genesis is below all, also below unknown roots. -/
-def Below (a b : Name r) : Prop := a = b ∨ a.root = ep.genesisRoot ∨
-  ∃ A B, Is a A ∧ Is b B ∧ Goldilocks.Anc (HonestBlocks r) A B
-
-/-- **The laws of the order**, which make names blocks of a tree with genesis below all. -/
-class Ordered : Prop where
-  trans : ∀ a b c : Name r, Below a b → Below b c → Below a c
-  antisymm : ∀ a b : Name r, Below a b → Below b a → a = b
+/-- The laws of the order of blocks. -/
+abbrev Ordered : Prop := Reading.Ordered (reading r)
 
 variable {r}
 
-instance [h : Ordered r] : PartialOrder (Name r) where
-  le := Below
-  le_refl _ := Or.inl rfl
-  le_trans := h.trans
-  le_antisymm := h.antisymm
-
-/-- Genesis is the lowest block. -/
-instance [Ordered r] : OrderBot (Name r) where
-  bot := ⟨ep.genesisRoot⟩
-  bot_le _ := Or.inr (Or.inl rfl)
+/-- The name is that of this block, and some honest node held it. -/
+abbrev Is (a : Name r) (A : Beacon (Fintype.card V)) : Prop := Reading.Is a A
 
 /-- The block says that it is on the payload of its parent. -/
 def onPayload (a : Name r) : Prop := ∃ A, Is a A ∧ A.acPayload.parentPayload.isSome
@@ -141,33 +133,20 @@ noncomputable def proposal (a : Name r) : Proposal V (Spot r) :=
 
 /-! ## Finality -/
 
-open Classical in
-/-- **The chain state of a block**, in the store of an honest node that has it. -/
-noncomputable def chain (a : Name r) : Goldilocks.FG.ChainState (Fintype.card V) :=
-  if h : ∃ st : Goldilocks.Store (params r).toParams (Header (Fintype.card V)),
-      (∃ y i t, i ≤ r.2.events.length ∧ 0 ≤ t ∧ (∀ k < i, evtTime r k ≤ t) ∧
-        r.2.point.HonestAt y t ∧ st = (Reads.atCut r y i).node.fg) ∧ ∃ A ∈ st.tree, A.root = a.root
-  then h.choose.σ a.root else Goldilocks.FG.ChainState.init (params r).toParams.fg
+/-- A pair of a height and a block, as a pair with a place: its payload is open. -/
+def onSpot (p : Nat × Name r) : Nat × Spot r := (p.1, ⟨p.2, .open⟩)
 
-/-- The attestations on the chain of a block. -/
-def onChain (a : Name r) : Set (Goldilocks.FG.Att (Fintype.card V)) :=
-  {x | ∃ b B, Below b a ∧ Is b B ∧ x ∈ B.fgPayload}
-
-open Classical in
 variable (r) in
 /-- **What chains record of finality.** It speaks of blocks, so all payloads are open. -/
 noncomputable def record : Finality.Record V (Spot r) where
-  height X := (chain X.block).h
-  final X := let σ := chain X.block
-    if 0 < σ.hF then some (σ.hF, ⟨⟨σ.F⟩, .open⟩) else none
-  leaving X := {x | ∃ y ∈ onChain X.block, x = (r.2.key y.val, y.h, ⟨⟨y.T⟩, .open⟩)}
-  finalizing X := {x | ∃ y ∈ onChain X.block, ∃ p, y.fin = some p ∧
-    x = (r.2.key y.val, p.1, ⟨⟨p.2⟩, .open⟩)}
+  height X := (reading r).record.height X.block
+  final X := ((reading r).record.final X.block).map onSpot
+  leaving X := Prod.map id onSpot '' (reading r).record.leaving X.block
+  finalizing X := Prod.map id onSpot '' (reading r).record.finalizing X.block
 
 /-- The pair that a chain has justified last. -/
 noncomputable def justified (X : Spot r) : Option (Nat × Spot r) :=
-  let σ := chain X.block
-  if 0 < σ.hj then some (σ.hj, ⟨⟨σ.J⟩, .open⟩) else none
+  (Reading.justified X.block).map onSpot
 
 /-! ## What a node has at a moment -/
 
@@ -193,10 +172,10 @@ def has : Set (Spot r) := {X | ∃ A ∈ m.fg.tree, A.root = X.block.root ∧
 def root : Spot r := ⟨⟨m.fg.F.root⟩, .open⟩
 
 /-- What it knows of finality. -/
-def known : Known (Spot r) where
+noncomputable def known : Known (Spot r) where
   chains := m.has
   root := m.root
-  justified := if 0 < m.fg.hj then some (m.fg.hj, ⟨⟨m.fg.J.root⟩, .open⟩) else none
+  justified := ((reading r).pairOf m.fg).map onSpot
 
 /-- **The votes of slot `s`** that came before the slot is counted. The pool can get more after
 that, which nobody uses. -/
