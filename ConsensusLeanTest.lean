@@ -392,7 +392,10 @@ public import ConsensusLeanTest.Layers.Slots.EpbsFine
 public import ConsensusLeanTest.Layers.Slots.EpbsGenuine
 public import ConsensusLeanTest.Layers.Slots.EpbsGrow
 public import ConsensusLeanTest.Layers.Slots.EpbsHeads
+public import ConsensusLeanTest.Layers.Slots.EpbsKeepLocks
 public import ConsensusLeanTest.Layers.Slots.EpbsKeeps
+public import ConsensusLeanTest.Layers.Slots.EpbsLate
+public import ConsensusLeanTest.Layers.Slots.EpbsLockChain
 public import ConsensusLeanTest.Layers.Slots.EpbsLocks
 public import ConsensusLeanTest.Layers.Slots.EpbsLooks
 public import ConsensusLeanTest.Layers.Slots.EpbsMessages
@@ -402,6 +405,9 @@ public import ConsensusLeanTest.Layers.Slots.EpbsOwn
 public import ConsensusLeanTest.Layers.Slots.EpbsPath
 public import ConsensusLeanTest.Layers.Slots.EpbsPayload
 public import ConsensusLeanTest.Layers.Slots.EpbsPlaces
+public import ConsensusLeanTest.Layers.Slots.EpbsProg
+public import ConsensusLeanTest.Layers.Slots.EpbsProgCall
+public import ConsensusLeanTest.Layers.Slots.EpbsProgRun
 public import ConsensusLeanTest.Layers.Slots.EpbsProposals
 public import ConsensusLeanTest.Layers.Slots.EpbsResults
 public import ConsensusLeanTest.Layers.Slots.EpbsRun
@@ -415,6 +421,7 @@ public import ConsensusLeanTest.Layers.Slots.EpbsStep
 public import ConsensusLeanTest.Layers.Slots.EpbsStock
 public import ConsensusLeanTest.Layers.Slots.EpbsToday
 public import ConsensusLeanTest.Layers.Slots.EpbsViews
+public import ConsensusLeanTest.Layers.Slots.EpbsVoteCall
 public import ConsensusLeanTest.Layers.Slots.EpbsVoter
 public import ConsensusLeanTest.Layers.Slots.EpbsVotes
 public import ConsensusLeanTest.Layers.Slots.EpbsWalk

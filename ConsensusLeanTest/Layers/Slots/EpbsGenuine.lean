@@ -225,6 +225,68 @@ theorem finds_time {m : Moment r} {t : Time} {s : Nat} {x : Node} (hs : (params 
   change 4 * r.1.ΔAC * ((s : Nat) : Int) + 2 * r.1.ΔAC = ((4 * s + 2 : Nat) : Time) * r.1.ΔAC
   push_cast; ring
 
+/-- **After 1 delay a node that takes part has voted**, except in its tick at that time. -/
+theorem late_voted (hv : (epbsSystem ep V).Valid r) {v : V} {s k j : Nat} {e} {ℓ} (he : (eventLog r v k)[j]? = some e) (hl : e.cut = .ac ℓ) (hr : ℓ.call ≠ .restart) (hnt : ℓ.call ≠ .tick)
+    (hs : (params r).slot (evtTime r k) = s) (ht : time r (4 * s + 1) ≤ evtTime r k) (hj : AC.joined (params r) (taking (sp := params r) e.acPre (evtTime r k) ℓ.call) (evtTime r k)) (haw : r.1.awake v (time r (4 * s + 1)) = true) :
+    (taking (sp := params r) e.acPre (evtTime r k) ℓ.call).voted = (s : Int) := by
+  have hΔ := r.1.ΔAC_pos
+  have t1 : time r (4 * s + 1) = 4 * r.1.ΔAC * (s : Int) + r.1.ΔAC := by unfold time; push_cast; ring
+  obtain ⟨ev, hev, hy⟩ := log_event he
+  have hk := (List.getElem?_eq_some_iff.1 hev).1
+  have hh : r.2.point.HonestAt v (time r (4 * s + 1)) := by
+    refine fun hf => ?_
+    have h := r.2.point.faultyAt_mono ht hf
+    rw [evtTime_of_getElem hev, ← hy] at h
+    exact (show r.2.ExecutionValid from hv).honest_only ev (List.mem_of_getElem? hev) h
+  have hnr : ∀ u, r.2.events[k]? ≠ some (.restart v u) := by
+    intro u hu
+    have p := event_path hv v hu rfl
+    rw [p.1] at he
+    obtain rfl := List.mem_singleton.1 (List.mem_of_getElem? he)
+    cases hl
+    exact hr rfl
+  have hp : ev.phase ≠ 0 := by
+    cases ev with
+    | restart w t => obtain rfl : w = v := hy; exact absurd hev (hnr t)
+    | tick | deliver => nofun
+  obtain ⟨i, hi⟩ := List.mem_iff_getElem?.1 ((show r.2.ExecutionValid from hv).tick_total v (time r (4 * s + 1)) (mul_nonneg (Int.natCast_nonneg _) hΔ.le) (ht.trans (Family.cutTime_succ_mem hv hk).2) hh haw)
+  have hik := tick_first hv hi hev hy hp (evtTime_of_getElem hev ▸ ht)
+  have hil := (List.getElem?_eq_some_iff.1 hi).1
+  have hst : (params r).slot (time r (4 * s + 1)) = s := ProtocolBlocks.slot_of_mem (params r) s (by rw [t1]; change 4 * r.1.ΔAC * (s : Int) ≤ _; linarith) (by
+    rw [t1]; change _ < 4 * r.1.ΔAC * ((s + 1 : Nat) : Int); push_cast; linarith)
+  have hsi : (params r).slot (evtTime r i) = s := (congrArg (params r).slot (evtTime_of_getElem hi)).trans hst
+  have hts : ((params r).ts ((s : Int) - 1) : Time) = 4 * r.1.ΔAC * ((s : Int) - 1) := rfl
+  unfold AC.joined at hj
+  rw [hs] at hj
+  have hj := (((event_steps hv v hnr).call_from he hl).2.1.symm.le).trans hj
+  -- a restart after the deadline would be too late to take part
+  have since : ∀ l, i ≤ l → l ≤ k → (Reads.atCut r v l).node.ac.restartTime = (Reads.atCut r v i).node.ac.restartTime ∨ ((time r (4 * s + 1) : Time) : WithBot Time) ≤ (Reads.atCut r v l).node.ac.restartTime := by
+    intro l hl
+    induction l, hl using Nat.le_induction with
+    | base => exact fun _ => .inl rfl
+    | succ l hl ih =>
+      intro hlk
+      by_cases h : ∃ t, r.2.events[l]? = some (.restart v t)
+      · obtain ⟨t, h⟩ := h
+        refine .inr ?_
+        rw [restart_since hv h, show t = evtTime r l from (evtTime_of_getElem h).symm]
+        refine WithBot.coe_le_coe.2 ?_
+        rw [show time r (4 * s + 1) = evtTime r i from (evtTime_of_getElem hi).symm]
+        exact evtTime_mono hv hl (by omega)
+      · rw [event_since hv v fun t h' => h ⟨t, h'⟩]
+        exact ih (by omega)
+  have hj' : (Reads.atCut r v i).node.ac.restartTime ≤ (((params r).ts ((s : Int) - 1) : Time) : WithBot Time) := by
+    rcases since k hik le_rfl with h | h
+    · rw [← h]; exact hj
+    · have h := WithBot.coe_le_coe.1 (h.trans hj)
+      rw [t1, hts] at h
+      exfalso; linarith
+  rcases hik.lt_or_eq with hlk | rfl
+  · have h4 := (event_steps hv v hnr).call_from he hl
+    have h3 := voted_at_deadline hv (m := s) (by rw [← t1]; exact hi) hj'
+    exact h4.1.elim (·.trans (voted_on hv (Nat.succ_le_of_lt hlk) h3 fun l a b => slot_between hv (i := i) (by omega) b.le hk hsi hs)) (·.trans (congrArg Int.ofNat hs))
+  · exact (deadline_call hv hi (by rw [show (paramsOf r v).slot (time r (4 * s + 1)) = s from hst]; exact t1) (by unfold AC.joined; rw [show (paramsOf r v).slot (time r (4 * s + 1)) = s from hst]; exact hj') he hl hnt).trans (congrArg Int.ofNat hst)
+
 /-- **An awake node keeps the votes of a check** from the event of the check on. -/
 private theorem check_kept (hv : (epbsSystem ep V).Valid r) {v : V} {s k : Nat} {T : Time} {m : Moment r} (hm : m ∈ checks r v k) (hs : (params r).slot (evtTime r k) = s)
     (ha : ∀ u, time r (4 * s) ≤ u → u ≤ T → r.1.awake v u = true) {i : Nat} (hi : k < i) (hT : ∀ l < i, l < r.2.events.length → evtTime r l ≤ T) :
@@ -346,46 +408,12 @@ theorem quick_own (hc : Clean r) (c W η : Time) {v : V} {s d : Nat} (hu : v ∈
       cases ev with
       | restart w t => obtain rfl : w = v := hy; exact absurd hev (hnr t)
       | tick | deliver => nofun
-    have ht : time r (4 * s + 1) ≤ ev.time := not_lt.1 fun h => hkc ((lt_cut hv hev).2 (.inl h))
-    obtain ⟨i, hi⟩ := List.mem_iff_getElem?.1 ((show r.2.ExecutionValid from hv).tick_total v (time r (4 * s + 1)) (mul_nonneg (Int.natCast_nonneg _) hΔ.le) hhor hh (haw _ (time_le (by omega)) le_rfl))
-    have hik := tick_first hv hi hev hy hp ht
-    have hil := (List.getElem?_eq_some_iff.1 hi).1
-    have hst : (params r).slot (time r (4 * s + 1)) = s := ProtocolBlocks.slot_of_mem (params r) s (by rw [t1]; change 4 * r.1.ΔAC * (s : Int) ≤ _; linarith) (by
-      rw [t1]; change _ < 4 * r.1.ΔAC * ((s + 1 : Nat) : Int); push_cast; linarith)
-    have hsi : (params r).slot (evtTime r i) = s := (congrArg (params r).slot (evtTime_of_getElem hi)).trans hst
-    have hts : ((params r).ts ((s : Int) - 1) : Time) = 4 * r.1.ΔAC * ((s : Int) - 1) := rfl
+    have ht : time r (4 * s + 1) ≤ evtTime r k := by
+      rw [evtTime_of_getElem hev]
+      exact not_lt.1 fun h => hkc ((lt_cut hv hev).2 (.inl h))
     have hj := (finds_some hx).1
-    unfold AC.joined at hj
-    rw [hs, hme] at hj
-    have hj := (((event_steps hv v hnr).call_from he hl).2.1.symm.le).trans hj
-    -- a restart after the deadline would be too late to take part
-    have since : ∀ l, i ≤ l → l ≤ k → (Reads.atCut r v l).node.ac.restartTime = (Reads.atCut r v i).node.ac.restartTime ∨ ((time r (4 * s + 1) : Time) : WithBot Time) ≤ (Reads.atCut r v l).node.ac.restartTime := by
-      intro l hl
-      induction l, hl using Nat.le_induction with
-      | base => exact fun _ => .inl rfl
-      | succ l hl ih =>
-        intro hlk
-        by_cases h : ∃ t, r.2.events[l]? = some (.restart v t)
-        · obtain ⟨t, h⟩ := h
-          refine .inr ?_
-          rw [restart_since hv h, show t = evtTime r l from (evtTime_of_getElem h).symm]
-          refine WithBot.coe_le_coe.2 ?_
-          rw [show time r (4 * s + 1) = evtTime r i from (evtTime_of_getElem hi).symm]
-          exact evtTime_mono hv hl (by omega)
-        · rw [event_since hv v fun t h' => h ⟨t, h'⟩]
-          exact ih (by omega)
-    have hj' : (Reads.atCut r v i).node.ac.restartTime ≤ (((params r).ts ((s : Int) - 1) : Time) : WithBot Time) := by
-      rcases since k hik le_rfl with h | h
-      · rw [← h]; exact hj
-      · have h := WithBot.coe_le_coe.1 (h.trans hj)
-        rw [t1, hts] at h
-        exfalso; linarith
-    rcases hik.lt_or_eq with hlk | rfl
-    · have h3 := voted_at_deadline hv (m := s) (by rw [← t1]; exact hi) hj'
-      exact hd (hstart (voted_on hv (Nat.succ_le_of_lt hlk) h3 fun l a b => slot_between hv (i := i) (by omega) b.le hk hsi hs))
-    · refine hd ?_
-      rw [hme]
-      exact (deadline_call hv hi (by rw [show (paramsOf r v).slot (time r (4 * s + 1)) = s from hst]; exact t1) (by unfold AC.joined; rw [show (paramsOf r v).slot (time r (4 * s + 1)) = s from hst]; exact hj') he hl hnt).trans (congrArg Int.ofNat hst)
+    rw [hme] at hj hd
+    exact hd (late_voted hv he hl hr hnt hs ht hj (haw _ (time_le (by omega)) le_rfl))
 
 /-- **Votes have an order**: the events in which they are cast. -/
 theorem quick_order (hc : Clean r) (c W η : Time) (hW : 4 * r.1.ΔAC ≤ W) (hη : η ≤ 0 ∨ 2 * r.1.ΔAC ≤ η) (s : Nat) : ∃ place : V → Nat, ∀ v ∈ (run r c W η).voters s, ∀ w ∈ quick r v s 1, ∀ x ∈ (run r c W η).voters s,
