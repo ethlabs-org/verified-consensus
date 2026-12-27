@@ -147,9 +147,9 @@ theorem outageReaderHead_at_read {r : (epbsSystem ep V).Run}
   have hk : HonestCut r y k := honestCut_endCut hv hy.1 hy.2.2.1
   have hkt : r.2.cutTime k ≤ t := cutTime_endCut_le hv hy.1
   let η := (12 * (ep.k : Time) + 7) * r.1.ΔAC
-  have hη : 31 * r.1.ΔAC ≤ η := by
+  have hη : 11 * r.1.ΔAC ≤ η := by
     have hk : (2 : Time) ≤ ep.k := by exact_mod_cast ep.two_le_k
-    change 31 * r.1.ΔAC ≤ (12 * (ep.k : Time) + 7) * r.1.ΔAC
+    change 11 * r.1.ΔAC ≤ (12 * (ep.k : Time) + 7) * r.1.ΔAC
     nlinarith
   have hm₀ : 0 ≤ 4 * r.1.ΔAC * ((m + 1 : Nat) : Int) := by positivity
   obtain ⟨hcover, -⟩ := outage_declaration_signers (z := t) hv hk.1
@@ -176,7 +176,6 @@ theorem outageReaderHead_at_read {r : (epbsSystem ep V).Run}
   obtain ⟨v, i, hE, hvq, hvm, hsupp⟩ := holder_cast_resolved_at_read clean post hb hy hdu hud.le
     (a := a) hfloor (Finset.mem_filter.mp hq).1
     ⟨honest _ hvote, fun u hu hu' => (ready hq).2 u ((max_le_max_left 0 (by
-      change _ ≤ 4 * r.1.ΔAC * ((m + 1 : Nat) : Int) + r.1.ΔAC - 19 * r.1.ΔAC - 1
       have := le_max_right ((epbsSystem ep V).cDur (epbsContract ep) r) (η - 1)
       have := Int.add_one_le_iff.mpr hΔ
       linarith)).trans hu) (hu'.trans hvote)⟩

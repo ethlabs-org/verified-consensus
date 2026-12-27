@@ -38,7 +38,7 @@ theorem holder_cast_resolved_at_read (hclean : CleanRun r) {b₁ : Time}
       ⟨(Goldilocks.Node.frame
         (Reads.atCut r y (((epbsSystem ep V).trace r).endCut u)).node).F.root, .pending⟩ a)
     {k' : Fin (Fintype.card V)} (hseat : k' ∈ r.2.sel (.c1 (m + 1)))
-    (hrd : r.2.point.Ready ((epbsSystem ep V).cDur (epbsContract ep) r) (r.2.key k')
+    (hrd : r.2.point.Ready (5 * r.1.ΔAC) (r.2.key k')
       (4 * r.1.ΔAC * ((m + 1 : Nat) : Int) + r.1.ΔAC))
     (hhd : r.2.point.HonestAt (r.2.key k') (updateTime r m))
     (carry : ∀ (v : HeadVote (Fintype.card V)) (i : Nat), EmittedAt r v i → v.signer = k' →
@@ -72,7 +72,8 @@ theorem holder_cast_resolved_at_read (hclean : CleanRun r) {b₁ : Time}
   -- the cast
   have hth : 4 * r.1.ΔAC * ((m + 1 : Nat) : Int) + r.1.ΔAC ≤ r.2.horizon := by
     refine le_trans ?_ (hdu.trans hy.2.1); unfold updateTime; push_cast; linarith
-  obtain ⟨v, i, hE, hsg, hvm⟩ := ready_seat_casts r hv hseat hrd hth
+  obtain ⟨v, i, hE, hsg, hvm⟩ :=
+    ready_seat_casts r hv hseat (le_add_of_nonneg_right zero_le_one) hrd hth
   have hva := carry v i hE hsg hvm
   have hFK : RunExtends r ⟨(Reads.atCut r y K).node.fg.F.root, .pending⟩ a :=
     runExtends_of_honestCut hv hcutK hFa

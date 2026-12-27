@@ -128,11 +128,11 @@ section Cast
 
 variable (r)
 
-/-- **A committee member ready at the HEAD duty casts a recorded HEAD of the slot.** -/
+/-- **A committee member ready at the HEAD duty casts a recorded HEAD of the slot.** A catch-up of
+`5Δ` is enough: it covers the time since the preceding slot start, so the member joined there. -/
 theorem ready_seat_casts (hv : (epbsSystem ep V).Valid r) {m : Nat} {k' : Fin (Fintype.card V)}
-    (hk' : k' ∈ r.2.sel (.c1 m))
-    (hrd : r.2.point.Ready ((epbsSystem ep V).cDur (epbsContract ep) r) (r.2.key k')
-      (4 * r.1.ΔAC * m + r.1.ΔAC))
+    (hk' : k' ∈ r.2.sel (.c1 m)) {c : Time} (hc : 5 * r.1.ΔAC ≤ c + 1)
+    (hrd : r.2.point.Ready c (r.2.key k') (4 * r.1.ΔAC * m + r.1.ΔAC))
     (hTh : 4 * r.1.ΔAC * m + r.1.ΔAC ≤ r.2.horizon) :
     ∃ (a : HeadVote (Fintype.card V)) (j : Nat), EmittedAt r a j ∧ a.signer = k' ∧
       a.slot = m := by
@@ -140,39 +140,26 @@ theorem ready_seat_casts (hv : (epbsSystem ep V).Valid r) {m : Nat} {k' : Fin (F
   let v := r.2.key k'
   let T : Time := 4 * r.1.ΔAC * m + r.1.ΔAC
   have hT0 : 0 ≤ T := by positivity
-  have hrT : ReadyRead ep r v T := ⟨hT0, hTh, hrd⟩
   have hhon : r.2.point.HonestAt v T := hrd.1
-  have hawake : r.1.awake v T = true := hrd.2 T (max_le hT0 (by
-    change T - 19 * r.1.ΔAC - 1 ≤ T; linarith)) le_rfl
-  obtain ⟨kt, hkt⟩ := List.mem_iff_getElem?.mp (hv.tick_total v T hT0 hTh hhon hawake)
+  obtain ⟨kt, hkt⟩ := List.mem_iff_getElem?.mp
+    (hv.tick_total v T hT0 hTh hhon (hrd.2 T (max_le hT0 (by linarith)) le_rfl))
   have hkv : r.2.ownKey v = k' := r.2.key.symm_apply_apply k'
   have hktl : kt < r.2.events.length := (List.getElem?_eq_some_iff.mp hkt).1
-  have hl := (Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv
-  have hc := hl.cutTime_mono kt (kt + 1) (Nat.le_succ kt) hktl
-  have hct : r.2.cutTime (kt + 1) = T := by simp only [Model.Run.cutTime, hkt]; rfl
   have hjoinT : (Reads.atCut r v kt).node.ac.restartTime ≤
       ((4 * r.1.ΔAC * ((m : Int) - 1) : Time) : WithBot Time) := by
-    rcases Nat.eq_zero_or_pos m with hm0 | hm1
-    · -- slot 0: restarts are at positive times, and the node is awake on `[0, Δ]`
-      rcases restartTime_atCut (r := r) v kt with he | ⟨j, hj, w, hw, he⟩
-      · rw [he]; exact bot_le
-      exfalso
-      have hw0 := (hv.restart_at_wake v w (List.mem_of_getElem? hw)).1
-      have hwk : w ≤ r.2.cutTime kt := by
-        have := hl.cutTime_mono (j + 1) kt hj hktl.le
-        change r.2.cutTime (j + 1) ≤ _ at this
-        simp only [Model.Run.cutTime, hw] at this
-        exact this
-      have := ready_restart_event_le hv hrT hw (hwk.trans (hc.trans hct.le))
-      have h2 : max 0 (T - 19 * r.1.ΔAC) ≤ 0 :=
-        max_le le_rfl (by change 4 * r.1.ΔAC * (m : Int) + r.1.ΔAC - 19 * r.1.ΔAC ≤ 0
-                          rw [hm0]; push_cast; linarith)
-      linarith
-    refine (ready_restartTime hv hrT hktl.le (hc.trans hct.le)).trans (WithBot.coe_le_coe.mpr ?_)
-    have hm1' : (1 : Int) ≤ m := by exact_mod_cast hm1
-    refine max_le (by nlinarith) ?_
-    change 4 * r.1.ΔAC * m + r.1.ΔAC - 19 * r.1.ΔAC ≤ 4 * r.1.ΔAC * ((m : Int) - 1)
-    linarith
+    rcases restartTime_atCut (r := r) v kt with he | ⟨j, hj, w, hw, he⟩
+    · rw [he]; exact bot_le
+    rw [he, WithBot.coe_le_coe]
+    obtain ⟨hw0, -, hsl⟩ := hv.restart_at_wake v w (List.mem_of_getElem? hw)
+    have hwT := evtTime_mono hv hj.le hktl
+    rw [evtTime_of_getElem hw, evtTime_of_getElem hkt] at hwT
+    change w ≤ T at hwT
+    by_contra! hgt
+    have hgt' := Int.add_one_le_of_lt hgt
+    have h2 : r.1.awake v (w - 1) = true := hrd.2 (w - 1)
+      (max_le (Int.le_sub_one_of_lt hw0) (by linarith)) (by linarith)
+    rw [h2] at hsl
+    exact Bool.noConfusion hsl
   obtain ⟨a, j, -, hE, hsg, ham⟩ := seat_casts_by_deadline hv hkt (hkv ▸ hk') hjoinT hhon
   rw [hkv] at hsg
   exact ⟨a, j, hE, hsg, ham⟩

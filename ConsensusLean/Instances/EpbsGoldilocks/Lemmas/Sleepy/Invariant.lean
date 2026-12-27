@@ -222,7 +222,7 @@ theorem sleepy_counted_casts (sleepy : SleepyFrom r st) (y : V) {s : Nat} (hs : 
   intro k hk
   obtain ⟨hkK, hr⟩ := Finset.mem_filter.mp hk
   have htd : t ≤ d := le_min (by dsimp only [t]; linarith [r.1.ΔAC_pos]) ht
-  exact ⟨hr.1, ready_seat_casts r sleepy.clean.1 hkK
+  exact ⟨hr.1, ready_seat_casts r sleepy.clean.1 hkK (by linarith [r.1.ΔAC_pos])
     ⟨fun hf => hr.1 (r.2.point.faultyAt_mono htd hf), hr.2⟩ ht⟩
 
 open Classical in
@@ -1211,13 +1211,14 @@ open Classical in
 /-- Every retained ready seat contributes to the actual regular view, even if the
 receiver already holds an equivocation by that seat. -/
 private theorem regular_margin_of_ready_casts (hv : (epbsSystem ep V).Valid r) {g b : Time}
-    (svc : ACService r g b) {y : V} {j : Nat} {q : Tally (Fintype.card V)}
+    (svc : ACService r g b) {c : Time} (hc : 5 * r.1.ΔAC ≤ c + 1)
+    {y : V} {j : Nat} {q : Tally (Fintype.card V)}
     (hq : q ∈ Reads.talliesAt r y j) (hk : q.kind = .regular) (hg : g ≤ 4 * r.1.ΔAC * q.slot)
     (hy : r.2.point.HonestAt y (evtTime r j)) (hb : evtTime r j ≤ b)
     (budget : let t := 4 * r.1.ΔAC * q.slot + r.1.ΔAC
       let K := (r.2.sel (.c1 q.slot)).map r.2.key.toEmbedding
       (r.2.point.faultyAt (evtTime r j) ∩ K).card <
-        ((r.2.point.retain (evtTime r j)).readyAt (19 * r.1.ΔAC) t ∩ K).card) :
+        ((r.2.point.retain (evtTime r j)).readyAt c t ∩ K).card) :
     let F := Finset.univ.filter fun k => ¬ r.2.point.HonestAt (r.2.key k) (evtTime r j)
     (r.2.sel (.c1 q.slot) ∩ F).card < (q.heads.participants \ F).card := by
   intro F
@@ -1235,10 +1236,10 @@ private theorem regular_margin_of_ready_casts (hv : (epbsSystem ep V).Valid r) {
     (t := (q.heads.participants \ F).map r.2.key.toEmbedding) ?_ |>.trans_eq (Finset.card_map _))
   intro v hvJ
   obtain ⟨k, hkC, rfl⟩ := Finset.mem_map.mp (Finset.mem_inter.mp hvJ).2
-  have hr : (r.2.point.retain (evtTime r j)).Ready (19 * r.1.ΔAC) (r.2.key k)
+  have hr : (r.2.point.retain (evtTime r j)).Ready c (r.2.key k)
       (4 * r.1.ΔAC * q.slot + r.1.ΔAC) := by
     simpa [EnvPoint.readyAt] using (Finset.mem_inter.mp hvJ).1
-  obtain ⟨a, i, hem, has, hslot⟩ := ready_seat_casts r hv hkC
+  obtain ⟨a, i, hem, has, hslot⟩ := ready_seat_casts r hv hkC hc
     ⟨honestAt_of_le (by linarith) hr.1, hr.2⟩ (by linarith)
   obtain ⟨Q, hQ, haQ, hw⟩ := emittedAt_iff.mp hem
   obtain ⟨ha, hit, _, hi⟩ := head_cast_sends hv hQ haQ
@@ -1254,11 +1255,12 @@ private theorem regular_margin_of_ready_casts (hv : (epbsSystem ep V).Valid r) {
 with faults charged at the regular tally. -/
 theorem regular_selection_supporter_emitted (hv : (epbsSystem ep V).Valid r) {g b : Time}
     (svc : ACService r g b) {σ : Nat} (hg : g ≤ 4 * r.1.ΔAC * σ)
+    {c : Time} (hc : 5 * r.1.ΔAC ≤ c + 1)
     (budget : ∀ s : Nat, σ ≤ s → let t := 4 * r.1.ΔAC * s + r.1.ΔAC
       let d := 4 * r.1.ΔAC * s + 6 * r.1.ΔAC
       let K := (r.2.sel (.c1 s)).map r.2.key.toEmbedding
       d ≤ r.2.horizon → (r.2.sel (.c1 s)).Nonempty → (r.2.point.faultyAt d ∩ K).card <
-        ((r.2.point.retain d).readyAt (19 * r.1.ΔAC) t ∩ K).card)
+        ((r.2.point.retain d).readyAt c t ∩ K).card)
     {y : V} {j p : Nat} {x : Node}
     {e : LogEntry (Family.params (Reads.atCut r y j))} (he : (eventLog r y j)[p]? = some e)
     {ℓ : Goldilocks.ACLabel (epbsAC (Family.params (Reads.atCut r y j)))} (hℓ : e.cut = .ac ℓ)
@@ -1273,7 +1275,7 @@ theorem regular_selection_supporter_emitted (hv : (epbsSystem ep V).Valid r) {g 
     ⟨(Family.regular_event hv y hqr hk).1, hy, hqr, rfl, Compat.confirms_iff.mpr (.inl ⟨hk, hx⟩)⟩
   have ht := ((tallyRead_timing hv h.lt hqr).1 hk).1
   obtain ⟨a, i, hij, hem, has, hax⟩ := h.supporter hv (fun h => nomatch hk.symm.trans h) fun _ =>
-    regular_margin_of_ready_casts hv svc hqr hk (hg.trans (slotStart_le hσ)) hy hb
+    regular_margin_of_ready_casts hv svc hc hqr hk (hg.trans (slotStart_le hσ)) hy hb
       (ht.symm ▸ budget q.slot hσ (ht ▸ (evtTime_bounds hv h.lt).2) (headSeats_nonempty hv y _))
   obtain ⟨Q, hQ, ha, hw⟩ := emittedAt_iff.mp hem
   obtain ⟨k, hp⟩ := honestHeadAt_of_recorded hv hQ ha hw
@@ -1293,8 +1295,8 @@ private theorem sleepy_regular_supporter (sleepy : SleepyFrom r st) {b : Time}
     (hy : r.2.point.HonestAt y (evtTime r j)) (hb : evtTime r j ≤ b) :
     ∃ w i k a, HonestHeadAt r w i k a ∧ EmittedAt r a i ∧ i < j ∧
       a.slot = q.slot ∧ RunExtends r x a.target := by
-  refine regular_selection_supporter_emitted sleepy.clean.1 svc sleepy.start.gst ?_ he hℓ hσ hq hk
-    hx hy hb
+  refine regular_selection_supporter_emitted sleepy.clean.1 svc sleepy.start.gst
+    (c := 19 * r.1.ΔAC) (by linarith [r.1.ΔAC_pos]) ?_ he hℓ hσ hq hk hx hy hb
   intro s hs t d K hh hne
   dsimp only [d] at hh
   have hvote : 4 * r.1.ΔAC * s + r.1.ΔAC ≤ r.2.horizon := by

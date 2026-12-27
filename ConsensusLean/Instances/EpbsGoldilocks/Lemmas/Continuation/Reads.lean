@@ -106,7 +106,8 @@ theorem slot_le_of_confirmed_above (clean : CleanRun r) {g : Time}
   rcases hcase with ⟨q, hq, hk, hqs, hsel⟩ | ⟨hms, U, hU, hsel⟩
   · subst hqs
     obtain ⟨w, i, k, a, -, ha, -, has, hxa⟩ :=
-      regular_selection_supporter_emitted hv svc (σ := q.slot) hgm (fun s hs' => by
+      regular_selection_supporter_emitted hv svc (σ := q.slot) hgm (c := 19 * r.1.ΔAC)
+        (by linarith) (fun s hs' => by
         intro t d K hd hne
         have h := slotStart_le (E := r.1) hs'
         have := (committee_budget_from committee s (by linarith) (by

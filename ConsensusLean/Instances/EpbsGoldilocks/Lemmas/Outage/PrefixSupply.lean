@@ -72,20 +72,20 @@ theorem outage_optimistic_committee_budget (hv : (epbsSystem ep V).Valid r)
     ⟨hlo, by linarith⟩ ⟨max_le ((slot_nonneg s).trans hlo) (by linarith), le_rfl⟩).2
 
 /-- The lookback window of an observation between a slot's HEAD deadline and its tally reaches
-that deadline, and a holder at the observation was ready there: the readiness interval covers the
-whole catch-up needed to cast. -/
+that deadline, and a holder at the observation was awake there since the preceding slot start, as
+the cast needs. -/
 private theorem outage_vote_window {s : Nat} {d : Time}
     (hd : d ≤ 4 * r.1.ΔAC * s + 6 * r.1.ΔAC) (ht : 4 * r.1.ΔAC * s + r.1.ΔAC ≤ d) :
     let η := (12 * (ep.k : Time) + 7) * r.1.ΔAC
     let c := max ((epbsSystem ep V).cDur (epbsContract ep) r) (η - 1)
     let t := 4 * r.1.ΔAC * s + r.1.ΔAC
     (max 0 (d - η) ≤ t ∧ t ≤ d) ∧
-      (r.2.point.retain d).readyAt c d ⊆ (r.2.point.retain d).readyAt (19 * r.1.ΔAC) t := by
+      (r.2.point.retain d).readyAt c d ⊆ (r.2.point.retain d).readyAt (5 * r.1.ΔAC) t := by
   classical
   intro η c t
   have hΔ := r.1.ΔAC_pos
   have hk : (2 : Time) ≤ ep.k := by exact_mod_cast ep.two_le_k
-  have hη : 24 * r.1.ΔAC + 1 ≤ η := by
+  have hη : 10 * r.1.ΔAC + 1 ≤ η := by
     dsimp only [η]
     nlinarith [mul_nonneg (sub_nonneg.mpr hk) hΔ.le, Int.add_one_le_iff.mpr hΔ]
   have hc : η - 1 ≤ c := le_max_right _ _
@@ -97,13 +97,13 @@ private theorem outage_vote_window {s : Nat} {d : Time}
   linarith
 
 /-- Observe the tally's faults at `d`, but use the earlier HEAD duty's committee.
-Readiness at `d` covers the whole catch-up interval needed to cast at `t`. -/
+Readiness at `d` covers the time since the preceding slot start, needed to cast at `t`. -/
 theorem outage_regular_committee_budget (hout : OutagePolicy r T b₀ b₁) (s : Nat) :
     let t := 4 * r.1.ΔAC * s + r.1.ΔAC
     let d := 4 * r.1.ΔAC * s + 6 * r.1.ΔAC
     let K := (r.2.sel (.c1 s)).map r.2.key.toEmbedding
     d ≤ r.2.horizon → (r.2.sel (.c1 s)).Nonempty → (r.2.point.faultyAt d ∩ K).card <
-      ((r.2.point.retain d).readyAt (19 * r.1.ΔAC) t ∩ K).card := by
+      ((r.2.point.retain d).readyAt (5 * r.1.ΔAC) t ∩ K).card := by
   classical
   intro t d K hd hne
   obtain ⟨hwin, hready⟩ := outage_vote_window (r := r) (d := d) le_rfl
@@ -137,7 +137,7 @@ private theorem outage_counted_casts (hv : (epbsSystem ep V).Valid r)
   refine ⟨hlt, hhalf, fun k hkH => ?_⟩
   obtain ⟨hkK, hr⟩ := Finset.mem_filter.mp hkH
   have hrt := (Finset.mem_filter.mp (hready hr)).2
-  exact ⟨hrt.1, ready_seat_casts r hv hkK
+  exact ⟨hrt.1, ready_seat_casts r hv hkK (le_add_of_nonneg_right zero_le_one)
     ⟨fun hf => hrt.1 (r.2.point.faultyAt_mono hwin.2 hf), hrt.2⟩ ht⟩
 
 open Classical in
@@ -240,7 +240,8 @@ private theorem outage_selection_supporter (hv : (epbsSystem ep V).Valid r)
   obtain ⟨e, he, ℓ, hℓ, hsel⟩ := slottedConfirmation_iff.mp hx
   rcases hsel with ⟨q, hq, hk, hs, hqsel⟩ | ⟨hs, U, hu, hopt⟩
   · obtain ⟨w, i, k, a, ha, _, hij, has, hext⟩ := regular_selection_supporter_emitted hv svc
-      (σ := 0) (slot_nonneg 0) (fun s _ => outage_regular_committee_budget hout s) he hℓ
+      (σ := 0) (slot_nonneg 0) (le_add_of_nonneg_right zero_le_one)
+      (fun s _ => outage_regular_committee_budget hout s) he hℓ
       (Nat.zero_le _) ((tallyDelta_eq e).symm ▸ hq) hk hqsel hy ht
     exact ⟨w, i, k, a, ha, hij.le, has.trans hs, hext⟩
   · obtain ⟨w, i, k, a, ha, _, hij, has, hext⟩ := optimistic_selection_supporter_emitted hv
@@ -415,7 +416,8 @@ private theorem outage_compatible_of_tally_at_cast (clean : CleanRun r)
     have oz := originBy_iff.mpr ⟨y, j, p, hj, ht, hy, hsel⟩
     rcases lt_trichotomy s q.slot with hlt | heq | hgt
     · obtain ⟨w, k, m, c, hc, _, hkj, hcs, hzc⟩ := regular_selection_supporter_emitted
-        hv svc (σ := 0) (slot_nonneg 0) (fun s _ => outage_regular_committee_budget hout s) he hℓ
+        hv svc (σ := 0) (slot_nonneg 0) (le_add_of_nonneg_right zero_le_one)
+        (fun s _ => outage_regular_committee_budget hout s) he hℓ
         (Nat.zero_le _) hqe hk hreg hy ht
       exact run_extends_total clean (votes s x hx w k m c hkj (hBefore hkj) hc (hcs ▸ hlt)) hzc
     · exact outage_origins_same_slot clean hout svc hx (heq.symm ▸ oz)
