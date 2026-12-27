@@ -394,6 +394,7 @@ public import ConsensusLeanTest.Layers.Slots.EpbsGrow
 public import ConsensusLeanTest.Layers.Slots.EpbsHeads
 public import ConsensusLeanTest.Layers.Slots.EpbsKeepLocks
 public import ConsensusLeanTest.Layers.Slots.EpbsKeeps
+public import ConsensusLeanTest.Layers.Slots.EpbsKnows
 public import ConsensusLeanTest.Layers.Slots.EpbsLate
 public import ConsensusLeanTest.Layers.Slots.EpbsLockChain
 public import ConsensusLeanTest.Layers.Slots.EpbsLocks
