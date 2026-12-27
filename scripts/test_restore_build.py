@@ -22,7 +22,7 @@ class RestoreTests(unittest.TestCase):
         self.bin = self.root / "bin"
         self.bin.mkdir()
         # A deliberately closed PATH makes missing-tool tests independent of the host.
-        for tool in ("bash", "dirname", "python3", "grep", "mkdir", "mktemp", "rm", "mv", "tar", "cat"):
+        for tool in ("bash", "dirname", "python3", "grep", "mkdir", "mktemp", "rm", "mv", "tar", "cat", "timeout"):
             (self.bin / tool).symlink_to(shutil.which(tool))
         self.env = {**os.environ, "PATH": str(self.bin), "CALLS": str(self.root / "calls")}
         self.stub("git", 'if [ "$1" = rev-parse ]; then echo fixture-head; else exit 1; fi')
@@ -74,14 +74,15 @@ esac''')
                 self.assertIn(f"required tool {tool} not installed", result.stdout)
                 self.stub(tool, saved.split("\n", 1)[1])
 
-    def test_missing_artifact_falls_back_to_build(self):
+    def test_missing_artifact_skips_the_full_build(self):
         result = self.setup_tail()
         self.assertEqual(result.returncode, 0, result.stdout)
         self.assertIn("no lake-build artifact", result.stdout)
         calls = (self.root / "calls").read_text()
         self.assertIn("--paginate", calls)
         self.assertIn("per_page=100", calls)
-        self.assertIn("lake build\n", calls)
+        self.assertIn("SKIPPED the project build", result.stdout)
+        self.assertNotIn("lake build\n", calls)
         self.assertFalse((self.root / ".lake/build").exists())
 
     def test_setup_continues_after_restore_failure(self):
@@ -90,6 +91,27 @@ esac''')
         self.assertEqual(result.returncode, 0, result.stdout)
         self.assertIn("required tool gh not installed", result.stdout)
         self.assertIn("setup continues without it", result.stdout)
+        self.assertIn("SKIPPED the project build", result.stdout)
+        self.assertFalse((self.root / "calls").exists())
+
+    def test_setup_without_login_builds_only_on_an_existing_build(self):
+        self.stub("gh", "exit 1")
+        result = self.setup_tail()
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn("gh is not authenticated", result.stdout)
+        self.assertIn("SKIPPED the project build", result.stdout)
+        self.assertFalse((self.root / "calls").exists())
+        (self.root / ".lake/build").mkdir(parents=True)
+        result = self.setup_tail()
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertNotIn("SKIPPED", result.stdout)
+        self.assertIn("lake build\n", (self.root / "calls").read_text())
+
+    def test_setup_builds_on_a_restored_build(self):
+        result = self.setup_tail(ARTIFACT="1")
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertNotIn("SKIPPED", result.stdout)
+        self.assertEqual((self.root / ".lake/build/marker").read_text(), "restored\n")
         self.assertIn("lake build\n", (self.root / "calls").read_text())
 
     def test_failed_restore_preserves_previous_build_and_control_replaces_it(self):

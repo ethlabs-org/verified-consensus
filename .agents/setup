@@ -70,13 +70,21 @@ step "Lean toolchain $(cat lean-toolchain)"; timed install_toolchain
 # Clones the pinned packages of lake-manifest.json and downloads Mathlib's prebuilt oleans.
 step "Lake packages and Mathlib cache"; timed lake exe cache get
 # The project build of the newest green main run at or below HEAD (CI's `lake-build` artifact), so a snapshot
-# older than main rebuilds only the modules changed since, not the whole library. Optional: without gh access
-# or a matching artifact the prebuild below builds from scratch.
+# older than main rebuilds only the modules changed since, not the whole library. Optional: without a gh login
+# (GitHub serves artifacts to signed-in users only, and a fresh orb may have none yet) or a matching artifact it
+# restores nothing.
 step "Project build from CI (optional)"; timed optional scripts/restore-build.sh
-# Prebuild the default targets so the snapshot holds them (about 7 min cold on 4 cores, seconds when restored). A broken
-# commit must not fail setup: that would block the snapshot that holds everything above.
+# Prebuild the default targets on top of an existing build, so the snapshot holds them. Never from nothing: on two
+# cores that takes more than the 20 minutes after which setup is stopped, and a stopped setup leaves no snapshot. A
+# broken commit must not fail setup either: that would block the snapshot that holds everything above.
 step "lake build (default targets)"
 t=$SECONDS
-lake build || echo "WARNING: lake build failed; the toolchain and Mathlib cache are still installed" >&2
+if [[ ! -d .lake/build ]]; then
+  echo "WARNING: SKIPPED the project build: no build of main was restored (reason above). Lean and Mathlib are ready." >&2
+  echo "         Once gh is signed in: scripts/restore-build.sh && lake build. Or build only the modules you need." >&2
+else
+  timeout 10m lake build ||
+    echo "WARNING: lake build failed or took over 10 minutes; the toolchain and Mathlib cache are still installed" >&2
+fi
 printf '    (%ss)\n' "$((SECONDS - t))"
 step "lakeprof (optional)"; timed optional install_lakeprof
