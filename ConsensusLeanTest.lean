@@ -197,6 +197,7 @@ public import ConsensusLeanTest.Layers.Check.EpbsPayload
 public import ConsensusLeanTest.Layers.Check.EpbsQuick
 public import ConsensusLeanTest.Layers.Check.EpbsRecovery
 public import ConsensusLeanTest.Layers.Check.EpbsRun
+public import ConsensusLeanTest.Layers.Check.EpbsShown
 public import ConsensusLeanTest.Layers.Check.EpbsWalk
 public import ConsensusLeanTest.Layers.Check.Fast
 public import ConsensusLeanTest.Layers.Check.Framed

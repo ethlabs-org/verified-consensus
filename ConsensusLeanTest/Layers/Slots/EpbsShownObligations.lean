@@ -51,8 +51,11 @@ noncomputable def headThen (v : V) (i : Nat) : Spot r :=
   let L := Reads.atCut r v i
   spot r (AC.outputHead (Family.params L) L.node.ac (Goldilocks.Node.frame L.node) L.time)
 
-/-- The step in which the first `i` events end, in full delays from the start of the run. -/
-noncomputable def step (i : Nat) : Nat := (r.2.cutTime i / r.1.ΔAC).toNat
+/-- The step in which the first `i` events end, in full delays from the start of the run. A moment
+past the last event counts as the end of the run: a node shows there what it shows at the end, and
+`Display.Survives` asks at every moment. -/
+noncomputable def step (i : Nat) : Nat :=
+  (r.2.cutTime (min i r.2.events.length) / r.1.ΔAC).toNat
 
 /-- **The output of the run**, at the moments between two events. A node is asked if it is honest,
 has been awake since the start of the slot before the one whose votes give its head, and has already
