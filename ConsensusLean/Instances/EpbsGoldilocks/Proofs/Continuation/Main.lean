@@ -31,7 +31,7 @@ variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
 /-- **Continued liveness of a run that hands over within its horizon** (the field `continuedLive` of
 `ContinuedRun`), if good slots recur: transactions get in from the heal point through the
 horizon. -/
-theorem handover_txLive [ep.Stock] (ht : 3 * ep.fgSlots ≤ ep.timeout) (hv : rho.ExecutionValid)
+theorem handover_txLive [ep.Stock] (ht : HealTimeout ep) (hv : rho.ExecutionValid)
     (hc : ¬ rho.HashCollision) {g T : Time}
     (h : Handover (epbsAdvert ep) rho g T) (hT : T ≤ rho.horizon)
     {cap : Capability} (hcap : cap ≠ .final) {X N : ℕ+}
@@ -58,11 +58,12 @@ theorem handover_txLive [ep.Stock] (ht : 3 * ep.fgSlots ≤ ep.timeout) (hv : rh
 
 /-- **ePBS Goldilocks continues after healing.** -/
 theorem epbs_continues : EpbsContinues := by
-  intro ep hq ht L K V _ _ E rho hs
+  intro ep hq h3 L K V _ _ E rho hs
   have : EpbsParams.Stock _ := ⟨hq⟩
   by_cases hbad : rho.Forgery ∨ rho.HashCollision
   · exact .inr hbad
-  have healthy := (healthyCorrect ht V E rho hs).resolve_right hbad
+  have ht := HealTimeout.of_three h3
+  have healthy := (healthyCorrect (by omega) ht.six V E rho hs).resolve_right hbad
   refine or_failure_of_valid hs fun hv hc => ?_
   have safe : ∀ cap g, cap ≠ .final → epbsSchema.output cap = some g → ∀ X gst T,
       Handover K rho gst T → healFrom K rho cap X gst ≤ T →

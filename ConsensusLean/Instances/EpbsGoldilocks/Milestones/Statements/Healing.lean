@@ -44,15 +44,27 @@ theorem catchUp_lt_healCoeff (ep : EpbsParams) (X : ℕ+) (cap : Capability) :
     (12 : Time) + 1 ≤ ((epbsContract ep).params.heal cap X : Time) := by
   exact_mod_cast (show 12 + 1 ≤ _ by omega).trans (healCoeff_ge ep X cap)
 
+/-- **What healing needs of the timeout**: an FG vote arrives by it, and the reset fits before
+the heal point. How soon honest leaders come is a matter of the final window alone
+(`ProtocolBlocks.TimelyLeaders`). -/
+structure HealTimeout (ep : EpbsParams) : Prop where
+  slots : ep.fgSlots ≤ ep.timeout
+  six : 6 ≤ ep.timeout
+
+/-- The timeout of the certified statements. -/
+theorem HealTimeout.of_three {ep : EpbsParams} (h : 3 * ep.fgSlots ≤ ep.timeout) :
+    HealTimeout ep := by
+  have := ep.two_le_fgSlots
+  exact ⟨by omega, by omega⟩
+
 /-- The sign-gap-zero reserve, in delays, fits the advertised heal coefficient even
 at the smallest allowed timeout. This does not claim existence of a reset. -/
-theorem resetCoeff_fits (ep : EpbsParams) (X : ℕ+) (cap : Capability)
-    (h : 3 * ep.fgSlots ≤ ep.timeout) :
+theorem resetCoeff_fits (ep : EpbsParams) (X : ℕ+) (cap : Capability) (h : HealTimeout ep) :
     12 + (resetCoeff ep X + 8 * ep.k + 4 * (X : Nat) + 34) + 3 ≤
       (epbsContract ep).params.heal cap X := by
   refine le_trans ?_ (healCoeff_ge ep X cap)
   unfold resetCoeff
-  have := ep.two_le_fgSlots
+  have := h.six
   omega
 
 end Consensus.EpbsGoldilocks

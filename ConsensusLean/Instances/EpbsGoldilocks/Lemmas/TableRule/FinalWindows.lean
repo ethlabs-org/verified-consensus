@@ -73,49 +73,44 @@ private theorem state_eq {u v : V} {i j : Nat} (hu : Goldilocks.TableRule.Honest
   exact ProtocolBlocks.σ_eq_of_mem r1 r2 L.local_.coherent.1 s1 s2 h1 h2
 
 /-- **The final windows of a healthy run.** -/
-theorem epbs_finalWindows (ht : 3 * ep.fgSlots ≤ ep.timeout) {X : ℕ+} {g : Time}
-    (led : LedOn (epbsLeaders ep) (epbsAdvert ep) rho .final X (readyFrom (epbsAdvert ep) rho g)
-      rho.horizon) (fin : AnchorWindow (ep := ep) ⟨E, rho⟩ g X) :
+theorem epbs_finalWindows {X : ℕ+} {L : Nat} {g : Time}
+    (led : RunLedInTime (ep := ep) ⟨E, rho⟩ L X g) (fin : AnchorWindow (ep := ep) ⟨E, rho⟩ g X L) :
     FinalWindows (delays rho (epbsAdvert ep).params.catchUp) (epbsHost ep (pubOf E) hn) rho
-      (healFrom (epbsAdvert ep) rho .final X g) ((epbsAdvert ep).params.latency .final X)
-      (HonestBlock rho) := by
+      (healFrom (epbsAdvert ep) rho .final X g) (4 * ((X : Nat) + L) + 1) (HonestBlock rho) := by
   refine finalWindows_iff.2 fun q hq hh _ => ?_
   let r : (epbsSystem ep V).Run := ⟨E, rho⟩
   have hΔ := E.ΔAC_pos
   obtain ⟨h0, s, hslot, hgt, hlast, hgood⟩ := anchor_slot rho led hq hh
-  obtain ⟨i, B, l, D, hB, hBs, hD, hDs, -, -, ⟨u, k, hu, hDt, hBD, hheight⟩, hread⟩ :=
+  obtain ⟨i, B, l, D, hB, hBs, hD, hsD, hDs, -, -, ⟨u, k, hu, hDt, hBD, hfin⟩, hread⟩ :=
     anchorWindow_iff.1 fin s hslot (hq.trans_lt hgt) (hlast.trans hh) hgood
-  have L := epbs_link rho hn hv hc
+  have L' := epbs_link rho hn hv hc
   have hBt : B ∈ (Reads.atCut r u k).node.fg.tree := by
     by_cases e : B = D
     · exact e ▸ hDt
     · exact (Anc.mem hBD e).1
-  have hf := ep.two_le_fgSlots
-  have e4 : slotStart r (s + 3 * ep.fgSlots) =
-      slotStart r s + 12 * (ep.fgSlots : Time) * E.ΔAC := by
-    unfold slotStart; push_cast; ring
-  have h6 : (2 : Time) * E.ΔAC ≤ (ep.fgSlots : Time) * E.ΔAC :=
-    mul_le_mul_of_nonneg_right (by exact_mod_cast hf) hΔ.le
-  refine ⟨u, k, hu, B, hBt, D, hDt, ⟨i, hB⟩, ⟨l, hD⟩, hBD, by omega,
-    ProtocolBlocks.finalizesAt_of_anchor_window (L.holds hv hu).1 hheight ?_, ?_, ?_, ?_,
+  have hL := two_le_window hgood
+  have mono {m n : Nat} (h : m ≤ n) : slotStart r m ≤ slotStart r n :=
+    mul_le_mul_of_nonneg_left (Int.ofNat_le.mpr h) (mul_nonneg (by decide) hΔ.le)
+  refine ⟨u, k, hu, B, hBt, D, hDt, ⟨i, hB⟩, ⟨l, hD⟩, hBD, by omega, hfin, ?_, ?_, ?_,
     fun v hv' => ?_⟩
-  · change D.slot ≤ B.slot + ep.timeout
-    omega
   · change q < slotStart r B.slot
     rw [hBs]; exact hgt
   · change slotStart r B.slot + _ ≤ _
     rw [hBs]
+    have h := mono (show s + 2 ≤ s + L by omega)
+    have e : slotStart r (s + 2) = slotStart r s + 8 * E.ΔAC := by
+      unfold slotStart; push_cast; ring
     linarith
   · change slotStart r D.slot + _ ≤ _
-    rw [hDs]; exact hlast
-  · have hT0 : 0 ≤ q + delays rho ((epbsAdvert ep).params.latency .final X) :=
+    exact (add_le_add_left (mono hDs) _).trans hlast
+  · have hT0 : 0 ≤ q + delays rho (4 * ((X : Nat) + L) + 1) :=
       h0.trans (le_add_of_nonneg_right (mul_nonneg (Int.natCast_nonneg _) hΔ.le))
     obtain ⟨status, hm⟩ := hread _ hlast hh v ⟨hT0, hh, hv'⟩
     obtain ⟨C, hC, he, ha⟩ := onChain_held hm
     have hcv := honestCut_endCut (rho := rho) hT0 hv'.1
-    obtain rfl : C = B := L.local_.coherent.1 ((L.holds hv hcv).2 hC) ((L.holds hv hu).2 hBt)
+    obtain rfl : C = B := L'.local_.coherent.1 ((L'.holds hv hcv).2 hC) ((L'.holds hv hu).2 hBt)
       (congrArg (·.root) he)
-    have p := held_anc_prefix (L.holds hv hcv).1 ha
+    have p := held_anc_prefix (L'.holds hv hcv).1 ha
     have e := state_eq rho hn hv hc hu hcv hBt hC
     change ((nodeAt (epbsHost ep (pubOf E) hn) rho u k).fg.σ C.root).chain <+: _
     rw [e]

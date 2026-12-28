@@ -1,23 +1,23 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Contract
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Healing
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimeStatements
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.CallStore
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Progress
 import ConsensusLean.Lemmas.Tactic.Linarith
-import ConsensusLean.ProtocolBlocks.Lemmas.Arithmetic.FinalWindow
+import ConsensusLean.ProtocolBlocks.Lemmas.Arithmetic.ProposerGap
+import ConsensusLean.Lemmas.Blocks.Facts
 import ConsensusLean.ProtocolBlocks.Lemmas.FG.FinalWindow
 import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Chains
-import Mathlib.Tactic.FinCases
 import Mathlib.Tactic.Ring
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AttestDuty
 
 public section
 
-/-! # Timing of the four final-window duties
+/-! # Timing of the final window
 
-Progress supplies duties, not proposals. The last duty leaves a full AC delay before
-the read deadline, so all four proposer honesty holds are unclamped.
--/
+Leaders that come in time give the progress that healing needs, and the last proposal of a window
+reaches every reader one delay later. -/
 
 namespace Consensus.EpbsGoldilocks
 
@@ -26,53 +26,16 @@ open Blocks
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams}
   {r : (epbsSystem ep V).Run}
 
-private def finalRecurrence (ep : EpbsParams) (X : ℕ+) : Recurrence :=
-  ⟨⟨[0, ep.fgSlots, 2 * ep.fgSlots, 3 * ep.fgSlots], by simp⟩, X, 1⟩
-
-private theorem finalRecurrence_len (X : ℕ+) : (finalRecurrence ep X).len = X + 3 * ep.fgSlots := by
-  unfold finalRecurrence Recurrence.len Pattern.span
-  have h₂ : 2 * ep.fgSlots ≤ 3 * ep.fgSlots := by omega
-  have h₁ : ep.fgSlots ≤ 3 * ep.fgSlots := by omega
-  simp [max_eq_right h₂, max_eq_right h₁]
-
-/-- Reuse the available reset supplier: a singleton query ending by heal can be
-extended to a final-pattern query using the horizon through the fourth anchor. -/
-theorem finalProg_to_available {X : ℕ+} {g : Time} {s : Nat} :
-    let S := epbsSystem ep V
-    let K := epbsContract ep
-    let P := epbsProgress ep V
-    S.prog P K .final X (S.ready K g r) r.2.horizon r →
-    S.heal K .final X g r < slotStart r s →
-    slotStart r (s + 3 * ep.fgSlots) + r.1.ΔAC ≤ r.2.horizon →
-    S.prog P K .available X (S.ready K g r) (S.heal K .available X g r) r := by
-  intro S K P hp hs hhor
-  let Δ := r.1.ΔAC
-  let G : TimeGrid := ⟨4 * Δ, Int.mul_pos (by decide) r.1.ΔAC_pos⟩
-  let four := finalRecurrence ep X
-  let one : Recurrence := ⟨Pattern.single, X, 1⟩
-  let c := S.cDur K r
-  let start := S.ready K g r
-  let heal := S.heal K .available X g r
-  have hp' : PatternRecurrence r.2.point r.2.key (fun u => r.2.sel (.proposer u)) G four
-      c start r.2.horizon := hp
-  change PatternRecurrence r.2.point r.2.key (fun u => r.2.sel (.proposer u)) G one c start heal
-  intro t ht hend _
-  have hsingle : one.len = X := by simp [one, Recurrence.len, Pattern.single, Pattern.span]
-  rw [hsingle] at hend
-  have hs' : heal < (4 * Δ) * (s : Time) := hs
-  have hbound : (4 * Δ) * ((s + 3 * ep.fgSlots : Nat) : Time) + Δ ≤ r.2.horizon := hhor
-  have hfit : t + (four.len : Time) * G.slotLen ≤ r.2.horizon := by
-    rw [finalRecurrence_len]
-    change t + ((X + 3 * ep.fgSlots : Nat) : Time) * (4 * Δ) ≤ r.2.horizon
-    change t + (X : Time) * (4 * Δ) ≤ heal at hend
-    push_cast at hbound ⊢
-    linarith only [hend, hs', hbound, r.1.ΔAC_pos]
-  obtain ⟨u, hafter, hgap, hready⟩ := hp' t ht hfit hfit
-  refine ⟨u, hafter, hgap, ?_⟩
-  intro j hj
-  have hj0 : j = 0 := by simpa [one, Pattern.single] using hj
-  subst j
-  exact hready 0 (by simp [four, finalRecurrence])
+/-- **A run that is led in time has the progress of the available output**, as long as a whole
+window still fits. -/
+theorem available_of_ledInTime {L : Nat} {X : ℕ+} {g stop : Time} (led : RunLedInTime r L X g)
+    (h : stop + (L : Time) * (4 * r.1.ΔAC) ≤ r.2.horizon) :
+    (epbsSystem ep V).prog (epbsProgress ep V) (epbsContract ep) .available X
+      ((epbsSystem ep V).ready (epbsContract ep) g r) stop r := by
+  refine PatternRecurrence.mono (LedInTime.single led) le_rfl ?_
+  change stop ≤ min r.2.horizon r.2.horizon - (L : Time) * (4 * r.1.ΔAC)
+  rw [min_self]
+  linarith only [h]
 
 /-- At the exact relay deadline the accepting event precedes the reader's call.
 Normalize the deadline at both the consuming call and possible processing calls. -/

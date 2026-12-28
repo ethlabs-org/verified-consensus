@@ -68,6 +68,7 @@ public import ConsensusLeanTest.EpbsGoldilocks.RunKit.Solo.Step4
 public import ConsensusLeanTest.EpbsGoldilocks.RunKit.Solo.Trace
 public import ConsensusLeanTest.EpbsGoldilocks.RunKit.Store
 public import ConsensusLeanTest.EpbsGoldilocks.SettlementRejection
+public import ConsensusLeanTest.EpbsGoldilocks.ShorterTimeout
 public import ConsensusLeanTest.EpbsGoldilocks.Singleton.Run
 public import ConsensusLeanTest.EpbsGoldilocks.Singleton.Solo
 public import ConsensusLeanTest.EpbsGoldilocks.StatusSelectionRejection

@@ -63,7 +63,7 @@ theorem payloadVoted_sleepy [ep.Stock] (hv : rho.ExecutionValid) (hc : ¬ rho.Ha
 
 /-- **From the heal point on in a run that hands over within its horizon**, if a leader pattern of
 the available output recurs up to the heal point. -/
-theorem payloadVoted_handover [ep.Stock] (ht : 3 * ep.fgSlots ≤ ep.timeout)
+theorem payloadVoted_handover [ep.Stock] (ht : HealTimeout ep)
     (hv : rho.ExecutionValid) (hc : ¬ rho.HashCollision) {g T : Time}
     (h : Handover (epbsAdvert ep) rho g T) (hT : T ≤ rho.horizon) {X : ℕ+}
     (hheal : healFrom (epbsAdvert ep) rho .available X g ≤ T)
@@ -110,8 +110,7 @@ private theorem convictedBelow_of_faults (hv : rho.ExecutionValid) {α : ℚ}
   exact releases_not_conflict rho hv hk hm hcf
 
 /-- **A healthy run hands over at its horizon**, if the heal point is within it. -/
-theorem handover_of_healthy [ep.Stock]
-    (hv : rho.ExecutionValid) {g : Time}
+theorem handover_of_healthy [ep.Stock] (hv : rho.ExecutionValid) {g : Time}
     (h : Healthy (epbsAdvert ep) rho g) {X : ℕ+}
     (hheal : healFrom (epbsAdvert ep) rho .available X g ≤ rho.horizon) :
     Handover (epbsAdvert ep) rho g rho.horizon := by
@@ -121,7 +120,7 @@ theorem handover_of_healthy [ep.Stock]
 
 /-- **From the heal point on in a healthy run**, if a leader
 pattern of the available output recurs up to the heal point. -/
-theorem payloadVoted_healthy [ep.Stock] (ht : 3 * ep.fgSlots ≤ ep.timeout)
+theorem payloadVoted_healthy [ep.Stock] (ht : HealTimeout ep)
     (hv : rho.ExecutionValid) (hc : ¬ rho.HashCollision) {g : Time}
     (h : Healthy (epbsAdvert ep) rho g) {X : ℕ+}
     (hled : LedOn (epbsLeaders ep) (epbsAdvert ep) rho .available X

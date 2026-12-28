@@ -75,7 +75,7 @@ private theorem ready_before_drained {r : (epbsSystem ep V).Run} {g a : Time} {s
 /-- **A healthy run is sleepy from an honest proposal** whose slot closes before the heal point, for
 any quorum rule. `v` is a validator honest at a time after the heal point. -/
 theorem exists_start_of_healthy (reset : AnyRule.ResetHealBudgetSupply ep V)
-    (ht : 3 * ep.fgSlots ≤ ep.timeout) {r : (epbsSystem ep V).Run} {g : Time}
+    (ht : HealTimeout ep) {r : (epbsSystem ep V).Run} {g : Time}
     (run : RunHealthy r g) {cap : Capability} (hcap : cap = .available ∨ cap = .stable) {X : ℕ+}
     {v : V} {t : Time} (hvt : r.2.point.HonestAt v t)
     (hheal : (epbsSystem ep V).heal (epbsContract ep) cap X g r ≤ t) (hth : t ≤ r.2.horizon)
@@ -88,7 +88,7 @@ theorem exists_start_of_healthy (reset : AnyRule.ResetHealBudgetSupply ep V)
   have hclean := run.clean
   have hv := hclean.1
   have hΔ := r.1.ΔAC_pos
-  have hbd := run.healthy.resetBound hclean ((resetCut_le_heal ht X cap).trans hheal) hvt
+  have hbd := run.healthy.resetBound hclean ((resetCut_le_heal X cap).trans hheal) hvt
   obtain ⟨a, hreset, -, -, hdr, -, i, B, hB, hdB, hm, hBh, hBheal⟩ :=
     reset r g cap X hcap ht run _ hbd hprog (hheal.trans hth)
   have hD := hdr B.slot r.2.horizon hdB (by linarith) le_rfl
@@ -131,7 +131,7 @@ theorem exists_start_of_healthy (reset : AnyRule.ResetHealBudgetSupply ep V)
 /-- **A run that hands over at or after its heal point is sleepy from an honest proposal**, whose
 slot closes before the heal point. The slot before the proposal's already has a sleepy committee. -/
 theorem exists_start [ep.Stock] (reset : AnyRule.ResetHealBudgetSupply ep V)
-    (ht : 3 * ep.fgSlots ≤ ep.timeout) (hv : rho.ExecutionValid) (hc : ¬ rho.HashCollision)
+    (ht : HealTimeout ep) (hv : rho.ExecutionValid) (hc : ¬ rho.HashCollision)
     {g T : Time} (h : Handover (epbsAdvert ep) rho g T) (hT : T ≤ rho.horizon)
     {cap : Capability} (hcap : cap ≠ .final) {X : ℕ+}
     (hheal : healFrom (epbsAdvert ep) rho cap X g ≤ T)
@@ -161,7 +161,7 @@ theorem exists_start [ep.Stock] (reset : AnyRule.ResetHealBudgetSupply ep V)
     change 2 * (r.2.point.faultyAt r.2.horizon).card < _ at hhalf
     rw [huniv, Finset.card_univ] at hhalf
     omega
-  have hcut : resetCut r' g ≤ T := (resetCut_le_heal ht X cap).trans hheal
+  have hcut : resetCut r' g ≤ T := (resetCut_le_heal X cap).trans hheal
   have hbd := run.healthy.resetBound run.clean (v := v) hcut
     (fun hf => hvh (r.2.faultyAt_mono hT hf))
   have hprog : (epbsSystem ep V).prog (epbsProgress ep V) (epbsContract ep) cap X

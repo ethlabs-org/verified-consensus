@@ -27,7 +27,7 @@ variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V]
 
 set_option backward.isDefEq.respectTransparency false in
 /-- **Ready readers are safe from the heal point of a healthy run**, for any quorum rule. -/
-theorem readySafe_of_runHealthy (htimeout : 3 * ep.fgSlots ≤ ep.timeout)
+theorem readySafe_of_runHealthy (htimeout : HealTimeout ep)
     (reset : AnyRule.ResetHealBudgetSupply ep V)
     (healAfterReset : ∀ (r : (epbsSystem ep V).Run) g rh a u z,
       CleanRun r → DrainedFrom r g rh a u z → HealedFrom r u z)
@@ -54,7 +54,7 @@ theorem readySafe_of_runHealthy (htimeout : 3 * ep.fgSlots ≤ ep.timeout)
         ReadyCut r y k → RunExtends r (confirmedReadAtCut r y j) (confirmedReadAtCut r y k) := by
     intro v t ht hth hvt
     have hh : heal ≤ r.2.horizon := ht.trans hth
-    have hbd := run.healthy.resetBound clean ((resetCut_le_heal htimeout X cap).trans ht) hvt
+    have hbd := run.healthy.resetBound clean ((resetCut_le_heal X cap).trans ht) hvt
     obtain ⟨a, _, _, _, hdrained, _, i, B, hopen, hslot, hstart, hmargin, hbefore⟩ :=
       reset r g cap X hcap htimeout run _ hbd hprogress hh
     have htime : evtTime r i = slotStart r B.slot := proposed_time hopen.1
@@ -81,7 +81,7 @@ theorem readySafe_of_runHealthy (htimeout : 3 * ep.fgSlots ≤ ep.timeout)
       (extend v j k hjk (hstrict _ hj.2) (hcut hk.1) ⟨hj.1, hv'⟩ ⟨hk.1, hw'⟩)
 
 /-- **Healed safety at the stock rule** (`healedSafe`). -/
-theorem healedSafe_of [ep.Stock] (htimeout : 3 * ep.fgSlots ≤ ep.timeout)
+theorem healedSafe_of [ep.Stock] (htimeout : HealTimeout ep)
     (reset : AnyRule.ResetHealBudgetSupply ep V)
     (healAfterReset : ∀ (r : (epbsSystem ep V).Run) g rh a u z,
       CleanRun r → DrainedFrom r g rh a u z → HealedFrom r u z)

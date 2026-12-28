@@ -275,19 +275,21 @@ theorem goldilocks_joins {M : Mechanism} {r : Nat} (one : 1 ≤ r) (hM : M.Hands
 
 /-- **A validator joins ePBS**, with every policy that hands over and settles. -/
 theorem epbs_joins {M : Mechanism} {r : Nat} (one : 1 ≤ r) (hM : M.HandsOver)
-    (settles : M.Settles r) (ep : EpbsGoldilocks.EpbsParams) (ht : 3 * ep.fgSlots ≤ ep.timeout)
+    (settles : M.Settles r) (ep : EpbsGoldilocks.EpbsParams) (ht2 : 2 * ep.fgSlots ≤ ep.timeout)
+    (ht6 : 6 ≤ ep.timeout)
     (V : Type) [Fintype V] [DecidableEq V] (h2 : 2 ≤ Fintype.card V) :
     ∃ (E : Env V) (rho : Run (EpbsGoldilocks.epbsFamily (EpbsGoldilocks.withPolicy M ep)) E),
       Joins (EpbsGoldilocks.epbsAdvert (EpbsGoldilocks.withPolicy M ep))
         (views M (EpbsGoldilocks.epbsHost (EpbsGoldilocks.withPolicy M ep))) rho := by
   have hn : 1 ≤ Fintype.card V := by omega
-  have ht' : 3 * (EpbsGoldilocks.withPolicy M ep).fgSlots ≤
-      (EpbsGoldilocks.withPolicy M ep).timeout := ht
+  replace ht2 : 2 * (EpbsGoldilocks.withPolicy M ep).fgSlots ≤
+      (EpbsGoldilocks.withPolicy M ep).timeout := ht2
+  replace ht6 : 6 ≤ (EpbsGoldilocks.withPolicy M ep).timeout := ht6
   have hS : (EpbsGoldilocks.withPolicy M ep).quorum = M.quorum := rfl
-  generalize EpbsGoldilocks.withPolicy M ep = ep' at ht' hS ⊢
+  generalize EpbsGoldilocks.withPolicy M ep = ep' at ht2 ht6 hS ⊢
   let E : Env V := ⟨2, by decide, fun _ _ => true⟩
   have A := EpbsGoldilocks.epbs_exampleFacts (E := E) hM hS (fun _ _ => rfl) one_lt_two hn
-    fun rho hv hc i => EpbsGoldilocks.epbs_healthyRows hS hM ht' hn rho hv hc i 0
+    fun rho hv hc i => EpbsGoldilocks.epbs_healthyRows hS hM ht2 ht6 hn rho hv hc i 0
   have hβ : (0 : ℚ) < 1 / 3 := by norm_num
   exact ⟨E, joins_of (N := EpbsGoldilocks.epbsHost ep') hn one hM settles A
     (Nat.le_of_ble_eq_true rfl) hβ one_lt_two h2⟩

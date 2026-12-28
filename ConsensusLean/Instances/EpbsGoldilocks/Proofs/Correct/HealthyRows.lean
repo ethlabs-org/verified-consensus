@@ -56,13 +56,14 @@ theorem resetHealBudgetSupply : AnyRule.ResetHealBudgetSupply ep V :=
 theorem healthyReadPoint : AnyRule.HealthyReadPoint ep V where
   healed := healthyReadPoint_healed healedReadCovers_of_drained
   proposal := healthyReadPoint_proposal_of_drained
-  finalized r g X htimeout run hp := by
+  finalized r g X L htimeout run led := by
     have unan (rh : Nat) (a : Time) : FinalOpeningHeads r g rh a r.2.horizon :=
       finalOpeningHeads_of_drained (r := r) g a r.2.horizon
     have line (rh : Nat) (a : Time) := finalOpeningLine_of_heads (unan rh a)
-    refine anchorWindow_of_steps resetHealBudgetSupply htimeout run hp (fun rh a => ?_)
+    refine anchorWindow_of_steps resetHealBudgetSupply htimeout run led (fun rh a => ?_)
       (fun rh a => finalParentTransfer_of_line r (finalGapTwoInputs_of_heads (heads r g rh a _))
         (finalParentLine_of_heads (heads r g rh a _)))
+      (fun rh a u dr => heal_after_reset_of_drained r g rh a u _ run.clean dr)
       (finalProposalRows r)
       (fun rh a => finalCloseRows_of_report_cover r (finalAnchorReportCover_of_drained g a _)
         finalCrossedParent_of_run (unan rh a) (line rh a))
@@ -82,7 +83,7 @@ private theorem prog_of_ledOn {cap : Capability} {X : ℕ+} {a b : Time}
   exact h
 
 /-- **Healed safety**: ready readers are safe from the heal point on. -/
-theorem healedSafe_of_facts (ht : 3 * ep.fgSlots ≤ ep.timeout) {hn : 1 ≤ (pubOf E).n}
+theorem healedSafe_of_facts (ht : HealTimeout ep) {hn : 1 ≤ (pubOf E).n}
     (hv : rho.ExecutionValid) (hc : ¬ rho.HashCollision) {g : Time} (h : HealthyFacts hn rho g)
     {cap : Capability} {out : Output} (hcap : cap ≠ .final)
     (hout : epbsSchema.output cap = some out) {X : ℕ+}
@@ -97,18 +98,16 @@ theorem healedSafe_of_facts (ht : 3 * ep.fgSlots ≤ ep.timeout) {hn : 1 ≤ (pu
     (fun r g rh a u z hc hd => heal_after_reset_of_drained r g rh a u z hc hd)
     healthyReadPoint (runHealthy_of_facts hv hc h) hcap' (prog_of_ledOn hled)
 
-/-- **The final windows**: four anchors after the heal point finalize
-the first one. -/
-theorem anchorWindow_of_facts (ht : 3 * ep.fgSlots ≤ ep.timeout) {hn : 1 ≤ (pubOf E).n}
+/-- **The final windows**: anchors after the heal point that come in time finalize the first one. -/
+theorem anchorWindow_of_facts (ht : HealTimeout ep) {hn : 1 ≤ (pubOf E).n}
     (hv : rho.ExecutionValid) (hc : ¬ rho.HashCollision) {g : Time} (h : HealthyFacts hn rho g)
-    {X : ℕ+} (hled : LedOn (epbsLeaders ep) (epbsAdvert ep) rho .final X
-      (readyFrom (epbsAdvert ep) rho g) rho.horizon) :
-    AnchorWindow (ep := ep) ⟨E, rho⟩ g X :=
-  healthyReadPoint.finalized _ g X ht (runHealthy_of_facts hv hc h) (prog_of_ledOn hled)
+    {X : ℕ+} {L : Nat} (led : RunLedInTime (ep := ep) ⟨E, rho⟩ L X g) :
+    AnchorWindow (ep := ep) ⟨E, rho⟩ g X L :=
+  healthyReadPoint.finalized _ g X L ht (runHealthy_of_facts hv hc h) led
 
 /-- **Healed ancestry**: from the heal point on, honest proposals extend
 one another. -/
-theorem healedFrom_of_facts (ht : 3 * ep.fgSlots ≤ ep.timeout) {hn : 1 ≤ (pubOf E).n}
+theorem healedFrom_of_facts (ht : HealTimeout ep) {hn : 1 ≤ (pubOf E).n}
     (hv : rho.ExecutionValid) (hc : ¬ rho.HashCollision) {g : Time} (h : HealthyFacts hn rho g)
     {X : ℕ+} (hled : LedOn (epbsLeaders ep) (epbsAdvert ep) rho .available X
       (readyFrom (epbsAdvert ep) rho g) (healFrom (epbsAdvert ep) rho .available X g))
@@ -123,7 +122,7 @@ theorem healedFrom_of_facts (ht : 3 * ep.fgSlots ≤ ep.timeout) {hn : 1 ≤ (pu
   have mono {u v : Nat} (h : u ≤ v) : slotStart r u ≤ slotStart r v :=
     mul_le_mul_of_nonneg_left (Int.ofNat_le.mpr h) (Int.mul_nonneg (by decide) hΔ.le)
   have hbd := run.healthy.resetBound run.clean
-    ((resetCut_le_heal ht X .available).trans (hs.trans (mono hsB)))
+    ((resetCut_le_heal X .available).trans (hs.trans (mono hsB)))
     (fun hf => hB.2 (r.2.faultyAt_mono (le_add_of_nonneg_right hΔ.le) hf))
   obtain ⟨a, -, -, -, hdr, hround, -⟩ :=
     resetHealBudgetSupply r g .available X (.inl rfl) ht run _ hbd (prog_of_ledOn hled) hh

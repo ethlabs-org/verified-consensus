@@ -433,7 +433,7 @@ honest signature above the snapshot height, hence a reset strictly after the sna
 the reset coefficient and `k` slots (stock `HealingEdges.lean:exists_reset_within`,
 `PreparationReset.lean:204–220`). The progress may start earlier and last longer. -/
 theorem exists_reset_of_rise {g : Time} {rh : Nat} {cap : Capability} {X : ℕ+}
-    (hc : cap = .available ∨ cap = .stable) (h3fg : 3 * ep.fgSlots ≤ ep.timeout)
+    (hc : cap = .available ∨ cap = .stable) (h3fg : HealTimeout ep)
     (hrun : RunHealthy r g) (hbd : ResetBound r g rh r.2.horizon) {ready stop : Time}
     (hp : (epbsSystem ep V).prog (epbsProgress ep V) (epbsContract ep) cap X ready stop r)
     (hle : ready ≤ (epbsSystem ep V).ready (epbsContract ep) g r)
@@ -493,7 +493,7 @@ theorem exists_reset_of_rise {g : Time} {rh : Nat} {cap : Capability} {X : ℕ+}
     have h3' : nr (2 * base + 3) = 0 := by simp [nr]
     simp only [Finset.sum_range_succ, Finset.sum_range_zero, len, h0, h1, h2, h3']
     have hρ : (6 : Time) ≤ ρ := by
-      have : 6 ≤ ρ := by simp only [ρ]; omega
+      have : 6 ≤ ρ := h3fg.six.trans (Nat.le_add_right _ _)
       exact_mod_cast this
     have hcoef : (resetCoeff ep X : Time) =
         16 * (ep.k : Time) + 16 * (X : Nat) + 16 * ((ep.timeout : Time) + (X : Nat)) + 48 := by
@@ -540,7 +540,8 @@ theorem exists_reset_of_rise {g : Time} {rh : Nat} {cap : Capability} {X : ℕ+}
     simp only [len, L0, ρ]
     push_cast
     nlinarith only [hs₀a.2]
-  obtain ⟨y, j, att, hy, hs, hlt, hj⟩ := rise_signs hrun hnet hTz (by omega) (by omega)
+  obtain ⟨y, j, att, hy, hs, hlt, hj⟩ := rise_signs hrun hnet hTz h3fg.slots
+    (le_trans (by decide) h3fg.six)
     (hrf r g T hrun hnet hcatch hTz) hc hp hW
     (by linarith only [ha, hready, hcl, hΔ, hkΔ, hlo])
     (by

@@ -114,7 +114,7 @@ theorem slotStart_drain_bounds {a : Time} (ha : 0 ≤ a) :
 /-- The reset coefficient leaves a complete nonfinal proposer window after both readiness
 and the drain, with enough time left over to read the opening. -/
 private theorem exists_ready_opening_slot {cap : Capability} (hc : cap = .available ∨ cap = .stable)
-    {g a : Time} {X : ℕ+} (hparam : 3 * ep.fgSlots ≤ ep.timeout) (ha : 0 ≤ a)
+    {g a : Time} {X : ℕ+} (hparam : HealTimeout ep) (ha : 0 ≤ a)
     (hab : a ≤ (epbsSystem ep V).ready (epbsContract ep) g r + (resetCoeff ep X : Time) * r.1.ΔAC)
     (hp : (epbsSystem ep V).prog (epbsProgress ep V) (epbsContract ep) cap X
       ((epbsSystem ep V).ready (epbsContract ep) g r)
@@ -197,7 +197,7 @@ private theorem drainedFrom_of_reset_service {g a z : Time} {u : Nat}
 The service input is through the run horizon, since callers may query any later cut. -/
 theorem resetHealBudgetSupply_of_observed_reset
     (hreset : ∀ (r : (epbsSystem ep V).Run) g rh cap (X : ℕ+),
-      (cap = .available ∨ cap = .stable) → 3 * ep.fgSlots ≤ ep.timeout → RunHealthy r g →
+      (cap = .available ∨ cap = .stable) → HealTimeout ep → RunHealthy r g →
       ResetBound r g rh r.2.horizon →
       let S := epbsSystem ep V
       let K := epbsContract ep
@@ -247,7 +247,7 @@ theorem resetHealBudgetSupply_of_observed_reset
   refine ⟨a, hr, hab, ⟨j, hj, hjc, hjt.trans htr⟩, ?_, ?_, i, B, hB, ?_⟩
   · intro u z hu hz hbound
     obtain ⟨hnet, hcatch, hrestart⟩ := hservice r g z hh hbound
-    exact drainedFrom_of_reset_service (by omega) hh.healthy hbd ha hr
+    exact drainedFrom_of_reset_service hparam.slots hh.healthy hbd ha hr
       hnet hcatch hrestart hu hz hbound
   · linarith only [hread, hslot]
   · rw [hBs]

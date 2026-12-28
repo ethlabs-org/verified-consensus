@@ -953,6 +953,14 @@ recorded reason says so. The rules are in `specs/epbs-goldilocks/tex/spec.tex`.
   from which the honest leaders of the next `L` slots, wherever they are, come in time
   (`goldilocks_finalLive_of_ledInTime`). This is the premise for leaders drawn at random. A recurring pattern that
   comes in time is a case of it (`PatternRecurrence.ledInTime`), and the proof reads only `LedInTime`.
+- **ePBS.** The ePBS proofs use the same window (`RunLedInTime`, `Lemmas/RegimeStatements`). Healing needs
+  `c ≤ δ_t` and `δ_t ≥ 6` (`HealTimeout`), and the guarantees with the four leaders hold for `2c ≤ δ_t` (`healthyCorrect`),
+  while the certified statement asks for `3c ≤ δ_t`. `finalLive_of_ledInTime` is the final ledger when leaders
+  come in time and good slots recur: the first slot of a window needs an honest leader, a leader directly before the
+  last slot does not count, and the others may be anywhere. At `fgSlots = 2` the two bounds are the same.
+  **Not covered: validators that vote once per round.** The ePBS model has no such schedule. Every validator
+  reports at every slot's close, so `c = fgSlots` counts only the delivery of a vote, and nothing here is proved for a
+  vote that also waits for its validator's turn.
 - **Two leaders in the last two slots.** The window leaves out a leader at `span − 1`: the run may end one delay after
   the last slot, before both proposals are on one chain.
 - **Coverage.** The window coverage comes from the anchor route (`cacheCoverage_of_timelyLeaders_upTo_at`,

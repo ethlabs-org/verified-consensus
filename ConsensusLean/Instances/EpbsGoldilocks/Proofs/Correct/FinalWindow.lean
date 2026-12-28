@@ -21,7 +21,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudget
 import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Invariant
 import ConsensusLean.ProtocolBlocks.Lemmas.Arithmetic.CoefficientAdapters
 
-/-! # The final window of a healthy run: four anchors finalize the first one -/
+/-! # The final window of a healthy run: anchors that come in time finalize the first one -/
 
 public section
 
@@ -56,19 +56,18 @@ private theorem final_anchor_of_ready {r : (epbsSystem ep V).Run} {s : Nat}
   · simpa only [hkey, hslot] using hread
 
 open Goldilocks FGProjection.RunCuts in
-/-- The fourth acceptance covers the fixed first anchor at every later ready
+/-- The last acceptance of a window covers the fixed first anchor at every later ready
 read, using the reader's actual deadline call and the drained horizon. -/
 private theorem final_read_of_window {r : (epbsSystem ep V).Run} {g a z T : Time}
     {u i j : Nat} {y : V} {A D : Beacon (Fintype.card V)} (run : RunHealthy r g)
     (dr : DrainedFrom r g rh a u z) (prop : HonestProposal r i D)
     (accept : AcceptAt r (r.2.key D.proposer) i D)
     (hstart : max g 0 ≤ slotStart r D.slot) (hgen : D.root ≠ ep.genesisRoot)
-    (span : D.slot ≤ A.slot + ep.timeout)
     (call : IsCall r y j) (ht : evtTime r j = slotStart r D.slot + r.1.ΔAC)
     (hz : evtTime r j ≤ z) (hT : evtTime r j ≤ T) (ready : ReadyRead ep r y T)
     (hanc : ((Reads.atCut r (r.2.key D.proposer) (i + 1)).node.fg).Anc A D)
-    (hheight : let st := (Reads.atCut r (r.2.key D.proposer) (i + 1)).node.fg
-      (st.σ A.root).h + 3 ≤ (st.σ D.root).h) :
+    (hfin : ProtocolBlocks.FinalizesAt
+      (Reads.atCut r (r.2.key D.proposer) (i + 1)).node.fg A D) :
     ∃ status, OnChain ep r .finalized y T (eraseBlock A) status := by
   have hi : evtTime r i = slotStart r D.slot := proposed_time prop.1
   have hij : evtTime r i ≤ evtTime r j := by linarith only [hi, ht, r.1.ΔAC_pos]
@@ -80,7 +79,7 @@ private theorem final_read_of_window {r : (epbsSystem ep V).Run} {g a z T : Time
   have hnorm := final_relay_deadline_eq r dr run call hy hz (hi.symm ▸ hstart) (hi.symm ▸ ht)
   exact finalized_window_onChain hn run.clean dr.reset.net accept hx
     ((le_max_left g 0).trans (hi.symm ▸ hstart)) call hz hT (hi.symm ▸ ht) hnorm ready
-    ((run.healthy.quorum hn).agree.mono ready.2.1) hgen hanc hheight span
+    ((run.healthy.quorum hn).agree.mono ready.2.1) hgen hanc hfin
 
 open Goldilocks in
 /-- A released anchor that the proposer accepted is not the genesis block. -/
@@ -116,93 +115,108 @@ private theorem final_relay_call {r : (epbsSystem ep V).Run} {g t T : Time} {y :
   · simp [evtTime, Model.Run.cutTime, hj, Model.Event.time]
 
 open Goldilocks in
-/-- **The final windows of a healthy run**, from four fixed proposals and their adjacent close and
-acceptance evidence. -/
-theorem anchorWindow_of_steps {r : (epbsSystem ep V).Run} {g : Time} {X : ℕ+}
-    (reset : AnyRule.ResetHealBudgetSupply ep V) (htimeout : 3 * ep.fgSlots ≤ ep.timeout)
-    (run : RunHealthy r g)
-    (hp : let S := epbsSystem ep V; let K := epbsContract ep
-      S.prog (epbsProgress ep V) K .final X (S.ready K g r) r.2.horizon r)
+/-- **The final windows of a healthy run**, from fixed proposals that come in time and their close
+and acceptance evidence. -/
+theorem anchorWindow_of_steps {r : (epbsSystem ep V).Run} {g : Time} {X : ℕ+} {L : Nat}
+    (reset : AnyRule.ResetHealBudgetSupply ep V) (htimeout : HealTimeout ep)
+    (run : RunHealthy r g) (led : RunLedInTime r L X g)
     (seed : ∀ rh a, FinalAnchorSeed r g rh a r.2.horizon)
     (transfer : ∀ rh a, ShortHorizonParentTransfer r g rh a r.2.horizon)
+    (healed : ∀ rh a u, DrainedFrom r g rh a u r.2.horizon → HealedFrom r u r.2.horizon)
     (proposal : FinalProposalRows r) (rows : ∀ rh a, FinalCloseRows r g rh a r.2.horizon) :
-    AnchorWindow r g X := by
-  refine anchorWindow_iff.2 fun s hs hpost hT duties => ?_
+    AnchorWindow r g X L := by
+  classical
+  refine anchorWindow_iff.2 fun s hs hpost hT hO => ?_
+  have hΔ := r.1.ΔAC_pos
   have hstart : max g 0 + 4 * r.1.ΔAC ≤ slotStart r s := by
     change max g 0 + ((epbsContract ep).params.heal .final X : Time) * r.1.ΔAC <
       slotStart r s at hpost
     have := ProtocolBlocks.ready_le_heal (g := g) r.1.ΔAC_pos (catchUp_lt_healCoeff ep X .final)
     linarith [r.1.ΔAC_pos]
   have mono {u v : Nat} (h : u ≤ v) : slotStart r u ≤ slotStart r v :=
-    mul_le_mul_of_nonneg_left (Int.ofNat_le.mpr h) (Int.mul_nonneg (by decide) r.1.ΔAC_pos.le)
-  have pick (j : Nat) (hj : j ∈ [0, ep.fgSlots, 2 * ep.fgSlots, 3 * ep.fgSlots]) :
-      ∃ i B, HonestProposal r i B ∧ B.slot = s + j ∧
-        ReadyRead ep r (r.2.key B.proposer) (slotStart r B.slot) := by
-    have hjle : j ≤ 3 * ep.fgSlots := by simp at hj; omega
-    exact final_anchor_of_ready run.clean (by omega : 0 < s + j)
-      ((add_le_add_left (mono (by omega : s + j ≤ s + 3 * ep.fgSlots)) _).trans hT)
-      (duties j hj)
-  obtain ⟨i, A, ha, hAs, hAr⟩ := pick 0 (by simp)
-  rw [Nat.add_zero] at hAs
-  obtain ⟨j, B, hb, hBs, -⟩ := pick ep.fgSlots (by simp)
-  obtain ⟨k, C, hc, hCs, -⟩ := pick (2 * ep.fgSlots) (by simp)
-  obtain ⟨l, D, hd, hDs, -⟩ := pick (3 * ep.fgSlots) (by simp)
+    mul_le_mul_of_nonneg_left (Int.ofNat_le.mpr h) (Int.mul_nonneg (by decide) hΔ.le)
+  have plus (u n : Nat) : slotStart r (u + n) = slotStart r u + 4 * r.1.ΔAC * n := by
+    simp only [slotStart, Nat.cast_add, mul_add]
+  generalize hOdef : {j | (j ≤ L ∧ j + 1 ≠ L) ∧ _} = O at hO
+  have mem {j : Nat} (hj : j ∈ O) := (hOdef ▸ hj : j ∈ {j | (j ≤ L ∧ j + 1 ≠ L) ∧ _})
+  have pick {j : Nat} (hj : j ∈ O) : ∃ i B, HonestProposal r i B ∧ B.slot = s + j ∧
+      ReadyRead ep r (r.2.key B.proposer) (slotStart r B.slot) :=
+    final_anchor_of_ready run.clean (by omega : 0 < s + j)
+      ((add_le_add_left (mono (Nat.add_le_add_left (mem hj).1.1 s)) _).trans hT) (mem hj).2
+  have h0 := hO.first
+  have hex : ∀ j, ∃ i B, j ∈ O → HonestProposal r i B ∧ B.slot = s + j ∧
+      ReadyRead ep r (r.2.key B.proposer) (slotStart r B.slot) := fun j => by
+    by_cases hj : j ∈ O
+    · obtain ⟨i, B, h⟩ := pick hj
+      exact ⟨i, B, fun _ => h⟩
+    · obtain ⟨i, B, -⟩ := pick h0
+      exact ⟨i, B, fun h => absurd h hj⟩
+  choose i Q hQ using hex
+  -- the last leader of the window
+  have hl : Nat.findGreatest (· ∈ O) L ∈ O :=
+    Nat.findGreatest_spec (P := (· ∈ O)) (Nat.zero_le _) h0
+  have hlO : ∀ j ∈ O, j ≤ Nat.findGreatest (· ∈ O) L := fun j hj =>
+    Nat.le_findGreatest (mem hj).1.1 hj
+  generalize Nat.findGreatest (· ∈ O) L = l at hl hlO
+  have hlL := (mem hl).1
   have hf := ep.two_le_fgSlots
-  have hAB : A.slot < B.slot := by omega
-  have hBC : B.slot < C.slot := by omega
-  have hCD : C.slot + 2 ≤ D.slot := by omega
-  have hAd : slotStart r (A.slot + 3 * ep.fgSlots) + r.1.ΔAC ≤ r.2.horizon := hAs ▸ hT
-  have hDd : slotStart r D.slot + r.1.ΔAC ≤ r.2.horizon := hDs ▸ hT
+  obtain ⟨hA, hAs, hAr⟩ := hQ 0 h0
+  rw [Nat.add_zero] at hAs
   have hbd := run.healthy.resetBound run.clean
-    ((resetCut_le_heal htimeout X .final).trans hpost.le) (hAs ▸ hAr).2.2.1
-  obtain ⟨a, i₀, Q, hQ, hQpos, hQg, hQA, hQdr, hAdr⟩ :=
-    final_opening_before_anchor r reset htimeout run hbd hp hpost hT le_rfl
-  rw [← hAs] at hQA hAdr
-  have drained {u : Nat} (hu : A.slot ≤ u) : DrainedFrom r g (heldHeight r g) a u r.2.horizon :=
+    ((resetCut_le_heal X .final).trans hpost.le) (hAs ▸ hAr).2.2.1
+  obtain ⟨a, i₀, P, hP, hPpos, hPg, hPA, hPdr, hAdr⟩ :=
+    final_opening_before_anchor r reset htimeout run hbd led hpost hT le_rfl
+  have drained {u : Nat} (hu : s ≤ u) : DrainedFrom r g (heldHeight r g) a u r.2.horizon :=
     { hAdr with
       margin := le_trans hAdr.margin (sub_le_sub_right (mono hu) _)
       drain := hAdr.drain.trans hu }
-  have accepted {u : Nat} {E : Beacon (Fintype.card V)} (hE : HonestProposal r u E)
-      (hs : 0 < E.slot) := proposal_own_accept run.clean.1 run.clean.2 hE hs
-  obtain ⟨haa, _⟩ := accepted ha (by omega)
-  obtain ⟨hba, p, eB, _, heB, _, hcB⟩ := accepted hb (by omega)
-  obtain ⟨hca, q, eC, _, heC, _, hcC⟩ := accepted hc (by omega)
-  obtain ⟨hda, w, eD, _, heD, _, hcD⟩ := accepted hd (by omega)
-  have hclose : slotStart r A.slot + 6 * r.1.ΔAC ≤ r.2.horizon := by
-    have hm := mono (show A.slot + 2 ≤ A.slot + 3 * ep.fgSlots by omega)
-    unfold slotStart at hm hAd ⊢
-    push_cast at hm hAd
-    linarith only [hm, hAd, r.1.ΔAC_pos]
-  have hseed := (finalAnchorSeed_iff r g a r.2.horizon).mp (seed _ a)
-    i₀ Q i A run hQdr hQ hQpos hQg ha hQA hclose haa
-  have bound {u : Nat} (hu : u ≤ D.slot) : slotStart r u ≤ r.2.horizon :=
-    (mono hu).trans (by linarith only [hDd, r.1.ΔAC_pos])
-  have ready {u : Nat} (hu : s ≤ u) : max g 0 + 4 * r.1.ΔAC ≤ slotStart r u :=
-    hstart.trans (mono hu)
-  obtain ⟨h₁, hBs'⟩ := final_adjacent_step_of_suppliers r run hAdr (transfer _ a) proposal
-    (rows _ a)
-    ha hb (by omega) (ready (by omega)) haa (bound (by omega)) hseed heB hcB
-  obtain ⟨h₂, hCs'⟩ := final_adjacent_step_of_suppliers r run (drained hAB.le)
-    (transfer _ a) proposal (rows _ a) hb hc (by omega) (ready (by omega))
-    hba (bound (by omega)) hBs' heC hcC
-  obtain ⟨h₃, _⟩ := final_adjacent_step_of_suppliers r run (drained (by omega))
-    (transfer _ a) proposal (rows _ a) hc hd (by omega) (ready (by omega))
-    hca (bound le_rfl) hCs' heD hcD
-  have hDstart : max g 0 ≤ slotStart r D.slot := by
-    have := ready (show s ≤ D.slot by omega)
-    linarith only [this, r.1.ΔAC_pos]
-  have hrelay := hDstart.trans (le_add_of_nonneg_right r.1.ΔAC_pos.le)
-  obtain ⟨anc, height⟩ := final_window_of_own_accepts r run hAdr (transfer _ a)
-    ha hb hc hd le_rfl (by omega) (by omega) hCD (bound le_rfl) heB heC heD hcB hcC hcD h₁ h₂ h₃
-  have hDt : evtTime r l = slotStart r D.slot := proposed_time hd.1
-  refine ⟨i, A, l, D, ha, hAs, hd, hDs, final_anchor_ne_genesis (hAs ▸ hs) haa, hAs ▸ hAr,
-    ⟨r.2.key D.proposer, l + 1, ⟨hda.1, fun hf => hd.2 (r.2.faultyAt_mono
-      (hDt ▸ le_add_of_nonneg_right r.1.ΔAC_pos.le) hf)⟩, accepted_mem_post hda, anc, height⟩, ?_⟩
+  have accepted {j : Nat} (hj : j ∈ O) :=
+    proposal_own_accept run.clean.1 run.clean.2 (hQ j hj).1 (proposed_slot_pos (hQ j hj).1.1)
+  have hle {j : Nat} (hj : j ∈ O) : slotStart r (s + j) ≤ r.2.horizon :=
+    (mono (Nat.add_le_add_left (mem hj).1.1 s)).trans (by linarith only [hT, hΔ])
+  have hlH : slotStart r (s + l) + r.1.ΔAC ≤ r.2.horizon :=
+    (add_le_add_left (mono (Nat.add_le_add_left hlL.1 s)) _).trans hT
+  obtain ⟨anc, fin⟩ := finalizesAt_of_own_accepts r run hAdr (transfer _ a)
+    (healed _ a s hAdr) hO (fun j hj => (hQ j hj).1) (fun j hj => (hQ j hj).2.1) hl hlO (hle hl)
+    (fun j hj hjl => by
+      -- a neighbour of the last leader means that the window goes on for two more slots
+      have h2 : l + 2 ≤ L := by have := (mem hj).1.2; omega
+      have h := mono (show s + l + 2 ≤ s + L by omega)
+      rw [plus] at h
+      push_cast at h
+      linarith only [h, hT, hΔ])
+    (fun m hm n hn hmn p e he hc => by
+      obtain ⟨hm1, hm2, -⟩ := hQ m hm
+      obtain ⟨hn1, hn2, -⟩ := hQ n hn
+      have hclose : slotStart r (Q m).slot + 6 * r.1.ΔAC ≤ r.2.horizon := by
+        have h := (mono (show s + m + 2 ≤ s + n by omega)).trans (hle hn)
+        rw [plus] at h
+        rw [hm2]
+        push_cast at h
+        linarith only [h, hΔ]
+      refine (final_adjacent_step_of_suppliers r run (hm2 ▸ drained (Nat.le_add_right s m))
+        (transfer _ a) proposal (rows _ a) hm1 hn1 (by omega)
+        (hstart.trans (mono (show s ≤ (Q m).slot by omega))) (accepted hm).1 (hn2 ▸ hle hn) ?_
+        he hc).1
+      exact (finalAnchorSeed_iff r g a r.2.horizon).mp (seed _ a)
+        i₀ P (i m) (Q m) run hPdr hP hPpos hPg hm1 (by omega) hclose (accepted hm).1)
+  obtain ⟨hD, hDs, -⟩ := hQ l hl
+  have hda := (accepted hl).1
+  have hDstart : max g 0 ≤ slotStart r (Q l).slot := by
+    have := hstart.trans (mono (show s ≤ (Q l).slot by omega))
+    linarith only [this, hΔ]
+  have hrelay := hDstart.trans (le_add_of_nonneg_right hΔ.le)
+  have hDt : evtTime r (i l) = slotStart r (Q l).slot := proposed_time hD.1
+  refine ⟨i 0, Q 0, i l, Q l, hA, hAs, hD, by omega, by omega,
+    final_anchor_ne_genesis (hAs ▸ hs) (accepted h0).1, hAs ▸ hAr,
+    ⟨r.2.key (Q l).proposer, i l + 1, ⟨hda.1, fun hf => hD.2 (r.2.faultyAt_mono
+      (hDt ▸ le_add_of_nonneg_right hΔ.le) hf)⟩, accepted_mem_post hda, anc, fin⟩, ?_⟩
   intro T hDT hTz y ready'
-  rw [← hDs] at hDT
+  replace hDT : slotStart r (Q l).slot + r.1.ΔAC ≤ T :=
+    (add_le_add_left (mono (show (Q l).slot ≤ s + L by omega)) _).trans hDT
   obtain ⟨j', call, ht⟩ := final_relay_call run hrelay hDT ready'
-  exact final_read_of_window run hAdr hd hda hDstart (final_anchor_ne_genesis (by omega) hda)
-    (by omega) call ht (ht.symm ▸ hDd) (ht.symm ▸ hDT) ready' anc height
+  exact final_read_of_window run hAdr hD hda hDstart (final_anchor_ne_genesis (by omega) hda)
+    call ht (ht.symm ▸ hDs.symm ▸ hlH) (ht.symm ▸ hDT) ready' anc fin
 
 end Correct
 end Consensus.EpbsGoldilocks

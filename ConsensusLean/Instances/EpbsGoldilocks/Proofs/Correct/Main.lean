@@ -6,6 +6,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimeStatements
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Statements.Correct
 public import ConsensusLean.Lemmas.Model.OneRun
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.AnchorWindow
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.LeaderFacts
 import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Always.Main
 import ConsensusLean.Proofs.RegimesRealizable.Main
@@ -78,7 +79,8 @@ theorem safety_unrestricted [ep.Stock] : EpbsSafetyUnrestricted (V := V) ep :=
 /-- **ePBS Goldilocks is safe whatever the builders do** (G4(a) without its liveness). The healthy
 rows come from `HealthyRows`, the sleepy and outage rows from `OfflineRows`, on the network service
 of every valid run (`regimeService_of_valid`). -/
-theorem safe_of_valid [ep.Stock] : EpbsGoldilocksSafe (V := V) ep := fun ht =>
+theorem safe_of_valid [ep.Stock] : EpbsGoldilocksSafe (V := V) ep := fun h3 =>
+  have ht := HealTimeout.of_three h3
   ⟨contractAdmissible, serves, safety_unrestricted, sleepySafe_of sleepyRowInputs,
     healedSafe_of ht resetHealBudgetSupply
       (fun r g rh a u z hc hd => heal_after_reset_of_drained r g rh a u z hc hd) healthyReadPoint,
@@ -137,13 +139,15 @@ theorem sleepyCorrect_of {R : Regimes (epbsFamily ep)}
   · obtain ⟨ho, hf⟩ := outage hn hv hc h
     exact persists_of_faultyFail hn hv hc ho hf hg
 
-/-- **The healthy guarantees of ePBS**, at any quorum rule, if the timeout is at least three FG
-gaps, for every healthy regime that has the premises of the proofs. -/
-theorem healthyCorrect_of (ht : 3 * ep.fgSlots ≤ ep.timeout) {R : Regimes (epbsFamily ep)}
+/-- **The healthy guarantees of ePBS**, at any quorum rule, if the timeout is at least two FG
+gaps and six slots, for every healthy regime that has the premises of the proofs. -/
+theorem healthyCorrect_of (h2 : 2 * ep.fgSlots ≤ ep.timeout) (h6 : 6 ≤ ep.timeout)
+    {R : Regimes (epbsFamily ep)}
     (healthy : ∀ {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
       {rho : Model.Run (epbsFamily ep) E} (hn : 1 ≤ (pubOf E).n), rho.ExecutionValid →
       ¬ rho.HashCollision → ∀ {g}, R.healthy rho g → HealthyFacts hn rho g) :
     EpbsHealthyCorrect ep R := by
+  have ht : HealTimeout ep := ⟨by omega, h6⟩
   intro V _ _ E rho hs
   refine or_failure_of_valid hs fun hv hc => ?_
   rcases Nat.eq_zero_or_pos (Fintype.card V) with h0 | hn
@@ -164,7 +168,7 @@ theorem healthyCorrect_of (ht : 3 * ep.fgSlots ≤ ep.timeout) {R : Regimes (epb
   by_cases hcap : cap = .final
   · subst hcap
     obtain rfl : Output.finalized = g := Option.some.inj hg
-    exact txLive_final ht run h.2 led
+    exact txLive_final ht run h.2 (ledInTime_of_led rho h2 led)
   · obtain ⟨hcap, rfl⟩ := confirmed_of hcap hg
     have live := txLive_healthy ht run h.2 hcap led
     rcases hcap with rfl | rfl <;> exact live
@@ -189,13 +193,49 @@ theorem sleepyCorrect [ep.Stock] :
         have := Fintype.card_pos_iff.1 hn
         exact (outage_iff (O := epbsSchema) (K := epbsAdvert ep) _ _ _ _).2 h) hn⟩)
 
-/-- The healthy guarantees of ePBS, if the timeout is at least three FG gaps. -/
-theorem healthyCorrect [ep.Stock] (ht : 3 * ep.fgSlots ≤ ep.timeout) :
+/-- With the stock rule, a healthy run has the premises of the healthy proofs. -/
+theorem healthyFacts_of_healthy [ep.Stock] {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
+    {rho : Model.Run (epbsFamily ep) E} (hn : 1 ≤ (pubOf E).n) (hv : rho.ExecutionValid)
+    (hc : ¬ rho.HashCollision) {g : Time} (h : Healthy (epbsAdvert ep) rho g) :
+    HealthyFacts hn rho g :=
+  healthyFacts_iff_healthyFor.2 (healthyFor_of_healthy (r := ⟨_, _⟩) ⟨hv, hc⟩ (by
+    rw [epbsLeaders_progress]
+    exact (healthy_iff (K := epbsAdvert ep) _ _).2 h))
+
+/-- The healthy guarantees of ePBS, if the timeout is at least two FG gaps and six slots. The
+certified statement asks for three gaps. The gap covers slow delivery of votes only: the ePBS model
+has no schedule of one finality vote per round, so this says nothing about validators that vote once
+per round. -/
+theorem healthyCorrect [ep.Stock] (h2 : 2 * ep.fgSlots ≤ ep.timeout) (h6 : 6 ≤ ep.timeout) :
     EpbsHealthyCorrect ep (regimes (epbsAdvert ep)) :=
-  healthyCorrect_of ht fun hn hv hc _ h => healthyFacts_iff_healthyFor.2
-    (healthyFor_of_healthy (r := ⟨_, _⟩) ⟨hv, hc⟩ (by
-      rw [epbsLeaders_progress]
-      exact (healthy_iff (K := epbsAdvert ep) _ _).2 h))
+  healthyCorrect_of h2 h6 fun hn hv hc _ h => healthyFacts_of_healthy hn hv hc h
+
+/-- **The final ledger of ePBS is live on every healthy run that is led in time**, if good slots
+recur in every `N` slots. The honest proposers of a window come in time (`RunLedInTime`): one is in
+its first slot, and one directly before its last slot does not count. The others may be anywhere, as
+with proposers drawn at random. From the heal point on, a transaction
+is final for every ready reader `4(N + X + L) + 3` delays after it was submitted to an honest node
+(and one delay to arrive), or cryptography failed.
+
+This says nothing about validators that cast one finality vote per round. The ePBS model has no such
+schedule: every validator reports at every slot's close, and `fgSlots` counts only the delivery. -/
+theorem finalLive_of_ledInTime (hq : ∀ gp, ep.quorum gp = .stock gp.n gp.hn)
+    (ht : HealTimeout ep) {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
+    (rho : Model.Run (epbsFamily ep) E) (hs : rho.StructuralValid) {X N : ℕ+} {L : Nat} {gst : Time}
+    (healthy : Healthy (epbsAdvert ep) rho gst)
+    (good : GoodSlotsOn rho N (readyFrom (epbsAdvert ep) rho gst) rho.horizon)
+    (led : RunLedInTime (ep := ep) ⟨E, rho⟩ L X gst) :
+    (reads rho).TxLive (delays rho (epbsAdvert ep).params.catchUp) .finalized
+        (healFrom (epbsAdvert ep) rho .final X gst) (delays rho (4 * ((N : Nat) + X + L) + 3)) ∨
+      rho.Forgery ∨ rho.HashCollision := by
+  have : ep.Stock := ⟨hq⟩
+  refine or_failure_of_valid hs fun hv hc => ?_
+  rcases Nat.eq_zero_or_pos (Fintype.card V) with h0 | hn
+  · -- without validators nothing is submitted
+    have : IsEmpty V := Fintype.card_eq_zero_iff.1 h0
+    exact fun x t t' _ _ _ v => isEmptyElim v
+  exact txLive_final ht (runHealthy_of_facts hv hc (healthyFacts_of_healthy hn hv hc healthy)) good
+    led
 
 end Regimes
 
@@ -204,7 +244,8 @@ theorem correct_all : EpbsCorrect := by
   refine ⟨fun c => by cases c <;> rfl, fun ep hq => ?_⟩
   have : ep.Stock := ⟨hq⟩
   exact ⟨fun V _ _ _ rho hs => epbs_always rho hs (epbs_finalAccountable rho hs),
-    optimalFaultTolerance, sleepyCorrect, healthyCorrect⟩
+    optimalFaultTolerance, sleepyCorrect,
+    fun h3 => healthyCorrect (by omega) (HealTimeout.of_three h3).six⟩
 
 open Outages in
 /-- **The regimes of ePBS occur**, at any timeout: on the quiet runs. -/

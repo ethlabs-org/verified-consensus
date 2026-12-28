@@ -26,17 +26,15 @@ variable {M : Mechanism} (hS : ep.quorum = M.quorum)
   (rho : Model.Run (epbsFamily ep) E) (hn : 1 ≤ (pubOf E).n)
   (hv : rho.ExecutionValid)
   (service : HealthyService (epbsAdvert ep) rho g)
-  (led : LedOn (epbsLeaders ep) (epbsAdvert ep) rho .final X
-    (readyFrom (epbsAdvert ep) rho g) rho.horizon)
-  (fin : AnchorWindow (ep := ep) ⟨E, rho⟩ g X)
+  (led : RunLedInTime (ep := ep) ⟨E, rho⟩ (3 * ep.fgSlots) X g)
+  (fin : AnchorWindow (ep := ep) ⟨E, rho⟩ g X (3 * ep.fgSlots))
   (hc : ¬ rho.HashCollision)
-  (ht : 3 * ep.fgSlots ≤ ep.timeout)
   (healed : healFrom (epbsAdvert ep) rho .final X g +
       delays rho ((epbsAdvert ep).params.latency .final X) ≤ rho.horizon →
     ∀ s : Nat, healFrom (epbsAdvert ep) rho .final X g ≤
     slotStart (ep := ep) (V := V) ⟨E, rho⟩ s →
       HealedFrom (ep := ep) ⟨E, rho⟩ s rho.horizon)
-include hS hv service led fin hc ht healed
+include hS hv service led fin hc healed
 
 /-- **Fresh finality of ePBS.** -/
 theorem epbs_freshFinal :
@@ -47,7 +45,7 @@ theorem epbs_freshFinal :
       ((epbsAdvert ep).params.latency .final X + 1) := by
   refine (epbs_link rho hn hv hc).freshFinal_of_windows hv (epbsHost_counts hS)
     (Nat.le_add_left 1 _) ?_ service (fun h => epbs_chained rho hn hv hc (healed h))
-    (epbs_finalWindows rho hn hv hc ht led fin)
+    (epbs_finalWindows rho hn hv hc led fin)
   exact ProtocolBlocks.ready_le_heal E.ΔAC_pos (catchUp_lt_healCoeff ep X .final)
 
 /-- **Requests take effect by the public deadline** (`SetCorrect.effective`). -/
@@ -65,7 +63,7 @@ theorem epbs_effective (hM : M.HandsOver) {r : Nat} (one : 1 ≤ r) (settles : M
       requests (finalChain (nodeAt N rho u k)) <+: H :=
   have h : 1 ≤ (epbsAdvert ep).params.latency .final X := Nat.le_add_left 1 _
   effective_of_freshFinal one hM settles (Nat.le_of_ble_eq_true rfl) (by omega) (by omega)
-    (epbs_freshFinal hS rho hn hv service led fin hc ht healed)
+    (epbs_freshFinal hS rho hn hv service led fin hc healed)
     (epbs_finalFacts hS hM rho hn hv hc (K := epbsAdvert ep) le_rfl) bound
     (epbs_headFacts hS rho hn hv hc) hu hj hr hd
 

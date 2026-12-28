@@ -46,11 +46,10 @@ theorem healthyFacts_of_tables (hS : ep.quorum = M.quorum) (hM : M.HandsOver)
     epbs_quorumFacts hS rho hn hv hc hM le_rfl bound _⟩
 
 section Run
-variable (ht : 3 * ep.fgSlots ≤ ep.timeout) (hn : 1 ≤ (pubOf E).n)
+variable (ht : HealTimeout ep) (hn : 1 ≤ (pubOf E).n)
   {rho : Model.Run (epbsFamily ep) E} (hv : rho.ExecutionValid) (hc : ¬ rho.HashCollision)
   {g : Time} {X : ℕ+} (facts : HealthyFacts hn rho g)
-  (hled : LedOn (epbsLeaders ep) (epbsAdvert ep) rho .final X (readyFrom (epbsAdvert ep) rho g)
-    rho.horizon)
+  (hled : RunLedInTime (ep := ep) ⟨E, rho⟩ (3 * ep.fgSlots) X g)
 include ht hv hc facts hled
 
 /-- **Every request is finalized by the final deadline**, if good slots recur from the heal point on
@@ -133,13 +132,15 @@ end Run
 /-- **The healthy rows that the examples use**, with the latency of a transaction where every slot
 is good. -/
 theorem epbs_healthyRows (hS : ep.quorum = M.quorum) (hM : M.HandsOver)
-    (ht : 3 * ep.fgSlots ≤ ep.timeout) (hn : 1 ≤ (pubOf E).n)
+    (h2 : 2 * ep.fgSlots ≤ ep.timeout) (h6 : 6 ≤ ep.timeout) (hn : 1 ≤ (pubOf E).n)
     (rho : Model.Run (epbsFamily ep) E) (hv : rho.ExecutionValid)
     (hc : ¬ rho.HashCollision) (X : ℕ+) (g : Time) :
     HealthyRows (epbsLeaders ep) (epbsAdvert ep) M (epbsHost ep (pubOf E) hn)
       ((epbsTxAdvert ep 1).params.latency .final) rho X g where
   requested service bound led eager served causal awake x t d hx hdec hd hh honest v := by
     have facts := healthyFacts_of_tables hS hM hn hv hc service bound
+    have ht : HealTimeout ep := ⟨by omega, h6⟩
+    replace led := ledInTime_of_led rho h2 led
     have hΔ := E.ΔAC_pos
     have hL : delays rho ((epbsAdvert ep).params.latency .final X) ≤
         delays rho ((epbsTxAdvert ep 1).params.latency .final X) :=
@@ -160,8 +161,10 @@ theorem epbs_healthyRows (hS : ep.quorum = M.quorum) (hM : M.HandsOver)
   fresh service bound led := by
     have h := healthyFacts_of_tables hS hM hn hv hc service bound
     have hl : 1 ≤ (epbsAdvert ep).params.latency .final X := Nat.le_add_left 1 _
+    have ht : HealTimeout ep := ⟨by omega, h6⟩
+    replace led := ledInTime_of_led rho h2 led
     exact ⟨_, _, by omega, by omega, epbs_freshFinal hS rho hn hv service led
-      (Correct.anchorWindow_of_facts ht hv hc h led) hc ht fun hb _ hs =>
+      (Correct.anchorWindow_of_facts ht hv hc h led) hc fun hb _ hs =>
         Correct.healedFrom_of_facts ht hv hc h (led_available rho led hb)
           ((le_add_of_nonneg_right (mul_nonneg (Int.natCast_nonneg _) E.ΔAC_pos.le)).trans hb) hs⟩
 

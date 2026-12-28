@@ -165,7 +165,7 @@ variable {E : Env V} {rho : Model.Run (epbsFamily ep) E}
 /-- **Every ready read from the heal point on is a read from the opening on**, in a run that hands
 over: before and after the hand-over, and also if the reader slept and is ready again. -/
 theorem exists_start_reads [ep.Stock] (reset : AnyRule.ResetHealBudgetSupply ep V)
-    (ht : 3 * ep.fgSlots ≤ ep.timeout) (hv : rho.ExecutionValid) (hc : ¬ rho.HashCollision)
+    (ht : HealTimeout ep) (hv : rho.ExecutionValid) (hc : ¬ rho.HashCollision)
     {g T : Time} (h : Handover (epbsAdvert ep) rho g T) (hT : T ≤ rho.horizon)
     {cap : Capability} (hcap : cap ≠ .final) {X : ℕ+}
     (hheal : healFrom (epbsAdvert ep) rho cap X g ≤ T)
@@ -193,7 +193,7 @@ theorem exists_start_reads [ep.Stock] (reset : AnyRule.ResetHealBudgetSupply ep 
 `ContinuedRun`): the ledgers that ready readers see from the heal point through the horizon agree
 and only extend. -/
 theorem handover_readySafe [ep.Stock] (reset : AnyRule.ResetHealBudgetSupply ep V)
-    (ht : 3 * ep.fgSlots ≤ ep.timeout) (hv : rho.ExecutionValid) (hc : ¬ rho.HashCollision)
+    (ht : HealTimeout ep) (hv : rho.ExecutionValid) (hc : ¬ rho.HashCollision)
     {g T : Time} (h : Handover (epbsAdvert ep) rho g T) (hT : T ≤ rho.horizon)
     {cap : Capability} (hcap : cap ≠ .final) {out : epbsSchema.Id}
     (hout : epbsSchema.output cap = some out) {X : ℕ+}

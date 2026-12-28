@@ -4,6 +4,8 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.ReadPoint
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Service
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Sleepy
+public import ConsensusLean.Milestones.TimelyLeaders
+public import ConsensusLean.ProtocolBlocks.Lemmas.FG.FinalWindow
 
 public section
 
@@ -20,37 +22,49 @@ section Window
 open Blocks
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams}
 
-/-- **The final windows of a run healthy from `g`.** If
-four ready honest proposers lead slots one FG gap apart, the first of them after the heal point,
-then the first one proposes `B` and the last one `D`; an honest node holds `D` above `B`, three
-heights higher; and `B` is on the finalized chain of every reader that is ready one delay after
-`D` or later. -/
-def AnchorWindow (r : (epbsSystem ep V).Run) (g : Time) (X : ℕ+) : Prop :=
+/-- The run is **led in time** from its ready point on, for windows of `L` slots that start in every
+`X` slots: the honest, ready proposers of each window come in time for votes that need `fgSlots`
+slots (`Blocks.LedInTime`). One is in the first slot; one directly before the last slot does not
+count; the others may be anywhere in the window. -/
+abbrev RunLedInTime (r : (epbsSystem ep V).Run) (L : Nat) (X : ℕ+) (g : Time) : Prop :=
+  LedInTime r.2.point r.2.key (fun s => r.2.sel (.proposer s))
+    ⟨4 * r.1.ΔAC, Int.mul_pos (by decide) r.1.ΔAC_pos⟩ ep.fgSlots ep.timeout L X 1
+    ((epbsSystem ep V).cDur (epbsContract ep) r) ((epbsSystem ep V).ready (epbsContract ep) g r)
+    r.2.horizon
+
+/-- **The final windows of a run healthy from `g`.** If the ready honest proposers of a window of
+`L` slots come in time, and the window starts after the heal point, then the first one proposes `B`,
+and an honest node holds a later honest proposal `D` whose chain finalizes `B`; and `B` is on the
+finalized chain of every reader that is ready one delay after the window or later. -/
+def AnchorWindow (r : (epbsSystem ep V).Run) (g : Time) (X : ℕ+) (L : Nat) : Prop :=
   ∀ s, 0 < s → (epbsSystem ep V).heal (epbsContract ep) .final X g r < slotStart r s →
-    slotStart r (s + 3 * ep.fgSlots) + r.1.ΔAC ≤ r.2.horizon →
-    (∀ j ∈ [0, ep.fgSlots, 2 * ep.fgSlots, 3 * ep.fgSlots],
+    slotStart r (s + L) + r.1.ΔAC ≤ r.2.horizon →
+    ProtocolBlocks.TimelyLeaders {j | (j ≤ L ∧ j + 1 ≠ L) ∧
       HonestReadyIn r.2.point r.2.key (fun u => r.2.sel (.proposer u))
-        (s + j) ((epbsSystem ep V).cDur (epbsContract ep) r) (slotStart r (s + j)) r.1.ΔAC) →
+        (s + j) ((epbsSystem ep V).cDur (epbsContract ep) r) (slotStart r (s + j)) r.1.ΔAC}
+      ep.fgSlots ep.timeout →
     ∃ i B l D, EpbsGoldilocks.HonestProposal r i B ∧ B.slot = s ∧
-      EpbsGoldilocks.HonestProposal r l D ∧ D.slot = s + 3 * ep.fgSlots ∧
+      EpbsGoldilocks.HonestProposal r l D ∧ s ≤ D.slot ∧ D.slot ≤ s + L ∧
       B.root ≠ ep.genesisRoot ∧ ReadyRead ep r (r.2.key B.proposer) (slotStart r s) ∧
       (∃ u k, EpbsGoldilocks.HonestCut r u k ∧ let st := (Reads.atCut r u k).node.fg
-        D ∈ st.tree ∧ st.Anc B D ∧ (st.σ B.root).h + 3 ≤ (st.σ D.root).h) ∧
-      ∀ T, slotStart r (s + 3 * ep.fgSlots) + r.1.ΔAC ≤ T → T ≤ r.2.horizon →
+        D ∈ st.tree ∧ st.Anc B D ∧ ProtocolBlocks.FinalizesAt st B D) ∧
+      ∀ T, slotStart r (s + L) + r.1.ΔAC ≤ T → T ≤ r.2.horizon →
         ∀ y, ReadyRead ep r y T → ∃ status, OnChain ep r .finalized y T (eraseBlock B) status
 
-theorem anchorWindow_iff {r : (epbsSystem ep V).Run} {g : Time} {X : ℕ+} : AnchorWindow r g X ↔
+theorem anchorWindow_iff {r : (epbsSystem ep V).Run} {g : Time} {X : ℕ+} {L : Nat} :
+    AnchorWindow r g X L ↔
     ∀ s, 0 < s → (epbsSystem ep V).heal (epbsContract ep) .final X g r < slotStart r s →
-      slotStart r (s + 3 * ep.fgSlots) + r.1.ΔAC ≤ r.2.horizon →
-      (∀ j ∈ [0, ep.fgSlots, 2 * ep.fgSlots, 3 * ep.fgSlots],
+      slotStart r (s + L) + r.1.ΔAC ≤ r.2.horizon →
+      ProtocolBlocks.TimelyLeaders {j | (j ≤ L ∧ j + 1 ≠ L) ∧
         HonestReadyIn r.2.point r.2.key (fun u => r.2.sel (.proposer u))
-          (s + j) ((epbsSystem ep V).cDur (epbsContract ep) r) (slotStart r (s + j)) r.1.ΔAC) →
+          (s + j) ((epbsSystem ep V).cDur (epbsContract ep) r) (slotStart r (s + j)) r.1.ΔAC}
+        ep.fgSlots ep.timeout →
       ∃ i B l D, EpbsGoldilocks.HonestProposal r i B ∧ B.slot = s ∧
-        EpbsGoldilocks.HonestProposal r l D ∧ D.slot = s + 3 * ep.fgSlots ∧
+        EpbsGoldilocks.HonestProposal r l D ∧ s ≤ D.slot ∧ D.slot ≤ s + L ∧
         B.root ≠ ep.genesisRoot ∧ ReadyRead ep r (r.2.key B.proposer) (slotStart r s) ∧
         (∃ u k, EpbsGoldilocks.HonestCut r u k ∧ let st := (Reads.atCut r u k).node.fg
-          D ∈ st.tree ∧ st.Anc B D ∧ (st.σ B.root).h + 3 ≤ (st.σ D.root).h) ∧
-        ∀ T, slotStart r (s + 3 * ep.fgSlots) + r.1.ΔAC ≤ T → T ≤ r.2.horizon →
+          D ∈ st.tree ∧ st.Anc B D ∧ ProtocolBlocks.FinalizesAt st B D) ∧
+        ∀ T, slotStart r (s + L) + r.1.ΔAC ≤ T → T ≤ r.2.horizon →
           ∀ y, ReadyRead ep r y T → ∃ status, OnChain ep r .finalized y T (eraseBlock B) status :=
   Iff.rfl
 
@@ -65,7 +79,7 @@ honest opening before heal. The service horizon `z` covers both the signature an
 post-snapshot event. The rise needs progress through heal; a healthy run alone is not sufficient. -/
 abbrev ResetHealBudgetSupply (ep : EpbsParams) (V : Type) [Fintype V] [DecidableEq V] : Prop :=
   ∀ (r : (epbsSystem ep V).Run) g cap (X : ℕ+), (cap = .available ∨ cap = .stable) →
-  3*ep.fgSlots ≤ ep.timeout → RunHealthy r g →
+  HealTimeout ep → RunHealthy r g →
   ∀ h, ResetBound r g h r.2.horizon →
   let S := epbsSystem ep V
   let K := epbsContract ep
@@ -99,13 +113,10 @@ structure HealthyReadPoint (ep : EpbsParams) (V : Type) [Fintype V] [DecidableEq
     DrainedFrom r g h a B.slot z → max g 0 + 6*r.1.ΔAC ≤ evtTime r i →
     ∀ y t, evtTime r i + 6*r.1.ΔAC ≤ t → t ≤ z → ReadyRead ep r y t →
       RunExtends r ⟨B.root,.pending⟩ (confirmedRead r y t)
-  /-- In a post-heal four-anchor window, the proposal of the first slot reaches every
-  ready finalized read one delay after the fourth slot or later. -/
-  finalized : ∀ (r : (epbsSystem ep V).Run) g (X : ℕ+), 3*ep.fgSlots ≤ ep.timeout →
-    RunHealthy r g →
-    let S := epbsSystem ep V
-    let K := epbsContract ep
-    S.prog (epbsProgress ep V) K .final X (S.ready K g r) r.2.horizon r → AnchorWindow r g X
+  /-- In a post-heal window that is led in time, the proposal of the first slot reaches every
+  ready finalized read one delay after the window or later. -/
+  finalized : ∀ (r : (epbsSystem ep V).Run) g (X : ℕ+) L, HealTimeout ep → RunHealthy r g →
+    RunLedInTime r L X g → AnchorWindow r g X L
 
 /-- At any post-recovery read the source's actual confirmed node, including its status, is an
 ancestor. No healthy reset or all-awake suffix is assumed. -/

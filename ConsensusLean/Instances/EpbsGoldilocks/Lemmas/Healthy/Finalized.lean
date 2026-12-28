@@ -2,6 +2,7 @@ module
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Healing
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.StockFacts
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.FGProjection.Main
+public import ConsensusLean.ProtocolBlocks.Lemmas.FG.FinalWindow
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.CallStore
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Progress
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.FinalWindow
@@ -13,7 +14,6 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.BuilderRelease
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.ReadCuts
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.FixedFaults
-import ConsensusLean.ProtocolBlocks.Lemmas.FG.FinalWindow
 import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.Safety
 import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.SameState
 import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.Replay
@@ -189,7 +189,7 @@ theorem projected_store {hn : 0 < (pubOf r.1).n} {e : Nat}
   rwa [Equiv.apply_symm_apply] at h
 
 open Goldilocks Model FGProjection.RunCuts in
-/-- Transfer coverage from the fourth anchor's source to a finalized read. The native relay
+/-- Transfer coverage from the last anchor's source to a finalized read. The native relay
 is used only if replay puts the reader's pre-event floor below the covering entry. The height
 advance is an independent source-store hypothesis, not a consequence of relay. -/
 theorem finalized_window_onChain (hn : 0 < (pubOf r.1).n) (clean : CleanRun r)
@@ -203,9 +203,7 @@ theorem finalized_window_onChain (hn : 0 < (pubOf r.1).n) (clean : CleanRun r)
     (agree : CertsAgree (runTrace r.2 hn) (honestAt r.2) T)
     (nonGenesis : B.root ≠ ep.genesisRoot)
     (ancestry : (Reads.atCut r x (i + 1)).node.fg.Anc A B)
-    (heightAdvance : ((Reads.atCut r x (i + 1)).node.fg.σ A.root).h + 3 ≤
-      ((Reads.atCut r x (i + 1)).node.fg.σ B.root).h)
-    (span : B.slot ≤ A.slot + (sp ep r.1 hn).toParams.fg.δt) :
+    (finalizes : ProtocolBlocks.FinalizesAt (Reads.atCut r x (i + 1)).node.fg A B) :
     ∃ status, OnChain ep r .finalized y T (eraseBlock A) status := by
   let e := ((epbsSystem ep V).trace r).endCut T
   have he : e ≤ r.2.events.length := Nat.findGreatest_le _
@@ -232,8 +230,8 @@ theorem finalized_window_onChain (hn : 0 < (pubOf r.1).n) (clean : CleanRun r)
     fun _ hk => projected_time_before hk hi (fun l hl => obs l (i + 1) hl hi)
   have heobs : ∀ k < offs r.2 hn e, (runTrace r.2 hn).projFG.time k ≤ T :=
     fun _ hk => projected_time_before hk he (fun l hl => ey ▸ obs l e hl he)
-  obtain ⟨F, hF, hAF⟩ := ProtocolBlocks.coverage_of_anchor_window (reachable_atCut x (i + 1))
-    held ancestry heightAdvance span
+  obtain ⟨hadv, hcov⟩ := ProtocolBlocks.finalizesAt_iff.1 finalizes
+  obtain ⟨F, hF, hAF⟩ := hcov B held ancestry .refl hadv
   have hiT : evtTime r i ≤ T := (ht.symm ▸ le_add_of_nonneg_right r.1.ΔAC_pos.le).trans hT
   have hcover := final_window_reader_cache run (storesFG_runTrace r hn) agree hs hiT ready.1 le_rfl
     (ownHonest x hx) (ownHonest y ready.2.2.1) hsobs heobs
@@ -243,7 +241,7 @@ theorem finalized_window_onChain (hn : 0 < (pubOf r.1).n) (clean : CleanRun r)
   rw [← heStore]
   apply hcover
   intro hfloor
-  -- Restrict the ancestry to the source store holding the fourth anchor, whose
+  -- Restrict the ancestry to the source store holding the last anchor, whose
   -- blocks are in the native honest-block set at the source's post-event cut.
   have hje := offs_mono r.2 hn hj.le
   have hfloorGrow := projected_finalized_growth (run.upTo ready.1) (ownHonest y ready.2.2.1) hje
