@@ -9,7 +9,7 @@ Every lock the AC writes at slot `s` (optimistic `fastExpiry`, regular fast `fas
 non-fast `s + k`) expires by slot `s + k` (`fastExpiry_le`), and `live` drops every lock whose
 expiry is before the current slot (`live_eq_nil`), so the anchor returns to `(F, PENDING)`
 (`anchor_eq_root`). A lock written before GST is therefore gone by
-`GST + 4(k+1)Δ`, below the stock heal point `GST + (40k + 28·timeout + 44X + 75)Δ`.
+`GST + 4(k+1)Δ`, below the stock heal point `GST + (24k + 20·timeout + 36X + 83)Δ`.
 
 Restarts keep locks, but `live` reads the expiry, not the restart. A FULL lock whose payload the
 reader does not hold is retargeted by `live` to an ancestor in the domain (the status is never

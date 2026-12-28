@@ -33,7 +33,7 @@ def epbsAdvert (ep : EpbsParams) : Advert where
   Idx := ℕ+
   idx_nonempty := inferInstance
   params := { Params.standard (Idx := ℕ+) 19 (4 * ep.k + 6) (4 * ep.k - 5)
-    (fun _ X => 40 * ep.k + 28 * ep.timeout + 44 * (X : Nat) + 75)
+    (fun _ X => 24 * ep.k + 20 * ep.timeout + 36 * (X : Nat) + 83)
     (fun cap X => if cap = .final then 4 * ((X : Nat) + 3 * ep.fgSlots) + 1
       else 4 * (X : Nat) + 6) with
     η := 8 * ep.k + 6, recovery := 9, slowDelay := ep.fgDelay, ahead := 5,

@@ -55,9 +55,6 @@ open AsChainShape
 open Blocks
 open Consensus.Model (Public)
 
-/-- The drain length `L_drain = 2k + X` of the nonfinal reset envelope. -/
-def healthyDrainLen (S : Setup) (X : ℕ+) : Nat := 2 * S.k + X
-
 /-- The spacing in slots of the four anchors that a final guarantee needs: the FG delay, and the
 longest waits `R = releaseGap` and `G = signGap` rounded up to slots, `fgSlots + ⌈(R + G)/4⌉`. -/
 def finalSlotsOf (fgSlots releaseGap signGap : Nat) : Nat :=
@@ -90,8 +87,8 @@ structure ContractAssumptions (S : Setup) where
   `11 + healMargin S A (3·finalSlots + 2) ≤ 4D`, expanded. Vacuous for the stock setup
   (`deepDepth = none`). -/
   deep_final : ∀ D, S.deepDepth = some D →
-      40 * S.k + 28 * S.δt + 67 + 5 * signGap +
-        44 * (3 * finalSlotsOf fgSlots releaseGap signGap + 2) ≤ 4 * D := by
+      24 * S.k + 20 * S.δt + 67 + 5 * signGap +
+        36 * (3 * finalSlotsOf fgSlots releaseGap signGap + 2) ≤ 4 * D := by
     intro _ h; cases h
 
 /-- The delay within which FG attestations arrive in the healthy regime, `4·fgSlots − 6` message
@@ -109,9 +106,9 @@ def ContractAssumptions.finalSlots {S : Setup} (A : ContractAssumptions S) : Nat
 def finalWindow {S : Setup} (A : ContractAssumptions S) : Pattern :=
   ⟨[0, A.finalSlots, 2 * A.finalSlots, 3 * A.finalSlots], by simp⟩
 
-/-- The heal margin `16 L_drain + 8k + 28δ_t + 28X + 56 + 5G` allows for five signing waits. -/
+/-- The heal margin `24k + 20δ_t + 36X + 56 + 5G` allows for five signing waits. -/
 def healMargin (S : Setup) (A : ContractAssumptions S) (X : ℕ+) : Nat :=
-  16 * healthyDrainLen S X + 8 * S.k + 28 * S.δt + 28 * X + 56 + 5 * A.signGap
+  24 * S.k + 20 * S.δt + 36 * X + 56 + 5 * A.signGap
 
 /-- The outer gaps a deep-source depth admits: with `S.deepDepth = some D`, the heal time of gap
 `X` fits in the deep-source age, `11 + healMargin S A X ≤ 4D`. Every gap is admitted for the stock
@@ -124,10 +121,8 @@ theorem DeepAdmits.mono {S : Setup} {A : ContractAssumptions S} {X Y : ℕ+} (h 
     (hYX : (Y : Nat) ≤ X) : DeepAdmits S A Y := by
   intro D hD
   have := h D hD
-  change 11 + (16 * (2 * S.k + (X : Nat)) + 8 * S.k + 28 * S.δt + 28 * (X : Nat) + 56 +
-    5 * A.signGap) ≤ 4 * D at this
-  change 11 + (16 * (2 * S.k + (Y : Nat)) + 8 * S.k + 28 * S.δt + 28 * (Y : Nat) + 56 +
-    5 * A.signGap) ≤ 4 * D
+  change 11 + (24 * S.k + 20 * S.δt + 36 * (X : Nat) + 56 + 5 * A.signGap) ≤ 4 * D at this
+  change 11 + (24 * S.k + 20 * S.δt + 36 * (Y : Nat) + 56 + 5 * A.signGap) ≤ 4 * D
   omega
 
 /-- The final pattern's tolerance gap `3·finalSlots + 2` is admitted (`deep_final`). -/
@@ -135,9 +130,8 @@ theorem ContractAssumptions.deepAdmits_final {S : Setup} (A : ContractAssumption
     DeepAdmits S A ⟨3 * A.finalSlots + 2, by omega⟩ := by
   intro D h
   have := A.deep_final D h
-  change 11 + (16 * (2 * S.k + (3 * finalSlotsOf A.fgSlots A.releaseGap A.signGap + 2)) + 8 * S.k +
-    28 * S.δt + 28 * (3 * finalSlotsOf A.fgSlots A.releaseGap A.signGap + 2) + 56 +
-    5 * A.signGap) ≤ 4 * D
+  change 11 + (24 * S.k + 20 * S.δt +
+    36 * (3 * finalSlotsOf A.fgSlots A.releaseGap A.signGap + 2) + 56 + 5 * A.signGap) ≤ 4 * D
   omega
 
 /-- The gap `1` is admitted (`deepAdmits_final`, `DeepAdmits.mono`). -/
@@ -151,7 +145,7 @@ def contract_catchUp (S : Setup) (_A : ContractAssumptions S) : ℕ+ :=
   ⟨19, by decide⟩
 
 /-- The finite healing witness `catchUp + healMargin S A X` at every capability; expanded,
-`40k + 28δ_t + 44X + 75 + 5G`. -/
+`24k + 20δ_t + 36X + 75 + 5G`. -/
 def contract_heal (S : Setup) (A : ContractAssumptions S) : Capability → ℕ+ → Nat :=
   fun _ X => (contract_catchUp S A : Nat) + healMargin S A X
 

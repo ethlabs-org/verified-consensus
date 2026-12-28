@@ -74,7 +74,7 @@ structure HealthyAssumptions (S : Setup) extends VoteTiming S where
   six_le_δt : 6 ≤ S.δt
   /-- With deep sources on, the depth admits the outer gap `span + 2`. -/
   deep_final : ∀ D, S.deepDepth = some D →
-    40 * S.k + 28 * S.δt + 67 + 5 * signGap + 44 * (span + 2) ≤ 4 * D
+    24 * S.k + 20 * S.δt + 67 + 5 * signGap + 36 * (span + 2) ≤ 4 * D
 
 namespace HealthyAssumptions
 variable {S : Setup} (A : HealthyAssumptions S)
@@ -92,9 +92,9 @@ theorem finalSlots_lt_δt : A.finalSlots < S.δt := by
 
 end HealthyAssumptions
 
-/-- The heal margin `16 L_drain + 8k + 28δ_t + 28X + 56 + 5G`. -/
+/-- The heal margin `24k + 20δ_t + 36X + 56 + 5G`. -/
 abbrev healthyMargin (S : Setup) (A : HealthyAssumptions S) (X : ℕ+) : Nat :=
-  16 * healthyDrainLen S X + 8 * S.k + 28 * S.δt + 28 * X + 56 + 5 * A.signGap
+  24 * S.k + 20 * S.δt + 36 * X + 56 + 5 * A.signGap
 
 /-- The outer gaps that a deep-source depth admits, as `DeepAdmits`. -/
 abbrev HealthyAdmits (S : Setup) (A : HealthyAssumptions S) (X : ℕ+) : Prop :=
@@ -104,14 +104,14 @@ theorem HealthyAdmits.mono {S : Setup} {A : HealthyAssumptions S} {X Y : ℕ+}
     (h : HealthyAdmits S A X) (hYX : (Y : Nat) ≤ X) : HealthyAdmits S A Y := by
   intro D hD
   have := h D hD
-  simp only [healthyMargin, healthyDrainLen] at this ⊢
+  simp only [healthyMargin] at this ⊢
   omega
 
 theorem HealthyAssumptions.admits_final {S : Setup} (A : HealthyAssumptions S) :
     HealthyAdmits S A ⟨A.span + 2, by omega⟩ := by
   intro D h
   have := A.deep_final D h
-  simp only [healthyMargin, healthyDrainLen, PNat.mk_coe]
+  simp only [healthyMargin, PNat.mk_coe]
   omega
 
 theorem HealthyAssumptions.admits_one {S : Setup} (A : HealthyAssumptions S) :
@@ -177,7 +177,7 @@ abbrev healthyContract {S : Setup} (A : HealthyAssumptions S) (C : ContractCoeff
 /-- **The four leaders at `0, c, 2c, 3c`** come in time for `2c ≤ δt`. -/
 abbrev VoteTiming.four {S : Setup} (T : VoteTiming S) (h2 : 2 * T.finalSlots ≤ S.δt)
     (h6 : 6 ≤ S.δt) (deep : ∀ D, S.deepDepth = some D →
-      40 * S.k + 28 * S.δt + 67 + 5 * T.signGap + 44 * (3 * T.finalSlots + 2) ≤ 4 * D) :
+      24 * S.k + 20 * S.δt + 67 + 5 * T.signGap + 36 * (3 * T.finalSlots + 2) ≤ 4 * D) :
     HealthyAssumptions S where
   toVoteTiming := T
   leaders := ⟨[0, T.finalSlots, 2 * T.finalSlots, 3 * T.finalSlots], by simp⟩
@@ -201,7 +201,7 @@ abbrev VoteTiming.repeating {S : Setup} (T : VoteTiming S) (R : List Nat) {g : N
     (hg : ∀ e, e ≤ T.finalSlots → ∃ a, (a ∈ R ∨ a = T.finalSlots) ∧ a ≤ T.finalSlots ∧
       e ≤ a ∧ a < e + g) (hδ : T.finalSlots + g ≤ S.δt)
     (h6 : 6 ≤ S.δt) (deep : ∀ D, S.deepDepth = some D →
-      40 * S.k + 28 * S.δt + 67 + 5 * T.signGap + 44 * (3 * T.finalSlots + 2) ≤ 4 * D) :
+      24 * S.k + 20 * S.δt + 67 + 5 * T.signGap + 36 * (3 * T.finalSlots + 2) ≤ 4 * D) :
     HealthyAssumptions S where
   toVoteTiming := T
   leaders := ⟨R ++ R.map (· + T.finalSlots) ++ R.map (· + 2 * T.finalSlots) ++
@@ -232,7 +232,7 @@ abbrev VoteTiming.repeating {S : Setup} (T : VoteTiming S) (R : List Nat) {g : N
 in every slot, a timeout of `c + 1` slots is enough. -/
 abbrev VoteTiming.everySlot {S : Setup} (T : VoteTiming S) (L : Nat) (hL : 3 * T.finalSlots + 2 ≤ L)
     (hδ : T.finalSlots < S.δt) (h6 : 6 ≤ S.δt) (deep : ∀ D, S.deepDepth = some D →
-      40 * S.k + 28 * S.δt + 67 + 5 * T.signGap + 44 * (L + 2) ≤ 4 * D) :
+      24 * S.k + 20 * S.δt + 67 + 5 * T.signGap + 36 * (L + 2) ≤ 4 * D) :
     HealthyAssumptions S where
   toVoteTiming := T
   leaders := ⟨List.range (L + 1), by simp⟩
