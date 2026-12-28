@@ -115,7 +115,7 @@ whose update cuts are before the read cut (`current_record_read_of_context_at`).
 private theorem ready_read_record
     {D : RepairSchedule tr H proposer dg g b}
     (O : RepairOpening D) {x : Fin sp.n} {m : Nat} {τ : Time}
-    (hx : ReadyReadPoint tr H b (18 * sp.Δ) x m τ) (hτ : sp.ts O.slot + 6 * sp.Δ ≤ τ)
+    (hx : ReadyReadPoint tr H b (12 * sp.Δ - 1) x m τ) (hτ : sp.ts O.slot + 6 * sp.Δ ≤ τ)
     (hτn : sp.ts O.slot + 6 * sp.Δ < tr.time m) :
     Nonempty (RepairReadContext D O x m τ) ∧
       Regimes.readAfter tr x m τ =
@@ -143,7 +143,7 @@ contract from `T`). -/
 private theorem proposal_below_ready_read
     {D : RepairSchedule tr H proposer dg g b}
     (O : RepairOpening D) {y : Fin sp.n} {j : Nat} {t : Time}
-    (hy : ReadyReadPoint tr H b (18 * sp.Δ) y j t) (ht : sp.ts O.slot + 6 * sp.Δ ≤ t)
+    (hy : ReadyReadPoint tr H b (12 * sp.Δ - 1) y j t) (ht : sp.ts O.slot + 6 * sp.Δ ≤ t)
     (hjt : t < tr.time j) :
     Anc (tr.HonestBlocksAt H) O.block (Regimes.readAfter tr y j t) := by
   have hΔ : 0 < sp.Δ := sp.toParams.hΔ
@@ -161,7 +161,7 @@ private theorem proposal_below_ready_read
     ⟨fun k hk => le_of_not_gt (Nat.find_min hex hk), Nat.find_spec hex⟩
   have hJj : Nat.find hex ≤ j := Nat.find_min' hex (ht.trans_lt hjt)
   have hgu := gbar_lt_of_drain D.reset O.drain
-  have hreadyT : ReadyReadPoint tr H b (18 * sp.Δ) y (Nat.find hex) T :=
+  have hreadyT : ReadyReadPoint tr H b (12 * sp.Δ - 1) y (Nat.find hex) T :=
     ⟨⟨hyT, ⟨hJ.1, hJ.2.le⟩, hT0, ht.trans htb⟩, fun u hu huT =>
       D.reset.awake y u (hrun.antitone huT hyT)
         (by linarith only [(le_max_right _ _).trans hu, hgu, hΔ1, hTdef])
@@ -178,7 +178,8 @@ private theorem proposal_below_ready_read
   rw [hRj]
   exact hX.trans (effective_record_of_interval_at hrun D.reset.noColl ht0 hrp.1 hyt hJj hint .refl)
 
-/-- The supplier's data equations give the interface run, the drain `2k + 5`, the catch-up `18Δ`,
+/-- The supplier's data equations give the interface run, the drain `2k + 5`, the catch-up
+`12Δ − 1`,
 the hold `Δ`, the margin and the latency `6Δ`. -/
 private theorem localData_eqs
       {fgHold : Time} {C : ACCorrectLocal (goldilocksNode sp) (fun v => v.val) fgHold}
@@ -188,7 +189,7 @@ private theorem localData_eqs
       (goldilocksRunInterface sp sign).Run cm proposer dg H tr) ∧
     C.healing.warmup = sp.k ∧ C.healing.drain = 2 * sp.k + 5 ∧
     C.healing.ResetAdmissible = ResetInBudget sp.toParams sp.deepDepth C.healing.drain ∧
-    C.catchUp = 18 * sp.Δ ∧ C.hold = sp.Δ ∧ C.margin = 6 * sp.Δ ∧ C.latency = 6 * sp.Δ := by
+    C.catchUp = 12 * sp.Δ - 1 ∧ C.hold = sp.Δ ∧ C.margin = 6 * sp.Δ ∧ C.latency = 6 * sp.Δ := by
   obtain ⟨⟨⟨hrunEq, -⟩, hw, -, -, hdrain, hbudget⟩, -, hcatch, -, -, hhold, hmargin, hlat, -⟩ :=
     hdata
   refine ⟨fun cm proposer dg H tr hrun => ?_, hw, hdrain, hbudget, hcatch, hhold, hmargin, hlat⟩

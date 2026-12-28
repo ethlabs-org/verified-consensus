@@ -64,7 +64,7 @@ theorem goldilocks_claimDeadlineFit (S : Setup) (A : HealthyAssumptions S) {E : 
     {Rg : Nat} (hC : GoldilocksLocalData (S.params (pubOf E) hn) C sign G Rg)
     (hsg : (fun v => v.val) = (goldilocksRunMap S rho hn hv).signer) :
     ClaimDeadlineFit (goldilocksRunMap S rho hn hv) (K S A) (hsg ▸ C) := by
-  have hdata : (hsg ▸ C).catchUp = 18 * E.ΔAC ∧ (hsg ▸ C).latency = 6 * E.ΔAC ∧
+  have hdata : (hsg ▸ C).catchUp = 12 * E.ΔAC - 1 ∧ (hsg ▸ C).latency = 6 * E.ΔAC ∧
       (hsg ▸ C).margin = 6 * E.ΔAC := by
     obtain ⟨hc, hl, hm⟩ := Generic.ACCorrectLocal.cast_signer hsg C
       (fun _ C' => C'.catchUp = C.catchUp ∧ C'.latency = C.latency ∧ C'.margin = C.margin)
@@ -105,7 +105,7 @@ private theorem query_proposal_witness (S : Setup) {L : Contract ProgressReq}
       Q.cap Q.index ready Q.run.2.horizon Q.run)
     (hq : max ready 0 ≤ Q.query) :
     ∃ B k, Q.query < Q.trace.time k ∧
-      Generic.ReadyProposal Q.trace Q.keys (18 * Q.params.Δ) Q.params.Δ B k ∧
+      Generic.ReadyProposal Q.trace Q.keys (12 * Q.params.Δ - 1) Q.params.Δ B k ∧
       Q.trace.time k + 6 * Q.params.Δ ≤ Q.deadline ∧
       B.root ≠ Q.params.genesisRoot ∧ 0 ≤ Q.trace.time k ∧
       Q.trace.time k + Q.params.Δ ≤ Q.run.2.horizon ∧

@@ -24,6 +24,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.HeadReach
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.ReadHeadWindow
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Net
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Locks
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.CatchUp
 
 /-! # A regular update adopts the block of the start
 
@@ -93,8 +94,8 @@ theorem update_tick (hv : (epbsSystem ep V).Valid r) {y : V} {u : Time} {m : Nat
   have hΔ := r.1.ΔAC_pos
   let d := updateTime r m
   have hd0 : 0 ≤ d := by unfold d updateTime; positivity
-  have hc : (epbsSystem ep V).cDur (epbsContract ep) r = 19 * r.1.ΔAC := rfl
-  have hawake : r.1.awake y d = true := hy.2.2.2 d (max_le hd0 (by rw [hc]; linarith)) hdu
+  have hc := twelve_le_cDur (r := r)
+  have hawake : r.1.awake y d = true := hy.2.2.2 d (max_le hd0 (by linarith)) hdu
   obtain ⟨k, hk⟩ := List.mem_iff_getElem?.mp
     (hv.tick_total y d hd0 (hdu.trans hy.2.1) (honestAt_of_le hdu hy.2.2.1) hawake)
   refine ⟨k, hk, ?_⟩
@@ -107,7 +108,7 @@ theorem update_tick (hv : (epbsSystem ep V).Valid r) {y : V} {u : Time} {m : Nat
   · change (0 : Int) ≤ 4 * r.1.ΔAC * (((m + 1 : Nat) : Int) - 1)
     rw [Nat.cast_add, Nat.cast_one, add_sub_cancel_right]
     exact mul_nonneg (by linarith [r.1.ΔAC_pos]) (Int.natCast_nonneg m)
-  · change u - 19 * r.1.ΔAC ≤ 4 * r.1.ΔAC * (((m + 1 : Nat) : Int) - 1)
+  · change u - 12 * r.1.ΔAC ≤ 4 * r.1.ΔAC * (((m + 1 : Nat) : Int) - 1)
     unfold updateTime at hud
     push_cast; linarith
 

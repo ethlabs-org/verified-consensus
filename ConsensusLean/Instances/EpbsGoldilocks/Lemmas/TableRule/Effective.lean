@@ -29,7 +29,7 @@ theorem epbs_requested (rho : Model.Run (epbsFamily ep) E) (hn : 1 ≤ (pubOf E)
       rho.horizon)
     (fin : AnchorWindow (ep := ep) ⟨E, rho⟩ g X) :
     Requested (epbsAdvert ep) (epbsHost ep (pubOf E) hn) rho X g :=
-  requested_of_honestFinal rfl (by change 1 ≤ (19 : Nat); decide) service.1
+  requested_of_honestFinal rfl (Nat.le_of_ble_eq_true rfl) service.1
     (epbs_honestFinal rho hn led fin)
 
 section Policy
@@ -75,7 +75,7 @@ theorem epbs_effective (hM : M.HandsOver) {r : Nat} (one : 1 ≤ r) (settles : M
     tablesOf M N (headAt N rho v j) ≠ [] ∧ ∀ H ∈ tablesOf M N (headAt N rho v j),
       requests (finalChain (nodeAt N rho u k)) <+: H :=
   have h : 1 ≤ (epbsAdvert ep).params.latency .final X := Nat.le_add_left 1 _
-  effective_of_freshFinal one hM settles (by change 1 ≤ (19 : Nat); decide) (by omega) (by omega)
+  effective_of_freshFinal one hM settles (Nat.le_of_ble_eq_true rfl) (by omega) (by omega)
     (epbs_freshFinal hS rho hn hv service led fin hc ht healed)
     (epbs_finalFacts hS hM rho hn hv hc (K := epbsAdvert ep) le_rfl) bound
     (epbs_headFacts hS rho hn hv hc) hu hj hr hd

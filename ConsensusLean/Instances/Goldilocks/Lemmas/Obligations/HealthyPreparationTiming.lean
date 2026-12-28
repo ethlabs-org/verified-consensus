@@ -87,7 +87,7 @@ theorem healthy_preparation_timing_within (run : (Sys (goldilocks S) V).Run)
   have hready : ready = max gst 0 + ((healthyCatchUp S A : Nat) : Time) * run.1.ΔAC + 1 := by
     change max gst 0 + (((healthyCoefficients S A).catchUp : Nat) : Time) * run.1.ΔAC + 1 = _
     rw [healthyCoefficients_catchUp]
-  have hC : (19 : Time) ≤ (healthyCatchUp S A : Nat) := by
+  have hC : (12 : Time) ≤ (healthyCatchUp S A : Nat) := by
     exact_mod_cast healthyCatchUp_ge_sleepy S A
   have hkk : (sp.k : Time) = S.k := rfl
   have hR0 : (24 : Time) ≤ healthyResetCoeff S index := by

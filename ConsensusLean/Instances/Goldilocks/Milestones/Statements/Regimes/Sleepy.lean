@@ -17,8 +17,8 @@ Goldilocks run (`GoldilocksRun`, `Compose.NoCollRun`) under `Sleepy` (`SleepyRun
   F.4): stated over a slot committee as `Regimes.Growing.IncludeSleepy` and `GrowSleepy`
   (`Results/Statements/SleepyGrowth`), with the vocabulary below.
 
-**Vocabulary.** A node is **ready** at `t` (catch-up `c = 18Δ` in the protocol's `Δ`, `sp.Δ`; at
-the simulation's `Δp = Δe` this is `18Δe`) when it is
+**Vocabulary.** A node is **ready** at `t` (catch-up `c = 12Δ − 1` in the protocol's `Δ`, `sp.Δ`; at
+the simulation's `Δp = Δe` this is `12Δe − 1`) when it is
 honest and awake throughout `[max(0, t − c − 1), t]` (`ReadyAt`, the model's `Point.Ready`). A
 **read** of `y` is its confirmed output at a read point `(j, t)` (`ReadPoint`: the state before cut
 `j` is the state at `t`), evaluated at `t` (`readAfter`); at `t = time j` this is `confirmedAt y j`,
@@ -57,9 +57,10 @@ cut (position `≠ 0`) of an event of `y`. Inside an event the state can be one 
 reads, e.g. after an accepted `fg_on_block` and before its `ac_on_block`. -/
 def Boundary (y : Fin sp.n) (j : Nat) : Prop := tr.IsCall y j → tr.pos j = 0
 
-/-- The catch-up `c = 18Δ` in the protocol's `Δ` (`sp.Δ`; at the simulation's `Δp = Δe` it is
-`18Δe`). -/
-def catchUp (sp : ACParams) : Time := 18 * sp.Δ
+/-- The catch-up `c = 12Δ − 1` in the protocol's `Δ`: a node that is awake for 8 delays has joined,
+and at most 4 delays pass since the last update. The unit is the one between a local and a certified
+catch-up, so a certified one of 12 delays covers it. -/
+def catchUp (sp : ACParams) : Time := 12 * sp.Δ - 1
 
 /-- `y` is ready at `t` with catch-up `c`: honest and awake throughout `[max(0, t − c − 1), t]`. -/
 def ReadyAt (c : Time) (y : Fin sp.n) (t : Time) : Prop :=

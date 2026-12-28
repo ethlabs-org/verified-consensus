@@ -45,9 +45,9 @@ and the stable output are safe from the heal point, or the run has a hash collis
   extends back to `ready` (`Handover.committeeSleepyOn_from_ready`, `committee_bounds_at`), with
   their committee facts (`voteK_facts`), and conviction below a third on held chains from
   `ConvictedBelow` (`chainConvictedBelow_at`). The trace is then ready-safe
-  from `heal − 1` with catch-up `cDur − 1 ≥ 18Δ` (`continued_safe_on_at`), the engine's confirmed
-  output from `heal` with catch-up `cDur` (`continued_safe_engine_at`), and the ledger trace as its
-  image under `ledgerOf`. -/
+  from `heal − 1` with catch-up `cDur − 1 ≥ 12Δ − 1` (`continued_safe_on_at`), the engine's
+  confirmed output from `heal` with catch-up `cDur` (`continued_safe_engine_at`), and the ledger
+  trace as its image under `ledgerOf`. -/
 
 namespace Consensus.Goldilocks
 
@@ -86,11 +86,11 @@ theorem handover_readySafe (S : Setup) [S.Stock] (A : HealthyAssumptions S) {V :
   rw [show Sy.trace ⟨E, rho⟩ = _ from ledgerTrace rho]
   refine Trace.ReadySafe.map ledgerOf_prefix ?_
   have hΔ : (1 : Time) ≤ E.ΔAC := E.ΔAC_pos
-  have hcD : Sy.cDur K ⟨E, rho⟩ = 19 * E.ΔAC := by
-    simp only [Sy, K, System.cDur, Params.standard]
-    change ((healthyCatchUp S A : Nat) : Time) * E.ΔAC = _
+  obtain ⟨hcD, hcU⟩ : 12 * E.ΔAC ≤ Sy.cDur K ⟨E, rho⟩ ∧ Sy.cDur K ⟨E, rho⟩ ≤ 19 * E.ΔAC := by
+    change _ ≤ ((healthyCatchUp S A : Nat) : Time) * E.ΔAC ∧
+      ((healthyCatchUp S A : Nat) : Time) * E.ΔAC ≤ _
     rw [Obligations.healthyCatchUp_val]
-    norm_num
+    constructor <;> exact mul_le_mul_of_nonneg_right (by decide) (zero_le_one.trans hΔ)
   -- the query bounded at `T`, its seed and seeded invariant
   obtain ⟨h0, hb, hp'⟩ := Obligations.Growing.handover_query_at hn hv hx hcap hh hT hhT hp
   obtain ⟨r', σ, hseed, t₁, -, hdt, hlate, hinv⟩ :=
@@ -104,9 +104,7 @@ theorem handover_readySafe (S : Setup) [S.Stock] (A : HealthyAssumptions S) {V :
   let sp := (S : Setup).params (Model.pubOf E) hn
   obtain ⟨hσT, hrσ, hgr⟩ : sp.ts σ + 8 * sp.Δ ≤ T ∧ r' + sp.k ≤ σ + 1 ∧
       max gst 0 + 20 * sp.Δ ≤ sp.ts r' := hseed.timing
-  have hready : Sy.ready K gst ⟨E, rho⟩ = max gst 0 + 19 * E.ΔAC + 1 := by
-    change max gst 0 + Sy.cDur K ⟨E, rho⟩ + 1 = _
-    rw [hcD]
+  have hready : Sy.ready K gst ⟨E, rho⟩ = max gst 0 + Sy.cDur K ⟨E, rho⟩ + 1 := rfl
   have hlate' : t₁ + 8 * sp.Δ + 1 ≤ Sy.heal K cap i gst ⟨E, rho⟩ := hlate
   have hrT : sp.ts r' + sp.Δ ≤ T := by
     have h1 := Compose.ts_le_ts (sp := sp) (show r' ≤ σ by have := sp.two_le_k; omega)
@@ -120,8 +118,7 @@ theorem handover_readySafe (S : Setup) [S.Stock] (A : HealthyAssumptions S) {V :
     have hs := hh.sleepyOn_from_ready hT (by change (1 / 2 : ℚ) ≤ 1; norm_num)
     intro t ht htb
     refine ProtocolBlocks.half_ready_of_duration V _ ?_ (hs t ht htb)
-    change 18 * E.ΔAC ≤ Sy.cDur K ⟨E, rho⟩
-    rw [hcD]
+    change 12 * E.ΔAC - 1 ≤ Sy.cDur K ⟨E, rho⟩
     linarith
   have hB :=
     Obligations.Growing.sleepy_bounds_at S rho hn hv le_rfl hhalf hσr
@@ -137,7 +134,7 @@ theorem handover_readySafe (S : Setup) [S.Stock] (A : HealthyAssumptions S) {V :
       (simTraceAt_goldilocksRun S rho hn hv)
       (fun _ ht _ => Obligations.Growing.mem_voteK_iff_selected S rho hn hv ht)
       (Obligations.Growing.voteK_nonempty S rho hn hv) hθ.ge
-      (by change 8 * E.ΔAC ≤ Sy.cDur K ⟨E, rho⟩ + 1; rw [hcD]; linarith)
+      (by change 8 * E.ΔAC ≤ Sy.cDur K ⟨E, rho⟩ + 1; linarith)
       hW.ge le_rfl (selected_eq rho ▸
         hh.committeeSleepyOn_from_ready hθ.le (by change 5 ≤ 6; decide)) hσr
       (le_max_of_le_left ((hσr.trans hrT).trans hT))
@@ -149,14 +146,13 @@ theorem handover_readySafe (S : Setup) [S.Stock] (A : HealthyAssumptions S) {V :
   have hinv' := hinv rho.horizon hT hsvc hfail hagree hKB
   -- the trace, then the engine
   have hc1 : Regimes.catchUp sp ≤ Sy.cDur K ⟨E, rho⟩ - 1 := by
-    change 18 * E.ΔAC ≤ _
-    rw [hcD]
+    change 12 * E.ΔAC - 1 ≤ _
     linarith
   have hsafe := Compose.Growing.continued_safe_on_at hrun hnc hseed hsvc
     (Obligations.Growing.voteK_facts S rho hn hv hnc hrun) hKB hinv' hdt
     (t₀ := Sy.heal K cap i gst ⟨E, rho⟩ - 1) (by linarith) hc1
   have heng := Obligations.Growing.continued_safe_engine_at S rho hn hv hnc
-    (by rw [hcD]; linarith) hsafe
+    (by linarith) hsafe
   rw [sub_add_cancel, sub_add_cancel] at heng
   exact heng
 

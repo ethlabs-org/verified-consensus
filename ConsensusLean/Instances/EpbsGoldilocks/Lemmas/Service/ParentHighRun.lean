@@ -625,7 +625,7 @@ theorem closeLine_of_slotBallots [Nonempty V] (hv : (epbsSystem ep V).Valid r)
     ((heldBlocks_coherent hv hnc).mono honestBlocks_subset_held) hjsub hpre hCj⟩, hpost⟩
 
 /-- **A reader is ready at `C`'s regular close in a drained run**: an honest seat of `C`'s
-committee is honest and awake there, and the catch-up `cDur = 19Δ` has elapsed since the GST
+committee is honest and awake there, and the catch-up has elapsed since the GST
 (`readyRead_of_healthy`). -/
 theorem closeReady_of_drained [Nonempty V] (hv : (epbsSystem ep V).Valid r)
     {g aR z : Time} {u : Nat} (hD : DrainedFrom r g rh aR u z) {C : Beacon (Fintype.card V)}
@@ -665,8 +665,7 @@ theorem closeReady_of_drained [Nonempty V] (hv : (epbsSystem ep V).Valid r)
   · have hwt' : w = t := le_antisymm hwt hw
     subst hwt'
     exact hD.healthy.awake _ t (by linarith only [hmax, hΔ]) htH hyt
-  · change max g 0 + 19 * r.1.ΔAC + 1 ≤ t
-    exact hmax
+  · linarith [cDur_le (r := r)]
 
 /-- **The regular close of a unanimous post-drain proposal installs its fast lock, all inputs
 discharged.** `closeLock_of_drained` with the slot's ballots from the unanimity

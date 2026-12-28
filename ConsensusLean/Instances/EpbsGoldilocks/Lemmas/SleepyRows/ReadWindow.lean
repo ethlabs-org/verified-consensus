@@ -7,6 +7,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayRun
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.CatchUp
 
 /-! # The update window of a ready read cut
 
@@ -137,9 +138,9 @@ theorem readWindow_of_readyCut (hv : (epbsSystem ep V).Valid r) {y : V} {k : Nat
       change t = T at heT
       subst hn heT
       obtain ⟨-, -, hsl⟩ := hev.restart_at_wake w T (List.mem_of_getElem? he)
-      have hc : (epbsSystem ep V).cDur (epbsContract ep) r = 19 * r.1.ΔAC := rfl
+      have hc := twelve_le_cDur (r := r)
       have h2 : r.1.awake w (T - 1) = true :=
-        hk.2.2 (T - 1) (max_le (by linarith) (by rw [hc]; linarith)) (by linarith)
+        hk.2.2 (T - 1) (max_le (by linarith) (by linarith)) (by linarith)
       rw [h2] at hsl
       exact Bool.noConfusion hsl
   obtain ⟨h1, h2⟩ := readClock_at hv hg' hg'k (by linarith) hno

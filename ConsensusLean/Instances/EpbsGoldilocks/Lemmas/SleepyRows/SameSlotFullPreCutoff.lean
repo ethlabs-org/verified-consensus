@@ -29,6 +29,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.Invariant
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Shares
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RunAncestry
 import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Invariant
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.CatchUp
 
 /-! # A same-slot FULL record before the slot's support cutoff
 
@@ -333,11 +334,11 @@ private theorem preCutoff_lock_of_reselect {y : V} {i k j₀ q s : Nat}
   exact claim k (by omega) le_rfl hXk
 
 /-- **A joined reader does not restart between a time `lo ≤ evtTime j₀` and a ready cut `k` whose
-clock is before `lo + 18Δ`**: a restart needs the catch-up `19Δ` before a ready cut, so the reader
+clock is before `lo + 11Δ`**: a restart needs a catch-up of `12Δ` before a ready cut, so the reader
 would tick, awake, just before the cut. -/
 private theorem no_restart_before_cutoff (hv : (epbsSystem ep V).Valid r) {y : V} {j₀ k : Nat}
     (hk : ReadyCut r y k) {lo : Time} (hlo₀ : lo ≤ evtTime r j₀)
-    (hpre : (Reads.atCut r y k).time < lo + 18 * r.1.ΔAC) :
+    (hpre : (Reads.atCut r y k).time < lo + 11 * r.1.ΔAC) :
     ∀ j, j₀ < j → j < k → ∀ w, r.2.events[j]? ≠ some (.restart y w) := by
   intro j hj hjk w hw
   have hΔ := r.1.ΔAC_pos
@@ -348,15 +349,15 @@ private theorem no_restart_before_cutoff (hv : (epbsSystem ep V).Valid r) {y : V
     ⟨(evtTime_nonneg hv j).trans (cutTime_le hv hjk hk.1), hH, hk.2⟩
   have hw0 : 0 < w := (hv.restart_at_wake y w (List.mem_of_getElem? hw)).1
   have hwlo : lo ≤ w := hwt ▸ hlo₀.trans (evtTime_mono hv hj.le hjl)
-  have hcut : w + 19 * r.1.ΔAC ≤ r.2.cutTime k := by
+  have hcut : w + 12 * r.1.ΔAC ≤ r.2.cutTime k := by
     rcases le_max_iff.mp (ready_restart_event_le hv hready hw (hwt ▸ cutTime_le hv hjk hk.1)) with
       h | h <;> linarith
   -- a tick just before the ready cut, while awake, puts the reader's clock past the bound
   have h1 : (1 : Time) ≤ r.1.ΔAC := hΔ
   have hle : r.2.cutTime k - 1 ≤ r.2.cutTime k := Int.sub_le_self _ (by decide)
   obtain ⟨g, hg⟩ := List.mem_iff_getElem?.mp (hv.tick_total y (r.2.cutTime k - 1) (by linarith)
-    (hle.trans hH) (honestAt_of_le hle hk.2.1) (hk.2.2 _ (show max 0 (r.2.cutTime k -
-      19 * r.1.ΔAC - 1) ≤ _ from max_le (by linarith) (by linarith)) hle))
+    (hle.trans hH) (honestAt_of_le hle hk.2.1) (hk.2.2 _
+      (max_le (by linarith) (by linarith [twelve_le_cDur (r := r)])) hle))
   have hgk : g < k := by
     by_contra hgk
     have := cutTime_le hv (show k ≤ g + 1 by omega) (List.getElem?_eq_some_iff.mp hg).1

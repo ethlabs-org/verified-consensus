@@ -104,7 +104,7 @@ theorem goldilocks_localClaimSuppliers (S : Setup) (A : HealthyAssumptions S) {E
   have hθK : (K S A).params.θ = 1 / 2 := by norm_num [Params.standard]
   have hΔ : (S.params (pubOf E) hn).Δ = E.ΔAC := rfl
   have hfields := hcast (fun _ C => C.θ = 1 / 2 ∧ C.look = 5 * E.ΔAC ∧
-      C.committeeLook = 5 * E.ΔAC ∧ C.catchUp = 18 * E.ΔAC ∧ C.hold = E.ΔAC)
+      C.committeeLook = 5 * E.ΔAC ∧ C.catchUp = 12 * E.ΔAC - 1 ∧ C.hold = E.ΔAC)
     ⟨hdata.θ, hΔ ▸ hdata.look, hΔ ▸ hdata.committeeLook, hΔ ▸ hdata.catchUp,
       hΔ ▸ hdata.hold⟩
   have hfgR : (K S A).params.slowDelay + 6 + A.releaseGap ≤ 4 * S.δt := by

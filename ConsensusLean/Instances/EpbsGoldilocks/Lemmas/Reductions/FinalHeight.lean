@@ -188,7 +188,7 @@ theorem final_opening_before_anchor (reset : AnyRule.ResetHealBudgetSupply ep V)
         mul_nonneg (Int.natCast_nonneg ep.timeout) hΔ.le,
         mul_nonneg (Int.natCast_nonneg (X : Nat)) hΔ.le, show L = 4 * Δ from rfl]
     · have hX1 : (1 : Time) ≤ (X : Nat) := by exact_mod_cast X.pos
-      nlinarith only [hheal, hround, hab, hready, show L = 4 * Δ from rfl,
+      nlinarith only [hheal, hround, hab, hready, hΔ, show L = 4 * Δ from rfl,
         mul_nonneg (Int.natCast_nonneg ep.timeout) hΔ.le, mul_le_mul_of_nonneg_right hX1 hΔ.le,
         mul_nonneg (Int.natCast_nonneg ep.k) hΔ.le]
   have hfit : q + (X : Time) * L ≤ heal := by

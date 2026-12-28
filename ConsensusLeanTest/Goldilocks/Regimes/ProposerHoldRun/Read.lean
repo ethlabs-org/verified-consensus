@@ -161,7 +161,7 @@ theorem read_hdr [S.Stock] {h : Header Info}
   have hc0 : 0 ≤ Regimes.catchUp
       (({ S with vote := AsChainShape.stock } : Setup).params (pubOf env) one_le_card) := by
     unfold Regimes.catchUp
-    have := (({ S with vote := AsChainShape.stock } : Setup).params
+    have := Int.add_one_le_iff.2 (({ S with vote := AsChainShape.stock } : Setup).params
       (pubOf env) one_le_card).toParams.hΔ
     linarith
   have hcut := Obligations.Growing.ready_read_cut_at { S with vote := stock } (rhoc S) one_le_card

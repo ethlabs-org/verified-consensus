@@ -74,8 +74,8 @@ theorem SleepyInvariantUpTo.effective_record_mono_at {b : Time}
     (honestBlocksAt_coherent hrun hnc) (SleepyKernel.stock_geometry hrun hnc b)
     hinv hij ht0 hj ht'b hy
 
-/-- A node ready at `t ≥ 0` (catch-up `18Δ`, honest at `t`) is awake and joined at `t` (the static
-`ready_implies_joined` on the prefix through `t`). -/
+/-- A node ready at `t ≥ 0` (catch-up `12Δ − 1`, honest at `t`) is awake and joined at `t` (the
+static `ready_implies_joined` on the prefix through `t`). -/
 theorem ready_awake_joined_at {ini} (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     {y : Fin sp.n}
     {t : Time} (ht0 : 0 ≤ t) (hready : Regimes.Growing.ReadyAt tr H (Regimes.catchUp sp) y t) :

@@ -348,8 +348,9 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   runs the FG attestations of a round arrive within `fgSlots` slots (the paper's `c_F ≤ fgSlots`).
 - **All time numbers are `ΔAC`-coefficients**, the node and the engine delay alike (`Δ_p = Δ_e` under half-open
   delivery). Current values:
-  - catch-up `19` (`contract_catchUp`): it covers the Sleepy margin, `18ΔAC + 1 ≤ 19ΔAC` for every `ΔAC ≥ 1`. It is
-    flat, not `k`-dependent. Outage participation has a separate, longer catch-up; readers keep this one.
+  - catch-up `19` (`contract_catchUp`): the proofs need `12ΔAC − 1`, since joining takes 8 delays and at most 4 pass
+    since the last update. It is flat, not `k`-dependent. Outage participation has a separate, longer catch-up; readers
+    keep this one.
   - latency (`contract_latency`) `4X + 6` for available and stable (independent of `fgSlots`),
     `4(X + 3·finalSlots) + 1` for final: the final latency covers the window of span `3·finalSlots` (`finalWindow`)
     and one delay. The post-heal proofs do not

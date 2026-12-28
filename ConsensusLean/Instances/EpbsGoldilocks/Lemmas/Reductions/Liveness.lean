@@ -10,6 +10,7 @@ import ConsensusLean.Lemmas.Model.Mempool
 import ConsensusLean.Lemmas.Tactic.Linarith
 import Mathlib.Tactic.Ring
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadReceipt
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.CatchUp
 
 /-! # Timely proposal witnesses and the sleepy liveness reduction -/
 
@@ -41,14 +42,16 @@ theorem tx_mem_mempool_of_ready {r : (epbsSystem ep V).Run} {g first t : Time} {
   have hga : g ≤ a := hg.trans ha
   have hd : a + r.1.ΔAC - 1 < t := by
     have hΔ := r.1.ΔAC_pos
+    have hc := twelve_le_cDur (r := r)
     have hfirst : 0 ≤ first := hτ0.trans hτ
     change (0 : Int) < r.1.ΔAC at hΔ
     change (first : Int) + r.1.ΔAC < t at ht
     change (0 : Int) ≤ first at hfirst
-    change max first (max (0 : Int) (t - 19 * r.1.ΔAC - 1)) + r.1.ΔAC - 1 < t
-    rcases le_total first (max 0 (t - 19 * r.1.ΔAC - 1)) with h | h
+    change max first (max (0 : Int) (t - (epbsSystem ep V).cDur (epbsContract ep) r - 1)) +
+      r.1.ΔAC - 1 < t
+    rcases le_total first (max 0 (t - (epbsSystem ep V).cDur (epbsContract ep) r - 1)) with h | h
     · rw [max_eq_right h, max_def]
-      split <;> linarith [ht, hΔ, hfirst]
+      split <;> linarith [ht, hΔ, hfirst, hc]
     · rw [max_eq_left h]
       linarith only [ht]
   have hnet := hs.txs u x τ hτ0 hu hwu hm v a (hτ.trans ha)

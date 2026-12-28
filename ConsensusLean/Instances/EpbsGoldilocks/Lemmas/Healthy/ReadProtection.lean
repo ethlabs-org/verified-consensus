@@ -68,6 +68,7 @@ import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.SameState
 import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.Heights
 import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.Replay
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.CatchUp
 
 -- Keep the final-window assembly beside the native reader relay it invokes.
 
@@ -746,13 +747,13 @@ theorem batch_catchStart_of_drain {g a : Time} {s : Nat} (ha : resetCut r g ≤ 
   have hmod := Int.emod_lt_of_pos G hL
   have hrem := Int.emod_add_mul_ediv G L
   apply le_max_of_le_right
-  change G ≤ L * (s : Time) + 6 * Δ - 19 * Δ - 1
+  change G ≤ L * (s : Time) + 6 * Δ - (epbsSystem ep V).cDur (epbsContract ep) r - 1
   rw [mul_add, mul_add] at hm
   change G % L < 4 * Δ at hmod
   change G % L + L * (G / L) = G at hrem
   change L * (G / L) + (4 * Δ) * 3 + (4 * Δ) * 9 ≤ L * (s : Time) at hm
   have hΔ1 : (1 : Time) ≤ Δ := hΔ
-  linarith only [hm, hmod, hrem, hΔ1]
+  linarith only [hm, hmod, hrem, hΔ1, show _ ≤ 19 * Δ from cDur_le (r := r)]
 
 /-- Put the later query's reader at the opening's actual regular deadline. -/
 theorem readyRead_batch_of_drained {g a z t : Time} {s : Nat} {y : V}

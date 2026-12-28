@@ -82,7 +82,7 @@ theorem canLead (E : Env V) : CanLead (epbsLeaders ep) (pubOf E) := by
 theorem admissible : (epbsAdvert ep).params.Admissible := by
   have := ep.two_le_k
   exact {
-    catchUp_pos := by change 1 ≤ 19; decide
+    catchUp_pos := Nat.succ_pos _
     θ_range := by change (0 : ℚ) ≤ 1 / 2 ∧ (1 / 2 : ℚ) < 1; norm_num
     β_range := by change (0 : ℚ) < 1 / 3 ∧ (0 : ℚ) < 1 / 2; norm_num
     α_range := by change (1 / 3 : ℚ) ≤ 1 / 3 ∧ (1 / 3 : ℚ) ≤ 1; norm_num

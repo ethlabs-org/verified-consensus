@@ -53,7 +53,7 @@ theorem compiled_rows (S : Setup)
     rw [shapeLeaders_progress] at h
     exact h
   · exact proposalLive_txLive hv
-      (by change 1 ≤ K.contract.params.catchUp; rw [hK.catchUp]; decide) hs.1 le_rfl h
+      (le_trans (by decide) hK.catchUp) hs.1 le_rfl h
 
 /-- Persistence on one run of the compiled shape, at its leaders, from `FaultyFail`. -/
 theorem compiled_persists (S : Setup)

@@ -160,7 +160,7 @@ theorem heads_target_proposal_of_carries_at {g : Time} {s₀ N M : Nat} {top : P
     linarith only [hmono (show Q.slot ≤ N by omega), hΔ]
   have hgQ : max g 0 + 4 * r.1.ΔAC ≤ slotStart r Q.slot := (warm_start hg).1.trans hlo
   have hg0 : max g 0 ≤ slotStart r Q.slot := by linarith only [hgQ, hΔ]
-  -- the proposer's read is ready: the catch-up (19 delays) has elapsed since GST by ts(Q.slot)
+  -- the proposer's read is ready: the catch-up has elapsed since GST by ts(Q.slot)
   have hQh : slotStart r Q.slot ≤ r.2.horizon := (hv.in_horizon _ (List.mem_of_getElem? hQ.1.1)).2
   have hready : ReadyRead ep r (r.2.key Q.proposer) (evtTime r i) := by
     rw [proposed_evtTime hQ.1]
@@ -173,7 +173,8 @@ theorem heads_target_proposal_of_carries_at {g : Time} {s₀ N M : Nat} {top : P
         mul_le_mul_of_nonneg_left (by exact_mod_cast hk2) hΔ.le
       linarith only [hg, h4, h4', hk, Int.add_one_le_of_lt hΔ]
     refine readyRead_of_healthy hh.healthy.awake
-      ⟨(le_max_right g 0).trans hg0, hQh, hyt, fun w hw hwt => ?_⟩ hmax
+      ⟨(le_max_right g 0).trans hg0, hQh, hyt, fun w hw hwt => ?_⟩
+      (by linarith [cDur_le (r := r)])
     exact le_antisymm hwt hw ▸ hh.healthy.awake _ _ hg0 hQh hyt
   have : Nonempty V := ⟨r.2.key Q.proposer⟩
   have hHalf := committeeHonestHalf_iff.mp (committeeHonestHalf_of_healthy_gst hv hh.healthy

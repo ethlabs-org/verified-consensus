@@ -43,7 +43,7 @@ theorem outage_reader_gate_at_with {b c t : Time} (hc : Regimes.catchUp sp ≤ c
   have hΔ := sp.toParams.hΔ
   have ht0 : 0 ≤ t := hR.1.2.2.1
   have hy : y ∈ H t := hR.1.1
-  have hcu : Regimes.catchUp sp = 18 * sp.Δ := rfl
+  have hcu : Regimes.catchUp sp = 12 * sp.Δ - 1 := rfl
   rw [hcu] at hc
   have hb₁ : 0 ≤ D.b₁ := by linarith [D.hj₀.1, D.hb₀, ts_natCast_nonneg (sp := sp) D.j₀]
   obtain ⟨s, hrestored, hgate, hnext⟩ := ProtocolBlocks.outage_latest_gate sp hb₁ hrec
@@ -51,7 +51,7 @@ theorem outage_reader_gate_at_with {b c t : Time} (hc : Regimes.catchUp sp ≤ c
   set u := sp.ts s + 6 * sp.Δ
   have hu0 : 0 ≤ u := by linarith [ts_natCast_nonneg (sp := sp) s]
   obtain ⟨hyuw, hJu⟩ := ready_joined D (D.hrun.antitone hgate hy) hu0
-    (show 8 * sp.Δ ≤ 14 * sp.Δ - 1 + 1 by linarith) fun v h₁ h₂ =>
+    (show 8 * sp.Δ ≤ 8 * sp.Δ - 1 + 1 by linarith) fun v h₁ h₂ =>
       hR.2 v ((max_le_max le_rfl (by linarith)).trans h₁) (h₂.trans hgate)
   obtain ⟨c₁, ℓ, hupd⟩ :=
     update_of_awake_joined_with D.hrun D.calendar D.acRun (D.hrun.antitone hgate hy) hyuw hJu

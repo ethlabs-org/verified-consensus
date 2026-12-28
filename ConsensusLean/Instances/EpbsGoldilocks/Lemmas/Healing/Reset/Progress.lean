@@ -7,6 +7,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Heali
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Shares
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Proposal
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.CatchUp
 
 public section
 
@@ -130,11 +131,13 @@ private theorem exists_ready_opening_slot {cap : Capability} (hc : cap = .availa
   let ready := (epbsSystem ep V).ready (epbsContract ep) g r
   let heal := (epbsSystem ep V).heal (epbsContract ep) cap X g r
   let t := max ready (slotStart r (drainTime ep r a))
-  have hready : ready = max g 0 + 19 * Δ + 1 := rfl
+  have hready : ready = max g 0 + (epbsSystem ep V).cDur (epbsContract ep) r + 1 := rfl
+  have hcl : 12 * Δ ≤ _ := twelve_le_cDur (r := r)
+  have hcu : _ ≤ 19 * Δ := cDur_le (r := r)
   have hheal : heal = max g 0 + ((epbsContract ep).params.heal cap X : Time) * Δ := rfl
   have hr₀ : 0 ≤ ready := by
     rw [hready]
-    linarith only [hΔ, le_max_right g 0]
+    linarith only [hΔ, le_max_right g 0, hcl]
   have hbudget := Int.mul_le_mul_of_nonneg_right
     (Int.ofNat_le.mpr (resetCoeff_fits ep X cap hparam)) hΔ.le
   push_cast at hbudget
@@ -148,7 +151,7 @@ private theorem exists_ready_opening_slot {cap : Capability} (hc : cap = .availa
     change slotStart r (drainTime ep r a) ≤ a + (8 * (ep.k : Time) + 20) * Δ at hbound
     dsimp only [t]
     rw [← max_add_add_right, ← max_add_add_right, ← max_add_add_right]
-    refine max_le ?_ ?_ <;> nlinarith only [hready, hheal, hbudget, hab, hbound, hΔ₁, hR, hk]
+    refine max_le ?_ ?_ <;> nlinarith only [hready, hcu, hheal, hbudget, hab, hbound, hΔ₁, hR, hk]
   have ht : max ready 0 ≤ t := (max_eq_left hr₀).symm ▸ le_max_left _ _
   have hstop : t + (X : Time) * (4 * Δ) ≤ heal := by linarith only [htime, hΔ]
   obtain ⟨s, hs, hu, hne, hsel⟩ := exists_ready_proposer_slot_of_nonfinal_prog hc hp ht hstop
@@ -161,7 +164,7 @@ private theorem exists_ready_opening_slot {cap : Capability} (hc : cap = .availa
     have hmul := Int.mul_le_mul_of_nonneg_left (Int.ofNat_le.mpr h.le) hL
     exact hlt.not_ge hmul
   refine ⟨s, hslot, ?_, hread, hne, ?_⟩
-  · linarith only [hready, le_max_left ready (slotStart r (drainTime ep r a)), hs, hΔ]
+  · linarith only [hready, hcl, le_max_left ready (slotStart r (drainTime ep r a)), hs, hΔ]
   · intro k hk
     obtain ⟨hr, hh⟩ := hsel k hk
     have hlook : slotStart r s + Δ ≤ r.2.horizon := by linarith only [hread, hhorizon, hΔ]
@@ -214,10 +217,10 @@ theorem resetHealBudgetSupply_of_observed_reset
   let a := max (t - 4 * r.1.ΔAC * ep.k) (resetCut r g + 1)
   have hcut : resetCut r g < a := Int.add_one_le_iff.mp (le_max_right _ _)
   have hta : t ≤ a + 4 * r.1.ΔAC * ep.k := sub_le_iff_le_add.mp (le_max_left _ _)
-  have hready : S.ready K g r = max g 0 + 19 * r.1.ΔAC + 1 := rfl
+  have hready : S.ready K g r = max g 0 + (epbsSystem ep V).cDur (epbsContract ep) r + 1 := rfl
   have hab : a ≤ S.ready K g r + (resetCoeff ep X : Time) * r.1.ΔAC :=
     max_le (by linarith only [htb]) (by
-      linarith only [hready, (resetCut_bounds (r := r) g).2, hΔ,
+      linarith only [hready, twelve_le_cDur (r := r), (resetCut_bounds (r := r) g).2, hΔ,
         mul_nonneg (Int.natCast_nonneg (resetCoeff ep X)) hΔ.le])
   have ha := (gst_delay_le_resetCut (r := r) g).trans hcut.le
   have ha₀ : 0 ≤ a := by linarith only [ha, le_max_right g 0, hΔ]

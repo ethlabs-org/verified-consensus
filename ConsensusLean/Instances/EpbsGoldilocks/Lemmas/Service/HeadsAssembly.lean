@@ -120,8 +120,8 @@ theorem heads_target_proposal_of_drained [Nonempty V] (hv : (epbsSystem ep V).Va
         rw [hti, hQt] at h1; linarith
       · rw [hti, hQt] at h2; exact h2
     · -- the catch-up has elapsed: `ts(Q)` is many slots after `max g 0`
-      have hc : (epbsSystem ep V).cDur (epbsContract ep) r = 19 * r.1.ΔAC := rfl
-      rw [hc, hti]
+      have hc := cDur_le (r := r)
+      rw [hti]
       set m := ((max g 0) / (4 * r.1.ΔAC)).toNat
       have hm0 : 0 ≤ max g 0 / (4 * r.1.ΔAC) := Int.ediv_nonneg (le_max_right g 0) hL.le
       have hm1 : max g 0 < (max g 0 / (4 * r.1.ΔAC) + 1) * (4 * r.1.ΔAC) :=
@@ -131,7 +131,8 @@ theorem heads_target_proposal_of_drained [Nonempty V] (hv : (epbsSystem ep V).Va
       have hm4 := mul_le_mul_of_nonneg_left hm3 hL.le
       push_cast at hm4
       rw [hm2] at hm4
-      change max g 0 + 19 * r.1.ΔAC + 1 ≤ 4 * r.1.ΔAC * (Q.slot : Time)
+      suffices h : max g 0 + 19 * r.1.ΔAC + 1 ≤ 4 * r.1.ΔAC * (Q.slot : Time) from
+        (by linarith : _ ≤ _).trans h
       rw [add_mul, one_mul, mul_comm (max g 0 / (4 * r.1.ΔAC))] at hm1
       rw [mul_add] at hm4
       generalize 4 * r.1.ΔAC * (max g 0 / (4 * r.1.ΔAC)) = d at hm1 hm4

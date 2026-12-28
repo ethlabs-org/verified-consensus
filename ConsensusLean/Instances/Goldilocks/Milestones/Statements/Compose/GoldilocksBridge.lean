@@ -60,8 +60,8 @@ def goldilocksACHealing (sp : ACParams)
     GoldilocksHealingData sp O sign G
 
 /-- Exact local data equations for the intended Goldilocks local supplier, not its field evidence.
-The durations are the contract's at `ΔAC = Δ`: catch-up `18Δ`, satisfying `18Δ + 1 ≤ 19Δ`
-against the contract's `19Δ`, look-aheads `5Δ`, proposer hold `Δ`, margin and latency `6Δ`
+The durations are the contract's at `ΔAC = Δ`: catch-up `12Δ − 1`, which with the unit
+between them is at most the contract's, look-aheads `5Δ`, proposer hold `Δ`, margin and latency `6Δ`
 (a proposal at `t_s` is confirmed by `t_s + 6Δ`), outage recovery `9Δ`, look-back
 `(8k + 6)Δ` (the length of the outage window; the contract may ask for more), arming lag
 `(4k + 6)Δ` and budget `(4k − 5)Δ`; the participation threshold is `1/2`. The payload is the block
@@ -74,7 +74,7 @@ structure GoldilocksLocalData (sp : ACParams)
     Prop where
   healing : GoldilocksHealingData sp C.healing sign G
   θ : C.θ = 1 / 2
-  catchUp : C.catchUp = 18 * sp.Δ
+  catchUp : C.catchUp = 12 * sp.Δ - 1
   look : C.look = 5 * sp.Δ
   committeeLook : C.committeeLook = 5 * sp.Δ
   hold : C.hold = sp.Δ

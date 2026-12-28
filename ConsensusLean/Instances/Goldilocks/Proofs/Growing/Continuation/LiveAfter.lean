@@ -80,11 +80,11 @@ theorem handover_live_after (S : Setup) [S.Stock] (A : HealthyAssumptions S) {V 
   have hn : 1 ≤ Fintype.card V := Fintype.card_pos_iff.mpr ⟨v⟩
   have hTh : T ≤ rho.horizon := hTt.le.trans hth
   have hΔ : (1 : Time) ≤ E.ΔAC := E.ΔAC_pos
-  have hcD : Sy.cDur K ⟨E, rho⟩ = 19 * E.ΔAC := by
-    simp only [Sy, K, System.cDur, Params.standard]
-    change ((healthyCatchUp S A : Nat) : Time) * E.ΔAC = _
+  obtain ⟨hcD, hcU⟩ : 12 * E.ΔAC ≤ Sy.cDur K ⟨E, rho⟩ ∧ Sy.cDur K ⟨E, rho⟩ ≤ 19 * E.ΔAC := by
+    change _ ≤ ((healthyCatchUp S A : Nat) : Time) * E.ΔAC ∧
+      ((healthyCatchUp S A : Nat) : Time) * E.ΔAC ≤ _
     rw [Obligations.healthyCatchUp_val]
-    norm_num
+    constructor <;> exact mul_le_mul_of_nonneg_right (by decide) (zero_le_one.trans hΔ)
   -- the seed, its read start `t₁` and the seeded invariant of the query bounded at `T`
   obtain ⟨h0, hb, hp'⟩ := Obligations.Growing.handover_query_at hn hv hx hcap hh hTh hhT
     ((shapeProgress (goldilocks S) V).mono
@@ -99,9 +99,7 @@ theorem handover_live_after (S : Setup) [S.Stock] (A : HealthyAssumptions S) {V 
   let sp := (S : Setup).params (Model.pubOf E) hn
   obtain ⟨hσT, hrσ, hgr⟩ : sp.ts σ + 8 * sp.Δ ≤ T ∧ r' + sp.k ≤ σ + 1 ∧
       max gst 0 + 20 * sp.Δ ≤ sp.ts r' := hseed.timing
-  have hready : Sy.ready K gst ⟨E, rho⟩ = max gst 0 + 19 * E.ΔAC + 1 := by
-    change max gst 0 + Sy.cDur K ⟨E, rho⟩ + 1 = _
-    rw [hcD]
+  have hready : Sy.ready K gst ⟨E, rho⟩ = max gst 0 + Sy.cDur K ⟨E, rho⟩ + 1 := rfl
   have hlate' : t₁ + 8 * sp.Δ + 1 ≤ Sy.heal K cap i gst ⟨E, rho⟩ := hlate
   have hrk : sp.ts r' ≤ sp.ts (r' + sp.k : Nat) := Compose.ts_le_ts (sp := sp) (by omega)
   have hrT : sp.ts r' + sp.Δ ≤ T := by
@@ -116,8 +114,7 @@ theorem handover_live_after (S : Setup) [S.Stock] (A : HealthyAssumptions S) {V 
     have hs := hh.sleepyOn_from_ready hTh (by change (1 / 2 : ℚ) ≤ 1; norm_num)
     intro t ht htb
     refine ProtocolBlocks.half_ready_of_duration V _ ?_ (hs t ht htb)
-    change 18 * E.ΔAC ≤ Sy.cDur K ⟨E, rho⟩
-    rw [hcD]
+    change 12 * E.ΔAC - 1 ≤ Sy.cDur K ⟨E, rho⟩
     linarith
   have hB :=
     Obligations.Growing.sleepy_bounds_at S rho hn hv le_rfl hhalf hσr
@@ -133,7 +130,7 @@ theorem handover_live_after (S : Setup) [S.Stock] (A : HealthyAssumptions S) {V 
       (simTraceAt_goldilocksRun S rho hn hv)
       (fun _ ht _ => Obligations.Growing.mem_voteK_iff_selected S rho hn hv ht)
       (Obligations.Growing.voteK_nonempty S rho hn hv) hθ.ge
-      (by change 8 * E.ΔAC ≤ Sy.cDur K ⟨E, rho⟩ + 1; rw [hcD]; linarith)
+      (by change 8 * E.ΔAC ≤ Sy.cDur K ⟨E, rho⟩ + 1; linarith)
       hW.ge le_rfl (selected_eq rho ▸
         hh.committeeSleepyOn_from_ready hθ.le (by change 5 ≤ 6; decide)) hσr
       (le_max_of_le_left ((hσr.trans hrT).trans hTh))

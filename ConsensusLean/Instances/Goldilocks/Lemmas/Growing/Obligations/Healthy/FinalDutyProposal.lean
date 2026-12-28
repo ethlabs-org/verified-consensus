@@ -20,7 +20,7 @@ open Blocks Shape
 
 variable (S : Setup) (A : HealthyAssumptions S) (V : Type) [Fintype V] [DecidableEq V]
 
-/-- The query's catch-up duration covers the protocol catch-up `18 Δp`. -/
+/-- The query's catch-up duration covers the protocol catch-up. -/
 theorem final_catchUp_le_cDur_at
     (Q : FinalQueryAt S A V) :
     Regimes.catchUp Q.params ≤ (Sys (goldilocks S) V).cDur (K S A) Q.run :=

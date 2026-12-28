@@ -88,9 +88,10 @@ theorem goldilocksACCorrectLocal_of_healing
     goldilocksACCorrectLocal sp sign G Rg := by
   obtain ⟨R, O, hO⟩ := h
   have hΔ := sp.toParams.hΔ
+  have hΔ1 : 1 ≤ sp.Δ := hΔ
   refine ⟨{
       look := 5 * sp.Δ
-      catchUp := 18 * sp.Δ
+      catchUp := 12 * sp.Δ - 1
       margin := 6 * sp.Δ
       latency := 6 * sp.Δ
       hold := sp.Δ
@@ -106,7 +107,8 @@ theorem goldilocksACCorrectLocal_of_healing
       served_of_delivered := fun _ h => goldilocks_served_of_delivered h
       healing := O
       payload := fun B => {tx | tx ∈ Blocks.decodeTxs B.input}
-      durations := ⟨by positivity, by positivity, by positivity, by positivity, hΔ.le⟩
+      durations := ⟨by positivity, sub_nonneg.2 (by linarith only [hΔ1]), by positivity,
+        by positivity, hΔ.le⟩
       tipsValid := fun cm proposer dg H tr hr y i hy => by
         rw [hO.1.1] at hr
         have hg := hr.1

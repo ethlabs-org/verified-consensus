@@ -102,7 +102,7 @@ private theorem no_restart_after_update (hv : (epbsSystem ep V).Valid r) {y : V}
   have hgj' := time_of_tick W.tick ▸ evtTime_mono hv hgj (List.getElem?_eq_some_iff.mp hj).1
   have h := ready_restart_le hv W.ready (Family.atCut_succ_restart (r := r) y hj).2.1
     ((cutTime_le hv hjK W.cut_le_length).trans W.cut_le)
-  have : max 0 (u - 19 * r.1.ΔAC) < updateTime r m :=
+  have : max 0 (u - 12 * r.1.ΔAC) < updateTime r m :=
     max_lt (by unfold updateTime; positivity) (by unfold updateTime at hud ⊢; linarith)
   linarith
 

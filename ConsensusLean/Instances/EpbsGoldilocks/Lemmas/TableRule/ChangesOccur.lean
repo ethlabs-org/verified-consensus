@@ -70,7 +70,7 @@ theorem epbs_changesOccur {M : Mechanism} {r : Nat} (hM : M.HandsOver) (one : 1 
     have := ep.two_le_k
     change 1 ≤ 4 * ep.k - 5
     omega
-  exact changesOccur_of one hM settles hn (by change 1 ≤ 19; decide) hb ho
+  exact changesOccur_of one hM settles hn (Nat.succ_pos _) hb ho
     (Correct.room_population hr) fun E haw hΔ => epbs_exampleFacts hM hS haw hΔ hn (rows E)
 
 end Consensus.EpbsGoldilocks
