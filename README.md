@@ -76,6 +76,7 @@ ConsensusLean/Instances/{Goldilocks,EpbsGoldilocks}/   each protocol: rules (Spe
 ConsensusLean/ (the rest)                        proofs that no protocol owns, and what they are written in
 ConsensusLeanTest/, ConsensusLeanWitness/        tests, example runs, the pins of statements and axioms
 specs/                                           the protocol texts (LaTeX)
+layers/                                          shorter versions of the protocols, linked to them by proofs; not certified
 scripts/                                         the checks
 ```
 
@@ -83,6 +84,7 @@ scripts/                                         the checks
 - [`docs/goldilocks-mapping.md`](docs/goldilocks-mapping.md) and [`docs/epbs-goldilocks-mapping.md`](docs/epbs-goldilocks-mapping.md): from each claim of the protocol texts to its Lean statement.
 - [`docs/roadmap.md`](docs/roadmap.md): the main results, certified or not, and their status.
 - [`docs/change-a-rule.md`](docs/change-a-rule.md) and [`docs/new-protocol.md`](docs/new-protocol.md): how to change a protocol, or add one. [`CONTRIBUTING.md`](CONTRIBUTING.md) has the conventions.
+- [`layers/DESIGN.md`](layers/DESIGN.md): the layered model, which starts from a short protocol without messages. It is not certified.
 - [`docs/decisions.md`](docs/decisions.md): why the model and the repository are the way they are.
 
 Licence: Apache-2.0 ([`LICENSE`](LICENSE)).

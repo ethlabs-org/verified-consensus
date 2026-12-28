@@ -1,0 +1,29 @@
+module
+public import ConsensusLeanLayers.Plain.Text
+public import ConsensusLeanLayers.Paper.OneProposal
+public import ConsensusLeanLayers.Paper.SlowLocks
+public import ConsensusLeanLayers.ShortLocks.Rule
+public import Mathlib.Data.Set.Card
+
+@[expose] public section
+
+/-! # The paper level with a shorter lock lifetime -/
+
+namespace Consensus.Layers.ShortLocks
+
+open Chain Plain
+
+variable (V B : Type) [PartialOrder B] [OrderBot B]
+
+/-- **The protocol**: as `Paper.goldilocks`, but a lock binds only until `l` slots after the last of
+the `k` results that it rests on. -/
+noncomputable def goldilocks (k l : Nat) : Parts V B :=
+  ⟨fun _ A => A.ncard, (slowLocks k).upTo l, oneProposal⟩
+
+/-- **What is claimed**, for `l ≤ k`. With shorter locks the chain recovers sooner, and an outage
+may last only until slot `m + l`. -/
+def Claims (k l : Nat) : Prop := ∀ r : Run V B, r.Follows (goldilocks V B k l) →
+  (r.outcome (goldilocks V B k l)).Guarantees k l
+
+end Consensus.Layers.ShortLocks
+end

@@ -1,0 +1,294 @@
+# The levels in layers/ConsensusLeanLayers (small protocols linked by steps).
+
+[[level]]
+name = "problem"            # what users see and want: all that a paper-level protocol needs
+text = ["ConsensusLeanLayers.Generic.Correct"]
+
+[[level]]
+name = "execution"          # the same with today's execution model as the world
+text = ["ConsensusLeanLayers.Execution.Model", "ConsensusLeanLayers.Execution.ModelOccurs"]
+proof = ["ConsensusLeanLayers.Execution.ModelSame"]
+
+[[level]]
+name = "execution-changing"   # with a changing validator set
+above = ["execution"]
+text = ["ConsensusLeanLayers.Execution.ModelChanging"]
+proof = ["ConsensusLeanLayers.Execution.ModelChangingSame"]
+
+[[level]]
+name = "simplex"
+text = ["ConsensusLeanLayers.Simplex.Level"]
+proof = ["ConsensusLeanLayers.Simplex.Proof"]
+
+[[level]]
+name = "longest-chain"
+text = ["ConsensusLeanLayers.LongestChain.Level"]
+proof = ["ConsensusLeanLayers.LongestChain.Proof", "ConsensusLeanLayers.LongestChain.Runs"]
+
+[[level]]
+name = "paper"  # G1
+text = ["ConsensusLeanLayers.Paper.Level"]
+obligations = ["ConsensusLeanLayers.Paper.Obligations", "ConsensusLeanLayers.Chain.Obligations", "ConsensusLeanLayers.Plain.Core"]
+proof = ["ConsensusLeanLayers.Chain.Glue", "ConsensusLeanLayers.Chain.ProblemGlue", "ConsensusLeanLayers.Paper.Glue"]
+
+[[level]]
+name = "restart"  # S2, between G1 and G2: nodes that sleep and restart, without messages
+text = ["ConsensusLeanLayers.Restart.Level"]
+obligations = ["ConsensusLeanLayers.Restart.Obligations"]
+proof = ["ConsensusLeanLayers.Chain.Outcomes", "ConsensusLeanLayers.Restart.Glue"]
+
+[[level]]
+name = "node"  # G2, on top of the obligations of the level with restarts
+above = ["restart"]
+text = ["ConsensusLeanLayers.Node.Level"]
+obligations = ["ConsensusLeanLayers.Node.Obligations"]
+proof = ["ConsensusLeanLayers.Node.Glue"]
+
+[[level]]
+name = "finality"  # G3, on top of G1
+text = ["ConsensusLeanLayers.Finality.Level"]
+obligations = ["ConsensusLeanLayers.Finality.Obligations"]
+proof = ["ConsensusLeanLayers.Finality.Glue"]
+features = ["finality"]
+
+[[level]]
+name = "epbs"  # G4, with the chain and the slow locks of G1
+text = ["ConsensusLeanLayers.Epbs.Level"]
+obligations = ["ConsensusLeanLayers.Epbs.Obligations"]
+proof = ["ConsensusLeanLayers.Epbs.Glue"]
+features = ["epbs"]
+
+[[level]]
+name = "validator-set"  # G5, with ConflictShows of G3
+text = ["ConsensusLeanLayers.ValidatorSet.Level"]
+obligations = ["ConsensusLeanLayers.ValidatorSet.Obligations"]
+proof = ["ConsensusLeanLayers.ValidatorSet.Glue"]
+features = ["finality", "validator-set"]
+
+[[level]]
+name = "fast"
+text = ["ConsensusLeanLayers.FastLocks.Level"]
+obligations = ["ConsensusLeanLayers.FastLocks.Obligations"]
+proof = ["ConsensusLeanLayers.FastLocks.Glue"]
+features = ["fast-locks"]
+
+[[level]]
+name = "weights"
+text = ["ConsensusLeanLayers.Weights.Level"]
+obligations = ["ConsensusLeanLayers.Weights.Obligations"]
+proof = ["ConsensusLeanLayers.Weights.Glue"]
+features = ["weights"]
+
+[[level]]
+name = "short-locks"
+text = ["ConsensusLeanLayers.ShortLocks.Level"]
+obligations = ["ConsensusLeanLayers.ShortLocks.Obligations"]
+proof = ["ConsensusLeanLayers.ShortLocks.Glue"]
+features = ["lifetime"]
+
+[[level]]
+name = "two-proposers"
+text = ["ConsensusLeanLayers.TwoProposers.Level"]
+obligations = ["ConsensusLeanLayers.TwoProposers.Obligations"]
+proof = ["ConsensusLeanLayers.TwoProposers.Glue"]
+features = ["two-proposers"]
+
+[[level]]
+name = "fast-weights"
+text = ["ConsensusLeanLayers.Combined.FastWeights"]
+obligations = []
+proof = ["ConsensusLeanLayers.Combined.FastWeightsGlue"]
+features = ["fast-locks", "weights"]
+
+[[level]]
+name = "full"
+text = ["ConsensusLeanLayers.Combined.Full"]
+obligations = []
+proof = ["ConsensusLeanLayers.Combined.FullGlue"]
+features = ["weights", "lifetime", "two-proposers"]
+
+[[level]]
+name = "node-weights"
+above = ["node", "restart"]
+text = ["ConsensusLeanLayers.Combined.NodeWeights"]
+obligations = ["ConsensusLeanLayers.Combined.NodeWeightsObligations"]
+proof = ["ConsensusLeanLayers.Combined.NodeWeightsGlue"]
+features = ["weights", "lifetime"]
+
+[[level]]
+name = "node-today"
+above = ["node", "restart"]
+text = ["ConsensusLeanLayers.Combined.NodeToday"]
+obligations = ["ConsensusLeanLayers.Combined.NodeTodayObligations", "ConsensusLeanLayers.Node.LocksObligations"]
+proof = ["ConsensusLeanLayers.Combined.NodeTodayGlue"]
+features = ["weights", "fast-locks", "give-up"]
+
+[[level]]
+name = "give-up"
+text = ["ConsensusLeanLayers.GiveUp.Level"]
+obligations = ["ConsensusLeanLayers.GiveUp.Obligations"]
+proof = ["ConsensusLeanLayers.GiveUp.Glue"]
+features = ["fast-locks", "give-up"]
+
+[[level]]
+name = "finality-limits"
+text = ["ConsensusLeanLayers.Framed.Level"]
+obligations = ["ConsensusLeanLayers.Framed.Obligations", "ConsensusLeanLayers.Chain.GuideObligations"]
+proof = ["ConsensusLeanLayers.Framed.Glue"]
+features = ["finality", "limits"]
+
+[[level]]
+name = "walk"
+text = ["ConsensusLeanLayers.Walk.Level"]
+obligations = ["ConsensusLeanLayers.Walk.Obligations", "ConsensusLeanLayers.Chain.GuideObligations"]
+proof = ["ConsensusLeanLayers.Walk.Glue"]
+features = ["walk"]
+
+[[level]]
+name = "today"  # all features of the available chain together
+text = ["ConsensusLeanLayers.Combined.Today"]
+obligations = ["ConsensusLeanLayers.Combined.TodayObligations", "ConsensusLeanLayers.Combined.TodayRecovery",
+  "ConsensusLeanLayers.Combined.TodayFinality"]
+proof = ["ConsensusLeanLayers.Combined.TodayGlue"]
+features = ["fast-locks", "give-up", "finality", "limits", "walk", "two-proposers"]
+
+[[level]]
+name = "today-node"
+above = ["today"]
+text = ["ConsensusLeanLayers.Combined.TodayCalls"]
+obligations = ["ConsensusLeanLayers.Combined.TodayCallsStep", "ConsensusLeanLayers.Combined.TodayCallsRecovery"]
+proof = ["ConsensusLeanLayers.Combined.TodayCallsGlue"]
+features = ["fast-locks", "give-up", "finality", "limits", "walk", "two-proposers"]
+
+[[level]]
+name = "today-output"  # what users see of it at any time
+above = ["today"]
+text = ["ConsensusLeanLayers.Combined.TodayOutput"]
+obligations = []
+proof = ["ConsensusLeanLayers.Chain.OutputGlue", "ConsensusLeanLayers.Combined.TodayOutputGlue"]
+features = ["fast-locks", "give-up", "finality", "limits", "walk", "two-proposers"]
+
+[[level]]
+name = "today-optimistic"  # with optimistic confirmation
+above = ["today"]
+text = ["ConsensusLeanLayers.Optimistic.Level"]
+obligations = ["ConsensusLeanLayers.Optimistic.Obligations", "ConsensusLeanLayers.Optimistic.Recovery", "ConsensusLeanLayers.Optimistic.Finality",
+  "ConsensusLeanLayers.Optimistic.Output"]
+proof = []
+features = ["fast-locks", "give-up", "finality", "limits", "walk", "optimistic", "two-proposers"]
+
+[[level]]
+name = "today-optimistic-node"
+above = ["today-optimistic"]
+text = ["ConsensusLeanLayers.Optimistic.NodesLevel"]
+obligations = ["ConsensusLeanLayers.Optimistic.NodesStep", "ConsensusLeanLayers.Optimistic.NodesRecovery", "ConsensusLeanLayers.Optimistic.NodesOutput"]
+proof = ["ConsensusLeanLayers.Optimistic.NodesGlue"]
+features = ["fast-locks", "give-up", "finality", "limits", "walk", "optimistic", "two-proposers"]
+
+[[level]]
+name = "today-weights"  # counted by weight, and the chain that is voted on gives the weights for finality
+above = ["today"]
+text = ["ConsensusLeanLayers.Combined.TodayWeights"]
+obligations = ["ConsensusLeanLayers.Combined.TodayWeightsObligations"]
+proof = ["ConsensusLeanLayers.Combined.TodayWeightsGlue"]
+features = ["fast-locks", "give-up", "finality", "limits", "walk", "two-proposers", "weights", "validator-set"]
+
+[[level]]
+name = "today-steps"  # nodes that count one slot by different weights
+above = ["today-weights"]
+text = ["ConsensusLeanLayers.Combined.TodaySteps"]
+obligations = []
+proof = ["ConsensusLeanLayers.Check.TodayStepsClaims"]
+features = ["fast-locks", "give-up", "finality", "limits", "walk", "two-proposers", "weights", "validator-set"]
+
+[[level]]
+name = "today-walks"  # a voter that misses the proposal walks a second time
+above = ["today-steps"]
+text = ["ConsensusLeanLayers.Combined.TodayWalks"]
+obligations = []
+proof = []
+features = ["fast-locks", "give-up", "finality", "limits", "walk", "two-proposers", "weights", "validator-set"]
+
+[[level]]
+name = "today-epbs"  # today's ePBS Goldilocks: the payload of a block comes later, or never
+above = ["today"]
+text = ["ConsensusLeanLayers.Combined.TodayEpbs"]
+obligations = []
+proof = ["ConsensusLeanLayers.Check.EpbsClaims"]
+features = ["fast-locks", "give-up", "finality", "limits", "walk", "two-proposers", "epbs"]
+
+[[level]]
+name = "today-epbs-members"  # how the payload committee votes
+above = ["today-epbs"]
+text = ["ConsensusLeanLayers.Combined.TodayEpbsMembers"]
+obligations = []
+proof = ["ConsensusLeanLayers.Check.EpbsMembers"]
+features = ["fast-locks", "give-up", "finality", "limits", "walk", "two-proposers", "epbs"]
+
+[[level]]
+name = "today-epbs-optimistic"
+above = ["today-epbs", "today-optimistic"]
+text = ["ConsensusLeanLayers.Combined.TodayEpbsQuick"]
+obligations = ["ConsensusLeanLayers.Combined.TodayEpbsRecovery"]
+proof = ["ConsensusLeanLayers.Check.EpbsQuick", "ConsensusLeanLayers.Check.EpbsRecovery"]
+features = ["fast-locks", "give-up", "finality", "limits", "walk", "optimistic", "two-proposers", "epbs"]
+
+[[detail]]
+level = "execution"
+modules = ["ConsensusLeanLayers.Execution.Model"]
+
+[[detail]]
+level = "execution-changing"
+modules = ["ConsensusLeanLayers.Execution.ModelChanging"]
+
+[[feature]]
+name = "finality"
+modules = ["ConsensusLeanLayers.Finality.Gadget", "ConsensusLeanLayers.Finality.Level"]
+
+[[feature]]
+name = "epbs"
+modules = ["ConsensusLeanLayers.Epbs.Blocks", "ConsensusLeanLayers.Epbs.Level"]
+
+[[feature]]
+name = "validator-set"
+modules = ["ConsensusLeanLayers.ValidatorSet.Level"]
+
+[[detail]]
+level = "node"
+modules = ["ConsensusLeanLayers.Node.Machine", "ConsensusLeanLayers.Node.Network", "ConsensusLeanLayers.Node.Step"]
+
+[[detail]]
+level = "restart"
+modules = ["ConsensusLeanLayers.Restart.Run", "ConsensusLeanLayers.Restart.Level", "ConsensusLeanLayers.Restart.Step", "ConsensusLeanLayers.Node.Keeper", "ConsensusLeanLayers.Node.SlowLocks"]
+
+[[feature]]
+name = "fast-locks"
+modules = ["ConsensusLeanLayers.FastLocks.Rule", "ConsensusLeanLayers.FastLocks.Level"]
+
+[[feature]]
+name = "weights"
+modules = ["ConsensusLeanLayers.Weights.Level"]
+
+[[feature]]
+name = "lifetime"
+modules = ["ConsensusLeanLayers.ShortLocks.Rule", "ConsensusLeanLayers.ShortLocks.Level"]
+
+[[feature]]
+name = "two-proposers"
+modules = ["ConsensusLeanLayers.TwoProposers.Ballot", "ConsensusLeanLayers.TwoProposers.Level"]
+
+[[feature]]
+name = "give-up"
+modules = ["ConsensusLeanLayers.GiveUp.Rule", "ConsensusLeanLayers.GiveUp.Level"]
+
+[[feature]]
+name = "limits"
+modules = ["ConsensusLeanLayers.Framed.Rule", "ConsensusLeanLayers.Framed.Level"]
+
+[[feature]]
+name = "walk"
+modules = ["ConsensusLeanLayers.Walk.Rule", "ConsensusLeanLayers.Walk.Level"]
+
+[[feature]]
+name = "optimistic"
+modules = ["ConsensusLeanLayers.Optimistic.Rule", "ConsensusLeanLayers.Optimistic.Level", "ConsensusLeanLayers.Optimistic.Nodes"]
