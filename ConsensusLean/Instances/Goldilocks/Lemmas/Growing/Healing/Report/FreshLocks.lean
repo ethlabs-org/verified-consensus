@@ -130,7 +130,7 @@ theorem unanimous_update_selection_primed_at'
     hmargin hTb hz hdes hP hPs hy hu.1
     (by rw [ht]; linarith [sp.toParams.hΔ]) (by rw [ht, AC.ts_succ u]; linarith)).1
   exact Healing.Growing.unanimous_update_selection_at hrun hnc hsvc hawake hcatch hnr
-    hmargin hjoin hTb hz hdes hP hPs hun hy hu hK hvi
+    hmargin hjoin hTb hz hP hPs hun hy hu hK hvi
     (Frame.viableAncestor_self_of_candidate (Compose.Growing.frameIn_at hrun hnc hy hu.1).1
       (Frame.ancestorCandidate_iff.mpr (Or.inr hvi)))
 
@@ -232,7 +232,7 @@ private theorem unanimous_next_cast_supporters
   have hsupp := AC.carried_supporter_branch hS.run hy hb' hjs hPt hs
     ⟨hheld.1, lt_trans hheld.2
       (WithBot.coe_lt_coe.mpr (WithTop.coe_lt_coe.mpr (by linarith)))⟩
-    ⟨P, Compose.Growing.frame_upTo_at hrun hnc hy hb.callAt hPt, (hun x i ev hxi hv hs).symm,
+    ⟨P, Compose.Growing.frame_upTo_at hrun hy hb.callAt hPt, (hun x i ev hxi hv hs).symm,
       hPs.le, .refl, Or.inr ⟨q, ACTrace.upTo_acceptAt.mpr ⟨hrun.time_mono hqj, haq⟩, by
         change tr.time q < _; rw [hta] at hqt; linarith⟩⟩
     (AC.honest_not_equivocator_branch hS.run hy hb' (hval ▸ hx))

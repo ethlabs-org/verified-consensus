@@ -236,7 +236,6 @@ theorem regular_score_cover_at (hv : (epbsSystem ep V).Valid r)
     (hg : g ≤ 4 * r.1.ΔAC * s)
     (hrs : ∀ k ≤ j', RestartAt r v₀ k → evtTime r k ≤ 4 * r.1.ΔAC * s)
     {f y : Node} (hfx : Extends q'.frame f x')
-    (_hFB : ∃ B ∈ q'.frame.tree, B.root = f.root) (_hfg : f.root ≠ ep.genesisRoot)
     (hyf : RunExtends r y f) {P : Beacon (Fintype.card V)}
     (hP : P ∈ HonestBlocks r) (hPr : P.root = y.root)
     {a : HeadVote (Fintype.card V)} {j : Nat} (ha : EmittedAt r a j)

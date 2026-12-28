@@ -88,8 +88,7 @@ theorem update_confirms_extended_from
     (run : Goldilocks.Growing.GoldilocksRunWith law labels proposer dg H tr ini)
     (calendar : TickCalendar labels)
     (acRun : AC.Growing.ACRun proposer tr.projAC H (tr.HonestBlocksAt H) ini)
-    (_hU : Coherent (tr.HonestBlocksAt H)) (store : Generic.HeldStoreGeometry b tr H)
-    (hsync : SleepyServiceFrom tr H ΔF a κ b) {σ₀ : Nat}
+    (store : Generic.HeldStoreGeometry b tr H) (hsync : SleepyServiceFrom tr H ΔF a κ b) {σ₀ : Nat}
     {K : AC.CommitteeDict sp.n} (hKB : CommitteeFacts tr H K)
     (hBK : CommitteeBoundsFrom tr H K σ₀ b)
     {P : AC.Blk sp.n (List (FG.Att sp.n))} {y : Fin sp.n} {i s : Nat}
@@ -137,8 +136,7 @@ theorem update_adopts_extended_from
     (run : Goldilocks.Growing.GoldilocksRunWith law labels proposer dg H tr ini)
     (calendar : TickCalendar labels)
     (acRun : AC.Growing.ACRun proposer tr.projAC H (tr.HonestBlocksAt H) ini)
-    (hU : Coherent (tr.HonestBlocksAt H)) (store : Generic.HeldStoreGeometry b tr H)
-    (hsync : SleepyServiceFrom tr H ΔF a κ b) {σ₀ : Nat}
+    (store : Generic.HeldStoreGeometry b tr H) (hsync : SleepyServiceFrom tr H ΔF a κ b) {σ₀ : Nat}
     {K : AC.CommitteeDict sp.n} (hKB : CommitteeFacts tr H K)
     (hBK : CommitteeBoundsFrom tr H K σ₀ b)
     {P : AC.Blk sp.n (List (FG.Att sp.n))} {y : Fin sp.n} {i s : Nat}
@@ -156,7 +154,7 @@ theorem update_adopts_extended_from
   rcases hFc with hPF | hFP
   · exact Or.inl (hPF.trans (store.F_mono y (i + 1) _ (run.time_nonneg i) hb
       (fun k hk => run.time_mono (by omega)) hy i (Nat.le_succ i)))
-  obtain ⟨D, hC, hPD⟩ := update_confirms_extended_from run calendar acRun hU store hsync hKB
+  obtain ⟨D, hC, hPD⟩ := update_confirms_extended_from run calendar acRun store hsync hKB
     hBK hy hu hb hσ₀ ha hκ hFP hext
   exact Or.inr (update_adopts_confirmation_at run hy hu hC (hnv D hC) hPD)
 

@@ -66,7 +66,7 @@ theorem LaterRead.lock_seed {y : V} {i k j₀ q s : Nat} (h : LaterRead r s₀ y
   obtain ⟨e, he, ℓ, hℓ, ⟨qt, hqt, hk, hqs, -⟩ | ⟨-, U, hU, hsel⟩⟩ :=
     slottedConfirmation_iff.mp h.selected
   · -- a regular selection of slot `s` happens at `ts(s + 1) + 2Δ`, in slot `s + 1`
-    linarith [hqs ▸ logged_regular_time hv he hℓ hqt hk, r.1.ΔAC_pos]
+    linarith [hqs ▸ logged_regular_time hv he hqt hk, r.1.ΔAC_pos]
   -- the frames of the event hold the read's block from the selection on
   have hA : ∀ p' (e' : LogEntry (Family.params (Reads.atCut r y j₀))) ℓ', q ≤ p' →
       (eventLog r y j₀)[p']? = some e' → e'.cut = .ac ℓ' →

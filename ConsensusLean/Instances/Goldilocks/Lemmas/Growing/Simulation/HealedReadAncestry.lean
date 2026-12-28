@@ -23,14 +23,14 @@ theorem goldilocks_healedReadAncestry (S : Setup) (A : HealthyAssumptions S) {E 
     (hv : rho.ExecutionValid) :
     HealedReadAncestry (goldilocksRunMap S rho hn hv) (K S A)
       (goldilocksStoredReadContext S rho hn hv) := by
-  intro hv' hc cap idx gst hcap hhealthy hp h0 hb v i j hi hij hj hvi hvj hjb
+  intro hv' hc cap idx gst hcap hhealthy hp _ hb v i j hi hij hj hvi hvj hjb
   let Q : Obligations.Growing.HealthyPreparationQueryAt S A V :=
     { run := ⟨E, rho⟩, hn := hn, cap := cap, nonfinal := hcap, index := idx,
       gst := gst, bound := rho.horizon, valid := hv', noCollision := hc, bound_le := le_rfl,
       healthy := healthyFacts_iff.1 hhealthy }
   simp only [goldilocksRunMap_trace, goldilocksRunMap_honest, goldilocksStoredReadContext_tip]
   rw [goldilocksStoredReadContext_now] at hjb
-  exact Obligations.Growing.healthy_cut_tips_ancestor_at S A V Q h0 hb hp
+  exact Obligations.Growing.healthy_cut_tips_ancestor_at S A V Q hb hp
     (simTraceAt_signCalendar S rho hn _) (Obligations.signGapAt_of_assumptions A _ _)
     (Obligations.signGap_δt A) (Obligations.healthyHeal_ge_reset_signGap A Q.cap Q.index)
     A.fgSlots_releaseGap_signGap_le v i j hi hij hj hvi hvj hjb

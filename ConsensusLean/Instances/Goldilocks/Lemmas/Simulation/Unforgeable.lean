@@ -100,16 +100,9 @@ private theorem call_of_mem_eventCuts {i : Nat} {ev} (he : rho.events[i]? = some
   · rw [simTrace_pos, hk]; rfl
 
 /-- A signed release that is neither a forward nor an attestation is an own block of a tick cut
-of its event, or a vote that a cut of its event emits. Premises as for `released_block_cut_of`. -/
+of its event, or a vote that a cut of its event emits. -/
 private theorem release_origin (hv : rho.ExecutionValid)
     {i : Nat} {v : V} {t : Time} (hs : rho.SendsAt v i t)
-    (hv' : rho.events[i]? = some (.tick v t) → v ∉ rho.faultyAt 0)
-    (hpre : rho.events[i]? = some (.tick v t) →
-      ∀ s (hs : 0 < s), (skeleton (pubOf E) S.vote).proposeAt t = [.propose s hs] →
-        rho.ownKey v ∈ rho.sel (.proposer s) → ∀ par info cs,
-        (propose (shapeOf S hn (preNode S rho v (rho.stateBefore i v) t)) s).2 =
-          some (par, info, cs) →
-        ∀ o ∈ cs, o ∈ Model.closure (preNode S rho v (rho.stateBefore i v) t).seen)
     {o : (Model.protoOf (compiled (goldilocks S)) E).Object} (ho : o ∈ rho.releasesAt i)
     (hsigned : o.auth ≠ .none)
     (hvote : ∀ b, o.msg = .data b → ∃ m : Vote (Fintype.card V), b = .vote (encodeVote m)) :
@@ -127,7 +120,7 @@ private theorem release_origin (hv : rho.ExecutionValid)
   rcases hs with he | ⟨x, he⟩
   · by_cases hp : (S.params (pubOf E) hn).toParams.IsPublic t
     · obtain ⟨_, _, Q, R4, F, G, hr, _, _, hF, hG, _, hQ, hR4, _⟩ :=
-        tick_public_analysis S rho hn hv (hv' he) he hp (hpre he)
+        tick_public_analysis S rho hn hv he hp
       have hsrc : o ∈ R4 ∨ ∃ b ∈ Q, o = pollObj S rho v b := by
         simp only [hr, hnil, List.head?_nil, relHead_eq S rho v none, Option.elim_none,
           List.nil_append, List.mem_append] at ho
@@ -156,13 +149,13 @@ private theorem release_origin (hv : rho.ExecutionValid)
         obtain ⟨r, hr, hl, -⟩ := group_cut (Nat.pair i 0) hc
         obtain ⟨k, hk, hcall, -⟩ := hrec hr
         exact Or.inr ⟨m, rfl, k, hk, ℓ, hl ▸ hcall, hem⟩
-    · rcases tick_other_releases S rho hn hv (hv' he) he hp _ ho with h | h | h
+    · rcases tick_other_releases S rho hn hv he hp _ ho with h | h | h
       · obtain ⟨b, hb, _⟩ := mem_relHead S rho h
         simp [hnil] at hb
       · exact (hflush _ h).elim
       · exact (hsigned h).elim
   · have hnow : (stateAt S rho hn v i).now = t :=
-      (now_eq_lastClock S rho hn hv v i).trans (lastClock_of_deliver S rho hv v he)
+      (now_eq_lastClock S rho hn v i).trans (lastClock_of_deliver S rho hv v he)
     simp only [Model.Run.releasesAt, he, Model.Run.deliver,
       deliverDuties_eq S t (hv.in_horizon _ (List.mem_of_getElem? he)).1] at ho
     rcases List.mem_append.mp ho with ho | ho
@@ -189,19 +182,10 @@ private theorem release_origin (hv : rho.ExecutionValid)
     · exact (hsigned (gossip_unsigned S rho _ _ _ _ ho)).elim
 
 /-- A block that an engine event releases genuinely is an own block of a tick cut of that
-event. Premises: `hv'`, a ticking node is honest at time zero; `hpre`, its proposal carries
-only objects it has seen (`preNode_releasable` for constant faults, `preNode_releasable_at`
-for growing faults); `huniq`, `B` is the only rooted block with a parent that has its wire
-object (`blockObj_fields`). -/
+event. Premise `huniq`: `B` is the only rooted block with a parent that has its wire object
+(`blockObj_fields`). -/
 theorem released_block_cut_of (hv : rho.ExecutionValid)
     {i : Nat} {v : V} {t : Time} (hs : rho.SendsAt v i t)
-    (hv' : rho.events[i]? = some (.tick v t) → v ∉ rho.faultyAt 0)
-    (hpre : rho.events[i]? = some (.tick v t) →
-      ∀ s (hs : 0 < s), (skeleton (pubOf E) S.vote).proposeAt t = [.propose s hs] →
-        rho.ownKey v ∈ rho.sel (.proposer s) → ∀ par info cs,
-        (propose (shapeOf S hn (preNode S rho v (rho.stateBefore i v) t)) s).2 =
-          some (par, info, cs) →
-        ∀ o ∈ cs, o ∈ Model.closure (preNode S rho v (rho.stateBefore i v) t).seen)
     {B : Blk (S.params (pubOf E) hn)}
     (huniq : ∀ C : Blk (S.params (pubOf E) hn), C.parent ≠ none →
       C.RootOk (digestOf S rho) →
@@ -209,8 +193,7 @@ theorem released_block_cut_of (hv : rho.ExecutionValid)
         blockObj (S.params (pubOf E) hn) C → B = C)
     (hb : blockObj (S.params (pubOf E) hn) B ∈ rho.releasesAt i) :
     ∃ k < cutMap S rho hn (i + 1), (simTrace S rho hn).OwnBlockAt B.proposer k B := by
-  rcases release_origin S rho hn hv hs hv' hpre hb nofun nofun with
-    ⟨C, heq, hpar, hroot, hk⟩ | ⟨m, heq, _⟩
+  rcases release_origin S rho hn hv hs hb nofun nofun with ⟨C, heq, hpar, hroot, hk⟩ | ⟨m, heq, _⟩
   · exact huniq C hpar hroot heq ▸ hk
   · cases congrArg Model.Obj.msg heq
 
@@ -256,11 +239,12 @@ theorem blockCall_ownBlock_of_released (hv : rho.ExecutionValid) {y : Fin (Finty
     exact ⟨q, hq.le.trans ((cutMap_mono S rho hn hj).trans hk), hown⟩
 
 /-- A vote that an engine event releases genuinely comes from an emission of that event
-before its end cut. Premises `hv'` and `hpre` as for `released_block_cut_of`. -/
+before its end cut. The proof needs neither honesty at time zero (`_hv'`) nor that the event's
+proposal carries only objects the node has seen (`_hpre`). -/
 theorem released_vote_cut_of (hv : rho.ExecutionValid)
     {i : Nat} {v : V} {t : Time} (hs : rho.SendsAt v i t)
-    (hv' : rho.events[i]? = some (.tick v t) → v ∉ rho.faultyAt 0)
-    (hpre : rho.events[i]? = some (.tick v t) →
+    (_hv' : rho.events[i]? = some (.tick v t) → v ∉ rho.faultyAt 0)
+    (_hpre : rho.events[i]? = some (.tick v t) →
       ∀ s (hs : 0 < s), (skeleton (pubOf E) S.vote).proposeAt t = [.propose s hs] →
         rho.ownKey v ∈ rho.sel (.proposer s) → ∀ par info cs,
         (propose (shapeOf S hn (preNode S rho v (rho.stateBefore i v) t)) s).2 =
@@ -268,7 +252,7 @@ theorem released_vote_cut_of (hv : rho.ExecutionValid)
         ∀ o ∈ cs, o ∈ Model.closure (preNode S rho v (rho.stateBefore i v) t).seen)
     {m : Vote (Fintype.card V)} (hb : voteObj m ∈ rho.releasesAt i) :
     ∃ k < cutMap S rho hn (i + 1), (simTrace S rho hn).EmitAt (rho.ownKey v) k m := by
-  rcases release_origin S rho hn hv hs hv' hpre hb nofun
+  rcases release_origin S rho hn hv hs hb nofun
     (fun _ h => ⟨m, (Model.Msg.data.inj h).symm⟩) with ⟨C, heq, _⟩ | ⟨m', heq, hk⟩
   · cases congrArg Model.Obj.msg heq
   · have h := congrArg (decodeVote (Fintype.card V))

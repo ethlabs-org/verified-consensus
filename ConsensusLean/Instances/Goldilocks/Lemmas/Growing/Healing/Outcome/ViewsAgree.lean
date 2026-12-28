@@ -30,10 +30,9 @@ variable {fgHold : Time}
 targets, for a proposer honest through `t_{s+1} + hold` and a voter honest at its cast. -/
 theorem reset_views_agree_at
     (hp : ResetPremisesUpTo tr H proposer dg g a b)
-    {p y : Fin sp.n} {k i j s : Nat} {P : AC.Blk sp.n (List (FG.Att sp.n))}
+    {p y : Fin sp.n} {i j s : Nat} {P : AC.Blk sp.n (List (FG.Att sp.n))}
     (hpH : p ∈ H (sp.ts (s + 1 : Nat) + hold sp)) (hdesignated : p = proposer (s + 1))
-    (_hactual : tr.ProposesAt p k P) (hPs : P.slot = s + 1)
-    {ellp elly : ACLabel (goldilocksNode sp)}
+    (hPs : P.slot = s + 1) {ellp elly : ACLabel (goldilocksNode sp)}
     {d : DutyHead sp.n (List (FG.Att sp.n)) (Payload sp.n)} {pay : Payload sp.n}
     (hci : tr.projAC.CallAt p i ellp) (hcall : ellp.call = .proposal)
     (hd : (AC.acProposal sp (tr.projAC.state p i) ellp.frame (tr.time i)).2 = some (d, pay))

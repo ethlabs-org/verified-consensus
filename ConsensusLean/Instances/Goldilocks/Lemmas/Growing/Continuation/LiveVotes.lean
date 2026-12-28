@@ -87,7 +87,6 @@ variable {p : Fin sp.n} {s i : Nat} {ℓp : ACLabel (goldilocksNode sp)}
 private theorem proposal_labels_lt
     (hS : SeededRun tr H proposer dg g T r σ t₁ b K (ini := ini))
     (hp : p ∈ H (tr.time i)) (hc : tr.projAC.CallAt p i ℓp) (hcall : ℓp.call = .proposal)
-    (hd : (AC.acProposal sp (tr.projAC.state p i) ℓp.frame (tr.time i)).2 = some (d, pay))
     (hti : tr.time i = sp.ts s) (hb : tr.time i ≤ b) (hrs : r ≤ s) :
     (∀ z, ∀ c < i, ∀ O OV, z ∈ H (tr.time c) → ¬ AC.OptimisticLockAt tr.projAC z c s O OV) ∧
       ∀ l ∈ (tr.state p i).ac.locks, l.slot < s := by
@@ -107,7 +106,7 @@ private theorem proposal_labels_lt
     rw [RunTrace.upTo_projAC]
     exact (AC.upTo_optimisticLockAt hm).mpr ⟨hct.le, hOp⟩
   · have h := Compose.proposal_locks_slot_of hr (hS.noColl.upTo _) hp hc' hcall
-      (by rw [RunTrace.upTo_projAC, projAC_upTo_state hS.run le_rfl]; exact hd) hti hP hf
+      hti hP hf
     rwa [RunTrace.upTo_state_of_le hm le_rfl] at h
 
 /-- **The proposer of a slot `s ≥ σ + 1` as a reader** (`seeded_reader_old`), at a proposal at
@@ -117,7 +116,6 @@ private theorem proposer_reader_old
     (hS : SeededRun tr H proposer dg g T r σ t₁ b K (ini := ini))
     (hs : σ + 1 ≤ s)
     (hp : p ∈ H (tr.time i)) (hc : tr.projAC.CallAt p i ℓp) (hcall : ℓp.call = .proposal)
-    (hd : (AC.acProposal sp (tr.projAC.state p i) ℓp.frame (tr.time i)).2 = some (d, pay))
     (hti : tr.time i = sp.ts s) (ht₁ : t₁ ≤ tr.time i) (hb : tr.time i ≤ b) :
     (∃ O, SeededOld tr H g r b s O ∧ Anc (tr.HonestBlocksAt H) (tr.state p i).fg.F O) ∧
       ∀ B ∈ (tr.state p i).fg.tree,
@@ -131,7 +129,7 @@ private theorem proposer_reader_old
   have hci : c < i := by omega
   obtain h | ⟨rfl, hOp⟩ := origin_label_cases hS.run hO ((hS.run.time_mono hci.le).trans hts)
   · exact h
-  · exact ((proposal_labels_lt hS hp hc hcall hd hti hb
+  · exact ((proposal_labels_lt hS hp hc hcall hti hb
       (by have := hS.seed.timing.2.1; omega)).1 z c hci O OV hz hOp).elim
 
 /-- **The start of the proposal walk of slot `s ≥ σ + 1` is below a member of the old family**,
@@ -153,13 +151,13 @@ theorem seeded_start_old
       SleepyKernel.proposal_live_lock_below_with hS.run (goldilocks_ac_projection_from hS.run
         hS.noColl) (SleepyKernel.stock_geometry hS.run hS.noColl _) hp le_rfl hΦ hΦU hA₁ _ hL
     have hlr := hS.live_label hp (hS.drain.trans ht₁) hl hlive
-    have hls := (proposal_labels_lt hS hp hc hcall hd hti hb
+    have hls := (proposal_labels_lt hS hp hc hcall hti hb
       (by have := hS.seed.timing.2.1; omega)).2 l hl
     obtain ⟨O, hO, hDO⟩ := old_cover hS.run hS.noColl (.of_lock hlr hD) hls
       (by linarith [sp.toParams.hΔ]) hb
     exact ⟨O, hO, hLD.trans hDO⟩
   · rw [Set.mem_singleton_iff.1 hf, frame_of_projAC_at hS.run hp hc]
-    exact (proposer_reader_old hS hs hp hc hcall hd hti ht₁ hb).1
+    exact (proposer_reader_old hS hs hp hc hcall hti ht₁ hb).1
 
 /-- **The voter facts** at a vote of slot `s ≥ σ + 1` at a time `≤ b`, when every member of the old
 family is below `Q`: the frame root is below `Q`, and every held block above `Q` is viable
@@ -281,7 +279,7 @@ theorem seeded_votes_eq_proposal
     (fun D hDt _ hDold X hDX _ => by
       have hXt := mem_of_anc_left hDX hDt
       rw [frame_of_projAC_at hrun hpi hc] at hXt ⊢
-      exact ⟨hXt.1, hXt.2, (proposer_reader_old hS hs hpi hc hcall hd hti hti₁ hib).2 X hXt.1
+      exact ⟨hXt.1, hXt.2, (proposer_reader_old hS hs hpi hc hcall hti hti₁ hib).2 X hXt.1
         fun O hO => (hDold O hO).trans (Anc.mono hΦpU hDX)⟩)
     (fun D _ hDQ hDold y j ℓy e hy hcy hjb hes hE =>
       seeded_vote_anchor hS hs hPU hPQ (hΦpU (mem_of_anc_left hsQ hstart)) (Anc.mono hΦpU hDQ)
@@ -295,7 +293,7 @@ theorem seeded_votes_eq_proposal
     exact (hes ▸ (cast_time_at hrun hnc hx hcx).2).trans hsb
   exact honest_votes_eq_proposal_of hrun hnc hp hP hPs hc hd hti hPQ hsD hvot
     (fun y j ℓy e hy hcy hes hjb hdl => suffix_agree_from hrun hnc hS.sync hp hP hPs hc hcall hd
-      hti hPQ hsD hDQ hviab hy hcy hes hdl hib hjb hga (hfacts hy hcy hes hjb).1
+      hti hPQ hsD hviab hy hcy hes hdl hib hjb hga (hfacts hy hcy hes hjb).1
       (hfacts hy hcy hes hjb).2)
     (fun y j ℓy e hy hcy hes hjb => proposal_at_voter_from hrun hnc hS.sync hp hP hPs hc hd hti
       hPQ hy hcy hes hjb hga (hfacts hy hcy hes hjb).1 (hfacts hy hcy hes hjb).2)

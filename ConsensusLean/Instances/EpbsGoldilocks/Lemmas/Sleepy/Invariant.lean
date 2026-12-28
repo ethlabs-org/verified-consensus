@@ -765,12 +765,9 @@ theorem slot_evtTime (hv : (epbsSystem ep V).Valid r) {y : V} {i s : Nat}
     ProtocolBlocks.ts_le_iff_le_slot (Family.params (Reads.atCut r y i)) (evtTime_nonneg hv i) z
   exact ⟨(h s).mpr le_rfl, not_le.mp fun hn => absurd ((h _).mp hn) (by push_cast; omega)⟩
 
--- `hℓ` is not needed, but callers outside this file pass it.
-set_option linter.unusedVariables false in
 /-- A logged regular tally occurs at the regular tally time of its label slot. -/
 theorem logged_regular_time (hv : (epbsSystem ep V).Valid r) {y : V} {i p : Nat}
     {e : LogEntry (Family.params (Reads.atCut r y i))} (he : (eventLog r y i)[p]? = some e)
-    {ℓ : Goldilocks.ACLabel (epbsAC (Family.params (Reads.atCut r y i)))} (hℓ : e.cut = .ac ℓ)
     {q : Tally (Fintype.card V)}
     (hq : q ∈ e.acPost.tallies.take (e.acPost.tallies.length - e.acPre.tallies.length))
     (hk : q.kind = .regular) :
@@ -787,9 +784,9 @@ theorem slottedConfirmation_time (hv : (epbsSystem ep V).Valid r)
     4 * r.1.ΔAC * s ≤ evtTime r i ∧
       (evtTime r i < 4 * r.1.ΔAC * s + 2 * r.1.ΔAC ∨
         evtTime r i = 4 * r.1.ΔAC * (s + 1 : Nat) + 2 * r.1.ΔAC) := by
-  obtain ⟨e, he, ℓ, hℓ, h | h⟩ := slottedConfirmation_iff.mp hx
+  obtain ⟨e, he, ℓ, -, h | h⟩ := slottedConfirmation_iff.mp hx
   · obtain ⟨q, hq, hk, rfl, _⟩ := h
-    have ht := logged_regular_time hv he hℓ hq hk
+    have ht := logged_regular_time hv he hq hk
     refine ⟨?_, Or.inr ht⟩
     rw [ht]
     push_cast

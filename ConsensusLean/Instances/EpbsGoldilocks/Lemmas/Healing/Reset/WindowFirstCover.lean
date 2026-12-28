@@ -28,7 +28,7 @@ theorem statusFirstCover_writtenAny (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g z : Time} (hnet : NetService r g z)
     (hzH : z ≤ r.2.horizon)
     (hH : HealthyFor r g)
-    {σ : Nat} (_hσ1 : 1 ≤ σ)
+    {σ : Nat}
     (hgσ : g ≤ 4 * r.1.ΔAC * (σ - 1 : Nat)) : StatusFirstCover r (WrittenAny r σ z) z := by
   refine statusFirstCover_of_count (statusFirstCount_iff.mpr ?_)
   intro L n hL _ c j hc hjz h1 hab q hq hqe hBf

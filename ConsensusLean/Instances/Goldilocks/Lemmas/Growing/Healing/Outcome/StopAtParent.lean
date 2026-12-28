@@ -96,7 +96,7 @@ theorem reset_stop_at_parent_at
         ⟨x, r, l, ho, ht⟩)
       fun hc C t hC ht => hp.reset_proposal_passes_member_before_at hc hpI hR hci hcall hd hti hib
         (hp.member_before_proposal_of_cast_deadline_at hti hdeadline.le hC ht) ht⟩
-  obtain ⟨heq, hvot, hsup⟩ := hp.reset_views_agree_at hpH hdesignated hactual hPs
+  obtain ⟨heq, hvot, hsup⟩ := hp.reset_views_agree_at hpH hdesignated hPs
     hci hcall hd hti hpay hy hcy hes hdeadline hib hjb hPv.1.1 hg hgi hgj hjoi hjoj
   exact old_child_ineligible_of_views (Outcome.frame_realized hp.run hpI hci) hd
     (AC.proposal_slot (tr := tr.projAC) hti) heq hvot hsup hsj hQvy

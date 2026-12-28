@@ -70,7 +70,7 @@ theorem update_adopts_extended_from {ini}
       ∃ E ∈ ℓ.frame.tree, E.root = (tr.state y (k₀ + 1)).ac.latestConfirmed ∧
         Anc (tr.HonestBlocksAt H) P E :=
   SleepyKernel.update_adopts_extended_from hrun stock_tickCalendar
-    (goldilocks_ac_projection_from hrun hnc) (honestBlocksAt_coherent hrun hnc)
+    (goldilocks_ac_projection_from hrun hnc)
     (SleepyKernel.stock_geometry hrun hnc b) hsync hKB hBK hy hu hb hσ₀ ha hκ hFc hext hnv
 
 /-- **An update of any slot `s' ≥ s` adopts the proposal** of slot `s`, through `b`. -/

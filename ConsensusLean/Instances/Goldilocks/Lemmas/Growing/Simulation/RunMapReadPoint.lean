@@ -105,7 +105,7 @@ theorem goldilocksRunMap_storedReadTransport :
       Obligations.stored_now_ge_cutTime_sub_one S rho hn hv' hi hc hr⟩
   end_read hv' c hc v t ht hth hr := by
     obtain ⟨hca, hb, hnow⟩ := Obligations.Growing.ready_read_cut_at S rho hn hv' hc ht hth hr
-    have hrd := Obligations.Growing.ready_transport_at S rho hn hv' ht hth hr
+    have hrd := Obligations.Growing.ready_transport_at S rho hn hv' hth hr
     simp only [goldilocksRunMap_trace, goldilocksRunMap_cut, goldilocksRunMap_honest,
       goldilocksRunMap_validator, goldilocksStoredReadContext_now]
     exact ⟨hnow, hca.2, ⟨⟨hrd.1, ⟨hca.1, hca.2.le⟩, ht, hth⟩, hrd.2⟩, hb⟩

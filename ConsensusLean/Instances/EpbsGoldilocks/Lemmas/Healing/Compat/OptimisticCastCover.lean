@@ -377,18 +377,10 @@ theorem optSupporter_relayed (hv : (epbsSystem ep V).Valid r) {g z : Time}
   obtain ⟨⟨-, hjl, cc, hcc, -⟩, ht, hlow, -⟩ := head_cast_sends hv hQ hQa
   have hrs := head_cast_restarts hv hQ hQa
   have hCall : IsCall r (r.2.key a.signer) j := ⟨hjl, List.ne_nil_of_mem hcc⟩
-  have hdead := deadline_le (r := r) (y := r.2.key a.signer) (k := j)
-    (τ := max (evtTime r e) g) (δ := r.1.ΔAC) hrs
   refine ⟨hcs', ?_⟩
-  rw [← hcs'] at hτ0 hdead hg hrs ⊢
+  rw [← hcs'] at hτ0 hg hrs ⊢
   have h := head_held_before_freeze_of_max hv hnet hve hsend
     (max_lt (lt_of_le_of_lt hej hτ0) (by linarith)) (ht ▸ hQh) hCall hjz
-    (by
-      refine hdead.trans ?_
-      have : max (max (evtTime r e) g) (4 * r.1.ΔAC * (c.slot : Nat)) ≤
-          4 * r.1.ΔAC * c.slot + 2 * r.1.ΔAC :=
-        max_le (max_le (by linarith) (by linarith)) (by linarith)
-      linarith)
     (by
       have h1 : (4 * r.1.ΔAC * (a.slot : Int) : Time) ≤ evtTime r j := hlow
       rw [hcs', hs1]

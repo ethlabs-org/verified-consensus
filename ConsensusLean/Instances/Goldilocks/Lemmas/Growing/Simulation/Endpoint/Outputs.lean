@@ -132,7 +132,7 @@ theorem engine_outputValid_at {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
       rw [hs] at hX
       exact held_in_view_at S rho hn hv hi hh hX hg
   rw [read_eq_out S rho hn]
-  simp only [outOf, ← simTraceAt_state S rho hn hv hh hi, ← hs]
+  simp only [outOf, ← simTraceAt_state S rho hn hv hi, ← hs]
   cases g with
   | finalized => exact hvalid _ (Store.cache_invariants _ _ _ _ hr).1
   | confirmed =>

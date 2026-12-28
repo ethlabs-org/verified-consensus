@@ -19,7 +19,6 @@ is honest at its vote and votes at a cut `q ≤ r`. -/
 theorem optimistic_supporter_le_at
     (hac : AC.Growing.ACRun proposer tr.projAC H (tr.HonestBlocksAt H) acIni)
     {K : AC.CommitteeDict sp.n} (hP : AC.CommitteePAt K tr.projAC H)
-    (_hpos : 0 < sp.committeeSize)
     {x : Fin sp.n} {r s : Nat} (hx : x ∈ H (tr.time r))
     (hf : 2 * (K.committee s ∩ (H (tr.time r))ᶜ).ncard < sp.committeeSize)
     {B : AC.Blk sp.n (List (FG.Att sp.n))} {CV : Set (AC.Vote sp.n)}

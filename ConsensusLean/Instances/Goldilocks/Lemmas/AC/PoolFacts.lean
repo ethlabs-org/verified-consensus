@@ -313,7 +313,7 @@ private theorem sinv_of_reachable {FGP : Type} {self : Fin sp.n}
     have h0 : 0 ≤ t' := (pool_slot_le sp hr).1.trans ht
     have hΦ' := hok.1
     have hret := callOK_retains sp hU ih.frame hok
-    have hstep := step_blockStamp_eq self A hΦ'.1 h0 c
+    have hstep := step_blockStamp_eq self A Φ' t' c
     refine ⟨fun r hr' => ?_, hΦ', ih.genesis⟩
     -- a stamped root names a block of the new tree, genesis, or had a stamp before the call
     have hcase : (∃ X ∈ Φ'.tree, X.root = r) ∨ r = sp.genesisRoot ∨ A.blockStamp r ≠ ⊤ := by
@@ -344,10 +344,9 @@ private theorem sinv_of_reachable {FGP : Type} {self : Fin sp.n}
 
 /-- **A0.1, stamps.** -/
 theorem stamp_stable : StampStable sp := by
-  intro FGP self U hU A Φ t₀ hr c Φ' t ht hok hc
+  intro FGP self U hU A Φ t₀ hr c Φ' t _ hok hc
   dsimp only
   have h := sinv_of_reachable sp hU hr
-  have h0 : 0 ≤ t := (pool_slot_le sp hr).1.trans ht
   refine ⟨fun x hx => ?_, fun r hr' => ?_⟩
   · have hm : x ∈ A.pool x.slot := by
       by_contra hn
@@ -364,7 +363,7 @@ theorem stamp_stable : StampStable sp := by
     · rw [stamp_append _ _ _ (fun h => h₁ (Or.inr (Or.inr h))), Function.update_of_ne _, he]
       rintro rfl
       exact h₁ (Or.inr (Or.inr hm))
-  have hstep := step_blockStamp_eq self A hok.1.1 h0 c
+  have hstep := step_blockStamp_eq self A Φ' t c
   by_cases hb : ∃ B, c = .block B
   · obtain ⟨B, rfl⟩ := hb
     rw [hstep.1 B rfl]

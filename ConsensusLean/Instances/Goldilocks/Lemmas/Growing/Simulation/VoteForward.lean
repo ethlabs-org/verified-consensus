@@ -159,7 +159,7 @@ theorem simTraceAt_vote_forwarded (hv : rho.ExecutionValid) :
         rw [h] at hstep
         have hn := restart_emits_nil y
           (((simTrace S rho hn).upTo ((simTrace S rho hn).time k)).state y k).ac ℓ.frame
-          ((simTrace S rho hn).time k) (hr.time_nonneg k)
+          ((simTrace S rho hn).time k)
         have hnil : ℓ.emits = [] := (congrArg Prod.snd hstep).symm.trans hn
         simp only [hnil, List.not_mem_nil] at he
       exact simTrace_call_sending_event S rho hn ((Trace.upTo_callAt _).mp hc).2 hnr

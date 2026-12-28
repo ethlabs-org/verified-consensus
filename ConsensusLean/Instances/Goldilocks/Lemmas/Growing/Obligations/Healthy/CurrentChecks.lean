@@ -154,18 +154,13 @@ theorem healthy_current_live_candidates_at
     (D.reset.clean_source_stored_lock_compatible_at hx C.time_nonneg C.readPoint.1 C.honest
       C.time_bound hsrc (D.cleanLabel_eq ▸ hs) (hqt.trans C.time_bound) hl hlab hE hEr).symm)
 
-set_option linter.unusedVariables false in
 /-- **A looked-up record not below the fork-choice root is viable**, at a read point after the
 repair window: the record's clean source and the guarded reset seed make it an ancestor
-candidate. The supplied recent result is not needed. -/
+candidate. -/
 theorem healthy_current_record_viable_at
     (D : RepairSchedule tr H proposer dg g b)
     {O : RepairOpening D} {y : Fin sp.n} {n : Nat} {t : Time} (C : RepairReadContext D O y n t)
-    {R B : AC.Blk sp.n (List (FG.Att sp.n))} {x : Fin sp.n} {r s : Nat}
-    {CV : Set (AC.Vote sp.n)}
-    (hx : x ∈ H (tr.time r)) (hr : AC.ResultAt tr.projAC x r s B CV)
-    (hRB : Anc (tr.HonestBlocksAt H) R B) (hrb : tr.time r ≤ b)
-    (hs : Healing.cutZ sp.toParams g ≤ sp.ts s) (hL : s < C.label)
+    {R : AC.Blk sp.n (List (FG.Att sp.n))}
     (hfc : ¬ (Node.frame (tr.state y n)).Anc R (Node.frame (tr.state y n)).F)
     (hR : AC.lookup (Node.frame (tr.state y n)) (tr.state y n).ac.latestConfirmed =
       some R) :

@@ -96,7 +96,7 @@ private theorem confLock_high_descendant (hv : (epbsSystem ep V).Valid r) [Nonem
     highAt_iff.mpr ⟨_, j + 1, hjl, hwh, Y, hY, rfl, by omega⟩, hYr ▸ hxc⟩
 
 /-- A reset-family lock source has an honest block and a counted honest ballot of its slot. -/
-private theorem highLock_counted [Nonempty V] (hv : (epbsSystem ep V).Valid r)
+private theorem highLock_counted (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u : Nat}
     (hD : DrainedFrom r g rh aR u z) {K : Lock} {m : Nat} (hm : m ≤ r.2.events.length)
     (hmz : r.2.cutTime m ≤ z) (hK : HighLock r ((g / (4 * r.1.ΔAC)).toNat + 3) rh K m) :

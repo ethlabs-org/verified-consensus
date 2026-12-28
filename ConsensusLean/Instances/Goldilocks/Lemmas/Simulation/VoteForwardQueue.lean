@@ -269,7 +269,7 @@ theorem released_voteForward_stamp (hv : rho.StructuralValid) {i : Nat} {v : V} 
       (voteStamped_poll u) v)
     ((voteQueueStamped_iff _ _).mpr ⟨rfl, hf⟩)
     fun r h => voteStamped_process _ _ _ _ ((voteQueueStamped_iff _ _).mpr
-      ⟨(now_eq_lastClock S rho hn hv v i).trans (lastClock_of_deliver S rho hv v h), hf⟩)
+      ⟨(now_eq_lastClock S rho hn v i).trans (lastClock_of_deliver S rho hv v h), hf⟩)
   obtain ⟨n, rfl⟩ := poll_of_signedSends_data S rho hn (fun _ h => by cases h) hs
   obtain ⟨q, hq, ht, -, -⟩ := poll_candidate_vote_stamp S rho hn v nd n hs
   exact ht.symm.trans (((voteQueueStamped_iff _ _).mp hQ).2 q hq)
@@ -432,8 +432,7 @@ theorem dutyStep_poll_voteForward_of_own_vote (v : V)
 object is a canonical vote object that is held or is the pending own vote.
 The FG update appends only an attestation. -/
 theorem dutyStep_poll_voteForward_of_available (hv : rho.StructuralValid) {v : V}
-    (hv' : v ∉ rho.faultyAt 0) {i p : Nat}
-    {nd : Model.Node (Model.protoOf (compiled (goldilocks S)) E)}
+    {i p : Nat} {nd : Model.Node (Model.protoOf (compiled (goldilocks S)) E)}
     (hc : EngineDutyCut S rho v i p nd) (t : Nat)
     (hlen : (shapeOf S hn nd).outbox.length ≤ 1)
     (hav : ∀ q ∈ (shapeOf S hn nd).voteForwards, q.2.2 = voteObj q.2.1 ∧
@@ -469,7 +468,7 @@ theorem dutyStep_poll_voteForward_of_available (hv : rho.StructuralValid) {v : V
       · rcases fgUpdate_outbox_cases (release := S.release (pubOf E)) (shapeOf S hn nd) with
           h | ⟨a, h⟩ <;> rw [h, hlist] <;> rfl
       · rw [hlist]; rfl
-    obtain ⟨hval, hk⟩ := duty_cut_vote_member S rho hn hv hv' hc q.2.1 hmem
+    obtain ⟨hval, hk⟩ := duty_cut_vote_member S rho hn hv hc q.2.1 hmem
     apply dutyStep_poll_voteForward_of_own_vote S rho hn v nd t
       (poll_selected S rho hv v) hself q.2.1 hval hk hhead
     intro r hr

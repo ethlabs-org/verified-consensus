@@ -159,7 +159,7 @@ theorem warmHeldWitness_of_window {g : Time} {s₀ N M : Nat} {top : Prop}
       hP hPr with ⟨-, hpend | he⟩ | ⟨T, hT, hTr, hPT⟩
     · exact (hst hpend).elim
     · obtain ⟨p, hp, W, hWi, hWV, hW⟩ :=
-        emitted_resolved_cast_witness hh.clean hb₀ (he ▸ hst) hqb hqbe
+        emitted_resolved_cast_witness hh.clean hb₀ (he ▸ hst)
       exact ⟨p, hp, W, hWi, hWV, by rw [he]; exact hW.symm⟩
     · obtain ⟨p, hp, W, hWi, hWV, hTW⟩ := emitted_target_viable_descendant hW hh.clean hb₀ hia hil
         hih hh.healthy.certsAgree hT hTr

@@ -953,15 +953,14 @@ private theorem records_of_call {due : e.State hn → Bool} (laws : e.Lawful due
       dsimp only at hlen
       obtain ⟨j, st, id, ev, hrec, hst, hj, hk, hu⟩ :=
         delivery_group e rho _ _ _ _ 0 _ hcut hstate
-          (fun l _ hl _ => hlen ▸ range_of_id_other e rho he hnt hl) (k - cutMap e rho i)
-          (by omega)
+          (fun l _ hl _ => hlen ▸ range_of_id_other e rho he hl) (k - cutMap e rho i) (by omega)
       exact ⟨j, st, t, id, ev, hrec, hst, by omega, by omega, hu⟩
     | restart v t =>
       change rho.ownKey v = y at hy'
       subst hy'
       rw [eventCuts_restart e rho i v t he] at hcut hlen
       exact ⟨_, _, t, Nat.pair i 0, _, hcut, hstate, h1, by omega,
-        fun l hl => hlen ▸ range_of_id_other e rho he hnt hl⟩
+        fun l hl => hlen ▸ range_of_id_other e rho he hl⟩
   · have hm0 := List.mem_of_getElem? hg
     rw [tickGroup_eq] at hm0 hm hg
     split at hm0

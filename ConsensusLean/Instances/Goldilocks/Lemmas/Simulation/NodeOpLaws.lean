@@ -826,8 +826,7 @@ theorem process_stateAt [DecidableEq V] (L : e.OpLaws due) (rho : Model.Run (com
 
 open Classical in
 theorem tick_prefix [DecidableEq V] (L : e.OpLaws due)
-    (rho : Model.Run (compiled F) E) (hv : rho.StructuralValid) {i v t}
-    (_he : rho.events[i]? = some (.tick v t)) :
+    (rho : Model.Run (compiled F) E) (hv : rho.StructuralValid) (i v t) :
     let pre := (rho.runDuties v (afterClock rho (rho.stateBefore i v) v t)
       ([.poll t.toNat, .poll t.toNat, .pollPropose t.toNat].map (engineDuty e))).1
     (if (paramsAtCount p (Fintype.card V) hN hn).IsPublic t then

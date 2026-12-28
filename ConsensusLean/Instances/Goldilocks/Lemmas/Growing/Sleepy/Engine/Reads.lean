@@ -48,12 +48,6 @@ theorem cutAfter_boundary_at (hv : rho.ExecutionValid)
   exact Regimes.cutAfter_boundary (hrun.upTo (hrun.time_nonneg j)) hy hj
     ⟨c, (Trace.upTo_callAt_of_le _ le_rfl).2 hc⟩
 
-/-- The engine cut at the end of `t ≥ 0` is at a time `≤ t`. -/
-private theorem cutTime_endCut_le {t : Time} (ht : 0 ≤ t) :
-    rho.cutTime ((chainTrace rho).endCut t) ≤ t :=
-  Nat.findGreatest_spec (P := fun i => rho.cutTime i ≤ t) (Nat.zero_le _)
-    (by simpa [Model.Run.cutTime] using ht)
-
 /-- **End-of-time cut under growing faults.** For an engine node ready at `t ∈ [0, horizon]`, the
 trace cut of the engine cut at the end of `t` is the first trace cut after `t`, a boundary of the
 node, and the node's stored clock there is `t`. -/
@@ -106,7 +100,7 @@ theorem ready_read_cut_at (hv : rho.ExecutionValid)
     linarith) le_rfl
   obtain ⟨i, hi⟩ := List.mem_iff_getElem?.mp (hv.tick_total v t ht hth hr.1 hw)
   have hin : i < n := (event_before_endCut S rho hv ht hi).mpr le_rfl
-  rw [now_eq_lastClock S rho hn hv]
+  rw [now_eq_lastClock S rho hn]
   apply lastClock_of_between S rho v t i (Or.inl hi) n hin
   intro k hik hkn e he
   have hlo := keyLe_of_lt S rho hv hi he hik
@@ -178,7 +172,7 @@ theorem confirmed_inBy_at (hv : rho.ExecutionValid)
   have hi : i ≤ rho.events.length := Nat.findGreatest_le _
   have ht : 0 ≤ t := hτ.trans hτt
   have hcut := ready_read_cut_at S rho hn hv hc ht hth hr
-  have hready := ready_transport_at S rho hn hv ht hth hr
+  have hready := ready_transport_at S rho hn hv hth hr
   obtain ⟨hreach, hframe, hsub⟩ := held_state hrun ht hcut.1.1 hready.1
   have htip := (Regimes.ac_tips
     (A := ((simTraceAt S rho hn).state (rho.ownKey v) j).ac) hframe t).1.1
@@ -190,10 +184,8 @@ theorem confirmed_inBy_at (hv : rho.ExecutionValid)
     simp only [chainTo_succ_eq, ite_eq_right hroot]
     split <;> simp
   have hout := hprefix.subset hmem
-  have hh : v ∉ rho.faultyAt (rho.cutTime i) := fun h =>
-    hr.1 (rho.faultyAt_mono (cutTime_endCut_le S rho ht) h)
   change headerOf (S.params (pubOf E) hn) P ∈ (chainTrace rho).read .confirmed v i
-  rw [read_eq_out S rho hn, outOf, ← simTraceAt_state S rho hn hv hh hi,
+  rw [read_eq_out S rho hn, outOf, ← simTraceAt_state S rho hn hv hi,
     hcut.2.2]
   exact hout
 

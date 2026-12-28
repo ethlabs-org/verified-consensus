@@ -84,7 +84,7 @@ theorem read_eq_record_of_current_votes_at
   | some R =>
     obtain ⟨hR, hRr⟩ := AC.lookup_eq_some hl
     obtain ⟨hcomp, hsource⟩ := hrecord R hl
-    have hanchor := Compose.anchor_compatible_of_live_candidates hΦ hcomp
+    have hanchor := Compose.anchor_compatible_of_live_candidates hcomp
     obtain ⟨hc, hs⟩ := Compose.Growing.read_head_support_of_target_votes_at hrun hnc ht0 hy
       hrp.1 hrp.2 hw hj hsync hcatch hL ha hR hanchor hsource hKB hLt hfb
     exact AC.acConfirmed_eq hΦ hR hRr (AC.anc_acHead hΦ hR hc hs)
@@ -121,10 +121,10 @@ theorem read_source_of_recent_result_at
       (R ∈ (Node.frame (tr.state y i)).viableTree (Node.frame (tr.state y i)).tree ∧
         ∀ z q e, Compose.Growing.HVoteAt tr H z q e → tr.time q ≤ t → e.msg.slot = L →
           AC.VoteExtends (tr.HonestBlocksAt H) e.msg R) := by
-  rcases hsource with h | ⟨hv, x, r, s, C, CV, hx, hres, hRC, hrb, hts, hsL, hd, hl⟩
+  rcases hsource with h | ⟨hv, x, r, s, C, CV, hx, hres, hRC, -, hts, hsL, hd, hl⟩
   · exact Or.inl h
   · exact Or.inr ⟨hv,
-      hp.latest_votes_of_recent_result_at hx hres hRC hrb hts hd hl htb hsL⟩
+      hp.latest_votes_of_recent_result_at hx hres hRC hts hd hl htb hsL⟩
 
 /-- The read-source arm from S2: a recent result above the healed origin floor is itself a
 family member. Its record prefix therefore needs no fast high-origin witness. -/
@@ -182,8 +182,7 @@ theorem healthy_repair_schedule_of_preparation_at
 its reset time and query (`healthy_repair_schedule_of_preparation_at`). -/
 theorem healthy_repair_schedule_at
     (Q : HealthyPreparationQueryAt S A V)
-    (h0 : 0 ≤ Q.heal) (hb : Q.heal ≤ Q.bound)
-    (hp : (Sys (goldilocks S) V).prog (shapeProgress (goldilocks S) V)
+    (hb : Q.heal ≤ Q.bound) (hp : (Sys (goldilocks S) V).prog (shapeProgress (goldilocks S) V)
       (K S A) Q.cap Q.index
       Q.ready Q.heal Q.run)
     {sign : Fin Q.params.n → Time → Bool}
@@ -196,7 +195,7 @@ theorem healthy_repair_schedule_at
     (hGsT : 4 * A.fgSlots + A.releaseGap + Gs ≤ 4 * S.δt)
     (hcover : HealthyQueryCover S A V Q) :
     Nonempty (HealthyRepairScheduleAt S A V Q) := by
-  obtain ⟨W', ⟨Dprep⟩⟩ := healthy_preparation_initialize_at S A V Q h0 hb hp hcal hgap hδG hGs
+  obtain ⟨W', ⟨Dprep⟩⟩ := healthy_preparation_initialize_at S A V Q hb hp hcal hgap hδG hGs
     hGsT hcover
   obtain ⟨D, -⟩ := healthy_repair_schedule_of_preparation_at S A V Q W' Dprep
   exact ⟨D⟩

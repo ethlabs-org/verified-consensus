@@ -77,7 +77,7 @@ theorem simTrace_time_mono (hv : rho.StructuralValid) : Monotone (simTrace S rho
   exact NodeAsChainShape.CanonicalTrace.time_mono (traceEncoding S hn) rho hv
 
 /-- Finitely many labelled cuts in every bounded interval. -/
-theorem simTrace_finite (_hv : rho.StructuralValid) :
+theorem simTrace_finite :
     ∀ T : Time,
       {i | (simTrace S rho hn).label i ≠ none ∧ (simTrace S rho hn).time i ≤ T}.Finite := by
   rw [(simTrace_encoding S rho hn).1]
@@ -99,7 +99,7 @@ theorem simTrace_phase_order (hv : rho.StructuralValid) :
     (traceEncoding_lawful S hn) hv hg hg' hjj' hown
 
 /-- A tick is at a public time. -/
-theorem simTrace_tick_public (_hv : rho.StructuralValid) :
+theorem simTrace_tick_public :
     ∀ y ∈ honestKeys S rho, ∀ j t,
       (simTrace S rho hn).TickAt (runProposer S rho hn) (digestOf S rho) y j t →
       (S.params (pubOf E) hn).toParams.IsPublic t := by

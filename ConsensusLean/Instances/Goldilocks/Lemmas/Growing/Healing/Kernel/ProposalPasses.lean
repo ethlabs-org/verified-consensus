@@ -69,7 +69,7 @@ theorem ResetPremisesUpTo.reset_proposal_passes_at {b : Time}
   swap
   · exact below hOF
   rcases ProposalImpl.held_high_origin_viable_at hp hpH hci hib ho hrb
-      (by rw [hti]; exact (AC.ts_le_iff sp).mpr (by omega)) hOt with hV | hOF
+      hOt with hV | hOF
   swap
   · exact below (hOF.mono hPhiU)
   have hcut : cutZ sp.toParams g ≤ sp.ts s :=

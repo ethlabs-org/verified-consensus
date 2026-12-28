@@ -48,7 +48,7 @@ theorem restored_regular_writer_of_casts {r : (epbsSystem ep V).Run} {T b₀ b�
   have hΔ := r.1.ΔAC_pos
   obtain ⟨hj, _, _, _, _, reg, pre, _, _, _⟩ := Family.regular_event hv y hq hk
   obtain ⟨hd, pooled⟩ := (tallyRead_timing hv hj hq).1 hk
-  obtain ⟨he, haw, use, huse, consumes⟩ := restored_regular_tally_gate hv hh hq hk
+  obtain ⟨he, haw, use, huse, consumes⟩ := restored_regular_tally_gate hv hq hk
   have hhor : d ≤ r.2.horizon :=
     ((Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv).cutTime_le_horizon (j + 1) hj
   have hstart : max 0 (d - η) ≤ 4 * r.1.ΔAC * q.slot := by

@@ -19,15 +19,12 @@ open Goldilocks
 
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {r : (epbsSystem ep V).Run}
 
-set_option linter.unusedVariables false in
 /-- **I4 for the written locks with held slow sources**: the status anchor under the joint
 induction (`StatusAnchorInputIH`) for the written locks of the warm floor `s₀` by
 `z = ts(N) + 2Δ`, slow only if held. -/
-theorem statusAnchorInputIH_writtenAnyHeld {g : Time} {s₀ N M : Nat} {top : Prop}
-    {J : Beacon (Fintype.card V)} (hh : RunHealthy r g)
+theorem statusAnchorInputIH_writtenAnyHeld {g : Time} {s₀ N : Nat} (hh : RunHealthy r g)
     (hnet : NetService r g (slotStart r N + 2 * r.1.ΔAC))
     (hb : slotStart r N + 2 * r.1.ΔAC ≤ r.2.horizon)
-    (hW : FrameWindow r (slotStart r s₀) (slotStart r N + 2 * r.1.ΔAC) M top J)
     (hg : max g 0 + 4 * r.1.ΔAC + 4 * r.1.ΔAC * ep.k ≤ slotStart r s₀) :
     StatusAnchorInputIH r (WrittenAnyHeld r s₀ (slotStart r N + 2 * r.1.ΔAC))
       (slotStart r N + 2 * r.1.ΔAC) := by

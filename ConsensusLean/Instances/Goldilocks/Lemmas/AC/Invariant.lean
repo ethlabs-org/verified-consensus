@@ -121,11 +121,10 @@ theorem step_pool_cap (self : Fin sp.n) (A : ACState sp.n)
   | restart => exact fun σ => ⟨fun _ hx => (List.not_mem_nil hx).elim, fun _ => Nat.zero_le _⟩
 
 /-- **How one lawful call writes the block stamps.** `ac_on_block(B)` at `t` stamps `B.root`
-with `t`; a restart at `t ≥ 0` with a well-formed frame stamps every block of the tree with `t`,
-genesis with `−∞`; every other call keeps the stamps. -/
+with `t`; a restart stamps every block of the tree with `t`, genesis with `−∞`; every other call
+keeps the stamps. -/
 theorem step_blockStamp_eq (self : Fin sp.n) (A : ACState sp.n)
-    {Φ : Frm sp.n FGP} {t : Time} (hΦ : FrameOK Φ) (ht : 0 ≤ t)
-    (c : (goldilocksAC sp FGP).Call) :
+    (Φ : Frm sp.n FGP) (t : Time) (c : (goldilocksAC sp FGP).Call) :
     (∀ B, c = .block B → ((goldilocksAC sp FGP).step self A Φ t c).1.blockStamp =
         Function.update A.blockStamp B.root (ETime.of t)) ∧
       (c = .restart → ∀ X ∈ Φ.tree, ((goldilocksAC sp FGP).step self A Φ t c).1.blockStamp
@@ -142,7 +141,7 @@ theorem step_blockStamp_eq (self : Fin sp.n) (A : ACState sp.n)
   | restart =>
     refine ⟨by simp, fun _ X hX => ?_, fun _ h => absurd rfl h⟩
     change (acRestart sp self A Φ t).1.blockStamp X.root = _
-    simp only [acRestart_eq_stamp sp self A Φ t hΦ ht, restartStamp_eq,
+    simp only [acRestart_eq_stamp sp self A Φ t, restartStamp_eq,
       show InTree Φ X.root from ⟨X, hX, rfl⟩, ite_true]
   | tick =>
     refine ⟨by simp, by simp, fun _ _ => ?_⟩
@@ -182,7 +181,7 @@ private theorem Inv.step {FGP : Type} {U : Set (Blk sp.n FGP)} (hU : Coherent U)
     Inv sp U ((goldilocksAC sp FGP).step self A Φ' t c).1 Φ' t := by
   have ht' := h.time.trans ht
   have hp := step_pool_cap self A Φ' t c h.pool
-  obtain ⟨hblk, hrst, hoth⟩ := step_blockStamp_eq self A hok.1.1 ht' c
+  obtain ⟨hblk, hrst, hoth⟩ := step_blockStamp_eq self A Φ' t c
   have hold (X) (hX : X ∈ Φ.tree) : A.blockStamp X.root ≤ ETime.of t :=
     (h.stamp_le X hX).trans (ETime.of_le_of ht)
   by_cases hr : c = .restart

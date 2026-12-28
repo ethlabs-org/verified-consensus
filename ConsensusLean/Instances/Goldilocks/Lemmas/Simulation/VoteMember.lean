@@ -289,8 +289,7 @@ theorem stateAt_mayVote (hv : rho.StructuralValid) (v : V) (i : Nat) :
 /-- Any ordinary vote left by delivery processing is an own vote of a slot whose vote role
 selects the receiving node. -/
 theorem delivery_outbox_vote_member (hv : rho.StructuralValid) {v : V}
-    (_hv' : v ∉ rho.faultyAt 0) (i : Nat)
-    (o : (Model.protoOf (compiled (goldilocks S)) E).Object) (m : Vote (Fintype.card V))
+    (i : Nat) (o : (Model.protoOf (compiled (goldilocks S)) E).Object) (m : Vote (Fintype.card V))
     (hm : Body.vote (encodeVote m) ∈
       (process (stateAt S rho hn v i) o (Model.digests rho.hash o)).outbox) :
     m.val = rho.ownKey v ∧ rho.ownKey v ∈ rho.sel (S.vote.voteRole m.slot) :=

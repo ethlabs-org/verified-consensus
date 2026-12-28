@@ -273,22 +273,16 @@ noncomputable def preNode (v : V) (nd : Model.Node (Model.protoOf (compiled (gol
     ⟨(Model.protoOf (compiled (goldilocks S)) E).clock nd.st t (Model.mempool rho.inbox v t),
       nd.seen⟩ (.poll t.toNat)).1 (.poll t.toNat)).1 (.pollPropose t.toNat)).1
 
-/-- **The releases of a public tick.** At an honest node's tick at a public time (when its slot
-proposal carries only seen objects), the engine releases, in order: the queued body (at most one)
-against the node's `seen`, the canonical objects of the blocks of the node's tick cuts, the first
-and the second body of `Q` against the `seen` before each, and unsigned gossip; `Q` is the votes
-the tick's cuts emit followed by the attestation they sign, at most two bodies, when the release
-schedule allows release at the tick's time (otherwise the attestation is held). The held
-attestations (`relFlush`) leave at the end of the first trailing poll's batch, after its body and
-forwards: only `pollPropose` sets the tick flag, so the leading polls flush nothing. -/
+/-- **The releases of a public tick.** At a node's tick at a public time, the engine releases, in
+order: the queued body (at most one) against the node's `seen`, the canonical objects of the blocks
+of the node's tick cuts, the first and the second body of `Q` against the `seen` before each, and
+unsigned gossip; `Q` is the votes the tick's cuts emit followed by the attestation they sign, at
+most two bodies, when the release schedule allows release at the tick's time (otherwise the
+attestation is held). The held attestations (`relFlush`) leave at the end of the first trailing
+poll's batch, after its body and forwards: only `pollPropose` sets the tick flag, so the leading
+polls flush nothing. -/
 theorem tick_public_analysis (hv : rho.StructuralValid) {i : Nat} {v : V} {t : Time}
-    (_hv' : v ∉ rho.faultyAt 0) (he : rho.events[i]? = some (.tick v t))
-    (hp : (S.params (pubOf E) hn).toParams.IsPublic t)
-    (_hrel : ∀ s (hs : 0 < s), (skeleton (pubOf E) S.vote).proposeAt t = [.propose s hs] →
-      rho.ownKey v ∈ rho.sel (.proposer s) → ∀ par info cs,
-      (propose (shapeOf S hn (preNode S rho v (rho.stateBefore i v) t)) s).2 =
-        some (par, info, cs) →
-      ∀ o ∈ cs, o ∈ Model.closure (preNode S rho v (rho.stateBefore i v) t).seen) :
+    (he : rho.events[i]? = some (.tick v t)) (hp : (S.params (pubOf E) hn).toParams.IsPublic t) :
     ∃ (N4 N5 : Model.Node (Model.protoOf (compiled (goldilocks S)) E)) (Q : List Body)
       (R4 F G : List (Model.protoOf (compiled (goldilocks S)) E).Object),
       rho.releasesAt i =
@@ -324,7 +318,7 @@ theorem tick_public_analysis (hv : rho.StructuralValid) {i : Nat} {v : V} {t : T
   have hsel := poll_selected S rho hv v
   have hb := ((atMostOneVote_iff _).1 (outbox_inv S rho hn hv v i).1).2
   rw [stateAt_eq] at hb
-  have hlen := beforeTrailing_outbox S rho hn v _ t ht hb hsel
+  have hlen := beforeTrailing_outbox S rho hn v _ t hb hsel
   have hlead := leading_releases S rho hn hv v i t
   have hseen : (atProposal S rho v (rho.stateBefore i v) t).seen =
       (rho.stateBefore i v).seen ++ relHead S rho v (stateAt S rho hn v i).outbox.head? := by
@@ -492,11 +486,10 @@ theorem preNode_eq_atProposal (v : V) (nd : Model.Node (Model.protoOf (compiled
     (t : Time) : preNode S rho v nd t = atProposal S rho v nd t := by
   rw [atProposal_eq]; rfl
 
-/-- The proposal of an honest node's tick carries only objects the node has seen
+/-- The proposal of a node's tick carries only objects the node has seen
 (`proposal_releasable`, Steps). -/
-theorem preNode_releasable (_hf : rho.point.ConstantFaults) (hv : rho.StructuralValid)
-    {i : Nat} {v : V} {t : Time}
-    (_hv' : v ∉ rho.faultyAt 0) (he : rho.events[i]? = some (.tick v t)) :
+theorem preNode_releasable (hv : rho.StructuralValid) {i : Nat} {v : V} {t : Time}
+    (he : rho.events[i]? = some (.tick v t)) :
     ∀ s (hs : 0 < s), (skeleton (pubOf E) S.vote).proposeAt t = [.propose s hs] →
       rho.ownKey v ∈ rho.sel (.proposer s) → ∀ par info cs,
       (propose (shapeOf S hn (preNode S rho v (rho.stateBefore i v) t)) s).2 =
@@ -510,7 +503,7 @@ theorem preNode_releasable (_hf : rho.point.ConstantFaults) (hv : rho.Structural
 time the schedule allows, the attestation they sign is released at that tick when its poll role
 selects the node. -/
 theorem tick_body_released (hv : rho.StructuralValid) {i : Nat} {v : V} {t : Time}
-    (hv' : v ∉ rho.faultyAt 0) (he : rho.events[i]? = some (.tick v t))
+    (he : rho.events[i]? = some (.tick v t))
     (hp : (S.params (pubOf E) hn).toParams.IsPublic t) {q : Body}
     (hq : let cs := (exec (runProposer S rho hn) (digestOf S rho) (rho.ownKey v)
         (stateAt S rho hn v i).node t
@@ -519,10 +512,7 @@ theorem tick_body_released (hv : rho.StructuralValid) {i : Nat} {v : V} {t : Tim
     (hk : rho.ownKey v ∈ rho.sel (pollRole S.vote (pubOf E).n q)) :
     pollObj S rho v q ∈ rho.releasesAt i := by
   obtain ⟨_, _, Q, _, _, _, heq, -, -, -, -, hlen, hQ, -⟩ :=
-    tick_public_analysis S rho hn hv hv' he hp (by
-      rw [preNode_eq_atProposal]
-      exact fun s hs hone hsel par info cs h =>
-        proposal_releasable S rho hn hv v i t he s par info cs hs hone hsel h)
+    tick_public_analysis S rho hn hv he hp
   dsimp only at hq
   rw [← hQ] at hq
   have h : Q.head? = some q ∨ Q.tail.head? = some q := by
@@ -534,11 +524,10 @@ theorem tick_body_released (hv : rho.StructuralValid) {i : Nat} {v : V} {t : Tim
   rw [heq]
   rcases h with h | h <;> simp [h, relHead_eq, hk]
 
-/-- At a tick at a non-public time an honest node releases only its queued body, the held
+/-- At a tick at a non-public time a node releases only its queued body, the held
 attestations the release schedule lets its first trailing poll flush, and unsigned gossip. -/
 theorem tick_other_releases (hv : rho.StructuralValid) {i : Nat} {v : V} {t : Time}
-    (_hv' : v ∉ rho.faultyAt 0) (he : rho.events[i]? = some (.tick v t))
-    (hnp : ¬ (S.params (pubOf E) hn).toParams.IsPublic t) :
+    (he : rho.events[i]? = some (.tick v t)) (hnp : ¬ (S.params (pubOf E) hn).toParams.IsPublic t) :
     ∀ o ∈ rho.releasesAt i, o ∈ relHead S rho v
       (stateAt S rho hn v i).outbox.head? ∨ o ∈ relFlush S rho hn v (stateAt S rho hn v i) t ∨
         o.auth = .none := by

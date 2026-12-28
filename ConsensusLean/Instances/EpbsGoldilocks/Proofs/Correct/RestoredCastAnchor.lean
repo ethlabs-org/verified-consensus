@@ -188,8 +188,7 @@ theorem restored_cast_anchor_provenance {r : (epbsSystem ep V).Run} (clean : Cle
     · -- a regular tally runs at `+2Δ` of a slot, a HEAD cast in its slot's first `Δ`
       exfalso
       obtain ⟨p', e', he', hq'e⟩ := (mem_talliesAt_iff hv).mp hq'm
-      obtain ⟨ℓ', hℓ'⟩ := tallyDelta_ac he' hq'e
-      have hreg := logged_regular_time hv he' hℓ' ((tallyDelta_eq e').symm ▸ hq'e) hkind
+      have hreg := logged_regular_time hv he' ((tallyDelta_eq e').symm ▸ hq'e) hkind
       change 4 * r.1.ΔAC * w.slot ≤ evtTime r k at lo
       change evtTime r k ≤ 4 * r.1.ΔAC * w.slot + r.1.ΔAC at hi
       rw [hreg] at lo hi

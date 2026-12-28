@@ -112,11 +112,10 @@ theorem relayed_at_horizon (v : V)
 the pending body was released as the object signed in the poll role. -/
 theorem releasedFrom_of_pending_stock (hv : rho.ExecutionValid) {i : Nat}
     {ev : Model.Event V (Model.protoOf (compiled (goldilocks { S with vote := stock })) E).Object}
-    (he : rho.events[i]? = some ev) {b : Body}
-    (hb : b ∈ (stateAt { S with vote := stock } rho hn ev.node (i + 1)).outbox) :
+    {b : Body} (hb : b ∈ (stateAt { S with vote := stock } rho hn ev.node (i + 1)).outbox) :
     ReleasedFrom { S with vote := stock } rho ev.node
       (Model.Obj.mk (.signed (rho.ownKey ev.node) .poll) (.data b) []) ev.time := by
-  have h := releasedFrom_of_pending { S with vote := stock } rho hn hv he hb
+  have h := releasedFrom_of_pending { S with vote := stock } rho hn hv hb
   unfold pollObj at h
   rw [pollRole_eq] at h
   exact h
@@ -396,15 +395,14 @@ theorem duplicate_not_relayed {sp : AC.ACParams}
   · exact absurd hheld h.1
   · rfl
 
-/-- Restart replay forwards nothing: a restart at `t ≥ 0` (`ac_restart`, which rebuilds the pool
+/-- Restart replay forwards nothing: a restart (`ac_restart`, which rebuilds the pool
 by replaying the frame's blocks) queues no vote envelope, no block wrapper, no relay and no body
 (composition.tex §"Model": the replay re-processes blocks already accepted and sends nothing). -/
 theorem restart_replay_forwards_nothing {sp : AC.ACParams}
-    (k : Fin sp.n) (d : State sp) (t : Time)
-    (ht : 0 ≤ t) :
+    (k : Fin sp.n) (d : State sp) (t : Time) :
     (restore k d t).voteForwards = d.voteForwards ∧ (restore k d t).forwards = d.forwards ∧
       (restore k d t).relayBuf = d.relayBuf ∧ (restore k d t).outbox = d.outbox := by
-  have hnil := restart_emits_nil k d.node.ac (Node.frame d.node) t ht
+  have hnil := restart_emits_nil k d.node.ac (Node.frame d.node) t
   rw [restore_eq]
   simp only [apply, Node.restart, Node.acCall, hnil, emitted, List.filterMap_nil,
     List.flatMap_cons, List.flatMap_nil, List.append_nil, List.map_nil,

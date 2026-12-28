@@ -57,8 +57,7 @@ theorem recentHealedLock_of_pre_cutoff (clean : CleanRun r) {g aR z : Time} {u :
     {en : LogEntry (params (Reads.atCut r y e))}
     {ℓ : ACLabel (epbsAC (params (Reads.atCut r y e)))}
     {U : State (Fintype.card V)} {x q : Node}
-    (hek : e < k) (hk : HonestCut r y k) (_hkz : r.2.cutTime k ≤ z)
-    (he : (eventLog r y e)[p]? = some en) (hc : en.cut = .ac ℓ)
+    (hek : e < k) (hk : HonestCut r y k) (he : (eventLog r y e)[p]? = some en) (hc : en.cut = .ac ℓ)
     (hcut : resetCut r g < evtTime r e)
     (hU : OptimisticInput en ℓ (evtTime r e) U)
     (hsel : Confirmation.optimisticSelect (params (Reads.atCut r y e))
@@ -66,7 +65,7 @@ theorem recentHealedLock_of_pre_cutoff (clean : CleanRun r) {g aR z : Time} {u :
       (AC.veto (params (Reads.atCut r y e)) U (eraseFrame ℓ.frame) (evtTime r e))
       (U.headView (eraseFrame ℓ.frame)
         ((params (Reads.atCut r y e)).slot (evtTime r e)) ⊤) = some q)
-    (hxq : RunExtends r x q) (_hHigh : HighAt r rh x.root)
+    (hxq : RunExtends r x q)
     {X : Beacon (Fintype.card V)} (hX : X ∈ (fgBeforeCall r y e p).tree) (hXr : X.root = x.root)
     (hFX : Goldilocks.Anc (HonestBlocks r) (Reads.atCut r y k).node.fg.F X)
     (hXk : X ∈ (Reads.atCut r y k).node.fg.tree)

@@ -296,7 +296,7 @@ theorem held_flush (hv : rho.StructuralValid) {i : Nat} {v : V} {s : Time}
       · rw [he] at hrr
         cases hrr
     · have h' := (heldRefused_iff _).1 h (List.ne_nil_of_mem hne)
-      rw [self_eq_ownKey, now_eq_lastClock S rho hn hv, lastClock_succ, he] at h'
+      rw [self_eq_ownKey, now_eq_lastClock S rho hn, lastClock_succ, he] at h'
       simp only [↓reduceIte] at h'
       rw [hr] at h'
       cases h'

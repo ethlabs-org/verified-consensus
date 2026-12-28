@@ -438,7 +438,6 @@ pre-base input. The same raw-head coverage condition serves both forward reads a
 the opening prefix; opening confirmation transport is supplied separately. -/
 theorem healed_read_of_healedQ (hclean : CleanRun r) {g aR z : Time} {i : Nat}
     {B : Beacon (Fintype.card V)} (hB : HonestProposal r i B)
-    (margin : max g 0 + 4 * r.1.ΔAC ≤ evtTime r i)
     (deadline : evtTime r i + 6 * r.1.ΔAC ≤ z)
     (hD : DrainedFrom r g rh aR B.slot z) :
     let d := slotStart r B.slot + 6 * r.1.ΔAC
@@ -464,8 +463,6 @@ theorem healed_read_of_healedQ (hclean : CleanRun r) {g aR z : Time} {i : Nat}
   intro d pre head opening
   have : Nonempty V := ⟨r.2.key B.proposer⟩
   have htime := proposed_evtTime hB.1
-  have hslotMargin : max g 0 + 4 * r.1.ΔAC ≤ slotStart r B.slot := by
-    simpa only [htime] using margin
   have hb : max g 0 + 10 * r.1.ΔAC ≤ slotStart r B.slot - 1 :=
     Int.le_sub_one_of_lt (gst_margin_of_drained hD)
   have hbu : 4 * r.1.ΔAC * B.slot ≤ slotStart r B.slot - 1 + 1 := by

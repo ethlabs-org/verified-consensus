@@ -720,9 +720,8 @@ theorem stateAt_fg_reachable (v : V) (i : Nat) :
 version of the duty-prefix invariant. Initial state has the empty record; clock, processing,
 gossip and releases preserve it, and each actual selected poll's FG update appends its entry
 input. Restart preserves the durable record. The event/duty induction uses neither execution
-validity nor honesty; these interface arguments are retained for callers. -/
-theorem engine_event_signing_history (_hv : rho.StructuralValid) {v : V}
-    (_hv' : v ∉ rho.faultyAt 0) (i : Nat) :
+validity nor honesty. -/
+theorem engine_event_signing_history {v : V} (i : Nat) :
     ∃ inputs, FG.EntryInputs (S.params (pubOf E) hn).toParams.fg inputs ∧
       (stateAt S rho hn v i).node.record =
         (FG.Record.run (rho.ownKey v) FG.Record.empty inputs).1 ∧

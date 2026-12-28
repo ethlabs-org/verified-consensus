@@ -302,7 +302,7 @@ theorem released_forward_stamp (hv : rho.StructuralValid) {i : Nat} {v : V} {u :
     (QueueStamped u) (dutyStep_pres S rho hn (QueueStamped u) (stamped_recordOwn u)
       (stamped_propose u) (stamped_nodeTick u) (stamped_pollBatch u) v) ⟨rfl, hf⟩
     fun r h => stamped_process _ _ _ _
-      ⟨(now_eq_lastClock S rho hn hv v i).trans (lastClock_of_deliver S rho hv v h), hf⟩
+      ⟨(now_eq_lastClock S rho hn v i).trans (lastClock_of_deliver S rho hv v h), hf⟩
   obtain ⟨n, rfl⟩ := poll_of_signedSends_data S rho hn (fun _ h => by cases h) (ho' ▸ hs)
   exact hQ.2 _ (poll_candidate_forward_queue S rho hn v nd n hs hd)
 
@@ -347,7 +347,7 @@ private theorem delivery_forward_acceptance_decoded (hv : rho.StructuralValid) {
         (blockObj (S.params (Model.pubOf E) hn) B) = some B ∧
       Model.Obj.Contains o (blockObj (S.params (Model.pubOf E) hn) B) := by
   have ht : (stateAt S rho hn v i).now = t :=
-    (now_eq_lastClock S rho hn hv v i).trans (lastClock_deliver S rho hv he)
+    (now_eq_lastClock S rho hn v i).trans (lastClock_deliver S rho hv he)
   rw [process_eq (stateAt S rho hn v i) o (Model.digests rho.hash o)] at hq
   rcases foldl_processOne_forward_origin (runProposer S rho hn) (digestOf S rho)
       (Model.digests rho.hash o) i q _ (stateAt S rho hn v i) 0

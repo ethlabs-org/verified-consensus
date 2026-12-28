@@ -100,10 +100,10 @@ theorem foldl_processOne_node (proposer : Nat → Fin sp.n)
     rcases canonEvent_cases hs o with h | ⟨B, h⟩ | ⟨v, h⟩ | ⟨a, h⟩ <;>
       simp only [deliverState, h]
 
-/-- **`SimulatesAt.deliver`'s node step.** An engine delivery to an honest node runs the handlers of
+/-- **`SimulatesAt.deliver`'s node step.** An engine delivery runs the handlers of
 the delivered canonical objects in order on the node state before it, with the digests the engine
 passes. -/
-theorem node_of_deliver (hv : rho.StructuralValid) (v : V) (_hv' : v ∉ rho.faultyAt 0) (i : Nat)
+theorem node_of_deliver (hv : rho.StructuralValid) (v : V) (i : Nat)
     (o : (Model.protoOf (compiled (goldilocks S)) E).Object) (t : Time)
     (he : rho.events[i]? = some (.deliver v o t))
     (hr : HeldRefused (S.release (pubOf E)) (stateAt S rho hn v i)) :
@@ -130,7 +130,7 @@ theorem node_of_deliver (hv : rho.StructuralValid) (v : V) (_hv' : v ∉ rho.fau
         (by simpa only [stateAt_eq] using hr)⟩).1.trans ?_
   rw [process_eq (stateAt S rho hn v i) o (Model.digests rho.hash o)]
   refine (foldl_processOne_node (runProposer S rho hn) (digestOf S rho) _ _ _).trans ?_
-  rw [self_eq_ownKey, now_eq_lastClock S rho hn hv, lastClock_of_deliver S rho hv v he]
+  rw [self_eq_ownKey, now_eq_lastClock S rho hn, lastClock_of_deliver S rho hv v he]
 
 /-! ## The digests of an own object -/
 

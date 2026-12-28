@@ -179,7 +179,7 @@ theorem seeded_invariant_of_cover_at
     origins_compatible := hS1
     vote_extends := fun C s hC y i e he hib hs =>
       healedVotesBelow_iff.1 (hF e.msg.slot).2 C s hC y i e he hib hs le_rfl
-    record := seeded_record_cover_at hrun hnc hseed hTb hsvc hdt
+    record := seeded_record_cover_at hrun hnc hseed
       fun y n t ht => hcov y n t ((le_max_left _ _).trans ht)
     caches := hcaches
     locks := fun y i t ht hi htb hy => seeded_locks_at hrun hnc hseed (hdt.trans ht) hi htb hy

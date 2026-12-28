@@ -55,7 +55,7 @@ theorem seeded_vote_frame_at
     (hKB : CommitteeBoundsFrom tr H K r b) :
     B ∈ ℓ.frame.viableTree (AC.voterBlockTree sp e.readPoint ℓ.frame (s + 1)) ∨
       Anc (tr.HonestBlocksAt H) B ℓ.frame.F :=
-  seeded_vote_frame_of hrun hnc hseed hTb hsvc hfail hagree hs hP hy hc hes hib
+  seeded_vote_frame_of hrun hnc hseed hTb hsvc hfail hagree hs hy hc hes hib
     (fun C l hC hl => healedOriginsBelow_iff.1 hP B j C l (by omega) (by omega) hBm hC) hw hK hKB
 
 end Consensus.Goldilocks.Compose.Growing

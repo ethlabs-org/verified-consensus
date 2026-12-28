@@ -411,7 +411,7 @@ theorem LaterRead.coveringLock_before_cutoff {y : V} {i k j₀ q s : Nat}
   -- the selection's own call: a regular selection would be in the next slot
   obtain ⟨e₀, he₀, ℓ₀, hℓ₀, ⟨qt, hqt, hkd, hqs, -⟩ | ⟨-, U₀, hU₀, hsel₀⟩⟩ :=
     slottedConfirmation_iff.mp h.selected
-  · linarith [hqs ▸ logged_regular_time hv he₀ hℓ₀ hqt hkd, (slot_evtTime hv hopt).2]
+  · linarith [hqs ▸ logged_regular_time hv he₀ hqt hkd, (slot_evtTime hv hopt).2]
   obtain ⟨l, hl, -, hls, hle, hxl⟩ := preCutoff_lock_of_reselect h hcall_s hXH hXr hXk
     (fun e ℓ he hc => by
       cases he.symm.trans he₀

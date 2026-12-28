@@ -530,13 +530,10 @@ private theorem emitted_cast_witness (hh : CleanRun r) {i : Nat}
     obtain ⟨X, ⟨hX, -, hXV⟩, rfl⟩ := hWV
     exact ⟨X, hX, hXV, hW.imp id (runExtends_of_tally hv hi hHon' hq)⟩
 
-set_option linter.unusedVariables false in
 /-- **An emitted FULL or EMPTY vote has a viable witness at its own root or on its status line**
 (under the present guard, which keeps a presented EMPTY in the walk's domain). -/
 theorem emitted_resolved_cast_witness (hh : CleanRun r) {i : Nat}
-    {a : HeadVote (Fintype.card V)} (ha : EmittedAt r a i) (hst : a.target.status ≠ .pending)
-    {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r (r.2.key a.signer) i)
-    (hqa : q.emittedHead = some a) :
+    {a : HeadVote (Fintype.card V)} (ha : EmittedAt r a i) (hst : a.target.status ≠ .pending) :
     ∃ p < (eventLog r (r.2.key a.signer) i).length,
       ∃ W ∈ (fgBeforeCall r (r.2.key a.signer) i p).tree,
         (fgBeforeCall r (r.2.key a.signer) i p).IsViable W ∧

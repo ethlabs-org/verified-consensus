@@ -27,8 +27,7 @@ private theorem released_block_cut_at (hv : rho.ExecutionValid)
     (hb : blockObj (S.params (pubOf E) hn) B ∈ rho.releasesAt i) :
     ∃ k < cutMap S rho hn (i + 1), (simTraceAt S rho hn).OwnBlockAt B.proposer k B := by
   rw [simTraceAt_eq]
-  exact released_block_cut_of S rho hn hv hs (event_honest_zero S rho hv)
-    (preNode_releasable_at S rho hn hv)
+  exact released_block_cut_of S rho hn hv hs
     (fun C hpC hrC h => blockObj_fields S rho hn hpar hpC hroot hrC h) hb
 
 /-- A proposer honest at delivery cannot have its block forged before that delivery.

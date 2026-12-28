@@ -79,11 +79,6 @@ pool at its release. -/
 theorem tick_sign_held (hv : rho.StructuralValid) {i : Nat} {v : V} {s : Time}
     (he : rho.events[i]? = some (.tick v s))
     (hp : (S.params (pubOf E) hn).toParams.IsPublic s)
-    (_hpre : ∀ sl (hs : 0 < sl), (skeleton (pubOf E) S.vote).proposeAt s = [.propose sl hs] →
-      rho.ownKey v ∈ rho.sel (.proposer sl) → ∀ par info cs,
-      (propose (shapeOf S hn (preNode S rho v (rho.stateBefore i v) s)) sl).2 =
-        some (par, info, cs) →
-      ∀ o ∈ cs, o ∈ Model.closure (preNode S rho v (rho.stateBefore i v) s).seen)
     {C} {a : FG.Att (Fintype.card V)}
     (hc : Cut.fg (.attest C (some a)) ∈ (exec (runProposer S rho hn) (digestOf S rho)
       (rho.ownKey v) (stateAt S rho hn v i).node s

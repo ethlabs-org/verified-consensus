@@ -23,16 +23,14 @@ variable {sp : ACParams}
   {proposer : Nat → Fin sp.n} {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)}
   {H : Time → Set (Fin sp.n)} {tr : GoldilocksTrace sp} {g a b : Time}
 
-set_option linter.unusedVariables false in
 /-- A high origin is in a later honest cast's voter tree whenever its finalized cache
 is below that origin. There is no retained-vote induction dependency. -/
 theorem high_origin_held_at_vote_at
     (hp : ResetPremisesUpTo tr H proposer dg g a b)
     {x y : Fin sp.n} {i j k : Nat} {B : AC.Blk sp.n (List (FG.Att sp.n))}
-    (ho : HighOrigin tr H g x i j B) (hib : tr.time i ≤ b)
-    (hy : y ∈ H (tr.time k))
+    (ho : HighOrigin tr H g x i j B) (hy : y ∈ H (tr.time k))
     {ell : ACLabel (goldilocksNode sp)} {e : AC.Em sp (List (FG.Att sp.n))}
-    (hc : AC.CastAt tr.projAC y k ell e) (hkb : tr.time k ≤ b)
+    (hc : AC.CastAt tr.projAC y k ell e)
     (hj : j < e.msg.slot) (hF : Anc (tr.HonestBlocksAt H) ell.frame.F B) :
     B ∈ AC.voterBlockTree sp e.readPoint ell.frame e.msg.slot := by
   have hlab := hp.cutZ_le_ts_of_highOrigin_at ho

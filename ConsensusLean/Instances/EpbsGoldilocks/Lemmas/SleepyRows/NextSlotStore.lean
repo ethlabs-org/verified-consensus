@@ -210,7 +210,7 @@ theorem nextSlot_cast_above (hv : (epbsSystem ep V).Valid r) {v : V} {j : Nat}
       full_line_observations hv hjl hkj hq hB₀k hEnv hObs hC hp
     exact ⟨P, ⟨u, hu⟩, hP, τ, hτle.trans_lt (hkf.trans hdl), hτ⟩
   rw [hx] at hH ⊢
-  exact AC.tryHead_target_of_walk hTree hinj hF hBx hFx hH hReady self e he a hem
+  exact AC.tryHead_target_of_walk hTree hinj hF hFx hH hReady self e he a hem
 
 /-- **The run form of `nextSlot_cast_above`**: for a caster honest after its event, the emitted
 HEAD's target is at or above `⟨B₀, PENDING⟩` in the honest refined tree. -/

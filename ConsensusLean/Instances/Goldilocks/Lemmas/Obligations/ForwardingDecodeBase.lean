@@ -579,7 +579,7 @@ theorem stateAt_clock_bounds {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
     (hv : rho.ExecutionValid) (v : V) (i : Nat) :
     0 ≤ (stateAt S rho hn v i).now ∧
       ∀ j e, i ≤ j → rho.events[j]? = some e → (stateAt S rho hn v i).now ≤ e.time := by
-  rw [now_eq_lastClock S rho hn hv]
+  rw [now_eq_lastClock S rho hn]
   induction i with
   | zero =>
     rw [lastClock_zero]

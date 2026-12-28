@@ -1068,14 +1068,11 @@ private theorem covered_atCut (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSy
       exact ⟨(h₂ _ hR).2.1, (h₂ _ hR).2.2.2 trivial⟩
     · exact ⟨⟨hk, le_rfl, nofun, hC.2.2.2⟩, covered_of_no_heads _ _ rfl⟩
 
--- The proof does not need `hw`; the statement keeps it because another file gives it.
-set_option linter.unusedVariables false in
 open Classical in
 /-- At the waiting cutoff, a nonempty held view is covered by one actual check for
 the wire proposal. Empty held views are below any positive release threshold. -/
 theorem heldHeads_below_release (hv : (epbsSystem ep V).Valid r)
-    (hnc : ¬ (epbsSystem ep V).Excuse r)
-    (hB : WireProposal ep r B) (hw : Waiting ep r B) :
+    (hnc : ¬ (epbsSystem ep V).Excuse r) (hB : WireProposal ep r B) :
     let cutoff := 4 * r.1.ΔAC * B.slot + r.1.ΔAC + min r.1.ΔAC (ep.builderDelay : Time)
     let v := r.2.key B.acPayload.bid.builder
     let n := (r.2.sel (.c1 B.slot)).card

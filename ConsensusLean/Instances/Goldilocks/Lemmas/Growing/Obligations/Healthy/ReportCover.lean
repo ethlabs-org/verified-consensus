@@ -268,7 +268,7 @@ theorem report_of_signTick_unanimous_at
   have htime := hnexttime.trans hjtime.symm
   have hPc := Obligations.UpTo.candidate_at_adjacent_call hup.1
     (frame_tree_subset_at hrun hp.noColl hyj hup.1).1 hframe htime hPv hconf hnv hfast hpost
-    (by omega) (by omega) (fun l hl => hwf.cap hl)
+    (by omega) (fun l hl => hwf.cap hl)
   obtain ⟨r, e, R, hr, ht, hPR⟩ := report_of_compatible_candidate_of_run_at hrun hp.noColl
     (hnexttime ▸ hy) hto htoeq hjoined hPc fun C hC => by
       obtain ⟨hCv, l, hl, he, _⟩ := hC

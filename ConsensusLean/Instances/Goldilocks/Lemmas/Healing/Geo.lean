@@ -66,8 +66,8 @@ theorem stamp_origin {ini} (h : ACLocalRun (AC.goldilocksAC sp FGP) H U tr ini)
         rw [tr.state_of_lastCall hc' hj hnb]
         exact (ih j hj ℓ' hc' X hX).imp_right fun ⟨k, hk, ℓk, h1, h2, h3⟩ =>
           ⟨k, hk.trans hj.le, ℓk, h1, h2, h3⟩
-    obtain ⟨hblk, hrst, hoth⟩ := AC.step_blockStamp_eq y (tr.state y i) hok.1.1
-      (h.time_nonneg i) ℓ.call
+    obtain ⟨hblk, hrst, hoth⟩ := AC.step_blockStamp_eq y (tr.state y i) ℓ.frame (tr.time i)
+      ℓ.call
     rw [hexec] at hblk hrst hoth
     generalize hcall : ℓ.call = c at hok hblk hrst hoth
     cases c with

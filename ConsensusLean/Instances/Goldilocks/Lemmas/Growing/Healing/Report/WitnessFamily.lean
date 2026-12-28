@@ -197,8 +197,7 @@ variable {sp : ACParams}
 supplied by the caller. -/
 theorem next_votes_of_windowWitness_at
     (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
-    (hnc : Compose.NoCollRun dg tr) {g b : Time} (hsvc : ACResetService tr H g)
-    (_hawake : ∀ y t, y ∈ H t → gbar g ≤ t → t ≤ b → tr.awake y t)
+    (hnc : Compose.NoCollRun dg tr) {g : Time} (hsvc : ACResetService tr H g)
     (hcatch : CatchRun tr H g (2 * sp.Δ))
     {s : Nat} {hi : Time} (hm : gbar g ≤ sp.ts s)
     (hnext : sp.ts (s + 1 : Nat) + sp.Δ ≤ hi)
@@ -321,9 +320,9 @@ private theorem proposal_extends_of_votes_at {K : AC.CommitteeDict sp.n}
   · -- a stored lock of slot at least `m` is below an optimistic lock of slot `m`
     refine AC.highLocksCompatible_iff.mpr fun l hl _ hml L hL hLr => ?_
     have hslot := Compose.proposal_locks_slot_of (hrun.upTo ht0) (hnc.upTo _) hy (s := m + 1)
-      (i := i) (K := K) (ℓp := ell) (d := d) (pay := pay)
+      (i := i) (K := K) (ℓp := ell)
     rw [RunTrace.upTo_projAC] at hslot
-    have hlm := hslot hcp hcall hdp hti hS.hP (hS.cs2 (m + 1) (by linarith) hti.ge) l (by
+    have hlm := hslot hcp hcall hti hS.hP (hS.cs2 (m + 1) (by linarith) hti.ge) l (by
       rwa [RunTrace.upTo_state_of_le hrun.time_mono le_rfl,
         ← Compose.Growing.projAC_state_at hrun hy, ← hst])
     obtain ⟨O, hLO, a, CV, hopt⟩ := AC.proposal_high_lock hac.localRun hac.vstart hy hti hl hml
@@ -380,7 +379,7 @@ theorem _root_.Consensus.Goldilocks.Shadow.PU.Growing.later_heads_of_windowWitne
       have hmb' : sp.ts (m + 1 : Nat) + sp.Δ ≤ sp.ts N + sp.Δ := by linarith only [hts hmN]
       have hsm' := hts (show s ≤ m by omega)
       have hgm : gbar g ≤ sp.ts m := hm.trans hsm'
-      refine next_votes_of_windowWitness_at hrun hnc hsvc hawake hcatch hgm le_rfl hw
+      refine next_votes_of_windowWitness_at hrun hnc hsvc hcatch hgm le_rfl hw
         (by linarith only [hat, hsm']) hcw hQw (hW.mono hsm' hmb')
         (fun y i hy hlo hhi => hfin y i hy (hsm'.trans hlo) (hhi.trans hmb')) hXQ ?_
       -- the honest batch of slot `m` transfers `X` to each slot-`(m+1)` vote

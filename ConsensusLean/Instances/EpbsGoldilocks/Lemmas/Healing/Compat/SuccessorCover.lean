@@ -208,12 +208,10 @@ theorem readPool_before_successor {V : Type} [Fintype V] [DecidableEq V]
   have hΔ := r.1.ΔAC_pos
   have hEarly : max (evtTime r e) g < 4 * r.1.ΔAC * a.slot + 2 * r.1.ΔAC :=
     max_lt hu (by linarith)
-  have hdead := deadline_le (r := r) (y := r.2.key b.signer) (k := j)
-    (τ := max (evtTime r e) g) (δ := r.1.ΔAC) hrs
   exact ⟨rfl, head_held_before_freeze_of_max hv hnet
     (fun hf => hi (r.2.point.faultyAt_mono (evtTime_mono hv (by omega) hil) hf)) hsend hEarly hHon
     hCall hjz
-    (by linarith [max_lt hEarly (show 4 * r.1.ΔAC * a.slot < _ by linarith)]) (by linarith) hrs⟩
+    (by linarith) hrs⟩
 
 open Family Model in
 /-- Regular support supplies the pooled receipt needed by `readPool_before_successor`. -/

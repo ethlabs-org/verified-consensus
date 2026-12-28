@@ -131,11 +131,9 @@ theorem locks_comparable_opening (hclean : CleanRun r) {g aR z : Time} {i : Nat}
       exact (Int.ofNat_lt.mp h).trans_le hD.drain
     have hlo : B.slot + 1 ≤ l.slot + ep.k := hexp.trans (Family.lockExpiry_atCut r y j l hl)
     have hgk := gstSlot_add_le_of_drained hD
-    have hcut : resetCut r g < evtTime r i' := (mul_lt_mul_of_pos_left (Int.ofNat_lt.mpr
-      (show (max g 0 / (4 * r.1.ΔAC)).toNat + 3 < l.slot by omega)) hL).trans_le hts
     obtain ⟨F, hF, -⟩ := id hLw
     exact Or.inr (preDrain_lock_below_opening hclean hB margin deadline hD unanimous (l := L) hon
-      hcut hpre.le (hLs ▸ hlo) (hLs ▸ hlt) (hLs ▸ hsc) rfl hL' ⟨F, hF, .refl⟩ hLw)
+      hpre.le (hLs ▸ hlo) (hLs ▸ hlt) (hLs ▸ hsc) rfl hL' ⟨F, hF, .refl⟩ hLw)
   · exact compatible_of_below hv hnc (opening_confirmations_comparable hclean hB margin deadline hD
       unanimous y i' p w l.slot hsc.confirmedEventAt hpost (hij.trans hjz) hon) hLw
 
@@ -233,7 +231,7 @@ theorem opening_viable_at_cut (hclean : CleanRun r) {g aR z : Time} {i : Nat}
     Family.fg_blocks_mono hv y (hk'.trans_lt hjtk) (Family.accept_tree hv hacc)
   have hFBk := store_anc_of_held_anc (heldBlocks_coherent hv hnc)
     (hFB.mono honestBlocks_subset_held) hBk
-  obtain ⟨-, -, W, -, hWv, hBW⟩ := fg_line_viable_step hv hD hBH k hk.1
+  obtain ⟨-, -, W, -, hWv, hBW⟩ := fg_line_viable_step hv hD k hk.1
     (honestTargetsOnLine_of_drained' hv hnc hD hBH hK hVoted hLine hk.1 hkz) y hk.2 B hBk hFBk
     .refl (hHigh hBk)
   exact Or.inr ⟨hFB, ⟨hBk, hFBk⟩, anc_toFrame hFBk, W, ⟨hWv.1, hWv.2.1⟩, hWv, hBW⟩

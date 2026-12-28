@@ -88,7 +88,7 @@ theorem simTraceAt_goldilocksRun (hv : rho.ExecutionValid) :
     exact simTrace_proposerCredential S rho hn hv y (honest_zero S rho hv ht hy) j t B hg
   time_nonneg := simTraceAt_time_nonneg S rho hn hv
   time_mono := simTraceAt_time_mono S rho hn hv
-  finite := by rw [simTraceAt_eq]; exact simTrace_finite S rho hn hv
+  finite := by rw [simTraceAt_eq]; exact simTrace_finite S rho hn
   phase_order := by
     intro y y' j j' t e e' hy hy' hg hg' hj hown
     have ht : 0 ≤ t := by
@@ -106,7 +106,7 @@ theorem simTraceAt_goldilocksRun (hv : rho.ExecutionValid) :
       rw [Nat.add_zero] at ht
       exact ht ▸ simTraceAt_time_nonneg S rho hn hv j
     rw [simTraceAt_eq] at hg
-    exact simTrace_tick_public S rho hn hv y (honest_zero S rho hv ht hy) j t hg
+    exact simTrace_tick_public S rho hn y (honest_zero S rho hv ht hy) j t hg
   tick_unique := by
     intro y j j' t hy hg hg'
     have ht : 0 ≤ t := by

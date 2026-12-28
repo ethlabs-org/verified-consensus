@@ -59,11 +59,10 @@ theorem engineProposalAt_iff (v : V) (i p : Nat) (t : Time) (s : Slot)
 /-- **Paper G0.5 (`FG.client_safety`) after the implementation history lemma.** Put both
 signings in the history before an event after both signings, then apply client safety to its
 `EntryInputs`. No node-simulation or network-timing premise is needed. -/
-theorem engine_signings_nonFraming (hv : rho.StructuralValid) {v : V}
-    (hv' : v ∉ rho.faultyAt 0) {i p j q : Nat} {a b : FG.Att (Fintype.card V)}
+theorem engine_signings_nonFraming {v : V} {i p j q : Nat} {a b : FG.Att (Fintype.card V)}
     (ha : EngineSignsAt S rho hn v i p a) (hb : EngineSignsAt S rho hn v j q b) :
     ¬ FG.slashable a b := by
-  obtain ⟨inputs, hi, _, hs⟩ := engine_event_signing_history S rho hn hv hv' (max i j + 1)
+  obtain ⟨inputs, hi, _, hs⟩ := engine_event_signing_history S rho hn (max i j + 1)
   exact FG.client_safety _ _ inputs hi a (hs i p a (by omega) ha)
     b (hs j q b (by omega) hb)
 

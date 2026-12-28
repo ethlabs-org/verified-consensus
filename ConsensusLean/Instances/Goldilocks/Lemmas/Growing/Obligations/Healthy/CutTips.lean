@@ -30,8 +30,7 @@ variable (S : Setup) (A : HealthyAssumptions S) (V : Type) [Fintype V] [Decidabl
 the later read within the query's bound. -/
 theorem healthy_cut_tips_ancestor_at
     (Q : HealthyPreparationQueryAt S A V)
-    (h0 : 0 ≤ Q.heal) (hb : Q.heal ≤ Q.bound)
-    (hp : (Sys (goldilocks S) V).prog (shapeProgress (goldilocks S) V)
+    (hb : Q.heal ≤ Q.bound) (hp : (Sys (goldilocks S) V).prog (shapeProgress (goldilocks S) V)
       (K S A) Q.cap Q.index
       Q.ready Q.heal Q.run)
     {sign : Fin Q.params.n → Time → Bool}
@@ -55,7 +54,7 @@ theorem healthy_cut_tips_ancestor_at
         (cutMap S Q.run.2 Q.hn (lastOwn S Q.run.2 v i)) (stateAt S Q.run.2 Q.hn v i).now)
       (Regimes.readAfter Q.trace (Q.run.2.ownKey v)
         (cutMap S Q.run.2 Q.hn (lastOwn S Q.run.2 v j)) (stateAt S Q.run.2 Q.hn v j).now) := by
-  obtain ⟨D⟩ := healthy_repair_schedule_at S A V Q h0 hb hp hcal hgap hδG hGs hGsT
+  obtain ⟨D⟩ := healthy_repair_schedule_at S A V Q hb hp hcal hgap hδG hGs hGsT
     fun _ _ hpT hT hd hTb =>
       healthy_query_cover_at Q hpT hT hd hTb
   obtain ⟨O⟩ := healthy_bounded_repairing_opening_at S A V Q hb hp D

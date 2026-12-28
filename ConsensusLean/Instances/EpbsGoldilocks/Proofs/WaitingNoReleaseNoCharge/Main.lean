@@ -321,8 +321,8 @@ theorem waiting_no_release_no_charge_of_cutoff {V : Type} [Fintype V] [Decidable
 /-- Without a qualifying check, a waiting builder cannot settle by either route. -/
 theorem waiting_no_release_no_charge {V : Type} [Fintype V] [DecidableEq V]
     (ep : EpbsParams) : WaitingNoReleaseNoCharge ep (V := V) :=
-  waiting_no_release_no_charge_of_cutoff fun r hv hnc _ hB hw =>
-    Family.heldHeads_below_release r hv hnc hB hw
+  waiting_no_release_no_charge_of_cutoff fun r hv hnc _ hB _ =>
+    Family.heldHeads_below_release r hv hnc hB
 
 end Consensus.EpbsGoldilocks
 

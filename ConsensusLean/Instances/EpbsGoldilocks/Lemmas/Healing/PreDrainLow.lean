@@ -21,7 +21,6 @@ theorem SlottedConfirmation.confirmedEventAt {y : V} {i p m : Nat} {w : Node}
   obtain ⟨e, he, ℓ, hℓ, h⟩ := slottedConfirmation_iff.mp h
   exact confirmedEventAt_iff.mpr ⟨e, he, ℓ, hℓ, h.imp_right fun ⟨hm, h⟩ => ⟨hm.symm, h⟩⟩
 
-set_option linter.unusedVariables false in
 /-- The target of a pre-drain lock is below the opening if the writer's end cut holds a lock
 of its slot above it and below the logged result. A high written target is a reset source; a low
 target is below the seed. The possibly vetoed suffix of the raw result is not carried. -/
@@ -31,7 +30,7 @@ theorem preDrain_lock_below_opening (hclean : CleanRun r) {g aR z : Time} {i : N
     (deadline : evtTime r i + 6 * r.1.ΔAC ≤ z)
     (hD : DrainedFrom r g rh aR B.slot z) (unanimous : OpeningHeadUnanimous r B z)
     {v : V} {j p : Nat} {w : Node} {l L : Lock}
-    (hon : r.2.point.HonestAt v (evtTime r j)) (hcut : resetCut r g < evtTime r j)
+    (hon : r.2.point.HonestAt v (evtTime r j))
     (hpre : evtTime r j ≤ slotStart r (drainTime ep r aR))
     (hexp : B.slot + 1 ≤ l.slot + ep.k) (hm : l.slot < B.slot)
     (hw : SlottedConfirmation r v j p l.slot w) (hLm : L.slot = l.slot)

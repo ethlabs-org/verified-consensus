@@ -79,7 +79,7 @@ theorem accepted_in_view_of_releases (hv : rho.StructuralValid) {v : V}
     change w = v at hkey
     subst w
     rw [eventCuts_deliver S rho hn j v o t he] at hmem
-    have hnow := (now_eq_lastClock S rho hn hv v j).trans (lastClock_deliver S rho hv he)
+    have hnow := (now_eq_lastClock S rho hn v j).trans (lastClock_deliver S rho hv he)
     have hq := ((process_relay (runProposer S rho hn)
       (digestOf S rho) (Model.digests rho.hash o) t j o
       (stateAt S rho hn v j) hnow).2.2.2 r

@@ -44,13 +44,11 @@ variable {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)} {H : Time → Set (Fi
 honest at a read point `t ∈ [t₁, b]` is its `Σ.F` or below an origin of label `≥ r + k − 1`
 written before the read. Past `T` the reader's last record write is before the read point at `T`,
 where the seed's own cover applies to the kept record, or it is the reader's own result or
-selection after `T`, of label `≥ σ`. The service and the drain are not read. -/
+selection after `T`, of label `≥ σ`. -/
 theorem seeded_record_cover_at (hrun : Growing.GoldilocksRun proposer dg H tr ini)
     (hnc : NoCollRun dg tr)
     {T : Time} {r σ : Nat} (hseed : HandoverSeed tr H proposer dg g T r σ)
       {t₁ b : Time}
-    (_hTb : T ≤ b) (_hsvc : Healing.Growing.ACResetService tr H g)
-    (_hdt : sp.ts (r + sp.k : Nat) ≤ t₁)
     (hcov : ∀ y n t, t₁ ≤ t → t ≤ T → y ∈ H t → Regimes.ReadPoint tr n t →
       HealedRecordCoverAt tr H (r + sp.k - 1) y n t
         ((AC.lookup (Node.frame (tr.state y n)) (tr.state y n).ac.latestConfirmed).getD

@@ -47,12 +47,11 @@ section GoldilocksReady
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V} (S : Setup)
   (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
 
-set_option linter.unusedVariables false in
-/-- **Engine readiness under growing faults.** An engine node ready at `t ∈ [0, horizon]` is ready
+/-- **Engine readiness under growing faults.** An engine node ready at `t ≤ horizon` is ready
 at `t` in the canonical trace: its key is honest at `t` and awake throughout the catch-up window.
 The validity premise supplies the canonical run map. -/
 theorem ready_transport_at (hv : rho.ExecutionValid) {c : Time} {v : V} {t : Time}
-    (ht : 0 ≤ t) (hth : t ≤ rho.horizon) (hr : rho.point.Ready c v t) :
+    (hth : t ≤ rho.horizon) (hr : rho.point.Ready c v t) :
     Regimes.Growing.ReadyAt (simTraceAt S rho hn) (honestKeysAt S rho) c (rho.ownKey v) t := by
   simpa only [Regimes.Growing.ReadyAt, Model.Run.ownKey, goldilocksRunMap_validator,
     goldilocksRunMap_trace, goldilocksRunMap_honest] using

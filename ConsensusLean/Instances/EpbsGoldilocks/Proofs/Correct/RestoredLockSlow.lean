@@ -311,7 +311,7 @@ theorem restored_slow_lock_supporter {r : (epbsSystem ep V).Run} (clean : CleanR
   -- the ready holders turn out at the gate
   obtain ⟨b, m, hmj, hb, hxb⟩ := regular_supporter_of_turnout clean hout hyj hq hk hc
       (fun k hkH => by
-    obtain ⟨he, haw, use, huse, consumes⟩ := restored_regular_tally_gate hv hyj hq hk
+    obtain ⟨he, haw, use, huse, consumes⟩ := restored_regular_tally_gate hv hq hk
     obtain ⟨_, _, _, _, _, reg, pre', _, _, _⟩ := Family.regular_event hv y hq hk
     rw [evtTime_of_getElem he] at hkH
     obtain ⟨b, u, hu, hb, hbk⟩ := good_gate_holder_stamped hv pre post (hqs ▸ hs1) he haw

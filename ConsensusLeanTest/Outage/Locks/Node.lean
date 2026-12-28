@@ -154,7 +154,7 @@ theorem holder_votes {fgHold : Time}
     hawake := hclass
     hA₀awake := hawake
     hA₀join := arming_holders_join facts.run ha0 hA₀ hawake
-    ha := arming_window_start hkj haj
+    ha := arming_window_start haj
     hzc := fun t ht ⟨_, _, _, hc, hle⟩ => hnum.2.2.2.2.2.2 t ht (hle.trans (hcall _ _ hc))
     lockPrev := fun x hx hg ⟨_, _, _, hc, hle⟩ => by
       obtain ⟨c, ℓ, hu, hb⟩ := ar.lockPrev x hx hg (hle.trans (hcall _ _ hc))

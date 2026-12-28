@@ -47,7 +47,7 @@ theorem duty_proposal_at (run : (Sys (goldilocks S) V).Run)
     · exact absurd hduty.1 ‹_›
   obtain ⟨hR, hH⟩ := hduty.2 _ hmem
   rw [htime] at hR hH
-  have hnode := ready_transport_at S run.2 hn hv (Compose.Growing.ts_natCast_nonneg s) hth hR
+  have hnode := ready_transport_at S run.2 hn hv hth hR
   rw [show run.2.ownKey (run.2.key (runProposer S run.2 hn s)) =
     runProposer S run.2 hn s from run.2.key.symm_apply_apply _] at hnode
   obtain ⟨k, P, hP, ht⟩ := Regimes.Growing.ready_proposer_proposes_at

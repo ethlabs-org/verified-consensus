@@ -721,22 +721,21 @@ theorem eraseState_blocks {A : State sp.n} (hE : ∀ x ∈ A.blocks, eraseBlock 
   conv_rhs => rw [← List.map_id A.blocks]
   exact List.map_congr_left fun x hx => Prod.ext (hE x hx) rfl
 
-set_option linter.unusedVariables false in
-/-- A non-restart AC call keeps the observations. -/
+/-- An AC call keeps the observations. -/
 theorem obs_step (A : State sp.n) (Φ : Frame sp.n) (t : Time) (i : Fin sp.n)
-    (call : (epbsAC sp).Call) (hc : call ≠ .restart) :
+    (call : (epbsAC sp).Call) :
     ∀ x ∈ A.observations, x ∈ ((epbsAC sp).step i A Φ t call).1.observations :=
   fun _ hx => (step_payload_mono i A Φ t call).2 hx
 
-/-- **A non-restart AC call keeps the observations and, on erased blocks, the blocks**; a new
-block entry is erased and stamped at the call. -/
+/-- **An AC call keeps the observations and, on erased blocks, the blocks**; a new block entry is
+erased and stamped at the call. -/
 theorem ob_step (A : State sp.n) (Φ : Frame sp.n) (t : Time) (i : Fin sp.n)
-    (call : (epbsAC sp).Call) (hc : call ≠ .restart) (hE : ∀ x ∈ A.blocks, eraseBlock x.1 = x.1) :
+    (call : (epbsAC sp).Call) (hE : ∀ x ∈ A.blocks, eraseBlock x.1 = x.1) :
     (∀ x ∈ A.observations, x ∈ ((epbsAC sp).step i A Φ t call).1.observations) ∧
       (∀ x ∈ A.blocks, x ∈ ((epbsAC sp).step i A Φ t call).1.blocks) ∧
       ∀ x ∈ ((epbsAC sp).step i A Φ t call).1.blocks, eraseBlock x.1 = x.1 ∧
         (x ∈ A.blocks ∨ x.2 = t) := by
-  refine ⟨obs_step A Φ t i call hc, ?_⟩
+  refine ⟨obs_step A Φ t i call, ?_⟩
   have hEB := eraseState_blocks hE
   have same {l} (h : l = (eraseState A).blocks) : (∀ x ∈ A.blocks, x ∈ l) ∧
       ∀ x ∈ l, eraseBlock x.1 = x.1 ∧ (x ∈ A.blocks ∨ x.2 = t) := by
@@ -1165,8 +1164,8 @@ private theorem HeadFrame.acCall {t τ : Time} {L U : Local ep p} (g : Origin p.
   obtain ⟨hS, hE⟩ := headStep_step (sp := params L) L.node.ac Φ τ L.key c hc
   have hN := step_new_heads (sp := params L) L.node.ac Φ τ L.key c hc
   have hV := envelopes_step (sp := params L) L.node.ac Φ τ L.key c hc
-  have hO := obs_step (sp := params L) L.node.ac Φ τ L.key c hc
-  have hB := ob_step (sp := params L) L.node.ac Φ τ L.key c hc
+  have hO := obs_step (sp := params L) L.node.ac Φ τ L.key c
+  have hB := ob_step (sp := params L) L.node.ac Φ τ L.key c
   have hR := step_restartTime (sp := params L) L.node.ac Φ τ L.key c hc
   have hm := step_message_heads (sp := params L) L.node.ac Φ τ L.key
   obtain ⟨qs, hq, hqs⟩ := step_tallies (sp := params L) L.node.ac Φ τ L.key c hc

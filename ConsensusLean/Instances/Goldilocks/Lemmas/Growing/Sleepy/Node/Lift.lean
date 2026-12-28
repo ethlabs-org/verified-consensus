@@ -212,11 +212,9 @@ theorem frameIn_at {ini} (hrun : Growing.GoldilocksRun proposer dg H tr ini) (hn
 
 /-- The frame of a call of a node honest then is in the prefix's honest blocks at its time. -/
 theorem frame_upTo_at {ini} (hrun : Growing.GoldilocksRun proposer dg H tr ini)
-    (hnc : NoCollRun dg tr)
     {y : Fin sp.n} {i : Nat} (hy : y ∈ H (tr.time i)) {ℓ : ACLabel (goldilocksNode sp)}
     (hc : tr.projAC.CallAt y i ℓ) :
     ℓ.frame.tree ⊆ (tr.upTo (tr.time i)).HonestBlocks (H (tr.time i)) := by
-  have _ := hnc
   exact SleepyKernel.frame_upTo_at hrun hy hc
 
 theorem castAt_spec_at {ini} (hrun : Growing.GoldilocksRun proposer dg H tr ini)

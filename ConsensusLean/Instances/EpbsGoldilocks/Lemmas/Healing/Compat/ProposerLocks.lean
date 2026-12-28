@@ -104,7 +104,7 @@ theorem proposerLocks_comparable (hv : (epbsSystem ep V).Valid r)
     rw [ht] at htH
     push_cast at htH ⊢
     nlinarith
-  have hcmp := optimistic_optimistic_comparable hv hnc hF (honestEmitsOnce_of_run hv) hw₁ hw₂
+  have hcmp := optimistic_optimistic_comparable hv hnc hF hw₁ hw₂
     hk₁ hk₂ (hxs.trans (by omega)) hσ hH
   -- Carry the comparison into the proposer's erased frame.
   obtain ⟨hr, -, -, -⟩ := AC.nodeChain_iff.mp (Family.nodeChain_atCut r v i)

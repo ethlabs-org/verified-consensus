@@ -107,19 +107,18 @@ theorem seed_height_held_delayed_at {g a b gS ΔF hold : Time}
   · obtain ⟨ell, hto⟩ := (Generic.reportAt_iff_toFGAt hrun hx).mp hrep
     exact parent_height_above_crossing_at hp hP₀ hpH hpar hPr hb hQst (hQs ▸ hR) hx hto
       (by linarith) hQC hlt
-  · intro E hE hEr _ hEh hETe hPr1 z hzH' r R hreport hrt' hzr hRm hER hRh
+  · intro E hE hEr _ hEh hETe hPr1 z hzH' r R hreport hrt' hzr _ hER hRh
     obtain ⟨ell, hrep⟩ := (Generic.reportAt_iff_toFGAt hrun hzr).mp hreport
     have hEhT := hQh.trans_eq hEh.symm
     have hzrz : z ∈ H (max (Healing.cutZ sp.toParams g) (tr.time r)) :=
       hrun.antitone (max_le (by linarith) (by linarith)) hzH'
     have hrb : tr.time r ≤ b := hrt'.trans hubG
     have ho' := hp.high_or_covered_at hzrz hrep hrb (hEhT.trans_eq hRh.symm)
-    have hB : R ∈ tr.HonestBlocksAt H := Compose.Growing.mem_honestBlocksAt hrun hzr hRm
     obtain ⟨j, att, hsg, hjt, hah⟩ :=
       hp.sign_of_report_at hzrz hrep hrb h0 hle0 hpH hE rfl hETe hEhT hER hRh ho' hER
     obtain ⟨_, haT, _⟩ :=
       hp.row_target_of_sign_at (hrun.antitone (max_le_max le_rfl hjt) hzrz) hsg (hjt.trans hrb)
-        h0 hle0 hpH hE rfl hETe hEhT ho' hB hER hah
+        h0 hle0 hpH hE rfl hETe hEhT ho' hER hah
     exact Healing.Growing.signed_row_progress_upTo_at hrun hs hhold (by linarith) hpH hkX
       (by linarith) (htk ▸ hb) hpar hPr hzH' hsg (hjt.trans hrt') (hah.trans (hEh.trans hPr1.symm))
       (haT.trans (hEr.trans (Healing.Th_eq_of_anc hr hQPrs hPr1).symm))

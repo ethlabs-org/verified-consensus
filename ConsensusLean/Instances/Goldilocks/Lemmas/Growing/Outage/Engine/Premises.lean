@@ -60,12 +60,11 @@ theorem arming_restored_band {b₀ b₁ : Time} {r : Nat}
   linarith [hr.1]
 
 /-- The proof window starts at least one delay before the cover label's slot. -/
-theorem arming_window_start {b₀ a : Time} (hkj : sp.k < coverLabel sp b₀)
+theorem arming_window_start {b₀ a : Time}
     (haj : a ≤ sp.ts ((coverLabel sp b₀ : Int) - sp.k)) : a + sp.Δ ≤ sp.ts (coverLabel sp b₀) := by
   have hΔ := sp.toParams.hΔ
   have hk2 := sp.two_le_k
   have h := haj
-  have hj : (sp.k : Int) < coverLabel sp b₀ := by exact_mod_cast hkj
   simp only [AC.ACParams.ts] at h ⊢
   have : (0 : Time) ≤ (sp.k : Int) - 1 := by linarith
   linarith [mul_nonneg this hΔ.le]
@@ -171,7 +170,7 @@ theorem outageLockPremisesWith_of_arming {ini}
     hawake := hclass
     hA₀awake := hawake
     hA₀join := arming_holders_join run ha0 hA₀ hawake
-    ha := arming_window_start hkj haj
+    ha := arming_window_start haj
     hzc := fun t ht ⟨_, _, _, hc, hle⟩ => hnum.2.2.2.2.2.2 t ht (hle.trans (hcall _ _ hc))
     lockPrev := fun x hx hg ⟨_, _, _, hc, hle⟩ => by
       obtain ⟨c, ℓ, hu, hb⟩ := ar.lockPrev x hx hg (hle.trans (hcall _ _ hc))

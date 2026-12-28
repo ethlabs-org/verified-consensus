@@ -227,7 +227,7 @@ theorem unanimous_update_selection_at
     (hmargin : gbar g + 2 * sp.Δ ≤ sp.ts u)
     (hjoin : ∀ x, x ∈ H (sp.ts u + sp.Δ) → AC.JoinedAt tr.projAC x (sp.ts u + sp.Δ))
     (hTb : sp.ts (u + 1 : Nat) + 2 * sp.Δ ≤ b)
-    {z : Fin sp.n} (hz : z ∈ H (sp.ts u + sp.Δ)) (hdes : z = proposer u)
+    {z : Fin sp.n} (hz : z ∈ H (sp.ts u + sp.Δ))
     {kP : Nat} (hP : tr.ProposesAt z kP P) (hPs : P.slot = u)
     (hun : ∀ x i e, x ∈ H (tr.time i) → AC.VoteAt tr.projAC x i e →
       e.msg.slot = u → e.msg.head = P.root)
@@ -240,7 +240,6 @@ theorem unanimous_update_selection_at
       AC.getConfirmation sp (tr.projAC.state y k) ell.frame u = some P ∧
       AC.fastSelect sp (tr.projAC.state y k) ell.frame u P = some P ∧
       ell.frame.viableAncestor P = P := by
-  have _ := hdes
   have hΔ := sp.toParams.hΔ
   have hts := AC.ts_succ (sp := sp) u
   have hgu : gbar g ≤ sp.ts u := by linarith

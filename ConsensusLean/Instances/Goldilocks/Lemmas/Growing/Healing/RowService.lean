@@ -203,7 +203,6 @@ private theorem timeout_empty_before_at
       · simp only [he, FG.Record.recordAtt]
         split_ifs <;> simp [Function.update_of_ne (Ne.symm hha), ih h hh]
 
-set_option linter.unusedVariables false in
 /-- Finite normalization of a high signature's target and timeout fields, for a signer honest
 at its signing and at `c_z`. -/
 theorem row_target_of_sign_at
@@ -216,8 +215,7 @@ theorem row_target_of_sign_at
     {σT : FG.ChainState sp.n} (hσ : (tr.state y m).fg.σ T.root = σT) (hTe : σT.Th = T.root)
     (hhT : HZ tr H g + 1 ≤ σT.h)
     {B : AC.Blk sp.n (List (FG.Att sp.n))}
-    (ho : HighOrCovered tr H g a b B) (hB : B ∈ tr.HonestBlocksAt H)
-    (hTB : Anc (tr.HonestBlocksAt H) T B) (hatt : att.h = σT.h) :
+    (ho : HighOrCovered tr H g a b B) (hTB : Anc (tr.HonestBlocksAt H) T B) (hatt : att.h = σT.h) :
     att.val = z ∧ att.T = T.root ∧ att.timeout = false := by
   subst hσ
   have hh : HZ tr H g + 1 ≤ att.h := hatt ▸ hhT
@@ -306,9 +304,6 @@ theorem row_of_report_at
       att.h = σT.h ∧ att.T = T.root ∧ att.timeout = false ∧
       (σT.previousHeightJustified → att.fin = some (σT.hj, σT.J)) := by
   have ho := hp.high_or_covered_at hzz hrep hrb (by rw [hCh]; exact hhT)
-  have hC : C ∈ tr.HonestBlocksAt H := ⟨z, r, _, hp.run.time_nonneg r,
-    (fun _ hq => hp.run.time_mono hq.le), hp.run.antitone (le_max_right _ _) hzz,
-    toFG_mem_tree_at hp.run (hp.run.antitone (le_max_right _ _) hzz) hrep⟩
   obtain ⟨j, att, hs, htj, hh⟩ :=
     hp.sign_of_report_at hzz hrep hrb ht hle hy hT hσ hTe hhT hTC hCh ho hTC
   subst hσ
@@ -318,7 +313,7 @@ theorem row_of_report_at
   have hj0 := hp.run.time_nonneg j
   have hlej : ∀ q < j, tr.time q ≤ tr.time j := fun _ hq => hp.run.time_mono hq.le
   obtain ⟨hv, hroot, htimeout⟩ :=
-    hp.row_target_of_sign_at hzj hs hjb ht hle hy hT rfl hTe hhT ho hC hTC hh
+    hp.row_target_of_sign_at hzj hs hjb ht hle hy hT rfl hTe hhT ho hTC hh
   refine ⟨j, att, hs, htj, hv, hh, hroot, htimeout, fun hb => ?_⟩
   -- the signer's record permits the predecessor, a covered entry at a high height
   have hcT := covered_of_anc ho hTC

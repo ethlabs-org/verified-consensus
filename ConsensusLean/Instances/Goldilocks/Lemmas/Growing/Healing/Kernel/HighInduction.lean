@@ -77,8 +77,7 @@ theorem KernelProof.high_origin_votes_of_domain_before_at
         (Or.inl hd) hO' ((hrun.time_mono hd'.le).trans hkb) hd'
     have hvi := hdomain (hrun.antitone (le_max_right _ _) ho.1) hy
       (highOrigin_mem_at hrun hp.noColl ho) hib hc hkb
-      (hp.high_origin_held_at_vote_at ho hib hy hc hkb hj) ho hib hj
-      (Or.inl .refl) compare compare pair
+      (hp.high_origin_held_at_vote_at ho hy hc hj) ho hib hj (Or.inl .refl) compare compare pair
     exact KernelProof.high_vote_extends_of_domain_at hp ho hy hc hkb hj hvi
       (fun z q e' hq hv hs => prior x i j B ho hib z q e' hq
         (Compose.Growing.hVoteAt_iff.1 hv).1 ((hrun.time_mono hq.le).trans hkb)

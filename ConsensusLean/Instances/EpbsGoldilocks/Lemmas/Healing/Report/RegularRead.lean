@@ -83,7 +83,6 @@ private theorem regular_input_fields {sp : Goldilocks.AC.ACParams} (A : State sp
 
 variable {V : Type} [Fintype V] [DecidableEq V] {r : (epbsSystem ep V).Run}
 
-set_option linter.unusedVariables false in
 /-- At the next-slot midpoint, the reader still has the regular tick's locks and
 record at the end of the timestamp. Headers agree across the pre-tick and read
 frames, and pre-tick children of retained parents remain in the read frame.
@@ -91,8 +90,7 @@ The tick records the exact regular declaration before any delivery. -/
 theorem regularClose_read (hv : (epbsSystem ep V).Valid r) {g : Time} {s jT : Nat} {v : V}
     (hH : HealthyFor r g)
     (hgs : max g 0 ≤ slotStart r s)
-    (hjT : r.2.events[jT]? = some (.tick v (slotStart r (s + 1) + 2 * r.1.ΔAC)))
-    (hvT : r.2.point.HonestAt v (slotStart r (s + 1) + 2 * r.1.ΔAC)) :
+    (hjT : r.2.events[jT]? = some (.tick v (slotStart r (s + 1) + 2 * r.1.ΔAC))) :
     let T := slotStart r (s + 1) + 2 * r.1.ΔAC
     let P := Reads.atCut r v jT
     let L := localAt ep r v T

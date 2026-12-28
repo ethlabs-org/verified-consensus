@@ -485,7 +485,7 @@ theorem lastClock_succ_other (v : V) {i : Nat}
 
 /-- **`SimulatesAt.now`.** The shape's clock before an engine cut is the time of the node's last
 tick or restart before it. -/
-theorem now_eq_lastClock (_hv : rho.StructuralValid) (v : V) :
+theorem now_eq_lastClock (v : V) :
     ∀ i, (stateAt S rho hn v i).now = lastClock S rho v i := by
   refine stateAt_induction S rho hn v (Q := fun i st => st.now = lastClock S rho v i)
     (by rw [stateAt_zero, lastClock_zero]; rfl) (fun i st hi h => h.trans ?_)

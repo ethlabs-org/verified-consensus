@@ -66,7 +66,7 @@ honest then keeps every `W ⪯ P` above its finalized tip, at height at least th
 one, in its viable tree. -/
 theorem fg_line_viable_step (hv : (epbsSystem ep V).Valid r) {g a : Time} {u : Nat}
     {z : Time}
-    (hD : DrainedFrom r g rh a u z) {P : Beacon (Fintype.card V)} (_hP : P ∈ HonestBlocks r)
+    (hD : DrainedFrom r g rh a u z) {P : Beacon (Fintype.card V)}
     (k : Nat) (hk : k ≤ r.2.events.length)
     (hT : HonestTargetsOnLineBefore r (resetCut r g) rh P k) :
     ∀ v, r.2.point.HonestAt v (r.2.cutTime k) →

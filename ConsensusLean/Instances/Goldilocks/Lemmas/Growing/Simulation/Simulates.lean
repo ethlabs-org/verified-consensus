@@ -23,7 +23,7 @@ theorem simTraceAt_simulates (hv : rho.ExecutionValid) :
   ι_mono := cutMap_mono S rho hn
   covered := by rw [simTraceAt_eq]; exact simTrace_covered S rho hn
   state := fun v i hi _ => simTraceAt_state_all S rho hn hv v i hi
-  now := now_eq_lastClock S rho hn hv
+  now := now_eq_lastClock S rho hn
   tick_public := fun _ _ _ he hp => simTraceAt_tick_public_group S rho hn hv he hp
   tick_other := by
     intro v i t he hp

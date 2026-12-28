@@ -81,12 +81,10 @@ theorem tick_pool_insertion_queued (hv : rho.StructuralValid) {v : V} {i : Nat} 
   rw [atProposal_eq] at hq
   exact hq
 
-/-- **A delivery releases every envelope it queues.** Premises: `hheld`, each queued object is
-the canonical object of its vote, held in the seen closure or the own vote at the outbox head
-(`delivery_voteForward_canonical_held`); `hv'`, the delivering node is honest at `0`, so it signs
-the outbox votes. -/
+/-- **A delivery releases every envelope it queues.** Premise `hheld`: each queued object is the
+canonical object of its vote, held in the seen closure or the own vote at the outbox head
+(`delivery_voteForward_canonical_held`). -/
 theorem delivery_voteForward_released_of (hv : rho.StructuralValid) {v : V}
-    (hv' : v ∉ rho.faultyAt 0)
     {i : Nat} {o : (Model.protoOf (compiled (goldilocks S)) E).Object} {t : Time}
     (he : rho.events[i]? = some (.deliver v o t))
     (hheld : ∀ tv ∈ (process (stateAt S rho hn v i) o (Model.digests rho.hash o)).voteForwards,
@@ -128,7 +126,7 @@ theorem delivery_voteForward_released_of (hv : rho.StructuralValid) {v : V}
       obtain ⟨q, hq, hnot⟩ := hh
       obtain ⟨hz, hq'⟩ := hav q hq
       have hhead := hq'.resolve_left (hnot hz)
-      obtain ⟨hsign, hk⟩ := delivery_outbox_vote_member S rho hn hv hv' i o q.2.1
+      obtain ⟨hsign, hk⟩ := delivery_outbox_vote_member S rho hn hv i o q.2.1
         (List.mem_of_mem_head? (Option.mem_def.mpr (hshape ▸ hhead)))
       apply dutyStep_poll_voteForward_of_own_vote S rho hn v nd t.toNat
         (poll_selected S rho hv v) hself q.2.1 hsign hk (by rw [hpre]; exact hhead)
@@ -151,7 +149,6 @@ theorem delivery_voteForward_released_of (hv : rho.StructuralValid) {v : V}
 event `i` of `v` at `t` newly inserts into `v`'s pool, `v` honest at `0`, is the envelope `(t, m)`
 of the processed shape. -/
 theorem delivery_pool_insertion_queued (hv : rho.StructuralValid) {v : V}
-    (hv' : v ∉ rho.faultyAt 0)
     {i : Nat} {o : (Model.protoOf (compiled (goldilocks S)) E).Object} {t : Time}
     (he : rho.events[i]? = some (.deliver v o t)) (m : AC.Vote (Fintype.card V))
     (hold : m ∉ (stateAt S rho hn v i).node.ac.pool m.slot)
@@ -159,10 +156,10 @@ theorem delivery_pool_insertion_queued (hv : rho.StructuralValid) {v : V}
     ∃ w, (t, m, w) ∈
       (process (stateAt S rho hn v i) o (Model.digests rho.hash o)).voteForwards := by
   have hnow : (stateAt S rho hn v i).now = t :=
-    (now_eq_lastClock S rho hn hv v i).trans (lastClock_of_deliver S rho hv v he)
+    (now_eq_lastClock S rho hn v i).trans (lastClock_of_deliver S rho hv v he)
   have hnode : (process (stateAt S rho hn v i) o (Model.digests rho.hash o)).node =
       (stateAt S rho hn v (i + 1)).node := by
-    rw [node_of_deliver S rho hn hv v hv' i o t he
+    rw [node_of_deliver S rho hn hv v i o t he
       ((heldRefused_inv S rho hn hv v i).resolve_left (not_lastRestart_deliver S rho hv he))]
     rw [process_eq (stateAt S rho hn v i) o (Model.digests rho.hash o)]
     erw [foldl_processOne_node (sp := S.params (pubOf E) hn)

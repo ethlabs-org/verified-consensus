@@ -202,7 +202,7 @@ private theorem viableHeads_of_anc (X B : AC.Blk sp.n (List (FG.Att sp.n)))
   rw [frame_of_projAC hrun hp hc] at hX hB ⊢
   have hanc := honest_held_anc hrun hnc hp hXB hB.1
   exact ⟨hB.1, hB.2,
-    ServiceKernel.viable_descendant hanc (honest_held_height hrun hnc hp hanc).1 hX.2.2⟩
+    ServiceKernel.viable_descendant hanc (honest_held_height hrun hp hanc).1 hX.2.2⟩
 
 omit hsl hp hP hPs hpj hc hcall hd hti hPQ hsD hDQ hviab hes hnc in
 /-- A block of the voter's frame above `Q` is a viable head there. -/
@@ -261,7 +261,6 @@ theorem suffix_agree_of {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)}
     (hd : (AC.acProposal sp (tr.projAC.state p i) ℓp.frame (tr.time i)).2 = some (d, pay))
     (hti : tr.time i = sp.ts s) (hPQ : P.parent = some d.head.root)
     {D : AC.Blk sp.n (List (FG.Att sp.n))} (hsD : ℓp.frame.Anc d.start D)
-    (hDQ : ℓp.frame.Anc D d.head)
     (hviab : ∀ X, ℓp.frame.Anc D X → ℓp.frame.Anc X d.head → X ∈ ℓp.frame.viableHeads)
     {y : Fin sp.n} (hy : y ∈ H) {j : Nat}
     {ℓy : ACLabel (goldilocksNode sp)} {e : AC.Em sp (List (FG.Att sp.n))}
@@ -282,7 +281,6 @@ theorem suffix_agree_of {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)}
           {B | B ∈ ℓy.frame.viableTree (AC.voterBlockTree sp e.readPoint ℓy.frame s) ∧
             B.parent = some X.root ∧ AC.headEligible sp ℓy.frame (tr.time j)
               (AC.mergedVoteView sp e.readPoint ℓy.frame s) ((s : Int) - 1) B} C := by
-  have _hpath := hDQ
   intro X hDX hXQ hanc
   have run := goldilocks_ac_projection_from hrun hnc
   obtain ⟨hΦy, hΦyU⟩ := AC.frameIn_of_callAt run.localRun hy hcy.1

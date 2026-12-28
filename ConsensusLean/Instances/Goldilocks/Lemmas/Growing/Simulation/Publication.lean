@@ -39,7 +39,6 @@ theorem tick_block_vote_releases_at (hv : rho.StructuralValid)
       obtain ⟨-, -, -, -, hl⟩ := getElem_groupRecs _ _ _ _ _ _ _ m hm
       rw [hl]; exact Or.inl (List.getElem_mem _)
     · exact Or.inr hr
-  have hv' : v ∉ rho.faultyAt 0 := event_honest_zero S rho hv he
   refine ⟨fun B acc hB hpos => ?_, fun ℓ hℓ m hm => ?_⟩
   · obtain ⟨q, hq, hqp, hql, _⟩ := eventCuts_source S rho hn i hr
     have h := NodeAsChainShape.CanonicalTrace.tick_block_released (traceEncoding S hn) rho
@@ -62,7 +61,7 @@ theorem tick_block_vote_releases_at (hv : rho.StructuralValid)
     have hval := emits_val_of_mem_exec _ _ _ _ _ _ hcut m hm
     have hk := exec_emit_selected S rho hn hv hcut m hm
     rw [voteObj_eq_pollObj S rho (show m.msg.val = rho.ownKey v from hval)]
-    exact tick_body_released S rho hn hv hv' he hp
+    exact tick_body_released S rho hn hv he hp
       (List.mem_append_left _ (mem_emitted.mpr ⟨ℓ, hcut, m, hm, rfl⟩))
       (by rw [pollRole_vote]; exact hk)
 

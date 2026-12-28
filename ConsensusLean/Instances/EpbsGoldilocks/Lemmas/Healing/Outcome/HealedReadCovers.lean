@@ -477,7 +477,7 @@ theorem healedReadCovers_of_drained (r : (epbsSystem ep V).Run) (g : Time)
           push_cast
           linarith)
         obtain ⟨l, hl, _, hle, hx⟩ := recentHealedLock_of_pre_cutoff clean drained
-          hek hhonk hkz he hc hreset hU hsel hxq hhigh
+          hek hhonk he hc hreset hU hsel hxq
           hX'p hXr (hFX.mono hsub) hX ⟨seed, hs, hslot.symm ▸ hslt, hslot.symm ▸ hExpiry, hxseed⟩
           (by
             dsimp only

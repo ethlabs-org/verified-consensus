@@ -109,7 +109,7 @@ private theorem vote_extends_fast_lock {CV : Set (AC.Vote sp.n)}
     Healing.Growing.fastLock_writer_at hac.localRun hac.vstart hx hfl v hv
   exact ⟨hvs, ⟨x, k, hk⟩, Hv, hroot, hFD.trans hanc, hacc.imp_right fun ⟨k, hk⟩ => ⟨x, k, hk⟩⟩
 
-include hrun hnc hsvc hcatch hnr hK hgs hx hy hc hs hib hFD hviab hearlier in
+include hrun hnc hsvc hcatch hK hgs hx hy hc hs hib hFD hviab hearlier in
 /-- A next-slot vote extends a slow lock: the voter's live locks of labels up to `s` compare with
 it, since every result in its window is compatible with the origins of the same label. -/
 private theorem vote_extends_slow_lock (hsl : AC.SlowLockAt tr.projAC x c s D)
@@ -138,14 +138,11 @@ private theorem vote_extends_slow_lock (hsl : AC.SlowLockAt tr.projAC x c s D)
       fun n hn hns q R RV hxq hqb hR k O CV hyk hkb hO => ?_
     have hgn : gbar g ≤ sp.ts n := hm.trans ((AC.ts_le_iff sp).mpr (by omega))
     have hwin := hsvc.ac_service_at hrun (lo := g) (hi := b) le_rfl
-    have hreset {z q} (hz : z ∈ H (tr.time q)) (r) (hr : r ≤ q)
-        (hrs : tr.projAC.RestartAt z r) : tr.time r ≤ sp.ts n :=
-      (hnr z r (hrun.antitone (hrun.time_mono hr) hz) (Compose.projAC_restartAt.mp hrs)).trans hgn
     rcases hO with hO | hO
     · exact AC.Growing.result_result_compatible_window_before_at hac hwin ((AC.le_gbar g).trans hgn)
-        hxq hyk hR hO hqb hkb (hreset hxq) (hreset hyk)
+        hxq hyk hR hO hqb hkb
     · exact AC.Growing.result_optimistic_compatible_window_before_at hac hwin
-        ((AC.le_gbar g).trans hgn) hxq hyk hR hO hqb hkb (hreset hxq)
+        ((AC.le_gbar g).trans hgn) hxq hyk hR hO hqb
         (fun v hv => hK.facts.hP.1 _ x hxq q (fun _ hk => hrun.time_mono hk.le) n v hv)
         (hK.facts.hsize n)
   · obtain ⟨hkt, hv⟩ := AC.upTo_voteAt.mp hv
@@ -210,7 +207,7 @@ theorem regular_later_heads_at
         (Compose.Growing.frameIn_at hrun hnc hx hu.1).2, fun y i ℓ e hy hc hs hib hFD hv ih => ?_⟩
       rw [← Compose.Growing.frame_of_projAC_at hrun hy hc.1] at hFD
       have hts := (AC.ts_le_iff sp).mpr (show (s₀ : Int) - sp.k ≤ (s : Int) - sp.k + 1 by omega)
-      exact vote_extends_slow_lock hrun hnc hsvc hcatch hnr hK hgs hx hy hc hs
+      exact vote_extends_slow_lock hrun hnc hsvc hcatch hK hgs hx hy hc hs
         (hib.trans (h6.trans hmb)) hFD hv (fun z k hki hz e he hs => ih z k e hki hz he hs) hsl
         (hu.2.2.1.trans_le (h6.trans hmb)) (hslow.trans hts)
   -- an honest supporter of the result, voting in slot `s` on a block `Q` above `D`
@@ -232,7 +229,7 @@ theorem regular_later_heads_at
       (hlo : sp.ts s ≤ tr.time i) (hhi : tr.time i ≤ sp.ts N + sp.Δ) :=
     hwindow.finalized_below_descendant_at hrun hnc hy hz hz
       hf (hhi.trans hmb) (hqhi.trans hmb) hlo hhi hQ.1 hwit hQ.1 .refl
-  have hbase := Healing.Growing.next_votes_of_windowWitness_at hrun hnc hsvc hawake
+  have hbase := Healing.Growing.next_votes_of_windowWitness_at hrun hnc hsvc
     hcatch hgs (by linarith [hstep s]) hz (by linarith) hc.1 hW
     (hw.mono le_rfl h6) (fun y i hy hlo hhi => hfin y i hy hlo (hhi.trans h6)) hDW htransfer
   exact Shadow.PU.Growing.later_heads_of_windowWitness_at hrun hnc hsvc hawake

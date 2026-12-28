@@ -264,8 +264,6 @@ theorem restored_named_line_at_deadline_cast {r : (epbsSystem ep V).Run} (clean 
     push_cast
     linarith
 
--- `awake` is part of the statement; the proof does not need it.
-set_option linter.unusedVariables false in
 open Classical FGProjection.RunCuts in
 /-- **The frozen witness at a restored cast** (the `timing` input of
 `restored_cast_walk_domain_ready_of`). When `P`'s block `Bx` is not viable, some viable block `W`
@@ -281,7 +279,6 @@ theorem restored_cast_named_line_before_freeze {r : (epbsSystem ep V).Run}
     {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r (r.2.key v.signer) i)
     (hqv : q.emittedHead = some v) (cast : HonestHeadAt r (r.2.key v.signer) i p v)
     (slot : v.slot = s + 1)
-    (awake : r.2.point.AwakeOnClosed (r.2.key v.signer) (4 * r.1.ΔAC * s) (evtTime r i))
     (restore : b₁ ≤ 4 * r.1.ΔAC * s + r.1.ΔAC) {P : Node} (fast : OutageLiveFastCompatible r P i)
     (floor : RunExtends r ⟨(fgBeforeCall r (r.2.key v.signer) i p).F.root, .pending⟩ P)
     {A : State (Fintype.card V)}

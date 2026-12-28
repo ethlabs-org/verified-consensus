@@ -40,7 +40,7 @@ variable {sp : AC.ACParams} {FGP : Type} {U : Set (AC.Blk sp.n FGP)}
 
 /-- A conflicting candidate above a prefix can only be vetoed by a compatible lock
 that covers that prefix. -/
-theorem cover_of_veto {U : Set (AC.Blk sp.n FGP)} (_hU : Coherent U)
+theorem cover_of_veto {U : Set (AC.Blk sp.n FGP)}
     {B C L : AC.Blk sp.n FGP} (hBC : Anc U B C) (hLB : Compatible U L B)
     (hLC : ¬ Compatible U C L) : Anc U B L := by
   rcases hLB with hLB | hBL

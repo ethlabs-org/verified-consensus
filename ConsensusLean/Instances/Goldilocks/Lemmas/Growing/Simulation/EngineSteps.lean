@@ -7,9 +7,8 @@ public section
 
 /-! # Event-local engine transitions under growing faults
 
-The delivery, restart and non-public tick transitions use no constant-fault law. Their
-static implementations accept honesty at zero; an actual honest engine event supplies it
-by monotonicity, without requiring the node to stay honest after the event.
+The delivery, restart and non-public tick transitions use no constant-fault law. The node of an
+actual engine event was honest at time zero, by monotonicity, even if it is faulty later.
 -/
 
 namespace Consensus.Goldilocks.Simulation

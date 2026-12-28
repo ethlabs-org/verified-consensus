@@ -122,9 +122,9 @@ private theorem proposal_extends_of_optimistic_at {K : AC.CommitteeDict sp.n}
     have hst : (tr.projAC.upTo (tr.time i)).state y i = tr.projAC.state y i :=
       Trace.upTo_state tr.projAC y fun _ hk => hrun.time_mono hk.le
     have hslot := Compose.proposal_locks_slot_of (hrun.upTo ht0) (hnc.upTo _) hy (s := s + 1)
-      (i := i) (K := K) (ℓp := ell) (d := d) (pay := pay)
-    rw [RunTrace.upTo_projAC, hst] at hslot
-    have hls := hslot ((Trace.upTo_callAt tr.projAC).mpr ⟨le_rfl, hc⟩) hcall hd hti
+      (i := i) (K := K) (ℓp := ell)
+    rw [RunTrace.upTo_projAC] at hslot
+    have hls := hslot ((Trace.upTo_callAt tr.projAC).mpr ⟨le_rfl, hc⟩) hcall hti
       (AC.CommitteePAt.upTo hrun.time_mono hrun.antitone hK.facts.hP _)
       (hK.cs2 (s + 1) (by linarith) (hti ▸ hib) _ ht0 hib) l (by
         rwa [RunTrace.upTo_state_of_le hrun.time_mono le_rfl,
@@ -196,7 +196,7 @@ theorem _root_.Consensus.Goldilocks.Shadow.PU.Growing.optimistic_later_heads_at
     hframe.finalized_below_descendant_at hrun hnc hy hw hw hf (hhi.trans hmb) (hahi.trans hmb)
       hlo hhi hQ hwit hQ .refl
   -- the votes of slot `s + 1` extend `D` by the optimistic transfer
-  have hbase := next_votes_of_windowWitness_at hrun hnc hsvc hawake hcatch hm (by linarith)
+  have hbase := next_votes_of_windowWitness_at hrun hnc hsvc hcatch hm (by linarith)
     hw hat hcw hQw hW hfin hXQ fun y i ell e hy hc hs hhi hFX hviab ih => by
       have ht0 := hrun.time_nonneg i
       have hib := hhi.trans hmb

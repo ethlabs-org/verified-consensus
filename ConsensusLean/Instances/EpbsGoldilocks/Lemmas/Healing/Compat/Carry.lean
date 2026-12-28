@@ -213,8 +213,7 @@ FULL ancestor of `b` was sampled before the deadline, so the readiness retreat s
 above `b`. -/
 theorem tryHead_target_of_walk (hTree : Φ.tree.Finite)
     (hRoot : Set.InjOn (fun B : Beacon sp.n => B.root) Φ.tree) (hF : Φ.F ∈ Φ.tree)
-    {b : Beacon sp.n} (_hb : b ∈ Φ.tree)
-    (hFb : Extends Φ ⟨Φ.F.root, .pending⟩ ⟨b.root, .pending⟩)
+    {b : Beacon sp.n} (hFb : Extends Φ ⟨Φ.F.root, .pending⟩ ⟨b.root, .pending⟩)
     (hH : Extends Φ ⟨b.root, .pending⟩ (walk sp A Φ t false).2.1)
     (hReady : ∀ C ∈ Φ.tree, Extends Φ ⟨C.root, .full⟩ ⟨b.root, .pending⟩ →
       ReadyPayload C A.holds (fun p => ∃ u < sp.ts (sp.slot t) + sp.Δ,
@@ -292,7 +291,7 @@ theorem tryHead_carry_of_anchor (hTree : Φ.tree.Finite)
       exact headWalk_extends _ _ _ _ _ _ _ _ hB
     · rw [← ha] at h
       exact headWalk_cover hTree hRoot hb hbs S hS hCount hDom hB h
-  exact tryHead_target_of_walk hTree hRoot hF hb hFb hH hReady self
+  exact tryHead_target_of_walk hTree hRoot hF hFb hH hReady self
 
 /-- **The carry at the cast (state level).** In the voter's frame at a cast of slot `sp.slot t`,
 let `b` be an older beacon on the finalized line, and let `S` be a cover of `b` in the voter's

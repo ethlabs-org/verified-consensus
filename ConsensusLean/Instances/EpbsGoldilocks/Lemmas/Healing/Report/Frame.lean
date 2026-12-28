@@ -790,7 +790,7 @@ theorem final_anchor_report_of_drained {g a z : Time} (hh : RunHealthy r g)
       (call_σ hh.clean (isCall_of_log_index hq).1 hi hu hy hB hBp ▸ hseed)
     exact ⟨⟨hBp, hFp⟩, hFB, W, ⟨hW.1, hW.2.1⟩, hW, hBW⟩
   obtain ⟨e₀', h₀', hlock, -, hj, hchain⟩ := CallLog.regular_close_at_attest_index hh hg₀
-    (htime ▸ (evtTime_bounds hv hi).2) (htime ▸ hy) htick he hc ht
+    htick he hc ht
   obtain rfl : e₀' = e₀ := Option.some.inj (h₀'.symm.trans h₀)
   have hslot : (Family.params (Reads.atCut r y i)).slot (evtTime r i) = B.slot + 1 := by
     rw [htime]

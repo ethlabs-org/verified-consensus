@@ -70,8 +70,7 @@ theorem candidate_after_fast_update {A : AC.ACState sp.n} {Phi : AC.Frm sp.n FGP
     (hconf : AC.getConfirmation sp A Phi u = some P)
     (hnv : ¬ AC.conflictsWithLock sp A.locks Phi t P)
     (hfast : AC.fastSelect sp A Phi u P = some P)
-    (_hlive : sp.slot t ≤ u + sp.k) (hage : sp.slot t ≤ u + 2)
-    (hcap : ∀ l ∈ A.locks, l.expiry ≤ l.slot + sp.k) :
+    (hage : sp.slot t ≤ u + 2) (hcap : ∀ l ∈ A.locks, l.expiry ≤ l.slot + sp.k) :
     P ∈ AC.toFGCandidates sp (AC.updateConfirmation sp A Phi t u) Phi t := by
   have hself : Phi.viableAncestor P = P := AC.viableAncestor_self hPhi hPv.1 (Or.inl hPv)
   have hD := deepest_of_subset (S := {B | B ∈ {B | B ∈ AC.confirmationPath sp Phi P ∧
@@ -101,11 +100,11 @@ theorem candidate_at_adjacent_call
     (hfast : AC.fastSelect sp (tr.projAC.state y j) ell.frame u P = some P)
     (hpost : tr.projAC.post j =
       AC.updateConfirmation sp (tr.projAC.state y j) ell.frame (tr.time j) u)
-    (hlive : sp.slot (tr.time j) ≤ u + sp.k) (hage : sp.slot (tr.time j) ≤ u + 2)
+    (hage : sp.slot (tr.time j) ≤ u + 2)
     (hcap : ∀ l ∈ (tr.projAC.state y j).locks, l.expiry ≤ l.slot + sp.k) :
     P ∈ AC.toFGCandidates sp (tr.projAC.state y (j + 1)) ell'.frame (tr.time (j + 1)) := by
   rw [tr.projAC.state_succ_of_call hc, hpost, hframe, htime]
-  exact candidate_after_fast_update hPhi hPv hconf hnv hfast hlive hage hcap
+  exact candidate_after_fast_update hPhi hPv hconf hnv hfast hage hcap
 
 end UpTo
 

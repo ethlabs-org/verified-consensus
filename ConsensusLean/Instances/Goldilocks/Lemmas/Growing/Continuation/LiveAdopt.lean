@@ -97,8 +97,7 @@ theorem seeded_votes_succ_extend
       (rO := r + sp.k - 1) hrs' (by linarith [hS.gbar_le hrs']) hx hc hes hjb
       (fun l hl _ => handover_live_lock_label_at hS.seed.toHandoverCore hx hc (by omega) l hl) hBc
       (fun hw => seeded_vote_frame_of hS.run hS.noColl hS.seed.toHandoverCore hS.horizon hS.service
-        hS.faulty hS.agree hs (healedOriginsBelow_iff.2 fun C j C' j' _ _ =>
-          hS.inv.origins_compatible C j C' j') hx hc hes hjb hBc hw hS.facts hS.committee)
+        hS.faulty hS.agree hs hx hc hes hjb hBc hw hS.facts hS.committee)
       (fun x k e' hv hs => ⟨P, hPU, (hall x k e' hv hs).symm, .refl⟩)
       (fun z j' hj' hz e' hv' hs' => ih j' hj' z e' (hVoteAt_iff.2 ⟨hz, hv'⟩) hs'
         ((hS.run.time_mono hj'.le).trans hjb))

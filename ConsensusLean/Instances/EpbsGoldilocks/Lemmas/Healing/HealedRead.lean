@@ -88,7 +88,7 @@ theorem healthyReadPoint_healed
   have pre := preBaseTipCovered_of_drained hclean hD hBH batch (readyAtOpening_of_drained hD)
   have hRead := covers r g rh a i B z hclean hB hD margin deadline
   have hOpen := healedOpeningCovers_of_drained hclean hB margin deadline hD unanimous
-  exact healed_read_of_healedQ hclean hB margin deadline hD pre
+  exact healed_read_of_healedQ hclean hB deadline hD pre
     ⟨healedReadCovers_iff.mp hRead, healedOpeningCovers_iff.mp hOpen⟩
     fun y t hdt htz hy _ => healed_opening_read_heads hclean hB margin deadline hD unanimous
       (healedOpeningCovers_iff.mp hOpen) y t (htime ▸ hdt) htz hy

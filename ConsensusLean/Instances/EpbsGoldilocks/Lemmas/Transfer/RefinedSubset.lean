@@ -1084,7 +1084,7 @@ theorem deadline_walk_of_proposer_replay_of_subset {V : Type} [Fintype V] [Decid
     have hs := status_pending_of_extends hΦ.1 hΦ hX h'
     rwa [show aq = ⟨q.frame.F.root, .pending⟩ from (Node.mk.injEq ..).mpr ⟨hXr.symm, hs⟩]
       at hAnchorReach
-  refine ⟨hWalk, tryHead_target_of_ready_walk hΦ.1 hMem hTime.symm hWalk ?_ he hem⟩
+  refine ⟨hWalk, tryHead_target_of_ready_walk hWalk ?_ he hem⟩
   intro B hB hp
   have hd : q.time = sp.ts (sp.slot q.time) + sp.Δ := by rw [hTime]; exact ht
   exact hd ▸ hReady B hB hp

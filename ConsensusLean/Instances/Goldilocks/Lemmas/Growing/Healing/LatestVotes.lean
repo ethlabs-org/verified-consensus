@@ -34,7 +34,7 @@ theorem ResetPremisesUpTo.latest_votes_of_recent_result_at {b t : Time}
     (hx : x ∈ H (tr.time r))
     {B C : AC.Blk sp.n (List (FG.Att sp.n))} {CV : Set (Vote sp.n)}
     (hres : AC.ResultAt tr.projAC x r s C CV) (hBC : Anc (tr.HonestBlocksAt H) B C)
-    (hrb : tr.time r ≤ b) (hts : cutZ sp.toParams g ≤ sp.ts s)
+    (hts : cutZ sp.toParams g ≤ sp.ts s)
     (hdomain : ∀ y i ell e, y ∈ H (tr.time i) → AC.CastAt tr.projAC y i ell e →
       tr.time i ≤ b → s < e.msg.slot →
       (∀ z q e', q < i → Compose.Growing.HVoteAt tr H z q e' →
@@ -50,7 +50,7 @@ theorem ResetPremisesUpTo.latest_votes_of_recent_result_at {b t : Time}
       e.msg.slot = L → AC.VoteExtends (tr.HonestBlocksAt H) e.msg B := by
   intro z q e hv hqt he
   obtain ⟨hz, ell, hcast⟩ := Compose.Growing.hVoteAt_iff.mp hv
-  exact KernelProof.late_result_prefix_votes_before_at hp hx hres hBC hrb hts hdomain hstored q
+  exact KernelProof.late_result_prefix_votes_before_at hp hx hres hBC hts hdomain hstored q
     (hqt.trans htb) z hz ell e hcast (he ▸ hsL)
 
 /-- S2 supplies the latest votes for a prefix of a healed member without fast-source

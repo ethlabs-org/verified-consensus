@@ -458,7 +458,7 @@ theorem highLocks_rootsComparable (hv : (epbsSystem ep V).Valid r) [Nonempty V]
   · exact carry hl' hn' hnz' hR' hR ha hjz (has ▸ hlt) hext
   · have hnet := hD.reset.net
     exact jointLocks_sameSlot_roots hv hnc (regularRelayed_of_netService hv hnet)
-      (optimisticRelayed_of_netService hv hnet) hF (honestEmitsOnce_of_run hv) hgσ
+      (optimisticRelayed_of_netService hv hnet) hF hgσ
       l' n' l n (highLock_iff.mp hl').1 (highLock_iff.mp hl).1 heq (heq ▸ hsz)
   · rw [rootsComparable_iff]
     intro X hX hXr Y hY hYr

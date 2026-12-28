@@ -67,7 +67,7 @@ private theorem ownQueued_poll (st : State (S.params (pubOf E) hn) S.vote) u :
   cases hq
 
 private theorem tick_prefix_forward_poll (hv : rho.ExecutionValid)
-    {v : V} (hv' : v ∉ rho.faultyAt 0) {i p : Nat} {t : Time}
+    {v : V} {i p : Nat} {t : Time}
     (he : rho.events[i]? = some (.tick v t)) (hw : E.awake v t = true)
     (hp : p ≤ ((Model.protoOf (compiled (goldilocks S)) E).duties t).length) :
     let nd := (rho.runDuties v
@@ -90,7 +90,7 @@ private theorem tick_prefix_forward_poll (hv : rho.ExecutionValid)
     cases hr
   intro q hq
   refine ⟨(hown q hq).1, ?_⟩
-  refine dutyStep_poll_voteForward_of_available S rho hn hv hv' (.tick he hw hp) t.toNat hlen
+  refine dutyStep_poll_voteForward_of_available S rho hn hv (.tick he hw hp) t.toNat hlen
     (fun q hq => ?_) q hq
   obtain ⟨hz, hb⟩ := hown q hq
   exact ⟨hz, Or.inr hb⟩
@@ -118,13 +118,12 @@ private theorem tick_forward_released (hv : rho.ExecutionValid)
     rw [hd, List.take_left]
   have hlen : pre.length ≤ ((Model.protoOf (compiled (goldilocks S)) E).duties t).length := by
     rw [hd, List.length_append]; omega
-  have h := tick_prefix_forward_poll S rho hn hv (event_honest_zero S rho hv he) he hw hlen
+  have h := tick_prefix_forward_poll S rho hn hv he hw hlen
   rw [htake] at h
   have hbound : (shapeOf S hn nd).outbox.length ≤ 1 := by
     dsimp only [nd, pre]
     erw [runDuties_fst_append]
-    have h := beforeTrailing_outbox S rho hn v (rho.stateBefore i v) t ht
-      (by
+    have h := beforeTrailing_outbox S rho hn v (rho.stateBefore i v) t (by
         have h := outbox_empty S rho hn hv v i
         rw [stateAt_eq] at h
         exact (congrArg List.length h).trans_le (Nat.zero_le 1)) (poll_selected S rho hv v)
@@ -161,12 +160,11 @@ theorem delivery_pool_insertion_released_at (hv : rho.ExecutionValid) {v : V}
     (hnew : m ∈ (stateAt S rho hn v (i + 1)).node.ac.pool m.slot) :
     Model.Obj.mk (.signed (rho.ownKey v) .poll)
         (.data (.voteForward t (encodeVote m))) [voteObj m] ∈ rho.releasesAt i := by
-  have hv' := event_honest_zero S rho hv he
-  obtain ⟨w, hw⟩ := delivery_pool_insertion_queued S rho hn hv hv' he m hold hnew
+  obtain ⟨w, hw⟩ := delivery_pool_insertion_queued S rho hn hv he m hold hnew
   have hheld := delivery_voteForward_canonical_held S rho hn hv he
   obtain ⟨hz, -⟩ := hheld _ hw
   dsimp only at hz
   subst hz
-  exact delivery_voteForward_released_of S rho hn hv hv' he hheld (t, m, _) hw
+  exact delivery_voteForward_released_of S rho hn hv he hheld (t, m, _) hw
 
 end Consensus.Goldilocks.Simulation

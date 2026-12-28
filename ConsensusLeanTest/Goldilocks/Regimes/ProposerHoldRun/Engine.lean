@@ -287,8 +287,8 @@ theorem key1_vote_slot {i : Nat} {e : Ev S} (he : (rho S).events[i]? = some e) (
   obtain ⟨k, -, ℓ, hc, em, hem, rfl⟩ :=
     Simulation.released_vote_cut_of { S with vote := stock } (rho12 S) one_le_card
       rho12_valid hs (fun _ => hv')
-      (Simulation.preNode_releasable _ (rho12 S) one_le_card hconst
-        (rho12_valid (S := S)).toStructuralValid hv') hv
+      (Simulation.preNode_releasable _ (rho12 S) one_le_card
+        (rho12_valid (S := S)).toStructuralValid) hv
   have hrun := Simulation.Test.goldilocksRun_of_at S (rho12 S) one_le_card hconst rho12_valid
   have hnc : Compose.NoCollRun (Simulation.digestOf { S with vote := stock } (rho12 S))
       (Simulation.simTrace { S with vote := stock } (rho12 S) one_le_card) := by

@@ -29,6 +29,6 @@ theorem block_payload_source_at (hv : rho.ExecutionValid) {k : Nat} {y}
       ∃ i v t, cutMap S rho hn i ≤ k ∧ rho.events[i]? = some (.tick v t) ∧
         ∃ a ∈ (stateAt S rho hn v i).held, o = heldObj S rho v a := by
   rw [simTraceAt_eq] at hc hu
-  exact block_payload_source_of S rho hn hv (preNode_releasable_at S rho hn hv) hc ho hu hsign
+  exact block_payload_source_of S rho hn hv hc ho hu hsign
 
 end Consensus.Goldilocks.Simulation

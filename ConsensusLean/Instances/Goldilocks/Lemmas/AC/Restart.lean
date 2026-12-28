@@ -14,8 +14,8 @@ variable (sp : ACParams)
 
 /-- **A0.7, restart.** -/
 theorem restart_state : RestartState sp := by
-  intro FGP self A Φ t hΦ ht
-  rw [acRestart_eq_stamp sp self A Φ t hΦ ht, restartStamp_eq]
+  intro FGP self A Φ t _ ht
+  rw [acRestart_eq_stamp sp self A Φ t, restartStamp_eq]
   refine ⟨rfl, rfl, rfl, rfl, rfl, rfl,
     not_joined_of_restartTime sp ht rfl, fun _ => rfl, fun _ => Or.inl rfl, ?_⟩
   intro q

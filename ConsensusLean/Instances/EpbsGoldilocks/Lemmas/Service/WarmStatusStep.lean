@@ -72,7 +72,7 @@ theorem statusCarryStepIH_of_writtenAny_warm {g : Time} {s₀ N M : Nat} {top : 
           2 * S.card) ∨ RunExtends r L.target ⟨q.frame.F.root, .pending⟩ := by
     by_cases h1 : c.slot = L.slot + 1
     · exact statusFirstCover_iff.mp
-        (statusFirstCover_writtenAny hv hnc hnet hb hh.healthy hσ1 hgσ) L n hL hst c j hc hjz
+        (statusFirstCover_writtenAny hv hnc hnet hb hh.healthy hgσ) L n hL hst c j hc hjz
         h1 hab
     · have hgL : g ≤ 4 * r.1.ΔAC * L.slot :=
         hgσ.trans (mul_le_mul_of_nonneg_left (by exact_mod_cast (show s₀ - 1 ≤ L.slot by

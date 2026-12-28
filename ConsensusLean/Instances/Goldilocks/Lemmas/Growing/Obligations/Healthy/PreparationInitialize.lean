@@ -14,14 +14,12 @@ open AsChainShape Simulation Blocks Shape
 
 variable (S : Setup) (A : HealthyAssumptions S) (V : Type) [Fintype V] [DecidableEq V]
 
-set_option linter.unusedVariables false in
 /-- An actual reset seed, a base slot and a repairing opening before the heal deadline, with `8Δ`
 of the heal margin to spare after the reserve: the query is at most `ready + (R + 8k + 20)Δ` and the
 heal point at least `ready + (R + 8k + 4X + 34)Δ + 2`. -/
 theorem healthy_preparation_initialize_late_at
     (Q : HealthyPreparationQueryAt S A V)
-    (h0 : 0 ≤ Q.heal) (hb : Q.heal ≤ Q.bound)
-    (hp : (Sys (goldilocks S) V).prog
+    (hb : Q.heal ≤ Q.bound) (hp : (Sys (goldilocks S) V).prog
       (shapeProgress (goldilocks S) V)
       (K S A) Q.cap Q.index Q.ready Q.heal Q.run)
     {sign : Fin Q.params.n → Time → Bool}
@@ -66,8 +64,7 @@ theorem healthy_preparation_initialize_late_at
 (`healthy_preparation_initialize_late_at`). -/
 theorem healthy_preparation_initialize_at
     (Q : HealthyPreparationQueryAt S A V)
-    (h0 : 0 ≤ Q.heal) (hb : Q.heal ≤ Q.bound)
-    (hp : (Sys (goldilocks S) V).prog
+    (hb : Q.heal ≤ Q.bound) (hp : (Sys (goldilocks S) V).prog
       (shapeProgress (goldilocks S) V)
       (K S A) Q.cap Q.index Q.ready Q.heal Q.run)
     {sign : Fin Q.params.n → Time → Bool}
@@ -82,7 +79,7 @@ theorem healthy_preparation_initialize_at
     ∃ W : HealthyBaseTimingAt S A V Q,
         Nonempty (HealthyPreparationScheduleAt
         S A V Q W) :=
-  let ⟨W, D, _⟩ := healthy_preparation_initialize_late_at S A V Q h0 hb hp hcal hgap hδG hGs
+  let ⟨W, D, _⟩ := healthy_preparation_initialize_late_at S A V Q hb hp hcal hgap hδG hGs
     hGsT hcover
   ⟨W, ⟨D⟩⟩
 

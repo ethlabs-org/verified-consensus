@@ -87,7 +87,7 @@ theorem tick_block_released [DecidableEq V] (e : Encoding F E p hN hn A)
   let y := rho.ownKey v
   let x := encodeTxs (Model.mempool rho.inbox v t)
   let st := e.adapter.node (stateAt e rho v j)
-  have hpref := tick_prefix L rho hv he
+  have hpref := tick_prefix L rho hv j v t
   rw [ite_eq_left hp] at hpref
   have hpre : e.adapter.node (envelope e pre) = (acCall y st t .tick).1 := hpref.1
   change Cut.fg (.block b acc) ∈ (onTick pr dg y st t x (e.adapter.sign y t)).2 at hcut

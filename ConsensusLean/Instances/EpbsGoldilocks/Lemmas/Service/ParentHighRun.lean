@@ -296,7 +296,7 @@ at a cut by `z`. The named inputs are the proposal on the next casters' lines (`
 on the close readers' lines (`CloseLine`), and a reader ready at the close. The close installs the
 lock (`final_anchor_regular_lock_of_emitted`, with the reader's locks comparable by
 `closeStoredLocks_of_lines`), read at the close's end cut (`regularCall_at_endCut`). -/
-theorem closeLock_of_drained [Nonempty V] (hv : (epbsSystem ep V).Valid r)
+theorem closeLock_of_drained (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u : Nat}
     (hD : DrainedFrom r g rh aR u z) {i : Nat} {C : Beacon (Fintype.card V)}
     (hC : HonestProposal r i C) (hu : u ≤ C.slot) (heads : HeadsTargetProposal r C)

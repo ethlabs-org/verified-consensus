@@ -224,7 +224,6 @@ theorem optimistic_regular_comparable (hv : (epbsSystem ep V).Valid r)
 seat honest at the horizon, whose single ballot is above both selections. -/
 theorem optimistic_optimistic_comparable (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {σ : Nat} (hF : CommitteeHonestHalf r σ)
-    (_hE : HonestEmitsOnce r)
     {l₁ l₂ : Lock} {n₁ n₂ : Nat} {v₁ v₂ : V} {j₁ j₂ : Nat} {q₁ q₂ : Tally (Fintype.card V)}
     {x₁ x₂ : Node} (h₁ : WrittenBy r l₁ n₁ v₁ j₁ q₁ x₁) (h₂ : WrittenBy r l₂ n₂ v₂ j₂ q₂ x₂)
     (hk₁ : q₁.kind = .optimistic) (hk₂ : q₂.kind = .optimistic) (hs : l₁.slot = l₂.slot)
@@ -274,8 +273,7 @@ locks, which are joint locks. The floor `σ` starts after the GST. The locks may
 regular reads made, after `z`. -/
 theorem sourceLocks_sameSlot (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g z : Time} {σ : Nat} (hR : RegularRelayed r g z)
-    (hO : OptimisticRelayed r g z) (hF : CommitteeHonestHalf r σ) (_hE : HonestEmitsOnce r)
-    (hg : g ≤ 4 * r.1.ΔAC * σ) :
+    (hO : OptimisticRelayed r g z) (hF : CommitteeHonestHalf r σ) (hg : g ≤ 4 * r.1.ΔAC * σ) :
     ∀ l₁ n₁ l₂ n₂, SourceLock r σ l₁ n₁ → SourceLock r σ l₂ n₂ → l₁.slot = l₂.slot →
       4 * r.1.ΔAC * l₁.slot + 3 * r.1.ΔAC ≤ z → NodesComparable r l₁.target l₂.target := by
   intro l₁ n₁ l₂ n₂ h₁ h₂ hs hsz
@@ -293,25 +291,23 @@ theorem sourceLocks_sameSlot (hv : (epbsSystem ep V).Valid r)
 /-- **Joint locks of one slot are comparable** (`sourceLocks_sameSlot` on joint locks). -/
 theorem jointLocks_sameSlot (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g z : Time} {σ : Nat} (hR : RegularRelayed r g z)
-    (hO : OptimisticRelayed r g z) (hF : CommitteeHonestHalf r σ) (hE : HonestEmitsOnce r)
-    (hg : g ≤ 4 * r.1.ΔAC * σ) :
+    (hO : OptimisticRelayed r g z) (hF : CommitteeHonestHalf r σ) (hg : g ≤ 4 * r.1.ΔAC * σ) :
     ∀ l₁ n₁ l₂ n₂, JointLock r σ l₁ n₁ → JointLock r σ l₂ n₂ → l₁.slot = l₂.slot →
       4 * r.1.ΔAC * l₁.slot + 3 * r.1.ΔAC ≤ z → NodesComparable r l₁.target l₂.target :=
-  fun l₁ n₁ l₂ n₂ h₁ h₂ => sourceLocks_sameSlot hv hnc hR hO hF hE hg l₁ n₁ l₂ n₂ (Or.inl h₁)
+  fun l₁ n₁ l₂ n₂ h₁ h₂ => sourceLocks_sameSlot hv hnc hR hO hF hg l₁ n₁ l₂ n₂ (Or.inl h₁)
     (Or.inl h₂)
 
 /-- **The same at the beacon level** (Joint's same-slot input, with the deadline premise). -/
 theorem jointLocks_sameSlot_roots (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g z : Time} {σ : Nat} (hR : RegularRelayed r g z)
-    (hO : OptimisticRelayed r g z) (hF : CommitteeHonestHalf r σ) (hE : HonestEmitsOnce r)
-    (hg : g ≤ 4 * r.1.ΔAC * σ) :
+    (hO : OptimisticRelayed r g z) (hF : CommitteeHonestHalf r σ) (hg : g ≤ 4 * r.1.ΔAC * σ) :
     ∀ l₁ n₁ l₂ n₂, JointLock r σ l₁ n₁ → JointLock r σ l₂ n₂ → l₁.slot = l₂.slot →
       4 * r.1.ΔAC * l₁.slot + 3 * r.1.ΔAC ≤ z →
       RootsComparable r l₁.target.root l₂.target.root := by
   intro l₁ n₁ l₂ n₂ h₁ h₂ hs hsz
   have hC := refinedCountedBefore_iff.mp (refinedCountedBefore_of_run hv hF)
   exact rootsComparable_of_nodesComparable hv hnc (hC l₁ n₁ h₁).1 (hC l₂ n₂ h₂).1
-    (jointLocks_sameSlot hv hnc hR hO hF hE hg l₁ n₁ l₂ n₂ h₁ h₂ hs hsz)
+    (jointLocks_sameSlot hv hnc hR hO hF hg l₁ n₁ l₂ n₂ h₁ h₂ hs hsz)
 
 end Consensus.EpbsGoldilocks
 

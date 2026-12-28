@@ -54,7 +54,7 @@ theorem writtenAnyHeld_carry_warm {g : Time} {s₀ N M : Nat} {top : Prop}
       hh.healthy.certsAgree hnet hb hh.healthy hσ1 hgσ le_rfl le_rfl hQ)
     (confWalkDomainPending_of_writtenAny_warm hh hnet hb hW hσ1 hgσ le_rfl le_rfl hQ) hAnc
     (statusCarryStepIH_of_writtenAny_warm hh hnet hb hW hg' hQ
-      (statusAnchorInputIH_writtenAnyHeld hh hnet hb hW hg)) l n hl a j ha hjz hs
+      (statusAnchorInputIH_writtenAnyHeld hh hnet hb hg)) l n hl a j ha hjz hs
 
 /-- Fast lock carry from an honest logged pre-state in a served warm window, without a seed. -/
 theorem windowFastCarry_of_window_warm {g b : Time} {s₀ N M : Nat} {top : Prop}

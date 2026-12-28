@@ -547,7 +547,6 @@ private theorem member_label_le (hrun : Growing.GoldilocksRun proposer dg H tr i
       (hK.hsize (s + 1) ▸ hKB.two_in_slot (by omega) h1 (by linarith) (hci.trans hib))
   · linarith [ts_le_ts (sp := sp) (show s + 1 + 1 ≤ l from hl)]
 
-set_option linter.unusedVariables false in
 /-- At a vote past the split, the healed target is below `F` or has a viable frozen witness. -/
 theorem seeded_vote_frame_of
     (hrun : Growing.GoldilocksRun proposer dg H tr ini)
@@ -556,8 +555,7 @@ theorem seeded_vote_frame_of
       (hTb : T ≤ b)
     (hsvc : Healing.Growing.ACResetService tr H g) (hfail : FaultyFail tr H b)
     (hagree : CertsAgree tr H b) {s : Nat} (hs : σ + 1 ≤ s)
-    (hP : HealedOriginsBelow tr H g r (r + sp.k - 1) (s + 1) b) {y : Fin sp.n} {i : Nat}
-    {ℓ : ACLabel (goldilocksNode sp)} {e : AC.Em sp (List (FG.Att sp.n))}
+    {y : Fin sp.n} {i : Nat} {ℓ : ACLabel (goldilocksNode sp)} {e : AC.Em sp (List (FG.Att sp.n))}
     (hy : y ∈ H (tr.time i)) (hc : AC.CastAt tr.projAC y i ℓ e) (hes : e.msg.slot = s + 1)
     (hib : tr.time i ≤ b) {B : AC.Blk sp.n (List (FG.Att sp.n))}
     (hBc : ∀ C l, HealedOrigin tr H g r (r + sp.k - 1) C l b → l ≤ s →

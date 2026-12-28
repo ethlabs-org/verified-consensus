@@ -48,12 +48,11 @@ variable {sp : ACParams}
   {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)} {H : Set (Fin sp.n)}
   {tr : GoldilocksTrace sp} {ΔF : Time} {proposer : Nat → Fin sp.n}
 
-set_option linter.unusedVariables false in -- Anchor membership does not need the frame premise.
 /-- Post-GST head support for the actual record. Only the current view's votes and
 participation are needed; historical record recency and anchor compatibility are supplied
 separately. The live-lock arm requires no majority or service before GST. -/
 theorem anchor_compatible_of_live_candidates
-    {A : AC.ACState sp.n} {Φ : AC.Frm sp.n (List (FG.Att sp.n))} (hΦ : FrameOK Φ)
+    {A : AC.ACState sp.n} {Φ : AC.Frm sp.n (List (FG.Att sp.n))}
     {t : Time} {R : AC.Blk sp.n (List (FG.Att sp.n))}
     (hcomp : ∀ X ∈ AC.liveLockBlocks sp A.locks Φ t ∪ {Φ.F}, Compatible Φ.tree X R) :
     Compatible Φ.tree (AC.getAnchor sp A Φ t) R :=

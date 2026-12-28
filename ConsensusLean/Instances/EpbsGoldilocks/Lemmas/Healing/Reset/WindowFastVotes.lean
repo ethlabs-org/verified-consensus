@@ -84,22 +84,6 @@ theorem honest_genesis_parentless {C : Beacon (Fintype.card V)}
   have hCg := hacc.2.1.1 hCi hacc.2.2.1 (show C.root = _ from hCr)
   rw [hCg]; rfl
 
-/-- A node run-above a non-genesis node is off genesis. -/
-private theorem root_ne_genesis_of_runExtends (hv : (epbsSystem ep V).Valid r)
-    (hnc : ¬ (epbsSystem ep V).Excuse r) {y x : Node} (h : RunExtends r y x)
-    {P : Beacon (Fintype.card V)} (hP : P ∈ HonestBlocks r) (hPr : P.root = y.root)
-    (hg : y.root ≠ ep.genesisRoot) : x.root ≠ ep.genesisRoot := by
-  intro hx
-  obtain ⟨C, hC, hCr, hPC⟩ := anc_of_runExtends hv hnc hP hPr h
-  have hpar := honest_genesis_parentless hC (hCr.trans hx)
-  obtain rfl : P = C := by
-    rcases Relation.ReflTransGen.cases_tail hPC with h | ⟨D, -, hDC⟩
-    · exact h.symm ▸ rfl
-    · obtain ⟨-, -, hp⟩ := hDC
-      rw [hpar] at hp
-      cases hp
-  exact hg (hPr.symm.trans (hCr.trans hx))
-
 /-- **A written lock's counted ballot, fast or slow**: a horizon-honest ballot of its slot,
 emitted before the holding cut, run-above its target. Fast locks: `fastWriter_countedBallot`;
 slow locks have a regular writer, and its majority meets an honest relayed supporter
@@ -161,7 +145,7 @@ theorem writtenAny_sameSlot_nodes (hv : (epbsSystem ep V).Valid r)
       (optimistic_regular_comparable hv hnc hO hw₂ hw₁ hk₂ hk₁ hs.symm (hs ▸ hgl)
         (hs ▸ hsz))).symm
   · exact optimistic_regular_comparable hv hnc hO hw₁ hw₂ hk₁ hk₂ hs hgl hsz
-  · exact optimistic_optimistic_comparable hv hnc hCH (honestEmitsOnce_of_run hv) hw₁ hw₂
+  · exact optimistic_optimistic_comparable hv hnc hCH hw₁ hw₂
       hk₁ hk₂ hs hσ₁ (by linarith only [hsz, hzH, r.1.ΔAC_pos])
 
 /-- **Written locks of any kind of one slot are comparable** (`writtenAny_sameSlot_nodes` with
@@ -195,7 +179,7 @@ theorem majorityCastCover_of_writtenAny (hv : (epbsSystem ep V).Valid r)
     {Q : Lock → Nat → Prop} (hQ : ∀ l n, Q l n → WrittenAny r σ z l n) :
     MajorityCastCover r z Q := by
   refine majorityCastCover_iff.mpr ?_
-  intro l n hl hg0 P hP hPr a j ha hjz hlt _ hprior hRH hRR q hq hqa hqh A hA b hb hbr sp M
+  intro l n hl _ P hP hPr a j ha hjz hlt _ hprior hRH hRR q hq hqa hqh A hA b hb hbr sp M
   obtain ⟨⟨v₀, j', q', x, hW, hko, hFW⟩, hσl, hn, hnz⟩ := hQ l n hl
   have hgl : g ≤ 4 * r.1.ΔAC * l.slot :=
     hgσ.trans (mul_le_mul_of_nonneg_left (by exact_mod_cast hσl)
@@ -217,19 +201,14 @@ theorem majorityCastCover_of_writtenAny (hv : (epbsSystem ep V).Valid r)
     obtain ⟨hkp, hk⟩ := hS k hk
     exact ⟨hkp, hk.imp id fun ⟨c, hc, hck, hcs, hlc⟩ => ⟨c, hc, hck, hcs, hbx.trans hlc⟩⟩
   obtain ⟨hkn, hkl, hvh, hq', hqs, -, hc, hlx⟩ := writtenBy_iff.mp hW
-  obtain ⟨hk, hgc⟩ := (Compat.confirms_iff.mp hc).resolve_right fun h => hf (hko h.1)
+  obtain ⟨hk, -⟩ := (Compat.confirms_iff.mp hc).resolve_right fun h => hf (hko h.1)
   have hR := regularRead_of_confirms hkl hvh hq' hk hqs hc
-  have hFB : ∃ B ∈ q'.frame.tree, B.root = x.root := by
-    obtain ⟨B, hB, -, hBr, -⟩ := (Confirmation.deepest_spec hgc).1.1
-    exact ⟨B, hB, hBr⟩
   have hkz : evtTime r j' ≤ z := (cutTime_le hv (by omega) hn).trans hnz
   obtain ⟨S, hPart, hSm⟩ : ∃ S : Finset (Fin sp.n), M.participants.card < 2 * S.card ∧
       ∀ k ∈ S, ∃ c ∈ M.held, c.signer = k ∧ c ∈ M.support ∧ Extends q.frame l.target c.target ∧
         ∀ d ∈ M.held, d.signer = k → d = c := by
     obtain ⟨S, h1, -, h3⟩ := regular_score_cover_at hv hnc hnet hR hkz hgl
-      hrs .refl hFB
-      (root_ne_genesis_of_runExtends hv hnc hlx hP hPr hg0) hlx hP hPr ha hjz hbs hq hqa hqh hA
-      hb hbr
+      hrs .refl hlx hP hPr ha hjz hbs hq hqa hqh hA hb hbr
     exact ⟨S, h1, h3⟩
   have hSsub : S ⊆ M.participants := fun k hk =>
     let ⟨c, hc, hck, _⟩ := hSm k hk

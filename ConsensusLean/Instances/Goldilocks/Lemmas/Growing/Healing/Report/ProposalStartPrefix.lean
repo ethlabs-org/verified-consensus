@@ -151,7 +151,7 @@ theorem proposal_start_prefix_at {s₀ s M : Nat}
     hK with hheads | ⟨a, _, D, CV, hza, hop, hSD⟩
   · exact Core.honest_prefix_of_finality_before_at hrun hnc hsvc hawake hcatch hnr
       (hm.trans hts) hmb hheads hy hc hes hSv haS hK
-  · exact KernelProof.optimistic_prefix_before_at hrun hnc hsvc hawake hcatch (by linarith)
+  · exact KernelProof.optimistic_prefix_before_at hrun hnc hsvc hcatch (by linarith)
       hza hy hop hSD hc hes (hhi.trans hmb)
       ((Anc.mono hsub (hPhi.rooted.2 d.start hSv.1.1)).trans hSD) hSv haS hK
 

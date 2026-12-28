@@ -357,7 +357,7 @@ theorem heldStatusLine_of_highLock (hv : (epbsSystem ep V).Valid r) [Nonempty V]
     ⟨c, jc, hc, (hmono (jc + 1) n (by omega) hn).trans hnz, hcs, hext⟩
     (highCarry_at hv hnc hD (by omega) le_rfl l n hl hn hnz)
     (fun l' n' hl' _ _ heq => jointLocks_sameSlot hv hnc (regularRelayed_of_netService hv hnet)
-      (optimisticRelayed_of_netService hv hnet) hF (honestEmitsOnce_of_run hv) hgσ l n l' n'
+      (optimisticRelayed_of_netService hv hnet) hF hgσ l n l' n'
       (highLock_iff.mp hl).1 (highLock_iff.mp hl').1 heq.symm hsz)
     (fun _ => ⟨n, (hl.mono (by omega)).highSource, hn, hnz⟩) hk hkz
 

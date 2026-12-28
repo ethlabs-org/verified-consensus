@@ -214,7 +214,6 @@ private theorem locks_before_attest (hv : r.2.ExecutionValid) (y : V) {j : Nat} 
     exact Model.releaseAll_invariant (P := Model.protoOf (epbsFamily ep) r.1) Q _ _ _ _
       (fun M o ds _ => hrec M o ds) ⟨rfl, rfl⟩
 
-set_option linter.unusedVariables false in
 /-- At the supplied close tick, the given `.toFG` call uses the regular-close locks, and its own
 pre-call state is joined and chained: the report's pre-state is the node's before `attest`. -/
 theorem regular_close_at_attest_index {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams}
@@ -222,8 +221,6 @@ theorem regular_close_at_attest_index {V : Type} [Fintype V] [DecidableEq V] {ep
     {e : LogEntry (params (Reads.atCut r y j))}
     {ℓ : Goldilocks.ACLabel (epbsAC (params (Reads.atCut r y j)))}
     {g : Time} (hh : RunHealthy r g) (hg : max g 0 ≤ slotStart r s)
-    (hz : slotStart r (s + 1) + 2 * r.1.ΔAC ≤ r.2.horizon)
-    (hy : r.2.point.HonestAt y (slotStart r (s + 1) + 2 * r.1.ΔAC))
     (htick : r.2.events[j]? = some (.tick y (slotStart r (s + 1) + 2 * r.1.ΔAC)))
     (he : (eventLog r y j)[q]? = some e) (hc : e.cut = .ac ℓ)
     (ht : ℓ.call = .toFG) :
@@ -313,7 +310,7 @@ theorem exists_healthy_close_attest {V : Type} [Fintype V] [DecidableEq V] {ep :
   obtain ⟨e, hmem, ℓ, ho, hc, ht⟩ := exists_toFG_call hh.clean.1 he
     (dvd_add (dvd_mul_of_dvd_left (dvd_mul_left r.1.ΔAC 4) _) (dvd_mul_left r.1.ΔAC 2))
   obtain ⟨q, hq⟩ := List.mem_iff_getElem?.mp hmem
-  obtain ⟨e₀, h₀, h⟩ := regular_close_at_attest_index hh hg hz hy he hq hc ht
+  obtain ⟨e₀, h₀, h⟩ := regular_close_at_attest_index hh hg he hq hc ht
   exact ⟨j, q, e₀, e, ℓ, he, h₀, hq, ho, hc, ht, h⟩
 
 end Consensus.EpbsGoldilocks.CallLog

@@ -23,8 +23,7 @@ private theorem attest_cut_released (hv : rho.ExecutionValid) {i : Nat} {v : V} 
       (.tick (encodeTxs (Model.mempool rho.inbox v t)) (S.sign (pubOf E) (rho.ownKey v) t))).2) :
     attObj a ∈ rho.releasesAt i := by
   rw [attObj_eq_pollObj_of_val S rho (attest_val_of_mem_exec _ _ _ _ _ _ hc)]
-  refine tick_body_released S rho hn (v := v) hv (event_honest_zero S rho hv he) he hp
-    (List.mem_append_right _ ?_)
+  refine tick_body_released S rho hn (v := v) hv he hp (List.mem_append_right _ ?_)
     (pollRole_selected_of_not_vote S rho (poll_selected S rho hv v) fun _ h => by cases h)
   rw [ite_eq_left hrel, attBodies_eq]
   exact List.mem_flatMap.mpr ⟨_, hc, List.mem_singleton_self _⟩

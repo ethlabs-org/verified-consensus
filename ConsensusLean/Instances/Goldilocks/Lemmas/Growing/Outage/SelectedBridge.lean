@@ -134,7 +134,7 @@ theorem outage_reader_bridge_at_with
       obtain rfl : Hd' = Hd := hU.1 (hΦU hHd't) hHdU (hHd'r.trans hHdr.symm)
       exact AC.frame_mem_of_between sp hU hΦ hΦU hHd't hBHd hFt
     have hanchor : Compatible (Node.frame st).tree (AC.getAnchor sp st.ac (Node.frame st) t) B :=
-      Compose.anchor_compatible_of_live_candidates hΦ fun X hX => by
+      Compose.anchor_compatible_of_live_candidates fun X hX => by
         rcases hX with hX | rfl
         · exact compatible_tree hΦ hU hΦU hX.1 hBtree
             ((hinv j).liveLockBlocks_compatible_with le_rfl ht0 hth hjt hy t hB X hX)

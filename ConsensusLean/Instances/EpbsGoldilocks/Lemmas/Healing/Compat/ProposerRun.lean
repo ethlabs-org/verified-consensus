@@ -147,7 +147,7 @@ theorem proposalRead_head_held_of_tick (hv : (epbsSystem ep V).Valid r) {g z : T
     (τ := max (evtTime r j) g) (δ := r.1.ΔAC) hrs
   have hm : max (max (evtTime r j) g) (4 * r.1.ΔAC * a.slot) ≤
       4 * r.1.ΔAC * a.slot + 2 * r.1.ΔAC := max_le hτ.le (by linarith)
-  have key := head_held_before_freeze_of_max hv hnet hx hs hτ hy hcall hz (by linarith)
+  have key := head_held_before_freeze_of_max hv hnet hx hs hτ hy hcall hz
     (by rw [hti, hCs]; linarith) hrs
   have hsub := proposalRead_heads (r := r) y i ht0
   rcases key with ⟨u, hu, ha⟩ | ⟨a₁, a₂, h1, h2, h3, h4, h5, h6, h7, ⟨u₁, hu₁, ha₁⟩, u₂, hu₂, ha₂⟩

@@ -338,7 +338,7 @@ set_option backward.isDefEq.respectTransparency false in
 /-- A reset source and a carried confirmation output are comparable (the comparison clause for
 sources of slot at most the confirmation's, the carry clause through a later source's counted
 ballot otherwise). -/
-private theorem source_carried_comparable (hv : (epbsSystem ep V).Valid r) [Nonempty V]
+private theorem source_carried_comparable (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u : Nat}
     (hD : DrainedFrom r g rh aR u z) {l : Lock} {n : Nat} (hl : ResetSources r g rh z l n)
     {x : Node}

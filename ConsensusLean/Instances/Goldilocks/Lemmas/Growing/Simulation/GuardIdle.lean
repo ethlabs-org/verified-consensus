@@ -92,10 +92,6 @@ private theorem dutyRefusals_eq_nil (hv : rho.ExecutionValid) {v : V} {i p : Nat
         change (((goldilocks S (pubOf E)).pollBatch nd.st.1 (k : Time)).2.map _) = _
         rw [goldilocks_pollBatch_eq S _ nd.st.1 (k : Time), dite_eq_left hn]
         rfl
-      have hv0 : v ∉ rho.faultyAt 0 := by
-        cases hc with
-        | tick he _ _ => exact event_honest_zero S rho hv he
-        | deliver he _ => exact event_honest_zero S rho hv he
       dsimp only
       erw [rho.signedCandidate_act, hact]
       -- every own attestation object at any depth of the log is an engine signing
@@ -112,8 +108,7 @@ private theorem dutyRefusals_eq_nil (hv : rho.ExecutionValid) {v : V} {i p : Nat
         · obtain ⟨x, w, he⟩ := hatt
           obtain ⟨a, j, q, rfl, -, ha⟩ := batch_att_candidate S rho hn hc hd hsel hc' he
           exact att_protected_of_signings S rho hn (nd := ⟨nd.st, seen⟩)
-            (engine_signings_nonFraming S rho hn hv hv0)
-            (fun {b} hbv hm => by
+            (engine_signings_nonFraming S rho hn) (fun {b} hbv hm => by
               obtain ⟨o, ho, hco⟩ := (Model.mem_closure_iff _ _).mp hm
               exact hseen o ho _ hco b hbv rfl) ha
         · exact protects_of_not_att S _ _ _ fun x w he => hatt ⟨x, w, he⟩

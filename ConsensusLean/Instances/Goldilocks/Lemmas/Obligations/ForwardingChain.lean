@@ -313,7 +313,7 @@ theorem delivery_acceptance_decoded_publication_of_held {V : Type} [Fintype V] [
         some (rho.ownKey v, t, p, B) := by
   have hstate := stateAt_decoded_held_of_own S rho hn hv v hown i
   have ht : (stateAt S rho hn v i).now = t :=
-    (now_eq_lastClock S rho hn hv v i).trans (lastClock_deliver S rho hv he)
+    (now_eq_lastClock S rho hn v i).trans (lastClock_deliver S rho hv he)
   rw [eventCuts_deliver S rho hn i v o t he] at hr
   have hr' : r ∈ deliverRecs (runProposer S rho hn) (digestOf S rho)
       (digests rho.hash o) (stateAt S rho hn v i).self (stateAt S rho hn v i).now i

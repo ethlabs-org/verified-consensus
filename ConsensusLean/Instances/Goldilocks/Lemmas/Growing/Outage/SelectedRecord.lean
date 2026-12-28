@@ -85,7 +85,7 @@ theorem record_above_from_at_with (hinv : ∀ i, OutageLockInvWith D i)
     by_cases hnv : AC.conflictsWithLock sp ((tr.projAC.upTo (tr.time c)).state w c).locks
         ellR.frame (tr.time c) C
     · obtain ⟨L, hL, hCL⟩ := AC.exists_of_conflictsWithLock hnv
-      have hPL := Obligations.cover_of_veto D.coherent hPC
+      have hPL := Obligations.cover_of_veto hPC
         ((hinv c).liveLockBlocks_compatible_with le_rfl hc0 (hct.trans hth) before hwc
           (tr.time c) .refl L (by simpa only [hst', hframe] using hL))
         fun h => hCL (h.imp

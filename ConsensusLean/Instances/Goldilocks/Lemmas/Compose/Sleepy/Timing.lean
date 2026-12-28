@@ -65,7 +65,7 @@ private theorem blockStamp_succ {ini} (hr : ACLocalRun (AC.goldilocksAC sp FGP) 
     Option.some_injective _ (hc.2.symm.trans h.2) ▸ hb
   rw [Trace.state_succ_of_call T hc,
     ← show _ = T.post c from congrArg Prod.fst he]
-  obtain ⟨hblk, -, hoth⟩ := AC.step_blockStamp_eq y (T.state y c) hΦ (hr.time_nonneg c) ℓ.call
+  obtain ⟨hblk, -, hoth⟩ := AC.step_blockStamp_eq y (T.state y c) ℓ.frame (T.time c) ℓ.call
   by_cases hb : ∃ B, ℓ.call = .block B
   · obtain ⟨B, hb⟩ := hb
     rw [hblk B hb, Function.update_apply]

@@ -67,7 +67,7 @@ theorem blocks_before_entry (hv : (epbsSystem ep V).Valid r) {y : V} {j : Nat}
     | ac ℓ =>
       obtain ⟨self, hr⟩ := eventLog_ac_step r hv hf hc
       by_cases hnr : ℓ.call ≠ .restart
-      · obtain ⟨_, hkeep, hpost⟩ := AC.ob_step f.acPre ℓ.frame (evtTime r j) self ℓ.call hnr hpre
+      · obtain ⟨_, hkeep, hpost⟩ := AC.ob_step f.acPre ℓ.frame (evtTime r j) self ℓ.call hpre
         rw [hr] at hkeep hpost
         exact ⟨fun _ hx => hkeep _ hx, fun x hx => (hpost x hx).1⟩
       · rw [not_ne_iff.mp hnr] at hr

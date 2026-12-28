@@ -151,7 +151,7 @@ theorem honest_votes_eq_proposal_at {ini}
   all_goals
     obtain ⟨h0, hfc, hv⟩ := genesis_voter_facts hrun hnc hsync hF hinv hp hP hPs hc hcall hd hti
       hy hcy hes hib hjb hKB hBK
-  · exact suffix_agree_from hrun hnc hsvc hp hP hPs hc hcall hd hti hPQ hsD hDQ hviab hy hcy hes
+  · exact suffix_agree_from hrun hnc hsvc hp hP hPs hc hcall hd hti hPQ hsD hviab hy hcy hes
       hdeadline hib hjb h0 hfc hv
   · exact proposal_at_voter_from hrun hnc hsvc hp hP hPs hc hd hti hPQ hy hcy hes hjb h0 hfc hv
   · exact old_child_ineligible_from hrun hnc hsvc hp hP hPs hc hcall hd hti hPQ hDQ hviab hy hcy hes

@@ -244,20 +244,14 @@ private theorem lastOwn_readPoint (hv : rho.ExecutionValid) (v : V) (i : Nat) :
     rw [now_after_local_event S rho hn hv he hev]
     exact ⟨readPoint_after_event S rho hn hv he, by simp [Model.Run.cutTime, he]⟩
 
-/-- **Every engine output of a node honest at its engine cut is read at the trace cut after its
-last own event**, at its stored clock: the trace state there is the node's engine state. Only
-honesty at `rho.cutTime i` is used. -/
+/-- **Every engine output of a node is read at the trace cut after its last own event**, at its
+stored clock: the trace state there is the node's engine state. -/
 private theorem engine_read_eq_at (hv : rho.ExecutionValid) {v : V} {i : Nat}
-    (hi : i ≤ rho.events.length) (hh : v ∉ rho.faultyAt (rho.cutTime i)) (g : Out) :
-    (chainTrace rho).read g v i =
+    (hi : i ≤ rho.events.length) (g : Out) : (chainTrace rho).read g v i =
       outOf ((simTraceAt S rho hn).state (rho.ownKey v)
           (cutMap S rho hn (lastOwn S rho v i)))
         (stateAt S rho hn v i).now g := by
-  have hnT := (now_bounds_cut S rho hn hv v hi).2
-  have hhq : v ∉ rho.faultyAt (rho.cutTime (lastOwn S rho v i)) := fun h =>
-    hh (rho.faultyAt_mono ((lastOwn_readPoint S rho hn hv v i).2.trans_le hnT) h)
-  rw [read_eq_out S rho hn, simTraceAt_state S rho hn hv hhq
-      ((lastOwn_spec S rho v i).1.trans hi),
+  rw [read_eq_out S rho hn, simTraceAt_state S rho hn hv ((lastOwn_spec S rho v i).1.trans hi),
     ← stateAt_lastOwn]
 
 /-- **The engine reader at its read point.** An engine node ready with catch-up `c + 1` at engine
@@ -287,8 +281,8 @@ theorem engine_read_point (hv : rho.ExecutionValid) {c : Time} (hc : 0 ≤ c) {v
   obtain ⟨hn0, hnT⟩ := now_bounds_cut S rho hn hv v hi
   have hnh : (stateAt S rho hn v i).now ≤ rho.horizon := hnT.trans hih
   refine ⟨(lastOwn_readPoint S rho hn hv v i).1, hn0, hnh,
-    ready_transport_at S rho hn hv hn0 hnh (ready_at_stored_now S rho hn hv hi hc hr), ?_⟩
-  rw [engine_read_eq_at S rho hn hv hi hr.1, outOf]
+    ready_transport_at S rho hn hv hnh (ready_at_stored_now S rho hn hv hi hc hr), ?_⟩
+  rw [engine_read_eq_at S rho hn hv hi, outOf]
   rfl
 
 /-- Ancestry, inside the blocks held while honest, of the reads of two nodes each honest at its

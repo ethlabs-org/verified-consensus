@@ -37,8 +37,7 @@ theorem restored_fast_lock_supporter {r : (epbsSystem ep V).Run} (hv : (epbsSyst
   have hk : (2 : Time) ≤ ep.k := by exact_mod_cast ep.two_le_k
   rcases Compat.confirms_iff.mp hx with ⟨hreg, -⟩ | ⟨hopt, -⟩
   · obtain ⟨p, e, he, hqe⟩ := (mem_talliesAt_iff hv).mp hq
-    obtain ⟨ℓ, hℓ⟩ := tallyDelta_ac he hqe
-    have ht := logged_regular_time hv he hℓ (tallyDelta_eq e ▸ hqe) hreg
+    have ht := logged_regular_time hv he (tallyDelta_eq e ▸ hqe) hreg
     push_cast at ht
     obtain ⟨_, _, j, hj, _, _, hE, path⟩ := outage_regular_fast_writer_cast hv hout hz hw hfast
       hreg hf (max_le (by positivity) (by nlinarith)) (by linarith) le_rfl

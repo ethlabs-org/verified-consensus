@@ -424,21 +424,21 @@ theorem atts_mono (v : V) {a : FG.Att (Fintype.card V)} {i j : Nat} (hij : i ≤
         exact ih
 
 /-- The node after a delivery is the one `process` leaves. -/
-private theorem node_process (hv : rho.StructuralValid) {v : V} (hv' : v ∉ rho.faultyAt 0)
+private theorem node_process (hv : rho.StructuralValid) {v : V}
     {j : Nat} {t : Time} {o : (Model.protoOf (compiled (goldilocks S)) E).Object}
     (he : rho.events[j]? = some (.deliver v o t)) :
     (process (stateAt S rho hn v j) o (Model.digests rho.hash o)).node =
       (stateAt S rho hn v (j + 1)).node := by
-  rw [node_of_deliver S rho hn hv v hv' j o t he
+  rw [node_of_deliver S rho hn hv v j o t he
     ((heldRefused_inv S rho hn hv v j).resolve_left (not_lastRestart_deliver S rho hv he)),
     process_eq (stateAt S rho hn v j) o (Model.digests rho.hash o)]
   refine (foldl_processOne_node (runProposer S rho hn) (digestOf S rho) _ _ _).trans ?_
   rw [self_eq_ownKey,
-    (now_eq_lastClock S rho hn hv v j).trans (lastClock_of_deliver S rho hv v he)]
+    (now_eq_lastClock S rho hn v j).trans (lastClock_of_deliver S rho hv v he)]
 
 /-- **New attestations go out in time.** An attestation that a delivery to an honest node adds to
 its pool leaves in the relay wrapper of that delivery, at the delivery's own time. -/
-theorem new_attestation_relayed (hv : rho.StructuralValid) {v : V} (hv' : v ∉ rho.faultyAt 0)
+theorem new_attestation_relayed (hv : rho.StructuralValid) {v : V}
     {j : Nat} {t : Time} {o : (Model.protoOf (compiled (goldilocks S)) E).Object}
     (he : rho.events[j]? = some (.deliver v o t)) {a : FG.Att (Fintype.card V)}
     (hold : a ∉ (stateAt S rho hn v j).node.fg.atts)
@@ -447,22 +447,22 @@ theorem new_attestation_relayed (hv : rho.StructuralValid) {v : V} (hv' : v ∉ 
   refine deliver_relays S rho hn he ?_
   rw [process_eq (stateAt S rho hn v j) o (Model.digests rho.hash o)]
   exact List.mem_append_right _
-    (mem_newAttestations_of_added hold (node_process S rho hn hv hv' he ▸ hnew))
+    (mem_newAttestations_of_added hold (node_process S rho hn hv he ▸ hnew))
 
 /-- **One receipt is enough.** A node that receives a relay wrapper holds every well-formed
 attestation in it afterwards, whatever its state: the wrapper is never refused. -/
-theorem relay_wrapper_admits (hv : rho.StructuralValid) {v : V} (hv' : v ∉ rho.faultyAt 0)
+theorem relay_wrapper_admits (hv : rho.StructuralValid) {v : V}
     {j : Nat} {t : Time} {cs : List (Wire (Fintype.card V) S.vote)}
     (he : rho.events[j]? = some (.deliver v (.mk .none (.data .relay) cs) t))
     {a : FG.Att (Fintype.card V)} (ha : attObj a ∈ cs) (hwf : a.WellFormed) :
     a ∈ (stateAt S rho hn v (j + 1)).node.fg.atts := by
-  rw [← node_process S rho hn hv hv' he]
+  rw [← node_process S rho hn hv he]
   exact mem_of_delivered (carried_subset_delivered_self _ (not_refuses_of_data _ rfl) ha)
     (canonEvent_attObj (sp := S.params (pubOf E) hn) _ a hwf)
 
 /-- An attestation that an event relays as an object of its own is well-formed. It was not in the
 pool before the event, and it is in the pool afterwards. -/
-private theorem relayed_added (hv : rho.StructuralValid) {v : V} (hv' : v ∉ rho.faultyAt 0)
+private theorem relayed_added (hv : rho.StructuralValid) {v : V}
     {j : Nat} {t : Time} {cs : List (Wire (Fintype.card V) S.vote)} {a : FG.Att (Fintype.card V)}
     (hs : rho.SendsAt v j t) (ha : attObj a ∈ cs)
     (hr : Model.Obj.mk .none (.data .relay) cs ∈ rho.releasesAt j) :
@@ -483,20 +483,20 @@ private theorem relayed_added (hv : rho.StructuralValid) {v : V} (hv' : v ∉ rh
     obtain rfl : a = b := by
       rcases canonEvent_eq_some hb with ⟨_, h, -⟩ | ⟨_, h, -⟩ | ⟨_, h, h'⟩ <;> cases h
       exact attObj_inj S h'
-    exact ⟨wellFormed_of_canonEvent hb, hold, node_process S rho hn hv hv' he ▸ hnew⟩
+    exact ⟨wellFormed_of_canonEvent hb, hold, node_process S rho hn hv he ▸ hnew⟩
 
 /-- **Each attestation goes out once.** A node's relay wrappers carry a given attestation, as an
 object of its own, in at most one event of the run. A copy that comes back is in the pool and is
 not relayed again. -/
-theorem attestation_relayed_once (hv : rho.StructuralValid) {v : V} (hv' : v ∉ rho.faultyAt 0)
+theorem attestation_relayed_once (hv : rho.StructuralValid) {v : V}
     {j j' : Nat} {t t' : Time} (hs : rho.SendsAt v j t) (hs' : rho.SendsAt v j' t')
     {cs cs' : List (Wire (Fintype.card V) S.vote)} {a : FG.Att (Fintype.card V)}
     (ha : attObj a ∈ cs) (ha' : attObj a ∈ cs')
     (hr : Model.Obj.mk .none (.data .relay) cs ∈ rho.releasesAt j)
     (hr' : Model.Obj.mk .none (.data .relay) cs' ∈ rho.releasesAt j') : j = j' := by
   have hn : 1 ≤ Fintype.card V := Fintype.card_pos_iff.mpr ⟨v⟩
-  obtain ⟨-, h1, h2⟩ := relayed_added S rho hn hv hv' hs ha hr
-  obtain ⟨-, h1', h2'⟩ := relayed_added S rho hn hv hv' hs' ha' hr'
+  obtain ⟨-, h1, h2⟩ := relayed_added S rho hn hv hs ha hr
+  obtain ⟨-, h1', h2'⟩ := relayed_added S rho hn hv hs' ha' hr'
   rcases lt_trichotomy j j' with h | h | h
   · exact absurd (atts_mono S rho hn v h h2) h1'
   · exact h
@@ -526,15 +526,12 @@ theorem received_attestation_reaches (hv : rho.StructuralValid) {g D : Time} (hD
     ∃ i ≤ rho.events.length, rho.cutTime i ≤ max s g + D - 1 ∧
       ∀ k ≥ i, a ∈ (stateAt S rho hn w k).node.fg.atts := by
   have hmem := List.mem_of_getElem? he
-  have ht : 0 ≤ t := (hv.in_horizon _ hmem).1
   have hvt : v ∉ rho.faultyAt t := hv.honest_only _ hmem
-  have hv0 : v ∉ rho.faultyAt 0 := fun h => hvt (rho.faultyAt_mono ht h)
   have hΔ : 1 ≤ E.ΔAC := E.ΔAC_pos
   have hsg := le_max_left s g
-  have hw0 : w ∉ rho.faultyAt 0 := fun h => hw (rho.faultyAt_mono (by linarith) h)
-  obtain ⟨cs, ha, hr⟩ := new_attestation_relayed S rho hn hv hv0 he hold hnew
+  obtain ⟨cs, ha, hr⟩ := new_attestation_relayed S rho hn hv he hold hnew
   have hsend : rho.SendsAt v j t := Or.inr ⟨o, he⟩
-  have hwf := (relayed_added S rho hn hv hv0 hsend ha hr).1
+  have hwf := (relayed_added S rho hn hv hsend ha hr).1
   -- the wrapper is held in time, whether it counts as slow or not
   obtain ⟨d, hd, t', ht', hor, -⟩ : ∃ d ≤ max s g + D - 1,
       rho.log.Held rho.point w (.mk .none (.data .relay) cs) d := by
@@ -546,9 +543,9 @@ theorem received_attestation_reaches (hv : rho.StructuralValid) {g D : Time} (hD
   obtain ⟨i, e, hi, het, hin⟩ : ∃ i e, rho.events[i]? = some e ∧ e.time ≤ max s g + D - 1 ∧
       a ∈ (stateAt S rho hn w (i + 1)).node.fg.atts := by
     rcases hor with ⟨i, hsi, hri⟩ | ⟨i, hi⟩
-    · have h := (relayed_added S rho hn hv hw0 hsi ha hri).2.2
+    · have h := (relayed_added S rho hn hv hsi ha hri).2.2
       rcases hsi with hi | ⟨_, hi⟩ <;> exact ⟨i, _, hi, ht'.trans hd, h⟩
-    · exact ⟨i, _, hi, ht'.trans hd, relay_wrapper_admits S rho hn hv hw0 hi ha hwf⟩
+    · exact ⟨i, _, hi, ht'.trans hd, relay_wrapper_admits S rho hn hv hi ha hwf⟩
   refine ⟨i + 1, (List.getElem?_eq_some_iff.mp hi).1, ?_, fun k hk => atts_mono S rho hn w hk hin⟩
   simpa only [Model.Run.cutTime, hi] using het
 

@@ -160,7 +160,7 @@ theorem regularFull [ep.Stock] : RegularFull (V := V) ep := by
     regularClose_read (s := b.slot + 1) hv hD.healthy (max_le (by
       change g ≤ 4 * r.1.ΔAC * ((b.slot + 1 : Nat) : Int); linarith) (by
       change (0 : Time) ≤ 4 * r.1.ΔAC * ((b.slot + 1 : Nat) : Int); linarith))
-      (by rw [hST]; exact hjT) (by rw [hST]; exact hvT)
+      (by rw [hST]; exact hjT)
   rw [hST] at hLt hsl hlk hlc hS hC
   -- the batch votes in the regular view, above `⟨b, FULL⟩`
   have hB1 := regularView_batch_node hv hnc hD ⟨hfb, hPH⟩ hH (by linarith)

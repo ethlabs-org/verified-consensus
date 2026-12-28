@@ -103,11 +103,9 @@ private theorem pool_tick {P : Vote sp.n → Prop} (self : Fin sp.n)
       rw [AC.updateConfirmation_pool_eq] at hv
       first | exact h s v hv | exact pool_tryVote self A Φ t h he s v hv
 
-set_option linter.unusedVariables false in
 /-- Restart clears its pools. -/
 theorem restart_pool_inventory (P : Vote sp.n → Prop)
-    (self : Fin sp.n) (A : ACState sp.n) (Φ : AC.Frm sp.n FGP) (t : Time)
-    (he : ∀ e ∈ (AC.acRestart sp self A Φ t).2, P e.msg) :
+    (self : Fin sp.n) (A : ACState sp.n) (Φ : AC.Frm sp.n FGP) (t : Time) :
     ∀ s, ∀ v ∈ (AC.acRestart sp self A Φ t).1.pool s, P v := by
   rw [AC.acRestart_state]
   exact fun _ _ hv => False.elim (List.not_mem_nil hv)
@@ -126,7 +124,7 @@ theorem pool_step_inventory (P : Vote sp.n → Prop) (self : Fin sp.n)
   | block B => exact pool_block self A Φ t B h he
   | message v => exact pool_message self A Φ t v h hc he
   | tick => exact pool_tick self A Φ t h he
-  | restart => exact restart_pool_inventory P self A Φ t he
+  | restart => exact restart_pool_inventory P self A Φ t
   | proposal =>
     change PoolIn P (AC.acProposal sp A Φ t).1
     intro s m hm
@@ -603,7 +601,7 @@ private theorem cut_member (hv : rho.StructuralValid) {v : V} {i p : Nat} {nd}
 
 /-- Pending canonical votes at actual duty boundaries are own votes of a slot whose vote role
 selects the local signer. -/
-theorem duty_cut_vote_member (hv : rho.StructuralValid) {v : V} (_hv' : v ∉ rho.faultyAt 0)
+theorem duty_cut_vote_member (hv : rho.StructuralValid) {v : V}
     {i p : Nat} {nd} (hc : EngineDutyCut S rho v i p nd) (m : Vote (Fintype.card V))
     (hm : Body.vote (encodeVote m) ∈ (shapeOf S hn nd).outbox) :
     m.val = rho.ownKey v ∧ rho.ownKey v ∈ rho.sel (S.vote.voteRole m.slot) :=

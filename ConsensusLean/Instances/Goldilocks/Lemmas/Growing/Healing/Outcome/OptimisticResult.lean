@@ -80,7 +80,6 @@ theorem optimistic_next_result_of_floor_at
   obtain ⟨D, hD, hBD⟩ := Compose.Growing.SleepyKernel.update_confirms_extended_from hp.run
     Compose.stock_tickCalendar
     (Compose.Growing.goldilocks_ac_projection_from hp.run hp.noColl)
-    (Compose.Growing.honest_blocks_coherent hp.run hp.noColl)
     (Compose.Growing.SleepyKernel.stock_geometry hp.run hp.noColl b)
     (Compose.Growing.sleepyServiceFrom_of_reset hp.run hp.sync hp.catchUp (by linarith))
     hp.committeeFacts hbounds hy hu hjb le_rfl (by linarith) (by linarith)

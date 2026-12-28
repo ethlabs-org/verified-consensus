@@ -115,11 +115,10 @@ theorem proposal_start_supported_at
     · exact hfC.trans (extend (hc.s2 C s hC.healedOrigin y j e
         (Compose.Growing.hVoteAt_iff.2 ⟨hy, elly, hcy⟩) hjb (by omega)))
   · have hlocks := Compose.proposal_locks_slot_of (hp.run.upTo hd0) (hp.noColl.upTo _) hpH
-      (s := u) (i := i) (ℓp := ellp) (d := d) (pay := pay) (K := hp.K)
-    simp only [RunTrace.upTo_projAC, Compose.Growing.projAC_upTo_state hp.run le_rfl,
-      RunTrace.upTo_state_of_le hp.run.time_mono le_rfl] at hlocks
+      (s := u) (i := i) (ℓp := ellp) (K := hp.K)
+    simp only [RunTrace.upTo_projAC, RunTrace.upTo_state_of_le hp.run.time_mono le_rfl] at hlocks
     rw [Compose.Growing.projAC_state_at hp.run hpH]
-    refine hlocks ((Trace.upTo_callAt _).mpr ⟨le_rfl, hci⟩) hcall hd hti
+    refine hlocks ((Trace.upTo_callAt _).mpr ⟨le_rfl, hci⟩) hcall hti
       (AC.CommitteePAt.upTo hp.run.time_mono hp.run.antitone hp.committeeFacts.hP _)
       (hp.committee_cs2_at (hp.gbar_le_ts_of_clean_at ?_) (hti ▸ hib) hd0 hib)
     rw [Healing.drainTime_eq] at hR

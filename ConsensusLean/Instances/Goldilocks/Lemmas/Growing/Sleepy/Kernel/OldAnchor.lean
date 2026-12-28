@@ -190,7 +190,7 @@ theorem vote_anchor_cases_with
     · obtain ⟨-, -, -, hslc, -⟩ := id hOp
       have hf := hfK k hkj.le hslc
       obtain ⟨z, q, e', hqk, hz, hv, hes', Hd, hHd, hHdr, hCH⟩ :=
-        optimistic_supporter_le_at facts.acRun hKB.hP (by omega) hx hf hOp
+        optimistic_supporter_le_at facts.acRun hKB.hP hx hf hOp
       obtain rfl : Hd = P := hU.1 hHd hPU
         (hHdr.trans (hE z q e' (by omega) (hVoteAt_iff.2 ⟨hz, hv⟩) hes'))
       exact finish _ (hFC.trans hCH)

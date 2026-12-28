@@ -94,7 +94,7 @@ theorem now_after_local_event (hv : rho.ExecutionValid) {v : V} {i : Nat}
     {e : Model.Event V (Model.protoOf (compiled (goldilocks S)) E).Object}
     (he : rho.events[i]? = some e) (hev : e.node = v) :
     (stateAt S rho hn v (i + 1)).now = e.time := by
-  rw [now_eq_lastClock S rho hn hv]
+  rw [now_eq_lastClock S rho hn]
   cases e with
   | tick w t =>
     simp only [Model.Event.node] at hev

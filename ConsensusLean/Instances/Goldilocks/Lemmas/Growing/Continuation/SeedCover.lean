@@ -68,7 +68,7 @@ theorem handover_seed_cover_at
             ((AC.lookup (Node.frame (Q.trace.state y n))
               (Q.trace.state y n).ac.latestConfirmed).getD (Q.trace.state y n).fg.F) := by
   obtain ⟨W, Dprep, hlate⟩ := healthy_preparation_initialize_late_at
-    S A V Q h0 hb hp
+    S A V Q hb hp
     (simTraceAt_signCalendar S Q.run.2 Q.hn _) (Obligations.signGapAt_of_assumptions A _ _)
     (Obligations.signGap_δt A) (Obligations.healthyHeal_ge_reset_signGap A Q.cap Q.index)
     A.fgSlots_releaseGap_signGap_le hcover

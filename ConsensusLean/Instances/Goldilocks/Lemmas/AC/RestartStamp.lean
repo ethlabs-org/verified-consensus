@@ -44,11 +44,9 @@ theorem restartStamp_eq (A : ACState sp.n) (Φ : Frm sp.n FGP) (t : Time) :
           else if InTree Φ q then ETime.of t else ⊤ } := by
   rfl
 
-set_option linter.unusedVariables false in
-/-- At every well-formed nonnegative restart, for any input state,
-the result is the bulk stamp and emits nothing. No reachability or deep-depth premise is needed. -/
+/-- A restart gives the bulk stamp and emits nothing, for any input state, frame and time. -/
 theorem acRestart_eq_stamp (self : Fin sp.n) (A : ACState sp.n)
-    (Φ : Frm sp.n FGP) (t : Time) (hΦ : FrameOK Φ) (ht : 0 ≤ t) :
+    (Φ : Frm sp.n FGP) (t : Time) :
     acRestart sp self A Φ t = (restartStamp sp A Φ t, []) := by
   rw [restartStamp_eq]
   rfl

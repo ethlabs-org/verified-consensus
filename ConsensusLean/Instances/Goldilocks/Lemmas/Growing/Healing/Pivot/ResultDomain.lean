@@ -75,20 +75,12 @@ theorem result_prefix_vote_domain_before_of_quarantine_at
         Compose.Growing.lock_below_origin_at hp.run hp.noColl hw (Or.inl ⟨_, hfl⟩)
       have hsvc := hp.sync.ac_service_at hp.run (lo := g) (hi := b) le_rfl
       have hgs : g ≤ sp.ts n := by linarith [AC.le_gbar g, sp.toParams.hΔ]
-      have hreset : ∀ {w c}, w ∈ H (tr.time c) → tr.time c ≤ b → ∀ k ≤ c,
-          tr.projAC.RestartAt w k → tr.time k ≤ sp.ts n := by
-        intro w c hw hcb k hk hrest
-        apply (hp.restart_le_before_at (hp.run.antitone (hm hk) hw)
-          (Compose.projAC_restartAt.mp hrest) ((hm hk).trans hcb)).trans
-        have hh := (AC.ts_le_iff sp).mp ((ProtocolBlocks.cutZ_eq sp g) ▸ hts)
-        exact (AC.ts_le_iff sp).mpr (by omega)
       refine Compose.Growing.compatible_of_anc_both hac.localRun.coherent hBC (hOD.trans hDR) ?_
       rcases hR with hR | hR
       · exact AC.Growing.result_result_compatible_window_before_at hac hsvc hgs hx hw hres hR
-          hrb hcb (hreset hx hrb) (hreset hw hcb)
+          hrb hcb
       · exact AC.Growing.result_optimistic_compatible_window_before_at hac hsvc hgs hx hw hres hR
-          hrb hcb (hreset hx hrb)
-          (fun v hv => hp.committeeFacts.hP.1 _ x hx r (fun _ hk => hm hk.le) _ v hv)
+          hrb (fun v hv => hp.committeeFacts.hP.1 _ x hx r (fun _ hk => hm hk.le) _ v hv)
           (hp.committeeFacts.hsize _)
     · exact KernelProof.target_compatible_later_origin_before_at hp ho hci hcb hn
         fun z q e' hqi hv hslot =>

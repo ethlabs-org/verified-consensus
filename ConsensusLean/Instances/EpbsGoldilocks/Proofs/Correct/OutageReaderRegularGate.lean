@@ -21,14 +21,11 @@ open Model
 
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {r : (epbsSystem ep V).Run}
 
--- The proof does not need the reader's honesty `hy`.
-set_option linter.unusedVariables false in
 /-- **The gate of an honest regular tally**: it is made at the reader's update tick
 `d = ts(s) + 6Δ` of its slot `s`, the reader is awake on `[ts(s), d]`, and the tick's first logged
 call consumes every HEAD of slot `s`. -/
 theorem restored_regular_tally_gate (hv : (epbsSystem ep V).Valid r) {y : V} {j : Nat}
-    (hy : r.2.point.HonestAt y (evtTime r j)) {q : Tally (Fintype.card V)}
-    (hq : q ∈ Reads.talliesAt r y j) (hk : q.kind = .regular) :
+    {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r y j) (hk : q.kind = .regular) :
     let s := q.slot
     let d := 4 * r.1.ΔAC * s + 6 * r.1.ΔAC
     r.2.events[j]? = some (.tick y d) ∧ r.2.point.AwakeOnClosed y (4 * r.1.ΔAC * s) d ∧

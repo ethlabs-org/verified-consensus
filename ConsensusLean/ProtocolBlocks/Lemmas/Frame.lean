@@ -59,8 +59,7 @@ theorem viableTree_witness (hB : B ∈ Φ.viableTree S) :
 theorem ancestorCandidate_iff : Φ.AncestorCandidate B ↔
     Φ.Anc B Φ.F ∨ B ∈ Φ.viableTree Φ.tree := Iff.rfl
 
-theorem ancestorCandidate_of_anc_finalized (_hΦ : FrameOK Φ)
-    (hB : Φ.Anc B Φ.F) :
+theorem ancestorCandidate_of_anc_finalized (hB : Φ.Anc B Φ.F) :
     Φ.AncestorCandidate B := ancestorCandidate_iff.mpr (Or.inl hB)
 
 theorem ancestorCandidate_of_anc (hΦ : FrameOK Φ) (hAB : Φ.Anc A B)
@@ -109,7 +108,7 @@ theorem viableAncestor_spec {Φ : Frame n FGP ACP} (hΦ : FrameOK Φ) {B : Block
     · exact (Goldilocks.Anc.mem hXB he).1)
   obtain ⟨X, ⟨hXB, hX⟩, hmax⟩ :=
     hfin.exists_maximalFor (fun X : Block n FGP ACP => X.slot) _
-      ⟨Φ.F, hΦ.rooted.2 B hB, Frame.ancestorCandidate_of_anc_finalized hΦ .refl⟩
+      ⟨Φ.F, hΦ.rooted.2 B hB, Frame.ancestorCandidate_of_anc_finalized .refl⟩
   have hex : ∃ X, Φ.IsViableAncestor B X := by
     refine ⟨X, Frame.isViableAncestor_iff.mpr ⟨hXB, hX, fun Y hYB hY => ?_⟩⟩
     rcases hYB.total hΦ.coherent hXB with h | h
@@ -128,7 +127,7 @@ theorem viableAncestor_self {Φ : Frame n FGP ACP} (hΦ : FrameOK Φ) {B : Block
     (hB : B ∈ Φ.tree)
     (hc : B ∈ Φ.viableTree Φ.tree ∨ Φ.Anc B Φ.F) : Φ.viableAncestor B = B := by
   have hCand := hc.elim (fun h => Frame.ancestorCandidate_iff.mpr (Or.inr h))
-    (Frame.ancestorCandidate_of_anc_finalized hΦ)
+    (Frame.ancestorCandidate_of_anc_finalized)
   obtain ⟨hAB, -, hmax⟩ := Frame.isViableAncestor_iff.mp (viableAncestor_spec hΦ hB)
   exact Anc.antisymm hΦ.coherent hAB (hmax B .refl hCand)
 

@@ -172,8 +172,7 @@ theorem range_of_id_tick {i l : Nat} {v : V} {t : Time}
 /-- Every cut with the id of a non-tick event lies in that event's cut range. -/
 theorem range_of_id_other {i s l : Nat}
     {ev : Model.Event V (Model.protoOf (compiled F) E).Object}
-    (he : rho.events[i]? = some ev) (_hnt : ∀ v t, ev ≠ .tick v t)
-    (hl : (simTrace e rho).event l = Nat.pair i s) :
+    (he : rho.events[i]? = some ev) (hl : (simTrace e rho).event l = Nat.pair i s) :
     cutMap e rho i ≤ l ∧ l < cutMap e rho (i + 1) :=
   let ⟨h1, h2, _⟩ := range_of_id e rho he hl
   ⟨h1, h2⟩

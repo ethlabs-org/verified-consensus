@@ -263,7 +263,7 @@ theorem tick_node_rel [DecidableEq V] (L : e.OpLaws due) (ready : e.ProposalRead
   simp only [List.map_append, rho.runDuties_append_fst, ← afterClock_eq]
   refine hl.trans ?_
   congr 1
-  have hpre := tick_prefix L rho hv he
+  have hpre := tick_prefix L rho hv i v t
   have hprop := tick_proposal_at L ready rho hv he
   dsimp only at hpre hprop
   rw [hprop.1, postTick_eq]
@@ -326,7 +326,7 @@ theorem toLawful [DecidableEq V] (L : e.OpLaws due) (ready : e.ProposalReady)
   restore_due k st t := (restore_obs L k st t).2.2.2
   cut_due rho v i := (cut_obs L rho v i).2
   tick_schedule := tick_schedule L
-  tick_prefix := fun rho hv _ _ _ he => tick_prefix L rho hv he
+  tick_prefix := fun rho hv i v t _ => tick_prefix L rho hv i v t
   tick_proposal rho hv _ _ _ he := tick_proposal_at L ready rho hv he
   tick_admits rho hv _ _ _ he := tick_admits L ready rho hv he
   admits_own rho hv _ _ _ he := (Encoding.admitsOwn_iff e).1 own rho hv he

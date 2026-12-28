@@ -44,7 +44,6 @@ theorem att_release_cases (hv : rho.ExecutionValid)
           (rho.ownKey v) (stateAt S rho hn v j).node t
           (.tick (encodeTxs (Model.mempool rho.inbox v t))
             (S.sign (pubOf E) (rho.ownKey v) t))).2) := by
-  have hv' : v ∉ rho.faultyAt 0 := event_honest_zero S rho hv he
   obtain ⟨hamo, -⟩ := outbox_inv S rho hn hv v j
   obtain ⟨hvote, -⟩ := (atMostOneVote_iff _).1 hamo
   have hnotpend : (attObj b : (Model.protoOf (compiled (goldilocks S)) E).Object) ∉
@@ -68,7 +67,7 @@ theorem att_release_cases (hv : rho.ExecutionValid)
     · exact absurd ha List.not_mem_nil
   by_cases hp : (S.params (pubOf E) hn).toParams.IsPublic t
   · obtain ⟨N4, N5, Q, R4, F, G, heq, -, -, hF, hG, -, hQ, hR4, -⟩ :=
-      tick_public_analysis S rho hn hv hv' he hp (preNode_releasable_at S rho hn hv he)
+      tick_public_analysis S rho hn hv he hp
     rw [heq] at hb
     have hQmem : ∀ ob, ob ∈ [Q.head?, Q.tail.head?] →
         (attObj b : (Model.protoOf (compiled
@@ -113,7 +112,7 @@ theorem att_release_cases (hv : rho.ExecutionValid)
     swap
     · rw [hR4] at h; exact absurd h (attObj_not_mem_blockObjs S hn b _)
     exact absurd hb hnotpend
-  · rcases tick_other_releases S rho hn hv hv' he hp _ hb with h | h | h
+  · rcases tick_other_releases S rho hn hv he hp _ hb with h | h | h
     · exact absurd h hnotpend
     · obtain ⟨hr, h⟩ := hflush h
       exact ⟨hr, Or.inl h⟩

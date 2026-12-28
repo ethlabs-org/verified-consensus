@@ -95,7 +95,7 @@ theorem current_record_read_of_context_at
   rcases healthy_current_mature_or_anchor_at D C hupd hR with
     ha | ⟨x, r, s, B, CV, hx, hr, hRB, hrb, hs, hlate, hL⟩
   · exact Or.inl ha
-  have hv := healthy_current_record_viable_at D C hx hr hRB hrb hs hL hfc hR
+  have hv := healthy_current_record_viable_at D C hfc hR
   by_cases hc : Healing.Growing.HighSourceCover tr H g D.resetTime b
   · refine read_source_of_healed_result_at D.reset
       (rL := Healing.Growing.healedLockFloor sp D.resetTime)

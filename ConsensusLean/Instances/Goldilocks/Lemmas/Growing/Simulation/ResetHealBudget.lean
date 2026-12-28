@@ -69,11 +69,7 @@ theorem goldilocks_resetHealBudgetSupply (S : Setup) (A : HealthyAssumptions S)
       bound_le := le_rfl
       healthy := healthyFacts_iff.1 hH }
   have hΔ : 0 < sp.Δ := sp.toParams.hΔ
-  have hheal0 : 0 ≤ Q.heal := by
-    change 0 ≤ max gst 0 + ((K S A).params.heal cap idx : Time) * E.ΔAC
-    have := E.ΔAC_pos
-    positivity
-  obtain ⟨W, Dprep, hlate⟩ := healthy_preparation_initialize_late_at S A V Q hheal0 hhb hp
+  obtain ⟨W, Dprep, hlate⟩ := healthy_preparation_initialize_late_at S A V Q hhb hp
     (simTraceAt_signCalendar S rho hn _) (Obligations.signGapAt_of_assumptions A _ _)
     (Obligations.signGap_δt A) (Obligations.healthyHeal_ge_reset_signGap A Q.cap Q.index)
     A.fgSlots_releaseGap_signGap_le fun _ _ hpT hT hd hTb =>

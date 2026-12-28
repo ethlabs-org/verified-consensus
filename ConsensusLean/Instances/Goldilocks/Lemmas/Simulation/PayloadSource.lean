@@ -94,15 +94,8 @@ variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V} (S : Setup)
 
 /-- **A payload object signed by a key honest at processing has an earlier genuine release**, or
 satisfies the held-attestation alternative. The pool discipline rules out that alternative for
-own proposals: the tick flushes held attestations after proposing. `hpre`: the objects a tick's
-proposal carries are in the proposer's view before its proposal duty. -/
+own proposals: the tick flushes held attestations after proposing. -/
 theorem block_payload_source_of (hv : rho.ExecutionValid)
-    (hpre : ∀ {i : Nat} {v : V} {t : Time}, rho.events[i]? = some (.tick v t) →
-      ∀ s (hs : 0 < s), (skeleton (pubOf E) S.vote).proposeAt t = [.propose s hs] →
-      rho.ownKey v ∈ rho.sel (.proposer s) → ∀ par info cs,
-      (propose (shapeOf S hn (preNode S rho v (rho.stateBefore i v) t)) s).2 =
-        some (par, info, cs) →
-      ∀ o ∈ cs, o ∈ Model.closure (preNode S rho v (rho.stateBefore i v) t).seen)
     {k : Nat} {y} {B : Blk (S.params (pubOf E) hn)} (hc : (simTrace S rho hn).BlockCallAt y k B)
     {o : Wire (Fintype.card V) S.vote} (ho : o ∈ payloadObjs B.fgPayload B.acPayload)
     {u : V} (hu : u ∉ rho.faultyAt ((simTrace S rho hn).time k))
@@ -128,9 +121,6 @@ theorem block_payload_source_of (hv : rho.ExecutionValid)
     (fun {i v t r acc} he hr hl => by
     rw [hobj]
     obtain ⟨q, hq, _, hql⟩ := eventCuts_label_pos S rho hn i r hr
-    have hv' : v ∉ rho.faultyAt 0 := by
-      have hm := List.mem_of_getElem? he
-      exact fun hf => hv.honest_only _ hm (rho.faultyAt_mono (hv.in_horizon _ hm).1 hf)
     have hp : (S.params (pubOf E) hn).toParams.IsPublic t := by
       by_contra hp
       rw [eventCuts_tick_other S rho hn i v t he hp] at hq
@@ -147,7 +137,7 @@ theorem block_payload_source_of (hv : rho.ExecutionValid)
     have hcut := List.getElem_mem (lt_of_lt_of_eq hm (length_groupRecs _ _ _ _ _ _ _))
     rw [← hc, hql, hl] at hcut
     obtain ⟨_, _, _, R4, _, _, _, _, _, _, _, _, _, hR4, hcar, _⟩ :=
-      tick_public_analysis S rho hn hv hv' he hp (hpre he)
+      tick_public_analysis S rho hn hv he hp
     have hB : blockObj (S.params (pubOf E) hn) B ∈ R4 := by
       rw [hR4]; exact mem_blockObjs.mpr ⟨B, acc, hcut, rfl⟩
     have ho' := hcar _ hB o ho

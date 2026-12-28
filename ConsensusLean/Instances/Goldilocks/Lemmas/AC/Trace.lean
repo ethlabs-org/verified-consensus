@@ -407,8 +407,7 @@ theorem stamp_cases
     change StampFrom sp tr y i X _
     have hpre := stampFrom_state sp h hini hy ih hc hX
     obtain ⟨Φ, hin, -⟩ := callOK_of_callAt h hy hc
-    obtain ⟨hblk, hrst, hoth⟩ := step_blockStamp_eq y (tr.state y i) hin.1 (h.time_nonneg i)
-      ℓ.call
+    obtain ⟨hblk, hrst, hoth⟩ := step_blockStamp_eq y (tr.state y i) ℓ.frame (tr.time i) ℓ.call
     rw [exec_of_callAt h hy hc] at hblk hrst hoth
     by_cases hr : ℓ.call = .restart
     · rw [hrst hr X hX]

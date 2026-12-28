@@ -167,7 +167,7 @@ theorem released_att_processAt (hv : rho.ExecutionValid) {v : V}
   have hi : i ≤ rho.events.length := (List.getElem?_eq_some_iff.mp he).1.le
   have hm := List.mem_of_getElem? he
   have hstate := simTrace_state_of S rho hn hv (v := v)
-    (fun he' hnode => hnode ▸ event_honest_zero S rho hv he') i hi
+    i hi
   rw [hstate] at hold
   have hlaws := (Model.sysOf_laws schema (compiled (goldilocks S)) V).trace ⟨E, rho⟩ hv
   have hct : rho.cutTime i ≤ t := by

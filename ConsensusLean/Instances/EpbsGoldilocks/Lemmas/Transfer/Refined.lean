@@ -465,9 +465,7 @@ theorem uniqueProposal_of_castReceipts {V : Type} [Fintype V] [DecidableEq V]
 EMPTY presentation at the deadline. -/
 theorem tryHead_target_of_ready_walk {sp : Goldilocks.AC.ACParams} {A : State sp.n}
     {Φ : Frame sp.n} {t : Time} {self : Fin sp.n}
-    (_hRoot : Set.InjOn Goldilocks.Block.root Φ.tree) {Q : Beacon sp.n}
-    (_hQ : Q ∈ Φ.tree) (_hs : Q.slot = sp.slot t)
-    (hWalk : (AC.walk sp A Φ t false).2.1 = ⟨Q.root, .pending⟩)
+    {Q : Beacon sp.n} (hWalk : (AC.walk sp A Φ t false).2.1 = ⟨Q.root, .pending⟩)
     (hReady : ∀ B ∈ Φ.tree, Extends Φ ⟨B.root, .full⟩ ⟨Q.root, .pending⟩ →
       ReadyPayload B A.holds (fun E => ∃ τ < sp.ts (sp.slot t) + sp.Δ,
         (⟨E.slot, E.root, E.payload⟩, τ) ∈ A.observations) id)

@@ -842,7 +842,7 @@ theorem final_seed_viable_or_below_floor_of_lines {g a z : Time} {u j p s : Nat}
   have floor := voterFinalized_comparable hv hnc drained sources hk hx hX hXh hy.1 hy.2 lines
   rcases opening_seed_viable_of_predecessor_cast ⟨hv, hnc⟩ drained held hX hXh proposed hs hg hz
       (isCall_of_log_index (List.getElem?_eq_some_iff.mp he).1) cast hsb direction hfg floor
-      (fun hC hF hH => fg_line_viable_step hv drained held j hy.1
+      (fun hC hF hH => fg_line_viable_step hv drained j hy.1
         (honestTargetsOnLineBefore_of_lines coh sources lines) y hy.2 C hC hF .refl hH) with h | h
   · exact Or.inl (seed_below_accepting_floor hv proposed he h)
   · exact Or.inr h

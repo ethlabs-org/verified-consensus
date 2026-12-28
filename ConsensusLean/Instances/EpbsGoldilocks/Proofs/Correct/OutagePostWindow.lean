@@ -474,7 +474,7 @@ private theorem restored_cast_extends (clean : CleanRun r) (hfail : FaultyShort 
     succession restore path above log cut frame walk keep hEnv hObs hcn tree root heldEarly pathF
     (restored_cast_origin_line_before_freeze clean hout pre post hq hqv cast succession
       restore origin floor' keep)
-    (restored_cast_named_line_before_freeze clean hfail hout post hq hqv cast succession awake
+    (restored_cast_named_line_before_freeze clean hfail hout post hq hqv cast succession
       restore fast floor' keep fun hearly _ hBx hBxr hBxv =>
         restored_early_timing clean hfail hout pre post
           { store := rfl, tally := hq, emitted := hqv, cast := cast, slot := succession

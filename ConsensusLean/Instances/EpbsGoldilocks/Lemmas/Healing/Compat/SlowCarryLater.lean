@@ -100,7 +100,7 @@ theorem slowCarry_regularSupporter_of_service (hv : (epbsSystem ep V).Valid r)
       hh b w (hpre _ hm) (hb.trans (has.trans hRs.symm))
     rcases head_held_before_of_max hv hnet (hqt ▸ hqh) hSend
         (T := 4 * r.1.ΔAC * s + 2 * r.1.ΔAC) (by rw [has]; linarith)
-        (by rw [has]; linarith) hvi ⟨hi, hcall⟩ hiZ (by rw [has]; linarith)
+        (by rw [has]; linarith) hvi ⟨hi, hcall⟩ hiZ
         (has.symm ▸ hfreeze) (has.symm ▸ hrest) with h | h
     · obtain ⟨w, -, hw⟩ := h
       exact Finset.mem_image.mpr ⟨a, hold a rfl w hw, hak⟩
@@ -579,8 +579,7 @@ private theorem slowCarry_from_source (hv : (epbsSystem ep V).Valid r)
 uses the previous-slot cover. -/
 private theorem ballotAbove_of_slow_of_labels (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u σ : Nat}
-    (hD : DrainedFrom r g rh aR u z) [Nonempty V]
-    (hK : JointCarryStep r rh ((g / (4 * r.1.ΔAC)).toNat + 3) g rh)
+    (hD : DrainedFrom r g rh aR u z) (hK : JointCarryStep r rh ((g / (4 * r.1.ΔAC)).toNat + 3) g rh)
     {L : Lock} {n : Nat} (hL : SourceLock r σ L n) (hnz : r.2.cutTime n ≤ z)
     (hf : L.fast = false) (hs : 1 ≤ L.slot)
     (hgPrev : g ≤ 4 * r.1.ΔAC * (L.slot - 1 : Nat))
@@ -673,8 +672,7 @@ private theorem ballotAbove_of_slow_of_labels (hv : (epbsSystem ep V).Valid r)
 
 private theorem ballotAbove_of_slow_of_window (hv : (epbsSystem ep V).Valid r)
     (hnc : ¬ (epbsSystem ep V).Excuse r) {g aR z : Time} {u σ : Nat}
-    (hD : DrainedFrom r g rh aR u z) [Nonempty V]
-    (hK : JointCarryStep r rh ((g / (4 * r.1.ΔAC)).toNat + 3) g rh)
+    (hD : DrainedFrom r g rh aR u z) (hK : JointCarryStep r rh ((g / (4 * r.1.ΔAC)).toNat + 3) g rh)
     {L : Lock} {n : Nat} (hL : SourceLock r σ L n) (hnz : r.2.cutTime n ≤ z)
     (hf : L.fast = false) (hs : 1 ≤ L.slot)
     (hWindow : g ≤ 4 * r.1.ΔAC * (L.slot + 1 - ep.k : Nat))

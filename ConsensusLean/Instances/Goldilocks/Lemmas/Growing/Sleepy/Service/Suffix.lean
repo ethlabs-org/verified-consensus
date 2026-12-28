@@ -187,7 +187,6 @@ theorem suffix_agree_from {ini} (hrun : Growing.GoldilocksRun proposer dg H tr i
     (hti : tr.time i = sp.ts s)
     (hPQ : P.parent = some d.head.root)
     {D : AC.Blk sp.n (List (FG.Att sp.n))} (hsD : ℓp.frame.Anc d.start D)
-    (hDQ : ℓp.frame.Anc D d.head)
     (hviab : ∀ X, ℓp.frame.Anc D X → ℓp.frame.Anc X d.head → X ∈ ℓp.frame.viableHeads)
     {y : Fin sp.n} {j : Nat} (hy : y ∈ H (tr.time j))
     {ℓy : ACLabel (goldilocksNode sp)} {e : AC.Em sp (List (FG.Att sp.n))}
@@ -216,7 +215,7 @@ theorem suffix_agree_from {ini} (hrun : Growing.GoldilocksRun proposer dg H tr i
   have hXU := mem_upTo_of_frame hrun hpj hij hc (Compose.mem_of_anc_left hDX
     (Compose.mem_of_anc_left hsD (acProposal_start_anc_head (frameIn_at hrun hnc hpi hc).1 hd).1))
   exact Compose.suffix_agree_of (hrun.upTo h0) (hnc.upTo _) hsv hpj hP' hPs hc' hcall hd' hti hPQ
-    hsD hDQ hviab hy hcy' hes hdeadline (le_min hib hij) (le_min hjb le_rfl) hflQ' X hDX hXQ
+    hsD hviab hy hcy' hes hdeadline (le_min hib hij) (le_min hjb le_rfl) hflQ' X hDX hXQ
     (RunTrace.anc_upTo_of_right hrun.toLocalRun hnc h0 hXU hanc)
 
 /-- **No old child of `Q` is eligible at the voter** under growing faults, under the service from

@@ -233,9 +233,7 @@ theorem result_result_compatible_window_before_at {ini} (hrun : ACRun proposer t
     {x x' : Fin sp.n} {i i' : Nat} (hx : x ∈ H (tr.time i)) (hx' : x' ∈ H (tr.time i'))
     {C C' : Blk sp.n FGP} {CV CV' : Set (Vote sp.n)}
     (hR : ResultAt tr x i s C CV) (hR' : ResultAt tr x' i' s C' CV')
-    (hi : tr.time i ≤ b) (hi' : tr.time i' ≤ b)
-    (_hreset : ∀ q ≤ i, tr.RestartAt x q → tr.time q ≤ sp.ts s)
-    (_hreset' : ∀ q ≤ i', tr.RestartAt x' q → tr.time q ≤ sp.ts s) :
+    (hi : tr.time i ≤ b) (hi' : tr.time i' ≤ b) :
     Compatible U C C' :=
   (ResultAt.confirmation hrun hsync ha hx hR hi (le_max_left _ _)).compatible (K := .full _) hrun
     (ResultAt.confirmation hrun hsync ha hx' hR' hi' (le_max_right _ _)) nofun
@@ -247,9 +245,7 @@ theorem result_optimistic_compatible_window_before_at {ini}
     {x x' : Fin sp.n} {i i' : Nat} (hx : x ∈ H (tr.time i)) (hx' : x' ∈ H (tr.time i'))
     {C O : Blk sp.n FGP} {CV CV' : Set (Vote sp.n)}
     (hR : ResultAt tr x i s C CV) (hO : OptimisticLockAt tr x' i' s O CV')
-    (hi : tr.time i ≤ b) (_hi' : tr.time i' ≤ b)
-    (_hreset : ∀ q ≤ i, tr.RestartAt x q → tr.time q ≤ sp.ts s)
-    (hP : ∀ v ∈ (tr.state x i).pool s, v.val ∈ K.committee s)
+    (hi : tr.time i ≤ b) (hP : ∀ v ∈ (tr.state x i).pool s, v.val ∈ K.committee s)
     (hsize : (K.committee s).ncard = sp.committeeSize) : Compatible U C O :=
   (ResultAt.confirmation hrun hsync ha hx hR hi (hsize ▸ Set.ncard_le_ncard
     (by rintro _ ⟨v, hv, rfl⟩; exact hP v hv))).compatible (K := K) hrun

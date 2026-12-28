@@ -920,7 +920,7 @@ theorem AC.tryHead_carry_of_live_comparable {sp : Goldilocks.AC.ACParams} {A : S
       · exact Or.inr (hF'.symm ▸ hFb)
       · rw [htarget]
         exact comparable_of_extends hRoot (hLocks l₀ hl₀) hxl
-  apply tryHead_target_of_walk hTree hRoot hF hb hFb _ hReady self
+  apply tryHead_target_of_walk hTree hRoot hF hFb _ hReady self
   unfold walk at hWalk ⊢
   dsimp only at hWalk ⊢
   have hDom := hWalk _ _ rfl

@@ -125,7 +125,7 @@ theorem boundedSource_sameSlot (hv : (epbsSystem ep V).Valid r)
   · exact comp (deadline hW hn hnz hr)
   rcases kind hW' with hr | ho'
   · exact comp (hs.symm ▸ deadline hW' hm hmz hr)
-  exact optimistic_optimistic_comparable hv hnc hF (honestEmitsOnce_of_run hv) hW hW' ho ho' hs
+  exact optimistic_optimistic_comparable hv hnc hF hW hW' ho ho' hs
     hL.slot_ge (jointLock_slot_le_horizon hv (hL.joint_of_fast (hOpt ho)))
 
 /-- Status carry step for the bounded reset family in a drained admissible run. -/

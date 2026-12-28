@@ -111,7 +111,7 @@ theorem proposerNodeFloorPrev_of_window {g lo hi : Time} {M : Nat} {top : Prop}
     rw [htgt, hst]
     exact runExtends_pending_of_anc hcb hTH hTF .pending
   -- a resolved target: its viable witness is above the proposer's floor
-  obtain ⟨p, hp, W, hWt, hWV, hWl⟩ := emitted_resolved_cast_witness hh.clean ha hst hq hqa
+  obtain ⟨p, hp, W, hWt, hWV, hWl⟩ := emitted_resolved_cast_witness hh.clean ha hst
   have hWH : W ∈ HonestBlocks r := fgBeforeCall_honestBlocks hv hjl hy hWt
   have hFW : Goldilocks.Anc (HonestBlocks r) F W :=
     floor_anc_of_frameWindow hW hh.clean hp h0 hy hwi hjlo hjhi hilo hihi hWt hWV hagree

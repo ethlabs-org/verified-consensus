@@ -78,17 +78,9 @@ theorem opening_old_lock (hclean : CleanRun r) {g aR z : Time} {i : Nat}
     · linarith
     · rw [h]; linarith
   rcases le_or_gt (evtTime r j) (slotStart r (drainTime ep r aR)) with hpre | hpost
-  · have hrc : resetCut r g < evtTime r j := by
-      have h1 : resetCut r g < slotStart r L.slot := by
-        change 4 * r.1.ΔAC * (((max g 0 / (4 * r.1.ΔAC)).toNat + 3 : Nat) : Time) <
-          4 * r.1.ΔAC * (L.slot : Time)
-        have : (((max g 0 / (4 * r.1.ΔAC)).toNat + 3 : Nat) : Time) < L.slot := by
-          exact_mod_cast (show (max g 0 / (4 * r.1.ΔAC)).toNat + 3 < L.slot by omega)
-        nlinarith
-      exact h1.trans_le hts
-    obtain ⟨F, hF, -⟩ := id hLw
+  · obtain ⟨F, hF, -⟩ := id hLw
     exact preDrain_lock_below_opening hclean hB margin deadline hD unanimous
-      (l := L) hon hrc hpre hlive hlt hw rfl hL ⟨F, hF, .refl⟩ hLw
+      (l := L) hon hpre hlive hlt hw rfl hL ⟨F, hF, .refl⟩ hLw
   · have carried := carriedOn_confLock_drained hv hnc hDdt (gst_margin_of_drained hDdt).le
       (le_add_of_nonneg_right zero_le_one)
     obtain ⟨a₀, j₀, ha₀, ha₀s, ha₀t, ha₀z⟩ :=

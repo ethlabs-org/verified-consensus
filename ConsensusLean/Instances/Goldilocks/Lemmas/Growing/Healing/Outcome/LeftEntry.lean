@@ -188,7 +188,7 @@ private theorem signed_source_lock_after_drain_at
       (Compose.Growing.projAC_state_at hrun hvj)
   obtain ⟨hsrc, h⟩ := Compose.Growing.selected_source_lock_after_drain_at
     (Compose.Growing.acRun_upTo hrun hnc hj).localRun hrun.vstart hvj hΦ
-    (Compose.Growing.frame_upTo_at hrun hnc hvj hpc) (by rw [hst]; exact hto) (ht ▸ hk)
+    (Compose.Growing.frame_upTo_at hrun hvj hpc) (by rw [hst]; exact hto) (ht ▸ hk)
   refine ⟨hfg ▸ htree hsrc, h.imp ?_ ?_⟩
   · rintro ⟨c, hcj, l, D, hfloor, hfl, hDC⟩
     exact ⟨c, by omega, l, D, hfloor,

@@ -136,7 +136,6 @@ theorem head_held_before_of_max {V : Type} [Fintype V] [DecidableEq V] {ep : Epb
     (hT3 : T ≤ 4 * r.1.ΔAC * a.slot + 3 * r.1.ΔAC)
     {y : V} {k : Nat} (hy : r.2.point.HonestAt y (evtTime r k)) (hc : IsCall r y k)
     (hz : evtTime r k ≤ z)
-    (_hd : deadline r y k (max (evtTime r i) g) r.1.ΔAC ≤ 4 * r.1.ΔAC * a.slot + 3 * r.1.ΔAC)
     (hf : 4 * r.1.ΔAC * a.slot + 3 * r.1.ΔAC ≤ evtTime r k)
     (hrs : ∀ j ≤ k, RestartAt r y j → evtTime r j ≤ 4 * r.1.ΔAC * a.slot) :
     let H := (Reads.atCut r y k).node.ac.heads
@@ -158,7 +157,6 @@ theorem head_held_before_freeze_of_max {V : Type} [Fintype V] [DecidableEq V] {e
     (hτ : max (evtTime r i) g < 4 * r.1.ΔAC * a.slot + 2 * r.1.ΔAC)
     {y : V} {k : Nat} (hy : r.2.point.HonestAt y (evtTime r k)) (hc : IsCall r y k)
     (hz : evtTime r k ≤ z)
-    (hd : deadline r y k (max (evtTime r i) g) r.1.ΔAC ≤ 4 * r.1.ΔAC * a.slot + 3 * r.1.ΔAC)
     (hf : 4 * r.1.ΔAC * a.slot + 3 * r.1.ΔAC ≤ evtTime r k)
     (hrs : ∀ j ≤ k, RestartAt r y j → evtTime r j ≤ 4 * r.1.ΔAC * a.slot) :
     let H := (Reads.atCut r y k).node.ac.heads
@@ -170,15 +168,14 @@ theorem head_held_before_freeze_of_max {V : Type} [Fintype V] [DecidableEq V] {e
   have hΔ : 0 < r.1.ΔAC := r.1.ΔAC_pos
   have h1 : max (max (evtTime r i) g) (4 * r.1.ΔAC * a.slot) <
       4 * r.1.ΔAC * a.slot + 2 * r.1.ΔAC := max_lt hτ (by linarith)
-  exact head_held_before_of_max hv hnet hx hs (by linarith) le_rfl hy hc hz hd hf hrs
+  exact head_held_before_of_max hv hnet hx hs (by linarith) le_rfl hy hc hz hf hrs
 
 open Family Model in
 /-- **A HEAD ballot is held before the next slot's freeze.** Let an honest `x` send or admit,
 after the GST `g` and before `ts(s) + 2Δ`, a HEAD ballot `a` of slot `s`. At an honest call of `y`
-whose relay deadline for it, and the freeze `ts(s) + 3Δ` of slot `s + 1`, are not after the call,
-and with `y` not restarted after `ts(s)` (stock Goldilocks' `joined`), `y`'s pool before the call
-holds `a`, or two other slot-`s` ballots of its signer (the pool's equivocation cap), stamped
-before the freeze. -/
+not before the freeze `ts(s) + 3Δ` of slot `s + 1`, and with `y` not restarted after `ts(s)`
+(stock Goldilocks' `joined`), `y`'s pool before the call holds `a`, or two other slot-`s` ballots
+of its signer (the pool's equivocation cap), stamped before the freeze. -/
 theorem head_held_before_freeze {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams}
     {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid r) {g z : Time}
     (hnet : NetService r g z) {x : V} {i : Nat} {a : HeadVote (Fintype.card V)}
@@ -186,7 +183,6 @@ theorem head_held_before_freeze {V : Type} [Fintype V] [DecidableEq V] {ep : Epb
     (hg : g ≤ evtTime r i) (hτ : evtTime r i < 4 * r.1.ΔAC * a.slot + 2 * r.1.ΔAC)
     {y : V} {k : Nat} (hy : r.2.point.HonestAt y (evtTime r k)) (hc : IsCall r y k)
     (hz : evtTime r k ≤ z)
-    (hd : deadline r y k (evtTime r i) r.1.ΔAC ≤ 4 * r.1.ΔAC * a.slot + 3 * r.1.ΔAC)
     (hf : 4 * r.1.ΔAC * a.slot + 3 * r.1.ΔAC ≤ evtTime r k)
     (hrs : ∀ j ≤ k, RestartAt r y j → evtTime r j ≤ 4 * r.1.ΔAC * a.slot) :
     let H := (Reads.atCut r y k).node.ac.heads
@@ -195,8 +191,7 @@ theorem head_held_before_freeze {V : Type} [Fintype V] [DecidableEq V] {ep : Epb
         a₁.signer = a.signer ∧ a₂.signer = a.signer ∧ a₁.slot = a.slot ∧ a₂.slot = a.slot ∧
         (∃ u < 4 * r.1.ΔAC * a.slot + 3 * r.1.ΔAC, (a₁, u) ∈ H) ∧
         ∃ u < 4 * r.1.ΔAC * a.slot + 3 * r.1.ΔAC, (a₂, u) ∈ H :=
-  head_held_before_freeze_of_max hv hnet hx hs (by rwa [max_eq_left hg]) hy hc hz
-    (by rwa [max_eq_left hg]) hf hrs
+  head_held_before_freeze_of_max hv hnet hx hs (by rwa [max_eq_left hg]) hy hc hz hf hrs
 
 open Family in
 /-- **A sent or admitted envelope is not rooted at genesis.** No AC call emits an envelope, and
@@ -370,7 +365,7 @@ theorem heads_relayed_at_cast {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsP
     max_le hrc (by linarith)
   obtain ⟨-, hjl, e, he, -⟩ := hsa
   exact head_held_before_freeze hv hnet (htc ▸ hxc) hsc (hg.trans hlc) (by linarith) (hta ▸ hav)
-    ⟨hjl, List.ne_nil_of_mem he⟩ hz (by linarith) (by linarith) hrs
+    ⟨hjl, List.ne_nil_of_mem he⟩ hz (by linarith) hrs
 
 open Family in
 /-- The reader of a regular tally of slot `s` did not restart after `ts(s)`. -/
@@ -434,8 +429,7 @@ private theorem regular_read_holds {V : Type} [Fintype V] [DecidableEq V] {ep : 
       (hu : (c, u) ∈ (Reads.atCut r v₂ k).node.ac.heads) : c ∈ q₂.heads.held :=
     hheld c u (hA₂L _ (hpers _ hu)) (hcs.trans hs₂.symm)
   exact (head_held_before_freeze_of_max hv hnet hx hsj hm hyk (tick_isCall hv hk) (hkt ▸ hz)
-    ((deadline_le hrsk).trans (by linarith)) hkt.ge hrsk).imp
-    (fun ⟨_, _, hm⟩ => inHeld rfl hm)
+    hkt.ge hrsk).imp (fun ⟨_, _, hm⟩ => inHeld rfl hm)
     fun ⟨a₁, a₂, h12, h1, h2, hs1, hs2, hl1, hl2, ⟨_, _, hm₁⟩, _, _, hm₂⟩ =>
       ⟨a₁, inHeld hl1 hm₁, a₂, inHeld hl2 hm₂, h12, h1, h2, hs1, hs2, hl1, hl2⟩
 

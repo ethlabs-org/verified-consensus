@@ -611,7 +611,7 @@ theorem majorityCastCover_confLock (hv : (epbsSystem ep V).Valid r)
     MajorityCastCover r z (ConfLock r b z P) := by
   have hΔ := r.1.ΔAC_pos
   refine majorityCastCover_iff.mpr ?_
-  intro l n hl hg0 P hP hPr a j ha hjz hlt hlinesQ hprior hRH hRR q hq hqa hqh A hA b hb hbr sp M
+  intro l n hl _ P hP hPr a j ha hjz hlt hlinesQ hprior hRH hRR q hq hqa hqh A hA b hb hbr sp M
   have hgl := hQg l n hl
   have hFl : CommitteeHonestHalf r l.slot := hH.committeeHalf hv (r.2.key a.signer) hgl
   rcases Nat.lt_or_ge (l.slot + 1) a.slot with hnext | hfirst
@@ -627,17 +627,14 @@ theorem majorityCastCover_confLock (hv : (epbsSystem ep V).Valid r)
   have hbx : Extends q.frame ⟨b.root, .pending⟩ l.target :=
     extends_pending_target hb (hbr.trans hPr)
   have hxx : RunExtends r l.target l.target := ⟨P, hP, .refl⟩
-  rcases Compat.confirms_iff.mp hc' with ⟨hk, hgc⟩ | ⟨hk, -⟩
+  rcases Compat.confirms_iff.mp hc' with ⟨hk, -⟩ | ⟨hk, -⟩
   · -- a regular read: its score set relayed into the cast's views
     have hRR' := regularRead_of_confirms hi hon hq' hk hqm hc'
-    have hFB : ∃ B ∈ q'.frame.tree, B.root = l.target.root := by
-      obtain ⟨B, hB, -, hBr, -⟩ := (Confirmation.deepest_spec hgc).1.1
-      exact ⟨B, hB, hBr⟩
     obtain ⟨S, hPart, hSm⟩ : ∃ S : Finset (Fin sp.n), M.participants.card < 2 * S.card ∧
         ∀ k ∈ S, ∃ c ∈ M.held, c.signer = k ∧ c ∈ M.support ∧ Extends q.frame l.target c.target ∧
           ∀ d ∈ M.held, d.signer = k → d = c := by
       obtain ⟨S, h1, -, h3⟩ := regular_score_cover_at hv hnc hnet hRR' hez hgl
-        (restarts_le_of_healthy hv hH hgl v₀ e) .refl hFB hg0 hxx hP hPr ha hjz hbs hq hqa hqh hA
+        (restarts_le_of_healthy hv hH hgl v₀ e) .refl hxx hP hPr ha hjz hbs hq hqa hqh hA
         hb hbr
       exact ⟨S, h1, h3⟩
     have hSsub : S ⊆ M.participants := fun k hk =>

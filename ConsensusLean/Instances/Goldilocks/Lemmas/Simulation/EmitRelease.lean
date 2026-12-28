@@ -54,7 +54,7 @@ theorem emit_released_of (hv : rho.StructuralValid)
     have hm := List.mem_of_getElem? he
     have ht0 := (hv.in_horizon _ hm).1
     have hnow : (stateAt S rho hn v i).now = t :=
-      (now_eq_lastClock S rho hn hv v i).trans (lastClock_of_deliver S rho hv v he)
+      (now_eq_lastClock S rho hn v i).trans (lastClock_of_deliver S rho hv v he)
     rw [eventCuts_deliver S rho hn i v o t he] at hmem
     have hmem' := hmem
     rw [← self_eq_ownKey S rho hn v i] at hmem'
@@ -111,6 +111,6 @@ theorem emit_released_of (hv : rho.StructuralValid)
         (List.mem_flatMap.mpr ⟨_, hcut, List.mem_map.mpr ⟨em, hem, rfl⟩⟩)
     have hval : em.msg.val = rho.ownKey v := emits_val_of_mem_exec _ _ _ _ _ _ hcut em hem
     rw [voteObj_eq_pollObj S rho hval]
-    exact releasedFrom_of_pending S rho hn hv he hb
+    exact releasedFrom_of_pending S rho hn hv hb
 
 end Consensus.Goldilocks.Simulation

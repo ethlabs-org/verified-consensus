@@ -228,7 +228,7 @@ theorem step_keeps_ready_target_of_tick (self : Fin sp.n) (c : (epbsAC sp).Call)
   · subst hres
     exact (hpre l hl hls).of_pools rfl rfl
   have keepE := (AC.envelopes_step pre Ψ t self c hres).1
-  have keepO := AC.obs_step pre Ψ t self c hres
+  have keepO := AC.obs_step pre Ψ t self c
   have old (h : l ∈ pre.locks) : FullReadyIn Φ out.1 l.target := (hpre l h hls).mono keepE keepO
   -- a message or block call: an optimistic step and a HEAD attempt on the updated state
   have update (R : State sp.n) (hRl : R.locks = pre.locks)

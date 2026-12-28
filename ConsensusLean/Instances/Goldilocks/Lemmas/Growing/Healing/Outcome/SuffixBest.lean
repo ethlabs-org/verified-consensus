@@ -73,7 +73,7 @@ theorem reset_suffix_best_at
   have hPhiU := Outcome.frame_tree_subset hrun hpi hci
   have hPsiU := Outcome.frame_tree_subset hrun hy hcy.1
   exact suffix_best_of_views hU hPhi hPhiU hPsiU (fun _ hB => hB.1.1) hti
-    (hp.reset_views_agree_at hpH hdesignated hactual hPs hci hcall hd hti hpay hy hcy hes
+    (hp.reset_views_agree_at hpH hdesignated hPs hci hcall hd hti hpay hy hcy hes
       hdeadline hib hjb hPv.1.1 hg hgi hgj hjoi hjoj)
     hQt hPQ hPs hPv.1.1 hXQ hne hXv hCQ
     (fun hCP hXC => hp.reset_winner_voter_tree_at hy hcy hes hPv hCP (haX.trans hXC))

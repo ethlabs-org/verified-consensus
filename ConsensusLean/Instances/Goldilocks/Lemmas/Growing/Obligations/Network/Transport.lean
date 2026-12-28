@@ -275,7 +275,7 @@ private theorem signed_released_by_at (hn : 1 ≤ Fintype.card V) (hv : rho.Exec
       have h2' : t' ≤ s + (R : Time) * E.ΔAC := h2
       rw [le_antisymm (by linarith) h1, hR] at h3
       exact Bool.false_ne_true h3
-    have ha := tick_sign_held S rho hn hv he hp (preNode_releasable_at S rho hn hv he) hcut hR
+    have ha := tick_sign_held S rho hn hv he hp hcut hR
     have hobj := heldObj_eq_attObj S rho (attest_val_of_mem_exec _ _ _ _ _ _ hcut)
     obtain ⟨r, hsr, hre, hr⟩ := released_by_of_release_liveness (Δ := E.ΔAC) (e := max s g)
       (release := S.release (Model.pubOf E) (rho.ownKey v))

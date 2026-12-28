@@ -32,7 +32,7 @@ theorem no_early_optimistic {s₀ : Start} (hrun : SleepyFrom r s₀) {i : Nat}
   have ht := (evtTime_mono hvalid hj'.le hi).trans_eq (proposed_time hQ.1)
   have hΔ := r.1.ΔAC_pos
   obtain ⟨e, he, ℓ, hℓ, ⟨q, hq, hk, hs, -⟩ | h⟩ := slottedConfirmation_iff.mp hx
-  · have htime := logged_regular_time hvalid he hℓ hq hk
+  · have htime := logged_regular_time hvalid he hq hk
     rw [hs] at htime
     push_cast at htime
     linarith

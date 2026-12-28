@@ -28,13 +28,11 @@ theorem simTraceAt_state_all (hv : rho.StructuralValid) (v : V) :
     ∀ i ≤ rho.events.length, (stateAt S rho hn v i).node =
         (simTraceAt S rho hn).state (rho.ownKey v) (cutMap S rho hn i) := by
   rw [simTraceAt_eq]
-  exact simTrace_state_of S rho hn hv (fun he hnode => hnode ▸ event_honest_zero S rho hv he)
+  exact simTrace_state_of S rho hn hv
 
-/-- Time-local state interface: the trace state at the mapped cut is the engine node
-state observed while that node is honest. -/
+/-- The trace state at the mapped cut is the engine node state (`simTraceAt_state_all`). -/
 theorem simTraceAt_state (hv : rho.StructuralValid) {v : V} {i : Nat}
-    (_hh : v ∉ rho.faultyAt (rho.cutTime i)) (hi : i ≤ rho.events.length) :
-    (simTraceAt S rho hn).state (rho.ownKey v) (cutMap S rho hn i) =
+    (hi : i ≤ rho.events.length) : (simTraceAt S rho hn).state (rho.ownKey v) (cutMap S rho hn i) =
       (stateAt S rho hn v i).node :=
   (simTraceAt_state_all S rho hn hv v i hi).symm
 
