@@ -2,7 +2,7 @@ module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CastInput
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Ptc
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CarryCast
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.OnCarrier
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.OnCarrier
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.PoolSeats
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.WriteRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayRun
@@ -70,7 +70,8 @@ theorem emitted_signer_key (hv : (epbsSystem ep V).Valid r)
   rw [← huniq q' hq' q hmem a h ha hh hsa, hka, hkey]
   exact r.2.key.apply_symm_apply v
 
-private theorem emitted_le_voted_atCut (hv : (epbsSystem ep V).Valid r)
+/-- A later cut remembers the slot of every earlier HEAD emission. -/
+theorem emitted_le_voted_atCut (hv : (epbsSystem ep V).Valid r)
     {a : HeadVote (Fintype.card V)} {i j : Nat} (hij : i < j) (hj : j ≤ r.2.events.length)
     (ha : EmittedAt r a i) :
     (a.slot : Int) ≤ (Reads.atCut r (r.2.key a.signer) j).node.ac.voted := by
