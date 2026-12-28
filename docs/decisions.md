@@ -356,8 +356,8 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
     and one delay. The post-heal proofs do not
     consume the row-timing components of their premise bundles, which is why the nonfinal latency does not read
     `fgSlots`; this is not a theorem that removes all row assumptions.
-  - heal `catchUp + M_f` (`contract_heal`), with `M_f = healMargin = 16 L_drain + 8k + 28δ_t + 28X + 56 + 5G` and
-    `L_drain = 2k + X` (expanded `40k + 28δ_t + 44X + 56 + 5G`; heal `367` at `k = 2, X = 1, δ_t = 6, G = 0`). It is the final
+  - heal `catchUp + M_f` (`contract_heal`), with `M_f = healMargin = 24k + 20δ_t + 36X + 56 + 5G`
+    (heal `279` at `k = 2, X = 1, δ_t = 6, G = 0`). It is the final
     route's heal bound on the key-dependent rise-round route at `λ = 2Δ` (the closed-form reset bound
     `ready + (healthyResetCoeff + 4k)·Δ + 5(d + GΔ)`, using `final_reset_bounds_within` at effective latency
     `d + GΔ`, which covers the four-attempt bound
@@ -365,10 +365,10 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
     is the raw vote latency; the nonfinal route pays `4GΔ` on both sides. The floors count
     from a start `a` up to `k` slots before the reset, `ResetWithin`, so `a` is bounded without the `4k`. The test
     `Obligations.Test.Contract.heal_val` checks the identity
-    `(16 L_drain + 8k + 28δ_t + 28X + 46)·Δ + 5λ + 5GΔ − 2 = healMargin·Δ − 2`),
+    `(24k + 20δ_t + 36X + 46)·Δ + 5λ + 5GΔ − 2 = healMargin·Δ − 2`),
     which gives a lower heal than the earlier five-window frame route; the untrusted reset coefficient
     `healthyResetCoeff = 16k + 16X + 16(δ_t + X) + 40` moves with it, and
-    `M_f` also covers the nonfinal reset reserve for `δ_t ≥ 6` (`healthyMargin_ge_reset`, slack `16k + 12δ_t + 8X − 13 + 5G`). A
+    `M_f` also covers the nonfinal reset reserve for `δ_t ≥ 6` (`healthyMargin_ge_reset`, slack `4δ_t − 13 + 5G`). A
     smaller heal makes `healthyLive` and `healedSafe` hold from earlier and shortens `healedSafe`'s progress window,
     so both get stronger; `Admissible` does not bound the heal, and the generic realizability witnesses give
     `SafeActive` from every start, so realizability is unaffected.
@@ -410,17 +410,17 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   rows needs a second headline conjunct in the instance statements (S2) or a per-family index filter in the core
   `Contract` (S3). The cost: under `some D` the sleepy, healthy and healed-safety rows, and the continuation
   rows of `GoldilocksContinues` (stated at the same headline contract), all lose the gaps
-  `X > xMax(D) = ⌊(4D − 315)/44⌋` at `k = 2`, `δ_t = 6`, `G = 0` (`D = 300` keeps `X ≤ 20`), although the paper
+  `X > xMax(D) = ⌊(4D − 235)/36⌋` at `k = 2`, `δ_t = 6`, `G = 0` (`D = 300` keeps `X ≤ 26`), although the paper
   sketch gives Sleepy safety and liveness under the live-lock anchor with no gap bound. S2 or S3 is the upgrade path;
   proving the healthy rows for every `X` (S4) would remove the restriction. At `deepDepth = none` every gap is
   admitted (`deep_final` is vacuous), up to the reindexing `{X // DeepAdmits S A X} ≃ ℕ+`. The depth must admit the
   final pattern's tolerance gap `3·finalSlots + 2` (`deep_final`; `ProgressTolerant` needs `span + 2 ≤ gap` for every
-  provided capability), so `4D ≥ 40k + 28δ_t + 132·finalSlots + 155 + 5G`: at stock numbers `D ≥ 167`, where
-  `X ≤ 8` (`xMax(167) = 8`, exactly the final pattern's gap). S2 keeps this bound, since `ProgressTolerant` is
-  checked at the restricted headline contract; S3 would keep the stock least depth at `D ≥ 90` (gap `1` admitted),
+  provided capability), so `4D ≥ 24k + 20δ_t + 108·finalSlots + 139 + 5G`: at stock numbers `D ≥ 131`, where
+  `X ≤ 8` (`xMax(131) = 8`, exactly the final pattern's gap). S2 keeps this bound, since `ProgressTolerant` is
+  checked at the restricted headline contract; S3 would keep the stock least depth at `D ≥ 68` (gap `1` admitted),
   since its tolerance witness comes from the unrestricted index while the healthy rows read only admitted gaps.
-  At stock numbers (`k = 2`, `δ_t = 6`, `finalSlots = 2`, `G = 0`) the bound is `667 ≤ 4D`, and the least such
-  depth is `D = 167` (`4D = 668`). Every claim at the headline contract, `GoldilocksContinues` included, holds
+  At stock numbers (`k = 2`, `δ_t = 6`, `finalSlots = 2`, `G = 0`) the bound is `523 ≤ 4D`, and the least such
+  depth is `D = 131` (`4D = 524`). Every claim at the headline contract, `GoldilocksContinues` included, holds
   only for assumption sets `A` that satisfy `deep_final` (a field of `ContractAssumptions`) and at admitted gaps.
 - **Deep FG sources: a reset budget in the generic healing contract.** A deep
   candidate of state height above `H_z` is excluded only until the end `c_z + 4DΔ` of the deep quarantine, after

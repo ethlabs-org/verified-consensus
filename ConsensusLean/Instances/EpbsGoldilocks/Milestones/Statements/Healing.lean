@@ -32,14 +32,11 @@ def HealedFrom (u : Nat) (z : Time) := ∀ i j B C, HonestProposal r i B → Hon
 at most `k` slots later (`ResetWithin`). -/
 def resetCoeff (ep : EpbsParams) (X : Nat) := 16*ep.k + 16*X + 16*(ep.timeout+X) + 48
 
-/-- What the proofs need of the advertised heal coefficient: `24k + 20T + 36X + 83`. The final route
-needs all of it (`final_opening_before_anchor`). -/
+/-- The advertised heal coefficient is `24k + 20T + 36X + 83`. The final route needs all of it
+(`final_opening_before_anchor`). -/
 theorem healCoeff_ge (ep : EpbsParams) (X : ℕ+) (cap : Capability) :
-    24 * ep.k + 20 * ep.timeout + 36 * (X : Nat) + 83 ≤ (epbsContract ep).params.heal cap X := by
-  change _ ≤ 40 * ep.k + 28 * ep.timeout + 44 * (X : Nat) + 75
-  have := X.pos
-  have := ep.two_le_k
-  omega
+    24 * ep.k + 20 * ep.timeout + 36 * (X : Nat) + 83 ≤ (epbsContract ep).params.heal cap X :=
+  le_rfl
 
 /-- The heal coefficient covers the catch-up and one delay more, so the readers are ready before the
 heal point (`ProtocolBlocks.ready_le_heal`). -/

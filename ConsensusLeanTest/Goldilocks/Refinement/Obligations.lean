@@ -17,13 +17,13 @@ Labelled by kind (CONTRIBUTING "Statements"):
   for stock signing and release, and `assumptions_iff_calendar` characterises arbitrary schedules.
   `assumptions_empty_of_timeout` rejects `δt = 5`; `assumptions_empty_of_never_sign` rejects
   an always-false signing calendar. With deep sources at `k = 2, δt = 6`, the assumptions exist at
-  depth `167` (`assumptions_deep_167`), and at `166` no setup with `k = 2, δt = 6` has any
-  (`assumptions_empty_of_deep_166`).
+  depth `131` (`assumptions_deep_131`), and at `130` no setup with `k = 2, δt = 6` has any
+  (`assumptions_empty_of_deep_130`).
 * (b) The coefficients at those setups (phase 2, `Δp = Δe`): `contract_catchUp` is `19`
   (`catchUp_small`, `catchUp_large`); the outage look-back
   `8k + 6` covers catch-up + 1 at every `k`
   (`eta_covers_catchUp`, `eta_k_two_five`); lag `4k + 6`, recovery `9`, budget `4k − 5`
-  (`outage_lag_recovery_budget`); heal `catchUp + M_f` on the rise-round route, `367` at
+  (`outage_lag_recovery_budget`); heal `catchUp + M_f` on the rise-round route, `279` at
   `k = 2, δt = 6, X = 1` (`heal_val`).
   `contract_latency` takes its documented value (`4X + 6`, `4(X + 3c) + 1`) at each capability,
   and both Sleepy margins hold there.
@@ -119,8 +119,8 @@ theorem assumptions_iff (S : Setup) : S.sign = (fun _ _ _ => true) →
     S.release = (fun _ _ _ => true) →
     (Nonempty (ContractAssumptions S) ↔ 6 ≤ S.δt ∧
       ∀ D, S.deepDepth = some D →
-        40 * S.k + 28 * S.δt + 67 + 5 * 0 +
-          44 * (3 * ((6 + (4 * 2 - 6) + 0 + 0 + 3) / 4) + 2) ≤ 4 * D) := by
+        24 * S.k + 20 * S.δt + 67 + 5 * 0 +
+          36 * (3 * ((6 + (4 * 2 - 6) + 0 + 0 + 3) / 4) + 2) ≤ 4 * D) := by
   intro hsign hrelease
   refine ⟨fun ⟨A⟩ => ⟨A.healthy.six_le_δt, fun D hD => ?_⟩, fun h => ⟨?_⟩⟩
   · have h := A.deep_final D hD
@@ -157,8 +157,8 @@ theorem assumptions_iff_calendar (S : Setup) : Nonempty (ContractAssumptions S) 
         ∃ t', t ≤ t' ∧ t' ≤ t + (R : Time) * pub.ΔAC ∧ S.release pub y t' = true) ∧
       3 * ((6 + (4 * c - 6) + R + G + 3) / 4) ≤ S.δt ∧
       ∀ D, S.deepDepth = some D →
-        40 * S.k + 28 * S.δt + 67 + 5 * G +
-          44 * (3 * ((6 + (4 * c - 6) + R + G + 3) / 4) + 2) ≤ 4 * D := by
+        24 * S.k + 20 * S.δt + 67 + 5 * G +
+          36 * (3 * ((6 + (4 * c - 6) + R + G + 3) / 4) + 2) ≤ 4 * D := by
   have e {c G R : Nat} (hc : 2 ≤ c) :
       (6 + (4 * c - 6) + R + G + 3) / 4 = finalSlotsOf c R G := by unfold finalSlotsOf; omega
   constructor
@@ -176,19 +176,19 @@ theorem assumptions_empty_of_timeout (S : Setup) (h : S.δt = 5) :
     IsEmpty (ContractAssumptions S) :=
   ⟨fun A => by have := A.healthy.six_le_δt; omega⟩
 
-/-- (a) With deep sources at `k = 2`, `δt = 6`, the least admitted depth is `167`: the assumptions
-exist at `deepDepth = some 167` (stock signing and release). -/
-theorem assumptions_deep_167 :
-    Nonempty (ContractAssumptions { setupSmall with deepDepth := some 167 }) :=
+/-- (a) With deep sources at `k = 2`, `δt = 6`, the least admitted depth is `131`: the assumptions
+exist at `deepDepth = some 131` (stock signing and release). -/
+theorem assumptions_deep_131 :
+    Nonempty (ContractAssumptions { setupSmall with deepDepth := some 131 }) :=
   (assumptions_iff _ rfl rfl).2 ⟨le_rfl, fun D hD => by cases hD; norm_num [setupSmall]⟩
 
-/-- (a) Rejection: at `k = 2`, `δt = 6`, depth `166` admits no contract assumptions, for every
-setup and so whatever its calendars: `deep_final`'s left side is at least `667` (the FG slots,
-signing and release gaps only add), and `667 ≤ 4 · 166 = 664` fails. -/
-theorem assumptions_empty_of_deep_166 (S : Setup) (hk : S.k = 2) (hδ : S.δt = 6)
-    (hD : S.deepDepth = some 166) : IsEmpty (ContractAssumptions S) :=
+/-- (a) Rejection: at `k = 2`, `δt = 6`, depth `130` admits no contract assumptions, for every
+setup and so whatever its calendars: `deep_final`'s left side is at least `523` (the FG slots,
+signing and release gaps only add), and `523 ≤ 4 · 130 = 520` fails. -/
+theorem assumptions_empty_of_deep_130 (S : Setup) (hk : S.k = 2) (hδ : S.δt = 6)
+    (hD : S.deepDepth = some 130) : IsEmpty (ContractAssumptions S) :=
   ⟨fun A => by
-    have h := A.deep_final 166 hD
+    have h := A.deep_final 130 hD
     have := A.two_le_fgSlots
     unfold finalSlotsOf at h
     rw [hk, hδ] at h
@@ -237,16 +237,16 @@ theorem outage_lag_recovery_budget :
       (K setupSmall assumptionsSmall).params.recovery = 9 ∧
       (K setupSmall assumptionsSmall).params.budget = 3 := ⟨rfl, rfl, rfl⟩
 
-/-- (b) The heal coefficient is `catchUp + M_f` at every capability, `367` at `k = 2`, `δt = 6`,
-`X = 1` (`M_f = 348`, rise-round route). `M_f = healMargin` is the rise-round route's heal bound at
-`λ = 2Δ`: the route's coefficient `16L + 8k + 28δ_t + 28X + 46` (`L = healthyDrainLen`, without its
-`5λ − 2` term), with the lag `5λ = 10Δ` and signing reserve `5GΔ` added, is
+/-- (b) The heal coefficient is `catchUp + M_f` at every capability, `279` at `k = 2`, `δt = 6`,
+`X = 1` (`M_f = 260`, rise-round route). `M_f = healMargin` is the rise-round route's heal bound at
+`λ = 2Δ`: the route's coefficient `24k + 20δ_t + 36X + 46` (without its `5λ − 2`
+term), with the lag `5λ = 10Δ` and signing reserve `5GΔ` added, is
 `healMargin·Δ − 2`, where `G = A.signGap`. -/
 theorem heal_val (S : Setup) (A : ContractAssumptions S) (cap : Capability) (X : ℕ+) :
     contract_heal S A cap X = 19 + healMargin S A X ∧
-      contract_heal setupSmall assumptionsSmall cap 1 = 367 ∧
+      contract_heal setupSmall assumptionsSmall cap 1 = 279 ∧
       ∀ D : ℤ,
-        ((16 * healthyDrainLen S X + 8 * S.k + 28 * S.δt + 28 * (X : Nat) + 46 : Nat) : ℤ) * D +
+        ((24 * S.k + 20 * S.δt + 36 * (X : Nat) + 46 : Nat) : ℤ) * D +
             5 * (2 * D) + 5 * (A.signGap : ℤ) * D - 2 =
           (healMargin S A X : ℤ) * D - 2 := by
   refine ⟨rfl, rfl, fun D => ?_⟩
