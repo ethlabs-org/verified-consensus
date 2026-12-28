@@ -341,8 +341,8 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   `fgSlots`, the signing and release gaps `G` and `R`, and `X`. The outage lag, budget, look-back and recovery
   delay are fixed numbers, not guarantees.
 - **No ratio on the review surface.** `ContractAssumptions` takes the FG delay in slots, `fgSlots ≥ 2`. With signing and
-  release gaps 0 the timeout bound is `3·fgSlots ≤ δ_t`. In general the two waits are bounded by `G` and `R`
-  (`sign_liveness`, `release_liveness`), the timeout is `3·finalSlots ≤ δ_t` with
+  release gaps 0 the timeout bounds are `2·fgSlots ≤ δ_t` and `6 ≤ δ_t`. In general the two waits are bounded by `G` and `R`
+  (`sign_liveness`, `release_liveness`), the timeout is `2·finalSlots ≤ δ_t` with
   `finalSlots = ⌈(4·fgSlots + R + G)/4⌉` (`ContractAssumptions.finalSlots`), and with deep sources on the depth
   meets `deep_final`. `goldilocksAdvert` sets `slowDelay := 4·fgSlots − 6`, so in healthy
   runs the FG attestations of a round arrive within `fgSlots` slots (the paper's `c_F ≤ fgSlots`).
@@ -938,8 +938,8 @@ recorded reason says so. The rules are in `specs/epbs-goldilocks/tex/spec.tex`.
   `g` slots apart up to `c`, repeated at `c` and at `2c` with a last one at `3c`, come in time for `c + g ≤ δ_t`
   (`VoteTiming.repeating`). None of the repeated leaders may be in slot `c − 1`: at the end of the window that is slot
   `3c − 1`, which the window leaves out (below). At `c = 10`: `δ_t = 20` with the four leaders, `δ_t = 16` with the
-  seven at `0, 6, 10, 16, 20, 26, 30`. The certified statement asks for more, `finalWindow A = [0, c, 2c, 3c]` with
-  `3·finalSlots ≤ δ_t` (`ContractAssumptions`), and is the case `ContractAssumptions.healthy`. With signing and
+  seven at `0, 6, 10, 16, 20, 26, 30`. The certified statement is the first pattern, `finalWindow A = [0, c, 2c, 3c]` with
+  `2·finalSlots ≤ δ_t` (`ContractAssumptions`, `ContractAssumptions.healthy`). With signing and
   release gaps 0, `c = fgSlots`: at `fgSlots = 2` its window is `[0, 2, 4, 6]`.
 - **Leaders in any slots.** The final ledger needs no fixed pattern: `LedInTime` asks that every `X` slots have a start
   from which the honest leaders of the next `L` slots, wherever they are, come in time

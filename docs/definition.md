@@ -158,8 +158,8 @@ Three points are easy to miss.
 healthy regime from some time `g` on. The network is synchronous again and slow messages arrive in time. Fewer than `β·n`
 validators and fewer than `βK` of each committee are faulty, and all others are awake. A validator that stays offline can
 be counted as faulty. The leader pattern must recur until the heal point, which is `heal` delays after `max g 0`: in both
-protocols `24k + 20·timeout + 36X` delays, plus `75 + 5G` in Goldilocks and `83` in ePBS. The timeout must be at least `3·fgSlots`, in
-Goldilocks `3·finalSlots` ([the numbers](#the-numbers-of-the-two-protocols)).
+protocols `24k + 20·timeout + 36X` delays, plus `75 + 5G` in Goldilocks and `83` in ePBS. In ePBS the timeout must be at least
+`3·fgSlots`, in Goldilocks at least 6 and `2·finalSlots` ([the numbers](#the-numbers-of-the-two-protocols)).
 
 From the heal point on, ready readers of available and stable are safe, whatever happened before. This says nothing about
 earlier reads: a block confirmed before the heal point may still be rolled back, unless it is final or `persists` protects
@@ -234,7 +234,7 @@ is 4 delays.
 | `latency`, final | `4(X + 3·finalSlots) + 1` | `4(X + 3·fgSlots) + 1` | weaker guarantee |
 | leaders, available and stable | one proposer | the same | |
 | leaders, final | four, `finalSlots` apart | four, `fgSlots` apart | |
-| timeout | `δ_t ≥ 3·finalSlots`, for the healthy guarantees | `timeout ≥ 3·fgSlots`, for the healthy guarantees | |
+| timeout | `δ_t ≥ 2·finalSlots` and `δ_t ≥ 6`, for the healthy guarantees | `timeout ≥ 3·fgSlots`, for the healthy guarantees | |
 
 `G` and `R` bound how long a Goldilocks validator may wait for its turn to sign a finality vote, and then to release it.
 Both are 0 by default. They enter `finalSlots = ⌈(4·fgSlots + R + G)/4⌉`, which is `fgSlots` by default. Goldilocks can

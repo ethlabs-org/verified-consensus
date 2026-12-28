@@ -47,7 +47,7 @@ Under these conditions, both protocols guarantee:
 - **Outage:** what a ready validator had confirmed well before the outage is still in the confirmed ledger of every ready validator from 9 delays after it ends. During the outage only the always guarantees hold: nothing more is promised about the confirmed ledger until those 9 delays have passed.
 - **Healthy:** from a bounded healing time after the GST, the confirmed ledger is safe again, whatever happened before, and transactions reach both ledgers within a bounded time.
 
-Liveness, and safety after healing, also need honest ready proposers often enough: one in every window of `X` slots, and for finality four at a fixed spacing. The finality gadget's timeout must be at least three times that spacing; in ePBS only the healthy guarantees need this. [`docs/definition.md`](docs/definition.md#the-numbers-of-the-two-protocols) gives all numbers.
+Liveness, and safety after healing, also need honest ready proposers often enough: one in every window of `X` slots, and for finality four at a fixed spacing. The finality gadget's timeout must be at least twice that spacing and at least 6 slots in Goldilocks, and three times that spacing in ePBS. Only the healthy guarantees need this. [`docs/definition.md`](docs/definition.md#the-numbers-of-the-two-protocols) gives all numbers.
 
 **Cryptography can fail in the model.** Each guarantee names the failure that lifts it, a forged signature or a hash collision. Three hold regardless: finality never rolls back, the ledgers nest, and no transaction repeats. One check is assumed to be exact: a node discards every message signed by a validator that was not selected for the role it signs in.
 
