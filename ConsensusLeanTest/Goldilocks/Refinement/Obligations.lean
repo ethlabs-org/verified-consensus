@@ -32,7 +32,7 @@ Labelled by kind (CONTRIBUTING "Statements"):
   `fgSlots_two` gives every constant at the smallest gap (`6 ≤ δt`, the window `[0, 2, 4, 6]`,
   final latency `4(X + 6) + 1`, bound `2`); `fgSlots_three` and `fgSlots_ten` give the window,
   latency and bound at `fgSlots = 3` and `10`; `timeout_rejects_gap` rejects `fgSlots = 10` at
-  `δt = 29`.
+  `δt = 19`.
 
 `contract_heal` (`catchUp + healMargin`) is pinned by `heal_val`, which also
 checks `healMargin` as the rise-round route's heal bound at `λ = 2Δ`.
@@ -96,6 +96,7 @@ def assumptionsSmall : ContractAssumptions setupSmall where
     exact ⟨t', h1, h2, h3, rfl⟩
   release_liveness _ _ t _ := ⟨t, le_rfl, by simp, rfl⟩
   timeout := by decide
+  six_le_δt := by decide
 
 /-- The assumptions at `setupLarge`, with FG gap `2`. -/
 def assumptionsLarge : ContractAssumptions setupLarge where
@@ -106,6 +107,7 @@ def assumptionsLarge : ContractAssumptions setupLarge where
     exact ⟨t', h1, h2, h3, rfl⟩
   release_liveness _ _ t _ := ⟨t, le_rfl, by simp, rfl⟩
   timeout := by decide
+  six_le_δt := by decide
 
 /-- (a) The acceptance assumptions are satisfiable at `k = 2, δt = 6`. -/
 theorem assumptions_small : Nonempty (ContractAssumptions setupSmall) := ⟨assumptionsSmall⟩
@@ -134,7 +136,8 @@ theorem assumptions_iff (S : Setup) : S.sign = (fun _ _ _ => true) →
       obtain ⟨t', h1, h2, h3⟩ := stock_sign_liveness pub y t ht
       exact ⟨t', h1, h2, h3, by rw [hsign]⟩
     release_liveness := fun pub y t _ => ⟨t, le_rfl, by simp, by rw [hrelease]⟩
-    timeout := by simpa [finalSlotsOf] using h.1
+    timeout := (by decide : 2 * finalSlotsOf 2 0 0 ≤ 6).trans h.1
+    six_le_δt := h.1
     deep_final := h.2 }
 
 /-- (a) Rejection: an always-false signing calendar admits no contract assumptions. -/
@@ -155,7 +158,7 @@ theorem assumptions_iff_calendar (S : Setup) : Nonempty (ContractAssumptions S) 
           pub.ΔAC ∣ t' ∧ S.sign pub y t' = true) ∧
       (∀ (pub : Model.Public) (y : Fin pub.n) (t : Time), 0 ≤ t →
         ∃ t', t ≤ t' ∧ t' ≤ t + (R : Time) * pub.ΔAC ∧ S.release pub y t' = true) ∧
-      3 * ((6 + (4 * c - 6) + R + G + 3) / 4) ≤ S.δt ∧
+      2 * ((6 + (4 * c - 6) + R + G + 3) / 4) ≤ S.δt ∧ 6 ≤ S.δt ∧
       ∀ D, S.deepDepth = some D →
         24 * S.k + 20 * S.δt + 67 + 5 * G +
           36 * (3 * ((6 + (4 * c - 6) + R + G + 3) / 4) + 2) ≤ 4 * D := by
@@ -166,10 +169,10 @@ theorem assumptions_iff_calendar (S : Setup) : Nonempty (ContractAssumptions S) 
     refine ⟨A.fgSlots, A.signGap, A.releaseGap, A.two_le_fgSlots, A.sign_liveness,
       A.release_liveness, ?_⟩
     rw [e A.two_le_fgSlots]
-    exact ⟨A.timeout, A.deep_final⟩
+    exact ⟨A.timeout, A.six_le_δt, A.deep_final⟩
   · rintro ⟨c, G, R, hc, hs, hr, h⟩
     rw [e hc] at h
-    exact ⟨⟨c, hc, G, hs, R, hr, h.1, h.2⟩⟩
+    exact ⟨⟨c, hc, G, hs, R, hr, h.1, h.2.1, h.2.2⟩⟩
 
 /-- (a) Rejection: a timeout of five is not admitted. -/
 theorem assumptions_empty_of_timeout (S : Setup) (h : S.δt = 5) :
@@ -326,7 +329,7 @@ theorem outage_eta_budget :
     (K setupSmall assumptionsSmall).params.η = 22 ∧
       (K setupSmall assumptionsSmall).params.budget = 3 := ⟨rfl, rfl⟩
 
-/-- The assumptions at `setupRow` with FG gap `3` (`9 ≤ 30`). -/
+/-- The assumptions at `setupRow` with FG gap `3` (`6 ≤ 30`). -/
 def assumptionsGapThree : ContractAssumptions setupRow where
   fgSlots := 3
   two_le_fgSlots := by decide
@@ -335,8 +338,9 @@ def assumptionsGapThree : ContractAssumptions setupRow where
     exact ⟨t', h1, h2, h3, rfl⟩
   release_liveness _ _ t _ := ⟨t, le_rfl, by simp, rfl⟩
   timeout := by decide
+  six_le_δt := by decide
 
-/-- The assumptions at `setupRow` with FG gap `10` (`30 ≤ 30`). -/
+/-- The assumptions at `setupRow` with FG gap `10` (`20 ≤ 30`). -/
 def assumptionsGapTen : ContractAssumptions setupRow where
   fgSlots := 10
   two_le_fgSlots := by decide
@@ -345,6 +349,7 @@ def assumptionsGapTen : ContractAssumptions setupRow where
     exact ⟨t', h1, h2, h3, rfl⟩
   release_liveness _ _ t _ := ⟨t, le_rfl, by simp, rfl⟩
   timeout := by decide
+  six_le_δt := by decide
 
 /-- (b) FG gap `3`: the window `[0, 3, 6, 9]`, final latency `4(X + 9) + 1`, slow delay `6`. -/
 theorem fgSlots_three (X : ℕ+) :
@@ -366,8 +371,8 @@ theorem fgSlots_ten (X : ℕ+) :
   ⟨rfl, rfl,
     rfl, rfl, rfl⟩
 
-/-- (a) Rejection: FG gap `10` is not admitted at `δt = 29` (`3·10 = 30`). -/
-theorem timeout_rejects_gap (S : Setup) (h : S.δt = 29) :
+/-- (a) Rejection: FG gap `10` is not admitted at `δt = 19` (`2·10 = 20`). -/
+theorem timeout_rejects_gap (S : Setup) (h : S.δt = 19) :
     ¬ ∃ A : ContractAssumptions S, A.fgSlots = 10 := by
   rintro ⟨A, hA⟩
   have h := A.timeout

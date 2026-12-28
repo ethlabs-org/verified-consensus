@@ -8,7 +8,7 @@ public section
 /-! # What the healthy proofs assume
 
 `HealthyAssumptions S` is `ContractAssumptions S` with any final pattern whose leaders come in time
-(`TimelyLeaders`) in place of the four leaders `0, c, 2c, 3c` and the timeout `3c ≤ δt`. The healthy
+(`TimelyLeaders`) in place of the four leaders `0, c, 2c, 3c` and the timeout `2c ≤ δt`. The healthy
 proofs take these assumptions, so they also hold for a shorter timeout: a pattern of slots at most
 `g` apart that repeats after `c` slots needs `c + g ≤ δt` only.
 
@@ -252,7 +252,7 @@ abbrev VoteTiming.everySlot {S : Setup} (T : VoteTiming S) (L : Nat) (hL : 3 * T
   deep_final := deep
 
 /-- **The healthy assumptions of an assumption set**: the four leaders, which come in time because
-`2c ≤ 3c ≤ δt`. -/
+`2c ≤ δt`. -/
 abbrev ContractAssumptions.healthy {S : Setup} (A : ContractAssumptions S) : HealthyAssumptions S :=
   VoteTiming.four
     { fgSlots := A.fgSlots
@@ -261,13 +261,7 @@ abbrev ContractAssumptions.healthy {S : Setup} (A : ContractAssumptions S) : Hea
       sign_liveness := A.sign_liveness
       releaseGap := A.releaseGap
       release_liveness := A.release_liveness }
-    ((Nat.mul_le_mul_right _ (by decide)).trans A.timeout)
-    (by
-      have h := A.timeout
-      have := A.two_le_fgSlots
-      unfold finalSlotsOf at h
-      omega)
-    A.deep_final
+    A.timeout A.six_le_δt A.deep_final
 
 /-- An assumption set stands for its healthy assumptions wherever these are asked for. -/
 instance {S : Setup} : Coe (ContractAssumptions S) (HealthyAssumptions S) :=

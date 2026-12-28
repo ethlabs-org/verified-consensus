@@ -51,7 +51,7 @@ abbrev Ss : Setup := { S with vote := AsChainShape.stock }
 /-- The contract assumptions of `S`, at its population binding. -/
 abbrev As : ContractAssumptions (Ss S) :=
   ⟨A.fgSlots, A.two_le_fgSlots, A.signGap, A.sign_liveness,
-    A.releaseGap, A.release_liveness, A.timeout, A.deep_final⟩
+    A.releaseGap, A.release_liveness, A.timeout, A.six_le_δt, A.deep_final⟩
 
 /-! ## Fidelity: the endpoint hypotheses build the queries -/
 

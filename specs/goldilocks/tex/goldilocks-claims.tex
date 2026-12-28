@@ -285,10 +285,10 @@ slack $k_F\geq0$ (distinct from~$k$); source delay
 $x\geq0$; timeout delay $\delta_{\mathrm t}\geq x+\cF+k_F$, default $x=0$
 (goldilocks-spec \S Schedule fixes only $\delta_{\mathrm t}\geq0$; these
 bounds are this file's).  The certified headline takes its own timeout
-bound: $\delta_{\mathrm t}\geq3c'$ for its final anchor spacing $c'\geq2$, so
-$\delta_{\mathrm t}\geq6$ (\S\ref{sec:obligations}); it says nothing about
-a setup with $\delta_{\mathrm t}<6$, and its healthy rows say nothing when
-$\cF\leq\delta_{\mathrm t}<3\cF$, which the bound above allows.  The endpoint
+bounds: $\delta_{\mathrm t}\geq2c'$ for its final anchor spacing $c'\geq2$, and
+$\delta_{\mathrm t}\geq6$ (\S\ref{sec:obligations}); its healthy rows say
+nothing about a setup with $\delta_{\mathrm t}<6$, nor when
+$\cF\leq\delta_{\mathrm t}<2\cF$, which the bound above allows.  The endpoint
 also allows every $\Delta_F>0$, not only $\Delta_F\geq\Delta$.
 Write $f$ for the number of faulty validators (for growing faults, below,
 $f_t$ for the number compromised by~$t$).
@@ -2254,8 +2254,7 @@ $R\in\mathbb{N}$: for every public configuration, validator~$y$ and time
 $t\geq0$, there is a time~$t'$ with $t\leq t'\leq t+R\Delta$ and
 $\mathsf{release}(y,t')=\mathrm{true}$.  Set $F=4c-6$ and
 $c'=\lceil(6+F+R+G)/4\rceil$.  The timeout must satisfy
-$3c'\leq\delta_{\mathrm t}$, so the endpoint and headline still require
-$\delta_{\mathrm t}\geq6$; they hold at every vote binding (\S\ref{sec:model}).
+$2c'\leq\delta_{\mathrm t}$ and $6\leq\delta_{\mathrm t}$; the endpoint and headline hold at every vote binding (\S\ref{sec:model}).
 With the always-allow calendar and schedule and $G=R=0$, $c'=c$ and the
 stock numbers return.
 \end{sloppypar}
@@ -2265,7 +2264,7 @@ stock numbers return.
 Quantity & Value\\
 \hline
 FG delay in slots & $c=\texttt{fgSlots}\geq2$; healthy runs have $6\Delta+\Delta_F\leq4c\Delta$, i.e.\ $\cF\leq c$ (FG delay bound $\Delta_F\leq(4c-6)\Delta$)\\
-Timeout & $3c'\leq\delta_{\mathrm t}$\\
+Timeout & $2c'\leq\delta_{\mathrm t}$ and $6\leq\delta_{\mathrm t}$\\
 Final progress & in every window of the outer gap~$X$, the four-anchor
   pattern $[0,c',2c',3c']$\\
 Available and stable progress & one honest ready proposer in every window of
@@ -2274,7 +2273,7 @@ Catch-up & $19$\\
 Heal margin $M_f$ & $24k+20\delta_{\mathrm t}+36X+56+5G$\\
 Heal, every capability & $19+M_f=24k+20\delta_{\mathrm t}+36X+75+5G$\\
 Release gap & $R\geq0$; no heal term: a held attestation delays delivery,
-  which $3c'\leq\delta_{\mathrm t}$ pays\\
+  which $2c'\leq\delta_{\mathrm t}$ pays\\
 Latency, available and stable & $4X+6$\\
 Latency, final & $4(X+3c')+1$\\
 Arming lag & $4k+6$\\
@@ -2754,7 +2753,7 @@ corollary~C (G1.8) gives a conditional upper bound after bad entries, not a
 uniform recovery bound.  \texttt{MeetsObligations} does not depend on O.1: the L0
 contract's final healthy liveness, with a heal point fixed before the run,
 is proved for the endpoint by another route, its four-anchor final pattern
-with the timeout $3c'\leq\delta_{\mathrm t}$ (\S\ref{sec:obligations}).  The
+with the timeout $2c'\leq\delta_{\mathrm t}$, $6\leq\delta_{\mathrm t}$ (\S\ref{sec:obligations}).  The
 earlier dependency (the archived R.4 node statement, and with it \texttt{MeetsObligations}, on O.1) is history.  O.1 stays a separate research target.
 The FG safety milestone (G0, G1.1--G1.5) does not
 depend on O.1.  A paper argument (not in this repository)

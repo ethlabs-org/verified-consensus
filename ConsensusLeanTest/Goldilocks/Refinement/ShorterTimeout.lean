@@ -58,7 +58,7 @@ theorem seven_leaders : seven.leaders.offsets = [0, 6, 10, 16, 20, 26, 30] := rf
 theorem no_assumptions_sixteen : ¬ ∃ A : ContractAssumptions setupSixteen, A.fgSlots = 10 := by
   rintro ⟨A, hA⟩
   have h := A.timeout
-  change 3 * finalSlotsOf A.fgSlots A.releaseGap A.signGap ≤ 16 at h
+  change 2 * finalSlotsOf A.fgSlots A.releaseGap A.signGap ≤ 16 at h
   unfold finalSlotsOf at h
   omega
 

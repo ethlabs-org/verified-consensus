@@ -18,8 +18,8 @@ all regimes for each such `A`, when the validator population satisfies `Params.R
 slots `fgSlots`, the signing gap `G`, the release gap `R`, and the outer gap `X`.
 
 * **Assumptions** (`ContractAssumptions`): the FG delay in slots `fgSlots ≥ 2` and the timeout
-  `3·finalSlots ≤ δ_t`, where `finalSlots = fgSlots + ⌈(R + G)/4⌉`. Each validator has a
-  public signing appointment within the signing-gap bound and a release time within the
+  `δ_t ≥ 6` with `2·finalSlots ≤ δ_t`, where `finalSlots = fgSlots + ⌈(R + G)/4⌉`. Each validator
+  has a public signing appointment within the signing-gap bound and a release time within the
   release-gap bound. In healthy runs, FG
   attestations arrive within `fgDelay = 4·fgSlots − 6` message delays, so those of a round reach
   every node within `fgSlots` slots. The paper's FG delay `Δ_F` is any bound with
@@ -39,7 +39,7 @@ slots `fgSlots`, the signing gap `G`, the release gap `R`, and the outer gap `X`
 * **Coefficients**: catch-up `contract_catchUp`, heal `contract_heal`
   and latency `contract_latency`. Only the final latency depends on `finalSlots`; the heal
   coefficient includes `5G` for signing waits and no release term (a held attestation delays
-  delivery, which the timeout `3·finalSlots ≤ δ_t` pays, not a report).
+  delivery, which the timeout `2·finalSlots ≤ δ_t` pays, not a report).
 
 The time numbers (catch-up, heal, latency, arming lag, outage budget, outage look-back, recovery
 delay) are coefficients of `ΔAC`, the node and the engine delay alike (`Δp = Δe`: L0 delivers
@@ -62,10 +62,10 @@ def finalSlotsOf (fgSlots releaseGap signGap : Nat) : Nat :=
 
 /-- Fixed FG delay, signing-gap and timeout assumptions. `fgSlots` is the FG delay in slots
 (`4ΔAC` each): in the healthy regime FG attestations arrive within `fgDelay` message delays, the
-paper's `c_F ≤ fgSlots`; the timeout covers the final pattern's window (`finalWindow`), signing wait
-included. The final pattern is determined by these, not chosen by a caller; outer gaps never enter
-the timeout bound. The outage look-back is fixed at `η = 8k + 6`, independently of these timing
-assumptions. -/
+paper's `c_F ≤ fgSlots`; the timeout covers two of the three steps of the final pattern
+(`finalWindow`), signing waits included. The final pattern is determined by these, not chosen by a
+caller; outer gaps never enter the timeout bound. The outage look-back is fixed at `η = 8k + 6`,
+independently of these timing assumptions. -/
 structure ContractAssumptions (S : Setup) where
   fgSlots : Nat
   two_le_fgSlots : 2 ≤ fgSlots
@@ -81,7 +81,9 @@ structure ContractAssumptions (S : Setup) where
   the schedule releases at every time `t ≥ 0`. -/
   release_liveness : ∀ (pub : Public) (y : Fin pub.n) (t : Time), 0 ≤ t →
     ∃ t', t ≤ t' ∧ t' ≤ t + (releaseGap : Time) * pub.ΔAC ∧ S.release pub y t' = true
-  timeout : 3 * finalSlotsOf fgSlots releaseGap signGap ≤ S.δt
+  timeout : 2 * finalSlotsOf fgSlots releaseGap signGap ≤ S.δt
+  /-- The heal number needs a timeout of six slots. -/
+  six_le_δt : 6 ≤ S.δt
   /-- With deep sources on (`S.deepDepth = some D`), the depth admits the outer gap
   `3·finalSlots + 2`, the largest a progress pattern needs to tolerate a bad slot:
   `11 + healMargin S A (3·finalSlots + 2) ≤ 4D`, expanded. Vacuous for the stock setup
