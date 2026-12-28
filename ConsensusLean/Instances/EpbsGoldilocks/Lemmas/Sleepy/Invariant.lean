@@ -805,14 +805,6 @@ theorem slottedConfirmation_time (hv : (epbsSystem ep V).Valid r)
       exact hgate.2.2
     · contradiction
 
-/-- A confirmation of the slot of its event is before the slot's cutoff: it is optimistic. -/
-theorem SlottedConfirmation.before_cutoff (hv : (epbsSystem ep V).Valid r) {y : V} {i p s : Nat}
-    {x : Node} (hx : SlottedConfirmation r y i p s x)
-    (hs : s = (Family.params (Reads.atCut r y i)).slot (evtTime r i)) :
-    evtTime r i < 4 * r.1.ΔAC * s + 2 * r.1.ΔAC :=
-  (slottedConfirmation_time hv hx).2.resolve_right fun h => by
-    linarith [(slot_evtTime hv hs).2, r.1.ΔAC_pos]
-
 /-- A confirmation of slot `s` before the slot's regular update is selected in the slot. -/
 theorem SlottedConfirmation.own_slot (hv : (epbsSystem ep V).Valid r) {y : V} {i p s : Nat}
     {x : Node} (hx : SlottedConfirmation r y i p s x)

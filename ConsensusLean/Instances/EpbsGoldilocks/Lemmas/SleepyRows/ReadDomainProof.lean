@@ -280,7 +280,7 @@ record's beacon (the selection's candidate, kept by the store), hence the read's
 block is at or below a node confirmed from the start on, and not above the read; the read's beacon
 and status are viable (`resolved_viable_from`); FULL payloads strictly below the record are ready in
 the call's pre-state (`armed_call_ready_below`), and a FULL read equal to the record is ready by
-`hready` (its sample can arrive after the selection). The domain is stated for any state `A'` whose
+`hready`. The domain is stated for any state `A'` whose
 payload pools contain the call's pre-state's, such as the call's state after receiving its
 message. -/
 theorem domain_at_call (h : LaterRead r s₀ y i k j₀ q s) {j p : Nat} (hj₀j : j₀ ≤ j) (hjk : j < k)
@@ -366,20 +366,6 @@ theorem domain_at_call (h : LaterRead r s₀ y i k j₀ q s) {j p : Nat} (hj₀j
   · exact (sleepy.resolved_viable_from hj1 hr hsub1 rows hX hFX hXr hpend (fun _ => hP)
       h.earlier.above).imp (fun h => ⟨X, h, rfl⟩)
       fun ⟨C, hC, hb⟩ => ⟨eraseBlock C, viableTree_erase' hC, hb⟩
-
-/-- `domain_at_call` for a read that is not a FULL record: the record's own payload is not
-needed. -/
-theorem domain_at_call_of_ne (h : LaterRead r s₀ y i k j₀ q s)
-    (hres : confirmedReadAtCut r y i ≠ (Reads.atCut r y i).node.ac.latestConfirmed ∨
-      (confirmedReadAtCut r y i).status ≠ .full) {j p : Nat} (hj₀j : j₀ ≤ j) (hjk : j < k)
-    {e : LogEntry (Family.params (Reads.atCut r y j))} (he : (eventLog r y j)[p]? = some e)
-    (hqp : j = j₀ → q ≤ p) {ℓ : Goldilocks.ACLabel (epbsAC (Family.params (Reads.atCut r y j)))}
-    (hℓ : e.cut = .ac ℓ) {A' : State (Fintype.card V)}
-    (hA' : AC.GrowsPayload (eraseState e.acPre) A') :
-    let Φ := eraseFrame ℓ.frame
-    Extends Φ ⟨Φ.F.root, .pending⟩ (confirmedReadAtCut r y i) ∧
-      AC.domain (Family.params (Reads.atCut r y j)) A' Φ Φ.tree (confirmedReadAtCut r y i) :=
-  h.domain_at_call hj₀j hjk he hqp hℓ hA' fun hc hf => (hres.elim (· hc) (· hf)).elim
 
 end LaterRead
 

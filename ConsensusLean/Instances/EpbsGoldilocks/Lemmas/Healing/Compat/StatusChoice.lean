@@ -1,7 +1,6 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Spec.ForkChoice
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Refined
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.StatusSelection
 
 /-! # The walk's status choice at a split
 
