@@ -1,5 +1,6 @@
 module
 public import ConsensusLeanLayers.Slots.EpbsGoodObligations
+import ConsensusLeanLayers.Slots.EpbsCatchUp
 import ConsensusLeanLayers.Slots.EpbsEngine
 import ConsensusLeanLayers.Slots.EpbsGood
 import ConsensusLeanLayers.Slots.EpbsHeard
@@ -118,9 +119,6 @@ private theorem ahead : 4 * r.1.ΔAC ≤ lookAhead r := by
   have e : lookAhead r = 5 * r.1.ΔAC := rfl
   linarith
 
-omit [Nonempty V] in
-private theorem catches : catchUp r = 19 * r.1.ΔAC := rfl
-
 private theorem reached {T h : Time} (hT : T ≤ h) : T - 1 ≤ h := by linarith
 
 /-! ## The situations -/
@@ -139,7 +137,7 @@ theorem engineSleepyGood : EngineSleepyGood r := by
   refine ⟨hn, o, ?_⟩
   dsimp only
   refine ⟨few_heard hc ahead (.inl le_rfl) hK, fun s hh => fine_slot (fun _ _ => reached) hc F ahead (.inl le_rfl) (prompt_of_psync hs) (time_nonneg _) hh ?_⟩
-  exact World.sleepy_majority (w := epbsToday r (catchUp r) (lookAhead r) 0) (θ := 1 / 2) le_rfl le_rfl (fun s h => ready_voter hc 0 (by rw [catches]; linarith) (by linarith [ahead (r := r)]) h) hK hh (Finset.card_pos.1 (someone hc _ _ _ s))
+  exact World.sleepy_majority (w := epbsToday r (catchUp r) (lookAhead r) 0) (θ := 1 / 2) le_rfl le_rfl (fun s h => ready_voter hc 0 (by linarith [catchUp_ge (r := r)]) (by linarith [ahead (r := r)]) h) hK hh (Finset.card_pos.1 (someone hc _ _ _ s))
 
 /-- **A healthy run has good slots**, from the first one that starts a catch-up after GST. -/
 theorem engineHealthyGood : EngineHealthyGood r := by
@@ -164,11 +162,11 @@ theorem engineHealthyGood : EngineHealthyGood r := by
     obtain ⟨-, -, τ, h1, h2, -⟩ := heard_vote hc hx
     exact h1.trans h2
   · have hr' : max g 0 + catchUp r + 1 ≤ time r (4 * s) := hr
-    have h0 : 0 ≤ catchUp r := by rw [catches]; linarith
+    have h0 : 0 ≤ catchUp r := by linarith [catchUp_ge (r := r)]
     refine fine_slot (fun _ _ => reached) hc F ahead (.inl le_rfl) (prompt_of_psync hs) ?_ hh ?_
     · refine le_trans ?_ (time_mono (Nat.le_succ (4 * s)))
       linarith [le_max_left g 0]
-    · exact World.healthy_majority (w := epbsToday r (catchUp r) (lookAhead r) 0) (βK := 1 / 2) le_rfl le_rfl h0 (fun s h => ready_voter hc 0 (by rw [catches]; linarith) (by linarith [ahead (r := r)]) h) hH hK hr' hh (Finset.card_pos.1 (someone hc _ _ _ s))
+    · exact World.healthy_majority (w := epbsToday r (catchUp r) (lookAhead r) 0) (βK := 1 / 2) le_rfl le_rfl h0 (fun s h => ready_voter hc 0 (by linarith [catchUp_ge (r := r)]) (by linarith [ahead (r := r)]) h) hH hK hr' hh (Finset.card_pos.1 (someone hc _ _ _ s))
 
 omit [Nonempty V] in
 /-- **The slots of an outage.** Slot `m` is the last whose votes arrive before `b₀`, and slot `e` the first whose votes are cast after `b₁`. -/
@@ -229,7 +227,7 @@ theorem engineOutageGood : EngineOutageGood r := by
     have h3 : (1 : Time) ≤ r.1.ΔAC := hΔ
     rw [hback]
     linarith
-  have h6 : 6 * r.1.ΔAC ≤ longCatchUp r := le_trans (by rw [catches]; linarith) (le_max_left _ _)
+  have h6 : 6 * r.1.ΔAC ≤ longCatchUp r := le_trans (by linarith [catchUp_ge (r := r)]) (le_max_left _ _)
   have hn : 3 * (honest r)ᶜ.ncard < 2 * Nat.card V := by
     have h := hp r.2.horizon hc.valid.horizon_nonneg le_rfl
     unfold EnvPoint.EtaReadyAbove at h

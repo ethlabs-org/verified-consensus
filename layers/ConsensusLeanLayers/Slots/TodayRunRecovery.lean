@@ -50,11 +50,11 @@ def slack : (on : Bool) → Nat
   | false => 50
   | true => 52
 
-/-- **Slot `a` is early**: at most `8 k + 10 X + 6 δt + 12` slots after `s₀`, and up to
+/-- **Slot `a` is early**: at most `5 k + 8 X + 4 δt + 12` slots after `s₀`, and up to
 `5 G / 4 + 1` more for the waits to sign, and it is counted by the heal point. -/
 def InTime (A : ContractAssumptions S) (X : (goldilocksAdvert A).Idx) (gst : Time)
     (s₀ a : Nat) (on : Bool := false) : Prop :=
-  4 * a ≤ 4 * s₀ + 32 * S.k + 40 * (X.1 : Nat) + 24 * S.δt + 5 * A.signGap + slack on ∧
+  4 * a ≤ 4 * s₀ + 20 * S.k + 32 * (X.1 : Nat) + 16 * S.δt + 5 * A.signGap + slack on ∧
     time E (4 * a + 6) ≤ healFrom (goldilocksAdvert A) rho .available X gst
 
 /-- The run of nodes, with the catch-up of today's healthy readers and no look-back. The look-ahead

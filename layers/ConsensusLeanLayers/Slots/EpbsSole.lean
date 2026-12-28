@@ -264,7 +264,7 @@ private theorem noted_at (hv : (epbsSystem ep V).Valid r) (v : V) (T : Nat) : �
 
 /-- **A leader of today's conditions is the sole honest proposer** (`LeaderRead`). -/
 theorem leaderRead : LeaderRead r := by
-  intro _ c W η hc h19 w s p hlead hready hh hhon hpassed
+  intro _ c W η hc hcu w s p hlead hready hh hhon hpassed
   have hv := hc.exec
   have hx : r.2.ExecutionValid := hv
   have hsel : r.2.ownKey p ∈ r.2.sel (.proposer (s + 1)) := hlead
@@ -278,7 +278,7 @@ theorem leaderRead : LeaderRead r := by
   obtain ⟨i, B, hB, hBp, hBs, -⟩ := ready_proposer_proposes hv (Nat.succ_pos s) hsel (by
     rw [hkp, et]
     refine ⟨mul_nonneg (Int.natCast_nonneg _) r.1.ΔAC_pos.le, h45.trans hhor, hready.1, fun u a b => hready.2 u ((max_le_max le_rfl ?_).trans a) b⟩
-    exact sub_le_sub_right (sub_le_sub_left (show (epbsSystem ep V).cDur (epbsContract ep) r ≤ c from h19) _) _)
+    exact sub_le_sub_right (sub_le_sub_left (show (epbsSystem ep V).cDur (epbsContract ep) r ≤ c from hcu) _) _)
   obtain ⟨O, o, it, τ, cs, hrel, hsend, hO, hlast, hm, ha, hits, hBe⟩ := wrapped hc hB hBp hBs
   have hiT : evtTime r i = time r (4 * (s + 1)) := by rw [evtTime_of_getElem hB.1, hBs]; exact et
   have start : ∀ {A : Beacon (Fintype.card V)}, A.slot = s + 1 → ∀ {t : Time} {m : Moment r}, Good t m → A ∈ m.fg.tree → (s + 1, A.root) ∈ m.ac.proposalReceipts := fun {A} hA {t m} G hin =>

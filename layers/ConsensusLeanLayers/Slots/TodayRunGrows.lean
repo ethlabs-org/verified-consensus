@@ -1,5 +1,6 @@
 module
 public import ConsensusLeanLayers.Slots.TodayRunTurns
+import ConsensusLeanLayers.Slots.TodayRunCatchUp
 import ConsensusLeanLayers.Check.TodayCallsNewest
 import ConsensusLeanLayers.Slots.MapFull
 import ConsensusLeanLayers.Slots.MapProof
@@ -60,9 +61,8 @@ theorem growing (hc : Clean S rho on) (hW : 4 * E.ΔAC ≤ W)
       (by change 0 ≤ W; linarith)
       (World.ready_subset (todaySends V E S rho _ W 0 hc.valid hc.signed hc.digests
         (by linarith) (by
-          change 6 * E.ΔAC ≤ ((19 : Nat) : Time) * E.ΔAC
-          push_cast
-          linarith)) (le_z hsz))
+          change 6 * E.ΔAC ≤ catchUp rho
+          linarith [catchUp_ge (rho := rho)])) (le_z hsz))
       h.2.1 (hr.trans (time_le (E := E) (by omega : 4 * s₀ ≤ 4 * s + 0)))
       (le_z hsz)
     have h1 : ((today S rho c W 0).committee s).card ≤ ((today S rho c W 0).voters s).card +

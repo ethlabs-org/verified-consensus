@@ -4,6 +4,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 import ConsensusLeanLayers.Check.EpbsRecovery
 import ConsensusLeanLayers.Check.QuickHeld
 import ConsensusLeanLayers.Slots.EpbsBlocks
+import ConsensusLeanLayers.Slots.EpbsCatchUp
 import ConsensusLeanLayers.Slots.EpbsEngine
 import ConsensusLeanLayers.Slots.EpbsHeard
 import ConsensusLeanLayers.Slots.EpbsKeepLocks
@@ -140,16 +141,10 @@ private theorem time_add (m n : Nat) : time r (m + n) = time r m + (n : Time) * 
 
 omit [Nonempty V] in
 /-- **Slots up to the bound, and `X` more, are over by the heal point.** -/
-theorem by_heal {X : ℕ+} {gst : Time} {s₀ n : Nat} (h : LedRun r X gst s₀) (hn : n ≤ 40 * ep.k + 28 * ep.timeout + 44 * (X : Nat) + 52) :
+theorem by_heal {X : ℕ+} {gst : Time} {s₀ n : Nat} (h : LedRun r X gst s₀) (hn : n ≤ 24 * ep.k + 20 * ep.timeout + 36 * (X : Nat) + 60) :
     time r (4 * s₀ + n) ≤ healFrom (epbsAdvert ep) r.2 .available X gst := by
-  have hΔ := r.1.ΔAC_pos
-  have h1 : time r (4 * s₀) < max gst 0 + 19 * r.1.ΔAC + 1 + 4 * r.1.ΔAC := h.first
-  have h2 : healFrom (epbsAdvert ep) r.2 .available X gst = max gst 0 + ((40 * ep.k + 28 * ep.timeout + 44 * (X : Nat) + 75 : Nat) : Time) * r.1.ΔAC := rfl
-  have h3 : ((23 + n : Nat) : Time) * r.1.ΔAC ≤ ((40 * ep.k + 28 * ep.timeout + 44 * (X : Nat) + 75 : Nat) : Time) * r.1.ΔAC :=
-    Int.mul_le_mul_of_nonneg_right (Int.ofNat_le.2 (by omega)) hΔ.le
-  rw [h2, time_add]
-  push_cast at h3 ⊢
-  linarith [Int.lt_add_one_iff.1 (show time r (4 * s₀) < max gst 0 + 23 * r.1.ΔAC + 1 by linarith)]
+  rw [time_add]
+  exact heal_after h.first hn
 
 omit [Nonempty V] in
 /-- A healthy run in the words of the library. -/
@@ -164,17 +159,17 @@ omit [Nonempty V] in
 /-- **The first signature above the old heights comes in time.** -/
 private theorem first_sign (hc : Clean r) {X : ℕ+} {gst : Time} {s₀ : Nat} (h : LedRun r X gst s₀) (hn : (honest r).Nonempty) :
     ∃ H, (∀ v i, i ≤ r.2.events.length → (∀ k < i, evtTime r k ≤ time r (4 * s₀ + 4)) → (Reads.atCut r v i).node.fg.hmax ≤ H) ∧
-      ∃ y k att, SignAt r y k att ∧ att.h = H + 1 ∧ evtTime r k ≤ time r (4 * s₀ + (32 * ep.k + 40 * X + 24 * ep.timeout + 51)) + 1 := by
+      ∃ y k att, SignAt r y k att ∧ att.h = H + 1 ∧ evtTime r k ≤ time r (4 * s₀ + (20 * ep.k + 32 * X + 16 * ep.timeout + 59)) + 1 := by
   have : ep.Stock := ⟨hc.quorum⟩
   have hv := hc.exec
   have clean : CleanRun r := ⟨hv, hc.digests⟩
   have hΔ : 1 ≤ r.1.ΔAC := r.1.ΔAC_pos
   have hk := ep.two_le_k
   obtain ⟨z, hz⟩ := hn
-  have hready : readyFrom (epbsAdvert ep) r.2 gst = max gst 0 + 19 * r.1.ΔAC + 1 := rfl
+  have c12 := catchUp_ge (r := r)
   have hr := h.ready
   have hr' := h.first
-  rw [hready] at hr hr'
+  rw [ready_eq] at hr hr'
   have h0 : 0 ≤ max gst 0 := le_max_right _ _
   obtain ⟨m, rfl⟩ : ∃ m, s₀ = m + 2 := by
     refine ⟨s₀ - 2, (Nat.sub_add_cancel ?_).symm⟩
@@ -207,15 +202,13 @@ private theorem first_sign (hc : Clean r) {X : ℕ+} {gst : Time} {s₀ : Nat} (
     unfold resetCoeff
     push_cast
     ring
-  have hB : (epbsSystem ep V).ready (epbsContract ep) (slotStart r m) r + ((resetCoeff ep X : Time) + 4 * ep.k) * r.1.ΔAC ≤ time r (4 * (m + 2) + (32 * ep.k + 40 * X + 24 * ep.timeout + 51)) + 1 := by
-    change max (slotStart r m) 0 + 19 * r.1.ΔAC + 1 + _ ≤ _
+  have hB : (epbsSystem ep V).ready (epbsContract ep) (slotStart r m) r + ((resetCoeff ep X : Time) + 4 * ep.k) * r.1.ΔAC ≤ time r (4 * (m + 2) + (20 * ep.k + 32 * X + 16 * ep.timeout + 59)) + 1 := by
+    change max (slotStart r m) 0 + catchUp r + 1 + _ ≤ _
     rw [max_eq_left hg0, hR, time_add, em]
     push_cast
-    have hk : (2 : Time) ≤ ep.k := by exact_mod_cast hk
-    have : 0 ≤ (12 * (ep.k : Time) + 8 * (X : Nat) + 8 * (ep.timeout : Time) - 8) * r.1.ΔAC := mul_nonneg (by linarith [Int.natCast_nonneg (X : Nat), Int.natCast_nonneg ep.timeout]) (by linarith)
-    linarith
-  have hBh : time r (4 * (m + 2) + (32 * ep.k + 40 * X + 24 * ep.timeout + 51)) + 1 ≤ healFrom (epbsAdvert ep) r.2 .available X gst := by
-    refine le_trans ?_ (by_heal h (n := 32 * ep.k + 40 * X + 24 * ep.timeout + 52) (by omega))
+    linarith [catchUp_le (r := r)]
+  have hBh : time r (4 * (m + 2) + (20 * ep.k + 32 * X + 16 * ep.timeout + 59)) + 1 ≤ healFrom (epbsAdvert ep) r.2 .available X gst := by
+    refine le_trans ?_ (by_heal h (n := 20 * ep.k + 32 * X + 16 * ep.timeout + 61) (by omega))
     rw [time_add, time_add]
     push_cast
     linarith
@@ -231,7 +224,7 @@ private theorem first_sign (hc : Clean r) {X : ℕ+} {gst : Time} {s₀ : Nat} (
       rw [show epbsProgress ep V = (epbsLeaders ep).progress V from Model.Leaders.progress_eq fun π _ _ _ _ _ => by cases π <;> rfl]
       exact h.led)
     (by
-      change max gst 0 + 19 * r.1.ΔAC + 1 ≤ max (slotStart r m) 0 + 19 * r.1.ΔAC + 1
+      change max gst 0 + catchUp r + 1 ≤ max (slotStart r m) 0 + catchUp r + 1
       have := max_le_max_right 0 hg
       linarith)
     (hB.trans hBh) (hB.trans (hBh.trans h.reached))
@@ -258,7 +251,8 @@ theorem renews {X : ℕ+} {gst : Time} {s₀ : Nat} (hc : Clean r) (h : LedRun r
     change 4 * r.1.ΔAC ≤ ((5 : Nat) : Time) * r.1.ΔAC
     push_cast
     linarith) (.inl le_rfl) (by omega)
-  have ready : max gst 0 + 19 * r.1.ΔAC + 1 ≤ time r (4 * s₀) := h.ready
+  have ready := ready_le h.ready
+  have c12 := catchUp_ge (r := r)
   have mono : ∀ {a b : Nat}, a ≤ b → time r a ≤ time r b := fun h => Int.mul_le_mul_of_nonneg_right (Int.ofNat_le.2 h) hΔ.le
   have from' : ∀ {n}, 4 * s₀ ≤ n → max gst 0 ≤ time r n := fun hn => by linarith [mono hn]
   have few' := fun s (hs : s ≥ s₀) => few s (from' (by omega))
@@ -302,9 +296,9 @@ theorem renews {X : ℕ+} {gst : Time} {s₀ : Nat} (hc : Clean r) (h : LedRun r
     have h1 : (reading r).record.height ⟨E.root⟩ ≤ (reading r).record.height Y.block := Reading.grows (sound hc) (open_le.1 (hEZ.trans hY))
     change H < (reading r).record.height Y.block
     omega
-  have hn : n ≤ 4 * s₀ + (32 * ep.k + 40 * X + 24 * ep.timeout + 52) := by
+  have hn : n ≤ 4 * s₀ + (20 * ep.k + 32 * X + 16 * ep.timeout + 60) := by
     by_contra hlt
-    have h1 : time r (4 * s₀ + (32 * ep.k + 40 * X + 24 * ep.timeout + 51)) + ((2 : Nat) : Time) * r.1.ΔAC ≤ time r n := by
+    have h1 : time r (4 * s₀ + (20 * ep.k + 32 * X + 16 * ep.timeout + 59)) + ((2 : Nat) : Time) * r.1.ΔAC ≤ time r n := by
       rw [← time_add]
       exact mono (by omega)
     rw [hkn] at hka

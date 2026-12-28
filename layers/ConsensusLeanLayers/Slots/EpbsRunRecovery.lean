@@ -23,13 +23,13 @@ begun. It need not be the first lock above `H`.
 
 **When.** The proposals of honest leaders, a finality timeout apart, raise the height by one each
 time, and four such steps are enough. The library gives this for its certified numbers: at most
-`32 k + 40 X + 24 T + 51` message delays after the start of slot `s₀`, where `T` is the finality
+`20 k + 32 X + 16 T + 60` message delays after the start of slot `s₀`, where `T` is the finality
 timeout and `X` the longest gap between leaders. Goldilocks has the same number and the wait of a
 validator for its turn to sign, which ePBS does not have.
 
-**Against the certified heal point.** The heal point of `epbsAdvert` is `40 k + 44 X + 28 T + 75`
-delays after GST. The first count from which the run is safe again, that of slot `a`, comes at least
-`8 k + 4 X + 4 T - 2` delays earlier, so 42 or more. -/
+**Against the certified heal point.** The heal point of `epbsAdvert` is the catch-up and
+`24 k + 36 X + 20 T + 64` delays after GST. The first count from which the run is safe again, that
+of slot `a`, comes at least `4 k + 4 X + 4 T - 6` delays earlier, so 30 or more. -/
 
 namespace Consensus.Layers.Slots.EpbsRun
 
@@ -52,10 +52,10 @@ structure LedRun (X : ℕ+) (gst : Time) (s₀ : Nat) : Prop where
   ready : readyFrom (epbsAdvert ep) r.2 gst ≤ time r (4 * s₀)
   first : time r (4 * s₀) < readyFrom (epbsAdvert ep) r.2 gst + 4 * r.1.ΔAC
 
-/-- **Slot `a` is early**: it is at most `8 k + 10 X + 6 T + 12` slots after `s₀`, and it is counted
+/-- **Slot `a` is early**: it is at most `5 k + 8 X + 4 T + 15` slots after `s₀`, and it is counted
 by the heal point. -/
 def InTime (X : ℕ+) (gst : Time) (s₀ a : Nat) : Prop :=
-  s₀ ≤ a ∧ a ≤ s₀ + 8 * ep.k + 10 * X + 6 * ep.timeout + 12 ∧
+  s₀ ≤ a ∧ a ≤ s₀ + 5 * ep.k + 8 * X + 4 * ep.timeout + 15 ∧
     time r (4 * a + 6) ≤ healFrom (epbsAdvert ep) r.2 .available X gst
 
 /-- **A healthy run of today's ePBS engine is renewed in time.** -/

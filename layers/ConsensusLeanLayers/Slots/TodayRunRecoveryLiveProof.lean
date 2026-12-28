@@ -2,6 +2,7 @@ module
 public import ConsensusLeanLayers.Slots.TodayRunRecoveryLive
 import ConsensusLeanLayers.Check.TodayCallsRun
 import ConsensusLeanLayers.Slots.TodayProposes
+import ConsensusLeanLayers.Slots.TodayRunCatchUp
 import ConsensusLeanLayers.Slots.TodayRunEngine
 import ConsensusLeanLayers.Slots.TodayRunGood
 import ConsensusLeanLayers.Slots.TodayRunRecoveryProof
@@ -45,7 +46,7 @@ private structure Leads (S : Setup) (rho : Run (compiled (goldilocks S)) E)
   slot : P.slot = u
   pos : 0 < u
   /-- It is up long enough to propose. -/
-  ready : rho.point.Ready (19 * E.ΔAC) (rho.key (runProposer S rho hn u))
+  ready : rho.point.Ready (catchUp rho) (rho.key (runProposer S rho hn u))
     (TodayRun.time E (4 * u))
 
 variable {u k : Nat} {P : Blk (params (E := E) S hn)}
@@ -137,7 +138,8 @@ private theorem brings_txs (hc : Clean S rho on) (h : Leads S rho hn u k P) {gst
   obtain ⟨p, hready, hprop⟩ := Obligations.Growing.ready_proposal_at S rho hn hv (c := E.ΔAC)
     (h := 0) hz (P := P) ⟨_, k, ⟨hp, fun τ h1 h2 => (simTraceAt_awake_bounds S rho hn _ _).2
       ⟨h.ready.2 τ (max_le ((le_max_left 0 _).trans h1)
-        (by linarith [(le_max_right 0 (time E (4 * u) - E.ΔAC - 1)).trans h1])) h2,
+        (by linarith [(le_max_right 0 (time E (4 * u) - E.ΔAC - 1)).trans h1,
+          catchUp_ge (rho := rho)])) h2,
           (le_max_left 0 _).trans h1, h2.trans hz⟩⟩, by rwa [add_zero], h.proposes, h.time⟩
   have hin : P.input = _ := honestProposal_payload hv hprop
   rw [hin, decode_encodeTxs]
@@ -228,9 +230,8 @@ theorem leads_at [Ordered S rho hn] {gst W η : Time} {n : Nat}
   rw [← slotTime_time S (n + 1)] at h1
   obtain ⟨k, P, hp, hP, hk, hPs, -⟩ := Obligations.Growing.duty_proposal_at S V ⟨E, rho⟩ hn hv
     hc.digests (by
-      change 18 * E.ΔAC ≤ ((19 : Nat) : Time) * E.ΔAC
-      push_cast
-      linarith) n.succ_pos (hts.trans_le hz) h1
+      change 12 * E.ΔAC - 1 ≤ catchUp rho
+      linarith [catchUp_ge (rho := rho)]) n.succ_pos (hts.trans_le hz) h1
   have h6 : (par E S hn).ts (n + 1 : Nat) + ((1 : Nat) : Time) * E.ΔAC =
       time E (4 * (n + 1) + 1) := by
     have := ts_time (E := E) S hn (n + 1) 1
@@ -244,9 +245,9 @@ theorem leads_at [Ordered S rho hn] {gst W η : Time} {n : Nat}
   obtain ⟨m, hm⟩ := todayProposes V E S rho
     (delays rho (goldilocksSleepyAdvert S).params.catchUp) W η
     hc.valid hc.signed hc.digests (by
-      change 4 * E.ΔAC ≤ ((19 : Nat) : Time) * E.ΔAC
-      push_cast
-      linarith) (n + 1) n.succ_pos hz (rho.key (runProposer S rho hn (n + 1))) (by
+      change 4 * E.ΔAC ≤ catchUp rho
+      linarith [catchUp_ge (rho := rho)]) (n + 1) n.succ_pos hz
+    (rho.key (runProposer S rho hn (n + 1))) (by
       change rho.ownKey (rho.key _) ∈ rho.sel (ShapeRole.proposer (n + 1))
       rw [show rho.ownKey (rho.key _) = _ from rho.key.symm_apply_apply _,
         selValid_proposer S rho hn hv.selValid]
@@ -324,9 +325,8 @@ theorem live_from {A : ContractAssumptions S} {X : (goldilocksAdvert A).Idx} {gs
     cases on <;> exact hrec.live
   have h0 := h.ready.trans (time_le (E := E) (show 4 * s₀ ≤ 4 * a by omega))
   have hg : gst ≤ time E (4 * a) := by
-    have h1 : max gst 0 + ((19 : Nat) : Time) * E.ΔAC + 1 ≤ _ := h0
-    have := Int.mul_nonneg (Int.natCast_nonneg 19) E.ΔAC_pos.le
-    linarith [le_max_left gst 0]
+    have h1 := ready_le h0
+    linarith [le_max_left gst 0, E.ΔAC_pos, catchUp_ge (rho := rho)]
   obtain ⟨n, p, Q, h1, h2, h3, h4, h5⟩ 
     := brings (X := X.1) (W := W) (η := 0) hc hV h.healthy.1 hg hled h0
     le_rfl s hs ((time_le (by omega)).trans hz)

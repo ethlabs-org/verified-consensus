@@ -5,6 +5,7 @@ import ConsensusLeanLayers.Check.EpbsWalk
 import ConsensusLeanLayers.Check.TodayFinalityProof
 import ConsensusLeanLayers.Slots.EpbsAdds
 import ConsensusLeanLayers.Slots.EpbsBlocks
+import ConsensusLeanLayers.Slots.EpbsCatchUp
 import ConsensusLeanLayers.Slots.EpbsCounts
 import ConsensusLeanLayers.Slots.EpbsLockSign
 import ConsensusLeanLayers.Slots.EpbsPlaces
@@ -383,10 +384,10 @@ theorem highest (hc : Clean r) (c W η : Time) {X : ℕ+} {gst : Time} {s₀ : N
   have hhor : time r t ≤ r.2.horizon := (time_mono h2).trans hz
   have haw : ∀ w, time r (4 * j) ≤ w → w ≤ time r t → r.1.awake u w = true := fun w a b => by
     refine h.healthy.2.1.2 u w ?_ (b.trans hhor) fun hf => hu (r.2.faultyAt_mono (b.trans hhor) hf)
-    have r1 : max gst 0 + 19 * r.1.ΔAC + 1 ≤ time r (4 * s₀) := h.ready
+    have r1 := ready_le h.ready
     have r2 : time r (4 * s₀) ≤ time r (4 * j + 9) := time_mono (by omega)
     have r3 : time r (4 * j + 9) = time r (4 * j) + 9 * r.1.ΔAC := by unfold time; push_cast; ring
-    linarith
+    linarith [catchUp_ge (r := r)]
   obtain ⟨K, hK, k1, k2, k3, X, eX, hCX⟩ := lock_there hc c W η L h3 h4 haw hw hcr hcr' fun h8 => ⟨fun w hw => (hq h8).1 _ ⟨w, hw, rfl⟩, (hq h8).2⟩
   obtain ⟨m, g, hfg, hhas, hkn, hf, hac, her⟩ := good_look hc L
   have S := g.sees hc

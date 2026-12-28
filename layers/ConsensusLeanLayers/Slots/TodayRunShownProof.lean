@@ -1,4 +1,5 @@
 module
+public import ConsensusLeanLayers.Slots.TodayRunCatchUp
 public import ConsensusLeanLayers.Slots.TodayRunReadSafe
 public import ConsensusLeanLayers.Slots.TodayRunShown
 import ConsensusLeanLayers.Combined.TodayCallsRecoveryProof
@@ -141,7 +142,7 @@ structure Healed (S : Setup) (rho : Run (compiled (goldilocks S)) E)
               TodayCalls.Fits (run S rho hn c W 0) v t i C
   /-- Who is honest now was ready since slot `g`. -/
   ready : ∀ v τ, time E (4 * g) ≤ τ → τ ≤ rho.horizon → rho.point.HonestAt v τ →
-    rho.point.Ready (19 * E.ΔAC) v τ
+    rho.point.Ready (catchUp rho) v τ
 
 /-- **What users can rely on from slot `a` on**, with either setting of the switch. They can ask at
 any time, and all nodes show the blocks of leaders. -/
@@ -152,18 +153,17 @@ structure Mended (S : Setup) (rho : Run (compiled (goldilocks S)) E)
   start : g ≤ a
   /-- Who is honest now was ready since slot `g`. -/
   ready : ∀ v τ, time E (4 * g) ≤ τ → τ ≤ rho.horizon → rho.point.HonestAt v τ →
-    rho.point.Ready (19 * E.ΔAC) v τ
+    rho.point.Ready (catchUp rho) v τ
 
 /-- In a healthy run everybody who is honest is ready, once the run has been so for long enough. -/
 theorem healthy_ready {A : ContractAssumptions S} {X : (goldilocksAdvert A).Idx} {gst : Time}
     {s₀ : Nat} (h : LedRun S rho A X gst s₀) (v : V) (τ : Time) (h3 : time E (4 * s₀) ≤ τ)
     (h4 : τ ≤ rho.horizon) (h5 : rho.point.HonestAt v τ) :
-    rho.point.Ready (19 * E.ΔAC) v τ := by
+    rho.point.Ready (catchUp rho) v τ := by
   refine ⟨h5, fun u h6 h7 => h.healthy.2.1.2 v u ?_ (h7.trans h4) fun hf =>
     h5 (rho.point.faultyAt_mono h7 hf)⟩
-  have hready : max gst 0 + ((19 : Nat) : Time) * E.ΔAC + 1 ≤ time E (4 * s₀) := h.ready
+  have hready := ready_le h.ready
   have := (le_max_right _ _).trans h6
-  push_cast at hready
   linarith
 
 /-- **A healthy run is healed in time.** -/
@@ -180,16 +180,16 @@ private theorem healed {A : ContractAssumptions S} {X : (goldilocksAdvert A).Idx
     (params (E := E) S hn).two_le_c hV hf h2 members_in h1 hren
   obtain ⟨r1, r2⟩ := TodayCalls.recovers_reads (params (E := E) S hn).two_le_k
     (params (E := E) S hn).two_le_c hV hf h2 members_in h1 hren hrec.safe
-  have hready : max gst 0 + ((19 : Nat) : Time) * E.ΔAC + 1 ≤ time E (4 * s₀) := h.ready
-  have h19 : 0 ≤ ((19 : Nat) : Time) * E.ΔAC := Int.mul_nonneg (by norm_num) hΔ.le
+  have hready := ready_le h.ready
+  have hcu := catchUp_ge (rho := rho)
   refine ⟨o, a, ha, ⟨⟨hc, hV, hf⟩, hs, hrec.safe, hrec.live, fun s hs' hz =>
     healthyGood A X gst W s₀ hc hW h s (hs.trans hs') hz, fun s hs' hz => ?_, r1, r2,
       healthy_ready h⟩⟩
   · refine onTimeRead hc hz (World.healthyOnTime (w := today S rho _ W 0)
       (β := (goldilocksAdvert A).params.β) (βK := (goldilocksAdvert A).params.βK) (g := gst)
-      le_rfl le_rfl (by change 0 ≤ W; linarith) h19
+      le_rfl le_rfl (by change 0 ≤ W; linarith) (by change 0 ≤ catchUp rho; linarith)
       (todaySends V E S rho _ W 0 hc.valid hc.signed hc.digests (by linarith) (by
-        push_cast
+        change 6 * E.ΔAC ≤ catchUp rho
         linarith))
       (todayUnforged V E S rho _ W 0 hc.valid hc.signed hc.digests)
       (todayVoting V E S rho _ W 0 hc.valid hc.signed hc.digests) h.healthy.1 h.healthy.2.1 ?_
@@ -229,7 +229,7 @@ private theorem up_at {s d : Nat} (hs : g ≤ s) (hd : 4 * s + d ≤ t) :
   have h6 := h6.trans h3
   exact (H.ready v u (h4.trans h5) (h6.trans h2)
     fun hf => h1 (rho.point.faultyAt_mono h6 hf)).2 u (max_le ((time_nonneg _).trans h5) (by
-      linarith [E.ΔAC_pos])) le_rfl
+      linarith [E.ΔAC_pos, catchUp_ge (rho := rho)])) le_rfl
 
 omit R in
 /-- **A healed run is sure** of what everybody votes for. -/
@@ -301,7 +301,7 @@ theorem asks {m : Nat} (hm : g ≤ m) (hτ : time E (4 * m + 2) ≤ τ) (hz : τ
   obtain ⟨T, rfl⟩ : ∃ t, T = t + 1 := ⟨T - 1, by omega⟩
   obtain ⟨i, R⟩ := asks_end (hn := hn) H.clean c W 0 (by omega) (time_step (E := E) T ▸ hT.1) hT.2
     (H.ready v τ ((time_le (by omega)).trans hτ) hz hh)
-    (Int.mul_le_mul_of_nonneg_right (by norm_num) E.ΔAC_pos.le) hz
+    (by linarith [E.ΔAC_pos, catchUp_ge (rho := rho)]) hz
   exact ⟨T, _, i, by omega, shown_eq H.clean v τ, R⟩
 
 omit [Fintype V] [DecidableEq V] H in
@@ -373,16 +373,15 @@ theorem brings_healed [Ordered S rho hn] {on : Bool} {A : ContractAssumptions S}
       on := by
   have h0 := h.ready.trans (time_le (E := E) (Nat.mul_le_mul_left 4 H.start))
   refine brings (X := X.1) H.clean H.valid h.healthy.1 ?_ hled h0 hz
-  have h1 : max gst 0 + ((19 : Nat) : Time) * E.ΔAC + 1 ≤ _ := h0
-  have := Int.mul_nonneg (Int.natCast_nonneg 19) E.ΔAC_pos.le
-  linarith [le_max_left gst 0]
+  have h1 := ready_le h0
+  linarith [le_max_left gst 0, E.ΔAC_pos, catchUp_ge (rho := rho)]
 
 /-- **By the heal point outputs are on one chain and only grow**, from the count of some slot `p`
 on. -/
 theorem settles_off {A : ContractAssumptions S} {X : (goldilocksAdvert A).Idx} {gst : Time}
     {s₀ : Nat} (hc : Clean S rho) (h : LedRun S rho A X gst s₀) :
     ∃ _ : Ordered S rho hn, ∃ a p, InTime S rho A X gst s₀ a ∧
-      4 * p ≤ 4 * s₀ + 32 * S.k + 44 * (X.1 : Nat) + 24 * S.δt + 5 * A.signGap + 50 ∧
+      4 * p ≤ 4 * s₀ + 20 * S.k + 36 * (X.1 : Nat) + 16 * S.δt + 5 * A.signGap + 50 ∧
         time E (4 * p + 7) ≤ healFrom (goldilocksAdvert A) rho .available X gst ∧ a < p ∧
           Mended S rho hn (delays rho (goldilocksAdvert A).params.catchUp) (4 * E.ΔAC) s₀ a
             false ∧
@@ -391,6 +390,7 @@ theorem settles_off {A : ContractAssumptions S} {X : (goldilocksAdvert A).Idx} {
   obtain ⟨o, a, ha, H⟩ := healed (hn := hn) hc (W := 4 * E.ΔAC) le_rfl h
   -- the slots up to `a + X` are over by the heal point
   have h0 : 4 * a ≤ _ + 50 := ha.1
+  have hk := S.two_le_k
   have hheal : time E (4 * (a + (X.1 : Nat)) + 7) ≤
       healFrom (goldilocksAdvert A) rho .available X gst :=
     (time_le (by omega)).trans (by_heal h le_rfl)

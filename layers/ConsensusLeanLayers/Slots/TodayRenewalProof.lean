@@ -2,6 +2,7 @@ module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.DeepQuarantine
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.PreparationReset
 public import ConsensusLeanLayers.Slots.TodayRenewal
+import ConsensusLeanLayers.Slots.TodayRunCatchUp
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.LockProvenance
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.LockStore.Requirements
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.Attest
@@ -125,9 +126,9 @@ theorem todayRenews : TodayRenews := by
   have hΔ : 0 < E.ΔAC := E.ΔAC_pos
   let sp := S.params (pubOf E) hn
   -- the later start of the healthy time
-  have hready : ready = max gst 0 + 19 * E.ΔAC + 1 := by
-    change max gst 0 + ((healthyCatchUp S A.healthy : Nat) : Time) * E.ΔAC + 1 = _
-    rw [Obligations.healthyCatchUp_val]; rfl
+  have hc1 := TodayRun.catchUp_ge (rho := rho)
+  have hc2 := TodayRun.catchUp_le (rho := rho)
+  have hready : ready = max gst 0 + TodayRun.catchUp rho + 1 := TodayRun.ready_eq
   have hmax : 0 ≤ max gst 0 := le_max_right _ _
   obtain ⟨m, hm⟩ : ∃ m, m + 2 = s₀ := by
     refine ⟨s₀ - 2, Nat.sub_add_cancel ?_⟩
@@ -140,9 +141,7 @@ theorem todayRenews : TodayRenews := by
   have hgs : g = start - 8 * E.ΔAC := by
     change 4 * E.ΔAC * (m : Time) = 4 * E.ΔAC * (s₀ : Time) - _
     rw [← hm]; push_cast; ring
-  have hheal : heal = max gst 0 + (19 + (healthyMargin S A.healthy X.1 : Time)) * E.ΔAC := by
-    change max gst 0 + ((healthyHeal S A.healthy .available X.1 : Nat) : Time) * E.ΔAC = _
-    rw [Obligations.healthyHeal_val, Obligations.healthyCatchUp_val]; push_cast; ring
+  have hheal : heal = max gst 0 + TodayRun.catchUp rho + (healthyMargin S A.healthy X.1 : Time) * E.ΔAC := TodayRun.heal_eq
   have hgst : gst ≤ g := by linarith [le_max_left gst 0]
   have hgb : Goldilocks.AC.gbar g = g := max_eq_left hg0
   have h' := healthy_later (g' := g) hgst hh
@@ -155,24 +154,23 @@ theorem todayRenews : TodayRenews := by
           have com := h'.2.2.2
           rw [← selected_eq rho] at com
           exact com) }
-  have hQr : Q.ready = g + 19 * E.ΔAC + 1 := by
-    change max g 0 + ((healthyCatchUp S A.healthy : Nat) : Time) * E.ΔAC + 1 = _
-    rw [Obligations.healthyCatchUp_val, max_eq_left hg0]; rfl
+  have hQr : Q.ready = g + TodayRun.catchUp rho + 1 := by
+    change max g 0 + TodayRun.catchUp rho + 1 = _
+    rw [max_eq_left hg0]
   -- the bound on the reset, in message delays
   have hδ : (6 : Time) ≤ (S.δt : Time) := by exact_mod_cast A.healthy.six_le_δt
   have hX : (1 : Time) ≤ ((X.1 : Nat) : Time) := by exact_mod_cast X.1.pos
   have hR : (Obligations.healthyResetCoeff S X.1 : Time) = 16 * (S.k : Time) + 32 * ((X.1 : Nat) : Time) + 16 * (S.δt : Time) + 40 := by
     rw [Obligations.healthyResetCoeff_val]; push_cast; ring
-  have hM : (healthyMargin S A.healthy X.1 : Time) = 40 * (S.k : Time) + 44 * ((X.1 : Nat) : Time) + 28 * (S.δt : Time) + 56 + 5 * (A.signGap : Time) := by
-    rw [Obligations.healthyMargin_val, Obligations.healthyDrainLen_val]; push_cast; ring
+  have hM : (healthyMargin S A.healthy X.1 : Time) = 24 * (S.k : Time) + 36 * ((X.1 : Nat) : Time) + 20 * (S.δt : Time) + 56 + 5 * (A.signGap : Time) := by
+    change ((24 * S.k + 20 * S.δt + 36 * (X.1 : Nat) + 56 + 5 * A.signGap : Nat) : Time) = _; push_cast; ring
   have hB : Q.ready + ((Obligations.healthyResetCoeff S X.1 : Time) + 4 * (S.k : Time)) * E.ΔAC + 5 * (0 + (A.signGap : Time) * E.ΔAC) ≤
-      start + (32 * (S.k : Time) + 40 * ((X.1 : Nat) : Time) + 24 * (S.δt : Time) + 5 * (A.signGap : Time) + 51) * E.ΔAC + 1 := by
-    have : 0 ≤ (12 * (S.k : Time) + 8 * ((X.1 : Nat) : Time) + 8 * (S.δt : Time)) * E.ΔAC := by positivity
+      start + (20 * (S.k : Time) + 32 * ((X.1 : Nat) : Time) + 16 * (S.δt : Time) + 5 * (A.signGap : Time) + 51) * E.ΔAC + 1 := by
     rw [hQr, hR, hgs]; linarith
-  have hfit : start + (32 * (S.k : Time) + 40 * ((X.1 : Nat) : Time) + 24 * (S.δt : Time) + 5 * (A.signGap : Time) + 51) * E.ΔAC + 1 ≤ heal := by
-    have h1 : 0 ≤ (8 * (S.k : Time) + 4 * ((X.1 : Nat) : Time) + 4 * (S.δt : Time) - 28) * E.ΔAC := mul_nonneg (by linarith) hΔ.le
+  have hfit : start + (20 * (S.k : Time) + 32 * ((X.1 : Nat) : Time) + 16 * (S.δt : Time) + 5 * (A.signGap : Time) + 51) * E.ΔAC + 1 ≤ heal := by
+    have h1 : 0 ≤ (4 * (S.k : Time) + 4 * ((X.1 : Nat) : Time) + 4 * (S.δt : Time)) * E.ΔAC := by positivity
     rw [hheal, hM]
-    linarith [Int.add_one_le_iff.2 hΔ]
+    linarith [Int.add_one_le_iff.2 hs2, Int.add_one_le_iff.2 hΔ]
   have hrun := simTraceAt_goldilocksRun S rho hn hv
   have hnc' : Compose.NoCollRun (digestOf S rho) (simTraceAt S rho hn) := Q.noCollision |> noCollRun_simTraceAt S rho hn Q.valid
   have hprog : (Sys (goldilocks S) V).prog (shapeProgress (goldilocks S) V) (Obligations.K S A.healthy) .available X ready heal ⟨E, rho⟩ := by
@@ -187,8 +185,9 @@ theorem todayRenews : TodayRenews := by
   obtain ⟨a, -, hab, hpr⟩ := Obligations.Growing.reset_premises_of_proposal_gap_at S A.healthy V Q (Obligations.Growing.healthy_query_hsSharedUpTo_at S A.healthy V Q) le_rfl
     (Goldilocks.Generic.voteLatency_zero_from hrun.toLocalRun) htimeout (simTraceAt_signCalendar S rho hn _) (Obligations.signGapAt_of_assumptions A.healthy _ _)
     (Obligations.signGap_δt A.healthy) (by
-      have h1 : 0 ≤ (16 * (S.k : Time) + 12 * (S.δt : Time) + 12 * ((X.1 : Nat) : Time) - 9) * E.ΔAC := mul_nonneg (by linarith) hΔ.le
-      change 5 * (0 : Time) + 1 + (5 * (A.signGap : Time) + 8) * E.ΔAC ≤ (16 * (S.k : Time) + 12 * (S.δt : Time) + 12 * ((X.1 : Nat) : Time) + 5 * (A.signGap : Time)) * E.ΔAC
+      have h1 : 0 ≤ (4 * (S.δt : Time) + 4 * ((X.1 : Nat) : Time) - 9) * E.ΔAC := mul_nonneg (by linarith) hΔ.le
+      change 5 * (0 : Time) + 1 + ((Obligations.healthyResetCoeff S X.1 : Time) + 8 * S.k + 24 + 5 * (A.signGap : Time)) * E.ΔAC ≤ (healthyMargin S A.healthy X.1 : Time) * E.ΔAC
+      rw [hR, hM]
       linarith [Int.add_one_le_iff.2 hΔ])
     (hbound.trans hhor)
     (fun s₁ N hs₁ hN c hc hcN => by
@@ -198,7 +197,7 @@ theorem todayRenews : TodayRenews := by
       obtain ⟨x, hxl, hxr, k, B, hx, hP, -, hPs⟩ := Obligations.Growing.healthy_preparation_gap_at S A.healthy V ⟨E, rho⟩ hn hv hnc (.inl rfl) hhor hprog (s₀ := s₁) (N := N)
         (by
           change max ready 0 + 4 * E.ΔAC ≤ sp.ts s₁
-          rw [max_eq_left (by rw [hready]; positivity)]
+          rw [max_eq_left (by rw [hready]; linarith)]
           rw [hQr] at hs₁
           linarith) (by change sp.ts N ≤ heal; linarith) c hc hcN
       exact ⟨x, hxl, hxr, by rw [Q.params.slotTime_eq]; exact hx, k, B, hP, hPs⟩)

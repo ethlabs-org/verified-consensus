@@ -60,7 +60,7 @@ of results that lock.
 | recovery after an outage | 9 | same |
 | arming lag before an outage | `4 k + 6` | same |
 | look-back of an outage | `8 k + 6` | same |
-| catch-up | 19 | same |
+| catch-up | certified number `C` | same; the proofs hold for every `C` from 12 to 19 |
 | heal point | from `goldilocksAdvert` | same |
 
 The 3 delays of latency come from the proof: it starts with the first slot that begins after the transaction was
@@ -90,7 +90,7 @@ This is about `Sleepy` and `Outage`. `Healthy` has not been gone through in this
 | look-back of an outage | `8 k + 6` | about `8 k + 3` |
 | arming lag | `4 k + 6` | `4 k + 4` |
 | look-ahead for committees | 5 | 4 |
-| catch-up | 19 | 11 for readers, 6 for members, 4 for leaders |
+| catch-up | `C` | 11 for readers, 6 for members, 4 for leaders |
 
 The outage length `4 k - 5` and the recovery time 9 have no slack in this proof.
 

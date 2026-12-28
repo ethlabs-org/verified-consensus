@@ -3,6 +3,7 @@ public import ConsensusLeanLayers.Slots.TodayRunShownEarly
 public import ConsensusLeanLayers.Slots.TodayRunShownProof
 import ConsensusLeanLayers.Optimistic.NodesRecoveryProof
 import ConsensusLeanLayers.Slots.TodayRunAssumed
+import ConsensusLeanLayers.Slots.TodayRunCatchUp
 import ConsensusLeanLayers.Slots.TodayRunFew
 import ConsensusLeanLayers.Slots.TodayRunRecoveryLiveProof
 import ConsensusLeanLayers.Slots.TodayRunRecoveryProof
@@ -63,10 +64,9 @@ theorem fresh {A : ContractAssumptions S} {X : (goldilocksAdvert A).Idx} {gst W 
       exact this
     · rw [← committee_size (hn := hn) _ _ _ hc s]
       exact committee_pos
-    · have h3 : max gst 0 + ((19 : Nat) : Time) * E.ΔAC + 1 ≤ time E (4 * s₀) := h.ready
+    · have h3 := ready_le h.ready
       have h4 := time_le (E := E) (Nat.mul_le_mul_left 4 hs')
-      push_cast at h3
-      linarith
+      linarith [catchUp_ge (rho := rho)]
   · obtain ⟨-, -, hz⟩ := hv.1 (4 * s + 4) (by omega) le_rfl
     exact (time_le (E := E) (by omega)).trans hz
 
@@ -163,7 +163,7 @@ on: a leader has brought a new block by then. -/
 theorem settles_early {A : ContractAssumptions S} {X : (goldilocksAdvert A).Idx} {gst : Time}
     {s₀ : Nat} (hc : Clean S rho true) (h : LedRun S rho A X gst s₀) :
     ∃ _ : Ordered S rho hn, ∃ a p, InTime S rho A X gst s₀ a true ∧
-      4 * p ≤ 4 * s₀ + 32 * S.k + 44 * (X.1 : Nat) + 24 * S.δt + 5 * A.signGap + slack true ∧
+      4 * p ≤ 4 * s₀ + 20 * S.k + 36 * (X.1 : Nat) + 16 * S.δt + 5 * A.signGap + slack true ∧
         time E (4 * p + 7) ≤ healFrom (goldilocksAdvert A) rho .available X gst ∧ a < p ∧
           Mended S rho hn (delays rho (goldilocksAdvert A).params.catchUp) (4 * E.ΔAC) s₀ a
             true ∧
@@ -173,6 +173,7 @@ theorem settles_early {A : ContractAssumptions S} {X : (goldilocksAdvert A).Idx}
   have M := F.mended h
   -- the slots up to `a + X` are over by the heal point
   have h0 : 4 * a ≤ _ + 52 := ha.1
+  have hk := S.two_le_k
   have hheal : time E (4 * (a + (X.1 : Nat)) + 7) ≤
       healFrom (goldilocksAdvert A) rho .available X gst :=
     (time_le (by omega)).trans (by_heal h le_rfl)

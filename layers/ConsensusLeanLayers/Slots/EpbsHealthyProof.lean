@@ -4,6 +4,7 @@ public import ConsensusLeanLayers.Slots.EpbsRunRecovery
 import ConsensusLeanLayers.Check.DisplaySame
 import ConsensusLeanLayers.Check.EpbsOutput
 import ConsensusLeanLayers.Slots.EpbsAsksRead
+import ConsensusLeanLayers.Slots.EpbsCatchUp
 import ConsensusLeanLayers.Slots.EpbsReads
 import ConsensusLeanLayers.Slots.EpbsRunRecoveryProof
 import ConsensusLeanLayers.Slots.EpbsSituations
@@ -82,11 +83,10 @@ theorem ledRun {X : ℕ+} {gst : Time} (ht : 3 * ep.fgSlots ≤ ep.timeout) (h :
     (hled : LedOn (epbsLeaders ep) (epbsAdvert ep) r.2 .available X (readyFrom (epbsAdvert ep) r.2 gst) (healFrom (epbsAdvert ep) r.2 .available X gst))
     (hr : healFrom (epbsAdvert ep) r.2 .available X gst ≤ r.2.horizon) : ∃ s₀, LedRun r X gst s₀ := by
   have h0 : 0 ≤ readyFrom (epbsAdvert ep) r.2 gst := by
-    have h1 : readyFrom (epbsAdvert ep) r.2 gst = max gst 0 + 19 * r.1.ΔAC + 1 := rfl
     have := r.1.ΔAC_pos
     have := le_max_right gst 0
-    rw [h1]
-    linarith
+    rw [ready_eq]
+    linarith [catchUp_ge (r := r)]
   obtain ⟨s₀, h1, h2⟩ := first_slot (r := r) h0
   exact ⟨s₀, ht, h, hled, hr, h1, h2⟩
 
@@ -103,9 +103,8 @@ private theorem brings_healed [Ordered r] (hc : Clean r) {X : ℕ+} {gst z : Tim
     (hled : LedOn (epbsLeaders ep) (epbsAdvert ep) r.2 .available X (readyFrom (epbsAdvert ep) r.2 gst) z) (hz : z ≤ r.2.horizon) : Brings r (catchUp r) (lookAhead r) 0 X a z := by
   have h0 := h.ready.trans (time_mono (r := r) (Nat.mul_le_mul_left 4 hs))
   refine brings hc (by decide) h.healthy.1 ?_ hled h0 hz fun s hs hh => (H.fine s hs hh).2
-  have h1 : max gst 0 + 19 * r.1.ΔAC + 1 ≤ _ := h0
-  have := r.1.ΔAC_pos
-  linarith [le_max_left gst 0]
+  have h1 := ready_le h0
+  linarith [le_max_left gst 0, r.1.ΔAC_pos, catchUp_ge (r := r)]
 
 private theorem Healed.settled [Ordered r] {a s : Nat} (H : Healed r a) (hs : a ≤ s) (hh : time r (4 * s + 2) ≤ r.2.horizon) : ((quick r).either (outcome r (catchUp r) (lookAhead r) 0)).Settled 1 a s :=
   ⟨fun i h1 h2 => (H.fine i h1 ((time_mono (by omega)).trans hh)).1, hs, .inr (by omega)⟩

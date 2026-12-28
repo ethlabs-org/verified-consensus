@@ -7,6 +7,7 @@ import ConsensusLeanLayers.Check.TodayCallsStep
 import ConsensusLeanLayers.Check.TodayFinalityProof
 import ConsensusLeanLayers.Check.TodayRecovery
 import ConsensusLeanLayers.Combined.TodayCallsRecoveryProof
+import ConsensusLeanLayers.Slots.TodayRunCatchUp
 import ConsensusLeanLayers.Slots.TodayRunCorrect
 import ConsensusLeanLayers.Slots.TodayRunEngine
 import ConsensusLeanLayers.Slots.TodayRunGood
@@ -81,20 +82,10 @@ omit [DecidableEq V] in
 private theorem in_time {A : ContractAssumptions S} {cap : Capability}
     {X : (goldilocksAdvert A).Idx} {gst : Time} {s₀ n : Nat}
     (h : time E (4 * s₀) < readyFrom (goldilocksAdvert A) rho gst + 4 * E.ΔAC)
-    (hn : n ≤ 32 * S.k + 44 * (X.1 : Nat) + 28 * S.δt + 5 * A.signGap + 52) :
+    (hn : n ≤ 24 * S.k + 36 * (X.1 : Nat) + 20 * S.δt + 5 * A.signGap + 52) :
     time E (4 * s₀ + n) ≤ healFrom (goldilocksAdvert A) rho cap X gst := by
-  have hΔ := E.ΔAC_pos
-  have h1 : time E (4 * s₀) < max gst 0 + ((19 : Nat) : Time) * E.ΔAC + 1 + 4 * E.ΔAC := h
-  have h2 : healFrom (goldilocksAdvert A) rho cap X gst = max gst 0 + ((19 + (16 * (2 * S.k +
-      (X.1 : Nat)) + 8 * S.k + 28 * S.δt + 28 * (X.1 : Nat) + 56 + 5 * A.signGap) : Nat) : Time) *
-        E.ΔAC := rfl
-  have h3 : ((23 + n : Nat) : Time) * E.ΔAC ≤ ((19 + (16 * (2 * S.k + (X.1 : Nat)) + 8 * S.k +
-      28 * S.δt + 28 * (X.1 : Nat) + 56 + 5 * A.signGap) : Nat) : Time) * E.ΔAC :=
-    Int.mul_le_mul_of_nonneg_right (Int.ofNat_le.2 (by omega)) hΔ.le
-  rw [h2, time_add]
-  refine le_trans ?_ (Int.add_le_add_left h3 _)
-  push_cast at h1 ⊢
-  linarith [Int.lt_add_one_iff.1 (show time E (4 * s₀) < max gst 0 + 23 * E.ΔAC + 1 by linarith)]
+  rw [time_add]
+  exact heal_after h (by unfold healMargin; omega)
 
 omit [DecidableEq V] in
 /-- A progress condition of today's advert, with its slots. -/
@@ -201,7 +192,7 @@ theorem engineFinalLive : EngineFinalLive S rho on := by
       (6 + (4 * A.fgSlots - 6) + _ + _ + 3) / 4
     omega
   have hfg := A.fgDelay.pos
-  have hmt : 3 * A.finalSlots ≤ S.δt := A.timeout
+  have hmt : 2 * A.finalSlots ≤ S.δt := A.timeout
   set m := A.finalSlots with hm
   set heal := healFrom (goldilocksAdvert A) rho .final X gst with hheal
   change max t heal + E.ΔAC + ((4 * ((X.1 : Nat) + 3 * m) + 4 : Nat) : Time) * E.ΔAC ≤ t' at ht
@@ -220,24 +211,20 @@ theorem engineFinalLive : EngineFinalLive S rho on := by
   -- the run is renewed before the heal point
   obtain ⟨s₀, L⟩ : ∃ s₀, LedRun S rho A X gst s₀ := by
     have h0 : 0 ≤ readyFrom (goldilocksAdvert A) rho gst := by
-      have h1 : readyFrom (goldilocksAdvert A) rho gst =
-        max gst 0 + ((19 : Nat) : Time) * E.ΔAC + 1 := rfl
       have := le_max_right gst 0
-      rw [h1]
-      push_cast
-      linarith
+      rw [ready_eq]
+      linarith [catchUp_ge (rho := rho)]
     obtain ⟨s₀, h1, h2⟩ := first_slot (E := E) h0
     exact ⟨s₀, h, led_available (b := heal) hled (by linarith) le_rfl, by
       change heal ≤ _
       linarith, h1, h2⟩
   obtain ⟨o, a, ha₀, ha, hV, hf, fin, roots⟩ := ripe (hn := hn) hc L
-  have ha1 : 4 * a ≤ 4 * s₀ + 32 * S.k + 40 * (X.1 : Nat) + 24 * S.δt + 5 * A.signGap + 52 :=
+  have ha1 : 4 * a ≤ 4 * s₀ + 20 * S.k + 32 * (X.1 : Nat) + 16 * S.δt + 5 * A.signGap + 52 :=
     ha.1.trans (Nat.add_le_add_left (by cases on <;> decide) _)
   have hgst : gst + E.ΔAC ≤ time E (4 * s₀) := by
-    have h1 : max gst 0 + ((19 : Nat) : Time) * E.ΔAC + 1 ≤ time E (4 * s₀) := L.ready
+    have h1 := ready_le L.ready
     have := le_max_left gst 0
-    push_cast at h1
-    linarith
+    linarith [catchUp_ge (rho := rho)]
   -- a leader after the renewal
   obtain ⟨n₁, p₁, Q₁, b1, b2, b3⟩ : ∃ n₁ p₁ Q₁, a ≤ n₁ ∧ n₁ + 1 ≤ a + (X.1 : Nat) ∧
       (healthyRun S rho hn A (4 * E.ΔAC) on).outcome.onlyLeader n₁ p₁ Q₁ := by

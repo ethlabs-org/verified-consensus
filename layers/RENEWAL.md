@@ -50,7 +50,7 @@ The reset comes from `Generic.exists_reset_within`. Its premises, in words:
 2. **Validators.** All honest ones are awake from the GST on, and none restarts. Fewer than a third of all validators and
    fewer than half of each committee are faulty.
 3. **Leaders.** Every `X` slots in a row have an honest proposer that is ready and stays honest until the votes of its
-   slot (`Generic.ProposalGap`, from `LedOn`), from `ready = GST + 19Δ + 1` until the heal point. One leader is not
+   slot (`Generic.ProposalGap`, from `LedOn`), from `ready = GST + C·Δ + 1` (`C` is the certified catch-up) until the heal point. One leader is not
    enough: the proof needs several rounds, each a leader's block that gets into all chains.
 4. **Parameters.** The timeout pays for the slow votes: `6Δ + G·Δ + ΔF ≤ 4Δ·δ_t`, with `G` the longest wait for a turn to
    sign, and `ΔF` the delay of a vote with the wait for its release. Hashes do not collide.
@@ -68,15 +68,15 @@ Both hold with optimistic confirmation on or off (`Slots/TodayRunCorrect`).
 
 With `k` the lock window and `X` the gap between leaders, `todayRenews` gives
 
-    a ≤ start of slot s₀ + (32k + 40X + 24δ_t + 5G + 51)·Δ + 1
+    a ≤ start of slot s₀ + (20k + 32X + 16δ_t + 5G + 51)·Δ + 1
 
-That is `8k + 10X + 6δ_t + 13` slots after `s₀`, plus `5G/4` for the wait to sign. For `k = 2`, `X = 1`, `δ_t = 6` and
-`G = 0` this is 75 slots, and `s₀` starts less than 6 slots after the GST. It is a bound for the worst case. The claims
+That is `5k + 8X + 4δ_t + 13` slots after `s₀`, plus `5G/4` for the wait to sign. For `k = 2`, `X = 1`, `δ_t = 6` and
+`G = 0` this is 55 slots, and `s₀` starts less than 6 slots after the GST. It is a bound for the worst case. The claims
 paper reports at most 38 delays, about 10 slots, in its simulations (HR.3).
 
 The paper level is safe from slot `a` on. Counted from the GST, with up to 4 delays until the next slot starts and 6 until
-it is counted, that is `32k + 40X + 24δ_t + 5G + 84` delays. Today's heal point is `40k + 44X + 28δ_t + 5G + 75` delays
-after the GST, so the paper level promises safety at least 35 delays earlier (`k ≥ 2`, `X ≥ 1`, `δ_t ≥ 6`).
+it is counted, that is `C + 20k + 32X + 16δ_t + 5G + 65` delays, where `C` is the certified catch-up. Today's heal point
+is `C + 24k + 36X + 20δ_t + 5G + 56` delays after the GST, so the paper level promises safety at least 27 delays earlier (`k ≥ 2`, `X ≥ 1`, `δ_t ≥ 6`).
 
 ## How the link is made
 

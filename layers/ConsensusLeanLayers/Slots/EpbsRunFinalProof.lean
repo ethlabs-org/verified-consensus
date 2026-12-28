@@ -2,6 +2,7 @@ module
 public import ConsensusLeanLayers.Slots.EpbsRunFinal
 import ConsensusLeanLayers.Check.EpbsFinality
 import ConsensusLeanLayers.Slots.EpbsAsks
+import ConsensusLeanLayers.Slots.EpbsCatchUp
 import ConsensusLeanLayers.Slots.EpbsClock
 import ConsensusLeanLayers.Slots.EpbsFinality
 import ConsensusLeanLayers.Slots.EpbsGrowing
@@ -145,10 +146,11 @@ theorem engineFinalLive : EngineFinalLive r := by
   -- the run is renewed before the heal point
   obtain ⟨s₀, L⟩ : ∃ s₀, LedRun r X gst s₀ := ledRun ht h (eh ▸ led_available (b := heal) hled (by linarith) le_rfl) (by rw [eh]; linarith)
   obtain ⟨o, a, ⟨ha₀, ha₁, ha₂⟩, fine, fin, there⟩ := ripe hc L
-  have by_heal' : ∀ {n}, 4 * s₀ ≤ n → n ≤ 4 * s₀ + 40 * ep.k + 28 * ep.timeout + 44 * (X : Nat) + 52 → time r n ≤ heal := fun {n} h1 h2 => by
+  have by_heal' : ∀ {n}, 4 * s₀ ≤ n → n ≤ 4 * s₀ + 24 * ep.k + 20 * ep.timeout + 36 * (X : Nat) + 60 → time r n ≤ heal := fun {n} h1 h2 => by
     obtain ⟨b, rfl⟩ := Nat.exists_eq_add_of_le h1
     exact eh ▸ by_heal L (by omega)
-  have hready : max gst 0 + 19 * r.1.ΔAC + 1 ≤ time r (4 * s₀) := L.ready
+  have hready := ready_le L.ready
+  have c12 := catchUp_ge (r := r)
   have g1 := le_max_left gst 0
   have g2 := le_max_right gst 0
   -- a leader after the renewal
@@ -159,7 +161,7 @@ theorem engineFinalLive : EngineFinalLive r := by
     change (X : Nat) + max 0 (max m (max (2 * m) (max (3 * m) 0))) = _
     omega
   obtain ⟨n, c1, c2, c3⟩ := leaders_come hled le_rfl (t := max t heal + r.1.ΔAC)
-    (max_le (by change max gst 0 + 19 * r.1.ΔAC + 1 ≤ _; linarith [by_heal' (n := 4 * s₀) le_rfl (by omega)]) (by linarith [by_heal' (n := 4 * s₀) le_rfl (by omega)])) (by
+    (max_le (by rw [ready_eq]; linarith [by_heal' (n := 4 * s₀) le_rfl (by omega)]) (by linarith [by_heal' (n := 4 * s₀) le_rfl (by omega)])) (by
       rw [e2]
       push_cast at p2 hle ⊢
       linarith)
@@ -197,7 +199,7 @@ theorem engineFinalLive : EngineFinalLive r := by
     have b : u ≤ time r (4 * (n + 3 * m + 1) + 2) := b
     exact h.2.1.2 v u (h2.trans a') (b.trans hlast) fun hf => hv.1 (r.2.point.faultyAt_mono (b.trans h1) hf)
   have hin := there _ (by omega) hlast _ _ (q1 3) v hup
-  have key := fin (4 * (n + 3 * m + 1)) ((time_mono (by omega)).trans hlast) n₁ n m p₁ Q₁ p Q le_rfl ht hfg.1 hfg.2 b1 hsep
+  have key := fin (4 * (n + 3 * m + 1)) ((time_mono (by omega)).trans hlast) n₁ n m p₁ Q₁ p Q le_rfl (show 2 * m ≤ ep.timeout by omega) hfg.1 hfg.2 b1 hsep
     (fun i h1 h2 => (fine i h1 ((time_mono (by omega)).trans hlast)).1) b3 q1 v _ hin
   obtain ⟨B, hB, hpos, hQ, hxB⟩ := q2 0
   rw [hQ] at key
