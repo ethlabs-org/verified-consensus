@@ -52,7 +52,8 @@ private theorem one_tick (hc : Clean r) {u : V} {t : Time} {k k' : Nat} (h : r.2
   (hc.valid.nodup.getElem_inj_iff (hi := (List.getElem?_eq_some_iff.1 h).1) (hj := (List.getElem?_eq_some_iff.1 h').1)).1 ((List.getElem?_eq_some_iff.1 h).2.trans (List.getElem?_eq_some_iff.1 h').2.symm)
 
 omit [Fintype V] [DecidableEq V] [Nonempty V] in
-private theorem pair_permitted {n : Nat} {Λ : Goldilocks.FG.Record} {σ : Goldilocks.FG.ChainState n} (h : σ.previousHeightJustified) : Λ.finalityPair σ = if Λ.permits σ.hj σ.J then some (σ.hj, σ.J) else none := ite_eq_left h
+private theorem pair_permitted {n : Nat} {Λ : Goldilocks.FG.Record} {σ : Goldilocks.FG.ChainState n} (h : σ.hF < σ.hj) (h' : Λ.permits σ.hj σ.J) : Λ.finalityPair σ = some (σ.hj, σ.J) :=
+  Goldilocks.FG.Record.finalityPair_eq_some.2 ⟨h, h', rfl⟩
 
 /-- **A node looks once at a time.** -/
 theorem looks_once (hc : Clean r) {u : V} {t k j k' j' : Nat} {e ℓ e' ℓ'} (h : LooksAt r u t k j e ℓ) (h' : LooksAt r u t k' j' e' ℓ') : k = k' ∧ j = j' ∧ e = e' ∧ ℓ = ℓ' := by
@@ -387,7 +388,8 @@ theorem signedByRules (hc : Clean r) (ho : (honest r).Nonempty) (c W η : Time) 
       have e1 := (entry_at hc ho h5).1
       rw [entry_state hc hst hC, ← p2]
       exact congrArg (fun X : Spot r => Reading.chain X.block) e1.symm
-    rw [hσ] at hat
+    have hopen := entry_open hst.reachable hC
+    rw [hσ] at hat hopen
     obtain ⟨q, hq, e4⟩ := Option.map_eq_some_iff.1 (show (Reading.justified (⟨a.T⟩ : Name r)).map onSpot = _ from hJ)
     unfold Reading.justified at hq
     split at hq
@@ -407,7 +409,7 @@ theorem signedByRules (hc : Clean r) (ho : (honest r).Nonempty) (c W η : Time) 
     · left
       have hp' : (Reads.atCut r u k).node.record.permits (Reading.chain (⟨a.T⟩ : Name r)).hj (Reading.chain (⟨a.T⟩ : Name r)).J := e5.symm ▸ e6.symm ▸ hp
       change a.fin.map _ = _
-      rw [(hfin.trans (pair_permitted hprev)).trans (ite_eq_left hp')]
+      rw [hfin.trans (pair_permitted (hopen hprev) hp')]
       exact congrArg some e4
     right
     have old := record_provenance (r := r) u k

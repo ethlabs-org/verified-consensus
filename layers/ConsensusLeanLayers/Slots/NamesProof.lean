@@ -8,6 +8,7 @@ import ConsensusLean.ProtocolBlocks.Lemmas.Common.Order
 import ConsensusLean.ProtocolBlocks.Lemmas.Common.Tree
 import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Client
 import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Invariants
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.Window
 import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Certificates
 import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Chains
 import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Client
@@ -499,6 +500,17 @@ theorem signs_lowest (hx : x.Sound) (hs : x.IsStore st) (hB : B ∈ st.tree) {Λ
   obtain rfl : T = E := hs.inj hT' hE (hTr.trans (hTh.symm.trans hT))
   exact (hs.le_iff hx hT' hA).2 hTA
 
+/-- **An entry state has not finalized the predecessor that it justified**: the pair that a
+validator may vote for is still open there. -/
+theorem _root_.Consensus.Layers.Slots.entry_open {P : Goldilocks.Params} {ACP : Type} {acp₀ : ACP}
+    {st : Store P ACP} (hr : st.Reachable acp₀) {C : NodeBlock P ACP} (hC : C ∈ st.tree) :
+    let σ := st.σ (st.σ C.root).Th
+    σ.previousHeightJustified → σ.hF < σ.hj := by
+  obtain ⟨⟨E, hE, hEr, -, -, hEe⟩, -⟩ := Store.entry_state_of_source _ _ _ _ hr C hC
+  dsimp only
+  rw [← hEr]
+  exact (hr.entry_facts hE (hEe.trans hEr.symm)).2
+
 omit [Ordered x] in
 /-- **A validator votes to finalize only what the chain that it signs for has justified**, with
 enough votes to leave the height. -/
@@ -510,22 +522,10 @@ theorem signs_justified (hx : x.Sound) (hs : x.IsStore st) (hB : B ∈ st.tree) 
   obtain ⟨E, hE, -, hEB, hTh, -⟩ := entry_of_createAtt hs.reachable hB h
   have hpair := ((FG.Record.createAtt_some h).2.2.2.2.1.symm.trans hq)
   rw [hTh] at hpair
-  obtain ⟨A, hA, hAE, h1, h2, h3⟩ : ∃ A ∈ st.tree,
-      st.Anc A E ∧ 0 < q.1 ∧ (st.σ A.root).hj = q.1 ∧ (st.σ A.root).J = q.2 := by
-    unfold FG.Record.finalityPair at hpair
-    split_ifs at hpair with hprev
-    · cases hpair
-      exact ⟨E, hE, .refl, hprev.1, rfl, rfl⟩
-    · rcases FG.Record.foldl_newest_mem_or_initial hpair with h' | h'
-      · cases h'
-      have hmem := (List.mem_filter.1 h').1
-      obtain ⟨A, hA, hAE, h2, h3⟩ := ProtocolBlocks.pending_justified hs.reachable hE q hmem
-      have := (FG.chain_invariants _ _ _
-        (held_certified hs.reachable hE).1).2.2.2.2.2.2.2.1 q hmem
-      exact ⟨A, hA, hAE, by omega, h2, h3⟩
-  refine ⟨A, hA, hAE.trans hEB, ?_⟩
+  obtain ⟨h1, -, rfl⟩ := FG.Record.finalityPair_eq_some.1 hpair
+  refine ⟨E, hE, hEB, ?_⟩
   unfold justified
-  rw [hs.chain_eq hx hA, h2, h3, ite_eq_left h1]
+  rw [hs.chain_eq hx hE, ite_eq_left (Nat.zero_lt_of_lt h1)]
 
 end IsStore
 
