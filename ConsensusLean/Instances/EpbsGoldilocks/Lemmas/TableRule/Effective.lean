@@ -74,6 +74,7 @@ theorem epbs_effective (hM : M.HandsOver) {r : Nat} (one : 1 ≤ r) (settles : M
     let N := epbsHost ep (pubOf E) hn
     tablesOf M N (headAt N rho v j) ≠ [] ∧ ∀ H ∈ tablesOf M N (headAt N rho v j),
       requests (finalChain (nodeAt N rho u k)) <+: H :=
+  have h : 1 ≤ (epbsAdvert ep).params.latency .final X := Nat.le_add_left 1 _
   effective_of_freshFinal one hM settles (by change 1 ≤ (19 : Nat); decide) (by omega) (by omega)
     (epbs_freshFinal hS rho hn hv service led fin hc ht healed)
     (epbs_finalFacts hS hM rho hn hv hc (K := epbsAdvert ep) le_rfl) bound

@@ -69,7 +69,7 @@ theorem leaves_of {O : OutputSchema} {F : ProtocolFamily O} {V : Type} [Fintype 
   obtain ⟨key, q, X, hXm, hq, run⟩ := A.runs ((Fintype.card V + 2) / 3) (by omega)
   set T₀ := appliedBy r K E i with hT₀
   have h0 : 0 ≤ T₀ := appliedBy_nonneg i
-  set W : Time := ((4 * (K.params.latency .final i + 1) : Nat) : Time) * E.ΔAC with hW
+  set W : Time := ((2 * K.params.latency .final i : Nat) : Time) * E.ΔAC with hW
   have hW0 : 0 ≤ W := mul_nonneg (Int.natCast_nonneg _) E.ΔAC_pos.le
   -- all of `X` exit at time zero, and turn faulty once that is applied everywhere
   obtain ⟨rho, R, hkey, hhor, hsub⟩ := run (T₀ + 1) (T₀ + 1 + D + W)

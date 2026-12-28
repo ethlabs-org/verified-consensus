@@ -95,10 +95,10 @@ private theorem fresh_block (awake : ∀ v t, E.awake v t = true) {i : K.Idx}
     (bound : FaultsBelow K M N rho)
     (led : LedOn L K rho .final i (readyFrom K rho 0) rho.horizon) {t : Time}
     (ht : healFrom K rho .final i 0 ≤ t) (h0 : 0 < t) {v : V} {j : Nat} (hv : HonestCut rho v j)
-    (hj : t + delays rho (4 * (K.params.latency .final i + 1)) ≤ rho.cutTime j) :
+    (hj : t + delays rho (2 * K.params.latency .final i) ≤ rho.cutTime j) :
     ∃ c b, c ++ [b] <+: finalChain (nodeAt N rho v j) ∧ t ≤ N.P.slotTime b.slot := by
   obtain ⟨D, R, -, hR, row⟩ := rows.fresh service bound led
-  have hle : delays rho (D + R) ≤ delays rho (4 * (K.params.latency .final i + 1)) :=
+  have hle : delays rho (D + R) ≤ delays rho (2 * K.params.latency .final i) :=
     mul_le_mul_of_nonneg_right (by exact_mod_cast hR) E.ΔAC_pos.le
   obtain ⟨a, Z, p, q, hp, -, -, -, -, hs, -⟩ := freshFinal_iff.1 row v j t hv.1
     ⟨hv.2, fun _ _ _ => awake _ _⟩ ht (by linarith)
@@ -126,7 +126,7 @@ theorem healed_by (rho : Run F E) (i : K.Idx) : healFrom K rho .final i 0 ≤ ap
   rw [appliedBy_eq rho]
   linarith
 
-/-- **What a node has finalized at `t` is continued**: four final latencies later it has accepted a
+/-- **What a node has finalized at `t` is continued**: two final latencies later it has accepted a
 block right after it. -/
 theorem next_accepted (awake : ∀ v t, E.awake v t = true) {i : K.Idx}
     (rows : HealthyRows L K M N rho i 0) (facts : NodeFacts K M N rho) (hv : rho.ExecutionValid)
@@ -134,9 +134,9 @@ theorem next_accepted (awake : ∀ v t, E.awake v t = true) {i : K.Idx}
     (led : LedOn L K rho .final i (readyFrom K rho 0) rho.horizon) {t : Time}
     (ht : healFrom K rho .final i 0 ≤ t) (h0 : 0 ≤ t) {v : V} {j l : Nat} (hj : HonestCut rho v j)
     (hl : HonestCut rho v l) (hjt : rho.cutTime j ≤ t)
-    (hlt : t + 1 + delays rho (4 * (K.params.latency .final i + 1)) ≤ rho.cutTime l) :
+    (hlt : t + 1 + delays rho (2 * K.params.latency .final i) ≤ rho.cutTime l) :
     ∃ b, Accepted (nodeAt N rho v l) (finalChain (nodeAt N rho v j) ++ [b]) := by
-  have hW : 0 ≤ delays rho (4 * (K.params.latency .final i + 1)) :=
+  have hW : 0 ≤ delays rho (2 * K.params.latency .final i) :=
     mul_nonneg (Int.natCast_nonneg _) E.ΔAC_pos.le
   obtain ⟨c, b, hp, hb⟩ := fresh_block awake rows service bound led
     (t := t + 1) (by linarith) (by linarith) hl hlt
@@ -252,8 +252,8 @@ private theorem deposit_run (one : 1 ≤ r) (hM : M.HandsOver) (settles : M.Sett
   set T₀ := appliedBy r K E i with hT₀
   have h0 : 0 ≤ T₀ := appliedBy_nonneg i
   have nn : ∀ n : Nat, 0 ≤ (n : Time) * E.ΔAC := fun n => mul_nonneg (Int.natCast_nonneg n) hΔ.le
-  set T := T₀ + 1 + ((4 * (K.params.latency .final i + 1) : Nat) : Time) * E.ΔAC with hT
-  have hTT := nn (4 * (K.params.latency .final i + 1))
+  set T := T₀ + 1 + ((2 * K.params.latency .final i : Nat) : Time) * E.ΔAC with hT
+  have hTT := nn (2 * K.params.latency .final i)
   set H := T + (K.params.lag : Time) * E.ΔAC + E.ΔAC + (K.params.recovery : Time) * E.ΔAC with hH
   have hlag := nn K.params.lag
   have hrec := nn K.params.recovery
@@ -382,8 +382,8 @@ private theorem exit_run (one : 1 ≤ r) (hM : M.HandsOver) (settles : M.Settles
   set T₀ := appliedBy r K E i with hT₀
   have h0 : 0 ≤ T₀ := appliedBy_nonneg i
   have nn : ∀ n : Nat, 0 ≤ (n : Time) * E.ΔAC := fun n => mul_nonneg (Int.natCast_nonneg n) hΔ.le
-  set T := T₀ + 1 + ((4 * (K.params.latency .final i + 1) : Nat) : Time) * E.ΔAC with hT
-  have hTT := nn (4 * (K.params.latency .final i + 1))
+  set T := T₀ + 1 + ((2 * K.params.latency .final i : Nat) : Time) * E.ΔAC with hT
+  have hTT := nn (2 * K.params.latency .final i)
   obtain ⟨rho, R, hkey, hhor, hsub⟩ := run (T₀ + 1) T
     (fun v t => if v = q ∧ t = 0 then X.toList.map fun u => exitTx (key.symm u) else [])
     (by linarith)

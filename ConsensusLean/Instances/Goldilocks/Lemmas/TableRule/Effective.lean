@@ -85,16 +85,17 @@ structure HeadFacts (M : Mechanism) (N : Host F (pubOf E)) (rho : Run F E) : Pro
     N.P.slotTime B.slot ≤ rho.cutTime j
 
 /-- **Fresh finality gives rounds.** Let `d₀` be a chain that ends by `T₀`, on one chain with what
-the ready node `v` has finalized. If `v` reads `k` handoffs of `W` later, then `k` rounds follow
-`d₀` on its finalized chain. -/
+the ready node `v` has finalized. Each round starts at most `W` delays after the one before, and
+only the last one must also be read. So `v` has finalized `k + 1` rounds after `d₀` when it reads
+`k` steps of `W` and one window of fresh finality later. -/
 theorem rounds_of_fresh {c heal : Time} {N : Host F (pubOf E)} {rho : Run F E} {D R W : Nat}
-    (hD : D < W) (hR : D + R ≤ W) (row : FreshFinal M c N rho heal D R) (hc : 1 ≤ c)
+    (hD : D < W) (row : FreshFinal M c N rho heal D R) (hc : 1 ≤ c)
     {v : V} {j : Nat} (hj : j ≤ rho.events.length) (hv : rho.point.Ready c v (rho.cutTime j))
     {T₀ : Time} (hT : heal ≤ T₀) {d₀ : List (FGBlock N.P.n)} {s₀ : ChainState N.P.n × M.State}
     (hs₀ : M.run N.P.fg d₀ = some s₀) (ht₀ : N.P.slotTime s₀.1.s ≤ T₀)
     (hcomp : Consensus.Compatible d₀ (finalChain (nodeAt N rho v j))) :
-    ∀ k : Nat, 1 ≤ k → T₀ + delays rho (k * W) + c ≤ rho.cutTime j →
-      ∃ d, Handoffs M N.P.fg d₀ k d ∧ d <+: finalChain (nodeAt N rho v j) := by
+    ∀ k : Nat, T₀ + delays rho (k * W + (D + R)) + c ≤ rho.cutTime j →
+      ∃ d, Handoffs M N.P.fg d₀ (k + 1) d ∧ d <+: finalChain (nodeAt N rho v j) := by
   have hΔ : (1 : Time) ≤ E.ΔAC := E.ΔAC_pos
   have hW : delays rho D + 1 ≤ delays rho W := by
     have h1 : ((D : Time) + 1) * E.ΔAC ≤ (W : Time) * E.ΔAC :=
@@ -102,24 +103,24 @@ theorem rounds_of_fresh {c heal : Time} {N : Host F (pubOf E)} {rho : Run F E} {
     have h2 : ((D : Time) + 1) * E.ΔAC = delays rho D + E.ΔAC := by unfold delays; ring
     change _ ≤ (W : Time) * E.ΔAC
     linarith
-  have hR' : delays rho (D + R) ≤ delays rho W :=
-    mul_le_mul_of_nonneg_right (by exact_mod_cast hR) (by linarith)
-  have h0 : 0 ≤ delays rho D := mul_nonneg (Int.natCast_nonneg D) (by linarith)
-  have succ : ∀ k : Nat, delays rho ((k + 1) * W) = delays rho (k * W) + delays rho W := fun k => by
-    unfold delays; push_cast; ring
-  have pos : ∀ k : Nat, 0 ≤ delays rho (k * W) := fun k =>
+  have pos : ∀ n : Nat, 0 ≤ delays rho n := fun n =>
     mul_nonneg (Int.natCast_nonneg _) (by linarith)
+  have add : ∀ m n : Nat, delays rho (m + n) = delays rho m + delays rho n := fun m n => by
+    unfold delays; push_cast; ring
+  have succ : ∀ k : Nat, delays rho ((k + 1) * W) = delays rho (k * W) + delays rho W := fun k => by
+    rw [Nat.succ_mul, add]
   -- one more round, from a chain that is on one chain with what `v` has finalized
   have next : ∀ (k : Nat) d s, Handoffs M N.P.fg d₀ k d → M.run N.P.fg d = some s →
       Consensus.Compatible d (finalChain (nodeAt N rho v j)) →
       N.P.slotTime s.1.s ≤ T₀ + delays rho (k * W) →
-      T₀ + delays rho ((k + 1) * W) + c ≤ rho.cutTime j →
+      T₀ + delays rho (k * W + (D + R)) + c ≤ rho.cutTime j →
       ∃ d' s', Handoffs M N.P.fg d₀ (k + 1) d' ∧ M.run N.P.fg d' = some s' ∧
         d' <+: finalChain (nodeAt N rho v j) ∧
         N.P.slotTime s'.1.s ≤ T₀ + delays rho ((k + 1) * W) := by
     intro k d s hd hs hcomp hslot ht
-    rw [succ] at ht ⊢
-    have := pos k
+    rw [add] at ht
+    rw [succ]
+    have := pos (k * W)
     obtain ⟨a, Z, p, q, e, r, r', ha, hF, hge, hle⟩ := row v j (T₀ + delays rho (k * W) + 1) hj hv
       (by linarith) (by linarith)
     have hlt : s.1.s < slotOf (a ++ [Z]) q.1.F :=
@@ -130,27 +131,35 @@ theorem rounds_of_fresh {c heal : Time} {N : Host F (pubOf E)} {rho : Run F E} {
       (hlt.trans_le hz)) r r' ha hF hlt, r', e, ?_⟩
     rw [hZ.2]
     linarith
-  suffices H : ∀ k : Nat, 1 ≤ k → T₀ + delays rho (k * W) + c ≤ rho.cutTime j →
-      ∃ d s, Handoffs M N.P.fg d₀ k d ∧ M.run N.P.fg d = some s ∧
-        d <+: finalChain (nodeAt N rho v j) ∧ N.P.slotTime s.1.s ≤ T₀ + delays rho (k * W) from
-    fun k hk ht =>
-      have ⟨d, _, h1, _, h2, _⟩ := H k hk ht
+  suffices H : ∀ k : Nat, T₀ + delays rho (k * W + (D + R)) + c ≤ rho.cutTime j →
+      ∃ d s, Handoffs M N.P.fg d₀ (k + 1) d ∧ M.run N.P.fg d = some s ∧
+        d <+: finalChain (nodeAt N rho v j) ∧
+        N.P.slotTime s.1.s ≤ T₀ + delays rho ((k + 1) * W) from
+    fun k ht =>
+      have ⟨d, _, h1, _, h2, _⟩ := H k ht
       ⟨d, h1, h2⟩
-  intro k hk
-  induction k, hk using Nat.le_induction with
-  | base => exact fun ht => next 0 d₀ s₀ .zero hs₀ hcomp (by have := pos 0; linarith) ht
-  | succ k hk ih =>
+  intro k
+  induction k with
+  | zero => exact next 0 d₀ s₀ .zero hs₀ hcomp (by linarith [pos (0 * W)])
+  | succ k ih =>
     intro ht
-    obtain ⟨d, s, h1, h2, h3, h4⟩ := ih (by rw [succ] at ht; linarith)
-    exact next k d s h1 h2 (Or.inl h3) h4 ht
+    obtain ⟨d, s, h1, h2, h3, h4⟩ := ih (by rw [add, succ] at ht; rw [add]; linarith [pos W])
+    exact next (k + 1) d s h1 h2 (Or.inl h3) h4 ht
+
+/-- The deadline of a policy that settles in `k` rounds covers `k - 1` steps of a final latency and
+the last window of two. -/
+theorem settleBy_ge {k : Nat} (hk : 1 ≤ k) (K : Advert) (i : K.Idx) (w : Nat) :
+    (k - 1) * K.params.latency .final i + 2 * K.params.latency .final i ≤ settleBy k K i w := by
+  obtain ⟨k, rfl⟩ := Nat.exists_eq_add_of_le' hk
+  simp only [settleBy, Nat.add_sub_cancel]
+  nlinarith
 
 /-- **Requests take effect by the deadline**, from `FreshFinal`, on every accepted chain `h` that
 extends what the ready node has finalized. -/
 theorem effective_of_final {K : Advert} {N : Host F (pubOf E)} {rho : Run F E} {k : Nat}
     (hk : 1 ≤ k) (hM : M.Settles k) (hc : 1 ≤ K.params.catchUp) {i : K.Idx} {gst : Time}
     {D R : Nat}
-    (hD : D < 4 * (K.params.latency .final i + 1))
-    (hR : D + R ≤ 4 * (K.params.latency .final i + 1))
+    (hD : D < K.params.latency .final i) (hR : D + R ≤ 2 * K.params.latency .final i)
     (row : FreshFinal M (delays rho K.params.catchUp) N rho (healFrom K rho .final i gst) D R)
     (A : FinalFacts K M N rho) (hF : FaultsBelow K M N rho) (B : HeadFacts M N rho)
     {u : V} {l : Nat} {v : V} {j : Nat} (hu : HonestCut rho u l) (hj : j ≤ rho.events.length)
@@ -174,15 +183,21 @@ theorem effective_of_final {K : Advert} {N : Host F (pubOf E)} {rho : Run F E} {
       mul_le_mul_of_nonneg_right (by exact_mod_cast hc) (by linarith)
     change 1 ≤ (K.params.catchUp : Time) * E.ΔAC
     linarith
-  obtain ⟨d, h1, h2⟩ := rounds_of_fresh hD hR row hc1 hj hv (le_max_right (rho.cutTime l) _) hs
-    (by rw [hlast]; exact hslot.trans (le_max_left _ _)) hcomp k hk ht
+  have hle : delays rho ((k - 1) * K.params.latency .final i + (D + R)) ≤
+      delays rho (settleBy k K i (waiting M N rho u l)) :=
+    mul_le_mul_of_nonneg_right (Int.ofNat_le.2 ((Nat.add_le_add_left hR _).trans
+      (settleBy_ge hk K i _))) E.ΔAC_pos.le
+  obtain ⟨d, h1, h2⟩ := rounds_of_fresh hD row hc1 hj hv (le_max_right (rho.cutTime l) _) hs
+    (by rw [hlast]; exact hslot.trans (le_max_left _ _)) hcomp (k - 1)
+    (by unfold takesEffect at ht; linarith)
+  rw [Nat.sub_add_cancel hk] at h1
   exact Mechanism.settles_iff.mp hM N.P.fg _ d h h1 (h2.trans hh) hq H hH
 
 /-- **Requests take effect by the deadline** at the head (`SetCorrect.effective`). -/
 theorem effective_of_freshFinal {K : Advert} {N : Host F (pubOf E)} {rho : Run F E} {k : Nat}
     (hk : 1 ≤ k) (hM : M.HandsOver) (hS : M.Settles k) (hc : 1 ≤ K.params.catchUp) {i : K.Idx}
-    {gst : Time} {D R : Nat} (hD : D < 4 * (K.params.latency .final i + 1))
-    (hR : D + R ≤ 4 * (K.params.latency .final i + 1))
+    {gst : Time} {D R : Nat} (hD : D < K.params.latency .final i)
+    (hR : D + R ≤ 2 * K.params.latency .final i)
     (row : FreshFinal M (delays rho K.params.catchUp) N rho (healFrom K rho .final i gst) D R)
     (A : FinalFacts K M N rho) (hF : FaultsBelow K M N rho) (B : HeadFacts M N rho)
     {u : V} {l : Nat} {v : V} {j : Nat} (hu : HonestCut rho u l) (hj : j ≤ rho.events.length)

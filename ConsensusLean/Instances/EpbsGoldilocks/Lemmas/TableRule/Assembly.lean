@@ -79,6 +79,7 @@ theorem epbs_healthyRows (hS : ep.quorum = M.quorum) (hM : M.HandsOver)
     (p.anchorWindow g (healthyFacts hS hM hn rho hv hc service bound) X led)
   fresh service bound led := by
     have h := healthyFacts hS hM hn rho hv hc service bound
+    have hl : 1 ≤ (epbsAdvert ep).params.latency .final X := Nat.le_add_left 1 _
     exact ⟨_, _, by omega, by omega, epbs_freshFinal hS rho hn hv service led
       (p.anchorWindow g h X led) hc ht fun hb =>
         p.healedFrom g h X (led_available rho led hb)

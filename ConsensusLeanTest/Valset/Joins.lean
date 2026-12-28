@@ -131,7 +131,7 @@ theorem joins_of {O : OutputSchema} {F : ProtocolFamily O} {V : Type} [Fintype V
   obtain rfl := Finset.card_eq_zero.1 hX
   set T₀ := appliedBy r K E i with hT₀
   have h0 : 0 ≤ T₀ := appliedBy_nonneg i
-  set W : Time := ((4 * (K.params.latency .final i + 1) : Nat) : Time) * E.ΔAC with hW
+  set W : Time := ((2 * K.params.latency .final i : Nat) : Time) * E.ΔAC with hW
   have hW0 : 0 ≤ W := mul_nonneg (Int.natCast_nonneg _) E.ΔAC_pos.le
   let o := key.symm q
   -- the exit is submitted at time zero, the deposit once the exit is applied
