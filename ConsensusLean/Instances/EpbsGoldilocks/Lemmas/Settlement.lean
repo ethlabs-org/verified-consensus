@@ -3,7 +3,10 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Spec.AC
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Spec.Settlement
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 
-/-! # Settlement replay and payment erasure -/
+/-! # Settlement replay and payment erasure
+
+For now nothing uses the facts about `Ledger.pay` and `ledgerFold`. They are kept for the parked
+payment work; see `docs/notes/epbs-economics-status.md`. -/
 
 public section
 

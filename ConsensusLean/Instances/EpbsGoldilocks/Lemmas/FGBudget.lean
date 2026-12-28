@@ -14,11 +14,10 @@ their weight `∑ v ∈ F, w v` against the FG quorum `⌈2W/3⌉` of the total 
 * `FGShareBudget w F`: `F` weighs less than `2⌈2W/3⌉ − W`, the least weight two quorums share,
   so any two quorums share a signer outside `F`.
 
-Stock FG is the unit weight `w = fun _ => 1`, where the budgets are the counts
-`|F| < q` and `|F| < 2q − n` (`fgMeetBudget_unit`, `fgShareBudget_unit`). Healthy supplies the
-budget: at most a third of the weight (`fgShareBudget_of_faultCount`). A read turns a unit budget
-into the count of keys not honest at the read time (`FGMeetBudget.honestKeys`,
-`FGShareBudget.honestKeys`), the form the stock FG store lemmas take. -/
+Stock FG is the unit weight `w = fun _ => 1`, where the first budget is the count `|F| < q`
+(`fgMeetBudget_unit`). Healthy supplies the budget: at most a third of the weight
+(`fgShareBudget_of_faultCount`). A read turns a unit budget into the count of keys not honest at
+the read time (`FGMeetBudget.honestKeys`), the form the stock FG store lemmas take. -/
 
 public section
 
@@ -48,12 +47,6 @@ private theorem sum_one (S : Finset α) : ∑ _v ∈ S, (1 : Nat) = S.card := by
 theorem fgMeetBudget_unit (F : Finset α) :
     FGMeetBudget (fun _ => 1) F ↔ F.card < (2 * Fintype.card α + 2) / 3 := by
   rw [fgMeetBudget_iff, sum_one, sum_one, Finset.card_univ]
-
-/-- At unit weight the share budget is the stock count `|F| < 2q − n`. -/
-theorem fgShareBudget_unit (F : Finset α) :
-    FGShareBudget (fun _ => 1) F ↔
-      F.card < 2 * ((2 * Fintype.card α + 2) / 3) - Fintype.card α := by
-  rw [fgShareBudget_iff, sum_one, sum_one, Finset.card_univ]
 
 /-- The share budget is the stronger one. -/
 theorem FGShareBudget.meet (h : FGShareBudget w F) : FGMeetBudget w F := by
@@ -88,14 +81,6 @@ theorem FGMeetBudget.honestKeys {t : Time}
       (2 * Fintype.card V + 2) / 3 := by
   rw [honestKeys_compl_ncard]
   exact (fgMeetBudget_unit _).mp h
-
-/-- Under the unit share budget at `t`, fewer than `2q − n` keys are not honest at `t`. -/
-theorem FGShareBudget.honestKeys {t : Time}
-    (h : FGShareBudget (fun _ => 1) (r.2.point.faultyAt t)) :
-    ({k | r.2.point.HonestAt (r.2.key k) t} : Set (Fin (Fintype.card V)))ᶜ.ncard <
-      2 * ((2 * Fintype.card V + 2) / 3) - Fintype.card V := by
-  rw [honestKeys_compl_ncard]
-  exact (fgShareBudget_unit _).mp h
 
 omit [DecidableEq V] in
 /-- Fewer than a third of the validators faulty at `t` is within the unit share budget. -/

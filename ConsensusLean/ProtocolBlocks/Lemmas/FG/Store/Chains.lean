@@ -166,21 +166,6 @@ section
 
 variable {P : Goldilocks.Params} {ACP : Type} {acp₀ : ACP} {st : Store P ACP}
 
-private theorem mem_tree_update {st' : Store P ACP} {B Y : NodeBlock P ACP}
-    (hb : st'.blocks = Function.update st.blocks B.root (some B)) :
-    Y ∈ st'.tree ↔ Y = B ∨ (Y.root ≠ B.root ∧ Y ∈ st.tree) := by
-  change st'.blocks Y.root = some Y ↔ _
-  rw [hb, Function.update_apply]
-  split_ifs with h
-  · exact ⟨fun e => Or.inl (Option.some.inj e).symm, fun e => by
-      rcases e with rfl | ⟨h', -⟩
-      · rfl
-      · exact absurd h h'⟩
-  · exact ⟨fun e => Or.inr ⟨h, e⟩, fun e => by
-      rcases e with rfl | ⟨-, e⟩
-      · exact absurd rfl h
-      · exact e⟩
-
 /-- Genesis is held. -/
 theorem genesis_mem (hr : st.Reachable acp₀) : P.genesisBlock acp₀ ∈ st.tree :=
   (Goldilocks.Store.accepted_tree P ACP acp₀ st hr).2.2.1

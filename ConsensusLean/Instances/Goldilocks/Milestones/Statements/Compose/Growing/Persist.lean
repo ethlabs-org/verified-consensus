@@ -36,14 +36,6 @@ variable {sp : ACParams}
 def honestVotes (σ : Nat) : Set (Vote sp.n) :=
   {v | ∃ x j e', x ∈ H (tr.time j) ∧ AC.VoteAt tr.projAC x j e' ∧ e'.msg = v ∧ v.slot = σ}
 
-/-- **The excluded entries of C1.1's scope of G1.10** under growing faults: the blocks that
-conflict with `B` and strictly extend the `Σ.F` at `t_s` of some node honest at `t_s`. -/
-def excludedEntries (s : Nat) (B : AC.Blk sp.n (List (FG.Att sp.n))) :
-    Set (AC.Blk sp.n (List (FG.Att sp.n))) :=
-  {E' | ¬ Compatible (tr.HonestBlocksAt H) E' B ∧
-    ∃ y j, y ∈ H (sp.ts s) ∧ tr.FirstCutFrom j (sp.ts s) ∧
-      Anc (tr.HonestBlocksAt H) (tr.state y j).fg.F E' ∧ E' ≠ (tr.state y j).fg.F}
-
 end Consensus.Goldilocks.Compose.Growing
 
 end

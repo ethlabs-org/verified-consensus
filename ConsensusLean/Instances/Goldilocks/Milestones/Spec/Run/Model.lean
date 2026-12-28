@@ -254,11 +254,6 @@ def OwnPublicationAt (proposer : Nat → Fin P.n)
         k < j → tr.node k = y ∧ ∃ b : FG.Att P.n, b.val = y ∧
           tr.label k = some (.fg (.attestation b))
 
-/-- Every tick of a node of `H` runs the FG update (responsive signing). -/
-def AllTicksSign (proposer : Nat → Fin P.n)
-    (dg : Digest (List (FG.Att P.n)) A.Payload) (H : Set (Fin P.n)) : Prop :=
-  ∀ y ∈ H, ∀ j t, tr.TickAt proposer dg y j t → tr.SignTickAt proposer dg y j t
-
 end RunTrace
 
 namespace Node

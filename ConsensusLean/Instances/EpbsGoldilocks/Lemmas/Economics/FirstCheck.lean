@@ -6,7 +6,10 @@ public import ConsensusLean.Init
 
 G1 picks, among all recorded release checks of the waiting builder, the first one in event and
 position order whose root names an eligible block and which qualifies. This module isolates the
-order argument: a nonempty set of check positions has a lexicographically first element. -/
+order argument: a nonempty set of check positions has a lexicographically first element.
+
+For now nothing uses this file. It is kept for the parked payment work; see
+`docs/notes/epbs-economics-status.md`. -/
 
 public section
 

@@ -45,19 +45,6 @@ theorem mem_headView_held {s : Nat} {cut : ETime} {a : HeadVote sp.n}
   obtain ⟨u, hu, hs, -⟩ := mem_read_held.mp h
   exact ⟨u, hu, hs⟩
 
-/-- A received ballot enters the pool or the pool is unchanged. -/
-theorem pool_receive_sub {α : Type} (pool : Pool sp.n α) (τ : Time) (ok : Ballot sp.n α → Prop)
-    (v : Ballot sp.n α) {e : Ballot sp.n α × Time} (he : e ∈ pool.receive sp τ ok v) :
-    e ∈ pool ∨ e.1 = v := by
-  classical
-  unfold Pool.receive at he
-  dsimp only at he
-  split at he
-  · rcases List.mem_cons.mp he with rfl | he
-    · exact Or.inr rfl
-    · exact Or.inl he
-  · exact Or.inl he
-
 /-- The locks after a regular confirmation: old, live, or of the confirmed slot. -/
 theorem regular_locks_mem {s : Nat} {l : Lock} (hl : l ∈ (regular sp A Φ t s).locks) :
     l ∈ A.locks ∨ l ∈ live sp A Φ t ∨ l.slot = s := by

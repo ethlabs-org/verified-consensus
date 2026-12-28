@@ -7,7 +7,10 @@ public section
 
 Release observes distinct, resolved exact-root signatures. In a fork-choice view these
 signers count for the root even when they also signed a conflict, but the same wildcard
-credit then counts for its rivals too. -/
+credit then counts for its rivals too.
+
+For now nothing uses the theorems after `release_payment_margins`. They are kept for the parked
+payment work; see `docs/notes/epbs-economics-status.md`. -/
 
 namespace Consensus.EpbsGoldilocks
 

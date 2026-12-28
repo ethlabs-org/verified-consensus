@@ -21,9 +21,6 @@ def RestartAt (y : V) (k : Nat) := ∃ ℓ, CallAt r y k (.ac ℓ) ∧ ℓ.call 
 
 def AcceptAt (y : V) (k : Nat) (B : Beacon (Fintype.card V)) := CallAt r y k (.fg (.block B true))
 
-def BlockCallAt (y : V) (k : Nat) (B : Beacon (Fintype.card V)) :=
-  ∃ acc, CallAt r y k (.fg (.block B acc))
-
 def OwnBlockAt (y : V) (k : Nat) (B : Beacon (Fintype.card V)) :=
   k < r.2.events.length ∧ ∃ e ∈ eventLog r y k, ∃ o i s acc,
     e.origin = .own (some (.propose s)) o true ∧ o.msg = .item i ∧

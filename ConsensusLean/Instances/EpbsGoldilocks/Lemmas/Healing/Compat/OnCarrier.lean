@@ -50,7 +50,9 @@ namespace Consensus.EpbsGoldilocks
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams}
 
 /-- **The beacon-level form consumed by G1 (with `B`) and G3 (with the carrier `C`).** Cuts are
-within the execution: a cut index past the last event repeats the final state at time `0`. -/
+within the execution: a cut index past the last event repeats the final state at time `0`. For now
+nothing uses this definition. It is kept for the parked payment work; see
+`docs/notes/epbs-economics-status.md`. -/
 def PostResetFastOnCarrier (r : (epbsSystem ep V).Run) (g : Time) (C : Beacon (Fintype.card V)) :
     Prop :=
   ∀ v i z k, i ≤ r.2.events.length → k ≤ r.2.events.length →

@@ -23,19 +23,6 @@ theorem healthy_iff {g : Time} : Healthy K rho g ↔
       HealthyService K rho g :=
   ⟨fun ⟨a, ⟨b, c⟩, d, e⟩ => ⟨b, a, c, d, e⟩, fun ⟨b, a, c, d, e⟩ => ⟨a, ⟨b, c⟩, d, e⟩⟩
 
-/-- Where a committee is not empty, some validator in it stays honest. -/
-theorem HealthyService.somebody_honest {g t : Time} (h : HealthyService K rho g)
-    (hK : K.params.βK ≤ 1) (ht : max g 0 ≤ t) (htb : t ≤ rho.horizon)
-    (hne : (committee rho t).Nonempty) :
-    ∃ v ∈ committee rho t, v ∉ rho.point.faultyAt rho.horizon := by
-  by_contra hn
-  push Not at hn
-  have hb := h.2.2.2 t ht htb hne
-  rw [Finset.inter_eq_right.mpr hn] at hb
-  have h0 : (0 : ℚ) < (committee rho t).card := by exact_mod_cast Finset.card_pos.mpr hne
-  have := mul_le_mul_of_nonneg_right hK h0.le
-  linarith
-
 /-- In a healthy run every honest node is ready, from the time at which readers can be. -/
 theorem HealthyService.ready {g t : Time} (h : HealthyService K rho g)
     (ht : readyFrom K rho g ≤ t) (hh : t ≤ rho.horizon) {v : V} (hv : rho.point.HonestAt v t) :

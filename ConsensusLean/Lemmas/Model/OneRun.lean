@@ -12,11 +12,11 @@ public section
 
 `Spec/Correct` states the guarantees on single runs of the execution model; `CorrectProtocol`
 (`Milestones/CorrectProtocol`) states them on an abstract system with a progress reader, on which
-the protocol proofs work. The system-level table gives the sleepy and the healthy guarantees on
-every run (`SleepyCorrect.of_system`, `HealthyCorrect.of_system`), and each guarantee of
-`AlwaysRun` that it covers on the runs without a forged signature. `Occurs` gives the system-level
-witnesses (`realizable_of_occurs`). They give it back together with its two outage fields
-(`OutagesOccur`, `occurs_of_realizable`), which ask for a late message and for a read. -/
+the protocol proofs work. The system-level table gives the sleepy guarantees on a run
+(`sleepyRun_of_rows`), the healthy ones on every run (`HealthyCorrect.of_system`), and each
+guarantee of `AlwaysRun` that it covers on the runs without a forged signature. `Occurs` gives the
+system-level witnesses (`realizable_of_occurs`). They give it back together with its two outage
+fields (`OutagesOccur`, `occurs_of_realizable`), which ask for a late message and for a read. -/
 
 namespace Consensus
 
@@ -146,13 +146,6 @@ theorem or_failure_of_valid {rho : Run F E} {P : Prop} (hs : rho.StructuralValid
   by_cases hc : rho.HashCollision
   · exact .inr (.inr hc)
   exact .inl (h ⟨hs, hf⟩ hc)
-
-/-- The sleepy guarantees from system-level correctness on every finite validator type. -/
-theorem SleepyCorrect.of_system
-    (h : ∀ (V : Type) [Fintype V] [DecidableEq V],
-      Behaviour (sysOf O F V) (L.progress V) K.contract) : SleepyCorrect L K :=
-  fun V _ _ _ rho hs => or_failure_of_valid hs
-    (sleepyRun_of_rows (h V).sleepySafe (h V).sleepyLive (h V).persists rho)
 
 /-- The healthy guarantees from system-level correctness on every finite validator type. -/
 theorem HealthyCorrect.of_system

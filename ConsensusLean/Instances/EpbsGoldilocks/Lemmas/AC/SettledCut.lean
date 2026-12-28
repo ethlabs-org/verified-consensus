@@ -183,11 +183,6 @@ theorem outbox_nil_atCut (r : (epbsSystem ep V).Run) (hv : (epbsSystem ep V).Val
     (i : Nat) : (Reads.atCut r v i).outbox = [] :=
   (idle_atCut r hv v i).outbox
 
-/-- **The builder release of every node has nothing to do at every event cut.** -/
-theorem quietRelease_atCut (r : (epbsSystem ep V).Run) (hv : (epbsSystem ep V).Valid r) (v : V)
-    (i : Nat) : QuietRelease (Reads.atCut r v i) :=
-  (idle_atCut r hv v i).quiet
-
 /-- **Every queued forward names a message at every event cut**: a block forward queued in an
 event is drained in that event. -/
 theorem forwards_msg_atCut (r : (epbsSystem ep V).Run) (hv : (epbsSystem ep V).Valid r) (v : V)

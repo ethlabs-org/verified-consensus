@@ -21,27 +21,6 @@ namespace Consensus.EpbsGoldilocks
 
 variable {n : Nat} {Φ : Frame n}
 
-/-- **A walk started at a PENDING beacon node is at or below the status its split selects.** -/
-theorem headWalk_pending_status (s : Nat) (V : Declaration n Node)
-    (P : Beacon n → PtcCount n) (dom : Node → Prop) (held : Envelope n → Prop) (fuel : Nat)
-    {B : Beacon n} (hB : B ∈ Φ.tree) :
-    Extends Φ ⟨B.root, chooseStatus Φ s B V (P B) dom held id⟩
-      (headWalk Φ s V P dom held id fuel B .pending) := by
-  simpa only [ite_true] using headWalk_extends_status s V P dom held fuel B .pending hB
-
-/-- A split node is reached from its own beacon only from PENDING or from itself. -/
-theorem status_of_extends_same (hTree : Φ.tree.Finite)
-    (hRoot : Set.InjOn (fun B : Beacon n => B.root) Φ.tree) {b : Beacon n} (hb : b ∈ Φ.tree)
-    {i st : Status} (h : Extends Φ ⟨b.root, i⟩ ⟨b.root, st⟩) : i = .pending ∨ i = st := by
-  by_cases hi : i = .pending
-  · exact Or.inl hi
-  by_cases hs : st = .pending
-  · subst hs
-    have := extends_antisymm hTree hRoot h (split_extends hb .pending i (fun h => (h rfl).elim))
-    simp only [Node.mk.injEq] at this
-    exact (hi this.2).elim
-  · exact Or.inr (split_exclusive hRoot hb hi h .refl hs)
-
 namespace AC
 
 variable {sp : Goldilocks.AC.ACParams} {Φ : Frame sp.n}

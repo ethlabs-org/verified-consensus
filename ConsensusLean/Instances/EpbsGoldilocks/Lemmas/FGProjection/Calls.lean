@@ -66,13 +66,6 @@ theorem forall_logCalls_nil {G : FGLabel sp.toParams (Header sp.n) → Prop} :
 theorem logCalls_append (ℓ ℓ' : List (LogEntry sp)) :
     logCalls (ℓ ++ ℓ') = logCalls ℓ ++ logCalls ℓ' := List.filterMap_append
 
-theorem mem_logCalls {ℓ : List (LogEntry sp)} {x : FGLabel sp.toParams (Header sp.n)} :
-    x ∈ logCalls ℓ ↔ ∃ e ∈ ℓ, e.cut = .fg x := by
-  refine List.mem_filterMap.trans (exists_congr fun e => and_congr_right fun _ => ?_)
-  cases e.cut with
-  | fg y => exact ⟨fun h => congrArg _ (Option.some.inj h), fun h => congrArg _ (Cut.fg.inj h)⟩
-  | ac y => exact ⟨nofun, nofun⟩
-
 theorem logCalls_entries (L : Local ep p) (g) (r) : logCalls (entries L g r) = fgCalls r.2 := by
   obtain ⟨st, cs⟩ := r
   induction cs with

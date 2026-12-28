@@ -9,7 +9,10 @@ throughout `[max g 0, u]`: honesty at `u` is honesty at every earlier time, and 
 participation wakes every honest validator from `max g 0` on. So under `AlignedStart` of slot `s`
 an honest reader at `u ≥ ts(s)` has been awake since a time at most `ts(s)`, which is the
 catch-up hypothesis G3's `HonestRead` reader needs in place of `ReadyRead`. Once
-`u ≥ max g 0 + cDur + 1` (with `cDur = 19ΔAC`) the reader is ready outright. -/
+`u ≥ max g 0 + cDur + 1` (with `cDur = 19ΔAC`) the reader is ready outright.
+
+For now nothing uses `catchUp_of_alignedStart`. It is kept for the parked payment work; see
+`docs/notes/epbs-economics-status.md`. -/
 
 public section
 

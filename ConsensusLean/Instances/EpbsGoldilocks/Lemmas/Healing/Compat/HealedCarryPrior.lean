@@ -25,23 +25,6 @@ variable {rh : Nat}
 
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSystem ep V).Run}
 
-/-- A confirmation pseudo-lock after the base is of a slot above the GST floor. -/
-private theorem confLock_slot_floor (hv : (epbsSystem ep V).Valid r) {g z b : Time}
-    (hb : max g 0 + 10 * r.1.ΔAC ≤ b) {P : Node → Nat → Prop} {l : Lock} {n : Nat}
-    (hl : ConfLock r b z P l n) : (g / (4 * r.1.ΔAC)).toNat + 1 ≤ l.slot := by
-  have hΔ := r.1.ΔAC_pos
-  have hm : max g 0 + 4 * r.1.ΔAC < 4 * r.1.ΔAC * l.slot := by
-    linarith [confLock_base_lt hv hl]
-  have h4 : (0 : Time) < 4 * r.1.ΔAC := by positivity
-  have hq0 : 0 ≤ max g 0 / (4 * r.1.ΔAC) := Int.ediv_nonneg (le_max_right _ _) h4.le
-  have hfl : 4 * r.1.ΔAC * (max g 0 / (4 * r.1.ΔAC)) ≤ max g 0 := Int.mul_ediv_self_le h4.ne'
-  have heq : ((g / (4 * r.1.ΔAC)).toNat : Int) = max g 0 / (4 * r.1.ΔAC) := by
-    rw [← toNat_max_ediv g _ h4, Int.toNat_of_nonneg hq0]
-  by_contra! hlt
-  have hle : (l.slot : Int) ≤ ((g / (4 * r.1.ΔAC)).toNat : Int) := by exact_mod_cast (by omega)
-  rw [heq] at hle
-  nlinarith
-
 set_option backward.isDefEq.respectTransparency false in
 /-- **The carry step of the confirmation pseudo-locks in a drained run**, with no named input: the
 majority-cover argument, with the walk domain on the pending line

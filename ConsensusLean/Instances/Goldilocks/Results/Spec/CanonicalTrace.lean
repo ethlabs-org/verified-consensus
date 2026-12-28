@@ -515,10 +515,6 @@ theorem simTrace_encoding :
     simTrace S rho hn = CanonicalTrace.simTrace (traceEncoding S hn) rho ∧
     cutMap S rho hn = CanonicalTrace.cutMap (traceEncoding S hn) rho := ⟨by rfl, by rfl⟩
 
-/-- The recorded time, or a stutter beyond the horizon. -/
-theorem cutTime_eq (k : Nat) :
-    cutTime S rho hn k = ((allCuts S rho hn)[k]?).elim (rho.horizon + 1) CutRec.time := by rfl
-
 omit [DecidableEq V] in
 /-- The environment's awake predicate clamped to the horizon. -/
 theorem awakeAt_iff (y : Fin (Fintype.card V)) (t : Time) :

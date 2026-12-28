@@ -460,11 +460,6 @@ theorem mem_newAttestations {hs : List (Header Info × Nat)} {before : List (FG.
       o ∈ os ∧ ∃ a, canonEvent sp hs o = some (.attestation a) ∧ a ∉ before := by
   exact List.mem_filter.trans (and_congr (@List.mem_dedup _ (_) _ _) (@decide_eq_true_iff _ (_)))
 
-/-- Each new attestation is relayed once. -/
-theorem nodup_newAttestations (hs : List (Header Info × Nat)) (before : List (FG.Att sp.n))
-    (os : List (Wire sp.n binding)) : (newAttestations hs before os).Nodup := by
-  exact (@List.nodup_dedup _ (_) _).filter _
-
 /-- On own release, clear the relay queue or insert the block with its released digest. -/
 theorem recordOwn_eq (st : State sp binding) (o : Wire sp.n binding)
     (hs : List (Header Info × Nat)) :

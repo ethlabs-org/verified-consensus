@@ -144,12 +144,6 @@ theorem votedAt_iff (L : Local ep p) (lo : Int) : VotedAt L lo ↔
 
 private def anchor (L : Local ep p) := (L.key, L.time)
 
-/-- Wire ingestion does not change the local clock or key. -/
-theorem ingest_key_time (L : Local ep p) (o : Object p.n) (ds : List (Item p.n × Nat)) :
-    ((ingest L o ds).key, (ingest L o ds).time) = (L.key, L.time) :=
-  ingest_ind (Q := fun U => (U.key, U.time) = (L.key, L.time)) rfl (fun _ _ _ _ _ => rfl)
-    (fun _ _ => rfl) (fun _ _ _ _ _ _ => rfl) (fun _ _ _ _ _ _ _ => rfl) fun _ _ _ _ _ _ _ => rfl
-
 /-- Publishing AC calls whose emissions are those of one voting step. -/
 private theorem VotedAt.publish {L : Local ep p} {lo : Int} (h : VotedAt L lo)
     (o : Option (Object p.n))

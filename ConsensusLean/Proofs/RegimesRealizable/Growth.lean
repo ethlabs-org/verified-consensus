@@ -33,12 +33,6 @@ def growthTxPoint (key : Fin (Fintype.card V) ≃ V) (hn : 3 ≤ Fintype.card V)
       · exact Finset.Subset.refl _,
     H, fun v t => if v = key ⟨0, by omega⟩ ∧ t = 0 then [tx] else []⟩
 
-/-- The growth point at transaction `0`. -/
-def growthPoint (key : Fin (Fintype.card V) ≃ V) (hn : 3 ≤ Fintype.card V)
-    (Δ : Time) (hΔ : 0 < Δ)
-    (awake : V → Time → Bool) (H κ : Time) : EnvPoint V :=
-  growthTxPoint key hn Δ hΔ awake H κ 0
-
 theorem growthPoint_eq (key : Fin (Fintype.card V) ≃ V) (hn : 3 ≤ Fintype.card V)
     (Δ : Time) (hΔ : 0 < Δ)
     (awake : V → Time → Bool) (H κ : Time) (tx : Tx) :
@@ -88,15 +82,6 @@ variable (key : Fin (Fintype.card V) ≃ V) (hn : 3 ≤ Fintype.card V)
 theorem growthPoint_faulty (t : Time) :
     (growthTxPoint key hn Δ hΔ awake H κ tx).faultyAt t =
       if κ ≤ t then {kv key hn 0 (by decide)} else ∅ := by rfl
-
-/-- The nondecreasing profile has an actual strict increase inside the execution. -/
-theorem growthPoint_strict_growth (hκ : 0 < κ) (hH : κ ≤ H) :
-    ∃ t₁ t₂ : Time, 0 ≤ t₁ ∧ t₁ < t₂ ∧ t₂ ≤ H ∧
-      (growthTxPoint key hn Δ hΔ awake H κ tx).faultyAt t₁ ⊂
-        (growthTxPoint key hn Δ hΔ awake H κ tx).faultyAt t₂ := by
-  refine ⟨0, κ, le_rfl, hκ, hH, ?_⟩
-  simp only [growthPoint_faulty, not_le.mpr hκ, le_rfl, ↓reduceIte]
-  exact Finset.empty_ssubset_singleton
 
 theorem growthPoint_honest {j : Nat} (hj : j < 3) (h0 : j ≠ 0) (t : Time) :
     (growthTxPoint key hn Δ hΔ awake H κ tx).HonestAt (kv key hn j hj) t := by

@@ -8,7 +8,7 @@ public section
 /-! # Signed forwarding candidates
 
 `Family.publish` is `Family.transition` with the forwarding state updated: every other field
-agrees (`publish_node`, …). A queued forwarding wrapper becomes a `forward` or `messageForward`
+agrees. A queued forwarding wrapper becomes a `forward` or `messageForward`
 candidate (`Family.forwardCandidate`): never an item or an AC message.
 `Wire.attObj_mem_parts`: a block's object has the bare object of each of its attestations as a
 part. -/
@@ -45,9 +45,6 @@ section Publish
 variable {ep : EpbsParams} {p : Model.Public} (L : Local ep p) (o : Option (Wire.Object p.n))
   (r : Goldilocks.NodeState (epbsAC (params L)) × List (Goldilocks.Cut (epbsAC (params L))))
 
-theorem publish_node : (publish L o r).node = (transition L r).node := rfl
-theorem publish_outbox : (publish L o r).outbox = (transition L r).outbox := rfl
-theorem publish_pending : (publish L o r).pending = L.pending := rfl
 /-- A property of objects closed under the node's own block wrappers survives `publish`: every
 wrapper and every carried object of the forwarding queue has it, given that the old ones, the
 processed object `o` and the node's own emitted objects have it. -/

@@ -274,44 +274,6 @@ theorem score_bounds {D : Declaration sp.n Node} {b x : Node} (seats H : Finset 
   have h := score_bounds_of (T := (· = b)) (p := Extends Φ x) seats H hPart hVotes w
   exact ⟨fun hx => h.1 fun _ hy => hy ▸ hx, fun hx => h.2 fun _ hy => hy ▸ hx⟩
 
-/-- **The regular confirmation of an honest supermajority is its target.** More than two thirds
-of the seats are honest signers whose only held vote is an early resolved vote for the
-candidate `b` at PENDING. -/
-theorem getConfirmation_eq (hTree : Φ.tree.Finite)
-    (hRoot : Set.InjOn (fun B : Beacon sp.n => B.root) Φ.tree) {s : Nat} {b : Node}
-    {D : Declaration sp.n Node} (hb : Confirmation.Candidate Φ s b)
-    (seats H : Finset (Fin sp.n)) (hHs : H ⊆ seats) (hFault : 3 * (seats \ H).card < seats.card)
-    (hPart : D.participants ⊆ seats)
-    (hVotes : ∀ k ∈ H, ∃ a ∈ D.held, a.signer = k ∧ a ∈ D.support ∧ a.target = b ∧
-      ∀ a' ∈ D.held, a'.signer = k → a' = a) :
-    Confirmation.getConfirmation Φ s D = some b := by
-  classical
-  have hsd := Finset.card_sdiff_add_card_inter seats H
-  rw [Finset.inter_eq_right.mpr hHs] at hsd
-  have hpH : H.card ≤ D.participants.card := by
-    apply Finset.card_le_card
-    intro k hk
-    obtain ⟨a, ha, rfl, -⟩ := hVotes k hk
-    exact Finset.mem_image.mpr ⟨a, ha, rfl⟩
-  have hpS := Finset.card_le_card hPart
-  let p := fun x => Confirmation.Candidate Φ s x ∧ D.participants.card < 2 * D.score (Extends Φ x)
-  have hbp : p b := ⟨hb, by
-    have := (score_bounds (Φ := Φ) (x := b) seats H hPart hVotes).1 .refl
-    omega⟩
-  have hbelow : ∀ y, p y → Extends Φ y b := by
-    intro y hy
-    by_contra hyb
-    have := (score_bounds (Φ := Φ) (x := y) seats H hPart hVotes).2 hyb
-    omega
-  have hroots : ∀ y, p y → ∃ B ∈ Φ.tree, B.root = y.root := by
-    rintro y ⟨⟨B, hB, -, hr, -⟩, -⟩
-    exact ⟨B, hB, hr⟩
-  obtain ⟨m, hm⟩ := Confirmation.deepest_exists hTree hbp hroots
-  have hmb := hbelow m (Confirmation.deepest_spec hm).1
-  have hbm := Confirmation.extends_deepest hTree hRoot hm hbp (Or.inr hmb)
-  change Confirmation.deepest Φ p = some b
-  rw [hm, extends_antisymm hTree hRoot hmb hbm]
-
 /-- A fast lock written at most two slots back is unexpired at the current slot. -/
 theorem slot_le_fastExpiry {s : Nat} (hs : sp.slot t ≤ s + 2) :
     sp.slot t ≤ fastExpiry sp A Φ t s := by

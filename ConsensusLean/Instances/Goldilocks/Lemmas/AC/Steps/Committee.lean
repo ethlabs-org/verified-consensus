@@ -18,8 +18,7 @@ and (ii) `∀ s, (K.committee s).ncard = sp.committeeSize`. Thresholds are in
 * Reductions at `K = CommitteeDict.full n` with `committeeSize = n`: `committee_full`,
   `mem_full`, `ncard_full`, `size_binding_full`, `ncard_inter_full`,
   `mul_ncard_inter_full_lt_iff`, `ncard_inter_full_lt_iff`; P, T and CS at the full committee
-  (`CommitteeP.full`, `CommitteeT.full`, `CommitteePAt.full`, `faultBoundK_full_iff`);
-  the half fault bound at the full committee from the population one (`cs2_full`). -/
+  (`CommitteeP.full`, `CommitteeT.full`, `CommitteePAt.full`, `faultBoundK_full_iff`). -/
 
 namespace Consensus.Goldilocks.AC
 
@@ -93,12 +92,6 @@ theorem CommitteePAt.full {tr : GTrace sp FGP} {H : Time → Set (Fin sp.n)} :
 theorem faultBoundK_full_iff {tr : GTrace sp FGP} {H : Set (Fin sp.n)} (s : Nat) (t : Time) :
     FaultBoundK (CommitteeDict.full sp.n) s tr H t ↔ FaultBound tr H t :=
   ncard_inter_full_lt_iff s _ _
-
-/-- **CS2 at `K = full`** from the population half bound, with `committeeSize = n`. -/
-theorem cs2_full (hc : sp.committeeSize = sp.n) {F : Set (Fin sp.n)} (hf : 2 * F.ncard < sp.n)
-    {s : Nat} : 2 * ((CommitteeDict.full sp.n).committee s ∩ F).ncard < sp.committeeSize := by
-  rw [ncard_inter_full, hc]
-  exact hf
 
 end Full
 
