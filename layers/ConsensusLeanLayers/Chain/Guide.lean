@@ -1,0 +1,72 @@
+module
+public import ConsensusLeanLayers.Chain.Run
+public import Mathlib.Logic.Relation
+public import Mathlib.Order.Cover
+public import Mathlib.Order.Bounds.Defs
+
+@[expose] public section
+
+/-! # Finding a head by a walk
+
+A node walks up the tree, always to the child that counts most. All ways to find a head are walks:
+they differ in where the walk starts, which blocks it may cross and where it may stop, and what
+counts for a block. -/
+
+namespace Consensus.Layers.Chain
+
+variable {V B : Type} [PartialOrder B]
+
+/-- What a walk goes by. -/
+structure Guide (B : Type) where
+  /-- The blocks that the walk may cross. -/
+  cross : Set B
+  /-- The blocks where it may stop. -/
+  stop : Set B
+  /-- The blocks for which enough votes count. -/
+  counts : B → Prop
+  score : B → Nat
+  /-- Among children with the same score, the one with the lowest rank is best. -/
+  rank : B → Nat
+
+namespace Guide
+
+variable (g : Guide B)
+
+/-- **The children of `H` that the walk may enter**: those that it may cross and for which enough
+votes count. From a block where it may not stop, it enters children without enough votes too. -/
+def children (H : B) : Set B := {D | H ⋖ D ∧ D ∈ g.cross ∧ (H ∈ g.stop → g.counts D)}
+
+/-- **A step**: to the best of these children. -/
+def Step (H D : B) : Prop := D ∈ g.children H ∧ ∀ D' ∈ g.children H, D' ≠ D →
+  g.score D' < g.score D ∨ g.score D' = g.score D ∧ g.rank D < g.rank D'
+
+/-- **The end** of the walk from the highest block of `start`. No child is left to enter. -/
+def IsEnd (start : Set B) (H : B) : Prop :=
+  ∃ X, IsGreatest start X ∧ Relation.ReflTransGen g.Step X H ∧ g.children H = ∅
+
+end Guide
+
+/-- What counts for `C` as a head: its supporters, and all who voted twice. So two conflicting
+blocks can both have more than half. -/
+def score (size : Nat → Set V → Nat) (s : Nat) (S : Look V B) (C : B) : Nat :=
+  size s (votedTwice S.all ∪ support S.resolved S.all C)
+
+/-- **Today's walk** for given votes of slot `s`: enough is more than half of those heard from. -/
+def byScore (size : Nat → Set V → Nat) (rank : B → Nat) (cross stop : Set B) (s : Nat)
+    (S : Look V B) : Guide B :=
+  ⟨cross, stop, fun D => size s (heard S.all) < 2 * score size s S D, score size s S, rank⟩
+
+/-- **The walk of the simple head**: who voted twice counts for no block, and the walk may cross all
+blocks and stop anywhere. -/
+def bySupport (size : Nat → Set V → Nat) (rank : B → Nat) (s : Nat) (S : Look V B) : Guide B :=
+  ⟨Set.univ, Set.univ, Majority size s S.resolved S.all,
+    fun C => size s (support S.resolved S.all C), rank⟩
+
+/-- What is assumed of the blocks that a node has: they are finitely many, and with each block it
+has all blocks below. -/
+structure Knows (has : V → Nat → Set B) : Prop where
+  finite : ∀ v t, (has v t).Finite
+  below : ∀ v t, ∀ b ∈ has v t, ∀ a ≤ b, a ∈ has v t
+
+end Consensus.Layers.Chain
+end

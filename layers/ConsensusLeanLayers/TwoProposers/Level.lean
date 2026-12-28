@@ -1,0 +1,27 @@
+module
+public import ConsensusLeanLayers.Plain.Text
+public import ConsensusLeanLayers.Paper.SlowLocks
+public import ConsensusLeanLayers.TwoProposers.Ballot
+public import Mathlib.Data.Set.Card
+
+@[expose] public section
+
+/-! # The paper level with two proposers -/
+
+namespace Consensus.Layers.TwoProposers
+
+open Chain Plain
+
+variable (V B : Type) [PartialOrder B] [OrderBot B]
+
+/-- **The protocol**: as `Paper.goldilocks`, with the other rule for proposals. -/
+noncomputable def goldilocks (k : Nat) : Parts V B :=
+  ⟨fun _ A => A.ncard, slowLocks k, twoProposals⟩
+
+/-- **What is claimed.** The chain is safe and survives an outage. `Live` is about slots with one
+proposer. Nothing here uses that a slot has at most two, so it is not assumed. -/
+def Claims (k : Nat) : Prop := ∀ r : Run V B, r.Follows (goldilocks V B k) →
+  (r.outcome (goldilocks V B k)).Guarantees k k
+
+end Consensus.Layers.TwoProposers
+end

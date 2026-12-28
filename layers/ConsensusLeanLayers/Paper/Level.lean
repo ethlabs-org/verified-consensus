@@ -1,0 +1,33 @@
+module
+public import ConsensusLeanLayers.Plain.Text
+public import ConsensusLeanLayers.Paper.OneProposal
+public import ConsensusLeanLayers.Paper.SlowLocks
+public import Mathlib.Data.Set.Card
+
+@[expose] public section
+
+/-! # Goldilocks with slow locks, as a paper would state it
+
+**Not certified**: what we certify is in `Challenge.lean` (`layers/DESIGN.md`).
+
+The available chain of `Plain.Text`, with a fixed validator set and one vote each. Left out: how
+nodes store and send messages, finality, fast locks, confirmation before the end of a slot, and
+giving up a lock before it expires. -/
+
+namespace Consensus.Layers.Paper
+
+open Chain Plain
+
+variable (V B : Type) [PartialOrder B] [OrderBot B]
+
+/-- **The protocol**: votes are counted by number, locks are slow, and a slot has one proposer. -/
+noncomputable def goldilocks (k : Nat) : Parts V B :=
+  ⟨fun _ A => A.ncard, slowLocks k, oneProposal⟩
+
+/-- **What is claimed**, on every run that follows the rules: there is always a head, and the output
+is safe, live, and survives an outage of fewer than `k` slots. -/
+def Claims (k : Nat) : Prop := ∀ r : Run V B, r.Follows (goldilocks V B k) →
+  (r.outcome (goldilocks V B k)).Guarantees k k
+
+end Consensus.Layers.Paper
+end

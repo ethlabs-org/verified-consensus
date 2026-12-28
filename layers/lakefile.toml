@@ -1,0 +1,34 @@
+# The layered model (layers/DESIGN.md), as a package of its own that depends on the certified library one directory up.
+# So nothing in the root package builds, checks or imports it, and a change of the library never waits for it.
+# Built and checked by layers/check.sh, every night by .github/workflows/layers.yml. Not certified.
+name = "consensus-lean-layers"
+version = "0.1.0"
+license = "Apache-2.0"
+defaultTargets = ["ConsensusLeanLayers"]
+packagesDir = "../.lake/packages"
+
+# The options of the root lakefile.
+[leanOptions]
+pp.unicode.fun = true
+autoImplicit = false
+relaxedAutoImplicit = false
+warn.sorry = false
+weak.linter.style.longFile = 1500
+weak.linter.mathlibStandardSet = true
+weak.linter.flexible = false
+weak.linter.style.header = false
+weak.linter.style.whitespace = false
+weak.linter.unreachableTactic = false
+weak.linter.style.multiGoal = false
+weak.linter.style.cdot = false
+weak.linter.unusedTactic = false
+weak.linter.unnecessarySeqFocus = false
+maxSynthPendingDepth = 3
+
+[[require]]
+name = "consensus-lean"
+path = ".."
+
+[[lean_lib]]
+name = "ConsensusLeanLayers"
+globs = ["ConsensusLeanLayers.+"]

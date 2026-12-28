@@ -131,6 +131,8 @@ Then run `scripts/mk-roots.sh`, which adds the module to the generated root (for
 - `ConsensusLeanTest/`: tests by layer and by part of each protocol, and the pins of statements and axioms. `lake
   test` builds it. [`scenario-coverage.md`](scenario-coverage.md) says which test covers which premise.
 - `ConsensusLeanWitness/`: witness runs too large for the default checks.
+- `layers/`: the layered model, a Lake package of its own. It is not certified, and none of the checks above builds it
+  ([`DESIGN.md`](../layers/DESIGN.md)).
 - `specs/<protocol>/tex/`: the protocol text and its claims. [`goldilocks-mapping.md`](goldilocks-mapping.md) and
   [`epbs-goldilocks-mapping.md`](epbs-goldilocks-mapping.md) lead from a claim to its Lean statement.
 - `scripts/`: the checks and their fixtures ([`checks.md`](checks.md)). `scripts/module-cones.py` lists the importers

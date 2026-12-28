@@ -167,6 +167,14 @@ tests first, remove the witness modules from `.lake/build`, and add `WITNESS_FRE
 the whole build. Without `WITNESS_NO_JOB=1`, on a machine
 with the `job` command, the script starts a job of its own (`WITNESS_MEM`, by default 28 GB, which can be too little).
 
+## The layered model
+
+`layers/` is a Lake package of its own, which is not certified. No step of `scripts/check.sh` builds or reads it, and no
+change waits for it. `.github/workflows/layers.yml` runs `layers/check.sh` on main every night: the import rules of
+`layers/imports.py`, a build with `--wfail --iofail`, and the axiom audit of every declaration. The job is green even if
+the layers are broken, because a scheduled run reports on main's head commit. It opens or updates one issue instead, and
+closes it when the layers pass again ([`DESIGN.md`](../layers/DESIGN.md#on-main)).
+
 ## The statement pins and the comparator
 
 `Solution.lean` proves the seven statements of `Challenge.lean`: the closed `Prop` definitions of the

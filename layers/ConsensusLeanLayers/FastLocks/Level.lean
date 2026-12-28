@@ -1,0 +1,35 @@
+module
+public import ConsensusLeanLayers.Plain.Text
+public import ConsensusLeanLayers.Chain.Combine
+public import ConsensusLeanLayers.FastLocks.Rule
+public import ConsensusLeanLayers.Paper.OneProposal
+public import ConsensusLeanLayers.Paper.SlowLocks
+public import Mathlib.Data.Set.Card
+
+@[expose] public section
+
+/-! # The paper level with fast locks -/
+
+namespace Consensus.Layers.FastLocks
+
+open Chain Plain
+
+variable (V B : Type) [PartialOrder B] [OrderBot B]
+
+/-- **The protocol**: as `Paper.goldilocks`, with fast locks added to the slow ones. -/
+noncomputable def goldilocks (k c : Nat) (committee : Nat → Set V) : Parts V B :=
+  let count := fun (_ : Nat) (A : Set V) => A.ncard
+  let locks := (slowLocks k).and (fastLocks count committee fun j _ => j + c)
+  ⟨count, locks, oneProposal⟩
+
+/-- **What is claimed.** There is always a head, and from a good start the chain is safe and live.
+The output survives an outage if in every slot the others are fewer than half of the committee.
+Nothing is claimed about recovery from a bad start: a fast lock rests on one slot, so one that was
+written on bad votes can be against a block that is confirmed later. -/
+def Claims (k c : Nat) : Prop := ∀ (committee : Nat → Set V) (r : Run V B),
+  let P := goldilocks V B k c committee
+  r.Follows P → (r.outcome P).Guarantees k k (recovers := False)
+    (outages := ∀ s, 2 * P.size s (r.others s) < P.size s (committee s))
+
+end Consensus.Layers.FastLocks
+end

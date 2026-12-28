@@ -66,6 +66,9 @@ tasks), `docs/roadmap.md` (milestones and their status) and `docs/decisions.md` 
   compared with the reference), recorded as a line `Fidelity read-back: PASS` in its commit message, which
   `scripts/review-boundary.sh` requires of every non-merge commit that changes a file under `[checks] readback_paths`
   (the statement and spec files of `trusted_paths`); the snapshots (step 4) are regenerated and committed.
+- **The layered model** (`layers/`) is not certified and blocks no change: do not repair it as part of a change of the
+  library. Its generic layer serves Goldilocks, Simplex and the longest chain. A change of it has to work for all three, never
+  by a weaker claim of one of them, a private copy or an exception (`layers/DESIGN.md`).
 - **Check infrastructure** (`scripts/**`, `.github/**`, the lakefile) is not on the trusted surface: a change to
   what a trust check checks comes with fixtures that show the new verdicts; a pure speedup shows that every
   check's verdict is unchanged (the same pass/fail on the fixtures; `TRUST.md`).
