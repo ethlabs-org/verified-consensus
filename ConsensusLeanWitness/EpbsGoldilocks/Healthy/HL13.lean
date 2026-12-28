@@ -171,7 +171,7 @@ theorem recovered5 {u : Nat} {z : Time}
   refine ⟨5, 21, drainWindow_of_drainedAt (drained5 hu hz hz62),
     le_trans (le_of_eq (max_eq_left (by decide)))
     (le_trans ?_ (le_max_right _ _))⟩
-  change (5 : Int) ≤ 4 * 1 * (u : Int) - (19 : Nat) * 1 - 1
+  change (5 : Int) ≤ 4 * 1 * (u : Int) - (12 : Nat) * 1 - 1
   omega
 
 /-! ## The bundles -/
