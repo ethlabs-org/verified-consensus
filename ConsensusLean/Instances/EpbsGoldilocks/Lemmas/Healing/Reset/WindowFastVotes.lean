@@ -75,15 +75,6 @@ theorem writtenAny_of_writtenLock {σ : Nat} {z : Time} {l : Lock} {n : Nat}
   obtain ⟨⟨v, k, q, x, hW, hFW⟩, hf, hσ, hn, hz⟩ := h
   exact ⟨⟨v, k, q, x, hW, fun _ => hf, hFW⟩, hσ, hn, hz⟩
 
-/-- An honest block of the genesis root is the parentless genesis block. -/
-theorem honest_genesis_parentless {C : Beacon (Fintype.card V)}
-    (hC : C ∈ HonestBlocks r) (hCr : C.root = ep.genesisRoot) : C.parent = none := by
-  obtain ⟨y, i, -, -, -, -, -, hCi⟩ := hC
-  have hacc := Goldilocks.Store.accepted_tree _ _ _ _
-    (AC.nodeChain_iff.mp (Family.nodeChain_atCut r y i)).1
-  have hCg := hacc.2.1.1 hCi hacc.2.2.1 (show C.root = _ from hCr)
-  rw [hCg]; rfl
-
 /-- **A written lock's counted ballot, fast or slow**: a horizon-honest ballot of its slot,
 emitted before the holding cut, run-above its target. Fast locks: `fastWriter_countedBallot`;
 slow locks have a regular writer, and its majority meets an honest relayed supporter

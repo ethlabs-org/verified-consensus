@@ -26,7 +26,6 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Outcome.CallReplay
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.PtcRelayFrame
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.SeedAssembly
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Shares
-import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.RestoredFirstLate
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.RegularTallyNative
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Outage.PrefixSupply
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RunAncestry
@@ -47,7 +46,6 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Outage.Arming
 import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.OutageReaderObligations
 import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.OutageReaderRegular
 import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.OutageReadPoint
-import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.RestoredNamedEntryHeld
 import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.RestoredSlotScored
 import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.RestoredWalkReady
 import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.RestoredWalkStamps
@@ -452,35 +450,12 @@ private theorem restored_cast_extends (clean : CleanRun r) (hfail : FaultyShort 
   have awake := cast_awakeOnClosed hv hq hqv honest.2
   rw [succession, Nat.add_sub_cancel] at awake
   have floor' := acCall_frame_eq_replay log cut ▸ floor
-  have carry (w c : HeadVote (Fintype.card V)) (k m : Nat) (hw : EmittedAt r w k)
-      (hws : w.slot = u.slot + 1) (hc : EmittedAt r c m) (hcs : c.slot = u.slot) :
-      let η := (8 * (ep.k : Time) + 6) * r.1.ΔAC
-      let cc := max ((epbsSystem ep V).cDur (epbsContract ep) r) (η - 1)
-      r.2.key c.signer ∈ (r.2.point.retain (evtTime r k)).readyAt cc (evtTime r k) →
-      RunExtends r P c.target := by
-    intro η cc ready
-    have hcl := emittedAt_lt_length hv hc
-    have hwl := emittedAt_lt_length hv hw
-    have hend := (emittedAt_time hv hw).2
-    rw [hws, ← hcs] at hend
-    push_cast at hend
-    exact casts.holder hv hout hc
-      (lt_of_evtTime_lt hv hcl (emittedAt_time_lt hv hc he (by omega))) (hcs ▸ hs)
-      (emittedAt_time_lt hv hc hw (by omega)).le
-      (show evtTime r k ≤ _ from hend.trans (by linarith [r.1.ΔAC_pos]))
-      (evtTime_bounds hv hwl).2 ready
-  have scored := restored_slot_scored clean hout post restore carry
   obtain ⟨domain, ready⟩ := restored_cast_walk_domain_ready_of clean post hq hqv cast prior
     succession restore path above log cut frame walk keep hEnv hObs hcn tree root heldEarly pathF
     (restored_cast_origin_line_before_freeze clean hout pre post hq hqv cast succession
       restore origin floor' keep)
     (restored_cast_named_line_before_freeze clean hfail hout post hq hqv cast succession
-      restore fast floor' keep fun hearly _ hBx hBxr hBxv =>
-        restored_early_timing clean hfail hout pre post
-          { store := rfl, tally := hq, emitted := hqv, cast := cast, slot := succession
-            restore := restore, early := by rw [← succession]; exact hearly
-            rows := fun _ => outage_honest_row_compatible clean fast, scored := scored
-            floor := floor', mem := hBx, root := hBxr, notViable := hBxv } keep)
+      restore fast floor' keep)
     fullStamp
   exact cast_above_origin_of_domain clean hq hqv honest.2 cover walk emits
     (fun l hl _ => locks l hl) domain ready
