@@ -32,24 +32,18 @@ variable {n : Nat}
 /-- Counting a vote sets its bits and keeps the others. -/
 private theorem process_bits (σ : ChainState n) (a : Att n) :
     σ.prog ⊆ (σ.processAtt a).prog ∧ σ.target ⊆ (σ.processAtt a).target ∧
-      (∀ j, σ.fin j ⊆ (σ.processAtt a).fin j) ∧
+      σ.fin ⊆ (σ.processAtt a).fin ∧
       (a.h = σ.h → a.T = σ.Th → a.val ∈ (σ.processAtt a).prog ∧
         (a.timeout = false → a.val ∈ (σ.processAtt a).target)) ∧
-      ∀ p ∈ σ.pending, a.fin = some p → a.val ∈ (σ.processAtt a).fin p.1 := by
+      ∀ p ∈ σ.pending, a.fin = some p → a.val ∈ (σ.processAtt a).fin := by
   unfold processAtt
-  refine ⟨?_, ?_, fun j => ?_, fun h1 h2 => ?_, fun p hp hf => ?_⟩
+  refine ⟨?_, ?_, ?_, fun h1 h2 => ?_, fun p hp hf => ?_⟩
   · dsimp only; repeat' split
     all_goals first | exact subset_rfl | exact Finset.subset_insert _ _
   · dsimp only; repeat' split
     all_goals first | exact subset_rfl | exact Finset.subset_insert _ _
-  · have key : ∀ p : Nat × Nat, σ.fin j ⊆
-        Function.update σ.fin p.1 (insert a.val (σ.fin p.1)) j := fun p => by
-      rw [Function.update_apply]
-      split_ifs with h
-      · exact h ▸ Finset.subset_insert _ _
-      · exact subset_rfl
-    dsimp only; repeat' split
-    all_goals first | exact subset_rfl | exact key _
+  · dsimp only; repeat' split
+    all_goals first | exact subset_rfl | exact Finset.subset_insert _ _
   · dsimp only
     rw [ite_eq_left ⟨h1, h2⟩]
     exact ⟨Finset.mem_insert_self _ _, fun h => by simp [h]⟩
@@ -58,7 +52,7 @@ private theorem process_bits (σ : ChainState n) (a : Att n) :
     rw [ite_eq_left hp]
     split_ifs <;> simp
 
-/-- Counting votes keeps the height, the entry and the pending pairs. -/
+/-- Counting votes keeps the height, the entry and the pending pair. -/
 private theorem fold_same (σ : ChainState n) (atts : List (Att n)) :
     (atts.foldl processAtt σ).h = σ.h ∧ (atts.foldl processAtt σ).Th = σ.Th ∧
       (atts.foldl processAtt σ).pending = σ.pending := by
@@ -69,22 +63,22 @@ private theorem fold_same (σ : ChainState n) (atts : List (Att n)) :
 /-- And so does counting the votes of a block. -/
 private theorem fold_bits (atts : List (Att n)) : ∀ σ : ChainState n,
     σ.prog ⊆ (atts.foldl processAtt σ).prog ∧ σ.target ⊆ (atts.foldl processAtt σ).target ∧
-      (∀ j, σ.fin j ⊆ (atts.foldl processAtt σ).fin j) ∧ ∀ a ∈ atts,
+      σ.fin ⊆ (atts.foldl processAtt σ).fin ∧ ∀ a ∈ atts,
         (a.h = σ.h → a.T = σ.Th → a.val ∈ (atts.foldl processAtt σ).prog ∧
           (a.timeout = false → a.val ∈ (atts.foldl processAtt σ).target)) ∧
-        ∀ p ∈ σ.pending, a.fin = some p → a.val ∈ (atts.foldl processAtt σ).fin p.1 := by
+        ∀ p ∈ σ.pending, a.fin = some p → a.val ∈ (atts.foldl processAtt σ).fin := by
   induction atts with
-  | nil => exact fun σ => ⟨subset_rfl, subset_rfl, fun _ => subset_rfl, by simp⟩
+  | nil => exact fun σ => ⟨subset_rfl, subset_rfl, subset_rfl, by simp⟩
   | cons b atts ih =>
     intro σ
     obtain ⟨h1, h2, h3, h4, h5⟩ := process_bits σ b
     obtain ⟨g1, g2, g3, g4⟩ := ih (σ.processAtt b)
     obtain ⟨e1, e2, e3⟩ : (σ.processAtt b).h = σ.h ∧ (σ.processAtt b).Th = σ.Th ∧
       (σ.processAtt b).pending = σ.pending := fold_same σ [b]
-    refine ⟨h1.trans g1, h2.trans g2, fun j => (h3 j).trans (g3 j), fun a ha => ?_⟩
+    refine ⟨h1.trans g1, h2.trans g2, h3.trans g3, fun a ha => ?_⟩
     rcases List.mem_cons.1 ha with rfl | ha
     · exact ⟨fun e1 e2 => ⟨g1 (h4 e1 e2).1, fun h => g2 ((h4 e1 e2).2 h)⟩,
-        fun p hp hf => g3 _ (h5 p hp hf)⟩
+        fun p hp hf => g3 (h5 p hp hf)⟩
     · have := g4 a ha
       rw [e1, e2, e3] at this
       exact this
@@ -96,7 +90,7 @@ private structure Counted {n : Nat} (σ : ChainState n) (atts : Set (Att n)) : P
   reached : ∀ a ∈ atts, a.h ≤ σ.h
   bits : ∀ a ∈ atts, a.h = σ.h → a.T = σ.Th → a.val ∈ σ.prog ∧
     (a.timeout = false → a.val ∈ σ.target) ∧
-      ∀ p ∈ σ.pending, a.fin = some p → a.val ∈ σ.fin p.1
+      ∀ p ∈ σ.pending, a.fin = some p → a.val ∈ σ.fin
 
 namespace FGParams
 
@@ -110,19 +104,19 @@ private abbrev tally (σ : ChainState gp.n) (B : FGBlock gp.n) : ChainState gp.n
 private theorem tally_bits (h : gp.stateTransition σ B = some σ') (hσ : Counted σ atts)
     {a : Att gp.n} (ha : a ∈ atts ∨ a ∈ B.atts) : a.h ≤ σ.h ∧ (a.h = σ.h → a.T = σ.Th →
       a.val ∈ (gp.tally σ B).prog ∧ (a.timeout = false → a.val ∈ (gp.tally σ B).target) ∧
-        ∀ p ∈ σ.pending, a.fin = some p → a.val ∈ (gp.tally σ B).fin p.1) := by
+        ∀ p ∈ σ.pending, a.fin = some p → a.val ∈ (gp.tally σ B).fin) := by
   obtain ⟨g1, g2, g3, g4⟩ := ChainState.fold_bits B.atts { σ with s := B.slot }
   rcases ha with ha | ha
   · refine ⟨hσ.reached a ha, fun e1 e2 => ?_⟩
     obtain ⟨h1, h2, h3⟩ := hσ.bits a ha e1 e2
-    exact ⟨g1 h1, fun h => g2 (h2 h), fun p hp hf => g3 _ (h3 p hp hf)⟩
+    exact ⟨g1 h1, fun h => g2 (h2 h), fun p hp hf => g3 (h3 p hp hf)⟩
   · refine ⟨?_, fun e1 e2 => ⟨((g4 a ha).1 e1 e2).1, ((g4 a ha).1 e1 e2).2, (g4 a ha).2⟩⟩
     rcases ((gp.stateTransition_eq_some.1 h).1.2 a ha).2 with h | ⟨_, _, _, _, h⟩
     exacts [h.1.le, h.le]
 
 private theorem counted_step (h : gp.stateTransition σ B = some σ') (hσ : Counted σ atts) :
     Counted σ' (atts ∪ {a | a ∈ B.atts}) := by
-  obtain ⟨F, hF, σ₁, rfl, -, hc⟩ := QuorumStep.heightEvents_cases (gp.quorum.On σ.chain)
+  obtain ⟨F, hF, σ₁, rfl, hq, hc⟩ := QuorumStep.heightEvents_cases (gp.quorum.On σ.chain)
     gp.δt { gp.tally σ B with L := B.root, chain := σ.chain ++ [B] }
   rw [(gp.stateTransition_eq_some.1 h).2] at hc
   obtain ⟨hh, hT, hp⟩ : (gp.tally σ B).h = σ.h ∧ (gp.tally σ B).Th = σ.Th ∧
@@ -139,7 +133,11 @@ private theorem counted_step (h : gp.stateTransition σ B = some σ') (hσ : Cou
       omega
   · refine ⟨fun a ha => (key a ha).1.trans_eq hh.symm, fun a ha e1 e2 => ?_⟩
     obtain ⟨h1, h2, h3⟩ := (key a ha).2 (e1.trans hh) (e2.trans hT)
-    exact ⟨h1, h2, fun p hp' => h3 p (hp ▸ List.mem_of_mem_filter hp')⟩
+    refine ⟨h1, h2, fun p hp' => h3 p (hp ▸ ChainState.mem_pending.2 ?_)⟩
+    obtain ⟨h4, e⟩ := ChainState.mem_pending.1 hp'
+    rcases hq with ⟨-, rfl⟩ | ⟨-, rfl, -⟩
+    · exact ⟨h4, e⟩
+    · exact absurd h4 (lt_irrefl _)
 
 end FGParams
 
@@ -405,7 +403,7 @@ theorem moves {e : FinalityRun V B} (hs : e.slot = slot)
       · rintro _ ⟨_, ⟨y, hy, e⟩, h1, h2, -, h4⟩
         cases e
         refine ⟨y.val, ((FG.FGParams.tally_bits _ hD hA (bits hy)).2 (h1.trans (F.height a))
-          (H.names h2)).2.2 _ hp ?_, rfl⟩
+          (H.names h2)).2.2 _ (FG.ChainState.mem_pending.2 ⟨hp, rfl⟩) ?_, rfl⟩
         have h5 : y.fin.map _ = some _ := h4 _ _ ((justified_iff F).2 ⟨hb.1, rfl, rfl⟩)
           (hb.2.trans (F.height a).symm)
         obtain ⟨q, hq, e⟩ := Option.map_eq_some_iff.1 h5

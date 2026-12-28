@@ -8,6 +8,7 @@ import ConsensusLeanLayers.Check.TodayCallsRun
 import ConsensusLeanLayers.Check.TodayCallsSign
 import ConsensusLeanLayers.Check.TodayCallsStep
 import ConsensusLeanLayers.Check.TodayFinalityProof
+import ConsensusLeanLayers.Slots.NamesProof
 import ConsensusLeanLayers.Slots.TodayRunBlocks
 import ConsensusLeanLayers.Slots.TodayRunAll
 import ConsensusLeanLayers.Slots.TodayRunAssumed
@@ -25,7 +26,6 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.AC.LockStore.Requirements
 import ConsensusLean.ProtocolBlocks.Lemmas.Compose.Cuts
 import ConsensusLean.ProtocolBlocks.Lemmas.Compose.HandlerCuts
 import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Client
-import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Certificates
 import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Chains
 import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Client
 import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Invariant
@@ -447,22 +447,22 @@ private theorem pending_below (hc : Clean S rho on) {y : Fin (Fintype.card V)}
   obtain rfl : T'.root = T := by rw [hTr, hT, chain_eq hc h0 hle hy hC]
   have hTX : (⟨T'.root⟩ : Name S rho hn) ≤ ⟨C.root⟩ :=
     (below_iff hc h0 hle hy hC).2 ⟨T', hT', rfl, hTC⟩
-  unfold FG.Record.finalityPair at hp
-  split_ifs at hp with hprev
-  · have hp := Option.some.inj hp
-    exact ⟨_, hTX, pair_iff'.2 ⟨hprev.1, congrArg Prod.fst hp, congrArg Prod.snd hp⟩⟩
-  · rcases FG.Record.foldl_newest_mem_or_initial hp with h' | h'
-    · cases h'
-    have hm := (List.mem_filter.1 h').1
-    rw [chain_eq hc h0 hle hy hT'] at hm
-    obtain ⟨B, hB, hBT, h2, h3⟩ := ProtocolBlocks.pending_justified hr hT' _ hm
-    have := (FG.chain_invariants _ _ _
-      (ProtocolBlocks.held_certified hr hT').1).2.2.2.2.2.2.2.1 _ hm
-    have hB' : (⟨B.root⟩ : Name S rho hn) ≤ ⟨T'.root⟩ :=
-      (below_iff hc h0 hle hy hT').2 ⟨B, hB, rfl, hBT⟩
-    refine ⟨⟨B.root⟩, hB'.trans hTX, ?_⟩
-    rw [pair_iff', chain_eq hc h0 hle hy hB]
-    exact ⟨by rw [h2]; omega, h2, h3⟩
+  obtain ⟨h1, -, e⟩ := FG.Record.finalityPair_eq_some.1 hp
+  exact ⟨_, hTX, pair_iff'.2
+    ⟨Nat.zero_lt_of_lt h1, congrArg Prod.fst e, congrArg Prod.snd e⟩⟩
+
+omit [Ordered S rho hn] in
+/-- The pair that a validator may vote for at its turn is still open. -/
+private theorem pair_open (hc : Clean S rho on) {y : Fin (Fintype.card V)}
+    {C : Blk (params (E := E) S hn)} (hF : Finds S rho hn y k t C) :
+    let σ := chain S rho hn ⟨(chain S rho hn ⟨C.root⟩).Th⟩
+    σ.previousHeightJustified → σ.hF < σ.hj := by
+  obtain ⟨hC, e⟩ := finds_held hc hF
+  obtain ⟨ℓ, hL, -⟩ := hF
+  rw [← e]
+  exact entry_open (reachable hc (simTraceAt_time_nonneg S rho hn hc.valid k)
+    (fun i hi => simTraceAt_time_mono S rho hn hc.valid (Nat.le_of_lt hi))
+    (simTraceAt_call_honest S rho hn hc.valid hL.call)) hC
 
 /-! ### The rules -/
 
@@ -612,7 +612,7 @@ theorem signedByRules (hc : Clean S rho on) (hV : (text S rho hn).Valid) (hW : 4
     exact e2.symm.trans (congrArg Name.root e)
   · -- what it votes to finalize
     rintro u - t X hX _ ⟨k, a, hs, ht, rfl⟩ h J hJ hh
-    obtain ⟨C, j, rfl, hF, h1, h2, -, Λ', h3⟩ := sign_names hc hs ht
+    obtain ⟨C, j, rfl, hF, h1, h2, hT, Λ', h3⟩ := sign_names hc hs ht
     obtain rfl := Option.some.inj (((source_iff hc).2 ⟨C, j, hF, rfl⟩).symm.trans hX)
     have hsame := justified_same M hV.grows _ _ _ le_rfl h2
     rw [hsame] at hJ
@@ -620,12 +620,12 @@ theorem signedByRules (hc : Clean S rho on) (hV : (text S rho hn).Valid) (hW : 4
     have g4 : (chain S rho hn ⟨a.T⟩).h = (text S rho hn).record.height ⟨C.root⟩ := h2.2.1
     have hprev : (chain S rho hn ⟨a.T⟩).previousHeightJustified := ⟨g1, by omega⟩
     have hfin := (FG.Record.createAtt_some h3).2.2.2.2.1
-    unfold FG.Record.finalityPair at hfin
-    rw [ite_eq_left hprev, g2, g3] at hfin
+    have hopen := pair_open hc hF
+    rw [← hT] at hopen
     by_cases hp : ((simTraceAt S rho hn).state (rho.ownKey u) (j + 1)).record.permits h
         J.root
-    · rw [ite_eq_left hp] at hfin
-      exact .inl (vote_final.2 hfin)
+    · exact .inl (vote_final.2 (hfin.trans (FG.Record.finalityPair_eq_some.2
+        ⟨hopen hprev, by rwa [g2, g3], by rw [g2, g3]⟩)))
     right
     have old := recorded hc ⟨_, hs.choose_spec⟩ h
     unfold FG.Record.permits at hp
