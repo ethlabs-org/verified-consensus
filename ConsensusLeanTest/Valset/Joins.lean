@@ -289,7 +289,7 @@ theorem epbs_joins {M : Mechanism} {r : Nat} (one : 1 ≤ r) (hM : M.HandsOver)
       (EpbsGoldilocks.Correct.regimeProofs ht' hn hv hc) i 0
   have hβ : (0 : ℚ) < 1 / 3 := by norm_num
   exact ⟨E, joins_of (N := EpbsGoldilocks.epbsHost ep') hn one hM settles A
-    (by change 1 ≤ (19 : Nat); decide) hβ one_lt_two h2⟩
+    (by change 1 ≤ (12 : Nat); decide) hβ one_lt_two h2⟩
 
 /-- Both policies can be put in. -/
 theorem policies : (DynastyRule.dynasty.HandsOver ∧ DynastyRule.dynasty.Settles 3) ∧

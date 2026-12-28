@@ -31,7 +31,7 @@ If you care only about a fixed validator set, skip `Spec/Dynamic` and the two `�
 
 ## What the guarantees assume
 
-There are *n* validators, each with one key. Transactions are submitted to them, and each honest validator *reads* a **confirmed** ledger from the available chain and a **finalized** ledger from the finality gadget. The adversary knows everything, controls the faulty validators, and can compromise more of them during a run, at once and for good. Honest validators can fall asleep and wake up. A validator is *ready* when it has been awake for the last 19 message delays (`ΔAC`).
+There are *n* validators, each with one key. Transactions are submitted to them, and each honest validator *reads* a **confirmed** ledger from the available chain and a **finalized** ledger from the finality gadget. The adversary knows everything, controls the faulty validators, and can compromise more of them during a run, at once and for good. Honest validators can fall asleep and wake up. A validator is *ready* when it has been awake for the last 12 message delays (`ΔAC`).
 
 | Regime | Network | Participation |
 |---|---|---|

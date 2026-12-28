@@ -85,7 +85,7 @@ theorem reset_premises_of_proposal_gap_at
   have hfacts := runCommittee_facts S Q.run.2 Q.hn Q.valid
   have hpos := S.committeeSize_pos (Model.pubOf Q.run.1) Q.hn
   have hβ : (K S A).params.βK ≤ 1 / 2 := by rw [healthyContract_params_eq]; exact le_rfl
-  have hready : Q.ready = AC.gbar Q.gst + 19 * Q.params.Δ + 1 := by
+  have hready : Q.ready = AC.gbar Q.gst + 12 * Q.params.Δ + 1 := by
     change max Q.gst 0 + (((healthyCoefficients S A).catchUp : Nat) : Time) * Q.params.Δ + 1 = _
     rw [healthyCoefficients_catchUp, healthyCatchUp_val]; rfl
   have hg0 := AC.gbar_nonneg Q.gst

@@ -164,7 +164,7 @@ theorem final_opening_before_anchor (reset : AnyRule.ResetHealBudgetSupply ep V)
     push_cast
     rw [Int.toNat_of_nonneg (Int.ediv_nonneg ha0 hL.le)]
     nlinarith only [Int.emod_add_mul_ediv a L, Int.emod_nonneg a hL.ne', show L = 4 * Δ from rfl]
-  have hready : ready = max g 0 + 19 * Δ + 1 := rfl
+  have hready : ready = max g 0 + 12 * Δ + 1 := rfl
   have hready0 : 0 ≤ ready := by linarith only [hready, le_max_right g 0, hΔ]
   let q := max (max ready 0) (slotStart r (drainTime ep r a) - 1)
   have hbudget : q + ((X : Nat) + ep.timeout : Nat) * L ≤ heal + L := by
@@ -176,7 +176,7 @@ theorem final_opening_before_anchor (reset : AnyRule.ResetHealBudgetSupply ep V)
     change a ≤ ready + (resetCoeff ep X : Time) * Δ at hab
     rw [hcoeff] at hab
     have hheal : max g 0 +
-        ((24 * ep.k + 20 * ep.timeout + 36 * (X : Nat) + 83 : Nat) : Time) * Δ ≤ heal :=
+        ((24 * ep.k + 20 * ep.timeout + 36 * (X : Nat) + 76 : Nat) : Time) * Δ ≤ heal :=
       add_le_add_right (mul_le_mul_of_nonneg_right
         (Int.ofNat_le.mpr (healCoeff_ge ep X .available)) hΔ.le) _
     change max (max ready 0) (slotStart r (drainTime ep r a) - 1) + _ ≤ _

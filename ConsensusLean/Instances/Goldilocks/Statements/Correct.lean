@@ -141,13 +141,12 @@ theorem ContractAssumptions.deepAdmits_one {S : Setup} (A : ContractAssumptions 
     DeepAdmits S A 1 :=
   A.deepAdmits_final.mono (by change 1 ≤ 3 * A.finalSlots + 2; omega)
 
-/-- Catch-up `19` delays: it covers the Sleepy margin, `18ΔAC + 1 ≤ 19ΔAC` for every delay
-`ΔAC ≥ 1`. -/
+/-- Catch-up `12` delays: a node joins within 8 delays, and at most 4 pass since its last update. -/
 def contract_catchUp (S : Setup) (_A : ContractAssumptions S) : ℕ+ :=
-  ⟨19, by decide⟩
+  ⟨12, by decide⟩
 
 /-- The finite healing witness `catchUp + healMargin S A X` at every capability; expanded,
-`24k + 20δ_t + 36X + 75 + 5G`. -/
+`24k + 20δ_t + 36X + 68 + 5G`. -/
 def contract_heal (S : Setup) (A : ContractAssumptions S) : Capability → ℕ+ → Nat :=
   fun _ X => (contract_catchUp S A : Nat) + healMargin S A X
 
@@ -224,7 +223,7 @@ only to say how many validators are enough and which runs exist. -/
 def goldilocksSleepyAdvert (S : Setup) : Advert where
   Idx := ℕ+
   idx_nonempty := inferInstance
-  params := { Params.standard (Idx := ℕ+) 19 (4 * S.k + 6) (4 * S.k - 5) (fun _ _ => 0)
+  params := { Params.standard (Idx := ℕ+) 12 (4 * S.k + 6) (4 * S.k - 5) (fun _ _ => 0)
       (fun _ X => 4 * (X : Nat) + 6) with
     η := 8 * S.k + 6, recovery := 9, ahead := 5, committeeAhead := 5 }
   progress := fun _ X => { pattern := Pattern.single, gap := X, hold := 1 }
@@ -240,7 +239,7 @@ and for every setup `S` that counts FG quorums with the stock rule:
   `goldilocksAdvert A`: fewer than a third of all validators and fewer than half of every nonempty
   voting committee faulty.
 
-For the reader to judge: the catch-up is 19 delays, and the outage budget `4k − 5` is positive at
+For the reader to judge: the catch-up is 12 delays, and the outage budget `4k − 5` is positive at
 every `k ≥ 2`.
 
 The finite set of validators and the environment are any. -/

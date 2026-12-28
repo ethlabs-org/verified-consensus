@@ -8,7 +8,7 @@ what is proved and the planned route, so the work can resume.
 
 - `Lemmas/Healthy/CatchUp.lean`: `catchUp_of_alignedStart`. Under `AlignedStart s`, an
   `HonestRead` reader at `u` is awake on `[max (ts(s) - ΔAC) 0, u]`; it is `ReadyRead` once
-  `u ≥ ts(s) + 19ΔAC + 1`. G3's last conjunct is to be proved for readers honest at `u` and awake
+  `u ≥ ts(s) + 12ΔAC + 1`. G3's last conjunct is to be proved for readers honest at `u` and awake
   since a time at most `ts(s)` (first conjunct), which covers the reads from `ts(s) + 14ΔAC`.
 - `Lemmas/Economics/FirstCheck.lean`: `first_check`. G1's release conjunct reduces to one property
   `Good i q B` of the first qualifying release check of an eligible block (it fired, and its

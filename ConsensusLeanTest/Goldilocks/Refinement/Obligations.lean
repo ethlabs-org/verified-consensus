@@ -19,11 +19,11 @@ Labelled by kind (CONTRIBUTING "Statements"):
   an always-false signing calendar. With deep sources at `k = 2, δt = 6`, the assumptions exist at
   depth `131` (`assumptions_deep_131`), and at `130` no setup with `k = 2, δt = 6` has any
   (`assumptions_empty_of_deep_130`).
-* (b) The coefficients at those setups (phase 2, `Δp = Δe`): `contract_catchUp` is `19`
+* (b) The coefficients at those setups (phase 2, `Δp = Δe`): `contract_catchUp` is `12`
   (`catchUp_small`, `catchUp_large`); the outage look-back
   `8k + 6` covers catch-up + 1 at every `k`
   (`eta_covers_catchUp`, `eta_k_two_five`); lag `4k + 6`, recovery `9`, budget `4k − 5`
-  (`outage_lag_recovery_budget`); heal `catchUp + M_f` on the rise-round route, `279` at
+  (`outage_lag_recovery_budget`); heal `catchUp + M_f` on the rise-round route, `272` at
   `k = 2, δt = 6, X = 1` (`heal_val`).
   `contract_latency` takes its documented value (`4X + 6`, `4(X + 3c) + 1`) at each capability,
   and both Sleepy margins hold there.
@@ -197,15 +197,15 @@ theorem assumptions_empty_of_deep_130 (S : Setup) (hk : S.k = 2) (hδ : S.δt = 
     rw [hk, hδ] at h
     omega⟩
 
-/-- (b) Catch-up is `19` at `k = 2`. -/
-theorem catchUp_small : (contract_catchUp setupSmall assumptionsSmall : Nat) = 19 :=
+/-- (b) Catch-up is `12` at `k = 2`. -/
+theorem catchUp_small : (contract_catchUp setupSmall assumptionsSmall : Nat) = 12 :=
   rfl
 
-/-- (b) Catch-up is `19` at `k = 6`. -/
-theorem catchUp_large : (contract_catchUp setupLarge assumptionsLarge : Nat) = 19 :=
+/-- (b) Catch-up is `12` at `k = 6`. -/
+theorem catchUp_large : (contract_catchUp setupLarge assumptionsLarge : Nat) = 12 :=
   rfl
 
-/-- (b) The outage look-back `η = 8k + 6` covers the readers' catch-up `19`, so the outage catch-up
+/-- (b) The outage look-back `η = 8k + 6` covers the readers' catch-up `12`, so the outage catch-up
 `max cDur (η·Δ − 1)` is `η·Δ − 1` at every `k` and every `Δ ≥ 1`. -/
 theorem eta_covers_catchUp (S : Setup) (A : ContractAssumptions S) :
     (contract_catchUp S A : Nat) + 1 ≤ (K S A).params.η ∧
@@ -215,12 +215,12 @@ theorem eta_covers_catchUp (S : Setup) (A : ContractAssumptions S) :
   have hk := S.two_le_k
   have hη : ((K S A).params.η : Time) = 8 * (S.k : Int) + 6 := by
     change ((8 * S.k + 6 : Nat) : Int) = _; push_cast; ring
-  have hc : ((K S A).params.catchUp : Time) = 19 := by
-    change ((contract_catchUp S A : Nat) : Int) = 19
+  have hc : ((K S A).params.catchUp : Time) = 12 := by
+    change ((contract_catchUp S A : Nat) : Int) = 12
     rfl
   have hk2 : (2 : Int) ≤ S.k := by exact_mod_cast hk
   refine ⟨?_, fun Δ hΔ => max_eq_right ?_⟩
-  · change 19 + 1 ≤ 8 * S.k + 6
+  · change 12 + 1 ≤ 8 * S.k + 6
     omega
   · rw [hη, hc]
     have : (0 : Time) ≤ ((S.k : Int) - 2) * Δ := mul_nonneg (by linarith) (by linarith)
@@ -240,14 +240,14 @@ theorem outage_lag_recovery_budget :
       (K setupSmall assumptionsSmall).params.recovery = 9 ∧
       (K setupSmall assumptionsSmall).params.budget = 3 := ⟨rfl, rfl, rfl⟩
 
-/-- (b) The heal coefficient is `catchUp + M_f` at every capability, `279` at `k = 2`, `δt = 6`,
+/-- (b) The heal coefficient is `catchUp + M_f` at every capability, `272` at `k = 2`, `δt = 6`,
 `X = 1` (`M_f = 260`, rise-round route). `M_f = healMargin` is the rise-round route's heal bound at
 `λ = 2Δ`: the route's coefficient `24k + 20δ_t + 36X + 46` (without its `5λ − 2`
 term), with the lag `5λ = 10Δ` and signing reserve `5GΔ` added, is
 `healMargin·Δ − 2`, where `G = A.signGap`. -/
 theorem heal_val (S : Setup) (A : ContractAssumptions S) (cap : Capability) (X : ℕ+) :
-    contract_heal S A cap X = 19 + healMargin S A X ∧
-      contract_heal setupSmall assumptionsSmall cap 1 = 279 ∧
+    contract_heal S A cap X = 12 + healMargin S A X ∧
+      contract_heal setupSmall assumptionsSmall cap 1 = 272 ∧
       ∀ D : ℤ,
         ((24 * S.k + 20 * S.δt + 36 * (X : Nat) + 46 : Nat) : ℤ) * D +
             5 * (2 * D) + 5 * (A.signGap : ℤ) * D - 2 =
@@ -290,14 +290,14 @@ theorem latency_one :
 
 /-- (b) Both Sleepy margins hold at `k = 2, δt = 6`; catch-up meets the margin exactly. -/
 theorem sleepy_margins_small (idx : ℕ+) :
-    19 ≤ (contract_catchUp setupSmall assumptionsSmall : Nat) ∧
+    12 ≤ (contract_catchUp setupSmall assumptionsSmall : Nat) ∧
       4 * (idx : Nat) + 6 ≤ contract_latency setupSmall assumptionsSmall .available idx ∧
       4 * (idx : Nat) + 6 ≤ contract_latency setupSmall assumptionsSmall .stable idx :=
   ⟨le_rfl, le_rfl, le_rfl⟩
 
 /-- (b) Both Sleepy margins hold at `k = 6, δt = 8`. -/
 theorem sleepy_margins_large (idx : ℕ+) :
-    19 ≤ (contract_catchUp setupLarge assumptionsLarge : Nat) ∧
+    12 ≤ (contract_catchUp setupLarge assumptionsLarge : Nat) ∧
       4 * (idx : Nat) + 6 ≤ contract_latency setupLarge assumptionsLarge .available idx ∧
       4 * (idx : Nat) + 6 ≤ contract_latency setupLarge assumptionsLarge .stable idx :=
   ⟨le_rfl, le_rfl, le_rfl⟩

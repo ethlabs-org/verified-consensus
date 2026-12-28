@@ -118,8 +118,8 @@ theorem HealthyAssumptions.admits_one {S : Setup} (A : HealthyAssumptions S) :
     HealthyAdmits S A 1 :=
   A.admits_final.mono (by change 1 ≤ A.span + 2; omega)
 
-/-- Catch-up `19` delays. -/
-abbrev healthyCatchUp (S : Setup) (_A : HealthyAssumptions S) : ℕ+ := ⟨19, by decide⟩
+/-- Catch-up `12` delays. -/
+abbrev healthyCatchUp (S : Setup) (_A : HealthyAssumptions S) : ℕ+ := ⟨12, by decide⟩
 
 /-- The heal number `catchUp + healthyMargin S A X`. -/
 abbrev healthyHeal (S : Setup) (A : HealthyAssumptions S) : Capability → ℕ+ → Nat :=

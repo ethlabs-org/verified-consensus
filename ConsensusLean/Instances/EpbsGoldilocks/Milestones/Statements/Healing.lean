@@ -32,23 +32,23 @@ def HealedFrom (u : Nat) (z : Time) := ∀ i j B C, HonestProposal r i B → Hon
 at most `k` slots later (`ResetWithin`). -/
 def resetCoeff (ep : EpbsParams) (X : Nat) := 16*ep.k + 16*X + 16*(ep.timeout+X) + 48
 
-/-- The advertised heal coefficient is `24k + 20T + 36X + 83`. The final route needs all of it
+/-- The advertised heal coefficient is `24k + 20T + 36X + 76`. The final route needs all of it
 (`final_opening_before_anchor`). -/
 theorem healCoeff_ge (ep : EpbsParams) (X : ℕ+) (cap : Capability) :
-    24 * ep.k + 20 * ep.timeout + 36 * (X : Nat) + 83 ≤ (epbsContract ep).params.heal cap X :=
+    24 * ep.k + 20 * ep.timeout + 36 * (X : Nat) + 76 ≤ (epbsContract ep).params.heal cap X :=
   le_rfl
 
 /-- The heal coefficient covers the catch-up and one delay more, so the readers are ready before the
 heal point (`ProtocolBlocks.ready_le_heal`). -/
 theorem catchUp_lt_healCoeff (ep : EpbsParams) (X : ℕ+) (cap : Capability) :
-    (19 : Time) + 1 ≤ ((epbsContract ep).params.heal cap X : Time) := by
-  exact_mod_cast (show 19 + 1 ≤ _ by omega).trans (healCoeff_ge ep X cap)
+    (12 : Time) + 1 ≤ ((epbsContract ep).params.heal cap X : Time) := by
+  exact_mod_cast (show 12 + 1 ≤ _ by omega).trans (healCoeff_ge ep X cap)
 
 /-- The sign-gap-zero reserve, in delays, fits the advertised heal coefficient even
 at the smallest allowed timeout. This does not claim existence of a reset. -/
 theorem resetCoeff_fits (ep : EpbsParams) (X : ℕ+) (cap : Capability)
     (h : 3 * ep.fgSlots ≤ ep.timeout) :
-    19 + (resetCoeff ep X + 8 * ep.k + 4 * (X : Nat) + 34) + 3 ≤
+    12 + (resetCoeff ep X + 8 * ep.k + 4 * (X : Nat) + 34) + 3 ≤
       (epbsContract ep).params.heal cap X := by
   refine le_trans ?_ (healCoeff_ge ep X cap)
   unfold resetCoeff

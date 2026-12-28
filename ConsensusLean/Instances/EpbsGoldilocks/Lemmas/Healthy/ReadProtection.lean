@@ -753,7 +753,7 @@ theorem batch_catchStart_of_drain {g a : Time} {s : Nat} (ha : resetCut r g ≤ 
   change G % L + L * (G / L) = G at hrem
   change L * (G / L) + (4 * Δ) * 3 + (4 * Δ) * 9 ≤ L * (s : Time) at hm
   have hΔ1 : (1 : Time) ≤ Δ := hΔ
-  linarith only [hm, hmod, hrem, hΔ1, show _ ≤ 19 * Δ from cDur_le (r := r)]
+  linarith only [hm, hmod, hrem, hΔ1, show _ ≤ 12 * Δ from cDur_le (r := r)]
 
 /-- Put the later query's reader at the opening's actual regular deadline. -/
 theorem readyRead_batch_of_drained {g a z t : Time} {s : Nat} {y : V}

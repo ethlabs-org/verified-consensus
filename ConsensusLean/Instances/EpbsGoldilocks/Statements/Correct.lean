@@ -32,8 +32,8 @@ if that is earlier. -/
 def epbsAdvert (ep : EpbsParams) : Advert where
   Idx := ℕ+
   idx_nonempty := inferInstance
-  params := { Params.standard (Idx := ℕ+) 19 (4 * ep.k + 6) (4 * ep.k - 5)
-    (fun _ X => 24 * ep.k + 20 * ep.timeout + 36 * (X : Nat) + 83)
+  params := { Params.standard (Idx := ℕ+) 12 (4 * ep.k + 6) (4 * ep.k - 5)
+    (fun _ X => 24 * ep.k + 20 * ep.timeout + 36 * (X : Nat) + 76)
     (fun cap X => if cap = .final then 4 * ((X : Nat) + 3 * ep.fgSlots) + 1
       else 4 * (X : Nat) + 6) with
     η := 8 * ep.k + 6, recovery := 9, slowDelay := ep.fgDelay, ahead := 5,
@@ -73,7 +73,7 @@ output), and for every parameter set that counts FG quorums with the stock rule:
   every nonempty HEAD committee faulty, if the timeout is at least three times the number of FG
   slots.
 
-For the reader to judge: the catch-up is 19 delays, and the outage budget `4k − 5` is positive at
+For the reader to judge: the catch-up is 12 delays, and the outage budget `4k − 5` is positive at
 every `k ≥ 2`.
 
 Liveness is about transactions submitted to honest, awake nodes, and beacon blocks alone provide it.

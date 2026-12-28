@@ -2269,9 +2269,9 @@ Final progress & in every window of the outer gap~$X$, the four-anchor
   pattern $[0,c',2c',3c']$\\
 Available and stable progress & one honest ready proposer in every window of
   the outer gap~$X$\\
-Catch-up & $19$\\
+Catch-up & $12$\\
 Heal margin $M_f$ & $24k+20\delta_{\mathrm t}+36X+56+5G$\\
-Heal, every capability & $19+M_f=24k+20\delta_{\mathrm t}+36X+75+5G$\\
+Heal, every capability & $12+M_f=24k+20\delta_{\mathrm t}+36X+68+5G$\\
 Release gap & $R\geq0$; no heal term: a held attestation delays delivery,
   which $2c'\leq\delta_{\mathrm t}$ pays\\
 Latency, available and stable & $4X+6$\\
@@ -2279,18 +2279,18 @@ Latency, final & $4(X+3c')+1$\\
 Arming lag & $4k+6$\\
 Outage budget; recovery delay & $4k-5$; $9$\\
 Outage look-back $\eta$ & $8k+6$\\
-Outage participation catch-up (duration) & $\max(19\Delta,\eta\Delta-1)$\\
+Outage participation catch-up (duration) & $\max(12\Delta,\eta\Delta-1)$\\
 Population and committee look-aheads & $5$; $5$\\
 \hline
 \end{tabular}
 \end{center}
-The endpoint's catch-up~$19$ is not the node-level Sleepy catch-up: F.4 and
+The endpoint's catch-up~$12$ is not the node-level Sleepy catch-up: F.4 and
 the node statement of R.1 use $12\Delta-1$: joining takes $8\Delta$, and at most
 $4\Delta$ pass since the last update.  The four-anchor final pattern is not the $M$
 consecutive honest ready proposals with retained inclusion of
 $\mathsf{UPat}$ (\S``O.1''); the two must not be identified.
 Outage participation is $\eta$-sleepy throughout the run, with the separate
-catch-up above; readers retain catch-up $19\Delta$. At each observation time~$t$,
+catch-up above; readers retain catch-up $12\Delta$. At each observation time~$t$,
 the committee inequality holds for every nonempty committee selected at
 $\max(0,t-\delta)$ for $0\leq\delta\leq\eta\Delta$, with faults charged at
 $\min(t+5\Delta,\mathrm{horizon})$. The look-back is the length of the proof window:
@@ -2335,7 +2335,7 @@ Runs have growing faults (\S``Runs''); $F_d$ is the set compromised by~$d$.
 \end{sloppypar}
 
 \emph{Readers and reads.}  $\Delta$ is the delivery bound of blocks and AC
-messages, the protocol's~$\Delta$.  The reader catch-up is $C=19\Delta$: a
+messages, the protocol's~$\Delta$.  The reader catch-up is $C=12\Delta$: a
 validator is \emph{ready} at~$t$ when it is honest at~$t$ and awake
 throughout $[\max(0,t-C-1),t]$.  The confirmed output serves the available
 and the stable capability, the finalized output the final one.  Safety rows
@@ -2387,7 +2387,7 @@ of the pattern, the proposer of slot $s+j$ is ready at $t_{s+j}$ and honest
 at $\min(t_{s+j}+\Delta,\mathit{horizon})$.  The pattern is $\{0\}$ for the
 confirmed output and the four anchors $\{0,c',2c',3c'\}$ for the finalized
 output.  With $\mathit{ready}(g)=\max(g,0)+C+1$,
-$\mathit{heal}(g)=\max(g,0)+(19+M_f)\Delta$, and
+$\mathit{heal}(g)=\max(g,0)+(12+M_f)\Delta$, and
 latency $\ell=(4X+6)\Delta$ for the confirmed and
 $\ell=(4(X+3c')+1)\Delta$ for the finalized output, \emph{transaction
 liveness from~$a$} says: a transaction submitted by time~$\tau$ to a node
@@ -2474,7 +2474,7 @@ Node & Target rows & Uses & Evidence\\
 \hline
 R.1 & \texttt{sleepySafe}, \texttt{confirmed\_safe\_sleepy(\_prefix)} (the
   prefix form is now the generic \texttt{Consensus.CorrectProtocol.\allowbreak sleepySafe\_prefix} at the
-  endpoint's catch-up~$19$, not R.1's node statement at $12\Delta-1$) &
+  endpoint's catch-up~$12$, not R.1's node statement at $12\Delta-1$) &
   A1.2, A1.3, A1.4, A1.6, C1.1, F.4 & blueprint 02\\
 R.2 & \texttt{sleepyLive}, \texttt{includeSleepy}, \texttt{growSleepy},
   \texttt{confirmed\_txLive\_sleepy} & A1.7, F.4 & blueprint 03\\
@@ -3027,7 +3027,7 @@ R.1 & --- & retired as a milestone statement.  Its finite form is the lemma
   system: available and stable outputs, under \texttt{SyncUntil}~$b$ and
   \texttt{SleepyOn}~$[0,b]$; conclusion
   \texttt{ReadySafeUpTo}~$\ldots\lor$~\texttt{S.Excuse r}; catch-up from the
-  contract, $19$ for \texttt{MeetsObligations}),
+  contract, $12$ for \texttt{MeetsObligations}),
   another statement\\
 R.2 & \texttt{Regimes.Growing.IncludeSleepy}, \texttt{Regimes.Growing.GrowSleepy} & proved
   (\texttt{include\_sleepy}, \texttt{grow\_sleepy}) under growing faults at a slot

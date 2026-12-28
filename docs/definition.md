@@ -158,7 +158,7 @@ Three points are easy to miss.
 healthy regime from some time `g` on. The network is synchronous again and slow messages arrive in time. Fewer than `β·n`
 validators and fewer than `βK` of each committee are faulty, and all others are awake. A validator that stays offline can
 be counted as faulty. The leader pattern must recur until the heal point, which is `heal` delays after `max g 0`: in both
-protocols `24k + 20·timeout + 36X` delays, plus `75 + 5G` in Goldilocks and `83` in ePBS. In ePBS the timeout must be at least
+protocols `24k + 20·timeout + 36X` delays, plus `68 + 5G` in Goldilocks and `76` in ePBS. In ePBS the timeout must be at least
 `3·fgSlots`, in Goldilocks at least 6 and `2·finalSlots` ([the numbers](#the-numbers-of-the-two-protocols)).
 
 From the heal point on, ready readers of available and stable are safe, whatever happened before. This says nothing about
@@ -222,14 +222,14 @@ is 4 delays.
 | Number | Goldilocks | ePBS Goldilocks | A larger number |
 |---|---|---|---|
 | fractions `θ`, `β`, `βK`, `α` | ½, ⅓, ½, ⅓ | the same | |
-| `catchUp` | 19 | 19 | fewer readers and supporters are ready |
+| `catchUp` | 12 | 12 | fewer readers and supporters are ready |
 | `ahead`, `committeeAhead` | 5, 5 | 5, 5 | stronger assumption |
 | `slowDelay` | `4·fgSlots − 6` | the same | weaker assumption |
 | outage `lag` | `4k + 6` | the same | stronger assumption |
 | outage `budget` | `4k − 5` | the same | longer outages are covered |
 | outage look-back `η` | `8k + 6` | the same | stronger assumption |
 | outage `recovery` | 9 | 9 | weaker guarantee |
-| `heal`, all ledgers | `24k + 20δ_t + 36X + 75 + 5G` | `24k + 20·timeout + 36X + 83` | weaker guarantee |
+| `heal`, all ledgers | `24k + 20δ_t + 36X + 68 + 5G` | `24k + 20·timeout + 36X + 76` | weaker guarantee |
 | `latency`, available and stable | `4X + 6` | the same | weaker guarantee |
 | `latency`, final | `4(X + 3·finalSlots) + 1` | `4(X + 3·fgSlots) + 1` | weaker guarantee |
 | leaders, available and stable | one proposer | the same | |

@@ -91,7 +91,7 @@ theorem finalLive_sixteen {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
     (g : schema.Id) (hg : schema.output .final = some g) (X : (healthyAdvert windows).Idx)
     (gst : Time) (healthy : Healthy (healthyAdvert windows) rho gst)
     (led : Growing.RunLedInTime windows (goldilocksLeaders setupSixteen) rho X gst) :
-    (reads rho).TxLive (delays rho 19) g (healFrom (healthyAdvert windows) rho .final X gst)
+    (reads rho).TxLive (delays rho 12) g (healFrom (healthyAdvert windows) rho .final X gst)
       (delays rho (4 * ((X.1 : Nat) + 40) + 1)) ∨ rho.Forgery ∨ rho.HashCollision :=
   Growing.goldilocks_finalLive_of_ledInTime setupSixteen (fun _ => rfl) windows rho hs g hg X gst
     healthy led
@@ -102,7 +102,7 @@ theorem ledInTime_occurs (X : (healthyAdvert windows).Idx) (gst : Time) (h0 : 0 
       rho.StructuralValid ∧ ¬ rho.Forgery ∧ ¬ rho.HashCollision ∧
       Healthy (healthyAdvert windows) rho gst ∧
       Growing.RunLedInTime windows (goldilocksLeaders setupSixteen) rho X gst ∧
-      rho.point.TxLiveActive (delays rho 19) (healFrom (healthyAdvert windows) rho .final X gst)
+      rho.point.TxLiveActive (delays rho 12) (healFrom (healthyAdvert windows) rho .final X gst)
         (delays rho (4 * ((X.1 : Nat) + 40) + 1)) := by
   obtain ⟨E, rho, ⟨-, hs, hf, hc⟩, -, ⟨-, hh, led⟩, active, -⟩ :=
     (Growing.healthy_regimes_occur setupSixteen (fun _ => rfl) windows (Fin 5)

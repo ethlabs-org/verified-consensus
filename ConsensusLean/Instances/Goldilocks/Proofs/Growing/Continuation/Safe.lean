@@ -86,7 +86,7 @@ theorem handover_readySafe (S : Setup) [S.Stock] (A : HealthyAssumptions S) {V :
   rw [show Sy.trace ⟨E, rho⟩ = _ from ledgerTrace rho]
   refine Trace.ReadySafe.map ledgerOf_prefix ?_
   have hΔ : (1 : Time) ≤ E.ΔAC := E.ΔAC_pos
-  obtain ⟨hcD, hcU⟩ : 12 * E.ΔAC ≤ Sy.cDur K ⟨E, rho⟩ ∧ Sy.cDur K ⟨E, rho⟩ ≤ 19 * E.ΔAC := by
+  obtain ⟨hcD, hcU⟩ : 12 * E.ΔAC ≤ Sy.cDur K ⟨E, rho⟩ ∧ Sy.cDur K ⟨E, rho⟩ ≤ 12 * E.ΔAC := by
     change _ ≤ ((healthyCatchUp S A : Nat) : Time) * E.ΔAC ∧
       ((healthyCatchUp S A : Nat) : Time) * E.ΔAC ≤ _
     rw [Obligations.healthyCatchUp_val]

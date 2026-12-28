@@ -25,8 +25,8 @@ theorem twelve_le_cDur : 12 * r.1.ΔAC ≤ (epbsSystem ep V).cDur (epbsContract 
   Int.mul_le_mul_of_nonneg_right (Int.ofNat_le.2 (Nat.le_of_ble_eq_true rfl))
     r.1.ΔAC_pos.le
 
-/-- What the healing time allows for the catch-up: 19 delays. -/
-theorem cDur_le : (epbsSystem ep V).cDur (epbsContract ep) r ≤ 19 * r.1.ΔAC :=
+/-- What the healing time allows for the catch-up: 12 delays. -/
+theorem cDur_le : (epbsSystem ep V).cDur (epbsContract ep) r ≤ 12 * r.1.ΔAC :=
   Int.mul_le_mul_of_nonneg_right (Int.ofNat_le.2 (Nat.le_of_ble_eq_true rfl))
     r.1.ΔAC_pos.le
 
@@ -55,11 +55,11 @@ theorem readyRead_of_healthy {g : Time}
 
 /-- **The catch-up under an aligned start.** Under `AlignedStart` of slot `s`, an honest reader at
 a time `u` has been awake since a time at most `max (ts(s) − ΔAC) 0`, and is ready once
-`u ≥ ts(s) + 19ΔAC + 1`. -/
+`u ≥ ts(s) + 12ΔAC + 1`. -/
 theorem catchUp_of_alignedStart {s : Nat} (hA : AlignedStart ep r s) {v : V} {u : Time}
     (h : HonestRead r v u) :
     ((epbsSystem ep V).pt r).AwakeOnClosed v (max (4 * r.1.ΔAC * s - r.1.ΔAC) 0) u ∧
-      (4 * r.1.ΔAC * s + 19 * r.1.ΔAC + 1 ≤ u → ReadyRead ep r v u) := by
+      (4 * r.1.ΔAC * s + 12 * r.1.ΔAC + 1 ≤ u → ReadyRead ep r v u) := by
   obtain ⟨⟨g, hg, hH⟩, -⟩ := hA
   have haw := hH.2.1.2
   have hle : max g 0 ≤ max (4 * r.1.ΔAC * s - r.1.ΔAC) 0 := max_le_max hg le_rfl

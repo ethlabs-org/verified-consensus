@@ -137,7 +137,7 @@ theorem goldilocks_resetHealBudgetSupply (S : Setup) (A : HealthyAssumptions S)
       simp only [AC.ACParams.ts] at hlt ⊢
       push_cast at hlt ⊢
       rw [hHeal] at h2
-      have hcu : ((healthyCatchUp S A : Nat) : Time) ≤ 19 :=
+      have hcu : ((healthyCatchUp S A : Nat) : Time) ≤ 12 :=
         Int.ofNat_le.2 (Nat.le_of_ble_eq_true rfl)
       nlinarith [mul_le_mul_of_nonneg_right hmΔ' hΔ.le, mul_le_mul_of_nonneg_right hcu hΔ.le]
     have hfin : sp.ts ((sp.slot D.resetTime + (2 * sp.k + 5) + 1 : Nat) : Int) ≤

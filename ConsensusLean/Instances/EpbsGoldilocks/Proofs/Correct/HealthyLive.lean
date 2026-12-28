@@ -223,7 +223,7 @@ theorem txLive_of_runHealthy (htimeout : 3 * ep.fgSlots ≤ ep.timeout)
   let heal := S.heal K cap X g r
   let first := max t heal
   have hΔ := r.1.ΔAC_pos
-  have hK : max g 0 + 19 * r.1.ΔAC + 1 ≤ heal :=
+  have hK : max g 0 + 12 * r.1.ΔAC + 1 ≤ heal :=
     ProtocolBlocks.ready_le_heal hΔ (catchUp_lt_healCoeff ep X cap)
   have hfirst : max (S.ready K g r) 0 ≤ first := by
     have hheal : 0 ≤ heal := by linarith [le_max_right g 0]

@@ -207,7 +207,7 @@ theorem epbs_leaves {M : Mechanism} {r : Nat} (one : 1 ≤ r) (hM : M.HandsOver)
       (EpbsGoldilocks.Correct.regimeProofs ht' hn hv hc) i 0
   have hβ : (0 : ℚ) < 1 / 3 := by norm_num
   exact ⟨E, leaves_of (N := EpbsGoldilocks.epbsHost ep') hn one hM settles A
-    (by change 1 ≤ (19 : Nat); decide) hβ (show (0 : ℚ) < 1 / 2 by norm_num) one_lt_two h5 hD⟩
+    (by change 1 ≤ (12 : Nat); decide) hβ (show (0 : ℚ) < 1 / 2 by norm_num) one_lt_two h5 hD⟩
 
 end Consensus.Goldilocks.TableRule.Test
 

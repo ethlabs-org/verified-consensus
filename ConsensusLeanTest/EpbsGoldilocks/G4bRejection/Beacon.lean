@@ -8,7 +8,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Spec.ForkChoice
 
 AC-level obstruction; full-run counterexample open. The mechanism respects honest
 relay. Slots `9, 10, 11` stand for `s−2, s−1, s` (late
-enough, at `Δ = 1` and catch-up 19, for a reader ready at the 2Δ cutoff and not at the batch
+enough, at `Δ = 1` and catch-up 12, for a reader ready at the 2Δ cutoff and not at the batch
 start). `P` (root 1, slot 9, digest 7) is the honest head; the faulty sole C1 seat `f` of slot 10
 proposes `h′` (root 2) binding `P` EMPTY; the honest slot-11 proposal `b` (root 3, another key)
 binds `P` FULL. `f` signs two slot-10 HEAD votes: `vA` on `(h′, PENDING)`, delivered first to the

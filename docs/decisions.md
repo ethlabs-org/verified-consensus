@@ -348,7 +348,7 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   runs the FG attestations of a round arrive within `fgSlots` slots (the paper's `c_F ≤ fgSlots`).
 - **All time numbers are `ΔAC`-coefficients**, the node and the engine delay alike (`Δ_p = Δ_e` under half-open
   delivery). Current values:
-  - catch-up `19` (`contract_catchUp`): the proofs need `12ΔAC − 1`, since joining takes 8 delays and at most 4 pass
+  - catch-up `12` (`contract_catchUp`): the proofs need `12ΔAC − 1`, since joining takes 8 delays and at most 4 pass
     since the last update. It is flat, not `k`-dependent. Outage participation has a separate, longer catch-up; readers
     keep this one.
   - latency (`contract_latency`) `4X + 6` for available and stable (independent of `fgSlots`),
@@ -357,7 +357,7 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
     consume the row-timing components of their premise bundles, which is why the nonfinal latency does not read
     `fgSlots`; this is not a theorem that removes all row assumptions.
   - heal `catchUp + M_f` (`contract_heal`), with `M_f = healMargin = 24k + 20δ_t + 36X + 56 + 5G`
-    (heal `279` at `k = 2, X = 1, δ_t = 6, G = 0`). It is the final
+    (heal `272` at `k = 2, X = 1, δ_t = 6, G = 0`). It is the final
     route's heal bound on the key-dependent rise-round route at `λ = 2Δ` (the closed-form reset bound
     `ready + (healthyResetCoeff + 4k)·Δ + 5(d + GΔ)`, using `final_reset_bounds_within` at effective latency
     `d + GΔ`, which covers the four-attempt bound
@@ -379,7 +379,7 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
     (`EnvPoint.SleepyIn.lookBack_mono`).
   - outage participation catch-up `max cDur (η·ΔAC − 1)`: `Ready c` requires awake time throughout
     `[max 0 (t − c − 1), t]`, so readiness covers the full look-back. The `1` is one time unit, not one delay.
-    At the endpoint this catch-up is `(8k + 6)ΔAC − 1`, while readers and the other regimes keep `19ΔAC`.
+    At the endpoint this catch-up is `(8k + 6)ΔAC − 1`, while readers and the other regimes keep `12ΔAC`.
   - recovery delay `9`: enough for the restored votes of the locked validators to bring the confirmed read back
     above the record.
   - outage budget `4k − 5`: the bound of the obligations proof. The lock window keeps an unpolluted label for gaps

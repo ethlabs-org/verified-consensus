@@ -133,7 +133,7 @@ private theorem exists_ready_opening_slot {cap : Capability} (hc : cap = .availa
   let t := max ready (slotStart r (drainTime ep r a))
   have hready : ready = max g 0 + (epbsSystem ep V).cDur (epbsContract ep) r + 1 := rfl
   have hcl : 12 * Δ ≤ _ := twelve_le_cDur (r := r)
-  have hcu : _ ≤ 19 * Δ := cDur_le (r := r)
+  have hcu : _ ≤ 12 * Δ := cDur_le (r := r)
   have hheal : heal = max g 0 + ((epbsContract ep).params.heal cap X : Time) * Δ := rfl
   have hr₀ : 0 ≤ ready := by
     rw [hready]

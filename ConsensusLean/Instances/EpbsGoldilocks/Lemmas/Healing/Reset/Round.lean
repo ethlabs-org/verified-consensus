@@ -565,7 +565,7 @@ theorem resetHealBudgetSupply_of_rise : AnyRule.ResetHealBudgetSupply ep V :=
   have hready : S.ready K g r = max g 0 + (epbsSystem ep V).cDur (epbsContract ep) r + 1 := rfl
   have hcu := cDur_le (r := r)
   have hheal : heal = max g 0 + ((epbsContract ep).params.heal cap X : Time) * r.1.ΔAC := rfl
-  have hfit : ((19 + (resetCoeff ep X + 8 * ep.k + 4 * (X : Nat) + 34) + 3 : Nat) : Time) ≤
+  have hfit : ((12 + (resetCoeff ep X + 8 * ep.k + 4 * (X : Nat) + 34) + 3 : Nat) : Time) ≤
       ((epbsContract ep).params.heal cap X : Time) := by
     exact_mod_cast resetCoeff_fits ep X cap h3fg
   push_cast at hfit

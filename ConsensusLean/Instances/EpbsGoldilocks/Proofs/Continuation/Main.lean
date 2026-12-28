@@ -48,7 +48,7 @@ theorem handover_txLive [ep.Stock] (ht : 3 * ep.fgSlots ≤ ep.timeout) (hv : rh
   have hready : readyFrom (epbsAdvert ep) rho g ≤ healFrom (epbsAdvert ep) rho cap X g :=
     ProtocolBlocks.ready_le_heal hΔ (catchUp_lt_healCoeff ep X cap)
   have hr0 : max g 0 ≤ readyFrom (epbsAdvert ep) rho g := by
-    change max g 0 ≤ max g 0 + 19 * E.ΔAC + 1
+    change max g 0 ≤ max g 0 + 12 * E.ΔAC + 1
     linarith
   have hprog : (system ep V).prog (progress ep V) (epbsContract ep) cap X
       (readyFrom (epbsAdvert ep) rho g) r.2.horizon r := by

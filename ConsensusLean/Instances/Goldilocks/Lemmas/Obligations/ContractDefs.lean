@@ -31,7 +31,7 @@ theorem _root_.Consensus.Goldilocks.HealthyAssumptions.fgDelay_val {S : Setup}
     (A : HealthyAssumptions S) : (A.fgDelay : Nat) = 4 * A.fgSlots - 6 := by rfl
 
 theorem healthyCatchUp_val (S : Setup) (A : HealthyAssumptions S) :
-    (healthyCatchUp S A : Nat) = 19 := by rfl
+    (healthyCatchUp S A : Nat) = 12 := by rfl
 
 theorem healthyHeal_val (S : Setup) (A : HealthyAssumptions S) (cap : Capability) (X : ℕ+) :
     healthyHeal S A cap X = (healthyCatchUp S A : Nat) + healthyMargin S A X := by rfl
