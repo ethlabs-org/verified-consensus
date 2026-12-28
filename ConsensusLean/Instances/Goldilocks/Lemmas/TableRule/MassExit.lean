@@ -38,8 +38,7 @@ structure HealthyRows (L : Leaders F) (K : Advert) (M : Mechanism) (N : Host F (
     LedOn L K rho .final i (readyFrom K rho gst) rho.horizon → Requested K N rho i gst
   fresh : HealthyService K rho gst → FaultsBelow K M N rho →
     LedOn L K rho .final i (readyFrom K rho gst) rho.horizon →
-      ∃ D R, D < 4 * (K.params.latency .final i + 1) ∧
-        D + R ≤ 4 * (K.params.latency .final i + 1) ∧
+      ∃ D R, D < K.params.latency .final i ∧ D + R ≤ 2 * K.params.latency .final i ∧
         FreshFinal M (delays rho K.params.catchUp) N rho (healFrom K rho .final i gst) D R
 
 /-- The facts about a node on one run that hold whatever the validators do. -/

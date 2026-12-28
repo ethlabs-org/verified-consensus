@@ -40,8 +40,9 @@ theorem goldilocks_healthyRows (hM : M.HandsOver) {S : Setup} (hS : S.quorum = M
   requested service bound led := (goldilocks_requested S hS hM E hn le_rfl rho hv rfl
     (goldilocks_healthyLive S hS hM A rho hv _ _ rfl i gst ⟨service, fun _ => bound⟩
       led)).resolve_right hc
-  fresh service bound led := ⟨_, _, by omega, by omega,
-    goldilocks_freshFinal hS hM A rho hn hv hc service bound led⟩
+  fresh service bound led :=
+    have h : 1 ≤ (healthyAdvert A).params.latency .final i := Nat.le_add_left 1 _
+    ⟨_, _, by omega, by omega, goldilocks_freshFinal hS hM A rho hn hv hc service bound led⟩
 
 /-- Goldilocks is correct, with the guarantees in the groups of a fixed validator
 set. -/

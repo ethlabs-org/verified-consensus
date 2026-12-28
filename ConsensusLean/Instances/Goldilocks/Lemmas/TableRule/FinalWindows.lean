@@ -252,6 +252,7 @@ theorem goldilocks_effective {r : Nat} (h1 : 1 ≤ r) (hR : M.Settles r) {u : V}
     let N := goldilocksHost S (pubOf E) hn
     tablesOf M N (headAt N rho v j) ≠ [] ∧ ∀ H ∈ tablesOf M N (headAt N rho v j),
       requests (finalChain (nodeAt N rho u k)) <+: H :=
+  have h : 1 ≤ (healthyAdvert A).params.latency .final i := Nat.le_add_left 1 _
   effective_of_freshFinal h1 hM hR (meetsObligations_admissible S A).catchUp_pos
     (by omega) (by omega) (goldilocks_freshFinal hS hM A rho hn hv hc service bound led)
     (goldilocks_finalFacts S hS hM E hn
