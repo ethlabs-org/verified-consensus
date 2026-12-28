@@ -15,8 +15,8 @@ import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Invariant
 /-! # The run with a conflicting block, for ePBS
 
 `epbs_rivalOutage`: `Rival/Run` says what it shows and what it does not. The block of the faulty
-leader is a beacon block with a bid of its own. A block carries the transactions of its input and
-those of the payload that its bid commits to. -/
+leader is a beacon block with a bid of its own. A block carries the transactions of the
+payload that its bid commits to. -/
 
 namespace Consensus.EpbsGoldilocks
 open Goldilocks Model Family Wire FGProjection FGProjection.Calls FGProjection.RunCuts Outages
@@ -26,7 +26,7 @@ variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V]
 
 /-- An empty block on genesis for slot `m`, with a bid of its proposer `k`. -/
 def rivalItem {n : Nat} (k : Fin n) (m : Nat) : Item n :=
-  ⟨none, m, Blocks.encodeTxs [], [], ⟨none, ⟨m, k, Blocks.encodeTxs [], 0⟩, ⟨∅, ∅⟩, []⟩⟩
+  ⟨none, m, [], ⟨none, ⟨m, k, Blocks.encodeTxs [], 0⟩, ⟨∅, ∅⟩, []⟩⟩
 
 /-- Its object: `k` signs it as the proposer of slot `m`, and it carries nothing. -/
 def rivalObj {n : Nat} (k : Fin n) (m : Nat) : Object n :=
@@ -34,7 +34,7 @@ def rivalObj {n : Nat} (k : Fin n) (m : Nat) : Object n :=
 
 /-- The transactions that a block carries. -/
 def Carries {n : Nat} (X : Beacon n) (x : Tx) : Prop :=
-  x ∈ Blocks.decodeTxs X.input ∨ x ∈ Blocks.decodeTxs X.acPayload.bid.digest
+  x ∈ Blocks.decodeTxs X.acPayload.bid.digest
 
 variable {E : Env V} (rho : Model.Run (epbsFamily ep) E) (hn : 1 ≤ Fintype.card V)
 
@@ -47,8 +47,10 @@ private theorem read_held {g : epbsSchema.Id} {v : V} {i : Nat} {x : Tx}
   obtain ⟨⟨B, s⟩, hB, hx⟩ := List.mem_flatMap.1 (List.mem_eraseDups.1 hx)
   dsimp only at hx
   split at hx
+  swap
   · cases hx
   rename_i hslot
+  replace hslot := hslot.1
   obtain ⟨e, he, rfl⟩ := List.mem_map.1 (mem_collect _ _ _ hB)
   obtain ⟨-, -, D, hD, hDe⟩ := (headers_iff _).1 (headers_atCut ⟨E, rho⟩ v i) e he
   have hroot : D.root = e.1.root := by rw [← hDe]; rfl
@@ -57,16 +59,10 @@ private theorem read_held {g : epbsSchema.Id} {v : V} {i : Nat} {x : Tx}
     rw [hroot]; exact hD
   rw [← hDe] at hx hslot
   refine ⟨D, hDt, hslot, ?_⟩
-  rcases List.mem_append.1 hx with hx | hx
-  · exact Or.inl hx
-  · split at hx
-    swap
-    · cases hx
-    obtain ⟨P, hP, hx⟩ := List.mem_flatMap.1 hx
-    have hbind := List.find?_some (Option.mem_toList.1 hP)
-    have hpay : P.1.payload = D.acPayload.bid.digest := (@of_decide_eq_true _ (_) hbind).2.2.2
-    rw [hpay] at hx
-    exact Or.inr hx
+  obtain ⟨P, hP, hx⟩ := List.mem_flatMap.1 hx
+  have hbind := List.find?_some (Option.mem_toList.1 hP)
+  have hpay : P.1.payload = D.acPayload.bid.digest := (@of_decide_eq_true _ (_) hbind).2.2.2
+  rwa [hpay] at hx
 
 /-- A block with a slot is not genesis. -/
 private theorem root_ne {v : V} {i : Nat} {D : Beacon (Fintype.card V)}
@@ -253,7 +249,7 @@ private theorem read_final_nil [ep.Stock] {v : V} {i : Nat} {sig : Finset (Fin (
   · rfl
   · change y ∈ refinedPath _ ⟨(Reads.atCut ⟨E, rho⟩ v i).node.fg.F.root, .pending⟩ at hy
     rw [hF] at hy
-    exact ite_eq_left (key _ _ y hy)
+    exact ite_eq_right fun h => h.1 (key _ _ y hy)
 
 private theorem epbs_rivalFacts [ep.Stock] (h5 : Fintype.card V = 5) (hn : 1 ≤ Fintype.card V) :
     RivalFacts (V := V) (epbsLeaders ep) (epbsHost ep) hn (fun _ => Carries)
@@ -298,8 +294,15 @@ theorem epbs_rivalOutage (hq : ∀ gp, ep.quorum gp = .stock gp.n gp.hn)
     change (1 / 2 : ℚ) * (5 : Nat) < (5 : Nat) - 2 ∧
       1 < (1 / 3 : ℚ) * ((5 : Nat) - 1) ∧ 1 < (1 / 2 : ℚ) * ((5 : Nat) - 1)
     norm_num
-  exact exists_rivalOutage (epbs_rivalFacts h5 hn) Correct.admissible hroom (by omega)
-    Correct.sleepyCorrect Correct.leadersSend Correct.canLead rfl rfl rfl hΔ k
+  have a := Correct.admissible (ep := ep)
+  obtain ⟨E, rho, T, b₀, b₁, w, f, x, hT, h⟩ := exists_rivalOutage (K := epbsTxAdvert ep 1)
+    (epbs_rivalFacts h5 hn) ⟨a.catchUp_pos, a.θ_range, a.β_range, a.α_range, a.budget_pos⟩ hroom
+    (by omega) (Correct.liveOn (by omega) fun hv hc _ h =>
+      Correct.runSleepy_of_stock (by omega) hv hc h)
+    (fun rho hv => (Correct.sleepyCorrect V _ rho hv).imp_left fun h => ⟨_, h.2 1⟩)
+    Correct.leadersSend (Correct.canLead (by omega)) rfl rfl rfl hΔ k
+  exact ⟨E, rho, T, b₀, b₁, w, f, x, hT, h.clean, h.outage, h.active, h.faulty, h.awake,
+    h.submitted, h.stable, h.carried, h.rival, h.late, h.notFinal, h.survives⟩
 
 end Consensus.EpbsGoldilocks
 end

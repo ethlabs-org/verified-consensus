@@ -2,17 +2,11 @@ module
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Contract
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Healing
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Reductions.Read
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Progress
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Reductions.Safety
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.ProposerTally
-import ConsensusLean.Lemmas.Blocks.Facts
 import ConsensusLean.Lemmas.Model.Mempool
 import ConsensusLean.Lemmas.Tactic.Linarith
-import Mathlib.Tactic.Ring
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadReceipt
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.CatchUp
 
-/-! # Timely proposal witnesses and the sleepy liveness reduction -/
+/-! # A ready node holds what was submitted a delay ago -/
 
 public section
 
@@ -21,15 +15,6 @@ namespace Consensus.EpbsGoldilocks
 open Blocks Model
 
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V]
-
-/-- Positive-slot proposal input is the proposer's mempool at its execution tick. -/
-theorem proposed_input {r : (epbsSystem ep V).Run} {i B}
-    (hB : Proposed ep r i B) (hpos : 0 < B.slot) :
-    Blocks.decodeTxs B.input = mempool r.2.inbox (r.2.key B.proposer) (evtTime r i) := by
-  rw [proposed_time hB]
-  obtain ⟨htick, o, ho, it, hm, _, he⟩ := hB
-  have hin : B.input = it.input := congrArg (·.input) he
-  rw [hin, released_item_input hpos htick ho hm, decode_encodeTxs]
 
 set_option backward.isDefEq.respectTransparency false in
 theorem tx_mem_mempool_of_ready {r : (epbsSystem ep V).Run} {g first t : Time} {x : Tx} {v : V}
@@ -62,73 +47,6 @@ theorem tx_mem_mempool_of_ready {r : (epbsSystem ep V).Run} {g first t : Time} {
       (fun hf => hready.2.2.1 (r.2.point.faultyAt_mono hd.le hf))
       (fun w hw hwd => hready.2.2.2 w ((le_max_right _ _).trans hw) (hwd.trans hd.le))) hd
 
-set_option backward.isDefEq.respectTransparency false in
-/-- The singleton recurrence supplies a proposal strictly after the ingress
-bound. The six remaining delays are reserved for the confirmed read. -/
-theorem nonfinal_proposal_window (r : (epbsSystem ep V).Run)
-    {cap : Capability} (hcap : cap = .available ∨ cap = .stable)
-    (X : ℕ+) {first start deadline : Time} (hv : (epbsSystem ep V).Valid r)
-    (hp : (epbsSystem ep V).prog (epbsProgress ep V) (epbsContract ep) cap X start r.2.horizon r)
-    (h0 : max start 0 ≤ first)
-    (hd : first + (epbsSystem ep V).lat (epbsContract ep) cap X r ≤ deadline)
-    (hh : deadline ≤ r.2.horizon) :
-    ∃ i B, HonestProposal r i B ∧ 0 < B.slot ∧ first < evtTime r i ∧
-      ReadyRead ep r (r.2.key B.proposer) (evtTime r i) ∧ evtTime r i + 6 * r.1.ΔAC ≤ deadline ∧
-      Blocks.decodeTxs B.input = mempool r.2.inbox (r.2.key B.proposer) (evtTime r i) := by
-  have hcap' : cap ≠ .final := by rcases hcap with rfl | rfl <;> decide
-  let G : TimeGrid := ⟨4 * r.1.ΔAC, Int.mul_pos (by decide) r.1.ΔAC_pos⟩
-  let ρ : Recurrence := ⟨Pattern.single, X, 1⟩
-  change PatternRecurrence r.2.point r.2.key (fun s => r.2.sel (.proposer s)) G
-    ⟨if cap = .final then _ else Pattern.single, X, 1⟩ _ start r.2.horizon at hp
-  rw [ite_eq_right hcap'] at hp
-  change first + (↑(if cap = .final then 4 * ((X : Nat) + 3 * ep.fgSlots) + 1
-        else 4 * (X : Nat) + 6) : Time) * r.1.ΔAC ≤ deadline at hd
-  rw [ite_eq_right hcap'] at hd
-  have hΔ := r.1.ΔAC_pos
-  have hlen : first + (ρ.len : Time) * G.slotLen + 6 * r.1.ΔAC ≤ deadline := by
-    simp only [ρ, Recurrence.len, Pattern.single, Pattern.span, G, List.foldr_cons,
-      List.foldr_nil, Nat.max_self, Nat.add_zero]
-    push_cast at hd
-    linarith only [hd]
-  have hfit : first + (ρ.len : Time) * G.slotLen ≤ r.2.horizon :=
-    (by linarith : _ ≤ deadline) |>.trans hh
-  obtain ⟨s, hs, hs', hgood⟩ := hp first h0 hfit hfit
-  have hs0 : 0 ≤ first := (le_max_right start 0).trans h0
-  have hgrid (j : Nat) : G.slotTime j = 4 * r.1.ΔAC * j := by
-    simp only [TimeGrid.slotTime, G, mul_comm (↑j : Time) (4 * r.1.ΔAC)]
-  have hspos : 0 < s := by
-    apply Nat.pos_of_ne_zero
-    intro he
-    have h := hs
-    rw [he, hgrid, Nat.cast_zero, mul_zero] at h
-    exact (not_lt_of_ge hs0) h
-  obtain ⟨hne, hpick⟩ := hgood 0 (by simp [Pattern.single])
-  rw [Nat.add_zero] at hne hpick
-  obtain ⟨k, hk⟩ := hne
-  obtain ⟨hready, hstay⟩ := hpick k hk
-  have hmargin : G.slotTime s + 6 * r.1.ΔAC ≤ deadline := (add_le_add_left hs' _).trans hlen
-  have hread : ReadyRead ep r (r.2.key k) (G.slotTime s) :=
-    ⟨hs0.trans hs.le, (by linarith : G.slotTime s ≤ deadline).trans hh, hready⟩
-  have hreadySlot : ReadyRead ep r (r.2.key k) (slotStart r s) := by
-    rw [slotStart, ← hgrid]
-    exact hread
-  obtain ⟨i, B, hB, hkey, hslot⟩ := exists_proposed_of_ready hspos hk hv hreadySlot
-  have hBpos : 0 < B.slot := hslot ▸ hspos
-  have htime : evtTime r i = G.slotTime s := by rw [proposed_time hB, hslot, hgrid]
-  have hhonest : HonestProposal r i B := by
-    refine ⟨hB, ?_⟩
-    rw [hkey, hslot]
-    rw [show slotStart r s = G.slotTime s from (hgrid s).symm]
-    change r.2.point.HonestAt (r.2.key k)
-      (min (G.slotTime s + (1 : Time) * r.1.ΔAC) r.2.horizon) at hstay
-    rw [one_mul, min_eq_left (show G.slotTime s + r.1.ΔAC ≤ r.2.horizon by linarith)] at hstay
-    exact hstay
-  exact ⟨i, B, hhonest, hBpos, by rwa [htime], by rwa [hkey, htime],
-    by rwa [htime], proposed_input hB hBpos⟩
-
-namespace Correct
-
-end Correct
 end Consensus.EpbsGoldilocks
 
 end

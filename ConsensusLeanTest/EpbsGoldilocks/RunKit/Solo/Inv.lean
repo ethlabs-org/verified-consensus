@@ -127,7 +127,7 @@ structure ItemOK (it : Wire.Item S.pub1.n) : Prop where
   atts : it.atts = []
   pp : it.header.parentPayload = none
   heads : ∀ v ∈ it.header.heads.held, GoodHead 0 v
-  bid : it.header.bid = ⟨1, S.k0, it.input, 0⟩
+  bid : it.header.bid = ⟨1, S.k0, it.header.bid.digest, 0⟩
   evid : ∀ e ∈ it.header.paymentEvidence, ∀ w ∈ e.votes, GoodHead 0 w
 
 variable (S) in

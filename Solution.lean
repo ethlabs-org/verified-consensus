@@ -7,6 +7,7 @@ public import ConsensusLean.Proofs.Faithful.Main
 public import ConsensusLean.Instances.Goldilocks.Proofs.Growing.Obligations.Main
 public import ConsensusLean.Instances.EpbsGoldilocks.Statements.Correct
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.Main
+public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.GoodSlots.Main
 public import ConsensusLean.Instances.Goldilocks.Proofs.DynastyRule.Main
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Dynasty.Main
 

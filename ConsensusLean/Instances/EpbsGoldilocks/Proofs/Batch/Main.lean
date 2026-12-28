@@ -50,10 +50,10 @@ theorem honestProposalIncludedConfirmed [ep.Stock] : HonestProposalIncludedConfi
   · intro hPR hB hD hprop v hv'
     exact Batch.regularFull r hv hnc i b hP hready hPR hB hD hprop v hv'
 
-/-- **G4(c)** (`OracleBoundedPtcImmunity`): G4(a) (`Correct.correct_of_valid`), G4(b)
+/-- **G4(c)** (`OracleBoundedPtcImmunity`): G4(a) (`Correct.safe_of_valid`), G4(b)
 (`honestProposalIncludedConfirmed`) and payment non-interference (`payment_non_interference`). -/
 theorem oracleBoundedPtcImmunity [ep.Stock] : OracleBoundedPtcImmunity (V := V) ep :=
-  ⟨Correct.correct_of_valid, honestProposalIncludedConfirmed, payment_non_interference ep⟩
+  ⟨Correct.safe_of_valid, honestProposalIncludedConfirmed, payment_non_interference ep⟩
 
 end Consensus.EpbsGoldilocks
 

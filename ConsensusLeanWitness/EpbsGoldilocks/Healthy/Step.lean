@@ -149,7 +149,7 @@ theorem propAttsS_eq {S : Sym} (hS : S.Ok) (H : Blk) :
 noncomputable def propItem (S : Sym) (s : Nat)
     (d : Goldilocks.DutyHead spH.n (List (FG.Att spH.n)) (Header spH.n)) (h : Header spH.n) :
     Wire.Item N :=
-  ⟨Wire.parentRef epH.genesisRoot d.head.root, s, S.ac.input, propAttsS S d.head,
+  ⟨Wire.parentRef epH.genesisRoot d.head.root, s, propAttsS S d.head,
     {h with paymentEvidence := proposalEvidenceC spH (eraseState S.ac) S.c S.time}⟩
 
 /-- The parent envelope a proposer attaches for a FULL binding: the held one that binds the head. -/

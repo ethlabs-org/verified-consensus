@@ -43,7 +43,7 @@ theorem LaterRead.window_or_sameSlot_of_late {r : (epbsSystem ep V).Run} {s₀ :
   obtain ⟨m, g, hg, hgk, hRead, hum, hmu, hjoin, ht1, ht2, hbef⟩ :=
     readWindow_of_readyCut hv h.later hT
   rcases le_or_gt s m with hsm | hsm
-  · refine .inl (UpdateWindow.cover ⟨hg, hRead, hum, hmu, hjoin, hgk, h.later.1, le_rfl⟩ ht1 ht2
+  · refine .inl (UpdateWindow.cover ⟨hg, hRead, hum, hmu, hjoin, hgk.le, h.later.1, le_rfl⟩ ht1 ht2
       h.run h.service (h.slot_le.trans (by omega)) ?_ h.rooted fun a j ha has => ?_)
     · exact (finalized_pending_runExtends hv hnc hgk.le h.cut).trans
         (runExtends_of_honestCut hv h.cut ((rawFrame_wellFormed r y k).2.2.2 _ h.rooted))

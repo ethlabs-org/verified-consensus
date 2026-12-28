@@ -51,8 +51,7 @@ every file of a trusted or protected layer. Outside it, because no certified sta
 - the milestone statements of Goldilocks, with the node as a chain shape (`Instances/Goldilocks/{Milestones,Results}/`),
   and those that both protocols share (`ConsensusLean/ProtocolBlocks/Milestones/`);
 - the ePBS statements that are not certified (`Instances/EpbsGoldilocks/Milestones/`): those about payments, which are best
-  effort, those about inclusion and payloads, those with the system-level definition, and the older headline with
-  dynasties;
+  effort, those about inclusion and payloads, and those with the system-level definition;
 - all lemmas and proofs.
 
 Challenge certifies seven statements, the closed statements of the `milestone_statements_modules`:
@@ -61,8 +60,10 @@ Challenge certifies seven statements, the closed statements of the `milestone_st
   `GoldilocksCorrect` and its regimes `GoldilocksRegimesOccur`, at every vote binding with the stock FG quorum rule.
 - ePBS Goldilocks with a fixed validator set (`Instances/EpbsGoldilocks/Statements/Correct.lean`): `EpbsCorrect` and
   `EpbsRegimesOccur`, for every parameter set with the stock rule. Only the healthy guarantees need
-  `3 * ep.fgSlots ≤ ep.timeout`; `2 ≤ ep.fgSlots` is the standing bound of every `EpbsParams`. Liveness is met through
-  beacon blocks alone and promises nothing about payloads: it holds even if every payload is withheld.
+  `3 * ep.fgSlots ≤ ep.timeout`; `2 ≤ ep.fgSlots` is the standing bound of every `EpbsParams`. Transactions reach the
+  ledger only in payloads, so liveness assumes that good slots recur (`GoodSlotsOn`, in the same file). Safety does not.
+  One faulty validator can keep good slots from happening (`docs/definition.md`, "Good slots").
+  `EpbsRegimesOccur` also has a run on which good slots recur (`GoodSlotsOccur`), and so has `EpbsDynamicCorrect`.
 - `CutShort` (`Spec/Correct.lean`), for every protocol.
 - Both protocols while the validator set changes by dynasties: `GoldilocksDynamicCorrect`
   (`Instances/Goldilocks/DynastyRule/Dynamic.lean`) and `EpbsDynamicCorrect`
@@ -71,13 +72,17 @@ Challenge certifies seven statements, the closed statements of the `milestone_st
   sets truthfully, so a reader checks the one view that both protocols use, `Instances/Goldilocks/TableRule/View.lean`.
   Of the ePBS statement, only the healthy guarantees and the examples of changes need `3 * ep.fgSlots ≤ ep.timeout`.
 
-A reviewer of a fixed validator set reads none of the files for changing sets, and no static module may import them. Only
-`Challenge`, which states all certified theorems, `Solution`, which proves them, and the tests import both kinds. The text
-of the two statements about a changing set, and the present text of `GoldilocksCorrect`, have been reviewed by Claude
-models only; the other fixed-set statements also by a model of another vendor.
+A reviewer of a fixed validator set reads none of the files for changing sets, and no static module may import them.
+Only `Challenge`, which states all certified theorems, `Solution`, which proves them, and the tests import both kinds.
 
-An older form of the same two results, `GoldilocksDynastyCorrect` and `EpbsDynastyCorrect`, says a few things more about
-blocks. It is proved but not certified: check.sh step 3b gates its axioms.
+**Who has reviewed the texts.** Only Claude models have reviewed the two statements about a changing set, up to their
+present text. Claude models have also read `GoldilocksCorrect`, `EpbsCorrect` and `EpbsRegimesOccur` in full, and every
+later change to them. A model of another vendor has read the present file with the two ePBS statements, without a few of
+the definitions that it uses; after that only comments changed. It has read an earlier text of `GoldilocksCorrect` in
+full, but not the present text as a whole. It has also reviewed the other fixed-set statements.
+
+An older form of the Goldilocks result, `GoldilocksDynastyCorrect`, says a few things more about blocks. It is proved but
+not certified: check.sh step 3b gates its axioms.
 
 **What the proofs go through is not part of the claim.** The proof of the healthy guarantees of
 `GoldilocksCorrect` uses `MeetsObligations`, which says that the node, written as a chain shape, meets a list of

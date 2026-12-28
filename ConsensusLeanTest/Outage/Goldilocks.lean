@@ -52,7 +52,8 @@ theorem goldilocks_lateOutage :
     (Obligations.sleepyNumbers S A) V (by omega)
   obtain ⟨E, rho, T, b₀, b₁, u, hs, hT, h, -, h'⟩ := exists_lateOutage
     (Obligations.meetsObligations_admissible S A) hr (by omega)
-    ((Obligations.Growing.goldilocks_sleepyCorrect S (Obligations.sleepyNumbers S A)).liveOn V [1])
+    ((Obligations.Growing.goldilocks_sleepyCorrect S
+      (Obligations.sleepyNumbers S A)).liveOn _ V [1])
     h1 h2 h3 rfl rfl hz hΔ k i
   exact ⟨E, rho, T, b₀, b₁, u, hs, hT, h,
     fun hk => h' (List.mem_singleton_self 1) (budget_covers A hk)⟩
@@ -73,7 +74,8 @@ theorem goldilocks_lateOutage_growth :
     (Obligations.sleepyNumbers S A) V (by omega)
   obtain ⟨E, rho, T, b₀, b₁, u, κ, hT, h, hκ, huf, -, hw⟩ :=
     exists_lateOutage_growth (Obligations.meetsObligations_admissible S A) hr (by omega)
-    ((Obligations.Growing.goldilocks_sleepyCorrect S (Obligations.sleepyNumbers S A)).liveOn V [1])
+    ((Obligations.Growing.goldilocks_sleepyCorrect S
+      (Obligations.sleepyNumbers S A)).liveOn _ V [1])
     h1 h2 h3 rfl rfl hz hΔ k i
   exact ⟨E, rho, T, b₀, b₁, u, κ, hT, h, hκ, huf, hw⟩
 

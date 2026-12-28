@@ -824,14 +824,22 @@ The ePBS family keeps its own rules where the payload split forces them or where
 Each entry states the current rule and its recorded reason; a rule that differs from stock Goldilocks without a
 recorded reason says so. The rules are in `specs/epbs-goldilocks/tex/spec.tex`.
 
-- **Liveness is met through beacon-block inputs only.** An honest proposer writes its whole current mempool into
-  the beacon block's input (`Family.act`, `.propose`), the ledger reads every non-genesis beacon input and adds
-  an envelope's transactions only for a FULL block whose binding envelope the reader holds (`Family.out`), and
-  the liveness proof uses only the beacon input (`proposed_input`, `Lemmas/Reductions/Liveness`). So the
-  certified liveness of `EpbsCorrect` promises nothing about payloads: it holds even if every
-  payload is withheld. An honest proposer takes the first external bid before building its own payload
-  (`AC.proposal`), so a transaction no honest node received as a submission, such as one a builder adds only to
-  its own payload, is outside the liveness claim, as in stock.
+- **Transactions travel only in payloads.** A beacon block carries none, as in Ethereum. The ledger reads the payload
+  of a FULL block whose binding envelope the reader holds (`Family.out`). So liveness needs builders, and the
+  statements assume that good slots recur (`GoodSlotsOn`): every window of `N` slots has one with an honest, ready
+  proposer, a builder whose payload has every available transaction that the chain lacks, a payload that is out one
+  delay into the slot, and a payload committee with an honest, ready majority of the seats that can vote. The four
+  have to meet in one slot: if they recur in different slots, no payload may ever get in. Safety assumes none of them,
+  and the statements say so in separate clauses. The shared definition (`Spec/Correct`) does not change: ePBS adds the
+  premise to its own regimes and advertises its own latencies (`epbsTxAdvert`). There is no rule for proposers
+  that would defend good slots: a proposer takes the first outside bid that it holds, so one faulty validator that bids
+  early and withholds its payloads can win every slot. The premise carries this, and `docs/definition.md` says so.
+- **Requests to join or leave travel in payloads too.** The input of a beacon block is the payload that it builds on
+  (`Item.beacon`), as Gloas processes the parent's execution payload in the next block. So a request counts for the
+  validator set from the first block that builds on its payload, and nobody is promised to join or leave while good
+  slots do not recur. A finalized request takes effect whatever the builders do (`EpbsRequestsRun`). Requests are not
+  authenticated in this model: whoever builds a payload can write a deposit or an exit for anybody. The bound on the
+  faulty weight is about the sets that the chain uses, so safety covers that case only as far as the bound holds.
 - **Locks are projected at every read, onto the refined domain.** A lock stores the node it was written for until
   the node next rewrites its locks: at its HEAD vote (`tryHead` stores `walk`'s `unlock`) and at an optimistic or
   regular confirmation with a result (`optimistic` and `regular` store the new locks followed by `AC.live`).
@@ -1016,7 +1024,9 @@ recorded reason says so. The rules are in `specs/epbs-goldilocks/tex/spec.tex`.
 - **Three facts about blocks are proved but not certified**, because the generic statement knows no blocks and no
   guarantee about the ledgers needs them: an honest proposer includes only requests that it received; a final read
   contains every transaction of the finalized blocks and, in Goldilocks, nothing else; and no block takes a change of the
-  set back. The older headlines `GoldilocksDynastyCorrect` and `EpbsDynastyCorrect` state them.
+  set back. For Goldilocks the older headline `GoldilocksDynastyCorrect` states them. For ePBS
+  `EpbsBlockFacts` states the last two (`Milestones/TableRule/Epbs`). The first does not hold there: the input of a block
+  is the payload that it builds on, so an honest proposer passes on requests that it may never have received.
 - **Static correctness stands on its own.** No static module may import a module about a changing set
   (`[[independence]]` in `scripts/boundaries.toml`), and `Challenge` states the two kinds in separate sections. `Solution`
   imports both, because it proves every certified statement. The older dynasty statements read the property table

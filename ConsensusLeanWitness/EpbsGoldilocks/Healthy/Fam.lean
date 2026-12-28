@@ -53,7 +53,7 @@ noncomputable def releaseS (S : Sym) : Sym :=
   | none => S
   | some B =>
     let b := B.acPayload.bid
-    let data := if B.proposer = S.key then B.input else (S.offered.lookup b).getD B.input
+    let data := if B.proposer = S.key then b.digest else (S.offered.lookup b).getD b.digest
     {S with released := b :: S.released, outbox := S.outbox ++
       [(.data (.ac (.envelope ⟨S.key, spH.slot S.time, B.root, data⟩)), [])]}
 

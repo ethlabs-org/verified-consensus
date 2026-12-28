@@ -15,7 +15,7 @@ Paths are under `ConsensusLean/`.
 | Step | Goldilocks | ePBS |
 |---|---|---|
 | The node meets the obligations of a chain shape | `MeetsObligations`, proved by `meets_obligations` | none |
-| The system-level rows follow | `ShapeObligations.correct` (`Main.lean`) | `sleepySafe_of`, `healthyLive_of` and the like (`Instances/EpbsGoldilocks/Proofs/Correct/`) |
+| The system-level rows follow | `ShapeObligations.correct` (`Main.lean`) | `sleepySafe_of`, `healedSafe_of` and the like (`Instances/EpbsGoldilocks/Proofs/Correct/`) |
 | The compiled shape is the protocol of the headline | `correct_iff_compiled` (`Instances/Goldilocks/Lemmas/Obligations/Family.lean`) | none |
 | The rows hold on single runs | `goldilocks_sleepyCorrect` (`Instances/Goldilocks/Lemmas/Growing/Obligations/SleepyRows.lean`), `HealthyCorrect.of_system`, `occurs_of_realizable` (`Lemmas/Model/OneRun.lean`; the outage fields of `Occurs` ask for more than the rows and are proved apart, `OutagesOccur`) | `sleepyRun_of_rows`, `HealthyCorrect.of_system`, `occurs_of_realizable_on` (same file) |
 | The guarantees on every run | `goldilocks_always` | `epbs_always` |

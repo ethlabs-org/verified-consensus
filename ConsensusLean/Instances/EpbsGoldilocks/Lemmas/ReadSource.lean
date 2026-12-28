@@ -25,7 +25,7 @@ open Goldilocks Model Family FGProjection FGProjection.Calls FGProjection.RunCut
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
 
 /-- Every part of an object that the node has processed is in its view. -/
-private theorem part_in_view (rho : Model.Run (epbsFamily ep) E) {v : V} {i : Nat}
+theorem part_in_view (rho : Model.Run (epbsFamily ep) E) {v : V} {i : Nat}
     {o x : Wire.Object (Fintype.card V)} (ho : o ∈ (rho.stateBefore i v).st.seen)
     (hx : x ∈ o.parts) : x ∈ rho.ViewIdx v i := by
   have H := allParts_iff.mp ((held_iff.mp (held_stateBefore rho i v)).1 o ho) x hx
@@ -51,17 +51,13 @@ private theorem mem_collect {n : Nat} (blocks : List (Beacon n)) (k : Nat) (x : 
       · obtain rfl := List.mem_singleton.1 hy
         exact List.mem_of_find?_eq_some hB
 
-/-- What a block of the slot `s` lists. -/
+/-- What a block of the slot `s` lists, if its proposer builds the payload itself. -/
 private theorem mem_block {p : Model.Public} {k : Fin p.n} {s : Nat} {it : Wire.Item p.n}
-    {cs : List (Wire.Object p.n)} (h0 : s ≠ 0) (hs : it.slot = s) :
-    (∀ y ∈ Blocks.decodeTxs it.input,
-      y ∈ epbsTxs ep p (.mk (.signed k (.proposer s)) (.item it) cs)) ∧
-    (it.header.bid.builder = k → ∀ y ∈ Blocks.decodeTxs it.header.bid.digest,
-      y ∈ epbsTxs ep p (.mk (.signed k (.proposer s)) (.item it) cs)) := by
+    {cs : List (Wire.Object p.n)} (h0 : s ≠ 0) (hs : it.slot = s) (h : it.header.bid.builder = k)
+    {y : Tx} (hy : y ∈ Blocks.decodeTxs it.header.bid.digest) :
+    y ∈ epbsTxs ep p (.mk (.signed k (.proposer s)) (.item it) cs) := by
   simp only [epbsTxs]
-  rw [ite_eq_left ⟨h0, hs⟩]
-  refine ⟨fun y hy => List.mem_append_left _ hy, fun h y hy => List.mem_append_right _ ?_⟩
-  rw [ite_eq_left h]
+  rw [ite_eq_left ⟨h0, hs, h⟩]
   exact hy
 
 private theorem mem_bid {p : Model.Public} {b : Bid p.n} {y : Tx}
@@ -86,8 +82,10 @@ theorem read_source (rho : Model.Run (epbsFamily ep) E) {g : epbsSchema.Id} {v :
   obtain ⟨⟨B, s⟩, hB, hx⟩ := List.mem_flatMap.1 (List.mem_eraseDups.1 hx)
   dsimp only at hx
   split at hx
+  swap
   · cases hx
-  rename_i hslot
+  rename_i hs
+  obtain ⟨hslot, -⟩ := hs
   obtain ⟨e, he, rfl⟩ := List.mem_map.1 (mem_collect _ _ _ hB)
   obtain ⟨-, -, D, hD, hDe⟩ := (headers_iff _).1 (headers_atCut ⟨E, rho⟩ v i) e he
   have hroot : D.root = e.1.root := by rw [← hDe]; rfl
@@ -104,40 +102,29 @@ theorem read_source (rho : Model.Run (epbsFamily ep) E) {g : epbsSchema.Id} {v :
     change auth = _ at ha
     subst auth
     rfl
-  have hsay : (∀ y ∈ Blocks.decodeTxs it.input, y ∈ epbsTxs ep (pubOf E) o) ∧
-      (it.header.bid.builder = D.proposer →
-        ∀ y ∈ Blocks.decodeTxs it.header.bid.digest, y ∈ epbsTxs ep (pubOf E) o) := by
+  have hsay (h : it.header.bid.builder = D.proposer) :
+      ∀ y ∈ Blocks.decodeTxs it.header.bid.digest, y ∈ epbsTxs ep (pubOf E) o := by
     obtain ⟨auth, msg, carried⟩ := o
     change auth = _ at ha
     change msg = _ at hm
     subst auth msg
-    exact mem_block hslot (congrArg (·.slot) hDi).symm
-  have hin : D.input = it.input := congrArg (·.input) hDi
+    exact fun y => mem_block hslot (congrArg (·.slot) hDi).symm h
   have hbe : D.acPayload.bid = it.header.bid := congrArg (·.acPayload.bid) hDi
   refine ⟨o, hview, _, _, ha, ?_⟩
-  rcases List.mem_append.1 hx with hx | hx
-  · refine ⟨o, hview, Obj.Contains.refl o, hsay.1 x (hin ▸ hx), _, hsg, fun j t hse hr => ?_⟩
-    obtain ⟨hpos, rfl, het⟩ := released_proposer_item_tick_at (r := ⟨E, rho⟩) hse hr hm ha
-    have h := released_item_input (r := ⟨E, rho⟩) hpos het hr hm
-    change x ∈ Blocks.decodeTxs D.input at hx
-    rwa [hin, h, Blocks.decode_encodeTxs] at hx
-  · split at hx
-    swap
-    · cases hx
-    obtain ⟨P, hP, hx⟩ := List.mem_flatMap.1 hx
-    have hbind := List.find?_some (Option.mem_toList.1 hP)
-    have hpay : P.1.payload = D.acPayload.bid.digest := (@of_decide_eq_true _ (_) hbind).2.2.2
-    rw [hpay] at hx
-    by_cases hself : D.acPayload.bid.builder = D.proposer
-    · refine ⟨o, hview, Obj.Contains.refl o, hsay.2 (hbe ▸ hself) x (hbe ▸ hx), _, hsg,
-        fun j t hse hr => ?_⟩
-      have h := released_self_bid rho hse hr hm ha (by
-        rw [← hbe, hself]; exact (rho.key.symm_apply_apply _).symm)
-      rwa [hbe, h, Blocks.decode_encodeTxs] at hx
-    · refine ⟨_, part_in_view rho ho (hbid hself), hbid hself, mem_bid hx, _, rfl,
-        fun j t hse hr => ?_⟩
-      have h := released_bid rho ⟨j, hse, hr⟩ rfl
-      rwa [h, Blocks.decode_encodeTxs] at hx
+  obtain ⟨P, hP, hx⟩ := List.mem_flatMap.1 hx
+  have hbind := List.find?_some (Option.mem_toList.1 hP)
+  have hpay : P.1.payload = D.acPayload.bid.digest := (@of_decide_eq_true _ (_) hbind).2.2.2
+  rw [hpay] at hx
+  by_cases hself : D.acPayload.bid.builder = D.proposer
+  · refine ⟨o, hview, Obj.Contains.refl o, hsay (hbe ▸ hself) x (hbe ▸ hx), _, hsg,
+      fun j t hse hr => ?_⟩
+    have h := released_self_bid rho hse hr hm ha (by
+      rw [← hbe, hself]; exact (rho.key.symm_apply_apply _).symm)
+    rwa [hbe, h, Blocks.decode_encodeTxs] at hx
+  · refine ⟨_, part_in_view rho ho (hbid hself), hbid hself, mem_bid hx, _, rfl,
+      fun j t hse hr => ?_⟩
+    have h := released_bid rho ⟨j, hse, hr⟩ rfl
+    rwa [h, Blocks.decode_encodeTxs] at hx
 
 end Consensus.EpbsGoldilocks
 end

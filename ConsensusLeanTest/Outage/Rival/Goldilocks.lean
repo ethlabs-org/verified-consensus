@@ -117,12 +117,13 @@ private theorem compiled_rival [S.Stock] (A : ContractAssumptions S) (h5 : Finty
         (compiledHost S (pubOf E) hn) (fun X x => x ∈ decodeTxs X.input) Δ rho T b₀ b₁ w f x := by
   have hroom : (goldilocksAdvert A).params.Room (Fintype.card V) :=
     (Obligations.meetsObligations_optimalFaultTolerance S A).room_iff _ |>.2 (by omega)
-  have lead : ∀ E : Env V, CanLead (shapeLeaders S) (pubOf E) := fun E =>
-    exists_lead_selection (goldilocks S)
+  have lead : ∀ E : Env V, CanLead (shapeLeaders S) (fun _ _ => False) (pubOf E) := fun E =>
+    canLead_of_committee (by omega) (exists_lead_selection (goldilocks S)
       (fun pub s => congrFun (congrFun (shapeLeaders_role S) pub) s) E
-      (Obligations.meetsObligations_progressFits S A .final ⟨1, A.deepAdmits_one⟩ (pubOf E)) hn
+      (Obligations.meetsObligations_progressFits S A .final ⟨1, A.deepAdmits_one⟩ (pubOf E)) hn)
   exact exists_rivalOutage (compiled_rivalFacts h5 hn) (Obligations.meetsObligations_admissible S A)
-    hroom (by omega) correct (compiled_leadersSend (K := goldilocksAdvert A)
+    hroom (by omega) (correct.liveOn _ V [1]) (fun rho hv => (correct V _ rho hv).imp_left
+      fun h => ⟨_, h⟩) (compiled_leadersSend (K := goldilocksAdvert A)
     (Obligations.sleepyNumbers S A)) lead rfl rfl rfl hΔ k
 
 /-- **In a Goldilocks outage an honest node holds a block of the faulty leader that conflicts with

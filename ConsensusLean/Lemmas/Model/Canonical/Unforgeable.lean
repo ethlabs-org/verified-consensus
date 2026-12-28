@@ -63,6 +63,15 @@ def Causal : Prop :=
   ∀ i w o t, rho.events[i]? = some (.deliver w o t) →
     ∃ j v t', j < i ∧ rho.SendsAt v j t' ∧ o ∈ rho.releasesAt j
 
+/-- **What a tick sends arrives within the time of the tick**, at everybody honest and awake. -/
+def TicksServed : Prop :=
+  ∀ i v t, rho.events[i]? = some (.tick v t) → ∀ o ∈ rho.releasesAt i, ∀ w, w ∉ rho.faultyAt t →
+    E.awake w t = true → rho.receives w o t
+
+theorem ticksServed_iff : rho.TicksServed ↔
+    ∀ i v t, rho.events[i]? = some (.tick v t) → ∀ o ∈ rho.releasesAt i, ∀ w, w ∉ rho.faultyAt t →
+      E.awake w t = true → rho.receives w o t := Iff.rfl
+
 def SignedBefore (i : Nat) (o : (protoOf F E).Object) : Prop :=
   ∀ u, rho.signerOf o = some u →
     ∃ j t, j < i ∧ rho.SendsAt u j t ∧ o ∈ rho.releasesAt j

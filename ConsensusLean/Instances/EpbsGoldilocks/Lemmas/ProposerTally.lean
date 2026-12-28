@@ -513,40 +513,19 @@ private theorem tick_item_proposal (ρ : Run (epbsFamily ep) E) {i : Nat} {v : V
       fun ho' => noItem_duties ρ v b.1 hb (tail_no_propose t) ho' it hm
   · exact (noItem_gossip ρ v c.1 t ho' it hm).elim
 
-set_option backward.isDefEq.respectTransparency false in
-/-- A released proposal carries the mempool encoded by the clock of its own tick. -/
-theorem released_item_input {r : (epbsSystem ep V).Run} {i : Nat} {v : V} {s : Nat}
-    (hpos : 0 < s) (htick : r.2.events[i]? = some (.tick v (4 * r.1.ΔAC * s)))
-    {o : Wire.Object (Fintype.card V)} (ho : o ∈ r.2.releasesAt i)
-    {it : Wire.Item (Fintype.card V)} (hm : o.msg = .item it) :
-    it.input = Blocks.encodeTxs (mempool r.2.inbox v (4 * r.1.ΔAC * s)) := by
-  classical
-  let t : Time := 4 * r.1.ΔAC * s
+/-- **The propose duty reads the mempool of its own tick**: the clock sets the input, and the tick
+duty before it keeps it. -/
+theorem propose_read_input (r : (epbsSystem ep V).Run) (i : Nat) (v : V) (t : Time) :
+    (r.2.dutyStep v ⟨(protoOf (epbsFamily ep) r.1).clock (r.2.stateBefore i v).st t
+      (mempool r.2.inbox v t), (r.2.stateBefore i v).seen⟩ (.tick t)).1.st.node.ac.input =
+        Blocks.encodeTxs (mempool r.2.inbox v t) := by
   let ρ := r.2
-  let nd := ρ.stateBefore i v
-  let tx := mempool ρ.inbox v t
-  let pre : Model.Node (Proto ep r.1) := ⟨(Proto ep r.1).clock nd.st t tx, nd.seen⟩
-  let mid := (ρ.dutyStep v pre (.tick t)).1
-  have hmid : mid.st.node.ac.input = Blocks.encodeTxs tx := by
-    have h := QuietFrom.duties ρ v (nd := pre) (L := pre.st) ⟨rfl, .refl _⟩ (ds := [.tick t])
-      fun d hd => by cases List.mem_singleton.mp hd; exact nofun
-    rw [ρ.runDuties_cons v pre (.tick t) [], ρ.runDuties_nil] at h
-    exact h.2.1
-  have hproposal : o ∈ (ρ.dutyStep v mid (.propose s)).2 := tick_item_proposal ρ hpos htick ho hm
-  rw (config := {transparency := .default}) [ρ.dutyStep_msgs] at hproposal
-  split at hproposal
-  · have hc := releaseAll_subset (P := Proto ep r.1) ρ.hash (ρ.ownKey v) _ _ o hproposal
-    obtain ⟨msg, args, hmem, _, _, hobj⟩ := (ρ.mem_signedMsgs (d := .propose s)).mp hc
-    have hmsg : msg = .item it := (congrArg Model.Obj.msg hobj).symm.trans hm
-    subst msg
-    change (.item it, args) ∈ (Family.act mid.st (.propose s)).2 at hmem
-    simp only [Family.act] at hmem
-    split at hmem
-    · cases hmem
-    · simp only [List.mem_singleton, Prod.mk.injEq, Model.Msg.item.injEq] at hmem
-      obtain ⟨rfl, _⟩ := hmem
-      exact hmid
-  · cases hproposal
+  let pre : Model.Node (Proto ep r.1) := ⟨(Proto ep r.1).clock (ρ.stateBefore i v).st t
+    (mempool ρ.inbox v t), (ρ.stateBefore i v).seen⟩
+  have h := QuietFrom.duties ρ v (nd := pre) (L := pre.st) ⟨rfl, .refl _⟩ (ds := [.tick t])
+    fun d hd => by cases List.mem_singleton.mp hd; exact nofun
+  rw [ρ.runDuties_cons v pre (.tick t) [], ρ.runDuties_nil] at h
+  exact h.2.1
 
 set_option backward.isDefEq.respectTransparency false in
 /-- A tick at the proposal time of slot `s > 0` that releases an item ran its duties: the node

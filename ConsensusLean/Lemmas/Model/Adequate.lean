@@ -62,7 +62,7 @@ theorem sysOf_covers {Prog : Type} (Y : Progress (sysOf O F V) Prog)
   cases hY
   obtain ⟨key, sel⟩ := e
   obtain ⟨hash, hinj⟩ := Countable.exists_injective_nat (protoOf F p.env).Item
-  obtain ⟨events, hvalid, heager, hcau⟩ :=
+  obtain ⟨events, hvalid, heager, hcau, -⟩ :=
     canonical_run_eager O F V p.env p.faultyAt p.faultyAt_mono p.horizon hp
       key sel he p.submit hash g
   refine ⟨⟨p.env, Run.mk p.faultyAt p.faultyAt_mono p.horizon

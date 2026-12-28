@@ -53,20 +53,21 @@ theorem recurrence_of_ready (p : EnvPoint V)
   obtain rfl := Finset.mem_singleton.mp hl
   exact ⟨⟨honest _, fun u _ _ => awake u⟩, honest _⟩
 
-/-- Choose the same C1 committee at every time and a permanently ready proposer. -/
-theorem witness_selection (E : Env V) (C : Finset (Fin (Fintype.card V)))
-    (hC : C.card = min ep.headSeats (Fintype.card V)) (k : Fin (Fintype.card V)) :
+/-- Choose the same two committees at every time and a permanently ready proposer. -/
+theorem witness_selection (E : Env V) (C T : Finset (Fin (Fintype.card V)))
+    (hC : C.card = min ep.headSeats (Fintype.card V))
+    (hT : T.card = min ep.ptcSeats (Fintype.card V)) (k : Fin (Fintype.card V)) :
     ∃ sel : Role → Finset (Fin (Fintype.card V)),
       (protoOf (epbsFamily ep) E).SelAdmits sel ∧
-      (∀ s, sel (.proposer s) = {k}) ∧ ∀ (key : Fin (Fintype.card V) ≃ V) t,
+      (∀ s, sel (.proposer s) = {k}) ∧ (∀ s, sel (.c1 s) = C) ∧ (∀ s, sel (.ptc s) = T) ∧
+      ∀ (key : Fin (Fintype.card V) ≃ V) t,
         (epbsProgress ep V).selected E (key, sel) t = C.map key.toEmbedding := by
-  obtain ⟨T, hT⟩ := SelSpec.admits_exists (.sized ep.ptcSeats : SelSpec (Fintype.card V))
   let sel : Role → Finset (Fin (Fintype.card V))
     | .c1 _ => C
     | .ptc _ => T
     | .proposer _ => {k}
     | _ => Finset.univ
-  refine ⟨sel, ?_, fun _ => rfl, ?_⟩
+  refine ⟨sel, ?_, fun _ => rfl, fun _ => rfl, fun _ => rfl, ?_⟩
   · intro r
     change (selection ep _ r).Admits (sel r)
     cases r
@@ -185,7 +186,9 @@ private theorem select_for_ready (p : EnvPoint V) (G : Finset V) {w : V}
   have hmap : D.map key.toEmbedding = C := by
     ext v
     simp [D]
-  obtain ⟨sel, hs, hprop, hsel⟩ := witness_selection (ep := ep) p.env D hD (key.symm w)
+  obtain ⟨T, hT⟩ := SelSpec.admits_exists (.sized ep.ptcSeats : SelSpec (Fintype.card V))
+  obtain ⟨sel, hs, hprop, -, -, hsel⟩ :=
+    witness_selection (ep := ep) p.env D T hD hT (key.symm w)
   obtain ⟨hh, ha⟩ := hready w hw
   have hhk : ∀ t, p.HonestAt (key (key.symm w)) t := by simpa only [Equiv.apply_symm_apply] using hh
   have hak : ∀ t, p.env.awake (key (key.symm w)) t = true := by

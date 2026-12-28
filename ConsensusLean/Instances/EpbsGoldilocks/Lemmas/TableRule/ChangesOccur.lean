@@ -16,8 +16,8 @@ two healthy rows in `HealthyRows`. The final theorem has to supply these rows as
 them; their proof does not use the examples, so nothing is circular.
 
 The runs are the two of Goldilocks (`changesOccur_of`): a deposit, and a mass exit after which all
-who exited turn faulty. They need nothing of their own here, because a validator set changes only
-by the transactions of beacon blocks, and the proposer writes its mempool into those. -/
+who exited turn faulty. Until the requests are applied everybody is honest and awake and nothing is
+late, so every slot is good and payloads carry the requests (`epbs_healthyRows`). -/
 
 namespace Consensus.EpbsGoldilocks
 open Model Goldilocks.TableRule
@@ -31,18 +31,19 @@ private theorem lead_selection (ep : EpbsParams) {V : Type} [Fintype V] (E : Env
       ∀ t, ((protoOf (epbsFamily ep) E).participationRole t).elim Finset.univ sel = C := by
   classical
   obtain ⟨C, hC⟩ := SelSpec.admits_exists (.sized ep.headSeats : SelSpec (Fintype.card V))
+  obtain ⟨T, hT⟩ := SelSpec.admits_exists (.sized ep.ptcSeats : SelSpec (Fintype.card V))
   refine ⟨C, fun q => ?_⟩
-  obtain ⟨sel, h, hp, hs⟩ := Correct.witness_selection (ep := ep) E C hC q
+  obtain ⟨sel, h, hp, -, -, hs⟩ := Correct.witness_selection (ep := ep) E C T hC hT q
   exact ⟨sel, h, hp, fun t => Finset.map_injective (Fintype.equivFin V).symm.toEmbedding
     (hs (Fintype.equivFin V).symm t)⟩
 
 /-- What the examples use of ePBS (`ExampleFacts`). -/
 theorem epbs_exampleFacts {M : Mechanism} (hM : M.HandsOver) {ep : EpbsParams}
     (hS : ep.quorum = M.quorum) {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
-    (haw : ∀ v t, E.awake v t = true) (hΔ : 1 < E.ΔAC) (hn : 1 ≤ (pubOf E).n)
+    {ℓ : ℕ+ → Nat} (haw : ∀ v t, E.awake v t = true) (hΔ : 1 < E.ΔAC) (hn : 1 ≤ (pubOf E).n)
     (rows : ∀ rho : Model.Run (epbsFamily ep) E, rho.ExecutionValid → ¬ rho.HashCollision → ∀ i,
-      HealthyRows (epbsLeaders ep) (epbsAdvert ep) M (epbsHost ep (pubOf E) hn) rho i 0) :
-    ExampleFacts (epbsLeaders ep) (epbsAdvert ep) M (epbsHost ep (pubOf E) hn) := by
+      HealthyRows (epbsLeaders ep) (epbsAdvert ep) M (epbsHost ep (pubOf E) hn) ℓ rho i 0) :
+    ExampleFacts (epbsLeaders ep) (epbsAdvert ep) M (epbsHost ep (pubOf E) hn) ℓ := by
   have ho : (epbsAdvert ep).params.OptimalFaultTolerance := ⟨rfl, rfl, rfl⟩
   refine ⟨fun rho hv hc => ?_, rows, fun m hm => ?_,
     fun rho hv hcau hrel v i c h ha => epbs_submitted rho hn hv hcau hrel h ha⟩
@@ -57,11 +58,11 @@ validators have turned faulty after they exited. -/
 theorem epbs_changesOccur {M : Mechanism} {r : Nat} (hM : M.HandsOver) (one : 1 ≤ r)
     (settles : M.Settles r) (ep : EpbsParams) (hS : ep.quorum = M.quorum)
     (V : Type) [Fintype V] [DecidableEq V] (hn : 1 ≤ Fintype.card V)
-    (hr : (epbsAdvert ep).params.Room (Fintype.card V))
+    (hr : (epbsAdvert ep).params.Room (Fintype.card V)) {ℓ : ℕ+ → Nat}
     (rows : ∀ (E : Env V) (rho : Model.Run (epbsFamily ep) E),
       rho.ExecutionValid → ¬ rho.HashCollision → ∀ i,
         HealthyRows (epbsLeaders ep) (epbsAdvert ep) M
-          (epbsHost ep (pubOf E) hn) rho i 0) :
+          (epbsHost ep (pubOf E) hn) ℓ rho i 0) :
     Split.ChangesOccur (epbsLeaders ep) (epbsAdvert ep) M
       (settleBy r (epbsAdvert ep))
       (epbsHost ep) V hn := by

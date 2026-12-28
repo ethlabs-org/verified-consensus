@@ -8,7 +8,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Outcome.Ancestry
 
 A proposer ready at its slot start and honest one delay later has its proposal in every ready read
 six delays on (`heldProposalCoverage`, for the start at genesis). The only input left is
-`SleepyReadInputs`, which `Main` already assembles for `sleepyLive_of`. -/
+`SleepyReadInputs`, which `Main` already assembles. -/
 
 public section
 

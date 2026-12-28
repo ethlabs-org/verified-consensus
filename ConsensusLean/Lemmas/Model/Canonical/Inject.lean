@@ -460,7 +460,7 @@ theorem injectEvents_source
 
 /-- A release whose batch is due at `t` and whose event lies in the front of `t` (strictly
 before `t`, or a tick of `t`) is received by every awake honest node at `t`. -/
-private theorem injectEvents_receives
+theorem injectEvents_receives
     (hcred : ∀ t v o, o ∈ inj t v → ∀ d, Obj.Contains o d → ∀ k r, d.auth = .signed k r →
       k ∈ rho.sel r)
     (h0 : 0 ≤ rho.horizon) {j : Nat}

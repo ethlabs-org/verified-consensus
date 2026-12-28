@@ -39,7 +39,8 @@ theorem B1_proposer : B1.proposer = k0 := rfl
 
 theorem B1_payloadId : payloadId B1 = obs1 := by
   have hit := itemOK_it1
-  change (⟨B1.slot, B1.root, it1.header.bid.digest⟩ : PayloadId) = ⟨1, B1.root, it1.input⟩
+  change (⟨B1.slot, B1.root, it1.header.bid.digest⟩ : PayloadId) =
+    ⟨1, B1.root, it1.header.bid.digest⟩
   rw [B1_slot, hit.bid]
 
 theorem honest1 (v : V1) (t : Time) : R1.2.point.HonestAt v t := by
@@ -86,8 +87,7 @@ theorem run1_deadline_premises :
   refine ⟨⟨(fin1_eq _).trans (fin1_eq _).symm, B1_slot.symm, rfl, ?_⟩, avail1_B1 4 le_rfl,
     run1_envelopeReceipts.2.1, fun τ hτ => (run1_envelopeReceipts.2.2 _ τ hτ).2,
     by decide, honest1 0 5, fun _ _ _ => rfl⟩
-  change B1.input = it1.header.bid.digest
-  rw [itemOK_it1.bid]; rfl
+  rfl
 
 /-- The outer premises of G4(b) (`ProposalReads`) hold for `B1` at event `4`, and its builder
 releases the binding envelope on time. The inner premises read at `t + 2Δ = 6` and later, past

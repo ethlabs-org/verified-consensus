@@ -9,6 +9,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.Realizable
 import ConsensusLean.Lemmas.Model.Protection
 import ConsensusLean.Lemmas.Model.Causal
 import ConsensusLean.Lemmas.Tactic.Linarith
+import Mathlib.Data.Fintype.Fin
 
 public section
 
@@ -28,7 +29,7 @@ theorem leadersSend : LeadersSend (epbsLeaders ep) (epbsAdvert ep) V := by
     change (n : Int) * (4 * E.ΔAC) = 4 * E.ΔAC * (n : Int)
     ring
   change rho.sel (Role.proposer n) = {k} at hk
-  obtain ⟨i, B, ⟨he, o, ho, it, hm, ha, -⟩, hp, hs, -⟩ :=
+  obtain ⟨i, B, ⟨he, o, ho, it, hm, ha, -⟩, hp, hs⟩ :=
     ready_proposer_proposes (r := ⟨E, rho⟩) hv hn (k := k) (by
       change k ∈ rho.sel (Role.proposer n)
       rw [hk]; exact Finset.mem_singleton_self k) (by rw [← ht]; exact ⟨h0, hh, hr⟩)
@@ -68,15 +69,43 @@ theorem readsLeaders : ReadsLeaders (epbsLeaders ep) V := by
   rw [← sendsAt_time rho hse', ← sendsAt_time rho hse]
   exact evTime_mono rho hv (Nat.lt_succ_iff.1 hj')
 
+/-- The seats that a good slot needs: those of the HEAD committees and of the payload
+committees. -/
+abbrev _root_.Consensus.EpbsGoldilocks.committeeSeats (ep : EpbsParams) (pub : Public)
+    (r : (epbsFamily ep pub).Role) : Prop := (∃ s, r = Role.c1 s) ∨ ∃ s, r = Role.ptc s
+
+/-- The first `m` keys. -/
+private def firstKeys (n m : Nat) : Finset (Fin n) := Finset.univ.filter (·.val < m)
+
+private theorem card_firstKeys (n m : Nat) : (firstKeys n m).card = min m n :=
+  (Fin.card_filter_val_lt).trans (min_comm n m)
+
+/-- The last two keys fit every beginning of the list of keys. -/
+private theorem fits_firstKeys {n : Nat} (hn : 2 ≤ n) (m : Nat) :
+    Fits (⟨n - 2, by omega⟩ : Fin n) ⟨n - 1, by omega⟩ (firstKeys n m) := by
+  unfold Fits
+  rw [card_firstKeys]
+  simp only [firstKeys, Finset.mem_filter, Finset.mem_univ, true_and]
+  omega
+
 omit [DecidableEq V] in
-/-- One validator can propose in every slot, under one committee. -/
-theorem canLead (E : Env V) : CanLead (epbsLeaders ep) (pubOf E) := by
+/-- One validator can propose in every slot, under one HEAD committee and one payload committee. -/
+theorem canLead (hn : 2 ≤ Fintype.card V) (E : Env V) :
+    CanLead (epbsLeaders ep) (committeeSeats ep) (pubOf E) := by
   classical
-  obtain ⟨C, hC⟩ := SelSpec.admits_exists (.sized ep.headSeats : SelSpec (Fintype.card V))
-  refine ⟨C, fun q => ?_⟩
-  obtain ⟨sel, h, hp, hs⟩ := Correct.witness_selection (ep := ep) E C hC q
-  exact ⟨sel, h, hp, fun t => Finset.map_injective (Fintype.equivFin V).symm.toEmbedding
-    (hs (Fintype.equivFin V).symm t)⟩
+  refine ⟨firstKeys _ ep.headSeats, ⟨Fintype.card V - 2, by change _ < Fintype.card V; omega⟩,
+    ⟨Fintype.card V - 1, by change _ < Fintype.card V; omega⟩, fun h => ?_,
+    fits_firstKeys hn _, fun q => ?_⟩
+  · have := congrArg Fin.val h
+    dsimp only at this
+    omega
+  obtain ⟨sel, h, hp, hc, ht, hs⟩ := Correct.witness_selection (ep := ep) E
+    (firstKeys _ ep.headSeats) (firstKeys _ ep.ptcSeats) (card_firstKeys _ _) (card_firstKeys _ _) q
+  refine ⟨sel, h, hp, fun t => Finset.map_injective (Fintype.equivFin V).symm.toEmbedding
+    (hs (Fintype.equivFin V).symm t), fun r hr => ?_⟩
+  rcases hr with ⟨s, rfl⟩ | ⟨s, rfl⟩
+  · exact (hc s).symm ▸ fits_firstKeys hn _
+  · exact (ht s).symm ▸ fits_firstKeys hn _
 
 /-- The advertised parameters are admissible, at any timeout. -/
 theorem admissible : (epbsAdvert ep).params.Admissible := by

@@ -3,7 +3,6 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SignedMsgs
 import ConsensusLean.Lemmas.Model.Candidates
 public import ConsensusLeanTest.EpbsGoldilocks.RunKit.Solo.Event4
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.OwnCarriedRun
-import ConsensusLean.Lemmas.Model.Candidates
 
 @[expose] public section
 
@@ -105,7 +104,8 @@ theorem recordOwn_o4 {R : S.Req} {L : S.Loc} (h : S.Inv S.it1 false 4 R L) (hit 
       (∀ P, S.oEnv P ∉ (Family.recordOwn L S.o4 (digests (P := S.P) S.run.hash S.o4)).seen) ∧
       ∃ P : Envelope S.pub1.n, (Model.Msg.data (.ac (.envelope P)), []) ∈
           (Family.recordOwn L S.o4 (digests (P := S.P) S.run.hash S.o4)).outbox ∧
-        P.slot = 1 ∧ P.root = S.B1.root ∧ P.payload = S.B1.input ∧ P.signer = S.k0 := by
+        P.slot = 1 ∧ P.root = S.B1.root ∧ P.payload = S.B1.acPayload.bid.digest ∧
+          P.signer = S.k0 := by
   let ds := digests (P := S.P) S.run.hash S.o4
   let K := Family.noteProposals L [S.o4] ds
   have e : Family.recordOwn L S.o4 ds =
@@ -160,7 +160,8 @@ theorem propose_step {nd : Model.Node S.P} (h : S.Inv S.it1 false 4 (S.Rs R nd.s
       ∃ P : Envelope S.pub1.n,
         (Model.Msg.data (.ac (.envelope P)), []) ∈
           (S.run.dutyStep S.me nd (.propose 1)).1.st.outbox ∧
-        P.slot = 1 ∧ P.root = S.B1.root ∧ P.payload = S.B1.input ∧ P.signer = S.k0 := by
+        P.slot = 1 ∧ P.root = S.B1.root ∧ P.payload = S.B1.acPayload.bid.digest ∧
+          P.signer = S.k0 := by
   have hsel : S.run.ownKey S.me ∈ S.run.sel ((protoOf (epbsFamily ep1) S.env).role (.propose 1)) :=
     S.sel_me _ (by rintro s hs ⟨⟩; exact hs rfl)
   rw (config := {transparency := .default}) [Run.dutyStep_msgs]
@@ -197,7 +198,8 @@ noncomputable def Ro (R : S.Req) (u : Time) : S.Req :=
 
 /-- Releasing candidates among which is the envelope binding `B1`: the node records its sample. -/
 theorem releaseAll_env {R : S.Req} {P : Envelope S.pub1.n}
-    (hP : P.slot = 1 ∧ P.root = S.B1.root ∧ P.payload = S.B1.input ∧ P.signer = S.k0) :
+    (hP : P.slot = 1 ∧ P.root = S.B1.root ∧ P.payload = S.B1.acPayload.bid.digest ∧
+      P.signer = S.k0) :
     ∀ (cands : List S.P.Object) (nd : Model.Node S.P), (∀ c ∈ cands, S.ObjGood S.it1 true c) →
       (∀ c ∈ cands, releasable nd.seen c = true) → S.Inv S.it1 true 4 (S.Rs R nd.seen) nd.st →
       (show S.P.Object from S.oEnv P) ∈ cands →
@@ -243,7 +245,7 @@ theorem releaseAll_env {R : S.Req} {P : Envelope S.pub1.n}
 theorem receive_step {R : S.Req} {nd : Model.Node S.P} (h : S.Inv S.it1 true 4 (S.Rs R nd.seen)
     nd.st)
     {P : Envelope S.pub1.n} (hmem : (Model.Msg.data (.ac (.envelope P)), []) ∈ nd.st.outbox)
-    (hP : P.slot = 1 ∧ P.root = S.B1.root ∧ P.payload = S.B1.input ∧ P.signer = S.k0)
+    (hP : P.slot = 1 ∧ P.root = S.B1.root ∧ P.payload = S.B1.acPayload.bid.digest ∧ P.signer = S.k0)
     (hns : S.oEnv P ∉ nd.st.seen) :
     ∃ u ≤ (4 : Time),
       S.Inv S.it1 true 4 (S.Rs (S.Ro R u) (S.run.dutyStep S.me nd (.receive 4)).1.seen)
@@ -347,7 +349,7 @@ noncomputable def R4 (u : Time) : S.Req := S.Ro (S.Rb S.R0) u
 /-- The tick of time `4`: the node proposes `o4`, releases the envelope binding `B1` and records
 its sample of `B1`'s payload by time `4`. -/
 theorem inv_event4 (S : SoloRun) : ∃ u ≤ (4 : Time), ∃ P : Envelope S.pub1.n,
-    (P.slot = 1 ∧ P.root = S.B1.root ∧ P.payload = S.B1.input ∧ P.signer = S.k0) ∧
+    (P.slot = 1 ∧ P.root = S.B1.root ∧ P.payload = S.B1.acPayload.bid.digest ∧ P.signer = S.k0) ∧
     S.Inv S.it1 true 4 (S.Rs (S.R4 u) (S.run.stateBefore 5 S.me).seen)
       (S.run.stateBefore 5 S.me).st ∧
     (show S.P.Object from S.o4) ∈ S.run.releasesAt 4 ∧

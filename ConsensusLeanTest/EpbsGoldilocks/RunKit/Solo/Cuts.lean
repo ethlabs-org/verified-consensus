@@ -29,7 +29,7 @@ theorem Inv.tick_late {R : S.Req} {nd : Model.Node S.P} {T : Time}
 /-- The facts the witness uses: the proposal, the envelope and the sample at time `4`, and the
 invariant after the ticks of time `4` and `5`. -/
 theorem run_facts (S : SoloRun) : ∃ u ≤ (4 : Time), ∃ P : Envelope S.pub1.n,
-    (P.slot = 1 ∧ P.root = S.B1.root ∧ P.payload = S.B1.input ∧ P.signer = S.k0) ∧
+    (P.slot = 1 ∧ P.root = S.B1.root ∧ P.payload = S.B1.acPayload.bid.digest ∧ P.signer = S.k0) ∧
     S.Inv S.it1 true 4 (S.Rs (S.R4 u) (S.run.stateBefore 5 S.me).seen)
       (S.run.stateBefore 5 S.me).st ∧
     S.Inv S.it1 true 5 (S.Rs (S.R4 u) (S.run.stateBefore 6 S.me).seen)

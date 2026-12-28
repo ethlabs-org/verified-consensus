@@ -313,11 +313,11 @@ def hdr (pp : Option Nat) (s : Nat) (b : Fin pub2.n) : Header pub2.n :=
   ⟨pp, ⟨s, b, 0, 0⟩, ⟨∅, ∅⟩, []⟩
 
 /-- `k0`'s slot-1 item on genesis, its slot-2 item `x` on it, and `k1`'s slot-3 item on it. -/
-noncomputable def itP : Wire.Item pub2.n := ⟨none, 1, 0, [], hdr none 1 k0⟩
-noncomputable def itX : Wire.Item pub2.n := ⟨some (hash2 itP), 2, 0, [], hdr none 2 k0⟩
+noncomputable def itP : Wire.Item pub2.n := ⟨none, 1, [], hdr none 1 k0⟩
+noncomputable def itX : Wire.Item pub2.n := ⟨some (hash2 itP), 2, [], hdr none 2 k0⟩
 /-- The attestation of `k0` that `k1`'s item includes. -/
 def aY : FG.Att pub2.n := ⟨k0, 2, 0, false, none⟩
-noncomputable def itY : Wire.Item pub2.n := ⟨some (hash2 itP), 3, 0, [aY], hdr none 3 k1⟩
+noncomputable def itY : Wire.Item pub2.n := ⟨some (hash2 itP), 3, [aY], hdr none 3 k1⟩
 
 noncomputable def oP : Wire.Object pub2.n := .mk (.signed k0 (.proposer 1)) (.item itP) []
 noncomputable def oX : Wire.Object pub2.n := .mk (.signed k0 (.proposer 2)) (.item itX) []
@@ -555,7 +555,7 @@ end Restart
 section Sample
 
 /-- `k1`'s slot-2 item on `P`, binding `P` FULL. -/
-noncomputable def itC : Wire.Item pub2.n := ⟨some (hash2 itP), 2, 0, [], hdr (some 0) 2 k1⟩
+noncomputable def itC : Wire.Item pub2.n := ⟨some (hash2 itP), 2, [], hdr (some 0) 2 k1⟩
 /-- `P`'s envelope, signed by its builder `k0`. -/
 noncomputable def eP : Envelope pub2.n := ⟨k0, 1, (blk itP).root, 0⟩
 noncomputable def oE : Wire.Object pub2.n :=
@@ -975,7 +975,7 @@ def vF : HeadVote pub2.n := ⟨k1, 3, ⟨0, .pending⟩⟩
 noncomputable def oF : Wire.Object pub2.n := Wire.acObj k1 (.head vF)
 /-- `k0`'s slot-2 item `x` on `P`, whose payment evidence names `f`, so that it carries `f`. -/
 noncomputable def itXF : Wire.Item pub2.n :=
-  ⟨some (hash2 itP), 2, 0, [], {hdr none 2 k0 with paymentEvidence := [⟨1, {vF}⟩]}⟩
+  ⟨some (hash2 itP), 2, [], {hdr none 2 k0 with paymentEvidence := [⟨1, {vF}⟩]}⟩
 noncomputable def oXF : Wire.Object pub2.n := .mk (.signed k0 (.proposer 2)) (.item itXF) [oF]
 
 theorem carried_oXF : oXF.carried = Wire.carried k0 itXF none := by

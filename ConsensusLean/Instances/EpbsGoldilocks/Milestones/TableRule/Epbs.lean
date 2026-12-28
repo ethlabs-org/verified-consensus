@@ -1,7 +1,7 @@
 module
-public import ConsensusLean.Instances.EpbsGoldilocks.Statements.Correct
-public import ConsensusLean.Instances.EpbsGoldilocks.TableHost
+public import ConsensusLean.Instances.EpbsGoldilocks.DynastyCorrect
 public import ConsensusLean.Instances.Goldilocks.TableRule.View
+public import ConsensusLean.Instances.Goldilocks.Milestones.TableRule.Statement
 
 @[expose] public section
 
@@ -28,12 +28,28 @@ def EpbsWith (M : Mechanism) (r : Nat) : Prop :=
     let W := views M N
     let D := fun i => (r + 1) * K.params.latency .final i
     (∀ pub hn, (N pub hn).CountsWith M) ∧ K.params.OptimalFaultTolerance ∧
-      Dynamic.AlwaysCorrect W (epbsTxs (withPolicy M ep)) (1 / 3) ∧ Dynamic.SleepyCorrect L K W ∧
+      Dynamic.AlwaysCorrect W (epbsTxs (withPolicy M ep)) (1 / 3) ∧
+      EpbsSleepyCorrect (withPolicy M ep) (Dynamic.regimes K W) ∧
       (∀ (V : Type) [Fintype V] [DecidableEq V], K.params.Room (Fintype.card V) →
-        Occurs L K (Dynamic.regimes K W) V) ∧
-      (3 * ep.fgSlots ≤ ep.timeout → Dynamic.HealthyCorrect L K W D ∧
+        Occurs L K (Dynamic.regimes K W) V ∧
+          GoodSlotsOccur (withPolicy M ep) (Dynamic.regimes K W) V) ∧
+      (3 * ep.fgSlots ≤ ep.timeout →
+        EpbsHealthyCorrect (withPolicy M ep) (Dynamic.regimes K W) ∧
+        (∀ (V : Type) [Fintype V] [DecidableEq V] (E : Env V)
+          (rho : Model.Run (epbsFamily (withPolicy M ep)) E), rho.StructuralValid →
+          EpbsRequestsRun W D rho ∨ rho.Forgery ∨ rho.HashCollision) ∧
         ∀ (V : Type) [Fintype V] [DecidableEq V], K.params.Room (Fintype.card V) →
           Dynamic.ChangesOccur L K W D V)
+
+/-- **Two facts about blocks**, for a set that changes by `M`: no block takes a change of the set
+back, and on every run a final read contains every transaction of the finalized blocks' inputs,
+which are the payloads that they build on. -/
+def EpbsBlockFacts (M : Mechanism) : Prop :=
+  M.Forward ∧ ∀ (ep : EpbsParams) (V : Type) [Fintype V] [DecidableEq V] (hn : 1 ≤ Fintype.card V)
+    (E : Env V) (rho : Model.Run (epbsFamily ep) E) (g : epbsSchema.Id),
+    epbsSchema.output .final = some g → ∀ v i,
+      ∀ x ∈ txs (finalChain (nodeAt (epbsHost ep (Model.pubOf E) hn) rho v i)),
+        x ∈ rho.readIdx g v i
 
 end Consensus.EpbsGoldilocks
 end

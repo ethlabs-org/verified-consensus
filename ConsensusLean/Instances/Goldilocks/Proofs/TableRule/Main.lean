@@ -30,16 +30,31 @@ open Model AsChainShape Obligations
 
 variable {M : Mechanism} {r : Nat}
 
+/-- Requests are finalized by the final deadline (`Requested`), on every valid run. -/
+private theorem goldilocks_requestedRow (hM : M.HandsOver) {S : Setup} (hS : S.quorum = M.quorum)
+    (A : HealthyAssumptions S) {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
+    (hn : 1 ≤ (pubOf E).n) (rho : Model.Run (goldilocksFamily S) E) (hv : rho.ExecutionValid)
+    (hc : ¬ rho.HashCollision) (i : (healthyAdvert A).Idx) (gst : Time)
+    (service : HealthyService (healthyAdvert A) rho gst)
+    (bound : FaultsBelow (healthyAdvert A) M (goldilocksHost S (pubOf E) hn) rho)
+    (led : LedOn (goldilocksLeaders S) (healthyAdvert A) rho .final i
+      (readyFrom (healthyAdvert A) rho gst) rho.horizon) :
+    Requested (healthyAdvert A) (goldilocksHost S (pubOf E) hn) rho i gst :=
+  (goldilocks_requested S hS hM E hn le_rfl rho hv rfl
+    (goldilocks_healthyLive S hS hM A rho hv _ _ rfl i gst ⟨service, fun _ => bound⟩
+      led)).resolve_right hc
+
 /-- The two healthy rows that the examples use (`HealthyRows`), on every valid run. -/
 theorem goldilocks_healthyRows (hM : M.HandsOver) {S : Setup} (hS : S.quorum = M.quorum)
     (A : HealthyAssumptions S) {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
     (hn : 1 ≤ (pubOf E).n) (rho : Model.Run (goldilocksFamily S) E) (hv : rho.ExecutionValid)
     (hc : ¬ rho.HashCollision) (i : (healthyAdvert A).Idx) (gst : Time) :
-    HealthyRows (goldilocksLeaders S) (healthyAdvert A) M (goldilocksHost S (pubOf E) hn) rho i
-      gst where
-  requested service bound led := (goldilocks_requested S hS hM E hn le_rfl rho hv rfl
-    (goldilocks_healthyLive S hS hM A rho hv _ _ rfl i gst ⟨service, fun _ => bound⟩
-      led)).resolve_right hc
+    HealthyRows (goldilocksLeaders S) (healthyAdvert A) M (goldilocksHost S (pubOf E) hn)
+      ((healthyAdvert A).params.latency .final) rho i gst where
+  requested service bound led _ _ _ awake x t t' hx hd hle hh calm v :=
+    requested_iff.1 (goldilocks_requestedRow hM hS A hn rho hv hc i gst service bound led) x t t' hx
+      hd hle hh v ⟨by change v ∉ rho.faultyAt t'; rw [calm]; exact Finset.notMem_empty _,
+        fun _ _ _ => awake _ _⟩
   fresh service bound led :=
     have h : 1 ≤ (healthyAdvert A).params.latency .final i := Nat.le_add_left 1 _
     ⟨_, _, by omega, by omega, goldilocks_freshFinal hS hM A rho hn hv hc service bound led⟩
@@ -83,7 +98,7 @@ theorem goldilocks_split (hM : M.HandsOver) (one : 1 ≤ r) (settles : M.Settles
       healedSafe := fun cap g hcap hg i gst h led =>
         (goldilocks_healedSafe S hS hM A rho hv cap g hcap hg i gst h led).resolve_right hc }, {
       requested := fun i gst service bound led => requested_iff.1
-        ((goldilocks_healthyRows hM hS A hn rho hv hc i gst).requested service bound led)
+        (goldilocks_requestedRow hM hS A hn rho hv hc i gst service bound led)
       effective := fun i gst service bound led _ _ _ _ hu hj hr ht =>
         goldilocks_effective hS hM A rho hn hv hc service bound led one settles hu hj hr ht }⟩⟩
 

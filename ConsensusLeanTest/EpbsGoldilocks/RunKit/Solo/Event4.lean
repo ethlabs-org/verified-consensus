@@ -23,11 +23,11 @@ noncomputable abbrev B1 : S.Blk := S.blk S.it1
 
 variable (S) in
 /-- The envelope binding `B1`. -/
-noncomputable def P4 : Envelope S.pub1.n := ⟨S.k0, 1, S.B1.root, S.B1.input⟩
+noncomputable def P4 : Envelope S.pub1.n := ⟨S.k0, 1, S.B1.root, S.B1.acPayload.bid.digest⟩
 
 variable (S) in
 /-- The own sample of `B1`'s payload. -/
-noncomputable def obs1 : SampleObs := ⟨1, S.B1.root, S.B1.input⟩
+noncomputable def obs1 : SampleObs := ⟨1, S.B1.root, S.B1.acPayload.bid.digest⟩
 
 theorem released_ite {c : Prop} [Decidable c] (U : S.Loc) (r : List (Wire.Object S.pub1.n))
     (x : List (Nat × PaymentEvidence S.pub1.n))
@@ -158,7 +158,8 @@ theorem release_env {R : S.Req} {L : S.Loc} (h : S.Inv S.it1 true 4 R L)
     (hb : (S.B1, (4 : Time)) ∈ L.node.ac.blocks) (hrel : L.released = []) :
     ∃ P : Envelope S.pub1.n,
       (Model.Msg.data (.ac (.envelope P)), []) ∈ (Family.release L).outbox ∧
-      P.slot = 1 ∧ P.root = S.B1.root ∧ P.payload = S.B1.input ∧ P.signer = S.k0 := by
+      P.slot = 1 ∧ P.root = S.B1.root ∧ P.payload = S.B1.acPayload.bid.digest ∧
+        P.signer = S.k0 := by
   classical
   have ht : L.time = 4 := h.now
   have hs : (Family.params L).slot L.time = 1 := by rw [ht]; exact (rfl : S.sp1.slot 4 = 1)
@@ -503,7 +504,7 @@ end Held
 /-- Recording its own envelope, the node samples `B1`'s payload by time `4`. -/
 theorem recordOwn_env {R : S.Req} {L : S.Loc} (h : S.Inv S.it1 true 4 R L)
     {P : Envelope S.pub1.n}
-    (hP : P.slot = 1 ∧ P.root = S.B1.root ∧ P.payload = S.B1.input ∧ P.signer = S.k0)
+    (hP : P.slot = 1 ∧ P.root = S.B1.root ∧ P.payload = S.B1.acPayload.bid.digest ∧ P.signer = S.k0)
     (ho : S.ObjGood S.it1 true (S.oEnv P))
     (hoS : ∀ x ∈ (S.oEnv P).parts, x ∈ R.objs)
     (hsh : S.oEnv P ∈ L.seen → ∃ τ, (P, τ) ∈ L.node.ac.envelopes) :
@@ -525,7 +526,7 @@ theorem recordOwn_env {R : S.Req} {L : S.Loc} (h : S.Inv S.it1 true 4 R L)
   have hP4 : P = S.P4 := by
     obtain ⟨s, sl, r, d⟩ := P
     obtain ⟨e1, e2, e3, e4⟩ := hP
-    change sl = 1 at e1; change r = S.B1.root at e2; change d = S.B1.input at e3
+    change sl = 1 at e1; change r = S.B1.root at e2; change d = S.B1.acPayload.bid.digest at e3
     subst e1 e2 e3 e4
     rfl
   have hτ' : (S.P4, (4 : Time)) ∈ (Family.retry (Family.release (Family.ingest L (S.oEnv P)

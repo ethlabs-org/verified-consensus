@@ -163,7 +163,8 @@ protocols `24k + 20·timeout + 36X` delays, plus `68 + 5G` in Goldilocks and `76
 
 From the heal point on, ready readers of available and stable are safe, whatever happened before. This says nothing about
 earlier reads: a block confirmed before the heal point may still be rolled back, unless it is final or `persists` protects
-it. If the leaders keep recurring, `healthyLive` adds liveness from the same point.
+it. If the leaders keep recurring, `healthyLive` adds liveness from the same point. In ePBS that also needs good slots
+to recur ([below](#good-slots-what-epbs-assumes-about-builders)); `healedSafe` does not.
 
 An outage is only one way to get there: after it, the network is synchronous from `g = b₁`, and the healthy guarantees
 apply if their other assumptions hold. **Only `persists` is specific to outages.** It protects what a ready node read as
@@ -204,9 +205,9 @@ heads.
 **The committee is an assumption, and the protocol names it.** Every regime bounds the faults in every nonempty committee
 it covers, and none asks for more than one member. A one-member committee selected after the GST is therefore a trusted
 party, which the fractions `θ`, `β` and `βK` do not show. The Goldilocks statements hold for every committee size, and the
-ePBS ones for every `headSeats > 0`. So read the size next to the fractions. Other committees, such as the one that votes
-on ePBS payloads, carry no assumption at all. That the watched committee is the one whose votes count is for the reader
-of the protocol to check.
+ePBS ones for every `headSeats > 0`. So read the size next to the fractions. No regime bounds the faults in another
+committee, such as the one that votes on ePBS payloads; for liveness, good slots do (below). That the
+watched committee is the one whose votes count is for the reader of the protocol to check.
 
 A duty returns each message with the role to sign it in (`act`). The engine signs it only if the key holds both the duty's
 role and that one. Goldilocks uses this to sign a late vote in the role of the vote's own slot.
@@ -230,8 +231,8 @@ is 4 delays.
 | outage look-back `η` | `8k + 6` | the same | stronger assumption |
 | outage `recovery` | 9 | 9 | weaker guarantee |
 | `heal`, all ledgers | `24k + 20δ_t + 36X + 68 + 5G` | `24k + 20·timeout + 36X + 76` | weaker guarantee |
-| `latency`, available and stable | `4X + 6` | the same | weaker guarantee |
-| `latency`, final | `4(X + 3·finalSlots) + 1` | `4(X + 3·fgSlots) + 1` | weaker guarantee |
+| `latency`, available and stable | `4X + 6` | `4N + 12`, if every `N` slots have a good one | weaker guarantee |
+| `latency`, final | `4(X + 3·finalSlots) + 1` | `4(N + X + 3·fgSlots) + 3`, likewise | weaker guarantee |
 | leaders, available and stable | one proposer | the same | |
 | leaders, final | four, `finalSlots` apart | four, `fgSlots` apart | |
 | timeout | `δ_t ≥ 2·finalSlots` and `δ_t ≥ 6`, for the healthy guarantees | `timeout ≥ 3·fgSlots`, for the healthy guarantees | |
@@ -247,6 +248,34 @@ number, and [`decisions.md`](decisions.md#contract-numbers) gives the reasons.
 `Params.OptimalFaultTolerance`, a part of both headlines, pins `θ`, `β` and `βK`. The definition itself admits other
 fractions. The guarantees do not hide a bad number: a long healing time is still correct, so read the numbers too.
 
+### Good slots: what ePBS assumes about builders
+
+In ePBS transactions, and requests to join or leave, are only in payloads, which builders publish. So the liveness
+clauses assume one thing more than the regimes: **good slots recur** (`GoodSlotsOn`), one in every window of `N` slots.
+In a good slot (`GoodSlot`)
+
+- the proposer is honest and ready;
+- the builder is good: its payload has every transaction submitted more than three delays before the slot that the chain
+  lacks. The builder may be faulty, somebody else, or the proposer itself;
+- the payload is out in time: some node, honest at that moment, held it by one delay into the slot;
+- of the payload committee seats that can vote, more than half are honest and ready.
+
+All four have to come together in one slot. This is enough for liveness, not necessary.
+
+**The assumption carries a lot: one faulty validator can be enough to stop all good slots.** An honest proposer takes the
+first bid from outside that it holds for its slot. Bids cost nothing and may come early, so that validator can win every
+slot and withhold every payload. The assumption is thus about the builders that get chosen. That a good builder exists
+somewhere is not enough. The protocol has no rule for proposers against this.
+
+An outside builder that follows the protocol can also be late. Unless it is eager, it waits for HEAD votes from three
+fifths of the slot's whole HEAD committee before it publishes. With many asleep, or votes withheld or slow, it does not
+publish in time, and the slot is not good.
+
+The safety clauses stand next to the liveness clauses without this assumption
+(`EpbsSleepyCorrect`, `EpbsHealthyCorrect`). With a changing validator set, a request counts from the first block that
+builds on its payload, so nobody is promised to leave while good slots do not recur; once finalized, a request takes effect
+whatever the builders do (`EpbsRequestsRun`).
+
 ## A changing validator set
 
 `Spec/Dynamic/Correct.lean` states the same three groups with two changes.
@@ -259,7 +288,8 @@ fractions. The guarantees do not hide a bad number: a long healing time is still
 - **Requests take effect.** Deposits and exits are transactions of a fixed format. On a healthy run with enough honest
   leaders, every request that an honest awake node receives is finalized by a deadline, and every finalized request is
   applied by another: in both protocols, four final latencies and a catch-up later, counted from its
-  finalization or from the heal point if that is later.
+  finalization or from the heal point if that is later. In ePBS this final latency is `4(X + 3·fgSlots) + 1`, without the
+  wait for a good slot.
 
 Everything about the available chain still counts validators, and those that left as well. Every possible validator starts
 with one unit of stake, so a deposit is a top-up or a return after an exit. Requests are not authenticated: a forged exit

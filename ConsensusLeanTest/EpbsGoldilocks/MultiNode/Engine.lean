@@ -70,9 +70,9 @@ noncomputable def itemOf (L : Loc) (s : Nat) : Wire.Item pub2.n :=
   | some (d, hd) =>
     let evidence := AC.proposalEvidence sp2 (eraseState L.node.ac)
       (eraseFrame (Node.frame L.node)) L.time
-    ⟨Wire.parentRef ep2.genesisRoot d.head.root, s, L.node.ac.input,
+    ⟨Wire.parentRef ep2.genesisRoot d.head.root, s,
       L.node.fg.proposalAttestations d.head, {hd with paymentEvidence := evidence}⟩
-  | none => ⟨none, 1, 0, [], ⟨none, ⟨1, k0, 0, 0⟩, ⟨∅, ∅⟩, []⟩⟩
+  | none => ⟨none, 1, [], ⟨none, ⟨1, k0, 0, 0⟩, ⟨∅, ∅⟩, []⟩⟩
 
 /-- Without a restart the node has joined, so it proposes. -/
 theorem propRes_some {L : Loc} (h : L.node.ac.restartTime = ⊥) :
@@ -93,7 +93,7 @@ theorem itemOf_some {L : Loc} {s : Nat} {d} {hd : Header pub2.n}
     (h : (propRes L).2 = some (d, hd)) : itemOf L s =
       let evidence := AC.proposalEvidence sp2 (eraseState L.node.ac)
         (eraseFrame (Node.frame L.node)) L.time
-      ⟨Wire.parentRef ep2.genesisRoot d.head.root, s, L.node.ac.input,
+      ⟨Wire.parentRef ep2.genesisRoot d.head.root, s,
         L.node.fg.proposalAttestations d.head, {hd with paymentEvidence := evidence}⟩ := by
   unfold itemOf; rw [h]
 

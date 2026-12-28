@@ -35,18 +35,6 @@ theorem ReadyRead.honestEndCut {r : (epbsSystem ep V).Run} {v : V} {t : Time}
   exact Nat.findGreatest_spec (P := fun i => r.2.cutTime i ≤ t)
     (Nat.zero_le r.2.events.length) h.1
 
-theorem tx_mem_readAt_of_onChain {r : (epbsSystem ep V).Run} {out : Output} {v : V} {t : Time}
-    {B : Beacon (Fintype.card V)} {status : Status} {x : Tx}
-    (hB : 0 < B.slot) (hchain : OnChain ep r out v t B status) (hx : x ∈ Blocks.decodeTxs B.input) :
-    x ∈ ((epbsSystem ep V).trace r).readAt out v t := by
-  classical
-  change x ∈ Family.out (localAt ep r v t) out
-  rw [Family.out, List.mem_eraseDups]
-  apply List.mem_flatMap.mpr
-  refine ⟨(B, status), hchain, ?_⟩
-  simp only [Nat.ne_of_gt hB, ite_false]
-  exact List.mem_append_left _ hx
-
 end Consensus.EpbsGoldilocks
 
 end

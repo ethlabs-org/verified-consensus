@@ -85,7 +85,7 @@ noncomputable abbrev start : Family.Local ep1 pub1 :=
   {L with
     time := 11
     node := {L.node with fg := stM}}
-noncomputable abbrev item : Item sp1.n := ⟨some 0, 2, 0, [], fullGrand.acPayload⟩
+noncomputable abbrev item : Item sp1.n := ⟨some 0, 2, [], fullGrand.acPayload⟩
 noncomputable abbrev env : Object sp1.n :=
   .mk (.signed midEnv.signer .builder) (.data (.ac (.envelope midEnv))) []
 noncomputable abbrev child (cs : List (Object sp1.n)) : Object sp1.n :=
@@ -435,7 +435,7 @@ theorem badEnv_shape_without_binding :
 noncomputable abbrev genHeader : Header sp1.n :=
   {G1.acPayload with
     parentPayload := some G1.acPayload.bid.digest, bid := {G1.acPayload.bid with slot := 1}}
-noncomputable abbrev genItem : Item sp1.n := ⟨none, 1, 0, [], genHeader⟩
+noncomputable abbrev genItem : Item sp1.n := ⟨none, 1, [], genHeader⟩
 noncomputable abbrev genEnvObj : Object sp1.n :=
   Wire.acObj genesisEnv.signer (.envelope genesisEnv)
 noncomputable abbrev genChild : Object sp1.n :=

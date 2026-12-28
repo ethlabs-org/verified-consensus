@@ -619,8 +619,7 @@ theorem Inv.release {ph : Bool} {L : S.Loc} (h : S.Inv it ph T R L) :
             exact hB2.1.2.symm
           · dsimp only
             split_ifs with hc
-            · change it.input = it.header.bid.digest
-              rw [hit.bid]
+            · rfl
             · exact absurd h.key.symm hc
     · rcases List.mem_append.1 hc with hc | hc
       · exact h.syncO c hc o ho

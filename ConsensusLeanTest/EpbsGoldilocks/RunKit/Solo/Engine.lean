@@ -55,16 +55,16 @@ noncomputable def itemOf (L : S.Loc) (s : Nat) : Wire.Item S.pub1.n :=
   | some (d, hd) =>
     let evidence := AC.proposalEvidence S.sp1 (eraseState L.node.ac)
       (eraseFrame (Node.frame L.node)) L.time
-    ⟨Wire.parentRef ep1.genesisRoot d.head.root, s, L.node.ac.input,
+    ⟨Wire.parentRef ep1.genesisRoot d.head.root, s,
       L.node.fg.proposalAttestations d.head, {hd with paymentEvidence := evidence}⟩
-  | none => ⟨none, 1, 0, [], ⟨none, ⟨1, S.k0, 0, 0⟩, ⟨∅, ∅⟩, []⟩⟩
+  | none => ⟨none, 1, [], ⟨none, ⟨1, S.k0, 0, 0⟩, ⟨∅, ∅⟩, []⟩⟩
 
 /-- The item of a proposal result. -/
 theorem itemOf_some {L : S.Loc} {s : Nat} {d} {hd : Header S.pub1.n}
     (h : (S.propRes L).2 = some (d, hd)) : S.itemOf L s =
       let evidence := AC.proposalEvidence S.sp1 (eraseState L.node.ac)
         (eraseFrame (Node.frame L.node)) L.time
-      ⟨Wire.parentRef ep1.genesisRoot d.head.root, s, L.node.ac.input,
+      ⟨Wire.parentRef ep1.genesisRoot d.head.root, s,
         L.node.fg.proposalAttestations d.head, {hd with paymentEvidence := evidence}⟩ := by
   unfold itemOf; rw [h]
 
