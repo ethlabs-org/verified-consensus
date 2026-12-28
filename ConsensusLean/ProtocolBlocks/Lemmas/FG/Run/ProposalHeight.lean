@@ -100,14 +100,14 @@ theorem proposal_crosses {W : NodeBlock P ACP} (hW : W ∈ st.tree)
       (a.timeout = false →
         a.val ∈ (B.atts.foldl ChainState.processAtt { st.σ W.root with s := B.slot }).target) ∧
       ∀ pr, a.fin = some pr → pr ∈ (st.σ W.root).pending →
-        a.val ∈ (B.atts.foldl ChainState.processAtt { st.σ W.root with s := B.slot }).fin pr.1 := by
+        a.val ∈ (B.atts.foldl ChainState.processAtt { st.σ W.root with s := B.slot }).fin := by
     intro a ha hah haT
     by_cases hon : st.OnChain W a
     · obtain ⟨Z, -, hZW, haZ⟩ := hon
       obtain ⟨-, hc⟩ := hrowsW Z hZW a haZ
       rcases hc with hlt | ⟨-, -, ht, hf⟩
       · omega
-      · exact ⟨fun h' => bt (ht h'), fun pr hpr hm => bf _ (hf pr hpr hm)⟩
+      · exact ⟨fun h' => bt (ht h'), fun pr hpr hm => bf (hf pr hpr hm)⟩
     · have haB : a ∈ B.atts := by
         refine hB a ?_
         unfold Store.proposalAttestations
@@ -130,9 +130,9 @@ theorem proposal_crosses {W : NodeBlock P ACP} (hW : W ∈ st.tree)
     exact (hcount a (hpool Z hZ a haZ) (hah.trans hXj) (haT.trans hXJ)).1 hto
   -- the finality quorum of the predecessor
   have hfq : (st.σ W.root).previousHeightJustified →
-      ((st.σ W.root).hj, (st.σ W.root).J) ∈ (st.σ W.root).pending →
-      P.fg.quorum.On (st.σ W.root).chain ((B.atts.foldl ChainState.processAtt
-        { st.σ W.root with s := B.slot }).fin (st.σ W.root).hj) := by
+      (st.σ W.root).hF < (st.σ W.root).hj →
+      P.fg.quorum.On (st.σ W.root).chain (B.atts.foldl ChainState.processAtt
+        { st.σ W.root with s := B.slot }).fin := by
     intro hb hpend
     obtain ⟨hb0, hb1⟩ := hb
     have hXh := hj_lt_h hr hX
@@ -180,12 +180,13 @@ theorem proposal_crosses {W : NodeBlock P ACP} (hW : W ∈ st.tree)
         exact ⟨A, hA, .head ⟨hA, hC, hCA⟩ hCY, h⟩
     subst hAd
     obtain rfl := Option.some.inj ((held_certified hr hA).1.symm.trans hσA)
-    have hAlt := (chain_invariants P.fg _ _ hσA).2.2.2.2.2.2.2.1 _ hAp
+    have hAe : (st.σ Y.root).hF = (st.σ A.root).hj :=
+      congrArg Prod.fst (ChainState.mem_pending.1 hAp).2
     have hAle := Goldilocks.Healing.h_le_of_store_anc hr hAYp
     have hAj := hj_lt_h hr hA
-    have hAT := Goldilocks.Healing.Th_eq_of_anc hr hAYp (by dsimp only at hAlt; omega)
+    have hAT := Goldilocks.Healing.Th_eq_of_anc hr hAYp (by omega)
     refine P.fg.quorum.on_mono (fun v hv => ?_)
-      (sameEntryAs_iff.1 hsame A hA (by dsimp only at hAlt; omega) (by rw [← hAT, hYpT, hWT]) _ hQf)
+      (sameEntryAs_iff.1 hsame A hA (by omega) (by rw [← hAT, hYpT, hWT]) _ hQf)
     obtain ⟨a, ha, rfl, hfa⟩ := hvf v hv
     rw [hYhF, hYF, hYpj, hYpJ, ← hWj, ← hWJ] at hfa
     obtain ⟨Z, hZ, hZY, haZ⟩ := held_chainAtts hr hY
@@ -203,7 +204,8 @@ theorem proposal_crosses {W : NodeBlock P ACP} (hW : W ∈ st.tree)
     have hlt : (st.σ W.root).hj < a.h := hwf ((st.σ W.root).hj, (st.σ W.root).J) (by simp [hfa])
     rcases hc with hc | ⟨hah, haT⟩
     · omega
-    · exact (hcount a (hpool Z hZ a haZ) (by omega) (haT.trans hYpT)).2 _ hfa hpend
+    · exact (hcount a (hpool Z hZ a haZ) (by omega) (haT.trans hYpT)).2 _ hfa
+        (ChainState.mem_pending.2 ⟨hpend, rfl⟩)
   obtain ⟨h1, -, -⟩ := FGParams.justify_of_target_chain P.fg hcW hσ htq hfq
   have hc' : P.fg.chainState ((st.σ W.root).chain ++ [B]) = some σ' := by
     have e := FGParams.chainState_append P.fg (st.σ W.root).chain B

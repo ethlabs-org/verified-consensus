@@ -87,9 +87,9 @@ theorem signAt_wellFormed_from (hrun : LocalRun proposer dg H sg tr ini) (hy : y
     {att : FG.Att P.n} (hs : tr.SignAt y k att) : att.WellFormed := by
   obtain ⟨src, hc⟩ := hs
   have hcl := (hrun.cutLaw y hy k _ hc).1
-  obtain ⟨h1, h2, h3⟩ := Goldilocks.Store.entry_input (Compose.fg_reachable hrun hy k)
+  obtain ⟨h1, h2⟩ := Goldilocks.Store.entry_input (Compose.fg_reachable hrun hy k)
     ((tr.state y k).fg.σ src.root).Th
-  exact Compose.createAtt_wellFormed h1 h2 h3 hcl
+  exact Compose.createAtt_wellFormed h1 h2 hcl
 
 end Consensus.Goldilocks.Healing
 

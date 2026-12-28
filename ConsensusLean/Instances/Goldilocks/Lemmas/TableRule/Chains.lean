@@ -342,18 +342,18 @@ with the entry `x`. -/
 theorem finalizes_run {c : List (FGBlock gp.n)} {B : FGBlock gp.n} {j x : Nat}
     {S : Finset (Fin gp.n)} (h : (counting M gp).FinalizesBy c B j x S) :
     ∃ p, M.run gp c = some p ∧ p.1.hF < j ∧ j < p.1.h ∧ (M.quorum gp).On c S ∧
-      (j, x) ∈ p.1.pending ∧ S = ((counting M gp).counting p.1 B).fin j ∧
+      (j, x) ∈ p.1.pending ∧ S = ((counting M gp).counting p.1 B).fin ∧
       ∃ e q, e <+: c ∧ M.run gp e = some q ∧ q.1.h = j ∧ q.1.Th = x := by
   obtain ⟨σ, σ', hσ, -, hQ, hp, hS, -, -⟩ := h
   obtain ⟨p, hp', rfl⟩ := run_of_counted hσ
   have hi := chain_invariants (counting M gp) c _ hσ
-  have := hi.2.2.2.2.2.2.2.1 _ hp
+  have hp₀ := hp
+  obtain ⟨hlt, he⟩ := ChainState.mem_pending.1 hp
+  obtain ⟨rfl, rfl⟩ := Prod.mk.inj he
   obtain ⟨d, D, S', hd, ⟨τ, τ', hτ, -, -, h1, h2, -⟩, -⟩ :=
-    ((counting M gp).certified hσ).pending _ hp
+    ((counting M gp).certified hσ).justified (by omega)
   obtain ⟨q, hq, rfl⟩ := run_of_counted hτ
-  have h3 := hi.2.2.1
-  exact ⟨p, hp', this.1, by dsimp only at this; omega, hQ, hp, hS, d, q,
-    (List.prefix_append _ _).trans hd, hq, h1, h2⟩
+  exact ⟨p, hp', hlt, hi.2.2.1, hQ, hp₀, hS, d, q, (List.prefix_append _ _).trans hd, hq, h1, h2⟩
 
 /-- Finality is below the height. -/
 theorem hF_lt {c : List (FGBlock gp.n)} {p : ChainState gp.n × M.State} (h : M.run gp c = some p) :

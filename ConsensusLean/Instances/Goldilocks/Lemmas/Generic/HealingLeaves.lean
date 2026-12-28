@@ -764,7 +764,7 @@ private theorem signed_fin_justified_at
       exact ⟨E, hE, by rw [hEr, hBr]⟩
   obtain ⟨W, hW, hWσ⟩ := hentry
   rw [hWσ, hfin] at hfp
-  exact ProtocolBlocks.finalityPair_justified hr hW hfp.symm
+  exact ProtocolBlocks.finalityPair_justified hW hfp.symm
 
 /-- Finalized-cache ancestry when the certificates agree. -/
 private theorem F_anc_of_hj_lt_at

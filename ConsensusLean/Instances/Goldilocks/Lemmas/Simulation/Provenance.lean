@@ -752,8 +752,8 @@ private theorem run_wellFormed {P : Params} {v : Fin P.n} :
     · exact run_wellFormed rest Λ hrest a ha
     · rename_i a' Λ' hc
       rcases List.mem_cons.mp ha with rfl | ha
-      · obtain ⟨h1, h2, h3⟩ := hi σe List.mem_cons_self
-        exact Compose.createAtt_wellFormed h1 h2 h3 hc
+      · obtain ⟨h1, h2⟩ := hi σe List.mem_cons_self
+        exact Compose.createAtt_wellFormed h1 h2 hc
       · exact run_wellFormed rest Λ' hrest a ha
 
 /-- An attestation an engine poll signs is well-formed: it is an output of the node's client run

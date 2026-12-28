@@ -18,6 +18,7 @@ import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Invariant
 import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Frame
 import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Invariants
 import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Transition
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Progress
 
 /-! # The next slot's walk domain and finalized tip at the candidate
 
@@ -114,29 +115,6 @@ section FinalizedTip
 
 open Goldilocks
 
-/-- The height events finalize the old finalization or a pending root. -/
-private theorem heightEvents_F' (gp : FG.FGParams) (Q : Finset (Fin gp.n) → Prop) [DecidablePred Q]
-    (σ : FG.ChainState gp.n) :
-    let τ := FG.QuorumStep.heightEvents Q gp.δt σ
-    τ.F = σ.F ∨ ∃ p ∈ σ.pending, τ.F = p.2 := by
-  intro τ
-  obtain ⟨F, hF, σ₁, rfl, hc, hcase⟩ := FG.QuorumStep.heightEvents_cases Q gp.δt σ
-  have hFe : τ.F = F := by
-    rcases hcase with ⟨-, h⟩ | ⟨-, -, h⟩ | ⟨-, -, h⟩ <;> unfold τ <;> rw [h] <;> rfl
-  rcases hc with ⟨h1, -⟩ | ⟨hm, -⟩
-  · exact Or.inl (hFe.trans h1)
-  · exact Or.inr ⟨(hF, F), hm, hFe⟩
-
-/-- A state transition finalizes the parent's finalization or one of its pending roots. -/
-private theorem transition_F' {gp : FG.FGParams} {σ σ' : FG.ChainState gp.n}
-    {B : FG.FGBlock gp.n} (h : gp.stateTransition σ B = some σ') :
-    σ'.F = σ.F ∨ ∃ p ∈ σ.pending, σ'.F = p.2 := by
-  obtain ⟨-, he⟩ := gp.stateTransition_eq_some.1 h
-  obtain ⟨f, p, t, hf⟩ := FG.ChainState.foldl_processAtt_eq { σ with s := B.slot } B.atts
-  rw [hf] at he
-  subst he
-  exact heightEvents_F' gp _ _
-
 /-- The finalized tip of a reachable store is genesis, or below a held block's slot. -/
 private theorem store_F_genesis_or_lt' {P : Goldilocks.Params} {ACP : Type} {acp₀ : ACP}
     {st : Goldilocks.Store P ACP} (hr : st.Reachable acp₀) :
@@ -167,9 +145,8 @@ private theorem store_F_genesis_or_lt' {P : Goldilocks.Params} {ACP : Type} {acp
       · simp [List.getLast?_cons, h])
     have hmem : st.F.root ∈ P.fg.roots (c.map Block.fgView) := by
       rw [← hWF]
-      rcases transition_F' ht with h | ⟨q, hq, h⟩
-      · rw [h]; exact hroots.2.2.1
-      · rw [h]; exact hroots.2.2.2.2 q hq
+      rcases (P.fg.step_fin ht).1 with ⟨h, -⟩ | ⟨h, -⟩ <;> rw [h]
+      exacts [hroots.2.2.1, hroots.2.1]
     obtain ⟨Y, hY, hYr⟩ : ∃ Y ∈ P.genesisBlock acp₀ :: c, Y.root = st.F.root := by
       simpa [FG.FGParams.roots, Block.fgView, Params.fg, Params.genesisBlock, eq_comm] using hmem
     have hYt : Y ∈ st.tree := by

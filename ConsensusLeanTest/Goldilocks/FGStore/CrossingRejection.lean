@@ -78,7 +78,7 @@ theorem g₀_mem_stA : g₀ ∈ stA.tree := rfl
 def Bs : NodeBlock P₀ Unit := ⟨1, some 0, 1, w₀, 0, [a₀], ()⟩
 
 /-- The chain state of `Bs`: `a₀` is a target quorum (`q = 1`) for genesis, so `Bs` justifies
-genesis (`J = 0`, `h_j = 1`, pending `[(1, 0)]`) and enters height `2` with entry `Bs`. -/
+genesis (`J = 0`, `h_j = 1`, not finalized) and enters height `2` with entry `Bs`. -/
 def σBs : FG.ChainState P₀.n where
   L := 1
   s := 1
@@ -87,8 +87,7 @@ def σBs : FG.ChainState P₀.n where
   ThSlot := 1
   target := ∅
   prog := ∅
-  pending := [(1, 0)]
-  fin := Function.update (fun _ => ∅) 1 ∅
+  fin := ∅
   J := 0
   hj := 1
   F := 0

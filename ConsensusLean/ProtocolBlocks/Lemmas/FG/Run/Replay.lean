@@ -207,7 +207,7 @@ theorem accepted_replay_finalized_cached {P : Goldilocks.Params} {ACP : Type} {a
   have hXJ : post.Anc X J := Goldilocks.Store.anc_of_U hr hy
     (replay_finalized_below_justification hr hy hy hA hB hX hXr hB hJ hJr hfin) hJ
   refine (accepted_replay_finalized_cachedWith hp hX hXr hFX'
-    ((Goldilocks.Store.finalized_monotone P ACP _).1 B _ hab) hXB hfin hlimits.2.1
+    ((Goldilocks.Store.finalized_monotone P ACP _).1 B _ hab) hXB hfin hlimits.2
     ⟨J, hJ, hJr, hXJ⟩ ?_ ?_ ?_ ?_).mono sub
   · obtain ⟨_, hJpre, _, ⟨Y, hY, hYJ, hYh⟩, _⟩ :=
       Goldilocks.Store.cache_invariants P ACP acp₀ _ hpre

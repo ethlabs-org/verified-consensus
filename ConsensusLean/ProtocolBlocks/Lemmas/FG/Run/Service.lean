@@ -68,7 +68,7 @@ theorem window_justifies (hr : Consensus.Goldilocks.Growing.FGLocalRun acp₀ H 
       (tr.store p (i + 1)).Anc X Bs ∧
       ((tr.store p (i + 1)).σ X.root).h = ((tr.store p i).σ T.root).h + 1 ∧
       ((tr.store p (i + 1)).σ X.root).Th = X.root ∧
-      (((tr.store p i).σ T.root).h, T.root) ∈ ((tr.store p (i + 1)).σ X.root).pending ∧
+      ((tr.store p (i + 1)).σ X.root).hF < ((tr.store p i).σ T.root).h ∧
       (((tr.store p i).σ T.root).previousHeightJustified →
         ((tr.store p (i + 1)).σ X.root).F = ((tr.store p i).σ T.root).J ∧
         ((tr.store p (i + 1)).σ X.root).hF = ((tr.store p i).σ T.root).hj) := by

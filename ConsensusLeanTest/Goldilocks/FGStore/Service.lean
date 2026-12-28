@@ -75,8 +75,8 @@ theorem g₁_mem_stA : g₁ ∈ stA.tree := rfl
 def Bs : NodeBlock P₁ Unit := ⟨1, some 0, 1, w₀, 0, [a₀], ()⟩
 
 /-- The chain state of `Bs`: `a₀` is a target quorum (`q = 1`) for genesis at the height whose
-previous height is not justified `1`, so `Bs` justifies genesis (`J = 0`, `h_j = 1`, pending `[(1,
-0)]`) and enters height `2` with entry `Bs`. -/
+previous height is not justified `1`, so `Bs` justifies genesis (`J = 0`, `h_j = 1`, not finalized)
+and enters height `2` with entry `Bs`. -/
 def σBs : FG.ChainState P₁.n where
   L := 1
   s := 1
@@ -85,8 +85,7 @@ def σBs : FG.ChainState P₁.n where
   ThSlot := 1
   target := ∅
   prog := ∅
-  pending := [(1, 0)]
-  fin := Function.update (fun _ => ∅) 1 ∅
+  fin := ∅
   J := 0
   hj := 1
   F := 0
@@ -306,13 +305,13 @@ theorem trS_goodWindow : GoodWindow P₁ Unit {w₀} trS 1 g₁ 0 0 w₀ 2 Bs g�
 
 /-- (a) Sanity check of G1.7's reading on `trS`: the genesis entry does not have its previous height
 justified at cut `2`, and the first conclusion of `PreviousHeightNotJustifiedEntry` holds after cut
-`2` with `X = Bs`: `Bs` justifies the genesis entry at height `1`, appends `(1, genesis)` to the
-pending pairs, and enters the height whose previous height is justified `2` with entry `Bs`. -/
+`2` with `X = Bs`: `Bs` justifies the genesis entry at height `1`, does not finalize
+`(1, genesis)`, and enters the height whose previous height is justified `2` with entry `Bs`. -/
 theorem trS_previousHeightNotJustifiedEntry_first :
     ¬ ((trS.store w₀ 2).σ g₁.root).previousHeightJustified ∧
     ∃ X, JustifiesEntry P₁ Unit (trS.store w₀ (2 + 1)) g₁ ((trS.store w₀ 2).σ g₁.root).h X ∧
       (trS.store w₀ (2 + 1)).Anc X Bs ∧
-      (((trS.store w₀ 2).σ g₁.root).h, g₁.root) ∈ ((trS.store w₀ (2 + 1)).σ X.root).pending ∧
+      ((trS.store w₀ (2 + 1)).σ X.root).hF < ((trS.store w₀ 2).σ g₁.root).h ∧
       ((trS.store w₀ (2 + 1)).σ X.root).h = ((trS.store w₀ 2).σ g₁.root).h + 1 ∧
       ((trS.store w₀ (2 + 1)).σ X.root).Th = X.root ∧
       ((trS.store w₀ (2 + 1)).σ X.root).previousHeightJustified := by
@@ -322,7 +321,7 @@ theorem trS_previousHeightNotJustifiedEntry_first :
   rw [h2, h3]
   have hBs : Bs ∈ stBs.tree := rfl
   refine ⟨by decide, Bs, ⟨hBs, Relation.ReflTransGen.single ⟨rfl, hBs, rfl⟩, rfl, rfl, ?_⟩,
-    Relation.ReflTransGen.refl, List.mem_singleton_self _, rfl, rfl, by decide⟩
+    Relation.ReflTransGen.refl, by decide, rfl, rfl, by decide⟩
   intro Y hY _ _ hne
   have h1 : Y.root ≠ 1 := fun h1 => by
     change stBs.blocks Y.root = some Y at hY

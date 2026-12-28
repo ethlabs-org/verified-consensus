@@ -13,24 +13,9 @@ justifies or times out. -/
 
 The step facts that the chain-level proofs share: the chain fold one block at a time, the
 counting of a block's attestations (it changes only `fin`, `prog` and `target`), and the
-finality step (`bestFinal` picks the highest pending pair with a finality quorum; the prune
-keeps the pairs above the new `h_F`). -/
+finality step. -/
 
 namespace Consensus.Goldilocks.FG
-
-/-- In a list of pairs strictly increasing in height, a height names at most one pair. -/
-theorem eq_of_pairwise_fst_lt {l : List (Nat × Nat)} (hl : l.Pairwise (fun p r => p.1 < r.1))
-    {p r : Nat × Nat} (hp : p ∈ l) (hr : r ∈ l) (h : p.1 = r.1) : p = r := by
-  induction l with
-  | nil => simp at hp
-  | cons x l ih =>
-    rw [List.pairwise_cons] at hl
-    simp only [List.mem_cons] at hp hr
-    rcases hp with rfl | hp <;> rcases hr with rfl | hr
-    · rfl
-    · exact absurd h (hl.1 r hr).ne
-    · exact absurd h (hl.1 p hp).ne'
-    · exact ih hl.2 hp hr
 
 namespace QuorumRule
 
@@ -83,12 +68,19 @@ theorem foldl_processAtt_target_subset (σ : ChainState n) (atts : List (Att n))
       | exact Finset.insert_subset_insert _ h
       | exact h.trans (Finset.subset_insert _ _)
 
-private theorem processAtt_fields (σ : ChainState n) (a : Att n) :
+/-- The pending pair is the latest justification while it is not finalized. -/
+theorem mem_pending {σ : ChainState n} {p : Nat × Nat} :
+    p ∈ σ.pending ↔ σ.hF < σ.hj ∧ p = (σ.hj, σ.J) := by
+  unfold pending
+  split_ifs with h <;> simp [h, eq_comm]
+
+/-- Counting an attestation keeps the height, the entry and the pending pair. -/
+theorem processAtt_fields (σ : ChainState n) (a : Att n) :
     (σ.processAtt a).h = σ.h ∧ (σ.processAtt a).Th = σ.Th ∧
       (σ.processAtt a).pending = σ.pending := by
   obtain ⟨f, p, t, he⟩ := foldl_processAtt_eq σ [a]
   simp only [List.foldl_cons, List.foldl_nil] at he
-  simp [he]
+  simp [he, pending]
 
 /-- A progress bit after counting is old or set by a counted attestation on the entry. -/
 theorem mem_foldl_processAtt_prog {σ : ChainState n} {atts : List (Att n)} {v : Fin n}
@@ -110,23 +102,34 @@ theorem mem_foldl_processAtt_prog {σ : ChainState n} {atts : List (Att n)} {v :
     · rw [hh, hT] at hb'
       exact Or.inr ⟨b, List.mem_cons_of_mem _ hb, hb'⟩
 
+/-- Counting attestations keeps the finality bits. -/
+theorem fin_subset_foldl_processAtt (σ : ChainState n) (atts : List (Att n)) :
+    σ.fin ⊆ (atts.foldl processAtt σ).fin := by
+  induction atts generalizing σ with
+  | nil => exact subset_rfl
+  | cons a as ih =>
+    refine subset_trans ?_ (ih _)
+    unfold processAtt
+    dsimp only
+    repeat' split
+    all_goals simp
+
 /-- A finality bit after counting is old or set by a counted attestation whose finality pair
-is pending at that height. -/
+is pending. -/
 theorem mem_foldl_processAtt_fin {σ : ChainState n} {atts : List (Att n)} {v : Fin n}
-    {j : Nat} (h : v ∈ (atts.foldl processAtt σ).fin j) :
-    v ∈ σ.fin j ∨ ∃ a ∈ atts, a.val = v ∧ ∃ p ∈ σ.pending, a.fin = some p ∧ p.1 = j := by
+    (h : v ∈ (atts.foldl processAtt σ).fin) :
+    v ∈ σ.fin ∨ ∃ a ∈ atts, a.val = v ∧ ∃ p ∈ σ.pending, a.fin = some p := by
   induction atts generalizing σ with
   | nil => exact Or.inl h
   | cons a as ih =>
     obtain ⟨-, -, hp⟩ := σ.processAtt_fields a
     rcases ih h with h | ⟨b, hb, hb'⟩
-    · have : v ∈ σ.fin j ∨ (a.val = v ∧ ∃ p ∈ σ.pending, a.fin = some p ∧ p.1 = j) := by
+    · have : v ∈ σ.fin ∨ (a.val = v ∧ ∃ p ∈ σ.pending, a.fin = some p) := by
         clear ih hp
         unfold processAtt at h
         dsimp only at h
         repeat' split at h
-        all_goals simp_all [Function.update_apply]
-        all_goals split_ifs at h <;> aesop
+        all_goals aesop
       exact this.imp_right fun h => ⟨a, List.mem_cons_self, h⟩
     · rw [hp] at hb'
       exact Or.inr ⟨b, List.mem_cons_of_mem _ hb, hb'⟩
@@ -139,12 +142,10 @@ theorem mem_foldl_processAtt_target {σ : ChainState n} {atts : List (Att n)}
   induction atts generalizing σ with
   | nil => exact Or.inl h
   | cons a as ih =>
-    obtain ⟨f, p, t, he⟩ := ChainState.foldl_processAtt_eq σ [a]
-    have hh : (σ.processAtt a).h = σ.h := by simpa using congrArg ChainState.h he
-    have hT : (σ.processAtt a).Th = σ.Th := by simpa using congrArg ChainState.Th he
+    obtain ⟨hh, hT, -⟩ := σ.processAtt_fields a
     rcases ih h with h | ⟨b, hb, hb'⟩
     · have : v ∈ σ.target ∨ (a.val = v ∧ a.h = σ.h ∧ a.T = σ.Th ∧ a.timeout = false) := by
-        clear ih he hh hT
+        clear ih hh hT
         unfold processAtt at h
         dsimp only at h
         repeat' split at h
@@ -211,83 +212,6 @@ with this algorithm at the pre-step family's index. -/
 
 namespace QuorumStep
 
-/-- One step of the fold of `bestFinal`: a pair with a quorum replaces a lower one. -/
-private def pick (Q : Nat × Nat → Prop) [DecidablePred Q] (acc : Option (Nat × Nat))
-    (p : Nat × Nat) : Option (Nat × Nat) :=
-  if Q p then
-    match acc with
-    | none => some p
-    | some r => if r.1 < p.1 then some p else some r
-  else acc
-
-section pick
-
-variable {Q : Nat × Nat → Prop} [DecidablePred Q]
-
-private theorem pick_eq_some {acc : Option (Nat × Nat)} {p r : Nat × Nat}
-    (h : pick Q acc p = some r) : acc = some r ∨ (r = p ∧ Q p) := by
-  unfold pick at h
-  split_ifs at h with hq
-  · rcases acc with _ | r₀
-    · exact Or.inr ⟨(Option.some.inj h).symm, hq⟩
-    · dsimp only at h; split_ifs at h <;> cases h <;> simp [hq]
-  · exact Or.inl h
-
-private theorem pick_ge {acc : Option (Nat × Nat)} {p : Nat × Nat} :
-    (Q p → ∃ r, pick Q acc p = some r ∧ p.1 ≤ r.1) ∧
-      ∀ r₀, acc = some r₀ → ∃ r, pick Q acc p = some r ∧ r₀.1 ≤ r.1 := by
-  unfold pick
-  refine ⟨fun hq => ?_, fun r₀ h => ?_⟩ <;> subst_vars
-  · rcases acc with _ | r₀
-    · simp [hq]
-    · by_cases hlt : r₀.1 < p.1 <;> simp [hq, hlt]; omega
-  · by_cases hq : Q p
-    · by_cases hlt : r₀.1 < p.1 <;> simp [hq, hlt]; omega
-    · simp [hq]
-
-private theorem foldl_pick_eq_some {l : List (Nat × Nat)} {acc : Option (Nat × Nat)}
-    {r : Nat × Nat} (h : l.foldl (pick Q) acc = some r) :
-    (acc = some r ∨ (r ∈ l ∧ Q r)) ∧ (∀ p ∈ l, Q p → p.1 ≤ r.1) ∧
-      ∀ r₀, acc = some r₀ → r₀.1 ≤ r.1 := by
-  induction l generalizing acc with
-  | nil => simp_all
-  | cons p l ih =>
-    obtain ⟨h1, h2, h3⟩ := ih h
-    refine ⟨?_, ?_, fun r₀ h₀ => ?_⟩
-    · rcases h1 with h1 | h1
-      · rcases pick_eq_some h1 with h1 | ⟨rfl, hq⟩
-        · exact Or.inl h1
-        · exact Or.inr ⟨List.mem_cons_self, hq⟩
-      · exact Or.inr ⟨List.mem_cons_of_mem _ h1.1, h1.2⟩
-    · simp only [List.mem_cons, forall_eq_or_imp]
-      refine ⟨fun hq => ?_, h2⟩
-      obtain ⟨r', hr', hle⟩ := pick_ge.1 hq
-      exact hle.trans (h3 r' hr')
-    · obtain ⟨r', hr', hle⟩ := pick_ge (Q := Q) (p := p).2 r₀ h₀
-      exact hle.trans (h3 r' hr')
-
-private theorem foldl_pick_ne_none {l : List (Nat × Nat)} {r₀ : Nat × Nat} :
-    l.foldl (pick Q) (some r₀) ≠ none := by
-  induction l generalizing r₀ with
-  | nil => simp
-  | cons p l ih =>
-    obtain ⟨r, hr, -⟩ := pick_ge (Q := Q) (p := p).2 r₀ rfl
-    rw [List.foldl_cons, hr]
-    exact ih
-
-private theorem foldl_pick_eq_none {l : List (Nat × Nat)} {acc : Option (Nat × Nat)}
-    (h : l.foldl (pick Q) acc = none) : ∀ p ∈ l, ¬ Q p := by
-  induction l generalizing acc with
-  | nil => simp
-  | cons p l ih =>
-    simp only [List.mem_cons, forall_eq_or_imp]
-    refine ⟨fun hq => ?_, ih h⟩
-    obtain ⟨r, hr, -⟩ := pick_ge (Q := Q) (acc := acc).1 hq
-    rw [List.foldl_cons, hr] at h
-    exact foldl_pick_ne_none h
-
-end pick
-
 variable {n : Nat} (Q : Finset (Fin n) → Prop) [DecidablePred Q]
 
 omit [DecidablePred Q] in
@@ -298,80 +222,38 @@ omit [DecidablePred Q] in
 theorem timesOut_iff (δt : Nat) (σ : ChainState n) :
     timesOut Q δt σ ↔ Q σ.prog ∧ σ.ThSlot + δt ≤ σ.s := by rfl
 
-private theorem bestFinal_eq_foldl (σ : ChainState n) :
-    bestFinal Q σ = σ.pending.foldl (pick (fun p => Q (σ.fin p.1))) none := by rfl
+/-- The finality step keeps `(F, h_F)`, or a finality quorum moves it to the pending `(J, h_j)`. -/
+theorem finalize_eq (σ : ChainState n) :
+    ∃ F hF, finalize Q σ = { σ with F := F, hF := hF } ∧
+      ((F = σ.F ∧ hF = σ.hF) ∨ (F = σ.J ∧ hF = σ.hj ∧ σ.hF < σ.hj ∧ Q σ.fin)) := by
+  unfold finalize
+  split_ifs with h
+  · exact ⟨_, _, rfl, Or.inr ⟨rfl, rfl, h⟩⟩
+  · exact ⟨σ.F, σ.hF, rfl, Or.inl ⟨rfl, rfl⟩⟩
 
-/-- `bestFinal` picks a pending pair with a finality quorum, of the greatest height among
-them. -/
-theorem bestFinal_eq_some {σ : ChainState n} {r : Nat × Nat} (h : bestFinal Q σ = some r) :
-    r ∈ σ.pending ∧ Q (σ.fin r.1) ∧
-      ∀ p ∈ σ.pending, Q (σ.fin p.1) → p.1 ≤ r.1 := by
-  rw [bestFinal_eq_foldl Q] at h
-  obtain ⟨h1, h2, -⟩ := foldl_pick_eq_some h
-  simp only [reduceCtorEq, false_or] at h1
-  exact ⟨h1.1, h1.2, h2⟩
+/-- A finality quorum finalizes the pending justification. -/
+theorem finalize_of_quorum {σ : ChainState n} (hp : σ.hF < σ.hj) (hq : Q σ.fin) :
+    finalize Q σ = { σ with F := σ.J, hF := σ.hj } := ite_eq_left ⟨hp, hq⟩
 
-/-- `bestFinal` is none only when no pending pair has a finality quorum. -/
-theorem bestFinal_eq_none {σ : ChainState n} (h : bestFinal Q σ = none) :
-    ∀ p ∈ σ.pending, ¬ Q (σ.fin p.1) := by
-  rw [bestFinal_eq_foldl Q] at h
-  exact foldl_pick_eq_none h
-
-/-- The finality step moves `(F, h_F)` to a pending pair with a finality quorum or keeps it,
-and the prune keeps the pairs above the new `h_F`. -/
-theorem finalizePrune_eq (σ : ChainState n) :
-    ∃ F hF, finalizePrune Q σ =
-        { σ with F := F, hF := hF, pending := σ.pending.filter (fun p => hF < p.1) } ∧
-      ((F = σ.F ∧ hF = σ.hF) ∨ ((hF, F) ∈ σ.pending ∧ Q (σ.fin hF))) := by
-  rw [finalizePrune]
-  cases hb : bestFinal Q σ with
-  | none => exact ⟨σ.F, σ.hF, rfl, Or.inl ⟨rfl, rfl⟩⟩
-  | some r =>
-    obtain ⟨h1, h2, -⟩ := bestFinal_eq_some Q hb
-    exact ⟨r.2, r.1, rfl, Or.inr ⟨h1, h2⟩⟩
-
-/-- A finality quorum at the greatest pending height finalizes that height. -/
-private theorem finalizePrune_top (σ : ChainState n) (hp : (σ.hj, σ.J) ∈ σ.pending)
-    (hmax : ∀ p ∈ σ.pending, p.1 ≤ σ.hj) (hq : Q (σ.fin σ.hj)) :
-    (finalizePrune Q σ).hF = σ.hj := by
-  cases hbf : bestFinal Q σ with
-  | none => exact (bestFinal_eq_none Q hbf _ hp hq).elim
-  | some r =>
-    obtain ⟨hr, -, hm⟩ := bestFinal_eq_some Q hbf
-    have he : r.1 = σ.hj := le_antisymm (hmax r hr) (hm _ hp hq)
-    unfold finalizePrune
-    rw [hbf]
-    exact he
-
-/-- A target quorum and a finality quorum for the top pending predecessor justify. -/
-theorem justify_of_target_pending (δt : Nat) (σ : ChainState n)
-    (hp : (σ.hj, σ.J) ∈ σ.pending) (hmax : ∀ p ∈ σ.pending, p.1 ≤ σ.hj)
-    (hq : Q σ.target) (hf : Q (σ.fin σ.hj)) :
-    (heightEvents Q δt σ).hj = σ.h ∧ (heightEvents Q δt σ).J = σ.Th ∧
+/-- A target quorum and a finality quorum justify, and finalize the pending justification. -/
+theorem justify_of_target_fin (δt : Nat) (σ : ChainState n) (hp : σ.hF < σ.hj) (hq : Q σ.target)
+    (hf : Q σ.fin) : (heightEvents Q δt σ).hj = σ.h ∧ (heightEvents Q δt σ).J = σ.Th ∧
       (heightEvents Q δt σ).hF = σ.hj := by
-  have ht := finalizePrune_top Q σ hp hmax hf
-  obtain ⟨F, hF, he, -⟩ := finalizePrune_eq Q σ
-  rw [he] at ht
-  dsimp only at ht
-  rw [heightEvents, he]
-  dsimp only
-  split_ifs with hj
-  · simp [ChainState.advance, ht]
-  all_goals exact absurd ⟨hq, Or.inr ht⟩ hj
+  have hj : justifies Q { σ with F := σ.J, hF := σ.hj } := ⟨hq, Or.inr rfl⟩
+  unfold heightEvents
+  simp only [finalize_of_quorum Q hp hf, hj, ↓reduceIte]
+  exact ⟨rfl, rfl, rfl⟩
 
-/-- The height events: the finality step and the prune give `σ₁`, which then justifies
-(append the entry, keep the newest `K_W` pairs, advance), times out (advance) or stays. -/
+/-- The height events: the finality step gives `σ₁`, which then justifies (the votes to finalize
+start again, advance), times out (advance) or stays. -/
 theorem heightEvents_cases (δt : Nat) (σ : ChainState n) :
-    ∃ F hF σ₁, σ₁ = { σ with F := F, hF := hF, pending := σ.pending.filter (fun p => hF < p.1) } ∧
-      ((F = σ.F ∧ hF = σ.hF) ∨ ((hF, F) ∈ σ.pending ∧ Q (σ.fin hF))) ∧
+    ∃ F hF σ₁, σ₁ = { σ with F := F, hF := hF } ∧
+      ((F = σ.F ∧ hF = σ.hF) ∨ (F = σ.J ∧ hF = σ.hj ∧ σ.hF < σ.hj ∧ Q σ.fin)) ∧
       ((justifies Q σ₁ ∧ heightEvents Q δt σ = ChainState.advance
-          { σ₁ with J := σ₁.Th, hj := σ₁.h,
-                    pending := (σ₁.pending ++ [(σ₁.h, σ₁.Th)]).drop
-                      ((σ₁.pending ++ [(σ₁.h, σ₁.Th)]).length - 1),
-                    fin := Function.update σ₁.fin σ₁.h ∅ }) ∨
+          { σ₁ with J := σ₁.Th, hj := σ₁.h, fin := ∅ }) ∨
         (¬ justifies Q σ₁ ∧ timesOut Q δt σ₁ ∧ heightEvents Q δt σ = ChainState.advance σ₁) ∨
         (¬ justifies Q σ₁ ∧ ¬ timesOut Q δt σ₁ ∧ heightEvents Q δt σ = σ₁)) := by
-  obtain ⟨F, hF, he, hc⟩ := finalizePrune_eq Q σ
+  obtain ⟨F, hF, he, hc⟩ := finalize_eq Q σ
   refine ⟨F, hF, _, rfl, hc, ?_⟩
   rw [heightEvents]
   rw [he]
