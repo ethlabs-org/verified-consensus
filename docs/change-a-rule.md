@@ -80,8 +80,9 @@ that states what a rule does, update it there.
 
 ## 4. Repair the proofs from the bottom up
 
-Follow the order of the lemma folders, and build after each step (`lake build <module>`), because Lean reports errors
-only in modules whose imports still build:
+First decide which statements change, then let a tool pass the change on (below), and repair the rest from the bottom
+up. Build after each step (`lake build <module>`), because Lean reports errors only in modules whose imports still
+build. This is the order of the lemma folders:
 
 1. **The rule's own lemmas,** for the available chain in `Lemmas/AC/`: first those that say what one step does
    (`TryVote`, `HandlerFields`, `Contract/`), then those that say what a vote or a lock implies later (`VoteBranch`,
@@ -94,6 +95,42 @@ only in modules whose imports still build:
    `Continuation`. Expect about as many files here as in all the steps before, and expect few of them to name the
    rule.
 5. **ePBS,** in `ConsensusLean/Instances/EpbsGoldilocks/Lemmas/`, if step 2 said that it is affected.
+
+### Edits that only pass something on
+
+When a statement gets or loses a parameter or a premise, most of the edits only repeat that in the statements above it.
+`scripts/Refactor.lean` makes these edits, and lists the places where a person has to decide. **For most changes it has
+nothing to do:** in the 20 commits that edited the most declarations, about a quarter of those edits were of this kind,
+and most of them in a few commits. It does not help where the argument of a proof changes.
+
+| What changes | Operation |
+|---|---|
+| A structure or definition gets a parameter | `param <Decl[@binder]> <name> <type>` |
+| Theorems need one more premise | `premise <name> <Theorem:type>..`, with the name `[]` for an instance |
+| A theorem no longer needs a premise or parameter | `drop <Theorem@parameter>..` |
+| A structure or definition loses a parameter | `drop <Decl@parameter>..` |
+
+```sh
+LAKE_RESTORE_ARTIFACTS=true lake build    # it reads the built library, so run it before you edit
+lake env lean --run scripts/Refactor.lean param Consensus.Goldilocks.Healing.Growing.ACResetService@g arr Time --dry
+```
+
+For a new premise, name only the theorems whose own proofs need it; the tool finds the ones above. `--dry` only lists.
+Choose the values that the list asks for, run the command with them and without `--dry`, then edit what is left by
+hand. If the list shows that a parameter would enter most definitions of the model, put it into a record that they
+already take instead. The tool refuses a new name that a declaration uses already, and a place that it cannot find; then
+it writes nothing. Start from a clean checkout: if the tool is interrupted, some files can stay edited. **Its lists are
+best effort:** build, and read the diff.
+
+**Make two commits: the tool's, then yours.** The first contains exactly what the command wrote, and its message
+contains the command and says that this commit need not build. The second contains the edits by hand, and builds. To
+check that the first one is what the command wrote, run the command on its parent and compare:
+`git diff --exit-code <first commit>`. **This does not replace the review of its diff:** the tool lists the files that it
+edits, and a reviewer reads above all the edits of statements and of the trusted surface, which need their usual lines
+in the commit message. If main has moved and the first commit conflicts, do not merge it: take main, build, run the
+command again, and apply the second commit on top.
+
+### Statements that become false
 
 If an intermediate fact is no longer true, look for what is still true and enough for its users. Such facts are often
 also stated in `Milestones/Statements/`. A rule change may make such a statement false, and then you must restate it:
@@ -142,7 +179,8 @@ about 70 to 85 percent of the edited statements only passed on a parameter or a 
 
 **This does not make every change cheap.** Each count covers one parameter in one set of premises, not a whole past
 change. A new parameter for when a message or block must arrive would still pass through 358 declarations in 176 files,
-because they all take the service that contains it. And a lemma about the rule itself has to change with the rule.
+because they all take the service that contains it; the tool of step 4 makes most of these edits. And a lemma about the
+rule itself has to change with the rule.
 
 To find candidates, look for a parameter that a premise names and that neither the rest of the statement nor the proof
 mentions.
