@@ -4,7 +4,6 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.ReadDomai
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.ReadWildcardCover
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.SameSlotLock
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.ReadDomainProof
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.ReadClock
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Net
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Refined
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Outcome.CallReplay
@@ -30,9 +29,7 @@ slot's cutoff (`SameSlotRead`). A lock of slot `s` above the earlier read `x`, e
 than `s + 2`, survives every AC call of the reader up to the later cut
 (`LaterRead.call_keeps_lock`): `x` is in the call's walk domain above its floor, the lock target is
 held by the call's store (`entry_lock_held`), and the call's slot is at most `s + 1`
-(`clock_ge_of_event`). The fold over the calls is `floor_or_stored_lock_of_retention`, and the floor
-does not cover `x`. So the reader holds a covering lock at the later cut
-(`LaterRead.coveringLock_of_seed`). -/
+(`clock_ge_of_event`). `LaterRead.sameSlot_lock` folds this step over the call log. -/
 
 public section
 
@@ -114,34 +111,6 @@ theorem call_keeps_lock (h : LaterRead r s₀ y i k j₀ q s) {j p : Nat} (hjk :
     hFa hD hl hexp hal hbatch
   rw [hstep] at hw
   exact ⟨w, hw, hxw⟩
-
-/-- **The lock of a same-slot selection covers the earlier read at the later cut**, if that read is
-not a FULL record. -/
-theorem coveringLock_of_seed (h : LaterRead r s₀ y i k j₀ q s) (hs : SameSlotRead r y k j₀ s)
-    (hres : confirmedReadAtCut r y i ≠ (Reads.atCut r y i).node.ac.latestConfirmed ∨
-      (confirmedReadAtCut r y i).status ≠ .full)
-    {l : Lock} (hl : l ∈ (Reads.atCut r y (j₀ + 1)).node.ac.locks) (hls : l.slot = s)
-    (hle : s + 2 ≤ l.expiry) (hxl : RunExtends r (confirmedReadAtCut r y i) l.target) :
-    CoveringLock r y k (confirmedReadAtCut r y i) := by
-  have hv := h.run.clean.1
-  -- the reader's call slots are at most `s + 1`
-  have slot_le {j p : Nat} {e : LogEntry (Family.params (Reads.atCut r y j))} (hjk : j < k)
-      (he : (eventLog r y j)[p]? = some e) :
-      (Family.params (Reads.atCut r y j)).slot (evtTime r j) ≤ s + 1 := by
-    obtain ⟨ev, hev, hn⟩ := eventLog_node he
-    have hle := evtTime_of_getElem hev ▸ clock_ge_of_event hv hev hn hjk
-    exact (ProtocolBlocks.slot_mono (Family.params (Reads.atCut r y j)) (evtTime_nonneg hv j)
-      hle).trans (clock_slot_le hv h.later.1 hs.clock_lt)
-  rcases floor_or_stored_lock_of_retention h.run.clean (Nat.succ_le_of_lt h.lt_later) h.cut hl hxl
-      (fun j hj hjk _ p e he ℓ hc z hz hxz => h.call_keeps_lock (l := {l with target := z}) hjk he
-        hc (h.domain_at_call_of_ne hres (by omega) hjk he (fun _ => by omega) hc
-          (AC.GrowsPayload.refl _)) hz hxz
-        ((slot_le hjk he).trans (by change s + 1 ≤ l.expiry; omega))
-        ((slot_le hjk he).trans (by change s + 1 ≤ l.slot + 1; omega)))
-    with hF | ⟨z, hz, hxz⟩
-  · exact (h.not_covered hF).elim
-  exact h.coveringLock hz ((clock_slot_le hv h.later.1 hs.clock_lt).trans
-    (by change s + 1 ≤ l.expiry; omega)) hxz
 
 end LaterRead
 

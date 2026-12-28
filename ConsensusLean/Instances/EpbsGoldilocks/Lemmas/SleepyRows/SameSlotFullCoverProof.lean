@@ -1,11 +1,10 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
-public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.SameSlotFullPreCutoff
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.SameSlotCover
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.EarlyReadCover
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.ReadFrameProof
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.RecordLockSeedProof
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Safe
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.ReadWildcardQuorum
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.ReadDomainProof
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.HeadReach
@@ -15,11 +14,9 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.HeadReach
 If no finalized block settles the earlier read (`later_covered_or_read`), the later read is either
 in an update window whose next slot votes above the earlier read, or in the window of a selection of
 its own slot (`LaterRead.window_or_sameSlot`). In the first case the score view covers the earlier
-read (`UpdateWindow.cover`). In the second the record's lock covers it
-(`LaterRead.coveringLock_of_ne`); if the earlier read is the record itself at FULL, the lock covers
-it before the slot's support cutoff (`LaterRead.coveringLock_before_cutoff`) and the selection's
-quorum from then on (`LaterRead.cover_after_cutoff`). A covered walk target is at or below the
-output head, so the reads extend each other (`read_extension_of_headCover`). -/
+read (`UpdateWindow.cover`). In the second the record's lock covers it (`LaterRead.sameSlot_lock`),
+including when the record is FULL. A covered walk target is at or below the output head, so the
+reads extend each other (`read_extension_of_headCover`). -/
 
 public section
 
@@ -34,12 +31,7 @@ theorem LaterRead.head {y : V} {i k j₀ q s : Nat} (h : LaterRead r s₀ y i k 
       (headReadAtCut r y k) := by
   rcases h.window_or_sameSlot with hc | hs
   · exact h.walkTarget.head_of_cover hc
-  by_cases hfc : confirmedReadAtCut r y i = (Reads.atCut r y i).node.ac.latestConfirmed ∧
-      (confirmedReadAtCut r y i).status = .full
-  · rcases lt_or_ge (Reads.atCut r y k).time (4 * r.1.ΔAC * s + 2 * r.1.ΔAC) with hpre | hpost
-    · exact h.walkTarget.head_of_lock (h.coveringLock_before_cutoff hs.slot hfc.1 hfc.2 hpre)
-    · exact h.walkTarget.head_of_cover (h.cover_after_cutoff hs hfc.1 hpost)
-  · exact h.walkTarget.head_of_lock (h.coveringLock_of_ne hs (not_and_or.mp hfc))
+  · exact h.walkTarget.head_of_lock (h.sameSlot_lock hs)
 
 /-- **Directional read extension in a sleepy run**: a reader's confirmed read from the start on is
 at or below its confirmed read at every later ready cut. -/

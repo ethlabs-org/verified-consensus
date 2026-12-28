@@ -7,15 +7,11 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.TallyIndex
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Refined
 
-/-! # A reader's own lock above a prefix survives to a later cut
+/-! # One AC call preserves a lock above a prefix
 
-The lock route for a record whose own lock is still stored (the same-slot optimistic case): a
-lock written by a logged call of the reader, above a prefix `x`, is retained (its target
-possibly shortened, still above `x`; slot, fast flag and expiry unchanged) at every later honest
-cut, unless the finalized floor covers `x` first (`floor_or_stored_lock_of_retention`, started
-inside the writing event). One call keeps it (`armed_lock_call`) when the call's frame holds `x`
-above its floor in the walk's domain, the lock is unexpired at the call, and the call's unlock
-batch is not after the lock's slot (`AC.step_keeps_armed_lock` with its batch guard false). -/
+When the unlock batch is no later than the lock's slot, `armed_lock_call` specializes
+`AC.step_keeps_armed_lock` without a score bound. The target may shorten but still extends the
+prefix in the walk domain. The slot, fast flag and expiry stay the same. -/
 
 public section
 
