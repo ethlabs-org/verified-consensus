@@ -74,15 +74,27 @@ break use what the rule guarantees, often two or three lemmas away. So:
 3. Run `module-cones.py usage` on that lemma's file to list its users, and repeat for each user whose own conclusion
    becomes false.
 
-This finds the tests and the start of the proof repair, but often less than half of the library files. The rest shows
-up in step 4. `rule-leaks.py` knows the rules listed in `scripts/rule-contracts.toml`; if you add or rename a lemma
-that states what a rule does, update it there.
+This finds the tests and the start of the proof repair, but often less than half of the library files. Once you have
+changed the definition, Lean names the others:
+
+```sh
+python3 -I scripts/broken-proofs.py <built checkout>     # every proof that the present state breaks, in one pass
+```
+
+`<built checkout>` is a second checkout, at the commit that you started from. Build it with
+`LAKE_RESTORE_ARTIFACTS=true lake build`. **The list shows what the present state breaks, not everything that the change
+will need:** each lemma that you restate breaks its own users. For one change it named 12 files, and the finished commit
+edited 60. The list is best effort. So run it after each change to a statement, repair or restate what it lists, and run
+it again.
+
+`rule-leaks.py` knows the rules listed in `scripts/rule-contracts.toml`; if you add or rename a lemma that states what
+a rule does, update it there.
 
 ## 4. Repair the proofs from the bottom up
 
 First decide which statements change, then let a tool pass the change on (below), and repair the rest from the bottom
-up. Build after each step (`lake build <module>`), because Lean reports errors only in modules whose imports still
-build. This is the order of the lemma folders:
+up. A build reports errors only in modules whose imports all build, so use the list of step 3 to see the others too.
+Check a file with `lake build <module>`. This is the order of the lemma folders:
 
 1. **The rule's own lemmas,** for the available chain in `Lemmas/AC/`: first those that say what one step does
    (`TryVote`, `HandlerFields`, `Contract/`), then those that say what a vote or a lock implies later (`VoteBranch`,

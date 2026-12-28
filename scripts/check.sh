@@ -1759,6 +1759,7 @@ run_selftest "0 commit email allowlist self-test (throwaway repositories)" pytho
 run_selftest "0 report-only build timing self-test" python3 -I scripts/test_build_timing.py
 run_selftest "0 report-only constant diff self-test (compiled mutations and controls)" python3 -I scripts/test_const_diff.py
 run_selftest "0 refactoring tool self-test (exact edits and selected list entries on a throwaway package)" python3 -I scripts/test_refactor.py
+run_selftest "0 broken proofs self-test (exact list on a throwaway repository, no writes)" python3 -I scripts/test_broken_proofs.py
 run_step "0 rule users (scripts/rule-contracts.toml)" python3 -I scripts/rule-leaks.py --gate
 run_selftest "0 rule leaks self-test (fixtures/rule-leaks)" python3 -I scripts/rule-leaks.py --selftest
 if [[ "$mode" == changed ]] && ((${#BUILD_TARGETS[@]} == 0)); then
