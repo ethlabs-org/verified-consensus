@@ -18,6 +18,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.StockFacts
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.Realizable
 import ConsensusLean.Lemmas.Model.Handover
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.CatchUp
 
 /-! # A run that hands over starts at an honest proposal
 
@@ -115,7 +116,8 @@ theorem exists_start [ep.Stock] (reset : AnyRule.ResetHealBudgetSupply ep V)
     have hk := mul_nonneg (Int.natCast_nonneg ep.k) hΔ.le
     have h2 : (2 : Time) ≤ ep.k := by exact_mod_cast ep.two_le_k
     have hk2 := mul_le_mul_of_nonneg_right h2 hΔ.le
-    change max g 0 + 19 * r.1.ΔAC + 1 + 4 * r.1.ΔAC ≤ _
+    have hcd := cDur_le (r := r)
+    change max g 0 + (epbsSystem ep V).cDur (epbsContract ep) r + 1 + 4 * r.1.ΔAC ≤ _
     have h1 : (1 : Time) ≤ r.1.ΔAC := hΔ
     change max g 0 ≤ resetCut r' g at hgr
     nlinarith

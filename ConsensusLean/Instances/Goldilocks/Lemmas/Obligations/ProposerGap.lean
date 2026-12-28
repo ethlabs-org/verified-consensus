@@ -49,19 +49,18 @@ end Gap
 
 variable (S : Setup) (A : HealthyAssumptions S) (V : Type) [Fintype V] [DecidableEq V]
 
-/-- The run catch-up duration covers the protocol catch-up `18 Δp`. -/
+/-- The run catch-up duration covers the protocol catch-up. -/
 theorem catchUp_le_cDur (run : (Sys (goldilocks S) V).Run)
     (hn : 1 ≤ Fintype.card V) :
     Regimes.catchUp (S.params (Model.pubOf run.1) hn) ≤
         (Sys (goldilocks S) V).cDur (K S A) run := by
-  have hd : (1 : Time) ≤ run.1.ΔAC := run.1.ΔAC_pos
-  have hc : (19 : Time) ≤ ((K S A).params.catchUp : Time) := by
+  have hc : (12 : Time) ≤ ((K S A).params.catchUp : Time) := by
     rw [healthyContract_params_eq]
-    change (19 : Time) ≤ ((healthyCoefficients S A).catchUp : Nat)
+    change (12 : Time) ≤ ((healthyCoefficients S A).catchUp : Nat)
     rw [healthyCoefficients_catchUp]
     exact_mod_cast healthyCatchUp_ge_sleepy S A
-  change 18 * run.1.ΔAC ≤ ((K S A).params.catchUp : Time) * run.1.ΔAC
-  linarith [mul_le_mul_of_nonneg_right hc (zero_le_one.trans hd)]
+  change 12 * run.1.ΔAC - 1 ≤ ((K S A).params.catchUp : Time) * run.1.ΔAC
+  linarith [mul_le_mul_of_nonneg_right hc run.1.ΔAC_pos.le]
 
 end Consensus.Goldilocks.Obligations
 

@@ -84,7 +84,7 @@ open Consensus.Model (pubOf)
 /-- **R.2, growth, of the engine through a finite horizon.** At every vote binding `S` with the
 stock quorum rule, for a valid engine run with no observed hash collision, `t ≥ 0`, `k ≥ 1` and
 `t + (4k + 6)Δ ≤ b ≤ horizon`: under synchrony through `b`, the sleepy budget on `[0, b]`
-(threshold `1/2`, the node's catch-up `18Δ`, look-ahead `5Δ`), committee sleepy participation of
+(threshold `1/2`, the node's catch-up `12Δ − 1`, look-ahead `5Δ`), committee sleepy participation of
 the run's selection on `[0, b]` (threshold `θ ≥ 1/2`, look-back `η`, catch-up `c` with
 `8Δ ≤ c + 1`, look-ahead `W ≥ 5Δ`), and one proposer ready at its slot start and honest through its
 hold in every window of `k` slots up to `t + (4k + 6)Δ` on the canonical growing trace: some

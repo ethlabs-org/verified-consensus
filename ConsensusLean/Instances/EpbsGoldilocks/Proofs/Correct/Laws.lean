@@ -24,9 +24,10 @@ theorem serves : Serves := by
 
 theorem contractAdmissible : ContractAdmissible ep := by
   intro _ _
-  have h := Params.standard_admissible (catchUp := 19) (lag := 4 * ep.k + 6)
-    (budget := 4 * ep.k - 5) (Idx := ℕ+) (heal := (epbsContract ep).params.heal)
-    (latency := (epbsContract ep).params.latency) (by decide) (by have := ep.two_le_k; omega)
+  have h := Params.standard_admissible (catchUp := (epbsContract ep).params.catchUp)
+    (lag := 4 * ep.k + 6) (budget := 4 * ep.k - 5) (Idx := ℕ+)
+    (heal := (epbsContract ep).params.heal)
+    (latency := (epbsContract ep).params.latency) (Nat.succ_pos _) (by have := ep.two_le_k; omega)
   exact ⟨h.catchUp_pos, h.θ_range, h.β_range, h.α_range, h.budget_pos⟩
 
 end Consensus.EpbsGoldilocks.Correct

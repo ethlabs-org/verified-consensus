@@ -12,7 +12,7 @@ label `slot a + 2k + 4`, and its operational openings are placed between the que
 point. These facts read the run's scalars and the slot schedule only, so the repair schedule of
 constant faults and that of growing faults use them alike:
 
-* `healthy_repair_lower`: the catch-up duration is at least `18Δ`, and the canonical query is at
+* `healthy_repair_lower`: the catch-up duration is at least `12Δ`, and the canonical query is at
   least `max(ready, drainTime a, t_{slot a + 2k + 4}, ḡ + 4Δ, 0)`;
 * `healthy_opening_timing`: an opening slot `s` after a query `q` bounded by that maximum, with
   `t_s ≤ q + 4XΔ`, `q + (4X + 6)Δ < heal − 1` and `heal ≤ b`, has `t_s + 6Δ ≤ b`,
@@ -25,26 +25,24 @@ open Blocks Shape
 variable (S : Setup) (A : HealthyAssumptions S) (V : Type) [Fintype V] [DecidableEq V]
 
 /-- **The duration and the canonical query of a repair schedule.** With `ready = ḡ + C·d + 1`
-and the catch-up `C ≥ 19`: `18Δ ≤ C·d`, and the query `max(ready, drainTime a)` of a reset `a`
+and the catch-up `C ≥ 12`: `12Δ ≤ C·d`, and the query `max(ready, drainTime a)` of a reset `a`
 bounds `ready`, `drainTime a`, `t_{slot a + 2k + 4}`, `ḡ + 4Δ` and `0`. -/
 theorem healthy_repair_lower (run : (Sys (goldilocks S) V).Run)
     (hn : 1 ≤ Fintype.card V)
     (gst a : Time) :
     let sp := S.params (Model.pubOf run.1) hn
     let ready := (Sys (goldilocks S) V).ready (K S A) gst run
-    18 * sp.Δ ≤ (Sys (goldilocks S) V).cDur (K S A) run ∧
+    12 * sp.Δ ≤ (Sys (goldilocks S) V).cDur (K S A) run ∧
       max ready (max (Healing.drainTime sp a)
           (max (sp.ts (sp.slot a + 2 * sp.k + 4 : Nat)) (max (AC.gbar gst + 4 * sp.Δ) 0))) ≤
         max ready (Healing.drainTime sp a) := by
   intro sp ready
-  have hc : (19 : Time) ≤ (healthyCatchUp S A : Nat) := by
+  have hc : (12 : Time) ≤ (healthyCatchUp S A : Nat) := by
     exact_mod_cast healthyCatchUp_ge_sleepy S A
   have hd : (1 : Time) ≤ run.1.ΔAC := run.1.ΔAC_pos
   have hduration :
-      18 * sp.Δ + 1 ≤ (Sys (goldilocks S) V).cDur (K S A) run := by
-    simp only [System.cDur, Params.standard]
-    change 18 * run.1.ΔAC + 1 ≤ (healthyCatchUp S A : Nat) * run.1.ΔAC
-    linarith [mul_le_mul_of_nonneg_right hc (by linarith : (0 : Time) ≤ run.1.ΔAC)]
+      12 * sp.Δ ≤ (Sys (goldilocks S) V).cDur (K S A) run :=
+    mul_le_mul_of_nonneg_right hc (zero_le_one.trans hd)
   have hΔ := sp.toParams.hΔ
   have hready : AC.gbar gst + 4 * sp.Δ ≤ ready := by
     change max gst 0 + 4 * sp.Δ ≤

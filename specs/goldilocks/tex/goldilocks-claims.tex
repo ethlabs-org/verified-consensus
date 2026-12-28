@@ -532,7 +532,7 @@ chain of its block.}
 $(u-1,u]$, and a node awake at~$0$ has not restarted.  If a validator is honest
 and awake on $[\max(0,t-c-1),t]$ (consensus-lean \texttt{Ready} at catch-up~$c$)
 with $c+1\geq8\Delta$, then it is awake and joined at~$t$; in particular at
-$c=18\Delta$.  Proof shape: its latest restart is at or before $t-c-1$, or there
+$c=12\Delta-1$.  Proof shape: its latest restart is at or before $t-c-1$, or there
 is none, and $t-t_{\slot(t)-1}<8\Delta$.}
 {F.1}{Decision D4.  The two assumptions are part of the instance's
 bridge (obligation~3).}{S.}
@@ -2287,8 +2287,8 @@ Population and committee look-aheads & $5$; $5$\\
 \end{tabular}
 \end{center}
 The endpoint's catch-up~$19$ is not the node-level Sleepy catch-up: F.4 and
-the node statement of R.1 use $18\Delta$, and $18\Delta+1\leq19\Delta$ for
-every $\Delta\geq1$.  The four-anchor final pattern is not the $M$
+the node statement of R.1 use $12\Delta-1$: joining takes $8\Delta$, and at most
+$4\Delta$ pass since the last update.  The four-anchor final pattern is not the $M$
 consecutive honest ready proposals with retained inclusion of
 $\mathsf{UPat}$ (\S``O.1''); the two must not be identified.
 Outage participation is $\eta$-sleepy throughout the run, with the separate
@@ -2476,7 +2476,7 @@ Node & Target rows & Uses & Evidence\\
 \hline
 R.1 & \texttt{sleepySafe}, \texttt{confirmed\_safe\_sleepy(\_prefix)} (the
   prefix form is now the generic \texttt{Consensus.CorrectProtocol.\allowbreak sleepySafe\_prefix} at the
-  endpoint's catch-up~$19$, not R.1's node statement at $18\Delta$) &
+  endpoint's catch-up~$19$, not R.1's node statement at $12\Delta-1$) &
   A1.2, A1.3, A1.4, A1.6, C1.1, F.4 & blueprint 02\\
 R.2 & \texttt{sleepyLive}, \texttt{includeSleepy}, \texttt{growSleepy},
   \texttt{confirmed\_txLive\_sleepy} & A1.7, F.4 & blueprint 03\\
@@ -2953,7 +2953,7 @@ A1.9 & --- & retired as a milestone statement (no field of
 A1.8 & \texttt{AC.Growing.ResultTransfer} & proved (\texttt{AC.Growing.acSteps}), per vote under
   its premises\\
 A1.6 & --- & retired as a milestone statement; not stated in Lean.  Related
-  lemma, for a node ready at the node catch-up $18\Delta$ and a run with the
+  lemma, for a node ready at the node catch-up $12\Delta-1$ and a run with the
   finite sleepy service: \texttt{Compose.Growing.ready\_read\_record\_at}, the
   confirmed read is the block that $\AC.\latestConfirmed$ names when the frame
   holds it, and $\Sigma.F$ otherwise\\
@@ -3023,7 +3023,7 @@ O.1 (target) & none & open research; not a premise of \texttt{MeetsObligations};
 R.1 & --- & retired as a milestone statement.  Its finite form is the lemma
   \texttt{Regimes.Growing.sleepy\_safe\_at}, under growing faults up to a
   time~$b$: agreement and monotonicity of the reads of nodes ready at the node
-  catch-up $18\Delta$; the certified row is row~7 of
+  catch-up $12\Delta-1$; the certified row is row~7 of
   \S\ref{sec:certified-rows}; the prefix row is the generic
   \texttt{Consensus.CorrectProtocol.\allowbreak sleepySafe\_prefix} (for every \texttt{CorrectProtocol}
   system: available and stable outputs, under \texttt{SyncUntil}~$b$ and

@@ -15,6 +15,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LocalStep
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Joint
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.CatchUp
 
 /-! # A ready proposer proposes its mempool
 
@@ -149,8 +150,8 @@ theorem ready_proposer_proposes (hv : (epbsSystem ep V).Valid r) {s : Nat} (hs :
   have hkv : r.2.ownKey v = k := r.2.key.symm_apply_apply k
   have hΔ := r.1.ΔAC_pos
   obtain ⟨ht0, hth, hhon, hawk⟩ := id hready
-  have hc : (epbsSystem ep V).cDur (epbsContract ep) r = 19 * r.1.ΔAC := rfl
-  have hawake : r.1.awake v t = true := hawk t (max_le ht0 (by rw [hc]; linarith)) le_rfl
+  have hc := twelve_le_cDur (r := r)
+  have hawake : r.1.awake v t = true := hawk t (max_le ht0 (by linarith)) le_rfl
   obtain ⟨i, hi⟩ := List.mem_iff_getElem?.mp (hv.tick_total v t ht0 hth hhon hawake)
   let nd := r.2.stateBefore i v
   let X := Blocks.encodeTxs (mempool r.2.inbox v t)

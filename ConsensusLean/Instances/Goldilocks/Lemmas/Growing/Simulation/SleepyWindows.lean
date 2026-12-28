@@ -377,8 +377,8 @@ theorem goldilocks_outageTransport (S : Setup) {E : Env V}
   (goldilocksRunMap S rho hn hv).outageTransport K
 
 /-- At the local data equations, the fixed local outage policy matches the endpoint contract:
-catch-up `18Δ + 1 ≤ 19Δ`, and equal recovery, threshold, look-aheads, look-back, arming lag and
-budget, for every run map of the binding's parameters. -/
+catch-up with one unit to spare, and equal recovery, threshold, look-aheads, look-back, arming lag
+and budget, for every run map of the binding's parameters. -/
 theorem goldilocks_outageRecoveryBinding (S : Setup) {L : Contract ProgressReq}
     (hL : Obligations.SleepyNumbers S L) {E : Env V}
     {rho : Model.Run (compiled (goldilocks S)) E} (hn : 1 ≤ Fintype.card V)
@@ -403,9 +403,8 @@ theorem goldilocks_outageRecoveryBinding (S : Setup) {L : Contract ProgressReq}
   · rw [eθ, hθ, hL.θ]
   · rw [eθ, hθ]; norm_num
   · change _ + 1 ≤ (L.params.catchUp : Time) * E.ΔAC
-    rw [ec, hc, hΔ, hL.catchUp]
-    push_cast
-    linarith
+    rw [ec, hc, hΔ, sub_add_cancel]
+    exact mul_le_mul_of_nonneg_right (by exact_mod_cast hL.catchUp) (zero_le_one.trans h1)
   · change _ = (L.params.ahead : Time) * E.ΔAC
     rw [el, hl, hΔ, hL.ahead]; norm_num
   · change _ = (L.params.committeeAhead : Time) * E.ΔAC

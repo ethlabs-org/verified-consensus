@@ -51,6 +51,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.RecordTransport
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockChain
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.TargetSlot
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.CatchUp
 
 /-! # The ePBS Sleepy invariant at engine cuts
 
@@ -75,7 +76,7 @@ private theorem sleepy_budget_at {t₀ : Time} (committee : CommitteeSleepyFrom 
     (hne : (r.2.sel (.c1 s)).Nonempty) :
     let d := r.2.point.lookAhead (5 * r.1.ΔAC) t
     let K := (r.2.sel (.c1 s)).map r.2.key.toEmbedding
-    let J := (r.2.point.retain d).readyAt (19 * r.1.ΔAC) t ∩ K
+    let J := (r.2.point.retain d).readyAt ((epbsSystem ep V).cDur (epbsContract ep) r) t ∩ K
     let F := r.2.point.faultyAt d ∩ K
     F.card < J.card ∧ 2 * F.card < K.card := by
   classical
@@ -90,14 +91,14 @@ private theorem sleepy_budget_at {t₀ : Time} (committee : CommitteeSleepyFrom 
   rw [hsel] at hb
   specialize hb hne.map
   rw [ite_eq_left (le_refl (0 : Time))] at hb
-  let J := (r.2.point.retain d).readyAt (19 * r.1.ΔAC) t ∩ K
+  let J := (r.2.point.retain d).readyAt ((epbsSystem ep V).cDur (epbsContract ep) r) t ∩ K
   let F := r.2.point.faultyAt d ∩ K
   change (1 / 2 : ℚ) * ((J.card + F.card : Nat) : ℚ) < (J.card : ℚ) at hb
   have hJF : (F.card : ℚ) < J.card := by push_cast at hb; linarith
   have hdis : Disjoint J F := by
     rw [Finset.disjoint_left]
     intro v hv hF
-    have hready : (r.2.point.retain d).Ready (19 * r.1.ΔAC) v t := by
+    have hready : (r.2.point.retain d).Ready ((epbsSystem ep V).cDur (epbsContract ep) r) v t := by
       simpa [EnvPoint.readyAt] using (Finset.mem_inter.mp hv).1
     exact hready.1 (Finset.mem_inter.mp hF).1
   have hsum : (J ∪ F).card = J.card + F.card := Finset.card_union_of_disjoint hdis
@@ -122,7 +123,7 @@ theorem committee_budget_from {t₀ : Time} (committee : CommitteeSleepyFrom r t
     let t := 4 * r.1.ΔAC * s + r.1.ΔAC
     let d := min (4 * r.1.ΔAC * s + 6 * r.1.ΔAC) r.2.horizon
     let K := (r.2.sel (.c1 s)).map r.2.key.toEmbedding
-    let J := (r.2.point.retain d).readyAt (19 * r.1.ΔAC) t ∩ K
+    let J := (r.2.point.retain d).readyAt ((epbsSystem ep V).cDur (epbsContract ep) r) t ∩ K
     let F := r.2.point.faultyAt d ∩ K
     F.card < J.card ∧ 2 * F.card < K.card := by
   let t := 4 * r.1.ΔAC * s + r.1.ΔAC
@@ -150,7 +151,7 @@ theorem sleepy_committee_budget (sleepy : SleepyFrom r st) (y : V) {s : Nat} (hs
     let t := 4 * r.1.ΔAC * s + r.1.ΔAC
     let d := min (4 * r.1.ΔAC * s + 6 * r.1.ΔAC) r.2.horizon
     let K := (r.2.sel (.c1 s)).map r.2.key.toEmbedding
-    let J := (r.2.point.retain d).readyAt (19 * r.1.ΔAC) t ∩ K
+    let J := (r.2.point.retain d).readyAt ((epbsSystem ep V).cDur (epbsContract ep) r) t ∩ K
     let F := r.2.point.faultyAt d ∩ K
     F.card < J.card ∧ 2 * F.card < K.card :=
   committee_budget_from sleepy.committee s
@@ -205,10 +206,12 @@ theorem sleepy_counted_casts (sleepy : SleepyFrom r st) (y : V) {s : Nat} (hs : 
   let t := 4 * r.1.ΔAC * s + r.1.ΔAC
   let d := min (4 * r.1.ΔAC * s + 6 * r.1.ΔAC) r.2.horizon
   let K := r.2.sel (.c1 s)
-  let S := K.filter fun k => (r.2.point.retain d).Ready (19 * r.1.ΔAC) (r.2.key k) t
+  let S := K.filter fun k =>
+    (r.2.point.retain d).Ready ((epbsSystem ep V).cDur (epbsContract ep) r) (r.2.key k) t
   let F := K.filter fun k => ¬ r.2.point.HonestAt (r.2.key k) d
   have hS : S.map r.2.key.toEmbedding =
-      (r.2.point.retain d).readyAt (19 * r.1.ΔAC) t ∩ K.map r.2.key.toEmbedding := by
+      (r.2.point.retain d).readyAt ((epbsSystem ep V).cDur (epbsContract ep) r) t ∩
+        K.map r.2.key.toEmbedding := by
     ext v
     simp [S, EnvPoint.readyAt, and_comm]
   have hF : F.map r.2.key.toEmbedding = r.2.point.faultyAt d ∩ K.map r.2.key.toEmbedding := by
@@ -216,13 +219,15 @@ theorem sleepy_counted_casts (sleepy : SleepyFrom r st) (y : V) {s : Nat} (hs : 
     simp [F, EnvPoint.HonestAt, and_comm]
   have hbudget := (sleepy_committee_budget sleepy y hs ht).1
   change (r.2.point.faultyAt d ∩ K.map r.2.key.toEmbedding).card <
-    ((r.2.point.retain d).readyAt (19 * r.1.ΔAC) t ∩ K.map r.2.key.toEmbedding).card at hbudget
+    ((r.2.point.retain d).readyAt ((epbsSystem ep V).cDur (epbsContract ep) r) t ∩
+      K.map r.2.key.toEmbedding).card at hbudget
   rw [← hF, ← hS, Finset.card_map, Finset.card_map] at hbudget
   refine ⟨S, Finset.filter_subset .., hbudget, ?_⟩
   intro k hk
   obtain ⟨hkK, hr⟩ := Finset.mem_filter.mp hk
   have htd : t ≤ d := le_min (by dsimp only [t]; linarith [r.1.ΔAC_pos]) ht
-  exact ⟨hr.1, ready_seat_casts r sleepy.clean.1 hkK (by linarith [r.1.ΔAC_pos])
+  exact ⟨hr.1, ready_seat_casts r sleepy.clean.1 hkK
+    (by linarith [r.1.ΔAC_pos, twelve_le_cDur (r := r)])
     ⟨fun hf => hr.1 (r.2.point.faultyAt_mono htd hf), hr.2⟩ ht⟩
 
 open Classical in
@@ -1293,7 +1298,8 @@ private theorem sleepy_regular_supporter (sleepy : SleepyFrom r st) {b : Time}
     ∃ w i k a, HonestHeadAt r w i k a ∧ EmittedAt r a i ∧ i < j ∧
       a.slot = q.slot ∧ RunExtends r x a.target := by
   refine regular_selection_supporter_emitted sleepy.clean.1 svc sleepy.start.gst
-    (c := 19 * r.1.ΔAC) (by linarith [r.1.ΔAC_pos]) ?_ he hℓ hσ hq hk hx hy hb
+    (c := (epbsSystem ep V).cDur (epbsContract ep) r)
+    (by linarith [r.1.ΔAC_pos, twelve_le_cDur (r := r)]) ?_ he hℓ hσ hq hk hx hy hb
   intro s hs t d K hh hne
   dsimp only [d] at hh
   have hvote : 4 * r.1.ΔAC * s + r.1.ΔAC ≤ r.2.horizon := by

@@ -185,10 +185,10 @@ theorem continued_include_at
   have hpu : sp.ts p ≤ sp.ts m := ts_le_ts hms
   have hu0 : 0 ≤ u := by simp only [u, ACParams.ts]; positivity
   have hyu : y ∈ H u := hrun.antitone hut hy.1
-  have hcu : Regimes.catchUp sp = 18 * sp.Δ := rfl
+  have hcu : Regimes.catchUp sp = 12 * sp.Δ - 1 := rfl
   obtain ⟨hJw, hJj⟩ : tr.awake y u ∧ tr.JoinedAt y u := by
     exact Obligations.Growing.ready_implies_joined_at hrun.toLocalRun hyu hu0
-      (c := 14 * sp.Δ - 1) (by linarith) fun v h₁ _ =>
+      (c := 8 * sp.Δ - 1) (by linarith) fun v h₁ _ =>
         hy.2 v (le_trans (max_le_max le_rfl (by rw [hcu]; linarith)) h₁) (by linarith)
   obtain ⟨k₁, ℓ₁, hupd⟩ := update_of_awake_joined_at hrun hyu hJw hJj
   have hk₁ : tr.time k₁ = u := hupd.2.2.1

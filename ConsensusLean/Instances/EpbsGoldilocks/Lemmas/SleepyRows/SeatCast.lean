@@ -8,6 +8,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.RunInvariants
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.CatchUp
 
 /-! # A ready committee member casts its HEAD
 
@@ -85,24 +86,24 @@ theorem restartTime_atCut (v : V) (i : Nat) :
 /-- **A ready node restarted only before its awake window.** -/
 theorem ready_restart_event_le (hv : (epbsSystem ep V).Valid r) {y : V} {u : Time}
     (hy : ReadyRead ep r y u) {j : Nat} {w : Time} (hw : r.2.events[j]? = some (.restart y w))
-    (hwu : w ≤ u) : w ≤ max 0 (u - 19 * r.1.ΔAC) := by
-  have hc : (epbsSystem ep V).cDur (epbsContract ep) r = 19 * r.1.ΔAC := rfl
+    (hwu : w ≤ u) : w ≤ max 0 (u - 12 * r.1.ΔAC) := by
+  have hc := twelve_le_cDur (r := r)
   obtain ⟨-, -, -, hawk⟩ := hy
   obtain ⟨-, -, hsl⟩ := hv.restart_at_wake y w (List.mem_of_getElem? hw)
   by_contra hgt
   push Not at hgt
-  have h0 := (le_max_left 0 (u - 19 * r.1.ΔAC)).trans_lt hgt
-  have h1 := (le_max_right 0 (u - 19 * r.1.ΔAC)).trans_lt hgt
+  have h0 := (le_max_left 0 (u - 12 * r.1.ΔAC)).trans_lt hgt
+  have h1 := (le_max_right 0 (u - 12 * r.1.ΔAC)).trans_lt hgt
   have h0' := Int.add_one_le_of_lt h0
   have hlo : max 0 (u - (epbsSystem ep V).cDur (epbsContract ep) r - 1) ≤ w - 1 := by
-    rw [hc]; exact max_le (by linarith) (by linarith)
+    exact max_le (by linarith) (by linarith)
   have h2 : r.1.awake y (w - 1) = true := hawk (w - 1) hlo (by linarith)
   rw [h2] at hsl
   exact Bool.noConfusion hsl
 
 theorem ready_restart_le (hv : (epbsSystem ep V).Valid r) {y : V} {u : Time}
     (hy : ReadyRead ep r y u) {j : Nat} (hR : RestartAt r y j) (hju : evtTime r j ≤ u) :
-    evtTime r j ≤ max 0 (u - 19 * r.1.ΔAC) := by
+    evtTime r j ≤ max 0 (u - 12 * r.1.ΔAC) := by
   obtain ⟨w, hw⟩ := Family.restart_event hv hR
   rw [evtTime_of_getElem hw] at hju ⊢
   exact ready_restart_event_le hv hy hw hju
@@ -112,7 +113,7 @@ window.** -/
 theorem ready_restartTime (hv : (epbsSystem ep V).Valid r) {y : V} {u : Time}
     (hy : ReadyRead ep r y u) {k : Nat} (hk : k ≤ r.2.events.length) (hku : r.2.cutTime k ≤ u) :
     (Reads.atCut r y k).node.ac.restartTime ≤
-      ((max 0 (u - 19 * r.1.ΔAC) : Time) : WithBot Time) := by
+      ((max 0 (u - 12 * r.1.ΔAC) : Time) : WithBot Time) := by
   rcases restartTime_atCut (r := r) y k with he | ⟨j, hj, w, hw, he⟩
   · rw [he]; exact bot_le
   rw [he, WithBot.coe_le_coe]

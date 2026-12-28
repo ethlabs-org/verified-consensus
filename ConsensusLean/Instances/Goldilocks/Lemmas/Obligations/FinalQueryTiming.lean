@@ -281,9 +281,9 @@ theorem final_reset_bounds_within (run : (Sys (goldilocks S) V).Run)
   have hc := catchUp_le_cDur S A V run hn
   have hcz := ProtocolBlocks.cutZ_add_lt_ready_add sp gst ((Sys (goldilocks S) V).cDur (K S A) run)
     (by
-      simp only [Regimes.catchUp] at hc
+      change 12 * D - 1 ≤ _ at hc
       change 9 * D ≤ (Sys (goldilocks S) V).cDur (K S A) run
-      linarith only [hc, hD])
+      linarith only [hc, hd, hDe])
   change Healing.cutZ sp.toParams gst + D + 1 ≤ max ready 0 + 4 * D at hcz
   rw [max_eq_left hr0] at hcz
   -- heal and the coefficient budget, in node delays `D = Δe`

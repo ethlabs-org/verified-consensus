@@ -50,10 +50,10 @@ theorem healthyHeal_ge_reset (S : Setup) (A : HealthyAssumptions S) (cap : Capab
 theorem healthyLatency_final (S : Setup) (A : HealthyAssumptions S) (X : ℕ+) :
     healthyLatency S A .final X = 4 * ((X : Nat) + A.span) + 1 := by rfl
 
-/-- For `Δ ≥ 1`, `19Δ` covers `18Δ + 1`, including safety's literal `+1`. -/
+/-- The catch-up covers that of the proofs, `Regimes.catchUp`, with one unit to spare. -/
 theorem healthyCatchUp_ge_sleepy (S : Setup) (A : HealthyAssumptions S) :
-    19 ≤ (healthyCatchUp S A : Nat) := by
-  rw [healthyCatchUp_val]
+    12 ≤ (healthyCatchUp S A : Nat) :=
+  Nat.le_of_ble_eq_true rfl
 
 theorem healthyContract_params_eq {S : Setup} (A : HealthyAssumptions S)
     (C : ContractCoefficients) :
@@ -137,25 +137,21 @@ theorem meetsObligations_optimalFaultTolerance (S : Setup) (A : HealthyAssumptio
   rw [healthyContract_params_eq]
   constructor <;> norm_num [Params.standard]
 
-/-- The readiness duration of an obligations contract with catch-up `≥ 19` covers `18Δ + 1`, for
+/-- The readiness duration of an obligations contract with catch-up `≥ 12` covers `12Δ`, for
 any coefficient record `C`, so that it also serves the witnesses over `healthyContract A C`.
 At `K S A` the premise is `healthyCatchUp_ge_sleepy`. -/
 private theorem cDur_ge_of_catchUp {S : Setup} (A : HealthyAssumptions S) (V : Type) [Fintype V]
-    [DecidableEq V] (C : ContractCoefficients) (hC : 19 ≤ (C.catchUp : Nat))
+    [DecidableEq V] (C : ContractCoefficients) (hC : 12 ≤ (C.catchUp : Nat))
     (r : (Sys (goldilocks S) V).Run) :
-    18 * r.1.ΔAC + 1 ≤
-      (Sys (goldilocks S) V).cDur (healthyContract A C) r := by
-  have hd : (1 : Time) ≤ r.1.ΔAC := r.1.ΔAC_pos
-  have hc : (19 : Time) ≤ (C.catchUp : Nat) := by exact_mod_cast hC
-  change 18 * r.1.ΔAC + 1 ≤ ((C.catchUp : Nat) : Time) * r.1.ΔAC
-  linarith [mul_le_mul_of_nonneg_right hc (zero_le_one.trans hd)]
+    12 * r.1.ΔAC ≤ (Sys (goldilocks S) V).cDur (healthyContract A C) r :=
+  mul_le_mul_of_nonneg_right (by exact_mod_cast hC) r.1.ΔAC_pos.le
 
-/-- **The snapshot fit at readiness** for any coefficient record with catch-up `≥ 19`: `c_z + Δp + 1
+/-- **The snapshot fit at readiness** for any coefficient record with catch-up `≥ 12`: `c_z + Δp + 1
 ≤ max ready 0 + 4Δp`, the `lo` condition of the snapshot call at the frame base `max ready 0 + 4Δp`.
 Generic in `C` as `cDur_ge_of_catchUp`; its instance at `K S A` is `C := healthyCoefficients S A`,
 `hC := healthyCatchUp_ge_sleepy S A`. -/
 theorem cutZ_fit_of_catchUp {S : Setup} (A : HealthyAssumptions S) (V : Type) [Fintype V]
-    [DecidableEq V] (C : ContractCoefficients) (hC : 19 ≤ (C.catchUp : Nat))
+    [DecidableEq V] (C : ContractCoefficients) (hC : 12 ≤ (C.catchUp : Nat))
     (r : (Sys (goldilocks S) V).Run) (hn : 1 ≤ Fintype.card V) (g : Time) :
     Healing.cutZ
         (S.params (Model.pubOf r.1) hn).toParams g +

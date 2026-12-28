@@ -109,9 +109,9 @@ theorem epbs_split_of (hM : M.HandsOver) (one : 1 ≤ r) (settles : M.Settles r)
         (SharedAccountable K M (N (pubOf E) hn) rho) := by
   intro L K N
   have hα : K.params.α ≤ 1 / 3 := le_rfl
-  have ha := Params.standard_admissible (catchUp := 19) (lag := 4 * ep.k + 6)
+  have ha := Params.standard_admissible (catchUp := K.params.catchUp) (lag := 4 * ep.k + 6)
     (budget := 4 * ep.k - 5) (Idx := ℕ+) (heal := K.params.heal) (latency := K.params.latency)
-    (by decide) (by have := ep.two_le_k; omega)
+    (Nat.succ_pos _) (by have := ep.two_le_k; omega)
   have acc : ∀ (V : Type) [Fintype V] [DecidableEq V] (hn : 1 ≤ Fintype.card V) (E : Env V)
       (rho : Model.Run (epbsFamily ep) E), rho.StructuralValid →
       ∀ g, epbsSchema.output .final = some g →

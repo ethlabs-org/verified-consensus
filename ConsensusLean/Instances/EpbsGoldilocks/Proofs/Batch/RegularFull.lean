@@ -29,6 +29,7 @@ import ConsensusLean.Lemmas.Tactic.Linarith
 import Mathlib.Tactic.Ring
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.ReadProtection
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.CatchUp
 
 /-! # G4(b): the regular FULL read
 
@@ -94,16 +95,16 @@ theorem regularFull [ep.Stock] : RegularFull (V := V) ep := by
   obtain ⟨hfin, htick, hFΨ, hbΨ, hFxΨ, hDom⟩ := readFrame_full hv hnc hD hfb hPH hb hPR
     hNextF hRR
   -- the reader's ticks at `T - Δ` and `T`
-  have hc : (epbsSystem ep V).cDur (epbsContract ep) r = 19 * r.1.ΔAC := rfl
+  have hc := twelve_le_cDur (r := r)
   have hTk : 4 * r.1.ΔAC * ((b.slot + 1 + 1 : Nat) : Int) + 2 * r.1.ΔAC = T := by
     rw [hts2]; ring
   have hTk' : 4 * r.1.ΔAC * ((b.slot + 1 + 1 : Nat) : Int) + r.1.ΔAC = T - r.1.ΔAC := by
     rw [hts2]; ring
   obtain ⟨jT, hjT⟩ := List.mem_iff_getElem?.mp (hv.tick_total v T (by linarith) hTH hvT
-    (hRR.2.2.2 T (max_le (by linarith) (by rw [hc]; linarith)) le_rfl))
+    (hRR.2.2.2 T (max_le (by linarith) (by linarith)) le_rfl))
   obtain ⟨kD, hkD⟩ := List.mem_iff_getElem?.mp (hv.tick_total v (T - r.1.ΔAC) (by linarith)
     (by linarith) (honest_le _ (by linarith))
-    (hRR.2.2.2 _ (max_le (by linarith) (by rw [hc]; linarith)) (by linarith)))
+    (hRR.2.2.2 _ (max_le (by linarith) (by linarith)) (by linarith)))
   have hjTl : jT < r.2.events.length := (List.getElem?_eq_some_iff.mp hjT).1
   have hkDl : kD < r.2.events.length := (List.getElem?_eq_some_iff.mp hkD).1
   have hjT1 : r.2.cutTime (jT + 1) = T := evtTime_of_getElem hjT

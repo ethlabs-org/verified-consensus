@@ -75,7 +75,7 @@ private theorem ready_record_extends_at {ini}
   have hts : sp.ts ((m : Int) + 1) = sp.ts m + 4 * sp.Δ := by simp only [ACParams.ts]; ring
   have hut : sp.ts m + 6 * sp.Δ ≤ t := by linarith
   have hyu : y ∈ H (sp.ts m + 6 * sp.Δ) := hrun.antitone hut hy.1
-  have hJ := Obligations.Growing.ready_implies_joined_at hrun.toLocalRun (c := 14 * sp.Δ - 1) hyu
+  have hJ := Obligations.Growing.ready_implies_joined_at hrun.toLocalRun (c := 8 * sp.Δ - 1) hyu
     (add_nonneg (Compose.Growing.ts_natCast_nonneg m) (by linarith)) (by linarith) fun v h₁ h₂ =>
       hy.2 v ((max_le_max le_rfl (by simp only [catchUp]; linarith)).trans h₁) (h₂.trans hut)
   obtain ⟨k₁, ℓ₁, hupd⟩ := update_of_awake_joined_at hrun hyu hJ.1 hJ.2

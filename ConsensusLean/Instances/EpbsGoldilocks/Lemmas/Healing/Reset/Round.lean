@@ -24,6 +24,7 @@ import ConsensusLean.Lemmas.Tactic.Linarith
 import Mathlib.Tactic.Ring
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Handlers
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.CatchUp
 
 public section
 
@@ -451,13 +452,14 @@ theorem exists_reset_of_rise {g : Time} {rh : Nat} {cap : Capability} {X : ℕ+}
   have hΔ : 0 < r.1.ΔAC := r.1.ΔAC_pos
   have hΔ1 : (1 : Time) ≤ r.1.ΔAC := hΔ
   have hfg2 := ep.two_le_fgSlots
-  have hready : S.ready K g r = max g 0 + 19 * r.1.ΔAC + 1 := rfl
+  have hready : S.ready K g r = max g 0 + (epbsSystem ep V).cDur (epbsContract ep) r + 1 := rfl
+  have hcl := twelve_le_cDur (r := r)
   have hR0 : (0 : Time) ≤ ((resetCoeff ep X : Time) + 4 * ep.k) * r.1.ΔAC :=
     mul_nonneg (by positivity) hΔ.le
   set T := S.ready K g r + ((resetCoeff ep X : Time) + 4 * ep.k) * r.1.ΔAC with hT
   obtain ⟨hnet, hcatch, hrest⟩ := hservice r g T hrun hTz
   obtain ⟨hcut, hcut2⟩ := resetCut_bounds (r := r) g
-  have hczT : resetCut r g ≤ T := by linarith only [hcut2, hready, hR0, hΔ]
+  have hczT : resetCut r g ≤ T := by linarith only [hcut2, hready, hcl, hR0, hΔ]
   have hczh : resetCut r g ≤ r.2.horizon := hczT.trans hTz
   suffices hs : ∃ y j att, r.2.point.HonestAt y (max (resetCut r g) (evtTime r j)) ∧
       SignAt r y j att ∧ rh < att.h ∧ evtTime r j ≤ T from
@@ -502,8 +504,11 @@ theorem exists_reset_of_rise {g : Time} {rh : Nat} {cap : Capability} {X : ℕ+}
     push_cast
     rw [hρd] at hρ ⊢
     nlinarith only [hΔ1, mul_le_mul_of_nonneg_right hρ hΔ.le]
-  have hrz : max g 0 + 2 * r.1.ΔAC ≤ lo := by linarith only [hready, hΔ, hkΔ, hlo]
-  have hrc : resetCut r g + r.1.ΔAC ≤ lo := by linarith only [hready, hcut2, hΔ, hkΔ, hlo]
+  have hrz : max g 0 + 2 * r.1.ΔAC ≤ lo := by linarith only [hready, hcl, hΔ, hkΔ, hlo]
+  have hrc : resetCut r g + r.1.ΔAC ≤ lo := by
+    have hk1 : r.1.ΔAC * 1 ≤ r.1.ΔAC * (ep.k : Time) :=
+      mul_le_mul_of_nonneg_left (by exact_mod_cast (one_le_two.trans ep.two_le_k)) hΔ.le
+    linarith only [hready, hcl, hcut2, hΔ, hk1, hlo]
   obtain ⟨key, hk1, hk2, a, ha, hak, J, hW⟩ := hbd.exists_frameWindow hclean
     hrun.healthy.certsAgree hnet hcatch hcut hn hrz hrc hrest' len hlen hsum
   have hpart : ∑ j ∈ Finset.range (key - 2 * base + 1), (len (2 * base + j) + r.1.ΔAC) ≤
@@ -512,7 +517,7 @@ theorem exists_reset_of_rise {g : Time} {rh : Nat} {cap : Capability} {X : ℕ+}
       (fun j _ _ => add_nonneg (hlen _) hΔ.le)
   have hhiT : a + len key < T := by linarith only [hak, hpart, hsum]
   -- the first slot of the window
-  have ha0 : 0 ≤ a := by linarith only [ha, hready, le_max_right g 0, hΔ, hkΔ, hlo]
+  have ha0 : 0 ≤ a := by linarith only [ha, hready, hcl, le_max_right g 0, hΔ, hkΔ, hlo]
   have hL : (0 : Time) < 4 * r.1.ΔAC := by linarith only [hΔ]
   have hq : 0 ≤ a / (4 * r.1.ΔAC) := Int.ediv_nonneg ha0 hL.le
   have hmod := Int.emod_lt_of_pos a hL
@@ -537,9 +542,9 @@ theorem exists_reset_of_rise {g : Time} {rh : Nat} {cap : Capability} {X : ℕ+}
     nlinarith only [hs₀a.2]
   obtain ⟨y, j, att, hy, hs, hlt, hj⟩ := rise_signs hrun hnet hTz (by omega) (by omega)
     (hrf r g T hrun hnet hcatch hTz) hc hp hW
-    (by linarith only [ha, hready, hΔ, hkΔ, hlo])
+    (by linarith only [ha, hready, hcl, hΔ, hkΔ, hlo])
     (by
-      have hr0 : 0 ≤ S.ready K g r := by linarith only [hready, le_max_right g 0, hΔ]
+      have hr0 : 0 ≤ S.ready K g r := by linarith only [hready, hcl, le_max_right g 0, hΔ]
       exact max_le (by linarith only [hle, ha, hΔ, hkΔ, hlo])
         (by linarith only [hr0, ha, hΔ, hkΔ, hlo]))
     (hhiT.le.trans hTs)
@@ -557,7 +562,8 @@ theorem resetHealBudgetSupply_of_rise : AnyRule.ResetHealBudgetSupply ep V :=
   intro r g rh cap X hc h3fg hrun hbd S K heal hp hzh
   have hΔ : 0 < r.1.ΔAC := r.1.ΔAC_pos
   have hΔ1 : (1 : Time) ≤ r.1.ΔAC := hΔ
-  have hready : S.ready K g r = max g 0 + 19 * r.1.ΔAC + 1 := rfl
+  have hready : S.ready K g r = max g 0 + (epbsSystem ep V).cDur (epbsContract ep) r + 1 := rfl
+  have hcu := cDur_le (r := r)
   have hheal : heal = max g 0 + ((epbsContract ep).params.heal cap X : Time) * r.1.ΔAC := rfl
   have hfit : ((19 + (resetCoeff ep X + 8 * ep.k + 4 * (X : Nat) + 34) + 3 : Nat) : Time) ≤
       ((epbsContract ep).params.heal cap X : Time) := by
@@ -567,7 +573,7 @@ theorem resetHealBudgetSupply_of_rise : AnyRule.ResetHealBudgetSupply ep V :=
   have hX0 : (0 : Time) ≤ ((X : Nat) : Time) * r.1.ΔAC := mul_nonneg (Nat.cast_nonneg _) hΔ.le
   have hTh : S.ready K g r + ((resetCoeff ep X : Time) + 4 * ep.k) * r.1.ΔAC ≤ heal := by
     rw [hready, hheal]
-    nlinarith only [mul_le_mul_of_nonneg_right hfit hΔ.le, hk0, hX0, hΔ1]
+    nlinarith only [mul_le_mul_of_nonneg_right hfit hΔ.le, hcu, hk0, hX0, hΔ1]
   exact exists_reset_of_rise hrf hservice hc h3fg hrun hbd hp le_rfl hTh (hTh.trans hzh)
 
 end Bounded

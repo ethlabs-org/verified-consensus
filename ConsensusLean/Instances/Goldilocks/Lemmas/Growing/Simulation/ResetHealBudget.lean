@@ -113,12 +113,13 @@ theorem goldilocks_resetHealBudgetSupply (S : Setup) (A : HealthyAssumptions S)
     have hadm : 11 + healthyMargin S A idx.1 ≤ 4 * m := idx.2 m hm
     have h2 : Healing.drainTime sp D.resetTime + 6 * sp.Δ + 1 ≤ Q.heal := by
       linarith [mul_nonneg (zero_le_one.trans hX) hΔ.le]
-    have hHeal : Q.heal = max gst 0 + (19 + (healthyMargin S A idx.1 : Time)) * sp.Δ := by
+    have hHeal : Q.heal = max gst 0 +
+        ((healthyCatchUp S A : Nat) + (healthyMargin S A idx.1 : Time)) * sp.Δ := by
       change max gst 0 + ((K S A).params.heal cap idx : Time) * E.ΔAC = _
       have hΔE : E.ΔAC = sp.Δ := rfl
       rw [hΔE]
       change max gst 0 + ((healthyHeal S A cap idx.1 : Nat) : Time) * sp.Δ = _
-      rw [healthyHeal_val, healthyCatchUp_val]
+      rw [healthyHeal_val]
       push_cast
       ring
     have hcz' : sp.toParams.slotOf (Healing.cutZ sp.toParams gst) = sp.slot (AC.gbar gst) + 3 := by
@@ -136,7 +137,9 @@ theorem goldilocks_resetHealBudgetSupply (S : Setup) (A : HealthyAssumptions S)
       simp only [AC.ACParams.ts] at hlt ⊢
       push_cast at hlt ⊢
       rw [hHeal] at h2
-      nlinarith [mul_le_mul_of_nonneg_right hmΔ' hΔ.le]
+      have hcu : ((healthyCatchUp S A : Nat) : Time) ≤ 19 :=
+        Int.ofNat_le.2 (Nat.le_of_ble_eq_true rfl)
+      nlinarith [mul_le_mul_of_nonneg_right hmΔ' hΔ.le, mul_le_mul_of_nonneg_right hcu hΔ.le]
     have hfin : sp.ts ((sp.slot D.resetTime + (2 * sp.k + 5) + 1 : Nat) : Int) ≤
         sp.ts ((sp.slot (AC.gbar gst) + 3 + m : Nat) : Int) := by
       rw [Healing.drainTime_eq] at hcut

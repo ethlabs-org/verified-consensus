@@ -23,7 +23,7 @@ theorem goldilocks_finalWindowSupply (S : Setup) (A : HealthyAssumptions S) {E :
     (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
     (hv : rho.ExecutionValid) :
     FinalWindowSupply (goldilocksRunMap S rho hn hv) (K S A) (FinalLed S A V ⟨E, rho⟩)
-      (18 * E.ΔAC) E.ΔAC := by
+      (12 * E.ΔAC - 1) E.ΔAC := by
   classical
   intro hv' hc idx gst t hhealthy hp hm hb hr
   let Q : Growing.FinalQueryAt S A V :=
@@ -44,15 +44,15 @@ theorem goldilocks_finalWindowSupply (S : Setup) (A : HealthyAssumptions S) {E :
     obtain ⟨hh, _, _, _, _, _, _, _, _, _, hs, hpr, _⟩ := hP i hi
     rw [htime i hi, hs, hpr]
     exact hh
-  have hready (i : Nat) (hi : i ∈ W.leaders) : ReadyCut Q.trace Q.keys (18 * E.ΔAC)
+  have hready (i : Nat) (hi : i ∈ W.leaders) : ReadyCut Q.trace Q.keys (12 * E.ΔAC - 1)
       (W.block i).proposer (W.cut i) := by
     refine ⟨(W.ready i hi).1, fun τ hlo hhi => (W.ready i hi).2 τ ?_ hhi⟩
     have hdur := Growing.final_catchUp_le_cDur_at S A V Q
     apply le_trans (max_le_max_left 0 ?_) hlo
     change Q.trace.time (W.cut i) - _ - 1 ≤ Q.trace.time (W.cut i) - _ - 1
-    change 18 * E.ΔAC ≤ _ at hdur
+    change 12 * E.ΔAC - 1 ≤ _ at hdur
     linarith
-  let W' : FinalProductionWindow (goldilocksRunMap S rho hn hv) (18 * E.ΔAC) E.ΔAC t
+  let W' : FinalProductionWindow (goldilocksRunMap S rho hn hv) (12 * E.ΔAC - 1) E.ΔAC t
       (t + ((K S A).params.latency .final idx : Time) * E.ΔAC) :=
     { start := W.start, leaders := W.leaders, gap := A.finalSlots, gap_two := A.two_le_finalSlots,
       timely := W.timely, last := W.last, last_mem := W.last_mem, le_last := W.le_last,

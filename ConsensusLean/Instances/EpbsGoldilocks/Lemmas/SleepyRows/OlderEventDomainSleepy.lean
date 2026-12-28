@@ -30,6 +30,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.ReaderBatch
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Net
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Reductions.Read
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Transfer.OlderHeadRun
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.CatchUp
 
 /-! # The proposer's walk domain on the line below an earlier confirmation, in a Sleepy run
 
@@ -92,7 +93,7 @@ theorem SleepyProposal.sample_ready {i s : Nat} {C : Beacon (Fintype.card V)}
     (List.mem_toFinset.mp hqL) hfirst (by rw [hdd]; exact hTH)
     (honestAt_of_le (by rw [hdd]; linarith) R.honest) (fun τ hlo hhi =>
       hC.ready.2.2.2 τ
-        ((max_le hs0 (show evtTime r i - 19 * r.1.ΔAC - 1 ≤ 4 * r.1.ΔAC * s by linarith)).trans
+        ((max_le hs0 (by linarith [twelve_le_cDur (r := r)])).trans
           hlo)
         (hhi.trans (by rw [hdd]; linarith)))
   rw [hdd] at hct

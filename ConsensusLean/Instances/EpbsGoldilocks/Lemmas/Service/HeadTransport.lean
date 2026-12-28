@@ -498,7 +498,7 @@ theorem resolvedAtProposal_of_relayAt (hv : (epbsSystem ep V).Valid r) {g : Time
     (δ := r.1.ΔAC) fun k hk hR => ready_restart_le hv hready hR (evtTime_mono hv hk hil)
   obtain ⟨w, hw⟩ := hrelay _ _ _ (fun hf => hy (r.2.point.faultyAt_mono hkj hf)) hsend
     (cutTime_succ_mem hv (hk.trans_le hsa.2.1)).1 (hdk.trans (by
-      have : max (max (evtTime r k) g) (max 0 (evtTime r i - 19 * r.1.ΔAC)) ≤
+      have : max (max (evtTime r k) g) (max 0 (evtTime r i - 12 * r.1.ΔAC)) ≤
           4 * r.1.ΔAC * s + 3 * r.1.ΔAC :=
         max_le (max_le (by linarith) (by linarith)) (max_le (by linarith) (by linarith))
       linarith))

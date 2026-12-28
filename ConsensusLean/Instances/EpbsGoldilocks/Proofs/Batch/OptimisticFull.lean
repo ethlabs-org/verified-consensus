@@ -19,6 +19,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockExpiry
 import ConsensusLean.Lemmas.Tactic.Linarith
 import Mathlib.Tactic.Ring
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.CatchUp
 
 /-! # G4(b): the optimistic FULL read
 
@@ -152,7 +153,7 @@ theorem optimisticFull [ep.Stock] : OptimisticFull (V := V) ep := by
   have hgt : g ≤ 4 * r.1.ΔAC * b.slot := by
     simpa using gst_le_prevSlot_of_drained hD
   obtain ⟨kc, hkc, hkct⟩ := ReadyRead.exists_call_at hv hRR
-  have hcD : (epbsSystem ep V).cDur (epbsContract ep) r = 19 * r.1.ΔAC := rfl
+  have hcD := twelve_le_cDur (r := r)
   have hready : ∀ u, 4 * r.1.ΔAC * ((b.slot + 1 : Nat) : Int) ≤ u →
       ReadyPayload b (localAt ep r v u).node.ac.holds (localAt ep r v u).node.ac.sampled id := by
     intro u hu
@@ -173,7 +174,6 @@ theorem optimisticFull [ep.Stock] : OptimisticFull (V := V) ep := by
     · rw [hmax]
       intro d hd₀ hd₁
       refine hRR.2.2.2 d (max_le (by linarith) ?_) (by linarith)
-      rw [hcD]
       linarith
   -- the window read
   set Hn := (r.2.sel (.c1 (b.slot + 1))).filter

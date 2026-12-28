@@ -42,7 +42,7 @@ variable {fgHold : Time} {C : ACCorrectLocal (goldilocksNode sp) (fun v => v.val
 /-- The local outage durations in node units, with the budget written without Nat subtraction. -/
 theorem outage_durations_of_local {sign : Fin sp.n → Time → Bool} {G : Nat}
     {Rg : Nat} (hC : GoldilocksLocalData sp C sign G Rg) :
-    C.catchUp = 18 * sp.Δ ∧ C.outageEta = (8 * sp.k + 6) * sp.Δ ∧
+    C.catchUp = 12 * sp.Δ - 1 ∧ C.outageEta = (8 * sp.k + 6) * sp.Δ ∧
       C.outageLag = (4 * sp.k + 6) * sp.Δ ∧
       C.outageBudget = (4 * (sp.k : Time) - 5) * sp.Δ ∧ C.recovery = 9 * sp.Δ := by
   have hk2 : (2 : Int) ≤ sp.k := by exact_mod_cast sp.two_le_k

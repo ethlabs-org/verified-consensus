@@ -15,6 +15,7 @@ import Mathlib.Tactic.Ring
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LocalStep
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.CatchUp
 
 public section
 
@@ -154,13 +155,12 @@ theorem outage_reader_window (h : OutagePolicy r T b₀ b₁) (hn : 0 < (Model.p
   refine ⟨s, hmin s hs₁, hs₂, hs₃, hs₂.trans hy.2.1, ?_⟩
   intro u hsu hut
   apply hy.2.2.2 u _ hut
-  change max 0 (t - 19 * r.1.ΔAC - 1) ≤ u
   have hΔ := r.1.ΔAC_pos
   have hs₀ : 0 ≤ sp.ts s := by
     change 0 ≤ 4 * r.1.ΔAC * (s : Int)
     positivity
   change t < sp.ts s + 10 * r.1.ΔAC at hs₃
-  exact max_le (hs₀.trans hsu) (by linarith)
+  exact max_le (hs₀.trans hsu) (by linarith [twelve_le_cDur (r := r)])
 
 /-- Up to the cover lock's expiry, a post-stop cast uses the previous regular
 gate if that lock is still live, and the cover gate otherwise. The selected

@@ -20,7 +20,8 @@ available and the stable output one ready proposer in every window of a gap `X`,
 `4X + 6`. -/
 structure SleepyNumbers (S : Setup) (L : Contract ProgressReq) : Prop where
   θ : L.params.θ = 1 / 2
-  catchUp : L.params.catchUp = 19
+  /-- The readiness covers the catch-up of the proofs, `12Δ − 1`. -/
+  catchUp : 12 ≤ L.params.catchUp
   ahead : L.params.ahead = 5
   committeeAhead : L.params.committeeAhead = 5
   /-- The look-back covers the outage window, which is `8k + 6` delays long. -/
@@ -33,7 +34,7 @@ structure SleepyNumbers (S : Setup) (L : Contract ProgressReq) : Prop where
 
 theorem sleepyNumbers (S : Setup) (A : HealthyAssumptions S) : SleepyNumbers S (K S A) where
   θ := rfl
-  catchUp := rfl
+  catchUp := Nat.le_of_ble_eq_true rfl
   ahead := rfl
   committeeAhead := rfl
   η := le_rfl
@@ -45,7 +46,7 @@ theorem sleepyNumbers (S : Setup) (A : HealthyAssumptions S) : SleepyNumbers S (
 theorem sleepyNumbers_every (S : Setup) :
     SleepyNumbers S (goldilocksSleepyAdvert S).contract where
   θ := rfl
-  catchUp := rfl
+  catchUp := Nat.le_of_ble_eq_true rfl
   ahead := rfl
   committeeAhead := rfl
   η := le_rfl
@@ -56,7 +57,7 @@ theorem sleepyNumbers_every (S : Setup) :
 
 /-- The advertised numbers of the sleepy guarantees are admissible. -/
 theorem sleepyAdvert_admissible (S : Setup) : (goldilocksSleepyAdvert S).params.Admissible where
-  catchUp_pos := show 1 ≤ 19 by decide
+  catchUp_pos := Nat.succ_pos _
   θ_range := show (0 : ℚ) ≤ 1 / 2 ∧ (1 / 2 : ℚ) < 1 by norm_num
   β_range := show (0 : ℚ) < 1 / 3 ∧ (0 : ℚ) < 1 / 2 by norm_num
   α_range := show (1 / 3 : ℚ) ≤ 1 / 3 ∧ (1 / 3 : ℚ) ≤ 1 by norm_num
@@ -82,10 +83,9 @@ theorem SleepyNumbers.catchUp_le {S : Setup} {L : Contract ProgressReq} (h : Sle
     {V : Type} [Fintype V] [DecidableEq V] (run : (Sys (goldilocks S) V).Run)
     (hn : 1 ≤ Fintype.card V) :
     Regimes.catchUp (S.params (Model.pubOf run.1) hn) ≤ (Sys (goldilocks S) V).cDur L run := by
-  have hd : (1 : Time) ≤ run.1.ΔAC := run.1.ΔAC_pos
-  change 18 * run.1.ΔAC ≤ (L.params.catchUp : Time) * run.1.ΔAC
-  rw [h.catchUp]
-  exact mul_le_mul_of_nonneg_right (by norm_num) (zero_le_one.trans hd)
+  change 12 * run.1.ΔAC - 1 ≤ (L.params.catchUp : Time) * run.1.ΔAC
+  exact (sub_one_lt _).le.trans
+    (mul_le_mul_of_nonneg_right (by exact_mod_cast h.catchUp) run.1.ΔAC_pos.le)
 
 end Consensus.Goldilocks.Obligations
 

@@ -21,6 +21,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Net
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Ledger
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.RecordTransport
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.CatchUp
 
 /-! # The reads of a run that hands over
 
@@ -106,8 +107,9 @@ theorem slot_le_of_confirmed_above (clean : CleanRun r) {g : Time}
   rcases hcase with ⟨q, hq, hk, hqs, hsel⟩ | ⟨hms, U, hU, hsel⟩
   · subst hqs
     obtain ⟨w, i, k, a, -, ha, -, has, hxa⟩ :=
-      regular_selection_supporter_emitted hv svc (σ := q.slot) hgm (c := 19 * r.1.ΔAC)
-        (by linarith) (fun s hs' => by
+      regular_selection_supporter_emitted hv svc (σ := q.slot) hgm
+        (c := (epbsSystem ep V).cDur (epbsContract ep) r) (by linarith [twelve_le_cDur (r := r)])
+        (fun s hs' => by
         intro t d K hd hne
         have h := slotStart_le (E := r.1) hs'
         have := (committee_budget_from committee s (by linarith) (by

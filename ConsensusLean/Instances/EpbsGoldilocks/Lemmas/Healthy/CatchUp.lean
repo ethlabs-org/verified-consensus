@@ -9,7 +9,7 @@ throughout `[max g 0, u]`: honesty at `u` is honesty at every earlier time, and 
 participation wakes every honest validator from `max g 0` on. So under `AlignedStart` of slot `s`
 an honest reader at `u ≥ ts(s)` has been awake since a time at most `ts(s)`, which is the
 catch-up hypothesis G3's `HonestRead` reader needs in place of `ReadyRead`. Once
-`u ≥ max g 0 + cDur + 1` (with `cDur = 19ΔAC`) the reader is ready outright.
+`u ≥ max g 0 + cDur + 1` the reader is ready outright.
 
 For now nothing uses `catchUp_of_alignedStart`. It is kept for the parked payment work; see
 `docs/notes/epbs-economics-status.md`. -/
@@ -19,6 +19,16 @@ public section
 namespace Consensus.EpbsGoldilocks
 
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams} {r : (epbsSystem ep V).Run}
+
+/-- What the proofs need of a ready node: it has been awake for 12 delays. -/
+theorem twelve_le_cDur : 12 * r.1.ΔAC ≤ (epbsSystem ep V).cDur (epbsContract ep) r :=
+  Int.mul_le_mul_of_nonneg_right (Int.ofNat_le.2 (Nat.le_of_ble_eq_true rfl))
+    r.1.ΔAC_pos.le
+
+/-- What the healing time allows for the catch-up: 19 delays. -/
+theorem cDur_le : (epbsSystem ep V).cDur (epbsContract ep) r ≤ 19 * r.1.ΔAC :=
+  Int.mul_le_mul_of_nonneg_right (Int.ofNat_le.2 (Nat.le_of_ble_eq_true rfl))
+    r.1.ΔAC_pos.le
 
 /-- **An honest reader under Healthy has been awake since the healthy start.** -/
 theorem awake_since_of_healthy {g : Time}
@@ -55,15 +65,11 @@ theorem catchUp_of_alignedStart {s : Nat} (hA : AlignedStart ep r s) {v : V} {u 
   have hle : max g 0 ≤ max (4 * r.1.ΔAC * s - r.1.ΔAC) 0 := max_le_max hg le_rfl
   refine ⟨fun w hw hwu => awake_since_of_healthy haw h w (hle.trans hw) hwu, fun hu => ?_⟩
   refine readyRead_of_healthy haw h ?_
-  have hc : (epbsSystem ep V).cDur (epbsContract ep) r = 19 * r.1.ΔAC := rfl
+  have hc := cDur_le (r := r)
   have hΔ := r.1.ΔAC_pos
   have hs : (0 : Time) ≤ 4 * r.1.ΔAC * s :=
     Int.mul_nonneg (Int.mul_nonneg (by decide) hΔ.le) (Int.natCast_nonneg _)
-  rw [hc]
-  have h1 : max g 0 ≤ 4 * r.1.ΔAC * s := max_le (hg.trans (sub_le_self _ hΔ.le)) hs
-  calc max g 0 + 19 * r.1.ΔAC + 1 ≤ 4 * r.1.ΔAC * s + 19 * r.1.ΔAC + 1 := by
-        gcongr
-    _ ≤ u := hu
+  exact (add_le_add (add_le_add (max_le (hg.trans (sub_le_self _ hΔ.le)) hs) hc) le_rfl).trans hu
 
 end Consensus.EpbsGoldilocks
 
