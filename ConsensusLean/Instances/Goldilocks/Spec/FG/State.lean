@@ -22,8 +22,7 @@ This module holds only what the Challenge statements reach; the chain state of a
 namespace Consensus.Goldilocks.FG
 
 /-- The FG parameters: `n ≥ 1` validators, the timeout delay `δt` in slots, the
-genesis root and the quorum rule. The proposer schedule is not runtime data.
-The FG window is `K_W = 1` (`KW`). -/
+genesis root and the quorum rule. The proposer schedule is not runtime data. -/
 structure FGParams where
   /-- The number of validators. -/
   n : Nat
@@ -35,18 +34,8 @@ structure FGParams where
   /-- The quorum rule, read by every quorum test of the transition. -/
   quorum : QuorumRule n := .stock n hn
 
-namespace FGParams
-
-variable (gp : FGParams)
-
-/-- The FG window `K_W = 1`: keep only the newest pending pair. -/
-def KW : Nat := 1
-
-end FGParams
-
-/-- The chain state `σ = (L, s, h, T_h, target, progress, pending, fin, J, h_j, F, h_F)`
-of fg.tex, with blocks named by root; `ThSlot` is the slot of `T_h` (the timeout arm
-reads it). -/
+/-- The chain state `σ = (L, s, h, T_h, target, progress, fin, J, h_j, F, h_F)` of fg.tex, with
+blocks named by root; `ThSlot` is the slot of `T_h` (the timeout arm reads it). -/
 structure ChainState (n : Nat) where
   /-- The latest block. -/
   L : Nat
@@ -62,10 +51,8 @@ structure ChainState (n : Nat) where
   target : Finset (Fin n)
   /-- `Q_prog`. -/
   prog : Finset (Fin n)
-  /-- `pending_finality`: pairs `(j, T)`, oldest first. -/
-  pending : List (Nat × Nat)
-  /-- `Q_fin(σ, j)`. -/
-  fin : Nat → Finset (Fin n)
+  /-- `Q_fin`: the counted votes to finalize the latest justification. -/
+  fin : Finset (Fin n)
   /-- The latest justification. -/
   J : Nat
   /-- Its height. -/
@@ -91,8 +78,7 @@ def init (gp : FGParams) : ChainState gp.n where
   ThSlot := 0
   target := ∅
   prog := ∅
-  pending := []
-  fin := fun _ => ∅
+  fin := ∅
   J := gp.genesis
   hj := 0
   F := gp.genesis
@@ -106,8 +92,12 @@ def previousHeightJustified (σ : ChainState n) : Prop := 0 < σ.hj ∧ σ.hj + 
 instance (σ : ChainState n) : Decidable σ.previousHeightJustified :=
   inferInstanceAs (Decidable (0 < σ.hj ∧ σ.hj + 1 = σ.h))
 
+/-- `pending_finality`: the latest justification `(h_j, J)` while it is not finalized. -/
+def pending (σ : ChainState n) : Option (Nat × Nat) :=
+  if σ.hF < σ.hj then some (σ.hj, σ.J) else none
+
 /-- `valid_attestation`: the attestation names the chain's own entry, or it is an
-older vote whose finality pair is pending. -/
+older vote whose finality pair is the pending one. -/
 def validAtt (σ : ChainState n) (a : Att n) : Prop :=
   (a.h = σ.h ∧ a.T = σ.Th) ∨ ∃ p ∈ a.fin.toList, p ∈ σ.pending ∧ p.1 < a.h ∧ a.h < σ.h
 
@@ -115,15 +105,13 @@ instance (σ : ChainState n) (a : Att n) : Decidable (σ.validAtt a) :=
   inferInstanceAs (Decidable ((a.h = σ.h ∧ a.T = σ.Th) ∨
     ∃ p ∈ a.fin.toList, p ∈ σ.pending ∧ p.1 < a.h ∧ a.h < σ.h))
 
-/-- `process_attestation`: set the finality bit for a pending finality pair, and the
+/-- `process_attestation`: set the finality bit for the pending finality pair, and the
 progress and target bits for the chain's own entry. -/
 def processAtt (σ : ChainState n) (a : Att n) : ChainState n :=
   let σ₁ : ChainState n :=
     match a.fin with
     | some p =>
-        if p ∈ σ.pending then
-          { σ with fin := Function.update σ.fin p.1 (insert a.val (σ.fin p.1)) }
-        else σ
+        if p ∈ σ.pending then { σ with fin := insert a.val σ.fin } else σ
     | none => σ
   if a.h = σ.h ∧ a.T = σ.Th then
     { σ₁ with prog := insert a.val σ₁.prog,
@@ -141,22 +129,10 @@ namespace QuorumStep
 
 variable {n : Nat} (Q : Finset (Fin n) → Prop) [DecidablePred Q]
 
-/-- The pending pair with the greatest height among those with a finality quorum
-(the first of equal heights). -/
-def bestFinal (σ : ChainState n) : Option (Nat × Nat) :=
-  σ.pending.foldl (fun acc p =>
-    if Q (σ.fin p.1) then
-      match acc with
-      | none => some p
-      | some r => if r.1 < p.1 then some p else some r
-    else acc) none
-
-/-- The finality step and the prune of `process_height_events`. -/
-def finalizePrune (σ : ChainState n) : ChainState n :=
-  let σ₁ := match bestFinal Q σ with
-    | some p => { σ with F := p.2, hF := p.1 }
-    | none => σ
-  { σ₁ with pending := σ₁.pending.filter (fun p => σ₁.hF < p.1) }
+/-- The finality step of `process_height_events`: a finality quorum finalizes the pending
+justification. -/
+def finalize (σ : ChainState n) : ChainState n :=
+  if σ.hF < σ.hj ∧ Q σ.fin then { σ with F := σ.J, hF := σ.hj } else σ
 
 /-- The justification test, read after the finality step: a target quorum,
 and at a height whose previous height is justified a finalized predecessor. -/
@@ -173,15 +149,12 @@ def timesOut (δt : Nat) (σ : ChainState n) : Prop :=
 instance (δt : Nat) (σ : ChainState n) : Decidable (timesOut Q δt σ) :=
   inferInstanceAs (Decidable (Q σ.prog ∧ σ.ThSlot + δt ≤ σ.s))
 
-/-- `process_height_events`: finalize, prune, then justify (and append the entry,
-keeping the newest `K_W` pairs) or time out. -/
+/-- `process_height_events`: finalize, then justify (the votes to finalize start again) or time
+out. -/
 def heightEvents (δt : Nat) (σ : ChainState n) : ChainState n :=
-  let σ₁ := finalizePrune Q σ
+  let σ₁ := finalize Q σ
   if justifies Q σ₁ then
-    let ps := σ₁.pending ++ [(σ₁.h, σ₁.Th)]
-    ChainState.advance
-      { σ₁ with J := σ₁.Th, hj := σ₁.h, pending := ps.drop (ps.length - FGParams.KW),
-                fin := Function.update σ₁.fin σ₁.h ∅ }
+    ChainState.advance { σ₁ with J := σ₁.Th, hj := σ₁.h, fin := ∅ }
   else if timesOut Q δt σ₁ then ChainState.advance σ₁
   else σ₁
 

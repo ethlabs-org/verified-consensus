@@ -57,18 +57,20 @@ theorem foldl_tvs_none (vs : List (Fin n)) (σ : ChainState n) (h T : Nat) (hh :
     rw [ih _ (by simp [ChainState.processAtt, hh, hT]) (by simp [ChainState.processAtt, hh, hT])]
     simp [ChainState.processAtt, hh, hT]
 
-/-- Counting target votes for the chain's own entry, with a pending finality pair `p`. -/
+/-- Counting target votes for the chain's own entry, with the pending finality pair `p`. -/
 theorem foldl_tvs_some (vs : List (Fin n)) (σ : ChainState n) (h T : Nat) (p : Nat × Nat)
-    (hh : σ.h = h) (hT : σ.Th = T) (hp : p ∈ σ.pending) :
+    (hh : σ.h = h) (hT : σ.Th = T) (hp : σ.pending = some p) :
     (tvs n vs h T (some p)).foldl ChainState.processAtt σ =
       { σ with prog := σ.prog ∪ vs.toFinset, target := σ.target ∪ vs.toFinset,
-               fin := Function.update σ.fin p.1 (σ.fin p.1 ∪ vs.toFinset) } := by
+               fin := σ.fin ∪ vs.toFinset } := by
   induction vs generalizing σ with
   | nil => simp [tvs]
   | cons v vs ih =>
     simp only [tvs, List.map_cons, List.foldl_cons] at ih ⊢
+    have hp' : (σ.processAtt ⟨v, h, T, false, some p⟩).pending = some p :=
+      (σ.processAtt_fields _).2.2.trans hp
     rw [ih _ (by simp [ChainState.processAtt, hh, hT, hp])
-      (by simp [ChainState.processAtt, hh, hT, hp]) (by simp [ChainState.processAtt, hh, hT, hp])]
+      (by simp [ChainState.processAtt, hh, hT, hp]) hp']
     simp [ChainState.processAtt, hh, hT, hp]
 
 /-- The validators `[a, b)` with `b ≤ n` are `b − a`. -/
@@ -143,10 +145,10 @@ theorem branch_F (vs : List (Fin n)) (hvs : (gp n).q ≤ vs.toFinset.card) (r₁
       [⟨r₁, 1, 0, tvs n vs 1 0 none, 0⟩, ⟨r₂, 2, 0, tvs n vs 2 r₁ (some (1, 0)), 0⟩,
        ⟨r₃, 3, 0, tvs n vs 3 r₂ (some (2, r₁)), 0⟩]).map (fun σ => σ.F) = some r₁ := by
   simp [FGParams.chainState, FGParams.stateTransition, ChainState.init, foldl_tvs_none,
-    foldl_tvs_some, mem_tvs, QuorumStep.heightEvents, QuorumStep.finalizePrune,
-    QuorumStep.bestFinal, QuorumStep.justifies, QuorumStep.timesOut, ChainState.advance,
+    foldl_tvs_some, mem_tvs, QuorumStep.heightEvents, QuorumStep.finalize, ChainState.pending,
+    QuorumStep.justifies, QuorumStep.timesOut, ChainState.advance,
     ChainState.previousHeightJustified, ChainState.validAtt, Att.WellFormed,
-    (gp n).on_iff, hvs, FGParams.KW]
+    (gp n).on_iff, hvs]
 
 theorem mem_bothAtts (a : Att n) : a ∈ bothAtts n ↔
     (∃ v : Fin n, v.val < (gp n).q ∧ (⟨v, 1, 0, false, none⟩ : Att n) = a) ∨

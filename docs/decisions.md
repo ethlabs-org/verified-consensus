@@ -956,8 +956,8 @@ recorded reason says so. The rules are in `specs/epbs-goldilocks/tex/spec.tex`.
   and its growing copy) asks the honest proposal to include the pooled attestations for its parent's current entry
   (its height and entry, target or timeout), not every pooled attestation valid against the parent's state (CLAIMS
   P5, `proposal_attestations`). No FG liveness lemma uses the older votes that `valid_attestation` also accepts (a
-  lower height with a pending finality pair): every pending pair a lemma finalizes is finalized through the finality
-  pair of the current entry's target attestations. The pending list keeps only the newest pair (`K_W = 1`).
+  lower height with the pending finality pair): every pair a lemma finalizes is finalized through the finality
+  pair of the current entry's target attestations.
   So G1.6–G1.8 are stronger, and the statement shows that liveness does
   not need old votes. C1.2's conclusion, a literal good window, is weaker in that field alone; the composition still
   proves it from `proposal_attestations`, and every consumer builds against the narrower field.

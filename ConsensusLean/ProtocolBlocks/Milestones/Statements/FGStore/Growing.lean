@@ -127,11 +127,11 @@ def PreviousHeightJustifiedEntry : Prop :=
 /-- **G1.7, entry whose previous height is not justified, two windows (theorem B).** Let `U` be an
 entry whose previous height is not justified (height `h`, entry block `T`) with `GW(U, a₀, k_F)`
 (target attestations, no finality pair needed). Then `U` justifies at a block `X` of `B*₀`'s chain
-(so `u₁ = X.slot ≤ u₀ + D₀`), appending `Q = (h, T_h)`, and `X` enters a height whose previous
-height is justified `E₁` (its own entry) with predecessor `Q`. If moreover `GW(E₁, a₁, k_F)` for
-that actual entry `X`, with serving block `B*₁`, then on the chain of `B*₁` the pair `Q` is
-finalized at a block `Z ⪯ B*₁` (so by `u₁ + D₁ ≤ u₀ + D₀ + D₁`): `σ[Z].F = T_h`, which covers `T_h`
-and every ancestor.
+(so `u₁ = X.slot ≤ u₀ + D₀`), with `Q = (h, T_h)` not finalized yet, and `X` enters a height whose
+previous height is justified `E₁` (its own entry) with predecessor `Q`. If moreover
+`GW(E₁, a₁, k_F)` for that actual entry `X`, with serving block `B*₁`, then on the chain of `B*₁`
+the pair `Q` is finalized at a block `Z ⪯ B*₁` (so by `u₁ + D₁ ≤ u₀ + D₀ + D₁`): `σ[Z].F = T_h`,
+which covers `T_h` and every ancestor.
 -/
 def PreviousHeightNotJustifiedEntry : Prop :=
   ∀ (acp₀ : ACP) (H : Time → Set (Fin P.n)) (U : Set (NodeBlock P ACP)) (tr : FGTrace P ACP),
@@ -142,7 +142,7 @@ def PreviousHeightNotJustifiedEntry : Prop :=
     ¬ ((tr.store p i).σ T.root).previousHeightJustified →
     ∃ X, JustifiesEntry P ACP (tr.store p (i + 1)) T ((tr.store p i).σ T.root).h X ∧
       (tr.store p (i + 1)).Anc X Bs ∧
-      (((tr.store p i).σ T.root).h, T.root) ∈ ((tr.store p (i + 1)).σ X.root).pending ∧
+      ((tr.store p (i + 1)).σ X.root).hF < ((tr.store p i).σ T.root).h ∧
       ((tr.store p (i + 1)).σ X.root).h = ((tr.store p i).σ T.root).h + 1 ∧
       ((tr.store p (i + 1)).σ X.root).Th = X.root ∧
       ((tr.store p (i + 1)).σ X.root).previousHeightJustified ∧

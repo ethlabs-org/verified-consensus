@@ -78,7 +78,7 @@ its good window `trS_goodWindow` gives `previousHeightNotJustified_entry`'s full
 theorem trS_previousHeightNotJustifiedEntry :
     ∃ X, JustifiesEntry P₁ Unit (trS.store w₀ (2 + 1)) g₁ ((trS.store w₀ 2).σ g₁.root).h X ∧
       (trS.store w₀ (2 + 1)).Anc X Bs ∧
-      (((trS.store w₀ 2).σ g₁.root).h, g₁.root) ∈ ((trS.store w₀ (2 + 1)).σ X.root).pending ∧
+      ((trS.store w₀ (2 + 1)).σ X.root).hF < ((trS.store w₀ 2).σ g₁.root).h ∧
       ((trS.store w₀ (2 + 1)).σ X.root).h = ((trS.store w₀ 2).σ g₁.root).h + 1 ∧
       ((trS.store w₀ (2 + 1)).σ X.root).Th = X.root ∧
       ((trS.store w₀ (2 + 1)).σ X.root).previousHeightJustified ∧
@@ -105,7 +105,7 @@ theorem trS_justifier :
     (∀ X, JustifiesEntry P₁ Unit (trS.store w₀ (2 + 1)) g₁ ((trS.store w₀ 2).σ g₁.root).h X →
       X = Bs) ∧
     ((trS.store w₀ 2).σ g₁.root).h = 1 ∧
-    ((trS.store w₀ (2 + 1)).σ Bs.root).pending = [(1, g₁.root)] ∧
+    ((trS.store w₀ (2 + 1)).σ Bs.root).pending = some (1, g₁.root) ∧
     ((trS.store w₀ (2 + 1)).σ Bs.root).h = 2 ∧ ((trS.store w₀ (2 + 1)).σ Bs.root).Th = Bs.root ∧
     ((trS.store w₀ (2 + 1)).σ Bs.root).hj = 1 ∧
     ((trS.store w₀ (2 + 1)).σ Bs.root).J = g₁.root ∧
@@ -154,10 +154,10 @@ theorem onAttestation_stBs : stBs.onAttestation a₁ = stBa := rfl
 /-- `w₀`'s proposal of slot `2` on `Bs` carrying `a₁`: root `2`. -/
 def Bf : NodeBlock P₁ Unit := ⟨2, some 1, 2, w₀, 0, [a₁], ()⟩
 
-/-- The chain state of `Bf`: `a₁` sets the finality bit of `(1, 0)` (a finality quorum, `q = 1`),
-so `(1, 0)` is finalized (`F = 0`, `h_F = 1`) and pruned; `a₁` is also a target quorum for `Bs`,
-whose previous height is justified with `h_F = h_j`, so `Bf` justifies `Bs` (`J = 1`, `h_j = 2`,
-pending `[(2, 1)]`) and enters height `3` with entry `Bf`. -/
+/-- The chain state of `Bf`: `a₁` sets the finality bit of `(1, 0)` (a finality quorum, `q = 1`), so
+`(1, 0)` is finalized (`F = 0`, `h_F = 1`); `a₁` is also a target quorum for `Bs`, whose previous
+height is justified with `h_F = h_j`, so `Bf` justifies `Bs` (`J = 1`, `h_j = 2`, not finalized) and
+enters height `3` with entry `Bf`. -/
 def σBf : FG.ChainState P₁.n where
   L := 2
   s := 2
@@ -166,8 +166,7 @@ def σBf : FG.ChainState P₁.n where
   ThSlot := 2
   target := ∅
   prog := ∅
-  pending := [(2, 1)]
-  fin := Function.update (Function.update σBs.fin 1 (insert w₀ (σBs.fin 1))) 2 ∅
+  fin := ∅
   J := 1
   hj := 2
   F := 0
@@ -473,7 +472,7 @@ theorem trJ_genesis_goodWindow : GoodWindow P₁ Unit {w₀} trJ 1 g₁ 0 0 w₀
 theorem trJ_previousHeightNotJustifiedEntry :
     ∃ X, JustifiesEntry P₁ Unit (trJ.store w₀ (2 + 1)) g₁ ((trJ.store w₀ 2).σ g₁.root).h X ∧
       (trJ.store w₀ (2 + 1)).Anc X Bs ∧
-      (((trJ.store w₀ 2).σ g₁.root).h, g₁.root) ∈ ((trJ.store w₀ (2 + 1)).σ X.root).pending ∧
+      ((trJ.store w₀ (2 + 1)).σ X.root).hF < ((trJ.store w₀ 2).σ g₁.root).h ∧
       ((trJ.store w₀ (2 + 1)).σ X.root).h = ((trJ.store w₀ 2).σ g₁.root).h + 1 ∧
       ((trJ.store w₀ (2 + 1)).σ X.root).Th = X.root ∧
       ((trJ.store w₀ (2 + 1)).σ X.root).previousHeightJustified ∧
@@ -522,12 +521,11 @@ theorem trS_justifier_finalizes_nothing :
       ((trS.store w₀ (2 + 1)).σ X.root).F = ((trS.store w₀ 2).σ g₁.root).F ∧
       ((trS.store w₀ (2 + 1)).σ X.root).hF = ((trS.store w₀ 2).σ g₁.root).hF ∧
       ((trS.store w₀ 2).σ g₁.root).hF = 0 ∧ ((trS.store w₀ 2).σ g₁.root).hj = 0 ∧
-      ((trS.store w₀ (2 + 1)).σ X.root).hF < ((trS.store w₀ 2).σ g₁.root).h ∧
-      (((trS.store w₀ 2).σ g₁.root).h, g₁.root) ∈ ((trS.store w₀ (2 + 1)).σ X.root).pending := by
+      ((trS.store w₀ (2 + 1)).σ X.root).hF < ((trS.store w₀ 2).σ g₁.root).h := by
   intro X hX
   obtain rfl := trS_justifier.1 X hX
   rw [trS_store.1, trS_store.2]
-  exact ⟨rfl, rfl, rfl, rfl, by decide, List.mem_singleton_self _⟩
+  exact ⟨rfl, rfl, rfl, rfl, by decide⟩
 
 /-- (control) At the G1.6 witness, the justifying block finalizes the predecessor and only it:
 `σ[X].h_F` rises from the entry state's `0` to `1 = h − 1`, but stays below `h = 2`, and
@@ -539,14 +537,14 @@ theorem trJ_justifier_finalizes_predecessor_only :
       ((trJ.store w₀ 5).σ Bs.root).hF < ((trJ.store w₀ (5 + 1)).σ X.root).hF ∧
       ((trJ.store w₀ (5 + 1)).σ X.root).hF + 1 = ((trJ.store w₀ 5).σ Bs.root).h ∧
       ((trJ.store w₀ (5 + 1)).σ X.root).F ≠ Bs.root ∧
-      (((trJ.store w₀ 5).σ Bs.root).h, Bs.root) ∈ ((trJ.store w₀ (5 + 1)).σ X.root).pending ∧
+      ((trJ.store w₀ (5 + 1)).σ X.root).hF < ((trJ.store w₀ 5).σ Bs.root).h ∧
       ((trJ.store w₀ (5 + 1)).σ X.root).h = ((trJ.store w₀ 5).σ Bs.root).h + 1 ∧
       ((trJ.store w₀ (5 + 1)).σ X.root).Th = X.root ∧
       ((trJ.store w₀ (5 + 1)).σ X.root).previousHeightJustified := by
   intro X hX
   obtain rfl := trJ_justifier.1 X hX
   rw [trJ_store.2.2.2.1, trJ_store.2.2.2.2]
-  exact ⟨by decide, rfl, by decide, List.mem_singleton_self _, rfl, rfl, by decide⟩
+  exact ⟨by decide, rfl, by decide, by decide, rfl, rfl, by decide⟩
 
 /-- On `trJ`, no good window has the entry `Bf`: `w₀` accepts blocks only at cuts `2` and `5`,
 before it holds `Bf`. So G1.7's second-window clause for the entry `Bs` would be vacuous on

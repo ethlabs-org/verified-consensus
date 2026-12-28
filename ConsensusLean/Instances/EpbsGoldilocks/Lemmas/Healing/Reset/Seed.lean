@@ -5,6 +5,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.CallSt
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Healing
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.ProposalReady
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.ReportPair
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.Window
 import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Certificates
 import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Client
 import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Client
@@ -306,17 +307,10 @@ theorem fin_pair_entry_of_attest {P : Goldilocks.Params} {ACP : Type} {acp₀ : 
   obtain ⟨-, -, hah, haT, hfp, -⟩ := FG.Record.createAtt_some hatt
   rw [← hEr] at hfp hah haT
   rw [hfin] at hfp
-  obtain ⟨hJ, hpend⟩ := ProtocolBlocks.chain_pairs_entry hr hE
-  unfold FG.Record.finalityPair at hfp
-  split_ifs at hfp with hb
-  · simp only [Option.some.injEq, Prod.mk.injEq] at hfp
-    obtain ⟨rfl, rfl⟩ := hfp
-    obtain ⟨Z, hZ, hZE, hZr, hZh, hZT⟩ := hJ hb.1
-    exact ⟨Z, hZ, E, hE, by rw [haT, hET], hah.symm, hZE, hZr, hZh, hZT⟩
-  · rcases FG.Record.foldl_newest_mem_or_initial hfp.symm with h' | h'
-    · cases h'
-    · obtain ⟨Z, hZ, hZE, hZr, hZh, hZT⟩ := hpend _ (List.mem_filter.1 h').1
-      exact ⟨Z, hZ, E, hE, by rw [haT, hET], hah.symm, hZE, hZr, hZh, hZT⟩
+  obtain ⟨hlt, -, he⟩ := FG.Record.finalityPair_eq_some.1 hfp.symm
+  obtain ⟨rfl, rfl⟩ := Prod.mk.inj he
+  obtain ⟨Z, hZ, hZE, hZr, hZh, hZT⟩ := ProtocolBlocks.chain_justification_entry hr hE (by omega)
+  exact ⟨Z, hZ, E, hE, by rw [haT, hET], hah.symm, hZE, hZr, hZh, hZT⟩
 
 section Entries
 
@@ -541,13 +535,11 @@ theorem signAt_normal {H : Nat} {Q : Beacon (Fintype.card V)} {K : Nat}
     have := (hon (hsub hX) hEQ hXs' (hah' ▸ hH)).1 T' (Or.inl (by rw [← hah']; exact hT'))
     exact hne (by rw [hT', this, haT, hXs])
   · -- the justified predecessor
-    have hb' : ((fgBeforeCall r x k q).σ X.root).previousHeightJustified := by
-      rw [← hσX]; exact hb
     have hhj' : 1 ≤ ((fgBeforeCall r x k q).σ X.root).hj := by
       have : ((fgBeforeCall r x k q).σ X.root).hj = σe.hj := by rw [← hσX]
       omega
-    obtain ⟨hJe, -⟩ := ProtocolBlocks.chain_pairs_entry hfr hX
-    obtain ⟨Z, hZ, hZX, hZr, hZh, hZs⟩ := hJe hhj'
+    obtain ⟨Z, hZ, hZX, hZr, hZh, hZs⟩ :=
+      ProtocolBlocks.chain_justification_entry hfr hX hhj'
     have hσZ := hσ Z hZ
     have hZst := hsub hZ
     have hZQ : st.Anc Z Q := (hZX.mono hsub).trans hEQ
@@ -574,10 +566,7 @@ theorem signAt_normal {H : Nat} {Q : Beacon (Fintype.card V)} {K : Nat}
       · cases hl : (Reads.atCut r x k).node.record.lock σe.hj with
         | none => exact Or.inl rfl
         | some T => exact Or.inr (by rw [hlk T hl, hJ])
-    rw [hfp]
-    have hσe : (fgBeforeCall r x k q).σ X.root = σe := hσX.symm
-    rw [hσe]
-    unfold FG.Record.finalityPair
-    rw [ite_eq_left_of_eq_true _ _ (eq_true hb), ite_eq_left_of_eq_true _ _ (eq_true hpermit)]
+    rw [hfp, ← hσX]
+    exact FG.Record.finalityPair_eq_some.2 ⟨(hr.entry_facts hE hXs').2 hb, hpermit, rfl⟩
 
 end Consensus.EpbsGoldilocks

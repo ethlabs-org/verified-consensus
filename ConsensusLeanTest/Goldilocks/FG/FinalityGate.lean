@@ -12,10 +12,10 @@ block `B` is accepted on `σP`, and `σPre` is the state that `stateTransition` 
 `heightEvents` (the attestations counted, the latest block set), before the finality step.
 Labelled by kind (CONTRIBUTING "Statements"):
 
-* (a) `finality_gate_premises`: the five premises of `FinalityBeforeGate` hold together at
+* (a) `finality_gate_premises`: the premises of `FinalityBeforeGate` hold together at
   `σPre`, with `J` not genesis and a target quorum. `finality_gate_witness` is
   `finality_before_gate`'s conclusion there: the finality step finalizes `(h_j, J) = (2, 1)` and
-  the same block justifies; `finalizePrune_σPre` computes the same values directly.
+  the same block justifies; `finalize_σPre` computes the same values directly.
 * (c) `control_premises`: block `B'` differs from `B` only in validator `2`'s finality pair,
   which it leaves empty, so `q − 1 = 2` validators sign the finality pair `(2, 1)`. `B'` is
   accepted on `σP`, and its pre-finalize state `σPre'` keeps every other premise and the target
@@ -46,8 +46,8 @@ justified by block `1` (not genesis), genesis finalized at height `1`, `(2, 1)` 
 finality bit, no target or progress bit. -/
 theorem σP_eq :
     σP.h = 3 ∧ σP.Th = 2 ∧ σP.hj = 2 ∧ σP.J = 1 ∧
-      (σP.L, σP.s, σP.ThSlot, σP.F, σP.hF) = (2, 2, 2, 0, 1) ∧ σP.pending = [(2, 1)] ∧
-      σP.fin 2 = ∅ ∧ σP.target = ∅ ∧ σP.prog = ∅ ∧ σP.previousHeightJustified ∧
+      (σP.L, σP.s, σP.ThSlot, σP.F, σP.hF) = (2, 2, 2, 0, 1) ∧ σP.pending = some (2, 1) ∧
+      σP.fin = ∅ ∧ σP.target = ∅ ∧ σP.prog = ∅ ∧ σP.previousHeightJustified ∧
       σP.J ≠ gp4.genesis := by
   decide +kernel
 
@@ -76,40 +76,39 @@ theorem chainState_chainA : gp4.chainState chainA = some (post σPre) := by
   exact stateTransition_B
 
 /-- The pre-finalize state `σPre`: `σP` with slot `3`, latest block `3`, and the finality bits
-of `0, 1, 2` for height `2`; the target and progress bits of `0, 1, 2`. -/
+of `0, 1, 2` for `(2, 1)`; the target and progress bits of `0, 1, 2`. -/
 theorem σPre_eq :
     σPre.h = 3 ∧ σPre.Th = 2 ∧ σPre.hj = 2 ∧ σPre.J = 1 ∧
       (σPre.L, σPre.s, σPre.ThSlot, σPre.F, σPre.hF) = (3, 3, 2, 0, 1) ∧
-      σPre.pending = [(2, 1)] ∧ σPre.fin 2 = {0, 1, 2} ∧ σPre.target = {0, 1, 2} ∧
+      σPre.pending = some (2, 1) ∧ σPre.fin = {0, 1, 2} ∧ σPre.target = {0, 1, 2} ∧
       σPre.prog = {0, 1, 2} := by
   decide +kernel
 
 /-! ## The witness -/
 
-/-- (a) The premises of `FinalityBeforeGate` hold together at `σPre`: previous height justified,
-`(h_j, J) = (2, 1)` pending, the pending pairs increasing and none above `h_j`, a finality quorum
-for `h_j`; and `J` is not genesis, and there is a target quorum. -/
+/-- (a) The premises of `FinalityBeforeGate` hold together at `σPre`: `(h_j, J) = (2, 1)` is not
+finalized and has a finality quorum; and the previous height is justified, `J` is not genesis, and
+there is a target quorum. -/
 theorem finality_gate_premises :
-    σPre.previousHeightJustified ∧ (σPre.hj, σPre.J) ∈ σPre.pending ∧
-      σPre.pending.Pairwise (fun p r => p.1 < r.1) ∧ (∀ p ∈ σPre.pending, p.1 ≤ σPre.hj) ∧
-      Q (σPre.fin σPre.hj) ∧ σPre.J ≠ gp4.genesis ∧ Q σPre.target := by
+    σPre.previousHeightJustified ∧ σPre.hF < σPre.hj ∧ Q σPre.fin ∧ σPre.J ≠ gp4.genesis ∧
+      Q σPre.target := by
   decide +kernel
 
 /-- `finality_before_gate` at `σPre`: the finality step finalizes `J = 1` at `h_j = 2`, and the
 same block justifies. -/
 theorem finality_gate_witness :
-    (finalizePrune Q σPre).hF = 2 ∧ (finalizePrune Q σPre).F = 1 ∧
-      justifies Q (finalizePrune Q σPre) := by
-  obtain ⟨hb, hm, hpw, hle, hq, -, ht⟩ := finality_gate_premises
-  obtain ⟨hF, hJ, hjust⟩ := finality_before_gate gp4 Q σPre hb hm hpw hle hq
+    (finalize Q σPre).hF = 2 ∧ (finalize Q σPre).F = 1 ∧
+      justifies Q (finalize Q σPre) := by
+  obtain ⟨-, hlt, hq, -, ht⟩ := finality_gate_premises
+  obtain ⟨hF, hJ, hjust⟩ := finality_before_gate gp4 Q σPre hlt hq
   obtain ⟨-, -, hhj, hJ', -⟩ := σPre_eq
   exact ⟨hF.trans hhj, hJ.trans hJ', hjust ht⟩
 
-/-- The finality step at `σPre`, computed: `(2, 1)` finalized and pruned, the block justifies;
-the accepted state enters height `4` by block `3`, justifying block `2` at height `3`. -/
-theorem finalizePrune_σPre :
-    (finalizePrune Q σPre).hF = 2 ∧ (finalizePrune Q σPre).F = 1 ∧
-      (finalizePrune Q σPre).pending = [] ∧ justifies Q (finalizePrune Q σPre) ∧
+/-- The finality step at `σPre`, computed: `(2, 1)` finalized and nothing pending, the block
+justifies; the accepted state enters height `4` by block `3`, justifying block `2` at height `3`. -/
+theorem finalize_σPre :
+    (finalize Q σPre).hF = 2 ∧ (finalize Q σPre).F = 1 ∧
+      (finalize Q σPre).pending = none ∧ justifies Q (finalize Q σPre) ∧
       ((post σPre).h, (post σPre).Th, (post σPre).hj,
         (post σPre).J, (post σPre).hF, (post σPre).F) =
         (4, 3, 3, 2, 2, 1) := by
@@ -141,32 +140,30 @@ theorem stateTransition_B' : gp4.stateTransition σP B' = some (post σPre') := 
   rw [FGParams.stateTransition, ite_eq_left (by decide +kernel)]
   rfl
 
-/-- `σPre'` agrees with `σPre` except for the finality bits of height `2`: only `0` and `1`. -/
+/-- `σPre'` agrees with `σPre` except for the finality bits: only `0` and `1`. -/
 theorem σPre'_eq :
     (σPre'.h, σPre'.Th, σPre'.hj, σPre'.J) = (σPre.h, σPre.Th, σPre.hj, σPre.J) ∧
       (σPre'.L, σPre'.s, σPre'.ThSlot, σPre'.F, σPre'.hF) =
         (σPre.L, σPre.s, σPre.ThSlot, σPre.F, σPre.hF) ∧
       σPre'.pending = σPre.pending ∧ σPre'.target = σPre.target ∧ σPre'.prog = σPre.prog ∧
-      σPre'.fin 2 = {0, 1} := by
+      σPre'.fin = {0, 1} := by
   decide +kernel
 
 /-- (c) At `σPre'` every premise of `FinalityBeforeGate` but the finality quorum holds, with
-`J` not genesis and a target quorum; the finality bits for `h_j` are `q − 1 = 2`. -/
+`J` not genesis and a target quorum; the finality bits are `q − 1 = 2`. -/
 theorem control_premises :
-    σPre'.previousHeightJustified ∧ (σPre'.hj, σPre'.J) ∈ σPre'.pending ∧
-      σPre'.pending.Pairwise (fun p r => p.1 < r.1) ∧ (∀ p ∈ σPre'.pending, p.1 ≤ σPre'.hj) ∧
-      σPre'.J ≠ gp4.genesis ∧ Q σPre'.target ∧
-      (σPre'.fin σPre'.hj).card = gp4.q - 1 ∧ ¬ Q (σPre'.fin σPre'.hj) := by
+    σPre'.previousHeightJustified ∧ σPre'.hF < σPre'.hj ∧ σPre'.J ≠ gp4.genesis ∧
+      Q σPre'.target ∧ σPre'.fin.card = gp4.q - 1 ∧ ¬ Q σPre'.fin := by
   decide +kernel
 
 /-- (c) Without the finality quorum the conclusion of `FinalityBeforeGate` fails at `σPre'`:
 the finality step keeps `F = 0` at `h_F = 1 < h_j`, `(2, 1)` stays pending, and the block does not
 justify; the accepted state stays at height `3`. -/
 theorem control_not_finalized :
-    (finalizePrune Q σPre').hF = 1 ∧ (finalizePrune Q σPre').F = 0 ∧
-      (finalizePrune Q σPre').hF < σPre'.hj ∧ (finalizePrune Q σPre').F ≠ σPre'.J ∧
-      (σPre'.hj, σPre'.J) ∈ (finalizePrune Q σPre').pending ∧
-      ¬ justifies Q (finalizePrune Q σPre') ∧
+    (finalize Q σPre').hF = 1 ∧ (finalize Q σPre').F = 0 ∧
+      (finalize Q σPre').hF < σPre'.hj ∧ (finalize Q σPre').F ≠ σPre'.J ∧
+      (σPre'.hj, σPre'.J) ∈ (finalize Q σPre').pending ∧
+      ¬ justifies Q (finalize Q σPre') ∧
       ((post σPre').h, (post σPre').hj,
         (post σPre').hF) = (3, 2, 1) := by
   decide +kernel

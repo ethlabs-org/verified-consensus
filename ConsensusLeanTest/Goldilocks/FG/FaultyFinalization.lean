@@ -479,16 +479,17 @@ theorem faulty_finalizes :
       rw [FGTrace.store, ffTr_state_tail]
       rfl
 
-/-- (a) The faulty validator's vote is necessary for the finalization. In validator `0`'s FG
-state after `B₃`, the chain state of `B₃` finalizes `B₁` (`F = B₁.root`) through the finality
-bits at height `2`, set by the votes of `B₃` with finality pair `(2, B₁)`: they are exactly
-`{0, 1, 3}`, a quorum (`q = 3`). Without the faulty validator `3`, the honest signers `{0, 1}`
-are fewer than `q`. -/
+/-- (a) The faulty validator's vote is necessary for the finalization. In validator `0`'s FG state
+after `B₃`, the chain state of `B₃` finalizes `B₁` (`F = B₁.root`) through the finality bits that
+`B₃` counts on `B₂`'s chain state, set by its votes with finality pair `(2, B₁)`: they are exactly
+`{0, 1, 3}`, a quorum (`q = 3`). Without the faulty validator `3`, the honest signers `{0, 1}` are
+fewer than `q`. -/
 theorem finality_quorum_needs_v₃ :
+    let counted := B₃.fgPayload.foldl ChainState.processAtt ((ffTr.store v₀ 11).σ B₂.root)
     ((ffTr.store v₀ 11).σ B₃.root).F = B₁.root ∧ ((ffTr.store v₀ 11).σ B₃.root).hF = 2 ∧
-      ((ffTr.store v₀ 11).σ B₃.root).fin 2 = {v₀, v₁, v₃} ∧ P₄.fg.q = 3 ∧
+      counted.fin = {v₀, v₁, v₃} ∧ P₄.fg.q = 3 ∧
       vote₃ v₃ ∈ B₃.fgPayload ∧ (vote₃ v₃).fin = some (2, B₁.root) ∧ v₃ ∉ H₄ ∧
-      (((ffTr.store v₀ 11).σ B₃.root).fin 2).erase v₃ = {v₀, v₁} ∧
+      counted.fin.erase v₃ = {v₀, v₁} ∧
       ({v₀, v₁} : Finset (Fin P₄.n)).card < P₄.fg.q := by
   rw [FGTrace.store, ffTr_state.2.2.2.2.2.2.2.2.2.2.2.1]
   exact ⟨by decide, by decide, by decide, by decide, by decide, rfl, v₃_not_mem, by decide,

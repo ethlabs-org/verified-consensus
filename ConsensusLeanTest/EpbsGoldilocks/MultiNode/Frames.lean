@@ -96,9 +96,9 @@ theorem onBlock_init (as : List (FG.Att sp2.toParams.n)) :
       unfold FG.FGParams.stateTransition; split
       · rfl
       · contradiction, ?_⟩
-    simp only [Block.fgView, hf, FG.QuorumStep.heightEvents, FG.QuorumStep.finalizePrune,
-      FG.QuorumStep.bestFinal, FG.QuorumStep.justifies, FG.QuorumStep.timesOut, FG.ChainState.init,
-      Goldilocks.Params.fg, st0, Store.init, List.foldl_nil]
+    simp only [Block.fgView, hf, FG.QuorumStep.heightEvents, FG.QuorumStep.finalize,
+      FG.QuorumStep.justifies, FG.QuorumStep.timesOut, FG.ChainState.init,
+      Goldilocks.Params.fg, st0, Store.init, List.foldl_nil, lt_irrefl, false_and, ↓reduceIte]
     split_ifs with h1 h2
     · exact absurd ((FG.QuorumRule.stock_on (hn := sp2.toParams.hn)).1 h1.1) hq
     · exact absurd ((FG.QuorumRule.stock_on (hn := sp2.toParams.hn)).1 h2.1) hq

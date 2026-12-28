@@ -49,9 +49,9 @@ theorem signAt_fgObject {r : (epbsSystem ep V).Run} {x : V} {i : Nat}
     obtain ⟨h, -⟩ := FG.Record.createAtt_some hatt
     rw [h]
     exact atCut_key r x i
-  obtain ⟨h1, h2, h3⟩ := Store.entry_input (reachable_fgBeforeCall (r := r) x i q)
+  obtain ⟨h1, h2⟩ := Store.entry_input (reachable_fgBeforeCall (r := r) x i q)
     ((fgBeforeCall r x i q).σ B.root).Th
-  refine ⟨O, ?_, hO, hm, hval ▸ hau, hb, Compose.createAtt_wellFormed h1 h2 h3 hatt⟩
+  refine ⟨O, ?_, hO, hm, hval ▸ hau, hb, Compose.createAtt_wellFormed h1 h2 hatt⟩
   rwa [(sendsAt_time hsend).1]
 
 /-- Under Healthy, an honest FG attestation released at `τ ≥ 0` is held by every node honest at

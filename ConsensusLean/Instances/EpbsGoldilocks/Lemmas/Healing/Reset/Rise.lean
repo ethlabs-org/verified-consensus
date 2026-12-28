@@ -75,7 +75,7 @@ theorem fin_le_hj_of_signAt (hclean : CleanRun r) (hagree : HeldCertsAgree r)
   rw [← hXr] at hatt
   obtain ⟨-, -, -, -, hfp, -⟩ := FG.Record.createAtt_some hatt
   rw [hfp] at hfin
-  obtain ⟨C, hC, hCj, -⟩ := ProtocolBlocks.finalityPair_justified hreach hX hfin
+  obtain ⟨C, hC, hCj, -⟩ := ProtocolBlocks.finalityPair_justified hX hfin
   refine ⟨q, hql, ?_⟩
   exact (le_of_eq hCj.symm).trans
     (hj_le_cache_of_agree hreach (hagree.beforeCall hclean.1 hk hy hk hy q q) hC)

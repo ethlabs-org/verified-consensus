@@ -18,7 +18,7 @@ default `committeeSize = n` makes every validator a member in every slot. The sw
 `optimistic`, one value for the whole protocol, says whether the optimistic confirmation runs;
 the spec's protocol runs it (the default). The switch `deepDepth`, one value for the whole
 protocol, says whether `ac_to_fg` falls back to deep sources and at which depth `D` (in slots);
-the spec's protocol reads fast locks only (`none`, the default). `K_W`, `δ_t`'s lower bound and
+the spec's protocol reads fast locks only (`none`, the default). The lower bound of `δ_t` and
 the source delay are the FG's and the regimes' (goldilocks-spec §"Schedule"); no AC rule reads
 them. -/
 

@@ -27,7 +27,6 @@
 \newcommand{\progressBit}{\mathsf{progress}}
 \newcommand{\Qtarget}{Q_{\mathrm{target}}}
 \newcommand{\Qprog}{Q_{\mathrm{prog}}}
-\newcommand{\pendingFinality}{\mathsf{pending\_finality}}
 \newcommand{\finalityParticipation}{\mathsf{finality\_participation}}
 \newcommand{\Qfin}{Q_{\mathrm{fin}}}
 
@@ -73,7 +72,7 @@ old Lean model's names use FGSA for the protocol).
 The Lean model of this repository
 (\texttt{ConsensusLean/Instances/Goldilocks/Spec}) follows this
 specification: it has the fast path and the FG changes of
-Section~\ref{sec:fast-path}, loose BJ with $K_W=1$ (P8) and the weak E1
+Section~\ref{sec:fast-path}, loose BJ (P8) and the weak E1
 (P9) among them, and the sleep and restart of item~(k).  This section and
 Section~\ref{sec:fast-path} compare the specification with the old Lean
 model, the earlier round-model protocol text and its Lean development (not
@@ -298,18 +297,17 @@ them (\texttt{ConsensusLean/Instances/Goldilocks/Spec}; for the locks of P5,
   a height whose previous height is justified waits for the finality of its predecessor.  The client
   reads its finality pair from the entry state of its source, not from the
   head: at such a height the predecessor whenever the record allows it,
-  with no test of finalized status, and at another height the newest
-  pending pair that the record allows; there is no $h\leq h_f$ clear.
-  $K_W=1$, and $\delta_{\mathrm t}\geq x+c_F+k_F$ in place of
+  with no test of finalized status, and at another height the
+  pending pair if the record allows it; there is no $h\leq h_f$ clear.
+  $\delta_{\mathrm t}\geq x+c_F+k_F$ in place of
   $\delta_{\mathrm t}=2R$.  The old Lean transition justifies at every target
   quorum, its consumption invariant (I7) says so, and its window test
   \texttt{progReady} can cross a blocked target quorum before the timeout.
   None of the claims of Section~\ref{sec:continuation-claims}, and no finality
   claim of the old Lean model, covers this item.  The Lean model of this
   repository has it: its justification test (\texttt{justifies}) asks at such
-  a height for a finalized predecessor, its client reads
-  \texttt{finalityPair} from the entry state of its source, and its FG
-  window is \texttt{KW}~$=1$.
+  a height for a finalized predecessor, and its client reads
+  \texttt{finalityPair} from the entry state of its source.
 \item[(P9)] \emph{Weak E1} (\texttt{shared/fg.tex}).  E1 needs the height
   pair at~$h$ to name a block other than the block of the finality pair
   at~$h$, for a timeout as for a target vote: a timeout $(h,T,\mathsf{true})$

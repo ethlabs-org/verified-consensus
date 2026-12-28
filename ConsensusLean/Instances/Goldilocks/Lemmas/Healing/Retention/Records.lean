@@ -14,7 +14,7 @@ An honest client record changes only when the node signs
 (`record_attestation`, the only writer; the record is durable over restarts): its target and
 timeout entries at `h` name the height pair of an attestation it signed at `h`, its lock entry at
 `h` the finality pair `(h, ·)` of one (`client_record_origin_from`). The finality pair names an
-entry on the chain of the source's entry (`signed_fin_pair_entry_of_run`, `chain_pairs_entry`).
+entry on the chain of the source's entry (`signed_fin_pair_entry_of_run`).
 Two entries at one height below a single block are equal (`self_entries_eq`). -/
 
 namespace Consensus.Goldilocks.Healing
@@ -27,9 +27,9 @@ variable {sp : ACParams}
   {proposer : Nat → Fin sp.n}
 
 /-- **The finality pair of an honest attestation names an entry of its source's chain** (G0.2
-(h)): the finality pair `(h, r)` that `fg_attest` signs (the justification of the entry state at an
-entry whose previous height is justified, or one of its pending pairs) names the entry at height `h`
-of an ancestor-or-self `J` of the source's entry `E` (whose root is the signed `T`). -/
+(h)): the finality pair `(h, r)` that `fg_attest` signs, the pending justification of the entry
+state, names the entry at height `h` of an ancestor-or-self `J` of the source's entry `E` (whose
+root is the signed `T`). -/
 theorem signed_fin_pair_entry_of_run {ini}
     (hrun : GoldilocksRun proposer dg H tr ini)
     {y : Fin sp.n} (hy : y ∈ H)
@@ -49,24 +49,17 @@ theorem signed_fin_pair_entry_of_run {ini}
   · have hg : ((tr.state y k).fg.σ src.root).Th = sp.genesisRoot := by
       rw [ProtocolBlocks.σ_of_blocks_none hr hs']; rfl
     rw [hg, Store.Reachable.σ_genesis hr] at hfp
-    simp [FG.Record.finalityPair, FG.ChainState.previousHeightJustified, FG.ChainState.init] at hfp
+    exact absurd (FG.Record.finalityPair_eq_some.1 hfp.symm).1 (lt_irrefl 0)
   have hXr : X.root = src.root := Goldilocks.Store.Reachable.blocks_root hr hs'
   have hX : X ∈ (tr.state y k).fg.tree := by
     change (tr.state y k).fg.blocks X.root = some X; rw [hXr]; exact hs'
   obtain ⟨⟨E, hE, hEr, -, -, hET⟩, -⟩ := Store.entry_state_of_source _ _ _ _ hr X hX
   rw [← hXr, ← hEr] at hfp hT
   replace hET : ((tr.state y k).fg.σ E.root).Th = E.root := hET.trans hEr.symm
-  obtain ⟨hJ, hpend⟩ := ProtocolBlocks.chain_pairs_entry hr hE
-  unfold FG.Record.finalityPair at hfp
-  split_ifs at hfp with hb
-  · simp only [Option.some.injEq, Prod.mk.injEq] at hfp
-    obtain ⟨rfl, rfl⟩ := hfp
-    obtain ⟨Z, hZ, hZE, hZr, hZh, hZT⟩ := hJ hb.1
-    exact ⟨Z, hZ, E, hE, hET.symm.trans hT.symm, hZE, hZr, hZh, hZT⟩
-  · rcases FG.Record.foldl_newest_mem_or_initial hfp.symm with h' | h'
-    · cases h'
-    · obtain ⟨Z, hZ, hZE, hZr, hZh, hZT⟩ := hpend _ (List.mem_filter.1 h').1
-      exact ⟨Z, hZ, E, hE, hET.symm.trans hT.symm, hZE, hZr, hZh, hZT⟩
+  obtain ⟨hlt, -, he⟩ := FG.Record.finalityPair_eq_some.1 hfp.symm
+  obtain ⟨rfl, rfl⟩ := Prod.mk.inj he
+  obtain ⟨Z, hZ, hZE, hZr, hZh, hZT⟩ := ProtocolBlocks.chain_justification_entry hr hE (by omega)
+  exact ⟨Z, hZ, E, hE, hET.symm.trans hT.symm, hZE, hZr, hZh, hZT⟩
 
 end Consensus.Goldilocks.Healing
 

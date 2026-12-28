@@ -437,8 +437,8 @@ private theorem final_height_of_drained_targets {g a z v : Time} {u y i p e B Pr
   obtain ⟨bf, bt, brow⟩ := Store.foldl_bits { σ with s := B.slot } B.fgView.atts
   have credit : ∀ v ∈ S,
       v ∈ (B.fgView.atts.foldl FG.ChainState.processAtt { σ with s := B.slot }).target ∧
-      (σ.previousHeightJustified → (σ.hj, σ.J) ∈ σ.pending →
-        v ∈ (B.fgView.atts.foldl FG.ChainState.processAtt { σ with s := B.slot }).fin σ.hj) := by
+      (σ.previousHeightJustified → σ.hF < σ.hj →
+        v ∈ (B.fgView.atts.foldl FG.ChainState.processAtt { σ with s := B.slot }).fin) := by
     intro w hw
     obtain ⟨hx, j, row, hs, hj, rfl, hh, hT, hto, hf⟩ := hrows w hw
     have hd : deadline r y i (max (evtTime r j) g) ((ep.fgDelay : Time) * r.1.ΔAC) ≤
@@ -450,14 +450,16 @@ private theorem final_height_of_drained_targets {g a z v : Time} {u y i p e B Pr
     rcases hpayload k row hlt hproc (Or.inl ⟨hh, hT⟩) with
       hrow | ⟨C, _, hC, hrow⟩
     · obtain ⟨ht, hf'⟩ := brow row hrow hh hT
-      exact ⟨ht hto, fun hb hpend => hf' _ (hf hb) hpend⟩
+      exact ⟨ht hto, fun hb hlt =>
+        hf' _ (hf hb) (FG.ChainState.mem_pending.2 ⟨hlt, rfl⟩)⟩
     · obtain ⟨_, hl | ⟨_, _, ht, hf'⟩⟩ := Store.Reachable.rows_at hr hPr C hC row hrow
       · exact (Nat.ne_of_lt hl hh).elim
-      · exact ⟨bt (ht hto), fun hb hpend => bf _ (hf' _ (hf hb) hpend)⟩
+      · exact ⟨bt (ht hto), fun hb hlt =>
+          bf (hf' _ (hf hb) (FG.ChainState.mem_pending.2 ⟨hlt, rfl⟩))⟩
   obtain ⟨c, _, _, _, hc⟩ := Store.chain_state_of_chain _ _ _ _ hr Pr hPr
   have hj := ((Family.params (Reads.atCut r y i)).toParams.fg.justify_of_target_chain hc hstep
     (FG.QuorumRule.on_mono _ (fun v hv => (credit v hv).1) hS)
-    (fun hb hpend => FG.QuorumRule.on_mono _ (fun v hv => (credit v hv).2 hb hpend) hS)).1
+    (fun hb hlt => FG.QuorumRule.on_mono _ (fun v hv => (credit v hv).2 hb hlt) hS)).1
   have hlt := ProtocolBlocks.hj_lt_h (reachable_fgBeforeCall (r := r) y i (p+1))
     (accepted_mem_call r he hcut)
   rw [hwrite, Function.update_self, hj] at hlt
