@@ -21,8 +21,7 @@ saw a hash collision. For every setup the sleepy guarantees hold too, at the lea
 static Goldilocks and with faults bounded by weight, and the sleepy and outage regimes occur. For
 every assumption set `A` as well: the healthy guarantees hold with faults bounded by weight; every
 finalized request takes effect, counted from when an honest node finalized it or from the heal
-point, within twelve final latencies, twelve delays and the catch-up; and all regimes and the
-changes occur. -/
+point, within four final latencies and the catch-up; and all regimes and the changes occur. -/
 def GoldilocksDynamicCorrect : Prop :=
   (∀ c, (schema.output c).isSome) ∧
   ∀ S : Setup,
@@ -37,7 +36,7 @@ def GoldilocksDynamicCorrect : Prop :=
       SleepyOccurs L K₀ (Dynamic.regimes K₀ W) V) ∧
     ∀ A : ContractAssumptions (withDynasties S),
       let K := goldilocksAdvert A
-      let D := fun i => 3 * (4 * (K.params.latency .final i + 1))
+      let D := fun i => 4 * K.params.latency .final i
       K.params.OptimalFaultTolerance ∧
       Dynamic.HealthyCorrect L K W D ∧
       ∀ (V : Type) [Fintype V] [DecidableEq V], K.params.Room (Fintype.card V) →

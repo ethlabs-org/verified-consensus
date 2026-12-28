@@ -10,10 +10,10 @@ public import ConsensusLean.Instances.Goldilocks.Milestones.TableRule.Statement
 namespace Consensus.Goldilocks.DynastyRule
 open TableRule AsChainShape
 
-/-- The public deadline of dynasties, in message delays: three handoffs of four final latencies
-each, however many requests wait. -/
+/-- The public deadline of dynasties, in message delays: four final latencies, for three
+handoffs, however many requests wait. -/
 def deadline (K : Advert) (i : K.Idx) (_waiting : Nat) : Nat :=
-  3 * (4 * (K.params.latency .final i + 1))
+  4 * K.params.latency .final i
 
 /-- **Goldilocks with dynasties is correct.** For every setup and every assumption set, at the
 leaders and numbers of static Goldilocks and the public deadline of dynasties:

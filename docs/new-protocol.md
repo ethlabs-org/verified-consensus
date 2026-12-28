@@ -149,7 +149,7 @@ chain that contains that block and has not changed more often since?
 
 Then `goldilocks_with` and `epbs_with` (`Proofs/TableRule/Main.lean`) give `GoldilocksWith` and `EpbsWith`: the certified
 texts with your policy in the place of dynasties. **On a healthy run with enough honest leaders, a finalized request takes
-effect within `r` rounds**, each of four final latencies and four delays, and one catch-up. The time counts from its
+effect after `r` rounds**, within `r + 1` final latencies and one catch-up. The time counts from its
 finalization or from the heal point, whichever is later. The code also calls a round a handoff.
 
 ### An example: the joint handover

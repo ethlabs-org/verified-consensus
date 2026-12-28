@@ -258,7 +258,8 @@ fractions. The guarantees do not hide a bad number: a long healing time is still
   blocks under a set that contains it.
 - **Requests take effect.** Deposits and exits are transactions of a fixed format. On a healthy run with enough honest
   leaders, every request that an honest awake node receives is finalized by a deadline, and every finalized request is
-  applied by another.
+  applied by another: in both protocols, four final latencies and a catch-up later, counted from its
+  finalization or from the heal point if that is later.
 
 Everything about the available chain still counts validators, and those that left as well. Every possible validator starts
 with one unit of stake, so a deposit is a top-up or a return after an exit. Requests are not authenticated: a forged exit

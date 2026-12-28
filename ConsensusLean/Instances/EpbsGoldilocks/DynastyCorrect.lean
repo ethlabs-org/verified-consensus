@@ -29,7 +29,7 @@ def EpbsDynamicCorrect : Prop :=
     let K := epbsAdvert (withDynasties ep)
     let N := epbsHost (withDynasties ep)
     let W := views dynasty N
-    let D := fun i => 3 * (4 * (K.params.latency .final i + 1))
+    let D := fun i => 4 * K.params.latency .final i
     (∀ pub hn, (N pub hn).CountsWith dynasty) ∧ K.params.OptimalFaultTolerance ∧
       Dynamic.AlwaysCorrect W (epbsTxs (withDynasties ep)) (1 / 3) ∧ Dynamic.SleepyCorrect L K W ∧
       (∀ (V : Type) [Fintype V] [DecidableEq V], K.params.Room (Fintype.card V) →
