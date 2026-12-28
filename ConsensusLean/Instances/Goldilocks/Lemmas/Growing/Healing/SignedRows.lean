@@ -119,8 +119,7 @@ theorem justify_of_signed_rows'_upTo_at
       att.h = ((tr.state p kX).fg.σ Pr.root).h ∧
       att.T = ((tr.state p kX).fg.σ Pr.root).Th ∧ att.timeout = false ∧
       (((tr.state p kX).fg.σ Pr.root).previousHeightJustified →
-        (((tr.state p kX).fg.σ Pr.root).hj, ((tr.state p kX).fg.σ Pr.root).J) ∈
-          ((tr.state p kX).fg.σ Pr.root).pending →
+        ((tr.state p kX).fg.σ Pr.root).hF < ((tr.state p kX).fg.σ Pr.root).hj →
         att.fin = some (((tr.state p kX).fg.σ Pr.root).hj, ((tr.state p kX).fg.σ Pr.root).J))) :
     ((tr.post kX).fg.σ X.root).hj = ((tr.state p kX).fg.σ Pr.root).h ∧
       ((tr.post kX).fg.σ X.root).J = ((tr.state p kX).fg.σ Pr.root).Th ∧

@@ -14,6 +14,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.ClientSteps
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Healed
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.Attest
 import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Client
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.Window
 
 public section
 
@@ -321,7 +322,7 @@ theorem row_of_report_at
   obtain rfl := covered_entry_eq hp hcE hcT hEe ⟨y, m, t, ht, hle, hy, hT, hh.symm, hTe⟩
   rw [σ_eq_honest_at hp.run hp.noColl hj0 hlej hz ht hle hy hE hT] at hfin
   obtain ⟨J, hJ, hJT, hJr, hJh, hJe⟩ :=
-    (ProtocolBlocks.chain_pairs_entry (fg_reachable_at hp.run ht hle hy) hT).1 hb.1
+    ProtocolBlocks.chain_justification_entry (fg_reachable_at hp.run ht hle hy) hT hb.1
   have heq {r} hr := (record_entry_eq_at hp hj0 hlej hzj hjb (hhj hb) (r := r) hr
     (covered_of_anc hcT (honest_anc_of_store_anc_at ht hle hy hJT))
     ⟨y, m, t, ht, hle, hy, hJ, hJh, hJe⟩).trans hJr
@@ -332,7 +333,8 @@ theorem row_of_report_at
       exacts [Or.inl rfl, Or.inr (by rw [heq (Or.inl ht')])]
     · rcases hl : (tr.state z j).record.lock _ with _ | r
       exacts [Or.inl rfl, Or.inr (by rw [heq (Or.inr (Or.inr hl))])]
-  simp only [hfin, FG.Record.finalityPair, hb, hperm, ↓reduceIte]
+  exact hfin.trans (FG.Record.finalityPair_eq_some.2
+    ⟨((fg_reachable_at hp.run ht hle hy).entry_facts hT hTe).2 hb, hperm, rfl⟩)
 
 end ResetPremisesUpTo
 

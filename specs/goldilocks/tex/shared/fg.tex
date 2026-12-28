@@ -12,49 +12,49 @@ chain of $\mathit{fg\_confirmed}$: a \emph{target vote} when $\tau=\mathsf{false
 \emph{timeout} when $\tau=\mathsf{true}$.  Its finality pair $(h_f,T_f)$ is
 empty, $(\bot,\bot)$, or has $T_f\neq\bot$ and $h_f<h$.
 An attestation names $T$ and~$T_f$ by root, as a block names its parent.  A
-test that compares $T$ or~$T_f$ with a block, or a pair with a pair of
-$\sigma.\pendingFinality$, compares roots.
+test that compares $T$ or~$T_f$ with a block, or a pair with
+$\Call{pending\_finality}{\sigma}$, compares roots.
 
 The chain state of an accepted block is
 \[
  \begin{gathered}
  \Sigma.\sigma[B]=\Call{state\_transition}{\Sigma.\sigma[B.\parent],B},\\
- \sigma=(L,s,h,T_h,\targetParticipation,\progressBit,\pendingFinality,\finalityParticipation[\cdot],J,h_j,F,h_F).
+ \sigma=(L,s,h,T_h,\targetParticipation,\progressBit,\finalityParticipation,J,h_j,F,h_F).
  \end{gathered}
 \]
 $\sigma.L$ is the latest block, $\sigma.s=\sigma.L.\slot$, $\sigma.h$ is
 the current height, and $\sigma.T_h$ is the block that brought the chain
-into height~$\sigma.h$.  The arrays $\sigma.\targetParticipation$ and
-$\sigma.\progressBit$ hold one Boolean value per validator.  Their quorum
-sets are derived when used:
-$\Qtarget(\sigma)=\{i:\sigma.\targetParticipation[i]\}$ and
-$\Qprog(\sigma)=\{i:\sigma.\progressBit[i]\}$.  The pair
+into height~$\sigma.h$.  The arrays $\sigma.\targetParticipation$,
+$\sigma.\progressBit$ and $\sigma.\finalityParticipation$ hold one Boolean
+value per validator.  Their quorum sets are derived when used:
+$\Qtarget(\sigma)=\{i:\sigma.\targetParticipation[i]\}$,
+$\Qprog(\sigma)=\{i:\sigma.\progressBit[i]\}$ and
+$\Qfin(\sigma)=\{i:\sigma.\finalityParticipation[i]\}$.  The pair
 $(\sigma.J,\sigma.h_j)$ is the latest justification on the chain, and
-$(\sigma.F,\sigma.h_F)$ is its latest finalization.  $\sigma.\pendingFinality$ is a list of at most $K_W$ pairs $(j,T)$ in
-increasing order of~$j$, with $\sigma.h_F<j\leq\sigma.h_j$: the chain
-justified~$T$ at height~$j$ and has not finalized it.  For each pair
-$(j,T)$ of the list, the array $\sigma.\finalityParticipation[j]$ holds
-one Boolean value per validator: whether a finality pair of that
-validator names $(j,T)$ on the chain.  Its quorum set is
-$\Qfin(\sigma,j)=\{i:\sigma.\finalityParticipation[j][i]\}$.  The
+$(\sigma.F,\sigma.h_F)$ is its latest finalization.  The latest justification
+is the \emph{pending finality pair} of~$\sigma$ while it is not finalized:
+$\Call{pending\_finality}{\sigma}$ is $(\sigma.h_j,\sigma.J)$ when
+$\sigma.h_F<\sigma.h_j$, and $(\bot,\bot)$ otherwise.  The array
+$\sigma.\finalityParticipation$ says which validators have a finality pair on
+the chain that names it.  The
 \emph{entry state} of~$\sigma$ is $\Sigma.\sigma[\sigma.T_h]$, the state
 of the block that brought the chain into height~$\sigma.h$; its height
 is~$\sigma.h$.  The height~$\sigma.h$ has its \emph{previous height
 justified} ($\Call{previous\_height\_justified}{\sigma}$) when
 $\sigma.h_j>0$ and $\sigma.h_j=\sigma.h-1$: the chain entered it by
-justifying its predecessor $(\sigma.h_j,\sigma.J)$.  $K_W=1$, and
+justifying its predecessor $(\sigma.h_j,\sigma.J)$.
 $\delta_{\mathrm{t}}\geq0$ is the timeout delay in slots; the AC sets its
 value (Section~\ref{sec:ac-schedule}).  Initially
 \[
  \sigma.L=\sigma.T_h=\sigma.J=\sigma.F=\genesis,\quad
  \sigma.s=0,\quad \sigma.h=1,\quad \sigma.h_j=\sigma.h_F=0,
 \]
-every array entry is false, and $\sigma.\pendingFinality$ is empty.
+and every array entry is false.
 
 Every attestation that a block includes must be valid against the
 parent's state: the attestation names the current entry of that state, or
-it is a vote below the height of that state whose finality pair is a
-pending pair of that state.
+it is a vote below the height of that state whose finality pair is the
+pending finality pair of that state.
 
 \subsection{Finality caches and frame}\label{sec:fg-frame}
 
@@ -165,11 +165,11 @@ target at a height only as its first vote at that height, and it names
 each entry at most once at a height.  After a finality pair $(h,T)$ it
 sends no attestation at~$h$, timeout or target vote, that names another block.
 It reads the finality pair from the entry state of its source, not from
-the head.  At a height whose previous height is justified the
-pair is the predecessor $(h_j,J)$ when the record allows it, also when a
-later state has finalized it, and empty otherwise.  At another height it
-is the newest pending pair of the entry state that the record allows, or
-empty.
+the head: the pair is the pending finality pair of the entry state when the
+record allows it, and empty otherwise.  At a height whose previous height is
+justified this is the predecessor $(h_j,J)$, also when a later state has
+finalized it: a block that enters such a height justifies the predecessor and
+does not finalize it.
 
 \captionof{figure}{FG: validator client}\label{alg:attn-full}
 \nopagebreak
@@ -177,17 +177,9 @@ empty.
 \begin{algorithmic}[1]
 \Function{finality\_pair}{$\Lambda,\sigma_e$}
   \Comment{$\sigma_e$: the entry state of the source}
-  \If{$\Call{previous\_height\_justified}{\sigma_e}$}
-    \Comment{the predecessor, even if a later state finalized it}
-    \If{$\Call{permits}{\Lambda,\sigma_e.h_j,\sigma_e.J}$}
-      \State \Return $(\sigma_e.h_j,\sigma_e.J)$
-    \EndIf
-    \State \Return $(\bot,\bot)$
-  \EndIf
-  \If{some $(j,T)\in\sigma_e.\pendingFinality$ has
-      $\Call{permits}{\Lambda,j,T}$}
-    \State \Return the one with the greatest~$j$
-    \Comment{the newest permitted pair}
+  \State $(j,T)\gets\Call{pending\_finality}{\sigma_e}$
+  \If{$T\neq\bot$ and $\Call{permits}{\Lambda,j,T}$}
+    \State \Return $(j,T)$
   \EndIf
   \State \Return $(\bot,\bot)$
 \EndFunction
@@ -271,16 +263,16 @@ empty.
     \State \Return $\mathsf{true}$
     \Comment{names the chain's own entry}
   \EndIf
-  \State \Return $(h_f,T_f)\in\sigma.\pendingFinality$ and
-    $h_f<h<\sigma.h$
+  \State \Return $T_f\neq\bot$ and
+    $(h_f,T_f)=\Call{pending\_finality}{\sigma}$ and $h_f<h<\sigma.h$
   \Comment{an older vote with a useful finality pair}
 \EndFunction
 \vspace{1pt}
 \Function{process\_attestation}{$\sigma,a$}
   \State $v\gets a.\valindex$;\quad
     $(h,T,\tau,h_f,T_f)\gets a$'s height and finality pairs
-  \If{$(h_f,T_f)\in\sigma.\pendingFinality$}
-    \State $\sigma.\finalityParticipation[h_f][v]\gets\mathsf{true}$
+  \If{$T_f\neq\bot$ and $(h_f,T_f)=\Call{pending\_finality}{\sigma}$}
+    \State $\sigma.\finalityParticipation[v]\gets\mathsf{true}$
   \EndIf
   \If{$h=\sigma.h$ and $T=\sigma.T_h$}
     \Comment{names the chain's own entry}
@@ -293,19 +285,14 @@ empty.
 \EndFunction
 \vspace{1pt}
 \Function{process\_height\_events}{$\sigma$}
-  \If{some $(j,T)\in\sigma.\pendingFinality$ has
-      $w(\Qfin(\sigma,j))\geq q$}
-    \State $(\sigma.F,\sigma.h_F)\gets(T,j)$ for the greatest such~$j$
+  \If{$\sigma.h_F<\sigma.h_j$ and $w(\Qfin(\sigma))\geq q$}
+    \State $(\sigma.F,\sigma.h_F)\gets(\sigma.J,\sigma.h_j)$
   \EndIf
-  \State remove from $\sigma.\pendingFinality$ every pair $(j,T)$ with
-    $j\leq\sigma.h_F$
   \If{$w(\Qtarget(\sigma))\geq q$ \textbf{and}
       (not $\Call{previous\_height\_justified}{\sigma}$ or $\sigma.h_F=\sigma.h_j$)}
     \Comment{such a height waits for its predecessor}
     \State $(\sigma.J,\sigma.h_j)\gets(\sigma.T_h,\sigma.h)$
-    \State append $(\sigma.h,\sigma.T_h)$ to $\sigma.\pendingFinality$;
-      $\sigma.\finalityParticipation[\sigma.h]\gets\mathsf{false}^{V}$
-    \State keep the newest $K_W$ pairs of $\sigma.\pendingFinality$
+    \State $\sigma.\finalityParticipation\gets\mathsf{false}^{V}$
     \State \Return $\Call{advance\_height}{\sigma}$
   \EndIf
   \If{$w(\Qprog(\sigma))\geq q$ \textbf{and}

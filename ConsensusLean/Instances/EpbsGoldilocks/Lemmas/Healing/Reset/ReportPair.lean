@@ -415,15 +415,8 @@ private theorem fin_lt_of_attest {P : Goldilocks.Params} {ACP : Type} {acp₀ : 
   intro p hp
   rw [hfin] at hp
   rw [hh]
-  have hp' : FG.Record.finalityPair Λ (st.σ E.root) = some p := hp
-  unfold FG.Record.finalityPair at hp'
-  split_ifs at hp' with hb hper
-  · cases hp'
-    exact inv.2.2.1
-  · rcases FG.Record.foldl_newest_mem_or_initial hp' with h0 | hm
-    · cases h0
-    · rw [List.mem_filter] at hm
-      exact (inv.2.2.2.2.2.2.2.1 p hm.1).2.trans_lt inv.2.2.1
+  obtain ⟨-, -, rfl⟩ := FG.Record.finalityPair_eq_some.1 hp
+  exact inv.2.2.1
 
 /-- An event keeps the signing record, or it signs a row and records it. -/
 private theorem event_record (y : V) (i : Nat) :

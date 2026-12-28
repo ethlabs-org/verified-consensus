@@ -62,7 +62,7 @@ theorem chainState_inputs :
 justified by block `2` (not genesis), block `1` finalized at height `2`, `(3, 2)` pending. -/
 theorem σe_eq :
     σe.h = 4 ∧ σe.Th = 3 ∧ σe.hj = 3 ∧ σe.J = 2 ∧
-      (σe.L, σe.s, σe.ThSlot, σe.F, σe.hF) = (3, 3, 3, 1, 2) ∧ σe.pending = [(3, 2)] ∧
+      (σe.L, σe.s, σe.ThSlot, σe.F, σe.hF) = (3, 3, 3, 1, 2) ∧ σe.pending = some (3, 2) ∧
       σe.target = ∅ ∧ σe.prog = ∅ ∧ σe.previousHeightJustified ∧ σe.J ≠ gp4.genesis := by
   decide +kernel
 
@@ -94,7 +94,7 @@ theorem insP_run :
 /-- (a) The premises of `Aggregation` at `σe` hold together for `Λp`, and `Λp` permits the
 predecessor `(h_j, J) = (3, 2)`. -/
 theorem permitting_premises :
-    σe.previousHeightJustified ∧ (Λp.lock σe.h = none ∨ Λp.lock σe.h = some σe.Th) ∧
+    σe.hF < σe.hj ∧ (Λp.lock σe.h = none ∨ Λp.lock σe.h = some σe.Th) ∧
       Λp.timeout σe.h = ∅ ∧ Λp.target σe.h = none ∧
       Λp.permits σe.hj σe.J := by
   decide +kernel
@@ -110,9 +110,9 @@ theorem permitting_createAtt :
 /-- `aggregation` at `σe` and `Λp`, its `if` reduced: the content `(4, 3, target; (3, 2))`. -/
 theorem permitting_aggregation :
     ∃ a Λ', Λp.createAtt 0 σe = some (a, Λ') ∧ a.content = (4, 3, false, some (3, 2)) := by
-  obtain ⟨hb, hl, hto, htg, hp⟩ := permitting_premises
-  obtain ⟨a, Λ', hc, ha⟩ := aggregation gp4 σe Λp 0 hb hl hto htg
-  rw [ite_eq_left hp] at ha
+  obtain ⟨hlt, hl, hto, htg, hp⟩ := permitting_premises
+  obtain ⟨a, Λ', hc, ha⟩ := aggregation gp4 σe Λp 0 hl hto htg
+  rw [ite_eq_left ⟨hlt, hp⟩] at ha
   obtain ⟨hh, hTh, hhj, hJ, -⟩ := σe_eq
   exact ⟨a, Λ', hc, by rw [ha, hh, hTh, hhj, hJ]⟩
 
@@ -137,7 +137,7 @@ theorem insN_run :
 /-- (a) The premises of `Aggregation` at `σe` hold together for `Λn`, and `Λn` does not permit
 the predecessor `(h_j, J) = (3, 2)`: its target at height `3` names `22`. -/
 theorem nonpermitting_premises :
-    σe.previousHeightJustified ∧ (Λn.lock σe.h = none ∨ Λn.lock σe.h = some σe.Th) ∧
+    σe.hF < σe.hj ∧ (Λn.lock σe.h = none ∨ Λn.lock σe.h = some σe.Th) ∧
       Λn.timeout σe.h = ∅ ∧ Λn.target σe.h = none ∧
       ¬ Λn.permits σe.hj σe.J := by
   decide +kernel
@@ -152,9 +152,9 @@ theorem nonpermitting_createAtt :
 /-- `aggregation` at `σe` and `Λn`, its `if` reduced: the content `(4, 3, target; none)`. -/
 theorem nonpermitting_aggregation :
     ∃ a Λ', Λn.createAtt 3 σe = some (a, Λ') ∧ a.content = (4, 3, false, none) := by
-  obtain ⟨hb, hl, hto, htg, hp⟩ := nonpermitting_premises
-  obtain ⟨a, Λ', hc, ha⟩ := aggregation gp4 σe Λn 3 hb hl hto htg
-  rw [ite_eq_right hp] at ha
+  obtain ⟨-, hl, hto, htg, hp⟩ := nonpermitting_premises
+  obtain ⟨a, Λ', hc, ha⟩ := aggregation gp4 σe Λn 3 hl hto htg
+  rw [ite_eq_right fun h => hp h.2] at ha
   obtain ⟨hh, hTh, -⟩ := σe_eq
   exact ⟨a, Λ', hc, by rw [ha, hh, hTh]⟩
 

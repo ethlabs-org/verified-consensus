@@ -180,7 +180,7 @@ theorem run_append {n : Nat} (v : Fin n) (Λ : FG.Record) (l : List (FG.ChainSta
 
 /-- The state of every root of a reachable store is a valid client input. -/
 theorem entry_input {st : Store P ACP} (h : st.Reachable acp₀) (r : Nat) :
-    1 ≤ (st.σ r).h ∧ (st.σ r).hj < (st.σ r).h ∧ ∀ p ∈ (st.σ r).pending, p.1 < (st.σ r).h := by
+    1 ≤ (st.σ r).h ∧ (st.σ r).hj < (st.σ r).h := by
   obtain ⟨c, hc⟩ : ∃ c, P.fg.chainState c = some (st.σ r) := by
     rcases hb : st.blocks r with _ | X
     · exact ⟨[], by rw [ProtocolBlocks.σ_of_blocks_none h hb]; rfl⟩
@@ -189,15 +189,15 @@ theorem entry_input {st : Store P ACP} (h : st.Reachable acp₀) (r : Nat) :
         change st.blocks X.root = some X
         rwa [hX])
       exact ⟨_, hX ▸ hc⟩
-  obtain ⟨h1, -, h2, -, -, -, -, h3, -⟩ := FG.chain_invariants P.fg c _ hc
-  exact ⟨h1, h2, fun p hp => (h3 p hp).2.trans_lt h2⟩
+  obtain ⟨h1, -, h2, -⟩ := FG.chain_invariants P.fg c _ hc
+  exact ⟨h1, h2⟩
 
 /-- `signed_run` with the record: the record of an honest validator before cut `i` is that of
 the run. -/
 theorem signed_run_recordWith {law : OnBlockLaw P ACP} (hr : FGExecWith law acp₀ H tr)
     (hinput : ∀ v ∈ H, ∀ j src a, tr.CallAt v j (.attest src (some a)) →
       let σ := (tr.store v j).σ ((tr.store v j).σ src.root).Th
-      1 ≤ σ.h ∧ σ.hj < σ.h ∧ ∀ p ∈ σ.pending, p.1 < σ.h)
+      1 ≤ σ.h ∧ σ.hj < σ.h)
     {v : Fin P.n} (hv : v ∈ H)
     (i : Nat) : ∃ inputs : List (FG.ChainState P.n), FG.EntryInputs P.fg inputs ∧
       (tr.state v i).2 = (FG.Record.run v FG.Record.empty inputs).1 ∧
@@ -253,7 +253,7 @@ client run from the empty record over entry states of chains (from its execution
 theorem signed_run_of_execWith {law : OnBlockLaw P ACP} (hr : FGExecWith law acp₀ H tr)
     (hinput : ∀ v ∈ H, ∀ j src a, tr.CallAt v j (.attest src (some a)) →
       let σ := (tr.store v j).σ ((tr.store v j).σ src.root).Th
-      1 ≤ σ.h ∧ σ.hj < σ.h ∧ ∀ p ∈ σ.pending, p.1 < σ.h)
+      1 ≤ σ.h ∧ σ.hj < σ.h)
     {v : Fin P.n} (hv : v ∈ H) (i : Nat) :
     ∃ inputs, FG.EntryInputs P.fg inputs ∧
       ∀ j < i, ∀ a, tr.SignAt v j a → a ∈ (FG.Record.run v FG.Record.empty inputs).2 :=

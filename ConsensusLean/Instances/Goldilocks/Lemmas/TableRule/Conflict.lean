@@ -22,7 +22,7 @@ variable {M : Mechanism} {gp : FGParams}
 def Tested (M : Mechanism) (gp : FGParams) (c : List (FGBlock gp.n)) (b : FGBlock gp.n) : Prop :=
   ∃ s, M.run gp c = some s ∧
     let μ := b.atts.foldl ChainState.processAtt { s.1 with s := b.slot }
-    ((∃ p ∈ μ.pending, Passes (M.tables gp c) (μ.fin p.1)) ∨ Passes (M.tables gp c) μ.target ∨
+    ((μ.hF < μ.hj ∧ Passes (M.tables gp c) μ.fin) ∨ Passes (M.tables gp c) μ.target ∨
       Passes (M.tables gp c) μ.prog)
 
 theorem passingTest_iff {P : Params} {c : List (FGBlock P.n)} {b : FGBlock P.n} :

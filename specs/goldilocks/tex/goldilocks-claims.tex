@@ -20,7 +20,6 @@
 \newcommand{\fname}[1]{\text{\textsc{#1}}}
 \newcommand{\filtered}{\fname{viable\_tree}}
 \newcommand{\latestConfirmed}{\mathsf{latest\_confirmed}}
-\newcommand{\pendingFinality}{\mathsf{pending\_finality}}
 \newcommand{\Qtarget}{Q_{\mathrm{target}}}
 \newcommand{\Qprog}{Q_{\mathrm{prog}}}
 \newcommand{\Qfin}{Q_{\mathrm{fin}}}
@@ -57,7 +56,7 @@ text wins and the statement is wrong.
 \paragraph{Protocol.}  \texttt{goldilocks-spec.tex}, in this repository's
 \texttt{specs/goldilocks/tex/}.  It includes
 loose BJ (the justification gate at heights whose previous height is justified, the client
-finality pair read from the entry state, $K_W=1$,
+finality pair read from the entry state,
 $\delta_{\mathrm t}\geq x+\cF+k_F$) and the weakened E1 (the
 timeout record is a set of roots, $\fname{permits}$ requires
 $\mathsf{timeout}[j]=\emptyset$, $\fname{height\_pair}$ tests the lock
@@ -282,7 +281,7 @@ $|\mathcal K_s|$, and the endpoint's regimes add committee clauses
 The node statements of this file are not restated at committee bindings.
 Slot~$s$ starts at $t_s=4\Delta s$.  $\cF=\lceil(6\Delta+\Delta_F)/(4\Delta)\rceil$.
 Lock window $k\geq2$ slots (the AC).  FG
-window $K_W=1$; FG slack $k_F\geq0$ (distinct from~$k$); source delay
+slack $k_F\geq0$ (distinct from~$k$); source delay
 $x\geq0$; timeout delay $\delta_{\mathrm t}\geq x+\cF+k_F$, default $x=0$
 (goldilocks-spec \S Schedule fixes only $\delta_{\mathrm t}\geq0$; these
 bounds are this file's).  The certified headline takes its own timeout
@@ -589,9 +588,9 @@ $1\leq j\leq\sigma.h$ the chain has a unique entry block $E_j$ (the $T_h$ of
 the states at height~$j$), with $E_1=\genesis$, $E_j\neq\genesis$ for
 $j\geq2$, $E_j\neq E_{j'}$ for $j\neq j'$; $\sigma.J=E_{\sigma.h_j}$ if
 $\sigma.h_j\geq1$, else $\genesis$, and likewise $\sigma.F$ with $\sigma.h_F$;
-(d) $\pendingFinality$ is strictly increasing in~$j$, has at most $K_W$
-pairs, and each pair is $(j,E_j)$ with $\sigma.h_F<j\leq\sigma.h_j$;
-(e) if $\sigma.h_j>\sigma.h_F$ then the last pair is $(\sigma.h_j,\sigma.J)$;
+(d) if $\sigma.h_F=\sigma.h_j$ then $\sigma.F=\sigma.J$;
+(e) if $\sigma.h_F<\sigma.h_j$ then the pending finality pair is
+$(\sigma.h_j,\sigma.J)$, and otherwise there is none;
 (f) for $1\leq j<\sigma.h$ there is $Q\subseteq V$ with $|Q|\geq q$ such that
 each $v\in Q$ has an attestation included in a block of the chain in
 $(E_j,E_{j+1}]$ whose height pair is $(j,E_j,\tau)$ for some~$\tau$ (the quorum
@@ -607,7 +606,7 @@ previous height justified iff it was entered by a justification, and not iff
 by a timeout (or $h=1$);
 (i) the entry state of a height whose previous height is justified has not
 finalized its predecessor, and
-$P$ is its newest pending pair.}
+$P$ is its pending finality pair.}
 {G0.1 (chain)}{FG state transition and the notes ``Why a height whose previous height is justified waits''~(29eb7209) and
 ``Why the client reads the entry state''~(29eb7209) (fg.tex).}{M.  (a)--(e), (f)--(g) and (h)--(i) can be three tasks.}
 
@@ -637,9 +636,9 @@ timeout attestation that carries~$P$ sets a $\Qfin$ bit and no $\Qtarget$ bit.)}
 {G0.2, G0.7}{paper proof (not in this repository).}{S.}
 
 \dagnode{G0.9}{Retention}{While a height whose previous height is justified is current, its
-predecessor stays pending until it is finalized (no append happens).
-The window $K_W=1$ retains only the newest pending pair; a later append
-can drop an unfinalized pair.}
+predecessor stays pending until it is finalized (the chain justifies nothing else), and the
+finality votes counted for it stay counted.
+A later justification replaces a pending pair that is not finalized.}
 {G0.2, G0.7}{fg.tex ``Why a height whose previous height is justified waits''~(29eb7209).}{S.}
 
 \dagnode{G0.3}{Cache invariants}{At an honest node at every time, through
@@ -703,10 +702,10 @@ pair at~$h$; and after a finality pair $(h,T)$ it sends no attestation at~$h$ na
 block other than~$T$ ($\fname{height\_pair}$ tests the lock first), and
 after an attestation at~$h$ naming~$T'$ it sends no finality pair $(h,T)$ with
 $T\neq T'$ ($\fname{permits}$ requires $\mathsf{target}[h]\in\{\bot,T\}$ and
-$\mathsf{timeout}[h]=\emptyset$).  Hypotheses (discharged by G0.2 (a),
-(c), (d) where G1.4 uses this node): the state $\sigma_e$ passed to
-$\fname{create\_attestation}$ has $\sigma_e.h=h_c$ and all its pending pairs
-and its $(h_j,J)$ below $\sigma_e.h$; then the finality pair of every honest
+$\mathsf{timeout}[h]=\emptyset$).  Hypotheses (discharged by G0.2 (a)
+and (c) where G1.4 uses this node): the state $\sigma_e$ passed to
+$\fname{create\_attestation}$ has $\sigma_e.h=h_c$ and
+its $(h_j,J)$ below $\sigma_e.h$; then the finality pair of every honest
 attestation is below its height pair, so the client needs no clearing test
 and E1 of an attestation against itself never fires.}
 {none}{fg.tex \S Validator client, \S Slashing conditions
@@ -997,8 +996,8 @@ witness.}{M.}
 
 \dagnode{G1.7}{Entry whose previous height is not justified, two windows (theorem B)}{Let $U=(h,T_h,u_0)$
 be an entry whose previous height is not justified, $D_i=a_i+\cF+k_F$, with $\mathsf{GW}(U,a_0,k_F)$ (target attestations, no finality pair
-needed).  Then $U$ justifies at a slot $u_1\leq u_0+D_0$, appending
-$Q=(h,T_h)$, and its block enters a height $E_1$ whose previous height is justified, with predecessor~$Q$.
+needed).  Then $U$ justifies at a slot $u_1\leq u_0+D_0$ with
+$Q=(h,T_h)$ pending, and its block enters a height $E_1$ whose previous height is justified, with predecessor~$Q$.
 If moreover $\mathsf{GW}(E_1,a_1,k_F)$ for that \emph{actual} entry, with
 serving block $B^*_1$, then on the chain of $B^*_1$ the pair $Q$ is finalized
 by $u_1+D_1\leq u_0+D_0+D_1$, which covers $T_h$ and every ancestor.}
@@ -2727,7 +2726,7 @@ satisfies those and not $\mathsf{UPat}(W,M)$ for $M\geq2$ (Status).}
 
 
 \emph{Target.}  There is $T_{\mathrm{rec}}$, a function of the parameters
-only ($n$, $\Delta$, $\Delta_F$, $k$, $k_F$, $\delta_{\mathrm t}$, $K_W$, and the
+only ($n$, $\Delta$, $\Delta_F$, $k$, $k_F$, $\delta_{\mathrm t}$, and the
 parameter of the contract's proposer premise),
 such that in every run with $\mathsf{Healthy}(g)$ and the contract's proposer
 premise for the final output ($\mathsf{Healthy}$ alone has no proposer

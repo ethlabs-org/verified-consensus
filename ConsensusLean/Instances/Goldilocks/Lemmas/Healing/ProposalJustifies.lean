@@ -12,12 +12,10 @@ The chain step `FGParams.justify_of_target_chain` (`FG/Chain/Progress`) at trace
 * `justify_step'` (one held block): a block `X` on the parent `Pr`, and a set `S` of weight `≥ q`
   of validators, each with a target attestation (no timeout) for `Pr`'s entry `(h, T_h)` in `X`'s
   payload or on `Pr`'s chain, and with the finality pair `(h_j, J)` when `Pr`'s state has its
-  previous height justified (pending there): `X`'s state justifies `(h, T_h)`, and at a height whose
-  previous height is justified it finalizes `h_j`. An attestation on the chain has its bits in
-  `σ[Pr]` (`Store.rows_counted`); one in the payload sets them in the counting (`Store.foldl_bits`);
-  then `FGParams.justify_of_target_previousHeightNotJustified` or
-  `FGParams.justify_of_target_previousHeightJustified`.
--/
+  previous height justified (not finalized there): `X`'s state justifies `(h, T_h)`, and at a
+  height whose previous height is justified it finalizes `h_j`. An attestation on the chain has
+  its bits in `σ[Pr]` (`Store.rows_counted`); one in the payload sets them in the counting
+  (`Store.foldl_bits`). -/
 
 namespace Consensus.Goldilocks.Healing
 
@@ -30,14 +28,12 @@ open _root_.Consensus.Goldilocks.Store
 variable {P : Params} {ACP : Type} {acp₀ : ACP} {H : Set (Fin P.n)} {U : Set (NodeBlock P ACP)}
   {tr : FGTrace P ACP}
 
-/-- **Justification at one block**: a held block `X` on the held parent `Pr`, and a
-set `S` of validators that is a quorum for `Pr`'s chain, each with a target attestation for `Pr`'s
-entry in `X`'s payload or on `Pr`'s chain (with the finality pair `(h_j, J)` when `Pr`'s state has
-its previous height justified and the pair is pending): `X`'s state justifies `Pr`'s entry, and at a
-height whose previous height is justified it has `h_F = h_j`. By
-`FGParams.pred_pending_or_finalized`, used in `FGParams.justify_of_target_chain`, a height whose
-previous height is justified has `(h_j, J)` pending or `h_F = h_j`; in the second case the target
-quorum alone passes the loose-BJ gate. -/
+/-- **Justification at one block**: a held block `X` on the held parent `Pr`, and a set `S` of
+validators that is a quorum for `Pr`'s chain, each with a target attestation for `Pr`'s entry in
+`X`'s payload or on `Pr`'s chain (with the finality pair `(h_j, J)` when `Pr`'s state has its
+previous height justified and the pair is not finalized): `X`'s state justifies `Pr`'s entry, and
+at a height whose previous height is justified it has `h_F = h_j`. If the pair is already
+finalized, the target quorum alone passes the loose-BJ gate. -/
 theorem justify_step' (hr : FGLocalRun acp₀ H U tr) {y : Fin P.n} (hy : y ∈ H)
     {i : Nat}
     {X Pr : NodeBlock P ACP} (hX : X ∈ (tr.store y i).tree) (hPr : Pr ∈ (tr.store y i).tree)
@@ -47,8 +43,7 @@ theorem justify_step' (hr : FGLocalRun acp₀ H U tr) {y : Fin P.n} (hy : y ∈ 
     (hrow : ∀ v ∈ S, ∃ a : FG.Att P.n, a.val = v ∧ a.h = ((tr.store y i).σ Pr.root).h ∧
       a.T = ((tr.store y i).σ Pr.root).Th ∧ a.timeout = false ∧
       (((tr.store y i).σ Pr.root).previousHeightJustified →
-        (((tr.store y i).σ Pr.root).hj, ((tr.store y i).σ Pr.root).J) ∈
-          ((tr.store y i).σ Pr.root).pending →
+        ((tr.store y i).σ Pr.root).hF < ((tr.store y i).σ Pr.root).hj →
         a.fin = some (((tr.store y i).σ Pr.root).hj, ((tr.store y i).σ Pr.root).J)) ∧
       (a ∈ X.fgPayload ∨ (tr.store y i).OnChain Pr a)) :
     ((tr.store y i).σ X.root).hj = ((tr.store y i).σ Pr.root).h ∧
@@ -61,14 +56,16 @@ theorem justify_step' (hr : FGLocalRun acp₀ H U tr) {y : Fin P.n} (hy : y ∈ 
   obtain ⟨bf, bt, brow⟩ := foldl_bits { σ with s := X.slot } X.fgPayload
   have credit : ∀ v ∈ S,
       v ∈ (X.fgPayload.foldl FG.ChainState.processAtt { σ with s := X.slot }).target ∧
-      (σ.previousHeightJustified → (σ.hj, σ.J) ∈ σ.pending →
-        v ∈ (X.fgPayload.foldl FG.ChainState.processAtt { σ with s := X.slot }).fin σ.hj) := by
+      (σ.previousHeightJustified → σ.hF < σ.hj →
+        v ∈ (X.fgPayload.foldl FG.ChainState.processAtt { σ with s := X.slot }).fin) := by
     intro v hv
     obtain ⟨a, rfl, hah, haT, hto, hfin, hin | ⟨Z, -, hZ, haZ⟩⟩ := hrow v hv
     · obtain ⟨h1, h2⟩ := brow a hin hah haT
-      exact ⟨h1 hto, fun hb hp => h2 _ (hfin hb hp) hp⟩
+      exact ⟨h1 hto, fun hb hp =>
+        h2 _ (hfin hb hp) (FG.ChainState.mem_pending.2 ⟨hp, rfl⟩)⟩
     · obtain ⟨h1, h2⟩ := (rows_counted hr hy i hPr Z hZ a haZ).2 hah haT
-      exact ⟨bt (h1 hto), fun hb hp => bf _ (h2 _ (hfin hb hp) hp)⟩
+      exact ⟨bt (h1 hto), fun hb hp =>
+        bf (h2 _ (hfin hb hp) (FG.ChainState.mem_pending.2 ⟨hp, rfl⟩))⟩
   obtain ⟨c, -, -, -, hc⟩ :=
     chain_state_of_chain P ACP acp₀ _ (store_reachable hr hy i) Pr hPr
   exact P.fg.justify_of_target_chain hc hstep

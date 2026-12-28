@@ -1,6 +1,7 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.FG.State
 public import ConsensusLean.Instances.Goldilocks.Spec.FG.Client
+public import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Transition
 public import ConsensusLean.ProtocolBlocks.Milestones.Statements.FGSafety
 
 public section
@@ -8,36 +9,6 @@ public section
 /-! # What a validator signs
 
 One signing step of a validator client, and the proof that a client never signs a slashable pair. -/
-
-/-! ## Membership of the newest finality pair
-
-Start with `foldl_newest_mem_or_initial`: selecting the newest height returns the initial pair or a
-pair in the input list. Client safety and held-state record arguments share this induction. -/
-
-namespace Consensus.Goldilocks.FG.Record
-
-/-- The newest-pair fold returns its start or a member of the list. -/
-theorem foldl_newest_mem_or_initial {l : List (Nat × Nat)} {acc : Option (Nat × Nat)}
-    {p : Nat × Nat}
-    (h : l.foldl (fun acc p => match acc with
-      | none => some p
-      | some r => if r.1 < p.1 then some p else some r) acc = some p) :
-    acc = some p ∨ p ∈ l := by
-  induction l generalizing acc with
-  | nil => exact Or.inl h
-  | cons q l ih =>
-    rcases ih h with h' | h'
-    · rcases acc with _ | r
-      · simp only [Option.some.injEq] at h'
-        exact Or.inr (h' ▸ List.mem_cons_self)
-      · dsimp only at h'
-        split_ifs at h' with hlt
-        · simp only [Option.some.injEq] at h'
-          exact Or.inr (h' ▸ List.mem_cons_self)
-        · exact Or.inl h'
-    · exact Or.inr (List.mem_cons_of_mem _ h')
-
-end Consensus.Goldilocks.FG.Record
 
 /-! ## One validator client step
 
@@ -96,8 +67,8 @@ end Consensus.Goldilocks.FG.Record
 Client safety (G0.5) from a record invariant over the attestations sent so far: each target
 is the recorded target at its height, each timeout's root is in the recorded timeout set at
 its height, and each finality pair is the lock at its height and stays permitted. The
-invariant holds for the empty record and `createAtt` keeps it when the entry state's pairs
-are below its height; at the end it rules out E1 (the permitted pair meets every attestation at its
+invariant holds for the empty record and `createAtt` keeps it when the entry state's justification
+is below its height; at the end it rules out E1 (the permitted pair meets every attestation at its
 height) and E2 (one recorded target per height). Aggregation (G0.10) unfolds `createAtt`. -/
 
 namespace Consensus.Goldilocks.FG
@@ -115,18 +86,21 @@ private def Tracks (Λ : Record) (atts : List (Att n)) : Prop :=
 private theorem tracks_empty : Tracks empty ([] : List (Att n)) := by
   simp [Tracks]
 
+/-- The finality pair of an entry state is its latest justification, pending and permitted. -/
+theorem finalityPair_eq_some {Λ : Record} {σe : ChainState n} {p : Nat × Nat} :
+    Λ.finalityPair σe = some p ↔
+      σe.hF < σe.hj ∧ Λ.permits σe.hj σe.J ∧ (σe.hj, σe.J) = p := by
+  rw [finalityPair, Option.filter_eq_some_iff, ← Option.mem_def, ChainState.mem_pending,
+    decide_eq_true_eq]
+  constructor
+  · rintro ⟨⟨h, rfl⟩, hp⟩; exact ⟨h, hp, rfl⟩
+  · rintro ⟨h, hp, rfl⟩; exact ⟨⟨h, rfl⟩, hp⟩
+
 /-- The finality pair of an entry state is permitted and below its height. -/
-private theorem finalityPair_spec {Λ : Record} {σe : ChainState n}
-    (hσ : σe.hj < σe.h ∧ ∀ p ∈ σe.pending, p.1 < σe.h) {p : Nat × Nat}
-    (hp : Λ.finalityPair σe = some p) : Λ.permits p.1 p.2 ∧ p.1 < σe.h := by
-  unfold finalityPair at hp
-  split_ifs at hp with hb hper
-  · cases hp
-    exact ⟨hper, hσ.1⟩
-  · rcases foldl_newest_mem_or_initial hp with h | h
-    · cases h
-    · rw [List.mem_filter, decide_eq_true_iff] at h
-      exact ⟨h.2, hσ.2 p h.1⟩
+private theorem finalityPair_spec {Λ : Record} {σe : ChainState n} (hσ : σe.hj < σe.h)
+    {p : Nat × Nat} (hp : Λ.finalityPair σe = some p) : Λ.permits p.1 p.2 ∧ p.1 < σe.h := by
+  obtain ⟨-, h, rfl⟩ := finalityPair_eq_some.1 hp
+  exact ⟨h, hσ⟩
 
 /-- Recording an attestation keeps the timeout roots. -/
 private theorem timeout_subset_recordAtt (Λ : Record) (a : Att n) (j : Nat) :
@@ -189,10 +163,10 @@ private theorem permits_recordAtt {Λ : Record} {a : Att n} {j T : Nat} (hp : Λ
         · exact Or.inl hl
     · exact Or.inr (lock_recordAtt hl hf)
 
-/-- `createAtt` keeps the invariant when the entry state's pairs are below its height. -/
+/-- `createAtt` keeps the invariant when the entry state's justification is below its height. -/
 private theorem tracks_createAtt {Λ Λ' : Record} {atts : List (Att n)} {v : Fin n}
     {σe : ChainState n} {a : Att n} (hΛ : Tracks Λ atts)
-    (hσ : σe.hj < σe.h ∧ ∀ p ∈ σe.pending, p.1 < σe.h)
+    (hσ : σe.hj < σe.h)
     (h : Λ.createAtt v σe = some (a, Λ')) : Tracks Λ' (a :: atts) := by
   obtain ⟨v', hc, Tc, τ, fp⟩ := a
   obtain ⟨rfl, rfl, rfl, rfl, rfl, hlock, hne, -, htgt⟩ := createAtt_some h
@@ -249,7 +223,7 @@ private theorem not_slashable_of_tracks {Λ : Record} {atts : List (Att n)} (hΛ
 
 /-- A client run keeps the invariant over the attestations it sends. -/
 private theorem tracks_run (v : Fin n) : ∀ (ins : List (ChainState n)) (Λ : Record)
-    (L : List (Att n)), Tracks Λ L → (∀ σe ∈ ins, σe.hj < σe.h ∧ ∀ p ∈ σe.pending, p.1 < σe.h) →
+    (L : List (Att n)), Tracks Λ L → (∀ σe ∈ ins, σe.hj < σe.h) →
     Tracks (run v Λ ins).1 ((run v Λ ins).2 ++ L)
   | [], _, _, hΛ, _ => hΛ
   | σe :: rest, Λ, L, hΛ, hin => by
@@ -267,12 +241,13 @@ end Record
 
 /-- **G0.10.** -/
 theorem aggregation (gp : FGParams) : Aggregation gp := by
-  intro σe Λ v hb hlock hto htgt
+  intro σe Λ v hlock hto htgt
   have hhp : Λ.heightPair σe.h σe.Th = some (σe.h, σe.Th, false) := by
     rcases hlock with h | h <;> simp [Record.heightPair, h, hto, htgt]
   let a : Att gp.n := ⟨v, σe.h, σe.Th, false, Λ.finalityPair σe⟩
   refine ⟨a, Λ.recordAtt a, by simp [Record.createAtt, hhp, a], ?_⟩
-  simp [a, Att.content, Record.finalityPair, hb]
+  simp only [a, Att.content, Record.finalityPair, ChainState.pending]
+  by_cases hlt : σe.hF < σe.hj <;> by_cases hp : Λ.permits σe.hj σe.J <;> simp [hlt, hp]
 
 /-- **G0.5.** -/
 theorem client_safety (gp : FGParams) : ClientSafety gp := by

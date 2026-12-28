@@ -33,12 +33,12 @@ def headChain (st : NodeState A) (t : Time) : List (FGBlock P.n) :=
 def Accepted (st : NodeState A) (c : List (FGBlock P.n)) : Prop :=
   ∃ B, st.fg.blocks B.root = some B ∧ B.parent.isSome ∧ chainOf st B.root = c
 
-/-- The child `b` of `c` contains a passing test: the signers that the transition counts for a
+/-- The child `b` of `c` contains a passing test: the signers that the transition counts for the
 pending finality pair, for the target or for progress are a quorum. -/
 def PassingTest (M : Mechanism) (P : Params) (c : List (FGBlock P.n)) (b : FGBlock P.n) : Prop :=
   ∃ s, M.run P.fg c = some s ∧
     let μ := b.atts.foldl ChainState.processAtt { s.1 with s := b.slot }
-    ((∃ p ∈ μ.pending, Passes (M.tables P.fg c) (μ.fin p.1)) ∨ Passes (M.tables P.fg c) μ.target ∨
+    ((μ.hF < μ.hj ∧ Passes (M.tables P.fg c) μ.fin) ∨ Passes (M.tables P.fg c) μ.target ∨
       Passes (M.tables P.fg c) μ.prog)
 
 end Node

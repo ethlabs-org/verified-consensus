@@ -353,7 +353,7 @@ theorem certsAgreeWith_of_convicted [P.fg.StockRule] {st₁ st₂ : Store P ACP}
 
 end Consensus.ProtocolBlocks
 
-/-! ## The justified and pending pairs of a held block name entries of its chain (G0.2 (h)) -/
+/-! ## The justification of a held block names an entry of its chain (G0.2 (h)) -/
 
 namespace Consensus.ProtocolBlocks
 
@@ -371,18 +371,14 @@ theorem self_entries_eq {P : Goldilocks.Params} {ACP : Type} {acp₀ : ACP} {st 
   · exact hXT.symm.trans ((Goldilocks.Healing.Th_eq_of_anc hr h hh.symm).symm.trans hJT)
   · exact hXT.symm.trans ((Goldilocks.Healing.Th_eq_of_anc hr h hh).trans hJT)
 
-/-- **The justification and the pending pairs of a held block name entries of its chain**
-(G0.2 (h)): the justification at `h_j ≥ 1`, and each pending pair `(j, T)`, is the root of an
-ancestor whose state has height `j` and itself as entry. -/
-theorem chain_pairs_entry {P : Goldilocks.Params} {ACP : Type} {acp₀ : ACP} {st : Store P ACP}
-    (hr : st.Reachable acp₀) {W : NodeBlock P ACP} (hW : W ∈ st.tree) :
-    (1 ≤ (st.σ W.root).hj → ∃ Z ∈ st.tree, st.Anc Z W ∧ Z.root = (st.σ W.root).J ∧
-      (st.σ Z.root).h = (st.σ W.root).hj ∧ (st.σ Z.root).Th = Z.root) ∧
-    ∀ p ∈ (st.σ W.root).pending, ∃ Z ∈ st.tree, st.Anc Z W ∧ Z.root = p.2 ∧
-      (st.σ Z.root).h = p.1 ∧ (st.σ Z.root).Th = Z.root :=
-  have hC := (held_certified hr hW).2
-  ⟨fun h1 => let ⟨_, _, _, hd, hS, _⟩ := hC.justified h1; held_justified hr hW hd hS,
-    fun p hp => let ⟨_, _, _, hd, hS, _⟩ := hC.pending p hp; held_justified hr hW hd hS⟩
+/-- **The justification of a held block names an entry of its chain** (G0.2 (h)): at `h_j ≥ 1` it
+is the root of an ancestor whose state has height `h_j` and itself as entry. -/
+theorem chain_justification_entry {P : Goldilocks.Params} {ACP : Type} {acp₀ : ACP}
+    {st : Store P ACP} (hr : st.Reachable acp₀) {W : NodeBlock P ACP} (hW : W ∈ st.tree)
+    (h1 : 1 ≤ (st.σ W.root).hj) : ∃ Z ∈ st.tree, st.Anc Z W ∧ Z.root = (st.σ W.root).J ∧
+      (st.σ Z.root).h = (st.σ W.root).hj ∧ (st.σ Z.root).Th = Z.root :=
+  let ⟨_, _, _, hd, hS, _⟩ := (held_certified hr hW).2.justified h1
+  held_justified hr hW hd hS
 
 end Consensus.ProtocolBlocks
 

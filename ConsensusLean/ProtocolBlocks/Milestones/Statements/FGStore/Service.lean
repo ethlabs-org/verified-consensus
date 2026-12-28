@@ -38,17 +38,16 @@ discharges; P7 (durable, serialized honest clients) is part of `FGLocalRun`.
 * P5 requires only the pooled attestations for the parent's current entry `(σ[Pr].h, σ[Pr].T_h)`
   (target or timeout), which `valid_attestation` always accepts. The claims' P5 is
   `proposal_attestations`' rule, every pooled attestation valid against the parent's state; the
-  older votes that rule adds (a lower height, with a pending finality pair) are used by no lemma
-  here: each pending pair is finalized through the finality pair of the current entry's target
-  attestations, and finalizing the newest pending pair covers the older ones. So P5 is weaker than
-  the claims' and the lemmas stronger (docs/decisions.md, "Final liveness"). A malformed pooled
-  attestation for the current entry would make `B*` refused, so in a trace whose pools hold one no
-  window is good (a node's wire checks exclude it).
+  older votes that rule adds (a lower height, with the pending finality pair) are used by no
+  lemma here: the pending pair is finalized through the finality pair of the current entry's target
+  attestations. So P5 is weaker than the claims' and the lemmas stronger (docs/decisions.md, "Final
+  liveness"). A malformed pooled attestation for the current entry would make `B*` refused, so in a
+  trace whose pools hold one no window is good (a node's wire checks exclude it).
 * "Finalized `P_E = (h−1, J_E)` at or before the block `X` that justifies `E`" reads as
-  `σ[X].F = J_E` with `σ[X].h_F = h − 1` (the gate opens only when `h_F = h_j`, and no later pair
-  is pending at `X`); "justified at `X`" as `σ[X].J = T_h`, `σ[X].h_j = h`; "`h` does not cross
-  by timeout first" as: every block from `T` to `X`, `X` excluded, keeps height `h` and entry
-  `T_h`. "By slot `u + D`" follows from `X ⪯ B*` and P1.
+  `σ[X].F = J_E` with `σ[X].h_F = h − 1` (the gate opens only when `h_F = h_j`); "justified at `X`"
+  as `σ[X].J = T_h`, `σ[X].h_j = h`; "`h` does not cross by timeout first" as: every block from `T`
+  to `X`, `X` excluded, keeps height `h` and entry `T_h`. "By slot `u + D`" follows from `X ⪯ B*`
+  and P1.
 
 Statements only: no proofs here. -/
 
