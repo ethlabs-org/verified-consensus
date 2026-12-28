@@ -69,10 +69,6 @@ structure HeldStoreGeometry {P : Params} {A : NodeAC P}
     ∀ k ≤ i, Anc (tr.HonestBlocksAt H) (tr.state y k).fg.F (tr.state y i).fg.F
   frameOK : ∀ y i t, 0 ≤ t → t ≤ horizon → (∀ k < i, tr.time k ≤ t) → y ∈ H t →
     FrameOK (Node.frame (tr.state y i))
-  pending_justified : ∀ y i t, 0 ≤ t → t ≤ horizon → (∀ k < i, tr.time k ≤ t) → y ∈ H t →
-    let st := (tr.state y i).fg
-    ∀ W ∈ st.tree, ∀ p ∈ (st.σ W.root).pending,
-      ∃ D ∈ st.tree, st.Anc D W ∧ (st.σ D.root).hj = p.1 ∧ (st.σ D.root).J = p.2
   hj_mono : ∀ y i t, 0 ≤ t → t ≤ horizon → (∀ k < i, tr.time k ≤ t) → y ∈ H t →
     ∀ k ≤ i, (tr.state y k).fg.hj ≤ (tr.state y i).fg.hj
   jmax : ∀ y i t, 0 ≤ t → t ≤ horizon → (∀ k < i, tr.time k ≤ t) → y ∈ H t →

@@ -50,7 +50,6 @@ theorem stock_geometry {sp : ACParams} {proposer : Nat → Fin sp.n}
     fun y i t ht _ hi hy k hki =>
       Goldilocks.Growing.LocalRun.finalized_mono_on_prefix hl ht hy hki hi,
     fun y i t ht _ hi hy => Store.frame_realization _ _ _ _ (reach ht hi hy),
-    fun y i t ht _ hi hy W hw => ProtocolBlocks.pending_justified (reach ht hi hy) hw,
     fun y i t ht _ hi hy k => Goldilocks.Growing.LocalRun.hj_mono_at hl ht hi hy,
     fun y i t ht _ hi hy => Goldilocks.Growing.LocalRun.jmax_at hl ht hi hy,
     fun y i t ht _ hi hy D => Store.J_entry_hj _ _ (reach ht hi hy)⟩

@@ -127,13 +127,11 @@ end Consensus.ProtocolBlocks
 
 A window that justifies an entry asks that each honest target attestation for
 `(h, T)` carries, as its finality pair, `(σ.h_j, σ.J)` of every held honest state `σ` with
-`σ.T_h = T` that has its previous height justified with that pair pending. The attestation that
+`σ.T_h = T` that has its previous height justified. The attestation that
 an awake validator signs for the target carries `Λ.finality_pair(σe)` of the entry state `σe =
 σ[T]`. These agree exactly when the record permits `(σ.h_j, σ.J)`:
 
 * `J_hj_eq_of_anc` (FG/Store/Cache): along ancestry at one height, `J` and `h_j` stay.
-  `pending` is not constant within a height (the prune of `finalize` drops pairs), but
-  `finality_pair` at an entry whose previous height is justified does not read it.
 * `entry_J_hj`: the entry block of a held block has the same `h`, `T_h`, `J`, `h_j`. -/
 
 namespace Consensus.ProtocolBlocks

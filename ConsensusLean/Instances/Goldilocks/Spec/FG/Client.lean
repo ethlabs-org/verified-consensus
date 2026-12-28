@@ -46,16 +46,11 @@ instance (Λ : Record) (j T : Nat) : Decidable (Λ.permits j T) :=
   inferInstanceAs (Decidable ((Λ.target j = none ∨ Λ.target j = some T) ∧
     Λ.timeout j = ∅ ∧ (Λ.lock j = none ∨ Λ.lock j = some T)))
 
-/-- `finality_pair`: at an entry whose previous height is justified the predecessor when permitted
-(also if a later state finalized it), else the newest permitted pending pair of the entry state. -/
+/-- `finality_pair`: the pending finality pair of the entry state if the record permits it. At an
+entry whose previous height is justified, this is the predecessor, also if a later state finalized
+it. -/
 def finalityPair {n : Nat} (Λ : Record) (σe : ChainState n) : Option (Nat × Nat) :=
-  if σe.previousHeightJustified then
-    if Λ.permits σe.hj σe.J then some (σe.hj, σe.J) else none
-  else
-    (σe.pending.filter (fun p => decide (Λ.permits p.1 p.2))).foldl (fun acc p =>
-      match acc with
-      | none => some p
-      | some r => if r.1 < p.1 then some p else some r) none
+  σe.pending.filter fun p => Λ.permits p.1 p.2
 
 /-- `height_pair`: abstain when locked elsewhere or already signed for the entry.
 Otherwise sign a target at a fresh height, or a timeout when a target is recorded. -/

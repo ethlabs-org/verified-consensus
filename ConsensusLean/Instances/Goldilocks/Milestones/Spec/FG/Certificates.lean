@@ -5,8 +5,8 @@ public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.FG.State
 
 /-! # The certificates of a height
 
-A block finalizes a pending pair, justifies its height, or leaves it by a timeout. Each is a quorum
-of the rule at the block's parent chain. -/
+A block finalizes the pending pair, justifies its height, or leaves it by a timeout. Each is a
+quorum of the rule at the block's parent chain. -/
 
 namespace Consensus.Goldilocks.FG
 
@@ -15,12 +15,12 @@ run. -/
 def FGParams.counting (gp : FGParams) (σ : ChainState gp.n) (B : FGBlock gp.n) : ChainState gp.n :=
   B.atts.foldl ChainState.processAtt { σ with s := B.slot }
 
-/-- The block `B` on the chain `c` finalizes the pair `(j, x)` with the signers `A`. The chain has
-already left height `j`, so the rule may be a later one than the one that left `j`. -/
+/-- The block `B` on the chain `c` finalizes the pending pair `(j, x)` with the signers `A`. The
+chain has already left height `j`, so the rule may be a later one than the one that left `j`. -/
 def FGParams.FinalizesBy (gp : FGParams) (c : List (FGBlock gp.n)) (B : FGBlock gp.n) (j x : Nat)
     (A : Finset (Fin gp.n)) : Prop :=
   ∃ σ σ', gp.chainState c = some σ ∧ gp.stateTransition σ B = some σ' ∧ gp.quorum.On c A ∧
-    (j, x) ∈ σ.pending ∧ A = (gp.counting σ B).fin j ∧ σ'.hF = j ∧ σ'.F = x
+    (j, x) ∈ σ.pending ∧ A = (gp.counting σ B).fin ∧ σ'.hF = j ∧ σ'.F = x
 
 /-- The block `B` on the chain `c` justifies height `j`, whose entry is `x`, by the target set. -/
 def FGParams.JustifiesBy (gp : FGParams) (c : List (FGBlock gp.n)) (B : FGBlock gp.n) (j x : Nat)

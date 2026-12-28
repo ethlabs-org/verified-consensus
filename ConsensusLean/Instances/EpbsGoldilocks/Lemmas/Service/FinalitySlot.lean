@@ -22,14 +22,14 @@ namespace FinalitySlot
 
 variable (gp : FGParams)
 
-/-- The slot bookkeeping of a chain state: the entry's slot is at most the latest slot and
-names a block of the chain at that slot or below (or genesis); pending pairs name blocks of
-the chain strictly below the latest slot (or genesis); the finalized block is genesis or two
+/-- The slot bookkeeping of a chain state: the entry's slot is at most the latest slot and names
+a block of the chain at that slot or below (or genesis); the latest justification names a block
+of the chain strictly below the latest slot (or genesis); the finalized block is genesis or two
 slots below the latest; the latest slot is that of a block of the chain (or `0`). -/
 private def Inv (c : List (FGBlock gp.n)) (σ : ChainState gp.n) : Prop :=
   σ.ThSlot ≤ σ.s ∧
     (σ.Th = gp.genesis ∨ ∃ X ∈ c, X.root = σ.Th ∧ X.slot ≤ σ.ThSlot) ∧
-    (∀ p ∈ σ.pending, p.2 = gp.genesis ∨ ∃ X ∈ c, X.root = p.2 ∧ X.slot < σ.s) ∧
+    (σ.J = gp.genesis ∨ ∃ X ∈ c, X.root = σ.J ∧ X.slot < σ.s) ∧
     (σ.F = gp.genesis ∨ ∃ X ∈ c, X.root = σ.F ∧ X.slot + 2 ≤ σ.s) ∧
     (σ.s = 0 ∨ ∃ Y ∈ c, Y.slot = σ.s)
 
@@ -45,34 +45,19 @@ private theorem inv_step {c : List (FGBlock gp.n)} {σ σ' : ChainState gp.n} {B
   obtain ⟨hTs, hTh, hP, hFs, -⟩ := hI
   have mem {X : FGBlock gp.n} (hX : X ∈ c) : X ∈ c ++ [B] := List.mem_append_left _ hX
   have hB : B ∈ c ++ [B] := List.mem_append_right _ (List.mem_singleton_self B)
-  -- the state after the finality step and the prune
-  have hP₁ : ∀ q ∈ σ.pending.filter (fun q => hF < q.1),
-      q.2 = gp.genesis ∨ ∃ X ∈ c ++ [B], X.root = q.2 ∧ X.slot < B.slot := by
-    intro q hq
-    rcases hP q (List.mem_filter.1 hq).1 with h | ⟨X, hX, hXr, hXs⟩
-    · exact Or.inl h
-    · exact Or.inr ⟨X, mem hX, hXr, by omega⟩
+  have hP₁ : σ.J = gp.genesis ∨ ∃ X ∈ c ++ [B], X.root = σ.J ∧ X.slot < B.slot :=
+    hP.imp_right fun ⟨X, hX, hXr, hXs⟩ => ⟨X, mem hX, hXr, by omega⟩
   have hF₁ : F = gp.genesis ∨ ∃ X ∈ c ++ [B], X.root = F ∧ X.slot + 2 ≤ B.slot := by
-    rcases hc with ⟨rfl, -⟩ | ⟨hm, -⟩
-    · rcases hFs with h | ⟨X, hX, hXr, hXs⟩
-      · exact Or.inl h
-      · exact Or.inr ⟨X, mem hX, hXr, by omega⟩
-    · rcases hP _ hm with h | ⟨X, hX, hXr, hXs⟩
-      · exact Or.inl h
-      · exact Or.inr ⟨X, mem hX, hXr, by omega⟩
+    rcases hc with ⟨rfl, -⟩ | ⟨rfl, -⟩
+    · exact hFs.imp_right fun ⟨X, hX, hXr, hXs⟩ => ⟨X, mem hX, hXr, by omega⟩
+    · exact hP.imp_right fun ⟨X, hX, hXr, hXs⟩ => ⟨X, mem hX, hXr, by omega⟩
   have hTh₁ : σ.Th = gp.genesis ∨ ∃ X ∈ c ++ [B], X.root = σ.Th ∧ X.slot ≤ σ.ThSlot := by
     rcases hTh with h | ⟨X, hX, hXr, hXs⟩
     · exact Or.inl h
     · exact Or.inr ⟨X, mem hX, hXr, hXs⟩
   rcases hcase with ⟨-, he'⟩ | ⟨-, -, he'⟩ | ⟨-, -, he'⟩ <;> rw [he'] at he <;> subst he
-  · refine ⟨le_rfl, Or.inr ⟨B, hB, rfl, le_rfl⟩, fun q hq => ?_, hF₁, Or.inr ⟨B, hB, rfl⟩⟩
-    rcases List.mem_append.1 (List.mem_of_mem_drop hq) with hq | hq
-    · exact hP₁ q hq
-    · rw [List.mem_singleton] at hq
-      subst hq
-      rcases hTh₁ with h | ⟨X, hX, hXr, hXs⟩
-      · exact Or.inl h
-      · exact Or.inr ⟨X, hX, hXr, show X.slot < B.slot by omega⟩
+  · exact ⟨le_rfl, Or.inr ⟨B, hB, rfl, le_rfl⟩, hTh₁.imp_right fun ⟨X, hX, hXr, hXs⟩ =>
+      ⟨X, hX, hXr, show X.slot < B.slot by omega⟩, hF₁, Or.inr ⟨B, hB, rfl⟩⟩
   · exact ⟨le_rfl, Or.inr ⟨B, hB, rfl, le_rfl⟩, hP₁, hF₁, Or.inr ⟨B, hB, rfl⟩⟩
   · exact ⟨by simp only; omega, hTh₁, hP₁, hF₁, Or.inr ⟨B, hB, rfl⟩⟩
 
@@ -84,7 +69,7 @@ theorem chainState_F_slot (gp : FGParams) {c : List (FGBlock gp.n)} {σ : ChainS
     σ.F = gp.genesis ∨ ∃ X ∈ c, X.root = σ.F ∧ ∃ Y ∈ c, X.slot + 2 ≤ Y.slot := by
   have hI : FinalitySlot.Inv gp c σ := gp.chainState_induction
     (P := fun c σ => FinalitySlot.Inv gp c σ)
-    ⟨le_rfl, Or.inl rfl, by simp [ChainState.init], Or.inl rfl, Or.inl rfl⟩
+    ⟨le_rfl, Or.inl rfl, Or.inl rfl, Or.inl rfl, Or.inl rfl⟩
     (fun _ _ _ _ _ hI hB => FinalitySlot.inv_step gp hI hB) h
   obtain ⟨-, -, -, hF, hs⟩ := hI
   rcases hF with h | ⟨X, hX, hXr, hXs⟩

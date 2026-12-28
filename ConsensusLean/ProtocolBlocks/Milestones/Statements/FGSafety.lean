@@ -26,73 +26,64 @@ def QuorumIntersection : Prop :=
   ∀ S₁ S₂ : Finset (Fin gp.n), gp.q ≤ S₁.card → gp.q ≤ S₂.card →
     2 * gp.q - gp.n ≤ (S₁ ∩ S₂).card ∧ gp.n ≤ 3 * (2 * gp.q - gp.n)
 
-/-- **G0.2 (a), (c) part, (d) without the entry blocks, (e), and `Q_target ⊆ Q_prog`.**
+/-- **G0.2 (a), (c) part, (d), and `Q_target ⊆ Q_prog`.**
 (The ancestry `F ⪯ J ⪯ T_h ⪯ L` and the entry blocks `E_j` need parent links, which a chain
 list leaves implicit; they come with the run-level milestone.) Every chain state that a
 chain reaches: `1 ≤ h`, `h_F ≤ h_j < h`; `h_j = 0` only at genesis (likewise `h_F`); at
-most `K_W` pending pairs, strictly increasing in height, each in `(h_F, h_j]`; when the
-justification is not finalized it is the newest pending pair; the target bits are
-progress bits. -/
+`h_F = h_j` the finalized block is the justified one; the target bits are progress bits. -/
 def ChainInvariants : Prop :=
   ∀ (c : List (FGBlock gp.n)) (σ : ChainState gp.n), gp.chainState c = some σ →
     1 ≤ σ.h ∧ σ.hF ≤ σ.hj ∧ σ.hj < σ.h ∧
     (σ.hj = 0 → σ.J = gp.genesis) ∧ (σ.hF = 0 → σ.F = gp.genesis) ∧
-    σ.pending.length ≤ FGParams.KW ∧ σ.pending.Pairwise (fun p r => p.1 < r.1) ∧
-    (∀ p ∈ σ.pending, σ.hF < p.1 ∧ p.1 ≤ σ.hj) ∧
-    (σ.hF < σ.hj → σ.pending.getLast? = some (σ.hj, σ.J)) ∧
-    σ.target ⊆ σ.prog
+    (σ.hF = σ.hj → σ.F = σ.J) ∧ σ.target ⊆ σ.prog
 
 /-- **G0.2 (b), (h), (i), height step and entry constancy.** Along one accepted block: the height
 grows by at most one; `h_j` and `h_F` do not decrease; while the height stays, its entry and its
 justification `(J, h_j)` stay; a new height is entered by the block itself, and it has its previous
 height justified exactly when the block justified the old height; the entry state of a height whose
-previous height is justified has not finalized its predecessor, which is its newest pending pair. -/
+previous height is justified has not finalized its predecessor. -/
 def HeightStep : Prop :=
   ∀ (c : List (FGBlock gp.n)) (σ σ' : ChainState gp.n) (B : FGBlock gp.n),
     gp.chainState c = some σ → gp.stateTransition σ B = some σ' →
     (σ'.h = σ.h ∨ σ'.h = σ.h + 1) ∧ σ.hj ≤ σ'.hj ∧ σ.hF ≤ σ'.hF ∧
     (σ'.h = σ.h → σ'.Th = σ.Th ∧ σ'.J = σ.J ∧ σ'.hj = σ.hj) ∧
     (σ'.h = σ.h + 1 → σ'.Th = B.root ∧ (σ'.previousHeightJustified ↔ σ'.hj = σ.h) ∧
-      (σ'.previousHeightJustified → σ'.hF < σ'.hj ∧ σ'.pending.getLast? = some (σ'.hj, σ'.J)))
+      (σ'.previousHeightJustified → σ'.hF < σ'.hj))
 
-/-- **G0.8, finality before the gate (I7-LB).** At a height whose previous height is justified and
-whose predecessor `(h_j, J)` is pending (pairs strictly increasing, none above `h_j`), a finality
-quorum for `h_j` finalizes it in the finality step of the same block, and with a target quorum the
-same block justifies. -/
+/-- **G0.8, finality before the gate (I7-LB).** A finality quorum for the pending justification
+`(h_j, J)` finalizes it in the finality step of the same block, and with a target quorum the same
+block justifies, also at a height whose previous height is justified. -/
 def FinalityBeforeGate : Prop :=
   ∀ (Q : Finset (Fin gp.n) → Prop) [DecidablePred Q] (σ : ChainState gp.n),
-    σ.previousHeightJustified → (σ.hj, σ.J) ∈ σ.pending →
-    σ.pending.Pairwise (fun p r => p.1 < r.1) → (∀ p ∈ σ.pending, p.1 ≤ σ.hj) →
-    Q (σ.fin σ.hj) →
-    (QuorumStep.finalizePrune Q σ).hF = σ.hj ∧ (QuorumStep.finalizePrune Q σ).F = σ.J ∧
-    (Q σ.target → QuorumStep.justifies Q (QuorumStep.finalizePrune Q σ))
+    σ.hF < σ.hj → Q σ.fin →
+    (QuorumStep.finalize Q σ).hF = σ.hj ∧ (QuorumStep.finalize Q σ).F = σ.J ∧
+    (Q σ.target → QuorumStep.justifies Q (QuorumStep.finalize Q σ))
 
-/-- **G0.9, retention.** While a height whose previous height is justified stays current and its
-predecessor is not finalized, the predecessor stays pending. -/
+/-- **G0.9, retention.** Until the next justification, also through timeouts, the counted votes to
+finalize the latest justification stay counted. -/
 def Retention : Prop :=
   ∀ (c : List (FGBlock gp.n)) (σ σ' : ChainState gp.n) (B : FGBlock gp.n),
     gp.chainState c = some σ → gp.stateTransition σ B = some σ' →
-    σ.previousHeightJustified → σ'.h = σ.h → σ'.hF < σ'.hj → (σ.hj, σ.J) ∈ σ'.pending
+    σ'.hj = σ.hj → σ.fin ⊆ σ'.fin
 
-/-- **G0.10, aggregation at an entry whose previous height is justified.** A record *allows a
-target* at the entry height `h` when it holds no lock at `h` for another block and has sent nothing
-at `h` (represented by empty target and timeout entries at `h`).
-For an entry whose previous height is justified state, such a record makes the client send a target
-whose content is `(h, T_h, target; (h_j, J))` when the record permits the predecessor and `(h, T_h,
-target; none)` otherwise: never a timeout, and the same content at every validator with a permitting
-record. -/
+/-- **G0.10, aggregation.** A record *allows a target* at the entry height `h` when it holds no lock
+at `h` for another block and has sent nothing at `h` (represented by empty target and timeout
+entries at `h`). Such a record makes the client send a target whose content is
+`(h, T_h, target; (h_j, J))` when the latest justification is pending and the record permits it, and
+`(h, T_h, target; none)` otherwise: never a timeout, and the same content at every validator with a
+permitting record. -/
 def Aggregation : Prop :=
-  ∀ (σe : ChainState gp.n) (Λ : Record) (v : Fin gp.n), σe.previousHeightJustified →
+  ∀ (σe : ChainState gp.n) (Λ : Record) (v : Fin gp.n),
     (Λ.lock σe.h = none ∨ Λ.lock σe.h = some σe.Th) → Λ.timeout σe.h = ∅ →
     Λ.target σe.h = none →
     ∃ a Λ', Λ.createAtt v σe = some (a, Λ') ∧
       a.content = (σe.h, σe.Th, false,
-        if Λ.permits σe.hj σe.J then some (σe.hj, σe.J) else none)
+        if σe.hF < σe.hj ∧ Λ.permits σe.hj σe.J then some (σe.hj, σe.J) else none)
 
-/-- The inputs of an honest client: entry states whose justification and pending pairs
-are below their height (G0.2 (a), (d) give this for the entry states of chains). -/
+/-- The inputs of an honest client: entry states whose justification is below their height
+(G0.2 (a) gives this for the entry states of chains). -/
 def EntryInputs (inputs : List (ChainState gp.n)) : Prop :=
-  ∀ σe ∈ inputs, 1 ≤ σe.h ∧ σe.hj < σe.h ∧ ∀ p ∈ σe.pending, p.1 < σe.h
+  ∀ σe ∈ inputs, 1 ≤ σe.h ∧ σe.hj < σe.h
 
 /-- **G0.5, client safety.** A client that starts from the empty record and keeps it
 sends no slashable pair (E1 weakened, E2), also of one attestation with itself. -/

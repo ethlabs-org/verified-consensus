@@ -12,22 +12,21 @@ justifying block: `σ[X].F ≠ σ[T].J` and `σ[X].h_F ≠ σ[T].h_j`. Labelled 
 (control) `trT_justifier_misses_entry_pair`, with `trT_entry_reached_by_timeout` and
 `trT_record_forbids_entry_pair`.
 
-**The obstacle.** At an entry `T` whose previous height is not justified (after a timeout), the
-pair `(σ[T].h_j, σ[T].J)` is the newest pending pair (the last appended pair; a timeout keeps
-the pending pairs), and an honest row for `T` carries the newest pending pair that its record
-permits. So when every row of the justifying quorum comes from a record that permits
-`(h_j, J)`, the justifying block `X` also finalizes `(h_j, J)`, and G1.6's equations
-`σ[X].F = σ[T].J`, `σ[X].h_F = σ[T].h_j` hold at such entries too. A failing control needs a
-quorum row without that pair. Here, with one honest validator (`n = 1`, no faulty rows), the
-record of `w₀` does not permit `(2, Bs)`, because after its target vote for
-`Bs` at height `2` it signs a timeout at height `2` naming the fork entry `Bk`
-(`heightPair` gives a timeout since `target[2] = Bs ≠ Bk`; the `sent` check blocks only the same
-root), so `timeout[2] = {Bk} ⊄ {Bs}`. Then its target row for `Bf` (height `3`, previous height
-justified) carries no finality pair, so `Bc` does not finalize `(2, Bs)` and cannot justify `Bf`
-(`h_F = 1 ≠ 2 = h_j`): it times out into the entry `Bc` (height `4`, `h_j = 2`). The row for
-`Bc` again carries no finality pair, so the justifier `Bx` finalizes nothing: `σ[Bx].F` is
-genesis with `h_F = 1`, against `σ[Bc].J = Bs`, `σ[Bc].h_j = 2`. (The other route, a faulty
-row in an `n = 4` quorum that omits the pair, is not needed.)
+**The obstacle.** At an entry `T` whose previous height is not justified (after a timeout), the pair
+`(σ[T].h_j, σ[T].J)` is still pending when it is not finalized (a timeout keeps it), and an honest
+row for `T` carries it when its record permits it. So when every row of the justifying quorum comes
+from a record that permits `(h_j, J)`, the justifying block `X` also finalizes `(h_j, J)`, and
+G1.6's equations `σ[X].F = σ[T].J`, `σ[X].h_F = σ[T].h_j` hold at such entries too. A failing
+control needs a quorum row without that pair. Here, with one honest validator (`n = 1`, no faulty
+rows), the record of `w₀` does not permit `(2, Bs)`, because after its target vote for `Bs` at
+height `2` it signs a timeout at height `2` naming the fork entry `Bk` (`heightPair` gives a timeout
+since `target[2] = Bs ≠ Bk`; the `sent` check blocks only the same root), so `timeout[2] = {Bk} ⊄
+{Bs}`. Then its target row for `Bf` (height `3`, previous height justified) carries no finality
+pair, so `Bc` does not finalize `(2, Bs)` and cannot justify `Bf` (`h_F = 1 ≠ 2 = h_j`): it times
+out into the entry `Bc` (height `4`, `h_j = 2`). The row for `Bc` again carries no finality pair, so
+the justifier `Bx` finalizes nothing: `σ[Bx].F` is genesis with `h_F = 1`, against `σ[Bc].J = Bs`,
+`σ[Bc].h_j = 2`. (The other route, a faulty row in an `n = 4` quorum that omits the pair, is not
+needed.)
 
 **The trace `trT`** (`P₁`: `Δ = 1`, `δ_t = 2`, `q = 1`; one node `w₀`, honest). Cuts `0`–`5`
 are those of `trJ`. Then (cut, time: label, effect):
@@ -40,7 +39,7 @@ are those of `trJ`. Then (cut, time: label, effect):
 * `10`, `4`: process `aF`;
 * `11`, `5`: accept the own proposal `Bc` (root `4`, slot `5`, on `Bf`, payload `[aF]`): a
   progress and target quorum for `Bf`, no finalization, so no justification; `5 ≥ 2 + δ_t`, so
-  a timeout into height `4` with entry `Bc`, `(h_j, J) = (2, Bs)`, pending `[(2, Bs)]`;
+  a timeout into height `4` with entry `Bc`, `(h_j, J) = (2, Bs)` still pending;
 * `12`, `5`: attest with source `Bc`, sign `aC = (4, Bc, target, none)`;
 * `13`, `5`: process `aC`;
 * `14`, `6`: accept the own proposal `Bx` (root `5`, slot `6`, on `Bc`, payload `[aC]`): it
@@ -57,7 +56,7 @@ namespace Consensus.Goldilocks.Store.Test
 def Bk : NodeBlock P₁ Unit := ⟨3, some 0, 3, w₀, 0, [a₀], ()⟩
 
 /-- The chain state of `Bk`: as `σBs`, at slot `3`: it justifies genesis (`J = 0`, `h_j = 1`,
-pending `[(1, 0)]`) and enters height `2` with entry `Bk`. -/
+not finalized) and enters height `2` with entry `Bk`. -/
 def σBk : FG.ChainState P₁.n where
   L := 3
   s := 3
@@ -66,8 +65,7 @@ def σBk : FG.ChainState P₁.n where
   ThSlot := 3
   target := ∅
   prog := ∅
-  pending := [(1, 0)]
-  fin := Function.update (fun _ => ∅) 1 ∅
+  fin := ∅
   J := 0
   hj := 1
   F := 0
@@ -169,7 +167,7 @@ def Bc : NodeBlock P₁ Unit := ⟨4, some 2, 5, w₀, 0, [aF], ()⟩
 /-- The chain state of `Bc`: `aF` is a target and progress quorum for `Bf`, but `(2, Bs)` has no
 finality bit, so `h_F = 1 ≠ 2 = h_j` blocks the justification; the entry `Bf` has slot `2`
 and `5 ≥ 2 + δ_t`, so `Bc` times out into height `4` with entry `Bc`, keeping `(h_j, J) =
-(2, Bs)`, `(h_F, F) = (1, genesis)` and pending `[(2, 1)]`. -/
+(2, Bs)` pending and `(h_F, F) = (1, genesis)`. -/
 def σBc : FG.ChainState P₁.n where
   L := 4
   s := 5
@@ -178,8 +176,7 @@ def σBc : FG.ChainState P₁.n where
   ThSlot := 5
   target := ∅
   prog := ∅
-  pending := [(2, 1)]
-  fin := σBf.fin
+  fin := ∅
   J := 1
   hj := 2
   F := 0
@@ -256,8 +253,8 @@ theorem onBlock_stKb_Bc : stKb.onBlock Bc = some stC := by
   rw [updateFinality_stC₀]
   rfl
 
-/-- `w₀`'s target vote for `Bc` at height `4`, without a finality pair: the only pending pair of
-`σ[Bc]` is `(2, Bs)`, which `ΛF` does not permit. -/
+/-- `w₀`'s target vote for `Bc` at height `4`, without a finality pair: the pending pair of `σ[Bc]`
+is `(2, Bs)`, which `ΛF` does not permit. -/
 def aC : FG.Att P₁.n := ⟨w₀, 4, 4, false, none⟩
 
 /-- `w₀`'s record after signing `aC`. -/
@@ -273,9 +270,8 @@ def stCa : Store P₁ Unit := { stC with atts := [a₀, a₁, aK, aF, aC] }
 def Bx : NodeBlock P₁ Unit := ⟨5, some 4, 6, w₀, 0, [aC], ()⟩
 
 /-- The chain state of `Bx`: `aC` is a target quorum for `Bc`, whose previous height is not
-justified, so `Bx` justifies `Bc` (`J = 4`, `h_j = 4`, pending `[(4, 4)]`, the unfinalized
-`(2, 1)` dropped) and enters
-height `5` with entry `Bx`; nothing is finalized (`F = 0`, `h_F = 1`). -/
+justified, so `Bx` justifies `Bc` (`J = 4`, `h_j = 4`; the unfinalized `(2, 1)` is no longer
+pending) and enters height `5` with entry `Bx`; nothing is finalized (`F = 0`, `h_F = 1`). -/
 def σBx : FG.ChainState P₁.n where
   L := 5
   s := 6
@@ -284,8 +280,7 @@ def σBx : FG.ChainState P₁.n where
   ThSlot := 6
   target := ∅
   prog := ∅
-  pending := [(4, 4)]
-  fin := Function.update σBf.fin 4 ∅
+  fin := ∅
   J := 4
   hj := 4
   F := 0
@@ -702,7 +697,7 @@ theorem trT_goodWindow : GoodWindow P₁ Unit {w₀} trT 1 Bc 0 0 w₀ 14 Bx Bc 
 theorem trT_previousHeightNotJustifiedEntry :
     ∃ X, JustifiesEntry P₁ Unit (trT.store w₀ (14 + 1)) Bc ((trT.store w₀ 14).σ Bc.root).h X ∧
       (trT.store w₀ (14 + 1)).Anc X Bx ∧
-      (((trT.store w₀ 14).σ Bc.root).h, Bc.root) ∈ ((trT.store w₀ (14 + 1)).σ X.root).pending ∧
+      ((trT.store w₀ (14 + 1)).σ X.root).hF < ((trT.store w₀ 14).σ Bc.root).h ∧
       ((trT.store w₀ (14 + 1)).σ X.root).h = ((trT.store w₀ 14).σ Bc.root).h + 1 ∧
       ((trT.store w₀ (14 + 1)).σ X.root).Th = X.root ∧
       ((trT.store w₀ (14 + 1)).σ X.root).previousHeightJustified ∧

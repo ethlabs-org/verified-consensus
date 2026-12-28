@@ -385,7 +385,7 @@ theorem accept_vote [S.Stock] {y : Fin (Fintype.card (Fin 5))} (hy : y ∈ H S) 
           gp.stateTransition (FG.ChainState.init gp) ⟨r, 1, p, [], x⟩ =
             some { FG.ChainState.init gp with s := 1, L := r, chain := [⟨r, 1, p, [], x⟩] } := by
         simp [FG.FGParams.stateTransition, FG.ChainState.init, FG.QuorumStep.heightEvents,
-          FG.QuorumStep.finalizePrune, FG.QuorumStep.bestFinal, FG.QuorumStep.justifies,
+          FG.QuorumStep.finalize, FG.QuorumStep.justifies,
           FG.QuorumStep.timesOut, gp.on_iff, Nat.not_le.mpr hq]
       have hb : B.fgView = ⟨B.root, 1, B.proposer, [], B.input⟩ := by
         dsimp only [Block.fgView]; rw [hs, hatts]
