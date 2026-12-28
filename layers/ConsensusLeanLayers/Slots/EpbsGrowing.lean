@@ -4,6 +4,7 @@ public import ConsensusLeanLayers.Slots.EpbsRunRecovery
 import ConsensusLeanLayers.Check.EpbsWalk
 import ConsensusLeanLayers.Slots.EpbsBlocks
 import ConsensusLeanLayers.Slots.EpbsCarried
+import ConsensusLeanLayers.Slots.EpbsCatchUp
 import ConsensusLeanLayers.Slots.EpbsHighest
 import ConsensusLeanLayers.Slots.EpbsKeepLocks
 import ConsensusLeanLayers.Slots.EpbsMessages
@@ -80,9 +81,10 @@ theorem growing (hc : Clean r) {X : ℕ+} {gst : Time} {s₀ : Nat} (L : LedRun 
   have hv := hc.exec
   have hΔ := r.1.ΔAC_pos
   have h := L.healthy
-  have hr : max gst 0 + 19 * r.1.ΔAC + 1 ≤ time r (4 * s₀) := L.ready
+  have hr := ready_le L.ready
+  have c12 := catchUp_ge (r := r)
   have le_z : ∀ {t}, t ≤ z → time r t ≤ r.2.horizon := fun h => (time_mono h).trans hz
-  have from' : ∀ {t}, 4 * s₀ ≤ t → max gst 0 + 19 * r.1.ΔAC + 1 ≤ time r t := fun h => hr.trans (time_mono h)
+  have from' : ∀ {t}, 4 * s₀ ≤ t → max gst 0 + catchUp r + 1 ≤ time r t := fun h => hr.trans (time_mono h)
   have hg : max gst 0 ≤ time r (4 * s₀) := by linarith
   have few := fewOffend gst hc h
   have most := (engineHealthyGood (r := r) gst hc h).1
@@ -92,7 +94,6 @@ theorem growing (hc : Clean r) {X : ℕ+} {gst : Time} {s₀ : Nat} (L : LedRun 
     omega
   refine ⟨in_committee _ _ _, fun s hs hsz => ?_, few, most.le, fun s p Q hQ => ?_, moves hc ho, ⟨signedByRules hc ho _ _ _, fun s d hs _ hd => ?_, fun u hu t ht htz => ⟨t, le_rfl, le_rfl, turns hc h hu (hg.trans (time_mono ht)) (le_z htz)⟩, highest hc _ _ _ L hz, fun s hs p Q hQ u hu t ht x hx => ?_⟩, fun v t => root_newest hc ho few v t⟩
   · -- voters are more than half
-    have c19 : catchUp r = 19 * r.1.ΔAC := rfl
     have a5 : lookAhead r = 5 * r.1.ΔAC := rfl
     have hR := fun s => ready_voter hc (c := catchUp r) (W := lookAhead r) (s := s) 0 (by linarith) (by linarith)
     have hK : ((epbsToday r (catchUp r) (lookAhead r) 0).committee s).Nonempty := by

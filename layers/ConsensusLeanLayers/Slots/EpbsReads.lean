@@ -1,6 +1,7 @@
 module
 public import ConsensusLeanLayers.Slots.EpbsLedger
 import ConsensusLeanLayers.Slots.EpbsAsks
+import ConsensusLeanLayers.Slots.EpbsCatchUp
 import ConsensusLeanLayers.Slots.EpbsPersists
 import ConsensusLeanLayers.Slots.EpbsReady
 import ConsensusLeanLayers.Slots.EpbsShows
@@ -134,7 +135,7 @@ private theorem asked (hc : Clean r) {v : V} {i : Nat} (hi : i ≤ r.2.events.le
   have hjt := cutTime_up hc.exec (own_le (r := r) v i) hi
   obtain ⟨-, e2, e3⟩ := own_spec hc v hi
   obtain ⟨h1, h2⟩ := step_time hc.exec hi
-  have c19 : catchUp r = 19 * r.1.ΔAC := rfl
+  have c12 := catchUp_ge (r := r)
   have add : ∀ a n : Nat, time r (a + n) = time r a + (n : Time) * r.1.ΔAC := time_add
   have hl : step r i ≤ step r (own r v i) + 1 := by
     rcases h : step r i with _ | n
@@ -247,8 +248,7 @@ theorem leads_at (hc : Clean r) {gst W η : Time} {n : Nat} (hs : r.2.log.PSync 
     have h : r.2.point.HonestAt (r.2.key k) (min (time r (4 * (n + 1)) + ((1 : Nat) : Time) * r.1.ΔAC) r.2.horizon) := hhon
     rwa [← time_add, min_eq_left hlast] at h
   have hkk : r.2.ownKey (r.2.key k) = k := r.2.key.symm_apply_apply k
-  have c19 : catchUp r = 19 * r.1.ΔAC := rfl
-  obtain ⟨Q, hQ⟩ := (leaderRead (r := r)) (catchUp r) W η hc (by linarith) n (r.2.key k) (show r.2.ownKey (r.2.key k) ∈ r.2.sel (.proposer (n + 1)) by rw [hkk]; exact hk) hready hlast hhon passed
+  obtain ⟨Q, hQ⟩ := (leaderRead (r := r)) (catchUp r) W η hc le_rfl n (r.2.key k) (show r.2.ownKey (r.2.key k) ∈ r.2.sel (.proposer (n + 1)) by rw [hkk]; exact hk) hready hlast hhon passed
   have hl : (r.2.key k, Q) ∈ (run r (catchUp r) W η).leaders (n + 1) := (show (run r (catchUp r) W η).leaders (n + 1) = {(r.2.key k, Q)} from hQ.1.1) ▸ rfl
   obtain ⟨i, o, it, he, -, -, hB, hsl, -, hprop, hQe⟩ := leader_block hc _ _ _ hl
   have hb : Q.block = ⟨⟨(it.beacon ep.genesisRoot (r.2.hash it) (r.2.ownKey (r.2.key k))).root⟩, .open⟩ := by rw [hQe, proposal_eq hc hB]

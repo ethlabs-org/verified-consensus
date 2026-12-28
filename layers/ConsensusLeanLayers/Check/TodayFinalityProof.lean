@@ -85,8 +85,9 @@ theorem justified_same (M : Moves f justified e) (hg : ∀ a b, a ≤ b → f.he
     · exact h3.trans (ih a T (by omega) ha)
     · have := h.2.1; omega
 
-/-- **Three heights within a timeout finalize**: each is left by justifying a block, and the third justifies two in a row. -/
-theorem window (M : Moves f justified e) (ht : Tree B) (hg : ∀ a b, a ≤ b → f.height a ≤ f.height b) {A C : B} (hs : e.slot C ≤ e.slot A + e.timeout) :
+/-- **Three heights finalize** if none of the first two after `A` lasts for a timeout: each is left by justifying a block, and the third justifies two in a row. -/
+theorem window (M : Moves f justified e) (ht : Tree B) (hg : ∀ a b, a ≤ b → f.height a ≤ f.height b) {A C : B}
+    (quick : ∀ T a b, f.Enters a T → a ⋖ b → A < T → b ≤ C → f.height T ≤ f.height A + 2 → e.slot b < e.slot T + e.timeout) :
     ∀ n b, ({x | x ≤ b} : Set B).ncard ≤ n → A ≤ b → b ≤ C →
       f.height b = f.height A ∨ (∃ T, f.Enters b T ∧ A < T) ∧ (f.height b = f.height A + 1 ∨ f.height b = f.height A + 2 ∧ ∃ J, justified b = some (f.height A + 1, J)) ∨
       f.height A + 3 ≤ f.height b ∧ ∃ p, f.final b = some p ∧ f.height A + 1 ≤ p.1 := by
@@ -106,7 +107,6 @@ theorem window (M : Moves f justified e) (ht : Tree B) (hg : ∀ a b, a ≤ b �
     obtain ⟨T, hT⟩ := enters_some M hg a
     have enters : f.height a < f.height b → f.Enters b b := fun hlt => ⟨le_rfl, rfl, fun x hx => (hg x a ((ht x a b hx.le h2.1.le).elim id fun h =>
       h.eq_or_lt.elim (fun h => h ▸ le_rfl) fun h => absurd hx (h2.2 h))).trans_lt hlt⟩
-    have hbC : e.slot b ≤ e.slot C := hC.eq_or_lt.elim (fun h => h ▸ le_rfl) fun h => M.later _ _ h
     rcases M.step a b h2 T hT with ⟨e1, e2⟩ | ⟨e1, e2⟩
     · rcases old with o | ⟨⟨T', o1, o2⟩, o⟩ | ⟨o, p, hp, o1⟩
       · exact Or.inl (e1.trans o)
@@ -121,7 +121,7 @@ theorem window (M : Moves f justified e) (ht : Tree B) (hg : ∀ a b, a ≤ b �
           · exact Or.inr (Or.inl ⟨⟨b, enters (by omega), h⟩, Or.inr ⟨by omega, T', by rw [e2, o]⟩⟩)
           · obtain ⟨F, hF⟩ := e3 _ J hJ (by omega)
             exact Or.inr (Or.inr ⟨by omega, _, hF, le_rfl⟩)
-        · have := M.rises _ _ o2 (by have := o1.2.1; rcases o with o | ⟨o, -⟩ <;> omega)
+        · have := quick _ a b hT h2 o2 hC (by have := o1.2.1; rcases o with o | ⟨o, -⟩ <;> omega)
           omega
       · obtain ⟨q, hq, hpq⟩ := M.keeps a b h2.1.le p hp
         exact Or.inr (Or.inr ⟨by omega, q, hq, o1.trans hpq⟩)
@@ -409,10 +409,29 @@ theorem finalizes (lead : ∀ s p Q, o.onlyLeader s p Q → (p, Q) ∈ r.leaders
   have r2 := round (by omega) (by omega) (by omega) q1 q2 (by omega) (Or.inl (by omega))
   have r3 := round (by omega) (by omega) (by omega) q2 q3 (by omega) (Or.inl (by omega))
   have le : (Q 0).block ≤ (Q 3).block := G.leads _ (by omega) le_rfl _ _ q3 _ (G.all _ _ (after (by omega) (by omega) le_rfl q0))
-  have sl : e.slot (Q 3).block ≤ e.slot (Q 0).block + e.timeout := by
-    rw [G.grow.slots _ _ _ (lead _ _ _ q0), G.grow.slots _ _ _ (lead _ _ _ q3)]
-    omega
-  rcases window G.moves G.tree grows sl _ _ le_rfl le le_rfl with h | ⟨-, h | ⟨h, -⟩⟩ | ⟨-, ⟨h, F⟩, hF, hh⟩
+  -- a height that begins after the first of these blocks ends within two of the three steps
+  have quick : ∀ T x y, f.Enters x T → x ⋖ y → (Q 0).block < T → y ≤ (Q 3).block → f.height T ≤ f.height (Q 0).block + 2 → e.slot y < e.slot T + e.timeout := by
+    intro T x y hT hxy h0T hy hh
+    have s0 := G.grow.slots _ _ _ (lead _ _ _ q0)
+    have s1 := G.grow.slots _ _ _ (lead _ _ _ q1)
+    have s2 := G.grow.slots _ _ _ (lead _ _ _ q2)
+    have s3 := G.grow.slots _ _ _ (lead _ _ _ q3)
+    have late : ∀ {c d}, c ≤ d → e.slot c ≤ e.slot d := fun h => h.eq_or_lt.elim (fun h => h ▸ le_rfl) fun h => G.moves.later _ _ h
+    have hTx := hT.2.1
+    have hx := hxy.1.le.trans hy
+    rcases lt_or_ge (f.height T) (f.height (Q 2).block) with h2 | h2
+    · have le2 : (Q 2).block ≤ (Q 3).block := G.leads _ (by omega) le_rfl _ _ q3 _ (G.all _ _ (after (by omega) (by omega) le_rfl q2))
+      have hx2 : x < (Q 2).block := (G.tree _ _ _ hx le2).elim (fun h => lt_of_le_of_ne h fun h => by rw [h] at hTx; omega) fun h => by have := grows _ _ h; omega
+      have hy2 : y ≤ (Q 2).block := (G.tree _ _ _ hy le2).elim id fun h => h.eq_or_lt.elim (·.ge) fun h => absurd h (hxy.2 hx2)
+      have := late hy2
+      have := G.moves.rises _ _ h0T ((hT.2.2 _ h0T).trans_eq hTx.symm)
+      omega
+    · have le1 : (Q 1).block ≤ (Q 3).block := G.leads _ (by omega) le_rfl _ _ q3 _ (G.all _ _ (after (by omega) (by omega) le_rfl q1))
+      have h1T : (Q 1).block < T := (G.tree _ _ _ le1 (hT.1.trans hx)).elim (fun h => lt_of_le_of_ne h fun h => by rw [h] at r2; omega) fun h => by have := grows _ _ h; omega
+      have := late hy
+      have := G.moves.rises _ _ h1T (by omega)
+      omega
+  rcases window G.moves G.tree grows quick _ _ le_rfl le le_rfl with h | ⟨-, h | ⟨h, -⟩⟩ | ⟨-, ⟨h, F⟩, hF, hh⟩
   · omega
   · omega
   · omega

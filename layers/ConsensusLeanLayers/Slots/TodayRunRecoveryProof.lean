@@ -5,6 +5,7 @@ import ConsensusLeanLayers.Combined.TodayCallsRecoveryProof
 import ConsensusLeanLayers.Slots.MapProof
 import ConsensusLeanLayers.Slots.TodayRenewalProof
 import ConsensusLeanLayers.Slots.TodayRunCalls
+import ConsensusLeanLayers.Slots.TodayRunCatchUp
 import ConsensusLeanLayers.Slots.TodayRunEngine
 import ConsensusLeanLayers.Slots.TodayRunGood
 public import ConsensusLeanLayers.Slots.TodayRunSteps
@@ -71,9 +72,8 @@ theorem healthyGood : HealthyGood S rho hn on := by
   have hv : rho.ExecutionValid := ⟨hc.valid, hc.signed⟩
   have hΔ := E.ΔAC_pos
   have hcat : 6 * E.ΔAC ≤ delays rho (goldilocksAdvert A).params.catchUp := by
-    change 6 * E.ΔAC ≤ ((19 : Nat) : Time) * E.ΔAC
-    push_cast
-    linarith
+    change 6 * E.ΔAC ≤ catchUp rho
+    linarith [catchUp_ge (rho := rho)]
   refine (goodReadWith _ W 0 hc s hz).2.2 (World.healthyGood (w := today S rho _ W 0)
     (goldilocksAdvert A).params.β (goldilocksAdvert A).params.βK gst
     (le_refl ((1 : ℚ) / 2)) le_rfl (by
@@ -296,21 +296,10 @@ private theorem time_add (m n : Nat) : time E (m + n) = time E m + (n : Time) * 
 /-- **Slots up to the bound of `TodayRenews`, and `X` more, are over by the heal point.** -/
 theorem by_heal {A : ContractAssumptions S} {X : (goldilocksAdvert A).Idx} {gst : Time}
     {s₀ n : Nat} (h : LedRun S rho A X gst s₀)
-    (hle : n ≤ 32 * S.k + 44 * (X.1 : Nat) + 24 * S.δt + 5 * A.signGap + 68) :
+    (hle : n ≤ 24 * S.k + 36 * (X.1 : Nat) + 20 * S.δt + 5 * A.signGap + 52) :
     time E (4 * s₀ + n) ≤ healFrom (goldilocksAdvert A) rho .available X gst := by
-  have hk := S.two_le_k
-  have hΔ := E.ΔAC_pos
-  have h1 : time E (4 * s₀) < max gst 0 + ((19 : Nat) : Time) * E.ΔAC + 1 + 4 * E.ΔAC := h.first
-  have h2 : healFrom (goldilocksAdvert A) rho .available X gst = max gst 0 + ((19 + (16 * (2 * S.k +
-      (X.1 : Nat)) + 8 * S.k + 28 * S.δt + 28 * (X.1 : Nat) + 56 + 5 * A.signGap) : Nat) : Time) *
-        E.ΔAC := rfl
-  have h3 : ((23 + n : Nat) : Time) * E.ΔAC ≤ ((19 + (16 * (2 * S.k + (X.1 : Nat)) + 8 * S.k +
-      28 * S.δt + 28 * (X.1 : Nat) + 56 + 5 * A.signGap) : Nat) : Time) * E.ΔAC :=
-    Int.mul_le_mul_of_nonneg_right (Int.ofNat_le.2 (by omega)) hΔ.le
-  rw [h2, time_add]
-  refine le_trans ?_ (Int.add_le_add_left h3 _)
-  push_cast at h1 ⊢
-  linarith [Int.lt_add_one_iff.1 (show time E (4 * s₀) < max gst 0 + 23 * E.ΔAC + 1 by linarith)]
+  rw [time_add]
+  exact heal_after h.first (by unfold healMargin; omega)
 
 /-- The slot in which a lock that is held at time `t` renews the chain. -/
 private theorem renewal_slot (on : Bool) {s₀ t N : Nat} (h1 : s₀ < t / 4)
@@ -374,13 +363,14 @@ theorem renews [Ordered S rho hn] {A : ContractAssumptions S}
   have hexp : t / 4 ≤ l.expiry := by
     have : (params (E := E) S hn).slot ((simTraceAt S rho hn).time i) ≤ l.expiry := hlive
     rwa [hslot, Nat.add_sub_cancel] at this
-  have htN : t ≤ 4 * s₀ + (32 * S.k + 40 * (X.1 : Nat) + 24 * S.δt + 5 * A.signGap + 51) + 1 := by
+  have htN : t ≤ 4 * s₀ + (20 * S.k + 32 * (X.1 : Nat) + 16 * S.δt + 5 * A.signGap + 51) + 1 := by
     by_contra hlt
     have h1 := time_le (E := E) (Nat.succ_le_of_lt (not_le.1 hlt))
     rw [Nat.succ_eq_add_one, time_succ, time_succ] at h1
     linarith
   have hhor : time E (t + 5) ≤ rho.horizon := by
     refine le_trans ?_ h.reached
+    have := S.two_le_k
     refine (time_le (E := E) ?_).trans (by_heal h le_rfl)
     omega
   have hh : rho.point.HonestAt v (time E t) := by
@@ -393,9 +383,8 @@ theorem renews [Ordered S rho hn] {A : ContractAssumptions S}
     fun h1 h2 h3 hv => ⟨fun hf => hv (rho.point.faultyAt_mono h2 hf),
       h.healthy.2.1.2 _ _ h1 (h2.trans h3) fun hf => hv (rho.point.faultyAt_mono h2 hf)⟩
   have hready : ∀ {n}, 4 * s₀ ≤ n → max gst 0 ≤ time E n := fun hn => by
-    have h1 : max gst 0 + ((19 : Nat) : Time) * E.ΔAC + 1 ≤ time E (4 * s₀) := h.ready
-    push_cast at h1
-    linarith [time_le (E := E) hn]
+    have h1 := ready_le h.ready
+    linarith [time_le (E := E) hn, catchUp_ge (rho := rho)]
   have hr : ∀ k, (simTraceAt S rho hn).RestartAt (rho.ownKey v) k →
       (simTraceAt S rho hn).time k ≠ time E t := by
     intro k hk he
@@ -437,9 +426,10 @@ theorem renews [Ordered S rho hn] {A : ContractAssumptions S}
     · rintro ⟨k, C', rfl, hk⟩
       obtain ⟨ℓ, hℓ, -⟩ := accept_next hc hk
       exact hnac ℓ hℓ
-  obtain ⟨a, a1, a2, a3, a4⟩ := renewal_slot on (N := 32 * S.k + 40 * (X.1 : Nat) + 24 * S.δt +
+  obtain ⟨a, a1, a2, a3, a4⟩ := renewal_slot on (N := 20 * S.k + 32 * (X.1 : Nat) + 16 * S.δt +
     5 * A.signGap) hs₀ (by omega)
   have hX := X.1.pos
+  have hk := S.two_le_k
   have hfin : time E (4 * a + 6) ≤ healFrom (goldilocksAdvert A) rho .available X gst :=
     (time_le (E := E) (by omega)).trans (by_heal h le_rfl)
   have good : ∀ s, s₀ ≤ s → s ≤ a → (outcomeOf on (healthyRun S rho hn A W on)).good s :=

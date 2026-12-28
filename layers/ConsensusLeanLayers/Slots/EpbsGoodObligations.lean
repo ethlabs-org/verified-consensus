@@ -84,12 +84,15 @@ def HeardRuns : Prop := EngineRuns r → ∀ c W η : Time, Clean r → 4 * r.1.
   (η ≤ 0 ∨ 2 * r.1.ΔAC ≤ η) → 3 * (honest r)ᶜ.ncard < 2 * Nat.card V →
     ∃ _ : Ordered r, Follows r c W η
 
+/-- **The certified catch-up**, as a time: who has been awake for so long is ready. -/
+noncomputable def catchUp : Time := delays r.2 (epbsAdvert ep).params.catchUp
+
 /-- **A leader of the certified pattern is a sole honest proposer** of the level. It is selected for
-slot `s + 1`, ready when the slot starts, after at least the certified catch-up of 19 delays, and
+slot `s + 1`, ready when the slot starts, after at least the certified catch-up, and
 still honest one delay later, when others vote (`hold` in `epbsAdvert`). Only one validator is
 selected for a slot. So the honest proposer is the only one who can sign a block of it, and it signs
 one. Then no voter gets a second block, which is what `Mail.lone` asks. -/
-def LeaderRead : Prop := ∀ [Ordered r] (c W η : Time), Clean r → 19 * r.1.ΔAC ≤ c →
+def LeaderRead : Prop := ∀ [Ordered r] (c W η : Time), Clean r → catchUp r ≤ c →
   let w := epbsToday r c W η
   ∀ s p, p ∈ w.leader (s + 1) → r.2.point.Ready c p (w.time (s + 1) 0) →
     w.time (s + 1) 1 ≤ r.2.horizon → r.2.point.HonestAt p (w.time (s + 1) 1) →
@@ -97,13 +100,11 @@ def LeaderRead : Prop := ∀ [Ordered r] (c W η : Time), Clean r → 19 * r.1.�
 
 /-! ## The certified situations -/
 
-/-- The certified numbers. The catch-up is 19 delays, and in an outage the longer one that covers
-the look-back. Who turns faulty within 5 delays counts as faulty already. -/
+/-- The certified numbers. In an outage the catch-up is the longer one that covers the look-back.
+Who turns faulty within 5 delays counts as faulty already. -/
 noncomputable def lookBack : Time := delays r.2 (epbsAdvert ep).params.η
 /-- See `lookBack`. -/
 noncomputable def lookAhead : Time := delays r.2 (epbsAdvert ep).params.committeeAhead
-/-- See `lookBack`. -/
-noncomputable def catchUp : Time := delays r.2 (epbsAdvert ep).params.catchUp
 /-- See `lookBack`. -/
 noncomputable def longCatchUp : Time := max (catchUp r) (lookBack r - 1)
 

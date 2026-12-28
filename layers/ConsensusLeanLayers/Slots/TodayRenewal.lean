@@ -81,7 +81,7 @@ def TodaySigns : Prop :=
 /-- **A healthy run is renewed in time.** The premises are those of `HealthyRun.healedSafe`: the run
 is healthy from `gst` on, and in every `X` slots in a row an honest validator leads, from the time
 when readers are ready until the heal point. Slot `s₀` is the first that starts when they are ready.
-By the heal point, and at most `32 k + 40 X + 24 δt + 5 G + 51` message delays after the start of
+By the heal point, and at most `20 k + 32 X + 16 δt + 5 G + 51` message delays after the start of
 slot `s₀`, the chain is renewed. `G` is the longest wait of a validator for its turn to sign.
 
 Setups with deep sources are covered, if their depth admits `X` (`DeepAdmits`, part of the index):
@@ -99,7 +99,7 @@ def TodayRenews : Prop :=
       Healthy K rho gst → LedOn L K rho .available X ready heal → heal ≤ rho.horizon →
         ready ≤ start → start < ready + 4 * E.ΔAC →
           ∃ (H : Nat) (a : Time), Today.Renewed (simTraceAt S rho hn) (honestKeysAt S rho) s₀ H a ∧
-            a ≤ heal ∧ a ≤ start + ((32 * S.k + 40 * (X.1 : Nat) + 24 * S.δt + 5 * A.signGap + 51 :
+            a ≤ heal ∧ a ≤ start + ((20 * S.k + 32 * (X.1 : Nat) + 16 * S.δt + 5 * A.signGap + 51 :
               Nat) : Time) * E.ΔAC + 1
 
 end Consensus.Layers.Slots

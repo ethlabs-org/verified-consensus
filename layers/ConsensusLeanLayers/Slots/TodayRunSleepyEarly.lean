@@ -91,7 +91,7 @@ theorem enginePersists_early : EnginePersists S rho true := by
   have hTt : T ≤ t := by
     have := Int.mul_nonneg (Int.natCast_nonneg (4 * S.k + 6)) hΔ.le
     linarith
-  have h19 : 0 ≤ delays rho (goldilocksSleepyAdvert S).params.catchUp :=
+  have hcu : 0 ≤ delays rho (goldilocksSleepyAdvert S).params.catchUp :=
     Int.mul_nonneg (Int.natCast_nonneg _) hΔ.le
   have hIT : (Consensus.reads rho).endCut T ≤ rho.events.length := Nat.findGreatest_le _
   have hIt : (Consensus.reads rho).endCut t ≤ rho.events.length := Nat.findGreatest_le _
@@ -112,7 +112,7 @@ theorem enginePersists_early : EnginePersists S rho true := by
   · rw [show (⟨(outputAt S rho hn v ((Consensus.reads rho).endCut T)).root⟩ : Name S rho hn) = ⊥
       from Name.ext (early_root hc hIT hhT ((cutTime_endCut_le S rho h0).trans_lt h4))]
     exact bot_le
-  rw [outputAt_end hc h0 h19 (hTt.trans hz) hv, outputAt_end hc (h0.trans hTt) h19 hz hw]
+  rw [outputAt_end hc h0 hcu (hTt.trans hz) hv, outputAt_end hc (h0.trans hTt) hcu hz hw]
   obtain ⟨h1, h2, h3⟩ := owed (c := c) (W := 5 * E.ΔAC) (η := η) hc (by linarith)
     ((by linarith [catch_up (rho := rho)] : _ ≤ _).trans (le_max_left _ _))
   -- the steps in which the two users ask

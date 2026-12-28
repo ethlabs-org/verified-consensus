@@ -1,4 +1,5 @@
 module
+import ConsensusLeanLayers.Slots.TodayRunCatchUp
 public import ConsensusLeanLayers.Slots.TodayRunHealthy
 public import ConsensusLeanLayers.Slots.TodayRunRecoveryEarly
 import ConsensusLean.Lemmas.Blocks.Facts
@@ -28,13 +29,10 @@ private theorem ledRun {A : ContractAssumptions S} {X : (goldilocksAdvert A).Idx
     (hr : healFrom (goldilocksAdvert A) rho .available X gst ≤ rho.horizon) :
     ∃ s₀, LedRun S rho A X gst s₀ := by
   have h0 : 0 ≤ readyFrom (goldilocksAdvert A) rho gst := by
-    have h1 : readyFrom (goldilocksAdvert A) rho gst =
-      max gst 0 + ((19 : Nat) : Time) * E.ΔAC + 1 := rfl
     have := E.ΔAC_pos
     have := le_max_right gst 0
-    rw [h1]
-    push_cast
-    linarith
+    rw [ready_eq]
+    linarith [catchUp_ge (rho := rho)]
   obtain ⟨s₀, h1, h2⟩ := first_slot (E := E) h0
   exact ⟨s₀, h, hled, hr, h1, h2⟩
 
@@ -51,13 +49,11 @@ theorem same_cap {A : ContractAssumptions S} {cap : Capability}
   | _ => exact ⟨fun _ _ => id, rfl⟩
 
 omit [DecidableEq V] in
-/-- The catch-up of 19 delays is more than a user needs to be able to ask. -/
+/-- The catch-up is more than a user needs to be able to ask. -/
 theorem catch_up :
     11 * E.ΔAC ≤ delays rho (goldilocksSleepyAdvert S).params.catchUp := by
-  change 11 * E.ΔAC ≤ ((19 : Nat) : Time) * E.ΔAC
-  have := E.ΔAC_pos
-  push_cast
-  linarith
+  change 11 * E.ΔAC ≤ catchUp rho
+  linarith [E.ΔAC_pos, catchUp_ge (rho := rho)]
 
 /-- **A healthy run is mended in time**, with either setting of the switch. -/
 theorem mended {A : ContractAssumptions S} {X : (goldilocksAdvert A).Idx} {gst W : Time}
@@ -73,7 +69,7 @@ on. -/
 theorem settles {A : ContractAssumptions S} {X : (goldilocksAdvert A).Idx} {gst : Time}
     {s₀ : Nat} (hc : Clean S rho on) (h : LedRun S rho A X gst s₀) :
     ∃ _ : Ordered S rho hn, ∃ a p, InTime S rho A X gst s₀ a on ∧
-      4 * p ≤ 4 * s₀ + 32 * S.k + 44 * (X.1 : Nat) + 24 * S.δt + 5 * A.signGap + slack on ∧
+      4 * p ≤ 4 * s₀ + 20 * S.k + 36 * (X.1 : Nat) + 16 * S.δt + 5 * A.signGap + slack on ∧
         time E (4 * p + 7) ≤ healFrom (goldilocksAdvert A) rho .available X gst ∧ a < p ∧
           Mended S rho hn (delays rho (goldilocksAdvert A).params.catchUp) (4 * E.ΔAC) s₀ a on ∧
             Steady S rho hn (delays rho (goldilocksAdvert A).params.catchUp) (4 * E.ΔAC) 0

@@ -1,5 +1,6 @@
 module
 public import ConsensusLeanLayers.Slots.EpbsShownObligations
+import ConsensusLeanLayers.Slots.EpbsCatchUp
 import ConsensusLeanLayers.Slots.EpbsClock
 import ConsensusLeanLayers.Slots.EpbsLedger
 import ConsensusLeanLayers.Slots.EpbsShows
@@ -35,7 +36,7 @@ theorem ready_reads (hc : Clean r) {v : V} {t : Time} (h0 : 0 ≤ t) (ht : t ≤
   have hle : r.2.cutTime ((reads r.2).endCut t) ≤ t := cutTime_endCut_le hv h0
   have hi : (reads r.2).endCut t ≤ r.2.events.length := Nat.findGreatest_le _
   set i := (reads r.2).endCut t with hi'
-  obtain ⟨k, hk⟩ := List.mem_iff_getElem?.1 ((show r.2.ExecutionValid from hv).tick_total v t h0 ht hh (ha t (max_le h0 (by linarith [show catchUp r = 19 * r.1.ΔAC from rfl])) le_rfl))
+  obtain ⟨k, hk⟩ := List.mem_iff_getElem?.1 ((show r.2.ExecutionValid from hv).tick_total v t h0 ht hh (ha t (max_le h0 (by linarith [catchUp_ge (r := r)])) le_rfl))
   have hkl := (List.getElem?_eq_some_iff.1 hk).1
   have hkt : evtTime r k = t := evtTime_of_getElem hk
   have hki : k < i := event_lt_endCut hkl hkt.le
@@ -59,7 +60,7 @@ theorem ready_reads (hc : Clean r) {v : V} {t : Time} (h0 : 0 ≤ t) (ht : t ≤
   rw [hti] at h2
   have h3 : time r (step r i + 1) ≤ time r (4 * (slotAt (step r i) - 1) + 10) := time_mono (by unfold slotAt; omega)
   have h4 : time r (4 * (slotAt (step r i) - 1) + 10) = time r (4 * (slotAt (step r i) - 1)) + 10 * r.1.ΔAC := by unfold time; push_cast; ring
-  have h5 : catchUp r = 19 * r.1.ΔAC := rfl
+  have h5 := catchUp_ge (r := r)
   linarith
 
 /-- **What a ready user read before an outage stays.** -/

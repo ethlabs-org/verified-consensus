@@ -5,6 +5,7 @@ import ConsensusLeanLayers.Check.NodesSign
 import ConsensusLeanLayers.Check.TodayCallsRun
 import ConsensusLeanLayers.Check.TodayCallsSign
 import ConsensusLeanLayers.Slots.TodayRunCalls
+import ConsensusLeanLayers.Slots.TodayRunCatchUp
 import ConsensusLeanLayers.Slots.TodayRunCount
 import ConsensusLeanLayers.Slots.TodayRunEngine
 import ConsensusLeanLayers.Slots.TodayRunGood
@@ -46,14 +47,14 @@ variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V} {S : Setup}
 omit [DecidableEq V] in
 /-- Before readers are ready, nobody has slept for four slots. -/
 theorem since_ready (h : readyFrom (goldilocksAdvert A) rho gst ≤ time E (4 * s₀)) {t : Nat}
-    (ht : 4 * s₀ ≤ t + 19) : max gst 0 ≤ time E t := by
-  have h1 : max gst 0 + ((19 : Nat) : Time) * E.ΔAC + 1 ≤ time E (4 * s₀) := h
+    (ht : 4 * s₀ ≤ t + 12) : max gst 0 ≤ time E t := by
+  have h1 := ready_le h
   have h2 := time_le (E := E) ht
-  have h3 : time E (t + 19) = time E t + ((19 : Nat) : Time) * E.ΔAC := by
+  have h3 : time E (t + 12) = time E t + 12 * E.ΔAC := by
     unfold time
     push_cast
     ring
-  linarith
+  linarith [catchUp_ge (rho := rho)]
 
 /-- **Who is honest is awake** once the network has settled. -/
 theorem awake_at (h : Healthy (goldilocksAdvert A) rho gst) {v : V}

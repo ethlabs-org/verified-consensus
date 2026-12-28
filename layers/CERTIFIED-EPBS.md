@@ -56,7 +56,7 @@ the heal point, whichever is later, and one more delay is for spreading the tran
 | recovery after an outage | 9 | same |
 | arming lag before an outage | `4 k + 6` | same |
 | look-back of an outage | `8 k + 6` | same |
-| catch-up | 19 | same |
+| catch-up | certified number `C` | same; the proofs hold for every `C` from 12 to 19 |
 | look-ahead for committees | 5 | same; the proof needs 4 |
 
 ## The healthy situation
