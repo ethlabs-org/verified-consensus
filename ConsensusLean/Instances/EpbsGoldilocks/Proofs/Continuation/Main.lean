@@ -10,6 +10,7 @@ import ConsensusLean.Lemmas.Model.Handover
 import ConsensusLean.Lemmas.Model.HandoverOccurs
 import ConsensusLean.Lemmas.Tactic.Linarith
 import Mathlib.Tactic.NormNum
+import ConsensusLean.ProtocolBlocks.Lemmas.Arithmetic.CoefficientAdapters
 
 public section
 
@@ -44,15 +45,8 @@ theorem handover_txLive [ep.Stock] (ht : 3 * ep.fgSlots ≤ ep.timeout) (hv : rh
   have hcap' : cap = .available ∨ cap = .stable := by cases cap <;> simp_all
   obtain rfl : out = .confirmed := by
     rcases hcap' with rfl | rfl <;> exact (Option.some.inj hout).symm
-  have hready : readyFrom (epbsAdvert ep) rho g ≤ healFrom (epbsAdvert ep) rho cap X g := by
-    have hk := resetCoeff_fits ep X cap ht
-    have hc : (20 : Time) ≤ ((epbsContract ep).params.heal cap X : Time) := by
-      exact_mod_cast (by omega : 20 ≤ (epbsContract ep).params.heal cap X)
-    have hm := mul_le_mul_of_nonneg_right hc hΔ.le
-    have h1 : (1 : Time) ≤ E.ΔAC := hΔ
-    change max g 0 + 19 * E.ΔAC + 1 ≤
-      max g 0 + ((epbsContract ep).params.heal cap X : Time) * E.ΔAC
-    linarith
+  have hready : readyFrom (epbsAdvert ep) rho g ≤ healFrom (epbsAdvert ep) rho cap X g :=
+    ProtocolBlocks.ready_le_heal hΔ (catchUp_lt_healCoeff ep X cap)
   have hr0 : max g 0 ≤ readyFrom (epbsAdvert ep) rho g := by
     change max g 0 ≤ max g 0 + 19 * E.ΔAC + 1
     linarith

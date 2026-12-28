@@ -59,9 +59,8 @@ theorem reset_premises_of_proposal_gap_at
     (hcal : Q.trace.SignCalendarAt (runProposer S Q.run.2 Q.hn) (digestOf S Q.run.2) Q.keys sign)
     (hgap : SignGapAt Q.params.toParams sign Gs 0)
     (hδG : 3 + (Gs + 3) / 4 ≤ Q.params.toParams.fg.δt)
-    (hbudget : 5 * d + 1 + (5 * (Gs : Time) + 8) * Q.params.Δ ≤
-      (16 * (S.k : Time) + 12 * (S.δt : Time) + 12 * ((Q.index : Nat) : Time) +
-        5 * (A.signGap : Time)) * Q.params.Δ)
+    (hbudget : 5 * d + 1 + ((healthyResetCoeff S Q.index : Time) + 8 * S.k + 24 + 5 * Gs) *
+      Q.params.Δ ≤ (healthyMargin S A Q.index : Time) * Q.params.Δ)
     (hBb : Q.ready + ((healthyResetCoeff S Q.index : Time) + 4 * S.k) * Q.params.Δ +
       5 * (d + (Gs : Time) * Q.params.Δ) ≤ Q.bound)
     (hgp : ∀ s₀ N : Nat, Q.ready + 4 * Q.params.Δ ≤ Q.params.ts s₀ →
@@ -170,13 +169,12 @@ theorem reset_premises_of_proposal_gap_at
     (Healing.Growing.noRestartUpTo_iff.mpr hs.noRestart) hH
     hpos (.of_faults (hfacts hs.noColl) hpos hβ hcf) (fun D hD => ?_) (hcover a)⟩
   have hadm := mul_le_mul_of_nonneg_right (Nat.cast_le (α := Time).2 (Q.index.2 D hD)) hΔ.le
-  rw [healthyMargin_val, healthyDrainLen_val] at hadm
   have hsa := (AC.ts_le_iff_le_slot Q.params ha0 _).2 le_rfl
   have hdr : Healing.drainTime Q.params a = Q.params.ts (Q.params.slot a : Int) +
       8 * ((S.k : Time) * Q.params.Δ) + 20 * Q.params.Δ := by
     rw [Healing.drainTime_eq, show Q.params.k = S.k from rfl]
     simp only [AC.ACParams.ts]; push_cast; ring
-  push_cast at hadm
+  rw [Nat.cast_add, Nat.cast_mul, Nat.cast_ofNat, Nat.cast_ofNat] at hadm
   linarith [ProtocolBlocks.lt_cutZ Q.params Q.gst]
 
 /-- **The reset premises and the placement of a final query, at a forwarding delay `ΔF`**, under
@@ -233,8 +231,12 @@ theorem final_reset_premises_of_shared_within_at
     (by
       have hδ6 : (6 : Time) ≤ S.δt := by exact_mod_cast A.six_le_δt
       have hX1 : (1 : Time) ≤ (Q.index.1 : Nat) := by exact_mod_cast Q.index.1.pos
-      have hk0 : (0 : Time) ≤ (S.k : Time) * Q.params.Δ := by positivity
-      linarith [mul_le_mul_of_nonneg_right hδ6 hD.le, mul_le_mul_of_nonneg_right hX1 hD.le])
+      have hm : ((24 * S.k + 20 * S.δt + 36 * (Q.index : Nat) + 56 + 5 * A.signGap : Nat) : Time) ≤
+        (healthyMargin S A Q.index : Time) := Nat.cast_le.2 (healthyMargin_ge S A Q.index)
+      rw [healthyResetCoeff_val]
+      push_cast at hm ⊢
+      linarith [mul_le_mul_of_nonneg_right hm hD.le, mul_le_mul_of_nonneg_right hδ6 hD.le,
+        mul_le_mul_of_nonneg_right hX1 hD.le])
     hBh
     (fun s₀ N hs₀ hN x₀ hx₀ hxN => by
       obtain ⟨x, hxl, hxr, hx0, hxh, hx⟩ := final_query_duty S A V Q.run Q.hn Q.index Q.gst

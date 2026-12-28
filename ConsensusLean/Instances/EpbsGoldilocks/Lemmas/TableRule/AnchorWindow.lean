@@ -9,6 +9,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LedgerPrefix
 import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Certificates
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Invariant
+import ConsensusLean.ProtocolBlocks.Lemmas.Arithmetic.CoefficientAdapters
 
 public section
 
@@ -99,14 +100,8 @@ theorem anchor_slot {E : Env V} (rho : Model.Run (epbsFamily ep) E) {X : ℕ+} {
   have hlen : (⟨p, X, 1⟩ : Recurrence).len = (X : Nat) + 3*ep.fgSlots := by
     simp only [Recurrence.len, Pattern.span, p, List.foldr_cons, List.foldr_nil]
     omega
-  have hready : readyFrom (epbsAdvert ep) rho g ≤ healFrom (epbsAdvert ep) rho .final X g := by
-    change max g 0 + (19 : Time) * E.ΔAC + 1 ≤ max g 0 +
-      (↑(40 * ep.k + 28 * ep.timeout + 44 * (X : Nat) + 75) : Time) * E.ΔAC
-    have hΔ1 : (1 : Time) ≤ E.ΔAC := hΔ
-    have hcoef : (20 : Time) ≤ (↑(40 * ep.k + 28 * ep.timeout + 44 * (X : Nat) + 75) : Time) :=
-      Int.ofNat_le.mpr (show (20 : Nat) ≤ 40 * ep.k + 28 * ep.timeout + 44 * (X : Nat) + 75 by
-        omega)
-    linarith [mul_le_mul_of_nonneg_right hcoef hΔ.le]
+  have hready : readyFrom (epbsAdvert ep) rho g ≤ healFrom (epbsAdvert ep) rho .final X g :=
+    ProtocolBlocks.ready_le_heal hΔ (catchUp_lt_healCoeff ep X .final)
   have hheal : 0 ≤ healFrom (epbsAdvert ep) rho .final X g :=
     (le_max_right g 0).trans (le_add_of_nonneg_right
       (mul_nonneg (Int.natCast_nonneg _) hΔ.le))

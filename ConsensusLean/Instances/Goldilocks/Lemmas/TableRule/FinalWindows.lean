@@ -241,7 +241,7 @@ theorem goldilocks_freshFinal :
   · refine ProtocolBlocks.ready_le_heal E.ΔAC_pos ?_
     change ((healthyCatchUp _ A : Nat) : Time) + 1 ≤ (healthyHeal _ A .final i.1 : Nat)
     exact_mod_cast (show healthyCatchUp _ A + 1 ≤ healthyHeal _ A .final i.1 by
-      rw [healthyHeal_val, healthyMargin_val]; omega)
+      rw [healthyHeal_val]; have := healthyMargin_ge S A i.1; omega)
 
 /-- **Requests take effect by the public deadline** (`SetCorrect.effective`). -/
 theorem goldilocks_effective {r : Nat} (h1 : 1 ≤ r) (hR : M.Settles r) {u : V} {k : Nat} {v : V}

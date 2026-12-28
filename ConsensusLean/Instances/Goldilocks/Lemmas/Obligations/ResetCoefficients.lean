@@ -49,13 +49,21 @@ theorem healthyMargin_val (S : Setup) (A : HealthyAssumptions S) (X : ℕ+) :
     healthyMargin S A X =
       16 * healthyDrainLen S X + 8 * S.k + 28 * S.δt + 28 * X + 56 + 5 * A.signGap := by rfl
 
+/-- What the proofs need of the heal margin: `24k + 20δ_t + 36X + 56 + 5G`. The final route needs
+all of it (`final_reset_bounds_within`). -/
+theorem healthyMargin_ge (S : Setup) (A : HealthyAssumptions S) (X : ℕ+) :
+    24 * S.k + 20 * S.δt + 36 * (X : Nat) + 56 + 5 * A.signGap ≤ healthyMargin S A X := by
+  rw [healthyMargin_val, healthyDrainLen_val]
+  omega
+
 /-- `M_f` covers the nonfinal reset reserve `R + 8k + 4X + 29` when `δ_t ≥ 6` (slack
 `16k + 12δ_t + 8X − 13 + 5G`, where `G = A.signGap`), also when both sides pay `5L` for vote
 latency. -/
 private theorem healthyMargin_ge_reset_within (S : Setup) (A : HealthyAssumptions S) (X : ℕ+)
     (hδ : 6 ≤ S.δt) (L : Nat) :
     healthyResetCoeff S X + 8 * S.k + 4 * (X : Nat) + 29 + 5 * L ≤ healthyMargin S A X + 5 * L := by
-  rw [healthyMargin_val, healthyResetCoeff_val, healthyDrainLen_val]
+  have := healthyMargin_ge S A X
+  rw [healthyResetCoeff_val]
   omega
 
 /-- The same-tick nonfinal reset reserve. -/

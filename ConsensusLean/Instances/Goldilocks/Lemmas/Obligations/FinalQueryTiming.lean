@@ -290,16 +290,16 @@ theorem final_reset_bounds_within (run : (Sys (goldilocks S) V).Run)
   have hheal : max gst 0 + ((K S A).params.heal .final index : Time) * run.1.ΔAC +
       5 * (L : Time) * run.1.ΔAC ≤ query + 5 * (A.signGap : Time) * run.1.ΔAC := hmature
   have hbud : ((healthyCatchUp S A : Nat) : Time) +
-      (40 * (S.k : Time) + 28 * S.δt + 44 * X + 56) + 5 * (A.signGap : Time) ≤
+      (24 * (S.k : Time) + 20 * S.δt + 36 * X + 56) + 5 * (A.signGap : Time) ≤
       ((K S A).params.heal .final index : Time) := by
     have h : (healthyCatchUp S A : Nat) +
-        (40 * S.k + 28 * S.δt + 44 * (index : Nat) + 56) +
+        (24 * S.k + 20 * S.δt + 36 * (index : Nat) + 56) +
         5 * A.signGap ≤ healthyHeal S A .final index := by
-      rw [healthyHeal_val, healthyMargin_val, healthyDrainLen_val]; omega
+      rw [healthyHeal_val]; have := healthyMargin_ge S A index; omega
     have he : (K S A).params.heal .final index = healthyHeal S A .final index := rfl
     rw [he]
     exact_mod_cast h
-  set Mf : Time := 40 * (S.k : Time) + 28 * S.δt + 44 * X + 56 with hMf
+  set Mf : Time := 24 * (S.k : Time) + 20 * S.δt + 36 * X + 56 with hMf
   have hq : ready + Mf * D + 5 * (L : Time) * D - 1 ≤ query := by
     have h1 := mul_le_mul_of_nonneg_right hbud (zero_le_one.trans hd)
     rw [hready, hDe]; linarith only [h1, hheal]
@@ -312,7 +312,6 @@ theorem final_reset_bounds_within (run : (Sys (goldilocks S) V).Run)
     rw [healthyResetCoeff_val]; push_cast; ring
   have hX1 : (1 : Time) ≤ X := by exact_mod_cast index.1.pos
   have hk0 : (0 : Time) ≤ S.k := Nat.cast_nonneg _
-  have hslack : 0 ≤ (12 * S.k + 8 * S.δt + 8 * X : Time) * D := by positivity
   -- the final latency pays for the span of the last gap window
   have hBc : B + 4 * (A.span : Time) * D ≤ run.2.horizon := by
     have hl : 4 * (A.span : Time) * D ≤
@@ -367,11 +366,11 @@ theorem final_reset_bounds_within (run : (Sys (goldilocks S) V).Run)
     have h1D : (1 : Time) ≤ D := hD
     have hL : 0 ≤ 5 * (L : Time) * D := mul_nonneg (by positivity) hD.le
     linarith only [this, hq, h1D, hL]
-  · have : (20 * (S.k : Time) + 16 * S.δt + 32 * X + 40) * D + 4 * D * (2 * S.k + 5) +
-        (X + S.δt) * (4 * D) - 4 * D ≤ Mf * D := by rw [hMf]; linear_combination hslack
+  · have : (16 * (S.k : Time) + 16 * S.δt + 32 * X + 40) * D + 4 * D * (2 * S.k + 5) +
+        (X + S.δt) * (4 * D) - 4 * D ≤ Mf * D := by rw [hMf]; exact (by ring : _ = _).le
     rw [hBeq] at hab
     have hdL' : d ≤ (L : Time) * D := hDe.symm ▸ hdL
-    linarith only [this, hab, hseed, hq, hdL', mul_nonneg hk0 hD.le]
+    linarith only [this, hab, hseed, hq, hdL']
 
 end Consensus.Goldilocks.Obligations
 

@@ -19,6 +19,7 @@ import Mathlib.Tactic.Ring
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadReceipt
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudget
 import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Invariant
+import ConsensusLean.ProtocolBlocks.Lemmas.Arithmetic.CoefficientAdapters
 
 /-! # Healthy liveness: ingress, a timely anchor, and the output-specific read -/
 
@@ -128,12 +129,10 @@ theorem anchorWindow_of_steps {r : (epbsSystem ep V).Run} {g : Time} {X : ℕ+}
     AnchorWindow r g X := by
   refine anchorWindow_iff.2 fun s hs hpost hT duties => ?_
   have hstart : max g 0 + 4 * r.1.ΔAC ≤ slotStart r s := by
-    change max g 0 +
-      (↑(40 * ep.k + 28 * ep.timeout + 44 * (X : Nat) + 75) : Time) * r.1.ΔAC <
-        slotStart r s at hpost
-    have hbudget : (4 : Time) ≤ ↑(40 * ep.k + 28 * ep.timeout + 44 * (X : Nat) + 75) := by
-      exact_mod_cast (show 4 ≤ 40 * ep.k + 28 * ep.timeout + 44 * (X : Nat) + 75 by omega)
-    exact (add_le_add_right (mul_le_mul_of_nonneg_right hbudget r.1.ΔAC_pos.le) _).trans hpost.le
+    change max g 0 + ((epbsContract ep).params.heal .final X : Time) * r.1.ΔAC <
+      slotStart r s at hpost
+    have := ProtocolBlocks.ready_le_heal (g := g) r.1.ΔAC_pos (catchUp_lt_healCoeff ep X .final)
+    linarith [r.1.ΔAC_pos]
   have mono {u v : Nat} (h : u ≤ v) : slotStart r u ≤ slotStart r v :=
     mul_le_mul_of_nonneg_left (Int.ofNat_le.mpr h) (Int.mul_nonneg (by decide) r.1.ΔAC_pos.le)
   have pick (j : Nat) (hj : j ∈ [0, ep.fgSlots, 2 * ep.fgSlots, 3 * ep.fgSlots]) :
@@ -224,14 +223,8 @@ theorem txLive_of_runHealthy (htimeout : 3 * ep.fgSlots ≤ ep.timeout)
   let heal := S.heal K cap X g r
   let first := max t heal
   have hΔ := r.1.ΔAC_pos
-  have hK : max g 0 + 19 * r.1.ΔAC + 1 ≤ heal := by
-    change max g 0 + 19 * r.1.ΔAC + 1 ≤ max g 0 +
-      (↑(40 * ep.k + 28 * ep.timeout + 44 * (X : Nat) + 75) : Time) * r.1.ΔAC
-    have hΔ1 : (1 : Time) ≤ r.1.ΔAC := hΔ
-    have hcoef : (20 : Time) ≤ (↑(40 * ep.k + 28 * ep.timeout + 44 * (X : Nat) + 75) : Time) :=
-      Int.ofNat_le.mpr (show (20 : Nat) ≤ 40 * ep.k + 28 * ep.timeout + 44 * (X : Nat) + 75 by
-        omega)
-    linarith [mul_le_mul_of_nonneg_right hcoef hΔ.le]
+  have hK : max g 0 + 19 * r.1.ΔAC + 1 ≤ heal :=
+    ProtocolBlocks.ready_le_heal hΔ (catchUp_lt_healCoeff ep X cap)
   have hfirst : max (S.ready K g r) 0 ≤ first := by
     have hheal : 0 ≤ heal := by linarith [le_max_right g 0]
     exact (max_le (by exact hK) hheal).trans (le_max_right t heal)
