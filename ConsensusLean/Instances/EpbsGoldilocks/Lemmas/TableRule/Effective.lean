@@ -6,6 +6,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.TableRule.FinalWindows
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.TableRule.HonestFinal
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.TableRule.Link
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.ProtocolBlocks.Lemmas.Arithmetic.CoefficientAdapters
 
 public section
 
@@ -58,13 +59,7 @@ theorem epbs_freshFinal :
   refine (epbs_link rho hn hv hc).freshFinal_of_windows hv (epbsHost_counts hS)
     (Nat.le_add_left 1 _) ?_ service (fun h => epbs_chained rho hn hv hc (healed h))
     (epbs_finalWindows rho hn hv hc ht led fin)
-  have hΔ := E.ΔAC_pos
-  change max g 0 + (19 : Time) * E.ΔAC + 1 ≤ max g 0 +
-    (↑(40 * ep.k + 28 * ep.timeout + 44 * (X : Nat) + 75) : Time) * E.ΔAC
-  have hΔ1 : (1 : Time) ≤ E.ΔAC := hΔ
-  have hcoef : (20 : Time) ≤ (↑(40 * ep.k + 28 * ep.timeout + 44 * (X : Nat) + 75) : Time) :=
-    Int.ofNat_le.mpr (show (20 : Nat) ≤ 40 * ep.k + 28 * ep.timeout + 44 * (X : Nat) + 75 by omega)
-  linarith [mul_le_mul_of_nonneg_right hcoef hΔ.le]
+  exact ProtocolBlocks.ready_le_heal E.ΔAC_pos (catchUp_lt_healCoeff ep X .final)
 
 /-- **Requests take effect by the public deadline** (`SetCorrect.effective`). -/
 theorem epbs_effective (hM : M.HandsOver) {r : Nat} (one : 1 ≤ r) (settles : M.Settles r)

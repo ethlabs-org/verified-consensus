@@ -85,13 +85,12 @@ theorem healthy_preparation_reset_at
     (healthy_query_hsSharedUpTo_at S A V Q) le_rfl (Generic.voteLatency_zero_from
       (simTraceAt_goldilocksRun S Q.run.2 Q.hn Q.valid).toLocalRun) htimeout hcal hgap hδG
     (by
-      have hG' : 5 * Gs + 9 ≤
-          16 * S.k + 12 * S.δt + 12 * (Q.index : Nat) + 5 * A.signGap := by
-        rw [healthyHeal_val, healthyMargin_val, healthyResetCoeff_val, healthyDrainLen_val] at hGs
+      have hG' : healthyResetCoeff S Q.index + 8 * S.k + 24 + 5 * Gs + 1 ≤
+          healthyMargin S A Q.index := by
+        rw [healthyHeal_val] at hGs
         omega
-      have hG' : (5 * (Gs : Time) + 9) ≤
-          16 * (S.k : Time) + 12 * (S.δt : Time) + 12 * ((Q.index : Nat) : Time) +
-            5 * (A.signGap : Time) := by
+      have hG' : (healthyResetCoeff S Q.index : Time) + 8 * S.k + 24 + 5 * Gs + 1 ≤
+          (healthyMargin S A Q.index : Time) := by
         exact_mod_cast hG'
       linarith [mul_le_mul_of_nonneg_right hG' hΔ.le, Int.add_one_le_iff.2 hΔ])
     (by linarith)

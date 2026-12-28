@@ -175,18 +175,20 @@ theorem final_opening_before_anchor (reset : AnyRule.ResetHealBudgetSupply ep V)
       ring
     change a ≤ ready + (resetCoeff ep X : Time) * Δ at hab
     rw [hcoeff] at hab
-    have hheal : heal = max g 0 +
-        ((40 * ep.k + 28 * ep.timeout + 44 * (X : Nat) + 75 : Nat) : Time) * Δ := rfl
+    have hheal : max g 0 +
+        ((24 * ep.k + 20 * ep.timeout + 36 * (X : Nat) + 83 : Nat) : Time) * Δ ≤ heal :=
+      add_le_add_right (mul_le_mul_of_nonneg_right
+        (Int.ofNat_le.mpr (healCoeff_ge ep X .available)) hΔ.le) _
     change max (max ready 0) (slotStart r (drainTime ep r a) - 1) + _ ≤ _
-    rw [max_eq_left hready0, ← max_add_add_right, hheal]
-    push_cast
+    rw [max_eq_left hready0, ← max_add_add_right]
+    push_cast at hheal ⊢
     refine max_le ?_ ?_
     · have hΔ1 : (1 : Time) ≤ Δ := hΔ
-      nlinarith only [hready, hΔ1, mul_nonneg (Int.natCast_nonneg ep.k) hΔ.le,
+      nlinarith only [hheal, hready, hΔ1, mul_nonneg (Int.natCast_nonneg ep.k) hΔ.le,
         mul_nonneg (Int.natCast_nonneg ep.timeout) hΔ.le,
         mul_nonneg (Int.natCast_nonneg (X : Nat)) hΔ.le, show L = 4 * Δ from rfl]
     · have hX1 : (1 : Time) ≤ (X : Nat) := by exact_mod_cast X.pos
-      nlinarith only [hround, hab, hready, show L = 4 * Δ from rfl,
+      nlinarith only [hheal, hround, hab, hready, show L = 4 * Δ from rfl,
         mul_nonneg (Int.natCast_nonneg ep.timeout) hΔ.le, mul_le_mul_of_nonneg_right hX1 hΔ.le,
         mul_nonneg (Int.natCast_nonneg ep.k) hΔ.le]
   have hfit : q + (X : Time) * L ≤ heal := by

@@ -182,7 +182,7 @@ theorem goldilocks_proposalWitnessRefinement (S : Setup) (A : HealthyAssumptions
       apply ProtocolBlocks.ready_le_heal E.ΔAC_pos
       change ((healthyCatchUp S A : Nat) : Time) + 1 ≤ (healthyHeal S A cap idx : Nat)
       exact_mod_cast (show healthyCatchUp S A + 1 ≤ healthyHeal S A cap idx by
-        rw [healthyHeal_val, healthyMargin_val]; omega)
+        rw [healthyHeal_val]; have := healthyMargin_ge S A idx.1; omega)
     have ht0 : 0 ≤ t := by
       have := (goldilocks_claimDeadlineFit S A rho hn hv C hC hsg).healthy_start
         cap idx gst hcap
