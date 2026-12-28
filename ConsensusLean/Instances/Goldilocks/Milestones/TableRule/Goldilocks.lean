@@ -19,8 +19,8 @@ open AsChainShape
 def withPolicy (M : Mechanism) (S : Setup) : Setup := { S with quorum := M.quorum }
 
 /-- **Goldilocks is correct while its validator set changes by `M`**, the always and the
-sleepy guarantees for every setup, and every finalized request takes effect within `r` handoffs,
-each of four final latencies and four delays, and the catch-up. -/
+sleepy guarantees for every setup, and every finalized request takes effect within `r + 1` final
+latencies and the catch-up. -/
 def GoldilocksWith (M : Mechanism) (r : Nat) : Prop :=
   (∀ c, (schema.output c).isSome) ∧
   ∀ S : Setup,
@@ -35,7 +35,7 @@ def GoldilocksWith (M : Mechanism) (r : Nat) : Prop :=
       SleepyOccurs L K₀ (Dynamic.regimes K₀ W) V) ∧
     ∀ A : ContractAssumptions (withPolicy M S),
       let K := goldilocksAdvert A
-      let D := fun i => r * (4 * (K.params.latency .final i + 1))
+      let D := fun i => (r + 1) * K.params.latency .final i
       K.params.OptimalFaultTolerance ∧
       Dynamic.HealthyCorrect L K W D ∧
       ∀ (V : Type) [Fintype V] [DecidableEq V], K.params.Room (Fintype.card V) →

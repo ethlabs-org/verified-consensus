@@ -20,9 +20,9 @@ namespace Consensus.Goldilocks.TableRule
 open FG DynastyRule
 
 /-- The public deadline of a policy that settles in `k` rounds, in message delays and without the
-catch-up: `k` handoffs, each of four final latencies and four delays, however many requests wait. -/
+catch-up: `k + 1` final latencies, however many requests wait. -/
 abbrev settleBy (k : Nat) (K : Advert) (i : K.Idx) (_waiting : Nat) : Nat :=
-  k * (4 * (K.params.latency .final i + 1))
+  (k + 1) * K.params.latency .final i
 
 section Chain
 variable {M : Mechanism} {gp : FGParams}
@@ -146,13 +146,13 @@ theorem rounds_of_fresh {c heal : Time} {N : Host F (pubOf E)} {rho : Run F E} {
     obtain ⟨d, s, h1, h2, h3, h4⟩ := ih (by rw [add, succ] at ht; rw [add]; linarith [pos W])
     exact next (k + 1) d s h1 h2 (Or.inl h3) h4 ht
 
-/-- The deadline of a policy that settles in `k` rounds covers `k - 1` steps of a final latency and
-the last window of two. -/
+/-- The deadline of a policy that settles in `k` rounds is `k - 1` steps of a final latency and the
+last window of two. -/
 theorem settleBy_ge {k : Nat} (hk : 1 ≤ k) (K : Advert) (i : K.Idx) (w : Nat) :
     (k - 1) * K.params.latency .final i + 2 * K.params.latency .final i ≤ settleBy k K i w := by
   obtain ⟨k, rfl⟩ := Nat.exists_eq_add_of_le' hk
   simp only [settleBy, Nat.add_sub_cancel]
-  nlinarith
+  exact (by ring : _ = _).le
 
 /-- **Requests take effect by the deadline**, from `FreshFinal`, on every accepted chain `h` that
 extends what the ready node has finalized. -/
