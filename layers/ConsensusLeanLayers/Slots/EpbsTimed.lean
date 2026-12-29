@@ -66,7 +66,7 @@ structure CheckAt (v : V) (k j : Nat) (e : LogEntry (paramsOf r v)) (ℓ) (m : M
   votes : OwnVotes (params r) (r.2.ownKey v) (evtTime r k) (taking (sp := params r) e.acPre (evtTime r k) ℓ.call) m.ac
   good : Good (evtTime r k) m
 
-theorem check_at (hc : Clean r) {v : V} {k : Nat} {m : Moment r} (hm : m ∈ checks r v k) : ∃ j e ℓ, CheckAt v k j e ℓ m := by
+theorem check_at (hc : Faithful r) {v : V} {k : Nat} {m : Moment r} (hm : m ∈ checks r v k) : ∃ j e ℓ, CheckAt v k j e ℓ m := by
   obtain ⟨j, e, ℓ, he, hl, h⟩ := mem_checks.1 hm
   obtain ⟨-, -, -, -, -, hh⟩ := call_event hc.exec he
   obtain ⟨g, -, -, hem⟩ := good_call hc he hl hh
@@ -104,7 +104,7 @@ end
 variable [Ordered r]
 
 /-- From a check to any later cut. -/
-theorem CheckAt.upto (hc : Clean r) {v : V} {k j : Nat} {e ℓ} {m : Moment r} (C : CheckAt v k j e ℓ m) {n : Nat} (hk : k < n) : m.has ⊆ (cutAt r v n).has ∧ m.root ≤ (cutAt r v n).root := by
+theorem CheckAt.upto (hc : Faithful r) {v : V} {k j : Nat} {e ℓ} {m : Moment r} (C : CheckAt v k j e ℓ m) {n : Nat} (hk : k < n) : m.has ⊆ (cutAt r v n).has ∧ m.root ≤ (cutAt r v n).root := by
   have hv := hc.exec
   obtain ⟨ev, hev, -, -, -, hh⟩ := call_event hv C.entry
   obtain ⟨h1, h2⟩ := before_end hc (List.getElem?_eq_some_iff.1 hev).1 hh j
@@ -124,10 +124,10 @@ theorem CheckAt.upto (hc : Clean r) {v : V} {k j : Nat} {e ℓ} {m : Moment r} (
     rwa [C.votes.observations] at hx
 
 /-- From a check to a later tick. -/
-theorem CheckAt.until (hc : Clean r) {v : V} {k j : Nat} {e ℓ} {m : Moment r} (C : CheckAt v k j e ℓ m) {T : Nat} (hk : k < cut r T) : m.has ⊆ (atTick r v T).has ∧ m.root ≤ (atTick r v T).root := C.upto hc hk
+theorem CheckAt.until (hc : Faithful r) {v : V} {k j : Nat} {e ℓ} {m : Moment r} (C : CheckAt v k j e ℓ m) {T : Nat} (hk : k < cut r T) : m.has ⊆ (atTick r v T).has ∧ m.root ≤ (atTick r v T).root := C.upto hc hk
 
 /-- From an earlier tick to a check. -/
-theorem CheckAt.since (hc : Clean r) {v : V} {k j : Nat} {e ℓ} {m : Moment r} (C : CheckAt v k j e ℓ m) {T : Nat} (hk : cut r T ≤ k) : (atTick r v T).has ⊆ m.has ∧ (atTick r v T).root ≤ m.root := by
+theorem CheckAt.since (hc : Faithful r) {v : V} {k j : Nat} {e ℓ} {m : Moment r} (C : CheckAt v k j e ℓ m) {T : Nat} (hk : cut r T ≤ k) : (atTick r v T).has ⊆ m.has ∧ (atTick r v T).root ≤ m.root := by
   have hv := hc.exec
   obtain ⟨ev, hev, -, -, -, hh⟩ := call_event hv C.entry
   have h1 := before_later hc (List.getElem?_eq_some_iff.1 hev).1 hh (Nat.zero_le j)
@@ -145,7 +145,7 @@ theorem CheckAt.since (hc : Clean r) {v : V} {k j : Nat} {e ℓ} {m : Moment r} 
 /-! ## The moments of the level -/
 
 /-- **A check before the vote** comes before the level reads the node at its vote. -/
-theorem before_vote (hc : Clean r) {v : V} {s k : Nat} {m : Moment r} (hm : m ∈ checks r v k) (hs : (params r).slot (evtTime r k) = s) (hd : m.ac.voted ≠ (s : Int)) {x : Node} (hx : finds (evtTime r k) m = some x) :
+theorem before_vote (hc : Faithful r) {v : V} {s k : Nat} {m : Moment r} (hm : m ∈ checks r v k) (hs : (params r).slot (evtTime r k) = s) (hd : m.ac.voted ≠ (s : Int)) {x : Node} (hx : finds (evtTime r k) m = some x) :
     m.has ⊆ (EpbsRun.at r v (4 * s + 1)).has ∧ m.root ≤ (EpbsRun.at r v (4 * s + 1)).root := by
   have hv := hc.exec
   obtain ⟨-, -, -, -, hkind⟩ := check_in hv hm
@@ -220,7 +220,7 @@ theorem before_vote (hc : Clean r) {v : V} {s k : Nat} {m : Moment r} (hm : m �
     exact hd (late_voted hv he hl hr hnt hs ht hj (joined_awake hv hsend hj' _ (time_mono (by rw [show (paramsOf r v).slot (evtTime r k) = s from hs]; omega)) ht))
 
 /-- **At each early confirmation a node goes by what it knows then** (`Optimistic.Timed.moments`). -/
-theorem quick_moments (hc : Clean r) (c W η : Time) (v : V) (s d : Nat) : ∀ w ∈ quick r v s d, ∃ N,
+theorem quick_moments (hc : Faithful r) (c W η : Time) (v : V) (s d : Nat) : ∀ w ∈ quick r v s d, ∃ N,
     Optimistic.Between (record r) justified (knows r) (run r c W η) v (4 * s) (4 * s + d) N ∧ w.limits = N.limits (record r) ∧ w.votes.resolved = {x ∈ w.votes.all | x.2 ∈ N.chains ∧ N.root ≤ x.2} := by
   intro w hw
   have hv := hc.exec

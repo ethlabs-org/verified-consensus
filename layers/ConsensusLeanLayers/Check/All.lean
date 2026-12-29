@@ -110,7 +110,7 @@ theorem fastWeights_ok (hc : c ≤ k) : FastWeights.Claims V B k c :=
 theorem todayLocks_ok (size : Nat → Set V → Nat) (committee : Nat → Set V) (hc : Counts size) :
     let Λ : Locks V B := Today.locks size committee k c
     Λ.writes.Sound k ∧ Λ.Lowers ∧ Λ.writes.Covers k k ∧ ∀ (P : Parts V B) (r : Run V B),
-      P.size = size → r.Follows P → (∀ s, 2 * size s (r.others s) < size s (committee s)) →
+      P.size = size → r.Follows P → Chain.FewOthers size committee r.others →
         r.Reading P → Λ.writes.Fair r P k ∧ Λ.Keeps r P :=
   Today.locks_laws (V := V) (B := B) chainWorks fastWorks addsUpWithin slowLocks_ok slowFair
     GiveUp.givingUpLowers GiveUp.givingUpKeeps size committee k c hc
@@ -120,9 +120,11 @@ theorem nodeToday_ok (fin : ∀ X : B, ({Y | Y ≤ X} : Set B).Finite) : NodeTod
     NodeToday.givingUpMovable addsUpWithin Weights.weightsCount slowLocks_ok slowFair
     GiveUp.givingUpLowers GiveUp.givingUpKeeps oneProposalOk fin
 
-theorem today_ok : Today.Claims V B k c :=
-  Today.claims Framed.limitsWork chainWorks fastWorks addsUpWithin numbersCount slowLocks_ok
+theorem todayBacked_ok : Today.BackedClaims V B k c :=
+  Today.backedClaims Framed.limitsWork chainWorks fastWorks addsUpWithin numbersCount slowLocks_ok
     slowFair TwoProposers.twoProposalsOk GiveUp.givingUpLowers GiveUp.givingUpKeeps
+
+theorem today_ok : Today.Claims V B k c := Today.claims_of_backed todayBacked_ok
 
 theorem todayOutput_ok : Today.OutputClaims V B k c :=
   Today.output_claims (numbersCount V) Today.outputFacts today_ok
@@ -167,12 +169,18 @@ theorem todayEpbsQuick_members (onPayload : B → Prop) :
 theorem todayEpbsQuick_early : TodayEpbsQuick.PaidEarly := TodayEpbsQuick.Turns.paidEarly
 
 /-- Today's Goldilocks, as nodes run it. -/
-theorem todayCalls_ok : TodayCalls.Claims V B k c := TodayCalls.claims TodayCalls.nodesRun today_ok
+theorem todayCalls_ok : TodayCalls.Claims V B k c := fun _ _ _ hk hc hx hf hq =>
+  let ⟨h1, h2, h3, h4⟩ := TodayCalls.claims_of TodayCalls.nodesRun todayBacked_ok hk hc hx hf
+    (hf.backed hx hq)
+  ⟨h1, h2, h3, fun few => h4 (hx.rules.binds few)⟩
 
 /-- Today's Goldilocks with optimistic confirmation. -/
 theorem optimistic_ok : Optimistic.Claims V B k c := Optimistic.claims
 theorem optimisticNodes_ok : Optimistic.NodeClaims V B k c :=
-  Optimistic.nodeClaims Optimistic.quickNodesRun optimistic_ok
+  fun _ _ _ _ hk hc hx hf ha hq few =>
+    let ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩ := Optimistic.nodeClaims_of Optimistic.quickNodesRun
+      optimistic_ok hk hc hx hf ha (ha.backed hx hf hq) few
+    ⟨h1, h2, h3, h4, h5, h6, h7, fun ho => h8 (hx.rules.sole ho)⟩
 theorem optimisticRecovers_ok : Optimistic.Recovers V B k c := Optimistic.recovers
 theorem optimisticOutput_ok : Optimistic.OutputClaims V B k c := Optimistic.outputClaims
 theorem optimisticOutputRecovers_ok : Optimistic.OutputRecovers V B k c :=

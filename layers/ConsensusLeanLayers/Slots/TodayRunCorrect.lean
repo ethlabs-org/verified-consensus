@@ -1,5 +1,6 @@
 module
 public import ConsensusLeanLayers.Slots.TodayRunSleepyEarly
+import ConsensusLeanLayers.Slots.TodayRunReadSafe
 import ConsensusLeanLayers.Slots.TodayRunRecoveryLiveProof
 import ConsensusLeanLayers.Slots.TodayRunRecoveryProof
 import ConsensusLean.Lemmas.Tactic.Linarith
@@ -29,15 +30,16 @@ variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V} {S : Setup}
 /-! ## Recovery -/
 
 /-- **A healthy run of today's engine recovers in time**, in a slot that is not before `s₀`. -/
-private theorem recovers {A : ContractAssumptions S} {X : (goldilocksAdvert A).Idx}
+private theorem recovers {A : HealthyAssumptions S} {X : (healthyAdvert A).Idx}
     {gst W : Time} {s₀ : Nat} (hc : Clean S rho on) (hW : 4 * E.ΔAC ≤ W)
     (h : LedRun S rho A X gst s₀) :
     ∃ _ : Ordered S rho hn, let r := healthyRun S rho hn A W on
       ∃ a ≥ s₀, InTime S rho A X gst s₀ a on ∧ RecoveredFrom on r a ∧
         ∀ s ≥ a, time E (4 * s + 2) ≤ rho.horizon → (outcomeOf on r).good s := by
   cases on with
-  | false => exact recovers_from hc hW h
-  | true => exact recovers_early hc hW h
+  | false => exact recovers_from hc.toFaithful (quorate hc h.healthy) hW (h.service hW)
+  | true =>
+    exact recovers_early hc.toFaithful (quorate hc h.healthy) hW (h.service hW)
 
 /-- **A healthy run of today's engine recovers in time.** -/
 theorem engineRecovers : EngineRecovers S rho hn on := fun _ _ _ _ _ hc hW h =>
@@ -48,85 +50,118 @@ theorem engineRecovers : EngineRecovers S rho hn on := fun _ _ _ _ _ hc hW h =>
 theorem engineLive : EngineLive S rho hn on := by
   intro A X gst W s₀ hc hW h hled
   obtain ⟨o, a, hs, ha, hrec, hgood⟩ := recovers (hn := hn) hc hW h
-  exact ⟨o, a, ha, hrec, fun s h1 hz => live_from hc hW h hled hs hrec hgood h1 hz⟩
+  exact ⟨o, a, ha, hrec, fun s h1 hz => live_from hc.toFaithful (h.service hW) hled hs hrec
+    hgood h1 hz⟩
 
 /-! ## What users see after it -/
 
 /-- **What users see is safe by the heal point.** -/
 theorem engineShownSafe : EngineShownSafe S rho hn on := by
   intro A X gst s₀ hc h
-  obtain ⟨o, a, p, -, h1, h2, h3, H, F⟩ := settles (hn := hn) hc h
-  exact ⟨o, p, h1, (time_le (by omega)).trans h2, H.shownSafe h3.le F⟩
+  obtain ⟨o, a, p, -, h1, h2, h3, H, F⟩ := settles (hn := hn) hc.toFaithful
+    (quorate hc h.healthy) le_rfl (h.service le_rfl)
+  exact ⟨o, p, h1, (time_le (by omega)).trans h2,
+    H.shownSafe (healthy_ready (h.service le_rfl)) h3.le F⟩
 
 /-- **Users see their transactions within a bounded time.** -/
 theorem engineShownLive : EngineShownLive S rho hn on := by
   intro A X gst s₀ hc h hled
-  obtain ⟨o, a, ha, H⟩ := mended (hn := hn) hc (W := 4 * E.ΔAC) le_rfl h
+  obtain ⟨o, a, ha, H⟩ := mended (hn := hn) hc.toFaithful (quorate hc h.healthy)
+    (W := 4 * E.ΔAC) le_rfl (h.service le_rfl)
   refine ⟨o, a, ha, fun s hs v τ h1 h2 h3 x hx => ?_⟩
   have hg := H.start
-  obtain ⟨t, j, i, hj, e, R⟩ := H.asks (m := s + (X.1 : Nat) + 1) (by omega) h1 h2 h3
+  obtain ⟨t, j, i, hj, e, R⟩ := H.asks (healthy_ready (h.service le_rfl))
+    (m := s + (X.1 : Nat) + 1) (by omega) h1 h2 h3
   rw [e]
-  exact H.toServed.shows_txs (brings_healed h H hled le_rfl) hs R (by omega) hx
+  exact H.toServed.shows_txs (brings_healed (h.service le_rfl) H hled le_rfl) hs R (by omega) hx
 
 /-! ## Sleepy runs and outages -/
 
-/-- **Users who are ready read a safe ledger in a sleepy run.** -/
-theorem engineSleepySafe : EngineSleepySafe S rho on := by
+/-- **Users who are ready read blocks on one chain in a sleepy run**, and never go back, for any
+quorum rule. -/
+theorem sleepyBlocks (hc : Faithful S rho on) (hF : ∀ hn, NoneAlone S rho hn)
+    (h : Sleepy (goldilocksSleepyAdvert S) rho) : (chainTrace rho).ReadySafe
+      (delays rho (goldilocksSleepyAdvert S).params.catchUp) .confirmed 0 := by
   cases on with
-  | false => exact engineSleepySafe_off
-  | true => exact engineSleepySafe_early
+  | false => exact sleepyBlocks_off hc hF h
+  | true => exact sleepyBlocks_early hc hF h
+
+/-- **Users who are ready read a safe ledger in a sleepy run**, for any quorum rule. -/
+theorem sleepySafe (hc : Faithful S rho on) (hF : ∀ hn, NoneAlone S rho hn)
+    (h : Sleepy (goldilocksSleepyAdvert S) rho) : (reads rho).ReadySafe
+      (delays rho (goldilocksSleepyAdvert S).params.catchUp) .confirmed 0 :=
+  readySafe_of_blocks (sleepyBlocks hc hF h)
+
+/-- **Transactions get in in a sleepy run**, for any quorum rule. -/
+theorem sleepyLive {cap : Capability} {X : ℕ+} (hcap : cap ≠ .final) (hc : Faithful S rho on)
+    (hF : ∀ hn, NoneAlone S rho hn) (h : Sleepy (goldilocksSleepyAdvert S) rho)
+    (hled : LedOn (shapeLeaders S) (goldilocksSleepyAdvert S) rho cap X 0 rho.horizon) :
+    (reads rho).TxLive (delays rho (goldilocksSleepyAdvert S).params.catchUp) .confirmed 0
+      (delays rho ((goldilocksSleepyAdvert S).params.latency cap X)) := by
+  cases on with
+  | false => exact sleepyLive_off hcap hc hF h hled
+  | true => exact sleepyLive_early hcap hc hF h hled
+
+/-- **What a ready user read before an outage stays**, for any quorum rule. -/
+theorem persists {T b₀ b₁ : Time} (hc : Faithful S rho on) (hF : ∀ hn, NoneAlone S rho hn)
+    (h : Outage (goldilocksSleepyAdvert S) rho T b₀ b₁) :
+    (reads rho).ProtectedReadyFrom (delays rho (goldilocksSleepyAdvert S).params.catchUp) .confirmed
+      .confirmed T (b₁ + delays rho (goldilocksSleepyAdvert S).params.recovery) := by
+  cases on with
+  | false => exact persists_off hc hF h
+  | true => exact persists_early hc hF h
+
+/-- **Users who are ready read a safe ledger in a sleepy run.** -/
+theorem engineSleepySafe : EngineSleepySafe S rho on := fun hc h =>
+  sleepySafe hc.toFaithful (fun _ => noneAlone_of_sleepy hc h) h
 
 /-- **Transactions get in in a sleepy run.** -/
-theorem engineSleepyLive : EngineSleepyLive S rho on := by
-  cases on with
-  | false => exact engineSleepyLive_off
-  | true => exact engineSleepyLive_early
+theorem engineSleepyLive : EngineSleepyLive S rho on := fun _ _ hcap hc h hled =>
+  sleepyLive hcap hc.toFaithful (fun _ => noneAlone_of_sleepy hc h) h hled
 
 /-- **What a ready user read before an outage stays.** -/
-theorem enginePersists : EnginePersists S rho on := by
-  cases on with
-  | false => exact enginePersists_off
-  | true => exact enginePersists_early
+theorem enginePersists : EnginePersists S rho on := fun _ _ _ hc h =>
+  persists hc.toFaithful (fun _ => noneAlone_of_outage hc h) h
 
 /-! ## All together -/
 
 omit [DecidableEq V] in
 /-- Today the available and the stable output are one. -/
-private theorem one_output {cap : Capability} {g : schema.Id} (h : cap ≠ .final)
+theorem one_output {cap : Capability} {g : schema.Id} (h : cap ≠ .final)
     (hg : schema.output cap = some g) : g = .confirmed := by
   cases cap with
   | final => exact absurd rfl h
   | _ => exact (Option.some.inj hg).symm
 
-omit [DecidableEq V] in
-/-- Our latency for these outputs. -/
-private theorem our_latency (A : ContractAssumptions S) {cap : Capability}
-    (X : (goldilocksAdvert A).Idx) (h : cap ≠ .final) :
-    (ourAdvert A).params.latency cap X = 4 * (X.1 : Nat) + 9 := by
-  cases cap with
-  | final => exact absurd rfl h
-  | _ => rfl
-
-/-- **Every clean run of today's engine keeps the certified guarantees of the sleepy and the outage
-situation**, with our latency, at every setup. -/
-theorem engineSleepyCorrect (hc : Clean S rho on) : EngineSleepyCorrect S rho where
+/-- **All sleepy and outage guarantees**, in any situations that give what they need. -/
+theorem sleepyRun_of (hc : Faithful S rho on) {sleepy : Prop} {outage : Time → Time → Time → Prop}
+    (h1 : sleepy → Sleepy (goldilocksSleepyAdvert S) rho ∧ ∀ hn, NoneAlone S rho hn)
+    (h2 : ∀ T b₀ b₁, outage T b₀ b₁ →
+      Outage (goldilocksSleepyAdvert S) rho T b₀ b₁ ∧ ∀ hn, NoneAlone S rho hn) :
+    SleepyRun (shapeLeaders S) (goldilocksSleepyAdvert S) rho sleepy outage where
   sleepySafe cap g h hg hs := by
     rw [one_output h hg]
-    exact engineSleepySafe hc hs
+    exact Consensus.Layers.Slots.TodayRun.sleepySafe hc (h1 hs).2 (h1 hs).1
   sleepyLive cap g h hg i hs hled := by
     rw [one_output h hg]
-    exact engineSleepyLive cap i h hc hs hled
+    exact Consensus.Layers.Slots.TodayRun.sleepyLive h hc (h1 hs).2 (h1 hs).1 hled
   persists g hg T b₀ b₁ h := by
     rw [one_output (cap := .stable) nofun hg]
-    exact enginePersists T b₀ b₁ hc h
+    exact Consensus.Layers.Slots.TodayRun.persists hc (h2 _ _ _ h).2 (h2 _ _ _ h).1
+
+/-- **Every clean run of today's engine keeps the certified guarantees of the sleepy and the outage
+situation**, at every setup. -/
+theorem engineSleepyCorrect (hc : Clean S rho on) : EngineSleepyCorrect S rho :=
+  sleepyRun_of hc.toFaithful (fun h => ⟨h, fun _ => noneAlone_of_sleepy hc h⟩)
+    fun _ _ _ h => ⟨h, fun _ => noneAlone_of_outage hc h⟩
 
 /-- **Every clean run of today's engine keeps the certified guarantees** of its available and stable
-output, with our latency and with either setting of optimistic confirmation. -/
-theorem engineCorrect (A : ContractAssumptions S) (hc : Clean S rho on) :
+output, with either setting of optimistic confirmation. -/
+theorem engineCorrect (A : HealthyAssumptions S) (hc : Clean S rho on) :
     EngineCorrect S rho A where
   sleepy := engineSleepyCorrect hc
   healthyLive cap g h hg i gst hh hled := by
-    rw [one_output h hg, our_latency A i h]
+    rw [one_output h hg]
     exact engineHealthyLive A cap i gst h hc hh hled
   healedSafe cap g h hg i gst hh hled := by
     rw [one_output h hg]

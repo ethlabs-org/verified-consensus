@@ -60,17 +60,18 @@ noncomputable def outcome : Outcome V B :=
 /-! ## What is assumed of a run -/
 
 /-- **What the rules of `TodayCalls` leave open.** `finals u t` are the votes to finalize a block
-that `u` signs at time `t`. In `Run.signs` are only the votes to leave a height. -/
+that `u` signs at time `t`. In `Run.signs` are only the votes to leave a height. `enough` says when
+votes are enough for a block, and if nothing is said, it is two thirds of all. -/
 structure Assumed {P : TodayCalls.Parts V B} (r : TodayCalls.Run P) (committee : Nat → Set V)
-    (finals : V → Nat → Set (Nat × B)) : Prop where
+    (finals : V → Nat → Set (Nat × B)) (enough : B → Set V → Prop := twoThirds V B) :
+    Prop where
   /-- **Only members of the committee vote.** Today a node drops the vote of anybody else when it
   comes in. -/
   members : ∀ s, r.voters s ∪ r.others s ⊆ committee s
-  /-- **One vote is not three quarters.** Without a committee the check would pass for blocks that
-  nobody voted for. With a single member the proposer could vote for its own block, confirm it, and
-  sign with the new lock, all at the start of the slot. On paper no lock is that early. Today's
-  setup allows such a committee, so this leaves it out. -/
-  many : ∀ s, 2 ≤ (committee s).ncard
+  /-- **No committee is empty.** Without a committee the check would pass for blocks that nobody
+  voted for. A single member will do. It can vote for its own block, confirm it on this vote, and
+  sign with the new lock, all at the start of the slot (`Quick.signs`). -/
+  peopled : ∀ s, 0 < (committee s).ncard
   /-- **A block is directly on its parent.** Today a block names its parent, and all other blocks
   below it are below the parent. -/
   direct : ∀ b ≠ ⊥, (P.text.proposal b).parent ⋖ b
@@ -78,12 +79,20 @@ structure Assumed {P : TodayCalls.Parts V B} (r : TodayCalls.Run P) (committee :
   all calls of all nodes happen one after the other, and a vote is cast before anybody gets it. -/
   order : ∀ s, ∃ place : V → Nat, ∀ v ∈ r.voters s, ∀ u ∈ r.voters s, ∀ X,
     .vote s u X ∈ (r.step v (4 * s)).take (untilVote r v s) → place u < place v
+  /-- **An honest validator votes for a block that it has then, and before anybody gets its vote**,
+  itself included. This is also asked of one that is no voter of the slot, because it woke up late.
+  In slot 0 nobody confirms a block early, so nothing rests on who votes when. -/
+  casts : ∀ s, ∀ u ∈ r.honest, ∀ v t X, .vote (s + 1) u X ∈ r.calls v t →
+    X ∈ (r.voting u s).known.chains ∧
+      ∀ Y, .vote (s + 1) u Y ∉ (r.step u (4 * (s + 1))).take (untilVote r u (s + 1))
   /-- **An honest validator votes to finalize a block only when a chain that it has justified it.**
-  Today it names the pair that its chain has justified last, or one that is still pending there, and
+  This chain lies below a lock that the node holds, or below its root, as in `State.MaySign`. Today
+  the node names the pair that its chain has justified last, or one that is still pending there, and
   a pair is pending only once it is justified. It has taken its own block of this time already. -/
   justified : ∀ u ∈ r.honest, ∀ t, ∀ p ∈ finals u t, ∃ i, r.OwnFirst u t i ∧
-    ∃ b ∈ (r.within u t i).known.chains, Record.Passed (twoThirds V B)
-      (P.text.record.leaving b) p
+    let n := r.within u t i
+    ∃ b ∈ n.known.chains, ((∃ L ∈ P.keeper.holds n.locks (t / 4), b ≤ L.block) ∨
+      b ≤ n.known.root) ∧ Record.Passed enough (P.text.record.leaving b) p
   /-- **Such votes are not forged**, as `Follows.unforged` says of the others: a block brings one
   only after it was signed. -/
   unforged : ∀ v t b, r.own v t = some b ∨ .block b ∈ r.calls v t → ∀ u ∈ r.honest, ∀ p,
@@ -105,7 +114,7 @@ def NodeClaims (V B : Type) [PartialOrder B] [OrderBot B] (k c : Nat) : Prop :=
     (finals : V → Nat → Set (Nat × B)),
     2 ≤ k → 2 ≤ c → x.Valid → r.Follows → Assumed r committee finals →
       3 * r.honestᶜ.ncard < 2 * Nat.card V →
-        (∀ s, 2 * (r.others s).ncard < (committee s).ncard) →
+        Chain.FewOthers (fun _ A => A.ncard) committee r.others →
           let o := outcome r
           let q := writes r
           o.Safe k 0 ∧ o.Live k 0 ∧ o.Survives k k ∧ FinalStays r k ∧

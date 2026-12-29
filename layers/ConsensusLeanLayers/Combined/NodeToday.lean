@@ -30,7 +30,7 @@ def Claims (k c : Nat) : Prop := ∀ (w : Nat → V → Nat) (committee : Nat �
   let P := goldilocks V B k c w committee
   ∀ r : Run P, r.Follows →
     r.outcome.Guarantees k k (recovers := False)
-      (outages := ∀ s, 2 * P.size s (r.others s) < P.size s (committee s))
+      (outages := Chain.FewOthers P.size committee r.others)
 
 end Consensus.Layers.NodeToday
 end

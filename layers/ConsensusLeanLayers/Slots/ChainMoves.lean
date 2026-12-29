@@ -1,5 +1,6 @@
 module
 public import ConsensusLeanLayers.Combined.TodayFinality
+public import ConsensusLeanLayers.Slots.Quorum
 public import ConsensusLean.Instances.Goldilocks.Spec.FG.Client
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.FG.State
 import ConsensusLeanLayers.Check.TodayFinalityProof
@@ -147,7 +148,7 @@ namespace Consensus.Layers.Slots
 
 open Chain Goldilocks Finality Layers.Today
 
-variable {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {gp : FG.FGParams}
+variable {V B : Type} [PartialOrder B] [OrderBot B] {gp : FG.FGParams}
   {key : Fin gp.n → V} {name : Nat → B} {chain : B → FG.ChainState gp.n}
   {votes : B → Set (FG.Att gp.n)} {slot : B → Nat}
 
@@ -157,9 +158,7 @@ structure Stepped (gp : FG.FGParams) (key : Fin gp.n → V) (name : Nat → B)
     (chain : B → FG.ChainState gp.n) (votes : B → Set (FG.Att gp.n)) (slot : B → Nat) : Prop where
   tree : Tree B
   finite : ∀ b : B, ({a | a ≤ b} : Set B).Finite
-  /-- Today's quorum is two thirds of all validators. -/
-  quorum : gp.quorum = .stock _ gp.hn
-  all : gp.n = Nat.card V
+  keys : key.Injective
   names : name.Injective
   genesis : name (FG.ChainState.init gp).Th = ⊥
   start : chain ⊥ = FG.ChainState.init gp ∧ votes ⊥ = ∅ ∧ slot ⊥ = 0
@@ -189,7 +188,6 @@ variable (H : Stepped gp key name chain votes slot) {f : Record V B}
   {justified : B → Option (Nat × B)} (F : ReadsStates name chain key votes f justified)
 include H
 
-omit [Finite V] in
 /-- Facts about one step give facts about chains. -/
 theorem along {P : B → B → Prop} (h0 : ∀ a, P a a) (h1 : ∀ a b c, P a b → b ⋖ c → P a c) :
     ∀ a b, a ≤ b → P a b := by
@@ -207,7 +205,6 @@ theorem along {P : B → B → Prop} (h0 : ∀ a, P a a) (h1 : ∀ a b c, P a b 
   · exact hd.prop.2.not_ge (hc.2 ⟨⟨hd.prop.1, hd.prop.2.le.trans h3⟩, hn'⟩ hd.prop.2.le)
   · exact h5.not_ge (hd.2 ⟨hd.prop.1.trans h5.le, h6⟩ h5.le)
 
-omit [Finite V] in
 /-- The slot grows where the height grows. -/
 theorem rises (a b : B) (h : a ≤ b) :
     slot a ≤ slot b ∧ (chain a).h ≤ (chain b).h ∧
@@ -222,7 +219,6 @@ theorem rises (a b : B) (h : a ≤ b) :
     rw [e]
     exact ⟨h1.trans hs, h2, fun h => (h3 h).trans_le hs⟩
 
-omit [Finite V] in
 /-- **The state of a block counts the votes on its chain.** -/
 private theorem counted (b : B) : FG.Counted (chain b) (votes b) := by
   refine H.along (P := fun a b => FG.Counted (chain a) (votes a) → FG.Counted (chain b) (votes b))
@@ -237,7 +233,6 @@ private theorem counted (b : B) : FG.Counted (chain b) (votes b) := by
 
 include F
 
-omit [Finite V] in
 /-- **The entry in the state is the block with which the chain came to its height**, at its
 slot. -/
 theorem entry (b : B) : f.Enters b (name (chain b).Th) ∧
@@ -264,7 +259,6 @@ theorem entry (b : B) : f.Enters b (name (chain b).Th) ∧
     rw [H.genesis]
     exact ⟨⟨le_rfl, rfl, fun a ha => absurd ha not_lt_bot⟩, H.start.2.2⟩
 
-omit [Finite V] in
 /-- **What a chain finalized, it justified**, or something later. -/
 theorem final_justified (b : B) (p : Nat × B) (h : f.final b = some p) :
     ∃ q, justified b = some q ∧ p.1 ≤ q.1 := by
@@ -274,53 +268,45 @@ theorem final_justified (b : B) (p : Nat × B) (h : f.final b = some p) :
   cases h
   exact ⟨_, (F.justified b).trans (ite_eq_left (h0.trans_le key)), key⟩
 
-omit H F [Finite V] [PartialOrder B] [OrderBot B] in
+omit H F [PartialOrder B] [OrderBot B] in
 private theorem pair_iff {n k r : Nat} {T : B} :
     (if 0 < n then some (n, name r) else none) = some (k, T) ↔ 0 < n ∧ n = k ∧ name r = T := by
   split_ifs with h <;> simp [h]
 
-omit H [Finite V] [PartialOrder B] [OrderBot B] in
+omit H [PartialOrder B] [OrderBot B] in
 private theorem justified_iff {b T : B} {k : Nat} : justified b = some (k, T) ↔
     0 < (chain b).hj ∧ (chain b).hj = k ∧ name (chain b).J = T := by
   rw [F.justified]
   exact pair_iff
 
-omit H [Finite V] [PartialOrder B] [OrderBot B] in
+omit H [PartialOrder B] [OrderBot B] in
 private theorem final_iff {b T : B} {k : Nat} : f.final b = some (k, T) ↔
     0 < (chain b).hF ∧ (chain b).hF = k ∧ name (chain b).F = T := by
   rw [F.final]
   exact pair_iff
 
 omit F in
-/-- Two thirds of the validators are a quorum today. -/
-private theorem isQuorum {c : List (FG.FGBlock gp.n)} {T : B} {A : Set V}
-    (hA : twoThirds V B T A) {Q : Finset (Fin gp.n)} (hQ : ∀ u ∈ A, ∃ i ∈ Q, key i = u) :
-    gp.quorum.On c Q := by
-  classical
-  have h1 : A.ncard ≤ Q.card := by
-    refine le_trans (Set.ncard_le_ncard (t := ↑(Q.image key)) (fun u hu => ?_) (Set.toFinite _)) ?_
-    · obtain ⟨i, hi, e⟩ := hQ u hu
-      exact Finset.mem_coe.2 (Finset.mem_image.2 ⟨i, hi, e⟩)
-    · rw [Set.ncard_coe_finset]
-      exact Finset.card_image_le
-  have h2 : 2 * Nat.card V ≤ 3 * A.ncard := hA
-  rw [← H.all] at h2
-  rw [H.quorum]
-  refine decide_eq_true (?_ : (2 * gp.n + 2) / 3 ≤ Q.card)
-  omega
+/-- The keys of a quorum of validators are a quorum. -/
+private theorem isQuorum {c : List (FG.FGBlock gp.n)} {A : Set V}
+    (hA : quorumOn gp key c A) {Q : Finset (Fin gp.n)} (hQ : ∀ u ∈ A, ∃ i ∈ Q, key i = u) :
+    gp.quorum.On c Q :=
+  let ⟨_, h1, h2⟩ := hA
+  gp.quorum.mono (fun i hi =>
+    let ⟨_, hj, e⟩ := hQ _ (h2 i hi)
+    H.keys e ▸ hj) h1
 
-omit F [Finite V] in
-private theorem no_quorum {T : B} {A : Set V} (hA : ∀ u, u ∉ A) : ¬ twoThirds V B T A := by
-  rw [Set.eq_empty_of_forall_notMem hA]
-  unfold twoThirds
-  have := gp.hn
-  rw [Set.ncard_empty, ← H.all]
-  omega
+omit H F in
+private theorem no_quorum {c : List (FG.FGBlock gp.n)} {A : Set V} (hA : ∀ u, u ∉ A) :
+    ¬ quorumOn gp key c A := fun h =>
+  let ⟨u, hu, _⟩ := h.meet h
+  hA u hu
 
-/-- **Today's state transition moves finality** as the paper level asks. -/
+/-- **Today's state transition moves finality** as the paper level asks, for the quorum rule of the
+engine. -/
 theorem moves {e : FinalityRun V B} (hs : e.slot = slot)
     (hv : ∀ b, e.votes b = {x | ∃ y ∈ votes b, x = (key y.val, readVote name y)})
-    (hδ : e.timeout = gp.δt) : Moves f justified e := by
+    (hδ : e.timeout = gp.δt) :
+    Moves f justified e fun a => quorumOn gp key (chain a).chain := by
   have the {a T : B} (h : f.Enters a T) : T = name (chain a).Th :=
     have h' := (H.entry F a).1
     first_one h.first h'.first (h.2.1.trans h'.2.1.symm) (H.tree _ _ _ h.1 h'.1)
@@ -388,7 +374,7 @@ theorem moves {e : FinalityRun V B} (hs : e.slot = slot)
     swap
     · rcases h with h | ⟨h, -⟩
       · omega
-      · exact absurd hq (H.no_quorum fun u ⟨_, ⟨_, hy, _⟩, _⟩ => by rw [h] at hy; exact hy)
+      · exact absurd hq (no_quorum fun u ⟨_, ⟨_, hy, _⟩, _⟩ => by rw [h] at hy; exact hy)
     obtain rfl := the hT
     have hA := H.counted a
     obtain ⟨-, -, i3, -⟩ := FG.chain_invariants _ _ _ (H.state a)
@@ -423,7 +409,7 @@ theorem moves {e : FinalityRun V B} (hs : e.slot = slot)
     swap
     · rcases h with h | ⟨h, -⟩
       · omega
-      · exact absurd hq (H.no_quorum fun u ⟨_, hy, _⟩ => by rw [h] at hy; exact hy)
+      · exact absurd hq (no_quorum fun u ⟨_, hy, _⟩ => by rw [h] at hy; exact hy)
     obtain rfl := the hT
     rw [hs, hδ, (H.entry F a).2, hslot] at hs'
     have : (chain b).h = (chain a).h + 1 := by

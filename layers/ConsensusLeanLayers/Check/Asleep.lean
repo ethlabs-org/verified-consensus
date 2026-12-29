@@ -51,7 +51,7 @@ theorem majority_iff {s n : Nat} {C : Fork} : Majority (fun _ A => A.ncard) n (v
   have e1 : heard (votes s) = {who s} := Set.ext fun v => ⟨fun ⟨_, h⟩ => congrArg Prod.fst h, fun h => ⟨blk s, by rw [Set.mem_singleton_iff.1 h]; rfl⟩⟩
   constructor
   · intro h
-    obtain ⟨_, X, h1, h2, -⟩ := supporter (Paper.numbersCount (Fin 3)) h
+    obtain ⟨_, X, h1, h2, -⟩ := (Majority.wins (S := full (votes s) 0) h).supporter (Paper.numbersCount (Fin 3))
     have h1 : X = blk s := congrArg Prod.snd h1
     exact h1 ▸ h2
   · intro h

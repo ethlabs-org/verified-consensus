@@ -66,9 +66,6 @@ private theorem outAc_inv : DutyInv (ep := ep) (p := p) AnyObj OutAc where
   step s h := ((keeps_inv _).step s (Keeps.refl _)).2.2 h
   own s h := ((keeps_inv _).own s (Keeps.refl _)).2.2 h
 
-theorem keeps_ingest (L : Local ep p) (o : Object p.n) (ds : List (Item p.n × Nat)) :
-    Keeps L (ingest L o ds) := (keeps_inv L).ingest (Keeps.refl L) trivial
-
 theorem keeps_recordOwn (L : Local ep p) (o : Object p.n) (ds : List (Item p.n × Nat)) :
     Keeps L (recordOwn L o ds) := (keeps_inv L).recordAny (Keeps.refl L)
 

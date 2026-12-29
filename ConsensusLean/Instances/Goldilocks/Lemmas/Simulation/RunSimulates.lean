@@ -39,15 +39,6 @@ theorem simTrace_covered :
   obtain ⟨i, hi, h1, h2, -⟩ := allCuts_getElem? S rho hn k hlt
   exact ⟨i, hi, h1, h2⟩
 
-/-- The node state inside the shape's state is the trace's state at the mapped cut
-(`simTrace_state_of`). -/
-theorem simTrace_state (hv : rho.StructuralValid) :
-    ∀ v, v ∉ rho.faultyAt 0 → ∀ i ≤ rho.events.length,
-      (stateAt S rho hn v i).node =
-        (simTrace S rho hn).state (rho.ownKey v) (cutMap S rho hn i) := by
-  intro v _
-  exact simTrace_state_of S rho hn hv
-
 /-- The engine's Goldilocks state at a delivery: at the delivery's time, with the own key. -/
 private theorem deliver_state (hv : rho.StructuralValid) {i : Nat} {v : V}
     {o : (Model.protoOf (compiled (goldilocks S)) E).Object} {t : Time}

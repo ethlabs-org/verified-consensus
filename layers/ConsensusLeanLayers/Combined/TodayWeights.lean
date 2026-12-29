@@ -51,7 +51,7 @@ noncomputable def goldilocks (k c : Nat) (w : Nat → V → Nat) (committee : Na
 
 /-- The others weigh less than half of the committee in every slot. -/
 def FewOthers (w : Nat → V → Nat) (committee : Nat → Set V) (r : Run V B) : Prop :=
-  ∀ s, 2 * weight (w s) (r.others s) < weight (w s) (committee s)
+  Chain.FewOthers (fun s => weight (w s)) committee r.others
 
 /-! ## Finality -/
 

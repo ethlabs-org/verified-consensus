@@ -49,7 +49,7 @@ section
 variable [Ordered S rho hn]
 
 /-- **What a node knows at a cut**, in the words of the model, and that this only grows. -/
-private theorem known_later (hc : Clean S rho on) {v : V} {k : Nat}
+private theorem known_later (hc : Faithful S rho on) {v : V} {k : Nat}
     {K : Framed.Known (Name S rho hn)}
     (h : SameKnown ((simTraceAt S rho hn).state (rho.ownKey v) k) K)
     (hs : TodayCalls.Sane (text S rho hn) K) {k' : Nat} (hk : k ≤ k') :
@@ -78,7 +78,7 @@ private theorem known_later (hc : Clean S rho on) {v : V} {k : Nat}
     obtain ⟨h5, h6, -⟩ := TodayCalls.learn_ok (text S rho hn) h2 below
     exact ⟨_, h4, h5, h3.trans h6⟩
 
-private theorem known_at (hc : Clean S rho on) (v : V) (k : Nat) :
+private theorem known_at (hc : Faithful S rho on) (v : V) (k : Nat) :
     ∃ K, SameKnown ((simTraceAt S rho hn).state (rho.ownKey v) k) K ∧
       TodayCalls.Sane (text S rho hn) K :=
   let ⟨K, h1, h2, _⟩ := known_later hc (known_start 0 0 0 hc v)
@@ -86,7 +86,7 @@ private theorem known_at (hc : Clean S rho on) (v : V) (k : Nat) :
   ⟨K, h1, h2⟩
 
 /-- **A user reads the final ledger at the root of the node.** -/
-private theorem final_mono (hc : Clean S rho on) {u v : V} {i j : Nat}
+private theorem final_mono (hc : Faithful S rho on) {u v : V} {i j : Nat}
     (hi : i ≤ rho.events.length) (hj : j ≤ rho.events.length)
     (hu : rho.point.HonestAt u (rho.cutTime i)) (hv : rho.point.HonestAt v (rho.cutTime j))
     {K K' : Framed.Known (Name S rho hn)}
@@ -107,7 +107,7 @@ private theorem final_mono (hc : Clean S rho on) {u v : V} {i j : Nat}
   exact h.root ▸ h'.root ▸ hle
 
 /-- The final ledger is a prefix of the confirmed one. -/
-private theorem final_nested (hn : 1 ≤ Fintype.card V) [Ordered S rho hn] (hc : Clean S rho on) :
+private theorem final_nested (hn : 1 ≤ Fintype.card V) [Ordered S rho hn] (hc : Faithful S rho on) :
     (reads rho).Nested .finalized .confirmed := by
   intro v i hi hh
   obtain ⟨K, hK, -⟩ := known_at hc v (cutMap S rho hn i)
@@ -127,7 +127,8 @@ private theorem final_nested (hn : 1 ≤ Fintype.card V) [Ordered S rho hn] (hc 
   exact (shown_iff hs _).2 ⟨root_le_kept hs _, root_le_head hs _ _⟩
 
 /-- An honest node takes nothing back from its final ledger. -/
-private theorem final_monotone (hn : 1 ≤ Fintype.card V) [Ordered S rho hn] (hc : Clean S rho on) :
+private theorem final_monotone (hn : 1 ≤ Fintype.card V) [Ordered S rho hn]
+    (hc : Faithful S rho on) :
     (reads rho).Monotone .finalized 0 := by
   intro v i j hi hij hj hh hh'
   obtain ⟨K, h1, h2⟩ := known_at hc v (cutMap S rho hn i)
@@ -135,7 +136,7 @@ private theorem final_monotone (hn : 1 ≤ Fintype.card V) [Ordered S rho hn] (h
   exact final_mono hc hi.1 hj.1 hh hh' h1 h3 h4.2
 
 /-- A reader has seen all votes on the chains that its node knows. -/
-private theorem seen_votes (hc : Clean S rho on) {v : V} {i : Nat} (hi : i ≤ rho.events.length)
+private theorem seen_votes (hc : Faithful S rho on) {v : V} {i : Nat} (hi : i ≤ rho.events.length)
     (hh : rho.point.HonestAt v (rho.cutTime i)) {K : Framed.Known (Name S rho hn)}
     (hK : SameKnown ((simTraceAt S rho hn).state (rho.ownKey v) (cutMap S rho hn i)) K)
     (hs : TodayCalls.Sane (text S rho hn) K) {c : Name S rho hn} (hcK : c ∈ K.chains)
@@ -148,7 +149,7 @@ private theorem seen_votes (hc : Clean S rho on) {v : V} {i : Nat} (hi : i ≤ r
   exact rules_att_in_view S rho hn hc.valid (honest_start S rho hc.valid hh) hA ha
 
 /-- **Two final ledgers that conflict convict a third of the validators.** -/
-private theorem final_accountable (hc : Clean S rho on) (hV : (text S rho hn).Valid) :
+private theorem final_accountable (hc : Faithful S rho on) (hV : (text S rho hn).Valid) :
     Accountable (1 / 3) rho .finalized := by
   intro u v i j hi hj hu hv
   obtain ⟨K, k1, k2⟩ := known_at hc u (cutMap S rho hn i)
@@ -195,6 +196,7 @@ theorem engineAlways (hc : Clean S rho on) : EngineAlways rho := by
       fun _ _ v => (hV.false v).elim⟩
   have hn : 1 ≤ Fintype.card V := Fintype.card_pos
   obtain ⟨_, hval⟩ := blocksValid (hn := hn) hc
+  replace hc := hc.toFaithful
   refine ⟨fun c₁ c₂ g₁ g₂ hr h₁ h₂ => ?_, fun g hg => ?_, fun g hg => ?_⟩
   · cases c₁ <;> cases c₂ <;> cases h₁ <;> cases h₂ <;>
       first | exact final_nested hn hc | exact fun _ _ _ _ => List.prefix_rfl |

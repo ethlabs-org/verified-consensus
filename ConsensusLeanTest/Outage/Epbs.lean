@@ -3,7 +3,7 @@ public import ConsensusLean.Proofs.RegimesRealizable.Main
 public import ConsensusLean.Instances.EpbsGoldilocks.Statements.Correct
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.LeaderFacts
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.Realizable
-import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.Main
+import ConsensusLeanLayers.Slots.CertifiedOccurs
 
 @[expose] public section
 
@@ -30,11 +30,6 @@ private theorem budget_covers (hk : 6 ≤ ep.k) : ∃ i,
   change 4 * 1 + 12 + 2 ≤ 4 * ep.k - 5
   omega
 
-/-- What the runs use of ePBS: transactions get in while every slot is good. -/
-private theorem live [ep.Stock] (h5 : 5 ≤ Fintype.card V) (ys : List Tx) :
-    LiveOn (epbsLeaders ep) (epbsTxAdvert ep 1) (committeeSeats ep) V ys :=
-  Correct.liveOn h5 fun hv hc _ h => Correct.runSleepy_of_stock (by omega) hv hc h
-
 private theorem admissible : (epbsTxAdvert ep 1).params.Admissible :=
   have a := Correct.admissible (ep := ep)
   ⟨a.catchUp_pos, a.θ_range, a.β_range, a.α_range, a.budget_pos⟩
@@ -52,12 +47,12 @@ theorem epbs_lateOutage :
       StaticFaults rho.point ∧ (k : Time) * Δ ≤ T ∧
       LateOutage (epbsLeaders ep) (epbsTxAdvert ep 1) Δ i rho T b₀ b₁ u ∧
       (6 ≤ ep.k → Noticed (epbsTxAdvert ep 1) rho b₀ b₁) := by
-  have : ep.Stock := ⟨hq⟩
   have hz : (0 : Tx) ∉ [1] := by simp
   have h5 := Correct.room_population (ep := ep) hr
   obtain ⟨E, rho, T, b₀, b₁, u, hs, hT, h, -, h'⟩ := exists_lateOutage
-    (K := epbsTxAdvert ep 1) admissible hr (by omega) (live h5 [1]) Correct.leadersSend
-    Correct.readsLeaders (Correct.canLead (by omega)) rfl rfl hz hΔ k i
+    (K := epbsTxAdvert ep 1) admissible hr (by omega)
+    (Layers.Slots.epbs_liveOn hq h5 [1]) Correct.leadersSend Correct.readsLeaders
+    (Correct.canLead (by omega)) rfl rfl hz hΔ k i
   exact ⟨E, rho, T, b₀, b₁, u, hs, hT, h,
     fun hk => h' (List.mem_singleton_self 1) (budget_covers hk)⟩
 
@@ -69,11 +64,11 @@ theorem epbs_lateOutage_growth :
       T < κ ∧ u ∈ rho.point.faultyAt κ ∧
       ∃ w t, b₁ + delays rho (epbsAdvert ep).params.recovery ≤ t ∧ κ ≤ t ∧ t ≤ rho.horizon ∧
         rho.point.Ready (delays rho (epbsAdvert ep).params.catchUp) w t := by
-  have : ep.Stock := ⟨hq⟩
   have hz : (0 : Tx) ∉ [1] := by simp
   have h5 := Correct.room_population (ep := ep) hr
   obtain ⟨E, rho, T, b₀, b₁, u, κ, hT, h, hκ, huf, -, hw⟩ :=
-    exists_lateOutage_growth (K := epbsTxAdvert ep 1) admissible hr (by omega) (live h5 [1])
+    exists_lateOutage_growth (K := epbsTxAdvert ep 1) admissible hr (by omega)
+      (Layers.Slots.epbs_liveOn hq h5 [1])
       Correct.leadersSend Correct.readsLeaders (Correct.canLead (by omega)) rfl rfl hz hΔ k i
   exact ⟨E, rho, T, b₀, b₁, u, κ, hT, h, hκ, huf, hw⟩
 

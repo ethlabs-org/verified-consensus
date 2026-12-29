@@ -6,10 +6,9 @@ public import ConsensusLean.Spec.Occurs
 
 /-! # The property table of one run
 
-`RunTable` lists everything that the older statements with a changing validator set claim about the
-reads of one run. The statements for a fixed validator set (`Spec/Correct`) use `AlwaysRun`,
-`SleepyRun` and `HealthyRun` instead; `RunTable.of_groups` derives the table from them on every run
-without a forged signature. -/
+`RunTable` lists what lemmas about a changing validator set say about the reads of one run. The
+statements for a fixed validator set (`Spec/Correct`) use `AlwaysRun`, `SleepyRun` and `HealthyRun`
+instead. -/
 
 namespace Consensus
 open Model Blocks
@@ -64,27 +63,6 @@ structure RunTable (healthy : Time → Prop) (sleepy : Prop) (outage : Time → 
       T (b₁ + delays rho K.params.recovery) ∨ rho.HashCollision
 
 variable {L K rho}
-
-/-- The guarantees of `Spec/Correct` give the table on every run without a forged signature. -/
-theorem RunTable.of_groups {healthy : Time → Prop} {sleepy : Prop}
-    {outage : Time → Time → Time → Prop} {accountable : O.Id → Prop} (hv : rho.ExecutionValid)
-    {txs : (protoOf F E).Object → List Tx} (always : AlwaysRun rho txs accountable)
-    (regimes : SleepyRun L K rho sleepy outage ∧ HealthyRun L K rho healthy ∨
-      rho.Forgery ∨ rho.HashCollision) :
-    RunTable L K rho healthy sleepy outage accountable := by
-  have r := regimes.imp_right fun h => h.resolve_left hv.unforged
-  exact {
-    nonFraming := fun v d hd => (always.nonFraming v d hd).resolve_right
-      fun ⟨i, w, o, o', t, h, _, h'⟩ =>
-        hv.unforged ⟨v, i, w, o, o', t, h, (hv.in_horizon _ (List.mem_of_getElem? h)).2, h'⟩
-    nested := always.nested
-    finalMonotone := always.finalMonotone
-    finalAccountable := always.finalAccountable
-    healthyLive := fun c g hg i s h l => r.imp_left fun q => q.2.healthyLive c g hg i s h l
-    sleepySafe := fun c g hc hg h => r.imp_left fun q => q.1.sleepySafe c g hc hg h
-    sleepyLive := fun c g hc hg i h l => r.imp_left fun q => q.1.sleepyLive c g hc hg i h l
-    healedSafe := fun c g hc hg i s h l => r.imp_left fun q => q.2.healedSafe c g hc hg i s h l
-    persists := fun g hg T b₀ b₁ h => r.imp_left fun q => q.1.persists g hg T b₀ b₁ h }
 
 end Consensus
 end

@@ -28,11 +28,12 @@ variable {s : Nat} (T : Slot k c committee way Φ dom q r s)
 include T
 
 theorem holds_carried {u i X} (hi : i ≤ s) (hX : X ∈ (wider k c committee way Φ dom q).holds r u i) : (Carried (wider k c committee way Φ dom q) q r s) X := by
-  rcases way_holds_fixed hX with ⟨j, hj, h⟩ | h
+  rcases way_holds_fixed hX with ⟨j, hj, h⟩ | h | ⟨h, -⟩
   · exact Or.inl (T.before j (by omega) X h)
   · rcases hi.lt_or_eq with hi | rfl
     · exact Or.inl (T.before i hi X (Or.inr h))
     · exact Or.inr h
+  · exact absurd (T.few (i + 1) (Nat.zero_le _)) (not_lt.2 h)
 theorem root_carried {v t} (ht : t ≤ 4 * (s + 1) + 2) : (Carried (wider k c committee way Φ dom q) q r s) (Φ v t).root := by
   refine T.down (T.chain.climbs v t _ ht) ?_
   rcases T.law.root v (s + 1) with h | ⟨u, i, hi, X, hX, h⟩
@@ -48,8 +49,9 @@ theorem ready {w} (hw : w ∈ r.up s 5) : r.Ready (wider k c committee way Φ do
 theorem asRound [works : way.Works k c committee Φ dom q r] : Round k c committee way Φ dom q r s := by
   obtain ⟨qr, hq, -⟩ := T.reading
   have clear : ∀ C, (∀ X, Carried (wider k c committee way Φ dom q) q r s X → OneChain C X) → Clear Φ dom (wider k c committee way Φ dom q) r (s + 1) C := fun C hC => hq ▸ qr.isClear _ _ (T.uncontested hC)
-  refine ⟨T.toTurn, fun v t h => T.root_carried h, clear, fun C hC w hw hW => ((clear C hC).2 w s rfl (T.chain.before s 4 5 (by omega) hw)).2 (T.ready hw) hW,
-    fun v t h E hE hall => T.law.free v (s + 1) t h E hE fun u i hi X hX => hall X (T.holds_carried (by omega) hX), fun w hw X hX => ?_, fun w hw X hX => ?_, fun w hw X hX => ?_⟩
+  refine ⟨T.toTurn, fun v t h => T.root_carried h, clear, fun C hC w hw hW => ((clear C hC).2 w s rfl (T.chain.before s 4 5 (by omega) (T.chain.joined s hw))).2 hw (T.ready (T.chain.joined s hw)) hW,
+    fun v t h E hE hall => T.law.free v (s + 1) t h E hE fun u i hi X hX => hall X (T.holds_carried (by omega) hX),
+    fun v _ t _ h C hC hall hq => T.late v (s + 1) t (by omega) t le_rfl C hC (T.uncontested hall) hq, fun w hw X hX => ?_, fun w hw X hX => ?_, fun w hw X hX => ?_⟩
   · rcases way_binds_from hX with ⟨Y, hY, h⟩ | ⟨h, -⟩
     · exact T.down h (T.holds_carried le_rfl hY)
     · change 4 * s + 4 = 4 * s + 5 at h; omega
@@ -67,7 +69,7 @@ theorem fixed_solid {X} (hX : Fixed q r s X) : T.Solid X := hX.elim Or.inr fun h
 variable [works : way.Works k c committee Φ dom q r]
 include works
 theorem solid_one {X Y} (hX : T.Solid X) (hY : T.Solid Y) : OneChain X Y :=
-  T.toTurn.solid_one (fun w => T.asRound.solid hX _ (T.root_carried (by omega))) hX hY
+  T.toTurn.solid_one hX hY
 /-- **All votes of the next slot extend it.** -/
 theorem next {C} (hC : T.Solid C) : (Outcome.AllVoteFor (Run.outcome r (wider k c committee way Φ dom q))) (s + 1) C := T.asRound.next hC
 /-- What a node confirms is such a block. -/
@@ -138,7 +140,7 @@ theorem live : (way.led r (Quick.outcome q (wider k c committee way Φ dom q) r)
   have hs : (Quick.outcome q (wider k c committee way Φ dom q) r).Settled k 0 s := hs
   have h2 : (Quick.outcome q (wider k c committee way Φ dom q) r).GoodFrom (s + 1) s' := h2
   have g : ∀ i ≤ s', (Quick.outcome q (wider k c committee way Φ dom q) r).good i := fun i hi => (Nat.lt_or_ge s i).elim (fun h => h2 i h hi) fun h => hs.1 i (Nat.zero_le i) h
-  have h3 : (Outcome.AllVoteFor (Run.outcome r (wider k c committee way Φ dom q))) (s + 1) Q.block := fun w hw => (works.leader s (G.slot fun i hi => g i (by omega)).asRound p Q ho w hw).ge
+  have h3 : (Outcome.AllVoteFor (Run.outcome r (wider k c committee way Φ dom q))) (s + 1) Q.block := fun w hw => (works.leader s (G.slot fun i hi => g i (by omega)).asRound.common p Q ho w hw).ge
   refine (G.slot g).confirms ?_ hv
   rcases Nat.lt_or_ge (s + 1) s' with h4 | h4
   · obtain ⟨n, rfl⟩ : ∃ n, s' = n + 1 := ⟨s' - 1, by omega⟩
@@ -146,11 +148,11 @@ theorem live : (way.led r (Quick.outcome q (wider k c committee way Φ dom q) r)
   · obtain rfl : s' = s + 1 := by omega
     exact h3
 
-theorem quick_live : q.Live count committee (way.led r (Quick.outcome q (wider k c committee way Φ dom q) r)) k 0 := by
+theorem quick_live (rule : q.Rule (Today.locks count committee k c) Φ (Fresh.fast k c way.moved) count committee way.ballot r) : q.Live count committee (way.led r (Quick.outcome q (wider k c committee way Φ dom q) r)) k 0 := by
   intro s p Q hs hon ho hq v hv hv'
   have hs : (Quick.outcome q (wider k c committee way Φ dom q) r).Settled k 0 s := hs
   have T := G.slot fun i => hs.1 i (Nat.zero_le i)
-  refine T.asRound.fast (p := p) ho hon hq hv hv' ?_
+  refine T.asRound.fast rule (p := p) ho hon hq hv (G.chain.before (s + 1) 2 6 (by omega) hv') ?_
   rintro M ((hM | hM) | hM)
   · exact T.holds_carried le_rfl (way_stock_holds (Or.inl hM))
   · exact T.holds_carried le_rfl (way_stock_holds (Or.inr hM))

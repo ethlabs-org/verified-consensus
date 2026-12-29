@@ -19,24 +19,28 @@ open Chain
 
 theorem givingUpLowers : GivingUpLowers := fun _ _ _ _ _ _ _ => ⟨fun _ _ _ _ => backTo_le _ _, fun _ _ _ => ⟨le_rfl, rfl⟩⟩
 
-/-- A block for which all voters vote is tolerated. -/
+/-- Who opposes what all voters vote for is one of the others, and no voter. -/
+theorem opponents_others {V B : Type} [PartialOrder B] [OrderBot B] {P : Parts V B} {r : Run V B} (h : r.Follows P) {v : V} {s d : Nat} {C : B} {S : Look V B} (hsub : S.resolved ⊆ S.all) (hS : Backed S.all (r.seen v s d))
+    (hall : (r.outcome P).AllVoteFor s C) : opponents S C ⊆ r.others s \ r.voters s := by
+  rintro x hx
+  have hn : x ∉ r.voters s := fun hv => by
+    rcases hx with ⟨X, hX, hn⟩ | ⟨X, Y, hX, hY, hn⟩
+    · exact hn (Or.inr ((genuine_of h hS (hsub hX)).2 hv ▸ hall x hv))
+    · exact hn (((genuine_of h hS hX).2 hv).trans ((genuine_of h hS hY).2 hv).symm)
+  obtain ⟨X, hX⟩ : ∃ X, (x, X) ∈ S.all := hx.elim (fun ⟨X, hX, _⟩ => ⟨X, hsub hX⟩) fun ⟨X, _, hX, _⟩ => ⟨X, hX⟩
+  exact ⟨(genuine_of h hS hX).1.resolve_left hn, hn⟩
+
+/-- **With few others, a block that all voters vote for is tolerated.** -/
 theorem tolerated_of_all {V B : Type} [PartialOrder B] [OrderBot B] {P : Parts V B} {r : Run V B} {K : Nat → Set V} (hc : Counts P.size) (h : r.Follows P) {v : V} {s : Nat} {C : B}
     (ho : 2 * P.size s (r.others s) < P.size s (K s)) (hall : (r.outcome P).AllVoteFor s C) : Tolerated P.size K s (r.used P.ballot v s) C := by
-  have hsub : opponents (r.used P.ballot v s) C ∩ K s ⊆ r.others s := by
-    rintro x ⟨hx, -⟩
-    have gen : ∀ X, (x, X) ∈ (r.used P.ballot v s).all → (x ∈ r.voters s ∨ x ∈ r.others s) ∧
-        (x ∈ r.voters s → X = r.vote s x) := fun X hX => genuine_of h (view_le h hX.2) hX.1
-    rcases hx with ⟨X, ⟨hX, ha⟩, hn⟩ | ⟨X, Y, hX, hY, hn⟩
-    · replace hX : (x, X) ∈ (r.used P.ballot v s).all := ⟨view_sub hX, ha⟩
-      exact (gen X hX).1.resolve_left fun hv => hn (Or.inr (((gen X hX).2 hv).symm ▸ hall x hv))
-    · exact (gen X hX).1.resolve_left fun hv => hn (((gen X hX).2 hv).trans ((gen Y hY).2 hv).symm)
-  have h3 := hc.mono s _ _ hsub
+  have := hc.mono s _ _ (Set.inter_subset_left.trans ((opponents_others h (S := r.used P.ballot v s) (fun _ hx => ⟨view_sub hx.1, hx.2⟩) (fun x X hX => view_le h hX.2 x X hX.1) hall).trans Set.sdiff_subset) :
+    opponents (r.used P.ballot v s) C ∩ K s ⊆ r.others s)
   unfold Tolerated
   omega
 
 theorem givingUpKeeps : GivingUpKeeps := by
   intro V B _ _ P r ρ K hc h ho v s C _ L hL
-  exact ⟨fun _ hall => (backTo_eq (hL ▸ tolerated_of_all hc h (ho s) hall)).trans hL, fun _ => hL⟩
+  exact ⟨fun _ hall => (backTo_eq (hL ▸ tolerated_of_all hc h (ho s (Nat.zero_le s)) hall)).trans hL, fun _ => hL⟩
 
 theorem fasterIfAllTakeSides : FasterIfAllTakeSides := by
   intro V B _ _ K S C D ht hSS hK hside hC hD
@@ -377,8 +381,8 @@ theorem notFaster : NotFaster := by
   have hu : (Set.univ : Set (Fin 5)).ncard = 5 := by rw [Set.ncard_univ]; simp
   refine ⟨Fin 5, Camps.Blk, inferInstance, inferInstance, inferInstance, fun _ => Set.univ, Camps.run k,
     Camps.follows hk (Camps.fits_held k c), Camps.follows hk (Camps.fits_fast k c),
-    fun s hs => Camps.good rfl hs, fun s => ?_, 0, (by decide : (0 : Fin 5) < 4), 2, (by decide : (2 : Fin 5) < 4), ?_⟩
-  · change 2 * ({4} : Set (Fin 5)).ncard < _
+    fun s hs => Camps.good rfl hs, fun s _ => ?_, 0, (by decide : (0 : Fin 5) < 4), 2, (by decide : (2 : Fin 5) < 4), ?_⟩
+  · change 2 * ({4} : Set (Fin 5)).ncard < (Set.univ : Set (Fin 5)).ncard
     rw [hu, Set.ncard_singleton]
     omega
   · have h : ∀ v, (Camps.run k).vote (2 * k) v = Camps.camp v := fun v => ite_eq_left ⟨by omega, le_rfl⟩

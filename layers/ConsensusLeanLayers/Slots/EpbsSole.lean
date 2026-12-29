@@ -18,6 +18,7 @@ import ConsensusLean.Lemmas.Model.Objects
 import ConsensusLean.Lemmas.Model.Protection
 import ConsensusLean.Lemmas.Tactic.Linarith
 import Mathlib.Tactic.Ring
+import ConsensusLeanLayers.Slots.EpbsCatchUp
 
 public section
 
@@ -99,7 +100,7 @@ end Wrapper
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {r : (epbsSystem ep V).Run}
 
 /-- **A proposer sends its own wrapper around its block**, in the event in which it signs the block. -/
-private theorem wrapped (hc : Clean r) {i : Nat} {B : Beacon (Fintype.card V)} {p : V} (hB : Proposed ep r i B) (hp : B.proposer = r.2.ownKey p) {s : Nat} (hs : B.slot = s + 1) :
+private theorem wrapped (hc : Faithful r) {i : Nat} {B : Beacon (Fintype.card V)} {p : V} (hB : Proposed ep r i B) (hp : B.proposer = r.2.ownKey p) {s : Nat} (hs : B.slot = s + 1) :
     ∃ O o it τ cs, O ∈ r.2.releasesAt i ∧ r.2.SendsAt p i (evtTime r i) ∧ O = .mk (.signed (r.2.ownKey p) .localDuty) (.data (.forward τ)) cs ∧ cs.getLast? = some o ∧
       o.msg = .item it ∧ o.auth = .signed (r.2.ownKey p) (.proposer (s + 1)) ∧ it.slot = s + 1 ∧ B = it.beacon ep.genesisRoot (r.2.hash it) (r.2.ownKey p) := by
   have hv := hc.exec
@@ -195,7 +196,7 @@ private theorem call_notes (hv : (epbsSystem ep V).Valid r) {v : V} {k j : Nat} 
   exact (call_receipts (sp := paramsOf r v) (r.2.ownKey v) _ _ (evtTime r k) ℓ.call).symm ▸ hx
 
 /-- Only one validator is selected to propose in a slot. -/
-private theorem one_selected (hc : Clean r) (s : Nat) {k k' : Fin (Fintype.card V)} (h : k ∈ r.2.sel (.proposer s)) (h' : k' ∈ r.2.sel (.proposer s)) : k = k' := by
+private theorem one_selected (hc : Faithful r) (s : Nat) {k k' : Fin (Fintype.card V)} (h : k ∈ r.2.sel (.proposer s)) (h' : k' ∈ r.2.sel (.proposer s)) : k = k' := by
   have hcard : (r.2.sel (.proposer s)).card ≤ 1 := by
     have h := hc.valid.selValid (.proposer s)
     change (r.2.sel (.proposer s)).card = min 1 (Fintype.card V) at h
@@ -203,7 +204,7 @@ private theorem one_selected (hc : Clean r) (s : Nat) {k k' : Fin (Fintype.card 
   exact Finset.card_le_one.1 hcard _ h _ h'
 
 /-- **Nobody notes a second block of the slot** while its proposer is honest. -/
-private theorem one_block (hc : Clean r) {p : V} {s i : Nat} {B : Beacon (Fintype.card V)} (hB : Proposed ep r i B) (hBp : B.proposer = r.2.ownKey p) (hBs : B.slot = s + 1) (hsel : r.2.ownKey p ∈ r.2.sel (.proposer (s + 1)))
+private theorem one_block (hc : Faithful r) {p : V} {s i : Nat} {B : Beacon (Fintype.card V)} (hB : Proposed ep r i B) (hBp : B.proposer = r.2.ownKey p) (hBs : B.slot = s + 1) (hsel : r.2.ownKey p ∈ r.2.sel (.proposer (s + 1)))
     {v : V} {j : Nat} (hj : j ≤ r.2.events.length) (hpj : ∀ l < j, r.2.point.HonestAt p (evtTime r l)) {a : Nat} (h : (s + 1, a) ∈ ((Reads.atCut r v j).node.ac : State (Fintype.card V)).proposalReceipts) : a = B.root := by
   have hv := hc.exec
   have hx : r.2.ExecutionValid := hv
@@ -263,8 +264,11 @@ private theorem noted_at (hv : (epbsSystem ep V).Valid r) (v : V) (T : Nat) : �
     exact ((lt_cut hv he).1 hk).elim le_of_lt fun h => h.1.le
 
 /-- **A leader of today's conditions is the sole honest proposer** (`LeaderRead`). -/
-theorem leaderRead : LeaderRead r := by
-  intro _ c W η hc hcu w s p hlead hready hh hhon hpassed
+theorem leader_read [Ordered r] (c W η : Time) (hc : Faithful r) (hcu : catchUp r ≤ c) :
+    let w := epbsToday r c W η
+    ∀ s p, p ∈ w.leader (s + 1) → r.2.point.Ready c p (w.time (s + 1) 0) → w.time (s + 1) 1 ≤ r.2.horizon → r.2.point.HonestAt p (w.time (s + 1) 1) →
+      Passed (heardRun r c W η) (mail r) s → ∃ Q, (outcome r c W η).onlyLeader s p Q := by
+  intro w s p hlead hready hh hhon hpassed
   have hv := hc.exec
   have hx : r.2.ExecutionValid := hv
   have hsel : r.2.ownKey p ∈ r.2.sel (.proposer (s + 1)) := hlead
@@ -275,7 +279,7 @@ theorem leaderRead : LeaderRead r := by
   have hhon : r.2.point.HonestAt p (time r (4 * s + 5)) := e5 ▸ (show r.2.point.HonestAt p (time r (4 * (s + 1) + 1)) from hhon)
   have h45 : time r (4 * (s + 1)) ≤ time r (4 * s + 5) := time_mono (by omega)
   have honest : ∀ {t : Time}, t ≤ time r (4 * s + 5) → r.2.point.HonestAt p t := fun h hf => hhon (r.2.point.faultyAt_mono h hf)
-  obtain ⟨i, B, hB, hBp, hBs, -⟩ := ready_proposer_proposes hv (Nat.succ_pos s) hsel (by
+  obtain ⟨i, B, hB, hBp, hBs⟩ := ready_proposer_proposes hv (Nat.succ_pos s) hsel (by
     rw [hkp, et]
     refine ⟨mul_nonneg (Int.natCast_nonneg _) r.1.ΔAC_pos.le, h45.trans hhor, hready.1, fun u a b => hready.2 u ((max_le_max le_rfl ?_).trans a) b⟩
     exact sub_le_sub_right (sub_le_sub_left (show (epbsSystem ep V).cDur (epbsContract ep) r ≤ c from hcu) _) _)
@@ -319,6 +323,8 @@ theorem leaderRead : LeaderRead r := by
   · change (EpbsRun.at r v (4 * s + 5)).lone ((4 * s + 5) / 4)
     rw [show (4 * s + 5) / 4 = s + 1 by omega]
     exact fun a b h h' => (noted v a h).trans (noted v b h').symm
+
+theorem leaderRead : LeaderRead r := fun c W η hc => leader_read c W η hc.toFaithful
 
 end Consensus.Layers.Slots.EpbsRun
 end

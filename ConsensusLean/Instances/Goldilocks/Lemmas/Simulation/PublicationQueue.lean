@@ -19,47 +19,6 @@ variable {binding : VoteBinding}
 
 variable {sp : AC.ACParams}
 
-/-- A canonical, nonfuture block in a recursive receipt produces an actual block-call
-record even when the store refuses it. -/
-private theorem deliverRecs_block_call (proposer : Nat → Fin sp.n)
-    (dg : Digest (List (FG.Att sp.n)) (AC.Payload sp.n))
-    (hs : List (Header Info × Nat)) (self : Fin sp.n) (t : Time) (i : Nat)
-    (B : Blk sp) (hslot : B.slot ≤ sp.toParams.slotOf t) :
-    ∀ (os : List (Wire sp.n binding)) (st : NodeState (goldilocksNode sp)) (sub : Nat),
-    (∃ o ∈ os, canonEvent sp hs o = some (.block B)) →
-    ∃ r ∈ deliverRecs proposer dg hs self t i os st sub,
-      ∃ accepted, r.label = .fg (.block B accepted) := by
-  intro os
-  induction os with
-  | nil => intro st sub h; simp at h
-  | cons o os ih =>
-    intro st sub ⟨x, hx, he⟩
-    rcases List.mem_cons.mp hx with rfl | hx
-    · rw [deliverRecs_cons_some _ _ _ _ _ _ _ _ _ _ _ he]
-      have hcuts : ∃ accepted cs,
-          (exec proposer dg self st t (.block B)).2 = .fg (.block B accepted) :: cs := by
-        rcases Node.onBlock_cuts self st t B with
-          ⟨hf, _⟩ | ⟨_, ⟨_, he⟩ | ⟨_, ℓ, _, _, he⟩⟩
-        · exact False.elim (not_lt.mpr hslot hf)
-        · exact ⟨false, [], congrArg Prod.snd he⟩
-        · exact ⟨true, [.ac ℓ], he⟩
-      obtain ⟨accepted, cs, hcuts⟩ := hcuts
-      have hlen : 0 < (groupRecs proposer dg self st t (Nat.pair i sub) (.block B)).length := by
-        rw [length_groupRecs, hcuts]
-        exact Nat.zero_lt_succ _
-      refine ⟨_, List.mem_append_left _ (List.getElem_mem hlen), accepted, ?_⟩
-      rw [(getElem_groupRecs proposer dg self st t (Nat.pair i sub) (.block B) 0 hlen).2.2.2.2]
-      simp only [List.getElem_of_eq hcuts, List.getElem_cons_zero]
-    · cases ho : canonEvent sp hs o with
-      | none =>
-        rw [deliverRecs_cons_none _ _ _ _ _ _ _ _ _ _ ho]
-        exact ih st (sub + 1) ⟨x, hx, he⟩
-      | some e =>
-        rw [deliverRecs_cons_some _ _ _ _ _ _ _ _ _ _ _ ho]
-        obtain ⟨r, hr, accepted, ha⟩ := ih (exec proposer dg self st t e).1
-          (sub + 1) ⟨x, hx, he⟩
-        exact ⟨r, List.mem_append_right _ hr, accepted, ha⟩
-
 private def QueueStamped (t : Time) (st : State sp binding) : Prop :=
   st.now = t ∧ ∀ q ∈ st.forwards, q.1 = t
 
@@ -183,30 +142,6 @@ theorem proposal_duty_forward_origin (v : V)
     simp only [show (Model.protoOf (compiled (goldilocks S)) E).role (.propose s hs) =
       .proposer s from rfl, hmem, ↓reduceIte] at hq
     exact Or.inl hq
-
-omit [DecidableEq V] in
-/-- A decoded envelope's child is decoded identically inside any enclosing receipt.
-Both roots are obtained from the engine hash of the child's header. -/
-private theorem decoded_forward_child_in_receipt
-    {o receipt : Wire (Fintype.card V) S.vote} {x : Fin (Fintype.card V)} {t : Time}
-    {p : Option (Wire (Fintype.card V) S.vote)} {B : Blk (S.params (Model.pubOf E) hn)}
-    (hc : Model.Obj.Contains receipt o)
-    (hd : decodeForward (S.params (Model.pubOf E) hn) (Model.digests rho.hash o) o =
-      some (x, t, p, B)) :
-    blockObj (S.params (Model.pubOf E) hn) B ∈ receipt.parts ∧
-      decodeBlock (S.params (Model.pubOf E) hn) (binding := S.vote) (Model.digests rho.hash receipt)
-        (blockObj (S.params (Model.pubOf E) hn) B) = some B := by
-  have hchild : Model.Obj.Contains o (blockObj (S.params (Model.pubOf E) hn) B) := by
-    rw [forwardObj_of_decodeForward _ _ _ _ _ _ hd]
-    apply Model.Obj.Contains.step (c := blockObj _ B)
-    · exact List.mem_append_right _ (List.mem_singleton_self _)
-    · exact Model.Obj.Contains.refl _
-  have hreceipt := hc.trans hchild
-  refine ⟨hreceipt, decodeBlock_transport (decodeForward_child hd).1 ?_⟩
-  exact (rootOf_digests_of_mem S rho receipt _
-    (List.mem_filterMap.mpr ⟨blockObj _ B, hreceipt, rfl⟩)).trans
-    (rootOf_digests_of_mem S rho o _
-      (List.mem_filterMap.mpr ⟨blockObj _ B, hchild, rfl⟩)).symm
 
 omit [DecidableEq V] in
 /-- A decodable forwarding candidate of a poll comes from its pre-duty forwarding
@@ -419,66 +354,6 @@ theorem delivery_released_forward_acceptance (hv : rho.StructuralValid)
     rw [stateAt_eq]
     exact poll_release_forward_queue S rho hn v _ u.toNat ho hd
   · exact (gossip_not_forward S rho hn _ u (Model.releaseAll_subset _ _ _ _ o ho) hd).elim
-
-/-- Receipt witnesses require only a block call, including a refused call. -/
-private theorem blockCallAt_of_allCuts {k : Nat}
-    {r : CutRec (S.params (Model.pubOf E) hn)}
-    {B : Blk (S.params (Model.pubOf E) hn)} {accepted : Bool}
-    (hr : (allCuts S rho hn)[k]? = some r)
-    (hb : r.label = .fg (.block B accepted)) :
-    (simTrace S rho hn).BlockCallAt r.node k B ∧
-      (simTrace S rho hn).time k = r.time := by
-  constructor
-  · exact ⟨accepted, by simp [simTrace_node, hr], by simp [simTrace_label, hr, hb]⟩
-  · simp [simTrace_time, hr]
-
-/-- Once its authenticated stamp is no later than receipt, a received forwarding envelope's child
-has a real processing call in that receipt, whether accepted or refused. -/
-theorem received_forward_blockCall {i : Nat} {v : V}
-    {receipt o : Wire (Fintype.card V) S.vote} {x : Fin (Fintype.card V)} {t u : Time}
-    {p : Option (Wire (Fintype.card V) S.vote)} {B : Blk (S.params (Model.pubOf E) hn)}
-    (he : rho.events[i]? = some (.deliver v receipt u))
-    (hro : receipt = o)
-    (hd : decodeForward (S.params (Model.pubOf E) hn) (Model.digests rho.hash o) o =
-      some (x, t, p, B)) (htu : t ≤ u) :
-    ∃ k < cutMap S rho hn (i + 1),
-      (simTrace S rho hn).BlockCallAt (rho.ownKey v) k B ∧
-      (simTrace S rho hn).time k = u := by
-  subst hro
-  obtain ⟨-, hdecode⟩ := decoded_forward_child_in_receipt S rho hn (.refl _) hd
-  have hdel : blockObj _ B ∈ delivered
-      (Model.digests rho.hash receipt) (stateAt S rho hn v i) receipt := by
-    have ho := forwardObj_of_decodeForward _ _ _ _ _ _ hd
-    apply carried_subset_delivered_self _ (not_refuses_of_data _ ho)
-    rw [ho]
-    exact List.mem_append_right _ (List.mem_singleton_self _)
-  have hs : (S.params (Model.pubOf E) hn).toParams.slotTime B.slot ≤ u :=
-    (decodeForward_child hd).2.trans htu
-  have hslot : B.slot ≤ (S.params (Model.pubOf E) hn).toParams.slotOf u := by
-    apply Nat.le_findGreatest _ hs
-    have hcast := (le_slotTime (S.params (Model.pubOf E) hn).toParams B.slot).trans hs
-    exact (Int.le_toNat (le_trans (Int.natCast_nonneg _) hcast)).2 hcast
-  obtain ⟨r, hr, accepted, hb⟩ := deliverRecs_block_call
-    (runProposer S rho hn)
-    (digestOf S rho) (Model.digests rho.hash receipt) (rho.ownKey v) u i B hslot
-    (delivered (Model.digests rho.hash receipt)
-      (stateAt S rho hn v i) receipt)
-    (stateAt S rho hn v i).node 0
-    ⟨blockObj _ B, hdel, (canonEvent_eq _ _).trans (by rw [hdecode])⟩
-  obtain ⟨hn', ht', _⟩ := mem_deliverRecs (sp := S.params (Model.pubOf E) hn)
-    (runProposer S rho hn) (digestOf S rho)
-    (rho.ownKey v) (Model.digests rho.hash receipt) u i hr
-  have hr' : r ∈ eventCuts S rho hn i := by
-    rw [eventCuts_deliver S rho hn i v receipt u he]
-    exact hr
-  obtain ⟨j, hj, heq⟩ := List.getElem_of_mem hr'
-  have hk : (allCuts S rho hn)[cutMap S rho hn i + j]? = some r := by
-    rw [allCuts_getElem?_add S rho hn i j (List.getElem?_eq_some_iff.mp he).1 hj,
-      List.getElem?_eq_getElem hj, heq]
-  obtain ⟨hcall, htime⟩ := blockCallAt_of_allCuts S rho hn hk hb
-  refine ⟨cutMap S rho hn i + j, ?_, hn' ▸ hcall, htime.trans ht'⟩
-  rw [cutMap_succ]
-  omega
 
 /-- A signed forwarding object released locally is signed by that node. Carried
 forwarding objects are deliberately not claimed to have the local signer. -/

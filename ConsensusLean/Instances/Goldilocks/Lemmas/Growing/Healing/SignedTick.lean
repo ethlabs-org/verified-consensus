@@ -1,5 +1,8 @@
 module
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Retention.Defs
+public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Run.Growing.QuorumFacts
+public import ConsensusLean.Spec.Problem.Regimes
+public import ConsensusLean.ProtocolBlocks.Spec.Blocks
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Outcome.Foundation
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Lift
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Projection.SignTick
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.GoldilocksAC
@@ -82,24 +85,6 @@ theorem joined_of_restart_le_at
     change tr.time r ≤ sp.ts ((sp.slot (tr.time i) : Int) - 1)
     rw [htime]
     exact hrestart.trans hts
-
-/-- A signing tick at the update deadline has adjacent update and report cuts. Only this
-tick's signing evidence is required; other ticks need not sign. -/
-theorem update_toFG_of_signTick_at
-    (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
-    {y : Fin sp.n} {u j : Nat} (hy : y ∈ H (sp.ts u + 6 * sp.Δ))
-    (hsign : tr.SignTickAt proposer dg y j (sp.ts u + 6 * sp.Δ))
-    (hjoin : ∀ i, tr.time i = sp.ts u + 6 * sp.Δ →
-      AC.joined sp (tr.projAC.state y i) (tr.time i)) :
-    ∃ ell ell', AC.UpdateAt tr.projAC y j u ell ∧
-      tr.projAC.CallAt y (j + 1) ell' ∧ ell'.call = .toFG ∧
-      tr.time (j + 1) = sp.ts u + 6 * sp.Δ ∧ ell'.frame = ell.frame ∧
-      AC.joined sp (tr.projAC.state y (j + 1)) (tr.time (j + 1)) := by
-  obtain ⟨x, hg⟩ := hsign
-  obtain ⟨ell, ell', hc, hcall, htj, hc1, hcall', htj1, hfr⟩ :=
-    Healing.toFG_second_cut_of_signing_tick hg (Healing.not_proposes_update_time y u)
-      fun i c hci hti => hrun.cutLaw y i c hci (by rw [hti]; exact hy)
-  exact ⟨ell, ell', ⟨hc, hcall, htj, hjoin j htj⟩, hc1, hcall', htj1, hfr, hjoin (j + 1) htj1⟩
 
 end Consensus.Goldilocks.Healing.Growing
 

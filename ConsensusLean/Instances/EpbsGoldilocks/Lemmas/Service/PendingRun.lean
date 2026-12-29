@@ -746,11 +746,6 @@ theorem atCut_time_of_sends {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).
     {x : V} {j : Nat} {t : Time} (hs : r.2.SendsAt x j t) :
     (Reads.atCut r x (j + 1)).time = t := (clock_of_sends hv hs).1
 
-/-- After a node's tick or delivery, its queued items are of a slot no later than its clock. -/
-theorem slotBound_of_sends {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid r)
-    {x : V} {j : Nat} {t : Time} (hs : r.2.SendsAt x j t) :
-    SlotBound (Reads.atCut r x (j + 1)) := (clock_of_sends hv hs).2
-
 end Run
 
 end Consensus.EpbsGoldilocks.Family

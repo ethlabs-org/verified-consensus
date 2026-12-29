@@ -97,9 +97,9 @@ def OutputRecovers (V B : Type) [PartialOrder B] [OrderBot B] (k c : Nat) : Prop
       let o := q.outcome P r
       let d := q.display r P head
       Runs k c committee rank r f justified K honest q → (∀ s, (committee s).Nonempty) →
-        (∀ s ≥ g, 2 * (r.others s).ncard < (committee s).ncard) →
+        Today.FewOthers committee r g →
         Heads k c committee rank r P Φ q head → 3 * {v | f.Offends v}.ncard < Nat.card V →
-          Today.Renewed f P r g H a (o := o) →
+          Renewed f P q r g H a o →
             d.Recovered (q.either o) a ∧ q.AtOnce d o 1 (a + 1)
 
 /-- **There is a head at every time**, as `Today.OutputThere`. -/

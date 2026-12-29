@@ -40,12 +40,7 @@ CALL = re.compile(r"(?<![\w.'«])n?linarith(?![\w'!?»])"
 TOKEN = re.compile(r"\S+")
 # Module -> why it stays without the front end. Instruction counts (`perf stat -e instructions:u`,
 # the module elaborated alone) with and without the import.
-EXEMPT = {
-    "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Lift":
-        "no demonstrated gain (0.2% more instructions, within the 0.3% spread of the measurement)",
-    "ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Read":
-        "no demonstrated gain (instructions unchanged)",
-}
+EXEMPT = {}
 
 # The import commands, token by token: state -> {keyword: next state}; any other token in state
 # "import"/"all" is the module name (the command ends), in any other state it ends the header.

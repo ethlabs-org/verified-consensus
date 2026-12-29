@@ -114,7 +114,7 @@ theorem confirms_in {v : V} {s : Nat} {C : B} (h : r.outcome.confirms v s C) : C
   · refine hs.below _ ?_ C h1
     rcases hs.root with h2 | ⟨b, hb, e, h2⟩
     · rw [h2]; exact hs.genesis
-    · exact hs.below b hb _ (D.valid.rules.finalize b e _ h2).2.2.1
+    · exact hs.below b hb _ (D.final_le h2)
 theorem written_in {v : V} {s : Nat} {w : Write V B} (hw : w ∈ (writes r).all v s) : w.block ∈ (r.state v (4 * s + 6)).known.chains := by
   obtain ⟨t₀, i₀, h1, h2, h3⟩ := all_from hw
   exact (later_moment (r := r) (v := v) (Or.inl (by omega) : t₀ < 4 * s + 6 ∨ 4 * s + 6 = t₀ ∧ i₀ + 1 ≤ 0)).1 (D.confirmer_has h3)
@@ -295,7 +295,7 @@ theorem rec_paper (v : V) : ∀ s, record r v (4 * s + 2) = r.paper.record (Pq r
         | some R => if (∃ X ∈ (Pq r).vetoes r.paper v s, ¬ OneChain R X) ∨ R ≤ E ∧ InTree (r.paper.has v (4 * s + 6)) ((Pq r).root v (4 * s + 6)) E then E else R := rfl
     have hat : r.at v (4 * s + 6) = r.state v (4 * s + 6) := at_id (by omega)
     have veto : ∀ {R}, r.paper.result v s = some R → (r.outcome.confirms v s R ↔ ¬ ∃ X ∈ (Pq r).vetoes r.paper v s, ¬ OneChain R X) := fun {R} hR => by
-      rw [confirms_iff D.follows D.two.1 D.two.2 D.valid.rules.tree]
+      rw [confirms_iff D.follows D.two.1 D.two.2 D.tree]
       push Not
       exact ⟨fun h => h.2, fun h => ⟨⟨R, Or.inl hR, le_rfl⟩, h⟩⟩
     rw [eP]
@@ -343,7 +343,7 @@ theorem rec_paper (v : V) : ∀ s, record r v (4 * s + 2) = r.paper.record (Pq r
 
 /-- **What a node confirms at a count is part of its root or of its record then.** -/
 theorem count_rec {v m C} (hC : r.outcome.confirms v m C) : C ≤ (r.state v (4 * m + 6)).known.root ∨ C ≤ record r v (4 * m + 6) := by
-  have h1 := Optimistic.count_rec D.rounds.given D.rounds.notes ((confirms_iff D.follows D.two.1 D.two.2 D.valid.rules.tree).1 hC)
+  have h1 := Optimistic.count_rec D.rounds.given D.rounds.notes ((confirms_iff D.follows D.two.1 D.two.2 D.tree).1 hC)
   rcases h1 with h1 | h1
   · left
     change C ≤ (r.at v (4 * m + 6)).known.root at h1

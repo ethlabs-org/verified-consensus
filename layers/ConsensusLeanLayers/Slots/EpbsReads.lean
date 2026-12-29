@@ -1,4 +1,5 @@
 module
+public import ConsensusLeanLayers.Slots.EpbsFed
 public import ConsensusLeanLayers.Slots.EpbsLedger
 import ConsensusLeanLayers.Slots.EpbsAsks
 import ConsensusLeanLayers.Slots.EpbsCatchUp
@@ -23,9 +24,14 @@ first give the second, for the sleepy and the healthy situation alike:
 
 * A ready user reads what its node showed after the last event of this node. That is at most one
   step ago, and `display` asks the node then (`asked`).
-* So if the output is safe from some slot on, the ledger is (`readySafe`).
-* In every `X` slots a sole honest proposer brings all transactions that users gave before
-  (`brings`). So if the output is live, transactions get in within `4 X + 9` delays (`txLive`). -/
+* So if the output is safe from some slot on, users agree on its tip (`readsAgree`), and with
+  `ReadsAgree.readySafe` the ledger is safe.
+* One of the `X` slots that start more than a delay after a time has a sole honest proposer
+  (`brings`).
+* One of the `N` slots that start more than 3 delays after a time is good. There the payload is out,
+  and it or the chain before it has all transactions that users gave until then (`filled`). All vote
+  for it in the next slot, and users see it 10 delays after the start of the good one. So
+  transactions get in within `4 N + 12` delays (`txLive`). -/
 
 set_option linter.style.longLine false
 
@@ -99,7 +105,7 @@ private theorem own_mono (v : V) : Monotone (own r v) := monotone_nat_of_le_succ
 
 omit [Nonempty V] in
 /-- **Since then** the node has not changed, and its clock shows the time of this event. -/
-private theorem own_spec (hc : Clean r) (v : V) {i : Nat} (hi : i ≤ r.2.events.length) : Reads.atCut r v (own r v i) = Reads.atCut r v i ∧ (Reads.atCut r v i).time = r.2.cutTime (own r v i) ∧
+private theorem own_spec (hc : Faithful r) (v : V) {i : Nat} (hi : i ≤ r.2.events.length) : Reads.atCut r v (own r v i) = Reads.atCut r v i ∧ (Reads.atCut r v i).time = r.2.cutTime (own r v i) ∧
     ∀ k < i, ∀ ev, r.2.events[k]? = some ev → ev.node = v → evtTime r k ≤ r.2.cutTime (own r v i) := by
   have hv := hc.exec
   induction i with
@@ -123,12 +129,12 @@ private theorem own_spec (hc : Clean r) (v : V) {i : Nat} (hi : i ≤ r.2.events
       · exact h3 k hk ev he hn
 
 /-- What a node shows depends on its state only. -/
-private theorem shown_own (hc : Clean r) (v : V) {i : Nat} (hi : i ≤ r.2.events.length) : shown r v (own r v i) = shown r v i := by
+private theorem shown_own (hc : Faithful r) (v : V) {i : Nat} (hi : i ≤ r.2.events.length) : shown r v (own r v i) = shown r v i := by
   unfold shown
   rw [(own_spec hc v hi).1]
 
 /-- **A ready node is asked** after its last event, and this is at most one step ago. -/
-private theorem asked (hc : Clean r) {v : V} {i : Nat} (hi : i ≤ r.2.events.length) (hv : r.2.point.Ready (catchUp r) v (r.2.cutTime i)) : (display r).reads v (own r v i) ∧ step r i ≤ step r (own r v i) + 1 := by
+private theorem asked (hc : Faithful r) {v : V} {i : Nat} (hi : i ≤ r.2.events.length) (hv : r.2.point.Ready (catchUp r) v (r.2.cutTime i)) : (display r).reads v (own r v i) ∧ step r i ≤ step r (own r v i) + 1 := by
   have hx : r.2.ExecutionValid := hc.exec
   have hΔ := r.1.ΔAC_pos
   have hj := (own_le (r := r) v i).trans hi
@@ -165,7 +171,7 @@ private theorem asked (hc : Clean r) {v : V} {i : Nat} (hi : i ≤ r.2.events.le
   linarith
 
 /-- The votes of the slot that gives the head have arrived. -/
-theorem slot_reached (hc : Clean r) {v : V} {i : Nat} (h : (display r).reads v i) (h0 : 0 < (display r).slot i) : time r (4 * (display r).slot i + 2) ≤ r.2.horizon := by
+theorem slot_reached (hc : Faithful r) {v : V} {i : Nat} (h : (display r).reads v i) (h0 : 0 < (display r).slot i) : time r (4 * (display r).slot i + 2) ≤ r.2.horizon := by
   have hi : i ≤ r.2.events.length := h.1
   have hs := (step_time hc.exec hi).1
   refine (time_mono ?_).trans (hs.trans (cutTime_horizon hc.exec hi))
@@ -178,16 +184,16 @@ variable [Ordered r]
 
 /-! ## Safety -/
 
-/-- **Ready users read a safe ledger** from time `t₀` on, if the output is safe from slot `first` on. -/
-theorem readySafe (hc : Clean r) {o : Outcome V (Spot r)} {life g first : Nat} (H : (display r).Safe o life g first)
+/-- **Ready users agree on what they read** from time `t₀` on, if the output is safe from slot `first` on. -/
+theorem readsAgree (hc : Faithful r) {o : Outcome V (Spot r)} {life g first : Nat} (H : (display r).Safe o life g first)
     (settled : ∀ v i, (display r).reads v i → first ≤ (display r).slot i → o.Settled life g ((display r).slot i)) {t₀ : Time} (h0 : first = 0 ∨ time r (4 * first + 3) ≤ t₀) :
-    (reads r.2).ReadySafe (catchUp r) Output.confirmed t₀ := by
+    ReadsAgree r t₀ := by
   have hv := hc.exec
   have key : ∀ v i, i ≤ r.2.events.length → t₀ ≤ r.2.cutTime i → r.2.point.Ready (catchUp r) v (r.2.cutTime i) →
       (display r).reads v (own r v i) ∧ first ≤ (display r).slot (own r v i) ∧ IsGreatest {C | (display r).Shows v (own r v i) C} (shown r v i) ∧ HonestCut r v i := by
     intro v i hi ht hr
     obtain ⟨a, b⟩ := asked hc hi hr
-    refine ⟨a, ?_, shown_own hc v hi ▸ shownRead hc v _ a.1 a.2.2.1, hi, hr.1⟩
+    refine ⟨a, ?_, shown_own hc v hi ▸ shown_read hc a.1 a.2.2.1, hi, hr.1⟩
     rcases h0 with rfl | h0
     · exact Nat.zero_le _
     have := lt_of_time ((h0.trans ht).trans_lt (step_time hv hi).2)
@@ -196,24 +202,47 @@ theorem readySafe (hc : Clean r) {o : Outcome V (Spot r)} {life g first : Nat} (
     omega
   constructor
   · intro u v i j hi hj hu hv'
-    obtain ⟨a1, a2, a3, a4⟩ := key u i hi.1 hi.2 hu
-    obtain ⟨b1, b2, b3, b4⟩ := key v j hj.1 hj.2 hv'
-    exact ((H u _ _ a2 a1 (settled u _ a1 a2) a3.1).1 v _ _ b2 b1 (settled v _ b1 b2) b3.1).imp (read_mono hc a4 b4) (read_mono hc b4 a4)
-  · intro v i j hi hij hj hu hv'
-    obtain ⟨a1, a2, a3, a4⟩ := key v i hi.1 hi.2 hu
-    obtain ⟨b1, b2, b3, b4⟩ := key v j hj.1 hj.2 hv'
-    exact read_mono hc a4 b4 (b3.2 ((H v _ _ a2 a1 (settled v _ a1 a2) a3.1).2.1 _ (own_mono v hij) b1 (settled v _ b1 b2)))
+    obtain ⟨a1, a2, a3, a4⟩ := key u i hu.1 hi hu.2
+    obtain ⟨b1, b2, b3, b4⟩ := key v j hv'.1 hj hv'.2
+    exact ((H u _ _ a2 a1 (settled u _ a1 a2) a3.1).1 v _ _ b2 b1 (settled v _ b1 b2) b3.1).imp (extends_mono hc b4) (extends_mono hc a4)
+  · intro v i j hij hi hu hv'
+    obtain ⟨a1, a2, a3, a4⟩ := key v i hu.1 hi hu.2
+    obtain ⟨b1, b2, b3, b4⟩ := key v j hv'.1 (hi.trans (cutTime_up hv hij hv'.1)) hv'.2
+    exact extends_mono hc b4 (b3.2 ((H v _ _ a2 a1 (settled v _ a1 a2) a3.1).2.1 _ (own_mono v hij) b1 (settled v _ b1 b2)))
 
 /-! ## Transactions -/
 
-/-- **Every `X` slots a sole leader brings all transactions** that users gave before, in slot `a` and later, until time `z`. -/
+/-- **Every `X` slots a sole leader comes.** Take any time `t` from the start of slot `a` on. One of the `X` slots that start after `t + ΔAC` has a sole leader. This is so as long as leaders come, until time `z`. -/
 @[expose] def Brings (r : (epbsSystem ep V).Run) [Ordered r] (c W η : Time) (X a : Nat) (z : Time) : Prop :=
-  ∀ s ≥ a, time r (4 * (s + X) + 1) ≤ z → ∃ n p Q, s ≤ n ∧ n < s + X ∧ (outcome r c W η).onlyLeader n p Q ∧ slot Q.block.block = n + 1 ∧
-    ∀ x, r.2.point.SubmittedToSome x (time r (4 * s)) → ∃ k B, Proposed ep r k B ∧ 0 < B.slot ∧ Q.block = ⟨⟨B.root⟩, .open⟩ ∧ x ∈ decodeTxs B.input
+  ∀ t, time r (4 * a) ≤ t → t + r.1.ΔAC + (X : Time) * (4 * r.1.ΔAC) + r.1.ΔAC ≤ z → ∃ n p Q, a ≤ n ∧ t + r.1.ΔAC < time r (4 * (n + 1)) ∧ time r (4 * (n + 1)) ≤ t + r.1.ΔAC + (X : Time) * (4 * r.1.ΔAC) ∧
+    (outcome r c W η).onlyLeader n p Q ∧ slot Q.block.block = n + 1
+
+/-- So a sole leader comes in one of the `X` slots after a slot `s`. -/
+theorem Brings.next {c W η z : Time} {X a : Nat} (B : Brings r c W η X a z) {s : Nat} (hs : a ≤ s) (hz : time r (4 * (s + X) + 2) ≤ z) :
+    ∃ n p Q, s ≤ n ∧ n < s + X ∧ (outcome r c W η).onlyLeader n p Q ∧ slot Q.block.block = n + 1 := by
+  have e : time r (4 * s) + r.1.ΔAC + (X : Time) * (4 * r.1.ΔAC) = time r (4 * (s + X) + 1) := by unfold time; push_cast; ring
+  have e' : time r (4 * (s + X) + 1) + r.1.ΔAC = time r (4 * (s + X) + 2) := by unfold time; push_cast; ring
+  obtain ⟨n, p, Q, -, h1, h2, h3, h4⟩ := B (time r (4 * s)) (time_mono (by omega)) (by rwa [e, e'])
+  rw [e] at h2
+  have h1 := lt_of_time ((Int.lt_add_of_pos_right _ r.1.ΔAC_pos).trans h1)
+  have h2 := lt_of_time (h2.trans_lt (time_lt (Nat.lt_succ_self _)))
+  exact ⟨n, p, Q, by omega, by omega, h3, h4⟩
+
+omit [Nonempty V] [Ordered r] in
+/-- A block is proposed when its slot starts. -/
+theorem proposed_tick {i : Nat} {B : Beacon (Fintype.card V)} (h : Proposed ep r i B) : evtTime r i = time r (4 * B.slot) :=
+  (evtTime_of_getElem h.1).trans (by
+    change 4 * r.1.ΔAC * (B.slot : Time) = ((4 * B.slot : Nat) : Time) * r.1.ΔAC
+    push_cast
+    ring)
 
 /-- **Whoever is selected for slot `n + 1` is honest and ready** when it starts, and honest a delay later. -/
 def LedIn (r : (epbsSystem ep V).Run) (n : Nat) : Prop :=
   HonestReadyIn r.2.point r.2.key (fun s => r.2.sel (.proposer s)) (n + 1) (catchUp r) (time r (4 * (n + 1))) (((1 : Nat) : Time) * r.1.ΔAC)
+
+omit [Nonempty V] [Ordered r] in
+theorem ledIn_iff {n : Nat} : LedIn r n ↔
+    HonestReadyIn r.2.point r.2.key (fun s => r.2.sel (.proposer s)) (n + 1) (catchUp r) (time r (4 * (n + 1))) (((1 : Nat) : Time) * r.1.ΔAC) := by rfl
 
 omit [Nonempty V] [Ordered r] in
 /-- **The leaders of today's progress condition**, in slots: a pattern starts in the next `X` slots after a time. -/
@@ -237,10 +266,10 @@ theorem leaders_come {cap : Capability} {X : (epbsAdvert ep).Idx} {start z t : T
   rw [et, show n + 1 + j = n + j + 1 from Nat.add_right_comm n 1 j] at h3
   exact h3
 
-/-- **Such a leader is the only one** in a synchronous run in which the votes of the payload committees go round, and its block has all transactions that users gave to an honest node more than a delay before. -/
-theorem leads_at (hc : Clean r) {gst W η : Time} {n : Nat} (hs : r.2.log.PSync r.2.point gst) (hg : gst + r.1.ΔAC < time r (4 * (n + 1))) (hlast : time r (4 * (n + 1) + 1) ≤ r.2.horizon) (h : LedIn r n)
-    (passed : Passed (heardRun r (catchUp r) W η) (mail r) n) : ∃ p Q, (outcome r (catchUp r) W η).onlyLeader n p Q ∧ slot Q.block.block = n + 1 ∧
-      ∃ k B, Proposed ep r k B ∧ B ∈ HonestBlocks r ∧ 0 < B.slot ∧ Q.block = ⟨⟨B.root⟩, .open⟩ ∧ ∀ x t, t + r.1.ΔAC < time r (4 * (n + 1)) → r.2.point.SubmittedToSome x t → x ∈ decodeTxs B.input := by
+/-- **Such a leader is the only one** in a run in which the votes of the payload committees go round. Its proposer is ready when the slot starts. -/
+theorem led_block (hc : Faithful r) {W η : Time} {n : Nat} (hlast : time r (4 * (n + 1) + 1) ≤ r.2.horizon) (h : LedIn r n)
+    (passed : Passed (heardRun r (catchUp r) W η) (mail r) n) : ∃ p Q, (outcome r (catchUp r) W η).onlyLeader n p Q ∧
+      ∃ k B, Proposed ep r k B ∧ B ∈ HonestBlocks r ∧ B.slot = n + 1 ∧ Q.block = ⟨⟨B.root⟩, .open⟩ ∧ r.2.point.Ready (catchUp r) (r.2.key B.proposer) (time r (4 * (n + 1))) := by
   have hΔ := r.1.ΔAC_pos
   obtain ⟨⟨k, hk⟩, hpick⟩ := h
   obtain ⟨hready, hhon⟩ := hpick k hk
@@ -248,78 +277,119 @@ theorem leads_at (hc : Clean r) {gst W η : Time} {n : Nat} (hs : r.2.log.PSync 
     have h : r.2.point.HonestAt (r.2.key k) (min (time r (4 * (n + 1)) + ((1 : Nat) : Time) * r.1.ΔAC) r.2.horizon) := hhon
     rwa [← time_add, min_eq_left hlast] at h
   have hkk : r.2.ownKey (r.2.key k) = k := r.2.key.symm_apply_apply k
-  obtain ⟨Q, hQ⟩ := (leaderRead (r := r)) (catchUp r) W η hc le_rfl n (r.2.key k) (show r.2.ownKey (r.2.key k) ∈ r.2.sel (.proposer (n + 1)) by rw [hkk]; exact hk) hready hlast hhon passed
+  have c12 := catchUp_ge (r := r)
+  obtain ⟨Q, hQ⟩ := leader_read (catchUp r) W η hc (by linarith) n (r.2.key k) (show r.2.ownKey (r.2.key k) ∈ r.2.sel (.proposer (n + 1)) by rw [hkk]; exact hk) hready hlast hhon passed
   have hl : (r.2.key k, Q) ∈ (run r (catchUp r) W η).leaders (n + 1) := (show (run r (catchUp r) W η).leaders (n + 1) = {(r.2.key k, Q)} from hQ.1.1) ▸ rfl
   obtain ⟨i, o, it, he, -, -, hB, hsl, -, hprop, hQe⟩ := leader_block hc _ _ _ hl
   have hb : Q.block = ⟨⟨(it.beacon ep.genesisRoot (r.2.hash it) (r.2.ownKey (r.2.key k))).root⟩, .open⟩ := by rw [hQe, proposal_eq hc hB]
-  refine ⟨_, Q, hQ, by rw [hb]; exact (slot_eq hc ⟨hB, rfl⟩).trans hsl, i, _, hprop, hB, hsl ▸ Nat.succ_pos n, hb, fun x t ht ⟨v, τ, b0, b1, b2⟩ => ?_⟩
-  have hti : evtTime r i = time r (4 * (n + 1)) := (evtTime_of_getElem he).trans (by
-    change 4 * r.1.ΔAC * ((n + 1 : Nat) : Time) = ((4 * (n + 1) : Nat) : Time) * r.1.ΔAC
-    push_cast
-    ring)
-  rw [proposed_input hprop (hsl ▸ Nat.succ_pos n), hti]
   have hkey : r.2.key (it.beacon ep.genesisRoot (r.2.hash it) (r.2.ownKey (r.2.key k))).proposer = r.2.key k := r.2.key.apply_symm_apply _
-  rw [hkey]
-  exact tx_mem_mempool_of_ready ((sysOf_delivers_iff r.2 _ _).2 hs) (first := max t gst) ⟨v, τ, b0, b1.trans (le_max_left _ _), b2⟩ (le_max_right _ _) (by rcases max_cases t gst with ⟨h, -⟩ | ⟨h, -⟩ <;> rw [h] <;> assumption) ⟨time_nonneg _, (time_mono (Nat.le_succ _)).trans hlast, hready⟩
+  exact ⟨_, Q, hQ, i, _, hprop, hB, hsl, hb, by rw [hkey]; exact hready⟩
 
-/-- **The leaders of today's progress condition do this** in a synchronous run in which the votes of the payload committees go round. -/
-theorem brings (hc : Clean r) {cap : Capability} (hcap : cap ≠ .final) {X : ℕ+} {gst start z W η : Time} {a : Nat} (hs : r.2.log.PSync r.2.point gst) (hg : gst ≤ time r (4 * a))
+/-- **The leaders of today's progress condition do this** in a run in which the votes of the payload committees go round. -/
+theorem brings (hc : Faithful r) {cap : Capability} (hcap : cap ≠ .final) {X : ℕ+} {start z W η : Time} {a : Nat}
     (hled : LedOn (epbsLeaders ep) (epbsAdvert ep) r.2 cap X start z) (hst : start ≤ time r (4 * a)) (hz : z ≤ r.2.horizon)
     (passed : ∀ s ≥ a, time r (4 * s + 2) ≤ r.2.horizon → Passed (heardRun r (catchUp r) W η) (mail r) s) : Brings r (catchUp r) W η X a z := by
-  intro s has hh
-  have h4 : time r (4 * a) ≤ time r (4 * s) := time_mono (by omega)
-  have el : time r (4 * s) + (((X : Nat) : Time)) * (4 * r.1.ΔAC) = time r (4 * (s + X)) := by unfold time; push_cast; ring
+  intro t hat hh
+  have hΔ := r.1.ΔAC_pos
+  have h0 := time_nonneg (r := r) (4 * a)
   have ep' : (epbsAdvert ep).progress cap X = ⟨Pattern.single, X, 1⟩ := by
     change (⟨if cap = .final then _ else _, X, 1⟩ : Recurrence) = _
     rw [ite_eq_right hcap]
   have hlen : ((epbsAdvert ep).progress cap X).len = X := by rw [ep']; simp [Recurrence.len, Pattern.single, Pattern.span]
-  obtain ⟨n, h1, h2, h3⟩ := leaders_come hled hz (t := time r (4 * s)) (max_le (hst.trans h4) (time_nonneg _)) (by
-    rw [hlen, el]
-    exact (time_mono (Nat.le_succ _)).trans hh)
-  have h2 : time r (4 * (n + 1)) ≤ time r (4 * (s + X)) := h2.trans_eq el
-  have h5 := lt_of_time h1
-  have h6 := lt_of_time (h2.trans_lt (time_lt (Nat.lt_succ_self _)))
-  have h7 : time r (4 * s) + r.1.ΔAC < time r (4 * (n + 1)) := by
-    have h7 : time r (4 * s + 1) < time r (4 * (n + 1)) := time_lt (by omega)
-    rwa [time_add, Nat.cast_one, one_mul] at h7
-  have hlast : time r (4 * (n + 1) + 1) ≤ r.2.horizon := (time_mono (by omega)).trans (hh.trans hz)
-  obtain ⟨p, Q, a1, a2, k, B, a3, -, a4, a5, a6⟩ := leads_at (W := W) (η := η) hc hs (by linarith) hlast (h3 0 (by rw [ep']; exact List.mem_singleton_self 0)) (passed n (by omega) ((time_mono (by omega)).trans hlast))
-  exact ⟨n, p, Q, by omega, by omega, a1, a2, fun x hx => ⟨k, B, a3, a4, a5, a6 x _ h7 hx⟩⟩
+  obtain ⟨n, h1, h2, h3⟩ := leaders_come hled hz (t := t + r.1.ΔAC) (max_le (by linarith) (by linarith)) (by
+    rw [hlen]
+    linarith)
+  have h2 : time r (4 * (n + 1)) ≤ t + r.1.ΔAC + ((X : Nat) : Time) * (4 * r.1.ΔAC) := h2
+  have h5 := lt_of_time (by linarith : time r (4 * a) < time r (4 * (n + 1)))
+  have hlast : time r (4 * (n + 1) + 1) ≤ r.2.horizon := by
+    rw [time_add, Nat.cast_one, one_mul]
+    linarith
+  obtain ⟨p, Q, a1, k, B, -, a2, a3, a4, -⟩ := led_block (W := W) (η := η) hc hlast (h3 0 (by rw [ep']; exact List.mem_singleton_self 0)) (passed n (by omega) ((time_mono (by omega)).trans hlast))
+  exact ⟨n, p, Q, by omega, h1, h2, a1, by rw [a4]; exact (slot_eq hc ⟨a2, rfl⟩).trans a3⟩
 
-/-- **Transactions reach every ready user** within `4 X + 9` delays from time `t₀` on, after the delay in which a transaction spreads, if the output is live and leaders come. -/
-theorem txLive (hc : Clean r) {W η : Time} {life g X a : Nat} (H : (display r).Live ((quick r).either (outcome r (catchUp r) W η)) life g) (B : Brings r (catchUp r) W η X a r.2.horizon)
-    (settled : ∀ s ≥ a, time r (4 * s + 2) ≤ r.2.horizon → ((quick r).either (outcome r (catchUp r) W η)).Settled life g s) {t₀ : Time} (ha : time r (4 * a) ≤ t₀) :
-    (reads r.2).TxLive (catchUp r) Output.confirmed t₀ (delays r.2 (4 * X + 9)) := by
+/-! ## Good slots -/
+
+/-- **What a good slot gives**: a sole leader with the block of a good builder, whose payload is out. -/
+structure Filled (r : (epbsSystem ep V).Run) [Ordered r] (c W η : Time) (n : Nat) (B : Beacon (Fintype.card V)) : Prop where
+  led : ∃ p Q, (outcome r c W η).onlyLeader n p Q ∧ Q.block = ⟨⟨B.root⟩, .open⟩
+  honest : B ∈ HonestBlocks r
+  slot : B.slot = n + 1
+  good : GoodBuilder r.2 B
+  binds : ∃ P : Envelope (Fintype.card V), P.Binds B id
+  fed : FedIn r c W η n ⟨B.root⟩
+
+/-- **A good slot does this** as long as the network keeps its deadlines and the votes of the payload committees go round. -/
+theorem filled (hc : Faithful r) (ho : (honest r).Nonempty) {g W η : Time} (hW : 4 * r.1.ΔAC ≤ W) (P : Prompt r g r.2.horizon) {n : Nat} (hg : g ≤ time r (4 * (n + 1) + 1)) (hz : time r (4 * (n + 1) + 6) ≤ r.2.horizon)
+    (passed : Passed (heardRun r (catchUp r) W η) (mail r) n) (h : GoodSlot r.2 (n + 1)) : ∃ B, Filled r (catchUp r) W η n B := by
+  have et : 4 * r.1.ΔAC * ((n + 1 : Nat) : Time) = time r (4 * (n + 1)) := by unfold time; push_cast; ring
+  obtain ⟨h1, h2, h3⟩ := h
+  rw [et] at h1
+  obtain ⟨p, Q, a1, k, B, a2, a3, a4, a5, -⟩ := led_block (W := W) (η := η) hc ((time_mono (by omega)).trans hz) h1 passed
+  obtain ⟨b1, b2⟩ := h2 B (by
+    obtain ⟨htick, o, ho, it, hm, hauth, hBi⟩ := id a2
+    exact ⟨_, _, o, it, B.proposer, ⟨k, .inl htick, ho⟩, hm, a4 ▸ hauth, (congrArg Goldilocks.Block.slot hBi).symm.trans a4, hBi⟩)
+  refine ⟨B, ⟨p, Q, a1, a5⟩, a3, a4, b1, ?_, fed_of hc ho hW P a2 a4 hg hz b2 h3⟩
+  obtain ⟨_, _, E, _, _, _, hE⟩ := b2 (by
+    rw [a4, et]
+    refine le_trans (le_of_eq ?_) ((time_mono (show 4 * (n + 1) + 1 ≤ 4 * (n + 1) + 6 by omega)).trans hz)
+    rw [time_add, Nat.cast_one, one_mul])
+  exact ⟨E, hE⟩
+
+omit [Nonempty V] [Ordered r] in
+/-- **Good slots come**: one of the next `N` slots after a time is good. -/
+theorem good_slot_comes {N : ℕ+} {a b q : Time} (h : GoodSlotsOn r.2 N a b) (ha : max a 0 ≤ q) (hb : q + ((N : Nat) : Time) * (4 * r.1.ΔAC) ≤ b) (hz : q + ((N : Nat) : Time) * (4 * r.1.ΔAC) ≤ r.2.horizon) :
+    ∃ n, q < time r (4 * (n + 1)) ∧ time r (4 * (n + 1)) ≤ q + ((N : Nat) : Time) * (4 * r.1.ΔAC) ∧ GoodSlot r.2 (n + 1) := by
+  have e : delays r.2 (4 * N) = ((N : Nat) : Time) * (4 * r.1.ΔAC) := by
+    change ((4 * (N : Nat) : Nat) : Time) * r.1.ΔAC = _
+    push_cast
+    ring
+  have et : ∀ s : Nat, 4 * r.1.ΔAC * (s : Time) = time r (4 * s) := fun s => by unfold time; push_cast; ring
+  obtain ⟨s, h1, h2, h3⟩ := h q ha (by rwa [e]) (by rwa [e])
+  rw [et] at h1 h2
+  rw [e] at h2
+  obtain ⟨n, rfl⟩ : ∃ n : Nat, s = n + 1 := Nat.exists_eq_succ_of_ne_zero (by
+    rintro rfl
+    have := (le_max_right a 0).trans_lt (ha.trans_lt h1)
+    simp [time] at this)
+  exact ⟨n, h1, h2, h3⟩
+
+/-- **Transactions reach every ready user** within `4 N + 12` delays from time `t₀` on, after the delay in which a transaction spreads, if every `N` slots have a good one. The good slots may stop 5 delays before the end of the run. -/
+theorem txLive (hc : Faithful r) {W η : Time} {life g a : Nat} {N : ℕ+} {start b : Time} (H : Takes r (catchUp r) W η life g) (good : GoodSlotsOn r.2 N start b)
+    (fill : ∀ n ≥ a, time r (4 * (n + 1) + 6) ≤ r.2.horizon → GoodSlot r.2 (n + 1) → ∃ B, Filled r (catchUp r) W η n B)
+    (settled : ∀ s ≥ a, time r (4 * s + 2) ≤ r.2.horizon → (outcome r (catchUp r) W η).Settled life g s) {t₀ : Time} (ha : time r (4 * a) ≤ t₀) (hs : start ≤ t₀) (hb : r.2.horizon ≤ b + 5 * r.1.ΔAC) :
+    (reads r.2).TxLive (catchUp r) Output.confirmed t₀ (delays r.2 (4 * N + 12)) := by
   intro x t t' hx ht hz v hv
   have hx' := hc.exec
   have hΔ := r.1.ΔAC_pos
-  change max t t₀ + r.1.ΔAC + ((4 * X + 9 : Nat) : Time) * r.1.ΔAC ≤ t' at ht
+  change max t t₀ + r.1.ΔAC + ((4 * (N : Nat) + 12 : Nat) : Time) * r.1.ΔAC ≤ t' at ht
   change t' ≤ r.2.horizon at hz
   have hv : r.2.point.Ready (catchUp r) v t' := hv
-  have h1 := le_max_left t t₀
-  have h2 := le_max_right t t₀
-  obtain ⟨s, h5, h6⟩ := first_slot (r := r) ((time_nonneg _).trans (ha.trans h2))
-  have has : a ≤ s := by
-    have := lt_of_time ((ha.trans (h2.trans h5)).trans_lt (time_lt (Nat.lt_succ_self _)))
+  push_cast at ht
+  have h0 := (time_nonneg (4 * a)).trans ha
+  have m1 := le_max_left t t₀
+  have m2 := le_max_right t t₀
+  obtain ⟨n, c1, c2, c3⟩ := good_slot_comes good (q := max t t₀ + 3 * r.1.ΔAC) (max_le (by linarith) (by linarith)) (by linarith) (by linarith)
+  have han : a ≤ n := by
+    have := lt_of_time ((ha.trans m2).trans_lt ((le_add_of_nonneg_right (by linarith : (0 : Time) ≤ 3 * r.1.ΔAC)).trans_lt c1))
     omega
-  have hlow : time r (4 * (s + X) + 6) ≤ t' := by
-    have e : time r (4 * (s + X) + 6) = time r (4 * s) + ((4 * X + 6 : Nat) : Time) * r.1.ΔAC := by rw [← time_add]; exact congrArg _ (by ring)
-    rw [e]
-    push_cast at ht ⊢
+  have hlow : time r (4 * (n + 2) + 6) ≤ t' := by
+    rw [show 4 * (n + 2) + 6 = 4 * (n + 1) + 10 by ring, time_add]
+    push_cast
     linarith
+  obtain ⟨B, F⟩ := fill n han ((time_mono (by omega)).trans (hlow.trans hz)) c3
+  obtain ⟨p, Q, d1, d2⟩ := F.led
+  have st : ∀ s, a ≤ s → s ≤ n + 2 → (outcome r (catchUp r) W η).Settled life g s := fun s h1 h2 => settled s h1 ((time_mono (by omega)).trans (hlow.trans hz))
+  have all := H.next n p Q ⟨B.root⟩ (st n han (by omega)) (st _ (by omega) (by omega)) d1 d2 F.fed
   have h0 : 0 ≤ t' := (time_nonneg _).trans hlow
-  obtain ⟨n, p, Q, h7, h8, h9, -, h10⟩ := B s has ((time_mono (by omega)).trans (hlow.trans hz))
-  obtain ⟨u, τ, b0, b1, b2⟩ := hx
-  obtain ⟨k, B, hB, hpos, hQ, hin⟩ := h10 x ⟨u, τ, b0, b1.trans (h1.trans h5), b2⟩
   obtain ⟨a1, a2⟩ := ready_reads hc h0 hz hv
-  have a3 : s + X + 1 ≤ (display r).slot ((reads r.2).endCut t') := by
+  have a3 : n + 2 < slotAt (step r ((reads r.2).endCut t')) := by
     have hT := lt_of_time (hlow.trans_lt (a2.symm.le.trans_lt (step_time hx' a1.1).2))
-    change s + X + 1 ≤ slotAt _
     unfold slotAt
     omega
-  have hshow := H n p Q (settled n (by omega) ((time_mono (by omega)).trans (hlow.trans hz))) h9 trivial v _ (by omega) a1 (settled _ (by omega) (slot_reached hc a1 (by omega)))
-  rw [hQ] at hshow
-  exact mem_read hc hB hpos ⟨h0, hz, hv⟩ ((shownRead hc v _ a1.1 a1.2.2.1).2 hshow) hin
+  have hshow := H.voted (n + 2) _ (st _ (by omega) le_rfl) all v _ a3 a1 (settled _ (by change a ≤ slotAt (step r _); omega) (slot_reached hc a1 ((Nat.zero_le _).trans_lt a3)))
+  refine mem_read hc F.honest (by have := F.slot; omega) F.binds F.good ⟨h0, hz, hv⟩ ((shown_read hc a1.1 a1.2.2.1).2 hshow) ⟨t, hx, ?_⟩
+  rw [F.slot, show 4 * r.1.ΔAC * ((n + 1 : Nat) : Time) = time r (4 * (n + 1)) by unfold time; push_cast; ring]
+  linarith
 
 end Consensus.Layers.Slots.EpbsRun
 end

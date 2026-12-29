@@ -27,7 +27,7 @@ The library proves more than this. Whatever is not in `Challenge.lean` is "prove
 4. For the protocol you care about, read its `Statements/Correct.lean`, linked in the table, and then its rules in `Spec/`.
 5. [`docs/definition.md`](docs/definition.md#reading-order-the-trusted-files) lists every file that the statements rely on, in order. [`TRUST.md`](TRUST.md) says what you must trust and what each check guarantees.
 
-If you care only about a fixed validator set, skip `Spec/Dynamic` and the two `…DynamicCorrect` statements. Nothing else reads them. You can skip `Lemmas/`, `Proofs/` and `Milestones/` in any case: they hold the proofs, and Lean checks those.
+If you care only about a fixed validator set, skip `Spec/Dynamic` and the two `…DynamicCorrect` statements. Nothing else reads them. You can skip `Lemmas/`, `Proofs/`, `Milestones/` and the whole of `layers/` in any case: they hold the proofs, and Lean checks those.
 
 ## What the guarantees assume
 
@@ -62,6 +62,7 @@ With [elan](https://github.com/leanprover/elan) installed:
 ```sh
 lake exe cache get                       # Mathlib's prebuilt files
 lake build && lake test                  # the library, the tests, and the pins of statements and axioms
+lake build Solution                      # the certified theorems, with the layered model that proves them
 RUN_DIR="$(mktemp -d)" scripts/check.sh --fast   # the trust checks; --full adds kernel replay and the comparator
 ```
 
@@ -76,15 +77,16 @@ ConsensusLean/Instances/{Goldilocks,EpbsGoldilocks}/   each protocol: rules (Spe
 ConsensusLean/ (the rest)                        proofs that no protocol owns, and what they are written in
 ConsensusLeanTest/, ConsensusLeanWitness/        tests, example runs, the pins of statements and axioms
 specs/                                           the protocol texts (LaTeX)
-layers/                                          shorter versions of the protocols, linked to them by proofs; not certified
+layers/                                          shorter versions of the protocols; the certified theorems are proved from them
 scripts/                                         the checks
 ```
 
 - [`docs/layout.md`](docs/layout.md): the folders in detail, and where a new file goes.
 - [`docs/goldilocks-mapping.md`](docs/goldilocks-mapping.md) and [`docs/epbs-goldilocks-mapping.md`](docs/epbs-goldilocks-mapping.md): from each claim of the protocol texts to its Lean statement.
 - [`docs/roadmap.md`](docs/roadmap.md): the main results, certified or not, and their status.
+- **To work on the proofs,** start with [`layers/DESIGN.md`](layers/DESIGN.md), which explains how the two parts fit together, and [`docs/layout.md`](docs/layout.md).
 - [`docs/change-a-rule.md`](docs/change-a-rule.md) and [`docs/new-protocol.md`](docs/new-protocol.md): how to change a protocol, or add one. [`CONTRIBUTING.md`](CONTRIBUTING.md) has the conventions.
-- [`layers/DESIGN.md`](layers/DESIGN.md): the layered model, which starts from a short protocol without messages. It is not certified.
+- [`layers/DESIGN.md`](layers/DESIGN.md): the layered model, which starts from a short protocol without messages. The certified theorems are proved from it.
 - [`docs/decisions.md`](docs/decisions.md): why the model and the repository are the way they are.
 
 Licence: Apache-2.0 ([`LICENSE`](LICENSE)).

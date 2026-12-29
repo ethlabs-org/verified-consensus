@@ -81,14 +81,9 @@ later change to them. A model of another vendor has read the present file with t
 the definitions that it uses; after that only comments changed. It has read an earlier text of `GoldilocksCorrect` in
 full, but not the present text as a whole. It has also reviewed the other fixed-set statements.
 
-An older form of the Goldilocks result, `GoldilocksDynastyCorrect`, says a few things more about blocks. It is proved but
-not certified: check.sh step 3b gates its axioms.
-
-**What the proofs go through is not part of the claim.** The proof of the healthy guarantees of
-`GoldilocksCorrect` uses `MeetsObligations`, which says that the node, written as a chain shape, meets a list of
-obligations, and `ObligationsSufficient`, which says that every such shape is correct in the older, system-level sense.
-`GoldilocksCorrect` states correctness directly, and the comparator checks its whole proof, so its reader needs neither
-([`docs/system-level-definition.md`](docs/system-level-definition.md) explains both). `ObligationsSufficient` and three more
+**What the proofs go through is not part of the claim.** The certified theorems about both protocols are proved from the
+layered model (`layers/DESIGN.md`). `GoldilocksCorrect` and `EpbsCorrect` state correctness directly, and the comparator
+checks their whole proofs, so a reader needs none of the layers. `ObligationsSufficient` and three more
 generic statements are in `ConsensusLean/Milestones/Review.lean`. `Solution` proves them, but they are not comparator
 roots, no snapshot holds their text, and a change needs no read-back. `ReviewGuard.checkComplete` requires every non-proof
 constant of that module (generated matchers exempt) to have a review pair, and `ConsensusLeanTest/ReviewAxioms.lean`
@@ -164,8 +159,7 @@ restart/tick/delivery event order and restarts at wakes.
 A node discards an arriving object if any signature in it is by a key not selected for its role (`Run.accepts`). No
 statement covers a deployment in which this check can fail.
 Unforgeable signatures and collision resistance are not assumed by the certified statements about single runs, those about a changing validator set included: each guarantee
-names the forgery (`Run.Forgery`) or the collision (`Run.HashCollision`) that lifts it. `MeetsObligations`, which is proved but
-not certified, is about runs without a forged signature.
+names the forgery (`Run.Forgery`) or the collision (`Run.HashCollision`) that lifts it.
 
 A signature covers the whole object, including everything attached to it: every delivered object whose signer is still
 honest equals one that signer released earlier, with the same attachments in the same order, or it is a forgery

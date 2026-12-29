@@ -1,6 +1,8 @@
 module
-public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.JointRule.Main
-public import ConsensusLean.Instances.Goldilocks.Proofs.JointRule.Main
+public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.JointRule.Headline
+public import ConsensusLean.Instances.Goldilocks.Milestones.JointRule.Headline
+import ConsensusLean.Instances.Goldilocks.Lemmas.JointRule.Handover
+import ConsensusLeanLayers.Slots.Policies
 
 /-! # The joint handover: what its definition refuses, and what its headlines depend on
 
@@ -40,6 +42,17 @@ theorem tables_of_handover : joint.applied ⟨1, 3, 5⟩ = [1, 3] ∧ joint.appl
   decide
 
 end Consensus.Goldilocks.JointRule.Test
+
+/-- Goldilocks with the joint handover is correct. -/
+theorem Consensus.Goldilocks.JointRule.goldilocksJointCorrect :
+    Consensus.Goldilocks.JointRule.GoldilocksJointCorrect :=
+  Consensus.Layers.Slots.goldilocks_with Consensus.Goldilocks.JointRule.joint_handsOver (by decide)
+    Consensus.Goldilocks.JointRule.joint_settles
+
+/-- ePBS Goldilocks with the joint handover is correct. -/
+theorem Consensus.EpbsGoldilocks.epbsJointCorrect : Consensus.EpbsGoldilocks.EpbsJointCorrect :=
+  Consensus.Layers.Slots.epbs_with Consensus.Goldilocks.JointRule.joint_handsOver (by decide)
+    Consensus.Goldilocks.JointRule.joint_settles
 
 -- `#guard_msgs in #print axioms` puts the command off column 0; the pinned messages are longer
 -- than 100 characters.

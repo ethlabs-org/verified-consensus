@@ -103,12 +103,6 @@ theorem simTraceAt_mayVote_iff (hv : rho.ExecutionValid) (hK : K.BindsSel rho S.
   simp only [simTraceAt_mayVote S rho hn hv x i, decide_eq_true_eq]
   exact ((K.bindsSel_iff rho _).1 hK s x).symm
 
-/-- **The gate** (`hGate`), stated for the nodes honest at time `0`. -/
-theorem simTraceAt_gate (hv : rho.ExecutionValid) (hK : K.BindsSel rho S.vote.voteRole) :
-    ∀ x, x ∈ honestKeysAt S rho 0 → ∀ i s,
-      ((simTraceAt S rho hn).state x i).ac.mayVote s = true ↔ x ∈ K.committee s :=
-  fun x _ => simTraceAt_mayVote_iff S rho hn hv hK x
-
 /-- **A caster is a member of its vote's committee**: the emission gate at the cast, then the
 installed permission. -/
 theorem simTraceAt_vote_member (hv : rho.ExecutionValid) (hK : K.BindsSel rho S.vote.voteRole) :

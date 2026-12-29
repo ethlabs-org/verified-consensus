@@ -10,7 +10,6 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.HealthyAssum
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.ResetCoefficients
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.ProtocolBlocks.Lemmas.Arithmetic.ProposerGap
-import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.HealingCut
 
 public section
 
@@ -26,13 +25,6 @@ namespace Consensus.Goldilocks.Obligations
 open AsChainShape
 open Blocks Shape
 
-/-- The contract's slow delay is `4·fgSlots − 6`. -/
-theorem _root_.Consensus.Goldilocks.HealthyAssumptions.fgDelay_val {S : Setup}
-    (A : HealthyAssumptions S) : (A.fgDelay : Nat) = 4 * A.fgSlots - 6 := by rfl
-
-theorem healthyCatchUp_val (S : Setup) (A : HealthyAssumptions S) :
-    (healthyCatchUp S A : Nat) = 12 := by rfl
-
 theorem healthyHeal_val (S : Setup) (A : HealthyAssumptions S) (cap : Capability) (X : ℕ+) :
     healthyHeal S A cap X = (healthyCatchUp S A : Nat) + healthyMargin S A X := by rfl
 
@@ -46,14 +38,6 @@ theorem healthyHeal_ge_reset (S : Setup) (A : HealthyAssumptions S) (cap : Capab
   rw [healthyHeal_val, healthyResetSlack_val]
   have := healthyMargin_ge_reset S A X A.six_le_δt
   omega
-
-theorem healthyLatency_final (S : Setup) (A : HealthyAssumptions S) (X : ℕ+) :
-    healthyLatency S A .final X = 4 * ((X : Nat) + A.span) + 1 := by rfl
-
-/-- The catch-up covers that of the proofs, `Regimes.catchUp`, with one unit to spare. -/
-theorem healthyCatchUp_ge_sleepy (S : Setup) (A : HealthyAssumptions S) :
-    12 ≤ (healthyCatchUp S A : Nat) :=
-  Nat.le_of_ble_eq_true rfl
 
 theorem healthyContract_params_eq {S : Setup} (A : HealthyAssumptions S)
     (C : ContractCoefficients) :
@@ -69,37 +53,8 @@ theorem healthyCoefficients_catchUp (S : Setup) (A : HealthyAssumptions S) :
 theorem healthyCoefficients_heal (S : Setup) (A : HealthyAssumptions S) :
     (healthyCoefficients S A).heal = healthyHeal S A := by rfl
 
-theorem healthyCoefficients_latency (S : Setup) (A : HealthyAssumptions S) :
-    (healthyCoefficients S A).latency = healthyLatency S A := by rfl
-
 noncomputable abbrev K (S : Setup) (A : HealthyAssumptions S) :=
   healthyContract A (healthyCoefficients S A)
-
-/-- **The final progress premise**: from readiness on the run is led in time, for windows as long as
-the final pattern of `A`. It does not name the slots, so the pattern itself is not needed. -/
-abbrev FinalLed (S : Setup) (A : HealthyAssumptions S) (V : Type) [Fintype V] [DecidableEq V]
-    (run : (Sys (goldilocks S) V).Run) (index : (K S A).Idx) (gst : Time) : Prop :=
-  LedInTime run.2.point run.2.key (fun s => run.2.sel (.proposer s))
-    (goldilocks S (Model.pubOf run.1)).skel.grid A.finalSlots S.δt A.span index.1 1
-    ((Sys (goldilocks S) V).cDur (K S A) run) ((Sys (goldilocks S) V).ready (K S A) gst run)
-    run.2.horizon
-
-/-- The recurrence of the final pattern of `A` leads the run in time. -/
-theorem finalLed_of_prog {S : Setup} {A : HealthyAssumptions S} {V : Type} [Fintype V]
-    [DecidableEq V] {run : (Sys (goldilocks S) V).Run} {index : (K S A).Idx} {gst : Time}
-    (hprog : (Sys (goldilocks S) V).prog (shapeProgress (goldilocks S) V) (K S A) .final index
-      ((Sys (goldilocks S) V).ready (K S A) gst run) run.2.horizon run) :
-    FinalLed S A V run index gst := by
-  have h : PatternRecurrence run.2.point run.2.key (fun s => run.2.sel (.proposer s))
-      (goldilocks S (Model.pubOf run.1)).skel.grid ⟨A.leaders, index.1, 1⟩
-      ((Sys (goldilocks S) V).cDur (K S A) run) ((Sys (goldilocks S) V).ready (K S A) gst run)
-      run.2.horizon := hprog
-  have h' := h.ledInTime (c := A.finalSlots) (δ := S.δt) (by
-    change ProtocolBlocks.TimelyLeaders {j | j ∈ A.leaders.offsets ∧ j + 1 ≠ A.leaders.span} _ _
-    rw [A.span_eq]
-    exact A.timely)
-  change LedInTime _ _ _ _ _ _ A.leaders.span _ _ _ _ _ at h'
-  rwa [A.span_eq] at h'
 
 /-- Every vote binding selects one proposer per slot, so every recurrence fits. -/
 theorem meetsObligations_progressFits (S : Setup) (A : HealthyAssumptions S) :
@@ -136,33 +91,6 @@ theorem meetsObligations_optimalFaultTolerance (S : Setup) (A : HealthyAssumptio
     (K S A).params.OptimalFaultTolerance := by
   rw [healthyContract_params_eq]
   constructor <;> norm_num [Params.standard]
-
-/-- The readiness duration of an obligations contract with catch-up `≥ 12` covers `12Δ`, for
-any coefficient record `C`, so that it also serves the witnesses over `healthyContract A C`.
-At `K S A` the premise is `healthyCatchUp_ge_sleepy`. -/
-private theorem cDur_ge_of_catchUp {S : Setup} (A : HealthyAssumptions S) (V : Type) [Fintype V]
-    [DecidableEq V] (C : ContractCoefficients) (hC : 12 ≤ (C.catchUp : Nat))
-    (r : (Sys (goldilocks S) V).Run) :
-    12 * r.1.ΔAC ≤ (Sys (goldilocks S) V).cDur (healthyContract A C) r :=
-  mul_le_mul_of_nonneg_right (by exact_mod_cast hC) r.1.ΔAC_pos.le
-
-/-- **The snapshot fit at readiness** for any coefficient record with catch-up `≥ 12`: `c_z + Δp + 1
-≤ max ready 0 + 4Δp`, the `lo` condition of the snapshot call at the frame base `max ready 0 + 4Δp`.
-Generic in `C` as `cDur_ge_of_catchUp`; its instance at `K S A` is `C := healthyCoefficients S A`,
-`hC := healthyCatchUp_ge_sleepy S A`. -/
-theorem cutZ_fit_of_catchUp {S : Setup} (A : HealthyAssumptions S) (V : Type) [Fintype V]
-    [DecidableEq V] (C : ContractCoefficients) (hC : 12 ≤ (C.catchUp : Nat))
-    (r : (Sys (goldilocks S) V).Run) (hn : 1 ≤ Fintype.card V) (g : Time) :
-    Healing.cutZ
-        (S.params (Model.pubOf r.1) hn).toParams g +
-        (S.params (Model.pubOf r.1) hn).Δ + 1 ≤
-      max ((Sys (goldilocks S) V).ready (healthyContract A C) g r) 0 +
-        4 * (S.params (Model.pubOf r.1) hn).Δ := by
-  have h := cDur_ge_of_catchUp A V C hC r
-  have hΔ :
-      (S.params
-        (Model.pubOf r.1) hn).Δ = r.1.ΔAC := rfl
-  exact ProtocolBlocks.cutZ_add_lt_ready_add _ g _ (by have := r.1.ΔAC_pos; rw [hΔ]; linarith)
 
 end Consensus.Goldilocks.Obligations
 end

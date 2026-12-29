@@ -486,19 +486,6 @@ theorem preNode_eq_atProposal (v : V) (nd : Model.Node (Model.protoOf (compiled
     (t : Time) : preNode S rho v nd t = atProposal S rho v nd t := by
   rw [atProposal_eq]; rfl
 
-/-- The proposal of a node's tick carries only objects the node has seen
-(`proposal_releasable`, Steps). -/
-theorem preNode_releasable (hv : rho.StructuralValid) {i : Nat} {v : V} {t : Time}
-    (he : rho.events[i]? = some (.tick v t)) :
-    ∀ s (hs : 0 < s), (skeleton (pubOf E) S.vote).proposeAt t = [.propose s hs] →
-      rho.ownKey v ∈ rho.sel (.proposer s) → ∀ par info cs,
-      (propose (shapeOf S hn (preNode S rho v (rho.stateBefore i v) t)) s).2 =
-        some (par, info, cs) →
-      ∀ o ∈ cs, o ∈ Model.closure (preNode S rho v (rho.stateBefore i v) t).seen := by
-  rw [preNode_eq_atProposal]
-  exact fun s hs hone hsel par info cs h =>
-    proposal_releasable S rho hn hv v i t he s par info cs hs hone hsel h
-
 /-- **What a public tick queues it releases.** A body among the votes the tick's cuts emit and, at a
 time the schedule allows, the attestation they sign is released at that tick when its poll role
 selects the node. -/

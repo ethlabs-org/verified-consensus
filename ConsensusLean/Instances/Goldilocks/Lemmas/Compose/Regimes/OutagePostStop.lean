@@ -1,14 +1,19 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Regimes.Sleepy
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Transfer
-import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Honest
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.Order
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.Projection
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.GoldilocksAC
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.PoolAt
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Provenance
-import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Saved
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Confirmation
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Actions
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.DeclaredVoteTransfer
+import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.ViewFacts
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Honest
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.BestChild
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Compare
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Persist.Vote
-import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Ready
-import ConsensusLean.Lemmas.Tactic.Linarith
 
 public section
 

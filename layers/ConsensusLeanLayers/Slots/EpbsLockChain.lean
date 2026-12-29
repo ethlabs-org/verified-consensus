@@ -23,7 +23,7 @@ open Consensus EpbsGoldilocks CallLog Chain Epbs Framed TodayEpbs EpbsRules
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {r : (epbsSystem ep V).Run} [Nonempty V] [Ordered r]
 
 /-- **Blocks grow and the root climbs** from cut to cut. -/
-theorem cut_later (hc : Clean r) (v : V) {k k' : Nat} (h : k ≤ k') : (cutAt r v k).fg.tree ⊆ (cutAt r v k').fg.tree ∧ (cutAt r v k).root ≤ (cutAt r v k').root := by
+theorem cut_later (hc : Faithful r) (v : V) {k k' : Nat} (h : k ≤ k') : (cutAt r v k).fg.tree ⊆ (cutAt r v k').fg.tree ∧ (cutAt r v k).root ≤ (cutAt r v k').root := by
   induction k', h using Nat.le_induction with
   | base => exact ⟨subset_rfl, le_rfl⟩
   | succ k' _ ih =>
@@ -50,7 +50,7 @@ noncomputable abbrev full (v : V) (s : Nat) : Stock (Spot r) :=
 end
 
 /-- **At the count of slot `s`** the node has these locks, and each write was allowed. -/
-theorem Prog.count (hc : Clean r) {c W η : Time} {v : V} {s : Nat} (P : Prog r c W η v s [] [] [] (cutAt r v (cut r (4 * (s + 1))))) :
+theorem Prog.count (hc : Faithful r) {c W η : Time} {v : V} {s : Nat} (P : Prog r c W η v s [] [] [] (cutAt r v (cut r (4 * (s + 1))))) :
     Tracks (cutAt r v (cut r (4 * s + 6))) s (full r c W η v s) ∧ Allowed r c W η s (first r c W η v s) (quick r v (s + 1) 1) ∧
       Allowed r c W η s ((quick r).after (lockRule r c W η) (limits r) (TodayEpbsQuick.fresh ep.k ep.c) (uses r c W η) (run r c W η) v s (first r c W η v s)) (quick r v (s + 1) 2) := by
   classical
@@ -121,7 +121,7 @@ theorem tick_locks {sp : Goldilocks.AC.ACParams} (A : State sp.n) (Φ : Frame sp
 
 omit [Ordered r] in
 /-- The locks at the next slot are those right after the count. -/
-theorem locks_until (hc : Clean r) (v : V) {s k : Nat} (h1 : cut r (4 * s + 6) ≤ k) (hn : ∀ l : Nat, k ≤ l → r.2.events[l]? ≠ some (Model.Event.tick v (time r (4 * s + 6)))) : ∀ k', k ≤ k' → k' ≤ cut r (4 * (s + 1 + 1)) → (Reads.atCut r v k').node.ac.locks = (Reads.atCut r v k).node.ac.locks := by
+theorem locks_until (hc : Faithful r) (v : V) {s k : Nat} (h1 : cut r (4 * s + 6) ≤ k) (hn : ∀ l : Nat, k ≤ l → r.2.events[l]? ≠ some (Model.Event.tick v (time r (4 * s + 6)))) : ∀ k', k ≤ k' → k' ≤ cut r (4 * (s + 1 + 1)) → (Reads.atCut r v k').node.ac.locks = (Reads.atCut r v k).node.ac.locks := by
   intro k' hk
   induction k', hk using Nat.le_induction with
   | base => exact fun _ => rfl
@@ -129,7 +129,7 @@ theorem locks_until (hc : Clean r) (v : V) {s k : Nat} (h1 : cut r (4 * s + 6) �
 
 omit [Ordered r] in
 /-- **The tick that counts slot `s`**: only its first call changes the locks. -/
-theorem count_call (hc : Clean r) {v : V} {s i : Nat} (hi : r.2.events[i]? = some (Model.Event.tick v (time r (4 * s + 6)))) :
+theorem count_call (hc : Faithful r) {v : V} {s i : Nat} (hi : r.2.events[i]? = some (Model.Event.tick v (time r (4 * s + 6)))) :
     ∃ x₀, let T := (AC.tick (params r) (withInput (Reads.atCut r v i).node x₀).ac (Reads.atCut r v i).node.fg.toFrame (time r (4 * s + 6)) (r.2.ownKey v)).1.locks
       (Reads.atCut r v (i + 1)).node.ac.locks = T ∧ ∀ (j : Nat) e, (eventLog r v i)[j + 1]? = some e → (e.acPre : State (Fintype.card V)).locks = T := by
   have hv := hc.exec
@@ -162,7 +162,7 @@ theorem count_call (hc : Clean r) {v : V} {s i : Nat} (hi : r.2.events[i]? = som
     exact this.elim
 
 /-- **The count of slot `s`**: once it is done the node has the locks of the level, until the slot is over. -/
-theorem counted_from (hc : Clean r) {c W η : Time} {v : V} {s : Nat} (K : Tracks (cutAt r v (cut r (4 * s + 6))) s (full r c W η v s)) {n : Nat} (h1 : cut r (4 * s + 6) ≤ n) (h2 : n ≤ cut r (4 * (s + 1 + 1)))
+theorem counted_from (hc : Faithful r) {c W η : Time} {v : V} {s : Nat} (K : Tracks (cutAt r v (cut r (4 * s + 6))) s (full r c W η v s)) {n : Nat} (h1 : cut r (4 * s + 6) ≤ n) (h2 : n ≤ cut r (4 * (s + 1 + 1)))
     (done : ∀ l : Nat, n ≤ l → r.2.events[l]? ≠ some (Model.Event.tick v (time r (4 * s + 6)))) : Counted (cutAt r v n) s (after r c W η v s) := by
   classical
   have hv := hc.exec
@@ -265,7 +265,7 @@ theorem counted_from (hc : Clean r) {c W η : Time} {v : V} {s : Nat} (K : Track
   · exact saved_in hv v hw
 
 /-- So it has them when the next slot begins. -/
-theorem counted_at (hc : Clean r) {c W η : Time} {v : V} {s : Nat} (K : Tracks (cutAt r v (cut r (4 * s + 6))) s (full r c W η v s)) : Counted (cutAt r v (cut r (4 * (s + 1 + 1)))) s (after r c W η v s) :=
+theorem counted_at (hc : Faithful r) {c W η : Time} {v : V} {s : Nat} (K : Tracks (cutAt r v (cut r (4 * s + 6))) s (full r c W η v s)) : Counted (cutAt r v (cut r (4 * (s + 1 + 1)))) s (after r c W η v s) :=
   counted_from hc K (cut_le (time_mono (by omega))) le_rfl fun l hl h => by
     have := (event_between (T' := 0) hc.exec h Nat.one_ne_zero).1 hl
     rw [show evtTime r l = _ from evtTime_of_getElem h] at this
@@ -274,7 +274,7 @@ theorem counted_at (hc : Clean r) {c W η : Time} {v : V} {s : Nat} (K : Tracks 
 /-! ## From slot to slot -/
 
 /-- **Each slot begins with the locks of the level.** -/
-theorem begins (hc : Clean r) (c W η : Time) (v : V) : ∀ s, Prog r c W η v s [] [] [] (cutAt r v (cut r (4 * (s + 1)))) := by
+theorem begins (hc : Faithful r) (c W η : Time) (v : V) : ∀ s, Prog r c W η v s [] [] [] (cutAt r v (cut r (4 * (s + 1)))) := by
   intro s
   refine ⟨⟨fun _ h => (List.not_mem_nil h).elim, trivial⟩, .inl ⟨(voted_before hc.exec v (s + 1) _ le_rfl).ne, rfl, ?_⟩⟩
   induction s with
@@ -286,17 +286,17 @@ theorem begins (hc : Clean r) (c W η : Time) (v : V) : ∀ s, Prog r c W η v s
     exact (counted_at hc (P.count hc).1).next rfl
 
 /-- **Each early confirmation is allowed** when it comes. -/
-theorem quick_may (hc : Clean r) (c W η : Time) (v : V) (s : Nat) : let S := (quick r).stock (lockRule r c W η) (limits r) (TodayEpbsQuick.fresh ep.k ep.c) (uses r c W η) (run r c W η) v s
+theorem quick_may (hc : Faithful r) (c W η : Time) (v : V) (s : Nat) : let S := (quick r).stock (lockRule r c W η) (limits r) (TodayEpbsQuick.fresh ep.k ep.c) (uses r c W η) (run r c W η) v s
     S.AllowsAll (fun _ A => A.ncard) (committee r c W η) (TodayEpbsQuick.fresh ep.k ep.c) (s + 1) (quick r v (s + 1) 1) ∧
       ((quick r).after (lockRule r c W η) (limits r) (TodayEpbsQuick.fresh ep.k ep.c) (uses r c W η) (run r c W η) v s S).AllowsAll (fun _ A => A.ncard) (committee r c W η) (TodayEpbsQuick.fresh ep.k ep.c) (s + 1) (quick r v (s + 1) 2) :=
   ((begins hc c W η v s).count hc).2
 
 /-- **A proposer** has the locks of the level when its slot begins. -/
-theorem locks_proposal (hc : Clean r) (c W η : Time) (v : V) (s : Nat) : Tracks (atTick r v (4 * (s + 1))) s (first r c W η v s) :=
+theorem locks_proposal (hc : Faithful r) (c W η : Time) (v : V) (s : Nat) : Tracks (atTick r v (4 * (s + 1))) s (first r c W η v s) :=
   ((begins hc c W η v s).2.resolve_right fun h => (voted_before hc.exec v (s + 1) _ le_rfl).ne h.1).2.2
 
 /-- **And whoever counts** has them, also if it slept through the vote. -/
-theorem locks_count (hc : Clean r) (c W η : Time) (v : V) (s : Nat) : Tracks (atTick r v (4 * s + 6)) s (full r c W η v s) := ((begins hc c W η v s).count hc).1
+theorem locks_count (hc : Faithful r) (c W η : Time) (v : V) (s : Nat) : Tracks (atTick r v (4 * s + 6)) s (full r c W η v s) := ((begins hc c W η v s).count hc).1
 
 /-- info: 'Consensus.Layers.Slots.EpbsRun.quick_may' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

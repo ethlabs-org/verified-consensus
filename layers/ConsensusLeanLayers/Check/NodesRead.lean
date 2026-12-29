@@ -1,4 +1,5 @@
 module
+public import ConsensusLeanLayers.Check.Backed
 public import ConsensusLeanLayers.Check.NodesPaper
 public import ConsensusLeanLayers.Check.QuickOutput
 public import ConsensusLeanLayers.Check.TodayCallsReads
@@ -38,26 +39,28 @@ abbrev Car (r : TodayCalls.Run (nodes k c committee x)) (n : Nat) (C : B) : Prop
 /-- **What the claims about reads need of a run**: its rules, its settled slots on paper, and that finality rules out nothing
 that is known in a slot, at a node that knows all that is carried. -/
 structure Sure (r : TodayCalls.Run (nodes k c committee x)) (life g h : Nat) (lo : Nat := 0) : Prop where
-  valid : x.Valid
+  valid : ∃ enough, x.Valid enough
   follows : r.Follows
   two : 2 ≤ k ∧ 2 ≤ c
   rounds : Rounds k c committee x.rank (TodayCalls.lim r) r.paper.domain (writes r) r.paper life g h lo
   fits : ∀ s, (Oc r).Settled life g s → ∀ v K, Sane x K → Grows K (r.at v (4 * s + 6)).known → (∀ X, Car r s X → X ∈ K.chains) →
     ∀ D ∈ K.chains, Knows' r s D → (K.limits x.record).Fits D
 
+theorem Sure.tree {r : TodayCalls.Run (nodes k c committee x)} {life g h lo : Nat} (D : Sure r life g h lo) : Tree B := D.valid.choose_spec.rules.tree
+theorem Sure.final_le {r : TodayCalls.Run (nodes k c committee x)} {life g h lo : Nat} (D : Sure r life g h lo) {b : B} {p : Nat × B} (hF : x.record.final b = some p) : p.2 ≤ b := (D.valid.choose_spec.rules.finalize b p.1 p.2 hF).2.2.1
+
 /-! ## Finality -/
 
 section
-variable {f : Record V B} {K : V → Nat → Known B} {honest : Set V} (hx : x.Valid)
-  (hr : Runs k c committee x.rank r.paper x.record x.justified r.knows r.honest (writes r))
+variable {f : Record V B} {K : V → Nat → Known B} {enough : B → Set V → Prop} (hx : x.Valid enough)
+  (hr : Runs k c committee x.rank r.paper (x.record.byAll x.justified enough) x.justified r.knows Set.univ (writes r))
 include hx hr
 
 /-- **Finality rules out nothing that is on one chain** with all locks and roots of before. -/
 theorem fits_under {v : V} {T : Nat} {K : Known B} {D : B} (hs : Sane x K) (hsub : K.chains ⊆ r.paper.has v T) (hD : D ∈ K.chains) (hroot : OneChain D K.root)
-    (locks : ∀ u, ∀ t < T, ∀ Y, (writes r).locked (Pq r) r.paper u t Y → OneChain D Y) (roots : ∀ u, ∀ t < T, OneChain D (r.knows u t).root) : (K.limits x.record).Fits D := by
+    (locks : ∀ u, ∀ t < T, ∀ Y, (writes r).signs (Pq r) r.paper u t Y → OneChain D Y) (roots : ∀ u, ∀ t < T, OneChain D (r.knows u t).root) : (K.limits x.record).Fits D := by
   refine Today.fits_of hx hs hD hroot fun b hb Y _ hq => ?_
-  obtain ⟨u, hu, hv⟩ := honest_in hq hr.enough
-  obtain ⟨t, h1, w, h2 | h2⟩ := hr.tied.signed v T b (hsub hb) _ Y u hu hv
+  obtain ⟨t, h1, w, h2 | h2⟩ := hr.tied.signed v T b (hsub hb) _ Y v trivial hq
   · exact locks w t h1 Y h2
   · exact one_down hr.chain.tree (roots w t h1) le_rfl h2
 
@@ -66,22 +69,25 @@ end
 variable {finals : V → Nat → Set (Nat × B)}
 
 /-- **From a good start.** -/
-theorem sure_start (hk : 2 ≤ k) (hc : 2 ≤ c) (hx : x.Valid) (h : r.Follows) (ha : Assumed r committee finals) (hq : 3 * r.honestᶜ.ncard < 2 * Nat.card V)
-    (few : ∀ s, 2 * (r.others s).ncard < (committee s).ncard) : Sure r k 0 0 := by
-  obtain ⟨runs, -, -⟩ := quickNodesRun V B k c committee x r finals hk hc hx h ha hq
+theorem sure_start (hk : 2 ≤ k) (hc : 2 ≤ c) {enough : B → Set V → Prop} (hx : x.Valid enough) (h : r.Follows) (ha : Assumed r committee finals enough) {honest : Nat → Set V} (hq : NodesBacked r committee honest enough)
+    (few : Chain.FewOthers (fun _ A => A.ncard) committee r.others) : Sure r k 0 0 := by
+  have := ha.someone
+  have runs := (quickNodesRun V B k c committee x r finals _ _ hk hc hx h ha hq).1.toRuns
   have G := given runs few
   have D : Rounds k c committee x.rank (TodayCalls.lim r) r.paper.domain (writes r) r.paper k 0 0 := rounds_start G (notes runs.ruled G)
-  refine ⟨hx, h, ⟨hk, hc⟩, D, fun s hs v K hK hg _ C hC kn => ?_⟩
+  refine ⟨⟨_, hx⟩, h, ⟨hk, hc⟩, D, fun s hs v K hK hg _ C hC kn => ?_⟩
   have sl : Slot k c committee x.rank (TodayCalls.lim r) r.paper.domain (writes r) r.paper s := G.slot fun i h => hs.1 i (by omega) h
   have st : ∀ i ≤ s, (Oc r).Settled k 0 i := fun i hi => D.between ⟨fun j h1 h2 => hs.1 j h1 (by omega), le_rfl, Or.inl rfl⟩ hs (Nat.zero_le i) hi
   have one : ∀ {i Y}, i ≤ s → Knows' r i Y → OneChain C Y := fun hi hY => D.kn_one hs (st _ hi) kn hY
   refine fits_under hx runs (T := 4 * s + 6) hK hg.1 hC (one_down G.chain.tree (one le_rfl (D.root_kn hs le_rfl)) le_rfl hg.2) (fun u t ht Y hY => ?_) fun u t ht => one le_rfl (D.root_kn hs (by omega))
-  rcases hY with ⟨h2, X, hX, h3⟩ | ⟨h2, y, hy, h3⟩
-  · exact one_down G.chain.tree (one le_rfl (Or.inl (Or.inl (sl.holds_carried (i := (t - 2) / 4) (by omega) (Or.inl hX))))) le_rfl h3
-  · have q : Quickly (writes r) ((t - 1) / 4) Y := ⟨u, y, hy, h3⟩
-    rcases Nat.lt_or_ge s ((t - 1) / 4) with h4 | h4
-    · exact one le_rfl (Or.inr (by rwa [show s + 1 = (t - 1) / 4 by omega]))
+  have early : ∀ {j}, j ≤ s + 1 → Quickly (writes r) j Y → OneChain C Y := fun {j} h2 q => by
+    rcases Nat.lt_or_ge s j with h4 | h4
+    · exact one le_rfl (Or.inr (by rwa [show s + 1 = j by omega]))
     · exact one h4 (Or.inl (Or.inl (Or.inr q)))
+  rcases hY with (⟨h2, X, hX, h3⟩ | ⟨h2, y, hy, h3⟩) | ⟨h2, y, hy, h3⟩
+  · exact one_down G.chain.tree (one le_rfl (Or.inl (Or.inl (sl.holds_carried (i := (t - 2) / 4) (by omega) (Or.inl hX))))) le_rfl h3
+  · exact early (by omega) ⟨u, y, hy, h3⟩
+  · exact early (by omega) ⟨u, y, hy, h3⟩
 
 /-- **Where a live lock comes from**, at any moment: from the locks that the node held in this slot or the one before on paper, or
 from what it confirmed early in this slot. -/
@@ -147,37 +153,41 @@ theorem live_from (hf : r.Follows) (hk : 2 ≤ k) (hc : 2 ≤ c) {v : V} {t i : 
       rw [show L = _ from e]; exact pull_le.1
     · dsimp only at h1; omega
 
-/-- So a lock on a high block by 3 delays into slot `a` renews the chain on paper. -/
-theorem renewal_from {H a : Nat} (hf : r.Follows) (hk : 2 ≤ k) (hc : 2 ≤ c) (grows : ∀ X Y : B, X ≤ Y → x.record.height X ≤ x.record.height Y) (h : ∃ v, ∃ t ≤ 4 * a + 3, ∃ i, ∃ L ∈ (nodes k c committee x).keeper.holds (r.within v t i).locks (t / 4), H < x.record.height L.block) :
-    ∃ j N, Setting.Renewal H k committee r.paper x.record (writes r) a j N := by
-  obtain ⟨v, t, ht, i, L, hL, hH⟩ := h
+/-- So a lock on a high block by 3 delays into slot `a` renews the chain on paper, and so does an early confirmation of one. -/
+theorem renewal_from {H a : Nat} {enough : B → Set V → Prop} (hf : r.Follows) (hk : 2 ≤ k) (hc : 2 ≤ c) (grows : ∀ X Y : B, X ≤ Y → x.record.height X ≤ x.record.height Y) (h : (∃ v, ∃ t ≤ 4 * a + 3, ∃ i, ∃ L ∈ (nodes k c committee x).keeper.holds (r.within v t i).locks (t / 4), H < x.record.height L.block) ∨ ∃ v, ∃ w ∈ (writes r).all v a, H < x.record.height w.block) :
+    ∃ j N, Setting.Renewal H k committee r.paper (x.record.byAll x.justified enough) (writes r) a j N := by
+  rcases h with ⟨v, t, ht, i, L, hL, hH⟩ | ⟨v, w, hw, hH⟩
+  swap
+  · exact ⟨a, w.block, hH, Or.inr ⟨v, w, hw, le_rfl⟩, Or.inr ⟨rfl, v, w, hw, le_rfl⟩⟩
   rcases live_from hf hk hc hL with ⟨s, hs, M, hM, hle⟩ | ⟨w, hw, hle⟩
-  · obtain ⟨j, N, hN⟩ := renewal_of (k := k) (c := c) (committee := committee) (way := Way.walk x.rank) (dom := r.paper.domain) (Φ := TodayCalls.lim r) (q := writes r) (r := r.paper) (f := x.record) (H := H) ⟨v, M.block, ⟨M, hM, rfl⟩, hH.trans_le (grows _ _ hle)⟩
+  · obtain ⟨j, N, hN⟩ := renewal_of (k := k) (c := c) (committee := committee) (way := Way.walk x.rank) (dom := r.paper.domain) (Φ := TodayCalls.lim r) (q := writes r) (r := r.paper) (f := x.record.byAll x.justified enough) (H := H) ⟨v, Or.inl ⟨M.block, ⟨M, hM, rfl⟩, hH.trans_le (grows _ _ hle)⟩⟩
     exact ⟨j, N, hN.mono (by omega)⟩
   · have h1 : Quickly (writes r) (t / 4) w.block := ⟨v, w, hw, le_rfl⟩
     exact ⟨t / 4, w.block, Setting.Renewal.mono ⟨hH.trans_le (grows _ _ hle), Or.inr h1, Or.inr ⟨rfl, h1⟩⟩ (by omega)⟩
 
 /-- **A renewed run of nodes, read on paper**: what recovery starts from there, and the block that renews the chain. The lock on it may
 be gone by the next full delay, so this is not `Today.Renewed`. -/
-theorem renewed_paper {g H a : Nat} (hk : 2 ≤ k) (hc : 2 ≤ c) (hx : x.Valid) (h : r.Follows) (ha : Assumed r committee finals) (hq : 3 * r.honestᶜ.ncard < 2 * Nat.card V)
-    (few : ∀ s ≥ g, 2 * (r.others s).ncard < (committee s).ncard) (hfew : 3 * {v | x.record.Offends v}.ncard < Nat.card V) (hren : NodesRenewed r g H a) :
-    Setting k c g H committee x.rank r.paper.domain r.paper x.record x.justified r.knows r.honest (writes r) ∧ ∃ j N, Setting.Renewal H k committee r.paper x.record (writes r) a j N := by
-  obtain ⟨runs, -, -⟩ := quickNodesRun V B k c committee x r finals hk hc hx h ha hq
-  refine ⟨⟨runs.ruled, given_from runs (fun s => by have := ha.many s; omega) few, hfew, fun s hs v hv i h1 h2 => (hren.stayed s hs v (hv.resolve_right fun h => absurd h.1 (by decide)) i h1 h2).imp_right fun h => ⟨rfl, h⟩, fun v b hb => hren.old v b ?_⟩,
-    renewal_from h hk hc runs.tied.grows hren.raised⟩
+theorem renewed_paper {g H a : Nat} (hk : 2 ≤ k) (hc : 2 ≤ c) {enough : B → Set V → Prop} (hx : x.Valid enough) (h : r.Follows) (ha : Assumed r committee finals enough) {honest : Nat → Set V} (hq : NodesBacked r committee honest enough)
+    (few : Chain.FewOthers (fun _ A => A.ncard) committee r.others g) (hfew : x.record.Sole x.justified enough) (hren : NodesRenewed r g H a) :
+    Setting k c g H committee x.rank r.paper.domain r.paper (x.record.byAll x.justified enough) x.justified r.knows Set.univ (writes r) ∧ ∃ j N, Setting.Renewal H k committee r.paper (x.record.byAll x.justified enough) (writes r) a j N := by
+  have := ha.someone
+  have runs := (quickNodesRun V B k c committee x r finals _ _ hk hc hx h ha hq).1.toRuns
+  have hR := renewal_from (enough := enough) h hk hc runs.tied.grows hren.raised
+  refine ⟨⟨⟨runs.ruled, given_from runs ha.peopled few, hfew.byAll, fun v b hb => hren.old v b ?_⟩, fun s hs v hv i h1 h2 => (Nat.lt_or_ge a i).elim (fun h3 => Or.inr (let ⟨j, N, hN⟩ := hR; ⟨j, hN.time.elim (fun h => by omega) fun h => by omega, N, hN.high, hN.firm⟩))
+    fun h3 => Or.inl ((hren.stayed s hs v (hv.resolve_right fun h => absurd h.1 (by decide)) i h1 h2 h3).imp_right fun h => ⟨rfl, h⟩)⟩, hR⟩
   change b ∈ (r.at v (4 * g + 2)).known.chains at hb
   rwa [at_id (by omega)] at hb
 
 /-- **After a renewal.** Only locks above height `H` matter then, and low blocks go with the block of the renewal. -/
-theorem sure_renewed {g H a : Nat} (hk : 2 ≤ k) (hc : 2 ≤ c) (hx : x.Valid) (h : r.Follows) (ha : Assumed r committee finals) (hq : 3 * r.honestᶜ.ncard < 2 * Nat.card V)
-    (few : ∀ s ≥ g, 2 * (r.others s).ncard < (committee s).ncard) (hfew : 3 * {v | x.record.Offends v}.ncard < Nat.card V) (hren : NodesRenewed r g H a) : Sure r 1 a (a + 1) g ∧ (Oc r).good a := by
+theorem sure_renewed {g H a : Nat} (hk : 2 ≤ k) (hc : 2 ≤ c) {enough : B → Set V → Prop} (hx : x.Valid enough) (h : r.Follows) (ha : Assumed r committee finals enough) {honest : Nat → Set V} (hq : NodesBacked r committee honest enough)
+    (few : Chain.FewOthers (fun _ A => A.ncard) committee r.others g) (hfew : x.record.Sole x.justified enough) (hren : NodesRenewed r g H a) : Sure r 1 a (a + 1) g ∧ (Oc r).good a := by
   obtain ⟨S, j, N, hN⟩ := renewed_paper hk hc hx h ha hq few hfew hren
   have runs := S.runs
   have G := S.given
   have D := S.rounds_renewal hN hren.good
   have hgj := S.age hN.high hN.firm
   have hja : j ≤ a := hN.time.elim (·.le) fun h => h.1.le
-  refine ⟨⟨hx, h, ⟨hk, hc⟩, D, fun s hs v K hK hg all C hC kn => ?_⟩, hren.good a (hgj.trans hja) le_rfl⟩
+  refine ⟨⟨⟨_, hx⟩, h, ⟨hk, hc⟩, D, fun s hs v K hK hg all C hC kn => ?_⟩, hren.good a (hgj.trans hja) le_rfl⟩
   have good : ∀ i, g ≤ i → i ≤ s → (Oc r).good i := fun i h1 h2 => (Nat.le_total i a).elim (hren.good i h1) fun h => hs.1 i h h2
   have T := (D.round s hs).toTurn
   have hF : Fol k c H committee x.rank r.paper.domain r.paper x.record r.knows (writes r) s := S.fol _ fun i h1 h2 => good i h1 h2.le
@@ -185,14 +195,17 @@ theorem sure_renewed {g H a : Nat} (hk : 2 ≤ k) (hc : 2 ≤ c) (hx : x.Valid) 
   have root : ∀ {C}, Knows' r s C → OneChain C K.root := fun h1 => one_down G.chain.tree (one h1 (D.root_kn hs le_rfl)) le_rfl hg.2
   have high : ∀ {C}, C ∈ K.chains → Knows' r s C → H < x.record.height C → (K.limits x.record).Fits C := fun hC kn hh => by
     refine Today.fits_of hx hK hC (root kn) fun b hb Y hle hp => ?_
-    rcases S.passed_rest (hg.1 hb) hp with rfl | h1
-    · exact Or.inr bot_le
-    refine one kn ?_
-    obtain ⟨i, ⟨h1, h2⟩ | ⟨h1, h2⟩⟩ := h1
-    · exact Or.inl (Or.inl (S.rest_car T hF (t := 4 * i + 7) (by omega) (by omega) ⟨i, Or.inl ⟨h1, by omega⟩⟩))
-    · rcases Nat.lt_or_ge s i with h3 | h3
+    have hY : H < (x.record.byAll x.justified enough).height Y := hh.trans_le hle
+    have early : ∀ {i}, i ≤ s + 1 → Quickly (writes r) i Y → Knows' r s Y := fun {i} h2 h1 => by
+      rcases Nat.lt_or_ge s i with h3 | h3
       · exact Or.inr (by rwa [show s + 1 = i by omega])
       · exact Or.inl (Or.inl (S.rest_car T hF (t := 4 * i + 2) (by omega) (by omega) ⟨i, Or.inr ⟨h1, by omega⟩⟩))
+    have hgs := T.from'
+    rcases S.passed_old (hg.1 hb) hp.byAll with rfl | ⟨i, ⟨h1, h2⟩ | ⟨h1, h2⟩⟩ | ⟨i, h2, h1⟩
+    · exact Or.inr bot_le
+    · exact one kn (Or.inl (Or.inl (S.rest_car T hF (t := 4 * i + 7) (by omega) (by omega) ⟨i, Or.inl ⟨h1, by omega⟩⟩)))
+    · exact one kn (early (by omega) h1)
+    · exact one kn (early (by omega) h1)
   by_cases hh : H < x.record.height C
   · exact high hC kn hh
   have cN : Car r s N := (hja.trans hs.2.1).lt_or_eq.elim (fun h => Or.inl (hF j h N hN.high hN.firm)) fun h => by
@@ -200,7 +213,7 @@ theorem sure_renewed {g H a : Nat} (hk : 2 ≤ k) (hc : 2 ≤ c) (hx : x.Valid) 
     rcases hN.time with h' | h'
     · omega
     · exact Or.inr (by rw [show s = a by omega]; exact h'.2)
-  have hle : C ≤ N := (one kn (Or.inl (Or.inl cN))).resolve_right fun h => by have := runs.tied.grows _ _ h; have := hN.high; omega
+  have hle : C ≤ N := (one kn (Or.inl (Or.inl cN))).resolve_right fun h => hh (hN.high.trans_le (runs.tied.grows _ _ h))
   rcases high (all N cN) (Or.inl (Or.inl cN)) hN.high with ⟨-, W, hW, h3⟩ | h3
   · exact (root kn).symm.imp (fun h => ⟨h, W, hW, hle.trans h3⟩) id
   · exact Or.inr (hle.trans h3)
@@ -228,16 +241,6 @@ theorem moments {n : Nat → Nat} {Q : Nat → Nat → Prop} {t₀ i₀ : Nat} (
   · exact go t 0 (Or.inl h) (start t h) i (Nat.zero_le i)
   · exact go t i₀ (Or.inr ⟨rfl, le_rfl⟩) h0 i h
 
-omit [Finite V] in
-/-- Only a call confirms. -/
-theorem confirmed_lt {v : V} {t i : Nat} {w : Write V B} (h : confirmed r v t i = some w) : i < len r v t := by
-  unfold confirmed at h
-  dsimp only at h
-  split at h
-  · next hc =>
-    obtain ⟨a, ha, -⟩ := hc.1
-    exact (List.getElem?_eq_some_iff.1 ha).1
-  · cases h
 omit [Finite V] in
 theorem confirmed_time {v : V} {t i : Nat} {w : Write V B} (h : confirmed r v t i = some w) : 1 ≤ t / 4 ∧ (t = 4 * (t / 4) ∨ t = 4 * (t / 4) + 1) ∧ (t + 1) / 4 = t / 4 := by
   have h1 := (confirmed_is h).1
@@ -419,7 +422,7 @@ theorem knows {v t i j} (hs : (Oc r).Settled life g j) (hv : v ∈ r.upTo j 2) (
     rw [at_id (by omega)]
     rcases ((fine (r := r) v (4 * j + 2)).1.sane).root with h2 | ⟨b, hb, e, h2⟩
     · rw [h2]; exact ((fine (r := r) v (4 * j + 2)).1.sane).genesis
-    · exact ((fine (r := r) v (4 * j + 2)).1.sane).below b hb _ (D.valid.rules.finalize b e _ h2).2.2.1
+    · exact ((fine (r := r) v (4 * j + 2)).1.sane).below b hb _ (D.final_le h2)
   · have := T.there hX (Or.inl hv) h1
     change X ∈ (r.at v (4 * j + 2)).known.chains at this
     rw [at_id (by omega)] at this

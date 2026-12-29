@@ -2,7 +2,13 @@ module
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.NoEarlyCopyRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGAttObj
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.MsgTimely
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.NetDeliver
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.RelayDeliver
+import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Joint
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.OwnBlock
+import Mathlib.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.ReceiptFG
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Seed
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.ReportPair
@@ -12,9 +18,6 @@ import ConsensusLean.ProtocolBlocks.Lemmas.Compose.Reach
 import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.FixedFaults
 import ConsensusLean.Lemmas.Model.SysLog
 import ConsensusLean.Lemmas.Model.Laws
-import ConsensusLean.Lemmas.Tactic.Linarith
-import Mathlib.Tactic.Linarith
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 public section
 
@@ -53,91 +56,6 @@ theorem signAt_fgObject {r : (epbsSystem ep V).Run} {x : V} {i : Nat}
     ((fgBeforeCall r x i q).σ B.root).Th
   refine ⟨O, ?_, hO, hm, hval ▸ hau, hb, Compose.createAtt_wellFormed h1 h2 hatt⟩
   rwa [(sendsAt_time hsend).1]
-
-/-- Under Healthy, an honest FG attestation released at `τ ≥ 0` is held by every node honest at
-`max τ g + fgDelay·Δ − 1`, if that time is within the horizon. -/
-theorem held_fg_of_healthy {r : (epbsSystem ep V).Run} {g : Time}
-    (hh : HealthyFor r g)
-    {x : V} {O : (Model.protoOf (epbsFamily ep) r.1).Object} {τ : Time}
-    (hs : r.2.releases x O τ) (hx : r.2.point.HonestAt x τ)
-    (hfg : (Model.protoOf (epbsFamily ep) r.1).slow O) (hτ : 0 ≤ τ) {y : V}
-    (hdh : max τ g + (ep.fgDelay : Time) * r.1.ΔAC - 1 ≤ r.2.horizon)
-    (hy : r.2.point.HonestAt y (max τ g + (ep.fgDelay : Time) * r.1.ΔAC - 1)) :
-    CommLog.Held r.2.point r.2.log y O (max τ g + (ep.fgDelay : Time) * r.1.ΔAC - 1) := by
-  obtain ⟨-, -, haw, hslow, -⟩ := hh
-  have hd := (Model.sysOf_slowWithin_iff (O := epbsSchema) (F := epbsFamily ep) r.2 _ _).mp hslow
-  have h := hd x O τ hs hx hfg y (max τ g) (le_max_left _ _)
-  beta_reduce at h
-  rw [max_eq_left (le_max_right τ g)] at h
-  exact h hdh hdh hy fun u hu hu' => haw y u
-    (max_le ((le_max_right τ g).trans hu) (hτ.trans ((le_max_left τ g).trans hu)))
-    (hu'.trans hdh) (honestAt_of_le hu' hy)
-
-/-- **Signed row of NetService from Healthy.** -/
-theorem netService_signedRow_of_valid {r : (epbsSystem ep V).Run}
-    (hv : (epbsSystem ep V).Valid r) {g : Time}
-    (hh : HealthyFor r g) :
-    ∀ x i a, r.2.point.HonestAt x (evtTime r i) → SignAt r x i a →
-    ∀ y j, r.2.point.HonestAt y (evtTime r j) → IsCall r y j → evtTime r j ≤ r.2.horizon →
-      deadline r y j (max (evtTime r i) g) ((ep.fgDelay : Time) * r.1.ΔAC) ≤ evtTime r j →
-      ∃ k ≤ j, ProcessAttAt r y k a ∧
-        evtTime r k < deadline r y k (max (evtTime r i) g) ((ep.fgDelay : Time) * r.1.ΔAC) := by
-  intro x i a hx hsa y j hy hc _ hd
-  obtain ⟨O, hsend, hO, hm, hau, hb, hwf⟩ := signAt_fgObject hsa
-  have hτ := evtTime_nonneg hv i
-  generalize hτdef : evtTime r i = τ at hx hsend hτ hd ⊢
-  have hj : j < r.2.events.length := hc.1
-  have hge : ∀ k, max τ g + (ep.fgDelay : Time) * r.1.ΔAC ≤
-      deadline r y k (max τ g) ((ep.fgDelay : Time) * r.1.ΔAC) := by
-    intro k
-    unfold deadline
-    cases lastRestart r y k with
-    | none => exact le_refl _
-    | some w =>
-      simp only [Option.elim]
-      linarith [le_max_left (max τ g) w]
-  have hdj : max τ g + (ep.fgDelay : Time) * r.1.ΔAC - 1 < evtTime r j := by
-    have := hge j
-    linarith
-  have hjh : evtTime r j ≤ r.2.horizon :=
-    ((Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv).cutTime_le_horizon (j+1) hj
-  have hheld := held_fg_of_healthy hh ⟨i, hsend, hO⟩ hx
-    ((Wire.isFGAtt_iff O).mpr (Or.inr ⟨a, hm, hau⟩)) hτ (by linarith)
-    (honestAt_of_le hdj.le hy)
-  obtain ⟨t', ht', hsr, -⟩ := hheld
-  -- the object is in `seen` after an event of `y` at a time at most the hold time
-  obtain ⟨k, hkl, htk, hseen⟩ : ∃ k, k < r.2.events.length ∧ evtTime r k ≤ t' ∧
-      O ∈ (Reads.atCut r y (k+1)).seen := by
-    rcases hsr with ⟨k, hsk, hOk⟩ | ⟨k, hek⟩
-    · obtain ⟨htk, hkl⟩ := sendsAt_time hsk
-      exact ⟨k, hkl, htk.le, mem_seen_of_release_fg r hsk hOk hm⟩
-    · refine ⟨k, (List.getElem?_eq_some_iff.mp hek).1, (evtTime_of_getElem hek).le, ?_⟩
-      have hOp : O ∈ O.parts := by rw [Model.Obj.parts_eq]; exact List.mem_cons_self
-      exact mem_seen_of_deliver hv hek hOp (.fg hm) (CallLog.not_futureSlot_of_fg hm)
-  obtain ⟨k', hk', hcall⟩ := attCallAt_of_seen r y hseen hm hau hb hwf
-  have hk't : evtTime r k' ≤ max τ g + (ep.fgDelay : Time) * r.1.ΔAC - 1 :=
-    ((evtTime_mono hv (Nat.lt_succ_iff.mp hk') hkl).trans htk).trans ht'
-  have hk'l : k' < r.2.events.length := lt_of_le_of_lt (Nat.lt_succ_iff.mp hk') hkl
-  refine ⟨k', (lt_of_evtTime_lt hv hk'l (lt_of_le_of_lt hk't hdj)).le, Or.inl hcall, ?_⟩
-  have := hge k'
-  linarith
-
-/-- **NetService from Healthy**, through the horizon. -/
-theorem netService_of_valid {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid r)
-    (hnc : ¬ (epbsSystem ep V).Excuse r) {g : Time}
-    (hh : HealthyFor r g) :
-    NetService r g r.2.horizon :=
-  ⟨fun x i m hx hm y j hy hc _ hd =>
-      (netService_message_of_valid hv hh x i m hx hm y j hy hc hd).imp fun _ h =>
-        ⟨h.1, Or.inl h.2.1, h.2.2⟩,
-    fun x i B hx hB y j hy hc _ => netService_block_of_valid hv hnc hh x i B hx hB y j hy hc,
-    netService_signedRow_of_valid hv hh⟩
-
-/-- **The `healthy` field of `RegimeService`.** -/
-theorem regimeService_healthy : ∀ (r : (epbsSystem ep V).Run) g, (epbsSystem ep V).Valid r →
-    ¬ (epbsSystem ep V).Excuse r → HealthyFor r g →
-    NetService r g r.2.horizon :=
-  fun _ _ hv hnc hh => netService_of_valid hv hnc hh
 
 end Consensus.EpbsGoldilocks
 

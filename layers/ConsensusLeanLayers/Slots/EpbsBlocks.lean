@@ -14,8 +14,8 @@ public section
 /-! # Blocks, payloads and finality in a run of today's ePBS engine
 
 `placed` says what places are in the run, `finality_rules` that its chains follow the rules of
-finality, and `tied_of` what a node knows of finality. What honest validators sign for finality is
-the one thing that `tied_of` takes from elsewhere.
+finality, and `tied_by` what a node knows of finality. What honest validators sign for finality is
+the one thing that it takes from elsewhere.
 
 All this is said of every node, also of one that has turned faulty. The state of such a node is the
 one that it had at its last event, when it was honest (`good_any`). -/
@@ -31,14 +31,14 @@ variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] [Nonempty V] {
 /-! ## The state of any node -/
 
 /-- An honest node has genesis. -/
-theorem origin_honest (hc : Clean r) (ho : (honest r).Nonempty) : origin (params r) ∈ HonestBlocks r := by
+theorem origin_honest (hc : Faithful r) (ho : (honest r).Nonempty) : origin (params r) ∈ HonestBlocks r := by
   obtain ⟨y, hy⟩ := ho
   have hh := hc.valid.horizon_nonneg
   exact ⟨y, 0, 0, Nat.zero_le _, le_rfl, fun k hk => absurd hk (Nat.not_lt_zero k), fun hf => hy (r.2.point.faultyAt_mono hh hf),
     ProtocolBlocks.genesis_mem (Fine.start (sp := params r)).reach⟩
 
 /-- **The state of a node at a cut is in order** at the time of one of the events before, or it is that of the start. -/
-theorem good_cut (hc : Clean r) (ho : (honest r).Nonempty) (v : V) (i : Nat) : ∃ t, Good (r := r) t ⟨(Reads.atCut r v i).node.ac, (Reads.atCut r v i).node.fg⟩ ∧ 0 ≤ t ∧
+theorem good_cut (hc : Faithful r) (ho : (honest r).Nonempty) (v : V) (i : Nat) : ∃ t, Good (r := r) t ⟨(Reads.atCut r v i).node.ac, (Reads.atCut r v i).node.fg⟩ ∧ 0 ≤ t ∧
     ((∀ B ∈ (Reads.atCut r v i).node.fg.tree, B.root = (params r).genesisRoot) ∨ ∃ k < i, k < r.2.events.length ∧ evtTime r k = t) := by
   have hv := hc.exec
   induction i with
@@ -63,7 +63,7 @@ theorem good_cut (hc : Clean r) (ho : (honest r).Nonempty) (v : V) (i : Nat) : �
       exact ⟨t, h1, h2, h3.imp_right fun ⟨k, a, b⟩ => ⟨k, a.trans (Nat.lt_succ_self i), b⟩⟩
 
 /-- **At each moment every node is in order**, also one that has turned faulty. -/
-theorem good_any (hc : Clean r) (ho : (honest r).Nonempty) (v : V) (T : Nat) : ∃ t, Good t (EpbsRun.at r v T) := by
+theorem good_any (hc : Faithful r) (ho : (honest r).Nonempty) (v : V) (T : Nat) : ∃ t, Good t (EpbsRun.at r v T) := by
   rcases at_cases (r := r) v T with ⟨-, he⟩ | ⟨-, e⟩
   · obtain ⟨k, j, e, ℓ, E⟩ := early_of hc.exec he
     rw [E.is]
@@ -73,7 +73,7 @@ theorem good_any (hc : Clean r) (ho : (honest r).Nonempty) (v : V) (T : Nat) : �
     exact ⟨t, h⟩
 
 /-- **A node has a block other than genesis only after the slot of the block has begun.** -/
-theorem has_start (hc : Clean r) (ho : (honest r).Nonempty) {v : V} {T : Nat} {B : Beacon (Fintype.card V)} (hB : B ∈ (EpbsRun.at r v T).fg.tree) : B.root = (params r).genesisRoot ∨ 4 * B.slot < T := by
+theorem has_start (hc : Faithful r) (ho : (honest r).Nonempty) {v : V} {T : Nat} {B : Beacon (Fintype.card V)} (hB : B ∈ (EpbsRun.at r v T).fg.tree) : B.root = (params r).genesisRoot ∨ 4 * B.slot < T := by
   have hv := hc.exec
   have hΔ := r.1.ΔAC_pos
   -- the slot of a time before step `T`
@@ -119,7 +119,7 @@ theorem has_start (hc : Clean r) (ho : (honest r).Nonempty) {v : V} {T : Nat} {B
 theorem mem_offers {m : Moment r} {s : Nat} {Q : Proposal V (Spot r)} (h : Q ∈ m.offers s) : ∃ A ∈ m.fg.toFrame.tree, A.slot = s ∧ Q = proposal ⟨A.root⟩ := h
 
 /-- A vote for a place that somebody has fits its slot. -/
-theorem fits_of (hc : Clean r) {s : Nat} {x : Node} {A : Beacon (Fintype.card V)} (hA : A ∈ HonestBlocks r) (e : A.root = (target r s x).block.root) : (target r s x).Fits slot s := by
+theorem fits_of (hc : Faithful r) {s : Nat} {x : Node} {A : Beacon (Fintype.card V)} (hA : A ∈ HonestBlocks r) (e : A.root = (target r s x).block.root) : (target r s x).Fits slot s := by
   by_cases h : Fitting r s x
   · rw [target_fits h]
     obtain ⟨B, hB, e, h1, h2⟩ := h
@@ -132,9 +132,9 @@ theorem fits_of (hc : Clean r) {s : Nat} {x : Node} {A : Beacon (Fintype.card V)
 section Order
 variable [Ordered r] (c W η : Time)
 
-theorem slot_bot (hc : Clean r) (ho : (honest r).Nonempty) : slot (⊥ : Name r) = 0 := slot_eq hc (A := origin (params r)) ⟨origin_honest hc ho, rfl⟩
+theorem slot_bot (hc : Faithful r) (ho : (honest r).Nonempty) : slot (⊥ : Name r) = 0 := slot_eq hc (A := origin (params r)) ⟨origin_honest hc ho, rfl⟩
 
-theorem slot_mono (hc : Clean r) (ho : (honest r).Nonempty) : StrictMono (slot (r := r)) := by
+theorem slot_mono (hc : Faithful r) (ho : (honest r).Nonempty) : StrictMono (slot (r := r)) := by
   intro a b hab
   by_cases hb : ∃ B, Is b B
   · obtain ⟨B, hB, e⟩ := hb
@@ -157,7 +157,7 @@ theorem slot_mono (hc : Clean r) (ho : (honest r).Nonempty) : StrictMono (slot (
     exact Nat.one_pos
 
 /-- **What places are** in the run (`TodayEpbs.Placed`). -/
-theorem placed (hc : Clean r) (ho : (honest r).Nonempty) : Placed slot (run r c W η) (record r) justified where
+theorem placed (hc : Faithful r) (ho : (honest r).Nonempty) : Placed slot (run r c W η) (record r) justified where
   genesis := slot_bot hc ho
   later := slot_mono hc ho
   proposal s v Q hQ := by
@@ -205,7 +205,7 @@ private theorem passed {votes : Set (V × Nat × Name r)} {p : Nat × Name r} (h
 
 /-- **The chains of the run follow the rules of finality.** -/
 theorem finality_rules (hc : Clean r) : (record r).Rules (Finality.twoThirds V (Spot r)) := by
-  have h := Reading.rules (sound hc)
+  have h := (stock hc).rules (sound hc)
   refine ⟨TodayEpbs.tree h.tree, fun b j h1 h2 => ?_, fun b j T e => ?_⟩
   · obtain ⟨T, hT, e, hp⟩ := h.leave b.block j h1 h2
     exact ⟨⟨T, .open⟩, open_le.2 hT, e, passed hp⟩
@@ -215,7 +215,7 @@ theorem finality_rules (hc : Clean r) : (record r).Rules (Finality.twoThirds V (
     exact ⟨h1, h2, open_le.2 h3, passed h4, passed h5⟩
 
 /-- A node has the places on the way to those that it has. -/
-theorem has_below (hc : Clean r) {t : Time} {m : Moment r} (h : Good t m) {b a : Spot r} (hb : b ∈ m.has) (ha : a ≤ b) : a ∈ m.has := by
+theorem has_below (hc : Faithful r) {t : Time} {m : Moment r} (h : Good t m) {b a : Spot r} (hb : b ∈ m.has) (ha : a ≤ b) : a ∈ m.has := by
   obtain ⟨B, hB, eB, hp⟩ := hb
   obtain ⟨b, pb⟩ := b
   obtain ⟨a, pa⟩ := a
@@ -247,16 +247,13 @@ theorem has_finite {t : Time} {m : Moment r} (h : Good t m) : m.has.Finite := by
   rintro ⟨a, q⟩ ⟨A, hA, e, -⟩
   exact ⟨(A, q), ⟨hA, by cases q <;> simp⟩, congrArg (Place.mk · q) (Slots.Name.ext e)⟩
 
-/-- **What a node knows of finality**, except for what honest validators sign (`Framed.Tied`). -/
-theorem tied_of (hc : Clean r) (ho : (honest r).Nonempty) {locked : V → (time : Nat) → Spot r → Prop}
-    (signed : ∀ v t, ∀ b ∈ (run r c W η).has v t, ∀ h T, ∀ u ∈ honest r, (u, h, T) ∈ (record r).leaving b → ∃ t' < t, ∃ w, locked w t' T ∨ T ≤ (knows r w t').root) :
-    Tied (record r) justified (knows r) locked (run r c W η) (honest r) where
+/-- **What a node knows of finality**, for any quorum rule by which chains justify, except for what honest validators sign (`Framed.Tied`). -/
+theorem tied_by (hc : Faithful r) (ho : (honest r).Nonempty) {locked : V → (time : Nat) → Spot r → Prop} {H : Set V} {enough : Spot r → Set V → Prop}
+    (justifies : ∀ b h J, justified b = some (h, J) → J ≤ b ∧ (record r).height J = h ∧ Finality.Record.Passed enough ((record r).leaving b) (h, J))
+    (signed : ∀ v t, ∀ b ∈ (run r c W η).has v t, ∀ h T, ∀ u ∈ H, (u, h, T) ∈ (record r).leaving b → ∃ t' < t, ∃ w, locked w t' T ∨ T ≤ (knows r w t').root) :
+    Tied (record r) justified (knows r) locked (run r c W η) H enough where
   grows a b h := Reading.grows (sound hc) (TodayEpbs.block_le h)
-  justifies b h J e := by
-    obtain ⟨⟨i, T⟩, e1, e2⟩ := Option.map_eq_some_iff.1 e
-    obtain ⟨rfl, rfl⟩ := Prod.mk.inj e2
-    obtain ⟨h1, h2, h3⟩ := Reading.justifies (sound hc) e1
-    exact ⟨open_le.2 h1, h2, passed h3⟩
+  justifies := justifies
   same v t := rfl
   knows := ⟨fun v t => let ⟨_, h⟩ := good_any hc ho v t; has_finite h, fun v t b hb a ha => let ⟨_, h⟩ := good_any hc ho v t; has_below hc h hb ha⟩
   genesis v t := by
@@ -273,20 +270,30 @@ theorem tied_of (hc : Clean r) (ho : (honest r).Nonempty) {locked : V → (time 
     exact ⟨⟨⟨A.root⟩, .open⟩, ⟨A, hA, rfl, nofun⟩, congrArg (Option.map onSpot) e⟩
   signed := signed
 
+/-- The same for a fixed set. -/
+theorem tied_of (hc : Clean r) (ho : (honest r).Nonempty) {locked : V → (time : Nat) → Spot r → Prop}
+    (signed : ∀ v t, ∀ b ∈ (run r c W η).has v t, ∀ h T, ∀ u ∈ honest r, (u, h, T) ∈ (record r).leaving b → ∃ t' < t, ∃ w, locked w t' T ∨ T ≤ (knows r w t').root) :
+    Tied (record r) justified (knows r) locked (run r c W η) (honest r) := by
+  refine tied_by c W η hc ho (fun b h J e => ?_) signed
+  obtain ⟨⟨i, T⟩, e1, e2⟩ := Option.map_eq_some_iff.1 e
+  obtain ⟨rfl, rfl⟩ := Prod.mk.inj e2
+  obtain ⟨h1, h2, h3⟩ := (stock hc).justifies (sound hc) e1
+  exact ⟨open_le.2 h1, h2, passed h3⟩
+
 /-! ## Blocks and roots over time -/
 
 omit [Ordered r] in
 /-- A node never forgets a place. -/
-theorem stores (hc : Clean r) (v : V) {T T' : Nat} (h : T ≤ T') : (EpbsRun.at r v T).has ⊆ (EpbsRun.at r v T').has := (later hc.exec v h).has
+theorem stores (hc : Faithful r) (v : V) {T T' : Nat} (h : T ≤ T') : (EpbsRun.at r v T).has ⊆ (EpbsRun.at r v T').has := (later hc.exec v h).has
 
 /-- **A root never moves back.** -/
-theorem climbs (hc : Clean r) (ho : (honest r).Nonempty) (v : V) {T T' : Nat} (h : T ≤ T') : (EpbsRun.at r v T).root ≤ (EpbsRun.at r v T').root := by
+theorem climbs (hc : Faithful r) (ho : (honest r).Nonempty) (v : V) {T T' : Nat} (h : T ≤ T') : (EpbsRun.at r v T).root ≤ (EpbsRun.at r v T').root := by
   obtain ⟨_, h1⟩ := good_any hc ho v T
   obtain ⟨_, h2⟩ := good_any hc ho v T'
   exact (later hc.exec v h).root_le h2.honest (Goldilocks.Store.cache_invariants _ _ _ _ h2.fine.reach).1 (Goldilocks.Store.cache_invariants _ _ _ _ h1.fine.reach).1
 
 /-- **A block, as a proposal, is directly on its parent.** -/
-theorem proposal_covers (hc : Clean r) (ho : (honest r).Nonempty) {A : Beacon (Fintype.card V)} (hA' : A ∈ HonestBlocks r) (hs : 0 < A.slot) : (proposal (⟨A.root⟩ : Name r)).parent ⋖ (proposal (⟨A.root⟩ : Name r)).block := by
+theorem proposal_covers (hc : Faithful r) (ho : (honest r).Nonempty) {A : Beacon (Fintype.card V)} (hA' : A ∈ HonestBlocks r) (hs : 0 < A.slot) : (proposal (⟨A.root⟩ : Name r)).parent ⋖ (proposal (⟨A.root⟩ : Name r)).block := by
   have hne : (⟨A.root⟩ : Name r) ≠ ⊥ := fun e => by
     have h1 : slot (⟨A.root⟩ : Name r) = A.slot := slot_eq hc ⟨hA', rfl⟩
     rw [e, slot_bot hc ho] at h1
@@ -311,7 +318,7 @@ theorem proposal_covers (hc : Clean r) (ho : (honest r).Nonempty) {A : Beacon (F
     · exact h2.ne h3
 
 /-- **A proposal is a new block directly on its parent** (also `Quick.Rule.direct`), and comes with this block. -/
-theorem onParent (hc : Clean r) (ho : (honest r).Nonempty) (s : Nat) (v : V) : ∀ Q ∈ (run r c W η).received s v, Q.parent ⋖ Q.block ∧ Q.block ∈ (run r c W η).has v (4 * s + 1) := by
+theorem onParent (hc : Faithful r) (ho : (honest r).Nonempty) (s : Nat) (v : V) : ∀ Q ∈ (run r c W η).received s v, Q.parent ⋖ Q.block ∧ Q.block ∈ (run r c W η).has v (4 * s + 1) := by
   intro Q hQ
   obtain ⟨A, hA, hs, rfl⟩ := mem_offers hQ.1
   obtain ⟨_, h⟩ := good_any hc ho v (4 * s + 1)

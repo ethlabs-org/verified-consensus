@@ -53,9 +53,6 @@ theorem mem_viableTree_iff : B ∈ Φ.viableTree S ↔
 
 theorem viableTree_subset : Φ.viableTree S ⊆ S := fun _ h => (mem_viableTree_iff.mp h).1
 
-theorem viableTree_witness (hB : B ∈ Φ.viableTree S) :
-    ∃ W ∈ S, W ∈ Φ.viableHeads ∧ Φ.Anc B W := (mem_viableTree_iff.mp hB).2.2
-
 theorem ancestorCandidate_iff : Φ.AncestorCandidate B ↔
     Φ.Anc B Φ.F ∨ B ∈ Φ.viableTree Φ.tree := Iff.rfl
 

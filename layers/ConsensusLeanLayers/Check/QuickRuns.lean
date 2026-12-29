@@ -207,17 +207,23 @@ theorem lock_cap {v s} : ∀ L ∈ (Quick.stock (Today.locks count com 2 2) Φ (
     · rw [ite_eq_left ⟨rfl, by omega⟩]
     · rfl
   · exact (h1.trans (written_cap l hj hN h3)).trans (cap_ge (by omega))
+theorem few : Today.FewOthers com (run l) := fun s _ => by
+  change 2 * ({x | up x = false} : Set N8).ncard < (Set.univ : Set N8).ncard
+  rw [ncard_eq, Set.ncard_univ]
+  simp only [Nat.card_eq_fintype_card, Fintype.card_fin]
+  decide
 theorem holds_cap {v s} : ∀ X ∈ (wide 2 2 com rank Φ (run l).domain (quick l)).holds (run l) v s, X ≤ cap l s v := by
   have one : ∀ {w}, w ∈ (quick l).all v s → w.block ≤ cap l s v := fun hw => by
     obtain ⟨rfl, rfl, rfl⟩ := quick_all l hw
     change b ≤ _
     cases l <;> decide
-  rintro _ (⟨L, (hL | hL) | hL, rfl⟩ | ⟨w, hw, rfl⟩)
+  rintro _ (⟨L, (hL | hL) | hL, rfl⟩ | ⟨w, hw, rfl⟩ | ⟨h, -⟩)
   · exact lock_cap l L hL
   · obtain ⟨w, hw, h, -⟩ := (stock_own s).2 L hL
     exact h.trans (one hw)
   · rw [stock_new] at hL; exact hL.elim
   · exact one hw
+  · exact absurd (few l (s + 1) (Nat.zero_le _)) (not_lt.2 h)
 theorem binds_cap {v s St} : ∀ X ∈ (P l).binds (run l) v s St, X ≤ cap l s v := by
   intro X hX
   rcases binds_from hX with ⟨Y, hY, h⟩ | ⟨-, w, hw, -⟩
@@ -518,14 +524,9 @@ theorem runs : Optimistic.Runs 2 2 com rank (run l) record (fun _ => Option.none
     root := fun _ _ => Or.inl rfl
     pair := fun _ _ _ h => by cases h
     signed := fun _ _ _ _ _ _ _ _ h => h.elim }
+  first := fun _ _ _ _ _ _ _ _ _ h => h.elim
   finalizes := fun _ _ _ _ _ _ _ _ h => h.elim
   enough := by simp
-
-theorem few : Today.FewOthers com (run l) := fun s => by
-  change 2 * ({x | up x = false} : Set N8).ncard < (Set.univ : Set N8).ncard
-  rw [ncard_eq, Set.ncard_univ]
-  simp only [Nat.card_eq_fintype_card, Fintype.card_fin]
-  decide
 
 theorem good {s : Nat} (hs : l = false ∨ s < 2) : (run l).Good (P l).toCount s where
   arrive x hx v hv := by
@@ -591,13 +592,14 @@ theorem lockMatters : LockMatters := by
     have low : ∀ {w s}, w ∉ q'.all 0 s := fun hw => (List.mem_append.1 hw).elim (fun h => by rw [none'] at h; cases h) fun h => by rw [none'] at h; cases h
     rcases binds_from (committee := com) (rank := rank) (Φ := Φ) (dom := (run true).domain) (q := q') hX with ⟨Y, hY, h⟩ | ⟨-, w, hw, -⟩
     · refine h.trans ?_
-      obtain ⟨L, (hL | hL) | hL, rfl⟩ | ⟨w, hw, rfl⟩ := hY
+      obtain ⟨L, (hL | hL) | hL, rfl⟩ | ⟨w, hw, rfl⟩ | ⟨-, w, hw, rfl⟩ := hY
       · obtain ⟨-, j, hj, ⟨w, hw, -⟩ | ⟨H, N, hN, h2, -, h3⟩⟩ := (stock_own 2).1 L hL
         · exact (low hw).elim
         · exact h2.trans (written_cap true hj hN h3)
       · obtain ⟨w, hw, -⟩ := (stock_own 2).2 L hL
         exact (low hw).elim
       · rw [stock_new] at hL; exact hL.elim
+      · exact (low hw).elim
       · exact (low hw).elim
     · rw [none'] at hw; cases hw
   have h1 := walk_end true (v := 0) (s := 2) (H := .e) g0 (Or.inr ⟨rfl, by omega, by decide, by decide +kernel, by decide +kernel⟩) (by decide)

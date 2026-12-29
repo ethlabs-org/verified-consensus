@@ -23,13 +23,18 @@ SOURCES = {
     'Through': HEAD.format('public import Fix.Exports') + 'theorem through : size + 1 = 2 := rfl\n',
     # uses a lemma that is broken below: its statement is still there, so only the second proof is broken
     'Above': HEAD.format('public import Fix.Through') + 'theorem fine : size + 1 = 2 := through\ntheorem above : size * 3 = 3 := rfl\n',
+    # pins the axioms of a broken proof: counted, not listed
+    'Pinned': HEAD.format('public import Fix.Above') + "/-- info: 'above' does not depend on any axioms -/\n#guard_msgs in #print axioms above\n",
     # its private import is invisible to `Outside`, which needs no check
     'Private': HEAD.format('import Fix.Base') + 'theorem inside : ∃ n : Nat, 0 < n := ⟨size, size_pos⟩\n',
     'Outside': HEAD.format('public import Fix.Private') + 'theorem outside : ∃ n : Nat, 0 < n := inside\n',
     # the edited file has an error only with the option of the lakefile
     'Option': HEAD.format('') + 'theorem option (n : Nat) : n = n := rfl\n',
 }
-EXPECTED = {'Base.lean': {'size_eq'}, 'Through.lean': {'through'}, 'Above.lean': {'above'}, 'Option.lean': {'option'}}
+# a library with its own source folder, built on the other one
+OVER = {'Low': HEAD.format('public import Fix.Above') + 'theorem low : size * 3 = 3 := rfl\n',
+        'High': HEAD.format('public import Over.Low') + 'theorem high : 0 < size := size_pos\n'}
+EXPECTED = {'Low.lean': {'low'}, 'Base.lean': {'size_eq'}, 'Through.lean': {'through'}, 'Above.lean': {'above'}, 'Option.lean': {'option'}}
 
 
 spec = importlib.util.spec_from_file_location('broken_proofs', ROOT / 'scripts/broken-proofs.py')
@@ -67,10 +72,13 @@ def main():
         (base / 'lean-toolchain').write_text((ROOT / 'lean-toolchain').read_text())
         (base / 'lakefile.toml').write_text(
             'name = "fixture"\ndefaultTargets = ["Fix"]\n[leanOptions]\nautoImplicit = false\nweak.linter.none = true\n'
-            '[[lean_lib]]\nname = "Fix"\nglobs = ["Fix.+"]\n')
+            '[[lean_lib]]\nname = "Fix"\nglobs = ["Fix.+"]\n'
+            '[[lean_lib]]\nname = "Over"\nsrcDir = "top"\nglobs = ["Over.+"]\n')
         (base / '.gitignore').write_text('/.lake\n')
         for n, t in SOURCES.items(): (base / f'Fix/{n}.lean').write_text(t)
-        rc, out = run('lake', 'build', cwd=base)
+        (base / 'top/Over').mkdir(parents=True)
+        for n, t in OVER.items(): (base / f'top/Over/{n}.lean').write_text(t)
+        rc, out = run('lake', 'build', 'Fix', 'Over', cwd=base)
         expect('the base builds', rc == 0, out)
         for cmd in (['init', '-q'], ['add', '-A'], ['commit', '-qm', 'base'], ['worktree', 'add', '-q', str(tree)]):
             rc, out = run('git', *cmd, cwd=base)
@@ -86,10 +94,11 @@ def main():
         rc, out = listed(tree)
         got = {}
         for l in out.split('\n'):
-            if l.startswith('Fix/'): file = got.setdefault(l[4:], set())
+            if l.startswith(('Fix/', 'top/Over/')): file = got.setdefault(l.split('/')[-1], set())
             elif (m := re.match(r'  \d+: (\w+): ', l)): file.add(m[1])
         expect('it lists every broken proof, and no other', rc == 1 and got == EXPECTED, f'{got}\n{out}')
-        expect('it checks what sees the change, and stops at a module that hides it', 'checked 6 of the 7 modules' in out, out)
+        expect('it checks what sees the change, and stops at a module that hides it', 'checked 9 of the 10 modules' in out, out)
+        expect('it counts a pinned output that differs', '1 `#guard_msgs` checks' in out, out)
         expect('nothing in the checkouts or the cache has changed', state() == before)
         expect('no temporary files remain', not any((d / 'tmp').iterdir()))
 

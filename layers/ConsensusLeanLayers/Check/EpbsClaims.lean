@@ -56,7 +56,7 @@ theorem root_chain {s C} (hu : r.Uncontested (lev slot rank k c committee f K r 
 theorem takes {v s} {S : Look V (Place onPayload)} {C H : Place onPayload} (ht : S.time ≤ 4 * s + 6) (hsub : S.resolved ⊆ S.all) (hfit : ∀ x X, (x, X) ∈ S.resolved → X.Fits slot s) (hH : r.Head (lev slot rank k c committee f K r W) v s S H)
     (hu : r.Uncontested (lev slot rank k c committee f K r W) (s + 1) C) (hm : Majority (ncards V) s S.resolved S.all C)
     (hin : (forHead (lim f K) (domain r) v s S.time).Fits C) : C ≤ H := by
-  refine strong_takes R (Strong.majority hsub R.chain.tree) hsub hfit hH (fun X hX => ?_) ?_ hm hin
+  refine head_takes R hsub hfit hH (fun X hX => ?_) ?_ hm.wins hin
   · obtain ⟨Y, hY, hXY⟩ := binds_held hX
     exact one_down R.chain.tree (hu v s (Nat.lt_succ_self s) Y hY) le_rfl hXY
   · exact root_chain R hu v ht
@@ -151,9 +151,11 @@ theorem leader_walk {s p Q} (hs : r.Good (lev slot rank k c committee f K r W).t
   have finMaj : {C | Majority (ncards V) s S.resolved S.all C}.Finite := (hk.finite p S.time).subset fun C hC =>
     have ⟨_, _, hY, hCY⟩ := voter hc hC
     Walk.sees h hk (Or.inl rfl) hY hCY
-  obtain ⟨M, hM, top⟩ := greatest finMaj ⟨_, maj (fol p (4 * s + 4) (by omega))⟩ fun C hC D hD => share look_sub hc ht hC hD
-  obtain ⟨h1, h2, h3, h4⟩ := sole_head R hs ⟨hlead, honly⟩ hW hlone hws he (Strong.majority look_sub ht) (Strong.majority view_sub ht) hM (fun al => (al.majority fun _ h => h).1 hM) (supporter hc hM)
-    (top (maj (fol p _ (by omega)))) (top (maj (fol w _ (by omega)))) (fun v d hd D hD hMD => law.free v (s + 1) _ (by omega) D hD fun u t ht X hX => (top (maj (hL u t (by omega) X hX))).trans hMD)
+  obtain ⟨M, hM, top⟩ := greatest finMaj ⟨_, maj (fol p (4 * s + 4) (by omega))⟩ fun C hC D hD => hC.wins.one look_sub hc ht hD.wins
+  obtain ⟨x, Y, hY, hMY, -⟩ := hM.wins.supporter hc
+  obtain ⟨h1, -, h2, h3, h4⟩ := sole_head R hs ⟨hlead, honly⟩ hW hlone hws he hM.wins
+    (top (maj (fol p _ (by omega)))) (top (maj (fol w _ (by omega)))) (Ahead.of_free (Walk.sees h hk (Or.inl rfl) hY hMY) fun D hMD => ⟨fun hD => law.free p (s + 1) _ (by omega) D hD fun u t ht X hX => (top (maj (hL u t (by omega) X hX))).trans hMD,
+      fun hD => law.free w (s + 1) _ (by omega) D hD fun u t ht X hX => (top (maj (hL u t (by omega) X hX))).trans hMD⟩)
     fun X hX => top (maj (low hX))
   exact ⟨h1, h2, fun H hH => h4 _ (fun X hX => (top (maj (low hX))).trans h3) H hH⟩
 
@@ -260,7 +262,7 @@ theorem lasting (few : Today.FewOthers committee r) : r.Steady (lev slot rank k 
     have fits : ∀ t ≤ 4 * s + 6, ∀ i, 4 * i + 2 ≤ t → (∃ X, r.result v i = some X ∧ L.block ≤ X) → (lim f K v t).Fits L.block := fun t ht i hi hX =>
       inside_univ (L := lim f K v t) ▸ (lawful R).stays v (s + 1) t (by omega) (4 * i + 2) hi L.block (Or.inl (result_known R hX)) hu _ (fun _ _ _ _ => trivial) trivial fun _ _ _ _ _ _ => trivial
     refine ⟨fun ⟨i, hi, hX⟩ hall _ => ?_, fun ⟨i, hi, hX⟩ => ?_⟩
-    · have hk := backTo_eq (GiveUp.tolerated_of_all (P := lev slot rank k c committee f K r W) (K := committee) (v := v) (cards V) h (few s) hall)
+    · have hk := backTo_eq (GiveUp.tolerated_of_all (P := lev slot rank k c committee f K r W) (K := committee) (v := v) (cards V) h (few s (Nat.zero_le s)) hall)
       exact pull_eq (fits (4 * s + 5) (by omega) i (by omega) hX) hk.ge
     · exact pull_eq (fits (4 * s + 6) le_rfl i (by omega) hX) le_rfl
 
@@ -278,10 +280,10 @@ theorem guarantees : Guarantees f K (lev slot rank k c committee f K r W) r k (o
   obtain ⟨safe, live⟩ := starts R
   have out := fun few => have ⟨h1, h2⟩ := lasting R few; F.outage h le_rfl h1 h2
   have final : Today.FewOthers committee r → FinalStays f (lev slot rank k c committee f K r W) r k (outcome (lev slot rank k c committee f K r W) r W) := fun few m e v s C O hsm hC n hn u t ht b hb p hp =>
-    final_on (n := n + 2) R.finality R.tied (honest_votes R.enough) h.climbs (lawful R)
+    final_on (n := n + 2) R.finality (R.tied.toBacked (honest_votes R.enough)) h.climbs (lawful R)
       (fun u t ht X hX => (out few).2 m e v s C O hsm hC n (fun i a b => hn i a (by omega)) u t (by omega) X (Or.inl hX)) (by omega) hb hp
   have key := fun off v s (S : Look V (Place onPayload)) => heads_on R off (v := v) (s := s) (S := S) (L := (lev slot rank k c committee f K r W).binds r v s S) (by rintro _ ⟨_, ⟨L, _, rfl⟩, rfl⟩; exact pull_fits)
-  exact ⟨safe, live, fun few => (out few).1, final, fun off fin v s S _ => (key off v s S).1 (locks_finite fin rest v s S) (tog v s S), fun off v s S H h2 => ((key off v s S).2 H h2).imp_right fun h3 => ⟨trivial, h3⟩⟩
+  exact ⟨safe, live, fun few => (out few).1, final, fun off fin v s S _ => (key off v s S).1 (locks_finite fin rest v s S) (tog v s S), fun off v s S H h2 => ((key off v s S).2 H h2).imp_right (And.imp_left fun h3 => ⟨trivial, h3⟩)⟩
 
 omit R in
 /-- What binds a member of slot `s + 1` rests on a lock that it held before the vote of this slot, or on its result of slot `s`. -/

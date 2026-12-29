@@ -132,7 +132,7 @@ private theorem final_accountable (hc : Clean r) : Accountable (1 / 3) r.2 .fina
     obtain rfl : b = ⟨C.root⟩ := Slots.Name.ext e.symm
     obtain ⟨A, hA, e, -⟩ := (g.isStore.below_iff (sound hc) hC).1 h
     exact ⟨A, hA, e⟩
-  have key := Finality.accountable_on Finality.conflictShows Finality.twoThirdsMeet (Reading.rules (sound hc))
+  have key := Finality.accountable_on Finality.conflictShows Finality.twoThirdsMeet ((stock hc).rules (sound hc))
     (A := K u i ∪ K v j) (fun b hb a ha => hb.imp (down g b · a ha) (down g' b · a ha))
     (.inl ⟨b, hb, rfl⟩) (.inr ⟨b', hb', rfl⟩) hf hf' one
   have seen : ∀ c ∈ K u i ∪ K v j, ∀ a ∈ Reading.onChain c, ∃ x ∈ r.2.ViewIdx u i ∪ r.2.ViewIdx v j, r.2.signerOf x = some (r.2.key a.val) ∧ x.msg = .data (.fg a) := fun c hcK a ha =>
@@ -164,7 +164,7 @@ confirmation. -/
 theorem engineAlways (hc : Clean r) : EngineAlways r := by
   rcases isEmpty_or_nonempty V with hV | hV
   · exact ⟨fun _ _ _ _ _ _ _ v => (hV.false v).elim, fun _ _ v => (hV.false v).elim, fun _ _ v => (hV.false v).elim⟩
-  have := ordered hc
+  have := ordered hc.toFaithful
   refine ⟨fun c₁ c₂ g₁ g₂ hr h₁ h₂ => ?_, fun g hg => ?_, fun g hg => ?_⟩
   · cases c₁ <;> cases c₂ <;> cases h₁ <;> cases h₂ <;>
       first | exact final_nested hc | exact fun _ _ _ _ => List.prefix_rfl | exact absurd hr (by decide)

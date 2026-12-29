@@ -1,20 +1,85 @@
 module
-public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadInclusion.Line
-public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Inputs
-public import ConsensusLean.Instances.EpbsGoldilocks.Statements.Correct
-import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Invariant
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Output
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LedgerPrefix
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.AnchorWindow
-import ConsensusLean.Instances.EpbsGoldilocks.Proofs.FGProjection.Main
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Reductions.Read
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Inclusion
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Ledger
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.Invariant
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockExpiry
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.CastStore
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadReceipt
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RunAncestry
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Retained
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SignedRows
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Kernel
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.PoolSeats
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Invariant
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Refined
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.NextComparable
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.LineDomain
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Transfer.Refined
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.EarlyCut
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockFrame
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Outcome.CallReplay
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LogChain
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.PtcRelayRun
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.ReadCuts
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.BlockSlots
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Ptc
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.Agree
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.OptimisticRead
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CastOwnBallot
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.AttReleasedBefore
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Chains
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.ReportPair
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.LineViability
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Cache
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Service
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.HeadEmitted
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockSlotRead
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CarryCast
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Progress
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Head
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Shares
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LogStep
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.RefinedAncestry
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.TargetSlot
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.SlotStartOwn
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Transition
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Progress
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Report.ClosePrefix
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.ProposalHeight
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.SeedAssembly
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.QuorumFree
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Outage.Timing
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AvailablePrefix
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.FrameHeaders
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Output
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimeStatements
+import ConsensusLean.ProtocolBlocks.Lemmas.Arithmetic.ProposerGap
+import ConsensusLean.Lemmas.Blocks.Facts
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.Window
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.Proposes
+import ConsensusLean.ProtocolBlocks.Lemmas.Compose.Run.Components
+import ConsensusLean.Instances.EpbsGoldilocks.Proofs.FGProjection.Main
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.BlockService
+import ConsensusLean.Lemmas.Model.Protection
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.FixedFaults
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.Safety
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.SameState
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.Heights
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.Replay
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.CatchUp
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.ChildBinds
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Ledger
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.OutboxShape
+import ConsensusLean.ProtocolBlocks.Lemmas.Frame
+public import ConsensusLean.Instances.EpbsGoldilocks.Statements.Correct
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LedgerPrefix
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.AnchorWindow
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Reductions.Read
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Adopt
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.ReaderBatch
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Proposal
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.ProposalHonest
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Retained
 
 public section
 
@@ -34,22 +99,6 @@ namespace Consensus.EpbsGoldilocks
 
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {r : (epbsSystem ep V).Run}
   {st : Start} {σ : Nat} {x : Node}
-
-/-- **An honest proposal from slot `σ` on is above `x`**, if its proposer is ready at the slot
-start. -/
-theorem VotedLine.le_proposal (h : VotedLine r st σ x) (hr : SleepyReadInputs ep V) {i : Nat}
-    {A : Beacon (Fintype.card V)} (hA : HonestProposal r i A) (hσ : σ ≤ A.slot)
-    (hst : st.slot < A.slot)
-    (hready : ReadyRead ep r (r.2.key A.proposer) (4 * r.1.ΔAC * A.slot))
-    (hd : 4 * r.1.ΔAC * A.slot + r.1.ΔAC ≤ r.2.horizon) :
-    RunExtends r x ⟨A.root, .pending⟩ := by
-  have hte := proposed_time hA.1
-  have hcast := hr.deadlineCast r st h.run h.service hA.1 hst (by rw [hte]; exact hready)
-    (by rw [hte]; exact hA.2)
-  have line : VotedLine r st A.slot x :=
-    ⟨h.run, h.service, hst.le, fun a j ha has => h.le_vote ha (hσ.trans has.ge)⟩
-  obtain ⟨a, j, ha, has⟩ := line.vote_exists (r.2.key A.proposer) hd
-  exact heads_target_heldProposal h.run.clean.1 hA hcast ha has ▸ line.votes a j ha has
 
 /-- A finalized block above FULL of `B`, in the store of the reader `y` at `u`. -/
 private theorem final_store (hclean : CleanRun r) {B : Beacon (Fintype.card V)}

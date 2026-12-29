@@ -308,10 +308,6 @@ theorem parentRoot_eq (g : Nat) (p : ParentRef) : parentRoot g p = (match p with
   | .root => some g
   | .digest r => some (taggedRoot g r)) := by cases p <;> rfl
 
-/-- Read the digest paired with the first matching header. -/
-theorem rootOf_eq (hs : List (Header Info × Nat)) (h : Header Info) :
-    rootOf hs h = (hs.find? fun q => q.1 == h).map (·.2) := by rfl
-
 /-- A block header contains its parent reference, slot, input and encoded payloads. -/
 theorem headerOf_eq (B : Blk sp) : headerOf sp B =
     ⟨parentRef sp.genesisRoot B.parent, B.slot, B.input, encodeInfo B.fgPayload B.acPayload⟩ := by
@@ -538,10 +534,6 @@ theorem fgUpdate_eq (st : State sp binding)
       (Node.acToFG st.node st.now).1.record st.self B with
     | none => rfl
     | some ar => rcases ar with ⟨a, r⟩; rfl
-
-/-- With no remaining fuel the parent walk returns no headers. -/
-theorem chainTo_zero_eq (blocks : Nat → Option (Blk sp)) (B : Blk sp) :
-    chainTo blocks 0 B = [] := by rfl
 
 /-- Walk a non-genesis parent's chain before appending the current header. -/
 theorem chainTo_succ_eq (blocks : Nat → Option (Blk sp)) (fuel : Nat) (B : Blk sp) :

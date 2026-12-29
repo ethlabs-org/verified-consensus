@@ -47,24 +47,6 @@ private theorem delivery_label_cut {i : Nat} {v : V} {o : (Model.protoOf (compil
   · simp only [simTrace_label, hk, Option.map_some]
   · simpa only [simTrace_time, hk, Option.elim_some, Model.Event.time] using ht
 
-/-- A visited object decoding to a message has an explicit processing cut in its delivery. -/
-private theorem received_message_processAt {i : Nat} {v : V}
-    {o : (Model.protoOf (compiled F) E).Object}
-    {t : Time} {m : A.Msg} (he : rho.events[i]? = some (.deliver v o t))
-    (h : ∃ w ∈ delivered e.codec e.adapter (Model.digests rho.hash o)
-        (stateAt e rho v i) (wireOf e o),
-      canonEvent e.codec (Model.digests rho.hash o) w = some (.message m)) :
-    ∃ k, cutMap e rho i ≤ k ∧ k < cutMap e rho (i + 1) ∧
-      (simTrace e rho).projAC.ProcessAt (rho.ownKey v) k m ∧ (simTrace e rho).time k = t := by
-  obtain ⟨r, hr, l, hl, hm⟩ := deliverRecs_message_call e.codec _
-    (runProposer rho hn) (digestOf e rho) (rho.ownKey v) t i m _ _ 0 h
-  have hr' : r ∈ eventCuts e rho i := by
-    rw [eventCuts_deliver e rho i v o t he]
-    exact hr
-  obtain ⟨k, hlo, hhi, hcall, ht⟩ := delivery_label_cut e rho he hr'
-  rw [hl] at hcall
-  exact ⟨k, hlo, hhi, ⟨l, Compose.projAC_callAt.mpr hcall, Or.inl hm⟩, ht⟩
-
 /-- A visited object decoding to an attestation has a direct processing call at receipt time,
 even if the attestation was already pooled. -/
 theorem received_att_processAt {i : Nat} {v : V} {o : (Model.protoOf (compiled F) E).Object}
@@ -83,20 +65,6 @@ theorem received_att_processAt {i : Nat} {v : V} {o : (Model.protoOf (compiled F
   obtain ⟨k, hlo, hhi, hcall, ht⟩ := delivery_label_cut e rho he hr'
   rw [hl] at hcall
   exact ⟨k, hlo, hhi, Or.inl hcall, ht⟩
-
-/-- A message carried by a non-refused receipt is processed at that same delivery. -/
-theorem received_carried_message_processAt {i : Nat} {v : V}
-    {o : (Model.protoOf (compiled F) E).Object} {t : Time} {m : A.Msg}
-    {w : ShapeObj (Fintype.card V) e.skel.Kind I e.Body}
-    (he : rho.events[i]? = some (.deliver v o t))
-    (ha : ¬ Refuses e.codec e.adapter (Model.digests rho.hash o)
-      (stateAt e rho v i) (wireOf e o))
-    (hm : w ∈ (wireOf e o).carried)
-    (hd : canonEvent e.codec (Model.digests rho.hash o) w = some (.message m)) :
-    ∃ k, cutMap e rho i ≤ k ∧ k < cutMap e rho (i + 1) ∧
-      (simTrace e rho).projAC.ProcessAt (rho.ownKey v) k m ∧ (simTrace e rho).time k = t :=
-  received_message_processAt e rho he
-    ⟨w, carried_subset_delivered_self e.codec e.adapter _ ha hm, hd⟩
 
 end Consensus.Goldilocks.NodeAsChainShape.CanonicalTrace
 

@@ -15,72 +15,13 @@ majority), the two views have the same voters and the same scores on the blocks 
 `C ∈ Ty`, and every child of `X` in `Ty` is in `Tp` (`isBest_transfer`). Only the winner is
 compared: a competitor eligible in `Φy` but not in `Φp` has no majority, so its score is below
 `C`'s. When `X` is a viable head of neither frame, every child of `X` is eligible in both, and
-the same holds with the same scores (`isBest_transfer_low`). Used by the Sleepy suffix
-(`Growing/Sleepy/Service/Suffix`). The anchor of a
+the same holds with the same scores (`isBest_transfer_low`). The anchor of a
 well-formed frame extends `F` (`fcRoot_anc_getAnchor`), and a nonempty set of tree blocks
 has a best block (`exists_isBest`). -/
 
 namespace Consensus.Goldilocks.AC
 
 variable {FGP : Type} {sp : ACParams}
-
-/-- **The best child carries over** (see the module docstring). -/
-theorem isBest_transfer {Φp Φy : Frm sp.n FGP} {Tp Ty : Set (Blk sp.n FGP)} {Vp Vy : View sp.n}
-    {σ : Int} {tp ty : Time} {X C : Blk sp.n FGP} (hXv : X ∈ Φp.viableHeads)
-    (hCs : C.slot ≠ sp.slot tp) (hvot : voters Vp.votes = voters Vy.votes)
-    (hsc : ∀ B ∈ Φp.tree, B ∈ Φy.tree →
-      headScore sp Φy Vy σ B = headScore sp Φp Vp σ B)
-    (hTp : Tp ⊆ Φp.tree) (hTy : Ty ⊆ Φy.tree) (hCy : C ∈ Ty)
-    (hrefl : ∀ B ∈ Ty, B.parent = some X.root → B ∈ Tp)
-    (hC : IsBest sp (headScore sp Φp Vp σ)
-      {B | B ∈ Tp ∧ B.parent = some X.root ∧ headEligible sp Φp tp Vp σ B} C) :
-    IsBest sp (headScore sp Φy Vy σ)
-      {B | B ∈ Ty ∧ B.parent = some X.root ∧ headEligible sp Φy ty Vy σ B} C := by
-  obtain ⟨⟨hCp, hCX, hCel⟩, hbest⟩ := hC
-  have hmaj : (voters Vp.votes).ncard < 2 * headScore sp Φp Vp σ C := by
-    rcases hCel with h | h | h
-    · exact absurd ⟨X, hXv, hCX⟩ h
-    · exact absurd h hCs
-    · exact h
-  refine ⟨⟨hCy, hCX, Or.inr (Or.inr ?_)⟩, fun B hB hBC => ?_⟩
-  · rw [← hvot, hsc C (hTp hCp) (hTy hCy)]; exact hmaj
-  have hBp := hrefl B hB.1 hB.2.1
-  rw [hsc B (hTp hBp) (hTy hB.1), hsc C (hTp hCp) (hTy hCy)]
-  by_cases hel : headEligible sp Φp tp Vp σ B
-  · exact hbest B ⟨hBp, hB.2.1, hel⟩ hBC
-  · left
-    have : ¬ (voters Vp.votes).ncard < 2 * headScore sp Φp Vp σ B :=
-      fun h => hel (Or.inr (Or.inr h))
-    omega
-
-/-- **The best child carries over below low parents**: when `X` is a viable head of neither
-frame (by root), every child of `X` is eligible in both, so with the same scores, `C ∈ Ty` and
-every child of `X` in `Ty` in `Tp`, the best child carries over. -/
-theorem isBest_transfer_low {Φp Φy : Frm sp.n FGP} {Tp Ty : Set (Blk sp.n FGP)}
-    {Vp Vy : View sp.n} {σ : Int} {tp ty : Time} {X C : Blk sp.n FGP}
-    (hXp : ∀ W ∈ Φp.viableHeads, W.root ≠ X.root) (hXy : ∀ W ∈ Φy.viableHeads, W.root ≠ X.root)
-    (hsc : ∀ B ∈ Φp.tree, B ∈ Φy.tree →
-      headScore sp Φy Vy σ B = headScore sp Φp Vp σ B)
-    (hTp : Tp ⊆ Φp.tree) (hTy : Ty ⊆ Φy.tree) (hCy : C ∈ Ty)
-    (hrefl : ∀ B ∈ Ty, B.parent = some X.root → B ∈ Tp)
-    (hC : IsBest sp (headScore sp Φp Vp σ)
-      {B | B ∈ Tp ∧ B.parent = some X.root ∧ headEligible sp Φp tp Vp σ B} C) :
-    IsBest sp (headScore sp Φy Vy σ)
-      {B | B ∈ Ty ∧ B.parent = some X.root ∧ headEligible sp Φy ty Vy σ B} C := by
-  have low : ∀ {Φ : Frm sp.n FGP} {t V B}, (∀ W ∈ Φ.viableHeads, W.root ≠ X.root) →
-      B.parent = some X.root → headEligible sp Φ t V σ B := fun hX hB =>
-    Or.inl fun ⟨W, hW, hBW⟩ => hX W hW (Option.some_injective _ (hBW.symm.trans hB))
-  obtain ⟨⟨hCp, hCX, -⟩, hbest⟩ := hC
-  refine ⟨⟨hCy, hCX, low hXy hCX⟩, fun B hB hBC => ?_⟩
-  have hBp := hrefl B hB.1 hB.2.1
-  rw [hsc B (hTp hBp) (hTy hB.1), hsc C (hTp hCp) (hTy hCy)]
-  exact hbest B ⟨hBp, hB.2.1, low hXp hB.2.1⟩ hBC
-
-/-- The anchor of a well-formed frame extends `F`: it is `F` or the deepest of a set
-holding `F`, and a live lock block is viable (so above `F`) or at or below it. -/
-theorem fcRoot_anc_getAnchor {Φ : Frm sp.n FGP} (hΦ : FrameOK Φ) (A : ACState sp.n) (t : Time) :
-    Φ.Anc Φ.F (getAnchor sp A Φ t) :=
-  finalized_anc_getAnchor hΦ A t
 
 /-- A nonempty set of blocks of a well-formed frame's tree has a best block for any score. -/
 theorem exists_isBest {Φ : Frm sp.n FGP} (hΦ : FrameOK Φ) {S : Set (Blk sp.n FGP)}

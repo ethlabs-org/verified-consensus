@@ -37,26 +37,6 @@ def VoteStart {n : Nat} (g : Nat) (s : ACState n) : Prop :=
 theorem voteStart_initial {n : Nat} (g : Nat) : VoteStart g (ACState.initial g : ACState n) :=
   ⟨(ACState.initial g : ACState n).mayVote, rfl⟩
 
-/-- The initial state with exactly the selected slots enabled for each validator.
-All state fields other than vote permission keep their initial values. -/
-noncomputable def committeeStart {n : Nat} (g : Nat) (K : CommitteeDict n) :
-    Fin n → ACState n := by
-  classical
-  exact fun y => { ACState.initial g with mayVote := fun s => decide (y ∈ K.committee s) }
-
-/-- Vote permission is precisely slot-committee membership. -/
-theorem committeeStart_mayVote {n : Nat} (g : Nat) (K : CommitteeDict n) (y : Fin n)
-    (s : Nat) : (committeeStart g K y).mayVote s = true ↔ y ∈ K.committee s := by
-  classical
-  simp [committeeStart]
-
-/-- Full selection recovers the complete stock initial state. -/
-theorem committeeStart_full {n : Nat} (g : Nat) :
-    committeeStart g (CommitteeDict.full n) = fun _ => ACState.initial g := by
-  classical
-  funext y
-  simp [committeeStart, CommitteeDict.full, ACState.initial]
-
 variable {FGP : Type} (sp : ACParams)
 
 /-- An AC trace of the Goldilocks AC. -/
@@ -109,11 +89,6 @@ structure CarryAt (tr : GTrace sp FGP) (U : Set (Blk sp.n FGP)) (y : Fin sp.n) (
       v₁.slot = s ∧ v₂.slot = s ∧
       HeldBefore e.readPoint v₁ (sp.ts s + 3 * sp.Δ) ∧
       HeldBefore e.readPoint v₂ (sp.ts s + 3 * sp.Δ)
-
-/-- **`Carry(s, S, B)`**: `Carry_y(s, S, B)` at every honest vote of slot `s + 1`. -/
-def Carry (tr : GTrace sp FGP) (H : Set (Fin sp.n)) (U : Set (Blk sp.n FGP)) (s : Nat)
-    (CV : Set (Vote sp.n)) : Prop :=
-  ∀ y ∈ H, ∀ i e, VoteAt tr y i e → e.msg.slot = s + 1 → CarryAt tr U y i e s CV
 
 end Consensus.Goldilocks.AC
 

@@ -22,10 +22,10 @@ variable {P : Parts V B} (r : Run P)
 structure Renewed (g H a : Nat) : Prop where
   good : r.outcome.GoodFrom g a
   /-- As long as the slots stay good, a node that is up when it may propose, 4 delays after a slot
-  began, was up for the vote after each earlier good slot, or had voted early. It may have slept
-  through the count that comes after the vote. -/
+  began, was up for the vote after each earlier good slot up to slot `a`, or had voted early. It may
+  have slept through the count that comes after the vote. After slot `a` it may sleep. -/
   stayed : ∀ s, (∀ i, g ≤ i → i < s → r.outcome.good i) → ∀ v ∈ r.upTo s 4, ∀ i, g ≤ i → i < s →
-    v ∈ r.upTo i 5 ∨ v ∈ r.early (i + 1)
+    i ≤ a → v ∈ r.upTo i 5 ∨ v ∈ r.early (i + 1)
   /-- When the votes of slot `g` have arrived, no node has a block above height `H`. -/
   old : ∀ v, ∀ b ∈ (r.state v (4 * g + 2)).known.chains, P.text.record.height b ≤ H
   /-- **Before the count of slot `a` a node holds a lock on a block above height `H`**, that is not

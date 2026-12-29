@@ -8,15 +8,14 @@ public import ConsensusLeanLayers.Slots.EpbsShownObligations
 
 `HealthyRun` is what the certified statement claims of a healthy run. It has two parts. Here they
 are for the output `confirmed`, which serves the available and the stable capability, in the words
-and with the numbers of the certified statement, but for two things:
+and with the numbers of the certified statement.
 
-* `Clean` leaves out runs in which a forged signature or a hash collision occurs, as the certified
-  statement does. It also leaves out committees of a single member.
-* Transactions take up to `4 X + 10` delays from their submission or from the heal point, whichever
-  is later, and there up to `4 X + 7`.
+`Clean` leaves out runs in which a forged signature or a hash collision occurs, as the certified
+statement does.
 
-The timeout is at least three times the number of FG slots, as in the certified statement. Nothing
-is asked of payloads: both hold even if every payload is withheld.
+The timeout is at least three times the number of FG slots, as in the certified statement. Safety
+asks nothing of payloads: it holds even if every payload is withheld. Transactions get in where good
+slots recur (`GoodSlotsOn`).
 
 **`AsksRead` is the link that they rest on**, besides `ShownRead`: what the engine says after each
 event fits the paper level at moments (`TodayEpbsQuick.Asks`). It is proved in `EpbsAsksRead`, and
@@ -54,7 +53,7 @@ def AsksRead : Prop := ∀ [Ordered r] (c W η : Time), Clean r → 4 * r.1.ΔAC
 `HealthyRun.healedSafe`: any two reads are compatible, and what one node shows only grows. This is
 about reads after every event. -/
 def EngineHealedSafe : Prop := ∀ (cap : Capability) (X : (epbsAdvert ep).Idx) (gst : Time),
-  cap ≠ .final → Clean r → 3 * ep.fgSlots ≤ ep.timeout →
+  cap ≠ .final → Clean r → (ep.fgSlots ≤ ep.timeout ∧ 6 ≤ ep.timeout) →
     Healthy (epbsAdvert ep) r.2 gst →
       LedOn (epbsLeaders ep) (epbsAdvert ep) r.2 cap X (readyFrom (epbsAdvert ep) r.2 gst)
         (healFrom (epbsAdvert ep) r.2 cap X gst) →
@@ -62,15 +61,18 @@ def EngineHealedSafe : Prop := ∀ (cap : Capability) (X : (epbsAdvert ep).Idx) 
           (healFrom (epbsAdvert ep) r.2 cap X gst)
 
 /-- **Transactions reach every ready reader** from the heal point on, as in
-`HealthyRun.healthyLive`, if leaders come until the end of the run. The latency is `4 X + 9` delays
-instead of `4 X + 6`. In both statements the delay in which a transaction spreads comes on top. -/
-def EngineHealthyLive : Prop := ∀ (cap : Capability) (X : (epbsAdvert ep).Idx) (gst : Time),
-  cap ≠ .final → Clean r → 3 * ep.fgSlots ≤ ep.timeout →
+`HealthyRun.healthyLive`, if every `N` slots have a good one until the end of the run. The latency
+is the certified `4 N + 12` delays. The delay in which a transaction spreads comes on top. Leaders
+need to come only until the heal point. -/
+def EngineHealthyLive : Prop := ∀ (cap : Capability) (X : (epbsAdvert ep).Idx) (N : ℕ+)
+  (gst : Time), cap ≠ .final → Clean r → (ep.fgSlots ≤ ep.timeout ∧ 6 ≤ ep.timeout) →
     Healthy (epbsAdvert ep) r.2 gst →
       LedOn (epbsLeaders ep) (epbsAdvert ep) r.2 cap X (readyFrom (epbsAdvert ep) r.2 gst)
-        r.2.horizon →
-        (reads r.2).TxLive (delays r.2 (epbsAdvert ep).params.catchUp) .confirmed
-          (healFrom (epbsAdvert ep) r.2 cap X gst) (delays r.2 (4 * (X.1 : Nat) + 9))
+        (healFrom (epbsAdvert ep) r.2 cap X gst) →
+        GoodSlotsOn r.2 N (readyFrom (epbsAdvert ep) r.2 gst) r.2.horizon →
+          (reads r.2).TxLive (delays r.2 (epbsAdvert ep).params.catchUp) .confirmed
+            (healFrom (epbsAdvert ep) r.2 cap X gst)
+            (delays r.2 ((epbsTxAdvert ep N).params.latency cap X))
 
 end Consensus.Layers.Slots.EpbsRun
 end

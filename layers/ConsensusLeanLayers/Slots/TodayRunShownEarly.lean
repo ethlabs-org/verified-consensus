@@ -39,7 +39,7 @@ noncomputable abbrev trimmed (S : Setup) (rho : Run (compiled (goldilocks S)) E)
 
 namespace Asks
 
-variable (R : Asks S rho hn c W η v τ t j k i true) (hc : Clean S rho true)
+variable (R : Asks S rho hn c W η v τ t j k i true) (hc : Faithful S rho true)
 include R hc
 
 /-- **Today's record counts as here.** -/
@@ -87,7 +87,7 @@ omit hc in
 theorem reader_early : TodayCalls.Reader (trimmed S rho hn c W η) v t i j := trim_reader R.reader
 
 /-- Today's head is one that the claims about nodes allow. -/
-theorem leads_early (hV : (text S rho hn).Valid) :
+theorem leads_early (hV : (text S rho hn).Valid (counts S rho hn)) :
     TodayCalls.Leads (trimmed S rho hn c W η) v t i j
       (headOf S rho hn ((simTraceAt S rho hn).state (rho.ownKey v) k).ac
         ((simTraceAt S rho hn).state (rho.ownKey v) k).fg.toFrame τ) :=
@@ -112,8 +112,8 @@ slots are good from `g` on, and the others are few from slot `lo` on. -/
 structure Early (S : Setup) (rho : Run (compiled (goldilocks S)) E)
     (hn : 1 ≤ Fintype.card V) [Ordered S rho hn] (c W η : Time) (life g h p : Nat)
     (lo : Nat := 0) : Prop where
-  clean : Clean S rho true
-  valid : (text S rho hn).Valid
+  clean : Faithful S rho true
+  valid : (text S rho hn).Valid (counts S rho hn)
   sure : Optimistic.Link.Sure (trimmed S rho hn c W η) life g h lo
   near : h ≤ p ∧ g ≤ p
   /-- The slots up to the one that gives the head are settled. -/
@@ -174,18 +174,19 @@ end Early
 /-! ## From a good start -/
 
 /-- **A run whose slots are all good** gives this from its start. -/
-theorem early_start (hc : Clean S rho true) (hV : (text S rho hn).Valid)
+theorem early_start (hc : Faithful S rho true) (hV : (text S rho hn).Valid (counts S rho hn))
     (hf : (run S rho hn c W η true).Follows)
     (ha : Optimistic.Assumed (run S rho hn c W η true)
-      (fun s => ↑((today S rho c W η).committee s)) (finals S rho hn))
-    (hq : 3 * (run S rho hn c W η true).honestᶜ.ncard < 2 * Nat.card V)
+      (fun s => ↑((today S rho c W η).committee s)) (finals S rho hn) (counts S rho hn))
+    {honest : Nat → Set V} (hq : Optimistic.NodesBacked (run S rho hn c W η true)
+      (fun s => ↑((today S rho c W η).committee s)) honest (counts S rho hn))
     (few : ∀ s, 2 * (reached (run S rho hn c W η true) s).ncard <
       (↑((today S rho c W η).committee s) : Set V).ncard)
     (good : ∀ s, time E (4 * s + 2) ≤ rho.horizon →
       (outcomeOf true (run S rho hn c W η true)).good s) :
     Early S rho hn c W η S.k 0 0 0 := by
   have D := sure_start (params (E := E) S hn).two_le_k (params (E := E) S hn).two_le_c hV
-    (trim_follows hf) (trim_assumed ha) hq few
+    (trim_follows hf) (trim_assumed ha) (trim_backed hq) fun s _ => few s
   have st : ∀ {v τ t j k i}, Asks S rho hn c W η v τ t j k i true → ∀ n, n ≤ j →
       (Oc (trimmed S rho hn c W η)).Settled S.k 0 n := fun R n hn' =>
     ⟨fun i _ hi => trim_good (good i (((time_le (by

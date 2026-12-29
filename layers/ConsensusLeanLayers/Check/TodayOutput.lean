@@ -243,7 +243,7 @@ end
 /-- **Recovery of the output.** -/
 theorem outputRecovers {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {k c : Nat} : OutputRecovers V B k c := by
   intro committee rank r f justified K honest head g H a Φ P d hr hh hmem few hren
-  obtain ⟨⟨safe, live, -⟩, ha, after⟩ := recovers_after committee rank r f justified K honest g H a hr hmem few hren
+  obtain ⟨⟨safe, live, -⟩, ha, after⟩ := recovers_after committee rank r f justified K _ g H a hr.toBacked hmem (hr.finality.binds few) hren
   have h : r.Follows P := hr.chain
   have hk := hr.tied.knows
   have hf : ∀ v t, (Φ v t).cross.Finite := fun v t => (hk.finite v t).subset fun _ ⟨_, _, hW, hC⟩ => hk.below v t _ (hr.tied.same v t ▸ hW.1) _ hC
@@ -258,18 +258,19 @@ theorem outputRecovers {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {k 
       have hlast := hv.2 (by have := hs.2.1; omega)
       have ht : 2 ≤ t := by have := hs.2.1; unfold slotAt at this; omega
       obtain ⟨t1, t2⟩ := slotAt_le ht
-      have aw : ∀ i, g ≤ i → i < slotAt t → v ∈ r.up i 5 := fun i h1 h2 => by
+      have aw : ∀ i, g ≤ i → i < slotAt t → v ∈ r.up i 5 ∨ a < i := fun i h1 h2 => by
         rcases Nat.lt_or_ge i (slotAt t - 1) with h3 | h3
         · exact hren.stayed (slotAt t - 1) (fun i' h4 h5 => (Nat.le_total i' a).elim (hren.good i' h4) fun h6 => hs.1 i' h6 (by omega)) v (h.before _ 4 6 (by omega) hlast) i h1 h3
         · obtain rfl : i = slotAt t - 1 := by omega
-          exact h.before _ 5 6 (by omega) hlast
+          exact Or.inl (h.before _ 5 6 (by omega) hlast)
       obtain ⟨l1, l2⟩ := A.locks v aw
       refine head_has h hk hf hg hv.1 hC (one (followed_at h A.roots (by omega))) (fun _ => A.fits v (h.before _ 2 _ (by omega) hv.1) C (fun X => one) t t1 (by omega)) (fun X hX => one ?_) (hh v t hv)
       rcases hX with hX | hX | hX
       · exact l1 X (Or.inr (Or.inl ⟨_, hX⟩))
       · exact l1 X (Or.inl hX)
       · obtain ⟨m, e, hX⟩ := before_cases hX
-        exact l2 m e X hX
+        obtain rfl : m = slotAt t - 1 := by omega
+        exact l2 _ e (h.before _ 5 6 (by omega) hlast) X hX
     · refine followed_at h (after _ hs).roots ?_
       unfold slotAt; omega
   exact ⟨R.hasAll hd safe, R.live hd safe live, fun p X hX => R.safe_fresh hd safe hX⟩

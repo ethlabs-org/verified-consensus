@@ -179,15 +179,6 @@ theorem iff_compiled (S : Setup) (P : (F : ProtocolFamily schema) → Leaders F 
     rintro _ _ rfl h; cases h; rfl
   exact h _ _ (goldilocksFamily_eq S) (leaders_heq S)
 
-/-- The direct family is correct exactly when the compiled shape is. -/
-theorem correct_iff_compiled (S : Setup) (V : Type) [Fintype V] [DecidableEq V]
-    (K : Contract ProgressReq) :
-    CorrectProtocol (sysOf schema (goldilocksFamily S) V) ((goldilocksLeaders S).progress V) K ↔
-      CorrectProtocol (sysOf schema (compiled (goldilocks S)) V)
-        (shapeProgress (goldilocks S) V) K := by
-  rw [← shapeLeaders_progress]
-  exact iff_compiled S fun F L => CorrectProtocol (sysOf schema F V) (L.progress V) K
-
 end Consensus.Goldilocks
 
 end

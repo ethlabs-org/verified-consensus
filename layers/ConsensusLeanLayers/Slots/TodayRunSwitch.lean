@@ -82,7 +82,7 @@ def EngineClaims (on : Bool) : Prop := ∀ c W η : Time, Clean S rho on → 4 *
 
 /-- **A good slot of the world is a good slot of the run**, if its votes are due before the run
 ends. The good slots of the world are the same for both settings. -/
-def GoodReadWith (on : Bool) : Prop := ∀ [Ordered S rho hn] (c W η : Time), Clean S rho on →
+def GoodReadWith (on : Bool) : Prop := ∀ [Ordered S rho hn] (c W η : Time), Faithful S rho on →
   let r := run S rho hn c W η on; let w := today S rho c W η
   ∀ s, w.time s 2 ≤ rho.horizon →
     (∀ d ≤ 6, w.time s d ≤ rho.horizon → r.upTo s d = w.up s d) ∧

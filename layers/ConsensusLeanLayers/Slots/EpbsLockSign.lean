@@ -17,7 +17,8 @@ public section
 
 `locks_sign`: each lock that a node has when it signs, and that still binds, lies on a block that
 the level locks for this node by then, or below one. A node signs in its tick. At the start of a
-slot it has then no vote of the slot but its own, so it has confirmed nothing early. -/
+slot it has then no vote of the slot but its own. So if it signs with a block that it has just
+confirmed, it is the whole committee (`Lone`). -/
 
 set_option linter.style.longLine false
 
@@ -36,6 +37,16 @@ theorem held_stock {t : Nat} (h1 : 4 * s + 2 ≤ t) (h2 : t ≤ 4 * s + 5) {X : 
   change 2 ≤ t ∧ ∃ Y ∈ (paper r c W η).holds (run r c W η) v ((t - 2) / 4), X ≤ Y
   rw [show (t - 2) / 4 = s by omega]
   exact ⟨by omega, N.block, ⟨N, hN, rfl⟩, hX⟩
+
+omit [DecidableEq V] [Nonempty V] [Fintype V] in
+/-- Who holds a lock on a block holds one on each block below it. -/
+theorem _root_.Consensus.Layers.Chain.Quick.locked_below {B : Type} [PartialOrder B] [OrderBot B] {q : Quick V B} {P : Parts V B} {R : Chain.Run V B} {v : V} {t : Nat} {T X : B} (hX : q.locked P R v t X) (h : T ≤ X) : q.locked P R v t T :=
+  hX.imp (fun ⟨h1, Y, h2, h3⟩ => ⟨h1, Y, h2, h.trans h3⟩) fun ⟨h1, w, h2, h3⟩ => ⟨h1, w, h2, h.trans h3⟩
+
+omit [DecidableEq V] [Nonempty V] [Fintype V] in
+/-- And what it can sign with is good for each block below too. -/
+theorem _root_.Consensus.Layers.Chain.Quick.signs_below {B : Type} [PartialOrder B] [OrderBot B] {q : Quick V B} {P : Parts V B} {R : Chain.Run V B} {v : V} {t : Nat} {T X : B} (hX : q.signs P R v t X) (h : T ≤ X) : q.signs P R v t T :=
+  hX.imp (Quick.locked_below · h) fun ⟨h1, w, h2, h3⟩ => ⟨h1, w, h2, h.trans h3⟩
 
 /-- An early confirmation holds 1 delay into its slot. -/
 theorem held_write {X : Spot r} {w : Write V (Spot r)} (hw : w ∈ (quick r).all v (s + 1)) (hX : X ≤ w.block) : (quick r).locked (paper r c W η) (run r c W η) v (4 * s + 5) X := by
@@ -95,39 +106,68 @@ theorem gives_votes {d : Nat} {t : Time} {m : Moment r} {w : Write V (Spot r)} (
     exact fun y hy => hy.1
   · cases h
 
-/-- **At the start of a slot a node confirms nothing**: before anything reaches it, it has only its own vote of the slot. -/
-theorem none_at_start (hc : Clean r) {k : Nat} (hk : r.2.events[k]? = some (Model.Event.tick v (time r (4 * (s + 1))))) {l : Nat} (hl : l ≤ k) (hs : (params r).slot (evtTime r l) = s + 1) {m : Moment r} (hm : m ∈ checks r v l) {w : Write V (Spot r)}
-    (hw : w.votes.resolved ⊆ m.heads (s + 1)) (h3 : ThreeQuarters (fun _ A => A.ncard) (committee r c W η) (s + 1) w.votes w.block) : False := by
+omit [Ordered r] in
+/-- What a node does at the start of a slot, it does in its tick. -/
+theorem start_tick (hv : (epbsSystem ep V).Valid r) {k : Nat} (hk : r.2.events[k]? = some (Model.Event.tick v (time r (4 * (s + 1))))) {l : Nat} (hl : l ≤ k) (hs : (params r).slot (evtTime r l) = s + 1)
+    {ev} (hev : r.2.events[l]? = some ev) (hy : ev.node = v) (hp : ev.phase ≠ 0) : l = k := by
+  have e4 : time r (4 * (s + 1)) = 4 * r.1.ΔAC * ((s + 1 : Nat) : Int) := by unfold time; push_cast; ring
+  by_contra hne
+  have h1 := Family.events_before_slotStart r hv e4 hk l (lt_of_le_of_ne hl hne) ev hev hy hp
+  rw [← evtTime_of_getElem hev] at h1
+  exact absurd h1 (not_lt.2 ((ProtocolBlocks.ts_le_iff_le_slot (params r) (Family.cutTime_succ_mem hv (List.getElem?_eq_some_iff.1 hev).1).1 (s + 1 : Nat)).2 (Int.ofNat_le.2 hs.ge)))
+
+variable (r c W η) in
+/-- **Node `v` alone confirms a block at or above `X` at the start of slot `s + 1`**, in its tick `k`. It is the whole committee, and has just voted. -/
+structure Lone (v : V) (s k : Nat) (X : Spot r) : Prop where
+  all : committee r c W η (s + 1) = {v}
+  casts : ∃ y, CastIn (sp := paramsOf r v) (eventLog r v k) (.head y) ∧ y.slot = s + 1
+  wrote : ∃ w ∈ (quick r).all v (s + 1), X ≤ w.block
+
+theorem Lone.below {k : Nat} {T X : Spot r} (L : Lone r c W η v s k X) (h : T ≤ X) : Lone r c W η v s k T :=
+  { L with wrote := let ⟨w, h1, h2⟩ := L.wrote; ⟨w, h1, h.trans h2⟩ }
+
+/-- The lock holds 1 delay later. -/
+theorem Lone.held {k : Nat} {X : Spot r} (L : Lone r c W η v s k X) : (quick r).locked (paper r c W η) (run r c W η) v (4 * s + 5) X :=
+  let ⟨_, h1, h2⟩ := L.wrote; held_write h1 h2
+
+/-- **Who confirms a block at the start of a slot is the whole committee**: before anything reaches the node, it has only its own vote of the slot. -/
+theorem lone_start (hc : Faithful r) {k : Nat} (hk : r.2.events[k]? = some (Model.Event.tick v (time r (4 * (s + 1))))) {l : Nat} (hl : l ≤ k) (hs : (params r).slot (evtTime r l) = s + 1) {m : Moment r} (hm : m ∈ checks r v l) {w : Write V (Spot r)}
+    (hw : w.votes.resolved ⊆ m.heads (s + 1)) (h3 : ThreeQuarters (fun _ A => A.ncard) (committee r c W η) (s + 1) w.votes w.block) :
+    committee r c W η (s + 1) = {v} ∧ ∃ y, CastIn (sp := paramsOf r v) (eventLog r v k) (.head y) ∧ y.slot = s + 1 := by
   have hv := hc.exec
   have e4 : time r (4 * (s + 1)) = 4 * r.1.ΔAC * ((s + 1 : Nat) : Int) := by unfold time; push_cast; ring
   have hkl := (List.getElem?_eq_some_iff.1 hk).1
-  have htk : evtTime r k = time r (4 * (s + 1)) := evtTime_of_getElem hk
   obtain ⟨j, e, ℓ, he, -⟩ := mem_checks.1 hm
   obtain ⟨ev, hev, hy⟩ := log_event he
   have hp : ev.phase ≠ 0 := by
     cases ev with
     | restart w t => obtain rfl : w = v := hy; exact ((check_in hv hm).2.1 t hev).elim
     | _ => nofun
-  have hlk : l = k := by
-    by_contra hne
-    have h1 := Family.events_before_slotStart r hv e4 hk l (lt_of_le_of_ne hl hne) ev hev hy hp
-    rw [← evtTime_of_getElem hev] at h1
-    have h2 := (ProtocolBlocks.ts_le_iff_le_slot (params r) (Family.cutTime_succ_mem hv (List.getElem?_eq_some_iff.1 hev).1).1 (s + 1 : Nat)).2 (Int.ofNat_le.2 hs.ge)
-    exact absurd h1 (not_lt.2 h2)
-  subst hlk
+  obtain rfl := start_tick hv hk hl hs hev hy hp
+  have htk : evtTime r l = time r (4 * (s + 1)) := evtTime_of_getElem hk
   have hh : r.2.point.HonestAt v (evtTime r l) := by rw [htk]; exact (show r.2.ExecutionValid from hv).honest_only _ (List.mem_of_getElem? hk)
-  have own : backers w.votes w.block ∩ committee r c W η (s + 1) ⊆ {v} := by
-    rintro z ⟨⟨Y, hY, -⟩, -⟩
+  have own : ∀ z ∈ backers w.votes w.block, z = v ∧ ∃ y u, (y, u) ∈ (Reads.atCut r v (l + 1)).node.ac.heads ∧ y.slot = s + 1 ∧ r.2.key y.signer = v := by
+    rintro z ⟨Y, hY, -⟩
     obtain ⟨y, u, hy, -, hys, e⟩ := hw hY
     obtain ⟨rfl, -⟩ := Prod.mk.inj e
-    exact slotStart_pool_own hv (s := s) (by rw [← e4]; exact hk) hh ((check_in hv hm).2.2.1 hy) hys.ge
-  have h1 := Set.ncard_le_ncard own (Set.toFinite _)
+    have h1 := (check_in hv hm).2.2.1 hy
+    have h2 := slotStart_pool_own hv (s := s) (by rw [← e4]; exact hk) hh h1 hys.ge
+    exact ⟨h2, y, u, h1, hys, h2⟩
+  have h1 := Set.ncard_le_ncard (show backers w.votes w.block ∩ committee r c W η (s + 1) ⊆ {v} from fun z hz => (own z hz.1).1) (Set.toFinite _)
   rw [Set.ncard_singleton] at h1
   unfold ThreeQuarters at h3
   dsimp only at h3
-  rw [committee_card hv] at h3
-  have : 2 ≤ (params r).committeeSize := hc.many
-  omega
+  have h4 : 0 < (committee r c W η (s + 1)).ncard := by rw [committee_card hv]; exact seats_pos
+  obtain ⟨z, hz, hzc⟩ := Set.nonempty_of_ncard_ne_zero (show (backers w.votes w.block ∩ committee r c W η (s + 1)).ncard ≠ 0 by omega)
+  obtain ⟨rfl, y, u, hy', hys, hyv⟩ := own z hz
+  obtain ⟨x, hx⟩ := Set.ncard_eq_one.1 (show (committee r c W η (s + 1)).ncard = 1 by omega)
+  refine ⟨by rw [hx] at hzc ⊢; rw [Set.mem_singleton_iff.1 hzc], y, ?_, hys⟩
+  obtain ⟨k', hk', hcast⟩ := held_cast hv hkl (m := .head y) (.inl ⟨y, u, rfl, hy'⟩) (congrArg some (by rw [← hyv]; exact (r.2.key.symm_apply_apply y.signer).symm)) hh
+  obtain ⟨-, hsend, -⟩ := cast_event hv hcast
+  have hsk : (params r).slot (evtTime r k') = s + 1 := ((event_casts hv z k').own _ hcast).2.1.symm.trans hys
+  obtain rfl : k' = l := by
+    rcases hsend with h | ⟨_, h⟩ <;> exact start_tick hv hk (Nat.lt_succ_iff.1 hk') hsk h rfl nofun
+  exact hcast
 
 /-! ## After the count -/
 
@@ -152,7 +192,7 @@ theorem fast_lasts {sp : Goldilocks.AC.ACParams} {A : State sp.n} {Φ : Frame sp
     omega
 
 /-- **The locks right after the count**, in slot `s + 1`: each lies below one that the level holds then. -/
-theorem counted_held (hc : Clean r) {i : Nat} (hi : r.2.events[i]? = some (Model.Event.tick v (time r (4 * s + 6)))) (x₀)
+theorem counted_held (hc : Faithful r) {i : Nat} (hi : r.2.events[i]? = some (Model.Event.tick v (time r (4 * s + 6)))) (x₀)
     {L : EpbsGoldilocks.Lock} (hL : L ∈ (AC.tick (params r) (withInput (Reads.atCut r v i).node x₀).ac (Reads.atCut r v i).node.fg.toFrame (time r (4 * s + 6)) (r.2.ownKey v)).1.locks) (hx : s + 1 ≤ L.expiry)
     {X : Spot r} (hX : node Slots.Name.root X = L.target) (hr : (atTick r v (4 * s + 6)).root ≤ X) :
     (∃ M ∈ (full r c W η v s).all, X ≤ M.block) ∨ ∃ N ∈ (first r c W η v (s + 1)).all, X ≤ N.block := by
@@ -215,10 +255,10 @@ theorem counted_held (hc : Clean r) {i : Nat} (hi : r.2.events[i]? = some (Model
 
 /-! ## The signature -/
 
-/-- **A node signs with locks that the level holds by then.** -/
-theorem locks_sign (hc : Clean r) (c W η : Time) {k j n : Nat} {e} {ℓ} (he : (eventLog r v k)[j]? = some e) (hl : e.cut = .ac ℓ) (hcall : ℓ.call = .toFG) (hn : evtTime r k = time r n)
+/-- **A node signs with locks that the level holds then**, or did up to 2 delays before, or it is the whole committee and signs with what it has just confirmed. -/
+theorem locks_sign (hc : Faithful r) (c W η : Time) {k j n : Nat} {e} {ℓ} (he : (eventLog r v k)[j]? = some e) (hl : e.cut = .ac ℓ) (hcall : ℓ.call = .toFG) (hn : evtTime r k = time r n)
     {L : EpbsGoldilocks.Lock} (hL : L ∈ (e.acPre : State (Fintype.card V)).locks) (hx : (params r).slot (evtTime r k) ≤ L.expiry) {X : Spot r} (hX : node Slots.Name.root X = L.target) (hr : (before r v k j).root ≤ X) :
-    ∃ t' ≤ n, (quick r).locked (paper r c W η) (run r c W η) v t' X := by
+    (∃ t' ≤ n, n ≤ t' + 2 ∧ (quick r).locked (paper r c W η) (run r c W η) v t' X) ∨ ∃ s, n = 4 * (s + 1) ∧ Lone r c W η v s k X := by
   have hv := hc.exec
   have hΔ := r.1.ΔAC_pos
   have hne : ℓ.call ≠ .restart := by rw [hcall]; exact nofun
@@ -231,6 +271,9 @@ theorem locks_sign (hc : Clean r) (c W η : Time) {k j n : Nat} {e} {ℓ} (he : 
     by_contra h'
     rw [hn] at h
     exact absurd h (not_le.2 (mul_lt_mul_of_pos_right (by exact_mod_cast not_le.1 h') hΔ))
+  have steps' : ∀ {a : Nat}, evtTime r k < time r a → n < a := fun {a} h => by
+    rw [hn] at h
+    exact_mod_cast lt_of_mul_lt_mul_right h hΔ.le
   have ts : ∀ {a : Nat}, a ≤ (params r).slot (evtTime r k) → time r (4 * a) ≤ evtTime r k := fun {a} h => by
     refine le_of_eq_of_le ?_ ((ProtocolBlocks.ts_le_iff_le_slot (params r) h0 (a : Nat)).2 (Int.ofNat_le.2 h))
     change ((4 * a : Nat) : Int) * r.1.ΔAC = 4 * r.1.ΔAC * ((a : Nat) : Int)
@@ -250,15 +293,17 @@ theorem locks_sign (hc : Clean r) (c W η : Time) {k j n : Nat} {e} {ℓ} (he : 
   have h4 : time r (4 * (s + 1)) ≤ evtTime r k := ts hslot.ge
   have hn4 : 4 * (s + 1) ≤ n := steps h4
   have h8 : k < cut r (4 * (s + 1 + 1)) := cutlt (ts' (by omega))
+  have hn8 : n < 4 * (s + 1 + 1) := steps' (ts' (by omega))
   rcases lt_or_ge (evtTime r k) (time r (4 * s + 6)) with hlt | hge
   · -- before the count
     have hk1 := cutle h4
     have hk2 := cutlt hlt
+    have hn6 := steps' hlt
     have P := (((begins hc c W η v s).cuts hc hk1 hk2.le).event hc fun _ _ _ _ => ⟨hslot, hlt⟩).2 j e he
     obtain ⟨three, S, K, hS⟩ := P.below
     obtain ⟨M, hM, e1, -⟩ := K.1.here L hL hx X hX hr
     rcases hS M (part_all.2 ⟨_, hM⟩) with ⟨N, hN, h⟩ | ⟨w, hw, h⟩
-    · exact ⟨4 * s + 4, by omega, held_stock (by omega) (by omega) hN (e1.ge.trans h)⟩
+    · exact .inl ⟨4 * s + 4, by omega, by omega, held_stock (by omega) (by omega) hN (e1.ge.trans h)⟩
     -- where this early confirmation comes from
     have hsub : ∀ m ∈ (List.range j).flatMap (atCall r v k), m ∈ checks r v k := fun m hm => by
       obtain ⟨i, hi, hm⟩ := List.mem_flatMap.1 hm
@@ -272,25 +317,28 @@ theorem locks_sign (hc : Clean r) (c W η : Time) {k j n : Nat} {e} {ℓ} (he : 
         exact ⟨k, le_rfl, hslot, m, hsub m hm, h⟩
     obtain ⟨d, hd, l, hl', hsl, m, hm, hg⟩ : ∃ d, (d = 1 ∨ d = 2) ∧ ∃ l ≤ k, (params r).slot (evtTime r l) = s + 1 ∧ ∃ m ∈ checks r v l, gives r (s + 1) d (evtTime r l) m = some w :=
       hw.elim (fun h => ⟨1, .inl rfl, src 1 h⟩) fun h => ⟨2, .inr rfl, src 2 h⟩
-    have hq : w ∈ quick r v (s + 1) d := mem_done.2 ⟨l, hl'.trans_lt hk, hsl, m, hm, hg⟩
-    by_cases h5 : 4 * s + 5 ≤ n
-    · refine ⟨4 * s + 5, h5, held_write (List.mem_append.2 ?_) (e1.ge.trans h)⟩
+    have hq' : w ∈ quick r v (s + 1) d := mem_done.2 ⟨l, hl'.trans_lt hk, hsl, m, hm, hg⟩
+    have hq : w ∈ (quick r).all v (s + 1) := by
       rcases hd with rfl | rfl
-      · exact .inl hq
-      · exact .inr hq
-    · exfalso
+      · exact List.mem_append_left _ hq'
+      · exact List.mem_append_right _ hq'
+    by_cases h5 : 4 * s + 5 ≤ n
+    · exact .inl ⟨4 * s + 5, h5, by omega, held_write hq (e1.ge.trans h)⟩
+    · -- it signs right at the start of the slot
       have hn' : n = 4 * (s + 1) := by omega
       rw [hn, hn'] at htick
-      exact none_at_start hc htick hl' hsl hm (gives_votes hg) (three w hw)
+      obtain ⟨h6, h7⟩ := lone_start hc htick hl' hsl hm (gives_votes hg) (three w hw)
+      exact .inr ⟨s, hn', h6, h7, w, hq, e1.ge.trans h⟩
   · -- after the count
+    left
     have hn6 : 4 * s + 6 ≤ n := steps hge
     have hk6 := cutle hge
-    have done' : (∃ M ∈ (full r c W η v s).all, X ≤ M.block) ∨ (∃ N ∈ (first r c W η v (s + 1)).all, X ≤ N.block) → ∃ t' ≤ n, (quick r).locked (paper r c W η) (run r c W η) v t' X := by
+    have done' : (∃ M ∈ (full r c W η v s).all, X ≤ M.block) ∨ (∃ N ∈ (first r c W η v (s + 1)).all, X ≤ N.block) → ∃ t' ≤ n, n ≤ t' + 2 ∧ (quick r).locked (paper r c W η) (run r c W η) v t' X := by
       rintro (⟨M, hM, h⟩ | ⟨N, hN, h⟩)
       · rcases full_below M hM with ⟨N, hN, h'⟩ | ⟨w, hw, h'⟩
-        · exact ⟨4 * s + 4, by omega, held_stock (by omega) (by omega) hN (h.trans h')⟩
-        · exact ⟨4 * s + 5, by omega, held_write hw (h.trans h')⟩
-      · exact ⟨4 * s + 6, hn6, held_stock (by omega) (by omega) hN h⟩
+        · exact ⟨4 * s + 5, by omega, by omega, held_stock (by omega) (by omega) hN (h.trans h')⟩
+        · exact ⟨4 * s + 5, by omega, by omega, held_write hw (h.trans h')⟩
+      · exact ⟨4 * s + 6, hn6, by omega, held_stock (by omega) (by omega) hN h⟩
     have r6 : (atTick r v (4 * s + 6)).root ≤ X := hroot hk6
     by_cases ht : ∃ i : Nat, r.2.events[i]? = some (Model.Event.tick v (time r (4 * s + 6)))
     swap
@@ -323,6 +371,15 @@ theorem locks_sign (hc : Clean r) (c W η : Time) {k j n : Nat} {e} {ℓ} (he : 
     · have only : ∀ l : Nat, i + 1 ≤ l → r.2.events[l]? ≠ some (Model.Event.tick v (time r (4 * s + 6))) := fun l hl h => by have := one l h; omega
       rw [(locks_late hc v hk6 h8 (only k hik)).2 j e he, locks_until hc v (hci.trans (Nat.le_succ i)) only k hik h8.le, c1] at hL
       exact hL
+
+/-- Either way the level allows it to sign. -/
+theorem signs_of {k n : Nat} {X : Spot r} (h : (∃ t' ≤ n, n ≤ t' + 2 ∧ (quick r).locked (paper r c W η) (run r c W η) v t' X) ∨ ∃ s, n = 4 * (s + 1) ∧ Lone r c W η v s k X) :
+    ∃ t' ≤ n, n ≤ t' + 2 ∧ (quick r).signs (paper r c W η) (run r c W η) v t' X := by
+  rcases h with ⟨t', h1, h1', h2⟩ | ⟨s, rfl, L⟩
+  · exact ⟨t', h1, h1', .inl h2⟩
+  · refine ⟨_, le_rfl, by omega, .inr ⟨by omega, ?_⟩⟩
+    rw [Nat.mul_div_cancel_left _ (by decide)]
+    exact L.wrote
 
 /-- info: 'Consensus.Layers.Slots.EpbsRun.locks_sign' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

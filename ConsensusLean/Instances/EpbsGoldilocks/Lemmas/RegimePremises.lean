@@ -1,8 +1,13 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Contract
-public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Height
-public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.LocalRun
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.CallStore
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Healing
+public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.FG.Store.Certificates
+import ConsensusLean.Lemmas.Model.Laws
+import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Chains
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Invariant
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.LocalRun
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Run.Growing.QuorumFacts
 
 public section
@@ -46,28 +51,6 @@ def FaultyShort (r : (epbsSystem ep V).Run) : Prop :=
 
 theorem faultyShort_iff {r : (epbsSystem ep V).Run} : FaultyShort r ↔
     ∀ hn, FaultyFail (runTrace r.2 hn) (honestAt r.2) r.2.horizon := Iff.rfl
-
-/-- A clean sleepy run on which the faulty validators alone never pass a certificate. -/
-structure RunSleepy (r : (epbsSystem ep V).Run) : Prop where
-  clean : CleanRun r
-  fail : FaultyShort r
-  sleepy : (epbsSystem ep V).Sleepy (epbsProgress ep V).toExternal (epbsContract ep) r
-
-/-- **`DrainedAt` for the proofs**: the reset height is a parameter `rh` with the facts of
-`ResetBound`, and the healthy premise counts no validators. -/
-structure DrainedFrom (r : (epbsSystem ep V).Run) (g : Time) (rh : Nat) (a : Time) (u : Nat)
-    (z : Time) : Prop where
-  slots : ep.fgSlots ≤ ep.timeout
-  margin : g ≤ 4 * r.1.ΔAC * u - r.1.ΔAC
-  healthy : HealthyFor r g
-  reset : ResetPremisesAt r g rh a z
-  drain : drainTime ep r a ≤ u
-  le_horizon : z ≤ r.2.horizon
-  bound : ResetBound r g rh r.2.horizon
-
-theorem DrainedFrom.run {r : (epbsSystem ep V).Run} {g : Time} {rh : Nat} {a : Time} {u : Nat}
-    {z : Time} (h : DrainedFrom r g rh a u z) (hc : CleanRun r) : RunHealthy r g :=
-  ⟨hc, h.healthy⟩
 
 end Consensus.EpbsGoldilocks
 end

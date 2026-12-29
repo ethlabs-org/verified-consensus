@@ -20,21 +20,35 @@ open Chain Finality Framed
 
 variable {V B : Type} [PartialOrder B] [OrderBot B]
 
-/-- **The chain is renewed in slot `a`**, after a disturbance that ended before slot `g`. -/
-structure Renewed (f : Record V B) (P : Parts V B) (r : Run V B) (g H a : Nat)
-    (o : Outcome V B := r.outcome P) : Prop where
-  good : o.GoodFrom g a
+/-- **A disturbance is over by slot `g`**, and no node had a block above height `H` then. `free`
+says in which slots a node may sleep. If nothing is said, in none. -/
+structure Before (r : Run V B) (f : Record V B) (o : Outcome V B) (g H : Nat)
+    (free : Nat → Prop := fun _ => False) : Prop where
   /-- As long as the slots stay good, whoever is awake now was awake for every vote since `g`. This
-  is asked of all awake nodes, and not only of voters: a node that slept while the block of `raised`
-  got its lock may still hold a lock against it, and that would stop its output. A node may miss the
-  count that comes after its vote. -/
+  is asked of all awake nodes, and not only of voters: a node that slept while the block of
+  `Renewed.raised` got its lock may still hold a lock against it, and that would stop its output. A
+  node may miss the count that comes after its vote. The slots of `free` are left out. -/
   stayed : ∀ s, (∀ i, g ≤ i → i < s → o.good i) →
-    ∀ v ∈ r.up s 4, ∀ i, g ≤ i → i < s → v ∈ r.up i 5
+    ∀ v ∈ r.up s 4, ∀ i, g ≤ i → i < s → v ∈ r.up i 5 ∨ free i
   /-- When the votes of slot `g` have arrived, no node has a block above height `H`. -/
   old : ∀ v, ∀ b ∈ r.has v (4 * g + 2), f.height b ≤ H
+
+/-- **The chain is renewed in slot `a`**, after a disturbance that ended before slot `g`. Later a
+node may sleep and come back: all locks written since the renewal are on one chain, and those from
+before it gave up while it was awake. -/
+structure Renewed (f : Record V B) (P : Parts V B) (r : Run V B) (g H a : Nat)
+    (o : Outcome V B := r.outcome P) : Prop extends Before r f o g H (fun i => a < i) where
+  good : o.GoodFrom g a
   /-- **In slot `a` a node holds a lock on a block above height `H`.** This is so once an honest
   validator votes to leave height `H + 1`. -/
   raised : ∃ v, ∃ X ∈ P.holds r v a, H < f.height X
+
+omit [PartialOrder B] [OrderBot B] in
+/-- More slots may be free. -/
+theorem Before.mono {r : Run V B} {f : Record V B} {o : Outcome V B} {g H : Nat}
+    {free free' : Nat → Prop} (h : Before r f o g H free) (hf : ∀ i, free i → free' i) :
+    Before r f o g H free' :=
+  ⟨fun s hs v hv i h1 h2 => (h.stayed s hs v hv i h1 h2).imp_right (hf i), h.old⟩
 
 /-- **From slot `a` on the chain is safe and live again**, and finality stays with what it confirms,
 also on chains that turn up later.

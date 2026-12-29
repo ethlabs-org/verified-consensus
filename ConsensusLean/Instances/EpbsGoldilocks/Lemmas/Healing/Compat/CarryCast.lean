@@ -1,12 +1,17 @@
 module
-public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.EmitOnce
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.EmitOnce
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.SameSlot
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Kernel
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.PoolSeats
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CastInput
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Invariant
 import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
-import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Lemmas.Model.Laws
-import ConsensusLean.Lemmas.Model.Credentials
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelay
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.LockLine
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CastInput
+import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Lemmas.Model.Credentials
 
 /-! # Every honest seat casts its HEAD ballot
 
@@ -571,61 +576,6 @@ theorem seat_casts_by_deadline (hv : (epbsSystem ep V).Valid r) {v : V} {m k : N
   refine ⟨a, j, by omega, emittedAt_iff.mpr ⟨q, hkv ▸ hqj, hqa, ?_⟩, hsg, has⟩
   rw [hkv]
   exact fun hf => hon (r.2.point.faultyAt_mono hqT hf)
-
-/-- **Every honest seat casts its HEAD** (ePBS's `vote_of_awake_joined_at`, stock
-Goldilocks/Lemmas/Growing/Healing/Clean/HalfCommittee.lean, `half_committee_at`). Under the
-Healthy awake clause from the GST `g`, a seat of the slot-`s` committee whose key is honest at
-the horizon emits a HEAD of slot `s`, for `1 ≤ s` with `g ≤ ts(s-1)` and `ts s + 3Δ ≤ z ≤`
-horizon: it ticks at the deadline `ts s + Δ` (`tick_total`), and its restarts are wakes, so at
-or before `max g 0 ≤ ts(s-1)`; `seat_casts_by_deadline` does the rest. The form of the `hcast`
-input of `honestViewMajorityH_of_casts`. -/
-theorem honest_seat_casts (hv : (epbsSystem ep V).Valid r) {g z : Time}
-    (hzH : z ≤ r.2.horizon)
-    (hawake : ∀ v t, max g 0 ≤ t → t ≤ r.2.horizon → r.2.point.HonestAt v t →
-      r.1.awake v t = true) :
-    ∀ s, 1 ≤ s → g ≤ 4 * r.1.ΔAC * (s - 1 : Nat) →
-      4 * r.1.ΔAC * s + 3 * r.1.ΔAC ≤ z → ∀ k ∈ r.2.sel (.c1 s),
-        r.2.point.HonestAt (r.2.key k) r.2.horizon →
-        ∃ a j, EmittedAt r a j ∧ a.signer = k ∧ a.slot = s := by
-  intro s hs1 hg hz k hk hon
-  have hv' : r.2.ExecutionValid := hv
-  have hΔ : 0 < r.1.ΔAC := r.1.ΔAC_pos
-  set v := r.2.key k with hvdef
-  have hkv : r.2.ownKey v = k := r.2.key.symm_apply_apply k
-  have hs' : ((s - 1 : Nat) : Int) = (s : Int) - 1 := by omega
-  have hmono : ∀ t, t ≤ r.2.horizon → r.2.point.HonestAt v t :=
-    fun t ht hf => hon (r.2.point.faultyAt_mono ht hf)
-  have h0 : (0 : Time) ≤ 4 * r.1.ΔAC * ((s : Int) - 1) := by
-    have : (0 : Int) ≤ (s : Int) - 1 := by omega
-    positivity
-  set T : Time := 4 * r.1.ΔAC * s + r.1.ΔAC with hTdef
-  have hTH : T ≤ r.2.horizon := by rw [hTdef]; linarith
-  have hgT : max g 0 ≤ T := by
-    rw [hs'] at hg
-    refine max_le ?_ ?_ <;> rw [hTdef] <;> nlinarith
-  have hwT := hawake v T hgT hTH (hmono T hTH)
-  have hmem := hv'.tick_total v T (by rw [hTdef]; positivity) hTH (hmono T hTH) hwT
-  obtain ⟨i, hi⟩ := List.mem_iff_getElem?.mp hmem
-  -- every restart of `v` is a wake, at or before `max g 0`
-  have hB : ∀ (j : Nat) (t : Time), r.2.events[j]? = some (Model.Event.restart v t) →
-      (t : WithBot Time) ≤ ((max g 0 : Time) : WithBot Time) := by
-    intro j t he
-    have hm := List.mem_of_getElem? he
-    obtain ⟨-, haw, hasl⟩ := hv'.restart_at_wake v t hm
-    have htH : t ≤ r.2.horizon := (hv'.in_horizon _ hm).2
-    refine WithBot.coe_le_coe.mpr ?_
-    by_contra hlt
-    push Not at hlt
-    have h1 : max g 0 ≤ t - 1 := Int.le_sub_one_iff.mpr hlt
-    have h2 : t - 1 ≤ r.2.horizon := by linarith
-    have := hawake v (t - 1) h1 h2 (hmono _ h2)
-    rw [hasl] at this
-    cases this
-  obtain ⟨-, -, -, hrt⟩ := castReady_atCut hv v _ hB i
-  obtain ⟨a, j, -, ha, hsg, has⟩ := seat_casts_by_deadline hv hi (hkv ▸ hk)
-    (hrt.trans (WithBot.coe_le_coe.mpr (max_le (by rw [hs'] at hg; exact hg) h0)))
-    (hmono T hTH)
-  exact ⟨a, j, ha, hsg.trans hkv, has⟩
 
 end Consensus.EpbsGoldilocks
 

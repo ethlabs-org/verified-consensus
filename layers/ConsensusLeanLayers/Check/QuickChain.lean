@@ -110,10 +110,13 @@ noncomputable abbrev Way.count (way : Way V B) (Φ : V → Nat → Limits B) (do
 noncomputable abbrev level (k c : Nat) (committee : Nat → Set V) (way : Way V B) (Φ : V → Nat → Limits B) (dom : V → Nat → Set B) (q : Quick V B) : Parts V B :=
   (way.count Φ dom).withQuick (Today.locks count committee k c) Φ (Fresh.fast k c way.moved) q way.ballot
 
-/-- The level, but with the blocks that a node confirmed early in a slot among those on which it holds locks. Finality may use them. -/
+/-- **A crowded slot**: its others are not few. Then the whole committee can be one node that turned faulty. What it confirmed early at the start of the slot can be final before the slot is counted (`Timed.finalizes`). -/
+@[expose] def Crowded (committee : Nat → Set V) (r : Run V B) (s : Nat) : Prop := (committee s).ncard ≤ 2 * (r.others s).ncard
+
+/-- The level, but with the blocks that a node confirmed early in a slot among those on which it holds locks, and in a crowded slot they count with the slot before. Finality may use them. -/
 noncomputable abbrev wider (k c : Nat) (committee : Nat → Set V) (way : Way V B) (Φ : V → Nat → Limits B) (dom : V → Nat → Set B) (q : Quick V B) : Parts V B :=
   let P := level k c committee way Φ dom q
-  ⟨P.toCount, P.ballot, P.binds, P.vetoes, fun r v s => P.holds r v s ∪ {X | ∃ w ∈ q.all v s, X = w.block}⟩
+  ⟨P.toCount, P.ballot, P.binds, P.vetoes, fun r v s => P.holds r v s ∪ ({X | ∃ w ∈ q.all v s, X = w.block} ∪ {X | Crowded committee r (s + 1) ∧ ∃ w ∈ q.all v (s + 1), X = w.block})⟩
 
 omit [Finite V] in
 theorem level_follows (h : r.Follows (level k c committee way Φ dom q)) : r.Follows (wider k c committee way Φ dom q) :=
@@ -124,13 +127,21 @@ noncomputable abbrev wide (k c : Nat) (committee : Nat → Set V) (rank : B → 
 omit [Finite V] in
 theorem wide_follows {rank : B → Nat} (h : r.Follows (goldilocks k c committee rank Φ dom q)) : r.Follows (wide k c committee rank Φ dom q) := level_follows h
 
+omit [Finite V] in
+theorem signs_down {P : Parts V B} {w : V} {t : Nat} {T T' : B} (hT : T ≤ T') : q.signs P r w t T' → q.signs P r w t T :=
+  Or.imp (Or.imp (fun ⟨h2, X, hX, h3⟩ => ⟨h2, X, hX, hT.trans h3⟩) fun ⟨h2, L, hL, h3⟩ => ⟨h2, L, hL, hT.trans h3⟩) fun ⟨h2, L, hL, h3⟩ => ⟨h2, L, hL, hT.trans h3⟩
+
+/-- **Nothing that node `v` learns until its vote in slot `s` can be against `C`** because of what was confirmed early in this slot: the node votes in the slot
+(`Timed.first`), or all of this is on one chain with `C`. -/
+@[expose] def Spared (q : Quick V B) (r : Run V B) (v : V) (s : Nat) (C : B) : Prop := v ∈ r.voters s ∨ ∀ u, ∀ w ∈ q.all u s, OneChain C w.block
+
 /-- What is given. -/
 structure Given (k c : Nat) (committee : Nat → Set V) (way : Way V B) (Φ : V → Nat → Limits B) (dom : V → Nat → Set B) (q : Quick V B) (r : Run V B) (lo : Nat := 0) : Prop where
   chain : r.Follows (wider k c committee way Φ dom q)
-  rule : q.Rule (Today.locks count committee k c) Φ (Fresh.fast k c way.moved) count committee way.ballot r
+  rule : q.Allowed (Today.locks count committee k c) Φ (Fresh.fast k c way.moved) count committee way.ballot r
   peopled : ∀ s, 0 < (committee s).ncard
   /-- The others are few from slot `lo` on. Before a chain recovers nothing is known of them. -/
-  few : ∀ s ≥ lo, 2 * (r.others s).ncard < (committee s).ncard
+  few : Today.FewOthers committee r lo
   domain : Domain r dom
   knows : Knows r.has
   finite : ∀ v t, (Φ v t).cross.Finite
@@ -139,7 +150,7 @@ structure Given (k c : Nat) (committee : Nat → Set V) (way : Way V B) (Φ : V 
   late : ∀ v s, ∀ t ≤ 4 * s + 2, ∀ i ≤ t, ∀ C, C ∈ r.has v i → r.Uncontested (wider k c committee way Φ dom q) s C → (∀ u, ∀ w ∈ q.all u s, OneChain C w.block) → (Φ v t).Fits C
   /-- And so it is at a write after the vote. -/
   lateFits : ∀ v s, ∀ w ∈ q v (s + 1) 2, ∀ C, C ∈ r.has v (4 * (s + 1)) → r.Uncontested (wider k c committee way Φ dom q) (s + 1) C → (∀ u, ∀ w' ∈ q.all u (s + 1), OneChain C w'.block) → w.limits.Fits C
-  earlyFits : ∀ v s, ∀ w ∈ q v (s + 1) 1, ∀ C, C ∈ r.has v (4 * (s + 1)) → r.Uncontested (wider k c committee way Φ dom q) (s + 1) C → w.limits.Fits C
+  earlyFits : ∀ v s, ∀ w ∈ q v (s + 1) 1, ∀ C, C ∈ r.has v (4 * (s + 1)) → r.Uncontested (wider k c committee way Φ dom q) (s + 1) C → Spared q r v (s + 1) C → w.limits.Fits C
   /-- The node has the blocks of the votes. -/
   blocks : ∀ v s, ∀ w ∈ q.all v (s + 1), ∀ x ∈ w.votes.resolved, x.2 ∈ r.has v (4 * (s + 1) + 2)
 
@@ -286,13 +297,14 @@ theorem held_fixed {v s} : ∀ L ∈ ((Quick.stock (Today.locks count committee 
     exact ⟨h0, j, hj, Or.inl ⟨v, R, hR, h1.trans h3⟩⟩
 end
 
-theorem way_holds_fixed {v s X} (hX : X ∈ (wider k c committee way Φ dom q).holds r v s) : (∃ j < s, Fixed q r j X) ∨ Quickly q s X := by
-  obtain ⟨L, (hL | hL) | hL, rfl⟩ | ⟨w, hw, rfl⟩ := hX
+theorem way_holds_fixed {v s X} (hX : X ∈ (wider k c committee way Φ dom q).holds r v s) : (∃ j < s, Fixed q r j X) ∨ Quickly q s X ∨ Crowded committee r (s + 1) ∧ Quickly q (s + 1) X := by
+  obtain ⟨L, (hL | hL) | hL, rfl⟩ | ⟨w, hw, rfl⟩ | ⟨h, w, hw, rfl⟩ := hX
   · exact Or.inl (held_fixed L hL).2
   · obtain ⟨w, hw, h, -⟩ := (stock_own s).2 L hL
-    exact Or.inr ⟨v, w, hw, h⟩
+    exact Or.inr (Or.inl ⟨v, w, hw, h⟩)
   · rw [stock_new] at hL; exact hL.elim
-  · exact Or.inr ⟨v, w, hw, le_rfl⟩
+  · exact Or.inr (Or.inl ⟨v, w, hw, le_rfl⟩)
+  · exact Or.inr (Or.inr ⟨h, v, w, hw, le_rfl⟩)
 theorem way_stock_holds {v s} {L : Lock B} (hL : L ∈ ((Quick.stock (Today.locks count committee k c) Φ (Fresh.fast k c way.moved) q way.ballot r) v s).older ∨ L ∈ ((Quick.stock (Today.locks count committee k c) Φ (Fresh.fast k c way.moved) q way.ballot r) v s).recent) : L.block ∈ (wider k c committee way Φ dom q).holds r v s := Or.inl ⟨L, Or.inl hL, rfl⟩
 theorem way_binds_from {v s S X} (hX : X ∈ (wider k c committee way Φ dom q).binds r v s S) : (∃ Y ∈ (wider k c committee way Φ dom q).holds r v s, X ≤ Y) ∨ S.time = 4 * s + 5 ∧ ∃ w ∈ q v (s + 1) 1, X ≤ w.block := by
   classical
@@ -328,12 +340,13 @@ variable {lo : Nat} (G : Given k c committee way Φ dom q r lo)
 include G
 
 theorem counts : Counts (count (V := V)) := Paper.numbersCount V
+/-- What a node had before, its limits allow when it votes, if nobody held a lock against it. -/
+theorem fitsVote {v s i C} (hi : i ≤ 4 * s + 5) (hC : C ∈ r.has v i) (hu : r.Uncontested (wider k c committee way Φ dom q) (s + 1) C) (hs : Spared q r v (s + 1) C) : (Φ v (4 * s + 5)).Fits C :=
+  hs.elim (fun hv => inside_univ (L := Φ v (4 * s + 5)) ▸ G.law.stays v (s + 1) _ (Or.inr ⟨by omega, hv⟩) i hi C (Or.inl hC) hu _ (fun _ _ _ _ => trivial) trivial fun _ _ _ _ _ _ => trivial)
+    fun hq => G.late v (s + 1) _ (by omega) i hi C hC hu hq
 theorem counted : r.Counted (wider k c committee way Φ dom q) := countingWorks V B (wider k c committee way Φ dom q) r (Paper.numbersCount V) G.chain
-theorem few' (s) (hs : lo ≤ s := by omega) : 2 * count s (r.others s \ r.voters s) < count s (committee s) := by
-  have := Set.ncard_le_ncard (s := r.others s \ r.voters s) (t := r.others s) (fun _ h => h.1) (Set.toFinite _)
-  have := G.few s hs
-  change 2 * (r.others s \ r.voters s).ncard < (committee s).ncard
-  omega
+theorem few' (s) (hs : lo ≤ s := by omega) : 2 * count s (r.others s \ r.voters s) < count s (committee s) :=
+  (Nat.mul_le_mul_left 2 (G.counts.mono s _ _ Set.sdiff_subset)).trans_lt (G.few s hs)
 theorem sound (s) (hs : lo ≤ s := by omega) : Quick.Sound q r s := quickSound V B _ committee _ Φ _ _ q way.ballot r G.counts
   (⟨G.chain.tree, G.chain.start, G.chain.genuine, G.chain.before, G.chain.keeps, G.chain.stores, G.chain.roots, G.chain.climbs, G.chain.joined, G.chain.results, G.chain.asleep, G.chain.onParent, G.chain.votes, G.chain.proposes⟩ :
     r.Follows (level k c committee way Φ dom q)) G.rule s (G.few' s hs)
@@ -347,14 +360,39 @@ theorem start {s X} (h : Quickly q s X) : ∃ n, s = n + 1 := by
 theorem early_voter {v s} {w : Write V B} (hw : w ∈ q v (s + 1) 1) (hs : lo ≤ s + 1 := by omega) : ∃ x ∈ r.voters (s + 1), w.block ≤ r.vote (s + 1) x ∧ (x, r.vote (s + 1) x) ∈ w.votes.all :=
   quarters_voter G.counts (G.rule.genuine v _ w (List.mem_append_left _ hw)) (G.few' _ hs) (quick_allowed G.rule w (List.mem_append_left _ hw)).2
 
-theorem looked {v s d} {S : Look V B} (h1 : Backed S.all (r.seen v s d)) (hs : lo ≤ s := by omega) : heard S.all ⊆ committee s ∧ FewTwice count committee s S.all := by
-  refine ⟨fun x ⟨X, hX⟩ => G.rule.members s (genuine_of G.chain h1 hX).1, ?_⟩
-  have h2 := Set.ncard_le_ncard (s := votedTwice S.all ∩ committee s) (t := r.others s \ r.voters s) (Set.inter_subset_left.trans (h1.twice.trans (twice_others G.chain fun x X hX => ⟨v, d, hX⟩))) (Set.toFinite _)
+theorem looked {s} {S : Look V B} (gen : ∀ x X, (x, X) ∈ S.all → (x ∈ r.voters s ∨ x ∈ r.others s) ∧ (x ∈ r.voters s → X = r.vote s x)) (hs : lo ≤ s := by omega) : heard S.all ⊆ committee s ∧ FewTwice count committee s S.all := by
+  refine ⟨fun x ⟨X, hX⟩ => G.rule.members s (gen x X hX).1, ?_⟩
+  have h2 := G.counts.mono s _ _ (Set.inter_subset_left.trans (twice_others gen) : votedTwice S.all ∩ committee s ⊆ _)
   have := G.few' s hs
   unfold FewTwice
-  change 2 * (votedTwice S.all ∩ committee s).ncard < (committee s).ncard
-  change 2 * (r.others s \ r.voters s).ncard < (committee s).ncard at this
   omega
+
+/-- **A block that a node confirmed early wins** wherever its votes are, but for those of validators that voted twice. -/
+theorem write_wins {v s C} {w : Write V B} {S : Look V B} (hw : w ∈ q.all v s) (hC : C ≤ w.block) (gen : ∀ x X, (x, X) ∈ S.all → (x ∈ r.voters s ∨ x ∈ r.others s) ∧ (x ∈ r.voters s → X = r.vote s x))
+    (h : ∀ x X, (x, X) ∈ w.votes.resolved → C ≤ X → (x, X) ∈ S.resolved) (hs : lo ≤ s := by omega) : Wins count s S C := by
+  have hl := G.looked gen hs
+  obtain ⟨n, rfl⟩ := G.start ⟨v, w, hw, le_rfl⟩
+  exact quarters_win G.counts hl.1 hl.2 (quick_allowed G.rule w hw).2 fun x ⟨⟨X, hX, hwX⟩, _⟩ _ => ⟨X, h x X hX (hC.trans hwX), hC.trans hwX⟩
+
+/-- **Two writes of a slot meet in a voter**: one of the votes of the first is for a block that extends the second. -/
+theorem writes_meet {n : Nat} (hlo : lo ≤ n + 1) {v v' : V} {w w' : Write V B} (hw : w ∈ q.all v (n + 1)) (hw' : w' ∈ q.all v' (n + 1)) : ∃ x ∈ w.votes.resolved, w'.block ≤ x.2 := by
+  have g := G.rule.genuine v _ w hw
+  have g' := G.rule.genuine v' _ w' hw'
+  obtain ⟨x, ⟨⟨⟨Y, hY, -⟩, -⟩, ⟨⟨Z, hZ, h7⟩, -⟩⟩, hn⟩ : ∃ x ∈ backers w.votes w.block ∩ committee (n + 1) ∩ (backers w'.votes w'.block ∩ committee (n + 1)), x ∉ r.others (n + 1) \ r.voters (n + 1) := by
+    by_contra hn
+    push Not at hn
+    have h1 := (quick_allowed G.rule w hw).2
+    have h2 := (quick_allowed G.rule w' hw').2
+    have h3 := G.counts.union (n + 1) (backers w.votes w.block ∩ committee (n + 1)) (backers w'.votes w'.block ∩ committee (n + 1))
+    have h4 := G.counts.mono (n + 1) _ (committee (n + 1)) (Set.union_subset (Set.inter_subset_right (s := backers w.votes w.block)) (Set.inter_subset_right (s := backers w'.votes w'.block)))
+    have h5 := G.counts.mono (n + 1) _ (r.others (n + 1) \ r.voters (n + 1)) fun x hx => hn x hx
+    have := G.few' (n + 1) hlo
+    unfold ThreeQuarters at h1 h2
+    omega
+  have a := g.2 _ _ (g.1 hY)
+  have b := g'.2 _ _ (g'.1 hZ)
+  have hv : x ∈ r.voters (n + 1) := by_contra fun h => hn ⟨a.1.resolve_left h, h⟩
+  exact ⟨(x, Y), hY, h7.trans (((b.2 hv).trans (a.2 hv).symm).le)⟩
 
 end Given
 

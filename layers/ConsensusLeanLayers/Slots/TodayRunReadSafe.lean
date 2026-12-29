@@ -7,7 +7,10 @@ import ConsensusLeanLayers.Slots.TodayProof
 import ConsensusLeanLayers.Slots.TodayRunSeen
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Engine.Reads
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.State
+import ConsensusLean.Lemmas.Blocks.Facts
 import ConsensusLean.Lemmas.Model.Laws
+import ConsensusLean.Lemmas.Problem.Facts.Transfer
+import ConsensusLean.Lemmas.Shape.Trace
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Invariant
 
@@ -16,7 +19,8 @@ public section
 /-! # From what nodes show to what the certified statement claims of ledgers
 
 `TodayRunShownRead` is about the block that a node shows in one state, and `TodayRunLedger` about
-the ledger of this block. Here they give `ReadySafe` and `TxLive`, for every run that is `Sure`:
+the ledger of this block. Here they give `ReadySafe` and `TxLive`, for every run that is `Sure`.
+`ReadySafe` holds of the blocks that users read, and so of the ledgers:
 
 * A user who is ready reads in a state that `Asks` describes, or in the first slot (`read_cases`).
 * In the first slot a node shows genesis (`early_root`), so the ledger is empty. -/
@@ -55,13 +59,14 @@ theorem first_slot {r : Time} (h0 : 0 ≤ r) :
     linarith
 
 /-- **What a node shows after event `i`**, by its own clock. -/
-private theorem outputAt_tip (hc : Clean S rho on) {v : V} {i : Nat} (hi : i ≤ rho.events.length) :
+private theorem outputAt_tip (hc : Faithful S rho on) {v : V} {i : Nat}
+    (hi : i ≤ rho.events.length) :
     (⟨(outputAt S rho hn v i).root⟩ : Name S rho hn) =
       tip S rho hn v (cutMap S rho hn i) (Simulation.stateAt S rho hn v i).now := by
   rw [outputAt_eq, tip_eq hc hi]
 
 /-- For a ready user its clock is right at the end of a time. -/
-theorem outputAt_end (hc : Clean S rho on) {v : V} {τ c' : Time} (h0 : 0 ≤ τ) (hc' : 0 ≤ c')
+theorem outputAt_end (hc : Faithful S rho on) {v : V} {τ c' : Time} (h0 : 0 ≤ τ) (hc' : 0 ≤ c')
     (hz : τ ≤ rho.horizon) (hv : rho.point.Ready c' v τ) :
     (⟨(outputAt S rho hn v ((Consensus.reads rho).endCut τ)).root⟩ : Name S rho hn) =
       tip S rho hn v (cutMap S rho hn ((Consensus.reads rho).endCut τ)) τ := by
@@ -72,7 +77,7 @@ theorem outputAt_end (hc : Clean S rho on) {v : V} {τ c' : Time} (h0 : 0 ≤ τ
     ((Consensus.reads rho).endCut τ)).now = τ from hnow]
 
 /-- **In the first slot a node shows genesis.** -/
-theorem early_root (hc : Clean S rho on) {v : V} {i : Nat} (hi : i ≤ rho.events.length)
+theorem early_root (hc : Faithful S rho on) {v : V} {i : Nat} (hi : i ≤ rho.events.length)
     (hh : rho.point.HonestAt v (rho.cutTime i)) (ht : rho.cutTime i < time E 4) :
     (outputAt S rho hn v i).root = S.genesisRoot := by
   obtain ⟨e, b, z, m⟩ := output_mem (hn := hn) hc hi hh
@@ -101,13 +106,19 @@ theorem early_root (hc : Clean S rho on) {v : V} {i : Nat} (hi : i ≤ rho.event
   · exact zero _ m (early (etime_le.1 (h3.trans h2)))
   · exact zero _ m (early ((start_le hc h3).trans (b j (by omega))))
 
+/-- **If the blocks that ready users read are safe, so are the ledgers.** -/
+theorem readySafe_of_blocks {c t₀ : Time} {g : schema.Id}
+    (h : (chainTrace rho).ReadySafe c g t₀) : (Consensus.reads rho).ReadySafe c g t₀ := by
+  rw [show Consensus.reads rho = (chainTrace rho).map ledgerOf from ledgerTrace rho]
+  exact h.map ledgerOf_prefix
+
 section Reads
 
 variable [Ordered S rho hn] {c W η : Time} {a p : Nat}
 
 /-- **What a ready user reads after event `i`** is the ledger of genesis, or of what the node shows
 in a state that `Asks` describes. -/
-private theorem read_cases (hc : Clean S rho on) {t₀ c' : Time} {v : V} {i : Nat}
+private theorem read_cases (hc : Faithful S rho on) {t₀ c' : Time} {v : V} {i : Nat}
     (hc' : 11 * E.ΔAC ≤ c') (hp : p = 0 ∨ time E (4 * p + 3) ≤ t₀)
     (hi : (Consensus.reads rho).InCuts t₀ i)
     (hv : rho.point.Ready c' v (rho.cutTime i)) :
@@ -135,16 +146,17 @@ private theorem read_cases (hc : Clean S rho on) {t₀ c' : Time} {v : V} {i : N
     (time_step (E := E) T ▸ hT.1) hT.2 hv hc'
   exact .inr ⟨t, _, i', by omega, R⟩
 
-/-- **Ready users read a safe ledger** from time `t₀` on. -/
-theorem Steady.readySafe (H : Steady S rho hn c W η p on) {t₀ c' : Time}
+/-- **Ready users read blocks on one chain, and what a user reads never goes back**, from time `t₀`
+on. -/
+theorem Steady.blocksSafe (H : Steady S rho hn c W η p on) {t₀ c' : Time}
     (hc' : 11 * E.ΔAC ≤ c') (hp : p = 0 ∨ time E (4 * p + 3) ≤ t₀) :
-    (Consensus.reads rho).ReadySafe c' .confirmed t₀ := by
+    (chainTrace rho).ReadySafe c' .confirmed t₀ := by
   have hc := H.clean
   constructor
   · intro u v i j hi hj hu hv
     suffices h : OneChain (⟨(outputAt S rho hn u i).root⟩ : Name S rho hn)
         ⟨(outputAt S rho hn v j).root⟩ from
-      h.imp (read_mono hc hi.1 hj.1 hu.1 hv.1) (read_mono hc hj.1 hi.1 hv.1 hu.1)
+      h.imp (blocks_mono hc hi.1 hj.1 hu.1 hv.1) (blocks_mono hc hj.1 hi.1 hv.1 hu.1)
     rcases read_cases (c := c) (W := W) (η := η) hc hc' hp hi hu with ⟨-, h⟩ | ⟨t, m, i', hm, R⟩
     · exact .inl (h ▸ bot_le)
     rcases read_cases (c := c) (W := W) (η := η) hc hc' hp hj hv with ⟨-, h⟩ | ⟨t', m', j', hm', R'⟩
@@ -152,7 +164,7 @@ theorem Steady.readySafe (H : Steady S rho hn c W η p on) {t₀ c' : Time}
     rw [outputAt_tip hc hi.1, outputAt_tip hc hj.1]
     exact H.compatible R hm R' hm'
   · intro v i j hi hij hj hu hv
-    refine read_mono (hn := hn) hc hi.1 hj.1 hu.1 hv.1 ?_
+    refine blocks_mono (hn := hn) hc hi.1 hj.1 hu.1 hv.1 ?_
     rcases read_cases (c := c) (W := W) (η := η) hc hc' hp hi hu with ⟨-, h⟩ | ⟨t, m, i', hm, R⟩
     · exact h ▸ bot_le
     rcases read_cases (c := c) (W := W) (η := η) hc hc' hp hj hv with ⟨h, -⟩ | ⟨t', m', j', hm', R'⟩
@@ -171,33 +183,28 @@ theorem Served.shows_txs (H : Served S rho hn c W η a on) {X s : Nat}
     (R : Asks S rho hn c W η v τ t j k i on) (hj : s + X < j) {x : Tx}
     (hx : rho.point.SubmittedToSome x (time E (4 * s))) :
     HoldsTx S rho hn (tip S rho hn v k τ) x := by
-  obtain ⟨n, p, Q, h1, h2, h3, -, h4⟩ := B s hs
+  obtain ⟨n, p, Q, h1, h2, h3, -, h4⟩ := B.next hs
     (((time_le (by have := R.reader.slot; omega)).trans R.low).trans R.reached)
   obtain ⟨a', D, h5, h6⟩ := h4 x hx
   have h7 := H.led R n (by omega) (by omega) p Q h3
   exact ⟨a', D, (show (a' : Name S rho hn) ≤ Q.block from h5).trans h7, h6⟩
 
-/-- **Transactions reach every ready user** within `4 X + 9` delays from time `t₀` on, after the
-delay in which a transaction spreads. -/
+/-- **Transactions reach every ready user** within `4 X + 6` delays from time `t₀` on, after the
+delay in which a transaction spreads: `4 X` for the leader, and 6 until its slot is counted. -/
 theorem Served.txLive (H : Served S rho hn c W η a on) {X : Nat} {t₀ c' : Time}
     (B : Brings S rho hn c W η a X rho.horizon on) (hc' : 11 * E.ΔAC ≤ c')
     (ha : time E (4 * a) ≤ t₀) :
-    (Consensus.reads rho).TxLive c' .confirmed t₀ (delays rho (4 * X + 9)) := by
+    (Consensus.reads rho).TxLive c' .confirmed t₀ (delays rho (4 * X + 6)) := by
   intro x t t' hx ht hz v hv
   have hc := H.clean
   have hΔ := E.ΔAC_pos
-  change max t t₀ + E.ΔAC + ((4 * X + 9 : Nat) : Time) * E.ΔAC ≤ t' at ht
+  change max t t₀ + E.ΔAC + ((4 * X + 6 : Nat) : Time) * E.ΔAC ≤ t' at ht
   change t' ≤ rho.horizon at hz
   push_cast at ht
-  have h1 := le_max_left t t₀
-  have h2 := le_max_right t t₀
-  obtain ⟨s, h5, h6⟩ := first_slot (E := E) ((time_nonneg _).trans (ha.trans h2))
-  have has : a ≤ s := by
-    have := time_lt ((ha.trans (h2.trans h5)).trans_lt (time_lt_succ _))
-    omega
-  have hlow : time E (4 * (s + X) + 6) ≤ t' := by
-    have e : time E (4 * (s + X) + 6) =
-        time E (4 * s) + (4 * (X : Time) * E.ΔAC + 6 * E.ΔAC) := by
+  obtain ⟨n, p, Q, h1, -, h2, h3, -, h4⟩ := B (max t t₀) (ha.trans (le_max_right _ _))
+    (by linarith)
+  have hlow : time E (4 * (n + 1) + 6) ≤ t' := by
+    have e : time E (4 * (n + 1) + 6) = time E (4 * (n + 1)) + 6 * E.ΔAC := by
       unfold time
       push_cast
       ring
@@ -210,12 +217,13 @@ theorem Served.txLive (H : Served S rho hn c W η a on) {X : Nat} {t₀ c' : Tim
   obtain ⟨i, R⟩ := asks_end (hn := hn) hc c W η (by omega) (time_step (E := E) T ▸ hT.1) hT.2 hv
     hc' hz
   obtain ⟨u, τ, b1, b2, b3⟩ := hx
-  have hs := H.shows_txs B has R (by omega) ⟨u, τ, b1, b2.trans (h1.trans h5), b3⟩
+  obtain ⟨a', D, h5, h6⟩ := h4 x ⟨u, τ, b1, b2.trans (le_max_left _ _), b3⟩
+  have h8 := H.led R n h1 (by omega) p Q h3
   have hI : (Consensus.reads rho).endCut t' ≤ rho.events.length := Nat.findGreatest_le _
   refine mem_read (hn := hn) hc hI (fun hf => hv.1 (rho.point.faultyAt_mono
     (cutTime_endCut_le S rho h0) hf)) ?_
   rw [outputAt_end hc h0 (by linarith) hz hv]
-  exact hs
+  exact ⟨a', D, (show (a' : Name S rho hn) ≤ Q.block from h5).trans h8, h6⟩
 
 end Reads
 

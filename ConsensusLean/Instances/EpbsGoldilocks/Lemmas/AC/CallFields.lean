@@ -472,10 +472,6 @@ theorem lookup_mem {α β : Type} [BEq α] :
     · obtain ⟨k', hk⟩ := lookup_mem l a b h
       exact ⟨k', List.mem_cons_of_mem _ hk⟩
 
-theorem committee_pos (L : Local ep p) : 0 < (params L).committeeSize := by
-  change 0 < min p.n ep.headSeats
-  exact lt_min (Nat.zero_lt_of_lt L.key.isLt) ep.headSeats_pos
-
 theorem params_slot_mono (L : Local ep p) {t u : Time} (h : t ≤ u) :
     (params L).slot t ≤ (params L).slot u := by
   change (params L).toParams.slotOf t ≤ (params L).toParams.slotOf u
@@ -555,10 +551,6 @@ theorem duty_time {V : Type} [Fintype V] {E : Env V} {t : Time} {d : Duty}
   rcases hu with rfl | rfl <;> rcases hd' with hd | hd <;> (try split_ifs at hd) <;>
     simp only [List.append_eq, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil,
       or_false, Duty.receive.injEq, Duty.tick.injEq, reduceCtorEq, false_or] at hd <;> exact hd
-
-theorem tick_duty_time {V : Type} [Fintype V] {E : Env V} {t u : Time}
-    (hd : Duty.tick u ∈ (protoOf (epbsFamily ep) E).duties t) : u = t :=
-  duty_time (.inl hd) (.inr rfl)
 
 variable {V : Type} [Fintype V] [DecidableEq V] {r : (epbsSystem ep V).Run}
 

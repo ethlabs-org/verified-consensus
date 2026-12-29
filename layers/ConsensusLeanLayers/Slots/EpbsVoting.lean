@@ -54,10 +54,65 @@ theorem tryHead_target {sp : Goldilocks.AC.ACParams} {k : Fin sp.n} {A : State s
   by_contra hn
   exact h2 ⟨h, .inr (.inl hn)⟩
 
+/-- **A vote noted before 1 delay is over is for a block of the slot**, which the node has. -/
+private theorem tryHead_early {sp : Goldilocks.AC.ACParams} {k : Fin sp.n} {A : State sp.n} {Φ : Frame sp.n} {t : Time} (h : (AC.tryHead sp A Φ t k).1.voted ≠ A.voted) (ht : t < sp.ts (sp.slot t) + sp.Δ) (hF : Φ.F ∈ Φ.tree) :
+    ∃ B ∈ Φ.tree, B.slot = sp.slot t := by
+  classical
+  refine ⟨(AC.walk sp A Φ t false).2.2.head, ?_, ?_⟩
+  · rw [AC.walk_head_beacon]
+    unfold AC.beacon
+    split
+    · rename_i h'; exact h'.choose_spec.1
+    · exact hF
+  unfold AC.tryHead at h
+  dsimp only at h
+  split at h
+  · exact absurd rfl h
+  split at h
+  · exact absurd rfl h
+  rename_i h2
+  by_contra hn
+  exact h2 ⟨ht, .inr (.inl hn)⟩
+
+/-- The same for a call. -/
+private theorem step_early {sp : Goldilocks.AC.ACParams} {k : Fin sp.n} {A : State sp.n} {Φ : Frame sp.n} {t : Time} (c : (epbsAC sp).Call) (hr : c ≠ .restart) (h : ((epbsAC sp).step k A Φ t c).1.voted ≠ A.voted)
+    (ht : t < sp.ts (sp.slot t) + sp.Δ) (hF : (eraseFrame Φ).F ∈ (eraseFrame Φ).tree) : ∃ B ∈ (eraseFrame Φ).tree, B.slot = sp.slot t := by
+  classical
+  have voting : ∀ A₁ : State sp.n, A₁.voted = A.voted → (AC.tryHead sp (AC.optimistic sp A₁ (eraseFrame Φ) t) (eraseFrame Φ) t k).1.voted ≠ A.voted → ∃ B ∈ (eraseFrame Φ).tree, B.slot = sp.slot t := fun A₁ h1 h2 =>
+    tryHead_early (by rwa [(optimistic_guards A₁ (eraseFrame Φ)).1, h1]) ht hF
+  cases c with
+  | tick =>
+    change (AC.tick sp (eraseState A) (eraseFrame Φ) t k).1.voted ≠ A.voted at h
+    unfold AC.tick at h
+    dsimp only at h
+    split at h
+    · exact absurd rfl h
+    rw [ite_eq_right ht.ne] at h
+    have reg : (if sp.slot t = 0 then eraseState A else AC.regular sp (eraseState A) (eraseFrame Φ) t (sp.slot t - 1)).voted = A.voted := by
+      split
+      · rfl
+      · exact AC.regular_ind sp (Q := fun U => U.voted = A.voted) fun _ _ _ _ _ _ => rfl
+    generalize (if sp.slot t = 0 then eraseState A else AC.regular sp (eraseState A) (eraseFrame Φ) t (sp.slot t - 1)) = U at h reg
+    split at h
+    · split at h
+      · refine absurd ?_ h
+        exact (receive_guards (t := t) _ _).1.trans reg
+      · exact absurd reg h
+    · exact absurd rfl h
+  | proposal =>
+    obtain ⟨qs, e, -⟩ := AC.proposal_eq sp (A := eraseState A) (Φ := eraseFrame Φ) (t := t)
+    change (AC.proposal sp (eraseState A) (eraseFrame Φ) t).1.voted ≠ A.voted at h
+    rw [e] at h
+    exact absurd rfl h
+  | toFG => exact absurd rfl h
+  | restart => exact absurd rfl hr
+  | message m => exact voting _ (receive_guards (t := t) (eraseState A) m).1 h
+  | block B => exact voting (taking A t (.block B)) (by unfold taking; dsimp only; split <;> rfl) h
+
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] [Nonempty V] {r : (epbsSystem ep V).Run}
 
 /-- **An honest vote fits its slot.** -/
-theorem cast_fits (hc : Clean r) {v : V} {k : Nat} {y : HeadVote (Fintype.card V)} (h : CastIn (sp := paramsOf r v) (eventLog r v k) (.head y)) : Fitting r y.slot y.target := by
+theorem cast_fits (hc : Faithful r) {v : V} {k : Nat} {y : HeadVote (Fintype.card V)} (h : CastIn (sp := paramsOf r v) (eventLog r v k) (.head y)) : Fitting r y.slot y.target := by
   have hv := hc.exec
   obtain ⟨hs, ho⟩ := cast_released hv (.inl ⟨y, rfl⟩) h
   obtain ⟨hk, -, hh⟩ := cast_event hv h
@@ -95,7 +150,7 @@ private theorem views_slot {sp : Goldilocks.AC.ACParams} {A : State sp.n} {Φ : 
 noncomputable abbrev limitsAt (r : (epbsSystem ep V).Run) [Ordered r] (v : V) (t : Nat) : Limits (Spot r) := (knows r v t).limits (record r)
 
 /-- **What today's voter and that of the level both know**, if their walks start at the same place `X`. -/
-theorem voter_moment [Ordered r] (hc : Clean r) {v : V} {s : Nat} (hv : v ∈ (run r c W η).up s 5) {t : Time} (h : Good t (EpbsRun.at r v (4 * s + 5))) (hslot : (params r).slot t = s + 1)
+theorem voter_moment [Ordered r] (hc : Faithful r) {v : V} {s : Nat} (hv : v ∈ (run r c W η).up s 5) {t : Time} (h : Good t (EpbsRun.at r v (4 * s + 5))) (hslot : (params r).slot t = s + 1)
     {A : State (Fintype.card V)} (hA : Alike (EpbsRun.at r v (4 * s + 5)).ac A) {T : Set (Spot r)} {X : Spot r}
     (hX : IsGreatest (insert (limitsAt r v (4 * s + 5)).root T) X)
     (start : let Φ := (EpbsRun.at r v (4 * s + 5)).fg.toFrame; nodeOfSpot X = AC.anchor (params r) (AC.unlock (params r) A Φ t (AC.views (params r) A Φ t false) s) Φ t) :
@@ -122,7 +177,7 @@ theorem end_has [Ordered r] {m : Moment r} {g : Guide (Spot r)} (hg : g.cross �
     | tail _ h ih => exact ih.trans h.1.1.le
 
 /-- The start of a walk is a place that the node has. -/
-theorem start_has [Ordered r] (hc : Clean r) {t : Time} {m : Moment r} (h : Good t m) {A : State (Fintype.card V)} (hA : A.holds = m.ac.holds ∧ A.sampled = m.ac.sampled) {X : Spot r}
+theorem start_has [Ordered r] (hc : Faithful r) {t : Time} {m : Moment r} (h : Good t m) {A : State (Fintype.card V)} (hA : A.holds = m.ac.holds ∧ A.sampled = m.ac.sampled) {X : Spot r}
     (start : nodeOfSpot X = AC.anchor (params r) A m.fg.toFrame t) : X ∈ m.has ∧ m.root ≤ X := by
   have S := h.sees hc
   have S' : EpbsRules.Sees Slots.Name.root slot A.holds A.sampled m.fg.toFrame (m.known.limits (record r)) := by rw [hA.1, hA.2]; exact S
@@ -138,7 +193,7 @@ theorem start_has [Ordered r] (hc : Clean r) {t : Time} {m : Moment r} (h : Good
     exact ⟨has_below hc h hW.1 h2, h1⟩
 
 /-- **Each payload came before the time at which the level reads the node.** -/
-theorem envelopes_before (hc : Clean r) (v : V) {T : Nat} (hT : 0 < T) : ∀ e ∈ (EpbsRun.at r v T).ac.envelopes, e.2 < time r T := by
+theorem envelopes_before (hc : Faithful r) (v : V) {T : Nat} (hT : 0 < T) : ∀ e ∈ (EpbsRun.at r v T).ac.envelopes, e.2 < time r T := by
   rcases at_cases (r := r) v T with ⟨h1, he⟩ | ⟨-, e⟩
   · obtain ⟨k, j, e, ℓ, E⟩ := early_of hc.exec he
     have hg := (good_call hc E.entry E.call E.honest).1
@@ -147,8 +202,34 @@ theorem envelopes_before (hc : Clean r) (v : V) {T : Nat} (hT : 0 < T) : ∀ e �
   · rw [e]
     exact fun x hx => (((had_stores hc.exec v hT .refl).2.1 x).1 hx).2
 
+/-- **Who votes early has a proposal of the slot**, also if it is not in the committee and only notes that it looked for a head. -/
+theorem early_received [Ordered r] (hc : Faithful r) (c W η : Time) {v : V} {s : Nat} (he : v ∈ (run r c W η).early (s + 1)) : ((run r c W η).received (s + 1) v).Nonempty := by
+  have hv := hc.exec
+  have hat : votingEarly r v (s + 1) (EpbsRun.at r v (4 * s + 5)) := by
+    rcases at_cases (r := r) v (4 * s + 5) with ⟨-, h⟩ | ⟨h, -⟩
+    · rwa [show (4 * s + 5) / 4 = s + 1 by omega] at h
+    · exact absurd ⟨by omega, by rw [show (4 * s + 5) / 4 = s + 1 by omega]; exact he⟩ h
+  obtain ⟨k, j, e, ℓ, E⟩ := early_of hv hat
+  obtain ⟨g, M, e1, hM, -⟩ := call_entry hv E.entry E.call
+  have hg := (good_call hc E.entry E.call E.honest).1
+  rw [← E.is] at hg
+  have hf : eraseFrame (Goldilocks.Node.frame M) = (EpbsRun.at r v (4 * s + 5)).fg.toFrame := by
+    have : Goldilocks.Node.frame M = (EpbsRun.at r v (4 * s + 5)).fg.toFrame := by rw [E.is]; exact congrArg _ hM
+    rw [this]; exact hg.fine.frame
+  have hpost : (e.acPost : State _) = ((epbsAC (paramsOf r v)).step (r.2.ownKey v) M.ac (Goldilocks.Node.frame M) (evtTime r k) ℓ.call).1 := congrArg LogEntry.acPost e1
+  have hpre : (e.acPre : State _) = M.ac := congrArg LogEntry.acPre e1
+  have hslot : (paramsOf r v).slot (evtTime r k) = s + 1 := E.slot
+  obtain ⟨B, hB, hs⟩ := step_early (sp := paramsOf r v) (k := r.2.ownKey v) (A := M.ac) (Φ := Goldilocks.Node.frame M) (t := evtTime r k) ℓ.call E.move
+    (by rw [← hpost, ← hpre, E.noted]; exact E.fresh.symm) (by
+      rw [hslot]
+      refine E.before.trans_eq ?_
+      change _ = 4 * r.1.ΔAC * ((s + 1 : Nat) : Int) + r.1.ΔAC
+      unfold time; push_cast; ring) (by rw [hf]; exact ⟨(Goldilocks.Store.cache_invariants _ _ _ _ hg.fine.reach).1, .refl⟩)
+  rw [hf] at hB
+  exact ⟨proposal ⟨B.root⟩, ⟨B, hB, hs.trans hslot, rfl⟩, Nat.succ_pos s⟩
+
 /-- **A voter votes as the level says**, from its one head. `T` are the locks that bind its vote. -/
-theorem voter_votes [Ordered r] (hc : Clean r) (ho : (honest r).Nonempty) (hW : 4 * r.1.ΔAC ≤ W) {v : V} {s : Nat} (hvo : v ∈ (run r c W η).voters (s + 1)) {t : Time} {A : State (Fintype.card V)} {x y k} (C : CastAt r v s t A x y k)
+theorem voter_votes [Ordered r] (hc : Faithful r) (ho : (honest r).Nonempty) (hW : 4 * r.1.ΔAC ≤ W) {v : V} {s : Nat} (hvo : v ∈ (run r c W η).voters (s + 1)) {t : Time} {A : State (Fintype.card V)} {x y k} (C : CastAt r v s t A x y k)
     {T : Set (Spot r)} {X : Spot r} (hX : IsGreatest (insert (limitsAt r v (4 * s + 5)).root T) X)
     (start : let Φ := (EpbsRun.at r v (4 * s + 5)).fg.toFrame; nodeOfSpot X = AC.anchor (params r) (AC.unlock (params r) A Φ t (AC.views (params r) A Φ t false) s) Φ t) :
     let R := run r c W η

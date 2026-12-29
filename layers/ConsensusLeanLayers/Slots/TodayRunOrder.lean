@@ -364,7 +364,7 @@ theorem inStep_le {v : V} {T k : Nat} (h : InStep S rho hn v T k) :
   · exact h.2.le
 
 /-- **After a tick at which a node was not up, it restarts first.** -/
-theorem sleeps [Ordered S rho hn] (c W η : Time) (hc : Clean S rho on) (v : V) (t : Nat)
+theorem sleeps [Ordered S rho hn] (c W η : Time) (hc : Faithful S rho on) (v : V) (t : Nat)
     (hup : ¬ (run S rho hn c W η on).up v t) :
     (run S rho hn c W η on).own v t = none ∧
       ((run S rho hn c W η on).calls v (t + 1) = [] ∧ ¬ (run S rho hn c W η on).up v (t + 1) ∨
@@ -436,11 +436,55 @@ theorem sleeps [Ordered S rho hn] (c W η : Time) (hc : Clean S rho on) (v : V) 
     cases this
   · exact Or.inr ⟨l, hl⟩
 
-/-- **A block brings a finality vote of an honest validator only after the validator signed it.** -/
-theorem att_signed [Ordered S rho hn] (c W η : Time) (hc : Clean S rho on) (v : V) (t : Nat)
+/-- **The cut at which a node takes a block** of a step: before the end of the step, or in its tick
+if the block is its own. -/
+theorem taken_at [Ordered S rho hn] {c W η : Time} {v : V} {t : Nat} {b : Name S rho hn}
+    (hb : (run S rho hn c W η on).own v t = some b ∨
+      .block b ∈ (run S rho hn c W η on).calls v t) :
+    ∃ B k, (simTraceAt S rho hn).AcceptAt (rho.ownKey v) k B ∧ b = ⟨B.root⟩ ∧
+      ((simTraceAt S rho hn).time k < time E t ∨
+        (simTraceAt S rho hn).time k = time E t ∧ (simTraceAt S rho hn).pos k ≠ 0) := by
+  classical
+  rcases hb with hb | hb
+  · change own S rho hn v t = some b at hb
+    unfold own at hb
+    dsimp only at hb
+    split_ifs at hb with h
+    obtain ⟨k, h1, h2, h3⟩ := h.choose_spec
+    exact ⟨_, k, h1, (Option.some.inj hb).symm, Or.inr ⟨h3, h2⟩⟩
+  · obtain ⟨k, -, hin, hk⟩ := (mem_calls S rho hn).1 hb
+    unfold callsOf at hk
+    split at hk
+    · rename_i B hl
+      split_ifs at hk
+      · refine ⟨B, k, ⟨hin.1, hl⟩, TodayCalls.Call.block.inj (List.mem_singleton.1 hk),
+          Or.inl ?_⟩
+        have hnr : ¬ (simTraceAt S rho hn).RestartAt (rho.ownKey v) k := by
+          rintro ⟨ℓ, hcr, -⟩
+          have := hl.symm.trans hcr.2
+          cases this
+        have h2 := hin.2
+        simp only [hnr, ite_false] at h2
+        exact h2.2
+      · cases hk
+    · rename_i ℓ hl
+      exfalso
+      rcases List.mem_append.1 hk with h | h
+      · split at h
+        · cases List.mem_singleton.1 h
+        · cases List.mem_singleton.1 h
+        · cases h
+      · obtain ⟨e, -, he⟩ := List.mem_map.1 h
+        cases he
+    · cases hk
+
+/-- **A block brings a finality vote of a validator only after the validator signed it**, if this
+validator is still honest when the node takes the block. -/
+theorem att_signed [Ordered S rho hn] (c W η : Time) (hc : Faithful S rho on) (v : V) (t : Nat)
     (b : Name S rho hn)
     (hb : (run S rho hn c W η on).own v t = some b ∨ .block b ∈ (run S rho hn c W η on).calls v t)
-    (u : V) (hu : u ∈ (run S rho hn c W η on).honest) {a : FG.Att (Fintype.card V)}
+    (u : V) (hu : ∀ τ ≤ rho.horizon, τ ≤ time E t → rho.point.HonestAt u τ)
+    {a : FG.Att (Fintype.card V)}
     (ha : a ∈ onChain S rho hn b) (hau : u = rho.key a.val) :
     ∃ t' < t, ∃ j, (simTraceAt S rho hn).SignAt (rho.ownKey u) j a ∧
       (simTraceAt S rho hn).time j = time E t' := by
@@ -450,53 +494,18 @@ theorem att_signed [Ordered S rho hn] (c W η : Time) (hc : Clean S rho on) (v :
   have hrun := simTraceAt_goldilocksRun S rho hn hv
   have hnc := noCollRun_simTraceAt S rho hn hs hc.digests
   have hcoh := Compose.Growing.honest_blocks_coherent hrun hnc
-  -- the cut at which the node takes the block
-  have hB : ∃ B k, (simTraceAt S rho hn).AcceptAt (rho.ownKey v) k B ∧ b = ⟨B.root⟩ ∧
-      ((simTraceAt S rho hn).time k < time E t ∨
-        (simTraceAt S rho hn).time k = time E t ∧ (simTraceAt S rho hn).pos k ≠ 0) := by
-    rcases hb with hb | hb
-    · change own S rho hn v t = some b at hb
-      unfold own at hb
-      dsimp only at hb
-      split_ifs at hb with h
-      obtain ⟨k, h1, h2, h3⟩ := h.choose_spec
-      exact ⟨_, k, h1, (Option.some.inj hb).symm, Or.inr ⟨h3, h2⟩⟩
-    · obtain ⟨k, -, hin, hk⟩ := (mem_calls S rho hn).1 hb
-      unfold callsOf at hk
-      split at hk
-      · rename_i B hl
-        split_ifs at hk
-        · refine ⟨B, k, ⟨hin.1, hl⟩, TodayCalls.Call.block.inj (List.mem_singleton.1 hk),
-            Or.inl ?_⟩
-          have hnr : ¬ (simTraceAt S rho hn).RestartAt (rho.ownKey v) k := by
-            rintro ⟨ℓ, hcr, -⟩
-            have := hl.symm.trans hcr.2
-            cases this
-          have h2 := hin.2
-          simp only [hnr, ite_false] at h2
-          exact h2.2
-        · cases hk
-      · rename_i ℓ hl
-        exfalso
-        rcases List.mem_append.1 hk with h | h
-        · split at h
-          · cases List.mem_singleton.1 h
-          · cases List.mem_singleton.1 h
-          · cases h
-        · obtain ⟨e, -, he⟩ := List.mem_map.1 h
-          cases he
-      · cases hk
-  obtain ⟨B, k, hacc, rfl, htk⟩ := hB
+  obtain ⟨B, k, hacc, rfl, htk⟩ := taken_at S rho hn hb
   obtain ⟨hh, -, hhor⟩ := call_up S rho hn hv ⟨_, hacc⟩
   have hy := honest_key S rho hh
   -- the block with the vote, on the chain of this one
   obtain ⟨b', X, hbelow, hX, haX⟩ := ha
   have hu' := hau
-  have hav : ∀ {q}, (simTraceAt S rho hn).time q ≤ rho.horizon →
+  have hkt : (simTraceAt S rho hn).time k ≤ time E t := htk.elim (·.le) (·.1.le)
+  have hav : ∀ {q}, (simTraceAt S rho hn).time q ≤ (simTraceAt S rho hn).time k →
       a.val ∈ honestKeysAt S rho ((simTraceAt S rho hn).time q) := by
     intro q hq
-    rw [mem_honestKeysAt_iff, min_eq_left hq, ← hu']
-    exact fun hf => hu (rho.faultyAt_mono hq hf)
+    rw [mem_honestKeysAt_iff, min_eq_left (hq.trans hhor), ← hu']
+    exact hu _ (hq.trans hhor) (hq.trans hkt)
   have hBheld : B ∈ held S rho hn := by
     have hle : ∀ q < k + 1, (simTraceAt S rho hn).time q ≤ (simTraceAt S rho hn).time k :=
       fun q hq => hrun.time_mono (by omega)
@@ -517,7 +526,7 @@ theorem att_signed [Ordered S rho hn] (c W η : Time) (hc : Clean S rho on) (v :
   · exact absurd haX List.not_mem_nil
   have hle := hrun.time_mono hk'
   obtain ⟨j, hsign, hj, hown⟩ := accept_source hrun (hrun.antitone hle hy) hacc' haX
-    (hav (hle.trans hhor))
+    (hav hle)
   have hjt : (simTraceAt S rho hn).time j < time E t := by
     rcases htk with h | ⟨h, hpos⟩
     · exact (hj.trans hle).trans_lt h
@@ -525,7 +534,7 @@ theorem att_signed [Ordered S rho hn] (c W η : Time) (hc : Clean S rho on) (v :
       rcases hk'.eq_or_lt with rfl | hlt
       · exact hown hpos
       · exact hj.trans_lt (accept_before_own hrun hy hacc hpos hacc' hlt)
-  obtain ⟨m, hm⟩ := sign_public hrun (hav (hj.trans (hle.trans hhor))) hsign
+  obtain ⟨m, hm⟩ := sign_public hrun (hav (hj.trans hle)) hsign
   have hm0 : 0 ≤ m := by
     have h0 := hrun.time_nonneg j
     rw [hm] at h0
@@ -541,7 +550,7 @@ theorem att_signed [Ordered S rho hn] (c W η : Time) (hc : Clean S rho on) (v :
   rwa [e']
 
 /-- So it is with the votes to leave a height. -/
-theorem unforged [Ordered S rho hn] (c W η : Time) (hc : Clean S rho on) (v : V) (t : Nat)
+theorem unforged [Ordered S rho hn] (c W η : Time) (hc : Faithful S rho on) (v : V) (t : Nat)
     (b : Name S rho hn)
     (hb : (run S rho hn c W η on).own v t = some b ∨ .block b ∈ (run S rho hn c W η on).calls v t)
     (u : V) (hu : u ∈ (run S rho hn c W η on).honest) (p : Nat × Name S rho hn)
@@ -549,7 +558,8 @@ theorem unforged [Ordered S rho hn] (c W η : Time) (hc : Clean S rho on) (v : V
     ∃ t' < t, p ∈ (run S rho hn c W η on).signs u t' := by
   obtain ⟨a, ha, hpa⟩ := hp
   obtain ⟨hu', rfl⟩ := Prod.mk.inj hpa
-  obtain ⟨t', ht, j, hj, hjt⟩ := att_signed S rho hn c W η hc v t b hb u hu ha hu'
+  obtain ⟨t', ht, j, hj, hjt⟩ := att_signed S rho hn c W η hc v t b hb u
+    (fun _ hτ _ hf => hu (rho.faultyAt_mono hτ hf)) ha hu'
   exact ⟨t', ht, j, a, hj, hjt, rfl⟩
 
 end Consensus.Layers.Slots.TodayRun

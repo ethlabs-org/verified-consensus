@@ -25,18 +25,13 @@ honest set `H` (antitone), over `Growing.GoldilocksRun`:
   a validator honest at the later of its two signings; **final accountability** has no fault
   bound, with each reader honest at its own cut.
 
-The R.2 rows over a committee (`IncludeSleepy`, `GrowSleepy`) are in
-`Results/Statements/SleepyGrowth`; this module keeps their reader, proposer and look-ahead
-vocabulary.
+R.2, inclusion in a sleepy run, is proved in the layered model (`Slots/SleepyInclusion`).
 
 Statements only: no proofs here. -/
 
 namespace Consensus.Goldilocks.Regimes.Growing
 
 open AC (ACParams Payload)
-
-/-- The sleepy look-ahead of the Goldilocks contract (`ahead = 5`) at `Δp = Δe`. -/
-def ahead (sp : ACParams) : Time := 5 * sp.Δ
 
 /-- The proposer hold of the Goldilocks contract (`hold = 1`) at `Δp = Δe`. -/
 def hold (sp : ACParams) : Time := sp.Δ
@@ -55,13 +50,6 @@ def ReadyAt (c : Time) (y : Fin sp.n) (t : Time) : Prop :=
 honest at `τ + h`. -/
 def ReadyProposalAt (c τ h : Time) (P : AC.Blk sp.n (List (FG.Att sp.n))) : Prop :=
   ∃ p kP, ReadyAt tr H c p τ ∧ p ∈ H (τ + h) ∧ tr.ProposesAt p kP P ∧ tr.time kP = τ
-
-/-- One proposer ready at its slot start and still honest `h` later in every window of `k`
-consecutive slots whose first slot starts after `a` and whose last slot starts by `b`. -/
-def ProposerRecurrence (proposer : Nat → Fin sp.n) (c : Time) (k : Nat) (h a b : Time) : Prop :=
-  ∀ s₀ : Nat, a < sp.ts s₀ → sp.ts (s₀ + k - 1 : Nat) ≤ b →
-    ∃ s, s₀ ≤ s ∧ s < s₀ + k ∧ ReadyAt tr H c (proposer s) (sp.ts s) ∧
-      proposer s ∈ H (sp.ts s + h)
 
 end Defs
 

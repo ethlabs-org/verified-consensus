@@ -173,8 +173,8 @@ noncomputable def Count.withQuick (c : Count V B) (b : Ballot V B) : Parts V B w
 
 /-! ## When a node writes -/
 
-/-- **The rule for early confirmations.** -/
-structure Quick.Rule (size : Nat → Set V → Nat) (committee : Nat → Set V) (b : Ballot V B)
+/-- **What is asked of the early confirmations that there are.** A level without them meets it. -/
+structure Quick.Allowed (size : Nat → Set V → Nat) (committee : Nat → Set V) (b : Ballot V B)
     (r : Run V B) : Prop where
   /-- Only members of the committee vote. -/
   members : ∀ s, r.voters s ∪ r.others s ⊆ committee s
@@ -192,6 +192,16 @@ structure Quick.Rule (size : Nat → Set V → Nat) (committee : Nat → Set V) 
   may : ∀ v s, let S := q.stock Λ Φ e b r v s
     S.AllowsAll size committee e (s + 1) (q v (s + 1) 1) ∧
       (q.after Λ Φ e b r v s S).AllowsAll size committee e (s + 1) (q v (s + 1) 2)
+  /-- **Votes have an order**: a voter that has another's vote when it writes before its own vote
+  comes later. Else two voters of one slot could each be bound by a lock that rests on the vote of
+  the other. -/
+  order : ∀ s, ∃ place : V → Nat, ∀ v ∈ r.voters s, ∀ w ∈ q v s 1, ∀ x ∈ r.voters s,
+    (x, r.vote s x) ∈ w.votes.all → place x < place v
+
+/-- **The rule for early confirmations**: they are allowed, and each block that a node can confirm
+early it does. -/
+structure Quick.Rule (size : Nat → Set V → Nat) (committee : Nat → Set V) (b : Ballot V B)
+    (r : Run V B) : Prop extends q.Allowed Λ Φ e size committee b r where
   /-- A block that three quarters back 2 delays into the slot is confirmed early, or one above it,
   if the node is awake since the slot before, if no lock that it had when the slot began is against
   the block, and if no other block that it confirmed early in this slot is. -/
@@ -200,11 +210,6 @@ structure Quick.Rule (size : Nat → Set V → Nat) (committee : Nat → Set V) 
       ThreeQuarters size committee (s + 1) (r.look v (s + 1) 2 (4 * (s + 1) + 2)) C →
         (∀ M ∈ (q.stock Λ Φ e b r v s).all, OneChain C M.block) →
           (∀ w ∈ q.all v (s + 1), OneChain C w.block) → ∃ w ∈ q.all v (s + 1), C ≤ w.block
-  /-- **Votes have an order**: a voter that has another's vote when it writes before its own vote
-  comes later. Else two voters of one slot could each be bound by a lock that rests on the vote of
-  the other. -/
-  order : ∀ s, ∃ place : V → Nat, ∀ v ∈ r.voters s, ∀ w ∈ q v s 1, ∀ x ∈ r.voters s,
-    (x, r.vote s x) ∈ w.votes.all → place x < place v
 
 end
 

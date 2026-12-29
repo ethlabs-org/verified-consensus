@@ -70,7 +70,7 @@ def QuickSound : Prop := ∀ (V B : Type) [PartialOrder B] [OrderBot B] (size : 
   (committee : Nat → Set V) (e : Fresh B) (Φ : V → Nat → Limits B)
   (c : Count V B) (Λ : Locks V B) (q : Quick V B) (b : Ballot V B) (r : Run V B),
     Counts size → r.Follows (c.withQuick Λ Φ e q b) →
-      q.Rule Λ Φ e size committee b r →
+      q.Allowed Λ Φ e size committee b r →
         ∀ s, 2 * size s (r.others s \ r.voters s) < size s (committee s) → Quick.Sound q r s
 
 /-- A slot on time is such a slot, since voters outnumber the others and both are members. -/

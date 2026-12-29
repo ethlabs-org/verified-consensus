@@ -1,10 +1,10 @@
 module
 public import ConsensusLeanTest.Valset.Joins
-import ConsensusLean.Instances.EpbsGoldilocks.Proofs.TableRule.Main
+import ConsensusLeanLayers.Slots.ChangingEpbsProof
 import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.ContractDefs
 import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.ChangesOccur
 import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.View
-import ConsensusLean.Instances.Goldilocks.Proofs.TableRule.Main
+import ConsensusLeanLayers.Slots.ChangingGoldilocksProof
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Certificates
 import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Invariants
@@ -187,7 +187,8 @@ theorem goldilocks_leaves {M : Mechanism} {r : Nat} (one : 1 ≤ r) (hM : M.Hand
   have ha := Obligations.meetsObligations_admissible (withPolicy M S) A
   exact ⟨⟨2, by decide, fun _ _ => true⟩, leaves_of hn one hM settles
     (goldilocks_exampleFacts rfl hM A.healthy (fun _ _ => rfl) one_lt_two hn fun rho hv hc i =>
-      goldilocks_healthyRows hM rfl A.healthy hn rho hv hc i 0) ha.catchUp_pos ha.β_range.1
+      (Layers.Slots.Changing.goldilocks_healthyRows rfl hM A hn rho hv hc i 0).1)
+      ha.catchUp_pos ha.β_range.1
     (lt_of_lt_of_eq (by norm_num : (0 : ℚ) < 1 / 2) ho.βK_eq.symm) one_lt_two h5 hD⟩
 
 /-- **Validators leave ePBS**, with every policy that hands over and settles. -/
@@ -206,7 +207,8 @@ theorem epbs_leaves {M : Mechanism} {r : Nat} (one : 1 ≤ r) (hM : M.HandsOver)
   generalize EpbsGoldilocks.withPolicy M ep = ep' at ht2 ht6 hS ⊢
   let E : Env V := ⟨2, by decide, fun _ _ => true⟩
   have A := EpbsGoldilocks.epbs_exampleFacts (E := E) hM hS (fun _ _ => rfl) one_lt_two hn
-    fun rho hv hc i => EpbsGoldilocks.epbs_healthyRows hS hM ht2 ht6 hn rho hv hc i 0
+    fun rho hv hc i => Layers.Slots.Changing.epbs_healthyRows hS hM ⟨ht2, ht6⟩ hn
+      rho hv hc i 0
   have hβ : (0 : ℚ) < 1 / 3 := by norm_num
   exact ⟨E, leaves_of (N := EpbsGoldilocks.epbsHost ep') hn one hM settles A
     (Nat.le_of_ble_eq_true rfl) hβ (show (0 : ℚ) < 1 / 2 by norm_num) one_lt_two h5 hD⟩

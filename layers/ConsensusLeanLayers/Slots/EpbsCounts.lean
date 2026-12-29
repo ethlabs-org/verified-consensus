@@ -71,12 +71,12 @@ theorem fit_counts {t : Time} {m : Moment r} (h : Good t m) (s : Nat) : EpbsRule
   EpbsRules.fit_view (sp := params r) (Φ := m.fg.toFrame) m.ac s (Goldilocks.AC.ETime.of ((params r).ts s + 2 * (params r).Δ)) (Goldilocks.Store.frame_realization _ _ _ _ h.fine.reach).coherent.1
 
 /-- Below a place there are finitely many. -/
-theorem finite_below (hc : Clean r) (X : Spot r) : ({Y | Y ≤ X} : Set (Spot r)).Finite := by
+theorem finite_below (hc : Faithful r) (X : Spot r) : ({Y | Y ≤ X} : Set (Spot r)).Finite := by
   refine (((Reading.finite_below (sound hc) X.block).prod (Set.toFinite ({.open, .paid, .missed} : Set Payload))).image fun x => (⟨x.1, x.2⟩ : Spot r)).subset fun Y hY => ?_
   exact ⟨(Y.block, Y.payload), ⟨TodayEpbs.block_le hY, by cases Y.payload <;> simp⟩, rfl⟩
 
 /-- **The result of a slot** is the highest place that the votes confirm, if there is one (`Chain.Run.Follows.results`). -/
-theorem results (hc : Clean r) {s : Nat} {v : V} (hu : v ∈ (run r c W η).awake s) (C : Spot r) :
+theorem results (hc : Faithful r) {s : Nat} {v : V} (hu : v ∈ (run r c W η).awake s) (C : Spot r) :
     (∃ D, C ≤ D ∧ (EpbsRun.at r v (4 * s + 6)).root ≤ D ∧ Majority (fun _ A => A.ncard) s ((run r c W η).look v s 2 (4 * s + 6)).resolved ((run r c W η).seen v s 6) D) ↔
       ∃ R, (run r c W η).result v s = some R ∧ C ≤ R := by
   have hv := hc.exec

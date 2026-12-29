@@ -106,7 +106,7 @@ structure Within (r : (epbsSystem ep V).Run) (v : V) (i : Nat) (T : Nat) (m : Mo
 theorem Within.mono {v : V} {i T T' : Nat} {m : Moment r} (h : Within r v i T m) (hT : T ≤ T') : Within r v i T' m :=
   { h with time := fun k hk => (h.time k hk).trans (time_mono hT) }
 
-theorem within_at [Ordered r] (hc : Clean r) (v : V) (T : Nat) : ∃ i, Within r v i T (EpbsRun.at r v T) := by
+theorem within_at [Ordered r] (hc : Faithful r) (v : V) (T : Nat) : ∃ i, Within r v i T (EpbsRun.at r v T) := by
   have hv := hc.exec
   rcases at_cases (r := r) v T with ⟨h4, h⟩ | ⟨-, e⟩
   · obtain ⟨k, j, e, ℓ, E⟩ := early_of hv h
@@ -171,7 +171,7 @@ section Arrive
 variable {g cutoff : Time} {s T : Nat} {w : V}
 
 /-- **A vote that a node sent or took by time `T`, another node has at time `T + 1`**, if it is awake since the slot of the vote began, or two other votes of the same sender. -/
-theorem head_arrives (hc : Clean r) (P : Prompt r g cutoff) {x : V} {i : Nat} {y : HeadVote (Fintype.card V)} (hs : SendOrAdmitAt r x i (.head y)) (hy : y.slot = s) (hi : evtTime r i ≤ time r T) (h4 : 4 * s ≤ T) (h6 : T + 1 ≤ 4 * s + 6)
+theorem head_arrives (hc : Faithful r) (P : Prompt r g cutoff) {x : V} {i : Nat} {y : HeadVote (Fintype.card V)} (hs : SendOrAdmitAt r x i (.head y)) (hy : y.slot = s) (hi : evtTime r i ≤ time r T) (h4 : 4 * s ≤ T) (h6 : T + 1 ≤ 4 * s + 6)
     (hg : g ≤ time r T) (hcut : time r (T + 1) - 1 ≤ cutoff) (hhor : time r (T + 1) ≤ r.2.horizon) (hw : r.2.point.HonestAt w (time r (T + 1))) (haw : r.2.point.AwakeOnClosed w (time r (4 * s)) (time r (T + 1))) :
     (r.2.key y.signer, target r s y.target) ∈ (atTick r w (T + 1)).heads s ∨ r.2.key y.signer ∈ votedTwice ((atTick r w (T + 1)).heads s) := by
   have hv := hc.exec
@@ -208,7 +208,7 @@ theorem head_arrives (hc : Clean r) (P : Prompt r g cutoff) {x : V} {i : Nat} {y
       rw [a1, b1, a2, b2, target_injective s h]
 
 /-- **So does a vote of the payload committee.** -/
-theorem ptc_arrives (hc : Clean r) (P : Prompt r g cutoff) {x : V} {i : Nat} {y : PtcVote (Fintype.card V)} (hs : SendOrAdmitAt r x i (.ptc y)) (hy : y.slot = s) (hi : evtTime r i ≤ time r T) (h4 : 4 * s ≤ T) (h6 : T + 1 ≤ 4 * s + 6)
+theorem ptc_arrives (hc : Faithful r) (P : Prompt r g cutoff) {x : V} {i : Nat} {y : PtcVote (Fintype.card V)} (hs : SendOrAdmitAt r x i (.ptc y)) (hy : y.slot = s) (hi : evtTime r i ≤ time r T) (h4 : 4 * s ≤ T) (h6 : T + 1 ≤ 4 * s + 6)
     (hg : g ≤ time r T) (hcut : time r (T + 1) - 1 ≤ cutoff) (hhor : time r (T + 1) ≤ r.2.horizon) (hw : r.2.point.HonestAt w (time r (T + 1))) (haw : r.2.point.AwakeOnClosed w (time r (4 * s)) (time r (T + 1))) :
     (r.2.key y.signer, reports r y.target) ∈ (atTick r w (T + 1)).payloads s ∨ r.2.key y.signer ∈ votedTwice ((atTick r w (T + 1)).payloads s) := by
   have hv := hc.exec
@@ -259,7 +259,7 @@ section Blocks
 variable [Ordered r] {g cutoff : Time} {T : Nat} {w : V}
 
 /-- **A block that a node took by time `T`, another node has at time `T + 1`**, unless its root is against it. -/
-theorem block_arrives (hc : Clean r) (P : Prompt r g cutoff) {x : V} {i : Nat} {B : Beacon (Fintype.card V)} (hA : AcceptAt r x i B) (hi : evtTime r i ≤ time r T)
+theorem block_arrives (hc : Faithful r) (P : Prompt r g cutoff) {x : V} {i : Nat} {B : Beacon (Fintype.card V)} (hA : AcceptAt r x i B) (hi : evtTime r i ≤ time r T)
     (hg : g ≤ time r T) (hcut : time r (T + 1) - 1 ≤ cutoff) (hhor : time r (T + 1) ≤ r.2.horizon) (hw : r.2.point.HonestAt w (time r (T + 1))) (haw : r.2.point.AwakeOnClosed w (time r T) (time r (T + 1)))
     (hroot : (atTick r w (T + 1)).root.block ≤ (⟨B.root⟩ : Name r)) : B ∈ (atTick r w (T + 1)).fg.tree := by
   have hv := hc.exec
@@ -303,8 +303,23 @@ theorem block_arrives (hc : Clean r) (P : Prompt r g cutoff) {x : V} {i : Nat} {
   rw [hcutj] at this
   exact this
 
+omit [Ordered r] in
+/-- **A payload that a node sent or took by time `T`, another node has at time `T + 1`.** -/
+theorem envelope_arrives (hc : Faithful r) (P : Prompt r g cutoff) {v : V} {j : Nat} {p : Envelope (Fintype.card V)} (hs : SendOrAdmitAt r v j (.envelope p)) (hgen : p.root ≠ ep.genesisRoot) (hj : evtTime r j ≤ time r T)
+    (hg : g ≤ time r T) (hcut : time r (T + 1) - 1 ≤ cutoff) (hhor : time r (T + 1) ≤ r.2.horizon) (hw : r.2.point.HonestAt w (time r (T + 1))) (haw : r.2.point.AwakeOnClosed w (time r T) (time r (T + 1))) :
+    (atTick r w (T + 1)).ac.holds p ∧ (atTick r w (T + 1)).ac.sampled p := by
+  have hv := hc.exec
+  have hT : time r (T + 1) = time r T + r.1.ΔAC := by unfold time; push_cast; ring
+  obtain ⟨k, hk, hlt⟩ := called hv P hs hj hg (by rw [← hT]; exact hcut) (by rw [← hT]; exact hhor) (by rw [← hT]; exact hw) (by rw [← hT]; exact haw)
+  rw [← hT] at hlt
+  obtain ⟨ℓ, e, he, hl, hcase, hsend⟩ := call_sends hk
+  obtain ⟨u', hu'⟩ := ((hsend.frame hv).ehit p e he (Family.envEntry_iff.2 ⟨ℓ, hl, hcase⟩)).resolve_right hgen
+  have hin := (cuts_add hv w ((sends_cut hv hsend).2 hlt)).1.2.1.1 _ hu'
+  obtain ⟨t, -, ht⟩ := ((good_atTick hv hw).fine.envelopes _ hin).2.2
+  exact ⟨⟨u', hin⟩, t, ht⟩
+
 /-- **The place that a node had by time `T`, another node has at time `T + 1`**, unless its root is against it. With a payload it has the payload too. -/
-theorem place_arrives (hc : Clean r) (ho : (honest r).Nonempty) (P : Prompt r g cutoff) {v : V} {T₀ : Nat} (hT₀ : T₀ ≤ T) {X : Spot r} (hX : X ∈ (EpbsRun.at r v T₀).has)
+theorem place_arrives (hc : Faithful r) (ho : (honest r).Nonempty) (P : Prompt r g cutoff) {v : V} {T₀ : Nat} (hT₀ : T₀ ≤ T) {X : Spot r} (hX : X ∈ (EpbsRun.at r v T₀).has)
     (hg : g ≤ time r T) (hcut : time r (T + 1) - 1 ≤ cutoff) (hhor : time r (T + 1) ≤ r.2.horizon) (hw : r.2.point.HonestAt w (time r (T + 1))) (haw : r.2.point.AwakeOnClosed w (time r T) (time r (T + 1)))
     (hroot : (atTick r w (T + 1)).root ≤ X) : X ∈ (atTick r w (T + 1)).has := by
   have hv := hc.exec
@@ -321,16 +336,11 @@ theorem place_arrives (hc : Clean r) (ho : (honest r).Nonempty) (P : Prompt r g 
     · exact block_arrives hc P h (W.time j hj) hg hcut hhor hw haw hroot
   · obtain ⟨p, ⟨u, hu⟩, hb, hsam⟩ := hpay hp
     obtain ⟨j, hj, hs⟩ := Family.envelope_admitted hv v ⟨u, W.envelopes hu⟩
-    obtain ⟨k, hk, hlt⟩ := called hv P hs (W.time j hj) hg (by rw [← hT]; exact hcut) (by rw [← hT]; exact hhor) (by rw [← hT]; exact hw) (by rw [← hT]; exact haw)
-    rw [← hT] at hlt
-    obtain ⟨ℓ, e, he, hl, hcase, hsend⟩ := call_sends hk
     have hgen : p.root ≠ ep.genesisRoot := by
       obtain ⟨t, h, -⟩ := good_cut hc ho v i
       exact (h.fine.envelopes _ (W.envelopes hu)).2.1
-    obtain ⟨u', hu'⟩ := ((hsend.frame hv).ehit p e he (Family.envEntry_iff.2 ⟨ℓ, hl, hcase⟩)).resolve_right hgen
-    have hin := (cuts_add hv w ((sends_cut hv hsend).2 hlt)).1.2.1.1 _ hu'
-    obtain ⟨t, -, ht⟩ := (G.fine.envelopes _ hin).2.2
-    exact ⟨p, ⟨u', hin⟩, hb, t, ht⟩
+    obtain ⟨h1, h2⟩ := envelope_arrives hc P hs hgen (W.time j hj) hg hcut hhor hw haw
+    exact ⟨p, h1, hb, h2⟩
 
 end Blocks
 

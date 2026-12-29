@@ -119,7 +119,8 @@ variable {k c : Nat} {committee : Nat → Set V} {x : Text V B}
   {r : Run (goldilocks k c committee x)}
 
 /-- **The fast lock of the last count is still there when a node signs.** -/
-theorem new_lock [Finite V] (h : r.Follows) (hx : x.Valid) (hk : 2 ≤ k) (hc : 2 ≤ c) {u : V}
+theorem new_lock [Finite V] (h : r.Follows) {enough : B → Set V → Prop}
+    (hx : x.Valid enough) (hk : 2 ≤ k) (hc : 2 ≤ c) {u : V}
     {j t i : Nat} (h1 : 4 * j + 6 ≤ t) (h2 : t ≤ 4 * j + 9) (hu : u ∈ r.upTo j 6)
     (hu' : t = 4 * j + 9 → u ∈ r.upTo (j + 1) 5) (ho : r.OwnFirst u t i) {L : Lock B}
     (hL : L ∈ Today.newLocks k c committee (lim r) (Pp k c committee x r) r.paper u j) {C : B}

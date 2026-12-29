@@ -117,7 +117,7 @@ section
 variable {lo : Nat} (F : M.Fit q r f justified K) (G : Given k c committee way (lim f K) dom q r lo) (N : Notes q r) [works : way.Works k c committee (lim f K) dom q r]
 
 omit [Finite V] in
-theorem nothing (G : q.Rule (Today.locks count committee k c) (lim f K) (Fresh.fast k c way.moved) count committee way.ballot r) (v : V) : q.all v 0 = [] := by
+theorem nothing (G : q.Allowed (Today.locks count committee k c) (lim f K) (Fresh.fast k c way.moved) count committee way.ballot r) (v : V) : q.all v 0 = [] := by
   unfold Quick.all
   rw [G.start, G.start]
   rfl
@@ -334,24 +334,6 @@ theorem live_from {v : V} {m : T} {X : B} (hX : X ∈ M.live q r (Today.locks co
       · rw [stock_new] at hN; exact hN.elim
       · exact Or.inr (Or.inl ⟨w, List.mem_append_left _ (List.mem_of_mem_take hw), h1⟩)
 
-/-- Two writes of a slot meet in a voter: one of the votes of the first is for a block that extends the second. -/
-theorem writes_meet {lo : Nat} (G : Given k c committee way (lim f K) dom q r lo) {n : Nat} (hlo : lo ≤ n + 1) {v v' : V} {w w' : Write V B} (hw : w ∈ q.all v (n + 1)) (hw' : w' ∈ q.all v' (n + 1)) : ∃ x ∈ w.votes.resolved, w'.block ≤ x.2 := by
-  have h3 := (quick_allowed G.rule w hw).2
-  have g := G.rule.genuine v _ w hw
-  have h4 := (quick_allowed G.rule w' hw').2
-  have g' := G.rule.genuine v' _ w' hw'
-  have h5 := quarters_share G.counts h3 h4
-  obtain ⟨x, ⟨⟨⟨Y, hY, -⟩, ⟨Z, hZ, h7⟩⟩, -⟩, hn⟩ : ∃ x ∈ backers w.votes w.block ∩ backers w'.votes w'.block ∩ committee (n + 1), x ∉ r.others (n + 1) \ r.voters (n + 1) := by
-    by_contra hn
-    push Not at hn
-    have := G.counts.mono (n + 1) _ (r.others (n + 1) \ r.voters (n + 1)) fun x hx => hn x hx
-    have := G.few' (n + 1) hlo
-    omega
-  have a := g.2 _ _ (g.1 hY)
-  have b := g'.2 _ _ (g'.1 hZ)
-  have hv : x ∈ r.voters (n + 1) := by_contra fun h => hn ⟨a.1.resolve_left h, h⟩
-  exact ⟨(x, Y), hY, h7.trans (((b.2 hv).trans (a.2 hv).symm).le)⟩
-
 /-- **What a node has just confirmed early, it holds a lock on**, if finality rules it out at no moment until the count. -/
 theorem live_write {lo : Nat} (_ : M.Fit q r f justified K) (hr : Ruled k c committee way dom r f justified K honest q) (G : Given k c committee way (lim f K) dom q r lo) {v : V} {m : T} {n : Nat} (hlo : lo ≤ n + 1) (e : M.time m / 4 = n + 1) (t1 : M.time m % 4 < 2) {w : Write V B} (hw : w ∈ M.writes q v m)
     (hp : Passes f justified r v n w.block) : w.block ∈ M.live q r (Today.locks count committee k c) (lim f K) (Fresh.fast k c way.moved) way.ballot v m := by
@@ -361,7 +343,7 @@ theorem live_write {lo : Nat} (_ : M.Fit q r f justified K) (hr : Ruled k c comm
   have at' : ∀ d, d = 1 ∨ d = 2 → ∀ w' ∈ q v (n + 1) d, w.block ∈ r.has v (4 * (n + 1) + d) ∧ w'.limits.Fits w.block := by
     intro d hd w' hw'
     obtain ⟨N, hN, h1, h2⟩ := hr.moments v (n + 1) d hd w' hw'
-    obtain ⟨x, hx, h⟩ := writes_meet G hlo (List.mem_append.2 (hd.imp (by rintro rfl; exact hw') (by rintro rfl; exact hw'))) hwa
+    obtain ⟨x, hx, h⟩ := G.writes_meet hlo (List.mem_append.2 (hd.imp (by rintro rfl; exact hw') (by rintro rfl; exact hw'))) hwa
     rw [h2] at hx
     have h3 := hN.below _ hx.2.1 _ h
     exact ⟨hN.blocks.2 h3, h1 ▸ hp N ⟨hN.blocks.2.trans (G.chain.stores v _ _ (by omega)), hN.below, hN.root, hN.pair⟩ ((G.chain.stores v _ _ (by omega)).trans hN.blocks.1) h3⟩
@@ -405,9 +387,9 @@ structure Led (k c : Nat) (committee : Nat → Set V) (way : Way V B) (q : Quick
   above : ∀ v m, M.asked v m → (M.known v m).root ≤ head v m
   /-- It goes at least as far as each live lock that may stay where it is. -/
   starts : ∀ v m, M.asked v m → ∀ X ∈ M.live q r (Today.locks count committee k c) (lim f K) (Fresh.fast k c way.moved) way.ballot v m, ((M.known v m).limits f).Fits X → X ≤ head v m
-  /-- It extends what more than half vote for, or three quarters of the committee, if neither finality nor a live lock is against this. -/
+  /-- It extends each block that wins, if neither finality nor a live lock is against this. -/
   climbs : ∀ v m, M.asked v m → lo ≤ slotAt (M.time m) → ∀ C, (M.known v m).root ≤ C → ((M.known v m).limits f).Fits C → (∀ X ∈ M.live q r (Today.locks count committee k c) (lim f K) (Fresh.fast k c way.moved) way.ballot v m, OneChain C X) →
-    Majority count (slotAt (M.time m)) (M.view v m).resolved (M.view v m).all C ∨ Heavy count committee (slotAt (M.time m)) (M.view v m) C → C ≤ head v m
+    Wins count (slotAt (M.time m)) (M.view v m) C → C ≤ head v m
 
 /-- **At moment `m` nothing is against `C`** for node `v`: no live lock, and finality until the count. The others are few in this slot. -/
 @[expose] def Moments.Free (k c : Nat) (committee : Nat → Set V) (way : Way V B) (q : Quick V B) (r : Run V B) (f : Record V B) (justified : B → Option (Nat × B)) (K : V → Nat → Known B) (M : Moments V B T) (lo : Nat) (v : V) (m : T) (C : B) : Prop :=
@@ -444,15 +426,9 @@ theorem head_votes {v : V} {m : T} {C : B} (hv : M.asked v m) (hon : r.OnTime (w
   have there : ∀ y ∈ r.voters j, r.vote j y ∈ (M.known v m).chains ∧ (y, r.vote j y) ∈ M.votes v m := fun y hy =>
     ⟨(F.knows v m).blocks.1 (G.chain.stores v _ _ t2.1 (hon.blocks y hy v hv2 ((Moments.root_up F G (notes hr G) hroot t2.1).trans (hC y hy)))), hears (G.chain.keeps j _ (by omega) v hup 2 (by omega) (hon.arrive y hy v hv2))⟩
   have hk : C ∈ (M.known v m).chains := (F.knows v m).below _ (there y₀ hy₀).1 C (hC y₀ hy₀)
-  refine H.climbs v m hv (hj ▸ hf.1) C hroot (free_fits F hr G h2 hf hk) hf.2.1 (Or.inl ?_)
+  refine H.climbs v m hv (hj ▸ hf.1) C hroot (free_fits F hr G h2 hf hk) hf.2.1 ?_
   rw [← hj]
-  have hlt : (r.others j).ncard < (r.voters j).ncard := hon.majority
-  have s1 := Set.ncard_le_ncard (s := heard (M.votes v m)) (t := r.voters j ∪ r.others j) (fun y ⟨X, hX⟩ => (genuine y X hX).1) (Set.toFinite _)
-  have s2 := Set.ncard_union_le (r.voters j) (r.others j)
-  have s3 := Set.ncard_le_ncard (s := r.voters j) (t := support (M.view v m).resolved (M.view v m).all C) (fun y hy =>
-    ⟨⟨r.vote j y, ⟨(there y hy).2, (there y hy).1, hroot.trans (hC y hy)⟩, hC y hy⟩, fun X Y hX hY => ((genuine y X hX).2 hy).trans ((genuine y Y hY).2 hy).symm⟩) (Set.toFinite _)
-  change (heard (M.votes v m)).ncard < 2 * (support (M.view v m).resolved (M.view v m).all C).ncard
-  omega
+  exact voters_win G.counts hon.majority genuine fun y hy => ⟨⟨(there y hy).2, (there y hy).1, hroot.trans (hC y hy)⟩, hC y hy⟩
 
 theorem head_writes {v : V} {m : T} {s : Nat} {w : Write V B} (hv : M.asked v m) (hw : M.early q v m s w) (hs : s = slotAt (M.time m) ∨ s = slotAt (M.time m) + 1) (hroot : (M.known v m).root ≤ w.block)
     (hf : Moments.Free k c committee way q r f justified K M lo v m w.block) : w.block ≤ head v m := by
@@ -472,18 +448,9 @@ theorem head_writes {v : V} {m : T} {s : Nat} {w : Write V B} (hv : M.asked v m)
     have g := G.rule.genuine v _ w hwa
     have has : ∀ x ∈ w.votes.resolved, x.2 ∈ (M.known v m).chains := fun x hx => (F.knows v m).blocks.1 (G.chain.stores v _ _ t2.1 (G.blocks v n w hwa x hx))
     obtain ⟨x, hx, hle⟩ := write_vote G hwa
-    refine H.climbs v m hv hf.1 _ hroot (free_fits F hr G (by omega) hf ((F.knows v m).below _ (has x hx) _ hle)) hf.2.1 (Or.inr ?_)
+    refine H.climbs v m hv hf.1 _ hroot (free_fits F hr G (by omega) hf ((F.knows v m).below _ (has x hx) _ hle)) hf.2.1 ?_
     rw [← hs]
-    have h3 := (quick_allowed G.rule w hwa).2
-    have h4 : backers w.votes w.block ∩ committee (n + 1) ⊆ (votedTwice (M.view v m).all ∪ support (M.view v m).resolved (M.view v m).all w.block) ∩ committee (n + 1) := by
-      rintro y ⟨⟨X, hX, hLX⟩, hy⟩
-      refine ⟨?_, hy⟩
-      by_cases h5 : y ∈ votedTwice (M.view v m).all
-      · exact Or.inl h5
-      · exact Or.inr ⟨⟨X, ⟨own (g.1 hX), has _ hX, hroot.trans hLX⟩, hLX⟩, once_iff.1 h5⟩
-    have h5 := Set.ncard_le_ncard h4 (Set.toFinite _)
-    unfold ThreeQuarters at h3
-    exact h3.trans (Nat.mul_le_mul_left 4 h5)
+    exact G.write_wins hwa le_rfl (hs ▸ F.genuine v m hv) (fun x X hX hwX => ⟨own (g.1 hX), has _ hX, hroot.trans hwX⟩) (hs ▸ hf.1)
   · -- its lock is live
     obtain rfl : slotAt (M.time m) = n := by omega
     have t2 : 4 * slotAt (M.time m) + 4 ≤ M.time m ∧ M.time m % 4 < 2 ∧ M.time m / 4 = slotAt (M.time m) + 1 ∧ w ∈ M.writes q v m := by
@@ -516,12 +483,10 @@ end
 
 /-! ## The two claims -/
 
-/-- **What users see at moments, from a good start.** -/
-theorem moments_shown (F : M.Fit q r f justified K) (hr : Ruled k c committee way dom r f justified K honest q) (G : Given k c committee way (lim f K) dom q r) (H : Led k c committee way q r f K M head 0) [works : way.Works k c committee (lim f K) dom q r] :
-    let d := M.display q r (level k c committee way (lim f K) dom q) head
-    let o := way.led r (q.outcome (wider k c committee way (lim f K) dom q) r)
-    d.Guarantees (q.either o) k k (outages := True) ∧ d.AtOnce q o k 0 := by
-  refine shown G (notes hr G) (moments_seen F hr G H) fun v m C hv un => ⟨Nat.zero_le _, fun X hX => ?_, hr.passes G.chain.tree G.chain.stores un.holds un.quick⟩
+/-- What a node holds in a run with a good start is not against what nothing hinders. -/
+private theorem free_start (_ : M.Fit q r f justified K) (hr : Ruled k c committee way dom r f justified K honest q) (G : Given k c committee way (lim f K) dom q r) {v : V} {m : T} {C : B} (un : Unhindered (wider k c committee way (lim f K) dom q) q r v (slotAt (M.time m)) C) :
+    Moments.Free k c committee way q r f justified K M 0 v m C := by
+  refine ⟨Nat.zero_le _, fun X hX => ?_, hr.passes G.chain.tree G.chain.stores un.holds un.quick⟩
   have down : ∀ {Y}, OneChain C Y → X ≤ Y → OneChain C X := fun h h1 => one_down G.chain.tree h le_rfl h1
   have held : ∀ {s : Nat} {L : Lock B}, s ≤ slotAt (M.time m) → L ∈ (Quick.stock (Today.locks count committee k c) (lim f K) (Fresh.fast k c way.moved) q way.ballot r v s).older ∨ L ∈ (Quick.stock (Today.locks count committee k c) (lim f K) (Fresh.fast k c way.moved) q way.ballot r v s).recent → X ≤ L.block → OneChain C X := fun hs hL h => down (un.holds v _ hs _ (way_stock_holds hL)) h
   rcases Moments.live_from hX with ⟨-, L, (hL | hL) | hL, h⟩ | ⟨w, hw, h⟩ | ⟨n, e, ⟨L, hL, h⟩ | ⟨L, hL, h⟩ | ⟨w, hw, h⟩ | ⟨R, hR, h⟩⟩
@@ -532,23 +497,36 @@ theorem moments_shown (F : M.Fit q r f justified K) (hr : Ruled k c committee wa
   · obtain ⟨N, hN, h2, -⟩ := after_older L hL
     exact held (by omega) (Or.inl hN) (h.trans h2)
   · exact held (by omega) (Or.inr hL) h
-  · exact down (un.holds v (n + 1) e.ge _ (Or.inr ⟨w, hw, rfl⟩)) h
+  · exact down (un.holds v (n + 1) e.ge _ (Or.inr (Or.inl ⟨w, hw, rfl⟩))) h
   · exact down (un.last n R e.symm hR) h
 
-/-- **What users see at moments, after a renewal** in slot `a`. -/
-theorem moments_again {g H a j : Nat} {N : B} (F : M.Fit q r f justified K) (S : Setting k c g H committee way dom r f justified K honest q) (hN : Setting.Renewal H k committee r f q a j N) (gd : ∀ i, g ≤ i → i ≤ a → (q.outcome (wider k c committee way (lim f K) dom q) r).good i)
-    (E : Led k c committee way q r f K M head g) [works : way.Works k c committee (lim f K) dom q r] :
+/-- **At moments, from a good start**, all that the claims about users need holds. -/
+theorem moments_viewed_start (F : M.Fit q r f justified K) (hr : Ruled k c committee way dom r f justified K honest q) (G : Given k c committee way (lim f K) dom q r) (H : Led k c committee way q r f K M head 0) [works : way.Works k c committee (lim f K) dom q r] :
+    Viewed k c committee way (lim f K) dom q r (M.display q r (level k c committee way (lim f K) dom q) head) M.time (M.early q) (Moments.Free k c committee way q r f justified K M 0) k 0 0 :=
+  have R := rounds_start G (notes hr G)
+  { R with
+    seen := moments_seen F hr G H
+    frees := fun _ _ _ _ _ hj hC => free_start F hr G (unhindered G R hj hC)
+    first := fun _ _ _ _ e => absurd e (by omega) }
+
+/-- **What users see at moments, from a good start.** -/
+theorem moments_shown (F : M.Fit q r f justified K) (hr : Ruled k c committee way dom r f justified K honest q) (G : Given k c committee way (lim f K) dom q r) (H : Led k c committee way q r f K M head 0) [works : way.Works k c committee (lim f K) dom q r] :
     let d := M.display q r (level k c committee way (lim f K) dom q) head
     let o := way.led r (q.outcome (wider k c committee way (lim f K) dom q) r)
-    d.Recovered (q.either o) a ∧ d.AtOnce q o 1 (a + 1) := by
+    d.Guarantees (q.either o) k k (outages := True) ∧ d.AtOnce q o k 0 := by
+  exact shown G (notes hr G) (moments_seen F hr G H) fun _ _ _ _ un => free_start F hr G un
+
+/-- **At moments, after a renewal** in slot `a`, all that the claims about users need holds. -/
+theorem moments_viewed {g H a j : Nat} {N : B} (F : M.Fit q r f justified K) (S : Setting k c g H committee way dom r f justified K honest q) (hN : Setting.Renewal H k committee r f q a j N) (gd : ∀ i, g ≤ i → i ≤ a → (q.outcome (wider k c committee way (lim f K) dom q) r).good i)
+    (E : Led k c committee way q r f K M head g) [works : way.Works k c committee (lim f K) dom q r] :
+    Viewed k c committee way (lim f K) dom q r (M.display q r (level k c committee way (lim f K) dom q) head) M.time (M.early q) (Moments.Free k c committee way q r f justified K M g) 1 a (a + 1) g := by
   have R := S.rounds_renewal hN gd
   have G := S.given
   have hga : g ≤ a := (S.age hN.high hN.firm).trans (hN.time.elim (·.le) fun h => h.1.le)
-  have D : Viewed k c committee way (lim f K) dom q r (M.display q r (level k c committee way (lim f K) dom q) head) M.time (M.early q) (Moments.Free k c committee way q r f justified K M g) 1 a (a + 1) g := { R with
+  refine { R with
     seen := moments_seen F S.runs G E
     first := fun v m w X e hs hw hX => S.first_kept hN gd e hs hw hX
     frees := fun v m C hv hh hj hC => ?_ }
-  · exact shown_again D (gd a hga le_rfl)
   have hup := (F.awake v m hv).1
   have t2 : 4 * slotAt (M.time m) + 2 ≤ M.time m ∧ M.time m ≤ 4 * slotAt (M.time m) + 5 := by unfold slotAt at hh ⊢; omega
   refine ⟨by omega, fun X hX => ?_, S.passes_settled hN gd hj (G.chain.before _ 2 _ (by omega) hup) hC⟩
@@ -564,6 +542,14 @@ theorem moments_again {g H a j : Nat} {N : B} (F : M.Fit q r f justified K) (S :
     · exact down (Or.inl (Or.inl (c2 L hL))) h
     · exact down (Or.inl (Or.inl (Or.inr ⟨v, w, e ▸ hw, le_rfl⟩))) h
     · exact down (Or.inl (Or.inl (c3 X' hX'))) h
+
+/-- **What users see at moments, after a renewal** in slot `a`. -/
+theorem moments_again {g H a j : Nat} {N : B} (F : M.Fit q r f justified K) (S : Setting k c g H committee way dom r f justified K honest q) (hN : Setting.Renewal H k committee r f q a j N) (gd : ∀ i, g ≤ i → i ≤ a → (q.outcome (wider k c committee way (lim f K) dom q) r).good i)
+    (E : Led k c committee way q r f K M head g) [works : way.Works k c committee (lim f K) dom q r] :
+    let d := M.display q r (level k c committee way (lim f K) dom q) head
+    let o := way.led r (q.outcome (wider k c committee way (lim f K) dom q) r)
+    d.Recovered (q.either o) a ∧ d.AtOnce q o 1 (a + 1) :=
+  shown_again (moments_viewed F S hN gd E) (gd a ((S.age hN.high hN.firm).trans (hN.time.elim (·.le) fun h => h.1.le)) le_rfl)
 
 end Consensus.Layers.Optimistic
 end

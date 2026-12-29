@@ -96,42 +96,6 @@ theorem ghost_fuel_stable {T : Set (Blk sp.n FGP)} {sc : Blk sp.n FGP → Nat}
   obtain ⟨m, rfl⟩ := Nat.exists_eq_add_of_le hf
   rw [ghost_add, ghost_of_no_best h]
 
-/-- **The voter's walk follows the proposer's to `P`.** Two walks from `D`: the first reaches
-`Q` after `f` steps; at every block it visits before `Q`, the first walk's best child is also the
-second walk's best child (the eligible sets and scores may differ between the two views: competitor
-scores and the frames' viability can change between the proposal and the vote). At `Q` the second
-walk's only eligible child is `P`, where it stops. Then the second walk ends at `P` (with one more
-step). -/
-theorem ghost_follow {T₁ T₂ : Set (Blk sp.n FGP)} {sc₁ sc₂ : Blk sp.n FGP → Nat}
-    {el₁ el₂ : Blk sp.n FGP → Prop} {Q P : Blk sp.n FGP} (f : Nat) (D : Blk sp.n FGP)
-    (h₁ : ghost sp T₁ sc₁ el₁ f D = Q)
-    (hstep : ∀ k < f, ghost sp T₁ sc₁ el₁ k D ≠ Q →
-      ∀ C, IsBest sp sc₁ {B | B ∈ T₁ ∧ B.parent = some (ghost sp T₁ sc₁ el₁ k D).root ∧ el₁ B} C →
-        IsBest sp sc₂ {B | B ∈ T₂ ∧ B.parent = some (ghost sp T₁ sc₁ el₁ k D).root ∧ el₂ B} C)
-    (hQ : P ∈ {B | B ∈ T₂ ∧ B.parent = some Q.root ∧ el₂ B} ∧
-      ∀ B ∈ {B | B ∈ T₂ ∧ B.parent = some Q.root ∧ el₂ B}, B = P)
-    (hP : ¬ ∃ C, IsBest sp sc₂ {B | B ∈ T₂ ∧ B.parent = some P.root ∧ el₂ B} C) :
-    ghost sp T₂ sc₂ el₂ (f + 1) D = P := by
-  have hend (f : Nat) : ghost sp T₂ sc₂ el₂ (f + 1) Q = P := by
-    rw [ghost_of_best (C := P) ⟨hQ.1, fun B hB hne => absurd (hQ.2 B hB) hne⟩, ghost_of_no_best hP]
-  induction f generalizing D with
-  | zero =>
-    rw [ghost] at h₁
-    exact h₁ ▸ hend 0
-  | succ f ih =>
-    by_cases hDQ : D = Q
-    · exact hDQ ▸ hend _
-    -- walk 1 moves from `D` to its best child `C`
-    obtain ⟨C, hC⟩ : ∃ C, IsBest sp sc₁ {B | B ∈ T₁ ∧ B.parent = some D.root ∧ el₁ B} C := by
-      by_contra h
-      exact hDQ ((ghost_of_no_best h _).symm.trans h₁)
-    have h0 := hstep 0 (Nat.succ_pos f)
-    simp only [ghost] at h0
-    rw [ghost_of_best (h0 hDQ C hC)]
-    refine ih C ((ghost_of_best hC f).symm.trans h₁) fun k hk => ?_
-    have := hstep (k + 1) (Nat.succ_lt_succ hk)
-    rwa [ghost_of_best hC] at this
-
 /-- One step of a walk that has a best child. -/
 theorem ghost_succ_of_best {T : Set (Blk sp.n FGP)} {sc : Blk sp.n FGP → Nat}
     {el : Blk sp.n FGP → Prop} (m : Nat) (a : Blk sp.n FGP) {C : Blk sp.n FGP}
@@ -168,33 +132,6 @@ theorem ghost_stopped {S T : Set (Blk sp.n FGP)} (hS : Coherent S) (hT : T ⊆ S
         have hs := hS.2 C (hT hC.1.1) D (hT hD) hp
         exact ⟨⟨hD, hs⟩, fun X hX => ⟨hX.1, hs.trans hX.2⟩⟩
   exact key f a T subset_rfl hf fun C hC _ => ⟨hC, fun X hX => hX.1⟩
-
-/-- **A walk visits every block between its start and its end** (in a coherent `S ⊇ tree`). -/
-theorem ghost_visits {S tree : Set (Blk sp.n FGP)} (hS : Coherent S) (hT : tree ⊆ S)
-    {sc : Blk sp.n FGP → Nat} {el : Blk sp.n FGP → Prop} (f : Nat) {a X : Blk sp.n FGP}
-    (haX : Anc S a X) (hX : Anc S X (ghost sp tree sc el f a)) :
-    ∃ k ≤ f, ghost sp tree sc el k a = X := by
-  induction f generalizing a with
-  | zero => exact ⟨0, le_rfl, by simp only [ghost] at hX ⊢; exact Anc.antisymm hS haX hX⟩
-  | succ f ih =>
-    by_cases hXa : X = a
-    · exact ⟨0, Nat.zero_le _, hXa.symm⟩
-    have ha : a ∈ S := (Anc.mem haX (Ne.symm hXa)).1
-    by_cases h : ∃ C, IsBest sp sc {B | B ∈ tree ∧ B.parent = some a.root ∧ el B} C
-    swap
-    · rw [ghost_of_no_best h] at hX
-      exact absurd (Anc.antisymm hS haX hX) (Ne.symm hXa)
-    obtain ⟨C, hC⟩ := h
-    rw [ghost_of_best hC] at hX
-    have hCX : Anc S C X := by
-      rcases Anc.total hS hX (anc_ghost hT f (hT hC.1.1)) with h | h
-      · obtain rfl | ⟨Z, hXZ, hZC⟩ := (Relation.ReflTransGen.cases_tail_iff _ _ _).1 h
-        · exact Relation.ReflTransGen.refl
-        · obtain rfl : Z = a := hS.1 hZC.1 ha (Option.some.inj (hZC.2.2.symm.trans hC.1.2.1))
-          exact absurd (Anc.antisymm hS haX hXZ) (Ne.symm hXa)
-      · exact h
-    obtain ⟨k, hk, hg⟩ := ih hCX hX
-    exact ⟨k + 1, Nat.succ_le_succ hk, (ghost_of_best hC k).trans hg⟩
 
 end Consensus.Goldilocks.AC
 

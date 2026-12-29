@@ -23,42 +23,6 @@ public section
 
 namespace Consensus.EpbsGoldilocks
 
-section Budget
-
-variable {α : Type} [Fintype α] {w : α → Nat} {F F' : Finset α}
-
-/-- The faulty set `F` weighs less than an FG quorum `⌈2W/3⌉`. -/
-def FGMeetBudget (w : α → Nat) (F : Finset α) : Prop :=
-  ∑ v ∈ F, w v < (2 * ∑ v, w v + 2) / 3
-
-/-- The faulty set `F` weighs less than `2⌈2W/3⌉ − W`, the least weight two quorums share. -/
-def FGShareBudget (w : α → Nat) (F : Finset α) : Prop :=
-  ∑ v ∈ F, w v < 2 * ((2 * ∑ v, w v + 2) / 3) - ∑ v, w v
-
-theorem fgMeetBudget_iff : FGMeetBudget w F ↔ ∑ v ∈ F, w v < (2 * ∑ v, w v + 2) / 3 := Iff.rfl
-
-theorem fgShareBudget_iff :
-    FGShareBudget w F ↔ ∑ v ∈ F, w v < 2 * ((2 * ∑ v, w v + 2) / 3) - ∑ v, w v := Iff.rfl
-
-omit [Fintype α] in
-private theorem sum_one (S : Finset α) : ∑ _v ∈ S, (1 : Nat) = S.card := by simp
-
-/-- At unit weight the meet budget is the stock count `|F| < q`. -/
-theorem fgMeetBudget_unit (F : Finset α) :
-    FGMeetBudget (fun _ => 1) F ↔ F.card < (2 * Fintype.card α + 2) / 3 := by
-  rw [fgMeetBudget_iff, sum_one, sum_one, Finset.card_univ]
-
-/-- The share budget is the stronger one. -/
-theorem FGShareBudget.meet (h : FGShareBudget w F) : FGMeetBudget w F := by
-  have := fgShareBudget_iff.mp h
-  exact fgMeetBudget_iff.mpr (by omega)
-
-/-- Less than a third of the weight is within the share budget. -/
-theorem fgShareBudget_of_third (h : 3 * ∑ v ∈ F, w v < ∑ v, w v) : FGShareBudget w F :=
-  fgShareBudget_iff.mpr (by omega)
-
-end Budget
-
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {r : (epbsSystem ep V).Run}
 
 /-- The keys not honest at `t` are exactly the faulty validators at `t`. -/
@@ -73,25 +37,6 @@ theorem honestKeys_compl_ncard (r : (epbsSystem ep V).Run) (t : Time) :
   · rfl
   · rw [r.2.key.surjective.range_eq]
     exact Set.subset_univ _
-
-/-- Under the unit meet budget at `t`, fewer than `q` keys are not honest at `t`. -/
-theorem FGMeetBudget.honestKeys {t : Time}
-    (h : FGMeetBudget (fun _ => 1) (r.2.point.faultyAt t)) :
-    ({k | r.2.point.HonestAt (r.2.key k) t} : Set (Fin (Fintype.card V)))ᶜ.ncard <
-      (2 * Fintype.card V + 2) / 3 := by
-  rw [honestKeys_compl_ncard]
-  exact (fgMeetBudget_unit _).mp h
-
-omit [DecidableEq V] in
-/-- Fewer than a third of the validators faulty at `t` is within the unit share budget. -/
-theorem fgShareBudget_of_faultCount {p : EnvPoint V} {t : Time}
-    (h : (p.faultCount t : ℚ) < 1 / 3 * Fintype.card V) :
-    FGShareBudget (fun _ => 1) (p.faultyAt t) := by
-  refine fgShareBudget_of_third ?_
-  have h3 : 3 * p.faultCount t < Fintype.card V := by
-    exact_mod_cast (show (3 : ℚ) * p.faultCount t < Fintype.card V by linarith only [h])
-  rw [sum_one, sum_one, Finset.card_univ]
-  exact h3
 
 end Consensus.EpbsGoldilocks
 

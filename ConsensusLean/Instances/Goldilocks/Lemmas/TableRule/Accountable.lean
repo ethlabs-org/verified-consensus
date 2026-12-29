@@ -55,12 +55,6 @@ theorem weightIn_mass (rho : Run F E) {n : Nat} (hn : n = Fintype.card V) (H : L
   obtain ⟨k, hk, rfl⟩ := Finset.mem_map.mp hv
   exact h k hk
 
-/-- One table for both sides is more than one table on each side. -/
-theorem SharedAccountable.weight {K : Advert} {M : Mechanism} {N : Host F (pubOf E)} {rho : Run F E}
-    {g : O.Id} (h : SharedAccountable K M N rho g) : WeightAccountable K M N rho g :=
-  fun u i v j hu hv => (h u i v j hu hv).imp_right fun ⟨H, H', c₁, b, c₂, d₁, e, d₂, _, h⟩ =>
-    ⟨H, H', c₁, b, c₂, d₁, e, d₂, trivial, h⟩
-
 /-- **Conflicting final reads convict a third of the weight of one table used on both sides.** -/
 theorem shared_accountable {K : Advert} {M : Mechanism} {N : Host F (pubOf E)} {rho : Run F E}
     {g : O.Id} {acp₀ : N.A.Payload} {hn : N.P.n = Fintype.card V} (hM : M.HandsOver)

@@ -180,14 +180,15 @@ open Chain Finality Framed
 
 variable {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {k c : Nat}
   {committee : Nat → Set V} {rank : B → Nat} {r : Run V B} {f : Record V B}
-  {justified : B → Option (Nat × B)} {K : V → Nat → Known B} {honest : Set V}
+  {justified : B → Option (Nat × B)} {K : V → Nat → Known B}
+  {enough : B → Set V → Prop}
 
 omit [Finite V] in
 /-- **The run without votes after slot `N` is a run of the level**, if no node gets a block after
 slot `N` was counted. -/
-theorem cut_runs (hr : Runs k c committee rank r f justified K honest) {N : Nat}
+theorem cut_runs (hr : BackedRuns k c committee rank r f justified K enough) {N : Nat}
     (hstop : ∀ v, ∀ t ≥ 4 * N + 6, r.has v t ⊆ r.has v (4 * N + 6)) :
-    Runs k c committee rank (r.cut N) f justified K honest where
+    BackedRuns k c committee rank (r.cut N) f justified K enough where
   ranks := hr.ranks
   chain := by
     refine cut_follows hr.chain fun v s _ C => ?_
@@ -199,14 +200,14 @@ theorem cut_runs (hr : Runs k c committee rank r f justified K honest) {N : Nat}
     rw [h, Set.ncard_empty] at hD
     exact absurd hD (Nat.not_lt_zero _)
   finality := hr.finality
-  enough := hr.enough
   tied :=
     { hr.tied with
-      signed := fun v t b hb h T u hu hT => by
+      signed := fun _ _ _ _ _ _ _ hu => hu.elim
+      backed := fun v t b hb p hp => by
         have sign : ∀ t ≤ 4 * N + 6, b ∈ r.has v t → ∃ t' < t, ∃ w,
             (goldilocks k c committee rank (fun v t => (K v t).limits f) r.domain).locked
-              (r.cut N) w t' T ∨ T ≤ (K w t').root := fun t ht hb => by
-          obtain ⟨t', h1, w, h2⟩ := hr.tied.signed v t b hb h T u hu hT
+              (r.cut N) w t' p.2 ∨ p.2 ≤ (K w t').root := fun t ht hb => by
+          obtain ⟨t', h1, w, h2⟩ := hr.tied.backed v t b hb p hp
           refine ⟨t', h1, w, h2.imp_left fun ⟨h3, X, hX, h4⟩ => ⟨h3, X, ?_, h4⟩⟩
           change X ∈ Lock.block '' _
           rwa [cut_held _ _ w (by omega)]
@@ -216,29 +217,31 @@ theorem cut_runs (hr : Runs k c committee rank r f justified K honest) {N : Nat}
           exact ⟨t', h1.trans_le ht, h2⟩ }
 
 /-- **What holds in slot `j` of `C`** for every node, after an outage. -/
-structure OutageSlot (P : Parts V B) (r : Run V B) (f : Record V B) (j : Nat) (C : B) : Prop where
+structure OutageSlot (P : Parts V B) (r : Run V B) (f : Record V B)
+    (justified : B → Option (Nat × B)) (enough : B → Set V → Prop) (j : Nat) (C : B) : Prop where
   /-- All voters vote for it. -/
   all : (r.outcome P).AllVoteFor j C
   /-- No lock is against it. -/
   locks : ∀ u, ∀ t ≤ j, ∀ X ∈ P.holds r u t, OneChain C X
   /-- And no root. -/
   roots : ∀ v, ∀ t ≤ 4 * j + 6, OneChain C (P.root v t)
-  /-- And no block with which a chain has left a height. -/
-  passed : ∀ v, ∀ t ≤ 4 * j + 6, ∀ b ∈ r.has v t, ∀ h T,
-    Record.Passed (twoThirds V B) (f.leaving b) (h, T) → OneChain C T
+  /-- And no block on which enough votes decided. -/
+  passed : ∀ v, ∀ t ≤ 4 * j + 6, ∀ b ∈ r.has v t, ∀ p, f.Decided justified enough b p →
+    OneChain C p.2
   /-- Every node that counts the slot confirms it. -/
   counts : r.OnTime P.toCount j → ∀ v ∈ r.awake j, r.Confirms P v j C
 
 /-- **A block that all voted for early enough survives an outage.** The others need to be few only
 up to slot `N`, the last slot of the run. -/
-theorem outage_slot (hr : Runs k c committee rank r f justified K honest) {N : Nat}
+theorem outage_slot (hr : BackedRuns k c committee rank r f justified K enough) {N : Nat}
     (hstop : ∀ v, ∀ t ≥ 4 * N + 6, r.has v t ⊆ r.has v (4 * N + 6))
     (few : ∀ s ≤ N, 2 * (r.others s).ncard < (committee s).ncard)
     (some : ∀ s, 0 < (committee s).ncard) :
     let P := goldilocks k c committee rank (fun v t => (K v t).limits f) r.domain
     ∀ {m e s : Nat} {C : B}, (r.outcome P).Outage k k m e → s + k + 1 ≤ m →
       (∀ i, s < i → i ≤ m → (r.outcome P).AllVoteFor i C) → ∀ j > s, j ≤ N → m ≤ N →
-        (∀ i, e ≤ i → i < j → r.Good P.toCount i) → OutageSlot P r f j C := by
+        (∀ i, e ≤ i → i < j → r.Good P.toCount i) →
+          OutageSlot P r f justified enough j C := by
   intro P m e s C O hsm early j hj hjN hmN hg
   have hr' := cut_runs hr hstop
   have size := Paper.numbersCount V
@@ -247,14 +250,15 @@ theorem outage_slot (hr : Runs k c committee rank r f justified K honest) {N : N
   set Φ := fun v t => (K v t).limits f
   have hf : ∀ v t, (Φ v t).cross.Finite := fun v t => (hk.finite v t).subset
     fun _ ⟨_, _, hW, hC⟩ => hk.below v t _ (hr'.tied.same v t ▸ hW.1) _ hC
-  have law : Lawful Φ P (r.cut N) := fromFinality V B f justified K P _ honest hr'.finality
-    hr'.tied hr'.enough h.stores (by rintro v _ ⟨L, hL, -⟩; exact hL.elim)
+  have law : Lawful Φ P (r.cut N) := fromEnough V B f justified K P _ enough hr'.finality
+    hr'.tied h.stores (by rintro v _ ⟨L, hL, -⟩; exact hL.elim)
   have hc : (r.cut N).Counted P := countingWorks V B P _ size h
   have hb := (TwoProposers.twoProposalsOk V B).1
   obtain ⟨q, -⟩ := framedReads V B _ rank Φ r.domain _ twoProposals (r.cut N) size
     (domains V B P _ h hk).1 hk hf h law
   obtain ⟨-, -, l3, l4⟩ := todayLocks_ok (k := k) (c := c) _ committee size (B := B)
-  have few' : ∀ s, 2 * ((r.cut N).others s).ncard < (committee s).ncard := fun s => by
+  have few' : Today.FewOthers committee (r.cut N) := fun s _ => by
+    beta_reduce
     by_cases hs : s ≤ N
     · rw [cut_others hs]
       exact few s hs
@@ -293,9 +297,8 @@ theorem outage_slot (hr : Runs k c committee rank r f justified K honest) {N : N
   have holds : ∀ u, ∀ t ≤ j, P.holds (r.cut N) u t = P.holds r u t := fun u t ht =>
     congrArg (Lock.block '' ·) (cut_held _ _ u (by omega))
   refine ⟨(vote hjN).2 all, fun u t ht X hX => locks u t ht X (holds u t ht ▸ hX), roots,
-    fun v t ht b hb' hh T hT => ?_, fun on v hv => (cut_confirms hjN).1 ?_⟩
-  · obtain ⟨u, hu, hh'⟩ := honest_votes hr.enough _ _ hT
-    obtain ⟨t', h1, w, ⟨h2, X, hX, h3⟩ | h3⟩ := hr'.tied.signed v t b hb' hh T u hh' hu
+    fun v t ht b hb' p hp => ?_, fun on v hv => (cut_confirms hjN).1 ?_⟩
+  · obtain ⟨t', h1, w, ⟨h2, X, hX, h3⟩ | h3⟩ := hr'.tied.backed v t b hb' p hp
     · exact one_down h.tree (locks w _ (by omega) X hX) le_rfl h3
     · exact one_down h.tree (roots w t' (by omega)) le_rfl h3
   · have hu : (r.cut N).Uncontested P (j + 1) C := fun u t ht X hX => locks u t (by omega) X hX
@@ -313,8 +316,8 @@ variable {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {k c : Nat}
 
 /-- **What all voted for before an outage, nodes see after it**: in every slot `j` up to the last
 slot `N` of the run, if the slots since the outage were good. -/
-theorem outage_reads (hk : 2 ≤ k) (hc : 2 ≤ c) (hx : x.Valid) (h : r.Follows)
-    (hq : 3 * r.honestᶜ.ncard < 2 * Nat.card V) {N : Nat}
+theorem outage_reads (hk : 2 ≤ k) (hc : 2 ≤ c) {enough : B → Set V → Prop} (hx : x.Valid enough)
+    (h : r.Follows) {honest : Nat → Set V} (hq : r.Backed honest enough) {N : Nat}
     (hstop : ∀ v, ∀ t ≥ 4 * N + 6,
       (r.at v t).known.chains ⊆ (r.at v (4 * N + 6)).known.chains)
     (few : ∀ s ≤ N, 2 * (r.others s).ncard < (committee s).ncard)
@@ -322,7 +325,7 @@ theorem outage_reads (hk : 2 ≤ k) (hc : 2 ≤ c) (hx : x.Valid) (h : r.Follows
     (hsm : s + k + 1 ≤ m) (hC : r.outcome.AllVoteFor s C) {j : Nat} (hj : s < j) (hjN : j ≤ N)
     (hmN : m ≤ N) (hg : ∀ i, e ≤ i → i < j → r.outcome.good i) :
     r.outcome.AllVoteFor j C ∧ (r.outcome.onTime j → Seen r j C) := by
-  obtain ⟨runs, ref, -⟩ := nodesRun V B k c committee x r hk hc hx h hq
+  obtain ⟨runs, ref, -⟩ := nodesRun V B k c committee x r _ _ hk hc hx h hq
   have early : ∀ i, s ≤ i → i ≤ m → r.outcome.AllVoteFor i C := fun i h1 => by
     induction i, h1 using Nat.le_induction with
     | base => exact fun _ => hC

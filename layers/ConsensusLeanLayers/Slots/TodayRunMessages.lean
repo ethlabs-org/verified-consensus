@@ -27,7 +27,7 @@ variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V} (S : Setup)
 
 /-- **A vote that reaches a node** is of a member of the slot's committee, and if the member is
 honest then, it has cast it. -/
-theorem call_vote [Ordered S rho hn] (c W η : Time) (hc : Clean S rho on) {v x : V} {k s : Nat}
+theorem call_vote [Ordered S rho hn] (c W η : Time) (hc : Faithful S rho on) {v x : V} {k s : Nat}
     {X : Name S rho hn} (hk : (simTraceAt S rho hn).node k = rho.ownKey v)
     (h : TodayCalls.Call.vote s x X ∈ callsOf S rho hn k) :
     x ∈ (today S rho c W η).committee s ∧ (simTraceAt S rho hn).time k ≤ rho.horizon ∧
@@ -101,7 +101,7 @@ theorem call_vote [Ordered S rho hn] (c W η : Time) (hc : Clean S rho on) {v x 
       exact ⟨k, e, he, hem, le_rfl⟩
 
 /-- **Only voters and others vote**, and a voter's vote is the one that it cast. -/
-theorem genuine [Ordered S rho hn] (c W η : Time) (hc : Clean S rho on) (hW : 4 * E.ΔAC ≤ W)
+theorem genuine [Ordered S rho hn] (c W η : Time) (hc : Faithful S rho on) (hW : 4 * E.ΔAC ≤ W)
     (hη : η ≤ 0 ∨ 2 * E.ΔAC ≤ η) (v : V) (t s : Nat) (x : V) (X : Name S rho hn)
     (ht : t ≤ 4 * s + 6) (h : .vote s x X ∈ (run S rho hn c W η on).calls v t) :
     (x ∈ (run S rho hn c W η on).voters s ∨ x ∈ (run S rho hn c W η on).others s) ∧

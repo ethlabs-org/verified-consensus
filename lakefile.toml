@@ -42,6 +42,14 @@ rev = "v4.35.0"
 name = "ConsensusLean"
 globs = ["ConsensusLean.*"]
 
+# The layered model (layers/DESIGN.md): the protocols in small steps, and the proofs of the certified theorems.
+# `Solution` imports it. Nothing in `ConsensusLean` does.
+[[lean_lib]]
+name = "ConsensusLeanLayers"
+srcDir = "layers"
+roots = []
+globs = ["ConsensusLeanLayers.+"]
+
 # Tests (teeth, rejections, controls, review pins) and Index (README-cited names): `lake test`, never a
 # default target. Root generated likewise (`lake exe mk_all --lib ConsensusLeanTest --module`).
 [[lean_lib]]

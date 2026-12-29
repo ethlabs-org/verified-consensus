@@ -673,27 +673,6 @@ theorem released_item_propose_read {r : (epbsSystem ep V).Run} {i : Nat} {v : V}
     rw [ρ.runDuties_cons v pre (.tick t) [], ρ.runDuties_nil] at h
     exact h
 
-/-- `released_item_propose_read` without naming the read state. -/
-theorem released_item_propose {r : (epbsSystem ep V).Run} {i : Nat} {v : V} {s : Nat}
-    (hpos : 0 < s) (htick : r.2.events[i]? = some (.tick v (4 * r.1.ΔAC * s)))
-    {o : Wire.Object (Fintype.card V)} (ho : o ∈ r.2.releasesAt i)
-    {it : Wire.Item (Fintype.card V)} (hm : o.msg = .item it) :
-    ∃ L : Family.Local ep (pubOf r.1), L.time = 4 * r.1.ΔAC * s ∧
-      (∃ args, (Model.Msg.item it, args) ∈ (Family.act L (.propose s)).2 ∧
-        o = .mk (.signed (r.2.ownKey v)
-          (Wire.signRole (.item it))) (.item it) args) ∧
-      (∃ q ∈ Reads.talliesAt r v i,
-        (Family.act L (.propose s)).1.node.ac.tallies = q :: L.node.ac.tallies ∧
-        q.kind = .proposer ∧
-        ∀ q' ∈ Reads.talliesAt r v i, q'.kind = .proposer → q' = q) ∧
-      (L.node.ac.observations ⊆ (Reads.atCut r v (i + 1)).node.ac.observations ∧
-        L.node.ac.envelopes ⊆ (Reads.atCut r v (i + 1)).node.ac.envelopes) ∧
-      ∀ Q : Family.Local ep (pubOf r.1) → Prop, (∀ U d, Q U → Q (Family.act U d).1) →
-        (∀ U o ds, Q U → Q (Family.recordOwn U o ds)) →
-        (∀ U u tx, Q U → Q ((protoOf (epbsFamily ep) r.1).clock U u tx)) →
-        Q (Reads.atCut r v i) → Q L :=
-  ⟨_, released_item_propose_read hpos htick ho hm⟩
-
 omit [DecidableEq V] in
 set_option backward.isDefEq.respectTransparency false in
 private theorem walk_of_propose_act {C : Beacon (Fintype.card V)}

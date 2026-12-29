@@ -39,9 +39,6 @@ variable {ep : EpbsParams} {p : Model.Public}
 def OwnFor {sp : Goldilocks.AC.ACParams} (d : Option Duty) (log : List (LogEntry sp)) : Prop :=
   ∀ e ∈ log, ∀ d' o b, e.origin = .own d' o b → d' = d
 
-theorem ownFor_iff {sp : Goldilocks.AC.ACParams} (d : Option Duty) (log : List (LogEntry sp)) :
-    OwnFor d log ↔ ∀ e ∈ log, ∀ d' o b, e.origin = .own d' o b → d' = d := Iff.rfl
-
 theorem OwnFor.nil {sp : Goldilocks.AC.ACParams} (d : Option Duty) :
     OwnFor (sp := sp) d [] := fun _ h => (by cases h)
 
@@ -189,9 +186,6 @@ theorem dutyStepLog_ownFor (y : V) (nd : EngineNode ep E) (d : Duty) :
   split
   · exact (actLog_ownFor _ _ _).append (releaseAllLog_ownFor ρ y _ _ _)
   · exact OwnFor.nil _
-
-theorem releaseAllLog_nil (y : V) (d : Option Duty) (nd : EngineNode ep E) :
-    (releaseAllLog ρ y d nd []).2 = [] := rfl
 
 /-- Releasing the signed form of one candidate logs its record, or nothing. -/
 theorem releaseAllLog_signed_single (y : V) (d : Option Duty) (nd : EngineNode ep E) (d' : Duty)
@@ -685,14 +679,6 @@ theorem own_call_not_refused (hv : (epbsSystem ep V).Valid r) {y : V} {k : Nat} 
     (Option.isNone_iff_eq_none.mp hnone) hatts'
   rw [hon rfl] at hsome
   cases hsome
-
-/-- **An honest node's own block is accepted at its call**: `OwnBlockAt` is `AcceptAt`. -/
-theorem ownBlockAt_accepted (hv : (epbsSystem ep V).Valid r) {y : V} {k : Nat}
-    {B : Beacon (Fintype.card V)} (h : OwnBlockAt r y k B) : AcceptAt r y k B := by
-  obtain ⟨hk, e, he, o, i, s, acc, ho, -, -, hc⟩ := h
-  cases acc with
-  | true => exact ⟨hk, e, he, hc⟩
-  | false => exact (own_call_not_refused hv he ho hc).elim
 
 end Own
 

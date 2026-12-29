@@ -45,9 +45,10 @@ theorem fixed_low {j X} (h : Fixed quick run j X) : X ≤ top j := by
   · rw [result_eq] at hR; exact h.trans (Option.some.inj hR).ge
   · obtain ⟨-, -, rfl⟩ := quick_mem hw; exact h
 theorem holds_low {v s X} (h : X ∈ (wid id id 2 2 com record K run said quick).holds run v s) : X ≤ top s := by
-  rcases way_holds_fixed (way := way id id record K run said) (Φ := TodayEpbs.lim record K) (dom := TodayEpbs.domain run) h with ⟨j, hj, h⟩ | h
+  rcases way_holds_fixed (way := way id id record K run said) (Φ := TodayEpbs.lim record K) (dom := TodayEpbs.domain run) h with ⟨j, hj, h⟩ | h | ⟨h, -⟩
   · exact (fixed_low h).trans (top_mono hj.le)
   · exact fixed_low (Or.inr h)
+  · exact absurd (Set.ncard_pos (Set.toFinite _)|>.2 (Set.univ_nonempty (α := N4))) (not_lt.2 (h.trans (le_of_eq (by rw [show run.others (s + 1) = ∅ from rfl, Set.ncard_empty]))))
 theorem binds_low (v s S) : ∀ X ∈ G.binds run v s S, X ≤ top s := by
   intro X hX
   rcases way_binds_from (way := way id id record K run said) (Φ := TodayEpbs.lim record K) (dom := TodayEpbs.domain run) hX with ⟨Y, hY, h⟩ | ⟨-, w, hw, -⟩
@@ -120,6 +121,7 @@ theorem runs : Runs 2 2 com id id run said record (fun _ => none) K all quick wh
       refine ⟨K v (4 * s + 2), ⟨⟨has_mono (by omega), le_rfl⟩, has_below, ⟨le_rfl, le_rfl⟩, Or.inl rfl, fun _ h => by cases h⟩, rfl, Set.ext fun x => ⟨fun h => ⟨h, ?_, bot_le⟩, fun h => h.1⟩⟩
       rw [show x.2 = top s from h.2]
       exact has_top (by omega)
+    first := fun _ _ _ _ _ _ _ _ _ h => h.elim
     finalizes := fun _ _ _ _ _ _ _ _ h => h.elim }
   fits v s w hw x X hX _ := by
     obtain ⟨-, -, rfl⟩ := quick_mem hw
@@ -128,7 +130,7 @@ theorem runs : Runs 2 2 com id id run said record (fun _ => none) K all quick wh
 
 theorem paidEarly : PaidEarly := by
   have paid : side 1 = ⟨1, .paid⟩ := Place.ext rfl ((side_paid 1).2 (by decide))
-  refine ⟨N4, Nat, inferInstance, inferInstance, inferInstance, onP, com, id, id, run, said, record, fun _ => none, K, all, quick, runs, fun s => ?_, fun s => ⟨good fair s, fun v w hw u _ => ?_⟩, 1, 1, rfl, fun v => ⟨⟨write v 2, quick_there v (by omega), ?_⟩, fun i hi h => ?_⟩⟩
+  refine ⟨N4, Nat, inferInstance, inferInstance, inferInstance, onP, com, id, id, run, said, record, fun _ => none, K, all, quick, runs, fun s _ => ?_, fun s => ⟨good fair s, fun v w hw u _ => ?_⟩, 1, 1, rfl, fun v => ⟨⟨write v 2, quick_there v (by omega), ?_⟩, fun i hi h => ?_⟩⟩
   · change 2 * (∅ : Set N4).ncard < (Set.univ : Set N4).ncard
     rw [Set.ncard_empty, card4]; omega
   · obtain ⟨-, -, rfl⟩ := quick_mem hw

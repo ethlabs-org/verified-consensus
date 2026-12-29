@@ -20,30 +20,6 @@ one vote per slot. -/
 
 namespace Consensus.Goldilocks
 
-/-- AC service from an inclusive source-time lower bound through a recipient-deadline cutoff. -/
-structure SyncACWindowBefore {P : Params} {FGP : Type} {A : ACInterface P FGP}
-    (H : Set (Fin P.n)) (U : Set A.Blk) (a b : Time) (ac : ACTrace A) : Prop where
-  /-- Message processing keeps the source lower bound and strict service deadline. -/
-  message : ∀ x ∈ H, ∀ i m, ac.SendOrAdmit x i m → a ≤ ac.time i →
-    ∀ y ∈ H, ∀ j ℓ, ac.CallAt y j ℓ → ac.deadline y j (ac.time i) ≤ b →
-      ac.deadline y j (ac.time i) ≤ ac.time j →
-      ∃ k ≤ j, ac.time i ≤ ac.time k ∧ ac.ProcessAt y k m ∧
-        ac.time k < ac.deadline y k (ac.time i)
-  /-- Acceptance relay retains the receiver's finalized-ancestor condition. -/
-  relay : ∀ x ∈ H, ∀ i B, ac.AcceptAt x i B → a ≤ ac.time i →
-    ∀ y ∈ H, ∀ j ℓ, ac.CallAt y j ℓ → ac.deadline y j (ac.time i) ≤ b →
-      ac.deadline y j (ac.time i) ≤ ac.time j → Anc U ℓ.frame.F B →
-      ∃ k ≤ j, ac.AcceptAt y k B ∧ ac.time k < ac.deadline y k (ac.time i)
-
-/-- Old honest acceptances are caught up strictly before `a + κ`, as observed at calls
-from that endpoint through `b`. This does not assert acceptance after the observation cutoff. -/
-structure CatchACWindowBefore {P : Params} {FGP : Type} {A : ACInterface P FGP}
-    (ac : ACTrace A) (H : Set (Fin P.n)) (U : Set A.Blk) (a κ b : Time) : Prop where
-  /-- The receiver must extend its finalized block; the returned acceptance is an actual cut. -/
-  relay : ∀ x ∈ H, ∀ i B, ac.AcceptAt x i B → ac.time i < a →
-    ∀ y ∈ H, ∀ j ℓ, ac.CallAt y j ℓ → a + κ ≤ ac.time j → ac.time j ≤ b →
-      Anc U ℓ.frame.F B → ∃ k ≤ j, ac.AcceptAt y k B ∧ ac.time k < a + κ
-
 namespace ACTrace
 
 variable {P : Params} {FGP : Type} {A : ACInterface P FGP} (tr : ACTrace A)
@@ -193,20 +169,6 @@ private theorem frame_initial_or_accepted {H : Set (Fin sp.n)} {U : Set (Blk sp.
     · exact Or.inr ⟨i, le_rfl, ℓ, hc, hb⟩
     · exact (ih j hj hc' B hB).imp_right fun ⟨k, hk, h⟩ => ⟨k, hk.trans hj.le, h⟩
 
-/-- Every block of an honest node's frame passes `ac_valid_payload`: the initial frame holds
-genesis, whose payload is empty, and a frame step adds only the block of an `on_block` call, which
-passed the check (the input contract). -/
-theorem frame_validPayload
-    {FGP : Type} {H : Set (Fin sp.n)}
-    {U : Set (Blk sp.n FGP)} {tr : GTrace sp FGP}
-    (h : ACLocalRun (goldilocksAC sp FGP) H U tr ini) {y : Fin sp.n} (hy : y ∈ H) {i : Nat}
-    {ℓ : ACLabel (goldilocksAC sp FGP)} (hc : tr.CallAt y i ℓ) :
-    ∀ B ∈ ℓ.frame.tree, validPayload B := by
-  intro B hB
-  rcases frame_initial_or_accepted sp h hy hc B hB with ⟨Φ, hi, rfl⟩ | ⟨k, -, ℓk, hck, hcall⟩
-  · exact validPayload_of_nil hi.2.2.2.2
-  · exact (acceptAt_spec sp h hy hck hcall).2.2.2.1
-
 /-- A block between `Φ.F` and a block of a well-formed frame tree (ancestry inside a coherent `U`
 containing the tree) is in the tree. -/
 theorem frame_mem_of_between {U : Set (Blk sp.n FGP)} (hU : Coherent U) {Φ : Frm sp.n FGP}
@@ -275,35 +237,6 @@ theorem retain_between
     obtain ⟨hF, hX⟩ := callOK_retains sp h.coherent hin hok
     exact ⟨ihF.trans hF, fun X hXj hFX => hX X (ihX X hXj (hF.trans hFX)) hFX⟩
 
-/-- **Retention at one node.** A block that an honest node accepted is in the frame of each of its
-later calls whose finalized tip it extends (inside `U`): the node's frames evolve by frame steps
-inside `U` (G0.3 (frame)), so a block leaves only when `Φ.F` moves past it, and never returns. -/
-theorem mem_tree_of_acceptAt
-    {H : Set (Fin sp.n)}
-    {U : Set (Blk sp.n FGP)} {tr : GTrace sp FGP}
-    (h : ACLocalRun (goldilocksAC sp FGP) H U tr ini) {y : Fin sp.n} (hy : y ∈ H) {k i : Nat}
-    {B : Blk sp.n FGP} {ℓ : ACLabel (goldilocksAC sp FGP)} (hk : tr.AcceptAt y k B)
-    (hki : k ≤ i) (hc : tr.CallAt y i ℓ) (hF : Anc U ℓ.frame.F B) : B ∈ ℓ.frame.tree := by
-  obtain ⟨ℓk, hck, hcall⟩ := hk
-  exact (retain_between sp h hy hck i ℓ hc hki).2 B (acceptAt_spec sp h hy hck hcall).1 hF
-
-/-- The coherent set of an honest node's frames holds a genesis block (root `genesisRoot`, no
-parent): its first call follows an initial frame. -/
-theorem genesis_mem_of_call
-    {H : Set (Fin sp.n)}
-    {U : Set (Blk sp.n FGP)} {tr : GTrace sp FGP}
-    (h : ACLocalRun (goldilocksAC sp FGP) H U tr ini) {y : Fin sp.n} (hy : y ∈ H) :
-    ∀ i (ℓ : ACLabel (goldilocksAC sp FGP)), tr.CallAt y i ℓ →
-      ∃ G ∈ U, G.root = sp.genesisRoot ∧ G.parent = none := by
-  intro i
-  induction i using Nat.strong_induction_on with
-  | _ i ih =>
-    intro ℓ hc
-    rcases h.frameLaw y hy i ℓ hc with ⟨-, Φ₀, ⟨htree, hroot, -, hpar, -⟩, hin, -⟩ |
-      ⟨j, ℓ', hj, hc', -⟩
-    · exact ⟨Φ₀.F, hin.2 (htree ▸ rfl), hroot, hpar⟩
-    · exact ih j hj ℓ' hc'
-
 /-- A block that an honest node accepts is in the frame of that call and in no earlier one. -/
 theorem accept_new
     {H : Set (Fin sp.n)}
@@ -324,140 +257,6 @@ theorem accept_new
   have hs := hok.2
   rw [hcall] at hs
   exact hs.1.new ((retain_between sp h hy hck j ℓj hcj hkj).2 B hBk (hFF.trans hFB))
-
-/-- An honest node accepts a block at most once. -/
-theorem accept_unique
-    {H : Set (Fin sp.n)}
-    {U : Set (Blk sp.n FGP)} {tr : GTrace sp FGP}
-    (h : ACLocalRun (goldilocksAC sp FGP) H U tr ini) {y : Fin sp.n} (hy : y ∈ H) {k k' : Nat}
-    {B : Blk sp.n FGP} (hk : tr.AcceptAt y k B) (hk' : tr.AcceptAt y k' B) : k = k' := by
-  have key {a b : Nat} (ha : tr.AcceptAt y a B) (hb : tr.AcceptAt y b B) : a ≤ b :=
-    Nat.le_of_not_lt fun hlt =>
-      let ⟨ℓ, hc, _⟩ := hb
-      (accept_new sp h hy ha).2 b hlt ℓ hc ((accept_new sp h hy hb).1 ℓ hc)
-  exact (key hk hk').antisymm (key hk' hk)
-
-/-- An honest node never accepts a block with the genesis root. -/
-theorem accept_ne_genesis
-    {H : Set (Fin sp.n)}
-    {U : Set (Blk sp.n FGP)} {tr : GTrace sp FGP}
-    (h : ACLocalRun (goldilocksAC sp FGP) H U tr ini) {y : Fin sp.n} (hy : y ∈ H) {k : Nat}
-    {B : Blk sp.n FGP} (hk : tr.AcceptAt y k B) : B.root ≠ sp.genesisRoot := by
-  intro hg
-  obtain ⟨ℓ, hc, hcall⟩ := hk
-  obtain ⟨G, hGU, hGr, hGp⟩ := genesis_mem_of_call sp h hy k ℓ hc
-  obtain ⟨-, hBU, ⟨P, hP⟩, -⟩ := acceptAt_spec sp h hy hc hcall
-  rw [h.coherent.1 hBU hGU (hg.trans hGr.symm), hGp] at hP
-  cases hP
-
-/-- Every block of an honest node's frame at a call is of slot `0` (genesis), or the node accepted
-it at that call or an earlier one. -/
-theorem frame_genesis_or_accepted
-    {H : Set (Fin sp.n)}
-    {U : Set (Blk sp.n FGP)} {tr : GTrace sp FGP}
-    (hr : ACLocalRun (goldilocksAC sp FGP) H U tr ini) {y : Fin sp.n}
-    (hy : y ∈ H) {i : Nat} {ℓ : ACLabel (goldilocksAC sp FGP)} (hc : tr.CallAt y i ℓ) :
-    ∀ B ∈ ℓ.frame.tree, B.slot = 0 ∨ ∃ k ≤ i, tr.AcceptAt y k B :=
-  fun B hB => (frame_initial_or_accepted sp hr hy hc B hB).imp_left
-    fun ⟨_, hi, he⟩ => he ▸ hi.2.2.1
-
-/-- `τ` is `−∞`, or the time of an acceptance of `X` or of a restart by `y` at a cut `≤ i`. -/
-private def StampFrom (tr : GTrace sp FGP) (y : Fin sp.n) (i : Nat) (X : Blk sp.n FGP)
-    (τ : ETime) : Prop :=
-  τ = ⊥ ∨ (∃ k ≤ i, tr.AcceptAt y k X ∧ τ = ETime.of (tr.time k)) ∨
-    ∃ r ≤ i, tr.RestartAt y r ∧ τ = ETime.of (tr.time r)
-
-/-- The stamp, before an honest call, of a block of its frame that the call does not accept, when
-the stamps after the earlier calls satisfy `StampFrom`. -/
-private theorem stampFrom_state {H : Set (Fin sp.n)} {U : Set (Blk sp.n FGP)}
-    {tr : GTrace sp FGP} (h : ACLocalRun (goldilocksAC sp FGP) H U tr ini)
-    (hini : ∀ y, VoteStart sp.genesisRoot (ini y)) {y : Fin sp.n} (hy : y ∈ H) {i : Nat}
-    (hprev : ∀ j < i, ∀ ℓ, tr.CallAt y j ℓ → ∀ X ∈ ℓ.frame.tree,
-      StampFrom sp tr y j X ((tr.post j).blockStamp X.root))
-    {ℓ : ACLabel (goldilocksAC sp FGP)} (hc : tr.CallAt y i ℓ) {X : Blk sp.n FGP}
-    (hX : X ∈ ℓ.frame.tree) (hne : ℓ.call ≠ .block X) :
-    StampFrom sp tr y i X ((tr.state y i).blockStamp X.root) := by
-  rcases h.frameLaw y hy i ℓ hc with ⟨hn, Φ₀, ⟨htree, hroot, -⟩, -, hok⟩ |
-    ⟨j, ℓ', hj, hc', hnb, hok⟩ <;> have hX := (callOK_tree hok hX).resolve_left hne
-  · rw [htree, Set.mem_singleton_iff] at hX
-    obtain ⟨m, hm⟩ := voteStart_iff.1 (hini y)
-    left
-    rw [tr.state_of_noCall hn, h.init y hy, hm, hX, hroot]
-    simp [ACState.initial]
-  · rw [tr.state_of_lastCall hc' hj hnb]
-    exact (hprev j hj ℓ' hc' X hX).imp_right (Or.imp (fun ⟨k, hk, h⟩ => ⟨k, hk.trans hj.le, h⟩)
-      fun ⟨r, hr, h⟩ => ⟨r, hr.trans hj.le, h⟩)
-
-/-- The stamp of a block of an honest node's frame after a call: `−∞` (genesis), the time of the
-node's acceptance of the block, or the time of one of its restarts, at or before the call, from
-starts up to the vote permission. -/
-theorem stamp_cases
-    {H : Set (Fin sp.n)}
-    {U : Set (Blk sp.n FGP)} {tr : GTrace sp FGP}
-    (h : ACLocalRun (goldilocksAC sp FGP) H U tr ini) (hini : ∀ y, VoteStart sp.genesisRoot (ini y))
-    {y : Fin sp.n} (hy : y ∈ H) :
-    ∀ i (ℓ : ACLabel (goldilocksAC sp FGP)), tr.CallAt y i ℓ → ∀ X ∈ ℓ.frame.tree,
-      (tr.post i).blockStamp X.root = ⊥ ∨
-        (∃ k ≤ i, tr.AcceptAt y k X ∧ (tr.post i).blockStamp X.root = ETime.of (tr.time k)) ∨
-        (∃ r ≤ i, tr.RestartAt y r ∧ (tr.post i).blockStamp X.root = ETime.of (tr.time r)) := by
-  intro i
-  induction i using Nat.strong_induction_on with
-  | _ i ih =>
-    intro ℓ hc X hX
-    change StampFrom sp tr y i X _
-    have hpre := stampFrom_state sp h hini hy ih hc hX
-    obtain ⟨Φ, hin, -⟩ := callOK_of_callAt h hy hc
-    obtain ⟨hblk, hrst, hoth⟩ := step_blockStamp_eq y (tr.state y i) ℓ.frame (tr.time i) ℓ.call
-    rw [exec_of_callAt h hy hc] at hblk hrst hoth
-    by_cases hr : ℓ.call = .restart
-    · rw [hrst hr X hX]
-      split_ifs
-      · exact Or.inl rfl
-      · exact Or.inr (Or.inr ⟨i, le_rfl, ⟨ℓ, hc, hr⟩, rfl⟩)
-    by_cases hb : ∃ B, ℓ.call = .block B
-    · obtain ⟨B, hB⟩ := hb
-      rw [hblk B hB, Function.update_apply]
-      split_ifs with hXB
-      · obtain rfl := hin.1.coherent.1 hX (acceptAt_spec sp h hy hc hB).1 hXB
-        exact Or.inr (Or.inl ⟨i, le_rfl, ⟨ℓ, hc, hB⟩, rfl⟩)
-      · exact hpre fun hX => hXB (by cases hB.symm.trans hX; rfl)
-    · rw [hoth (fun B hB => hb ⟨B, hB⟩) hr]
-      exact hpre fun hX => hb ⟨X, hX⟩
-
-/-- **Stamps of accepted blocks.** At an honest node's call, a block of the call's frame that the
-node accepted before `T` (or genesis) has a stamp below `T` in the state before the call, when every
-restart of the node up to the call was before `T` and the call does not itself accept the block (it
-is at or after `T`, or not `on_block(B)`): the stamp of a block is written only when the node
-accepts it (once) and by a restart's replay (A0.7). From starts up to the vote permission. -/
-theorem blockStamp_lt_of_acceptedBefore
-    {H : Set (Fin sp.n)} {U : Set (Blk sp.n FGP)} {tr : GTrace sp FGP}
-    (h : ACLocalRun (goldilocksAC sp FGP) H U tr ini) (hini : ∀ y, VoteStart sp.genesisRoot (ini y))
-    {y : Fin sp.n} (hy : y ∈ H) {i : Nat}
-    {ℓ : ACLabel (goldilocksAC sp FGP)} (hc : tr.CallAt y i ℓ) {B : Blk sp.n FGP}
-    (hB : B ∈ ℓ.frame.tree) {T : Time} (hacc : AcceptedBefore tr y B T)
-    (hrs : ∀ k ≤ i, tr.RestartAt y k → tr.time k < T)
-    (hi : T ≤ tr.time i ∨ ℓ.call ≠ .block B) :
-    (tr.state y i).blockStamp B.root < ETime.of T := by
-  have hlt {t : Time} (ht : t < T) : ETime.of t < ETime.of T :=
-    WithBot.coe_lt_coe.mpr (WithTop.coe_lt_coe.mpr ht)
-  -- the call does not accept `B`
-  have hnot : ℓ.call ≠ .block B := by
-    intro hcall
-    have hai : tr.AcceptAt y i B := ⟨ℓ, hc, hcall⟩
-    rcases hacc with hg | ⟨k, hk, hkT⟩
-    · exact accept_ne_genesis sp h hy hai hg
-    · obtain rfl := accept_unique sp h hy hk hai
-      exact hi.elim (fun hTi => hTi.not_gt hkT) fun hne => hne hcall
-  rcases stampFrom_state sp h hini hy (fun j _ => stamp_cases sp h hini hy j) hc hB hnot with
-    h0 | ⟨k, -, hk, h1⟩ | ⟨r, hr, hrr, h1⟩
-  · rw [h0]
-    exact WithBot.bot_lt_coe _
-  · rw [h1]
-    rcases hacc with hg | ⟨k', hk', hkT⟩
-    · exact absurd hg (accept_ne_genesis sp h hy hk)
-    · exact hlt (accept_unique sp h hy hk hk' ▸ hkT)
-  · rw [h1]
-    exact hlt (hrs r hr hrr)
 
 /-- An honest state before a cut is the start, or reachable from it at an earlier time. -/
 theorem state_reachable {FGP : Type} {H : Set (Fin sp.n)}
@@ -689,14 +488,6 @@ theorem cast_of_votedSlot
     obtain ⟨e, hc, -, -, hsl⟩ := castAt_of_voteBranchAt h hy hb hm
     exact Or.inl ⟨j, hj, e, ⟨ℓ, hc⟩, hsl⟩
   | false => exact Or.inr ((trace_mayVote h hy i).trans (trace_mayVote h hy j).symm ▸ hm)
-
-/-- **A cast is at a slot the node may vote in** (the emission gate at the cast's call). -/
-theorem mayVote_of_castAt {H : Set (Fin sp.n)}
-    {U : Set (Blk sp.n FGP)} {tr : GTrace sp FGP} {ini : Fin sp.n → ACState sp.n}
-    (hr : ACLocalRun (goldilocksAC sp FGP) H U tr ini) {y : Fin sp.n} (hy : y ∈ H) {i : Nat}
-    {ℓ : ACLabel (goldilocksAC sp FGP)} {e : Em sp FGP} (hc : CastAt tr y i ℓ e) :
-    (tr.state y i).mayVote e.msg.slot = true := by
-  exact emits_mayVote y _ ℓ.frame _ ℓ.call e (by rw [exec_of_callAt hr hy hc.1]; exact hc.2)
 
 end OneVote
 

@@ -177,11 +177,6 @@ theorem getHead_mem_of_finalized_mem (hr : Φ.F ∈ Φ.tree) {T : Set (Blk sp.n 
       exact anc_ghost hT _ (getAnchor_mem hr A t)
     exact (Anc.mem ha he).2
 
-theorem anc_viableAncestor_of_ancestorCandidate (hΦ : FrameOK Φ)
-    {B₀ B : Blk sp.n FGP} (hc : Φ.AncestorCandidate B₀)
-    (hB : B ∈ Φ.tree) (h : Φ.Anc B₀ B) : Φ.Anc B₀ (Φ.viableAncestor B) :=
-  (Frame.isViableAncestor_iff.mp (viableAncestor_spec hΦ hB)).2.2 B₀ h hc
-
 /-- A live lock block is viable or at or below `F`. -/
 theorem liveLockBlock_candidate {Φ : Frm sp.n FGP} (hΦ : FrameOK Φ) {L : Set Lock} {t : Time}
     {B : Blk sp.n FGP} (hB : B ∈ liveLockBlocks sp L Φ t) :

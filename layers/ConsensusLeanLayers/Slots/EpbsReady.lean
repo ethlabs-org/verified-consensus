@@ -51,7 +51,7 @@ theorem watched_same (c W η : Time) {s : Nat} {t : Time} (h1 : time r (4 * s) �
   (watched_eq c W η h1 h2).trans (watched_eq c W η (mul_le_mul_of_nonneg_right (by push_cast; linarith) r.1.ΔAC_pos.le) (time_lt (T := 4 * s + 2) (by omega))).symm
 
 /-- What a node casts is a vote of the world. -/
-theorem cast_votes_for (hc : Clean r) (c W η : Time) {x : V} {k s : Nat} {y : HeadVote (Fintype.card V)} (h : CastIn (sp := paramsOf r x) (eventLog r x k) (.head y)) (hs : y.slot = s) : (epbsToday r c W η).Votes s x (evtTime r k) := by
+theorem cast_votes_for (hc : Faithful r) (c W η : Time) {x : V} {k s : Nat} {y : HeadVote (Fintype.card V)} (h : CastIn (sp := paramsOf r x) (eventLog r x k) (.head y)) (hs : y.slot = s) : (epbsToday r c W η).Votes s x (evtTime r k) := by
   have hv := hc.exec
   have hsg : y.signer = r.2.ownKey x := ((event_casts hv x k).own _ h).1
   refine ⟨Wire.acObj (r.2.ownKey x) (.head y), .inl ?_, (released_iff hv (.inl ⟨y, rfl⟩)).2 ⟨k, rfl, h⟩⟩
@@ -64,7 +64,7 @@ theorem cast_votes_for (hc : Clean r) (c W η : Time) {x : V} {k s : Nat} {y : H
   rw [e1, e2]
 
 /-- **A member that is ready 2 delays into a slot votes in it.** -/
-theorem ready_voter (hc : Clean r) {c W : Time} (η : Time) (h6 : 6 * r.1.ΔAC ≤ c) (hW : 0 ≤ W) {s : Nat} (hh : time r (4 * s + 2) ≤ r.2.horizon) :
+theorem ready_voter (hc : Faithful r) {c W : Time} (η : Time) (h6 : 6 * r.1.ΔAC ≤ c) (hW : 0 ≤ W) {s : Nat} (hh : time r (4 * s + 2) ≤ r.2.horizon) :
     (epbsToday r c W η).ready s ⊆ (epbsToday r c W η).voters s := by
   classical
   intro x hx

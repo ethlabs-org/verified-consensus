@@ -334,12 +334,6 @@ private theorem ptcFrame_eventInd (t : Time) (y : W) (nd : CallLog.EngineNode ep
       fun U _ ℓ _ => PtcFrame t nd.st U.st ℓ :=
   (ptcFrame_inv t nd.st).eventInd ((CallLog.digestsOk_iff _ _).mpr fun _ _ _ => trivial)
 
-/-- A duty step's PTC frame, its tick or receipt time in `[0, t]`. -/
-theorem PtcFrame.dutyStep {t : Time} (y : W) (nd : CallLog.EngineNode ep E) (d : Duty)
-    (hd : ∀ u, d = .receive u ∨ d = .tick u → 0 ≤ u ∧ u ≤ t) :
-    PtcFrame t nd.st (CallLog.dutyStepLog ρ y nd d).1.1.st (CallLog.dutyStepLog ρ y nd d).2 :=
-  (ptcFrame_eventInd ρ t y nd).duty hd (R := []) (ℓ := []) (.of_eq rfl)
-
 /-- **A tick event's PTC frame.** -/
 theorem PtcFrame.tick {t : Time} (ht : 0 ≤ t) (y : W) (nd : CallLog.EngineNode ep E) :
     PtcFrame t nd.st (CallLog.tickLog ρ nd y t).1.1.st (CallLog.tickLog ρ nd y t).2 := by

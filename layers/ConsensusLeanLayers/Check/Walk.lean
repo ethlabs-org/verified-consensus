@@ -83,11 +83,11 @@ theorem walkReads : WalkReads := by
     refine ⟨trivial, fun H' ⟨X', hX', h1', h2'⟩ => ?_⟩
     have mX : Has X := hX.1.elim (fun h => h ▸ h0) (hL X)
     have mX' : Has X' := hX'.1.elim (fun h => h ▸ h0) (hL' X')
-    obtain ⟨C, hC, h3, h4⟩ : ∃ C, Has C ∧ X ≤ C ∧ X' ≤ C := (share look_sub hc h.tree mX mX').elim (fun h => ⟨X', mX', h, le_rfl⟩) fun h => ⟨X, mX, le_rfl, h⟩
+    obtain ⟨C, hC, h3, h4⟩ : ∃ C, Has C ∧ X ≤ C ∧ X' ≤ C := (mX.wins.one look_sub hc h.tree mX'.wins).elim (fun h => ⟨X', mX', h, le_rfl⟩) fun h => ⟨X, mX, le_rfl, h⟩
     -- both have a block that a resolved vote of one is for
     have both : ∀ {x Y D}, (x, Y) ∈ S.resolved → x ∉ votedTwice S.all → D ≤ Y → D ∈ r.has v S.time ∧ D ∈ r.has w (r.view P.ballot w s).time := fun {x Y D} hY hx hD =>
       ⟨sees h hk (Or.inl rfl) hY hD, sees h hk (Or.inr rfl) (((al.2 x hx Y).2 ⟨bot_le, bot_le⟩).1 hY) hD⟩
-    obtain ⟨x, Y, hY, hCY, hx⟩ := supporter hc hC
+    obtain ⟨x, Y, hY, hCY, hx⟩ := hC.wins.supporter hc
     refine walksMeet V B size rank _ _ Set.univ Set.univ s S _ X X' C H H' look_sub view_sub ⟨al.1, fun x hx X => ⟨(al.2 x hx X).1, fun _ => (al.2 x hx X).2 ⟨bot_le, bot_le⟩⟩⟩
       hc h.tree (hk.finite v _) (hk.finite w _) h3 h4 hC (fun D _ hD => (both hY hx (hD.trans hCY)).1)
       (fun D _ hD => (both hY hx (hD.trans hCY)).2) trivial trivial (fun D _ hD => ?_) h1 h2 h1' h2'

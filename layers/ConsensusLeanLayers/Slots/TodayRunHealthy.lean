@@ -1,5 +1,8 @@
 module
-public import ConsensusLeanLayers.Slots.TodayRenewal
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.Family
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.HealthyAssumptions
+public import ConsensusLean.Instances.Goldilocks.Results.Spec.CanonicalTrace
+public import ConsensusLean.Instances.Goldilocks.Statements.Correct
 public import ConsensusLeanLayers.Slots.TodayRunObligations
 
 @[expose] public section
@@ -8,12 +11,10 @@ public import ConsensusLeanLayers.Slots.TodayRunObligations
 
 `HealthyRun` is what the certified statement claims of a healthy run. It has two parts. Here they
 are for the output `confirmed`, which serves the available and the stable capability, in the words
-and with the numbers of the certified statement, but for two things:
+and with the numbers of the certified statement.
 
-* `Clean` leaves out runs in which a forged signature or a hash collision occurs, as the certified
-  statement does. With optimistic confirmation `on`, it also leaves out committees of a single
-  member.
-* Transactions take up to `4 X + 10` delays from their submission, and there up to `4 X + 7`.
+`Clean` leaves out runs in which a forged signature or a hash collision occurs, as the certified
+statement does.
 
 `ReadySafe` is about reads at every event, also between two events of one time. So it says more
 than `EngineShownSafe`, which reads at the end of a time. `TxLive` reads there too. -/
@@ -27,25 +28,26 @@ variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V} (S : Setup)
 
 /-- **Users who are ready read a safe ledger from the heal point on**, as in
 `HealthyRun.healedSafe`: any two reads are compatible, and what one node shows only grows. -/
-def EngineHealedSafe (on : Bool := false) : Prop := ∀ (A : ContractAssumptions S) (cap : Capability)
-  (X : (goldilocksAdvert A).Idx) (gst : Time), cap ≠ .final → Clean S rho on →
-    Healthy (goldilocksAdvert A) rho gst →
-      LedOn (shapeLeaders S) (goldilocksAdvert A) rho cap X
-        (readyFrom (goldilocksAdvert A) rho gst) (healFrom (goldilocksAdvert A) rho cap X gst) →
-        (reads rho).ReadySafe (delays rho (goldilocksAdvert A).params.catchUp) .confirmed
-          (healFrom (goldilocksAdvert A) rho cap X gst)
+def EngineHealedSafe (on : Bool := false) : Prop := ∀ (A : HealthyAssumptions S) (cap : Capability)
+  (X : (healthyAdvert A).Idx) (gst : Time), cap ≠ .final → Clean S rho on →
+    Healthy (healthyAdvert A) rho gst →
+      LedOn (shapeLeaders S) (healthyAdvert A) rho cap X
+        (readyFrom (healthyAdvert A) rho gst) (healFrom (healthyAdvert A) rho cap X gst) →
+        (reads rho).ReadySafe (delays rho (healthyAdvert A).params.catchUp) .confirmed
+          (healFrom (healthyAdvert A) rho cap X gst)
 
 /-- **Transactions reach every ready reader** from the heal point on, as in
-`HealthyRun.healthyLive`, if leaders come until the end of the run. The latency is `4 X + 9` delays
-instead of `4 X + 6`. In both statements the delay in which a transaction spreads comes on top. -/
-def EngineHealthyLive (on : Bool := false) : Prop := ∀ (A : ContractAssumptions S)
+`HealthyRun.healthyLive`, if leaders come until the end of the run. The latency is the certified
+`4 X + 6` delays. The delay in which a transaction spreads comes on top. -/
+def EngineHealthyLive (on : Bool := false) : Prop := ∀ (A : HealthyAssumptions S)
   (cap : Capability)
-  (X : (goldilocksAdvert A).Idx) (gst : Time), cap ≠ .final → Clean S rho on →
-    Healthy (goldilocksAdvert A) rho gst →
-      LedOn (shapeLeaders S) (goldilocksAdvert A) rho cap X
-        (readyFrom (goldilocksAdvert A) rho gst) rho.horizon →
-        (reads rho).TxLive (delays rho (goldilocksAdvert A).params.catchUp) .confirmed
-          (healFrom (goldilocksAdvert A) rho cap X gst) (delays rho (4 * (X.1 : Nat) + 9))
+  (X : (healthyAdvert A).Idx) (gst : Time), cap ≠ .final → Clean S rho on →
+    Healthy (healthyAdvert A) rho gst →
+      LedOn (shapeLeaders S) (healthyAdvert A) rho cap X
+        (readyFrom (healthyAdvert A) rho gst) rho.horizon →
+        (reads rho).TxLive (delays rho (healthyAdvert A).params.catchUp) .confirmed
+          (healFrom (healthyAdvert A) rho cap X gst)
+          (delays rho ((healthyAdvert A).params.latency cap X))
 
 end Consensus.Layers.Slots.TodayRun
 end

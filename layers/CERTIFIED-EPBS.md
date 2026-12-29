@@ -4,10 +4,30 @@
 (`engineRuns` in `Slots/EpbsEngine`), for the level with optimistic confirmation (`Combined/TodayEpbsQuick`). This is
 proved, and so is which situations give the level good slots (`Slots/EpbsGoodObligations`), and what users see
 (`Slots/EpbsShownObligations`). **From this follow the certified guarantees for the available and the stable output**,
-with our numbers: in the sleepy and the outage situation (`engineSleepyCorrect` in `Slots/EpbsCorrect`), and in the
+at the certified numbers: in the sleepy and the outage situation (`engineSleepyCorrect` in `Slots/EpbsCorrect`), and in the
 healthy one, there for the final output too (`engineHealthyCorrect` in `Slots/EpbsRunFinalProof`). What the certified
 statement says of the final ledger on every run holds as well, however many are faulty (`engineAlways` in
 `Slots/EpbsAlwaysProof`).
+
+**The certified statement itself follows word for word** (`epbsCorrect` in `Slots/Certified`): the three situations from the
+layers, and what it says of every run from the library, since the layers do not cover all of that. That the situations occur,
+and good slots in them (`EpbsRegimesOccur`), follows from what the layers prove (`epbsRegimesOccur` in
+`Slots/CertifiedOccurs`).
+
+**A shorter timeout is enough**, though this is not certified. The healthy guarantees hold from a timeout of `2 fgSlots` on,
+if it is at least 6 slots (`epbsHealthyCorrect` in `Slots/Certified`). The leaders for the final ledger may be in any slots,
+as with leaders drawn at random, if they come in time (`epbsFinalTimely`).
+
+**Guarantees continue after healing**, also if honest validators fall asleep then. This is the library's statement
+`EpbsContinues`, which is not certified, word for word (`epbsContinues` in `Slots/EpbsContinues`).
+
+**Users agree on blocks and on payloads**, not only on transactions: in a sleepy run, from the heal point on, and across an
+outage (`usersAgree` in `Slots/EpbsAgreeProof`). This is not certified either.
+
+**In the slot of an honest proposer both committees vote for it**: ready voters for its block, and ready members of the
+payload committee YES for its payload, if that is out in time. If that committee is good too, every ready user has the
+payload on its confirmed chain 10 delays after the slot starts (`honestSlots` in `Slots/EpbsHonestSlotProof`). This is not
+certified.
 
 The certified statement is `EpbsCorrect` in `ConsensusLean/Instances/EpbsGoldilocks/Statements/Correct`, with its regimes
 in `ConsensusLean/Spec/Correct`. This note changes nothing there.
@@ -16,15 +36,16 @@ in `ConsensusLean/Spec/Correct`. This note changes nothing there.
 
 | Certified | Here | State |
 | --- | --- | --- |
-| `StructuralValid`, no `Forgery`, no `HashCollision` | `Clean`, with one condition more: at least two members in a HEAD committee | used |
+| `StructuralValid`, no `Forgery`, no `HashCollision` | `Clean`: the same, and the quorum rule is today's in both | used |
 | `Sleepy` | `EngineSleepyGood`: every slot whose votes are due before the run ends is good, and the others are few in every slot | proved |
 | `Outage` | `EngineOutageGood`: an outage of the level, `Outcome.Outage k k m e` | proved |
 | `Healthy` | `EngineHealthyGood`: good slots from the end of the catch-up on | proved |
 | a leader of `LedOn` | `LeaderRead`: the sole honest proposer of its slot, `Outcome.onlyLeader`, if it is honest one delay into the slot, the run lasts until then, and the votes of the payload committee went round | proved |
 | the regimes occur, `EpbsRegimesOccur` | `EngineOccurs`: a clean run in each situation | proved |
 | the ledger read by users, `out .confirmed` | `shown`, a block and what is decided about its payload; a place that extends another gives a ledger that extends the other one, or the same (`LedgerRead`) | proved |
-| `sleepySafe`, `sleepyLive`, `persists` | `EngineSleepyCorrect` | proved |
-| `healthyLive`, `healedSafe` | `EngineHealthyCorrect` in `Slots/EpbsRunFinal`, for all outputs | proved |
+| `GoodSlot` | `Fed`: the payload is out, and more members say so than all others that a next voter hears of | proved (`fed_of` in `Slots/EpbsFed`) |
+| `sleepySafe`, `sleepyLive`, `persists` | `EngineSleepyCorrect`; only `sleepyLive` asks for good slots | proved |
+| `healthyLive`, `healedSafe` | `EngineHealthyCorrect` in `Slots/EpbsRunFinal`, for all outputs; only `healthyLive` asks for good slots | proved |
 | `nested`, `finalMonotone`, `finalAccountable` of `AlwaysRun` | `EngineAlways` in `Slots/EpbsAlways`, for every clean run | proved |
 | `noRepeats`, `noneInvented`, `nonFraming` of `AlwaysRun` | none: they are about messages and keys, of which the levels say nothing | not covered |
 | each capability has an output, and `OptimalFaultTolerance` | none: facts about the certified setup, not about runs, and we use the same setup | not restated |
@@ -38,6 +59,7 @@ in `ConsensusLean/Spec/Correct`. This note changes nothing there.
 | few others in every slot (`Today.FewOthers`) | the same, at the end of the run for the slot that has just begun |
 | what early confirmations rest on arrives (`Quick.Arrive`) | the network only |
 | votes of the payload committee go round (`Passed`) | the network only. Nothing is asked of who is in that committee |
+| the payload of a slot gets the votes of the next one (`Fed`) | a good slot (`GoodSlotsOn`): its builder, its payload and its payload committee. Only liveness needs this |
 | no voter gets a second block (`Mail.lone`) | one validator is selected per slot, the leader is honest until one delay into it (`hold := 1`), and no signature is forged |
 | more than a third of the validators honest | the condition on all validators (`SleepyIn`, `HealthyOn`), at the end of the run |
 | voters of an outage were awake before it (`Outcome.Outage`) | the longer catch-up of `Outage`, which covers the look-back |
@@ -45,13 +67,14 @@ in `ConsensusLean/Spec/Correct`. This note changes nothing there.
 ## Our numbers
 
 All are in message delays. In every `X` slots the certified pattern of leaders starts: one leader, or for the final
-ledger four, `fgSlots` slots apart. `k` is the number of results that lock. A latency counts from the submission or from
-the heal point, whichever is later, and one more delay is for spreading the transaction, as in the certified statement.
+ledger four, `fgSlots` slots apart. In every `N` slots there is a good one. `k` is the number of results that lock. A
+latency counts from the submission or from the heal point, whichever is later, and one more delay is for spreading the
+transaction, as in the certified statement.
 
 | Number | Certified | Here |
 | --- | --- | --- |
-| latency, available and stable | `4 X + 6` | **`4 X + 9`** |
-| latency, final | `4 (X + 3 fgSlots) + 1` | **`4 (X + 3 fgSlots) + 4`** |
+| latency, available and stable | `4 N + 12` | same |
+| latency, final | `4 (N + X + 3 fgSlots) + 3` | same |
 | longest outage | `4 k - 5` | same |
 | recovery after an outage | 9 | same |
 | arming lag before an outage | `4 k + 6` | same |
@@ -89,11 +112,28 @@ this the three guarantees follow from the levels:
 `fgSlots` slots apart. Then the block of the first of these four is final at every node that has the block of the last.
 The leader before them and the timeout are the time in which the chain leaves the heights of the disturbance. On paper
 this is `TodayEpbsQuick.FinalityGrows`, with the same proof as for Goldilocks. The engine meets its conditions
-(`growing` in `Slots/EpbsGrowing`), so transactions reach the final ledger (`engineFinalLive`). Nothing is asked of
-payloads: a leader brings the transactions in its block.
+(`growing` in `Slots/EpbsGrowing`). The final blocks grow like this even if every payload is withheld.
+
+**Transactions reach it through payloads.** A good slot before the four leaders has the transaction in its payload, or
+builds on a payload that has it. All vote for this payload in the next slot, so the leaders build on it, and it is below
+the final block (`final_payload` in `Slots/EpbsRunFinalProof`).
 
 The three guarantees above hold whatever the network does (`engineAlways`). The certified ones hold also with a forged
 signature, `nested` and `finalMonotone` even with a hash collision. `Clean` leaves such runs out.
+
+## How a transaction gets in
+
+Transactions travel only in payloads, so liveness depends on builders. The certified text asks for good slots: an honest
+proposer, a builder that takes all available transactions, a payload that is out in time, and a payload committee whose
+ready members are more than half of those that could vote.
+
+- **The next voters take the payload**, whoever proposes the next slot, and also if nobody does (`takes_up` in
+  `Check/EpbsNext`). The members who say that the payload came are more than all others that a voter hears of.
+- **Users see it after the count of that slot**, 10 delays after the good one began. The good slot
+  begins at most `4 N` delays after the third delay from the submission. That is `4 N + 13` in all, of which the certified
+  text counts one apart, for the transaction to spread (`txLive` in `Slots/EpbsReads`).
+
+If payloads are withheld, no transaction gets in. All that this page says of safety holds then too.
 
 ## What users see, and where ePBS differs from Goldilocks
 

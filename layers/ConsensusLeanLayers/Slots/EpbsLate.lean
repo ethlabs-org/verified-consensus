@@ -59,7 +59,7 @@ theorem voted_before (hv : (epbsSystem ep V).Valid r) (v : V) (n : Nat) : ∀ k 
       push_cast; ring
 
 /-- **A node that is up at its vote** has voted when it counts. -/
-theorem up_voted (hc : Clean r) [Ordered r] {c W η : Time} {v : V} {s : Nat} (hu : v ∈ (run r c W η).up s 5) : (Reads.atCut r v (cut r (4 * s + 6))).node.ac.voted = ((s + 1 : Nat) : Int) := by
+theorem up_voted (hc : Faithful r) [Ordered r] {c W η : Time} {v : V} {s : Nat} (hu : v ∈ (run r c W η).up s 5) : (Reads.atCut r v (cut r (4 * s + 6))).node.ac.voted = ((s + 1 : Nat) : Int) := by
   have hv := hc.exec
   have hΔ := r.1.ΔAC_pos
   -- a vote noted in the slot stays
@@ -181,7 +181,7 @@ theorem step_start (k : Fin sp.n) (h : sp.slot t = 0) (hA : A.locks = []) (c : (
 end
 
 /-- **Events after the count** leave the locks, until the next slot, and each call finds them so. -/
-theorem locks_late (hc : Clean r) (v : V) {s k : Nat} (h1 : cut r (4 * s + 6) ≤ k) (h2 : k < cut r (4 * (s + 1 + 1))) (hn : r.2.events[k]? ≠ some (.tick v (time r (4 * s + 6)))) : (Reads.atCut r v (k + 1)).node.ac.locks = (Reads.atCut r v k).node.ac.locks ∧
+theorem locks_late (hc : Faithful r) (v : V) {s k : Nat} (h1 : cut r (4 * s + 6) ≤ k) (h2 : k < cut r (4 * (s + 1 + 1))) (hn : r.2.events[k]? ≠ some (.tick v (time r (4 * s + 6)))) : (Reads.atCut r v (k + 1)).node.ac.locks = (Reads.atCut r v k).node.ac.locks ∧
     ∀ (j : Nat) e, (eventLog r v k)[j]? = some e → (e.acPre : State (Fintype.card V)).locks = (Reads.atCut r v k).node.ac.locks := by
   have hv := hc.exec
   have e6 : ∀ t, (params r).slot t = s + 1 → (params r).ts ((params r).slot t) + 2 * (params r).Δ = time r (4 * s + 6) := fun t ht => by
@@ -214,7 +214,7 @@ theorem locks_late (hc : Clean r) (v : V) {s k : Nat} (h1 : cut r (4 * s + 6) �
     exact ((event_path hv w hev rfl).calls he hcut).elim (fun h => absurd ht h.2) fun ⟨B, h⟩ => by rw [ht] at h; cases h
 
 /-- No event in slot 0 writes a lock. -/
-theorem start_late (hc : Clean r) (v : V) {k : Nat} (hk : k < cut r (4 * (0 + 1))) (h : (Reads.atCut r v k).node.ac.locks = []) : (Reads.atCut r v (k + 1)).node.ac.locks = [] ∧
+theorem start_late (hc : Faithful r) (v : V) {k : Nat} (hk : k < cut r (4 * (0 + 1))) (h : (Reads.atCut r v k).node.ac.locks = []) : (Reads.atCut r v (k + 1)).node.ac.locks = [] ∧
     ∀ (j : Nat) e, (eventLog r v k)[j]? = some e → (e.acPre : State (Fintype.card V)).locks = [] := by
   have hv := hc.exec
   refine (event_thread hv v k).through (fun _ z => z.1 = []) h fun j e he hfg hI => ?_
@@ -233,7 +233,7 @@ theorem start_late (hc : Clean r) (v : V) {k : Nat} (hk : k < cut r (4 * (0 + 1)
   exact step_start (sp := params r) _ (slot_at (by unfold time; simpa using h0) ((event_between (T := 0) hv hev hp).2 hk)) hI _
 
 /-- **Before slot 1** a node has no locks. -/
-theorem locks_start (hc : Clean r) (v : V) : ∀ k ≤ cut r (4 * (0 + 1)), (Reads.atCut r v k).node.ac.locks = [] := by
+theorem locks_start (hc : Faithful r) (v : V) : ∀ k ≤ cut r (4 * (0 + 1)), (Reads.atCut r v k).node.ac.locks = [] := by
   intro k
   induction k with
   | zero => exact fun _ => rfl

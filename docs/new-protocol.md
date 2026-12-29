@@ -6,8 +6,12 @@ change a rule for everyone, read [Change a protocol rule](change-a-rule.md) inst
 Everything up to the last section is about a fixed validator set.
 
 **What it costs.** Writing down a new protocol is cheap: the rules and statements of ePBS are 7 files. Proving it
-correct is not: the ePBS proofs are about 600 files, although ePBS reuses the finality gadget, the frame and the node
-of Goldilocks. So choose the route that shares the most with what is already proved.
+correct is not: 239 library files and 143 files of the layered model are about ePBS alone, although it reuses the finality
+gadget, the frame and the node of Goldilocks. So choose the route that shares the most with what is already proved.
+
+**Start on paper.** The layered model (`layers/`) states a protocol as short rules about slots and votes and proves its
+guarantees there, before any message or engine step. A new chain with one vote per slot and locks can use the parts that
+Goldilocks and ePBS share ([`layers/DESIGN.md`](../layers/DESIGN.md), "Two layers"). This shows early whether the idea works.
 
 ## Choose a route
 
@@ -38,13 +42,11 @@ to the stock two-thirds rule. A restriction changes a certified statement and ne
 3. Reuse what holds for any available chain. `ProtocolBlocks` has the finality gadget, the frame and the node. What it
    asks of your chain is `ACInterface.Requirements` (`Instances/Goldilocks/Milestones/Spec/AC/Interface.lean`): for
    example, that heads extend the finalized block. `Instances/EpbsGoldilocks/Proofs/Compose` shows how to meet it.
-   `Instances/Goldilocks/Lemmas/Generic` has results about healing and sleepy participation for any available chain
-   that meets the contracts in `Milestones/Statements/Generic`. Goldilocks proves these contracts and is their only
-   user today; ePBS meets none of them. So treat them as a start and not as a finished route: your chain would have
-   to prove the contracts itself.
-4. Prove the rest for your chain: votes, locks, confirmation, message delivery, and each regime. **This is most of the
-   work, and nothing shared does it for you today.** The Goldilocks proofs about its available chain are about its own
-   rules, and ePBS proves its own from the start.
+4. Prove what one step of your chain does: votes, locks, confirmation and message delivery, in `Instances/<P>/Lemmas`. This
+   is about your own rules, so nothing shared does it for you.
+5. Prove the guarantees in the layered model. Write your chain on paper as ePBS does in `Combined/TodayEpbs.lean`: the laws of
+   votes, locks and output (`Chain/`), giving up locks, optimistic confirmation, finality and the recovery after a disturbance
+   are shared. Then link your engine to it in `Slots/`, as the files `Slots/Epbs*` do. **This link is most of the work.**
 
 ### Route 3: a chain shape
 
@@ -162,8 +164,9 @@ have to pass. It ends when the chain has finalized a block of the handover, and 
 - *Why `r` is 3.* A request can arrive just after a handover started. One round ends that handover, one starts the next,
   and one ends it.
 
-It took six files: `Milestones/JointRule/{Spec,Headline}`, `Lemmas/JointRule/Handover` (255 lines, where all the work is)
-and `Proofs/JointRule/Main` for Goldilocks, and a headline and a proof of a few lines for ePBS. No existing proof changed.
+It takes four files: `Milestones/JointRule/{Spec,Headline}` and `Lemmas/JointRule/Handover` (255 lines, where all the work
+is) for Goldilocks, and a headline for ePBS. `Slots/Policies` of the layers then proves both headlines in a few lines
+(`ConsensusLeanTest/Valset/Joint.lean`). No existing proof changed.
 
 Put yours in the same places. Keep the definition under `Milestones` until its headline is to be certified, and leave
 `TableRule` as it is, because both certified headlines use it. Register the folders as above, and **add each one to

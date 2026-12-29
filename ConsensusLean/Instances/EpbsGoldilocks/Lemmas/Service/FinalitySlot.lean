@@ -78,23 +78,6 @@ theorem chainState_F_slot (gp : FGParams) {c : List (FGBlock gp.n)} {σ : ChainS
     · omega
     · exact Or.inr ⟨X, hX, hXr, Y, hY, by omega⟩
 
-/-- **In a reachable FG store the finalized block is genesis or two slots below a block of the
-store.** -/
-theorem store_F_slot {P : Params} {ACP : Type} {acp₀ : ACP} {st : Store P ACP}
-    (hr : st.Reachable acp₀) :
-    st.F.root = P.genesisRoot ∨ ∃ Y ∈ st.tree, st.F.slot + 2 ≤ Y.slot := by
-  obtain ⟨hFm, -, -, -, -, -, B, hB, hBF⟩ := Store.cache_invariants _ _ _ _ hr
-  obtain ⟨c, hc, hmem, -⟩ := ProtocolBlocks.held_chain hr hB
-  have hcoh := (Store.accepted_tree _ _ _ st hr).2.1
-  rcases chainState_F_slot P.fg hc with h | ⟨X, hX, hXr, Y, hY, hXY⟩
-  · exact Or.inl (hBF.symm.trans h)
-  · obtain ⟨X', hX', rfl⟩ := List.mem_map.1 hX
-    obtain ⟨Y', hY', rfl⟩ := List.mem_map.1 hY
-    have hX'm := (hmem X' (List.mem_cons_of_mem _ hX')).1
-    have hY'm := (hmem Y' (List.mem_cons_of_mem _ hY')).1
-    obtain rfl : X' = st.F := hcoh.1 hX'm hFm (hXr.trans hBF)
-    exact Or.inr ⟨Y', hY'm, hXY⟩
-
 end Consensus.EpbsGoldilocks
 
 end

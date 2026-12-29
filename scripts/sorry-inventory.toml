@@ -2,8 +2,11 @@
 # loaded from `modules` (qualified names). An owner in that closure must have an entry in `mapped` (its paper
 # argument, or OPEN), else the report is incomplete. Today the closure has no sorry owner, so `mapped` is empty.
 modules = [
-  "ConsensusLean.Instances.Goldilocks.Proofs.Growing.Obligations.Main",
+  "Solution",
 ]
-roots = ["Consensus.Goldilocks.Growing.meets_obligations"]
+roots = [
+  "Consensus.Goldilocks.goldilocksCorrect", "Consensus.EpbsGoldilocks.epbsCorrect",
+  "Consensus.Goldilocks.goldilocksDynamicCorrect", "Consensus.EpbsGoldilocks.epbsDynamicCorrect",
+]
 
 [mapped]

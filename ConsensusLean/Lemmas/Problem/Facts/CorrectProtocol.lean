@@ -205,27 +205,6 @@ theorem healthyLive_prefix (h : CorrectProtocol S X K) {cap : Capability} {g : S
     exact Or.inl (hP.txLive hl)
   · exact Or.inr (hE he)
 
-/-- Active service of a provided final or available output `g` (capability
-`cap`): with a population satisfying `Params.Room`, at every index, `Δ > 1` and GST `gst ≥ 0`,
-some clean witness in the healthy regime from `gst`, with the progress of `cap`
-at the index, has a transaction submitted to one honest node in the `g`-read of
-another honest node that was never submitted it. From the healthy witness of
-`Realizable` and `Behaviour.healthyLive`; the witness has no excuse. -/
-theorem served (h : CorrectProtocol S X K) (hn : K.params.Room (Fintype.card V)) {cap : Capability}
-    {g : S.schema.Id} (_hcap : cap = .final ∨ cap = .available)
-    (hg : S.schema.output cap = some g) (i : K.Idx) (Δ gst : Time) (hΔ : 1 < Δ)
-    (hgst : 0 ≤ gst) :
-    ∃ r, S.Witness r ∧ (S.pt r).env.ΔAC = Δ ∧ S.Healthy X.toExternal K gst r ∧
-      S.prog X K cap i (S.ready K gst r) (S.pt r).horizon r ∧
-      ∃ x u w t t', (S.pt r).HonestAt u t ∧ (S.pt r).HonestAt w t' ∧ w ≠ u ∧
-        x ∈ (S.pt r).submit u t ∧ (∀ τ, x ∉ (S.pt r).submit w τ) ∧
-        t' ≤ (S.pt r).horizon ∧ x ∈ (S.trace r).readAt g w t' := by
-  obtain ⟨r, ⟨hw, hd⟩, ⟨-, hH, hp, ha⟩, -⟩ := (h.realizable hn).healthy cap i Δ gst hΔ hgst
-  refine ⟨r, hw, hd, hH, hp, ?_⟩
-  rcases h.behaviour.healthyLive cap g hg i gst r hw.1 ⟨hH, hp⟩ with hl | he
-  · exact hl.served ha
-  · exact absurd he hw.2.1
-
 end CorrectProtocol
 
 end Consensus

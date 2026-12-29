@@ -3,10 +3,12 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.AC.PoolAt
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.ViewFacts
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Actions
 public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Agree.Pool
-public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.ETimeOrder
-import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Agree.Count
-import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Agree.MergedOpponents
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.PoolFacts
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.DeclaredVotes
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Confirmation
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.DeclaredVoteTransfer
 import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Agree.MergedOpponents
 
 public section
 
@@ -31,13 +33,6 @@ namespace Consensus.Goldilocks.AC
 variable {FGP : Type} {sp : ACParams} {H : Set (Fin sp.n)}
   {U : Set (Blk sp.n FGP)} {tr : GTrace sp FGP} {proposer : Nat → Fin sp.n}
   {ini : Fin sp.n → ACState sp.n}
-
-/-- `frameIn_of_call`. -/
-theorem frameIn_of_call
-    (hr : ACLocalRun (goldilocksAC sp FGP) H U tr ini) {x : Fin sp.n}
-    (hx : x ∈ H) {i : Nat} {ℓ : ACLabel (goldilocksAC sp FGP)} (hc : tr.CallAt x i ℓ) :
-    FrameOK ℓ.frame ∧ ℓ.frame.tree ⊆ U := by
-  rcases hr.frameLaw x hx i ℓ hc with ⟨-, Φ₀, -, -, h⟩ | ⟨j, ℓ', -, -, -, h⟩ <;> exact h.1
 
 /-- Every block of an honest node's frame is genesis or was accepted by the node. -/
 theorem frame_accepted
@@ -73,55 +68,6 @@ theorem frame_accepted
     · rcases step _ _ _ _ hok X hX with h | h
       · exact (ih j hj hc' X h).imp_right fun ⟨k, hk, h⟩ => ⟨k, hk.trans hj.le, h⟩
       · exact Or.inr ⟨i, le_rfl, ℓ, hc, h⟩
-
-/-- The genesis block of an honest node's initial frame is in `U`, with slot `0`. -/
-theorem genesis_mem
-    (hr : ACLocalRun (goldilocksAC sp FGP) H U tr ini) {y : Fin sp.n}
-    (hy : y ∈ H) (i : Nat) :
-    ∀ {ℓ : ACLabel (goldilocksAC sp FGP)}, tr.CallAt y i ℓ →
-      ∃ G ∈ U, G.root = sp.genesisRoot ∧ G.slot = 0 := by
-  induction i using Nat.strong_induction_on with
-  | _ i ih =>
-    intro ℓ hc
-    rcases hr.frameLaw y hy i ℓ hc with
-      ⟨-, Φ₀, ⟨htree, hroot, hslot, -⟩, ⟨-, hsub⟩, -⟩ | ⟨j, ℓ', hj, hc', -⟩
-    · exact ⟨Φ₀.F, hsub (htree ▸ rfl), hroot, hslot⟩
-    · exact ih j hj hc'
-
-/-- An honest proposer of a slot `σ > 0` has at most one block of slot `σ` in the honest frames. -/
-theorem frameBlock_unique
-    {ini} (hrun : ACRun proposer tr H U ini) {σ : Nat} (hσ : σ ≠ 0)
-    (hp : proposer σ ∈ H) {B B' : Blk sp.n FGP} (hB : HonestFrameBlock tr H B)
-    (hB' : HonestFrameBlock tr H B') (hs : B.slot = σ) (hs' : B'.slot = σ) : B = B' := by
-  have hr := hrun.localRun
-  have hprop : ∀ X, HonestFrameBlock tr H X → X.slot = σ → X.proposer = proposer σ := by
-    rintro X ⟨y, hy, i, ℓ, hc, hX⟩ hXs
-    obtain ⟨G, hG, hGr, hGs⟩ := genesis_mem hr hy i hc
-    refine hXs ▸ hrun.honest.proposer X ⟨y, hy, i, ℓ, hc, hX⟩ fun hXr => hσ ?_
-    rw [← hXs, hr.coherent.1 ((frameIn_of_call hr hy hc).2 hX) hG (hXr.trans hGr.symm), hGs]
-  exact hrun.honest.one_block B B' hB hB' (hprop B hB hs ▸ hp)
-    ((hprop B hB hs).trans (hprop B' hB' hs').symm) (hs.trans hs'.symm)
-
-/-- A vote with a finite stamp whose head is a stamped block of the tree of slot at most the
-vote's is resolved. -/
-theorem resolutionTime_ne_top {A : ACState sp.n} {Φ : Frm sp.n FGP} (hΦ : FrameOK Φ)
-    {v : Vote sp.n} {Hd : Blk sp.n FGP} (hHd : Hd ∈ Φ.tree) (hr : Hd.root = v.head)
-    (hs : Hd.slot ≤ v.slot) (hv : A.voteStamp v ≠ ⊤) (hb : A.blockStamp v.head ≠ ⊤) :
-    resolutionTime A Φ v ≠ ⊤ := by
-  exact ((resolutionTime_lt_iff hΦ).mpr
-    ⟨⟨Hd, hHd, hr, hs⟩, lt_top_iff_ne_top.mpr hv, lt_top_iff_ne_top.mpr hb⟩).ne
-
-theorem etime_of_lt_top (t : Time) : ETime.of t < ⊤ :=
-  WithBot.coe_lt_coe.2 (WithTop.coe_lt_top t)
-
-/-- The payload of a proposal is the proposer's view of the previous slot's pool, and the
-proposer is joined. -/
-theorem proposal_payload {A : ACState sp.n} {Φ : Frm sp.n FGP} {t : Time}
-    {d : DutyHead sp.n FGP (Payload sp.n)} {pay : Payload sp.n}
-    (h : (acProposal sp A Φ t).2 = some (d, pay)) :
-    joined sp A t ∧ pay = voteViewList A Φ ((sp.slot t : Int) - 1) ⊤ ∧
-      (acProposal sp A Φ t).1.restartTime = A.restartTime :=
-  ⟨acProposal_joined h, acProposal_payload h, (acProposal_vote_fields sp A Φ t).2⟩
 
 end Consensus.Goldilocks.AC
 

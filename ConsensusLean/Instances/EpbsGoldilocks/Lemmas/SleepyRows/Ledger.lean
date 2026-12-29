@@ -98,13 +98,6 @@ theorem store_honest_erased (hv : (epbsSystem ep V).Valid r) {v : V} {j : Nat}
     rfl
   exact ⟨hQe ▸ hh, hQe⟩
 
-/-- The erased frame of an honest cut holds only honest blocks. -/
-theorem frame_honest (hv : (epbsSystem ep V).Valid r) {v : V} {j : Nat} (hj : HonestCut r v j) :
-    ∀ X ∈ (eraseFrame (Goldilocks.Node.frame (Reads.atCut r v j).node)).tree,
-      X ∈ HonestBlocks r := by
-  rintro _ ⟨Q, hQ, rfl⟩
-  exact (store_honest_erased hv hj hQ.1).1
-
 /-- **Honest blocks have distinct roots** on an excuse-free run: `honestBlocks_same_header`
 without the erasure. -/
 theorem honestBlocks_root_inj (hclean : CleanRun r) :
@@ -137,39 +130,10 @@ theorem honestCut_endCut (hv : (epbsSystem ep V).Valid r) {y : V} {u : Time} (hu
     (hy : r.2.point.HonestAt y u) : HonestCut r y (((epbsSystem ep V).trace r).endCut u) :=
   ⟨Nat.findGreatest_le _, fun hf => hy (r.2.faultyAt_mono (cutTime_endCut_le hv hu) hf)⟩
 
-/-- Genesis is below every block an honest node holds, in the run. -/
-theorem genesis_le_store (hv : (epbsSystem ep V).Valid r) {v : V} {j : Nat}
-    (hj : HonestCut r v j) {B : Beacon (Fintype.card V)}
-    (hB : B ∈ (Reads.atCut r v j).node.fg.tree) :
-    RunExtends r ⟨ep.genesisRoot, .pending⟩ ⟨B.root, .pending⟩ := by
-  let S := (Reads.atCut r v j).node.fg
-  obtain ⟨hr, hb, -⟩ := AC.nodeChain_iff.mp (Family.nodeChain_atCut r v j)
-  have hacc := Goldilocks.Store.accepted_tree _ _ _ _ hr
-  have hmem : ∀ X ∈ S.tree, X ∈ HonestBlocks r := fun X hX => honestBlocks_of_cut hv hj hX
-  have hg := hacc.2.2.1
-  refine ⟨_, hmem _ hg, ?_⟩
-  have h := hacc.2.2.2 B hB
-  clear hB
-  induction h with
-  | refl => exact .refl
-  | tail _ edge ih =>
-    obtain ⟨hP, hC, hpar⟩ := edge
-    obtain ⟨s, hs⟩ := boundTree_iff.mp hb _ hC _ hP hpar
-    have hn : s ≠ .pending := by rintro rfl; exact hs.2.2
-    have e₁ : RefinedEdge ⟨HonestBlocks r, S.F, ∅⟩ ⟨_, .pending⟩ ⟨_, s⟩ :=
-      ⟨_, hmem _ hP, rfl, Or.inl ⟨rfl, rfl, hn⟩⟩
-    have e₂ : RefinedEdge ⟨HonestBlocks r, S.F, ∅⟩ ⟨_, s⟩ ⟨_, .pending⟩ :=
-      ⟨_, hmem _ hP, rfl, Or.inr ⟨rfl, _, hmem _ hC, rfl, hs⟩⟩
-    exact (ih.tail e₁).tail e₂
-
 /-- The erased store of a node, as a frame rooted at its finalized block. -/
 noncomputable def storeFrame (r : (epbsSystem ep V).Run) (v : V) (j : Nat) :
     Frame (Fintype.card V) :=
   ⟨eraseBlock '' (Reads.atCut r v j).node.fg.tree, eraseBlock (Reads.atCut r v j).node.fg.F, ∅⟩
-
-theorem storeFrame_eq (v : V) (j : Nat) : storeFrame r v j =
-    ⟨eraseBlock '' (Reads.atCut r v j).node.fg.tree,
-      eraseBlock (Reads.atCut r v j).node.fg.F, ∅⟩ := by rfl
 
 theorem storeFrame_tree (v : V) (j : Nat) :
     (storeFrame r v j).tree = eraseBlock '' (Reads.atCut r v j).node.fg.tree := by rfl
@@ -219,24 +183,12 @@ theorem extends_frame_of_store (hclean : CleanRun r) {v : V} {j : Nat} (hj : Hon
   · rintro _ ⟨QB, hQB, rfl⟩ _ ⟨QC, hQC, rfl⟩ hp
     exact ⟨QC, ⟨hQC, hQB.2.tail ⟨hQB.1, hQC, hp⟩⟩, rfl⟩
 
-/-- **Run ancestry between two nodes of an honest frame is ancestry in that frame.** -/
-theorem extends_frame_of_run (hclean : CleanRun r) {v : V} {j : Nat} (hj : HonestCut r v j)
-    {x z : Node}
-    (hx : ∃ X ∈ (eraseFrame (Goldilocks.Node.frame (Reads.atCut r v j).node)).tree, X.root = x.root)
-    (hz : ∃ Z ∈ (eraseFrame (Goldilocks.Node.frame (Reads.atCut r v j).node)).tree, Z.root = z.root)
-    (h : RunExtends r x z) :
-    Extends (eraseFrame (Goldilocks.Node.frame (Reads.atCut r v j).node)) x z := by
-  obtain ⟨Z, hZ, hZr⟩ := hz
-  obtain ⟨Q, hQ, rfl⟩ := hZ
-  have h1 := extends_store_of_run hclean hj ⟨eraseBlock Q, ⟨Q, hQ.1, rfl⟩, hZr⟩ h
-  exact (extends_frame_of_store hclean hj hx h1.1).1
-
 /-- **A node of an honest block below the confirmed read gives the exact block on the confirmed
 chain**, with the status of the node unless that is PENDING. `B` is the only honest block with its
 root. -/
 private theorem onChain_of_unique (hclean : CleanRun r) {B : Beacon (Fintype.card V)}
     (hB : ∀ X ∈ HonestBlocks r, X.root = B.root → X = B) {v : V} {u : Time}
-    (hu : ReadyRead ep r v u) {s : Status}
+    (hu : HonestRead r v u) {s : Status}
     (h : RunExtends r ⟨B.root, s⟩ (confirmedRead r v u)) :
     ∃ status, (s = .pending ∨ s = status) ∧ OnChain ep r .confirmed v u B status := by
   classical
@@ -287,19 +239,26 @@ private theorem onChain_of_unique (hclean : CleanRun r) {B : Beacon (Fintype.car
   have hUnique := (Family.retained_headers r v j).2
   exact mem_refinedPath_of_extends (Φ := Ψ) (blocks := blocks) (fun _ h => h) hUnique hX hΨ
 
+/-- Who is ready to read is honest and awake for the read. -/
+private theorem ReadyRead.honest {v : V} {u : Time} (hu : ReadyRead ep r v u) : HonestRead r v u :=
+  have hc : 0 ≤ (epbsSystem ep V).cDur (epbsContract ep) r :=
+    mul_nonneg (Int.natCast_nonneg _) r.1.ΔAC_pos.le
+  ⟨hu.1, hu.2.1, hu.2.2.1, fun s h1 h2 => hu.2.2.2 s ((max_le hu.1
+    ((Int.sub_le_self _ Int.one_nonneg).trans (Int.sub_le_self _ hc))).trans h1) h2⟩
+
 /-- **A node of an honest block below the confirmed read gives the block on the confirmed
 chain.** -/
 theorem onChain_of_honest (hclean : CleanRun r) {B : Beacon (Fintype.card V)}
     (hB : B ∈ HonestBlocks r) {v : V} {u : Time} (hu : ReadyRead ep r v u) {s : Status}
     (h : RunExtends r ⟨B.root, s⟩ (confirmedRead r v u)) :
     ∃ status, (s = .pending ∨ s = status) ∧ OnChain ep r .confirmed v u B status :=
-  onChain_of_unique hclean (fun _ hX => honestBlocks_root_inj hclean hX hB) hu h
+  onChain_of_unique hclean (fun _ hX => honestBlocks_root_inj hclean hX hB) hu.honest h
 
 /-- **A node of a proposal below the confirmed read gives the exact proposal on the confirmed
 chain**, with the status of the node unless that is PENDING. -/
-theorem onChain_of_runExtends_status (hclean : CleanRun r) {i : Nat}
+theorem onChain_at_of_runExtends (hclean : CleanRun r) {i : Nat}
     {B : Beacon (Fintype.card V)} (hB : Proposed ep r i B) {v : V} {u : Time}
-    (hu : ReadyRead ep r v u) {s : Status}
+    (hu : HonestRead r v u) {s : Status}
     (h : RunExtends r ⟨B.root, s⟩ (confirmedRead r v u)) :
     ∃ status, (s = .pending ∨ s = status) ∧ OnChain ep r .confirmed v u B status := by
   have hBw : WireProposal ep r B := ⟨r.2.key B.proposer, 4 * r.1.ΔAC * B.slot, _,
@@ -309,13 +268,6 @@ theorem onChain_of_runExtends_status (hclean : CleanRun r) {i : Nat}
   rcases honestBlock_cases hX with hw | ⟨-, hg⟩
   · exact Family.wire_proposal_unique r hclean.1 hclean.2 hw hBw hXr
   · exact absurd (hXr.symm.trans hg) (wire_root_ne hBw)
-
-/-- **Pending ancestry gives the exact proposal on the confirmed chain.** -/
-theorem onChain_of_runExtends (hclean : CleanRun r) {i : Nat} {B : Beacon (Fintype.card V)}
-    (hB : Proposed ep r i B) {v : V} {u : Time} (hu : ReadyRead ep r v u)
-    (h : RunExtends r ⟨B.root, .pending⟩ (confirmedRead r v u)) :
-    ∃ status, OnChain ep r .confirmed v u B status :=
-  (onChain_of_runExtends_status hclean hB hu h).imp fun _ h => h.2
 
 end Consensus.EpbsGoldilocks
 

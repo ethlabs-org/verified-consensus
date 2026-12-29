@@ -118,18 +118,6 @@ private theorem entry_slot_anc {st : Store P ACP} (hr : st.Reachable acp₀) {W 
       exact ⟨E, hE, hEY.tail hYW, h1.trans hT.symm, h2.trans hs.symm⟩
     · exact ⟨_, hYW.2.1, .refl, hT.symm, hs.symm⟩
 
-/-- A held block at the same height as a descendant is at or after that height's entry slot. -/
-theorem entry_slot_le_of_same_height {st : Store P ACP} (hr : st.Reachable acp₀)
-    {B W : NodeBlock P ACP} (hB : B ∈ st.tree) (hW : W ∈ st.tree) (hBW : st.Anc B W)
-    (hh : (st.σ W.root).h = (st.σ B.root).h) : (st.σ W.root).ThSlot ≤ B.slot := by
-  obtain ⟨E, hE, hEB, hEr, -⟩ := entry_slot_anc hr hB
-  obtain ⟨E', hE', -, hE'r, hE's⟩ := entry_slot_anc hr hW
-  have hcoh := (accepted_tree _ _ _ _ hr).2.1
-  have he : E' = E := hcoh.1 hE' hE
-    (hE'r.trans ((Healing.Th_eq_of_anc hr hBW hh).trans hEr.symm))
-  rw [← hE's, he]
-  exact (Anc.slot_le hcoh hEB).1
-
 /-- The entry of a held block's state is a held block at the entry slot. -/
 theorem entry_slot (hr : FGLocalRun acp₀ H U tr) {y : Fin P.n} (hy : y ∈ H) {i : Nat}
     {W : NodeBlock P ACP} (hW : W ∈ (tr.store y i).tree) :
@@ -249,54 +237,6 @@ section
 open Consensus.Goldilocks.Store
 
 variable {P : Goldilocks.Params} {ACP : Type} {acp₀ : ACP} {st : Store P ACP}
-
-/-- Attestations on a held chain are not above its height. Those at its current entry have
-set their progress bits. -/
-theorem rows_prog (hr : st.Reachable acp₀) {W : NodeBlock P ACP} (hW : W ∈ st.tree) :
-    ∀ X, st.Anc X W → ∀ a ∈ X.fgPayload, a.h ≤ (st.σ W.root).h ∧
-      (a.h = (st.σ W.root).h → a.T = (st.σ W.root).Th → a.val ∈ (st.σ W.root).prog) := by
-  have hg := (accepted_tree _ _ _ _ hr).2.2.2 W hW
-  clear hW
-  induction hg with
-  | refl =>
-    intro X hX a ha
-    rcases Relation.ReflTransGen.cases_tail hX with rfl | ⟨Z, -, -, -, hp⟩
-    · cases ha
-    · cases hp
-  | @tail V W _ hpar ih =>
-    obtain ⟨hV, hW, hp⟩ := hpar
-    obtain ⟨-, -, -, ht⟩ := hr.step_σ hW hp
-    intro X hX a ha
-    have hX' := anc_parent hV hp hX
-    have hle : a.h ≤ (st.σ V.root).h := by
-      rcases hX' with rfl | hX'
-      · rcases ((P.fg.stateTransition_eq_some.1 ht).1.2 a ha).2 with ⟨h, -⟩ | ⟨_, -, -, -, h⟩
-        · exact h.le
-        · exact h.le
-      · exact (ih X hX' a ha).1
-    rcases step_entry ht with ⟨hh, hT, -, hprog, -⟩ | ⟨hh, -, -⟩
-    · refine ⟨hh ▸ hle, fun haH haT => hprog _ ?_⟩
-      rw [hh] at haH
-      rw [hT] at haT
-      rcases hX' with rfl | hX'
-      · exact Or.inr ⟨a, ha, rfl, haH, haT⟩
-      · exact Or.inl ((ih X hX' a ha).2 haH haT)
-    · exact ⟨by omega, fun haH => by omega⟩
-
-/-- A mature block with a quorum of progress rows in its payload or on its parent's chain
-enters the next height. -/
-theorem cross_of_rows (hr : st.Reachable acp₀) {X Pr : NodeBlock P ACP}
-    (hX : X ∈ st.tree) (hPr : Pr ∈ st.tree) (hpar : X.parent = some Pr.root)
-    (S : Finset (Fin P.n)) (hS : P.fg.quorum.On (st.σ Pr.root).chain S)
-    (hrow : ∀ v ∈ S, ∃ a : FG.Att P.n, a.val = v ∧ a.h = (st.σ Pr.root).h ∧
-      a.T = (st.σ Pr.root).Th ∧ (a ∈ X.fgPayload ∨ st.OnChain Pr a))
-    (hage : (st.σ Pr.root).ThSlot + P.fg.δt ≤ X.slot) :
-    (st.σ X.root).h = (st.σ Pr.root).h + 1 := by
-  obtain ⟨-, -, -, ht⟩ := hr.step_σ hX hpar
-  refine P.fg.cross_of_progress ht (P.fg.quorum.on_mono (fun v hv => ?_) hS) hage
-  obtain ⟨a, rfl, hh, hT, ha | ⟨Z, -, hZ, ha⟩⟩ := hrow v hv
-  · exact mem_foldl_prog_of (Or.inr ⟨a, ha, rfl, hh, hT⟩)
-  · exact mem_foldl_prog_of (Or.inl ((rows_prog hr hPr Z hZ a ha).2 hh hT))
 
 end
 

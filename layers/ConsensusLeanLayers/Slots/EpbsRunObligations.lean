@@ -16,16 +16,18 @@ open Consensus EpbsGoldilocks TodayEpbs
 
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] (r : (epbsSystem ep V).Run)
 
-/-- **The runs that this is about**: they follow the rules, no signature is forged and no two
-observed headers have one digest. The quorums are today's. A single vote must not be three quarters
-of a committee: else a proposer could confirm its own block at the start of the slot, and sign with
-this lock before the paper level knows of it. -/
-structure Clean : Prop where
+/-- **A run of the engine**, whatever its quorum rule: it follows the rules, no signature is forged
+and no two observed headers have one digest. -/
+structure Faithful : Prop where
   valid : r.2.StructuralValid
   signed : ¬ r.2.Forgery
   digests : ¬ r.2.HashCollision
+
+/-- **The runs that this is about**: also, the quorums are today's. -/
+structure Clean : Prop extends Faithful r where
   quorum : ∀ gp, ep.quorum gp = .stock gp.n gp.hn
-  many : 2 ≤ min (Fintype.card V) ep.headSeats
+
+instance : Coe (Clean r) (Faithful r) := ⟨Clean.toFaithful⟩
 
 variable [Nonempty V]
 

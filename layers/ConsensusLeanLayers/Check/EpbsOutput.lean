@@ -20,15 +20,15 @@ variable {V B T : Type} [Finite V] [PartialOrder B] [OrderBot B] [Preorder T] {o
   {r : Run V (Place onPayload)} {W : Mail V B} {f : Record V (Place onPayload)} {justified : Place onPayload → Option (Nat × Place onPayload)}
   {K : V → Nat → Known (Place onPayload)} {honest : Set V} {q : Quick V (Place onPayload)} {M : Moments V (Place onPayload) T} {head : V → T → Place onPayload} {lo : Nat}
 
-omit [Finite V] [OrderBot B] [Preorder T] in
-/-- **A side with enough votes is the one that the node takes**, whatever the payload committee says. -/
-theorem pays_side {n s : Nat} {S : Look V (Place onPayload)} {E : Place onPayload → Prop} {tie : B → Prop} (hE : Strong s S E) {D : Place onPayload} (hp : D.payload ≠ .open) (hm : E D) : D.payload = .paid ↔ Pays slot rank tie n S D.block := by
+omit [OrderBot B] [Preorder T] in
+/-- **A side that wins is the one that the node takes**, whatever the payload committee says. -/
+theorem pays_side {n s : Nat} {S : Look V (Place onPayload)} {tie : B → Prop} (hsub : S.resolved ⊆ S.all) (ht : Chain.Tree (Place onPayload)) {D : Place onPayload} (hp : D.payload ≠ .open) (hm : Wins (ncards V) s S D) : D.payload = .paid ↔ Pays slot rank tie n S D.block := by
   obtain ⟨b, p⟩ := D
   cases p
   · exact absurd rfl hp
-  · have h : score (fun _ A => A.ncard) s S (⟨b, .missed⟩ : Place onPayload) < score (fun _ A => A.ncard) s S (⟨b, .paid⟩ : Place onPayload) := hE.most (open_cover (by decide)) (open_cover (by decide)) (by simp) hm
-    exact ⟨fun _ => ⟨fun _ => Or.inl h, fun _ => ⟨hE.enough hm, h.le⟩⟩, fun _ => rfl⟩
-  · have h : score (fun _ A => A.ncard) s S (⟨b, .paid⟩ : Place onPayload) < score (fun _ A => A.ncard) s S (⟨b, .missed⟩ : Place onPayload) := hE.most (open_cover (by decide)) (open_cover (by decide)) (by simp) hm
+  · have h : score (fun _ A => A.ncard) s S (⟨b, .missed⟩ : Place onPayload) < score (fun _ A => A.ncard) s S (⟨b, .paid⟩ : Place onPayload) := hm.most hsub (cards V) ht (open_cover (by decide)) (open_cover (by decide)) (by simp)
+    exact ⟨fun _ => ⟨fun _ => Or.inl h, fun _ => ⟨hm.enough (cards V), h.le⟩⟩, fun _ => rfl⟩
+  · have h : score (fun _ A => A.ncard) s S (⟨b, .paid⟩ : Place onPayload) < score (fun _ A => A.ncard) s S (⟨b, .missed⟩ : Place onPayload) := hm.most hsub (cards V) ht (open_cover (by decide)) (open_cover (by decide)) (by simp)
     refine ⟨fun h => (by cases h), fun ⟨h1, h2⟩ => ?_⟩
     by_cases e : slot b + 1 = n
     · exact (h1 e).elim (fun h' => absurd h' h.asymm) fun h' => absurd h'.1 h.ne'
@@ -55,22 +55,11 @@ theorem led (R : Runs k c committee slot rank r W f justified K honest q) (A : A
       · rw [e]; exact Or.inr hr
       · exact one_down ht (hl Y hY) le_rfl (highestUpTo_le _ _)
     refine one.elim (·.trans (walk_le hw)) fun hXC => ?_
-    have genuine := A.genuine v m hv
     have hsub : (M.view v m).resolved ⊆ (M.view v m).all := fun _ h => h.1
-    have hh : heard (M.view v m).all ⊆ committee (slotAt (M.time m)) := fun x ⟨Y, hY⟩ => G.rule.members _ (genuine x Y hY).1
-    have htw : FewTwice (ncards V) committee (slotAt (M.time m)) (M.view v m).all := by
-      have h1 := Set.ncard_le_ncard (s := votedTwice (M.view v m).all ∩ committee (slotAt (M.time m))) (t := r.others (slotAt (M.time m)) \ r.voters (slotAt (M.time m)))
-        (fun x ⟨⟨Y, Z, hY, hZ, hne⟩, _⟩ => have hn : x ∉ r.voters (slotAt (M.time m)) := fun hx => hne (((genuine x Y hY).2 hx).trans ((genuine x Z hZ).2 hx).symm); ⟨(genuine x Y hY).1.resolve_left hn, hn⟩) (Set.toFinite _)
-      have h2 := G.few' _ hlo
-      unfold FewTwice
-      change 2 * (votedTwice (M.view v m).all ∩ committee (slotAt (M.time m))).ncard < (committee (slotAt (M.time m))).ncard
-      change 2 * (r.others (slotAt (M.time m)) \ r.voters (slotAt (M.time m))).ncard < (committee (slotAt (M.time m))).ncard at h2
-      omega
-    have hE := strong_or (Strong.majority hsub ht) (strong_heavy hsub ht hh htw)
     have fin : ∀ D ∈ ((M.known v m).limits f).cross, ({Y | Y ≤ D} : Set (Place onPayload)).Finite := fun D ⟨_, Z, hZ, hD⟩ =>
       ((R.chain.tied.knows.finite v _).subset hN.blocks.2).subset fun Y hY => hN.below Z hZ.1 Y (le_trans hY hD)
-    exact walk_le (strong_more hE hsub R.chain.placed.later (fun x Y h => A.fits v m hv x Y h.1 ⟨v, _, hN.blocks.2 h.2.1⟩) _ (fun _ h => Or.inl h) (show slotAt (M.time m) ≤ M.time m / 4 by unfold slotAt; omega)
-      (fun D hp hD => pays_side hE hp hD) fin hXC hm (fun D h1 h2 => cross_between hin (hRX.trans h1.le) h2) hw he).2
+    exact walk_le (passes_more hsub ht R.chain.placed.later (fun x Y h => A.fits v m hv x Y h.1 ⟨v, _, hN.blocks.2 h.2.1⟩) _ (fun _ h => Or.inl h) (show slotAt (M.time m) ≤ M.time m / 4 by unfold slotAt; omega)
+      (fun D hp hD => pays_side hsub ht hp hD) fin hXC hm (fun D h1 h2 => cross_between hin (hRX.trans h1.le) h2) hw he).2
 
 omit [Finite V] in
 /-- What a run gives for finality. -/
@@ -88,7 +77,7 @@ theorem outputRecovers (V B : Type) [Finite V] [PartialOrder B] [OrderBot B] (on
   intro T _ committee slot rank r W f justified K honest q M head g H a G o d R some few off hren A
   have := works R
   obtain ⟨j, N, hN⟩ := renewal hren
-  have S := setting R some few off hren
+  have S := setting_renewed R some few off hren
   exact moments_again A.toFit S hN hren.good (led R A S.given)
 
 end Consensus.Layers.TodayEpbsQuick

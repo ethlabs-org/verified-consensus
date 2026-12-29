@@ -9,8 +9,8 @@ Three guarantees of the certified `AlwaysRun`, in its words, as `TodayRunAlways`
 Goldilocks. They ask nothing of the network, of who is awake or of how many are faulty.
 
 **Narrower than the certified statement:** `Clean` leaves out runs with a forged signature or a hash
-collision, and committees of a single member. The certified guarantees hold with forged signatures
-too. The quorum rule is today's in both.
+collision. The certified guarantees hold with forged signatures too. The quorum rule is today's in
+both.
 
 The other three (`noRepeats`, `noneInvented` and `nonFraming`) are about messages and keys, of which
 the levels say nothing.

@@ -441,10 +441,6 @@ private theorem blockCorrespondence_inv :
     | toFG => exact h.call L.time .toFG nofun rfl
     | _ => exact h
 
-theorem BlockCorrespondence.recordOwn {L : Local ep p} (h : BlockCorrespondence L)
-    (o : Wire.Object p.n) (ds : List (Wire.Item p.n × Nat)) :
-    BlockCorrespondence (Family.recordOwn L o ds) := blockCorrespondence_inv.recordAny h
-
 theorem BlockCorrespondence.act {L : Local ep p} (h : BlockCorrespondence L)
     (d : Duty) : BlockCorrespondence (Family.act L d).1 :=
   blockCorrespondence_inv.act_state (fun _ h => h) h d fun _ _ => ⟨h, fun _ _ _ _ => trivial⟩
@@ -752,11 +748,6 @@ variable (r : (epbsSystem ep V).Run)
 
 noncomputable abbrev RunProto := protoOf (epbsFamily ep) r.1
 
-theorem BlockCorrespondence.clock {L : Family.Local ep (pubOf r.1)}
-    (h : BlockCorrespondence L) (t : Time) (tx : List Tx) :
-    BlockCorrespondence ((RunProto r).clock L t tx) := by
-  exact h
-
 theorem blockCorrespondence_atCut (v : V) (i : Nat) :
     BlockCorrespondence (Reads.atCut r v i) :=
   RunInv.stateBefore (rho := r.2) (v := v) (I := BlockCorrespondence)
@@ -807,30 +798,6 @@ private theorem seenEnvelopes_atCut (v : V) (i : Nat) : SeenEnvelopes (Reads.atC
   | succ i ih =>
     exact (seenEnvelopes_steps _).next_cut (I := fun L _ => SeenEnvelopes L) anyObj_supplies
       ((digestsOk_iff _ _).mpr fun _ _ _ => trivial) ih (fun _ _ => ih) (fun _ => ih) fun _ => ih
-
-theorem restart_le_atCut (hv : (epbsSystem ep V).Valid r) (v : V) {k i : Nat}
-    {u : Time} (hk : k < i) (he : r.2.events[k]? = some (.restart v u)) :
-    (u : WithBot Time) ≤ (Reads.atCut r v i).node.ac.restartTime := by
-  induction i, hk using Nat.le_induction with
-  | base =>
-    change (u : WithBot Time) ≤ (r.2.stateBefore (k + 1) v).st.node.ac.restartTime
-    rw [r.2.stateBefore_succ he, Run.step, Function.update_self]
-    exact le_rfl
-  | succ i hi ih =>
-    refine CallLog.next_cut_cases (r := r) (y := v) (k := i)
-      (I := fun L _ => (u : WithBot Time) ≤ L.node.ac.restartTime) ih (fun t _ => ?_)
-      (fun o t _ => ?_) fun t ht => ?_
-    · rw [CallLog.tickLog_state]
-      exact r.2.tick_invariant (fun L => (u : WithBot Time) ≤ L.node.ac.restartTime) _ v t
-        (fun L d _ h => h.trans_eq (act_restartTime L d).symm)
-        (fun L o ds _ h => h.trans_eq (recordOwn_restartTime L o ds).symm) ih
-    · rw [CallLog.deliverLog_state]
-      exact r.2.deliver_invariant (fun L => (u : WithBot Time) ≤ L.node.ac.restartTime) _ v o t
-        (fun L d _ h => h.trans_eq (act_restartTime L d).symm)
-        (fun L o ds _ h => h.trans_eq (recordOwn_restartTime L o ds).symm) ih
-    · have h := evtTime_mono hv (Nat.le_of_succ_le hi) (List.getElem?_eq_some_iff.mp ht).1
-      rw [evtTime_of_getElem he, evtTime_of_getElem ht] at h
-      exact WithBot.coe_le_coe.mpr h
 
 open CallLog in
 omit [DecidableEq V] in

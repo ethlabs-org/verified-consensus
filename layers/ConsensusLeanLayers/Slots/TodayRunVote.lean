@@ -253,7 +253,7 @@ end Handlers
   | .block B => AC.acOnBlock (par E S hn) y A Φ t B
   | .tick => AC.acOnTick (par E S hn) y A Φ t
 
-theorem call_result (hc : Clean S rho on) {y : Fin (Fintype.card V)} {k : Nat}
+theorem call_result (hc : Faithful S rho on) {y : Fin (Fintype.card V)} {k : Nat}
     {ℓ : ACLabel (goldilocksNode (params (E := E) S hn))}
     (hℓ : (simTraceAt S rho hn).CallAt y k (.ac ℓ)) :
     (((simTraceAt S rho hn).state y (k + 1)).ac, ℓ.emits) =
@@ -280,7 +280,7 @@ variable [Ordered S rho hn] {y : Fin (Fintype.card V)} {k : Nat}
 
 omit [Ordered S rho hn] in
 /-- Some node here knows the same as an honest node. -/
-theorem exists_known (hc : Clean S rho on) {i : Nat} {t : Time} (h0 : 0 ≤ t)
+theorem exists_known (hc : Faithful S rho on) {i : Nat} {t : Time} (h0 : 0 ≤ t)
     (h1 : ∀ k < i, (simTraceAt S rho hn).time k ≤ t) (h2 : y ∈ honestKeysAt S rho t) :
     ∃ K, SameKnown (rho := rho) ((simTraceAt S rho hn).state y i) K := by
   obtain ⟨-, -, -, -, h3, ⟨B, hB, h4⟩, -⟩ :=
@@ -313,7 +313,8 @@ theorem LocksIn.mono {j j' : Nat} {A : AC.ACState (par E S hn).n} (h : LocksIn r
   ⟨fun ho l hl => (h.slot ho l hl).trans_le hj, h.expiry, h.below, h.chain⟩
 
 /-- **It holds along the run.** -/
-theorem kept (hc : Clean S rho on) (y : Fin (Fintype.card V)) (k : Nat) : Kept S rho hn on y k := by
+theorem kept (hc : Faithful S rho on) (y : Fin (Fintype.card V))
+    (k : Nat) : Kept S rho hn on y k := by
   induction k with
   | zero =>
     obtain ⟨f, e⟩ := ac_start (S := S) (rho := rho) (hn := hn) (y := y)
@@ -441,7 +442,7 @@ section Committee
 variable (c Y η : Time) {y : Fin (Fintype.card V)} {k : Nat}
 
 /-- Today's committee has the size that its thresholds use. -/
-theorem committee_size (hc : Clean S rho on) (s : Nat) :
+theorem committee_size (hc : Faithful S rho on) (s : Nat) :
     (par E S hn).committeeSize = ((today S rho c Y η).committee s).card := by
   have h := Obligations.Growing.voteK_ncard S rho hn ⟨hc.valid, hc.signed⟩
     ((today S rho c Y η).time s 2 / (4 * E.ΔAC)).toNat
@@ -465,7 +466,7 @@ theorem committee_size (hc : Clean S rho on) (s : Nat) :
     exact (Finset.card_map _).symm
 
 /-- Every vote in a pool of today's node is of a member of the committee. -/
-theorem pool_committee (hc : Clean S rho on) {t : Time} (h0 : 0 ≤ t)
+theorem pool_committee (hc : Faithful S rho on) {t : Time} (h0 : 0 ≤ t)
     (hy : y ∈ honestKeysAt S rho t) (hle : ∀ i < k, (simTraceAt S rho hn).time i ≤ t) {s : Nat}
     {v : AC.Vote (Fintype.card V)} (hv : v ∈ ((simTraceAt S rho hn).state y k).ac.pool s) :
     rho.key v.val ∈ (today S rho c Y η).committee s := by
@@ -590,7 +591,7 @@ theorem onTick_voted {y : Fin (par E S hn).n} {A : AC.ACState (par E S hn).n}
     linarith
 
 /-- A node has voted in no later slot than the current one. -/
-theorem voted_le (hc : Clean S rho on) (y : Fin (Fintype.card V)) (k : Nat) :
+theorem voted_le (hc : Faithful S rho on) (y : Fin (Fintype.card V)) (k : Nat) :
     ((simTraceAt S rho hn).state y k).ac.votedSlot ≤
       (par E S hn).slot ((simTraceAt S rho hn).time k) := by
   induction k with
@@ -621,7 +622,8 @@ theorem voted_le (hc : Clean S rho on) (y : Fin (Fintype.card V)) (k : Nat) :
 
 /-- **A message at the time of a tick comes after it.** So if the node takes part it has voted, one
 delay after the slot began, and no message makes it vote then. -/
-theorem voted_after_tick (hc : Clean S rho on) {ℓ : ACLabel (goldilocksNode (params (E := E) S hn))}
+theorem voted_after_tick (hc : Faithful S rho on)
+    {ℓ : ACLabel (goldilocksNode (params (E := E) S hn))}
     (hℓ : (simTraceAt S rho hn).CallAt y k (.ac ℓ)) (h1 : ℓ.call ≠ .restart) (h2 : ℓ.call ≠ .tick)
     {q : Nat} (ht : (simTraceAt S rho hn).time k = time E (4 * q + 1))
     (hj : AC.joined (par E S hn) ((simTraceAt S rho hn).state y k).ac
@@ -747,7 +749,7 @@ private theorem merged_committee {A : AC.ACState (par E S hn).n} {Φ : TFrame E 
   · exact hcnt hv
 
 /-- **Both move the locks to the same blocks, and one may go early exactly if the other may.** -/
-theorem Looks.settle (hc : Clean S rho on) (h : Looks s t n m)
+theorem Looks.settle (hc : Faithful S rho on) (h : Looks s t n m)
     (hj : AC.joined (par E S hn) n.ac t) :
     let L := AC.voteUnlock (par E S hn) n.ac n.fg.toFrame t
     SameLocks c Y η { n with ac := { n.ac with locks := L } } (4 * s + 5) (m.settle s) ∧
@@ -830,7 +832,7 @@ its call leaves and what it casts. -/
             (par E S hn) A t e.msg) n.fg.toFrame t, [e]))
 
 /-- Both vote, or both wait. -/
-private theorem Looks.done (hc : Clean S rho on) (h : Looks s t n m) {y : Fin (par E S hn).n}
+private theorem Looks.done (hc : Faithful S rho on) (h : Looks s t n m) {y : Fin (par E S hn).n}
     {C : Prop} (hC : AC.VoteReady (par E S hn)
       (AC.voteUnlock (par E S hn) n.ac n.fg.toFrame t) n.ac n.fg.toFrame t ↔ C)
     (h1 : C → m' = m.settle s) (h2 : ¬ C → m' = m) :
@@ -893,7 +895,7 @@ private theorem Looks.done (hc : Clean S rho on) (h : Looks s t n m) {y : Fin (p
           exact g3 t'
 
 /-- **Before the tick** one delay into the slot, a call makes both vote, or neither. -/
-theorem Looks.early (hc : Clean S rho on) (h : Looks s t n m) (y : Fin (par E S hn).n)
+theorem Looks.early (hc : Faithful S rho on) (h : Looks s t n m) (y : Fin (par E S hn).n)
     (hw : Within E (4 * s + 5) t) :
     Looked s t y n (AC.tryVote (par E S hn) y n.ac n.fg.toFrame t) m (voteEarly m (4 * s + 5)) := by
   classical
@@ -932,7 +934,7 @@ theorem Looks.early (hc : Clean S rho on) (h : Looks s t n m) (y : Fin (par E S 
     exact ite_eq_right hC
 
 /-- **At the tick** one delay into the slot, both vote if they have not yet. -/
-theorem Looks.deadline (hc : Clean S rho on) (h : Looks s t n m) (y : Fin (par E S hn).n)
+theorem Looks.deadline (hc : Faithful S rho on) (h : Looks s t n m) (y : Fin (par E S hn).n)
     (ht : t = time E (4 * s + 5)) :
     Looked s t y n (AC.tryVote (par E S hn) y n.ac n.fg.toFrame t) m (m.act (4 * s + 5)) := by
   classical

@@ -6,7 +6,6 @@ public import ConsensusLeanTest.Shape.Controls
 public import ConsensusLeanTest.Gaps
 public import ConsensusLeanTest.Goldilocks.Refinement.Obligations
 public import ConsensusLeanTest.Goldilocks.Refinement.Simulation
-public import ConsensusLeanTest.Goldilocks.Regimes.ProposerHold
 public import ConsensusLeanTest.Problem.Continuation
 public import ConsensusLeanTest.Problem.CorrectProtocol
 public import ConsensusLeanTest.Shape.Leaks
@@ -21,6 +20,15 @@ public import ConsensusLeanTest.Fixtures.Support
 public import ConsensusLeanTest.Shape.Vacuity
 public import ConsensusLean
 public import Solution
+public import ConsensusLeanLayers.Slots.Certified
+public import ConsensusLeanLayers.Slots.CertifiedOccurs
+public import ConsensusLeanLayers.Slots.EarlyInclusion
+public import ConsensusLeanLayers.Slots.EpbsAgreeProof
+public import ConsensusLeanLayers.Slots.EpbsContinues
+public import ConsensusLeanLayers.Slots.EpbsIncluded
+public import ConsensusLeanLayers.Slots.EpbsIncludes
+public import ConsensusLeanLayers.Slots.SleepyInclusion
+public import ConsensusLeanLayers.Slots.TodayRunContinues
 
 /-! # Name index
 
@@ -50,7 +58,6 @@ example := ``Consensus.Goldilocks.GoldilocksRegimesOccur
 example := ``Consensus.OutagesOccur
 example := ``Consensus.Goldilocks.regimesOccur
 example := ``Consensus.Goldilocks.GoldilocksDynamicCorrect
-example := ``Consensus.Goldilocks.DynastyRule.GoldilocksDynastyCorrect
 example := ``Consensus.Goldilocks.Obligations.Test.Contract.sleepyCorrect_without_failure
 example := ``Consensus.Goldilocks.Obligations.Test.Contract.goldilocks_committeeOne
 example := ``Consensus.Goldilocks.Obligations.Test.Contract.committeeOne_realizable
@@ -62,7 +69,6 @@ example := ``Consensus.Review.regimesRealizable
 example := ``Consensus.Review.logFaithful
 example := ``Consensus.Review.heldIffServed
 example := ``Consensus.Shape.ShapeObligations.correct
-example := ``Consensus.Shape.ShapeObligations.activeService
 example := ``Consensus.Shape.refinement
 example := ``Consensus.Shape.regimes_realizable
 example := ``Consensus.Model.sysOf_adequate
@@ -90,7 +96,6 @@ example := ``Consensus.EnvPoint.readyAbove_iff_union
 example := ``Consensus.EnvPoint.readyAt_subset_awakeAt
 example := ``Consensus.CorrectProtocol.final_agree
 example := ``Consensus.CorrectProtocol.final_safe_healthy
-example := ``Consensus.CorrectProtocol.served
 example := ``Consensus.Params.standard_admissible
 example := ``Consensus.System.Healthy.of_le
 example := ``Consensus.System.Outage.of_le
@@ -157,7 +162,6 @@ example := ``Consensus.Blocks.PatternRecurrence.exists_honest
 example := ``Consensus.Blocks.PatternRecurrence.exists_inside
 example := ``Consensus.Blocks.PatternRecurrence.mono
 example := ``Consensus.Blocks.PatternRecurrence.reads_upTo
-example := ``Consensus.Blocks.PatternRecurrence.single_of_zero
 example := ``Consensus.Blocks.ledgerOf_prefix
 example := ``Consensus.Blocks.patternRecurrence_of_all
 example := ``Consensus.Blocks.patternRecurrence_of_periodic
@@ -189,8 +193,6 @@ example := ``Consensus.Shape.coverage
 example := ``Consensus.Shape.etaReadyAbove_of_card
 example := ``Consensus.Shape.gst_le_heal
 example := ``Consensus.Shape.healthy_witness
-example := ``Consensus.Shape.healthy_witness_sel
-example := ``Consensus.Shape.real_run_sel
 example := ``Consensus.Shape.honestProposal_payload
 example := ``Consensus.Shape.ledgerTrace
 example := ``Consensus.Shape.one_lt_beta_mul_card
@@ -238,18 +240,11 @@ Claim names are preserved in `Lemmas/Common/Claims` and `Lemmas/AC/FrameClaims`,
 trusted surface; the frame-sequence vocabulary also lives in the latter. -/
 
 example := ``Consensus.Goldilocks.Anc
-example := ``Consensus.Goldilocks.AncAntisymm
-example := ``Consensus.Goldilocks.AncTotal
 example := ``Consensus.Goldilocks.Block
 example := ``Consensus.Goldilocks.Block.RootOk
 example := ``Consensus.Goldilocks.Coherent
-example := ``Consensus.Goldilocks.CommonStatements
-example := ``Consensus.Goldilocks.common_statements
 example := ``Consensus.Goldilocks.Compatible
-example := ``Consensus.Goldilocks.DeepestCommonAncestor
 example := ``Consensus.Goldilocks.Digest
-example := ``Consensus.Goldilocks.DigestDeterminesBlock
-example := ``Consensus.Goldilocks.FrameEntersOnce
 example := ``Consensus.Goldilocks.Frame
 example := ``Consensus.Goldilocks.Frame.IsViableAncestor
 example := ``Consensus.Goldilocks.Frame.Rooted
@@ -258,22 +253,13 @@ example := ``Consensus.Goldilocks.Frame.viableTree
 example := ``Consensus.Goldilocks.FrameOK
 example := ``Consensus.Goldilocks.FrameSeq
 example := ``Consensus.Goldilocks.FrameSeqIn
-example := ``Consensus.Goldilocks.FrameStatements
-example := ``Consensus.Goldilocks.frame_statements
 example := ``Consensus.Goldilocks.FrameStep
-example := ``Consensus.Goldilocks.FrameNeverReturns
 example := ``Consensus.Goldilocks.Params
 example := ``Consensus.Goldilocks.Params.IsPublic
 example := ``Consensus.Goldilocks.Params.q
 example := ``Consensus.Goldilocks.Params.slotOf
-example := ``Consensus.Goldilocks.FrameParentClosed
 example := ``Consensus.Goldilocks.ParentIn
-example := ``Consensus.Goldilocks.FrameRetention
 example := ``Consensus.Goldilocks.SlotOfSpec
-example := ``Consensus.Goldilocks.FrameStepAddsBlock
-example := ``Consensus.Goldilocks.ViableAncestorExists
-example := ``Consensus.Goldilocks.ViableAncestorSelf
-example := ``Consensus.Goldilocks.ViableTreeAncestorClosed
 
 /-! ## Goldilocks FGStore (a milestone PR appends here only) -/
 
@@ -365,7 +351,6 @@ example := ``Consensus.Goldilocks.AC.ACBaseAt
 example := ``Consensus.Goldilocks.AC.AdmissionSlots
 example := ``Consensus.Goldilocks.AC.BlockAddsOnlyOwnVote
 example := ``Consensus.Goldilocks.AC.CandidatesChain
-example := ``Consensus.Goldilocks.AC.Carry
 example := ``Consensus.Goldilocks.AC.CarryAt
 example := ``Consensus.Goldilocks.AC.ETime
 example := ``Consensus.Goldilocks.AC.FaultBound
@@ -451,28 +436,15 @@ example := ``Consensus.Goldilocks.AC.ACState.mayVote
 /-! ## Goldilocks ACSteps (a milestone PR appends here only) -/
 
 example := ``Consensus.Goldilocks.AC.ACRun
-example := ``Consensus.Goldilocks.AC.Growing.ACSteps
-example := ``Consensus.Goldilocks.AC.Growing.ACStepsAt
 example := ``Consensus.Goldilocks.AC.CastAt
-example := ``Consensus.Goldilocks.AC.EarlierVotesExtend
-example := ``Consensus.Goldilocks.AC.FastLockAt
 example := ``Consensus.Goldilocks.AC.FastTest
-example := ``Consensus.Goldilocks.AC.FastUpdateAt
-example := ``Consensus.Goldilocks.AC.Growing.FirstTransfer
 example := ``Consensus.Goldilocks.AC.HonestObjects
-example := ``Consensus.Goldilocks.AC.Growing.NextTransfer
 example := ``Consensus.Goldilocks.AC.OptimisticLockAt
-example := ``Consensus.Goldilocks.AC.Growing.OptimisticNextUpdate
 example := ``Consensus.Goldilocks.AC.OptimisticPoint
-example := ``Consensus.Goldilocks.AC.Growing.OptimisticTransfer
 example := ``Consensus.Goldilocks.AC.ProposalAt
-example := ``Consensus.Goldilocks.AC.Growing.ProposerVotersAgree
 example := ``Consensus.Goldilocks.AC.ResultAt
-example := ``Consensus.Goldilocks.AC.Growing.ResultTransfer
-example := ``Consensus.Goldilocks.AC.Growing.SourceAge
 example := ``Consensus.Goldilocks.AC.ToFGAt
 example := ``Consensus.Goldilocks.AC.UpdateAt
-example := ``Consensus.Goldilocks.AC.ViableAtVote
 example := ``Consensus.Goldilocks.AC.VoteExtends
 example := ``Consensus.Goldilocks.AC.blockReceipt
 example := ``Consensus.Goldilocks.AC.confirmationPath
@@ -480,12 +452,8 @@ example := ``Consensus.Goldilocks.AC.fastCounted
 example := ``Consensus.Goldilocks.AC.fastSelect
 example := ``Consensus.Goldilocks.AC.optimisticSelect
 example := ``Consensus.Goldilocks.AC.CommitteeDict
-example := ``Consensus.Goldilocks.AC.CommitteeDict.full
-example := ``Consensus.Goldilocks.AC.CommitteeP
-example := ``Consensus.Goldilocks.AC.CommitteeT
 example := ``Consensus.Goldilocks.AC.FaultBoundK
 example := ``Consensus.Goldilocks.AC.CommitteePAt
-example := ``Consensus.Goldilocks.AC.CommitteeTAt
 
 /-! ## Goldilocks Compose/AnyAC (a milestone PR appends here only) -/
 
@@ -591,7 +559,6 @@ example := ``Consensus.Goldilocks.RunTrace.AttDeliveredBy
 example := ``Consensus.Goldilocks.RunTrace.SyncOn
 example := ``Consensus.Goldilocks.RunTrace.SyncRun
 example := ``Consensus.Goldilocks.RunTrace.GSTRun
-example := ``Consensus.Goldilocks.RunTrace.SleepyRun
 example := ``Consensus.Goldilocks.RunTrace.HealthyRun
 example := ``Consensus.Goldilocks.goldilocksNode
 example := ``Consensus.Goldilocks.GoldilocksTrace
@@ -610,44 +577,21 @@ example := ``Consensus.Goldilocks.Compose.GoldilocksACProjection
 example := ``Consensus.Goldilocks.Compose.GroupStatesReachable
 example := ``Consensus.Goldilocks.Compose.SyncProjection
 example := ``Consensus.Goldilocks.Compose.JoinedProjection
-example := ``Consensus.Goldilocks.Compose.honestVotes
-example := ``Consensus.Goldilocks.Compose.excludedEntries
-example := ``Consensus.Goldilocks.Compose.Clean
-example := ``Consensus.Goldilocks.Compose.StoredFastLockAt
 
 /-! ## Goldilocks Service (a milestone PR appends here only) -/
 
-example := ``Consensus.Goldilocks.Compose.RecordAt
-
 /-! ## Goldilocks Healing (a milestone PR appends here only) -/
 
-example := ``Consensus.Goldilocks.Healing.FirstCutAfter
-example := ``Consensus.Goldilocks.Healing.cutZ
-example := ``Consensus.Goldilocks.Healing.HZ
 example := ``Consensus.Goldilocks.Healing.CatchRun
 example := ``Consensus.Goldilocks.Healing.NoRestartAfter
-example := ``Consensus.Goldilocks.Healing.ReadyProposal
-example := ``Consensus.Goldilocks.Healing.PropPlus
-example := ``Consensus.Goldilocks.Healing.HSShared
 example := ``Consensus.Goldilocks.Healing.D_HS
 example := ``Consensus.Goldilocks.Healing.C_HS
-example := ``Consensus.Goldilocks.Healing.A_HS
-example := ``Consensus.Goldilocks.Healing.SettledAt
-example := ``Consensus.Goldilocks.Healing.HighOrigin
 example := ``Consensus.Goldilocks.AC.gbar
 example := ``Consensus.Goldilocks.AC.Θ
-example := ``Consensus.Goldilocks.AC.HealthyAC
-example := ``Consensus.Goldilocks.AC.CatchAC
 example := ``Consensus.Goldilocks.AC.HonestProposal
 example := ``Consensus.Goldilocks.AC.Driven
-example := ``Consensus.Goldilocks.AC.SlowLockAt
-example := ``Consensus.Goldilocks.AC.Protected
-example := ``Consensus.Goldilocks.AC.Inv
-example := ``Consensus.Goldilocks.AC.Geo
-example := ``Consensus.Goldilocks.Healing.Unanimous
 example := ``Consensus.Goldilocks.Healing.HonestProposalRun
 example := ``Consensus.Goldilocks.Healing.T_heal
-example := ``Consensus.Goldilocks.Healing.EntryOf
 example := ``Consensus.Goldilocks.Healing.Growing.CacheAcceptance
 example := ``Consensus.Goldilocks.Healing.Growing.cache_acceptance
 
@@ -667,18 +611,7 @@ example := ``Consensus.Goldilocks.Regimes.ReadPoint
 example := ``Consensus.Goldilocks.Regimes.Boundary
 example := ``Consensus.Goldilocks.Regimes.catchUp
 example := ``Consensus.Goldilocks.Regimes.ReadyAt
-example := ``Consensus.Goldilocks.Regimes.readAfter
-example := ``Consensus.Goldilocks.Regimes.ReadyProposalAt
-example := ``Consensus.Goldilocks.Regimes.ProposerRecurrence
-example := ``Consensus.Goldilocks.Regimes.Growing.CommitteeSleepy
-example := ``Consensus.Goldilocks.Regimes.Growing.IncludeSleepy
-example := ``Consensus.Goldilocks.Regimes.Growing.GrowSleepy
-example := ``Consensus.Goldilocks.Regimes.Growing.OptimisticInclusion
-example := ``Consensus.Goldilocks.Obligations.Growing.SleepyGrowFinite
 example := ``Consensus.Goldilocks.RunTrace.SyncBefore
-example := ``Consensus.Goldilocks.Test.ProposerHold.sleepyLive_hold_zero_false
-example := ``Consensus.Goldilocks.Test.ProposerHold.claims_hold_zero_false
-example := ``Consensus.Goldilocks.Test.ProposerHold.obligations_hold_zero_false
 
 /-! ## Goldilocks AsChainShape, Simulation and Obligations (a milestone PR appends here only) -/
 
@@ -735,18 +668,14 @@ example := ``Consensus.Goldilocks.AsChainShape.PubState
 example := ``Consensus.Goldilocks.AsChainShape.goldilocks
 example := ``Consensus.Goldilocks.ContractAssumptions
 example := ``Consensus.Goldilocks.ContractCoefficients
-example := ``Consensus.Goldilocks.MeetsObligations
 example := ``Consensus.Goldilocks.goldilocksContract
 example := ``Consensus.Goldilocks.GoldilocksCorrect
 example := ``Consensus.Goldilocks.goldilocksCorrect
 example := ``Consensus.Goldilocks.contract_coefficients
-example := ``Consensus.Goldilocks.Growing.meets_obligations
-example := ``Consensus.Goldilocks.Growing.goldilocks_correct
 example := ``Consensus.Goldilocks.Simulation.guardIdle
 example := ``Consensus.Model.Run.GuardIdle
 example := ``Consensus.Shape.GuardIdleAlways
 example := ``Consensus.Goldilocks.Obligations.Test.Contract.meetsObligations_realizable_small
-example := ``Consensus.Goldilocks.Obligations.schema_matches_ebbAndFlow
 example := ``Consensus.Goldilocks.Obligations.Test.Contract.not_obligationsAs_bft
 example := ``Consensus.Goldilocks.Obligations.Test.Contract.not_obligationsAs_available
 example := ``Consensus.Goldilocks.finalWindow
@@ -760,13 +689,11 @@ example := ``Consensus.Goldilocks.Simulation.DeliverSeq
 example := ``Consensus.Goldilocks.Simulation.simTrace
 example := ``Consensus.Goldilocks.Simulation.cutMap
 example := ``Consensus.Goldilocks.Simulation.ReadIsOut
-example := ``Consensus.Goldilocks.Simulation.GenesisFresh
 example := ``Consensus.Goldilocks.Simulation.ConflictsIff
 example := ``Consensus.Goldilocks.Simulation.SimulatesAt
 example := ``Consensus.Goldilocks.Simulation.simTraceAt_simulates
 example := ``Consensus.Goldilocks.Simulation.noCollRun_simTraceAt
 example := ``Consensus.Goldilocks.Simulation.held_att_in_view_at
-example := ``Consensus.Goldilocks.Simulation.final_accountable_at
 example := ``Consensus.Goldilocks.Simulation.Test.skeleton_proposerSel
 example := ``Consensus.Goldilocks.Simulation.Test.selValid_proposer
 example := ``Consensus.Goldilocks.Simulation.Test.selValid_exists
@@ -781,7 +708,6 @@ example := ``Consensus.Goldilocks.AsChainShape.VoteBinding.installVote
 example := ``Consensus.Goldilocks.AC.CommitteeDict.BindsSel
 
 /-! ## ePBS Goldilocks statements (docs/epbs-goldilocks-mapping.md) -/
-example := ``Consensus.EpbsGoldilocks.EpbsGoldilocksSafe
 example := ``Consensus.EpbsGoldilocks.EpbsCorrect
 example := ``Consensus.EpbsGoldilocks.epbsCorrect
 example := ``Consensus.EpbsGoldilocks.EpbsRegimesOccur
@@ -791,8 +717,6 @@ example := ``Consensus.EpbsGoldilocks.EpbsRequestsRun
 example := ``Consensus.EpbsGoldilocks.GoodSlotsOn
 example := ``Consensus.EpbsGoldilocks.GoodSlotsOccur
 example := ``Consensus.EpbsGoldilocks.EpbsBlockFacts
-example := ``Consensus.EpbsGoldilocks.HonestProposalIncludedConfirmed
-example := ``Consensus.EpbsGoldilocks.OracleBoundedPtcImmunity
 example := ``Consensus.EpbsGoldilocks.PaymentNonInterference
 example := ``Consensus.EpbsGoldilocks.ConfirmedFullAncestorsAvailable
 example := ``Consensus.EpbsGoldilocks.NextProposalFullAvailable
@@ -802,31 +726,10 @@ example := ``Consensus.EpbsGoldilocks.WaitingNoReleaseNoCharge
 example := ``Consensus.EpbsGoldilocks.HonestProposerPaid
 
 /-! ## ePBS Goldilocks milestone statements (untrusted milestone layer) -/
-example := ``Consensus.EpbsGoldilocks.ProposerVotersAgree
-example := ``Consensus.EpbsGoldilocks.Batch.HealthyBeacon
-example := ``Consensus.EpbsGoldilocks.Batch.SleepyBeacon
-example := ``Consensus.EpbsGoldilocks.Batch.OptimisticBeacon
-example := ``Consensus.EpbsGoldilocks.Batch.OptimisticFull
-example := ``Consensus.EpbsGoldilocks.Batch.RegularFull
-example := ``Consensus.EpbsGoldilocks.honestProposalIncludedConfirmed
-example := ``Consensus.EpbsGoldilocks.oracleBoundedPtcImmunity
 example := ``Consensus.EpbsGoldilocks.payment_non_interference
-example := ``Consensus.EpbsGoldilocks.Correct.healthyBeacon
-example := ``Consensus.EpbsGoldilocks.Batch.sleepyBeacon
-example := ``Consensus.EpbsGoldilocks.Correct.optimisticBeacon
-example := ``Consensus.EpbsGoldilocks.Batch.optimisticFull
-example := ``Consensus.EpbsGoldilocks.Batch.regularFull
-example := ``Consensus.EpbsGoldilocks.Correct.Laws
-example := ``Consensus.EpbsGoldilocks.Correct.safe_of_valid
-example := ``Consensus.EpbsGoldilocks.regimeService_of_valid
-example := ``Consensus.EpbsGoldilocks.Correct.Serves
-example := ``Consensus.EpbsGoldilocks.Correct.ContractAdmissible
-example := ``Consensus.EpbsGoldilocks.Correct.Nested
 example := ``Consensus.EpbsGoldilocks.Correct.FinalMonotone
 example := ``Consensus.EpbsGoldilocks.Correct.NonFraming
 example := ``Consensus.EpbsGoldilocks.Correct.FinalAccountable
-example := ``Consensus.EpbsGoldilocks.Correct.Adequate
-example := ``Consensus.EpbsGoldilocks.Correct.Realizable
 
 /-! ## Continuation (untrusted side property) -/
 
@@ -836,11 +739,9 @@ example := ``Consensus.Handover
 example := ``Consensus.HandoverOccurs
 example := ``Consensus.Goldilocks.GoldilocksContinues
 example := ``Consensus.Goldilocks.GoldilocksHandoverOccurs
-example := ``Consensus.Goldilocks.goldilocks_continues
 example := ``Consensus.Goldilocks.goldilocks_handover_occurs
 example := ``Consensus.EpbsGoldilocks.EpbsContinues
 example := ``Consensus.EpbsGoldilocks.EpbsHandoverOccurs
-example := ``Consensus.EpbsGoldilocks.epbs_continues
 example := ``Consensus.EpbsGoldilocks.epbs_handover_occurs
 
 /-! ## Tests: Continuation -/
@@ -1020,3 +921,21 @@ example := ``Consensus.Shape.Tests.Vacuity.reject_betaK
 example := ``Consensus.Shape.Tests.Vacuity.reject_beta
 example := ``Consensus.Shape.Tests.Vacuity.reject_theta
 example := ``Consensus.Shape.Tests.Vacuity.standard_admissible
+
+-- The layered model
+example := ``Consensus.Layers.Slots.TodayRun.early_inclusion
+example := ``Consensus.Layers.Slots.TodayRun.goldilocksContinues
+example := ``Consensus.Layers.Slots.EpbsRun.epbsContinues
+example := ``Consensus.Layers.Slots.EpbsRun.HealedBy
+example := ``Consensus.Layers.Slots.EpbsRun.ProposalIncluded
+example := ``Consensus.Layers.Slots.EpbsRun.NotUpToCommittee
+example := ``Consensus.Layers.Slots.EpbsRun.proposalIncluded
+example := ``Consensus.Layers.Slots.EpbsRun.notUpToCommittee
+example := ``Consensus.Layers.Slots.goldilocksHealthyCorrect
+example := ``Consensus.Layers.Slots.goldilocksFinalTimely
+example := ``Consensus.Layers.Slots.goldilocksHealthyOccur
+example := ``Consensus.Layers.Slots.TodayRun.sleepy_inclusion
+example := ``Consensus.Layers.Slots.TodayRun.service_inclusion
+example := ``Consensus.Layers.Slots.TodayRun.healed_inclusion_stock
+example := ``Consensus.Layers.Slots.EpbsRun.UsersAgree
+example := ``Consensus.Layers.Slots.EpbsRun.usersAgree

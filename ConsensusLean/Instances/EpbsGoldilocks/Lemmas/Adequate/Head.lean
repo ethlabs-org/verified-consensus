@@ -56,25 +56,6 @@ theorem tryHead_full_envelope (sp : Goldilocks.AC.ACParams) (A : State sp.n) (Φ
   obtain ⟨P, hh, hb, _⟩ := tryHead_full_ready sp A Φ t k e he ha hB ht
   exact ⟨P, hh, hb⟩
 
-/-- A locally emitted FULL vote identifies a header in its sender's frame and a
-binding envelope the sender has already received. -/
-theorem tryHead_full_source (sp : Goldilocks.AC.ACParams) (A : State sp.n) (Φ : Frame sp.n)
-    (t : Time) (k : Fin sp.n) (e : AC.Em sp) (he : e ∈ (AC.tryHead sp A Φ t k).2)
-    {a : HeadVote sp.n} (ha : e.msg = .head a) (hf : a.target.status = .full) :
-    ∃ B ∈ Φ.tree, a.target = ⟨B.root,.full⟩ ∧ ∃ P, A.holds P ∧ P.Binds B id := by
-  obtain ⟨B, hB, hr⟩ : ∃ B ∈ Φ.tree, B.root = a.target.root := by
-    rcases (tryHead_full_target sp A Φ t k e he ha hf).1 with h | h
-    · rw [h] at hf ⊢
-      obtain ⟨B, hB, hr, -⟩ := AC.walk_full sp A Φ t false false hf
-      exact ⟨B, hB, hr⟩
-    · rcases h.cases_tail with he | ⟨_, -, B, hB, -, he | ⟨hp, -⟩⟩
-      · rw [he] at hf
-        cases hf
-      · exact ⟨B, hB, he.2.1.symm⟩
-      · cases hp.symm.trans hf
-  have ht : a.target = ⟨B.root, .full⟩ := (Node.mk.injEq ..).mpr ⟨hr.symm, hf⟩
-  exact ⟨B, hB, ht, tryHead_full_envelope sp A Φ t k e he ha hB ht⟩
-
 end Consensus.EpbsGoldilocks
 
 end

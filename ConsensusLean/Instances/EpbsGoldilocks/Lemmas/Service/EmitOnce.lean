@@ -218,10 +218,6 @@ theorem EmitOnce.step {A : State sp.n} (Ψ : Frame sp.n) (t : Time) (self : Fin 
     · exact hE.quiet rfl ⟨[], rfl, by simp⟩
   | restart => exact absurd rfl hc
 
-/-- **A restart keeps `EmitOnce`**: it keeps the guard and the tallies. -/
-theorem EmitOnce.restart {c : Nat} {A : State sp.n} (Ψ : Frame sp.n) (t : Time) (self : Fin sp.n)
-    (h : EmitOnce c A) : EmitOnce c ((epbsAC sp).step self A Ψ t .restart).1 := h
-
 /-! ### Through node events and cuts -/
 
 /-- A block call keeps the AC state, or makes the AC block call on the grown store. -/

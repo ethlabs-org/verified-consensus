@@ -109,28 +109,6 @@ theorem NotReadyOn.readyAt_nonempty [DecidableEq V] {m : Nat} (hm : m < Fintype.
   have h2 : Fintype.card V ≤ (p.readyAt c t).card + m := h t ht hst hh
   exact Finset.card_pos.mp (by omega)
 
-/-- Head extraction: a pattern with offset `0` gives one honest ready proposer
-per window, losing the pattern's span at the end of the window `[start, stop]`
-(the single pattern reads only the window itself). -/
-theorem PatternRecurrence.single_of_zero (h0 : 0 ∈ ρ.pattern.offsets)
-    (h : PatternRecurrence p key sel G ρ c start stop) :
-    PatternRecurrence p key sel G ⟨Pattern.single, ρ.gap, ρ.hold⟩ c start
-      (min stop p.horizon - (ρ.pattern.span : Time) * G.slotLen) := by
-  intro t ht hst _
-  have hlen : ((⟨Pattern.single, ρ.gap, ρ.hold⟩ : Recurrence).len : Time) =
-      ((ρ.gap : Nat) : Time) := by
-    simp [Recurrence.len, Pattern.span_single]
-  have hlen' : (ρ.len : Time) = ((ρ.gap : Nat) : Time) + (ρ.pattern.span : Time) := by
-    simp [Recurrence.len]
-  rw [hlen] at hst
-  have hm1 := min_le_left stop p.horizon
-  have hm2 := min_le_right stop p.horizon
-  obtain ⟨s, hs1, hs2, hall⟩ := h t ht (by rw [hlen']; linarith) (by rw [hlen']; linarith)
-  refine ⟨s, hs1, hs2, fun j hj => ?_⟩
-  have hj0 : j = 0 := List.mem_singleton.mp hj
-  subst hj0
-  exact hall 0 h0
-
 /-- If every slot has an honest ready pattern, recurrence holds on every
 window (no domain hypothesis: windows start at `t ≥ 0`, gaps are positive). -/
 theorem patternRecurrence_of_all

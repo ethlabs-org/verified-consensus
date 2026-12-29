@@ -23,22 +23,6 @@ theorem updateLatestConfirmed_state (A : ACState sp.n) (Φ : Frm sp.n FGP) (C : 
   unfold updateLatestConfirmed
   split_ifs <;> rfl
 
-theorem updateLatestConfirmed_mem (A : ACState sp.n) (Φ : Frm sp.n FGP) (C : Blk sp.n FGP) :
-    (updateLatestConfirmed sp A Φ C).latestConfirmed = A.latestConfirmed ∨
-      (updateLatestConfirmed sp A Φ C).latestConfirmed = C.root := by
-  unfold updateLatestConfirmed
-  split_ifs
-  · exact Or.inl rfl
-  · exact Or.inr rfl
-
-theorem updateLatestConfirmed_recAbove {A : ACState sp.n} {Φ : Frm sp.n FGP}
-    {C : Blk sp.n FGP} (hC : C ∈ Φ.tree) :
-    AncR Φ C (updateLatestConfirmed sp A Φ C).latestConfirmed := by
-  unfold updateLatestConfirmed
-  split_ifs with h
-  · exact h
-  · exact ⟨C, hC, rfl, .refl⟩
-
 /-- Optimistic confirmation can write only the locks and the record. -/
 theorem optimisticConfirmation_state (A : ACState sp.n) (Φ : Frm sp.n FGP) (t : Time) :
     let B := optimisticConfirmation sp A Φ t
@@ -59,18 +43,6 @@ theorem optimisticConfirmation_locks_of_some {A : ACState sp.n} {Φ : Frm sp.n F
       {(B.root, true, fastExpiry sp A.locks Φ t (sp.slot t))} := by
   simp only [optimisticConfirmation, h]
   rw [updateLatestConfirmed_state]
-
-theorem optimisticConfirmation_latestConfirmed_of_none {A : ACState sp.n} {Φ : Frm sp.n FGP}
-    {t : Time} (h : optimisticSelect sp A Φ t = none) :
-    (optimisticConfirmation sp A Φ t).latestConfirmed = A.latestConfirmed := by
-  simp only [optimisticConfirmation, h]
-
-theorem optimisticConfirmation_latestConfirmed_of_some {A : ACState sp.n} {Φ : Frm sp.n FGP}
-    {t : Time} {B : Blk sp.n FGP} (h : optimisticSelect sp A Φ t = some B) :
-    (optimisticConfirmation sp A Φ t).latestConfirmed =
-      (updateLatestConfirmed sp A Φ B).latestConfirmed := by
-  simp only [optimisticConfirmation, h, updateLatestConfirmed]
-  split_ifs <;> rfl
 
 /-- A confirmation update can write the saved result, the record and the locks. -/
 theorem updateConfirmation_state (A : ACState sp.n) (Φ : Frm sp.n FGP) (t : Time) (s : Nat) :

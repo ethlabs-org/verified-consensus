@@ -45,12 +45,6 @@ theorem le_fastExpiry (L : Set Lock) (Φ : Frm sp.n FGP) (t : Time) (s : Nat)
   have := sp.two_le_c
   exact le_trans (le_min le_rfl (by omega)) (fastExpiry_floor sp L Φ t s hcap)
 
-/-- A fresh enough fast-lock write remains live, even without a legal-write-slot premise. -/
-theorem slot_le_fastExpiry (L : Set Lock) (Φ : Frm sp.n FGP) (t : Time) (s : Nat)
-    (hcap : ∀ l ∈ L, l.expiry ≤ l.slot + sp.k) (h2 : sp.slot t ≤ s + 2) :
-    sp.slot t ≤ fastExpiry sp L Φ t s :=
-  le_trans (le_min h2 (Nat.le_add_right ..)) (fastExpiry_floor sp L Φ t s hcap)
-
 /-- A new fast lock of slot `s` lives at most through `s + k`. -/
 theorem fastExpiry_le (L : Set Lock) (Φ : Frm sp.n FGP) (t : Time) (s : Nat) :
     fastExpiry sp L Φ t s ≤ s + sp.k := by

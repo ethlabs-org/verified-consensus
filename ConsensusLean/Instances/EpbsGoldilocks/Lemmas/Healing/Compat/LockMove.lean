@@ -61,15 +61,8 @@ theorem atCut_succ_restart {r : (epbsSystem ep V).Run} {v : V} {j : Nat} {t : Ti
 def Grows {p : Model.Public} (A L : Local ep p) : Prop :=
   A.node.ac.heads ⊆ L.node.ac.heads ∧ A.node.fg.tree ⊆ L.node.fg.tree
 
-theorem grows_iff {p : Model.Public} {A L : Local ep p} :
-    Grows A L ↔ A.node.ac.heads ⊆ L.node.ac.heads ∧ A.node.fg.tree ⊆ L.node.fg.tree := Iff.rfl
-
 theorem grows_refl {p : Model.Public} (A : Local ep p) : Grows A A :=
   ⟨fun _ h => h, fun _ h => h⟩
-
-theorem Grows.trans {p : Model.Public} {A B C : Local ep p} (h₁ : Grows A B) (h₂ : Grows B C) :
-    Grows A C :=
-  ⟨List.Subset.trans h₁.1 h₂.1, h₁.2.trans h₂.2⟩
 
 /-- How a fast lock new in the event was written, at the event's time `T`: optimistic (before
 `ts + 2Δ` of its slot), or regular (at `ts + 2Δ` of the next slot) with a confirmed block `W` at
@@ -90,19 +83,6 @@ def WriteKind (r : (epbsSystem ep V).Run) (P0 : Local ep (Model.pubOf r.1)) (T :
         c.signer = k ∧ c.slot = l.slot ∧
         ∃ T' ∈ L.node.fg.tree, T'.root = c.target.root ∧ L.node.fg.Anc W T')
 
-theorem writeKind_iff {r : (epbsSystem ep V).Run} {P0 : Local ep (Model.pubOf r.1)} {T : Time}
-    {L : Local ep (Model.pubOf r.1)} {l : Lock} : WriteKind r P0 T L l ↔
-    (T < 4 * r.1.ΔAC * l.slot + 2 * r.1.ΔAC ∨
-    (T = 4 * r.1.ΔAC * (l.slot + 1) + 2 * r.1.ΔAC ∧ ∃ W ∈ L.node.fg.tree,
-      (∃ X ∈ L.node.fg.tree, X.root = l.target.root ∧ L.node.fg.Anc X W) ∧
-      ∃ P M : Finset (Fin (Fintype.card V)), M ⊆ P ∧ P.card < 2 * M.card ∧
-        (∀ e ∈ P0.node.ac.heads, e.1.slot = l.slot → e.1.signer ∈ P) ∧
-        (∀ k ∈ P, ∃ c : HeadVote (Fintype.card V), ∃ u, (c, u) ∈ L.node.ac.heads ∧
-          c.signer = k ∧ c.slot = l.slot) ∧
-        ∀ k ∈ M, ∃ c : HeadVote (Fintype.card V), ∃ u, (c, u) ∈ L.node.ac.heads ∧
-          c.signer = k ∧ c.slot = l.slot ∧
-          ∃ T' ∈ L.node.fg.tree, T'.root = c.target.root ∧ L.node.fg.Anc W T')) := Iff.rfl
-
 /-- Fast locks of `L` moved from `P0`, or new writes at the event's time `T`: slot start at most
 `T`, counted by half of the committee with ballots in `L`'s pool whose targets descend from the
 lock's target in `L`'s store, and written as `WriteKind` says. -/
@@ -118,19 +98,6 @@ def Moved (r : (epbsSystem ep V).Run) (P0 : Local ep (Model.pubOf r.1)) (T : Tim
         (a, u) ∈ L.node.ac.heads ∧ ∃ R ∈ L.node.fg.tree, R.root = l.target.root ∧
           ∃ T' ∈ L.node.fg.tree, T'.root = a.target.root ∧ L.node.fg.Anc R T') ∧
       WriteKind r P0 T L l)
-
-theorem moved_iff {r : (epbsSystem ep V).Run} {P0 : Local ep (Model.pubOf r.1)} {T : Time}
-    {L : Local ep (Model.pubOf r.1)} : Moved r P0 T L ↔
-    ∀ l ∈ L.node.ac.locks, l.fast = true →
-      (∃ l₀ ∈ P0.node.ac.locks, l₀.fast = true ∧ l₀.slot = l.slot ∧
-        ∃ R ∈ L.node.fg.tree, R.root = l.target.root ∧ ∃ R₀ ∈ L.node.fg.tree,
-          R₀.root = l₀.target.root ∧ L.node.fg.Anc R R₀) ∨
-      ((4 * r.1.ΔAC * l.slot ≤ T ∧ ∃ S : Finset (Fin (Fintype.card V)),
-        min (Fintype.card V) ep.headSeats ≤ 2 * S.card ∧
-        ∀ k ∈ S, ∃ a : HeadVote (Fintype.card V), ∃ u, a.signer = k ∧ a.slot = l.slot ∧
-          (a, u) ∈ L.node.ac.heads ∧ ∃ R ∈ L.node.fg.tree, R.root = l.target.root ∧
-            ∃ T' ∈ L.node.fg.tree, T'.root = a.target.root ∧ L.node.fg.Anc R T') ∧
-        WriteKind r P0 T L l) := Iff.rfl
 
 variable {r : (epbsSystem ep V).Run} {P0 : Local ep (Model.pubOf r.1)} {T : Time}
 
@@ -219,15 +186,6 @@ theorem nodeStepOn_of_grow {p : Model.Public} {Q : Local ep p → Prop} {ok : Wi
       change L.node.fg.tree ⊆ fg'.tree
       rw [hT]
       exact Set.subset_insert _ _))) ⟨[], rfl⟩ rfl rfl subset_rfl
-
-/-- **The pool and the store only grow** through node events but restarts. -/
-theorem grows_step {p : Model.Public} (A : Local ep p) (ok : Wire.Object p.n → Prop)
-    (G : Time → Prop) : NodeStepOn ok G (Grows A) := by
-  refine nodeStepOn_of_grow (fun L U hq _ _ hh ht => ⟨hh ▸ hq.1, hq.2.trans ht⟩)
-    fun L t c hc hn _ hq => ⟨fun e he => ?_, hq.2⟩
-  obtain ⟨-, hb, -, -⟩ := AC.nodeChain_iff.mp hn
-  exact (lockStep_iff.mp (lockStep_step (t := t) (AC.erase_anchored hb) rfl L.node.ac L.key
-    c hc)).1 (hq.1 he)
 
 set_option linter.unusedSectionVars false in
 /-- The AC clock arithmetic of the run: slot starts are multiples of `4ΔAC`. -/

@@ -7,11 +7,10 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.ReadP
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Run.Growing.QuorumFacts
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.SignedRows
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudget
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudgetCount
+import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadReceipt
 import ConsensusLean.Instances.EpbsGoldilocks.Proofs.FGProjection.Main
 import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.QuorumFacts
-import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.Safety
 
 public section
@@ -98,25 +97,6 @@ theorem healthy_quorumFacts [ep.Stock] {g : Time} (hc : CleanRun r)
     change 3 * ((honestAt r.2 t)ᶜ : Set (Fin (Fintype.card V))).ncard ≤ Fintype.card V - 1
     omega
   · omega
-
-/-- **Sleepy**: fewer than half of the validators are faulty, so they are never a quorum. -/
-theorem sleepy_faultyFail [ep.Stock] (hc : CleanRun r) {a : Time}
-    (hs : ((epbsSystem ep V).pt r).SleepyOn (epbsContract ep).params.θ
-      ((epbsSystem ep V).cDur (epbsContract ep) r) ((epbsSystem ep V).aheadDur (epbsContract ep) r)
-      a r.2.horizon) (ha : a ≤ r.2.horizon)
-    (hn : 0 < (Model.pubOf r.1).n) :
-    FaultyFail (runTrace r.2 hn) (honestAt r.2) r.2.horizon := by
-  have hh : 2 * (r.2.point.faultyAt r.2.horizon).card < Fintype.card V :=
-    FGBudget.sleepy_faultCount_half hs ha
-  refine faultyFail_of_faultCount hc hn fun t _ ht => ?_
-  have := Finset.card_le_card (r.2.point.faultyAt_mono ht)
-  omega
-
-/-- **Outage**: at every time the faulty validators are fewer than a quorum. -/
-theorem outage_faultyFail [ep.Stock] {T b₀ b₁ : Time} (hc : CleanRun r) (h : OutagePolicy r T b₀ b₁)
-    (hn : 0 < (Model.pubOf r.1).n) :
-    FaultyFail (runTrace r.2 hn) (honestAt r.2) r.2.horizon :=
-  faultyFail_of_faultCount hc hn fun _ h0 ht => FGBudget.outage_faultCount_lt h h0 ht
 
 end Consensus.EpbsGoldilocks
 

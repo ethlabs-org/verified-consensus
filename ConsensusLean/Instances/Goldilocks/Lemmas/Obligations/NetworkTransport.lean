@@ -8,9 +8,13 @@ public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Regimes.S
 import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Core
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.DeadlineWake
 import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.OwnReleaseProcessing
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Persist.Attest
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Actions
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Persist.Vote
+public import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Client
+import ConsensusLean.Lemmas.Tactic.Linarith
 public import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.FixedFaults
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Cut.Reset
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.Setting
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Cut.Run
 public import ConsensusLean.Lemmas.Model.SysLog
 import ConsensusLean.Lemmas.Model.Constant
 
@@ -48,20 +52,5 @@ theorem log_slow_iff {V : Type} [Fintype V] [DecidableEq V] {E : Env V} (S : Set
 theorem isFGAtt_attObj {binding : VoteBinding} {n : Nat} (a : FG.Att n) :
     isFGAtt (attObj (binding := binding) a) := by
   simp [isFGAtt, IsAttObj, attObj]
-
-/-- A forwarding wrapper is not an attestation. -/
-theorem not_isFGAtt_forwardObj {binding : VoteBinding} {sp : AC.ACParams} (origin : Fin sp.n)
-    (t : Time) (parent : Option (Wire sp.n binding)) (B : Blk sp) :
-    ¬ isFGAtt (forwardObj sp origin t parent B) := by
-  simp [forwardObj, isFGAtt, IsAttObj]
-
-/-- An object that decodes as a forwarding wrapper is not an attestation. -/
-theorem not_isFGAtt_of_decodeForward {binding : VoteBinding} {sp : AC.ACParams}
-    {hs : List (Header Info × Nat)} {o : Wire sp.n binding}
-    {q : Fin sp.n × Time × Option (Wire sp.n binding) × Blk sp}
-    (h : decodeForward sp hs o = some q) : ¬ isFGAtt o := by
-  obtain ⟨origin, t, parent, B⟩ := q
-  rw [forwardObj_of_decodeForward hs o origin t parent B h]
-  exact not_isFGAtt_forwardObj origin t parent B
 
 end Consensus.Goldilocks.Obligations

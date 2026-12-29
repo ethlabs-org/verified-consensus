@@ -1,6 +1,7 @@
 module
 public import ConsensusLeanLayers.Optimistic.Output
 public import ConsensusLeanLayers.Slots.EpbsGoodObligations
+public import ConsensusLean.Instances.EpbsGoldilocks.Statements.Correct
 
 @[expose] public section
 
@@ -130,26 +131,19 @@ end Steps
 
 /-! ## The certified guarantees -/
 
-/-- **What we advertise**: the certified numbers and leader patterns, with a latency that is 3
-delays longer, as for Goldilocks (`TodayRun.ourAdvert`). For the available and the stable capability
-this is `4 X + 9`. -/
-noncomputable def ourAdvert (ep : EpbsParams) : Advert :=
-  { epbsAdvert ep with
-    params := { (epbsAdvert ep).params with
-      latency := fun cap X => (epbsAdvert ep).params.latency cap X + 3 } }
-
 /-- **The certified guarantees of the sleepy and the outage situation**, through the levels, on
 every clean run:
-* ready readers agree and never roll back;
-* transactions get in, with a latency of `4 X + 9` instead of `4 X + 6`;
+* ready readers agree and never roll back, whatever the builders do;
+* transactions get in, with a latency of `4 N + 12` delays, if every `N` slots have a good one;
 * what a ready node read before an outage, every ready node reads from 9 delays after it on.
 
-They are about transactions, and so they hold even if every payload is withheld. The rest of the
-certified statement is not claimed here: the healthy situation is in `EpbsHealthy`, and `AlwaysRun`
-is about the final ledger, transactions and keys. -/
+The rest of the certified statement is not claimed here: the healthy situation is in `EpbsHealthy`,
+and `AlwaysRun` is about the final ledger, transactions and keys. -/
 def EngineSleepyCorrect : Prop := Clean r →
-  SleepyRun (epbsLeaders ep) (ourAdvert ep) r.2 (Sleepy (ourAdvert ep) r.2)
-    (Outage (ourAdvert ep) r.2)
+  (∀ cap g, cap ≠ .final → epbsSchema.output cap = some g → Sleepy (epbsAdvert ep) r.2 →
+      (reads r.2).ReadySafe (delays r.2 (epbsAdvert ep).params.catchUp) g 0) ∧
+    ∀ N, SleepyRun (epbsLeaders ep) (epbsTxAdvert ep N) r.2
+      (Sleepy (epbsAdvert ep) r.2 ∧ GoodSlotsOn r.2 N 0 r.2.horizon) (Outage (epbsAdvert ep) r.2)
 
 end Consensus.Layers.Slots.EpbsRun
 end

@@ -110,35 +110,6 @@ theorem held_att_in_view_at (hv : rho.ExecutionValid) {v : V} {i : Nat}
     change attObj a ∈ payloadObjs B.fgPayload B.acPayload
     exact List.mem_map.mpr ⟨a, ha, rfl⟩
 
-/-- **R.8 output validity under growing faults.** Every read of a node honest at its engine cut
-is linked, has increasing positions and proposal-role provenance, by the static argument on the
-reader's prefix run. -/
-theorem engine_outputValid_at {V : Type} [Fintype V] [DecidableEq V] {E : Env V} (S : Setup)
-    (rho : Model.Run (compiled (goldilocks S)) E)
-    (hv : rho.ExecutionValid)
-    (g : Out) : OutputValid rho g := by
-  intro v i hi hh
-  have hn : 1 ≤ Fintype.card V := Fintype.card_pos_iff.mpr ⟨v⟩
-  obtain ⟨hrun, hy, hs⟩ := prefix_reader_at S rho hn hv hi hh
-  set T := (simTraceAt S rho hn).upTo (rho.cutTime i)
-  have hr := Compose.fg_reachable hrun.toLocalRun hy (cutMap S rho hn i)
-  have hvalid := reader_chains_valid S rho hn
-    (cutMap S rho hn i) i hr
-    (fun X hX hg => by
-      obtain ⟨hroot, _, _, P, _, hpar, _⟩ :=
-        (Regimes.validOutput_of_mem hrun hy hX).2 X .refl hg
-      exact ⟨hroot, P, hpar⟩)
-    fun X hX hg => by
-      rw [hs] at hX
-      exact held_in_view_at S rho hn hv hi hh hX hg
-  rw [read_eq_out S rho hn]
-  simp only [outOf, ← simTraceAt_state S rho hn hv hi, ← hs]
-  cases g with
-  | finalized => exact hvalid _ (Store.cache_invariants _ _ _ _ hr).1
-  | confirmed =>
-    have hΦ := Store.frame_realization _ _ _ _ hr
-    exact hvalid _ (Regimes.ac_tips hΦ (stateAt S rho hn v i).now).1.1
-
 /-- An earlier mapped cut is read identically on the prefix through a later engine cut. -/
 theorem upTo_state_cutMap {V : Type} [Fintype V] [DecidableEq V] {E : Env V} (S : Setup)
     (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)

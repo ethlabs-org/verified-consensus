@@ -222,16 +222,6 @@ theorem onBlock_σ {st' : Store P ACP} {B : NodeBlock P ACP} (h : st.onBlock B =
   refine ⟨pr, hp, ?_⟩
   simpa only [hσ, Function.update_self] using ht
 
-omit hr in
-/-- **The proposal floor at one store.** A block on a viable `D` lies at height at least
-`hmax - 1`. -/
-theorem hmax_pred_le_of_isViable {D : NodeBlock P ACP} (hv : st.IsViable D)
-    {B : FGBlock P.n} {σ' : ChainState P.n}
-    (hσ : P.fg.stateTransition (st.σ D.root) B = some σ') : st.hmax - 1 ≤ σ'.h := by
-  have hmono : (st.σ D.root).h ≤ σ'.h := by
-    rcases (Store.step_fields hσ).1 with ⟨h, -⟩ | ⟨h, -⟩ <;> omega
-  rcases (Store.isViable_iff st D).1 hv with h | ⟨h, -⟩ <;> omega
-
 /-- A proposal on a viable parent crosses the store's justified height. -/
 theorem hj_lt_of_isViable {D : NodeBlock P ACP} (hD : D ∈ st.tree) (hv : st.IsViable D)
     (hsame : st.SameEntryAs D) {B : FGBlock P.n}

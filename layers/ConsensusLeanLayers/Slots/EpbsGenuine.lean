@@ -47,7 +47,7 @@ theorem mem_committee (c W η : Time) {s : Nat} {k : Fin (Fintype.card V)} (h : 
   exact Finset.mem_map_of_mem _ h
 
 /-- **A vote that a node has until its slot is counted** is of a voter or of one of the others, and a voter cast this vote. -/
-theorem held_genuine (hc : Clean r) (c W η : Time) (hW : 4 * r.1.ΔAC ≤ W) (hη : η ≤ 0 ∨ 2 * r.1.ΔAC ≤ η) {z : V} {i s : Nat} (hi : i ≤ r.2.events.length) (ht : r.2.cutTime i ≤ time r (4 * s + 6))
+theorem held_genuine (hc : Faithful r) (c W η : Time) (hW : 4 * r.1.ΔAC ≤ W) (hη : η ≤ 0 ∨ 2 * r.1.ΔAC ≤ η) {z : V} {i s : Nat} (hi : i ≤ r.2.events.length) (ht : r.2.cutTime i ≤ time r (4 * s + 6))
     {y : HeadVote (Fintype.card V)} (h : Holds (Reads.atCut r z i).node.ac (.head y)) (hs : y.slot = s) :
     let w := epbsToday r c W η
     (r.2.key y.signer ∈ w.voters s ∨ r.2.key y.signer ∈ w.others s) ∧ (r.2.key y.signer ∈ w.voters s → w.vote s (r.2.key y.signer) = y.target ∧
@@ -119,7 +119,7 @@ theorem held_genuine (hc : Clean r) (c W η : Time) (hW : 4 * r.1.ΔAC ≤ W) (h
     rwa [hs] at this
 
 /-- **A voter has cast a vote for the slot.** -/
-theorem voter_cast (hc : Clean r) (c W η : Time) (hW : 4 * r.1.ΔAC ≤ W) {s : Nat} {x : V} (hx : x ∈ (epbsToday r c W η).voters s) :
+theorem voter_cast (hc : Faithful r) (c W η : Time) (hW : 4 * r.1.ΔAC ≤ W) {s : Nat} {x : V} (hx : x ∈ (epbsToday r c W η).voters s) :
     ∃ k y, CastIn (sp := paramsOf r x) (eventLog r x k) (.head y) ∧ y.slot = s := by
   have hv := hc.exec
   have hΔ := r.1.ΔAC_pos
@@ -321,7 +321,7 @@ theorem quick_facts {v : V} {s : Nat} {w : Write V (Spot r)} (h : w ∈ (quick r
   exact ⟨d, k, m, x, hd, hk, hs, hm, hx, finds_time hs hx, rfl⟩
 
 /-- **The votes behind an early confirmation are genuine.** -/
-theorem quick_genuine (hc : Clean r) (c W η : Time) (hW : 4 * r.1.ΔAC ≤ W) (hη : η ≤ 0 ∨ 2 * r.1.ΔAC ≤ η) (v : V) (s : Nat) : ∀ w ∈ (quick r).all v s, w.votes.resolved ⊆ w.votes.all ∧
+theorem quick_genuine (hc : Faithful r) (c W η : Time) (hW : 4 * r.1.ΔAC ≤ W) (hη : η ≤ 0 ∨ 2 * r.1.ΔAC ≤ η) (v : V) (s : Nat) : ∀ w ∈ (quick r).all v s, w.votes.resolved ⊆ w.votes.all ∧
     ∀ x X, (x, X) ∈ w.votes.all → (x ∈ (run r c W η).voters s ∨ x ∈ (run r c W η).others s) ∧ (x ∈ (run r c W η).voters s → X = (run r c W η).vote s x) := by
   intro w hw
   refine ⟨quick_sub hw, fun x X hX => ?_⟩
@@ -332,7 +332,7 @@ theorem quick_genuine (hc : Clean r) (c W η : Time) (hW : 4 * r.1.ΔAC ≤ W) (
   exact ⟨h.1, fun hx => congrArg (target r s) (h.2 hx).1.symm⟩
 
 /-- **A node that stays awake still has the votes of its early confirmations.** -/
-theorem quick_own (hc : Clean r) (c W η : Time) {v : V} {s d : Nat} (hu : v ∈ (run r c W η).up s d) : ∀ w ∈ quick r v s d, w.votes.all ⊆ (run r c W η).seen v s d := by
+theorem quick_own (hc : Faithful r) (c W η : Time) {v : V} {s d : Nat} (hu : v ∈ (run r c W η).up s d) : ∀ w ∈ quick r v s d, w.votes.all ⊆ (run r c W η).seen v s d := by
   intro w hw
   have hv := hc.exec
   have hΔ := r.1.ΔAC_pos
@@ -416,7 +416,7 @@ theorem quick_own (hc : Clean r) (c W η : Time) {v : V} {s d : Nat} (hu : v ∈
     exact hd (late_voted hv he hl hr hnt hs ht hj (haw _ (time_le (by omega)) le_rfl))
 
 /-- **Votes have an order**: the events in which they are cast. -/
-theorem quick_order (hc : Clean r) (c W η : Time) (hW : 4 * r.1.ΔAC ≤ W) (hη : η ≤ 0 ∨ 2 * r.1.ΔAC ≤ η) (s : Nat) : ∃ place : V → Nat, ∀ v ∈ (run r c W η).voters s, ∀ w ∈ quick r v s 1, ∀ x ∈ (run r c W η).voters s,
+theorem quick_order (hc : Faithful r) (c W η : Time) (hW : 4 * r.1.ΔAC ≤ W) (hη : η ≤ 0 ∨ 2 * r.1.ΔAC ≤ η) (s : Nat) : ∃ place : V → Nat, ∀ v ∈ (run r c W η).voters s, ∀ w ∈ quick r v s 1, ∀ x ∈ (run r c W η).voters s,
     (x, (run r c W η).vote s x) ∈ w.votes.all → place x < place v := by
   classical
   have hv := hc.exec

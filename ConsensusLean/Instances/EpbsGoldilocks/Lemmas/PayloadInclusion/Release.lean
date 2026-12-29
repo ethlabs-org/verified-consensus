@@ -126,20 +126,6 @@ theorem ownEnvelope_held (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSystem 
   rw [heB] at hheld
   exact ⟨paidEnvelope B, ⟨rfl, rfl, rfl, rfl⟩, hheld⟩
 
-/-- **An honest proposer that builds its own payload sends the envelope by the start of the
-slot.** -/
-theorem ownEnvelope_sent (hv : (epbsSystem ep V).Valid r) (hnc : ¬ (epbsSystem ep V).Excuse r)
-    {i : Nat} {B : Beacon (Fintype.card V)} (hB : HonestProposal r i B) (hs0 : 0 < B.slot)
-    (hown : B.acPayload.bid.builder = B.proposer) :
-    ∃ j P, P.Binds B id ∧ SendOrAdmitAt r (r.2.key B.proposer) j (.envelope P) ∧
-      evtTime r j ≤ 4 * r.1.ΔAC * B.slot := by
-  obtain ⟨P, hPb, hP⟩ := ownEnvelope_held hv hnc hB hs0 hown
-  obtain ⟨j, hj, hs⟩ := envelope_admitted hv _ hP
-  have htick := hB.1.1
-  have hil : i < r.2.events.length := (List.getElem?_eq_some_iff.mp htick).1
-  exact ⟨j, P, hPb, hs, (evtTime_mono hv (Nat.le_of_lt_succ hj) hil).trans
-    (evtTime_of_getElem htick).le⟩
-
 end Run
 
 end Consensus.EpbsGoldilocks

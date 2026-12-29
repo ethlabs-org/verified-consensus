@@ -49,16 +49,6 @@ theorem readyAt {c t : Time} {v : V} (ht : t ≤ rho.horizon)
   exact ⟨by simpa only [Model.Run.point, Equiv.apply_symm_apply] using hr.2 u hu hut,
     (le_max_left _ _).trans hu, hut.trans ht⟩
 
-/-- A ready engine reader at a bounded cut has a ready read on its mapped cut. -/
-theorem readyReadAtCut (hv : rho.ExecutionValid) {c : Time} {v : V} {i : Nat}
-    (hi : i ≤ rho.events.length) (hr : rho.point.Ready c v (rho.cutTime i)) :
-    ReadyRead M c (M.validator.symm v) (M.cut i) (rho.cutTime i) := by
-  have laws := (Model.sysOf_laws O (compiled F) V).trace ⟨E, rho⟩ hv
-  have h0 : 0 ≤ rho.cutTime i := laws.cutTime_mono 0 i (Nat.zero_le i) hi
-  have hh : rho.cutTime i ≤ rho.horizon := laws.cutTime_le_horizon i hi
-  exact ⟨(M.readyAt hh hr).1, M.before_time i hi, M.after_time i hi, h0, hh,
-    (M.readyAt hh hr).2⟩
-
 /-- The faulty indices are the preimage of the faulty validators, within the horizon. -/
 theorem faulty_ncard {t : Time} (ht : t ≤ rho.horizon) :
     (M.honest t)ᶜ.ncard = (rho.faultyAt t).card := by
@@ -67,15 +57,6 @@ theorem faulty_ncard {t : Time} (ht : t ≤ rho.horizon) :
     simp [M.honest_iff_of_le ht, EnvPoint.HonestAt, Model.Run.point]
   rw [heq, Set.ncard_preimage_of_injective_subset_range M.validator.injective
     (by simp [M.validator.surjective.range_eq]), Set.ncard_coe_finset]
-
-/-- Mapping a committee back to validators recovers the engine selection. -/
-theorem committee_map {t : Time} (ht : 0 ≤ t) :
-    (M.committee t).map M.validator.toEmbedding =
-      (Model.sysExternal O (compiled F) V).selected E (rho.key, rho.sel) t := by
-  ext v
-  simp only [Finset.mem_map, Equiv.toEmbedding_apply]
-  exact ⟨fun ⟨y, hy, he⟩ => he ▸ (M.committee_eq y t ht).mp hy,
-    fun hv => ⟨M.validator.symm v, (M.committee_eq _ t ht).mpr (by simpa using hv), by simp⟩⟩
 
 end Consensus.Goldilocks.Generic.RunMap
 
@@ -94,10 +75,6 @@ noncomputable def outTip : Out → NodeState A → Time → A.Blk
 /-- The confirmed tip is the AC's confirmed block. -/
 theorem outTip_confirmed (st : NodeState A) (t : Time) :
     outTip .confirmed st t = A.confirmed st.ac (Node.frame st) t := by rfl
-
-/-- The finalized tip is the FG store's finalized block. -/
-theorem outTip_finalized (st : NodeState A) (t : Time) :
-    outTip .finalized st t = st.fg.F := by rfl
 
 /-- The output reads the headers along the parent walk to the selected tip. -/
 noncomputable def outOf {I : Type} (header : A.Blk → Header I) (st : NodeState A)
@@ -143,11 +120,6 @@ noncomputable def outTip : Out → NodeState (goldilocksNode sp) → Time → Bl
 theorem outTip_confirmed (st : NodeState (goldilocksNode sp)) (t : Time) :
     outTip sp .confirmed st t = (goldilocksNode sp).confirmed st.ac (Node.frame st) t := by
   exact NodeAsChainShape.outTip_confirmed st t
-
-/-- The finalized tip is the FG store's finalized block. -/
-theorem outTip_finalized (st : NodeState (goldilocksNode sp)) (t : Time) :
-    outTip sp .finalized st t = st.fg.F := by
-  exact NodeAsChainShape.outTip_finalized st t
 
 /-- Each node output is the header list of `blocksTo` up to its tip (fuel: the tip's slot). -/
 theorem outOf_eq_blocksTo (st : NodeState (goldilocksNode sp)) (t : Time) (g : Out) :

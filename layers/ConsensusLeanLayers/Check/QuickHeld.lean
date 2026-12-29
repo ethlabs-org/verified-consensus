@@ -34,24 +34,12 @@ theorem write_vote {lo : Nat} (G : Given k c committee way Φ dom q r lo) {v s} 
 /-- A block that is carried is known at each write of the slot: among the votes is one for it. -/
 theorem Turn.write_knows {s lo : Nat} (T : Turn k c committee way Φ dom q r s lo) {v X} {w : Write V B} (hw : w ∈ q.all v s) (hX : Carried (wider k c committee way Φ dom q) q r s X) : ∃ x ∈ w.votes.resolved, X ≤ x.2 := by
   obtain ⟨n, rfl⟩ := T.start ⟨v, w, hw, le_rfl⟩
-  have h3 := (quick_allowed T.rule w hw).2
-  have g := T.rule.genuine v _ w hw
   rcases hX with hX | ⟨v', w', hw', hX⟩
-  · obtain ⟨x, hx, -, h⟩ := quarters_voter (r := r) T.counts (w := ⟨w.block, ⟨w.votes.resolved, w.votes.resolved, 0⟩, w.limits⟩) ⟨subset_rfl, fun x X h => g.2 x X (g.1 h)⟩ (T.few' _ T.from') h3
+  · have g := T.rule.genuine v _ w hw
+    obtain ⟨x, hx, -, h⟩ := quarters_voter (r := r) T.counts (w := ⟨w.block, ⟨w.votes.resolved, w.votes.resolved, 0⟩, w.limits⟩) ⟨subset_rfl, fun x X h => g.2 x X (g.1 h)⟩ (T.few' _ T.from') (quick_allowed T.rule w hw).2
     exact ⟨_, h, hX x hx⟩
-  · have h4 := (quick_allowed T.rule w' hw').2
-    have g' := T.rule.genuine v' _ w' hw'
-    have h5 := quarters_share T.counts h3 h4
-    obtain ⟨x, ⟨⟨⟨Y, hY, -⟩, ⟨Z, hZ, h7⟩⟩, -⟩, hn⟩ : ∃ x ∈ backers w.votes w.block ∩ backers w'.votes w'.block ∩ committee (n + 1), x ∉ r.others (n + 1) \ r.voters (n + 1) := by
-      by_contra hn
-      push Not at hn
-      have := T.counts.mono (n + 1) _ (r.others (n + 1) \ r.voters (n + 1)) fun x hx => hn x hx
-      have := T.few' (n + 1) T.from'
-      omega
-    have a := g.2 _ _ (g.1 hY)
-    have b := g'.2 _ _ (g'.1 hZ)
-    have hv : x ∈ r.voters (n + 1) := by_contra fun h => hn ⟨a.1.resolve_left h, h⟩
-    exact ⟨(x, Y), hY, hX.trans (h7.trans (((b.2 hv).trans (a.2 hv).symm).le))⟩
+  · obtain ⟨x, hx, h⟩ := T.writes_meet T.from' hw hw'
+    exact ⟨x, hx, hX.trans h⟩
 
 /-- A new lock stays where it is through the writes, if none of them rules its block out. -/
 theorem writes_new_keep {e : Fresh B} {s : Nat} {D : B} : ∀ {ws : List (Write V B)} {S : Stock B}, ((∃ L ∈ S.new, L.block = D) ∨ ∃ w ∈ ws, w.block = D) → (∀ w ∈ ws, w.limits.Fits D) →
@@ -70,6 +58,19 @@ theorem writes_new_keep {e : Fresh B} {s : Nat} {D : B} : ∀ {ws : List (Write 
 omit [Finite V] [OrderBot B] in
 /-- A new fast lock binds in the next slot too. -/
 theorem addsUp_next (hk : 1 ≤ k) (hc : 1 ≤ c) {j n : Nat} {H : Set (Lock B)} (hH : ∀ L ∈ H, j ≤ L.last ∧ L.last ≤ n) : j + 1 ≤ addsUp k c j H := by
+  unfold addsUp
+  dsimp only
+  refine le_min (by omega) ?_
+  split
+  · next hE =>
+    obtain ⟨e, L, hL, h1, rfl⟩ := id hE
+    have := le_csSup (s := {e | ∃ L ∈ H, L.kind = "fast" ∧ e = L.last}) ⟨n, by rintro _ ⟨L, hL, -, rfl⟩; exact (hH L hL).2⟩ ⟨L, hL, h1, rfl⟩
+    have := (hH L hL).1
+    omega
+  · omega
+
+/-- It binds one slot longer than the locks before it do at least. -/
+theorem addsUp_after (hk : 2 ≤ k) (hc : 2 ≤ c) {j n : Nat} {H : Set (Lock B)} (hH : ∀ L ∈ H, j + 1 ≤ L.last ∧ L.last ≤ n) : j + 2 ≤ addsUp k c j H := by
   unfold addsUp
   dsimp only
   refine le_min (by omega) ?_
@@ -123,7 +124,7 @@ variable {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {k c g H : Nat} {
   {r : Run V B} {f : Record V B} {justified : B → Option (Nat × B)} {K : V → Nat → Known B} {honest : Set V} {q : Quick V B}
 
 /-- **What a node confirmed early above height `H` it holds after the count**, whether it voted or slept. -/
-theorem Setting.write_held (S : Setting k c g H committee way dom r f justified K honest q) [works : way.Works k c committee (lim f K) dom q r] {m : Nat} (T : Turn k c committee way (lim f K) dom q r (m + 1) g)
+theorem Ground.write_held (S : Ground k c g H committee way dom r f justified K honest q) [works : way.Works k c committee (lim f K) dom q r] {m : Nat} (T : Turn k c committee way (lim f K) dom q r (m + 1) g)
     (hF : Fol k c H committee way dom r f K q (m + 1)) (hk : 1 ≤ k) (hc : 1 ≤ c) {v : V} {w : Write V B} (hw : w ∈ q.all v (m + 1)) (hh : H < f.height w.block) : w.block ∈ (level k c committee way (lim f K) dom q).holds r v (m + 1) := by
   classical
   have G := S.given
@@ -136,7 +137,7 @@ theorem Setting.write_held (S : Setting k c g H committee way dom r f justified 
     obtain ⟨x, hx, h⟩ := T.write_knows (List.mem_append.2 (hd.imp (by rintro rfl; exact hw') (by rintro rfl; exact hw'))) cw
     rw [e'] at hx
     have h1 := hM.below _ hx.2.1 _ h
-    have := S.fits_at T hF ⟨hM.blocks.2, hM.below, hM.root, hM.pair⟩ (by omega) h1 hh one (D := Set.univ) trivial fun _ _ _ => trivial
+    have := S.fits_at T hF ⟨hM.blocks.2, hM.below, hM.root, hM.pair⟩ (Or.inl (by omega)) h1 hh one (D := Set.univ) trivial fun _ _ _ => trivial
     rw [inside_univ] at this
     exact ⟨hM.blocks.2 h1, e ▸ this⟩
   have there : w.block ∈ r.has v (4 * m + 6) := (List.mem_append.1 hw).elim (fun h => G.chain.stores v _ _ (by omega) (at' 1 (Or.inl rfl) w h).1) fun h => (at' 2 (Or.inr rfl) w h).1
@@ -160,7 +161,7 @@ theorem Setting.write_held (S : Setting k c g H committee way dom r f justified 
       · obtain ⟨M, hM, -, e⟩ := store_from hL
         exact e ▸ b2 M hM
       · obtain ⟨L, hL, hb⟩ := keep h
-        obtain ⟨M, hM, e, -⟩ := store_keeps (l := lim f K v (4 * m + 5)) hL (hb ▸ S.fits_all T hF (by omega) (G.chain.stores v _ _ (by omega) (at' 1 (Or.inl rfl) w h).1) hh one)
+        obtain ⟨M, hM, e, -⟩ := store_keeps (l := lim f K v (4 * m + 5)) hL (hb ▸ S.fits_all T hF (Or.inl (by omega)) (G.chain.stores v _ _ (by omega) (at' 1 (Or.inl rfl) w h).1) hh one)
         exact ⟨M, hM, e.trans hb⟩
     · exact ⟨b1, b2, keep⟩
   obtain ⟨c1, c2, c3⟩ := after rfl
@@ -173,7 +174,7 @@ theorem Setting.write_held (S : Setting k c g H committee way dom r f justified 
     unfold keptBy
     split
     · exact ⟨L, hL, hb, hl⟩
-    · obtain ⟨M, hM, e, e'⟩ := store_keeps (l := lim f K v (4 * m + 6)) hL (hb ▸ S.fits_all T hF (by omega) there hh one)
+    · obtain ⟨M, hM, e, e'⟩ := store_keeps (l := lim f K v (4 * m + 6)) hL (hb ▸ S.fits_all T hF (Or.inl (by omega)) there hh one)
       exact ⟨M, hM, e.trans hb, e'.symm ▸ hl⟩
   exact ⟨M, Or.inl (Or.inr ⟨hM, hl'⟩), e⟩
 end

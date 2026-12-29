@@ -1,10 +1,12 @@
 module
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Tick
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Actions
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Defs
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.Projection
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.Order
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.GoldilocksAC
 import ConsensusLean.Lemmas.Tactic.Linarith
-import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Kernel.Participants
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Confirmation
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.DeclaredVoteTransfer
 
 public section
 
@@ -29,10 +31,6 @@ private theorem ts_nonneg (s : Nat) : (0 : Time) ≤ sp.ts s := by
   have hΔ : 0 < sp.Δ := sp.toParams.hΔ
   simp only [ACParams.ts]
   exact mul_nonneg (mul_nonneg (by norm_num) hΔ.le) (Int.natCast_nonneg s)
-
-/-- Slot starts are monotone in the slot. -/
-theorem ts_le_ts {s s' : Nat} (h : s ≤ s') : sp.ts s ≤ sp.ts s' :=
-  (AC.ts_le_iff sp).2 (by exact_mod_cast h)
 
 variable {b : Time} {s₀ : Nat}
 
@@ -101,41 +99,6 @@ theorem mayVote_of_start {ini} (hrun : GoldilocksRun proposer dg H tr ini)
 theorem mayVote_stock (hrun : GoldilocksRun proposer dg H tr) (hnc : NoCollRun dg tr)
     {y : Fin sp.n} (hy : y ∈ H) (s : Nat) : ∀ i, (tr.state y i).ac.mayVote s = true :=
   mayVote_of_start hrun hnc hy rfl
-
-/-- If every honest member of the slot-`s` committee is awake, joined and permitted to vote,
-windowed forwarding makes the faulty participants of the actual update pool fewer than half of
-its participants, given that every pool vote is signed by a member and fewer than half of the
-committee is faulty. No head resolution is needed. -/
-theorem honest_participants_window_before {ini} (hrun : GoldilocksRun proposer dg H tr ini)
-    (hnc : NoCollRun dg tr) {K : AC.CommitteeDict sp.n}
-    {a b : Time} {s : Nat}
-    (hsync : AC.ServiceWindowBefore H (tr.HonestBlocks H) a b tr.projAC)
-    (ha : a ≤ sp.ts s) {X : Fin sp.n} (hX : X ∈ H) {i₀ : Nat}
-    {ℓX : ACLabel (goldilocksNode sp)} (hu : AC.UpdateAt tr.projAC X i₀ s ℓX)
-    (hib : tr.time i₀ ≤ b)
-    (hready : ∀ y ∈ H, tr.awake y (sp.ts s + sp.Δ) ∧ tr.JoinedAt y (sp.ts s + sp.Δ))
-    (hmv : ∀ y ∈ H, y ∈ K.committee s → ∀ i, (tr.state y i).ac.mayVote s = true)
-    (hP : ∀ v ∈ (tr.projAC.state X i₀).pool s, v.val ∈ K.committee s)
-    (hf : 2 * (K.committee s ∩ Hᶜ).ncard < (K.committee s).ncard) :
-    2 * (Hᶜ ∩ AC.voters {v | v ∈ (tr.projAC.state X i₀).pool s}).ncard <
-      (AC.voters {v | v ∈ (tr.projAC.state X i₀).pool s}).ncard := by
-  set V := AC.voters {v | v ∈ (tr.projAC.state X i₀).pool s}
-  have hVK : V ⊆ K.committee s := by
-    rintro w ⟨v, hv, rfl⟩
-    exact hP v hv
-  have hsub : K.committee s ∩ H ⊆ V ∩ H := fun y hy =>
-    have ⟨_, _, hv, hes, hk⟩ := vote_of_awake_joined hrun hnc hy.2 (hmv y hy.2 hy.1)
-      (hready y hy.2).1 (hready y hy.2).2
-    ⟨Growing.SleepyKernel.participant_of_vote (goldilocks_ac_projection_from hrun hnc).localRun
-      hsync ha hX hu hib hy.2 hv hes hk, hy.2⟩
-  have hfV : Hᶜ ∩ V ⊆ K.committee s ∩ Hᶜ := fun w hw => ⟨hVK hw.2, hw.1⟩
-  have hcount := Set.ncard_le_ncard hsub
-  have hcountF := Set.ncard_le_ncard hfV
-  have hsplitK := Set.ncard_inter_add_ncard_sdiff_eq_ncard (K.committee s) H (Set.toFinite _)
-  have hsplitV := Set.ncard_inter_add_ncard_sdiff_eq_ncard V H (Set.toFinite _)
-  rw [Set.sdiff_eq_compl_inter] at hsplitK hsplitV
-  rw [Set.inter_comm Hᶜ] at hsplitK
-  omega
 
 end Consensus.Goldilocks.Compose
 

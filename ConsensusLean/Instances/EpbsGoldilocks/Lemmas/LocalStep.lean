@@ -251,10 +251,6 @@ namespace LocalInv
 
 variable {Ok : Object p.n → List (Item p.n × Nat) → Prop} {I : Local ep p → Prop}
 
-theorem and {I' : Local ep p → Prop} (h : LocalInv Ok I) (h' : LocalInv Ok I') :
-    LocalInv Ok fun L => I L ∧ I' L :=
-  ⟨fun s hL => ⟨h.step s hL.1, h'.step s hL.2⟩, fun hL => h.pending hL.1⟩
-
 private theorem toLog (h : LocalInv Ok I) (L₀ : Local ep p) : LogInv L₀ Ok fun L _ => I L :=
   ⟨h.step, h.pending⟩
 
@@ -479,23 +475,6 @@ variable {V : Type} [Fintype V] {E : Env V} {ρ : Model.Run (epbsFamily ep) E} {
   {nd₀ : EngineNode ep E}
   {Ok : Object (Model.pubOf E).n → List (Item (Model.pubOf E).n × Nat) → Prop}
   {I : Local ep (Model.pubOf E) → List (LogEntry (params nd₀.st)) → Prop}
-
-/-- Releasing candidates that satisfy `Ok`. -/
-theorem _root_.Consensus.EpbsGoldilocks.LogInv.releaseAll (h : LogInv nd₀.st Ok I) (d)
-    (cs : List (Model.protoOf (epbsFamily ep) E).Object)
-    (hcs : ∀ c ∈ cs, Ok c (Model.digests (P := Model.protoOf (epbsFamily ep) E) ρ.hash c))
-    {nd : EngineNode ep E} {ℓ} (hI : I nd.st ℓ) :
-    I (releaseAllLog ρ y d nd cs).1.1.st (ℓ ++ (releaseAllLog ρ y d nd cs).2) := by
-  induction cs generalizing nd ℓ with
-  | nil => exact (List.append_nil ℓ).symm ▸ hI
-  | cons c cs ih =>
-    have hcs' := fun x hx => hcs x (List.mem_cons_of_mem _ hx)
-    unfold releaseAllLog
-    dsimp only
-    split
-    · simpa only [List.append_assoc] using
-        ih hcs' (nd := ⟨_, _⟩) (h.recordOwn hI d (hcs c List.mem_cons_self))
-    · exact ih hcs' hI
 
 theorem eventInd (h : LogDutyInv nd₀.st D Ok I) (hd : DigestsOk ρ Ok) :
     EventInd ρ y D nd₀ fun nd _ ℓ _ => I nd.st ℓ where

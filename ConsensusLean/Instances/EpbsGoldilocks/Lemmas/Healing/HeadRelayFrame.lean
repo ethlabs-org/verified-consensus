@@ -394,10 +394,6 @@ def FullReady (q : Tally sp.n) (h : HeadVote sp.n) (U : State sp.n) : Prop :=
   q.frame.F ∈ q.frame.tree → h.target.status = .full →
     ∃ B ∈ q.frame.tree, B.root = h.target.root ∧ ∃ p, U.holds p ∧ p.Binds B id
 
-theorem fullReady_iff {q : Tally sp.n} {h : HeadVote sp.n} {U : State sp.n} :
-    FullReady q h U ↔ q.frame.F ∈ q.frame.tree → h.target.status = .full →
-    ∃ B ∈ q.frame.tree, B.root = h.target.root ∧ ∃ p, U.holds p ∧ p.Binds B id := Iff.rfl
-
 private theorem FullReady.mono {q : Tally sp.n} {h : HeadVote sp.n} {U W : State sp.n}
     (hr : FullReady q h U) (hUW : ∀ x ∈ U.envelopes, x ∈ W.envelopes) : FullReady q h W :=
   fun hF hf => let ⟨B, hB, hBr, p, ⟨u, hu⟩, hb⟩ := hr hF hf; ⟨B, hB, hBr, p, ⟨u, hUW _ hu⟩, hb⟩
@@ -517,10 +513,6 @@ private theorem optimistic_new (A : State sp.n) (Φ : Frame sp.n) (t : Time) :
 frame, of the slot before its time's, where `W` is joined. -/
 def VoterTally (W : State sp.n) (q : Tally sp.n) : Prop :=
   q.heads = views sp W q.frame q.time false ∧ q.slot = sp.slot q.time - 1 ∧ joined sp W q.time
-
-theorem voterTally_iff {W : State sp.n} {q : Tally sp.n} : VoterTally (sp := sp) W q ↔
-    q.heads = views sp W q.frame q.time false ∧ q.slot = sp.slot q.time - 1 ∧
-      joined sp W q.time := Iff.rfl
 
 /-- **The new tallies of a HEAD attempt**: its walk's voter tally, which carries the ballot it
 emits, and then an optimistic one. -/
@@ -696,25 +688,6 @@ private theorem step_restartTime (A : State sp.n) (Φ : Frame sp.n) (t : Time) (
     split <;> rfl
   | restart => exact absurd rfl hc
 
-/-- A regular tally added by an AC call reads the pre-call pool and records the call's frame. -/
-theorem regular_step_with_frame (A : State sp.n) (Φ : Frame sp.n) (t : Time) (i : Fin sp.n)
-    (call : (epbsAC sp).Call) (hc : call ≠ .restart) :
-    ∃ qs, ((epbsAC sp).step i A Φ t call).1.tallies = qs ++ A.tallies ∧
-      ∀ q ∈ qs, q.kind = .regular → call = .tick ∧ q.time = t ∧ RegTally (sp := sp) A q ∧
-        q.frame = eraseFrame Φ := by
-  obtain ⟨qs, hq, h⟩ := step_tallies A Φ t i call hc
-  exact ⟨qs, hq, fun q hm hk => let ⟨h1, h2⟩ := (h q hm).reg hk
-    ⟨h1, (h q hm).time, h2, (h q hm).frame⟩⟩
-
-/-- **The regular tallies of an AC call** are its tick's at `ts(s+1) + 2Δ`, read from the
-pre-call pool (`RegTally`). -/
-theorem regular_step (A : State sp.n) (Φ : Frame sp.n) (t : Time) (i : Fin sp.n)
-    (call : (epbsAC sp).Call) (hc : call ≠ .restart) :
-    ∃ qs, ((epbsAC sp).step i A Φ t call).1.tallies = qs ++ A.tallies ∧
-      ∀ q ∈ qs, q.kind = .regular → call = .tick ∧ q.time = t ∧ RegTally (sp := sp) A q := by
-  obtain ⟨qs, hq, h⟩ := regular_step_with_frame A Φ t i call hc
-  exact ⟨qs, hq, fun q hm hk => let ⟨h1, h2, h3, _⟩ := h q hm hk; ⟨h1, h2, h3⟩⟩
-
 theorem eraseState_blocks {A : State sp.n} (hE : ∀ x ∈ A.blocks, eraseBlock x.1 = x.1) :
     (eraseState A).blocks = A.blocks := by
   change A.blocks.map (Prod.map eraseBlock id) = A.blocks
@@ -766,20 +739,6 @@ theorem tallies_step (A : State sp.n) (Φ : Frame sp.n) (t : Time) (i : Fin sp.n
   obtain ⟨qs, hq, h⟩ := step_tallies A Φ t i call hc
   exact ⟨step_restartTime A Φ t i call hc, qs, hq, fun q hm v hv =>
     let ⟨h1, h2, h3⟩ := (h q hm).cast v hv; ⟨h1, h2, h3, (h q hm).frame⟩⟩
-
-/-- **The voter tallies of an AC call** are read by a walk on a state `W` with the pre-call
-pool, envelopes, erased blocks and restart time, whose pool the call keeps; at the call's time,
-on its erased frame. -/
-theorem voter_step (A : State sp.n) (Φ : Frame sp.n) (t : Time) (i : Fin sp.n)
-    (call : (epbsAC sp).Call) (hc : call ≠ .restart) :
-    ∃ qs, ((epbsAC sp).step i A Φ t call).1.tallies = qs ++ A.tallies ∧
-      ∀ q ∈ qs, q.kind = .voter → q.frame = eraseFrame Φ ∧ q.time = t ∧
-        ∃ W : State sp.n, VoterTally (sp := sp) W q ∧ W.restartTime = A.restartTime ∧
-          (∀ x ∈ A.heads, x ∈ W.heads) ∧
-          (∀ x ∈ W.heads, x ∈ ((epbsAC sp).step i A Φ t call).1.heads) ∧
-          (∀ x ∈ A.envelopes, x ∈ W.envelopes) ∧ (∀ x ∈ (eraseState A).blocks, x ∈ W.blocks) := by
-  obtain ⟨qs, hq, h⟩ := step_tallies A Φ t i call hc
-  exact ⟨qs, hq, fun q hm hk => ⟨(h q hm).frame, (h q hm).time, (h q hm).voter hk⟩⟩
 
 end AC
 
@@ -943,20 +902,6 @@ structure StoreLog (t : Time) (L : Local ep p) (U : Goldilocks.NodeState (epbsAC
     (∀ x ∈ L.node.ac.blocks, x ∈ U.ac.blocks) ∧
     (∀ x ∈ U.ac.blocks, eraseBlock x.1 = x.1) ∧
     (PoolBound t L → (∀ x ∈ L.node.ac.blocks, x.2 ≤ t) → ∀ x ∈ U.ac.blocks, x.2 ≤ t)
-
-/-- **Readiness at acceptance, per entry**: every block new in the fragment is accepted by a
-logged entry, and a FULL-binding parent's payload is ready in that entry's own pre-state. -/
-def AcceptLog (L U : Local ep p) (log : List (LogEntry (params L))) : Prop :=
-  ∀ D ∈ U.node.fg.tree, D ∉ L.node.fg.tree → ∃ e ∈ log, e.cut = .fg (.block D true) ∧
-    ∃ ρ C, D.parent = some ρ ∧ U.node.fg.blocks ρ = some C ∧
-      (D.acPayload.parentPayload = some C.acPayload.bid.digest →
-        ReadyPayload C e.acPre.holds e.acPre.sampled id)
-
-theorem acceptLog_iff {L U : Local ep p} {log : List (LogEntry (params L))} :
-    AcceptLog L U log ↔ ∀ D ∈ U.node.fg.tree, D ∉ L.node.fg.tree →
-      ∃ e ∈ log, e.cut = .fg (.block D true) ∧ ∃ ρ C, D.parent = some ρ ∧
-        U.node.fg.blocks ρ = some C ∧ (D.acPayload.parentPayload = some C.acPayload.bid.digest →
-          ReadyPayload C e.acPre.holds e.acPre.sampled id) := Iff.rfl
 
 theorem StoreLog.of_eq {t : Time} {L U : Local ep p} {log : List (LogEntry (params L))}
     (hf : U.node.fg.blocks = L.node.fg.blocks)
@@ -1343,55 +1288,6 @@ private theorem headFrame_eventInd (t : Time) (y : W) (nd : CallLog.EngineNode e
     CallLog.EventInd ρ y (fun d => ∀ u, d = .receive u ∨ d = .tick u → 0 ≤ u ∧ u ≤ t) nd
       fun U _ ℓ _ => HeadFrame t nd.st U.st ℓ :=
   (headFrame_inv t nd.st).eventInd ((CallLog.digestsOk_iff _ _).mpr fun _ _ _ => trivial)
-
-private theorem HeadFrame.refl {t : Time} (L : Local ep p) : HeadFrame t L L [] :=
-  .quiet ⟨_, _, _, rfl⟩ (List.forall_mem_nil _)
-
-private theorem dutyStep_tick_frame {t : Time} (ht : 0 ≤ t) (y : W)
-    (nd : CallLog.EngineNode ep E) : HeadFrame t nd.st (ρ.dutyStep y nd (.tick t)).1.st
-      (CallLog.dutyStepLog ρ y nd (.tick t)).2 := by
-  rw [← CallLog.dutyStepLog_state]
-  exact (headFrame_eventInd ρ t y nd).duty (d := .tick t)
-    (fun u hu => by rcases hu with h | h <;> cases h; exact ⟨ht, le_rfl⟩) (R := []) (ℓ := [])
-    (.refl _)
-
-/-- **A tick duty keeps the HEAD pool.** -/
-theorem dutyStep_tick_heads {t : Time} (ht : 0 ≤ t) (y : W) (nd : CallLog.EngineNode ep E) :
-    ∀ x ∈ nd.st.node.ac.heads, x ∈ (ρ.dutyStep y nd (.tick t)).1.st.node.ac.heads :=
-  (dutyStep_tick_frame ρ ht y nd).grow
-
-/-- **A tick duty keeps erased AC block entries and envelope receipts.** -/
-theorem dutyStep_tick_receipts {t : Time} (ht : 0 ≤ t) (y : W) (nd : CallLog.EngineNode ep E)
-    (hE : ∀ x ∈ nd.st.node.ac.blocks, eraseBlock x.1 = x.1) :
-    (∀ x ∈ nd.st.node.ac.blocks, x ∈ (ρ.dutyStep y nd (.tick t)).1.st.node.ac.blocks) ∧
-      ∀ x ∈ nd.st.node.ac.envelopes, x ∈ (ρ.dutyStep y nd (.tick t)).1.st.node.ac.envelopes :=
-  let h := dutyStep_tick_frame ρ ht y nd
-  ⟨(h.store.blocks hE).1, h.egrow⟩
-
-/-- **After its first duty, an awake tick keeps the HEAD pool**: the remaining duties and the
-gossip release only add to the pool of the node after the tick's own AC call (the pool the
-proposal reads, `proposalRead`). -/
-theorem tick_rest_heads {t : Time} (ht : 0 ≤ t) (y : W) (nd : CallLog.EngineNode ep E)
-    (hw : E.awake y t = true) :
-    let start : CallLog.EngineNode ep E :=
-      ⟨(protoOf (epbsFamily ep) E).clock nd.st t (mempool ρ.inbox y t), nd.seen⟩
-    ∀ x ∈ (ρ.dutyStep y start (.tick t)).1.st.node.ac.heads,
-      x ∈ (ρ.tick nd y t).1.st.node.ac.heads := by
-  intro start x hx
-  obtain ⟨rest, hds⟩ : ∃ rest, (protoOf (epbsFamily ep) E).duties t = .tick t :: rest :=
-    ⟨_, rfl⟩
-  let mid := (ρ.dutyStep y start (.tick t)).1
-  have hI := headFrame_eventInd ρ t y mid
-  have hrun : HeadFrame t mid.st (CallLog.runDutiesLog ρ y mid rest).1.1.st
-      (CallLog.runDutiesLog ρ y mid rest).2 := hI.duties rest (fun d hd u hu => by
-    rw [duty_time (.inl (hds ▸ List.mem_cons_of_mem _ hd)) hu]; exact ⟨ht, le_rfl⟩)
-    ((mid, []), []) (.refl _)
-  have h := (hI.releaseAll none (gossipCandidates _ (CallLog.runDutiesLog ρ y mid rest).1.1.st t)
-    _ [] _ hrun).grow x hx
-  rw [CallLog.releaseAllLog_state] at h
-  erw [CallLog.runDutiesLog_state] at h
-  rw (config := {transparency := .default}) [ρ.tick_of_awake _ y t hw, hds, ρ.runDuties_cons]
-  exact h
 
 theorem HeadFrame.tick {t : Time} (ht : 0 ≤ t) (y : W) (nd : CallLog.EngineNode ep E) :
     HeadFrame t nd.st (CallLog.tickLog ρ nd y t).1.1.st (CallLog.tickLog ρ nd y t).2 := by

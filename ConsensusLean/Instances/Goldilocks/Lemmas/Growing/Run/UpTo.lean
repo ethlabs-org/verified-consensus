@@ -33,19 +33,6 @@ variable {sp : ACParams} {proposer : Nat → Fin sp.n}
   {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)} {H : Time → Set (Fin sp.n)}
   {tr : GoldilocksTrace sp}
 
-/-- Restriction preserves the selected law and original event/origin suppliers.
-Origin cuts preceding a retained call coincide with the original trace's cuts. -/
-theorem GoldilocksRunWith.upTo {law : OnBlockLaw sp.toParams (Payload sp.n)}
-    {labels : RunTrace.EventLabels (goldilocksNode sp)}
-    {ini : Fin sp.n → (goldilocksNode sp).State}
-    {ownOrigin : Fin sp.n → Nat → (goldilocksNode sp).Blk → Prop}
-    (h : Growing.GoldilocksRunWith law labels proposer dg H tr ini ownOrigin)
-    {d : Time} (hd : 0 ≤ d) :
-    Consensus.Goldilocks.GoldilocksRunWith law labels proposer dg (H d) (tr.upTo d) ini ownOrigin :=
-  { toLocalRun := h.toLocalRun.upTo hd
-    genesis_root_ok := h.genesis_root_ok
-    vstart := h.vstart }
-
 /-- **Retention.** The prefix through `d` of a run under growing faults is a static run for the
 validators honest at `d` (`0 ≤ d`: they were honest at the start), from the same starts. -/
 theorem GoldilocksRun.upTo {ini : Fin sp.n → (goldilocksNode sp).State}

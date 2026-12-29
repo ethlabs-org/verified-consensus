@@ -46,11 +46,6 @@ structure LocalReadPoint (ep : EpbsParams) (V : Type) [Fintype V] [DecidableEq V
   held : ∀ (r : (epbsSystem ep V).Run), (epbsSystem ep V).Valid r → ∀ y i, HonestCut r y i →
     ∃ B ∈ (Reads.atCut r y i).node.fg.tree, B.root = (confirmedReadAtCut r y i).root
 
-/-- The ePBS run supplies the point and its binding definitionally, unlike the mapped
-stock trace. Use exactly the L0 lag, budget, participation and two network intervals. -/
-def OutagePolicy (r : (epbsSystem ep V).Run) (T b₀ b₁ : Time) : Prop :=
-  (epbsSystem ep V).Outage (epbsProgress ep V).toExternal (epbsContract ep) T b₀ b₁ r
-
 end Consensus.EpbsGoldilocks
 
 end

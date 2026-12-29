@@ -142,22 +142,6 @@ theorem group_start {y y' : Fin P.n} {j j' : Nat} {t t' : Time} {e e' : Event A}
   rw [Nat.add_sub_cancel' h₁] at this
   exact le_antisymm (hg'.2.2 j this.symm).1 h₁
 
-/-- An own-publication group has only its one FG cut, so it cannot contain an AC call. -/
-theorem not_ownPublicationAt_of_ac_cut {y : Fin P.n} {j k : Nat} {t : Time}
-    {e : Event A} {ℓ : ACLabel A} (hg : tr.GroupAt proposer dg y j t e)
-    (hk : (exec proposer dg y (tr.state y j) t e).2[k]? = some (.ac ℓ)) :
-    ¬ tr.OwnPublicationAt proposer dg y j t := by
-  rintro ⟨a, ha, -⟩
-  have hlen := (List.getElem?_eq_some_iff.mp hk).1
-  obtain ⟨-, -, hev, -, hl⟩ := hg.2.1 k hlen
-  have hbound := (ha.2.2 (j + k) hev).2
-  simp only [exec, onAttestation, List.length_singleton] at hbound
-  have hzero : k = 0 := by omega
-  subst k
-  have hlabel := (ha.2.1 0 (by simp [exec, onAttestation])).2.2.2.2
-  rw [(List.getElem?_eq_some_iff.mp hk).2] at hl
-  simpa [exec, onAttestation] using hl.symm.trans hlabel
-
 /-- A cut chain recorded at consecutive cuts of `y` from `j` ends, in the run, at its last
 state. -/
 theorem cutChain_run (h : Node.LocalRun proposer dg H sg tr ini)

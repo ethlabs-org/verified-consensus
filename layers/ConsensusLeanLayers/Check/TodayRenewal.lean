@@ -248,7 +248,7 @@ theorem lock_x2 {u : N4} (hu : u ≠ 0) : ∃ X ∈ tab.P.holds tab.run u 8, x2 
 
 theorem renewed : Renewed tab.record tab.P tab.run 4 2 8 where
   good _ h _ := good h
-  stayed _ _ _ hv _ _ _ := hv
+  stayed _ _ _ hv _ _ _ := .inl hv
   old := by change ∀ v b, tab.chains 9 v b = true → tab.height b ≤ 2; decide +kernel
   raised := let ⟨X, hX, h⟩ := lock_x2 (u := 1) (by decide); ⟨1, X, hX, (by decide : 2 < tab.height x2).trans_le (checks.fixed.2.2.2.2.2.2.1 _ _ h)⟩
 

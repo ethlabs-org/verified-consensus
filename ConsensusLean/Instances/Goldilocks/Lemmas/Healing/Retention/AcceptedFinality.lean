@@ -1,12 +1,20 @@
 module
 public import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Cache
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Rows
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Records
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Actions
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Persist.Vote
+import ConsensusLean.Lemmas.Tactic.Linarith
+public import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.FixedFaults
+public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Healing.Run
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.Setting
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Cut.Run
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.WalkFacts
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Client
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Chain
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.FrameBase
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.RecordsCore
 public import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.Window
 public import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.Heights
-public import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.FixedFaults
 public import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.Replay
-public import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Finalized
 import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Frame
 
 public section

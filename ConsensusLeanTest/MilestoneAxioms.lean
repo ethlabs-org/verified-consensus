@@ -3,44 +3,202 @@ public import ConsensusLean.ProtocolBlocks.Proofs.FGSafety.Main
 public import ConsensusLean.ProtocolBlocks.Proofs.FGStore.Main
 public import ConsensusLean.Instances.Goldilocks.Proofs.ACBase.Main
 public import ConsensusLean.ProtocolBlocks.Proofs.ComposeAnyAC.Main
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Persist.Induction
-public import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.BlockAgreement
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Actions
+import ConsensusLean.Lemmas.Tactic.Linarith
+public import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.HealthyFacts
+import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.OutageSupply
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.WalkFacts
+public import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Client
+import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Tick
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.ViewFacts
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Confirmation
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.PoolAt
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.DeclaredVoteTransfer
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Agree.Opponents
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.ConfirmationLocks
+public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.ReadPointLocks
+public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.HeadLock
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Agree.MergedOpponents
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.DeclaredVotes
+import ConsensusLean.ProtocolBlocks.Lemmas.Compose.HandlerCuts
+import ConsensusLean.Instances.Goldilocks.Lemmas.Common.StatementsBundle
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.ProposalJustifiesSigned
+import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.ReadTransport
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Engine.ReadPoint
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Projection.Inclusion
+public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.AC.Growing
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.GoldilocksAC
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.Lift
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Base
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.HonestProposal
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Report.FollowProposal
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.HeldStoreGeometry
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Read
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.FGProjection
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.Attest
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Outage.Local
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.StockFacts
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.CatchProjection
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Service.Inclusion
+import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.SignCalendar
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.SignGap
+import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.SignGap
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Frontier.Accountable
+import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Service.Confirmation
+import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.QuerySlot
+import ConsensusLean.Lemmas.Model.Constant
+import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.SentForward
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.PreparationReset
+import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.HealthyPreparationTiming
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.SignedTick
+import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Projection.SignTick
+import ConsensusLean.ProtocolBlocks.Lemmas.Arithmetic.CoefficientAdapters
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Queries.Confirmed
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.Safety
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Outage.Engine.Members
+import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.OutageArmingSteps
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Outage.Population
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Outage.SelectedProtection
+import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Regimes.OutagePostStop
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.ProposalHeight
+import Mathlib.Tactic.FinCases
+import Mathlib.Data.Fin.VecNotation
+import ConsensusLean.ProtocolBlocks.Lemmas.Arithmetic.ProposerGap
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Queries.HealthyRunStock
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.GuardIdle
+import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.Offline
 public import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.Occurs
-public import ConsensusLean.Instances.Goldilocks.Proofs.DynastyRule.Main
+public import ConsensusLean.Instances.Goldilocks.DynastyRule.Dynamic
+import ConsensusLean.Instances.Goldilocks.Lemmas.DynastyRule.Rotation
+import ConsensusLean.Instances.Goldilocks.Proofs.TableRule.Main
+public import ConsensusLean.Main
+import ConsensusLean.Instances.Goldilocks.Proofs.Always.Main
 public import ConsensusLean.Instances.Goldilocks.Proofs.Growing.Obligations.Main
 public import ConsensusLean.Instances.Goldilocks.Proofs.Growing.Continuation.Main
-public import ConsensusLean.Instances.Goldilocks.Proofs.Growing.SleepyGrowth.Main
-public import ConsensusLean.Instances.Goldilocks.Proofs.Growing.OptimisticInclusion.Main
+import Mathlib.Data.Fintype.Lattice
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.CacheAcceptance
-public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Batch.Main
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Refined
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.NextComparable
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.Agree
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockSlot
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockSlotRead
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.OutboxShape
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Ptc
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Service
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.LineDomain
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Kernel
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelay
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Progress
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.CastStore
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.PoolSeats
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.AttReleasedBefore
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.ReportPair
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.LineViability
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.TargetSlot
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CarryCast
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Report.ClosePrefix
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Shares
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Seed
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.SeedAssembly
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CastOwnBallot
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Ledger
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Outcome.Ancestry
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Adopt
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockExpiry
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.EarlyCut
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.ReaderBatch
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.ChildBinds
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LogStep
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Proposal
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Outcome.CallReplay
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LogChain
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.PtcRelayRun
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.ReadCuts
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.BlockSlots
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.HeadEmitted
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Head
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.RefinedAncestry
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.SlotStartOwn
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AvailablePrefix
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.FrameHeaders
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Output
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.Proposes
+import ConsensusLean.Instances.EpbsGoldilocks.Proofs.FGProjection.Main
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.SameState
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.CatchUp
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.ProposalHonest
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.SignedRow
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.RelayDeliver
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.NetDeliver
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.CallSlot
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.OwnEmit
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.RestartSince
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.OptimisticFull
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.OptimisticRun
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.OptimisticReads
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.FinalitySlot
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.MergedSplit
+public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.PaymentNonInterference.Main
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.Realizable
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.SettledCut
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.ReadClock
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Outage.Arming
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.SelectionStableProof
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.SlotStartAttest
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.StateTrace
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Retained
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Reductions.Safety
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.StockFacts
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Reductions.Liveness
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGBudget
+import ConsensusLean.Instances.EpbsGoldilocks.Proofs.LocalReadPoint.Main
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.AnchorWindow
+import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Always.Main
+public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.Main
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.Nested
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.NonFraming
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadInclusion.Chain
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadInclusion.Votes
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Continuation.Convicted
+import ConsensusLean.Lemmas.Model.Handover
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadInclusion.Finalized
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadInclusion.Offered
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadInclusion.Submitted
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadInclusion.Steady
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Compose.Main
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Continuation.Main
-public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.Main
+public import ConsensusLeanLayers.Slots.EpbsContinues
+public import ConsensusLeanLayers.Slots.TodayRunContinues
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Dynasty.Main
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.HeadViability.Main
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.LaterProposalRejectsUnavailableFull.Main
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.NextProposalFullAvailable.Main
-public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.PaymentNonInterference.Main
 public import ConsensusLean.Instances.EpbsGoldilocks.Proofs.WaitingNoReleaseNoCharge.Main
+public import ConsensusLeanLayers.Slots.BlockAgreement
+public import ConsensusLeanLayers.Slots.Certified
+public import ConsensusLeanLayers.Slots.CertifiedOccurs
+public import ConsensusLeanLayers.Slots.EarlyInclusion
+public import ConsensusLeanLayers.Slots.EpbsAgreeProof
+public import ConsensusLeanLayers.Slots.EpbsIncludes
+public import ConsensusLeanLayers.Slots.OutageVotes
+public import ConsensusLeanLayers.Slots.SleepyInclusion
 
 @[expose] public section
 
 /-! # Proved Goldilocks milestones (not certified)
 
 The finished Goldilocks milestones, each a theorem whose statement is the milestone definition
-itself (`Instances/Goldilocks/Milestones/Statements`), proved by its milestone proof. None is a
-Challenge statement (`docs/decisions.md` §"Trusted surface and Challenge scope"). These named
-theorems keep each one proved: check.sh step 3b gates their closure (no unfinished proof, no other
-axiom), and the pins below fail on a new axiom. -/
+itself (`Instances/Goldilocks/Milestones/Statements`), proved by its milestone proof or from the
+layered model. None is a Challenge statement (`docs/decisions.md` §"Trusted surface and Challenge
+scope"). These named theorems keep each one proved: check.sh step 3b gates their closure (no
+unfinished proof, no other axiom), and the pins below fail on a new axiom. -/
 
 -- `#guard_msgs in #print axioms` puts the command off column 0; the pinned messages are longer
 -- than 100 columns.
 set_option linter.style.whitespace false
 set_option linter.style.longLine false
-
-/-- Goldilocks meets the obligations of a chain shape. -/
-theorem Consensus.Goldilocks.meetsObligations : Consensus.Goldilocks.MeetsObligations :=
-  Consensus.Goldilocks.Growing.meets_obligations
 
 /-- Goldilocks M₁, FG safety. -/
 theorem Consensus.Goldilocks.FG.fGSafety : Consensus.Goldilocks.FG.FGSafety :=
@@ -108,27 +266,6 @@ theorem Consensus.Goldilocks.Compose.joinedProjection :
     Consensus.Goldilocks.Compose.JoinedProjection :=
   Consensus.Goldilocks.Compose.joined_projection
 
-/-! Goldilocks Regimes: sleepy strict growth (R.2) at a committee, under growing faults
-(`Results/Statements/SleepyGrowth`). -/
-
-/-- Goldilocks Regimes: `Growing.GrowSleepy`. -/
-theorem Consensus.Goldilocks.Regimes.Growing.growSleepy :
-    Consensus.Goldilocks.Regimes.Growing.GrowSleepy :=
-  Consensus.Goldilocks.Regimes.Growing.grow_sleepy
-
-/-- Goldilocks Regimes: `Obligations.Growing.SleepyGrowFinite`, the finite engine growth row. -/
-theorem Consensus.Goldilocks.Obligations.Growing.sleepyGrowFinite :
-    Consensus.Goldilocks.Obligations.Growing.SleepyGrowFinite :=
-  Consensus.Goldilocks.Obligations.Growing.sleepy_grow_finite_at
-
-/-! Goldilocks Regimes: optimistic inclusion at a committee, under growing faults
-(`Results/Statements/OptimisticInclusion`), an internal result on confirmation speed. -/
-
-/-- Goldilocks Regimes: `Growing.OptimisticInclusion`. -/
-theorem Consensus.Goldilocks.Regimes.Growing.optimisticInclusion :
-    Consensus.Goldilocks.Regimes.Growing.OptimisticInclusion :=
-  Consensus.Goldilocks.Regimes.Growing.optimistic_inclusion
-
 /-! Goldilocks Healing: G1.9 (b), cache acceptance, under growing faults
 (`Healing/Growing/Run`, the growing form of HR.5). -/
 
@@ -136,12 +273,6 @@ theorem Consensus.Goldilocks.Regimes.Growing.optimisticInclusion :
 theorem Consensus.Goldilocks.Healing.Growing.cacheAcceptance :
     Consensus.Goldilocks.Healing.Growing.CacheAcceptance :=
   Consensus.Goldilocks.Healing.Growing.cache_acceptance
-
-/-- Goldilocks with a changing validator set is correct: the older form, with facts about blocks
-(the certified one is pinned by `ConsensusLeanTest/ReviewAxioms`). -/
-theorem Consensus.Goldilocks.DynastyRule.goldilocksDynastyCorrect_statement :
-    Consensus.Goldilocks.DynastyRule.GoldilocksDynastyCorrect :=
-  Consensus.Goldilocks.DynastyRule.goldilocksDynastyCorrect
 
 /-- Two facts about blocks of ePBS with dynasties, which the certified statement does not name. -/
 theorem Consensus.EpbsGoldilocks.epbs_blockFacts_statement :
@@ -151,7 +282,7 @@ theorem Consensus.EpbsGoldilocks.epbs_blockFacts_statement :
 /-- Goldilocks continues after healing. -/
 theorem Consensus.Goldilocks.goldilocks_continues_statement :
     Consensus.Goldilocks.GoldilocksContinues :=
-  Consensus.Goldilocks.goldilocks_continues
+  Consensus.Layers.Slots.TodayRun.goldilocksContinues
 
 /-- The hand-over regime of Goldilocks occurs. -/
 theorem Consensus.Goldilocks.goldilocks_handover_occurs_statement :
@@ -161,7 +292,7 @@ theorem Consensus.Goldilocks.goldilocks_handover_occurs_statement :
 /-- ePBS Goldilocks continues after healing. -/
 theorem Consensus.EpbsGoldilocks.epbs_continues_statement :
     Consensus.EpbsGoldilocks.EpbsContinues :=
-  Consensus.EpbsGoldilocks.epbs_continues
+  Consensus.Layers.Slots.EpbsRun.epbsContinues
 
 /-- The hand-over regime of ePBS Goldilocks occurs. -/
 theorem Consensus.EpbsGoldilocks.epbs_handover_occurs_statement :
@@ -170,8 +301,30 @@ theorem Consensus.EpbsGoldilocks.epbs_handover_occurs_statement :
 
 /-! ## Axiom pins -/
 
-/-- info: 'Consensus.Goldilocks.meetsObligations' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Consensus.Goldilocks.meetsObligations
+/-- Users of ePBS agree on blocks and on payloads. -/
+theorem Consensus.EpbsGoldilocks.usersAgree_statement (ep : Consensus.EpbsGoldilocks.EpbsParams)
+    (V : Type) [Fintype V] [DecidableEq V] : Consensus.Layers.Slots.EpbsRun.UsersAgree ep V :=
+  Consensus.Layers.Slots.EpbsRun.usersAgree ep V
+
+/-- An honest ePBS proposal gets included. -/
+theorem Consensus.EpbsGoldilocks.proposalIncluded_statement
+    (ep : Consensus.EpbsGoldilocks.EpbsParams) (V : Type) [Fintype V] [DecidableEq V] :
+    Consensus.Layers.Slots.EpbsRun.ProposalIncluded ep V :=
+  Consensus.Layers.Slots.EpbsRun.proposalIncluded ep V
+
+/-- None of this is up to the payload committee. -/
+theorem Consensus.EpbsGoldilocks.notUpToCommittee_statement
+    (ep : Consensus.EpbsGoldilocks.EpbsParams) (V : Type) [Fintype V] [DecidableEq V] :
+    Consensus.Layers.Slots.EpbsRun.NotUpToCommittee ep V :=
+  Consensus.Layers.Slots.EpbsRun.notUpToCommittee ep V
+
+/-- Goldilocks is correct when healthy for every pattern of leaders that comes in time. -/
+theorem Consensus.Goldilocks.healthyCorrect_statement
+    (S : Consensus.Goldilocks.AsChainShape.Setup)
+    (hq : ∀ gp, S.quorum gp = .stock gp.n gp.hn) (A : Consensus.Goldilocks.HealthyAssumptions S) :
+    Consensus.HealthyCorrect (Consensus.Goldilocks.goldilocksLeaders S)
+      (Consensus.Goldilocks.healthyAdvert A) :=
+  Consensus.Layers.Slots.goldilocksHealthyCorrect S hq A
 
 /-- info: 'Consensus.Goldilocks.FG.fGSafety' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Consensus.Goldilocks.FG.fGSafety
@@ -216,21 +369,6 @@ theorem Consensus.EpbsGoldilocks.epbs_handover_occurs_statement :
 #guard_msgs in #print axioms Consensus.Goldilocks.Compose.joinedProjection
 
 /--
-info: 'Consensus.Goldilocks.Regimes.Growing.growSleepy' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in #print axioms Consensus.Goldilocks.Regimes.Growing.growSleepy
-
-/--
-info: 'Consensus.Goldilocks.Obligations.Growing.sleepyGrowFinite' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in #print axioms Consensus.Goldilocks.Obligations.Growing.sleepyGrowFinite
-
-/--
-info: 'Consensus.Goldilocks.Regimes.Growing.optimisticInclusion' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in #print axioms Consensus.Goldilocks.Regimes.Growing.optimisticInclusion
-
-/--
 info: 'Consensus.Goldilocks.Healing.Growing.cacheAcceptance' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in #print axioms Consensus.Goldilocks.Healing.Growing.cacheAcceptance
@@ -240,14 +378,8 @@ info: 'Consensus.Goldilocks.Healing.Growing.cacheAcceptance' depends on axioms: 
 /-- info: 'Consensus.realizable_of_occurs' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Consensus.realizable_of_occurs
 
-/-- info: 'Consensus.Goldilocks.goldilocks_continues' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Consensus.Goldilocks.goldilocks_continues
-
 /-- info: 'Consensus.Goldilocks.goldilocks_handover_occurs' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Consensus.Goldilocks.goldilocks_handover_occurs
-
-/-- info: 'Consensus.EpbsGoldilocks.epbs_continues' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Consensus.EpbsGoldilocks.epbs_continues
 
 /-- info: 'Consensus.EpbsGoldilocks.epbs_handover_occurs' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Consensus.EpbsGoldilocks.epbs_handover_occurs
@@ -281,16 +413,7 @@ info: 'Consensus.Goldilocks.Healing.Growing.cacheAcceptance' depends on axioms: 
 #guard_msgs in #print axioms Consensus.EpbsGoldilocks.Correct.finalAccountable
 
 -- ePBS Goldilocks G4(a), correctness with the network service premise proved.
-/-- info: 'Consensus.EpbsGoldilocks.Correct.safe_of_valid' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Consensus.EpbsGoldilocks.Correct.safe_of_valid
-
 -- ePBS Goldilocks G4(b), the four reads of an honest proposal.
-/-- info: 'Consensus.EpbsGoldilocks.honestProposalIncludedConfirmed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Consensus.EpbsGoldilocks.honestProposalIncludedConfirmed
-
-/-- info: 'Consensus.EpbsGoldilocks.oracleBoundedPtcImmunity' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Consensus.EpbsGoldilocks.oracleBoundedPtcImmunity
-
 -- ePBS Goldilocks G4(c), payment erasure: a protected statement, proved directly.
 /-- info: 'Consensus.EpbsGoldilocks.payment_non_interference' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Consensus.EpbsGoldilocks.payment_non_interference
@@ -305,18 +428,95 @@ info: 'Consensus.EpbsGoldilocks.laterProposalRejectsUnavailableFull' depends on 
 -/
 #guard_msgs in #print axioms Consensus.EpbsGoldilocks.laterProposalRejectsUnavailableFull
 
-/-- info: 'Consensus.Goldilocks.DynastyRule.goldilocksDynastyCorrect' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Consensus.Goldilocks.DynastyRule.goldilocksDynastyCorrect
 /-- info: 'Consensus.EpbsGoldilocks.epbsDynasty_blockFacts' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Consensus.EpbsGoldilocks.epbsDynasty_blockFacts
 
 /-- info: 'Consensus.Goldilocks.TableRule.weighted_badProposer' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Consensus.Goldilocks.TableRule.weighted_badProposer
 
-/-- info: 'Consensus.Goldilocks.TableRule.compiled_blockAgreement' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Consensus.Goldilocks.TableRule.compiled_blockAgreement
-
 /-- info: 'Consensus.EpbsGoldilocks.waiting_no_release_no_charge' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Consensus.EpbsGoldilocks.waiting_no_release_no_charge
+
+/-! What the layered model proves again (`layers/ConsensusLeanLayers/Slots`). -/
+
+/--
+info: 'Consensus.Layers.Slots.sleepy_blocksAgree_stock' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms Consensus.Layers.Slots.sleepy_blocksAgree_stock
+
+/--
+info: 'Consensus.Layers.Slots.healthy_blocksAgree_stock' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms Consensus.Layers.Slots.healthy_blocksAgree_stock
+
+/--
+info: 'Consensus.Layers.Slots.goldilocksHealthyCorrect' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms Consensus.Layers.Slots.goldilocksHealthyCorrect
+
+/--
+info: 'Consensus.Layers.Slots.goldilocksFinalTimely' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms Consensus.Layers.Slots.goldilocksFinalTimely
+
+/--
+info: 'Consensus.Layers.Slots.epbsHealthyCorrect' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms Consensus.Layers.Slots.epbsHealthyCorrect
+
+/--
+info: 'Consensus.Layers.Slots.epbsFinalTimely' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms Consensus.Layers.Slots.epbsFinalTimely
+
+/--
+info: 'Consensus.Layers.Slots.goldilocksHealthyOccur' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms Consensus.Layers.Slots.goldilocksHealthyOccur
+
+/--
+info: 'Consensus.Layers.Slots.TodayRun.early_inclusion_stock' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms Consensus.Layers.Slots.TodayRun.early_inclusion_stock
+
+/--
+info: 'Consensus.Layers.Slots.TodayRun.sleepy_inclusion_stock' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms Consensus.Layers.Slots.TodayRun.sleepy_inclusion_stock
+
+/--
+info: 'Consensus.Layers.Slots.TodayRun.healed_inclusion_stock' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms Consensus.Layers.Slots.TodayRun.healed_inclusion_stock
+
+/--
+info: 'Consensus.Layers.Slots.votes_keep_stable' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms Consensus.Layers.Slots.votes_keep_stable
+
+/--
+info: 'Consensus.Layers.Slots.EpbsRun.usersAgree' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms Consensus.Layers.Slots.EpbsRun.usersAgree
+
+/--
+info: 'Consensus.Layers.Slots.EpbsRun.proposalIncluded' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms Consensus.Layers.Slots.EpbsRun.proposalIncluded
+
+/--
+info: 'Consensus.Layers.Slots.EpbsRun.notUpToCommittee' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms Consensus.Layers.Slots.EpbsRun.notUpToCommittee
+
+/--
+info: 'Consensus.Layers.Slots.TodayRun.goldilocksContinues' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms Consensus.Layers.Slots.TodayRun.goldilocksContinues
+
+/--
+info: 'Consensus.Layers.Slots.EpbsRun.epbsContinues' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms Consensus.Layers.Slots.EpbsRun.epbsContinues
 
 end

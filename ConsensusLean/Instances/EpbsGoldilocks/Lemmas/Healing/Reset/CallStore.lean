@@ -110,34 +110,6 @@ private theorem grows_replay {sp : Goldilocks.AC.ACParams}
     · exact .onAttestation fg _
     · exact .refl fg
 
-/-- A replay adds only accepted blocks. -/
-private theorem mem_replay_tree {sp : Goldilocks.AC.ACParams}
-    {fg : Store sp.toParams (epbsAC sp).Payload} {log : List (LogEntry sp)} {B : Beacon sp.n}
-    (h : B ∈ (log.foldl replayStep fg).tree) :
-    B ∈ fg.tree ∨ ∃ e ∈ log, e.cut = .fg (.block B true) := by
-  induction log generalizing fg with
-  | nil => exact .inl h
-  | cons e log ih =>
-    rcases ih h with h | ⟨e', he, hc⟩
-    swap
-    · exact .inr ⟨e', List.mem_cons_of_mem _ he, hc⟩
-    unfold replayStep at h
-    split at h
-    · rename_i C hC
-      cases hs : fg.onBlock C with
-      | none => exact .inl (by rwa [hs] at h)
-      | some st =>
-        obtain ⟨_, _, -, -, -, -, hb, -⟩ := Store.onBlock_fields hs
-        rw [hs] at h
-        change st.blocks B.root = some B at h
-        rw [hb, Function.update_apply] at h
-        split at h
-        · cases h
-          exact .inr ⟨e, List.mem_cons_self, hC⟩
-        · exact .inl h
-    · exact .inl (by rwa [Store.tree_congr (Store.onAttestation_fields fg _).1] at h)
-    · exact .inl h
-
 /-- What a logged call read in the FG store `fg` before it: an AC call its frame, a block call its
 answer and a held parent, and a signature its entry. -/
 private structure ReadsStore {sp : Goldilocks.AC.ACParams}
@@ -369,29 +341,6 @@ theorem fgBeforeCall_tree_bounds (y : V) (i p : Nat) :
       (fgBeforeCall r y i p).tree ⊆ (Reads.atCut r y (i+1)).node.fg.tree :=
   (grows_fgBeforeCall y i p).imp (fun h X hX => (h.held X hX).1) fun h X hX => (h.held X hX).1
 
-/-- A prefix of the actual call log lies between the engine event's endpoint heights. -/
-theorem hmax_bounds_fgBeforeCall (y : V) (i p : Nat) :
-    (Reads.atCut r y i).node.fg.hmax ≤ (fgBeforeCall r y i p).hmax ∧
-      (fgBeforeCall r y i p).hmax ≤ (Reads.atCut r y (i+1)).node.fg.hmax :=
-  (grows_fgBeforeCall y i p).imp Grows.hmax Grows.hmax
-
-/-- A prefix of the actual call log lies between the engine event's endpoint justified
-heights. -/
-theorem hj_bounds_fgBeforeCall (y : V) (i p : Nat) :
-    (Reads.atCut r y i).node.fg.hj ≤ (fgBeforeCall r y i p).hj ∧
-      (fgBeforeCall r y i p).hj ≤ (Reads.atCut r y (i+1)).node.fg.hj :=
-  (grows_fgBeforeCall y i p).imp Grows.hj Grows.hj
-
-/-- The justified height of a store before a call is at most that of every store before a
-call of a later event. -/
-theorem hj_le_fgBeforeCall_of_lt (y : V) {k j : Nat} (hkj : k < j) (q p : Nat) :
-    (fgBeforeCall r y k q).hj ≤ (fgBeforeCall r y j p).hj :=
-  (((grows_fgBeforeCall y k q).2.trans (grows_atCut y hkj)).trans (grows_fgBeforeCall y j p).1).hj
-
-/-- FG height is monotone across engine cuts, even with multiple calls per event. -/
-theorem hmax_mono_atCut (y : V) : Monotone fun i => (Reads.atCut r y i).node.fg.hmax :=
-  fun _ _ h => (grows_atCut y h).hmax
-
 theorem held_atCut_mono (y : V) {i j : Nat} (h : i ≤ j) {B}
     (hB : B ∈ (Reads.atCut r y i).node.fg.tree) : B ∈ (Reads.atCut r y j).node.fg.tree :=
   ((grows_atCut y h).held B hB).1
@@ -402,108 +351,7 @@ theorem isCall_of_log_index {y i p} (hp : p < (eventLog r y i).length) : IsCall 
   have he := List.getElem?_eq_none hh
   simp [eventLog, he] at hp
 
-/-- A successful block call leaves the accepted block held at the next event cut. -/
-theorem accepted_mem_post {y i B} (h : AcceptAt r y i B) :
-    B ∈ (Reads.atCut r y (i + 1)).node.fg.tree := by
-  obtain ⟨-, e, he, hc⟩ := h
-  obtain ⟨q, hq⟩ := List.mem_iff_getElem?.mp he
-  obtain ⟨_, _, -, -, -, -, hb, -⟩ := Store.onBlock_fields (fgBeforeCall_of_accepted_block hq hc)
-  refine ((grows_fgBeforeCall y i (q + 1)).2.held B ?_).1
-  change (fgBeforeCall r y i (q + 1)).blocks B.root = some B
-  rw [hb]
-  exact Function.update_self ..
-
-open Goldilocks in
-/-- At an accepting event, the actual child inherits a high parent or crosses a mature
-parent's height with a quorum carried by the child and its parent chain. -/
-theorem accepted_height_of_parent_or_rows {y i B Pr H} (ha : AcceptAt r y i B)
-    (hpar : B.parent = some Pr.root) :
-    let st := (Reads.atCut r y (i + 1)).node.fg
-    let gp := (params (Reads.atCut r y (i + 1))).toParams.fg
-    Pr ∈ st.tree →
-    (H + 2 ≤ (st.σ Pr.root).h ∨
-      (H + 1 ≤ (st.σ Pr.root).h ∧ (st.σ Pr.root).ThSlot + gp.δt ≤ B.slot ∧
-        ∃ S : Finset (Fin (Fintype.card V)), gp.quorum.On (st.σ Pr.root).chain S ∧
-          ∀ v ∈ S, ∃ a : FG.Att (Fintype.card V), a.val = v ∧ a.h = (st.σ Pr.root).h ∧
-            a.T = (st.σ Pr.root).Th ∧ (a ∈ B.fgPayload ∨ st.OnChain Pr a))) →
-    H + 2 ≤ (st.σ B.root).h := by
-  intro st gp hPr hheight
-  have hr := reachable_atCut (r := r) y (i + 1)
-  have hB := accepted_mem_post ha
-  rcases hheight with hhigh | ⟨hlow, hmature, S, hS, hrows⟩
-  · exact hhigh.trans (Healing.h_le_of_store_anc hr (.single ⟨hPr, hB, hpar⟩))
-  · have hc := ProtocolBlocks.cross_of_rows hr hB hPr hpar S hS hrows hmature
-    change (st.σ B.root).h = (st.σ Pr.root).h + 1 at hc
-    omega
-
-theorem held_atCut_source (y : V) (i : Nat) {B}
-    (hB : B ∈ (Reads.atCut r y i).node.fg.tree) :
-    B = (params (Reads.atCut r y i)).toParams.genesisBlock
-      (epbsAC (params (Reads.atCut r y i))).genesisPayload ∨ ∃ k < i, AcceptAt r y k B := by
-  induction i with
-  | zero =>
-    left
-    change (if B.root = ep.genesisRoot then some _ else none) = some B at hB
-    split at hB
-    · exact (Option.some.inj hB).symm
-    · cases hB
-  | succ i ih =>
-    rcases mem_replay_tree ((replayed_event (r := r) y i).1 ▸ hB) with hb | ⟨e, he, hc⟩
-    · exact (ih hb).imp_right fun ⟨k, hk, ha⟩ => ⟨k, by omega, ha⟩
-    · obtain ⟨q, hq⟩ := List.mem_iff_getElem?.mp he
-      exact .inr ⟨i, Nat.lt_succ_self _,
-        (isCall_of_log_index (List.getElem?_eq_some_iff.mp hq).1).1, e, he, hc⟩
-
-/-- The signing event leaves the signed FG entry held, with the height it signed. -/
-theorem signAt_entry_post {y i att} (hs : SignAt r y i att) :
-    let st := (Reads.atCut r y (i + 1)).node.fg
-    ∃ B ∈ st.tree, B.root = att.T ∧ (st.σ B.root).h = att.h := by
-  obtain ⟨B, _, e, he, hc⟩ := hs
-  obtain ⟨q, hq⟩ := List.mem_iff_getElem?.mp he
-  obtain ⟨X, hX, hT, hh⟩ :=
-    (readsStore_fgBeforeCall hq).sign B att hc (reachable_fgBeforeCall y i q)
-  obtain ⟨hX', hσ⟩ := (grows_fgBeforeCall y i q).2.held X hX
-  exact ⟨X, hX', hT, (congrArg FG.ChainState.h hσ).trans hh⟩
-
-/-- A logged signature is bounded by the FG height after its enclosing event. -/
-theorem signAt_height_le_post {y i att} (hs : SignAt r y i att) :
-    att.h ≤ (Reads.atCut r y (i+1)).node.fg.hmax := by
-  obtain ⟨B, hB, _, hh⟩ := signAt_entry_post hs
-  rw [← hh]
-  exact (Store.cache_invariants _ _ _ _ (reachable_atCut (r := r) y (i+1))).2.2.2.2.1 B hB
-
 end Log
-
-open FGProjection.RunCuts in
-theorem signed_release_of_held_row (hv : (epbsSystem ep V).Valid r) {y i B row}
-    (hB : B ∈ (Reads.atCut r y (i + 1)).node.fg.tree) (ha : row ∈ B.fgPayload)
-    (hh : r.2.point.HonestAt (r.2.key row.val) r.2.horizon) :
-    ∃ j ≤ i, ∃ (t : Time) (o : Wire.Object (Fintype.card V)),
-      r.2.SendsAt (r.2.key row.val) j t ∧ o ∈ r.2.releasesAt j ∧ o.msg = .data (.fg row) := by
-  obtain rfl | ⟨O, hO, _, -, -, -, hrows, -⟩ := FGProjection.Calls.prov_iff.mp
-    ((FGProjection.Calls.treeFrom_stateBefore r.2 (hn' := Fintype.card_pos_iff.mpr ⟨y⟩)
-      (i + 1) y).prov hB)
-  · cases ha
-  obtain ⟨o, ho, hoauth, homsg⟩ := hrows row ha
-  have hparts := (FGProjection.Calls.held_iff.mp (held_stateBefore r.2 (i + 1) y)).1 O hO
-  have hheld := (hparts.part ho).self
-  rw [src_iff] at hheld
-  have findRelease {j t O} (hji : j < i + 1)
-      (hc : (r.2.SendsAt y j t ∧ O ∈ r.2.releasesAt j) ∨
-        r.2.events[j]? = some (.deliver y O t)) (ho' : o ∈ O.parts) :
-      ∃ k ≤ i, ∃ s o', r.2.SendsAt (r.2.key row.val) k s ∧
-        o' ∈ r.2.releasesAt k ∧ o'.msg = .data (.fg row) := by
-    have ht : evTime r.2 j = t := by
-      rcases hc with ⟨hs, -⟩ | he
-      · exact sendsAt_time r.2 hs
-      · exact evTime_of he
-    have hth : t ≤ r.2.horizon := ht ▸ evTime_le_horizon r.2 hv j
-    obtain ⟨k, hkj, s, hsend, hrel⟩ := signed_part_released r.2 hv hc ho' hoauth
-      (fun hf => hh (r.2.faultyAt_mono hth hf))
-    exact ⟨k, by omega, s, o, hsend, hrel, homsg⟩
-  rcases hheld with ⟨j, hj, C, t, he, ho'⟩ | ⟨j, hj, t, hsend, hrelease⟩
-  · exact findRelease hj (Or.inr he) ho'
-  · exact findRelease hj (Or.inl ⟨hsend, hrelease⟩) (Model.Obj.Contains.refl o)
 
 end Consensus.EpbsGoldilocks
 

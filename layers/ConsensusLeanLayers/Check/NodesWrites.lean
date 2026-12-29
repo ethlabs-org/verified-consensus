@@ -29,6 +29,16 @@ theorem confirmed_is {v : V} {t i : Nat} {w : Write V B} (h : confirmed r v t i 
     exact ⟨hc.2.1, hc.2.2, rfl, rfl, hp⟩
   · cases h
 
+/-- Only a call confirms. -/
+theorem confirmed_lt {v : V} {t i : Nat} {w : Write V B} (h : confirmed r v t i = some w) : i < len r v t := by
+  unfold confirmed at h
+  dsimp only at h
+  split at h
+  · next hc =>
+    obtain ⟨a, ha, -⟩ := hc.1
+    exact (List.getElem?_eq_some_iff.1 ha).1
+  · cases h
+
 theorem writes_from {v : V} {s d : Nat} {w : Write V B} (h : w ∈ writes r v s d) :
     (d = 1 ∧ ∃ i < untilVote r v s, i < len r v (4 * s) ∧ confirmed r v (4 * s) i = some w) ∨
     (d = 2 ∧ ∃ t i, (t = 4 * s ∨ t = 4 * s + 1) ∧ i < len r v t ∧ confirmed r v t i = some w) := by
@@ -90,20 +100,23 @@ theorem within_fine (v : V) (t : Nat) : ∀ i, Fine (t + 1) (fun a d => a ≤ t 
 
 theorem slot_within {v : V} {s t i : Nat} (ht : t = 4 * s ∨ t = 4 * s + 1) : Grows (r.state v (4 * s)).known (r.within v t i).known :=
   (later_state (r := r) v (show 4 * s ≤ t by omega)).1.grows.trans (later_within v t (Nat.zero_le i)).1.grows
-/-- What it is by the end of the calls that count for the vote, or for the slot. -/
-theorem within_one {v : V} {s i : Nat} (hi : i < untilVote r v (s + 1)) : ∃ n, (r.voting v s).known = (r.within v (4 * s + 4) n).known ∧ (r.voting v s).votes = (r.within v (4 * s + 4) n).votes ∧ i + 1 ≤ n := by
+/-- **A node votes with what it knows after the calls until its vote**, with the one that makes it vote. -/
+theorem voting_within (v : V) (s : Nat) : (r.voting v s).known = (r.within v (4 * s + 4) (untilVote r v (s + 1))).known ∧ (r.voting v s).votes = (r.within v (4 * s + 4) (untilVote r v (s + 1))).votes := by
   classical
   rcases voting_cases (r := r) v s with ⟨j, -, h1, h2, e, -⟩ | ⟨h1, e, -⟩
   · have hn : untilVote r v (s + 1) = j + 1 := by
       unfold untilVote
       rw [dite_eq_left ⟨j + 1, h2⟩]
       exact (Nat.find_eq_iff _).2 ⟨h2, fun l hl => h1 l (by omega)⟩
-    rw [e]; exact ⟨j + 1, rfl, rfl, by omega⟩
+    rw [e, hn]; exact ⟨rfl, rfl⟩
   · have hn : untilVote r v (s + 1) = len r v (4 * s + 4) := by
       unfold untilVote
       exact dite_eq_right fun ⟨j, hj⟩ => h1 j hj
     have sv := succ_view (r := r) v (4 * s + 4)
-    rw [e]; exact ⟨_, sv.2.1, sv.1, by omega⟩
+    rw [e, hn]; exact ⟨sv.2.1, sv.1⟩
+/-- What it is by the end of the calls that count for the vote, or for the slot. -/
+theorem within_one {v : V} {s i : Nat} (hi : i < untilVote r v (s + 1)) : ∃ n, (r.voting v s).known = (r.within v (4 * s + 4) n).known ∧ (r.voting v s).votes = (r.within v (4 * s + 4) n).votes ∧ i + 1 ≤ n :=
+  ⟨_, (voting_within v s).1, (voting_within v s).2, hi⟩
 theorem within_two {v : V} {s t i : Nat} (ht : t = 4 * s ∨ t = 4 * s + 1) : Grows (r.within v t i).known (r.state v (4 * s + 2)).known := by
   have h1 : Grows (r.within v t i).known (r.state v (t + 1)).known := by
     rw [(succ_view (r := r) v t).2.1, within_min v t i]
@@ -130,6 +143,18 @@ theorem moments_ok (v : V) (s d : Nat) (w : Write V B) (hw : w ∈ writes r v s 
   refine ⟨(r.within v t (i + 1)).known, ⟨⟨lo.1, up.1⟩, F.sane.below, ⟨lo.2, up.2⟩, F.sane.root, F.sane.pair⟩, e2, ?_⟩
   rw [e1]
   refine Set.ext fun y => and_congr_right fun _ => ⟨fun h => ⟨h.1.1, h.2⟩, fun h => ⟨⟨h.1, (F.came _ h.1).1.trans (by omega)⟩, h.2⟩⟩
+
+/-- **A member of the committee voted for what a node confirms**, or for a block above it, and the node has this block. -/
+theorem write_voter [Finite V] {finals : V → Nat → Set (Nat × B)} {enough : B → Set V → Prop} (ha : Assumed r committee finals enough) {v : V} {t i : Nat} {w : Write V B} (h : confirmed r v t i = some w) :
+    ∃ y ∈ committee ((t + 1) / 4), ∃ X a, ((y, X), a) ∈ (r.within v t (i + 1)).votes ((t + 1) / 4) ∧ X ∈ (r.within v t (i + 1)).known.chains ∧ w.block ≤ X := by
+  obtain ⟨-, -, -, -, hp⟩ := confirmed_is h
+  obtain ⟨s, hs⟩ : ∃ s, (t + 1) / 4 = s + 1 := ⟨(t + 1) / 4 - 1, by have := slot_pos h; omega⟩
+  rw [hs] at hp ⊢
+  have h1 := (pick_deepest hp).1.2.1
+  change 3 * (committee (s + 1)).ncard ≤ 4 * (backers _ w.block ∩ committee (s + 1)).ncard at h1
+  have h2 := ha.peopled (s + 1)
+  obtain ⟨y, ⟨X, ⟨⟨a, -, h4⟩, ⟨h5, -⟩, -⟩, h6⟩, hy⟩ := Set.nonempty_of_ncard_ne_zero (s := backers ((r.within v t (i + 1)).had (s + 1) ((t + 1) % 4) (t + 1)) w.block ∩ committee (s + 1)) (by omega)
+  exact ⟨y, hy, X, a, h4, h5, h6⟩
 
 theorem genuine_ok (h : r.Follows) (v : V) (s : Nat) (w : Write V B) (hw : w ∈ (writes r).all v s) : w.votes.resolved ⊆ w.votes.all ∧
     ∀ y X, (y, X) ∈ w.votes.all → (y ∈ r.voters s ∨ y ∈ r.others s) ∧ (y ∈ r.voters s → X = r.vote s y) := by
@@ -166,7 +191,7 @@ theorem own_ok (v : V) (s d : Nat) (hu : v ∈ r.paper.up s d) (w : Write V B) (
       exact ((later_within v t (show i + 1 ≤ len r v t from h2)).2 fun l _ _ => no_restart (hu.2 _ (by omega) (by omega))).keeps _
     exact h4.trans (((later_state v (show t + 1 ≤ 4 * s + 2 by omega)).2 fun τ a b => hu.2 τ (by omega) b).keeps s)
 
-theorem order_ok {finals : V → Nat → Set (Nat × B)} (ha : Assumed r committee finals) (s : Nat) : ∃ place : V → Nat, ∀ v ∈ r.voters s, ∀ w ∈ writes r v s 1, ∀ y ∈ r.voters s,
+theorem order_ok {finals : V → Nat → Set (Nat × B)} {enough : B → Set V → Prop} (ha : Assumed r committee finals enough) (s : Nat) : ∃ place : V → Nat, ∀ v ∈ r.voters s, ∀ w ∈ writes r v s 1, ∀ y ∈ r.voters s,
     (y, r.vote s y) ∈ w.votes.all → place y < place v := by
   obtain ⟨place, hp⟩ := ha.order s
   refine ⟨place, fun v hv w hw y hy hm => ?_⟩
@@ -180,12 +205,12 @@ theorem order_ok {finals : V → Nat → Set (Nat × B)} (ha : Assumed r committ
   · exact absurd h4 (not_lt.2 h5)
   · exact hp v hv y hy _ (List.take_subset_take_left _ (Nat.succ_le_of_lt h1) h5)
 
-theorem direct_ok {finals : V → Nat → Set (Nat × B)} (hx : x.Valid) (ha : Assumed r committee finals) (s : Nat) (v : V) (Q : Proposal V B) (hQ : Q ∈ r.paper.received s v) : Q.parent ⋖ Q.block := by
+theorem direct_ok {P : TodayCalls.Parts V B} {r : TodayCalls.Run P} {enough : B → Set V → Prop} (hx : P.text.Valid enough) (hd : ∀ b ≠ ⊥, (P.text.proposal b).parent ⋖ b) (s : Nat) (v : V) (Q : Proposal V B) (hQ : Q ∈ r.paper.received s v) : Q.parent ⋖ Q.block := by
   rcases s with _ | s
   · exact hQ.elim
   obtain ⟨b, ⟨-, -, h2⟩, rfl⟩ := hQ
-  have hb : b ≠ ⊥ := by rintro rfl; have := hx.genesis.2; have h2 : x.slot ⊥ = s + 1 := h2; omega
-  exact (hx.proposes b hb).1.symm ▸ ha.direct b hb
+  have hb : b ≠ ⊥ := by rintro rfl; have := hx.genesis.2; have h2 : P.text.slot ⊥ = s + 1 := h2; omega
+  exact (hx.proposes b hb).1.symm ▸ hd b hb
 
 /-! ### What holds through the calls of a slot -/
 
@@ -279,13 +304,13 @@ def Full (committee : Nat → Set V) (s : Nat) (C : B) (n : TodayCalls.State (no
   3 * (committee (s + 1)).ncard ≤ 4 * ({u | ∃ X, (∃ a, ((u, X), a) ∈ n.votes (s + 1)) ∧ X ∈ n.known.chains ∧ C ≤ X} ∩ committee (s + 1)).ncard
 
 /-- **A node confirms a block, or one above it, when three quarters are in**, if nothing is against it. -/
-theorem must_ok [Finite V] {finals : V → Nat → Set (Nat × B)} (hx : x.Valid) (h : r.Follows) (ha : Assumed r committee finals) (hk : 1 ≤ k) {v : V} {s : Nat} (h1 : v ∈ r.paper.awake s) (h2 : v ∈ r.paper.up (s + 1) 2)
+theorem must_ok [Finite V] {finals : V → Nat → Set (Nat × B)} {enough : B → Set V → Prop} (hx : x.Valid enough) (h : r.Follows) (ha : Assumed r committee finals enough) (hk : 1 ≤ k) {v : V} {s : Nat} (h1 : v ∈ r.paper.awake s) (h2 : v ∈ r.paper.up (s + 1) 2)
     {C : B} (hroot : (lim r v (4 * (s + 1) + 2)).root ≤ C) (h3 : ThreeQuarters cnt committee (s + 1) (r.paper.look v (s + 1) 2 (4 * (s + 1) + 2)) C)
     (h4 : ∀ M ∈ (stk r v s).all, OneChain C M.block) (h5 : ∀ w ∈ (writes r).all v (s + 1), OneChain C w.block) : ∃ w ∈ (writes r).all v (s + 1), C ≤ w.block := by
   classical
   rw [awake_eq] at h1
   have h2 := (up_upTo (by omega)).1 h2
-  have two := ha.many (s + 1)
+  have ppl := ha.peopled (s + 1)
   have tree := hx.rules.tree
   have none : ∀ n : TodayCalls.State (nodes k c committee x), (∀ y, y ∉ n.votes (s + 1)) → ¬ Full committee s C n := by
     intro n hn hf

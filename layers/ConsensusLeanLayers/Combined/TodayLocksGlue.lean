@@ -22,7 +22,7 @@ theorem locks_laws (h : ChainWorks) (f : FastWorks) (ha : AddsUpWithin) (hl : Sl
     (hc : Counts size) :
     let Λ : Locks V B := locks size committee k c
     Λ.writes.Sound k ∧ Λ.Lowers ∧ Λ.writes.Covers k k ∧ ∀ (P : Parts V B) (r : Run V B),
-      P.size = size → r.Follows P → (∀ s, 2 * size s (r.others s) < size s (committee s)) →
+      P.size = size → r.Follows P → Chain.FewOthers size committee r.others →
         r.Reading P → Λ.writes.Fair r P k ∧ Λ.Keeps r P := by
   obtain ⟨l1, -, l3⟩ := hl V B k
   refine ⟨h.both V B _ _ k l1 (f.sound V B size committee _ k (ha B k c)), hg V B _ _ _, l3.and _,

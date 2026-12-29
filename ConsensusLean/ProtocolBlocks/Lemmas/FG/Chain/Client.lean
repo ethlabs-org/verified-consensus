@@ -260,12 +260,6 @@ end Consensus.Goldilocks.FG
 
 namespace Consensus.Goldilocks.Compose
 
-/-- A signed attestation targets the entry of its entry state. -/
-theorem createAtt_T {n : Nat} {Λ : FG.Record} {v : Fin n} {σe : FG.ChainState n} {a : FG.Att n}
-    {Λ' : FG.Record} (h : Λ.createAtt v σe = some (a, Λ')) : a.T = σe.Th := by
-  obtain ⟨-, -, -, hT, -⟩ := FG.Record.createAtt_some h
-  exact hT
-
 end Consensus.Goldilocks.Compose
 
 end

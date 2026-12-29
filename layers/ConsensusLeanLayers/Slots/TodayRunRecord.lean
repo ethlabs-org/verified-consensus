@@ -149,7 +149,7 @@ theorem count_confirms {n : NodeState (goldilocksNode (par E S hn))}
       exact .inr ((highestUpTo_le _ _).trans h2)
 
 /-- **A count renews both records alike.** Today's node counts slot `s` at cut `k`. -/
-theorem record_count_tick (hc : Clean S rho true) {s k : Nat}
+theorem record_count_tick (hc : Faithful S rho true) {s k : Nat}
     {ℓ : ACLabel (goldilocksNode (params (E := E) S hn))}
     (hℓ : (simTraceAt S rho hn).CallAt (rho.ownKey v) k (.ac ℓ)) (hcall : ℓ.call = .tick)
     (ht : (simTraceAt S rho hn).time k = time E (4 * s + 6))
@@ -280,7 +280,7 @@ private def Same (v : V) (t k : Nat) : Prop :=
 
 /-- **The cuts of one step keep the records the same**, from a cut on that is not one of its
 ticks. -/
-private theorem same_cuts (hc : Clean S rho true) {t a b : Nat} (hab : a ≤ b)
+private theorem same_cuts (hc : Faithful S rho true) {t a b : Nat} (hab : a ≤ b)
     (hag : ∀ k, a ≤ k → k ≤ b → ¬ Between S rho hn (rho.ownKey v) k →
       Agree c W η ((simTraceAt S rho hn).state (rho.ownKey v) k) (t + 1)
         ((run S rho hn c W η true).within v t (upToCut S rho hn v (t + 1) k).length))
@@ -387,7 +387,7 @@ private noncomputable def recordPre (v : V) : Nat → Name S rho hn
   | T + 1 => memoAt S rho hn c W η v T ((run S rho hn c W η true).step v T).length
 
 /-- What holds before the tick of `T` holds at all cuts of step `T + 1`. -/
-private theorem same_within (hc : Clean S rho true) {T : Nat}
+private theorem same_within (hc : Faithful S rho true) {T : Nat}
     (hpre : ∀ a, (∀ j < a, (simTraceAt S rho hn).IsCall (rho.ownKey v) j →
         Before S rho hn (rho.ownKey v) T j) →
       (∀ j, a ≤ j → (simTraceAt S rho hn).IsCall (rho.ownKey v) j →
@@ -519,7 +519,7 @@ private theorem same_within (hc : Clean S rho true) {T : Nat}
       exact hl.1
 
 /-- Before each tick the records are the same. -/
-private theorem same_pre (hc : Clean S rho true) (T : Nat) : ∀ a,
+private theorem same_pre (hc : Faithful S rho true) (T : Nat) : ∀ a,
     (∀ j < a, (simTraceAt S rho hn).IsCall (rho.ownKey v) j →
       Before S rho hn (rho.ownKey v) T j) →
     (∀ j, a ≤ j → (simTraceAt S rho hn).IsCall (rho.ownKey v) j →
@@ -555,7 +555,7 @@ private theorem same_pre (hc : Clean S rho true) (T : Nat) : ∀ a,
     exact h
 
 /-- **Today's record is the record of the node here**, in every state that a user reads. -/
-theorem record_at (hc : Clean S rho true) {t k i : Nat}
+theorem record_at (hc : Faithful S rho true) {t k i : Nat}
     (hR : ReadAt (S := S) (rho := rho) (hn := hn) c W η v t k i true) :
     (⟨((simTraceAt S rho hn).state (rho.ownKey v) k).ac.latestConfirmed⟩ : Name S rho hn) =
       memoAt S rho hn c W η v t i := by

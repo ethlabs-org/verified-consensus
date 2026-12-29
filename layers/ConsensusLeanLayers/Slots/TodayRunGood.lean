@@ -55,7 +55,7 @@ theorem restart_of_callsOf {v : V} {k : Nat}
   · cases h
 
 /-- A node that is awake at the tick before and until `t` does not restart in between. -/
-theorem no_restart (hc : Clean S rho on) {v : V} {k : Nat} {t : Time}
+theorem no_restart (hc : Faithful S rho on) {v : V} {k : Nat} {t : Time}
     (hr : (simTraceAt S rho hn).RestartAt (rho.ownKey v) k) (h0 : 0 ≤ t)
     (ht : t < (simTraceAt S rho hn).time k)
     (ha : ∀ u, t ≤ u → u < (simTraceAt S rho hn).time k → E.awake v u = true) : False := by
@@ -78,7 +78,7 @@ theorem no_restart (hc : Clean S rho on) {v : V} {k : Nat} {t : Time}
   exact absurd (simTraceAt_time_mono S rho hn hc.valid (not_lt.1 hle)) (not_le.2 (h2.trans_lt ht))
 
 /-- **The same nodes are up.** -/
-theorem upTo_eq [Ordered S rho hn] (c W η : Time) (hc : Clean S rho on) {s d : Nat}
+theorem upTo_eq [Ordered S rho hn] (c W η : Time) (hc : Faithful S rho on) {s d : Nat}
     (hz : (today S rho c W η).time s d ≤ rho.horizon) :
     (run S rho hn c W η on).upTo s d = (today S rho c W η).up s d := by
   have hv : rho.ExecutionValid := ⟨hc.valid, hc.signed⟩
@@ -237,7 +237,7 @@ private def Sent (S : Setup) (rho : Run (compiled (goldilocks S)) E) (c W η : T
 omit [Ordered S rho hn] in
 /-- **A vote that a node processes** while its slot was this one or the last, the node has sent, or
 two others of the same sender. -/
-private theorem processed (hc : Clean S rho on) {k s : Nat} {x : V} {X : Nat}
+private theorem processed (hc : Faithful S rho on) {k s : Nat} {x : V} {X : Nat}
     {ℓ : ACLabel (goldilocksNode (params (E := E) S hn))}
     (hℓ : (simTraceAt S rho hn).CallAt (rho.ownKey v) k (.ac ℓ)) (hr : ℓ.call ≠ .restart)
     (hm : ℓ.call = .message ⟨rho.ownKey x, s, X⟩ ∨ ∃ e ∈ ℓ.emits, e.msg = ⟨rho.ownKey x, s, X⟩)
@@ -294,7 +294,7 @@ private theorem processed (hc : Clean S rho on) {k s : Nat} {x : V} {X : Nat}
     exact .inr ⟨Y, Z, fun h => hne (h ▸ rfl), sent Y (hsub hy), sent Z (hsub hz)⟩
 
 /-- **A vote that a node has**, it has sent before, or two others of the same sender. -/
-private theorem vote_sent (hc : Clean S rho on) {s t : Nat} {x : V} {X : Name S rho hn}
+private theorem vote_sent (hc : Faithful S rho on) {s t : Nat} {x : V} {X : Name S rho hn}
     (h : .vote s x X ∈ (run S rho hn c W η on).step v t) (hs : s = t / 4 ∨ s + 1 = t / 4) :
     Sent S rho c W η v (time E (t + 1)) s x X.root ∨
       ∃ Y Z, Y ≠ Z ∧ Sent S rho c W η v (time E (t + 1)) s x Y ∧
@@ -377,7 +377,7 @@ theorem block_accepted {t : Nat} {b : Name S rho hn}
     · cases hk
 
 /-- **A block that a node has taken**, it has handed on before, or all have it from the start. -/
-private theorem block_sent (hc : Clean S rho on) {t : Nat} {b : Name S rho hn}
+private theorem block_sent (hc : Faithful S rho on) {t : Nat} {b : Name S rho hn}
     (h : .block b ∈ (run S rho hn c W η on).step v t) :
     (∀ u t', rho.point.HonestAt u t' → b.root ∈ (today S rho c W η).taken u t') ∨
       ∃ m, ∃ t₀ ≤ time E (t + 1), (today S rho c W η).brings m b.root ∧
@@ -393,7 +393,7 @@ private theorem block_sent (hc : Clean S rho on) {t : Nat} {b : Name S rho hn}
 /-! ## What a node that is up has -/
 
 /-- **A node that is up reads what the world says of it.** -/
-theorem reads_world (hc : Clean S rho on) {s d : Nat} (h1 : 1 ≤ d) (h6 : d ≤ 6)
+theorem reads_world (hc : Faithful S rho on) {s d : Nat} (h1 : 1 ≤ d) (h6 : d ≤ 6)
     (hz : (today S rho c W η).time s d ≤ rho.horizon) (hu : v ∈ (today S rho c W η).up s d) :
     let m := (run S rho hn c W η on).state v (4 * s + d)
     (∀ x X, (x, X) ∈ Layers.Node.by' (m.votes s) (4 * s + 6) ↔
@@ -464,7 +464,7 @@ private def Reached (r : TodayCalls.Run (protocol S rho hn c W η on)) (s d : Na
 
 end Source
 
-private theorem good_parts [Ordered S rho hn] (c W η : Time) (hc : Clean S rho on) :
+private theorem good_parts [Ordered S rho hn] (c W η : Time) (hc : Faithful S rho on) :
     let r := run S rho hn c W η on; let w := today S rho c W η
     ∀ s, w.time s 2 ≤ rho.horizon →
       ((∀ d ≤ 6, w.time s d ≤ rho.horizon → r.upTo s d = w.up s d) ∧
@@ -587,6 +587,20 @@ private theorem good_parts [Ordered S rho hn] (c W η : Time) (hc : Clean S rho 
       exact (h2 _).2 (h.proposal hz' _ hm v h1 _ hb (h3 _ hr))
     · rw [hvot]
       exact hr
+
+/-- **A block that a node had by a time in a good slot, others have 1 delay later**, unless their
+root is against it. The first node may be asleep or faulty by now. -/
+theorem block_reaches [Ordered S rho hn] (c W η : Time) (hc : Faithful S rho on) {s d T : Nat}
+    (hz : (today S rho c W η).time s 2 ≤ rho.horizon) (h : (today S rho c W η).Good s)
+    (h2 : 2 ≤ d) (h5 : d ≤ 5) (hT : T ≤ 4 * s + d) {v u : V} {b : Name S rho hn}
+    (hb : b ∈ (run S rho hn c W η on).paper.has v T)
+    (hu : u ∈ (run S rho hn c W η on).paper.up s (d + 1))
+    (hne : d = 4 → u ∉ (run S rho hn c W η on).early (s + 1))
+    (hr : (run S rho hn c W η on).paper.root u (4 * s + (d + 1)) ≤ b) :
+    b ∈ (run S rho hn c W η on).paper.has u (4 * s + (d + 1)) := by
+  have hf := from_at (r := run S rho hn c W η on) (v := v) (T / 4) (T % 4)
+  rw [Nat.div_add_mod] at hf
+  exact ((good_parts c W η hc s hz).2 h d h2 h5 v _ (hf.later hT) u hu hne).2 b hb hr
 
 /-- **A good slot of the world is a good slot of the run.** -/
 theorem goodRead : GoodRead S rho hn on := by
