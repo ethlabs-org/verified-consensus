@@ -65,14 +65,11 @@ import ConsensusLean.Lemmas.Model.OneRun
 
 public section
 
-/-! # The sleepy and outage rows of Goldilocks for every policy
+/-! # The faulty validators fail for every policy
 
-`goldilocks_sleepySafe`, `goldilocks_sleepyLive` and `goldilocks_persists` are the rows
-`SleepyRun.sleepySafe`, `SleepyRun.sleepyLive` and `SleepyRun.persists` at the sleepy and outage
-regimes of a policy: participation as in static Goldilocks, and `NoFaultyQuorum`, which bounds the
-faulty weight in the tables that test a block when it is first accepted. `NoFaultyQuorum` gives
-`FaultyFail` on the run (`compiled_faultyFail`), and the rows use nothing else about the quorum
-rule. -/
+`NoFaultyQuorum` bounds the faulty weight in the tables that test a block when it is first
+accepted. It gives `FaultyFail` on the run (`compiled_faultyFail`). The proofs for the sleepy and
+outage regimes use nothing else about the quorum rule. -/
 
 namespace Consensus.Goldilocks.TableRule
 open Model AsChainShape Shape Simulation Blocks Obligations

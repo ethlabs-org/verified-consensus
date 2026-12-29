@@ -4,10 +4,9 @@ import ConsensusLean.Lemmas.Tactic.Linarith
 
 public section
 
-/-! # The signing gap at a public time
+/-! # The signing gap of responsive signing
 
-`SignGapAt` gives a signing time in `[t, t + (G + 1) · Δ)`; from a public `t` the signing time is
-in `[t, t + G · Δ]` (`SignGapAt.of_public`). -/
+Signing at every public time has signing gap `0` (`signGapAt_true`). -/
 
 namespace Consensus.Goldilocks
 

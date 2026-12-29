@@ -16,15 +16,10 @@ public section
 
 /-! # Signing ticks of a growing run
 
-The facts every growing report path reads from a signing tick:
-
-* a node honest at a public signing time of its calendar, and awake then, has a signing tick there
-  (`signTickAt_of_calendar_at`);
-* a node honest at `t` whose restarts up to `t` all lie by `t_u`, with `t_{u+1} ≤ t`, is joined at
-  every cut at `t` (`joined_of_restart_le_at`);
-* a signing tick at an update deadline has the adjacent update and `ac_to_fg` cuts at the same
-  frame (`update_toFG_of_signTick_at`, from `Healing.toFG_second_cut_of_signing_tick`).
--/
+* A node honest at a public signing time of its calendar, and awake then, has a signing tick there
+  (`signTickAt_of_calendar_at`).
+* A node honest at `t` whose restarts up to `t` all lie by `t_u`, with `t_{u+1} ≤ t`, is joined at
+  every cut at `t` (`joined_of_restart_le_at`). -/
 
 namespace Consensus.Goldilocks.Healing.Growing
 

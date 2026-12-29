@@ -12,11 +12,9 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Outage.Population
 
 public section
 
-/-! # Selected-law transport of an outage lock floor
+/-! # Shared imports
 
-The AC step preserves the lock floor. The selected FG transition changes no AC
-state, and bounded held-store geometry transports the carried block's ancestry.
--/
+This file has no declarations. -/
 
 namespace Consensus.Goldilocks.Compose.Growing
 

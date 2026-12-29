@@ -25,11 +25,13 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 public section
 
-/-! # The fixed anchor's height at its own proposal
+/-! # The logged proposal call
 
-The proposal's payload is the pool filtered against the chosen parent at the proposal
-call. Rows processed at earlier events are in that pool, so a quorum of rows for the
-parent's entry crosses it once the entry is a full FG timeout old. -/
+The event of an honest proposal logs the AC `.proposal` call that made it, on the state that the
+proposal duty reads (`proposal_call_logged`). The parent of the proposal is the head that this call
+returns, and its payload is the attestations of that store for this head
+(`proposal_parent_logged`). A logged signature is the client's answer on the store before its
+attempt (`signAt_attest`). -/
 
 namespace Consensus.EpbsGoldilocks
 

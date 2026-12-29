@@ -11,17 +11,10 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.CatchProjection
 
 public section
 
-/-! # Node-local run facts under growing faults, for the network transport
+/-! # The AC state of a node on the AC projection
 
-The node-local facts of a Goldilocks run that the network transport uses, for a run under growing
-faults, each at a cut at which its node is honest. Each is the static fact on the prefix through
-that cut's time (`Growing.GoldilocksRun.upTo`), where the node is honest throughout:
-
-* `projAC_state_at`, `sendOrAdmit_forward_source_at`: the AC projection holds the node's AC state,
-  and a send or fresh admission is an emission, a message or a block-carried vote;
-* `acBlock_prev_at`, `accept_next_at`: an AC block call follows its FG acceptance at the same time;
-* `sleepyServiceBefore_of_message_relay_at`: the finite Sleepy service from AC message service and
-  node acceptance relay. -/
+`projAC_state_at`: on a Goldilocks run under growing faults, the AC projection holds the AC state of
+a node, at a cut at which the node is honest. -/
 
 namespace Consensus.Goldilocks.Obligations.Growing
 

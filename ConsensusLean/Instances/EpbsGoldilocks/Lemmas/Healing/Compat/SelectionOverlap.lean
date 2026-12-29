@@ -32,13 +32,9 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Shares
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.BlockService
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockChain
 
-/-! # Optimistic selections meeting a three-quarter reference set
+/-! # Finite stamps
 
-An optimistic selection counts three quarters of the committee among actual signers. Against a
-reference set `A₀` of three quarters of the seats, at least half of the seats count for both; with
-fewer than half of the seats bad, a good signer counts for both. When every good reference signer's
-support extends `x`, the selection is comparable with `x`; with `x` itself permitted, the
-selection is at or above `x` (`select_above`), and a selection exists (`select_exists_above`). -/
+The stamp of a list of entries is finite exactly when some entry matches. -/
 
 public section
 
@@ -47,8 +43,6 @@ namespace Consensus.EpbsGoldilocks.AC
 open Goldilocks.AC (ACParams)
 
 variable {sp : ACParams} {Φ : Frame sp.n} {t : Time}
-
-/-! ### Locks on a node's line -/
 
 /-! ### Support grows with the pool, the receipts and the frame -/
 

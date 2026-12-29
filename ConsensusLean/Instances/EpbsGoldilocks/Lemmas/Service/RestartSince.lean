@@ -5,13 +5,11 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelayRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.NetDeliver
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
-/-! # Awake since the stored restart
+/-! # The stored restart time
 
 A restart event stamps the node's restart time with its own time, and no other step changes it,
 so the stored restart time at a cut bounds every earlier restart event from above
-(`le_restartTime_atCut`). A node that ticks at `t` with every earlier restart at or before `w`
-has been awake on `[w, t]`: a sleep in that interval ends in a wake, and every honest wake is a
-restart event before the tick (`awake_since_of_restarts`). -/
+(`le_restartTime_atCut`). -/
 
 public section
 

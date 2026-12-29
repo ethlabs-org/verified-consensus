@@ -42,7 +42,9 @@ import ConsensusLean.Lemmas.Problem.Facts.Regimes
 
 public section
 
-/-! # The outage population at an explicit retained window end -/
+/-! # Shared imports
+
+This file has no declarations. -/
 
 namespace Consensus.Goldilocks.Compose.Growing
 

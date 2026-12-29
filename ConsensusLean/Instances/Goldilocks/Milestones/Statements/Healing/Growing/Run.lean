@@ -6,30 +6,13 @@ public import ConsensusLean.ProtocolBlocks.Milestones.Statements.FGStore.Growing
 
 @[expose] public section
 
-/-! # Goldilocks milestone Healing under growing faults: the run-level statements (statements)
+/-! # Goldilocks milestone Healing under growing faults: the run level
 
-The run-level healing vocabulary and G1.9 (b) (`CacheAcceptance`, the growing form of HR.5) for a
-time-indexed honest set `H` (antitone), over `Growing.GoldilocksRun`: the definitions the growing
-healing proofs read. HR.1–HR.4, H.2 (run), H.3 and H.4 are not
-stated under growing faults. The definitions read the honest set as follows:
+For a time-indexed honest set `H` (antitone), over `Growing.GoldilocksRun`: `CacheAcceptance`, the
+growing form of HR.5 (G1.9 (b)), and `HonestProposalRun`. A node at a cut is honest at the time of
+the cut. The proposer of slot `s` is honest through `t_s + hold` (`Regimes.Growing.hold`).
 
-* **who is honest where**: a node at a cut is honest at the time of the cut; a signer at its
-  signing cut; "the state at `t`" and "after all events at `t`" are read over the validators
-  honest at `t`, and "every honest node by `t`" is every node honest at `t`;
-* **the snapshot height `H_z`** is read over every node while it was honest, up to `c_z`, also over
-  nodes compromised by `c_z`. A signer has an entry of its row's height in its own tree when it
-  signs. So a row signed by `c_z` by a validator honest at its signing has height at most `H_z`, and
-  a higher row was signed after `c_z`, by a validator that was honest at `c_z`;
-* **when faults are charged**: `Healthy(g)` charges `3 f_t ≤ n − 1` at every `t`, and
-  the (K1) clause of HR.1 (c) charges the namers of an entry at the acceptance of the block that
-  they would certify (`Store.Growing.namers`);
-* **the proposer** of a healed slot `s` is honest through `t_s + hold`
-  (`Regimes.Growing.hold`).
-
-The vocabulary that binds no honest set (`FirstCutAfter`, `cutZ`, the constants, `T_heal`) is the
-static one.
-
-Statements only: no proofs here. -/
+Definitions only: no proofs here. -/
 
 namespace Consensus.Goldilocks.Healing.Growing
 

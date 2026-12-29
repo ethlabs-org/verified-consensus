@@ -14,16 +14,9 @@ public section
 
 /-! # Heights along a held chain, and cache acceptance (G1.9 (a))
 
-How the height, the entry and the counted votes move along a chain that an honest node holds, and
-when `update_finality` stores a finalized block. -/
-
-/-! ## Goldilocks FG store: heights along a held chain, and cache acceptance (G1.9 (a))
-
-What one block does to the height, the entry and the progress bits (`step_entry`), and how they
-move along the ancestry that an honest node holds (`anc_h`, `entry_slot`, `entry_parent`). G1.6–G1.8
-use these (`FG/Run/Service`).
-
-G1.9 (a): the justification step does not raise the head height floor for `σ = σ[B]`. -/
+What one block does to the height, the entry and the progress bits (`step_entry`), how they move
+along the ancestry that an honest node holds (`anc_h`, `entry_slot`, `entry_parent`), and when
+`update_finality` stores a finalized block (`cache_acceptance`). -/
 
 namespace Consensus.Goldilocks.Store
 
@@ -221,12 +214,6 @@ theorem cache_acceptance : CacheAcceptance P ACP := by
   exact Relation.ReflTransGen.refl
 
 end Consensus.Goldilocks.Store
-
-/-! ## A progress quorum on a held chain ends the height
-
-An attestation for the entry of a height, once on a chain, stays counted while the height lasts. So
-a mature block enters the next height if a quorum has such attestations in it or below it
-(`cross_of_rows`). -/
 
 namespace Consensus.ProtocolBlocks
 

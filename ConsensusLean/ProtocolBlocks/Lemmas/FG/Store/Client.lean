@@ -8,11 +8,9 @@ import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Transition
 
 public section
 
-/-! # What a validator signs from its store
+/-! # The entry that a source names
 
-The entry and the finality pair in a vote are held and justified in the store of its signer. -/
-
-/-! ## Justifications and finality pairs of a reachable FG store -/
+The entry that a source block names is held and is the entry of its own state (`source_entry`). -/
 
 namespace Consensus.ProtocolBlocks
 
@@ -21,11 +19,6 @@ open Consensus.Goldilocks
 variable {P : Params} {ACP : Type} {acp₀ : ACP} {st : Store P ACP}
 
 end Consensus.ProtocolBlocks
-
-/-! ## What a validator client signs from a store
-
-The entry that a source block names is held (`source_entry`), and the fields of the attestation that
-`create_attestation` signs (`createAtt_fields`). -/
 
 namespace Consensus.ProtocolBlocks
 

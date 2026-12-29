@@ -26,7 +26,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.SignedRows
 
 public section
 
-/-! # Suppliers of the sleepy kernels: `faultyFail_of_two` (stock), `historical_facts` (any rule) -/
+/-! # Suppliers of the sleepy kernels: `faultyFail_of_two` (stock) -/
 
 namespace Consensus.Goldilocks.Compose.Growing.SleepyKernel
 

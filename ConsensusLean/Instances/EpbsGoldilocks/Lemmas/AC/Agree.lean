@@ -13,7 +13,9 @@ import ConsensusLean.Lemmas.Model.Protection
 import ConsensusLean.Lemmas.Model.SysLog
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 
-/-! # Agreement at a HEAD cast -/
+/-! # The beacon of a node
+
+If roots are injective on the frame's tree, the beacon of a node is the block with its root. -/
 
 public section
 

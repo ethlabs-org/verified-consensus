@@ -28,27 +28,13 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 
 public section
 
-/-! # Relay of a HEAD ballot before the next slot's freeze
+/-! # Casts as sends, and the payload behind a FULL parent
 
-A HEAD ballot sent or admitted by an honest node before `ts(s) + 2Δ` reaches every honest node
-whose relay deadline falls before the freeze `ts(s+1) − Δ = ts(s) + 3Δ` of the next slot; when the
-receiver did not restart after `ts(s)`, its pool still holds the ballot, stamped before the
-freeze, or two other slot-`s` ballots of the same signer (the equivocation cap of the pool)
-(`head_held_before_freeze`). This is stock Goldilocks' `CarryAt.holds` under its `joined` premise
-(`Milestones/Spec/AC/Premises.lean`), at the event cut of the receiver.
-
-The AC pool only grows, with fixed stamps, except at a restart (`HeadStep`); an AC receipt of
-the ballot, or the node's own emission of it, leaves it pooled or capped (`HeadIn`).
-
-At a cast the premises of the head relay hold: a HEAD in a tally is the caster's send in its
-slot's voting window (`head_cast_sends`), and the caster did not restart after the previous
-slot's start (`head_cast_restarts`, the cast's `joined`). So the previous slot's honest casts are
-held at every later cast (`heads_relayed_at_cast`).
-
-Every pooled HEAD was admitted, or emitted, by its node at its stamp (`pool_head_admitted`), and a
-regular tally reads the whole pre-call pool of its slot at `ts(s+1) + 2Δ`, supporting only entries
-stamped before `ts(s) + 2Δ` (`AC.RegTally`). So two regular reads of one slot hold each other's
-resolved support, or an equivocation of its signer. -/
+* A HEAD in a tally is the caster's send, at a time in its slot's voting window
+  (`head_cast_sends`).
+* If a stored block builds on its parent as FULL, the node holds an envelope of the parent and a
+  sample of its payload (`full_parent_ready`).
+* An envelope that was sent or admitted is not rooted at genesis. -/
 
 namespace Consensus.EpbsGoldilocks
 

@@ -4,10 +4,10 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Inclu
 
 @[expose] public section
 
-/-! # The four reads of G4(b)
+/-! # Reads of an honest proposal's block
 
-Neither regular beacon row requires prompt votes. Only optimistic reads require a recovered
-batch start and early vote arrival. -/
+`BeaconAtSix`: every ready reader has the block on its confirmed chain six delays after the slot
+starts. `AwakeJoined`: a reader is awake and has joined throughout an interval. -/
 
 namespace Consensus.EpbsGoldilocks.Batch
 

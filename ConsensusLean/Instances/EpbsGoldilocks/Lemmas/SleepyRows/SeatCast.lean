@@ -10,12 +10,10 @@ import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.CatchUp
 
-/-! # A ready committee member casts its HEAD
+/-! # When a ready node restarted
 
 The stored restart time is that of an earlier restart event (`restartTime_atCut`). A ready node
-restarted only before its awake window (`ready_restart_event_le`, `ready_restartTime`), so a
-committee member ready at the HEAD duty `t_m + Δ` has joined and casts a recorded HEAD of slot
-`m` (`ready_seat_casts`, from `seat_casts_by_deadline`). -/
+restarted only before its awake window (`ready_restart_event_le`, `ready_restartTime`). -/
 
 public section
 

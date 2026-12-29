@@ -3,22 +3,11 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Spec.AC
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Locks
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Refined
 
-/-! # Kernel of post-reset fast-lock compatibility
+/-! # The ballots behind a count
 
-State-level steps of the cross-node fast-lock argument, in one frame. A fast lock is written
-either by the optimistic step (three quarters of the committee among the actual signers) or
-by the regular step (half of the committee as non-equivocating resolved supporters, below a
-strict majority of the participants).
-
-* Two such signer sets of one slot meet, e.g. a three-quarter set and a half set in some signer.
-  A common signer whose counted ballot is the same on both sides makes the
-  two targets comparable (`comparable_of_common`).
-* Across slots, `unlock` moves every older lock onto the line of a target that half of the
-  committee supports or opposes by equivocation (`unlock_comparable_of_opposed`). The hypothesis
-  that the counted ballots are in the reader's *resolved* support is where an optimistic lock's
-  `actual` count, which reads held ballots, must meet the unlock count, which reads resolved
-  ones.
-* A fast lock whose honest counted ballots all extend `x` is comparable with `x`. -/
+In one frame: every actual signer of a node has a held ballot that extends the node and names a
+block of the frame. A score of at least `m`, without a wildcard, comes from `m` participants with
+exactly one held ballot each, which is resolved and counts for the score. -/
 
 public section
 

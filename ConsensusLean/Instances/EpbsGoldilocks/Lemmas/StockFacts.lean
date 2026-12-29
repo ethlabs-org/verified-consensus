@@ -21,7 +21,6 @@ Each regime bounds the number of faulty validators. Under the stock rule the bou
 about the quorum rule that the proofs use on the run trace:
 
 * `healthy_quorumFacts`: below a third of faults, all four `QuorumFacts`;
-* `sleepy_faultyFail`, `outage_faultyFail`: below a quorum of faults, `FaultyFail`;
 * `certsAgree_of_faultCount`: while two quorums share more validators than are faulty,
   `CertsAgree`. -/
 

@@ -64,12 +64,9 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.TargetSlot
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.SlotStartOwn
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Output
 
-/-! # The optimistic window along a run
+/-! # The size of a HEAD committee
 
-The window invariant (`baseWin_step`) holds at the last cut before the slot starts: the locks are
-comparable with `x` there (O1, a premise), and no vote of the slot is pooled yet, so the batch is
-not full. It is carried to a read at a time `u` of the slot's first two delays, where a full batch
-gives the confirmation and a fast lock of the slot at or above `x` (`window_read`). -/
+On a valid run the HEAD committee of every slot has `committeeSize` seats. -/
 
 public section
 

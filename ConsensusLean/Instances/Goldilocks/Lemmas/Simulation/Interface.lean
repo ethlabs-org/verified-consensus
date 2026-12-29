@@ -31,7 +31,7 @@ kept)** and **G1.5, evidence binding**, over the Goldilocks shape of `AsChainSha
   obligations include the horizon and do not depend on a future awake time.
 * **Reads** (`ReadIsOut`): the chain trace reads the shape's outputs of the node state at the
   shape's clock, which is the time of the node's last tick or restart (`lastClock`).
-* **Genesis freshness** (`GenesisFresh`): tagged roots exclude genesis from every observed item,
+* **Genesis freshness**: tagged roots exclude genesis from every observed item,
   so `NoColl` over the canonical engine trace needs no genesis premise.
 * **G1.5 (a), `conflicts` is E1/E2** (`ConflictsIff`): the instance's `conflicts` holds exactly
   of two canonical attestation objects whose attestations are `slashable` (E1/E2 of fg.tex).
@@ -51,7 +51,7 @@ Not in `Challenge`: this module is outside the challenge's import closure, the c
 `milestone_statements_modules`. Its statements are proved in `Lemmas/Simulation` (`readIsOut`,
 `conflicts_iff`) and used by the proofs; the growing-fault forms of the
 simulation, the `NoColl` transport and G1.5 (b) and (c) are proved in `Lemmas/Growing/Simulation`
-(`simTraceAt_simulates`, `noCollRun_simTraceAt`, `held_att_in_view_at`, `final_accountable_at`).
+(`simTraceAt_simulates`, `noCollRun_simTraceAt`, `held_att_in_view_at`).
 
 These proof-side claims and their characterisers are outside the trusted surface. -/
 

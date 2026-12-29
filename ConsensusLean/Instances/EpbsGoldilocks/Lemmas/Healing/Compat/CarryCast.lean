@@ -13,19 +13,16 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CastInput
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Lemmas.Model.Credentials
 
-/-! # Every honest seat casts its HEAD ballot
+/-! # A seat casts its HEAD by the deadline
 
-ePBS's `vote_of_awake_joined_at` (stock Goldilocks): a seat of the
-slot-`m` committee whose key is honest through the horizon, awake from the GST `g ≤ ts(m-1)` on,
-emits a HEAD ballot of slot `m` by the slot's deadline `ts m + Δ` (`honest_seat_casts`), from the
-regime-free `seat_casts_by_deadline`.
+A committee seat of slot `m` that ticks at `ts m + Δ`, joined and honest then, has emitted a HEAD of
+slot `m` by that tick (`seat_casts_by_deadline`).
 
-The node ticks at the deadline (`tick_total`), joined (its restarts are wakes, so at or before
-`max g 0`) and with its HEAD permission (its seat, kept since `Family.init`). That tick's AC call
-`tryHead` either finds the guard `voted` already at `m` or casts and sets it to `m`; either way
-the guard is `m` after the event (`EmitOnce` bounds it by the slot). A guard at `m` with the
-permission records a slot-`m` emission of the node's key in its tallies (`VotedEmits`), which is
-an emission at an earlier event. -/
+The node has its HEAD permission (its seat, kept since `Family.init`). That tick's AC call `tryHead`
+either finds the guard `voted` already at `m` or casts and sets it to `m`; either way the guard is
+`m` after the event (`EmitOnce` bounds it by the slot). A guard at `m` with the permission records a
+slot-`m` emission of the node's key in its tallies (`VotedEmits`), which is an emission at an
+earlier event. -/
 
 public section
 

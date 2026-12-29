@@ -67,8 +67,6 @@ theorem honestPass_stock [P.fg.StockRule] {tr : RunTrace A} {H : Time → Set (F
     HonestPass tr H b :=
   fun _ k _ _ _ hk _ _ _ => honest_on_of_faults (hf _ (h0 k) hk) _
 
-/-! ### What `CertsAgree` gives about held blocks -/
-
 end Consensus.Goldilocks
 
 end

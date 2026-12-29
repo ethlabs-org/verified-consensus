@@ -17,7 +17,7 @@ public section
 
 Over a run (`Node.LocalRun`), the FG state of an honest node changes only at its accepted blocks
 and processed attestations (`fg_step`; it is a reachable FG state, `Compose.fg_reachable`), its
-`Σ.h_max` only grows (`hmax_mono`), its blocks other than genesis were accepted at earlier cuts
+blocks other than genesis were accepted at earlier cuts
 (`Compose.tree_cases`) and its pool holds attestations processed at earlier cuts
 (`pool_processed`). -/
 

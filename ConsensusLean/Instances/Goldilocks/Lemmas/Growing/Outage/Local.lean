@@ -27,18 +27,10 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.GoldilocksAC
 
 public section
 
-/-! # Outage under growing faults: the store of a node at a read time
+/-! # The tree of a node at a read time
 
-Facts about the store of a node `y` at cut `i`, read at a time `d ≥ 0` at which `y` is honest
-and after every cut before `i` (the read-time form): each is the static fact on the prefix through
-`d`, where the node's states up to `i` are the run's.
-
-* `tree_held_at`: the tree is held while honest;
-* `tree_mono_at`, `F_mono_at`: the tree grows and `Σ.F` only extends, from an earlier cut;
-* `held_anc_at`: ancestry inside the blocks held while honest, ending in the tree, is ancestry in
-  the store;
-* `frameOK_at`, `reachable_at`: the frame is well formed and the store reachable;
-* `frame_mem_of_tree_at`: frame blocks above a block stay in a later frame that holds it. -/
+Let `y` be honest at a time `d ≥ 0` that no cut before `i` exceeds. Then the tree of `y` grows up to
+cut `i`. -/
 
 namespace Consensus.Goldilocks.Compose.Growing
 

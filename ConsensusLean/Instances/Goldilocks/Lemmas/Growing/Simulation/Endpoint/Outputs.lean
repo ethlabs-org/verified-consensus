@@ -13,16 +13,15 @@ public section
 
 /-! # Engine output transport under growing faults
 
-The engine's output validity, without a constant-fault premise. An engine reader honest at its
-engine cut `i` is read at the trace cut `cutMap i`. Every trace cut before it is at a time no
-later than `rho.cutTime i` (`cutMap_time_le`), so the prefix of the canonical trace through
+What an engine reader holds is in its view, without a constant-fault premise. An engine reader
+honest at its engine cut `i` is read at the trace cut `cutMap i`. Every trace cut before it is at a
+time no later than `rho.cutTime i` (`cutMap_time_le`), so the prefix of the canonical trace through
 `rho.cutTime i` is a static run for the keys honest then (`prefix_reader_at`), and the static
 node rows apply there:
 
 * `accepted_in_view_at`, `held_in_view_at`, `held_att_in_view_at`: held blocks and their
   attestations are in the reader's engine view (no honesty premise for the acceptance itself);
-* `upTo_state_cutMap`: earlier mapped cuts read identically on a later prefix;
-* `engine_outputValid_at`: the outputs are valid. -/
+* `upTo_state_cutMap`: earlier mapped cuts read identically on a later prefix. -/
 
 namespace Consensus.Goldilocks.Simulation
 

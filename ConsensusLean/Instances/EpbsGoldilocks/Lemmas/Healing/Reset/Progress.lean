@@ -11,7 +11,10 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.CatchUp
 
 public section
 
-/-! # Nonfinal progress and the drain budget -/
+/-! # A ready proposer proposes
+
+A validator that is selected for a positive slot and ready at its start releases a proposal of that
+slot. Nothing is asked of the other validators. -/
 
 namespace Consensus.EpbsGoldilocks
 

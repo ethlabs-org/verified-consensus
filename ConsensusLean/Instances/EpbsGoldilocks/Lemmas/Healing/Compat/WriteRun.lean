@@ -10,11 +10,10 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.PoolSeats
 
 /-! # Fast locks across events, with their writing reads
 
-The run lift of `Compat.WriteStep` (LockWrite.lean), as `Compat.RMoved` (RefinedCounted.lean) lifts
-`Compat.LockStep`: every fast lock of a node state `L` is a fast lock of an earlier state `P0`
-moved to a refined ancestor in `L`'s store, or lies, in `L`'s store, below a node confirmed by a
-tally appended since `P0` (`WMoved`). Keep steps preserve the tally suffix (LockRun.lean), so the
-writing tally stays in the node's tallies. -/
+The run lift of `Compat.WriteStep` (LockWrite.lean): every fast lock of a node state `L` is a fast
+lock of an earlier state `P0` moved to a refined ancestor in `L`'s store, or lies, in `L`'s store,
+below a node confirmed by a tally appended since `P0` (`WMoved`). Keep steps preserve the tally
+suffix (LockRun.lean), so the writing tally stays in the node's tallies. -/
 
 public section
 

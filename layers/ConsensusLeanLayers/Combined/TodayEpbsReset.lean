@@ -10,11 +10,11 @@ public import ConsensusLeanLayers.Optimistic.Reset
 `Optimistic/Reset` on places, with the same conditions and the same numbers. Heights, the frame and
 the rounds do not see payloads: a block and both ways to go on after it have the same height and
 came to it with the same block, and a vote for finality names a block. In today's library the round
-is the same too (`EpbsGoldilocks/Lemmas/Healing/Reset/Round.round_of_warm`).
+is the same too.
 
 What ePBS has to supply on its own is what the round is given: that in a frame that stays, every
 vote of a slot extends the place of its sole leader's block, and that this block is at most one
-height behind (`FollowedReport` and `OwnHeight` there). Voters may name different places of the
+height behind. Voters may name different places of the
 block. All of them extend its own place, which is what counts here.
 
 `pairRank` decides between two pairs of one height. It is left open which order the nodes of this

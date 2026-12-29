@@ -18,9 +18,8 @@ The trusted regimes bound the number of faulty validators, which says something 
 only at the stock rule. The proofs take these premises instead:
 
 * `HealthyFor`: `System.Healthy` with `QuorumFacts` in place of the bound;
-* `RunHealthy`, `RunSleepy`: a clean run with the premises of its regime;
-* `DrainedFrom`: the trusted `DrainedAt` at a height `rh` with the facts of `ResetBound`, in place
-  of `resetHeight`. -/
+* `RunHealthy`: a clean run with `HealthyFor`;
+* `FaultyShort`: the faulty validators alone never pass a certificate. -/
 
 namespace Consensus.EpbsGoldilocks
 open Goldilocks FGProjection.RunCuts

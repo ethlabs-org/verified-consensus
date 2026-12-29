@@ -11,12 +11,11 @@ public section
 /-! # One-run correctness and the system-level definition
 
 `Spec/Correct` states the guarantees on single runs of the execution model; `CorrectProtocol`
-(`Milestones/CorrectProtocol`) states them on an abstract system with a progress reader, on which
-the protocol proofs work. The system-level table gives the sleepy guarantees on a run
-(`sleepyRun_of_rows`), the healthy ones on every run (`HealthyCorrect.of_system`), and each
-guarantee of `AlwaysRun` that it covers on the runs without a forged signature. `Occurs` gives the
-system-level witnesses (`realizable_of_occurs`). They give it back together with its two outage
-fields (`OutagesOccur`, `occurs_of_realizable`), which ask for a late message and for a read. -/
+(`Milestones/CorrectProtocol`) states them on an abstract system with a progress reader. The regimes
+of the two are the same (`sleepy_iff`, `healthy_iff`, `outage_iff`), and non-framing carries over
+(`nonFraming_of_system`). `Occurs` gives the system-level witnesses (`realizable_of_occurs`). They
+give it back together with its two outage fields (`OutagesOccur`), which ask for a late message and
+for a read. -/
 
 namespace Consensus
 

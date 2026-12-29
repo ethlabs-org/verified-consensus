@@ -22,7 +22,10 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Service.Inclusio
 
 public section
 
-/-! # Actual proposals from healthy preparation duties -/
+/-! # A ready duty produces a proposal
+
+A designated proposer that is ready at the start of its slot, and honest through the duty's hold,
+proposes at the start of the slot. -/
 
 namespace Consensus.Goldilocks.Obligations.Growing
 

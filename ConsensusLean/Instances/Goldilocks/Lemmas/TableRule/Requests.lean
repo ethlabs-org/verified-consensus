@@ -7,11 +7,10 @@ import ConsensusLean.Lemmas.Tactic.Linarith
 
 public section
 
-/-! # Submitted requests are finalized
+/-! # Submitted requests
 
-`requested_of_live` proves `SetCorrect.requested` for every mechanism from `healthyLive` of the
-property table, at the final output, where a final read is exactly the finalized chain's
-transactions. -/
+`Requested` is `SetCorrect.requested` at one index and one GST. With the eager relay, a mempool
+holds only what was submitted by then. -/
 
 namespace Consensus.Goldilocks.TableRule
 open Model FG

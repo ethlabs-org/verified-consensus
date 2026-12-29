@@ -54,8 +54,7 @@ theorem periodicRun_label_ac {i : Nat} {c : Cut Compose.Test.idleAC}
 /-- (a) The infinite periodic run of `ConsensusLeanTest/Goldilocks/Run/Statements` (one honest
 validator ticking at every time) satisfies `Healthy(0)` (with `Δ_F = 1`), `CatchRun` (for every `κ`)
 and `NoRestartAfter` (for every time) together with the run laws, on an infinite run over `idleAC`
-(`CatchRun` vacuously: no block is accepted). `HSShared` and `Prop⁺` need the Goldilocks AC and
-have no example. -/
+(`CatchRun` vacuously: no block is accepted). -/
 theorem periodicRun_healthy_catch_noRestart
     (sg : Compose.Test.idleAC.Msg → Fin Compose.Test.P₁.n) (κ t : Time) :
     Node.LocalRun (fun _ => Compose.Test.v₀) Compose.Test.dg₁ Set.univ sg Compose.Test.periodicRun ∧

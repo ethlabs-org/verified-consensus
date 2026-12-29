@@ -5,18 +5,9 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.LockChain
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Locks
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Refined
 
-/-! # Locks on a candidate's line
+/-! # The held ballots of a pool view
 
-The per-call state steps of obligation O1 of G4(b), in one frame. The invariant is that every rooted
-stored lock of slot at least `lo` is comparable with the candidate node `b`. Every AC call keeps it,
-when an optimistic step of a slot at least `lo` reads a pool whose honest ballots of that slot are
-on `b`'s line, and an unlock against a batch supporting `b` extends it to every slot. The lift
-through node events is separate.
-
-An AC call but a restart is a sequence of three kinds of write (`CallWrite`): a voter walk, the PTC
-walk, or a write that keeps the voting guard and appends no voter tally. A relation between the
-states before and after a call follows from these cases alone (`callWrite_step`), without opening
-the handlers again. -/
+A held ballot of the view of a slot is a pool entry of that slot. -/
 
 public section
 

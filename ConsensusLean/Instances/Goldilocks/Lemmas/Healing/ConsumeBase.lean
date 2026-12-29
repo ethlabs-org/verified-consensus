@@ -27,20 +27,15 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.AC.BestChild
 
 public section
 
-/-! # Goldilocks Healing, HS.5: the shared facts of the consumption step
+/-! # Goldilocks Healing: an honest node accepts its own block
 
-Facts that the steps of HS.5's consumption shared; the steps themselves are removed with HS.4 and
-HR.3 (retired, owner decision):
-
-* blocks: an honest proposal is accepted by its proposer at its cut (`accept_of_proposesAt`), and
-  ancestry does not raise the slot (`slot_le_of_anc`);
-* sources: an `ac_to_fg` return is held (`toFG_mem_tree`). -/
+An honest node accepts its own block, and so an honest proposal, at its cut
+(`accept_of_ownBlockAt_from`, `accept_of_proposesAt_from`). The right end of an ancestry inside a
+set is in the set, if the left end is (`mem_of_anc_right`). -/
 
 namespace Consensus.Goldilocks.Healing
 
 open AC (ACParams Payload gbar)
-
-/-! ## Cuts -/
 
 variable {sp : ACParams}
   {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)} {H : Set (Fin sp.n)}
@@ -92,8 +87,6 @@ theorem mem_of_anc_right {n : Nat} {FGP ACP : Type} {S : Set (Block n FGP ACP)}
   induction h with
   | refl => exact hA
   | tail _ hst _ => exact hst.2.1
-
-/-! ## Sources and votes -/
 
 end Consensus.Goldilocks.Healing
 

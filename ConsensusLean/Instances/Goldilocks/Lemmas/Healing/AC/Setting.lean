@@ -20,10 +20,9 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Agree.Opponents
 
 public section
 
-/-! # Goldilocks Healing: the healthy setting (healthy driven AC traces)
+/-! # Goldilocks Healing: the restart time of a state
 
-The healthy premises over an AC trace up to a horizon (`HealthyBaseUpTo`), and the
-`restart_time` of a state of an honest node: the time of its latest restart
+The `restart_time` of a state of an honest node is the time of its latest restart
 (`restartTime_state`). -/
 
 namespace Consensus.Goldilocks.AC

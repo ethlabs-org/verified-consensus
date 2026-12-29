@@ -20,15 +20,9 @@ about a payload. One of them may know less.
 | `healed` | all ready users from the certified heal point of a healthy run on |
 | `outage` | whoever is ready before an outage with whoever is ready 9 delays after it or later |
 
-**Against the statements of older proofs** (`AnyRule.HealthyReadPoint.healed`,
-`AnyRule.OutageReadPoint.protection`, `AnyRule.SleepyLayer1`):
-* `outage` and `sleepy` say the same, in the certified situations.
-* `healed` has other conditions, and neither statement gives the other. There users agree from 6
-  delays after a leader's block on, if finality was reset before by a lock of an honest node. Here
-  nothing is asked of locks: honest leaders came until the heal point, and users agree from this
-  point on. The timeout is `fgSlots` or more, and at least 6.
-* That the block of a leader is in what all users read later is the third part of `healed` there.
-  Here this is `Included.blockHealed` in `EpbsIncluded`.
+For `healed`, honest leaders came until the heal point, and nothing is asked of locks. The timeout
+is `fgSlots` or more, and at least 6. That the block of a leader is in what all users read later is
+`Included.blockHealed` in `EpbsIncluded`.
 
 `EpbsAgreeProof` proves it. -/
 

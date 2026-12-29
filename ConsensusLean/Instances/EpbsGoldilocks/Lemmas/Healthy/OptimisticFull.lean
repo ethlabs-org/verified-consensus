@@ -31,14 +31,10 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 import Mathlib.Tactic.Ring
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadReceipt
 
-/-! # The optimistic FULL read: the payload side
+/-! # A prompt release gives a prompt envelope
 
-G4(b) optimistic FULL reads `⟨b, FULL⟩` in the slot-`(s+1)` batch. Beyond the beacon read,
-a FULL node needs its payload ready at the reader: an envelope binding `b` held, and a sample of
-its payload. `PromptEnvelope` supplies an honest holder by the first deadline. Its admission
-and sample stamp suffice, regardless of who released it. After GST it reaches an honest reader
-(`envelope_held_before_of_max`), and the reader holds its payload stamp within a further delay of
-its wake (`sample_before_max`). Stock Goldilocks has no payload and no analogue. -/
+`PromptEnvelope` asks that some honest node holds the envelope of a block by the first deadline. A
+builder that releases on time is such a node, for every block but genesis. -/
 
 public section
 

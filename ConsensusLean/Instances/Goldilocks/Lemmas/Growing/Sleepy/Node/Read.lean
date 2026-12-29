@@ -43,16 +43,10 @@ public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Regimes.G
 
 public section
 
-/-! # Goldilocks under `Sleepy` with growing faults: confirmed reads and the effective record
+/-! # The tree of a reader is held while honest
 
-The read facts for a reader honest at the read time `t`: the state of `y` before cut `i`, every
-earlier cut at a time `≤ t ≤ b`, `y ∈ H t`.
-
-* `confirmed_read_on_chain_at`: a confirmed read is held while honest and is on the chain of the
-  origins within `b` (an ancestor of the effective record, which is the record's block or `Σ.F`);
-* `SleepyInvariantUpTo.read_compatible_at`: two such reads are compatible;
-* `SleepyInvariantUpTo.effective_record_mono_at`: the effective record only extends;
-* `ready_read_record_at`: the ready read is the effective record. -/
+Let `y` be honest at the read time `t`, and let every cut before `i` be at a time `≤ t`. Then the
+tree of `y` before cut `i` lies in the blocks held while honest. -/
 
 namespace Consensus.Goldilocks.Compose.Growing
 

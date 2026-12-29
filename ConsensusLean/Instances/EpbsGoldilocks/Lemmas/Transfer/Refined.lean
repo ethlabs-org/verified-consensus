@@ -66,7 +66,12 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Progress
 import ConsensusLean.Lemmas.Model.Protection
 import ConsensusLean.ProtocolBlocks.Lemmas.Frame
 
-/-! # Refined ancestry transport and pre-retreat walk replay -/
+/-! # What a proposal reads, and what an honest voter sees of it
+
+* The proposal duty reads the finality store of the cut before its event: the first duty of the tick
+  admits no block (`proposalRead_fg_eq_atCut`).
+* A signed proposal of an honest proposer's slot that is in an honest voter's view has the content
+  of the proposal that was released (`signedProposal_eq_of_view`). -/
 
 public section
 

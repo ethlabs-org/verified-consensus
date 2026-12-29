@@ -9,8 +9,7 @@ public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.AC.Growing
 The AC premises and honest-object facts (`Spec/AC/Premises`, `Spec/AC/Events`) for a time-indexed
 honest set `H`:
 
-* `HonestFrameBlockAt`, `EarlierVotesExtendAt`, `Growing.Carry`: the frame blocks, votes and
-  `Carry` premise of nodes honest at the cut read;
+* `HonestFrameBlockAt`: the blocks of the frames of nodes honest at the call;
 * `Growing.HonestObjects`: votes whose signer is honest at the reading cut were emitted by it;
   frame blocks carry their slot's proposer; and a proposer honest at both reading cuts has one
   block per slot in the frames read (a proposer compromised later can sign a second block of an

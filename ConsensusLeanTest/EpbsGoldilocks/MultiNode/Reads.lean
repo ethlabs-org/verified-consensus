@@ -5,7 +5,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.Agree
 
 @[expose] public section
 
-/-! # ePBS Goldilocks M2 (lane W2): G4(b) reads
+/-! # ePBS Goldilocks: the premises of the reads of a block
 
 The long run `LongRun.R1` (two validators, `Δ = 1`, horizon `14`): validator `0` is awake
 throughout, holds every C1 and PTC seat and self-builds `B1` at slot `1` (time `t = 4`);
@@ -14,15 +14,14 @@ validator `1` is honest, never awake, and proposes the later slots, so nothing e
 * `longRun_valid`: validity, no excuse, and every held stamp is of a payload in `avail1`, the
   payloads of honestly released envelopes (`B1`'s from time `4`, nothing before:
   `avail1_before`).
-* `longRun_reads`: the read premises of G4(b) (`ProposalReads`) for `B1`: it is `Proposed` at
+* `longRun_reads`: the read premises of G4(b) for `B1`: it is `Proposed` at
   event `4` by a ready proposer, its builder releases on time (`PromptRelease`), and validator `0`
   is a `ReadyRead` reader at `t + 2Δ = 6`, `t + 6Δ = 10` and `t + 10Δ = 14`, awake and AC-joined
-  throughout both batch windows `[t, t + 2Δ]` and `[t + 4Δ, t + 6Δ]` (the guard of `6d6dafae7`).
-* `longRun_sleepy`: the run is `Sleepy`, so the antecedent of the `t + 6Δ` beacon read holds
-  through its `Sleepy` disjunct.
+  throughout both batch windows `[t, t + 2Δ]` and `[t + 4Δ, t + 6Δ]`.
+* `longRun_sleepy`: the run is `Sleepy`.
 
 `HealthyBatch` does not hold in this run: validator `1` is honest and asleep, against the full
-participation of `Healthy`. The vacuity note lists what a Healthy multi-slot witness needs. -/
+participation of `Healthy`. -/
 
 namespace Consensus.EpbsGoldilocks.MultiNode.Reads
 

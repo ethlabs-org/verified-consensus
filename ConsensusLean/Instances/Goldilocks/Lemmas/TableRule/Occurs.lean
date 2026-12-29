@@ -12,18 +12,11 @@ import ConsensusLean.Lemmas.Tactic.Linarith
 
 public section
 
-/-! # The weighted regimes occur
+/-! # The healthy regime occurs with bad proposers
 
-`weighted_occurs`: the regimes of a changing validator set occur, for Goldilocks that counts with
-any mechanism. `weighted_sleepyOccurs`: the sleepy and outage ones need no assumption set. The runs
-are those of a fixed set (`Shape.occurs_of_quiet`): the only
-transaction is `0`, which is no request, so every table that tests a block still has the weights of
-genesis, and one validator at most is faulty.
-
-`weighted_badProposer`: the healthy regime also occurs with a faulty proposer in every window.
-
-These runs show that the regimes are not empty. That changes happen is a separate claim
-(`ChangesOccur`). -/
+`weighted_badProposer`: with a changing validator set, the healthy regime also occurs with a faulty
+proposer in every window. The run is that of a fixed set, so it does not show that changes happen.
+That is a separate claim (`ChangesOccur`). -/
 
 namespace Consensus.Goldilocks.TableRule
 open Model AsChainShape Shape

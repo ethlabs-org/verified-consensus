@@ -48,10 +48,10 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Ledger
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.BlockService
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LogStep
 
-/-! # The regular update tick in the run
+/-! # The time of a regular update
 
-A node's tick at `t_m + 6Δ = t_{m+1} + 2Δ` logs, as its first call, the AC tick that runs the
-regular update of slot `m`; no later call of the event writes the record. -/
+The regular update of slot `m` is at `t_m + 6Δ = t_{m+1} + 2Δ` (`updateTime`), which lies in slot
+`m + 1`. -/
 
 public section
 

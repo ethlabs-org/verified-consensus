@@ -13,12 +13,9 @@ import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Frame
 import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Invariant
 import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.LineViability
 
-/-! # A viable beacon line is in the voter's walk domain
+/-! # From refined to beacon ancestry
 
-The FG side of G4(b) gives the beacon line of the candidate `b` in the viable tree of the
-voter's domain `S`. The walk domain is over refined nodes: a PENDING or EMPTY node on `b`'s line
-is in it by the line alone; a FULL node also needs its local sample and its timing clause, the
-separate status checks. -/
+If a refined node extends a node of a block, its beacon descends from that block. -/
 
 public section
 

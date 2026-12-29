@@ -4,12 +4,10 @@ import ConsensusLean.Lemmas.Model.OneRun
 
 public section
 
-/-! # Correct while the validator set changes, in the groups of `Spec/Correct`
+/-! # Changes of the validator set happen
 
-`Split.Correct` says what `TableRule.Correct` says, with the guarantees in the groups of a fixed
-validator set (`AlwaysRun`, `SleepyRun`, `HealthyRun`) instead of the property table, and on every
-run, also one with a forged signature. The proofs establish this form; `Split.Correct.table` gives
-the stated one. -/
+`ChangesOccur` says that changes really happen on clean runs. So the statements about a changing
+validator set are not only about runs in which it stays the same. -/
 
 namespace Consensus.Goldilocks.TableRule.Split
 noncomputable section

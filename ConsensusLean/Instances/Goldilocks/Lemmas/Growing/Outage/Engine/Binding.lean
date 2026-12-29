@@ -12,11 +12,9 @@ public section
 
 The dictionary `voteK S rho` of the keys a run selects for each slot's vote role, and the fact
 that it binds that selection (`voteK_bindsSel`). In a valid run each committee has
-`committeeSize` members (`voteK_ncard`, from the admissible selection), so it is nonempty
-(`voteK_nonempty`), and the committee of the slot of a time `t ≥ 0` is the selection the
-participation premises read at `t` (`mem_voteK_iff_selected`).
-
-An outage query's committee dictionary `Q.K` is the `voteK` of its run. -/
+`committeeSize` members (`voteK_ncard`, from the admissible selection), so it is nonempty, and
+the committee of the slot of a time `t ≥ 0` is the selection the participation premises read at
+`t` (`mem_voteK_iff_selected`). -/
 
 namespace Consensus.Goldilocks.Obligations.Growing
 

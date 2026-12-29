@@ -19,26 +19,9 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.ConfirmationLocks
 
 public section
 
-/-! # Goldilocks Healing: post-reset source and transport foundations
+/-! # Shared imports
 
-The objects of the post-reset argument (with HS.2)
-after the reset `a = a_z`, stated over the run, for every consumer
-(C1.2 here, H.3 (c)'s `Inv` half), not specialized to C1.2's entries.
-With `b = slot(a) + 3` (`cleanLabel`) and `R = t_{b+2k+2}` (`drainTime`, the `R_z` of C1.2):
-
-* **RN, stored ancestry is irreversible**: every lock stored at a later cut sits below a
-  stored lock of its slot at an earlier cut, or below a fresh write between them
-  (`AC.lock_provenance_from` on the AC projection). **RU** is
-  `AC.unlock_compatible`: unlocking against a view with at least `n/2` validators whose slot-`s`
-  support votes extend `B`, or that equivocate, moves every lock of a slot below `s` to a block
-  compatible with `B`.
-* **The drain** (HS.2 (3)): from `R` on, every live lock has a label at least `b + k + 2`, so
-  every lock with a label before `b` or a slow window straddling `b` has expired
-  (`drain_live_locks`, and `drain_stored_lock_label` for a stored lock).
-
-`Outcome.Pivot` consumes these source facts. The downstream `Outcome.Supplier` retains
-the report-cover suppliers; this separation lets
-those suppliers use the pivot without an import cycle. -/
+This file has no declarations. -/
 
 namespace Consensus.Goldilocks.Healing
 
@@ -46,8 +29,6 @@ open AC (ACParams Payload Vote)
 
 variable {sp : ACParams}
   {proposer : Nat → Fin sp.n}
-
--- The drain time `R = t_{b+2k+2} = t_{slot(a)+2k+5}` (C1.2's `R_z`) is the shared one.
 
 variable {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)} {H : Set (Fin sp.n)}
   {tr : GoldilocksTrace sp} {K : AC.CommitteeDict sp.n}

@@ -118,9 +118,9 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.MassExit
 
 public section
 
-/-! # ePBS Goldilocks is correct with every policy that hands over and settles
+/-! # ePBS Goldilocks: the facts about blocks for a policy
 
-A policy supplies the same two facts about chains as for Goldilocks. -/
+The two facts about blocks hold for every mechanism that never takes a change back. -/
 
 namespace Consensus.EpbsGoldilocks
 open Model Goldilocks.TableRule

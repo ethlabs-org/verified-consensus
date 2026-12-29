@@ -13,7 +13,7 @@ released envelopes, which holds for `B1`'s payload from time `4` and for no payl
 * `run1_sampleSound`: every payload stamp the node holds is of a released payload.
 * `run1_deadline_premises`: the premises of the receipt deadline (`SampleDeadline`) hold for
   `B1`.
-* `run1_proposalReads_premises`: the outer premises of G4(b) (`ProposalReads`) hold for `B1`:
+* `run1_proposalReads_premises`: the outer premises of G4(b) hold for `B1`:
   it is `Proposed` at event `4` and its proposer is a `ReadyRead` reader at `t = 4`; its
   builder releases the binding envelope at the proposal tick.
 
@@ -89,7 +89,7 @@ theorem run1_deadline_premises :
     by decide, honest1 0 5, fun _ _ _ => rfl⟩
   rfl
 
-/-- The outer premises of G4(b) (`ProposalReads`) hold for `B1` at event `4`, and its builder
+/-- The outer premises of G4(b) hold for `B1` at event `4`, and its builder
 releases the binding envelope on time. The inner premises read at `t + 2Δ = 6` and later, past
 this run's horizon `5`. -/
 theorem run1_proposalReads_premises :

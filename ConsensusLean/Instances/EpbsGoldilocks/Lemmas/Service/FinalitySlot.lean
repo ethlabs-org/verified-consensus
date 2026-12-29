@@ -5,14 +5,13 @@ import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Invariant
 
 public section
 
-/-! # A finalized block is at least two slots below a block of its store
+/-! # A finalized block is at least two slots below a block of its chain
 
 Finality takes two block steps after the finalized block: the height it entered is justified by
 a later block of the chain (strictly later slot), and the pair it heads is finalized by a block
 after that, counting finality bits only for pairs already pending. So in a chain state the
 finalized block, unless genesis, is at least two slots below a block of the chain
-(`chainState_F_slot`), and in a reachable FG store the finalized block, unless genesis, is at
-least two slots below a block of the store (`store_F_slot`). -/
+(`chainState_F_slot`). -/
 
 namespace Consensus.EpbsGoldilocks
 

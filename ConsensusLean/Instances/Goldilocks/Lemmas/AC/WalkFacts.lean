@@ -9,13 +9,7 @@ import ConsensusLean.Lemmas.Tactic.Linarith
 
 public section
 
-/-! # Facts of the AC: the empty deepest set, the restart time
-
-A leaf module: no module of the library imports it except where a proof uses one of its facts.
-
-* `deepest_empty`: the empty set has no deepest block;
-* `blockReceipt_restartTime`: a block receipt keeps the latest restart;
-* `slot_of_neg`: a negative time is in slot `0`. -/
+/-! # Facts of the AC: the empty set has no deepest block -/
 
 namespace Consensus.Goldilocks.AC
 

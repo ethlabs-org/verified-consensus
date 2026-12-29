@@ -10,14 +10,11 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.AC.DeclaredVoteTransfer
 
 public section
 
-/-! # Goldilocks under `Sleepy`: honest votes and participants
+/-! # Goldilocks under `Sleepy`: honest votes
 
-* **Honest votes** (`vote_by_tick`, `vote_of_awake_joined`): an honest validator awake and joined
-  at `t_s + Δ` votes in slot `s`, by its tick at `t_s + Δ`; `mayVote_of_start` and
-  `mayVote_stock` give the vote permission.
-* **Honest participants** (`honest_participants_window_before`): with every honest committee member
-  awake, joined and permitted, the faulty participants of an update pool observed before a finite
-  deadline are fewer than half. -/
+An honest validator awake and joined at `t_s + Δ` votes in slot `s`, by its tick at `t_s + Δ`
+(`vote_by_tick`, `vote_of_awake_joined`); `mayVote_of_start` and `mayVote_stock` give the vote
+permission. -/
 
 namespace Consensus.Goldilocks.Compose
 

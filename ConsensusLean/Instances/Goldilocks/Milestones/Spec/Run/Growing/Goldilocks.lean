@@ -55,8 +55,8 @@ variable {sp : ACParams}
 /-- **The run half of the committee premises** for the slot dictionary `K`: committees of
 `committeeSize` members, P (`CommitteePAt`), and the gate: a node honest at `t ≥ 0` may vote in
 slot `s`, before every cut whose earlier cuts are at times `≤ t`, iff it is in the slot-`s`
-committee. T (`CommitteeTAt`) follows from P on a run (`CommitteeFacts.committeeTAt`): a declared
-head vote counts only when the pool holds a vote of its validator for its slot. The frames are not
+committee. That the votes of a merged view are of members follows from P on a run: a declared head
+vote counts only when the pool holds a vote of its validator for its slot. The frames are not
 premised: a valid block may declare a vote of a non-member. -/
 structure CommitteeFacts (K : AC.CommitteeDict sp.n) : Prop where
   hsize : ∀ s, (K.committee s).ncard = sp.committeeSize

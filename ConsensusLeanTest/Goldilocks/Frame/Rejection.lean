@@ -5,10 +5,10 @@ public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.FG.State
 
 /-! # Rejections for the Goldilocks frame-sequence statements
 
-`FrameNeverReturns` and `FrameEntersOnce` (`Lemmas/AC/FrameClaims.lean`) assume `FrameSeqIn Φ U`:
-the frames evolve by steps, the first frame is rooted, every tree lies in `U`, and `U` is coherent.
-`Goldilocks/Frame/Statements` shows these premises hold together (`seq_hyps`). Labelled by kind
-(CONTRIBUTING "Statements"):
+The claims that a block never returns and that it enters at most once are about `FrameSeqIn Φ U`
+(`Lemmas/AC/FrameClaims.lean`): the frames evolve by steps, the first frame is rooted, every tree
+lies in `U`, and `U` is coherent. `Goldilocks/Frame/Statements` shows these premises hold together
+(`seq_hyps`). Labelled by kind (CONTRIBUTING "Statements"):
 
 * (r) `frameNeverReturns_needs_coherent`, `frameEntersOnce_needs_coherent`: the sequence
   `Φ₀, Φ₁, Ψ₂, Ψ₃, Ψ₄, Ψ₄, …` evolves by steps and starts rooted, and its trees lie in
@@ -205,7 +205,7 @@ theorem not_coherent_σ : ¬ Coherent ({g, b₁, c, d} : Set B1) := fun h => by
     h.1 (by simp : g ∈ ({g, b₁, c, d} : Set B1)) (by simp : d ∈ ({g, b₁, c, d} : Set B1)) rfl
   simp [g, d] at hgd
 
-/-- (r) The coherence of `U` is needed for `FrameNeverReturns`: `σ` evolves by steps, its first
+/-- (r) The coherence of `U` is needed for the never-returns claim: `σ` evolves by steps, its first
 frame is rooted and its trees lie in `U = {g, b₁, c, d}`; `U` is not coherent, and `b₁`, in the
 tree at `1`, is not in the tree at `2` but is in the tree at `4`. -/
 theorem frameNeverReturns_needs_coherent :
@@ -215,7 +215,7 @@ theorem frameNeverReturns_needs_coherent :
   ⟨seq_σ, frameOK_Φ₀.rooted, subset_σ, not_coherent_σ, by decide, by decide, by simp [σ, Φ₁],
     fun h => h (by simp [σ, Ψ₂, c, b₁]) (by simp [σ, Ψ₄])⟩
 
-/-- (r) The coherence of `U` is needed for `FrameEntersOnce`: on the same `σ` and `U`, the steps
+/-- (r) The coherence of `U` is needed for the enters-once claim: on the same `σ` and `U`, the steps
 at `0` and at `3` both add `b₁`. -/
 theorem frameEntersOnce_needs_coherent :
     FrameSeq σ ∧ (σ 0).Rooted ∧ (∀ i, (σ i).tree ⊆ ({g, b₁, c, d} : Set B1)) ∧
@@ -235,9 +235,9 @@ theorem coherent_τ : Coherent ({g, b₁, y, x} : Set B1) := by
     rcases hp with rfl | rfl | rfl | rfl <;> rcases hq with rfl | rfl | rfl | rfl <;>
       simp_all [g, b₁, y, x]
 
-/-- (r) The rootedness of the first frame is needed for `FrameNeverReturns`: `τ` evolves by steps
-and its trees lie in the coherent set `U = {g, b₁, y, x}`; its first frame is not rooted, and
-`x`, in the tree at `0`, is not in the tree at `1` but is in the tree at `3`. -/
+/-- (r) The rootedness of the first frame is needed for the never-returns claim: `τ`
+evolves by steps and its trees lie in the coherent set `U = {g, b₁, y, x}`; its first frame is not
+rooted, and `x`, in the tree at `0`, is not in the tree at `1` but is in the tree at `3`. -/
 theorem frameNeverReturns_needs_rooted :
     FrameSeq τ ∧ ¬ (τ 0).Rooted ∧ (∀ i, (τ i).tree ⊆ ({g, b₁, y, x} : Set B1)) ∧
       Coherent ({g, b₁, y, x} : Set B1) ∧

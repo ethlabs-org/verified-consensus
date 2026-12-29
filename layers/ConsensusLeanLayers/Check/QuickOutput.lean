@@ -11,7 +11,7 @@ public section
 
 Not part of the design and not measured.
 
-First come the records of a node, then its head, and then the claims for any run in which each
+First comes the head of a node, and then the claims for any run in which each
 settled slot is a `Round`. -/
 
 set_option linter.style.longLine false
@@ -23,8 +23,6 @@ open Chain Finality Framed Relation
 
 section
 variable {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {k c : Nat} {committee : Nat → Set V} {rank : B → Nat} {Φ : V → Nat → Limits B} {dom : V → Nat → Set B} {q : Quick V B} {r : Run V B}
-
-/-! ## One step of a record -/
 
 /-! ## Heads -/
 
@@ -431,8 +429,6 @@ theorem shown_start (G : Given k c committee rank Φ dom q r) (N : Notes q r) {h
   exact (List.not_mem_nil hw).elim
 
 end
-
-/-! ## What a run gives -/
 
 section
 variable {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {k c g H : Nat} {committee : Nat → Set V} {rank : B → Nat}

@@ -46,25 +46,10 @@ import ConsensusLean.Lemmas.Problem.Facts.Regimes
 
 public section
 
-/-! # Transport of the sleepy premises to the canonical growing trace
+/-! # Readiness of an engine node on the trace
 
-The engine-side premises of the finite sleepy rows under growing faults, read on the canonical
-trace `simTraceAt` with the time-indexed honest keys `honestKeysAt`:
-
-* `ready_transport_at`: an engine node ready at `t ≤ horizon` is ready at `t` in the trace, with
-  honesty read at `t` (no constant-fault premise);
-* `committee_faultBoundAt` (the one transport): committee η-sleepy participation for a selection
-  `Sel` (`EnvPoint.CommitteeSleepyOn`, look-ahead `W ≥ 5Δ`) gives, at every `t ∈ [max a 0, b]`,
-  `b ≤ horizon`, the count among the keys selected at `t` charged at `d = min (t + 5Δ) b`;
-* `committee_bounds_at`: with the slot committees the selections (`hK`), the committee count
-  shapes `CommitteeBoundsFrom σ₀` through `b`;
-* `sleepy_bounds_at`: the L0 sleepy budget with look-ahead `5Δ` on `[a, b]`
-  (`EnvPoint.SleepyOn` on the view retained through `lookAhead (5Δ) t`) gives the population count
-  `FaultBoundAt t d` (the `Sel = univ`, `η = 0` instance of `committee_faultBoundAt`), hence the
-  count shapes `SleepyBoundsFrom σ₀` through `b`, for the slots whose slot point `t_s + Δ` is at
-  or after `a`.
-
-The finite service comes from `sleepyServiceBefore_of_syncUntil_at`. -/
+`ready_transport_at`: an engine node that is ready at `t ≤ horizon` is ready at `t` on the canonical
+trace, with honesty read at `t`. The faults may grow. -/
 
 namespace Consensus.Goldilocks.Obligations.Growing
 

@@ -29,7 +29,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.OwnHeadProvenance
 import ConsensusLean.Lemmas.Model.Candidates
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LogStep
 
-/-! # The regular update at the first call of an awake tick event -/
+/-! # A tick at a public time logs a `.toFG` call -/
 
 public section
 

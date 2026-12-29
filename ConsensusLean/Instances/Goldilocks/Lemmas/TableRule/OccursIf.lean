@@ -12,9 +12,8 @@ public section
 
 /-! # The weighted regimes occur, if transactions get in while many sleep
 
-`weighted_sleepyOccurs_of` and `weighted_occurs_of` are `weighted_sleepyOccurs` and
-`weighted_occurs` (`Lemmas/TableRule/Occurs`) from the sleepy liveness. It is a hypothesis, so any
-proof of it will do. -/
+`weighted_sleepyOccurs_of` and `weighted_occurs_of`: the weighted regimes occur, given the sleepy
+liveness. It is a hypothesis, so any proof of it will do. -/
 
 namespace Consensus.Goldilocks.TableRule
 open Model AsChainShape Shape

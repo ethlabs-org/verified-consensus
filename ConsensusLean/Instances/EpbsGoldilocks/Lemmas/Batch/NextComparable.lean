@@ -3,13 +3,10 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Spec.AC
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Refined
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.Locks
 
-/-! # An honest next-slot HEAD vote stays on the candidate's line
+/-! # The blocks behind a node and behind the anchor
 
-The cut-down A1.1 step of G4(b): a voter of a later slot whose merged view of the candidate's
-slot holds more than two thirds of the seats as unique resolved votes above the candidate, whose
-anchor after the batch unlock is on the candidate's line, and whose walk domain contains that
-line, votes at or above the candidate. The domain hypothesis is the FG viability of the line;
-the readiness hypothesis is the sample timeliness of its FULL ancestors. -/
+The beacon of a node with a root in the frame is a block of the frame with this root. The anchor's
+root is in the frame, if the frame holds its root `F`. -/
 
 public section
 

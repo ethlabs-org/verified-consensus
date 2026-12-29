@@ -30,13 +30,9 @@ public import ConsensusLean.ProtocolBlocks.Lemmas.Outage.CoverLabel
 
 public section
 
-/-! # Goldilocks outage: the arming steps (cover label, saved attestations, slow-lock formation)
+/-! # Goldilocks outage: the cover label
 
-For an outage `[b₀, b₁)` armed at `T` under the lag `(4k+6)Δ` (node units), every origin `C` within
-`T` has a label `σ` with `σ + k < j₀`, `j₀ := coverLabel b₀` (`armed_label_lt`); the saved
-attestations of an update are above `C`; an own optimistic selection is compatible with a later
-result of the same label; and the pure AC formation of a slow lock
-(`updateConfirmation_slow_lock_effective`). -/
+The cover label and its arithmetic are the shared ones of `ProtocolBlocks`, exported here. -/
 
 namespace Consensus.Goldilocks.AC
 
@@ -54,10 +50,6 @@ variable {sp : ACParams}
 
 -- The cover label and its arithmetic are the shared ones.
 export ProtocolBlocks (coverLabel coverLabel_eq coverLabel_gates)
-
-/-! ### The saved attestations -/
-
-/-! ### The veto analysis at the cover gate -/
 
 end Consensus.Goldilocks.Compose
 

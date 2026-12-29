@@ -79,7 +79,7 @@ def SyncRun (H : Set (Fin P.n)) (ΔF a b : Time) : Prop :=
 
 /-- **`GST(g)`**: `Sync[g, ∞)`, and an object sent before `g` is processed as if sent at `g`:
 its deadline is `max(g, w_y) + Δ'`; it may still be delivered before `g`. The acceptance relay
-covers only acceptances at `τ ≥ g` (pre-`g` acceptance catch-up is `Catch(κ)`). -/
+covers only acceptances at `τ ≥ g` (pre-`g` acceptance catch-up is the κ-catch-up property). -/
 def GSTRun (H : Set (Fin P.n)) (ΔF g : Time) : Prop :=
   tr.SyncOn H ΔF (fun _ => True) (fun τ => g ≤ τ) (fun τ => max τ g)
 

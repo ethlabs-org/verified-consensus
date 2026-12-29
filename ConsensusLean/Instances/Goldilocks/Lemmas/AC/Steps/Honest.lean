@@ -15,12 +15,9 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.AC.LockStore.Highest
 
 public section
 
-/-! # Goldilocks AC: honest votes in a voter's merged view
+/-! # Goldilocks AC: a walk ends in the tree
 
-Under the honest-object facts (unforgeable signatures) and one vote per slot (A0.8): every
-vote of an honest validator in an honest voter's merged view was emitted by that validator's
-node no later than the vote, so an honest validator is never an equivocator there; and an
-honest vote's head is a block of the voter's frame, of a slot no later than the vote's. -/
+The walk of a subtree of a well-formed frame ends in the frame's tree. -/
 
 namespace Consensus.Goldilocks.AC
 

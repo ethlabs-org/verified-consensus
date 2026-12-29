@@ -9,13 +9,10 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Adequate.Envelopes
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.Joint
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 
-/-! # The optimistic beacon read: a HEAD vote stays in the reader's support
+/-! # The support of a slot's full view
 
-G4(b) conjunct 2 reads the candidate at the latest arrival of the honest votes of its batch. A
-vote in a reader's slot-`s` support at cut `i` is still there at a later cut `k` of the same reader
-with no restart in between, while the block its (PENDING or EMPTY) target names stays above the
-finalized tip: the pool keeps the vote (`heads_persist`), the AC block entries keep the target's
-stamp finite (`blocks_persist`), and the store keeps the block (`store_tree_mono_le`). -/
+A vote supports the view of slot `s` without a cutoff exactly when the pool holds it, it is a vote
+of slot `s`, and its stamp is finite. -/
 
 public section
 
@@ -36,11 +33,6 @@ namespace AC
 open Goldilocks.AC (ACParams)
 
 variable {sp : ACParams} {A : State sp.n} {Φ : Frame sp.n} {t : Time}
-
-/-! ### The steps of a call before the regular confirmation
-
-Before the regular confirmation time of its slot, a call unlocks, or it receives and then takes an
-optimistic step (`step_ind`). -/
 
 end AC
 

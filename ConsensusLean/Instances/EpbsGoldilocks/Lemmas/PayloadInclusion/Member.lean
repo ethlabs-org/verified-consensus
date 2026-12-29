@@ -85,13 +85,9 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.ReaderBatch
 
 public section
 
-/-! # A payload committee member's head is the honest block of the slot
+/-! # What a regular update keeps
 
-In a run that is sleepy from a start, let `B` be the honest proposal of a later slot `s`, and let
-every honest HEAD of the slot be for `B`. A ready member then runs its payload walk at
-`t_s + 2Δ`, and the walk ends at `B` (`ptc_head_eq`): the honest HEADs of the slot have arrived and
-are a majority (`read_majority`), and everything that the member still acts on from before is at or
-below `B` (`eventFrom_le_block`). -/
+The regular update keeps the pools, the receipts and the guards of a payload committee member. -/
 
 namespace Consensus.EpbsGoldilocks
 

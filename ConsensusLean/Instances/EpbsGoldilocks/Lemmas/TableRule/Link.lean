@@ -241,8 +241,8 @@ private theorem input_binds (rho : Model.Run (epbsFamily ep) E) (hn : 1 ≤ (pub
     rw [show C.acPayload.parentPayload = none from h3] at hx
     simp [Blocks.decodeTxs] at hx
 
-/-- **The final read contains every transaction of the finalized chain's inputs**
-(`RequestsKept.read`), on every run: they are those of the payloads that the chain builds on. -/
+/-- **The final read contains every transaction of the finalized chain's inputs**, on every run:
+they are those of the payloads that the chain builds on. -/
 theorem epbs_read (rho : Model.Run (epbsFamily ep) E) (hn : 1 ≤ (pubOf E).n)
     {g : epbsSchema.Id} (hg : epbsSchema.output .final = some g) (v : V) (i : Nat) :
     ∀ x ∈ txs (finalChain (nodeAt (epbsHost ep (pubOf E) hn) rho v i)), x ∈ rho.readIdx g v i := by

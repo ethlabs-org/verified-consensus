@@ -17,11 +17,10 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.HeadLock
 
 public section
 
-/-! # Goldilocks: what an honest vote's call shows
+/-! # Goldilocks: the head of an honest vote
 
-The state before an honest call is reachable (`pre_reachable`); an honest vote's head extends the
-voter's finalized root `F`, and the vote is cast by `Δ` into its slot (`cast_head_fcRoot`); in a
-run, the frame of an honest AC cut is `fg_to_ac` of the node's state (`frame_of_projAC`). -/
+An honest vote's head extends the voter's finalized root `F`, and the vote is cast by `Δ` into its
+slot (`cast_head_fcRoot`). -/
 
 namespace Consensus.Goldilocks.Compose
 
@@ -49,8 +48,6 @@ theorem cast_head_fcRoot {ini} (hr : ACLocalRun (goldilocksAC sp FGP) H U tr ini
     (AC.castAt_spec hr hy hc).2.1 ▸ AC.vote_time_le hr hy ⟨ℓ, hc⟩⟩
 
 end AC
-
-/-! ### Honest votes in a run -/
 
 variable {sp : ACParams} {tr : GoldilocksTrace sp}
   {H : Set (Fin sp.n)} {proposer : Nat → Fin sp.n}

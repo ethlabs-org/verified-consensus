@@ -21,8 +21,7 @@ public section
 `compiled_quorumFacts`: on a valid run without a hash collision, the bound on the tables in use
 (`FaultsBelow`) gives all four facts that the healthy proofs use about the quorum rule and the
 faulty validators (`QuorumFacts`). It needs nothing else of the healthy regime, and it does not
-bound the number of faulty validators. `compiled_healthyFacts` adds the healthy service and gives
-`HealthyFacts`, the premise of the healthy and healed rows. -/
+bound the number of faulty validators. -/
 
 namespace Consensus.Goldilocks.TableRule
 open FG ProtocolBlocks Consensus.Goldilocks.Store

@@ -12,20 +12,10 @@ import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
 import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Invariant
 
-/-! # Reads of one slot
+/-! # When a slot is confirmed
 
-An honest read of slot `s` confirms a node `x` (`SlotRead`): regularly at `t_s + 6Δ`, or
-optimistically before `t_s + 2Δ`. Its votes are HEAD ballots, whose targets are nodes: a beacon
-block with a payload status. The counting is `ProtocolBlocks.AC.Confirms` (`SlotRead.counted`),
-where a vote's signer is its seat and the committee is the slot's seats:
-
-* `SlotRead.comparable`: two reads of one slot confirm comparable nodes, since a ballot that both
-  count has its target above both;
-* `SlotRead.supporter`: a read counts a ballot that an honest seat cast.
-
-The first needs that a regular read holds each ballot that the other read supports, or two others of
-its signer. The proofs for a sleepy run, the healing proofs and the lock writers get this from
-different network services, so it is a premise. -/
+A regular read of slot `s` is at `t_s + 6Δ`, and its ballots are in the pool after the event. An
+optimistic one is in the first two delays of the slot. -/
 
 public section
 

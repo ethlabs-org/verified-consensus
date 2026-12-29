@@ -22,17 +22,9 @@ others vote and whatever builders and payload committees do.
 The last two are about the block with its payload. Honest voters of the next slot vote for the
 payload if it came in time and the payload committee says so (`TodayEpbs.TimelyIn`).
 
-**Against `ProposalReads`**, which says the same of older proofs:
-* It asks that finality was reset by a lock of an honest node at least `2 k + 5` slots before
-  (`FGDrained`), and only that the timeout is `fgSlots` or more. Here this is `HealedBy`: the heal
-  point of the certified statement is over, and leaders came until then. So a user needs no fact
-  about locks. The timeout is `fgSlots` or more, and at least 6.
-* The early part there asks that honest members vote for the block, and that ready nodes have their
-  votes in time. Both follow here.
-* The two about the payload there ask that an honest node has the payload one delay after `t`, that
-  honest members of the next committee vote in time, and for `payload` that less than a third of it
-  is faulty. None of this is asked here.
-* `blockSleepy` and `payload` hold there at one time, and here from this time on. -/
+Healed (`HealedBy`) means that the heal point of the certified statement is over and that leaders
+came until then, so a user needs no fact about locks. The timeout is `fgSlots` or more, and at
+least 6. -/
 
 namespace Consensus.Layers.Slots.EpbsRun
 

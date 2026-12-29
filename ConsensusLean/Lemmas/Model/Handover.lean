@@ -10,12 +10,9 @@ public section
 
 /-! # The hand-over regime (generic facts)
 
-* Past the horizon the hand-over is the healthy regime (`Handover.healthy_past`), a healthy run
-  hands over at its horizon (`Handover.of_healthy`), and the run cut short at a hand-over within the
-  horizon is healthy (`Handover.healthy_upTo`).
-* Full participation on `[max g 0, T]` extends the sleepy budget at `T` back to `readyFrom`
-  (`Handover.sleepyOn_from_ready`), and with the bound on the committees that cross `T` the
-  committee budget too (`Handover.committeeSleepyOn_from_ready`).
+* Past the horizon the hand-over is the healthy regime (`Handover.healthy_past`).
+* Full participation on `[max g 0, T]`, with the bound on the committees that cross `T`, extends the
+  committee budget at `T` back to `readyFrom` (`Handover.committeeSleepyOn_from_ready`).
 * A protocol that is healthy-correct continues if its guarantees hold on the runs that hand over
   within their horizon (`Continues.of_healthy`). -/
 

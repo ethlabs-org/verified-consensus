@@ -21,13 +21,9 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.BlockSlots
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.FrameHeaders
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Net
 
-/-! # The reader's clock at a read after its slot-`m` update
+/-! # A node's clock after its events
 
-At the read cut `endCut u` the reader's clock is between its update tick `t_m + 6Δ` and `u`:
-it ticks then, and every later event of it before the cut is in `[t_m + 6Δ, u]`. Every block of its
-frame was stamped at one of its events, so the block's slot is at most the clock's slot
-(`frame_block_slot_le_clock`), and a resolved split with a child in the frame is older
-(`resolved_split_slot_lt`). -/
+A node's clock at a later cut is at least the time of each of its earlier events. -/
 
 public section
 

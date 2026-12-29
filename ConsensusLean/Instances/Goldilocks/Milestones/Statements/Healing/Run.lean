@@ -7,32 +7,18 @@ public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Run.Growing.Gol
 
 @[expose] public section
 
-/-! # Goldilocks milestone Healing: the run-level healing statements (statements)
+/-! # Goldilocks milestone Healing: the run-level vocabulary
 
-Transcribed from `specs/goldilocks/tex/goldilocks-claims.tex` §"Healing: top-level
-statements" (HR.1, `HighOrigin` and `T_heal`) and §"Healing: phase service" (the
-HS shared premises, the settled predicate and the constants `D`, `C`, `A`), over the Goldilocks run
-(`Spec/Run`, `GoldilocksRun`). The run bundle, H.3 including its bridge vocabulary, HR.1–HR.4,
-H.4 and the phase-service statements HS.0–HS.5 are
-retired as milestone statements; the statements here are the types of the lemmas the recovery
-proofs read.
+What the recovery proofs read of `specs/goldilocks/tex/goldilocks-claims.tex` §"Healing: top-level
+statements" and §"Healing: phase service", over the Goldilocks run (`Spec/Run`, `GoldilocksRun`):
 
-**Vocabulary.**
+* `CatchRun` is the κ-catch-up property, and `NoRestartAfter` is "no honest restart after `t`";
+* `HonestProposalRun` is the honest proposal of a slot;
+* `D_HS` and `C_HS` are the HS constants, and `T_heal` is the healing time of claims H.4.
 
-* `cutZ` is `c_z = t_{slot(ḡ)+3}`; `HZ` is `H_z`, the greatest `Σ.h_max` of the honest nodes
-  after all events at `c_z` (`FirstCutAfter`: the state before the first cut after `c_z`).
-* `CatchRun` is `Catch(κ)`, `PropPlus` is `Prop⁺(G_p)` (an honest joined proposal at a slot start
-  in every window `[τ, τ + G_p]` from `ḡ`, whose slot-`(s−1)` support references are held by every
-  honest node before the vote deadline `t_s + Δ`: the ready-proposer premise), `NoRestartAfter`
-  is "no honest restart after `t`"; `HSShared` bundles the HS shared premises (with the
-  parameter bound `δ_t ≥ ⌈(6Δ + Δ_F)/(4Δ)⌉`); `D_HS`, `C_HS`, `A_HS` are the HS constants.
-* `SettledAt` retains the timing, joinedness and acceptance catch-up conditions of the HS settled
-  predicate. The effective phase and its evidence are no longer modelled here.
+"The state at `t`" is the state before the first cut at a time `≥ t` (`FirstCutFrom`).
 
-"The state at `t`" is the state before the first cut at a time `≥ t` (`FirstCutFrom`); "after
-all events at `t`" is the state before the first cut at a time `> t` (`FirstCutAfter`).
-
-Statements only: no proofs here. -/
+Definitions only: no statements and no proofs here. -/
 
 namespace Consensus.Goldilocks.Healing
 
@@ -42,9 +28,9 @@ section Vocabulary
 
 variable {P : Params} {A : NodeAC P} (tr : RunTrace A) (H : Set (Fin P.n))
 
-/-- **`Catch(κ)` over a run** (accepted-old-block catch-up): every block an honest node accepts
-at a time `< ḡ` is accepted before `ḡ + κ` by every honest `y` whose `Σ.F` at `ḡ + κ` it extends
-(its needed ancestry with it: the FG accepts a block only on a held parent). -/
+/-- **The κ-catch-up property over a run** (accepted-old-block catch-up): every block an honest
+node accepts at a time `< ḡ` is accepted before `ḡ + κ` by every honest `y` whose `Σ.F` at
+`ḡ + κ` it extends (its needed ancestry with it: the FG accepts a block only on a held parent). -/
 def CatchRun (g κ : Time) : Prop :=
   ∀ x ∈ H, ∀ i B, tr.AcceptAt x i B → tr.time i < gbar g →
     ∀ y ∈ H, ∀ j, tr.FirstCutFrom j (gbar g + κ) →

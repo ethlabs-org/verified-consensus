@@ -10,14 +10,7 @@ public section
 `faultyAt := fun _ => rho.faultyAt d`: every node compromised by `d` is faulty from the start, and
 every other node keeps exactly its events. The engine runs each node on its own events only, so
 the retained run computes, for every node honest at `d`, the states, releases, receipts and views
-of the full run at the corresponding cuts (`retain_stateBefore`, `retainIdx`). Hence:
-
-* (`retain_valid`) the retention at `d ≥ horizon` of a valid run is a valid run with constant
-  faults: what the dropped nodes signed while honest becomes adversarial in the retained run;
-* (`retain_stateBefore_endCut`) the state of a kept node at the end of every time is unchanged;
-* (`retain_delivers`) the network conditions of the full run hold of the retained run;
-* (`retain_observed`) an object observed in the retained run is observed in the full run, so
-  (`retain_not_hashCollision`) a hash collision of the retained run is one of the full run.
+of the full run at the corresponding cuts (`retain_stateBefore`, `retainIdx`).
 
 The retained run is a proof device: a claim about kept nodes proved on the retained run, with
 the constant-fault machinery, is a claim about the full run. -/
@@ -244,10 +237,6 @@ theorem retain_sendsAt {v : V} (hv : v ∉ rho.faultyAt d) {i : Nat} {t : Time}
   rcases hs with h | ⟨o, h⟩
   · exact Or.inl (retain_getElem? h hv)
   · exact Or.inr ⟨o, retain_getElem? h hv⟩
-
-/-! ### Validity -/
-
-/-! ### The end of a time -/
 
 /-! ### Observation and the network -/
 

@@ -48,8 +48,7 @@ theorem Writes.down {q : Tally sp.n} {y z : Node} (h : Writes sp q y) (hz : Exte
   let ⟨x, hx, hc⟩ := h
   ⟨x, hz.trans hx, hc⟩
 
-/-- **`q` writes a fast lock on `y` past the fast threshold** (stock's `FastLockAt` with its
-counted supporters, Goldilocks/Lemmas/Growing/AC/Transfer.lean:154-158): `y` refines, in `q`'s
+/-- **`q` writes a fast lock on `y` past the fast threshold**: `y` refines, in `q`'s
 frame, a node `f` below a node `x` that `q` confirmed, and at least half the committee is in
 `q`'s score at `f`. A regular read writes its fast lock at such an `f` (`AC.regular`'s fast
 path). -/

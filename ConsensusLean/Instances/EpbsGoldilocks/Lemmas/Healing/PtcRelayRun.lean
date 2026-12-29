@@ -14,18 +14,11 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.LockMove
 
 public section
 
-/-! # The PTC relay between the proposer and a caster
+/-! # The PTC pool across events
 
 `PtcFrame` lifted to event cuts: an event's new PTC entries are admitted by it and stamped at its
 time (`ptc_admitted_event`), the pool invariant `PtcInv` (distinct ballots, slot bound, stamps
-of earlier ticks or deliveries), persistence without restarts, and the relay of an admitted PTC
-ballot to a later call of an honest node (`ptc_counts_of_send`): after the relay deadline the
-ballot is pooled, or its signer has two pooled ballots of its slot.
-
-Between the proposer's slot-start read at `ts(k+1)` and a caster's HEAD read at `ts(k+1) + Δ` this
-gives the two fresh-PTC premises of the deadline replay: a slot-`k` PTC ballot the caster pooled
-before the freeze `ts(k) + 3Δ` counts for the proposer (`frozenPtc_premise`), and every slot-`k`
-PTC ballot of the proposer's read counts for the caster (`livePtc_premise`). -/
+of earlier ticks or deliveries), and persistence without restarts (`ptc_persist`). -/
 
 namespace Consensus.EpbsGoldilocks
 namespace Family

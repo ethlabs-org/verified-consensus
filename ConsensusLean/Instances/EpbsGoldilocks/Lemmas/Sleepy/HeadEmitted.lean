@@ -6,14 +6,14 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.TallyIndex
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Outcome.CallReplay
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.CastOwnBallot
 
-/-! # An honest logged HEAD is an emitted HEAD
+/-! # An honest logged HEAD is recorded by a tally
 
 The Sleepy prefix kernel states votes as `HonestHeadAt` (an AC call in the event log emits the
 HEAD), the joint carry as `EmittedAt` (a tally appended in the event records it). This file proves
-the bridge `HonestHeadAt → EmittedAt` (`emittedAt_of_honestHeadAt`), the converse of
-`honestHeadAt_of_recorded`: the emitting `tryHead` appends the tally of its walk on top of its
-input state, whose tallies extend the call's pre-state tallies (only prepended by receipt,
-admission and the optimistic read), so the tally is among the tallies the entry appends. -/
+the main step from the first to the second: the emitting `tryHead` appends the tally of its walk on
+top of its input state, whose tallies extend the call's pre-state tallies (only prepended by
+receipt, admission and the optimistic read), so the tally is among the tallies the entry
+appends. -/
 
 public section
 
@@ -116,8 +116,7 @@ theorem tryHead_head_tally {A : State sp.n} {Φ : Frame sp.n} {t : Time} {self :
 
 end AC
 
-/-- **An honest logged HEAD is recorded by a tally appended in its event** (the converse of
-`honestHeadAt_of_recorded`). -/
+/-- **An honest logged HEAD is recorded by a tally appended in its event**. -/
 theorem tally_of_honestHeadAt (hv : (epbsSystem ep V).Valid r) {y : V} {i p : Nat}
     {v : HeadVote (Fintype.card V)} (h : HonestHeadAt r y i p v) :
     ∃ q ∈ Reads.talliesAt r y i, q.emittedHead = some v ∧ q.time = evtTime r i := by

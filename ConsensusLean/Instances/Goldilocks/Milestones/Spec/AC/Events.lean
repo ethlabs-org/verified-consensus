@@ -12,8 +12,7 @@ AC trace of `goldilocksAC`:
 
 * **Events inside calls.** A vote is an emission (`VoteAt`, with its call's label). A fast lock
   of slot `s` on `B` is written by the fast test of the confirmation update of slot `s` (the tick
-  at `t_s + 6Δ` of a joined node, vetoed or not; over the path blocks no live lock vetoes;
-  `FastUpdateAt`) or by an
+  at `t_s + 6Δ` of a joined node, vetoed or not; over the path blocks no live lock vetoes) or by an
   optimistic confirmation (`OptimisticLockAt`), which runs inside a call at its receipt (after
   the admission of an `on_message` vote or the stamp of an `on_block` block) and after the own
   vote's admission; each comes with its **counted votes**. `ResultAt` is the result of

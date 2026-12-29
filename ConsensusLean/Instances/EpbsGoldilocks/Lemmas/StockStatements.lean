@@ -8,14 +8,11 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.StockFacts
 
 public section
 
-/-! # The premises of the regime proofs, from the trusted regimes
+/-! # The premises of the healthy proofs, from the trusted regime
 
-The regime proofs hold for any quorum rule and take the premises of `Lemmas/RegimePremises`. At the
-stock rule the trusted regimes give them:
-
-* `Healthy` gives `HealthyFor`, and `RunHealthy` in a clean run;
-* `Sleepy` gives `RunSleepy` in a clean run;
-* `DrainedAt` gives `DrainedFrom` at the trusted `resetHeight`. -/
+The healthy proofs hold for any quorum rule and take the premises of `Lemmas/RegimePremises`. At the
+stock rule the trusted regime gives them: in a clean run, `Healthy` gives `HealthyFor` and
+`RunHealthy`. -/
 
 namespace Consensus.EpbsGoldilocks
 open Goldilocks FGProjection.RunCuts

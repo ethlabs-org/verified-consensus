@@ -71,13 +71,10 @@ import ConsensusLean.Lemmas.Model.OneRun
 
 public section
 
-/-! # Goldilocks is correct with every policy that hands over and settles
+/-! # Goldilocks: the always guarantees for every policy that hands over
 
-The guarantees under the regimes hold because the healthy, sleepy and outage proofs of Goldilocks
-hold for any quorum rule. A policy has to supply two facts about chains: `HandsOver` gives
-accountability, and turns a bound on the weight of the tables in use into the facts about the rule;
-`Settles r` makes requests take effect. `goldilocks_split` speaks about the chains of the Goldilocks
-node, and `goldilocks_with` about the sets that it shows. -/
+The guarantees that hold on every run need no assumption set. They hold for every setup that counts
+with a policy that hands over (`goldilocks_alwaysCorrect`). -/
 
 namespace Consensus.Goldilocks.TableRule
 open Model AsChainShape Obligations

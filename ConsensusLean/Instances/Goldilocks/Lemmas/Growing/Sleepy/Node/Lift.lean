@@ -44,25 +44,16 @@ public section
 The tools that apply a static fact to the prefix `tr.upTo d` with the honest set `H d`
 (`Growing.GoldilocksRun.upTo`, `0 ≤ d`) and carry its hypotheses and conclusions across:
 
-* the blocks held while honest: membership at a cut of a node honest then, their coherence, and
-  genesis below each of them;
-* the AC trace of the prefix (`tr.projAC.upTo d`) at cuts at times `≤ d`: restarts, acceptances,
-  processing, sends, wakes and deadlines, the AC events (votes, results, optimistic selections) and
-  the retained and fresh message service;
-* the transport of the finite service (`SleepyServiceBefore.upTo`);
-* the origin chain (`OnOriginChainWithin.of_anc`), the σ-copies of `Compose/Sleepy/Chain`;
-* node-local AC facts at a cut, lifted at the cut's time; the stored locks below the holder's own
-  lock writes (`lock_write_at`), and each lock write below an origin of its label
-  (`lock_below_origin_at`).
+* the blocks held while honest: those of a prefix are among them, each is held in some prefix, and
+  genesis is below each of them;
+* node-local AC facts at a cut, lifted at the cut's time: the frame, a cast, one vote per slot.
 
-Ancestry comes down into the prefix by `RunTrace.anc_upTo_of_right`; conclusions go back up by
+Ancestry comes down into the prefix; conclusions go back up by
 `Anc.mono` with `RunTrace.honestBlocks_upTo_subset`. -/
 
 namespace Consensus.Goldilocks.Compose.Growing
 
 open AC (ACParams Vote Payload)
-
-/-! ### The AC trace of the prefix -/
 
 variable {sp : ACParams}
   {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)} {H : Time → Set (Fin sp.n)}
@@ -97,10 +88,6 @@ theorem honestAt_eq_genesis {ini} (hrun : Growing.GoldilocksRun proposer dg H tr
     (hB : B ∈ tr.HonestBlocksAt H) (hr : B.root = sp.genesisRoot) :
     B = sp.toParams.genesisBlock (goldilocksNode sp).genesisPayload :=
   hU.1 hB (honestAt_genesis_anc hrun hB).1 hr
-
-/-! ### The origin chain -/
-
-/-! ### Transport of the premises -/
 
 /-! ### Node-local AC facts at a cut (lifted at the time of the cut) -/
 
@@ -152,8 +139,6 @@ theorem one_vote_per_slot_at {ini} (hrun : Growing.GoldilocksRun proposer dg H t
     (hv : HVoteAt tr H x j e) (hv' : HVoteAt tr H x j' e') (hs : e.msg.slot = e'.msg.slot) :
     j = j' ∧ e = e' :=
   SleepyKernel.one_vote_per_slot_at hrun (goldilocks_ac_projection_from hrun hnc) hv hv' hs
-
-/-! ### Origins and stored locks -/
 
 end Consensus.Goldilocks.Compose.Growing
 

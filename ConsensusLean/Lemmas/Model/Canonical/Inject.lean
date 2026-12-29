@@ -22,9 +22,7 @@ no injection this is the eager canonical network from time `0`.
   selected keys.
 * `injectEvents_valid`: the schedule is then a valid execution when every injected object is signed
   only by keys compromised at its delivery time.
-* `injectEvents_arrives_by`: the log meets every deadline function by which each batch is due.
-* `injectEvents_psync`: with every delay below both network bounds the log is synchronous
-  (`PSync 0`). -/
+* `injectEvents_arrives_by`: the log meets every deadline function by which each batch is due. -/
 
 namespace Consensus.Model
 

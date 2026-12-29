@@ -8,13 +8,10 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.HeadRelay
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Invariant
 
-/-! # The store behind a cast
+/-! # Ancestry in a smaller store
 
-A HEAD cast reads the erased frame of the voter's store at the call, inside a node event. This
-file names that store: a reachable store with bound parent edges whose erased frame is the
-cast's frame, between the voter's stores at the cuts before and after the event
-(`castStore_of_cast`). Store obligations of the next-slot vote step (the FG reset obligations
-H1/H2) are stated for such a store. -/
+Let one store hold the tree of another, both reachable. Between blocks of the smaller store, an
+ancestor in the larger store is an ancestor in the smaller one too. -/
 
 public section
 

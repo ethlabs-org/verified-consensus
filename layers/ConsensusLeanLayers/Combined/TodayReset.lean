@@ -8,8 +8,7 @@ public import ConsensusLeanLayers.Combined.TodayBacked
 `Combined/TodayRecovery` and `Combined/TodayFinality` start from a chain that is *renewed*: some
 node holds a lock on a block above every height that nodes had when the good slots began. This file
 says that a healthy run gets there, and within which time. A healthy run of today's engines meets
-the premises (`Slots/TodayRunRenews`, `Slots/EpbsRunRenews`). In today's
-library it is `Generic.exists_reset_within`.
+the premises (`Slots/TodayRunRenews`, `Slots/EpbsRunRenews`).
 
 **Why it happens.** While nobody holds a lock above `H`, honest validators vote to leave heights up
 to `H` only, so no chain is above height `H + 1`. A head stops at the greatest height that a node
@@ -38,14 +37,13 @@ the chain. The renewal is not before slot `g`.
 | Here | In today's library |
 | --- | --- |
 | `Before.old` | `ResetBound.held`: a node honest at the cut had at most `h` there |
-| `Settling.reached` | `ResetBound.attained` and the relay: `HZ_le_hmax_at_from` |
+| `Settling.reached` | the relay of what a node held while honest |
 | follows from `old` and `SignedByRules.only` | `ResetBound.rows`: late rows above `h` |
 | `Renewed.raised`, the conclusion | `IsReset`: an honest validator signs above `HZ` |
-| the frame | `FrameWindow`: `hmax`, the top status and `J` |
-| `Settling.pairs` | `ProtocolBlocks.jMax_of_reachable` |
-| `settleSlots` | `ACHealing.warmup`, which is `k` |
+| the frame | `hmax`, the top status and `J` |
+| `settleSlots` | `k` |
 | `roundSlots` | `δt + Gp - 1` in Goldilocks, `timeout + X` in ePBS |
-| `resetSlots` | four windows, with `riseRounds` 2, 1, 1 and 0 |
+| `resetSlots` | four windows, with rise rounds 2, 1, 1 and 0 |
 
 The same claim is stated for early confirmation (`Optimistic/Reset`) and for ePBS
 (`Combined/TodayEpbsReset`), with `Settling` and the numbers of this file. -/
@@ -78,9 +76,8 @@ structure Settling (rank : B → Nat) (locks : SignerLocks V B) (r : Run V B) (f
   It is not enough that *some* node had such a block. The node may have turned faulty before the
   network settled, and the level has no rule that passes on what a node had that is not up
   (`Run.Good.relay` asks the giver to be up). The engines have one: a block is passed on when it is
-  taken, so what a node had while it was honest reaches all (`HZ_le_hmax_at_from` in Goldilocks,
-  `ResetBound.attained` with the relay in ePBS). So `H` is the greatest height that a node had while
-  it was honest, by the cut: `HZ` and `heldHeight`.
+  taken, so what a node had while it was honest reaches all (the relay, in Goldilocks and in
+  ePBS). So `H` is the greatest height that a node had while it was honest, by the cut (`HZ`).
 
   A block that turns up later, from a faulty node or one that slept, is not above `H + 1`: a chain
   leaves height `H + 1` only with an honest vote for it, and that vote is the renewal. So a late
@@ -117,8 +114,7 @@ structure Settling (rank : B → Nat) (locks : SignerLocks V B) (r : Run V B) (f
   the votes that justified the pair, since it knows a chain with them, and it puts them on its own
   chain. So its block leaves the height of the pair even if its head had not. With this a stretch
   whose frame has a justified pair needs one round less: the rounds are 2, 1, 1 and 0. Without it
-  they are 2, 2, 1 and 1, which is `2 (timeout + X)` slots more than today's bound allows. Today's
-  library: the second half of `proposal_height` (Goldilocks) and `own_proposal_height` (ePBS). -/
+  they are 2, 2, 1 and 1, which is `2 (timeout + X)` slots more than today's bound allows. -/
   lifts : ∀ s, g ≤ s → s ≤ n → ∀ p Q, (p, Q) ∈ r.leaders (s + 1) → ∀ h J,
     (K p (4 * (s + 1))).justified = some (h, J) → h < f.height Q.block
   /-- **Who is up 4 delays into a slot was up for the count of the slot before.** `Before.stayed`
@@ -136,7 +132,7 @@ structure Settling (rank : B → Nat) (locks : SignerLocks V B) (r : Run V B) (f
 once after slot `g`, so that the `k` slots behind every new slow lock are good ones, and once in
 each stretch, so that every lock was written while the frame stayed. A new slow lock needs no second
 wait: it is compared with an older lock through what was found in the older lock's slot, and what
-is found in one good slot is on one chain (`Check/QuickRound.Turn.found_found`). -/
+is found in one good slot is on one chain. -/
 def settleSlots (k : Nat) : Nat := k
 
 /-- Slots of one round: the timeout of the height, and the wait for the next leader. -/

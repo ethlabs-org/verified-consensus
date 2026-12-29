@@ -26,7 +26,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
 `tryHead` call on the state `A` between `pre` and `post`: its walk, frame and pools; `A` keeps the
 pools, blocks and payload evidence of `pre`, and `post` keeps those of `A`. Every AC call, local
 action and run event appends only such tallies (`CastAppend`), so every emitted HEAD of an event has
-its pre-cast state (`preCast_atCut`; `walkInput_of_head_cast` and the theorems after it). -/
+its pre-cast state (`walkInput_of_head_cast` and the theorems after it). -/
 
 public section
 
@@ -1131,7 +1131,7 @@ theorem walkInput_of_head_cast_fresh (hv : (epbsSystem ep V).Valid r)
     c.kept.envelopes, c.kept.observations, c.framed.declared,
     c.fresh, c.locks, c.grown.mayHead⟩, c.guarded⟩
 
-/-- **The pre-cast locks.** `walkInput_of_head_cast_decl`'s witness `A` has not yet voted in
+/-- **The pre-cast locks.** The witness `A` has not yet voted in
 the cast's slot, and each of its locks is a lock of the voter at the cut before the event moved
 down in the store at the next cut (same slot, kind and expiry), or lies in that store below a
 confirmation of a regular or optimistic read appended in this event, whose frame's blocks the

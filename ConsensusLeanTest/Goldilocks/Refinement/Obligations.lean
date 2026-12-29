@@ -40,17 +40,15 @@ checks `healMargin` as the rise-round route's heal bound at `λ = 2Δ`.
 * (a) The headline `GoldilocksCorrect` is not vacuous: `goldilocksCorrect_occurs_small`, and its
   sleepy guarantees hold on a run in which cryptography did not fail,
   `sleepyCorrect_without_failure`.
-* (a) The endpoint is not vacuous: `meetsObligations_realizable_small` instantiates
-  `MeetsObligations` (`meets_obligations`) at `setupSmall`, `assumptionsSmall` and gives its
-  contract's active witnesses on five validators (`Shape.regimes_realizable` from
-  `ShapeObligations`'s admissibility, progress-fit and tolerance fields).
-* (a) The endpoint's outage and sleepy rows cover every vote binding:
-  `goldilocks_committeeOne` (a committee binding with a proper-subset
-  committee, `Regression.committeeOne`), and its outage and sleepy regimes are not vacuous:
+* (a) The contract is not vacuous: `meetsObligations_realizable_small` gives its active witnesses at
+  `setupSmall`, `assumptionsSmall` on five validators (`Shape.regimes_realizable`, from
+  admissibility, progress fit and tolerance).
+* (a) A committee that is a proper subset: `goldilocks_committeeOne` (the committee binding
+  `Regression.committeeOne`), and its outage and sleepy regimes are not vacuous:
   `committeeOne_realizable` (its regimes on five validators), `committeeOne_selected_ne_univ`,
   `committeeOne_outage_witness` (a clean outage witness whose committee is never the population)
   and `committeeOne_sleepy_witness` (at every output capability and index, a clean witness of
-  the endpoint's sleepy premises whose committee is never the population).
+  the contract's sleepy premises whose committee is never the population).
 * The profile label: `schema_profile` (the schema is Ebb-and-Flow, not BFT or available, decided
   on the schema alone) and the rejections `not_obligationsAs_bft` and `not_obligationsAs_available`
   (no contract makes the family a BFT or an available protocol). -/
@@ -389,7 +387,7 @@ theorem occurs_without_assumptions (S : Setup) (h : S.δt = 5)
     (Consensus.Goldilocks.regimesOccur S (Fin 5) hq).1
     ((Params.OptimalFaultTolerance.room_iff ⟨rfl, rfl, rfl⟩ _).2 (by decide))⟩
 
-/-- (a) The active witnesses of the endpoint's contract at `setupSmall`, `assumptionsSmall` on five
+/-- (a) The active witnesses of the contract at `setupSmall`, `assumptionsSmall` on five
 validators: sleepy, healthy, sleepy-stress, outage and bad-proposer runs exist
 (`Shape.regimes_realizable`). -/
 theorem meetsObligations_realizable_small :
@@ -425,15 +423,13 @@ theorem sleepyCorrect_without_failure :
   exact ⟨E, rho, hs, hf, hc, h, ((Consensus.Goldilocks.goldilocksCorrect.2 setupSmall
     (fun _ => rfl)).2.1 (Fin 5) E rho hs).resolve_right (not_or.2 ⟨hf, hc⟩)⟩
 
-/-! ## The outage and sleepy rows at every vote binding
+/-! ## The outage and sleepy regimes at a committee binding
 
-The endpoint's `persists` claim holds for `goldilocks S` at every bound setup. At a committee
-binding it reads a genuine proper subset (`goldilocks_committeeOne`), and its outage regime
-has a clean witness whose committee is a proper subset at every time (`committeeOne_realizable`,
-`committeeOne_selected_ne_univ`, `committeeOne_outage_witness`). The endpoint includes both sleepy
-claims at every bound setup; at the committee binding its sleepy regime has, at every output
-capability and index, a clean witness whose committee is a proper subset at every time
-(`committeeOne_sleepy_witness`). -/
+At the committee binding the committee is a genuine proper subset (`goldilocks_committeeOne`). Its
+outage regime has a clean witness whose committee is a proper subset at every time
+(`committeeOne_realizable`, `committeeOne_selected_ne_univ`, `committeeOne_outage_witness`). Its
+sleepy regime has, at every output capability and index, a clean witness whose committee is a proper
+subset at every time (`committeeOne_sleepy_witness`). -/
 
 /-- (a) The committee instance is not the population case: at `committeeOne` the
 family signs votes in the committee role selected `.sized 1`, and the AC committee size (the vote
@@ -503,7 +499,7 @@ theorem committeeOne_outage_witness (S : Setup) (A : ContractAssumptions S) :
 
 /-- (a) **The committee sleepy regime is not vacuous**: on five validators, at `Δ = 2`, for
 every output capability `cap` and index `i`, a clean witness of the committee binding satisfies
-the endpoint's liveness premise at `cap, i` (`System.Sleepy` at the obligations contract and the
+the contract's liveness premise at `cap, i` (`System.Sleepy` at the obligations contract and the
 contract's proposer progress over the whole run, the first two conjuncts of `SleepyLive`), hence
 also its safety premise (`System.Sleepy`), and its committee is a proper subset at every time. -/
 theorem committeeOne_sleepy_witness (S : Setup) (A : ContractAssumptions S) (cap : Capability)
@@ -529,11 +525,10 @@ theorem committeeOne_sleepy_witness (S : Setup) (A : ContractAssumptions S) (cap
 
 /-! ## The profile label
 
-`MeetsObligations` labels the endpoint `ShapeObligationsAs .ebbAndFlow`. The label is decided by
-the schema alone. -/
+The schema has the profile `.ebbAndFlow`. This is decided by the schema alone. -/
 
 /-- The schema is Ebb-and-Flow (final, stable and available, with available and stable aliased to
-`confirmed`), and neither BFT nor available: decided on the schema, not taken from the endpoint. -/
+`confirmed`), and neither BFT nor available: decided on the schema. -/
 theorem schema_profile :
     Profile.ebbAndFlow.Matches schema ∧ ¬ Profile.bft.Matches schema ∧
       ¬ Profile.available.Matches schema :=

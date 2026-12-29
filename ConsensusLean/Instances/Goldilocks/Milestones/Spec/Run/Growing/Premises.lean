@@ -6,22 +6,15 @@ public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Run.Growing.Mod
 
 /-! # Goldilocks runs under growing faults: the premises
 
-The premises of `Spec/Run/GenericPremises` for a time-indexed honest set `H`:
+The synchrony premises of `Spec/Run/GenericPremises` for a time-indexed honest set `H`:
 
 * **`SyncOnAt`**: `SyncOn` with the sender honest at its send or admission and the recipient
   honest at the call that reads the deadline. A release stays owed after its sender is
   compromised; a recipient is served while honest. The acceptance relay reads extension inside
-  `HonestBlocksAt`. `SyncRunAt` is `Sync[a, b]`. With a release
-  hold `hold` (default `0`), an attestation's signing and own admission are covered only when the
-  signer is still honest at `eff + hold`; at `hold = 0` this adds nothing.
-  `SyncRunAt` and `SleepyRunAt` use `0`.
-* **`FaultBoundAt t d`**: `f_d < h_t` charged at the consumption horizon `d`: the validators
-  compromised by `d` are fewer than those honest at `d`, awake and joined at `t`. A later `d` is a
-  stronger premise. At `d = t` it is the count at its own time.
-* **`SleepyRunAt W`**: `Sync[0, ∞)` and, at every slot point `t ∈ {t_s, t_s + Δ, t_s + 2Δ}`,
-  `FaultBoundAt t (t + W)`: the look-ahead form of the L0 sleepy budget (`EnvPoint.SleepyOn` on the
-  view retained through `t + W`). The Goldilocks contract's look-ahead is `ahead = 5`, `W = 5Δ` at
-  `Δp = Δe`. -/
+  `HonestBlocksAt`. With a release hold `hold` (default `0`), an attestation's signing and own
+  admission are covered only when the signer is still honest at `eff + hold`; at `hold = 0` this
+  adds nothing.
+* **`SyncRunAt`** is `Sync[a, b]`. It uses `hold = 0`. -/
 
 namespace Consensus.Goldilocks.RunTrace
 

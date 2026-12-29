@@ -6,21 +6,11 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Shape
 
 public section
 
-/-! # Steps of the R.7/R.8 engine read transport
+/-! # The step of R.7 compatible reads
 
-The steps of R.8 output validity and of R.7 compatible reads used by the growing-fault
-`engine_outputValid_at` (`Growing/Simulation/Endpoint/Outputs`) and `compatible_reads_at`
-(`Growing/Simulation/Endpoint/Accountable`). The caller supplies the reachable stores, root
-facts, view and coherent block set.
-
-* `chainTo_compatible`: two reachable stores inside one coherent block set have prefix-related
-  header chains at two of their blocks that are compatible in that set (`chainTo_prefix_of_anc`);
-* `parentRef_root_of_rootOk`: a block with a parent whose root is its tagged digest is
-  referenced by the engine hash of its header;
-* `reader_chains_valid`: in a reachable store whose held non-genesis blocks have their digests as
-  roots and a parent, the header chain of every held block is linked and has increasing
-  positions; it has proposal-role provenance in an engine view that contains the held
-  non-genesis blocks. -/
+`chainTo_compatible`: two reachable stores inside one coherent block set have prefix-related header
+chains at two of their blocks that are compatible in that set (`chainTo_prefix_of_anc`). The caller
+supplies the stores and the coherent block set (`Growing/Simulation/Endpoint/Rules`). -/
 
 namespace Consensus.Goldilocks.Simulation
 open AsChainShape

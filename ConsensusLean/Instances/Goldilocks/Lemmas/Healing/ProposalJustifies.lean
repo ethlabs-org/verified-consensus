@@ -5,17 +5,10 @@ public import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Progress
 
 public section
 
-/-! # Goldilocks Healing: an honest proposal justifies its parent's entry
+/-! # Goldilocks Healing: the attestations of an honest proposal
 
-The chain step `FGParams.justify_of_target_chain` (`FG/Chain/Progress`) at trace level.
-
-* `justify_step'` (one held block): a block `X` on the parent `Pr`, and a set `S` of weight `≥ q`
-  of validators, each with a target attestation (no timeout) for `Pr`'s entry `(h, T_h)` in `X`'s
-  payload or on `Pr`'s chain, and with the finality pair `(h_j, J)` when `Pr`'s state has its
-  previous height justified (not finalized there): `X`'s state justifies `(h, T_h)`, and at a
-  height whose previous height is justified it finalizes `h_j`. An attestation on the chain has
-  its bits in `σ[Pr]` (`Store.rows_counted`); one in the payload sets them in the counting
-  (`Store.foldl_bits`). -/
+Every attestation that an honest proposer processed before it proposed, and that names the entry of
+the parent, is in the proposal or on the parent's chain. -/
 
 namespace Consensus.Goldilocks.Healing
 

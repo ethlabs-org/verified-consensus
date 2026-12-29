@@ -18,7 +18,7 @@ progress windows (`ProgressActive`). Coverage and the witness selections are in
   hold at every transaction.
 * Each witness is a kernel over the transaction (`*_witness_at`); the stock witness is its instance
   at `0`: `sleepy_witness`, `healthy_witness`, `outage_witness` and `sleepyStress_witness` (a
-  bounded awake profile), and the L2-only bad-proposer witness (`healthy_witness_sel` under the
+  bounded awake profile), and the L2-only bad-proposer witness (the healthy witness under the
   bad-slot selection `badSel`, `bad_selection`): a faulty proposer slot in every progress window. -/
 
 namespace Consensus.Shape

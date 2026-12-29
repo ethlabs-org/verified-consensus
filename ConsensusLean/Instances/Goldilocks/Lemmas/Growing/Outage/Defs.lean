@@ -23,11 +23,10 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.ReadPointLocks
 
 public section
 
-/-! # Outage lock bases and extending majorities
+/-! # Outage: the locks on which the protection of a block starts
 
-* `ExtendingMajorityAt tr H K B q d`: the extending majority of label `q`, with the opponents
-  charged at `d` in the slot-`q` committee of `K` (`(H d)ᶜ` and the slot-`q` casters honest at `d`
-  whose vote does not extend `B`). -/
+At an update of a node, a block is protected if it is below the root, or below a fresh lock of the
+label (`PrevBaseAt`, `CoverBaseAt`). -/
 
 namespace Consensus.Goldilocks.Compose
 

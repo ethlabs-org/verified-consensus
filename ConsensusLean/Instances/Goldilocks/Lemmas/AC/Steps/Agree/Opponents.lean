@@ -12,21 +12,9 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Agree.MergedOpponents
 
 public section
 
-/-! # Goldilocks AC: proposer and voters agree on unlocking (A1.1)
+/-! # Goldilocks AC: the blocks of a frame were accepted
 
-The proposal's view and an honest voter's merged view give the same opponents to every block of
-slot at most `s`, under `Sync[t_s, t_{s+1}]`, when both frames hold the same blocks of slot at
-most `s`. The same synchrony window ensures that the voter's read point backs each declared vote
-of the honest proposer.
-
-The merged view is the voter's slot-`s` votes held before the freeze `t_s + 3Δ` and the votes of
-the only slot-`(s+1)` proposal of its tree; the proposer is honest, so its proposal is the only one
-(`HonestObjects.one_block`), and the proposal view is the proposer's slot-`s` pool. Each early
-vote of the voter was admitted at a time in `[t_s, t_s + 3Δ)`; under `Sync` the proposer,
-joined at `t_{s+1}`, processed it before `t_{s+1}`: it holds the vote, or two other votes of its
-validator. Heads of slot at most `s` are in both trees, ancestry below slot `s` is the same, and the
-proposer has stamped the blocks of its tree, so a resolved vote at the voter is resolved at the
-proposer. -/
+Every block of an honest node's frame is genesis or was accepted by the node. -/
 
 namespace Consensus.Goldilocks.AC
 

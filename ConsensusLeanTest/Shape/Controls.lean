@@ -42,7 +42,7 @@ strictly before the bound), horizon `40`:
 * The control contract tolerates arbitrary numbers of validators not ready.
 * `ctrl_not_obligations` (rejection): the do-nothing family is realizable
   (`ctrl_realizable`) but not `ShapeObligations` at any contract, since acceptance gives active
-  service (`ShapeObligations.activeService`: a relayed transaction in a read) and its reads are
+  service (a relayed transaction in a read) and its reads are
   empty. Realizability of the regimes is not acceptance.
 * `bftContract_admissible`: the numbers of the BFT contract shape (`Shape/Bft`)
   are admissible for a positive catch-up.
@@ -237,7 +237,7 @@ theorem ctrl_realizable : Realizable S X ctrlK :=
     (Fin 5) ctrl_room).toRealizable
 
 /-- **The do-nothing family is not accepted** (rejection): at every contract.
-`ShapeObligations` gives active service (`ShapeObligations.activeService`), a transaction relayed
+`ShapeObligations` gives active service, a transaction relayed
 into the read of an honest node; the control family's reads are empty. So `ctrl_realizable`, a
 realizability certificate, is not acceptance. -/
 theorem ctrl_not_obligations (K : Contract ProgressReq) :

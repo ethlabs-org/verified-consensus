@@ -21,15 +21,10 @@ import ConsensusLean.Lemmas.Model.Laws
 
 public section
 
-/-! # NetService from Healthy: the signed row, and the whole service
+/-! # The object of an honest signature
 
-An honest signature is released in its own tick event as the signer's FG object, signed in the
-FG role, with a well-formed attestation (`signAt_fgObject`). Under Healthy, partial synchrony's
-FG row has every node honest by `max τ g + fgDelay·Δ − 1` hold it (`held_fg_of_healthy`); a held FG
-attestation was released by or delivered to the node, so it is in the node's `seen` after that
-event and was processed by an attestation call no later (`ReceiptFG`). With the message and
-block rows (`MsgTimely`) this is `NetService r g r.2.horizon` (`netService_of_valid`), the
-`healthy` field of `RegimeService` (`regimeService_healthy`). -/
+A logged signature is released in its own event, at its time, as the signer's finality object. It is
+signed in the FG role, carries nothing, and its attestation is well formed. -/
 
 namespace Consensus.EpbsGoldilocks
 

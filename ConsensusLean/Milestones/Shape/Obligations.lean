@@ -24,9 +24,7 @@ has no guard, so this is the protocol's non-framing).
 finite validator type: `ShapeObligations.behaviour` (the refinement of the shape
 claims), the model's adequacy (`sysOf_adequate`, an L1 theorem, independent
 of the claims), non-framing from `GuardIdleAlways`, and the generic `regimes_realizable`
-(from admissibility, progress fit and tolerance). Its corollary
-`ShapeObligations.activeService` (a final or available output actively serves transactions) is in
-`ConsensusLean/Main.lean`.
+(from admissibility, progress fit and tolerance).
 
 `ShapeObligationsAs p F K` is the same obligations under a profile label: the schema provides
 exactly the capabilities of `p` (`Profile.Matches`, `Milestones/Profile`) and `F` meets

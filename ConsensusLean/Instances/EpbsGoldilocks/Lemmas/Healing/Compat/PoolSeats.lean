@@ -12,12 +12,10 @@ import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.LockMove
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 
-/-! # HEAD pool ballots have assigned signers
+/-! # HEAD permissions
 
-Every HEAD ballot in an honest-run node's pool, at every cut and at every duty prefix of a tick,
-is signed by a seat of its slot's committee: a received ballot by its authentic carrier
-(`disclosed_head_assigned`), the node's own by its HEAD permission, which is its seat
-(`Family.init`, kept by every call and restart). -/
+The receive, optimistic, HEAD and tick steps keep a node's HEAD permissions. A HEAD attempt emits
+only the node's own ballot, for a slot in which it may vote. -/
 
 public section
 

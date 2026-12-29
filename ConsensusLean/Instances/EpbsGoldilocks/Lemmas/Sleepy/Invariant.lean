@@ -78,10 +78,7 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.SelectionSta
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.TargetSlot
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.CatchUp
 
-/-! # The ePBS Sleepy invariant at engine cuts
-
-Confirmation witnesses keep the tally's slot and refined node. The same engine event can
-make more than one AC call, and a regular result can be vetoed without ceasing to be an event. -/
+/-! # Refined ancestry in a run is transitive -/
 
 -- Keep read agreement and frame provenance alongside their consumers.
 public section

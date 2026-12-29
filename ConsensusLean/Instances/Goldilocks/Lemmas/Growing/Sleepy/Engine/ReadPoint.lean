@@ -20,28 +20,10 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.EngineSteps
 
 public section
 
-/-! # The read point of an engine reader under growing faults
+/-! # Engine cuts on the trace
 
-An engine node read at engine cut `i` is honest and ready at `rho.cutTime i`, the time of the
-event before the cut. The trace cut `cutMap i` is at the time of the next event (or after the
-horizon), so a node compromised in between is not honest there. Such a reader is read instead at
-the trace cut after its last own event before `i` (`cutMap (lastOwn v i)`), at its stored clock:
-
-* `lastOwn v i`: the engine cut after `v`'s last own event before `i` (`0` if none), monotone in
-  `i`, at which `v`'s engine state is its state at `i` (`stateAt_lastOwn`), so its read at the
-  trace cut there is its read at the trace cut of `i` (`readAfter_lastOwn`);
-* `cutMap_boundary`: the trace cut at an engine cut is a boundary of every node;
-* `lastOwn_readPoint`, `engine_read_eq_at`: for a node honest at `cutTime i`, that cut is a read
-  point at its stored clock, and every engine output at `i` is read from the trace state there;
-* `engine_read_point`: with catch-up `c + 1` at `cutTime i`, the trace cut `cutMap (lastOwn v i)`
-  is a read point at the stored clock `t ∈ [0, horizon]`, the node is ready at `t` with catch-up
-  `c` (honest at `t ≤ cutTime i`), and its engine confirmed read is the chain of `readAfter` there;
-* `held_state`: a state read by a node honest at `t ≥ 0` with every earlier cut no later has a
-  reachable store, a well-formed frame and a tree inside the blocks held while honest;
-* `read_prefix`: ancestry of two such reads inside the blocks held while honest is a prefix of their
-  confirmed chains.
-
-Readers of other outputs and regimes reuse the same read point. -/
+`cutMap_boundary`: the trace cut at an engine cut is a boundary of every node. If it is a call, it
+is the first one of its engine event. -/
 
 namespace Consensus.Goldilocks.Obligations.Growing
 

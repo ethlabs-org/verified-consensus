@@ -7,9 +7,9 @@ public section
 
 /-! # Proposer gaps
 
-A pattern recurrence gives an honest, ready proposer in every slot window (`recurrence_gap`). A
-pattern whose slots come in time leads the run in time (`PatternRecurrence.ledInTime`), and a run
-that is led in time has one such proposer in every `X` slots (`LedInTime.single`). -/
+A recurring pattern whose slots come in time leads the run in time
+(`PatternRecurrence.ledInTime`), and a run that is led in time has an honest, ready proposer in
+every `X` slots (`LedInTime.single`). -/
 
 namespace Consensus.Blocks
 

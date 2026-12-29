@@ -788,7 +788,7 @@ noncomputable def forwardedHead : Wire.Object pub2.n := .mk .none (.data .forwar
 
 set_option maxHeartbeats 600000 in
 -- Reduce the concrete packet ingestion and the initial-state AC guard.
-/-- Obstruction to deriving `AdmissionSync` from Healthy; Agree itself is unaffected.
+/-- Obstruction to deriving admission sync from Healthy; Agree itself is unaffected.
 Receiving the exact relay before the ballot's slot leaves the pool empty. In the ballot's slot
 the other reader admits the ballot and emits that same relay. A raw `Held` obligation for the
 relay can count the first receipt, even though no in-window receipt occurred at the first reader.

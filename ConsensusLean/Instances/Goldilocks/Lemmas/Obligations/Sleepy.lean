@@ -27,7 +27,7 @@ public section
 /-! # Finite sleepy engine bridges
 
 Binding-generic facts of the stored clock and of event cuts (`event_before_endCut`,
-`readPoint_after_event`, `now_*`, `ready_at_stored_now`). No whole-run `SleepyRun` or `HealthyRun`
+`readPoint_after_event`, `now_*`). No whole-run `SleepyRun` or `HealthyRun`
 is inferred from a finite engine horizon. The growing-fault engine-to-node bridges of the Sleepy
 regime are in `Lemmas/Growing/Sleepy/Engine`. -/
 

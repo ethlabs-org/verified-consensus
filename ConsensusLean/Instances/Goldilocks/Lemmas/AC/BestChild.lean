@@ -5,19 +5,9 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Locks
 
 public section
 
-/-! # Goldilocks AC: the best child carries over to another view
+/-! # Goldilocks AC: a best block exists
 
-For two frames `Φp`, `Φy` with views `Vp`, `Vy` at times `tp`, `ty`, the best eligible child `C`
-of a block `X` in a walked tree `Tp` of `Φp` is also the best eligible child of `X` in a walked
-tree `Ty` of `Φy`, when `X` is a viable head of `Φp` (so a child of `X` is eligible there only by
-its slot or by a strict majority), `C` is not of `Φp`'s current slot (so it is eligible by its
-majority), the two views have the same voters and the same scores on the blocks of both trees,
-`C ∈ Ty`, and every child of `X` in `Ty` is in `Tp` (`isBest_transfer`). Only the winner is
-compared: a competitor eligible in `Φy` but not in `Φp` has no majority, so its score is below
-`C`'s. When `X` is a viable head of neither frame, every child of `X` is eligible in both, and
-the same holds with the same scores (`isBest_transfer_low`). The anchor of a
-well-formed frame extends `F` (`fcRoot_anc_getAnchor`), and a nonempty set of tree blocks
-has a best block (`exists_isBest`). -/
+A nonempty set of blocks of a well-formed frame's tree has a best block, for any score. -/
 
 namespace Consensus.Goldilocks.AC
 

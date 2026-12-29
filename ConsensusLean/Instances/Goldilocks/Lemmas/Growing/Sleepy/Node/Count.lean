@@ -21,17 +21,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.GoldilocksAC
 
 public section
 
-/-! # Goldilocks under `Sleepy` with growing faults: the counts
-
-The counts that cross a compromise, each charged at one cut (TL §0), among the members of a slot
-committee `K` (`CommitteeFacts`, `CommitteeBoundsFrom`):
-
-* `faults_lt_voters` (Corollary FB in voter form): the slot-`s` voters still honest at
-  `d ∈ [t_s + Δ, t_s + 6Δ]` outnumber the members of `K s` compromised by `d`;
-* `honest_supporter_at` (`P_{s+1}` core): an origin within `b` has a supporter honest at its
-  vote, counted at the writer's update (`d = t_s + 6Δ`, the committee slot count) or at the
-  optimistic check (`2 |K s ∩ (H d)ᶜ| < committeeSize`). Signers are classified at the cut of the
-  pool they are read in (Lemma G, `pool_vote_at`); counted signers are members (P). -/
+/-! # Slots start at time zero or later -/
 
 namespace Consensus.Goldilocks.Compose.Growing
 

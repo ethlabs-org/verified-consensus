@@ -66,10 +66,11 @@ import Mathlib.Tactic.NormNum
 
 public section
 
-/-! # Goldilocks continues after healing
+/-! # Goldilocks: the hand-over regime occurs
 
-The guarantees are proved on the compiled shape (`handover_readySafe` in `Safe`, `handover_txLive`
-in `Live`) and move to `goldilocksFamily` along `iff_compiled`. -/
+In one run an honest validator sleeps from the hand-over on. In another, at least `β·n` validators
+are compromised by some time. In both, a transaction is owed and reads are made after that. So the
+claim that the guarantees continue is not empty. -/
 
 namespace Consensus.Goldilocks
 

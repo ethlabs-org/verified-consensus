@@ -21,15 +21,6 @@ public section
 
 Honest proposals that come in time finalize the first one. -/
 
-/-! ## Goldilocks Obligations: the slot of an anchor after the drain
-
-An anchor of the route-A window is a proposal at a slot `s` whose time is after the drain of a
-reset `a`. The reset is after the reset cut `c_z` of GST `g`, so `s` is placed by the slot schedule
-alone, for constant and growing faults alike:
-
-* `drained_anchor_slot`: from `c_z(g) < a` and `drainTime a ≤ t_s`, `slot a + 2k + 5 ≤ s` and
-  `ḡ + 4Δ ≤ t_s`. -/
-
 namespace Consensus.ProtocolBlocks
 
 open Consensus.Goldilocks

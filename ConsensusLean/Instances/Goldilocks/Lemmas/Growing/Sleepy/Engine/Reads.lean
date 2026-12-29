@@ -19,9 +19,7 @@ trace with the time-indexed honest keys:
 * `ready_read_cut_at`: an engine node ready at `t ∈ [0, horizon]` reads at the end of `t` the
   state before the first trace cut after `t`, with its stored clock at `t`;
 * `ready_proposal_at`: an honest proposal of the trace by a proposer ready at `τ` is an engine
-  proposal released at `τ` by a key ready at `τ`;
-* `confirmed_inBy_at`: node ancestry of a proposal in the confirmed read of every ready reader at
-  `t` is engine membership in the confirmed output at the end of `t`.
+  proposal released at `τ` by a key ready at `τ`.
 
 Each is the static bridge of `Obligations/Sleepy` without a constant-fault premise: readers and
 proposers are honest at their own read or release time. -/

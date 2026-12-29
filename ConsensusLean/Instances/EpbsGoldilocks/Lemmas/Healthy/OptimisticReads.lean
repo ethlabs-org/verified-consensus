@@ -18,18 +18,10 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LocalStep
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.Net
 
-/-! # The read facts of an optimistic beacon read
+/-! # A node's clock across one event
 
-At the reads `u ∈ [t, t + 2Δ)` of slot `s` (`t = 4ΔAC·s`), for a reader ready at `t + 2Δ` and
-awake over the window:
-
-* `honestBlocks_rootInj`: roots are injective on the honest blocks (no excuse).
-* `readAt_honest`: the reader is honest at the cut of every time up to `t + 2Δ`.
-* `readAt_honestRead`, `readAt_slot`, `readAt_store_slot`: the read is honest, the reader's clock
-  is in slot `s` (it ticks at `t`), and its store holds no block of a later slot.
-* `window_arrivals`: under `PromptHeads` for `⟨b, PENDING⟩`, the prompt vote of each seat honest at
-  `t + 2Δ` arrives in the reader's full view in the window, and names `b`'s root (its view root
-  has no later slot than the vote, and descends from `b` in the honest tree). -/
+A node's clock stays between two bounds across an event if the times of the node's events lie
+between them. -/
 
 public section
 

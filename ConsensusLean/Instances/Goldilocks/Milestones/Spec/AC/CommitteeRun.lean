@@ -6,24 +6,21 @@ public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.AC.Committee
 
 /-! # Goldilocks AC: a slot committee over an AC trace
 
-The committee facts the committee-native AC step statements take, for a slot dictionary
+The committee facts that the committee-native AC steps take, for a slot dictionary
 `K : CommitteeDict sp.n` of an AC trace with honest set `H`:
 
-* **P** (`CommitteeP`): the votes in the pools of honest nodes, and in the states at which an honest
+* **P**: the votes in the pools of honest nodes, and in the states at which an honest
   node runs the optimistic check, are signed by members of their slot's committee.
-* **T** (`CommitteeT`): the votes in the merged vote view of an honest vote, counted declared head
-  votes included, have validators that are members of their slot's committee (membership only: a
-  counted declared head vote need not have been signed by its validator).
 * **CS** (`FaultBoundK`): among the members of the slot-`s` committee, fewer are faulty than are
   honest, awake and joined at `t`.
 
-Under growing faults (a time-indexed honest set `H`), `CommitteePAt` and `CommitteeTAt` read P and
-T for the nodes honest at each time `t`, at the cuts through `t`: on the prefix of the run through
-`t`, with honest set `H t`, they are P and T.
+Under growing faults (a time-indexed honest set `H`), `CommitteePAt` reads P for the nodes honest at
+each time `t`, at the cuts through `t`: on the prefix of the run through `t`, with honest set `H t`,
+it is P.
 
 Thresholds stay in `sp.committeeSize`; a caller binds `K` to it by `(K.committee s).ncard =
-sp.committeeSize`. At `K = CommitteeDict.full sp.n` with `sp.committeeSize = sp.n`, P and T hold
-for every validator and CS is `FaultBound tr H t`. -/
+sp.committeeSize`. At `K = CommitteeDict.full sp.n` with `sp.committeeSize = sp.n`, P holds for
+every validator and CS is `FaultBound tr H t`. -/
 
 namespace Consensus.Goldilocks.AC
 

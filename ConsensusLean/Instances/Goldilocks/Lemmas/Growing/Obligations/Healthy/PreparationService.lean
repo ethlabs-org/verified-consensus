@@ -36,7 +36,10 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.RunMa
 
 public section
 
-/-! # Healthy query service with honesty at each observation -/
+/-! # The fault bound of a healthy query
+
+A healthy fault bound of at most a third, charged at `b`, bounds the faulty validators at every
+earlier time too. -/
 
 namespace Consensus.Goldilocks.Obligations.Growing
 

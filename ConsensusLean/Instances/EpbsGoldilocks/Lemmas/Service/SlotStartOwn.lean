@@ -24,15 +24,9 @@ import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Invariant
 
 public section
 
-/-! # At a slot-start tick, every block of the slot is the node's own proposal
+/-! # The block calls of an ingest
 
-At node `w`'s tick at the start of slot `s + 1`, nothing delivered is ingested: deliveries run in
-their own events and leave the inbox empty. The tick ingests only the node's own records and the
-retries of queued items. Items queued at earlier events were of slot at most `s` then (an item of
-a later slot is ignored on receipt), and only the own proposal is an item among the own records.
-So every block call of the tick is on a block of slot at most `s`, or is the own block call of the
-propose duty (`slotStart_calls`), and every block of slot `s + 1` in the node's tree after the tick
-is its proposal at the tick (`slotStart_block_own`). -/
+The block calls that a node makes when it ingests an object are on the item of this object. -/
 
 namespace Consensus.EpbsGoldilocks
 

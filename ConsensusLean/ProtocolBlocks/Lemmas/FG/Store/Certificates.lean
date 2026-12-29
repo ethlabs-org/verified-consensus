@@ -24,8 +24,7 @@ so do their finalized blocks. -/
 The chain that a held block's state records is made of held blocks: a prefix of it is the chain of a
 held ancestor. So a certificate on the chain of a held block has a held parent, whose state its test
 read. The kernels below take what they need from the rule as `Store.CertRows` and
-`Store.CertsAgreeWith`; `certRows_of_card` and `certsAgreeWith_of_safe` give both for the stock
-rule. -/
+`Store.CertsAgreeWith`; the stock rule gives both. -/
 
 namespace Consensus.ProtocolBlocks
 

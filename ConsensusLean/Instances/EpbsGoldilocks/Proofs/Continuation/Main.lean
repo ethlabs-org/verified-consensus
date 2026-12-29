@@ -110,11 +110,11 @@ import ConsensusLean.Lemmas.Model.HandoverOccurs
 
 public section
 
-/-! # ePBS Goldilocks continues after healing
+/-! # ePBS Goldilocks: the hand-over regime occurs
 
-A hand-over at or after the horizon is the healthy regime. Before the horizon, the run is sleepy
-from an honest proposal whose slot closes before the heal point (`exists_start`), and the proofs of
-the sleepy regime apply from that proposal on. -/
+In one run an honest validator sleeps from the hand-over on. In another, at least `β·n` validators
+are compromised by some time. In both, a transaction is owed and reads are made after that. So the
+claim that the guarantees continue is not empty. -/
 
 namespace Consensus.EpbsGoldilocks
 

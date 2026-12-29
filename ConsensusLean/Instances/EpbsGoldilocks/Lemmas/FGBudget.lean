@@ -5,19 +5,10 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.ReadP
 public import Mathlib.Algebra.Order.BigOperators.Group.Finset
 import ConsensusLean.Lemmas.Tactic.Linarith
 
-/-! # The FG fault budget of an ePBS run
+/-! # The faulty validators as keys
 
-The FG proofs consume two facts about the faulty validators `F` at a read, each a budget on
-their weight `∑ v ∈ F, w v` against the FG quorum `⌈2W/3⌉` of the total weight `W`:
-
-* `FGMeetBudget w F`: `F` weighs less than a quorum, so every quorum has a signer outside `F`;
-* `FGShareBudget w F`: `F` weighs less than `2⌈2W/3⌉ − W`, the least weight two quorums share,
-  so any two quorums share a signer outside `F`.
-
-Stock FG is the unit weight `w = fun _ => 1`, where the first budget is the count `|F| < q`
-(`fgMeetBudget_unit`). Healthy supplies the budget: at most a third of the weight
-(`fgShareBudget_of_faultCount`). A read turns a unit budget into the count of keys not honest at
-the read time (`FGMeetBudget.honestKeys`), the form the stock FG store lemmas take. -/
+The keys that are not honest at a time are as many as the validators that are faulty then. This is
+the count that the finality lemmas take. -/
 
 public section
 

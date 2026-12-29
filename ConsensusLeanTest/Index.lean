@@ -261,7 +261,7 @@ example := ``Consensus.Goldilocks.Params.slotOf
 example := ``Consensus.Goldilocks.ParentIn
 example := ``Consensus.Goldilocks.SlotOfSpec
 
-/-! ## Goldilocks FGStore (a milestone PR appends here only) -/
+/-! ## Goldilocks FGStore -/
 
 example := ``Consensus.Goldilocks.Block.fgView
 example := ``Consensus.Goldilocks.NodeBlock
@@ -321,7 +321,7 @@ example := ``Consensus.Goldilocks.Store.toFrame
 example := ``Consensus.Goldilocks.Store.tree
 example := ``Consensus.Goldilocks.Store.updateFinality
 
-/-! ## Goldilocks ACBase (a milestone PR appends here only) -/
+/-! ## Goldilocks ACBase -/
 
 example := ``Consensus.Goldilocks.ACInterface
 example := ``Consensus.Goldilocks.ACInterface.AtReachable
@@ -433,7 +433,7 @@ example := ``Consensus.Goldilocks.Trace.state
 example := ``Consensus.Goldilocks.AC.ACParams.committeeSize
 example := ``Consensus.Goldilocks.AC.ACState.mayVote
 
-/-! ## Goldilocks ACSteps (a milestone PR appends here only) -/
+/-! ## Goldilocks ACSteps -/
 
 example := ``Consensus.Goldilocks.AC.ACRun
 example := ``Consensus.Goldilocks.AC.CastAt
@@ -455,7 +455,7 @@ example := ``Consensus.Goldilocks.AC.CommitteeDict
 example := ``Consensus.Goldilocks.AC.FaultBoundK
 example := ``Consensus.Goldilocks.AC.CommitteePAt
 
-/-! ## Goldilocks Compose/AnyAC (a milestone PR appends here only) -/
+/-! ## Goldilocks Compose/AnyAC -/
 
 example := ``Consensus.Goldilocks.NodeAC
 example := ``Consensus.Goldilocks.NodeState
@@ -518,7 +518,7 @@ example := ``Consensus.Goldilocks.Compose.SourcesHeld
 example := ``Consensus.Goldilocks.Compose.NodeStatements
 example := ``Consensus.Goldilocks.Compose.ComposeNodeStatements
 
-/-! ## Goldilocks Persist (a milestone PR appends here only) -/
+/-! ## Goldilocks Persist -/
 
 example := ``Consensus.Goldilocks.RunTrace
 example := ``Consensus.Goldilocks.RunTrace.IsCall
@@ -578,9 +578,7 @@ example := ``Consensus.Goldilocks.Compose.GroupStatesReachable
 example := ``Consensus.Goldilocks.Compose.SyncProjection
 example := ``Consensus.Goldilocks.Compose.JoinedProjection
 
-/-! ## Goldilocks Service (a milestone PR appends here only) -/
-
-/-! ## Goldilocks Healing (a milestone PR appends here only) -/
+/-! ## Goldilocks Healing -/
 
 example := ``Consensus.Goldilocks.Healing.CatchRun
 example := ``Consensus.Goldilocks.Healing.NoRestartAfter
@@ -595,7 +593,7 @@ example := ``Consensus.Goldilocks.Healing.T_heal
 example := ``Consensus.Goldilocks.Healing.Growing.CacheAcceptance
 example := ``Consensus.Goldilocks.Healing.Growing.cache_acceptance
 
-/-! ## Goldilocks Regimes (a milestone PR appends here only) -/
+/-! ## Goldilocks Regimes -/
 
 example := ``Consensus.Goldilocks.Regimes.ChainAtts
 example := ``Consensus.Goldilocks.Regimes.ValidOutput
@@ -613,7 +611,7 @@ example := ``Consensus.Goldilocks.Regimes.catchUp
 example := ``Consensus.Goldilocks.Regimes.ReadyAt
 example := ``Consensus.Goldilocks.RunTrace.SyncBefore
 
-/-! ## Goldilocks AsChainShape, Simulation and Obligations (a milestone PR appends here only) -/
+/-! ## Goldilocks AsChainShape, Simulation and Obligations -/
 
 example := ``Consensus.Goldilocks.AsChainShape.Out
 example := ``Consensus.Goldilocks.AsChainShape.schema

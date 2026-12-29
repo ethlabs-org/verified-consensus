@@ -19,7 +19,9 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 public section
 
-/-! # The FG share boundary at the reset -/
+/-! # A signing duty is logged
+
+If the `.attest` duty of a tick signs an attestation, then the log has this signing at the tick. -/
 
 namespace Consensus.EpbsGoldilocks
 

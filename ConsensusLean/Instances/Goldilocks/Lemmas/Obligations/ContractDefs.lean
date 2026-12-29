@@ -18,8 +18,7 @@ public section
 The characterising lemmas of the coefficients under `HealthyAssumptions` (`healthyCatchUp`,
 `healthyHeal`, `healthyLatency`) and of the contract `healthyContract`, all defined in
 `HealthyAssumptions`, and the abbreviation `K`. At an assumption set they are the coefficients of
-`Statements/Correct` (`healthyContract_healthy`). The attestation delay of a healthy run is
-`slowDur` (HSSharedRun). -/
+`Statements/Correct`. -/
 
 namespace Consensus.Goldilocks.Obligations
 open AsChainShape

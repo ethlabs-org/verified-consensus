@@ -8,15 +8,14 @@ import ConsensusLean.Lemmas.Tactic.Linarith
 
 /-! # Witness: the L9 endpoint and participation premises on a valid outage run
 
-Kind (a), joint satisfiability, for the environmental part of the local premises of L9
-(`OutageReadPoint.protection`): an endpoint and participation
-witness. `outage_witness` at `goldilocksContract` gives a valid run of
+Kind (a), joint satisfiability, for the environmental part of the local premises of L9.
+`outage_witness` at `goldilocksContract` gives a valid run of
 `goldilocks { S with vote := AsChainShape.stock }` in `Outage`
 with a ready source at `T` and a ready reader at a destination time `t` in `[recoveryAt, horizon]`
 (`OutageActive`), on which the participation premises hold at the contract's look-back `η·ΔAC`
 (`OutageTransport.participation_of_outage`): population and look-back committee η-sleepy
 participation with the outage catch-up `max cDur (η·ΔAC − 1)`. The local trace premises
-(the shared run `ACRun.Run` at a committee schedule, `RunPointBinding`, `NoCollRun`, the read
+(the shared run `ACRun.Run` at a committee schedule, `NoCollRun`, the read
 point) are not constructed here. -/
 
 namespace Consensus.Goldilocks.Generic.Test.OutageTransport

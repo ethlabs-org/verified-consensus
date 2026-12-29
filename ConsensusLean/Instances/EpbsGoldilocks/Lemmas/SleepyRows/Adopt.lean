@@ -78,22 +78,10 @@ import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.Replay
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healthy.CatchUp
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Compat.ChildBinds
 
-/-! # A regular update adopts the block of the start
+/-! # A ready reader updates
 
-In a run that is sleepy from a start, let a reader be ready at `u`, at most four delays after its
-update tick of a slot `m` at or after the start's (`t_m + 6Δ`). Then every read of it between the
-tick and `u` covers the block of the start (`start_le_read_of_window`):
-
-* every honest HEAD from the slot of the start on extends that block (`start_le_vote`), and every
-  node confirmed from the start on is compatible with it (`SleepyFrom.compatible`);
-* the reader's finalized block at the read is at or below such a node (`finalized_atCut`), so it is
-  comparable with the block of the start, and covers that block if it is above;
-* otherwise the update reads a strict honest majority above the block, so its result is above it
-  (`ReadyUpdate.confirms_above`, stock `update_confirms_extended_from`). The result is not vetoed
-  (`regular_not_vetoed`), so it is recorded (`tick_regular`), and later confirmations only move the
-  record along the same line (`recordOrF_mono_of_compat`);
-* the read's score view covers the block (`UpdateWindow.cover`), so the block is at or below the
-  output head (`WalkTarget.head_of_cover`), and hence the confirmed read. -/
+A reader that is ready at most four delays after an update time ticks at that time, and has joined
+by then. -/
 
 public section
 

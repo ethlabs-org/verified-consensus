@@ -24,7 +24,7 @@ public section
 * **From a good start** (`Based.shown`, `sleepy_sure`), whoever asks in slot `j` is shown something
   that everybody votes for in this slot, if the slots before it were good. So a sleepy run is `Sure`
   from slot 0 on, and `TodayRunReadSafe` makes this `ReadySafe` and `TxLive`.
-* **Through an outage** (`enginePersists_off`), what a user is shown at time `T` everybody voted for
+* **Through an outage** (`persists_off`), what a user is shown at time `T` everybody voted for
   in a slot `j₀` at least `k + 1` slots before the last slot `m` whose votes arrived. So it survives
   (`TodayCalls.outage_reads`), and from the count of the first good slot `e` on every user sees it.
 

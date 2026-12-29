@@ -8,24 +8,19 @@ public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Run.Growing.Pre
 
 /-! # Goldilocks milestone Regimes under growing faults (statements)
 
-The regime rows, over the vocabulary of `Statements/Regimes/{Sleepy,Always}`, for a time-indexed
-honest set `H` (antitone), over `Growing.GoldilocksRun`:
+The rows that ask for no regime, over the vocabulary of `Statements/Regimes/{Sleepy,Always}`, for a
+time-indexed honest set `H` (antitone), over `Growing.GoldilocksRun`:
 
-* **Readers** are honest at the later of the read time and the time of the cut whose state they
-  read (`y ∈ H (max t (tr.time i))`), or at their own cut; a node's reads after its compromise
-  are not claimed. Ancestry and compatibility are read inside the blocks held while honest
+* **Readers** are honest at their own cut; a node's reads after its compromise are not claimed.
+  Compatibility of two readers' tips is read inside the blocks held while honest
   (`HonestBlocksAt`).
-* **Sleepy** is `SleepyRunAt` with the look-ahead `ahead sp = 5Δ`: the count at each slot point is
-  charged with the faults of `5Δ` later, the time of the slot's last count (the confirmation
-  update at `t_s + 6Δ`, from the participation point `t_s + Δ`).
-* **Proposers** of the liveness rows are ready at their slot time and still honest `hold sp = Δ`
-  later, when the slot's votes have been cast (`ReadyProposalAt`, `ProposerRecurrence`). A
-  proposer compromised before that can split its slot with a second proposal.
 * **Finalized safety** charges `f < 2q − n` at the later of the two reads; **non-framing** covers
   a validator honest at the later of its two signings; **final accountability** has no fault
-  bound, with each reader honest at its own cut.
+  bound.
 
-R.2, inclusion in a sleepy run, is proved in the layered model (`Slots/SleepyInclusion`).
+`ReadyProposalAt` is a proposal by a proposer that is ready at its slot time and still honest `h`
+later. One compromised before the slot's votes are cast can split its slot with a second proposal.
+Inclusion in a sleepy run is proved in the layered model (`Slots/SleepyInclusion`).
 
 Statements only: no proofs here. -/
 

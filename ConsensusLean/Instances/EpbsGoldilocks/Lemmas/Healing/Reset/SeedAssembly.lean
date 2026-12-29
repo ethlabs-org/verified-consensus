@@ -34,13 +34,9 @@ import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Client
 
 public section
 
-/-! # The fixed anchor's seed height
+/-! # The index in a logged signature
 
-Assembles `FinalAnchorSeed` from the report cover and crossed-parent suppliers, the opening
-unanimity and old-origin suppliers, healed ancestry, and the high-target cover. Every honest
-validator reports at the opening's close; under the cover each report either crosses (and the
-anchor's parent is already high) or yields a row for the opening's entry, served to the
-anchor's proposer before its proposal. -/
+A logged signature carries its signer's own validator index. -/
 
 namespace Consensus.EpbsGoldilocks
 

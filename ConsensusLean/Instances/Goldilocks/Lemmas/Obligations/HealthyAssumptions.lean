@@ -14,7 +14,7 @@ proofs take these assumptions, so they also hold for a shorter timeout: a patter
 
 `healthyAdvert` has the numbers of `goldilocksAdvert`, with the span of the pattern in place of `3c`
 in the final latency. `ContractAssumptions.healthy` gives the healthy assumptions of an assumption
-set, and the two adverts are then the same by definition (`healthyAdvert_healthy`). -/
+set, and the two adverts are then the same by definition. -/
 
 namespace Consensus.Goldilocks
 open AsChainShape Blocks

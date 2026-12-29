@@ -4,7 +4,9 @@ import ConsensusLean.Lemmas.Tactic.Linarith
 
 public section
 
-/-! # The release gap in the contract arithmetic: the shared lemmas under their short names -/
+/-! # Shared imports
+
+This file has no declarations. -/
 
 namespace Consensus.Goldilocks.Obligations
 

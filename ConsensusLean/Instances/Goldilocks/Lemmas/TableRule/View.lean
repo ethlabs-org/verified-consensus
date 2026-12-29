@@ -9,7 +9,7 @@ public section
 
 At `views M N` the definitions of `Spec/Dynamic` say what those of `TableRule` say at `N`: the
 weight bounds are the same (`regimes_healthy`, `regimes_sleepy`, `regimes_outage`), and the other
-clauses follow (`accountable_of_shared`, `requestsRun_view`, `changesOccur_view`). -/
+clauses follow (`accountable_of_shared`, `changesOccur_view`). -/
 
 namespace Consensus.Goldilocks.TableRule
 open Model FG

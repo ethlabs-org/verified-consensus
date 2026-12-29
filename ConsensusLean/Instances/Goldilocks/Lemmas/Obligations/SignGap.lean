@@ -14,10 +14,8 @@ public section
 (`signGapAt_of_assumptions`); likewise `HealthyAssumptions.release_liveness` is the release
 schedule's release gap (`releaseGapAt_of_assumptions`).
 
-The final gap `finalSlots` is `releaseFinalSlots fgSlots releaseGap signGap`
-(`HealthyAssumptions.finalSlots_eq`), so the arithmetic of `ReleaseGap` applies to the
-assumption set: the timeout pays `4·fgSlots + R + G ≤ 4·δ_t`
-(`HealthyAssumptions.fgSlots_releaseGap_signGap_le`). -/
+The final gap `finalSlots` is given by `fgSlots`, `releaseGap` and `signGap`, and the
+timeout is longer. So it pays `4·fgSlots + R + G ≤ 4·δ_t`. -/
 
 namespace Consensus.Goldilocks.Obligations
 open AsChainShape

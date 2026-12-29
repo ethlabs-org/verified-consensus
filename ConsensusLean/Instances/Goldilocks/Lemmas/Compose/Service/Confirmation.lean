@@ -6,13 +6,11 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.AC.LockStore.Chain
 
 public section
 
-/-! # Goldilocks: the confirmation of a slot is a block with a strict majority of its slot
+/-! # Goldilocks: a block with a strict majority is below the confirmation
 
-`getConfirmation_eq_of_majority`: in a well-formed frame, a slot-`s` block `P` above `Σ.F` whose
-confirmation score is a strict majority of the slot's voters is the result of the update of slot
-`s`. Every block with a strict majority is on one chain with it (A0.3), and no block strictly
-above it has a supporter among the slot-`s` votes resolved by the cutoff. It reads one AC state
-and one frame; the majority is its users'. -/
+In a well-formed frame, let a block at or above `Σ.F` have a confirmation score that is a strict
+majority of the slot's voters. Then the slot has a confirmation, which extends the block and has a
+strict majority too. This reads one AC state and one frame; the majority is its users'. -/
 
 namespace Consensus.Goldilocks.Compose
 

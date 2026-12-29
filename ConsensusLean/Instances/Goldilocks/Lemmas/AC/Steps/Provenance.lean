@@ -14,24 +14,14 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.ConfirmationLocks
 
 public section
 
-/-! # Goldilocks AC: where a node's fast locks come from
+/-! # Goldilocks AC: the frame of a call
 
-Every fast lock that an honest node holds sits below (inside `U`) the block of a fast lock of the
-same slot that the node itself wrote at an earlier cut, by the fast test of an update
-(`FastUpdateAt`) or by an optimistic confirmation (`OptimisticLockAt`): the AC's lock functions
-only move locks back (A0.4 (c)), a restart keeps the locks (A0.7), and the only writers of fast
-locks are those two events. A1.5 and A1.9 read this. Likewise every lock, fast or slow, sits below
-a lock of its slot written by an optimistic confirmation or by the update of that slot
-(`lock_provenance`). -/
+The frame of an honest node's call is well formed and lies in the block universe `U`. -/
 
 namespace Consensus.Goldilocks.AC
 
 variable {FGP : Type} {sp : ACParams}
   {ini : Fin sp.n → ACState sp.n}
-
-/-! ## Locks that sit below others -/
-
-/-! ## What each AC function does to the locks -/
 
 variable {U : Set (Blk sp.n FGP)} {Φ : Frm sp.n FGP}
 

@@ -19,10 +19,10 @@ import ConsensusLean.ProtocolBlocks.Lemmas.Arithmetic.CoefficientAdapters
 
 public section
 
-/-! # The final window of ePBS
+/-! # The blocks of a reader's finalized chain
 
-`AnchorWindow` is what the healthy proofs show about a window of anchors, for any quorum rule.
-`anchor_slot` finds the slot of the first anchor after a query. -/
+A block on the finalized chain that a reader shows is in its store, at or below its finalized
+block. -/
 
 namespace Consensus.EpbsGoldilocks
 open Model Blocks Goldilocks

@@ -16,15 +16,11 @@ Every node quantifier reads honesty at the cut of the event it constrains:
 * `HVoteAt tr H y i e`: a vote cast at a cut at which its node is honest. A vote of a node
   compromised at the time of the cut is not constrained by the run, so every vote quantifier of the
   invariant ranges over `HVoteAt`;
-* an **origin** (`OriginWithin`, `OriginBefore`): a result or an optimistic selection
+* an **origin** (`OriginWithin`): a result or an optimistic selection
   of a node honest at its event cut. Events are immutable, so a later compromise removes no
   origin;
-* the slot voters still honest at `d` (`VotersAt`), the count shapes `SleepyBoundsFrom`
-  (`f_d < n / 2` at every `d ≤ b`, and, for the slots from a first slot on, the slot count
-  `FaultBoundAt (t_s + Δ) d` for `d ≤ t_s + 6Δ`), the finite service `SleepyServiceBefore` and its
-  form from a start time `SleepyServiceFrom` (sends and acceptances from `a`, older acceptances
-  caught up by `a + κ`), and the invariant `SleepyInvariantUpTo` (S1–S3, every node at its own cut).
-  -/
+* the committee counts (`CommitteeBoundsFrom`), the finite service `SleepyServiceBefore`, and the
+  invariant `SleepyInvariantUpTo` (S1–S3, every node at its own cut). -/
 
 namespace Consensus.Goldilocks.Compose.Growing
 
@@ -117,8 +113,6 @@ variable {tr H}
 theorem hVoteAt_iff {y : Fin sp.n} {i : Nat} {e : AC.Em sp (List (FG.Att sp.n))} :
     HVoteAt tr H y i e ↔ y ∈ H (tr.time i) ∧ AC.VoteAt tr.projAC y i e :=
   Iff.rfl
-
-/-! ### The per-node fields at a cut -/
 
 end Consensus.Goldilocks.Compose.Growing
 

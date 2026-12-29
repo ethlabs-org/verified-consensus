@@ -10,13 +10,12 @@ public import Mathlib.Tactic.Tauto
 On `Spec/Common` and `Spec/Frame`, labelled by kind (CONTRIBUTING "Statements"):
 
 * (a) `frameOK_Φ₀`: a well-formed genesis frame (the hypotheses of the G0.4 (frame) statements).
-* (a) `step_Φ₀_Φ₁`: a step that adds a block and keeps `F` (the hypothesis of
-  `FrameStepAddsBlock`).
+* (a) `step_Φ₀_Φ₁`: a step that adds a block and keeps `F`.
 * (a) `step_Φ₁_Φ₂`: a step that moves `F` to the parent of the new block, so that genesis
   leaves the tree.
 * (a) `seq_hyps`: a frame sequence `Φ₀, Φ₁, Φ₂, Φ₂, …` with its trees in the coherent set
-  `U = {g, b₁, b₂}` and a rooted first frame (the hypotheses of `FrameRetention`,
-  `FrameNeverReturns` and `FrameEntersOnce`). -/
+  `U = {g, b₁, b₂}` and a rooted first frame (the hypotheses of the retention,
+  the never-returns and enters-once claims). -/
 
 namespace Consensus.Goldilocks.Test
 
@@ -110,7 +109,7 @@ theorem step_Φ₁_Φ₂ : FrameStep Φ₁ b₂ Φ₂ where
         exact absurd this (by simp [g, b₁])
       · exact Or.inl h
 
-/-- (a) The hypotheses of `FrameRetention`, `FrameNeverReturns` and `FrameEntersOnce` hold
+/-- (a) The hypotheses of the retention, never-returns and enters-once claims hold
 together. -/
 theorem seq_hyps : FrameSeqIn seq {g, b₁, b₂} := by
   refine ⟨frameSeq_iff.mpr ?_, frameOK_Φ₀.rooted, fun i => ?_, coherent_U⟩

@@ -5,11 +5,12 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Inclu
 
 @[expose] public section
 
-/-! # The M3 rows of G4(a)
+/-! # The guarantees on every valid run of ePBS
 
-These are rows of the direct system, not of a compiled chain shape, on every valid run: a
-payload is available to a node once the node has received its envelope, so no availability
-restriction is needed. -/
+The finalized ledger never rolls back, and honest validators are never framed. Two conflicting
+finalized reads convict enough validators, unless the run has the L0 excuse. These are statements
+about the direct system, not about a compiled chain shape. A payload is available to a node once the
+node has received its envelope, so no availability restriction is needed. -/
 
 namespace Consensus.EpbsGoldilocks.Correct
 

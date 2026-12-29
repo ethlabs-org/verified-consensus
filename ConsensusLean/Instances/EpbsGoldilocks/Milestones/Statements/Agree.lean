@@ -3,10 +3,11 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Inclu
 
 @[expose] public section
 
-/-! # A1.1 at an ePBS HEAD cast
+/-! # What a walk reads
 
-Compare the observations made by the two duties, not a reconstruction of their votes from
-the pools at the end of the slot. No liveness, aligned pins or honest committee is assumed. -/
+`WalkInput` ties a recorded tally to the state on which its walk ran, and `proposalRead` is the
+state that the proposal duty reads. Both speak of what the duty observed, not of votes that are
+reconstructed from the pools at the end of the slot. -/
 
 namespace Consensus.EpbsGoldilocks
 

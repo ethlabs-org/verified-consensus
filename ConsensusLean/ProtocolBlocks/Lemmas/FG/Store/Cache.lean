@@ -11,8 +11,8 @@ public section
 
 /-! # The stored justification
 
-The justification that a store keeps is a held entry, lies below the maximal height, and is the
-highest one that the store could take. -/
+The justification that a store keeps is genesis or its own entry, and lies below the maximal
+height. -/
 
 /-! ## The justification that a reachable store caches
 
@@ -123,27 +123,11 @@ end
 
 end Consensus.ProtocolBlocks
 
-/-! ## Goldilocks Obligations: the finality pair of an entry state (the fin-pair link)
-
-A window that justifies an entry asks that each honest target attestation for
-`(h, T)` carries, as its finality pair, `(σ.h_j, σ.J)` of every held honest state `σ` with
-`σ.T_h = T` that has its previous height justified. The attestation that
-an awake validator signs for the target carries `Λ.finality_pair(σe)` of the entry state `σe =
-σ[T]`. These agree exactly when the record permits `(σ.h_j, σ.J)`:
-
-* `J_hj_eq_of_anc` (FG/Store/Cache): along ancestry at one height, `J` and `h_j` stay.
-* `entry_J_hj`: the entry block of a held block has the same `h`, `T_h`, `J`, `h_j`. -/
-
 namespace Consensus.ProtocolBlocks
 
 open Consensus.Goldilocks
 
 end Consensus.ProtocolBlocks
-
-/-! ## The cached justification is maximal
-
-No held state whose justification extends `Σ.F` has a justified height above `Σ.h_j` (`JMax`), in
-every reachable store (`jMax_of_reachable`). -/
 
 namespace Consensus.ProtocolBlocks
 

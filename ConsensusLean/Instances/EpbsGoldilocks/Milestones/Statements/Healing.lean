@@ -14,8 +14,7 @@ def slotStart (s : Nat) : Time := 4 * r.1.ΔAC * s
 def HonestProposal (i : Nat) (B : Beacon (Fintype.card V)) := Proposed ep r i B ∧
   r.2.point.HonestAt (r.2.key B.proposer) (slotStart r B.slot + r.1.ΔAC)
 
-/-- The advertised heal coefficient is `24k + 20T + 36X + 76`. The final route needs all of it
-(`final_opening_before_anchor`). -/
+/-- The advertised heal coefficient is `24k + 20T + 36X + 76`. The final route needs all of it. -/
 theorem healCoeff_ge (ep : EpbsParams) (X : ℕ+) (cap : Capability) :
     24 * ep.k + 20 * ep.timeout + 36 * (X : Nat) + 76 ≤ (epbsContract ep).params.heal cap X :=
   le_rfl

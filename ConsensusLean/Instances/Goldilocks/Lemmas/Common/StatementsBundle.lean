@@ -4,13 +4,10 @@ public import ConsensusLean.ProtocolBlocks.Lemmas.Common.Order
 
 public section
 
-/-! # Goldilocks: the Common statements, assembled
+/-! # Goldilocks: the slot of a time
 
-`CommonStatements` (`Lemmas/Common/Claims`): F.2 (a), (b) are `Anc.antisymm` and `Anc.total`;
-F.2 (c), the deepest common ancestor, is the common ancestor of greatest slot (the common
-ancestors of `B` lie on the chain of ancestors of `B`, with slots at most `B.slot`); F.3 is the
-injectivity of the digest's content; and the slot of a time is the greatest slot that starts by
-it (`slotTime s ≥ s`, from `slotTime 0 = 0` and strict monotonicity). -/
+The slot of a time is the greatest slot that starts by it (`slotTime s ≥ s`, from `slotTime 0 = 0`
+and strict monotonicity). -/
 
 namespace Consensus.Goldilocks
 

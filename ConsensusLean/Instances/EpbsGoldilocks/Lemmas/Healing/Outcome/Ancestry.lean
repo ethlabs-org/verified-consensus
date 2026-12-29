@@ -14,10 +14,10 @@ import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Frame
 import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Invariant
 import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Handlers
 
-/-! # Raw ancestry for healed proposals
+/-! # Honest proposals in the honest tree
 
-The outcome is measured in raw beacons. A refined status step contributes no
-raw edge; a binding child contributes exactly one, independent of its binding. -/
+A proposal is released at the start of its slot, which is positive. If the honest proposer accepted
+its proposal at the event, the proposal is in the honest tree. -/
 
 public section
 

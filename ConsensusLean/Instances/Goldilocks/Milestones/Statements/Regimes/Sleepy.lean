@@ -3,35 +3,20 @@ public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Compose.R
 
 @[expose] public section
 
-/-! # Goldilocks milestone Regimes: the sleepy rows (statements)
+/-! # Goldilocks milestone Regimes: the vocabulary of the sleepy rows
 
-Transcribed from `specs/goldilocks/tex/goldilocks-claims.tex` §"L2: regime theorems
-(skeleton)", rows R.1 and R.2, over the
-Goldilocks run (`GoldilocksRun`, `Compose.NoCollRun`) under `Sleepy` (`SleepyRun`: `Sync[0, ∞)` and
-`f < h_t` at the slot points):
+For rows R.1 and R.2 of `specs/goldilocks/tex/goldilocks-claims.tex` §"L2: regime theorems
+(skeleton)". The certified `sleepySafe` has R.1 for ready readers, and `sleepy_inclusion` in the
+layered model (`Slots/SleepyInclusion`) has the inclusion of R.2.
 
-* **R.1** (`sleepySafe`, `confirmed_safe_sleepy`): retired as a milestone statement; the certified
-  `sleepySafe` has it for ready readers. The past up to a time
-  needs no row of its own: the run up to that time is a run (`CutShort`).
-* **R.2** (`sleepyLive`, `includeSleepy`, `growSleepy`, `confirmed_txLive_sleepy`; uses A1.7,
-  F.4): inclusion is `sleepy_inclusion` in the layered model (`Slots/SleepyInclusion`).
+A node is **ready** at `t` (catch-up `c = 12Δ − 1` in the protocol's `Δ`, `sp.Δ`; at the
+simulation's `Δp = Δe` this is `12Δe − 1`) when it is honest and awake throughout
+`[max(0, t − c − 1), t]` (`ReadyAt`, the model's `Point.Ready`). A **read** of `y` is its confirmed
+output at a read point `(j, t)` (`ReadPoint`: the state before cut `j` is the state at `t`),
+evaluated at `t`; at `t = time j` this is `confirmedAt y j`, and with `CutAfter j t` it is the read
+after all events at `t` (the model's end-of-time cut).
 
-**Vocabulary.** A node is **ready** at `t` (catch-up `c = 12Δ − 1` in the protocol's `Δ`, `sp.Δ`; at
-the simulation's `Δp = Δe` this is `12Δe − 1`) when it is
-honest and awake throughout `[max(0, t − c − 1), t]` (`ReadyAt`, the model's `Point.Ready`). A
-**read** of `y` is its confirmed output at a read point `(j, t)` (`ReadPoint`: the state before cut
-`j` is the state at `t`), evaluated at `t` (`readAfter`); at `t = time j` this is `confirmedAt y j`,
-and with `CutAfter j t` it is the read after all events at `t` (the model's end-of-time cut).
-`CutAfter` restates `Healing.FirstCutAfter` so that the regimes do not import the Healing files.
-`ProposerRecurrence c k a b`: every window of `k` consecutive slots whose first slot starts after
-`a` and whose last slot starts by `b` has a slot whose proposer is honest and ready at its
-start.
-
-The transaction rows (`confirmed_txLive_sleepy`) are not stated over the run: the run model has no
-transactions. They follow, in the obligations proof, from `Regimes.Growing.IncludeSleepy` and the
-proposals' payloads.
-
-Statements only: no proofs here. -/
+Definitions only: no statements and no proofs here. -/
 
 namespace Consensus.Goldilocks.Regimes
 

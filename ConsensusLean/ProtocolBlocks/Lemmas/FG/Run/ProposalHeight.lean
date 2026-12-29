@@ -22,7 +22,7 @@ that the store has for it, it also lies above the justified height. -/
 
 /-! ## The height of a proposal on a viable parent
 
-A block on a viable parent lies at height at least `h_max - 1` (`hmax_pred_le_of_isViable`). If it
+A block on a viable parent lies at height at least `h_max - 1`. If it
 carries every attestation of the store's `proposal_attestations`, it also lies above the justified
 height (`hj_lt_of_isViable`). The hard case is a parent at the justified height, above `J`: there
 the proposal counts the quorum that justified `J` and, if the previous height is justified, the

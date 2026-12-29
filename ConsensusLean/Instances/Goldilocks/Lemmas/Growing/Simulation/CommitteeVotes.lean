@@ -24,7 +24,7 @@ public section
 For a dictionary `K` that binds the run's role selection (`K.BindsSel rho voteRole`), every vote
 the canonical trace handles is of a member of its slot's committee:
 
-* the gate (`simTraceAt_gate`): a node may vote in slot `s` iff it is in `K.committee s`;
+* the gate: a node may vote in slot `s` iff it is in `K.committee s`;
 * a cast (`simTraceAt_vote_member`) and a received message (`simTraceAt_msgCall_member`),
   from the installed permission and the receiver's verification, respectively;
 * on a run record, the pools (`simTraceAt_pool_member`).

@@ -13,10 +13,9 @@ import ConsensusLean.ProtocolBlocks.Lemmas.Common.Tree
 import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Lemmas.Tactic.Linarith
 
-/-! # Early-cut evidence for the voter walk
+/-! # Shared imports
 
-A block already held at an early cut contributes its PENDING stamp. A binding
-child on its line certifies the FULL parent's envelope and payload sample. -/
+This file has no declarations. -/
 
 public section
 

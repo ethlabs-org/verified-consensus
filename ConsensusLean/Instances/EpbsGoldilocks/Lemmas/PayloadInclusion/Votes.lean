@@ -58,12 +58,11 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.TargetSlot
 
 public section
 
-/-! # Ready payload committee members vote YES for an honest block whose payload is out
+/-! # When a payload committee member votes
 
-Two delays into the slot of an honest block `B`, a ready committee member's walk ends at `B`
-(`ptc_head_eq`), and it holds the payload that was sent by `t_s + Δ` (`envelope_by_update`). It has
-not voted in the slot before (`sampledSlot_ne`), so its tick emits the YES ballot
-(`ready_member_votes_yes`). -/
+A member votes on a payload at the tick two delays into the slot, and at no other time. So it has
+not voted in the slot before (`sampledSlot_ne`), and this tick emits its ballot for the block at
+which its payload walk ends (`tick_ptc`). -/
 
 namespace Consensus.EpbsGoldilocks
 

@@ -14,11 +14,7 @@ that of growing faults use them alike. The heal margin holds at any vote binding
 since it reads only the contract `K S A` and the run's `ΔAC`:
 
 * `healthy_heal_margin`: a heal coefficient `H ≥ C + M + 3` over the catch-up `C` gives
-  `ready + M·Δ + 2 ≤ heal`;
-* `healthy_preparation_timing_within`: with the reserve `ready + (R + 8k + 4X + 26)·Δ + 2 ≤ heal`
-  (`R = healthyResetCoeff`), the base slot `w = slot(ready) + 1` has the base timing, and every
-  start `0 ≤ a ≤ ready + R·Δ + r` with a seed label `l ≤ slot a + k` has its query lower bound at
-  most `ready + (R + 8k + 20)·Δ`. -/
+  `ready + M·Δ + 2 ≤ heal`. -/
 
 namespace Consensus.Goldilocks.Obligations
 open AsChainShape

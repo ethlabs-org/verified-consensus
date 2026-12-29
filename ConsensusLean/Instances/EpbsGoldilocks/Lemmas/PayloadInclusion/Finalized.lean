@@ -88,8 +88,6 @@ public section
 A finalized block is read PENDING, so its own payload is not in the finalized ledger. The payload of
 an earlier block `B` is there once a finalized block builds on FULL of `B`.
 
-* `VotedLine.le_proposal`: once the honest votes are for FULL of `B`, every later honest proposal
-  builds on FULL of `B`, since the honest votes of its slot are for it.
 * `mem_finalized_of_payload`: a reader whose finalized block is above FULL of `B` lists the
   transactions of the payload.
 * `exists_final_child`: such a reader has finalized a block whose input is the payload of `B`, so

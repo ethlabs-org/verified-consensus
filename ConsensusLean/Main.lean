@@ -8,7 +8,7 @@ public section
 /-! # Shape obligations: the theorems (L2)
 
 `ShapeObligations.behaviour` and `ShapeObligations.correct` for the structure `ShapeObligations` of
-`ConsensusLean/Milestones/Shape/Obligations.lean` (moved from it). -/
+`ConsensusLean/Milestones/Shape/Obligations.lean`. -/
 
 namespace Consensus.Shape
 
@@ -34,12 +34,6 @@ theorem ShapeObligations.correct {F : ChainShapeFamily O Info} {K : Contract Pro
       (regimes_realizable F K h.admissible h.progressFits h.progressTolerant V hn).toRealizable⟩
 
 end Consensus.Shape
-
-/-! # Active service (L2, a checked corollary outside the trusted surface)
-
-`ShapeObligations.activeService`: an instance that meets its obligations actively serves
-transactions in a final or an available output. A corollary of `ShapeObligations.correct` via L0
-`CorrectProtocol.served`; the reader of `ShapeObligations.correct` need not read it. -/
 
 namespace Consensus.Shape
 

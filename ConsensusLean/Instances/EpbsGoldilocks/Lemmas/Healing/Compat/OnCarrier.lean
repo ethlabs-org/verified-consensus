@@ -16,32 +16,12 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CastInput
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.OwnHeadProvenance
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AC.CallFields
 
-/-! # Post-reset fast locks lie on a protected line (beacon level)
+/-! # Where an honest HEAD comes from
 
-Let `σ = slot(g) + 3` and let `P` be the protected beacon (G1: the revealed block `B`; G3: the
-honest carrier `C`). `PostResetFastOnCarrier r g P` says that the beacon of every honest fast lock
-of a slot at least `σ` is ancestry-comparable with `P` in every honest store that holds both.
-
-Route, in the honest block universe `U = HonestBlocks r`:
-
-* **Provenance**: a fast lock of slot `s` has at least half of the slot-`s` committee as counted
-  signers, and each counted signer whose key is honest at the lock's writing time released a
-  slot-`s` ballot whose target beacon descends from the lock's beacon.
-* **Fault bound** (`CommitteeHonestHalf`): strictly fewer than half of each such committee's
-  seats are faulty, so a counted signer is honest (`Compat.half_quorum_honest`).
-* **Lock slot at or after `P`'s slot**: that honest ballot is comparable with `P` (the AC
-  persistence of `P`'s line), so the lock's beacon, an ancestor of the ballot's target, is
-  comparable with `P`.
-* **Lock slot before `P`'s slot**: an honest ballot of a slot at least `P`'s slot descends from `P`
-  and, being later than the lock, from the lock's beacon (the AC carry of an honest fast lock). Two
-  ancestors of one block are comparable.
-* **Coherence** (`Coherent U`, from `held_coherent` without a hash collision): roots are injective
-  on `U`, and each store holds the parent chain of its blocks, so ancestry in `U` is ancestry in
-  the store (`store_anc_of_honest_anc`).
-
-The carry is where the optimistic count must meet `unlock`. It is stated at the
-beacon level: status disagreements between honest readers (a payload one camp sampled and the other
-did not) do not move a beacon off the line. -/
+`EmittedAt r a j` says that the signer's node emitted the HEAD ballot `a` at event `j`, while it was
+honest. A HEAD that such a node released, holds as its own, or that lies in the pool of any node,
+was emitted before, if its signer is honest at the cut. A node's store only grows across an
+event. -/
 
 public section
 
@@ -83,8 +63,7 @@ private theorem talliesAt_honest {r : (epbsSystem ep V).Run} (hv : (epbsSystem e
   exact hv'.honest_only e hmem
 
 /-- **A HEAD released at the top level was emitted** at that event or before (stock
-`HonestObjects.pool_vote`, `Goldilocks/Milestones/Spec/AC/Events.lean:135-136`, an obligation
-there; here `Compat.recorded_of_release`). -/
+`HonestObjects.pool_vote`, an obligation there; here `Compat.recorded_of_release`). -/
 theorem emittedAt_of_release {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).Valid r)
     {a : HeadVote (Fintype.card V)} {j : Nat} {τ : Time} {x : Wire.Object (Fintype.card V)}
     (hs : r.2.SendsAt (r.2.key a.signer) j τ) (hx : x ∈ r.2.releasesAt j)
@@ -163,8 +142,6 @@ theorem pool_ballot_emitted {r : (epbsSystem ep V).Run} (hv : (epbsSystem ep V).
     · exact h
     · exact backed hb
 
-/-! ### Honest stores in the honest block universe -/
-
 /-! ### Provenance -/
 
 open FGProjection FGProjection.RunCuts in
@@ -183,10 +160,6 @@ theorem store_tree_mono_atCut (r : (epbsSystem ep V).Run) (v : V) {j : Nat}
   have sub := fg_tree_mono r.2 hn (r.2.ownKey v) (offs_mono r.2 hn (Nat.le_succ j))
   rw [off hj.le, off hj] at sub
   exact sub
-
-/-! ### Write record -/
-
-/-! ### Assembly -/
 
 end Consensus.EpbsGoldilocks
 

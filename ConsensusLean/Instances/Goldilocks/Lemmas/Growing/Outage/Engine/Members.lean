@@ -7,12 +7,11 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Lift
 
 public section
 
-/-! # The committee facts of a run
+/-! # The pools of a run hold votes of members
 
-The gate `voteK_gate`, and, on a run record of the canonical growing trace, P
-(`voteK_committeeP`: the pools and the optimistic-check states) hold for the run's dictionary
-`voteK` (with `voteK_bindsSel`). With the committee size `voteK_ncard` they
-are the committee facts `voteK_facts`. -/
+`voteK_committeeP`: on the canonical trace of a run, the pools of a node, while it is honest, and
+the states of its optimistic checks hold only votes of members of their slots, by the run's
+dictionary `voteK`. -/
 
 namespace Consensus.Goldilocks.Obligations.Growing
 

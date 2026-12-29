@@ -10,9 +10,7 @@ public section
 `runCommittee S rho hn t` is the committee of the slot of `t`: the keys the run selects for that
 slot's vote role (`voteK`). For `t ≥ 0` it is the selection the participation premises read at
 `t` (`runCommittee_eq`, from `mem_voteK_iff_selected`), and read at each slot's start it is
-`voteK` again (`dictOfTime_runCommittee`). A healthy committee bound over the run's selections,
-charged at a bound `b`, bounds every run committee against honesty up to `b`
-(`committeeFaultsUpTo_of_healthyOn`). -/
+`voteK` again. -/
 
 namespace Consensus.Goldilocks.Simulation
 

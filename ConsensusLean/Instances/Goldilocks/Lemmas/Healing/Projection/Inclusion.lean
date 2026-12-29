@@ -17,11 +17,7 @@ public section
 
 The AC projection of a Goldilocks run is a driven AC trace (clause (a) from the FG's acceptance
 tests, C0.5 (b), read on the projection's frames, `Compose.GoldilocksACProjection`; clause (b)
-from C0.4 and C0.3: the tick's cuts, and the own block accepted at once), and `Healthy(g)` and
-`Catch(2Δ)` read on it (from `GST(g)` over the run, read directly: its message clause and
-acceptance relay, each FG acceptance followed by its `ac_on_block` at the next cut; and the run's
-`Catch`, with `Σ.F` monotone), inside the honest blocks of the run
-(`Compose.GoldilocksACProjection`). The run facts are in `Healing/Projection/Run`. -/
+from C0.4 and C0.3: the tick's cuts, and the own block accepted at once). -/
 
 namespace Consensus.Goldilocks.Healing
 

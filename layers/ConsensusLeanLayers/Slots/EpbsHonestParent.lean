@@ -26,8 +26,7 @@ public section
 /-! # When a leader proposes, those then honest are enough
 
 `honest_enough`: the validators who are honest when an honest leader proposes are a quorum for the
-next block of the chain on which it builds (`QuorumFacts.pass`). The library has this for a leader
-who is still honest a delay later (`HealthyFor.honest_quorum`). On paper a leader is honest when it
+next block of the chain on which it builds (`QuorumFacts.pass`). On paper a leader is honest when it
 proposes, and that is enough: its block is accepted in the first call of its tick. -/
 
 set_option linter.style.longLine false

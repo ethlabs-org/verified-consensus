@@ -31,49 +31,12 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.ProposalReady
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Batch.NextComparable
 import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
 
-/-! # Fast locks are carried, jointly with the FG viability of their lines
+/-! # What an emitted HEAD names, and the times of a run
 
-Honest voters enter the beacon subtree of a fast lock only if it is FG-viable in their walk domain,
-and the FG viability of a line needs every honest FG attestation above the reset height to name a
-block on it, which in turn needs the fast locks that source those attestations to be on it. The two
-are proved together, following stock's `fast_source_votes_of_domain_before_at`
-(Goldilocks/Lemmas/Growing/Healing/Clean/FastVotes.lean:43): for a fixed lock `L`, by strong
-induction on the emission index of a later honest ballot, with an outer strong induction on `L`'s
-slot.
-
-At a ballot emitted at event `j`, `L`'s line is FG-viable in every store honest at cut `j`
-(`fg_line_viable_step` with `P` the beacon of `L`), once every honest attestation released before
-`j` names a block comparable with `L` (`HonestTargetsOnLineBefore`). Such an attestation sits
-below a fast lock `l'` held by the end of its event (`AttSourcedByLock`), and `l'` is comparable
-with `L`:
-
-* same slot: `SameSlotComparable`;
-* `l'` later than `L`: an honest counted ballot of `l'`, emitted before `l'` is held, is a later
-  ballot than `L` emitted before `j`, so by the inner induction it is above `L`; it is also above
-  `l'`, and two ancestors of one block are comparable;
-* `l'` earlier than `L`: an honest counted ballot of `L` is above `l'` by the outer induction.
-
-The step itself, from viability of `L`'s line to a ballot above `L`, is the AC carry
-(`LockCarryCore`: unlock against the counted ballots, then the head walk's majority into the lock's
-subtree). Comparisons are made among `HeldBlocks`, which holds every store, so that
-`HonestTargetsOnLineBefore`, which quantifies over every store, follows.
-
-Inputs, over a lock family `Q`: `CountedBefore`, `SameSlotComparable`, `AttSourcedByLock`,
-`ResolvedRelay`, `LockLineSampled` and `LockCarryCore`.
-
-The family used is `HighLock`: the joint locks (`JointLock`, with the locks of the state the
-`.attest` duty reads) whose target names a block above the reset height, as stock's high origins.
-Below the reset height a later voter's finalized block need not be on the lock's line (a withheld
-fork finalized before the reset). Every attestation source above the reset height is high, so
-`AttSourcedByLock` is proved (`attSourcedByLock_high`) from the attest-time provenance
-(`attest_source_lock`), from store growth to the end of the tick (`tickPre_store_sub`), and from
-the slot floor of sources above the reset height (`HighSourceFloor`), whose reset part is
-`HeldBelow.cut_lt_of_high`.
-
-The later ballots are those emitted by `z`, the end of the synchrony `NetService` grants, as
-stock bounds its votes (`tr.time i ≤ b`, Goldilocks/Lemmas/Growing/Healing/Clean/FastVotes.lean:43);
-an earlier ballot, or one of an earlier slot, is emitted no later (`cutTime_le`,
-`emittedAt_time_lt`). -/
+* The walk's head, and the target of an emitted HEAD, name a block of the frame, if the frame holds
+  its root. So the voter holds the target of its HEAD after the event.
+* The blocks that honest nodes hold are among the blocks that some node holds.
+* Cut times are monotone, and an event's time lies within the run. -/
 
 public section
 
@@ -85,24 +48,12 @@ open FGProjection.RunCuts (HeldBlocks)
 
 variable {V : Type} [Fintype V] [DecidableEq V] {ep : EpbsParams}
 
-/-! ### Named inputs
-
-They are stated over a family `Q l n` of fast locks, read "`l` is a fast lock that an honest node
-holds by event `n`": at cut `n` (`HonestFastLock`), or, for an FG attestation released at event
-`j`, in the state at which event `j`'s `.attest` duty reads the AC (`n = j + 1`). The attest duty
-runs after the event's tick and receive duties, which can write a fast lock, so `AttSourcedByLock`
-cannot in general name a lock of the cut before the event. -/
-
 variable {r : (epbsSystem ep V).Run}
 
 /-! ### The held-block universe -/
 
 theorem honestBlocks_subset_held : HonestBlocks r ⊆ HeldBlocks r :=
   fun _ ⟨y, j, _, _, _, _, _, hB⟩ => FGProjection.RunCuts.mem_heldBlocks.mpr ⟨y, j, hB⟩
-
-/-! ### Ballots -/
-
-/-! ### The lock behind an honest FG attestation -/
 
 /-! ### The target of an emitted ballot names a frame block -/
 
@@ -173,8 +124,6 @@ theorem emitted_target_held (hv : (epbsSystem ep V).Valid r) {v : V} {j : Nat}
   · obtain ⟨D, hD, hDe⟩ := hc _ _ hu
     exact ⟨D, hD, (root_of_erase hDe).trans hBr⟩
 
-/-! ### The lock family of the joint induction -/
-
 /-! ### Emission times -/
 
 /-- Cut times are monotone within the execution. -/
@@ -187,12 +136,6 @@ theorem evtTime_bounds (hv : (epbsSystem ep V).Valid r) {i : Nat} (hi : i < r.2.
     0 ≤ evtTime r i ∧ evtTime r i ≤ r.2.horizon := by
   simp only [evtTime, Model.Run.cutTime, List.getElem?_eq_getElem hi]
   exact (show r.2.ExecutionValid from hv).in_horizon _ (List.getElem_mem hi)
-
-/-! ### The slot floor of high sources -/
-
-/-! ### Honest attestation targets from lock comparability -/
-
-/-! ### The joint induction -/
 
 end Consensus.EpbsGoldilocks
 

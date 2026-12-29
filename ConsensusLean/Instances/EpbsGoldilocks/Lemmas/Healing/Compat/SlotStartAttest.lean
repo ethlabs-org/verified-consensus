@@ -46,14 +46,11 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.NoEarlyCopyRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.HeadEmitted
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.AvailablePrefix
 
-/-! # The fast locks at a slot-start attest tick
+/-! # The ballots of a slot at its start
 
-At node `w`'s tick at `ts(s)`, every HEAD ballot of slot `s` in its pool is its own: older pool
-entries are stamped before the slot (`PoolInv`), and the tick processes only its own HEAD ballots
-(`eventLog_tick_head_own`). A fast lock of slot `s` the tick writes before its attest duty is an
-optimistic write, counted by three quarters of the committee among the pooled ballots, so the
-committee has one seat, held by `w`; its ballot is the honest ballot of the slot, so the lock is
-below its target (`slotStartAttestLocks_of_valid`). -/
+After node `w`'s tick at the start of a slot, every HEAD ballot of that slot in its pool is its own:
+older pool entries are stamped before the slot (`PoolInv`), and the tick processes only its own HEAD
+ballots (`eventLog_tick_head_own`). -/
 
 public section
 

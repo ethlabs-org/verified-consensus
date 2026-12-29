@@ -29,8 +29,7 @@ situation asks of every slot. This holds with optimistic confirmation and withou
 * **Which users**: awake for the last 11 delays is enough (`InBy`). The certified guarantees ask
   for their catch-up, which is longer.
 * **Which voters count**: the sleepy situation counts members that have been awake for the certified
-  catch-up. The older `IncludeSleepy` also counts members that woke up a slot ago. So a run in which
-  many voters have just woken up can meet its condition and not this one.
+  catch-up.
 * **Which quorum rule**: any by which the faulty decide nothing alone (`NoneAlone`). For the stock
   rule this follows from the situation (`sleepy_inclusion_stock`).
 

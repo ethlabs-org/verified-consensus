@@ -5,10 +5,8 @@ public section
 
 /-! # Goldilocks Obligations: an own forwarding release in the simulating trace
 
-Two facts of the simulating trace of a valid execution, independent of which nodes are honest:
+A fact of the simulating trace of a valid execution, independent of which nodes are honest:
 
-* `cutMap_succ_le_of_time_lt`: the trace cuts of an engine event before the time of a trace cut
-  come before that cut;
 * `sent_forward_accepted`: a forwarding wrapper a node releases at its sending event is stamped
   with that event's time, and the node accepted the wrapped block at that time, at a cut of the
   event.

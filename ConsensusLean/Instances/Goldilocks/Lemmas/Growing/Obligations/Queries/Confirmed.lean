@@ -31,18 +31,13 @@ import ConsensusLean.ProtocolBlocks.Lemmas.Compose.Run.Handlers
 
 public section
 
-/-! # Growing-fault confirmed queries: producer slot and payload projection
+/-! # Growing-fault confirmed queries: the producer slot
 
-The confirmed-chain suppliers for a `ConfirmedQueryAt`, on the canonical growing trace:
+The supplier for a `ConfirmedQueryAt`, on the canonical growing trace:
 
-* `confirmed_ready_mono_at`, `confirmed_duration_supply_at`: readiness at a smaller duration;
 * `ConfirmedProducerSlotAt`, `confirmed_query_slot_at`: the recurrence selects a slot whose
   proposer is ready at the slot time and still honest `hold = Δ` later (`HonestReadyIn` reads it
-  at `lookAhead Δ`, which `honestKeysAt` also clamps at the horizon);
-* `confirmed_slot_event_at`, `proposal_accepted_at`, `proposesAt_designated_at`: the slot's
-  actual proposal, its own acceptance, and its proposer's designation;
-* `confirmed_payload_projection_at`: coverage of a confirmed proposal at every ready read at the
-  deadline is the engine payload obligation. -/
+  at `lookAhead Δ`, which `honestKeysAt` also clamps at the horizon). -/
 
 namespace Consensus.Goldilocks.Obligations.Growing
 open AsChainShape Simulation Obligations

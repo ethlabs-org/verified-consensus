@@ -20,7 +20,7 @@ The cited paper establishes the node-level source theorems. The docstrings below
 separate mathematical arguments for the engine bridges, not quotations.
 
 Collision transport to the canonical trace is `noCollRun_simTraceAt`
-(Growing/Simulation/NoColl). `GenesisFresh` is proved by tagged roots, not assumed. The
+(Growing/Simulation/NoColl). Genesis freshness is proved by tagged roots, not assumed. The
 validator count of G1.5 (`convicted_count`) needs no run premise. -/
 
 namespace Consensus.Goldilocks.Simulation

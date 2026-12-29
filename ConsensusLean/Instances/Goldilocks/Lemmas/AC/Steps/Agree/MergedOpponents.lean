@@ -7,18 +7,10 @@ import Mathlib.Tactic.Ring
 
 public section
 
-/-! # Goldilocks AC: the proposal's view and a merged view give the same opponents
+/-! # Goldilocks AC: the votes in a view
 
-The view step of A1.1, over two frames and two states. The proposal's view is the slot-`s` pool
-of a state `A` (every vote stamped, `hpool`), with its resolved votes as support; the merged view
-of slot `s + 1` at a read point `R` is `R`'s slot-`s` votes held before the freeze `t_s + 3Δ`
-and the counted declared head votes of the only slot-`(s+1)` block `P` of the voter's tree
-(`hblk`), whose payload is the proposal's view. What the run provides enters as premises: every
-early vote of `R` is in `A`'s pool or makes its validator an equivocator there (`hstar`), every
-vote of `A`'s pool should be counted at `R` (`hcount`: `R` holds it or a pair of its validator,
-the exact-or-pair condition at the cast), a pooled vote whose head is a
-block of the proposer's tree of slot at most the vote's is resolved there (`hres`), and the two
-trees hold the same blocks of slot at most `s`. -/
+A vote is in the view of a slot at a cutoff exactly when the pool of the slot has it, stamped before
+the cutoff. It is in the view's support when it was also resolved before the cutoff. -/
 
 namespace Consensus.Goldilocks.AC
 

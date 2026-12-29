@@ -15,20 +15,10 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.TraceDefs
 
 public section
 
-/-! # Engine final accountability under growing faults
+/-! # The tree of an engine reader
 
-The R.7 engine transport (compatible reads and the conviction arithmetic `convicted_count`)
-under growing faults, without a constant-fault premise. Each reader is honest at its own engine
-cut and read at its mapped trace cut, which is a read point of the prefix through its engine cut
-time; compatibility is read inside the blocks held while honest.
-
-* `finalAccountable_readPoint`: the node-level G1.3 argument for two readers, each honest at a
-  time `t ≥ 0` no earlier than every cut before its read: each reader's finalized chain comes from
-  the static FG store on its own prefix run, with the blocks held while honest as the common
-  coherent universe;
-* `read_finalized_at`: the finalized engine read is the chain of the trace state's finalized tip;
-* `compatible_reads_at`: compatible tips inside the blocks held while honest give prefix-related
-  finalized reads. -/
+The tree of a node that is honest at its engine cut is reachable at the trace cut, and lies in the
+blocks held while honest. The faults may grow. -/
 
 namespace Consensus.Goldilocks.Simulation
 

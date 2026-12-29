@@ -57,15 +57,12 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Reductions.Read
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.Shares
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Sleepy.Invariant
 
-/-! # The reader's regular update confirms above every node that the slot's honest votes extend
+/-! # A reader of a slot's votes
 
-Under Sleepy, the slot's committee members ready at `t_m + Δ` and honest through the update
-outnumber those compromised by then (`honest_participants_majority`, the committee clause of
-`Sleepy` with `θ = ½`). `ReadyUpdate` is the update of slot `m` by a reader ready shortly after. Its
-restarts are at or before `t_m`, so what an honest node sends or accepts by `t_m + Δ` reaches it
-before the cutoff `t_m + 2Δ` (`SlotReader`). So each ready member's HEAD counts, every other
-participant is compromised, and the honest participants outnumber the rest (`confirms_above`). Stock
-counterpart: `update_confirms_extended_from`. -/
+`SlotReader` is a node that reads the votes of slot `m` after their cutoff `t_m + 2Δ` and last
+restarted by `t_m`, so what an honest node sends or accepts by `t_m + Δ` reaches it before the
+cutoff. `ReadyUpdate` is the confirmation of slot `m` by a reader that is ready shortly after. In a
+pool, an honest signer has one ballot per slot. -/
 
 public section
 
@@ -153,8 +150,6 @@ theorem time_eq : evtTime r k = updateTime r m := by
 
 theorem cutoff_le : cutoff r m ≤ evtTime r k := by
   rw [U.time_eq]; unfold updateTime; linarith [r.1.ΔAC_pos]
-
-/-! ### The reading -/
 
 end ReadyUpdate
 

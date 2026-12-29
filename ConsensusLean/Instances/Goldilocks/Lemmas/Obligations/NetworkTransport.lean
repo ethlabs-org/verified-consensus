@@ -23,7 +23,7 @@ public section
 /-! # Network transport for the concrete publisher/simulation adapter
 
 The full transports of the engine network to the node service premises are not stated here and
-are not premises of `MeetsObligations`.
+are not premises of the obligations.
 The trace parameters remain independent here. `Setup.params` gives protocol delay Δp = Δe: the
 engine holds an object strictly before `a + Δe` (by `a + Δe − 1`), which is the node's strict
 deadline `a + Δp`. Standalone attestations (`isFGAtt`) are the slow messages: in the healthy regime

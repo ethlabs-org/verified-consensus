@@ -15,12 +15,11 @@ The premises of the AC step statements that read the AC's votes and its joining 
   `t_{slot(t)−1}`, or it never restarted); `honestAwakeJoined tr H t` counts the honest
   validators awake and joined at `t` (`h_t`), and `FaultBound tr H t` is `f < h_t` with `f` the
   number of faulty validators.
-* `CarryAt` and `Carry`: `Carry_y(s, S, B)` for the votes `CV` counted for `B` in slot `s` (one
+* `CarryAt`: `Carry_y(s, S, B)` for the votes `CV` counted for `B` in slot `s` (one
   counted vote per validator of `S`) and an honest `y` that votes in slot `s + 1`: `y` is awake
   and joined at its vote; before `t_s + 3Δ` it accepted the heads of the counted votes and their
   ancestors (inside `U`); and at its vote it holds, received before `t_s + 3Δ`, each counted vote
-  or two other slot-`s` votes of that validator. `Carry(s, S, B)`: every honest vote of slot
-  `s + 1` satisfies it.
+  or two other slot-`s` votes of that validator.
 
 The AC starts of the run records (`ACRun`, its growing form, `GoldilocksRun`) are
 starts up to the vote permission (`VoteStart`): the initial state with some own-role vote

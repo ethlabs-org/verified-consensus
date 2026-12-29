@@ -3,22 +3,17 @@ public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.AC.Events
 
 @[expose] public section
 
-/-! # Goldilocks milestone Healing: the AC healing vocabulary (statements)
+/-! # Goldilocks milestone Healing: the AC vocabulary
 
-Transcribed from `specs/goldilocks/tex/goldilocks-claims.tex` §"Healing: top-level statements":
-the healing vocabulary read on an AC trace of the Goldilocks AC. `ḡ = max(g, 0)`, the lock
-lifetime bound `Θ` (`4(k + 1)Δ` with the optimistic confirmation on, `(4k − 2)Δ` with it off),
-`Healthy(g)` (`GST(g)`, every honest validator awake from `ḡ`,
-`3f ≤ n − 1`), `Catch(κ)` (accepted-old-block catch-up), **trivial frames**, **driven** AC traces,
-the proposer premise `Prop(G_p)`, slow locks (`SlowLockAt`), the protected blocks (`Protected`),
-the retention premise `Inv` and the proposal geometry `Geo`. The run-level healing nodes
-are in `Statements/Healing/Run`.
+What the healing proofs read of `specs/goldilocks/tex/goldilocks-claims.tex` §"Healing: top-level
+statements", on an AC trace of the Goldilocks AC:
 
-A trivial frame is not a frame of a reachable Goldilocks run: the frame of every call of an
-honest `y` is the tree of the blocks `y` has accepted, rooted at genesis, with
-`F = genesis` and every block a viable head.
+* `gbar` is `ḡ = max(g, 0)`;
+* `Θ` bounds the lifetime of a lock: `4(k + 1)Δ` with the optimistic confirmation on, `(4k − 2)Δ`
+  with it off;
+* `HonestProposal` is an honest proposal of a slot, and `Driven` a **driven** AC trace.
 
-Statements only: no proofs here. -/
+Definitions only: no statements and no proofs here. -/
 
 namespace Consensus.Goldilocks.AC
 

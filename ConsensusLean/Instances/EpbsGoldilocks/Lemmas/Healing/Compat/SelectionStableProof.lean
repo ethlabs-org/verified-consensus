@@ -50,13 +50,11 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.PtcRelayRun
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.OffersBacked
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.SeenCall
 
-/-! # Later selections of an optimistic write's event extend it
+/-! # Locks inside an event
 
-Proof of `SelectionStable`. From the write's AC entry on, every lock the node holds is
-comparable with `x` in the honest tree, and the HEAD pool keeps the ballots that gave the write
-its three-quarter support. A later selection meets that support in a signer good at the bound
-time, whose only ballot of the slot extends `x`; so it extends `x`, and when the gate is open
-one exists. -/
+Before every AC entry of an event, the store holds the node's locks, and they lie on one chain in
+the store's frame. If the store holds every lock, this stays true in a later store of the event,
+because the finalized block only moves forward. -/
 
 public section
 
@@ -67,10 +65,6 @@ namespace AC
 open Goldilocks.AC (ACParams)
 
 variable {sp : ACParams} {A : State sp.n} {Φ : Frame sp.n} {t : Time}
-
-/-! ### Pool and receipts carried inside a call -/
-
-/-! ### Locks after the write -/
 
 end AC
 

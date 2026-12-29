@@ -9,8 +9,6 @@ public section
 
 /-! # Certificates that agree on a run
 
-* `CertsAgree.F_anc_of_hj_lt`: the finalized tip of one honest observation is below every block of
-  another whose height exceeds the first observation's justified height;
 * `certsAgree_of_margin`: the stock rule gives `CertsAgree` when the faulty validators are fewer
   than two quorums share;
 * `quorumFacts_of_third`: below a third of faults it gives the four `QuorumFacts`. -/
