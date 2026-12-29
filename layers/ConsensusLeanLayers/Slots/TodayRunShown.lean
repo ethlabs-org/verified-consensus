@@ -54,7 +54,7 @@ at most `X` slots after the bound of `InTime`. -/
 def EngineShownSafe (on : Bool := false) : Prop := ∀ (A : HealthyAssumptions S)
   (X : (healthyAdvert A).Idx) (gst : Time) (s₀ : Nat), Clean S rho on → LedRun S rho A X gst s₀ →
     ∃ _ : Ordered S rho hn, ∃ p,
-      4 * p ≤ 4 * s₀ + 20 * S.k + 36 * (X.1 : Nat) + 16 * S.δt + 5 * A.signGap + slack on ∧
+      p ≤ s₀ + Today.resetSlots S.k (X.1 : Nat) S.δt + (X.1 : Nat) ∧
         time E (4 * p + 6) ≤ healFrom (healthyAdvert A) rho .available X gst ∧
           ShownSafe S rho hn (time E (4 * p + 6)) on
 
@@ -66,7 +66,7 @@ def EngineShownLive (on : Bool := false) : Prop := ∀ (A : HealthyAssumptions S
   (X : (healthyAdvert A).Idx) (gst : Time) (s₀ : Nat), Clean S rho on → LedRun S rho A X gst s₀ →
     LedOn (shapeLeaders S) (healthyAdvert A) rho .available X
       (readyFrom (healthyAdvert A) rho gst) rho.horizon →
-      ∃ _ : Ordered S rho hn, ∃ a, InTime S rho A X gst s₀ a on ∧
+      ∃ _ : Ordered S rho hn, ∃ a, InTime S rho A X gst s₀ a ∧
         ∀ s ≥ a, ∀ v t, time E (4 * (s + (X.1 : Nat)) + 6) ≤ t → t ≤ rho.horizon →
           rho.point.HonestAt v t → ∀ x, rho.point.SubmittedToSome x (time E (4 * s)) →
             HoldsTx S rho hn (shown S rho hn v t) x

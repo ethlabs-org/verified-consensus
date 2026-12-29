@@ -81,7 +81,7 @@ end
 
 /-- **A healthy run is renewed in time, without early confirmation**, for any quorum rule. -/
 theorem _root_.Consensus.Layers.Today.backedRenewsInTime {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {k c : Nat} : Today.BackedRenewsInTime V B k c := by
-  intro committee rank r f justified K honest e enough tested g H z X P o n hr some few direct sole first grow D good hz hX h6 h8 hk hc
+  intro committee rank r f justified K honest e enough tested g H z X P o n hr some few direct sole first grow D good hz h6 h8 hk hc
   have : Nonempty V := (some 0).to_type
   have ht := hr.chain.tree
   have chain := none_follows hr.chain

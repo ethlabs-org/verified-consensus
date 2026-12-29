@@ -43,18 +43,10 @@ theorem renews {X : ℕ+} {gst till : Time} {s₀ : Nat} (hc : Faithful r) (hQ :
   have hr := room h le_rfl
   obtain ⟨runs, some, others, grow, good, H, D⟩ := meets hc hQ h hr
   obtain ⟨p1, p2⟩ := pays (ep := ep) h.timeout
-  obtain ⟨a, ha, hle, R⟩ := TodayEpbsQuick.backedRenewsInTime _ _ _ _ _ _ _ _ _ _ _ _ _ _ s₀ H _ (X : Nat) runs some others (engineSole r _ hc hQ _) grow D good le_rfl X.pos p1 p2 ep.two_le_k ep.two_le_c
-  have hle : a ≤ s₀ + Today.resetSlots ep.k (X : Nat) ep.timeout := hle
-  refine ⟨‹_›, runs.toRuns, some, others, fun s hs => (service_good hc (h.honest hc) h.service).2 s (h.ready.trans (time_mono (by omega))), H, a, ⟨ha, ?_, (time_mono (by omega)).trans hr⟩, ⟨R.stayed, R.old⟩, R.good, R.raised⟩
-  rw [Today.resetSlots_eq] at hle
-  omega
+  obtain ⟨a, ha, (hle : a ≤ s₀ + Today.resetSlots ep.k (X : Nat) ep.timeout), R⟩ := TodayEpbsQuick.backedRenewsInTime _ _ _ _ _ _ _ _ _ _ _ _ _ _ s₀ H _ (X : Nat) runs some others (engineSole r _ hc hQ _) grow D good le_rfl p1 p2 ep.two_le_k ep.two_le_c
+  refine ⟨‹_›, runs.toRuns, some, others, fun s hs => (service_good hc (h.honest hc) h.service).2 s (h.ready.trans (time_mono (by omega))), H, a, ⟨ha, hle, (time_mono (by omega)).trans hr⟩, ⟨R.stayed, R.old⟩, R.good, R.raised⟩
 
-/-- **A healthy run of today's ePBS engine is renewed in time.** -/
-theorem engineRenews : EngineRenews r := fun _ _ _ hc h =>
-  let ⟨o, _, _, _, _, H, a, ha, hr⟩ := renews hc (quorate hc h.healthy) h.service
-  ⟨o, H, a, ha, ⟨hr.stayed, hr.old⟩, hr.good, hr.raised⟩
-
-/-- **And it recovers in time.** -/
+/-- **A healthy run of today's ePBS engine recovers in time.** -/
 theorem engineRecovers : EngineRecovers r := by
   intro X gst s₀ hc h
   have hQ := quorate hc h.healthy

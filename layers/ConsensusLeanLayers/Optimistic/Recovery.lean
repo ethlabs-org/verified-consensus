@@ -26,12 +26,6 @@ structure Renewed (f : Record V B) (P : Parts V B) (q : Quick V B) (r : Run V B)
   good : o.GoodFrom g a
   raised : ∃ v, (∃ X ∈ P.holds r v a, H < f.height X) ∨ ∃ x ∈ q.all v a, H < f.height x.block
 
-omit [OrderBot B] in
-/-- A chain that is renewed by a lock is renewed. -/
-theorem Renewed.of_lock {f : Record V B} {P : Parts V B} {q : Quick V B} {r : Run V B}
-    {g H a : Nat} {o : Outcome V B} (h : Today.Renewed f P r g H a o) : Renewed f P q r g H a o :=
-  ⟨h.toBefore, h.good, let ⟨v, X, hX, hh⟩ := h.raised; ⟨v, Or.inl ⟨X, hX, hh⟩⟩⟩
-
 /-- **Recovery.** Once the chain is renewed in slot `a`, all that `Today.Recovers` claims holds from
 this slot on, and what is shown early is safe. It is fast one slot later: until the vote of slot
 `a + 1` a node may keep an old lock against the renewed chain, and then it need not write a new

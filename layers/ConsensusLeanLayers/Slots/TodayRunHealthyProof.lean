@@ -61,7 +61,7 @@ theorem catch_up :
 theorem mended {A : HealthyAssumptions S} {X : (healthyAdvert A).Idx} {gst W till : Time}
     {s₀ : Nat} (hc : Faithful S rho on) (hQ : Counted S rho hn till) (hW : 4 * E.ΔAC ≤ W)
     (h : ServiceRun S rho A X gst s₀ W till) :
-    ∃ _ : Ordered S rho hn, ∃ a, InTime S rho A X gst s₀ a on ∧
+    ∃ _ : Ordered S rho hn, ∃ a, InTime S rho A X gst s₀ a ∧
       Mended S rho hn (delays rho (healthyAdvert A).params.catchUp) W s₀ a on := by
   cases on with
   | false => exact mended_off hc hQ hW h
@@ -72,8 +72,8 @@ on. -/
 theorem settles {A : HealthyAssumptions S} {X : (healthyAdvert A).Idx} {gst W till : Time}
     {s₀ : Nat} (hc : Faithful S rho on) (hQ : Counted S rho hn till) (hW : 4 * E.ΔAC ≤ W)
     (h : ServiceRun S rho A X gst s₀ W till) :
-    ∃ _ : Ordered S rho hn, ∃ a p, InTime S rho A X gst s₀ a on ∧
-      4 * p ≤ 4 * s₀ + 20 * S.k + 36 * (X.1 : Nat) + 16 * S.δt + 5 * A.signGap + slack on ∧
+    ∃ _ : Ordered S rho hn, ∃ a p, InTime S rho A X gst s₀ a ∧
+      p ≤ s₀ + Today.resetSlots S.k (X.1 : Nat) S.δt + (X.1 : Nat) ∧
         time E (4 * p + 7) ≤ healFrom (healthyAdvert A) rho .available X gst ∧ a < p ∧
           Mended S rho hn (delays rho (healthyAdvert A).params.catchUp) W s₀ a on ∧
             Steady S rho hn (delays rho (healthyAdvert A).params.catchUp) W 0

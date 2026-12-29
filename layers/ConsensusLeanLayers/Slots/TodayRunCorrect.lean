@@ -34,7 +34,7 @@ private theorem recovers {A : HealthyAssumptions S} {X : (healthyAdvert A).Idx}
     {gst W : Time} {s₀ : Nat} (hc : Clean S rho on) (hW : 4 * E.ΔAC ≤ W)
     (h : LedRun S rho A X gst s₀) :
     ∃ _ : Ordered S rho hn, let r := healthyRun S rho hn A W on
-      ∃ a ≥ s₀, InTime S rho A X gst s₀ a on ∧ RecoveredFrom on r a ∧
+      ∃ a ≥ s₀, InTime S rho A X gst s₀ a ∧ RecoveredFrom on r a ∧
         ∀ s ≥ a, time E (4 * s + 2) ≤ rho.horizon → (outcomeOf on r).good s := by
   cases on with
   | false => exact recovers_from hc.toFaithful (quorate hc h.healthy) hW (h.service hW)

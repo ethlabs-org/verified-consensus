@@ -35,7 +35,8 @@ structure LeavesAndFails {V B : Type} [PartialOrder B] (r : Run V B) (f : Record
 one leader after the other, for the rule that its chains give. Each block has the validator sets
 that test the next one, and two thirds of the weight in each of them are enough. A validator leaves
 and turns faulty. It then votes against what it voted to finalize, and so a third of all validators
-has offended. That is too many for the claims about a fixed set.
+has offended. That is too many for the claims about a fixed set. Both claims ask for `f.Binds`,
+which follows from `Sole` (`Rules.binds_of`).
 
 This is a run on paper. For the engine see the certified `Dynamic.ChangesOccur`: there validators
 exit on runs of today's protocol. -/

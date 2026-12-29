@@ -72,6 +72,7 @@ theorem leadersFinal (hc : Faithful r) (hQ : Quorate r) (ht : 2 * ep.fgSlots ≤
     set t' := t + (((X : Nat) : Time) * (4 * r.1.ΔAC) + ((3 * m : Nat) : Time) * (4 * r.1.ΔAC) + r.1.ΔAC) with ht'
     obtain ⟨s₀, L⟩ := start (by linarith)
     obtain ⟨o, a, ⟨ha₀, ha₁, ha₂⟩, fine, fin, there, line⟩ := ripe hc hQ L
+    rw [Today.resetSlots_eq] at ha₁
     have by_heal' : ∀ {n}, 4 * s₀ ≤ n → n ≤ 4 * s₀ + 24 * ep.k + 20 * ep.timeout + 36 * (X : Nat) + 60 → time r n ≤ heal := fun {n} h1 h2 => by
       obtain ⟨b, rfl⟩ := Nat.exists_eq_add_of_le h1
       exact eh ▸ by_heal L (by omega)

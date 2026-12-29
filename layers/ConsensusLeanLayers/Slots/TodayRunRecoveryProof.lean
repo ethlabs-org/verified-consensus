@@ -116,7 +116,7 @@ their premises. -/
 theorem renews [Ordered S rho hn] {A : HealthyAssumptions S}
     {X : (healthyAdvert A).Idx} {gst W till : Time} {s₀ : Nat} (hc : Faithful S rho on)
     (hQ : Counted S rho hn till) (hW : 4 * E.ΔAC ≤ W) (h : ServiceRun S rho A X gst s₀ W till) :
-    ∃ H a, s₀ ≤ a ∧ InTime S rho A X gst s₀ a on ∧
+    ∃ H a, s₀ ≤ a ∧ InTime S rho A X gst s₀ a ∧
       RenewedIn on (healthyRun S rho hn A W on) s₀ H a := by
   have hr := room h le_rfl
   have hk := (params (E := E) S hn).two_le_k
@@ -128,14 +128,7 @@ theorem renews [Ordered S rho hn] {A : HealthyAssumptions S}
     (.inl le_rfl)
   have hle : s₀ ≤ s₀ + Today.resetSlots S.k (X.1 : Nat) S.δt := Nat.le_add_right _ _
   have intime : ∀ {a}, a ≤ s₀ + Today.resetSlots S.k (X.1 : Nat) S.δt →
-      InTime S rho A X gst s₀ a on := fun {a} hle => by
-    refine ⟨?_, (time_le (by omega)).trans hr⟩
-    rw [Today.resetSlots_eq] at hle
-    cases on
-    · change 4 * a ≤ _ + 50
-      omega
-    · change 4 * a ≤ _ + 52
-      omega
+      InTime S rho A X gst s₀ a := fun hle => ⟨hle, (time_le (by omega)).trans hr⟩
   have good : ∀ {a}, a ≤ s₀ + Today.resetSlots S.k (X.1 : Nat) S.δt → ∀ s, s₀ ≤ s → s ≤ a →
       (outcomeOf on (healthyRun S rho hn A W on)).good s := fun hle s h1 h2 =>
     serviceGood hc hW h h1
@@ -144,7 +137,7 @@ theorem renews [Ordered S rho hn] {A : HealthyAssumptions S}
   | false =>
     obtain ⟨runs, some, others, direct, first, grow, fine, H, D⟩ := meets_off hle hc hQ hW h hr
     obtain ⟨a, ha, hle, R⟩ := Today.backedRenewsInTime _ _ _ _ _ _ _ _ _ _ s₀ H _ (X.1 : Nat)
-      runs some others direct (sole hc hQ) first grow D fine le_rfl X.1.pos p1 p2 hk hc2
+      runs some others direct (sole hc hQ) first grow D fine le_rfl p1 p2 hk hc2
     obtain ⟨v, Y, hY, hYH⟩ := R.raised
     obtain ⟨L, hL, rfl⟩ := node_holds_off hf hY
     exact ⟨H, a, ha, intime hle, good hle,
@@ -154,7 +147,7 @@ theorem renews [Ordered S rho hn] {A : HealthyAssumptions S}
   | true =>
     obtain ⟨runs, some, others, grow, fine, H, D⟩ := meets_on hle hc hQ hW h hr
     obtain ⟨a, ha, hle, R⟩ := Optimistic.backedRenewsInTime _ _ _ _ _ _ _ _ _ _ _ s₀ H _
-      (X.1 : Nat) runs some others (sole hc hQ) grow D fine le_rfl X.1.pos p1 p2 hk hc2
+      (X.1 : Nat) runs some others (sole hc hQ) grow D fine le_rfl p1 p2 hk hc2
     refine ⟨H, a, ha, intime hle, good hle,
       fun s _ u hu i h1 h2 h3 => .inl (stayed hc h s u hu i h1 h2
         ((time_le (by omega)).trans ((intime hle).2.trans h.reached))),
@@ -163,11 +156,6 @@ theorem renews [Ordered S rho hn] {A : HealthyAssumptions S}
     · obtain ⟨L, hL, rfl⟩ := node_holds_on hf ((Nat.le_succ 1).trans hk) hY
       exact .inl ⟨v, 4 * a + 2, by omega, 0, L, hL, hYH⟩
     · exact .inr ⟨v, hx⟩
-
-/-- **A healthy run of today's engine is renewed in time.** -/
-theorem engineRenews : EngineRenews S rho hn on := fun _ _ _ _ _ hc hW h =>
-  let ⟨H, a, _, h⟩ := renews hc.toFaithful (quorate hc h.healthy) hW (h.service hW)
-  ⟨H, a, h⟩
 
 /-- **A healthy run of today's engine recovers in time**, in a slot that is not before `s₀`. -/
 theorem recovers_from {A : HealthyAssumptions S} {X : (healthyAdvert A).Idx} {gst W till : Time}
@@ -193,7 +181,4 @@ set_option linter.style.longLine false
 
 /-- info: 'Consensus.Layers.Slots.TodayRun.fewOffend' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Consensus.Layers.Slots.TodayRun.fewOffend
-
-/-- info: 'Consensus.Layers.Slots.TodayRun.engineRenews' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Consensus.Layers.Slots.TodayRun.engineRenews
 end

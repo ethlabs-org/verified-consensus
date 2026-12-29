@@ -88,7 +88,7 @@ After GST a run starts in any state, with old locks and old records. `TodayEpbsQ
 good slots from slot 0 on. For the others there is `TodayEpbsQuick.Recovers`, as Goldilocks has it: once a node holds a
 lock on a block above all heights that nodes knew when the good slots began, the chain is safe and live again, and
 payloads get in under the conditions of `PayloadIn` (`PayloadsReturn`). Both are proved, and so is that every healthy
-run of the engine with leaders that reaches the heal point is renewed in time (`engineRenews`, `engineRecovers` in
+run of the engine with leaders that reaches the heal point is renewed in time (`renews`, `engineRecovers` in
 `Slots/EpbsRunRecoveryProof`).
 
 What users see is safe a little later: from the first new block after the renewal on, since a node can still show an old

@@ -55,7 +55,7 @@ theorem settling (hsn : s₀ ≤ n) (hnz : time E (4 * n + 6) ≤ till) (hc : Fa
     stayed := fun s _ v hv i hi hs => (Nat.lt_or_ge n i).elim .inr fun hin => .inl (.inl (stayed hc h s v (hv.resolve_right fun h => absurd h.1 (by decide)) i hi hs ((time_le (by omega)).trans hnz)))
     old := old
     reached := top
-    pairs := pairs hc _ W 0 _ _
+    pairs := pairs hc _ W 0
     recent := fun _ _ _ _ hX => recent hc hW hf _ _ hX
     agree := fun _ _ _ _ _ _ _ _ _ _ _ _ _ h1 h2 => agree hc hC h1 h2
     finalized := fun _ _ _ b _ p hp => finalized hc b p hp

@@ -15,7 +15,7 @@ public section
 
 /-! # What holds in a healthy run of today's engine from the start
 
-* **Its slots are good** (`healthyGood`), by `World.HealthyGood` and `goodRead`.
+* **Its slots are good** (`healthyGood`), by `World.goodFrom` and `goodRead`.
 * **Few validators offend** (`fewOffend`). What offends in the text is slashable today, and two
   votes that an honest validator signed never are.
 * **There is room** for the renewal before the heal point (`by_heal`).

@@ -12,10 +12,11 @@ gives and changes. The available chain keeps its committees, and nothing in it c
 
 All claims are proved, and those for a fixed set follow (`Runs.toBacked`, `Growing.toBacked`).
 
-**Nothing is claimed about changing sets yet.** That needs a rule that a chain gives
-(`Record.byChain`), and a proof that it has what is asked here: `Backed.backed`, `Record.Binds`, and
-`first` and `most` of `BackedGrowing`. In an engine the rule to count with (`tested`) is
-`Slots.quorumOn` at the parent of the block that counts. -/
+**The certified theorems about changing sets rest on this level** (`Slots/ChangingGoldilocksProof`,
+`Slots/ChangingEpbsProof`). There a chain gives the rule (`Record.byChain`), and the links prove
+that it has what is asked here: `Backed.backed`, `Record.Binds`, and `first` and `most` of
+`BackedGrowing`. In an engine the rule to count with (`tested`) is `Slots.quorumOn` at the parent of
+the block that counts. -/
 
 namespace Consensus.Layers.Today
 
@@ -70,7 +71,6 @@ structure BackedGrowing (committee : Nat → Set V) (locks : SignerLocks V B) (r
   half : ∀ s ≥ g, 4 * s + 2 ≤ z → (committee s).ncard < 2 * (r.voters s).ncard
   /-- Somebody counts each slot. -/
   counted : ∀ s ≥ g, 4 * s + 6 ≤ z → (r.awake s).Nonempty
-  binds : f.Binds
   less : ∀ t t', t ≤ t' → honest t' ⊆ honest t
   /-- **When enough votes decide, one is honest**, and it was signed before. -/
   first : ∀ v t, ∀ b ∈ r.has v t, ∀ p, f.Decided justified enough b p →
@@ -89,7 +89,7 @@ def BackedFinalityGrows (V B : Type) [PartialOrder B] [OrderBot B] (k c : Nat) :
     (justified : B → Option (Nat × B)) (K : V → Nat → Known B) (honest : (time : Nat) → Set V)
     (e : FinalityRun V B) (enough tested : B → Set V → Prop) (g H a z : Nat),
       let P := goldilocks k c committee rank (fun v t => (K v t).limits f) r.domain
-      BackedRuns k c committee rank r f justified K enough →
+      BackedRuns k c committee rank r f justified K enough → f.Binds →
         BackedGrowing committee (signerLocks k c committee rank f K r) r f justified K honest e
           enough tested g z →
             Renewed f P r g H a → Finalizes (r.outcome P) r f K e g a z

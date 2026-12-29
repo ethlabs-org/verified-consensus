@@ -464,11 +464,6 @@ theorem backedGrowing {enough tested : Nat → Set V → Prop} (E : Enough z on 
   members _ _ hx := hx.elim id fun h => h.elim
   half _ _ _ := by change ({z} : Set V).ncard < 2 * ({z} : Set V).ncard; rw [one]; omega
   counted _ _ _ := ⟨z, F.here _⟩
-  binds b b' h T hb hh := by
-    obtain ⟨h1, h2⟩ := final.1 hb
-    obtain ⟨rfl, rfl⟩ := Prod.mk.inj h2
-    have hh : b / 3 - 1 < b' / 3 + 1 := hh
-    exact ⟨by change 3 * (b / 3) - 6 ≤ b'; omega, by change (3 * (b / 3) - 6) / 3 + 1 = b / 3 - 1; omega⟩
   less := F.less
   first v t b hb p hp := by
     have hb : b ≤ hi t := hb

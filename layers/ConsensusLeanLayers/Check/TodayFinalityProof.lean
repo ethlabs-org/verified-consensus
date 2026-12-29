@@ -139,6 +139,7 @@ structure Ground (committee : Nat → Set V) (locks : SignerLocks V B) (r : Run 
     (honest : Nat → Set V) (e : FinalityRun V B) (enough tested : B → Set V → Prop) (o : Outcome V B) (Car : Nat → B → Prop) (g a H n z : Nat) : Prop where
   grow : BackedGrowing committee locks r f justified K honest e enough tested g z
   rules : f.Rules enough
+  binds : f.Binds
   tied : Backed f justified K locks.holds r enough
   stores : ∀ v t t', t ≤ t' → r.has v t ⊆ r.has v t'
   time : 4 * (n + 1) ≤ z
@@ -243,7 +244,7 @@ theorem root_low {w t D A} (hn : a ≤ n) (hD : o.AllVoteFor n D) (hh : H < f.he
   have h4 := (G.rules.finalize b h _ hf).2.1
   rcases Nat.lt_or_ge H h with h6 | h6
   swap
-  · exact (G.grow.binds _ _ _ _ hf (by omega)).1
+  · exact (G.binds _ _ _ _ hf (by omega)).1
   have m := G.passed hb (G.rules.decided hf) h6
   have c := G.car hn m h6 ht
   rcases G.one n hn le_rfl _ _ c hD with h7 | h7
@@ -464,7 +465,7 @@ theorem finalizes (lead : ∀ s p Q, o.onlyLeader s p Q → (p, Q) ∈ r.leaders
   · omega
   · omega
   · omega
-  have hF' := G.grow.binds _ _ _ _ hF (G.rules.finalize _ _ _ hF).2.1
+  have hF' := G.binds _ _ _ _ hF (G.rules.finalize _ _ _ hF).2.1
   refine le_trans ?_ (G.grow.newest v t _ hv _ hF)
   refine (G.tree _ _ _ (le 0 o0 j hj (Nat.zero_le j)) hF'.1).elim id fun h => ?_
   have := grows _ _ h
@@ -548,9 +549,9 @@ end
 
 /-- **Finality keeps growing**, for any tested rule. -/
 theorem backedFinalityGrows {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {k c : Nat} : BackedFinalityGrows V B k c := by
-  intro committee rank r f justified K honest e enough tested g H a z P hruns grow hren
-  have S : Setting k c g H committee rank r f justified K enough := ⟨hruns, grow.members, grow.binds, fun s hs v hv i h1 h2 => (hren.stayed s hs v hv i h1 h2).imp_right hren.later, hren.old⟩
-  obtain ⟨rec, ha0, after⟩ := recovers_after committee rank r f justified K enough g H a hruns grow.members grow.binds hren
+  intro committee rank r f justified K honest e enough tested g H a z P hruns binds grow hren
+  have S : Setting k c g H committee rank r f justified K enough := ⟨hruns, grow.members, binds, fun s hs v hv i h1 h2 => (hren.stayed s hs v hv i h1 h2).imp_right hren.later, hren.old⟩
+  obtain ⟨rec, ha0, after⟩ := recovers_after committee rank r f justified K enough g H a hruns grow.members binds hren
   obtain ⟨v₀, T₀, hT₀, hT⟩ := hren.raised
   obtain ⟨j₀, hj, -, fT⟩ := S.written (Or.inl hT₀)
   have hga : g ≤ a := (S.age hT fT.found).trans hj.le
@@ -562,7 +563,7 @@ theorem backedFinalityGrows {V B : Type} [Finite V] [PartialOrder B] [OrderBot B
   have awake : ∀ i, g ≤ i → i ≤ n → honest (4 * i + 2) ⊆ r.up i 2 := fun i h1 h2 => grow.signing.awake i 2 (by omega) (by omega) (by omega)
   have bot : f.height ⊥ ≤ H := S.old v₀ ⊥ (hruns.tied.genesis _ _)
   exact
-    { grow, rules := hruns.finality, tied := hruns.tied, stores := h.stores, time := hz, start := hga, low := bot
+    { grow, rules := hruns.finality, binds, tied := hruns.tied, stores := h.stores, time := hz, start := hga, low := bot
       down := fun w t T T' hT ⟨h1, X, hX, h2⟩ => ⟨h1, X, hX, hT.trans h2⟩
       held := fun i h1 h2 w t ht X hX ⟨h3, Y, hY, h4⟩ => by
         obtain ⟨j, h5, -, h6⟩ := S.written (Or.inl hY)
@@ -583,7 +584,7 @@ theorem backedFinalityGrows {V B : Type} [Finite V] [PartialOrder B] [OrderBot B
 
 /-- **A fixed set with two thirds honest is one case**: who decides is honest, and those honest are enough. -/
 theorem Growing.toBacked {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {committee : Nat → Set V} {locks : SignerLocks V B} {r : Run V B} {f : Record V B} {justified : B → Option (Nat × B)}
-    {K : V → Nat → Known B} {honest : Set V} {e : FinalityRun V B} {g z : Nat} (h : Growing committee locks r f justified K honest e g z) (hf : f.Rules (twoThirds V B)) (hq : 3 * honestᶜ.ncard < 2 * Nat.card V) :
+    {K : V → Nat → Known B} {honest : Set V} {e : FinalityRun V B} {g z : Nat} (h : Growing committee locks r f justified K honest e g z) (hq : 3 * honestᶜ.ncard < 2 * Nat.card V) :
     BackedGrowing committee locks r f justified K (fun _ => honest) e (twoThirds V B) (twoThirds V B) g z :=
   { h with
     counted := fun s h1 h2 => by
@@ -592,7 +593,6 @@ theorem Growing.toBacked {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {
         rw [Set.not_nonempty_iff_eq_empty.1 hn, Set.compl_empty, Set.ncard_univ] at hq
         omega
       exact hn.mono (h.signing.awake s 6 (by omega) le_rfl h2)
-    binds := hf.binds h.few
     less := fun _ _ _ => le_rfl
     first := fun v t b hb p hp => by
       obtain ⟨u, hu, hv⟩ := honest_in hp.2.1 hq
@@ -608,7 +608,7 @@ theorem Growing.toBacked {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {
 
 theorem finalityGrows {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {k c : Nat} : FinalityGrows V B k c :=
   fun committee rank r f justified K _ e g H a z hr grow hren =>
-    backedFinalityGrows committee rank r f justified K _ e _ _ g H a z hr.toBacked (grow.toBacked hr.finality hr.enough) hren
+    backedFinalityGrows committee rank r f justified K _ e _ _ g H a z hr.toBacked (hr.finality.binds grow.few) (grow.toBacked hr.enough) hren
 
 /-- **Four leaders at equal distances are in time**, if two of these distances fit into a timeout. -/
 theorem Timely.four {m timeout : Nat} (h : 2 * m ≤ timeout) (_ : 0 < m) : Timely {j | ∃ i : Fin 4, j = i * m} m timeout where

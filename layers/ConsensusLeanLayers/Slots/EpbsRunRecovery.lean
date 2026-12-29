@@ -1,5 +1,6 @@
 module
 public import ConsensusLeanLayers.Combined.TodayEpbsRecovery
+public import ConsensusLeanLayers.Combined.TodayReset
 public import ConsensusLeanLayers.Slots.EpbsGoodObligations
 
 @[expose] public section
@@ -10,22 +11,23 @@ public import ConsensusLeanLayers.Slots.EpbsGoodObligations
 healthy run of the engine is renewed, and when at the latest. The slots are counted from `s₀`, the
 first that starts when readers are ready.
 
-* `good`: `EngineHealthyGood`.
-* `stayed`: nobody honest sleeps after GST.
+* `good`: the network delivers, and all honest validators are awake (`service_good`).
+* `stayed`: nobody honest sleeps after GST (`stayed`).
 * `old`: `H` is the greatest height of a chain that a node had when slot `s₀` was over. Each node
   counts with what it had while it was honest.
-* `raised`: the claim `TodayEpbsQuick.RenewsInTime`, whose premises a healthy run meets
+* `raised`: the claim `TodayEpbsQuick.BackedRenewsInTime`, whose premises a healthy run meets
   (`EpbsRunRenews`).
 
 **Which lock.** One on a block above `H`, or an early confirmation of such a block in slot `a`.
 
 **When.** The proposals of honest leaders, a finality timeout apart, raise the height by one each
-time, and four such steps are enough. This takes at most `5 k + 8 X + 4 T + 8` slots after `s₀`
-(`Today.resetSlots`), where `T` is the finality timeout and `X` the longest gap between leaders.
+time, and four stretches with at most 2, 1, 1 and 0 such steps are enough. This takes at most
+`5 k + 8 X + 4 T + 8` slots after `s₀` (`Today.resetSlots`), where `T` is the finality timeout and
+`X` the longest gap between leaders.
 
-**Against the certified heal point.** The heal point of `epbsAdvert` is `40 k + 44 X + 28 T + 75`
+**Against the certified heal point.** The heal point of `epbsAdvert` is `24 k + 36 X + 20 T + 76`
 delays after GST. The first count from which the run is safe again, that of slot `a`, comes at least
-`20 k + 12 X + 12 T - 14` delays earlier, so 110 or more. -/
+`4 k + 4 X + 4 T + 22` delays earlier, so 58 or more. -/
 
 namespace Consensus.Layers.Slots.EpbsRun
 
@@ -48,20 +50,11 @@ structure LedRun (X : ℕ+) (gst : Time) (s₀ : Nat) : Prop where
   ready : readyFrom (epbsAdvert ep) r.2 gst ≤ time r (4 * s₀)
   first : time r (4 * s₀) < readyFrom (epbsAdvert ep) r.2 gst + 4 * r.1.ΔAC
 
-/-- **Slot `a` is early**: it is at most `5 k + 8 X + 4 T + 15` slots after `s₀`, and it is counted
-by the heal point. -/
+/-- **Slot `a` is early**: it is at most `resetSlots` slots after `s₀`, and it is counted by the
+heal point. -/
 def InTime (X : ℕ+) (gst : Time) (s₀ a : Nat) : Prop :=
-  s₀ ≤ a ∧ a ≤ s₀ + 5 * ep.k + 8 * X + 4 * ep.timeout + 15 ∧
+  s₀ ≤ a ∧ a ≤ s₀ + Today.resetSlots ep.k (X : Nat) ep.timeout ∧
     time r (4 * a + 6) ≤ healFrom (epbsAdvert ep) r.2 .available X gst
-
-/-- **A healthy run of today's ePBS engine is renewed in time.** -/
-def EngineRenews : Prop := ∀ (X : ℕ+) (gst : Time) (s₀ : Nat),
-  Clean r → LedRun r X gst s₀ → ∃ _ : Ordered r,
-    let c := catchUp r
-    let W := lookAhead r
-    ∃ H a, InTime r X gst s₀ a ∧
-      Optimistic.Renewed (record r) (parts r c W 0) (quick r) (heardRun r c W 0) s₀ H a
-        (outcome r c W 0)
 
 /-- **Few validators offend in a healthy run**: an honest validator never does. -/
 def FewOffend : Prop := ∀ gst : Time, Clean r →

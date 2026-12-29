@@ -62,20 +62,11 @@ theorem counted {A : HealthyAssumptions S} {X : (healthyAdvert A).Idx} {gst W ti
 theorem stayed {A : HealthyAssumptions S} {X : (healthyAdvert A).Idx} {gst W till : Time} {s₀ : Nat} (hc : Faithful S rho on) (h : ServiceRun S rho A X gst s₀ W till) (s : Nat) :
     ∀ v ∈ (healthyRun S rho hn A W on).upTo s 4, ∀ i, s₀ ≤ i → i < s → time E (4 * i + 5) ≤ till → v ∈ (healthyRun S rho hn A W on).upTo i 5 := fun v hv _ hi hs hz => stays hc h hi (by omega) (by omega) hz v hv
 
-/-- **Nodes go by the newest pair** that they know of, when they act and when they sign. -/
-theorem pairs (hc : Faithful S rho on) (c W η : Time) (G D : Nat) (v : V) (t : Nat) : TodayCalls.Paired (text S rho hn) ((run S rho hn c W η on).knows v t) ∧ TodayCalls.Paired (text S rho hn) ((gadget S rho hn c W η G D on).knows v t) := by
+/-- **Nodes go by the newest pair** that they know of. -/
+theorem pairs (hc : Faithful S rho on) (c W η : Time) (v : V) (t : Nat) : TodayCalls.Paired (text S rho hn) ((run S rho hn c W η on).knows v t) := by
   have e : (Reading.chain (⊥ : Name S rho hn)).hj = 0 := congrArg FG.ChainState.hj (Reading.chain_genesis (x := reading S rho hn) (sound hc))
   have h0 : (text S rho hn).justified ⊥ = none := ite_eq_right (by rw [e]; exact lt_irrefl 0)
-  have h := TodayCalls.paired (P := protocol S rho hn c W η on) h0 (run S rho hn c W η on) v t
-  refine ⟨h.1, ?_⟩
-  unfold gadget
-  dsimp only
-  split
-  · next hK =>
-    obtain ⟨-, -, i, -, -, e, -⟩ := hK.choose_spec
-    rw [e]
-    exact h.2 i
-  · exact h.1
+  exact TodayCalls.paired (P := protocol S rho hn c W η on) h0 (run S rho hn c W η on) v t
 
 omit [Ordered S rho hn] in
 /-- **An honest validator signs no slashable pair**, on any two blocks that nodes had while they were honest. -/

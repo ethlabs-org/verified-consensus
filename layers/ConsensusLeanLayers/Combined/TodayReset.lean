@@ -34,17 +34,6 @@ known to be up. A lock lasts at least 2 slots (`2 ≤ k`, `2 ≤ c`): a new fast
 it still binds two slots after the one that it was written for, so with less no lock would renew
 the chain. The renewal is not before slot `g`.
 
-| Here | In today's library |
-| --- | --- |
-| `Before.old` | `ResetBound.held`: a node honest at the cut had at most `h` there |
-| `Settling.reached` | the relay of what a node held while honest |
-| follows from `old` and `SignedByRules.only` | `ResetBound.rows`: late rows above `h` |
-| `Renewed.raised`, the conclusion | `IsReset`: an honest validator signs above `HZ` |
-| the frame | `hmax`, the top status and `J` |
-| `settleSlots` | `k` |
-| `roundSlots` | `δt + Gp - 1` in Goldilocks, `timeout + X` in ePBS |
-| `resetSlots` | four windows, with rise rounds 2, 1, 1 and 0 |
-
 The same claim is stated for early confirmation (`Optimistic/Reset`) and for ePBS
 (`Combined/TodayEpbsReset`), with `Settling` and the numbers of this file. -/
 
@@ -64,28 +53,17 @@ def NewestPair (justified : B → Option (Nat × B)) (rank : B → Nat) (N : Kno
     ∃ q, N.justified = some q ∧ (p.1 < q.1 ∨ p.1 = q.1 ∧ rank p.2 ≤ rank q.2)
 
 /-- **A healthy stretch after a disturbance**, from slot `g` to slot `n`, with a leader at least
-every `X` slots. It is a condition of the healthy run, next to `Growing`. -/
+every `X` slots. It is asked next to `BackedGrowing`. The first group of fields holds in every run
+of the engine, and only the second is about the health of this stretch. -/
 structure Settling (rank : B → Nat) (locks : SignerLocks V B) (r : Run V B) (f : Record V B)
     (justified : B → Option (Nat × B)) (K : V → Nat → Known B) (honest : (time : Nat) → Set V)
     (e : FinalityRun V B) (o : Outcome V B) (g H X n : Nat) : Prop
     extends Before r f o g H (fun i => n < i) where
-  /-- **Every awake node has a block of height `H` or more**, when the votes of the next slot have
-  arrived. Without this `H` is only a bound, and the chain may have further to climb than two
-  rounds.
-
-  It is not enough that *some* node had such a block. The node may have turned faulty before the
-  network settled, and the level has no rule that passes on what a node had that is not up
-  (`Run.Good.relay` asks the giver to be up). The engines have one: a block is passed on when it is
-  taken, so what a node had while it was honest reaches all (the relay, in Goldilocks and in
-  ePBS). So `H` is the greatest height that a node had while it was honest, by the cut (`HZ`).
-
-  A block that turns up later, from a faulty node or one that slept, is not above `H + 1`: a chain
-  leaves height `H + 1` only with an honest vote for it, and that vote is the renewal. So a late
-  release moves the frame, at most three times, and is paid for by the four stretches. -/
-  reached : ∀ v ∈ r.up (g + 1) 2, ∃ b ∈ r.has v (4 * (g + 1) + 2), H ≤ f.height b
-  /-- **Nodes go by the newest pair**, when they act and when they sign. To be proved from `learn`
-  for nodes with calls, as `Check/TodayCallsNewest` proves `Growing.newest`. -/
-  pairs : ∀ v t, NewestPair justified rank (K v t) ∧ NewestPair justified rank (e.knows v t)
+  -- **What holds in every run of the engine**, whatever the network does. `agree` and `lifts` also
+  -- need the bound on the faulty.
+  /-- **Nodes go by the newest pair** when they act. For nodes with calls `Check/TodayCallsPairs`
+  proves it from `learn`. -/
+  pairs : ∀ v t, NewestPair justified rank (K v t)
   /-- **A validator signs for a block on which it holds a lock then**, or did up to two delays
   before, or for one at or below its root. An engine can sign at a time before it counts at the same
   time, and then goes by the locks of the moment before. And an engine's lock whose last slot is `s`
@@ -98,16 +76,15 @@ structure Settling (rank : B → Nat) (locks : SignerLocks V B) (r : Run V B) (f
     (∃ t', t' ≤ t ∧ t ≤ t' + 2 ∧ locks.holds u t' X) ∨ X ≤ (K u (t + 1)).root
   /-- **No two blocks are justified at one height** on chains that nodes know until the stretch
   ends. A node's choice by rank does not give this, and `Offends` does not count two such votes.
-  The links prove it from the bounds of the healthy situation (`CertsAgree.justified` in today's
-  library, for any quorum rule). -/
+  The links prove it from the bounds of the healthy situation. -/
   agree : ∀ v t v' t', t ≤ 4 * n + 6 → t' ≤ 4 * n + 6 → ∀ b ∈ r.has v t, ∀ b' ∈ r.has v' t',
     ∀ h J J', justified b = some (h, J) → justified b' = some (h, J') → J = J'
   /-- **A chain finalizes only what it has justified.** `Record.Rules.finalize` asks votes only,
   and `Moves.step` leaves open which block a chain finalizes. Without this a chain of the greatest
   height could finalize a block right below it that no chain justified. That turns a root against a
   leader's block of this height and leaves the frame as it is, so no number of stretches would pay
-  for it. The engines finalize a pending pair only, and a pending pair was justified on the chain
-  (`pending_justified` in today's library). -/
+  for it. The engines finalize a pending pair only, and a pending pair was justified on the
+  chain. -/
   finalized : ∀ v t, t ≤ 4 * n + 6 → ∀ b ∈ r.has v t, ∀ p, f.final b = some p →
     ∃ a ≤ b, justified a = some p
   /-- **A leader's block is above the height that the leader knows as justified.** The leader has
@@ -117,13 +94,29 @@ structure Settling (rank : B → Nat) (locks : SignerLocks V B) (r : Run V B) (f
   they are 2, 2, 1 and 1, which is `2 (timeout + X)` slots more than today's bound allows. -/
   lifts : ∀ s, g ≤ s → s ≤ n → ∀ p Q, (p, Q) ∈ r.leaders (s + 1) → ∀ h J,
     (K p (4 * (s + 1))).justified = some (h, J) → h < f.height Q.block
+  -- **What makes the stretch healthy**: the network, who is awake, and the leaders. `stayed` and
+  -- `old` of `Before` belong here too.
+  /-- **Every awake node has a block of height `H` or more**, when the votes of the next slot have
+  arrived. Without this `H` is only a bound, and the chain may have further to climb than two
+  rounds.
+
+  It is not enough that *some* node had such a block. The node may have turned faulty before the
+  network settled, and the level has no rule that passes on what a node had that is not up
+  (`Run.Good.relay` asks the giver to be up). The engines have one: a block is passed on when it is
+  taken, so what a node had while it was honest reaches all (the relay, in Goldilocks and in
+  ePBS). So `H` is the greatest height that a node had while it was honest, by the cut.
+
+  A block that turns up later, from a faulty node or one that slept, is not above `H + 1`: a chain
+  leaves height `H + 1` only with an honest vote for it, and that vote is the renewal. So a late
+  release moves the frame, at most three times, and is paid for by the four stretches. -/
+  reached : ∀ v ∈ r.up (g + 1) 2, ∃ b ∈ r.has v (4 * (g + 1) + 2), H ≤ f.height b
   /-- **Who is up 4 delays into a slot was up for the count of the slot before.** `Before.stayed`
   says so for the vote only, 5 delays into the slot, because after an outage a node may miss a
   count. In a healthy run nobody honest sleeps, so the links prove this as they prove `stayed`. It
   is needed for proposers and voters: what they go by when they act is what they had at the count,
   and that is where the frame is read. After slot `n` a node may sleep. -/
   counted : ∀ i, g ≤ i → i < n → ∀ v ∈ r.up (i + 1) 4, v ∈ r.up i 6
-  /-- Every `X` slots in a row have one with a sole honest leader. -/
+  /-- Every `X` slots in a row have one with a sole honest leader. So `X` is not 0. -/
   led : ∀ s, g ≤ s → s + X ≤ n + 1 → ∃ i, s ≤ i ∧ i < s + X ∧ ∃ p Q, o.onlyLeader i p Q
 
 /-! ## The time, as a sum of named costs -/
@@ -194,53 +187,8 @@ def BackedRenewsInTime (V B : Type) [PartialOrder B] [OrderBot B] (k c : Nat) : 
           Settling rank (signerLocks k c committee rank f K r) r f justified K honest e o g H X
               n →
             o.GoodFrom g n → 4 * n + 6 ≤ z →
-            1 ≤ X → 6 + e.wait + e.way ≤ 4 * e.timeout → 8 + e.wait ≤ 4 * e.timeout →
+            6 + e.wait + e.way ≤ 4 * e.timeout → 8 + e.wait ≤ 4 * e.timeout →
             2 ≤ k → 2 ≤ c → ∃ a, g ≤ a ∧ a ≤ n ∧ Renewed f P r g H a
-
-/-- **A healthy run is renewed in time**, with a fixed set of validators of which two thirds are
-honest. It is one case of `BackedRenewsInTime`, with the same premises. `Sole` follows here from few
-offenders. -/
-def RenewsInTime (V B : Type) [PartialOrder B] [OrderBot B] (k c : Nat) : Prop :=
-  ∀ (committee : Nat → Set V) (rank : B → Nat) (r : Run V B) (f : Record V B)
-    (justified : B → Option (Nat × B)) (K : V → Nat → Known B) (honest : Set V)
-    (e : FinalityRun V B) (g H z X : Nat),
-      let P := goldilocks k c committee rank (fun v t => (K v t).limits f) r.domain
-      let o := r.outcome P
-      let n := g + resetSlots k X e.timeout
-      Runs k c committee rank r f justified K honest → (∀ s, (committee s).Nonempty) →
-        FewOthers committee r g → (∀ s v, ∀ Q ∈ r.received s v, Q.parent ⋖ Q.block) →
-        LockedFirst P r f K →
-        Growing committee (signerLocks k c committee rank f K r) r f justified K honest e g z →
-          Settling rank (signerLocks k c committee rank f K r) r f justified K (fun _ => honest) e
-              o g H X n →
-            o.GoodFrom g n → 4 * n + 6 ≤ z →
-            1 ≤ X → 6 + e.wait + e.way ≤ 4 * e.timeout → 8 + e.wait ≤ 4 * e.timeout →
-            2 ≤ k → 2 ≤ c → ∃ a, g ≤ a ∧ a ≤ n ∧ Renewed f P r g H a
-
-/-- **This happens after real trouble**: a run meets `Growing` and `Settling` together, with good
-slots. When they begin nobody holds a lock above `H`, which is not genesis' height. Later a block of
-height `H + 1` turns up at a node that had none, while still nobody holds a lock above `H`: a late
-release, which moves the frame. -/
-def ResetHappens : Prop := ∃ (V B : Type) (_ : Finite V) (_ : PartialOrder B) (_ : OrderBot B)
-  (k c : Nat) (committee : Nat → Set V) (rank : B → Nat) (r : Run V B) (f : Record V B)
-  (justified : B → Option (Nat × B)) (K : V → Nat → Known B) (honest : Set V)
-  (e : FinalityRun V B) (g H X : Nat),
-    let P := goldilocks k c committee rank (fun v t => (K v t).limits f) r.domain
-    let o := r.outcome P
-    let n := g + resetSlots k X e.timeout
-    2 ≤ k ∧ 2 ≤ c ∧ 1 ≤ X ∧ 1 ≤ H ∧ 1 ≤ e.way ∧ 6 + e.wait + e.way ≤ 4 * e.timeout ∧
-      8 + e.wait ≤ 4 * e.timeout ∧
-      Runs k c committee rank r f justified K honest ∧ (∀ s, (committee s).Nonempty) ∧
-        FewOthers committee r g ∧ (∀ s v, ∀ Q ∈ r.received s v, Q.parent ⋖ Q.block) ∧
-        LockedFirst P r f K ∧
-        (∀ z, Growing committee (signerLocks k c committee rank f K r) r f justified K honest e g
-          z) ∧
-        Settling rank (signerLocks k c committee rank f K r) r f justified K (fun _ => honest) e o
-          g H X n ∧
-          o.GoodFrom g n ∧
-          (∀ v, ∀ Y ∈ P.holds r v g, f.height Y ≤ H) ∧
-            ∃ s v b, g + 1 < s ∧ s ≤ n ∧ b ∈ r.has v (4 * s + 2) ∧ f.height b = H + 1 ∧
-              (∀ c ∈ r.has v (4 * s), f.height c ≤ H) ∧ ∀ w, ∀ Y ∈ P.holds r w s, f.height Y ≤ H
 
 end Consensus.Layers.Today
 end

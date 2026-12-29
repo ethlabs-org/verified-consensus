@@ -87,13 +87,5 @@ theorem moves (hc : Faithful S rho on) {e : FinalityRun V (Name S rho hn)}
     Moves (text S rho hn).record (text S rho hn).justified e Reading.tested :=
   (stepped hc).moves Reading.readsStates hs (fun b => congrFun hv b) hδ
 
-/-- `moves` for a fixed set, where a chain tests for two thirds. -/
-theorem stockMoves (hc : Clean S rho on) {e : FinalityRun V (Name S rho hn)}
-    (hs : e.slot = slotOf S rho hn) (hv : e.votes = votesOn S rho hn) (hδ : e.timeout = S.δt) :
-    Moves (text S rho hn).record (text S rho hn).justified e :=
-  (moves hc.toFaithful hs hv hδ).stricter fun _ _ =>
-    have hq := stock (hn := hn) hc
-    (quorumOn_stock hq.quorum (sound (hn := hn) hc.toFaithful).keys hq.all).2
-
 end Consensus.Layers.Slots.TodayRun
 end

@@ -50,7 +50,7 @@ structure Refreshed (S : Setup) (rho : Run (compiled (goldilocks S)) E)
 theorem fresh {A : HealthyAssumptions S} {X : (healthyAdvert A).Idx} {gst W till : Time}
     {s₀ : Nat} (hc : Faithful S rho true) (hQ : Counted S rho hn till)
     (hW : 4 * E.ΔAC ≤ W) (h : ServiceRun S rho A X gst s₀ W till) :
-    ∃ _ : Ordered S rho hn, ∃ H a, InTime S rho A X gst s₀ a true ∧
+    ∃ _ : Ordered S rho hn, ∃ H a, InTime S rho A X gst s₀ a ∧
       Refreshed S rho hn (delays rho (healthyAdvert A).params.catchUp) W s₀ H a := by
   have hΔ := E.ΔAC_pos
   have o := ordered (hn := hn) hc
@@ -77,7 +77,7 @@ theorem recovers_early {A : HealthyAssumptions S} {X : (healthyAdvert A).Idx}
     {gst W till : Time} {s₀ : Nat} (hc : Faithful S rho true) (hQ : Counted S rho hn till)
     (hW : 4 * E.ΔAC ≤ W) (h : ServiceRun S rho A X gst s₀ W till) :
     ∃ _ : Ordered S rho hn, let r := healthyRun S rho hn A W true
-      ∃ a ≥ s₀, InTime S rho A X gst s₀ a true ∧ RecoveredFrom true r a ∧
+      ∃ a ≥ s₀, InTime S rho A X gst s₀ a ∧ RecoveredFrom true r a ∧
         ∀ s ≥ a, time E (4 * s + 2) ≤ rho.horizon → (outcomeOf true r).good s := by
   obtain ⟨o, H, a, hin, F⟩ := fresh (hn := hn) hc hQ hW h
   obtain ⟨_, hB⟩ := F.backed
@@ -157,7 +157,7 @@ end Refreshed
 theorem mended_early {A : HealthyAssumptions S} {X : (healthyAdvert A).Idx} {gst W till : Time}
     {s₀ : Nat} (hc : Faithful S rho true) (hQ : Counted S rho hn till)
     (hW : 4 * E.ΔAC ≤ W) (h : ServiceRun S rho A X gst s₀ W till) :
-    ∃ _ : Ordered S rho hn, ∃ a, InTime S rho A X gst s₀ a true ∧
+    ∃ _ : Ordered S rho hn, ∃ a, InTime S rho A X gst s₀ a ∧
       Mended S rho hn (delays rho (healthyAdvert A).params.catchUp) W s₀ a true :=
   let ⟨o, _, a, ha, F⟩ := fresh hc hQ hW h
   ⟨o, a, ha, F.mended⟩
@@ -167,8 +167,8 @@ on: a leader has brought a new block by then. -/
 theorem settles_early {A : HealthyAssumptions S} {X : (healthyAdvert A).Idx} {gst W till : Time}
     {s₀ : Nat} (hc : Faithful S rho true) (hQ : Counted S rho hn till) (hW : 4 * E.ΔAC ≤ W)
     (h : ServiceRun S rho A X gst s₀ W till) :
-    ∃ _ : Ordered S rho hn, ∃ a p, InTime S rho A X gst s₀ a true ∧
-      4 * p ≤ 4 * s₀ + 20 * S.k + 36 * (X.1 : Nat) + 16 * S.δt + 5 * A.signGap + slack true ∧
+    ∃ _ : Ordered S rho hn, ∃ a p, InTime S rho A X gst s₀ a ∧
+      p ≤ s₀ + Today.resetSlots S.k (X.1 : Nat) S.δt + (X.1 : Nat) ∧
         time E (4 * p + 7) ≤ healFrom (healthyAdvert A) rho .available X gst ∧ a < p ∧
           Mended S rho hn (delays rho (healthyAdvert A).params.catchUp) W s₀ a
             true ∧
@@ -177,7 +177,8 @@ theorem settles_early {A : HealthyAssumptions S} {X : (healthyAdvert A).Idx} {gs
   obtain ⟨o, H, a, ha, F⟩ := fresh (hn := hn) hc hQ hW h
   have M := F.mended
   -- the slots up to `a + X` are over by the heal point
-  have h0 : 4 * a ≤ _ + 52 := ha.1
+  have h0 := ha.1
+  rw [Today.resetSlots_eq] at h0
   have hk := S.two_le_k
   have hheal : time E (4 * (a + (X.1 : Nat)) + 7) ≤
       healFrom (healthyAdvert A) rho .available X gst :=
@@ -193,7 +194,7 @@ theorem settles_early {A : HealthyAssumptions S} {X : (healthyAdvert A).Idx} {gs
       0).paper.OnlyLeader n p Q
     rw [e]
     exact h3
-  refine ⟨o, a, n + 1, ha, show _ ≤ _ + 52 by omega, (time_le (by omega)).trans hheal, by omega, M,
+  refine ⟨o, a, n + 1, ha, by have := ha.1; omega, (time_le (by omega)).trans hheal, by omega, M,
     (F.early (by omega) (Q := Q.block) (by omega) fun m hm hz v hv => ?_).steady⟩
   obtain ⟨_, hB⟩ := F.backed
   have live := (Optimistic.nodesRecover_of (params (E := E) S hn).two_le_k

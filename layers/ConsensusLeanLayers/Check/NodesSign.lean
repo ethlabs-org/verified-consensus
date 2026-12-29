@@ -189,8 +189,8 @@ theorem trim_backedGrowing [Finite V] {e : Today.FinalityRun V B} {g z : Nat} {h
     (h : Today.BackedGrowing committee (signerLocks k c committee x.rank x.record r.knows (writes r) r.paper) r.paper x.record x.justified r.knows honest e enough tested g z) :
     Today.BackedGrowing committee (signerLocks k c committee x.rank x.record (trim r).knows (writes (trim r)) (trim r).paper) (trim r).paper x.record x.justified (trim r).knows honest e enough tested g z := by
   rw [trim_knows, trim_writes, trim_paper, locks_others]
-  obtain ⟨-, h2, h3, h4, h5, h6, h7, h8, h9, ⟨⟨a1, a2, a3, a4, a5, a6, a7, a8, a9, a10⟩, b1, b2, b3, b4⟩, h10⟩ := h
-  exact ⟨hm, h2, h3, h4, h5, h6, h7, h8, h9, ⟨⟨a1, a2, a3, a4, a5, a6, a7, a8, a9, a10⟩, b1, b2, b3, b4⟩, h10⟩
+  obtain ⟨-, h2, h3, h4, h5, h6, h7, h8, ⟨⟨a1, a2, a3, a4, a5, a6, a7, a8, a9, a10⟩, b1, b2, b3, b4⟩, h9⟩ := h
+  exact ⟨hm, h2, h3, h4, h5, h6, h7, h8, ⟨⟨a1, a2, a3, a4, a5, a6, a7, a8, a9, a10⟩, b1, b2, b3, b4⟩, h9⟩
 
 end Consensus.Layers.Optimistic.Link
 end

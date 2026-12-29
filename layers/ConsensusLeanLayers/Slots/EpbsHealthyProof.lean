@@ -137,6 +137,7 @@ private theorem settles [Ordered r] (hc : Faithful r) {X : ℕ+} {gst till : Tim
   have hheal : time r (4 * (a + X) + 7) ≤ healFrom (epbsAdvert ep) r.2 .available X gst := by
     obtain ⟨b, hb⟩ := Nat.exists_eq_add_of_le ha.1
     have := ha.2.1
+    rw [Today.resetSlots_eq] at this
     rw [show 4 * (a + (X : Nat)) + 7 = 4 * s₀ + (4 * b + 4 * X + 7) by omega]
     exact by_heal h (by omega)
   have hz := (hheal.trans h.reached).trans h.service.within

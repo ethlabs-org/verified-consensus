@@ -221,11 +221,11 @@ theorem Ground.stretches {rank : B → Nat} {X n : Nat} {o : Outcome V B} (S : G
     intro x s s' h1 h2 lo hi i₀ h3 h4
     have good' : ∀ i, g ≤ i → i ≤ s' → (q.outcome (wider k c committee way (lim f K) dom q) r).good i := fun i h5 h6 => good i h5 (by omega)
     obtain ⟨top, F⟩ := S.stretch_of_levels (rank := rank) good' left (by omega) (by omega) (by omega) lo hi (fun i h5 h6 v hv => D.counted i h5 (by omega) v hv)
-      (fun v t v' t' h5 h6 => D.agree v t v' t' (by omega) (by omega)) (fun v t h5 => D.finalized v t (by omega)) fun v t => (D.pairs v t).1
+      (fun v t v' t' h5 h6 => D.agree v t v' t' (by omega) (by omega)) (fun v t h5 => D.finalized v t (by omega)) D.pairs
     refine ⟨top, F, fun i h3 h4 p Q hQ => ?_⟩
     have hl := lead i p Q hQ
     have hp := (S.given.chain.proposes i p Q hl).1
-    obtain ⟨h5, h6⟩ := F.leader_top S W builds (rank := rank) (by omega) (by omega) (by omega) hQ hl (D.lifts i (by omega) (by omega) p Q hl) (D.pairs p _).1
+    obtain ⟨h5, h6⟩ := F.leader_top S W builds (rank := rank) (by omega) (by omega) (by omega) hQ hl (D.lifts i (by omega) (by omega) p Q hl) (D.pairs p _)
       (D.finalized p _ (by omega)) fun b hb b' hb' => D.agree p _ p _ (by omega) (by omega) b hb b' hb'
     refine ⟨h5, h6, fun hx => ?_⟩
     have act : Acts r (s + 1) s' p (4 * i + 3) := .inl ⟨i, by omega, by omega, hp, rfl⟩

@@ -110,7 +110,7 @@ theorem Setting.finalizes_of [works : way.Works k c committee (lim f K) dom q r]
   have fol : ∀ i, i ≤ n → Fol k c H committee way dom r f K q i := fun i h1 => S.fol i fun i' h2 h3 => good i' h2 (by omega)
   have awake : ∀ i, g ≤ i → i ≤ n → honest' (4 * i + 2) ⊆ r.up i 2 := fun i h1 h2 => grow.signing.awake i 2 (by omega) (by omega) (by omega)
   exact
-    { grow := grow, rules := rules, tied := tied, stores := h.stores, time := hz, start := hgj.trans hja, low := bot
+    { grow := grow, rules := rules, binds := hr.finality.binds S.few, tied := tied, stores := h.stores, time := hz, start := hgj.trans hja, low := bot
       down := fun _ _ _ _ => signs_down
       held := fun i h1 h2 w t ht X hX h3 => S.rest_car (R i h1 h2).toTurn (fol i h2) (by omega) hX (signs_rest h3)
       one := fun i h1 h2 X D hX hD => (R i h1 h2).carried_one hX (Or.inl hD)
@@ -136,7 +136,7 @@ theorem Setting.finalizes_of [works : way.Works k c committee (lim f K) dom q r]
 theorem Setting.finalizes (S : Setting k c g H committee rank r.domain r f justified K honest q) (hN : Setting.Renewal H k committee r f q a j N)
     (grow : Today.Growing committee (signerLocks k c committee rank f K q r) r f justified K honest e g z) : Today.Finalizes (q.outcome (goldilocks k c committee rank (lim f K) r.domain q) r) r f K e g a z :=
   Setting.finalizes_of (L := f.leaving) (F := f.finalizing) (fun _ _ _ hQ => hQ.1 ▸ rfl) (fun _ _ T _ _ hQ _ hC => walk_leads T hQ hC) S hN S.runs.finality
-    (S.runs.tied.toBacked (honest_votes S.runs.enough)) (grow.toBacked S.runs.finality S.runs.enough)
+    (S.runs.tied.toBacked (honest_votes S.runs.enough)) (grow.toBacked S.runs.enough)
 
 /-- **For any quorum rule**, where the chain is that of a run in which everybody voted for what a chain decided. -/
 theorem Setting.finalizes_backed {enough tested : B → Set V → Prop} {honest : Nat → Set V} (S : Setting k c g H committee rank r.domain r (f.byAll justified enough) justified K Set.univ q)

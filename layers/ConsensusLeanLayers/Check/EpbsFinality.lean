@@ -71,7 +71,7 @@ theorem finalityGrows (V B : Type) [Finite V] [PartialOrder B] [OrderBot B] (onP
   have := works R
   obtain ⟨j, N, hN⟩ := renewal hren
   have S := setting_renewed R some few grow.few hren
-  exact Setting.finalizes_of (L := f.leaving) (F := f.finalizing) (way := way slot rank f K r W) (fun _ _ _ hQ => hQ.1.1 ▸ rfl) (fun _ _ T _ _ hQ _ hC => builds R T hQ hC) S hN S.runs.finality (S.runs.tied.toBacked (honest_votes S.runs.enough)) (grow.toBacked S.runs.finality S.runs.enough)
+  exact Setting.finalizes_of (L := f.leaving) (F := f.finalizing) (way := way slot rank f K r W) (fun _ _ _ hQ => hQ.1.1 ▸ rfl) (fun _ _ T _ _ hQ _ hC => builds R T hQ hC) S hN S.runs.finality (S.runs.tied.toBacked (honest_votes S.runs.enough)) (grow.toBacked S.runs.enough)
 
 /-- **For any quorum rule**, where the run on paper is one in which everybody voted for what a chain decided. -/
 theorem finalizes_backed {enough tested : Place onPayload → Set V → Prop} {honest' : Nat → Set V} {e : Today.FinalityRun V (Place onPayload)} {g H a z : Nat}

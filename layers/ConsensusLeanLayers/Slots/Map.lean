@@ -13,15 +13,13 @@ What each of today's situations gives the chain, as named propositions:
 | a vote that a node has | `Members` | it is of a voter or of one of the others |
 | `Sleepy`: `PSync 0`, the committee condition | `SleepyGood` | every slot is good |
 | `Sleepy`: `PSync 0` | `SleepyReaches` | what users gave a node reaches the others |
-| `Healthy`: `PSync g`, few faulty, all awake | `HealthyGood` | good slots, a catch-up after `g` |
-| `Healthy`: all awake | `HealthyStays` | who is up was up for the vote after each slot before |
 | `Outage`: `OutageNet`, the conditions with look-back | `OutageMapped` | an outage of the chain |
 | a leader that is ready | `Proposes` | it proposes |
 | an honest proposal that a node has | `OnParent` | the node has its block |
 
 `Sends` and `Voting` are what the nodes owe for it, and `Unforged` what signatures give. Today's
 condition on all validators (`SleepyIn` with all of them) is not used: the chain counts inside the
-committee only. `MapProof` proves all of it. -/
+committee only. `MapProof` proves all of it, and that a healthy run has good slots (`goodFrom`). -/
 
 namespace Consensus.Layers.Slots
 
@@ -134,23 +132,6 @@ nothing for it: the network passes transactions on. -/
 def SleepyReaches : Prop :=
   w.log.PSync w.point 0 → ∀ s, w.time s 6 ≤ w.point.horizon → ∀ s₀ < s, ∀ v, ∀ x ∈ w.asked v s₀,
     ∀ u ∈ w.up s 4, x ∈ w.has u (s + 1)
-
-/-- **A run that is healthy from `g` has good slots** from the first one that starts a catch-up
-after `g`, if less than half of each committee is faulty. From then on every honest member votes,
-since all of them are awake. -/
-def HealthyGood : Prop :=
-  ∀ (β βK : ℚ) (g : Time), βK ≤ 1 / 2 → w.back ≤ 0 → 0 ≤ w.ahead → 0 ≤ w.catchUp → w.Sends →
-    w.Unforged → w.Voting → w.log.PSync w.point g → w.point.HealthyOn β g w.point.horizon →
-    w.point.CommitteeHealthyOn w.watched βK (max g 0) w.point.horizon →
-    ∀ s, max g 0 + w.catchUp + 1 ≤ w.time s 0 → w.time s 2 ≤ w.point.horizon →
-      (w.committee s).Nonempty → w.Good s
-
-/-- **In a healthy run nobody wakes up late**: from `g` on, who is awake 4 delays into a slot was
-awake for the vote after each earlier slot, since all honest validators are awake. So no node has
-slept through a vote after a good slot. -/
-def HealthyStays : Prop :=
-  ∀ (β : ℚ) (g : Time), w.point.HealthyOn β g w.point.horizon →
-    ∀ i s, max g 0 ≤ w.time i 0 → i < s → w.time s 4 ≤ w.point.horizon → w.up s 4 ⊆ w.up i 5
 
 /-- **A leader proposes.** In a slot after the first that the run reaches, a validator that is
 selected to propose, and is ready when the slot starts, proposes. This is not part of `Sends`: it

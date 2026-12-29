@@ -15,7 +15,7 @@ import ConsensusLean.Lemmas.Tactic.Linarith
 
 public section
 
-/-! # A healthy run of today's engine meets the conditions of `Today.Growing`
+/-! # A healthy run of today's engine meets the conditions of `Today.BackedGrowing`
 
 `growing` puts together what is proved of its messages, its state transition and its signatures. New
 here is only that voters are more than half of a committee: in a healthy run each member is ready,
@@ -135,7 +135,6 @@ theorem growing (hc : Faithful S rho on) (hQ : Counted S rho hn till) (hW : 4 * 
     have h5 : (today S rho c W 0).time s 2 = time E (4 * s + 2) := rfl
     rw [h4, h5]
     linarith
-  · exact binds hc hQ
   · exact fun _ _ => honestBy_mono
   · -- what decided was signed before
     exact fun v t b hb p hp => signed_first hc hQ.faulty hb hp
@@ -161,40 +160,6 @@ theorem growing (hc : Faithful S rho on) (hQ : Counted S rho hn till) (hW : 4 * 
     · intro s hs p Q hQ u hu t ht x hx hh he
       exact carried hc hV hf h hr (le_z hs) hQ hu ht hx hh he
   · exact fun v t => (TodayCalls.newest hV (sole hc hQ) (final_justified hc) rfl r v t).1
-
-/-- **`Today.Growing` for a fixed set**, where who is honest at the end counts. -/
-theorem stockGrowing (hc : Clean S rho on) (hW : 4 * E.ΔAC ≤ W) {X : (healthyAdvert A).Idx}
-    (L : LedRun S rho A X gst s₀) {z : Nat} (hz : time E z ≤ rho.horizon) :
-    let c := delays rho (healthyAdvert A).params.catchUp
-    let r := healthyRun S rho hn A W on
-    Growing (fun s => ↑((today S rho c W 0).committee s)) (locksOf on r) r.paper
-      (text S rho hn).record (text S rho hn).justified r.knows r.honest (votes S rho hn A W on)
-      s₀ z := by
-  intro c r
-  have G := growing (hn := hn) hc.toFaithful (quorate hc L.healthy) hW (L.service hW) hz
-  obtain ⟨few, most⟩ := fewOffend (hn := hn) A gst W hc L.healthy
-  have still : ∀ {t}, t ≤ z → r.honest ⊆ honestBy rho t := fun ht _ hu hf =>
-    hu (rho.faultyAt_mono ((time_le ht).trans hz) hf)
-  exact
-    { members := G.members, half := G.half, few := few, slots := G.slots, newest := G.newest
-      moves := stockMoves hc rfl rfl rfl
-      most := by
-        have h1 : ((rho.faultyAt rho.horizon).card : ℚ) < 1 / 3 * (Fintype.card V : ℚ) :=
-          L.healthy.2.1.1
-        have h2 : 3 * ((rho.faultyAt rho.horizon).card : ℚ) < Fintype.card V := by linarith
-        have h3 : 3 * (rho.faultyAt rho.horizon).card < Fintype.card V := by exact_mod_cast h2
-        have e : r.honestᶜ = ↑(rho.faultyAt rho.horizon) := Set.ext fun v => not_not
-        rw [e, Set.ncard_coe_finset, Nat.card_eq_fintype_card]
-        exact h3.le
-      signing :=
-        { signedByRules hc.toFaithful (honest := fun _ => r.honest)
-            (fun _ _ hu _ hτ _ hf => hu (rho.faultyAt_mono hτ hf))
-            (textValid (hn := hn) hc.toFaithful) hW
-            (engineFollows (hn := hn) hc.toFaithful hW (.inl le_rfl)) _ _ with
-          awake := fun s d h1 h2 h3 => (still h3).trans (G.signing.awake s d h1 h2 h3)
-          turns := fun t h1 h2 u hu => G.signing.turns t h1 h2 u (still h2 hu)
-          highest := fun t h1 h2 u hu => G.signing.highest t h1 h2 u (still h2 hu)
-          carried := fun s h1 p Q hl u hu => G.signing.carried s h1 p Q hl u (still h1 hu) } }
 
 end Consensus.Layers.Slots.TodayRun
 end

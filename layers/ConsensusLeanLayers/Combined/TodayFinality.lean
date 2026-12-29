@@ -113,15 +113,6 @@ structure Moves (f : Record V B) (justified : B → Option (Nat × B)) (e : Fina
     e.slot T + e.timeout ≤ e.slot b →
     tested a {u | (u, f.height a, T) ∈ f.leaving b} → f.height a < f.height b
 
-omit [OrderBot B] in
-/-- What a rule moves, a rule that takes fewer votes for enough moves too. -/
-theorem Moves.stricter {f : Record V B} {justified : B → Option (Nat × B)} {e : FinalityRun V B}
-    {tested tested' : B → Set V → Prop} (h : Moves f justified e tested)
-    (ht : ∀ a S, tested' a S → tested a S) : Moves f justified e tested' :=
-  { h with
-    enough := fun a b h1 h2 T hT h3 => h.enough a b h1 h2 T hT (ht _ _ h3)
-    timesOut := fun a b h1 h2 T hT h3 h4 => h.timesOut a b h1 h2 T hT h3 (ht _ _ h4) }
-
 /-! ## Who votes, and when -/
 
 /-- **What signing needs to know of the locks** of a level. -/

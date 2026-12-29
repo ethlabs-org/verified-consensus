@@ -54,13 +54,13 @@ theorem Paired.take {x : Text V B} {K : Known B} (h : Paired x K) (b : B) : Pair
     · next hq => exact fun c hc p hp hr => h1 c hc p hp (hq.1.le.trans hr)
     · exact h1
 
-/-- **A node goes by the newest pair**, at any time, also between two calls. -/
-theorem paired {P : Parts V B} (h0 : P.text.justified ⊥ = none) (r : Run P) (v : V) (t : Nat) : Paired P.text (r.knows v t) ∧ ∀ i, Paired P.text (r.within v t i).known := by
+/-- **A node goes by the newest pair**, at any time. -/
+theorem paired {P : Parts V B} (h0 : P.text.justified ⊥ = none) (r : Run P) (v : V) (t : Nat) : Paired P.text (r.knows v t) := by
   have start : Paired P.text ⟨{⊥}, ⊥, none⟩ := by
     rintro b rfl p hp
     rw [h0] at hp; cases hp
   have hQ := fun K b (h : Paired P.text K) (_ : ∀ a < b, a ∈ K.chains) => h.take b
-  exact ⟨known_at hQ start r v t, fun i => known_within hQ start r v t i⟩
+  exact known_at hQ start r v t
 
 end Consensus.Layers.TodayCalls
 end

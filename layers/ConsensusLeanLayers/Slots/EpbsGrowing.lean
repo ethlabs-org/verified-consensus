@@ -117,7 +117,6 @@ theorem growing (hc : Faithful r) (ho : (honest r).Nonempty) {till : Time} (hQ :
         rw [show 4 * s + 6 = 4 * s + 2 + 4 from rfl, h2, a5]
         push_cast
         linarith
-      binds := binds hc hQ
       less := fun _ _ h _ hu hf => hu (r.2.point.faultyAt_mono (time_mono h) hf)
       first := fun v t b hb p hd => by
         obtain ⟨a, rfl, n, hn, hu, l, hev, hs⟩ := decided_signed hc hQ.faulty ho hb hd
@@ -160,7 +159,7 @@ theorem heard_backed {c W η : Time} {e : Today.FinalityRun V (Spot r)} {g z : N
     (G : Today.BackedGrowing (committee r c W η) (TodayEpbsQuick.signerLocks slot Slots.Name.root ep.k ep.c (committee r c W η) (record r) (knows r) (quick r) (run r c W η) (mail r)) (run r c W η) (record r) justified (knows r) H e enough tested g z) :
     Today.BackedGrowing (committee r c W η) (TodayEpbsQuick.signerLocks slot Slots.Name.root ep.k ep.c (committee r c W η) (record r) (knows r) (quick r) (heardRun r c W η) (mail r)) (heardRun r c W η) (record r) justified (knows r) H e enough tested g z := by
   rw [heard_locks]
-  exact { members := fun s x hx => G.members s (hx.imp_right And.left), half := G.half, counted := G.counted, binds := G.binds, less := G.less, first := G.first, most := G.most, slots := G.slots, moves := G.moves, newest := G.newest
+  exact { members := fun s x hx => G.members s (hx.imp_right And.left), half := G.half, counted := G.counted, less := G.less, first := G.first, most := G.most, slots := G.slots, moves := G.moves, newest := G.newest
           signing := { G.signing with } }
 
 end Consensus.Layers.Slots.EpbsRun

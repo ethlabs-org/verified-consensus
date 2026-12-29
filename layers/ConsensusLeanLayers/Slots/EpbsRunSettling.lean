@@ -67,20 +67,10 @@ private theorem paired_store (hc : Faithful r) {m : Moment r} (g : (reading r).I
   obtain ⟨h0, h⟩ := Reading.newest_pair (sound hc) g.reachable g.sub A hA q hq (open_le.1 hroot)
   exact ⟨onSpot (m.fg.hj, ⟨m.fg.J.root⟩), congrArg (Option.map onSpot) (ite_eq_left h0), h⟩
 
-/-- **Nodes go by the newest pair** that they know of, when they act and when they sign. -/
-theorem pairs (hc : Faithful r) (ho : (honest r).Nonempty) (v : V) (t : Nat) : Paired (knows r v t) ∧ Paired ((votes r).knows v t) := by
-  obtain ⟨_, g⟩ := good_any hc ho v t
-  refine ⟨paired_store hc g.isStore, ?_⟩
-  change Paired (knowing r v t)
-  by_cases h : ∃ k j e ℓ, LooksAt r v t k j e ℓ
-  · obtain ⟨k, j, e, ℓ, L⟩ := h
-    obtain ⟨-, -, -, -, -, hy⟩ := call_event hc.exec L.entry
-    have hk := (List.getElem?_eq_some_iff.1 L.event).1
-    rw [knowing_eq hc L]
-    exact fun b hb => paired_store (m := before r v k j) hc (isStore_before hc hk hy j) b hb.1
-  · unfold knowing
-    rw [dite_eq_right fun ⟨_, k, j, e, ℓ, L, _⟩ => h ⟨k, j, e, ℓ, L⟩]
-    exact paired_store hc g.isStore
+/-- **Nodes go by the newest pair** that they know of. -/
+theorem pairs (hc : Faithful r) (ho : (honest r).Nonempty) (v : V) (t : Nat) : Paired (knows r v t) :=
+  let ⟨_, g⟩ := good_any hc ho v t
+  paired_store hc g.isStore
 
 omit [Nonempty V] [Ordered r] in
 set_option linter.unusedSectionVars false in

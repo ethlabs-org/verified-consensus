@@ -198,6 +198,7 @@ theorem final_payload (hc : Faithful r) (hQ : Quorate r) (ht : ep.fgSlots ≤ ep
   -- the run is renewed before the heal point
   obtain ⟨s₀, S⟩ : ∃ s₀, ServiceRun r X gst s₀ r.2.horizon := serviceRun ht (whole h) (eh ▸ hled.available (b := heal) (by linarith)) (by rw [eh]; linarith)
   obtain ⟨o, a, ⟨ha₀, ha₁, ha₂⟩, fine, fin, there, -⟩ := ripe hc hQ S
+  rw [Today.resetSlots_eq] at ha₁
   have by_heal' : ∀ {n}, 4 * s₀ ≤ n → n ≤ 4 * s₀ + 24 * ep.k + 20 * ep.timeout + 36 * (X : Nat) + 60 → time r n ≤ heal := fun {n} h1 h2 => by
     obtain ⟨b, rfl⟩ := Nat.exists_eq_add_of_le h1
     exact eh ▸ by_heal S (by omega)

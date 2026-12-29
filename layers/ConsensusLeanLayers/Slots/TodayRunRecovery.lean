@@ -4,6 +4,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.HealthyAssum
 public import ConsensusLean.Instances.Goldilocks.Results.Spec.CanonicalTrace
 public import ConsensusLean.Instances.Goldilocks.Statements.Correct
 public import ConsensusLeanLayers.Combined.TodayCallsRecovery
+public import ConsensusLeanLayers.Combined.TodayReset
 public import ConsensusLeanLayers.Optimistic.NodesRecovery
 public import ConsensusLeanLayers.Slots.TodayRunSwitch
 
@@ -18,8 +19,8 @@ counted from `s₀`, the first that starts when readers are ready.
 
 | `TodayCalls.Run.Renewed` | Where it comes from in a healthy run |
 | --- | --- |
-| `good` | the network delivers, all honest validators are awake (`World.HealthyGood`, `GoodRead`) |
-| `stayed` | nobody honest sleeps after the GST |
+| `good` | the network delivers, all honest validators are awake (`serviceGood`) |
+| `stayed` | nobody honest sleeps after the GST (`stayed`) |
 | `old` | `H` is the greatest height that a node had when slot `s₀` was over (`reached`) |
 | `raised` | the conclusion of the claim: a node holds a lock above `H` |
 | fewer than a third offended | an honest validator never offends, and `Healthy` bounds the others |
@@ -47,17 +48,11 @@ structure LedRun (A : HealthyAssumptions S) (X : (healthyAdvert A).Idx) (gst : T
   ready : readyFrom (healthyAdvert A) rho gst ≤ time E (4 * s₀)
   first : time E (4 * s₀) < readyFrom (healthyAdvert A) rho gst + 4 * E.ΔAC
 
-/-- With optimistic confirmation the lock that renews the chain can be one of the slot that has just
-begun. This costs 2 delays more. -/
-def slack : (on : Bool) → Nat
-  | false => 50
-  | true => 52
-
-/-- **Slot `a` is early**: at most `5 k + 8 X + 4 δt + 12` slots after `s₀`, and up to
-`5 G / 4 + 1` more for the waits to sign, and it is counted by the heal point. -/
+/-- **Slot `a` is early**: at most `resetSlots` slots after `s₀`, and it is counted by the heal
+point. -/
 def InTime (A : HealthyAssumptions S) (X : (healthyAdvert A).Idx) (gst : Time)
-    (s₀ a : Nat) (on : Bool := false) : Prop :=
-  4 * a ≤ 4 * s₀ + 20 * S.k + 32 * (X.1 : Nat) + 16 * S.δt + 5 * A.signGap + slack on ∧
+    (s₀ a : Nat) : Prop :=
+  a ≤ s₀ + Today.resetSlots S.k (X.1 : Nat) S.δt ∧
     time E (4 * a + 6) ≤ healFrom (healthyAdvert A) rho .available X gst
 
 /-- The run of nodes, with the catch-up of today's healthy readers and no look-back. The look-ahead
@@ -92,12 +87,6 @@ def HealthyGood (on : Bool := false) : Prop := ∀ [Ordered S rho hn] (A : Healt
     LedRun S rho A X gst s₀ → ∀ s ≥ s₀, time E (4 * s + 2) ≤ rho.horizon →
       (outcomeOf on (healthyRun S rho hn A W on)).good s
 
-/-- **A healthy run of today's engine is renewed in time**, as a run of nodes. -/
-def EngineRenews (on : Bool := false) : Prop := ∀ [Ordered S rho hn] (A : HealthyAssumptions S)
-  (X : (healthyAdvert A).Idx) (gst W : Time) (s₀ : Nat), Clean S rho on → 4 * E.ΔAC ≤ W →
-    LedRun S rho A X gst s₀ →
-      ∃ H a, InTime S rho A X gst s₀ a on ∧ RenewedIn on (healthyRun S rho hn A W on) s₀ H a
-
 /-- **Few validators offend in a healthy run**, and more than a third stay honest. -/
 def FewOffend (on : Bool := false) : Prop := ∀ [Ordered S rho hn] (A : HealthyAssumptions S)
   (gst W : Time),
@@ -116,7 +105,7 @@ def EngineRecovers (on : Bool := false) : Prop := ∀ (A : HealthyAssumptions S)
   (X : (healthyAdvert A).Idx) (gst W : Time) (s₀ : Nat), Clean S rho on → 4 * E.ΔAC ≤ W →
     LedRun S rho A X gst s₀ →
     ∃ _ : Ordered S rho hn, let r := healthyRun S rho hn A W on
-      ∃ a, InTime S rho A X gst s₀ a on ∧ RecoveredFrom on r a ∧
+      ∃ a, InTime S rho A X gst s₀ a ∧ RecoveredFrom on r a ∧
         ∀ s ≥ a, time E (4 * s + 2) ≤ rho.horizon → (outcomeOf on r).good s
 
 end Consensus.Layers.Slots.TodayRun

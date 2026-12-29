@@ -333,7 +333,7 @@ theorem settles_off {A : HealthyAssumptions S} {X : (healthyAdvert A).Idx} {gst 
     {s₀ : Nat} (hc : Faithful S rho) (hQ : Counted S rho hn till) (hW : 4 * E.ΔAC ≤ W)
     (h : ServiceRun S rho A X gst s₀ W till) :
     ∃ _ : Ordered S rho hn, ∃ a p, InTime S rho A X gst s₀ a ∧
-      4 * p ≤ 4 * s₀ + 20 * S.k + 36 * (X.1 : Nat) + 16 * S.δt + 5 * A.signGap + 50 ∧
+      p ≤ s₀ + Today.resetSlots S.k (X.1 : Nat) S.δt + (X.1 : Nat) ∧
         time E (4 * p + 7) ≤ healFrom (healthyAdvert A) rho .available X gst ∧ a < p ∧
           Mended S rho hn (delays rho (healthyAdvert A).params.catchUp) W s₀ a
             false ∧
@@ -341,7 +341,8 @@ theorem settles_off {A : HealthyAssumptions S} {X : (healthyAdvert A).Idx} {gst 
               (p + 1) false := by
   obtain ⟨o, a, ha, H⟩ := healed (hn := hn) hc hQ hW h
   -- the slots up to `a + X` are over by the heal point
-  have h0 : 4 * a ≤ _ + 50 := ha.1
+  have h0 := ha.1
+  rw [Today.resetSlots_eq] at h0
   have hk := S.two_le_k
   have hheal : time E (4 * (a + (X.1 : Nat)) + 7) ≤
       healFrom (healthyAdvert A) rho .available X gst :=
@@ -349,7 +350,7 @@ theorem settles_off {A : HealthyAssumptions S} {X : (healthyAdvert A).Idx} {gst 
   obtain ⟨n, p, Q, h1, h2, h3, h4, -⟩ := (brings_healed h H.mended h.led
     (h.reached.trans h.service.within)).next le_rfl
     ((time_le (by omega)).trans hheal)
-  refine ⟨o, a, n + 1, ha, by omega, (time_le (by omega)).trans hheal, by omega,
+  refine ⟨o, a, n + 1, ha, by have := ha.1; omega, (time_le (by omega)).trans hheal, by omega,
     H.mended, H.sure.steady (H.voted (by omega) (Q := Q.block) (by omega) fun m hm hz v hv => ?_)
       (by omega)⟩
   have good : ∀ i ≥ a, i ≤ m → (healthyRun S rho hn A W).outcome.good i :=

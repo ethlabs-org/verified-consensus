@@ -173,7 +173,7 @@ time, leaders' blocks become final, and a sole leader's block extends the root o
 private theorem ripe {A : HealthyAssumptions S} {X : (healthyAdvert A).Idx} {gst : Time}
     {s₀ : Nat} (hc : Faithful S rho on) (hQ : Counted S rho hn)
     (L : ServiceRun S rho A X gst s₀ (4 * E.ΔAC) rho.horizon) :
-    ∃ _ : Ordered S rho hn, ∃ a ≥ s₀, InTime S rho A X gst s₀ a on ∧
+    ∃ _ : Ordered S rho hn, ∃ a ≥ s₀, InTime S rho A X gst s₀ a ∧
       (text S rho hn).Valid (counts S rho hn) ∧
       let r := healthyRun S rho hn A (4 * E.ΔAC) on
       r.Follows ∧ (∀ z, time E z ≤ rho.horizon → Today.Finalizes (outcomeOf on r) r.paper
@@ -204,7 +204,7 @@ private theorem ripe {A : HealthyAssumptions S} {X : (healthyAdvert A).Idx} {gst
       (members_in (on := false)) one hP
     have hcount := hQ
     refine ⟨o, a, ha₀, ha, hV, hf, fun z hz n₁ n m l O p₁ Q₁ p Q h1 h2 h3 h4 h5 h6 h7 h8 =>
-      Today.backedFinalityGrows _ _ _ _ _ _ _ _ _ _ s₀ H a' z runs
+      Today.backedFinalityGrows _ _ _ _ _ _ _ _ _ _ s₀ H a' z runs one
         (growing hc hQ le_rfl L hz) hP n₁ n m l O p₁ Q₁
         p Q h1 h2 h3 h4 h5 (ha'.trans h6) h7 (ref.goodFrom h8), fun s hs hz p Q hQ => ?_⟩
     have F := after s ⟨ref.goodFrom fun i h1 h2 => good hz i (by omega) h2, by omega,
@@ -345,8 +345,8 @@ theorem window {A : HealthyAssumptions S} {X : (healthyAdvert A).Idx} {gst : Tim
   -- the run is renewed before the heal point
   obtain ⟨s₀, L⟩ := service_run h hled (h1.le.trans ((time_le (by omega)).trans hz))
   obtain ⟨o, a, ha₀, ha, hV, hf, fin, roots⟩ := ripe (hn := hn) hc hQ L
-  have ha1 : 4 * a ≤ 4 * s₀ + 20 * S.k + 32 * (X.1 : Nat) + 16 * S.δt + 5 * A.signGap + 52 :=
-    ha.1.trans (Nat.add_le_add_left (by cases on <;> decide) _)
+  have ha1 := ha.1
+  rw [Today.resetSlots_eq] at ha1
   have hgst : gst + E.ΔAC ≤ time E (4 * s₀) := by
     have h1 := ready_le L.ready
     have := le_max_left gst 0

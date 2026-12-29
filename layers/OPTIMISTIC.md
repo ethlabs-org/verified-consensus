@@ -256,7 +256,7 @@ without it in five places:
   reaches somebody. The rest change no state.
 - **Recovery** (`TodayRunRecoveryEarly`). Before a run is healthy nothing is known of committees. So the others need to be few
   only from slot `g` on (`NodesRecover`, `Optimistic.Recovers`). And the lock that renews the chain may be an optimistic one
-  of a slot that has just begun, which costs 2 delays in the bound of `InTime`. The heal point stays the same.
+  of a slot that has just begun. The bound of `InTime` stays the same, and so does the heal point.
 - **The final ledger** (`engineFinalLive` in `TodayRunFinalProof`). Each early confirmation stores all locks where finality
   then moves them. So the lock of the last count is still there when a node signs, if the leader's block fits what the node
   knew at each of these moments (`new_lock` in `Check/NodesSign`). The latency is the same with the switch on or off.

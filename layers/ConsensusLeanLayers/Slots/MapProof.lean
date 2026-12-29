@@ -10,14 +10,14 @@ public section
 
 /-! # Today's situations give good slots
 
-The proofs of `Joined`, `Members`, `OnParent`, `SleepyGood`, `SleepyReaches`, `HealthyGood`,
-`HealthyStays` and `OutageMapped`. A network that is prompt over a slot (`Prompt`) gives the three
-parts of a good slot that are about messages (`onTime_of_prompt`, `good_of_prompt`): it brings a
-message to a node, and the node admits the vote it carries, because the message came within the
-slot's window (`admitted`), and the block it brings (`took`). Today's network conditions are prompt:
-synchrony from `g` after `g`, and the network of an outage up to its start and from its end. The
-clause for transactions gives `SleepyReaches`. The fourth part, that the voters outnumber the
-others, is the committee condition of each situation. -/
+The proofs of `Joined`, `Members`, `OnParent`, `SleepyGood`, `SleepyReaches` and `OutageMapped`,
+and of `goodFrom`, by which a healthy run has good slots. A network that is prompt over
+a slot (`Prompt`) gives the three parts of a good slot that are about messages (`onTime_of_prompt`,
+`good_of_prompt`): it brings a message to a node, and the node admits the vote it carries, because
+the message came within the slot's window (`admitted`), and the block it brings (`took`). Today's
+network conditions are prompt: synchrony from `g` after `g`, and the network of an outage up to its
+start and from its end. The clause for transactions gives `SleepyReaches`. The fourth part, that the
+voters outnumber the others, is the committee condition of each situation. -/
 
 namespace Consensus.Layers.Slots.World
 
@@ -355,68 +355,6 @@ theorem onTimeFrom {g a : Time} (hb : w.back ≤ 0) (ha : 0 ≤ w.ahead) (hS : w
     (hK : (w.committee s).Nonempty) : w.OnTime s :=
   onTime_of_prompt hS hU hV ha (prompt_of_psync hsync) hg (by linarith) h2h
     (sleepy_majority le_rfl hb (fun _ => ready_subset hS) hcomm hs h2h hK)
-
-/-- **In a run that is healthy from `g` the voters outnumber the others**, from a catch-up after `g`
-on. The others are among the members that are ever faulty, and every other member votes, since it is
-awake from `g` on. -/
-theorem healthy_majority {β βK : ℚ} {g : Time} (hβ : βK ≤ 1 / 2) (hb : w.back ≤ 0)
-    (hc : 0 ≤ w.catchUp) (hS : ∀ s, w.time s 2 ≤ w.point.horizon → w.ready s ⊆ w.voters s)
-    (hH : w.point.HealthyOn β g w.point.horizon)
-    (hcomm : w.point.CommitteeHealthyOn w.watched βK (max g 0) w.point.horizon) {s : Nat}
-    (hs : max g 0 + w.catchUp + 1 ≤ w.time s 0) (h2h : w.time s 2 ≤ w.point.horizon)
-    (hK : (w.committee s).Nonempty) : (w.others s).card < (w.voters s).card := by
-  have hg0 : max g 0 ≤ w.time s 0 := by linarith
-  have h02 := w.time_mono s (show 0 ≤ 2 by omega)
-  have hl : w.point.lookAhead w.ahead (w.time s 2) ≤ w.point.horizon := min_le_right _ _
-  have ho : w.others s ⊆ w.committee s ∩ w.point.faultyAt w.point.horizon := by
-    unfold others
-    simp only [hb, ite_true]
-    intro v hv
-    obtain ⟨h1, h2⟩ := Finset.mem_inter.1 hv
-    exact Finset.mem_inter.2 ⟨h2, w.point.faultyAt_mono hl h1⟩
-  have hv : w.committee s \ w.point.faultyAt w.point.horizon ⊆ w.voters s := by
-    intro v hv
-    obtain ⟨hK', hF'⟩ := Finset.mem_sdiff.1 hv
-    refine hS s h2h (Finset.mem_inter.2 ⟨?_, hK'⟩)
-    have hr : (w.view s).Ready w.catchUp v (w.time s 2) := by
-      refine ⟨fun hn => hF' (w.point.faultyAt_mono hl hn), fun u hu hu' => ?_⟩
-      refine hH.2 v u ?_ (hu'.trans h2h)
-        fun hn => hF' (w.point.faultyAt_mono (hu'.trans h2h) hn)
-      have := le_max_right 0 (w.time s 2 - w.catchUp - 1)
-      linarith
-    simpa [EnvPoint.readyAt] using hr
-  have hF : (((w.committee s ∩ w.point.faultyAt w.point.horizon).card : Nat) : ℚ) <
-      βK * ((w.committee s).card : ℚ) := by
-    rw [Finset.inter_comm]
-    exact hcomm (w.time s 2) (hg0.trans h02) h2h hK
-  have h2 : 2 * (w.committee s ∩ w.point.faultyAt w.point.horizon).card < (w.committee s).card := by
-    have := mul_le_mul_of_nonneg_right hβ (Nat.cast_nonneg (α := ℚ) (w.committee s).card)
-    have h : (2 : ℚ) * (w.committee s ∩ w.point.faultyAt w.point.horizon).card <
-        (w.committee s).card := by linarith
-    exact_mod_cast h
-  have := Finset.card_sdiff_add_card_inter (w.committee s) (w.point.faultyAt w.point.horizon)
-  have := Finset.card_le_card ho
-  have := Finset.card_le_card hv
-  omega
-
-/-- **A run that is healthy from `g` has good slots.** -/
-theorem healthyGood : w.HealthyGood := by
-  intro β βK g hβ hb ha hc hS hU hV hsync hH hcomm s hs hh hK
-  have hg0 : max g 0 ≤ w.time s 0 := by linarith
-  exact good_of_prompt hS hU hV ha (prompt_of_psync hsync)
-    (((le_max_left g 0).trans hg0).trans (w.time_mono s (Nat.zero_le 1))) reach_le hh
-    (healthy_majority hβ hb hc (fun _ => ready_subset hS) hH hcomm hs hh hK)
-
-omit [DecidableEq V] in
-/-- **In a healthy run nobody wakes up late.** -/
-theorem healthyStays : w.HealthyStays := by
-  intro β g hH i s hi his hh v hv
-  have h5 : w.time i 5 ≤ w.time s 4 := by
-    unfold time
-    exact mul_le_mul_of_nonneg_right (by exact_mod_cast (by omega : 4 * i + 5 ≤ 4 * s + 4))
-      w.point.env.ΔAC_pos.le
-  have hv' := honest_mono h5 hv.1
-  exact ⟨hv', fun t h1 h2 => hH.2 v t (hi.trans h1) (h2.trans (h5.trans hh)) (honest_mono h2 hv')⟩
 
 omit [Fintype V] in
 /-- If a set has more than half of a set that contains it, the rest is smaller than it, and

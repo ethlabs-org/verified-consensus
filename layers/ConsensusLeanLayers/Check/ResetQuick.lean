@@ -9,11 +9,11 @@ public section
 
 Not part of the design and not measured.
 
-`Setting.renews` joins the count (`Check/ResetCount.reset_count`), the frame (`Check/ResetFrames`,
+`Ground.renews` joins the count (`Check/ResetCount.reset_count`), the frame (`Check/ResetFrames`,
 `Check/ResetStretch`), the bound on heights (`Check/ResetLow`) and what a stretch gives
-(`Check/QuickStretches.Setting.stretches`), for any `Way`. Within `resetSlots` slots a node holds a
+(`Check/QuickStretches.Ground.stretches`), for any `Way`. Within `resetSlots` slots a node holds a
 lock on a block above height `H`, **or has confirmed one early**. This is not before slot `g`: a
-block above `H` is firm only from slot `g` on (`Setting.age`).
+block above `H` is firm only from slot `g` on (`Ground.age`).
 
 **Why the second case.** The proof is by contradiction, and it needs that no chain leaves height
 `H + 1` while the chain is not renewed. A chain leaves a height with the vote of a validator that
@@ -98,17 +98,9 @@ theorem Ground.renews {rank : B → Nat} {X n : Nat} (S : Ground k c g H committ
   have := un a ha v Y hY
   omega
 
-/-- **A healthy run is renewed in time, with early confirmation**: the claim for today's walk. -/
-theorem renewsInTime {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {k c : Nat} : Optimistic.RenewsInTime V B k c := by
-  intro committee rank r f justified K honest q e g H z X P o n hr some few grow set good hz hX h6 h8 hk hc
-  have S : Ground k c g H committee rank r.domain r f justified K honest q := ⟨hr.ruled, given_from hr (fun s => (Set.ncard_pos (Set.toFinite _)).2 (some s)) few, grow.few, set.old⟩
-  obtain ⟨a, h1, h2, h3⟩ := S.renews (rank := rank) (L₀ := f.leaving) (F₀ := f.finalizing) (S.given.walk_votes fun v t W hW => hW.2.1) (fun _ _ _ _ h => h.ge) (fun _ _ _ hQ => hQ.1 ▸ rfl) hk hc hr.finality
-    (hr.tied.toBacked (honest_votes hr.enough)) (grow.toBacked hr.finality hr.enough) set good hz h6 h8 le_rfl
-  exact ⟨a, h1, h2, set.toBefore.mono fun i (h : n < i) => h2.trans_lt h, fun i a b => good i a (by omega), h3⟩
-
-/-- **For any quorum rule**: the chain is that of a run in which everybody voted for what a chain decided. -/
+/-- **A healthy run is renewed in time, with early confirmation**, for any quorum rule: the chain is that of a run in which everybody voted for what a chain decided. -/
 theorem backedRenewsInTime {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {k c : Nat} : Optimistic.BackedRenewsInTime V B k c := by
-  intro committee rank r f justified K honest q e enough tested g H z X P o n hr some few sole grow set good hz hX h6 h8 hk hc
+  intro committee rank r f justified K honest q e enough tested g H z X P o n hr some few sole grow set good hz h6 h8 hk hc
   have : Nonempty V := (some 0).to_type
   have hr' := hr.toRuns
   have S : Ground k c g H committee rank r.domain r (f.byAll justified enough) justified K Set.univ q :=
