@@ -43,7 +43,7 @@ theorem honest_nonempty (h : 3 * (honest r)ᶜ.ncard < 2 * Nat.card V) : (honest
   omega
 
 /-- **In slot 0 all vote for genesis**: there is no other block of this slot. -/
-theorem votes_start [Ordered r] (hc : Clean r) (ho : (honest r).Nonempty) (c W η : Time) (hW : 4 * r.1.ΔAC ≤ W) {v : V} (hv : v ∈ (run r c W η).voters 0) : (run r c W η).vote 0 v = ⊥ := by
+theorem votes_start [Ordered r] (hc : Faithful r) (ho : (honest r).Nonempty) (c W η : Time) (hW : 4 * r.1.ΔAC ≤ W) {v : V} (hv : v ∈ (run r c W η).voters 0) : (run r c W η).vote 0 v = ⊥ := by
   obtain ⟨k, y, hcast, hs⟩ := voter_cast hc c W η hW hv
   have hy : (epbsToday r c W η).vote y.slot v = y.target := released_head hc.exec hcast
   have hfit := cast_fits hc hcast
@@ -63,7 +63,7 @@ section Run
 variable [Ordered r] {c W η : Time}
 
 /-- **The chain follows the rules**, given that today's locks and those of the level start each walk at the same place. -/
-theorem follows (hc : Clean r) (ho : (honest r).Nonempty) (hW : 4 * r.1.ΔAC ≤ W) (hη : η ≤ 0 ∨ 2 * r.1.ΔAC ≤ η)
+theorem follows (hc : Faithful r) (ho : (honest r).Nonempty) (hW : 4 * r.1.ΔAC ≤ W) (hη : η ≤ 0 ∨ 2 * r.1.ΔAC ≤ η)
     (voter : ∀ v s t A x y k, v ∈ (run r c W η).up s 5 → CastAt r v s t A x y k → let Φ := (EpbsRun.at r v (4 * s + 5)).fg.toFrame
       ∃ X, IsGreatest (insert (limitsAt r v (4 * s + 5)).root ((level r c W η).binds (run r c W η) v s ((run r c W η).view (level r c W η).ballot v s))) X ∧
         nodeOfSpot X = AC.anchor (params r) (AC.unlock (params r) A Φ t (AC.views (params r) A Φ t false) s) Φ t)
@@ -114,7 +114,7 @@ theorem follows (hc : Clean r) (ho : (honest r).Nonempty) (hW : 4 * r.1.ΔAC ≤
     exact h
 
 /-- A vote behind an early confirmation fits its slot. -/
-theorem quick_fits (hc : Clean r) (ho : (honest r).Nonempty) (v : V) (s : Nat) : ∀ w ∈ (quick r).all v s, ∀ x X, (x, X) ∈ w.votes.all → (∃ u t, X ∈ (run r c W η).has u t) → X.Fits slot s := by
+theorem quick_fits (hc : Faithful r) (ho : (honest r).Nonempty) (v : V) (s : Nat) : ∀ w ∈ (quick r).all v s, ∀ x X, (x, X) ∈ w.votes.all → (∃ u t, X ∈ (run r c W η).has u t) → X.Fits slot s := by
   rintro w hw x X hX ⟨u, t, A, hA, e, -⟩
   obtain ⟨d, k, m, z, -, -, -, -, -, -, rfl⟩ := quick_facts hw
   obtain ⟨y, t', -, -, -, e'⟩ := hX
@@ -123,7 +123,7 @@ theorem quick_fits (hc : Clean r) (ho : (honest r).Nonempty) (v : V) (s : Nat) :
   exact fits_of hc (h.honest hA) e
 
 /-- **The rules for early confirmations hold**, given that a block is confirmed early when it has to be. -/
-theorem quick_rule (hc : Clean r) (ho : (honest r).Nonempty) (hW : 4 * r.1.ΔAC ≤ W) (hη : η ≤ 0 ∨ 2 * r.1.ΔAC ≤ η)
+theorem quick_rule (hc : Faithful r) (ho : (honest r).Nonempty) (hW : 4 * r.1.ΔAC ≤ W) (hη : η ≤ 0 ∨ 2 * r.1.ΔAC ≤ η)
     (must : ∀ v s, v ∈ (run r c W η).awake s → v ∈ (run r c W η).up (s + 1) 2 → ∀ C, (limitsAt r v (4 * (s + 1) + 2)).root ≤ C →
       ThreeQuarters (fun _ A => A.ncard) (committee r c W η) (s + 1) ((run r c W η).look v (s + 1) 2 (4 * (s + 1) + 2)) C →
         (∀ M ∈ (first r c W η v s).all, OneChain C M.block) → (∀ w ∈ (quick r).all v (s + 1), OneChain C w.block) → ∃ w ∈ (quick r).all v (s + 1), C ≤ w.block) :
@@ -140,42 +140,43 @@ end Run
 
 /-- **A run of today's ePBS engine is a run of the level**, given these facts about locks. -/
 theorem engineRuns_of
-    (voter : ∀ [Ordered r] (c W η : Time), Clean r → ∀ v s t A x y k, v ∈ (run r c W η).up s 5 → CastAt r v s t A x y k → let Φ := (EpbsRun.at r v (4 * s + 5)).fg.toFrame
+    (voter : ∀ [Ordered r] (c W η : Time), Faithful r → ∀ v s t A x y k, v ∈ (run r c W η).up s 5 → CastAt r v s t A x y k → let Φ := (EpbsRun.at r v (4 * s + 5)).fg.toFrame
       ∃ X, IsGreatest (insert (limitsAt r v (4 * s + 5)).root ((level r c W η).binds (run r c W η) v s ((run r c W η).view (level r c W η).ballot v s))) X ∧
         nodeOfSpot X = AC.anchor (params r) (AC.unlock (params r) A Φ t (AC.views (params r) A Φ t false) s) Φ t)
-    (proposer : ∀ [Ordered r] (c W η : Time), Clean r → ∀ v s, v ∈ (run r c W η).up s 4 → let m := atTick r v (4 * (s + 1))
+    (proposer : ∀ [Ordered r] (c W η : Time), Faithful r → ∀ v s, v ∈ (run r c W η).up s 4 → let m := atTick r v (4 * (s + 1))
       let Φ := m.fg.toFrame
       let t := time r (4 * (s + 1))
       ∃ X, IsGreatest (insert (limitsAt r v (4 * s + 4)).root ((level r c W η).binds (run r c W η) v s ((run r c W η).look v s 4 (4 * s + 4)))) X ∧
         nodeOfSpot X = AC.anchor (params r) (AC.unlock (params r) m.ac Φ t (AC.views (params r) m.ac Φ t true) s) Φ t)
-    (member : ∀ [Ordered r] (c W η : Time), Clean r → ∀ v s, v ∈ (members r c W η).honest (s + 1) → let m := atTick r v (4 * s + 6)
+    (member : ∀ [Ordered r] (c W η : Time), Faithful r → ∀ v s, v ∈ (members r c W η).honest (s + 1) → let m := atTick r v (4 * s + 6)
       let Φ := m.fg.toFrame
       let t := time r (4 * s + 6)
       ∀ i, let U := AC.regular (params r) { m.ac with input := i } Φ t s
         ∃ X, IsGreatest (insert (limitsAt r v (4 * (s + 1) + 2)).root (bindsMember r c W η v (s + 1) ((run r c W η).look v (s + 1) 2 (4 * (s + 1) + 2)))) X ∧
           nodeOfSpot X = AC.anchor (params r) (AC.unlock (params r) U Φ t (U.headView Φ (s + 1) ⊤) (s + 1)) Φ t)
-    (must : ∀ [Ordered r] (c W η : Time), Clean r → ∀ v s, v ∈ (run r c W η).awake s → v ∈ (run r c W η).up (s + 1) 2 → ∀ C, (limitsAt r v (4 * (s + 1) + 2)).root ≤ C →
+    (must : ∀ [Ordered r] (c W η : Time), Faithful r → ∀ v s, v ∈ (run r c W η).awake s → v ∈ (run r c W η).up (s + 1) 2 → ∀ C, (limitsAt r v (4 * (s + 1) + 2)).root ≤ C →
       ThreeQuarters (fun _ A => A.ncard) (committee r c W η) (s + 1) ((run r c W η).look v (s + 1) 2 (4 * (s + 1) + 2)) C →
         (∀ M ∈ (first r c W η v s).all, OneChain C M.block) → (∀ w ∈ (quick r).all v (s + 1), OneChain C w.block) → ∃ w ∈ (quick r).all v (s + 1), C ≤ w.block)
-    (signed : ∀ [Ordered r] (c W η : Time), Clean r → (honest r).Nonempty → ∀ v t, ∀ b ∈ (run r c W η).has v t, ∀ h T, ∀ u ∈ honest r, (u, h, T) ∈ (record r).leaving b →
-      ∃ t' < t, ∃ w, (quick r).locked (level r c W η) (run r c W η) w t' T ∨ T ≤ (knows r w t').root)
+    (signed : ∀ [Ordered r] (c W η : Time), Faithful r → (honest r).Nonempty → ∀ v t, ∀ b ∈ (run r c W η).has v t, ∀ h T, ∀ u ∈ honest r, (u, h, T) ∈ (record r).leaving b →
+      ∃ t' < t, ∃ w, (quick r).signs (level r c W η) (run r c W η) w t' T ∨ T ≤ (knows r w t').root)
     (timed : ∀ [Ordered r] (c W η : Time), Clean r → (honest r).Nonempty →
-      Optimistic.Timed (level r c W η) (quick r) (run r c W η) (record r) justified (knows r) (honest r)) :
+      Optimistic.Timed (committee r c W η) (level r c W η) (quick r) (run r c W η) (record r) justified (knows r) (honest r)) :
     EngineRuns r := by
   intro c W η hc hW hη hn
-  have := ordered hc
+  have hc' := hc.toFaithful
+  have := ordered hc'
   have ho := honest_nonempty hn
-  refine ⟨this, ⟨?_, quick_rule hc ho hW hη (must c W η hc), timed c W η hc ho, quick_fits hc ho⟩, ⟨member_up c W η hc, fun s v hv => ?_, payloads_genuine c W η hc hW⟩,
-    fun s => (committee_card hc.exec c W η s).symm⟩
+  refine ⟨this, ⟨?_, quick_rule hc' ho hW hη (must c W η hc'), timed c W η hc ho, quick_fits hc' ho⟩, ⟨member_up c W η hc', fun s v hv => ?_, payloads_genuine c W η hc' hW⟩,
+    fun s => (committee_card hc'.exec c W η s).symm⟩
   · exact
       { ranks := fun a b h => Slots.Name.ext h
-        chain := follows hc ho hW hη (voter c W η hc) (proposer c W η hc)
-        placed := placed c W η hc ho
-        keeps := fun s d' h5 v hu d hd => (seen_keeps c W η hc.exec (h5.trans (by omega)) hu hd).2
+        chain := follows hc' ho hW hη (voter c W η hc') (proposer c W η hc')
+        placed := placed c W η hc' ho
+        keeps := fun s d' h5 v hu d hd => (seen_keeps c W η hc'.exec (h5.trans (by omega)) hu hd).2
         finality := finality_rules hc
-        tied := tied_of c W η hc ho (signed c W η hc ho)
+        tied := tied_of c W η hc ho (signed c W η hc' ho)
         enough := hn }
-  · exact member_reports c W η hc ho hv _ (member c W η hc v s hv)
+  · exact member_reports c W η hc' ho hv _ (member c W η hc' v s hv)
 
 end Consensus.Layers.Slots.EpbsRun
 end

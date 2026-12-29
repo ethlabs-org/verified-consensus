@@ -56,12 +56,12 @@ structure Runs (k c : Nat) (committee : Nat → Set V) (slot rank : B → Nat)
     (K : V → Nat → Known (Place onPayload)) (honest : Set V) (q : Quick V (Place onPayload)) :
     Prop where
   chain : let G := protocol slot rank k c committee (fun v t => (K v t).limits f) r P q
-    RunsOf G (q.locked G r) slot rank r P f justified K honest
+    RunsOf G (q.signs G r) slot rank r P f justified K honest
   quick : let size := fun (_ : Nat) (A : Set V) => A.ncard
     q.Rule (Today.locks size committee k c) (fun v t => (K v t).limits f) (fresh k c) size
       committee (votes slot rank (fun v t => (K v t).limits f) r P) r
-  timed : Optimistic.Timed (protocol slot rank k c committee (fun v t => (K v t).limits f) r P q) q
-    r f justified K honest
+  timed : Optimistic.Timed committee
+    (protocol slot rank k c committee (fun v t => (K v t).limits f) r P q) q r f justified K honest
   /-- A vote that a node has when it confirms early fits its slot, as in `Placed.fits`. That rule
   does not cover these votes, since the node may fall asleep and lose them. -/
   fits : ∀ v s, ∀ w ∈ q.all v s, ∀ x X, (x, X) ∈ w.votes.all →

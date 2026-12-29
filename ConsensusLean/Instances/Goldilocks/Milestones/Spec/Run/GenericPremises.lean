@@ -83,12 +83,6 @@ covers only acceptances at `τ ≥ g` (pre-`g` acceptance catch-up is `Catch(κ)
 def GSTRun (H : Set (Fin P.n)) (ΔF g : Time) : Prop :=
   tr.SyncOn H ΔF (fun _ => True) (fun τ => g ≤ τ) (fun τ => max τ g)
 
-/-- **`Sleepy`**: `Sync[0, ∞)` and `f < h_t` at every `t ∈ {t_s, t_s + Δ, t_s + 2Δ}`. -/
-def SleepyRun (H : Set (Fin P.n)) (ΔF : Time) : Prop :=
-  tr.SyncOn H ΔF (fun τ => 0 ≤ τ) (fun τ => 0 ≤ τ) id ∧
-    ∀ s : Nat, tr.FaultBound H (P.slotTime s) ∧ tr.FaultBound H (P.slotTime s + P.Δ) ∧
-      tr.FaultBound H (P.slotTime s + 2 * P.Δ)
-
 /-- **`Healthy(g)`**: `GST(g)`, every honest validator awake on `[max(g, 0), ∞)`, and
 `f ≤ ⌊(n − 1)/3⌋`. With `awake_in_horizon`, a `Healthy` run is infinite (intended). -/
 def HealthyRun (H : Set (Fin P.n)) (ΔF g : Time) : Prop :=

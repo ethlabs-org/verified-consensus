@@ -62,7 +62,7 @@ theorem asked_ticked (hv : (epbsSystem ep V).Valid r) {v : V} {i T : Nat} (h : (
   exact ticked hv hi hclk (h4.trans_lt h5) (ha _ (Int.le_sub_one_of_lt h5) (Int.sub_le_self _ (by decide))) ((time_mono hT).trans h2)
 
 /-- **Who is asked has the locks of the level** at this moment. -/
-theorem asked_locks (hc : Clean r) (c W η : Time) {v : V} {i : Nat} (h : (display r).reads v i) :
+theorem asked_locks (hc : Faithful r) (c W η : Time) {v : V} {i : Nat} (h : (display r).reads v i) :
     (∃ n, Stocked Slots.Name.root (cutAt r v i).blocks (cutAt r v i).root (cutAt r v i).ac.locks n (step r i / 4) (stockAt r c W η v i)) ∧ Chained (stockAt r c W η v i) ∧ (step r i / 4 = 0 → stockAt r c W η v i = ⟨∅, ∅, ∅⟩) := by
   classical
   have hv := hc.exec
@@ -118,7 +118,7 @@ private theorem views_proposer {sp : Goldilocks.AC.ACParams} (A : State sp.n) (�
   simp only [h, Nat.succ_ne_zero, dite_false, dite_true, ite_true, Nat.add_sub_cancel]
 
 /-- **The head of a node that is asked** is one that the level lets it compute. -/
-theorem asked_head (hc : Clean r) (c W η : Time) {v : V} {i : Nat} (h : (display r).reads v i) : ∃ tie, TodayEpbsQuick.HeadFrom slot Slots.Name.root tie ((cutAt r v i).known.limits (record r))
+theorem asked_head (hc : Faithful r) (c W η : Time) {v : V} {i : Nat} (h : (display r).reads v i) : ∃ tie, TodayEpbsQuick.HeadFrom slot Slots.Name.root tie ((cutAt r v i).known.limits (record r))
     ((moments r).live (quick r) (heardRun r c W η) (lockRule r c W η) (limits r) (TodayEpbsQuick.fresh ep.k ep.c) (TodayEpbsQuick.votes slot Slots.Name.root (limits r) (heardRun r c W η) (mail r)) v i)
       (step r i / 4) ((moments r).view v i) (headThen r v i) := by
   have hv := hc.exec

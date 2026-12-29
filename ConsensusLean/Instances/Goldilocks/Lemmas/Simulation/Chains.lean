@@ -160,53 +160,6 @@ theorem chainTo_prefix_of_anc {st' : Store sp.toParams (Payload sp.n)}
   rw [chainTo_agree hr hr' hU hs hs' hB hm]
   exact chainTo_prefix hr' ha
 
-/-- A sufficiently fueled parent walk preserves increasing positions. -/
-theorem chainTo_append_pos (hr : st.Reachable acp₀) {B : Blk sp} (hB : B ∈ st.tree)
-    {fuel : Nat} (hf : B.slot < fuel) (tail : Blocks.Chain Info)
-    (hp : Blocks.Chain.PosFrom B.slot tail) :
-    Blocks.Chain.PosIncreasing (chainTo st.blocks fuel B ++ tail) := by
-  induction fuel generalizing B tail with
-  | zero => omega
-  | succ fuel ih =>
-    by_cases hg : B.root = sp.genesisRoot
-    · have hgen := (Store.accepted_tree _ _ _ _ hr).2.2.1
-      have he := (Store.accepted_tree _ _ _ _ hr).2.1.1 hB hgen hg
-      have hslot : B.slot = 0 := congrArg Block.slot he
-      simpa [chainTo_zero_eq, chainTo_succ_eq, hg, Blocks.Chain.PosIncreasing, hslot] using hp
-    · obtain ⟨P, hP, hlt, hpr, hpar⟩ := tree_parent hr hB hg
-      have hp' : Blocks.Chain.PosFrom P.slot (headerOf sp B :: tail) := ⟨hlt, hp⟩
-      simpa only [chainTo_succ_eq, ite_eq_right hg, hpar, List.append_assoc, List.singleton_append]
-        using ih hP (by omega) (headerOf sp B :: tail) hp'
-
-/-- A sufficiently fueled parent walk links to genesis and preserves increasing positions
-(`chainTo_append_pos`). The hash/encoding identity is isolated in `hhash`, so root tagging can
-change independently. -/
-theorem chainTo_append_valid (hr : st.Reachable acp₀) (hash : Blocks.Header Info → Nat)
-    (hhash : ∀ X ∈ st.tree, X.root ≠ sp.genesisRoot →
-      parentRef sp.genesisRoot (some X.root) = .digest (hash (headerOf sp X)))
-    {B : Blk sp} (hB : B ∈ st.tree) {fuel : Nat} (hf : B.slot < fuel)
-    (tail : Blocks.Chain Info)
-    (hl : Blocks.Chain.LinkedFrom hash (parentRef sp.genesisRoot (some B.root)) tail)
-    (hp : Blocks.Chain.PosFrom B.slot tail) :
-    Blocks.Chain.Linked hash (chainTo st.blocks fuel B ++ tail) ∧
-      Blocks.Chain.PosIncreasing (chainTo st.blocks fuel B ++ tail) := by
-  refine ⟨?_, chainTo_append_pos hr hB hf tail hp⟩
-  clear hp
-  induction fuel generalizing B tail with
-  | zero => omega
-  | succ fuel ih =>
-    by_cases hg : B.root = sp.genesisRoot
-    · simpa [chainTo_zero_eq, chainTo_succ_eq, hg, parentRef_eq, Blocks.Chain.Linked] using hl
-    · obtain ⟨P, hP, hlt, hpr, hpar⟩ := tree_parent hr hB hg
-      have hl' : Blocks.Chain.LinkedFrom hash (parentRef sp.genesisRoot (some P.root))
-          (headerOf sp B :: tail) := by
-        refine ⟨?_, ?_⟩
-        · change parentRef sp.genesisRoot B.parent = _
-          rw [hpr]
-        · rwa [hhash B hB hg] at hl
-      simpa only [chainTo_succ_eq, ite_eq_right hg, hpar, List.append_assoc, List.singleton_append]
-        using ih hP (by omega) (headerOf sp B :: tail) hl'
-
 /-- The blocks from genesis (excluded) to `B`, oldest first, in a bounded parent walk. -/
 noncomputable def _root_.Consensus.Goldilocks.NodeAsChainShape.blocksTo {P : Params} {Pay : Type}
     (blocks : Nat → Option (NodeBlock P Pay)) : Nat → NodeBlock P Pay → List (NodeBlock P Pay)

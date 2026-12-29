@@ -50,7 +50,7 @@ theorem weightOne : WeightOne := by
       refine ⟨a1, by rwa [hp], by rwa [he], by rwa [hp, he], fun T _ => ⟨_, rfl, ?_⟩⟩
       rwa [weight_one, weight_one, Set.ncard_univ]
   have hf : ∀ (committee : Nat → Set V) (r : Run V B), FewOthers (fun _ => one) committee r ↔ Today.FewOthers committee r := by
-    intro committee r; unfold FewOthers Today.FewOthers; simp only [one, weight_one]
+    exact fun committee r => iff_of_eq (congrArg (fun z => Chain.FewOthers z committee r.others) hs)
   have ho : ∀ f : Record V B, 3 * {v | f.Offends v}.ncard < Nat.card V → Overlap f sets ∧ FewOffend f sets := by
     intro f h
     refine ⟨fixedOverlap V B f one, ?_⟩

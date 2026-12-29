@@ -182,7 +182,7 @@ section Clauses
 variable [Ordered S rho hn] {c W η : Time} {v : V} {T k s : Nat}
 
 /-- At a call, both nodes see the same blocks, if they know the same. -/
-theorem sees_at (hc : Clean S rho on) {y : Fin (Fintype.card V)}
+theorem sees_at (hc : Faithful S rho on) {y : Fin (Fintype.card V)}
     (hk : (simTraceAt S rho hn).IsCall y k) {K : Framed.Known (Name S rho hn)}
     (h : SameKnown ((simTraceAt S rho hn).state y k) K) :
     Sees S rho hn ((simTraceAt S rho hn).state y k).fg.toFrame K := by
@@ -193,9 +193,59 @@ theorem sees_at (hc : Clean S rho on) {y : Fin (Fintype.card V)}
 
 /-! ## Votes for finality -/
 
+/-- **The block for which a node signs** lies below one of its locks, or it is its root. -/
+theorem source_held (hc : Faithful S rho on) {j i : Nat}
+    {ℓ : ACLabel (goldilocksNode (params (E := E) S hn))}
+    (hℓ : (simTraceAt S rho hn).CallAt (rho.ownKey v) j (.ac ℓ))
+    (hj : (simTraceAt S rho hn).time j = time E T)
+    (hK : SameKnown ((simTraceAt S rho hn).state (rho.ownKey v) j)
+      ((run S rho hn c W η on).within v T i).known)
+    (hL : SameLocks c W η ((simTraceAt S rho hn).state (rho.ownKey v) j) (T + 1)
+      ((run S rho hn c W η on).within v T i)) {C : _}
+    (hsrc : ((goldilocksNode (params (E := E) S hn)).toFG
+      ((simTraceAt S rho hn).state (rho.ownKey v) j).ac ℓ.frame
+        ((simTraceAt S rho hn).time j)).2 = some C) :
+    let m := (run S rho hn c W η on).within v T i
+    (∃ L ∈ (protocol S rho hn c W η on).keeper.holds m.locks (T / 4), ⟨C.root⟩ ≤ L.block) ∨
+      ⟨C.root⟩ = m.known.root := by
+  have h0 := simTraceAt_time_nonneg S rho hn hc.valid j
+  have hs := sees_at hc ⟨_, hℓ⟩ hK
+  rw [(ac_cut hc hℓ).1] at hsrc
+  have hslot : (params (E := E) S hn).slot ((simTraceAt S rho hn).time j) = T / 4 := by
+    have hw : Within E (T + 1) ((simTraceAt S rho hn).time j) :=
+      ⟨(time_step T).le.trans hj.ge, hj.trans_lt (time_lt_succ T)⟩
+    exact hw.slot (S := S) (hn := hn) h0
+  obtain ⟨hCv, hsrc⟩ := toFG_source_below_lock_or_finalized hs.ok hsrc
+  have hCt := hCv.1
+  have hKC := ((hs.chains ⟨C.root⟩).2 ⟨C, hCt, rfl⟩).2
+  -- a lock above the block, or the root
+  rcases hsrc with ⟨X, ⟨hX, _, ⟨l, hl, B, hB, eB, he, rfl⟩, e⟩, hCX⟩ | ⟨-, D, -, hC⟩
+  swap
+  · right
+    rw [hs.root]
+    exact le_antisymm ((hs.le C hCt _ hs.ok.rooted.1).2 hC.2.1) (hs.root ▸ hKC)
+  have hXB : ((simTraceAt S rho hn).state (rho.ownKey v) j).fg.toFrame.Anc X B := by
+    have h1 := AC.anc_viableAncestor ((simTraceAt S rho hn).state (rho.ownKey v) j).fg.toFrame B
+    rwa [hs.ok.coherent.1 (AC.mem_of_anc h1 hB) hX e] at h1
+  have hCB : (⟨C.root⟩ : Name S rho hn) ≤ ⟨B.root⟩ :=
+    (hs.le C hCt B hB).2 (hCX.trans hXB)
+  have hx : (T + 1 - 1) / 4 ≤ l.expiry := hslot ▸ he
+  have hroot := hKC.trans hCB
+  obtain ⟨b, i, f, x⟩ := l
+  obtain rfl : B.root = b := eB
+  cases f with
+  | true =>
+    exact .inl ⟨⟨"fast", ⟨B.root⟩, x⟩, ⟨i, (hL.fast i ⟨"fast", ⟨B.root⟩, x⟩ hroot hx rfl).2 hl,
+      hx⟩, hCB⟩
+  | false =>
+    by_cases hbot : (⟨B.root⟩ : Name S rho hn) = ⊥
+    · exact .inr (le_antisymm (hCB.trans (hbot ▸ bot_le)) hKC)
+    obtain ⟨L, hL', -, rfl, hBL⟩ := (hL.slow i x _ hbot hroot hx).2 ⟨_, le_rfl, hl⟩
+    exact .inl ⟨L, ⟨i, hL', hx⟩, hCB.trans hBL⟩
+
 /-- **What a node signs** is allowed: a block below one of its locks, or its root, gives the height
 and the block with which the chain entered it. -/
-private theorem signed (hc : Clean S rho on)
+theorem signed (hc : Faithful S rho on)
     {p : Nat × Name S rho hn} (hp : p ∈ signs S rho hn v T) :
     (run S rho hn c W η on).up v T ∧
       ∃ i, (run S rho hn c W η on).OwnFirst v T i ∧
@@ -215,13 +265,10 @@ private theorem signed (hc : Clean S rho on)
   have hyj := simTraceAt_call_honest S rho hn hc.valid hℓ
   have hs := sees_at hc ⟨_, hℓ⟩ hK
   have hre := reachable hc h0 hle hyj
+  have hsrc₀ := hsrc
   rw [(ac_cut hc hℓ).1] at hsrc
   rw [hfg] at hatt
-  have hslot : (params (E := E) S hn).slot ((simTraceAt S rho hn).time j) = T / 4 := by
-    have hw : Within E (T + 1) ((simTraceAt S rho hn).time j) :=
-      ⟨(time_step T).le.trans (htj.trans ht).ge, (htj.trans ht).trans_lt (time_lt_succ T)⟩
-    exact hw.slot (S := S) (hn := hn) h0
-  obtain ⟨hCv, hsrc⟩ := toFG_source_below_lock_or_finalized hs.ok hsrc
+  obtain ⟨hCv, -⟩ := toFG_source_below_lock_or_finalized hs.ok hsrc
   have hCt := hCv.1
   obtain ⟨E₀, hE, hEr, hEC, hTh, -, hEh, hCh⟩ :=
     Consensus.ProtocolBlocks.entry_of_createAtt hre hCt.1 hatt
@@ -229,32 +276,8 @@ private theorem signed (hc : Clean S rho on)
       (text S rho hn).record.height ⟨A.root⟩ =
         (((simTraceAt S rho hn).state (rho.ownKey v) j).fg.σ A.root).h :=
     fun hA => congrArg FG.ChainState.h (chain_eq hc h0 hle hyj hA)
-  have hKC := ((hs.chains ⟨C.root⟩).2 ⟨C, hCt, rfl⟩).2
   refine ⟨⟨C.root⟩, ?_, (hch hCt.1).trans hCh, ⟨?_, ?_⟩, ?_⟩
-  · -- a lock above the block, or the root
-    rcases hsrc with ⟨X, ⟨hX, _, ⟨l, hl, B, hB, eB, he, rfl⟩, e⟩, hCX⟩ | ⟨-, D, -, hC⟩
-    swap
-    · right
-      rw [hs.root]
-      exact le_antisymm ((hs.le C hCt _ hs.ok.rooted.1).2 hC.2.1) (hs.root ▸ hKC)
-    have hXB : ((simTraceAt S rho hn).state (rho.ownKey v) j).fg.toFrame.Anc X B := by
-      have h1 := AC.anc_viableAncestor ((simTraceAt S rho hn).state (rho.ownKey v) j).fg.toFrame B
-      rwa [hs.ok.coherent.1 (AC.mem_of_anc h1 hB) hX e] at h1
-    have hCB : (⟨C.root⟩ : Name S rho hn) ≤ ⟨B.root⟩ :=
-      (hs.le C hCt B hB).2 (hCX.trans hXB)
-    have hx : (T + 1 - 1) / 4 ≤ l.expiry := hslot ▸ he
-    have hroot := hKC.trans hCB
-    obtain ⟨b, i, f, x⟩ := l
-    obtain rfl : B.root = b := eB
-    cases f with
-    | true =>
-      exact .inl ⟨⟨"fast", ⟨B.root⟩, x⟩, ⟨i, (hL.fast i ⟨"fast", ⟨B.root⟩, x⟩ hroot hx rfl).2 hl,
-        hx⟩, hCB⟩
-    | false =>
-      by_cases hbot : (⟨B.root⟩ : Name S rho hn) = ⊥
-      · exact .inr (le_antisymm (hCB.trans (hbot ▸ bot_le)) hKC)
-      obtain ⟨L, hL', -, rfl, hBL⟩ := (hL.slow i x _ hbot hroot hx).2 ⟨_, le_rfl, hl⟩
-      exact .inl ⟨L, ⟨i, hL', hx⟩, hCB.trans hBL⟩
+  · exact source_held hc hℓ (htj.trans ht) hK hL hsrc₀
   · rw [← hEr]
     exact (below_iff hc h0 hle hyj hCt.1).2 ⟨E₀, hE, rfl, hEC⟩
   · rw [← hEr]
@@ -275,7 +298,7 @@ section Locks
 variable [Ordered S rho hn] {c W η : Time} {v : V} {k s : Nat}
 
 /-- What is known of today's locks before a call up to one delay into slot `s + 1`. -/
-private theorem locks_in (hc : Clean S rho on)
+private theorem locks_in (hc : Faithful S rho on)
     (hk : (simTraceAt S rho hn).time k ≤ time E (4 * s + 5)) :
     LocksIn rho on s ((simTraceAt S rho hn).state (rho.ownKey v) k).ac :=
   (kept hc (rho.ownKey v) k).locks s fun _ hi _ _ _ =>
@@ -292,7 +315,7 @@ variable [Ordered S rho hn] {c W η : Time} {v : V} {k s : Nat}
 
 omit [Ordered S rho hn] in
 /-- A voter cast its vote. -/
-theorem cast_of_voter (hc : Clean S rho on) (hW : 0 ≤ W) {x : V}
+theorem cast_of_voter (hc : Faithful S rho on) (hW : 0 ≤ W) {x : V}
     (hx : x ∈ (today S rho c W η).voters s) : ∃ k ℓ e,
       (simTraceAt S rho hn).CallAt (rho.ownKey x) k (.ac ℓ) ∧ e ∈ ℓ.emits ∧
         e.msg = ⟨rho.ownKey x, s, Today.vote S rho s x⟩ := by
@@ -327,7 +350,7 @@ theorem cast_of_voter (hc : Clean S rho on) (hW : 0 ≤ W) {x : V}
 
 omit [Ordered S rho hn] in
 /-- What a node votes for, and that it got the blocks no earlier than their parents. -/
-private theorem cast_walk (hc : Clean S rho on)
+private theorem cast_walk (hc : Faithful S rho on)
     {ℓ : ACLabel (goldilocksNode (params (E := E) S hn))}
     (hℓ : (simTraceAt S rho hn).CallAt (rho.ownKey v) k (.ac ℓ)) {e : _} (he : e ∈ ℓ.emits) :
     e.msg.head = (getHead (params (E := E) S hn) e.readPoint ℓ.frame
@@ -351,7 +374,7 @@ private theorem cast_walk (hc : Clean S rho on)
   exact h1
 
 /-- **Votes**: a voter was up, and it may vote as it does. -/
-private theorem votes (hc : Clean S rho on) (hW : 0 ≤ W)
+private theorem votes (hc : Faithful S rho on) (hW : 0 ≤ W)
     (hv : v ∈ (run S rho hn c W η on).voters (s + 1)) :
     v ∈ (run S rho hn c W η on).paper.up s 5 ∧
       ((run S rho hn c W η on).voting v s).MayVote v s
@@ -420,7 +443,7 @@ private theorem votes (hc : Clean S rho on) (hW : 0 ≤ W)
 include hn in
 omit [Ordered S rho hn] in
 /-- **In slot 0 all vote for genesis**: a node has no other block then. -/
-private theorem votes_start (hc : Clean S rho on) (hW : 0 ≤ W)
+private theorem votes_start (hc : Faithful S rho on) (hW : 0 ≤ W)
     (hv : v ∈ (today S rho c W η).voters 0) : Today.vote S rho 0 v = S.genesisRoot := by
   obtain ⟨k, ℓ, e, hℓ, he, hem⟩ := cast_of_voter (hn := hn) hc hW hv
   have hrun := simTraceAt_goldilocksRun S rho hn ⟨hc.valid, hc.signed⟩
@@ -445,7 +468,7 @@ private theorem votes_start (hc : Clean S rho on) (hW : 0 ≤ W)
 
 omit [Ordered S rho hn] in
 /-- **A leader took the block that it proposed**, as its own, when the slot began. -/
-private theorem own_of_proposed (hc : Clean S rho on) {p : V} {m : Today.Message S E} {b : Nat}
+private theorem own_of_proposed (hc : Faithful S rho on) {p : V} {m : Today.Message S E} {b : Nat}
     (hp : (p, m) ∈ (today S rho c W η).proposed (s + 1)) (hb : (today S rho c W η).brings m b) :
     ∃ k B, B.root = b ∧ B.slot = s + 1 ∧ (simTraceAt S rho hn).AcceptAt (rho.ownKey p) k B ∧
       (simTraceAt S rho hn).pos k ≠ 0 ∧ (simTraceAt S rho hn).time k = time E (4 * s + 4) := by
@@ -498,8 +521,84 @@ private theorem own_of_proposed (hc : Clean S rho on) {p : V} {m : Today.Message
   exact ⟨j, B, rfl, hBs, ha, hpos', le_antisymm
     (ht ▸ simTraceAt_time_mono S rho hn hc.valid hj) h1⟩
 
+/-- **What a leader proposes is a block** that it takes at the start of the slot. -/
+theorem own_block (hc : Faithful S rho on) (hf : (run S rho hn c W η on).Follows) {s : Nat} {p : V}
+    {Q : Chain.Proposal V (Name S rho hn)} (hQ : (p, Q) ∈ (run S rho hn c W η on).leaders (s + 1)) :
+    ∃ B k, B ∈ held S rho hn ∧ Q = proposal S rho hn ⟨B.root⟩ ∧ Q.block = ⟨B.root⟩ ∧
+      B.slot = s + 1 ∧ (simTraceAt S rho hn).AcceptAt (rho.ownKey p) k B ∧
+        (simTraceAt S rho hn).pos k ≠ 0 ∧ (simTraceAt S rho hn).time k = time E (4 * s + 4) := by
+  have hv : rho.ExecutionValid := ⟨hc.valid, hc.signed⟩
+  obtain ⟨-, ⟨-, hs, -⟩, hown⟩ := hf.proposes s p Q hQ
+  obtain ⟨m, b, -, -, rfl⟩ := hQ
+  change own S rho hn p (4 * s + 4) = _ at hown
+  unfold own at hown
+  dsimp only at hown
+  split_ifs at hown with hex
+  obtain ⟨k, h1, h2, h3⟩ := hex.choose_spec
+  generalize hex.choose = B at *
+  have hb := (Option.some.inj hown).symm
+  obtain rfl : b = B.root := by
+    have : (proposal S rho hn ⟨b⟩).block = ⟨b⟩ := by
+      unfold proposal
+      split_ifs <;> rfl
+    exact congrArg Name.root (this.symm.trans hb)
+  have hBh : B ∈ held S rho hn := by
+    have hh := (call_up S rho hn hv ⟨_, h1⟩).1
+    unfold held
+    rw [← blocks_eq S rho hn hv]
+    exact ⟨p, _, simTraceAt_time_nonneg S rho hn hc.valid k, hh,
+      (accepted_tree S rho hn hv hh h1 le_rfl).2⟩
+  refine ⟨B, k, hBh, rfl, hb, ?_, h1, h2, h3⟩
+  rw [hb] at hs
+  exact (proposal_eq hc hBh).1.symm.trans hs
+
+omit [Ordered S rho hn] in
+/-- **How a leader makes its block**: it computes a proposal in the cut after its tick, and takes
+the block of it in the next one. -/
+theorem own_built (hc : Faithful S rho on) {p : V} {B : Blk (params (E := E) S hn)} {k : Nat}
+    (hB : (simTraceAt S rho hn).AcceptAt (rho.ownKey p) k B)
+    (hpos : (simTraceAt S rho hn).pos k ≠ 0)
+    (ht : (simTraceAt S rho hn).time k = time E (4 * s + 4)) : ∃ j ℓp d pay x, k = j + 2 ∧
+      (simTraceAt S rho hn).time (j + 1) = time E (4 * s + 4) ∧
+      (simTraceAt S rho hn).CallAt (rho.ownKey p) (j + 1) (.ac ℓp) ∧ ℓp.call = .proposal ∧
+      (acProposal (params (E := E) S hn) ((simTraceAt S rho hn).state (rho.ownKey p) (j + 1)).ac
+        ((simTraceAt S rho hn).state (rho.ownKey p) (j + 1)).fg.toFrame (time E (4 * s + 4))).2 =
+          some (d, pay) ∧
+      B = Goldilocks.Node.mkBlock (digestOf S rho) (rho.ownKey p)
+        ((simTraceAt S rho hn).state (rho.ownKey p) j).fg (time E (4 * s + 4)) x d.head pay ∧
+      ((simTraceAt S rho hn).state (rho.ownKey p) (j + 2)).fg =
+        ((simTraceAt S rho hn).state (rho.ownKey p) j).fg := by
+  -- the cuts of the proposal
+  have hrun := ((simTraceAt_goldilocksRun S rho hn ⟨hc.valid, hc.signed⟩).upTo
+    (simTraceAt_time_nonneg S rho hn hc.valid k)).toLocalRun
+  have hy := simTraceAt_call_honest S rho hn hc.valid hB
+  obtain ⟨j, ℓt, ℓp, rfl, he, hℓt, htt, -, hℓp, hpp, -⟩ := own_cuts hc hB hpos
+  have ht1 : (simTraceAt S rho hn).time (j + 1) = time E (4 * s + 4) :=
+    le_antisymm (ht ▸ simTraceAt_time_mono S rho hn hc.valid (by omega))
+      (ht ▸ he ▸ simTraceAt_time_mono S rho hn hc.valid (by omega))
+  rcases Compose.blockCall_cases hrun hy ((Trace.upTo_callAt _).2 ⟨le_rfl, hB⟩) with
+    hg | ⟨j', x, f, e, hg, -, d, pay, hd, hmk, -, -, -, hfg⟩
+  · exact absurd (hg.2.1 0 (List.length_pos_of_ne_nil hg.1)).2.2.2.1 hpos
+  obtain rfl : j = j' := by omega
+  have hst : ((simTraceAt S rho hn).upTo ((simTraceAt S rho hn).time (j + 2))).state
+      (rho.ownKey p) j = (simTraceAt S rho hn).state (rho.ownKey p) j :=
+    Trace.upTo_state _ _ fun i hi => simTraceAt_time_mono S rho hn hc.valid (by omega)
+  rw [hst, show ((simTraceAt S rho hn).upTo ((simTraceAt S rho hn).time (j + 2))).time =
+    (simTraceAt S rho hn).time from rfl, ht] at hd hmk
+  obtain ⟨hf, h2, h3⟩ := ac_cut hc hℓt
+  rw [hf, htt, he, ht] at h2
+  have hA : (Goldilocks.Node.tickStep (runProposer S rho hn) (digestOf S rho) (rho.ownKey p)
+      ((simTraceAt S rho hn).state (rho.ownKey p) j) (time E (4 * s + 4)) x .acTick).1.ac =
+        ((simTraceAt S rho hn).state (rho.ownKey p) (j + 1)).ac := congrArg Prod.fst h2
+  refine ⟨j, ℓp, d, pay, x, rfl, ht1, hℓp, hpp, ?_, hmk, ?_⟩
+  swap
+  · rwa [hst, Trace.upTo_state _ _ fun i hi =>
+      simTraceAt_time_mono S rho hn hc.valid (Nat.le_of_lt hi)] at hfg
+  rw [← hA, h3]
+  exact hd
+
 /-- **Proposals**: a leader was up, and its block is one that it may propose. -/
-private theorem proposes (hc : Clean S rho on) {p : V} {Q : Proposal V (Name S rho hn)}
+private theorem proposes (hc : Faithful S rho on) {p : V} {Q : Proposal V (Name S rho hn)}
     (hp : (p, Q) ∈ (run S rho hn c W η on).leaders (s + 1)) : p ∈ (run S rho hn c W η on).upTo s 4 ∧
       ((run S rho hn c W η on).state p (4 * s + 4)).MayPropose s Q ∧
         (run S rho hn c W η on).own p (4 * s + 4) = some Q.block := by
@@ -517,36 +616,7 @@ private theorem proposes (hc : Clean S rho on) {p : V} {Q : Proposal V (Name S r
   obtain ⟨q1, q2, q3⟩ := proposal_eq hc hheld
   have hQ : Q = proposal S rho hn ⟨B.root⟩ := hQ
   have hQb : Q.block = ⟨B.root⟩ := by rw [hQ, q2]
-  -- the cuts of the proposal
-  have hrun := ((simTraceAt_goldilocksRun S rho hn ⟨hc.valid, hc.signed⟩).upTo
-    (simTraceAt_time_nonneg S rho hn hc.valid k)).toLocalRun
-  obtain ⟨j, ℓt, ℓp, rfl, he, hℓt, htt, -, hℓp, hpp, -⟩ := own_cuts hc hB hpos
-  have ht1 : (simTraceAt S rho hn).time (j + 1) = time E (4 * s + 4) :=
-    le_antisymm (ht ▸ simTraceAt_time_mono S rho hn hc.valid (by omega))
-      (ht ▸ he ▸ simTraceAt_time_mono S rho hn hc.valid (by omega))
-  obtain ⟨d, pay, x, hd, hmk⟩ : ∃ d pay x, (acProposal (params (E := E) S hn)
-      ((simTraceAt S rho hn).state (rho.ownKey p) (j + 1)).ac
-        ((simTraceAt S rho hn).state (rho.ownKey p) (j + 1)).fg.toFrame (time E (4 * s + 4))).2 =
-          some (d, pay) ∧ B = Goldilocks.Node.mkBlock (digestOf S rho) (rho.ownKey p)
-            ((simTraceAt S rho hn).state (rho.ownKey p) j).fg (time E (4 * s + 4)) x d.head
-              pay := by
-    rcases Compose.blockCall_cases hrun hy ((Trace.upTo_callAt _).2 ⟨le_rfl, hB⟩) with
-      hg | ⟨j', x, f, e, hg, -, d, pay, hd, hmk, -⟩
-    · exact absurd (hg.2.1 0 (List.length_pos_of_ne_nil hg.1)).2.2.2.1 hpos
-    obtain rfl : j = j' := by omega
-    have hst : ((simTraceAt S rho hn).upTo ((simTraceAt S rho hn).time (j + 2))).state
-        (rho.ownKey p) j = (simTraceAt S rho hn).state (rho.ownKey p) j :=
-      Trace.upTo_state _ _ fun i hi => simTraceAt_time_mono S rho hn hc.valid (by omega)
-    rw [hst, show ((simTraceAt S rho hn).upTo ((simTraceAt S rho hn).time (j + 2))).time =
-      (simTraceAt S rho hn).time from rfl, ht] at hd hmk
-    obtain ⟨hf, h2, h3⟩ := ac_cut hc hℓt
-    rw [hf, htt, he, ht] at h2
-    have hA : (Goldilocks.Node.tickStep (runProposer S rho hn) (digestOf S rho) (rho.ownKey p)
-        ((simTraceAt S rho hn).state (rho.ownKey p) j) (time E (4 * s + 4)) x .acTick).1.ac =
-          ((simTraceAt S rho hn).state (rho.ownKey p) (j + 1)).ac := congrArg Prod.fst h2
-    refine ⟨d, pay, x, ?_, hmk⟩
-    rw [← hA, h3]
-    exact hd
+  obtain ⟨j, ℓp, d, pay, x, rfl, ht1, hℓp, hpp, hd, hmk, -⟩ := own_built hc hB hpos ht
   have hslot : (params (E := E) S hn).slot (time E (4 * s + 4)) = s + 1 := by
     rw [slot_time S hn]
     omega
@@ -647,7 +717,7 @@ private theorem proposes (hc : Clean S rho on) {p : V} {Q : Proposal V (Name S r
   refine ⟨up_back (d := 4) (fun t h => ((messages S rho hn).sleeps c W η hc p t h).2) hup hsince,
     ⟨by rw [hQb]; exact hQ, by rw [hQb]; exact q1.trans hBs, ?_, hvotes, ?_⟩,
       (own_eq hc hB hpos ht).trans (by rw [hQb])⟩
-  · obtain ⟨_, hval⟩ := blocksValid hc
+  · have hval := textValid (hn := hn) hc
     rw [hQb, hQ]
     refine (hval.proposes _ fun h => ?_).2
     have h1 := hval.genesis.2
@@ -662,22 +732,25 @@ end Votes
 
 /-! ## The run -/
 
-/-- **A run of today's engine is a run of nodes**, in every run that follows the rules, without a
-forged signature and without two observed headers of one digest. -/
-theorem engineRuns : EngineRuns S rho hn on := by
-  intro c W η hc hW hη
-  obtain ⟨ho, hv⟩ := blocksValid hc
+/-- **A run of today's engine follows the rules of nodes**, whatever its quorum rule, if no
+signature is forged and no two observed headers have one digest. -/
+theorem engineFollows [Ordered S rho hn] (hc : Faithful S rho on) {c W η : Time}
+    (hW : 4 * E.ΔAC ≤ W) (hη : η ≤ 0 ∨ 2 * E.ΔAC ≤ η) : (run S rho hn c W η on).Follows :=
   have hM := messages S rho hn (on := on)
   have hW' : 0 ≤ W := by linarith [E.ΔAC_pos]
-  refine ⟨ho, hv, ?_, committee_size c W η hc⟩
-  exact
-    { start := fun v h => Name.ext (votes_start (hn := hn) hc hW' h)
-      votes := fun s v h => votes hc hW' h
-      proposes := fun s p Q h => proposes hc h
-      signed := fun u _ t p h => signed hc h
-      sleeps := hM.sleeps c W η hc
-      genuine := fun v t s x X _ => hM.genuine c W η hc hW hη v t s x X
-      unforged := hM.unforged c W η hc }
+  { start := fun v h => Name.ext (votes_start (hn := hn) hc hW' h)
+    votes := fun s v h => votes hc hW' h
+    proposes := fun s p Q h => proposes hc h
+    signed := fun u _ t p h => signed hc h
+    sleeps := hM.sleeps c W η hc
+    genuine := fun v t s x X _ => hM.genuine c W η hc hW hη v t s x X
+    unforged := hM.unforged c W η hc }
+
+/-- **A run of today's engine is a run of nodes**, in every run that follows the rules, without a
+forged signature and without two observed headers of one digest. -/
+theorem engineRuns : EngineRuns S rho hn on := fun c W η hc hW hη =>
+  let ⟨ho, hv⟩ := blocksValid hc
+  ⟨ho, hv, engineFollows hc hW hη, committee_size c W η hc.toFaithful⟩
 
 end Consensus.Layers.Slots.TodayRun
 

@@ -9,8 +9,8 @@ public section
 /-! # Canonical engine-to-node trace construction
 
 The definitions of the canonical trace of an engine run, with the lemmas that characterise their
-bodies: the vocabulary in which results over the engine are stated
-(`Results/Statements/SleepyGrowth`). The trace is `simTrace`, with its growing-fault reading
+bodies: the vocabulary in which results over the engine are stated.
+The trace is `simTrace`, with its growing-fault reading
 `simTraceAt`; the honest keys are `honestKeys` and `honestKeysAt`; the node digest is `digestOf`;
 the run's proposer is `runProposer`. This module is untrusted statement vocabulary of the results
 home, outside the trusted surface and `Challenge`. Its bodies are not exposed: each is described by
@@ -494,10 +494,6 @@ theorem allCuts_groupRecs_getElem?_iff (pr : Nat → Fin (S.params (pubOf E) hn)
   cases b
   simp only [goldilocksCut, CutRec.mk.injEq] at h
   aesop
-
-/-- The time of trace cut `k`; after the last cut, `horizon + 1` (the stutter). -/
-noncomputable def cutTime (k : Nat) : Time :=
-  ((allCuts S rho hn)[k]?).elim (rho.horizon + 1) CutRec.time
 
 /-- The trace's awake function: the environment's, clamped to `[0, horizon]`. -/
 def awakeAt (_hn : 1 ≤ Fintype.card V) (y : Fin (Fintype.card V)) (t : Time) : Prop :=

@@ -448,24 +448,6 @@ private theorem exists_writer (y : V) {P : FG.Record → Prop} (h₀ : ¬ P .emp
     · exact (hp h).elim
     · exact ⟨i, by omega, q, B, a, Λ, hs, hatt, hp, h⟩
 
-/-- A recorded first target at a height is kept at every later cut. -/
-theorem record_target_mono (y : V) {i j : Nat} (hij : i ≤ j) {h T : Nat}
-    (hT : (Reads.atCut r y i).node.record.target h = some T) :
-    (Reads.atCut r y j).node.record.target h = some T := by
-  induction hij with
-  | refl => exact hT
-  | @step j _ ih =>
-    rcases event_record (r := r) y j with hr | ⟨_, _, a, _, -, -, hr⟩ <;> rw [hr]
-    · exact ih
-    simp only [FG.Record.recordAtt]
-    split
-    · rename_i hto
-      by_cases hh : h = a.h
-      · subst hh
-        cases ih.symm.trans hto.2
-      · rwa [Function.update_of_ne hh]
-    · exact ih
-
 /-- A recorded timeout was written by an own timeout signature with that height pair, made
 while a different first target was already recorded at that height. -/
 theorem record_timeout_provenance (y : V) (i : Nat) {h T : Nat}
@@ -570,33 +552,6 @@ theorem toFG_call_tick {y : V} {i p : Nat} {e ℓ} (he : (eventLog r y i)[p]? = 
   obtain ⟨_, hT, -⟩ := toFG_call he hc hcall
   exact ⟨hT.event, hT.awake⟩
 
-/-- **The pre-call state of a report call.** A logged `toFG` call is in an awake tick of its
-node, and its AC pre-state is the node's AC state after the tick's duties before `attest`, run
-from the post-clock node (`Family.tickPre`). -/
-theorem toFG_call_acPre_tickPre {y : V} {i p : Nat} {e ℓ} (he : (eventLog r y i)[p]? = some e)
-    (hc : e.cut = .ac ℓ) (hcall : ℓ.call = .toFG) :
-    ∃ t pre, r.2.events[i]? = some (.tick y t) ∧ r.1.awake y t = true ∧
-      (Model.protoOf (epbsFamily ep) r.1).duties t = pre ++ [.attest, .retry] ∧
-      (∀ d ∈ pre, d ≠ .attest) ∧
-      e.acPre = (r.2.runDuties y ⟨(Model.protoOf (epbsFamily ep) r.1).clock
-        (r.2.stateBefore i y).st t (Model.mempool r.2.inbox y t), (r.2.stateBefore i y).seen⟩
-          pre).1.st.node.ac := by
-  obtain ⟨pre, hT, hpre, -⟩ := toFG_call he hc hcall
-  exact ⟨_, pre, hT.event, hT.awake, hT.duties, hT.before, hpre⟩
-
-/-- **The pre-call state of a report**: `toFG_call_acPre_tickPre` for a `ReportEntry`. -/
-theorem report_acPre_tickPre {y : V} {i p : Nat} {Φ : Frame (Fintype.card V)}
-    {B : Beacon (Fintype.card V)} (h : ReportEntry r y i p Φ B) :
-    ∃ t pre e, r.2.events[i]? = some (.tick y t) ∧ r.1.awake y t = true ∧
-      (Model.protoOf (epbsFamily ep) r.1).duties t = pre ++ [.attest, .retry] ∧
-      (∀ d ∈ pre, d ≠ .attest) ∧ (eventLog r y i)[p]? = some e ∧
-      e.acPre = (r.2.runDuties y ⟨(Model.protoOf (epbsFamily ep) r.1).clock
-        (r.2.stateBefore i y).st t (Model.mempool r.2.inbox y t), (r.2.stateBefore i y).seen⟩
-          pre).1.st.node.ac := by
-  obtain ⟨e, he, ℓ, hc, hcall, -⟩ := h
-  obtain ⟨t, pre, h1, h2, h3, h4, h5⟩ := toFG_call_acPre_tickPre he hc hcall
-  exact ⟨t, pre, e, h1, h2, h3, h4, he, h5⟩
-
 /-- **The report behind a signature.** A logged signature is the FG attempt at `q + 1` paired
 with an actual report at `q` in the same event, and its height pair is the entry of the
 report's source in the store before the report (which the attempt does not change). -/
@@ -612,16 +567,6 @@ theorem signAt_report {x : V} {k : Nat} {a : FG.Att (Fintype.card V)} (hs : Sign
   obtain ⟨⟨_, _⟩, hatt, rfl⟩ := Option.map_eq_some_iff.mp hans.symm
   obtain ⟨-, -, hah, haT, -⟩ := FG.Record.createAtt_some hatt
   exact ⟨q, Φ, B, hrep, ⟨e, hm, hc⟩, hfg, hah, haT⟩
-
-set_option linter.unusedVariables false in
-/-- **The frame a report reads.** A logged `ac_to_fg` call reads the frame of the FG store
-replayed to its log index. -/
-theorem report_frame_eq_replay {y : V} {i q : Nat}
-    {e : LogEntry (Family.params (Reads.atCut r y i))}
-    {ℓ : Goldilocks.ACLabel (epbsAC (Family.params (Reads.atCut r y i)))}
-    (he : (eventLog r y i)[q]? = some e) (hc : e.cut = .ac ℓ) (ht : ℓ.call = .toFG) :
-    ℓ.frame = (fgBeforeCall r y i q).toFrame :=
-  acCall_frame_eq_replay he hc
 
 end Consensus.EpbsGoldilocks
 

@@ -193,8 +193,7 @@ private theorem compiled_held (rho : Model.Run (compiled (goldilocks S)) E) (hn 
   exact ⟨hy, e, hr, fun B hB => Compose.NodeLaws.mem_held.2
     ⟨_, hy, cutMap S rho hn i, by rw [e]; exact hB⟩⟩
 
-/-- **Goldilocks: accountability and the exact read**, the second part of
-`GoldilocksDynastyCorrect`, on every run without a hash collision. -/
+/-- **Goldilocks: accountability and the exact read**, on every run without a hash collision. -/
 theorem goldilocks_shared_accountable (S : Setup) (hS : S.quorum = M.quorum)
     (hM : M.HandsOver) (E : Env V) (hn : 1 ≤ (pubOf E).n) {K : Advert}
     (hα : K.params.α ≤ 1 / 3) (rho : Model.Run (goldilocksFamily S) E)
@@ -398,17 +397,6 @@ theorem goldilocks_headFacts (S : Setup) (hS : S.quorum = M.quorum) (E : Env V)
   of_compiled S (p := fun F N => ∀ rho : Model.Run F E, rho.ExecutionValid →
       ¬ rho.HashCollision → HeadFacts M (N (pubOf E) hn) rho)
     (fun rho hv hc => compiled_headFacts hS rho hn hv hc) rho hv hc
-
-/-- **`requested` for Goldilocks**, from the live row at the final output. -/
-theorem goldilocks_requested (S : Setup) (hS : S.quorum = M.quorum) (hM : M.HandsOver) (E : Env V)
-    (hn : 1 ≤ (pubOf E).n) {K : Advert}
-    (hα : K.params.α ≤ 1 / 3) (rho : Model.Run (goldilocksFamily S) E)
-    (hv : rho.ExecutionValid) {g : schema.Id} (hg : schema.output .final = some g) {i : K.Idx}
-    {gst : Time} (row : (reads rho).TxLive (delays rho K.params.catchUp) g
-      (healFrom K rho .final i gst) (delays rho (K.params.latency .final i)) ∨ rho.HashCollision) :
-    Requested K (goldilocksHost S (pubOf E) hn) rho i gst ∨ rho.HashCollision :=
-  (goldilocks_shared_accountable (K := K) S hS hM E hn hα rho hv.toStructuralValid hg).elim
-    (fun h => row.imp_left (requested_of_live rfl h.2)) Or.inr
 
 end Consensus.Goldilocks.TableRule
 end

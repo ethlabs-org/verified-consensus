@@ -138,16 +138,6 @@ theorem tally_of_honestHeadAt (hv : (epbsSystem ep V).Valid r) {y : V} {i p : Na
     simp
   exact ⟨q, (mem_talliesAt_iff hv).mpr ⟨p, e, he, hq⟩, hqv, hqt⟩
 
-/-- **An honest logged HEAD is an emitted HEAD** (`EmittedAt`), at the same event. -/
-theorem emittedAt_of_honestHeadAt (hv : (epbsSystem ep V).Valid r) {y : V} {i p : Nat}
-    {v : HeadVote (Fintype.card V)} (h : HonestHeadAt r y i p v) : EmittedAt r v i := by
-  obtain ⟨q, hq, hqv, hqt⟩ := tally_of_honestHeadAt hv h
-  have hk := emitted_signer_key hv hq hqv
-  obtain ⟨-, hy, -⟩ := honestHeadAt_iff.mp h
-  refine emittedAt_iff.mpr ⟨q, hk ▸ hq, hqv, ?_⟩
-  rw [hk, hqt]
-  exact hy
-
 end Consensus.EpbsGoldilocks
 
 end

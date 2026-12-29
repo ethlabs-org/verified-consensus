@@ -17,8 +17,8 @@ ePBS:
   and came to it with the same block.
 * **The final ledger ends before a payload.** When a block is final, what it contains itself is
   final. Its payload becomes final with the next final block, if that one builds on it. So the claim
-  is about what proposers put in their blocks, as for the other ledgers, and holds even if every
-  payload is withheld.
+  is about blocks, and holds even if every payload is withheld. That a payload is below a final
+  block needs a good slot (`Slots/EpbsRunFinalProof`).
 * **Nothing moves from a block to its payload.** The slot is the same, and so are the height and
   what is justified (`Today.Moves`).
 * **Nobody waits for a turn.** Each validator looks for a block to sign for at every full delay. In
@@ -38,15 +38,15 @@ noncomputable def signerLocks (slot rank : B → Nat) (k c : Nat) (committee : N
     Today.SignerLocks V (Place onPayload) :=
   let Φ := fun v t => (K v t).limits f
   let b := votes slot rank Φ r P
-  { holds := q.locked (protocol slot rank k c committee Φ r P q) r
+  { holds := q.signs (protocol slot rank k c committee Φ r P q) r
     writes := fun v j C => ∃ L ∈ Optimistic.newLocks k c committee Φ (fresh k c) b q r v j,
       C ≤ L.block
     early := fun v s => {l | ∃ w ∈ q.all v s, l = w.limits}
     ballot := b }
 
 /-- **Finality keeps growing** once the chain is renewed, as `Optimistic.FinalityGrows`. After a
-first leader and a timeout, let four leaders come, `m` slots apart. The block of the first of them
-is final at every node that has the block of the last (`Today.Finalizes`). -/
+first leader and a timeout, let leaders come in time (`Today.Timely`). The block of the first of
+them is final at every node that has the block of a late one (`Today.Finalizes`). -/
 def FinalityGrows (V B : Type) [PartialOrder B] [OrderBot B] (onPayload : B → Prop) (k c : Nat) :
     Prop :=
   ∀ (committee : Nat → Set V) (slot rank : B → Nat) (r : Run V (Place onPayload))
@@ -57,10 +57,10 @@ def FinalityGrows (V B : Type) [PartialOrder B] [OrderBot B] (onPayload : B → 
       let G := protocol slot rank k c committee (fun v t => (K v t).limits f) r P q
       let o := heeding (q.outcome G r) r P
       Runs k c committee slot rank r P f justified K honest q → (∀ s, (committee s).Nonempty) →
-        (∀ s ≥ g, 2 * (r.others s).ncard < (committee s).ncard) →
+        Today.FewOthers committee r g →
         Today.Growing committee (signerLocks slot rank k c committee f K q r P) r f justified K
             honest e g z →
-          Today.Renewed f G r g H a (o := o) → Today.Finalizes o r K e g a z
+          Optimistic.Renewed f G q r g H a o → Today.Finalizes o r f K e g a z
 
 end Consensus.Layers.TodayEpbsQuick
 end

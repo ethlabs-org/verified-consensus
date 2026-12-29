@@ -141,11 +141,6 @@ theorem VoteClosed.step {t : Time} {P : ACState sp.n → Prop} (hP : VoteClosed 
     · exact h
     · exact h
 
-theorem grows_tryVote (self : Fin sp.n) (A : ACState sp.n) (Φ : Frm sp.n FGP) (t : Time) :
-    Grows A (tryVote sp self A Φ t).1 :=
-  VoteClosed.tryVote (P := Grows A) ⟨fun B v h σ x hx => grows_admitVote B t v σ x (h σ x hx),
-    fun B C he h σ x hx => by simpa only [ACState.pool, he] using h σ x hx⟩ self Φ fun _ _ h => h
-
 end VoteClosed
 
 /-- **A0.1, admission slots.** -/

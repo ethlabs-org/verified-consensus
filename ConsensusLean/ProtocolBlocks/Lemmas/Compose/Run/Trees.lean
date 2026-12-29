@@ -13,9 +13,6 @@ root are one block, so the honest blocks of a run are a coherent set. -/
 
 namespace Consensus.Goldilocks.Node
 
-theorem frame_eq {P : Params} {A : NodeAC P} (st : NodeState A) :
-    frame st = st.fg.toFrame := by rfl
-
 end Consensus.Goldilocks.Node
 
 namespace Consensus.Goldilocks.Compose

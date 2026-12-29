@@ -53,8 +53,8 @@ structure Reading where
   /-- What nobody held a lock against is clear. -/
   isClear : ∀ s C, r.Uncontested P s C → clear s C
   /-- A voter that is ready can go to a block that it had in time. -/
-  isAble : ∀ s, ∀ v ∈ r.up s 5, r.Ready P v s → ∀ C, (∃ W ∈ r.has v (4 * s + 3), C ≤ W) →
-    able v s C
+  isAble : ∀ s, ∀ v ∈ r.voters (s + 1), r.Ready P v s → ∀ C,
+    (∃ W ∈ r.has v (4 * s + 3), C ≤ W) → able v s C
   /-- What a result extends has a majority. -/
   sound : ∀ v s R C, r.result v s = some R → C ≤ R →
     Majority P.size s (r.look v s 2 (4 * s + 6)).resolved (r.seen v s 6) C

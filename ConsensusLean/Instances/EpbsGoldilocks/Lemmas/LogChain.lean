@@ -77,14 +77,6 @@ private theorem logChain_inv (L₀ : Local ep pub) (D : Duty → Prop) : LogDuty
     | record => exact .cons rfl (fun _ _ => rfl) (.nil _)
     | _ => exact .cons rfl (fun _ h => nomatch h) (.nil _)
 
-set_option linter.unusedSectionVars false in
-/-- The calls of a list of duties link the AC states before and after them. -/
-theorem LogChain.duties (y : V) (nd : EngineNode ep r.1) (ds : List Duty) :
-    LogChain (params nd.st) bare (bare nd.st.node.ac) (runDutiesLog r.2 y nd ds).2
-      (bare (runDutiesLog r.2 y nd ds).1.1.st.node.ac) :=
-  ((logChain_inv nd.st fun _ => True).eventInd ((digestsOk_iff _ _).mpr fun _ _ _ => trivial)
-    (y := y)).duties ds (fun _ _ => trivial) ((nd, []), []) (.nil _)
-
 /-- **An event's call log links the AC state at its cut to the one at the next.** -/
 theorem logChain_atCut (y : V) (j : Nat) :
     LogChain (params (Reads.atCut r y j)) bare (bare (Reads.atCut r y j).node.ac)
@@ -102,24 +94,5 @@ theorem LogChain.fg_eq {α : Type} {sp : Goldilocks.AC.ACParams} {f : State sp.n
     rcases List.mem_cons.mp he with rfl | he
     · exact hfg _ hg
     · exact ih he
-
-/-- Fold an indexed invariant of the fields forward along the entries, from index `q`. -/
-theorem LogChain.forward {α : Type} {sp : Goldilocks.AC.ACParams} {f : State sp.n → α}
-    {P : Nat → α → Prop} {a b} {es : List (LogEntry sp)} (h : LogChain sp f a es b)
-    (q : Nat) (h0 : P q a)
-    (step : ∀ p e, es[p]? = some e → P (q + p) (f e.acPre) → P (q + p + 1) (f e.acPost)) :
-    P (q + es.length) b ∧ ∀ p e, es[p]? = some e → P (q + p) (f e.acPre) := by
-  induction h generalizing q with
-  | nil => exact ⟨h0, fun _ _ he => nomatch he⟩
-  | @cons a e es ls hae _ _ ih =>
-    have hpre : P q (f e.acPre) := by subst hae; exact h0
-    have hq : ∀ p, q + 1 + p = q + (p + 1) := fun p => by omega
-    obtain ⟨hend, hall⟩ := ih (q + 1) (step 0 e rfl hpre) fun p e' he' hp => by
-      rw [hq p] at hp ⊢
-      exact step (p + 1) e' he' hp
-    refine ⟨by rw [List.length_cons, ← hq]; exact hend, fun p e' he' => ?_⟩
-    cases p with
-    | zero => cases he'; exact hpre
-    | succ p => rw [← hq]; exact hall p e' he'
 
 end Consensus.EpbsGoldilocks

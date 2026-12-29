@@ -13,11 +13,13 @@
 #   2  boundaries       layer matrix, Init chain, roots, inventory (source)     (check-boundaries.py)
 #   2b linarith front  every module that calls plain linarith/nlinarith and may  (linarith-imports.py)
 #                       import Lemmas imports the front end, or is exempt (source)
+#   2c layers imports    the generic layer, Simplex and the longest chain import    (layers/imports.py)
+#                       nothing of another protocol (source)
 #   3  declarations     axioms/sorry/opaque/unsafe/extern/csimp per library;    (EthLib check-decls)
 #                       no `sorry` (no layer sets `sorry = true`)
-#   3b axiom audit      every declaration of the default library, the solution  (axiom-audit)
-#                       and the tests: only the three standard axioms
-#   3c sorry inventory  MeetsObligations proof closure and ledger (REPORT ONLY; JSON in WORK)
+#   3b axiom audit      every declaration of the default library, the solution, (axiom-audit)
+#                       the tests and the layers: only the three standard axioms
+#   3c sorry inventory  proof closure of the headlines and ledger (REPORT ONLY; JSON in WORK)
 #   4  Spec surface     persisted extensions, snapshot, theorems, noconst,      (SpecSurface.lean)
 #                       reach (report); the protected-surface snapshots (the instance Spec and Statements
 #                       and every other default-library module under trusted_paths outside
@@ -209,6 +211,8 @@ if k in ("libs", "separate_libs"):  # the libs this script builds and checks; th
     v = [l["name"] for l in c["lib"] if (l.get("separate") is True) == (k == "separate_libs")]
 elif k in ("default_libs", "test_libs"):
     v = [l["name"] for l in c["lib"] if l.get("default" if k == "default_libs" else "test_driver") is True]
+elif k == "proof_libs":
+    v = list(c[k])
 elif k in ("sorry_layers", "sorry_prefixes"):  # the layers where `sorry` may stay, and their prefixes
     ls = [l for l in c["layer"] if l.get("sorry") is True]
     v = [l["name"] for l in ls] if k == "sorry_layers" else [p for l in ls for p in l["prefixes"]]
@@ -219,6 +223,7 @@ sys.stdout.write("".join(x + "\n" for x in v) if isinstance(v, list) else v + "\
 mapfile -t LIBS < <(cfg libs)
 mapfile -t SEPARATE_LIBS < <(cfg separate_libs)  # source-level steps only (2, 2b, 7); built by their own runner
 mapfile -t DEFAULT_LIBS < <(cfg default_libs)
+mapfile -t PROOF_LIBS < <(cfg proof_libs)  # the layered model: built and audited whole, with its own check of imports (2c)
 mapfile -t TEST_LIBS < <(cfg test_libs)
 mapfile -t SORRY_LAYERS < <(cfg sorry_layers)
 mapfile -t SORRY_PREFIXES < <(cfg sorry_prefixes)
@@ -253,7 +258,7 @@ CHANGED=()                # --changed: paths changed since $base (committed, sta
 CONE=()                   # --changed: checked-library modules changed or (transitively) importing one
 BUILD_TARGETS=()          # --changed: what step 1 builds
 do_surface=1 do_comparator_config=1 do_protected=1
-do_audit=1 do_audit_tests=1  # step 3b: the gates (the default library and the solution; the tests)
+do_audit=1 do_audit_tests=1 do_proof_libs=1  # step 3b: the gates (the default library and the solution; the tests; the layers)
 
 # compute_changes: the change set since $base and its downstream cone (--changed). Falls back to --fast
 # (setting `mode`) where no sound restriction exists: the check stack or the build configuration changed.
@@ -294,15 +299,17 @@ compute_changes() {
   # 6th column) in the cone, or a deleted file under trusted_paths (conservative: its module is gone).
   DECL_LIBS=()
   local spec_changed=0 protected_changed=0
+  do_proof_libs=0
   while IFS=$'\t' read -r tag lib m; do
     case "$tag" in
       cone) CONE+=("$m") ;;
       lib) DECL_LIBS+=("$lib") ;;
       spec) spec_changed=1 ;;
       protected) protected_changed=1 ;;
+      proof) do_proof_libs=1 ;;
     esac
   done < <(python3 -I - "$WORK/graph.tsv" "$CFG" "$WORK/changes-inventory.tsv" "${CHANGED[@]}" <<'PY'
-import os, sys, tomllib
+import os, pathlib, re, sys, tomllib
 graph, cfg, inv, changed = sys.argv[1], tomllib.load(open(sys.argv[2], "rb")), sys.argv[3], sys.argv[4:]
 protected = {r.split("\t")[1] for r in open(inv).read().splitlines() if r.split("\t")[5] == "protected"} \
     if os.path.exists(inv) else None
@@ -322,12 +329,23 @@ for line in open(graph):
     lib_of[m] = l
     if i != "-":
         rdeps.setdefault(i, set()).add(m)
+# A change also reaches a proof library (`proof_libs`), and through it the certified theorems in Solution. Its modules are
+# no part of the cone: if the change reaches one, the whole library is built and audited.
+proof, proof_mods = {}, set()
+for name, p in cfg.get("proof_libs", {}).items():
+    for f in pathlib.Path(p["dir"], name).rglob("*.lean"):
+        m = ".".join(f.relative_to(p["dir"]).with_suffix("").parts)
+        proof_mods.add(m)
+        for i in re.findall(r"^(?:public\s+)?(?:meta\s+)?import\s+(?:all\s+)?(\S+)", f.read_text(), re.M):
+            rdeps.setdefault(i, set()).add(m)
+    proof[f"{p['dir']}/{name}/"] = p["dir"] + "/"
 libs, todo = set(), []
 for f in changed:
     if not f.endswith(".lean"):
         continue
-    m = f[:-len(".lean")].replace("/", ".")
-    if m in lib_of:
+    d = next((d for prefix, d in proof.items() if f.startswith(prefix)), "")
+    m = f[len(d):-len(".lean")].replace("/", ".")
+    if d or m in lib_of:
         todo.append(m)
     else:  # deleted (or outside the checked libraries)
         libs |= {x["name"] for x in cfg["lib"] if under(m, x["name"]) and x.get("separate") is not True}
@@ -341,6 +359,9 @@ while todo:
     if m not in cone:
         cone.add(m)
         todo += rdeps.get(m, ())
+if cone & proof_mods or any(f.startswith(prefix) for f in changed for prefix in proof):
+    print("proof", "", "", sep="\t")
+cone &= set(lib_of)
 for m in sorted(cone):
     print("cone", lib_of[m], m, sep="\t")
 for l in sorted(libs | {lib_of[m] for m in cone}):
@@ -361,7 +382,8 @@ PY
   printf '%s\n' "${CONE[@]}" | grep -xF -f <(printf '%s\n' "$SOLUTION" "${DEFAULT_LIBS[@]}") >/dev/null || do_audit=0
   printf '%s\n' "${CONE[@]}" | grep -xF -f <(printf '%s\n' "${TEST_LIBS[@]}" | awk NF) >/dev/null || do_audit_tests=0
   BUILD_TARGETS=("${CONE[@]}")
-  ((do_audit || do_audit_tests)) && BUILD_TARGETS+=(axiom-audit)
+  ((do_proof_libs)) && BUILD_TARGETS+=("${PROOF_LIBS[@]}")
+  ((do_audit || do_audit_tests || do_proof_libs)) && BUILD_TARGETS+=(axiom-audit)
   ((do_comparator_config)) && BUILD_TARGETS+=("$CHALLENGE" "$SOLUTION")  # step 9 reads the solution's types
   ((${#DECL_LIBS[@]})) && BUILD_TARGETS+=(check-decls)
   # steps 4 (Spec surface, or noconst alone for any Lean change) and 9 call it
@@ -653,6 +675,29 @@ selftest_decls() {
   return "$rc"
 }
 
+# --- step 2c: the generic layer, Simplex and the longest chain import nothing of another protocol -----
+selftest_layer_imports() {
+  set +e
+  local rc=0 t="$WORK/layers-fixture" d L=ConsensusLeanLayers
+  for d in Generic Simplex LongestChain Slots; do
+    mkdir -p "$t/layers/$L/$d"; echo module >"$t/layers/$L/$d/A.lean"
+  done
+  cp layers/imports.py "$t/layers/"
+  echo "import $L.Generic.A" >>"$t/layers/$L/Simplex/A.lean"
+  expect_pass python3 -I "$t/layers/imports.py" || rc=1
+  echo "public import $L.Slots.A" >>"$t/layers/$L/Generic/A.lean"
+  expect_fail "$L.Generic may not reach $L.Slots.A" python3 -I "$t/layers/imports.py" || rc=1
+  expect_fail "$L.Simplex may not reach $L.Slots.A: $L.Simplex.A -> $L.Generic.A -> $L.Slots.A" \
+    python3 -I "$t/layers/imports.py" || rc=1
+  echo module >"$t/layers/$L/Generic/A.lean"
+  echo "import ConsensusLean.Main" >>"$t/layers/$L/LongestChain/A.lean"
+  expect_fail "$L.LongestChain may not reach ConsensusLean.Main" python3 -I "$t/layers/imports.py" || rc=1
+  rm "$t/layers/$L/LongestChain/A.lean"
+  expect_fail "$L.LongestChain has no module" python3 -I "$t/layers/imports.py" || rc=1
+  set -e
+  return "$rc"
+}
+
 # --- step 3b: axiom audit (leanprover-community/axiom-audit, vendored) ----------------------------
 # audit_closure <module> <roots...>: every declaration of a module under each root, in the import closure of
 # <module>, depends only on propext, Classical.choice and Quot.sound: `sorry` (sorryAx), native_decide
@@ -686,6 +731,15 @@ step_audit() {
     done
   else
     echo "  NOTE  tests gate not run: no test module changed"
+  fi
+  # The certified theorems are proved from the layers. Every module of them counts, also one that no certified proof uses.
+  if ((do_proof_libs)); then
+    for r in "${PROOF_LIBS[@]}"; do
+      echo "  gate: every declaration of $r"
+      audit_closure "$(python3 -I layers/imports.py --leaves | paste -sd,)" "$r" || rc=1
+    done
+  else
+    echo "  NOTE  layers gate not run: the change reaches no module of ${PROOF_LIBS[*]}"
   fi
   set -e
   return "$rc"
@@ -976,7 +1030,8 @@ step_replay() {
   local rc=0 m i k=0 n=0 kb peak=0 start=$SECONDS njobs="${REPLAY_JOBS:-$(replay_jobs_default)}" pids=()
   [[ "$njobs" =~ ^[1-9][0-9]*$ ]] || { echo "  REPLAY_JOBS must be a positive integer, not '$njobs'"; return 1; }
   load_search_path || { echo "  cannot determine the Lean search path"; return 1; }
-  mapfile -t leaves < <(inv_kind leaf)
+  # The inventory has no layer modules; the certified theorems rest on them.
+  mapfile -t leaves < <(inv_kind leaf; find layers/ConsensusLeanLayers -name '*.lean' 2>/dev/null | sed 's#^layers/##; s#\.lean$##; s#/#.#g')
   ((${#leaves[@]} > 0)) || { echo "  no leaf modules"; return 1; }
   if [[ -n "$replay_shard" ]]; then
     local shard="${replay_shard%/*}" total="${replay_shard#*/}" selected=()
@@ -1784,11 +1839,13 @@ fi
 run_selftest "2 boundaries self-test (fixtures/boundaries/cases.toml)" selftest_boundaries
 run_step "2b linarith front end (linarith-imports.py --check, every calling module)" python3 -I scripts/linarith-imports.py --check
 run_selftest "2b linarith front end self-test (throwaway source trees)" python3 -I scripts/test_linarith_imports.py
+run_step "2c imports of the layers (layers/imports.py)" python3 -I layers/imports.py
+run_selftest "2c imports of the layers self-test (throwaway source tree)" selftest_layer_imports
 run_if "${#DECL_LIBS[@]}" "no library affected" "3 declarations (check-decls: ${DECL_LIBS[*]:-none})" step_decls
 run_selftest "3 declarations self-test (test_check_decls.sh, OrphanLib, EmptyScope, HiddenOpaque, SorryPlace)" selftest_decls
 run_selftest "3 declaration waiver self-test (per declaration and kind)" bash scripts/test_check_decls_waivers.sh
-run_if "$((do_audit || do_audit_tests))" "no module of ${DEFAULT_LIBS[*]}, $SOLUTION or ${TEST_LIBS[*]} changed" \
-  "3b axiom audit (every declaration of ${DEFAULT_LIBS[*]}, $SOLUTION and ${TEST_LIBS[*]})" step_audit
+run_if "$((do_audit || do_audit_tests || do_proof_libs))" "no module of ${DEFAULT_LIBS[*]}, $SOLUTION, ${TEST_LIBS[*]} or ${PROOF_LIBS[*]} changed" \
+  "3b axiom audit (every declaration of ${DEFAULT_LIBS[*]}, $SOLUTION, ${TEST_LIBS[*]} and ${PROOF_LIBS[*]})" step_audit
 run_selftest "3b axiom audit self-test (CheckFixtures.Audit)" selftest_audit
 run_step "3c obligations sorry inventory (REPORT ONLY)" step_sorry_inventory
 run_selftest "3c sorry inventory self-test (private/type/cyclic dependencies, config, no-owner control)" python3 -I scripts/test_sorry_inventory.py

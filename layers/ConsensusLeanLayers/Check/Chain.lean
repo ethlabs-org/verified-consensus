@@ -282,7 +282,7 @@ theorem in_vote (h : r.Follows P) (c : r.Counted P) (q : r.Reading P) (hb : Ball
   · have hvt := h.joined s hv
     have hR : (r.outcome P).AllVoteFor s (P.root v (4 * s + 2)) := fun x hx => (h.climbs v _ _ (by omega)).trans (h1.trans (hC x hx))
     exact vote_majority h q hb hv (c.all s C hs hC v (h.before s 2 5 (by omega) hvt) (4 * s + 5) (by omega) (fun x hx => h1.trans (hC x hx)) v 5 _ _
-      ((resolved_mono h (h.before s 3 5 (by omega) hvt) (by omega) (by omega) le_rfl).trans Set.subset_union_left) (view_le h hvt)) hX (q.isClear _ _ hu) (q.isAble s v hvt hr C (vote_there h c hs hC hvt hR))
+      ((resolved_mono h (h.before s 3 5 (by omega) hvt) (by omega) (by omega) le_rfl).trans Set.subset_union_left) (view_le h hvt)) hX (q.isClear _ _ hu) (q.isAble s v hv hr C (vote_there h c hs hC hvt hR))
 /-- Roots are followed if earlier locks are. -/
 theorem roots_followed (q : r.Reading P) {t : Nat} (hL : r.LocksFollowed P t) : r.RootsFollowed P t := by
   intro v
@@ -316,7 +316,7 @@ theorem follow0 (h : r.Follows P) (c : r.Counted P) (q : r.Reading P) (hl : r.Re
       exact found_view h c q hgt hR hX hvt
   exact vote_majority h q hb hv hm (fun M hM => c.one t _ _ _ view_sub hm (maj_next h c hgt.toOnTime hR (lk v _ le_rfl M (Or.inr (Or.inl ⟨_, hM⟩))) hvt))
     (q.isClear _ _ fun u t' ht' M hM => c.one t _ _ _ view_sub hm (maj_next h c hgt.toOnTime hR (lk u t' (by omega) M (Or.inl hM)) hvt))
-    (q.isAble t v hvt (ready_of h c hgt.toOnTime lf hR hvt) X hW)
+    (q.isAble t v hv (ready_of h c hgt.toOnTime lf hR hvt) X hW)
 
 /-- In a run that was good so far, all voters have voted for every lock. -/
 theorem bind0 (h : r.Follows P) (c : r.Counted P) (q : r.Reading P) (hl : r.Resting P) (hb : Balloting P.ballot) {t : Nat}
@@ -491,7 +491,7 @@ theorem startWorks : StartWorks := by
   intro v hv
   have hvt := h.joined s hv
   exact next_vote h c q hb hg hR hv (L s hs v) (maj_next h c hg hR hX hvt) (q.isClear _ _ fun u t' ht' M hM => both h c hg hX (lf s hs u t' (by omega) M hM))
-    (q.isAble s v hvt (ready_of h c hg (lf s hs) hR hvt) X (vote_there h c hg hX hvt (followed_at h hR (by omega))))
+    (q.isAble s v hv (ready_of h c hg (lf s hs) hR hvt) X (vote_there h c hg hX hvt (followed_at h hR (by omega))))
 
 theorem plain_root {q : r.Reading P} (p : q.Plain) (s) : r.RootsFollowed P s := fun v => by
   rw [p.root]; exact fun _ _ => bot_le

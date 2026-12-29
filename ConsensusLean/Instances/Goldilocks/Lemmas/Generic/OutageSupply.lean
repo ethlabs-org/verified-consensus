@@ -1,6 +1,7 @@
 module
-public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Generic.ClaimTransports
-import ConsensusLean.Lemmas.Problem.LookBack
+public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Generic.EngineRepresentation
+public import ConsensusLean.Milestones.TimelyLeaders
+import ConsensusLean.Lemmas.Problem.SleepyIn
 import ConsensusLean.Lemmas.Tactic.Linarith
 
 public section
@@ -45,31 +46,6 @@ theorem OutageTransport.participation_of_outage (K : Contract ProgressReq) :
         ((Sys F V).committeeAheadDur K ⟨E, rho⟩) 0 rho.point.horizon := by
   intro _ T b₀ b₁ h
   exact ⟨h.2.2.1, h.2.2.2⟩
-
-/-- The outage participation of L9 at the fixed local outage catch-up and look-aheads, from the
-advertised clauses of `OutageTransport` and the policy matching of `OutageRecoveryBinding`, at
-every participation threshold. -/
-theorem OutageTransport.participation_local {P : Params} {A : NodeAC P}
-    {payload : A.Blk → Set Nat} {M : RunMap rho payload} {D : OutagePolicy M}
-    {K : Contract ProgressReq} {fgHold : Time} {C : ACCorrectLocal A M.signer fgHold}
-    (hT : OutageTransport M D K) (hB : OutageRecoveryBinding M K C) (hv : rho.ExecutionValid)
-    {T b₀ b₁ : Time}
-    (h : (Sys F V).Outage (shapeProgress F V).toExternal K T b₀ b₁ ⟨E, rho⟩) :
-    D.point.EtaSleepyOn C.θ C.outageEta (max C.catchUp (C.outageEta - 1)) C.look 0
-        D.point.horizon ∧
-      ∀ δ, 0 ≤ δ → δ ≤ C.outageEta →
-        D.point.CommitteeSleepyOn (fun t => M.committee (max 0 (t - δ))) C.θ C.outageEta
-          (max C.catchUp (C.outageEta - 1)) C.committeeLook 0 D.point.horizon := by
-  obtain ⟨hp, hc⟩ := hT.participation hv T b₀ b₁ h
-  rw [← hB.threshold, ← hB.look] at hp
-  rw [← hB.threshold, ← hB.committeeLook] at hc
-  have hcu : max C.catchUp (C.outageEta - 1) ≤
-      max ((Sys F V).cDur K ⟨E, rho⟩) ((K.params.η : Time) * E.ΔAC - 1) :=
-    max_le_max (by linarith [hB.catchUp]) (sub_le_sub_right hB.eta 1)
-  have hc0 : 0 ≤ max C.catchUp (C.outageEta - 1) := le_max_of_le_left C.durations.2.1
-  exact ⟨hp.lookBack_mono hB.threshold_nonneg le_rfl hB.eta_pos hB.eta hc0 hcu, fun δ hδ hδη =>
-    (hc δ hδ (hδη.trans hB.eta)).lookBack_mono hB.threshold_nonneg le_rfl hB.eta_pos hB.eta hc0
-      hcu⟩
 
 end Consensus.Goldilocks.Generic
 

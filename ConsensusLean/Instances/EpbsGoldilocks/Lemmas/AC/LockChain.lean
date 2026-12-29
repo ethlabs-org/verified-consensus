@@ -242,12 +242,6 @@ theorem lockChain_regular (hA : LockChain Φ A) (s : Nat) : LockChain Φ (regula
         (Confirmation.deepest_spec hy).1.1.2.2.1⟩)
 
 omit hRoot in
-/-- A received message keeps the chain. -/
-theorem lockChain_receive (hA : LockChain Φ A) (m : Message sp.n) :
-    LockChain Φ (receive sp A t m) :=
-  lockChain_of_locks_eq (receive_locks m).1 hA
-
-omit hRoot in
 /-- A proposal keeps the locks. -/
 theorem proposal_locks : (proposal sp A Φ t).1.locks = A.locks := by
   obtain ⟨_, h, -⟩ := proposal_eq sp (A := A) (Φ := Φ) (t := t)

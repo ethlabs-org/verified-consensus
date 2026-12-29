@@ -1,14 +1,21 @@
 module
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Persist.Attest
-public import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.FixedFaults
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Cut.Reset
-public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Provenance
-public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Unlock
-public import ConsensusLean.ProtocolBlocks.Milestones.Statements.FGStore.Service
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.Setting
-public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.ExpiryFloor
-public import ConsensusLean.ProtocolBlocks.Lemmas.Arithmetic.DrainTime
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Actions
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Persist.Vote
+public import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Client
 import ConsensusLean.Lemmas.Tactic.Linarith
+public import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.FixedFaults
+public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Healing.Run
+public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Provenance
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.Setting
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Cut.Run
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Confirmation
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.DeclaredVoteTransfer
+public import ConsensusLean.ProtocolBlocks.Milestones.Statements.FGStore.Service
+public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.FastExpiry
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.PoolAt
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.ViewFacts
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.BestChild
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.ConfirmationLocks
 
 public section
 
@@ -40,40 +47,11 @@ open AC (ACParams Payload Vote)
 variable {sp : ACParams}
   {proposer : Nat → Fin sp.n}
 
-/-- The first clean evidence label `b = slot(a) + 3` after the reset `a`. -/
-def cleanLabel (sp : ACParams) (a : Time) : Nat := sp.slot a + 3
-
-theorem cleanLabel_eq (a : Time) : cleanLabel sp a = sp.slot a + 3 := by rfl
-
 -- The drain time `R = t_{b+2k+2} = t_{slot(a)+2k+5}` (C1.2's `R_z`) is the shared one.
-export ProtocolBlocks (drainTime drainTime_eq lt_drainTime)
 
 variable {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)} {H : Set (Fin sp.n)}
   {tr : GoldilocksTrace sp} {K : AC.CommitteeDict sp.n}
   {ini : Fin sp.n → (goldilocksNode sp).State} {g ΔF a : Time}
-
-/-- A stored lock that is live by time after the drain has a clean label. This requires
-neither normalized `liveLocks` membership nor a later `addLocks` call. -/
-theorem drain_stored_lock_label {l : AC.Lock} {t : Time}
-    (ht : drainTime sp a ≤ t) (hlive : sp.slot t ≤ l.slot + sp.k) :
-    cleanLabel sp a + sp.k + 2 ≤ l.slot := by
-  have h0 : 0 ≤ t := le_trans (by
-    rw [drainTime_eq]
-    simp only [ACParams.ts]
-    exact mul_nonneg (by linarith [sp.toParams.hΔ]) (Int.natCast_nonneg _)) ht
-  rw [drainTime_eq] at ht
-  have hs := (AC.ts_le_iff_le_slot sp h0 _).1 ht
-  rw [cleanLabel_eq]
-  omega
-
-/-- **The drain** (HS.2 (3)): at a time `t ≥ R`, every live lock of an honest node has a
-label at least `b + k + 2`; every lock of a label before `b`, and every slow lock whose window
-straddles `b`, has expired. The locks are those of a run (`LocksWF`: every expiry is at most
-`k` slots after the label), as every honest node's are (`AC.locksWF_state`). -/
-theorem drain_live_locks {Φ : AC.Frm sp.n (List (FG.Att sp.n))} {L : Set AC.Lock} {t : Time}
-    (hwf : AC.LocksWF sp L) (ht : drainTime sp a ≤ t) :
-    ∀ l ∈ AC.liveLocks sp L Φ t, cleanLabel sp a + sp.k + 2 ≤ l.slot :=
-  fun _ hl => drain_stored_lock_label ht (hwf.slot_le_of_live hl)
 
 end Consensus.Goldilocks.Healing
 

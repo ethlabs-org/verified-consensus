@@ -10,7 +10,7 @@ import ConsensusLeanLayers.Slots.TodayRunCount
 import ConsensusLeanLayers.Slots.TodayRunEngine
 import ConsensusLeanLayers.Slots.TodayRunGood
 import ConsensusLeanLayers.Slots.TodayRunHeads
-import ConsensusLeanLayers.Slots.TodayRunRecoveryProof
+import ConsensusLeanLayers.Slots.TodayRunHealthySlots
 import ConsensusLeanLayers.Slots.TodayRunVote
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Actions
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.LockStore.Chain
@@ -21,6 +21,7 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Network.Tra
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.LocalFacts
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.GoldilocksAC
 import ConsensusLeanLayers.Check.TodayFinalityProof
+import ConsensusLeanLayers.Slots.TodayRunBacked
 import ConsensusLeanLayers.Slots.TodayRunBlocks
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Projection.SignTick
 import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.SignGap
@@ -41,12 +42,12 @@ open Consensus Model Shape Blocks Goldilocks Goldilocks.AsChainShape Goldilocks.
 open Finality Layers.Today
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V} {S : Setup}
-  {rho : Run (compiled (goldilocks S)) E} {hn : 1 ≤ Fintype.card V} {A : ContractAssumptions S}
-  {gst : Time} {s₀ : Nat} {on : Bool}
+  {rho : Run (compiled (goldilocks S)) E} {hn : 1 ≤ Fintype.card V} {A : HealthyAssumptions S}
+  {gst ahead till : Time} {s₀ : Nat} {on : Bool}
 
 omit [DecidableEq V] in
 /-- Before readers are ready, nobody has slept for four slots. -/
-theorem since_ready (h : readyFrom (goldilocksAdvert A) rho gst ≤ time E (4 * s₀)) {t : Nat}
+theorem since_ready (h : readyFrom (healthyAdvert A) rho gst ≤ time E (4 * s₀)) {t : Nat}
     (ht : 4 * s₀ ≤ t + 12) : max gst 0 ≤ time E t := by
   have h1 := ready_le h
   have h2 := time_le (E := E) ht
@@ -57,68 +58,70 @@ theorem since_ready (h : readyFrom (goldilocksAdvert A) rho gst ≤ time E (4 * 
   linarith [catchUp_ge (rho := rho)]
 
 /-- **Who is honest is awake** once the network has settled. -/
-theorem awake_at (h : Healthy (goldilocksAdvert A) rho gst) {v : V}
-    (hv : v ∉ rho.faultyAt rho.horizon) {t : Time} (h0 : max gst 0 ≤ t) (h1 : t ≤ rho.horizon) :
-    rho.point.HonestAt v t ∧ E.awake v t = true :=
-  have hh : rho.point.HonestAt v t := fun hf => hv (rho.faultyAt_mono h1 hf)
-  ⟨hh, h.2.1.2 v t h0 h1 hh⟩
+theorem awake_at (h : Service (healthyAdvert A) rho ahead gst till) {v : V}
+    {t : Time} (hv : rho.point.HonestAt v t) (h0 : max gst 0 ≤ t) (h1 : t ≤ till) :
+    E.awake v t = true := h.awake v t h0 h1 hv
 
-/-- Nobody restarts after that. -/
-theorem restarts_early (hc : Clean S rho on)
-    (h : Healthy (goldilocksAdvert A) rho gst) {v : V} {k : Nat}
-    (hr : (simTraceAt S rho hn).RestartAt (rho.ownKey v) k) :
+/-- Nobody restarts after that, until time `till`. -/
+theorem restarts_early (hc : Faithful S rho on)
+    (h : Service (healthyAdvert A) rho ahead gst till) {v : V} {k : Nat}
+    (hr : (simTraceAt S rho hn).RestartAt (rho.ownKey v) k)
+    (hz : (simTraceAt S rho hn).time k ≤ till) :
     (simTraceAt S rho hn).time k ≤ max gst 0 := by
   by_contra hlt
   obtain ⟨ℓ, hℓ, -⟩ := id hr
-  obtain ⟨hh, -, hz⟩ := call_up S rho hn ⟨hc.valid, hc.signed⟩ ⟨_, hℓ⟩
+  obtain ⟨hh, -, -⟩ := call_up S rho hn ⟨hc.valid, hc.signed⟩ ⟨_, hℓ⟩
   exact no_restart hc hr (le_max_right _ _) (not_le.1 hlt) fun u h1 h2 =>
-    h.2.1.2 v u h1 (h2.le.trans hz) fun hf => hh (rho.faultyAt_mono h2.le hf)
+    h.awake v u h1 (h2.le.trans hz) fun hf => hh (rho.faultyAt_mono h2.le hf)
 
 /-- So a deadline counts from the time when the network settles, or later. -/
-private theorem deadline_le (hc : Clean S rho on)
-    (h : Healthy (goldilocksAdvert A) rho gst) (v : V) (k : Nat) {τ Δ b : Time}
-    (h1 : τ ≤ b) (h2 : max gst 0 ≤ b) :
+private theorem deadline_le (hc : Faithful S rho on)
+    (h : Service (healthyAdvert A) rho ahead gst till) (v : V) (k : Nat) {τ Δ b : Time}
+    (h1 : τ ≤ b) (h2 : max gst 0 ≤ b) (hz : (simTraceAt S rho hn).time k ≤ till) :
     (simTraceAt S rho hn).deadline (rho.ownKey v) k τ Δ ≤ b + Δ := by
   classical
-  have key : ∀ k, ∀ w : Time, (simTraceAt S rho hn).lastWake (rho.ownKey v) k = (w : WithBot Time) →
-      w ≤ max gst 0 := by
-    intro k
-    induction k with
+  have key : ∀ j ≤ k, ∀ w : Time,
+      (simTraceAt S rho hn).lastWake (rho.ownKey v) j = (w : WithBot Time) → w ≤ max gst 0 := by
+    intro j hj
+    have hz := (simTraceAt_time_mono S rho hn hc.valid hj).trans hz
+    induction j with
     | zero =>
       intro w hw
       unfold RunTrace.lastWake at hw
       split_ifs at hw with hr
-      · exact WithBot.coe_injective hw ▸ restarts_early hc h hr
+      · exact WithBot.coe_injective hw ▸ restarts_early hc h hr hz
       · cases hw
-    | succ k ih =>
+    | succ j ih =>
       intro w hw
       unfold RunTrace.lastWake at hw
       split_ifs at hw with hr
-      · exact WithBot.coe_injective hw ▸ restarts_early hc h hr
-      · exact ih w hw
+      · exact WithBot.coe_injective hw ▸ restarts_early hc h hr hz
+      · exact ih (by omega) ((simTraceAt_time_mono S rho hn hc.valid (by omega)).trans hz) w hw
   unfold RunTrace.deadline
   cases hw : (simTraceAt S rho hn).lastWake (rho.ownKey v) k with
   | bot => exact Int.add_le_add_right h1 _
-  | coe w => exact Int.add_le_add_right (max_le h1 ((key k w hw).trans h2)) _
+  | coe w => exact Int.add_le_add_right (max_le h1 ((key k le_rfl w hw).trans h2)) _
 
 variable [Ordered S rho hn] {c W η : Time}
 
 /-- **Who is honest is up.** -/
-theorem all_up (hc : Clean S rho on) (h : Healthy (goldilocksAdvert A) rho gst)
-    {s d : Nat} (h0 : max gst 0 ≤ time E (4 * s)) (h1 : time E (4 * s + d) ≤ rho.horizon) :
-    (run S rho hn c W η on).honest ⊆ (run S rho hn c W η on).upTo s d := fun v hv =>
-  (upTo_eq c W η hc (s := s) (d := d) h1).ge
-    ⟨(awake_at h hv (h0.trans (time_le (by omega))) h1).1, fun _ h2 h3 =>
-      (awake_at h hv (h0.trans h2) (le_trans h3 h1)).2⟩
+theorem all_up (hc : Faithful S rho on)
+    (h : Service (healthyAdvert A) rho ahead gst till)
+    {s d : Nat} (h0 : max gst 0 ≤ time E (4 * s)) (h1 : time E (4 * s + d) ≤ till) :
+    honestBy rho (4 * s + d) ⊆ (run S rho hn c W η on).upTo s d := fun _ hv =>
+  (upTo_eq c W η hc (s := s) (d := d)
+    (h1.trans h.within)).ge ⟨hv, fun _ h2 h3 =>
+    awake_at h (fun hf => hv (rho.faultyAt_mono h3 hf)) (h0.trans h2) (le_trans h3 h1)⟩
 
 /-- **Everybody has a turn to sign** within today's gap. -/
-theorem turns (hc : Clean S rho on) (h : Healthy (goldilocksAdvert A) rho gst)
-    {u : V} (hu : u ∈ (run S rho hn c W η on).honest) {t D : Nat} (h0 : max gst 0 ≤ time E t)
-    (hz : time E (t + A.signGap) ≤ rho.horizon) :
+theorem turns (hc : Faithful S rho on)
+    (h : Service (healthyAdvert A) rho ahead gst till)
+    {u : V} {t D : Nat} (hu : u ∈ honestBy rho (t + A.signGap)) (h0 : max gst 0 ≤ time E t)
+    (hz : time E (t + A.signGap) ≤ till) :
     ∃ t', t ≤ t' ∧ t' ≤ t + A.signGap ∧
       (gadget S rho hn c W η A.signGap D on).turn u t' := by
   have hv : rho.ExecutionValid := ⟨hc.valid, hc.signed⟩
-  obtain ⟨τ, h1, h2, ⟨m, rfl⟩, h4⟩ := Obligations.signGapAt_of_assumptions A.healthy (pubOf E) hn
+  obtain ⟨τ, h1, h2, ⟨m, rfl⟩, h4⟩ := Obligations.signGapAt_of_assumptions A (pubOf E) hn
     (rho.ownKey u) (time E t) (time_nonneg t)
   have hτ : 0 ≤ (params (E := E) S hn).toParams.Δ * m := (time_nonneg t).trans h1
   have hm : 0 ≤ m := nonneg_of_mul_nonneg_right hτ E.ΔAC_pos
@@ -136,12 +139,13 @@ theorem turns (hc : Clean S rho on) (h : Healthy (goldilocksAdvert A) rho gst)
     have := time_lt h2
     omega
   have h6 := (time_le (E := E) h5).trans hz
-  obtain ⟨h7, h8⟩ := awake_at h hu (h0.trans h1) h6
+  have h7 : rho.point.HonestAt u (time E m) := fun hf => hu (rho.faultyAt_mono (time_le h5) hf)
+  have h8 := awake_at h h7 (h0.trans h1) h6
   have hkey : rho.key (rho.ownKey u) = u := rho.key.apply_symm_apply u
   obtain ⟨j, x, hg⟩ := Healing.Growing.signTickAt_of_calendar_at
     (simTraceAt_goldilocksRun S rho hn hv) (simTraceAt_signCalendar S rho hn _)
     (honest_key S rho h7) hτ ⟨m, e.symm⟩
-    ((simTraceAt_awake_bounds S rho hn _ _).2 ⟨by rw [hkey]; exact h8, hτ, h6⟩) h4
+    ((simTraceAt_awake_bounds S rho hn _ _).2 ⟨by rw [hkey]; exact h8, hτ, h6.trans h.within⟩) h4
   obtain ⟨k, ℓ, h9, h10, h11⟩ := Healing.toFG_call_of_signing_tick hg
   exact ⟨m, by
     by_contra hlt
@@ -149,7 +153,8 @@ theorem turns (hc : Clean S rho on) (h : Healthy (goldilocksAdvert A) rho gst)
     _, ℓ, Compose.projAC_callAt.1 h9, h10, h11⟩
 
 /-- **The fast lock of the last count is still there when a node signs**, with either setting. -/
-private theorem still_locked (hV : (text S rho hn).Valid) (hf : (run S rho hn c W η on).Follows)
+private theorem still_locked (hV : (text S rho hn).Valid (counts S rho hn))
+    (hf : (run S rho hn c W η on).Follows)
     {u : V} {i j t : Nat} (h3 : 4 * j + 6 ≤ t) (h4 : t ≤ 4 * j + 9)
     (hu : u ∈ (run S rho hn c W η on).upTo j 6)
     (hu' : t = 4 * j + 9 → u ∈ (run S rho hn c W η on).upTo (j + 1) 5)
@@ -178,11 +183,11 @@ private theorem still_locked (hV : (text S rho hn).Valid) (hf : (run S rho hn c 
       ⟨fun w hw => (ho ht).1 _ ⟨w, hw, rfl⟩, (ho ht).2⟩
 
 /-- **At its turn a node signs for the block of its last fast lock**, or for a higher one. -/
-theorem highest (hc : Clean S rho on) (hV : (text S rho hn).Valid)
+theorem highest (hc : Faithful S rho on) (hV : (text S rho hn).Valid (counts S rho hn))
     (hf : (run S rho hn c W η on).Follows)
-    (h : Healthy (goldilocksAdvert A) rho gst)
-    (hr : readyFrom (goldilocksAdvert A) rho gst ≤ time E (4 * s₀)) {G D z : Nat}
-    (hz : time E z ≤ rho.horizon) {u : V} (hu : u ∈ (run S rho hn c W η on).honest) {t : Nat}
+    (h : Service (healthyAdvert A) rho ahead gst till)
+    (hr : readyFrom (healthyAdvert A) rho gst ≤ time E (4 * s₀)) {G D z : Nat}
+    (hz : time E z ≤ till) {u : V} {t : Nat} (hu : u ∈ honestBy rho t)
     (h1 : 4 * s₀ ≤ t) (h2 : t ≤ z) (ht : (gadget S rho hn c W η G D on).turn u t) {j : Nat}
     (h3 : 4 * j + 6 ≤ t) (h4 : t ≤ 4 * j + 9) {C : Name S rho hn}
     (hw : (locksOf on (run S rho hn c W η on)).writes u j C)
@@ -203,8 +208,10 @@ theorem highest (hc : Clean S rho on) (hV : (text S rho hn).Valid)
   rw [e] at hcr' hK
   -- the lock is still there
   obtain ⟨L', m1, m2, m3, m4⟩ := still_locked hV hf h3 h4
-    (all_up hc h (since_ready hr (by omega)) ((time_le h3).trans hh) hu)
-    (fun e => all_up hc h (since_ready hr (by omega)) ((time_le (by omega)).trans hh) hu)
+    (all_up hc h (since_ready hr (by omega)) ((time_le h3).trans hh)
+      (honestBy_mono h3 hu))
+    (fun e => all_up hc h (since_ready hr (by omega)) ((time_le (by omega)).trans hh)
+      (honestBy_mono (by omega) hu))
     hi hw hcr hcr' ho
   have hroot := hcr'.1.trans m3
   have hlock := (hS.fast j L' hroot (by omega) m2).1 m1
@@ -257,13 +264,14 @@ theorem highest (hc : Clean S rho on) (hV : (text S rho hn).Valid)
       rwa [Nat.cast_zero, zero_mul, add_zero, add_zero] at this
     rw [← Obligations.Growing.projAC_state_at hrun hy]
     refine Healing.Growing.joined_of_restart_le_at (u := s₀ - 1) hrun
-      (noCollRun_simTraceAt S rho hn hc.valid hc.digests) hy ?_ (fun r _ _ hr' => ?_) rfl
+      (noCollRun_simTraceAt S rho hn hc.valid hc.digests) hy ?_ (fun r hr'' _ hr' => ?_) rfl
     · have := ts_time (E := E) S hn (s₀ - 1) 4
       rw [hk.time]
       refine this.trans_le (time_le ?_)
       omega
     · rw [h5]
-      exact (restarts_early hc h hr').trans (since_ready hr (by omega))
+      exact (restarts_early hc h hr' (hr''.trans (hk.time.trans_le hh))).trans
+        (since_ready hr (by omega))
   refine ⟨⟨F.root⟩, (source_iff hc).2 ⟨F, k, ⟨ℓ, hk, ?_⟩, rfl⟩, ?_⟩
   · rw [(ac_cut hc hk.call).1]
     change (AC.acToFG (par E S hn) _ Φ _).2 = _
@@ -272,46 +280,37 @@ theorem highest (hc : Clean S rho on) (hV : (text S rho hn).Valid)
   · rw [← show (⟨Y.root⟩ : Name S rho hn) = C from Name.ext eY]
     exact (hs.le Y hY.1 F (AC.deepest_mem hF).1.1.1).2 (hYZ.trans hZF)
 
-/-- **What a leader proposes is a block** that it takes at the start of the slot. -/
-theorem own_block (hc : Clean S rho on) (hf : (run S rho hn c W η on).Follows) {s : Nat} {p : V}
-    {Q : Chain.Proposal V (Name S rho hn)} (hQ : (p, Q) ∈ (run S rho hn c W η on).leaders (s + 1)) :
-    ∃ B k, B ∈ held S rho hn ∧ Q = proposal S rho hn ⟨B.root⟩ ∧ Q.block = ⟨B.root⟩ ∧
-      B.slot = s + 1 ∧ (simTraceAt S rho hn).AcceptAt (rho.ownKey p) k B ∧
-        (simTraceAt S rho hn).pos k ≠ 0 ∧ (simTraceAt S rho hn).time k = time E (4 * s + 4) := by
-  have hv : rho.ExecutionValid := ⟨hc.valid, hc.signed⟩
-  obtain ⟨-, ⟨-, hs, -⟩, hown⟩ := hf.proposes s p Q hQ
-  obtain ⟨m, b, -, -, rfl⟩ := hQ
-  change own S rho hn p (4 * s + 4) = _ at hown
-  unfold own at hown
-  dsimp only at hown
-  split_ifs at hown with hex
-  obtain ⟨k, h1, h2, h3⟩ := hex.choose_spec
-  generalize hex.choose = B at *
-  have hb := (Option.some.inj hown).symm
-  obtain rfl : b = B.root := by
-    have : (proposal S rho hn ⟨b⟩).block = ⟨b⟩ := by
-      unfold proposal
-      split_ifs <;> rfl
-    exact congrArg Name.root (this.symm.trans hb)
-  have hBh : B ∈ held S rho hn := by
-    have hh := (call_up S rho hn hv ⟨_, h1⟩).1
-    unfold held
-    rw [← blocks_eq S rho hn hv]
-    exact ⟨p, _, simTraceAt_time_nonneg S rho hn hc.valid k, hh,
-      (accepted_tree S rho hn hv hh h1 le_rfl).2⟩
-  refine ⟨B, k, hBh, rfl, hb, ?_, h1, h2, h3⟩
-  rw [hb] at hs
-  exact (proposal_eq hc hBh).1.symm.trans hs
+omit [Ordered S rho hn] in
+/-- **Its node proposed this block**, on a parent that it has. -/
+theorem own_parent (hc : Faithful S rho on) {p : V} {k : Nat} {B : Blk (params (E := E) S hn)}
+    (hB : (simTraceAt S rho hn).AcceptAt (rho.ownKey p) k B)
+    (hpos : (simTraceAt S rho hn).pos k ≠ 0) :
+    (simTraceAt S rho hn).ProposesAt (rho.ownKey p) k B ∧ ∃ P, B.parent = some P.root ∧
+      P ∈ ((simTraceAt S rho hn).state (rho.ownKey p) k).fg.tree := by
+  have hrun := simTraceAt_goldilocksRun S rho hn ⟨hc.valid, hc.signed⟩
+  have hnc := noCollRun_simTraceAt S rho hn hc.valid hc.digests
+  have hy := simTraceAt_call_honest S rho hn hc.valid hB
+  have h0 := hrun.time_nonneg k
+  have hX : (simTraceAt S rho hn).ProposesAt (rho.ownKey p) k B := by
+    rcases Compose.blockCall_cases (hrun.upTo h0).toLocalRun hy
+      ((Trace.upTo_callAt _).2 ⟨le_rfl, hB⟩) with hg | ⟨j, i, f, -, -, hP, d, y, -, hmk, -⟩
+    · exact absurd (hg.2.1 0 (List.length_pos_of_ne_nil hg.1)).2.2.2.1 hpos
+    · refine ⟨⟨⟨_, hB⟩, hpos⟩, ?_, ?_⟩ <;> rw [hmk]
+      · rfl
+      · exact hP.2.1
+  have hroot := simTrace_genesis_root_ok S rho hn
+  have hq : ∀ y, _ := fun y => Compose.requirements_from (params (E := E) S hn) (hrun.vstart y)
+  exact ⟨hX, Growing.LocalRun.proposal_parent_held hrun.toLocalRun hnc hroot hq hy hX⟩
 
 /-- **An honest leader's block has all votes** for the height of its parent that were signed as long
 before as today's slow messages may take. -/
-theorem carried (hc : Clean S rho on) (hV : (text S rho hn).Valid)
+theorem carried (hc : Faithful S rho on) (hV : (text S rho hn).Valid (counts S rho hn))
     (hf : (run S rho hn c W η on).Follows)
-    (h : Healthy (goldilocksAdvert A) rho gst)
-    (hr : readyFrom (goldilocksAdvert A) rho gst ≤ time E (4 * s₀)) {G : Nat} {s : Nat}
-    (hz : time E (4 * (s + 1)) ≤ rho.horizon) {p : V} {Q : Chain.Proposal V (Name S rho hn)}
+    (h : Service (healthyAdvert A) rho ahead gst till)
+    (hr : readyFrom (healthyAdvert A) rho gst ≤ time E (4 * s₀)) {G : Nat} {s : Nat}
+    (hz : time E (4 * (s + 1)) ≤ till) {p : V} {Q : Chain.Proposal V (Name S rho hn)}
     (hQ : (p, Q) ∈ (run S rho hn c W η on).leaders (s + 1)) {u : V}
-    (hu : u ∈ (run S rho hn c W η on).honest) {t : Nat}
+    (hu : u ∈ honestBy rho (4 * (s + 1))) {t : Nat}
     (ht : max t (4 * s₀) + (A.fgDelay + A.releaseGap) ≤ 4 * (s + 1))
     {x : FinalityVote (Name S rho hn)}
     (hx : x ∈ (gadget S rho hn c W η G (A.fgDelay + A.releaseGap) on).sends u t)
@@ -329,30 +328,37 @@ theorem carried (hc : Clean S rho on) (hV : (text S rho hn).Valid)
   have hy := simTraceAt_call_honest S rho hn hc.valid hB
   have h0 := hrun.time_nonneg k
   have hle := fun q (hq : q < k) => hrun.time_mono hq.le
-  have hX : (simTraceAt S rho hn).ProposesAt (rho.ownKey p) k B := by
-    rcases Compose.blockCall_cases (hrun.upTo h0).toLocalRun hy
-      ((Trace.upTo_callAt _).2 ⟨le_rfl, hB⟩) with hg | ⟨j, i, f, -, -, hP, d, y, -, hmk, -⟩
-    · exact absurd (hg.2.1 0 (List.length_pos_of_ne_nil hg.1)).2.2.2.1 hpos
-    · refine ⟨⟨⟨_, hB⟩, hpos⟩, ?_, ?_⟩ <;> rw [hmk]
-      · rfl
-      · exact hP.2.1
+  obtain ⟨hX, P, hpar, hP⟩ := own_parent hc hB hpos
   have hroot := simTrace_genesis_root_ok S rho hn
   have hq : ∀ y, _ := fun y => Compose.requirements_from (params (E := E) S hn) (hrun.vstart y)
-  obtain ⟨P, hpar, hP⟩ := Growing.LocalRun.proposal_parent_held hrun.toLocalRun hnc hroot hq hy hX
   rw [hpar, Option.getD_some] at hh he
   -- the vote has reached it
   obtain ⟨i, a, hs, hi, rfl⟩ := hx
-  have hxu : ∀ τ, rho.ownKey u ∈ honestKeysAt S rho τ := fun τ => by
+  have hxu : ∀ τ ≤ time E (4 * (s + 1)), rho.ownKey u ∈ honestKeysAt S rho τ := by
+    intro τ hτ
     rw [mem_honestKeysAt_iff, show rho.key (rho.ownKey u) = u from rho.key.apply_symm_apply u]
-    exact fun hf => hu (rho.faultyAt_mono (min_le_right _ _) hf)
+    exact fun hf => hu (rho.faultyAt_mono ((min_le_left _ _).trans hτ) hf)
   have hserv := (Obligations.Growing.fgAttServiceAt_iff _ _ _ _ _ _ _ _).1
     (Obligations.Growing.signed_row_service_psync_at S rho hn hv
-      (Obligations.releaseGapAt_of_assumptions A.healthy (pubOf E) hn)
-      (Int.mul_pos (Int.natCast_pos.2 A.fgDelay.pos) E.ΔAC_pos) le_rfl h.2.2.1)
-  have hkz : (simTraceAt S rho hn).time k ≤ rho.horizon := hk.trans_le hz
-  obtain ⟨q, hqk, hproc, -⟩ := hserv _ i a (hxu _) hs (fun _ _ _ _ _ => hxu _) (rho.ownKey p) k hy
-    ⟨_, hB⟩ hkz (fun _ v τ h1 h2 h3 => h.2.1.2 v τ h1 (h2.trans hkz) h3) (by
-      refine (deadline_le hc h p k (b := time E (max t (4 * s₀))) (max_le ?_ ?_) ?_).trans ?_
+      (Obligations.releaseGapAt_of_assumptions A (pubOf E) hn)
+      (Int.mul_pos (Int.natCast_pos.2 A.fgDelay.pos) E.ΔAC_pos) h.within h.slow)
+  have hkz : (simTraceAt S rho hn).time k ≤ till := hk.trans_le hz
+  have hrel : max ((simTraceAt S rho hn).time i) gst + (A.releaseGap : Time) * E.ΔAC ≤
+      time E (4 * (s + 1)) := by
+    have h1 : max ((simTraceAt S rho hn).time i) gst ≤ time E (max t (4 * s₀)) :=
+      max_le (hi.trans_le (time_le (le_max_left _ _)))
+        ((le_max_left _ _).trans (since_ready hr (by omega)))
+    have h2 : time E (max t (4 * s₀)) + (A.releaseGap : Time) * E.ΔAC =
+        time E (max t (4 * s₀) + A.releaseGap) := by
+      unfold time
+      push_cast
+      ring
+    exact ((Int.add_le_add_right h1 _).trans h2.le).trans (time_le (by omega))
+  obtain ⟨q, hqk, hproc, -⟩ := hserv _ i a
+    (hxu _ (hi.trans_le (time_le (by omega)))) hs
+    (fun _ _ _ _ _ => hxu _ hrel) (rho.ownKey p) k hy
+    ⟨_, hB⟩ hkz (fun _ v τ h1 h2 h3 => h.awake v τ h1 (h2.trans hkz) h3) (by
+      refine (deadline_le hc h p k (b := time E (max t (4 * s₀))) (max_le ?_ ?_) ?_ hkz).trans ?_
       · rw [hi]
         exact time_le (le_max_left _ _)
       · exact (le_max_left _ _).trans (since_ready hr (by omega))

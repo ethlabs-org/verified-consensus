@@ -21,59 +21,6 @@ namespace Consensus.Goldilocks.Healing
 
 open AC (ACParams Payload gbar)
 
-section Chain
-
-open _root_.Consensus.Goldilocks.Store
-
-variable {P : Params} {ACP : Type} {acp₀ : ACP} {H : Set (Fin P.n)} {U : Set (NodeBlock P ACP)}
-  {tr : FGTrace P ACP}
-
-/-- **Justification at one block**: a held block `X` on the held parent `Pr`, and a set `S` of
-validators that is a quorum for `Pr`'s chain, each with a target attestation for `Pr`'s entry in
-`X`'s payload or on `Pr`'s chain (with the finality pair `(h_j, J)` when `Pr`'s state has its
-previous height justified and the pair is not finalized): `X`'s state justifies `Pr`'s entry, and
-at a height whose previous height is justified it has `h_F = h_j`. If the pair is already
-finalized, the target quorum alone passes the loose-BJ gate. -/
-theorem justify_step' (hr : FGLocalRun acp₀ H U tr) {y : Fin P.n} (hy : y ∈ H)
-    {i : Nat}
-    {X Pr : NodeBlock P ACP} (hX : X ∈ (tr.store y i).tree) (hPr : Pr ∈ (tr.store y i).tree)
-    (hpar : X.parent = some Pr.root)
-    (S : Finset (Fin P.n))
-    (hS : P.fg.quorum.On ((tr.store y i).σ Pr.root).chain S)
-    (hrow : ∀ v ∈ S, ∃ a : FG.Att P.n, a.val = v ∧ a.h = ((tr.store y i).σ Pr.root).h ∧
-      a.T = ((tr.store y i).σ Pr.root).Th ∧ a.timeout = false ∧
-      (((tr.store y i).σ Pr.root).previousHeightJustified →
-        ((tr.store y i).σ Pr.root).hF < ((tr.store y i).σ Pr.root).hj →
-        a.fin = some (((tr.store y i).σ Pr.root).hj, ((tr.store y i).σ Pr.root).J)) ∧
-      (a ∈ X.fgPayload ∨ (tr.store y i).OnChain Pr a)) :
-    ((tr.store y i).σ X.root).hj = ((tr.store y i).σ Pr.root).h ∧
-      ((tr.store y i).σ X.root).J = ((tr.store y i).σ Pr.root).Th ∧
-      (((tr.store y i).σ Pr.root).previousHeightJustified →
-        ((tr.store y i).σ X.root).hF = ((tr.store y i).σ Pr.root).hj) := by
-  classical
-  set σ := (tr.store y i).σ Pr.root
-  have hstep := step_σ hr hy hX hpar
-  obtain ⟨bf, bt, brow⟩ := foldl_bits { σ with s := X.slot } X.fgPayload
-  have credit : ∀ v ∈ S,
-      v ∈ (X.fgPayload.foldl FG.ChainState.processAtt { σ with s := X.slot }).target ∧
-      (σ.previousHeightJustified → σ.hF < σ.hj →
-        v ∈ (X.fgPayload.foldl FG.ChainState.processAtt { σ with s := X.slot }).fin) := by
-    intro v hv
-    obtain ⟨a, rfl, hah, haT, hto, hfin, hin | ⟨Z, -, hZ, haZ⟩⟩ := hrow v hv
-    · obtain ⟨h1, h2⟩ := brow a hin hah haT
-      exact ⟨h1 hto, fun hb hp =>
-        h2 _ (hfin hb hp) (FG.ChainState.mem_pending.2 ⟨hp, rfl⟩)⟩
-    · obtain ⟨h1, h2⟩ := (rows_counted hr hy i hPr Z hZ a haZ).2 hah haT
-      exact ⟨bt (h1 hto), fun hb hp =>
-        bf (h2 _ (hfin hb hp) (FG.ChainState.mem_pending.2 ⟨hp, rfl⟩))⟩
-  obtain ⟨c, -, -, -, hc⟩ :=
-    chain_state_of_chain P ACP acp₀ _ (store_reachable hr hy i) Pr hPr
-  exact P.fg.justify_of_target_chain hc hstep
-    (P.fg.quorum.mono (fun v hv => (credit v hv).1) hS)
-    fun hb hp => P.fg.quorum.mono (fun v hv => (credit v hv).2 hb hp) hS
-
-end Chain
-
 section AnyAC
 
 variable {P : Params} {A : NodeAC P} {dg : Digest (List (FG.Att P.n)) A.Payload}
@@ -142,33 +89,6 @@ theorem proposal_rows_placed_from (h : Node.LocalRun proposer dg H sg tr ini)
     · rw [hdroot, haT]
 
 end AnyAC
-
-section Run
-
-variable {sp : ACParams}
-  {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)} {H : Set (Fin sp.n)}
-  {tr : GoldilocksTrace sp} {proposer : Nat → Fin sp.n}
-
-/-- **The attestations of an honest proposal** (`proposal_rows_placed_from` at the Goldilocks
-requirements from the run's starts). -/
-theorem proposal_rows_placed {ini : Fin sp.n → (goldilocksNode sp).State}
-    (hrun : GoldilocksRun proposer dg H tr ini)
-    (hnc : Compose.NoCollRun dg tr) {p : Fin sp.n} (hp : p ∈ H) {kX : Nat}
-    {X Pr : AC.Blk sp.n (List (FG.Att sp.n))}
-    (hX : tr.ProposesAt p kX X) (hpar : X.parent = some Pr.root)
-    (hPr : Pr ∈ (tr.state p kX).fg.tree) :
-    FGLocalRun (goldilocksNode sp).genesisPayload H (tr.HonestBlocks H) tr.projFG ∧
-      X ∈ (tr.projFG.store p (kX + 1)).tree ∧ Pr ∈ (tr.projFG.store p (kX + 1)).tree ∧
-      (tr.post kX).fg.σ X.root = (tr.projFG.store p (kX + 1)).σ X.root ∧
-      (tr.state p kX).fg.σ Pr.root = (tr.projFG.store p (kX + 1)).σ Pr.root ∧
-      ∀ att, (∃ k' < kX, tr.ProcessAttAt p k' att) →
-        att.h = ((tr.state p kX).fg.σ Pr.root).h → att.T = ((tr.state p kX).fg.σ Pr.root).Th →
-        att ∈ X.fgPayload ∨ (tr.projFG.store p (kX + 1)).OnChain Pr att :=
-  proposal_rows_placed_from hrun.toLocalRun
-    (fun y _ => Compose.requirements_from sp (hrun.vstart y)) hrun.genesis_root_ok hnc hp hX
-    hpar hPr
-
-end Run
 
 end Consensus.Goldilocks.Healing
 

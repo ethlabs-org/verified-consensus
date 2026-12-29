@@ -51,7 +51,7 @@ replay_leaf() { echo "EXEC replay $1"; echo '1024 0.01' >"$WORK/time.$1"; }
                 stubs += 'lake() { return 1; }\n'
             if changed:
                 # Isolate the result-file contract from graph selection (separate fixtures).
-                stubs += 'compute_changes() { BUILD_TARGETS=(); DECL_LIBS=(); do_surface=0; do_protected=0; do_comparator_config=0; do_audit=0; do_audit_tests=0; }\n'
+                stubs += 'compute_changes() { BUILD_TARGETS=(); DECL_LIBS=(); do_surface=0; do_protected=0; do_comparator_config=0; do_audit=0; do_audit_tests=0; do_proof_libs=0; }\n'
             if paths is not None:
                 # Real Git discovery and cone selection; only graph extraction is replaced.
                 stubs += '''
@@ -72,7 +72,13 @@ python3() {
                 modules = [("ConsensusLean", "ConsensusLean.Spec.Probe", "-", "trusted", "protected"),
                            ("ConsensusLean", "ConsensusLean.Lemmas.Probe", "ConsensusLean.Spec.Probe", "-", "-"),
                            ("Solution", "Solution", "ConsensusLean.Lemmas.Probe", "-", "-"),
-                           ("ConsensusLeanTest", "ConsensusLeanTest", "ConsensusLean.Spec.Probe", "-", "-")]
+                           ("ConsensusLeanTest", "ConsensusLeanTest", "ConsensusLean.Spec.Probe", "-", "-"),
+                           # `Far` reaches Solution only through the layers.
+                           ("ConsensusLean", "ConsensusLean.Lemmas.Far", "-", "-", "-"),
+                           ("Solution", "Solution", "ConsensusLeanLayers.Link", "-", "-")]
+                link = root / "layers/ConsensusLeanLayers/Link.lean"
+                link.parent.mkdir(parents=True)
+                link.write_text("module\npublic import ConsensusLean.Lemmas.Far\n")
                 modules = [row for row in modules if paths.get(row[1].replace(".", "/") + ".lean") != "deleted"]
                 (scripts / "graph.tsv").write_text("".join(f"{lib}\t{m}\t{dep}\n" for lib, m, dep, _, _ in modules) if graph else "")
                 (scripts / "inventory.tsv").write_text("".join(f"{lib}\t{m}\tleaf\tlayer\t{trust}\t{protected}\n"
@@ -297,6 +303,11 @@ python3() {
                  ({"ConsensusLean/Lemmas/Probe.lean": "modified"}, True, "changed", "downstream cone (built): 2 modules", "PLAN  3b axiom audit"),
                  ({"ConsensusLean/Lemmas/Probe.lean": "modified"}, True, "changed", "downstream cone (built): 2 modules", "SKIP  4 Spec surface: extensions"),
                  ({"ConsensusLean/Lemmas/Probe.lean": "deleted"}, True, "changed", "check-decls: ConsensusLean", "SKIP  4 Spec surface: extensions"),
+                 # Through the layers: a library change, a layer change, and a layer module that nothing certified uses (built and audited all the same).
+                 ({"ConsensusLean/Lemmas/Far.lean": "modified"}, True, "changed", "downstream cone (built): 2 modules", "PLAN  3b axiom audit"),
+                 ({"layers/ConsensusLeanLayers/Link.lean": "modified"}, True, "changed", "downstream cone (built): 1 modules", "PLAN  3b axiom audit"),
+                 ({"layers/ConsensusLeanLayers/Link.lean": "deleted"}, True, "changed", "downstream cone (built): 1 modules", "PLAN  3b axiom audit"),
+                 ({"layers/ConsensusLeanLayers/Aside.lean": "modified"}, True, "changed", "downstream cone (built): 0 modules", "PLAN  3b axiom audit"),
                  ({"docs/probe.md": "modified"}, False, "fast", "no import graph", "PLAN  1 build"),
                  ({"scripts/probe.py": "untracked"}, True, "fast", "with the self-tests", "PLAN  0 pins self-test"),
                  # Project data the checks read: everything runs, without the self-tests ...

@@ -167,7 +167,7 @@ theorem result_iff (h : Sees name slot held sampled Φ l) (v : SameVotes name wh
     have hR := (key R).2 ⟨h1, h2⟩
     refine ⟨R, rfl, hR, fun C hC => ?_⟩
     obtain ⟨h4, h5⟩ := (key C).1 hC
-    exact h3 C h4 h5 (share v.look_sub hc (tree h.tree) hC.2 hR.2)
+    exact h3 C h4 h5 (hC.2.wins.one v.look_sub hc (tree h.tree) hR.2.wins)
 
 /-! ## Early confirmations -/
 

@@ -82,10 +82,6 @@ theorem votePoint_eq : votePoint sp L A s =
     (votePoint sp L A s).latestConfirmed = A.latestConfirmed := by
   unfold votePoint; split <;> rfl
 
-theorem votePoint_view (Φ : Frm sp.n FGP) (σ : Nat) :
-    mergedVoteView sp (votePoint sp L A s) Φ σ = mergedVoteView sp A Φ σ := by
-  unfold votePoint; split <;> rfl
-
 theorem voterHead_eq (R : ACState sp.n) (Φ : Frm sp.n FGP) (t : Time) : voterHead sp R Φ t =
     getHead sp R Φ t (Φ.viableTree (voteDomain sp R Φ (sp.slot t)))
       (mergedVoteView sp R Φ (sp.slot t)) ((sp.slot t : Int) - 1) := by rfl

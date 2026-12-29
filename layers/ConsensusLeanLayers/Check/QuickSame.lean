@@ -36,8 +36,8 @@ theorem Same.blocks {H H' : Set (Lock B)} (h : Same H H') : Lock.block '' H \ {�
   rintro ⟨⟨L, hL, rfl⟩, h2⟩
   exact ⟨⟨L, (h.2 L hL).resolve_right fun h3 => h2 h3.1, rfl⟩, h2⟩
 
-/-- A rule writes the same with them. -/
-theorem Same.writes {H H' : Set (Lock B)} (h : Same H H') (j : Nat) (n : Past V B j) : (Today.locks count committee k c).writes j n H = (Today.locks count committee k c).writes j n H' := by
+/-- The fast locks written with them are the same. -/
+theorem Same.fast {H H' : Set (Lock B)} (h : Same H H') (j : Nat) (n : Past V B j) : fastLocks count committee (addsUp k c) j n H = fastLocks count committee (addsUp k c) j n H' := by
   have e1 : addsUp k c j H = addsUp k c j H' := by
     have e : {e | ∃ L ∈ H, L.kind = "fast" ∧ e = L.last} = {e | ∃ L ∈ H', L.kind = "fast" ∧ e = L.last} := Set.ext fun e =>
       ⟨fun ⟨L, hL, h1, h2⟩ => ⟨L, h.1 hL, h1, h2⟩, fun ⟨L, hL, h1, h2⟩ => ⟨L, (h.2 L hL).resolve_right fun h3 => h3.2 h1, h1, h2⟩⟩
@@ -45,9 +45,12 @@ theorem Same.writes {H H' : Set (Lock B)} (h : Same H H') (j : Nat) (n : Past V 
     rw [e]
   have e2 : ∀ X : B, (∀ M ∈ H, OneChain X M.block) ↔ ∀ M ∈ H', OneChain X M.block := fun X =>
     ⟨fun h1 M hM => (h.2 M hM).elim (h1 M) fun h2 => Or.inr (h2.1.le.trans bot_le), fun h1 M hM => h1 M (h.1 hM)⟩
-  refine Set.ext fun L => or_congr Iff.rfl ?_
+  refine Set.ext fun L => ?_
   change _ ∧ _ ∧ L.last = addsUp k c j H ∧ IsGreatest {X ∈ _ | ∀ M ∈ H, OneChain X M.block} _ ↔ _ ∧ _ ∧ L.last = addsUp k c j H' ∧ IsGreatest {X ∈ _ | ∀ M ∈ H', OneChain X M.block} _
   simp only [e1, e2]
+/-- And so is all that a rule writes. -/
+theorem Same.writes {H H' : Set (Lock B)} (h : Same H H') (j : Nat) (n : Past V B j) : (Today.locks count committee k c).writes j n H = (Today.locks count committee k c).writes j n H' :=
+  Set.ext fun L => or_congr Iff.rfl (Set.ext_iff.1 (h.fast j n) L)
 
 theorem moves_kind {v s S} (L : Lock B) : ((Locks.within Φ (Today.locks (B := B) count committee k c)).moves v s S L).kind = "fast" → L.kind = "fast" := fun h => pull_kind h
 theorem trims_kind {v s} (L : Lock B) : ((Locks.within Φ (Today.locks (B := B) count committee k c)).trims v s L).kind = "fast" → L.kind = "fast" := fun h => pull_kind h
@@ -57,6 +60,16 @@ theorem count_next {v s} : ((atCount k c committee Φ ((fun _ _ _ => [] : Quick 
   classical
   change (if v ∈ r.up s 5 then _ else _ : Stock B).older = if v ∈ r.up s 5 then _ else _
   split <;> rfl
+
+/-- If the locks are the same after a count, they are at the next one. -/
+theorem Same.counted [Finite V] {v s} (h : Same ((Quick.stock (Today.locks count committee k c) Φ (Fresh.fast k c) ((fun _ _ _ => [] : Quick V B)) twoProposals r) v s).older ((Locks.within Φ (Today.locks (B := B) count committee k c)).held v (r.diary twoProposals v) s)) :
+    Same ((atCount k c committee Φ ((fun _ _ _ => [] : Quick V B)) r) v s).older ((Locks.within Φ (Today.locks (B := B) count committee k c)).next v (r.diary twoProposals v) s ((Locks.within Φ (Today.locks (B := B) count committee k c)).held v (r.diary twoProposals v) s)) := by
+  classical
+  rw [count_next]
+  change Same (if (r.diary twoProposals v).settles s then _ else _) (if (r.diary twoProposals v).settles s then _ else _)
+  split
+  · exact h.image (fun L => ((Today.today_lowers (k := k) (c := c) (committee := committee) (Φ := Φ)).1 _ _ _ _).1) moves_kind
+  · exact h
 
 theorem held_same [Finite V] (ht : Tree B) (v : V) : ∀ s, ((Quick.stock (Today.locks count committee k c) Φ (Fresh.fast k c) ((fun _ _ _ => [] : Quick V B)) twoProposals r) v s).recent = ∅ ∧ Same ((Quick.stock (Today.locks count committee k c) Φ (Fresh.fast k c) ((fun _ _ _ => [] : Quick V B)) twoProposals r) v s).older ((Locks.within Φ (Today.locks (B := B) count committee k c)).held v (r.diary twoProposals v) s) := by
   classical
@@ -69,12 +82,7 @@ theorem held_same [Finite V] (ht : Tree B) (v : V) : ∀ s, ((Quick.stock (Today
   | succ s ih =>
     set HA := ((atCount k c committee Φ ((fun _ _ _ => [] : Quick V B)) r) v s).older with hHA
     set HB := (Locks.within Φ (Today.locks (B := B) count committee k c)).next v (r.diary twoProposals v) s ((Locks.within Φ (Today.locks (B := B) count committee k c)).held v (r.diary twoProposals v) s)
-    have h1 : Same HA HB := by
-      rw [hHA, count_next]
-      change Same (if (r.diary twoProposals v).settles s then _ else _) (if (r.diary twoProposals v).settles s then _ else _)
-      split
-      · exact ih.image (fun L => (low.1 _ _ _ _).1) moves_kind
-      · exact ih
+    have h1 : Same HA HB := ih.counted
     have h2 : Same ((Locks.within Φ (Today.locks (B := B) count committee k c)).trims v s '' HA) ((Locks.within Φ (Today.locks (B := B) count committee k c)).trims v s '' HB) := h1.image (fun L => (low.2 _ _ _).1) trims_kind
     have e1 : ((kept k c committee Φ ((fun _ _ _ => [] : Quick V B)) r) v s).recent = ∅ := Set.eq_empty_iff_forall_notMem.2 fun L hL => let ⟨M, hM, _⟩ := kept_from.2.1 L hL; let ⟨N, hN, _⟩ := count_recent M hM; let ⟨_, hw, _⟩ := (stock_own s).2 N hN; List.not_mem_nil hw
     have e2 : ((kept k c committee Φ ((fun _ _ _ => [] : Quick V B)) r) v s).new = ∅ := Set.eq_empty_iff_forall_notMem.2 fun L hL => let ⟨M, hM, _⟩ := kept_from.2.2 L hL; let ⟨_, hw, _⟩ := count_new M hM; List.not_mem_nil hw

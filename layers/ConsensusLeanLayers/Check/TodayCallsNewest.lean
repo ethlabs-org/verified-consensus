@@ -13,7 +13,8 @@ A node takes over the block that a new one finalized only if this is part of the
 that it goes by, and if some block above it is a place where the head may stop (`learn`). With few
 offenders neither can fail:
 
-* A chain that has left the height of a finalized block has left it with this block, so the block is
+* Where a block is finalized, no chain decided on another block of its height (`Record.Sole`). So a
+  chain that has left the height of a finalized block has left it with this block, so the block is
   on the chain (`final_below`).
 * The pair that the node goes by is of this height or of a greater one, and so is a block of the
   greatest height that it has. So the finalized block is below both. -/
@@ -24,11 +25,6 @@ open Chain Finality Framed
 
 variable {V B : Type} [PartialOrder B] [OrderBot B] {x : Text V B}
 
-/-- **What is used of few offenders**: no chain leaves the height of a finalized block with another
-one. -/
-@[expose] def Undisputed (x : Text V B) : Prop := ∀ b b' h T T', x.record.final b = some (h, T) →
-  Record.Passed (twoThirds V B) (x.record.leaving b') (h, T') → T = T'
-
 /-- **What a node knows**, if it goes by the newest finalized block. -/
 structure Newest (x : Text V B) (K : Known B) : Prop where
   sane : Sane x K
@@ -36,28 +32,28 @@ structure Newest (x : Text V B) (K : Known B) : Prop where
 
 section Texts
 
-variable (hx : x.Valid) (few : Undisputed x)
+variable {enough : B → Set V → Prop} (hx : x.Valid enough) (few : x.record.Sole x.justified enough)
 include hx few
 
 /-- **A chain above the height of a finalized block contains it.** -/
 theorem final_below {b c : B} {p : Nat × B} (hp : x.record.final b = some p)
     (hc : p.1 < x.record.height c) : p.2 ≤ c := by
-  obtain ⟨T, h1, -, h2⟩ := hx.rules.leave c p.1 (hx.rules.finalize b p.1 p.2 hp).1 hc
-  exact few b c p.1 p.2 T hp h2 ▸ h1
+  obtain ⟨T, -, h2⟩ := hx.rules.left (hx.rules.finalize b p.1 p.2 hp).1 hc
+  exact few b c p.1 p.2 T hp h2 ▸ h2.1
 
 theorem final_height {b : B} {p : Nat × B} (hp : x.record.final b = some p) :
     x.record.height p.2 = p.1 := by
   obtain ⟨h1, h2, -, -, -⟩ := hx.rules.finalize b p.1 p.2 hp
-  obtain ⟨T, -, h3, h4⟩ := hx.rules.leave b p.1 h1 h2
+  obtain ⟨T, h3, h4⟩ := hx.rules.left h1 h2
   exact few b b p.1 p.2 T hp h4 ▸ h3
 
 /-- And so does a block that was justified at this height or at a greater one. -/
 theorem final_justified {b c : B} {p q : Nat × B} (hp : x.record.final b = some p)
     (hq : x.justified c = some q) (hpq : p.1 ≤ q.1) : p.2 ≤ q.2 := by
-  obtain ⟨-, h1, h2⟩ := hx.justifies c q.1 q.2 hq
+  obtain ⟨h0, h1, h2⟩ := hx.justifies c q.1 q.2 hq
   rcases hpq.lt_or_eq with h | h
   · exact final_below hx few hp (h.trans_eq h1.symm)
-  · exact (few b c p.1 p.2 q.2 hp (by rw [h]; exact h2)).le
+  · exact (few b c p.1 p.2 q.2 hp (by rw [h]; exact ⟨h0, h2, .inr (.inl hq)⟩)).le
 
 /-- **Finalized blocks are on one chain**, the higher one last. -/
 theorem final_mono {b c : B} {p q : Nat × B} (hp : x.record.final b = some p)
@@ -66,7 +62,7 @@ theorem final_mono {b c : B} {p q : Nat × B} (hp : x.record.final b = some p)
   · exact final_below hx few hp (h.trans_eq (final_height hx few hq).symm)
   · refine (few b c p.1 p.2 q.2 hp ?_).le
     rw [h]
-    exact (hx.rules.finalize c q.1 q.2 hq).2.2.2.1
+    exact hx.rules.decided hq
 
 /-- **It stays so with each block that a node takes.** Today a chain finalizes only what it has
 justified (`later`). -/
@@ -211,19 +207,18 @@ theorem known_at (v : V) (t : Nat) : Q (r.at v t).known := by
 
 end Runs
 
-variable [Finite V] (hx : x.Valid)
-  (few : 3 * {v | x.record.Offends v}.ncard < Nat.card V)
+variable {enough : B → Set V → Prop} (hx : x.Valid enough)
+  (un : x.record.Sole x.justified enough)
   (later : ∀ b p, x.record.final b = some p → ∃ q, x.justified b = some q ∧ p.1 ≤ q.1)
-include hx few later
+include hx un later
 
 /-- **The root of a node is at or above every finalized block that it knows of**, at any time, also
-between two calls, if fewer than a third of the validators offended. -/
+between two calls, if no chain decided on another block where one is finalized. -/
 theorem newest {P : Parts V B} (hP : P.text = x) (r : Run P) (v : V) (t : Nat) :
     (∀ b ∈ (r.knows v t).chains, ∀ p, x.record.final b = some p → p.2 ≤ (r.knows v t).root) ∧
       ∀ i, ∀ b ∈ (r.within v t i).known.chains, ∀ p, x.record.final b = some p →
         p.2 ≤ (r.within v t i).known.root := by
   subst hP
-  have un : Undisputed P.text := undisputed hx.rules few
   have h0 : Newest P.text ⟨{⊥}, ⊥, none⟩ := by
     refine ⟨⟨Set.finite_singleton _, fun b hb a ha => ?_, rfl, Or.inl rfl, nofun⟩, ?_⟩
     · obtain rfl : b = ⊥ := hb

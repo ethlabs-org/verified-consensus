@@ -51,21 +51,21 @@ structure ShownSafe [Ordered S rho hn] (t₀ : Time) (on : Bool := false) : Prop
 
 /-- **What users see is safe by the heal point.** It is so from the count of some slot `p`, which is
 at most `X` slots after the bound of `InTime`. -/
-def EngineShownSafe (on : Bool := false) : Prop := ∀ (A : ContractAssumptions S)
-  (X : (goldilocksAdvert A).Idx) (gst : Time) (s₀ : Nat), Clean S rho on → LedRun S rho A X gst s₀ →
+def EngineShownSafe (on : Bool := false) : Prop := ∀ (A : HealthyAssumptions S)
+  (X : (healthyAdvert A).Idx) (gst : Time) (s₀ : Nat), Clean S rho on → LedRun S rho A X gst s₀ →
     ∃ _ : Ordered S rho hn, ∃ p,
       4 * p ≤ 4 * s₀ + 20 * S.k + 36 * (X.1 : Nat) + 16 * S.δt + 5 * A.signGap + slack on ∧
-        time E (4 * p + 6) ≤ healFrom (goldilocksAdvert A) rho .available X gst ∧
+        time E (4 * p + 6) ≤ healFrom (healthyAdvert A) rho .available X gst ∧
           ShownSafe S rho hn (time E (4 * p + 6)) on
 
 /-- **Users see their transactions within a bounded time.** If leaders come until the end of the
 run, then from some slot `a` on, which is over by the heal point: what users gave to honest nodes
 that are awake, by the start of slot `s`, every honest node shows from the count of slot `s + X`
 on, at all times. That is at most `4 X + 10` delays later. -/
-def EngineShownLive (on : Bool := false) : Prop := ∀ (A : ContractAssumptions S)
-  (X : (goldilocksAdvert A).Idx) (gst : Time) (s₀ : Nat), Clean S rho on → LedRun S rho A X gst s₀ →
-    LedOn (shapeLeaders S) (goldilocksAdvert A) rho .available X
-      (readyFrom (goldilocksAdvert A) rho gst) rho.horizon →
+def EngineShownLive (on : Bool := false) : Prop := ∀ (A : HealthyAssumptions S)
+  (X : (healthyAdvert A).Idx) (gst : Time) (s₀ : Nat), Clean S rho on → LedRun S rho A X gst s₀ →
+    LedOn (shapeLeaders S) (healthyAdvert A) rho .available X
+      (readyFrom (healthyAdvert A) rho gst) rho.horizon →
       ∃ _ : Ordered S rho hn, ∃ a, InTime S rho A X gst s₀ a on ∧
         ∀ s ≥ a, ∀ v t, time E (4 * (s + (X.1 : Nat)) + 6) ≤ t → t ≤ rho.horizon →
           rho.point.HonestAt v t → ∀ x, rho.point.SubmittedToSome x (time E (4 * s)) →

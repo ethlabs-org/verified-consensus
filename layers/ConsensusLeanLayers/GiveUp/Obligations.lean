@@ -1,5 +1,6 @@
 module
 public import ConsensusLeanLayers.Chain.Laws
+public import ConsensusLeanLayers.FastLocks.Rule
 public import ConsensusLeanLayers.GiveUp.Rule
 
 @[expose] public section
@@ -22,7 +23,7 @@ def GivingUpLowers : Prop := ∀ (V B : Type) [PartialOrder B] [OrderBot B] (ρ 
 fewer than half of the committee. -/
 def GivingUpKeeps : Prop := ∀ (V B : Type) [PartialOrder B] [OrderBot B] (P : Parts V B)
   (r : Run V B) (ρ : LockRule V B) (committee : Nat → Set V), Counts P.size → r.Follows P →
-    (∀ s, 2 * P.size s (r.others s) < P.size s (committee s)) →
+    Chain.FewOthers P.size committee r.others →
       ({ writes := ρ, moves := fun _ => givingUp P.size committee } : Locks V B).Keeps r P
 
 end Consensus.Layers.GiveUp

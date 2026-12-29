@@ -36,7 +36,7 @@ theorem freeze_eq (s : Nat) : freeze (params r) (s + 1) = time r (4 * s + 3) := 
   push_cast; ring
 
 /-- **Different votes of the payload committee stay different**, if no two headers have one digest. -/
-theorem reports_injective (hc : Clean r) : (reports r).Injective := by
+theorem reports_injective (hc : Faithful r) : (reports r).Injective := by
   classical
   have no : ∀ {x y : Sample}, (∃ A ∈ HonestBlocks r, A.root = x.root ∧ A.acPayload.bid.digest = x.digest) → (⟨x.root⟩ : Name r) ≠ never r (Nat.pair (Nat.pair y.root y.digest) y.yes.toNat) := fun ⟨A, hA, e, _⟩ h' => never_ne hA _ (e.trans (congrArg Slots.Name.root h'))
   rintro ⟨a, d, b⟩ ⟨a', d', b'⟩ e
@@ -97,11 +97,11 @@ theorem now (h : Good t m) {C : Beacon (Fintype.card V)} (hC : C ∈ m.fg.tree) 
   exact h2.trans (ProtocolBlocks.slot_mono (params r) h0 h1)
 
 /-- A place of a block that the node has, above its root, is one of its frame. -/
-theorem in_frame [Ordered r] (hc : Clean r) (h : Good t m) {A : Beacon (Fintype.card V)} (hA : A ∈ m.fg.tree) (hr : m.root.block ≤ (⟨A.root⟩ : Name r)) : A ∈ m.fg.toFrame.tree :=
+theorem in_frame [Ordered r] (hc : Faithful r) (h : Good t m) {A : Beacon (Fintype.card V)} (hA : A ∈ m.fg.tree) (hr : m.root.block ≤ (⟨A.root⟩ : Name r)) : A ∈ m.fg.toFrame.tree :=
   ⟨hA, (h.isStore.le_iff (sound hc) (Goldilocks.Store.cache_invariants _ _ _ _ h.fine.reach).1 hA).1 hr⟩
 
 /-- **The payload votes of slot `s`** that a node goes by. -/
-theorem sameMail (hc : Clean r) (h : Good t m) {s : Nat} (hb : ∀ x ∈ m.ac.ptc, x.2 < time r (4 * s + 6)) {cut : PayloadVotes V (Name r)} {T : Time}
+theorem sameMail (hc : Faithful r) (h : Good t m) {s : Nat} (hb : ∀ x ∈ m.ac.ptc, x.2 < time r (4 * s + 6)) {cut : PayloadVotes V (Name r)} {T : Time}
     (hcut : cut = {x | ∃ y u, (y, u) ∈ m.ac.ptc ∧ u < T ∧ y.slot = s ∧ x = (r.2.key y.signer, reports r y.target)}) :
     EpbsRules.SameMail Slots.Name.root r.2.key.symm m.fg.toFrame m.ac.ptc s T cut (m.payloads s) (reports r) := by
   classical
@@ -170,7 +170,7 @@ section Voter
 variable [Ordered r] (c W η : Time)
 
 /-- **A block of the slot before is on this payload**, for the one proposal `C'` of slot `s + 1`: its parent is the block, and it has the payload. -/
-theorem on_iff (hc : Clean r) (ho : (honest r).Nonempty) {t : Time} {m : Moment r} (h : Good t m) {s : Nat} {C C' : Beacon (Fintype.card V)} (hC : C ∈ m.fg.toFrame.tree) (hC' : C' ∈ m.fg.toFrame.tree) (hs : C.slot = s) (hs' : C'.slot = s + 1) :
+theorem on_iff (hc : Faithful r) (ho : (honest r).Nonempty) {t : Time} {m : Moment r} (h : Good t m) {s : Nat} {C C' : Beacon (Fintype.card V)} (hC : C ∈ m.fg.toFrame.tree) (hC' : C' ∈ m.fg.toFrame.tree) (hs : C.slot = s) (hs' : C'.slot = s + 1) :
     (⟨⟨C.root⟩, .paid⟩ : Spot r) ≤ ⟨⟨C'.root⟩, .open⟩ ↔ ChildBinds C C' .full := by
   have S := h.sees hc
   have eC := slot_eq hc (h.is hC.1)
@@ -200,7 +200,7 @@ theorem on_iff (hc : Clean r) (ho : (honest r).Nonempty) {t : Time} {m : Moment 
       rw [h4] at hp; cases hp
 
 /-- **What a voter knows** of blocks, payloads and proposals. -/
-theorem voter (hc : Clean r) (ho : (honest r).Nonempty) {v : V} {s : Nat} (hv : v ∈ (run r c W η).up s 5) :
+theorem voter (hc : Faithful r) (ho : (honest r).Nonempty) {v : V} {s : Nat} (hv : v ∈ (run r c W η).up s 5) :
     let m := EpbsRun.at r v (4 * s + 5)
     EpbsRules.Voter Slots.Name.root slot m.ac m.fg.toFrame (sp := params r) (run r c W η) (mail r) v s (domain (run r c W η) v s) ((run r c W η).received (s + 1) v) := by
   intro m
@@ -288,7 +288,7 @@ theorem voter (hc : Clean r) (ho : (honest r).Nonempty) {v : V} {s : Nat} (hv : 
       exact ⟨A, u, hA, of_lt_of.2 hu, rfl, fun _ => ⟨P, w, hP, of_lt_of.2 hw, hb⟩⟩
 
 /-- **The votes of the payload committee** that a voter uses. -/
-theorem mail_voter (hc : Clean r) {v : V} {s : Nat} (hv : v ∈ (run r c W η).up s 5) :
+theorem mail_voter (hc : Faithful r) {v : V} {s : Nat} (hv : v ∈ (run r c W η).up s 5) :
     let m := EpbsRun.at r v (4 * s + 5)
     EpbsRules.SameMail Slots.Name.root r.2.key.symm m.fg.toFrame m.ac.ptc s (freeze (params r) (s + 1)) ((mail r).votes v s 3) ((mail r).votes v s 5) (reports r) := by
   intro m

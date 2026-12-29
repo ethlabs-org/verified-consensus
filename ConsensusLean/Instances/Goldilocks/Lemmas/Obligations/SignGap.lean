@@ -23,23 +23,6 @@ namespace Consensus.Goldilocks.Obligations
 open AsChainShape
 open Consensus.Model (Public)
 
-/-- The final gap of the assumption set is the release-gap final gap at its parameters. -/
-theorem _root_.Consensus.Goldilocks.HealthyAssumptions.finalSlots_eq {S : Setup}
-    (A : HealthyAssumptions S) :
-    A.finalSlots = releaseFinalSlots A.fgSlots A.releaseGap A.signGap := by
-  have := A.two_le_fgSlots
-  rw [VoteTiming.finalSlots, finalSlotsOf, releaseFinalSlots_eq]
-  omega
-
-/-- The timeout pays the FG delay, the release wait and the signing wait:
-`4·fgSlots + R + G ≤ 4·δ_t`. -/
-theorem _root_.Consensus.Goldilocks.HealthyAssumptions.fgSlots_releaseGap_signGap_le
-    {S : Setup} (A : HealthyAssumptions S) :
-    4 * A.fgSlots + A.releaseGap + A.signGap ≤ 4 * S.δt := by
-  have := A.finalSlots_lt_δt
-  unfold VoteTiming.finalSlots finalSlotsOf at this
-  omega
-
 /-- The setup's signing calendar has signing gap `A.signGap` from time `0` on. -/
 theorem signGapAt_of_assumptions {S : Setup} (A : HealthyAssumptions S) (pub : Public)
     (hn : 1 ≤ pub.n) :
@@ -51,22 +34,5 @@ theorem releaseGapAt_of_assumptions {S : Setup} (A : HealthyAssumptions S) (pub 
     (hn : 1 ≤ pub.n) :
     ReleaseGapAt (S.params pub hn).toParams (S.release pub) A.releaseGap 0 :=
   fun y t ht => A.release_liveness pub y t ht
-
-/-- The timeout pays the signing wait of the reset's update round: `3 + ⌈G/4⌉ ≤ δ_t`. -/
-theorem signGap_δt {S : Setup} (A : HealthyAssumptions S) : 3 + (A.signGap + 3) / 4 ≤ S.δt := by
-  have := A.finalSlots_lt_δt
-  have := A.two_le_fgSlots
-  unfold VoteTiming.finalSlots finalSlotsOf at *
-  omega
-
-/-- The heal margin covers the nonfinal reset reserve and five signing waits. -/
-theorem healthyHeal_ge_reset_signGap {S : Setup} (A : HealthyAssumptions S)
-    (cap : Capability) (X : ℕ+) :
-    (healthyCatchUp S A : Nat) + (healthyResetCoeff S X + 8 * S.k + 4 * (X : Nat) + 34) + 3 +
-      5 * A.signGap ≤ healthyHeal S A cap X := by
-  rw [healthyHeal_val, healthyResetCoeff_val]
-  have := healthyMargin_ge S A X
-  have := A.six_le_δt
-  omega
 
 end Consensus.Goldilocks.Obligations

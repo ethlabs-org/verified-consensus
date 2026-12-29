@@ -134,26 +134,6 @@ theorem Sends.not_restart {y : V} {i : Nat} (h : Sends r y i) (w : Time) :
     r.2.events[i]? ≠ some (.restart y w) := by
   obtain ⟨t, h | ⟨o, h⟩⟩ := h <;> rw [h] <;> nofun
 
-/-- A restart after a tick or delivery has a later time: at one time, restarts come first. -/
-theorem Sends.lt_restart (hv : (epbsSystem ep V).Valid r) {y : V} {i j : Nat} {w : Time}
-    (h : Sends r y i) (hij : i < j) (hj : r.2.events[j]? = some (.restart y w)) :
-    evtTime r i < w := by
-  have hjl := (List.getElem?_eq_some_iff.mp hj).1
-  have hk := List.pairwise_iff_getElem.mp hv.sorted i j (hij.trans hjl) hjl hij
-  rw [(List.getElem?_eq_some_iff.mp hj).2] at hk
-  obtain ⟨t, h | ⟨o, h⟩⟩ := h <;> rw [(List.getElem?_eq_some_iff.mp h).2] at hk <;>
-    rw [evtTime_of_getElem h] <;> exact hk.resolve_right (by simp [Event.phase])
-
-/-- Without a restart after `S`, a node does not restart between an event of it at or after `S`
-and `k`. -/
-theorem Sends.no_restart (hv : (epbsSystem ep V).Valid r) {y : V} {e k : Nat} {S : Time}
-    (h : Sends r y e) (hS : S ≤ evtTime r e)
-    (hrs : ∀ j ≤ k, RestartAt r y j → evtTime r j ≤ S) {j : Nat} (hej : e < j) (hjk : j < k)
-    (w : Time) : r.2.events[j]? ≠ some (.restart y w) := fun hj => by
-  have hw : evtTime r j = w := evtTime_of_getElem hj
-  exact ((hrs j hjk.le (atCut_succ_restart y hj).2.1).trans hS).not_gt
-    (hw ▸ h.lt_restart hv hej hj)
-
 /-- The node's clock and pool before event `i` are bounded by any time not before the cut. -/
 theorem poolBound_atCut (hv : (epbsSystem ep V).Valid r) (y : V) {i : Nat}
     (hi : i < r.2.events.length) (hP : PoolInv r y i) :
@@ -214,36 +194,6 @@ theorem deadline_le {y : V} {k : Nat} {τ δ S : Time}
     have : max τ (evtTime r j) ≤ max τ S := max_le_max le_rfl (h j hj hR)
     simp only [Option.elim_some]
     linarith
-
-/-- A restart up to the cut `k` is not after the last one. -/
-private theorem lastRestart_of_restartAt {y : V} {j k : Nat} (hR : RestartAt r y j) (hk : j ≤ k) :
-    ∃ l, j ≤ l ∧ l < r.2.events.length ∧ lastRestart r y k = some (evtTime r l) := by
-  classical
-  by_cases h : RestartAt r y k
-  · exact ⟨k, hk, h.choose_spec.1.1, by simp [lastRestart, List.range_succ, h]⟩
-  · obtain ⟨n, rfl⟩ : ∃ n, k = n + 1 :=
-      Nat.exists_eq_succ_of_ne_zero fun h0 => h (by rwa [h0, ← Nat.le_zero.mp (h0 ▸ hk)])
-    obtain ⟨l, hl, hlt, he⟩ := lastRestart_of_restartAt hR
-      (Nat.le_of_lt_succ (lt_of_le_of_ne hk (by rintro rfl; exact h hR)))
-    refine ⟨l, hl, hlt, he ▸ ?_⟩
-    unfold lastRestart
-    rw [List.range_succ, List.filter_append, List.filter_singleton]
-    simp [h]
-
-/-- A later cut's deadline is not earlier: its last restart is not earlier. -/
-theorem deadline_mono (hv : (epbsSystem ep V).Valid r) {y : V} {k' k : Nat}
-    (hk : k' ≤ k) (τ δ : Time) : deadline r y k' τ δ ≤ deadline r y k τ δ := by
-  unfold deadline
-  cases hl' : lastRestart r y k' with
-  | none =>
-    cases lastRestart r y k with
-    | none => exact le_rfl
-    | some w => exact add_le_add_left (le_max_left τ w) δ
-  | some w' =>
-    obtain ⟨j', hj', hR', rfl⟩ := lastRestart_some hl'
-    obtain ⟨l, hjl, hl, he⟩ := lastRestart_of_restartAt hR' (hj'.trans hk)
-    rw [he]
-    exact add_le_add_left (max_le_max_left τ (evtTime_mono hv hjl hl)) δ
 
 /-- A logged AC entry of `y` at event `e` that is not silent comes from a tick or delivery
 of `y`. -/
@@ -306,27 +256,6 @@ theorem mem_talliesAt (hv : (epbsSystem ep V).Valid r) {y : V} {i : Nat}
         AC.FullReady q h (Reads.atCut r y (i + 1)).node.ac ∧
         FrameAbove (Reads.atCut r y i) (Reads.atCut r y (i + 1)) q := by
   obtain ⟨qs, hqs, hall⟩ := tallies_event hv y i
-  exact hall q (mem_of_talliesAt hqs hq) h hh
-
-/-- The new tallies of an event with an emitted HEAD read the erased frame of the logged AC
-call that emits it. -/
-theorem tallies_event_frame (hv : (epbsSystem ep V).Valid r) (y : V) (i : Nat) :
-    ∃ qs, (Reads.atCut r y (i + 1)).node.ac.tallies = qs ++ (Reads.atCut r y i).node.ac.tallies ∧
-      ∀ q ∈ qs, ∀ h, q.emittedHead = some h →
-        ∃ e ∈ eventLog r y i, ∃ ℓ, e.cut = .ac ℓ ∧ (∃ em ∈ ℓ.emits, em.msg = .head h) ∧
-          q.frame = eraseFrame ℓ.frame := by
-  obtain ⟨qs, hqs, hall⟩ := newTally_event hv y i
-  exact ⟨qs, hqs, fun q hq h hh => ((hall q hq).cast h hh).1⟩
-
-/-- **A recorded emission reads its emitting call's erased frame**: a tally of event `i` with an
-emitted HEAD was recorded by a logged AC call of the event that emits it, on that call's erased
-frame. -/
-theorem mem_talliesAt_frame (hv : (epbsSystem ep V).Valid r) {y : V} {i : Nat}
-    {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r y i) {h : HeadVote (Fintype.card V)}
-    (hh : q.emittedHead = some h) :
-    ∃ e ∈ eventLog r y i, ∃ ℓ, e.cut = .ac ℓ ∧ (∃ em ∈ ℓ.emits, em.msg = .head h) ∧
-      q.frame = eraseFrame ℓ.frame := by
-  obtain ⟨qs, hqs, hall⟩ := tallies_event_frame hv y i
   exact hall q (mem_of_talliesAt hqs hq) h hh
 
 /-- A restart call of `y` is a restart event of `y`. -/
@@ -398,11 +327,6 @@ private theorem newTally_of_talliesAt (hv : (epbsSystem ep V).Valid r) {y : V} {
     exact ⟨hs, hall q (mem_of_talliesAt hqs hq)⟩
   · exact nomatch mem_of_talliesAt (qs := []) (atCut_succ_restart_tallies y he) hq
 
-/-- An event with a tally is a tick or a delivery. -/
-theorem sends_of_talliesAt (hv : (epbsSystem ep V).Valid r) {y : V} {i : Nat}
-    {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r y i) : Sends r y i :=
-  (newTally_of_talliesAt hv hq).1
-
 /-- What a regular or voter tally of an event reads. -/
 private theorem read_event (hv : (epbsSystem ep V).Valid r) {y : V} {i : Nat}
     {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r y i) :
@@ -435,21 +359,6 @@ theorem regular_event (hv : (epbsSystem ep V).Valid r) (y : V) {i : Nat}
   let ⟨hi, hl, hr, ht, A, h, hA⟩ := read_event hv hq
   ⟨hi, hl, hr, ht, A, h.1 hk, hA⟩
 
-/-- **A voter tally of an event** is read by a walk of an AC call of the event on a state `A`
-whose pool lies between the cuts around it, with the cut's restart time, at a time at most the
-event's. -/
-theorem voter_event (hv : (epbsSystem ep V).Valid r) (y : V) {i : Nat}
-    {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r y i) (hk : q.kind = .voter) :
-    i < r.2.events.length ∧ eventLog r y i ≠ [] ∧ (∀ w, r.2.events[i]? ≠ some (.restart y w)) ∧
-      q.time ≤ evtTime r i ∧ ∃ A : State (Fintype.card V),
-        AC.VoterTally (sp := params (Reads.atCut r y i)) A q ∧
-        (∀ x ∈ (Reads.atCut r y i).node.ac.heads, x ∈ A.heads) ∧
-        (∀ x ∈ A.heads, x ∈ (Reads.atCut r y (i + 1)).node.ac.heads) ∧
-        A.restartTime = (Reads.atCut r y i).node.ac.restartTime ∧
-        RegFrame (Reads.atCut r y i) (Reads.atCut r y (i + 1)) A q :=
-  let ⟨hi, hl, hr, ht, A, h, hA⟩ := read_event hv hq
-  ⟨hi, hl, hr, ht, A, h.2 hk, hA⟩
-
 /-- **The store log of every event**: `StoreLog` from the cut before it to the cut after it, at
 its time. -/
 private theorem storeLog_event (hv : (epbsSystem ep V).Valid r) (y : V) (i : Nat) :
@@ -464,15 +373,6 @@ private theorem storeLog_event (hv : (epbsSystem ep V).Valid r) (y : V) (i : Nat
     rw [List.mem_singleton.mp he] at h
     cases h
 
-/-- **Readiness at acceptance across an event, per entry**: every block new in a node's store
-over event `i` is accepted by an entry of the event's log, and a FULL-binding parent's payload is
-ready in that entry's own pre-state (`AcceptLog`). -/
-theorem acceptLog_event (hv : (epbsSystem ep V).Valid r) (y : V) (i : Nat) :
-    AcceptLog (Reads.atCut r y i) (Reads.atCut r y (i + 1)) (eventLog r y i) :=
-  acceptLog_iff.mpr fun D hD hn =>
-    let ⟨e, he, hc, ρ, C, hp, hC, hr⟩ := (storeLog_event hv y i).accept D hD hn
-    ⟨e, he, hc, ρ, C, hp, hC, fun hf => (hr hf).1⟩
-
 theorem fg_blocks_mono (hv : (epbsSystem ep V).Valid r) (y : V) {i m : Nat} (h : i ≤ m)
     {ρ : Nat} {X : Beacon (Fintype.card V)}
     (hX : (Reads.atCut r y i).node.fg.blocks ρ = some X) :
@@ -480,27 +380,6 @@ theorem fg_blocks_mono (hv : (epbsSystem ep V).Valid r) (y : V) {i m : Nat} (h :
   induction m, h using Nat.le_induction with
   | base => exact hX
   | succ m _ ih => exact (storeLog_event hv y m).grow ρ X ih
-
-/-- **The finalized block only advances**: across one event, the new finalized block descends
-from the old one in the new store (a restart keeps the store). -/
-theorem F_anc_succ (hv : (epbsSystem ep V).Valid r) (y : V) (i : Nat) :
-    Goldilocks.Anc (Reads.atCut r y (i + 1)).node.fg.tree (Reads.atCut r y i).node.fg.F
-      (Reads.atCut r y (i + 1)).node.fg.F := by
-  rcases event_cases r y i with ⟨h, -⟩ | hs | ⟨w, he⟩
-  · rw [h]
-    exact .refl
-  · exact (hs.frame hv).fmono
-  · rw [(atCut_restart he).1]
-    exact .refl
-
-/-- `F_anc_succ` across cuts `i ≤ m`. -/
-theorem F_anc_le (hv : (epbsSystem ep V).Valid r) (y : V) {i m : Nat} (h : i ≤ m) :
-    Goldilocks.Anc (Reads.atCut r y m).node.fg.tree (Reads.atCut r y i).node.fg.F
-      (Reads.atCut r y m).node.fg.F := by
-  induction m, h using Nat.le_induction with
-  | base => exact .refl
-  | succ m _ ih =>
-    exact (ih.mono fun X hX => fg_blocks_mono hv y (Nat.le_succ m) hX).trans (F_anc_succ hv y m)
 
 theorem tree_first (y : V) {m : Nat} {D : Beacon (Fintype.card V)}
     (hD : D ∈ (Reads.atCut r y m).node.fg.tree) :
@@ -548,29 +427,6 @@ theorem tree_zero_parent {y : V} {D : Beacon (Fintype.card V)}
   obtain rfl := (Option.some.inj h).symm
   simp [Goldilocks.Params.genesisBlock]
 
-/-- **An event's ancestors of a stored block are stored**: a later store's ancestors of a block in
-an earlier, reachable store are in the earlier store. -/
-theorem anc_stored (hv : (epbsSystem ep V).Valid r) (y : V) {m j : Nat} (hmj : m ≤ j)
-    {P X : Beacon (Fintype.card V)} (hP : P ∈ (Reads.atCut r y m).node.fg.tree)
-    (hX : (Reads.atCut r y j).node.fg.Anc X P) : X ∈ (Reads.atCut r y m).node.fg.tree := by
-  have hreach := (AC.nodeChain_iff.mp (Family.nodeChain_atCut r y m)).1
-  have hacc := Goldilocks.Store.accepted_tree _ _ _ _ hreach
-  induction hX using Relation.ReflTransGen.head_induction_on with
-  | refl => exact hP
-  | @head X' Y hpar _ ih =>
-    obtain ⟨hXj, hYj, hYp⟩ := hpar
-    -- `Y` is stored at `m`, so its parent is
-    have hYm := ih
-    rcases (hacc.2.2.2 Y hYm).cases_tail with hg | ⟨Z, -, hZ⟩
-    · subst hg; simp [Goldilocks.Params.genesisBlock] at hYp
-    · obtain ⟨hZm, -, hYZ⟩ := hZ
-      have hr : Z.root = X'.root := Option.some.inj (hYZ.symm.trans hYp)
-      have hZj := fg_blocks_mono hv y hmj (hZm : (Reads.atCut r y m).node.fg.blocks Z.root = some Z)
-      have hXj' : (Reads.atCut r y j).node.fg.blocks X'.root = some X' := hXj
-      rw [hr, hXj'] at hZj
-      obtain rfl := Option.some.inj hZj
-      exact hZm
-
 /-- **The AC block log at every cut**: erased entries, each stamped at most the time of every
 event from the one before the cut on. -/
 private theorem blocks_inv (hv : (epbsSystem ep V).Valid r) (y : V) (i : Nat) :
@@ -599,34 +455,11 @@ private theorem blocks_inv (hv : (epbsSystem ep V).Valid r) (y : V) (i : Nat) :
       rw [h1]
       exact fun x hx => ⟨(ih x hx).1, fun k hk hkl => (ih x hx).2 k (by omega) hkl⟩
 
-/-- AC block entries are erased. -/
-theorem blocks_erased (hv : (epbsSystem ep V).Valid r) (y : V) (i : Nat) :
-    ∀ x ∈ (Reads.atCut r y i).node.ac.blocks, eraseBlock x.1 = x.1 :=
-  fun x hx => (blocks_inv hv y i x hx).1
-
-/-- AC block entries persist. -/
-theorem blocks_persist (hv : (epbsSystem ep V).Valid r) (y : V) {m m' : Nat}
-    (h : m ≤ m') {x : Beacon (Fintype.card V) × Time}
-    (hx : x ∈ (Reads.atCut r y m).node.ac.blocks) : x ∈ (Reads.atCut r y m').node.ac.blocks := by
-  induction m', h using Nat.le_induction with
-  | base => exact hx
-  | succ m' _ ih =>
-    exact ((storeLog_event hv y m').blocks fun x hx => (blocks_inv hv y m' x hx).1).1 x ih
-
 /-- AC block entries are stamped at most the time of every event from the one before the cut on. -/
 theorem blocks_stamp_le (hv : (epbsSystem ep V).Valid r) (y : V) (i : Nat) :
     ∀ x ∈ (Reads.atCut r y i).node.ac.blocks, ∀ k, i ≤ k + 1 → k < r.2.events.length →
       x.2 ≤ evtTime r k :=
   fun x hx => (blocks_inv hv y i x hx).2
-
-/-- A block stored at cut `m + 1` has an AC block entry by then, stamped at most event `m`'s
-time, and kept at every later cut. -/
-theorem stored_block_entry (hv : (epbsSystem ep V).Valid r) (y : V) {m m' : Nat}
-    (hm : m < r.2.events.length) (hmm : m + 1 ≤ m') {B : Beacon (Fintype.card V)}
-    (hB : B ∈ (Reads.atCut r y (m + 1)).node.fg.tree) :
-    ∃ u, (eraseBlock B, u) ∈ (Reads.atCut r y m').node.ac.blocks ∧ u ≤ evtTime r m := by
-  obtain ⟨u, hu⟩ := (blockCorrespondence_iff.mp (blockCorrespondence_atCut r y (m + 1))).1 B hB
-  exact ⟨u, blocks_persist hv y hmm hu, (blocks_inv hv y (m + 1) _ hu).2 m le_rfl hm⟩
 
 /-- **An optimistic tally of an event** read in its slot before `ts s + 2Δ`, with its supporters
 in the pool after the event. -/
@@ -634,66 +467,6 @@ theorem optimistic_event (hv : (epbsSystem ep V).Valid r) (y : V) {i : Nat}
     {q : Tally (Fintype.card V)} (hq : q ∈ Reads.talliesAt r y i) (hk : q.kind = .optimistic) :
     AC.OptTally (sp := params (Reads.atCut r y i)) (Reads.atCut r y (i + 1)).node.ac q :=
   (newTally_of_talliesAt hv hq).2.opt hk
-
-/-- A tick event logs its tick duty's AC call. -/
-theorem tick_isCall (hv : (epbsSystem ep V).Valid r) {y : V} {k : Nat} {t : Time}
-    (hk : r.2.events[k]? = some (Event.tick y t)) : IsCall r y k := by
-  refine ⟨(List.getElem?_eq_some_iff.mp hk).1, fun hnil => ?_⟩
-  have hsel : r.2.ownKey y ∈ r.2.sel Role.localDuty := by
-    rw [show r.2.sel Role.localDuty = Finset.univ from hv.selValid Role.localDuty]
-    exact Finset.mem_univ _
-  simp only [eventLog, hk, ite_true] at hnil
-  unfold CallLog.tickLog at hnil
-  simp only [hv.tick_awake y t (List.mem_of_getElem? hk), ite_true] at hnil
-  have h := (List.append_eq_nil_iff.mp hnil).1
-  unfold CallLog.runDutiesLog at h
-  rw [show (Model.protoOf (epbsFamily ep) r.1).duties t = Duty.tick t :: _ from rfl,
-    CallLog.foldLog_cons_log] at h
-  have hrole : (Model.protoOf (epbsFamily ep) r.1).role (Duty.tick t) = Role.localDuty := rfl
-  simp [CallLog.dutyStepLog, hrole, hsel, CallLog.actLog, CallLog.entries] at h
-
-/-- **A node ticks at a time before one of its calls** when it did not restart in between: it
-was awake then, since a wake in between is a restart (`ExecutionValid.wake_restart`), which comes
-before the call's tick or delivery at the same time. -/
-theorem tick_before (hv : (epbsSystem ep V).Valid r) {y : V} {i : Nat} {T : Time}
-    (hc : IsCall r y i) (hnr : ∀ w, r.2.events[i]? ≠ some (.restart y w)) (hT0 : 0 ≤ T)
-    (hTi : T ≤ evtTime r i) (hh : r.2.point.HonestAt y (evtTime r i))
-    (hrs : ∀ j ≤ i, RestartAt r y j → evtTime r j < T) :
-    ∃ k : Nat, r.2.events[k]? = some (Event.tick y T) := by
-  obtain ⟨hil, hne⟩ := hc
-  have he : Sends r y i := by
-    rcases event_cases r y i with ⟨-, h⟩ | h | ⟨w, h⟩
-    exacts [absurd h hne, h, absurd h (hnr w)]
-  have hR : r.1.awake y (evtTime r i) = true := by
-    obtain ⟨t, he | ⟨o, he⟩⟩ := he <;> rw [evtTime_of_getElem he]
-    exacts [hv.tick_awake _ _ (List.mem_of_getElem? he),
-      hv.deliver_awake _ _ _ (List.mem_of_getElem? he)]
-  have hH : evtTime r i ≤ r.2.horizon := (cutTime_succ_mem hv hil).2
-  -- a wake after `T` is a restart, which comes before the call
-  have hno (u : Time) (hTu : T < u) (hui : u ≤ evtTime r i) : ¬ Wakes r.1 y u := fun hw => by
-    obtain ⟨j, hj⟩ := List.mem_iff_getElem?.mp (hv.wake_restart y u (hT0.trans_lt hTu)
-      (hui.trans hH) (fun hf => hh (r.2.point.faultyAt_mono hui hf)) hw)
-    have hij : j ≤ i := by
-      by_contra hlt
-      exact hui.not_gt (Sends.lt_restart hv he (not_le.mp hlt) hj)
-    exact (hrs j hij (atCut_succ_restart y hj).2.1).not_gt (evtTime_of_getElem hj ▸ hTu)
-  -- so `y` was awake at every time from `T` on
-  have back (d : Nat) (hd : T + d ≤ evtTime r i) (ha : r.1.awake y (T + d) = true) :
-      r.1.awake y T = true := by
-    induction d with
-    | zero => simpa using ha
-    | succ d ih =>
-      push_cast at hd ha
-      rw [← add_assoc] at hd ha
-      refine ih (by linarith) (Bool.not_eq_false _ |>.mp fun h => hno _ ?_ hd ⟨ha, ?_⟩)
-      · have : (0 : Time) ≤ d := Int.natCast_nonneg d
-        linarith
-      · rwa [add_sub_cancel_right]
-  have hd : T + ((evtTime r i - T).toNat : Time) = evtTime r i := by
-    rw [Int.toNat_of_nonneg (by linarith)]
-    ring
-  exact List.mem_iff_getElem?.mp (hv.tick_total y T hT0 (hTi.trans hH)
-    (fun hf => hh (r.2.point.faultyAt_mono hTi hf)) (back _ hd.le (by rwa [hd])))
 
 end Run
 

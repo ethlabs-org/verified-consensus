@@ -93,7 +93,7 @@ end
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] [Nonempty V] {r : (epbsSystem ep V).Run}
 
 /-- **What a member votes for**, read off its state before its tick: `U` is the state after its count of the slot before. -/
-theorem report_at (hc : Clean r) {v : V} {s k : Nat} {y : PtcVote (Fintype.card V)} (hcast : CastIn (sp := paramsOf r v) (eventLog r v k) (.ptc y)) (hs : y.slot = s + 1) :
+theorem report_at (hc : Faithful r) {v : V} {s k : Nat} {y : PtcVote (Fintype.card V)} (hcast : CastIn (sp := paramsOf r v) (eventLog r v k) (.ptc y)) (hs : y.slot = s + 1) :
     let m := atTick r v (4 * s + 6)
     let Φ := m.fg.toFrame
     let t := time r (4 * s + 6)
@@ -150,7 +150,7 @@ theorem report_at (hc : Clean r) {v : V} {s k : Nat} {y : PtcVote (Fintype.card 
 /-! ## The member -/
 
 /-- **The payload that the one block of the slot is on**, for a member. -/
-theorem bound_iff [Ordered r] (hc : Clean r) (ho : (honest r).Nonempty) (c W η : Time) {v : V} {s : Nat} {t : Time} (h : Good t (atTick r v (4 * s + 6))) (d : Name r) {C : Beacon (Fintype.card V)} (hC : C ∈ (atTick r v (4 * s + 6)).fg.toFrame.tree) (eC : C.root = d.root) (hs : C.slot + 1 = s + 1) :
+theorem bound_iff [Ordered r] (hc : Faithful r) (ho : (honest r).Nonempty) (c W η : Time) {v : V} {s : Nat} {t : Time} (h : Good t (atTick r v (4 * s + 6))) (d : Name r) {C : Beacon (Fintype.card V)} (hC : C ∈ (atTick r v (4 * s + 6)).fg.toFrame.tree) (eC : C.root = d.root) (hs : C.slot + 1 = s + 1) :
     boundAt slot (run r c W η) (mail r) v (s + 1) (4 * (s + 1) + 2) d ↔ AC.fullBound (params r) (atTick r v (4 * s + 6)).ac (atTick r v (4 * s + 6)).fg.toFrame (s + 1) C := by
   set m := atTick r v (4 * s + 6)
   obtain rfl : (⟨C.root⟩ : Name r) = d := Slots.Name.ext eC
@@ -182,22 +182,21 @@ theorem bound_iff [Ordered r] (hc : Clean r) (ho : (honest r).Nonempty) (c W η 
     rw [slot_eq hc (h.is hE)] at ha
     exact Slots.Name.ext (h1 _ (noted hE ha))
 
-/-- **An honest member reports its head** (`Reports.votes`). `locks` are the locks that bind members. -/
-theorem member_reports [Ordered r] (c W η : Time) (hc : Clean r) (ho : (honest r).Nonempty) {v : V} {s : Nat} (hv : v ∈ (members r c W η).honest (s + 1)) (locks : V → Nat → Look V (Spot r) → Set (Spot r))
+/-- **Who votes on a payload reports its head.** `locks` are the locks that bind members. -/
+theorem caster_reports [Ordered r] (c W η : Time) (hc : Faithful r) (ho : (honest r).Nonempty) {v : V} {s k : Nat} {y : PtcVote (Fintype.card V)} (hcast : CastIn (sp := paramsOf r v) (eventLog r v k) (.ptc y)) (hs : y.slot = s + 1) (locks : V → Nat → Look V (Spot r) → Set (Spot r))
     (start : let m := atTick r v (4 * s + 6)
       let Φ := m.fg.toFrame
       let t := time r (4 * s + 6)
       ∀ i, let U := AC.regular (params r) { m.ac with input := i } Φ t s
         ∃ X, IsGreatest (insert (limitsAt r v (4 * (s + 1) + 2)).root (locks v (s + 1) ((run r c W η).look v (s + 1) 2 (4 * (s + 1) + 2)))) X ∧
           nodeOfSpot X = AC.anchor (params r) (AC.unlock (params r) U Φ t (U.headView Φ (s + 1) ⊤) (s + 1)) Φ t) :
-    ∃ H, Finds slot Slots.Name.root (limitsAt r) (run r c W η) (mail r) locks v (s + 1) H ∧ ((members r c W η).tells (s + 1) v).1 = H.block ∧
-      (((members r c W η).tells (s + 1) v).2 = true ↔ ⟨H.block, .paid⟩ ∈ (run r c W η).has v (4 * (s + 1) + 2)) := by
+    ∃ H, Finds slot Slots.Name.root (limitsAt r) (run r c W η) (mail r) locks v (s + 1) H ∧ (reports r y.target).1 = H.block ∧
+      ((reports r y.target).2 = true ↔ ⟨H.block, .paid⟩ ∈ (run r c W η).has v (4 * (s + 1) + 2)) := by
   classical
   have hx := hc.exec
-  obtain ⟨hup, -⟩ := member_up c W η hc s hv
+  obtain ⟨hup, -⟩ := caster_up c W η hc hcast hs
   obtain ⟨⟨hh, haw⟩, hhor⟩ : v ∈ (epbsToday r c W η).up s 6 ∧ time r (4 * s + 6) ≤ r.2.horizon := hup.resolve_right fun h => absurd h.1 (by omega)
   have haw : ∀ u, time r (4 * s) ≤ u → u ≤ time r (4 * s + 6) → r.1.awake v u = true := haw
-  obtain ⟨k, y, hcast, hs⟩ := member_cast c W η hc hv
   obtain ⟨-, -, i, hy⟩ := report_at hc hcast hs
   obtain ⟨X, hX, hstart⟩ := start i
   set m := atTick r v (4 * s + 6) with hm
@@ -252,11 +251,7 @@ theorem member_reports [Ordered r] (c W η : Time) (hc : Clean r) (ho : (honest 
   rw [show (AC.walk (params r) { m.ac with input := i, saved := sv, latestConfirmed := lc, locks := lk, tallies := q } Φ t false true).2.2.head = AC.beacon (params r) Φ (nodeOfSpot H) from
     (AC.walk_head (params r) _ _ _ _ _).trans (congrArg (AC.beacon (params r) Φ) h1.symm)] at hy
   set D := AC.beacon (params r) Φ (nodeOfSpot H)
-  have : Nonempty Sample := ⟨⟨0, 0, false⟩⟩
-  have htells : (members r c W η).tells (s + 1) v = (⟨D.root⟩, decide (ReadyPayload D m.ac.holds m.ac.sampled id)) := by
-    have h3 := released_ptc hx hcast
-    rw [hs] at h3
-    refine (congrArg (reports r) h3).trans ?_
+  have htells : reports r y.target = (⟨D.root⟩, decide (ReadyPayload D m.ac.holds m.ac.sampled id)) := by
     rw [hy]
     refine (ite_eq_left (⟨D, h.honest hD.1, rfl, rfl⟩ : ∃ A ∈ HonestBlocks r, A.root = D.root ∧ A.acPayload.bid.digest = D.acPayload.bid.digest)).trans ?_
     exact congrArg (Prod.mk _) (decide_eq_decide.2 Iff.rfl)
@@ -270,6 +265,23 @@ theorem member_reports [Ordered r] (c W η : Time) (hc : Clean r) (ho : (honest 
   · rintro ⟨E, hE, eE, h3⟩
     obtain rfl : E = D := h.fine.one hE hD.1 (eE.trans eD.symm)
     exact h3 rfl
+
+/-- **An honest member reports its head** (`Reports.votes`). -/
+theorem member_reports [Ordered r] (c W η : Time) (hc : Faithful r) (ho : (honest r).Nonempty) {v : V} {s : Nat} (hv : v ∈ (members r c W η).honest (s + 1)) (locks : V → Nat → Look V (Spot r) → Set (Spot r))
+    (start : let m := atTick r v (4 * s + 6)
+      let Φ := m.fg.toFrame
+      let t := time r (4 * s + 6)
+      ∀ i, let U := AC.regular (params r) { m.ac with input := i } Φ t s
+        ∃ X, IsGreatest (insert (limitsAt r v (4 * (s + 1) + 2)).root (locks v (s + 1) ((run r c W η).look v (s + 1) 2 (4 * (s + 1) + 2)))) X ∧
+          nodeOfSpot X = AC.anchor (params r) (AC.unlock (params r) U Φ t (U.headView Φ (s + 1) ⊤) (s + 1)) Φ t) :
+    ∃ H, Finds slot Slots.Name.root (limitsAt r) (run r c W η) (mail r) locks v (s + 1) H ∧ ((members r c W η).tells (s + 1) v).1 = H.block ∧
+      (((members r c W η).tells (s + 1) v).2 = true ↔ ⟨H.block, .paid⟩ ∈ (run r c W η).has v (4 * (s + 1) + 2)) := by
+  obtain ⟨k, y, hcast, hs⟩ := member_cast c W η hc hv
+  have : Nonempty Sample := ⟨⟨0, 0, false⟩⟩
+  have h3 := released_ptc hc.exec hcast
+  rw [hs] at h3
+  rw [show (members r c W η).tells (s + 1) v = reports r y.target from congrArg (reports r) h3]
+  exact caster_reports c W η hc ho hcast hs locks start
 
 end Consensus.Layers.Slots.EpbsRun
 end

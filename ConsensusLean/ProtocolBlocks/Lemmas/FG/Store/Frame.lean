@@ -152,11 +152,6 @@ theorem frame_realization : FrameRealization P ACP := by
   exact ⟨hfin.subset (fun _ h => h.1), hcoh.mono (fun _ h => h.1),
     ⟨⟨hF, .refl⟩, fun _ hC => Anc.restrict .refl hC.2⟩, fun _ h => ⟨h.1, h.2.1⟩⟩
 
-/-- A block at maximum state height is viable without a root condition. -/
-theorem isViable_of_hmax_le {P : Params} {ACP : Type} {st : Store P ACP}
-    {B : NodeBlock P ACP} (h : st.hmax ≤ (st.σ B.root).h) : st.IsViable B :=
-  Or.inl h
-
 end Consensus.Goldilocks.Store
 
 /-! ## Goldilocks FG store: finalized safety (G1.4)
@@ -177,16 +172,6 @@ variable {P : Params} {ACP : Type}
 theorem isViable_iff (st : Store P ACP) (B : NodeBlock P ACP) :
     st.IsViable B ↔ st.hmax ≤ (st.σ B.root).h ∨
       ((st.σ B.root).h + 1 = st.hmax ∧ (st.hj + 1 < st.hmax ∨ st.Anc st.J B)) := by
-  rfl
-
-theorem toFrame_tree (st : Store P ACP) :
-    st.toFrame.tree = {B | B ∈ st.tree ∧ st.Anc st.F B} := by
-  rfl
-
-theorem toFrame_F (st : Store P ACP) : st.toFrame.F = st.F := by rfl
-
-theorem toFrame_viableHeads (st : Store P ACP) :
-    st.toFrame.viableHeads = {B | B ∈ st.tree ∧ st.Anc st.F B ∧ st.IsViable B} := by
   rfl
 
 end Frame

@@ -70,10 +70,6 @@ theorem onBlock_eq_of_not_accepted (self : Fin P.n) (st : NodeState A) (t : Time
   rcases onBlock_cuts self st t B with ⟨_, he⟩ | ⟨_, ⟨_, he⟩ | ⟨_, ℓ, _, _, he⟩⟩ <;>
     simp_all
 
-/-- The frame depends only on the FG component. -/
-theorem frame_congr {st st' : NodeState A} (h : st.fg = st'.fg) : frame st = frame st' := by
-  exact congrArg Store.toFrame h
-
 end Consensus.Goldilocks.Node
 
 namespace Consensus.Goldilocks.Compose

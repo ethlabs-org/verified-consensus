@@ -117,10 +117,11 @@ theorem holds_low {v s X} (hs : s < 2) (hX : X ∈ (wide 2 3 com Bool.toNat Φ r
   have q0 : ∀ j < 2, Quickly quick j X → X = ⊥ := fun j hj ⟨_, w, hw, h⟩ => by
     obtain ⟨-, rfl⟩ := quick_all hw
     exact low_of hj h
-  rcases holds_fixed hX with ⟨j, hj, h | h⟩ | h
+  rcases holds_fixed hX with ⟨j, hj, h | h⟩ | h | ⟨h, -⟩
   · exact found_low (by omega) h
   · exact q0 j (by omega) h
   · exact q0 s hs h
+  · exact absurd (Set.ncard_pos (Set.toFinite _)|>.2 (Set.univ_nonempty (α := N4))) (not_lt.2 (h.trans (le_of_eq (by rw [show run.others (s + 1) = ∅ from rfl, Set.ncard_empty]))))
 theorem binds_low {v s St X} (hs : s < 2) (hX : X ∈ P.binds run v s St) : X = ⊥ := by
   rcases binds_from hX with ⟨Y, hY, h⟩ | ⟨-, w, hw, -⟩
   · exact le_bot_iff.1 (h.trans (holds_low hs hY).le)
@@ -259,6 +260,7 @@ theorem runs : Optimistic.Runs 2 3 com Bool.toNat run record (fun _ => Option.no
     root := fun _ _ => Or.inl rfl
     pair := fun _ _ _ h => by cases h
     signed := fun _ _ _ _ _ _ _ _ h => h.elim }
+  first := fun _ _ _ _ _ _ _ _ _ h => h.elim
   finalizes := fun _ _ _ _ _ _ _ _ h => h.elim
   enough := by simp
 
@@ -299,8 +301,8 @@ end Renew
 open Renew in
 theorem renewedEarly : RenewedEarly := by
   have off : {v | Renew.record.Offends v} = ∅ := Set.eq_empty_iff_forall_notMem.2 fun v ⟨_, _, _, _, _, _, h1, _⟩ => h1
-  refine ⟨N4, Bool, inferInstance, inferInstance, inferInstance, 2, 3, com, Bool.toNat, run, Renew.record, _, K, Set.univ, quick, 1, 0, 2, le_rfl, runs, fun s => ?_, by rw [off, Set.ncard_empty]; simp,
-    ⟨fun i h _ => good h, fun _ _ _ _ _ _ _ => trivial, fun _ b hb => ?_, ⟨0, true, locked 0, by decide⟩⟩, fun i h => good h, ⟨0, by omega, fun h => ?_⟩, fun i hi v R hR => ?_⟩
+  refine ⟨N4, Bool, inferInstance, inferInstance, inferInstance, 2, 3, com, Bool.toNat, run, Renew.record, _, K, Set.univ, quick, 1, 0, 2, le_rfl, runs, fun s _ => ?_, by rw [off, Set.ncard_empty]; simp,
+    ⟨⟨fun _ _ _ _ _ _ _ => .inl trivial, fun _ b hb => ?_⟩, fun i h _ => good h, ⟨0, true, locked 0, by decide⟩⟩, fun i h => good h, ⟨0, by omega, fun h => ?_⟩, fun i hi v R hR => ?_⟩
   · change 2 * (∅ : Set N4).ncard < (Set.univ : Set N4).ncard
     rw [Set.ncard_empty, four]; omega
   · cases b

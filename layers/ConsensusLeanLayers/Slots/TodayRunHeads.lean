@@ -169,7 +169,7 @@ structure Sees (S : Setup) (rho : Run (compiled (goldilocks S)) E) (hn : 1 ≤ F
   viable : (Φ.viableTree Φ.tree).Nonempty
 
 /-- It does if both know the same of finality. -/
-theorem sees (hc : Clean S rho on) {y : Fin (Fintype.card V)} {i : Nat} {t : Time} (h0 : 0 ≤ t)
+theorem sees (hc : Faithful S rho on) {y : Fin (Fintype.card V)} {i : Nat} {t : Time} (h0 : 0 ≤ t)
     (h1 : ∀ k < i, (simTraceAt S rho hn).time k ≤ t) (h2 : y ∈ honestKeysAt S rho t)
     {K : Known (Name S rho hn)} (h : SameKnown ((simTraceAt S rho hn).state y i) K) :
     Sees S rho hn ((simTraceAt S rho hn).state y i).fg.toFrame K := by
@@ -780,7 +780,7 @@ theorem proposer_head (hs : Sees S rho hn n.fg.toFrame m.known) (hm : Settled s 
 
 omit [Ordered S rho hn] in
 /-- What a block says as a proposal. -/
-theorem proposal_eq (hc : Clean S rho on) {B : TBlock E S hn} (hB : B ∈ held S rho hn) :
+theorem proposal_eq (hc : Faithful S rho on) {B : TBlock E S hn} (hB : B ∈ held S rho hn) :
     (text S rho hn).slot ⟨B.root⟩ = B.slot ∧ (proposal S rho hn ⟨B.root⟩).block = ⟨B.root⟩ ∧
       (proposal S rho hn ⟨B.root⟩).parent = ⟨B.parent.getD S.genesisRoot⟩ := by
   have hex : ∃ A, Is S rho hn ⟨B.root⟩ A := ⟨B, hB, rfl⟩
@@ -791,7 +791,7 @@ theorem proposal_eq (hc : Clean S rho on) {B : TBlock E S hn} (hB : B ∈ held S
 
 /-- **The proposals that a voter may vote for** are the blocks of its slot that today's walk may
 enter. -/
-theorem open_iff (hc : Clean S rho on) (hs : Sees S rho hn n.fg.toFrame m.known)
+theorem open_iff (hc : Faithful S rho on) (hs : Sees S rho hn n.fg.toFrame m.known)
     {T : Set (TBlock E S hn)} (hl : SameLimits n.fg.toFrame T (m.limits.inside (m.domain s)))
     (Q : Proposal V (Name S rho hn)) :
     Q ∈ m.open' s ↔ ∃ B ∈ T, B.slot = s + 1 ∧ Q = proposal S rho hn ⟨B.root⟩ := by
@@ -819,7 +819,7 @@ theorem open_settle : (m.settle s).open' s = m.open' s := rfl
 /-- **The voter's head.** A voter here has one head, and may vote for today's. Today's head is a
 block of the current slot exactly if the voter here votes for a proposal, which is when both may go
 early. -/
-theorem voter_head (hc : Clean S rho on) (hs : Sees S rho hn n.fg.toFrame m.known)
+theorem voter_head (hc : Faithful S rho on) (hs : Sees S rho hn n.fg.toFrame m.known)
     (hm : Settled s n m) {T : Nat} (h : SameLocks c Y η n T m) (hT : (T - 1) / 4 ≤ s + 1)
     (ht : (par E S hn).slot t = s + 1) {W : AC.View (par E S hn).n}
     (hv : SameView s (m.view s) W) (hr : Resolved n.fg.toFrame W)

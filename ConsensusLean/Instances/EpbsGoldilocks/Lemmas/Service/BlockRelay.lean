@@ -27,26 +27,6 @@ namespace Consensus.EpbsGoldilocks
 
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {r : (epbsSystem ep V).Run}
 
-/-- **Healthy deadlines.** Under Healthy no honest node restarts after `max g 0`
-(`restart_event_le_gst_of_healthy`), so a deadline from `τ ≥ max g 0` is `τ + δ`. -/
-theorem deadline_eq_of_healthy (hv : (epbsSystem ep V).Valid r)
-    {g : Time} (hh : HealthyFor r g)
-    (y : V) (k : Nat) {τ : Time} (hτ : max g 0 ≤ τ) (δ : Time) :
-    deadline r y k τ δ = τ + δ := by
-  refine le_antisymm ?_ ?_
-  · have h := Family.deadline_le (r := r) (y := y) (k := k) (τ := τ) (δ := δ) (S := max g 0)
-      (fun j _ hR => by
-        obtain ⟨w, hw⟩ := Family.restart_event hv hR
-        rw [evtTime_of_getElem hw]
-        exact restart_event_le_gst_of_healthy hv hh (List.mem_of_getElem? hw))
-    rwa [max_eq_left hτ] at h
-  · unfold deadline
-    cases lastRestart r y k with
-    | none => exact le_refl _
-    | some w =>
-      simp only [Option.elim]
-      linarith [le_max_left τ w]
-
 open Family Model in
 /-- **The envelope reaches the reader by `a + Δ − 1`.** A message call of `y` on an envelope
 stores it (or finds it stored), with a stamp at most the call's time. -/

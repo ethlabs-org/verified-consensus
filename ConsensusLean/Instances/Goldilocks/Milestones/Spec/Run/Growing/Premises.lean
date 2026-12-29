@@ -27,11 +27,6 @@ namespace Consensus.Goldilocks.RunTrace
 
 variable {P : Params} {A : NodeAC P} (tr : RunTrace A)
 
-/-- `f_d < h_t`: the validators compromised by `d` are fewer than the validators honest at `d`,
-awake and joined at `t`. -/
-def FaultBoundAt (H : Time → Set (Fin P.n)) (t d : Time) : Prop :=
-  (H d)ᶜ.ncard < {y | y ∈ H d ∧ tr.awake y t ∧ tr.JoinedAt y t}.ncard
-
 /-- **`Sync` over a run under growing faults**, for the sends in the window `W` with effective
 send time `eff`: senders honest at the send, recipients honest at the reading call. With a
 release hold `hold > 0` (own signed attestations published up to `hold` after the effective
@@ -78,13 +73,6 @@ structure SyncOnAt (H : Time → Set (Fin P.n)) (ΔF : Time) (W Wr : Time → Pr
 /-- **`Sync[a, b]`** under growing faults. -/
 def SyncRunAt (H : Time → Set (Fin P.n)) (ΔF a b : Time) : Prop :=
   tr.SyncOnAt H ΔF (fun τ => a ≤ τ ∧ τ ≤ b) (fun τ => a ≤ τ ∧ τ ≤ b) id
-
-/-- **`Sleepy` with look-ahead `W`**: `Sync[0, ∞)` and the count at every slot point charged with
-the faults of `W` later. -/
-def SleepyRunAt (H : Time → Set (Fin P.n)) (ΔF W : Time) : Prop :=
-  tr.SyncOnAt H ΔF (fun τ => 0 ≤ τ) (fun τ => 0 ≤ τ) id ∧
-    ∀ s : Nat, ∀ d ∈ ({0, P.Δ, 2 * P.Δ} : Set Time),
-      tr.FaultBoundAt H (P.slotTime s + d) (P.slotTime s + d + W)
 
 end Consensus.Goldilocks.RunTrace
 

@@ -1,5 +1,6 @@
 module
-public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.LockStore
+public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.LockStore.Unlock
+public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.LockStore.Requirements
 public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Resolution
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.LockStore.LiveChain
 import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule

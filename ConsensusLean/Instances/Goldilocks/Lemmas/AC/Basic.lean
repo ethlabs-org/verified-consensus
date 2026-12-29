@@ -115,16 +115,6 @@ theorem optimisticSelect_mem_tree {A : ACState sp.n} {Φ : Frm sp.n FGP} {t : Ti
   exact (deepest_mem h).1.1
 
 open Classical in
-/-- A block an optimistic check selects passes the three-quarter test of the check's slot. -/
-theorem optimisticSelect_pass {A : ACState sp.n} {Φ : Frm sp.n FGP}
-    {t : Time} {B : Blk sp.n FGP} (h : optimisticSelect sp A Φ t = some B) :
-    3 * sp.committeeSize ≤ 4 * (optimisticVoters sp A Φ (sp.slot t) B).ncard := by
-  unfold optimisticSelect at h
-  dsimp only at h
-  split_ifs at h
-  exact (deepest_mem h).1.2.1
-
-open Classical in
 /-- A successful optimistic selection does not conflict with the current lock. -/
 theorem optimisticSelect_not_conflicts {A : ACState sp.n} {Φ : Frm sp.n FGP}
     {t : Time} {B : Blk sp.n FGP} (h : optimisticSelect sp A Φ t = some B) :

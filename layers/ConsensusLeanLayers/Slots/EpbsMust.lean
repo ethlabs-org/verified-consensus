@@ -55,7 +55,7 @@ theorem erase (h : Caught s ms A) : Caught s ms (eraseState A) := by
   exact h2 z hz
 
 /-- **A call** checks with what it brings. -/
-theorem call (hc : Clean r) {v : V} {k j : Nat} {e} {ℓ} (he : (eventLog r v k)[j]? = some e) (hl : e.cut = .ac ℓ) (hr : ℓ.call ≠ .restart)
+theorem call (hc : Faithful r) {v : V} {k j : Nat} {e} {ℓ} (he : (eventLog r v k)[j]? = some e) (hl : e.cut = .ac ℓ) (hr : ℓ.call ≠ .restart)
     (hs : (params r).slot (evtTime r k) = s + 1) (hlt : evtTime r k < time r (4 * s + 6)) (h : Caught s ms e.acPre) : Caught s (ms ++ (atCall r v k j).map (evtTime r k, ·)) e.acPost := by
   have hv := hc.exec
   obtain ⟨-, -, -, -, h0, hh⟩ := call_event hv he
@@ -152,7 +152,7 @@ theorem call (hc : Clean r) {v : V} {k j : Nat} {e} {ℓ} (he : (eventLog r v k)
   · exact absurd hcl hr
 
 /-- **An event** that is no restart of the node. -/
-theorem event (hc : Clean r) {v : V} {k : Nat} (hT : ∀ ev, r.2.events[k]? = some ev → ev.node = v → ev.phase ≠ 0 → (params r).slot (evtTime r k) = s + 1 ∧ evtTime r k < time r (4 * s + 6))
+theorem event (hc : Faithful r) {v : V} {k : Nat} (hT : ∀ ev, r.2.events[k]? = some ev → ev.node = v → ev.phase ≠ 0 → (params r).slot (evtTime r k) = s + 1 ∧ evtTime r k < time r (4 * s + 6))
     (h : Caught s ms (cutAt r v k).ac) (hnr : ∀ u, r.2.events[k]? ≠ some (.restart v u)) : Caught s (ms ++ (checks r v k).map (evtTime r k, ·)) (cutAt r v (k + 1)).ac := by
   have hv := hc.exec
   have key := (event_keeps hv pool_stays v k).through (fun j z => ∃ A : State (Fintype.card V), poolOf A = z ∧ Caught s (ms ++ ((List.range j).flatMap (atCall r v k)).map (evtTime r k, ·)) A)
@@ -181,7 +181,7 @@ theorem event (hc : Clean r) {v : V} {k : Nat} (hT : ∀ ev, r.2.events[k]? = so
     exact h'.call hc he hcut hr h3 h4
 
 /-- **From the start of slot `s + 1` until 2 delays into it**, for a node that does not restart. -/
-theorem cuts (hc : Clean r) {v : V} (hnr : ∀ l, cut r (4 * (s + 1)) ≤ l → l < cut r (4 * s + 6) → ∀ u, r.2.events[l]? ≠ some (.restart v u)) {k : Nat} (h1 : cut r (4 * (s + 1)) ≤ k) (h2 : k ≤ cut r (4 * s + 6)) :
+theorem cuts (hc : Faithful r) {v : V} (hnr : ∀ l, cut r (4 * (s + 1)) ≤ l → l < cut r (4 * s + 6) → ∀ u, r.2.events[l]? ≠ some (.restart v u)) {k : Nat} (h1 : cut r (4 * (s + 1)) ≤ k) (h2 : k ≤ cut r (4 * s + 6)) :
     Caught s (checked r v (s + 1) k) (cutAt r v k).ac := by
   have hv := hc.exec
   have hΔ := r.1.ΔAC_pos
@@ -217,7 +217,7 @@ theorem cuts (hc : Clean r) {v : V} (hnr : ∀ l, cut r (4 * (s + 1)) ≤ l → 
 end Caught
 
 /-- The root at a check is below that at the end of the event. -/
-theorem check_root [Ordered r] (hc : Clean r) {v : V} {l : Nat} {m : Moment r} (hm : m ∈ checks r v l) : m.root ≤ (cutAt r v (l + 1)).root := by
+theorem check_root [Ordered r] (hc : Faithful r) {v : V} {l : Nat} {m : Moment r} (hm : m ∈ checks r v l) : m.root ≤ (cutAt r v (l + 1)).root := by
   obtain ⟨j, e, ℓ, he, -, h⟩ := mem_checks.1 hm
   obtain ⟨ev, hev, -, -, -, hh⟩ := call_event hc.exec he
   have key := (before_end hc (List.getElem?_eq_some_iff.1 hev).1 hh j).2
@@ -226,7 +226,7 @@ theorem check_root [Ordered r] (hc : Clean r) {v : V} {l : Nat} {m : Moment r} (
 variable [Ordered r]
 
 /-- **A block that three quarters back 2 delays into the slot is confirmed early**, or one above it, if no lock is against it. -/
-theorem quick_must (hc : Clean r) (c W η : Time) {v : V} {s : Nat} (hu : v ∈ (run r c W η).awake s) {C : Spot r} (hr : (limits r v (4 * (s + 1) + 2)).root ≤ C)
+theorem quick_must (hc : Faithful r) (c W η : Time) {v : V} {s : Nat} (hu : v ∈ (run r c W η).awake s) {C : Spot r} (hr : (limits r v (4 * (s + 1) + 2)).root ≤ C)
     (h3 : ThreeQuarters (fun _ A => A.ncard) (committee r c W η) (s + 1) ((run r c W η).look v (s + 1) 2 (4 * (s + 1) + 2)) C)
     (hS : ∀ M ∈ ((quick r).stock (lockRule r c W η) (limits r) (TodayEpbsQuick.fresh ep.k ep.c) (uses r c W η) (run r c W η) v s).all, OneChain C M.block)
     (hw : ∀ w ∈ (quick r).all v (s + 1), OneChain C w.block) : ∃ w ∈ (quick r).all v (s + 1), C ≤ w.block := by
@@ -264,7 +264,7 @@ theorem quick_must (hc : Clean r) (c W η : Time) {v : V} {s : Nat} (hu : v ∈ 
     unfold ThreeQuarters at h3
     dsimp only at h3
     rw [h0, Set.ncard_empty, committee_card hv] at h3
-    have : 2 ≤ (params r).committeeSize := hc.many
+    have : 0 < (params r).committeeSize := seats_pos
     omega
   have P := (begins hc c W η v s).cuts hc hcc le_rfl
   rw [done_all hc, done_all hc] at P

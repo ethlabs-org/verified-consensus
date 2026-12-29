@@ -182,7 +182,7 @@ theorem open_eq (h : r.Follows) (v : V) (s : Nat) : (r.voting v s).open' s = r.p
   change {Q : Proposal V B | Q ∈ _ ∧ Q.block ∈ _} = {Q : Proposal V B | Q ∈ _ ∧ Q.block ∈ (forHead (lim r) r.paper.domain v s (4 * s + 5)).cross}
   rw [vote_limits h]; rfl
 
-theorem follows [Finite V] (hx : x.Valid) (h : r.Follows) (hk : 1 ≤ k) : r.paper.Follows (Pq r) where
+theorem follows [Finite V] {enough : B → Set V → Prop} (hx : x.Valid enough) (h : r.Follows) (hk : 1 ≤ k) : r.paper.Follows (Pq r) where
   tree := hx.rules.tree
   start := h.start
   genuine := fun v s d y X ⟨a, h1, h2⟩ => h.genuine v a s y X (late_at v _ s _ h2) h1 (from_calls ((at_fine v (4 * s + d)).votes s _ h2).2)
@@ -245,43 +245,51 @@ theorem follows [Finite V] (hx : x.Valid) (h : r.Follows) (hk : 1 ≤ k) : r.pap
     obtain ⟨h3, h4, h5⟩ := propose_head h hk h2
     exact ⟨Or.inl h1, h4, h3, Q.parent, h5, rfl⟩
 
-/-! ### What honest validators sign -/
+/-! ### Locks -/
 
-/-- Node `u` held a lock on `T` by time `t`, on paper. -/
-def Held (r : TodayCalls.Run (nodes k c committee x)) (u : V) (t : Nat) (T : B) : Prop := ∃ t' ≤ t, (writes r).locked (Pq r) r.paper u t' T
-theorem Held.mono {u : V} {t t' : Nat} {T T' : B} (h : Held r u t T) (ht : t ≤ t') (hT : T' ≤ T) : Held r u t' T' := by
-  obtain ⟨a, h1, ⟨h2, X, h3, h4⟩ | ⟨h2, y, h3, h4⟩⟩ := h
-  · exact ⟨a, h1.trans ht, Or.inl ⟨h2, X, h3, hT.trans h4⟩⟩
-  · exact ⟨a, h1.trans ht, Or.inr ⟨h2, y, h3, hT.trans h4⟩⟩
-theorem held_stock {v : V} {s : Nat} {L : Lock B} (h : L ∈ (stk r v s).all) : Held r v (4 * s + 2) L.block :=
-  ⟨_, le_rfl, Or.inl ⟨by omega, L.block, by rw [show (4 * s + 2 - 2) / 4 = s by omega]; exact ⟨L, h, rfl⟩, le_rfl⟩⟩
-theorem held_write {v : V} {s : Nat} {w : Write V B} (h : w ∈ (writes r).all v (s + 1)) : Held r v (4 * s + 5) w.block :=
-  ⟨_, le_rfl, Or.inr ⟨by omega, w, by rw [show (4 * s + 5 - 1) / 4 = s + 1 by omega]; exact h, le_rfl⟩⟩
+/-- **What a node confirms at the start of slot `n + 1` before it got anything from others**: `T`, or a block above it. Then this node is the whole committee (`own_lone`). -/
+def Lone (r : TodayCalls.Run (nodes k c committee x)) (u : V) (t : Nat) (T : B) : Prop := ∃ n i w, t = 4 * n + 4 ∧ r.OwnFirst u t (i + 1) ∧ confirmed r u t i = some w ∧ T ≤ w.block
+/-- Node `u` holds a lock on `T` at time `t`, or did up to 2 delays before, on paper, or it can sign with what it confirmed alone. -/
+def Held (r : TodayCalls.Run (nodes k c committee x)) (u : V) (t : Nat) (T : B) : Prop := ∃ t' ≤ t, t ≤ t' + 2 ∧ ((writes r).locked (Pq r) r.paper u t' T ∨ Lone r u t' T)
+theorem Held.below {u : V} {t : Nat} {T T' : B} (h : Held r u t T) (hT : T' ≤ T) : Held r u t T' := by
+  obtain ⟨a, h1, h1', (⟨h2, X, h3, h4⟩ | ⟨h2, y, h3, h4⟩) | ⟨n, i, w, h2, h3, h4, h5⟩⟩ := h
+  · exact ⟨a, h1, h1', Or.inl (Or.inl ⟨h2, X, h3, hT.trans h4⟩)⟩
+  · exact ⟨a, h1, h1', Or.inl (Or.inr ⟨h2, y, h3, hT.trans h4⟩)⟩
+  · exact ⟨a, h1, h1', Or.inr ⟨n, i, w, h2, h3, h4, hT.trans h5⟩⟩
+/-- The paper level holds the locks with which a slot begins until 1 delay into the next. -/
+theorem held_stock {v : V} {s t : Nat} {L : Lock B} (h : L ∈ (stk r v s).all) (h1 : 4 * s + 2 ≤ t) (h2 : t ≤ 4 * s + 7) : Held r v t L.block :=
+  ⟨min t (4 * s + 5), by omega, by omega, Or.inl (Or.inl ⟨by omega, L.block, by rw [show (min t (4 * s + 5) - 2) / 4 = s by omega]; exact ⟨L, h, rfl⟩, le_rfl⟩)⟩
+/-- And what a node confirms early in a slot, 1 delay into it. -/
+theorem held_write {v : V} {s t : Nat} {w : Write V B} (h : w ∈ (writes r).all v (s + 1)) (h1 : 4 * s + 5 ≤ t) (h2 : t ≤ 4 * s + 7) : Held r v t w.block :=
+  ⟨4 * s + 5, h1, h2, Or.inl (Or.inr ⟨by omega, w, by rw [show (4 * s + 5 - 1) / 4 = s + 1 by omega]; exact h, le_rfl⟩)⟩
 theorem held_from {v : V} {s : Nat} {n : TodayCalls.State (nodes k c committee x)} (h : From r v s n) {y : Nat × Lock B} (hy : y ∈ (lks n).locks) (hl : s < y.2.last) : Held r v (4 * s + 5) y.2.block := by
   rcases h y hy hl with ⟨L, h1, h2⟩ | ⟨w, h1, h2⟩
-  · exact (held_stock h1).mono (by omega) h2
-  · exact (held_write h1).mono le_rfl h2
+  · exact (held_stock h1 (by omega) (by omega)).below h2
+  · exact (held_write h1 (by omega) (by omega)).below h2
 
-/-- Two delays into a slot, also a lock that binds until this slot only was held on paper. -/
-theorem held_two [Finite V] (h : r.Follows) (hk : 2 ≤ k) (hc : 2 ≤ c) (u : V) (s : Nat) : ∀ y ∈ (lk r u (4 * s + 2)).locks, s ≤ y.2.last → Held r u (4 * s + 2) y.2.block := by
+/-- What a node confirms alone it can sign with, and holds a lock on 1 delay later. -/
+theorem Lone.written {u : V} {t : Nat} {T : B} (h : Lone r u t T) : t % 4 = 0 ∧ ∃ w ∈ (writes r).all u (t / 4), T ≤ w.block := by
+  obtain ⟨n, i, w, rfl, -, h3, h4⟩ := h
+  exact ⟨by omega, w, by rw [show (4 * n + 4) / 4 = n + 1 by omega]; exact in_writes (Or.inl rfl) (confirmed_lt h3) h3, h4⟩
+theorem Lone.locked {u : V} {t : Nat} {T : B} (h : Lone r u t T) : (writes r).locked (Pq r) r.paper u (t + 1) T := by
+  obtain ⟨h1, w, h2, h3⟩ := h.written
+  exact Or.inr ⟨by omega, w, by rw [show (t + 1 - 1) / 4 = t / 4 by omega]; exact h2, h3⟩
+
+/-- Where a lock comes from that binds a vote of slot `s + 1` or a later one, after the count of slot `s`: from before the slot, from what the node confirmed early in it, or from the result. -/
+theorem two_from [Finite V] (h : r.Follows) (hk : 2 ≤ k) (hc : 2 ≤ c) (u : V) (s : Nat) : ∀ y ∈ (lk r u (4 * (s + 1) + 2)).locks, s + 1 ≤ y.2.last →
+    (∃ L ∈ (stk r u s).all, y.2.block ≤ L.block) ∨ (∃ w ∈ (writes r).all u (s + 1), y.2.block ≤ w.block) ∨ (u ∈ r.upTo s 6 ∧ ∃ R, r.paper.result u s = some R ∧ y.2.block ≤ R ∧ s + 2 ≤ y.2.last) := by
   intro y hy hl
-  rcases hl.lt_or_eq with hl | hl
-  · obtain ⟨L, h1, h2⟩ := from_start h (by omega) u s y hy hl
-    exact (held_stock h1).mono le_rfl h2
-  rcases s with _ | s
-  · rw [(lk_first u _ le_rfl).1] at hy; exact hy.elim
   have F := (slot_from h (by omega) u s).2.2 (len r u (4 * s + 5))
-  have same : (lk r u (4 * s + 6)).locks = (lks (r.within u (4 * s + 5) (len r u (4 * s + 5)))).locks → Held r u (4 * (s + 1) + 2) y.2.block := fun e =>
-    (held_from F (y := y) (by rw [← e]; exact hy) (by omega)).mono (by omega) le_rfl
+  have same : (lk r u (4 * s + 6)).locks = (lks (r.within u (4 * s + 5) (len r u (4 * s + 5)))).locks → _ := fun e => F y (by rw [← e]; exact hy) (by omega)
   by_cases hu : u ∈ r.upTo s 6
   · rcases h0 : r.paper.result u s with _ | R
-    · refine same ?_
+    · refine (same ?_).imp_right Or.inl
       rw [count_write h hu]; exact ite_eq_left h0
-    · rcases (count_from h hk hc hu h0).2 y hy with ⟨L, h1, h2, e⟩ | ⟨-, h1⟩
+    · rcases (count_from h hk hc hu h0).2 y hy with ⟨L, h1, h2, e⟩ | ⟨h1, h2⟩
       · rw [e]
-        exact (held_from F (y := (y.1, L)) h1 (by dsimp only; omega)).mono (by omega) pull_le.1
-      · omega
-  · refine same ?_
+        exact (F (y.1, L) h1 (by dsimp only; omega)).imp (fun ⟨M, a, b⟩ => ⟨M, a, pull_le.1.trans b⟩) fun ⟨M, a, b⟩ => Or.inl ⟨M, a, pull_le.1.trans b⟩
+      · exact Or.inr (Or.inr ⟨hu, R, rfl, h1, h2⟩)
+  · refine (same ?_).imp_right Or.inl
     rcases state_succ (r := r) u (4 * s + 5) with ⟨hu', e⟩ | ⟨-, e⟩ <;> rw [show lk r u (4 * s + 6) = (r.state u (4 * s + 5 + 1)).locks from rfl, e]
     rcases act_cases (r.within u (4 * s + 5) (len r u (4 * s + 5))) (4 * s + 5 + 1) with ⟨e, -⟩ | ⟨-, s', ht, -⟩ | ⟨hj, -⟩
     · rw [e]
@@ -290,28 +298,56 @@ theorem held_two [Finite V] (h : r.Follows) (hk : 2 ≤ k) (hc : 2 ≤ c) (u : V
       rw [show (4 * s + 5 + 1) / 4 - 1 = s by omega, show 4 * s + 5 + 1 - 4 * s = 6 by omega] at this
       exact absurd this hu
 
-/-- A node confirms nothing on its own vote alone. -/
-theorem own_none {finals : V → Nat → Set (Nat × B)} (ha : Assumed r committee finals) {u : V} {s i : Nat} (ho : r.OwnFirst u (4 * s + 4) (i + 1)) : confirmed r u (4 * s + 4) i = none := by
-  refine Option.eq_none_iff_forall_ne_some.2 fun w hw => ?_
-  obtain ⟨-, -, -, -, hp⟩ := confirmed_is hw
-  rw [show (4 * s + 4 + 1) / 4 = s + 1 by omega] at hp
-  have h1 := (pick_deepest hp).1.2.1
-  change 3 * (committee (s + 1)).ncard ≤ 4 * (backers _ w.block ∩ committee (s + 1)).ncard at h1
-  have h2 := ha.many (s + 1)
-  have h3 : (backers ((r.within u (4 * s + 4) (i + 1)).had (s + 1) ((4 * s + 4 + 1) % 4) (4 * s + 4 + 1)) w.block ∩ committee (s + 1)).ncard ≤ ({u} : Set V).ncard := by
-    refine Set.ncard_le_ncard ?_ (Set.toFinite _)
-    rintro z ⟨⟨X, ⟨⟨a, -, h4⟩, -⟩, -⟩, -⟩
+/-- Two and 3 delays into a slot, also a lock that binds until this slot only was held on paper. -/
+theorem held_two [Finite V] (h : r.Follows) (hk : 2 ≤ k) (hc : 2 ≤ c) (u : V) (s : Nat) {t : Nat} (h1 : 4 * s + 2 ≤ t) (h2 : t ≤ 4 * s + 3) : ∀ y ∈ (lk r u (4 * s + 2)).locks, s ≤ y.2.last → Held r u t y.2.block := by
+  intro y hy hl
+  rcases hl.lt_or_eq with hl | hl
+  · obtain ⟨L, h3, h4⟩ := from_start h (by omega) u s y hy hl
+    exact (held_stock h3 h1 (by omega)).below h4
+  rcases s with _ | s
+  · rw [(lk_first u _ le_rfl).1] at hy; exact hy.elim
+  rcases two_from h hk hc u s y hy hl.le with ⟨L, h3, h4⟩ | ⟨w, h3, h4⟩ | ⟨-, R, -, -, h3⟩
+  · exact (held_stock h3 (by omega) (by omega)).below h4
+  · exact (held_write h3 (by omega) (by omega)).below h4
+  · omega
+
+section
+variable [Finite V] {finals : V → Nat → Set (Nat × B)} {enough : B → Set V → Prop} (hx : x.Valid enough) (h : r.Follows) (ha : Assumed r committee finals enough) (hk : 2 ≤ k) (hc : 2 ≤ c)
+
+include ha in
+/-- **A node that confirms on its own calls alone is the whole committee**, and has its own vote. -/
+theorem own_lone {u : V} {s i : Nat} {w : Write V B} (ho : r.OwnFirst u (4 * s + 4) (i + 1)) (hw : confirmed r u (4 * s + 4) i = some w) :
+    committee (s + 1) = {u} ∧ ∃ X, .vote (s + 1) u X ∈ (r.step u (4 * s + 4)).take (i + 1) := by
+  have own : ∀ z X a, ((z, X), a) ∈ (r.within u (4 * s + 4) (i + 1)).votes (s + 1) → z = u ∧ .vote (s + 1) u X ∈ (r.step u (4 * s + 4)).take (i + 1) := by
+    intro z X a h4
     have h5 := (late_votes u (4 * s + 4)).2 (i + 1) _ _ h4
     rcases ((within_fine u (4 * s + 4) (i + 1)).votes _ _ h4).2 with ⟨h6, -⟩ | ⟨-, h6⟩
     · dsimp only at h5 h6; omega
     · rcases ho _ h6 with ⟨b, -, h7⟩ | ⟨X', h7⟩
       · cases h7
-      · injection h7
+      · injection h7 with _ h8
+        exact ⟨h8, h8 ▸ h6⟩
+  obtain ⟨y, hy, X, a, hv, -⟩ := write_voter ha hw
+  rw [show (4 * s + 4 + 1) / 4 = s + 1 by omega] at hy hv
+  obtain ⟨rfl, hX⟩ := own y X a hv
+  refine ⟨?_, X, hX⟩
+  obtain ⟨-, -, -, -, hp⟩ := confirmed_is hw
+  rw [show (4 * s + 4 + 1) / 4 = s + 1 by omega] at hp
+  have h1 := (pick_deepest hp).1.2.1
+  change 3 * (committee (s + 1)).ncard ≤ 4 * (backers _ w.block ∩ committee (s + 1)).ncard at h1
+  have h2 := ha.peopled (s + 1)
+  have h3 : (backers ((r.within y (4 * s + 4) (i + 1)).had (s + 1) ((4 * s + 4 + 1) % 4) (4 * s + 4 + 1)) w.block ∩ committee (s + 1)).ncard ≤ ({y} : Set V).ncard := by
+    refine Set.ncard_le_ncard ?_ (Set.toFinite _)
+    rintro z ⟨⟨X, ⟨⟨a, -, h4⟩, -⟩, -⟩, -⟩
+    exact (own z X a h4).1
   rw [Set.ncard_singleton] at h3
-  omega
+  obtain ⟨z, hz⟩ := Set.ncard_eq_one.1 (show (committee (s + 1)).ncard = 1 by omega)
+  rw [hz] at hy ⊢
+  rw [Set.mem_singleton_iff.1 hy]
 
-/-- **A lock that a node may sign with was held on paper.** -/
-theorem held_sign [Finite V] {finals : V → Nat → Set (Nat × B)} (h : r.Follows) (ha : Assumed r committee finals) (hk : 2 ≤ k) (hc : 2 ≤ c) {u : V} {t i : Nat} (ho : r.OwnFirst u t i) :
+include h ha hk hc in
+/-- **A lock that a node may sign with is held on paper**, or was up to 2 delays before, or the node confirmed the block alone. -/
+theorem held_sign {u : V} {t i : Nat} (ho : r.OwnFirst u t i) :
     ∀ y ∈ (lks (r.within u t i)).locks, t / 4 ≤ y.2.last → Held r u t y.2.block := by
   rw [within_min]
   have ho : r.OwnFirst u t (min i (len r u t)) := fun a ha => ho a (List.take_subset_take_left _ (Nat.min_le_left ..) ha)
@@ -325,72 +361,176 @@ theorem held_sign [Finite V] {finals : V → Nat → Set (Nat × B)} (h : r.Foll
   rcases split with h0 | ⟨s, rfl | rfl | rfl | rfl⟩
   · rw [(calls_quiet (Q := False) (by omega) False.elim i hi).1, (lk_first u t (by omega)).1] at hy; exact hy.elim
   · rw [(calls_quiet (Q := False) (by omega) False.elim i hi).1] at hy
-    exact held_two h hk hc u s y hy (by omega)
+    exact held_two h hk hc u s le_rfl (by omega) y hy (by omega)
   · rw [(calls_quiet (Q := False) (by omega) False.elim i hi).1, (wait_locks u s).1] at hy
-    exact (held_two h hk hc u s y hy (by omega)).mono (by omega) le_rfl
-  · -- at the start of a slot it has confirmed nothing in it
-    have key : ∀ j ≤ i, ∀ y ∈ (lks (r.within u (4 * s + 4) j)).locks, s < y.2.last → ∃ L ∈ (stk r u s).all, y.2.block ≤ L.block := by
+    exact held_two h hk hc u s (by omega) le_rfl y hy (by omega)
+  · -- at the start of a slot what it has confirmed in it, it confirmed alone
+    have key : ∀ j ≤ i, ∀ y ∈ (lks (r.within u (4 * s + 4) j)).locks, s < y.2.last → Held r u (4 * s + 4) y.2.block := by
       intro j
       induction j with
-      | zero => exact fun _ y hy hl => from_start h (by omega) u s y (by rw [← (wait_locks u s).2]; exact hy) hl
+      | zero =>
+        intro _ y hy hl
+        obtain ⟨L, h1, h2⟩ := from_start h (by omega) u s y (by rw [← (wait_locks u s).2]; exact hy) hl
+        exact (held_stock h1 (by omega) (by omega)).below h2
       | succ j ih =>
         intro hj
         have ih := ih (by omega)
         obtain ⟨d, -, ed, e⟩ := within_succ (r := r) (v := u) (t := 4 * s + 4) (i := j) (by omega)
-        have hn := own_none ha (u := u) (s := s) (i := j) fun a ha => ho a (List.take_subset_take_left _ hj ha)
-        obtain ⟨-, -, ⟨-, g⟩ | ⟨-, -, w, g, -⟩⟩ := call_locks ed e
-        swap
-        · rw [hn] at g; cases g
+        have hg : ∀ y ∈ (lks (got (4 * s + 4 + 1) (r.within u (4 * s + 4) j) d)).locks, s < y.2.last → Held r u (4 * s + 4) y.2.block := by
+          obtain ⟨-, -, ⟨-, g⟩ | ⟨-, -, w, g1, g2, g3⟩⟩ := call_locks ed e
+          · rw [g]; exact ih
+          · intro y hy hl
+            rw [g3] at hy
+            unfold check at hy
+            rw [g2] at hy
+            rcases hy with ⟨L, h1, h2, e⟩ | hy
+            · rw [e] at hl ⊢
+              exact (ih (y.1, L) h1 hl).below pull_le.1
+            · rw [Set.mem_singleton_iff.1 hy]
+              exact ⟨_, le_rfl, by omega, Or.inr ⟨s, j, w, rfl, fun a ha => ho a (List.take_subset_take_left _ hj ha), g1, pull_le.1⟩⟩
         rcases take_cases (4 * s + 4 + 1) (r.within u (4 * s + 4) j) d with e' | ⟨-, s', -, e'⟩ <;> rw [e, e']
-        · rw [g]; exact ih
+        · exact hg
         · rintro y ⟨L, h1, -, e2⟩ hl
-          have h1 : (y.1, L) ∈ (lks (r.within u (4 * s + 4) j)).locks := by rw [← g]; exact h1
           have e3 : y.2.last = L.last := by
             rw [e2]
             refine pull_le.2.trans ?_
             split
             · exact (backTo_le _ L).2
             · rfl
-          obtain ⟨M, h3, h4⟩ := ih _ h1 (by dsimp only; omega)
-          exact ⟨M, h3, by rw [e2]; exact pull_le.1.trans h4⟩
-    obtain ⟨L, h1, h2⟩ := key i le_rfl y hy (by omega)
-    exact (held_stock h1).mono (by omega) h2
+          exact (hg _ h1 (by dsimp only; omega)).below (by rw [e2]; exact pull_le.1)
+    exact key i le_rfl y hy (by omega)
   · exact held_from ((slot_from h (by omega) u s).2.2 i) hy (by omega)
 
+/-! ### What is on a chain already -/
+
+/-- Somebody took the block `b` before slot `n` began, or right then. -/
+def Old (r : TodayCalls.Run (nodes k c committee x)) (n : Nat) (b : B) : Prop := b = ⊥ ∨ ∃ v, ∃ τ ≤ 4 * n, r.own v τ = some b ∨ .block b ∈ r.calls v τ
+/-- So it is with a block that somebody has at the start of the slot. -/
+theorem known_old {v : V} {t n : Nat} {b : B} (hb : b = ⊥ ∨ ∃ τ ≤ t, r.own v τ = some b ∨ .block b ∈ r.calls v τ) (ht : t ≤ 4 * n) : Old r n b :=
+  hb.imp id fun ⟨τ, h1, h2⟩ => ⟨v, τ, h1.trans ht, h2⟩
+
+include h ha hk hc in
+/-- **A node has the blocks that it holds locks on.** -/
+theorem stk_known (v : V) : ∀ s, ∀ L ∈ (stk r v s).all, L.block ∈ (r.state v (4 * s + 2)).known.chains := by
+  intro s
+  induction s with
+  | zero =>
+    intro L hL
+    obtain ⟨⟨i, hi⟩, -⟩ := ((fit h (by omega) v 0).rel.all L).1 hL
+    rw [show (lk r v (4 * 0 + 2)).locks = ∅ from (lk_first v _ le_rfl).1] at hi; exact hi.elim
+  | succ s ih =>
+    intro L hL
+    obtain ⟨⟨i, hi⟩, hl⟩ := ((fit h (by omega) v (s + 1)).rel.all L).1 hL
+    have sane := (fine (r := r) v (4 * (s + 1) + 2)).1.sane
+    rcases two_from h hk hc v s (i, L) hi (by dsimp only; omega) with ⟨M, h1, h2⟩ | ⟨w, h1, h2⟩ | ⟨hu, R, hR, h1, -⟩
+    · exact sane.below _ ((later_state v (by omega)).1.grows.1 (ih M h1)) _ h2
+    · obtain ⟨t, i, ht, -, h3⟩ := all_from h1
+      obtain ⟨-, -, X, -, -, h4, h5⟩ := write_voter ha h3
+      exact sane.below _ ((within_two ht).1 h4) _ (h2.trans h5)
+    · have e := (result_eq h hu).2
+      dsimp only at e
+      rw [hR] at e
+      split at e
+      · next hex =>
+        obtain rfl := Option.some.inj e
+        obtain ⟨z, X, ⟨-, h3, -⟩, h4⟩ := voter (Paper.numbersCount V) hex.choose_spec.1.2
+        have h3 : X ∈ (r.at v (4 * s + 2)).known.chains := h3
+        rw [at_id (by omega)] at h3
+        exact sane.below _ ((later_state v (by omega)).1.grows.1 h3) _ (h1.trans h4)
+      · cases e
+
+include h ha hk hc in
+/-- **What was held by the start of a slot is on a chain that somebody had by then.** -/
+theorem held_old {n t : Nat} {w : V} {T b : B} (hH : Held r w t T) (ht : t ≤ 4 * n) (hb : b ≤ T) : Old r n b := by
+  obtain ⟨t', h1, -, (⟨h2, _, ⟨L, hL, rfl⟩, h3⟩ | ⟨h2, y, hy, h3⟩) | ⟨m, i, y, rfl, ho, hw, h3⟩⟩ := hH
+  · have F := (fine (r := r) w (4 * ((t' - 2) / 4) + 2)).1
+    exact known_old (from_blocks F (F.sane.below _ (stk_known h ha hk hc w _ L hL) _ (hb.trans h3))) (by omega)
+  · obtain ⟨t₀, i, h4, -, h5⟩ := all_from hy
+    obtain ⟨-, -, X, -, -, h6, h7⟩ := write_voter ha h5
+    have F := (fine (r := r) w t₀).2 (i + 1)
+    exact known_old (from_blocks F (F.sane.below _ h6 _ (hb.trans (h3.trans h7)))) (by omega)
+  · obtain ⟨-, -, X, -, -, h6, h7⟩ := write_voter ha hw
+    exact known_old (signing_blocks ho (((fine (r := r) w (4 * m + 4)).2 (i + 1)).sane.below _ h6 _ (hb.trans (h3.trans h7)))) (h1.trans ht)
+
+variable {honest : Nat → Set V} (hb : NodesBacked r committee honest enough)
+
+include ha hb in
+/-- **What a node knows when it votes is older than what it confirms alone.** It votes before it gets its vote, and until then it got only its own block. -/
+theorem lone_old {n : Nat} {u : V} {T b : B} (hu : u ∈ honest (4 * n + 4)) (hl : Lone r u (4 * n + 4) T) (hk : b ∈ (r.voting u n).known.chains) : committee (n + 1) = {u} ∧ Old r (n + 1) b := by
+  obtain ⟨m, i, w, e, ho, hw, -⟩ := hl
+  obtain rfl : m = n := by omega
+  obtain ⟨h1, X, hX⟩ := own_lone ha ho hw
+  refine ⟨h1, ?_⟩
+  have h2 : .vote (m + 1) u X ∈ r.calls u (4 * m + 4 + 1) := by
+    rcases List.mem_append.1 (List.mem_of_mem_take hX) with h3 | h3
+    · obtain ⟨_, -, e⟩ := List.mem_map.1 h3; cases e
+    · exact h3
+  have h3 : untilVote r u (m + 1) ≤ i + 1 := by
+    by_contra hn
+    exact hb.once m u hu _ X h2 X (List.take_subset_take_left _ (by omega) hX)
+  rw [(voting_within u m).1] at hk
+  exact known_old (signing_blocks (fun a ha => ho a (List.take_subset_take_left _ h3 ha)) hk) (by omega)
+
+/-! ### What honest validators sign -/
+
+/-- Somebody who was honest then held a lock on `T` by time `t`, or could sign with it. -/
+def HeldBy (r : TodayCalls.Run (nodes k c committee x)) (honest : Nat → Set V) (t : Nat) (T : B) : Prop := ∃ t' ≤ t, ∃ w ∈ honest t', (writes r).locked (Pq r) r.paper w t' T ∨ Lone r w t' T
+omit [Finite V] in
+theorem HeldBy.mono {t t' : Nat} {T T' : B} (h : HeldBy r honest t T) (ht : t ≤ t') (hT : T' ≤ T) : HeldBy r honest t' T' := by
+  obtain ⟨a, h1, w, hw, h2⟩ := h
+  rcases h2 with h2 | h2
+  · exact ⟨a, h1.trans ht, w, hw, Or.inl (h2.imp (fun ⟨h5, X, h6, h7⟩ => ⟨h5, X, h6, hT.trans h7⟩) fun ⟨h5, y, h6, h7⟩ => ⟨h5, y, h6, hT.trans h7⟩)⟩
+  · obtain ⟨n, i, y, h5, h6, h7, h8⟩ := h2
+    exact ⟨a, h1.trans ht, w, hw, Or.inr ⟨n, i, y, h5, h6, h7, hT.trans h8⟩⟩
+
+include hx h ha hk hc hb
+
 /-- **An honest validator votes to leave a height with a block below a lock of the chain**, of this
-time or before. If it signs for its root, honest votes for the root are older still. -/
-theorem signed_at [Finite V] {finals : V → Nat → Set (Nat × B)} (hx : x.Valid) (h : r.Follows) (ha : Assumed r committee finals) (hk : 2 ≤ k) (hc : 2 ≤ c) (hq : 3 * r.honestᶜ.ncard < 2 * Nat.card V) :
-    ∀ t, ∀ u ∈ r.honest, ∀ e T, (e, T) ∈ r.signs u t → (∃ w, Held r w t T) ∨ T ≤ ⊥ := by
+time or before. If it signs for its root, somebody signed for the root before. -/
+theorem signed_at :
+    ∀ t, ∀ u ∈ honest t, ∀ i, r.OwnFirst u t i → ∀ e T, (r.within u t i).MaySign (t / 4) e T → HeldBy r honest t T ∨ T ≤ ⊥ := by
   intro t
   induction t using Nat.strong_induction_on with
   | _ t ih =>
-    intro u hu e T hs
-    obtain ⟨-, i₀, ho, C, h1, -, h2⟩ := h.signed u hu t _ hs
+    rintro u hu i₀ ho e T ⟨C, h1, -, h2⟩
     have hT : T ≤ C := h2.1.1
     rcases h1 with ⟨L, ⟨i, hL, hl⟩, h3⟩ | rfl
-    · exact Or.inl ⟨u, (held_sign h ha hk hc ho (i, L) hL hl).mono le_rfl (hT.trans h3)⟩
+    · obtain ⟨t', h4, -, h5⟩ := (held_sign h ha hk hc ho (i, L) hL hl).below (hT.trans h3)
+      exact Or.inl ⟨t', h4, u, hb.less _ _ h4 hu, h5⟩
     have hsane : Sane x (r.within u t i₀).known := ((fine (r := r) u t).2 i₀).sane
-    rcases hsane.root with h0 | ⟨b, hb, e', hf⟩
+    rcases hsane.root with h0 | ⟨b, hb', e', hf⟩
     · exact Or.inr (hT.trans h0.le)
-    obtain ⟨u', hu', hs'⟩ := honest_in (hx.rules.finalize b e' _ hf).2.2.2.1 hq
-    rcases signing_blocks ho hb with rfl | ⟨τ, h3, h4⟩
-    · rw [hx.genesis.1] at hs'; exact hs'.elim
-    obtain ⟨t₂, h5, h6⟩ := h.unforged u τ b h4 u' hu' _ hs'
-    exact (ih t₂ (by omega) u' hu' _ _ h6).imp (fun ⟨w, h7⟩ => ⟨w, h7.mono (by omega) hT⟩) hT.trans
+    obtain ⟨hne, hs⟩ := hb.decided b _ (hx.rules.decided hf)
+    obtain ⟨τ, h3, h4⟩ := (signing_blocks ho hb').resolve_left hne
+    obtain ⟨t₂, h5, u', hu', i', ho', h6⟩ := hs u τ h4
+    exact (ih t₂ (by omega) u' hu' i' ho' _ _ h6).imp (fun h7 => h7.mono (by omega) hT) hT.trans
 
-/-- What honest validators sign is on a chain only later. -/
-theorem before_block [Finite V] {finals : V → Nat → Set (Nat × B)} (hx : x.Valid) (h : r.Follows) (ha : Assumed r committee finals) (hk : 2 ≤ k) (hc : 2 ≤ c) (hq : 3 * r.honestᶜ.ncard < 2 * Nat.card V)
-    {v : V} {t : Nat} {b : B} (hb : b = ⊥ ∨ ∃ τ ≤ t, r.own v τ = some b ∨ .block b ∈ r.calls v τ) {e : Nat} {T : B} {u : V} (hu : u ∈ r.honest) (hl : (u, e, T) ∈ x.record.leaving b) :
-    ∃ t' < t, ∃ w, (writes r).locked (Pq r) r.paper w t' T ∨ T ≤ (r.knows w t').root := by
-  rcases hb with rfl | ⟨τ, h1, h2⟩
-  · rw [hx.genesis.1] at hl; exact hl.elim
-  obtain ⟨t₂, h3, h4⟩ := h.unforged v τ b h2 u hu _ hl
-  rcases signed_at hx h ha hk hc hq t₂ u hu _ _ h4 with ⟨w, t', a, h5⟩ | h5
+/-- What honest validators signed for on a chain, somebody held a lock on before a node had the chain. -/
+theorem before_block {v : V} {t : Nat} {b : B} (hv : b = ⊥ ∨ ∃ τ ≤ t, r.own v τ = some b ∨ .block b ∈ r.calls v τ) {p : Nat × B} (hne : b ≠ ⊥) (hs : r.SignedOn honest b p) :
+    ∃ t' < t, HeldBy r honest t' p.2 ∨ p.2 ≤ ⊥ := by
+  obtain ⟨τ, h1, h2⟩ := hv.resolve_left hne
+  obtain ⟨t₂, h3, u, hu, i, ho, h4⟩ := hs v τ h2
+  exact ⟨t₂, by omega, signed_at hx h ha hk hc hb t₂ u hu i ho _ _ h4⟩
+
+/-- What was signed before a slot was locked by its start. -/
+theorem old_locked {n : Nat} {b : B} (ho : Old r n b) {p : Nat × B} (hne : b ≠ ⊥) (hs : r.SignedOn honest b p) :
+    ∃ t' ≤ 4 * n, ∃ w, (writes r).locked (Pq r) r.paper w t' p.2 ∨ p.2 ≤ (r.knows w t').root := by
+  obtain ⟨v, τ, h1, h2⟩ := ho.resolve_left hne
+  obtain ⟨t, h3, ⟨t', h4, w, -, h5 | h5⟩ | h4⟩ := before_block hx h ha hk hc hb (v := v) (Or.inr ⟨τ, le_rfl, h2⟩) hne hs
   · exact ⟨t', by omega, w, Or.inl h5⟩
-  · exact ⟨0, by omega, u, Or.inr (h5.trans bot_le)⟩
+  · exact ⟨t' + 1, by omega, w, Or.inl h5.locked⟩
+  · exact ⟨0, by omega, v, Or.inr (h4.trans bot_le)⟩
 
-theorem tied [Finite V] {finals : V → Nat → Set (Nat × B)} (hx : x.Valid) (h : r.Follows) (ha : Assumed r committee finals) (hk : 2 ≤ k) (hc : 2 ≤ c) (hq : 3 * r.honestᶜ.ncard < 2 * Nat.card V) :
-    Tied x.record x.justified r.knows ((writes r).locked (Pq r) r.paper) r.paper r.honest where
+/-- What honest validators signed for on a chain that a node has was locked before. -/
+theorem signed_low {v : V} {t : Nat} {b : B} (hv : b ∈ r.paper.has v t) {p : Nat × B} (hne : b ≠ ⊥) (hs : r.SignedOn honest b p) :
+    ∃ t' < t, ∃ w, (writes r).signs (Pq r) r.paper w t' p.2 ∨ p.2 ≤ (r.knows w t').root := by
+  obtain ⟨t', h1, ⟨t₂, h2, w, -, h3 | h3⟩ | h2⟩ := before_block hx h ha hk hc hb (from_blocks (at_fine v t) hv) hne hs
+  · exact ⟨t₂, by omega, w, Or.inl (Or.inl h3)⟩
+  · exact ⟨t₂, by omega, w, Or.inl (Or.inr h3.written)⟩
+  · exact ⟨t', h1, v, Or.inr (h2.trans bot_le)⟩
+
+theorem tied :
+    Backed x.record x.justified r.knows ((writes r).signs (Pq r) r.paper) r.paper enough where
   grows := hx.grows
   justifies := hx.justifies
   same := fun _ _ => rfl
@@ -398,21 +538,94 @@ theorem tied [Finite V] {finals : V → Nat → Set (Nat × B)} (hx : x.Valid) (
   genesis := fun v t => (at_fine v t).sane.genesis
   root := fun v t => (at_fine v t).sane.root
   pair := fun v t => (at_fine v t).sane.pair
-  signed := fun v t _ hb _ _ _ hu hl => before_block hx h ha hk hc hq (from_blocks (at_fine v t) hb) hu hl
+  signed := fun _ _ _ _ _ _ _ hu => hu.elim
+  backed := fun _ _ b hv p hp =>
+    let ⟨hne, hs⟩ := hb.decided b p hp
+    signed_low hx h ha hk hc hb hv hne hs
 
-theorem finalizes [Finite V] {finals : V → Nat → Set (Nat × B)} (hx : x.Valid) (h : r.Follows) (ha : Assumed r committee finals) (hk : 2 ≤ k) (hc : 2 ≤ c) (hq : 3 * r.honestᶜ.ncard < 2 * Nat.card V)
-    (v : V) (t : Nat) (b : B) (hb : b ∈ r.paper.has v t) (e : Nat) (T : B) (u : V) (hu : u ∈ r.honest) (hl : (u, e, T) ∈ x.record.finalizing b) :
-    ∃ t' < t, ∃ b', Record.Passed (twoThirds V B) (x.record.leaving b') (e, T) ∧ ∀ y ∈ r.honest, (y, e, T) ∈ x.record.leaving b' →
-      ∃ t'' < t', ∃ w, (writes r).locked (Pq r) r.paper w t'' T ∨ T ≤ (r.knows w t'').root := by
-  rcases from_blocks (at_fine v t) hb with rfl | ⟨τ, h1, h2⟩
-  · exact (ha.genesis.subset hl).elim
-  obtain ⟨t₁, h3, h4⟩ := ha.unforged v τ b h2 u hu _ hl
-  obtain ⟨i, ho, b', hb', hp⟩ := ha.justified u hu t₁ _ h4
-  exact ⟨t₁, by omega, b', hp, fun y hy hl' => before_block hx h ha hk hc hq (signing_blocks ho hb') hy hl'⟩
+/-- **What a voter knows when it votes rests on no early confirmation of its slot.** Who signs with one is the whole committee, so it is this voter. -/
+theorem first_low (s : Nat) (v : V) (hv : v ∈ r.voters s) (b : B) (hk' : b ∈ r.paper.has v (4 * s + 1)) {p : Nat × B} (hne : b ≠ ⊥) (hs : r.SignedOn honest b p) :
+    ∃ t' ≤ 4 * s, ∃ w, (writes r).locked (Pq r) r.paper w t' p.2 ∨ p.2 ≤ (r.knows w t').root := by
+  obtain ⟨t', h1, ⟨t₂, h2, w, hw, h3 | h3⟩ | h2⟩ := before_block hx h ha hk hc hb (from_blocks (at_fine v (4 * s + 1)) hk') hne hs
+  · exact ⟨t₂, by omega, w, Or.inl h3⟩
+  · obtain ⟨n, hn⟩ : ∃ n, t₂ = 4 * n + 4 := let ⟨n, _, _, h, _⟩ := h3; ⟨n, h⟩
+    subst hn
+    rcases Nat.lt_or_ge (n + 1) s with h4 | h4
+    · exact ⟨_, by omega, w, Or.inl h3.locked⟩
+    obtain rfl : s = n + 1 := by omega
+    have h5 := (lone_old ha hb hw h3 (voting_fine w n).sane.genesis).1
+    obtain rfl : v = w := by have := ha.members _ (Or.inl hv); rwa [h5] at this
+    have hk' : b ∈ (r.at v (4 * n + 5)).known.chains := hk'
+    rw [at_vote] at hk'
+    exact old_locked hx h ha hk hc hb (lone_old ha hb hw h3 hk').2 hne hs
+  · exact ⟨0, by omega, v, Or.inr (h2.trans bot_le)⟩
+
+theorem first (s : Nat) (v : V) (hv : v ∈ r.voters s) (b : B) (hk' : b ∈ r.paper.has v (4 * s + 1)) (p : Nat × B) (hp : x.record.Decided x.justified enough b p) :
+    ∃ t' ≤ 4 * s, ∃ w, (writes r).locked (Pq r) r.paper w t' p.2 ∨ p.2 ≤ (r.knows w t').root :=
+  let ⟨hne, hs⟩ := hb.decided b p hp
+  first_low hx h ha hk hc hb s v hv b hk' hne hs
+
+/-- **The chain that justified what a node finalizes** 1 delay into a slot is older than this slot, if somebody confirmed a block alone in it, and the others of this slot are few. -/
+theorem justified_old {n i : Nat} {u w : V} {T b : B} (hw : w ∈ honest (4 * n + 4)) (hl : Lone r w (4 * n + 4) T) (ho : r.OwnFirst u (4 * n + 5) i)
+    (hv : (∃ L ∈ (nodes k c committee x).keeper.holds (r.within u (4 * n + 5) i).locks ((4 * n + 5) / 4), b ≤ L.block) ∨ b ≤ (r.within u (4 * n + 5) i).known.root) : Old r (n + 1) b ∨ (committee (n + 1)).ncard ≤ 2 * (r.others (n + 1)).ncard := by
+  rcases hv with ⟨L, ⟨a, hL, h1⟩, h2⟩ | h2
+  · rcases (slot_from h (by omega) u n).2.2 i (a, L) hL (by dsimp only; omega) with ⟨M, h3, h4⟩ | ⟨y, h3, h4⟩
+    · exact Or.inl (held_old h ha hk hc (held_stock h3 le_rfl (by omega)) (by omega) (h2.trans h4))
+    -- it confirmed the block early, on the vote of this one member
+    obtain ⟨t, j, ht, -, h5⟩ := all_from h3
+    obtain ⟨z, hz, X, a, h6, -, h7⟩ := write_voter ha h5
+    rw [show (t + 1) / 4 = n + 1 by omega] at hz h6
+    have hone := (lone_old ha hb hw hl (voting_fine w n).sane.genesis).1
+    rw [hone] at hz
+    obtain rfl := Set.mem_singleton_iff.1 hz
+    have h9 := (late_votes u t).2 (j + 1) _ _ h6
+    have h10 := ((fine (r := r) u t).2 (j + 1)).votes _ _ h6
+    have h13 := from_calls h10.2
+    -- if this member is no voter of the slot, it is one of the others
+    rcases (h.genuine u _ (n + 1) z X (by dsimp only at h9; omega) (by have := h10.1; dsimp only at this; omega) h13).1 with hv | ho'
+    swap
+    · refine Or.inr ?_
+      have := (Set.ncard_pos (Set.toFinite _)).2 ⟨z, ho'⟩
+      rw [hone, Set.ncard_singleton]
+      omega
+    have h8 := hb.alone n z hw hv hone u _ X (by dsimp only at h9; omega) (by have := h10.1; dsimp only at this; omega) h13
+    exact Or.inl (lone_old ha hb hw hl ((voting_fine z n).sane.below _ h8 _ (h2.trans (h4.trans h7)))).2
+  · rcases ((fine (r := r) u (4 * n + 5)).2 i).sane.root with h0 | ⟨d, hd, e, hf⟩
+    · exact Or.inl (Or.inl (le_bot_iff.1 (h2.trans h0.le)))
+    obtain ⟨hne, hs⟩ := hb.decided d _ (hx.rules.decided hf)
+    obtain ⟨t, h3, ⟨t', h4, z, -, h5⟩ | h4⟩ := before_block hx h ha hk hc hb (signing_blocks ho hd) hne hs
+    · exact Or.inl (held_old (w := z) h ha hk hc ⟨t', le_rfl, by omega, h5⟩ (by omega) h2)
+    · exact Or.inl (Or.inl (le_bot_iff.1 (h2.trans h4)))
+
+/-- **When somebody votes to finalize a block**, those that justified it had locks before, or right then in a slot whose others are not few (`Timed.finalizes`). -/
+theorem justified_low {u : V} {t₁ i : Nat} (ho : r.OwnFirst u t₁ i) {b' : B} (hb' : b' ∈ (r.within u t₁ i).known.chains)
+    (hj : (∃ L ∈ (nodes k c committee x).keeper.holds (r.within u t₁ i).locks (t₁ / 4), b' ≤ L.block) ∨ b' ≤ (r.within u t₁ i).known.root) {p : Nat × B} (hne : b' ≠ ⊥) (hs : r.SignedOn honest b' p) :
+    ∃ t'', (t'' < t₁ ∨ t'' = t₁ ∧ ∃ s, t₁ = 4 * s + 1 ∧ (committee s).ncard ≤ 2 * (r.others s).ncard) ∧ ∃ w, (writes r).locked (Pq r) r.paper w t'' p.2 ∨ p.2 ≤ (r.knows w t'').root := by
+  obtain ⟨t', h5, ⟨t₂, h6, w, hw, h7 | h7⟩ | h6⟩ := before_block hx h ha hk hc hb (signing_blocks ho hb') hne hs
+  · exact ⟨t₂, Or.inl (by omega), w, Or.inl h7⟩
+  · rcases Nat.lt_or_ge (t₂ + 1) t₁ with h8 | h8
+    · exact ⟨_, Or.inl h8, w, Or.inl h7.locked⟩
+    -- it signs 1 delay after the start of the slot
+    obtain ⟨n, hn⟩ : ∃ n, t₂ = 4 * n + 4 := let ⟨n, _, _, h, _⟩ := h7; ⟨n, h⟩
+    subst hn
+    obtain rfl : t₁ = 4 * n + 5 := by omega
+    rcases justified_old hx h ha hk hc hb hw h7 ho hj with hold | weak
+    · obtain ⟨t₃, h9, h10⟩ := old_locked hx h ha hk hc hb hold hne hs
+      exact ⟨t₃, Or.inl (by omega), h10⟩
+    · exact ⟨_, Or.inr ⟨rfl, n + 1, rfl, weak⟩, w, Or.inl h7.locked⟩
+  · exact ⟨t', Or.inl h5, u, Or.inr (h6.trans bot_le)⟩
+
+theorem finalizes (v : V) (t : Nat) (b : B) (hv : b ∈ r.paper.has v t) (p : Nat × B) (hF : x.record.final b = some p) :
+    ∃ t' < t, ∃ t'', (t'' < t' ∨ t'' = t' ∧ ∃ s, t' = 4 * s + 1 ∧ (committee s).ncard ≤ 2 * (r.others s).ncard) ∧ ∃ w, (writes r).locked (Pq r) r.paper w t'' p.2 ∨ p.2 ≤ (r.knows w t'').root := by
+  obtain ⟨τ, h1, h2⟩ := (from_blocks (at_fine v t) hv).resolve_left (hb.decided b p (hx.rules.decided hF)).1
+  obtain ⟨t₁, h3, u, i, ho, b', hb', hj, hne, hs⟩ := hb.finalized b p hF v τ h2
+  exact ⟨t₁, by omega, justified_low hx h ha hk hc hb ho hb' hj hne hs⟩
+
+end
 
 /-! ### All together -/
 
-theorem refines [Finite V] (hx : x.Valid) (h : r.Follows) (hk : 2 ≤ k) (hc : 2 ≤ c) : (outcome r).Refines ((writes r).outcome (Pq r) r.paper) where
+theorem refines [Finite V] {enough : B → Set V → Prop} (hx : x.Valid enough) (h : r.Follows) (hk : 2 ≤ k) (hc : 2 ≤ c) : (outcome r).Refines ((writes r).outcome (Pq r) r.paper) where
   good := fun _ hs => hs
   onTime := fun _ hs => hs
   awake := funext fun s => (awake_eq s).symm
@@ -425,10 +638,10 @@ theorem refines [Finite V] (hx : x.Valid) (h : r.Follows) (hk : 2 ≤ k) (hc : 2
     obtain ⟨H, hH⟩ := hh (r.paper.view twoProposals v s) view_sub
     exact ⟨H, (vote_head h (by omega) hv).2 hH⟩
 
-theorem rule [Finite V] {finals : V → Nat → Set (Nat × B)} (hx : x.Valid) (h : r.Follows) (ha : Assumed r committee finals) (hk : 1 ≤ k) :
+theorem rule [Finite V] {finals : V → Nat → Set (Nat × B)} {enough : B → Set V → Prop} (hx : x.Valid enough) (h : r.Follows) (ha : Assumed r committee finals enough) (hk : 1 ≤ k) :
     (writes r).Rule (La k c committee) (lim r) (Fresh.fast k c) cnt committee twoProposals r.paper where
   members := ha.members
-  direct := direct_ok hx ha
+  direct := direct_ok hx ha.direct
   start := start_ok
   genuine := genuine_ok h
   own := own_ok
@@ -438,20 +651,61 @@ theorem rule [Finite V] {finals : V → Nat → Set (Nat × B)} (hx : x.Valid) (
 
 end Link
 
-open Chain Node TodayCalls
+open Chain Finality Framed Node TodayCalls
+
+/-- Some validator is on a committee. -/
+theorem Assumed.someone {V B : Type} [PartialOrder B] [OrderBot B] {P : TodayCalls.Parts V B} {r : TodayCalls.Run P} {committee : Nat → Set V} {finals : V → Nat → Set (Nat × B)} {enough : B → Set V → Prop}
+    (ha : Assumed r committee finals enough) : Nonempty V := (Set.nonempty_of_ncard_ne_zero (ha.peopled 0).ne').to_type
+
+/-- **For a fixed set the numbers give what nodes need** of the quorum rule. -/
+theorem Assumed.backed {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {P : TodayCalls.Parts V B} {r : TodayCalls.Run P} {committee : Nat → Set V} {finals : V → Nat → Set (Nat × B)}
+    (ha : Assumed r committee finals) (hx : P.text.Valid) (h : r.Follows) (hq : 3 * r.honestᶜ.ncard < 2 * Nat.card V) : NodesBacked r committee (fun _ => r.honest) (twoThirds V B) where
+  decided := h.backed hx hq
+  less _ _ _ := le_rfl
+  finalized b p hF v t hb := by
+    obtain ⟨u, hu, hv⟩ := honest_in (hx.rules.finalize b p.1 p.2 hF).2.2.2.2 hq
+    obtain ⟨t', h1, h2⟩ := ha.unforged v t b hb u hu p hv
+    obtain ⟨i, ho, b', hb', hj, hp⟩ := ha.justified u hu t' p h2
+    obtain ⟨y, hy, hs⟩ := honest_in hp hq
+    refine ⟨t', h1, u, i, ho, b', hb', hj, fun e => ?_, fun w τ hw => ?_⟩
+    · rw [e, hx.genesis.1] at hs; exact hs.elim
+    · obtain ⟨t₂, h3, h4⟩ := h.unforged w τ b' hw y hy _ hs
+      obtain ⟨-, i', h5⟩ := h.signed y hy t₂ _ h4
+      exact ⟨t₂, h3, y, hy, i', h5⟩
+  once s u hu t X hX := (ha.casts s u hu u t X hX).2
+  alone s u hu _ _ v t X _ _ hX := (ha.casts s u hu v t X hX).1
 
 /-- **The run of the chain in a run of the nodes is a run of today's Goldilocks with optimistic
 confirmation on paper**, with the same outcome. -/
 theorem quickNodesRun : QuickNodesRun := by
-  intro V B _ _ _ k c committee x r finals hk hc hx h ha hq
-  refine ⟨⟨⟨fun v s d _ w hw => Link.moments_ok v s d w hw, Link.finalizes hx h ha hk hc hq⟩, hx.ranks,
-    Link.follows hx h (by omega), Link.rule hx h ha (by omega), hx.rules, Link.tied hx h ha hk hc hq, hq⟩,
+  intro V B _ _ _ k c committee x r finals honest enough hk hc hx h ha hb
+  refine ⟨⟨⟨⟨fun v s d _ w hw => Link.moments_ok v s d w hw, fun _ _ _ _ _ _ _ _ hu => hu.elim, fun _ _ _ _ _ _ _ hu => hu.elim⟩, Link.first hx h ha hk hc hb, Link.finalizes hx h ha hk hc hb⟩, hx.ranks,
+    Link.follows hx h (by omega), Link.rule hx h ha (by omega), hx.rules, Link.tied hx h ha hk hc hb⟩,
     Link.refines hx h hk hc, fun v t => ?_⟩
   change _ ⊆ (r.at v (t + 1)).known.chains
   by_cases h1 : t % 4 = 1
   · rw [at_id (by omega)]; exact (later_state v (Nat.le_succ t)).1.grows.1
   · have := ((at_later h v (Nat.le_succ t)).1 h1).grows.1
     rwa [at_id h1] at this
+
+/-- **For a fixed set** the votes themselves are those of the honest. -/
+theorem quickRuns {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {k c : Nat} {committee : Nat → Set V} {x : Text V B} {r : TodayCalls.Run (nodes k c committee x)} {finals : V → Nat → Set (Nat × B)}
+    (hk : 2 ≤ k) (hc : 2 ≤ c) (hx : x.Valid) (h : r.Follows) (ha : Assumed r committee finals) (hq : 3 * r.honestᶜ.ncard < 2 * Nat.card V) :
+    Runs k c committee x.rank r.paper x.record x.justified r.knows r.honest (writes r) := by
+  have hb := ha.backed hx h hq
+  obtain ⟨R, -⟩ := quickNodesRun V B k c committee x r finals _ _ hk hc hx h ha hb
+  refine ⟨⟨R.moments, fun s v hv b hb' e T u hu hl => ?_, fun v t b hv e T u hu hl => ?_⟩, R.ranks, R.chain, R.quick, R.finality, { R.tied with signed := fun v t b hv e T u hu hl => ?_ }, hq⟩
+  · obtain ⟨hne, hs⟩ := h.signedOn hx hu hl
+    exact Link.first_low (p := (e, T)) hx h ha hk hc hb s v hv b hb' hne hs
+  · rcases from_blocks (at_fine v t) hv with rfl | ⟨τ, h1, h2⟩
+    · exact (ha.genesis.subset hl).elim
+    obtain ⟨t₁, h3, h4⟩ := ha.unforged v τ b h2 u hu _ hl
+    obtain ⟨i, ho, b', hb', hj, hp⟩ := ha.justified u hu t₁ _ h4
+    refine ⟨t₁, by omega, b', hp, fun y hy hl' => ?_⟩
+    obtain ⟨hne, hs⟩ := h.signedOn hx hy hl'
+    exact Link.justified_low (p := (e, T)) hx h ha hk hc hb ho hb' hj hne hs
+  · obtain ⟨hne, hs⟩ := h.signedOn hx hu hl
+    exact Link.signed_low (p := (e, T)) hx h ha hk hc hb hv hne hs
 
 end Consensus.Layers.Optimistic
 end

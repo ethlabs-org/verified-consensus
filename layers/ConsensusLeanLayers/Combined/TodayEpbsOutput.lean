@@ -26,8 +26,8 @@ carry the claims from full delays to the times between them.
 **What the certified guarantees of a healthy run take from `OutputRecovers`:**
 * `healedSafe` is `Display.Safe` from the first new block on. A block of a sole honest proposer
   after the renewal is one.
-* `healthyLive` is `Display.Live`: every reader sees the block of a sole honest proposer from the
-  count of its slot on. The transactions are in the block, so nothing is asked of payloads. -/
+* `healthyLive` rests on `Display.Live`: every reader sees the block of a sole honest
+  proposer from the count of its slot on. This is about blocks, so nothing is asked of payloads. -/
 
 namespace Consensus.Layers.TodayEpbsQuick
 
@@ -105,8 +105,8 @@ def OutputRecovers (V B : Type) [PartialOrder B] [OrderBot B] (onPayload : B →
       let o := heeding (q.outcome G r) r P
       let d := M.display q r G head
       Runs k c committee slot rank r P f justified K honest q → (∀ s, (committee s).Nonempty) →
-        (∀ s ≥ g, 2 * (r.others s).ncard < (committee s).ncard) →
-        3 * {v | f.Offends v}.ncard < Nat.card V → Today.Renewed f G r g H a (o := o) →
+        Today.FewOthers committee r g →
+        3 * {v | f.Offends v}.ncard < Nat.card V → Optimistic.Renewed f G q r g H a o →
           Asks k c committee slot rank r P f justified K q M head →
             d.Recovered (q.either o) a ∧ d.AtOnce q o 1 (a + 1)
 

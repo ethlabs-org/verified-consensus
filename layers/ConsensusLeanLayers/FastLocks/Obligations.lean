@@ -22,7 +22,7 @@ def FastSound : Prop := ∀ (V B : Type) [PartialOrder B] [OrderBot B] (size : N
 one of the voters supported the block. -/
 def FastFair : Prop := ∀ (V B : Type) [PartialOrder B] [OrderBot B] (P : Parts V B) (r : Run V B)
   (committee : Nat → Set V) (last : Nat → Set (Lock B) → Nat) (k : Nat), Counts P.size →
-    r.Follows P → (∀ s, 2 * P.size s (r.others s) < P.size s (committee s)) →
+    r.Follows P → Chain.FewOthers P.size committee r.others →
       (fastLocks P.size committee last).Fair r P k
 
 /-- An expiry that adds up stays within `k` slots. -/

@@ -891,15 +891,16 @@ theorem good1 : run.outcome.good 1 := by
 * a chain that all nodes have finalizes this block, which is above genesis, and it becomes the root
 of all. -/
 theorem occurs : ∃ (V B : Type) (_ : Finite V) (_ : PartialOrder B) (_ : OrderBot B) (k c : Nat) (committee : Nat → Set V) (x : Text V B) (r : Run (goldilocks k c committee x)),
-    2 ≤ k ∧ 2 ≤ c ∧ x.Valid ∧ r.Follows ∧ 3 * r.honestᶜ.ncard < 2 * Nat.card V ∧ (∀ s, 2 * (r.others s).ncard < (committee s).ncard) ∧
+    2 ≤ k ∧ 2 ≤ c ∧ x.Valid ∧ r.Follows ∧ 3 * r.honestᶜ.ncard < 2 * Nat.card V ∧ Chain.FewOthers (fun _ A => A.ncard) committee r.others ∧
       3 * {v | x.record.Offends v}.ncard < Nat.card V ∧ r.outcome.good 0 ∧ r.outcome.good 1 ∧
       (∃ v t, r.up v t ∧ .restart ∈ r.calls v (t + 1) ∧ r.up v (t + 1) ∧ v ∈ r.voters 2 ∧ v ∉ r.early 2 ∧ v ∈ r.outcome.awake 1) ∧
       ∃ p Q, r.outcome.onlyLeader 0 p Q ∧ p ∈ r.voters 1 ∧ p ∈ r.early 1 ∧ r.vote 1 p = Q.block ∧ Q.block ≠ ⊥ ∧ (∀ v, r.outcome.confirms v 1 Q.block) ∧
         ∃ t, ∀ v, r.up v t ∧ (r.state v t).known.root = Q.block ∧ ∃ b ∈ (r.state v t).known.chains, ∃ h, x.record.final b = some (h, Q.block) := by
-  refine ⟨N2, Bl, inferInstance, inferInstance, inferInstance, 2, 2, fun _ => Set.univ, text, run, le_rfl, le_rfl, valid, follows_run, ?_, fun s => ?_, ?_, good0, good1,
+  refine ⟨N2, Bl, inferInstance, inferInstance, inferInstance, 2, 2, fun _ => Set.univ, text, run, le_rfl, le_rfl, valid, follows_run, ?_, fun s _ => ?_, ?_, good0, good1,
     ⟨1, 1, show 1 ≤ 13 by omega, restarts, show 1 + 1 ≤ 13 by omega, rfl, ?_, up_all le_rfl (by omega)⟩, 0, text.proposal 1, ⟨rfl, fun v _ Q hQ => offers_one hQ⟩, rfl, ?_, rfl, (by decide : (1 : Bl) ≠ 0), fun v => ⟨up_all le_rfl (by omega), Or.inl ⟨1, (count1 v).1, le_rfl, ?_⟩⟩, 13, fun v => ⟨le_rfl, ?_⟩⟩
   · rw [show run.honest = Set.univ from rfl, Set.compl_univ, Set.ncard_empty]; simp
-  · rw [show run.others s = ∅ from rfl, Set.ncard_empty, Set.ncard_univ]; simp
+  · beta_reduce
+    rw [show run.others s = ∅ from rfl, Set.ncard_empty, Set.ncard_univ]; simp
   · rw [show {v | text.record.Offends v} = ∅ from Set.eq_empty_iff_forall_notMem.2 ?_, Set.ncard_empty]
     · simp
     · rintro v ⟨b, b', h, T, T', hne, ⟨-, h1⟩, ⟨-, h2⟩ | ⟨-, h2⟩⟩

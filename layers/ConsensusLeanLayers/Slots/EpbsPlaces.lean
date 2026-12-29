@@ -22,15 +22,15 @@ open Consensus EpbsGoldilocks Chain Epbs Framed
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] [Nonempty V] {r : (epbsSystem ep V).Run}
 
 /-- A block that an honest node held is the one that its name names. -/
-theorem Is.eq (hc : Clean r) {a : Name r} {A B : Beacon (Fintype.card V)} (hA : Is a A) (hB : Is a B) : A = B := (sound hc).coherent.1 hA.1 hB.1 (hA.2.trans hB.2.symm)
+theorem Is.eq (hc : Faithful r) {a : Name r} {A B : Beacon (Fintype.card V)} (hA : Is a A) (hB : Is a B) : A = B := (sound hc).coherent.1 hA.1 hB.1 (hA.2.trans hB.2.symm)
 
 /-- The slot of a name. -/
-theorem slot_eq (hc : Clean r) {a : Name r} {A : Beacon (Fintype.card V)} (hA : Is a A) : slot a = A.slot := by
+theorem slot_eq (hc : Faithful r) {a : Name r} {A : Beacon (Fintype.card V)} (hA : Is a A) : slot a = A.slot := by
   have h : ∃ A, Is a A := ⟨A, hA⟩
   unfold slot
   rw [dite_eq_left h, Is.eq hc h.choose_spec hA]
 
-theorem onPayload_iff (hc : Clean r) {a : Name r} {A : Beacon (Fintype.card V)} (hA : Is a A) : onPayload a ↔ A.acPayload.parentPayload.isSome :=
+theorem onPayload_iff (hc : Faithful r) {a : Name r} {A : Beacon (Fintype.card V)} (hA : Is a A) : onPayload a ↔ A.acPayload.parentPayload.isSome :=
   ⟨fun ⟨_, hB, h⟩ => Is.eq hc hB hA ▸ h, fun h => ⟨A, hA, h⟩⟩
 
 theorem open_le [Ordered r] {b : Name r} {X : Spot r} : (⟨b, .open⟩ : Spot r) ≤ X ↔ b ≤ X.block :=
@@ -46,7 +46,7 @@ theorem isStore (h : Good t m) : (reading r).IsStore m.fg := ⟨h.fine.reach, h.
 theorem is (h : Good t m) {A : Beacon (Fintype.card V)} (hA : A ∈ m.fg.tree) : Is (⟨A.root⟩ : Name r) A := ⟨h.honest hA, rfl⟩
 
 /-- **Where the head may stop**, for places. -/
-theorem stop_iff [Ordered r] (hc : Clean r) (h : Good t m) (X : Spot r) : X ∈ (m.known.limits (record r)).stop ↔
+theorem stop_iff [Ordered r] (hc : Faithful r) (h : Good t m) (X : Spot r) : X ∈ (m.known.limits (record r)).stop ↔
     ∃ C ∈ m.fg.toFrame.viableHeads, C.root = X.block.root ∧ (X.payload = .paid → ReadyPayload C m.ac.holds m.ac.sampled id) := by
   let K : Known (Name r) := ⟨{a | ∃ A ∈ m.fg.tree, A.root = a.root}, ⟨m.fg.F.root⟩, (reading r).pairOf m.fg⟩
   have key := h.isStore.stop_iff (sound hc) (K := K) (fun _ => Iff.rfl) rfl X.block
@@ -84,7 +84,7 @@ theorem stop_iff [Ordered r] (hc : Clean r) (h : Good t m) (X : Spot r) : X ∈ 
     exact (h.isStore.le_iff (sound hc) hF hC).2 hFC
 
 /-- **The limits of a node are those of its frame.** -/
-theorem sees [Ordered r] (hc : Clean r) (h : Good t m) : EpbsRules.Sees Slots.Name.root slot m.ac.holds m.ac.sampled m.fg.toFrame (m.known.limits (record r)) where
+theorem sees [Ordered r] (hc : Faithful r) (h : Good t m) : EpbsRules.Sees Slots.Name.root slot m.ac.holds m.ac.sampled m.fg.toFrame (m.known.limits (record r)) where
   ok := Goldilocks.Store.frame_realization _ _ _ _ h.fine.reach
   tree := Reading.tree (sound hc)
   inj _ _ e := Slots.Name.ext e

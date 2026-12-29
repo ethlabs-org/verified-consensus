@@ -51,7 +51,7 @@ theorem majority_iff (v : Fin 3) (s : Nat) (C : Fork) : Majority (fun _ A => A.n
   constructor
   · intro h
     have hc : Counts (fun _ (A : Set (Fin 3)) => A.ncard) := ⟨fun _ => Set.ncard_empty _, fun _ _ _ h => Set.ncard_le_ncard h (Set.toFinite _), fun _ _ _ => Set.ncard_union_add_ncard_inter _ _⟩
-    obtain ⟨x, X, ⟨_, hX⟩ | ⟨rfl, _⟩, hC, hx⟩ := supporter hc h
+    obtain ⟨x, X, ⟨_, hX⟩ | ⟨rfl, _⟩, hC, hx⟩ := (Majority.wins (S := full (votes v s) 0) h).supporter hc
     · exact hX ▸ hC
     · exact absurd (twice v s) hx
   · intro hC

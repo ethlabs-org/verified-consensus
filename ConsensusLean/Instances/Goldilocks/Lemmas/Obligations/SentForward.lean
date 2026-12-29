@@ -13,8 +13,7 @@ Two facts of the simulating trace of a valid execution, independent of which nod
   with that event's time, and the node accepted the wrapped block at that time, at a cut of the
   event.
 
-The holdings and the observation deadline are their users' (`NetworkTransport` for constant
-faults, `Growing/Obligations/Network/Service` for nodes honest at their cuts). -/
+The holdings and the observation deadline are their users'. -/
 
 namespace Consensus.Goldilocks.Obligations
 open AsChainShape Simulation
@@ -23,35 +22,6 @@ open Shape Blocks
 
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
   (S : Setup) (rho : Model.Run (compiled (goldilocks S)) E)
-
-/-- **The cuts of an earlier event come first**: an engine event `i` strictly before the time of
-trace cut `j` has all its trace cuts before `j`. -/
-theorem cutMap_succ_le_of_time_lt (hn : 1 ≤ Fintype.card V) (hv : rho.ExecutionValid)
-    {i j : Nat} {ev : Model.Event V (Wire (Fintype.card V) S.vote)} (he : rho.events[i]? = some ev)
-    (hlt : ev.time < (simTrace S rho hn).time j) : cutMap S rho hn (i + 1) ≤ j := by
-  by_contra h
-  have hj' : j < cutMap S rho hn (i + 1) := by omega
-  have hlen : j < (allCuts S rho hn).length := by
-    rw [length_allCuts]
-    exact hj'.trans_le (cutMap_mono S rho hn (List.getElem?_eq_some_iff.mp he).1)
-  have hl : (simTrace S rho hn).label j ≠ none := by
-    rw [simTrace_label, List.getElem?_eq_getElem hlen]
-    simp
-  obtain ⟨_, q, e, _, hq, hstart, _, _, _, htime, _, _⟩ := simTrace_cut_origin S rho hn hl
-  have hqi : q ≤ i := by
-    by_contra hq'
-    have := cutMap_mono S rho hn (show i + 1 ≤ q by omega)
-    omega
-  have hle : e.time ≤ ev.time := by
-    rcases hqi.lt_or_eq with hqlt | rfl
-    · rcases keyLe_of_lt S rho hv hq he hqlt with h | ⟨h, _⟩
-      · exact h.le
-      · exact h.le
-    · rw [he] at hq
-      cases hq
-      rfl
-  rw [← htime] at hle
-  exact absurd hlt (not_lt.mpr hle)
 
 /-- **An own forwarding release is an own acceptance**: a forwarding wrapper of `B` with stamp `t`
 that `y`'s node releases at its sending event `i` at `u` has `t = u`, and `y` accepts `B` at time

@@ -34,7 +34,7 @@ noncomputable def withoutGiving (k c : Nat) (committee : Nat → Set V) : Parts 
 def Claims (k c : Nat) : Prop := ∀ (committee : Nat → Set V) (r : Run V B),
   let P := goldilocks V B k c committee
   r.Follows P → (r.outcome P).Guarantees k k (recovers := False)
-    (outages := ∀ s, 2 * P.size s (r.others s) < P.size s (committee s))
+    (outages := Chain.FewOthers P.size committee r.others)
 
 /-! ## Recovery -/
 
@@ -46,7 +46,7 @@ def NotFaster : Prop := ∀ k c, 2 ≤ k → ∃ (V B : Type) (_ : Finite V) (_ 
   (_ : OrderBot B) (committee : Nat → Set V) (r : Run V B),
     r.Follows (goldilocks V B k c committee) ∧ r.Follows (withoutGiving V B k c committee) ∧
       (∀ s > k, r.Good (goldilocks V B k c committee).toCount s) ∧
-      (∀ s, 2 * (r.others s).ncard < (committee s).ncard) ∧
+      Chain.FewOthers (fun _ A => A.ncard) committee r.others ∧
       ∃ v ∈ r.voters (2 * k), ∃ w ∈ r.voters (2 * k),
         ¬ OneChain (r.vote (2 * k) v) (r.vote (2 * k) w)
 

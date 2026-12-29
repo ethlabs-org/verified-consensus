@@ -27,12 +27,6 @@ theorem honestAt_iff_zero {p : EnvPoint V} (h : p.ConstantFaults) (v : V) (t : T
     p.HonestAt v t ↔ p.HonestAt v 0 := by
   simp only [HonestAt, h t]
 
-omit [DecidableEq V] in
-/-- Under constant faults, every look-ahead has the original pointwise sleepy meaning. -/
-theorem sleepyOn_iff {p : EnvPoint V} (h : p.ConstantFaults) (θ : ℚ) (c W a b : Time) :
-    p.SleepyOn θ c W a b ↔ ∀ t, a ≤ t → t ≤ b → p.ReadyAbove θ c t := by
-  simp only [SleepyOn, retain_eq h]
-
 end Consensus.EnvPoint
 
 end

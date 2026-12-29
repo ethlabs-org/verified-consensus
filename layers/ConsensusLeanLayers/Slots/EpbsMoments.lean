@@ -193,7 +193,7 @@ theorem call_entry (hv : (epbsSystem ep V).Valid r) {v : V} {k j : Nat} {e} {ℓ
     exact ⟨_, (Reads.atCut r v k).node, rfl, rfl, Fine.takes (sp := clock ep (Model.pubOf r.1) (card_pos v)) h1 .restart nofun⟩
 
 /-- **Before each call of the chain, and inside it**: the state that the call takes is in order. The call reads the frame of this moment. -/
-theorem good_call (hc : Clean r) {v : V} {k j : Nat} {e} {ℓ} (he : (eventLog r v k)[j]? = some e) (hl : e.cut = .ac ℓ) (hy : r.2.point.HonestAt v (evtTime r k)) :
+theorem good_call (hc : Faithful r) {v : V} {k j : Nat} {e} {ℓ} (he : (eventLog r v k)[j]? = some e) (hl : e.cut = .ac ℓ) (hy : r.2.point.HonestAt v (evtTime r k)) :
     Good (r := r) (evtTime r k) { before r v k j with ac := taking (sp := params r) e.acPre (evtTime r k) ℓ.call } ∧ ℓ.frame = (before r v k j).fg.toFrame ∧
       e.acPost = ((epbsAC (params r)).step (r.2.ownKey v) e.acPre ℓ.frame (evtTime r k) ℓ.call).1 ∧
         ℓ.emits = ((epbsAC (params r)).step (r.2.ownKey v) e.acPre ℓ.frame (evtTime r k) ℓ.call).2 := by

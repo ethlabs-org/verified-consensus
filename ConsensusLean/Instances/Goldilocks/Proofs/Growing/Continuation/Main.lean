@@ -1,11 +1,66 @@
 module
 public import ConsensusLean.Milestones.SysOf
 public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Continuation
-import ConsensusLean.Instances.Goldilocks.Proofs.Growing.Continuation.Safe
-import ConsensusLean.Instances.Goldilocks.Proofs.Growing.Continuation.Live
-import ConsensusLean.Instances.Goldilocks.Proofs.Growing.Obligations.Main
-import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.GuardIdle
+import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.Family
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Actions
+import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.WalkFacts
+import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Tick
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.ViewFacts
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Confirmation
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.PoolAt
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.DeclaredVoteTransfer
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Agree.Opponents
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.ConfirmationLocks
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Agree.MergedOpponents
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.DeclaredVotes
+import ConsensusLean.ProtocolBlocks.Lemmas.Compose.HandlerCuts
+import ConsensusLean.Instances.Goldilocks.Lemmas.Common.StatementsBundle
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.SignedRows
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Report.FollowProposal
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.Lift
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Base
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Read
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.FGProjection
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.Attest
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Outage.Local
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.StockFacts
+import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.SignCalendar
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.SignGap
+import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.SignGap
+import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.QuerySlot
+import ConsensusLean.Lemmas.Model.Constant
+import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.SentForward
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.CatchProjection
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.PreparationReset
+import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.HealthyPreparationTiming
+import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Service.Confirmation
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Queries.Confirmed
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.SignedTick
+import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Projection.SignTick
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Outage.Engine.Members
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.RunMap
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Queries.HealthyRunStock
+import ConsensusLean.ProtocolBlocks.Lemmas.Arithmetic.CoefficientAdapters
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Continuation.ConvictedRun
 import ConsensusLean.Lemmas.Model.Handover
+import ConsensusLean.Main
+import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.OutageSupply
+import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.ReadTransport
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.Safety
+import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.OutageArmingSteps
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Outage.Population
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Outage.SelectedProtection
+import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Regimes.OutagePostStop
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Accountable
+import Mathlib.Algebra.Order.BigOperators.Group.Finset
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.ProposalHeight
+import Mathlib.Tactic.FinCases
+import Mathlib.Data.Fin.VecNotation
+import ConsensusLean.ProtocolBlocks.Lemmas.Arithmetic.ProposerGap
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.GuardIdle
+import ConsensusLean.Instances.Goldilocks.Proofs.Always.Main
+import ConsensusLean.Instances.Goldilocks.Proofs.Growing.Obligations.Main
 import ConsensusLean.Lemmas.Model.HandoverOccurs
 import Mathlib.Tactic.NormNum
 
@@ -19,14 +74,6 @@ in `Live`) and move to `goldilocksFamily` along `iff_compiled`. -/
 namespace Consensus.Goldilocks
 
 open AsChainShape Shape
-
-/-- **Goldilocks continues after healing.** -/
-theorem goldilocks_continues : GoldilocksContinues := fun S hq A =>
-  have : S.Stock := ⟨hq⟩
-  (iff_compiled S fun _ L => Continues L (healthyAdvert A.healthy)).2
-    (.of_healthy ((iff_compiled S fun _ L => HealthyCorrect L (healthyAdvert A.healthy)).1
-      (Growing.goldilocks_healthyCorrect S hq A.healthy)) (handover_readySafe S A.healthy)
-      (handover_txLive S A.healthy))
 
 /-- **The hand-over regime of Goldilocks occurs** (`HandoverOccurs.of_causal`): a slot has one
 leader, the vote binding names one kind of committee, and slashing protection never fires. -/

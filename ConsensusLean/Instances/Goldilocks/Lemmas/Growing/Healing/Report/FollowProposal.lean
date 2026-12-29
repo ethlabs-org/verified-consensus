@@ -1,12 +1,36 @@
 module
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Report.FullFrameWitness
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.CertsAgree
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.GoldilocksAC
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Actions
+import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.WalkFacts
+public import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Client
+import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Tick
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Outcome.Foundation
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.ViewFacts
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Confirmation
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.PoolAt
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.DeclaredVoteTransfer
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Agree.Opponents
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.ConfirmationLocks
+public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.ReadPointLocks
+public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.HeadLock
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Agree.MergedOpponents
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.DeclaredVotes
+import ConsensusLean.ProtocolBlocks.Lemmas.Compose.HandlerCuts
+import ConsensusLean.Instances.Goldilocks.Lemmas.Common.StatementsBundle
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.LocalFacts
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.SignedRows
+public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Generic.EngineRepresentation
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.ProposalJustifiesSigned
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Outage.Local
 import ConsensusLean.ProtocolBlocks.Lemmas.Frame
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Lift
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Report.FollowLocal
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.LocalFacts
-import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.GoldilocksAC
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Defs
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AgreeSetting
+import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Regimes.Outputs
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Projection.Inclusion
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Run
-import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.HonestProposal
 
 public section
@@ -16,31 +40,6 @@ public section
 namespace Consensus.Goldilocks.Healing.Growing
 
 open AC (ACParams Payload)
-
-/-- Full-frame parent viability is local to the proposer's honest observation. -/
-theorem proposal_parent_viable_full_frame_at
-    {sp : ACParams}
-    {proposer : Nat → Fin sp.n} {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)}
-    {H : Time → Set (Fin sp.n)} {tr : GoldilocksTrace sp}
-    {ini : Fin sp.n → (goldilocksNode sp).State}
-    (hrun : Consensus.Goldilocks.Growing.GoldilocksRun proposer dg H tr ini)
-    (hnc : Compose.NoCollRun dg tr)
-    {y : Fin sp.n} {i s : Nat} (hy : y ∈ H (tr.time i))
-    {b : Time} (hf : CertsAgree tr H b) (hib : tr.time i ≤ b)
-    {ell : ACLabel (goldilocksNode sp)} (hc : tr.projAC.CallAt y i ell)
-    (hcall : ell.call = .proposal) (hti : tr.time i = sp.toParams.slotTime s)
-    {d : DutyHead sp.n (List (FG.Att sp.n)) (Payload sp.n)} {pay : Payload sp.n}
-    (hp : (AC.acProposal sp (tr.projAC.state y i) ell.frame (tr.time i)).2 =
-      some (d, pay)) : d.head ∈ ell.frame.viableHeads := by
-  have hr := (Compose.Growing.goldilocks_ac_projection_from hrun hnc).upTo (hrun.time_nonneg i)
-  obtain ⟨Q, hQ, hv, hroot⟩ :=
-    Healing.Growing.full_frame_viable_witness_at hrun hnc hy hf hib
-  rw [← Compose.Growing.frame_of_projAC_at hrun hy hc] at hQ hv hroot
-  exact Healing.proposal_head_viable hr.localRun hr.vstart hy
-    ((Trace.upTo_callAt tr.projAC).mpr ⟨le_rfl, hc⟩) hcall hti
-    (by rw [Trace.upTo_state tr.projAC y fun k hk => hrun.time_mono hk.le]; exact hp)
-    (Frame.mem_viableTree_iff.mpr ⟨(Compose.Growing.frameIn_at hrun hnc hy hc).1.rooted.1,
-      .refl, Q, hQ, hv, hroot⟩)
 
 /-- A proposal remains unique through the proposer's honesty deadline, not after compromise. -/
 theorem proposal_frame_unique_at

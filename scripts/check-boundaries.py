@@ -10,7 +10,8 @@ Config: a missing, unparsable or mistyped file fails, and so does a missing or u
   check less), a `forbidden_imports` name outside `base`, and a `milestone_parents` or `init_exempt` entry
   that meets no layer.
 Libraries: every lakefile target is a configured lib, a fixture lib or a tool (`tool_exes`, `tool_libs`: the
-  check stack's own tools, which no checked module may import: an unknown top-level name); `defaultTargets` is exactly
+  check stack's own tools, which no checked module may import: an unknown top-level name) or one of `proof_libs` (a
+  library with its own check of imports, its source folder, and the layers that may import it); `defaultTargets` is exactly
   the libs with `default = true`, `testDriver` the lib with `test_driver = true`. No project module, file
   or directory takes a top-level name of `base`. A lib's root module is its name. With `root_lists_all`
   the lib is the root plus every file under its directory (lakefile globs exactly `[<name>.*]`) and the
@@ -102,7 +103,7 @@ from pathlib import Path
 
 REQUIRED_KEYS = {"base", "fixture_libs", "tool_exes", "init_module", "init_exempt", "milestone_parents",
                  "forbidden_imports", "lib", "layer", "checks"}
-TOP_KEYS = REQUIRED_KEYS | {"exception", "tool_libs", "independence", "reuse"}
+TOP_KEYS = REQUIRED_KEYS | {"exception", "tool_libs", "proof_libs", "independence", "reuse"}
 # [checks]: read by scripts/check.sh (and trusted_paths by CI's review-boundary job); a new key is added here.
 CHECKS_KEYS = {"proofs_component_prefixes", "noconst_exempt", "theorems_mode", "review_axioms_module", "review_root",
                "challenge_module", "solution_module", "statements_module", "milestone_statements_modules",
@@ -351,7 +352,7 @@ def check(tree, cfg_path, lakefile, parse=deps_json, inventory_out=None, graph_o
         if k not in ("lean_lib", "lean_exe", "require") and isinstance(v, list) and any(isinstance(x, dict) for x in v):
             fails.append(f"FAIL[config] target: lakefile table [[{k}]] is not supported")
     exes = lake.get("lean_exe", [])
-    known = set(names) | set(cfg.get("fixture_libs", [])) | set(cfg.get("tool_exes", [])) | set(cfg.get("tool_libs", []))
+    known = set(names) | set(cfg.get("fixture_libs", [])) | set(cfg.get("tool_exes", [])) | set(cfg.get("tool_libs", [])) | set(cfg.get("proof_libs", {}))
     for t in list(lake_libs.values()) + exes:
         if t["name"] not in known:
             fails.append(f"FAIL[config] target: lakefile target {t['name']} is not a configured lib, fixture lib or tool")
@@ -718,7 +719,7 @@ def check(tree, cfg_path, lakefile, parse=deps_json, inventory_out=None, graph_o
             if any(under(i, p) for p in fixture_pfx):
                 fails.append(f"FAIL[fixture] {m} imports the fixture module {i}"); continue
             if i not in owner:
-                if i.split(".")[0] not in base:
+                if i.split(".")[0] not in base and L not in cfg.get("proof_libs", {}).get(i.split(".")[0], {}).get("importers", []):
                     fails.append(f"FAIL[base] {i} imported by {m}")
                 continue
             if m in roots:

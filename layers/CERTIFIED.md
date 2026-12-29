@@ -2,21 +2,21 @@
 
 **Today's engine has the certified guarantees of the sleepy, the outage and the healthy situation, and the proof goes
 through the layers.** This holds for all its ledgers, with optimistic confirmation on, as in the default `Setup`, or off
-(`engineComplete` in `Slots/TodayRunFinalProof`). One number is worse: the latency is 3 delays longer. The certified
-statement is `GoldilocksCorrect` in `ConsensusLean/Instances/Goldilocks/Statements/Correct`, with its regimes in
+(`engineComplete` in `Slots/TodayRunFinalProof`), at the certified numbers. The certified statement is
+`GoldilocksCorrect` in `ConsensusLean/Instances/Goldilocks/Statements/Correct`, with its regimes in
 `ConsensusLean/Spec/Correct`. This note changes nothing there.
 
-**So this promises nothing new about today's engine.** On the runs that it covers it is weaker than the certified
-statement. What is new is the proof, which goes through the levels of the layered model.
+**So this promises nothing new about today's engine.** On the runs that it covers it says what the certified statement
+says. What is new is the proof, which goes through the levels of the layered model.
 
 ## What is covered
 
 | Certified guarantee | Here |
 | --- | --- |
 | `sleepySafe`: ready readers agree and never roll back | same |
-| `sleepyLive`: transactions get in | same, with the longer latency |
+| `sleepyLive`: transactions get in | same |
 | `persists`: what a ready node read before an outage stays | same |
-| `healthyLive`: transactions get in after the heal point | same for all three ledgers, with the longer latency |
+| `healthyLive`: transactions get in after the heal point | same for all three ledgers |
 | `healedSafe`: ready readers are safe after the heal point | same |
 | `nested`: the final ledger is a prefix of the stable one, and that of the available one | same |
 | `finalMonotone`: an honest node takes nothing back from its final ledger | same |
@@ -25,27 +25,36 @@ statement. What is new is the proof, which goes through the levels of the layere
 The last three hold on every clean run, whatever the network does (`engineAlways` in `Slots/TodayRunAlwaysProof`). For
 `finalAccountable` the chains that the two readers have are evidence enough (`Finality.accountable_on`).
 
-The regimes and the conditions on leaders are the certified ones, `Sleepy`, `Outage`, `Healthy` and `LedOn`, with
-`ourSleepyAdvert` in place of `goldilocksSleepyAdvert`, and `ourAdvert` in place of `goldilocksAdvert`. They differ only
-in the latency. As in the certified statement, the sleepy and the outage guarantees hold at every stock setup and for
-every gap between leaders (`engineSleepyCorrect`). Only the healthy ones need `ContractAssumptions`. The runs are those of the certified
-family (`goldilocksFamily_eq`). Both sides leave out runs with a forged signature or a hash collision, and both ask for
-the stock quorum.
+The regimes and the conditions on leaders are the certified ones, `Sleepy`, `Outage`, `Healthy` and `LedOn`, at the
+certified numbers, `goldilocksSleepyAdvert` and `goldilocksAdvert`. As in the certified statement, the sleepy and the
+outage guarantees hold at every stock setup and for every gap between leaders (`engineSleepyCorrect`). Only the healthy
+ones need `ContractAssumptions`. They are proved from less, the library's `HealthyAssumptions`: any pattern of leaders that
+leaves every height before its timeout, so with leaders close to each other a timeout of little more than one round of
+votes is enough (`goldilocksHealthyCorrect` in `Slots/Certified`). For the final ledger the leaders may also be in other
+slots in each window (`goldilocksFinalTimely`). The runs are those of the certified family (`goldilocksFamily_eq`). Both sides leave
+out runs with a forged signature or a hash collision, and both ask for the stock quorum.
+
+**The certified statement follows word for word** (`goldilocksCorrect` in `Slots/Certified`), with committees of any size.
+What it says of every run is taken from the library there, since the layers do not cover all of it.
+
+**Guarantees continue after healing**, also if honest validators fall asleep then. This is the library's statement
+`GoldilocksContinues`, which is not certified, word for word (`goldilocksContinues` in `Slots/TodayRunContinues`).
 
 **Not covered:**
 
-- **Committees of a single member**, with optimistic confirmation on (`Clean.many`, `layers/OPTIMISTIC.md`).
 - **`AlwaysRun` on runs with a forged signature.** There the certified proof still gives the last three guarantees of the
   table, and `nested` and `finalMonotone` also with a hash collision. `engineAlways` says nothing of such runs.
 - **The other three of `AlwaysRun`.** They are about messages and keys, and no level says anything of them: no transaction
   is repeated (`noRepeats`) or invented (`noneInvented`), and honest validators are not convicted (`nonFraming`). The
   library proves them without any level, so a second proof would show nothing about the levels.
 
-**The situations occur** (`engineSleepyOccurs` and `engineOccurs` in `Slots/TodayRunOccurs`). For every stock setup,
-with optimistic confirmation on only if committees have at least two members, there is a clean run of each kind, among
-any validators that are enough for the fractions. The runs come from the certified `GoldilocksRegimesOccur`. In the
-healthy one two users can be compared after the heal point, and in the one with an outage somebody can read before and
-after it. That a transaction falls due within our longer latency is not shown.
+**The situations occur** (`engineSleepyOccurs` and `engineOccurs` in `Slots/TodayRunOccurs`). For every stock setup there
+is a clean run of each kind, among any validators that are enough for the fractions. The runs come from the certified
+`GoldilocksRegimesOccur`. In the sleepy and the healthy one a transaction falls due, in the healthy one two users can also
+be compared after the heal point, and in the one with an outage somebody can read before and after it.
+**That statement follows from the layers too** (`goldilocksRegimesOccur` in `Slots/CertifiedOccurs`): the runs are the library's, and the
+sleepy liveness that the outage runs need is the layers'. For a changing validator set `goldilocks_occurs_of` in
+`Slots/ChangingOccurs` does the same, given the sleepy guarantees.
 
 ## Our numbers
 
@@ -54,8 +63,8 @@ of results that lock.
 
 | Number | Certified | Here |
 | --- | --- | --- |
-| latency, available and stable | `4 X + 6` | **`4 X + 9`** |
-| latency, final (`m` is `finalSlots`) | `4 (X + 3 m) + 1` | **`4 (X + 3 m) + 4`** |
+| latency, available and stable | `4 X + 6` | same |
+| latency, final (`m` is `finalSlots`) | `4 (X + 3 m) + 1` | same |
 | longest outage | `4 k - 5` | same |
 | recovery after an outage | 9 | same |
 | arming lag before an outage | `4 k + 6` | same |
@@ -63,9 +72,11 @@ of results that lock.
 | catch-up | certified number `C` | same; the proofs hold for every `C` from 12 to 19 |
 | heal point | from `goldilocksAdvert` | same |
 
-The 3 delays of latency come from the proof: it starts with the first slot that begins after the transaction was
-submitted. For the final ledger 1 delay more than today would do (`Combined/TodayFinality`). It has 3 so that one advert
-serves all ledgers.
+**How the latency adds up.** One delay after the submission, or after the heal point if that is later, every honest
+leader has the transaction. The slot of the next leader starts at most `4 X` delays after that (`brings`). Its block is
+confirmed when its slot is counted, 6 delays after the slot began (`Slots/SleepyInclusion` says this
+of the block itself, in a sleepy run and after healing). The final ledger waits instead for the last of four
+leaders, `12 m` delays after the first, and one delay more until that leader's block has arrived.
 
 ## What the proof never uses
 

@@ -30,10 +30,7 @@ DEFERRED = (
 
 # Modules whose lint elaboration peaks near 10 GiB. They run one at a time before the parallel
 # pool, so no two of them overlap on a 16 GiB machine. A full run fails if one is renamed away.
-ALONE = (
-    "ConsensusLeanTest.Goldilocks.Generic.HealingLeavesCut",
-    "ConsensusLeanTest.Goldilocks.Generic.SleepyCut",
-)
+ALONE = ()
 
 
 LIB = Path(".lake/build/lib/lean")

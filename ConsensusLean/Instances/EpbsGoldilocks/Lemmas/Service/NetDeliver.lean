@@ -206,54 +206,6 @@ theorem deadline_eq_restartFloor {y : V} {j : Nat} {e δ : Time}
   | none => simp only [Option.elim, max_eq_left he]
   | some w => rfl
 
-/-- **The message row before the recipient deadline, for a GST-parametric delivery.** Let
-`Delivers dl cut` with `dl a = max a g + Δ − 1` for `a ≥ 0` (`PSync g`; `SyncUntil` is
-`g = 0`). An honest send or admission of `m` at event `i` reaches a node `y` honest at its call
-`j` (a tick or delivery at `t`), when the deadline from `max (evtTime r i) g` and `y`'s last
-restart is at most `t` and its predecessor within `cut`: `y` makes a message call of `m` at an
-earlier event strictly before that deadline. No participation premise: `y` has been awake since
-its last restart. -/
-theorem msgCall_before_deadline (hv : (epbsSystem ep V).Valid r) {dl : Time → Time}
-    {cut g : Time} (hd : r.2.log.Delivers r.2.point dl cut)
-    (hdl : ∀ a, 0 ≤ a → dl a = max a g + r.1.ΔAC - 1) {x : V} {i : Nat}
-    {m : Message (Fintype.card V)} (hx : r.2.point.HonestAt x (evtTime r i))
-    (hsa : SendOrAdmitAt r x i m) {y : V} {j : Nat} {t : Time} (hj : r.2.SendsAt y j t)
-    (hy : r.2.point.HonestAt y t)
-    (hD : deadline r y j (max (evtTime r i) g) r.1.ΔAC ≤ t)
-    (hcut : deadline r y j (max (evtTime r i) g) r.1.ΔAC - 1 ≤ cut) :
-    ∃ k < j, MsgCallAt r y k m ∧
-      evtTime r k < deadline r y j (max (evtTime r i) g) r.1.ΔAC := by
-  have hτ := evtTime_nonneg hv i
-  have hΔ : (1 : Time) ≤ r.1.ΔAC := r.1.ΔAC_pos
-  have hw0 := restartFloor_nonneg hv (r := r) y j
-  set w := restartFloor (r := r) y j
-  have hdeq := deadline_eq_restartFloor (r := r) (y := y) (j := j) (δ := r.1.ΔAC)
-    (le_trans hτ (le_max_left (evtTime r i) g))
-  set a := max (evtTime r i) w
-  have ha0 : 0 ≤ a := le_trans hτ (le_max_left _ _)
-  have hdla : dl a = deadline r y j (max (evtTime r i) g) r.1.ΔAC - 1 := by
-    rw [hdl a ha0, hdeq]
-    have : max (max (evtTime r i) w) g = max (max (evtTime r i) g) w := by
-      rw [max_assoc, max_comm w g, ← max_assoc]
-    rw [this]
-  have hjt : evtTime r j = t := (sendsAt_time hj).1
-  have hjl : j < r.2.events.length := (sendsAt_time hj).2
-  have hhor : t ≤ r.2.horizon := by
-    have := ((Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv).cutTime_le_horizon
-      (j + 1) hjl
-    rw [← hjt]; exact this
-  have hlt : dl a < t := by rw [hdla]; linarith
-  have hge : evtTime r i + r.1.ΔAC ≤ deadline r y j (max (evtTime r i) g) r.1.ΔAC := by
-    rw [hdeq]; linarith [le_max_left (evtTime r i) g, le_max_left (max (evtTime r i) g) w]
-  obtain ⟨k, hcall, hk⟩ := msgCall_of_delivers hv hd hx hsa (le_max_left _ _)
-    (by rw [hdla]; linarith) (by rw [hdla]; exact hcut) (hlt.le.trans hhor)
-    (honestAt_of_le hlt.le hy)
-    (fun u hu hu' => awake_since_lastRestart hv hj u (le_trans (le_max_right _ _) hu)
-      (hu'.trans hlt.le))
-  have hkl : k < r.2.events.length := hcall.choose_spec.1.1
-  refine ⟨k, lt_of_evtTime_lt hv hkl (by rw [hjt]; linarith), hcall, ?_⟩
-  rw [hdla] at hk; linarith
-
 end Consensus.EpbsGoldilocks
 
 end

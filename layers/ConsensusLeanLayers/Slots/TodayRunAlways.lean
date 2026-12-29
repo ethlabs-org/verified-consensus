@@ -9,8 +9,7 @@ Three guarantees of the certified `AlwaysRun`, in its words. They ask nothing of
 is awake or of how many are faulty. The proof is in `TodayRunAlwaysProof`.
 
 **Narrower than the certified statement:** `Clean` leaves out runs with a forged signature or a hash
-collision, and a committee of one member with optimistic confirmation on. The certified guarantees
-hold with forged signatures too.
+collision. The certified guarantees hold with forged signatures too.
 
 The other three (`noRepeats`, `noneInvented` and `nonFraming`) are about messages and keys, of which
 the levels say nothing (`layers/CERTIFIED.md`). -/

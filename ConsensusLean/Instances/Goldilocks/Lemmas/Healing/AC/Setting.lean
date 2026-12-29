@@ -1,13 +1,22 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Healing.AC
-public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Nodes
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.PoolAt
+public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Provenance
+public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Core
+public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Count
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.PoolFacts
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Confirmation
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Actions
+public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Agree.Pool
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.DeclaredVoteTransfer
+import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.ViewFacts
+public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Honest
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.LockStore.Requirements
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.BestChild
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Node.Handlers
 import ConsensusLean.ProtocolBlocks.Lemmas.Compose.Run.Groups
-public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Provenance
-public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Committee
-public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.CompatibleSides
-public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Compatible.Later
-public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Compatible.Unlocked
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Agree.Opponents
 
 public section
 
@@ -21,31 +30,6 @@ namespace Consensus.Goldilocks.AC
 
 variable {FGP : Type} {sp : ACParams} {H : Set (Fin sp.n)}
   {U : Set (Blk sp.n FGP)} {tr : GTrace sp FGP} {g : Time} {proposer : Nat → Fin sp.n}
-
-/-- Finite health with deadline-bounded service, for the slot committees `K`. Driven duties
-remain conditional on actual awake witnesses, so they assert no activity beyond the horizon. The
-run starts at `K`'s committee start (a node may vote exactly in its committees' slots), its pools
-and merged views hold committee votes (P, T), and fewer than half of each slot committee from `ḡ`
-through `b` is faulty. The stock committee is `CommitteeDict.full`. -/
-structure HealthyBaseUpTo (K : CommitteeDict sp.n) (tr : GTrace sp FGP) (H : Set (Fin sp.n))
-    (U : Set (Blk sp.n FGP)) (proposer : Nat → Fin sp.n) (g b : Time) : Prop where
-  run : ACRun proposer tr H U (committeeStart sp.genesisRoot K)
-  driven : Driven proposer tr H
-  sync : SyncACWindowBefore H U (gbar g) b tr
-  catchUp : CatchACWindowBefore tr H U (gbar g) (2 * sp.Δ) b
-  awake : ∀ y ∈ H, ∀ t, gbar g ≤ t → t ≤ b → tr.awake y t
-  hsize : ∀ s, (K.committee s).ncard = sp.committeeSize
-  hP : CommitteeP K tr H
-  hT : CommitteeT K tr H
-  cs2 : ∀ s : Nat, gbar g ≤ sp.ts s → sp.ts s ≤ b →
-    2 * (K.committee s ∩ Hᶜ).ncard < sp.committeeSize
-
-theorem le_gbar (g : Time) : g ≤ gbar g := le_max_left g 0
-
-theorem gbar_nonneg (g : Time) : 0 ≤ gbar g := le_max_right g 0
-
-theorem ts_sub_one (sp : ACParams) (a : Int) : sp.ts (a - 1) = sp.ts a - 4 * sp.Δ := by
-  simp only [ACParams.ts]; ring
 
 /-! ### Restart time of a state -/
 

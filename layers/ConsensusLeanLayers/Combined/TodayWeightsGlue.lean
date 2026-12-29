@@ -43,6 +43,14 @@ theorem no_dispute (hn : Weights.WeightsCount) (hd : FirstDispute) {V B : Type} 
       ⟨b, b', T, T', hne, hx.1, hx.2⟩
   omega
 
+/-- So finality does not rule itself out. -/
+theorem binds (hn : Weights.WeightsCount) (hd : FirstDispute) {V B : Type} [Finite V]
+    [PartialOrder B] {f : Record V B} {sets : B → Set (V → Nat)}
+    (hf : f.Rules (ValidatorSet.twoThirdsOfEach sets)) (ho : Overlap f sets)
+    (few : FewOffend f sets) : f.Binds :=
+  hf.binds_of (justified := fun _ => none) fun b b' i T T' hT hT' =>
+    no_dispute hn hd hf ho few (i + 1) i (Nat.lt_succ_self i) b b' T T' hT hT'.2.1
+
 theorem claims (w : LimitsWork) (h : ChainWorks) (f : FastWorks) (ha : AddsUpWithin)
     (hn : Weights.WeightsCount) (hl : SlowLocks) (hF : SlowFair) (ho : TwoProposals)
     (hg : GivingUpLowers) (hk : GivingUpKeeps) (hd : FirstDispute) {V B : Type} [Finite V]
@@ -50,13 +58,12 @@ theorem claims (w : LimitsWork) (h : ChainWorks) (f : FastWorks) (ha : AddsUpWit
   intro u sets committee rank r g justified K honest R
   obtain ⟨l1, l2, l3, l4⟩ := Today.locks_laws h f ha hl hF hg hk (B := B) _ committee k c (hn V u)
   have g := w.guarantees h (hn V u) R.ranks l1 l2 (ho V B).1 (ho V B).2 R.finality
-    (needs_honest hn R.enough)
-    (few := Overlap g sets ∧ FewOffend g sets) (fun few b b' i T T' =>
-      no_dispute hn hd R.finality few.1 few.2 (i + 1) i (Nat.lt_succ_self i) b b' T T') _
-    (w.domains V B _ r R.chain R.tied.knows).1 R.chain R.tied
+    (few := Overlap g sets ∧ FewOffend g sets) (fun few => binds hn hd R.finality few.1 few.2) _
+    (w.domains V B _ r R.chain R.tied.knows).1 R.chain
+    (R.tied.toBacked (needs_honest hn R.enough))
       fun few q => have ⟨h1, h2⟩ := l4 _ r rfl R.chain few q; ⟨h1, l3, h2⟩
   exact ⟨g.safe, g.live, g.survives, g.final, g.heads, fun few v s S H hH =>
-    (g.stops few v s S H hH).imp_right (And.imp_left fun _ => trivial)⟩
+    (g.stops few v s S H hH).imp_right (And.imp_left (And.imp_left fun _ => trivial))⟩
 
 /-- Of two conflicting finalized blocks, the chain of the higher one left the height of the lower
 one with another block. So there is a dispute, and also a lowest one. -/

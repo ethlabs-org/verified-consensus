@@ -120,14 +120,6 @@ theorem voteDomain_subset_tree {A : ACState sp.n} {Φ : Frm sp.n FGP} {s : Nat} 
   rintro B (⟨hB, -⟩ | ⟨hB, -⟩)
   exacts [hB.1, hB]
 
-/-- The voter block tree is part of the vote domain (in both cases of the fallback). -/
-theorem voterBlockTree_subset_voteDomain {A : ACState sp.n} {Φ : Frm sp.n FGP} {s : Nat} :
-    voterBlockTree sp A Φ s ⊆ voteDomain sp A Φ s := by
-  intro B hB
-  by_cases hv : (Φ.viableTree (voterBlockTree sp A Φ s)).Nonempty
-  · exact Or.inl ⟨hB, hv⟩
-  · exact Or.inr ⟨hB.1, hv⟩
-
 /-- With a viable block in the voter block tree, the vote domain is the voter block tree. -/
 theorem voteDomain_eq_of_viable {A : ACState sp.n} {Φ : Frm sp.n FGP} {s : Nat}
     (h : (Φ.viableTree (voterBlockTree sp A Φ s)).Nonempty) :
@@ -141,25 +133,6 @@ theorem voteDomain_eq_tree_of_not_viable {A : ACState sp.n} {Φ : Frm sp.n FGP} 
     voteDomain sp A Φ s = Φ.tree := by
   ext B
   exact ⟨fun hB => hB.elim (fun hB' => absurd hB'.2 h) And.left, fun hB => Or.inr ⟨hB, h⟩⟩
-
-/-- The viable tree grows with the domain. -/
-private theorem viableTree_mono {Φ : Frm sp.n FGP} {S T : Set (Blk sp.n FGP)} (hST : S ⊆ T) :
-    Φ.viableTree S ⊆ Φ.viableTree T := by
-  rintro B ⟨hB, hf, W, hW, hWv, hBW⟩
-  exact ⟨hST hB, hf, W, hST hW, hWv, hBW⟩
-
-/-- The viable voter block tree is part of the viable vote domain. -/
-theorem viableTree_voterBlockTree_subset_voteDomain {A : ACState sp.n} {Φ : Frm sp.n FGP}
-    {s : Nat} :
-    Φ.viableTree (voterBlockTree sp A Φ s) ⊆ Φ.viableTree (voteDomain sp A Φ s) :=
-  viableTree_mono voterBlockTree_subset_voteDomain
-
-/-- With a viable block in the voter block tree, the viable vote domain is the viable voter
-block tree. -/
-theorem viableTree_voteDomain_eq_of_viable {A : ACState sp.n} {Φ : Frm sp.n FGP} {s : Nat}
-    (h : (Φ.viableTree (voterBlockTree sp A Φ s)).Nonempty) :
-    Φ.viableTree (voteDomain sp A Φ s) = Φ.viableTree (voterBlockTree sp A Φ s) := by
-  rw [voteDomain_eq_of_viable h]
 
 /-- The vote domain is closed under ancestors in the frame when the voter block tree is. -/
 theorem voteDomain_anc_closed {A : ACState sp.n} {Φ : Frm sp.n FGP} {s : Nat}

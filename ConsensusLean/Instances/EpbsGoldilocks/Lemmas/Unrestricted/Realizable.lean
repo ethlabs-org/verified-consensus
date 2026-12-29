@@ -668,10 +668,6 @@ theorem realizable_quiet (room : (epbsContract ep).params.Room (Fintype.card V))
       exact willing_ready (point_honest _ u (some (T + 1)) H H hwf)
         (fun _ => decide_eq_true hws)
 
-/-- All seven shape witnesses exist in the admissible ePBS system. -/
-theorem realizable : Realizable ep V := fun _ _ room =>
-  (realizable_quiet room).of_withValid fun _ h => h.1
-
 end Consensus.EpbsGoldilocks.Correct
 
 end

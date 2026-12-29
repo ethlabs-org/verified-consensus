@@ -430,7 +430,7 @@ theorem runs : Runs 2 2 w sets com rank run record justified K Set.univ where
   enough T _ := ⟨old, old_in T, by rw [Set.compl_univ, (Weights.weightsCount N3 fun _ => old).empty 0, weigh_all]; decide⟩
 
 theorem weightsAct : WeightsAct := by
-  refine ⟨N3, Blk, inferInstance, inferInstance, inferInstance, w, sets, com, rank, run, record, justified, K, runs, good, fun s => ?_, overlap, fun b h T hT u hu => ?_,
+  refine ⟨N3, Blk, inferInstance, inferInstance, inferInstance, w, sets, com, rank, run, record, justified, K, runs, good, fun s _ => ?_, overlap, fun b h T hT u hu => ?_,
     ⟨0, a, rfl, ?_⟩, 0, 18, y, Or.inr (Or.inr le_rfl), 1, a, rfl, by change g < a; decide, rfl,
     ⟨old, Or.inl rfl, new, Or.inr rfl, fun h => absurd (congrFun h 0) (by decide)⟩, by rw [final_0]; exact not_enough, by rw [left_0 (Or.inr rfl)]; exact not_enough⟩
   · change 2 * size s ∅ < size s Set.univ

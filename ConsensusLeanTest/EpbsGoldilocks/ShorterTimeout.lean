@@ -1,8 +1,8 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Statements.Correct
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimeStatements
-import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.Main
-import ConsensusLean.Instances.EpbsGoldilocks.Proofs.GoodSlots.Main
+import ConsensusLeanLayers.Slots.Certified
+import ConsensusLeanLayers.Slots.CertifiedOccurs
 import ConsensusLean.Lemmas.Tactic.Linarith
 
 @[expose] public section
@@ -39,8 +39,7 @@ def params (δ : Nat) : EpbsParams where
 asks for. -/
 theorem healthyCorrect_twenty :
     EpbsHealthyCorrect (params 20) (regimes (epbsAdvert (params 20))) :=
-  have : (params 20).Stock := ⟨fun _ => rfl⟩
-  Correct.healthyCorrect (ep := params 20) (by decide) (by decide)
+  Layers.Slots.epbsHealthyCorrect (params 20) (fun _ => rfl) (by decide) (by decide)
 
 /-- With a timeout of 16 the final ledger is live, `4(N + X + 40) + 3` delays after a submission and
 one more for it to arrive, on every healthy run in which good slots recur in every `N` slots, and
@@ -53,7 +52,8 @@ theorem finalLive_sixteen {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
     (reads rho).TxLive (delays rho (epbsAdvert (params 16)).params.catchUp) .finalized
         (healFrom (epbsAdvert (params 16)) rho .final X gst)
         (delays rho (4 * ((N : Nat) + X + 40) + 3)) ∨ rho.Forgery ∨ rho.HashCollision :=
-  Correct.finalLive_of_ledInTime (fun _ => rfl) ⟨by decide, by decide⟩ rho hs healthy good led
+  Layers.Slots.epbsFinalTimely (params 16) (fun _ => rfl) (by decide) (by decide) rho hs X N 40 gst
+    healthy led good
 
 /-- A run whose every slot has an honest, ready proposer is led in time. -/
 private theorem ledInTime_of_every {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
@@ -127,8 +127,8 @@ theorem ledInTime_occurs (x : Tx) (X : ℕ+) (Δ : Time) (hΔ : 1 < Δ) :
         max t (healFrom (epbsAdvert (params 16)) rho .final X 0) + E.ΔAC +
           delays rho (4 * (((3 : ℕ+) : Nat) + X + 40) + 3) ≤ rho.horizon := by
   obtain ⟨E, rho, clean, -, healthy, good, led, t, v, hx, -, hv, hd⟩ :=
-    (Correct.regimes_occur (params 16) (Fin 5) (fun _ => rfl)
-      ((Correct.optimalFaultTolerance (ep := params 16)).room_iff _ |>.mpr (by decide))).2 x
+    (Layers.Slots.epbsRegimesOccur (params 16) (Fin 5) (fun _ => rfl)
+      ((Params.OptimalFaultTolerance.room_iff ⟨rfl, rfl, rfl⟩ _).mpr (by decide))).2 x
       (X + 10) Δ hΔ
   refine ⟨E, rho, clean, healthy, good, ledInTime_of_every rho X (led .available (1 : ℕ+)), t, v,
     hx, hv, le_trans ?_ hd⟩

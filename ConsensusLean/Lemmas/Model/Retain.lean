@@ -63,11 +63,6 @@ theorem retain_events : (rho.retain d).events = rho.events.filter (rho.keptAt d)
   rw [List.filter_filter, List.filter_filter]
   exact List.filter_congr fun e _ => Bool.and_comm _ _
 
-theorem retain_hash : (rho.retain d).hash = rho.hash := by rfl
-
-/-- The retained run has constant faults. -/
-theorem retain_constant : (rho.retain d).point.ConstantFaults := fun _ => rfl
-
 theorem retain_step : (rho.retain d).step = rho.step := by rfl
 
 theorem retain_initWorld : (rho.retain d).initWorld = rho.initWorld := by rfl
@@ -250,160 +245,11 @@ theorem retain_sendsAt {v : V} (hv : v ∉ rho.faultyAt d) {i : Nat} {t : Time}
   · exact Or.inl (retain_getElem? h hv)
   · exact Or.inr ⟨o, retain_getElem? h hv⟩
 
-theorem retain_releases_iff {v : V} (hv : v ∉ rho.faultyAt d) {o : (protoOf F E).Object}
-    {t : Time} : (rho.retain d).releases v o t ↔ rho.releases v o t := by
-  constructor
-  · rintro ⟨j, hs, ho⟩
-    obtain ⟨e, he, hn, ht⟩ := hs.exists_event
-    obtain ⟨i, hi, rfl, hk⟩ := retain_getElem?_preimage he
-    refine ⟨i, ?_, by rwa [← retain_releasesAt hi hk]⟩
-    rcases hs with h | ⟨p, h⟩
-    · rw [h] at he; cases he; exact Or.inl hi
-    · rw [h] at he; cases he; exact Or.inr ⟨p, hi⟩
-  · rintro ⟨i, hs, ho⟩
-    obtain ⟨e, he, hn, -⟩ := hs.exists_event
-    exact ⟨_, retain_sendsAt hv hs, by rwa [retain_releasesAt he (hn ▸ hv)]⟩
-
-theorem retain_receives_iff {w : V} (hw : w ∉ rho.faultyAt d) {o : (protoOf F E).Object}
-    {t : Time} : (rho.retain d).receives w o t ↔ rho.receives w o t := by
-  constructor
-  · rintro ⟨j, hj⟩
-    obtain ⟨i, hi, -, -⟩ := retain_getElem?_preimage hj
-    exact ⟨i, hi⟩
-  · rintro ⟨i, hi⟩
-    exact ⟨_, retain_getElem? hi hw⟩
-
-/-- A kept node's view at a cut is its view at the retained cut. -/
-theorem retain_viewIdx {v : V} (hv : v ∉ rho.faultyAt d) (i : Nat) :
-    (rho.retain d).ViewIdx v (rho.retainIdx d i) = rho.ViewIdx v i := by
-  unfold ViewIdx
-  rw [retain_stateBefore hv]
-
 /-! ### Validity -/
-
-/-- **The retention at `d ≥ horizon` of a valid run is a valid run.** The releases of a dropped
-node while it was honest become adversarial deliveries, which `Unforgeable` allows of a signer
-faulty in the retained run. -/
-theorem retain_valid (hv : rho.ExecutionValid) (hd : rho.horizon ≤ d) :
-    (rho.retain d).ExecutionValid := by
-  have hsub : ∀ e, e ∈ (rho.retain d).events → e ∈ rho.events := fun e he =>
-    (mem_retain_events.mp he).1
-  have hF : ∀ v t, t ≤ rho.horizon → v ∉ rho.faultyAt d → v ∉ rho.faultyAt t :=
-    fun v t ht hv' hf => hv' (rho.faultyAt_mono (ht.trans hd) hf)
-  have hev : (rho.retain d).events = _ := retain_events
-  refine StructuralValid.valid_of_unforgeable ⟨hv.horizon_nonneg,
-    hev ▸ hv.sorted.sublist List.filter_sublist, hev ▸ hv.nodup.filter _, ?_, ?_, ?_, ?_, ?_, ?_,
-    ?_, hv.selValid⟩ ?_
-  · exact fun e he => hv.in_horizon e (hsub e he)
-  · exact fun e he => (mem_retain_events.mp he).2
-  · intro v t ht0 hth hvh haw
-    exact mem_retain_events.mpr ⟨hv.tick_total v t ht0 hth (hF v t hth hvh) haw, hvh⟩
-  · exact fun v t he => hv.tick_awake v t (hsub _ he)
-  · exact fun v o t he => hv.deliver_awake v o t (hsub _ he)
-  · exact fun v t he => hv.restart_at_wake v t (hsub _ he)
-  · intro v t ht0 hth hvh hw
-    exact mem_retain_events.mpr ⟨hv.wake_restart v t ht0 hth (hF v t hth hvh) hw, hvh⟩
-  · rw [unforgeable_iff]
-    intro j w o t hj o' hc u hu hsg
-    obtain ⟨i, hi, rfl, -⟩ := retain_getElem?_preimage hj
-    have ht : t ≤ rho.horizon := (hv.in_horizon _ (List.mem_of_getElem? hi)).2
-    obtain ⟨k, t', hk, hks, hko⟩ := hv.unforgeable i w o t hi o' hc u hu (hF u t ht hsg)
-    obtain ⟨e, he, hn, -⟩ := hks.exists_event
-    refine ⟨rho.retainIdx d k, t', retainIdx_lt_of_kept hk he (hn ▸ hsg),
-      retain_sendsAt (rho := rho) hsg hks, ?_⟩
-    rwa [retain_releasesAt he (hn ▸ hsg)]
 
 /-! ### The end of a time -/
 
-omit [DecidableEq V] in
-/-- On a time-sorted run, the cut at the end of `t` follows the events at times `≤ t`. -/
-theorem findGreatest_cutTime (hs : rho.events.Pairwise Event.keyLe) (t : Time) :
-    Nat.findGreatest (fun i => rho.cutTime i ≤ t) rho.events.length =
-      (rho.events.filter (fun e => decide (e.time ≤ t))).length := by
-  obtain ⟨ys, hsplit, hys⟩ := rho.truncate_split hs t
-  have hlen : rho.events.length = (rho.truncate t).events.length + ys.length := by
-    rw [hsplit, List.length_append]
-  rw [show (rho.events.filter (fun e => decide (e.time ≤ t))).length =
-    (rho.truncate t).events.length by rw [truncate_events], Nat.findGreatest_eq_iff]
-  refine ⟨by omega, ?_, ?_⟩
-  · intro hn
-    obtain ⟨k, hk⟩ := Nat.exists_eq_succ_of_ne_zero hn
-    have hkl : k < (rho.truncate t).events.length := by omega
-    rw [← truncate_cutTime hsplit le_rfl, hk]
-    simp only [cutTime]
-    rw [List.getElem?_eq_getElem hkl]
-    exact (mem_truncate_events.mp (List.getElem_mem hkl)).2
-  · intro m hm hml hc
-    obtain ⟨k, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (show m ≠ 0 by omega)
-    have hkl : k < rho.events.length := by omega
-    simp only [cutTime] at hc
-    rw [List.getElem?_eq_getElem hkl] at hc
-    have := truncate_index_lt hsplit hys (List.getElem?_eq_getElem hkl) hc
-    omega
-
-/-- The retained cut at the end of `t` is the retained index of the full cut at the end of `t`. -/
-theorem retain_findGreatest (hs : rho.events.Pairwise Event.keyLe) (t : Time) :
-    Nat.findGreatest (fun i => (rho.retain d).cutTime i ≤ t) (rho.retain d).events.length =
-      rho.retainIdx d (Nat.findGreatest (fun i => rho.cutTime i ≤ t) rho.events.length) := by
-  rw [findGreatest_cutTime (retain_events (rho := rho) (d := d) ▸ hs.sublist List.filter_sublist),
-    findGreatest_cutTime hs, retainIdx]
-  obtain ⟨ys, hsplit, -⟩ := rho.truncate_split hs t
-  have htake : rho.events.take (rho.events.filter (fun e => decide (e.time ≤ t))).length =
-      rho.events.filter (fun e => decide (e.time ≤ t)) := by
-    rw [truncate_events] at hsplit
-    have h := List.take_left' (l₁ := rho.events.filter (fun e => decide (e.time ≤ t))) (l₂ := ys)
-      rfl
-    rwa [← hsplit] at h
-  rw [htake, retain_events, List.filter_filter, List.filter_filter]
-  congr 2
-  funext e
-  exact Bool.and_comm _ _
-
-/-- **A kept node's state at the end of a time is unchanged by the retention.** -/
-theorem retain_stateBefore_endCut (hs : rho.events.Pairwise Event.keyLe) {v : V}
-    (hv : v ∉ rho.faultyAt d) (t : Time) :
-    (rho.retain d).stateBefore
-        (Nat.findGreatest (fun i => (rho.retain d).cutTime i ≤ t) (rho.retain d).events.length) v =
-      rho.stateBefore (Nat.findGreatest (fun i => rho.cutTime i ≤ t) rho.events.length) v := by
-  rw [retain_findGreatest hs, retain_stateBefore hv]
-
 /-! ### Observation and the network -/
-
-/-- **An object observed in the retained run at `d ≥ horizon` is observed in the full run.** -/
-theorem retain_observed (hv : rho.ExecutionValid) (hd : rho.horizon ≤ d)
-    {o : (protoOf F E).Object} (ho : o ∈ (rho.retain d).Observed) : o ∈ rho.Observed := by
-  obtain ⟨v, j, hj, hh, hov⟩ := ho
-  change v ∉ rho.faultyAt d at hh
-  have hpre : ∃ i ≤ rho.events.length, rho.retainIdx d i = j := by
-    rcases Nat.eq_zero_or_pos j with rfl | hpos
-    · exact ⟨0, Nat.zero_le _, retainIdx_zero⟩
-    · obtain ⟨e, he⟩ := Option.ne_none_iff_exists'.mp (show
-        (rho.retain d).events[j - 1]? ≠ none by
-          rw [List.getElem?_eq_getElem (by omega)]; simp)
-      obtain ⟨i, hi, hij, hk⟩ := retain_getElem?_preimage he
-      refine ⟨i + 1, (List.getElem?_eq_some_iff.mp hi).1, ?_⟩
-      rw [retainIdx_succ_of_kept hi hk]
-      omega
-  obtain ⟨i, hil, rfl⟩ := hpre
-  refine ⟨v, i, hil, ?_, by rwa [← retain_viewIdx hh]⟩
-  change v ∉ rho.faultyAt (rho.cutTime i)
-  intro hf
-  apply hh
-  refine rho.faultyAt_mono ?_ hf
-  cases i with
-  | zero => exact (hv.horizon_nonneg.trans hd)
-  | succ k =>
-    simp only [cutTime]
-    cases he : rho.events[k]? with
-    | none => exact (hv.horizon_nonneg.trans hd)
-    | some e => exact (hv.in_horizon e (List.mem_of_getElem? he)).2.trans hd
-
-/-- A hash collision of the retained run at `d ≥ horizon` is one of the full run. -/
-theorem retain_not_hashCollision (hv : rho.ExecutionValid) (hd : rho.horizon ≤ d)
-    (hc : ¬ rho.HashCollision) : ¬ (rho.retain d).HashCollision := by
-  rintro ⟨x, y, hxy, ⟨ox, hox, hx⟩, ⟨oy, hoy, hy⟩, hh⟩
-  exact hc ⟨x, y, hxy, ⟨ox, retain_observed hv hd hox, hx⟩,
-    ⟨oy, retain_observed hv hd hoy, hy⟩, hh⟩
 
 /-- A send of a valid run is at a time of `[0, horizon]`. -/
 theorem releases_time (hv : rho.ExecutionValid) {v : V} {o : (protoOf F E).Object} {t : Time}
@@ -411,33 +257,6 @@ theorem releases_time (hv : rho.ExecutionValid) {v : V} {o : (protoOf F E).Objec
   obtain ⟨i, hs, -⟩ := h
   obtain ⟨e, he, -, rfl⟩ := hs.exists_event
   exact hv.in_horizon e (List.mem_of_getElem? he)
-
-/-- **Arrival transfers to the retention at `d ≥ horizon`**: every node the retained run counts as
-honest is honest in the full run at every time up to the horizon, and sends and receipts of kept
-nodes are unchanged. -/
-theorem retain_arrives (hv : rho.ExecutionValid) (hd : rho.horizon ≤ d)
-    {C : (protoOf F E).Object → Prop} {dl : Time → Time} {cut : Time}
-    (h : rho.log.Arrives rho.point C dl cut) :
-    (rho.retain d).log.Arrives (rho.retain d).point C dl cut := by
-  have hF : ∀ v t, t ≤ rho.horizon → v ∉ rho.faultyAt d → v ∉ rho.faultyAt t :=
-    fun v t ht hv' hf => hv' (rho.faultyAt_mono (ht.trans hd) hf)
-  intro v m t hs hvh hr w a hta hdc hdh hw haw
-  have hs' : rho.releases v m t := (retain_releases_iff hvh).mp hs
-  obtain ⟨t', ht', hsr, hn⟩ := h v m t hs' (hF v t (releases_time hv hs').2 hvh) hr w a hta hdc
-    hdh (hF w _ hdh hw) haw
-  exact ⟨t', ht', hsr.imp (retain_releases_iff hw).mpr (retain_receives_iff hw).mpr, hn⟩
-
-/-- **Delivery transfers to the retention at `d ≥ horizon`**, for deadlines at or after their
-start (`retain_arrives`; inboxes of kept nodes are unchanged). -/
-theorem retain_delivers (hv : rho.ExecutionValid) (hd : rho.horizon ≤ d) {dl : Time → Time}
-    {cut : Time} (hdl : ∀ a, a ≤ dl a) (h : rho.log.Delivers rho.point dl cut) :
-    (rho.retain d).log.Delivers (rho.retain d).point dl cut := by
-  have hF : ∀ v t, t ≤ rho.horizon → v ∉ rho.faultyAt d → v ∉ rho.faultyAt t :=
-    fun v t ht hv' hf => hv' (rho.faultyAt_mono (ht.trans hd) hf)
-  refine ⟨retain_arrives hv hd h.msgs, ?_⟩
-  intro u x τ hτ hu hua hx w a hτa hdc hdh hw haw
-  exact h.txs u x τ hτ (hF u τ ((hτa.trans (hdl a)).trans hdh) hu) hua hx w a hτa hdc hdh
-    (hF w _ hdh hw) haw
 
 end Run
 

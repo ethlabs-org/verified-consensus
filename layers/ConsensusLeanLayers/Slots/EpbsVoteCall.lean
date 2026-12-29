@@ -78,7 +78,7 @@ theorem call_node (hv : (epbsSystem ep V).Valid r) {v : V} {k j : Nat} {e} {ℓ}
 variable [Nonempty V]
 
 /-- What a call does to the last vote. -/
-theorem call_votes (hc : Clean r) {v : V} {k j : Nat} {e} {ℓ} (he : (eventLog r v k)[j]? = some e) (hl : e.cut = .ac ℓ) (hr : ℓ.call ≠ .restart) :
+theorem call_votes (hc : Faithful r) {v : V} {k j : Nat} {e} {ℓ} (he : (eventLog r v k)[j]? = some e) (hl : e.cut = .ac ℓ) (hr : ℓ.call ≠ .restart) :
     (e.acPre.voted = (Reads.atCut r v k).node.ac.voted ∨ e.acPre.voted = ((params r).slot (evtTime r k) : Int)) ∧ e.acPre.restartTime = (Reads.atCut r v k).node.ac.restartTime ∧
       EpbsRules.Votes (params r) (evtTime r k) e.acPre e.acPost := by
   have hv := hc.exec
@@ -93,7 +93,7 @@ theorem call_votes (hc : Clean r) {v : V} {k j : Nat} {e} {ℓ} (he : (eventLog 
   exact h6
 
 /-- **A node votes once in a slot**: in one call. -/
-theorem vote_unique (hc : Clean r) {v : V} {n k j k' j' : Nat} {e e'} {ℓ ℓ'} (he : (eventLog r v k)[j]? = some e) (hl : e.cut = .ac ℓ) (hr : ℓ.call ≠ .restart) (he' : (eventLog r v k')[j']? = some e') (hl' : e'.cut = .ac ℓ') (hr' : ℓ'.call ≠ .restart)
+theorem vote_unique (hc : Faithful r) {v : V} {n k j k' j' : Nat} {e e'} {ℓ ℓ'} (he : (eventLog r v k)[j]? = some e) (hl : e.cut = .ac ℓ) (hr : ℓ.call ≠ .restart) (he' : (eventLog r v k')[j']? = some e') (hl' : e'.cut = .ac ℓ') (hr' : ℓ'.call ≠ .restart)
     (h1 : e.acPre.voted ≠ (n : Int)) (h2 : e.acPost.voted = (n : Int)) (h1' : e'.acPre.voted ≠ (n : Int)) (h2' : e'.acPost.voted = (n : Int)) : k = k' ∧ j = j' := by
   have hv := hc.exec
   -- one way, for the two in either order
@@ -129,7 +129,7 @@ theorem vote_unique (hc : Clean r) {v : V} {n k j k' j' : Nat} {e e'} {ℓ ℓ'}
 variable [Ordered r]
 
 /-- **The call in which a node votes** in slot `s + 1`. The level reads its vote at this moment, with the same votes. -/
-theorem vote_call (hc : Clean r) (c W η : Time) {v : V} {s k j : Nat} {e} {ℓ} (he : (eventLog r v k)[j]? = some e) (hl : e.cut = .ac ℓ) (hr : ℓ.call ≠ .restart)
+theorem vote_call (hc : Faithful r) (c W η : Time) {v : V} {s k j : Nat} {e} {ℓ} (he : (eventLog r v k)[j]? = some e) (hl : e.cut = .ac ℓ) (hr : ℓ.call ≠ .restart)
     (h1 : e.acPre.voted ≠ ((s + 1 : Nat) : Int)) (h2 : e.acPost.voted = ((s + 1 : Nat) : Int)) :
     let m : Moment r := { before r v k j with ac := taking (sp := params r) e.acPre (evtTime r k) ℓ.call }
     v ∈ (run r c W η).up s 5 ∧ limits r v (4 * s + 5) = m.known.limits (record r) ∧

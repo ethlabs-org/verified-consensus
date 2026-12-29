@@ -1,5 +1,10 @@
 module
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Retention.Defs
+public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Run.Growing.QuorumFacts
+public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Healing.Growing.Run
+public import ConsensusLean.Spec.Problem.Regimes
+public import ConsensusLean.ProtocolBlocks.Spec.Blocks
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Defs
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Outcome.Foundation
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.Components
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AgreeSetting
 import ConsensusLean.Lemmas.Tactic.Linarith

@@ -19,12 +19,12 @@ open Consensus EpbsGoldilocks
 
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {r : (epbsSystem ep V).Run}
 
-theorem Clean.exec (hc : Clean r) : (epbsSystem ep V).Valid r := ⟨hc.valid, hc.signed⟩
+theorem Faithful.exec (hc : Faithful r) : (epbsSystem ep V).Valid r := ⟨hc.valid, hc.signed⟩
 
 variable [Nonempty V]
 
 /-- **A clean run gives what is asked.** -/
-theorem sound (hc : Clean r) : (reading r).Sound where
+theorem sound (hc : Faithful r) : (reading r).Sound where
   held B := by
     constructor
     · rintro ⟨y, i, t, h, h0, h1, h2, hB⟩
@@ -36,12 +36,15 @@ theorem sound (hc : Clean r) : (reading r).Sound where
     exact reachable_atCut y i
   coherent := FGProjection.RunCuts.held_coherent r hc.exec hc.digests
     fun _ ⟨y, i, _, _, _, _, _, h⟩ => FGProjection.RunCuts.mem_heldBlocks.mpr ⟨y, i, h⟩
-  quorum := hc.quorum _
   keys := r.2.key.injective
+
+/-- **Its quorum rule is the stock one.** -/
+theorem stock (hc : Clean r) : (reading r).Stock where
+  quorum := hc.quorum _
   all := Nat.card_eq_fintype_card.symm
 
 /-- **Names of blocks have an order**, with genesis below all. -/
-theorem ordered (hc : Clean r) : Ordered r := Reading.ordered (sound hc)
+theorem ordered (hc : Faithful r) : Ordered r := Reading.ordered (sound hc)
 
 /-- The store of a node at a cut, if it is honest at some time after the events before. -/
 theorem isStore_atCut {y : V} {i : Nat} {t : Time} (hi : i ≤ r.2.events.length) (h0 : 0 ≤ t)
@@ -58,7 +61,7 @@ theorem before_fg (y : V) (k j : Nat) : (before r y k j).fg = fgBeforeCall r y k
   | fg a => rcases a with ⟨B, _ | _⟩ | _ | _ <;> rfl
 
 /-- The store of a node inside one of its events. -/
-theorem isStore_before (hc : Clean r) {y : V} {k : Nat} (hk : k < r.2.events.length)
+theorem isStore_before (hc : Faithful r) {y : V} {k : Nat} (hk : k < r.2.events.length)
     (hy : r.2.point.HonestAt y (evtTime r k)) (j : Nat) :
     (reading r).IsStore (before r y k j).fg := by
   obtain ⟨hR, z, n, t, hn, h0, -, hle, hz, hsub⟩ := honestStore_iff.mp

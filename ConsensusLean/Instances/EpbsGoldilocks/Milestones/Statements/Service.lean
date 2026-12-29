@@ -80,22 +80,6 @@ structure ACService (g b : Time) : Prop where
     Goldilocks.Anc (HonestBlocks r) (fgBeforeCall r y j q).F B →
     AcceptedBy r y j q (max (evtTime r i) g) B
 
-/-- Service from the start of the run, for deadlines up to `b`. -/
-abbrev ACServiceBefore (b : Time) : Prop := ACService r 0 b
-
-/-- Post-stop service includes pre-stop sends and acceptances. The receiver's last
-restart shifts the deadline at the actual call; no awake-through-deadline premise. -/
-structure PostStopService (g : Time) : Prop where
-  message : ∀ x i m, r.2.point.HonestAt x (evtTime r i) → SendOrAdmitAt r x i m →
-    ∀ y j q, r.2.point.HonestAt y (evtTime r j) → q < (eventLog r y j).length →
-    deadline r y j (max (evtTime r i) g) r.1.ΔAC ≤ evtTime r j →
-    ServedBy r y j q (evtTime r i) (max (evtTime r i) g) m
-  relay : ∀ x i B, r.2.point.HonestAt x (evtTime r i) → AcceptAt r x i B →
-    ∀ y j q, r.2.point.HonestAt y (evtTime r j) → q < (eventLog r y j).length →
-    deadline r y j (max (evtTime r i) g) r.1.ΔAC ≤ evtTime r j →
-    Goldilocks.Anc (HonestBlocks r) (fgBeforeCall r y j q).F B →
-    AcceptedBy r y j q (max (evtTime r i) g) B
-
 end Consensus.EpbsGoldilocks
 
 end

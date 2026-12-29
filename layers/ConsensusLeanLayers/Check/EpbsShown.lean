@@ -235,6 +235,21 @@ theorem atOnce {v : V} {s : Nat} {C : B} (hs : (q.outcome (wider k c committee w
   · exact D.head_all hj (hh.trans h1) hv (D.solid_all hs hj h3 (Or.inl (Or.inr ⟨v, w, hw, hC⟩)))
   · exact hC.trans (D.head_own hj (hh.trans h1) hv he (Or.inl h3))
 
+/-- **What a node writes is part of what it shows from that moment on**, also before the votes of this slot give the head. -/
+theorem atWrite {v : V} {i : T} {s : Nat} {w : Write V B} {C : B} (hj : (q.outcome (wider k c committee way Φ dom q) r).Settled life g (slotAt (step i))) (hh : h ≤ slotAt (step i)) (hv : d.reads v i) (hw : early v i s w) (hs : s = slotAt (step i) ∨ s = slotAt (step i) + 1) (hC : C ≤ w.block) : d.Shows v i C := by
+  have := hj.2.1
+  exact ⟨D.keeps_early hj (by omega) (step_le i) hw hC, hC.trans (D.head_own hj hh hv hw hs)⟩
+
+/-- **What all voted for in a slot, every reader shows** once it has counted the slot. -/
+theorem shows_voted {v : V} {i : T} {n : Nat} {C : B} (hn : (q.outcome (wider k c committee way Φ dom q) r).Settled life g n) (hA : (r.outcome (wider k c committee way Φ dom q)).AllVoteFor n C) (h1 : n < slotAt (step i)) (hv : d.reads v i)
+    (hj : (q.outcome (wider k c committee way Φ dom q) r).Settled life g (slotAt (step i))) : d.Shows v i C := by
+  obtain ⟨m, e⟩ : ∃ m, slotAt (step i) = m + 1 := ⟨slotAt (step i) - 1, by omega⟩
+  have hm := D.between hn hj (show n ≤ m by omega) (by omega)
+  refine D.shows_all e hm hj hv (Or.inl ?_)
+  rcases (show n ≤ m by omega).lt_or_eq with h2 | rfl
+  · exact D.solid_all hn hm h2 (Or.inl (Or.inl hA))
+  · exact hA
+
 /-- **The output has all that was confirmed**, at a count or early. -/
 theorem hasAll : d.HasAll (q.either (way.led r (q.outcome (wider k c committee way Φ dom q) r))) life g := by
   intro s u C hs hC v i h1 hv h2 h3

@@ -29,7 +29,7 @@ written on bad votes can be against a block that is confirmed later. -/
 def Claims (k c : Nat) : Prop := ∀ (committee : Nat → Set V) (r : Run V B),
   let P := goldilocks V B k c committee
   r.Follows P → (r.outcome P).Guarantees k k (recovers := False)
-    (outages := ∀ s, 2 * P.size s (r.others s) < P.size s (committee s))
+    (outages := Chain.FewOthers P.size committee r.others)
 
 end Consensus.Layers.FastLocks
 end

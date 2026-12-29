@@ -13,8 +13,8 @@ the comparator does not check them. Each body is exactly the type of an existing
 binder), and `Solution.lean` proves each one by that theorem. `ConsensusLeanTest/ReviewAxioms.lean`
 checks that each definition's body is alpha-equal to its theorem's type, and pins the axioms.
 
-`ObligationsSufficient` is the main one: with it, `MeetsObligations` leads to
-correctness. `RegimesRealizable`, `LogFaithful` and `HeldIffServed` are secondary statements that
+`ObligationsSufficient` is the main one: a chain shape that meets its obligations is a correct
+protocol. `RegimesRealizable`, `LogFaithful` and `HeldIffServed` are secondary statements that
 `CorrectProtocol` does not imply. -/
 
 namespace Consensus.Review

@@ -13,6 +13,11 @@ namespace Consensus.Layers.Chain
 
 variable {V B : Type} [PartialOrder B]
 
+/-- **The others are fewer than half of the committee** in every slot from `g` on. Fast locks and
+giving up locks need it, also during an outage. -/
+def FewOthers (size : Nat → Set V → Nat) (committee others : Nat → Set V) (g : Nat := 0) : Prop :=
+  ∀ s ≥ g, 2 * size s (others s) < size s (committee s)
+
 /-- The blocks below the node's result of slot `j` that at least half of the committee supports. -/
 def HalfSupport (size : Nat → Set V → Nat) (committee : Nat → Set V) (j : Nat) (n : Note V B) :
     Set B :=

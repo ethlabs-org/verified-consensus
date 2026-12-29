@@ -14,22 +14,18 @@ first that starts when readers are ready.
 * `stayed`: nobody honest sleeps after GST.
 * `old`: `H` is the greatest height of a chain that a node had when slot `s₀` was over. Each node
   counts with what it had while it was honest.
-* `raised`: the lock with which an honest validator signs to leave height `H + 1`. It signs only for
-  a block at or below a lock.
+* `raised`: the claim `TodayEpbsQuick.RenewsInTime`, whose premises a healthy run meets
+  (`EpbsRunRenews`).
 
-**Which lock.** The first signature above `H` comes from a fast lock of the last two slots. On paper
-it is one that the node holds after a count, or an early confirmation of the slot that has just
-begun. It need not be the first lock above `H`.
+**Which lock.** One on a block above `H`, or an early confirmation of such a block in slot `a`.
 
 **When.** The proposals of honest leaders, a finality timeout apart, raise the height by one each
-time, and four such steps are enough. The library gives this for its certified numbers: at most
-`20 k + 32 X + 16 T + 60` message delays after the start of slot `s₀`, where `T` is the finality
-timeout and `X` the longest gap between leaders. Goldilocks has the same number and the wait of a
-validator for its turn to sign, which ePBS does not have.
+time, and four such steps are enough. This takes at most `5 k + 8 X + 4 T + 8` slots after `s₀`
+(`Today.resetSlots`), where `T` is the finality timeout and `X` the longest gap between leaders.
 
-**Against the certified heal point.** The heal point of `epbsAdvert` is the catch-up and
-`24 k + 36 X + 20 T + 64` delays after GST. The first count from which the run is safe again, that
-of slot `a`, comes at least `4 k + 4 X + 4 T - 6` delays earlier, so 30 or more. -/
+**Against the certified heal point.** The heal point of `epbsAdvert` is `40 k + 44 X + 28 T + 75`
+delays after GST. The first count from which the run is safe again, that of slot `a`, comes at least
+`20 k + 12 X + 12 T - 14` delays earlier, so 110 or more. -/
 
 namespace Consensus.Layers.Slots.EpbsRun
 
@@ -44,7 +40,7 @@ and ready. This holds from the time when readers are ready until the heal point,
 reaches. The timeout is the certified one. Slot `s₀` is the first that starts when readers are
 ready. -/
 structure LedRun (X : ℕ+) (gst : Time) (s₀ : Nat) : Prop where
-  timeout : 3 * ep.fgSlots ≤ ep.timeout
+  timeout : ep.fgSlots ≤ ep.timeout ∧ 6 ≤ ep.timeout
   healthy : Healthy (epbsAdvert ep) r.2 gst
   led : LedOn (epbsLeaders ep) (epbsAdvert ep) r.2 .available X (readyFrom (epbsAdvert ep) r.2 gst)
     (healFrom (epbsAdvert ep) r.2 .available X gst)
@@ -64,7 +60,8 @@ def EngineRenews : Prop := ∀ (X : ℕ+) (gst : Time) (s₀ : Nat),
     let c := catchUp r
     let W := lookAhead r
     ∃ H a, InTime r X gst s₀ a ∧
-      Today.Renewed (record r) (parts r c W 0) (heardRun r c W 0) s₀ H a (o := outcome r c W 0)
+      Optimistic.Renewed (record r) (parts r c W 0) (quick r) (heardRun r c W 0) s₀ H a
+        (outcome r c W 0)
 
 /-- **Few validators offend in a healthy run**: an honest validator never does. -/
 def FewOffend : Prop := ∀ gst : Time, Clean r →

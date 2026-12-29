@@ -1,7 +1,61 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Milestones.Contract
 public import ConsensusLeanTest.Goldilocks.Refinement.Sleepy
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Concrete.Final
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.RunCommittee
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Actions
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.HonestProposal
+import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.WalkFacts
+public import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Client
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.ViewFacts
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Confirmation
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.PoolAt
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.DeclaredVoteTransfer
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Agree.Opponents
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.ConfirmationLocks
+public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.ReadPointLocks
+public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.HeadLock
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Agree.MergedOpponents
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.DeclaredVotes
+import ConsensusLean.ProtocolBlocks.Lemmas.Compose.HandlerCuts
+import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Tick
+import ConsensusLean.Instances.Goldilocks.Lemmas.Common.StatementsBundle
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Projection.Inclusion
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.ProposalJustifiesSigned
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.SignedRows
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.GoldilocksAC
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.Lift
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Base
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Report.FollowProposal
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Read
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.FGProjection
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.Attest
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Outage.Local
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.StockFacts
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.CatchProjection
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.PreparationService
+import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.SignCalendar
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.SignGap
+import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.SignGap
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Frontier.Accountable
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.SignedTick
+import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Projection.SignTick
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Outage.Defs
+import Mathlib.Algebra.Order.BigOperators.Group.Finset
+public import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Accountable
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.ProposalHeight
+public import Mathlib.Tactic.FinCases
+public import Mathlib.Data.Fin.VecNotation
+import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.QuerySlot
+import ConsensusLean.Lemmas.Model.Constant
+import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.SentForward
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Queries.Confirmed
+import ConsensusLean.ProtocolBlocks.Lemmas.Arithmetic.ProposerGap
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.PreparationGap
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.RunMap
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Outage.Engine.Members
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Endpoint.Outputs
+
 @[expose] public section
 
 /-! # Witness: the final liveness query's hypotheses are jointly satisfiable

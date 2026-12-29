@@ -39,14 +39,6 @@ theorem le_restartTime_atCut (hv : (epbsSystem ep V).Valid r) (y : V) (i : Nat) 
     · rw [(Compat.atCut_succ_restart hu).2]
       exact le_rfl
 
-/-- **A ticking node with no restart after `w` has been awake since `w`** (`awake_since_of_sends`).
-Its last restart before the tick is at or before `w`, and it has been awake on `[w, t]`. -/
-theorem awake_since_of_restarts (hv : (epbsSystem ep V).Valid r) {y : V} {j : Nat} {t w : Time}
-    (he : r.2.events[j]? = some (.tick y t)) (hw : 0 ≤ w)
-    (bound : ∀ k < j, ∀ u, r.2.events[k]? = some (.restart y u) → u ≤ w) :
-    (∀ u, lastRestart r y j = some u → u ≤ w) ∧ r.2.point.AwakeOnClosed y w t :=
-  awake_since_of_sends hv (.inl he) hw bound
-
 end Consensus.EpbsGoldilocks
 
 end

@@ -1,6 +1,7 @@
 module
-public import ConsensusLeanLayers.Finality.Level
-public import ConsensusLeanLayers.Framed.Rule
+public import ConsensusLeanLayers.Finality.ByChain
+public import ConsensusLeanLayers.Framed.Backed
+public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.FG.Store.Certificates
 public import ConsensusLeanLayers.Slots.Names
 public import ConsensusLean.Instances.Goldilocks.Spec.FG.Client
 import ConsensusLean.Lemmas.Tactic.Linarith
@@ -281,30 +282,41 @@ private theorem IsStore.onChain (hx : x.Sound) (hs : x.IsStore st) (hB : B ∈ s
   obtain ⟨Y, hY, hYB, hy⟩ := held_prefixAtts hs.reachable hB hp hy
   exact ⟨⟨Y.root⟩, Y, (hs.below hx hB e).2 ⟨Y, hY, rfl, hYB⟩, ⟨hs.sub hY, rfl⟩, hy⟩
 
-/-- Today's quorum is two thirds of all validators. -/
-private theorem passes (hx : x.Sound) {c : List (FG.FGBlock x.P.n)} {Q : Finset (Fin x.P.n)}
-    (hQ : x.P.fg.quorum.On c Q) {votes : Set (V × Nat × Name x)} {p : Nat × Name x}
-    (hv : ∀ v ∈ Q, (x.key v, p) ∈ votes) :
-    Finality.Record.Passed (Finality.twoThirds V (Name x)) votes p := by
-  rw [hx.quorum] at hQ
-  have : Finite V := Nat.finite_of_card_ne_zero (hx.all ▸ (Nat.one_le_iff_ne_zero.1 x.P.hn))
-  have h1 : (2 * x.P.n + 2) / 3 ≤ Q.card := of_decide_eq_true hQ
-  have h2 : Q.card ≤ {v | (v, p) ∈ votes}.ncard := by
-    rw [← Set.ncard_coe_finset]
-    exact Set.ncard_le_ncard_of_injOn x.key hv hx.keys.injOn (Set.toFinite _)
-  change 2 * Nat.card V ≤ 3 * _
-  rw [← hx.all]
-  omega
+/-- **The block with which a chain came to its height** is the first of this height on the chain. -/
+private theorem IsStore.entry [Ordered x] (hx : x.Sound) (hs : x.IsStore st)
+    {T : NodeBlock x.P x.Payload} (hT : T ∈ st.tree) (e : T.root = (st.σ A.root).Th)
+    (hTA : st.Anc T A) (hh : (st.σ T.root).h = (st.σ A.root).h) :
+    ∀ a < (⟨T.root⟩ : Name x), x.record.height a < x.record.height ⟨T.root⟩ := by
+  intro a ha
+  obtain ⟨C, hC, hr, hCT⟩ := (hs.below_iff hx hT).1 ha.le
+  obtain rfl : (⟨C.root⟩ : Name x) = a := Name.ext hr
+  rw [hs.height hx hT, hs.height hx hC]
+  refine lt_of_le_of_ne (Goldilocks.Healing.h_le_of_store_anc hs.reachable hCT) fun he =>
+    ha.not_ge ?_
+  -- a block of the same height has the same entry, and this is not above it
+  obtain ⟨⟨T', hT', hTr, hTA', -⟩, -⟩ := entry_state_of_source _ _ _ _ hs.reachable C hC
+  have h1 := Goldilocks.Healing.Th_eq_of_anc hs.reachable hTA hh.symm
+  have h2 := Goldilocks.Healing.Th_eq_of_anc hs.reachable hCT he.symm
+  obtain rfl : T' = T := hs.inj hT' hT (hTr.trans (h2.symm.trans (h1.symm.trans e.symm)))
+  exact (hs.below_iff hx hC).2 ⟨T', hT', rfl, hTA'⟩
+
+/-- A quorum for a chain `a` above `T` is enough for `T`, if `T` is the first of its height. -/
+private theorem passes [Ordered x] {T : Name x} (hTa : T ≤ a)
+    (first : ∀ c < T, x.record.height c < x.record.height T) {Q : Finset (Fin x.P.n)}
+    (hQ : x.P.fg.quorum.On (chain a).chain Q) {votes : Set (V × Nat × Name x)} {j : Nat}
+    (hv : ∀ v ∈ Q, (x.key v, j, T) ∈ votes) :
+    Finality.Record.Passed (x.record.byChain tested) votes (j, T) :=
+  ⟨first, a, hTa, Q, hQ, hv⟩
 
 /-- If signers `Q` made the chain of `b` leave height `j` with root `r`, then `r` names a block
-below `b` of this height, and two thirds voted to leave the height with it. -/
-private theorem IsStore.left (hx : x.Sound) (hs : x.IsStore st) (hB : B ∈ st.tree)
+below `b` of this height, and enough voted to leave the height with it. -/
+private theorem IsStore.left [Ordered x] (hx : x.Sound) (hs : x.IsStore st) (hB : B ∈ st.tree)
     (e : B.root = b.root) {d : List (FG.FGBlock x.P.n)} {D : FG.FGBlock x.P.n} {j r : Nat}
     {Q : Finset (Fin x.P.n)} (hd : d ++ [D] <+: (st.σ B.root).chain)
     (hQ : x.P.fg.LeavesBy d D j r Q)
     (hv : ∀ v ∈ Q, ∃ a ∈ x.P.fg.chainAtts (d ++ [D]), a.val = v ∧ a.h = j ∧ a.T = r) :
     Below ⟨r⟩ b ∧ x.record.height ⟨r⟩ = j ∧
-      Finality.Record.Passed (Finality.twoThirds V (Name x)) (x.record.leaving b) (j, ⟨r⟩) := by
+      Finality.Record.Passed (x.record.byChain tested) (x.record.leaving b) (j, ⟨r⟩) := by
   obtain ⟨τ, hτ, hq, rfl, rfl⟩ : ∃ τ, x.P.fg.chainState d = some τ ∧
       x.P.fg.quorum.On d Q ∧ τ.h = j ∧ τ.Th = r := by
     rcases hQ with ⟨τ, _, h, _, hQ, e₁, e₂, _⟩ | ⟨τ, _, h, _, hQ, e₁, e₂, _⟩ <;>
@@ -312,8 +324,12 @@ private theorem IsStore.left (hx : x.Sound) (hs : x.IsStore st) (hB : B ∈ st.t
   obtain ⟨A, hA, C, hC, hp, -, hCB, rfl⟩ := held_prefix hs.reachable hB hd
   obtain rfl := Option.some.inj ((held_certified hs.reachable hA).1.symm.trans hτ)
   obtain ⟨⟨T, hT, hTr, hTA, hTh, -⟩, -⟩ := entry_state_of_source _ _ _ _ hs.reachable _ hA
+  have first := hs.entry hx hT hTr hTA hTh
+  rw [show (⟨T.root⟩ : Name x) = ⟨(st.σ A.root).Th⟩ from Name.ext hTr] at first
+  rw [← hs.chain_eq hx hA] at hq
   refine ⟨(hs.below hx hB e).2 ⟨T, hT, hTr, (hTA.tail ⟨hA, hC, hp⟩).trans hCB⟩,
-    (congrArg _ (hs.state hx hT hTr)).trans hTh, passes hx hq fun v hvQ => ?_⟩
+    (congrArg _ (hs.state hx hT hTr)).trans hTh,
+    passes ((hs.below hx hA rfl).2 ⟨T, hT, hTr, hTA⟩) first hq fun v hvQ => ?_⟩
   obtain ⟨a, ha, rfl, h2, h3⟩ := hv v hvQ
   exact ⟨a, hs.onChain hx hB e hd ha, by rw [h2, h3]⟩
 
@@ -327,8 +343,8 @@ private theorem pair_eq {n k r : Nat} {T : Name x}
   cases h
   exact ⟨h0, rfl, rfl⟩
 
-/-- **The rules of finality hold.** -/
-theorem rules [Ordered x] (hx : x.Sound) : x.record.Rules (Finality.twoThirds V (Name x)) := by
+/-- **The rules of finality hold**, for the quorum rule of the engine. -/
+theorem rules [Ordered x] (hx : x.Sound) : x.record.Rules (x.record.byChain tested) := by
   refine ⟨tree hx, ?_, ?_⟩
   · -- leaving a height
     intro b j h1 h2
@@ -350,8 +366,14 @@ theorem rules [Ordered x] (hx : x.Sound) : x.record.Rules (Finality.twoThirds V 
       obtain ⟨h1, -, h2⟩ := hs.left hx hB e hd (Or.inl hQ) fun v hvQ =>
         (hv v hvQ).imp fun _ h => ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1⟩
       obtain ⟨-, i1, i2, -⟩ := FG.chain_invariants _ _ _ (held_certified hs.reachable hB).1
-      obtain ⟨d', D', Q', hd', ⟨_, _, _, _, hQ', _⟩, hv'⟩ := (hs.certified hB).final h0
-      refine ⟨h0, i1.trans_lt i2, h1, h2, passes hx hQ' fun v hvQ => ?_⟩
+      obtain ⟨d', D', Q', hd', ⟨τ, _, hτ, _, hQ', hp', _⟩, hv'⟩ := (hs.certified hB).final h0
+      obtain ⟨A, hA, -, -, -, -, -, rfl⟩ := held_prefix hs.reachable hB hd'
+      obtain rfl := Option.some.inj ((held_certified hs.reachable hA).1.symm.trans hτ)
+      have h3 := (Prod.mk.inj (FG.ChainState.mem_pending.1 hp').2).2
+      obtain ⟨-, -, J, hJ, hJr, hJC⟩ := entry_state_of_source _ _ _ _ hs.reachable A hA
+      rw [← hs.chain_eq hx hA] at hQ'
+      refine ⟨h0, i1.trans_lt i2, h1, h2, passes ((hs.below hx hA rfl).2
+        ⟨J, hJ, hJr.trans h3.symm, hJC⟩) h2.1 hQ' fun v hvQ => ?_⟩
       obtain ⟨a, ha, rfl, h5⟩ := hv' v hvQ
       exact ⟨a, hs.onChain hx hB e hd' ha, _, h5, rfl⟩
     · rw [hu.chain hx] at h0
@@ -371,7 +393,7 @@ theorem grows [Ordered x] (hx : x.Sound) (h : a ≤ b) : x.record.height a ≤ x
 /-- **A chain justifies one of its blocks**, at the height of this block, with enough votes. -/
 theorem justifies [Ordered x] (hx : x.Sound) {j : Nat} {T : Name x}
     (h : justified b = some (j, T)) : T ≤ b ∧ x.record.height T = j ∧
-      Finality.Record.Passed (Finality.twoThirds V (Name x)) (x.record.leaving b) (j, T) := by
+      Finality.Record.Passed (x.record.byChain tested) (x.record.leaving b) (j, T) := by
   obtain ⟨h0, rfl, rfl⟩ := pair_eq h
   rcases known_or hx b with ⟨st, hs, B, hB, e⟩ | hu
   · rw [hs.state hx hB e] at h0 ⊢
@@ -380,6 +402,173 @@ theorem justifies [Ordered x] (hx : x.Sound) {j : Nat} {T : Name x}
       (hv v hvQ).imp fun _ h => ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1⟩
   · rw [hu.chain hx] at h0
     exact absurd h0 (lt_irrefl 0)
+
+/-- **If the quorum rule is the stock one**, enough is two thirds of all validators. -/
+theorem Stock.enough [Ordered x] (hq : x.Stock) (hx : x.Sound) (T : Name x) (S : Set V)
+    (h : x.record.byChain tested T S) : Finality.twoThirds V (Name x) T S :=
+  let ⟨_, _, _, h⟩ := h
+  (quorumOn_stock hq.quorum hx.keys hq.all).1 h
+
+/-- `rules` for the stock quorum rule. -/
+theorem Stock.rules [Ordered x] (hq : x.Stock) (hx : x.Sound) :
+    x.record.Rules (Finality.twoThirds V (Name x)) := (Reading.rules hx).weaker (hq.enough hx)
+
+/-- `justifies` for the stock quorum rule. -/
+theorem Stock.justifies [Ordered x] (hq : x.Stock) (hx : x.Sound) {j : Nat} {T : Name x}
+    (h : justified b = some (j, T)) : T ≤ b ∧ x.record.height T = j ∧
+      Finality.Record.Passed (Finality.twoThirds V (Name x)) (x.record.leaving b) (j, T) :=
+  let ⟨h1, h2, h3⟩ := Reading.justifies hx h
+  ⟨h1, h2, hq.enough hx _ _ h3⟩
+
+/-- **Where enough votes decided, a store has the certificate**: a quorum of signers for the block
+of the chain that counted them, each with an attestation up to it for this height and block. -/
+theorem IsStore.certificate [Ordered x] (hx : x.Sound) (hs : x.IsStore st) (hB : B ∈ st.tree)
+    {j : Nat} {T : Name x}
+    (h : x.record.Decided justified (x.record.byChain tested) ⟨B.root⟩ (j, T)) :
+    ∃ d D Q, d ++ [D] <+: (st.σ B.root).chain ∧ x.P.fg.LeavesBy d D j T.root Q ∧
+      ∀ v ∈ Q, ∃ a ∈ x.P.fg.chainAtts (d ++ [D]), a.val = v ∧ a.h = j ∧ a.T = T.root := by
+  obtain ⟨hT, hp, ⟨h1, h2⟩ | h | h⟩ := h
+  · have h1 : x.record.height T = j := h1
+    have h2 : j < x.record.height ⟨B.root⟩ := h2
+    obtain ⟨A, hA, eA, -⟩ := (hs.below hx hB rfl).1 hT
+    obtain rfl : (⟨A.root⟩ : Name x) = T := Name.ext eA
+    have h0 : 1 ≤ j := by
+      rw [← h1, hs.height hx hA]
+      exact (FG.chain_invariants _ _ _ (held_certified hs.reachable hA).1).1
+    rw [hs.height hx hB] at h2
+    obtain ⟨d, D, r, Q, hd, hQ, -, hv⟩ := (hs.certified hB).leaves j h0 h2
+    obtain ⟨h3, h4, h5⟩ := hs.left (b := ⟨B.root⟩) hx hB rfl hd hQ hv
+    -- both are the first block of this height on the chain
+    obtain rfl : r = A.root := by
+      refine congrArg Name.root (?_ : (⟨r⟩ : Name x) = ⟨A.root⟩)
+      have h6 : ∀ c < (⟨r⟩ : Name x), x.record.height c < x.record.height ⟨r⟩ := h5.1
+      have h7 : ∀ c < (⟨A.root⟩ : Name x), x.record.height c < x.record.height ⟨A.root⟩ := hp.1
+      rcases Reading.tree hx _ _ _ h3 hT with h | h
+      · exact h.eq_or_lt.resolve_right fun h => (h7 _ h).ne (h4.trans h1.symm)
+      · exact (h.eq_or_lt.resolve_right fun h => (h6 _ h).ne (h1.trans h4.symm)).symm
+    exact ⟨d, D, Q, hd, hQ, hv⟩
+  · obtain ⟨h0, rfl, rfl⟩ := pair_eq h
+    rw [hs.chain_eq hx hB] at h0 ⊢
+    obtain ⟨d, D, Q, hd, hQ, hv⟩ := (hs.certified hB).justified h0
+    exact ⟨d, D, Q, hd, .inl hQ, fun v hvQ =>
+      (hv v hvQ).imp fun _ h => ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1⟩⟩
+  · obtain ⟨h0, rfl, rfl⟩ := pair_eq h
+    rw [hs.chain_eq hx hB] at h0 ⊢
+    obtain ⟨d, D, Q, hd, hQ, hv⟩ := (hs.certified hB).final_justified h0
+    exact ⟨d, D, Q, hd, .inl hQ, fun v hvQ =>
+      (hv v hvQ).imp fun _ h => ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1⟩⟩
+
+/-- Nothing is decided on the chain of a name without a block. -/
+private theorem Unknown.undecided [Ordered x] (hx : x.Sound) (hu : Unknown b) {p : Nat × Name x}
+    {enough : Name x → Set V → Prop} : ¬ x.record.Decided justified enough b p := by
+  rintro ⟨hT, -, ⟨h1, h2⟩ | h | h⟩
+  · have e : x.record.height p.2 = x.record.height b := by
+      change (Reading.chain _).h = (Reading.chain _).h
+      rcases hu.below hT with h | h
+      · rw [h]
+      · rw [h, chain_genesis hx, hu.chain hx]
+    omega
+  · have h0 := (pair_eq h).1
+    rw [hu.chain hx] at h0
+    exact lt_irrefl 0 h0
+  · have h0 := (pair_eq h).1
+    rw [hu.chain hx] at h0
+    exact lt_irrefl 0 h0
+
+/-- **Nothing is decided on the chain of genesis.** -/
+theorem undecided_genesis [Ordered x] (hx : x.Sound) {p : Nat × Name x}
+    {enough : Name x → Set V → Prop} : ¬ x.record.Decided justified enough ⊥ p := by
+  have hc : chain (⊥ : Name x) = FG.ChainState.init x.P.fg := chain_genesis hx
+  rintro ⟨hT, -, ⟨h1, h2⟩ | h | h⟩
+  · rw [le_bot_iff.1 hT] at h1
+    omega
+  · have h0 := (pair_eq h).1
+    rw [hc] at h0
+    exact lt_irrefl 0 h0
+  · have h0 := (pair_eq h).1
+    rw [hc] at h0
+    exact lt_irrefl 0 h0
+
+section Rows
+
+variable {G : FG.Att x.P.n → Prop}
+
+/-- **Among the votes that decided is a good one**, if one is good in each quorum that a chain of
+this store counted (`CertRows`). -/
+theorem IsStore.decided_row [Ordered x] (hx : x.Sound) (hs : x.IsStore st) (hG : st.CertRows G)
+    (hB : B ∈ st.tree) {j : Nat} {T : Name x}
+    (h : x.record.Decided justified (x.record.byChain tested) ⟨B.root⟩ (j, T)) :
+    ∃ a ∈ onChain (⟨B.root⟩ : Name x), (a.h = j ∧ a.T = T.root) ∧ G a := by
+  obtain ⟨d, D, Q, hd, hQ, hv⟩ := hs.certificate hx hB h
+  have hq : x.P.fg.quorum.On d Q := by
+    rcases hQ with ⟨τ, _, _, _, hQ, _⟩ | ⟨τ, _, _, _, hQ, _⟩ <;> exact hQ
+  obtain ⟨Z, hZ, hZB, a, ha, h1, h2⟩ := hG hB hd hq hv
+  exact ⟨a, ⟨⟨Z.root⟩, Z, (hs.below hx hB rfl).2 ⟨Z, hZ, rfl, hZB⟩, ⟨hs.sub hZ, rfl⟩, ha⟩, h1, h2⟩
+
+/-- **Among the votes that finalized is a good one**, likewise. -/
+theorem IsStore.final_row [Ordered x] (hx : x.Sound) (hs : x.IsStore st) (hG : st.CertRows G)
+    (hB : B ∈ st.tree) {j : Nat} {T : Name x} (h : x.record.final ⟨B.root⟩ = some (j, T)) :
+    ∃ a ∈ onChain (⟨B.root⟩ : Name x), a.fin = some (j, T.root) ∧ G a := by
+  obtain ⟨h0, rfl, rfl⟩ := pair_eq h
+  rw [hs.chain_eq hx hB] at h0 ⊢
+  obtain ⟨d, D, Q, hd, ⟨τ, _, _, _, hQ, _⟩, hv⟩ := (hs.certified hB).final h0
+  obtain ⟨Z, hZ, hZB, a, ha, h1, h2⟩ := hG hB hd hQ hv
+  exact ⟨a, ⟨⟨Z.root⟩, Z, (hs.below hx hB rfl).2 ⟨Z, hZ, rfl, hZB⟩, ⟨hs.sub hZ, rfl⟩, ha⟩, h1, h2⟩
+
+end Rows
+
+/-- **Finality does not rule itself out**, if the certificates in any two stores agree: where a
+block is finalized, no chain decided on another block of its height. -/
+theorem sole [Ordered x] (hx : x.Sound)
+    (agree : ∀ st ∈ x.stores, ∀ st' ∈ x.stores, st.CertsAgreeWith st') :
+    x.record.Sole justified (x.record.byChain tested) := by
+  intro b b' j T T' hT hT'
+  by_cases hb : Unknown b
+  · exact absurd ((Reading.rules hx).decided (justified := justified) hT) (hb.undecided hx)
+  by_cases hb' : Unknown b'
+  · exact absurd hT' (hb'.undecided hx)
+  obtain ⟨B, hB, e⟩ := not_not.1 hb
+  obtain ⟨B', hB', e'⟩ := not_not.1 hb'
+  obtain rfl : (⟨B.root⟩ : Name x) = b := Name.ext e
+  obtain rfl : (⟨B'.root⟩ : Name x) = b' := Name.ext e'
+  obtain ⟨st, h1, hB⟩ := (hx.held B).1 hB
+  obtain ⟨st', h1', hB'⟩ := (hx.held B').1 hB'
+  have hs := hx.isStore h1
+  obtain ⟨d', D', Q', hd', hQ', -⟩ := (hx.isStore h1').certificate hx hB' hT'
+  obtain ⟨h0, rfl, rfl⟩ := pair_eq hT
+  rw [hs.chain_eq hx hB] at h0 hQ' ⊢
+  obtain ⟨d, D, Q, hd, hQ, -⟩ := (hs.certified hB).final h0
+  exact Name.ext ((agree st h1 st' h1').final hB hB' hd hd' hQ hQ')
+
+/-- **No two blocks are justified at one height**, if the certificates in any two stores agree. -/
+theorem pairs_sole [Ordered x] (hx : x.Sound)
+    (agree : ∀ st ∈ x.stores, ∀ st' ∈ x.stores, st.CertsAgreeWith st') {b b' : Name x} {j : Nat}
+    {J J' : Name x} (hJ : justified b = some (j, J)) (hJ' : justified b' = some (j, J')) :
+    J = J' := by
+  by_cases hb : Unknown b
+  · have h0 := (pair_eq hJ).1
+    rw [hb.chain hx] at h0
+    exact absurd h0 (lt_irrefl 0)
+  by_cases hb' : Unknown b'
+  · have h0 := (pair_eq hJ').1
+    rw [hb'.chain hx] at h0
+    exact absurd h0 (lt_irrefl 0)
+  obtain ⟨B, hB, e⟩ := not_not.1 hb
+  obtain ⟨B', hB', e'⟩ := not_not.1 hb'
+  obtain rfl : (⟨B.root⟩ : Name x) = b := Name.ext e
+  obtain rfl : (⟨B'.root⟩ : Name x) = b' := Name.ext e'
+  obtain ⟨st, h1, hB⟩ := (hx.held B).1 hB
+  obtain ⟨st', h1', hB'⟩ := (hx.held B').1 hB'
+  have hs := hx.isStore h1
+  have hs' := hx.isStore h1'
+  obtain ⟨h0, rfl, rfl⟩ := pair_eq hJ
+  obtain ⟨h0', h2, rfl⟩ := pair_eq hJ'
+  rw [hs.chain_eq hx hB] at h0 h2 ⊢
+  rw [hs'.chain_eq hx hB'] at h0' h2 ⊢
+  obtain ⟨d, D, Q, hd, hQ, -⟩ := (hs.certified hB).justified h0
+  obtain ⟨d', D', Q', hd', hQ', -⟩ := (hs'.certified hB').justified h0'
+  have e := congrArg (fun j => x.P.fg.JustifiesBy d' D' j (st'.σ B'.root).J Q') h2
+  exact Name.ext ((agree st h1 st' h1').justified hB hB' hd hd' hQ (e.mp hQ'))
 
 theorem leaving_genesis (hx : x.Sound) : x.record.leaving ⟨x.P.genesisRoot⟩ = ∅ := by
   refine Set.eq_empty_of_forall_notMem ?_
@@ -489,16 +678,8 @@ theorem signs_lowest (hx : x.Sound) (hs : x.IsStore st) (hB : B ∈ st.tree) {Λ
   obtain ⟨E, hE, hr, hEB, -, hT, hh, hh'⟩ := entry_of_createAtt hs.reachable hB h
   rw [← hr, hs.height hx hB, hs.height hx hE]
   refine ⟨hh'.symm, (hs.le_iff hx hE hB).2 hEB, hh.trans hh', fun a ha => ?_⟩
-  obtain ⟨A, hA, e, hAE⟩ := (hs.below_iff hx hE).1 ha.le
-  obtain rfl : (⟨A.root⟩ : Name x) = a := Name.ext e
-  refine lt_of_le_of_ne ((grows hx ha.le).trans ((hs.height hx hE).trans (hh.trans hh')).le)
-    fun he => ha.not_ge ?_
-  -- a block of the same height has the same entry, and this is not above it
-  rw [hs.height hx hA] at he
-  obtain ⟨⟨T, hT', hTr, hTA, -⟩, -⟩ := entry_state_of_source _ _ _ _ hs.reachable A hA
-  have hTh := Goldilocks.Healing.Th_eq_of_anc hs.reachable hAE ((hh.trans hh').trans he.symm)
-  obtain rfl : T = E := hs.inj hT' hE (hTr.trans (hTh.symm.trans hT))
-  exact (hs.le_iff hx hT' hA).2 hTA
+  exact (hs.entry hx hE hT.symm .refl rfl a ha).trans_eq
+    ((hs.height hx hE).trans (hh.trans hh'))
 
 /-- **An entry state has not finalized the predecessor that it justified**: the pair that a
 validator may vote for is still open there. -/

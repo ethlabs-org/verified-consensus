@@ -390,7 +390,7 @@ private theorem counts_iff (hh : Holds S rho hn n T) (hm : SameTimes c W η n m)
     rw [h y hy ey, h z hz ez, show y.head = z.head from congrArg Name.root e]
 
 /-- **What a node reads when it votes** in slot `s + 1`: the merged view of today's node. -/
-theorem view_voting (hc : Clean S rho on) (hh : Holds S rho hn n (4 * s + 5))
+theorem view_voting (hc : Faithful S rho on) (hh : Holds S rho hn n (4 * s + 5))
     (hk : SameKnown n m.known) (hm : SameTimes c W η n m) (hj : m.since ≤ 4 * s) :
     SameView s (m.view s) (mergedVoteView (params (E := E) S hn) n.ac n.fg.toFrame (s + 1)) := by
   have hco := coherent (hn := hn) hc
@@ -476,7 +476,7 @@ theorem view_voting (hc : Clean S rho on) (hh : Holds S rho hn n (4 * s + 5))
     exacts [hb.slot.2 y hy, hdecl B hB.1 hB.2.1 y hy]
 
 /-- **The blocks among which a node looks when it votes** in slot `s + 1`, at or above its root. -/
-theorem domain_iff (hc : Clean S rho on) (hh : Holds S rho hn n T) (hk : SameKnown n m.known)
+theorem domain_iff (hc : Faithful S rho on) (hh : Holds S rho hn n T) (hk : SameKnown n m.known)
     (hm : SameTimes c W η n m) (hj : m.since ≤ 4 * s) {a : Name S rho hn}
     (ha : m.known.root ≤ a) : a ∈ m.domain s ↔
       ∃ A ∈ voterBlockTree (params (E := E) S hn) n.ac n.fg.toFrame (s + 1), A.root = a.root := by
@@ -568,7 +568,7 @@ variable {y : Fin (Fintype.card V)} {k T : Nat}
 
 /-- What a block that the engine accepts declares has the right form: a node checks the blocks that
 it gets, and makes its own from its votes. -/
-private theorem declared_accept (hc : Clean S rho on) {A : Blk (params (E := E) S hn)}
+private theorem declared_accept (hc : Faithful S rho on) {A : Blk (params (E := E) S hn)}
     (ha : (simTraceAt S rho hn).AcceptAt y k A) :
     (∀ x ∈ declaredHeadVotes A, x.slot + 1 = A.slot) ∧
       ∀ x ∈ declaredSupportVotes A, x ∈ declaredHeadVotes A := by
@@ -624,7 +624,7 @@ theorem tick_idle {sp : ACParams} {FGP : Type} (y : Fin sp.n) (A : ACState sp.n)
       linarith [h.1]), ite_self]
 
 /-- The state of an honest node, with votes and times from before the end of step `T`. -/
-private theorem holds_of (hc : Clean S rho on)
+private theorem holds_of (hc : Faithful S rho on)
     (hy : y ∈ honestKeysAt S rho ((simTraceAt S rho hn).time k))
     {A : ACState (params (E := E) S hn).n} (hp : ∃ t < time E T, Pools A t)
     (hs : ∀ B ∈ ((simTraceAt S rho hn).state y k).fg.toFrame.tree,
@@ -652,7 +652,7 @@ private theorem holds_of (hc : Clean S rho on)
   · exact declared_accept hc ((Trace.upTo_callAt _).1 hj).2
 
 /-- The state before a cut, if all calls of the node before it came before the end of step `T`. -/
-private theorem holds_state (hc : Clean S rho on)
+private theorem holds_state (hc : Faithful S rho on)
     {ℓ : ACLabel (goldilocksNode (params (E := E) S hn))}
     (hℓ : (simTraceAt S rho hn).CallAt y k (.ac ℓ)) (hno : ∀ B, ℓ.call ≠ .block B)
     (hb : ∀ j < k, (simTraceAt S rho hn).IsCall y j →
@@ -668,7 +668,7 @@ private theorem holds_state (hc : Clean S rho on)
     exact absurd hb (hno B)
 
 /-- **What a node holds in step `T`** at a call before the tick, that brings no block. -/
-theorem holds_before (hc : Clean S rho on)
+theorem holds_before (hc : Faithful S rho on)
     {ℓ : ACLabel (goldilocksNode (params (E := E) S hn))}
     (hℓ : (simTraceAt S rho hn).CallAt y k (.ac ℓ)) (hno : ∀ B, ℓ.call ≠ .block B)
     (hT : (simTraceAt S rho hn).time k < time E T) :
@@ -677,7 +677,7 @@ theorem holds_before (hc : Clean S rho on)
     (simTraceAt_time_mono S rho hn hc.valid hj.le).trans_lt hT
 
 /-- The cuts of a node at the time of its tick, before the tick, are restarts. -/
-theorem restart_of_tick (hc : Clean S rho on)
+theorem restart_of_tick (hc : Faithful S rho on)
     {ℓ : ACLabel (goldilocksNode (params (E := E) S hn))}
     (hℓ : (simTraceAt S rho hn).CallAt y k (.ac ℓ)) (ht : ℓ.call = .tick) {j : Nat} (hj : j < k)
     (hx : (simTraceAt S rho hn).IsCall y j)
@@ -704,7 +704,7 @@ private theorem restart_lt {A : ACState (params (E := E) S hn).n} {t : Time} (h0
 
 /-- **What a node holds in step `T`** at the tick, if it takes part: its last restart was
 earlier. -/
-theorem holds_tick (hc : Clean S rho on)
+theorem holds_tick (hc : Faithful S rho on)
     {ℓ : ACLabel (goldilocksNode (params (E := E) S hn))}
     (hℓ : (simTraceAt S rho hn).CallAt y k (.ac ℓ)) (ht : ℓ.call = .tick)
     (hT : (simTraceAt S rho hn).time k = time E T)
@@ -718,7 +718,7 @@ theorem holds_tick (hc : Clean S rho on)
   exact absurd (restart_lt (simTraceAt_time_nonneg S rho hn hc.valid k) hj) (not_lt.2 h1)
 
 /-- **What a node holds when it proposes**: the tick just before has changed nothing. -/
-theorem holds_proposal (hc : Clean S rho on)
+theorem holds_proposal (hc : Faithful S rho on)
     {ℓ : ACLabel (goldilocksNode (params (E := E) S hn))}
     (hℓ : (simTraceAt S rho hn).CallAt y k (.ac ℓ)) (ht : ℓ.call = .proposal) {s : Nat}
     (hT : (simTraceAt S rho hn).time k = time E (4 * s))
@@ -764,7 +764,7 @@ vote to cast. -/
 
 /-- At a call of the chain part, the blocks of the frame came in time, but for one that the call
 brings. -/
-private theorem stamps_now (hc : Clean S rho on)
+private theorem stamps_now (hc : Faithful S rho on)
     {ℓ : ACLabel (goldilocksNode (params (E := E) S hn))}
     (hℓ : (simTraceAt S rho hn).CallAt y k (.ac ℓ)) {A : Blk (params (E := E) S hn)}
     (hA : A ∈ ((simTraceAt S rho hn).state y k).fg.toFrame.tree) (hne : ℓ.call ≠ .block A) :
@@ -780,7 +780,7 @@ private theorem stamps_now (hc : Clean S rho on)
   exact hne hb
 
 /-- **What a node holds in step `T`** when it looks for a vote to cast, before the tick. -/
-theorem holds_received (hc : Clean S rho on)
+theorem holds_received (hc : Faithful S rho on)
     {ℓ : ACLabel (goldilocksNode (params (E := E) S hn))}
     (hℓ : (simTraceAt S rho hn).CallAt y k (.ac ℓ))
     (hT : (simTraceAt S rho hn).time k < time E T) :
@@ -836,7 +836,7 @@ theorem holds_received (hc : Clean S rho on)
 
 /-- The state in which a node casts a vote has the votes and times that it looked at, and the node
 takes part. -/
-theorem emits_read (hc : Clean S rho on)
+theorem emits_read (hc : Faithful S rho on)
     {ℓ : ACLabel (goldilocksNode (params (E := E) S hn))}
     (hℓ : (simTraceAt S rho hn).CallAt y k (.ac ℓ)) :
     ∀ e ∈ ℓ.emits,
@@ -907,7 +907,7 @@ theorem joined_iff_restart {A : ACState (params (E := E) S hn).n} {t : Time} {s 
 
 /-- **What a node holds when it votes** in slot `s + 1`: early, or at the tick one delay after the
 slot began. -/
-theorem holds_voting (hc : Clean S rho on)
+theorem holds_voting (hc : Faithful S rho on)
     {ℓ : ACLabel (goldilocksNode (params (E := E) S hn))}
     (hℓ : (simTraceAt S rho hn).CallAt y k (.ac ℓ))
     {e : (goldilocksNode (params (E := E) S hn)).Em} (he : e ∈ ℓ.emits) {s : Nat}

@@ -10,16 +10,69 @@ import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.State
 import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.ContractDefs
 import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.GoldilocksLink
 import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.SleepyNumbers
-import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.SleepyRows
-import ConsensusLean.Lemmas.Model.Laws
-import ConsensusLean.Lemmas.Problem.Facts.Regimes
-import ConsensusLean.Lemmas.Tactic.Linarith
-import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Shape
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.RunMap
+import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.OutageSupply
 import ConsensusLean.ProtocolBlocks.Lemmas.Compose.Run.Components
-import ConsensusLean.ProtocolBlocks.Lemmas.Compose.Run.Trees
-import ConsensusLeanTest.Outage.Rival.Store
 import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Invariant
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Actions
+import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.WalkFacts
+import ConsensusLean.ProtocolBlocks.Lemmas.Compose.Run.Trees
+import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Tick
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.ViewFacts
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Confirmation
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.PoolAt
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.DeclaredVoteTransfer
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Agree.Opponents
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.ConfirmationLocks
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Agree.MergedOpponents
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.DeclaredVotes
+import ConsensusLean.ProtocolBlocks.Lemmas.Compose.HandlerCuts
 import ConsensusLean.Instances.Goldilocks.Lemmas.Common.StatementsBundle
+import ConsensusLean.Lemmas.Problem.Facts.Regimes
+import ConsensusLean.Lemmas.Model.Laws
+import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.ReadTransport
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.Lift
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Base
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Report.FollowProposal
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Read
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.FGProjection
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.Attest
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Outage.Local
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.StockFacts
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.CatchProjection
+import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.SignCalendar
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.SignGap
+import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.SignGap
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Frontier.Accountable
+import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Service.Confirmation
+import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.QuerySlot
+import ConsensusLean.Lemmas.Model.Constant
+import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.SentForward
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.PreparationReset
+import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.HealthyPreparationTiming
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.SignedTick
+import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Projection.SignTick
+import ConsensusLean.ProtocolBlocks.Lemmas.Arithmetic.CoefficientAdapters
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Queries.Confirmed
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.Safety
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Outage.Engine.Members
+import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.OutageArmingSteps
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Outage.Population
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Outage.SelectedProtection
+import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Regimes.OutagePostStop
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Accountable
+import Mathlib.Algebra.Order.BigOperators.Group.Finset
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.ProposalHeight
+import Mathlib.Tactic.FinCases
+import Mathlib.Data.Fin.VecNotation
+import ConsensusLean.ProtocolBlocks.Lemmas.Arithmetic.ProposerGap
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Queries.HealthyRunStock
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.GuardIdle
+import ConsensusLean.Lemmas.Shape.Trace
+import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Shape
+import ConsensusLeanTest.Outage.Rival.Store
+import ConsensusLeanTest.Outage.Sleepy
 
 @[expose] public section
 
@@ -143,7 +196,7 @@ theorem goldilocks_rivalOutage (S : Setup) (hq : ∀ gp, S.quorum gp = .stock gp
       RivalOutage L (goldilocksAdvert A) (N (pubOf E) hn) (fun X x => x ∈ decodeTxs X.input) Δ rho
         T b₀ b₁ w f x)
     (fun correct => compiled_rival A h5 hn correct hΔ k)
-    (Obligations.Growing.goldilocks_sleepyCorrect S (Obligations.sleepyNumbers S A))
+    (sleepyCorrect_of_assumptions S hq A)
 
 end Consensus.Goldilocks
 end

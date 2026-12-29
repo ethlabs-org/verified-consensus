@@ -36,10 +36,6 @@ theorem foldLog_cons {α β γ : Type} (f : β → α → β × List γ) (b : β
       (z.1, a.2 ++ z.2) :=
   foldl_log_acc f xs (f b x).1 (f b x).2
 
-theorem foldLog_cons_log {α β γ : Type} (f : β → α → β × List γ) (b : β) (a : α)
-    (xs : List α) : (foldLog f b (a :: xs)).2 = (f b a).2 ++ (foldLog f (f b a).1 xs).2 :=
-  congrArg Prod.snd (foldLog_cons f b a xs)
-
 /-- An invariant of the state, kept by every step, and a property of every entry it logs. -/
 theorem foldLog_replay {α β γ : Type} (f : β → α → β × List γ) (P : β → Prop)
     (Q : γ → Prop) (start : β) (h0 : P start) (xs : List α)
@@ -139,28 +135,5 @@ theorem lastRestart_some {y : V} {k : Nat} {w : Time} (h : lastRestart r y k = s
   obtain ⟨j, hj, rfl⟩ := Option.map_eq_some_iff.mp h
   obtain ⟨hjr, hjR⟩ := List.mem_filter.mp (List.mem_of_getLast? hj)
   exact ⟨j, Nat.lt_succ_iff.mp (List.mem_range.mp hjr), of_decide_eq_true hjR, rfl⟩
-
-/-- A logged entry belongs to an event of its node. -/
-theorem eventLog_node {y : V} {j p : Nat} {e : LogEntry (Family.params (Reads.atCut r y j))}
-    (h : (eventLog r y j)[p]? = some e) : ∃ ev, r.2.events[j]? = some ev ∧ ev.node = y := by
-  unfold eventLog at h
-  cases hev : r.2.events[j]? with
-  | none => simp only [hev] at h; simp at h
-  | some ev =>
-    refine ⟨ev, rfl, ?_⟩
-    cases ev <;>
-    · simp only [hev] at h
-      split_ifs at h with hyv
-      · exact hyv.symm
-      · simp at h
-
-/-- Store ancestry from the finalized tip is ancestry in the store's frame. -/
-theorem anc_toFrame {y : V} {K : Nat} {X : Beacon (Fintype.card V)}
-    (h : (Reads.atCut r y K).node.fg.Anc (Reads.atCut r y K).node.fg.F X) :
-    (Goldilocks.Node.frame (Reads.atCut r y K).node).Anc
-      (Goldilocks.Node.frame (Reads.atCut r y K).node).F X := by
-  induction h with
-  | refl => exact .refl
-  | @tail P Q hFP hp ih => exact ih.tail ⟨⟨hp.1, hFP⟩, ⟨hp.2.1, hFP.tail hp⟩, hp.2.2⟩
 
 end Consensus.EpbsGoldilocks

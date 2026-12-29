@@ -114,21 +114,6 @@ theorem requestsRun_empty [IsEmpty V] {W : ∀ pub, Dynamic.SetView F pub} {D : 
     Dynamic.RequestsRun L K W D rho :=
   ⟨fun _ _ _ _ _ _ _ _ _ _ _ v => isEmptyElim v, fun _ _ _ _ u => isEmptyElim u⟩
 
-/-- The guarantees under the regimes, from those on a Goldilocks node. -/
-theorem requestsRun_view (hn : 1 ≤ Fintype.card V) {D : K.Idx → Nat → Nat} {D' : K.Idx → Nat}
-    (hD : ∀ i m, D i m = D' i) (h : Split.SetCorrect L K M D (N (pubOf E) hn) rho) :
-    Dynamic.RequestsRun L K (views M N) D' rho where
-  finalized i gst hh led := by
-    rw [views_eq hn]
-    exact h.requested i gst hh.1 ((faultsBelow_view hn).1 hh.2) led
-  effective i gst hh led u k v j hu hj hr ht := by
-    rw [views_eq hn]
-    refine (fun e => nextSets_view e.1 e.2)
-      (h.effective i gst hh.1 ((faultsBelow_view hn).1 hh.2) led u k v j hu hj hr ?_)
-    unfold takesEffect
-    rw [hD]
-    exact ht
-
 theorem sleepyOccurs_view (hn : 1 ≤ Fintype.card V) (h : SleepyOccurs L K (weighted K M N) V) :
     SleepyOccurs L K (Dynamic.regimes K (views M N)) V := by
   have e1 {E : Env V} {rho : Run F E} := regimes_sleepy (K := K) (M := M) (N := N)

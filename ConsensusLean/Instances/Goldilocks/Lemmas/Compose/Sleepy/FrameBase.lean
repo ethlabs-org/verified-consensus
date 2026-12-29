@@ -1,15 +1,19 @@
 module
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Defs
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.Projection
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.Order
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.GoldilocksAC
 import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Client
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.FrameGeometry
-import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Provenance
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Invariants
+import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Chain
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Actions
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Confirmation
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.ConfirmationLocks
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Provenance
+import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.Window
 import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Frame
-import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Invariants
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Basic
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.PoolFacts
-import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Provenance
 
 public section
 
@@ -33,29 +37,6 @@ theorem projFG_localRun {ini} (hrun : GoldilocksRun proposer dg H tr ini)
     FGLocalRun (goldilocksNode sp).genesisPayload H (tr.HonestBlocks H) tr.projFG :=
   fg_projection_from (fun y _ => requirements_from sp (hrun.vstart y)) hrun.genesis_root_ok
     hrun.toLocalRun hnc
-
-/-- The tree of an honest node is among the honest blocks. -/
-theorem fg_tree_subset_honest {y : Fin sp.n} (hy : y ∈ H) (i : Nat) :
-    (tr.state y i).fg.tree ⊆ tr.HonestBlocks H :=
-  FrameGeometry.fg_tree_subset_honest hy i
-
-/-- Ancestry inside the honest blocks below a held block is ancestry in the holder's store. -/
-theorem honest_held_anc {ini} (hrun : GoldilocksRun proposer dg H tr ini)
-    (hnc : NoCollRun dg tr) {y : Fin sp.n}
-    (hy : y ∈ H) {i : Nat} {A W : AC.Blk sp.n (List (FG.Att sp.n))}
-    (h : Anc (tr.HonestBlocks H) A W) (hW : W ∈ (tr.state y i).fg.tree) :
-    (tr.state y i).fg.Anc A W :=
-  FrameGeometry.honest_held_anc hrun.toLocalRun (projFG_localRun hrun hnc) hy h hW
-
-/-- State heights do not decrease along ancestry in an honest store, and equal heights have equal
-`Th`. -/
-theorem honest_held_height {ini} (hrun : GoldilocksRun proposer dg H tr ini)
-    {y : Fin sp.n} (hy : y ∈ H) {i : Nat} {A W : AC.Blk sp.n (List (FG.Att sp.n))}
-    (h : (tr.state y i).fg.Anc A W) :
-    ((tr.state y i).fg.σ A.root).h ≤ ((tr.state y i).fg.σ W.root).h ∧
-      (((tr.state y i).fg.σ W.root).h = ((tr.state y i).fg.σ A.root).h →
-        ((tr.state y i).fg.σ W.root).Th = ((tr.state y i).fg.σ A.root).Th) :=
-  FrameGeometry.honest_held_height hrun.toLocalRun hy h
 
 end Consensus.Goldilocks.Compose
 

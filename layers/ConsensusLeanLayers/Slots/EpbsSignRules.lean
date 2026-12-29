@@ -48,7 +48,7 @@ variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] [Nonempty V] {
 
 omit [Nonempty V] in
 /-- A node has one tick at a time. -/
-private theorem one_tick (hc : Clean r) {u : V} {t : Time} {k k' : Nat} (h : r.2.events[k]? = some (.tick u t)) (h' : r.2.events[k']? = some (.tick u t)) : k = k' :=
+private theorem one_tick (hc : Faithful r) {u : V} {t : Time} {k k' : Nat} (h : r.2.events[k]? = some (.tick u t)) (h' : r.2.events[k']? = some (.tick u t)) : k = k' :=
   (hc.valid.nodup.getElem_inj_iff (hi := (List.getElem?_eq_some_iff.1 h).1) (hj := (List.getElem?_eq_some_iff.1 h').1)).1 ((List.getElem?_eq_some_iff.1 h).2.trans (List.getElem?_eq_some_iff.1 h').2.symm)
 
 omit [Fintype V] [DecidableEq V] [Nonempty V] in
@@ -56,7 +56,7 @@ private theorem pair_permitted {n : Nat} {Λ : Goldilocks.FG.Record} {σ : Goldi
   Goldilocks.FG.Record.finalityPair_eq_some.2 ⟨h, h', rfl⟩
 
 /-- **A node looks once at a time.** -/
-theorem looks_once (hc : Clean r) {u : V} {t k j k' j' : Nat} {e ℓ e' ℓ'} (h : LooksAt r u t k j e ℓ) (h' : LooksAt r u t k' j' e' ℓ') : k = k' ∧ j = j' ∧ e = e' ∧ ℓ = ℓ' := by
+theorem looks_once (hc : Faithful r) {u : V} {t k j k' j' : Nat} {e ℓ e' ℓ'} (h : LooksAt r u t k j e ℓ) (h' : LooksAt r u t k' j' e' ℓ') : k = k' ∧ j = j' ∧ e = e' ∧ ℓ = ℓ' := by
   obtain rfl := one_tick hc h.event h'.event
   obtain ⟨-, -, -, -, only⟩ := toFG_call h.entry h.call h.kind
   obtain rfl := only j' e' ℓ' h'.entry h'.call h'.kind
@@ -64,7 +64,7 @@ theorem looks_once (hc : Clean r) {u : V} {t k j k' j' : Nat} {e ℓ e' ℓ'} (h
   exact ⟨rfl, rfl, rfl, Goldilocks.Cut.ac.inj (h.call.symm.trans h'.call)⟩
 
 /-- The state in which a node looks is in order. -/
-theorem good_look (hc : Clean r) {u : V} {t k j : Nat} {e ℓ} (L : LooksAt r u t k j e ℓ) :
+theorem good_look (hc : Faithful r) {u : V} {t k j : Nat} {e ℓ} (L : LooksAt r u t k j e ℓ) :
     ∃ m : Moment r, Good (time r t) m ∧ m.fg = (before r u k j).fg ∧ m.has = (before r u k j).has ∧ m.known = (before r u k j).known ∧ ℓ.frame = m.fg.toFrame ∧ m.ac = eraseState e.acPre ∧ eraseState m.ac = m.ac := by
   obtain ⟨-, -, -, -, -, hh⟩ := call_event hc.exec L.entry
   obtain ⟨g, hf, -, -⟩ := good_call hc L.entry L.call hh
@@ -75,7 +75,7 @@ theorem good_look (hc : Clean r) {u : V} {t k j : Nat} {e ℓ} (L : LooksAt r u 
   · unfold Moment.known Moment.has; rw [e0]; rfl
 
 /-- What a node knows when it signs. -/
-theorem knowing_eq (hc : Clean r) {u : V} {t k j : Nat} {e ℓ} (L : LooksAt r u t k j e ℓ) :
+theorem knowing_eq (hc : Faithful r) {u : V} {t k j : Nat} {e ℓ} (L : LooksAt r u t k j e ℓ) :
     knowing r u t = { (before r u k j).known with chains := (before r u k j).has ∩ (EpbsRun.at r u (t + 1)).has } := by
   classical
   have hex : ∃ m : Moment r, ∃ k j e ℓ, LooksAt r u t k j e ℓ ∧ m = before r u k j := ⟨_, k, j, e, ℓ, L, rfl⟩
@@ -93,7 +93,7 @@ theorem onPaper_block {u : V} {t : Nat} {X : Spot r} : (onPaper r u t X).block =
   unfold onPaper; split <;> rfl
 
 /-- What it signs for on paper. -/
-theorem source_iff (hc : Clean r) {u : V} {t : Nat} {X : Spot r} : sourceAt r u t = some X ↔ ∃ x, Finds r u t x ∧ X = onPaper r u t (spot r x) := by
+theorem source_iff (hc : Faithful r) {u : V} {t : Nat} {X : Spot r} : sourceAt r u t = some X ↔ ∃ x, Finds r u t x ∧ X = onPaper r u t (spot r x) := by
   classical
   constructor
   · intro h
@@ -123,7 +123,7 @@ private theorem toFG_found {sp : Goldilocks.AC.ACParams} (A : State sp.n) (Φ : 
     exact ite_eq_right h
 
 /-- **What a node finds is one of its places**, and it signs for the block of this place. -/
-theorem finds_block (hc : Clean r) {u : V} {t k j : Nat} {e ℓ} (L : LooksAt r u t k j e ℓ) {x : Node} (hx : foundIn (sp := params r) e.acPre ℓ.frame (evtTime r k) = some x) :
+theorem finds_block (hc : Faithful r) {u : V} {t k j : Nat} {e ℓ} (L : LooksAt r u t k j e ℓ) {x : Node} (hx : foundIn (sp := params r) e.acPre ℓ.frame (evtTime r k) = some x) :
     ∃ C ∈ (before r u k j).fg.tree, C.root = x.root ∧ spot r x ∈ (before r u k j).has ∧ ((epbsAC (params r)).toFG e.acPre ℓ.frame (evtTime r k)).2 = some C := by
   classical
   obtain ⟨m, g, hfg, hhas, -, hf, hac, -⟩ := good_look hc L
@@ -148,13 +148,13 @@ theorem finds_block (hc : Clean r) {u : V} {t k j : Nat} {e ℓ} (L : LooksAt r 
 /-! ## What is signed -/
 
 omit [Nonempty V] in
-private theorem sign_step (hc : Clean r) {u : V} {k : Nat} {a : Goldilocks.FG.Att (Fintype.card V)} (hs : SignAt r u k a) : ∃ n, r.2.events[k]? = some (.tick u (time r n)) := by
+private theorem sign_step (hc : Faithful r) {u : V} {k : Nat} {a : Goldilocks.FG.Att (Fintype.card V)} (hs : SignAt r u k a) : ∃ n, r.2.events[k]? = some (.tick u (time r n)) := by
   obtain ⟨t, o, h1, h2, h3, -⟩ := signAt_released_signed hs
   obtain ⟨n, h, -⟩ := sign_tick hc.exec h1 h2 h3
   exact ⟨n, h⟩
 
 /-- An earlier signature is one of an earlier time. -/
-private theorem earlier (hc : Clean r) {u : V} {t k k' : Nat} (hev : r.2.events[k]? = some (.tick u (time r t))) (hk : k' ≤ k) {a : Goldilocks.FG.Att (Fintype.card V)} (hs : SignAt r u k' a) :
+private theorem earlier (hc : Faithful r) {u : V} {t k k' : Nat} (hev : r.2.events[k]? = some (.tick u (time r t))) (hk : k' ≤ k) {a : Goldilocks.FG.Att (Fintype.card V)} (hs : SignAt r u k' a) :
     ∃ t' ≤ t, (k' < k → t' < t) ∧ readVote (gp := (params r).toParams.fg) (named r) a ∈ (votes r).sends u t' := by
   obtain ⟨n, hn⟩ := sign_step hc hs
   have h := evtTime_mono hc.exec hk (List.getElem?_eq_some_iff.1 hev).1
@@ -173,7 +173,7 @@ private theorem lt_open {Z : Spot r} {b : Name r} (h : Z < ⟨b, .open⟩) : Z.b
   · exact h1
 
 /-- **The entry of a chain** to its height is in its state. -/
-private theorem entry_at (hc : Clean r) (ho : (honest r).Nonempty) {X T : Spot r} (h : (record r).Enters X T) :
+private theorem entry_at (hc : Faithful r) (ho : (honest r).Nonempty) {X T : Spot r} (h : (record r).Enters X T) :
     T = named r (Reading.chain X.block).Th ∧ (Reading.chain T.block).h = (record r).height X ∧ (Reading.chain T.block).Th = T.block.root := by
   have S := stepped hc ho
   have h1 := (S.entry readsStates X).1
@@ -183,14 +183,14 @@ private theorem entry_at (hc : Clean r) (ho : (honest r).Nonempty) {X T : Spot r
 
 omit [Ordered r] in
 /-- The state of the entry of a block, in the store of the node. -/
-private theorem entry_state (hc : Clean r) {st} (hs : (reading r).IsStore st) {C : Beacon (Fintype.card V)} (hC : C ∈ st.tree) :
+private theorem entry_state (hc : Faithful r) {st} (hs : (reading r).IsStore st) {C : Beacon (Fintype.card V)} (hC : C ∈ st.tree) :
     st.σ (st.σ C.root).Th = Reading.chain (⟨(Reading.chain (⟨C.root⟩ : Name r)).Th⟩ : Name r) := by
   obtain ⟨⟨T, hT, hTr, -⟩, -⟩ := Goldilocks.Store.entry_state_of_source _ _ _ _ hs.reachable C hC
   rw [hs.chain_eq (sound hc) hC, ← hTr, hs.chain_eq (sound hc) hT]
 
 omit [Ordered r] in
 /-- **Where a signature comes from**: the node has just looked, and signs for the block that it has found, by its record. -/
-private theorem sign_names (hc : Clean r) {u : V} {t : Nat} {x} (hx : x ∈ (votes r).sends u t) :
+private theorem sign_names (hc : Faithful r) {u : V} {t : Nat} {x} (hx : x ∈ (votes r).sends u t) :
     ∃ k j e ℓ y C a Λ', LooksAt r u t k j e ℓ ∧ foundIn (sp := params r) e.acPre ℓ.frame (evtTime r k) = some y ∧ C ∈ (before r u k j).fg.tree ∧ C.root = y.root ∧ spot r y ∈ (before r u k j).has ∧ SignAt r u k a ∧
       x = readVote (gp := (params r).toParams.fg) (named r) a ∧
         ((Reads.atCut r u k).node.record).createAtt (Reads.atCut r u k).key ((before r u k j).fg.σ ((before r u k j).fg.σ C.root).Th) = some (a, Λ') := by
@@ -209,11 +209,8 @@ private theorem sign_names (hc : Clean r) {u : V} {t : Nat} {x} (hx : x ∈ (vot
   obtain rfl := Option.some.inj (h3.symm.trans hE)
   exact ⟨k, q, e, ℓ, y, C, a', Λ', L, hy, hC, eC, hhas, hs, rfl, hat⟩
 
-private theorem locked_below {c W η : Time} {v : V} {t : Nat} {T X : Spot r} (h : T ≤ X) (hX : (quick r).locked (paper r c W η) (run r c W η) v t X) : (quick r).locked (paper r c W η) (run r c W η) v t T :=
-  hX.imp (fun ⟨h1, Y, h2, h3⟩ => ⟨h1, Y, h2, h.trans h3⟩) fun ⟨h1, w, h2, h3⟩ => ⟨h1, w, h2, h.trans h3⟩
-
 /-- What a node knows when it signs lies between what it knew before its tick and what it knows on paper one delay later. -/
-private theorem knows_between (hc : Clean r) (ho : (honest r).Nonempty) (u : V) (t : Nat) :
+private theorem knows_between (hc : Faithful r) (ho : (honest r).Nonempty) (u : V) (t : Nat) :
     (EpbsRun.at r u t).has ⊆ (knowing r u t).chains ∧ (knowing r u t).chains ⊆ (EpbsRun.at r u (t + 1)).has ∧
       (EpbsRun.at r u t).root ≤ (knowing r u t).root ∧ (knowing r u t).root ≤ (EpbsRun.at r u (t + 1)).root := by
   classical
@@ -257,10 +254,10 @@ private theorem knows_between (hc : Clean r) (ho : (honest r).Nonempty) (u : V) 
     exact ⟨l.has.trans h3.1, (l.root_le g2.honest (Goldilocks.Store.cache_invariants _ _ _ _ g2.fine.reach).1 (Goldilocks.Store.cache_invariants _ _ _ _ g1.fine.reach).1).trans h3.2⟩
   exact ⟨fun X hX => ⟨h4.1 hX, h1 hX⟩, Set.inter_subset_right, h4.2, (tree_kept hc L).2⟩
 
-/-- **The rules by which honest validators sign**, on any network. -/
-theorem signedByRules (hc : Clean r) (ho : (honest r).Nonempty) (c W η : Time) :
+/-- **The rules by which honest validators sign**, on any network. `H t` can be anybody who is honest until time `t`. -/
+theorem signedByRules (hc : Faithful r) (ho : (honest r).Nonempty) {H : Nat → Set V} (until' : ∀ t, ∀ u ∈ H t, ∀ τ ≤ r.2.horizon, τ ≤ time r t → r.2.point.HonestAt u τ) (c W η : Time) :
     SignedByRules (TodayEpbsQuick.signerLocks slot Slots.Name.root ep.k ep.c (committee r c W η) (record r) (knows r) (quick r) (run r c W η) (mail r))
-      (run r c W η) (record r) justified (knows r) (honest r) (votes r) := by
+      (run r c W η) (record r) justified (knows r) H (votes r) := by
   classical
   have hx := sound hc
   have S := stepped hc ho
@@ -337,7 +334,7 @@ theorem signedByRules (hc : Clean r) (ho : (honest r).Nonempty) (c W η : Time) 
       obtain ⟨A, hA, e⟩ := g'.isStore.pair_justified hx e1
       exact ⟨⟨⟨A.root⟩, .open⟩, ⟨A, hA, rfl, nofun⟩, congrArg (Option.map onSpot) e⟩
   · -- it signs for its source, or its record refuses
-    intro u _ t X hX T hT
+    intro t u _ X hX T hT
     obtain ⟨y, ⟨k, j, e, ℓ, L, hy⟩, rfl⟩ := (source_iff hc).1 hX
     obtain ⟨C, hC, eC, hhas, hto⟩ := finds_block hc L hy
     obtain ⟨-, p2⟩ := paperHas L hC eC hhas
@@ -359,17 +356,17 @@ theorem signedByRules (hc : Clean r) (ho : (honest r).Nonempty) (c W η : Time) 
       change a.fin.map _ = _
       rw [h1]; rfl
   · -- it signs for its source only, and under a lock
-    intro u _ t x hx'
+    intro t u _ x hx'
     obtain ⟨k, j, e, ℓ, C, a, Λ', X, L, hC, hs, rfl, h1, h2, -, h4, h5, -⟩ := names hx'
     refine ⟨X, h2, h1, h4, h5, .inl ?_⟩
     obtain ⟨j', e', ℓ', E, he, hl, hcall, hE, ⟨Λ, i, Λ₁, hat⟩, N, hN, hexp, Z, -, eZ, hrZ, hEZ⟩ := sign_reads hc hs
     obtain ⟨-, -, -, -, -, hy⟩ := call_event hc.exec he
     have hst := isStore_before hc (List.getElem?_eq_some_iff.1 L.event).1 hy j'
     have hT := (hst.signs_lowest hx hE hat).2.1
-    obtain ⟨t', h6, h7⟩ := locks_sign hc c W η he hl hcall (evtTime_of_getElem L.event) hN hexp eZ hrZ
-    exact ⟨t', h6, locked_below (open_le.2 (hT.trans (block_le hEZ))) h7⟩
+    obtain ⟨t', h6, -, h7⟩ := signs_of (locks_sign hc c W η he hl hcall (evtTime_of_getElem L.event) hN hexp eZ hrZ)
+    exact ⟨t', h6, Chain.Quick.signs_below h7 (open_le.2 (hT.trans (block_le hEZ)))⟩
   · -- a timeout is a second vote
-    intro u _ t x hx' hto
+    intro t u _ x hx' hto
     obtain ⟨k, j, e, ℓ, C, a, Λ', X, L, hC, hs, rfl, -, -, -, -, -, -, hat⟩ := names hx'
     obtain ⟨-, -, -, -, -, -, h4, -, h5⟩ := Goldilocks.FG.Record.createAtt_some hat
     have hto : a.timeout = true := hto
@@ -379,7 +376,7 @@ theorem signedByRules (hc : Clean r) (ho : (honest r).Nonempty) (c W η : Time) 
     refine ⟨t', h6 hk', _, h7, e1, fun e => h4 (hR.trans (congrArg some ?_))⟩
     exact e2.symm.trans (congrArg (fun X : Spot r => X.block.root) e)
   · -- what it votes to finalize
-    intro u _ t X hX x hx' h J hJ hh
+    intro t u _ X hX x hx' h J hJ hh
     obtain ⟨k, j, e, ℓ, C, a, Λ', X', L, hC, hs, rfl, h1, -, p2, -, h5, hst, hat⟩ := names hx'
     obtain rfl := Option.some.inj (h1.symm.trans hX)
     rw [Today.justified_same M grows _ _ _ le_rfl h5] at hJ
@@ -436,7 +433,7 @@ theorem signedByRules (hc : Clean r) (ho : (honest r).Nonempty) (c W η : Time) 
       change b.fin.map _ = _
       rw [e1]; rfl
   · -- it votes to finalize only what is justified
-    intro u _ t x hx' p hp
+    intro t u _ x hx' p hp
     obtain ⟨k, j, e, ℓ, C, a, Λ', X, L, hC, hs, rfl, h1, -, p2, -, -, hst, hat⟩ := names hx'
     refine ⟨X, h1, ?_⟩
     obtain ⟨q, hq, rfl⟩ := Option.map_eq_some_iff.1 (show a.fin.map _ = some p from hp)
@@ -445,7 +442,7 @@ theorem signedByRules (hc : Clean r) (ho : (honest r).Nonempty) (c W η : Time) 
   · -- nobody forges votes
     rintro v t b hb u hu x ⟨y, hy, e⟩
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj e
-    obtain ⟨n, hn, l, hev, hs⟩ := vote_signed hc ho hb hy hu
+    obtain ⟨n, hn, l, hev, hs⟩ := vote_signed hc ho hb hy (until' _ _ hu)
     exact ⟨n, hn, l, y, hev, hs, rfl⟩
   · -- a block is right above its parent
     intro s p Q hQ

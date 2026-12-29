@@ -73,17 +73,6 @@ theorem upTo_state_of_le (hmono : Monotone tr.time) {y : Fin P.n} {i : Nat}
     (hi : tr.time i ≤ d) : (tr.upTo d).state y i = tr.state y i :=
   Trace.upTo_state tr y fun _ hk => (hmono hk.le).trans hi
 
-theorem upTo_sendOrAdmitAt (hmono : Monotone tr.time) {x : Fin P.n} {i : Nat} {m : A.Msg} :
-    (tr.upTo d).SendOrAdmitAt x i m ↔ tr.time i ≤ d ∧ tr.SendOrAdmitAt x i m := by
-  simp only [SendOrAdmitAt, Trace.upTo_callAt]
-  constructor
-  · rintro ⟨ℓ, ⟨h, hc⟩, hm⟩
-    rw [upTo_state_of_le hmono h] at hm
-    exact ⟨h, ℓ, hc, hm⟩
-  · rintro ⟨h, ℓ, hc, hm⟩
-    rw [← upTo_state_of_le hmono h] at hm
-    exact ⟨ℓ, ⟨h, hc⟩, hm⟩
-
 /-- **A group of the prefix is a group of the run at a time `≤ d`**, and conversely. The two event
 suppliers `labels'` and `labels` need to agree only on groups that start at a time `≤ d`. -/
 theorem upTo_groupAtWith {labels labels' : EventLabels A}

@@ -391,13 +391,14 @@ theorem occurs_without_assumptions (S : Setup) (h : S.δt = 5)
 
 /-- (a) The active witnesses of the endpoint's contract at `setupSmall`, `assumptionsSmall` on five
 validators: sleepy, healthy, sleepy-stress, outage and bad-proposer runs exist
-(`Shape.regimes_realizable`, from the fields of `meets_obligations`). -/
+(`Shape.regimes_realizable`). -/
 theorem meetsObligations_realizable_small :
     RealizableActive (goldilocks { setupSmall with vote := AsChainShape.stock })
       (goldilocksContract assumptionsSmall (contract_coefficients setupSmall assumptionsSmall))
       (Fin 5) :=
-  have h := (Growing.meets_obligations setupSmall (fun _ => rfl) assumptionsSmall).2
-  regimes_realizable _ _ h.admissible h.progressFits h.progressTolerant (Fin 5)
+  regimes_realizable _ _ (meetsObligations_admissible setupSmall assumptionsSmall)
+    (meetsObligations_progressFits setupSmall assumptionsSmall)
+    (meetsObligations_progressTolerant setupSmall assumptionsSmall) (Fin 5)
     (((meetsObligations_optimalFaultTolerance setupSmall assumptionsSmall).room_iff _).mpr
       (by decide))
 

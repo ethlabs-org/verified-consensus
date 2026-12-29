@@ -109,24 +109,6 @@ theorem trace_mayVote {H : Set (Fin sp.n)}
       exact hp.trans ih
     · exact ih
 
-/-- **The read-time gate**: on a trace from the canonical committee start, an honest node may
-vote in slot `s` at a cut iff it is a member of the slot-`s` committee. -/
-theorem trace_mayVote_iff {H : Set (Fin sp.n)}
-    {U : Set (Blk sp.n FGP)} {tr : GTrace sp FGP} {K : CommitteeDict sp.n}
-    (hr : ACLocalRun (goldilocksAC sp FGP) H U tr (committeeStart sp.genesisRoot K))
-    {y : Fin sp.n} (hy : y ∈ H) (i s : Nat) :
-    (tr.state y i).mayVote s = true ↔ y ∈ K.committee s := by
-  rw [trace_mayVote hr hy i, committeeStart_mayVote]
-
-/-- Stock traces retain the always-permitted initial binding: the gate at the full committee,
-whose canonical start is the stock one (`committeeStart_full`). -/
-theorem trace_mayVote_stock {H : Set (Fin sp.n)}
-    {U : Set (Blk sp.n FGP)} {tr : GTrace sp FGP}
-    (hr : ACLocalRun (goldilocksAC sp FGP) H U tr) {y : Fin sp.n} (hy : y ∈ H)
-    (i s : Nat) : (tr.state y i).mayVote s = true :=
-  (trace_mayVote_iff (K := CommitteeDict.full sp.n) (by rw [committeeStart_full]; exact hr) hy
-    i s).2 (Set.mem_univ y)
-
 /-! ## The emission gate -/
 
 /-- **The emission gate.** `try_vote` emits only a vote of a slot its state may vote in. -/

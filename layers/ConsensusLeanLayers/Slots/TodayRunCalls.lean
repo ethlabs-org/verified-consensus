@@ -122,7 +122,7 @@ theorem onTick_vote (ht : t = (par E S hn).ts ((par E S hn).slot t) + (par E S h
     linarith
 
 /-- After a call, a node has got each block no earlier than its parent. -/
-theorem stamps_after (hc : Clean S rho on) {y : Fin (Fintype.card V)} {k : Nat}
+theorem stamps_after (hc : Faithful S rho on) {y : Fin (Fintype.card V)} {k : Nat}
     {ℓ : ACLabel (goldilocksNode (params (E := E) S hn))}
     (hℓ : (simTraceAt S rho hn).CallAt y k (.ac ℓ)) :
     StampsGrow ((simTraceAt S rho hn).state y (k + 1)).ac
@@ -173,7 +173,7 @@ noncomputable abbrev checked (S : Setup) (rho : Run (compiled (goldilocks S)) E)
 omit [Ordered S rho hn] in
 /-- **What a node has noted** has blocks no earlier than their parents, and votes only of the
 committee. -/
-theorem noted_facts (c Y η : Time) (hc : Clean S rho on)
+theorem noted_facts (c Y η : Time) (hc : Faithful S rho on)
     (hℓ : (simTraceAt S rho hn).CallAt y k (.ac ℓ))
     (hcall : (∃ x, ℓ.call = .message x) ∨ (∃ B, ℓ.call = .block B) ∨ ℓ.call = .tick) :
     StampsGrow (noted S rho hn y k ℓ).ac ((simTraceAt S rho hn).state y k).fg.toFrame ∧
@@ -238,7 +238,7 @@ theorem Holds.congr {n : NodeState (goldilocksNode (par E S hn))} {A : AC.ACStat
 
 /-- **A call up to one delay into slot `s + 1` finds both nodes ready to look for a vote**, if they
 agree so far. `A` is what today's node has then. -/
-theorem looks_at (hc : Clean S rho on) (hℓ : (simTraceAt S rho hn).CallAt y k (.ac ℓ))
+theorem looks_at (hc : Faithful S rho on) (hℓ : (simTraceAt S rho hn).CallAt y k (.ac ℓ))
     (hs : (par E S hn).slot ((simTraceAt S rho hn).time k) = s + 1)
     (hcall : (∃ x, ℓ.call = .message x) ∨ (∃ B, ℓ.call = .block B) ∨ ℓ.call = .tick)
     {A : AC.ACState (par E S hn).n} (h1 : A.entries = (noted S rho hn y k ℓ).ac.entries)
@@ -274,7 +274,7 @@ theorem time_next (T : Nat) : time E T < time E (T + 1) := by
 
 omit [Ordered S rho hn] in
 /-- What a call brings comes at its time. -/
-theorem pools_received (hc : Clean S rho on)
+theorem pools_received (hc : Faithful S rho on)
     (ℓ : ACLabel (goldilocksNode (params (E := E) S hn))) :
     Pools (noted S rho hn y k ℓ).ac ((simTraceAt S rho hn).time k) := by
   have hp := pools (y := y) (hn := hn) hc k fun j hj _ =>
@@ -285,7 +285,7 @@ theorem pools_received (hc : Clean S rho on)
   | _ => exact hp.congr rfl
 
 /-- What is known of today's locks when no count of slot `j` can have come yet. -/
-theorem kept_at (hc : Clean S rho on) (y : Fin (Fintype.card V)) (k j : Nat)
+theorem kept_at (hc : Faithful S rho on) (y : Fin (Fintype.card V)) (k j : Nat)
     (h : (simTraceAt S rho hn).time k < countTime E j) :
     LocksIn rho on j ((simTraceAt S rho hn).state y k).ac :=
   (kept hc y k).locks j fun _ hi _ _ _ =>
@@ -308,7 +308,7 @@ theorem take_vote (m : TodayCalls.State (protocol S rho hn c Y η on)) (T : Nat)
 
 /-- **A node takes its own vote**, after it has voted. This sets off no other vote. `A` is what
 today's node has when it has voted. -/
-theorem own_vote (hc : Clean S rho on) {t : Time} (h0 : 0 ≤ t) (hw : Within E T t)
+theorem own_vote (hc : Faithful S rho on) {t : Time} (h0 : 0 ≤ t) (hw : Within E T t)
     {n : NodeState (goldilocksNode (par E S hn))} {A : AC.ACState (par E S hn).n}
     (hk : SameKnown n m.known) (hs : Sees S rho hn n.fg.toFrame m.known)
     (hm : SameTimes c Y η { n with ac := A } m)
@@ -371,7 +371,7 @@ theorem own_vote (hc : Clean S rho on) {t : Time} (h0 : 0 ≤ t) (hw : Within E 
 
 omit [Ordered S rho hn] in
 /-- Outside the first delay of a slot no message and no block makes today's node vote. -/
-theorem waits (hc : Clean S rho on) (hℓ : (simTraceAt S rho hn).CallAt y k (.ac ℓ))
+theorem waits (hc : Faithful S rho on) (hℓ : (simTraceAt S rho hn).CallAt y k (.ac ℓ))
     (h1 : ℓ.call ≠ .restart) (h2 : ℓ.call ≠ .tick)
     (hw : Within E T ((simTraceAt S rho hn).time k)) (hT : ¬ (T % 4 = 1 ∧ 5 ≤ T))
     {L : Set AC.Lock} : ¬ AC.VoteReady (par E S hn) L (checked S rho hn y k ℓ)
@@ -417,7 +417,7 @@ theorem waits (hc : Clean S rho on) (hℓ : (simTraceAt S rho hn).CallAt y k (.a
 
 /-- **A message or a block keeps the locks and the last vote the same.** `m` is the node here once
 it has noted what the call brings. -/
-theorem receipt (hc : Clean S rho on) (hℓ : (simTraceAt S rho hn).CallAt y k (.ac ℓ))
+theorem receipt (hc : Faithful S rho on) (hℓ : (simTraceAt S rho hn).CallAt y k (.ac ℓ))
     (hcall : (∃ x, ℓ.call = .message x) ∨ ∃ B, ℓ.call = .block B)
     (hw : Within E T ((simTraceAt S rho hn).time k))
     (known : SameKnown ((simTraceAt S rho hn).state y k) m.known)
@@ -591,7 +591,7 @@ theorem SameLocks.grow {n n' : NodeState (goldilocksNode (par E S hn))}
   results i hi := by rw [h1, h2]; exact h.results i hi
 
 /-- **A block**, as `CallsAgree.block` asks. -/
-theorem vote_block (hc : Clean S rho on) {B : TBlock E S hn} (hT : InStep S rho hn v T k)
+theorem vote_block (hc : Faithful S rho on) {B : TBlock E S hn} (hT : InStep S rho hn v T k)
     (ha : (simTraceAt S rho hn).AcceptAt (rho.ownKey v) k B)
     (h : Agree c Y η ((simTraceAt S rho hn).state (rho.ownKey v) k) T m) :
     let m' := (.block ⟨B.root⟩ :: callsOf S rho hn (k + 1)).foldl (TodayCalls.State.take T) m
@@ -662,7 +662,7 @@ theorem vote_block (hc : Clean S rho on) {B : TBlock E S hn} (hT : InStep S rho 
     exact h.seen.voted s
 
 /-- **Any other call but the tick**, as `CallsAgree.other` asks. -/
-theorem vote_other (hc : Clean S rho on) (hT : InStep S rho hn v T k)
+theorem vote_other (hc : Faithful S rho on) (hT : InStep S rho hn v T k)
     (hno : ∀ B, ¬ (simTraceAt S rho hn).AcceptAt (rho.ownKey v) k B)
     (hl : ∀ ℓ, (simTraceAt S rho hn).label k = some (.ac ℓ) →
       ℓ.call ≠ .tick ∧ ∀ B, ℓ.call ≠ .block B)
@@ -794,7 +794,8 @@ theorem vote_other (hc : Clean S rho on) (hT : InStep S rho hn v T k)
 
 /-- **The tick**, as `CallsAgree.tick` asks: at the end of step `T` both vote, count or do
 nothing. -/
-theorem vote_tick (hc : Clean S rho on) (hℓ : (simTraceAt S rho hn).CallAt (rho.ownKey v) k (.ac ℓ))
+theorem vote_tick (hc : Faithful S rho on)
+    (hℓ : (simTraceAt S rho hn).CallAt (rho.ownKey v) k (.ac ℓ))
     (hcall : ℓ.call = .tick) (ht : (simTraceAt S rho hn).time k = time E T)
     (h : Agree c Y η ((simTraceAt S rho hn).state (rho.ownKey v) k) T m) :
     let m' := (callsOf S rho hn k).foldl (TodayCalls.State.take (T + 1)) (m.act T)

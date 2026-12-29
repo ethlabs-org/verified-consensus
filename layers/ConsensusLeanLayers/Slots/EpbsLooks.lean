@@ -115,7 +115,7 @@ theorem hasBy_top (h : Good t m) : m.hasBy ⊤ = m.has := by
     exact ⟨P, w, hP, of_lt_top _, hb⟩
 
 /-- **Which votes support something**, for today's node and the level. -/
-theorem supports [Ordered r] (hc : Clean r) (h : Good t m) {s : Nat} {y : HeadVote (Fintype.card V)} (hs : y.slot = s) {cut : ETime} :
+theorem supports [Ordered r] (hc : Faithful r) (h : Good t m) {s : Nat} {y : HeadVote (Fintype.card V)} (hs : y.slot = s) {cut : ETime} :
     m.ac.headStamp m.fg.toFrame y < cut ↔ target r s y.target ∈ m.hasBy cut ∧ m.root ≤ target r s y.target := by
   have hF : m.fg.F ∈ m.fg.tree := (Goldilocks.Store.cache_invariants _ _ _ _ h.fine.reach).1
   refine (AC.headStamp_lt_iff (n := Fintype.card V)).trans ?_
@@ -149,7 +149,7 @@ theorem supports [Ordered r] (hc : Clean r) (h : Good t m) {s : Nat} {y : HeadVo
     exact ⟨P, w, hP, hw, B, u, hA, e, hb⟩
 
 /-- **The votes of a node are those of the level**, with any cut. -/
-theorem sameVotes [Ordered r] (hc : Clean r) (h : Good t m) (s : Nat) (cut : ETime) (time : Nat) :
+theorem sameVotes [Ordered r] (hc : Faithful r) (h : Good t m) (s : Nat) (cut : ETime) (time : Nat) :
     EpbsRules.SameVotes Slots.Name.root r.2.key.symm m.fg.toFrame ⟨m.headsBy s cut, {x ∈ m.headsBy s cut | x.2 ∈ m.hasBy cut ∧ m.root ≤ x.2}, time⟩ (m.ac.headView m.fg.toFrame s cut) (target r s) := by
   have hF : m.fg.F ∈ m.fg.tree := (Goldilocks.Store.cache_invariants _ _ _ _ h.fine.reach).1
   have held : ∀ y, y ∈ (m.ac.headView m.fg.toFrame s cut).held ↔ ∃ u, (y, u) ∈ m.ac.heads ∧ y.slot = s ∧ ETime.of u < cut := fun y => AC.mem_read_held
@@ -185,7 +185,7 @@ theorem sameVotes [Ordered r] (hc : Clean r) (h : Good t m) (s : Nat) (cut : ETi
     exact ⟨node_spot _, B, hB, e⟩
 
 /-- **The votes that count for a result**: all of the slot are heard, and those from before the cut support something. -/
-theorem sameCounts [Ordered r] (hc : Clean r) (h : Good t m) (s time : Nat) :
+theorem sameCounts [Ordered r] (hc : Faithful r) (h : Good t m) (s time : Nat) :
     let cut := ETime.of ((params r).ts s + 2 * (params r).Δ)
     EpbsRules.SameVotes Slots.Name.root r.2.key.symm m.fg.toFrame ⟨m.headsBy s ⊤, {x ∈ m.headsBy s cut | x.2 ∈ m.hasBy cut ∧ m.root ≤ x.2}, time⟩ (EpbsRules.counts (params r) m.ac m.fg.toFrame s) (target r s) := by
   intro cut
@@ -203,7 +203,7 @@ theorem heads_eq (h : Good t m) {s : Nat} (ht : t < time r (4 * s + 6)) : m.head
   · rintro ⟨y, u, hy, -, hs, e⟩; exact ⟨y, u, hy, hs, of_lt_top u, e⟩
 
 /-- **The votes that a node has of slot `s`**, before it counts this slot. -/
-theorem sameHeads [Ordered r] (hc : Clean r) (h : Good t m) {s : Nat} (ht : t < EpbsRun.time r (4 * s + 6)) (time : Nat) :
+theorem sameHeads [Ordered r] (hc : Faithful r) (h : Good t m) {s : Nat} (ht : t < EpbsRun.time r (4 * s + 6)) (time : Nat) :
     EpbsRules.SameVotes Slots.Name.root r.2.key.symm m.fg.toFrame ⟨m.heads s, {x ∈ m.heads s | x.2 ∈ m.has ∧ m.root ≤ x.2}, time⟩ (m.ac.headView m.fg.toFrame s ⊤) (target r s) := by
   have := h.sameVotes hc s ⊤ time
   rwa [h.heads_eq ht, h.hasBy_top] at this
@@ -258,7 +258,7 @@ theorem heads_atTick (hv : (epbsSystem ep V).Valid r) {v : V} {T s : Nat} (hT : 
     exact ⟨y, u, (h1 (y, u)).2 ⟨hy, of_lt_of.1 hu⟩, (of_lt_of.1 hu).trans_le hle, hs, e⟩
 
 /-- **When a node counts slot `s`**, it uses the votes of the level: all that it has now, and those that it could resolve 4 delays ago. -/
-theorem count_votes [Ordered r] (hc : Clean r) (c W η : Time) {v : V} {s : Nat} (hy : r.2.point.HonestAt v (time r (4 * s + 6)))
+theorem count_votes [Ordered r] (hc : Faithful r) (c W η : Time) {v : V} {s : Nat} (hy : r.2.point.HonestAt v (time r (4 * s + 6)))
     (ha : ∀ u, time r (4 * s + 2) ≤ u → u ≤ time r (4 * s + 6) → r.1.awake v u = true) :
     let m := atTick r v (4 * s + 6)
     EpbsRules.SameVotes Slots.Name.root r.2.key.symm m.fg.toFrame ⟨(run r c W η).seen v s 6, ((run r c W η).look v s 2 (4 * s + 6)).resolved, 4 * s + 6⟩

@@ -43,17 +43,15 @@ omit [Finite V] in
 /-- If no lock of a slot before `n` is against `C`, no finalized block is on a chain that somebody
 has before the votes of slot `n` arrive. -/
 theorem final_on {f : Record V B} {justified : B → Option (Nat × B)} {K : V → Nat → Known B}
-    {P : Parts V B} {r : Run V B} {honest : Set V} {enough : B → Set V → Prop} (hf : f.Rules enough)
-    (ht : Tied f justified K (P.locked r) r honest enough)
-    (hq : ∀ T S, enough T S → (S ∩ honest).Nonempty)
+    {P : Parts V B} {r : Run V B} {enough : B → Set V → Prop} (hf : f.Rules enough)
+    (ht : Backed f justified K (P.locked r) r enough)
     (climbs : ∀ v t t', t ≤ t' → (K v t).root ≤ (K v t').root)
     (law : Lawful (fun v t => (K v t).limits f) P r) {C : B} {n : Nat}
     (stay : ∀ u, ∀ t < n, ∀ X ∈ P.holds r u t, OneChain C X) {u : V} {t : Nat} (htn : t ≤ 4 * n + 2)
     {b : B} (hb : b ∈ r.has u t) {p : Nat × B} (hp : f.final b = some p) : OneChain C p.2 := by
   have below : ∀ {x i X}, i < n → X ∈ P.holds r x i → p.2 ≤ X → OneChain C p.2 := fun hi hX h =>
     (stay _ _ hi _ hX).elim (fun h' => hf.tree _ _ _ h' h) fun h' => Or.inr (h.trans h')
-  obtain ⟨x, hh, hx⟩ := hq _ _ (hf.finalize b p.1 p.2 hp).2.2.2.1
-  obtain ⟨i, hi, w, ⟨h2, X, hX, h⟩ | h⟩ := ht.signed u t b hb p.1 p.2 x hx hh
+  obtain ⟨i, hi, w, ⟨h2, X, hX, h⟩ | h⟩ := ht.backed u t b hb p (hf.decided hp)
   · exact below (by omega) hX h
   · replace h := h.trans (climbs w i (4 * n + 2) (by omega))
     rcases law.root w n with h0 | ⟨y, j, hj, X, hX, h1⟩
@@ -107,28 +105,26 @@ theorem LimitsWork.finish (w : LimitsWork) {size : V → Nat → Nat → Nat →
       have ⟨H, h2⟩ := (h1 off v s S).1 (fin hf v s S) (one hf v s S)
       ⟨H, hH.2 h2⟩,
     fun off v s S H h2 => ((h1 off v s S).2 H (hH.1 h2)).imp_right fun ⟨h3, h4⟩ =>
-      ⟨hz ⟨v, s, fun h5 => h3 (by rw [h5, ite_self])⟩, h4⟩⟩
+      ⟨⟨hz ⟨v, s, fun h5 => h3 (by rw [h5, ite_self])⟩,
+        by_contra fun h5 => h3 (ite_eq_right h5)⟩, h4⟩⟩
 
 /-- **A chain with any lock rules, whose limits come from finality**, whatever is `enough` for
 finality. All levels with limits get their claims from here. `outages` is what the locks need to
-survive an outage, and `few` a condition under which finality disputes no block. -/
+survive an outage, and `few` a condition under which finality does not rule itself out. -/
 theorem LimitsWork.guarantees (w : LimitsWork) (h : ChainWorks) {size : Nat → Set V → Nat}
     {rank : B → Nat} {dom : V → Nat → Set B} {Λ : Locks V B} {b : Ballot V B} {k : Nat}
     {r : Run V B} {f : Record V B}
-    {justified : B → Option (Nat × B)} {K : V → Nat → Known B} {honest : Set V}
+    {justified : B → Option (Nat × B)} {K : V → Nat → Known B}
     {enough : B → Set V → Prop} {few : Prop} (hc : Counts size)
     (hi : rank.Injective) (hl : Λ.writes.Sound k) (hm : Λ.Lowers) (hb : Balloting b)
-    (hs : ∀ s, b.Smooth s) (hf : f.Rules enough)
-    (hq : ∀ T S, enough T S → (S ∩ honest).Nonempty)
-    (hd : few → ∀ b b' h T T', f.final b = some (h, T) →
-      Record.Passed enough (f.leaving b') (h, T') → T = T') :
+    (hs : ∀ s, b.Smooth s) (hf : f.Rules enough) (hd : few → f.Binds) :
     let Φ := fun v t => (K v t).limits f
     let P := (byWalkIn size rank Φ dom).with (Λ.within Φ) b
-    ∀ outages : Prop, Domain r dom → r.Follows P → Tied f justified K (P.locked r) r honest enough →
+    ∀ outages : Prop, Domain r dom → r.Follows P → Backed f justified K (P.locked r) r enough →
       (outages → r.Reading P → Λ.writes.Fair r P k ∧ Λ.writes.Covers k k ∧ Λ.Keeps r P) →
         Guarantees f K P r k outages (∃ v s, dom v s ≠ Set.univ) few := by
   intro Φ P outages hdom hr ht hO
-  have law := w.finality V B f justified K P r honest enough hf ht hq hr.stores fun _ _ h => by
+  have law := w.finality V B f justified K P r enough hf ht hr.stores fun _ _ h => by
     simp [P, Count.with, Locks.held] at h
   have cross : ∀ v s, (Φ v s).cross.Finite := fun v s => (ht.knows.finite v s).subset
     fun C ⟨_, W, hW, hC⟩ => ht.knows.below v s W (ht.same v s ▸ hW.1) C hC
@@ -146,9 +142,9 @@ theorem LimitsWork.guarantees (w : LimitsWork) (h : ChainWorks) {size : Nat → 
   have surv : outages → (r.outcome P).Survives k k := fun ho =>
     h.outage V B P r k k le_rfl q c (lasts ho).1 (lasts ho).2 hb hr
   exact w.finish (size := fun _ _ _ => size) hi (fun _ _ _ _ => rfl) id cross
-    (fun off => w.reach V B f justified K _ r honest enough hf ht (hd off)) m.fit
+    (fun off => w.reach V B f justified K _ r _ enough hf ht.toTied (hd off)) m.fit
     (fun _ => l.together) (fun fin => locks_finite fin l.resting) (fun _ _ => id) s1 live surv
-    fun ho m' e v s C O hsm hX n hn u t htn b' hb' p => final_on (n := n + 2) hf ht hq hr.climbs
+    fun ho m' e v s C O hsm hX n hn u t htn b' hb' p => final_on (n := n + 2) hf ht hr.climbs
       law (fun u t h' X hX' => h.stay V B P r k k le_rfl q c (lasts ho).1 (lasts ho).2 hb hr m' e
         v s C O hsm hX n hn u t (Nat.le_of_lt_succ h') X (Or.inl hX')) htn hb'
 
@@ -183,6 +179,19 @@ theorem undisputed {f : Record V B} (hf : f.Rules (twoThirds V B))
   unfold Record.Passed twoThirds at h6 hq
   omega
 
+omit [OrderBot B] in
+/-- So no chain decided on another block where one is finalized. -/
+theorem _root_.Consensus.Layers.Finality.Record.Rules.sole {f : Record V B}
+    {justified : B → Option (Nat × B)} (hf : f.Rules (twoThirds V B))
+    (few : 3 * {v | f.Offends v}.ncard < Nat.card V) : f.Sole justified (twoThirds V B) :=
+  fun b b' h T T' hT hd => undisputed hf few b b' h T T' hT hd.2.1
+
+omit [OrderBot B] in
+/-- **Finality does not rule itself out if fewer than a third offend.** -/
+theorem _root_.Consensus.Layers.Finality.Record.Rules.binds {f : Record V B}
+    (hf : f.Rules (twoThirds V B)) (few : 3 * {v | f.Offends v}.ncard < Nat.card V) : f.Binds :=
+  hf.binds_of (justified := fun _ => none) (hf.sole few)
+
 /-- `LimitsWork.guarantees` with two thirds by number. -/
 theorem LimitsWork.claims (w : LimitsWork) (h : ChainWorks) {size : Nat → Set V → Nat}
     {rank : B → Nat} {dom : V → Nat → Set B} {Λ : Locks V B} {b : Ballot V B} {k : Nat}
@@ -196,7 +205,8 @@ theorem LimitsWork.claims (w : LimitsWork) (h : ChainWorks) {size : Nat → Set 
     ∀ outages : Prop, Domain r dom → r.Follows P → Tied f justified K (P.locked r) r honest →
       (outages → r.Reading P → Λ.writes.Fair r P k ∧ Λ.writes.Covers k k ∧ Λ.Keeps r P) →
         Guarantees f K P r k outages (∃ v s, dom v s ≠ Set.univ) :=
-  w.guarantees h hc hi hl hm hb hs hf (honest_votes hq) (undisputed hf)
+  fun o hd hr ht => w.guarantees h hc hi hl hm hb hs hf hf.binds o hd hr
+    (ht.toBacked (honest_votes hq))
 
 theorem claims (w : LimitsWork) (h : ChainWorks) (hn : Paper.NumbersCount) (hl : Paper.SlowLocks)
     (hF : Paper.SlowFair) (ho : Paper.OneProposal) {k : Nat} : Claims V B k := by
@@ -207,7 +217,7 @@ theorem claims (w : LimitsWork) (h : ChainWorks) (hn : Paper.NumbersCount) (hl :
     (w.domains V B P r hr ht.knows).2 hr ht fun _ q =>
       ⟨hF V B P r k q (h.counting V B P r (hn V) hr) hr, l3, m2 r P⟩
   exact ⟨g.safe, g.live, g.survives, g.final, g.heads, fun few v s S H hH =>
-    (g.stops few v s S H hH).imp_right fun ⟨⟨_, _, h⟩, _⟩ => absurd rfl h⟩
+    (g.stops few v s S H hH).imp_right fun ⟨⟨⟨_, _, h⟩, _⟩, _⟩ => absurd rfl h⟩
 
 end Consensus.Layers.Framed
 end

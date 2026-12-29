@@ -95,47 +95,6 @@ theorem nonFraming_of_system (hn : (sysOf O F V).HoldsAlways (sysOf O F V).NonFr
     ¬ rho.Slashable (evidenceBy rho d) v :=
   fun hc => hn ⟨E, rho⟩ hv v d hd ((slash_iff rho (untag_evidence rho d) v).2 hc)
 
-/-- The sleepy guarantees on a run without a forgery or a collision, from the three system-level
-rows. -/
-theorem sleepyRun_of_rows
-    (safe : ∀ cap g, (cap = .available ∨ cap = .stable) →
-      (sysOf O F V).schema.output cap = some g →
-      (sysOf O F V).Holds ((sysOf O F V).Sleepy (L.progress V).toExternal K.contract)
-        (fun r => ((sysOf O F V).trace r).ReadySafe ((sysOf O F V).cDur K.contract r) g 0))
-    (live : ∀ cap g, (cap = .available ∨ cap = .stable) →
-      (sysOf O F V).schema.output cap = some g → ∀ i, (sysOf O F V).Holds
-        (fun r => (sysOf O F V).Sleepy (L.progress V).toExternal K.contract r ∧
-          (sysOf O F V).prog (L.progress V) K.contract cap i 0 ((sysOf O F V).pt r).horizon r)
-        (fun r => ((sysOf O F V).trace r).TxLive ((sysOf O F V).cDur K.contract r) g 0
-          ((sysOf O F V).lat K.contract cap i r)))
-    (persists : ∀ g, (sysOf O F V).schema.output .stable = some g → ∀ T b₀ b₁,
-      (sysOf O F V).Holds ((sysOf O F V).Outage (L.progress V).toExternal K.contract T b₀ b₁)
-        (fun r => ((sysOf O F V).trace r).ProtectedReadyFrom ((sysOf O F V).cDur K.contract r) g
-          (resilienceTarget (sysOf O F V).schema g) T ((sysOf O F V).recoveryAt K.contract b₁ r)))
-    (rho : Run F E) (hv : rho.ExecutionValid) (hc : ¬ rho.HashCollision) :
-    SleepyRun L K rho (Sleepy K rho) (Outage K rho) := by
-  rcases isEmpty_or_nonempty V with _ | _
-  · exact ⟨fun _ _ _ _ _ => ⟨fun v => isEmptyElim v, fun v => isEmptyElim v⟩,
-      fun _ _ _ _ _ _ _ _ _ _ _ _ _ v => isEmptyElim v, fun _ _ _ _ _ _ v => isEmptyElim v⟩
-  exact {
-    sleepySafe := fun cap g hf hg hS => (safe cap g (nonfinal hf) hg ⟨E, rho⟩ hv
-      ((sleepy_iff rho).2 hS)).resolve_right hc
-    sleepyLive := fun cap g hf hg i hS hP => (live cap g (nonfinal hf) hg i ⟨E, rho⟩ hv
-      ⟨(sleepy_iff rho).2 hS, hP⟩).resolve_right hc
-    persists := fun g hg T b₀ b₁ hO => (persists g hg T b₀ b₁ ⟨E, rho⟩ hv
-      ((outage_iff rho _ _ _).2 hO)).resolve_right hc }
-
-/-- The healthy guarantees on a run without a forgery or a collision, from the system-level
-table. -/
-theorem healthyRun_of_behaviour
-    (h : Behaviour (sysOf O F V) (L.progress V) K.contract) (rho : Run F E)
-    (hv : rho.ExecutionValid) (hc : ¬ rho.HashCollision) :
-    HealthyRun L K rho (Healthy K rho) where
-  healthyLive cap g hg i gst hH hP := (h.healthyLive cap g hg i gst ⟨E, rho⟩ hv
-    ⟨(healthy_iff rho gst).2 hH, hP⟩).resolve_right hc
-  healedSafe cap g hf hg i gst hH hP := (h.healedSafe cap g (nonfinal hf) hg i gst ⟨E, rho⟩ hv
-    ⟨(healthy_iff rho gst).2 hH, hP⟩).resolve_right hc
-
 /-- What holds on every run without a forgery or a collision holds on every run up to a forgery or a
 collision. -/
 theorem or_failure_of_valid {rho : Run F E} {P : Prop} (hs : rho.StructuralValid)
@@ -146,12 +105,6 @@ theorem or_failure_of_valid {rho : Run F E} {P : Prop} (hs : rho.StructuralValid
   by_cases hc : rho.HashCollision
   · exact .inr (.inr hc)
   exact .inl (h ⟨hs, hf⟩ hc)
-
-/-- The healthy guarantees from system-level correctness on every finite validator type. -/
-theorem HealthyCorrect.of_system
-    (h : ∀ (V : Type) [Fintype V] [DecidableEq V],
-      Behaviour (sysOf O F V) (L.progress V) K.contract) : HealthyCorrect L K :=
-  fun V _ _ _ rho hs => or_failure_of_valid hs (healthyRun_of_behaviour (h V) rho)
 
 /-- The system's log is eager exactly when the run's is. -/
 theorem sysOf_eagerFrom_iff (rho : Run F E) (g : Time) :
@@ -180,34 +133,6 @@ abbrev System.withValid {V : Type} (S : System V) (W : S.Run → Prop) : System 
 abbrev Progress.withValid {V Prog : Type} {S : System V} (X : Progress S Prog) (W : S.Run → Prop) :
     Progress (S.withValid W) Prog :=
   ⟨⟨X.Ext, X.ext, X.Admits, X.selected⟩, X.holds, X.mono, X.shrink, X.submit_irrel⟩
-
-/-- Witnesses among the runs `W` are witnesses among more runs. -/
-theorem Realizable.of_withValid {Prog : Type} {S : System V} {X : Progress S Prog}
-    {K : Contract Prog} {W : S.Run → Prop} (hW : ∀ r, W r → S.Valid r)
-    (h : Realizable (S.withValid W) (X.withValid W) K) : Realizable S X K where
-  sleepy cap i Δ h₁ := by
-    obtain ⟨r, ⟨⟨hv, hc⟩, he⟩, hl⟩ := h.sleepy cap i Δ h₁
-    exact ⟨r, ⟨⟨hW r hv, hc⟩, he⟩, hl⟩
-  healthy cap i Δ g h₁ h₂ := by
-    obtain ⟨r, ⟨⟨hv, hc⟩, he⟩, hl⟩ := h.healthy cap i Δ g h₁ h₂
-    exact ⟨r, ⟨⟨hW r hv, hc⟩, he⟩, hl⟩
-  sleepyStress cap hc ho k hk hθ := by
-    obtain ⟨i, hi⟩ := h.sleepyStress cap hc ho k hk hθ
-    refine ⟨i, fun Δ h₁ => ?_⟩
-    obtain ⟨r, ⟨⟨hv, hc⟩, he⟩, hl⟩ := hi Δ h₁
-    exact ⟨r, ⟨⟨hW r hv, hc⟩, he⟩, hl⟩
-  outage Δ k h₁ := by
-    obtain ⟨r, T, b₀, b₁, ⟨⟨hv, hc⟩, he⟩, hl⟩ := h.outage Δ k h₁
-    exact ⟨r, T, b₀, b₁, ⟨⟨hW r hv, hc⟩, he⟩, hl⟩
-  sleepyGrowth cap i Δ h₁ := by
-    obtain ⟨r, hv, hl⟩ := h.sleepyGrowth cap i Δ h₁
-    exact ⟨r, hW r hv, hl⟩
-  healthyGrowth cap i Δ g h₁ h₂ := by
-    obtain ⟨r, hv, hl⟩ := h.healthyGrowth cap i Δ g h₁ h₂
-    exact ⟨r, hW r hv, hl⟩
-  outageGrowth Δ k h₁ := by
-    obtain ⟨r, T, b₀, b₁, u, κ, hv, hl⟩ := h.outageGrowth Δ k h₁
-    exact ⟨r, T, b₀, b₁, u, κ, hW r hv, hl⟩
 
 /-- The two outage fields of `Occurs`. The system-level witnesses do not give them: they ask neither
 for a late message nor for a read. -/
@@ -265,13 +190,6 @@ theorem occurs_of_realizable_on {W : (sysOf O F V).Run → Prop}
         healthy rho g hv hc ((healthy_iff rho g).1 hs), hp⟩, hg⟩
   outage := outages.outage
   outageGrowth := outages.outageGrowth
-
-/-- The system-level witnesses give the one-run ones, except for the outage fields. -/
-theorem occurs_of_realizable
-    (h : Realizable (sysOf O F V) (L.progress V) K.contract)
-    (outages : OutagesOccur L K (regimes K) V) : Occurs L K (regimes K) V :=
-  occurs_of_realizable_on (W := (sysOf O F V).Valid) (fun _ h => h) h
-    (fun _ _ _ _ h => h) (fun _ _ _ h => h) outages
 
 /-- The one-run witnesses give the system-level ones: `Occurs` drops nothing. -/
 theorem realizable_of_occurs [Nonempty V] (h : Occurs L K (regimes K) V) :

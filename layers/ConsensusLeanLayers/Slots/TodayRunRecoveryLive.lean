@@ -34,11 +34,11 @@ confirms this block when it counts the slot. So a transaction waits for at most 
 
 This is about what nodes confirm when they count. What they show to users can be less
 (`layers/OUTPUT.md`). -/
-def EngineLive (on : Bool := false) : Prop := ∀ (A : ContractAssumptions S)
-  (X : (goldilocksAdvert A).Idx) (gst W : Time) (s₀ : Nat), Clean S rho on → 4 * E.ΔAC ≤ W →
+def EngineLive (on : Bool := false) : Prop := ∀ (A : HealthyAssumptions S)
+  (X : (healthyAdvert A).Idx) (gst W : Time) (s₀ : Nat), Clean S rho on → 4 * E.ΔAC ≤ W →
     LedRun S rho A X gst s₀ →
-    LedOn (shapeLeaders S) (goldilocksAdvert A) rho .available X
-      (readyFrom (goldilocksAdvert A) rho gst) rho.horizon →
+    LedOn (shapeLeaders S) (healthyAdvert A) rho .available X
+      (readyFrom (healthyAdvert A) rho gst) rho.horizon →
       ∃ _ : Ordered S rho hn, let r := healthyRun S rho hn A W on
         let o := outcomeOf on r
         ∃ a, InTime S rho A X gst s₀ a on ∧ RecoveredFrom on r a ∧

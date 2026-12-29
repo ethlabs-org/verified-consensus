@@ -2,13 +2,16 @@
 
 How to add statements and proofs. To change a protocol rule, start with `docs/change-a-rule.md`; to add a
 protocol or a variant, with `docs/new-protocol.md`. The working rules (branches, checks, landing, commit messages)
-are in `AGENTS.md` and apply to everyone. The layout and its import rules are in `docs/layout.md` and
+are in `AGENTS.md` and apply to everyone. The proofs are in two parts, the library (`ConsensusLean/`) and the layered model
+(`layers/`); "Proofs" below says which part a new proof belongs to. The layout and its import rules are in `docs/layout.md` and
 `scripts/boundaries.toml`; what is trusted is in `TRUST.md`; the reasons behind the design are in
 `docs/decisions.md`.
 
 ## Contributing a change
 
-- **Branch** `work/<task>` and run `RUN_DIR="$(mktemp -d)" scripts/check-changed.sh` before you commit.
+- **Branch** `work/<task>` and run `RUN_DIR="$(mktemp -d)" scripts/check-changed.sh` before you commit. While you work, build
+  the layers and the certified theorems too if your change can reach them: `lake build ConsensusLean ConsensusLeanLayers
+  Solution`. `lake build` alone builds only the library.
 - **Land** it yourself with `scripts/push-main.sh` (it runs the checks; you need the toolchain and memory for the
   build), or open a pull request into `main`: the `check` workflow (GitHub Actions) checks it, and after a green
   check on the exact head it is merged with `gh pr merge --rebase --match-head-commit <sha>`. Whoever turns
@@ -53,12 +56,28 @@ before proofs start. A commit that changes a statement and its proof together sa
 
 ## Proofs
 
+**Where a proof goes.** Put it in the library if it is about a rule, one step of a node, messages, or something that holds on
+every run. Put it in the layered model if it is an argument over several slots, such as why the chain is safe or recovers.
+There it is made on paper, once for the protocols that share the rule, and `Slots/` links it to the engine. The certified theorems
+about both protocols come from there (`layers/ConsensusLeanLayers/Slots/Certified.lean`, `CertifiedOccurs.lean`,
+`CertifiedDynamic.lean`). Nothing in `ConsensusLean/` may import the layers; `Solution` and the tests may.
+
+**In the layers,** `layers/DESIGN.md` has the design and its rules. In short: a paper level is a list of rules and its claims,
+and says so in its first lines. An obligation is a named proposition in its own file, and proofs import statements only.
+A change of `Generic/` has to work for Goldilocks, Simplex and the longest chain. There are no `Milestones` folders and no
+mapping entries: the notes `layers/{TODAY,CERTIFIED,CERTIFIED-EPBS}.md` say what stands for what.
+
+**In the library:**
+
 - A milestone's proofs live in `ConsensusLean/Proofs/<M>/` (or `Instances/<P>/Proofs/<M>/`) and end in
   `Main.lean`, which proves the statement. Files import downward and siblings of the same milestone; a helper
   two files share moves to `Lemmas/`.
 - If milestone M needs N, M's `Main` proves `Stmt_N → Stmt_M` and imports `Statements.N`, not N's proofs.
   The top-level `Main`, or for an instance the `Main` of its last milestone, composes them. Chains inside a milestone are fine.
-- No `sorry` and no axiom on `main`, anywhere in the library, `Solution` or the tests (check.sh step 3b). An
+
+**In both:**
+
+- No `sorry` and no axiom on `main`, anywhere in the library, the layers, `Solution` or the tests (check.sh step 3b). An
   unfinished proof stays on its work branch.
 - Files stay under 1,500 lines (Mathlib's soft bound, `linter.style.longFile`); an exception is a
   `set_option linter.style.longFile N` with a comment giving the reason.

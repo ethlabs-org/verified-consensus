@@ -1,5 +1,6 @@
 module
 public import ConsensusLeanLayers.Slots.TodayRunMoves
+public import ConsensusLeanLayers.Slots.TodayRunQuorum
 public import ConsensusLeanLayers.Optimistic.Finality
 public import ConsensusLeanLayers.Optimistic.NodesLevel
 public import ConsensusLeanLayers.Check.TodayCalls
@@ -186,7 +187,7 @@ variable {S : Setup} {rho : Run (compiled (goldilocks S)) E} {hn : 1 ≤ Fintype
 /-! ### One look at a time -/
 
 /-- **A node looks once at a time.** -/
-theorem looks_once (hc : Clean S rho on) {y : Fin (Fintype.card V)} {k k' t : Nat}
+theorem looks_once (hc : Faithful S rho on) {y : Fin (Fintype.card V)} {k k' t : Nat}
     {ℓ ℓ' : ACLabel (goldilocksNode (params (E := E) S hn))}
     (h : LooksAt S rho hn y k t ℓ) (h' : LooksAt S rho hn y k' t ℓ') : k = k' := by
   have hrun := simTraceAt_goldilocksRun S rho hn ⟨hc.valid, hc.signed⟩
@@ -221,7 +222,7 @@ theorem looks_once (hc : Clean S rho on) {y : Fin (Fintype.card V)} {k k' t : Na
     ((List.getElem?_eq_getElem hl).trans hlab.symm)
   omega
 
-theorem source_iff (hc : Clean S rho on) {u : V} {t : Nat} {X : Name S rho hn} :
+theorem source_iff (hc : Faithful S rho on) {u : V} {t : Nat} {X : Name S rho hn} :
     sourceAt S rho hn u t = some X ↔ ∃ C k, Finds S rho hn (rho.ownKey u) k t C ∧ X = ⟨C.root⟩ := by
   classical
   constructor
@@ -247,7 +248,7 @@ theorem source_iff (hc : Clean S rho on) {u : V} {t : Nat} {X : Name S rho hn} :
 variable [Ordered S rho hn] {c W η : Time} {u : V} {k t : Nat}
 
 /-- What a node knows when it looks is what the engine's node knows. -/
-theorem knows_at (hc : Clean S rho on) {G D : Nat}
+theorem knows_at (hc : Faithful S rho on) {G D : Nat}
     {ℓ : ACLabel (goldilocksNode (params (E := E) S hn))}
     (h : LooksAt S rho hn (rho.ownKey u) k t ℓ) : ∃ i, (run S rho hn c W η on).OwnFirst u t i ∧
       (gadget S rho hn c W η G D on).knows u t = ((run S rho hn c W η on).within u t i).known ∧
@@ -277,7 +278,7 @@ theorem knows_at (hc : Clean S rho on) {G D : Nat}
 
 omit [Ordered S rho hn] in
 /-- The time of a signature is that of a step. -/
-theorem sign_time (hc : Clean S rho on) {a : FG.Att (Fintype.card V)}
+theorem sign_time (hc : Faithful S rho on) {a : FG.Att (Fintype.card V)}
     (hs : (simTraceAt S rho hn).SignAt (rho.ownKey u) k a) :
     ∃ t, (simTraceAt S rho hn).time k = time E t := by
   have hrun := simTraceAt_goldilocksRun S rho hn ⟨hc.valid, hc.signed⟩
@@ -294,7 +295,7 @@ theorem sign_time (hc : Clean S rho on) {a : FG.Att (Fintype.card V)}
 
 omit [Ordered S rho hn] in
 /-- What a node finds, it has, and the state of the block's entry is that of its store. -/
-private theorem finds_held (hc : Clean S rho on) {y : Fin (Fintype.card V)}
+private theorem finds_held (hc : Faithful S rho on) {y : Fin (Fintype.card V)}
     {C : Blk (params (E := E) S hn)} (h : Finds S rho hn y k t C) :
     C ∈ ((simTraceAt S rho hn).state y k).fg.tree ∧
       ((simTraceAt S rho hn).state y k).fg.σ
@@ -313,7 +314,7 @@ private theorem finds_held (hc : Clean S rho on) {y : Fin (Fintype.card V)}
 
 omit [Ordered S rho hn] in
 /-- **When a node finds a block, it signs for it** right then, or its record refuses. -/
-private theorem finds_attests (hc : Clean S rho on) {y : Fin (Fintype.card V)}
+private theorem finds_attests (hc : Faithful S rho on) {y : Fin (Fintype.card V)}
     {C : Blk (params (E := E) S hn)} (h : Finds S rho hn y k t C) :
     ∃ s, (simTraceAt S rho hn).CallAt y (k + 1) (.fg (.attest C s)) ∧
       (simTraceAt S rho hn).time (k + 1) = time E t ∧
@@ -350,7 +351,7 @@ private theorem finds_attests (hc : Clean S rho on) {y : Fin (Fintype.card V)}
 
 /-- **What a signature names**: the height of the block that the node has found, and the block with
 which its chain came there. -/
-private theorem sign_names (hc : Clean S rho on)
+private theorem sign_names (hc : Faithful S rho on)
     {a : FG.Att (Fintype.card V)} (hs : (simTraceAt S rho hn).SignAt (rho.ownKey u) k a)
     (ht : (simTraceAt S rho hn).time k = time E t) :
     ∃ C j, k = j + 1 ∧ Finds S rho hn (rho.ownKey u) j t C ∧
@@ -383,7 +384,7 @@ private theorem sign_names (hc : Clean S rho on)
 
 omit [Ordered S rho hn] in
 /-- What a validator has signed before cut `k`, in its record. -/
-private theorem recorded (hc : Clean S rho on) {y : Fin (Fintype.card V)}
+private theorem recorded (hc : Faithful S rho on) {y : Fin (Fintype.card V)}
     (hk : (simTraceAt S rho hn).IsCall y k) (h r : Nat) :
     (((simTraceAt S rho hn).state y k).record.target h = some r ∨
         r ∈ ((simTraceAt S rho hn).state y k).record.timeout h →
@@ -402,7 +403,7 @@ private theorem recorded (hc : Clean S rho on) {y : Fin (Fintype.card V)}
 
 omit [Ordered S rho hn] in
 /-- What was signed before the cut that follows a look was signed at an earlier time. -/
-private theorem earlier (hc : Clean S rho on) {j : Nat} {C : Blk (params (E := E) S hn)}
+private theorem earlier (hc : Faithful S rho on) {j : Nat} {C : Blk (params (E := E) S hn)}
     {b : FG.Att (Fintype.card V)} (hF : Finds S rho hn (rho.ownKey u) k t C) (hj : j < k + 1)
     (hb : (simTraceAt S rho hn).SignAt (rho.ownKey u) j b) :
     ∃ t' < t, voteOf S rho hn b ∈ sendsAt S rho hn u t' := by
@@ -432,7 +433,7 @@ private theorem pair_iff' {b : Name S rho hn} {h : Nat} {J : Name S rho hn} :
   · simp [h0]
 
 /-- A pair that is to be finalized was justified by a block on the chain. -/
-private theorem pending_below (hc : Clean S rho on) {y : Fin (Fintype.card V)}
+private theorem pending_below (hc : Faithful S rho on) {y : Fin (Fintype.card V)}
     {C : Blk (params (E := E) S hn)} (hF : Finds S rho hn y k t C) {T : Nat}
     (hT : T = (chain S rho hn ⟨C.root⟩).Th) {Λ : FG.Record} {h : Nat} {J : Name S rho hn}
     (hp : Λ.finalityPair (chain S rho hn ⟨T⟩) = some (h, J.root)) :
@@ -453,7 +454,7 @@ private theorem pending_below (hc : Clean S rho on) {y : Fin (Fintype.card V)}
 
 omit [Ordered S rho hn] in
 /-- The pair that a validator may vote for at its turn is still open. -/
-private theorem pair_open (hc : Clean S rho on) {y : Fin (Fintype.card V)}
+private theorem pair_open (hc : Faithful S rho on) {y : Fin (Fintype.card V)}
     {C : Blk (params (E := E) S hn)} (hF : Finds S rho hn y k t C) :
     let σ := chain S rho hn ⟨(chain S rho hn ⟨C.root⟩).Th⟩
     σ.previousHeightJustified → σ.hF < σ.hj := by
@@ -487,39 +488,43 @@ private theorem vote_final {a : FG.Att (Fintype.card V)} {h : Nat} {F : Name S r
       (text S rho hn).rank (text S rho hn).record r.knows (Optimistic.writes r) r.paper
 
 /-- A lock on a block is one on those below. -/
-private theorem holds_below : ∀ {on : Bool} {r : TodayCalls.Run (protocol S rho hn c W η on)}
+theorem holds_below : ∀ {on : Bool} {r : TodayCalls.Run (protocol S rho hn c W η on)}
     {t : Nat} {X Y : Name S rho hn}, X ≤ Y → (locksOf on r).holds u t Y →
       (locksOf on r).holds u t X
   | false, _, _, _, _, h, ⟨h1, L, h2, h3⟩ => ⟨h1, L, h2, h.trans h3⟩
-  | true, _, _, _, _, h, .inl ⟨h1, L, h2, h3⟩ => .inl ⟨h1, L, h2, h.trans h3⟩
+  | true, _, _, _, _, h, .inl (.inl ⟨h1, L, h2, h3⟩) => .inl (.inl ⟨h1, L, h2, h.trans h3⟩)
+  | true, _, _, _, _, h, .inl (.inr ⟨h1, L, h2, h3⟩) => .inl (.inr ⟨h1, L, h2, h.trans h3⟩)
   | true, _, _, _, _, h, .inr ⟨h1, L, h2, h3⟩ => .inr ⟨h1, L, h2, h.trans h3⟩
 
-/-- **A lock that a node may sign with it has held on paper.** -/
-private theorem holds_sign (hc : Clean S rho on) (hW : 4 * E.ΔAC ≤ W)
+/-- **A lock that a node may sign with it holds on paper**, or did up to 2 delays before. -/
+theorem holds_sign (hc : Faithful S rho on) (hW : 4 * E.ΔAC ≤ W)
     (hf : (run S rho hn c W η on).Follows) {i : Nat}
     (ho : (run S rho hn c W η on).OwnFirst u t i) {L : Chain.Lock (Name S rho hn)}
     (hL : L ∈ (protocol S rho hn c W η on).keeper.holds
       ((run S rho hn c W η on).within u t i).locks (t / 4)) :
-    ∃ t' ≤ t, (locksOf on (run S rho hn c W η on)).holds u t' L.block := by
+    ∃ t' ≤ t, t ≤ t' + 2 ∧ (locksOf on (run S rho hn c W η on)).holds u t' L.block := by
   obtain ⟨q, hq, hl⟩ := hL
   cases on with
   | false =>
     obtain ⟨L', h4, h5, h6⟩ := TodayCalls.low_within u t i (q, L) hq
-    obtain ⟨t', h7, h8, Z, hZ, h9⟩ := TodayCalls.holds_lock hf
+    obtain ⟨t', h7, h7', h8, Z, hZ, h9⟩ := TodayCalls.holds_lock hf
       (params (E := E) S hn).two_le_k (params (E := E) S hn).two_le_c (u := u) (t := t)
         (L := L') ⟨q, h4, h6 ▸ hl⟩
-    exact ⟨t', h7, h8, Z, hZ, h5.trans h9⟩
+    exact ⟨t', h7, h7', h8, Z, hZ, h5.trans h9⟩
   | true =>
-    exact Optimistic.Link.held_sign hf (assumed hc hW) (params (E := E) S hn).two_le_k
-      (params (E := E) S hn).two_le_c ho _ hq hl
+    obtain ⟨t', h1, h1', h2⟩ := Optimistic.Link.held_sign hf (assumed hc hW)
+      (params (E := E) S hn).two_le_k (params (E := E) S hn).two_le_c ho _ hq hl
+    exact ⟨t', h1, h1', h2.imp_right (·.written)⟩
 
-/-- **Honest validators of today's engine sign by the rules** of the paper level, on any
-network. -/
-theorem signedByRules (hc : Clean S rho on) (hV : (text S rho hn).Valid) (hW : 4 * E.ΔAC ≤ W)
+/-- **Honest validators of today's engine sign by the rules** of the paper level, on any network.
+`honest t` can be anybody who is honest until time `t`. -/
+theorem signedByRules (hc : Faithful S rho on) {honest : Nat → Set V} (until' : ∀ t, ∀ u ∈ honest t,
+      ∀ τ ≤ rho.horizon, τ ≤ time E t → rho.point.HonestAt u τ)
+    {enough : Name S rho hn → Set V → Prop} (hV : (text S rho hn).Valid enough) (hW : 4 * E.ΔAC ≤ W)
     (hf : (run S rho hn c W η on).Follows) (G D : Nat) :
     SignedByRules (locksOf on (run S rho hn c W η on)) (run S rho hn c W η on).paper
       (text S rho hn).record (text S rho hn).justified (run S rho hn c W η on).knows
-        (run S rho hn c W η on).honest (gadget S rho hn c W η G D on) := by
+        honest (gadget S rho hn c W η G D on) := by
   classical
   have hrun := simTraceAt_goldilocksRun S rho hn ⟨hc.valid, hc.signed⟩
   -- what a node knows when it signs is a state between this time and the next
@@ -555,7 +560,7 @@ theorem signedByRules (hc : Clean S rho on) (hV : (text S rho hn).Valid) (hW : 4
     rw [e]
     exact h.pair p
   · -- it signs for its source, or its record refuses
-    intro u _ t X hX T hT
+    intro t u _ X hX T hT
     obtain ⟨C, k, hF, rfl⟩ := (source_iff hc).1 hX
     have hT' : T = ⟨(chain S rho hn ⟨C.root⟩).Th⟩ :=
       have h' := (entry hc (⟨C.root⟩ : Name S rho hn)).1
@@ -588,20 +593,21 @@ theorem signedByRules (hc : Clean S rho on) (hV : (text S rho hn).Valid) (hW : 4
         obtain ⟨t', ht', hs⟩ := earlier hc hF hj ha
         exact ⟨t', ht'.le, _, hs, e3.trans e2, Name.ext (e4.trans e1)⟩
   · -- it signs for its source only
-    rintro u hu t _ ⟨k, a, hs, ht, rfl⟩
+    rintro t u - _ ⟨k, a, hs, ht, rfl⟩
     obtain ⟨C, j, rfl, hF, h1, h2, -⟩ := sign_names hc hs ht
     obtain ⟨ℓ, hL, -⟩ := id hF
     obtain ⟨i, -, -, hK, -⟩ := knows_at (c := c) (W := W) (η := η) (G := G) (D := D) hc hL
     refine ⟨⟨C.root⟩, (hK.chains _).2 ⟨C, (finds_held hc hF).1, rfl⟩,
       (source_iff hc).2 ⟨C, j, hF, rfl⟩, h1, h2, ?_⟩
-    obtain ⟨-, i, hi, Y, hY, -, hle⟩ := hf.signed u hu t (a.h, ⟨a.T⟩) ⟨_, a, hs, ht, rfl⟩
+    obtain ⟨-, i, hi, Y, hY, -, hle⟩ := signed (c := c) (W := W) (η := η) hc
+      (p := (a.h, ⟨a.T⟩)) ⟨_, a, hs, ht, rfl⟩
     have hTY : (⟨a.T⟩ : Name S rho hn) ≤ Y := hle.1.1
     rcases hY with ⟨L, hL, hYL⟩ | rfl
-    · obtain ⟨t', h4, h5⟩ := holds_sign hc hW hf hi hL
+    · obtain ⟨t', h4, -, h5⟩ := holds_sign hc hW hf hi hL
       exact .inl ⟨t', h4, holds_below (hTY.trans hYL) h5⟩
     · exact .inr (hTY.trans (TodayCalls.own_known hf hi).2.2)
   · -- a timeout is a second vote
-    rintro u - t _ ⟨k, a, hs, ht, rfl⟩ hto
+    rintro t u - _ ⟨k, a, hs, ht, rfl⟩ hto
     obtain ⟨C, j, rfl, hF, -, -, -, Λ', h3⟩ := sign_names hc hs ht
     obtain ⟨-, -, -, -, -, -, h4, -, h5⟩ := FG.Record.createAtt_some h3
     have hto : a.timeout = true := hto
@@ -611,7 +617,7 @@ theorem signedByRules (hc : Clean S rho on) (hV : (text S rho hn).Valid) (hW : 4
     refine ⟨t', ht', _, hs', e1, fun e => h4 (hR.trans (congrArg some ?_))⟩
     exact e2.symm.trans (congrArg Name.root e)
   · -- what it votes to finalize
-    rintro u - t X hX _ ⟨k, a, hs, ht, rfl⟩ h J hJ hh
+    rintro t u - X hX _ ⟨k, a, hs, ht, rfl⟩ h J hJ hh
     obtain ⟨C, j, rfl, hF, h1, h2, hT, Λ', h3⟩ := sign_names hc hs ht
     obtain rfl := Option.some.inj (((source_iff hc).2 ⟨C, j, hF, rfl⟩).symm.trans hX)
     have hsame := justified_same M hV.grows _ _ _ le_rfl h2
@@ -647,7 +653,7 @@ theorem signedByRules (hc : Clean S rho on) (hV : (text S rho hn).Valid) (hW : 4
         vote_final.2 e1⟩⟩
       exact congrArg Name.root e
   · -- it votes to finalize only what is justified
-    rintro u - t _ ⟨k, a, hs, ht, rfl⟩ ⟨h, J⟩ hp
+    rintro t u - _ ⟨k, a, hs, ht, rfl⟩ ⟨h, J⟩ hp
     obtain ⟨C, j, -, hF, h1, h2, e4, Λ', h3⟩ := sign_names hc hs ht
     refine ⟨_, (source_iff hc).2 ⟨C, j, hF, rfl⟩, ?_⟩
     have hfin := (FG.Record.createAtt_some h3).2.2.2.2.1
@@ -658,7 +664,8 @@ theorem signedByRules (hc : Clean S rho on) (hV : (text S rho hn).Valid) (hW : 4
     cases e
     rcases TodayCalls.from_blocks (TodayCalls.at_fine v t) hb with rfl | ⟨τ, h1, h2⟩
     · exact absurd (onChain_genesis hc ▸ ha) (Set.notMem_empty a)
-    obtain ⟨t', h3, j, h4, h5⟩ := att_signed S rho hn c W η hc v τ b h2 _ hu ha rfl
+    obtain ⟨t', h3, j, h4, h5⟩ := att_signed S rho hn c W η hc v τ b h2 _
+      (fun _ h hτ => until' _ _ hu _ h (hτ.trans (time_le h1))) ha rfl
     exact ⟨t', by omega, j, a, h4, h5, rfl⟩
   · -- a block is right above its parent
     intro s p Q hQ

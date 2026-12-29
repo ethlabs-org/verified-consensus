@@ -267,14 +267,6 @@ abbrev ContractAssumptions.healthy {S : Setup} (A : ContractAssumptions S) : Hea
 instance {S : Setup} : Coe (ContractAssumptions S) (HealthyAssumptions S) :=
   ⟨ContractAssumptions.healthy⟩
 
-/-- The advert of an assumption set is the one of its healthy assumptions. -/
-theorem healthyAdvert_healthy {S : Setup} (A : ContractAssumptions S) :
-    healthyAdvert A.healthy = goldilocksAdvert A := rfl
-
-theorem healthyContract_healthy {S : Setup} (A : ContractAssumptions S) :
-    healthyContract A.healthy (healthyCoefficients S A.healthy) =
-      goldilocksContract A (contract_coefficients S A) := rfl
-
 end Consensus.Goldilocks
 
 end

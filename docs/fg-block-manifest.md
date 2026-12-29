@@ -12,7 +12,6 @@ from the shared vocabulary under `ConsensusLean/Instances/Goldilocks`.
 | Chain/store and frame results | `ProtocolBlocks/Lemmas/{Common,Frame,FG/Chain,FG/Store}`, `ProtocolBlocks/Proofs/{FGSafety,FGStore}` | untrusted proofs |
 | Growing FG results | `ProtocolBlocks/Lemmas/FG/{Run,FinalWindow}`, `ProtocolBlocks/Proofs/Growing/FGStore`; statements in `ProtocolBlocks/Milestones/Statements/FGStore/Growing.lean` | untrusted proofs/statements |
 | AnyAC composition | `ProtocolBlocks/Lemmas/{AC,Compose}`, `ProtocolBlocks/Milestones/Statements/Compose/{Interface,Node}.lean`, `ProtocolBlocks/Proofs/ComposeAnyAC` | untrusted proofs/statements |
-| Block finality rows | `Instances/Goldilocks/Milestones/Statements/Regimes/BlockFinality.lean` | untrusted statements; concrete specialisations remain instance-side |
 
 The growing FG rows can import `Trace.upTo` through the narrow `TraceUpTo` layer, but cannot
 import the stock AC or run layers. The protected instance Spec and Statements layers cannot

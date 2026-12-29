@@ -1,5 +1,6 @@
 module
 public import ConsensusLeanLayers.Check.ChainFacts
+public import ConsensusLeanLayers.Check.Fast
 public import ConsensusLeanLayers.Check.TodaySteps
 public import ConsensusLeanLayers.Check.TodayWeights
 
@@ -256,15 +257,7 @@ theorem lasting (few : FewOthers σ committee r) : r.Steady (judged σ k c commi
       obtain ⟨X, hR, hXR⟩ := (hg.1.1 _ ⟨Nat.le_succ _, Nat.le_succ _⟩).1
       obtain ⟨hv, -⟩ := found_maj R ⟨X, hR, hXR⟩
       have hi := R.own j v hv
-      have hs := (hg.1.1 _ hi).2
-      obtain ⟨x, hx, hLx⟩ : ∃ x ∈ r.voters j, L.block ≤ r.vote j x := by
-        by_contra hn
-        have h1 := (counts σ (σ.step v j (4 * j + 5))).mono j (support (r.look v j 2 (4 * j + 6)).resolved (r.seen v j 6) L.block) (r.others j) fun x ⟨⟨Y, hY, hXY⟩, _⟩ =>
-          have ⟨h3, h4⟩ := h.genuine v j 2 x Y hY.1
-          h3.resolve_left fun hv => hn ⟨x, hv, hXY.trans (h4 hv).le⟩
-        have h2 := few j _ (Or.inl ⟨v, hv, hi⟩)
-        replace hs : σ.size (σ.step v j (4 * j + 5)) j (committee j) ≤ 2 * σ.size (σ.step v j (4 * j + 5)) j (support (r.look v j 2 (4 * j + 6)).resolved (r.seen v j 6) L.block) := hs
-        omega
+      obtain ⟨x, hx, hLx⟩ := FastLocks.half_voter (counts σ _) h (few j _ (Or.inl ⟨v, hv, hi⟩)) (hg.1.1 _ hi)
       exact ⟨fun a C hall ⟨i, h1, h2, _⟩ _ => h.tree _ _ _ (hall j (by omega) le_rfl x hx) hLx, fun _ _ => Or.inr ⟨j, le_rfl, x, hx, hLx⟩⟩
   · exact ⟨⟨"slow", X, j + k⟩, Or.inl ⟨rfl, hX, rfl⟩, rfl, le_rfl⟩
   · subst hL
@@ -293,13 +286,13 @@ theorem claims_of (R : Runs σ k c committee rank sets r f justified K honest) {
   have tog := (holds_each (judged σ k c committee rank f K r).toCount (fun v => (locks σ k c committee v).within (lim f K)) twoProposals r k (fun _ _ => True) (fun _ _ _ => trivial) h.tree locks_sound locks_lower).1
   have hq := TodayWeights.needs_honest Weights.weightsCount R.enough
   refine limitsWork.finish (size := fun v s t => σ.size (σ.step v s t)) R.ranks (fun _ _ _ _ => rfl) (fun _ => trivial) (cross_finite R)
-    (fun few => rootStays V B f justified K _ r honest _ R.finality R.tied fun b b' i T T' =>
-      TodayWeights.no_dispute Weights.weightsCount TodayWeights.firstDispute R.finality few.1 few.2 (i + 1) i (Nat.lt_succ_self i) b b' T T') ?_ (fun _ => tog)
+    (fun few => rootStays V B f justified K _ r honest _ R.finality R.tied
+      (TodayWeights.binds Weights.weightsCount TodayWeights.firstDispute R.finality few.1 few.2)) ?_ (fun _ => tog)
     (fun fin => locks_finite fin rest) (fun _ _ => id) (eo ▸ safe) (eo ▸ live) (fun few => eo ▸ (out few).1) fun few m e v s C O hsm hC n hn u t ht b hb p hp => ?_
   · rintro v s S _ ⟨_, ⟨L, _, rfl⟩, rfl⟩
     exact pull_fits
   · rw [eo] at O hC hn
-    exact final_on (n := n + 2) R.finality R.tied hq R.chain.climbs (lawful R) (fun u t ht X hX => (out few).2 m e v s C O hsm hC n (fun i a b => hn i a (by omega)) u t (by omega) X (Or.inl hX)) (by omega) hb hp
+    exact final_on (n := n + 2) R.finality (R.tied.toBacked hq) R.chain.climbs (lawful R) (fun u t ht X hX => (out few).2 m e v s C O hsm hC n (fun i a b => hn i a (by omega)) u t (by omega) X (Or.inl hX)) (by omega) hb hp
 
 theorem claimed : Claims V B k c := fun _ _ _ _ _ _ _ _ _ R => claims_of R (facts R)
 

@@ -240,7 +240,7 @@ variable [Ordered S rho hn] {c W η : Time} {v : V} {T k : Nat}
 omit [Ordered S rho hn] in
 /-- **What is known of a vote that a call makes a node cast**: it is of the slot of now, in time,
 and the first of this slot. -/
-theorem cast_state (hc : Clean S rho on) {y : Fin (Fintype.card V)}
+theorem cast_state (hc : Faithful S rho on) {y : Fin (Fintype.card V)}
     {ℓ : ACLabel (goldilocksNode (params (E := E) S hn))}
     (hℓ : (simTraceAt S rho hn).CallAt y k (.ac ℓ)) :
     ∀ e ∈ ℓ.emits,
@@ -308,7 +308,7 @@ private theorem calls_tick {ℓ : ACLabel (goldilocksNode (params (E := E) S hn)
 
 /-! ### When a node proposes and counts -/
 
-private theorem proposing (hc : Clean S rho on) (hs : StartAgrees S rho hn on)
+private theorem proposing (hc : Faithful S rho on) (hs : StartAgrees S rho hn on)
     (ho : CallsAgree S rho hn on) {ℓ : ACLabel (goldilocksNode (params (E := E) S hn))}
     (hℓ : (simTraceAt S rho hn).CallAt (rho.ownKey v) k (.ac ℓ)) (ht : ℓ.call = .proposal)
     (hT : (simTraceAt S rho hn).time k = time E T) :
@@ -354,7 +354,7 @@ private theorem proposing (hc : Clean S rho on) (hs : StartAgrees S rho hn on)
   rw [ht'] at h2
   exact (congrArg Prod.fst h2).symm.trans (tick_idle _ _ _ (by rw [he]; exact hst))
 
-private theorem counting (hc : Clean S rho on) (hs : StartAgrees S rho hn on)
+private theorem counting (hc : Faithful S rho on) (hs : StartAgrees S rho hn on)
     (ho : CallsAgree S rho hn on) {s : Nat}
     {ℓ : ACLabel (goldilocksNode (params (E := E) S hn))}
     (hℓ : (simTraceAt S rho hn).CallAt (rho.ownKey v) k (.ac ℓ)) (ht : ℓ.call = .tick)
@@ -390,7 +390,7 @@ private theorem inStep_at {d : Cut (goldilocksNode (params (E := E) S hn))}
   exact ⟨le_rfl, time_lt_succ T⟩
 
 omit [Ordered S rho hn] in
-theorem own_eq (hc : Clean S rho on) {B : Blk (params (E := E) S hn)}
+theorem own_eq (hc : Faithful S rho on) {B : Blk (params (E := E) S hn)}
     (hB : (simTraceAt S rho hn).AcceptAt (rho.ownKey v) k B)
     (hp : (simTraceAt S rho hn).pos k ≠ 0) (ht : (simTraceAt S rho hn).time k = time E T) :
     own S rho hn v T = some ⟨B.root⟩ := by
@@ -420,7 +420,7 @@ private theorem upToCut_prefix {a b : Nat} (hab : a ≤ b) :
 
 omit [Ordered S rho hn] in
 /-- The votes that a node casts at time `T` are its own. -/
-private theorem own_votes (hc : Clean S rho on)
+private theorem own_votes (hc : Faithful S rho on)
     {ℓ : ACLabel (goldilocksNode (params (E := E) S hn))}
     (hℓ : (simTraceAt S rho hn).CallAt (rho.ownKey v) k (.ac ℓ))
     (h : ℓ.call ≠ .restart ∧ ∀ x, ℓ.call ≠ .message x)
@@ -438,7 +438,7 @@ private theorem own_votes (hc : Clean S rho on)
   rw [h1.trans h3, h2, show rho.key (rho.ownKey v) = v from rho.key.apply_symm_apply v,
     show (T + 1 - 1) / 4 = T / 4 by omega]
 
-private theorem signing (hc : Clean S rho on) (hs : StartAgrees S rho hn on)
+private theorem signing (hc : Faithful S rho on) (hs : StartAgrees S rho hn on)
     (ho : CallsAgree S rho hn on) {ℓ : ACLabel (goldilocksNode (params (E := E) S hn))}
     (hℓ : (simTraceAt S rho hn).CallAt (rho.ownKey v) k (.ac ℓ)) (hf : ℓ.call = .toFG)
     (hT : (simTraceAt S rho hn).time k = time E T) :
@@ -572,7 +572,7 @@ private theorem not_past {n : NodeState (goldilocksNode (params (E := E) S hn))}
 
 omit [Ordered S rho hn] in
 /-- A vote in slot `s + 1` is cast in the first delay of the slot, or right at its end. -/
-theorem vote_time (hc : Clean S rho on) {y : Fin (Fintype.card V)}
+theorem vote_time (hc : Faithful S rho on) {y : Fin (Fintype.card V)}
     {ℓ : ACLabel (goldilocksNode (params (E := E) S hn))}
     (hℓ : (simTraceAt S rho hn).CallAt y k (.ac ℓ)) {e : _} (he : e ∈ ℓ.emits) {s : Nat}
     (hes : e.msg.slot = s + 1) :
@@ -643,7 +643,7 @@ earlier cut, or it is the one that makes the node vote. -/
     ∃ q < k, (simTraceAt S rho hn).node q = rho.ownKey v ∧ .vote s x X ∈ callsOf S rho hn q
 
 /-- **A vote that a call `d` sets off**, a vote or a block. `b` is the cut at which it comes in. -/
-private theorem voting_at (hc : Clean S rho on) (hs : StartAgrees S rho hn on)
+private theorem voting_at (hc : Faithful S rho on) (hs : StartAgrees S rho hn on)
     (ho : CallsAgree S rho hn on) {s b : Nat}
     {ℓ : ACLabel (goldilocksNode (params (E := E) S hn))}
     (hℓ : (simTraceAt S rho hn).CallAt (rho.ownKey v) k (.ac ℓ)) {e : _} (he : e ∈ ℓ.emits)
@@ -744,7 +744,7 @@ private theorem voting_at (hc : Clean S rho on) (hs : StartAgrees S rho hn on)
   · exact .inl (hdm x X (List.mem_singleton.1 hx).symm)
 
 /-- **When a node votes**, the node here has just settled its vote, and the nodes agree. -/
-theorem voting (hc : Clean S rho on) (hs : StartAgrees S rho hn on)
+theorem voting (hc : Faithful S rho on) (hs : StartAgrees S rho hn on)
     (ho : CallsAgree S rho hn on) {s : Nat}
     {ℓ : ACLabel (goldilocksNode (params (E := E) S hn))}
     (hℓ : (simTraceAt S rho hn).CallAt (rho.ownKey v) k (.ac ℓ)) {e : _} (he : e ∈ ℓ.emits)

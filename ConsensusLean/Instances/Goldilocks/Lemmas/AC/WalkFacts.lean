@@ -1,6 +1,11 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Walk
-public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Writer
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Confirmation
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Actions
+public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Agree.Pool
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.PoolFacts
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.DeclaredVoteTransfer
+import ConsensusLean.Lemmas.Tactic.Linarith
 
 public section
 
@@ -23,15 +28,6 @@ theorem deepest_empty (Φ : Frm sp.n FGP) : deepest Φ (∅ : Set (Blk sp.n FGP)
   · obtain ⟨B, hB, -⟩ := h
     exact absurd hB (Set.notMem_empty B)
   · rfl
-
-/-- A block receipt keeps the latest restart. -/
-theorem blockReceipt_restartTime (A : ACState sp.n) (t : Time) (B : Blk sp.n FGP) :
-    (blockReceipt sp A t B).restartTime = A.restartTime :=
-  rfl
-
-/-- A negative time is in slot `0`. -/
-theorem slot_of_neg {t : Time} (ht : t < 0) : sp.slot t = 0 := by
-  simp [ACParams.slot, Params.slotOf, Int.toNat_of_nonpos ht.le]
 
 end Consensus.Goldilocks.AC
 

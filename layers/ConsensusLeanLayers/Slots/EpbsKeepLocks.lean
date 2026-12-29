@@ -39,7 +39,7 @@ namespace Good
 variable {t : Time} {m : Moment r}
 
 /-- The frame has the blocks of the node from the root on. -/
-theorem inFrame (hc : Clean r) (h : Good t m) : InFrame (sp := params r) Slots.Name.root m.fg.toFrame m.blocks (m.known.limits (record r)).root := by
+theorem inFrame (hc : Faithful r) (h : Good t m) : InFrame (sp := params r) Slots.Name.root m.fg.toFrame m.blocks (m.known.limits (record r)).root := by
   have hF : m.fg.F ∈ m.fg.tree := (Goldilocks.Store.cache_invariants _ _ _ _ h.fine.reach).1
   intro X
   constructor
@@ -53,7 +53,7 @@ theorem inFrame (hc : Clean r) (h : Good t m) : InFrame (sp := params r) Slots.N
     exact open_le.1 hR
 
 /-- The root may be crossed: a viable block is above it. -/
-theorem root_cross (hc : Clean r) (h : Good t m) : (m.known.limits (record r)).root ∈ (m.known.limits (record r)).cross := by
+theorem root_cross (hc : Faithful r) (h : Good t m) : (m.known.limits (record r)).root ∈ (m.known.limits (record r)).cross := by
   have hF : m.fg.F ∈ m.fg.tree := (Goldilocks.Store.cache_invariants _ _ _ _ h.fine.reach).1
   obtain ⟨B, hB, h1, h2⟩ := TodayRun.root_viable h.fine.reach
   refine ⟨le_rfl, ⟨⟨B.root⟩, .open⟩, (h.stop_iff hc _).2 ⟨B, ⟨hB, h1, h2⟩, rfl, nofun⟩, open_le.2 ((h.isStore.le_iff (sound hc) hF hB).2 h1)⟩
@@ -65,6 +65,10 @@ end Good
 
 /-- Each vote of the node is of a member of the committee of its slot. -/
 @[expose] def Seated (c W η : Time) (m : Moment r) : Prop := ∀ y u, (y, u) ∈ m.ac.heads → r.2.key y.signer ∈ committee r c W η y.slot
+
+omit [Ordered r] in
+/-- Every committee has a member. -/
+theorem seats_pos : 0 < (params r).committeeSize := lt_min Fintype.card_pos ep.headSeats_pos
 
 omit [Nonempty V] [Ordered r] in
 theorem committee_card (hv : (epbsSystem ep V).Valid r) [Nonempty V] (c W η : Time) (s : Nat) : (committee r c W η s).ncard = (params r).committeeSize := by
@@ -86,7 +90,7 @@ theorem Seated.heads (h : Seated c W η m) (s : Nat) : ∀ x X, (x, X) ∈ m.hea
   exact hs ▸ h y u hy
 
 /-- **A check** writes what the level writes, and this is allowed. -/
-theorem Good.check (hc : Clean r) (h : Good t m) (hm : Seated c W η m) (ht : (params r).slot t = s + 1) (hlt : t < time r (4 * (s + 1) + 6)) (K : Tracks m s S) (d : Nat) :
+theorem Good.check (hc : Faithful r) (h : Good t m) (hm : Seated c W η m) (ht : (params r).slot t = s + 1) (hlt : t < time r (4 * (s + 1) + 6)) (K : Tracks m s S) (d : Nat) :
     let ws := (finds t m).toList.map (write m (s + 1) d)
     S.AllowsAll (fun _ A => A.ncard) (committee r c W η) (TodayEpbsQuick.fresh ep.k ep.c) (s + 1) ws ∧
       Tracks { m with ac := AC.optimistic (params r) m.ac m.fg.toFrame t } s (ws.foldl (Stock.write (TodayEpbsQuick.fresh ep.k ep.c) (s + 1)) S) := by
@@ -105,7 +109,7 @@ theorem Good.check (hc : Clean r) (h : Good t m) (hm : Seated c W η m) (ht : (p
   exact key
 
 /-- **A vote** moves the locks as the level does, with the votes `L` that the node uses. -/
-theorem Good.settle (hc : Clean r) (h : Good t m) (ht : (params r).slot t = s + 1) (K : Tracks m s S) {L : Look V (Spot r)}
+theorem Good.settle (hc : Faithful r) (h : Good t m) (ht : (params r).slot t = s + 1) (K : Tracks m s S) {L : Look V (Spot r)}
     (v : EpbsRules.SameVotes Slots.Name.root r.2.key.symm m.fg.toFrame L (AC.views (params r) m.ac m.fg.toFrame t false) (target r s)) (hL : heard L.all ⊆ committee r c W η s)
     {U : State (Fintype.card V)} (hU : Settled (params r) m.ac m.fg.toFrame t U) : Tracks { m with ac := U } s (given (m.known.limits (record r)) (committee r c W η) s L S) := by
   obtain ⟨T, one⟩ := K
@@ -152,7 +156,7 @@ theorem Tracks.skip (K : Tracks m s S) : Counted m s ⟨S.older ∪ S.recent, S.
     · exact hM.elim
 
 /-- **A count with a result** writes the locks of the level. `p` are the notes of the node. -/
-theorem Good.count (hc : Clean r) (h : Good t m) (ht : (params r).slot t = s + 1) (K : Tracks m s S) {L : Look V (Spot r)}
+theorem Good.count (hc : Faithful r) (h : Good t m) (ht : (params r).slot t = s + 1) (K : Tracks m s S) {L : Look V (Spot r)}
     (v : EpbsRules.SameVotes Slots.Name.root r.2.key.symm m.fg.toFrame L (EpbsRules.counts (params r) m.ac m.fg.toFrame s) (target r s)) {x : Node}
     (e : Confirmation.getConfirmation m.fg.toFrame s (EpbsRules.counts (params r) m.ac m.fg.toFrame s) = some x) (p : Past V (Spot r) s) (hp : p s le_rfl = ⟨L.resolved, L.all, some (spot r x)⟩)
     (none' : ∀ j : Int, j < 0 → m.ac.saved j = none) (same : ∀ j, ∀ hj : j < s, (p j hj.le).result = (m.ac.saved (j : Int)).map (spot r))

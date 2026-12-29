@@ -10,12 +10,11 @@ Transcribed from `specs/goldilocks/tex/goldilocks-claims.tex` §"L2: regime theo
 Goldilocks run (`GoldilocksRun`, `Compose.NoCollRun`) under `Sleepy` (`SleepyRun`: `Sync[0, ∞)` and
 `f < h_t` at the slot points):
 
-* **R.1** (`sleepySafe`, `confirmed_safe_sleepy`): retired as a milestone statement; its finite
-  form for ready readers up to a horizon is `Regimes.Growing.sleepy_safe_at`. The past up to a time
+* **R.1** (`sleepySafe`, `confirmed_safe_sleepy`): retired as a milestone statement; the certified
+  `sleepySafe` has it for ready readers. The past up to a time
   needs no row of its own: the run up to that time is a run (`CutShort`).
 * **R.2** (`sleepyLive`, `includeSleepy`, `growSleepy`, `confirmed_txLive_sleepy`; uses A1.7,
-  F.4): stated over a slot committee as `Regimes.Growing.IncludeSleepy` and `GrowSleepy`
-  (`Results/Statements/SleepyGrowth`), with the vocabulary below.
+  F.4): inclusion is `sleepy_inclusion` in the layered model (`Slots/SleepyInclusion`).
 
 **Vocabulary.** A node is **ready** at `t` (catch-up `c = 12Δ − 1` in the protocol's `Δ`, `sp.Δ`; at
 the simulation's `Δp = Δe` this is `12Δe − 1`) when it is
@@ -65,22 +64,6 @@ def catchUp (sp : ACParams) : Time := 12 * sp.Δ - 1
 /-- `y` is ready at `t` with catch-up `c`: honest and awake throughout `[max(0, t − c − 1), t]`. -/
 def ReadyAt (c : Time) (y : Fin sp.n) (t : Time) : Prop :=
   y ∈ H ∧ ∀ τ, max 0 (t - c - 1) ≤ τ → τ ≤ t → tr.awake y τ
-
-/-- The confirmed output of `y` in its state before cut `j`, read at the time `t`. -/
-noncomputable def readAfter (y : Fin sp.n) (j : Nat) (t : Time) :
-    AC.Blk sp.n (List (FG.Att sp.n)) :=
-  (goldilocksNode sp).confirmed (tr.state y j).ac (Node.frame (tr.state y j)) t
-
-/-- `P` is an honest proposal released at `τ` by a proposer ready at `τ` (catch-up `c`). -/
-def ReadyProposalAt (c τ : Time) (P : AC.Blk sp.n (List (FG.Att sp.n))) : Prop :=
-  ∃ p kP, ReadyAt tr H c p τ ∧ tr.ProposesAt p kP P ∧ tr.time kP = τ
-
-/-- One honest proposer ready at its slot start in every window of `k` consecutive slots whose
-first slot starts after `a` and whose last slot starts by `b` (in time, the windows
-`(t, t + 4kΔ]`). -/
-def ProposerRecurrence (proposer : Nat → Fin sp.n) (c : Time) (k : Nat) (a b : Time) : Prop :=
-  ∀ s₀ : Nat, a < sp.ts s₀ → sp.ts (s₀ + k - 1 : Nat) ≤ b →
-    ∃ s, s₀ ≤ s ∧ s < s₀ + k ∧ ReadyAt tr H c (proposer s) (sp.ts s)
 
 end Defs
 

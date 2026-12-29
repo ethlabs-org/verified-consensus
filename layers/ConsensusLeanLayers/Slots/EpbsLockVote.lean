@@ -35,7 +35,7 @@ private theorem gives_none {s : Nat} {t : Time} {m : Moment r} (h : m.ac.voted =
   | _ => []
 
 /-- **The early confirmations before the vote** are those up to the check in the call that votes. -/
-theorem quick_split (hc : Clean r) {v : V} {s k j : Nat} {e} {ℓ} (he : (eventLog r v k)[j]? = some e) (hl : e.cut = .ac ℓ) (hr : ℓ.call ≠ .restart)
+theorem quick_split (hc : Faithful r) {v : V} {s k j : Nat} {e} {ℓ} (he : (eventLog r v k)[j]? = some e) (hl : e.cut = .ac ℓ) (hr : ℓ.call ≠ .restart)
     (hs : (params r).slot (evtTime r k) = s + 1) (_ : e.acPre.voted ≠ ((s + 1 : Nat) : Int)) (h2 : e.acPost.voted = ((s + 1 : Nat) : Int)) :
     let m : Moment r := { before r v k j with ac := taking (sp := params r) e.acPre (evtTime r k) ℓ.call }
     quick r v (s + 1) 1 = done r v (s + 1) 1 k ++ ((List.range j).flatMap (atCall r v k)).filterMap (gives r (s + 1) 1 (evtTime r k)) ++
@@ -121,7 +121,7 @@ theorem quick_split (hc : Clean r) {v : V} {s k j : Nat} {e} {ℓ} (he : (eventL
   cases hcl : ℓ.call <;> first | rfl | simp only [m, hcl]
 
 /-- **At its vote** a node has the locks of the level, with all that it confirmed early before. `A` is the state in which it looks for a head. -/
-theorem locks_vote (hc : Clean r) {c W η : Time} {v : V} {s : Nat} {t : Time} {A : State (Fintype.card V)} {x y k} (C : CastAt r v s t A x y k) :
+theorem locks_vote (hc : Faithful r) {c W η : Time} {v : V} {s : Nat} {t : Time} {A : State (Fintype.card V)} {x y k} (C : CastAt r v s t A x y k) :
     Tracks { EpbsRun.at r v (4 * s + 5) with ac := A } s (writing r s (first r c W η v s) (quick r v (s + 1) 1)) := by
   have hv := hc.exec
   have hΔ := r.1.ΔAC_pos
@@ -207,7 +207,7 @@ noncomputable abbrev paper : Parts V (Spot r) := TodayEpbsQuick.protocol slot Sl
 end
 
 /-- **The walk of a voter starts where the level says**: at the highest lock that binds its vote, or at the root. -/
-theorem start_voter (hc : Clean r) (c W η : Time) {v : V} {s : Nat} (hu : v ∈ (run r c W η).up s 5) {t : Time} {A : State (Fintype.card V)} {x y k} (C : CastAt r v s t A x y k) :
+theorem start_voter (hc : Faithful r) (c W η : Time) {v : V} {s : Nat} (hu : v ∈ (run r c W η).up s 5) {t : Time} {A : State (Fintype.card V)} {x y k} (C : CastAt r v s t A x y k) :
     let Φ := (EpbsRun.at r v (4 * s + 5)).fg.toFrame
     ∃ X, IsGreatest (insert (limits r v (4 * s + 5)).root ((paper r c W η).binds (run r c W η) v s ((run r c W η).view (paper r c W η).ballot v s))) X ∧
       node Slots.Name.root X = AC.anchor (params r) (AC.unlock (params r) A Φ t (AC.views (params r) A Φ t false) s) Φ t := by
@@ -232,7 +232,7 @@ theorem start_voter (hc : Clean r) (c W η : Time) {v : V} {s : Nat} (hu : v ∈
   exact ⟨X, hT ▸ hX, e⟩
 
 /-- **So does the walk of a proposer**, with the locks that it had when its slot began. -/
-theorem start_proposer (hc : Clean r) (c W η : Time) {v : V} {s : Nat} (hu : v ∈ (run r c W η).up s 4) :
+theorem start_proposer (hc : Faithful r) (c W η : Time) {v : V} {s : Nat} (hu : v ∈ (run r c W η).up s 4) :
     let m := atTick r v (4 * (s + 1))
     let Φ := m.fg.toFrame
     let t := time r (4 * (s + 1))
@@ -270,7 +270,7 @@ theorem start_proposer (hc : Clean r) (c W η : Time) {v : V} {s : Nat} (hu : v 
   exact ⟨X, by rw [hT, hlim]; exact hX, by rw [hviews]; exact e⟩
 
 /-- **Right after the count** an awake node has the locks of the level, and those that the level writes at this count are locks of this slot. -/
-theorem count_state (hc : Clean r) (c W η : Time) {v : V} {s : Nat} (hu : v ∈ (run r c W η).awake s) (i) :
+theorem count_state (hc : Faithful r) (c W η : Time) {v : V} {s : Nat} (hu : v ∈ (run r c W η).awake s) (i) :
     let m := atTick r v (4 * s + 6)
     Counted { m with ac := AC.regular (params r) { m.ac with input := i } m.fg.toFrame (time r (4 * s + 6)) s } s (after r c W η v s) ∧ ∀ X, (run r c W η).result v s = some X →
       ∀ M ∈ newly (params r) (limits r v (4 * s + 6)) (committee r c W η) s (fun i _ => (run r c W η).notes v i) (full r c W η v s), M.kind = "fast" → m.root ≤ M.block →
@@ -305,7 +305,7 @@ theorem count_state (hc : Clean r) (c W η : Time) {v : V} {s : Nat} (hu : v ∈
   exact mul_lt_mul_of_pos_right (by exact_mod_cast (by omega : 4 * j + 6 < 4 * s + 6)) hΔ
 
 /-- **And the walk of a payload committee member** starts there too, right after it has counted. -/
-theorem start_member (hc : Clean r) (c W η : Time) {v : V} {s : Nat} (hu : v ∈ (run r c W η).awake s) :
+theorem start_member (hc : Faithful r) (c W η : Time) {v : V} {s : Nat} (hu : v ∈ (run r c W η).awake s) :
     let m := atTick r v (4 * s + 6)
     let Φ := m.fg.toFrame
     let t := time r (4 * s + 6)

@@ -71,7 +71,7 @@ variable (R : Runs σ k c committee rank sets r f justified K honest)
 include R
 
 theorem lawful : Lawful (lim f K) (lev σ k c committee rank f K r 0) r :=
-  fromEnough V B f justified K _ r honest _ R.finality R.tied (TodayWeights.needs_honest Weights.weightsCount R.enough) R.chain.stores fun _ _ ⟨_, hL, _⟩ => hL.elim
+  fromEnough V B f justified K _ r _ R.finality (R.tied.toBacked (TodayWeights.needs_honest Weights.weightsCount R.enough)) R.chain.stores fun _ _ ⟨_, hL, _⟩ => hL.elim
 omit [Finite V] in
 theorem dom_ok : Domain r r.domain := (domains V B _ r R.chain R.tied.knows).1
 omit [Finite V] in

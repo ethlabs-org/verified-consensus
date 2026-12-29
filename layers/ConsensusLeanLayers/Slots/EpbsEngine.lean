@@ -1,6 +1,5 @@
 module
 public import ConsensusLeanLayers.Slots.EpbsRunObligations
-import ConsensusLeanLayers.Slots.EpbsLockSign
 import ConsensusLeanLayers.Slots.EpbsMust
 import ConsensusLeanLayers.Slots.EpbsRuns
 import ConsensusLeanLayers.Slots.EpbsSigns
@@ -26,11 +25,9 @@ theorem engineRuns : EngineRuns r := by
     (fun c W η hc v s hu => start_proposer hc c W η hu)
     (fun c W η hc v s hv => start_member hc c W η (member_up c W η hc s hv).1)
     (fun c W η hc v s hu _ C hr h3 hS hw => quick_must hc c W η hu hr h3 hS hw)
-    (fun c W η hc ho => signed ?_ hc ho)
-    fun c W η hc ho => ⟨fun v s d _ => quick_moments hc c W η v s d, finalizes ?_ hc ho⟩
-  all_goals
-    exact fun v k j e ℓ n he hl hcall hn L hL hx X _ hX hr =>
-      .inr (locks_sign hc c W η he hl hcall hn hL hx hX hr)
+    (fun _ _ _ hc ho => signed hc ho)
+    fun c W η hc ho => ⟨fun v s d _ => quick_moments hc.toFaithful c W η v s d,
+      voter_first hc.toFaithful ho, finalizes hc ho⟩
 
 /-- info: 'Consensus.Layers.Slots.EpbsRun.engineRuns' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

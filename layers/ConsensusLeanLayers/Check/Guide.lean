@@ -40,28 +40,75 @@ theorem twice_once (C : B) : votedTwice S.all ∩ support S.resolved S.all C = �
 theorem score_eq (hc : Counts size) (C : B) : score size s S C = size s (votedTwice S.all) + size s (support S.resolved S.all C) :=
   size_disjoint hc (twice_once C)
 
-/-- Two votes of single voters for blocks above two siblings are of different validators. -/
-theorem apart (hsub : S.resolved ⊆ S.all) (ht : Tree B) {H D D' : B} (hD : H ⋖ D) (hD' : H ⋖ D') (hne : D' ≠ D) : support S.resolved S.all D ∩ support S.resolved S.all D' = ∅ := by
-  refine Set.eq_empty_of_forall_notMem fun x ⟨⟨⟨X, hX, h1⟩, ho⟩, ⟨Y, hY, h2⟩, _⟩ => hne ?_
-  obtain rfl := ho X Y (hsub hX) (hsub hY)
-  rcases ht _ _ _ h1 h2 with h | h
-  · exact ((h.lt_or_eq).resolve_left fun h => hD'.2 hD.1 h).symm
-  · exact (h.lt_or_eq).resolve_left fun h => hD.2 hD'.1 h
+/-! ### Blocks that win
 
-/-- A child with a majority of those that voted once counts more than any other child. -/
-theorem most (hsub : S.resolved ⊆ S.all) (hc : Counts size) (ht : Tree B) {H D D' : B} (hD : H ⋖ D) (hD' : H ⋖ D') (hne : D' ≠ D) (hm : Majority size s S.resolved S.all D) :
-    score size s S D' < score size s S D := by
-  have h1 := score_eq (s := s) (S := S) hc D
-  have h2 := score_eq (s := s) (S := S) hc D'
-  have h3 : votedTwice S.all ∩ (support S.resolved S.all D ∪ support S.resolved S.all D') = ∅ := by
-    rw [Set.inter_union_distrib_left, twice_once, twice_once, Set.union_empty]
-  have h4 := size_disjoint (s := s) hc h3
-  rw [size_disjoint hc (apart hsub ht hD hD' hne)] at h4
-  have h5 := hc.mono s (votedTwice S.all ∪ (support S.resolved S.all D ∪ support S.resolved S.all D')) (heard S.all) (by
-    rintro x (⟨X, _, hX, _⟩ | ⟨⟨X, hX, _⟩, _⟩ | ⟨⟨X, hX, _⟩, _⟩)
-    exacts [⟨X, hX⟩, ⟨X, hsub hX⟩, ⟨X, hsub hX⟩])
-  unfold Majority at hm
+All proofs about votes use this one notion. A majority wins, and so does a block that three quarters of a committee back. -/
+
+/-- **`C` wins**: its supporters count more than all others who voted once. -/
+@[expose] def Wins (size : Nat → Set V → Nat) (s : Nat) (S : Look V B) (C : B) : Prop :=
+  size s (heard S.all) < size s (votedTwice S.all) + 2 * size s (support S.resolved S.all C)
+
+theorem _root_.Consensus.Layers.Chain.Majority.wins {C : B} (h : Majority size s S.resolved S.all C) : Wins size s S C := by
+  unfold Majority at h; unfold Wins; omega
+
+/-- **Who may have voted twice is counted only here.** Each of `A` supports `C` in this look, or voted twice in it. Then `C` wins if `A` is more than half, with those counted once more who voted twice. -/
+theorem wins_of (hc : Counts size) {C : B} (A : Set V) (hA : ∀ x ∈ A, x ∉ votedTwice S.all → ∃ X, (x, X) ∈ S.resolved ∧ C ≤ X)
+    (h : size s (heard S.all) + size s (A ∩ votedTwice S.all) < 2 * size s A) : Wins size s S C := by
+  have h1 := hc.mono s A (A ∩ votedTwice S.all ∪ support S.resolved S.all C) fun x hx => (Classical.em (x ∈ votedTwice S.all)).imp (⟨hx, ·⟩) fun hn => ⟨hA x hx hn, once_iff.1 hn⟩
+  have h2 := size_union_le hc s (A ∩ votedTwice S.all) (support S.resolved S.all C)
+  have h3 := hc.mono s (A ∩ votedTwice S.all) _ Set.inter_subset_right
+  unfold Wins; omega
+
+namespace Wins
+
+theorem mono (hc : Counts size) {C D : B} (hD : Wins size s S D) (h : C ≤ D) : Wins size s S C := by
+  have := hc.mono s (support S.resolved S.all D) (support S.resolved S.all C) fun x ⟨⟨X, hX, hx⟩, ho⟩ => ⟨⟨X, hX, h.trans hx⟩, ho⟩
+  unfold Wins at *; omega
+
+/-- One of the supporters, that voted once. -/
+theorem supporter (hc : Counts size) {C : B} (hC : Wins size s S C) : ∃ x X, (x, X) ∈ S.resolved ∧ C ≤ X ∧ x ∉ votedTwice S.all := by
+  by_contra hn
+  have h : support S.resolved S.all C = ∅ := Set.eq_empty_iff_forall_notMem.2 fun x ⟨⟨X, hX, hC⟩, ho⟩ => hn ⟨x, X, hX, hC, once_iff.2 ho⟩
+  have h1 := hc.mono s (votedTwice S.all) (heard S.all) fun x ⟨X, _, hX, _⟩ => ⟨X, hX⟩
+  rw [Wins, h, hc.empty] at hC
   omega
+
+/-- It has more than half by the count of a walk. -/
+theorem enough (hc : Counts size) {C : B} (hC : Wins size s S C) : size s (heard S.all) < 2 * score size s S C := by
+  rw [score_eq hc]; unfold Wins at hC; omega
+
+/-- What supports two blocks that share no supporter, and who voted twice, are not more than were heard. -/
+theorem parts (hsub : S.resolved ⊆ S.all) (hc : Counts size) {C D : B} (h : support S.resolved S.all C ∩ support S.resolved S.all D = ∅) :
+    size s (votedTwice S.all) + (size s (support S.resolved S.all C) + size s (support S.resolved S.all D)) ≤ size s (heard S.all) := by
+  rw [← size_disjoint hc h, ← size_disjoint hc (by rw [Set.inter_union_distrib_left, twice_once, twice_once, Set.union_empty])]
+  refine hc.mono s _ _ ?_
+  rintro x (⟨X, _, hX, _⟩ | ⟨⟨X, hX, _⟩, _⟩ | ⟨⟨X, hX, _⟩, _⟩)
+  exacts [⟨X, hX⟩, ⟨X, hsub hX⟩, ⟨X, hsub hX⟩]
+
+/-- **Two blocks that win in one look are on one chain.** -/
+theorem one (hsub : S.resolved ⊆ S.all) (hc : Counts size) (ht : Tree B) {C D : B} (hC : Wins size s S C) (hD : Wins size s S D) : OneChain C D := by
+  obtain ⟨x, ⟨⟨X, hX, hCX⟩, hv⟩, ⟨Y, hY, hDY⟩, -⟩ : (support S.resolved S.all C ∩ support S.resolved S.all D).Nonempty := by
+    by_contra hn
+    have := parts (s := s) hsub hc (Set.not_nonempty_iff_eq_empty.1 hn)
+    unfold Wins at hC hD; omega
+  exact ht _ _ X hCX (hv X Y (hsub hX) (hsub hY) ▸ hDY)
+
+/-- It counts more than any other child of the block before it. -/
+theorem most (hsub : S.resolved ⊆ S.all) (hc : Counts size) (ht : Tree B) {H D D' : B} (hD : H ⋖ D) (hD' : H ⋖ D') (hne : D' ≠ D) (hw : Wins size s S D) :
+    score size s S D' < score size s S D := by
+  have h := parts (S := S) (s := s) hsub hc (C := D) (D := D') <| Set.eq_empty_of_forall_notMem fun x ⟨⟨⟨X, hX, h1⟩, ho⟩, ⟨Y, hY, h2⟩, _⟩ => hne <| by
+    obtain rfl := ho X Y (hsub hX) (hsub hY)
+    rcases ht _ _ _ h1 h2 with h | h
+    · exact ((h.lt_or_eq).resolve_left fun h => hD'.2 hD.1 h).symm
+    · exact (h.lt_or_eq).resolve_left fun h => hD.2 hD'.1 h
+  rw [score_eq hc, score_eq hc]
+  unfold Wins at hw
+  omega
+
+theorem alike {T : Set B} {S S' : Look V B} (al : Alike T S S') {C : B} (hT : ∀ X, C ≤ X → X ∈ T) (h : Wins size s S C) : Wins size s S' C := by
+  unfold Wins at *; rwa [← alike_all al, ← al.1, ← al.support hT]
+
+end Wins
 
 /-- The child of `H` towards `C`. -/
 theorem cover {H C : B} (hf : {D | H < D ∧ D ≤ C}.Finite) (h : H < C) : ∃ D, H ⋖ D ∧ D ≤ C := by
@@ -85,15 +132,6 @@ theorem supporter (hc : Counts size) {E S : Votes V B} {C : B} (hC : Majority si
 theorem Alike.score {T : Set B} {S S' : Look V B} (h : Alike T S S') {C : B} (hC : ∀ X, C ≤ X → X ∈ T) : score size s S C = score size s S' C := by
   unfold Chain.score; rw [h.1, h.support hC]
 
-theorem share (hsub : S.resolved ⊆ S.all) (hc : Counts size) (ht : Tree B) {C E : B} (hC : Majority size s S.resolved S.all C) (hE : Majority size s S.resolved S.all E) : OneChain C E := by
-  have sub : ∀ C, support S.resolved S.all C ⊆ heard S.all := fun C _ ⟨⟨X, hX, _⟩, _⟩ => ⟨X, hsub hX⟩
-  obtain ⟨x, ⟨⟨X, hX, hCX⟩, hv⟩, ⟨Y, hY, hDY⟩, -⟩ : (support S.resolved S.all C ∩ support S.resolved S.all E).Nonempty := by
-    by_contra hn
-    have h1 := hc.union s (support S.resolved S.all C) (support S.resolved S.all E)
-    have h2 := hc.mono s _ _ (Set.union_subset (sub C) (sub E))
-    rw [Set.not_nonempty_iff_eq_empty.1 hn, hc.empty] at h1
-    unfold Majority at hC hE; omega
-  exact ht _ _ X hCX (hv X Y (hsub hX) (hsub hY) ▸ hDY)
 end
 
 section
@@ -172,16 +210,45 @@ theorem ends (hf : g.cross.Finite) (hr : g.Tells) (X : B) : ∃ H, ReflTransGen 
   exact key _ X le_rfl
 end
 
-theorem walkPasses : WalkPasses := by
-  intro V B _ size rank cross stop s S X C H w hsub hc ht hf hX hC hk h he
+/-- **The walk passes each block that wins**, and goes on from there. -/
+theorem wins_passes {V B : Type} [PartialOrder B] {size : Nat → Set V → Nat} {rank : B → Nat} {cross stop : Set B} {s : Nat} {S : Look V B} {X C H : B} (hsub : S.resolved ⊆ S.all) (hc : Counts size) (ht : Tree B) (hf : cross.Finite) (hX : X ≤ C)
+    (hC : Wins size s S C) (hk : ∀ D, X < D → D ≤ C → D ∈ cross) : let w := byScore size rank cross stop s S
+    ReflTransGen w.Step X H → w.children H = ∅ → ReflTransGen w.Step X C ∧ ReflTransGen w.Step C H := by
+  intro w h he
   refine passes (fun Y hY hlt => ?_) h he hX
   obtain ⟨D, hcov, hDC⟩ := cover (hf.subset fun D (h : Y < D ∧ D ≤ C) => hk D (hY.trans_lt h.1) h.2) hlt
-  have hm := majority_mono hc hDC hC
-  refine ⟨D, hDC, ⟨hcov, hk D (hY.trans_lt hcov.1) hDC, fun _ => ?_⟩, fun D' hD' hne => Or.inl (most hsub hc ht hcov hD'.1 hne hm)⟩
-  have := score_eq (s := s) (S := S) hc D
-  change _ < 2 * score size s S D
-  unfold Majority at hm
-  omega
+  have hD := hC.mono hc hDC
+  exact ⟨D, hDC, ⟨hcov, hk D (hY.trans_lt hcov.1) hDC, fun _ => hD.enough hc⟩, fun D' hD' hne => Or.inl (hD.most hsub hc ht hcov hD'.1 hne)⟩
+
+theorem walkPasses : WalkPasses := fun _ _ _ _ _ _ _ _ _ _ _ _ hsub hc ht hf hX hC => wins_passes hsub hc ht hf hX hC.wins
+
+/-- **A walk takes the steps of another** from `C` on, also where neither may stop yet: votes count the same from there on, both may stop at the same blocks of the first walk, and what else the second may cross the first may cross too. No block needs enough votes. -/
+theorem climb {V B : Type} [PartialOrder B] {size : Nat → Set V → Nat} {rank : B → Nat} {cross cross' stop stop' : Set B} {s : Nat} {S S' : Look V B} {C H : B} :
+    let w := byScore size rank cross stop s S
+    let w' := byScore size rank cross' stop' s S'
+    Alike {D | C ≤ D} S S' → (∀ D, C ≤ D → D ≤ H → (D ∈ stop ↔ D ∈ stop')) → (∀ D, C < D → D ∈ cross → D ≤ H → D ∈ cross') →
+      (∀ Y D, C ≤ Y → Y ≤ H → Y ⋖ D → D ∈ cross' → (Y ∈ stop → w.counts D) → D ∈ cross) →
+        ReflTransGen w.Step C H → w.children H = ∅ → ReflTransGen w'.Step C H ∧ w'.children H = ∅ := by
+  intro w w' al hs on off h1 he
+  have sc : ∀ {D}, C ≤ D → w.score D = w'.score D := fun hD => al.score fun _ h => hD.trans h
+  have ct : ∀ {D}, C ≤ D → (w.counts D ↔ w'.counts D) := fun {D} hD => by
+    change size s (heard S.all) < 2 * w.score D ↔ size s (heard S'.all) < 2 * w'.score D
+    rw [sc hD, alike_all al]
+  have sub : ∀ {Y}, C ≤ Y → Y ≤ H → w'.children Y ⊆ w.children Y := fun {Y} hCY hYH D ⟨a, b, c⟩ =>
+    have hc := fun h => (ct (hCY.trans a.1.le)).2 (c ((hs _ hCY hYH).1 h))
+    ⟨a, off Y D hCY hYH a b hc, hc⟩
+  have key : ∀ {Y}, C ≤ Y → ReflTransGen w.Step Y H → ReflTransGen w'.Step Y H ∧ w'.children H = ∅ := by
+    intro Y hCY h1
+    induction h1 using ReflTransGen.head_induction_on with
+    | refl => exact ⟨.refl, Set.subset_eq_empty (sub hCY le_rfl) he⟩
+    | @head Y Z hs1 hr ih =>
+      have lt : C < Z := hCY.trans_lt hs1.1.1.1
+      have hZH := walk_le hr
+      have hYH := hs1.1.1.1.le.trans hZH
+      refine ⟨.head ⟨⟨hs1.1.1, on Z lt hs1.1.2.1 hZH, fun h => (ct lt.le).1 (hs1.1.2.2 ((hs Y hCY hYH).2 h))⟩, fun D hD hne => ?_⟩ (ih lt.le).1, (ih lt.le).2⟩
+      have := hs1.2 D (sub hCY hYH hD) hne
+      rwa [sc (hCY.trans hD.1.1.le), sc lt.le] at this
+  exact key le_rfl h1
 
 /-- A block between two others of a walk is on it. -/
 theorem on_walk {B : Type} [PartialOrder B] {g : Guide B} (ht : Tree B) {Z X H : B} (h : ReflTransGen g.Step Z H) (h1 : Z ≤ X) (h2 : X ≤ H) : ReflTransGen g.Step X H := by
@@ -263,7 +330,7 @@ theorem simpleIsWalk : SimpleIsWalk := by
     obtain ⟨D, hcov, hDC⟩ := cover ((fin C).subset fun D (h : Y < D ∧ D ≤ C) => h.2) hY
     have hm := majority_mono hc hDC hC
     refine ⟨D, hDC, ⟨hcov, trivial, fun _ => hm⟩, fun D' hD' hne => absurd ?_ hne⟩
-    rcases share hsub hc ht (hD'.2.2 trivial) hm with h | h
+    rcases (hD'.2.2 trivial).wins.one hsub hc ht hm.wins with h | h
     · exact h.eq_of_not_lt fun h => hcov.2 hD'.1.1 h
     · exact (h.eq_of_not_lt fun h => hD'.1.2 hcov.1 h).symm
   have up : ∀ {Y}, ReflTransGen g.Step X Y → Y = X ∨ Majority size s S.resolved S.all Y := fun h => h.cases_tail.imp (fun h => h) fun ⟨_, _, h⟩ => h.1.2.2 trivial

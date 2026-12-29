@@ -56,31 +56,8 @@ noncomputable abbrev deadline (Q : ConfirmedQueryAt S L V) : Time :=
   Q.query + (L.params.latency Q.cap Q.index : Time) * Q.run.1.ΔAC
 end ConfirmedQueryAt
 
-/-- A final liveness query: a valid, collision-free healthy run that is led in time from
-readiness on, a query time at least the final heal point, and a ready reader at the deadline
-`query + latency·ΔAC ≤ horizon`. -/
-structure FinalQueryAt where
-  run : (Sys (goldilocks S) V).Run
-  hn : 1 ≤ Fintype.card V
-  index : (K S A).Idx
-  gst : Time
-  query : Time
-  valid : (Sys (goldilocks S) V).Valid run
-  noCollision : ¬ run.2.HashCollision
-  healthy : HealthyRun (K S A) run hn gst run.2.horizon
-  led : FinalLed S A V run index gst
-  mature : (Sys (goldilocks S) V).heal (K S A) .final index gst run ≤ query
-  bounded : query + ((K S A).params.latency .final index : Time) * run.1.ΔAC ≤ run.2.horizon
-  reader : ∃ v, run.2.point.Ready ((Sys (goldilocks S) V).cDur (K S A) run) v
-    (query + ((K S A).params.latency .final index : Time) * run.1.ΔAC)
-
 namespace FinalQueryAt
 variable {S A V}
-abbrev params (Q : FinalQueryAt S A V) := S.params (Model.pubOf Q.run.1) Q.hn
-noncomputable abbrev trace (Q : FinalQueryAt S A V) := simTraceAt S Q.run.2 Q.hn
-noncomputable abbrev keys (Q : FinalQueryAt S A V) := honestKeysAt S Q.run.2
-noncomputable abbrev deadline (Q : FinalQueryAt S A V) : Time :=
-  Q.query + ((K S A).params.latency .final Q.index : Time) * Q.run.1.ΔAC
 end FinalQueryAt
 
 /-- A healed-safety query: a valid, collision-free run, healthy up to a bound within the horizon
@@ -102,8 +79,6 @@ structure HealthyPreparationQueryAt where
 namespace HealthyPreparationQueryAt
 variable {S A V}
 abbrev params (Q : HealthyPreparationQueryAt S A V) := S.params (Model.pubOf Q.run.1) Q.hn
-noncomputable abbrev trace (Q : HealthyPreparationQueryAt S A V) := simTraceAt S Q.run.2 Q.hn
-noncomputable abbrev keys (Q : HealthyPreparationQueryAt S A V) := honestKeysAt S Q.run.2
 noncomputable abbrev heal (Q : HealthyPreparationQueryAt S A V) :=
   (Sys (goldilocks S) V).heal (K S A) Q.cap Q.index Q.gst Q.run
 noncomputable abbrev ready (Q : HealthyPreparationQueryAt S A V) :=
@@ -129,8 +104,6 @@ variable {V}
 namespace OutageQueryAt
 variable {S : Setup} {L : Contract ProgressReq}
 abbrev params (Q : OutageQueryAt S L V) := S.params (Model.pubOf Q.run.1) Q.hn
-noncomputable abbrev trace (Q : OutageQueryAt S L V) := simTraceAt S Q.run.2 Q.hn
-noncomputable abbrev keys (Q : OutageQueryAt S L V) := honestKeysAt S Q.run.2
 end OutageQueryAt
 
 end Consensus.Goldilocks.Obligations.Growing

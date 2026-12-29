@@ -1,14 +1,13 @@
 #!/usr/bin/env python3
-"""Checks the imports of the layered model (layers/DESIGN.md). Reads the sources only. Used by layers/check.sh.
+"""Checks the imports of the layered model (layers/DESIGN.md). Reads the sources only. Step 2c of scripts/check.sh.
 
   layers/imports.py             check them; exit code 1 on a finding
   layers/imports.py --leaves    print the modules that no other module imports
-  layers/imports.py --manifest  write layers/lake-manifest.json, with the pins of the root package
 
 The generic layer serves three protocols, so it imports none of them. Simplex and the longest chain show that nothing
 in it is made for Goldilocks, so each of them reaches only the generic layer and itself.
 """
-import json, re, sys
+import re, sys
 from pathlib import Path
 
 ROOT, LIB = Path(__file__).resolve().parent.parent, 'ConsensusLeanLayers'
@@ -51,20 +50,8 @@ def check(mods):
     return bad
 
 
-def manifest():
-    m = json.loads((ROOT / 'lake-manifest.json').read_text())
-    for p in m['packages']:
-        p['inherited'] = True
-    m['packages'].insert(0, {'type': 'path', 'scope': '', 'name': m['name'], 'manifestFile': 'lake-manifest.json',
-                             'inherited': False, 'dir': '..', 'configFile': 'lakefile.toml'})
-    m.update(name='«consensus-lean-layers»', packagesDir='../.lake/packages')
-    (ROOT / 'layers/lake-manifest.json').write_text(json.dumps(m, indent=1) + '\n')
-
-
 if __name__ == '__main__':
-    if sys.argv[1:] == ['--manifest']:
-        manifest()
-    elif sys.argv[1:] == ['--leaves']:
+    if sys.argv[1:] == ['--leaves']:
         mods = modules()
         print('\n'.join(sorted(mods.keys() - {i for v in mods.values() for i in v})))
     elif not sys.argv[1:]:

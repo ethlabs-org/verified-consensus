@@ -58,13 +58,6 @@ theorem processed_att_retained (h : Node.LocalRun proposer dg H sg tr ini)
     (hp : tr.ProcessAttAt y k a) (hkj : k < j) : a ∈ (tr.state y j).fg.atts :=
   atts_mono h hy hkj (mem_atts_of_process h hy hp)
 
-/-- An honest validator signs its own attestations. -/
-theorem signAt_val (h : Node.LocalRun proposer dg H sg tr ini)
-    {y : Fin P.n} (hy : y ∈ H) {k : Nat}
-    {att : FG.Att P.n} (hs : tr.SignAt y k att) : att.val = y := by
-  obtain ⟨src, hc⟩ := hs
-  exact (FG.Record.createAtt_some (h.cutLaw y hy k _ hc).1).1
-
 end Pool
 
 end Consensus.Goldilocks.Healing

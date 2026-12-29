@@ -156,8 +156,8 @@ namespace EpbsRun
 open Consensus EpbsGoldilocks Model Blocks TodayEpbs
 
 /-- **`EngineRuns` is not about nothing.** Among any validators that are enough for the fractions
-(at least five), for each setup with the stock quorum and at least two seats in the HEAD committee,
-and at every message delay above 1, there is a clean run in each situation:
+(at least five), for each setup with the stock quorum, and at every message delay above 1, there is
+a clean run in each situation:
 * sleepy, with the leaders that liveness asks for, for each output;
 * healthy from any time `g` on, with these leaders, and with two users to compare after the heal
   point;
@@ -166,7 +166,7 @@ and at every message delay above 1, there is a clean run in each situation:
 In all of them somebody is faulty and somebody is honest. The runs come from the certified
 `EpbsRegimesOccur`. -/
 def EngineOccurs : Prop := ∀ (ep : EpbsParams) (V : Type) [Fintype V] [DecidableEq V],
-  (∀ gp, ep.quorum gp = .stock gp.n gp.hn) → 2 ≤ ep.headSeats →
+  (∀ gp, ep.quorum gp = .stock gp.n gp.hn) →
     (epbsAdvert ep).params.Room (Fintype.card V) → ∀ Δ : Time, 1 < Δ →
       let L := epbsLeaders ep
       let K := epbsAdvert ep

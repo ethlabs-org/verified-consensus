@@ -50,11 +50,6 @@ theorem lt_of_evtTime_lt (hv : (epbsSystem ep V).Valid r) {k k' : Nat}
 
 end Times
 
-/-- Partial synchrony of a Healthy run, on the run's own log. -/
-theorem psync_of_healthy {r : (epbsSystem ep V).Run} {g : Time} (hh : HealthyFor r g) :
-    r.2.log.PSync r.2.point g :=
-  (Model.sysOf_delivers_iff (O := epbsSchema) (F := epbsFamily ep) r.2 _ _).mp hh.sync
-
 /-- An honest send or admission is at a tick or delivery of the node: a restart's only call is
 the restart call, which emits nothing. -/
 theorem released_of_sendOrAdmit {r : (epbsSystem ep V).Run} {x : V} {i : Nat}

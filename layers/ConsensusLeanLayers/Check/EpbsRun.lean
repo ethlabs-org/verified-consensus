@@ -189,7 +189,7 @@ theorem head (F : Fair A W) (v s) {t : Nat} (h4 : 4 * s + 4 ≤ t) (h5 : t ≤ 4
   obtain ⟨X, hX⟩ := greatest ((((has_finite (4 * s + 1)).subset fun Y (hY : Y ≤ top s) => has_below _ (has_top (by omega)) Y hY)).subset low) ⟨_, Or.inl rfl⟩ fun X hX Y hY => ptree X Y _ (low X hX) (low Y hY)
   have fcross : g.cross.Finite := (has_finite t).subset fun D hD => cross_in (cr ▸ hD)
   obtain ⟨H, h1, h2⟩ := ends (g := g) fcross (tells (fun _ _ h => h) fin) X
-  obtain ⟨h3, -⟩ := passes_all (S := full (votes A s) t) (le_refl _) (fun a b _ _ _ => le_total a b) (fun _ _ h => h) fits fin (low X hX.1) ((maj_iff F.zero s _).2 le_rfl) (fun D _ hD => crosses sD (side_domain v s) (hD.trans (top_side s))) h1 h2
+  obtain ⟨h3, -⟩ := passes_all (S := full (votes A s) t) (le_refl _) (tree fun a b _ _ _ => le_total a b) (fun _ _ h => h) fits fin (low X hX.1) ((maj_iff F.zero s _).2 le_rfl).wins (fun D _ hD => crosses sD (side_domain v s) (hD.trans (top_side s))) h1 h2
   refine ⟨X, hX, h3.tail ⟨⟨open_cover (side_payload s), crosses sD (side_domain v s) le_rfl, fun _ => (side_counts (side_payload s)).2 (Nat.lt_succ_self s)⟩, fun D hD hne => Or.inl ?_⟩, ?_⟩
   · obtain ⟨h6, h7⟩ := from_open' hD.1 rfl (fin D hD.2.1)
     exact other_side (side_payload s) h6 h7 hne (settles F v s).symm
@@ -429,7 +429,7 @@ theorem finds (F : Fair A W) (v s) : Finds id id (lim record K) (run A) W (membe
   have lin : Chain.Tree Nat := fun a b _ _ _ => le_total a b
   obtain ⟨H, h1, h2⟩ := ends (g := entering id (s + 1) (settling id id (s + 1) (Weighs id id (run A) W v (s + 1) S) (lim record K v (4 * (s + 1) + 2)).cross (lim record K v (4 * (s + 1) + 2)).stop (s + 1) S))
     ((has_finite _).subset fun D hD => crs' hD) (tells_more (fun _ _ h => h) fin _) X
-  obtain ⟨h3, -⟩ := passes_more (S := S) (le_refl _) lin (fun _ _ h => h) fits _ (fun _ h => Or.inl h) le_rfl (fun D hp hm => weighs_side (le_refl _) lin (fun _ _ h => h) fits hp hm) fin (low X hX.1) ((maj_iff F.zero (s + 1) _).2 le_rfl) (fun D _ hD => crs hD) h1 h2
+  obtain ⟨h3, -⟩ := passes_more (S := S) (le_refl _) (tree lin) (fun _ _ h => h) fits _ (fun _ h => Or.inl h) le_rfl (fun D hp hm => weighs_side (le_refl _) (tree lin) hp hm) fin (low X hX.1) ((maj_iff F.zero (s + 1) _).2 le_rfl).wins (fun D _ hD => crs hD) h1 h2
   refine ⟨X, hX, h3, Set.eq_empty_iff_forall_notMem.2 fun D hD => ?_⟩
   obtain ⟨hp, hb⟩ := from_open' hD.1 rfl (fin D hD.2.1)
   have h4 := (hD.2.2 here).elim (side_counts hp).1 fun h => absurd h.2 hp

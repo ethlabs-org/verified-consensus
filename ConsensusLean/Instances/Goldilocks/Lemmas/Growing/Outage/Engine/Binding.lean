@@ -49,17 +49,6 @@ theorem voteK_ncard (hn : 1 ≤ Fintype.card V) (hv : rho.ExecutionValid) (s : N
   convert voteRole_size (Model.pubOf E) S.vote s using 1
   cases (skeleton (Model.pubOf E) S.vote).selSpec (S.vote.voteRole s) <;> rfl
 
-/-- Every slot committee of a valid run is nonempty (`Setup.committeeSize_pos`). -/
-theorem voteK_nonempty (hn : 1 ≤ Fintype.card V) (hv : rho.ExecutionValid) (s : Nat) :
-    ((voteK S rho).committee s).Nonempty :=
-  NodeAsChainShape.CanonicalTrace.voteK_nonempty rho S.vote.voteRole hv.selValid s (by
-    change 0 < (match (skeleton (Model.pubOf E) S.vote).selSpec (S.vote.voteRole s) with
-      | .fixed T => T.card
-      | .sized m => min m (Model.pubOf E).n)
-    convert Nat.lt_of_lt_of_eq (S.committeeSize_pos (Model.pubOf E) hn)
-      (voteRole_size (Model.pubOf E) S.vote s).symm using 1
-    cases (skeleton (Model.pubOf E) S.vote).selSpec (S.vote.voteRole s) <;> rfl)
-
 /-- **The committee of the slot of `t ≥ 0` is the selection the participation premises read at
 `t`**: the participation role at `t` is the vote role of the slot of `t` (the shape grid's slot is
 the protocol slot from time `0` on), and without a participation kind both select every key. -/

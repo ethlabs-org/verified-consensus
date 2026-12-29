@@ -67,7 +67,7 @@ these (`simTraceAt_goldilocksRun`). So the run of nodes is read off this list, n
 | A `BlocksValid` | names form a valid tree | nothing | the table above |
 | B `StartAgrees`, `CallsAgree` | one call keeps two nodes in agreement | A | `CutStep`; `walkEnd_ghost`, `getConfirmation_eq_of_upper`, `live_locks_chain`, `sameExpiry` |
 | C `Messages` | sleep, one vote per voter, no forged finality votes | A | `simTraceAt_att_unforgeable`, `held_att_signed`, `one_vote_per_slot_at`, `Slots/Map.Members` |
-| D `ReadsAgree`, `EngineRuns` | nodes vote, propose and sign by the rules | A, B, C | `simTrace_cut_origin`, `released_vote_cast`, `createAtt_some`, `todaySigns` |
+| D `ReadsAgree`, `EngineRuns` | nodes vote, propose and sign by the rules | A, B, C | `simTrace_cut_origin`, `released_vote_cast`, `createAtt_some` |
 | E `GoodRead`, `OutputsRead` | which slots are good, what users see | D | `TodayCasts`, `World.Good.sent`, `TodayRooted`, `layers/OUTPUT.md` |
 
 All are proved. B is the largest. It splits into the three parts of `Agree`: blocks and finality (`SameKnown`), votes and times

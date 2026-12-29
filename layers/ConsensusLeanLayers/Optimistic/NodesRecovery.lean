@@ -20,15 +20,17 @@ variable {V B : Type} [PartialOrder B] [OrderBot B] {k c : Nat} {committee : Nat
 structure NodesRenewed (g H a : Nat) : Prop where
   good : (outcome r).GoodFrom g a
   stayed : ∀ s, (∀ i, g ≤ i → i < s → (outcome r).good i) → ∀ v ∈ r.upTo s 4, ∀ i, g ≤ i → i < s →
-    v ∈ r.upTo i 5 ∨ v ∈ r.early (i + 1)
+    i ≤ a → v ∈ r.upTo i 5 ∨ v ∈ r.early (i + 1)
   old : ∀ v, ∀ b ∈ (r.state v (4 * g + 2)).known.chains, x.record.height b ≤ H
   /-- **By 3 delays into slot `a` a node holds a lock on a block above height `H`**, that is not
   expired. It may hold it in the middle of a step, between two calls, and it may be asleep. So an
   optimistic lock counts from the moment on in which it is written, whatever becomes of it. Later a
-  lock could be one of slot `a + 1`, in which some have voted already. -/
-  raised : ∃ v, ∃ t ≤ 4 * a + 3, ∃ i,
+  lock could be one of slot `a + 1`, in which some have voted already. Or it has confirmed such a
+  block early in slot `a`, as in `Renewed`. -/
+  raised : (∃ v, ∃ t ≤ 4 * a + 3, ∃ i,
     ∃ L ∈ (nodes k c committee x).keeper.holds (r.within v t i).locks (t / 4),
-      H < x.record.height L.block
+      H < x.record.height L.block) ∨
+    ∃ v, ∃ w ∈ (writes r).all v a, H < x.record.height w.block
 
 /-- **The chain has recovered in slot `a`**, as `TodayCalls.Run.Recovered`: from there on it is safe
 and live as long as the slots stay good, and finality stays with it. What is shown early is safe
@@ -49,7 +51,7 @@ def NodesRecover (V B : Type) [PartialOrder B] [OrderBot B] (k c : Nat) : Prop :
     (finals : V → Nat → Set (Nat × B)) (g H a : Nat),
     2 ≤ k → 2 ≤ c → x.Valid → r.Follows → Assumed r committee finals →
       3 * r.honestᶜ.ncard < 2 * Nat.card V →
-        (∀ s ≥ g, 2 * (r.others s).ncard < (committee s).ncard) →
+        Chain.FewOthers (fun _ A => A.ncard) committee r.others g →
           3 * {v | x.record.Offends v}.ncard < Nat.card V → NodesRenewed r g H a →
             NodesRecovered r a
 

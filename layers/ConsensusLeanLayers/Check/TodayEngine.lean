@@ -32,9 +32,8 @@ private theorem claims_size {V B : Type} [Finite V] [PartialOrder B] [OrderBot B
       (few → r.outcome.Survives k k ∧ r.FinalStays k) ∧
         (3 * {v | x.record.Offends v}.ncard < Nat.card V →
           (∀ X : B, ({Y | Y ≤ X} : Set B).Finite) → ∀ v s, r.outcome.hasHead v s) := by
-  have h := todayCalls_ok committee x r hk hc hv hf hq
-  simp only [hn] at h
-  exact h
+  obtain ⟨h1, h2, h3, h4⟩ := todayCalls_ok committee x r hk hc hv hf hq
+  exact ⟨h1, h2, fun few => h3 fun s _ => (few s).trans_eq (hn s).symm, h4⟩
 
 /-- **Today's engine keeps the claims**: from a good start the output is safe and live, and it
 survives an outage and agrees with finality if the others are fewer than half of each committee.
@@ -67,7 +66,8 @@ theorem engineClaims_of {V : Type} [Fintype V] [DecidableEq V] {E : Env V} {S : 
     obtain ⟨o, hv, hf, hs, ha⟩ := h c W η hc hW hη
     refine ⟨o, fun hq few => ?_⟩
     exact optimisticNodes_ok _ _ _ _ (params (E := E) S hn).two_le_k
-      (params (E := E) S hn).two_le_c hv hf (ha rfl) hq fun s => by
+      (params (E := E) S hn).two_le_c hv hf (ha rfl) hq fun s _ => by
+        beta_reduce
         rw [Set.ncard_coe_finset, ← hs s]
         exact few s
 

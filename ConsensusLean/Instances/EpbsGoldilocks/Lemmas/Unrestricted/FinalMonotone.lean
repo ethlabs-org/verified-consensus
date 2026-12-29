@@ -10,7 +10,7 @@ public section
 
 /-! # The finalized ledger does not roll back
 
-This holds for every quorum rule, unlike accountable safety (`Proofs/Correct/Final.lean`). -/
+This holds for every quorum rule, unlike accountable safety (`Proofs/Correct/Main.lean`). -/
 
 namespace Consensus.EpbsGoldilocks.Correct
 

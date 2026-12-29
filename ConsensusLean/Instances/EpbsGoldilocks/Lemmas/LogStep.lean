@@ -182,10 +182,6 @@ theorem runDutiesLog_entry (nd : EngineNode ep E) (ds : List Duty) :
   ((callEntry_ind ρ y (· ∈ ds) nd).duties ds (fun _ h => h) ((nd, []), [])
     ⟨trivial, List.forall_mem_nil _⟩).2
 
-theorem dutyStepLog_entry (nd : EngineNode ep E) (d : Duty) :
-    ∀ e ∈ (dutyStepLog ρ y nd d).2, CallEntry (fun _ => True) (· = d) e :=
-  ((callEntry_ind ρ y (· = d) nd).duty rfl (R := []) (ℓ := []) ⟨trivial, List.forall_mem_nil _⟩).2
-
 /-- Releasing candidates makes no call of a duty. -/
 theorem releaseAllLog_entry (d) (nd : EngineNode ep E) (cs) :
     ∀ e ∈ (releaseAllLog ρ y d nd cs).2, CallEntry (fun _ => True) (fun _ => False) e :=

@@ -683,7 +683,7 @@ theorem runs (c : T.Checks) : Runs 2 2 com T.rank T.run T.record T.justified T.K
     have e : ({v : N4 | v ≠ 0}ᶜ : Set N4) = {0} := by ext x; simp
     rw [e, Set.ncard_singleton]; simp
 
-theorem few : FewOthers com T.run := fun s => by
+theorem few : FewOthers com T.run := fun s _ => by
   change 2 * ({0} : Set N4).ncard < (Set.univ : Set N4).ncard
   rw [Set.ncard_singleton, Set.ncard_univ]; simp
 

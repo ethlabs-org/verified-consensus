@@ -1,12 +1,21 @@
 module
-public import ConsensusLean.Instances.Goldilocks.Proofs.Growing.AC.Main
+import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Agree.Opponents
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Agree.MergedOpponents
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.PoolAt
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Actions
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.DeclaredVotes
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Confirmation
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.DeclaredVoteTransfer
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.ViewFacts
+import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.Setting
+import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Persist.Vote
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.BestChild
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Base
 
 @[expose] public section
 
 /-! # Growing-fault AC milestone and axiom pins -/
-
-theorem Consensus.Goldilocks.AC.Growing.aCSteps : Consensus.Goldilocks.AC.Growing.ACSteps :=
-  Consensus.Goldilocks.AC.Growing.acSteps
 
 theorem Consensus.Goldilocks.AC.Growing.joinedAwake (sp : Consensus.Goldilocks.AC.ACParams) :
     Consensus.Goldilocks.AC.Growing.JoinedAwake sp :=
@@ -25,10 +34,6 @@ theorem Consensus.Goldilocks.Growing.localRunReachable :
   Consensus.Goldilocks.Growing.localRun_reachable
 
 set_option linter.style.longLine false
-
-/-- info: 'Consensus.Goldilocks.AC.Growing.aCSteps' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Consensus.Goldilocks.AC.Growing.aCSteps
 
 /-- info: 'Consensus.Goldilocks.AC.Growing.joinedAwake' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

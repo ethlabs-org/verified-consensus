@@ -1,5 +1,6 @@
 module
 public import ConsensusLeanLayers.Optimistic.Finality
+public import ConsensusLeanLayers.Check.Backed
 public import ConsensusLeanLayers.Check.QuickRecovery
 import ConsensusLeanLayers.Check.TodayFinalityProof
 import ConsensusLeanLayers.Check.TodayRecovery
@@ -32,7 +33,6 @@ variable {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {k c : Nat} {comm
 theorem walk_leads {Φ : V → Nat → Limits B} {dom : V → Nat → Set B} {s lo : Nat} (T : Round k c committee rank Φ dom q r s lo) {p : V} {Q : Proposal V B} (hQ : (p, Q) ∈ r.leaders (s + 1)) {C : B}
     (hC : Carried (wide k c committee rank Φ dom q) q r s C) : C ≤ Q.parent := by
   have h := T.chain
-  have hlo := T.from'
   have hc := T.counts
   have ht := h.tree
   obtain ⟨hp, -, hD, H, hH, hbd⟩ := h.proposes s p Q hQ
@@ -47,35 +47,31 @@ theorem walk_leads {Φ : V → Nat → Limits B} {dom : V → Nat → Set B} {s 
   · exact h3.trans (walk_le h1)
   have hr := low.trans h3
   have hin : C ∈ r.has p (4 * s + 4) := h.stores p _ _ (by omega) (T.there hC (h.before s 2 4 (by omega) hp) ((h.climbs p (4 * s + 2) (4 * s + 4) (by omega)).trans hr))
-  rcases ((T.clear C fun X hX => T.carried_one hC hX).2 p s rfl hp).1 0 (by omega) hin with hf | hf
+  rcases ((T.clear C fun X hX => T.carried_one hC hX).2 p s rfl hp).1 hin with hf | hf
   swap
   · exact (hf.trans low).trans (walk_le h1)
   have cr : ∀ E, X < E → E ≤ C → E ∈ (Φ p (4 * s + 4)).cross := fun E h4 h5 => cross_between hf (low.trans h4.le) h5
-  rcases hC with hC | hC
-  · exact walk_le (walkPasses V B count rank _ _ s _ X C H look_sub hc ht (T.finite p _) h3
-      (T.counted.all s C T.good.toOnTime hC p (h.before s 2 4 (by omega) hp) (4 * s + 4) (by omega) (fun x hx => hr.trans (hC x hx)) p 4 _ _ (resolved_mono h hp (by omega) (by omega) le_rfl) (backed_of le_rfl)) cr h1 h2).2
-  · have hl := T.looked (show Backed (r.look p s 4 (4 * s + 4)).all (r.seen p s 4) from backed_of le_rfl)
-    exact walk_le (heavy_passes look_sub hc ht (T.finite p _) h3 hl.1 hl.2
-      (T.quick_heavy hC (h.before s 3 4 (by omega) hp) (by omega) hr (resolved_mono h hp (by omega) (by omega) le_rfl) (h.keeps s 4 (by omega) p hp 3 (by omega))) cr h1 h2).2
+  exact walk_le (wins_passes look_sub hc ht (T.finite p _) h3 (T.wins_look hC hp hr) cr h1 h2).2
 
 variable {way : Way V B} {dom : V → Nat → Set B} {f : Record V B} {justified : B → Option (Nat × B)} {K : V → Nat → Known B} {honest : Set V} {e : Today.FinalityRun V B} {g i z : Nat}
 
 /-- **The locks for signing**, for each way. -/
 noncomputable abbrev wayLocks (k c : Nat) (committee : Nat → Set V) (way : Way V B) (dom : V → Nat → Set B) (f : Record V B) (K : V → Nat → Known B) (q : Quick V B) (r : Run V B) : Today.SignerLocks V B :=
-  { holds := q.locked (level k c committee way (lim f K) dom q) r
+  { holds := q.signs (level k c committee way (lim f K) dom q) r
     writes := fun v j C => ∃ L ∈ newLocks k c committee (lim f K) (.fast k c way.moved) way.ballot q r v j, C ≤ L.block
     early := fun v s => {l | ∃ w ∈ q.all v s, l = w.limits}
     ballot := way.ballot }
 
 /-- **A node writes a new fast lock** on what all voted for in a slot, or above, also if it has optimistic locks. -/
-theorem writes_quick {lo : Nat} (R : Round k c committee way (lim f K) dom q r i lo) (T' : Turn k c committee way (lim f K) dom q r (i + 1) lo)
-    (grow : Today.Growing committee (wayLocks k c committee way dom f K q r) r f justified K honest e g z) (hg : g ≤ i) (hz : 4 * i + 6 ≤ z) {u D} (hu : u ∈ r.awake i) (hD0 : D ≠ ⊥)
+theorem writes_quick {lo : Nat} (R : Turn k c committee way (lim f K) dom q r i lo) (T' : Turn k c committee way (lim f K) dom q r (i + 1) lo)
+    (half : (committee i).ncard < 2 * (r.voters i).ncard) (fin : ∀ X : B, {Y | Y ≤ X}.Finite) {u D} (hu : u ∈ r.awake i)
+    (vetoes : ∀ X ∈ (wider k c committee way (lim f K) dom q).vetoes r u i, Carried (wider k c committee way (lim f K) dom q) q r i X ∨ ∃ E ∈ q.all u (i + 1), X ≤ E.block) (hD0 : D ≠ ⊥)
     (hD : ∀ x ∈ r.voters i, D ≤ r.vote i x) (hD' : ∀ x ∈ r.voters (i + 1), D ≤ r.vote (i + 1) x) (hr : (K u (4 * i + 6)).root ≤ D) : (wayLocks k c committee way dom f K q r).writes u i D := by
   classical
   have h := R.chain
   have up2 := h.before i 2 6 (by omega) hu
   obtain ⟨M, hM, hDM⟩ := (h.results i u hu D).1 ⟨D, le_rfl, hr, R.counted.all i D R.good.toOnTime hD u up2 (4 * i + 6) (by omega) (fun x hx => hr.trans (hD x hx)) u 6 _ _ le_rfl (backed_of le_rfl)⟩
-  have half := Today.half_of h (grow.half i hg (by omega)) hD R.good.toOnTime hu hr
+  have half := Today.half_of h half hD R.good.toOnTime hu hr
   change ∃ L ∈ newLocks k c committee (lim f K) (.fast k c way.moved) way.ballot q r u i, D ≤ L.block
   unfold newLocks
   dsimp only
@@ -83,37 +79,40 @@ theorem writes_quick {lo : Nat} (R : Round k c committee way (lim f K) dom q r i
     (q.stock (Today.locks count committee k c) (lim f K) (Fresh.fast k c way.moved) way.ballot r u i))).stored (lim f K u (4 * i + 6)))
   -- no lock at the count is against it
   have one : ∀ L ∈ T.all, OneChain D L.block := fun L hL => by
-    rcases R.vetoes u hu L.block ⟨L, hL, rfl⟩ with h1 | ⟨E, hE, h1⟩
+    rcases vetoes L.block ⟨L, hL, rfl⟩ with h1 | ⟨E, hE, h1⟩
     · exact (R.carried_one h1 (Or.inl hD)).symm
     · exact (T'.carried_one (Or.inr ⟨u, E, hE, h1⟩) (Or.inl hD')).symm
-  obtain ⟨L, hL, hDL⟩ := Today.fast_new (last := addsUp k c) (past := fun i' _ => r.notes u i') h.tree (grow.moves.finite M) hM hDM half (fun L hL => one L (Or.inl (Or.inl hL))) hD0
-  have hle : D ≤ (Lock.backTo (fun X => ∀ M ∈ T.all, OneChain X M.block) L).block := Today.le_highestUpTo h.tree (grow.moves.finite _) hDL one
+  obtain ⟨L, hL, hDL⟩ := Today.fast_new (last := addsUp k c) (past := fun i' _ => r.notes u i') h.tree (fin M) hM hDM half (fun L hL => one L (Or.inl (Or.inl hL))) hD0
+  have hle : D ≤ (Lock.backTo (fun X => ∀ M ∈ T.all, OneChain X M.block) L).block := Today.le_highestUpTo h.tree (fin _) hDL one
   exact ⟨_, ⟨⟨L, hL, rfl⟩, fun h0 => hD0 (le_bot_iff.1 (hle.trans (le_of_eq h0)))⟩, hle⟩
 end
 
 section
 variable {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {k c : Nat} {committee : Nat → Set V} {way : Way V B} {dom : V → Nat → Set B} {rank : B → Nat} {r : Run V B} {f : Record V B} {justified : B → Option (Nat × B)} {K : V → Nat → Known B} {honest : Set V} {q : Quick V B} {e : Today.FinalityRun V B} {g H a j z : Nat} {N : B}
 
-/-- **From the renewal on leaders' blocks become final**, if leaders build on all that is carried. -/
+/-- **From the renewal on leaders' blocks become final**, if leaders build on all that is carried. What is known of the chain (`S`) may be said of a record with other votes, such as
+those of `Record.byAll`. The growth of finality is about the real votes. -/
 theorem Setting.finalizes_of [works : way.Works k c committee (lim f K) dom q r] (lead : ∀ s p Q, way.leads r s p Q → (p, Q) ∈ r.leaders (s + 1))
-    (builds : ∀ s lo, Round k c committee way (lim f K) dom q r s lo → ∀ p Q, (p, Q) ∈ r.leaders (s + 1) → ∀ C, Carried (wider k c committee way (lim f K) dom q) q r s C → C ≤ Q.parent) (S : Setting k c g H committee way dom r f justified K honest q) (hN : Setting.Renewal H k committee r f q a j N)
-    (grow : Today.Growing committee (wayLocks k c committee way dom f K q r) r f justified K honest e g z) : Today.Finalizes (way.led r (q.outcome (level k c committee way (lim f K) dom q) r)) r K e g a z := by
+    (builds : ∀ s lo, Round k c committee way (lim f K) dom q r s lo → ∀ p Q, (p, Q) ∈ r.leaders (s + 1) → ∀ C, Carried (wider k c committee way (lim f K) dom q) q r s C → C ≤ Q.parent) {L F : B → Set (V × Nat × B)} (S : Setting k c g H committee way dom r { f with leaving := L, finalizing := F } justified K honest q) (hN : Setting.Renewal H k committee r { f with leaving := L, finalizing := F } q a j N)
+    {honest' : Nat → Set V} {enough tested : B → Set V → Prop} (rules : f.Rules enough) (tied : Backed f justified K (wayLocks k c committee way dom f K q r).holds r enough)
+    (grow : Today.BackedGrowing committee (wayLocks k c committee way dom f K q r) r f justified K honest' e enough tested g z) : Today.Finalizes (way.led r (q.outcome (level k c committee way (lim f K) dom q) r)) r f K e g a z := by
+  have : way.Works k c committee (lim { f with leaving := L, finalizing := F } K) dom q r := works
   have hr := S.runs
   have hgj := S.age hN.high hN.firm
   have hja : j ≤ a := hN.time.elim (·.le) fun h => h.1.le
   have h := S.given.chain
   obtain ⟨v₀⟩ : Nonempty V := (Nat.card_pos_iff.1 (by have := S.few; omega)).1
   have bot : f.height ⊥ ≤ H := S.old v₀ ⊥ (hr.tied.genesis _ _)
-  refine Today.finalizes (H := H) (Car := Carried (wider k c committee way (lim f K) dom q) q r) (committee := committee) (locks := wayLocks k c committee way dom f K q r) (f := f) (justified := justified) (honest := honest)
-    lead fun n hz han hgood => ?_
+  refine Today.finalizes (H := H) (Car := Carried (wider k c committee way (lim f K) dom q) q r) (committee := committee) (locks := wayLocks k c committee way dom f K q r) (f := f) (justified := justified) (honest := honest')
+    (enough := enough) (tested := tested) lead fun n hz han hgood => ?_
   have good : ∀ i, g ≤ i → i ≤ n → (q.outcome (wider k c committee way (lim f K) dom q) r).good i := hgood
   have R : ∀ i, a ≤ i → i ≤ n → Round k c committee way (lim f K) dom q r i g := fun i h1 h2 => S.round hN h1 fun i' h3 h4 => good i' h3 (by omega)
   have fol : ∀ i, i ≤ n → Fol k c H committee way dom r f K q i := fun i h1 => S.fol i fun i' h2 h3 => good i' h2 (by omega)
-  have awake : ∀ i, g ≤ i → i ≤ n → honest ⊆ r.up i 2 := fun i h1 h2 => grow.signing.awake i 2 (by omega) (by omega) (by omega)
+  have awake : ∀ i, g ≤ i → i ≤ n → honest' (4 * i + 2) ⊆ r.up i 2 := fun i h1 h2 => grow.signing.awake i 2 (by omega) (by omega) (by omega)
   exact
-    { grow, rules := hr.finality, tied := hr.tied, enough := hr.enough, stores := h.stores, time := hz, start := hgj.trans hja, low := bot
-      down := fun w t T T' hT h => h.imp (fun ⟨h2, X, hX, h3⟩ => ⟨h2, X, hX, hT.trans h3⟩) fun ⟨h2, L, hL, h3⟩ => ⟨h2, L, hL, hT.trans h3⟩
-      held := fun i h1 h2 w t ht X hX h3 => S.rest_car (R i h1 h2).toTurn (fol i h2) (by omega) hX (locked_rest h3)
+    { grow := grow, rules := rules, tied := tied, stores := h.stores, time := hz, start := hgj.trans hja, low := bot
+      down := fun _ _ _ _ => signs_down
+      held := fun i h1 h2 w t ht X hX h3 => S.rest_car (R i h1 h2).toTurn (fol i h2) (by omega) hX (signs_rest h3)
       one := fun i h1 h2 X D hX hD => (R i h1 h2).carried_one hX (Or.inl hD)
       all := fun _ _ hD => Or.inl hD
       high := fun i h1 h2 => ⟨N, hN.high, by
@@ -121,12 +120,13 @@ theorem Setting.finalizes_of [works : way.Works k c committee (lim f K) dom q r]
         · exact Or.inl (fol i h2 j h3 N hN.high hN.firm)
         · exact hN.time.elim (fun h => absurd h (by omega)) fun h => by obtain rfl := h.1; exact Or.inr h.2⟩
       leads := fun i h1 h2 p Q hQ X hX => (builds i g (R i h1 h2) p Q (lead i p Q hQ) X hX).trans (grow.signing.proposes i p Q (lead i p Q hQ)).1.1.le
-      exact := fun i h1 h2 p Q hQ w hw => (works.leader i (R i h1 h2.le) p Q hQ w hw).ge
+      exact := fun i h1 h2 p Q hQ w hw => (works.leader i (R i h1 h2.le).common p Q hQ w hw).ge
       next := fun i h1 h2 D hD => (R i h1 h2.le).next (Or.inl (Or.inl hD))
-      there := fun i h1 h2 v hv D hh hD => let ⟨W, hW, h3⟩ := S.in_time (R i h1 h2).toTurn (fol i h2) (awake i (by omega) h2 hv) hh (Or.inl hD); ⟨W, h.stores v _ _ (by omega) hW, h3⟩
-      writes := fun i h1 h2 u hu D hh hD hD' hr' => writes_quick (R i h1 h2.le) (R (i + 1) (by omega) h2).toTurn grow (by omega) (by omega) (grow.signing.awake i 6 (by omega) le_rfl (by omega) hu)
+      there := fun i h1 h2 v hv D hh hD => let ⟨W, hW, h3⟩ := S.in_time (R i h1 h2).toTurn (fol i h2) (awake i (by omega) h2 (grow.less _ _ (by omega) hv)) hh (Or.inl hD); ⟨W, h.stores v _ _ (by omega) hW, h3⟩
+      writes := fun i h1 h2 u hu D hh hD hD' hr' => writes_quick (R i h1 h2.le).toTurn (R (i + 1) (by omega) h2).toTurn (grow.half i (by omega) (by omega)) grow.moves.finite (grow.signing.awake i 6 (by omega) le_rfl (by omega) hu)
+        ((R i h1 h2.le).vetoes u (grow.signing.awake i 6 (by omega) le_rfl (by omega) hu))
         (fun e => absurd bot (by rw [← e]; omega)) hD hD' hr'
-      tolerated := fun i h1 h2 u hu D hD => Today.tolerated_of h (grow.members i) (grow.half i (by omega) (by omega)) hD (grow.signing.awake i 5 (by omega) (by omega) (by omega) hu)
+      tolerated := fun i h1 h2 u hu D hD => Today.tolerated_of h (grow.members i) (grow.half i (by omega) (by omega)) hD (grow.signing.awake i 5 (by omega) (by omega) (by omega) (grow.less _ _ (by omega) hu))
       early := fun i u l ⟨w, hw, hl⟩ => by
         obtain ⟨d, hd, hw⟩ : ∃ d, (d = 1 ∨ d = 2) ∧ w ∈ q u i d := (List.mem_append.1 hw).elim (fun h => ⟨1, Or.inl rfl, h⟩) fun h => ⟨2, Or.inr rfl, h⟩
         obtain ⟨M, hM, e1, -⟩ := hr.moments u i d hd w hw
@@ -134,8 +134,26 @@ theorem Setting.finalizes_of [works : way.Works k c committee (lim f K) dom q r]
 
 /-- **So it is with the walk of today**: leaders build on what is carried (`walk_leads`). -/
 theorem Setting.finalizes (S : Setting k c g H committee rank r.domain r f justified K honest q) (hN : Setting.Renewal H k committee r f q a j N)
-    (grow : Today.Growing committee (signerLocks k c committee rank f K q r) r f justified K honest e g z) : Today.Finalizes (q.outcome (goldilocks k c committee rank (lim f K) r.domain q) r) r K e g a z :=
-  Setting.finalizes_of (fun _ _ _ hQ => hQ.1 ▸ rfl) (fun _ _ T _ _ hQ _ hC => walk_leads T hQ hC) S hN grow
+    (grow : Today.Growing committee (signerLocks k c committee rank f K q r) r f justified K honest e g z) : Today.Finalizes (q.outcome (goldilocks k c committee rank (lim f K) r.domain q) r) r f K e g a z :=
+  Setting.finalizes_of (L := f.leaving) (F := f.finalizing) (fun _ _ _ hQ => hQ.1 ▸ rfl) (fun _ _ T _ _ hQ _ hC => walk_leads T hQ hC) S hN S.runs.finality
+    (S.runs.tied.toBacked (honest_votes S.runs.enough)) (grow.toBacked S.runs.finality S.runs.enough)
+
+/-- **For any quorum rule**, where the chain is that of a run in which everybody voted for what a chain decided. -/
+theorem Setting.finalizes_backed {enough tested : B → Set V → Prop} {honest : Nat → Set V} (S : Setting k c g H committee rank r.domain r (f.byAll justified enough) justified K Set.univ q)
+    (hN : Setting.Renewal H k committee r (f.byAll justified enough) q a j N) (hr : BackedRuns k c committee rank r f justified K enough q)
+    (grow : Today.BackedGrowing committee (signerLocks k c committee rank f K q r) r f justified K honest e enough tested g z) : Today.Finalizes (q.outcome (goldilocks k c committee rank (lim f K) r.domain q) r) r f K e g a z :=
+  Setting.finalizes_of (fun _ _ _ hQ => hQ.1 ▸ rfl) (fun _ _ T _ _ hQ _ hC => walk_leads T hQ hC) S hN hr.finality hr.tied grow
+
+/-- **Leaders are on one chain**: a leader builds on the blocks of the sole leaders before it. -/
+theorem Setting.leaders_chain (S : Setting k c g H committee rank r.domain r f justified K honest q) (hN : Setting.Renewal H k committee r f q a j N) {n s : Nat} (han : a ≤ n) (hns : n < s)
+    (good : (q.outcome (goldilocks k c committee rank (lim f K) r.domain q) r).GoodFrom g s) {p p' : V} {Q Q' : Proposal V B} (hQ : r.OnlyLeader n p Q) (hQ' : (p', Q') ∈ r.leaders (s + 1)) : Q.block ≤ Q'.parent := by
+  have R : ∀ i, a ≤ i → i ≤ s → Round k c committee rank (lim f K) r.domain q r i g := fun i h1 h2 => S.round hN h1 fun i' h3 h4 => good i' h3 (by omega)
+  have votes : ∀ i, n + 1 ≤ i → i ≤ s → ∀ x ∈ r.voters i, Q.block ≤ r.vote i x := by
+    intro i hi
+    induction i, hi using Nat.le_induction with
+    | base => exact fun _ w hw => (walk_leader (R n han (by omega)).common hQ w hw).ge
+    | succ i hi ih => exact fun h => (R i (by omega) (by omega)).next (Or.inl (Or.inl (ih (by omega))))
+  exact walk_leads (R s (by omega) le_rfl) hQ' (Or.inl (votes s hns le_rfl))
 
 /-- **A sole leader's block extends all roots** until the next count. -/
 theorem Setting.root_leads (S : Setting k c g H committee rank r.domain r f justified K honest q) (hN : Setting.Renewal H k committee r f q a j N) {s : Nat} (has : a ≤ s)
@@ -146,7 +164,7 @@ end
 
 theorem finalityGrows {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {k c : Nat} : FinalityGrows V B k c := by
   intro committee rank r f justified K honest q e g H a z P o hr some few grow hren
-  have S : Setting k c g H committee rank r.domain r f justified K honest q := ⟨hr.ruled, given_from hr (fun s => (Set.ncard_pos (Set.toFinite _)).2 (some s)) few, grow.few, hren.stayed, hren.old⟩
+  have S : Setting k c g H committee rank r.domain r f justified K honest q := ⟨⟨hr.ruled, given_from hr (fun s => (Set.ncard_pos (Set.toFinite _)).2 (some s)) few, grow.few, hren.old⟩, fun s hs v hv i h1 h2 => (hren.stayed s hs v hv i h1 h2).imp_right (later_of (way := Way.walk rank) (dom := r.domain) hren.raised)⟩
   obtain ⟨j, N, hN⟩ := renewal_of (k := k) (c := c) (committee := committee) (way := Way.walk rank) (Φ := fun v t => (K v t).limits f) (dom := r.domain) (q := q) (r := r) (f := f) (H := H) hren.raised
   exact S.finalizes hN grow
 

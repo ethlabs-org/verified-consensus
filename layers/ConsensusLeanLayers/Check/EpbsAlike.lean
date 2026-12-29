@@ -155,7 +155,7 @@ theorem head (v s) {t : Nat} (ht : t = 4 * s + 5 ∨ t = 4 * s + 4 ∧ (p.leader
   obtain ⟨X, hX⟩ := greatest ((((finite F (4 * s + 1)).subset fun Y (hY : Y ≤ p.pick s) => F.below _ (has_pick F le_rfl) Y hY)).subset low) ⟨_, Or.inl rfl⟩ fun X hX Y hY => ptree X Y _ (low X hX) (low Y hY)
   have fcross : g.cross.Finite := (finite F t).subset fun D hD => cross_in F (forHead_sub (cr ▸ hD))
   obtain ⟨H, h1, h2⟩ := ends (g := g) fcross (tells (fun _ _ h => h) fin) X
-  obtain ⟨h3, -⟩ := passes_all (S := full (p.votes s) t) (le_refl _) (fun a b _ _ _ => le_total a b) (fun _ _ h => h) ft fin (low X hX.1) ((maj_iff s _).2 le_rfl) (fun D _ hD => crosses sD (hd_domain F v s) (hD.trans (pick_hd F s))) h1 h2
+  obtain ⟨h3, -⟩ := passes_all (S := full (p.votes s) t) (le_refl _) (tree fun a b _ _ _ => le_total a b) (fun _ _ h => h) ft fin (low X hX.1) ((maj_iff s _).2 le_rfl).wins (fun D _ hD => crosses sD (hd_domain F v s) (hD.trans (pick_hd F s))) h1 h2
   have hp := F.side s
   refine ⟨X, hX, ?_, ?_⟩
   · rcases F.settled s with e | ⟨e1, e, ns⟩
@@ -268,7 +268,7 @@ theorem finds {v s} {H : Pl} (more : ∀ X, let g := entering id (s + 1) (settli
   have lin : Chain.Tree Nat := fun a b _ _ _ => le_total a b
   obtain ⟨H', h1, h2⟩ := ends (g := entering id (s + 1) (settling id id (s + 1) (Weighs id id p.run p.mail v (s + 1) S) (lim record p.K v (4 * (s + 1) + 2)).cross (lim record p.K v (4 * (s + 1) + 2)).stop (s + 1) S))
     ((finite F _).subset fun D hD => cross_in F hD) (tells_more (fun _ _ h => h) fin _) X
-  obtain ⟨h3, -⟩ := passes_more (S := S) (le_refl _) lin (fun _ _ h => h) ft _ (fun _ h => Or.inl h) le_rfl (fun D hp hm => weighs_side (le_refl _) lin (fun _ _ h => h) ft hp hm) fin (low X hX.1) ((maj_iff (s + 1) _).2 le_rfl) (fun D _ hD => crs hD) h1 h2
+  obtain ⟨h3, -⟩ := passes_more (S := S) (le_refl _) (tree lin) (fun _ _ h => h) ft _ (fun _ h => Or.inl h) le_rfl (fun D hp hm => weighs_side (le_refl _) (tree lin) hp hm) fin (low X hX.1) ((maj_iff (s + 1) _).2 le_rfl).wins (fun D _ hD => crs hD) h1 h2
   exact ⟨X, hX, more X h3⟩
 
 end Plan

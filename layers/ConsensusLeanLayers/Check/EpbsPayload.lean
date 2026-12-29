@@ -19,15 +19,15 @@ variable {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {onPayload : B �
   {r : Run V (Place onPayload)} {W : Mail V B} {f : Record V (Place onPayload)} {justified : Place onPayload → Option (Nat × Place onPayload)}
   {K : V → Nat → Known (Place onPayload)} {honest : Set V} {locked : V → (time : Nat) → Place onPayload → Prop} {M : Members V B}
 
-/-- **A member takes the side that has a majority.** -/
-theorem weighs_side {v : V} {s : Nat} {S : Look V (Place onPayload)} (hsub : S.resolved ⊆ S.all) (ht : Chain.Tree B) (hs : StrictMono slot) (fits : ∀ x X, (x, X) ∈ S.resolved → X.Fits slot s)
-    {D : Place onPayload} (hp : D.payload ≠ .open) (hm : Majority (fun _ A => A.ncard) s S.resolved S.all D) : D.payload = .paid ↔ Weighs slot rank r W v s S D.block := by
+/-- **A member takes the side that wins.** -/
+theorem weighs_side {v : V} {s : Nat} {S : Look V (Place onPayload)} (hsub : S.resolved ⊆ S.all) (ht : Chain.Tree (Place onPayload))
+    {D : Place onPayload} (hp : D.payload ≠ .open) (hm : Wins (fun _ A => A.ncard) s S D) : D.payload = .paid ↔ Weighs slot rank r W v s S D.block := by
   obtain ⟨b, q⟩ := D
   cases q
   · exact absurd rfl hp
-  · have h3 := side_most (q' := .missed) hsub ht hs fits (by decide) (by decide) (by decide) hm
-    exact ⟨fun _ => ⟨fun _ => Or.inl h3, fun _ => ⟨enough_of (cards V) hm, h3.le⟩⟩, fun _ => rfl⟩
-  · have h3 := side_most (q' := .paid) hsub ht hs fits (by decide) (by decide) (by decide) hm
+  · have h3 := hm.most (D' := ⟨b, .missed⟩) hsub (cards V) ht (open_cover (by decide)) (open_cover (by decide)) (by simp)
+    exact ⟨fun _ => ⟨fun _ => Or.inl h3, fun _ => ⟨hm.enough (cards V), h3.le⟩⟩, fun _ => rfl⟩
+  · have h3 := hm.most (D' := ⟨b, .paid⟩) hsub (cards V) ht (open_cover (by decide)) (open_cover (by decide)) (by simp)
     refine ⟨fun h => (by cases h), fun ⟨h4, h5⟩ => ?_⟩
     by_cases e : slot b + 1 = s
     · exact (h4 e).elim (fun h => absurd h h3.asymm) fun h => absurd h.1 h3.ne'
@@ -40,7 +40,7 @@ structure Agreed (slot rank : B → Nat) (f : Record V (Place onPayload)) (K : V
   new : slot a = s
   votes : ∀ w ∈ r.voters s, r.vote s w = ⟨a, .open⟩
   roots : ∀ v, ∀ t ≤ 4 * s + 6, (lim f K v t).root ≤ ⟨a, .open⟩
-  stops : ∀ v, ∀ t ≤ 4 * (s + 1) + 1, ⟨a, .open⟩ ∈ r.has v t → ⟨a, .open⟩ ∈ (lim f K v t).stop
+  stops : ∀ v, ∀ t ≤ 4 * (s + 1), ⟨a, .open⟩ ∈ r.has v t → ⟨a, .open⟩ ∈ (lim f K v t).stop
   low : ∀ v ∈ r.up s 4, ∀ X ∈ binds r v s (r.look v s 4 (4 * s + 4)), X ≤ ⟨a, .open⟩
 
 section
@@ -51,7 +51,7 @@ include R A
 theorem Agreed.majority {v d} (hv : v ∈ r.up s d) (h2 : 2 ≤ d) (h6 : d ≤ 6) : Majority (ncards V) s (r.look v s d (4 * s + d)).resolved (r.look v s d (4 * s + d)).all (⟨a, .open⟩ : Place onPayload) :=
   (countingWorks V _ (On slot rank f K r W binds vetoes holds) r (cards V) R.chain).all s _ A.good.toOnTime (fun x hx => (A.votes x hx).ge) v (R.chain.before s 2 d h2 hv) (4 * s + d) (by omega)
     (fun x hx => (A.roots v _ (by omega)).trans (A.votes x hx).ge) v d _ _ (resolved_mono R.chain hv h2 h6 le_rfl) (backed_of le_rfl)
-theorem Agreed.stop {v d} (hv : v ∈ r.up s d) (h2 : 2 ≤ d) (h5 : d ≤ 5) : (⟨a, .open⟩ : Place onPayload) ∈ (lim f K v (4 * s + d)).stop := by
+theorem Agreed.stop {v d} (hv : v ∈ r.up s d) (h2 : 2 ≤ d) (h4 : d ≤ 4) : (⟨a, .open⟩ : Place onPayload) ∈ (lim f K v (4 * s + d)).stop := by
   obtain ⟨y, Y, hY, hYa⟩ := voter (cards V) (A.majority R hv h2 (by omega))
   exact A.stops v _ (by omega) (R.tied.knows.below v _ Y hY.2.1 _ hYa)
 
@@ -73,7 +73,7 @@ theorem Agreed.payload {p Q} (hl : r.OnlyLeader s p Q) (hready : ready r W p s (
   have e1 : forHead (lim f K) (domain r) p s S.time = lim f K p (4 * s + 4) := forHead_propose
   have hXa : X ≤ ⟨a, .open⟩ := hX.1.elim (fun e => by rw [e, e1]; exact hstop.2.1) (A.low p hp X)
   have hR : (lim f K p (4 * s + 4)).root ≤ X := by have := hX.2 (Or.inl rfl); rwa [e1] at this
-  obtain ⟨-, walk⟩ := strong_all (Strong.majority look_sub h.tree) look_sub R.placed.later (look_fits R) (below_finite R) hXa hm (fun D h3 h4 => by rw [e1]; exact ⟨hR.trans h3.le, _, hstop, h4⟩) h1 h2
+  obtain ⟨-, walk⟩ := passes_all look_sub h.tree R.placed.later (look_fits R) (below_finite R) hXa hm.wins (fun D h3 h4 => by rw [e1]; exact ⟨hR.trans h3.le, _, hstop, h4⟩) h1 h2
   have hle : slot a ≤ s := A.new.le
   rw [hbd]
   rcases walk.cases_head with e | ⟨D, hD, walk⟩
@@ -105,8 +105,8 @@ theorem Agreed.member {locks : V → Nat → Look V (Place onPayload) → Set (P
   obtain ⟨X, hX, h1, h2⟩ := hH
   have hXa : X ≤ ⟨a, .open⟩ := hX.1.elim (fun e => e ▸ hstop.2.1) (hl _ X)
   have hR : (lim f K v (4 * s + 2)).root ≤ X := hX.2 (Or.inl rfl)
-  obtain ⟨-, walk⟩ := passes_more look_sub (tree_of h.tree) R.placed.later (look_fits R) _ (fun _ h => Or.inl h) le_rfl (fun D hp hm => weighs_side look_sub (tree_of h.tree) R.placed.later (look_fits R) hp hm)
-    fin hXa hm (fun D h3 h4 => ⟨hR.trans h3.le, _, hstop, h4⟩) h1 h2
+  obtain ⟨-, walk⟩ := passes_more look_sub h.tree R.placed.later (look_fits R) _ (fun _ h => Or.inl h) le_rfl (fun D hp hm => weighs_side look_sub h.tree hp hm)
+    fin hXa hm.wins (fun D h3 h4 => ⟨hR.trans h3.le, _, hstop, h4⟩) h1 h2
   rcases walk.cases_head with e | ⟨D, hD, -⟩
   · exact e.symm
   · obtain ⟨hp, hb⟩ := from_open' hD.1.1 rfl (fin D hD.1.2.1)

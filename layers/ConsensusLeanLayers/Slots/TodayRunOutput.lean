@@ -58,7 +58,7 @@ private theorem tryVote_record (ho : S.optimistic = false) {y : Fin (par E S hn)
   exact AC.votePoint_latestConfirmed ..
 
 /-- **Only a count changes the record**, and then to its result. -/
-theorem record_step (hc : Clean S rho) (y : Fin (Fintype.card V)) (k : Nat) :
+theorem record_step (hc : Faithful S rho) (y : Fin (Fintype.card V)) (k : Nat) :
     ((simTraceAt S rho hn).state y (k + 1)).ac.latestConfirmed =
         ((simTraceAt S rho hn).state y k).ac.latestConfirmed ∨
       ∃ s R, Counts S rho hn y k s R ∧
@@ -115,7 +115,8 @@ theorem record_step (hc : Clean S rho) (y : Fin (Fintype.card V)) (k : Nat) :
       exact h3.trans (this.trans (congrArg _ (by ring)))
 
 /-- **After a count with a result the record extends it**, or the record is the result. -/
-theorem record_count (hc : Clean S rho) {y : Fin (Fintype.card V)} {k s : Nat} {R : TBlock E S hn}
+theorem record_count (hc : Faithful S rho) {y : Fin (Fintype.card V)} {k s : Nat}
+    {R : TBlock E S hn}
     (h : Counts S rho hn y k s R) :
     AC.AncR ((simTraceAt S rho hn).state y k).fg.toFrame R
         ((simTraceAt S rho hn).state y (k + 1)).ac.latestConfirmed ∨
@@ -149,7 +150,7 @@ theorem record_count (hc : Clean S rho) {y : Fin (Fintype.card V)} {k s : Nat} {
   · exact .inr h2
 
 /-- **The record** is genesis or the result of a count. -/
-theorem recorded (hc : Clean S rho) (y : Fin (Fintype.card V)) (k : Nat) :
+theorem recorded (hc : Faithful S rho) (y : Fin (Fintype.card V)) (k : Nat) :
     ((simTraceAt S rho hn).state y k).ac.latestConfirmed = S.genesisRoot ∨
       ∃ j < k, ∃ s R, Counts S rho hn y j s R ∧
         R.root = ((simTraceAt S rho hn).state y k).ac.latestConfirmed := by
@@ -167,7 +168,7 @@ theorem recorded (hc : Clean S rho) (y : Fin (Fintype.card V)) (k : Nat) :
 
 /-- **What a node here finds when today's node counts slot `s`**: the same result, and, if there is
 one, the same locks against each block. And it was up for the whole slot. -/
-theorem count_at [Ordered S rho hn] {c W η : Time} (hc : Clean S rho) {v : V} {j s : Nat}
+theorem count_at [Ordered S rho hn] {c W η : Time} (hc : Faithful S rho) {v : V} {j s : Nat}
     {ℓ : ACLabel (goldilocksNode (params (E := E) S hn))}
     (hℓ : (simTraceAt S rho hn).CallAt (rho.ownKey v) j (.ac ℓ)) (hcall : ℓ.call = .tick)
     (ht : (simTraceAt S rho hn).time j = time E (4 * s + 6))
@@ -268,7 +269,7 @@ theorem count_at [Ordered S rho hn] {c W η : Time} (hc : Clean S rho) {v : V} {
       · exact absurd ((congrArg Prod.fst e).symm.trans hx.1) hi.ne
 
 /-- **A node confirms its result** if no lock is against it. -/
-theorem confirms_count [Ordered S rho hn] {c W η : Time} (hc : Clean S rho) {v : V}
+theorem confirms_count [Ordered S rho hn] {c W η : Time} (hc : Faithful S rho) {v : V}
     {j s : Nat} {R : TBlock E S hn} (h : Counts S rho hn (rho.ownKey v) j s R) :
     (run S rho hn c W η).outcome.confirms v s ⟨R.root⟩ := by
   obtain ⟨⟨ℓ, hℓ, hcall⟩, ht, hj, hG, hnv⟩ := h
@@ -281,7 +282,7 @@ theorem confirms_count [Ordered S rho hn] {c W η : Time} (hc : Clean S rho) {v 
 /-! ## The output -/
 
 /-- The state that a user reads is that of today's trace at some cut. -/
-private theorem read_at [Ordered S rho hn] (hc : Clean S rho) {v : V} {t : Time} (h0 : 0 ≤ t)
+private theorem read_at [Ordered S rho hn] (hc : Faithful S rho) {v : V} {t : Time} (h0 : 0 ≤ t)
     (hh : rho.point.HonestAt v t) : ∃ k K,
       (Today.stateAt S rho v t hn).node = (simTraceAt S rho hn).state (rho.ownKey v) k ∧
         (∀ j < k, (simTraceAt S rho hn).time j ≤ t) ∧
@@ -296,6 +297,7 @@ private theorem read_at [Ordered S rho hn] (hc : Clean S rho) {v : V} {t : Time}
 /-- **What users see lies below something that the node confirmed**, or below its root. -/
 theorem outputsRead : OutputsRead S rho hn := by
   intro _ c W η hc
+  replace hc := hc.toFaithful
   dsimp only
   intro v t h0 hz hh
   obtain ⟨k, K, hst, hbe, hs⟩ := read_at (hn := hn) hc h0 hh
@@ -330,7 +332,7 @@ theorem outputsRead : OutputsRead S rho hn := by
 
 /-- **What is finalized at a node is always shown**: the root of the node lies at or below its
 output. So in the second case of `OutputsRead` the output is the root. -/
-theorem output_root [Ordered S rho hn] (hc : Clean S rho) {v : V} {t : Time} (h0 : 0 ≤ t)
+theorem output_root [Ordered S rho hn] (hc : Faithful S rho) {v : V} {t : Time} (h0 : 0 ≤ t)
     (hh : rho.point.HonestAt v t) :
     let n := (Today.stateAt S rho v t hn).node
     let A := goldilocksNode (params (E := E) S hn)

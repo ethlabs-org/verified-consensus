@@ -132,12 +132,8 @@ $\theta=\tfrac12$, $\beta=\tfrac13$, $\beta_K=\tfrac12$
 them healed safety, finality liveness after GST and outage persistence,
 are stated in \S\ref{sec:certified-rows}, and its numbers in
 \S\ref{sec:obligations}.  The proof of its sleepy and healthy
-guarantees goes through the endpoint
-\texttt{MeetsObligations} (consensus-lean
-\texttt{Milestones/Statements/Obligations}, proved by
-\texttt{meets\_obligations}, not certified): the node, written as a chain
-shape, meets the obligations of a chain shape, which the generic statement
-\texttt{ObligationsSufficient} turns into correctness.  The endpoint is not proved
+guarantees goes through the layered model (consensus-lean
+\texttt{layers/CERTIFIED.md}).  It is not proved
 through the node statements R.3--R.6 and does not depend on O.1 or OC: the
 pre-foundation baseline (\texttt{GoldilocksTarget},
 \texttt{GoldilocksExtraAt}) and the node statements of R.3--R.6, with their
@@ -2237,13 +2233,9 @@ obligations of the endpoint and not gaps in the certified rows.
 \subsection{The obligations endpoint}\label{sec:obligations}
 
 \begin{sloppypar}
-\texttt{MeetsObligations} (consensus-lean
-\texttt{Milestones/Statements/Obligations}, proved by
-\texttt{meets\_obligations}, not certified): for every setup and every assumption set the
-Goldilocks family meets \texttt{ShapeObligations} at the contract
-\texttt{goldilocksContract A (contract\_coefficients S A)}.  Every number is a
+The numbers of the certified headline, for every setup and every assumption set, are those of the contract
+\texttt{goldilocksContract A (contract\_coefficients S A)}, which this file calls the endpoint.  Every number is a
 coefficient of~$\Delta$, the node and engine delay alike ($\Delta_p=\Delta_e$);
-the certified headline uses the same numbers;
 all are fixed before the run, but heal and latency depend on the contract's
 outer gap~$X$, the index of its progress requirement.  The assumption set
 requires $c\geq2$ and a finite signing gap $G\in\mathbb{N}$: for every public
@@ -2527,9 +2519,8 @@ and awake and joined throughout $[t_p,t_p+2\Delta]$, for every
 $t\geq t_p+2\Delta$; R.2 gives $t_p+6\Delta$.  Counting members honest only
 at $t_p+\Delta$ is not enough: a member corrupted just after $t_p+\Delta$ can
 have two adversarial votes reach the reader before its honest one, which
-admission then refuses.  Lean: \texttt{Regimes.Growing.OptimisticInclusion}
-(\texttt{Results/Statements/OptimisticInclusion}), proved by
-\texttt{optimistic\_inclusion} (\texttt{Proofs/Growing/OptimisticInclusion/Main}).
+admission then refuses.  Lean: \texttt{early\_inclusion} in the layered model
+(\texttt{Slots/EarlyInclusion}).
 \end{sloppypar}
 
 History, for the archived R.3: it was also open at the post-cut transfer of the available record: an unmoved
@@ -2750,11 +2741,11 @@ discharge any of (a)--(c).
 
 \emph{Status.}  Open for every design;
 corollary~C (G1.8) gives a conditional upper bound after bad entries, not a
-uniform recovery bound.  \texttt{MeetsObligations} does not depend on O.1: the L0
+uniform recovery bound.  The headline does not depend on O.1: the L0
 contract's final healthy liveness, with a heal point fixed before the run,
 is proved for the endpoint by another route, its four-anchor final pattern
 with the timeout $2c'\leq\delta_{\mathrm t}$, $6\leq\delta_{\mathrm t}$ (\S\ref{sec:obligations}).  The
-earlier dependency (the archived R.4 node statement, and with it \texttt{MeetsObligations}, on O.1) is history.  O.1 stays a separate research target.
+earlier dependency (the archived R.4 node statement, and with it the headline, on O.1) is history.  O.1 stays a separate research target.
 The FG safety milestone (G0, G1.1--G1.5) does not
 depend on O.1.  A paper argument (not in this repository)
 gives a conditional, paper-only assembly, under an explicit uniform proposer
@@ -2957,7 +2948,7 @@ A1.6 & --- & retired as a milestone statement; not stated in Lean.  Related
   holds it, and $\Sigma.F$ otherwise\\
 A1.7 & --- & retired as a milestone statement; not stated in Lean.  For
   proposers and readers ready at the node catch-up, inclusion is
-  \texttt{Regimes.Growing.IncludeSleepy} (R.2); A1.7's form for nodes that are
+  \texttt{sleepy\_inclusion} (R.2); A1.7's form for nodes that are
   only awake and joined stays a paper claim\\
 G1.1 & \texttt{FG.QuorumIntersection} & proved (\texttt{fg\_safety})\\
 G1.2 & \texttt{FG.FGParams.finalization\_meets\_crossing} & proved core
@@ -3016,7 +3007,7 @@ H.4 & \texttt{Healing.T\_heal} & the statement (available healing) is
   closed form checked by \texttt{T\_heal\_closed\_form} (\texttt{lake test});
   note~5\\
 O.1 (node) & --- & retired (owner decision): a paper claim\\
-O.1 (target) & none & open research; not a premise of \texttt{MeetsObligations};
+O.1 (target) & none & open research; not a premise of the headline;
   the certified finality-liveness row does not need it\\
 R.1 & --- & retired as a milestone statement.  Its finite form is the lemma
   \texttt{Regimes.Growing.sleepy\_safe\_at}, under growing faults up to a
@@ -3027,16 +3018,13 @@ R.1 & --- & retired as a milestone statement.  Its finite form is the lemma
   system: available and stable outputs, under \texttt{SyncUntil}~$b$ and
   \texttt{SleepyOn}~$[0,b]$; conclusion
   \texttt{ReadySafeUpTo}~$\ldots\lor$~\texttt{S.Excuse r}; catch-up from the
-  contract, $12$ for \texttt{MeetsObligations}),
+  contract, $12$ for Goldilocks),
   another statement\\
-R.2 & \texttt{Regimes.Growing.IncludeSleepy}, \texttt{Regimes.Growing.GrowSleepy} & proved
-  (\texttt{include\_sleepy}, \texttt{grow\_sleepy}) under growing faults at a slot
-  dictionary, from its committee start, committee facts and committee support; stronger than before,
-  \texttt{GrowSleepy} assumes no node ready at $t+(4k+6)\Delta$; transaction
-  liveness is generic, from
-  \texttt{ShapeObligations}\\
-OI & \texttt{Regimes.Growing.OptimisticInclusion} & proved
-  (\texttt{optimistic\_inclusion}; internal, not a target row)\\
+R.2 & \texttt{sleepy\_inclusion} & inclusion proved in the layered model
+  (\texttt{Slots/SleepyInclusion}); growth is certified for transactions
+  (\texttt{sleepyLive}), and not stated for blocks\\
+OI & \texttt{early\_inclusion} & proved in the layered model
+  (internal, not a target row)\\
 R.3--R.6 & archived \texttt{Regimes.Healed*}, \texttt{Final*},
   \texttt{Outage*}, \texttt{Weak*} & node statements retired, never
   proved; \texttt{healedSafe}, \texttt{healthyLive} and \texttt{persists}
@@ -3058,8 +3046,6 @@ R.8 & \texttt{Regimes.Growing.OutputsNested},
   retired; nesting is local to one reader's tree\\
 Baseline & archived \texttt{Consensus.Shape.GoldilocksTarget},
   \texttt{Consensus.Shape.GoldilocksExtraAt} & retired, never the endpoint\\
-Obligations & \texttt{MeetsObligations} & proved, not certified
-  (\texttt{meets\_obligations}); \S\ref{sec:obligations}\\
 Headline & \texttt{GoldilocksCorrect}, \texttt{GoldilocksRegimesOccur}
   & proved (comparator roots); \S\ref{sec:certified-rows}\\
 \hline
